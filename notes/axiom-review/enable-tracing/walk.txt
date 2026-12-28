@@ -1,0 +1,124 @@
+=== etcd, k8s, etcdmain
+250 axioms in the modules; who mentions the variable or a trace function (by a body or a type):
+  [EnableTracing], a definition: Perennial.go_etcd_io.etcd.cache.v3.grpcInit
+  [EnableTracing], a definition: Perennial.go_etcd_io.etcd.server.v3.embed.Config.SetupGlobalLoggers.impl
+  [EnableTracing], a definition: Perennial.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2.impl
+  [EnableTracing], a definition: Perennial.google_golang_org.grpc.initialize'
+  [newTrace, impl, newTraceEventLog], a definition: Perennial.google_golang_org.grpc.Assumptions.casesOn
+  [newTrace, impl, newTraceEventLog], a definition: Perennial.google_golang_org.grpc.Assumptions.rec
+  [newTrace, impl, newTraceEventLog], a definition: Perennial.google_golang_org.grpc.Assumptions.recOn
+  [newTrace, impl], a theorem's statement: Perennial.google_golang_org.grpc.Assumptions.newTrace_unfold
+  [newTraceEventLog, impl], a theorem's statement: Perennial.google_golang_org.grpc.Assumptions.newTraceEventLog_unfold
+AX Perennial.EtcdGrove.AlarmMember.String.implOk: the fact yes; 19699 constants, 3899 Go bodies, 38 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (8905 constants)
+AX Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.implOk: the fact yes; 57646 constants, 7248 Go bodies, 135 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (32165 constants)
+AX Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.implOk_peerProto: the fact yes; 57645 constants, 7248 Go bodies, 135 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (32164 constants)
+AX Perennial.EtcdGrove.EtcdServer.monitorClusterVersions.implOk: the fact yes; 52108 constants, 7248 Go bodies, 135 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (21137 constants)
+AX Perennial.EtcdGrove.EtcdServer.monitorStorageVersion.implOk: the fact yes; 53664 constants, 7248 Go bodies, 135 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (24247 constants)
+AX Perennial.EtcdGrove.RangeRequest.String.implOk: the fact yes; 19734 constants, 3899 Go bodies, 38 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (8940 constants)
+AX Perennial.EtcdGrove.auth.authStore.AuthInfoFromTLS.implOk: the fact yes; 28542 constants, 4384 Go bodies, 72 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (11140 constants)
+AX Perennial.EtcdGrove.auth.newTokenProviderJWT.implOk: the fact yes; 28089 constants, 4384 Go bodies, 72 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (10234 constants)
+AX Perennial.EtcdGrove.auth.redactToken.implOk: the fact yes; 28085 constants, 4384 Go bodies, 72 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (10160 constants)
+AX Perennial.EtcdGrove.auth.tokenSimple.genTokenPrefix.implOk: the fact yes; 10199 constants, 2369 Go bodies, 9 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (10166 constants)
+AX Perennial.EtcdGrove.bootstrap.wp_proofOne: the fact yes; 50547 constants, 7248 Go bodies, 135 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (25380 constants)
+AX Perennial.EtcdGrove.bootstrap.wp_proofRestart: the fact yes; 52534 constants, 7248 Go bodies, 135 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (27375 constants)
+AX Perennial.EtcdGrove.bootstrap.wp_proofUnserved: the fact yes; 50566 constants, 7248 Go bodies, 135 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (25399 constants)
+AX Perennial.EtcdGrove.bootstrap.wp_proof_dist: the fact yes; 50919 constants, 7248 Go bodies, 135 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (25752 constants)
+AX Perennial.EtcdGrove.context.WithCancelValCtx.wp_core: the fact yes; 12374 constants, 2592 Go bodies, 13 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (11440 constants)
+AX Perennial.EtcdGrove.grpc.ClientConn.Invoke.wp_proof: the fact yes; 15870 constants, 2034 Go bodies, 33 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (8382 constants)
+AX Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof: the fact yes; 15935 constants, 2035 Go bodies, 33 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (8455 constants)
+AX Perennial.EtcdGrove.grpc.Server.Serve.wp_proof: the fact yes; 16207 constants, 2050 Go bodies, 33 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (8613 constants)
+AX Perennial.EtcdGrove.grpc.WithKeepaliveParams.wp_proof: the fact yes; 15179 constants, 2034 Go bodies, 33 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (7628 constants)
+AX Perennial.EtcdGrove.storage.NewBackendQuota.wp_proof: the fact yes; 41974 constants, 6378 Go bodies, 123 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (15953 constants)
+AX Perennial.EtcdGrove.txn.WarnOfExpensiveRequest.implOk: the fact yes; 40795 constants, 6422 Go bodies, 85 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (15404 constants)
+AX Perennial.EtcdGrove.txn.WarnOfFailedRequest.implOk: the fact yes; 40795 constants, 6422 Go bodies, 85 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (15404 constants)
+AX Perennial.EtcdGrove.txnRequestStringer.String.implOk: the fact yes; 19983 constants, 3899 Go bodies, 38 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (9193 constants)
+AX Perennial.EtcdGrove.v3rpc.logUnaryRequestStats.implOk: the fact yes; 46991 constants, 7370 Go bodies, 140 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (14878 constants)
+CONTROL Perennial.go_etcd_io.etcd.server.v3.embed.Config.SetupGlobalLoggers.impl: 7090 constants; reaches the variable, but in the fact: 1
+      Perennial.go_etcd_io.etcd.server.v3.embed.Config.SetupGlobalLoggers.impl
+      > Perennial.google_golang_org.grpc.EnableTracing
+CONTROL Perennial.go_etcd_io.etcd.server.v3.embed.Config.SetupGlobalLoggers.impl: 7090 constants; reaches a trace function by calls: 0
+CONTROL Perennial.go_etcd_io.etcd.server.v3.embed.StartEtcd: 26247 constants; reaches the variable, but in the fact: 1
+      Perennial.go_etcd_io.etcd.server.v3.embed.StartEtcd
+      > Perennial.go_etcd_io.etcd.server.v3.embed.StartEtcd.impl
+      > Perennial.go_etcd_io.etcd.server.v3.embed.Config.ty
+      > Perennial.go_etcd_io.etcd.server.v3.embed.Config.TypeAssumptions
+      > Perennial.go_etcd_io.etcd.server.v3.embed.Config.TypeAssumptions.mk
+      > Perennial.go_etcd_io.etcd.server.v3.embed.Config.SetupGlobalLoggers.impl
+      > Perennial.google_golang_org.grpc.EnableTracing
+CONTROL Perennial.go_etcd_io.etcd.server.v3.embed.StartEtcd: 26247 constants; reaches a trace function by calls: 0
+CONTROL Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main: 26679 constants; reaches the variable, but in the fact: 1
+      Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main
+      > Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main.impl
+      > Perennial.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2
+      > Perennial.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2.impl
+      > Perennial.google_golang_org.grpc.EnableTracing
+CONTROL Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main: 26679 constants; reaches a trace function by calls: 0
+24 axioms listed; none reaches it but through the fact
+RC 0
+
+real	1m48.197s
+user	0m3.803s
+sys	0m1.169s
+
+=== QuePaxa
+65 axioms in the modules; who mentions the variable or a trace function (by a body or a type):
+  [EnableTracing], a definition: Perennial.go_etcd_io.etcd.cache.v3.grpcInit
+  [EnableTracing], a definition: Perennial.go_etcd_io.etcd.server.v3.embed.Config.SetupGlobalLoggers.impl
+  [EnableTracing], a definition: Perennial.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2.impl
+  [EnableTracing], a definition: Perennial.google_golang_org.grpc.initialize'
+  [newTrace, impl, newTraceEventLog], a definition: Perennial.google_golang_org.grpc.Assumptions.casesOn
+  [newTrace, impl, newTraceEventLog], a definition: Perennial.google_golang_org.grpc.Assumptions.rec
+  [newTrace, impl, newTraceEventLog], a definition: Perennial.google_golang_org.grpc.Assumptions.recOn
+  [newTrace, impl], a theorem's statement: Perennial.google_golang_org.grpc.Assumptions.newTrace_unfold
+  [newTraceEventLog, impl], a theorem's statement: Perennial.google_golang_org.grpc.Assumptions.newTraceEventLog_unfold
+AX Perennial.EtcdGrove.auth.tokenSimple.genTokenPrefix.implOk: the fact yes; 10199 constants, 2369 Go bodies, 9 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (10166 constants)
+AX Perennial.EtcdGrove.grpc.ClientConn.Invoke.wp_proof: the fact yes; 15870 constants, 2034 Go bodies, 33 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (8382 constants)
+AX Perennial.EtcdGrove.grpc.Server.Serve.wp_proof: the fact yes; 16207 constants, 2050 Go bodies, 33 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (8613 constants)
+AX Perennial.raxos.msg.pbDecideRequestT_reqReg: the fact yes; 18696 constants, 2507 Go bodies, 46 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (5690 constants)
+AX Perennial.raxos.msg.pbDecideResponseT_repReg: the fact yes; 18729 constants, 2507 Go bodies, 46 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (5723 constants)
+AX Perennial.raxos.msg.pbDecisionsT_reqReg: the fact yes; 18720 constants, 2507 Go bodies, 46 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (5714 constants)
+AX Perennial.raxos.msg.pbEmptyT_repReg: the fact yes; 18690 constants, 2507 Go bodies, 46 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (5684 constants)
+AX Perennial.raxos.msg.pbProposerMessageT_reqReg: the fact yes; 18782 constants, 2507 Go bodies, 46 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (5776 constants)
+AX Perennial.raxos.msg.pbRecorderResponseT_repReg: the fact yes; 18736 constants, 2507 Go bodies, 46 without a body; reaches by another way: 0
+      trace functions, by calls: 0 (5730 constants)
+CONTROL Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main: 26679 constants; reaches the variable, but in the fact: 1
+      Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main
+      > Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main.impl
+      > Perennial.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2
+      > Perennial.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2.impl
+      > Perennial.google_golang_org.grpc.EnableTracing
+CONTROL Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main: 26679 constants; reaches a trace function by calls: 0
+9 axioms listed; none reaches it but through the fact
+RC 0

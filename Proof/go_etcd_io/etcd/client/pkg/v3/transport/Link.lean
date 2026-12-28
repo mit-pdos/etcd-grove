@@ -47,6 +47,7 @@ public import Net.Proof.net.TCPConn__SetKeepAlivePeriod
 public import Perennial.Proof.time.Link
 public import Proof.fmt.ErrorfWraps
 public import Proof.net.ListenerTcpLinked
+public import Proof.net.ListenErrLinked
 public import Proof.time.NowLoc
 
 @[expose] public section
@@ -113,7 +114,7 @@ theorem wp_newListenOpts :
 
 theorem wp_newKeepAliveListener :
     EtcdGrove.transport.newKeepAliveListener.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.transport.newKeepAliveListener.wp_proof _root_.Perennial.net.Listen.wp_proof (_root_.Perennial.net.ListenConfig.Listen.wp_proof _root_.Perennial.net.Listen.wp_proof) wp_NewKeepAliveListener _root_.Perennial.EtcdGrove.netListenerOpenOn_lisServeFinal _root_.Perennial.EtcdGrove.resErr_netErrOrNil
+  EtcdGrove.transport.newKeepAliveListener.wp_proof _root_.Perennial.net.Listen.wp_proof (_root_.Perennial.net.ListenConfig.Listen.wp_proof _root_.Perennial.net.Listen.wp_proof) wp_NewKeepAliveListener _root_.Perennial.EtcdGrove.netListenerOpenOn_lisServeFinal _root_.Perennial.EtcdGrove.resErr_netErrOrNil _root_.Perennial.EtcdGrove.resErr_errReadable
 
 theorem wp_wrapTLS :
     EtcdGrove.transport.wrapTLS.spec (GF := GF) (hG := hG) :=

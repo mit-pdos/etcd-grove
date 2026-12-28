@@ -15,7 +15,7 @@
 translate = ["!*", "healthSuccess", "healthFailed", "healthCheckGauge", "healthCheckCounter", "init.0",
   "peerMembersPath", "peerMemberPromotePrefix", "versionPath", "NewPeerHandler", "newPeerHandler",
   "newPeerMembersHandler", "peerMembersHandler.ServeHTTP", "newPeerMemberPromoteHandler",
-  "allowMethod", "versionHandler", "serveVersion",
+  "allowMethod", "versionHandler", "serveVersion", "HandleVersion", "HandleDebug", "varsPath", "HandleMetrics", "PathMetrics",
   "checkAlarms", "checkLeader", "checkAPI", "CheckRegistry.Register", "CheckRegistry.RootPath",
   "CheckRegistry.runHealthChecks", "filterCheckList", "formatQuoted", "StringSet.List", "listToStringSet",
   "recordMetrics", "activeAlarmCheck", "readCheck", "learnerCheck",
@@ -25,12 +25,17 @@ translate = ["!*", "healthSuccess", "healthFailed", "healthCheckGauge", "healthC
   "HandleHealth", "installLivezEndpoints", "installReadyzEndpoints",
   "*.JSONModelMarshal", "*.JSONModelMarshalPtr", "*.JSONModelUnmarshal", "jenc*", "jdec*",
   "jsonSetErr", "jsonDepthErr", "jsonUserErr", "jsonCycleDepth", "jencValue", "jencRaw", "jdecRaw"]
-imports = ["!*", "github.com/prometheus/client_golang/prometheus", "net/http", "encoding/json", "fmt",
+imports = ["!*", "github.com/prometheus/client_golang/prometheus", "github.com/prometheus/client_golang/prometheus/promhttp", "net/http", "encoding/json", "fmt",
   "go.uber.org/zap", "go.etcd.io/etcd/api/v3/version", "go.etcd.io/etcd/client/pkg/v3/types",
   "go.etcd.io/etcd/server/v3/etcdserver", "go.etcd.io/etcd/server/v3/etcdserver/api",
   "go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp", "go.etcd.io/etcd/server/v3/lease/leasehttp",
   "bytes", "context", "path", "strings", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/server/v3/auth",
   "go.etcd.io/etcd/server/v3/config", "go.etcd.io/raft/v3", "models.lab/jsoncodec"]
+
+# (real start-up, 2026-12-26) `serveVars` (debug.go:31), the handler of `/debug/vars`: a function whose body is not translated, and of which nothing is claimed
+# (TrustedCode/go_etcd_io/etcd/server/v3/etcdserver/api/etcdhttp.lean). `HandleDebug` registers it. Its Go body needs `expvar`, whose `init` is not in the
+# model (etc/omitted-inits.txt).
+trusted = ["serveVars"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

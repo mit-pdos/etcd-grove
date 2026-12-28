@@ -1,7 +1,7 @@
 /-
 The package fact of `go.etcd.io/etcd/client/pkg/v3/logutil` (`logutilInit`; real start-up, 2026-12-24, `True` until then,
-in `cache/v3/Base.lean`): its two variables that its functions and `embed`'s `setupLogging` read are never written again
-(no translated code stores to them), `DefaultLogFormat` holding `"json"`. What `DefaultZapLoggerConfig` holds is not
+in `cache/v3/Base.lean`): its three variables, which its functions and `embed`'s configuration read, are never written again
+(no translated code stores to them), `DefaultLogFormat` holding `"json"` and `DefaultLogLevel` `"info"`. What `DefaultZapLoggerConfig` holds is not
 said: its readers overwrite the fields that matter and hand it to `zap.Config.Build`.
 Its initializer's proof is `InitLinked.lean` (`etc/gen-init.py`). Lean-first.
 -/
@@ -29,10 +29,10 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [sem : go.Se
 
 namespace go_etcd_io.etcd.client.pkg.v3.logutil
 
-/-- `DefaultZapLoggerConfig` holds some configuration and `DefaultLogFormat` holds `"json"`, for good. -/
+/-- `DefaultZapLoggerConfig` holds some configuration, `DefaultLogFormat` holds `"json"` and `DefaultLogLevel` `"info"`, for good. -/
 def logutilInit : IProp GF :=
   iprop((∃ c : _root_.Perennial.go_uber_org.zap.Config, globalAddr DefaultZapLoggerConfig ↦□ c) ∗
-    globalAddr DefaultLogFormat ↦□ go!"json")
+    globalAddr DefaultLogFormat ↦□ go!"json" ∗ globalAddr DefaultLogLevel ↦□ go!"info")
 
 instance logutilInit_persistent : Persistent (logutilInit (GF := GF)) := by
   unfold logutilInit; infer_instance

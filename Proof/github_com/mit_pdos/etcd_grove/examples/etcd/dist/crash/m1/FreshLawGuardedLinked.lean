@@ -71,8 +71,8 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   have hLend := facadeI_codeRLend_at c d bl i (image c d bl) (⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ : BackendPU etcdDistGF)
     (W64 0) X (member c d bl i (pinInputs a)) (atCtx L) rfl
-  exact fresh_callE c d bl i a (errNe (GF := etcdDistGF)) hsd Hd hcret hb Henv hlx hprefix hSO Hfips hCL Addr withRaft rb cv lg L hL h3
-   (Perennial.EtcdGrove.NewServer.wp_proofFreshGuardedErr (G := G) (π := π) errNe c d bl i a hcw L h3 hb errAny_errNe
+  exact fresh_callE c d bl i a (errNe (GF := etcdDistGF)) (fun _ => True) (fun _ _ => trivial) hsd Hd hcret hb Henv hlx hprefix hSO Hfips hCL Addr withRaft rb cv lg L hL h3
+   (Perennial.EtcdGrove.NewServer.wp_proofFreshGuardedErr (G := G) (π := π) (fun _ => True) errNe c d bl i a hcw L h3 hb errAny_errNe
     (fun lw γil γkv => fresh_callWriter c d bl i (pinInputs a) lw γil γkv (atCtx L) rfl h3 hb)
     zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
     v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats
@@ -92,7 +92,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     EtcdServer.wp_restoreAlarmsObs EtcdServer.wp_NewUberApplier
     EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook
     config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version
-    rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer
+    (rafthttp.Transport.Start.specErrT_of_specErr errNe _ rafthttp.Transport.wp_Start) rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer
     rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api
     schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
     lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach

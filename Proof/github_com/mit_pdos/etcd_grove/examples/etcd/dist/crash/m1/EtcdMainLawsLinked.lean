@@ -1,0 +1,69 @@
+/-
+**The laws `etcdmain.Main` rests on, against the package state of a deployed member** (2026-12-25; Lean-first, no Rocq counterpart): a check, by the build, that the
+premises of each law can be met there. A law whose premises contradict a package fact would hold of nothing in the program, and what rests on it would say nothing.
+
+One theorem for each law of `etcdmain.MainLaws` (`main`'s store to `grpc.EnableTracing` is no law any more: it is proved; nor are `HandleInterrupts` and
+`notifySystemd`, proved over `notifyQuiet` and `notifySocketUnset`, two premises of no Go function, nor `serveClients`' two, the approved axioms
+`grpcCliPI_first` and `http.ServerServe_noConn_implOk` (`embed.ServeClientsLaws.holds`), nor `GOMAXPROCS`, `NumCPU` and `slices.Compact`,
+proved over Perennial's translations (p2-mainlibs, 2026-12-28)), and for the premise of `etcdmain`'s
+initializer, `netutil.GetDefaultHost.spec`: from what the two initializers leave (`Stage1.initsGive`, `Stage1.initsGive_of_inits`), the call is safe **by the law itself**. What the call takes besides, the
+object it works on, is a premise with a name: the mux, the logger, the slice, the server. Each is made after the initialization, so no package fact speaks of it.
+
+**What it does not say**: that a law is true. Only reading the Go code says so today (`notes/real-startup-plan.md`, "Can the start's statements be met?").
+
+Linking tier.
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.EtcdMainStartLinked
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+set_option maxRecDepth 100000
+
+noncomputable section
+
+namespace Perennial.EtcdGrove.etcd_dist.Skel
+open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic Robustness Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcdstart
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist
+variable [ExtSemantics clockExt] [ClockSemOk]
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
+  GooseGlobalGS.gooseInvGS etcdFsSemOk
+
+section member
+variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics] [go.BasicIntoValInj]
+  [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+  [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+  [main_sem : go_etcd_io.etcd.server.v3.etcdmain.Assumptions]
+  [G : GooseGlobalGS .hasLC etcdDistGF]
+variable [π : NetProtoGS]
+
+/-- `netutil.GetDefaultHost()`, which `embed`'s initializer calls: its premise is a package fact of this state too. -/
+theorem Stage1.deployed_GetDefaultHost (L : GooseLocalGS etcdDistGF) (ig : GoString → IProp etcdDistGF)
+    (h : letI : GooseLocalGS etcdDistGF := atCtx L
+      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+      netutil.GetDefaultHost.spec (GF := etcdDistGF) (hG := hG)) :
+    letI : GooseLocalGS etcdDistGF := atCtx L
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    Stage1.initsGive L ig ⊢
+      WP (App (Val (@! go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost)) (Val #())) {{ _v, True }} := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iintro ⟨Hown, #Hsrv, #Hmain, Hmet⟩
+  iapply h $$ []
+  · iPkgInit
+  inext
+  iintro *
+  itrivial
+
+end member
+
+end Perennial.EtcdGrove.etcd_dist.Skel

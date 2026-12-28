@@ -30,7 +30,8 @@ theorem transport.newKeepAliveListener.wp_proof
     (hCfg : _root_.Perennial.net.ListenConfig.Listen.spec (GF := GF) (hG := hG))
     (hNew : transport.NewKeepAliveListener.spec (GF := GF) (hG := hG))
     (hServe : netListenerOpenOn_lisServeFinal.law (GF := GF) (hG := hG))
-    (hErr : resErr_netErrOrNil.law (GF := GF) (hG := hG)) :
+    (hErr : resErr_netErrOrNil.law (GF := GF) (hG := hG))
+    (hRd : resErr_errReadable.law (GF := GF) (hG := hG)) :
     transport.newKeepAliveListener.spec (GF := GF) (hG := hG) := by
   intro cfg dc lc la P Q hctl
   wp_start as ⟨#Ha, Hcfg⟩
@@ -63,7 +64,8 @@ theorem transport.newKeepAliveListener.wp_proof
       ileft
       iframe Hs
       ipureintro; rfl
-    · ihave #He := hErr _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
+    · ihave #Hrd := hRd _ _ _ _ _ _ $$ [$Hsys $HE]
+      ihave #He := hErr _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
       ihave %hnn := net.resErr_netErr _ _ _ _ _ _ _ $$ HE
       have hne : err ≠ interface.nil := net.netErr_ne_nil (hnn.2 (by simp))
       iunfold netErrOrNil at He
@@ -78,6 +80,7 @@ theorem transport.newKeepAliveListener.wp_proof
       iframe Hcfg
       iright
       iframe He
+      iframe Hrd
       ipureintro; rfl
   · icases Hcfg with (%h | Hcfg)
     · exact absurd h hc
@@ -104,7 +107,8 @@ theorem transport.newKeepAliveListener.wp_proof
       ileft
       iframe Hs
       ipureintro; rfl
-    · ihave #He := hErr _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
+    · ihave #Hrd := hRd _ _ _ _ _ _ $$ [$Hsys $HE]
+      ihave #He := hErr _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
       ihave %hnn := net.resErr_netErr _ _ _ _ _ _ _ $$ HE
       have hne : err ≠ interface.nil := net.netErr_ne_nil (hnn.2 (by simp))
       iunfold netErrOrNil at He
@@ -119,6 +123,7 @@ theorem transport.newKeepAliveListener.wp_proof
       iframe Hcfg
       iright
       iframe He
+      iframe Hrd
       ipureintro; rfl
 
 end proof

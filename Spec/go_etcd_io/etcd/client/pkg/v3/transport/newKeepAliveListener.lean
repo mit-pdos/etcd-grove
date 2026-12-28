@@ -1,7 +1,7 @@
 /-
 `transport.newKeepAliveListener(cfg, addr)` (`listener.go`): listens at `addr`, a valid address or a wildcard whose protocols
 are set (`lisAddrProto`), with `net.Listen` if `cfg` is `nil` and else with `cfg.Listen`, `cfg` without a `Control` function; the right
-to serve the listener, whose connections have the keep-alive options set, or an error and no listener.
+to serve the listener, whose connections have the keep-alive options set, or an error that can be read (`errReadable`) and no listener.
 -/
 module
 
@@ -28,7 +28,7 @@ abbrev transport.newKeepAliveListener.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ lisAddrProto la P Q ∗ (⌜cfg = null⌝ ∨ cfg ↦{dc} lc) }}
     (App (App (Val (@! transport.newKeepAliveListener)) (Val #cfg)) (Val #la))
   {{ (l : GoInterface) (err : GoInterface), RET (PairV #l #err); (⌜cfg = null⌝ ∨ cfg ↦{dc} lc) ∗
-      ((⌜err = interface.nil⌝ ∗ lisServe l (netAcceptedFinal la P Q)) ∨ (⌜l = interface.nil⌝ ∗ netErrOk err)) }}
+      ((⌜err = interface.nil⌝ ∗ lisServe l (netAcceptedFinal la P Q)) ∨ (⌜l = interface.nil⌝ ∗ netErrOk err ∗ errReadable err)) }}
 
 end spec
 

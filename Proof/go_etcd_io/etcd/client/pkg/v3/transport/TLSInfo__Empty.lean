@@ -27,7 +27,7 @@ theorem transport.TLSInfo.Empty.wp_proof :
   wp_start as -
   wp_auto
   repeat' (first | wp_if_destruct | wp_auto)
-  all_goals (iapply HΦ; itrivial)
+  all_goals (iapply HΦ; ipureintro; simp_all)
 
 end proof
 

@@ -20,6 +20,47 @@ One entry per defect, newest first, in this format:
 - **Decision.** Approved (#102 8069835182, coordinator-E, 2026-12-25): the axiom claims less.
 
 ## 2026-12-24: a failed `NewServer` gives no server (`p2-su-start/2026-12-24`)
+## 2026-12-26: `promhttp.Handler()` is an axiom, and `serveVars` a trusted body of which nothing is claimed (`p2-su-bodies-land/2026-12-26`)
+
+- **Specs.** `etcdhttp.HandleVersion.law`, `HandleDebug.law` and `HandleMetrics.law`: until now hypotheses (`embed.ServeClientsLaws`), texts unchanged. Proved.
+- **New trust.** The axiom `promhttp.Handler.implOk` over the opaque `promhttp.Handler.impl`, and the opaque `serveVars.body` with no axiom.
+- **Evidence.** `notes/axiom-review/promhttp-handler.md`; Go: `examples/axiomcx/promhttphandler`.
+- **Consequence.** `embed.Etcd.serveClients.wp_linked` asks for a run whose `httpmuxgo121` GODEBUG setting is not `"1"`, as `http.HandleFunc_spec` does; its callers have it
+  (`Stage1.MainPremises.mux`).
+- **Decision.** Approved by coordinator-E after the review (#102, comments 8088818225 and 8093745918).
+
+## 2026-12-26: `URLs.String` reads a URL's `User` (`p2-su-bodies-land/2026-12-26`)
+
+- **Spec.** `types.URLs.String.law` (`Spec/go_etcd_io/etcd/client/pkg/v3/types/URLs__String.lean`), until now a hypothesis (`MainLaws.urlsString`).
+- **Defect.** It took any URL. `URL.String` reads `*u.User` if the field is not nil, and the law owned nothing there.
+- **Evidence.** Reading (`net/url/url.go`, `Userinfo.String`). The axiom `http.URLStringAny_ok` has the same defect: known, `notes/axiom-review/translated-bodies.md`.
+- **Change.** It takes plain URLs (`http.urlRootPlain`), which its one caller has (`etcdmain.afterStart.law_holds`). Proved over the translated body.
+- **Decision.** No axiom's text and no top-level theorem changes. The translated body moves the trust rows of 15 axioms: approved by coordinator-E (#102, comment 8093745918).
+
+## 2026-12-25: k8s's `CheckClient` asks for a client that dials with no proxy and no TLS (`p2-su-preface/2026-12-24`)
+
+- **Spec.** `defaultFeatureSupportChecker.CheckClient.implOk`'s premise `checkClientOk` (`Proof/k8s_io/apiserver/pkg/storage/etcd3/Base.lean`).
+- **Defect.** It said nothing of a proxy. `CheckClient` calls `Status` on each endpoint, which makes a new gRPC connection (`Client.Dial`);
+  behind a proxy that connection starts with `CONNECT`, which `grpcCliPI_first` excludes.
+- **Evidence.** The review of `grpcCliPI_first` ran it with `HTTPS_PROXY` set (`gok8s/`): the proxy got `CONNECT`. No program here reaches it.
+- **Change.** `checkClientOk` gains `clientDialsDirect c'` (`InvClientNew.lean`), which `clientv3.New`'s client gives (`clientCheckFields`).
+  After the recheck it also says that the client's `creds` are nil and its endpoints plain: with TLS the first bytes are a ClientHello (by reading).
+  The dial options' predicates (`grpcDialOptIs`, `dialOptsAt`, `noProxyOptsAt`) are now stated for any `hlc`.
+- **Decision.** Proposed, not approved (#102): the axiom claims less.
+
+## 2026-12-25: a premise about the environment holds only where the environment is there (`p2-su-envis/2026-12-24`)
+
+- **Definitions.** `http.noProxyEnv` (`Proof/net/http/Boundary.lean`), `etcd_dist.noProxyEnv` (`S5Interim.lean`), `EtcdVerifyOff`
+  (`Proof/go_etcd_io/etcd/client/pkg/v3/verify/Env.lean`).
+- **Defect.** They were `Fs.EnvAll P`: `P` under every registration of the Linux extension at `fs_interp`. A proof chooses the
+  interpretation. With another one, each held of any environment. Eleven axioms take one of them as a premise.
+- **Evidence.** `Proof/net/http/EnvAllFree.lean`: `interp2`, `noProxyEnv_free2`, `wp_getenv2` (standard axioms only). No proof of a whole
+  program was written. Found by the review of `grpcCliPI_first`.
+- **Change.** `Fs.EnvIs P` in place of `Fs.EnvAll P`: the extension is registered at `fs_interp`, and `P`. `envIs_of` in place of
+  `envAll_of` where the fact is made.
+- **Decision.** Approved by coordinator-E (#102, 8068917929): it changes the meaning of the eleven axioms (each claims less).
+
+## 2026-12-24: a failed `NewServer` gives no server (`p2-su-start/2026-12-24`)
 
 - **Spec.** `server.newServerAt`, the call in `server.nsStepE` and so in `MemberDiskI.newServer.lawE` (`dist/server/NewServerStep.lean`).
 - **Defect.** Its error case said nothing of the first result. `StartEtcd` stores it in `e.Server` before it tests the error, and its deferred `Close`
@@ -49,6 +90,25 @@ One entry per defect, newest first, in this format:
 - **Evidence.** `AddFlags` calls `fs.StringVar(&cfg.DiscoveryCfg.Secure.Cert, …)` and the like: `embed.Config.AddFlags.spec`.
 - **Change.** The post gains `embed.ownDiscovery r.secure r.auth` (`Proof/go_etcd_io/etcd/server/v3/embed/Defs.lean`).
 - **Decision.** Ours: a stronger post of a proved spec; no axiom's text changes.
+## 2026-12-25: etcd's timeout listener with timeouts (`p2-su-timeoutconn/2026-12-24`)
+
+- **Specs.** `timeoutConn.{Read,Write}.spec`, `rwTimeoutListener.Accept.spec`, `newKeepAliveListener.spec`, `newListener.spec`,
+  `NewListenerWithOpts.spec`, `keepaliveListener.Accept.spec`, `NewKeepAliveListener.spec` (`Spec/go_etcd_io/etcd/client/pkg/v3/transport/`). New:
+  `timeoutConn.{startRead,SetReadDeadline,SetDeadline}.spec`, `NewTimeoutListener.spec`.
+- **Defect.** They asked for no read timeout, or no timeout at all. The peer listener `embed` makes has both (5s).
+- **Evidence.** The fork's 886590a69 keeps a `Read`'s error until the read deadline is set again. It does not keep the error of its own
+  `SetReadDeadline` (`nonissues/etcd-timeoutconn-deadline-error-not-kept.md`), which is harmless over a TCP connection only.
+- **Change.** The timeouts are arbitrary. `rwTimeoutListener.Accept` asks that the wrapped connections be `connDeadlineFinal` (new,
+  `Proof/net/ListenerDeadline.lean`: after a failed `SetReadDeadline` or `SetDeadline` no `Read` returns a byte), proved of a `*net.TCPConn`; the keep-alive
+  listener's two specs take and give it. `newListener`'s and `NewListenerWithOpts`'s premise "no timeout" becomes "no timeout, or the options'
+  `ListenConfig` has no `Control` function", which every option of the package meets. `newKeepAliveListener` takes such a `ListenConfig` or `nil`.
+- **The timeout dialer** (`timeout_dialer.go`, the wrapper's other builder) has no spec. The trusted one it could affect,
+  `transport.NewTimeoutTransport.implOk`, holds as before: `NewTransport` always sets the transport's `DialContext`, and net/http's
+  `Transport.dial` calls `Dial` only when `DialContext` is nil (go1.27.3), so the dialer never runs. To check again if etcd's
+  `NewTimeoutTransport` changes which of the two it sets, so when the etcd pin passes etcd-io/etcd#22639.
+- **Decision.** Approved by coordinator-E (#102 8071466108): 12 rows' fingerprints, which move through the translated `transport`, the `import all` of
+  `Proof.net.ListenerOk` by `newListener`'s proof, and the comments corrected. No axiom's text, no contract of `Proof/net/ListenerOk.lean` and nothing of the net extension changes.
+  `SpecPlan/` is not touched.
 ## 2026-12-24: the member-level laws of `NewServer` cover etcd's own `StartEtcd` (`p2-su-mlaw/2026-12-24`)
 
 - **Specs.** `newServerFresh.law` (`D/restart/NewServerImageLaw4.lean`), `MemberDiskI.newServer.law` (`D/robust/NewServerFacade.lean`) and the step they
@@ -1420,6 +1480,52 @@ One entry per defect, newest first, in this format:
 
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
+
+## 2026-12-25: `Stage1.etcdMain_run` no longer asks for the right to listen (`p2-su-listenrev/2026-12-25`)
+
+- **Specs.** `Stage1.mainRows`, `Stage1.mainNamed` (`crash/m1/{EtcdMainLinked,EtcdMainStartLinked}.lean`): proved composition, no top-level result.
+- **Defect.** They asked for `lisAddrProto` at grpc's protocols beside `grpcAddrAt`, which implies it: `grpcAddrAt` is sealed, and no law said so.
+- **Evidence.** `grpcAddrAt`'s definition (`InvGrpcWire.lean`).
+- **Change.** The law `grpcAddrAt_lisAddrProto` (`InvGrpcListenOk.lean`, a theorem); both lose the row, and `mainNamed` its parameter `Svc`. What
+  the law lets a raw program learn: `notes/axiom-review/grpc-clipi-preface.md`, last section.
+- **Decision.** Approved by coordinator-E (#102, comment 8088818225). No trusted text changes, but it names protocols that an earlier review counted on as unnamed; the approval asks for a gate, in a
+  branch of its own, that refuses a spec of a redirect-following HTTP client that does not check its target.
+
+## 2026-12-25: `etcdmain.Main` at a member of any deployment: any KV floor and service table (`p2-su-peers/2026-12-25`)
+
+- **Specs.** `Stage1.etcdMain_linked`, `Stage1.serveClients_linked`, `clientServer_law_holds`; `Serve_dist.servesOff_maintenanceOn`; the field `etcdmain.MainLaws.v3rpcServer`.
+- **Defect.** They were for a member with no KV floor and the table without Maintenance. `etcd_robust` gives a member a floor and the Maintenance table when the
+  deployment has a maintenance, moveLeader or health client, so the theorem could not be used there. `servesOff_maintenanceOn` dropped the thread's resources.
+- **Evidence.** `crash/m1/MaintBootLinked.lean` (`kvFloorsFresh_alloc`), `crash/robust/ThmA.lean` (`startBoth .. g ..`).
+- **Change.** The theorems take a floor `g` and a table that the member serves (`Serve_dist.ServedAs`, proved for the three tables in `ServedTablesLinked.lean`). The old statement is
+  `Stage1.etcdMain_plain`; its address row is `etcdAddrAtW` unfolded. `servesOff_maintenanceOn` returns `srvGoRes s`. `v3rpcServer` now also says
+  what the Maintenance server it registers is (`maintenanceAt`), as `Server.withMaintenance` already does for `etcdstart.Serve`.
+- **Decision.** Ours: proved specs and laws, and a stronger hypothesis that the same proof gives; no trusted text changes.
+
+## 2026-12-25: `serveClients` at the member: what the start's specs had to carry (`p2-su-peers/2026-12-25`)
+
+- **Specs.** `embed.serveCtx.serve.spec` and `embed.clientServer.law`; `srvServeCfg` (`InvServe.lean`); the member's rows `memberBuiltRow`,
+  `memberStartedRow`, `memberServedRow` (`crash/robust/`); `Serve_dist.servesOn_registeredOn`, `servesOff_registeredOn`; `Stage1.etcdMain_linked`.
+- **Defect.** (1) `serve` took the member's facts when it was called, but a member gives them only after `ReadyNotify`. (2) `serve` and
+  `v3rpc.Server` both need the thread's token. (3) Nothing said that the server's configuration has no gRPC gateway, which `serve` reads. (4) The
+  rows dropped that the member's logger is a logger. (5) The registered server's law dropped the thread's resources.
+- **Evidence.** `server/embed/serve.go:136` (`<-s.ReadyNotify()`), `:153` (`s.Cfg.EnableGRPCGateway`); the proof of `clientMember_of_memberUp`.
+- **Change.** (1) `embed.clientMember`: the facts come at the receive. (2) The thread's token is lent, by level. (3) One more cell in `srvServeCfg` and
+  one more clause in `server.memberUpAt`; no axiom's statement reaches either. (4) The rows have `zapLoggerOk lg`. (5) The laws return `srvGoRes s`.
+- **Kept open.** `grpc.KeepaliveParams.lawDefaults`: its spec has the premise `grpc.keepaliveMinIs`, which grpc's initializer makes true and its package fact does
+  not say (closed the same day: the fact now says it, see the keepalive entry). `grpcAddrAt` is sealed: that it gives the right to listen with grpc's own protocols is not a law, so `Stage1.etcdMain_linked` asks for
+  both rows (closed since by a law, the entry on the right to listen).
+- **Decision.** Ours: proved specs and laws; no trusted text changes. The second open point waits for a decision.
+
+## 2026-12-25: `createMux` only reads the user handlers' map; `Stop` cannot have a triple of its own (`p2-su-peers/2026-12-25`)
+
+- **Spec 1.** `embed.serveCtx.createMux.spec`. It asked for the whole map `userHandlers`; `serve` has it read-only (`ownServeCtx`). Any fraction now.
+- **Spec 2.** `(*grpc.Server).Stop` (`embed.grpcServeStop.law`, `embed/ServeParts.lean`; a hypothesis, not proved). `Serve` takes the server for good and returns
+  nothing of it, so nothing is left to tell `Stop` that `NewServer` built it, and a zero `grpc.Server` makes `Stop` panic. The law is `Serve`'s spec with
+  one more conclusion: `Stop` may be called now.
+- **Evidence.** `server/embed/serve.go:190-196` (the deferred `gs.Stop()`); grpc-go v1.84.0 `server.go:1676-1735`.
+- **Proposed.** `grpc.Server.Serve.spec` gains the conclusion. That changes the text of the axiom `grpc.Server.Serve.wp_proof`.
+- **Decision.** 1 ours: a proved spec, weaker premise. 2 open: a change at the trust boundary.
 
 ## 2026-12-25: `rafthttp.addPeerToProber` asks that the peer's address is an HTTP address reached with no proxy (`p2-su-httpproxy/2026-12-24`)
 
@@ -68282,6 +68388,17 @@ The two production deployment statements are unchanged.
 - **Why**: etcd's own `main` builds a JSON logger at error level; `zapLoggerOk` describes `NewNop`'s logger only, and a predicate for a real one would reach every logging spec.
 - **Change**: none to existing specs. The model returns `NewNop`'s logger and no error; what it hides: `notes/known-limitations.md`.
 - **Decision**: approved by coordinator-E (#102 8046781140; the 26 rows, 8049346804), by zeldovich's ruling that weak models of printing and logging are tolerated.
+### 2026-12-24: the contract of a served connection (`connReadOk`), bytes after a failed `Read`
+
+- **Spec**: `connReadOk`, `connMethodsOk`, `netConnOk` (`Proof/net/ListenerOk.lean`); `timeoutConn.Read.spec`, `rwTimeoutListener.Accept.spec`
+  (`Spec/go_etcd_io/etcd/client/pkg/v3/transport/`).
+- **Defect**: the contract let bytes follow a `Read` that timed out, whoever had set the deadline. net/http's header parser drops a `Read`
+  error (`bufio.(*Reader).ReadLine` returns a partial line with a `nil` error) and reads on, so with such a connection a handler gets a request nobody sent, which
+  `http.ServerServe_implOk` said cannot happen.
+- **Evidence**: `examples/stdlib/servelis/failedread_test.go`; in etcd, `issues/etcd-peer-read-timeout-truncated-header.md`. Found by an independent review.
+- **Change**: the reader's state says that a `Read` failed (`RdSt.failed k`); bytes then need that the read deadline was set since, and only the server
+  holds the right to set it (`rdlLaws`). `timeoutConn.Read.spec` and `rwTimeoutListener.Accept.spec` ask that there be no read timeout.
+- **Decision**: made here for the contract; the axioms that name it and the net extension's D27 wait for approval.
 
 ### 2026-12-24: the logger's mutex after `parse`
 
@@ -68434,6 +68551,43 @@ The two production deployment statements are unchanged.
 - **Defect**: `True`, so no proof could know what `RegisterLockServer` and `RegisterElectionServer` register.
 - **Change**: the service descriptor, as for `grpc_health_v1` (`lockDescs`, `electionDescs`). The initializers prove it.
 - **Decision**: made; no axiom.
+### 2026-12-25, #102: a gRPC client's connection uses no proxy
+
+- **Specs**: `grpc.NewClient.spec`, `DialContext.spec`, `Dial.spec` (`grpcDialDirect`), `grpcConnCore` (`grpcConnDirect`); clientv3's `clientCfgOk`,
+  `Client.dial`, `dialWithBalancer`, `Dial`, `maintenanceEndpoint` (`clientDirect`); QuePaxa's `Server.spec`, `StartProposers.spec`.
+- **Defect**: they said nothing of the proxy variables. Behind a proxy grpc-go sends `CONNECT` to the proxy first, which may be the port of another
+  server of the program, so what reaches a gRPC address need not start with the HTTP/2 preface.
+- **Evidence**: `examples/stdlib/servelis/proxy_test.go` (`TestProxyCrash`, `TestProxyIsOtherPort`); grpc-go v1.84.0 `resolver_wrapper.go:89`, `internal/transport/proxy.go`.
+- **Change**: one of three facts of Go is asked: `WithNoProxy()`, a loopback target, or no proxy variable in the environment the process starts with. The
+  connection keeps it. QuePaxa's driver checks the environment (`proxyEnvSet`) and a server returns if a variable is set.
+- **Decision**: coordinator-E, #102 8066226199 (design (c)); the law it serves, `grpcCliPI_first`, and QuePaxa's Go change wait for approval.
+
+### 2026-12-25: a listener's error can be read by etcd's main
+
+- **Specs**: `transport.newKeepAliveListener.spec`, `newListener.spec`, `NewListenerWithOpts.spec`; `embed.configureClientListeners.law`,
+  `configurePeerListeners.law`, `embed.StartEtcd.spec`, `etcdmain.startRet`.
+- **Defect**: at an error they gave `netErrOk`: the error's own methods return. It does not say what the error wraps, and etcd's `main` walks the
+  error of `StartEtcd` (`errors.AsType[*v2discovery.DiscoveryError](err)`, `server/etcdmain/etcd.go`), which unwraps it. So the branch could not be proved.
+- **Evidence**: the proof of `etcdmain.afterStart`.
+- **Change**: `errReadable` (`Spec/errors/ErrReadable.lean`) beside `netErrOk` in the three of `transport`, in place of it in `embed` and `etcdmain`. It comes
+  from the net extension's own description of a failed listen (`resErr_errReadable`, `Proof/net/ListenErrLinked.lean`): an `*net.OpError` around
+  `poll.ErrNetClosing` or an `*os.SyscallError` of an `Errno`. `net.Listen.spec` and `ListenConfig.Listen.spec` (both proved) are as before, and so are `netErrOk` and `lisServe`.
+- **Decision**: made; stronger posts, no axiom.
+
+### 2026-12-25: the peer half of `embed.StartEtcd`
+
+- **Specs**: `embed.configurePeerListeners.law`, `embed.Etcd.servePeers.law`, `embed.startReady`, `embed.startCfgOk`, `etcdmain.startMore`,
+  `etcdmain.memberStart.law`, `transport.TLSInfo.Empty.spec`; `embed.ownPeerListeners` (the slice of listeners is read-only).
+- **Defect**: `configurePeerListeners` reads `rafthttp.ConnReadTimeout` and `ConnWriteTimeout`, which a program may set at its start, and the law did not
+  say that the start is over. It did not say that there is no peer TLS either, so the listener could be a TLS one. `servePeers.law` was for any number of
+  listeners, but a started server has the request resources of one `http.Server.Serve`. `TLSInfo.Empty`'s post was `True`.
+- **Evidence**: the two proofs.
+- **Change**: the premise `startOver`, which `memberStart.law` gives (it consumes the package state); no peer certificate and key file, from the command
+  line (`memberArgs_startMore`); one listener in `servePeers.law`; `Empty` returns whether both files are unset. The post of `servePeers.law` does not speak of the
+  new `close` functions, which call `http.Server.Shutdown`: no spec, and `Serve`'s contract excludes it.
+- **Decision**: made; the laws are ours, and no axiom changes. `Stage1.etcdMain_linked` no longer takes the peer half's two laws nor `Ap`; it takes
+  `godebugHttpmuxgo121 ≠ "1"` (as the three top-level statements do), which `etcdhttp.NewPeerHandler` needs.
+
 ### 2026-12-25: `rafthttp`'s two timeouts are not owned by etcd's main
 
 - **Specs**: `embed.Config.AddFlags.spec`, `etcdmain.newConfig.spec`, `config.configFromCmdLine.spec`, `config.parse.spec`; on the branch of the real `main` also
@@ -68448,6 +68602,67 @@ The two production deployment statements are unchanged.
 - **What it does not cover**: a command line that sets `--raft-read-timeout` or `--raft-write-timeout`. `flag`'s set keeps the variables' addresses and says nothing of
   their ownership, and the settings of `etcdmain.MainArg` have neither flag. A `startCell` has one value for good, so other values need another rule.
 - **Decision**: made; no axiom.
+- **What the preconditions rest on now** (`Proof/go_etcd_io/etcd/server/v3/etcdmain/MainStartLinked.lean`, corrected 2026-12-25): `etcdmain.initMain.wp_of` runs `etcdmain`'s
+  initializer and takes `isPkgInit etcdmain` and the package state together from what it leaves (`etcdmain.initialized_rows`). Then `Main(args)` is safe by `Main.spec`, given
+  `DefaultLogLevel ↦□ lvl` as a premise about the state after initialization. No theorem gives that row today, so this is not a full check of the precondition.
+  Until this correction the theorem had the hypothesis `isPkgInit logutil ⊢ DefaultLogLevel ↦□ lvl`. It is false for every `lvl`: `logutil`'s initializer establishes the package
+  fact while it still owns the variable in full, so with the hypothesis its first run proves `False` (checked in Lean, not kept). The theorem said nothing.
+  A third conjunct of `logutilInit` gives the row at `"info"`, and was tried, but it moves the fingerprints of the axioms whose statements reach that package fact, so it
+  waits for approval.
+
+### 2026-12-25: `etcdmain.afterStart.law` proved over three laws
+
+- **Spec**: the statements of `startEtcdOrProxyV2` after `startEtcd` (`etcdmain.afterStart.law`), until now a hypothesis (`MainLaws.afterStart`).
+- **Change**: its precondition also has `isPkgInit etcdmain`, which the caller has. Proved in `Proof/go_etcd_io/etcd/server/v3/etcdmain/AfterStart.lean` from what
+  `startEtcd` returns: an error that can be read is printed and the program exits; a started server is waited for, then `osutil.Exit` (new spec, proved).
+- **What it takes** (`MainLaws.{handleInterrupts,notifySystemd,urlsString}` in place of `afterStart`): `osutil.HandleInterrupts(lg)` returns; `notifySystemd(lg)` returns;
+  `types.URLs.String()` of at most one URL returns. The first two wait for a decision about signals and `NOTIFY_SOCKET`; the third is translated by name only.
+- **Decision**: made; no axiom.
+
+### 2026-12-25: a gRPC server with `grpc.KeepaliveParams` has no spec (fixed)
+
+- **Specs**: `grpc.NewServer.spec` and what `grpc.Server.Serve.wp_proof` (an axiom) says of the server (`srvOptsIs`, `srvConnOptsAs`).
+- **Defect**: too narrow. They require the default keepalive parameters. etcd's `Etcd.serveClients` passes `grpc.KeepaliveParams({Time: 2h, Timeout: 20s})` unless
+  `--grpc-keepalive-interval` or `--grpc-keepalive-timeout` is 0, so the server of the real `main` is not covered. The programs over `etcdstart.Serve` do not pass the option.
+- **Evidence**: `server/embed/etcd.go:782-788`. The option is not `.neutral`: `srvOptsSameBut` fixes the field, because a `MaxConnectionAge` that is negative or 1 to 9 ns panics on a
+  connection's goroutine. etcd leaves `MaxConnectionAge` zero, which the transport replaces by no maximum. `grpc.KeepaliveParams.spec` proves what the option does (`grpc.keepaliveOpt`).
+- **Proposed change** (corrected the same day; the first text here allowed any parameters whose `MaxConnectionAge` is zero, which lets in negative and tiny durations nobody has checked):
+  `srvOptsIs` accepts the default parameters or exactly `{Time: 2h, Timeout: 20s}` with the rest zero, and a new kind of `SrvOptKind` carries only those. The transport replaces a zero `Time`
+  by 2h and a zero `Timeout` by 20s (`internal/transport/http2_server.go:227-243`, `defaults.go:36-39`), so etcd's parameters are the ones it uses by default. Measured by a build
+  of this tree: it changes the meaning of two axioms, `grpc.Server.Serve.wp_proof` and `grpc_prometheus.ServerMetrics.InitializeMetrics.implOk`.
+- **Also**: `KeepaliveParams` reads `internal.KeepaliveMinServerPingTime` (1s), a cell that `grpc/internal`'s initializer drops (`grpc.keepaliveMinIs` is a premise). It would be kept in
+  `internalInit`, which changes the meaning of 30 axioms (measured the same way) and assumes nothing: the initializer's proof still proves the fact.
+- **Change** (`p2-su-peers/2026-12-25`): both, as proposed: `srvKeepalive2h` and the kind `.keepalive` (`InvGrpcServer.lean`), and `KeepaliveMinServerPingTime` in `internalInit`. With them
+  `v3rpc.Server` with `serveClients`' options (`embed.wp_Server_clientOpts`) and `grpc.KeepaliveParams.lawDefaults` are proved, and `etcdmain.MainLaws` and `embed.ServeClientsLaws` lose a field each.
+- **Decision**: approved by coordinator-E (issue #102, comment 8081060973). The condition, a list of every read of the parameters in grpc-go v1.84.0, is met: each goes through the transport's
+  defaulting, so zero and etcd's values are the same to it.
+
+### 2026-12-25: grpc's `EnableTracing`, a variable set at the start (`p2-su-tracingoff`; approved, #102 "A1" 8088818225, not landed)
+
+- **Defect.** grpc's package fact said `EnableTracing ↦□ false`, so `etcdmain.storeTracing.law` (`main`'s first statement stores `false` there) was false, and every theorem with it among its hypotheses
+  (`etcdmain.MainLaws`) said nothing.
+- **Change.** `fixCell S a v` (`Proof/runtime/FixCell.lean`) is `startCell` with a second way to become read-only: a package of `S` is initialized. `grpcInit` has it for `EnableTracing` at `grpcFixers`: `dist/kvremote`,
+  `dist/putget`, `auth`, `leaseN`, `grpcdriver`, `etcdutl/v3/snapshot` and QuePaxa's `raxos/replica/src`. `tracingOff` is the read-only fact (`Proof/google_golang_org/grpc/TracingOff.lean`). It is a premise of
+  `grpc.{NewClient,Dial,DialContext,NewServer}.spec`, a clause of `grpcConnCore`, `grpcSrvNew`, `clientCfgOk`, `retryClientOk`, `clientCoreAt` and `v3rpc.grpcCfgOk`, and the fact of the seven packages (QuePaxa's beside its own).
+  `etcdstart.NewClient.spec`, `etcdstart.NewClients.{spec,specO,maintSpec}` and `cluster3.NewClient.spec` take it as a premise.
+- **The store** is proved (`etcdmain.storeTracing_law_holds`), at a table of the package state that says that none of `grpcFixers` is initialized (`pkgInitOff grpcFixers g`). `MainLaws.storeTracing` is gone.
+- **Statements that changed because a callee's or a carrier's did**: `etcdmain.Main.spec`, `etcdmain.initMain.wp_of`, `Stage1.mainRows` (hence `Stage1.etcdMain.law` and `Stage1.etcdMain_run`) and `Stage1.initsGive` (the table);
+  `client.grpcCfgOk_of_startedM` and its `.law` (a fancy update in place of a basic one: a started server's rafthttp transport has `startOver`, which gives `tracingOff`); `grpcproxy.wp_NewServer` (`tracingOff`).
+- **The deployed member.** The first list had `examples/lib/etcdstart`, which the member's package `examples/etcd/dist/server` imports, so the store had no proof there and the approval was withdrawn. The list now has the packages of
+  the client programs in its place. Who enters grpc at an example's `etcdstart` has `tracingOff` from one of them, or from `startOver`, which the start bundles have (`etcdstart.memberStartRes_over`). `Stage1.deployedRun`
+  checks the store, `Main` and `startEtcdOrProxyV2` at the member's state.
+- **Decision.** Approved in #102 (8083570616, with the conditions of 8083641027; as converted, with its internal statements: 8088818225). The conditions are met by lemmas used by no proof: the new form of `ServerMetrics.InitializeMetrics`' axiom from the old
+  (`…/providers/prometheus/InitializeMetricsTracing.lean`), each of QuePaxa's six message predicates from its new form and one registry with all six values (`QuePaxa/Proof/raxos/replica/src/TracingOff.lean`), `bootstrap`'s two probes
+  of the WAL from the restart contract's premises (`etcdserver/RestartSavedLinked.lean`), and `memberStart.member_both` (`examples/etcd/dist/server/MemberStartLinked.lean`), both branches at the member.
+- **Open.** `MainDeployment.spec` and `MainDeploymentLogger.spec` still take `startOver`: the member's program does not run etcd's `main` in this tree, and to join it they must take the package state.
+
+### 2026-12-25: `logutil`'s package fact has `DefaultLogLevel`
+
+- **Spec**: `logutilInit` (`Proof/go_etcd_io/etcd/client/pkg/v3/logutil/PkgInit.lean`); `Stage1.mainRows`, `Stage1.mainNamed`, `etcdmain.initStart.wp_of`, `etcdmain.initMain.wp_of`.
+- **Defect**: `startEtcdOrProxyV2` reads `logutil.DefaultLogLevel`, and no theorem gave its row: `logutil`'s initializer dropped it. The start's checks and `Stage1.etcdMain_run` took it as a premise.
+- **Change** (`p2-su-loglevel/2026-12-25`): `logutilInit` has `DefaultLogLevel ↦□ "info"`, proved by the initializer. `etcdmain.level_row` gives the row from `isPkgInit etcdmain`, and the
+  premise is gone from those four and from `Stage1.etcdMain_run`, whose level is now `"info"`.
+- **Decision**: approved by coordinator-E (issue #102, comment 8083570616): the 13 axioms whose statements reach the fact change meaning with no change of text.
 
 ### 2026-12-25: `time.Duration.String` returned some string
 
@@ -68456,6 +68671,27 @@ The two production deployment statements are unchanged.
   `time.ParseDuration` reads back.
 - **Change**: `String` returns `time.durationString` of the duration, `time.durationText` when it is not negative; the three others say which bytes. Proved, no axiom. Callers adapted.
 - **Decision**: made. The specs belong in Perennial (`notes/perennial-changes.md`).
+### 2026-12-26: `grpc.Server.Serve` says nothing of a later `Stop`
+
+- **Spec**: `grpc.Server.Serve.spec` and its axiom `grpc.Server.Serve.wp_proof`; `embed.grpcServeStop.law`.
+- **Defect**: too weak. etcd's `serveCtx.serve` calls `gs.Stop()` once `gs.Serve` has returned and `m.Serve` has failed (`server/embed/serve.go`). `Serve` takes the
+  server and its post is `True`, so the call has no proof; `Stop` has no spec.
+- **Change** (`p2-su-servestop/2026-12-26`): the axiom over `grpc.Server.Serve.specStop`, whose post is one call of `Stop`. `spec` is the theorem
+  `grpc.Server.Serve.wp_proofSpec`, which the `Link`s use. `embed.grpcServeStop.law` gives one call, not any number.
+- **Also**: `Stop` calls `grpcsync.Event.Fire`, which had no translated body: the axiom would have spoken of a method that nothing pins (pin-check). It is now
+  translated, in a commit of its own, which moves 35 fingerprints with no change of text.
+- **Evidence**: `/shared/tmp/ps2/p2-su-peers/serve-stop/request.md` (the source, Go runs, the variants that are false).
+- **Decision**: approved by coordinator-E (#102, comment 8088818225). `Stop` and `GracefulStop` while `Serve` runs stay uncovered. Linked: `embed.ServeClientsLaws` has no field for it.
+
+### 2026-12-26: the error of `transport.NewTimeoutTransport` cannot be read
+
+- **Spec**: the axiom `transport.NewTimeoutTransport.implOk`, over `implSpecP`.
+- **Defect**: too weak. Of an error it says only that it is not nil. etcd's main searches the error that comes up through `NewServer` for a `*DiscoveryError` and
+  logs it with `zap.Error`, which need `errReadable`. `transport.NewTimeoutTransport.specReadable` was a hypothesis of `etcdmain.MainLaws` for this.
+- **Change** (`p2-su-transporterr/2026-12-26`): the axiom over `implSpecRd`, with `errReadable err` in place of `err ≠ nil`. `implSpecP` is the theorem
+  `transport.NewTimeoutTransport.implOkP`. `bootstrap.rtQ`, a hypothesis of the four interim bootstrap axioms, keeps `implSpecP`.
+- **Evidence**: `/shared/tmp/ps2/p2-su-peers/timeout-transport/request.md` (the source, Go runs, the variants that are false).
+- **Decision**: approved by coordinator-E (#102, comment 8088818225). Linked: `etcdmain.MainLaws` has no field for it.
 
 ### 2026-12-26: grpc's `EnableTracing`, a variable set at the start (approved as part of A1, #102 8088818225; the statements about etcd's `main` come later)
 
@@ -68544,3 +68780,76 @@ The two production deployment statements are unchanged.
   `schemaChangesForVersion.specErr` lacked the plan facts (`planAccepts`, `migStepOk`), `bootstrappedCluster.Finalize.specPrErr` the version's tie at the
   image's buckets, and the restart's backend specs (`specVseSelTMGHErr`, `specRtWiredErr`, `bootContractRCQPreHErr`) and `specHardErr` the bounded storage version (`svKeyOk`).
 - **Change.** Each says what its original says, with `Er` of the error in the place of `err ≠ nil`; premises and posts are the originals'. No axiom changes.
+
+### 2026-12-28: `NewTimeoutTransport`'s error at the member's peer `TLSInfo` (p2-mainlibs/2026-12-28; plan section 8, finding 5)
+
+- **Spec**: the axiom `transport.NewTimeoutTransport.implOk` (`Proof/go_etcd_io/etcd/client/pkg/v3/transport/NewTimeoutTransport.lean`), `transport.NewTimeoutTransport.specReadable`
+  (`Spec/.../transport/NewTimeoutTransport.lean`), the error-path specs of rafthttp's `NewRoundTripper`, `newStreamRoundTripper` and `Transport.Start`, of `bootstrap`'s walks
+  (`bootstrap.specFreshErr`, `specFreshNoMapErr`, `fresh_callWriter.specErr`/`specNoMapErr`, `walkF.calleesErr`, `walkR.calleesErr`, `imgRestartPreH.lawErr`) and of `NewServer`
+  (`specFreshGuardedErr`, `specRCoreGuardedErr`), and `SrvCfgOpts.Ok` (`dist/server/SrvCfg.lean`).
+- **Defect**: `specReadable` (`NewTimeoutTransport`'s error can be read) was a hypothesis of every spec saying `NewServer`'s error can be read, and `MainLaws.timeoutTransport`:
+  the axiom said only `err ≠ nil` of an error, and at `transport.tlsEmpty` (no certificate, no key) Go can still fail: a CA file that does not parse (`listener.go:576-581`),
+  `EmptyCN` with no CA (`listener.go:588-610`), a local address that does not resolve (`transport.go:34-38`).
+- **Change**: the axiom's post gains one conjunct (`implSpecPN`), `⌜transport.tlsNone info → err = nil⌝`, at `tlsNone` (also `TrustedCAFile` and `LocalAddr` empty and `EmptyCN`
+  false); its old statement is `implOk_P`; Go example `examples/premisefix/transportnoerr` (the zero `TLSInfo`: `err == nil`). `specReadable` is `specErrT tlsNone errReadable`
+  (a premise `tlsNone info`) and proved, `wp_proofReadable`. The error-path specs above take a predicate `T` of the peer `TLSInfo` (`NewRoundTripper.specErrT T`, ...; at
+  `Transport.Start` a pure conjunct of the precondition), `fun _ => True` at `errNe` (every old statement is unchanged and derived), `tlsNone` at `errReadable`. The member's
+  configuration meets it: `SrvCfgOpts.Ok.noTLSN` (by `rfl` at `ofMember_ok`/`ofEmbed_ok`), passed at `FreshCallLinked`, `FreshCallNoMapLinked`, `RestartLawGuardedLinked`.
+  `bootCfgOk`, the transport's state predicate and the interim bootstrap axioms are unchanged. `MainLaws.timeoutTransport` is removed.
+- **Decision**: coordinator-E, #102 8139051641 (the one trusted change: this conjunct); route 1 by the main session.
+- **Amendment (2026-12-28, p2-mainfold, the merge with p2-serveclients):** the conjunct is **not landed**. The axiom is over `implSpecRd`
+  (2026-12-26, approved, #102 8088818225: `errReadable err` in place of `err ≠ nil`, from p2-su-transporterr through p2-serveclients), which gives
+  `specReadable` at every `transport.tlsEmpty` `TLSInfo` without it; `specReadable` is again `specErr errReadable`. The rest of this entry stays:
+  rafthttp's and the walks' `...specErrT T` statements, at `tlsNone` on the path from `NewServer`, `SrvCfgOpts.Ok.noTLSN`; `BootErrLinked`
+  passes `specReadable` to them (its extra premise unused). Go example `examples/premisefix/transportnoerr` kept (it still describes Go).
+
+### 2026-12-28: `startEtcdOrProxyV2` and `Main` at a table with no package of `grpcFixers` (p2-mainlibs/2026-12-28; the "later" of 2026-12-26's grpc entry)
+
+- **Spec**: `etcdmain.startEtcdOrProxyV2.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdmain/startEtcdOrProxyV2.lean`), `etcdmain.Main.spec` (`Spec/.../etcdmain/Main.lean`) and
+  the law `etcdmain.storeTracing.law` (`Proof/.../etcdmain/StartState.lean`).
+- **Defect**: the law, `main`'s first statement `grpc.EnableTracing = false`, had no proof at any package table `g`: the store needs `EnableTracing`'s cell, which grpc's fact
+  (`fixCell grpcFixers`) gives only while no package of `grpcFixers` is initialized, and `ownInitLb g σ0` says nothing of that. It was the field `MainLaws.storeTracing` of
+  `Stage1.etcdMain_linked`.
+- **Change**: in the three preconditions (and the law's post) `ownInitLb g σ0` becomes `ownInitLb (pkgInitOff grpcFixers g) σ0`; nothing else changes. The law is proved
+  (`etcdmain.storeTracing_law_holds`, `storeTracing.lean`: `tracing_cell` and `wp_fixCell_store`), and `startEtcdOrProxyV2.wp_linked` no longer takes it. Callers:
+  `startEtcdOrProxyV2.wp_proof` (generalizes the table after the store), `Main.wp_proof` (unchanged text), `MainStartLinked`'s `initStart`/`initMain.wp_of_init` (the
+  initializer's law and `ownInitializing` at `pkgInitOff grpcFixers g`) and `.wp_of` (`etcdmain.pkgInit_off`: `etcdmain`'s closure has none of `grpcFixers`, `solve_pkg_init_off`),
+  and `Stage1.etcdMain_linked`, whose precondition row is `ownInitLb (pkgInitOff grpcFixers g) σ0`. `etc/importers.py --uses` finds no other user (`dist/server/StartArgs.lean`
+  names the spec in a comment only).
+- **Decision**: the text of 2026-12-26's approved A1 (#102 8088818225, `a1part_edits.py`); no axiom, no trusted definition, no top-level statement changes.
+- **Specs**: `grpc.NewClient.spec`, `DialContext.spec`, `Dial.spec` (`grpcDialDirect`), `grpcConnCore` (`grpcConnDirect`); clientv3's `clientCfgOk`,
+  `Client.dial`, `dialWithBalancer`, `Dial`, `maintenanceEndpoint` (`clientDirect`); QuePaxa's `Server.spec`, `StartProposers.spec`.
+- **Defect**: they said nothing of the proxy variables. Behind a proxy grpc-go sends `CONNECT` to the proxy first, which may be the port of another
+  server of the program, so what reaches a gRPC address need not start with the HTTP/2 preface.
+- **Evidence**: `examples/stdlib/servelis/proxy_test.go` (`TestProxyCrash`, `TestProxyIsOtherPort`); grpc-go v1.84.0 `resolver_wrapper.go:89`, `internal/transport/proxy.go`.
+- **Change**: one of three facts of Go is asked: `WithNoProxy()`, a loopback target, or no proxy variable in the environment the process starts with. The
+  connection keeps it. QuePaxa's driver checks the environment (`proxyEnvSet`) and a server returns if a variable is set.
+- **Decision**: coordinator-E, #102 8066226199 (design (c)); the law it serves, `grpcCliPI_first`, and QuePaxa's Go change wait for approval.
+
+### 2026-12-25: a listener's error can be read by etcd's main
+
+- **Specs**: `transport.newKeepAliveListener.spec`, `newListener.spec`, `NewListenerWithOpts.spec`; `embed.configureClientListeners.law`,
+  `configurePeerListeners.law`, `embed.StartEtcd.spec`, `etcdmain.startRet`.
+- **Defect**: at an error they gave `netErrOk`: the error's own methods return. It does not say what the error wraps, and etcd's `main` walks the
+  error of `StartEtcd` (`errors.AsType[*v2discovery.DiscoveryError](err)`, `server/etcdmain/etcd.go`), which unwraps it. So the branch could not be proved.
+- **Evidence**: the proof of `etcdmain.afterStart`.
+- **Change**: `errReadable` (`Spec/errors/ErrReadable.lean`) beside `netErrOk` in the three of `transport`, in place of it in `embed` and `etcdmain`. It comes
+  from the net extension's own description of a failed listen (`resErr_errReadable`, `Proof/net/ListenErrLinked.lean`): an `*net.OpError` around
+  `poll.ErrNetClosing` or an `*os.SyscallError` of an `Errno`. `net.Listen.spec` and `ListenConfig.Listen.spec` (both proved) are as before, and so are `netErrOk` and `lisServe`.
+- **Decision**: made; stronger posts, no axiom.
+
+### 2026-12-28: `etcdmain.afterStart.law` proved (p2-serveclients, from p2-su-after's 2026-12-25 proof)
+
+- **Spec**: the statements of `startEtcdOrProxyV2` after `startEtcd` (`etcdmain.afterStart.law`), until now a hypothesis (`MainLaws.afterStart`).
+- **Defect**: as stated it could not be proved at the `Ret` that `startEtcd` returns: a listener's error was only `netErrOk` (its methods return), and the error
+  tail calls `errors.AsType` and `err.Error()` on it, which need `errReadable` (the tree can be walked). Evidence: the proof of the error branch.
+- **Change**: (1) p2-su-after's 16b50c36d, cherry-picked: `configurePeerListeners.law`, `configureClientListeners.law` and `startRet` give `errReadable` for a listener's error,
+  from the net extension's description of a failed listen (`Proof/net/ListenErrLinked.lean`); stronger posts, no axiom. (2) the law's precondition also has
+  `isPkgInit etcdmain`, which the caller has.
+- **Proof**: `Proof/go_etcd_io/etcd/server/v3/etcdmain/AfterStart.lean`, over `osutil.HandleInterrupts.spec` (new, proved over `signal.Notify`'s
+  `NotifyQuiet.spec` at SIGINT and SIGTERM), `etcdmain.notifySystemd.spec` (new, proved over `daemon.SdNotify.spec`), `osutil.Exit.spec` (new, proved),
+  and `types.URLs.String.law` (translated by name only).
+- **What stays a hypothesis of `etcdmain.MainLaws`**: `os.signal.NotifyQuiet.spec os.signal.quietSigs` (B5, signals: provable from the existing axiom
+  `os.signal.Notify.implOkQuietSigs`, not applied while the decision is open), `daemon.SdNotify.spec` (its body allocates a `net.UnixAddr`, an axiomatized
+  type of the `Net/` part's translation, whose typed points-to is `sorry`), `types.URLs.String.law`; and the premise `etcdmain.notifySocketUnset` (B6).
+- **Decision**: proposed; no axiom.

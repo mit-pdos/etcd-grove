@@ -23,7 +23,8 @@ def consts : List (Name × String) := [
   (`Perennial.log.ownLogger, "ownLogger"),
   (`Perennial.log.ownLoggerDiscard, "ownLogger"),
   (`Perennial.log.Logger, "a log.Logger or a field of one"),
-  (`Perennial.github_com.despreston.go_craq.StdLogger, "StdLogger")]
+  (`Perennial.github_com.despreston.go_craq.StdLogger, "StdLogger"),
+  (`Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVars.body, "etcdhttp.serveVars's body")]
 
 def nLoggerTy : Name := `Perennial.log.Logger.ty
 /-- The fields that hold the writer, of a `log.Logger`. -/

@@ -64,7 +64,8 @@ private theorem freshFloor (a : Inputs) (L : GooseLocalGS etcdDistGF) (γd : GNa
   iexact Hp
 
 /-- **`NewServer` at a first start**, the initial cluster in the configuration: an error `Er` holds of, or the built member. -/
-theorem fresh_callE [π : NetProtoGS] (a : Inputs) (Er : GoInterface → IProp etcdDistGF)
+theorem fresh_callE [π : NetProtoGS] (a : Inputs) (Er : GoInterface → IProp etcdDistGF) (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop)
+    (hTn : ∀ tls, transport.tlsNone tls → T tls)
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
         bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf))
@@ -81,7 +82,7 @@ theorem fresh_callE [π : NetProtoGS] (a : Inputs) (Er : GoInterface → IProp e
     (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
     (h3 : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
-    (hNS : NewServer.specFreshGuardedErr Er c d bl i a L (member c d bl i (pinInputs a))
+    (hNS : NewServer.specFreshGuardedErr T Er c d bl i a L (member c d bl i (pinInputs a))
       (memberSdL (G := G) (memberDataNU c d bl i).γsd)) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -384,7 +385,7 @@ theorem fresh_callE [π : NetProtoGS] (a : Inputs) (Er : GoInterface → IProp e
       hbootLease
       (bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl HoOk.noTLS rfl rfl rfl) ⟨rfl, HoOk.noDiscovery, HU8, dirFits_memberDataDir m.name HnL⟩
       HwbN hClId.1 hClId.2 hCfgOk (hDn _) HbFok hidG.symm (by rw [htok]; exact hctxs.symm)
-      (by rw [htok]; exact hdir.symm) Hmem0)
+      (by rw [htok]; exact hdir.symm) Hmem0 (hTn _ HoOk.noTLSN))
     $$ [Hγa' Hlh Hls Htok Hws Hds Hbpre Hth Hts Hreg Hnboot Hsh Hwt Hspn Hkvs Hcok2 Hrev Hrdn Hlw HilFlag]
   · iframe Hbnet Hγa' Htok Hro Hws Hds Hmi Hbpre Hcell Hth Hts Hnboot Hsrl Hidc Hpfxi HNZ0 Hpmint
       Hrdctx Hsh Hwt Hspn Hcok2 Hrdn Hlw HilFlag Hnet Hpao Hcci
@@ -504,7 +505,7 @@ theorem fresh_callE [π : NetProtoGS] (a : Inputs) (Er : GoInterface → IProp e
     γa, gBoot, γA, ci, TM, E, γrn, b, γk, τ, i0, h, γil, p, key
   isplitr
   · ipureintro
-    refine ⟨⟨⟨rfl, rfl⟩, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau'.trans hcau⟩⟩
+    refine ⟨⟨⟨rfl, rfl, rfl⟩, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau'.trans hcau⟩⟩
     rw [HE.2.2.2.2]
     exact ⟨⟨γr, hγ⟩, hRows'⟩
   iframe Hil Hauth HtokReg Hroot HmonR
