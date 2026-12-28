@@ -7,6 +7,7 @@ module
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNewResult
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 public import Perennial.ProgramLogic.Bounds
+public import Spec.go_etcd_io.etcd.client.v3.ClientLogLevel
 public import Proof.go_etcd_io.etcd.client.v3.InvMaintenance
 
 @[expose] public section
@@ -87,6 +88,20 @@ abbrev clientv3.New.specF : Prop :=
     (App (Val (@! go_etcd_io.etcd.client.v3.New)) (Val #cfg))
   {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ isNewClient cl eps V ∗ clientTokAt cl eps P ∗
         clientF cl go!"cfg" ↦□ cfg ∗ clientMaintenance cl eps cfg ∗ □ F) ∨
+      ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }}
+
+/-- **`clientv3.New(cfg)` of a configuration with no logger** (`clientCfgOkN`: `Logger` and `LogConfig` nil, what
+`NewClientConfig` returns; #102 item 3, 2026-12-28): `New.spec`'s client. It makes its own logger, at the level that
+`ETCD_CLIENT_DEBUG` gives (`clientDebugOff`: unset, empty or `true`). -/
+abbrev clientv3.New.specN : Prop :=
+  ∀ [_S : ExtSemantics Fs.fsExt] [_ok : Fs.FsSemOk] [_hX : HasExt Fs.fsExt]
+    [ThreadBoundLe GF (2 ^ 30)] (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString) (V : WEnv GF)
+    (P : GoString → IProp GF), clientDebugOff (hG := hG) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ levelTok 0 ∗ (clientCfgOkN cfg eps ∗
+      clientAuthPre cfg eps P) }}
+    (App (Val (@! go_etcd_io.etcd.client.v3.New)) (Val #cfg))
+  {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ isNewClient cl eps V ∗ clientTokAt cl eps P ∗
+        clientF cl go!"cfg" ↦□ cfg) ∨
       ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }}
 
 end spec

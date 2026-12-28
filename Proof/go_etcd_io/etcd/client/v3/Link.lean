@@ -8,6 +8,7 @@ hand.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.ClientLogLevel
 public import Proof.go_etcd_io.etcd.client.v3.Client__Close
 public import Proof.go_etcd_io.etcd.client.v3.Client__Dial
 public import Proof.go_etcd_io.etcd.client.v3.Client__Endpoints
@@ -41,6 +42,7 @@ public import Proof.go_etcd_io.etcd.client.v3.LeaseOp__applyOpts
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse__GetHeader
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.NewAuthClient
 public import Proof.go_etcd_io.etcd.client.v3.NewAuthFromAuthClient
+public import Proof.go_etcd_io.etcd.client.v3.NewClientConfig
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.NewClusterClient
 public import Proof.go_etcd_io.etcd.client.v3.NewClusterFromClusterClient
 public import Proof.go_etcd_io.etcd.client.v3.NewCtxClient
@@ -170,6 +172,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseKeepAl
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseLeases
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseRevoke
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseTimeToLive
+public import Proof.go_etcd_io.etcd.client.pkg.v3.logutil.CreateDefaultZapLogger
 public import Proof.google_golang_org.grpc.resolver.manual.Resolver__Close
 public import Proof.google_golang_org.grpc.metadata.FromOutgoingContext
 public import Proof.google_golang_org.grpc.metadata.MD__Copy
@@ -178,6 +181,7 @@ public import Proof.google_golang_org.grpc.metadata.NewOutgoingContext
 public import Proof.google_golang_org.grpc.metadata.Pairs
 public import Proof.go_etcd_io.etcd.client.v3.newBlockLogger
 public import Proof.go_etcd_io.etcd.client.v3.newClient
+public import Proof.go_etcd_io.etcd.client.v3.newTLSConfig
 public import Proof.google_golang_org.grpc.peer.Peer__String
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.go_etcd_io.etcd.client.v3.progressRequest__toPB
@@ -308,6 +312,7 @@ public import Proof.go_etcd_io.etcd.client.v3.withBackoff
 public import Proof.go_etcd_io.etcd.client.v3.withMax
 public import Proof.go_etcd_io.etcd.client.v3.withRepeatablePolicy
 public import Proof.go_etcd_io.etcd.client.v3.withVersion
+public import Proof.go_uber_org.zap.Config__Build
 public import Proof.go_uber_org.zap.Duration
 public import Proof.go_uber_org.zap.Error
 public import Proof.go_uber_org.zap.Float64
@@ -316,6 +321,7 @@ public import Proof.go_uber_org.zap.Int64
 public import Proof.go_uber_org.zap.Logger__Debug
 public import Proof.go_uber_org.zap.Logger__Error
 public import Proof.go_uber_org.zap.Logger__Info
+public import Proof.go_uber_org.zap.Logger__Named
 public import Proof.go_uber_org.zap.Logger__Warn
 public import Proof.go_uber_org.zap.Logger__check
 public import Proof.go_uber_org.zap.NewNop
@@ -576,6 +582,22 @@ theorem context.wp_TODO :
     EtcdGrove.context.TODO.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.TODO.wp_proof
 
+theorem zap.wp_NewNopE :
+    EtcdGrove.zap.NewNop.specE (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.NewNop.wp_proofE
+
+theorem zap.Config.wp_BuildE :
+    EtcdGrove.zap.Config.Build.specE (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Config.Build.wp_proofE zap.wp_NewNopE
+
+theorem logutil.wp_CreateDefaultZapLoggerE :
+    EtcdGrove.logutil.CreateDefaultZapLogger.specE (GF := GF) (hG := hG) :=
+  EtcdGrove.logutil.CreateDefaultZapLogger.wp_proofE zap.Config.wp_BuildE _root_.Perennial.sync.atomic.Int32.wp_Store
+
+theorem zap.Logger.wp_NamedE :
+    EtcdGrove.zap.Logger.Named.specE (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.Named.wp_proofE
+
 theorem v3.retryKVClient.wp_RangeStream :
     EtcdGrove.retryKVClient.RangeStream.spec (GF := GF) (hG := hG) :=
   EtcdGrove.retryKVClient.RangeStream.wp_proof
@@ -602,6 +624,10 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
+
+theorem v3.wp_ClientLogLevel :
+    EtcdGrove.ClientLogLevel.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.ClientLogLevel.wp_proof EtcdGrove.os.Getenv.wp_linked
 
 theorem v3.wp_ContextError [HasExt reflectExt] :
     EtcdGrove.ContextError.spec (GF := GF) (hG := hG) :=
@@ -911,6 +937,14 @@ theorem v3.wp_NewAuthFromAuthClient :
     EtcdGrove.NewAuthFromAuthClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.NewAuthFromAuthClient.wp_proof
 
+theorem v3.wp_newTLSConfig :
+    EtcdGrove.newTLSConfig.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.newTLSConfig.wp_proof
+
+theorem v3.clientv3.wp_NewClientConfig :
+    EtcdGrove.clientv3.NewClientConfig.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.clientv3.NewClientConfig.wp_proof v3.wp_newTLSConfig
+
 theorem wp_NewClusterClient :
     EtcdGrove.NewClusterClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.NewClusterClient.wp_proof
@@ -1074,6 +1108,14 @@ theorem v3.wp_newClientF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
 theorem v3.clientv3.wp_NewF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.clientv3.New.specF (GF := GF) (hG := hG) :=
   EtcdGrove.clientv3.New.wp_proofF v3.wp_newClientF
+
+theorem v3.wp_newClientN [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
+    EtcdGrove.newClient.specN (GF := GF) (hG := hG) :=
+  EtcdGrove.newClient.wp_proofN context.wp_TODO context.wp_WithCancelTodo resolver.wp_New v3.Client.wp_SetEndpoints manual.Resolver.wp_Close v3.Client.wp_dialWithBalancer v3.wp_NewCluster v3.wp_NewKV v3.wp_NewLease v3.wp_NewWatcher v3.wp_NewAuth v3.wp_NewMaintenance v3.Client.wp_getTokenF v3.Client.wp_autoSync v3.Client.wp_Close credentials.wp_NewPerRPCCredentialBundle v3.wp_ClientLogLevel logutil.wp_CreateDefaultZapLoggerE zap.Logger.wp_NamedE
+
+theorem v3.clientv3.wp_NewN [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
+    EtcdGrove.clientv3.New.specN (GF := GF) (hG := hG) :=
+  EtcdGrove.clientv3.New.wp_proofN v3.wp_newClientN
 
 theorem v3.wp_newClientO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.newClient.specO (GF := GF) (hG := hG) :=

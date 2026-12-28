@@ -37,6 +37,20 @@ theorem logutil.CreateDefaultZapLogger.wp_proof (wp_Build : zap.Config.Build.spe
   iapply HΦ
   iexact Hl
 
+theorem logutil.CreateDefaultZapLogger.wp_proofE (wp_Build : zap.Config.Build.specE (GF := GF) (hG := hG))
+    (wp_Store : _root_.Perennial.sync.atomic.Int32.Store.spec (GF := GF) (hG := hG)) :
+    logutil.CreateDefaultZapLogger.specE (GF := GF) (hG := hG) := by
+  intro level
+  wp_start
+  ihave #Hv := go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit_of_isPkgInit $$ Hpkg
+  iunfold go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit at Hv
+  icases Hv with ⟨⟨%c0, #Hc0⟩, -⟩
+  wp_auto
+  wp_apply (logutil_wp_NewAtomicLevelAt wp_Store level) $$ [] as %al -
+  wp_apply wp_Build _ slice.nil as %l Hl
+  iapply HΦ
+  iexact Hl
+
 end proof
 
 end EtcdGrove

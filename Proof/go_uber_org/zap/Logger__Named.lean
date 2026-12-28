@@ -83,6 +83,8 @@ theorem zap.Logger.Named.wp_proofEmpty (l : Loc) (s : GoString) (hs : s.length <
   exact ⟨hs, c, trivial⟩
   exact absurd hn Hif
 
+theorem zap.Logger.Named.wp_proofE : zap.Logger.Named.specE (GF := GF) (hG := hG) := zap.Logger.Named.wp_proofEmpty
+
 theorem zap.Logger.Named.wp_proof
     (wp_Join : _root_.Perennial.strings.Join.spec (GF := GF) (hG := hG)) :
     zap.Logger.Named.spec (GF := GF) (hG := hG) := by
