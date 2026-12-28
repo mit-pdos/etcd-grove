@@ -881,7 +881,6 @@ noncomputable instance snapshotReceives_typed_pointsto :
     "mu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives go!"mu" l) v.mu' dq ∗
     "wg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives go!"wg" l) v.wg' dq ∗
     "stopped" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives go!"stopped" l) v.stopped' dq ∗
-    "running" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives go!"running" l) v.running' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -936,22 +935,6 @@ noncomputable instance snapshotReceives_access_store_stopped (l : Loc) (v : go_e
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives go!"stopped" l) v.stopped' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives go!"stopped" l) stopped' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stopped' := stopped' } : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance snapshotReceives_access_load_running (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives go!"running" l) v.running' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives go!"running" l) v.running' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance snapshotReceives_access_store_running (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives) (running' : GoMap) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives go!"running" l) v.running' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives go!"running" l) running' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with running' := running' } : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

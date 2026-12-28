@@ -68,9 +68,9 @@ theorem rafthttp.Transport.Stop_core
         sync.isRWMutexGuard (t.[rafthttp.Transport, go!"mu"]) (trLockP Rh t lid γd R γs γr) ∗
         (∀ (rs' : trIds) (sb : Bool), ghostVar γr (1 : Qp).half (rs', sb) ={⊤}=∗
           ghostVar γr (1 : Qp).half (rs', true)) ∗
-        □ (∀ lg : Loc, {{ zapLoggerOk lg ∗ RS }}
+        □ ({{ RS }}
           (App (Val (t.[rafthttp.Transport, go!"snapReceives"] @!!
-            go.GoType.PointerType rafthttp.snapshotReceives.ty @!! go!"stop")) (Val #lg))
+            go.GoType.PointerType rafthttp.snapshotReceives.ty @!! go!"stop")) (Val #()))
         {{ RET #(); SS }}) ∗ RS }}
       (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Stop")) (Val #()))
     {{ RET #(); SS }} := by
@@ -95,7 +95,6 @@ theorem rafthttp.Transport.Stop_core
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   wp_apply Hrstop $$ [$HRS] as HSS
-  · iframe #
   (try wp_auto)
   wp_apply sync.RWMutex.wp_Lock_guard $$ [] as ⟨Hwl, HP⟩
   · iframe #

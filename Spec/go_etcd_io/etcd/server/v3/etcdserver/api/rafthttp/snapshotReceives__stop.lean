@@ -1,5 +1,5 @@
 /-
-`(*snapshotReceives).stop(lg)` (`transport.go`; etcd's fix of the in-process restart race, 2026-12-28). Lean-first.
+`(*snapshotReceives).stop()` (`transport.go`; etcd's fix of the in-process restart race, 2026-12-28). Lean-first.
 -/
 module
 
@@ -23,14 +23,13 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **`s.stop(lg)`** with a zap logger and the one right to stop: when it returns every receive has ended, and all that the tracker shared
-out is back. (That the running receives end, by the read deadline and `receiveBody`'s failing reads, is a liveness fact not
-claimed.) -/
+/-- **`s.stop()`** with the one right to stop: when it returns every receive has ended, and all that the tracker shared
+out is back. (Nothing is said of how long it waits.) -/
 abbrev rafthttp.snapshotReceives.stop.spec : Prop :=
-  ∀ (s : Loc) (γv γf : GName) (Sh : Qp → IProp GF) (q0 : Qp) (lg : Loc),
+  ∀ (s : Loc) (γv γf : GName) (Sh : Qp → IProp GF) (q0 : Qp),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
-      snapRecvOk s γv γf Sh q0 ∗ zapLoggerOk lg ∗ recvStop γf }}
-    (App (Val (s @!! go.GoType.PointerType rafthttp.snapshotReceives.ty @!! go!"stop")) (Val #lg))
+      snapRecvOk s γv γf Sh q0 ∗ recvStop γf }}
+    (App (Val (s @!! go.GoType.PointerType rafthttp.snapshotReceives.ty @!! go!"stop")) (Val #()))
   {{ RET #(); Sh q0 }}
 
 end spec

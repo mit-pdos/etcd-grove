@@ -163,7 +163,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   NewRequest_unfold : FuncUnfold NewRequest [] NewRequest.impl
   MaxBytesReader_unfold : FuncUnfold MaxBytesReader [] MaxBytesReader.impl
-  NewResponseController_unfold : FuncUnfold NewResponseController [] NewResponseController.impl
   «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
   Error_unfold : FuncUnfold Error [] Error.impl
   NotFound_unfold : FuncUnfold NotFound [] NotFound.impl
@@ -327,7 +326,6 @@ attribute [instance] Assumptions.Client_instance
   Assumptions.«init.0_unfold»
   Assumptions.NewRequest_unfold
   Assumptions.MaxBytesReader_unfold
-  Assumptions.NewResponseController_unfold
   Assumptions.«init.1_unfold»
   Assumptions.Error_unfold
   Assumptions.NotFound_unfold

@@ -319,8 +319,7 @@ noncomputable def snapshotHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] :
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.ResponseWriter.ty))) (Var "w"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType snapshotReceives.ty) go!"begin"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (App (Val (GoInstruction (StructFieldRef snapshotHandler.ty go!"receives"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotHandler.ty)))) (Var "h"))))) (Var "$a0")))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType snapshotReceives.ty) go!"begin"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (App (Val (GoInstruction (StructFieldRef snapshotHandler.ty go!"receives"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotHandler.ty)))) (Var "h"))))) (Val #()))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")

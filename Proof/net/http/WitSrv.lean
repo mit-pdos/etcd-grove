@@ -79,10 +79,6 @@ def respHeaderModel : val :=
 `w.cw.flush()`), state of the `*response` and its connection that no model here reads. -/
 def respFlushModel : val := LamV "w" (Lam BAnon (Val #()))
 
-/-- **`(*response).SetReadDeadline`'s model** (2026-12-28): it returns `nil` (go1.27.3 `server.go:501`: the connection's
-deadline is state no model here reads). -/
-def respSetReadDeadlineModel : val := LamV "w" (Lam "deadline" (Val #interface.nil))
-
 /-- **`http.Error(w, error, code)`'s model**: its body (go1.27.3 `server.go:2373-2390`): `h := w.Header()`,
 `h.Del("Content-Length")`, `h.Set("Content-Type", "text/plain; charset=utf-8")`,
 `h.Set("X-Content-Type-Options", "nosniff")`, `w.WriteHeader(code)`, `fmt.Fprintln(w, error)`. -/
@@ -233,14 +229,6 @@ theorem requestTooLarge_implOk_witness :
   wp_start as Hh
   iexfalso
   iapply respHdrsP_interp_false $$ Hh
-
-/-- `respSetReadDeadline_implOk`'s witness (model `respSetReadDeadlineModel`): vacuous. -/
-theorem respSetReadDeadline_implOk_witness (H : HttpNet GF) :
-    respSetReadDeadline_implSpecP respSetReadDeadlineModel (httpPredsInterp : HttpPreds GF) H := by
-  intro wr wi a R γk st w _ _
-  iintro Hw
-  iexfalso
-  iapply respWriterP_interp_false $$ Hw
 
 /-- `Flush_implOk`'s witness (model `respFlushModel`): vacuous. -/
 theorem Flush_implOk_witness (H : HttpNet GF) :

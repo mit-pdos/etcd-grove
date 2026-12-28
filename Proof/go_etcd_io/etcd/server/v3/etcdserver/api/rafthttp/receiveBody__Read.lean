@@ -37,9 +37,9 @@ theorem rafthttp.receiveBody.Read.wp_proof (hBR : http.bodyStreamRead_spec (GF :
   wp_auto
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HP⟩
   iunfold recvLockP at HP
-  icases HP with ⟨%st, Hstp, Hrun, Hf, Hrest⟩
+  icases HP with ⟨%st, Hstp, Hf, Hrest⟩
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlk Hstp Hrun Hf Hrest]
+  wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlk Hstp Hf Hrest]
   · inext; iunfold recvLockP; iexists st; iframe
   (try wp_auto)
   cases st with

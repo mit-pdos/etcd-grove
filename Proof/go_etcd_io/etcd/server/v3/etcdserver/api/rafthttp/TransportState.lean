@@ -145,9 +145,9 @@ theorem netHttpOk_single (γn : NetNames GF) (lid : w64)
 /-- **The transport's snapshot receives** (persistent): their tracker, and its `stop` with the right to stop. -/
 def trRecvOk (t : Loc) (c : TrN GF) : IProp GF :=
   iprop(snapRecvOk (t.[rafthttp.Transport, go!"snapReceives"]) c.γv c.γf c.Sh c.q0 ∗
-    □ ∀ lg : Loc, {{ zapLoggerOk lg ∗ recvStop c.γf }}
+    □ {{ recvStop c.γf }}
         (App (Val (t.[rafthttp.Transport, go!"snapReceives"] @!!
-          go.GoType.PointerType rafthttp.snapshotReceives.ty @!! go!"stop")) (Val #lg))
+          go.GoType.PointerType rafthttp.snapshotReceives.ty @!! go!"stop")) (Val #()))
       {{ RET #(); c.Sh c.q0 }})
 
 instance trRecvOk_persistent (t : Loc) (c : TrN GF) : Persistent (trRecvOk t c) := by
@@ -384,8 +384,8 @@ theorem rafthttp.Transport.Start_fullErr (Er : GoInterface → IProp GF) [hA : E
     · iunfold trRecvOk
       simp only
       iframe Hrecv
-      iintro !> %lg' %Φ' !> ⟨#Hlg', Hrs⟩ HΦ'
-      wp_apply hRecvStop _ γv γf Sh q0 lg' $$ [$Hrs] as Hs
+      iintro !> %Φ' !> Hrs HΦ'
+      wp_apply hRecvStop _ γv γf Sh q0 $$ [$Hrs] as Hs
       · iframe #
       iapply HΦ' $$ Hs
     iframe #

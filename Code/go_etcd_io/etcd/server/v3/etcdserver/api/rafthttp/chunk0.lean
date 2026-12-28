@@ -1647,16 +1647,14 @@ structure snapshotReceives [GooseExts] where
   mu' : _root_.Perennial.sync.Mutex
   wg' : _root_.Perennial.sync.WaitGroup
   stopped' : Bool
-  running' : GoMap
 
 noncomputable instance snapshotReceives.zero_val [GooseExts] : ZeroVal snapshotReceives :=
-  ⟨snapshotReceives.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨snapshotReceives.mk zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def snapshotReceives.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"mu" _root_.Perennial.sync.Mutex.ty),
 (go.field_decl.FieldDecl go!"wg" _root_.Perennial.sync.WaitGroup.ty),
-(go.field_decl.FieldDecl go!"stopped" go.bool),
-(go.field_decl.FieldDecl go!"running" (go.GoType.MapType (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty) (go.GoType.StructType [])))]
+(go.field_decl.FieldDecl go!"stopped" go.bool)]
 
 @[irreducible] noncomputable def snapshotReceives.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   snapshotReceives.fieldsUnsealed

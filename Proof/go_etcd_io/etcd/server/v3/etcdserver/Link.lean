@@ -1101,7 +1101,6 @@ public import Net.Proof.models_lab.jsoncodec.Linked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TransportErrEtcd
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError__Error
 public import Proof.net.http.WithContextCancel
-public import Proof.net.http.ResponseController__SetReadDeadline
 public import Proof.bytes.BufferLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.QueryEntryLinked
 public import Proof.net.url.Results
@@ -5313,9 +5312,9 @@ theorem rate.wp_Every :
     rate.Every.spec (GF := GF) (hG := hG) :=
   rate.Every.wp_proof _root_.Perennial.time.Duration.wp_Seconds
 
-theorem rafthttp.snapshotReceives.wp_stop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem rafthttp.snapshotReceives.wp_stop :
     rafthttp.snapshotReceives.stop.spec (GF := GF) (hG := hG) :=
-  rafthttp.snapshotReceives.stop.wp_proof _root_.Perennial.time.wp_Now http.ResponseController.SetReadDeadline.wp_proof zap.Logger.wp_Warn zap.wp_Error
+  rafthttp.snapshotReceives.stop.wp_proof
 
 theorem rafthttp.remote.wp_stop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.remote.stop.spec (GF := GF) (hG := hG) :=

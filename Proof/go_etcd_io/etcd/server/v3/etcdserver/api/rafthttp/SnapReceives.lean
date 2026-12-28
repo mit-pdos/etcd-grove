@@ -12,7 +12,6 @@ restart race, 2026-12-28): the wait group of the receives, and the tracker's pre
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
-public import Proof.net.http.AxiomsCore
 public import Perennial.Proof.sync.WaitGroupJoin
 public import Perennial.Proof.sync.Results
 
@@ -82,18 +81,10 @@ def recvDone (γv : GName) (wg : Loc) (P : IProp GF) : IProp GF :=
 /-- **The one right to stop the receives** (exclusive): not stopped yet. -/
 def recvStop (γf : GName) : IProp GF := ghostVar γf (1 : Qp).half false
 
-/-- What `running` holds: `nil` until the first receive; then a map at a fixed address, its keys controllers of the
-server's writers. -/
-def recvRunning (s : Loc) : IProp GF :=
-  iprop(s.[rafthttp.snapshotReceives, go!"running"] ↦ (null : Loc) ∨
-    ∃ (m : Loc) (M : GMap Loc Unit), ⌜m ≠ null⌝ ∗ s.[rafthttp.snapshotReceives, go!"running"] ↦□ m ∗ m ↦$ M ∗
-      □ ∀ rc : Loc, ⌜(M !! rc).isSome⌝ -∗ ∃ w : GoInterface,
-        rc.[_root_.Perennial.net.http.ResponseController, go!"rw"] ↦□ w ∗ http.readDeadlineOk w)
-
 /-- What the tracker's mutex guards. While not stopped: the wait group's `Add` right, and the shares not lent, which
 with what the receives give back make up `Sh q0`. -/
 def recvLockP (s : Loc) (γv γf : GName) (Sh : Qp → IProp GF) (q0 : Qp) : IProp GF :=
-  iprop(∃ st : Bool, s.[rafthttp.snapshotReceives, go!"stopped"] ↦ st ∗ recvRunning s ∗
+  iprop(∃ st : Bool, s.[rafthttp.snapshotReceives, go!"stopped"] ↦ st ∗
     ghostVar γf (1 : Qp).half st ∗
     (if st then iprop(True) else iprop(∃ (n : Nat) (q : Qp) (P : IProp GF),
       recvAdder γv (s.[rafthttp.snapshotReceives, go!"wg"]) n P ∗ Sh q ∗ (P -∗ Sh q -∗ |NC={⊤}=> Sh q0))))
@@ -160,14 +151,12 @@ theorem snapRecvOk_init (s : Loc) (γv : GName) (Sh : Qp → IProp GF) (q0 : Qp)
     ipureintro; decide
   imod ghostVar_alloc false with ⟨%γf, Hf⟩
   icases (ghostVar_split_half γf 1 _).1 $$ Hf with ⟨Hf1, Hf2⟩
-  imod sync.init_Mutex (recvLockP s γv γf Sh q0) ⊤ _ $$ mu [stopped running Hf1 Hwait Hap Hnd2 Hsh]
+  imod sync.init_Mutex (recvLockP s γv γf Sh q0) ⊤ _ $$ mu [stopped Hf1 Hwait Hap Hnd2 Hsh]
     with ⟨%γm, #Hmu⟩
   · inext
     iunfold recvLockP
     iexists false
     iframe stopped Hf1
-    isplitl [running]
-    · iunfold recvRunning; ileft; iexact running
     simp only [Bool.false_eq_true, ↓reduceIte]
     iexists 0, q0, iprop(True)
     iframe Hsh

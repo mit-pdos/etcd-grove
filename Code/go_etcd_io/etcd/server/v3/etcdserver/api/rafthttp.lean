@@ -925,10 +925,8 @@ class snapshotReceives.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCon
   set_wg : ∀ (x : snapshotReceives) (y : _root_.Perennial.sync.WaitGroup), go.IsGoStepPureDetTagged under (StructFieldSet snapshotReceives.underlying go!"wg") (PairV #x #y) (Val #(({ x with wg' := y } : snapshotReceives)))
   get_stopped : ∀ (x : snapshotReceives), go.IsGoStepPureDetTagged under (StructFieldGet snapshotReceives.underlying go!"stopped") #x (Val #(x.stopped'))
   set_stopped : ∀ (x : snapshotReceives) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet snapshotReceives.underlying go!"stopped") (PairV #x #y) (Val #(({ x with stopped' := y } : snapshotReceives)))
-  get_running : ∀ (x : snapshotReceives), go.IsGoStepPureDetTagged under (StructFieldGet snapshotReceives.underlying go!"running") #x (Val #(x.running'))
-  set_running : ∀ (x : snapshotReceives) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet snapshotReceives.underlying go!"running") (PairV #x #y) (Val #(({ x with running' := y } : snapshotReceives)))
   method_set : go.MethodSetIs snapshotReceives.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType snapshotReceives.ty) [(go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.begin", (some (go.signature.Signature [_root_.Perennial.net.http.ResponseWriter.ty] false [(go.GoType.FunctionType (go.signature.Signature [] false [])), go.bool]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.stop", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType snapshotReceives.ty) [(go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.begin", (some (go.signature.Signature [] false [(go.GoType.FunctionType (go.signature.Signature [] false [])), go.bool]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.stop", (some (go.signature.Signature [] false [])))]
   ptr_begin_unfold : MethodUnfold (go.GoType.PointerType snapshotReceives.ty) go!"begin" snapshotReceives.begin.impl
   ptr_stop_unfold : MethodUnfold (go.GoType.PointerType snapshotReceives.ty) go!"stop" snapshotReceives.stop.impl
 
@@ -940,8 +938,6 @@ attribute [instance] snapshotReceives.TypeAssumptions.type_repr
   snapshotReceives.TypeAssumptions.set_wg
   snapshotReceives.TypeAssumptions.get_stopped
   snapshotReceives.TypeAssumptions.set_stopped
-  snapshotReceives.TypeAssumptions.get_running
-  snapshotReceives.TypeAssumptions.set_running
   snapshotReceives.TypeAssumptions.method_set
   snapshotReceives.TypeAssumptions.ptr_method_set
   snapshotReceives.TypeAssumptions.ptr_begin_unfold

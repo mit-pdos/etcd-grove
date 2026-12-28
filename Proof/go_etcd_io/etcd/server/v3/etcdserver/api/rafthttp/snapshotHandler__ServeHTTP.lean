@@ -279,7 +279,6 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
   iintro #Hpkg #Hh #HR #Hreq Htk Hbody Hw Hhd HRs Htick
   iunfold snapHandlerOk at Hh
   icases Hh with ⟨%hv, %sd, %Rm, #Hhv, #Hhvlg, %Hhvok, #Hraft, #Hss, #Hdir, #Hrcv, #Haddr⟩
-  ihave ⟨Hw, #Hrdl⟩ := http.respWriter_readDeadlineOk (raftHttpNet Rh) _ a R γk _ _ $$ Hw
   rw [method_unfold (t := go.GoType.PointerType rafthttp.snapshotHandler.ty) (m := go!"ServeHTTP")]
   wp_auto
   ihave #HR0 := HR
@@ -314,8 +313,8 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
     · rcases Hrv with ⟨rfl, Hcid⟩ | ⟨p, rfl⟩
       · -- `nil`: `addRemoteFromRequest(h.tr, r)`
         wp_auto
-        -- `end, ok := h.receives.begin(w)`
-        wp_apply hBegin hv.receives' γv γf Sh q0 (GoInterface.ok wi) $$ [$Htick] as %fend %bok Hb
+        -- `end, ok := h.receives.begin()`
+        wp_apply hBegin hv.receives' γv γf Sh q0 $$ [$Htick] as %fend %bok Hb
         · iframe #
         cases bok with
         | false =>

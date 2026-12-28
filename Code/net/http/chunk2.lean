@@ -143,7 +143,6 @@ class ResponseController.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalC
   set_rw : ∀ (x : ResponseController) (y : ResponseWriter), go.IsGoStepPureDetTagged under (StructFieldSet ResponseController.underlying go!"rw") (PairV #x #y) (Val #(({ x with rw' := y } : ResponseController)))
   method_set : go.MethodSetIs ResponseController.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType ResponseController.ty) [(go!"EnableFullDuplex", (some (go.signature.Signature [] false [go.error]))), (go!"Flush", (some (go.signature.Signature [] false [go.error]))), (go!"Hijack", (some (go.signature.Signature [] false [_root_.Perennial.net.Conn.ty, (go.GoType.PointerType (go.GoType.Named go!"bufio.ReadWriter" [])), go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error])))]
-  ptr_SetReadDeadline_unfold : MethodUnfold (go.GoType.PointerType ResponseController.ty) go!"SetReadDeadline" ResponseController.SetReadDeadline.impl
 
 attribute [instance] ResponseController.TypeAssumptions.type_repr
   ResponseController.TypeAssumptions.underlying
@@ -151,7 +150,6 @@ attribute [instance] ResponseController.TypeAssumptions.type_repr
   ResponseController.TypeAssumptions.set_rw
   ResponseController.TypeAssumptions.method_set
   ResponseController.TypeAssumptions.ptr_method_set
-  ResponseController.TypeAssumptions.ptr_SetReadDeadline_unfold
 
 class rwUnwrapper.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq rwUnwrapper.ty rwUnwrapper.underlying
@@ -279,7 +277,6 @@ class response.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType response.ty) [(go!"CloseNotify", (some (go.signature.Signature [] false [(go.GoType.ChannelType go.ChanDir.recvonly go.bool)]))), (go!"EnableFullDuplex", (some (go.signature.Signature [] false [go.error]))), (go!"Flush", (some (go.signature.Signature [] false []))), (go!"FlushError", (some (go.signature.Signature [] false [go.error]))), (go!"Header", (some (go.signature.Signature [] false [Header.ty]))), (go!"Hijack", (some (go.signature.Signature [] false [_root_.Perennial.net.Conn.ty, (go.GoType.PointerType (go.GoType.Named go!"bufio.ReadWriter" [])), go.error]))), (go!"ReadFrom", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty] false [go.int64, go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"WriteHeader", (some (go.signature.Signature [go.int] false []))), (go!"WriteString", (some (go.signature.Signature [go.string] false [go.int, go.error]))), (go!"net/http.bodyAllowed", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.closeNotify", (some (go.signature.Signature [] false []))), (go!"net/http.closedRequestBodyEarly", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.declareTrailer", (some (go.signature.Signature [go.string] false []))), (go!"net/http.disableWriteContinue", (some (go.signature.Signature [go.bool] false []))), (go!"net/http.finalTrailers", (some (go.signature.Signature [] false [Header.ty]))), (go!"net/http.finishRequest", (some (go.signature.Signature [] false []))), (go!"net/http.requestTooLarge", (some (go.signature.Signature [] false []))), (go!"net/http.sendExpectationFailed", (some (go.signature.Signature [] false []))), (go!"net/http.shouldReuseConnection", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.write", (some (go.signature.Signature [go.int, (go.GoType.SliceType go.byte), go.string] false [go.int, go.error])))]
   ptr_Flush_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"Flush" response.Flush.impl
   ptr_Header_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"Header" response.Header.impl
-  ptr_SetReadDeadline_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"SetReadDeadline" response.SetReadDeadline.impl
   ptr_Write_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"Write" response.Write.impl
   ptr_WriteHeader_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"WriteHeader" response.WriteHeader.impl
   ptr_requestTooLarge_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"requestTooLarge" response.requestTooLarge.impl
@@ -291,7 +288,6 @@ attribute [instance] response.TypeAssumptions.type_repr
   response.TypeAssumptions.ptr_method_set
   response.TypeAssumptions.ptr_Flush_unfold
   response.TypeAssumptions.ptr_Header_unfold
-  response.TypeAssumptions.ptr_SetReadDeadline_unfold
   response.TypeAssumptions.ptr_Write_unfold
   response.TypeAssumptions.ptr_WriteHeader_unfold
   response.TypeAssumptions.ptr_requestTooLarge_unfold
