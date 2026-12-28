@@ -1,15 +1,17 @@
 /-
-The trust boundary: `netutil.normalizeHost` (names only: its body calls `net.SplitHostPort`, `net.ParseIP`, `IP.To4`
-and `IP.String`, which no project here translates with bodies; `Code/go_etcd_io/etcd/pkg/v3/netutil.toml`).
-Lean-first (m1-adv, 2026-12-11).
-
-(etcd-grove#94 N8, 2026-12-15) The table entry is pinned by the package's `Assumptions` to an `opaque`
-body (`TrustedCode/`, goose `trusted`): the axiom is `netutil.normalizeHost.implOk`, of that body, with the model witness
-`netutil.normalizeHost.implOk_witness`, and `netutil.normalizeHost.wp_proof` is a theorem from it.
+Proof of `Spec/go_etcd_io/etcd/pkg/v3/netutil/normalizeHost.lean`: the body (`pkg/netutil/host_normalize.go:31-57`), over
+`net.SplitHostPort`, `strings.Trim`, `net.ParseIP`, `IP.To4` and `IP.String`. (Until 2026-12-28 the trust-boundary axiom
+`netutil.normalizeHost.implOk`, of an opaque body.)
 -/
 module
 
 public import Spec.go_etcd_io.etcd.pkg.v3.netutil.normalizeHost
+public import Spec.go_etcd_io.etcd.pkg.v3.netutil.normalizePort
+public import Net.Spec.net.SplitHostPort
+public import Net.Spec.net.IP__To4
+public import Net.Spec.net.IP__String
+public import Spec.net.ParseIP
+public import Perennial.Spec.strings.Trim
 
 @[expose] public section
 
@@ -18,70 +20,89 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Iris.ProofMode
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+
+/-- The parts of a canonical dotted-IPv4 `host:port`. -/
+theorem netutil.ipv4HostPort_parts {h : GoString} (hh : netutil.ipv4HostPort h) :
+    ∃ host port, h = host ++ W8 58 :: port ∧ netutil.ipv4Host host ∧ port ≠ [] ∧
+      ∀ c ∈ host ++ port, c ≠ W8 58 ∧ c ≠ W8 91 ∧ c ≠ W8 93 := by
+  unfold netutil.ipv4HostPort at hh
+  split at hh
+  case h_2 => exact hh.elim
+  rename_i host port hs
+  obtain ⟨h1, h2, h3⟩ := hh
+  obtain ⟨u, d, e, hd, hu, -⟩ := netutil.splitBy_two 58 h [] host port hs
+  simp only [List.reverse_nil, List.nil_append] at hu
+  subst hu
+  have hd' : d = W8 58 := BitVec.eq_of_toNat_eq hd
+  subst hd'
+  refine ⟨host, port, e, h1, h2, fun c hc => ?_⟩
+  have hb : c.toNat = 46 ∨ 48 ≤ c.toNat ∧ c.toNat ≤ 57 := by
+    rcases List.mem_append.1 hc with hc | hc
+    · rcases netutil.ipv4Host_bytes h1 c hc with h | h
+      · exact Or.inl h
+      · exact Or.inr (by simpa only [Net.isDigit, Bool.and_eq_true, decide_eq_true_eq] using h)
+    · have := h3 c hc
+      unfold types.digitByte at this
+      exact Or.inr this
+  have e58 : (W8 58).toNat = 58 := rfl
+  have e91 : (W8 91).toNat = 91 := rfl
+  have e93 : (W8 93).toNat = 93 := rfl
+  refine ⟨?_, ?_, ?_⟩ <;> rintro rfl <;> omega
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.pkg.v3.netutil.Assumptions]
 
-/-- `netutil.normalizeHost.spec` (`Spec/go_etcd_io/etcd/pkg/v3/netutil/normalizeHost.lean`) of a body `impl` in place of the table entry. -/
-abbrev netutil.normalizeHost.implSpec (impl : val) : Prop :=
-  ∀ (h : GoString), netutil.ipv4HostPort h →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.netutil }}
-    (App (Val impl) (Val #h))
-  {{ RET #h; True }}
-
-include sem in
-/-- **Trust boundary** (m1-adv, 2026-12-11; narrowed 2026-12-12, ledger "adv: `netutil.normalizeHost`'s axiom narrowed
-to canonical dotted-IPv4 hosts", coordinator-E #92): `normalizeHost(h)` returns `h` for a canonical dotted-IPv4
-`host:port` (`netutil.ipv4HostPort`: four decimal octets at most 255 without leading zeros, joined by `.`, one `:`, a
-non-empty port of digits). Only that branch is claimed: no host name, no IPv6 literal, no non-canonical IPv4 spelling.
-Go (`pkg/netutil/host_normalize.go:31-50` at the fork pin `8b012706e`; go1.27.3's `net`): `SplitHostPort(h)` splits
-at the one colon (no brackets: `ipsock.go:165-218`) and succeeds; `strings.Trim(host, "[]")` is `host` (no
-brackets); `ParseIP(host)` is `netip.ParseAddr`'s IPv4 parse (no `:` in `host`), which accepts exactly four decimal
-fields at most 255 without leading zeros, so it accepts `host`; `ip.To4() != nil` and `IP.String()` prints the
-canonical dotted form, `host` again; it returns `host + ":" + port`, `h` (the port non-empty, `normalizePort`). No
-DNS. Measured: go1.27.3, 3,000,023 hosts (edge cases, random hosts of `http.urlHostOk`'s grammar, of digits and dots,
-and dotted quads with leading zeros and fields above 255), `normalizeHost(h) == h` for each, no counterexample
-(`/shared/tmp/zeldovich-proving-3/m1/goev/nh/`); and over the real `host_normalize.go` at the pin, 5,001,033 canonical
-dotted-IPv4 `host:port` strings (random quads, every octet at every position, ports with leading zeros and up to 30
-digits), `normalizeHost(h) == h` and `urlsHostNormalizedEqual(u, u)`, go1.27.3 (`/shared/tmp/zeldovich-proving-3/m1/goev/nh4/`). It reads no package variable and never panics on these strings.
-Retirement: translate `net` (`SplitHostPort`, `ParseIP`, `IP.To4`, `IP.String`) and `netip` (`ParseAddr`'s IPv4 path,
-`Addr.String`) with their bodies in Perennial and prove `normalizeHost` over them (`notes/perennial-changes.md`).
-
-(etcd-grove#94 N8, 2026-12-15) Stated of the `opaque` body `go_etcd_io.etcd.pkg.v3.netutil.normalizeHost.impl` (`TrustedCode/`, goose
-`trusted`), to which the package's `Assumptions` pin the table entry; until then the axiom
-`netutil.normalizeHost.wp_proof` over the entry itself, which an instance could bind to another body. -/
-axiom netutil.normalizeHost.implOk [_root_.Perennial.go_etcd_io.etcd.pkg.v3.netutil.Assumptions] : netutil.normalizeHost.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.pkg.v3.netutil.normalizeHost.impl
-
-/-- **A model of `go_etcd_io.etcd.pkg.v3.netutil.normalizeHost.impl`**: the body that returns its argument has `netutil.normalizeHost.implSpec`, in every
-semantics instance, so interpreting the `opaque` as it turns `netutil.normalizeHost.implOk` into this theorem. -/
-theorem netutil.normalizeHost.implOk_witness :
-    netutil.normalizeHost.implSpec (GF := GF) (hG := hG)
-      (λ: "h", "h" : val) := by
-  intro h _
-  wp_start
+theorem netutil.normalizeHost.wp_proof
+    (wp_SplitHostPort : _root_.Perennial.net.SplitHostPort.spec (GF := GF) (hG := hG))
+    (wp_Trim : _root_.Perennial.strings.Trim.spec (GF := GF) (hG := hG))
+    (wp_ParseIP : _root_.Perennial.net.ParseIP.spec (GF := GF) (hG := hG))
+    (wp_To4 : _root_.Perennial.net.IP.To4.spec (GF := GF) (hG := hG))
+    (wp_String : _root_.Perennial.net.IP.String.spec (GF := GF) (hG := hG))
+    (wp_normalizePort : netutil.normalizePort.spec (GF := GF) (hG := hG)) :
+    netutil.normalizeHost.spec (GF := GF) (hG := hG) := by
+  intro h hh
+  obtain ⟨host, port, rfl, hip, hpne, hfree⟩ := netutil.ipv4HostPort_parts hh
+  have htrim : strings.trim host go!"[]" = host := strings.trim_eq_self _ _ (fun c hc hm => by
+    have hf := hfree c (List.mem_append_left _ hc)
+    have hm' : c = W8 91 ∨ c = W8 93 := by simpa using hm
+    rcases hm' with h | h
+    · exact hf.2.1 h
+    · exact hf.2.2 h)
+  wp_start as -
+  wp_auto
+  wp_apply wp_SplitHostPort host port hfree
+  try wp_auto
+  wp_apply wp_Trim host go!"[]" $$ []
+  · ipureintro; decide
+  rw [htrim]
+  try wp_auto
+  wp_apply wp_ParseIP host hip as %ip %b ⟨Hip, %hnn, %hb⟩
+  try wp_auto
+  rw [decide_eq_false hnn]
+  wp_auto
+  ihave %hl := ownSlice_len _ _ _ $$ Hip
+  ihave %hw := ownSlice_wf _ _ _ $$ Hip
+  wp_apply wp_To4 ip (DFrac.own 1) b $$ [$Hip] as Hip
+  try wp_auto
+  have h4 : slice.slice ip w8 (W64 12) (W64 16) ≠ slice.nil := fun h => by
+    have h2 : W64 16 - W64 12 = (0 : w64) := congrArg (fun s : GoSlice => s.len) h
+    exact absurd h2 (by decide)
+  rw [decide_eq_false h4]
+  wp_auto
+  wp_apply wp_String ip (DFrac.own 1) b $$ [$Hip]
+  try wp_auto
+  wp_apply wp_normalizePort port hpne
+  try wp_auto
+  rw [hb, show host ++ (go!":" ++ port) = host ++ W8 58 :: port from rfl]
   iapply HΦ
   itrivial
 
 end proof
-
-section link
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.pkg.v3.netutil.Assumptions]
-
-/-- `netutil.normalizeHost.spec` from the axiom on the body the `Assumptions` pin the entry to. -/
-theorem netutil.normalizeHost.wp_proof : netutil.normalizeHost.spec (GF := GF) (hG := hG) := by
-  unfold netutil.normalizeHost.spec
-  simp only [func_unfold]
-  exact netutil.normalizeHost.implOk
-
-end link
 
 end EtcdGrove
 end Perennial

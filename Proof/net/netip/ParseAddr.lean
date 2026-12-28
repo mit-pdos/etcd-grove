@@ -56,10 +56,12 @@ theorem ParseAddr.wp_proof
   by_cases h46 : c = W8 46
   · rw [decide_eq_true h46]
     wp_auto
-    wp_apply wp_parseIPv4 s hs as %a #Ha
+    wp_apply wp_parseIPv4 s hs as %a %b ⟨#Ha, %hb⟩
     try wp_auto
     wp_for_post
-    iapply HΦ $$ Ha
+    iapply HΦ
+    iframe Ha
+    ipureintro; exact hb
   · have hd : 48 ≤ c.toNat ∧ c.toNat ≤ 57 := by
       rcases EtcdGrove.netutil.ipv4Host_bytes hs c (by rw [hsplit]; simp) with h | h
       · exact absurd (BitVec.eq_of_toNat_eq h) h46

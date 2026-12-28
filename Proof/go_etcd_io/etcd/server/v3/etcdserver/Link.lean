@@ -634,6 +634,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.monitorFileDescriptor
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__HashStorage
 public import Proof.go_etcd_io.etcd.pkg.v3.netutil.URLStringsEqual
 public import Proof.go_etcd_io.etcd.pkg.v3.netutil.normalizeHost
+public import Proof.go_etcd_io.etcd.pkg.v3.netutil.normalizePort
 public import Proof.go_etcd_io.etcd.pkg.v3.netutil.stringsToURLs
 public import Proof.go_etcd_io.etcd.pkg.v3.netutil.urlsEqual
 public import Proof.go_etcd_io.etcd.pkg.v3.netutil.urlsHostNormalizedEqual
@@ -1110,6 +1111,9 @@ public import Proof.bytes.BufferLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.QueryEntryLinked
 public import Proof.net.url.Results
 public import Proof.encoding.hex.Link
+public import Perennial.Proof.strings.Link
+public import Net.Proof.net.ParseIPLinked
+public import Net.Proof.net.IPStringLinked
 public import Proof.time.ClockAtomicLinked
 public import Proof.time.AddMonoInterim
 public import Perennial.Proof.math.bits.Link
@@ -2549,9 +2553,13 @@ theorem netutil.wp_stringsToURLs :
     netutil.stringsToURLs.spec (GF := GF) (hG := hG) :=
   netutil.stringsToURLs.wp_proof _root_.Perennial.net.url.Parse.wp
 
+theorem netutil.wp_normalizePort :
+    netutil.normalizePort.spec (GF := GF) (hG := hG) :=
+  netutil.normalizePort.wp_proof
+
 theorem netutil.wp_normalizeHost :
     netutil.normalizeHost.spec (GF := GF) (hG := hG) :=
-  netutil.normalizeHost.wp_proof
+  netutil.normalizeHost.wp_proof _root_.Perennial.net.SplitHostPort.wp_linked _root_.Perennial.strings.wp_Trim _root_.Perennial.net.ParseIP.wp_linked _root_.Perennial.net.IP.To4.wp_linked _root_.Perennial.net.IP.String.wp_linked netutil.wp_normalizePort
 
 theorem netutil.wp_urlsHostNormalizedEqual :
     netutil.urlsHostNormalizedEqual.spec (GF := GF) (hG := hG) :=
