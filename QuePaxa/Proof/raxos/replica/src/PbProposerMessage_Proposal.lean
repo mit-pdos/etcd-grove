@@ -24,6 +24,7 @@ module
 
 public import QuePaxa.Proof.raxos.replica.src.PbProposerMessage_ProposalWire
 public import QuePaxa.Proof.raxos.replica.src.PbProposerMessage_ClientBatch
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbSizeGuard
 
 @[expose] public section
 
@@ -315,7 +316,7 @@ instance qpPmPropRoC_persistent (l : Loc) (c : QpPmPropC) :
 
 /-- The elements' size caches fresh, for good. -/
 def qpPmPropSubFresh (ps : List Loc) (c : QpPmPropC) : IProp GF :=
-  iprop([∗list] p;k ∈ ps;c.batches, qpPmBatchFresh p k)
+  iprop([∗list] p;k ∈ ps;c.batches, guardF (qpPmBatchSize k) (qpPmBatchFresh p k))
 
 instance qpPmPropSubFresh_persistent (ps : List Loc) (c : QpPmPropC) :
     Persistent (qpPmPropSubFresh (GF := GF) ps c) := by
@@ -324,7 +325,7 @@ instance qpPmPropSubFresh_persistent (ps : List Loc) (c : QpPmPropC) :
 /-- **The size caches of the frozen message and its elements fresh, for good** (`pbQpPmPropC`'s `PbCodecOk`
 witness). -/
 def qpPmPropFresh (l : Loc) (c : QpPmPropC) : IProp GF :=
-  iprop(pbFresh raxos.replica.src.ProposerMessage_Proposal l c.uf (qpPmPropSize c) ∗
+  iprop(guardF (qpPmPropSize c) (pbFresh raxos.replica.src.ProposerMessage_Proposal l c.uf (qpPmPropSize c)) ∗
     ∃ (ss : GoSlice) (ps : List Loc), l.[raxos.replica.src.ProposerMessage_Proposal, go!"ClientBatches"] ↦□ ss ∗
       ss ↦*□ ps ∗ qpPmPropSubFresh ps c)
 
