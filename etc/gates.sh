@@ -83,13 +83,16 @@ sec_links() {
 fail=0
 # 2. every generated Link.lean
 links=ok
+# (no mode listed, or an empty Link.lean: the comparison below would pass on nothing, 2026-12-28)
+python3 etc/link-modes.py > "$tmp/modes" || links=FAILED
+python3 etc/link-modes.py --selftest > "$tmp/lms.log" 2>&1 || { cat "$tmp/lms.log"; links=FAILED; }
 while read -r mode file; do
   if ! python3 etc/gen-link.py "$mode" > "$tmp/l.lean" 2>"$tmp/l.err"; then
     echo "links: gen-link $mode failed"; links=FAILED
   elif ! cmp -s "$tmp/l.lean" "$file"; then
     echo "links: $file differs from gen-link $mode"; links=FAILED
   fi
-done < <(grep -o "etc/gen-link.py --[a-z0-9-]* > [^ ]*Link.lean" etc/gen-link.py | sort -u | awk '{print $2, $4}')
+done < "$tmp/modes"
 bfile=$(grep -o "> [^ ]*Link.lean" etc/gen-btree-link.py | head -1 | cut -c3-)
 if ! python3 etc/gen-btree-link.py > "$tmp/l.lean" 2>/dev/null || ! cmp -s "$tmp/l.lean" "$bfile"; then
   echo "links: $bfile differs from gen-btree-link"; links=FAILED
