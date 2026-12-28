@@ -44,7 +44,7 @@ include sem in
 nothing but the messages' cached message info (atomically, outside every field owned here).
 
 **The two ways the formatting panics, and what excludes each, at every level it walks** (checked against the
-message's 32 sub-message fields, 2026-12-28; the same two that made `v3rpc.logUnaryRequestStats`'s old spec false):
+message's 32 sub-message fields, 2026-12-28, and by `etc/irr-levels-check.py` against the descriptors; the same two that made `v3rpc.logUnaryRequestStats`'s old spec false):
 
 1. *Unknown fields that are not wire records* (`prototext.marshalUnknown`). `irrUfIs` gives one content `c` with
    `EtcdPb.irrUfRo p c` (each level's `unknownFields` cell read-only at `c`'s bytes) and `EtcdPb.irrUfValid c`
