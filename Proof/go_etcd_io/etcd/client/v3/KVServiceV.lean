@@ -68,7 +68,7 @@ abbrev txnReqWire : ProtoWire :=
 
 /-- A `TxnResponse`'s wire part (`pbTxnResponse.wire`). -/
 abbrev txnRespWire : ProtoWire :=
-  ⟨etcdserverpb.TxnResponse.ty, TxnRespM, txnRespTree, inferInstance, none⟩
+  ⟨etcdserverpb.TxnResponse.ty, TxnRespM, txnRespTree, inferInstance, some txnRespRepEnc⟩
 
 /-- A `CompactionRequest`'s wire part (`pbCompactionRequestU.wire`). -/
 abbrev compactReqWire : ProtoWire :=

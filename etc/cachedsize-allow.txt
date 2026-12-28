@@ -1302,11 +1302,6 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean W
 spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean watchReqAppendExT 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutResponse__PbModelAppend.lean PutResponse.PbModelAppend.specExact 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeResponse__PbModelAppend.lean RangeResponse.PbModelAppend.specExact 1
-# What CodecOk gives of the real method, read out of PbExactOk (theorems, used by the exclusion proofs only).
-spec Proof/google_golang_org/grpc/CodecOkBytes.lean ProtoMsg.CodecOk.size_keeps 1
-spec Proof/google_golang_org/grpc/CodecOkBytes.lean ProtoMsg.CodecOk.append_enc 1
-spec Proof/google_golang_org/grpc/CodecOkBytes.lean StreamMsg.CodecOk.size_keeps 1
-spec Proof/google_golang_org/grpc/CodecOkBytes.lean StreamMsg.CodecOk.append_enc 1
 # The lying model's marshal, proved never to return nil (axiomcx: the counterexample CodecOk excludes).
 spec Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/LieExcluded.lean lieMsg_never_marshals 1
 spec Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/LieExcluded.lean s_lieMsg_never_marshals 1

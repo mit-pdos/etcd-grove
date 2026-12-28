@@ -197,7 +197,7 @@ theorem pbTxnRespC_ownedOk
   try dsimp only [pbTxnRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   -- decC ⊢ |={E}=> ownC
-  · intro l (c : TxnRespC) E; exact pbOwned_dec_of_ent .rfl E
+  · intro l (c : TxnRespC) E; exact txnRespDecC_own l c E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.TxnResponse) : IProp GF) ⊢ txnRespAny l

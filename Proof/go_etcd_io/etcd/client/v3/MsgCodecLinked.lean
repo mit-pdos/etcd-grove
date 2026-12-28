@@ -12,6 +12,7 @@ public import Proof.go_etcd_io.etcd.client.v3.KVRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodecOkLinked
 public import Proof.go_etcd_io.etcd.client.v3.KVRespCodecOkLinked
+public import Proof.go_etcd_io.etcd.client.v3.TxnRespRecv
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PerTypeLeaseKeepAlive
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveReqCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PerTypeRangeStream
@@ -108,6 +109,13 @@ theorem pbPutResponseT_ok : grpcRepOk (pbPutResponseT (GF := GF)) :=
   .of_exact pbPutRespC pbPutRespO (pbgen_etcdserverpb_PutResponse go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1) pbPutResponseT_repSat.1
     pbPutRespC_codecOk_linked pbPutRespC_ownedOk_linked pbPutRespC_exactOk_linked
     (ProtoMsg.codecAtW_of_codecAtE pbPutResponse_codecAt)
+
+/-- **grpc may use `pbTxnResponseT` for a `TxnResponse`**: it is protobuf's codec (its responses are sub-messages with
+sub-messages: `PbExactSeqOk`; what a sender holds marshals: `pbTxnResponse_sendMarshals`). -/
+theorem pbTxnResponseT_ok : grpcRepOk (pbTxnResponseT (GF := GF)) :=
+  .of_seq pbTxnRespC pbTxnRespO (pbgen_etcdserverpb_TxnResponse go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1) pbTxnResponseT_repSat.1
+    pbTxnRespC_codecOk_linked pbTxnRespC_ownedOk_linked pbTxnRespC_exactSeqOk_linked pbTxnResponse_sendMarshals
+    (ProtoMsg.codecAtW_of_codecAtE pbTxnResponse_codecAt)
 
 /-- **grpc may use `pbAuthEnableRequestT` for a `AuthEnableRequest`**: it is protobuf's codec. -/
 theorem pbAuthEnableRequestT_ok : grpcReqOk (pbAuthEnableRequestT (GF := GF)) :=
@@ -551,6 +559,7 @@ end linked
 #print axioms pbPutRequestT_ok
 #print axioms pbTxnRequestT_ok
 #print axioms pbPutResponseT_ok
+#print axioms pbTxnResponseT_ok
 #print axioms pbDeleteRangeRequestT_ok
 #print axioms pbCompactionRequestT_ok
 #print axioms pbLeaseGrantRequestT_ok

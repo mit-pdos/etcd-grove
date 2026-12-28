@@ -1393,7 +1393,7 @@ the methods without one too (`PbExactOk`, 2026-12-28: until then an instance cou
 `2 ^ 63` and its encoding freely): whatever the size, a `nil` from the marshal means that the bytes are the content's
 encoding. It means that the content marshals too, or no sender holds one that does not (`SendMarshalsW`).
 
-For a type whose sub-messages have sub-messages (`TxnRequest`), `PbExactOk`'s append, which holds whatever the size caches
+For a type whose sub-messages have sub-messages (`TxnRequest`, `TxnResponse`), `PbExactOk`'s append, which holds whatever the caches
 hold, is not provable. The third alternative ties the bytes to the calls of one marshal instead, in their order
 (`PbExactSeqOk`): `PbModelSize(false)`, `PbModelSize(true)`, `PbModelAppend(b, true)`, on one message nobody changes in
 between. **That grpc calls them so is an assumption of its axioms, not proved.** The code: grpc v1.84.0's `codecV2.Marshal`

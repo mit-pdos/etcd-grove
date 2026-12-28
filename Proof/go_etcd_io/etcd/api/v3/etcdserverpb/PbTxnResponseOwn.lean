@@ -537,6 +537,21 @@ theorem txnRespDecSt_freeze (l : Loc) (t : TxnRespC) (hu : txnRespUfOk t) (E : C
   · iexists (DFrac.own 1); iexact HS3
   iexists (DFrac.own 1); iexact HUs
 
+/-- **The decoded `*TxnResponse` holding `t`** (`PbModelC`'s `decC`): the struct and its sub-messages owned whole
+(`txnRespDecSt`: the decoder's and `Clone`'s own allocations), every level's unknown fields valid. An owned message
+(`txnRespOwnC`) holds its sub-messages frozen; the receiver of a decoded one may keep its cells (grpc's reply model
+gives the caller some of them, `client.txnRespMsgK`). -/
+def txnRespDecC (l : Loc) (t : TxnRespC) : IProp GF :=
+  iprop(txnRespDecSt l t ∗ ⌜txnRespUfOk t⌝)
+
+/-- **The decoded object, its sub-messages frozen, is an owned one** (`PbOwnedOk`'s first law). -/
+theorem txnRespDecC_own (l : Loc) (t : TxnRespC) (E : CoPset) :
+    txnRespDecC (GF := GF) l t ⊢ |={E}=> txnRespOwnC l t := by
+  unfold txnRespDecC
+  iintro ⟨H, %Hu⟩
+  iapply (txnRespDecSt_freeze l t Hu E)
+  iexact H
+
 /-! ## Validity of a frozen object -/
 
 theorem optHdr_valid (p : Loc) (o : Option HdrC) :
@@ -724,7 +739,7 @@ def pbTxnRespM : PbModelC GF where
   wire m bs := txnRespDecodeC bs = some m
   eqv m m' := m = m'
   blank l := iprop(l ↦ (zero_val etcdserverpb.TxnResponse))
-  dec l m := iprop(∃ t, txnRespOwnC l t ∗ ⌜id t = m⌝)
+  dec l m := iprop(∃ t, txnRespDecC l t ∗ ⌜id t = m⌝)
   C := TxnRespC
   roC := txnRespRoC
   roC_persistent _ _ := inferInstance
@@ -738,7 +753,7 @@ def pbTxnRespM : PbModelC GF where
     iintro #H
     ihave %Hu := txnRespRoC_valid l t $$ H
     ipureintro; exact Hu
-  decC := txnRespOwnC
+  decC := txnRespDecC
   decC_dec l t _ := by
     iintro H
     iexists t
@@ -774,7 +789,7 @@ theorem pbRespOpC_marshals (c : RespOpC) :
 @[simp] theorem pbTxnRespC_roC : (pbTxnRespC (GF := GF)).data.roC = txnRespRoC := rfl
 @[simp] theorem pbTxnRespC_size : (pbTxnRespC (GF := GF)).data.size = txnRespSize := rfl
 @[simp] theorem pbTxnRespC_decC (l : Loc) (t : TxnRespC) :
-    (pbTxnRespC (GF := GF)).data.decC l t = txnRespOwnC l t := rfl
+    (pbTxnRespC (GF := GF)).data.decC l t = txnRespDecC l t := rfl
 @[simp] theorem pbTxnRespC_blank (l : Loc) :
     (pbTxnRespC (GF := GF)).data.blank l = iprop(l ↦ (zero_val etcdserverpb.TxnResponse)) := rfl
 theorem pbTxnRespC_ufValid (t : TxnRespC) : (pbTxnRespC (GF := GF)).data.ufValid t ↔ txnRespUfOk t := Iff.rfl

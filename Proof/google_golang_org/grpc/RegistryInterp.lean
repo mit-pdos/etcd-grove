@@ -83,9 +83,6 @@ a unary method's reply (convention G-6; one registration per type, `etc/ModelPar
   to `pbRangeResponseT` (`PerTypeKV.lean`, `pbRangeResponseT_reg`);
 - `etcdserverpb.DeleteRangeResponse` (`api/etcdserverpb/rpc.pb.go:981`)
   to `pbDeleteRangeResponseT` (`PerTypeKVRest.lean`, `pbDeleteRangeResponseT_reg`);
-- `etcdserverpb.TxnResponse` (`api/etcdserverpb/rpc.pb.go:1529`)
-  to `pbTxnResponseT` (`PerTypeKVRest.lean`, `pbTxnResponseT_reg`; until #100's owned reply key-values its record
-  was stated under `go_etcd_io.etcd.client.v3.Assumptions`, through `txnRespMsg`);
 - `wrapperspb.StringValue` (google.golang.org/protobuf v1.36.12 `types/known/wrapperspb/wrappers.pb.go:459`)
   to `pbStringValueRT` (`PerTypeStringValue.lean`, `pbStringValueRT_repReg`).
 - Maintenance's Status and Downgrade responses use `etcd_dist.pbStatusResponseT` (`InvStatusMsg.lean`) and
@@ -99,8 +96,6 @@ def grpcRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [Goo
       some (pbRangeResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty then
       some (pbDeleteRangeResponseT (GF := GF) (hG := h) (sem := s))
-    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty then
-      some (pbTxnResponseT (GF := GF) (hG := h) (sem := s))
     else if T = google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty then
       some (pbStringValueRT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty then
@@ -197,7 +192,6 @@ theorem pbStringValueRT_repReg_witness :
   simp (config := { decide := true }) only [grpcRepModelOf.interp,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
@@ -271,7 +265,6 @@ theorem etcd_dist.pbStatusResponseT_reg_witness :
   simp (config := { decide := true }) only [grpcRepModelOf.interp,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
@@ -282,32 +275,12 @@ theorem etcd_dist.pbDowngradeResponseT_reg_witness :
   simp (config := { decide := true }) only [grpcRepModelOf.interp,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeResponse.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
 end witness_none
-
-section witness_client
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
-
-/-- `pbTxnResponseT_reg` with the registry read as `grpcRepModelOf.interp`. -/
-theorem pbTxnResponseT_reg_witness :
-    grpcRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty =
-      some (pbTxnResponseT (GF := GF)) := by
-  simp (config := { decide := true }) only [grpcRepModelOf.interp,
-    go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
-    go.GoType.Named.injEq, ↓reduceIte]
-
-end witness_client
 
 end EtcdGrove
 end Perennial

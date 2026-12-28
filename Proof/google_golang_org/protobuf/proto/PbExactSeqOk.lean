@@ -1,6 +1,6 @@
 /-
 **What the generated marshal writes, at every size, on the size caches its own size pass left** (`PbExactSeqOk`): the form
-of `PbExactOk` for a type whose sub-messages have sub-messages (`TxnRequest`).
+of `PbExactOk` for a type whose sub-messages have sub-messages (`TxnRequest`, `TxnResponse`).
 
 `PbExactOk`'s append holds whatever the size caches hold. For these types that is not provable: a cached `PbModelSize`
 of a sub-message on an empty cache sums its own sub-messages' cached sizes, and nothing says those are up to date. The

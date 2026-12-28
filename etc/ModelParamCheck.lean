@@ -995,8 +995,8 @@ axiom st_wl : grpcReqModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRe
   ("a marshal law outside CodecOk: an axiom giving it of an instance",
    "axiom st_exact : ∀ (I : PbTypeC GF) (O : PbOwned I), PbExactSeqOk I O (fun _ => True)", true),
   ("a marshal law outside CodecOk: an axiom reading it through a definition",
-   "def stLaw (GF : BundledGFunctors) [HeapGS HasLC.hasLC GF] : Prop := ∃ (I : PbTypeC GF) (O : PbOwned I), PbExactOk I O (fun _ => True)
-axiom st_exactdef : ∀ (P : IProp GF), stLaw GF → P ⊢ P", true)
+   "def stLaw : Prop := ∃ (I : PbTypeC GF) (O : PbOwned I), PbExactOk I O (fun _ => True)
+axiom st_exactdef : stLaw (GF := GF)", true)
 ]
 
 /-- The pair entries' tests (`etc/model-param-check.py`, `PAIR_SELFTESTS`): declarations elaborated

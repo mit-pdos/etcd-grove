@@ -2234,6 +2234,14 @@ def txnRespSend (l : Loc) (m : TxnRespM) : IProp GF :=
 instance txnRespSend_persistent (l : Loc) (m : TxnRespM) : Persistent (txnRespSend (GF := GF) l m) := by
   unfold txnRespSend; infer_instance
 
+open EtcdPb in
+/-- **The encodings of a `*pb.TxnResponse` holding `m`** (heap-free): `txnRespEnc` of a content whose model
+is `m`, within protobuf's recursion limit (it marshals), with valid unknown fields at every level and the
+old model's facts (`txnRespOkM`). -/
+def txnRespRepEnc : TxnRespM → List w8 → Prop :=
+  wireEncRel txnRespToM
+    (fun t => txnRespDepth t ≤ pbRecursionLimit ∧ txnRespUfOk t ∧ txnRespOkM t) txnRespEnc
+
 /-- **A `*pb.TxnResponse`** on the wire (the vertical slice's unit V2; as `pbPutResponse`): the sender's frozen
 (`txnRespSend`), the receiver's decoded copy field by field, its key-values' `Key` fields owned at every depth
 (`recvOwn`, `client.txnRespMsgK`: the header, `Succeeded`, the responses, nested; #100, 2026-12-19, protobuf-go
@@ -2246,6 +2254,7 @@ def pbTxnResponse : ProtoMsg GF where
   ty := etcdserverpb.TxnResponse.ty
   M := TxnRespM
   tree := txnRespTree
+  enc := some txnRespRepEnc
   send := txnRespSend
   recv l _ := iprop(⌜l ≠ null⌝)
   recv_persistent _ _ := inferInstance
