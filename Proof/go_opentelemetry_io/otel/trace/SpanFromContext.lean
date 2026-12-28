@@ -52,7 +52,6 @@ theorem trace.SpanFromContext.wp_proof : trace.SpanFromContext.spec (GF := GF) (
       iintro %Ψ HΨ
       wp_apply (_root_.Perennial.context.ctxValue_Value ctx trace.spanKeyVal R) $$ [] as %w %hw
       · iframe HV
-        iPkgInit
       iapply HΨ
       iapply HR $$ %w %hw
   wp_auto

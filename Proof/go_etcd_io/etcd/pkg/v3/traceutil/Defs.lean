@@ -99,7 +99,7 @@ instance traceutil.ctxTraceIs_persistent (ctx : GoInterfaceOk) (o : Option Loc) 
   unfold traceutil.ctxTraceIs; infer_instance
 
 /-- A context answering `nil` at `TraceKey{}` carries no trace. -/
-theorem traceutil.ctxTraceIs_nil (ctx : GoInterfaceOk) :
+theorem traceutil.ctxTraceIs_nil [_root_.Perennial.context.Assumptions] (ctx : GoInterfaceOk) :
     _root_.Perennial.context.ctxValue (GF := GF) ctx traceutil.traceKeyVal (· = GoInterface.nil) ⊢
       traceutil.ctxTraceIs ctx none := by
   unfold traceutil.ctxTraceIs
@@ -191,13 +191,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **`context.TODO()` carries no trace**: its `Value` (`emptyCtx`'s) returns `nil`. -/
-theorem traceutil.ctxTraceIs_todo :
+theorem traceutil.ctxTraceIs_todo [_root_.Perennial.context.Assumptions] :
     ⊢ traceutil.ctxTraceIs (GF := GF) _root_.Perennial.context.todoCtxVal none := by
   iapply traceutil.ctxTraceIs_nil
   iapply _root_.Perennial.context.ctxValue_todo
 
 /-- **`context.Background()` carries no trace**: its `Value` (`emptyCtx`'s) returns `nil`. -/
-theorem traceutil.ctxTraceIs_background :
+theorem traceutil.ctxTraceIs_background [_root_.Perennial.context.Assumptions] :
     ⊢ traceutil.ctxTraceIs (GF := GF) _root_.Perennial.context.backgroundCtxVal none := by
   iapply traceutil.ctxTraceIs_nil
   iapply _root_.Perennial.context.ctxValue_background

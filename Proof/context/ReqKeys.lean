@@ -74,7 +74,7 @@ theorem startTimeOk_of_grpcRunCtx (ci : GoInterfaceOk) :
       #(zero_val go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey) := by
     unfold startTimeKeyAny go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty; rfl
   rw [hk]
-  iapply context.ctxValue_mono _ _ (· = GoInterface.nil) _ (fun v h => Or.inl h)
+  iapply context.ctxValue_mono _ _ (· = GoInterface.nil) startTimeRes (fun v h => Or.inl h)
   iapply Hg
   ipureintro; unfold etcdPkgPrefix; decide
 

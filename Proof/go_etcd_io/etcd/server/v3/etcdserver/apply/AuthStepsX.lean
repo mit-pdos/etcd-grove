@@ -2256,12 +2256,12 @@ theorem applierV3backend.Authenticate.wp_proofSpecX
   wp_apply (hWV context.backgroundCtxVal
       ⟨go_etcd_io.etcd.server.v3.auth.AuthenticateParamIndex.ty, _⟩ _)
     as %c1 ⟨%Hc1, -, -, %c1', %vs1, %Hc1e, -, -, -, -, -, -, #HV1, -⟩
-  · ipureintro; exact Or.inl rfl
+  · iframe #; iapply context.valueKeyOk_authParamIndex
   subst Hc1e
   wp_apply (hWV c1'
       ⟨go_etcd_io.etcd.server.v3.auth.AuthenticateParamSimpleTokenPrefix.ty, _⟩ _)
     as %c2 ⟨%Hc2, -, -, %c2', %vs2, %Hc2e, -, -, -, -, -, -, #HV2, -⟩
-  · ipureintro; exact Or.inr (Or.inl rfl)
+  · iframe #; iapply context.valueKeyOk_authParamPrefix
   subst Hc2e
   -- the context the store's `assign` reads: the index at the inner key, the prefix at the outer
   have hty : go_etcd_io.etcd.server.v3.auth.AuthenticateParamIndex.ty ≠
@@ -2277,18 +2277,21 @@ theorem applierV3backend.Authenticate.wp_proofSpecX
     isplitr
     · ipureintro; rfl
     isplitr
-    · iintro !> %xk %Φ' - HΦ'
+    · iintro !> %xk %Φ' !> - HΦ'
       iapply _root_.Perennial.context.ctxValue_Value c2'
         (interface.mkOk go_etcd_io.etcd.server.v3.auth.AuthenticateParamIndex.ty #xk)
         (fun w => w = interface.mkOk go.uint64 #x) $$ [] HΦ'
       iframe Pctx
-      iapply context.valueFromParent_ne c1' c2' _ _ _ _
+      iapply context.valueFromParent_ne c1' c2'
+        ⟨go_etcd_io.etcd.server.v3.auth.AuthenticateParamSimpleTokenPrefix.ty,
+          #(zero_val go_etcd_io.etcd.server.v3.auth.AuthenticateParamSimpleTokenPrefix)⟩
+        (interface.mkOk go.string #am.simpleToken) _ _
         (by intro k' hk'; have h := GoInterface.ok.inj hk'; subst h; exact hty)
       iframe HV2
       cases xk
       iapply context.valueFromParent_key _ c1' _ _ (fun w => w = interface.mkOk go.uint64 #x) rfl $$ HV1
     isplitr
-    · iintro !> %xk %Φ' - HΦ'
+    · iintro !> %xk %Φ' !> - HΦ'
       iapply _root_.Perennial.context.ctxValue_Value c2'
         (interface.mkOk go_etcd_io.etcd.server.v3.auth.AuthenticateParamSimpleTokenPrefix.ty #xk)
         (fun w => w = interface.mkOk go.string #am.simpleToken) $$ [] HΦ'

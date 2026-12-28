@@ -1,5 +1,5 @@
 /-
-`context.WithValue` at etcd's keys, over Perennial's spec of it (which gives the new `*valueCtx`'s fields). Lean-first (no Rocq counterpart).
+`context.WithValue`, over Perennial's spec of it (which gives the new `*valueCtx`'s fields). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -9,7 +9,7 @@ public import Perennial.Proof.context
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Code.go_etcd_io.etcd.client.v3
 public import Proof.go_etcd_io.etcd.cache.v3.Base
-public import Proof.context.LibKeys
+public import Proof.context.ValueKeyOk
 
 @[expose] public section
 
@@ -27,10 +27,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : context.Assumptions]
 
-/-- `context.WithValue(parent, key, v)`: a context, not nil (a `*valueCtx` over `parent`), for a key of
-etcd's five, all empty structs: the auth store's two parameter keys (the backend's `Authenticate`),
+/-- `context.WithValue(parent, key, v)`: a context, not nil (a `*valueCtx` over `parent`), for a key
+`WithValue` accepts (`context.valueKeyOk`; it panics on a nil or incomparable key). etcd's five are in
+`Proof/context/ValueKeyOk.lean`: the auth store's two parameter keys (the backend's `Authenticate`),
 `traceutil.StartTimeKey{}` (the server's `Put` and `Txn`), `traceutil.TraceKey{}` (`traceutil.EnsureTrace`)
-and clientv3's `keepAliveCtxKey{}` (`lessor.KeepAlive`). `WithValue` panics on a nil or incomparable key.
+and clientv3's `keepAliveCtxKey{}` (`lessor.KeepAlive`).
 
 * A `valueCtx`'s `Deadline`, `Done` and `Err` are its parent's, so a description of the parent
   (`mvcc.txnCtx`, `context.isContext`, at a descriptor `cd`) describes the new context at `cd` with other
@@ -45,16 +46,7 @@ and clientv3's `keepAliveCtxKey{}` (`lessor.KeepAlive`). `WithValue` panics on a
 abbrev context.WithValue.spec : Prop :=
   ∀ (parent key : GoInterfaceOk) (v : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗
-      ⌜key = ⟨go_etcd_io.etcd.server.v3.auth.AuthenticateParamIndex.ty,
-            #(zero_val go_etcd_io.etcd.server.v3.auth.AuthenticateParamIndex)⟩ ∨
-          key = ⟨go_etcd_io.etcd.server.v3.auth.AuthenticateParamSimpleTokenPrefix.ty,
-            #(zero_val go_etcd_io.etcd.server.v3.auth.AuthenticateParamSimpleTokenPrefix)⟩ ∨
-          key = ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty,
-            #(zero_val go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey)⟩ ∨
-          key = ⟨go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty,
-            #(zero_val go_etcd_io.etcd.pkg.v3.traceutil.TraceKey)⟩ ∨
-          key = ⟨go_etcd_io.etcd.client.v3.keepAliveCtxKey.ty,
-            #(zero_val go_etcd_io.etcd.client.v3.keepAliveCtxKey)⟩⌝ }}
+      context.valueKeyOk key }}
     (App (App (App (Val (@! context.WithValue)) (Val #(GoInterface.ok parent)))
       (Val #(GoInterface.ok key))) (Val #v))
   {{ (c : GoInterface), RET #c; ⌜c ≠ GoInterface.nil⌝ ∗
@@ -73,7 +65,7 @@ abbrev context.WithValue.spec : Prop :=
           mvcc.txnCtx c' { cd with Values := vs }) ∗
         □ (∀ cd : context.ContextDesc (IProp GF), context.isContext parent cd -∗
           context.isContext c' { cd with Values := vs }) ∗
-        □ (∀ t : Loc, ⌜key.ty = go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty ∧ t ≠ null ∧
+        □ (∀ t : Loc, ⌜GoInterface.ok key = traceutil.traceKeyVal ∧ t ≠ null ∧
             v = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty) #t⌝ -∗
           traceutil.ctxTraceIs c' (some t)) ∗
         □ (∀ o : Option Loc, ⌜key.ty ≠ go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty⌝ -∗

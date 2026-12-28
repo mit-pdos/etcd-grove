@@ -33,7 +33,7 @@ theorem traceutil.Get.wp_proof
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   iunfold traceutil.ctxTraceIs at Hctx
-  wp_apply _root_.Perennial.context.ctxValue_Value ctx traceutil.traceKeyVal _ $$ [] as %v %Hv
+  wp_apply _root_.Perennial.context.ctxValue_Value ctx traceutil.traceKeyVal (traceutil.traceValIs · o) $$ [] as %v %Hv
   · iframe #
   cases o with
   | some t =>

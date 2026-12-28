@@ -522,7 +522,7 @@ theorem context.libCtxOk_of_nil (ctx : GoInterfaceOk)
     · iapply context.ctxValue_raw ctx _ _ hty
       iapply H; ipureintro; simp
     iapply peer.peerHeld_nil
-  · iapply _root_.Perennial.context.ctxValue_mono _ _ (· = GoInterface.nil) _ (fun v hv => Or.inl hv)
+  · iapply _root_.Perennial.context.ctxValue_mono _ _ (· = GoInterface.nil) trace.spanRes (fun v hv => Or.inl hv)
     iapply context.ctxValue_raw ctx _ _ hty
     iapply H; ipureintro; simp
 
@@ -579,7 +579,7 @@ theorem context.libCtxOk_of_ctxValueNil (ctx : GoInterfaceOk) :
     isplitl []
     · iapply H; ipureintro; exact context.libKeys_notIntPtr _ (by simp)
     iapply peer.peerHeld_nil
-  · iapply _root_.Perennial.context.ctxValue_mono _ _ (· = GoInterface.nil) _ (fun v hv => Or.inl hv)
+  · iapply _root_.Perennial.context.ctxValue_mono _ _ (· = GoInterface.nil) trace.spanRes (fun v hv => Or.inl hv)
     iapply H; ipureintro; exact context.libKeys_notIntPtr _ (by simp)
 
 theorem context.libCtxOk_background :
