@@ -152,7 +152,8 @@ of its own generation only. -/
 def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString)
     (X : SrvKeepCtx) (L : GooseLocalGS GF) (γph γt0 : GName) (kr : SrvKeepKey GF)
-    (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF) : IProp GF :=
+    (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF)
+    (Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop := bootCfgFresh) : IProp GF :=
   letI := X.ext; letI := X.semOk; letI := X.has
   iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
       -- (d6 4a′) the caller's row indexed by the stored index (the boot backend's batch-lock resource carries it)
@@ -168,7 +169,7 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
       γt = kp.γo ∧ gq = kp.γoq⌝ -∗
     -- (d6 4a′) the row moves up along the stored index (what the hooks need)
     ⌜bootQMono Q⌝ -∗
-    ({{ R ∗ ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
+    ({{ R ∗ ⌜bootCfgOk cfg ∧ Fr cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -221,8 +222,8 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
 instance bootstrapContractK_persistent (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString)
     (X : SrvKeepCtx) (L : GooseLocalGS GF) (γph γt0 : GName) (kr : SrvKeepKey GF)
-    (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF) :
-    Persistent (bootstrapContractK (GF := GF) R cfg U γ id ctxs N dir X L γph γt0 kr KbL KbcL) := by
+    (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF) {Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop} :
+    Persistent (bootstrapContractK (GF := GF) R cfg U γ id ctxs N dir X L γph γt0 kr KbL KbcL Fr) := by
   unfold bootstrapContractK; infer_instance
 
 /-! ### `bootOk` is `bootOkK … none` at the boot axioms' instances (coordinator-E #84 7469560227, Q2)

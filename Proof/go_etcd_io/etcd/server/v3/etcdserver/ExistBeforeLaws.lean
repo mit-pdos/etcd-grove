@@ -87,15 +87,16 @@ which it replaces there) is this law: true of Go because `Exist` only reads (see
 proof has the WAL area share where `bootstrap`'s own `Exist` call (`bootstrap.go:77`) does. At the cases
 `existBefore.dir.law` covers it follows from `NewServer.arm.law` (`specCase`) and that law (the rest of the
 precondition untouched by `Exist`). -/
-abbrev NewServer.armE.law (κ : SrvCustody GF) (ds : DirState) : Prop :=
+abbrev NewServer.armE.law (κ : SrvCustody GF) (ds : DirState)
+    (Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop := bootCfgFresh) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64) (ρ : ReqNames)
     (E₀ : apply.AEnv GF) (N : Nat) (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode) (γl : GName)
     (γa : auth.AuthNames) (R : IProp GF),
   srvModeOk ds ρ.rd.kv →
   ∀ Φ : val → IProp GF,
   (MemberDir.envOk ∗
-     MemberDir.cfgOk cfg U γ id dir ρ m N ∗
-     MemberDir.bootContract κ R cfg U γ id N dir ds ∗
+     MemberDir.cfgOk cfg U γ id dir ρ m N Fr ∗
+     MemberDir.bootContract κ R cfg U γ id N dir ds Fr ∗
      threadTok ∗
      srvMemberDir κ γ ρ id cfg.DataDir' ds ∗
      srvRaftLogInv ρ.rd.raft ∗

@@ -89,11 +89,12 @@ variable [MemStorReg GF]
 
 /-- (C-I3) **`bootstrap`'s contract on a first start's leftovers**: `bootstrapContract` with the WAL's
 slot `wal.bootRes cfg` widened to `wal.bootResLeft cfg`; the post unchanged (`bootOk`: a new member over
-an empty backend). -/
+an empty backend). The frame `R` and the start condition `Fr` are `bootstrapContractF`'s. -/
 def bootstrapLeftContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
-    (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) :
+    (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (R : IProp GF := iprop(emp))
+    (Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop := bootCfgFresh) :
     IProp GF :=
-  iprop(□ ({{ ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
+  iprop(□ ({{ R ∗ ⌜bootCfgOk cfg ∧ Fr cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
           storage.dbOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
@@ -104,7 +105,7 @@ def bootstrapLeftContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
         srvTermPos γ.cl }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOk cfg γ id ctxs N dir b }}))
+        R ∗ (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOk cfg γ id ctxs N dir b) }}))
 
 /-- (C-I3, the interim axiom's statement) **`bootstrap`'s first-start branch on a first start's leftovers**
 (`bootstrapLeftContract`). Why it holds of the fixed fork (see the file header): an unsaved WAL is

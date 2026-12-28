@@ -245,10 +245,11 @@ def envOk : IProp GF :=
 modes, the deployment's ties but `bootGo`'s (which stay in `bootContract` until M2), the names' ties (§2.2), the write
 budget, and the read-only cells. -/
 def cfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
-    (dir : w64 → List GoString) (ρ : ReqNames) (m : lease.Mode) (N : Nat) : IProp GF :=
+    (dir : w64 → List GoString) (ρ : ReqNames) (m : lease.Mode) (N : Nat)
+    (Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop := bootCfgFresh) : IProp GF :=
   iprop(
     -- the configuration's own fields
-    ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ mvcc.batchLimitOk cfg.CompactionBatchLimit' ∧
+    ⌜bootCfgOk cfg ∧ Fr cfg U ∧ mvcc.batchLimitOk cfg.CompactionBatchLimit' ∧
       v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') ∧ v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') ∧
       raftNode.bootCfg cfg ∧ lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg ∧ storage.openMmapOk cfg ∧
       cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
@@ -278,12 +279,13 @@ first-start crash-mode contract over the keep slot's lent rows, `bootstrapContra
 start's leftovers, which `bootstrapContractF`'s fresh areas are not); the other cases have the same bodies at `solo` and
 `gen`. -/
 def bootContract (κ : SrvCustody GF) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ds : DirState) : IProp GF :=
+    (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ds : DirState)
+    (Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop := bootCfgFresh) : IProp GF :=
   letI : MemStorReg GF := ⟨γ.reg⟩
   match κ, ds with
-  | .solo, .fresh ctxs => bootstrapContractF R cfg U γ id ctxs N dir
+  | .solo, .fresh ctxs => bootstrapContractF R cfg U γ id ctxs N dir Fr
   -- (hNS H3, 2026-12-07) a first start over the generation's keep slot: the crash-mode contract over the slot's rows
-  | .gen X L γph γt kr KbL KbcL, .fresh ctxs => bootstrapContractK R cfg U γ id ctxs N dir X L γph γt kr KbL KbcL
+  | .gen X L γph γt kr KbL KbcL, .fresh ctxs => bootstrapContractK R cfg U γ id ctxs N dir X L γph γt kr KbL KbcL Fr
   | _, .stopped _ => iprop(bootstrapGracefulContract cfg U γ id N dir ∗ ⌜cfg.AutoCompactionRetention' = W64 0⌝)
   | _, .crashed _ => iprop(bootstrapCrashContract cfg U γ id N dir ∗
       ⌜γ.vs = bootGo.ps U cfg.InitialClusterToken' ∧ γ.vs ≠ [] ∧ γ.vs.Nodup ∧ W64 0 ∉ γ.vs ∧ id ∈ γ.vs ∧

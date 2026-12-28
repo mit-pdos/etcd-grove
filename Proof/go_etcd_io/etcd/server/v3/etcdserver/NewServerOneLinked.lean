@@ -37,12 +37,19 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **The one triple, linked, over the gated law** (§1.4): `NewServer.wp_proof` at the cores' linked results; the
+/-- **The one triple, linked, over the gated law**, at any start condition `Fr` (§1.4): `NewServer.wp_proof` at the cores' linked results; the
 cases `dsProved` does not cover (`(solo, crashed)`, `(gen, _)`) from `hU`. -/
+theorem wp_NewServerOneFr {Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop} [BootStart Fr]
+    [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (κ : SrvCustody GF) (ds : DirState)
+    (hU : ¬ dsProved κ ds → NewServer.arm.law (GF := GF) (hG := hG) κ ds Fr) :
+    NewServer.specCase (GF := GF) (hG := hG) κ ds Fr :=
+  NewServer.wp_proof wp_NewServerGAtAFr wp_NewServerRAt κ ds hU
+
+/-- `wp_NewServerOneFr` with no discovery. -/
 theorem wp_NewServerOne [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (κ : SrvCustody GF) (ds : DirState)
     (hU : ¬ dsProved κ ds → NewServer.arm.law (GF := GF) (hG := hG) κ ds) :
     NewServer.specCase (GF := GF) (hG := hG) κ ds :=
-  NewServer.wp_proof wp_NewServerGAtA wp_NewServerRAt κ ds hU
+  wp_NewServerOneFr κ ds hU
 
 /-- **A solo caller's first start** (`(solo, fresh ctxs)`): `wp_NewServerOne` with `hU` vacuous. -/
 theorem wp_NewServerSoloFresh [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (ctxs : List (List w8)) :

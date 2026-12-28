@@ -639,15 +639,17 @@ deployments `srvModeOk` admits (no-mode N3 m5a: keyed on the KV names; until the
 configuration, the bootstrap contract (until M2), the thread token, the data directory, raft's log invariant, the
 request ids, the KV state, the lessor's and the auth names, the network and its lent frame `R`. On success: the built
 part at the start point `dsStart ds A' D'` with the loop in `κ`'s keep mode, the served rows, the network, the lease
-subsystem, the stop's keep and the directory's keep row `srvDirRun κ`; on error, `srvDirErr κ`. -/
-abbrev NewServer.specCase (κ : SrvCustody GF) (ds : DirState) : Prop :=
+subsystem, the stop's keep and the directory's keep row `srvDirRun κ`; on error, `srvDirErr κ`. `Fr` is the start condition of the configuration and of `bootstrap`'s first-start contract
+(`bootCfgNew` when the members may be discovered, `bootSrc` then in `R`). -/
+abbrev NewServer.specCase (κ : SrvCustody GF) (ds : DirState)
+    (Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop := bootCfgFresh) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64) (ρ : ReqNames)
     (E₀ : apply.AEnv GF) (N : Nat) (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode) (γl : GName)
     (γa : auth.AuthNames) (R : IProp GF),
   srvModeOk ds ρ.rd.kv →
   {{ "#Henv" ∷ MemberDir.envOk ∗
-     "#Hcfg" ∷ MemberDir.cfgOk cfg U γ id dir ρ m N ∗
-     "#Hboot" ∷ MemberDir.bootContract κ R cfg U γ id N dir ds ∗
+     "#Hcfg" ∷ MemberDir.cfgOk cfg U γ id dir ρ m N Fr ∗
+     "#Hboot" ∷ MemberDir.bootContract κ R cfg U γ id N dir ds Fr ∗
      "Htok" ∷ threadTok ∗
      "Hdir" ∷ srvMemberDir κ γ ρ id cfg.DataDir' ds ∗
      "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗

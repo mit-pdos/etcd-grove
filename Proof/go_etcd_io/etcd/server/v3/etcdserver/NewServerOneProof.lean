@@ -46,8 +46,9 @@ theorem srvMemberDir_solo_stopped (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd 
   unfold srvMemberDir; exact .rfl
 
 theorem bootContract_stopped (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
-    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (w : DirImage) :
-    MemberDir.bootContract (GF := GF) .solo R cfg U γ id N dir (.stopped w) ⊢
+    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (w : DirImage)
+    {Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop} :
+    MemberDir.bootContract (GF := GF) .solo R cfg U γ id N dir (.stopped w) Fr ⊢
       (letI : MemStorReg GF := ⟨γ.reg⟩
        iprop(bootstrapGracefulContract cfg U γ id N dir ∗ ⌜cfg.AutoCompactionRetention' = W64 0⌝)) := by
   unfold MemberDir.bootContract; exact .rfl
@@ -124,8 +125,9 @@ theorem srvBuiltR_S (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : 
   exact .rfl
 
 /-- **`(solo, stopped w)`**: the graceful restart's core `NewServer.specRAt`, behind the bundles' elim laws. -/
-theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)) (w : DirImage) :
-    NewServer.specCase (GF := GF) (hG := hG) .solo (.stopped w) := by
+theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)) (w : DirImage)
+    {Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop} :
+    NewServer.specCase (GF := GF) (hG := hG) .solo (.stopped w) Fr := by
   intro cfg U γ id ρ E₀ N γn dir m γl γa R hmode
   obtain ⟨Hau, Hlmr⟩ := hmode
   letI : MemStorReg GF := ⟨γ.reg⟩
@@ -207,9 +209,9 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
 /-! ### The proof -/
 
 /-- **The cases outside `dsProved`**: the gated law, but at `(gen, stopped)`, where the directory is `False`. -/
-theorem NewServer.wp_proof_gated (κ : SrvCustody GF) (ds : DirState)
-    (hn : ¬ dsProved κ ds) (hU : ¬ dsProved κ ds → NewServer.arm.law (GF := GF) (hG := hG) κ ds) :
-    NewServer.specCase (GF := GF) (hG := hG) κ ds := by
+theorem NewServer.wp_proof_gated {Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop} (κ : SrvCustody GF) (ds : DirState)
+    (hn : ¬ dsProved κ ds) (hU : ¬ dsProved κ ds → NewServer.arm.law (GF := GF) (hG := hG) κ ds Fr) :
+    NewServer.specCase (GF := GF) (hG := hG) κ ds Fr := by
   cases κ with
   | solo =>
     cases ds with
@@ -290,15 +292,16 @@ theorem srvMemberDir_solo_fresh (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : 
   unfold srvMemberDir; exact .rfl
 
 theorem bootContract_fresh (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
-    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ctxs : List (List w8)) :
-    MemberDir.bootContract (GF := GF) .solo R cfg U γ id N dir (.fresh ctxs) ⊢
-      (letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractF R cfg U γ id ctxs N dir) := by
+    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ctxs : List (List w8))
+    {Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop} :
+    MemberDir.bootContract (GF := GF) .solo R cfg U γ id N dir (.fresh ctxs) Fr ⊢
+      (letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractF R cfg U γ id ctxs N dir Fr) := by
   unfold MemberDir.bootContract; exact .rfl
 
 /-- **`(solo, fresh ctxs)`**: the first start's core `NewServer.specGAtA`, behind the bundles' elim laws. -/
-theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
-    (ctxs : List (List w8)) :
-    NewServer.specCase (GF := GF) (hG := hG) .solo (.fresh ctxs) := by
+theorem NewServer.wp_proof_fresh {Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop}
+    (hF : NewServer.specGAtA (GF := GF) (hG := hG) Fr) (ctxs : List (List w8)) :
+    NewServer.specCase (GF := GF) (hG := hG) .solo (.fresh ctxs) Fr := by
   intro cfg U γ id ρ E₀ N γn dir m γl γa R _
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro %Φ ⟨Henv, Hcfg, Hboot, Htok, Hdir, #Hsrl, Hids, Hkv, Hlease, Hauth, Hnet, HR⟩ HΦ
@@ -378,11 +381,12 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
 
 /-- **The one triple** (§1.4): the cores' cases (`(solo, fresh)`: `hF`, `NewServer.wp_proofGAtA`'s spec;
 `(solo, stopped)`: `hR`, `NewServer.wp_proofRG`'s), `False` at `(gen, stopped)`, the gated law `hU` elsewhere. -/
-theorem NewServer.wp_proof (hF : NewServer.specGAtA (GF := GF) (hG := hG))
+theorem NewServer.wp_proof {Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop}
+    (hF : NewServer.specGAtA (GF := GF) (hG := hG) Fr)
     (hR : NewServer.specRAt (GF := GF) (hG := hG))
     (κ : SrvCustody GF) (ds : DirState)
-    (hU : ¬ dsProved κ ds → NewServer.arm.law (GF := GF) (hG := hG) κ ds) :
-    NewServer.specCase (GF := GF) (hG := hG) κ ds := by
+    (hU : ¬ dsProved κ ds → NewServer.arm.law (GF := GF) (hG := hG) κ ds Fr) :
+    NewServer.specCase (GF := GF) (hG := hG) κ ds Fr := by
   by_cases hd : dsProved κ ds
   · cases κ with
     | gen X L γph γt kr KbL KbcL => cases ds <;> exact (hd : False).elim

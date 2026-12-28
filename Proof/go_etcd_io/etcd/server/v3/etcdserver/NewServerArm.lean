@@ -44,8 +44,9 @@ theorem dsProved_solo_stopped (w : DirImage) :
 
 /-- **The gated law** (§1.4): the case `(κ, ds)` of the one triple, which `NewServer.wp_proof` takes where
 `dsProved κ ds` fails (today `wp_proofC`'s window and theorem A's `hNS`). -/
-abbrev NewServer.arm.law (κ : SrvCustody GF) (ds : DirState) : Prop :=
-  NewServer.specCase (GF := GF) (hG := hG) κ ds
+abbrev NewServer.arm.law (κ : SrvCustody GF) (ds : DirState)
+    (Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop := bootCfgFresh) : Prop :=
+  NewServer.specCase (GF := GF) (hG := hG) κ ds Fr
 
 /-- A stopped image is never in the generation's keep slot: the directory predicate is `False`. -/
 theorem srvMemberDir_gen_stopped (X : SrvKeepCtx) (L : GooseLocalGS GF) (γph γt : GName) (kr : SrvKeepKey GF)
@@ -57,8 +58,9 @@ theorem srvMemberDir_gen_stopped (X : SrvKeepCtx) (L : GooseLocalGS GF) (γph γ
 /-- **The gated law at `(gen, stopped)`** (hNS H1, 2026-12-07): no run keeps a stopped image, the directory is `False`;
 so theorem A's `hNS` is its two other `gen` cases, `hNSF` (`fresh`) and `hNSC` (`crashed`). -/
 theorem NewServer.arm_law_gen_stopped (X : SrvKeepCtx) (L : GooseLocalGS GF) (γph γt : GName) (kr : SrvKeepKey GF)
-    (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF) (w : DirImage) :
-    NewServer.arm.law (GF := GF) (hG := hG) (.gen X L γph γt kr KbL KbcL) (.stopped w) := by
+    (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF) (w : DirImage)
+    {Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop} :
+    NewServer.arm.law (GF := GF) (hG := hG) (.gen X L γph γt kr KbL KbcL) (.stopped w) Fr := by
   intro cfg U γ id ρ E₀ N γn dir m γl γa R _
   iintro %Φ ⟨-, -, -, -, Hdir, -⟩ _
   iexfalso

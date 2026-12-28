@@ -61,9 +61,9 @@ instance bootstrapContractFAt_persistent (rd : Bool) (R : IProp GF)
 /-- The contract at every read mode gives it at each. -/
 theorem bootstrapContractFAt_of (rd : Bool) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
-    (dir : w64 → List GoString) :
-    bootstrapContractF (GF := GF) R cfg U γ id ctxs N dir ⊢
-      bootstrapContractFAt (GF := GF) rd R cfg U γ id ctxs N dir := by
+    (dir : w64 → List GoString) {Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop} :
+    bootstrapContractF (GF := GF) R cfg U γ id ctxs N dir Fr ⊢
+      bootstrapContractFAt (GF := GF) rd R cfg U γ id ctxs N dir Fr := by
   iintro #H
   iunfold bootstrapContractF at H
   iunfold bootstrapContractFAt
@@ -74,9 +74,9 @@ theorem bootstrapContractFAt_of (rd : Bool) (R : IProp GF) (cfg : go_etcd_io.etc
 /-- `bootstrapContract` (every mode, no frame) gives it at each mode and any frame. -/
 theorem bootstrapContractFAt_ofC (rd : Bool) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
-    (dir : w64 → List GoString) :
-    bootstrapContract (GF := GF) cfg U γ id ctxs N dir ⊢
-      bootstrapContractFAt (GF := GF) rd R cfg U γ id ctxs N dir :=
+    (dir : w64 → List GoString) {Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop} :
+    bootstrapContract (GF := GF) cfg U γ id ctxs N dir Fr ⊢
+      bootstrapContractFAt (GF := GF) rd R cfg U γ id ctxs N dir Fr :=
   (bootstrapContractF_of R cfg U γ id ctxs N dir).trans (bootstrapContractFAt_of rd R cfg U γ id ctxs N dir)
 
 /-- **The contract with no frame is the contract at any frame `R`**, framed around the call. -/
