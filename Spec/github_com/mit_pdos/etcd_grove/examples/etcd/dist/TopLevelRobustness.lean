@@ -48,7 +48,7 @@ passes on random deployments, rejects malformed ones, and the real path runs.
 - *bootstrap's log*, `BootFacts d boot` (pure): `boot` is the node API's bootstrap log of the peers and
   contexts Go computes from the deployment (`distPs d`, `distCtxs d`: `bootGo`'s values at its initial
   cluster and token, Lean functions of the deployment), with `BootCore`'s facts of it;
-- *environment and workload*, `EtcdEnv`: `backendUnderQuota`, `grpcRepliesFit`,
+- *environment and workload*, `EtcdEnv`: `grpcRepliesFit`,
   `diskOk`, `leasePeersOk`; its `peerRequests` field is `True`, a
   PLACEHOLDER until etcd's peer clients are over the net extension (phase 7 S5);
 - *initial-state assumptions* (plain conditions on each machine's initial state, written in the
@@ -95,7 +95,9 @@ but its `Type` field as of one moment (the WAL's `W1`; no CRC-32C collision on a
   a previously issued prefix, even after a token expires. The implementation samples
   with replacement. See `nonissues/etcd-auth-withroot-token-collision-panic.md`.
 
-**Not covered**: gRPC over TLS (etcd's TLS client listeners, served through `grpc.Server.ServeHTTP`); the deployments serve plaintext gRPC only.
+**Not covered**: gRPC over TLS (etcd's TLS client listeners, served through `grpc.Server.ServeHTTP`); the deployments serve plaintext gRPC only. Nor is a cluster downgrade (`etcdctl
+downgrade enable`): no workload asks for one, and the invariant of the requested log excludes the request
+(`apply.rqOk`), so no execution here has a downgrade enabled. The same holds for the k8s statements.
 
 **Trusted gap**: the binaries (`cmd/{server,client,node}`) parse a JSON file the harness writes from the
 deployment; the parsing is not translated, so the boot programs are the entry points applied to the

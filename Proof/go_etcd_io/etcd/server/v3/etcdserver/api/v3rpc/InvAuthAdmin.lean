@@ -248,7 +248,7 @@ def compactOutC (M : auth.AuthMode) (A : KVAns GF) (cid mid : w64) (Pin : IProp 
       -- error never passed through)
       ∃ e0 : GoInterface, ⌜e0 ≠ GoInterface.nil⌝ ∗ cmpErrIs M e0 ∗
         grpcErrOut (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
-          m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) e0 err (proto.marshalErrIs e0)) ∨ (Pin ∗
+          m ∉ go_etcd_io.etcd.cache.v3.refusalDescs ∧ m ≠ go_etcd_io.etcd.cache.v3.noSpaceDesc) e0 err (proto.marshalErrIs e0)) ∨ (Pin ∗
       ∃ e0 : GoInterface, ⌜e0 ≠ GoInterface.nil⌝ ∗ W e0 ∗ grpcErrOut (fun _ => True) e0 err))))
 
 /-- The reason dropped. -/

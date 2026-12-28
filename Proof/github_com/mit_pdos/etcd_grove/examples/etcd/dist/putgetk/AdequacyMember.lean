@@ -148,7 +148,7 @@ theorem member_bootK [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContex
       etcd_dist.StartMember_dist.spec (GF := putgetGF) (hG := putgetHeapAt hG lctx) S5)
     (peers clients : List GoString) (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (Hblf : BootLogFacts (idsOf peers) ps ctxs boot)
-    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
+    (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     (Hbgo : BootGoK peers clients ps ctxs)
     (Hfips : crypto.fips140.GodebugFips140Off)
@@ -217,7 +217,7 @@ theorem member_bootK [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContex
       _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
       (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_distLit) hCd
       S5 peers clients ps ctxs boot i psl csl Hfips Hblf Hbgo
-      (by omega) (by unfold srvLevels; rw [hT]; omega) Hbuq Hrf Hdbo inferInstance)
+      (by omega) (by unfold srvLevels; rw [hT]; omega) Hrf Hdbo inferInstance)
     $$ [Htok Hpsl Hcsl Hwa Hshare]
   · iframe; iframe #
   ipureintro

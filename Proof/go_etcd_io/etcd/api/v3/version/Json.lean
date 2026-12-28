@@ -9,6 +9,7 @@ claim that these are real encoding/json's bytes is jsongen's (tested by
 module
 
 public import Net.Proof.models_lab.jsoncodec.Quote
+public import Net.Proof.models_lab.jsoncodec.Scan.Def
 public import Code.go_etcd_io.etcd.api.v3.version
 
 @[expose] public section
@@ -27,6 +28,14 @@ variable [GooseExts]
 def version.versionsJson (v : go_etcd_io.etcd.api.v3.version.Versions) : List w8 :=
   [W8 123] ++ go!"\"etcdserver\":" ++ jsonQuote v.Server' ++ go!",\"etcdcluster\":" ++
     jsonQuote v.Cluster' ++ go!",\"storage\":" ++ jsonQuote v.Storage' ++ [W8 125]
+
+/-- **What a member may answer at `/version`** (#102 item 11, 2026-12-22): the JSON of a `Versions` of this build's
+server version (`serveVersion`; a prefix of it, as a write may be cut short), or a body that is no JSON object (an
+error's, the mux's). What `getVersion` decodes from such an answer, whose status it does not read, has this build's
+server version or none. -/
+def version.versionsBodyOk (w : List w8) : Prop :=
+  (w.dropWhile JsonScan.spB).head? ≠ some (W8 123) ∨
+    ∃ v : go_etcd_io.etcd.api.v3.version.Versions, v.Server' = go!"3.8.0-alpha.0" ∧ w <+: version.versionsJson v
 
 end json
 

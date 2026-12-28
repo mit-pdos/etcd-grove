@@ -43,7 +43,7 @@ theorem incomingOpenReady (Hp : mvcc.api.persistent.law (GF := GF))
     (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF)
     (c : DataNU) (γc γb ρ gic gout γt : GName)
     (hc : γr.raft = ⟨c.γ, [], W64 0⟩) (hpin : kvPin c.γ γr.kv)
-    (hok : dbOpensOk ∧ openMmapOk cfg ∧ d.P.Wf ∧ d.P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60)
+    (hok : dbOpensOk ∧ openMmapOk cfg ∧ d.P.WfAt D ∧ d.P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60)
     (hv : EtcdVerifyOff (GF := GF))
     (hP : ciKeys d.P) (hbp : mvcc.bridgeParams d.P)
     (hkey : d.P.hk go_etcd_io.etcd.server.v3.storage.schema.metaName

@@ -76,7 +76,7 @@ abbrev StartMember_dist.spec [π : Net.NetProtoGS] (S5 : S5Draft (G := hG.goose_
   addrFits peerAddr → addrFits client →
   (∀ k, (M.lookup k).isSome → utf8Valid k) →
   name.length ≤ 200 →
-  apply.backendUnderQuota → storage.diskOk →
+  storage.diskOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
       threadTok ∗

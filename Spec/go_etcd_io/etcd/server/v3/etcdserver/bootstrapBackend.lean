@@ -190,8 +190,8 @@ abbrev bootstrapBackend.spec : Prop :=
           bootSyncLaw mf Qo0 Qs0)
       | true, some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩ => iprop(
         ⌜a.dir = cfg.DedicatedWALDir' ∧ a.dir ≠ [] ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧
-          Fs.PathFits a.dir ∧ (uint.Z m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) ∧ metaIs D m0 ∧ ms.1 = σ.base.index' ∧
-          (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms)⌝ ∗
+          Fs.PathFits a.dir ∧ (uint.Z m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) ∧ (metaIs D m0 ∧ mvcc.svKeyOk D) ∧ ms.1 = σ.base.index' ∧
+          (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms ∧ mvcc.svKeyOk Ds)⌝ ∗
         backend.fileHolds (config.backendPathOf cfg.DataDir') D ∗
         (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
         walFilesR a id cid σ Hs ∗ walAreaHeld a qp ∗
@@ -277,8 +277,8 @@ abbrev bootstrapBackend.specT : Prop :=
           bootSyncLaw mf Qo0 Qs0)
       | true, some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩ => iprop(
         ⌜a.dir = cfg.DedicatedWALDir' ∧ a.dir ≠ [] ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧
-          Fs.PathFits a.dir ∧ (uint.Z m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) ∧ metaIs D m0 ∧ ms.1 = σ.base.index' ∧
-          (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms)⌝ ∗
+          Fs.PathFits a.dir ∧ (uint.Z m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) ∧ (metaIs D m0 ∧ mvcc.svKeyOk D) ∧ ms.1 = σ.base.index' ∧
+          (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms ∧ mvcc.svKeyOk Ds)⌝ ∗
         backend.fileHolds (config.backendPathOf cfg.DataDir') D ∗
         (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
         walFilesR a id cid σ Hs ∗ walAreaHeld a qp ∗

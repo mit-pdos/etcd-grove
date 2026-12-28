@@ -77,6 +77,38 @@ theorem kvOn_after_kv (lm : lease.Mode) (c₀ : w64) (st : auth.AuthState) (lt :
     rw [hlog, hch]
     exact outcomeOn_eq c₀ _ (st, x.log, lt) _ m hdet ho
 
+/-- (#89 P3, D1) **An outcome of the capped chain** is its refusal or the inner chain's. -/
+theorem chainStep_capped_cases (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log) (oc : apply.Outcome)
+    (h : apply.chainStep apply.backendStep (.capped c) rq log oc) :
+    oc = .rejected .noSpace ∨ apply.chainStep apply.backendStep c rq log oc := by
+  simp only [apply.chainStep] at h
+  split at h
+  · exact Or.inl h
+  · split at h
+    · exact h.1
+    · exact Or.inr h
+
+/-- (#89 P3, D1) **A request the capped applier refuses** has only its refusal as an outcome. -/
+theorem chainStep_capped_refused (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log) (oc : apply.Outcome)
+    (hr : apply.cappedRefuses rq = true)
+    (h : apply.chainStep apply.backendStep (.capped c) rq log oc) : oc = .rejected .noSpace := by
+  simp only [apply.chainStep] at h
+  split at h
+  · exact h
+  · rename_i hk
+    have hk' : apply.cappedRejects (apply.dispatchKind rq) = false := by simpa using hk
+    unfold apply.cappedRefuses at hr
+    rw [hk', Bool.false_or, Bool.and_eq_true] at hr
+    split at h
+    · have h2 := h.2 ((apply.rqTxnFitsB_iff rq).1 hr.2)
+      rw [if_pos hr.1] at h2
+      exact h2
+    · rename_i htx
+      exfalso
+      have h1 := hr.1
+      unfold apply.cappedRejectsRq at h1
+      simp [hk', htx] at h1
+
 end pure
 
 section lemmas
@@ -172,6 +204,33 @@ theorem kv_certPreVW_on (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVName
   simp only [apply.certPreVW, ↓reduceIte]
   exact kv_certPreW_on E γ γk hNx c₀ s m rq ht hd hdec hv hna hk hp hlm γa hs hl hdet
 
+/-- (#89 P3, D1) **The capped chain's certificates**: the inner chain's, and the log kept (its refusal's). -/
+theorem certPreW_capped_of (E : apply.AEnv GF) (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log)
+    (X : apply.Outcome → Prop) :
+    apply.certPreW E c rq log X ∗ □ (E.Nx log ∗ E.NxT log) ⊢ apply.certPreW E (.capped c) rq log X := by
+  iintro ⟨#H, #Hk⟩
+  iunfold apply.certPreW at H
+  iunfold apply.certPreW
+  iintro !> %oc %hy
+  rcases chainStep_capped_cases c rq log oc hy.1 with h | h
+  · subst h
+    have hl : (apply.Outcome.rejected .noSpace).logAfter log = log := rfl
+    rw [hl]
+    iexact Hk
+  · iapply H $$ %oc %(⟨h, hy.2⟩)
+
+/-- (#89 P3, D1) **The capped chain's certificates for a request it refuses**: the log kept. -/
+theorem certPreW_capped_refused (E : apply.AEnv GF) (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log)
+    (X : apply.Outcome → Prop) (hr : apply.cappedRefuses rq = true) :
+    □ (E.Nx log ∗ E.NxT log) ⊢ apply.certPreW E (.capped c) rq log X := by
+  iintro #Hk
+  iunfold apply.certPreW
+  iintro !> %oc %hy
+  rw [chainStep_capped_refused c rq log oc hr hy.1]
+  have hl : (apply.Outcome.rejected .noSpace).logAfter log = log := rfl
+  rw [hl]
+  iexact Hk
+
 /-- **Before `apply.Apply` on a KV entry, in the mode `on`** (the apply thread's ghost step ahead of
 the call, `kv_applied_step_on`): the next committed entry `m`, a KV request, is plain
 (`plainCover`: the mode-`on` log's entries of a KV kind are), determinate at the apply thread's state, the chain the start's; the model's state after it certified, and so the certificates the
@@ -187,7 +246,7 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
     ⊢ srvKVInvs (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st (kvLeases γr.kv A) -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
       ⌜plainReqL γr.kv.lm rq ∧ apply.needAdminPermission rq = false ∧
-        entryDetOn γr.kv.c0 (st, x.log, kvLeases γr.kv A) m ∧ x.chain = apply.alarmChain true false false⌝ ∗
+        entryDetOn γr.kv.c0 (st, x.log, kvLeases γr.kv A) m ∧ x.chain = kvChainAt γr.kv A⌝ ∗
       apply.certPreVW true E x.chain rq x.log
         (apply.kvOutLT (.on γa) E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq
           x.log (kvLeases γr.kv A).ids) ∗
@@ -196,9 +255,22 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
   ihave #Hinvs' := Hinvs
   iunfold srvKVInvs at Hinvs'
   icases Hinvs' with ⟨-, -, -, -, -, -, %HNx, %Hrows, -⟩
+  ihave #Hinvs0 := Hinvs
+  iunfold srvKVInvs at Hinvs0
+  icases Hinvs0 with ⟨#HkI0, -, #HrI0, -⟩
+  -- (#89 P3, D1) the log before the entry, certified (what a capped refusal keeps)
+  ihave %HlA : iprop(⌜(st, x.log, kvLeases γr.kv A) = kvFold γr.kv A⌝) $$ [Ha]
+  · iunfold kvAppliedOn at Ha; icases Ha with ⟨Ha, -⟩
+    iunfold kvAppliedLOn at Ha; icases Ha with ⟨-, -, -, %h⟩; ipureintro; exact h
+  ihave #HlbA : srvRLogLb γr.raft A $$ []
+  · iapply (srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append _ _)); iexact Hlb
+  imod (kvInvOn_keysA γr A) $$ HkI0 HrI0 HlbA with %HkeysA0
+  have hmA : kvModel γr.kv A = x.log := by unfold kvModel; rw [← HlA]
+  ihave #Hc0 : kvNxOn γr.raft γr.kv x.log $$ []
+  · iunfold kvNxOn; iexists A; iframe HlbA; ipureintro; exact ⟨hmA, hmA ▸ HkeysA0⟩
   imod kv_applied_step_on_ns E γr A m x st _ hlen
     (not_revokeSkipped_of_dec hdec (fun h => by simp [h, apply.isKVKind] at hk)) $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩
-  obtain ⟨Hpl, hdet, -, hch, -⟩ := Hp
+  obtain ⟨Hpl, hdet, hch, hch0, -⟩ := Hp
   -- (auth-lease S3a2) a KV request of the auth-on log at its lease mode (a leased put or transaction too;
   -- N3 m3a-ii: a compaction is no KV request)
   have hp : plainReqL γr.kv.lm rq := by
@@ -231,14 +303,50 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
   iframe Ha
   isplitr
   · ipureintro; exact ⟨hp, hna, hdet, hch⟩
-  ihave #Hc' : iprop(kvNxOn γr.raft γr.kv
-      (kvEntryOn γr.kv.c0 (apply.alarmChain true false false) (st, x.log, kvLeases γr.kv A) m).2.1) $$ []
-  · rw [← hch]; iexact Hc
-  rw [hch]
-  iapply kv_certPreVW_on E γr.raft γr.kv HNx γr.kv.c0 (st, x.log, kvLeases γr.kv A) m rq ht hd hdec hv hna hk hp
-    hlm γa hs hl hdet
-  iapply apply.nxPair_of E HNx hNxT
-  iexact Hc'
+  -- (#89 P3, D1) the log kept, certified: a capped refusal's outcome
+  ihave #Hk0 : iprop(□ (E.Nx x.log ∗ E.NxT x.log)) $$ []
+  · imodintro
+    rw [hNxT, HNx]
+    isplitl [] <;> iexact Hc0
+  cases hns : alarmHas (kvAlarms γr.kv.c0 A) alarmTyNoSpace
+  · -- no `NOSPACE` raised: the chain is the start's
+    replace hch := hch.trans ((kvChainAt_noAlarm _ _ hns).trans hch0)
+    ihave #Hc' : iprop(kvNxOn γr.raft γr.kv
+        (kvEntryOn γr.kv.c0 (apply.alarmChain true false false) (st, x.log, kvLeases γr.kv A) m).2.1) $$ []
+    · rw [← hch]; iexact Hc
+    rw [hch]
+    iapply kv_certPreVW_on E γr.raft γr.kv HNx γr.kv.c0 (st, x.log, kvLeases γr.kv A) m rq ht hd hdec hv hna hk hp
+      hlm γa hs hl hdet
+    iapply apply.nxPair_of E HNx hNxT
+    iexact Hc'
+  · -- `NOSPACE` raised: the capped chain
+    have hcx : x.chain = .capped (apply.alarmChain true false false) := by
+      rw [hch, kvChainAt, if_pos hns, hch0]
+    cases hr : apply.cappedRefuses rq
+    · -- not refused: the start chain's certificates for the entry as it is
+      have hEq : kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m =
+          kvEntryOn γr.kv.c0 (apply.alarmChain true false false) (st, x.log, kvLeases γr.kv A) m := by
+        rw [hch, kvChainAt_alarmChain _ _ hch0, kvEntryOn_alarmChain]
+        congr 1
+        rcases capEntry_cases γr.kv.c0 (kvAlarms γr.kv.c0 A) m with hce | ⟨⟨-, -, -, -, rq', hd', hr'⟩, -⟩
+        · exact hce
+        · rw [hdec] at hd'; cases hd'; rw [hr] at hr'; cases hr'
+      ihave #Hc' : iprop(kvNxOn γr.raft γr.kv
+          (kvEntryOn γr.kv.c0 (apply.alarmChain true false false) (st, x.log, kvLeases γr.kv A) m).2.1) $$ []
+      · rw [← hEq]; iexact Hc
+      rw [hcx]
+      simp only [apply.certPreVW, ↓reduceIte]
+      iapply certPreW_capped_of
+      iframe Hk0
+      iapply kv_certPreW_on E γr.raft γr.kv HNx γr.kv.c0 (st, x.log, kvLeases γr.kv A) m rq ht hd hdec hv hna hk hp
+        hlm γa hs hl hdet
+      iapply apply.nxPair_of E HNx hNxT
+      iexact Hc'
+    · -- refused: only the refusal, the log kept
+      rw [hcx]
+      simp only [apply.certPreVW, ↓reduceIte]
+      iapply certPreW_capped_refused E _ rq x.log _ hr
+      iexact Hk0
 
 /-- **After `apply.Apply` on a KV entry, in the mode `on`** (`kvOn_after_kv` on the apply thread's
 ghost state): the model's state after `m`, certified ahead (`kv_entry_pre_on`), is the apply
@@ -247,7 +355,7 @@ theorem kv_entry_post_on (γr : ReadNames) (A : List EntryModel)
     (m : EntryModel) (x x' : apply.ApplyKV) (st : auth.AuthState)
     (lt' : LeaseTable) (hc : x'.chain = x.chain)
     (hx : (st, x'.log, lt') = kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m)
-    (hch : x.chain = γr.kv.ch0) (hcr : x'.crev = crevOf γr.kv (A ++ [m])) :
+    (hch : x.chain = kvChainAt γr.kv (A ++ [m])) (hcr : x'.crev = crevOf γr.kv (A ++ [m])) :
     kvAppliedLOn (GF := GF) γr.raft γr.kv (A ++ [m])
         (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m) ⊢
       kvAppliedOn γr.raft γr.kv (A ++ [m]) x' st (kvLeases γr.kv (A ++ [m])) := by

@@ -472,6 +472,7 @@ theorem etcd_leaseGrantMethodsOkAt [HasExt reflectExt] (G : w64 × w64 → w64 �
         v3rpc.lessorGrantOkGM ρ.kv.au s E ρ iprop(etcdRunSlot s E γr ∗ levelTok 0) G (fun _ => True) ∗
         auth.authPubLbM E.authMode 0 ∗ lease.lessorLb (mvcc.api.mvccLeases E.γ) 0 ∗
         lease.lessorRdInv (mvcc.api.mvccLeases E.γ) ∗
+        v3rpc.quotaRaiseOk s (etcdKVSlot s E γr) ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -479,7 +480,7 @@ theorem etcd_leaseGrantMethodsOkAt [HasExt reflectExt] (G : w64 × w64 → w64 �
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ⊢
       [∗list] m ∈ etcdLeaseGrantMethodsAt G q E γr,
         grpcMethodOkMd #m.handler m.srv [il, im, iu] (etcdGrpcSlot s E γr) m.spec := by
-  iintro ⟨#Pv, #Ps, #Hat, #HL0, #HG, #Hn, #Hm, #Hinv, #Hq, #Hil, #Him, #Hiu⟩
+  iintro ⟨#Pv, #Ps, #Hat, #HL0, #HG, #Hn, #Hm, #Hinv, #Hraise, #Hq, #Hil, #Him, #Hiu⟩
   ihave #HL : v3rpc.raftLeaseRead ρ.kv.au s E (mvcc.api.mvccLeases E.γ) iprop(E.RD ∗ levelTok 0) A.revR $$ []
   · rw [hA]; iexact HL0
   -- the reads' handler slot: the KV slot, the quota check's `bemu` reader and the level-0 token,
@@ -565,6 +566,7 @@ theorem etcd_leaseGrantMethodsOkAt [HasExt reflectExt] (G : w64 × w64 → w64 �
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩
     iprop(etcdKVSlot s E γr ∗ levelTok 0) $$ [Hg1]
   · iframe #
+    iapply v3rpc.quotaRaiseOk_frame s (etcdKVSlot s E γr) _ (levelTok 0) .rfl .rfl $$ Hraise
   ihave #Hqg' := etcd_quotaHandlerOwn_lent0 _ (etcdKVSlot s E γr) s _ $$ Hqg
   ihave #Hics : srvInterceptorsOk (GF := GF) v3rpc.learnerReqOk [il, im, iu] (etcdIcRs s) $$ []
   · unfold etcdIcRs srvInterceptorsOk srvInterceptorsOk srvInterceptorsOk srvInterceptorsOk
@@ -643,6 +645,7 @@ theorem etcd_leaseGrantMethodsOk [HasExt reflectExt] (lp q s : Loc) (A : v3rpc.K
         v3rpc.lessorGrantOkLM ρ.kv.au s E ρ iprop(etcdRunSlot s E γr ∗ levelTok 0) ∗
         auth.authPubLbM E.authMode 0 ∗ lease.lessorLb (mvcc.api.mvccLeases E.γ) 0 ∗
         lease.lessorRdInv (mvcc.api.mvccLeases E.γ) ∗
+        v3rpc.quotaRaiseOk s (etcdKVSlot s E γr) ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -811,6 +814,7 @@ theorem etcd_leaseGrantLiveMethodsOkAt [HasExt reflectExt] (G : w64 × w64 → w
         v3rpc.lessorGrantOkGM ρ.kv.au s E ρ iprop(etcdRunSlot s E γr ∗ levelTok 0) G
           (fun m => m.2 = W64 0) ∗
         auth.authPubLbM E.authMode 0 ∗ lease.lessorLb (mvcc.api.mvccLeases E.γ) 0 ∗
+        v3rpc.quotaRaiseOk s (etcdKVSlot s E γr) ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -818,7 +822,7 @@ theorem etcd_leaseGrantLiveMethodsOkAt [HasExt reflectExt] (G : w64 × w64 → w
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ⊢
       [∗list] m ∈ etcdLeaseGrantLiveMethodsAt G q s E γr,
         grpcMethodOkMd #m.handler m.srv [il, im, iu] (etcdGrpcSlot s E γr) m.spec := by
-  iintro ⟨#Pv, #Ps, #Hat, #HL0, #HG, #Hn, #Hm, #Hq, #Hil, #Him, #Hiu⟩
+  iintro ⟨#Pv, #Ps, #Hat, #HL0, #HG, #Hn, #Hm, #Hraise, #Hq, #Hil, #Him, #Hiu⟩
   ihave #HL : v3rpc.raftLeaseRead ρ.kv.au s E (mvcc.api.mvccLeases E.γ) iprop(E.RD ∗ levelTok 0) A.revR $$ []
   · rw [hA]; iexact HL0
   -- the reads' handler slot: the KV slot, the quota check's `bemu` reader and the level-0 token,
@@ -923,6 +927,7 @@ theorem etcd_leaseGrantLiveMethodsOkAt [HasExt reflectExt] (G : w64 × w64 → w
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩
     iprop(etcdKVSlot s E γr ∗ levelTok 0) $$ [Hg1]
   · iframe #
+    iapply v3rpc.quotaRaiseOk_frame s (etcdKVSlot s E γr) _ (levelTok 0) .rfl .rfl $$ Hraise
   ihave #Hqg' := etcd_quotaHandlerOwn_lent0 _ (etcdKVSlot s E γr) s _ $$ Hqg
   ihave #Hmg := etcd_leaseGrantMethodOk q _ iprop(etcdKVSlot s E γr ∗ srvBemuReader s)
     _ (etcdIcRs s) $$ [Hqg' Ppb0 Hics0]
@@ -988,6 +993,7 @@ theorem etcd_leaseGrantLiveMethodsOk [HasExt reflectExt] (lp q s : Loc) (A : v3r
         v3rpc.lessorGrantOkGM ρ.kv.au s E ρ iprop(etcdRunSlot s E γr ∗ levelTok 0) (v3rpc.grantLiveG E)
           (fun m => m.2 = W64 0) ∗
         auth.authPubLbM E.authMode 0 ∗ lease.lessorLb (mvcc.api.mvccLeases E.γ) 0 ∗
+        v3rpc.quotaRaiseOk s (etcdKVSlot s E γr) ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗

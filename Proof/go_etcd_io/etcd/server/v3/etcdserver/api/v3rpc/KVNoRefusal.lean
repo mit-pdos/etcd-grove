@@ -34,6 +34,17 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v
 def authRefusalMsgs : List GoString :=
   [go!"auth: user name is empty", go!"auth: invalid auth token", go!"auth: revision in header is old"]
 
+/-- **The descriptions no error of the server has itself**: a refusal's (`refusalDescs`) and the no-space one (#89,
+2026-12-24; `errors.ErrNoSpace`'s own text is "etcdserver: no space", which `togRPCError` maps to it). -/
+abbrev nrDescs : List GoString :=
+  go_etcd_io.etcd.cache.v3.noSpaceDesc :: go_etcd_io.etcd.cache.v3.refusalDescs
+
+theorem notRefusal_of_nr {m : GoString} (h : m ∉ nrDescs) : m ∉ go_etcd_io.etcd.cache.v3.refusalDescs :=
+  fun hm => h (List.mem_cons_of_mem _ hm)
+
+theorem ne_noSpace_of_nr {m : GoString} (h : m ∉ nrDescs) : m ≠ go_etcd_io.etcd.cache.v3.noSpaceDesc :=
+  fun hm => h (hm ▸ List.mem_cons_self)
+
 /-- A string with a prefix none of a list's strings has is none of them. -/
 theorem notMem_of_prefix (pre s : GoString) (l : List GoString) (h : ∀ d ∈ l, ¬ pre <+: d) :
     pre ++ s ∉ l := fun hm => h _ hm ⟨s, rfl⟩
@@ -45,10 +56,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **`err` gives no refusal** (persistent): it is no auth refusal key (`notAuthKey`), and it has a
-description that is no refusal's (what `grpcErrOut_notDescIn` asks of a passed-through error). -/
+description that is no refusal's (what `grpcErrOut_notDescIn` asks of a passed-through error), nor the no-space one
+(`nrDescs`). -/
 def nrErr (err : GoInterface) : IProp GF :=
   iprop(notAuthKey err ∗ ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗
-    ⌜m ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝)
+    ⌜m ∉ nrDescs⌝)
 
 instance nrErr_persistent (err : GoInterface) : Persistent (nrErr (GF := GF) err) := by
   unfold nrErr; infer_instance
@@ -70,7 +82,7 @@ local macro "mem_tac" : tactic =>
 theorem nrErr_parts (err : GoInterface) :
     nrErr (GF := GF) err ⊢ notAuthKey err ∗
       □ (ctxPassed err -∗ ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗
-        ⌜m ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝) := by
+        ⌜m ∉ nrDescs⌝) := by
   iintro #H
   iunfold nrErr at H
   icases H with ⟨#Hk, #Hd⟩
@@ -156,7 +168,7 @@ theorem notAuthKey_of_ty (ei : GoInterfaceOk)
 /-- **An `errors.New` error whose message is neither an auth refusal variable's nor a refusal's
 gives no refusal.** -/
 theorem nrErr_of_cell (y : Loc) (m : GoString) (hm1 : m ∉ authRefusalMsgs)
-    (hm2 : m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) :
+    (hm2 : m ∉ nrDescs) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
       EtcdGrove.errStrCell y m -∗
       nrErr (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #y) := by
@@ -172,7 +184,7 @@ theorem nrErr_of_cell (y : Loc) (m : GoString) (hm1 : m ∉ authRefusalMsgs)
 /-- An `errors.New` variable with its cell (`errVarCell`) holds an error that gives no refusal, when
 its message is neither an auth refusal variable's nor a refusal's. -/
 theorem nrErr_of_errVarCell (X m : GoString) (e : GoInterface) (hm1 : m ∉ authRefusalMsgs)
-    (hm2 : m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) :
+    (hm2 : m ∉ nrDescs) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
       EtcdGrove.errVarCell X m -∗ (globalAddr X ↦□ e : IProp GF) -∗ nrErr e := by
   iintro #Pa #Hc #He
@@ -186,7 +198,7 @@ theorem nrErr_of_errVarCell (X m : GoString) (e : GoInterface) (hm1 : m ∉ auth
 variable's nor a refusal's (`errorsInit`'s cells). -/
 theorem nrErr_errorsVar (X m : GoString) (e : GoInterface)
     (hmem : (X, m) ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
-    (hm1 : m ∉ authRefusalMsgs) (hm2 : m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) :
+    (hm1 : m ∉ authRefusalMsgs) (hm2 : m ∉ nrDescs) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
       (globalAddr X ↦□ e : IProp GF) -∗ nrErr e := by
@@ -212,10 +224,10 @@ theorem nrErr_mvccVar (e : GoInterface) :
     -, -, -, -, #CC, #CF, -⟩
   icases He with (#He | #He)
   · iapply nrErr_of_errVarCell _ _ e
-      (by unfold authRefusalMsgs; decide) (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide)
+      (by unfold authRefusalMsgs; decide) (by unfold nrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc go_etcd_io.etcd.cache.v3.refusalDescs; decide)
       $$ Pa CF He
   · iapply nrErr_of_errVarCell _ _ e
-      (by unfold authRefusalMsgs; decide) (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide)
+      (by unfold authRefusalMsgs; decide) (by unfold nrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc go_etcd_io.etcd.cache.v3.refusalDescs; decide)
       $$ Pa CC He
 
 /-- **The context package's two errors** give no refusal: `Canceled` an `errors.New` error
@@ -237,7 +249,7 @@ theorem nrErr_ctxVar [_root_.Perennial.context.Assumptions] (e : GoInterface) :
     ihave #Hs' : (EtcdGrove.errStrCell x go!"context canceled" : IProp GF) $$ []
     · iunfold EtcdGrove.errStrCell; iexact Hs
     iapply nrErr_of_cell x _ (by unfold authRefusalMsgs; decide)
-      (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide) $$ Pa Hs'
+      (by unfold nrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc go_etcd_io.etcd.cache.v3.refusalDescs; decide) $$ Pa Hs'
   · icombine He HDeadlineExceededTy gives %Heq
     subst Heq
     iunfold nrErr
@@ -246,7 +258,7 @@ theorem nrErr_ctxVar [_root_.Perennial.context.Assumptions] (e : GoInterface) :
     · iexists go!"context deadline exceeded"
       isplitl []
       · iapply go_etcd_io.etcd.cache.v3.descIs_deadlineZero
-      · ipureintro; unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide
+      · ipureintro; unfold nrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc go_etcd_io.etcd.cache.v3.refusalDescs; decide
 
 /-- **`fmt.Errorf(pre ++ "%w", inner)`'s error** gives no refusal when no auth refusal variable's
 message nor refusal's description starts with `pre`: the model's (an `errors.New` error of message
@@ -254,7 +266,7 @@ message nor refusal's description starts with `pre`: the model's (an `errors.New
 `pre ++ s`, `wrapErrIs_descIs`). -/
 theorem nrErr_of_errorfWrap (ii : GoInterfaceOk) (inner : GoInterface) (pre : GoString)
     (h1 : ∀ d ∈ authRefusalMsgs, ¬ pre <+: d)
-    (h2 : ∀ d ∈ go_etcd_io.etcd.cache.v3.refusalDescs, ¬ pre <+: d) :
+    (h2 : ∀ d ∈ nrDescs, ¬ pre <+: d) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
       EtcdGrove.fmt.errorfWrapIs ii inner pre -∗ nrErr (GoInterface.ok ii) := by
   iintro #Pa #Hw
@@ -299,15 +311,15 @@ theorem nrErr_readErrIs [_root_.Perennial.context.Assumptions] (e : GoInterface)
     · iapply nrErr_ctxVar e $$ Pc Pa [HdV]; iright; iexact HdV
   · iapply nrErr_errorsVar _ go!"etcdserver: server stopped" e
       (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
-      (by unfold authRefusalMsgs; decide) (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide)
+      (by unfold authRefusalMsgs; decide) (by unfold nrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc go_etcd_io.etcd.cache.v3.refusalDescs; decide)
       $$ Pa Pe Hs
   · iapply nrErr_errorsVar _ go!"etcdserver: leader changed" e
       (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
-      (by unfold authRefusalMsgs; decide) (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide)
+      (by unfold authRefusalMsgs; decide) (by unfold nrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc go_etcd_io.etcd.cache.v3.refusalDescs; decide)
       $$ Pa Pe Hl
   · iapply nrErr_errorsVar _ go!"etcdserver: request timed out" e
       (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
-      (by unfold authRefusalMsgs; decide) (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide)
+      (by unfold authRefusalMsgs; decide) (by unfold nrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc go_etcd_io.etcd.cache.v3.refusalDescs; decide)
       $$ Pa Pe Ht
 
 /-- **`rangeKeys`' wrap of a context error** (`mvcc.rangeKeysErr`) gives no refusal. -/
@@ -319,7 +331,7 @@ theorem nrErr_rangeKeysErr (e : GoInterface) :
   icases Hk with ⟨-, ⟨%ii, %inner, %He, #Hw, -⟩, -⟩
   subst He
   iapply nrErr_of_errorfWrap ii inner _
-    (by unfold authRefusalMsgs; decide) (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide)
+    (by unfold authRefusalMsgs; decide) (by unfold nrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc go_etcd_io.etcd.cache.v3.refusalDescs; decide)
     $$ Pa Hw
 
 /-- **A read-only transaction's wrap of a context error** (`txn.txnRangeErr`) gives no refusal. -/
@@ -331,7 +343,7 @@ theorem nrErr_txnRangeErr (e : GoInterface) :
   icases Hk with ⟨-, ⟨%ii, %inner, %He, #Hw⟩, -⟩
   subst He
   iapply nrErr_of_errorfWrap ii inner _
-    (by unfold authRefusalMsgs; decide) (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide)
+    (by unfold authRefusalMsgs; decide) (by unfold nrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc go_etcd_io.etcd.cache.v3.refusalDescs; decide)
     $$ Pa Hw
 
 /-- **A read-only transaction's compare errors** (`txn.checkRoErrIs`: mvcc's two) give no refusal. -/
@@ -372,14 +384,14 @@ theorem nrErr_authErrVarIs (e : GoInterface) (hne : e ≠ GoInterface.nil) :
   · iapply isPkgInit_access $$ Pa
   icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC, -⟩
   ihave #Hc := EtcdGrove.errVarCells_mem hmem $$ HAC
-  have hm2 : m ∉ go_etcd_io.etcd.cache.v3.refusalDescs := by
+  have hm2 : m ∉ nrDescs := by
     intro hr
     have ht : m ∈ go_etcd_io.etcd.server.v3.auth.authErrTexts := by
       rw [← go_etcd_io.etcd.server.v3.auth.authErrMsgs_snd]
       exact List.mem_map_of_mem (f := Prod.snd) hmem
-    have hdis : ∀ d ∈ go_etcd_io.etcd.cache.v3.refusalDescs,
+    have hdis : ∀ d ∈ nrDescs,
         d ∉ go_etcd_io.etcd.server.v3.auth.authErrTexts := by
-      unfold go_etcd_io.etcd.cache.v3.refusalDescs go_etcd_io.etcd.server.v3.auth.authErrTexts
+      unfold nrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc go_etcd_io.etcd.cache.v3.refusalDescs go_etcd_io.etcd.server.v3.auth.authErrTexts
       decide
     exact hdis m hr ht
   iapply nrErr_of_errVarCell _ m _ hm1 hm2 $$ Pa Hc Hge

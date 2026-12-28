@@ -52,17 +52,19 @@ abbrev kv.Do.specGP : Prop :=
       (Sp : GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse) (Qp : PutRespM → IProp GF)
       (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) (Qr : RangeRespM → IProp GF)
       (Sd : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse)
-      (Qd : DelRespM → IProp GF) (Ψr Ψp : GoString → IProp GF),
+      (Qd : DelRespM → IProp GF) (Ψr Ψp Ψd : GoString → IProp GF),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn addr ∗
         metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ opFullAt opv o ∗
-        doRunGen api conn addr om o Sp Qp Sr Qr Sd Qd Ψr Ψp ∗
+        doRunGen api conn addr om o Sp Qp Sr Qr Sd Qd Ψr Ψp Ψd ∗
       ⌜opSizeOk o⌝) }}
       (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!! go!"Do"))
         (Val #(GoInterface.ok ci))) (Val #opv))
     {{ (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface), RET (PairV #r #err); levelTok 0 ∗ ((go_etcd_io.etcd.cache.v3.ctxErrIs err ∨
           ((⌜o.t = W64 1 ∧ err ≠ GoInterface.nil ∧ sortValid o = true⌝ -∗
             ifcErrOutA go!"/etcdserverpb.KV/Range" addr Ψr err) ∗
-          (⌜o.t = W64 2 ∧ err ≠ GoInterface.nil⌝ -∗ ifcErrOutA go!"/etcdserverpb.KV/Put" addr Ψp err))) ∗
+          (⌜o.t = W64 2 ∧ err ≠ GoInterface.nil⌝ -∗ ifcErrOutA go!"/etcdserverpb.KV/Put" addr Ψp err) ∗
+          (⌜o.t = W64 3 ∧ err ≠ GoInterface.nil⌝ -∗
+            ifcErrOutA go!"/etcdserverpb.KV/DeleteRange" addr Ψd err))) ∗
         doOut o Qp Qr Qd r err) }}
 
 /-- `kv.Do.spec` gives `kv.Do.specP`: `doRunOk`'s `Op` is no transaction. -/
@@ -90,7 +92,7 @@ theorem kv.Do.specP_of (h : kv.Do.spec (GF := GF) (hG := hG)) : kv.Do.specP (GF 
 
 /-- `kv.Do.specG` gives `kv.Do.specGP`: `doRunGen`'s `Op` is no transaction. -/
 theorem kv.Do.specGP_of (h : kv.Do.specG (GF := GF) (hG := hG)) : kv.Do.specGP (GF := GF) (hG := hG) := by
-  intro api conn addr ci om cd opv o Sp Qp Sr Qr Sd Qd Ψr Ψp
+  intro api conn addr ci om cd opv o Sp Qp Sr Qr Sd Qd Ψr Ψp Ψd
   iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hom, #Hctx, #Hce, #Hat, Hrun, %Hsz⟩ HΦ
   by_cases h4 : o.t = W64 4
   · iunfold doRunGen at Hrun
@@ -99,7 +101,7 @@ theorem kv.Do.specGP_of (h : kv.Do.specG (GF := GF) (hG := hG)) : kv.Do.specGP (
     · exact absurd (Hp.symm.trans h4) (by decide)
     · exact absurd (Hd.symm.trans h4) (by decide)
   iapply (h api conn addr ci om cd opv o Sp Qp Sr Qr Sd Qd Ψr Ψp (fun _ _ _ _ => iprop(False))
-    (fun _ => iprop(True)) (fun _ => iprop(True)) TxnModel.empty) $$ [Hlt Hrun]
+    (fun _ => iprop(True)) (fun _ => iprop(True)) TxnModel.empty Ψd) $$ [Hlt Hrun]
   · simp only [h4, ↓reduceIte]
     iframe #
     iframe Hlt

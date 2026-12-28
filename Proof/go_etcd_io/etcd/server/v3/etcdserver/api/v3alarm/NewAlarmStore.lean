@@ -3,7 +3,8 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3alarm/NewAlarmStore.le
 2026-12-05; a trust-boundary axiom from unit N4, 2026-10-17, until then): `NewAlarmStore`'s body (the
 store allocated with an empty map, `restore` over the empty alarm bucket, the store's mutex made with
 its lock invariant), and the store's apply contract `alarmApplyOk` from the proved `Get`, `Activate`
-and `Deactivate`, the write right lending the alarm bucket's part (`srvRestRW_alarmLens`). Lean-first
+and `Deactivate`, the rest resource lending the alarm bucket's part (`srvRestOwnAt_alarmLens`) and the store's
+tie (`srvAlarmTie`; #89 step 3 P2, a8: until then the write right, `srvRestRW_alarmLens`). Lean-first
 (no Rocq counterpart).
 -/
 module
@@ -14,6 +15,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore__
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore__Activate
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore__Deactivate
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MemberBkts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AlarmTieLemmas
 
 @[expose] public section
 
@@ -33,39 +35,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- The boot state of the rest buckets has the alarm bucket. -/
-theorem restBootBk_alarm : (restBootBk.lookup go!"alarm").isSome = true := by
-  unfold restBootBk
-  rw [GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide),
-    GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide),
-    GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide),
-    GMap.lookup_insert]
-  rfl
-
-/-- **The tracked buckets' write right lends the alarm bucket's part** (present: the write right's
-buckets are, `restPresent`), given back at any buckets keeping it present (as `srvRestRWH_lessorLens`
-lends the lease bucket's; #89 step 1c-A: through `srvRestRW_lend`, the auth buckets kept idle). -/
-theorem srvRestRW_alarmLens (γB : backend.BNames) :
-    srvRestRW (GF := GF) γB ⊢ ∃ r : GMap GoString backend.BktData,
-      backend.rbPart γB (· = go!"alarm") r ∗ ⌜(r.lookup go!"alarm").isSome⌝ ∗
-      (∀ r' : GMap GoString backend.BktData, ⌜(r'.lookup go!"alarm").isSome⌝ -∗
-        backend.rbPart γB (· = go!"alarm") r' -∗ srvRestRW γB) := by
-  iintro Hrw
-  ihave ⟨%r, Hl, %Hpr, Hback⟩ := srvRestRW_lend (GF := GF) γB (· = go!"alarm") [go!"alarm"]
-    (fun n => by simp) (fun n hn => by subst hn; unfold auth.authBkts; decide) $$ Hrw
-  iexists r
-  iframe Hl
-  isplitr
-  · ipureintro; exact Hpr go!"alarm" restBootBk_alarm
-  iintro %r' %hr' Hl'
-  iapply Hback $$ %r' [] Hl'
-  ipureintro
-  intro n hn; subst hn; exact hr'
-
 /-- **The store's apply contract** (`alarmApplyOk`) from its lock and the proved `Get`, `Activate` and
-`Deactivate`: at a backend `d` whose table has the alarm bucket, the write right lending the tracked
-buckets' half and the user's half of `a.be`, each write takes the alarm bucket's part from it and gives
-it back. -/
+`Deactivate`: at a backend `d` whose table has the alarm bucket, the rest resource `RO` lending the tracked
+buckets' part (`srvRestOwn`) and the store's tie (`srvAlarmTie`: the user's half at the store's set `S0`,
+whose bucket is the rest state's), each call answers of the caller's set `S` from `S0` (the same bucket, so
+the same members: `alarmBk_mem_iff`), and each write takes the alarm bucket's part from `srvRestOwn`
+(`srvRestOwnAt_alarmLens`) and gives it back at the raised or cleared set. -/
 theorem alarmApplyOk_of
     (hGet : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
     (hAct : v3alarm.AlarmStore.Activate.spec (GF := GF) (hG := hG))
@@ -77,77 +52,98 @@ theorem alarmApplyOk_of
   iunfold alarmApplyOk
   isplitr
   · ipureintro; exact hann
-  iintro !> %hPA %d %W %Pk %f %RW #HB #Hhook %Hf %Hhas #Hlens
+  iintro !> %hPA %secured %M %c %d %W %Pk %f %RO %Pr #HB #Hhook %Hf %Hhas #Hlens
+  iunfold roLens at Hlens
   iunfold apply.isAlarmStore
   isplitr
   · ipureintro; exact hann
   isplitr
-  · iintro !> %at' %Φ !> - HΦ
-    iapply hGet a PA at' none $$ [] [HΦ]
-    · iframe #
-      (try itrivial)
+  · iintro !> %at' %rs %S %Φ !> ⟨HRO, %HN, %Hrs⟩ HΦ
+    ihave ⟨⟨Hown, Htie⟩, Hback⟩ := Hlens $$ %rs HRO
+    ihave ⟨%S0, HS0, %HS0, %HN0, %Hns0⟩ := srvAlarmTie_at a d.be rs S Hrs $$ Htie
+    iapply hGet a PA at' (some (d.be, S0)) $$ [HS0] [Hown Hback HΦ]
+    · iframe #; iexact HS0
     inext
-    iintro %sl -
+    iintro %sl ⟨HS0, %ps, %l, Hsl, Hps, %Hl⟩
     iapply HΦ
-    (try itrivial)
+    isplitl [Hown Hback HS0]
+    · iapply Hback
+      isplitl [Hown]
+      · iexact Hown
+      iunfold srvAlarmTie
+      iexists S0
+      iframe HS0
+      ipureintro; exact ⟨Hns0, by rw [Hrs, HS0]⟩
+    iexists ps, l.map alarmMemOf
+    iframe Hsl
+    isplitl [Hps]
+    · iapply (BigSepL2.bigSepL2_map_right alarmMemOf).2
+      unfold alarmMemAt
+      iexact Hps
+    ipureintro
+    exact (Hl.trans (alarmGetOf_perm_congr HS0 HN0 HN at')).map _
   isplitr
-  · iintro !> %id %at' %B %Pre %Q %Post %Φ !> ⟨%Hat, Hcs, Hwt, Hrt, HBt, HRW⟩ HΦ
+  · iintro !> %id %at' %B %Pre %Q %Post %rs %S %Φ !> ⟨%Hat, HPre, Hrun, Hcl, Hwt, Hrt, HBt, HRO, %Hrs⟩ HΦ
     iunfold srvBkTie at HBt
     icases HBt with %HBd
     subst HBd
-    iunfold rwLens at Hlens
-    ihave ⟨⟨Hrr, Hon⟩, Hback⟩ := Hlens $$ HRW
-    ihave ⟨%r, Hpart, %Hrs, Hrback⟩ := srvRestRW_alarmLens _ $$ Hrr
-    iunfold alarmBeOn at Hon
-    icases Hon with ⟨%gm, Hon⟩
-    iapply hAct a id at' _ W Pk f Pre Q Post gm r PA Hat Hrs Hhas (hPA gm (id, at')).1 $$ [Hon Hcs Hwt Hrt Hpart] [Hback Hrback HΦ]
-    · iframe #; iframe Hon Hcs Hwt Hrt Hpart; ipureintro; exact Hf
+    ihave ⟨⟨Hown, Htie⟩, Hback⟩ := Hlens $$ %rs HRO
+    ihave ⟨%S0, HS0, %HS0, %HN0, %Hns0⟩ := srvAlarmTie_at a _ rs S Hrs $$ Htie
+    ihave ⟨Hpart, %Hpr, Hoback⟩ := srvRestOwnAt_alarmLens secured M _ c rs $$ Hown
+    iapply hAct a id at' _ W Pk f Pre Q Post S0 rs.bk (apply.restAlarmSet rs (alarmRaise S (id, at'))).bk PA Pr (by rw [Hat]; decide) (by rw [Hrs, HS0]) (by rw [apply.restAlarmSet_lookup, alarmBk_raise_congr HS0]) Hhas (hPA _ (by rw [Hat]; exact Hns0.raise id)) $$ [HS0 HPre Hrun Hcl Hwt Hrt Hpart]
+      [Hback Hoback HΦ]
+    · iframe #; iframe HS0 HPre Hrun Hcl Hwt Hrt Hpart; ipureintro; exact Hf
     inext
-    iintro %m ⟨HPP, Hrt, Hon, -, Hm, %bk', Hpart, %Hbk'⟩
-    ihave Hon := alarmSt_beOn a _ _ $$ Hon
+    iintro %m ⟨HPP, Hrt, HS0', #Hm, #Hmi, Hpart⟩
     iapply HΦ
-    iframe HPP Hrt
+    isplitl [HPP]
+    · icases HPP with (HP | ⟨HP, %Hin⟩)
+      · ileft; iexact HP
+      · iright; iframe HP; ipureintro; exact (alarmBk_mem_iff HS0 _).1 Hin
+    iframe Hrt
     isplitr
     · iunfold srvBkTie; ipureintro; rfl
-    isplitl [Hm]
-    · iright; iexact Hm
+    isplitr
+    · iexact Hmi
+    isplitr
+    · unfold alarmMemAt; iexact Hm
     iapply Hback
-    isplitl [Hrback Hpart]
-    · iapply Hrback $$ %bk' [] Hpart
-      ipureintro; exact Hbk'.1
-    · iexact Hon
-  isplitr
-  · iintro !> %id %at' %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBt, HRW⟩ HΦ
+    isplitl [Hoback Hpart]
+    · iapply Hoback $$ %_ %(alarmRaise S (id, at')) [] Hpart
+      ipureintro; exact apply.restAlarmSet_lookup rs _
+    · iapply srvAlarmTie_restAlarmSet a _ rs _ _ (alarmBk_raise_congr HS0 (id, at')) (by rw [Hat]; exact Hns0.raise id) $$ HS0'
+  · iintro !> %id %at' %B %Pre %Q %Post %rs %S %Φ !> ⟨HPre, Hrun, Hcl, Hwt, Hrt, HBt, HRO, %Hrs⟩ HΦ
     iunfold srvBkTie at HBt
     icases HBt with %HBd
     subst HBd
-    iunfold rwLens at Hlens
-    ihave ⟨⟨Hrr, Hon⟩, Hback⟩ := Hlens $$ HRW
-    ihave ⟨%r, Hpart, %Hrs, Hrback⟩ := srvRestRW_alarmLens _ $$ Hrr
-    iunfold alarmBeOn at Hon
-    icases Hon with ⟨%gm, Hon⟩
-    iapply hDea a id at' _ W Pk f Pre Q Post gm r PA Hrs Hhas (hPA gm (id, at')).2 $$ [Hon Hcs Hwt Hrt Hpart] [Hback Hrback HΦ]
-    · iframe #; iframe Hon Hcs Hwt Hrt Hpart; ipureintro; exact Hf
+    ihave ⟨⟨Hown, Htie⟩, Hback⟩ := Hlens $$ %rs HRO
+    ihave ⟨%S0, HS0, %HS0, %HN0, %Hns0⟩ := srvAlarmTie_at a _ rs S Hrs $$ Htie
+    ihave ⟨Hpart, %Hpr, Hoback⟩ := srvRestOwnAt_alarmLens secured M _ c rs $$ Hown
+    iapply hDea a id at' _ W Pk f Pre Q Post S0 rs.bk (apply.restAlarmSet rs (alarmClear S (id, at'))).bk PA Pr (by rw [Hrs, HS0]) (by rw [apply.restAlarmSet_lookup, alarmBk_clear_congr HS0]) Hhas (hPA _ (Hns0.clear _)) $$ [HS0 HPre Hrun Hcl Hwt Hrt Hpart]
+      [Hback Hoback HΦ]
+    · iframe #; iframe HS0 HPre Hrun Hcl Hwt Hrt Hpart; ipureintro; exact Hf
     inext
-    iintro %m ⟨HPP, Hrt, Hon, Hm, %bk', Hpart, %Hbk'⟩
-    ihave Hon := alarmSt_beOn a _ _ $$ Hon
-    ihave Hm : iprop(⌜m = null⌝ ∨ apply.alarmMemberIs (GF := GF) m) $$ [Hm]
-    · icases Hm with (%Hm | ⟨-, -, Hm⟩)
-      · ileft; ipureintro; exact Hm.1
-      · iright; iexact Hm
+    iintro %m ⟨HPP, Hrt, HS0', Hm, Hpart⟩
     iapply HΦ
-    iframe HPP Hrt
+    isplitl [HPP]
+    · icases HPP with (HP | ⟨HP, %Hin⟩)
+      · ileft; iexact HP
+      · iright; iframe HP; ipureintro; exact fun h => Hin ((alarmBk_mem_iff HS0 _).2 h)
+    iframe Hrt
     isplitr
     · iunfold srvBkTie; ipureintro; rfl
     isplitl [Hm]
-    · iexact Hm
+    · icases Hm with (%Hm | ⟨%Hin, #Hm, #Hmi⟩)
+      · ileft; ipureintro; exact ⟨Hm.1, fun h => Hm.2 ((alarmBk_mem_iff HS0 _).2 h)⟩
+      · iright; iframe Hmi
+        isplitr
+        · ipureintro; exact (alarmBk_mem_iff HS0 _).1 Hin
+        unfold alarmMemAt; iexact Hm
     iapply Hback
-    isplitl [Hrback Hpart]
-    · iapply Hrback $$ %bk' [] Hpart
-      ipureintro; exact Hbk'.1
-    · iexact Hon
-  · iintro !> %at' %rs %Φ !> Hro _
-    iexfalso; iexact Hro
+    isplitl [Hoback Hpart]
+    · iapply Hoback $$ %_ %(alarmClear S (id, at')) [] Hpart
+      ipureintro; exact apply.restAlarmSet_lookup rs _
+    · iapply srvAlarmTie_restAlarmSet a _ rs _ _ (alarmBk_clear_congr HS0 (id, at')) (Hns0.clear _) $$ HS0'
 
 theorem v3alarm.NewAlarmStore.wp_proof
     (hR : v3alarm.AlarmStore.restore.spec (GF := GF) (hG := hG))

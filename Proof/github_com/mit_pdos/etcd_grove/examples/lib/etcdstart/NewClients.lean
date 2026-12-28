@@ -158,6 +158,24 @@ theorem NewClients.wp_proofMaint (wp_New : clientv3.New.maintSpec (GF := GF) (hG
   · iexists cfg; iframe Hcfg; ipureintro; exact H
   iapply clientMaintenance_singleton cl ep cfg H.2.1 Hp $$ HM
 
+/-- `NewClients` with the client's `Maintenance` at any endpoints, from `New.maintSpec`. -/
+theorem NewClients.wp_proofRemote (wp_New : clientv3.New.maintSpec (GF := GF) (hG := hG))
+    (wp_WithNoProxy : grpc.WithNoProxy.spec (GF := GF) (hG := hG)) :
+    NewClients.remoteSpec (GF := GF) (hG := hG) := by
+  intro eps addrs lg V Htb Hplain
+  refine NewClients.wp_proofAt wp_WithNoProxy eps addrs lg V Htb Hplain
+    (fun cl cfg => iprop(isNewClient cl addrs V ∗ clientTokAt cl addrs (fun _ => iprop(False)) ∗
+      clientF cl go!"cfg" ↦□ cfg ∗ clientMaintenance cl addrs cfg)) _
+    (fun cfg => wp_New cfg addrs V (fun _ => iprop(False))) ?_
+  intro cl cfg
+  iintro ⟨#Hnc, #Htok, #Hcfg, #HM⟩
+  iframe Hcfg
+  iintro %H #HNP
+  iframe Hnc Htok HNP
+  iexists cfg
+  iframe Hcfg HM
+  ipureintro; exact H
+
 /-- `NewClients` with the client's `KV` field owned (etcd-grove#100, `kvFieldO`), from `New.specO`. -/
 theorem NewClients.wp_proofO (wp_New : clientv3.New.specO (GF := GF) (hG := hG))
     (wp_WithNoProxy : grpc.WithNoProxy.spec (GF := GF) (hG := hG)) :

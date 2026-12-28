@@ -60,7 +60,7 @@ def srvKVAnsNR (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
     | .put o => (srvKVAnsM on s E ρ γr wl c F d n tok).errP (.put o) m ∧
         m ∉ go_etcd_io.etcd.cache.v3.refusalDescs
     | .deleteRange o => (srvKVAnsM on s E ρ γr wl c F d n tok).errP (.deleteRange o) m ∧
-        m ∉ go_etcd_io.etcd.cache.v3.refusalDescs
+        m ∉ go_etcd_io.etcd.cache.v3.refusalDescs ∧ m ≠ go_etcd_io.etcd.cache.v3.noSpaceDesc
     | .txn cs ts es => (srvKVAnsM on s E ρ γr wl c F d n tok).errP (.txn cs ts es) m ∧
         m ∉ go_etcd_io.etcd.cache.v3.refusalDescs
   passL q e := match q with
@@ -176,7 +176,7 @@ theorem errMsgP_of_rangeErrOutNR (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
       (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)
       (by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide)
       (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide)
-      (by unfold authnNeverDescs; decide),
+      (by unfold soloErrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc authnNeverDescs; decide),
       notMem_of_prefix _ _ _ (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide)⟩
 
 /-- **A failed read-only `Txn`'s message** (`txnRoErrIs`) is no KV refusal's nor refusal's
@@ -242,7 +242,7 @@ theorem errMsgUnlisted_of_txnRoErrIsNR (err : GoInterface) (hne : err ≠ GoInte
 
 /-! ### A writing `Txn`'s error at an auth-off member (hServe kvNR, 2026-12-12) -/
 
-local macro "p2_tac" : tactic => `(tactic| ((try unfold kvMsgOk authnNeverDescs go_etcd_io.etcd.cache.v3.permissionDeniedDesc go_etcd_io.etcd.cache.v3.userEmptyDesc); (try unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc); (try unfold go_etcd_io.etcd.cache.v3.refusalDescs); decide))
+local macro "p2_tac" : tactic => `(tactic| ((try unfold nrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc); (try unfold kvMsgOk soloErrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc authnNeverDescs go_etcd_io.etcd.cache.v3.permissionDeniedDesc go_etcd_io.etcd.cache.v3.userEmptyDesc); (try unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc); (try unfold go_etcd_io.etcd.cache.v3.refusalDescs); decide))
 
 /-- **A KV write's apply error at an auth-off member** (`kvApplyErrIs`) gives no refusal and has a
 message no KV refusal's nor refusal's, unless a map key (all of them are). -/
@@ -1049,7 +1049,7 @@ theorem kvDeleteOk_of_serverNR [_root_.Perennial.context.Assumptions]
       isplitr
       · iexact Hh
       isplitr
-      · iapply errMsgUnlisted_mono _ _ _ (fun m h => ⟨trivial, h.2⟩) $$ HmU2
+      · iapply errMsgUnlisted_mono _ _ _ (fun m h => ⟨trivial, h.2, kvMsgOk_notNoSpace h.1⟩) $$ HmU2
       iframe Hrc HnrL
       iunfold deleteErrOk
       iframe Hrd
@@ -1069,7 +1069,7 @@ theorem kvDeleteOk_of_serverNR [_root_.Perennial.context.Assumptions]
       isplitr
       · iexact Hh
       isplitr
-      · iapply errMsgUnlisted_mono _ _ _ (fun m h => ⟨trivial, h.2⟩) $$ HmU2
+      · iapply errMsgUnlisted_mono _ _ _ (fun m h => ⟨trivial, h.2, kvMsgOk_notNoSpace h.1⟩) $$ HmU2
       iframe Hrc HnrL
       iunfold deleteErrOk
       iframe Hrd
@@ -1211,7 +1211,7 @@ theorem grpcErrOut_nr (P : GoString → Prop)
   iintro !> -
   iexists m
   iframe Hd
-  ipureintro; exact Hm
+  ipureintro; exact notRefusal_of_nr Hm
 
 /-- **A `Range`'s answer at `srvKVAnsNR` is no refusal** (`kvOut`'s error arm: `nrErr` of the
 server's error, and the fallback's message none of the refusals'). -/

@@ -43,6 +43,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Cac
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CompactLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MirrorLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KubeLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.QuotaLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.StmLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.NamingLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KVWorkLinked
@@ -97,7 +98,7 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     (MainDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints Deployment.wp_HealthEndpoints
       (MainReady.wp_proof wp_NodeCount
         (fun {π ρ} => MainReady.wp_proofKv _ wp_NodeCount (wp_RunKVNs (π := π) (ρ := ρ)))
-        wp_RunWatch (wp_RunCache EtcdGrove.kvremote.wp_Codec) wp_RunCompact wp_RunMirror wp_RunKube wp_RunNaming wp_RunSTM wp_RunPutGet wp_RunDurable
+        wp_RunWatch (wp_RunCache EtcdGrove.kvremote.wp_Codec) wp_RunCompact wp_RunMirror wp_RunKube wp_RunQuota wp_RunNaming wp_RunSTM wp_RunPutGet wp_RunDurable
         wp_RunLeaseRead (wp_RunLeaseCatchup (by
           intro γl γk req Φ
           unfold etcdLeaseGrantSpecLiveV
@@ -108,7 +109,7 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         (by
           intro π Γ H ha eps addrs loops rounds hV htb hne hok
           iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ
-          iapply (wp_RunMaint H eps addrs loops rounds hV htb hne hok) $$ [$Hpkg $Hlt $Heps] HΦ
+          iapply (wp_RunMaint Γ.kv H eps addrs loops rounds hV htb hne hok) $$ [$Hpkg $Hlt $Heps] HΦ
           iapply (BigSepL.bigSepL_mono (fun {_ _} _ => ?_)) $$ Hmembers
           iintro ⟨#Hag, %mid, %fl, #Ha⟩
           iframe #

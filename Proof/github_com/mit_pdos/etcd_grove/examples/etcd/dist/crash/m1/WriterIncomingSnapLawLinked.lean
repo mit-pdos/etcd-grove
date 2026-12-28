@@ -134,7 +134,8 @@ abbrev snapPinnedLaw (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage
     (hCb : Cb = (memberPinStore cn dep bl i L γd γf owner δ ic p key).Cb)
     (hHn : Hn = floorNz γf)
     (hnf : cfg.UnsafeNoFsync' = false)
-    (halarm : ((backend.rbData d.P D).lookup go!"alarm").getD ∅ = ∅)
+    (halarm : (backend.rbData d.P D).lookup go!"alarm" = some (alarmBk (kvAlarms γr.kv.c0 A')) ∧
+      CorruptionCheck.noSpaceOnly (kvAlarms γr.kv.c0 A'))
     (halbi : d.P.has mvcc.alarmBI ∧
       d.P.has mvcc.authBI ∧ d.P.has mvcc.authUsersBI ∧ d.P.has mvcc.authRolesBI)
     (hmbP : d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI ∧ d.P.has mvcc.clusterBI)
@@ -146,16 +147,17 @@ abbrev snapPinnedLaw (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage
     (hurl : membership.memUrlsOk (membership.memUrls (memBoot γr.raft.raft.boot)) memI)
     (hmsz : GMap.size memI ≤ 2 ^ 62)
     (hvoters : membership.allVoters memI)
+    -- (#102 item 11, 2026-12-22) the image keeps the cluster version (`Recover.spec`'s `clusterVerTie`)
+    (hverk : apply.clusterVerIn r0.bk → apply.clusterVerIn (backend.rbData d.P D))
     (γn : NetNames etcdDistGF) (t : Loc) (c : TrN etcdDistGF) (rs : trIds) (dir : w64 → List GoString)
     (ps : List w64) (idm : w64)
     (hdir : γn.dir = dir) (hdok : netDirOk dir) (hps : ∀ f, dir f ≠ [] ↔ f ∈ ps)
     (hlid : c.lid = idm)
     (msi : w64) (cs0 : Loc) (fg : GoInterface) (quota : w64) (wad : time.Duration)
-    (hbuq : apply.backendUnderQuota)
     (hAA' : A <+: A')
     (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
-    (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
+    (hcl : (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A' ∧ mvcc.svKeyOk D))
     (hA' : snapRestImgM γr d.P D A' ∧
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
     (hcatch : restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A') =
@@ -219,7 +221,7 @@ abbrev snapPinnedLaw (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage
          go_etcd_io.etcd.server.v3.storage.storage.ty) #stp : GoInterface) ∗
        (∃ h : WalH etcdDistGF, isWalStorage (interface.mkOk (go.GoType.PointerType
          go_etcd_io.etcd.server.v3.storage.storage.ty) #stp) h ss) ∗
-       srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al (· = []) ∗
+       srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al CorruptionCheck.noSpaceOnly ∗
        srvAuthStoreAddr s ↦□ auth.authIface ast ∗ srvClusterAddr s ↦□ cl ∗
        membership.isRaftCluster cl ∗
        (∃ lgc : Loc, membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc) ∗
@@ -234,7 +236,7 @@ abbrev snapPinnedLaw (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage
        srvCfgFieldAddr s go!"WarningApplyDuration" ↦□ wad ∗
        srvStopChansM (some i0) γr.raft.raft.cl γ d (TMo) (TMoh) ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
        snapAuthResM E.authMode s ast E.RD γr A' ∗
-       alarmApplyOk al (· = []) ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
+       alarmApplyOk al CorruptionCheck.noSpaceOnly ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
        lease.lessorCfg lp ∗
        lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
        (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) }}

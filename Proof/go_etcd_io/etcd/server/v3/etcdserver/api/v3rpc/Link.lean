@@ -205,7 +205,6 @@ public import Proof.google_golang_org.grpc.internal.stats.NewCombinedHandler
 public import Proof.google_golang_org.grpc.status.Error
 public import Proof.google_golang_org.grpc.status.Errorf
 public import Proof.google_golang_org.grpc.status.FromError
-public import Proof.go_etcd_io.etcd.server.v3.storage.NewBackendQuota
 public import Proof.strconv.Itoa
 public import Proof.strings.HasSuffix
 public import Proof.strings.ToLower
@@ -1088,13 +1087,9 @@ theorem maintenanceServer.wp_Status :
     EtcdGrove.v3rpc.maintenanceServer.Status.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.maintenanceServer.Status.wp_proof header.wp_fill semver.Version.wp_String
 
-theorem storage.wp_NewBackendQuota :
-    EtcdGrove.storage.NewBackendQuota.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.storage.NewBackendQuota.wp_proof
-
 theorem wp_newBackendQuota :
     EtcdGrove.v3rpc.newBackendQuota.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.newBackendQuota.wp_proof EtcdServer.wp_Logger EtcdServer.wp_Backend storage.wp_NewBackendQuota
+  EtcdGrove.v3rpc.newBackendQuota.wp_proof EtcdServer.wp_Logger EtcdServer.wp_Backend _root_.Perennial.EtcdGrove.apply.storage.wp_NewBackendQuota
 
 theorem otelgrpc.wp_WithPropagators :
     EtcdGrove.otelgrpc.WithPropagators.spec (GF := GF) (hG := hG) :=
@@ -1110,7 +1105,7 @@ theorem proto.wp_SizeWatchRespOwned :
 
 theorem quotaAlarmer.wp_check :
     EtcdGrove.v3rpc.quotaAlarmer.check.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.quotaAlarmer.check.wp_proof wp_newBackendQuota
+  EtcdGrove.v3rpc.quotaAlarmer.check.wp_proof wp_newBackendQuota EtcdServer.wp_MemberID EtcdServer.wp_Alarm
 
 theorem quotaKVServer.wp_Put :
     EtcdGrove.v3rpc.quotaKVServer.Put.spec (GF := GF) (hG := hG) :=

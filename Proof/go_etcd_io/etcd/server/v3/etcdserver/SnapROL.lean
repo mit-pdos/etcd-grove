@@ -39,7 +39,7 @@ def srvSnapROL (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : R
       (d : mvcc.KBReal),
     ⌜E.BkTie = srvBkTie d ∧ storage.dbOpensOk ∧
       storage.openMmapOk cfg ∧
-      apply.backendUnderQuota ∧ γr.raft.raft.snapLoc idm = some γd ∧
+      γr.raft.raft.snapLoc idm = some γd ∧
       (∀ f, dir f ≠ [] ↔ f ∈ ps) ∧
       -- (2026-11-01, J8a-1, item 7) the environment's facts `specSnapM` takes: the snapshot files'
       -- opens, the backend's parameters, the rest buckets' resource at this backend, the receipts'
@@ -95,7 +95,7 @@ def srvSnapROL (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : R
     -- the stores and their contracts on whichever backend
     srvAlarmStoreAddr s ↦□ al ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
     srvLessorAddr s ↦□ lease.lessorIface lp ∗ srvClusterAddr s ↦□ cl ∗
-    isAlarmStore al (· = []) ∗ alarmApplyOk al (· = []) ∗ authApplyOkM E.authMode ast E.RD ∗
+    isAlarmStore al CorruptionCheck.noSpaceOnly ∗ alarmApplyOk al CorruptionCheck.noSpaceOnly ∗ authApplyOkM E.authMode ast E.RD ∗
     □ (⌜E.authMode = auth.AuthMode.off⌝ → authRecoverOk ast) ∗
     -- (the auth-on snapshot plan's decision 8) with auth on, the store's invariant and snapshot
     -- clause at the server's `E.RD` (`authSnapKitM`)

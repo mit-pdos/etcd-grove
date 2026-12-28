@@ -59,10 +59,16 @@ theorem needsSoleWriter.wp_proof :
     wp_start
     wp_auto
     wp_end
-  rw [show kindNeedsSoleWriter k = false by simp only [kindNeedsSoleWriter, ne_eq, h0, h1, h2, h5, h6, not_false_eq_true, and_self, or_self, decide_true, decide_false]]
+  by_cases h23 : k = W64 23
+  · subst h23
+    rw [show kindNeedsSoleWriter (W64 23) = true by decide]
+    wp_start
+    wp_auto
+    wp_end
+  rw [show kindNeedsSoleWriter k = false by simp only [kindNeedsSoleWriter, ne_eq, h0, h1, h2, h5, h6, h23, not_false_eq_true, and_self, or_self, decide_true, decide_false]]
   wp_start
   wp_auto
-  repeat (simp only [h0, h1, h2, h5, h6, decide_false, Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
+  repeat (simp only [h0, h1, h2, h5, h6, h23, decide_false, Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
   wp_end
 
 end proof

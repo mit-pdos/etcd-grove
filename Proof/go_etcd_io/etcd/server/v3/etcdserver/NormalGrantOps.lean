@@ -37,6 +37,7 @@ structure NormalGrantOps (links : ReadNames → Nat → GName → TLink GF)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hgr : grantPropOk E.lm rq) (hv : uint.Z γr.kv.c0 < uint.Z m.index)
     (hgo : apply.grantGoes γr.kv.ch0 rq = true)
+    (hcap : capEntry γr.kv.c0 (kvAlarms γr.kv.c0 (γr.raft.pre ++ A)) m = m)
     (hmt : sint.Z γr.kv.lt.mt ≤ maxLeaseTTL) (hemt : E.mt = γr.kv.lt.mt)
     (d : mvcc.KBReal) (rs : apply.RestM)
     (hTM : loan = true → ∀ mm, TM mm ⊢ batchWrites γw γ.ph.q γ.ph.m0.1 ∗ (batchWrites γw γ.ph.q γ.ph.m0.1 -∗ TM mm)),
@@ -57,8 +58,10 @@ structure NormalGrantOps (links : ReadNames → Nat → GName → TLink GF)
     (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z i)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hgr : grantPropOk E.lm rq) (hv : uint.Z γr.kv.c0 < uint.Z m.index)
+    (hch0 : γr.kv.ch0 = apply.alarmChain true false false)
     (g : apply.LeaseGrantModel) (hg : rq.leaseGrant = some g)
-    (hno : ¬ apply.grantIdsOk (srvIds E (appliedTableM γr A).ids) g.id g.ttl)
+    (hno : ¬ (apply.grantGoes (kvChainAt γr.kv (γr.raft.pre ++ A)) rq = true ∧
+      apply.grantIdsOk (srvIds E (appliedTableM γr A).ids) g.id g.ttl))
     (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A),
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗ applyThreadOpt γ qo s ={⊤}=∗ applyThreadOpt γ qo { s with p := i }
@@ -66,15 +69,16 @@ structure NormalGrantOps (links : ReadNames → Nat → GName → TLink GF)
 theorem grant_no_write {rq : apply.IRRModel} {g : apply.LeaseGrantModel} {x x' : apply.ApplyKV}
     {out : apply.ApplyOut} {T : List w64} {rs : apply.RestM}
     (hk : apply.grantKindOk rq) (hg : rq.leaseGrant = some g)
-    (hgo : apply.grantGoes x.chain rq = true) (hstep : apply.applyStep rq true x x' out)
+    (hstep : apply.applyStep rq true x x' out)
     (hout : apply.grantOutOkA x.chain rq true T out)
-    (hne : apply.applyNoEff rq true x x' T rs out) : ¬ apply.grantIdsOk T g.id g.ttl := by
+    (hne : apply.applyNoEff rq true x x' T rs out) :
+    ¬ (apply.grantGoes x.chain rq = true ∧ apply.grantIdsOk T g.id g.ttl) := by
   intro hok
   cases out with
   | skipped => exact absurd hstep.1 (by rw [hk.2.2.1]; decide)
   | rejected => exact absurd hstep.1 (by rw [hk.2.1]; decide)
   | dispatched o sk =>
-    obtain ⟨l, ns, rfl⟩ := (hout hk.1 rfl g hg).2 ⟨hgo, hok⟩
+    obtain ⟨l, ns, rfl⟩ := (hout hk.1 rfl g hg).2 hok
     have he := hne.2.2.1
     rw [apply.revokeIdsA_nonRevoke _ _ _ _ (by rw [hk.1]; decide), apply.grantIdsA,
       apply.grantIds_applied rq g l ns T hk.1 hg] at he

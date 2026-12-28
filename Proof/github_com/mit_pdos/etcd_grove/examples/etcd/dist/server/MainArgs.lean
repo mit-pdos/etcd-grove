@@ -23,12 +23,13 @@ namespace etcd_dist
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist etcdstart etcdmain
 
 /-- What `mainArgs` needs of a member's configuration (a valid deployment's has it): addresses `host:port` with a
-canonical IPv4 host, the health address optional; periods that are not negative; a compactor mode etcd knows. -/
+canonical IPv4 host, the health address optional; periods and a quota that are not negative; a compactor mode etcd knows. -/
 structure cfgArgsOk [GooseExts] (c : server.Config) : Prop where
   peer : netutil.ipv4HostPort c.Peer'
   client : netutil.ipv4HostPort c.Client'
   health : c.Health' = go!"" ∨ netutil.ipv4HostPort c.Health'
   corrupt : 0 ≤ sint.Z c.CorruptCheckTime'
+  quota : 0 ≤ sint.Z c.Quota'
   mode : c.Retention' ≠ W64 0 → c.CompactorMode' = go!"revision" ∨ c.CompactorMode' = go!"periodic"
 
 section pure
@@ -45,7 +46,7 @@ def mainArgs (c : server.Config) (ps : List server.Peer) : List MainArg :=
     .listenPeer (go!"http://" ++ c.Peer'), .advertisePeer (go!"http://" ++ c.Peer'),
     .listenClient (go!"http://" ++ c.Client'), .advertiseClient (go!"http://" ++ c.Client'),
     .initialCluster (clusterText ps), .token c.Token', .clusterState go!"new", .snapshotCount c.SnapCount',
-    .catchUp c.CatchUp', .corruptCheck c.CorruptCheckTime',
+    .catchUp c.CatchUp', .quota c.Quota', .corruptCheck c.CorruptCheckTime',
     .featureGates (corruptionGatesFlag c.InitialCorruptCheck' (decide (0 < sint.Z c.CompactHashCheckTime'))
       (!c.BlockingDefrag')) (argGates c),
     .maxWals (W64 0), .downgradeCheck (W64 0), .gateway false, .logLevel go!"error"] ++
@@ -99,8 +100,8 @@ theorem mainArgs_ok {c : server.Config} (ps : List server.Peer) (h : cfgArgsOk c
   unfold mainArgs at ha
   rcases List.mem_append.1 ha with ha | ha
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-    rcases ha with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h <;> subst h
-    all_goals first | trivial | exact plainPeerURL_http ‹cfgArgsOk c›.peer | exact plainPeerURL_http ‹cfgArgsOk c›.client | exact .inl rfl | exact ‹cfgArgsOk c›.corrupt | (change 0 ≤ sint.Z (W64 0); decide) | exact ⟨corruptionGatesFlag_length _ _ _, parseGates_corruptionGatesFlag _ _ _, setOk_corruptionGates _ _ _, noSpecials_corruptionGates _ _ _⟩
+    rcases ha with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h <;> subst h
+    all_goals first | trivial | exact plainPeerURL_http ‹cfgArgsOk c›.peer | exact plainPeerURL_http ‹cfgArgsOk c›.client | exact .inl rfl | exact ‹cfgArgsOk c›.corrupt | exact ‹cfgArgsOk c›.quota | (change 0 ≤ sint.Z (W64 0); decide) | exact ⟨corruptionGatesFlag_length _ _ _, parseGates_corruptionGatesFlag _ _ _, setOk_corruptionGates _ _ _, noSpecials_corruptionGates _ _ _⟩
   rcases List.mem_append.1 ha with ha | ha
   · split at ha
     · rename_i h0

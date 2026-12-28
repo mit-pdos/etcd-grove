@@ -2,7 +2,7 @@
 **`dispatch`'s reply, lent to its deferred warnings** (#81, F1's fix, the Warn commit: coordinator-E #81
 7430111726, 7433908807). `dispatch`'s deferred `txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest` take the
 reply `ar.Resp` with a `Size` triple lending `P` (`txn.sizeOk`), or the reply nil or a typed nil
-(`warnRespOk`): here, from what `dispatch`'s result holds (`dispatchResult`, `grantRes`, `revokeAnsR`; R-W
+(`warnRespOk`): here, from what `dispatch`'s result holds (`dispatchResult`, `grantRes`, `opAnsR`; R-W
 D2-D10), a `P` with its `warnRespOk` and the way back (`warnLend_*`).
 
 The size triples they use (`proto.SizePb`, the seven `PbModelSize.specHdrLent`, `PbCodecOk` of the twelve
@@ -216,12 +216,12 @@ local macro "pers_arm" t:term : tactic => `(tactic| (
   iapply ($t) $$ Hans))
 
 /-- **The answer in `dispatch`'s result, lent** (a `warnKind`: its reply is in `dispatchAnswer`, or for a
-revocation in `revokeAnsR`). -/
-theorem warnLend_ans {T : List w64} (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq : IRRModel)
+revocation in `opAnsR`). -/
+theorem warnLend_ans {T : List w64} {rs : RestM} (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq : IRRModel)
     (log : mvcc.Log) (skip : Bool) (ar : Loc) (o : Outcome) (v : Result)
     (hk : warnKind (dispatchKind rq) = true) :
-    ar ↦□ v ∗ revokeAnsR E rq T ar ∗ dispatchResult rq true log skip ar o ⊢
-      warnLent v.Resp' iprop(revokeAnsR E rq T ar ∗ dispatchResult rq true log skip ar o) := by
+    ar ↦□ v ∗ opAnsR E rq T rs ar ∗ dispatchResult rq true log skip ar o ⊢
+      warnLent v.Resp' iprop(opAnsR E rq T rs ar ∗ dispatchResult rq true log skip ar o) := by
   obtain ⟨hSz, hPut, hDel, hRange, hTxn, hCmp, -, hRev, hAE, hAD, hAS, hUA, hUD, hUC, hUG, hUR, hRA,
     hRG, hRR, hRD, -, hAl, -⟩ := hW
   by_cases hn : ar = null
@@ -230,7 +230,7 @@ theorem warnLend_ans {T : List w64} (hW : warnLend.law (GF := GF) (hG := hG)) (E
     iintro ⟨-, -, %Hn, -⟩
     exact absurd rfl Hn
   cases hd : dispatchKind rq <;> simp only [hd, warnKind, reduceCtorEq, Bool.false_eq_true] at hk <;>
-    simp only [revokeAnsR, dispatchResult, dispatchAnswer, hd, reduceCtorEq, false_and, true_and,
+    simp only [opAnsR, dispatchResult, dispatchAnswer, hd, reduceCtorEq, false_and, true_and,
       _root_.or_true, eq_self_iff_true, ↓reduceIte, ne_eq, hn, not_false_eq_true]
   case clusterVersionSet | clusterMemberAttrSet | downgradeInfoSet | downgradeVersionTest | leasePrimary =>
     refine warnLent_persA _ _ _ ?_
@@ -406,27 +406,34 @@ theorem warnLend_ans {T : List w64} (hW : warnLend.law (GF := GF) (hG := hG)) (E
       iframe Hrr
       ipureintro; exact Hcr
   case alarm =>
-    -- (#98 Alarm GET) the owned reply, lent whole
-    iintro ⟨#Har, Hrv, %Hn, %v', #Hv', ⟨%r, %hr, Hresp⟩, HeI⟩
+    -- (#98 Alarm GET; #89 piece E) the owned reply (`opAnsR`'s), lent whole
+    iintro ⟨#Har, ⟨%v1, %am, %S, %r, #Hv1, %hr, Hresp⟩, %Hn, %v', #Hv', %Hans, HeI⟩
     ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ Har Hv'
     subst e
-    iunfold alarmGetResp at Hresp
-    iexists (EtcdPb.alarmRespOwnC r alarmGetRespC)
+    ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ Har Hv1
+    subst e
+    iunfold alarmReplyIs at Hresp
+    icases Hresp with ⟨%ms, %hms, Hresp⟩
+    iexists (EtcdPb.alarmRespOwnC r ⟨none, ms, []⟩)
     isplitl [Hresp]
     · iexact Hresp
     isplitl []
-    · rw [hr.1]; iapply warnRespOk_sized _ _ _ (txn.sizeOk_alarmRespOwn hAl r _)
+    · rw [hr.2.2.2.1]; iapply warnRespOk_sized _ _ _ (txn.sizeOk_alarmRespOwn hAl r _)
     iintro Hresp
-    iframe Hrv
+    isplitl [Hresp]
+    · iexists v, am, S, r
+      iframe Har
+      isplitr
+      · ipureintro; exact hr
+      iunfold alarmReplyIs
+      iexists ms
+      iframe Hresp
+      ipureintro; exact hms
     isplitr
     · ipureintro; exact Hn
     iexists v
     iframe Har HeI
-    iexists r
-    isplitr
-    · ipureintro; exact hr
-    iunfold alarmGetResp
-    iexact Hresp
+    ipureintro; exact Hans
   case compaction =>
     iintro ⟨#Har, Hrv, %Hn, %v', #Hv', ⟨%rp, %hr, Hc⟩, HeI⟩
     ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ Har Hv'
@@ -633,11 +640,11 @@ theorem warnLend_grant (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (
       ipureintro; exact Hap
 
 /-- **`uberApplier.dispatch`'s result, lent** (a request `rqOk` admits). -/
-theorem warnLend_uber {T : List w64} (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq : IRRModel)
+theorem warnLend_uber {T : List w64} {rs : RestM} (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq : IRRModel)
     (log : mvcc.Log) (skip : Bool) (ar : Loc) (o : Outcome) (v : Result) (lm : lease.Mode)
     (hok : rqOk lm log rq) (hn : dispatchKind rq ≠ .none) :
-    ar ↦□ v ∗ grantRes E rq o ar ∗ revokeAnsR E rq T ar ∗ dispatchResult rq true log skip ar o ⊢
-      warnLent v.Resp' iprop(grantRes E rq o ar ∗ revokeAnsR E rq T ar ∗
+    ar ↦□ v ∗ grantRes E rq o ar ∗ opAnsR E rq T rs ar ∗ dispatchResult rq true log skip ar o ⊢
+      warnLent v.Resp' iprop(grantRes E rq o ar ∗ opAnsR E rq T rs ar ∗
         dispatchResult rq true log skip ar o) := by
   by_cases hg : dispatchKind rq = .leaseGrant
   · iintro ⟨#Har, Hg, Hrv, Hdr⟩

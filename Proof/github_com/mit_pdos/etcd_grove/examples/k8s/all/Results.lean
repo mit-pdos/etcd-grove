@@ -95,7 +95,7 @@ theorem k8s_safe_single_process [HasExt reflectExt] [lctx : GoLocalContext] [sem
     (_Hlow : (((etcdstart.clusterD (k8s_etcd3N.members (uint.nat k₁)) k8s_etcd3N.token).ids ++
         (etcdstart.clusterD (k8s_compactorN.members (uint.nat k₂)) k8s_compactorN.token).ids).map
       (fun id => uint.Z id % 2 ^ 16)).Nodup)
-    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
+    (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     -- the store's workload and the two schedules' lengths (any values: `MainChecked` checks them)
     (clients ops watchers wops n₁ n₂ : w64)
@@ -124,7 +124,7 @@ theorem k8s_safe_single_process [HasExt reflectExt] [lctx : GoLocalContext] [sem
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
   k8s_adequate k₁ boot Hbf k₂ boot' Hbf'
-    Hbuq Hrf Hdbo clients ops watchers wops n₁ n₂ HAs HDs hfips hmux n σ g Hg Hfs HEnv Hbinlog HWal
+    Hrf Hdbo clients ops watchers wops n₁ n₂ HAs HDs hfips hmux n σ g Hg Hfs HEnv Hbinlog HWal
     Hlctx Hinit Hthreads κs t2 σ2 Hsteps' Hn
 
 end adequacy

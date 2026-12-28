@@ -150,8 +150,9 @@ theorem chainStep_grant_logAfter (rq : IRRModel) (hk : dispatchKind rq = .leaseG
       · exact chainStep_grant_logAfter rq hk log c o h
     · exact chainStep_grant_logAfter rq hk log c o h
   | .quota c, o, h => by
-    simp only [chainStep] at h
-    exact chainStep_grant_logAfter rq hk log c o h
+    rcases h with h | ⟨-, l, h, rfl⟩
+    · exact chainStep_grant_logAfter rq hk log c o h
+    · exact chainStep_grant_logAfter rq hk log c (.applied l false) h
   | .capped c, o, h => by
     simp only [chainStep, cappedRejects, hk, ↓reduceIte] at h
     subst h; rfl
@@ -185,7 +186,7 @@ theorem chainStep_cmpOutcome (rq : IRRModel) (hk : dispatchKind rq = .compaction
     have ih := chainStep_cmpOutcome rq hk log c
     have h' : cmpOutcome (.quota c) log = cmpOutcome c log := rfl
     rw [h']
-    exact ih
+    exact Or.inl ih
 
 /-- **A compaction's step through the chain changes no log.** -/
 theorem chainStep_cmp_log (rq : IRRModel) (hk : dispatchKind rq = .compaction) (hna : needAdminPermission rq = false)
@@ -199,8 +200,9 @@ theorem chainStep_cmp_log (rq : IRRModel) (hk : dispatchKind rq = .compaction) (
     simp only [chainStep, authChecks, hk, hna] at h
     exact chainStep_cmp_log rq hk hna log c o (by simpa using h)
   | .quota c, o, h => by
-    simp only [chainStep] at h
-    exact chainStep_cmp_log rq hk hna log c o h
+    rcases h with h | ⟨-, l, h, rfl⟩
+    · exact chainStep_cmp_log rq hk hna log c o h
+    · exact chainStep_cmp_log rq hk hna log c (.applied l false) h
 
 section errIs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -467,8 +469,9 @@ theorem apply.chainStep_logAfter_of (rq : IRRModel) (log : mvcc.Log)
       · exact apply.chainStep_logAfter_of rq log hB c o h
     · exact apply.chainStep_logAfter_of rq log hB c o h
   | .quota c, o, h => by
-    simp only [apply.chainStep] at h
-    exact apply.chainStep_logAfter_of rq log hB c o h
+    rcases h with h | ⟨-, l, h, rfl⟩
+    · exact apply.chainStep_logAfter_of rq log hB c o h
+    · exact apply.chainStep_logAfter_of rq log hB c (.applied l false) h
 
 end EtcdGrove
 end Perennial

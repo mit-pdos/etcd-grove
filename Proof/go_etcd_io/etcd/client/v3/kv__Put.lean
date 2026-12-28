@@ -42,7 +42,7 @@ theorem kv.Put.wp_proofGeneric
   · iframe #; ipureintro; exact Hnp
   wp_apply wp_Do api conn addr ci om cd opv (opPutModel key val gs) Sp Qp (fun _ _ _ _ => iprop(False))
       (fun _ => iprop(True)) (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) (fun _ => iprop(True))
-      Ψp $$ [Hlt Hrun]
+      Ψp (fun _ => iprop(True)) $$ [Hlt Hrun]
     as %r %err ⟨Hlt, Heo, Hout⟩
   · iframe #
     iframe Hlt
@@ -73,7 +73,7 @@ theorem kv.Put.wp_proofGeneric
     iframe
     ipureintro; rfl
   · obtain ⟨Hne, Hce', Hnull⟩ := Herr
-    icases Heo with (#Hci | ⟨-, Heo⟩)
+    icases Heo with (#Hci | ⟨-, Heo, -⟩)
     · -- `kv.Do`'s error is the context's: `ContextError` at its message keeps it a context error, or
       -- gives it a context message as its description (no handler's; as `kv.Get.wp_generic`)
       iunfold go_etcd_io.etcd.cache.v3.ctxErrIs at Hci

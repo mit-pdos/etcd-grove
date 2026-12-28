@@ -68,7 +68,7 @@ theorem etcdhttp.versionHandler.wp_proof
   wp_apply (hSV sp lg γbe γlv rv) $$ [$Hbr $Hlv $Htok0] as %sv ⟨Hbr, Hlv, Htok0, Hsv⟩
   · iframe #
   try wp_auto
-  icases Hcv with (%Hcn | ⟨%Hcn, %x, #Hx⟩) <;> icases Hsv with (%Hsn | ⟨%Hsn, %y, #Hy⟩)
+  icases Hcv with (%Hcn | ⟨%Hcn, %x, #Hx, -⟩) <;> icases Hsv with (%Hsn | ⟨%Hsn, %y, #Hy⟩)
   all_goals
     repeat' (first
       | (wp_if_destruct <;> (try (exfalso; simp_all; done)))

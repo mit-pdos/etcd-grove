@@ -194,13 +194,15 @@ theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) 
   have hstr : ¬ streamPfx <+: R.path := by
     rcases hR with h | h <;> rw [h] <;> decide
   have hmem : R.path ≠ membersPath := by rcases hR with h | h <;> rw [h] <;> decide
+  have hver : R.path ≠ raftVersionPath := by rcases hR with h | h <;> rw [h] <;> decide
   have hhkv : R.path ≠ raftHkvPath := by rcases hR with h | h <;> rw [h] <;> decide
   -- every answer of a status other than `403`, `410` whose time-to-live clause holds
   have hgen : ∀ γk st w, st ≠ W64 403 → st ≠ W64 410 →
       (R.meth = go!"POST" ∧ R.path = leaseInternalPath ∧ st = W64 200 → leaseTTLBodyOk w) →
       ⊢ (raftProto Rh).resp R γk st w := by
     intro γk st w h403 h410 hl
-    refine raftProto_resp_intro' Rh R γk st w ⟨fun _ => h403, h410, fun h => absurd h.2 hmem, hl, fun h => absurd h hhkv⟩
+    refine raftProto_resp_intro' Rh R γk st w ⟨fun _ => h403, h410, fun h => absurd h.2 hmem, hl, fun h => absurd h hhkv,
+        fun h => absurd h.2 hver⟩
       (fun h => absurd h hhkv) ?_
     · iintro %h
       exfalso

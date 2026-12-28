@@ -756,21 +756,21 @@ theorem beOn_of_adminW (stl bel : Loc) (T : IProp GF) (be : go_etcd_io.etcd.serv
   ipureintro; exact Hlg
 
 /-- **The environment's write right lends the store's half on its backend** (E3l): of
-`srvRestRWH`'s objects (`srvObjsOn`), as the server builds `E.RW`. -/
-theorem rwLens_authBeOn (γB : backend.BNames) (al stl lp cl bel : Loc) {U : w64 → Option (List GoString)} :
-    ⊢ rwLens (GF := GF) (srvRestRWH γB (srvObjsOn al stl lp cl bel U)) (authBeOn stl bel) := by
+`srvRestRWH`'s objects (`srvObjs0`), as the server builds `E.RW`. -/
+theorem rwLens_authBeOn (γB : backend.BNames) (stl lp cl bel : Loc) {U : w64 → Option (List GoString)} :
+    ⊢ rwLens (GF := GF) (srvRestRWH γB (srvObjs0 stl lp cl bel U)) (authBeOn stl bel) := by
   iunfold rwLens
   iintro !> HRW
   iunfold srvRestRWH at HRW
   icases HRW with ⟨Hrw, Hobj⟩
-  iunfold srvObjsOn at Hobj
-  icases Hobj with ⟨Hal, Hau, Hle, Hcl⟩
+  iunfold srvObjs0 at Hobj
+  icases Hobj with ⟨Hau, Hle, Hcl⟩
   iframe Hau
   iintro Hau
   iunfold srvRestRWH
   iframe Hrw
-  iunfold srvObjsOn
-  iframe Hal Hau Hle Hcl
+  iunfold srvObjs0
+  iframe Hau Hle Hcl
 
 /-- **The server's rest resource lends the store's half on its backend** (E3n): of
 `srvRestOwnH`'s objects (`srvObjsOn`), as the server builds `E.RO`. -/

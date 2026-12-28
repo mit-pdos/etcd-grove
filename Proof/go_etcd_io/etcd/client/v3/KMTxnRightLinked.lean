@@ -162,8 +162,9 @@ theorem kv_txn_commit_right [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     iunfold kvAu1 at Hau
     rcases hmode with hk | hl
     · ileft
-      iframe Hau
-      ipureintro; exact ⟨hro, hk⟩
+      isplitl []
+      · ipureintro; exact ⟨hro, hk⟩
+      iapply writeAu_told γ.kv (.txn (txnWireOf b.model)) $$ Hau
     · iright
       iframe Hau Hwide
       ipureintro; exact ⟨hro, hl⟩

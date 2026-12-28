@@ -12,7 +12,9 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVAuthModel
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NoSpaceDead
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVModel
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.UberLemmas
+public import Spec.errors.Is
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.UberOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.QuerySpecs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.QueryLemmas
@@ -49,10 +51,6 @@ KV log and the chain as they were, and with `v3` the answer at the auth state `s
       ⌜apply.applyStep rq v3 x x' out ∧ x'.log = x.log ∧ x'.chain = x.chain⌝ ∗
       apply.applyResultIs rq v3 x.log ar out ∗ (⌜out.waived = false⌝ ∨ G ot id) ∗
       apply.adminRejErr ar out ∗
-      (if v3 then iprop(⌜ar = null⌝ ∨ ∃ err : GoInterface,
-          structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
-          notNoSpaceErr err)
-       else iprop(True)) ∗
       E.RO rs ∗ auth.authWHeld γa T ∗ auth.tpAdmin stl (.on γa) ∗
       auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗
       apply.cPost v3 Pre Post True ∗
@@ -63,8 +61,8 @@ may take the batch lock (`apply.authQueryLocks`) needs the gate `AG` at the appl
 hook's run is the one the store's reads are given at (`BLq`); the others run no hook. The write resource lent to the reads
 is `adminWC`'s at `True` for the two parameters it ignores.
 
-A scope choice, as in `adminEntryOn.spec`: `x.chain = apply.baseChain` (no alarm raised, so no capped or corrupt wrapper is
-installed). -/
+A scope choice, as in `adminEntryOn.spec`: the base chain, or the capped one over it (a `NOSPACE` alarm is
+raised); no `CORRUPT` alarm, so no corrupt wrapper is installed. -/
 abbrev queryEntryOn.spec : Prop :=
   ∀ (AG : mvcc.KBReal → Prop) (BLq : mvcc.KBReal → Loc → backend.RView → IProp GF) (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
     (Pre Q Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
@@ -82,7 +80,7 @@ abbrev queryEntryOn.spec : Prop :=
           apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48 ∧
           (v3 = true → ∀ q, apply.authQueryOf rq = some q → apply.authQueryLocks q →
             BLf = BLq ∧ ∀ B, E.BkTie B ⊢ ⌜AG B⌝)⌝ ∗
-        ⌜x.chain = apply.baseChain E.authOn⌝ ∗
+        ⌜x.chain = apply.baseChain E.authOn ∨ x.chain = .capped (apply.baseChain E.authOn)⌝ ∗
         (auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗ ⌜hs.getLast? = some st⌝) ∗
         auth.authWHeld γa T ∗ auth.tpAdmin stl (.on γa) ∗
         roLendsAuthBe E.RO stl bel ∗ E.RO rs ∗ ⧗ 1 ∗ apply.adminWTs E }}

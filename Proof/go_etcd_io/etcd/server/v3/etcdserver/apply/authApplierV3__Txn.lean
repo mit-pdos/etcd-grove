@@ -35,7 +35,7 @@ theorem apply.authApplierV3.Txn.wp_proof
   iunfold apply.authIs at Hauth
   icases Hauth with ⟨#Happ, ⟨%st, #Hasf, #Hst⟩, ⟨%le, #Hlef, #Hle⟩, -⟩
   iunfold apply.txnPre at Hpre
-  icases Hpre with ⟨%Hk, #Hr, %T, %Hwn, #Hcp, Hm⟩
+  icases Hpre with ⟨%Hk, #Hr, #Hrw, %T, %Hwn, #Hcp, Hm⟩
   ihave #Hcp := apply.certPreT_auth E E.authOn c rq log T $$ Hcp
   icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
   ihave ⟨Hard, Hu, Hkv⟩ := apply.mPreRestAt_lend E Ch _ _ log T Pre Q Post $$ Hm

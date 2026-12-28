@@ -100,6 +100,28 @@ table), the returned round tripper's fact `transport.peerRtOkP Q` (the `Prt` slo
 and given back, now also says that every stored user and role is at most `bbolt.bboltEntryMax` bytes (`schema.authBucketsAre`). It holds of any
 file bbolt wrote: bbolt refuses a larger entry on `Put`. `bootstrap` adds no snapshot file (it removes `db.tmp.*`, and renames a
 `.snap.db` out to `db`), so what it gives back is about files the precondition covered.
+
+**Alarms in the image** (#89 piece E, 2026-12-24; reviewed independently the same day, no counterexample). `D` is related
+to `L` by the models that follow an alarm request: its `alarm` bucket is the image of the log's alarm set (`kvAlarms`,
+through `imageRestAt`'s `restModel`; until then always empty), and its keys and leases are the fold of what the appliers
+let through (`kvMask`): a put, a grant or a transaction with a put logged while `NOSPACE` is raised is refused by the
+capped applier (`apply/capped.go`) and counts for nothing. So the contract now also covers a restart on a data directory
+that holds alarms, and says that `bootstrap` leaves them there: it reads the alarm bucket nowhere (`NewServer` loads it
+later, `NewAlarmStore`). The members and the cluster version it reports do not depend on alarms. Nothing here restricts
+the alarms of `L` to `NOSPACE`; the proposers' invariant does (`apply.alarmKindOk`). With `CORRUPT` raised the KV model is
+not claimed to be right (the corrupt applier refuses more than `kvMask` drops), so such an image need not match any `L`.
+
+**What is not proved of it** (the gaps, coordinator-E #102 8124786645; why this stays an axiom). The server `Link`'s
+`wp_bootstrapRestartContract` proves this contract, but in the section `links_pending`: it takes as hypotheses
+- `wal.ValidSnapshotEntries.tornLaw`: not proved, and it does not follow from the WAL's proved spec
+  (`notes/bootstrap-restart-s5.md`);
+- `bootstrapBackendMetaSnap.spec` (`bootstrapBackend.metaSnap.law`): proved only at the read mode `rd = true`
+  (`MetaSnapLaw.lean`; at `rd = false` it is not provable as the lock's resource stands);
+- `bootFsTouchMember.spec` and `wal.Create.specSrv`: not proved in this form;
+- `bootstrapSnapshot.spec`: proved from its callees' specs (`bootstrapSnapshot.lean`), not linked there.
+
+And it covers one reading `Q` of the HTTP boundary's predicates (`bootstrap.specRestart`), where the axiom is for
+every `Q` (`bootstrap.specRestartQ`). None of the hypotheses speaks of alarms.
 -/
 -- (AR-10 graceful rows, step 3, 2026-12-03: `walHistH` says nothing is purged, `d.cut = 0`; step 4, the same day) The
 -- contract's pre takes the files nothing purged, maybe torn (`srvFilesRTA`, `walFilesRT`'s `d.cut = 0`; until then

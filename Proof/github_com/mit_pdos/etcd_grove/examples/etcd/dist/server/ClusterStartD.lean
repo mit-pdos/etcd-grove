@@ -641,6 +641,8 @@ theorem clusterStartDCK_at (d : Deployment) (Addr : ClusterNames → GoString �
             etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
             authHistView c.γk [srvAuthSt0])
         else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+        -- (#102 item 16) the right to disarm, unspent
+        disarmPend c.γk ∗
         ([∗list] n ∈ cmsD d, Addr c n.client n.id) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i
@@ -666,7 +668,7 @@ theorem clusterStartDCK_at (d : Deployment) (Addr : ClusterNames → GoString �
   ihave Hp := peers_cms d $$ Hp
   imod (clusterAllocNC (GF := GF) d.ids (distPs d) hperm _ hid0 (distCtxs d) boot Hbc (by omega) (by omega)
       lm hap cret d.cfg.auth Hon clk lt (by rw [Hltd.1]; decide)) $$ Htie
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hids, %Hclk, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hids, %Hclk, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hdar, Hetcd⟩
   imod (memberNames_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%ls, %au, %Hinj, Hnm⟩
   imod (floorRegs_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%fr, Hfr⟩
   imod (tornFlags_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%tf, Htf⟩
@@ -688,6 +690,8 @@ theorem clusterStartDCK_at (d : Deployment) (Addr : ClusterNames → GoString �
   · iexact Hf
   isplitl [Hetcd]
   · iexact Hetcd
+  isplitl [Hdar]
+  · iexact Hdar
   isplitr
   · iexact Hcs
   ihave Hnm := lessorSlots_of (GF := GF) d.ids ls au $$ Hnm
@@ -727,6 +731,8 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
             etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
             authHistView c.γk [srvAuthSt0])
         else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+        -- (#102 item 16) the right to disarm, unspent
+        disarmPend c.γk ∗
         clientSvcFacts (cmsD d) (c.view d.cfg.auth) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
@@ -734,11 +740,11 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
     (addrsSet_withHealth d Hd.idsNodup.1 noFloor _ fun c => clientsAt_start (GF := GF) (c.view d.cfg.auth)) Hd boot Hbf
     Hrb lm hap cret Hcmp Hon clk lt Hltd
   iintro Htie #Hreg Hs
-  imod h $$ Htie Hreg Hs with ⟨%c, -, H1, H2, H3, Hf, Hkv, Hcs, H⟩
+  imod h $$ Htie Hreg Hs with ⟨%c, -, H1, H2, H3, Hf, Hkv, Hdar, Hcs, H⟩
   imodintro
   iexists c
   iunfold clientSvcFacts
-  iframe H1 H2 H3 Hf Hkv H
+  iframe H1 H2 H3 Hf Hkv Hdar H
   iapply withHealth_addrs d noFloor (fun c a mid => etcdAddrAt (GF := GF) a (c.view d.cfg.auth) mid) c $$ Hcs
 
 /-- **The cluster's start** (`clusterStartDCK`'s, see its docstring, at clock name `0`). (#90 pg26, S7a) Not in the
@@ -757,6 +763,8 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
             etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
             authHistView c.γk [srvAuthSt0])
         else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+        -- (#102 item 16) the right to disarm, unspent
+        disarmPend c.γk ∗
         clientSvcFacts (cmsD d) (c.view d.cfg.auth) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
@@ -796,7 +804,7 @@ theorem clusterStartDL (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
   obtain ⟨cret, Hcmp, Hon⟩ := compactorCfg_of_wf_auth Hd
   iintro #Hreg Hs
   imod (clusterStartDC d Hd boot Hbf Hrb lm hap cret Hcmp Hon hnr) $$ Hreg Hs
-    with ⟨%c, %Hc, -, Hetcd, #Hcs, #Hsl, Hms⟩
+    with ⟨%c, %Hc, -, Hetcd, -, #Hcs, #Hsl, Hms⟩
   ihave Hetcd := ite_drop_left d.cfg.auth _ _ $$ Hetcd
   imodintro
   iexists c

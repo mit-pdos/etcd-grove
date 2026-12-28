@@ -200,6 +200,24 @@ theorem mem_logRevGrantIds_claimMask {lm : lease.Mode} {c₀ c : w64} {L : List 
   · exact List.mem_filterMap.2 ⟨m, hm', hx⟩
   · rw [entryRevGrantId_noData lm _ rfl] at hx; cases hx
 
+/-- **The grant ids of the log as the fold sees it are the log's** (#89 step 3: both masks drop only data). -/
+theorem mem_logRevGrantIds_kvMask {lm : lease.Mode} {c₀ : w64} {L : List EntryModel} {x : w64}
+    (h : x ∈ logRevGrantIds lm (kvMask c₀ L)) : x ∈ logRevGrantIds lm L := by
+  unfold logRevGrantIds at *
+  obtain ⟨m, hm, hx⟩ := List.mem_filterMap.1 h
+  rcases mem_kvMask hm with hm' | ⟨m', -, rfl⟩
+  · exact List.mem_filterMap.2 ⟨m, hm', hx⟩
+  · rw [entryRevGrantId_noData lm _ rfl] at hx; cases hx
+
+/-- The same of a suffix's entries (`kvMaskFrom`). -/
+theorem mem_logRevGrantIds_kvMaskFrom {lm : lease.Mode} {c₀ : w64} {al : AlarmSet} {c : w64} {L : List EntryModel}
+    {x : w64} (h : x ∈ logRevGrantIds lm (kvMaskFrom c₀ al c L)) : x ∈ logRevGrantIds lm L := by
+  unfold logRevGrantIds at *
+  obtain ⟨m, hm, hx⟩ := List.mem_filterMap.1 h
+  rcases mem_capMaskFrom hm with hm' | ⟨m', -, rfl⟩
+  · exact mem_logRevGrantIds_claimMask (List.mem_filterMap.2 ⟨m, hm', hx⟩)
+  · rw [entryRevGrantId_noData lm _ rfl] at hx; cases hx
+
 /-- **Every lease attached at any revision of the mode-`on` model of `A` is one of `A`'s
 revocable-mode grant ids** (from a start whose log attaches no key to a lease). -/
 theorem kvRaftOfOn_hist_leases (c₀ : w64) (ch : apply.Chain) (log₀ : mvcc.Log)
@@ -225,25 +243,25 @@ theorem kvStateOf_grant_fresh (γk : KVNames) (L : List EntryModel)
   intro r hr kv hkv hk0 he
   rw [kvStateOf_rev] at hr
   have hlen : 0 < (kvModel γk L).length := by
-    have h1 := (kvRaftOfOn_extends γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).length_le
+    have h1 := (kvRaftOfOn_extends γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (kvMask γk.c0 L)).length_le
     have h2 := List.length_pos_iff.2 hne
     unfold kvModel kvFold; simp only at h1; omega
   rw [kvStateOf_at_kvs _ r hr] at hkv
-  have := kvRaftOfOn_hist_leases γk.c0 γk.ch0 γk.log0 (claimMask γk.c0 L) h0 r
+  have := kvRaftOfOn_hist_leases γk.c0 γk.ch0 γk.log0 (kvMask γk.c0 L) h0 r
     (by unfold kvModel kvFold at hr hlen; omega) kv hkv hk0
   rw [hrev] at hg
-  exact hg (he ▸ mem_logRevGrantIds_claimMask this)
+  exact hg (he ▸ mem_logRevGrantIds_kvMask this)
 
 /-- (#90 pg71) **A grant's id is fresh in the lease table before its entry**: at the revocable mode, every lease of
 the fold's table is one of the log's grant ids (`histLeasesIn`'s first part). -/
 theorem kvLeases_grant_fresh (γk : KVNames) (L : List EntryModel) (h0 : mvcc.LogNoLease γk.log0)
     (hrev : γk.lm = .revocable) (g : w64) (hg : g ∉ logRevGrantIds γk.lm L) : g ∉ (kvLeases γk L).ids := by
   intro hin
-  have H := histLeasesIn_kvRaftOfOn γk.c0 γk.ch0 (claimMask γk.c0 L) [] _ (histLeasesIn_start γk.log0 h0)
+  have H := histLeasesIn_kvRaftOfOn γk.c0 γk.ch0 (kvMask γk.c0 L) [] _ (histLeasesIn_start γk.log0 h0)
   rw [List.nil_append] at H
   have := H.1 g (by unfold kvLeases kvFold at hin; exact hin)
   rw [hrev] at hg
-  exact hg (mem_logRevGrantIds_claimMask this)
+  exact hg (mem_logRevGrantIds_kvMask this)
 
 /-- (#90 pg71) **A revocable grant's lease is in the table through its entry**, at a TTL the apply accepts: the
 entry steps the table by the grant (`hT`), whose id is not `0` and fresh (the log's grant ids distinct, `hnd`;
@@ -377,11 +395,11 @@ theorem kvLeases_revoked_gone (γk : KVNames) (L : List EntryModel) (e : EntryMo
   rw [hsplit] at hnd
   have hB : lid ∉ logRevGrantIds γk.lm B := fun h => (List.nodup_append.1 hnd).2.2 lid hg lid h rfl
   rw [hrev] at hB
-  unfold kvLeases kvFold claimMask
-  rw [claimMaskFrom_append, kvRaftOfOn_append]
+  unfold kvLeases kvFold
+  rw [kvMask_append, kvRaftOfOn_append]
   refine kvRaftOfOn_ids_out _ _ lid _ _ ?_ ?_
-  · unfold kvLeases kvFold claimMask at hout; exact hout
-  · intro h; exact hB (mem_logRevGrantIds_claimMask h)
+  · unfold kvLeases kvFold at hout; exact hout
+  · intro h; exact hB (mem_logRevGrantIds_kvMaskFrom h)
 
 /-- The log's grant ids are distinct (`kvGrantIds_nodup_of`), the resource kept. -/
 theorem kvGrantIds_nodup (γk : KVNames) (L : List EntryModel) :
@@ -473,7 +491,7 @@ theorem kv_grantPfx_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
   icases Hinv with ⟨#Hinv, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo, Hgs⟩
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo, Hgs, #Hda⟩
   have hr : γk.rlog = γ.raft.log := Hok.2.2.2.2.2.2.1
   have hc : uint.Z γk.c0 ≤ uint.Z γ.ai0 := Hok.2.2.2.1
   have h0 : mvcc.LogNoLease γk.log0 := Hok.2.2.2.2.2.1.2
@@ -503,7 +521,7 @@ theorem kv_grantPfx_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
     exact List.mem_append_left _ hmemP
   ihave ⟨Hgs, #Hst⟩ := gsInvK_stamp γk L id hlm hmemL $$ Hgs
   imod Hclose $$ [HL Hσ Hh HG Heo Hgs] with -
-  · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HG Heo Hgs; ipureintro; exact Hok
+  · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HG Heo Hgs Hda; ipureintro; exact Hok
   imodintro
   -- the pure facts
   have hclA : kvClaim γk (A ++ [m]) = kvClaim γk A := kvClaim_snoc_grant γk A m id hid

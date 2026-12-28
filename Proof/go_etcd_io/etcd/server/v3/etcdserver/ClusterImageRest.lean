@@ -203,6 +203,15 @@ def imgInv (r : apply.RestM) : Prop :=
     ∃ v, s = apply.semverNorm v ∧ apply.semverValid v ∧ apply.semverAtMostServer v) ∧
   ((r.bk.lookup go!"cluster").getD ∅).lookup apply.clusterDowngradeKey = none
 
+/-- An alarm request's step keeps the image (#89 a1): it writes only the alarm bucket. -/
+theorem imgInv_restAlarmOf (rq : apply.IRRModel) (v3 : Bool) (r : apply.RestM) (h : imgInv r) :
+    imgInv (apply.restAlarmOf rq v3 r) := by
+  have hm := apply.restAlarmOf_mem rq v3 r
+  have h1 := apply.restAlarmOf_lookup_ne rq v3 r go!"members" (by decide)
+  have h2 := apply.restAlarmOf_lookup_ne rq v3 r go!"cluster" (by decide)
+  unfold imgInv memBktOf at h ⊢
+  rw [hm, h1, h2]; exact h
+
 /-- **A committed entry past the boot keeps the image.** -/
 theorem imgInv_step (ps : List w64) {cov : List w64} (e : EntryModel) (r : apply.RestM)
     (hs : memSync ps r) (hvot : memVoters ps cov r)
@@ -235,7 +244,7 @@ theorem imgInv_step (ps : List w64) {cov : List w64} (e : EntryModel) (r : apply
             exact h4
         | none =>
           cases ha : rq.clusterMemberAttrSet with
-          | none => exact hI
+          | none => exact imgInv_restAlarmOf rq _ r hI
           | some a =>
             have hu := attr_utf8 hq ha
             dsimp only

@@ -316,6 +316,15 @@ theorem ccValidOn_false (ps : List w64) (r : apply.RestM) (cc : ConfChangeM) (hs
   have := List.find?_eq_none.1 (Option.map_eq_none_iff.1 h3) mm hmm
   simp [hid] at this
 
+/-- An alarm request's step leaves the sync (#89 a1): it writes only the alarm bucket. -/
+theorem memSync_restAlarmOf (ps : List w64) (rq : apply.IRRModel) (v3 : Bool) (r : apply.RestM)
+    (hs : memSync ps r) : memSync ps (apply.restAlarmOf rq v3 r) := by
+  have hm := apply.restAlarmOf_mem rq v3 r
+  have h1 := apply.restAlarmOf_lookup_ne rq v3 r go!"members" (by decide)
+  have h2 := apply.restAlarmOf_lookup_ne rq v3 r go!"members_removed" (by decide)
+  unfold memSync memBktOf at hs ⊢
+  rw [hm, h1, h2]; exact hs
+
 /-- A put of another bucket keeps the sync. -/
 theorem memSync_putIn_other (ps : List w64) (r : apply.RestM) (n k v : GoString)
     (h1 : n ≠ go!"members") (h2 : n ≠ go!"members_removed") (hs : memSync ps r) :
@@ -404,7 +413,8 @@ theorem restEntry_sync (ps : List w64) {cov : List w64} (c0 : w64) (e : EntryMod
         | none =>
           simp only
           cases ha : rq.clusterMemberAttrSet with
-          | none => exact ⟨by first | trivial | rfl, hs⟩
+          | none =>
+            exact ⟨by rw [apply.restAlarmOf_mem] <;> first | trivial | rfl, memSync_restAlarmOf ps rq v3 r hs⟩
           | some a =>
             simp only
             unfold apply.restUpdateAttrs memUpd
