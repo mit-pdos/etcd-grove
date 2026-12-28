@@ -6,7 +6,7 @@ theorem over Go's body. **Axioms whose meaning changes:** `http.NewRequest_implO
 `transport.NewTimeoutTransport.implOk` and `leasehttp.ClientDo.implOk` ask more of the request they are given (the first also gives the
 request back). `http.ClientGet_implOk` and `leasehttp.ClientDo.implOk` also claim more: they take the round tripper's triple as a premise,
 so the request Go hands it must meet the new definition (attack 8). Their texts are unchanged but for the record `httpPredsLit`; every other
-axiom stated with that record changes its row and not its meaning. Author's review, not yet approved.
+axiom stated with that record changes its row and not its meaning. Author's review; approved by Frans, #102 8164398706.
 
 **Corrected 2026-12-28.** The independent review of `e2fde29c478` (#102 8162884927) refuted that version: attack 6 below was
 wrong. `reqSaysRaw` did not mention `Method`, so a program could take the parts of a `NewRequest` result, set `Method` to `""` in
