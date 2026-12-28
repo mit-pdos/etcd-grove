@@ -103,7 +103,11 @@ variable holding it as a `trace.Tracer`): `traceutil.Tracer`'s initializer store
 `Tracer{}`), the package fact `traceutilInit` says so, and the variable's points-to is read-only for good
 (`traceutil.Init`, `trace.go:34-36`, which would store another tracer, has no spec: the SDK tracer is
 outside the claim). So the `Start` called is `noop.Tracer.Start`, to which `noop.Assumptions` pins the
-entry (goose `trusted`, an `opaque` body); the claim is the axiom `traceutil.Tracer.Start.implOk` over it. -/
+entry (goose `trusted`, an `opaque` body); the claim is the axiom `traceutil.Tracer.Start.implOk` over it.
+(2026-12-28) The premise also has `trace.spanCtxOk ctx`: `ctx`'s span, if it has one, is one otel makes with
+tracing off (`trace.isSpan`, narrowed that day to otel's two no-op spans). The no-op tracer can return `ctx`'s
+span itself, so the post's `trace.isSpan sp` is false of a context that carries an SDK span. The contexts of a
+server with `EnableDistributedTracing` off meet it (`v3rpc.grpcCfgOk`). -/
 abbrev traceutil.Tracer.Start.spec : Prop :=
   ∀ (t : go_opentelemetry_io.otel.trace.noop.Tracer) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (name : GoString)
     (opts : GoSlice),

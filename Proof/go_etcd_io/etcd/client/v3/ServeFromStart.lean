@@ -132,13 +132,13 @@ theorem grpcCfgOk_of_startedM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
     isplitr
     · ipureintro; exact Hmto
     isplitr
-    · ipureintro; exact Hoff
-    isplitr
     · iunfold srvLeadInv
       iunfold srvAtomicU64 at Hlead
       iexact Hlead
-    iapply membership.localKept_of_isRaftCluster
-    iexact Hrc
+    isplitr
+    · iapply membership.localKept_of_isRaftCluster
+      iexact Hrc
+    ipureintro; exact Hoff
   ipureintro; exact ⟨rfl, rfl, rfl⟩
 
 theorem grpcCfgOk_of_startedM_law_holds : grpcCfgOk_of_startedM.law (GF := GF) (hG := hG) :=
