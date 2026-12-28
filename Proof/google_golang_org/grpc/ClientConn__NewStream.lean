@@ -38,7 +38,12 @@ it is, over grpc's streamer (`grpcStreamerOk`, the claim), as `ClientConn.Invoke
 before, the model's `*status.Error` being the only type with `GRPCStatus` and every stream error a
 leaf (`notes/axiom-review/pinE-grpcerr.md`).
 (2026-12-23, #91) It takes the reflection and clock extensions: the translated body's operations on them have
-no step without them (`notes/specs-only/ledger.md`). -/
+no step without them (`notes/specs-only/ledger.md`).
+(2026-12-28, K-a2) Its message premises let a model's bytes be tied to one marshal's calls in their order, not to each call alone
+(`StreamMsg.CodecOk`, its third alternative). So this axiom also assumes that grpc marshals each message a client sends by
+`PbModelSize(false)`, `PbModelSize(true)`, `PbModelAppend(b, true)`, on a message nobody changes in between: `codecV2.Marshal`
+(grpc v1.84.0 `encoding/proto/proto.go:43-83`) over `modelMarshal` (`models/protobuf-go/proto/model.go:106-124`), and binary
+logging's own `proto.Marshal` (`internal/binarylog/method_logger.go:243,283`), which starts with its own size pass. -/
 axiom grpc.ClientConn.NewStream.wp_proof [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.ClientConn.NewStream.spec (GF := GF) (hG := hG)
 

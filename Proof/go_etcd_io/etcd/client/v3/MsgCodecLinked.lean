@@ -69,6 +69,10 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseTimeToLiveRespons
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderResponseCodecOkLinked
 public import Proof.go_etcd_io.etcd.client.v3.AuthRepMCodec
 public import Proof.go_etcd_io.etcd.client.v3.ReplyCodec
+public import Proof.go_etcd_io.etcd.client.v3.TxnReqCodec
+public import Proof.go_etcd_io.etcd.client.v3.PerTypeTxn
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreezeTxn
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequestCodecOkLinked
 
 @[expose] public section
 
@@ -91,6 +95,13 @@ theorem pbPutRequestT_ok : grpcReqOk (pbPutRequestT (GF := GF)) :=
   .of_exact pbPutReqC pbPutReqO (pbgen_etcdserverpb_PutRequest go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1) pbPutRequestT_reqSat.1
     pbPutReqC_codecOk_linked pbPutReqC_ownedOk_linked pbPutReqC_exactOk_linked
     (ProtoMsg.codecAtW_of_codecAtE (pbPutRequestU_codecAt (fun l c => putReqOwnC_freeze l c ⊤)))
+
+/-- **grpc may use `pbTxnRequestT` for a `TxnRequest`**: it is protobuf's codec (its operations' requests are sub-messages of a
+sub-message: `PbExactSeqOk`; what a sender holds marshals: `pbTxnRequestU_sendMarshals`). -/
+theorem pbTxnRequestT_ok : grpcReqOk (pbTxnRequestT (GF := GF)) :=
+  .of_seq pbTxnReqC pbTxnReqO (pbgen_etcdserverpb_TxnRequest go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest.ty.eq_1) pbTxnRequestT_reqSat.1
+    pbTxnReqC_codecOk_linked pbTxnReqC_ownedOk_linked pbTxnReqC_exactSeqOk_linked pbTxnRequestU_sendMarshals
+    (ProtoMsg.codecAtW_of_codecAtE (pbTxnRequestU_codecAt (fun l c => txnReqDecC_freeze l c ⊤)))
 
 /-- **grpc may use `pbPutResponseT` for a `PutResponse`**: it is protobuf's codec. -/
 theorem pbPutResponseT_ok : grpcRepOk (pbPutResponseT (GF := GF)) :=
@@ -538,6 +549,7 @@ end linked
 
 -- the axioms of the check: Lean's only
 #print axioms pbPutRequestT_ok
+#print axioms pbTxnRequestT_ok
 #print axioms pbPutResponseT_ok
 #print axioms pbDeleteRangeRequestT_ok
 #print axioms pbCompactionRequestT_ok

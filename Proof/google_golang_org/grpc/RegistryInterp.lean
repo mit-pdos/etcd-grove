@@ -63,8 +63,6 @@ a unary method's request (convention G-6; one registration per type, `etc/ModelP
 - `wrapperspb.StringValue` (google.golang.org/protobuf v1.36.12 `types/known/wrapperspb/wrappers.pb.go:459`)
   to `pbStringValueT` (`PerTypeStringValue.lean`, `pbStringValueT_reqReg`).
 - Maintenance's Downgrade request uses `etcd_dist.pbDowngradeRequestT`.
-- `etcdserverpb.TxnRequest` (`api/etcdserverpb/rpc.pb.go:1462`)
-  to `pbTxnRequestT` (`PerTypeTxn.lean`, `pbTxnRequestT_reg`).
 Each record's `ReqSat` is proved beside its registration (Maintenance uses `MaintMsgSat.lean`). -/
 def grpcReqModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] [hG : HeapGS hlc GF] [sem : go.Semantics] : go.GoType → Option (ProtoMsgT GF) :=
@@ -74,8 +72,6 @@ def grpcReqModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [Goo
       some (pbStringValueT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeRequest.ty then
       some (etcd_dist.pbDowngradeRequestT (GF := GF) (hG := h) (sem := s))
-    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest.ty then
-      some (pbTxnRequestT (GF := GF) (hG := h) (sem := s))
     else none
   | _, _, _ => fun _ => none
 
@@ -300,16 +296,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
-
-/-- `pbTxnRequestT_reg` with the registry read as `grpcReqModelOf.interp`. -/
-theorem pbTxnRequestT_reg_witness :
-    grpcReqModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest.ty =
-      some (pbTxnRequestT (GF := GF)) := by
-  simp (config := { decide := true }) only [grpcReqModelOf.interp,
-    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest.ty.eq_1,
-    go.GoType.Named.injEq, ↓reduceIte]
 
 /-- `pbTxnResponseT_reg` with the registry read as `grpcRepModelOf.interp`. -/
 theorem pbTxnResponseT_reg_witness :

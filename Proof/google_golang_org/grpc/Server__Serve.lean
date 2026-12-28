@@ -75,7 +75,12 @@ statement until then, `grpc.Server.Serve.spec`, is the theorem `grpc.Server.Serv
 `Stop` runs the connections' `Close` on its caller's goroutine, holding the server's lock. The listener contract allows it (`connMethodsOk`: any
 thread, any number of times). Handlers and stats handlers may still run after `Stop` returns; they see what a lost connection gives.
 Partial correctness: `Stop` waits for every connection's goroutine, and does not return if one never ends (a handler that calls `Stop` under
-`WaitForHandlers`; a call that arrives through `ServeHTTP` meanwhile). -/
+`WaitForHandlers`; a call that arrives through `ServeHTTP` meanwhile).
+(2026-12-28, K-a2) Its message premises let a model's bytes be tied to one marshal's calls in their order, not to each call alone
+(`ProtoMsg.CodecOk`, `StreamMsg.CodecOk`, its third alternative). So this axiom also assumes that grpc marshals a reply and each message a handler sends by
+`PbModelSize(false)`, `PbModelSize(true)`, `PbModelAppend(b, true)`, on a message nobody changes in between: `codecV2.Marshal`
+(grpc v1.84.0 `encoding/proto/proto.go:43-83`) over `modelMarshal` (`models/protobuf-go/proto/model.go:106-124`), and binary
+logging's own `proto.Marshal` (`internal/binarylog/method_logger.go:243,283`), which starts with its own size pass. -/
 axiom grpc.Server.Serve.wp_proof [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.Server.Serve.specStop (GF := GF) (hG := hG)
 
