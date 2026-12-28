@@ -3,8 +3,17 @@ module
 
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.context.Base
 public import Perennial.Proof.errors.Base
 public import Perennial.Proof.math.Base
+public import SpecPlan.Spec.PkgInit.path
+public import Perennial.Proof.sort.Base
+public import Perennial.Proof.strconv.Base
+public import Perennial.Proof.strings.Base
+public import Perennial.Proof.time.Base
+public import SpecPlan.Spec.PkgInit.github_com.jonboulle.clockwork
+public import SpecPlan.Spec.PkgInit.go_uber_org.zap
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.types
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3
 
 @[expose] public section
