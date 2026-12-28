@@ -1,11 +1,10 @@
 /-
-The trust boundary of `reflect.New` (see its spec).
-It takes the reflection extension (2026-12-23): the translated body's `reflectcore` operations have no
-step without it (`notes/axiom-review/reflect-stuck.md`).
+`reflect.New`, from Perennial's spec of its translated body (see the spec).
 -/
 module
 
 public import Spec.reflect.New
+public import Perennial.Proof.reflect.Link
 
 @[expose] public section
 
@@ -16,7 +15,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -25,7 +24,16 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [reflect.Assumptions]
 
-axiom reflect.New.wp_proof [HasExt reflectExt] [_root_.Perennial.reflect.Assumptions] : reflect.New.spec (GF := GF) (hG := hG)
+theorem reflect.New.wp_proof [HasExt reflectExt] : reflect.New.spec (GF := GF) (hG := hG) := by
+  intro V _ _ rt T _
+  iintro %Φ ⟨#Hinit, %Hrt⟩ HΦ
+  subst Hrt
+  wp_apply (_root_.Perennial.reflect.wp_New (V := V) (T := T)) $$ [$Hinit] as %p Hp
+  icases (typedPointsto_not_null_dup _ _ _) $$ Hp with ⟨Hp, %Hn⟩
+  iapply HΦ
+  iframe Hp
+  ipureintro
+  exact ⟨rfl, Hn⟩
 
 end proof
 

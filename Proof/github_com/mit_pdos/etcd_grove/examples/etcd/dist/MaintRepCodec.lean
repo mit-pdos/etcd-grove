@@ -1,11 +1,12 @@
 /-
-**Maintenance's Defragment, HashKV, Alarm and MoveLeader replies are protobuf's codec** (K-a2, 2026-12-28): the bridges
-(`CodecAtE`) of the models of `MaintMsg.lean`, sent frozen, decoded into fresh memory.
+**Maintenance's Defragment, HashKV, Alarm, MoveLeader and Status replies are protobuf's codec** (K-a2, 2026-12-28): the bridges
+(`CodecAtE`) of the models of `MaintMsg.lean` and `InvStatusMsg.lean`, sent frozen, decoded into fresh memory.
 -/
 module
 
 public import Proof.google_golang_org.grpc.CodecFrozen
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMsg
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.InvStatusMsg
 
 @[expose] public section
 
@@ -180,6 +181,78 @@ theorem pbMoveLeaderResponse_codecAt :
     imodintro
     isplitl
     · ipureintro; exact Hl0
+    · itrivial
+
+open Iris.ProofMode in
+theorem statusMemberAt_of (p : Loc) (h : Option HdrC) : optHdr (GF := GF) p h ⊢ statusMemberAt p h := by
+  cases h with
+  | none => simp only [optHdr, statusMemberAt]; exact .rfl
+  | some h =>
+    simp only [optHdr, statusMemberAt]
+    unfold hdrRoC hdrCells hdrFields
+    iintro ⟨%Hp, ⟨-, #H, -⟩, -⟩
+    iframe H
+    ipureintro; exact Hp
+
+open Iris.ProofMode in
+theorem statusDowngradeAt_of (p : Loc) (d : Option DowngradeInfoC) :
+    optDowngradeInfo (GF := GF) p d ⊢ statusDowngradeAt p d := by
+  cases d with
+  | none => simp only [optDowngradeInfo, statusDowngradeAt]; exact .rfl
+  | some d =>
+    simp only [optDowngradeInfo, statusDowngradeAt]
+    unfold downgradeInfoRoC downgradeInfoCells downgradeInfoFields
+    iintro ⟨%Hp, ⟨#H, -⟩, -⟩
+    iframe H
+    ipureintro; exact Hp
+
+open Iris.ProofMode in
+/-- **`pbStatusResponse` is protobuf's codec at the generated instance.** -/
+theorem pbStatusResponse_codecAt :
+    (pbStatusResponse (GF := GF)).CodecAtE statusRepEncM pbStatusRespC pbStatusRespO (fun c => c) := by
+  refine ProtoMsg.codecAtE_of_frozen (T := pbStatusResponse (GF := GF)) (I := pbStatusRespC) (O := pbStatusRespO) (toM := fun c => c)
+    (fun _ => True) (fun c : StatusRespC => statusRespStrValid c ∧ statusRespUfValid c) rfl
+    (fun c => ⟨fun h => ⟨(pbStatusRespC_marshals c).2 h.1, (pbStatusRespC_ufValid c).2 h.2, trivial⟩,
+      fun h => ⟨(pbStatusRespC_marshals c).1 h.1, (pbStatusRespC_ufValid c).1 h.2.1⟩⟩) ?_
+    (fun _ => Nat.le_refl _) ?_ (fun _ => .rfl) ?_
+  · intro l (m : StatusRespC)
+    show statusRespRoC (GF := GF) l m ⊣⊢ iprop(∃ c : StatusRespC, statusRespRoC l c ∗ ⌜c = m ∧ True⌝)
+    constructor
+    · iintro H
+      iexists m
+      iframe H
+      ipureintro; exact ⟨rfl, trivial⟩
+    · iintro ⟨%c, H, %Hm⟩
+      obtain ⟨rfl, -⟩ := Hm
+      iexact H
+  · intro l
+    show iprop(l ↦ (zero_val etcdserverpb.StatusResponse)) ⊢ statusRespAny l
+    unfold statusRespAny
+    iintro H; iexists _; iexact H
+  · intro l (c : StatusRespC) _ _
+    show statusRespOwnC (GF := GF) l c ⊢ |={⊤}=> maintStatusRecv l c ∗ iprop(True)
+    unfold statusRespOwnC statusRespOwnP maintStatusRecv
+    iintro ⟨%sc, %ph, %pd, %v, Hl, %Hv, #Hh, #Hd, -, -⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hph, hpd, -, hvals, -⟩ := Hv
+    rcases v with ⟨st, S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, us, S⟩
+    simp only [statusRespVals] at hph hpd hvals
+    obtain ⟨-, -, e4, -, -, -, -, e10, -, -⟩ := hvals
+    subst hph hpd e4 e10
+    iStructNamed Hl
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Header with #F1
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Leader with #F2
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ IsLearner with #F3
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ DowngradeInfo with #F4
+    imodintro
+    isplitl
+    · isplitr
+      · ipureintro; exact Hl0
+      iexists S1, S13
+      iframe F1 F2 F3 F4
+      isplitr
+      · iapply statusMemberAt_of $$ Hh
+      · iapply statusDowngradeAt_of $$ Hd
     · itrivial
 
 end defs

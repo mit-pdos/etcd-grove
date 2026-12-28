@@ -818,6 +818,11 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                              "Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashByRevLinked",
                              # (p3-opvar-frag, 2026-12-21) `proto.Size`'s `=` callee
                              "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchResponseCodecOkLinked"],
+                 # (2026-12-28) `mvccpb.KeyValue`'s codec, for `proto.Marshal`/`Unmarshal` of the stored
+                 # key-values (`=pbKvC_codecOk_linked`, ...), and the generic proofs they apply
+                 "--mvcc": ["Proof.go_etcd_io.etcd.api.v3.mvccpb.PbKeyValueCodecOkLinked",
+                            "Proof.google_golang_org.protobuf.proto.MarshalPbOwnedM",
+                            "Proof.google_golang_org.protobuf.proto.UnmarshalPbReuse"],
                  # mvcc's API results the txn proofs take as terms (`=mvcc.api.*` callees: the
                  # API's laws, `NewReadOnlyTxnWrite`'s API spec; the `origin/lean` merge, 2026-11-06)
                  "--txn": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults",
@@ -956,6 +961,9 @@ EXTRA_IMPORTS["--server"] += ["Proof.encoding.hex.Link"]
 EXTRA_IMPORTS["--server"] += ["Perennial.Proof.strings.Link", "Net.Proof.net.ParseIPLinked", "Net.Proof.net.IPStringLinked"]
 # The lessor reads time through the linked clock primitives.
 EXTRA_IMPORTS["--server"] += ["Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim"]
+# (2026-12-28) the merged snapshot's sender: the measured pipe and the snapshot's measured shares
+EXTRA_IMPORTS["--server"] += ["Proof.io.PipeExactLinked",
+                              "Proof.go_etcd_io.etcd.server.v3.storage.backend.SnapshotExactLinked"]
 # (S5 stage B, 2026-12-06) `math/bits.Mul64` (Perennial's, an `=` callee) and `Div64` (proved here, 2026-12-07:
 # until then an interim axiom), which `ServerConfig.LeaseLocalAckWindow` takes (`notes/perennial-changes.md`)
 EXTRA_IMPORTS["--server"] += ["Perennial.Proof.math.bits.Link", "Proof.math.bits.Div64Linked"]

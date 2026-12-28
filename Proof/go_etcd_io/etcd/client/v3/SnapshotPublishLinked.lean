@@ -223,8 +223,9 @@ theorem wp_pipe_publish (T P : IProp GF) :
   · unfold readError
     imodintro
     iapply pipe.readCloseError.wp_proofExact p E F
-  ihave #Hstream := PipeReader.Read.wp_proofExact pr π T (2 ^ 63) (fun _ => True)
+  ihave #Hexact := PipeReader.Read.wp_proofExact pr π T (2 ^ 63) (fun _ => True)
     (errors p E F) F $$ [$Hchannels $Hread]
+  ihave #Hstream := io.exactStream_readerStream _ _ _ $$ Hexact
   imod Hdeposit $$ HT with Hr
   ihave #Hi : ready π T $$ [Hr]
   · iunfold reader at Hr

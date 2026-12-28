@@ -94,6 +94,39 @@ abbrev WatchResponse.PbModelAppend.specFail : Prop :=
       (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ sliceKeep w8 b b' ∗
       ⌜err = GoInterface.nil → models_lab.pbcodec.utf8Valid c.cancelReason = true⌝ }}
 
+/-- **What `PbModelAppend` writes when it succeeds, at every size** (`PbExactSeqOk`'s append clause; the sub-messages'
+witnesses, guarded by their sizes, as the size calls inside need them). -/
+abbrev WatchResponse.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq ds du : DFrac) (ph : Loc) (ss : GoSlice) (ps : List Loc) (us : GoSlice) (c : WatchRespC)
+    (b : GoSlice) (bs : List w8) (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[etcdserverpb.WatchResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.WatchResponse, go!"WatchId"] ↦{dq} c.watchId ∗
+      l.[etcdserverpb.WatchResponse, go!"Created"] ↦{dq} c.created ∗
+      l.[etcdserverpb.WatchResponse, go!"Canceled"] ↦{dq} c.canceled ∗
+      l.[etcdserverpb.WatchResponse, go!"CompactRevision"] ↦{dq} c.compactRevision ∗
+      l.[etcdserverpb.WatchResponse, go!"CancelReason"] ↦{dq} c.cancelReason ∗
+      l.[etcdserverpb.WatchResponse, go!"Fragment"] ↦{dq} c.fragment ∗
+      l.[etcdserverpb.WatchResponse, go!"Events"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      optHdr ph c.header ∗ ([∗list] p;e ∈ ps;c.events, eventRoC p e) ∗
+      (if cached then watchRespSubFresh ph ps c else True) ∗
+      l.[etcdserverpb.WatchResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.WatchResponse.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[etcdserverpb.WatchResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.WatchResponse, go!"WatchId"] ↦{dq} c.watchId ∗
+      l.[etcdserverpb.WatchResponse, go!"Created"] ↦{dq} c.created ∗
+      l.[etcdserverpb.WatchResponse, go!"Canceled"] ↦{dq} c.canceled ∗
+      l.[etcdserverpb.WatchResponse, go!"CompactRevision"] ↦{dq} c.compactRevision ∗
+      l.[etcdserverpb.WatchResponse, go!"CancelReason"] ↦{dq} c.cancelReason ∗
+      l.[etcdserverpb.WatchResponse, go!"Fragment"] ↦{dq} c.fragment ∗
+      l.[etcdserverpb.WatchResponse, go!"Events"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      l.[etcdserverpb.WatchResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ watchRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1)) }}
+
 end spec
 
 end EtcdGrove

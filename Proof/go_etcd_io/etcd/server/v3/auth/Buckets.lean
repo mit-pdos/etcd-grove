@@ -7,7 +7,7 @@
 permission on the wire, `PermW`: its type as the `int32` the message carries). Their protobuf
 encodings are `userEncode` and `roleEncode` (the generated encoders' bytes, `EtcdPb.authUserEnc` and
 `EtcdPb.authRoleEnc`, `PbUserWire.lean` and `PbRoleWire.lean`): the specs of `proto.Unmarshal` on the two messages (`Spec/google_golang_org/protobuf/proto/Unmarshal{User,Role}.lean`) decode
-them, as `mvcc.kvEncode` for `mvccpb.KeyValue`.
+them, as `mvcc.kvEncode` (`EtcdPb.kvEnc`) for `mvccpb.KeyValue`.
 
 `ownUser p u` / `ownRole p r`: the message `*authpb.User` / `*authpb.Role` at `p` (owned: the
 backend allocates it for the caller) holds the record, its byte fields fresh read-only slices (as

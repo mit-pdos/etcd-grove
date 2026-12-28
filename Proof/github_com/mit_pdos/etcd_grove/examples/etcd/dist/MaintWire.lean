@@ -137,7 +137,7 @@ abbrev statusReqWire : ProtoWire :=
   ⟨etcdserverpb.StatusRequest.ty, StatusReqC, statusReqTree, inferInstance, some statusReqEncM⟩
 
 abbrev statusRespWire : ProtoWire :=
-  ⟨etcdserverpb.StatusResponse.ty, StatusRespC, statusRespTree, inferInstance, none⟩
+  ⟨etcdserverpb.StatusResponse.ty, StatusRespC, statusRespTree, inferInstance, some statusRepEncM⟩
 
 abbrev moveLeaderReqWire : ProtoWire :=
   ⟨etcdserverpb.MoveLeaderRequest.ty, MoveLeaderReqC, moveLeaderReqTree, inferInstance, some moveLeaderReqEncM⟩

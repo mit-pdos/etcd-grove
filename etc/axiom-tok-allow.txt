@@ -47,7 +47,6 @@ entry Perennial.EtcdGrove.grpc.Server.Serve.wp_proof 2:LS:0:threadBoundGF-1:hand
 # whose pre the walk counts as produced), an observation callback with a pure conclusion, or an
 # abstract family bound together with the one handle that uses it (rule 7's neutral case, not
 # recognized through a defined, non-opaque handle).
-entry Perennial.EtcdGrove.io.MultiReader.wp_proof 7:Src:Listw8→IPropGF  `∃ Src` is `streamHas`'s representation predicate, bound with the one reader contract (`streamReaderOk`) that uses it and its start `Src []`
 entry Perennial.EtcdGrove.Sha256Stream.streaming 7:state:GoInterfaceOk→Listw8→IPropGF  The implementation chooses the digest state predicate. New provides its empty state for the returned receiver. Both Write and Sum require the current state on that same receiver and return one state. The caller cannot choose the predicate or extract a thread token from it. See notes/axiom-review/snapshot-library.md.
 
 # --- CP3 (2026-11-11): the walks the scenario cap collapsed, now decided; the same reasons as above ---
@@ -71,7 +70,6 @@ trunc Perennial.EtcdGrove.appsv1.DaemonSet.DeepCopyObject.implOk
 trunc Perennial.EtcdGrove.corev1.Node.DeepCopyObject.implOk
 trunc Perennial.EtcdGrove.corev1.Pod.DeepCopyObject.implOk
 trunc Perennial.EtcdGrove.grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk
-trunc Perennial.EtcdGrove.snap.NewMessage.implOk
 trunc Perennial.EtcdGrove.traceutil.Tracer.Start.implOk
 trunc Perennial.EtcdGrove.tracing.Start.implOk
 
@@ -439,3 +437,9 @@ trunc Perennial.EtcdGrove.grpc.ClientConn.Invoke.wp_proof
 # `NewStream`: depth 16 needed (at 14 the walk stops at `sync.isMutex`, `context.isClosedchanInit` and `isChan`, at 15 at `isChan`; at 16 to 18 nothing).
 # If the checker's default depth is raised to 16 or more, drop this line and judge the findings it was hiding.
 trunc Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof
+
+# --- the client request's predicates defined over `http.Request` (2026-12-28; `notes/axiom-review/http-request-struct.md`): the `Cancel` field's context. (approved by coordinator-E, #102 8164994289) ---
+entry Perennial.EtcdGrove.http.NewRequest_implOk 7:cd:context.ContextDesc(IPropGF)  `∃ cd : ContextDesc` of `http.cancelFromDone` (the request's `Cancel` field is nil or a context's Done channel: the request predicates defined over the struct, #102 8164398706), bound with its only two uses, both persistent: the triple of that context's own `Done()` and `context.isContextDone cd ch γch` of the channel in the field; rule 7's neutral case, as `http.ReqContext_implOk`'s `cd`; in the post, inside `reqOwn`, whose `Cancel` clause is a disjunction: Go's `NewRequest` leaves the field nil, so its first disjunct (no context) is what holds
+entry Perennial.EtcdGrove.http.ClientGet_implOk 7:cd:context.ContextDesc(IPropGF)  `∃ cd : ContextDesc` of `http.cancelFromDone` (the request's `Cancel` field is nil or a context's Done channel: the request predicates defined over the struct, #102 8164398706), bound with its only two uses, both persistent: the triple of that context's own `Done()` and `context.isContextDone cd ch γch` of the channel in the field; rule 7's neutral case, as `http.ReqContext_implOk`'s `cd`; in its premise `roundTripperOk`: `RoundTrip`'s triple takes a request's `reqOwn` and gives it back
+entry Perennial.EtcdGrove.leasehttp.ClientDo.implOk 7:cd:context.ContextDesc(IPropGF)  `∃ cd : ContextDesc` of `http.cancelFromDone` (the request's `Cancel` field is nil or a context's Done channel: the request predicates defined over the struct, #102 8164398706), bound with its only two uses, both persistent: the triple of that context's own `Done()` and `context.isContextDone cd ch γch` of the channel in the field; rule 7's neutral case, as `http.ReqContext_implOk`'s `cd`; in its premise, inside the request's `reqOwn` and `roundTripperOk`; it gives the program no request
+entry Perennial.EtcdGrove.transport.NewTimeoutTransport.implOk 7:cd:context.ContextDesc(IPropGF)  `∃ cd : ContextDesc` of `http.cancelFromDone` (the request's `Cancel` field is nil or a context's Done channel: the request predicates defined over the struct, #102 8164398706), bound with its only two uses, both persistent: the triple of that context's own `Done()` and `context.isContextDone cd ch γch` of the channel in the field; rule 7's neutral case, as `http.ReqContext_implOk`'s `cd`; in the post's `roundTripperOk`: `RoundTrip`'s triple takes a request's `reqOwn` and gives it back

@@ -10,7 +10,7 @@ response's body predicates `respReaderOpq`, `respCloserRaw` and `respReadAnyRaw`
 response body (`respRead`, `RespClose`, `RespCloseAny`, `ReadAll_any`) hold vacuously, whatever the
 bodies do; the models are still go1.27.3 behaviours of the methods they stand for (each docstring).
 
-`NewRequest_implOk` and `WithContext_implOk` allocate an `*http.Request` (a translated struct type since 2026-12-16,
+`NewRequest_implOk` and `Request.WithContext.wp_proofImplOk` allocate an `*http.Request` (a translated struct type since 2026-12-16,
 `Code/net/http.toml`), `CloseIdleConnections_implOk` (restated 2026-12-16 over `transportOk`, coordinator-E 7782600396;
 its old statement proved `False`, `/shared/tmp/ps2/pinH/cli/ScratchCICFalse.lean`) returns.
 -/
@@ -86,20 +86,6 @@ def newRequestModel : val :=
         (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Request.ty go!"Header"))) (Var "req"))
           (Var "h")))
       (Pair (Var "req") (Val #GoInterface.nil))))))))))))))
-
-/-- The model of `(*Request).WithContext(ctx)` on a non-nil `ctx`: its body, go1.27.3 `request.go:373-381`:
-`r2 := new(Request); *r2 = *r; r2.ctx = ctx; return r2` (the `ctx == nil` panic, `request.go:374-376`, is dead: the
-axiom's `ctx` is an `ok` interface). -/
-def withContextModel : val :=
-  LamV "r" (Lam "ctx"
-    (Let "r2" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.http.Request.ty)))
-        (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.http.Request.ty))) (Val #())))
-    (Seq (App (Val (GoInstruction (GoStore _root_.Perennial.net.http.Request.ty)))
-        (Pair (Var "r2") (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Request.ty))) (Var "r"))))
-    (Seq (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty)))
-        (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Request.ty go!"ctx"))) (Var "r2"))
-          (Var "ctx")))
-      (Var "r2")))))
 
 end models
 
@@ -182,25 +168,6 @@ theorem RespCloseAny_implOk_witness [_root_.Perennial.net.http.Assumptions] :
     iapply respCloserP_interp_false
     iexact Hr
 
-/-- A read-only request's `URL` field. -/
-theorem req_URL_field (r : Loc) (v : _root_.Perennial.net.http.Request) :
-    (r ↦□ v : IProp GF) ⊢ reqF go!"URL" r ↦□ v.URL' := by
-  iintro #H
-  iStructNamed H
-  iexact URL
-
-/-- A read-only request's `Header` field. -/
-theorem req_Header_field (r : Loc) (v : _root_.Perennial.net.http.Request) :
-    (r ↦□ v : IProp GF) ⊢ reqF go!"Header" r ↦□ v.Header' := by
-  iintro #H
-  iStructNamed H
-  iexact Header
-
-/-- A points-to made read-only. -/
-theorem typedPointsto_persist' {V : Type} [TypedPointsto (GF := GF) V] (l : Loc) (v : V) (dq : DFrac) :
-    typedPointsto (GF := GF) l v dq ⊢ |==> l ↦□ v :=
-  (typedPointsto_dfractional (GF := GF) l v).dfractional_persist dq
-
 /-- **`CloseIdleConnections_implOk` under the reading**, of `closeIdleModel`: it returns. -/
 theorem CloseIdleConnections_implOk_witness [_root_.Perennial.net.http.Assumptions] :
     CloseIdleConnections_implSpecP closeIdleModel (httpPredsInterp : HttpPreds GF) := by
@@ -214,7 +181,7 @@ theorem CloseIdleConnections_implOk_witness [_root_.Perennial.net.http.Assumptio
 /-- **`NewRequest_implOk` under the reading**, of `newRequestModel`. -/
 theorem NewRequest_implOk_witness [_root_.Perennial.net.http.Assumptions] :
     NewRequest_implSpecP newRequestModel (httpPredsInterp : HttpPreds GF) := by
-  intro meth u body K host path _ _ _ _
+  intro meth u body K host path _ _ _ hmeth
   iintro %Φ !> - HΦ
   unfold newRequestModel
   iapply wp_fupd
@@ -240,12 +207,18 @@ theorem NewRequest_implOk_witness [_root_.Perennial.net.http.Assumptions] :
         simp at Hk
       · ipureintro; intro k _; rfl
     isplitr
-    · dsimp only [reqRestP, reqRestRaw.interp]
+    · unfold reqRestP reqRestOf reqSaysRaw.interp
       isplitr
       · iexists _, _
         isplitr
         · iexact Hreq
+        isplitr
         · iexact Hu
+        isplitr
+        · ipureintro; rfl
+        isplitr
+        · iintro !>; ipureintro; exact hmeth.symm
+        ileft; ipureintro; rfl
       iexists _, _
       isplitr
       · iapply req_URL_field
@@ -255,95 +228,59 @@ theorem NewRequest_implOk_witness [_root_.Perennial.net.http.Assumptions] :
       ipureintro
       exact ⟨List.cons_ne_nil _ _, rfl, rfl, rfl, rfl⟩
     · ipureintro; exact hdrsCanon_nil
-  · dsimp only [reqStreamP, reqStreamRaw.interp]
-    itrivial
+  · unfold reqStreamP reqStreamOf reqSendRaw.interp
+    ihave ⟨#Hb, #Hg, #Hn⟩ := req_body_fields _ _ $$ Hreq
+    iexists _, _, _
+    iframe #
 
-/-- **`WithContext_implOk` under the reading**, of `withContextModel` (Go's body). -/
-theorem WithContext_implOk_witness [_root_.Perennial.net.http.Assumptions] :
-    WithContext_implSpecP withContextModel (httpPredsInterp : HttpPreds GF) := by
-  intro r R K ctx
-  iintro %Φ !> ⟨Hown, Hstr⟩ HΦ
+/-- **One fact covers all a request sends** (whatever `reqSaysRaw` and `reqSendRaw` are): `reqOwn` and `reqStream` of a
+request give one `reqSaysRaw` of `R`'s method, host, path and body, over one value of each field, and the right to send the
+same three body fields. So a request made of parts of two others needs a `reqSaysRaw` over the mixture, which `NewRequest`
+gave of neither (`notes/axiom-review/http-request-struct.md`, attack 6). -/
+theorem reqOwnP_says (Q : HttpPreds GF) (r : Loc) (R : HReq) (K : Body) :
+    reqOwnP Q r R ∗ reqStreamP Q r K ⊢
+      ∃ (h : GoString) (u : _root_.Perennial.net.url.URL) (b : GoInterface) (g : GoFunc) (n : w64),
+        □ Q.reqSaysRaw R.meth h u b g n R.host R.path R.body ∗ Q.reqSendRaw b g n K := by
+  iintro ⟨Hown, Hstr⟩
   iunfold reqOwnP at Hown
-  icases Hown with ⟨%hm, #Hhf, Hhdr, Hrest, %Hcanon⟩
+  icases Hown with ⟨%hm, -, -, Hrest, -⟩
   iunfold reqRestP at Hrest
-  icases Hrest with ⟨Hrest, %up, %u', #Hup, #Hu', %Hren⟩
-  ihave ⟨%v, %u, #Hr, #Hu⟩ := (show reqRestRaw.interp r R.meth R.host R.path R.body ⊢
-    iprop(∃ (v : _root_.Perennial.net.http.Request) (u : _root_.Perennial.net.url.URL), r ↦□ v ∗ v.URL' ↦□ u)
-    from .rfl) $$ Hrest
-  ihave #Hhf' := req_Header_field r v $$ Hr
-  icombine Hhf Hhf' gives %Heq
-  ihave #Hup' := req_URL_field r v $$ Hr
-  icombine Hup Hup' gives %Hequ
-  unfold withContextModel
-  iapply wp_fupd
-  wp_auto
-  -- The copy is fresh. Expose only its Cancel cell for writing, keeping
-  -- the other fields for the one-shot return of the read-only request.
-  ihave %Hnn := typedPointsto_not_null _ _ _ $$ r2
-  iStructNamedPrefix r2 "c"
-  ipersist cHeader
-  imodintro
-  iapply HΦ
-  isplitl [Hstr]
-  · dsimp only [reqStreamP, reqStreamRaw.interp]
-    itrivial
-  isplitr
-  · dsimp only [reqCtxP, reqCtxRaw.interp]
-    iintro !>
-    itrivial
-  iexists hm, v.Cancel'
-  isplitr
-  · rw [Heq]
-    iexact cHeader
-  iframe Hhdr
-  isplitr
-  · ipureintro; exact Hcanon
-  isplitl [cCancel]
-  · iexact cCancel
-  iintro %ch Hch -
-  -- The interpretation accepts any returned channel. The URL witness
-  -- remains valid because WithContext shallow-copies the URL pointer.
-  ipersist Hch
-  ipersist cMethod
-  ipersist cURL
-  ipersist cProto
-  ipersist cProtoMajor
-  ipersist cProtoMinor
-  ipersist cBody
-  ipersist cGetBody
-  ipersist cContentLength
-  ipersist cTransferEncoding
-  ipersist cClose
-  ipersist cHost
-  ipersist cForm
-  ipersist cPostForm
-  ipersist cMultipartForm
-  ipersist cTrailer
-  ipersist cRemoteAddr
-  ipersist cRequestURI
-  ipersist cTLS
-  ipersist cResponse
-  ipersist cPattern
-  ipersist cctx
-  ipersist cpat
-  ipersist cmatches'
-  ipersist cotherValues
-  imodintro
-  dsimp only [reqRestP, reqRestRaw.interp]
-  isplitr
-  · iexists { v with ctx' := GoInterface.ok ctx, Cancel' := ch }, u
-    isplitr
-    · iapply typedPointsto_combine _ _ _ Hnn
-      simp only [TypedPointsto.typedPointstoDef]
-      iframe #
-    · iexact Hu
-  iexists up, u'
-  isplitr
-  · rw [Hequ]
-    iexact cURL
-  isplitr
-  · iexact Hu'
-  · ipureintro; exact Hren
+  icases Hrest with ⟨Hrest, -⟩
+  iunfold reqRestOf at Hrest
+  icases Hrest with ⟨%v, %u, #Hr, -, %Hshape, #Hsays, -⟩
+  iunfold reqStreamP at Hstr
+  iunfold reqStreamOf at Hstr
+  icases Hstr with ⟨%b, %g, %n, #Hb, #Hg, #Hn, Hsend⟩
+  ihave ⟨#Hb', #Hg', #Hn'⟩ := req_body_fields r v $$ Hr
+  icombine Hb Hb' gives %Heb
+  icombine Hg Hg' gives %Heg
+  icombine Hn Hn' gives %Hen
+  have hmeth : v.Method' = R.meth := by unfold reqShape at Hshape; rw [Hshape]
+  iexists v.Host', u, b, g, n
+  rw [Heb, Heg, Hen, ← hmeth]
+  iframe # ∗
+
+/-- **A consistency check under one interpretation**, `httpPredsInterp`: there, `reqOwn`'s method is one of the two that
+`NewRequest_spec` allows, so `reqOwn` with the method `""` (the counterexample of the independent review of 2026-12-28) is
+false. This lemma says nothing of the real, opaque predicates, and nothing in Lean checks more. That no proof can reach
+`reqOwn` with `""` from the axioms is reasoning: a proof cannot look inside the opaque predicates, so it would also be one
+under this interpretation, if every axiom that names them holds there (their witnesses, each a separate theorem;
+nothing checks that the list is complete). What the real predicates guarantee is `reqOwnP_says` (one `reqSaysRaw` covers
+all of the request's fields), with the fact that among the axioms only `NewRequest_implOk` produces a `reqSaysRaw`. -/
+theorem reqOwnP_interp_meth (r : Loc) (R : HReq) :
+    reqOwnP (httpPredsInterp : HttpPreds GF) r R ⊢ ⌜R.meth = go!"GET" ∨ R.meth = go!"POST"⌝ := by
+  iintro Hown
+  iunfold reqOwnP at Hown
+  icases Hown with ⟨%hm, -, -, Hrest, -⟩
+  iunfold reqRestP at Hrest
+  icases Hrest with ⟨Hrest, -⟩
+  iunfold reqRestOf at Hrest
+  icases Hrest with ⟨%v, %u, -, -, %Hshape, #Hsays, -⟩
+  have hmeth : v.Method' = R.meth := by unfold reqShape at Hshape; rw [Hshape]
+  unfold reqSaysRaw.interp
+  icases Hsays with %h
+  ipureintro
+  rw [← hmeth]; exact h
 
 end witnesses
 

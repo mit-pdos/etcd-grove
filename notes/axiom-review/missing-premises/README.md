@@ -161,6 +161,7 @@ Every proposal claims **less** than today, unless a row says otherwise.
   (the pool, the writer, the error path). None tried.
 - **`grpc.WithKeepaliveParams`: not from `isPkgInit grpc` as it stands** (read). The body loads `internal.KeepaliveMinPingTime`, a fact grpc's initializer
   proof drops, and under 10 s calls `logger.Warningf`, which has no spec.
+  (2026-12-28: proved. `internalInit` keeps the fact, and `Warningf` is a no-op in grpc's translated model.)
 
 ## Group 2: needs only a premise
 

@@ -12,6 +12,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.replayTerms__termAt
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__KV
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.newSnapshotReaderCloser
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.SnapshotExact
 public import Spec.google_golang_org.protobuf.proto.CloneConfState
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.snapshot__Size
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage
@@ -61,9 +62,10 @@ theorem wp_clone_csOpt (hClone : proto.CloneConfState.spec (GF := GF) (hG := hG)
 theorem EtcdServer.createMergedSnapshotMessage.wp_proof
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hKV : EtcdServer.KV.spec (GF := GF) (hG := hG))
+    (hMeas : backend.snapOpenQ_measure.law (GF := GF))
     (hNSR : newSnapshotReaderCloser.spec (GF := GF) (hG := hG))
     (hClone : proto.CloneConfState.spec (GF := GF) (hG := hG))
-    (hSize : backend.snapshot.Size.spec (GF := GF) (hG := hG))
+    (hSize : backend.snapshot.Size.specExact (GF := GF) (hG := hG))
     (hNM : snap.NewMessage.spec (GF := GF) (hG := hG))
     (hRead : schema.UnsafeReadConsistentIndex.spec (GF := GF) (hG := hG))
     (hUR : backend.snapshot.UnsafeRange.spec (GF := GF) (hG := hG))
@@ -244,8 +246,8 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
   subst v
   (try wp_auto)
   -- `newSnapshotReaderCloser(lg, dbsnap)`, with half of the snapshot (its `Size` read after)
-  icases (backend.snapOpenQ_half sp D γd 1).1 $$ Hsn with ⟨Hsn1, Hsn2⟩
-  wp_apply hNSR lg sp D γd $$ [Hsn1] as %rc ⟨Htok, %Tb, #HTb, Hrc⟩
+  icases hMeas sp D γd 1 $$ Hsn with ⟨%Tb, %size, #HTb, %hsize, Hsn1, Hsn2⟩
+  wp_apply hNSR lg sp D γd Tb size hsize.1 $$ [Hsn1] as %rc ⟨Htok, Hrc⟩
   · iframe #; iframe Hsn1
   (try wp_auto)
   ihave #Pproto : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
@@ -338,19 +340,19 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
   -- `dbsnap.Size()`, with the sender's half, which then goes to the reader (the pipe's hand-over)
   ihave #Pbe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
-  wp_apply hSize sp D γd _ $$ [Hsn2] as %n ⟨Hsn2, %Hsz⟩
+  wp_apply hSize sp D γd _ Tb size $$ [Hsn2] as %n ⟨Hsn2, %Hsz⟩
   · iframe #; iframe Hsn2
-  ihave ⟨Hrs, #Hrcc⟩ := Hrc $$ Hsn2
+  imod Hrc $$ Hsn2 with ⟨Hrd, #Hrcc⟩
   -- `snap.NewMessage(m, rc, size)`, with the reader's close contract (sweep repairs 1, S1)
-  wp_apply hNM ml (mergedSt st c (if uint.Z snapi < uint.Z ci then ci else snapi) (if uint.Z snapi < uint.Z ci then backendTerm else snapt)) rc n $$ [] as %mg ⟨#Hmi, %tsz, %cc, %γc, #Htsz, #Hcc, #Hccb⟩
-  · simp only [mergedSt]; iframe Hm HszC Hrcc; ipureintro; exact Hsz
+  wp_apply hNM ml (mergedSt st c (if uint.Z snapi < uint.Z ci then ci else snapi) (if uint.Z snapi < uint.Z ci then backendTerm else snapt)) rc n size _ $$ [Hrd] as %mg ⟨%rd, #Hmi, Hrs, %tsz, %cc, %γc, #Htsz, #Hcc, #Hccb⟩
+  · simp only [mergedSt]; iframe #; iframe Hrd; ipureintro; exact Hsz
   (try wp_auto)
   iapply HΦ
   simp only [mergedSt]
   iframe Hlr HRS' Hbef Htok
-  iexists rc, D, c
+  iexists rd, D, c
   ihave Hrs' : (∃ T : Nat, ⧖ T ∗
-      backend.readerStreams rc (fun bs => backend.boltImage bs D ∧ backend.boltImageLe bs T)) $$ [Hrs]
+      backend.readerStreams rd (fun bs => backend.boltImage bs D ∧ backend.boltImageLe bs T)) $$ [Hrs]
   · iexists Tb; iframe HTb Hrs
   iframe Hm HszC Hrs' HQ
   isplitl

@@ -7,6 +7,8 @@ public import Perennial.Code.io
 public import Code.path.filepath
 public import Code.go_uber_org.zap
 public import Code.go_etcd_io.etcd.client.pkg.v3.fileutil
+public import Code.google_golang_org.protobuf.proto
+public import Code.go_etcd_io.etcd.pkg.v3.ioutil
 public import Code.go_etcd_io.raft.v3.raftpb
 public import Code.github_com.prometheus.client_golang.prometheus
 public import Perennial.Golang.Defn
@@ -230,6 +232,31 @@ noncomputable def fsyncSnapDir.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (Pair (Var "d") (Var "$r0")))))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
 
+/-- go: message.go:41:6 -/
+noncomputable def NewMessage.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "rs"
+  (Lam "rc"
+  (Lam "rcSize"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Message.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Message.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "rcSize" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "rcSize"))
+  (Let "rc" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.ReadCloser.ty))) (Var "rc"))
+  (Let "rs" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "rs"))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Message.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "rs"))
+  (Let "$v1" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (Var "rc"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int64))) (Var "rcSize"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.ioutil.NewExactReadCloser []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$v2" (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (Convert go.int go.int64))) (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) _root_.Perennial.google_golang_org.protobuf.proto.Message.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "rs")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.protobuf.proto.Size []))) (Val #())) (Var "$a0")))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "rcSize"))))
+  (Let "$v3" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.ChannelType go.ChanDir.sendrecv go.bool)]))) (Val #())) (Val #(W64 1)))
+  (App (Val (GoInstruction (CompositeLiteral Message.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Message")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"ReadCloser")) (ElementExpression _root_.Perennial.io.ReadCloser.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"TotalSize")) (ElementExpression go.int64 (Var "$v2"))), (KeyedElement (some (KeyField go!"closeC")) (ElementExpression (go.GoType.ChannelType go.ChanDir.sendrecv go.bool) (Var "$v3")))])))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Message.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Message.ty)))) (Var "$res0")))))))
+
 /-- CloseNotify returns a channel that receives a single value
     when the message sent is finished. true indicates the sent
     is successful.
@@ -336,7 +363,7 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Snapshotter.ty)))) (Var "$res0"))))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap where
-  pkgImportedPkgs := [pkg_id.errors, pkg_id.fmt, pkg_id.io, pkg_id.path.filepath, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil, pkg_id.go_etcd_io.raft.v3.raftpb, pkg_id.github_com.prometheus.client_golang.prometheus]
+  pkgImportedPkgs := [pkg_id.errors, pkg_id.fmt, pkg_id.io, pkg_id.path.filepath, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil, pkg_id.google_golang_org.protobuf.proto, pkg_id.go_etcd_io.etcd.pkg.v3.ioutil, pkg_id.go_etcd_io.raft.v3.raftpb, pkg_id.github_com.prometheus.client_golang.prometheus]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -344,6 +371,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -442,6 +471,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.go_uber_org.zap.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.google_golang_org.protobuf.proto.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.pkg.v3.ioutil.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.raft.v3.raftpb.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -590,6 +623,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_filepath_Assumption : _root_.Perennial.path.filepath.Assumptions
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
   import_fileutil_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions
+  import_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
+  import_ioutil_Assumption : _root_.Perennial.go_etcd_io.etcd.pkg.v3.ioutil.Assumptions
   import_raftpb_Assumption : _root_.Perennial.go_etcd_io.raft.v3.raftpb.Assumptions
   import_prometheus_Assumption : _root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions
 
@@ -605,6 +640,8 @@ attribute [instance] Assumptions.Message_instance
   Assumptions.import_filepath_Assumption
   Assumptions.import_zap_Assumption
   Assumptions.import_fileutil_Assumption
+  Assumptions.import_proto_Assumption
+  Assumptions.import_ioutil_Assumption
   Assumptions.import_raftpb_Assumption
   Assumptions.import_prometheus_Assumption
 

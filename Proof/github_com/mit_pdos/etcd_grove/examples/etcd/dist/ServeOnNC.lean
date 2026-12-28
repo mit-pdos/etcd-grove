@@ -51,9 +51,9 @@ are the view's, the requests by `watchUpOn_M` and the responses by `watchDnOn_M`
 theorem watchRun_NC (Γ : DistView) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF)
     (hM : R.E.authMode = .on (Γ.au mid)) (mh : val) (srv : GoInterface) (sics : List GoFunc) :
     memberWV (srvTLSId R.s) Γ mid ∗ watchSrvAtVOn Γ mid R W ∗
-      grpcStreamRunOk (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) mh srv sics
+      grpcStreamRunOk (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) mh srv sics
         (v3rpc.watchUp R) (fun md => v3rpc.watchSpec R W (auth.mdTokenOf md)) ⊢
-      grpcStreamRunOk (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) mh srv sics
+      grpcStreamRunOk (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) mh srv sics
         (watchUpVOn Γ mid) (watchSendSpec Γ mid) := by
   unfold grpcStreamRunOk
   iintro ⟨#Hmw, #Hw, #Hrun⟩ !> %γ %Dn %ci %cd %st %info Hspec HT Hlc Hst Hraw
@@ -64,7 +64,7 @@ theorem watchRun_NC (Γ : DistView) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.S
   let D := v3rpc.watchDn γ R W (auth.mdTokenOf md)
   ihave #Hdn' := watchDnOn_M Γ mid R.s R W rfl $$ [Hmw Hw]
   · iframe Hmw Hw
-  ihave #Hraw' := rawWatchStream_live (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse)
+  ihave #Hraw' := rawWatchStream_live (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU)
       st γ ci cd (watchUpVOn Γ mid) (v3rpc.watchUp R) Dn D $$ [Hraw]
   · iframe Hraw
     isplitr

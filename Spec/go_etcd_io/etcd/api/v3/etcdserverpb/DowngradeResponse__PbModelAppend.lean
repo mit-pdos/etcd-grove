@@ -44,6 +44,27 @@ abbrev DowngradeResponse.PbModelAppend.spec : Prop :=
       l.[etcdserverpb.DowngradeResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ downgradeRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
 
+/-- **At every size, whatever the size caches hold** (K-a2's repair, `PbExactOk`): if `nil` comes back, the encoding was
+appended and the strings are valid UTF-8. A sub-message's length prefix is compared with what follows it, so a stale or wrapped size is an error. -/
+abbrev DowngradeResponse.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (ph : Loc) (us : GoSlice) (c : DowngradeRespC) (b : GoSlice) (bs : List w8)
+    (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[etcdserverpb.DowngradeResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.DowngradeResponse, go!"Version"] ↦{dq} c.version ∗
+      optHdr ph c.header ∗
+      l.[etcdserverpb.DowngradeResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.DowngradeResponse.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[etcdserverpb.DowngradeResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.DowngradeResponse, go!"Version"] ↦{dq} c.version ∗
+      l.[etcdserverpb.DowngradeResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ downgradeRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
+        ⌜models_lab.pbcodec.utf8Valid c.version = true⌝) }}
+
 end spec
 
 end EtcdGrove

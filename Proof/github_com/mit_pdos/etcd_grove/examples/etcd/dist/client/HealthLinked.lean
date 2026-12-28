@@ -4,7 +4,7 @@
 
 `wp_RunHealth : RunHealth.spec`: `RunHealth` and its rounds with their callees' proofs: the members' clients of the
 other workloads (`wp_newMaintenanceClientDist`), the client's `Get` over any endpoint's table (`v3.kv.wp_GetG`), and
-`net/http`'s request and transport at the trust boundary (`NewRequest_ok`, `WithContext_ok`,
+`net/http`'s request and transport at the trust boundary (`NewRequest_ok`, `Request.WithContext.wp_proof`,
 `RespCloseAny_ok`, `transport.NewTimeoutTransport.wp_proof`), which the members' own code already rests on.
 -/
 module
@@ -53,7 +53,7 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem wp_healthGet : healthGet.spec (GF := GF) (hG := hG) :=
-  healthGet.wp_proof http.wp_URLString http.NewRequest_ok http.WithContext_ok http.RespCloseAny_ok
+  healthGet.wp_proof http.wp_URLString http.NewRequest_ok http.Request.WithContext.wp_proof http.RespCloseAny_ok
     context.wp_Background context.WithCancelBackground.wp_proof
 
 theorem wp_revision [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
