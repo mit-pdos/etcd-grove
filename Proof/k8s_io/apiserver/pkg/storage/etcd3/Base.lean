@@ -242,11 +242,16 @@ initializer establishes it: `logging` is allocated zero, and klog's `init` (`klo
 no-op, `TrustedCode/k8s_io/klog/v2.lean`) writes 0 to both counters (`setVState(0, nil, false)`, `klog.go:434`,
 587-603) and does not touch the logger, which the zero value already holds. Nothing translated writes them (`-v`, `-vmodule`, `SetLogger`
 are not called by verified code). **This is about the programs verified here,
-not klog in general**: a program that calls `klog.InitFlags` and is run with `-v` (or `-vmodule`), or sets the
-verbosity in any other way, breaks this fact, and nothing proved from it holds of that program. The last two conjuncts are what `Background` reads (`contextual.go:177`; 2026-12-28):
-`loggerOptions.contextualLogger` is `false`, the zero value (only `SetLoggerWithOptions` and `State.Restore` can
-make it true, with the same caveat), and `klogLogger` holds some fixed logger (`logr.New(&klogger{})`, whose translated initializer
-runs). -/
+not klog in general.** What breaks it, so that nothing proved from it holds of a program that does it:
+* `klog.InitFlags` with the program run with `-v` or `-vmodule`, or the verbosity set in any other way (`Level.Set`);
+* `SetLogger`, `SetLoggerWithOptions` and `SetSlogLogger`: they set `logger`, and with `ContextualLogger(true)` (the last always)
+  `contextualLogger`;
+* `State.Restore` of a state captured with other settings.
+`ClearLogger` writes `logger` and `loggerOptions` too, but the values stated here. `EnableContextualLogging` writes only
+`contextualLoggingEnabled`, which this does not speak of.
+
+The last two conjuncts are what `Background` reads (`contextual.go:177`; 2026-12-28): `loggerOptions.contextualLogger` is
+`false`, the zero value, and `klogLogger` holds some fixed logger (`logr.New(&klogger{})`, whose translated initializer runs). -/
 def klogInit : IProp GF :=
   iprop(klogSettingsField (GF := GF) go!"verbosity" ↦□ (W32 0) ∗
     klogSettingsField (GF := GF) go!"filterLength" ↦□ (W32 0) ∗
