@@ -46,20 +46,12 @@ theorem rafthttp.Transport.Start_okErr (Er : GoInterface → IProp GF) [hA : Err
     (hAS : rafthttp.Transport.ActiveSince.spec (GF := GF) (hG := hG))
     (hAP : rafthttp.Transport.ActivePeers.spec (GF := GF) (hG := hG)) :
     rafthttp.Transport.Start.specErr Er (GF := GF) (hG := hG) := by
-  intro γn t tv R γd Rm sd uvs L
-  wp_start_folded as ⟨Ht, #Hlgz, %Hpre, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hlsi, Hlsf, #HssI, HRL⟩
-  wp_apply (rafthttp.Transport.Start_fullErr Er hNSRT hNRT hNewProber hEvery hRecvStop γn t tv R γd Rm sd uvs L
-      (fun _ => iprop(True)) 1)
-    $$ [Ht Hlsf HRL] as %err Hres
+  intro γn t tv R γd Rm sd uvs L qs
+  wp_start_folded as ⟨Ht, #Hlgz, %Hpre, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hlsi, Hlsf, #HssI, HRL, Hsh⟩
+  wp_apply (rafthttp.Transport.Start_fullErr Er hNSRT hNRT hNewProber hEvery hRecvStop γn t tv R γd Rm sd uvs L qs)
+    $$ [Ht Hlsf HRL Hsh] as %err Hres
   · iframe; iframe #
-    isplitr
-    · ipureintro; exact Hpre
-    isplitl
-    · iunfold recvShareLaw
-      isplitl
-      · iintro !> %q -; isplitl <;> itrivial
-      · iintro !> %q - -; iapply ncfupd_ret; itrivial
-    itrivial
+    ipureintro; exact Hpre
   iapply HΦ
   icases Hres with (He | ⟨%He, %c, %Hc, Hl, Htoks⟩)
   · ileft; iexact He
@@ -73,7 +65,7 @@ theorem rafthttp.Transport.Start_okErr (Er : GoInterface → IProp GF) [hA : Err
   · iframe #
   iframe
   isplitr
-  · ipureintro; exact ⟨Hc.1, Hc.2.1, Hc.2.2.1, Hc.2.2.2.1⟩
+  · ipureintro; exact Hc
   iframe #
   imodintro
   iintro %rs #Hf

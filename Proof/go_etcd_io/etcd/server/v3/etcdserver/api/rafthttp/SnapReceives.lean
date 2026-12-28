@@ -97,6 +97,13 @@ def recvShareLaw (Sh : Qp → IProp GF) : IProp GF :=
 instance recvShareLaw_persistent (Sh : Qp → IProp GF) : Persistent (recvShareLaw Sh) := by
   unfold recvShareLaw; infer_instance
 
+/-- The snapshot directory's shares are such: what the transport's receives share. -/
+theorem snapDirShr_recvLaw (γd : GName) : ⊢ recvShareLaw (GF := GF) (snapDirShr γd) := by
+  unfold recvShareLaw
+  isplitl
+  · iintro !> %q H; iapply snapDirShr_half γd q $$ H
+  · iintro !> %q H1 H2; iapply snapDirShr_halves γd q ⊤ (fun _ _ => CoPset.mem_full) $$ H1 H2
+
 /-- **The tracker of the snapshot receives** at `s` (persistent; see the file header). -/
 def snapRecvOk (s : Loc) (γv γf : GName) (Sh : Qp → IProp GF) (q0 : Qp) : IProp GF :=
   iprop((∃ γm, sync.isMutex γm (s.[rafthttp.snapshotReceives, go!"mu"]) (recvLockP s γv γf Sh q0)) ∗

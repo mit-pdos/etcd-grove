@@ -2466,6 +2466,47 @@ theorem bootstrapBackend.wp_proof
     all_goals first | exact hto.elim | exact absurd hto.2 (by decide) | simp at hto
 
 
+/-- (2026-12-28) **`bootstrapBackend`'s restart arm at the files not torn and the read mode `true`**
+(`bootstrapBackend.specRestartR`): `wp_proofRestartAt`'s instance over the read law at `true`. -/
+theorem bootstrapBackend.wp_proofRestartR
+    (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
+    (hExF : bootstrapBackend.existFree.law (GF := GF) (hG := hG))
+    (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
+    (hNBH : storage.NewBackendHooks.spec (GF := GF) (hG := hG))
+    (hOB : storage.OpenBackend.spec (GF := GF) (hG := hG))
+    (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
+    (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
+    (hCMB : schema.CreateMetaBucket.spec (GF := GF) (hG := hG))
+    (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
+    (hMS : bootstrapBackend.metaSnap.lawAt (GF := GF) true)
+    (hRT0 : bootstrapBackend.metaRT0.law (GF := GF))
+    (hExH : bootstrapBackend.existHolds.law (GF := GF) (hG := hG))
+    (hRS : recoverSnapshot.spec (GF := GF) (hG := hG))
+    (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
+    (hSIU : backend.backend.SizeInUse.spec (GF := GF) (hG := hG))
+    (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
+    (hI64 : zap.Int64.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hVal : schema.Validate.spec (GF := GF) (hG := hG))
+    (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
+    (hZE : zap.Error.spec (GF := GF) (hG := hG))
+    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
+    (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
+    bootstrapBackend.specRestartR (GF := GF) (hG := hG) :=
+  bootstrapBackend.wp_proofRestartAt true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False)) true
+    hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hRT0 hExH hRS
+    hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD
+
 /-- (bootstrap restart S6, 2026-12-03, P1) **`bootstrapBackend`'s restart arm on the crash contract's files, maybe torn**
 (`bootstrapBackend.specRestartT`): `wp_proofRestartAt`'s instance over `recoverSnapshot.specT`. -/
 theorem bootstrapBackend.wp_proofRestartT

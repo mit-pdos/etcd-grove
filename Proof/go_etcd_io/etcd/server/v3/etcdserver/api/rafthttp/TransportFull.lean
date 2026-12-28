@@ -199,13 +199,13 @@ theorem rafthttp.Transport.Stop_full
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
         trFrozen γn t c rs ∗ trFrozenTok c.γr rs ∗ recvStop c.γf }}
       (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Stop")) (Val #()))
-    {{ RET #(); c.Sh c.q0 }} := by
+    {{ RET #(); snapDirShr c.γd c.q0 }} := by
   wp_start_folded as ⟨#Hf, Htk, Hrs⟩
   iunfold trFrozen at Hf
   icases Hf with ⟨#Hst, #Hfr⟩
   tr_state Hst
   wp_apply (rafthttp.Transport.Stop_core hPeerStop hRemoteStop (netRh γn) t c.lid c.γd c.R c.γs
-    c.γr c.L (recvStop c.γf) (c.Sh c.q0)) $$ [Htk Hrs] as HSS
+    c.γr c.L (recvStop c.γf) (snapDirShr c.γd c.q0)) $$ [Htk Hrs] as HSS
   · iunfold trRecvOk at Hrecv
     icases Hrecv with ⟨-, #Hrst⟩
     iframe #; iframe Hrs
@@ -216,7 +216,7 @@ theorem rafthttp.Transport.Stop_full
   iapply HΦ; iexact HSS
 
 /-- **`t.Stop()`** on a live transport (D43 M5c, `Stop_live`): it returns, the owner's right
-consumed (the transport marked stopped: no `AddPeer` after it), what the snapshot receives share back: no receive is
+consumed (the transport marked stopped: no `AddPeer` after it), its share of the snapshot directory back: no receive is
 left running. -/
 theorem rafthttp.Transport.Stop_live
     (hPeerStop : rafthttp.peer.stop.spec (GF := GF) (hG := hG))
@@ -225,13 +225,13 @@ theorem rafthttp.Transport.Stop_live
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
         trLive γn t c rs }}
       (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Stop")) (Val #()))
-    {{ RET #(); c.Sh c.q0 }} := by
+    {{ RET #(); snapDirShr c.γd c.q0 }} := by
   wp_start_folded as Hl
   iunfold trLive at Hl
   icases Hl with ⟨#Hst, Hg, Hrs⟩
   tr_state Hst
   wp_apply (rafthttp.Transport.Stop_core hPeerStop hRemoteStop (netRh γn) t c.lid c.γd c.R c.γs
-    c.γr c.L (recvStop c.γf) (c.Sh c.q0)) $$ [Hg Hrs] as HSS
+    c.γr c.L (recvStop c.γf) (snapDirShr c.γd c.q0)) $$ [Hg Hrs] as HSS
   · iunfold trRecvOk at Hrecv
     icases Hrecv with ⟨-, #Hrst⟩
     iframe #; iframe Hrs
@@ -299,7 +299,7 @@ theorem rafthttp.Transport.Handler_full
     (netRh γn) t c.lid c.γd c.R c.γs c.γr c.L Hcov $$ Hpkg Hfix Hstp Hgd
   ihave #HARR := trAddRemoteReq_of hARR (netRh γn) t c.lid $$ Hpkg HAR
   wp_apply (rafthttp.Transport.Handler_core hNPH hNSH hNSnH hNewHandler hGet hPServe hSServe hSnServe hmux
-      (netRh γn) t c.lid c.γd c.R c.γs c.γr c.γv c.γf c.Sh c.q0 a sst ssd Rm Hown) $$ [] as %h ⟨%Hreg, Hh⟩
+      (netRh γn) t c.lid c.γd c.R c.γs c.γr c.γv c.γf (snapDirShr c.γd) c.q0 a sst ssd Rm Hown) $$ [] as %h ⟨%Hreg, Hh⟩
   · iunfold trRecvOk at Hrecv
     icases Hrecv with ⟨#Hrcv, -⟩
     iframe #

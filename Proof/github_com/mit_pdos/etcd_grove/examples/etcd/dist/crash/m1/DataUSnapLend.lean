@@ -924,7 +924,7 @@ theorem dataReturnSU_ticket [FsNoErrAll] (c : DataNU) (img : w64 → backend.Dat
   imod (defragTmpOwn_cell (G := hG.goose_globalGS) hG.goose_localGS
     (config.snapDirOf c.dd) inferInstance ((⊤ : CoPset) \ ↑dataN)) $$ HdfT with ⟨#Hacc, Htmp⟩
   imod snapDir_init (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ((⊤ : CoPset) \ ↑dataN)
-    $$ Hown Hfree Hauth with ⟨Hkeep, #HinvH⟩
+    $$ Hown Hfree Hauth with ⟨Hkeep, #HinvH, -⟩
   iunfold snapDirKeep at Hkeep
   icases Hkeep with ⟨%γk, %γl, %γh, #Hi, Htok⟩
   ihave Hsnaps := dataSnapsWU_trueE (c.toN g.R) g.toG _ $$ Hsnaps

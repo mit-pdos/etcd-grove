@@ -34,8 +34,8 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.api
 `γr` (the peers' ids, the stopped flag), and (D43 M5c) the ids `L` its remotes' budget has (until
 J8a-6, 2026-11-01, four `R`s each), the only ids a remote may be started for. (Until J8a-7,
 2026-11-01, also the no-remote tokens' map `γk` and the opening flag `γo`, D22 J-T.) And (2026-12-28, the
-snapshot receives `Stop` waits for, `SnapReceives.lean`) the receives' tickets `γv` and stop right `γf`, and what
-the receives share, `Sh q0`: `Start` takes it, each running receive holds a share, `Stop` gives all of it back. -/
+snapshot receives `Stop` waits for, `SnapReceives.lean`) the receives' tickets `γv` and stop right `γf`, and the
+share `q0` of the snapshot directory `γd` (`snapDirShr`) the receives write it with: `Start` takes it, each running receive holds a share, `Stop` gives all of it back. -/
 structure TrN (GF : BundledGFunctors) where
   lid : w64
   γd : GName
@@ -45,7 +45,6 @@ structure TrN (GF : BundledGFunctors) where
   L : List w64
   γv : GName
   γf : GName
-  Sh : Qp → IProp GF
   q0 : Qp
 
 section defs
@@ -144,11 +143,11 @@ theorem netHttpOk_single (γn : NetNames GF) (lid : w64)
 
 /-- **The transport's snapshot receives** (persistent): their tracker, and its `stop` with the right to stop. -/
 def trRecvOk (t : Loc) (c : TrN GF) : IProp GF :=
-  iprop(snapRecvOk (t.[rafthttp.Transport, go!"snapReceives"]) c.γv c.γf c.Sh c.q0 ∗
+  iprop(snapRecvOk (t.[rafthttp.Transport, go!"snapReceives"]) c.γv c.γf (snapDirShr c.γd) c.q0 ∗
     □ {{ recvStop c.γf }}
         (App (Val (t.[rafthttp.Transport, go!"snapReceives"] @!!
           go.GoType.PointerType rafthttp.snapshotReceives.ty @!! go!"stop")) (Val #()))
-      {{ RET #(); c.Sh c.q0 }})
+      {{ RET #(); snapDirShr c.γd c.q0 }})
 
 instance trRecvOk_persistent (t : Loc) (c : TrN GF) : Persistent (trRecvOk t c) := by
   unfold trRecvOk; infer_instance
@@ -209,10 +208,10 @@ theorem trLive_freeze (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (E
 /-- The lock's reader tokens, each with a snapshot receive's ticket, are the transport's (`n` kept abstract: the kernel would unfold a
 literal count). -/
 theorem trToks_mk (γn : NetNames GF) (t : Loc) (lid : w64) (γd : GName) (R : IProp GF)
-    (γs γr : GName) (L : List w64) (γv γf : GName) (Sh : Qp → IProp GF) (q0 : Qp) (n : Nat) :
+    (γs γr : GName) (L : List w64) (γv γf : GName) (q0 : Qp) (n : Nat) :
     ([∗list] _x ∈ List.replicate n (), sync.ownRWMutex (t.[rafthttp.Transport, go!"mu"])
       (trLockP (netRh γn) t lid γd R γs γr)) ∗ ownToks γv n ⊢
-      [∗list] _x ∈ List.replicate n (), transportTok γn t ⟨lid, γd, R, γs, γr, L, γv, γf, Sh, q0⟩ := by
+      [∗list] _x ∈ List.replicate n (), transportTok γn t ⟨lid, γd, R, γs, γr, L, γv, γf, q0⟩ := by
   induction n with
   | zero => iintro -; simp only [List.replicate_zero]; iapply BigSepL.bigSepL_nil.2; itrivial
   | succ n ih =>
@@ -245,8 +244,7 @@ slice read-only, its `Raft` the member's (`netRaftOk`, borrowing `R`), its snaps
 directory, the network's HTTP side ready, the ids `L` a remote may be started for (D43 M5c), and
 (J8a-6, 2026-11-01; until then four `R`s for each id of `L`) the pool of `R`s its peers' receiving
 goroutines borrow from (`raftPool`): an error, or the transport live with no peer or remote yet, and
-all its lock's reader tokens. `Sh q0`, which splits and joins (`recvShareLaw`), is what the snapshot receives share, given back by
-`Stop`. The error satisfies `Er` (`Spec/errors/ErrOf.lean`; p2-su-err). -/
+all its lock's reader tokens. It takes the share `q0` of the snapshot directory, which its snapshot receives write; `Stop` gives it back. The error satisfies `Er` (`Spec/errors/ErrOf.lean`; p2-su-err). -/
 theorem rafthttp.Transport.Start_fullErr (Er : GoInterface → IProp GF) [hA : ErrAny Er]
     (hNSRT : rafthttp.newStreamRoundTripper.specErr Er (GF := GF) (hG := hG))
     (hNRT : rafthttp.NewRoundTripper.specErr Er (GF := GF) (hG := hG))
@@ -254,7 +252,7 @@ theorem rafthttp.Transport.Start_fullErr (Er : GoInterface → IProp GF) [hA : E
     (hEvery : rate.Every.spec (GF := GF) (hG := hG))
     (hRecvStop : rafthttp.snapshotReceives.stop.spec (GF := GF) (hG := hG))
     (γn : NetNames GF) (t : Loc) (tv : rafthttp.Transport) (R : IProp GF) (γd : GName)
-    (Rm : w64 → IProp GF) (sd : GoString) (uvs : List net.url.URL) (L : List w64) (Sh : Qp → IProp GF) (q0 : Qp) :
+    (Rm : w64 → IProp GF) (sd : GoString) (uvs : List net.url.URL) (L : List w64) (q0 : Qp) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
         t ↦ tv ∗
         zapLoggerOk tv.Logger' ∗
@@ -267,14 +265,15 @@ theorem rafthttp.Transport.Start_fullErr (Er : GoInterface → IProp GF) [hA : E
         snapDirInvH sd γd γn.N.img Rm ∗ netHttpOk γn tv.ID' ∗
         v2stats.isLeaderStats tv.LeaderStats' ∗ v2stats.lsFollowers tv.LeaderStats' 1 ∗
         v2stats.isServerStats tv.ServerStats' ∗
-        raftPool R ∗ recvShareLaw Sh ∗ Sh q0 }}
+        raftPool R ∗ snapDirShr γd q0 }}
       (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Start")) (Val #()))
     {{ (err : GoInterface), RET #err;
         Er err ∨
-        ⌜err = GoInterface.nil⌝ ∗ ∃ c : TrN GF, ⌜c.lid = tv.ID' ∧ c.γd = γd ∧ c.R = R ∧ c.L = L ∧ c.Sh = Sh ∧ c.q0 = q0⌝ ∗
+        ⌜err = GoInterface.nil⌝ ∗ ∃ c : TrN GF, ⌜c.lid = tv.ID' ∧ c.γd = γd ∧ c.R = R ∧ c.L = L ∧ c.q0 = q0⌝ ∗
           trLive γn t c [] ∗
           [∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (), transportTok γn t c }} := by
-  wp_start_folded as ⟨Ht, #Hlgz, %Hpre, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hlsi, Hlsf, #HssI, #HrPool, #HShs, HSh⟩
+  wp_start_folded as ⟨Ht, #Hlgz, %Hpre, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hlsi, Hlsf, #HssI, #HrPool, HSh⟩
+  ihave #HShs := snapDirShr_recvLaw (GF := GF) γd
   iStructNamed Ht
   obtain ⟨Hssnn, Hlsnn, Hmu0, Hsr0, Hmem, HLnd, Hturls, Htls⟩ := Hpre
   iunfold netHttpOk at Hnet
@@ -344,7 +343,7 @@ theorem rafthttp.Transport.Start_fullErr (Er : GoInterface → IProp GF) [hA : E
   -- the snapshot receives' tracker, their tickets
   rw [Hsr0]
   imod recvTicks_alloc (GF := GF) with ⟨%γv, Hall, Htks⟩
-  imod snapRecvOk_init _ γv Sh q0 $$ snapReceives Hall HShs HSh with ⟨%γf, #Hrecv, Hrstop⟩
+  imod snapRecvOk_init _ γv (snapDirShr γd) q0 $$ snapReceives Hall HShs HSh with ⟨%γf, #Hrecv, Hrstop⟩
   -- the fixed fields
   ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -357,9 +356,9 @@ theorem rafthttp.Transport.Start_fullErr (Er : GoInterface → IProp GF) [hA : E
   iright
   isplitr
   · ipureintro; rfl
-  iexists ⟨tv.ID', γd, R, γs, γr, L, γv, γf, Sh, q0⟩
+  iexists ⟨tv.ID', γd, R, γs, γr, L, γv, γf, q0⟩
   isplitr
-  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   isplitl [Hgr2 Hrstop]
   · iunfold trLive
     iframe Hgr2 Hrstop
@@ -385,7 +384,7 @@ theorem rafthttp.Transport.Start_fullErr (Er : GoInterface → IProp GF) [hA : E
       simp only
       iframe Hrecv
       iintro !> %Φ' !> Hrs HΦ'
-      wp_apply hRecvStop _ γv γf Sh q0 $$ [$Hrs] as Hs
+      wp_apply hRecvStop _ γv γf (snapDirShr γd) q0 $$ [$Hrs] as Hs
       · iframe #
       iapply HΦ' $$ Hs
     iframe #
