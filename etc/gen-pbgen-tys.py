@@ -12,9 +12,12 @@ etc/goose.py's projects. `etc/goose.py --check` (etc/gates.sh) regenerates those
 
   - no goose configuration trusts a `PbModel*` method and no TrustedCode defines one: what is translated is pbgen's output;
   - every committed `pbmodel_gen.go` is the output of one of etc/gates.sh's `pbgen.py --pbmodel --check` steps (`pbinputs`):
-    the projects' own are never committed, and the name is exempt from etc/gates.sh's grep for hand-written methods.
+    the projects' own are never committed, and the name is exempt from etc/gates.sh's grep for hand-written methods;
+  - no committed Go file of the pinned sources (the clones etc/goose.py makes, .lake/goose/*) has a `PbModel*` method: a
+    project may translate a listed type without regenerating its methods. The packages goose reads from the Go module cache
+    or GOROOT are not scanned (protobuf-go's, grpc's and the standard library's know nothing of `PbModel*`).
 
-`--selftest` checks that each way of breaking the last two is caught.
+`--selftest` checks that each way of breaking the last three is caught.
 """
 import importlib.util
 import os
@@ -120,6 +123,25 @@ def committed(files, steps, imports):
     return [f"{f}: no `pbgen.py --pbmodel --check` step of etc/gates.sh regenerates it" for f in files if f not in ok]
 
 
+def written(out):
+    """The Go declarations of `PbModel*` methods in `git grep`'s output."""
+    return [x for x in out.splitlines() if re.search(r":func\s*\([^)]*\)\s*PbModel\w*\s*\(", x)]
+
+
+def sources():
+    """Violations of the third in the pinned sources' clones, and how many there are."""
+    d, bad, n = os.path.join(ROOT, ".lake", "goose"), [], 0
+    for c in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if os.path.exists(os.path.join(d, c, ".git")):
+            n += 1
+            r = subprocess.run(["git", "-C", os.path.join(d, c), "grep", "-n", "PbModel", "HEAD", "--", "*.go"],
+                               capture_output=True, text=True)
+            if r.returncode not in (0, 1):
+                bad.append(f"{c}: git grep: {r.stderr.strip()}")
+            bad += [f"{c}: a hand-written method: {x}" for x in written(r.stdout)]
+    return bad, n
+
+
 def read(p):
     with open(os.path.join(ROOT, p), encoding="utf-8") as f:
         return f.read()
@@ -141,6 +163,7 @@ def load():
 
 def selftest():
     assert not trusted({"Code/p.toml": 'trusted = ["A.Get"]', "TrustedCode/p.lean": "/- A.PbModelSize.impl -/ def x := 1"})
+    assert not written("HEAD:a.go:3:// PbModelSize is generated\nHEAD:a.go:9:\tn := m.PbModelSize(false)")
     imp = lambda t: ["m/x/dt/pb"]
     assert not committed(["models/dt/pb/pbmodel_gen.go"], {"models/dt": "t"}, imp)
     sab = {
@@ -148,6 +171,7 @@ def selftest():
         "a hand-written body": trusted({"TrustedCode/p.lean": "def A.PbModelAppend.impl : val := x\n"}),
         "methods beside the generated ones": committed(["models/dt/evil/pbmodel_gen.go"], {"models/dt": "t"}, imp),
         "methods elsewhere": committed(["examples/e/pbmodel_gen.go"], {"models/dt": "t"}, imp),
+        "a method in a pinned source": written("HEAD:api/x.go:12:func (m *PutRequest) PbModelSize(cached bool) int {"),
         "no step": committed(["models/dt/pb/pbmodel_gen.go"], {}, imp),
     }
     for what, bad in sab.items():
@@ -159,7 +183,8 @@ def main():
     if "--selftest" in sys.argv[1:]:
         return selftest()
     extra, files, steps, imports = load()
-    bad = trusted(extra) + committed(files, steps, imports)
+    src, clones = sources()
+    bad = trusted(extra) + committed(files, steps, imports) + src
     roots = goose_roots()
     text = render(roots)
     path = os.path.join(ROOT, OUT)
@@ -169,7 +194,7 @@ def main():
     else:
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
-    print("\n".join(bad) or f"gen-pbgen-tys: ok ({len(roots)} types)")
+    print("\n".join(bad) or f"gen-pbgen-tys: ok ({len(roots)} types, {clones} source clones scanned)")
     sys.exit(1 if bad else 0)
 
 
