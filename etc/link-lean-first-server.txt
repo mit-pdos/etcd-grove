@@ -979,7 +979,7 @@ v2stats_NewServerStats: =_root_.Perennial.time.wp_Now
 # `NewLeaderStats` translated and proved (2026-10-22), over zap's `NewNop` (mvcc's `@`).
 zap_NewNop: @
 v2stats_NewLeaderStats: zap_NewNop
-membership_RaftCluster__String:
+membership_RaftCluster__String: types_ID__String
 membership_RaftCluster__SetVersionChangedNotifier:
 # `URLs.StringSlice` translated and proved (prove-ps2-misc, 2026-11-21), over `url.URL.String`'s spec.
 types_URLs__StringSlice: =http.URLStringAny_ok

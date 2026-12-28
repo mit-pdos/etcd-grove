@@ -5224,9 +5224,9 @@ theorem membership.RaftCluster.wp_SetVersionChangedNotifier :
     membership.RaftCluster.SetVersionChangedNotifier.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.SetVersionChangedNotifier.wp_proof
 
-theorem membership.RaftCluster.wp_String :
+theorem membership.RaftCluster.wp_String [HasExt reflectExt] :
     membership.RaftCluster.String.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.String.wp_proof
+  membership.RaftCluster.String.wp_proof types.ID.wp_String
 
 theorem mvcc.store.wp_HashStorage :
     mvcc.store.HashStorage.spec (GF := GF) (hG := hG) :=

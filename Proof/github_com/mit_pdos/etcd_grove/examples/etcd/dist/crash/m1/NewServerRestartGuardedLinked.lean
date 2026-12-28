@@ -820,8 +820,24 @@ theorem NewServer.wp_proofRCoreGuardedErr (T : go_etcd_io.etcd.client.pkg.v3.tra
   · iPkgInit
   wp_apply h2
   · iexact Hzlg
-  wp_apply h5 as %cls -
-  · iexact Hrc
+  -- (2026-12-28) the cluster's members, for `String`: the directory's, at most `peersMax`
+  icases Hmem with ⟨Hmem, Hvt⟩
+  wp_apply h5 $$ [Hmem] as %cls Hmem
+  · isplitr
+    · iexact Hrc
+    isplitr
+    · iexact Hcid
+    isplitl [Hmem]
+    · iexact Hmem
+    icases Hmembers with %Hmd5
+    ipureintro
+    have hl5 := rafthttp.bootCfg_len Hdirs
+    rw [Hraft.2.2.2.2.2.2.2.2.1] at hl5
+    have hs5 := membersDirOk_size Hmd5
+    try rw [List.length_take] at hs5
+    unfold peersMax at hl5
+    omega
+  icombine Hmem Hvt as Hmem
   wp_apply h4 as %sstats ⟨%Hssnn, #HssI⟩
   (try wp_auto)
   wp_apply h7 as %ids -
@@ -842,7 +858,7 @@ theorem NewServer.wp_proofRCoreGuardedErr (T : go_etcd_io.etcd.client.pkg.v3.tra
   · rw [Hrlg]; iexact Hzlg
   have Hdirps : (∀ f, dir f ≠ [] ↔ f ∈ ps) ∧ ps.length ≤ 2 ^ 20 :=
     ⟨fun f => by rw [← Hrvs]; exact rafthttp.bootCfg_mem Hdirs f,
-      by rw [← Hrvs]; exact rafthttp.bootCfg_len Hdirs⟩
+      by rw [← Hrvs]; exact Nat.le_trans (rafthttp.bootCfg_len Hdirs) (by decide)⟩
   have Hrpslen : (ps.length : Int) < 2 ^ 62 := by have := Hdirps.2; omega
   imod (srvSendKey_alloc (GF := GF)) with ⟨%γk, Hk⟩
   -- the backend's conf state the voters' (the image's, D4): the membership at `|A|` is the voters'
