@@ -28,7 +28,7 @@ variable [sem : go.Semantics]
 variable [package_sem : reflect.Assumptions]
 
 /-- `Value.Interface()` of an indirect `Value` of a `string` variable `q`: its string. -/
-theorem reflect.Value.wp_Interface_str [HasExt reflectExt] (v : reflect.Value) (q : Loc) (dq : DFrac) (s : GoString)
+theorem reflect.Value.Interface.wp_proofStr [HasExt reflectExt] (v : reflect.Value) (q : Loc) (dq : DFrac) (s : GoString)
     (htyp : v.typ_' = go.tok go.string) (hptr : v.ptr' = interface.mkOk (go.PointerType go.string) #q)
     (hk : v.flag' &&& W64 31 = W64 24) (hf : v.flag' &&& W64 608 = W64 0) (hi : v.flag' &&& W64 128 ≠ W64 0) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.reflect ∗ q ↦{dq} s }}
@@ -87,7 +87,7 @@ theorem fmt.strs_noMethodType : fmt.NoMethodType (go.SliceType go.string) := by
 
 open fmt in
 /-- `handleMethods('q')` of a `string`: it has no methods, so false. -/
-theorem fmt.pp.wp_handleMethods_str_q (p : Loc) (s bs : GoString) (wid prec : w64) :
+theorem fmt.pp.handleMethods.wp_proofStrQ (p : Loc) (s bs : GoString) (wid prec : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗
         isPrinterA (GF := GF) p (interface.mkOk go.string #s) bs noFlags wid prec }}
       (App (Val (p @!! go.GoType.PointerType pp.ty @!! go!"handleMethods")) (Val #(W32 113)))
@@ -113,7 +113,7 @@ theorem fmt.pp.wp_handleMethods_str_q (p : Loc) (s bs : GoString) (wid prec : w6
 
 open fmt in
 /-- `printValue(v, 'q', d)` at depth `d > 0` of the element `v` of a `[]string` (`Index`), the string at `q`. -/
-theorem fmt.pp.wp_printValue_str_q [HasExt reflectExt] (p q : Loc) (dq : DFrac) (s bs : GoString) (x : GoInterface)
+theorem fmt.pp.printValue.wp_proofStrQ [HasExt reflectExt] (p q : Loc) (dq : DFrac) (s bs : GoString) (x : GoInterface)
     (wid prec d : w64) (hd : 0 < sint.Z d) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ isPrinterA (GF := GF) p x bs noFlags wid prec ∗ q ↦{dq} s }}
       (App (App (App (Val (p @!! go.GoType.PointerType pp.ty @!! go!"printValue"))
@@ -131,8 +131,8 @@ theorem fmt.pp.wp_printValue_str_q [HasExt reflectExt] (p q : Loc) (dq : DFrac) 
   wp_auto
   wp_apply reflect.Value.wp_IsValid
   wp_apply reflect.Value.wp_CanInterface _ hk0
-  wp_apply reflect.Value.wp_Interface_str _ q dq s rfl rfl hk31 hf608 hf128 $$ [$Hq] as Hq
-  wp_apply fmt.pp.wp_handleMethods_str_q p s bs wid prec $$
+  wp_apply reflect.Value.Interface.wp_proofStr _ q dq s rfl rfl hk31 hf608 hf128 $$ [$Hq] as Hq
+  wp_apply fmt.pp.handleMethods.wp_proofStrQ p s bs wid prec $$
     [Hbuf Hfmt Hib Harg Hval Hreo Hgood Hpan Herr Hwrap Hwe] as Hp
   · unfold isPrinterA; iframe
   iunfold isPrinterA at Hp
@@ -154,7 +154,7 @@ theorem fmt.pp.wp_printValue_str_q [HasExt reflectExt] (p q : Loc) (dq : DFrac) 
 open fmt in
 set_option maxHeartbeats 4000000 in
 /-- `printValue(v, 'q', 0)` of the `[]string` `v` held in the variable `q` (`ValueOf`). -/
-theorem fmt.pp.wp_printValue_strs_q [HasExt reflectExt] (p q : Loc) (dq : DFrac) (sl : GoSlice) (ss : List GoString)
+theorem fmt.pp.printValue.wp_proofStrsQ [HasExt reflectExt] (p q : Loc) (dq : DFrac) (sl : GoSlice) (ss : List GoString)
     (bs : GoString) (wid prec : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ isPrinter (GF := GF) p bs noFlags wid prec ∗ q ↦ sl ∗ sl ↦*{dq} ss }}
       (App (App (App (Val (p @!! go.GoType.PointerType pp.ty @!! go!"printValue"))
@@ -217,7 +217,7 @@ theorem fmt.pp.wp_printValue_strs_q [HasExt reflectExt] (p q : Loc) (dq : DFrac)
     wp_apply (reflect.Value.wp_Index (V := GoString) (S := go.SliceType go.string) (E := go.string) (uE := go.string)
       24 _ q _ sl i fmt.kindOf_string rfl rfl hk31 hk96 hi0 hilt) $$ [$Hq] as Hq
     icases ownSlice_elem_acc (sint.Z i) s sl dq ss hi0 hlk $$ Hsl with ⟨He, Hclose⟩
-    wp_apply (fmt.pp.wp_printValue_str_q p _ dq s (bs ++ o') x wid prec (W64 0 + W64 1) (by decide)) $$
+    wp_apply (fmt.pp.printValue.wp_proofStrQ p _ dq s (bs ++ o') x wid prec (W64 0 + W64 1) (by decide)) $$
       [Hbuf Hfmt Hib Harg Hval Hreo Hgood Hpan Herr Hwrap Hwe $He] as ⟨%x', %o2, Hp, He⟩
     · unfold isPrinterA; iframe
     ihave Hsl := Hclose $$ He
@@ -268,7 +268,7 @@ theorem fmt.pp.printsArg_strs_q [HasExt reflectExt] (dq : DFrac) (sl : GoSlice) 
     reflect.directIfaceN_of_kind (t := go.SliceType go.string) (u := go.SliceType go.string) 0 hks (by omega) (by omega)
   wp_apply (reflect.wp_ValueOf.2.1 (V := GoSlice) (t := go.SliceType go.string) (u := go.SliceType go.string)
     23 1 sl hks hdi rfl) as %q Hq
-  wp_apply (fmt.pp.wp_printValue_strs_q p q dq sl ss bs (W64 0) (W64 0)) $$ [Hp $Hq $Hsl] as ⟨%o, Hp, Hsl⟩
+  wp_apply (fmt.pp.printValue.wp_proofStrsQ p q dq sl ss bs (W64 0) (W64 0)) $$ [Hp $Hq $Hsl] as ⟨%o, Hp, Hsl⟩
   · unfold isPrinter; iexists _; iexact Hp
   iapply HΦ
   iexists o

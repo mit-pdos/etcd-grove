@@ -18,6 +18,9 @@ Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.wp_clientProg_bad  # th
 Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.wp_orchProg_bad  # the program is started with arguments its deployment never gives: its wp from False, the body only named
 Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.wp_serverProg_bad  # the program is started with arguments its deployment never gives: its wp from False, the body only named
 
+Perennial.EtcdGrove.v3rpc.isLogUnaryIc_persistent  # a fact of a value: the predicate names the interceptor closure built from the body, the instance steps into nothing
+Perennial.EtcdGrove.v3rpc.isUnaryIc_persistent  # a fact of a value: the predicate names the interceptor closure built from the body, the instance steps into nothing
+
 Perennial.gryff.newArg_GetLeader  # one theorem for an RPC method's four generated constructors
 Perennial.gryff.newArg_GetReplicaList  # one theorem for an RPC method's four generated constructors
 

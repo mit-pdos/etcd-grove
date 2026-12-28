@@ -1,7 +1,7 @@
 /-
 **`Sprintf(text + "%" + verb, x)`, one argument under one directive, from what printing the argument needs**: Perennial's
 `fmt.Sprintf.spec` fixes the arguments it covers (`fmt.isArg`), and its `doPrintf` proof takes `printArg`'s spec at
-those arguments only. `fmt.wp_Sprintf_one` takes instead the triple of the one call `p.printArg(x, verb)` the format
+those arguments only. `fmt.Sprintf.wp_proofOne` takes instead the triple of the one call `p.printArg(x, verb)` the format
 makes (`fmt.pp.printsArg`), with whatever resource `R` it reads, so that an argument `isArg` does not have (a `[]string`)
 needs only that call proved. It says nothing of the text: the result is some string. The proof is that of
 `fmt.pp.doPrintf` (Perennial) at this format. Lean-first (real start-up, 2026-12-24; no Rocq counterpart).
@@ -35,7 +35,7 @@ def fmt.pp.printsArg (x : GoInterface) (verb : w8) (R : IProp GF) : Prop :=
 
 open fmt in
 set_option maxHeartbeats 4000000 in
-theorem fmt.pp.wp_doPrintf_one {x : GoInterface} {verb : w8} {R : IProp GF} (h : fmt.pp.printsArg x verb R)
+theorem fmt.pp.doPrintf.wp_proofOne {x : GoInterface} {verb : w8} {R : IProp GF} (h : fmt.pp.printsArg x verb R)
     (hverb : DirVerb verb) (p : Loc) (bs text format : GoString) (args_sl : GoSlice) (dq : DFrac) (htext : W8 37 ∉ text)
     (hformat : text ++ [W8 37, verb] = format) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ isPrinterAny p bs ∗ args_sl ↦*{dq} [x] ∗ R }}
@@ -204,7 +204,7 @@ theorem fmt.pp.wp_doPrintf_one {x : GoInterface} {verb : w8} {R : IProp GF} (h :
 
 open fmt in
 /-- **`fmt.Sprintf(text + "%" + verb, x)`** returns some string, and gives back what printing `x` reads. -/
-theorem fmt.wp_Sprintf_one {x : GoInterface} {verb : w8} {R : IProp GF} (h : fmt.pp.printsArg x verb R)
+theorem fmt.Sprintf.wp_proofOne {x : GoInterface} {verb : w8} {R : IProp GF} (h : fmt.pp.printsArg x verb R)
     (hverb : DirVerb verb) (text : GoString) (args_sl : GoSlice) (dq : DFrac) (htext : W8 37 ∉ text) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ args_sl ↦*{dq} [x] ∗ R }}
       (App (App (Val (@! fmt.Sprintf)) (Val #(text ++ [W8 37, verb]))) (Val #args_sl))
@@ -212,7 +212,7 @@ theorem fmt.wp_Sprintf_one {x : GoInterface} {verb : w8} {R : IProp GF} (h : fmt
   wp_start as ⟨Hsl, HR⟩
   wp_auto
   wp_apply fmt.wp_newPrinter as %p Hp
-  wp_apply fmt.pp.wp_doPrintf_one h hverb p [] text _ args_sl dq htext rfl $$ [Hp Hsl HR] as ⟨%out, Hp, Hsl, HR⟩
+  wp_apply fmt.pp.doPrintf.wp_proofOne h hverb p [] text _ args_sl dq htext rfl $$ [Hp Hsl HR] as ⟨%out, Hp, Hsl, HR⟩
   · iframe
   unfold fmt.isPrinterAny fmt.isPrinter fmt.isPrinterA fmt.bufferOwn
   icases Hp with ⟨%hnn, %F, %wid, %prec, %x', ⟨%sl, Hb, Hbs, Hcap⟩, Hrest⟩
