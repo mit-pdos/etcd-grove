@@ -1563,7 +1563,7 @@ theorem NewServer.wp_proofLent
     with ⟨Hsdo, HdfT⟩
   imod (snap.defragTmpOwn_access (config.snapDirOf cfg.DataDir') ⊤) $$ HdfT with #Hacc
   imod (snapDir_init (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt) ⊤) $$ Hsdo Hsfree Hsdir
-    with ⟨Hsdk, #Hsdir⟩
+    with ⟨Hsdk, #Hsdir, -⟩
   ihave Hsdk := snapDirKeepR_of_keep (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt) $$ [$Hsdk $Hacc]
   ihave #Hnro := srv_netRaftOk h90 h91 h92 h93 γn γd s id $$ [$Hpkg $Hprocok]
   generalize htr : «$r0_ptr» = t

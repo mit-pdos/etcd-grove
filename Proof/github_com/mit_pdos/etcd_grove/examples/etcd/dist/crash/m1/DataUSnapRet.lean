@@ -125,7 +125,11 @@ theorem snapDir_carveDb [FsNoErrAll] (R : Roots) (dd : GoString) (J : Ino) (q qc
     ipureintro
     intro i
     exact (hF i).2 (bootSnap.mem_allW64 i)
-  iexists J, h', config.snapDirOf dd, R, q', qc', n
+  iexists J, h'
+  isplitl
+  rotate_left
+  · ipureintro; intro i; rw [hc']; simp
+  iexists config.snapDirOf dd, R, q', qc', n
   iframe Hinv Hsh Hp' Hc' Hn' Hlb
   ipureintro
   refine ⟨rfl, (fun b hb ht K hK J' h => by rw [hnd b hb ht K hK] at h; cases h), fun b hb K hK hne => ?_⟩

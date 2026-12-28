@@ -611,8 +611,8 @@ covers all names, an open carved directory needs the member's reader. -/
 def keepInput (L : GooseLocalGS GF) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
     (Rm : w64 → IProp GF) : IProp GF :=
   letI : HeapGS .hasLC GF := ⟨G, L⟩
-  iprop(∃ (γk : GName) (P : IProp GF),
-    inv snapDirN iprop(P ∗ (snapDirBody sd γd img Rm ∨ crashed (hC := L.goose_crashGS) ∗ token γk)) ∗ token γk ∗
+  iprop(∃ (γk γh : GName) (P : IProp GF),
+    inv (snapDirNh γh) iprop(P ∗ (snapDirBody sd γd img Rm ∨ crashed (hC := L.goose_crashGS) ∗ token γk)) ∗ token γk ∗
     (P -∗ ∃ (J : Ino) (h : NamesH) (xs : List GoString),
       onFs (dirFields L xs sd J h) ∗ (onFs (dirFields L xs sd J h) -∗ P) ∗
       (⌜xs = snap.snapDirNames⌝ ∨ ⌜xs = snap.snapDirNames ++ defragTmpList⌝ ∗ tmpAccess L sd)))
@@ -623,20 +623,22 @@ marker. In particular a crash during prefix cleanup needs no ticket. -/
 theorem keepInput_split (L : GooseLocalGS GF) (sd : GoString) (γd γk γl γh : GName)
     (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) :
     letI : HeapGS .hasLC GF := ⟨G, L⟩
-    inv snapDirN iprop((∃ (J : Ino) (h : NamesH),
-      (snap.snapDirOwnAt (snap.snapDBPath sd) J h ∗ ghostVar γh (1 : Qp).half (J, h)) ∨
-      (onFs (dirFields L (snap.snapDirNames ++ defragTmpList) sd J h) ∗ snapDirOpen γl)) ∗
+    inv (snapDirNh γh) iprop((∃ (J : Ino) (h : NamesH),
+      (snap.snapDirOwnAt (snap.snapDBPath sd) J h ∗ ghostVar γh (1 : Qp).half (some (J, h) : SnapPinSt)) ∨
+      (onFs (dirFields L (snap.snapDirNames ++ defragTmpList) sd J h) ∗ snapDirOpen γl ∗
+        ghostVar γh (1 : Qp).half (none : SnapPinSt) ∗ snapTouchOwn h)) ∗
       (snapDirBody sd γd img Rm ∨ crashed (hC := L.goose_crashGS) ∗ token γk)) ∗
       token γk ∗ (snapDirOpen γl -∗ tmpAccess L sd) ⊢ keepInput L sd γd img Rm := by
   letI : HeapGS .hasLC GF := ⟨G, L⟩
   unfold keepInput
   iintro ⟨#Hi, Htok, Haccess⟩
-  iexists γk, iprop(∃ (J : Ino) (h : NamesH),
-    (snap.snapDirOwnAt (snap.snapDBPath sd) J h ∗ ghostVar γh (1 : Qp).half (J, h)) ∨
-    (onFs (dirFields L (snap.snapDirNames ++ defragTmpList) sd J h) ∗ snapDirOpen γl))
+  iexists γk, γh, iprop(∃ (J : Ino) (h : NamesH),
+    (snap.snapDirOwnAt (snap.snapDBPath sd) J h ∗ ghostVar γh (1 : Qp).half (some (J, h) : SnapPinSt)) ∨
+    (onFs (dirFields L (snap.snapDirNames ++ defragTmpList) sd J h) ∗ snapDirOpen γl ∗
+        ghostVar γh (1 : Qp).half (none : SnapPinSt) ∗ snapTouchOwn h))
   iframe Hi Htok
   iintro ⟨%J, %h, Ha⟩
-  icases Ha with (⟨Hd, Hm⟩ | ⟨Hd, #Ho⟩)
+  icases Ha with (⟨Hd, Hm⟩ | ⟨Hd, #Ho, Hm⟩)
   · iexists J, h, snap.snapDirNames
     isplitl [Hd]; · iExactEq Hd; rfl
     isplitl [Hm]
@@ -644,8 +646,8 @@ theorem keepInput_split (L : GooseLocalGS GF) (sd : GoString) (γd γk γl γh :
     ileft; ipureintro; rfl
   iexists J, h, snap.snapDirNames ++ defragTmpList
   iframe Hd
-  isplitr
-  · iintro Hd; iexists J, h; iright; iframe Hd Ho
+  isplitl [Hm]
+  · iintro Hd; iexists J, h; iright; iframe Hd Ho Hm
   iright
   isplitr; · ipureintro; rfl
   iapply Haccess $$ Ho
@@ -662,10 +664,11 @@ theorem keepInput_keepR (L : GooseLocalGS GF) (sd : GoString) (γd : GName) (img
   iintro ⟨%γk, %γl, %γh, #Hi, Htok, #Hacc⟩
   iapply keepInput_split L sd γd γk γl γh img Rm
   isplitr
-  · iapply (show (inv snapDirN (snapDirInvK (hG := ⟨G, L⟩) sd γd γk γl γh img Rm) : IProp GF) ⊢
-        inv snapDirN iprop((∃ (J : Ino) (h : NamesH),
-          (snap.snapDirOwnAt (snap.snapDBPath sd) J h ∗ ghostVar γh (1 : Qp).half (J, h)) ∨
-          (onFs (dirFields L (snap.snapDirNames ++ defragTmpList) sd J h) ∗ snapDirOpen γl)) ∗
+  · iapply (show (inv (snapDirNh γh) (snapDirInvK (hG := ⟨G, L⟩) sd γd γk γl γh img Rm) : IProp GF) ⊢
+        inv (snapDirNh γh) iprop((∃ (J : Ino) (h : NamesH),
+          (snap.snapDirOwnAt (snap.snapDBPath sd) J h ∗ ghostVar γh (1 : Qp).half (some (J, h) : SnapPinSt)) ∨
+          (onFs (dirFields L (snap.snapDirNames ++ defragTmpList) sd J h) ∗ snapDirOpen γl ∗
+        ghostVar γh (1 : Qp).half (none : SnapPinSt) ∗ snapTouchOwn h)) ∗
           (snapDirBody sd γd img Rm ∨ crashed (hC := L.goose_crashGS) ∗ token γk)) from .rfl)
     iexact Hi
   iframe Htok
@@ -777,8 +780,8 @@ theorem keep_crash_read (ne : FsNoErrAll) (Q : OsState → OsState → Prop) (L 
       osPathS (L := L) R sd DFrac.discard J ∗ ⌜namesSafeAt V J (.except snap.snapDirNames)⌝ := by
   have hfs := theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := ne)
   unfold keepInput
-  iintro Hlc ⟨%γk, %P, #Hi, Htok, Hread⟩ #Hcrd HK #Hsh Hcr
-  iinv Hi with Ha Hclose
+  iintro Hlc ⟨%γk, %γh, %P, #Hi, Htok, Hread⟩ #Hcrd HK #Hsh Hcr
+  imod snapDirInv_acc (hG := ⟨G, L⟩) γh (E := ⊤) CoPset.subseteq_top $$ Hi with ⟨Ha, Hclose⟩
   imod lc_fupd_elim_later $$ Hlc Ha with Ha
   icases Ha with ⟨Ha, Hb⟩
   icases Hb with (Hb | ⟨-, Ht⟩)
@@ -960,9 +963,9 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
     iapply Himg $$ Hi
   -- the new invariant and its crash token; (F1 option 2) pinned at the fresh claim's history, the prefix's token
   imod token_alloc (GF := GF) with ⟨%γk', Htok'⟩
-  imod ghostVar_alloc (GF := GF) ((J, namesOf V' J (.except snap.snapDirNames)) : Ino × NamesH) with ⟨%γh', Hh'⟩
+  imod ghostVar_alloc (GF := GF) (some (J, namesOf V' J (.except snap.snapDirNames)) : SnapPinSt) with ⟨%γh', Hh'⟩
   icases (ghostVar_split_half γh' 1 _).1 $$ Hh' with ⟨Hh1, Hh2⟩
-  imod (inv_alloc snapDirN ⊤ (snapDirInvK (hG := ⟨G, atC L'⟩) sd γd γk' γl' γh' img' Rm')) $$ [Hown Hh1 Ha HM' HF']
+  imod (inv_alloc (snapDirNh γh') ⊤ (snapDirInvK (hG := ⟨G, atC L'⟩) sd γd γk' γl' γh' img' Rm')) $$ [Hown Hh1 Ha HM' HF']
     with #Hinv'
   · inext
     iunfold snapDirInvK

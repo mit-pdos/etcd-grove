@@ -75,7 +75,11 @@ private theorem dataSnapLent_rebuild (R : Roots) (dd : GoString) (jm js : Ino) (
     iframe HF
     ipureintro
     exact hF
-  iexists js, h', config.snapDirOf dd, R, q', qc', n
+  iexists js, h'
+  isplitl
+  rotate_left
+  · ipureintro; intro i; rw [hcur']; simp
+  iexists config.snapDirOf dd, R, q', qc', n
   iframe Hinv Hsh Hp' Hc' Hrest Hlb
   ipureintro
   refine ⟨rfl, (fun b hb ht K hK J' h => by rw [hnd' b hb ht K hK] at h; cases h), fun b hb K hK hne => ?_⟩

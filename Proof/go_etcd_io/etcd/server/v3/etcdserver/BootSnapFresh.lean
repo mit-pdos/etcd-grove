@@ -146,7 +146,11 @@ theorem bootstrapSnapshot.spec_fresh (hS : bootstrapSnapshot.specLent (GF := GF)
     ipureintro
     exact hF
   isplitl [Hp' Hc' Hrest]
-  · iexists J, h', config.snapDirOf cfg.DataDir', R, q', qc', n
+  · iexists J, h'
+    isplitl
+    rotate_left
+    · ipureintro; intro i; rw [hcur']; simp
+    iexists config.snapDirOf cfg.DataDir', R, q', qc', n
     iframe Hinv Hsh Hp' Hc' Hrest Hcm
     ipureintro
     refine ⟨rfl, (fun b hb ht K hK J' h => by rw [hnd' b hb ht K hK] at h; cases h), fun b hb K hK hne => ?_⟩
