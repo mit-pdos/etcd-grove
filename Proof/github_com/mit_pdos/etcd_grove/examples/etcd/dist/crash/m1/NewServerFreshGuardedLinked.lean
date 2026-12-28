@@ -2121,7 +2121,7 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
     simp only
     rw [Hid]
     iframe Hnro Hss Hsdir HpU Hnet Hlsi Hlsf HrPool Hzlg HssI
-    ipureintro; refine ⟨Hssnn, Hlsnn, ?_, Hdid, HLnd, Hturls, Hbco.2.2.2.2.2.1⟩ <;> first | rfl | trivial
+    ipureintro; refine ⟨Hssnn, Hlsnn, ?_, ?_, Hdid, HLnd, Hturls, Hbco.2.2.2.2.2.1⟩ <;> first | rfl | trivial
   icases Htres with (#HterrE | ⟨%Hterr, %c, %Hc, Htlive, Htoks, #HtrNet, #Htrr, -⟩)
   · -- the transport could not start: the error returned, the store and `b` closed
     ihave %Hterr := hA.ne terr $$ HterrE
@@ -2597,7 +2597,7 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
         from rfl]
       -- (R2b-3d stage 5c) its `Stop` at the server's stop right (`srvTrStop`), the apply thread's
       -- live transport (until then `False`, `Htrall`'s)
-      iapply (netTransport_srvTrStop hPeerStop hRemoteStop γn id γk (s, t, c.lid, c.γd, c.γs, c.γr) s t
+      iapply (netTransport_srvTrStop hPeerStop hRemoteStop γn id γk (s, t, c.lid, c.γd, c.γs, c.γr, c.γv) s t
         rfl rfl)
       iframe Hrhpkg Hkx Htrf Htrall
     iapply isRNTransport_of_net γn id $$ [] Htrall'

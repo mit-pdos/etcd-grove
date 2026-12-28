@@ -1160,7 +1160,191 @@ noncomputable def checkStreamSupport.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Pair (Var "nv") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: transport.go:134:21 -/
+/-- begin registers the receive that answers on w. It returns false after stop.
+
+    go: transport.go:149:28 -/
+noncomputable def snapshotReceives.begin.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "w"
+  (Let "end" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val #())))
+  (Let "$res0" (Var "end")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "$res1" (Var "ok")
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType snapshotReceives.ty)))) (Var "s"))
+  (Let "w" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.http.ResponseWriter.ty))) (Var "w"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.ResponseWriter.ty))) (Var "w"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.net.http.NewResponseController []))) (Val #())) (Var "$a0")))
+  (Let "rc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.StructType [])))) (LiteralValue []))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.WaitGroup.ty) go!"Done"))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"wg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (Var "s")))) (Val #())))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (Var "s")))) (Val #()))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty) (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"running"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (Var "s"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty)))) (Var "rc"))
+  (App (App (App (Val (GoInstruction (FuncResolve go.delete [(go.GoType.MapType (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty) (go.GoType.StructType []))]))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (Var "s")))) (Val #())))))
+  (Val #())))
+  (Let "$r1" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(W64 1))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.WaitGroup.ty) go!"Add"))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"wg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (Var "s")))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty) (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"running"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (Var "s"))))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty)))) (Var "rc"))) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty)))) (Pair (Var "rc") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.MapType (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty) (go.GoType.StructType []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.MapType (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty) (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"running"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (Var "s")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.MapType (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty) (go.GoType.StructType []))))) (Val UntypedNil)))))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty) (go.GoType.StructType []))]))) (Val #())) (Val #()))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty) (go.GoType.StructType []))))) (Pair (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"running"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (Var "s"))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"stopped"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (Var "s"))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val UntypedNil))
+  (Let "$r1" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (Var "s"))))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (Var "s")))) (Val #()))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))))
+
+/-- go: transport.go:177:23 -/
+noncomputable def receiveBody.Read.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Lam "p"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType receiveBody.ty)))) (Var "b"))
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "p"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"stopped"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (App (Val (GoInstruction (StructFieldRef receiveBody.ty go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType receiveBody.ty)))) (Var "b"))))))
+  (Let "stopped" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "p"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.Reader.ty go!"Read"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (StructFieldRef receiveBody.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType receiveBody.ty)))) (Var "b"))))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "stopped"))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr errReceivesStopped))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (App (Val (GoInstruction (StructFieldRef receiveBody.ty go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType receiveBody.ty)))) (Var "b")))))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "stopped") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (App (Val (GoInstruction (StructFieldRef receiveBody.ty go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType receiveBody.ty)))) (Var "b")))))) (Val #())))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- stop refuses new receives, fails the running ones' reads from their senders,
+    and waits for them to return.
+
+    go: transport.go:189:28 -/
+noncomputable def snapshotReceives.stop.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "lg"
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType snapshotReceives.ty)))) (Var "s"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.WaitGroup.ty) go!"Wait"))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"wg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (Var "s")))) (Val #())))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (Var "s")))) (Val #()))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty) (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"running"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (Var "s"))))
+  (Let "rc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty)))) (Val #())))
+  (App (App (Val (map.forRange (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty) (go.GoType.StructType []))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty) go!"SetReadDeadline"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty)))) (Var "rc"))) (Var "$a0")))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Val UntypedNil))))) (Val #false)))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"failed to interrupt a snapshot receive"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Error []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Warn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty)))) (Pair (Var "rc") (Var "$key")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"stopped"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (Var "s"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef snapshotReceives.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (Var "s")))) (Val #())))))))
+  (Val #()))))
+
+/-- go: transport.go:204:21 -/
 noncomputable def Transport.Start.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1250,7 +1434,7 @@ noncomputable def Transport.Start.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.http.RoundTripper.ty))) (Pair (Var "$l0") (Var "$r0"))))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: transport.go:158:21 -/
+/-- go: transport.go:228:21 -/
 noncomputable def Transport.Handler.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1317,7 +1501,7 @@ noncomputable def Transport.Handler.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.http.Handler.ty))) (Pair (Var "pipelineHandler") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Handler.ty))) (Var "$res0"))))))
 
-/-- go: transport.go:170:21 -/
+/-- go: transport.go:240:21 -/
 noncomputable def Transport.Get.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -1344,7 +1528,7 @@ noncomputable def Transport.Get.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad Peer.ty))) (Var "$res0"))))))
 
-/-- go: transport.go:176:21 -/
+/-- go: transport.go:246:21 -/
 noncomputable def Transport.Send.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "msgs"
@@ -1446,13 +1630,14 @@ noncomputable def Transport.Send.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Pair (Var "m") (Var "$value")))))))))))))
   (Val #()))))
 
-/-- go: transport.go:212:21 -/
+/-- go: transport.go:282:21 -/
 noncomputable def Transport.Stop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
   (Seq (App (Val wrapDefer)
   (Lam "$defer"
   (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Transport.ty)))) (Var "t"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1541,12 +1726,15 @@ noncomputable def Transport.Stop.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #())))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #()))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType snapshotReceives.ty) go!"stop"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"snapReceives"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Var "$a0"))))))))
   (Val #()))))
 
 /-- CutPeer drops messages to the specified peer.
 
-    go: transport.go:234:21 -/
+    go: transport.go:307:21 -/
 noncomputable def Transport.CutPeer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -1600,7 +1788,7 @@ noncomputable def Transport.CutPeer.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- MendPeer recovers the message dropping behavior of the given peer.
 
-    go: transport.go:249:21 -/
+    go: transport.go:322:21 -/
 noncomputable def Transport.MendPeer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -1652,7 +1840,7 @@ noncomputable def Transport.MendPeer.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #())))))))
   (Val #()))))
 
-/-- go: transport.go:263:21 -/
+/-- go: transport.go:336:21 -/
 noncomputable def Transport.AddRemote.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -1769,7 +1957,7 @@ noncomputable def Transport.AddRemote.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #())))))))))
   (Val #())))))
 
-/-- go: transport.go:296:21 -/
+/-- go: transport.go:369:21 -/
 noncomputable def Transport.AddPeer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -1894,7 +2082,7 @@ noncomputable def Transport.AddPeer.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #())))))))))
   (Val #())))))
 
-/-- go: transport.go:327:21 -/
+/-- go: transport.go:400:21 -/
 noncomputable def Transport.RemovePeer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -1917,7 +2105,7 @@ noncomputable def Transport.RemovePeer.impl [GooseExts] [GoGlobalContext] : val 
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #()))))))))
   (Val #()))))
 
-/-- go: transport.go:333:21 -/
+/-- go: transport.go:406:21 -/
 noncomputable def Transport.RemoveAllPeers.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1949,7 +2137,7 @@ noncomputable def Transport.RemoveAllPeers.impl [GooseExts] [GoGlobalContext] : 
 
 /-- the caller of this function must have the peers mutex.
 
-    go: transport.go:342:21 -/
+    go: transport.go:415:21 -/
 noncomputable def Transport.removePeer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -2019,7 +2207,7 @@ noncomputable def Transport.removePeer.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore Peer.ty))) (Pair (Var "peer") (Var "$r0")))))))))))))))
   (Val #()))))
 
-/-- go: transport.go:370:21 -/
+/-- go: transport.go:443:21 -/
 noncomputable def Transport.UpdatePeer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -2135,7 +2323,7 @@ noncomputable def Transport.UpdatePeer.impl [GooseExts] [GoGlobalContext] : val 
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #())))))))))
   (Val #())))))
 
-/-- go: transport.go:400:21 -/
+/-- go: transport.go:473:21 -/
 noncomputable def Transport.ActiveSince.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -2185,7 +2373,7 @@ noncomputable def Transport.ActiveSince.impl [GooseExts] [GoGlobalContext] : val
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "$res0"))))))
 
-/-- go: transport.go:409:21 -/
+/-- go: transport.go:482:21 -/
 noncomputable def Transport.SendSnapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "m"
@@ -2223,7 +2411,7 @@ noncomputable def Transport.SendSnapshot.impl [GooseExts] [GoGlobalContext] : va
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #()))))))))
   (Val #()))))
 
-/-- go: transport.go:426:21 -/
+/-- go: transport.go:499:21 -/
 noncomputable def Transport.Pause.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -2255,7 +2443,7 @@ noncomputable def Transport.Pause.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #())))))))
   (Val #()))))
 
-/-- go: transport.go:434:21 -/
+/-- go: transport.go:507:21 -/
 noncomputable def Transport.Resume.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -2291,7 +2479,7 @@ noncomputable def Transport.Resume.impl [GooseExts] [GoGlobalContext] : val :=
     peer connection has been established. Use this to wait until the
     first peer connection becomes active.
 
-    go: transport.go:445:21 -/
+    go: transport.go:518:21 -/
 noncomputable def Transport.ActivePeers.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon

@@ -107,7 +107,7 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
     · iPkgInit
     ihave Hri : (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hrp
-    icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HC1, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HC2⟩
+    icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HC1, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HC2, -⟩
     unfold embed.raftTimeouts
     iframe HC1 HC2
   unfold etcdmain.dirTypesInit

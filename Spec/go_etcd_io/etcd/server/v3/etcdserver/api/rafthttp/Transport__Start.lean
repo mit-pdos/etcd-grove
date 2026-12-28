@@ -25,7 +25,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **`t.Start()`** on a transport `t` the caller owns whole (`NewServer`'s literal, its mutex
-fresh), its logger a zap logger (`zapLoggerOk`, premise fixes 6) and its stats set, for member `tv.ID` of the network `γn` (one with peer URLs),
+and its snapshot receives' tracker fresh), its logger a zap logger (`zapLoggerOk`, premise fixes 6) and its stats set, for member `tv.ID` of the network `γn` (one with peer URLs),
 its URLs read-only, its `TLSInfo` with no certificate (`transport.tlsEmpty`, the round trippers'
 premise, 2026-11-25), its `Raft` the member's (`netRaftOk`: the calls the transport makes into it,
 each borrowing an `R`), its snapshotter and the snapshot directory, the network's HTTP side ready
@@ -52,7 +52,8 @@ abbrev rafthttp.Transport.Start.spec : Prop :=
       t ↦ tv ∗
       zapLoggerOk tv.Logger' ∗
       ⌜tv.ServerStats' ≠ null ∧ tv.LeaderStats' ≠ null ∧
-        tv.mu' = zero_val _root_.Perennial.sync.RWMutex ∧ γn.dir tv.ID' ≠ [] ∧ L.Nodup ∧
+        tv.mu' = zero_val _root_.Perennial.sync.RWMutex ∧
+        tv.snapReceives' = zero_val rafthttp.snapshotReceives ∧ γn.dir tv.ID' ≠ [] ∧ L.Nodup ∧
         trURLsOk (netRh γn) tv.ID' uvs ∧ transport.tlsEmpty tv.TLSInfo'⌝ ∗
       tv.URLs' ↦*□ uvs ∗ □ netRaftOk γn tv.ID' γd R tv.Raft' ∗
       snap.isSnapshotter tv.Snapshotter' sd ∗
@@ -72,7 +73,7 @@ abbrev rafthttp.Transport.Start.spec : Prop :=
           (transportTok γn t c) ∗
         □ (∀ rs : trIds, trFrozen γn t c rs -∗
           netTransport γn c.lid (interface.mkOk (go.GoType.PointerType rafthttp.Transport.ty) #t)
-            (transportTok γn t c) (trFrozenTok c.γr rs)) }}
+            (transportTok γn t c) iprop(trFrozenTok c.γr rs ∗ recvStop c.γf)) }}
 
 /-- `spec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is `spec` (p2-su-err). -/
 abbrev rafthttp.Transport.Start.specErr (Er : GoInterface → IProp GF) : Prop :=
@@ -82,7 +83,8 @@ abbrev rafthttp.Transport.Start.specErr (Er : GoInterface → IProp GF) : Prop :
       t ↦ tv ∗
       zapLoggerOk tv.Logger' ∗
       ⌜tv.ServerStats' ≠ null ∧ tv.LeaderStats' ≠ null ∧
-        tv.mu' = zero_val _root_.Perennial.sync.RWMutex ∧ γn.dir tv.ID' ≠ [] ∧ L.Nodup ∧
+        tv.mu' = zero_val _root_.Perennial.sync.RWMutex ∧
+        tv.snapReceives' = zero_val rafthttp.snapshotReceives ∧ γn.dir tv.ID' ≠ [] ∧ L.Nodup ∧
         trURLsOk (netRh γn) tv.ID' uvs ∧ transport.tlsEmpty tv.TLSInfo'⌝ ∗
       tv.URLs' ↦*□ uvs ∗ □ netRaftOk γn tv.ID' γd R tv.Raft' ∗
       snap.isSnapshotter tv.Snapshotter' sd ∗
@@ -102,7 +104,7 @@ abbrev rafthttp.Transport.Start.specErr (Er : GoInterface → IProp GF) : Prop :
           (transportTok γn t c) ∗
         □ (∀ rs : trIds, trFrozen γn t c rs -∗
           netTransport γn c.lid (interface.mkOk (go.GoType.PointerType rafthttp.Transport.ty) #t)
-            (transportTok γn t c) (trFrozenTok c.γr rs)) }}
+            (transportTok γn t c) iprop(trFrozenTok c.γr rs ∗ recvStop c.γf)) }}
 
 end spec
 

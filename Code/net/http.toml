@@ -18,7 +18,10 @@
 translate = ["!*", "DefaultTransport", "defaultTransportDialContext", "Method*", "Status*",
   "Header.Set", "Header.Get", "NotFound", "HandlerFunc.ServeHTTP",
   "ErrUseLastResponse", "noBody.Close", "noBody.WriteTo", "MaxBytesReader", "maxBytesReader.Read", "maxBytesReader.Close",
-  "MaxBytesError.Error", "Serve"]
+  "MaxBytesError.Error", "Serve", "NewResponseController", "ResponseController.SetReadDeadline"]
+# (2026-12-28) `NewResponseController` and `ResponseController.SetReadDeadline` with their bodies (etcd's
+# `Transport.Stop` ends the running snapshot receives with it); what they call of the server's writer,
+# `(*response).SetReadDeadline` (`server.go:501`), is trusted below.
 # (etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396) `context`, `crypto/tls`, `io` and `mime/multipart`
 # imported, so that `Request`'s struct type is translated (its fields `ctx`, `TLS`, `Body`/`GetBody` and
 # `MultipartForm` name them; until then axiomatized, "needs import ...", its points-to a `sorry`): the witnesses of
@@ -81,7 +84,7 @@ translate_types = true
 trusted = ["init.0", "init.1", "Error", "NewRequest", "NewServeMux", "Server.Serve",
   "Transport.CloseIdleConnections", "ServeMux.Handle", "ServeMux.HandleFunc", "Request.Context",
   "Request.WithContext", "Client.Get", "Client.Do", "response.requestTooLarge", "Transport.RoundTrip",
-  "ServeMux.ServeHTTP", "response.Write", "response.WriteHeader", "response.Header", "response.Flush",
+  "ServeMux.ServeHTTP", "response.Write", "response.WriteHeader", "response.Header", "response.Flush", "response.SetReadDeadline",
   "body.Read", "body.Close", "expectContinueReader.Read", "expectContinueReader.Close", "noBody.Read",
   "bodyEOFSignal.Read", "bodyEOFSignal.Close", "gzipReader.Read", "gzipReader.Close", "cancelTimerBody.Read",
   "cancelTimerBody.Close"]

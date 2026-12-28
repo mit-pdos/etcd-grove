@@ -116,6 +116,8 @@ class snapshotHandler.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
   set_r : ∀ (x : snapshotHandler) (y : Raft), go.IsGoStepPureDetTagged under (StructFieldSet snapshotHandler.underlying go!"r") (PairV #x #y) (Val #(({ x with r' := y } : snapshotHandler)))
   get_snapshotter : ∀ (x : snapshotHandler), go.IsGoStepPureDetTagged under (StructFieldGet snapshotHandler.underlying go!"snapshotter") #x (Val #(x.snapshotter'))
   set_snapshotter : ∀ (x : snapshotHandler) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet snapshotHandler.underlying go!"snapshotter") (PairV #x #y) (Val #(({ x with snapshotter' := y } : snapshotHandler)))
+  get_receives : ∀ (x : snapshotHandler), go.IsGoStepPureDetTagged under (StructFieldGet snapshotHandler.underlying go!"receives") #x (Val #(x.receives'))
+  set_receives : ∀ (x : snapshotHandler) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet snapshotHandler.underlying go!"receives") (PairV #x #y) (Val #(({ x with receives' := y } : snapshotHandler)))
   get_localID : ∀ (x : snapshotHandler), go.IsGoStepPureDetTagged under (StructFieldGet snapshotHandler.underlying go!"localID") #x (Val #(x.localID'))
   set_localID : ∀ (x : snapshotHandler) (y : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID), go.IsGoStepPureDetTagged under (StructFieldSet snapshotHandler.underlying go!"localID") (PairV #x #y) (Val #(({ x with localID' := y } : snapshotHandler)))
   get_cid : ∀ (x : snapshotHandler), go.IsGoStepPureDetTagged under (StructFieldGet snapshotHandler.underlying go!"cid") #x (Val #(x.cid'))
@@ -134,6 +136,8 @@ attribute [instance] snapshotHandler.TypeAssumptions.type_repr
   snapshotHandler.TypeAssumptions.set_r
   snapshotHandler.TypeAssumptions.get_snapshotter
   snapshotHandler.TypeAssumptions.set_snapshotter
+  snapshotHandler.TypeAssumptions.get_receives
+  snapshotHandler.TypeAssumptions.set_receives
   snapshotHandler.TypeAssumptions.get_localID
   snapshotHandler.TypeAssumptions.set_localID
   snapshotHandler.TypeAssumptions.get_cid
@@ -912,6 +916,37 @@ attribute [instance] streamReader.TypeAssumptions.type_repr
   streamReader.TypeAssumptions.ptr_start_unfold
   streamReader.TypeAssumptions.ptr_stop_unfold
 
+class snapshotReceives.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying snapshotReceives.underlying snapshotReceives
+  underlying : go.UnderlyingDirectedEq snapshotReceives.ty snapshotReceives.underlying
+  get_mu : ∀ (x : snapshotReceives), go.IsGoStepPureDetTagged under (StructFieldGet snapshotReceives.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : snapshotReceives) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet snapshotReceives.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : snapshotReceives)))
+  get_wg : ∀ (x : snapshotReceives), go.IsGoStepPureDetTagged under (StructFieldGet snapshotReceives.underlying go!"wg") #x (Val #(x.wg'))
+  set_wg : ∀ (x : snapshotReceives) (y : _root_.Perennial.sync.WaitGroup), go.IsGoStepPureDetTagged under (StructFieldSet snapshotReceives.underlying go!"wg") (PairV #x #y) (Val #(({ x with wg' := y } : snapshotReceives)))
+  get_stopped : ∀ (x : snapshotReceives), go.IsGoStepPureDetTagged under (StructFieldGet snapshotReceives.underlying go!"stopped") #x (Val #(x.stopped'))
+  set_stopped : ∀ (x : snapshotReceives) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet snapshotReceives.underlying go!"stopped") (PairV #x #y) (Val #(({ x with stopped' := y } : snapshotReceives)))
+  get_running : ∀ (x : snapshotReceives), go.IsGoStepPureDetTagged under (StructFieldGet snapshotReceives.underlying go!"running") #x (Val #(x.running'))
+  set_running : ∀ (x : snapshotReceives) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet snapshotReceives.underlying go!"running") (PairV #x #y) (Val #(({ x with running' := y } : snapshotReceives)))
+  method_set : go.MethodSetIs snapshotReceives.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType snapshotReceives.ty) [(go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.begin", (some (go.signature.Signature [_root_.Perennial.net.http.ResponseWriter.ty] false [(go.GoType.FunctionType (go.signature.Signature [] false [])), go.bool]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.stop", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)] false [])))]
+  ptr_begin_unfold : MethodUnfold (go.GoType.PointerType snapshotReceives.ty) go!"begin" snapshotReceives.begin.impl
+  ptr_stop_unfold : MethodUnfold (go.GoType.PointerType snapshotReceives.ty) go!"stop" snapshotReceives.stop.impl
+
+attribute [instance] snapshotReceives.TypeAssumptions.type_repr
+  snapshotReceives.TypeAssumptions.underlying
+  snapshotReceives.TypeAssumptions.get_mu
+  snapshotReceives.TypeAssumptions.set_mu
+  snapshotReceives.TypeAssumptions.get_wg
+  snapshotReceives.TypeAssumptions.set_wg
+  snapshotReceives.TypeAssumptions.get_stopped
+  snapshotReceives.TypeAssumptions.set_stopped
+  snapshotReceives.TypeAssumptions.get_running
+  snapshotReceives.TypeAssumptions.set_running
+  snapshotReceives.TypeAssumptions.method_set
+  snapshotReceives.TypeAssumptions.ptr_method_set
+  snapshotReceives.TypeAssumptions.ptr_begin_unfold
+  snapshotReceives.TypeAssumptions.ptr_stop_unfold
+
 class Transport.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying Transport.underlying Transport
   underlying : go.UnderlyingDirectedEq Transport.ty Transport.underlying
@@ -953,6 +988,8 @@ class Transport.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   set_pipelineProber : ∀ (x : Transport) (y : _root_.Perennial.github_com.xiang90.probing.Prober), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"pipelineProber") (PairV #x #y) (Val #(({ x with pipelineProber' := y } : Transport)))
   get_streamProber : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"streamProber") #x (Val #(x.streamProber'))
   set_streamProber : ∀ (x : Transport) (y : _root_.Perennial.github_com.xiang90.probing.Prober), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"streamProber") (PairV #x #y) (Val #(({ x with streamProber' := y } : Transport)))
+  get_snapReceives : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"snapReceives") #x (Val #(x.snapReceives'))
+  set_snapReceives : ∀ (x : Transport) (y : snapshotReceives), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"snapReceives") (PairV #x #y) (Val #(({ x with snapReceives' := y } : Transport)))
   method_set : go.MethodSetIs Transport.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Transport.ty) [(go!"ActivePeers", (some (go.signature.Signature [] false [go.int]))), (go!"ActiveSince", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty] false [_root_.Perennial.time.Time.ty]))), (go!"AddPeer", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty, (go.GoType.SliceType go.string)] false []))), (go!"AddRemote", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty, (go.GoType.SliceType go.string)] false []))), (go!"CutPeer", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty] false []))), (go!"Get", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty] false [Peer.ty]))), (go!"Handler", (some (go.signature.Signature [] false [_root_.Perennial.net.http.Handler.ty]))), (go!"MendPeer", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty] false []))), (go!"Pause", (some (go.signature.Signature [] false []))), (go!"RemoveAllPeers", (some (go.signature.Signature [] false []))), (go!"RemovePeer", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty] false []))), (go!"Resume", (some (go.signature.Signature [] false []))), (go!"Send", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty))] false []))), (go!"SendSnapshot", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message.ty)] false []))), (go!"Start", (some (go.signature.Signature [] false [go.error]))), (go!"Stop", (some (go.signature.Signature [] false []))), (go!"UpdatePeer", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty, (go.GoType.SliceType go.string)] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.removePeer", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty] false [])))]
   ptr_ActivePeers_unfold : MethodUnfold (go.GoType.PointerType Transport.ty) go!"ActivePeers" Transport.ActivePeers.impl
@@ -1014,6 +1051,8 @@ attribute [instance] Transport.TypeAssumptions.type_repr
   Transport.TypeAssumptions.set_pipelineProber
   Transport.TypeAssumptions.get_streamProber
   Transport.TypeAssumptions.set_streamProber
+  Transport.TypeAssumptions.get_snapReceives
+  Transport.TypeAssumptions.set_snapReceives
   Transport.TypeAssumptions.method_set
   Transport.TypeAssumptions.ptr_method_set
   Transport.TypeAssumptions.ptr_ActivePeers_unfold
@@ -1034,6 +1073,27 @@ attribute [instance] Transport.TypeAssumptions.type_repr
   Transport.TypeAssumptions.ptr_Stop_unfold
   Transport.TypeAssumptions.ptr_UpdatePeer_unfold
   Transport.TypeAssumptions.ptr_removePeer_unfold
+
+class receiveBody.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying receiveBody.underlying receiveBody
+  underlying : go.UnderlyingDirectedEq receiveBody.ty receiveBody.underlying
+  get_r : ∀ (x : receiveBody), go.IsGoStepPureDetTagged under (StructFieldGet receiveBody.underlying go!"r") #x (Val #(x.r'))
+  set_r : ∀ (x : receiveBody) (y : _root_.Perennial.io.Reader), go.IsGoStepPureDetTagged under (StructFieldSet receiveBody.underlying go!"r") (PairV #x #y) (Val #(({ x with r' := y } : receiveBody)))
+  get_s : ∀ (x : receiveBody), go.IsGoStepPureDetTagged under (StructFieldGet receiveBody.underlying go!"s") #x (Val #(x.s'))
+  set_s : ∀ (x : receiveBody) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet receiveBody.underlying go!"s") (PairV #x #y) (Val #(({ x with s' := y } : receiveBody)))
+  method_set : go.MethodSetIs receiveBody.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType receiveBody.ty) [(go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType receiveBody.ty) go!"Read" receiveBody.Read.impl
+
+attribute [instance] receiveBody.TypeAssumptions.type_repr
+  receiveBody.TypeAssumptions.underlying
+  receiveBody.TypeAssumptions.get_r
+  receiveBody.TypeAssumptions.set_r
+  receiveBody.TypeAssumptions.get_s
+  receiveBody.TypeAssumptions.set_s
+  receiveBody.TypeAssumptions.method_set
+  receiveBody.TypeAssumptions.ptr_method_set
+  receiveBody.TypeAssumptions.ptr_Read_unfold
 
 class Pausable.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq Pausable.ty Pausable.underlying
@@ -1101,6 +1161,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Raft_instance : Raft.TypeAssumptions
   Transporter_instance : Transporter.TypeAssumptions
   Transport_instance : Transport.TypeAssumptions
+  snapshotReceives_instance : snapshotReceives.TypeAssumptions
+  receiveBody_instance : receiveBody.TypeAssumptions
   Pausable_instance : Pausable.TypeAssumptions
   urlPicker_instance : urlPicker.TypeAssumptions
   newPipelineHandler_unfold : FuncUnfold newPipelineHandler [] newPipelineHandler.impl
@@ -1194,6 +1256,8 @@ attribute [instance] Assumptions.encoder_instance
   Assumptions.Raft_instance
   Assumptions.Transporter_instance
   Assumptions.Transport_instance
+  Assumptions.snapshotReceives_instance
+  Assumptions.receiveBody_instance
   Assumptions.Pausable_instance
   Assumptions.urlPicker_instance
   Assumptions.newPipelineHandler_unfold

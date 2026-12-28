@@ -748,6 +748,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.pipeline__
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.pipeline__post
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.pipeline__start
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.pipeline__stop
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.receiveBody__Read
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.remote__Pause
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.remote__Resume
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.remote__send
@@ -756,6 +757,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.reportCrit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.serverVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.setPeerURLsHeader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotHandler__ServeHTTP
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives__begin
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives__stop
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotSender__post
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotSender__send
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotSender__stop
@@ -1098,6 +1101,7 @@ public import Net.Proof.models_lab.jsoncodec.Linked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TransportErrEtcd
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError__Error
 public import Proof.net.http.WithContextCancel
+public import Proof.net.http.ResponseController__SetReadDeadline
 public import Proof.bytes.BufferLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.QueryEntryLinked
 public import Proof.net.url.Results
@@ -3473,6 +3477,14 @@ theorem rafthttp.streamHandler.wp_ServeHTTP [ExtSemantics clockExt] [ClockSemOk]
     rafthttp.streamHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
   rafthttp.streamHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Header.Get.wp_proof http.Error_ok http.respWriteHeader_ok http.Flush_ok rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.streamType.wp_endpoint path.wp_Dir path.wp_Base types.wp_IDFromString types.ID.wp_String types.ID.wp_String _root_.Perennial.strings.wp_Split rafthttp.wp_newCloseNotifier rafthttp.closeNotifier.wp_Close rafthttp.closeNotifier.wp_closeNotify rafthttp.peer.wp_attachOutgoingConn zap.Logger.wp_Warn zap.Logger.wp_Debug zap.wp_String zap.wp_Error
 
+theorem rafthttp.snapshotReceives.wp_begin :
+    rafthttp.snapshotReceives.begin.spec (GF := GF) (hG := hG) :=
+  rafthttp.snapshotReceives.begin.wp_proof
+
+theorem rafthttp.receiveBody.wp_Read :
+    rafthttp.receiveBody.Read.spec (GF := GF) (hG := hG) :=
+  rafthttp.receiveBody.Read.wp_proof http.bodyStreamRead_ok
+
 theorem rafthttp.messageDecoder.wp_decodeLimit :
     rafthttp.messageDecoder.decodeLimit.spec (GF := GF) (hG := hG) :=
   rafthttp.messageDecoder.decodeLimit.wp_proof binary.wp_ReadUint64 proto.wp_UnmarshalPb pbMessageC_codecOk_linked
@@ -3483,7 +3495,7 @@ theorem snap.Snapshotter.wp_SaveDBFrom :
 
 theorem rafthttp.snapshotHandler.wp_ServeHTTP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
-  rafthttp.snapshotHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Error_ok http.respWriteHeader_ok http.bodyStreamRead_ok http.ReadFull_stream_ok rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.messageDecoder.wp_decodeLimit snap.Snapshotter.wp_SaveDBFrom proto.wp_SizeMessage fmt.wp_SprintfArgs errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_String zap.wp_Error zap.wp_Uint64 zap.wp_Int' zap.wp_Int64 types.ID.wp_String types.ID.wp_String prometheus.CounterVec.wp_WithLabelValues prometheus.GaugeVec.wp_WithLabelValues prometheus.HistogramVec.wp_WithLabelValues go_humanize.wp_Bytes raftpb.Message.wp_GetFrom raftpb.Message.wp_GetType raftpb.SnapshotMetadata.wp_GetIndex _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since _root_.Perennial.time.Duration.wp_String _root_.Perennial.time.Duration.wp_Seconds rafthttp_writerToResponse_asTarget
+  rafthttp.snapshotHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Error_ok http.respWriteHeader_ok rafthttp.snapshotReceives.wp_begin rafthttp.receiveBody.wp_Read rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.messageDecoder.wp_decodeLimit snap.Snapshotter.wp_SaveDBFrom proto.wp_SizeMessage fmt.wp_SprintfArgs errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_String zap.wp_Error zap.wp_Uint64 zap.wp_Int' zap.wp_Int64 types.ID.wp_String types.ID.wp_String prometheus.CounterVec.wp_WithLabelValues prometheus.GaugeVec.wp_WithLabelValues prometheus.HistogramVec.wp_WithLabelValues go_humanize.wp_Bytes raftpb.Message.wp_GetFrom raftpb.Message.wp_GetType raftpb.SnapshotMetadata.wp_GetIndex _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since _root_.Perennial.time.Duration.wp_String _root_.Perennial.time.Duration.wp_Seconds rafthttp_writerToResponse_asTarget
 
 theorem rafthttp.wp_addRemoteFromRequest :
     rafthttp.addRemoteFromRequest.spec (GF := GF) (hG := hG) :=
@@ -5301,13 +5313,17 @@ theorem rate.wp_Every :
     rate.Every.spec (GF := GF) (hG := hG) :=
   rate.Every.wp_proof _root_.Perennial.time.Duration.wp_Seconds
 
+theorem rafthttp.snapshotReceives.wp_stop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    rafthttp.snapshotReceives.stop.spec (GF := GF) (hG := hG) :=
+  rafthttp.snapshotReceives.stop.wp_proof _root_.Perennial.time.wp_Now http.ResponseController.SetReadDeadline.wp_proof zap.Logger.wp_Warn zap.wp_Error
+
 theorem rafthttp.remote.wp_stop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.remote.stop.spec (GF := GF) (hG := hG) :=
   rafthttp.remote.stop.wp_proof rafthttp.pipeline.wp_stop
 
 theorem rafthttp.Transport.wp_Start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.Transport.Start.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.Start.wp_proof rafthttp.wp_newStreamRoundTripper rafthttp.wp_NewRoundTripper probing.wp_NewProber rate.wp_Every rafthttp.Transport.wp_Send rafthttp.peer.wp_stop rafthttp.remote.wp_stop rafthttp.Transport.wp_SendSnapshot rafthttp.Transport.wp_ActiveSince rafthttp.Transport.wp_ActivePeers
+  rafthttp.Transport.Start.wp_proof rafthttp.wp_newStreamRoundTripper rafthttp.wp_NewRoundTripper probing.wp_NewProber rate.wp_Every rafthttp.snapshotReceives.wp_stop rafthttp.Transport.wp_Send rafthttp.peer.wp_stop rafthttp.remote.wp_stop rafthttp.Transport.wp_SendSnapshot rafthttp.Transport.wp_ActiveSince rafthttp.Transport.wp_ActivePeers
 
 theorem rafthttp.wp_reportCriticalError :
     rafthttp.reportCriticalError.spec (GF := GF) (hG := hG) :=

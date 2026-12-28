@@ -900,7 +900,9 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                               # `rpctypes.EtcdError.Error`'s proof (linked in the client's Links too)
                               "Proof.go_etcd_io.etcd.server.v3.etcdserver.TransportErrEtcd",
                               "Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError__Error",
-                              "Proof.net.http.WithContextCancel"]}
+                              "Proof.net.http.WithContextCancel",
+                              # (2026-12-28) `snapshotReceives.stop`'s callee
+                              "Proof.net.http.ResponseController__SetReadDeadline"]}
 # (R9, the `lean` merge, 2026-11-07) the examples' allocations take mvcc's `names_nonempty.law`
 # (`=mvcc.api.*`: the stand-in apply environment's store name)
 for _m in ["--cachekv", "--watchkv", "--linkvtxn", "--linkvtxn-main", "--k8setcd3", "--cluster3", "--authkv", "--authkv-main"]:

@@ -253,7 +253,7 @@ noncomputable def pipelineHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] :
   (Val #()))))))))
   (Val #())))))
 
-/-- go: http.go:182:6 -/
+/-- go: http.go:183:6 -/
 noncomputable def newSnapshotHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "r"
@@ -269,9 +269,10 @@ noncomputable def newSnapshotHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t"))
   (Let "$v2" (App (Val (GoInstruction (GoLoad Raft.ty))) (Var "r"))
   (Let "$v3" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ty)))) (Var "snapshotter"))
-  (Let "$v4" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"ID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t"))))
-  (Let "$v5" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (Var "cid"))
-  (App (Val (GoInstruction (CompositeLiteral snapshotHandler.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"lg")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"tr")) (ElementExpression (go.GoType.PointerType Transport.ty) (Var "$v1"))), (KeyedElement (some (KeyField go!"r")) (ElementExpression Raft.ty (Var "$v2"))), (KeyedElement (some (KeyField go!"snapshotter")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ty) (Var "$v3"))), (KeyedElement (some (KeyField go!"localID")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty (Var "$v4"))), (KeyedElement (some (KeyField go!"cid")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty (Var "$v5")))])))))))))
+  (Let "$v4" (App (Val (GoInstruction (StructFieldRef Transport.ty go!"snapReceives"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))
+  (Let "$v5" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"ID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t"))))
+  (Let "$v6" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (Var "cid"))
+  (App (Val (GoInstruction (CompositeLiteral snapshotHandler.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"lg")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"tr")) (ElementExpression (go.GoType.PointerType Transport.ty) (Var "$v1"))), (KeyedElement (some (KeyField go!"r")) (ElementExpression Raft.ty (Var "$v2"))), (KeyedElement (some (KeyField go!"snapshotter")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ty) (Var "$v3"))), (KeyedElement (some (KeyField go!"receives")) (ElementExpression (go.GoType.PointerType snapshotReceives.ty) (Var "$v4"))), (KeyedElement (some (KeyField go!"localID")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty (Var "$v5"))), (KeyedElement (some (KeyField go!"cid")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty (Var "$v6")))]))))))))))
   (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType snapshotHandler.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType snapshotHandler.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -295,13 +296,14 @@ noncomputable def newSnapshotHandler.impl [GooseExts] [GoGlobalContext] : val :=
 
     If request sender dies without closing underlying TCP connection,
     the handler will keep waiting for the request body until TCP keepalive
-    finds out that the connection is broken after several minutes.
+    finds out that the connection is broken after several minutes, or until the
+    transport stops, which ends the receive.
     This is acceptable because
     1. snapshot messages sent through other TCP connections could still be
     received and processed.
     2. this case should happen rarely, so no further optimization is done.
 
-    go: http.go:208:27 -/
+    go: http.go:211:27 -/
 noncomputable def snapshotHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "w"
@@ -317,9 +319,26 @@ noncomputable def snapshotHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] :
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.ResponseWriter.ty))) (Var "w"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType snapshotReceives.ty) go!"begin"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (App (Val (GoInstruction (StructFieldRef snapshotHandler.ty go!"receives"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotHandler.ty)))) (Var "h"))))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "end" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc messageDecoder.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Request.ty go!"Body"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "r"))))
-  (App (Val (GoInstruction (CompositeLiteral messageDecoder.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"r")) (ElementExpression _root_.Perennial.io.ReadCloser.ty (Var "$v0")))]))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc receiveBody.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Request.ty go!"Body"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "r"))))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotReceives.ty)))) (App (Val (GoInstruction (StructFieldRef snapshotHandler.ty go!"receives"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotHandler.ty)))) (Var "h"))))
+  (App (Val (GoInstruction (CompositeLiteral receiveBody.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"r")) (ElementExpression _root_.Perennial.io.ReadCloser.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"s")) (ElementExpression (go.GoType.PointerType snapshotReceives.ty) (Var "$v1")))])))))
+  (Let "body" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType receiveBody.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType receiveBody.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc messageDecoder.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType receiveBody.ty)))) (Var "body"))
+  (App (Val (GoInstruction (CompositeLiteral messageDecoder.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"r")) (ElementExpression (go.GoType.PointerType receiveBody.ty) (Var "$v0")))]))))
   (Let "dec" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType messageDecoder.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType messageDecoder.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val snapshotLimitByte))
@@ -345,7 +364,7 @@ noncomputable def snapshotHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] :
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.io.ReadCloser.ty _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Request.ty go!"Body"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "r")))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType receiveBody.ty) _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType receiveBody.ty)))) (Var "body")))
   (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty go!"Metadata"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty go!"Snapshot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))))))) (Val #()))
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ty) go!"SaveDBFrom"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ty)))) (App (Val (GoInstruction (StructFieldRef snapshotHandler.ty go!"snapshotter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotHandler.ty)))) (Var "h"))))) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
@@ -628,9 +647,37 @@ noncomputable def snapshotHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType messageDecoder.ty)))) (Pair (Var "dec") (Var "$r0")))))))))
   (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType receiveBody.ty)))) (Pair (Var "body") (Var "$r0")))))))))
+  (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad Transporter.ty))) (App (Val (GoInstruction (StructFieldRef snapshotHandler.ty go!"tr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotHandler.ty)))) (Var "h"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "r"))
   (App (App (App (Val (GoInstruction (FuncResolve addRemoteFromRequest []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "end"))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.Counter.ty go!"Inc"))) (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val unknownSnapshotSender))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty) go!"WithLabelValues"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty)))) (App (Val (GoInstruction (GlobalVarAddr snapshotReceiveFailures))) (Val #())))) (Var "$a0")))) (Val #()))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.ResponseWriter.ty))) (Var "w"))
+  (Let "$a1" (Val #(go!"server stopped"))
+  (Let "$a2" (Val #(W64 503))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.net.http.Error []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Pair (Var "end") (Var "$r0"))))))))))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef snapshotHandler.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotHandler.ty)))) (Var "h"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (App (Val (GoInstruction (StructFieldRef snapshotHandler.ty go!"localID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotHandler.ty)))) (Var "h"))))
   (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Header.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Request.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "r"))))
@@ -685,7 +732,7 @@ noncomputable def snapshotHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] :
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "start") (Var "$r0"))))))))))))
   (Val #())))))
 
-/-- go: http.go:345:6 -/
+/-- go: http.go:357:6 -/
 noncomputable def newStreamHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "pg"
@@ -725,7 +772,7 @@ noncomputable def newStreamHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType streamHandler.ty)))) (Pair (Var "h") (Var "$r0")))))))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Handler.ty))) (Var "$res0")))))))))
 
-/-- go: http.go:360:25 -/
+/-- go: http.go:372:25 -/
 noncomputable def streamHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "w"
@@ -1024,7 +1071,7 @@ noncomputable def streamHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] : v
     the versions in the header, and whether the cluster ID of local member
     matches the one in the header.
 
-    go: http.go:471:6 -/
+    go: http.go:483:6 -/
 noncomputable def checkClusterCompatibilityFromHeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "localID"
@@ -1215,7 +1262,7 @@ noncomputable def checkClusterCompatibilityFromHeader.impl [GooseExts] [GoGlobal
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "remoteName") (Var "$r0"))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))))
 
-/-- go: http.go:532:6 -/
+/-- go: http.go:544:6 -/
 noncomputable def newCloseNotifier.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType closeNotifier.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType closeNotifier.ty)))) (Val #())))
@@ -1229,7 +1276,7 @@ noncomputable def newCloseNotifier.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType closeNotifier.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType closeNotifier.ty)))) (Var "$res0")))))
 
-/-- go: http.go:538:25 -/
+/-- go: http.go:550:25 -/
 noncomputable def closeNotifier.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam BAnon
@@ -1248,7 +1295,7 @@ noncomputable def closeNotifier.Close.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val (GoInstruction (FuncResolve go.close [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: http.go:543:25 -/
+/-- go: http.go:555:25 -/
 noncomputable def closeNotifier.closeNotify.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam BAnon

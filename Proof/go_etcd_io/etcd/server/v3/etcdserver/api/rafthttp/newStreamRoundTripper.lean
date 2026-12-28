@@ -33,7 +33,7 @@ theorem rafthttp.newStreamRoundTripper.wp_proofErr (Er : GoInterface → IProp G
   · iPkgInit
   ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCRT, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCWT⟩
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCRT, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCWT, -⟩
   imod (startCell_over ⊤ CoPset.subseteq_top _ _) $$ Hover HCRT with #HCRTr
   imod (startCell_over ⊤ CoPset.subseteq_top _ _) $$ Hover HCWT with #HCWTr
   wp_auto

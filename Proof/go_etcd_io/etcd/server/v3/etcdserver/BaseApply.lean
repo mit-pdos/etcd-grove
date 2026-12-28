@@ -231,7 +231,11 @@ abbrev rafthttpInit : IProp GF :=
     -- `DefaultConnWriteTimeout`, five seconds; `main` may store it again at its start; which the
     -- server's `monitorVersionInterval` reads at its initialization (last, so that the positional
     -- patterns before it keep their places)
-    EtcdGrove.startCell (globalAddr ConnWriteTimeout) (W64 5000000000 : w64))
+    EtcdGrove.startCell (globalAddr ConnWriteTimeout) (W64 5000000000 : w64) ∗
+    -- (2026-12-28) the error of a snapshot receive's reads once the transport stopped (`transport.go`), and its cell,
+    -- which tells it from `io.EOF`
+    EtcdGrove.errorsNewVar errReceivesStopped go!"rafthttp: snapshot receives are stopped" ∗
+    EtcdGrove.errVarCells [(errReceivesStopped, go!"rafthttp: snapshot receives are stopped")])
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp :=
   define_is_pkg_init rafthttpInit

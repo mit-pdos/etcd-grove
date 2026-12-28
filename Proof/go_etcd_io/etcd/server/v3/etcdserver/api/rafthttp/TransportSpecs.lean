@@ -38,6 +38,7 @@ theorem rafthttp.Transport.Start_okErr (Er : GoInterface → IProp GF) [hA : Err
     (hNRT : rafthttp.NewRoundTripper.specErr Er (GF := GF) (hG := hG))
     (hNewProber : probing.NewProber.spec (GF := GF) (hG := hG))
     (hEvery : rate.Every.spec (GF := GF) (hG := hG))
+    (hRecvStop : rafthttp.snapshotReceives.stop.spec (GF := GF) (hG := hG))
     (hSend : rafthttp.Transport.Send.spec (GF := GF) (hG := hG))
     (hPeerStop : rafthttp.peer.stop.spec (GF := GF) (hG := hG))
     (hRemoteStop : rafthttp.remote.stop.spec (GF := GF) (hG := hG))
@@ -47,9 +48,18 @@ theorem rafthttp.Transport.Start_okErr (Er : GoInterface → IProp GF) [hA : Err
     rafthttp.Transport.Start.specErr Er (GF := GF) (hG := hG) := by
   intro γn t tv R γd Rm sd uvs L
   wp_start_folded as ⟨Ht, #Hlgz, %Hpre, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hlsi, Hlsf, #HssI, HRL⟩
-  wp_apply (rafthttp.Transport.Start_fullErr Er hNSRT hNRT hNewProber hEvery γn t tv R γd Rm sd uvs L)
+  wp_apply (rafthttp.Transport.Start_fullErr Er hNSRT hNRT hNewProber hEvery hRecvStop γn t tv R γd Rm sd uvs L
+      (fun _ => iprop(True)) 1)
     $$ [Ht Hlsf HRL] as %err Hres
-  · iframe; iframe #; ipureintro; exact Hpre
+  · iframe; iframe #
+    isplitr
+    · ipureintro; exact Hpre
+    isplitl
+    · iunfold recvShareLaw
+      isplitl
+      · iintro !> %q -; isplitl <;> itrivial
+      · iintro !> %q - -; iapply ncfupd_ret; itrivial
+    itrivial
   iapply HΦ
   icases Hres with (He | ⟨%He, %c, %Hc, Hl, Htoks⟩)
   · ileft; iexact He
@@ -63,7 +73,7 @@ theorem rafthttp.Transport.Start_okErr (Er : GoInterface → IProp GF) [hA : Err
   · iframe #
   iframe
   isplitr
-  · ipureintro; exact Hc
+  · ipureintro; exact ⟨Hc.1, Hc.2.1, Hc.2.2.1, Hc.2.2.2.1⟩
   iframe #
   imodintro
   iintro %rs #Hf
@@ -76,6 +86,7 @@ theorem rafthttp.Transport.Start_ok
     (hNRT : rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG))
     (hNewProber : probing.NewProber.spec (GF := GF) (hG := hG))
     (hEvery : rate.Every.spec (GF := GF) (hG := hG))
+    (hRecvStop : rafthttp.snapshotReceives.stop.spec (GF := GF) (hG := hG))
     (hSend : rafthttp.Transport.Send.spec (GF := GF) (hG := hG))
     (hPeerStop : rafthttp.peer.stop.spec (GF := GF) (hG := hG))
     (hRemoteStop : rafthttp.remote.stop.spec (GF := GF) (hG := hG))
@@ -83,7 +94,7 @@ theorem rafthttp.Transport.Start_ok
     (hAS : rafthttp.Transport.ActiveSince.spec (GF := GF) (hG := hG))
     (hAP : rafthttp.Transport.ActivePeers.spec (GF := GF) (hG := hG)) :
     rafthttp.Transport.Start.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.Start_okErr errNe hNSRT hNRT hNewProber hEvery hSend hPeerStop hRemoteStop hSS hAS hAP
+  rafthttp.Transport.Start_okErr errNe hNSRT hNRT hNewProber hEvery hRecvStop hSend hPeerStop hRemoteStop hSS hAS hAP
 
 theorem rafthttp.Transport.AddPeer_ok
     (hNewURLs : types.NewURLs.spec (GF := GF) (hG := hG))

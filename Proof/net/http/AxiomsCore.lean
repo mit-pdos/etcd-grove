@@ -406,6 +406,16 @@ def Flush_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
         (App (App (Val impl) (Val wi.v)) (Val #()))
       {{ RET #(); respWriterP Q H wr a R γk st w }}
 
+/-- **`(*response).SetReadDeadline`** of a writer the server made (2026-12-28; see `respSetReadDeadline_implOk`): while
+the caller owns the writer it learns, for good, that a call with any deadline returns some error value. -/
+def respSetReadDeadline_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
+  ∀ (wr : GoInterface) (wi : GoInterfaceOk) (a : GoString) (R : HReq) (γk : GName)
+    (st : Option w64) (w : List w8),
+    wr = GoInterface.ok wi → wi.ty = go.GoType.PointerType _root_.Perennial.net.http.response.ty →
+    respWriterP Q H wr a R γk st w ⊢ respWriterP Q H wr a R γk st w ∗
+      □ ∀ dl : _root_.Perennial.time.Time,
+        {{ True }} (App (App (Val impl) (Val wi.v)) (Val #dl)) {{ (err : GoInterface), RET #err; True }}
+
 def bodyRead_implSpec1P (impl : val) (t : go.GoType) (Q : HttpPreds GF) : Prop :=
   ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (r : List w8) (p : GoSlice)
     (xs : List w8) (e : GoInterface),
@@ -728,6 +738,14 @@ the opaque bodies, so that the statement names each opaque it speaks of (pin gat
 theorem `Flush_typedOk`. -/
 axiom Flush_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
     Flush_implSpecP _root_.Perennial.net.http.response.Flush.impl (httpPredsLit : HttpPreds GF) H
+
+/-- `(*response).SetReadDeadline(t)` of a server's response writer (2026-12-28): it returns, with any error value. go1.27.3
+`net/http/server.go:501-503`: `return c.conn.rwc.SetReadDeadline(deadline)`. The writer's owner knows it is a `*response`
+`readRequest` made (`server.go:1105`), whose `conn` and `conn.rwc` are set there and never cleared, so nothing panics; a
+`net.Conn`'s `SetReadDeadline` may be called by several goroutines at once and on a closed connection (it then returns an
+error), so the claim is persistent. Nothing is claimed of what the deadline does to the reads. -/
+axiom respSetReadDeadline_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
+    respSetReadDeadline_implSpecP _root_.Perennial.net.http.response.SetReadDeadline.impl (httpPredsLit : HttpPreds GF) H
 
 /-- `http.Error` (`Error_spec`): its headers, `WriteHeader(code)`, `fmt.Fprintln(w, msg)`.
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
@@ -1220,6 +1238,33 @@ theorem RespHeader_ok : RespHeader_spec (GF := GF) := by
   ihave %ht := respHdrs_ty $$ Hh
   iapply (RespHeader_typedOk wr wi hs hw (srvWriterTy_ok ht hw)) $$ [$Hh]
   iexact HΦ
+
+/-- **A response writer `rw` whose `SetReadDeadline` returns** (persistent; 2026-12-28): a server's `*response`. -/
+def readDeadlineOk (rw : GoInterface) : IProp GF :=
+  iprop(∃ wi : GoInterfaceOk, ⌜rw = GoInterface.ok wi ∧
+      wi.ty = go.GoType.PointerType _root_.Perennial.net.http.response.ty⌝ ∗
+    □ ∀ dl : _root_.Perennial.time.Time,
+      {{ True }} (App (App (Val _root_.Perennial.net.http.response.SetReadDeadline.impl) (Val wi.v)) (Val #dl))
+        {{ (err : GoInterface), RET #err; True }})
+
+instance readDeadlineOk_persistent (rw : GoInterface) : Persistent (readDeadlineOk (GF := GF) rw) := by
+  unfold readDeadlineOk; infer_instance
+
+/-- A server's response writer is one (`respSetReadDeadline_implOk`). -/
+theorem respWriter_readDeadlineOk (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq)
+    (γk : GName) (st : Option w64) (w : List w8) :
+    respWriter H wr a R γk st w ⊢ respWriter H wr a R γk st w ∗ readDeadlineOk wr := by
+  iintro Hw
+  ihave %ht := respWriter_ty $$ Hw
+  obtain ⟨wi, hw, hty⟩ := ht
+  have h := respSetReadDeadline_implOk (GF := GF) H wr wi a R γk st w hw hty
+  simp only [respWriterP_lit] at h
+  icases h $$ Hw with ⟨Hw, #Hd⟩
+  iframe Hw
+  iunfold readDeadlineOk
+  iexists wi
+  iframe Hd
+  ipureintro; exact ⟨hw, hty⟩
 
 theorem Flush_ok (H : HttpNet GF) : Flush_spec H := by
   intro wr wi a R γk st w hw hst

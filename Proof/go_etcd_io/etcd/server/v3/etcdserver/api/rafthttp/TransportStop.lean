@@ -57,20 +57,25 @@ set_option maxHeartbeats 8000000 in
 owner's half of `γr`, `Stop_live`, or the frozen record's invariant, `Stop_full`; D43 M5c):
 it returns, every peer and remote stopped (their stop rights taken from the stop invariant), the
 probers emptied, the round trippers' idle connections closed, the maps `nil` and the transport
-marked stopped (`γr`'s flag). A second `Stop` finds nothing to stop. -/
+marked stopped (`γr`'s flag). First the snapshot receives are stopped and waited for (`RS`, `SS`: `trRecvOk`'s). A second `Stop` finds nothing to stop. -/
 theorem rafthttp.Transport.Stop_core
     (hPeerStop : rafthttp.peer.stop.spec (GF := GF) (hG := hG))
     (hRemoteStop : rafthttp.remote.stop.spec (GF := GF) (hG := hG))
     (Rh : RaftHttp GF) (t : Loc) (lid : w64) (γd : GName) (R : IProp GF) (γs γr : GName)
-    (L : List w64) :
+    (L : List w64) (RS : IProp GF) (SS : IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
         trFixed Rh t lid γd R ∗ trProbers t ∗ trStopInv Rh R γs L ∗
         sync.isRWMutexGuard (t.[rafthttp.Transport, go!"mu"]) (trLockP Rh t lid γd R γs γr) ∗
         (∀ (rs' : trIds) (sb : Bool), ghostVar γr (1 : Qp).half (rs', sb) ={⊤}=∗
-          ghostVar γr (1 : Qp).half (rs', true)) }}
+          ghostVar γr (1 : Qp).half (rs', true)) ∗
+        □ (∀ lg : Loc, {{ zapLoggerOk lg ∗ RS }}
+          (App (Val (t.[rafthttp.Transport, go!"snapReceives"] @!!
+            go.GoType.PointerType rafthttp.snapshotReceives.ty @!! go!"stop")) (Val #lg))
+        {{ RET #(); SS }}) ∗ RS }}
       (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Stop")) (Val #()))
-    {{ RET #(); True }} := by
-  wp_start as ⟨#Htr, #Hprb, #Hst, #Hgd, HSF⟩
+    {{ RET #(); SS }} := by
+  wp_start_folded as ⟨#Htr, #Hprb, #Hst, #Hgd, HSF, #Hrstop, HRS⟩
+  rw [method_unfold (t := go.GoType.PointerType rafthttp.Transport.ty) (m := go!"Stop")]
   ihave #Htr' := Htr
   iunfold trFixed at Htr'
   icases Htr' with ⟨%lg, %ls, %ss0, %turls, %tuvs, %cid, %r, %ec, %srt, %prt, %drf, %ppr, %spr,
@@ -86,7 +91,11 @@ theorem rafthttp.Transport.Stop_core
   subst Hpti Hsti
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
+  wp_auto
   wp_apply wp_with_defer as %defer defer
+  (try wp_auto)
+  wp_apply Hrstop $$ [$HRS] as HSS
+  · iframe #
   (try wp_auto)
   wp_apply sync.RWMutex.wp_Lock_guard $$ [] as ⟨Hwl, HP⟩
   · iframe #
@@ -172,4 +181,4 @@ theorem rafthttp.Transport.Stop_core
       · imodintro; iunfold peersOk; iapply BigSepM.bigSepM_empty.2; itrivial
       imodintro; iunfold remotesOk; iapply BigSepM.bigSepM_empty.2; itrivial
     (try wp_auto)
-    iapply HΦ; itrivial)
+    iapply HΦ; iexact HSS)

@@ -187,6 +187,16 @@ noncomputable def Transport.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] Transport.ty
 
+noncomputable def snapshotReceives.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.snapshotReceives" [])
+
+attribute [irreducible] snapshotReceives.ty
+
+noncomputable def receiveBody.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.receiveBody" [])
+
+attribute [irreducible] receiveBody.ty
+
 noncomputable def Pausable.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.Pausable" [])
 
@@ -365,6 +375,9 @@ noncomputable def linkHeartbeatMessage [GooseExts] [GoGlobalContext] : GoString 
 noncomputable def linkHeartbeatSize [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.linkHeartbeatSize"
 
+noncomputable def errReceivesStopped [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.errReceivesStopped"
+
 noncomputable def errMemberRemoved [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.errMemberRemoved"
 
@@ -480,6 +493,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -788,6 +802,9 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) _root_.Perennial.google_golang_org.protobuf.proto.Message.ty))) (App (Val (GoInstruction (GlobalVarAddr linkHeartbeatMessage))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.protobuf.proto.Size []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"rafthttp: snapshot receives are stopped"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val #(go!"the member has been permanently removed from the cluster"))
   (Let "$a1" (Val #slice.nil)
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -802,6 +819,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr errMemberNotFound))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr errMemberRemoved))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr errReceivesStopped))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (GlobalVarAddr linkHeartbeatSize))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -1001,6 +1020,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc linkHeartbeatSize go.int)) (Val #()))))))
   (App (Val doExecute)
+  (App (Val (go.GlobalAlloc errReceivesStopped go.error)) (Val #()))))))
+  (App (Val doExecute)
   (App (Val (go.GlobalAlloc errMemberRemoved go.error)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc errMemberNotFound go.error)) (Val #()))))))))
@@ -1069,17 +1090,19 @@ structure snapshotHandler [GooseExts] where
   tr' : Transporter
   r' : Raft
   snapshotter' : Loc
+  receives' : Loc
   localID' : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID
   cid' : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID
 
 noncomputable instance snapshotHandler.zero_val [GooseExts] : ZeroVal snapshotHandler :=
-  ⟨snapshotHandler.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨snapshotHandler.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def snapshotHandler.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"lg" (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)),
 (go.field_decl.FieldDecl go!"tr" Transporter.ty),
 (go.field_decl.FieldDecl go!"r" Raft.ty),
 (go.field_decl.FieldDecl go!"snapshotter" (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ty)),
+(go.field_decl.FieldDecl go!"receives" (go.GoType.PointerType snapshotReceives.ty)),
 (go.field_decl.FieldDecl go!"localID" _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty),
 (go.field_decl.FieldDecl go!"cid" _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty)]
 
@@ -1619,6 +1642,32 @@ noncomputable instance equals_unfold_streamReader [GooseExts] [GoGlobalContext] 
 @[reducible] noncomputable def streamReader.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType streamReader.fields)
 
+structure snapshotReceives [GooseExts] where
+  mk ::
+  mu' : _root_.Perennial.sync.Mutex
+  wg' : _root_.Perennial.sync.WaitGroup
+  stopped' : Bool
+  running' : GoMap
+
+noncomputable instance snapshotReceives.zero_val [GooseExts] : ZeroVal snapshotReceives :=
+  ⟨snapshotReceives.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def snapshotReceives.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"mu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"wg" _root_.Perennial.sync.WaitGroup.ty),
+(go.field_decl.FieldDecl go!"stopped" go.bool),
+(go.field_decl.FieldDecl go!"running" (go.GoType.MapType (go.GoType.PointerType _root_.Perennial.net.http.ResponseController.ty) (go.GoType.StructType [])))]
+
+@[irreducible] noncomputable def snapshotReceives.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  snapshotReceives.fieldsUnsealed
+
+noncomputable instance equals_unfold_snapshotReceives [GooseExts] [GoGlobalContext] :
+    EqualsUnfold snapshotReceives.fields snapshotReceives.fieldsUnsealed :=
+  ⟨by unfold snapshotReceives.fields; rfl⟩
+
+@[reducible] noncomputable def snapshotReceives.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType snapshotReceives.fields)
+
 structure Transport [GooseExts] where
   mk ::
   Logger' : Loc
@@ -1640,9 +1689,10 @@ structure Transport [GooseExts] where
   peers' : GoMap
   pipelineProber' : _root_.Perennial.github_com.xiang90.probing.Prober
   streamProber' : _root_.Perennial.github_com.xiang90.probing.Prober
+  snapReceives' : snapshotReceives
 
 noncomputable instance Transport.zero_val [GooseExts] : ZeroVal Transport :=
-  ⟨Transport.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨Transport.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Transport.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"Logger" (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)),
@@ -1663,7 +1713,8 @@ noncomputable instance Transport.zero_val [GooseExts] : ZeroVal Transport :=
 (go.field_decl.FieldDecl go!"remotes" (go.GoType.MapType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty (go.GoType.PointerType remote.ty))),
 (go.field_decl.FieldDecl go!"peers" (go.GoType.MapType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty Peer.ty)),
 (go.field_decl.FieldDecl go!"pipelineProber" _root_.Perennial.github_com.xiang90.probing.Prober.ty),
-(go.field_decl.FieldDecl go!"streamProber" _root_.Perennial.github_com.xiang90.probing.Prober.ty)]
+(go.field_decl.FieldDecl go!"streamProber" _root_.Perennial.github_com.xiang90.probing.Prober.ty),
+(go.field_decl.FieldDecl go!"snapReceives" snapshotReceives.ty)]
 
 @[irreducible] noncomputable def Transport.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   Transport.fieldsUnsealed
@@ -1674,6 +1725,28 @@ noncomputable instance equals_unfold_Transport [GooseExts] [GoGlobalContext] :
 
 @[reducible] noncomputable def Transport.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType Transport.fields)
+
+structure receiveBody [GooseExts] where
+  mk ::
+  r' : _root_.Perennial.io.Reader
+  s' : Loc
+
+noncomputable instance receiveBody.zero_val [GooseExts] : ZeroVal receiveBody :=
+  ⟨receiveBody.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def receiveBody.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"r" _root_.Perennial.io.Reader.ty),
+(go.field_decl.FieldDecl go!"s" (go.GoType.PointerType snapshotReceives.ty))]
+
+@[irreducible] noncomputable def receiveBody.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  receiveBody.fieldsUnsealed
+
+noncomputable instance equals_unfold_receiveBody [GooseExts] [GoGlobalContext] :
+    EqualsUnfold receiveBody.fields receiveBody.fieldsUnsealed :=
+  ⟨by unfold receiveBody.fields; rfl⟩
+
+@[reducible] noncomputable def receiveBody.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType receiveBody.fields)
 
 abbrev Pausable [GooseExts] : Type := GoInterface
 

@@ -956,12 +956,13 @@ abbrev transportIface (t : Loc) : GoInterface :=
 
 /-- The names a server's transport is fixed to (`srvTrKey`): the server `s` (whose `lgMu` readers
 the transport's calls into `Raft` borrow, `srvLgReader`), the transport `t`, and the transport's
-member, snapshot directory and lock's records. -/
-abbrev SrvKey := Loc × Loc × w64 × GName × GName × GName
+member, snapshot directory, lock's records and (2026-12-28) snapshot receives' tickets. -/
+abbrev SrvKey := Loc × Loc × w64 × GName × GName × GName × GName
 
-/-- The transport's names of a key. -/
+/-- The transport's names of a key (those of its reader's tokens; the others are placeholders). -/
 abbrev SrvKey.trN (x : SrvKey) : TrN GF :=
-  ⟨x.2.2.1, x.2.2.2.1, srvLgReader x.1, x.2.2.2.2.1, x.2.2.2.2.2, []⟩
+  ⟨x.2.2.1, x.2.2.2.1, srvLgReader x.1, x.2.2.2.2.1, x.2.2.2.2.2.1, [], x.2.2.2.2.2.2, x.2.2.2.2.2.2,
+    fun _ => iprop(True), 1⟩
 
 /-- **The raft loop's key to the transport's `Send`** (rafthttp stage 6d, 2026-10-24, the user's
 choice: the raft loop holds one of the transport's lock's reader tokens): the server's transport's
@@ -1010,22 +1011,22 @@ theorem srvSendKey_alloc :
 /-- The key's name fixed to the server `s`'s transport `t` with the names `c` (once). -/
 theorem srvSendKey_fix (γk : GName) (s t : Loc) (c : TrN GF) :
     ⊢ ghostMapAuth (GF := GF) γk 1 (∅ : GMap Unit SrvKey) ==∗
-      ghostMapElem γk () DFrac.discard (s, t, c.lid, c.γd, c.γs, c.γr) := by
+      ghostMapElem γk () DFrac.discard (s, t, c.lid, c.γd, c.γs, c.γr, c.γv) := by
   iintro Hk
-  imod ghost_map_insert_persist () (s, t, c.lid, c.γd, c.γs, c.γr) rfl $$ Hk with ⟨-, Hx⟩
+  imod ghost_map_insert_persist () (s, t, c.lid, c.γd, c.γs, c.γr, c.γv) rfl $$ Hk with ⟨-, Hx⟩
   imodintro
   iexact Hx
 
 /-- A reader's token of the fixed transport is the key. -/
 theorem srvTrKey_of_trTok (γn : NetNames GF) (γk : GName) (s t : Loc) (c : TrN GF)
     (hR : c.R = srvLgReader s) :
-    ghostMapElem γk () DFrac.discard (s, t, c.lid, c.γd, c.γs, c.γr) ∗ transportTok γn t c ⊢
+    ghostMapElem γk () DFrac.discard (s, t, c.lid, c.γd, c.γs, c.γr, c.γv) ∗ transportTok γn t c ⊢
       srvTrKey γn γk := by
   iintro ⟨#Hk, Htok⟩
   iunfold srvTrKey
-  iexists (s, t, c.lid, c.γd, c.γs, c.γr)
+  iexists (s, t, c.lid, c.γd, c.γs, c.γr, c.γv)
   iframe Hk
-  obtain ⟨lid, γd, R, γs, γr, L⟩ := c
+  obtain ⟨lid, γd, R, γs, γr, L, γv, γf, Sh, q0⟩ := c
   simp only at hR
   subst hR
   iunfold transportTok at Htok
@@ -1036,7 +1037,7 @@ theorem srvTrKey_of_trTok (γn : NetNames GF) (γk : GName) (s t : Loc) (c : TrN
 reader's token of the transport fixed under `γk` borrows the key. -/
 theorem netTransport_of_key (γn : NetNames GF) (lid : w64) (tr : GoInterface) (γk : GName)
     (s t : Loc) (c : TrN GF) (hR : c.R = srvLgReader s) (TS : IProp GF) :
-    ⊢ ghostMapElem γk () DFrac.discard (s, t, c.lid, c.γd, c.γs, c.γr) -∗
+    ⊢ ghostMapElem γk () DFrac.discard (s, t, c.lid, c.γd, c.γs, c.γr, c.γv) -∗
       netTransport γn lid tr (transportTok γn t c) TS -∗ netTransport γn lid tr (srvTrKey γn γk) TS := by
   iintro #Hk #Htr
   iunfold netTransport at Htr
@@ -1053,7 +1054,7 @@ theorem netTransport_of_key (γn : NetNames GF) (lid : w64) (tr : GoInterface) (
     ihave %Heq := ghostMapElem_agree () γk DFrac.discard DFrac.discard _ _ $$ Hk Hx
     subst Heq
     ihave Htok' : transportTok γn t c $$ [Htok]
-    · obtain ⟨lid', γd, R, γs, γr, L⟩ := c
+    · obtain ⟨lid', γd, R, γs, γr, L, γv, γf, Sh, q0⟩ := c
       simp only at hR
       subst hR
       iunfold transportTok at Htok
@@ -1174,6 +1175,7 @@ theorem netTransport_srvTrStop
   subst Heq'
   wp_apply (rafthttp.Transport.Stop_live hPeerStop hRemoteStop γn' t c rs) $$ [Hl]
   · iexact Hl
+  iintro -
   iapply HΦ; itrivial
 
 end transportStop

@@ -37,11 +37,11 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assumptions]
 
 set_option hygiene false in
-/-- `trState`'s parts, persistent: `Hfix`, `Hprb`, `Hstp`, `Hgd`, the snapshotter's `Hssf`,
+/-- `trState`'s parts, persistent: `Hfix`, `Hprb`, `Hstp`, `Hgd`, `Hrecv`, the snapshotter's `Hssf`,
 `Hss`, `Hdir`. -/
 local macro "tr_state" H:ident : tactic => `(tactic| (
   iunfold trState at $H:ident
-  icases $H:ident with ⟨#Hfix, #Hprb, #Hstp, #Hgd, %sst, %ssd, %Rm, #Hssf, #Hss, #Hdir⟩))
+  icases $H:ident with ⟨#Hfix, #Hprb, #Hstp, #Hgd, #Hrecv, %sst, %ssd, %Rm, #Hssf, #Hss, #Hdir⟩))
 
 /-- **`t.AddPeer(id, us)` of a frozen peer, with the stop token** (D43 M5e, 2026-10-26,
 `AddPeer_frozen`): the transport not stopped (the token) and `id` one of its peers, it returns at
@@ -76,7 +76,7 @@ theorem rafthttp.Transport.AddPeer_known (γn : NetNames GF) (t : Loc) (c : TrN 
     {{ RET #(); trLive γn t c rs }} := by
   wp_start_folded as Hl
   iunfold trLive at Hl
-  icases Hl with ⟨#Hst, Hg⟩
+  icases Hl with ⟨#Hst, Hg, Hrs⟩
   ihave #Hst' := Hst
   tr_state Hst'
   wp_apply (rafthttp.Transport.AddPeer_known_core (netRh γn) t c.lid c.γd c.R c.γs c.γr rs _ id us
@@ -84,7 +84,7 @@ theorem rafthttp.Transport.AddPeer_known (γn : NetNames GF) (t : Loc) (c : TrN 
   · iframe #; iframe
   iapply HΦ
   iunfold trLive
-  iframe Hst Hg
+  iframe Hst Hg Hrs
 
 /-- **`t.AddPeer(id, us)`** on a live transport, of `id`'s URL strings (non-empty, plain, owned by
 `id`), another member than its own: `id` among the peers' ids (until J8a-6, 2026-11-01, with eight
@@ -110,7 +110,7 @@ theorem rafthttp.Transport.AddPeer_full
     {{ RET #(); trLive γn t c (rs ++ [id]) ∗ us ↦*{dq} ss }} := by
   wp_start_folded as ⟨Hl, Hus⟩
   iunfold trLive at Hl
-  icases Hl with ⟨#Hst, Hg⟩
+  icases Hl with ⟨#Hst, Hg, Hrs⟩
   ihave #Hst' := Hst
   tr_state Hst'
   wp_apply (rafthttp.Transport.AddPeer_core hNewURLs hFollower hStartPeer hProber hIDString
@@ -121,7 +121,7 @@ theorem rafthttp.Transport.AddPeer_full
   iframe Hus
   iunfold trLive
   iframe #
-  iexact Hg
+  iframe
 
 /-- **`t.AddRemote(id, us)`** on a started transport (D43 M5c: any caller, no owner's right), as
 `AddPeer`, of an id the remotes' budget has (`id ∈ c.L`): it returns. -/
@@ -163,6 +163,7 @@ theorem rafthttp.Transport.CutPeer_full (hM : rafthttp.peer.Pause.spec (GF := GF
   wp_start_folded as ⟨#Hst, Htok⟩
   tr_state Hst
   iunfold transportTok at Htok
+  icases Htok with ⟨Htok, Htick⟩
   wp_apply (rafthttp.Transport.CutPeer_core hM hR (netRh γn) t c.lid c.γd c.R c.γs c.γr c.L id)
     $$ [Htok] as Htok
   · iframe; iframe #
@@ -181,6 +182,7 @@ theorem rafthttp.Transport.MendPeer_full (hM : rafthttp.peer.Resume.spec (GF := 
   wp_start_folded as ⟨#Hst, Htok⟩
   tr_state Hst
   iunfold transportTok at Htok
+  icases Htok with ⟨Htok, Htick⟩
   wp_apply (rafthttp.Transport.MendPeer_core hM hR (netRh γn) t c.lid c.γd c.R c.γs c.γr c.L id)
     $$ [Htok] as Htok
   · iframe; iframe #
@@ -188,30 +190,34 @@ theorem rafthttp.Transport.MendPeer_full (hM : rafthttp.peer.Resume.spec (GF := 
   iunfold transportTok
   iframe
 
-/-- **`t.Stop()`** on a frozen transport, with its stop token (D43 M5e): it returns. -/
+/-- **`t.Stop()`** on a frozen transport, with its stop token (D43 M5e) and the right to stop the
+snapshot receives: it returns, what the receives share back. -/
 theorem rafthttp.Transport.Stop_full
     (hPeerStop : rafthttp.peer.stop.spec (GF := GF) (hG := hG))
     (hRemoteStop : rafthttp.remote.stop.spec (GF := GF) (hG := hG))
     (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
-        trFrozen γn t c rs ∗ trFrozenTok c.γr rs }}
+        trFrozen γn t c rs ∗ trFrozenTok c.γr rs ∗ recvStop c.γf }}
       (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Stop")) (Val #()))
-    {{ RET #(); True }} := by
-  wp_start_folded as ⟨#Hf, Htk⟩
+    {{ RET #(); c.Sh c.q0 }} := by
+  wp_start_folded as ⟨#Hf, Htk, Hrs⟩
   iunfold trFrozen at Hf
   icases Hf with ⟨#Hst, #Hfr⟩
   tr_state Hst
   wp_apply (rafthttp.Transport.Stop_core hPeerStop hRemoteStop (netRh γn) t c.lid c.γd c.R c.γs
-    c.γr c.L) $$ [Htk]
-  · iframe #
+    c.γr c.L (recvStop c.γf) (c.Sh c.q0)) $$ [Htk Hrs] as HSS
+  · iunfold trRecvOk at Hrecv
+    icases Hrecv with ⟨-, #Hrst⟩
+    iframe #; iframe Hrs
     iintro %rs' %sb Hg
     imod trRemotes_agree c.γr rs rs' sb _ $$ Hfr Hg with ⟨Hg, %Heq⟩
     subst Heq
     iapply trRemotes_stop c.γr _ sb $$ Hfr Htk Hg
-  iapply HΦ; itrivial
+  iapply HΦ; iexact HSS
 
 /-- **`t.Stop()`** on a live transport (D43 M5c, `Stop_live`): it returns, the owner's right
-consumed (the transport marked stopped: no `AddPeer` after it). -/
+consumed (the transport marked stopped: no `AddPeer` after it), what the snapshot receives share back: no receive is
+left running. -/
 theorem rafthttp.Transport.Stop_live
     (hPeerStop : rafthttp.peer.stop.spec (GF := GF) (hG := hG))
     (hRemoteStop : rafthttp.remote.stop.spec (GF := GF) (hG := hG))
@@ -219,21 +225,23 @@ theorem rafthttp.Transport.Stop_live
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
         trLive γn t c rs }}
       (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Stop")) (Val #()))
-    {{ RET #(); True }} := by
+    {{ RET #(); c.Sh c.q0 }} := by
   wp_start_folded as Hl
   iunfold trLive at Hl
-  icases Hl with ⟨#Hst, Hg⟩
+  icases Hl with ⟨#Hst, Hg, Hrs⟩
   tr_state Hst
   wp_apply (rafthttp.Transport.Stop_core hPeerStop hRemoteStop (netRh γn) t c.lid c.γd c.R c.γs
-    c.γr c.L) $$ [Hg]
-  · iframe #
+    c.γr c.L (recvStop c.γf) (c.Sh c.q0)) $$ [Hg Hrs] as HSS
+  · iunfold trRecvOk at Hrecv
+    icases Hrecv with ⟨-, #Hrst⟩
+    iframe #; iframe Hrs
     iintro %rs' %sb Hg'
     ihave %Hag := ghostVar_agree c.γr _ _ _ _ $$ Hg Hg'
     cases Hag
     imod ghostVar_update_halves (rs, true) c.γr _ _ $$ Hg Hg' with ⟨-, Hg'⟩
     imodintro
     iexact Hg'
-  iapply HΦ; itrivial
+  iapply HΦ; iexact HSS
 
 /-- **`t.Send(msgs)`** on a started transport with a reader's token, of messages the member sends
 (`sendMsg`): the peers and remotes read under the lock (D43 M5c: a message to an id that is
@@ -248,11 +256,12 @@ theorem rafthttp.Transport.Send_full (hSend : rafthttp.Transport.Send.spec (GF :
   wp_start_folded as ⟨#Hst, Htok, Hsl, Hms⟩
   tr_state Hst
   iunfold transportTok at Htok
+  icases Htok with ⟨Htok, Htick⟩
   wp_apply (hSend (netRh γn) t c.lid c.γd c.R c.γs c.γr sl msL) $$ [Htok Hsl Hms] as Htok
   · iframe; iframe #
   iapply HΦ
   iunfold transportTok
-  iexact Htok
+  iframe
 
 /-- **`t.Handler()`** on a started transport (D22 J-T: until then frozen, with every other member
 among its peers) of the member owning `a`, every other member one of the ids a remote may be
@@ -290,8 +299,10 @@ theorem rafthttp.Transport.Handler_full
     (netRh γn) t c.lid c.γd c.R c.γs c.γr c.L Hcov $$ Hpkg Hfix Hstp Hgd
   ihave #HARR := trAddRemoteReq_of hARR (netRh γn) t c.lid $$ Hpkg HAR
   wp_apply (rafthttp.Transport.Handler_core hNPH hNSH hNSnH hNewHandler hGet hPServe hSServe hSnServe hmux
-      (netRh γn) t c.lid c.γd c.R c.γs c.γr a sst ssd Rm Hown) $$ [] as %h ⟨%Hreg, Hh⟩
-  · iframe #
+      (netRh γn) t c.lid c.γd c.R c.γs c.γr c.γv c.γf c.Sh c.q0 a sst ssd Rm Hown) $$ [] as %h ⟨%Hreg, Hh⟩
+  · iunfold trRecvOk at Hrecv
+    icases Hrecv with ⟨#Hrcv, -⟩
+    iframe #
     rw [show (netRh γn).γn = γn from rfl]
     iexact Hdir
   iapply HΦ
@@ -379,17 +390,17 @@ theorem trFrozen_net (hSend : rafthttp.Transport.Send.spec (GF := GF) (hG := hG)
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
         trFrozen γn t c rs ⊢
       netTransport γn c.lid (interface.mkOk (go.GoType.PointerType rafthttp.Transport.ty) #t)
-          (transportTok γn t c) (trFrozenTok c.γr rs) ∗
+          (transportTok γn t c) iprop(trFrozenTok c.γr rs ∗ recvStop c.γf) ∗
         rafthttp.isTransporter (interface.mkOk (go.GoType.PointerType rafthttp.Transport.ty) #t)
           (transportTok γn t c) := by
   iintro ⟨#Hpkg, #Hf⟩
   ihave #Hf' := Hf
   iunfold trFrozen at Hf'
   icases Hf' with ⟨#Hst, -⟩
-  iapply trState_net_gen hSend hSS hAS hAP γn t c (trFrozenTok c.γr rs)
+  iapply trState_net_gen hSend hSS hAS hAP γn t c iprop(trFrozenTok c.γr rs ∗ recvStop c.γf)
   iframe #
-  iintro !> %Φ !> Htk HΦ
-  wp_apply (rafthttp.Transport.Stop_full hPeerStop hRemoteStop γn t c rs) $$ [Htk]
+  iintro !> %Φ !> ⟨Htk, Hrs⟩ HΦ
+  wp_apply (rafthttp.Transport.Stop_full hPeerStop hRemoteStop γn t c rs) $$ [Htk Hrs] as -
   · iframe #; iframe
   iapply HΦ; itrivial
 
@@ -413,7 +424,7 @@ theorem trState_net (hSend : rafthttp.Transport.Send.spec (GF := GF) (hG := hG))
   iapply trState_net_gen hSend hSS hAS hAP γn t c iprop(∃ rs : trIds, trLive γn t c rs)
   iframe #
   iintro !> %Φ !> ⟨%rs, Hl⟩ HΦ
-  wp_apply (rafthttp.Transport.Stop_live hPeerStop hRemoteStop γn t c rs) $$ [Hl]
+  wp_apply (rafthttp.Transport.Stop_live hPeerStop hRemoteStop γn t c rs) $$ [Hl] as -
   · iframe
   iapply HΦ; itrivial
 

@@ -148,6 +148,11 @@ of the `Assumptions`; the claim made about it is the trust-boundary axiom `Flush
 body, `notes/axiom-review/pinS-http2.md`). -/
 opaque response.Flush.impl [GooseExts] [GoGlobalContext] : val
 
+/-- `server.go:501` `func (c *response) SetReadDeadline(deadline time.Time) error`: `return c.conn.rwc.SetReadDeadline(deadline)`, the
+connection's read deadline. **An `opaque` body, not a model** (2026-12-28, as `response.Flush.impl`): pinned by its `_unfold` field of
+the `Assumptions`; the claim made about it is the trust-boundary axiom `respSetReadDeadline_implOk`. -/
+opaque response.SetReadDeadline.impl [GooseExts] [GoGlobalContext] : val
+
 /-- `transfer.go:847` `func (b *body) Read(p []byte) (n int, err error)`: `(0, io.EOF)` on a nil `b`; under `b.mu`, `ErrBodyReadAfterClose` once closed, else `b.readLocked(p)` (the body's source, a limited or chunked reader of the connection). **An `opaque` body, not a model** (etcd-grove#94 batch S http2, 2026-12-16): pinned by its `_unfold` field
 of the `Assumptions`; the claim made about it is the trust-boundary axiom `bodyRead_implOk`, `bodyStreamRead_implOk` (a server handler's writer or request
 body, `notes/axiom-review/pinS-http2.md`). -/
