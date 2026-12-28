@@ -42,7 +42,7 @@ def hkvPath : GoString := go!"/members/hashkv"
 /-- **What the hashKV handler writes** (`hashKVHandler.ServeHTTP`) at its path, and its body there
 not streamed (see the file header). -/
 def hkvProtoOk (P : http.Proto GF) : Prop :=
-  protoAdmitsAt P hkvPath [W64 405, W64 400, W64 412, W64 200]
+  protoAdmitsAt P hkvPath [W64 405, W64 400, W64 412, W64 503, W64 200]
     [go!"Allow", go!"X-Etcd-Cluster-ID", go!"Content-Type"] ∧
   ∀ R : http.HReq, R.path = hkvPath → ¬ P.streamed R
 

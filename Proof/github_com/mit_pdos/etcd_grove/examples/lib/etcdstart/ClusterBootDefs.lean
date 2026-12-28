@@ -25,9 +25,9 @@ section pure
 variable [GooseExts]
 
 /-- **The cluster of the members `ms` with the token `token`, as a deployment**: no workload, no client machine, the
-compactor and the token provider off, the database's quota etcd's default (`quota` 0). -/
+compactor and the token provider off, the database's quota etcd's default (`quota` 0), and no member stops (`stopAfter` 0). -/
 def clusterD (ms : List GMember) (token : GoString) : etcd_dist.Deployment where
-  members := ms.map (fun m => ⟨m.Name', m.Peer', m.Client', false, []⟩)
+  members := ms.map (fun m => ⟨m.Name', m.Peer', m.Client', false, [], W64 0⟩)
   token := token
   cfg := ⟨[], W64 0, W64 1, W64 1, false, W64 0, W64 0, false, W64 0⟩
   workloads := []

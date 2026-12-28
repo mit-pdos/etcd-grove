@@ -64,7 +64,7 @@ theorem v3rpc.maintenanceServer.Defragment.wp_proof
   · iframe #
   try wp_auto
   iunfold v3rpc.defragCallee at Hcall
-  wp_apply Hcall $$ [$HP] as %err ⟨HP, #He⟩
+  wp_apply Hcall $$ [$HR $HP] as %err ⟨⟨HR, HP⟩, #He⟩
   try wp_auto
   cases err with
   | ok ei =>

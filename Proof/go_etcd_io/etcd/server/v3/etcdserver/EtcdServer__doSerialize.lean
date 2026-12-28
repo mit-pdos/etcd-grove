@@ -145,7 +145,8 @@ theorem EtcdServer.doSerialize.wp_proof
     iright
     isplitr
     · ipureintro; intro h; cases h
-    iframe HaE
+    ihave #HaE' := apply.authChkErrIs_of E.authMode _ $$ HaE
+    iframe HaE'
     isplitr
     · iapply (serialWhy_of_ctxErr s E.authMode E.authMode.isOn (fun h => h) n _ _ R (by intro h; cases h)) $$ Hne
     ileft; iframe HG Htrc
@@ -231,6 +232,7 @@ theorem EtcdServer.doSerialize.wp_proof
       · iapply apply.errVarLeaf_authApplyErrIs _
           (by simp [go_etcd_io.etcd.server.v3.auth.authErrMsgs]) _ $$ HOld
         iexists eOld; iframe HeOld; ipureintro; rfl
+      ihave #HaOldA := apply.authChkErrIs_of E.authMode _ $$ HaOldA
       ihave #HaOldE : auth.authErrOf (GF := GF) .authOldRevision (GoInterface.ok eOld) $$ []
       · iunfold auth.authErrOf; iexists eOld; simp only [auth.AuthErr.var]; iframe HeOld
       rw [Heq, Hst]

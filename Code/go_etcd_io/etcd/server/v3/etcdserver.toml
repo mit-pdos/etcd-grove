@@ -299,6 +299,9 @@ translate = ["!*",
   # (#99, 2026-12-19) promoted from mvcc.HashStorage: the adapter's `HashByRev` and `Hashes` (goose emits
   # no MethodUnfold for a promoted method when both it and the declaring method are axiomatized)
   "hasherAdapter.HashByRev", "hasherAdapter.Hashes",
+  # (#102 item 6, 2026-12-27) the requests that the server waits for when it stops (`drain.go`), and what they read
+  "EtcdServer.attach", "EtcdServer.Attach", "EtcdServer.StopServing", "EtcdServer.storageVersion",
+  "hashKVHandler.hashByRev",
   # (#102 item 11, 2026-12-22) the cluster version's monitor (`server.go`) with its body (until then goose-trusted, the
   # axiom `EtcdServer.monitorClusterVersions.implOk`), `updateClusterVersionV3`, the version adapter's methods it
   # calls (adapters.go) and the members' versions over HTTP (cluster_util.go)

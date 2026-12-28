@@ -54,7 +54,7 @@ theorem defragGuarded (hin : v3rpc.maintenanceServer.Defragment.spec (GF := GF))
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       v3rpc.maintFields ms s hn ∗ v3rpc.healthNotifierIs hn ∗
       v3rpc.hdrIs (structFieldRef v3rpc.maintenanceServer go!"hdr" ms) s A cid mid ∗
-      □ v3rpc.defragCallee s (defragCall s E) ⊢
+      □ v3rpc.defragCallee s (defragPin s A E) ⊢
     v3rpc.guardedOk2 (adminRes E.authMode) (defragPin s A E) E.RD
       (go.GoType.PointerType v3rpc.maintenanceServer.ty) go!"Defragment" ms (GoInterface.ok ci) r
       (defragResult s A E) := by
@@ -74,7 +74,7 @@ theorem defragHandler_of_registered [ErrorStringLeaf]
     (s p : Loc) (C : v3rpc.GrpcCfg GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isServerReqM ρ.kv.au s C.E ρ ∗ isServerReadM ρ.kv.au s C.E ρ.rd ∗
-      □ v3rpc.defragCallee s (defragCall s C.E) ∗ maintenanceAt s C p ⊢ defragHandler s C.A C.E p := by
+      □ v3rpc.defragCallee s (defragPin s C.A C.E) ∗ maintenanceAt s C p ⊢ defragHandler s C.A C.E p := by
   iintro ⟨#Hp, #Hreq, #Hread, #Hcall, #Hm⟩
   ihave #Ha := srvAuthAt_of_viewsM _ s C.E ρ ρ.rd $$ [$Hreq $Hread]
   iunfold maintenanceAt at Hm

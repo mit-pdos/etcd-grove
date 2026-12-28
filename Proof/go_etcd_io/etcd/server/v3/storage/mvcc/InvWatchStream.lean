@@ -244,8 +244,9 @@ structure WatchParams (GF : BundledGFunctors) where
   RevCb : (Log → IProp GF) → IProp GF
   /-- The right to close the channel (names `γc`), with the watchers registered on it. -/
   CR : GoChan → WatchChanNames → List Loc → IProp GF
-  /-- What the caller owns to call the store (lent to each call: the store's reader slots). -/
-  R : IProp GF
+  /-- What the caller owns to call the store (lent to each call: the store's reader slots), by its kind
+  (#102 item 6, 2026-12-22): a reader of the store (`false`), or a `Rev` slot (`true`: lock-only calls). -/
+  R : Bool → IProp GF
   /-- What a registration costs (consumed by `watch`: the store's watcher budget, a token). -/
   T : IProp GF
   /-- `w` is a watcher with the fixed range `r` (its key, end, start revision and id), the
@@ -333,33 +334,33 @@ on it before any response for it is sent. `progress(w)` takes a watcher's persis
 channel's progress fact (`progFact γc.prog`: the response of id `-1` it may send carries it);
 `rev()` returns the last revision of a non-empty log `L` read, running the caller's read callback
 `P.RevCb F` at the read (2026-11-05: `WatchStream.Rev`'s update fires there) and returning its
-`F L`. Every call is lent the caller's `P.R` (the store's reader slots:
+`F L`. Every call is lent the caller's `P.R rt`, of either kind (the store's reader slots:
 `rev` opens a read transaction, the others take the store's locks). -/
 def isWatchable (wa : GoInterface) (P : WatchParams GF) : IProp GF :=
   iprop(∃ wi : GoInterfaceOk, ⌜wa = GoInterface.ok wi⌝ ∗
-    □ (∀ (key endk fcs : GoSlice) (k e : List w8) (fs : List (EvM → Bool)) (startRev id : w64)
+    □ (∀ (rt : Bool) (key endk fcs : GoSlice) (k e : List w8) (fs : List (EvM → Bool)) (startRev id : w64)
         (ch : GoChan) (γc : WatchChanNames) (L : List Loc) (Back : Loc → IProp GF),
       {{ key ↦*□ k ∗ endk ↦*□ e ∗ P.FI fcs fs ∗ P.C ch ∗
-          P.CR ch γc L ∗ P.R ∗ P.T ∗ ⌜0 ≤ sint.Z startRev ∧ id ≠ W64 (-1)⌝ ∗
+          P.CR ch γc L ∗ P.R rt ∗ P.T ∗ ⌜0 ≤ sint.Z startRev ∧ id ≠ W64 (-1)⌝ ∗
           P.RegCb ch γc (watchRangeOf k e endk startRev id) fs Back }}
         (App (App (App (App (App (App (Val #(methods wi.ty go!"watch" wi.v)) (Val #key))
           (Val #endk)) (Val #startRev)) (Val #id)) (Val #ch)) (Val #fcs))
       {{ (w : Loc) (c : GoFunc), RET (PairV #w #c);
-          ⌜w ≠ null⌝ ∗ P.IW w ∗ P.OC w γc ∗ cancelSpec P c w ∗ P.CR ch γc (w :: L) ∗ P.R ∗
+          ⌜w ≠ null⌝ ∗ P.IW w ∗ P.OC w γc ∗ cancelSpec P c w ∗ P.CR ch γc (w :: L) ∗ P.R rt ∗
           (∃ lo : Nat, P.IWF w (watchRangeOf k e endk startRev id) fcs lo) ∗
           ⌜(w :: L).length + 3 ≤ 2 ^ 63⌝ ∗ P.WS w ∗ Back w }}) ∗
-    □ (∀ w : Loc,
-      {{ P.IW w ∗ P.R }} (App (Val #(methods wi.ty go!"progress" wi.v)) (Val #w))
-      {{ RET #(); P.R }}) ∗
-    □ (∀ (m : Loc) (dq : DFrac) (M : GMap w64 Loc) (γc : WatchChanNames) (o : Bool) (ch : GoChan)
-        (L : List Loc),
+    □ (∀ (rt : Bool) (w : Loc),
+      {{ P.IW w ∗ P.R rt }} (App (Val #(methods wi.ty go!"progress" wi.v)) (Val #w))
+      {{ RET #(); P.R rt }}) ∗
+    □ (∀ (rt : Bool) (m : Loc) (dq : DFrac) (M : GMap w64 Loc) (γc : WatchChanNames) (o : Bool)
+        (ch : GoChan) (L : List Loc),
       {{ m ↦${dq} M ∗ □ (∀ (id : w64) (w : Loc), ⌜M !! id = some w⌝ -∗ P.IW w ∗ P.OC w γc) ∗
-          progFact γc.prog ∗ progCompl P γc M o ch L ∗ P.R }}
+          progFact γc.prog ∗ progCompl P γc M o ch L ∗ P.R rt }}
         (App (Val #(methods wi.ty go!"progressAll" wi.v)) (Val #m))
-      {{ (b : Bool), RET #b; m ↦${dq} M ∗ progCompl P γc M o ch L ∗ P.R }}) ∗
-    □ (∀ F : Log → IProp GF,
-      {{ P.R ∗ P.RevCb F }} (App (Val #(methods wi.ty go!"rev" wi.v)) (Val #()))
-      {{ (r : w64), RET #r; P.R ∗ ∃ L : Log, F L ∗ ⌜L ≠ [] ∧ r = W64 ((L.length : Int) - 1)⌝ }}))
+      {{ (b : Bool), RET #b; m ↦${dq} M ∗ progCompl P γc M o ch L ∗ P.R rt }}) ∗
+    □ (∀ (rt : Bool) (F : Log → IProp GF),
+      {{ P.R rt ∗ P.RevCb F }} (App (Val #(methods wi.ty go!"rev" wi.v)) (Val #()))
+      {{ (r : w64), RET #r; P.R rt ∗ ∃ L : Log, F L ∗ ⌜L ≠ [] ∧ r = W64 ((L.length : Int) - 1)⌝ }}))
 
 instance isWatchable_persistent (wa : GoInterface) (P : WatchParams GF) :
     Persistent (isWatchable wa P) := by

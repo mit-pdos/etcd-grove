@@ -118,7 +118,9 @@ theorem stream.act.wp_proof
       iframe
     · rw [hwsv]
       (try wp_auto)
-      wp_apply (hProg T.ep.ι.kv T.σs.ws id) $$ [$Hws2 $Hrdr] as Hrdr
+      have hProgR := fun γ ι => hProg γ ι false
+      simp only [mvcc.api.revRd_false] at hProgR
+      wp_apply (hProgR T.ep.ι.kv T.σs.ws id) $$ [$Hws2 $Hrdr] as Hrdr
       (try wp_auto)
       iapply HΦ
       iexists C
@@ -130,7 +132,9 @@ theorem stream.act.wp_proof
   · -- the stream's progress
     rw [hwsv]
     (try wp_auto)
-    wp_apply (hProgAll T.ep.ι.kv T.σs.ws) $$ [$Hws2 $Hrdr] as %b Hrdr
+    have hProgAllR := fun γ ι => hProgAll γ ι false
+    simp only [mvcc.api.revRd_false] at hProgAllR
+    wp_apply (hProgAllR T.ep.ι.kv T.σs.ws) $$ [$Hws2 $Hrdr] as %b Hrdr
     (try wp_auto)
     iapply HΦ
     iexists C
@@ -161,7 +165,9 @@ theorem stream.act.wp_proof
     ihave Hau := reader_au hpers hreach T.ep.ks T.ep.γh T.ep.i T.ep.mp T.ep.m T.ep.ι T.ep.kv q
       nn 0 $$ [$Hinc $Hnn $Hc0]
     ihave Hau := Hau $$ Hret
-    wp_apply (hRev T.ep.ι.kv T.σs.ws
+    have hRevR := fun γ ι => hRev γ ι false
+    simp only [mvcc.api.revRd_false] at hRevR
+    wp_apply (hRevR T.ep.ι.kv T.σs.ws
         (fun σ => iprop(ghostVar T.ep.ι.ret q () ∗ readQ T.ep.ks T.ep.γh T.ep.m σ ∗
           ⌜nn ≤ σ.rev ∧ 0 ≤ Int.toNat (σ.crev + 1)⌝))) $$ [$Hws2 $Hrdr $Hau]
       as %rv ⟨Hrdr, %σ, ⟨Hret, #HQ, %Hnc⟩, %Hrv⟩
@@ -211,7 +217,9 @@ theorem stream.act.wp_proof
     rw [hwsv]
     (try wp_auto)
     have hkne : k ≠ [] := Hkne k Hkin
-    wp_apply (hWatch T.ep.ι.kv T.σs.ws todoCtxVal
+    have hWatchR := fun γ ι => hWatch γ ι false
+    simp only [mvcc.api.revRd_false] at hWatchR
+    wp_apply (hWatchR T.ep.ι.kv T.σs.ws todoCtxVal
         { Values := GMap.empty, Deadline := none, Done_gn := ⟨0, 0⟩, PDone := iprop(True) }
         sk sk slice.nil k k [] (W64 0) (fun _ _ _ => iprop(True)))
       $$ [Hrdr] as %id %err ⟨Hrdr, Hres⟩

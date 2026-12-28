@@ -69,16 +69,19 @@ thread pool's loan) and its thread's level-`0` token, which the backend's lock-o
 `SharedBufReadTxMode`: `mode` is not `ConcurrentReadTxMode`) takes for the shared read transaction's lock;
 no reader of the store's readers' pool, nothing read. The caller's read callback runs at the read, under
 `s.revMu`, as in `spec`, and its result `F log crev` is returned with the transaction (`isTxnBare`) at the
-log read and the compaction revision observed. -/
+log read and the compaction revision observed. As in `spec`, a caller lending a fraction of the committed
+log's authority (`logLent`) learns the log read is the one it names. -/
 abbrev mvcc.store.Read.specBare : Prop :=
-  ∀ (s : Loc) (γ : mvcc.StoreNames) (mode : w32) (trace : Loc) (F : mvcc.Log → Int → IProp GF),
+  ∀ (s : Loc) (γ : mvcc.StoreNames) (mode : w32) (trace : Loc)
+    (oa : Option (Qp × mvcc.Log)) (F : mvcc.Log → Int → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       mvcc.isStore s γ ∗ ▷ mvcc.revSlot s γ ∗ levelTok 0 ∗ ⌜mode ≠ W32 1⌝ ∗ ⌜trace ≠ null⌝ ∗
-      mvcc.readCbC γ F }}
+      mvcc.logLent γ.idx oa ∗ mvcc.readCbC γ F }}
     (App (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"Read")) (Val #mode)) (Val #trace))
   {{ (mw : Loc), RET #(interface.mkOk (go.GoType.PointerType metricsTxnWrite.ty) #mw);
       ∃ (log : mvcc.Log) (rev : w64) (crev : Int), mvcc.isTxnBare mw s γ trace log rev crev ∗
-        F log crev }}
+        ⌜2 ≤ log.length ∧ log.length < 2 ^ 63⌝ ∗ mvcc.logLent γ.idx oa ∗
+        ⌜∀ q L, oa = some (q, L) → log = L⌝ ∗ F log crev }}
 
 end spec
 

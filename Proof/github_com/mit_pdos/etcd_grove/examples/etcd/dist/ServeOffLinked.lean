@@ -152,7 +152,7 @@ theorem kaEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     (γr : ReadNames) (γk : KVNames) (ics : List GoFunc) (ims is : GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (Hsreg : v3rpc.leaseSReg ql ∈ sregs) (Hnd : ((regs ++ sregs).map Prod.fst).Nodup)
-    (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (HT : threadBound GF ≤ 2 ^ 30 - 1)
+    (hA : A.revR = mvcc.api.revRd E.γ true) (HT : threadBound GF ≤ 2 ^ 30 - 1)
     (HL : srvLevels (GF := GF)) (Hms : v3rpc.ServerMethodSets) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -864,7 +864,7 @@ theorem leaseEnts_servedP [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemO
     (A : v3rpc.KVAns GF) (sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (il im iu : GoFunc) (lm : lease.Mode) (hρ : ρ.rd = γr) (hm : γr.kv.lm = lm)
     (γk : KVNames) (hk : kvCongr ρ.kv γk)
-    (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (hau : ρ.kv.au = false)
+    (hA : A.revR = mvcc.api.revRd E.γ true) (hau : ρ.kv.au = false)
     (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1)
     (HL : srvLevels (GF := GF)) (hnd : ((regs ++ sregs).map Prod.fst).Nodup) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -1089,7 +1089,7 @@ theorem leaseEnts_served [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk
     (A : v3rpc.KVAns GF) (sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (il im iu : GoFunc) (lm : lease.Mode) (hρ : ρ.rd = γr) (hm : γr.kv.lm = lm)
     (γk : KVNames) (hk : kvCongr ρ.kv γk)
-    (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (hau : ρ.kv.au = false)
+    (hA : A.revR = mvcc.api.revRd E.γ true) (hau : ρ.kv.au = false)
     (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1) (hP : leasePeersOk)
     (HL : srvLevels (GF := GF)) (hnd : ((regs ++ sregs).map Prod.fst).Nodup) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -1120,7 +1120,7 @@ The running lessor may be a fresh generation of the client-facing history. -/
 abbrev ServesLeaseEntries (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (L : IProp GF)
     (admits : GoString → GrpcSvcEntry GF → Prop) : Prop :=
   ∀ (A : v3rpc.KVAns GF) (sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
-    (il im iu : GoFunc), A.revR = mvcc.api.mvccReaders E.γ 1 →
+    (il im iu : GoFunc), A.revR = mvcc.api.revRd E.γ true →
     receiptBound GF ≤ 2 ^ 48 → threadBound GF ≤ 2 ^ 30 - 1 →
     ((regs ++ sregs).map Prod.fst).Nodup →
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗

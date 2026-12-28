@@ -21,11 +21,12 @@ Contents:
 * `srvStop.keepML` (`srvStop.keep` at `none`, `srvStop.keepL L.RD` at `some L`), `srvStop.slotL`, `srvStop.slot_introL`;
 * `srvStop.restL`, what the stop's cleanup takes of the keep besides the raft part, and `srvStop.keepML_split`;
   `srvStop.dataDirFieldL`;
-* `srvStopImgL`, the done-escrow's image at the mode (`srvDiskImage` at `none`, the crash stop's `IL L …` at `some L`).
+* `srvStopImgL`, the done-escrow's image at the mode (`srvStopImage` at `none`, the crash stop's `IL L …` at `some L`).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLentMode
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.GoAttachLoan
 
 @[expose] public section
 
@@ -323,6 +324,126 @@ theorem srvStop.slotL_mem (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv
     iframe Hk
     ipureintro; exact ⟨hm, h⟩
 
+/-- (#102 item 6, C0, 2026-12-22) **A hash monitor's store reader token** (`monitorKVHash`'s, `monitorCompactHash`'s): the
+right to take one reader token for the goroutine's life, lent by `start` out of the stop's slot. Not from the gRPC run
+pool (`srvRunPool`, until then): a monitor is in the wait group, so `run` has its token back after `wg.Wait()`,
+however the request goroutines' tokens come back. -/
+abbrev srvMonTicket (E : apply.AEnv GF) (γg : GoNames) : IProp GF :=
+  goLoanTicket γg (mvcc.api.mvccReaders E.γ 1)
+
+/-- **`run`'s right to the two monitors' tokens** once `wg.Wait()` returned (`srvMonOwed_reclaim`). -/
+def srvMonOwed (E : apply.AEnv GF) (γg : GoNames) : IProp GF :=
+  iprop(goLoanOwed γg (mvcc.api.mvccReaders E.γ 1) ∗ goLoanOwed γg (mvcc.api.mvccReaders E.γ 1))
+
+theorem srvMonTickets_alloc (E : apply.AEnv GF) (γg : GoNames) :
+    mvcc.api.mvccReaders E.γ 1 ∗ mvcc.api.mvccReaders E.γ 1 ⊢
+      |={⊤}=> srvMonTicket (GF := GF) E γg ∗ srvMonTicket E γg ∗ srvMonOwed E γg := by
+  iintro ⟨H1, H2⟩
+  imod goLoan_alloc γg _ ⊤ $$ H1 with ⟨Ht1, Ho1⟩
+  imod goLoan_alloc γg _ ⊤ $$ H2 with ⟨Ht2, Ho2⟩
+  imodintro
+  iframe Ht1 Ht2
+  iunfold srvMonOwed
+  iframe Ho1 Ho2
+
+/-- **`run` has the monitors' two tokens back** after `wg.Wait()`. -/
+theorem srvMonOwed_reclaim (E : apply.AEnv GF) (γg : GoNames) :
+    srvMonOwed (GF := GF) E γg ∗ goNoPending γg ⊢
+      |={⊤}=> ▷ (mvcc.api.mvccReaders E.γ 1 ∗ mvcc.api.mvccReaders E.γ 1) := by
+  iintro ⟨H, #Hn⟩
+  iunfold srvMonOwed at H
+  icases H with ⟨H1, H2⟩
+  imod goLoan_reclaim γg _ $$ [$H1 $Hn] with H1
+  imod goLoan_reclaim γg _ $$ [$H2 $Hn] with H2
+  imodintro
+  inext
+  iframe H1 H2
+
+/-- **All `start` lent, back** (`run`, after `s.wg.Wait()`; #102 item 6, 2026-12-27): the requests' readers and the hash
+monitors' two tokens. -/
+theorem srvLent_collect (hRdS : mvcc.api.mvccReaders_split.law (GF := GF)) (E : apply.AEnv GF) (γg : GoNames) :
+    srvReqRdOwed (GF := GF) γg E.γ E.γlv ∗ srvMonOwed E γg ∗ goNoPending γg ⊢
+      |={⊤}=> ▷ (srvReqRdStock E.γ E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗ mvcc.api.mvccReaders E.γ 1) := by
+  iintro ⟨Hr, Hm, #Hn⟩
+  imod srvReqRd_collect γg E.γ E.γlv hRdS $$ [Hr] with Hr
+  · iframe Hr Hn
+  imod srvMonOwed_reclaim E γg $$ [Hm] with Hm
+  · iframe Hm Hn
+  imodintro
+  inext
+  iframe Hr Hm
+
+/-- (#102 item 6, C0, 2026-12-22) **The stop's slot less the two store reader tokens lent to the hash monitors**
+(`srvStop.slotL_lend`; `srvMonOwed`) **and the requests' readers** (`srvReqRdOwed`, 2026-12-27): the keep
+from them, with the member's guarantee apart. `run`'s, which has both back after `wg.Wait()`. -/
+def srvStop.slotOwedL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γrn : RNNames GF) (Er : RNEnv GF) :
+    IProp GF :=
+  iprop(⌜SrvLent.memAt lent s Er.γr γrn.id γrn.commit0⌝ ∗
+    ∃ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γk : GName),
+      (srvReqRdStock E.γ E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗ mvcc.api.mvccReaders E.γ 1 -∗ srvStop.keepML lent s cfg E γrn γk Er.γr) ∗
+      ⌜Er.ST = srvTrStopK γk ∧ Er.keep = lent.isSome⌝)
+
+/-- The keep's store reader tokens, two of them apart, and the requests' readers. -/
+theorem srvStop.keepML_lend (hRdS : mvcc.api.mvccReaders_split.law (GF := GF)) (lent : Option (SrvLent GF)) (s : Loc)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName)
+    (γr : ReadNames) :
+    srvStop.keepML (GF := GF) lent s cfg E γrn γk γr ⊢
+      srvReqRdStock E.γ E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗ mvcc.api.mvccReaders E.γ 1 ∗
+      (srvReqRdStock E.γ E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗ mvcc.api.mvccReaders E.γ 1 -∗ srvStop.keepML lent s cfg E γrn γk γr) := by
+  obtain ⟨m, hm⟩ := srvKeepRdN_two
+  cases lent with
+  | none =>
+    rw [srvStop.keepML_none]
+    iintro H
+    icases srvStop.keep_lend s cfg E γrn γk $$ H with ⟨Hh, H, Hk⟩
+    rw [hm]
+    icases (hRdS E.γ (m + 1) 1).1 $$ H with ⟨H, H1⟩
+    icases (hRdS E.γ m 1).1 $$ H with ⟨H, H2⟩
+    iframe Hh H1 H2
+    iintro ⟨Hh, H1, H2⟩
+    iapply Hk
+    iframe Hh
+    iapply (hRdS E.γ (m + 1) 1).2
+    iframe H1
+    iapply (hRdS E.γ m 1).2
+    iframe H H2
+  | some L =>
+    rw [srvStop.keepML_some]
+    unfold srvStop.keepL
+    iintro ⟨⟨Hc, Hk, Hg, Hl, Ha, H, Hrest⟩, %hmem⟩
+    rw [hm]
+    icases (hRdS E.γ (m + 1) 1).1 $$ H with ⟨H, H1⟩
+    icases (hRdS E.γ m 1).1 $$ H with ⟨H, H2⟩
+    iframe Hg H1 H2
+    iintro ⟨Hg, H1, H2⟩
+    isplitl
+    · iframe Hc Hk Hg Hl Ha
+      isplitl [H H1 H2]
+      · iapply (hRdS E.γ (m + 1) 1).2
+        iframe H1
+        iapply (hRdS E.γ m 1).2
+        iframe H H2
+      iexact Hrest
+    ipureintro; exact hmem
+
+/-- **`start` lends the hash monitors two store reader tokens of the stop's slot, and the requests their readers.** -/
+theorem srvStop.slotL_lend (hRdS : mvcc.api.mvccReaders_split.law (GF := GF)) (lent : Option (SrvLent GF)) (s : Loc)
+    (E : apply.AEnv GF) (γrn : RNNames GF) (Er : RNEnv GF) :
+    srvStop.slotL (GF := GF) lent s E γrn Er ⊢
+      srvReqRdStock E.γ E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvStop.slotOwedL lent s E γrn Er := by
+  iintro H
+  icases srvStop.slotL_mem lent s E γrn Er $$ H with ⟨%hm, H⟩
+  iunfold srvStop.slotL at H
+  icases H with ⟨%cfg, %γk, Hk, %h⟩
+  icases srvStop.keepML_lend hRdS lent s cfg E γrn γk Er.γr $$ Hk with ⟨Hh, H1, H2, Hk⟩
+  iframe Hh H1 H2
+  iunfold srvStop.slotOwedL
+  isplitr
+  · ipureintro; exact hm
+  iexists cfg, γk
+  iframe Hk
+  ipureintro; exact h
+
 /-- **What the stop's cleanup takes of the keep, at the start mode**: at `none` the three sealed consumers' parts
 (`srvStop.keep_split`'s, what `stopCleanupImage.spec` takes); at a lent start `srvStop.keepL`'s rows but the raft part's
 (`rnStopClaim`, `srvTrKeyOf`), the image's directory row `L.RD` in place of `srvRestartDirs`. -/
@@ -331,9 +452,10 @@ def srvStop.restL (lent : Option (SrvLent GF)) (s : Loc) (cfg : go_etcd_io.etcd.
   match lent with
   | none => iprop(srvStop.cleanupPart s E ∗ srvStop.censusPart s E cfg ∗ srvStop.imagePart s cfg γrn)
   | some L => iprop(
+      srvReqRdStock E.γ E.γlv ∗
       (∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp) ∗
       srvCleanupOn s E ∗
-      mvcc.api.mvccReaders E.γ (srvKeepRdN + 1) ∗
+      mvcc.api.mvccReaders E.γ srvKeepRdN ∗
       srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ cfg.AutoCompactionRetention' ∗
       (∃ cp : GoInterface, srvCompactorAddr s ↦□ cp) ∗
       (letI : MemStorReg GF := ⟨γrn.node.reg⟩; ∃ M : GMap Loc MemStorNamesRec, iprop(memStorRegAuth M ∗
@@ -390,24 +512,24 @@ theorem srvStop.dataDirFieldL (lent : Option (SrvLent GF)) (s : Loc)
   | some L =>
     rw [srvStop.keepML_some]
     unfold srvStop.keepL
-    iintro ⟨⟨Hc, #Hk, Hl, #Ha, Hr, #Hret, Hcp, Hreg, #Hdd, Hrest⟩, %hm⟩
+    iintro ⟨⟨Hc, #Hk, Hg, Hl, #Ha, Hr, #Hret, Hcp, Hreg, #Hdd, Hrest⟩, %hm⟩
     iframe Hdd
     isplitl
-    · iframe Hc Hk Hl Ha Hr Hret Hcp Hreg Hrest
+    · iframe Hc Hk Hg Hl Ha Hr Hret Hcp Hreg Hrest
     ipureintro; exact hm
 
-/-- **The done-escrow's image at the start mode**: the stopped member's image at `none` (`srvDoneInv`'s,
+/-- **The done-escrow's image at the start mode**: the stopped member's image, at auth off, at `none` (`srvStopImage`, `srvDoneInv`'s,
 `srvStopImgL_none`); at a lent start the crash stop's `IL L ρ.rd γrn dd` (what the stop leaves at the crash mode,
 option (b) of the P10 plan: piece 3 fixes `IL`; the threading here is generic in it). -/
 def srvStopImgL (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF) (lent : Option (SrvLent GF))
     (ρ : ReqNames) (γrn : RNNames GF) (dd : GoString) : IProp GF :=
   match lent with
-  | none => srvDiskImage ρ.rd.raft.raft ρ γrn.id dd
+  | none => srvStopImage ρ.rd.raft.raft ρ γrn.id dd
   | some L => IL L ρ.rd γrn dd
 
 theorem srvStopImgL_none (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF) (ρ : ReqNames)
     (γrn : RNNames GF) (dd : GoString) :
-    srvStopImgL (GF := GF) IL none ρ γrn dd = srvDiskImage ρ.rd.raft.raft ρ γrn.id dd := rfl
+    srvStopImgL (GF := GF) IL none ρ γrn dd = srvStopImage ρ.rd.raft.raft ρ γrn.id dd := rfl
 
 /-- The image reads no wait registry (`srvDoneInv_wait`'s: `start` hands `run` the request names with a fresh one). -/
 theorem srvStopImgL_wait (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF) (lent : Option (SrvLent GF))

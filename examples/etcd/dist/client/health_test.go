@@ -7,14 +7,18 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"go.uber.org/zap"
 
 	"go.etcd.io/etcd/client/pkg/v3/transport"
+	clientv3 "go.etcd.io/etcd/client/v3"
 	"go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp"
 
+	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/deployment"
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
 	"github.com/mit-pdos/etcd-grove/examples/lib/walarea"
 )
@@ -29,6 +33,18 @@ func serveHTTP(t *testing.T, h http.Handler) string {
 	go s.Serve(l)
 	t.Cleanup(func() { s.Close() })
 	return l.Addr().String()
+}
+
+// TestStops: a 503 is allowed only of a member whose program can stop: StopAfter set, with auth off or on.
+func TestStops(t *testing.T) {
+	d := deployment.Deployment{Members: []deployment.Member{{StopAfter: 1}, {}, {StopAfter: -1}}}
+	if s := d.Stops(); !slices.Equal(s, []bool{true, false, false}) {
+		t.Errorf("Stops %v", s)
+	}
+	d.Cfg.Auth = true
+	if s := d.Stops(); !slices.Equal(s, []bool{true, false, false}) {
+		t.Errorf("Stops with auth %v", s)
+	}
 }
 
 // TestHealthThreeMembers: the health workload against three in-process members serving etcd's health
@@ -94,7 +110,7 @@ func TestHealthThreeMembers(t *testing.T) {
 			}
 		}
 	}()
-	r := RunHealth(eps, heps, 2, 200)
+	r := RunHealth(eps, heps, make([]bool, len(eps)), 2, 200)
 	close(stop)
 	<-done
 	var fresh, local int
@@ -128,7 +144,7 @@ func TestHealthThreeMembers(t *testing.T) {
 			}
 			freshCheck(writer, member, heps[2], healthPath(k), tr, cnt)
 		} else {
-			localCheck(heps[2], healthPath(k), tr, cnt)
+			localCheck(heps[2], healthPath(k), false, tr, cnt)
 		}
 	}
 	if cnt.fresh != 0 || cnt.local != healthPaths-healthFreshPaths {
@@ -141,7 +157,26 @@ func TestHealthThreeMembers(t *testing.T) {
 	unhealthy := serveHTTP(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "[-]serializable_read failed", http.StatusServiceUnavailable)
 	}))
-	if !panics(func() { localCheck(unhealthy, "/livez", tr, cnt) }) {
+	if !panics(func() { localCheck(unhealthy, "/livez", false, tr, cnt) }) {
 		t.Error("localCheck did not panic on an unhealthy answer")
+	}
+
+	// at a member that may stop, a 503 is allowed to the endpoints that read the store and to no other
+	var asked atomic.Value
+	stopped := serveHTTP(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Store(r.URL.Path)
+		http.Error(w, "failed", http.StatusServiceUnavailable)
+	}))
+	panicked := map[string]bool{} // by the path asked
+	for n := 0; n < 300; n++ {
+		p := panics(func() { healthRound([]*clientv3.Client{writer}, []string{stopped}, []bool{true}, tr, cnt) })
+		panicked[asked.Load().(string)] = p
+	}
+	for k := 0; k < healthPaths; k++ {
+		path := healthPath(k)
+		p, ok := panicked[path]
+		if want := path == "/readyz/data_corruption" || path == "/readyz/non_learner"; !ok || p != want {
+			t.Errorf("a 503 to %s at a member that may stop: asked %v, panicked %v, expected %v", path, ok, p, want)
+		}
 	}
 }

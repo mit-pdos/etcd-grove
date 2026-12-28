@@ -9,12 +9,13 @@ of `startHandler`, `errHandler`, `GetLogger` and `Err`, for the pieces of `Start
   shares back (`errSend γ 1`: `Close`, after `wg.Wait`) may close it. A receiver needs no right, and gets any error, or nil once it is closed.
 * **The stop channel** (`isStopc`): closed or not, nothing is ever sent on it.
 * **`etcdShared e c γ`** (persistent): what every goroutine of the `Etcd` at `e` reads of it, once `errc` is made and the configuration `c` is no
-  longer written. `ownHandlers e γ`: the right to start handlers, `StartEtcd`'s, and then `Close`'s to wait for them.
+  longer written, and its server runs (`serverStopping`: `errHandler` asks it whether it is stopping, #102 item 6). `ownHandlers e γ`: the right to start handlers, `StartEtcd`'s, and then `Close`'s to wait for them.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.embed.LoggerMu
 public import Spec.go_uber_org.zap.Defs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
 public import Perennial.Proof.sync.WaitGroupTokJoinL
 public import Perennial.Spec.sync.WaitGroup__Wait
 public import Perennial.Golang.Theory.Chan.Idioms.Broadcast
@@ -371,11 +372,18 @@ theorem embed.loggerPool_init (mu : Loc) (Hb : threadBound GF ≤ 2 ^ 30 - 1) :
   unfold embed.loggerPool
   exact embed.ownLoggerMu_poolL mu _ 1 Hb
 
+/-- **The channel that says that the server at `srv` is stopping** (persistent): `srv.StoppingNotify()`, closed or not. -/
+def embed.serverStopping (srv : Loc) : IProp GF := iprop(∃ ch : Loc, srvStoppingAddr srv ↦□ ch ∗ stopChan ch)
+
+instance embed.serverStopping_persistent (srv : Loc) : Persistent (embed.serverStopping (hG := hG) srv) := by
+  unfold embed.serverStopping; infer_instance
+
 /-- **What the goroutines of the `Etcd` at `e` read of it** (persistent; see the file header). -/
 def embed.etcdShared (e : Loc) (c : go_etcd_io.etcd.server.v3.embed.Config) (γ : embed.EtcdNames) : IProp GF :=
   iprop("#Hcfg" ∷ (structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"cfg" e) ↦□ c ∗
     "#Hlg" ∷ zapLoggerOk c.logger' ∗ "#Hpool" ∷ embed.loggerPool c.loggerMu' γ.logger ∗
     "#Hstop" ∷ (∃ stopc : Loc, (structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"stopc" e) ↦□ stopc ∗ embed.isStopc stopc) ∗
+    "#Hserver" ∷ (∃ srv : Loc, (structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"Server" e) ↦□ srv ∗ embed.serverStopping srv) ∗
     "#Herr" ∷ ∃ errc : Loc, (structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"errc" e) ↦□ errc ∗ embed.isErrc errc γ)
 
 instance embed.etcdShared_persistent (e : Loc) (c : go_etcd_io.etcd.server.v3.embed.Config) (γ : embed.EtcdNames) :
@@ -400,14 +408,15 @@ theorem embed.ownHandlers_init (e : Loc) (γ : embed.EtcdNames) (Hb : threadBoun
   iintro - H
   iexact H
 
-/-- **The new `Etcd` at `e` is shared**, once `errc` is made and nothing writes its configuration any more. -/
-theorem embed.etcdShared_init (e errc : Loc) (c : go_etcd_io.etcd.server.v3.embed.Config) (γ : embed.EtcdNames) (Hb : threadBound GF ≤ 2 ^ 30) :
+/-- **The new `Etcd` at `e` is shared**, once its server `srv` runs, `errc` is made and nothing writes its configuration any more. -/
+theorem embed.etcdShared_init (e errc srv : Loc) (c : go_etcd_io.etcd.server.v3.embed.Config) (γ : embed.EtcdNames) (Hb : threadBound GF ≤ 2 ^ 30) :
     (structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"cfg" e) ↦ c ∗ zapLoggerOk c.logger' ∗ embed.loggerPool c.loggerMu' γ.logger ∗
       (∃ stopc : Loc, (structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"stopc" e) ↦ stopc ∗ embed.isStopc stopc) ∗
+      ((structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"Server" e) ↦□ srv ∗ embed.serverStopping srv) ∗
       (structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"errc" e) ↦ errc ∗ embed.isErrc errc γ ∗ embed.errSend γ 1 ∗
       (structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"wg" e) ↦ (zeroValDef : _root_.Perennial.sync.WaitGroup) ⊢
       |={⊤}=> embed.etcdShared (GF := GF) (hG := hG) e c γ ∗ embed.ownHandlers e γ := by
-  iintro ⟨Hc, #Hlg, #Hpool, ⟨%stopc, Hs, #Hstop⟩, He, #Herr, Hsend, Hwg⟩
+  iintro ⟨Hc, #Hlg, #Hpool, ⟨%stopc, Hs, #Hstop⟩, ⟨#Hsrv, #Hstg⟩, He, #Herr, Hsend, Hwg⟩
   ipersist Hc
   ipersist Hs
   ipersist He

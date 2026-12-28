@@ -700,7 +700,7 @@ theorem mvcc.watchableStore.watch.wp_proof
     (hCancel : mvcc.watchableStore.cancelWatcher.spec (GF := GF) (hG := hG)) :
     mvcc.watchableStore.watch.spec (GF := GF) (hG := hG) := by
   have hAdd := mvcc.watcherGroup.add.spec_group hAdd
-  intro s st γ key endk fcs k e fs startRev id ch γc L Back
+  intro s st γ rt key endk fcs k e fs startRev id ch γc L Back
   simp only [mvcc.storeWatchParams]
   wp_start as ⟨#Hws, #Hk, #He, #Hfi, -, HCR, HR, Htok, %Hsr0, Hcb⟩
   obtain ⟨Hsr, Hidm⟩ := Hsr0
@@ -717,9 +717,9 @@ theorem mvcc.watchableStore.watch.wp_proof
   icases HgsS with ⟨#HgsI, -, -⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  iunfold mvcc.watchReader at HR
+  iunfold mvcc.watchReaderB at HR
   icases HR with ⟨Hsr0, Hmur⟩
-  iunfold mvcc.storeReader at Hsr0; iunfold mvcc.storeReaderC at Hsr0
+  iunfold mvcc.storeReaderB at Hsr0
   iNamedSuffix Hsr0 "R"
   wp_auto
   wp_apply +noauto sync.RWMutex.wp_Lock_guard $$ [$Hmu] as ⟨Hwl, HP⟩
@@ -946,9 +946,9 @@ theorem mvcc.watchableStore.watch.wp_proof
         rw [← hwc]
         iframe Hic Hinv HCR
       isplitl [Hmur HmuR HrevMuR HtkR]
-      · iunfold mvcc.watchReader
+      · iunfold mvcc.watchReaderB
         iframe Hmur
-        iunfold mvcc.storeReader; iunfold mvcc.storeReaderC
+        iunfold mvcc.storeReaderB
         simp only [named]
         iframe HmuR HrevMuR HtkR
       isplitr
@@ -1058,9 +1058,9 @@ theorem mvcc.watchableStore.watch.wp_proof
         rw [← hwc]
         iframe Hic Hinv HCR
       isplitl [Hmur HmuR HrevMuR HtkR]
-      · iunfold mvcc.watchReader
+      · iunfold mvcc.watchReaderB
         iframe Hmur
-        iunfold mvcc.storeReader; iunfold mvcc.storeReaderC
+        iunfold mvcc.storeReaderB
         simp only [named]
         iframe HmuR HrevMuR HtkR
       isplitr
@@ -1180,9 +1180,9 @@ theorem mvcc.watchableStore.watch.wp_proof
           rw [← hwc]
           iframe Hic Hinv HCR
         isplitl [Hmur HmuR HrevMuR HtkR]
-        · iunfold mvcc.watchReader
+        · iunfold mvcc.watchReaderB
           iframe Hmur
-          iunfold mvcc.storeReader; iunfold mvcc.storeReaderC
+          iunfold mvcc.storeReaderB
           simp only [named]
           iframe HmuR HrevMuR HtkR
         isplitr
@@ -1293,9 +1293,9 @@ theorem mvcc.watchableStore.watch.wp_proof
         rw [← hwc]
         iframe Hic Hinv HCR
       isplitl [Hmur HmuR HrevMuR HtkR]
-      · iunfold mvcc.watchReader
+      · iunfold mvcc.watchReaderB
         iframe Hmur
-        iunfold mvcc.storeReader; iunfold mvcc.storeReaderC
+        iunfold mvcc.storeReaderB
         simp only [named]
         iframe HmuR HrevMuR HtkR
       isplitr

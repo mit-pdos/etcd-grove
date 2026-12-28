@@ -377,8 +377,7 @@ Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.CatchUpC12
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.BootFreshStorage  # bootstrapNewWAL.wp_proofFreshU, bootstrapStorage.wp_proofFreshU
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.BootFreshWalkG  # bootstrap.wp_proofFreshWalk
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentRun  # MainDeploymentLogger.wp_proofRunR, MainDeployment.wp_proofRunR
-Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerRun  # MainLogger.wp_proofRunC
-Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerRunB  # MainLogger.wp_proofRunB
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerRunAt  # MainLogger.wp_proofRunU, MainLogger.wp_proofRunB, MainLogger.wp_proofRunOff, MainLogger.wp_proofRunOn
 Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Base  # errors.New.wp_proofErrorStringStruct
 Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.HView  # max.wp_proofU64
 Proof.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.cmd.client.Main  # main.wp_proof

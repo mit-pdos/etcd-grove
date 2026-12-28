@@ -41,10 +41,10 @@ theorem srvDoneInvG_take (Img : IProp GF) (c : GName) :
 
 /-- `HardStop` at any escrow (`InvRestart.lean`'s `HardStop.specG`; etcd_safe P5). -/
 theorem EtcdServer.HardStop.wp_proofG : EtcdServer.HardStop.specG (GF := GF) (hG := hG) := by
-  intro s E ρ dd Img SR
+  intro s γg E ρ dd Img SR
   wp_start as ⟨Hr, Hba⟩
   iunfold srvStopRightG at Hr
-  icases Hr with ⟨%stc, %dnc, %γst, %γd, %c, #Hstc, #Hbag, #Hdnc, #Hdn, Hc, -⟩
+  icases Hr with ⟨%stc, %dnc, %γst, %γd, %c, Hh, #Hstc, #Hbag, #Hdnc, #Hdn, Hc, -⟩
   ihave #Hdch := ownBroadcastChan_is_chan _ _ _ _ $$ Hdn
   wp_auto_lc 4
   wp_apply_core chan.wp_select_blocking_nil
@@ -58,8 +58,8 @@ theorem EtcdServer.HardStop.wp_proofG : EtcdServer.HardStop.specG (GF := GF) (hG
     · ipureintro; exact ⟨rfl, rfl⟩
     isplitr
     · iapply is_bag_is_chan $$ Hbag
-    iapply bag_send_au γst stc _ () _ $$ [$Hlc1 $Hlc2] Hbag [Hba]
-    · iexact Hba
+    iapply bag_send_au γst stc _ () _ $$ [$Hlc1 $Hlc2] Hbag [Hh Hba]
+    · iframe Hh Hba
     inext
     wp_auto
     wp_apply_core chan.wp_receive dnc γd $$ Hdch
@@ -92,9 +92,9 @@ theorem EtcdServer.HardStop.wp_proofG : EtcdServer.HardStop.specG (GF := GF) (hG
   itrivial
 
 theorem EtcdServer.HardStop.wp_proof : EtcdServer.HardStop.spec (GF := GF) (hG := hG) := by
-  intro s E γ ρ id dd
+  intro s γg E γ ρ id dd
   rw [srvStopRight_eq_G]
-  exact EtcdServer.HardStop.wp_proofG s E ρ dd (srvDiskImage γ ρ id dd) (srvStopReq s E ρ dd)
+  exact EtcdServer.HardStop.wp_proofG s γg E ρ dd (srvStopImage γ ρ id dd) (srvStopReq s E ρ dd)
 
 end proof
 

@@ -20,6 +20,8 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOffWhy
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvReqRd
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Attach
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadIndexOnly
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RootAuth
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerHandlerDefs
@@ -71,18 +73,30 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assump
 /-- **The server `s`, as the health checks' reads use it** (persistent): the request and read views every started
 member has, in a deployment with no client-certificate auth, its auth store the real one; if the deployment may enable
 auth, also what `WithRoot` needs of that store to issue the internal root token (`srvRootAuthAt`).
-The checks read the store, so they rely on the backend being open while they run: etcd's `Range` panics on a closed
-backend (`issues/etcd-read-after-backend-close-panic.md`). The store's handle in `isServerReadM` (`isMvcc`), with
-the reader token in each call's `srvRdCall`, carries that. -/
-def etcdhttp.healthReadSrv (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) : IProp GF :=
+`fl` says whether a serializable check may fail, for another reason than its context: it may with auth on (the read may
+be refused), and on a server that may be stopped, which a check then cannot attach to (`EtcdServer.Attach`:
+`ErrStopped`). The member chooses it when it installs its health endpoints: at `fl = false` each request comes with the
+evidence that its server never stops (`healthCall`); a member that keeps its right to stop it takes `fl = true`, and its
+endpoints may answer `503`. -/
+def etcdhttp.healthReadSrv (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (fl : Bool) : IProp GF :=
   iprop(isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
     srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
     (∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl) ∗
-    □ (⌜ρ.kv.au = true⌝ → srvRootAuthAt s E.authMode))
+    □ (⌜ρ.kv.au = true⌝ → srvRootAuthAt s E.authMode) ∗
+    ⌜ρ.kv.au = true → fl = true⌝ ∗ srvCtxBuilt s)
 
-instance etcdhttp.healthReadSrv_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    Persistent (etcdhttp.healthReadSrv (GF := GF) s E ρ γr) := by
+instance etcdhttp.healthReadSrv_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (fl : Bool) :
+    Persistent (etcdhttp.healthReadSrv (GF := GF) s E ρ γr fl) := by
   unfold etcdhttp.healthReadSrv; infer_instance
+
+/-- **What one health check's read uses** (given back): what it attaches with (`srvAttachRes`, of a member of kind `nv`: one that never stops at `fl = false`, any at
+`fl = true`), and a read call's other resources (`srvRdCall`'s, but for the store's reader,
+which attaching gives it): a reader slot of `s.lgMu` and one of the read loop's lock, the committed index `c` it knows, and
+the auth store's reader resource. -/
+def etcdhttp.healthCall (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (fl : Bool)
+    (γg : GoNames) (nv : Bool) : IProp GF :=
+  iprop((⌜fl = false → nv = true⌝ ∗ srvAttachRes s γg E.γ E.γlv nv) ∗
+    srvLgReader s ∗ committedAtLeast γr c ∗ srvReadReader s γr ∗ E.RD)
 
 /-- **A context the health checks can read with** (persistent): a context whose values at the keys of the libraries
 below `Range` are well formed, and which carries no trace. A child of it is one (`healthCtx_from`). -/
@@ -112,14 +126,15 @@ instance etcdhttp.healthReadOk_persistent (E : apply.AEnv GF) (γr : ReadNames) 
     Persistent (etcdhttp.healthReadOk (GF := GF) E γr c F Q b) := by
   unfold etcdhttp.healthReadOk; infer_instance
 
-/-- **The error of a failed health read** (persistent), of the auth mode `au`: the read index's, of a linearizable read
-only; or, with auth on, one of the auth package's (the read was refused). -/
-def etcdhttp.healthReadErr (au serializable : Bool) (err : GoInterface) : IProp GF :=
+/-- **The error of a failed health read** (persistent), of a server whose serializable reads may fail or not (`fl`,
+`healthReadSrv`'s): the read index's, of a linearizable read only; or, at `fl = true`, one of the auth package's (the read
+was refused) or `ErrStopped` (the server was stopped). -/
+def etcdhttp.healthReadErr (fl serializable : Bool) (err : GoInterface) : IProp GF :=
   iprop(⌜err ≠ GoInterface.nil⌝ ∗ ((⌜serializable = false⌝ ∗ readErrIs err) ∨
-    (⌜au = true⌝ ∗ ∃ e : auth.AuthErr, auth.authErrOf e err)))
+    (⌜fl = true⌝ ∗ ((∃ e : auth.AuthErr, auth.authErrOf e err) ∨ txn.errVarIs errors.ErrStopped err))))
 
-instance etcdhttp.healthReadErr_persistent (au b : Bool) (err : GoInterface) :
-    Persistent (etcdhttp.healthReadErr (GF := GF) au b err) := by
+instance etcdhttp.healthReadErr_persistent (fl b : Bool) (err : GoInterface) :
+    Persistent (etcdhttp.healthReadErr (GF := GF) fl b err) := by
   unfold etcdhttp.healthReadErr; infer_instance
 
 end defs
@@ -139,6 +154,16 @@ theorem etcdhttp.traceKeyVal_notIntPtr :
   unfold go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty
   simp
 
+/-- The auth store's reader resource of a check's call. -/
+theorem etcdhttp.healthCall_rd (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (fl : Bool)
+    (γg : GoNames) (nv : Bool) :
+    etcdhttp.healthCall s E γr c fl γg nv ⊢ E.RD ∗ (E.RD -∗ etcdhttp.healthCall s E γr c fl γg nv) := by
+  unfold etcdhttp.healthCall
+  iintro ⟨Ha, Hl, Hc, Hr, Hrd⟩
+  iframe Hrd
+  iintro Hrd
+  iframe Ha Hl Hc Hr Hrd
+
 /-- A child context (`WithTimeout`'s) of a health check's context is one. -/
 theorem etcdhttp.healthCtx_from (parent child : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
     etcdhttp.healthCtx (GF := GF) parent ∗ context.isContext child cd ∗
@@ -156,15 +181,29 @@ theorem etcdhttp.healthCtx_from (parent child : GoInterfaceOk) (cd : context.Con
   · ipureintro; exact etcdhttp.traceKeyVal_notIntPtr
   iexact Ht
 
-/-- `healthReadSrv` from what a started member holds, before it is ready (`memberUpAt`'s conjuncts). -/
-theorem etcdhttp.healthReadSrv_of_member (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
+/-- The server's own context, of its read view (`srvLeadCheckOk`). -/
+theorem etcdhttp.isServerReadM_ctx (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    isServerReadM (GF := GF) on s E γr ⊢ srvCtxBuilt s := by
+  unfold isServerReadM srvReadFieldsAtM srvLeadCheckOk
+  iintro ⟨%v, ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    ⟨-, -, %ctx, %cd, #Hc, #Hi, -⟩, -⟩⟩
+  iunfold srvCtxBuilt
+  iexists ctx, cd
+  iframe Hc Hi
+
+/-- `healthReadSrv` from what a started member holds, before it is ready (`memberUpAt`'s conjuncts), and its choice `fl`. -/
+theorem etcdhttp.healthReadSrv_of_member (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (fl : Bool)
+    (hfl : ρ.kv.au = true → fl = true) :
     isServerReqM (GF := GF) ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ srvRevokeBuilt s E ∗
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
-      □ (⌜ρ.kv.au = true⌝ → srvRootAuthAt s E.authMode) ⊢ etcdhttp.healthReadSrv s E ρ γr := by
+      □ (⌜ρ.kv.au = true⌝ → srvRootAuthAt s E.authMode) ⊢
+      etcdhttp.healthReadSrv s E ρ γr fl := by
   iintro ⟨#H1, #H2, #H3, #H4, #H5, #H7⟩
+  ihave #H8 := etcdhttp.isServerReadM_ctx _ s E γr $$ H2
   ihave #H6 := v3rpc.srvRevokeBuilt_authStore s E $$ H4
   iunfold etcdhttp.healthReadSrv
-  iframe H1 H2 H3 H5 H6 H7
+  iframe H1 H2 H3 H5 H6 H7 H8
+  ipureintro; exact hfl
 
 /-- **The context `WithRoot` makes of a health check's context is one**: it differs from it at grpc's incoming
 metadata only, which is the token's. -/
@@ -393,37 +432,55 @@ theorem etcdhttp.rangeWhy_authErr (s : Loc) (γa : auth.AuthNames) (n : Nat) (to
     icases H with ⟨#H, -⟩
     iexists _; iexact H
 
-/-- **How a health read fails**: a linearizable one with the read index's error; with auth on, any with the reason it
-was refused. -/
-theorem etcdhttp.healthRead_err (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (n : Nat)
+/-- **How a health read fails**: a linearizable one with the read index's error; at `fl = true`, any with the reason it was
+refused, or because the server was stopped. -/
+theorem etcdhttp.healthRead_err (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (fl : Bool) (n : Nat)
     (tok : Option GoString) (b : Bool) (err : GoInterface) (hne : err ≠ GoInterface.nil) :
-    etcdhttp.healthReadSrv (GF := GF) s E ρ γr ⊢
-      rangeIndexWhy s E.authMode n tok (etcdhttp.healthOp b) err ={⊤}=∗ etcdhttp.healthReadErr ρ.kv.au b err := by
+    etcdhttp.healthReadSrv (GF := GF) s E ρ γr fl ⊢
+      rangeIndexWhy s E.authMode n tok (etcdhttp.healthOp b) err ={⊤}=∗ etcdhttp.healthReadErr fl b err := by
   iintro #Hs #Hw
   iunfold etcdhttp.healthReadSrv at Hs
-  icases Hs with ⟨-, #Hr, -, #Hc, -, -⟩
+  icases Hs with ⟨-, #Hr, -, #Hc, -, -, %hfl, -⟩
   iunfold rangeIndexWhy at Hw
   iunfold etcdhttp.healthReadErr
-  icases Hw $$ %(etcdhttp.healthOp_fromIndex b) with (#Hy | ⟨%hb, #He⟩)
+  ihave %hon := isServerReadM_authOn _ s E γr $$ Hr
+  obtain ⟨γa, h⟩ := hon
+  icases Hw $$ %(etcdhttp.healthOp_fromIndex b) with (#Hy | ⟨%hb, #He⟩ | #Hst)
   · cases hau : ρ.kv.au with
     | false =>
       imod v3rpc.readOff_rangeWhy s E γr n tok _ err $$ Hr Hc Hy with %hF
       exact hF.elim
     | true =>
-      ihave %hon := isServerReadM_authOn _ s E γr $$ Hr
-      obtain ⟨γa, h⟩ := hon
       rw [h]
       imodintro
       isplitr
       · ipureintro; exact hne
       iright
       isplitr
-      · ipureintro; rfl
+      · ipureintro; exact hfl hau
+      ileft
       iapply etcdhttp.rangeWhy_authErr s γa n tok _ err $$ Hy
   · imodintro
     isplitr
     · ipureintro; exact hne
     ileft; iframe He; ipureintro; exact hb
+  · cases hau : ρ.kv.au with
+    | false =>
+      rw [h]
+      imod v3rpc.readOff_authStopped s E γr γa err h $$ Hr Hst with %hF
+      exact hF.elim
+    | true =>
+      imodintro
+      isplitr
+      · ipureintro; exact hne
+      iright
+      isplitr
+      · ipureintro; exact hfl hau
+      iright
+      iunfold auth.authStopped at Hst
+      icases Hst with ⟨#H, -⟩
+      iunfold txn.errVarIs
+      iexact H
 
 /-- `fmt` prints a health read's error by its `Error()`. -/
 theorem etcdhttp.healthReadErr_fmtErrorOk (au b : Bool) (ei : GoInterfaceOk) :
@@ -432,8 +489,15 @@ theorem etcdhttp.healthReadErr_fmtErrorOk (au b : Bool) (ei : GoInterfaceOk) :
       etcdhttp.healthReadErr au b (GoInterface.ok ei) ⊢ fmtErrorOk (GoInterface.ok ei) := by
   iintro ⟨#Pe, #Pa, #H⟩
   iunfold etcdhttp.healthReadErr at H
-  icases H with ⟨-, (⟨-, #H⟩ | ⟨-, ⟨%e, #H⟩⟩)⟩
+  icases H with ⟨-, (⟨-, #H⟩ | ⟨-, (⟨%e, #H⟩ | #H)⟩)⟩
   · iapply readErrIs_fmtErrorOk ei $$ Pe H
+  rotate_left
+  · iapply readErrIs_fmtErrorOk ei $$ Pe
+    iunfold txn.errVarIs at H
+    icases H with ⟨%e, #He, %h⟩
+    cases h
+    iunfold readErrIs
+    iright; iright; ileft; iexact He
   ihave #Hv := apply.authErrVar_of_pkg e $$ Pa
   iunfold go_etcd_io.etcd.server.v3.auth.authErrVar at Hv
   icases Hv with ⟨%e', #He', %Hl, ⟨%m, #HE⟩⟩

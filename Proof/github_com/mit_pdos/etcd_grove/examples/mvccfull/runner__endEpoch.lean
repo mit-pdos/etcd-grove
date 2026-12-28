@@ -187,7 +187,9 @@ theorem runner.endEpoch.wp_proof
           · itrivial
           · iempintro
         rw [hTe]
-        wp_apply (hWatch E.ι.kv T.σs.ws todoCtxVal
+        have hWatchR := fun γ ι => hWatch γ ι false
+        simp only [mvcc.api.revRd_false] at hWatchR
+        wp_apply (hWatchR E.ι.kv T.σs.ws todoCtxVal
             { Values := GMap.empty, Deadline := none, Done_gn := ⟨0, 0⟩, PDone := iprop(True) }
             sk slice.nil slice.nil k [] [] (W64 0)
             (fun _ S _ => iprop(epLive (GF := GF) E qw ∗ ghostVar T.σs.cl (1 : Qp).half true ∗
@@ -368,6 +370,7 @@ theorem runner.endEpoch.wp_proof
   · iPkgInit
   iunfold ctrInv at Hstop
   iinv Hstop with >Hi Hclose
+  all_goals try exact fun _ _ => CoPset.mem_full
   iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑(sCtrN .@ "stop") from
     Std.LawfulSet.empty_subset)
   iintro Hcl
