@@ -456,12 +456,9 @@ Set by a reviewer:
 
 Waiting for a person's decision (all four decided):
 
-- **B5**, signals. **Decided B** (zeldovich): no SIGINT or SIGTERM is delivered, the axiom `os.signal.Notify.implOkQuietSigs` (`Proof/os/signal/ImplOk.lean:44`,
+- **B5**, signals. **Settled**: decided B (zeldovich): no SIGINT or SIGTERM is delivered, the axiom `os.signal.Notify.implOkQuietSigs` (`Proof/os/signal/ImplOk.lean:44`,
   an environment claim), discharged in `etcdMainArm_of` (`crash/m1/EtcdMainArmLinked.lean`); etcd's main registers them in `osutil.HandleInterrupts` (`etcdmain/etcd.go:159`,
-  `pkg/osutil/interrupt_unix.go:53`). **Left**: option B says the statement says so; the headers of the three statements do not name it yet. Proposed text
-  (not applied; a statement's docstring needs approval), as a paragraph after the netlink one: "**No SIGINT or SIGTERM is delivered** (a closed-world
-  assumption, like the netlink one): etcd's own `main` stops the member on either (`osutil.HandleInterrupts`), which the proofs do not cover, and the
-  deployments send neither (`os.signal.Notify.implOkQuietSigs`, `Proof/os/signal/ImplOk.lean`)."
+  `pkg/osutil/interrupt_unix.go:53`). The statements say so, in the paragraph "**No SIGINT or SIGTERM is delivered**" of the etcd and k8s deployments' headers (`Spec/.../etcd/dist/TopLevelRobustness.lean`, `Spec/.../k8s/dist/TopLevelRobustness.lean`; kvremote's names it), approved by zeldovich (2026-12-28).
 - **B6**, `NOTIFY_SOCKET`. **Settled** (zeldovich's decision): `EtcdMain` returns when it is set (`examples/etcd/dist/server/etcdmain.go`, `notifySocketSet`),
   proved (`notifySocketSet.lean`; `mainEnvOk`'s `notifySocketClean`).
 - **B7**, the metrics listener. **Settled** (decision 2a): a member with a health address runs `MainLogger`; under main there is no metrics listener (B3b).
