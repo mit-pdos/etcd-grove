@@ -2103,11 +2103,14 @@ SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.version'] = newvars_cfg(dict(
 runs their translated initializers (`errors.go`: `errors.New` calls; until 2026-11-19 untranslated,
 `opaqueInitsOk`).'''), ['ErrInvalidDowngradeTargetVersion', 'ErrDowngradeInProcess', 'ErrNoInflightDowngrade'])
 SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery'] = newvars_cfg(dict(
-    doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and
-runs their translated initializers (`discovery.go`: `errors.New` calls, and the retry bounds
-`nRetries = uint(math.MaxUint32)` and `maxExponentialRetries = uint(8)`; until 2026-11-19
-untranslated, `opaqueInitsOk`).''',
-    alloc_types={'nRetries': 'w64', 'maxExponentialRetries': 'w64'}),
+    doc='''Its fact (`discInit`, `v3discovery/PkgInit.lean`; discovery, 2026-12-28, `True` until then): its error
+variables hold their `errors.New` errors, and the retry bounds their values. Its initializer initializes its
+imports, allocates its variables and runs their translated initializers (`discovery.go`: `errors.New` calls, and
+`nRetries = uint(math.MaxUint32)` and `maxExponentialRetries = uint(8)`).''',
+    alloc_types={'nRetries': 'w64', 'maxExponentialRetries': 'w64'},
+    finish=['try wp_auto'] + [f'ipersist H{x}' for x in ['ErrInvalidURL', 'ErrBadSizeKey', 'ErrSizeNotFound', 'ErrFullCluster', 'ErrTooManyRetries'] + ['nRetries', 'maxExponentialRetries']] + FIN_PRE[:6] + [
+            'imodintro', 'unfold discInit discErrMsgs', 'simp only [EtcdGrove.errorsNewVars, EtcdGrove.errorsNewVar]',
+            'iframe #']),
     ['ErrInvalidURL', 'ErrBadSizeKey', 'ErrSizeNotFound', 'ErrFullCluster', 'ErrTooManyRetries'])
 
 # (grpcerrmap, 2026-11-26) its fact: its three error variables (`versionErrMsgs`, `membership/PkgInit.lean`),

@@ -132,7 +132,8 @@ theorem wp_After_stamp [github_com.jonboulle.clockwork.Assumptions]
 `After(d)` reads the clock at the call, `T`, at least any bound `n` the caller holds, stamps any
 persistent `P` the caller holds at `T`, and returns a channel whose values come only once the clock
 has reached `T + d` (for any `d`: a negative one fires at once, as Go's `time.After` does); and
-the clock has some reading (`clockLb_init`). -/
+the clock has some reading (`clockLb_init`); `Sleep(d)` returns (discovery, 2026-12-28; the model ignores the
+delay). -/
 def clockOk (γc : ClockName) (clk : GoInterface) : IProp GF :=
   iprop(∃ ci : GoInterfaceOk, ⌜clk = GoInterface.ok ci⌝ ∗ (∃ n : Int, clockLb γc n) ∗
     □ ({{ True }} (App (Val #(methods ci.ty go!"Now" ci.v)) (Val #()))
@@ -140,7 +141,9 @@ def clockOk (γc : ClockName) (clk : GoInterface) : IProp GF :=
     □ (∀ (d : time.Duration) (P : IProp GF) (n : Int), □ P -∗ clockLb γc n -∗
         {{ True }} (App (Val #(methods ci.ty go!"After" ci.v)) (Val #d))
         {{ (ch : Loc) (γ : ChanNames), RET #ch; ∃ T : Int, ⌜n ≤ T⌝ ∗ stampAt γc iprop(□ P) T ∗
-            isChanBag γ ch (V := time.Time) (fun _ => clockLb γc (T + sint.Z d)) }}))
+            isChanBag γ ch (V := time.Time) (fun _ => clockLb γc (T + sint.Z d)) }}) ∗
+    □ (∀ (d : time.Duration),
+        {{ True }} (App (Val #(methods ci.ty go!"Sleep" ci.v)) (Val #d)) {{ RET #(); True }}))
 
 instance clockOk_persistent (γc : ClockName) (clk : GoInterface) :
     Persistent (clockOk (GF := GF) γc clk) := by
@@ -181,9 +184,18 @@ theorem clockOk_After (γc : ClockName) (ci : GoInterfaceOk) (d : time.Duration)
       {{ (ch : Loc) (γ : ChanNames), RET #ch; ∃ T : Int, ⌜n ≤ T⌝ ∗ stampAt γc iprop(□ P) T ∗
           isChanBag γ ch (V := time.Time) (fun _ => clockLb γc (T + sint.Z d)) }} := by
   unfold clockOk
-  iintro ⟨%ci', %h, -, -, #HAfter⟩ #HP #Hn
+  iintro ⟨%ci', %h, -, -, #HAfter, -⟩ #HP #Hn
   cases h
   iapply HAfter $$ HP Hn
+
+/-- `Sleep(d)` returns (discovery, 2026-12-28). -/
+theorem clockOk_Sleep (γc : ClockName) (ci : GoInterfaceOk) (d : time.Duration) :
+    clockOk (GF := GF) γc (GoInterface.ok ci) ⊢
+      {{ True }} (App (Val #(methods ci.ty go!"Sleep" ci.v)) (Val #d)) {{ RET #(); True }} := by
+  unfold clockOk
+  iintro ⟨%ci', %h, -, -, -, #HS⟩
+  cases h
+  iapply HS
 
 end defs
 
