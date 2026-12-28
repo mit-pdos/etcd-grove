@@ -410,7 +410,7 @@ theorem newServerMode.wp_proofF
     iframe
     iframe #
     isplitr
-    · rw [hau]
+    · rw [hau, Bool.not_false]
       iapply Hboot
       ipureintro
       refine ⟨?_, HU, hvs, hrule, hboot⟩

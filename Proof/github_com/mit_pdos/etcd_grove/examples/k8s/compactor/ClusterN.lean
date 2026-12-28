@@ -1,5 +1,5 @@
 /-
-**The k8s compactor driver's `k`-member cluster: its named premises and vocabulary**
+**The k8s compactor driver's `k`-member cluster: its vocabulary**
 (`notes/k8s-compactor-n-plan.md`, 2026-11-20: `MainPartition` on `k` members, `1 ≤ k ≤ 600`, in place
 of `cluster3.StartCluster`'s three). Lean-first (no Rocq counterpart). The k8s etcd3 driver's
 (`k8s/etcd3/ClusterN.lean`) at `startCluster`'s members (`examples/k8s/compactor/compactor.go`), in
@@ -11,12 +11,11 @@ kubernetes client.
 `127.0.0.1:(24000+i)`, every client address served (`k8s_etcd3N.startOf`), to the member's bridge at
 `127.0.0.1:(25000+i)` (`bridgeAt`, `bridges k`).
 
-**The pure facts** (`BootFacts`, putgetN's): the member ids `ids` in the members' order (etcd's, from
+**The pure facts** (`etcdstart.ClusterBoot` at these members and token; until 2026-12-28 with an Iris premise,
+`bootstrap`'s contract at every member, proved since): the member ids `ids` in the members' order (etcd's, from
 each peer URL and the cluster token `k8scompactorN-235946`; `examples/k8s/all`'s `TestMemberIDs` checks
 their 16 low bits distinct and not `0` for every `k ≤ 600`, with the etcd3 driver's first 1000), the
 peers `ps` in `bootstrap`'s order, a permutation of the ids, and the bootstrap log.
-
-**The Iris premises** (`premises`, persistent): putgetN's at these members and token.
 
 **The cluster started** (`clusterUp`, `startCluster`'s success): the members' slice, the bridges'
 and the bridges' addresses'; each member, at its bridge's address, with etcd's KV calls registered and
@@ -58,40 +57,7 @@ def bridgeAt (i : w64) : GoString := go!"127.0.0.1:" ++ decStr (W64 25000 + i)
 /-- **The bridges' addresses**, in the members' order. -/
 def bridges (k : Nat) : List GoString := (List.range k).map (fun i : Nat => bridgeAt (W64 (i : Int)))
 
-/-- **`bootstrap`'s results, as Go computes them** (putgetN's). -/
-abbrev BootFacts (ids : List w64) (ps : List w64) (ctxs : List (List w8)) (bl : List LogEntry) :
-    Prop :=
-  etcd_putgetN.BootFacts ids ps ctxs bl
-
 end pure
-
-section defs
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-
-/-- **The cluster's named premises** (persistent; see the file header), at the bound `N` of each
-member's apply thread's write tokens, the member ids (in the members' order), the peers, their
-contexts and the bootstrap log. putgetN's at these members and token. (#102, 2026-12-26) Given `tracingOff`: `bootstrap`'s contract has
-`isPkgInit` of the server in its precondition, which since grpc's `EnableTracing` became a variable set at the start
-(`EtcdGrove.fixCell`) no longer says that nobody writes it. Without this the premise would ask more than before
-(`k8s/all/PremisesTracing.lean`: it follows from the one of then). -/
-def premises (k N : Nat) (ids : List w64) (ps : List w64) (ctxs : List (List w8))
-    (boot : List LogEntry) : IProp GF :=
-  iprop(□ (tracingOff -∗
-    ([∗list] m; id ∈ members k; ids,
-      etcdstart.bootPremise N ps (LogEntry.toEntries boot 0) ctxs (etcd_putgetN.dirN (members k) ids)
-        token m.Name' (urlsN (members k) m) id)))
-
-instance premises_persistent (k N : Nat) (ids : List w64) (ps : List w64)
-    (ctxs : List (List w8)) (boot : List LogEntry) :
-    Persistent (premises (GF := GF) k N ids ps ctxs boot) := by
-  unfold premises; infer_instance
-
-end defs
 
 section cluster
 variable [GooseExts] [GooseSemantics] [GooseInterp]

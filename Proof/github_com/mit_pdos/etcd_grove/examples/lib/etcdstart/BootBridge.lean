@@ -247,7 +247,8 @@ theorem bootPremise_of_spec [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 
   iintro %cfg %U %γ %Hp
   obtain ⟨hc, hu, hvs, -, hboot⟩ := Hp
   obtain ⟨hplain, hps, hctxs, hdir, hid, ⟨bl, hbl, hbl0⟩, hnp, hune, hiok⟩ := hfacts U hu
-  ihave #Hnet := Hnets $$ %cfg %U %⟨hc, hu⟩
+  ihave #Hnet := Hnets $$ %cfg %U []
+  · ipureintro; exact ⟨hc, hu⟩
   obtain ⟨hname, -, htok, -⟩ := hc
   have hid' : bootGo.id cfg U = id := by unfold bootGo.id; rw [htok, hname]; exact hid
   subst hps hctxs hdir hid' hboot htok

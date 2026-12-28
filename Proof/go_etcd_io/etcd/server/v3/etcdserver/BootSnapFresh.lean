@@ -9,7 +9,7 @@ directories' restart rows (`srvRestartDirs`): the old fresh arm's steps without 
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapPre
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapCarve
 public import GooseLang.Ext.Fs.TreeSharedRoots
 

@@ -389,6 +389,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVersi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootClusterRows
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootClusterRowsR
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootFsTouchData
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootFsTouchMember
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootFsWalExist
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRestartBranch
@@ -1093,7 +1094,6 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Proof.os.File__SyncS
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootFsTouchMember
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendMetaSnap
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.CreateSrv
@@ -4519,7 +4519,7 @@ theorem clockwork.realClock.wp_Now [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     clockwork.realClock.Now.spec (GF := GF) (hG := hG) :=
   clockwork.realClock.Now.wp_proof _root_.Perennial.time.wp_Now
 
-theorem clockwork.realClock.wp_After :
+theorem clockwork.realClock.wp_After [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     clockwork.realClock.After.spec (GF := GF) (hG := hG) :=
   clockwork.realClock.After.wp_proof _root_.Perennial.time.wp_After
 
@@ -4714,6 +4714,10 @@ theorem wp_bootClusterRowsR :
 theorem wp_bootFsTouchData [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootFsTouchData.spec (GF := GF) (hG := hG) :=
   bootFsTouchData.wp_proof _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll
+
+theorem wp_bootFsTouchMember [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    bootFsTouchMember.spec (GF := GF) (hG := hG) :=
+  bootFsTouchMember.wp_proof _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll
 
 theorem wp_bootFsWalExist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootFsWalExist.spec (GF := GF) (hG := hG) :=
@@ -5297,7 +5301,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-variable (h_etcdserver_bootFsTouchMember : bootFsTouchMember.spec (GF := GF) (hG := hG))
 variable (h_etcdserver_bootstrapBackendMetaSnap : bootstrapBackendMetaSnap.spec (GF := GF) (hG := hG))
 variable (h_etcdserver_bootstrapSnapshot : bootstrapSnapshot.spec (GF := GF) (hG := hG))
 variable (h_wal_Create_Srv : wal.Create.specSrv (GF := GF) (hG := hG))
@@ -5314,10 +5317,10 @@ theorem wp_bootstrapStorage [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     bootstrapStorage.spec (GF := GF) (hG := hG) :=
   bootstrapStorage.wp_proof (wp_bootstrapNewWAL h_wal_Create_Srv)
 
-include h_etcdserver_bootFsTouchMember h_wal_Create_Srv in
-theorem wp_bootstrap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
+include h_wal_Create_Srv in
+theorem wp_bootstrap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] [backend.FsNoErrAll] :
     bootstrap.spec (GF := GF) (hG := hG) :=
-  bootstrap.wp_proof wp_bootstrapSnapshotPre wp_bootstrapBackendFresh wp_bootstrapCluster (wp_bootstrapStorage h_wal_Create_Srv) bootstrappedCluster.wp_Finalize wp_bootstrapRaft bootstrappedBackend.wp_Close wp_bootFsTouchData h_etcdserver_bootFsTouchMember wp_bootFsWalExist config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_String zap.wp_Int' fmt.wp_ErrorfWrap
+  bootstrap.wp_proof wp_bootstrapSnapshotPre wp_bootstrapBackendFresh wp_bootstrapCluster (wp_bootstrapStorage h_wal_Create_Srv) bootstrappedCluster.wp_Finalize wp_bootstrapRaft bootstrappedBackend.wp_Close wp_bootFsTouchData wp_bootFsTouchMember wp_bootFsWalExist config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_String zap.wp_Int' fmt.wp_ErrorfWrap
 
 include h_tornLaw in
 theorem wp_recoverSnapshotT [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :

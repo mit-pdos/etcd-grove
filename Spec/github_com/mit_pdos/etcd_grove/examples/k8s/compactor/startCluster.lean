@@ -8,13 +8,13 @@ bridge to it (`cluster3.StartBridge`). Lean-first (no Rocq counterpart).
 
 **The triple:** from the package's `isPkgInit`, the logger a zap logger, the members' start bundles
 (each its WAL directory fresh, its peer and client addresses free, the peer's HTTP protocol
-unregistered), the bridges' addresses free, the thread token and the cluster's named premises
-(`k8s_compactorN.premises`), `startCluster(k, lg)` returns the members, the bridges, the bridges'
+unregistered), the bridges' addresses free and the thread token,
+`startCluster(k, lg)` returns the members, the bridges, the bridges'
 addresses and `ok`: `false` (a step failed, nothing else promised), or `true` with the thread token and
 the cluster up (`k8s_compactorN.clusterUp`).
 
-**The pure premises:** the etcd3 driver's `startCluster`'s (the member count, the ids, `BootFacts`,
-the budgets, v3rpc's method sets), the bounds the adequacy theorem fixes as instance binders.
+**The pure premises:** the etcd3 driver's `startCluster`'s (the member count, the cluster's boot facts,
+`etcdstart.ClusterBoot`, `fips140` off, the budgets, v3rpc's method sets), the bounds the adequacy theorem fixes as instance binders.
 -/
 module
 
@@ -41,11 +41,13 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.compactor.As
 
 /-- See the file header. -/
 abbrev startCluster.spec : Prop :=
-  ∀ (k N : Nat) (ids : List w64) (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
+  ∀ (k N : Nat) (boot : List LogEntry)
     (lg : Loc)
     [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] [ReceiptBoundLe GF (N + 1)],
-  1 ≤ k → k ≤ 1000 → ids.length = k →
-  BootFacts ids ps ctxs boot →
+  1 ≤ k → k ≤ 1000 →
+  etcdstart.ClusterBoot (members k) token boot →
+  -- (#34, 2026-12-28) `fips140`'s GODEBUG setting off: `bootstrap`'s SHA-1 member ids
+  crypto.fips140.GodebugFips140Off →
   srvLevels (GF := GF) →
   N + 7 + bootWB ≤ backend.wbInit →
   apply.backendUnderQuota → grpcRepliesFit → storage.diskOk →
@@ -56,7 +58,7 @@ abbrev startCluster.spec : Prop :=
       zapLoggerOk lg ∗
       ([∗list] m ∈ k8s_etcd3N.startOf (members k), etcdstart.memberStartRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩) ∗
       ([∗list] b ∈ bridges k, netAddrFree (GF := GF) b) ∗
-      threadTok ∗ premises k N ids ps ctxs boot }}
+      threadTok }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.compactor.startCluster))
       (Val #(W64 k))) (Val #lg))
   {{ (srvs brs baddrs : GoSlice) (ok : Bool), RET (PairV (PairV (PairV #srvs #brs) #baddrs) #ok);
