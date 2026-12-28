@@ -27,7 +27,10 @@ theorem peer.FromContext.wp_proof : peer.FromContext.spec (GF := GF) (hG := hG) 
   intro ctx
   wp_start as #Hc
   iunfold peer.peerCtxOk at Hc
-  icases Hc with ⟨%v, #Hv, #Hh⟩
+  icases Hc with ⟨%v, #Hcv, #Hh⟩
+  ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+  · iPkgInit
+  ihave #Hv := context.valueAt_of_ctxValue ctx _ _ $$ [$Pctx $Hcv]
   iunfold context.valueAt at Hv
   wp_auto
   wp_apply Hv as %w %hw

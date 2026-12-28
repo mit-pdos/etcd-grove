@@ -721,7 +721,7 @@ theorem Work.wp_proof_dist
   wp_bind (If _ _ _)
   iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗
       ∃ (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
-        wctx_ptr ↦ GoInterface.ok ci ∗ context.isContext ci cd ∗ metadata.outgoingCtxOk ci ∗
+        wctx_ptr ↦ GoInterface.ok ci ∗ context.isContext ci cd ∗
         metadata.outgoingCtxOkC ci ∗ metadata.outMD ci (akOut who)))) $$ [wctx]
   · wp_if_destruct
     · ihave #Pmd : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.metadata $$ []
@@ -734,10 +734,10 @@ theorem Work.wp_proof_dist
       simp only [go.arrayLiteralSize, List.foldl, Int.reduceAdd,
         show max (max (2 : Int) 0) 0 = 2 from rfl]
       (try wp_auto)
-      ihave #Hwout0 := context.outgoingCtxOk_of_libCtxOk wc $$ Hwlib
+      ihave #Hwout0 := context.outgoingCtxOkC_of_libCtxOk wc $$ Hwlib
       wp_apply wp_Append wc wcd _ (DFrac.own 1) go!"token" badToken none
           (by unfold metadata.lowerKey; decide) $$ [Hksl]
-        as %c' ⟨%ci, %vs, %Hc', #Hctx', -, #Hout', #HoutC', #Hmd, -⟩
+        as %c' ⟨%ci, %vs, %Hc', #Hctx', -, #HoutC', #Hmd, -⟩
       · iframe; iframe #
       subst Hc'
       (try wp_auto)
@@ -745,7 +745,7 @@ theorem Work.wp_proof_dist
       isplitr
       · ipureintro; rfl
       iexists { wcd with Values := vs }
-      iframe Hctx' Hout' HoutC'
+      iframe Hctx' HoutC'
       unfold akOut
       rw [_root_.if_pos rfl]
       iexact Hmd
@@ -753,13 +753,10 @@ theorem Work.wp_proof_dist
       iframe
       iexists wcd
       iframe Hwctx HwC
-      isplitl []
-      · ihave #Hwout1 := context.outgoingCtxOk_of_libCtxOk wc $$ Hwlib
-        iexact Hwout1
       unfold akOut
       simp only [Hif, ↓reduceIte]
       iexact Hwnone
-  iintro %v ⟨%hv, %wci, %wcd', wctx, #Hwctx', #Hwoutc, #HwoutC, #Hwout⟩
+  iintro %v ⟨%hv, %wci, %wcd', wctx, #Hwctx', #HwoutC, #Hwout⟩
   subst hv
   (try wp_auto)
   wp_apply wp_WithPrefix as %f1 #Hf1

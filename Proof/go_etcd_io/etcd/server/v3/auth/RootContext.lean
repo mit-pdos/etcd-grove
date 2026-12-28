@@ -10,6 +10,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Proof.context.ReqKeys
 public import Proof.context.LibKeysChain
+public import Proof.go_opentelemetry_io.otel.trace.SpanCtxLaws
 public import Spec.google_golang_org.grpc.metadata.NewIncomingContext
 
 @[expose] public section
@@ -200,34 +201,23 @@ theorem rootCtx_of_child (ctx child : GoInterfaceOk) (cd : context.ContextDesc (
   isplitl []
   · iexact Hctx
   isplitl []
-  · unfold context.libCtxOk metadata.incomingCtxOk metadata.outgoingCtxOk peer.peerCtxOk
-      trace.spanValOk
+  · unfold context.libCtxOk metadata.incomingCtxOk metadata.outgoingCtxOkC metadata.outMD
+      peer.peerCtxOk trace.spanValOk
     isplitl []
     · iexists some (rootMD t); iexact Hin
     isplitl []
-    · iexists GoInterface.nil, none
-      isplitl []
-      · iapply context.valueAt_of_ctxValue; iframe Hp Ho
+    · iexists none, GoInterface.nil
+      iframe Ho
       iapply metadata.outgoingHeld_nil
     isplitl []
     · iexists GoInterface.nil
-      isplitl []
-      · iapply context.valueAt_of_ctxValue; iframe Hp Hpeer
+      iframe Hpeer
       iapply peer.peerHeld_nil
-    iapply context.valueAt_mono _ _ (· = GoInterface.nil)
-    · intro x hx; left; exact hx
-    iapply context.valueAt_of_ctxValue; iframe Hp Hspan
+    iapply context.ctxValue_mono _ _ (· = GoInterface.nil) trace.spanRes (fun x hx => Or.inl hx) $$ Hspan
   isplitl []
-  · iapply trace.spanCtxOk_of_spanCtxOkC
-    iframe Hp
-    unfold trace.spanCtxOkC
-    iexists (· = GoInterface.nil)
-    isplitl []
-    · iintro !> %u %hu; ileft; ipureintro; exact hu
-    iexact Hspan
+  · iapply trace.spanCtxOk_of_nil $$ Hspan
   isplitl []
-  · iapply startTimeOk_of_ctxValue _ (· = GoInterface.nil) (fun u hu => Or.inl hu)
-    iframe Hp Ht
+  · iapply startTimeOk_of_ctxValue _ (· = GoInterface.nil) (fun u hu => Or.inl hu) $$ Ht
   have ht : mdTokenOf (some (rootMD t)) = some t := by
     simp [mdTokenOf, rootMD, tokShape_trimBearer t h]
   rw [← ht]

@@ -108,7 +108,7 @@ theorem EtcdServer.Put.wp_proof
   wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
   (try wp_auto)
   wp_apply hWV ctx1 ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _ $$ [] as %c2 ⟨%Hc2, -, #Hc2w, %c2', %vs2', %Hc2e', -, #Hmd2, -, -, -, -, #Hdel2, -⟩
-  · iframe #; ipureintro; right; right; left; rfl
+  · iframe #; iapply context.valueKeyOk_startTime
   ihave ⟨%ctx2, %vs2, %Hc2e, -, #Hctx2⟩ := Hc2w $$ %_ Hctx1
   subst Hc2e
   -- (the span fact, `trace.spanCtxOk`) the context `raftRequest` sees has it, through `WithValue`'s
@@ -126,20 +126,14 @@ theorem EtcdServer.Put.wp_proof
   ihave #Hst2 : context.startTimeOk ctx2 $$ []
   · rw [show ctx2 = c2' from GoInterface.ok.inj Hc2e']
     iunfold context.startTimeOk
-    imodintro
-    iintro %Φ' HΦ'
-    iapply Hdel2 $$ %startTimeKeyAny %startTimeRes
-    · ipureintro; left; rfl
-    · ipureintro; intro _; right; exact ⟨now, rfl⟩
-    · iintro %hne; exact absurd rfl hne
-    · itrivial
-    · iexact HΦ'
+    iapply context.valueFromParent_key ctx1 c2' _ _ startTimeRes (Or.inr ⟨now, rfl⟩) $$ Hdel2
   -- (premise-fixes-8) its library values, through `WithValue` at a key of none of their types
   ihave #Hlib2 : context.libCtxOk ctx2 $$ []
   · rw [show ctx2 = c2' from GoInterface.ok.inj Hc2e']
-    iapply (context.libCtxOk_of_valueWand (GF := GF) ctx1 c2'
+    iapply (context.libCtxOk_of_valueFromParent (GF := GF) ctx1 c2'
       ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _
-      (by context_libKeys_ne [go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty])) $$ Hdel2 Hmd2 Hlib1
+      (by context_libKeys_ne [go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty]))
+    iframe Hdel2 Hlib1
   -- (E3zb) the context `raftRequest` sees carries the request's metadata
   ihave #Htok2 : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
   · rw [show ctx2 = c2' from GoInterface.ok.inj Hc2e']

@@ -158,7 +158,7 @@ theorem raftLeaseRenew_of_server (hRn : EtcdServer.LeaseRenew.spec (GF := GF) (h
         iprop((E.RD ∗ srvLgReader s ∗ srvReadReader s γr) ∗ mvcc.api.revRd E.γ true) := by
   iintro ⟨#Hpkg, #Hq, #Hrd, #Hat, #Hal, #Hlr, #Hpool, #Hpr⟩
   iunfold raftLeaseRenew
-  iintro %ci %tok %cd %id %n %m !> %Φ ⟨⟨⟨HRD, Hlg, Hrr⟩, Hrev⟩, #Hctx, Hetok, #Hlib, #HtokC, #Hnet, #Hcause, #Hpub,
+  iintro %ci %tok %cd %id %n %m !> %Φ ⟨⟨⟨HRD, Hlg, Hrr⟩, Hrev⟩, #Hctx, Hetok, #Hlib, #Hspc, #HtokC, #Hnet, #Hcause, #Hpub,
     #Hllb⟩ HΦ
   icases (mvcc.api.revRd_true_iff E.γ).1 $$ Hrev with ⟨Hsl, Htok⟩
   wp_apply (hRn s E ρ γr γl ci cd tok id n m) $$ [HRD Htok Hlg Hrr Hetok]
