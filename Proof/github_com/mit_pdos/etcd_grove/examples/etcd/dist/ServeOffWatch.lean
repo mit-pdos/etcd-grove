@@ -187,8 +187,8 @@ theorem watchSrvAtV_of_member (γk : KVNames) (mid : w64) (s pw : Loc) (E : appl
   iunfold v3rpc.watchSrvOk at Hwso
   icases Hwso with ⟨-, -, -, #Htag, -⟩
   have hks : kvSame γr.kv γk := by
-    obtain ⟨h1, h2, h3, h4, -, -, h7, h8, -, -, -, -⟩ := hk
-    exact ⟨h1, h2, h3, h4, h7, h8⟩
+    obtain ⟨h1, h2, h3, h4, -, -, h7, h8, -, -, -, -, -, -, -, -, -, h18⟩ := hk
+    exact ⟨h1, h2, h3, h4, h7, h8, h18⟩
   unfold watchSrvAtV
   isplitr
   · ipureintro; exact hmid

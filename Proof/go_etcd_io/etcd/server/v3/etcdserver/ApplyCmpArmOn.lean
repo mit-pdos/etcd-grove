@@ -5,9 +5,7 @@
 a cluster in its compaction mode (milestone 3a-ii wires them; 3b lets the auth-on invariant hold them).
 The counterparts of `ApplyCmpArm.lean`'s auth-off arm: a compaction leaves the KV fold (its log, lease
 table, auth state and admin history: `kvEntryOn_cmp`, `kvFold_snoc_cmp`, `admStates_snoc_cmp`), its raft
-entry's step keeps the chain and the applied log (`batchStep_cmp`, at any chain), and at the auth-on
-start chain `alarmChain true false false` it is applied (`dispatchStep_startOn_cmp`) with a result that
-is not `ErrNoSpace`'s (`applyResultIs_notNoSpace_cmpOn`). `applyEntryNormal.wp_proofOn`'s compaction
+entry's step keeps the chain and the applied log (`batchStep_cmp`, at any chain). `applyEntryNormal.wp_proofOn`'s compaction
 arms use them (3a-ii).
 Lean-first (no Rocq counterpart).
 -/
@@ -43,7 +41,8 @@ theorem kvFold_snoc_cmp (γk : KVNames) (L : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq) (hc : compactPropOk rq) :
     kvFold γk (L ++ [m]) = kvFold γk L := by
   rw [kvFold_snoc γk L m (not_revokeSkipped_of_nonwrite (Or.inr (Or.inr fun rq' hd => by
-    rw [hdec] at hd; cases hd; exact compactPropOk_nonwrite rq hc)))]
+    rw [hdec] at hd; cases hd; exact compactPropOk_nonwrite rq hc)))
+    (capEntry_of_nonwrite _ _ hdec (compactPropOk_nonwrite rq hc))]
   exact kvEntryOn_cmp _ _ _ m rq hdec hc
 
 theorem kvModel_snoc_cmp (γk : KVNames) (L : List EntryModel) (m : EntryModel)
@@ -102,20 +101,6 @@ theorem plainOrCmpG_of_cmpOn (lm : lease.Mode) (rq : apply.IRRModel) (hc : compa
     (plainOrCmpG lm rq ∨ kvCover rq) ∧ ¬ apply.adminKindOk rq :=
   ⟨Or.inl (Or.inl (Or.inr hc)), fun h => adminKindOk_nonCmp rq h hc.1.1⟩
 
-/-- **A compaction dispatched at the auth-on start's chain is applied** (the auth layer does not
-check a compaction, `authChecks`; the chain reaches the backend). -/
-theorem dispatchStep_startOn_cmp (rq : apply.IRRModel) (hc : compactPropOk rq) (log : mvcc.Log)
-    (o : apply.Outcome) (h : apply.dispatchStep (apply.alarmChain true false false) rq true log o) :
-    o = .applied log false := by
-  have hk := hc.1.1
-  have hna := hc.2.2
-  unfold apply.dispatchStep at h
-  simp only [hk, apply.preV3Kind, apply.storeKind, Bool.false_eq_true, _root_.false_or,
-    _root_.or_false, ↓reduceIte] at h
-  simp [apply.alarmChain, apply.baseChain, apply.chainStep, apply.authChecks, apply.cappedRejects,
-    apply.corruptRejects, apply.backendStep, hk, hna] at h
-  exact h
-
 end pure
 
 section lemmas
@@ -126,42 +111,6 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 variable [errors_sem : _root_.Perennial.errors.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
-
-/-- **`apply.Apply`'s result on a compaction at the auth-on start's chain** (given back): `nil`, or its
-`Err` is not `ErrNoSpace`'s (`applyResultIs_notNoSpace_M`'s compaction case, at the chain with the auth
-layer). -/
-theorem applyResultIs_notNoSpace_cmpOn (rq : apply.IRRModel) (x x' : apply.ApplyKV) (ar : Loc)
-    (out : apply.ApplyOut) (hc : compactPropOk rq)
-    (hch : x.chain = apply.alarmChain true false false)
-    (hs : apply.applyStep rq true x x' out) :
-    go_etcd_io.etcd.server.v3.etcdserver.apply.applyErrVars (GF := GF) ⊢
-      apply.applyResultIs rq true x.log ar out -∗
-      apply.applyResultIs rq true x.log ar out ∗
-      (⌜ar = null⌝ ∨ ∃ err : GoInterface,
-        structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
-        notNoSpaceErr err) := by
-  iintro #Hv H
-  cases out with
-  | skipped => exact absurd hs.1 (by rw [hc.2.1]; decide)
-  | rejected => exact absurd hs.1 (by rw [hc.2.2]; decide)
-  | dispatched o skip =>
-    obtain ⟨-, hd, -, -⟩ := hs
-    rw [hch] at hd
-    have ho := dispatchStep_startOn_cmp rq hc x.log o hd
-    simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
-    icases H with ⟨%hnn, %v, #Hvv, Hans, #HeI⟩
-    ihave ⟨Hans, #Hn⟩ := dispatchAnswer_notNoSpace_cmp rq x.log skip v.Resp' v.Err' v.Trace' o x.log
-      hc.1.1 ho $$ Hv Hans
-    isplitl [Hans]
-    · isplitr
-      · ipureintro; exact hnn
-      iexists v
-      iframe Hvv Hans HeI
-    iright
-    iexists v.Err'
-    iframe Hn
-    iapply apply.result_err_ro
-    iexact Hvv
 
 /-- **The certificates `apply.Apply` asks of a compaction, with auth on** (N3 3a-ii; `kv_certPre_keep`'s
 counterpart): every outcome leaves the log (`chainStep_cmp_log`), which has the mode's raft witness. -/

@@ -217,7 +217,7 @@ theorem pbLeaseIntRespC_ownedOk
   try dsimp only [pbLeaseIntRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   -- decC ⊢ |={E}=> ownC
-  · intro l (c : LeaseIntRespC) E; exact pbOwned_dec_of_ent .rfl E
+  · intro l (c : LeaseIntRespC) E; exact leaseIntRespDecC_own l c E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val leasepb.LeaseInternalResponse) : IProp GF) ⊢ leaseIntRespAny l

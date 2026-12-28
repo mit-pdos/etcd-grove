@@ -34,7 +34,7 @@ P12's lemmas, for every deployment or the run's environment (#50):
   `witnessDeployment_boot`) and `pwDeployment` (`dist_test.go`'s shape, three members; its names valid).
 
 Not here, because no Lean proof can establish them: `EtcdEnv`'s fields
-(`apply.backendUnderQuota`, `grpcRepliesFit`, `storage.diskOk`, `leasePeersOk`), `EtcdVerifyOff` and
+(`grpcRepliesFit`, `storage.diskOk`, `leasePeersOk`), `EtcdVerifyOff` and
 `GodebugFips140Off`, all stated over opaque values. A witness leaves them out (class `opaque` of
 `etc/premise-witness-baseline.txt`).
 -/
@@ -62,7 +62,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 
 /-- The witness member: `putget_safe`'s witness member `putgetd`. -/
 def witnessMember : Member :=
-  ⟨etcd_putget_dist.name, etcd_putget_dist.peerA, etcd_putget_dist.clientA, false, go!""⟩
+  ⟨etcd_putget_dist.name, etcd_putget_dist.peerA, etcd_putget_dist.clientA, false, go!"", W64 0⟩
 
 /-- The witness cluster's token, `putgetd` (the token `etcd_putget_dist.pgId` is computed in). -/
 def witnessToken : GoString := etcd_putget_dist.name
@@ -78,11 +78,11 @@ theorem bootFacts_witness (d : Deployment) (hm : d.members = [witnessMember])
 
 /-- The witness member machine's start state: a fresh machine whose files are the member's two roots. -/
 def witnessMemberσ [GoLocalContext] : state :=
-  freshState ((∅ : IdIssueState), fsRoots etcd_putget_dist.memberRoots, (default : Net.NetLocal), ((), default, ()))
+  freshState ((∅ : IdIssueState), fsRoots etcd_putget_dist.memberRoots, (default : Net.NetLocal), ((), default, (), ()))
 
 /-- A witness client machine's start state: a fresh machine with the root `/tmp`. -/
 def witnessClientσ [GoLocalContext] : state :=
-  freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"tmp"), (default : Net.NetLocal), ((), default, ()))
+  freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"tmp"), (default : Net.NetLocal), ((), default, (), ()))
 
 theorem serverStart_witness [GoLocalContext] : ServerStart witnessMember witnessMemberσ :=
   ⟨etcd_putget_dist.memberRoots_init, etcd_putget_dist.memberRoots_walAreas⟩
@@ -168,7 +168,7 @@ def memberRoots (n : GoString) : List GoString := [walAreaOf (memberDataDir n), 
 /-- **The member `n`'s machine at the start**: a fresh process, its file system the two empty roots,
 no listener, no connection, an empty issue record. -/
 def memberState [GoLocalContext] (n : GoString) : state :=
-  freshState ((∅ : IdIssueState), fsRoots (memberRoots n), (default : Net.NetLocal), ((), default, ()))
+  freshState ((∅ : IdIssueState), fsRoots (memberRoots n), (default : Net.NetLocal), ((), default, (), ()))
 
 theorem memberRoots_init {n : GoString} (h : typed.nameOk n = true) : FsInit (fsRoots (memberRoots n)) := by
   obtain ⟨h1, h2⟩ := memberRoots_apart n
@@ -269,8 +269,8 @@ theorem clientStates_start [GoLocalContext] (n : Nat) :
 
 /-! ## `Robust`'s antecedents -/
 
-/-- The shared state at the start: no connection. -/
-def initGlobal : GlobalState := ⟨((), (), (default : Net.NetGlobal), ((), default, ())), ∅⟩
+/-- The shared state starts without connections or recorded hashes. -/
+def initGlobal : GlobalState := ⟨((), (), (default : Net.NetGlobal), ((), default, (∅ : Sha256State), ())), ∅⟩
 
 theorem mem_mapIdx_snd {α β : Type _} {f : Nat → α → β} {g : β → α} (hg : ∀ i a, g (f i a) = a)
     {l : List α} {x : β} (hx : x ∈ l.mapIdx f) : g x ∈ l := by
@@ -300,11 +300,9 @@ theorem start_state [GoGlobalContext] [lctx : GoLocalContext] {σ : state}
   -- member's start needs its name's `nameOk` (`memberRoots_init`)
   rcases h with ⟨n, hn, rfl⟩ | rfl
   · exact ⟨fresh_freshState _, trivial, memberRoots_init hn,
-      by first | trivial | rfl | (simp <;> trivial),
-      by first | trivial | exact ⟨trivial, rfl, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
+      rfl, trivial, rfl, trivial, trivial⟩
   · exact ⟨fresh_freshState _, trivial, fsInit_fsOneRoot _ etcd_putget_dist.tmp_rootForm,
-      by first | trivial | rfl | (simp <;> trivial),
-      by first | trivial | exact ⟨trivial, rfl, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
+      rfl, trivial, rfl, trivial, trivial⟩
 
 theorem initGlobal_init : extsInitGlobal initGlobal := by exts_init
 
@@ -334,17 +332,17 @@ theorem robustStart_crash [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctio
 
 /-- The peer request condition holds for every deployment. -/
 theorem etcdEnv_iff (d : Deployment) :
-    EtcdEnv d ↔ (apply.backendUnderQuota ∧ grpcRepliesFit ∧ storage.diskOk ∧
+    EtcdEnv d ↔ (grpcRepliesFit ∧ storage.diskOk ∧
       leasePeersOk) := by
   constructor
-  · intro he; exact ⟨he.underQuota, he.repliesFit, he.disk, he.leasePeers⟩
-  · rintro ⟨h2, h3, h4, h5⟩
-    exact ⟨h2, h3, h4, h5, trivial⟩
+  · intro he; exact ⟨he.repliesFit, he.disk, he.leasePeers⟩
+  · rintro ⟨h3, h4, h5⟩
+    exact ⟨h3, h4, h5, trivial⟩
 
 theorem etcdEnv_of (d : Deployment)
-    (h2 : apply.backendUnderQuota) (h3 : grpcRepliesFit) (h4 : storage.diskOk)
+    (h3 : grpcRepliesFit) (h4 : storage.diskOk)
     (h5 : leasePeersOk) : EtcdEnv d :=
-  (etcdEnv_iff d).2 ⟨h2, h3, h4, h5⟩
+  (etcdEnv_iff d).2 ⟨h3, h4, h5⟩
 
 /-! ## The run's environment variables -/
 
@@ -370,11 +368,11 @@ theorem fsOneRoot_env_unset (r : GoString) (k : GoString) : (fsOneRoot r).env k 
 `10.77.{1,2,3}.1` (peer port `2380`, client port `2379`), the token `wf-0`, the compactor off, auth
 off, one KV workload of two clients, its client machines at `10.78.0.{1,2}`. -/
 def pwDeployment : Deployment where
-  members := [⟨go!"wf-0", go!"10.77.1.1:2380", go!"10.77.1.1:2379", false, go!""⟩,
-    ⟨go!"wf-1", go!"10.77.2.1:2380", go!"10.77.2.1:2379", false, go!""⟩,
-    ⟨go!"wf-2", go!"10.77.3.1:2380", go!"10.77.3.1:2379", false, go!""⟩]
+  members := [⟨go!"wf-0", go!"10.77.1.1:2380", go!"10.77.1.1:2379", false, go!"", W64 0⟩,
+    ⟨go!"wf-1", go!"10.77.2.1:2380", go!"10.77.2.1:2379", false, go!"", W64 0⟩,
+    ⟨go!"wf-2", go!"10.77.3.1:2380", go!"10.77.3.1:2379", false, go!"", W64 0⟩]
   token := go!"wf-0"
-  cfg := ⟨go!"periodic", W64 0, W64 10000, W64 5000, false, W64 0, W64 0, false⟩
+  cfg := ⟨go!"periodic", W64 0, W64 10000, W64 5000, false, W64 0, W64 0, false, W64 0⟩
   workloads := [⟨W64 0, W64 2, W64 20⟩]
   nodes := [[go!"10.78.0.1:2379", go!"10.78.0.2:2379"]]
 
@@ -392,7 +390,7 @@ machines at `10.78.0.{1,2}`. -/
 def witnessDeployment : Deployment where
   members := [witnessMember]
   token := witnessToken
-  cfg := ⟨go!"periodic", W64 0, W64 10000, W64 5000, false, W64 0, W64 0, false⟩
+  cfg := ⟨go!"periodic", W64 0, W64 10000, W64 5000, false, W64 0, W64 0, false, W64 0⟩
   workloads := [⟨W64 0, W64 2, W64 20⟩]
   nodes := [[go!"10.78.0.1:2379", go!"10.78.0.2:2379"]]
 

@@ -38,7 +38,7 @@ theorem FDB_dirRow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
     (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf) :
     (FDB c img eqD p L WLb).isDataStoreO γd ⊢
       (FDB c img eqD p L WLb).isDataStoreO γd ∗ ∃ γf : GName, (FDB c img eqD p L WLb).pinF γd γf ∗
-        □ snapDirInvH (hG := ⟨G, atCtxD L⟩) (config.snapDirOf c.dd) c.γsd (img L) ((FDB c img eqD p L WLb).Rm γd γf) := by
+        □ snapDirInvL (hG := ⟨G, atCtxD L⟩) (config.snapDirOf c.dd) c.γsd (img L) ((FDB c img eqD p L WLb).Rm γd γf) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   simp only [FDB]
   iintro H

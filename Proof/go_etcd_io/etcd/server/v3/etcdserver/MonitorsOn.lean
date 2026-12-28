@@ -106,6 +106,13 @@ theorem srvMonitorPermitM_of (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
     iintro %hm
     iunfold reqPropOkOn
     ileft
+    isplitr
+    rotate_left
+    · unfold disarmPropOk
+      ileft; ipureintro
+      intro hd
+      exact putgetKind_notAlarm (monitorReq_prop lid (apply.withHeader rq hm)
+        ((monitorReq_withHeader lid rq hm).2 hrq)).1.2 hd.1
     ipureintro
     obtain ⟨h1, h2, h4⟩ := monitorReq_prop lid (apply.withHeader rq hm)
       ((monitorReq_withHeader lid rq hm).2 hrq)

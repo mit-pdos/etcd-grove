@@ -1,7 +1,7 @@
 /-
 **The witnesses of the net/http error laws** (etcd-grove#94 pinH H1v, 2026-12-16; consistency-only, `Interp.lean`):
-`rafthttp.netErrNotRemoved_okP` and `leasehttp.transportErr_notLeaseNotFoundP`, each stated at the interpreted record
-`httpPredsInterp` (`InterpAll.lean`). Under the shared reading an error net/http makes is of dynamic type
+`rafthttp.netErrNotRemoved_okP` and `leasehttp.transportErr_notLeaseNotFoundP`, stated at `httpPredsInterp` and
+`httpTransportErrInterp`, respectively. Under the shared reading an error net/http makes is of dynamic type
 `context.deadlineExceededError` (`modelErr`, `InterpErr.lean`), a leaf without an `Is` method; the sentinels the laws
 compare it with are `*errorString` pointers (the strengthened premises: their package initializers' values), so
 `errors.Is` compares two errors of different dynamic types, which Go's `==` tells apart (go1.27.3
@@ -24,6 +24,17 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
+namespace http
+
+/-- The original interpreted record for the two transport error laws.
+Every opaque has the same interpretation as in `httpPredsInterp`. -/
+scoped notation "httpTransportErrInterp" => HttpPreds.mk respWriterOpq.interp respHdrsOpq.interp bodyReaderOpq.interp
+  bodyFailedOpq.interp bodyStreamOpq.interp respReaderOpq.interp respCloserRaw.interp netErrRaw.interp
+  readErrOfRaw.interp respReadAnyRaw.interp reqRestRaw.interp reqCtxRaw.interp reqStreamRaw.interp srvHandedRaw.interp
+  srvReqCtxRaw.interp muxOwn.interp transportErrRaw.interp httpCliP httpSrvP urlOf.interp transportOkRaw.interp
+
+end http
+
 open Iris Iris.BI Iris.ProofMode
 open scoped http
 
@@ -32,6 +43,12 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+
+/-- The transport error field projects to exactly the same interpreted predicate. -/
+theorem http.transportErrP_lit_ty (ctx : GoInterfaceOk) (e : GoInterface) :
+    http.transportErrP (httpTransportErrInterp : http.HttpPreds GF) ctx e ⊢
+      ⌜∃ ii : GoInterfaceOk, e = GoInterface.ok ii ∧ ii.ty = _root_.Perennial.context.deadlineExceededError.ty⌝ :=
+  http.transportErrP_interp_ty ctx e
 
 omit [GooseSemantics] [GooseInterp] in
 /-- An error of `deadlineExceededError`'s type is no `*errorString` sentinel. -/
@@ -99,10 +116,10 @@ initializer's `*errorString` (`errVarCell`), of another type: `errors.noMatchTre
 theorem leasehttp.transportErr_notLeaseNotFoundP_witness [_root_.Perennial.context.Assumptions]
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (err : GoInterface) :
     EtcdGrove.errVarCell (GF := GF) go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound go!"lease not found" ∗
-    v3rpc.ctxDoneErr ctx cd ∗ v3rpc.ctxCauseOk ctx ∗ http.transportErrP (httpPredsInterp : http.HttpPreds GF) ctx err ⊢
+    v3rpc.ctxDoneErr ctx cd ∗ v3rpc.ctxCauseOk ctx ∗ http.transportErrP (httpTransportErrInterp : http.HttpPreds GF) ctx err ⊢
       leasehttp.notLeaseNotFound err := by
   iintro ⟨#Hc, -, -, HT⟩
-  ihave %Hty := http.transportErrP_interp_ty ctx err $$ HT
+  ihave %Hty := http.transportErrP_lit_ty ctx err $$ HT
   obtain ⟨ii, rfl, hty⟩ := Hty
   have hl : _root_.Perennial.errors.isLeafError ii ∧
       methodSet ii.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool]) := by

@@ -3,9 +3,8 @@
 2026-12-04), at `s` the server `sp` (a `*EtcdServer` as an `etcdserver.Server`): a non-nil function
 that handles any request the mux routes to `/version` (`http.handlerFnFor`, for any patterns), on an
 address whose protocol admits the handler's answers (`verProtoOk`), each request borrowing a reader
-slot of `sp.bemu` (`StorageVersion`'s) and giving it back; lent under a later (#85 h39, 2026-12-05, ledger: as
-the route axiom `versionHandler.specRaft`, which the peer mux can lend from the gRPC run pool; the call's first step
-strips it). It reads the cluster's and the storage's
+slot of `sp.bemu` (`StorageVersion`'s) and giving it back; lent under a later (#85 h39, 2026-12-05, ledger: the peer
+mux can lend it so from the gRPC run pool; the call's first step strips it). It reads the cluster's and the storage's
 versions (`ClusterVersion()`, `StorageVersion()`; `"not_decided"`, `"unknown"` when nil) and answers
 by `serveVersion`. Lean-first.
 -/
@@ -33,14 +32,14 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 
 /-- **Per-request resource of `versionHandler`** (`/version` Stage C): under a later (stripped at
-the handler call's first step), a named `bemu` reader slot, a share of the server's live flag
-`γlv = false` (excluding `Cleanup`), and `levelTok 0` (for `backend.rdPool`). -/
-def etcdhttp.verReqRes (sp : Loc) (γbe γlv : GName) (r : Qp) : IProp GF :=
-  iprop(▷ (srvBemuReaderAt sp γbe γlv ∗ dghostVar γlv (DFrac.own r) false ∗ levelTok 0))
+the handler call's first step), a named `bemu` reader slot, what `StorageVersion` attaches
+with (`srvAttachRes`; #102 item 6, 2026-12-27), and `levelTok 0` (for `backend.rdPool`). -/
+def etcdhttp.verReqRes (sp : Loc) (γg : GoNames) (γ : mvcc.api.MvccName) (γbe γlv : GName) (nv : Bool) : IProp GF :=
+  iprop(▷ (srvBemuReaderAt sp γbe γlv ∗ srvAttachRes sp γg γ γlv nv ∗ levelTok 0))
 
 /-- See the file header. -/
 abbrev etcdhttp.versionHandler.spec : Prop :=
-  ∀ (H : http.HttpNet GF) (a : GoString) (sp lg : Loc) (γbe γlv : GName) (r : Qp),
+  ∀ (H : http.HttpNet GF) (a : GoString) (sp lg : Loc) (γg : GoNames) (γ : mvcc.api.MvccName) (γbe γlv : GName) (nv : Bool),
   etcdhttp.verProtoOk (H.proto a) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp ∗
       □ etcdhttp.verSrvOk sp ∗ srvLgAddr sp ↦□ lg ∗ zapLoggerOk lg }}
@@ -50,7 +49,7 @@ abbrev etcdhttp.versionHandler.spec : Prop :=
       (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVersion)))
   {{ (f : GoFunc), RET #f;
       ⌜f ≠ func.nil⌝ ∗ □ ∀ pats : List GoString,
-        http.handlerFnFor H a (etcdhttp.verReqRes sp γbe γlv r) pats etcdhttp.verPath f }}
+        http.handlerFnFor H a (etcdhttp.verReqRes sp γg γ γbe γlv nv) pats etcdhttp.verPath f }}
 
 end spec
 

@@ -1,5 +1,5 @@
 /-
-The proof of `getCodec` (`Spec/encoding/json/Codec/getCodec.lean`): under `codecMu`, the invariant's
+Proofs of `getCodec` and `decoderCodec` (`Spec/encoding/json/Codec/getCodec.lean`): under `codecMu`, the invariant's
 half of `codec` agrees with the registered codec kept for good; it is not `nil`, so no panic (as
 net/rpc's `getCodec`).
 -/
@@ -25,29 +25,43 @@ section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
-variable [package_sem : encoding.json.Assumptions] [sync.Assumptions]
+variable [package_sem : encoding.json.Assumptions]
 
-theorem getCodec.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
-    (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG)) :
-    getCodec.spec (GF := GF) (hG := hG) := by
-  intro fm fu
+-- Both lookups read the same registry cell under the same lock.
+-- With a registration the fallback in decoderCodec is unreachable.
+local macro "read_registered_codec" lk:ident ulk:ident post:pmTerm : tactic => `(tactic| (
   wp_start as #Hset
   unfold codecSetWith
   icases Hset with ⟨#Hsync, #Hmu, %c, %Hcnn, #Hcodec, #Hc⟩
   wp_auto
   icases Hmu with ⟨%γHmu, #Hmu⟩
-  wp_apply wp_Lock _ _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
+  wp_apply $lk:ident γHmu (globalAddr encoding.json.codecMu) codecInv $$ [Hsync Hmu] as ⟨Hown, Hinv⟩
+  · iframe Hmu
   unfold codecInv
   icases Hinv with ⟨%c', Hhalf⟩
   icombine Hhalf Hcodec gives %Heq
   subst Heq
-  wp_apply wp_Unlock _ (globalAddr encoding.json.codecMu)
+  wp_apply $ulk:ident γHmu (globalAddr encoding.json.codecMu)
       iprop(∃ c : Loc, typedPointsto (globalAddr encoding.json.codec) c (DFrac.own (1 : Qp).half))
-      $$ [$Hsync $Hmu $Hown Hhalf]
-  · iexists c'; iexact Hhalf
+      $$ [Hsync Hmu Hown Hhalf]
+  · iframe Hmu Hown
+    iexists c'; iexact Hhalf
   rw [decide_eq_false Hcnn]
   wp_auto
-  iapply HΦ $$ Hc
+  iapply $post
+  iexact Hc))
+
+theorem getCodec.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
+    (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG)) :
+    getCodec.spec (GF := GF) (hG := hG) := by
+  intro fm fu
+  read_registered_codec wp_Lock wp_Unlock HΦ
+
+theorem decoderCodec.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
+    (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG)) :
+    decoderCodec.spec (GF := GF) (hG := hG) := by
+  intro fm fu v
+  read_registered_codec wp_Lock wp_Unlock HΦ
 
 end proof
 

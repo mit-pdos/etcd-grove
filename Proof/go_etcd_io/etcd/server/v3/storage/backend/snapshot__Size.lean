@@ -71,8 +71,9 @@ theorem backend.snapshot.Size.wp_proof
 /-- Both shares refer to the same transaction's metadata. -/
 theorem backend.snapshot.Size.wp_proofExact
     (hSize : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      bbolt.Tx.Size.specExact (GF := GF) (hG := hG)) :
-    backend.snapshot.Size.specExact (GF := GF) (hG := hG) := by
+      bbolt.Tx.Size.specExact (GF := GF) (hG := hG))
+    (F : IProp GF := threadTokFrom 1) :
+    backend.snapshot.Size.specExact (GF := GF) (hG := hG) F := by
   intro sp D γ q T size
   wp_start as Hs
   iunfold measuredShare at Hs

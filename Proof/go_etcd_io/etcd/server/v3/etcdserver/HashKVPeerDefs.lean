@@ -100,11 +100,11 @@ def hkvClientOk (P : http.Proto GF) (Hk : HkvAns GF) : Prop :=
   hkvReqAdmit P ∧ hkvProtoContent P Hk ∧ hkvProtoLen P
 
 /-- **What the handler writes, with the `200`'s content** (the strengthening of `hkvProtoOk`): `405`, `400`,
-`412` with any body shorter than `2^60` bytes, a `200` with a content body (`hkvBodyOk`), the handler's headers,
+`412`, and `503` (the server has stopped; #102 item 6, 2026-12-22) with any body shorter than `2^60` bytes, a `200` with a content body (`hkvBodyOk`), the handler's headers,
 and no streamed request at `hkvPath`. -/
 def hkvProtoOkC (P : http.Proto GF) (Hk : HkvAns GF) : Prop :=
   (∀ (R : http.HReq) (γk : GName) (st : w64) (w : List w8), R.path = hkvPath →
-    st ∈ [W64 405, W64 400, W64 412] → w.length < 2 ^ 60 → ⊢ P.resp R γk st w) ∧
+    st ∈ [W64 405, W64 400, W64 412, W64 503] → w.length < 2 ^ 60 → ⊢ P.resp R γk st w) ∧
   (∀ (R : http.HReq) (hs : List (GoString × GoString)), R.path = hkvPath →
     (∀ kv ∈ hs, kv.1 ∈ [go!"Allow", go!"X-Etcd-Cluster-ID", go!"Content-Type"].map http.canonKey) →
     P.rhdr R hs) ∧

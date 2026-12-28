@@ -54,10 +54,10 @@ abbrev run.spec : Prop :=
     [_root_.Perennial.fmt.Assumptions] [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     (srvsl msl : GoSlice) (lg : Loc) (ss : List Loc) (xs : List (GMember × MemberG GF))
     (x0 : GMember × MemberG GF) (γn : NetNames GF) (σ0 : KVState),
-  xs[0]? = some x0 → xs.length ≤ 1000 → (∀ x ∈ xs, plainEndpoint x.1.Client') →
+  xs[0]? = some x0 → xs.length ≤ 1000 → (∀ x ∈ xs, plainEndpoint x.1.Client' ∧ netAddrLit x.1.Client' = true) →
   threadBound GF ≤ 2 ^ 28 →
   srvLevels (GF := GF) → receiptBound GF ≤ 2 ^ 48 →
-  apply.backendUnderQuota → grpcRepliesFit → v3rpc.ServerMethodSets →
+  grpcRepliesFit → v3rpc.ServerMethodSets →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   x0.2.ρ.rd.kv.c0 = W64 0 → x0.2.ρ.rd.kv.log0 = [[], []] →
   (∀ x ∈ xs, x.2.ρ.rd.kv.lm = .revocable) → leasePeersOk → clusterNoSnap x0.2.ρ.rd.raft.raft.cl →

@@ -749,8 +749,8 @@ def auth.authStore.isOpPermitted.specLb : Prop :=
       ⌜sint.Z key.len < 2 ^ 63 - 1⌝ ∗ authPubLbM M n }}
     (App (App (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"isOpPermitted")) (Val #info.Username')) (Val #info.Revision')) (Val #key)) (Val #re))
       (Val #pt))
-  {{ (err : GoInterface), RET #err; authRd st R M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authErrIs err ∗
-      permVerdictFrom M n info k e (permOp pt) err }}
+  {{ (err : GoInterface), RET #err; authRd st R M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authAnswer M
+      (permVerdictFrom M n info k e (permOp pt) err) err }}
 
 /-- `isOpPermitted.specLb` with the refusal half, each error tied to its case (`permRefusalM`;
 auth-guard-completeness, `isWatchPermitted`). -/
@@ -761,8 +761,8 @@ def auth.authStore.isOpPermitted.specLbR : Prop :=
       ⌜sint.Z key.len < 2 ^ 63 - 1⌝ ∗ authPubLbM M n }}
     (App (App (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"isOpPermitted")) (Val #info.Username')) (Val #info.Revision')) (Val #key)) (Val #re))
       (Val #pt))
-  {{ (err : GoInterface), RET #err; authRd st R M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authErrIs err ∗
-      permVerdictFrom M n info k e (permOp pt) err ∗ permRefusalM M n info k e (permOp pt) err }}
+  {{ (err : GoInterface), RET #err; authRd st R M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authAnswer M
+      iprop(permVerdictFrom M n info k e (permOp pt) err ∗ permRefusalM M n info k e (permOp pt) err) err }}
 
 theorem auth.authStore.isOpPermitted.wp_proofLbR
     (h_IsAuthEnabled : auth.authStore.IsAuthEnabled.specLb (GF := GF))
@@ -813,6 +813,8 @@ theorem auth.authStore.isOpPermitted.wp_proofLbR
     iapply HΦ
     iunfold authRd
     iframe
+    iunfold authAnswer
+    ileft
     isplitl []
     · iunfold authErrIs; ileft; ipureintro; rfl
     isplitl []
@@ -823,6 +825,8 @@ theorem auth.authStore.isOpPermitted.wp_proofLbR
   · iapply HΦ
     iunfold authRd
     iframe
+    iunfold authAnswer
+    ileft
     isplitl []
     · iunfold authErrIs
       iright
@@ -853,6 +857,8 @@ theorem auth.authStore.isOpPermitted.wp_proofLbR
     iapply HΦ
     iunfold authRd
     iframe
+    iunfold authAnswer
+    ileft
     isplitl []
     · iunfold authErrIs
       iright
@@ -865,7 +871,21 @@ theorem auth.authStore.isOpPermitted.wp_proofLbR
     · iapply (permRefusalM_oldRev M n info k e (permOp pt) (GoInterface.ok eOR) cur h0 (by word)) $$ Hev Hrv HoOR
   have hcur : uint.nat cur ≤ uint.nat info.Revision' := by word
   ihave #Hev' := enabledVerdictFrom_verdict M n true $$ Hev
-  wp_apply (h_lockedReadTx st R M n) $$ [$Hinv $Hbr $HR $Hlb $Hev'] as %tx ⟨Hbr, Htx⟩
+  wp_apply (h_lockedReadTx st R M n) $$ [$Hinv $Hbr $HR $Hlb $Hev'] as %tx %etx ⟨Hbr, Htx⟩
+  icases Htx with (⟨%Herr0, Htx⟩ | ⟨-, #Hstop, HR⟩)
+  rotate_left
+  · -- (#102 item 6) the store is closed: `ErrStopped`
+    ihave #Hstop' := Hstop
+    iunfold auth.authStopped at Hstop'
+    icases Hstop' with ⟨⟨%eS, -, %HeS⟩, -⟩
+    subst HeS
+    (try wp_auto)
+    iapply HΦ
+    iunfold authRd
+    iframe
+    iunfold authAnswer
+    iright; iexact Hstop
+  subst Herr0
   iunfold authReadTxLockedFrom at Htx
   icases Htx with ⟨%ti, %Hti, Htx⟩
   subst Hti
@@ -901,6 +921,8 @@ theorem auth.authStore.isOpPermitted.wp_proofLbR
     iapply HΦ
     iunfold authRd
     iframe
+    iunfold authAnswer
+    ileft
     isplitl []
     · iunfold authErrIs
       iright
@@ -931,6 +953,8 @@ theorem auth.authStore.isOpPermitted.wp_proofLbR
       iapply HΦ
       iunfold authRd
       iframe
+      iunfold authAnswer
+      ileft
       isplitl []
       · iunfold authErrIs
         iright
@@ -950,6 +974,8 @@ theorem auth.authStore.isOpPermitted.wp_proofLbR
       iapply HΦ
       iunfold authRd
       iframe
+      iunfold authAnswer
+      ileft
       isplitl []
       · iunfold authErrIs; ileft; ipureintro; rfl
       isplitl []
@@ -965,6 +991,8 @@ theorem auth.authStore.isOpPermitted.wp_proofLbR
     iapply HΦ
     iunfold authRd
     iframe
+    iunfold authAnswer
+    ileft
     isplitl []
     · iunfold authErrIs; ileft; ipureintro; rfl
     isplitl []
@@ -990,9 +1018,11 @@ theorem auth.authStore.isOpPermitted.wp_lb
   iapply (auth.authStore.isOpPermitted.wp_proofLbR h_IsAuthEnabled h_Revision h_Uint64 h_ByteString
     h_ZError h_Warn h_String h_Error h_hasRootRole h_lockedReadTx h_isRangeOpPermitted
     st R M n info key re k e dk de pt) $$ Hpre
-  iintro !> %err ⟨Hrd, Hk, He, Herr, Hv, -⟩
+  iintro !> %err ⟨Hrd, Hk, He, Hans⟩
   iapply HΦ
-  iframe
+  iframe Hrd Hk He
+  iapply authAnswer_mono $$ Hans
+  iintro ⟨Hv, -⟩; iexact Hv
 
 end proof
 

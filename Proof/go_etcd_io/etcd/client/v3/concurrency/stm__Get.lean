@@ -31,7 +31,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 theorem stm.Get.wp_proof (hWG : writeSet.get.spec (GF := GF) (hG := hG))
     (hF : stm.fetch.spec (GF := GF) (hG := hG)) (hRV : respToValue.spec (GF := GF) (hG := hG)) :
     stm.Get.spec (GF := GF) (hG := hG) := by
-  intro b pfx st gs ksl ks
+  intro V b pfx st gs ksl ks
   wp_start as ⟨Hlt, #Henv, Hrs, Hws, Hopts, %Hgs, #Hks, %Hpk, %Hc⟩
   unfold stmWsetOwn
   icases Hws with ⟨%m, %wsMap, Hf, Hm, #Hat⟩
@@ -40,7 +40,7 @@ theorem stm.Get.wp_proof (hWG : writeSet.get.spec (GF := GF) (hG := hG))
   icases Hp with (⟨%Hpn, %Hnw⟩ | ⟨%k, %w, %sp, %Hw, Hp⟩)
   · obtain ⟨rfl, -⟩ := Hpn
     wp_auto
-    wp_apply hF b pfx st.reads gs ksl ks $$ [$Hpkg $Hlt $Henv $Hrs $Hopts $Hks] as %r ⟨Hlt, Hr⟩
+    wp_apply hF V b pfx st.reads gs ksl ks $$ [$Hpkg $Hlt $Henv $Hrs $Hopts $Hks] as %r ⟨Hlt, Hr⟩
     · ipureintro; exact ⟨Hgs, Hpk, by have := Hc.1; omega, Hc.2.1⟩
     iunfold stmRet at Hr
     icases Hr with (⟨%p, %Hrp, %reads', Hrs, Hopts, %Hgrow, Hp⟩ | %Hab)

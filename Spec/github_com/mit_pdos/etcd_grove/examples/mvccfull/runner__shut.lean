@@ -47,7 +47,7 @@ abbrev runner.shut.spec : Prop :=
       mF go!"be" mp ↦ (interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bk.be : GoInterface) ∗
       ∃ (D : backend.Data) (u : Bool), backend.fileHolds path D ∗ mvccImage D σ.log σ.crev u ∗
-        ⌜leaseRecsOk (backend.rbData bk.P D) L⌝ }}
+        ⌜leaseRecsOk (backend.rbData bk.P D) L ∧ backend.hvWfD bk.P D⌝ }}
 
 end spec
 

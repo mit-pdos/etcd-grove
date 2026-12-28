@@ -7,6 +7,7 @@ in `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/syncDir.lean`. Lean-first (W4).
 -/
 module
 
+public import Spec.errors.ErrPred
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.PkgInit
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.fileutil
 public import Proof.os.NsS
@@ -39,6 +40,17 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.spec : Prop :=
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R p dq j ∗ osCallPerm (callKey R p) qc ∗
       (⌜err ≠ interface.nil⌝ ∨ ⌜err = interface.nil⌝ ∗ osCommitLb n) }}
 
+/-- `spec` with any predicate `E` of the error in the place of `fmtErrorOk`: at `fmtErrorOk` it is `spec`, at
+`errReadable` its error is one a program can read (`Spec/errors/ErrReadable.lean`; p2-su-err). -/
+abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specErr (E : GoInterface → IProp GF) : Prop :=
+  ∀ (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp) (n : Nat),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
+      osInv (GF := GF) ∗ osSharedInv (GF := GF) R ∗ osPathS (GF := GF) R p dq j ∗
+      osCallPerm (GF := GF) (callKey R p) qc ∗ osLogLb (GF := GF) n }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir)) (Val #p))
+  {{ (err : GoInterface), RET #err; errOrNil E err ∗ osPathS R p dq j ∗ osCallPerm (callKey R p) qc ∗
+      (⌜err ≠ interface.nil⌝ ∨ ⌜err = interface.nil⌝ ∗ osCommitLb n) }}
+
 /-- `syncDir(p)` of a strict ancestor of a root (`os.AboveRoot`): any error, nothing changed: `OpenDir`
 gives an fd of a directory outside the roots' trees (the extension's `Open` outside case, 2026-11-13,
 pending the user's review), whose `Sync` claims nothing. A hypothesis of `TouchDirAll`'s proof, whose
@@ -51,6 +63,16 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRoot : Prop :=
       osInv (GF := GF) ∗ osSharedInv (GF := GF) R ∗ osAboveInv (GF := GF) }}
     (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir)) (Val #p))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err }}
+
+/-- `specAboveRoot` with any predicate `E` of the error in the place of `fmtErrorOk`: at `fmtErrorOk` it is `specAboveRoot`, at
+`errReadable` its error is one a program can read (`Spec/errors/ErrReadable.lean`; p2-su-err). -/
+abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRootErr (E : GoInterface → IProp GF) : Prop :=
+  ∀ (p : GoString) (R : Roots),
+  os.AboveRoot R p →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
+      osInv (GF := GF) ∗ osSharedInv (GF := GF) R ∗ osAboveInv (GF := GF) }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir)) (Val #p))
+  {{ (err : GoInterface), RET #err; errOrNil E err }}
 
 end spec
 

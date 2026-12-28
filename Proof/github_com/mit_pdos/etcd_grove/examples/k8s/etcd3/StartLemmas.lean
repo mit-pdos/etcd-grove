@@ -56,7 +56,7 @@ theorem memberPres_of (N : Nat) (tok : GoString) (ms0 : List GMember) (ps : List
     (ms : List GMember) (gs : List (MemberG GF)) (ids : List w64)
     (hids : gs.map (·.id) = ids) (hlen : ms.length = gs.length) :
     ⊢ ([∗list] m; id ∈ ms; ids,
-        etcdstart.bootPremise N ps bootLog ctxs dir tok m.Name' (urlsN ms0 m) id) -∗
+        etcdstart.bootPremiseF iprop(emp) N ps bootLog ctxs dir tok m.Name' (urlsN ms0 m) id) -∗
       (□ ∀ lid : w64, netHttpOk γn lid) -∗
       ([∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id lm) -∗
       ([∗list] m ∈ ms, memberFreshRes m.Name' ⟨some m.Peer', none⟩ γn) -∗

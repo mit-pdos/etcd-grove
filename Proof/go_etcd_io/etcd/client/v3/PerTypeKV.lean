@@ -104,8 +104,8 @@ theorem pbPutRequestT_reqSat : (pbPutRequestT (GF := GF)).ReqSat := by
   · ipureintro; trivial
 
 /-- **`pbRangeResponse` with its store.** -/
-def pbRangeResponseT : ProtoMsgT GF :=
-  { pbRangeResponse with }
+def pbRangeResponseLocalT : ProtoMsgT GF :=
+  { pbRangeResponse with recvOwn := rangeRespKvsOwn }
 
 theorem treeWp_hdr (h : HdrM) (Φ : val → IProp GF) :
     (∀ p : Loc, hdrFull p h -∗ Φ #p) ⊢ treeWp (hdrTree h) Φ := by
@@ -216,6 +216,44 @@ theorem treeWp_kvK (v : EtcdKv) (Φ : val → IProp GF) :
   iframe HK Hks Hcap HC HM HV HVa Hvs HL
   try (ipureintro; exact Hnn)
 
+/-- **A key-value, stored, every field owned** (`treeWp_kvK` but `client.kvIsO`: a transaction's inner get reply's). -/
+theorem treeWp_kvO (v : EtcdKv) (Φ : val → IProp GF) :
+    (∀ p : Loc, client.kvIsO p v -∗ Φ #p) ⊢ treeWp (kvTree v) Φ := by
+  iintro H
+  unfold kvTree
+  iapply (treeWp_ptr_fupd (V := mvccpb.KeyValue))
+  simp only [treeWp, treeWpL]
+  iapply treeWp_bytes
+  iintro %ksl %Hks Hks Hcap
+  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  iapply treeWp_bytes
+  iintro %vsl %Hvs Hvs -
+  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %p Hp
+  ihave %Hnn := typedPointsto_not_null $$ Hp
+  icases typedPointsto_split _ _ _ $$ Hp with Hp
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hp with ⟨-, HK, HC, HM, HV, HVa, HL, -, -, -⟩
+  imod ownSlice_persist _ _ _ $$ Hks with #Hks
+  imod ownSlice_persist _ _ _ $$ Hvs with #Hvs
+  imodintro
+  iapply H
+  unfold client.kvIsO
+  iexists ksl, vsl
+  iframe HK Hks Hcap HC HM HV HVa Hvs HL
+  try (ipureintro; exact Hnn)
+
+theorem kvsIsO_of_sepL2 (kvs : List EtcdKv) (ps : List Loc) :
+    ([∗list] v;p ∈ kvs;ps, client.kvIsO (GF := GF) p v) ⊢ client.kvsIsO ps kvs := by
+  unfold client.kvsIsO
+  exact BigSepL2.bigSepL2_flip.1
+
 theorem kvsIsK_of_sepL2 (kvs : List EtcdKv) (ps : List Loc) :
     ([∗list] v;p ∈ kvs;ps, client.kvIsK (GF := GF) p v) ⊢ client.kvsIsK ps kvs := by
   unfold client.kvsIsK
@@ -232,8 +270,8 @@ theorem kvsIs_of_sepL2 (kvs : List EtcdKv) (ps : List Loc) :
   iintro %i %p %v %Hp %Hv
   iapply (BigSepL2.bigSepL2_lookup Hv Hp) $$ H
 
-/-- **`pbRangeResponseT`'s reply model is satisfiable.** -/
-theorem pbRangeResponseT_repSat : (pbRangeResponseT (GF := GF)).RepSat := by
+/-- **`pbRangeResponseLocalT`'s reply model is satisfiable.** -/
+theorem pbRangeResponseLocalT_repSat : (pbRangeResponseLocalT (GF := GF)).RepSat := by
   refine ⟨⟨etcdserverpb.RangeResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.RangeResponse etcdserverpb.RangeResponse.ty),
       fun l => .rfl⟩,
@@ -242,11 +280,11 @@ theorem pbRangeResponseT_repSat : (pbRangeResponseT (GF := GF)).RepSat := by
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    simp only [pbRangeResponseT, pbRangeResponse, rangeRespSend, EtcdPb.rangeRespRoC]
+    simp only [pbRangeResponseLocalT, pbRangeResponse, rangeRespSend, EtcdPb.rangeRespRoC]
     iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
-  simp only [pbRangeResponseT, pbRangeResponse]
+  simp only [pbRangeResponseLocalT, pbRangeResponse]
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.RangeResponse)
@@ -297,10 +335,6 @@ every request, so it covers messages sent by verified senders only; another clie
 under `2 ^ 33`. -/
 axiom pbPutRequestT_reg :
     grpcReqModelOf GF etcdserverpb.PutRequest.ty = some (pbPutRequestT (GF := GF))
-
-/-- **`RangeResponse`'s registration** (a method's reply). -/
-axiom pbRangeResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))
 
 end defs
 

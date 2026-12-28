@@ -78,7 +78,7 @@ abbrev newServer.spec : Prop :=
   -- directory fits (`bootCfgFresh`'s `Fs.DirFits`, from `dirFits_memberDataDir`)
   name.length ≤ 200 →
   retention = W64 0 →
-  apply.backendUnderQuota → storage.diskOk →
+  storage.diskOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       -- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
       zapLoggerOk lg ∗
@@ -140,7 +140,7 @@ abbrev newServer.specF : Prop :=
   -- directory fits (`bootCfgFresh`'s `Fs.DirFits`, from `dirFits_memberDataDir`)
   name.length ≤ 200 →
   retention = W64 0 →
-  apply.backendUnderQuota → storage.diskOk →
+  storage.diskOk →
   {{ R ∗
       isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       -- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
@@ -194,7 +194,7 @@ abbrev newServer.specAt : Prop :=
   (∀ k, (M.lookup k).isSome → utf8Valid k) →
   name.length ≤ 200 →
   retention = W64 0 →
-  apply.backendUnderQuota → storage.diskOk →
+  storage.diskOk →
   {{ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
       isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
@@ -239,7 +239,7 @@ abbrev newServer.specRestart : Prop :=
   -- (landing B1, 2026-12-23) the member's name within `NewServer`'s bound, as at a first start
   name.length ≤ 200 →
   retention = W64 0 →
-  apply.backendUnderQuota → storage.diskOk →
+  storage.diskOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
       threadTok ∗

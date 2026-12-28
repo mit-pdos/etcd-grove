@@ -126,10 +126,11 @@ theorem chainStep_alarm_put (on ns cr : Bool) (rq : IRRModel) (op : OpFull) (log
   have hbase : chainStep backendStep (baseChain on) rq log o →
       o = .rejected .auth ∨ ∃ o', putModel op log o' ∧ quotaAfter o' o := by
     intro h
-    simp only [baseChain, chainStep, authChecks, quotaChecks, hk, _root_.true_or, ↓reduceIte] at h
-    rcases h with ⟨-, h⟩ | h'
+    simp only [baseChain, chainStep, authChecks, hk, _root_.true_or, ↓reduceIte] at h
+    rcases h with ⟨-, h⟩ | h' | ⟨-, l, h', h⟩
     · exact Or.inl h
     · exact Or.inr ⟨o, hb o h', Or.inl rfl⟩
+    · exact Or.inr ⟨_, hb _ h', Or.inr ⟨l, rfl, h⟩⟩
   unfold alarmPut
   cases cr <;> cases ns <;>
     simp only [alarmChain, chainStep, corruptRejects, cappedRejects, hk, Bool.false_eq_true,
@@ -148,7 +149,7 @@ theorem chainStep_alarm_delete (on ns cr : Bool) (rq : IRRModel) (op : OpFull) (
   have hbase : chainStep backendStep (baseChain on) rq log o →
       o = .rejected .auth ∨ deleteModel op log o := by
     intro h
-    simp only [baseChain, chainStep, authChecks, quotaChecks, hk, _root_.true_or, ↓reduceIte,
+    simp only [baseChain, chainStep, authChecks, quotaMay, quotaChecks, Bool.false_and, _root_.false_and, _root_.or_false, hk, _root_.true_or, ↓reduceIte,
       Bool.false_eq_true] at h
     rcases h with ⟨-, h⟩ | h
     · exact Or.inl h
@@ -164,7 +165,7 @@ theorem chainStep_alarm_range (on ns cr : Bool) (rq : IRRModel) (log : mvcc.Log)
   have hbase : chainStep backendStep (baseChain on) rq log o →
       o = .rejected .auth ∨ o = .applied log false := by
     intro h
-    simp only [baseChain, chainStep, authChecks, quotaChecks, hk, _root_.true_or, ↓reduceIte,
+    simp only [baseChain, chainStep, authChecks, quotaMay, quotaChecks, Bool.false_and, _root_.false_and, _root_.or_false, hk, _root_.true_or, ↓reduceIte,
       Bool.false_eq_true, backendStep] at h
     rcases h with ⟨-, h⟩ | h
     · exact Or.inl h
@@ -189,10 +190,11 @@ theorem chainStep_alarm_txn (on ns cr : Bool) (rq : IRRModel) (t : TxnModel) (lo
   have hbase : chainStep backendStep (baseChain on) rq log o →
       o = .rejected .auth ∨ ∃ o', txnModel t log o' ∧ quotaAfter o' o := by
     intro h
-    simp only [baseChain, chainStep, authChecks, quotaChecks, hk, _root_.true_or, ↓reduceIte] at h
-    rcases h with ⟨-, h⟩ | h'
+    simp only [baseChain, chainStep, authChecks, hk, _root_.true_or, ↓reduceIte] at h
+    rcases h with ⟨-, h⟩ | h' | ⟨-, l, h', h⟩
     · exact Or.inl h
     · exact Or.inr ⟨o, hb o h', Or.inl rfl⟩
+    · exact Or.inr ⟨_, hb _ h', Or.inr ⟨l, rfl, h⟩⟩
   unfold alarmTxn
   cases cr <;> cases ns <;>
     simp only [alarmChain, chainStep, corruptRejects, cappedRejects, hk, Bool.false_eq_true,
@@ -216,19 +218,21 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 /-- **A put through the uber-applier's chain** (`alarmChain E.authOn ns cr`; `baseChain` at
 `ns = cr = false`): the outcome `alarmPut` (the txn package's `putModel`), its answer, the log it
 commits; an outcome that passed the auth layer has the request's class and its lease's (the keys
-the lease held before the put writable by the principal, `reqLeaseClass`). -/
+the lease held before the put writable by the principal, `reqLeaseClass`). (#102 item 6) `applyTokC` is
+the apply thread's token and, in the mode `on`, its write token on the auth store, which the apply thread holds
+(`auth.latestResC`) and gets back: with it the store is not closed, whose checks answer `ErrStopped`. -/
 theorem chain_put (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoInterface) :
     applierSpec E Ch (alarmChain E.authOn ns cr) a ⊢
       ∃ ai : GoInterfaceOk, ⌜a = GoInterface.ok ai⌝ ∗
       □ (∀ (r : Loc) (rq : IRRModel) (o : OpFull) (log F : mvcc.Log) (Pre Q Post : IProp GF)
-          (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-        {{ apply.applyTok E ∗ putPre E Ch (alarmChain E.authOn ns cr) (.ok ai) info r rq o log Pre Q Post ∗
+          (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (γc : auth.AuthBkNames),
+        {{ apply.applyTokC E γc ∗ putPre E Ch (alarmChain E.authOn ns cr) (.ok ai) info r rq o log Pre Q Post ∗
             srvApi.kvLogLb E.γs F }}
           (App (Val #(methods ai.ty go!"Put" ai.v)) (Val #r))
         {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
             ∃ oc : Outcome, ⌜alarmPut ns cr o log oc⌝ ∗ putAnswerIs log o resp err oc ∗
               kvOwn E (oc.logAfter log) ∗ chainRes (alarmChain E.authOn ns cr) (.ok ai) info ∗
-                (Post ∨ (Pre ∗ ⌜oc.logAfter log = log⌝)) ∗ traceRes trace ∗ apply.applyTok E ∗
+                (Post ∨ (Pre ∗ ⌜oc.logAfter log = log⌝)) ∗ traceRes trace ∗ apply.applyTokC E γc ∗
               (∀ _ : authPassed oc, reqClass E.authMode info rq ∗
                 reqLeaseClass E.authMode info (mvcc.leaseItemsOf (mvcc.stateAfter log)) rq) }}) := by
   iintro #Hs
@@ -240,12 +244,12 @@ theorem chain_put (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoInte
   iunfold applierTriples at Ht
   icases Ht with ⟨#HPut, -⟩
   imodintro
-  iintro %r %rq %o %log %F %Pre %Q %Post %info
+  iintro %r %rq %o %log %F %Pre %Q %Post %info %γh
   imodintro
   iintro %Φ ⟨Htt, Hpre, #HF⟩ HΦ
   iunfold putPre at Hpre
   icases Hpre with ⟨%Hk, Hpre⟩
-  iapply HPut $$ %r %rq %o %log %F %Pre %Q %Post %info [Htt Hpre]
+  iapply HPut $$ %r %rq %o %log %F %Pre %Q %Post %info %γh [Htt Hpre]
   · iframe Htt HF
     iunfold putPre
     iframe Hpre
@@ -273,19 +277,21 @@ theorem chain_put (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoInte
   · iapply (chainLeaseClass_alarm _ _ _ _ _ _ _ _ hp) $$ Hlc
 /-- **A delete through the uber-applier's chain** (`alarmChain E.authOn ns cr`; `baseChain` at
 `ns = cr = false`): the outcome `alarmDelete` (the txn package's `deleteModel`), its answer, the log it
-commits. -/
+commits. (#102 item 6) `applyTokC` is
+the apply thread's token and, in the mode `on`, its write token on the auth store, which the apply thread holds
+(`auth.latestResC`) and gets back: with it the store is not closed, whose checks answer `ErrStopped`. -/
 theorem chain_deleteRange (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoInterface) :
     applierSpec E Ch (alarmChain E.authOn ns cr) a ⊢
       ∃ ai : GoInterfaceOk, ⌜a = GoInterface.ok ai⌝ ∗
       □ (∀ (r : Loc) (rq : IRRModel) (o : OpFull) (log F : mvcc.Log) (Pre Q Post : IProp GF)
-          (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-        {{ apply.applyTok E ∗ deletePre E Ch (alarmChain E.authOn ns cr) (.ok ai) info r rq o log Pre Q Post ∗
+          (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (γc : auth.AuthBkNames),
+        {{ apply.applyTokC E γc ∗ deletePre E Ch (alarmChain E.authOn ns cr) (.ok ai) info r rq o log Pre Q Post ∗
             srvApi.kvLogLb E.γs F }}
           (App (Val #(methods ai.ty go!"DeleteRange" ai.v)) (Val #r))
         {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
             ∃ oc : Outcome, ⌜alarmDelete cr o log oc⌝ ∗ deleteAnswerIs log o resp err oc ∗
               kvOwn E (oc.logAfter log) ∗ chainRes (alarmChain E.authOn ns cr) (.ok ai) info ∗
-                (Post ∨ (Pre ∗ ⌜oc.logAfter log = log⌝)) ∗ traceRes trace ∗ apply.applyTok E ∗
+                (Post ∨ (Pre ∗ ⌜oc.logAfter log = log⌝)) ∗ traceRes trace ∗ apply.applyTokC E γc ∗
               (∀ _ : authPassed oc, reqClass E.authMode info rq) }}) := by
   iintro #Hs
   iunfold applierSpec at Hs
@@ -296,12 +302,12 @@ theorem chain_deleteRange (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a 
   iunfold applierTriples at Ht
   icases Ht with ⟨-, #HDel, -⟩
   imodintro
-  iintro %r %rq %o %log %F %Pre %Q %Post %info
+  iintro %r %rq %o %log %F %Pre %Q %Post %info %γh
   imodintro
   iintro %Φ ⟨Htt, Hpre, #HF⟩ HΦ
   iunfold deletePre at Hpre
   icases Hpre with ⟨%Hk, Hpre⟩
-  iapply HDel $$ %r %rq %o %log %F %Pre %Q %Post %info [Htt Hpre]
+  iapply HDel $$ %r %rq %o %log %F %Pre %Q %Post %info %γh [Htt Hpre]
   · iframe Htt HF
     iunfold deletePre
     iframe Hpre
@@ -326,17 +332,19 @@ theorem chain_deleteRange (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a 
   iintro %hp
   iapply (chainClass_alarm _ _ _ _ _ _ _ hp) $$ Hcls
 /-- **A range through the uber-applier's chain**: the outcome `alarmRange` (`rangeResult` at
-`log` unless rejected), its answer; the log as it is. -/
+`log` unless rejected), its answer; the log as it is. (#102 item 6) `applyTokC` is
+the apply thread's token and, in the mode `on`, its write token on the auth store, which the apply thread holds
+(`auth.latestResC`) and gets back: with it the store is not closed, whose checks answer `ErrStopped`. -/
 theorem chain_range (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoInterface) :
     applierSpec E Ch (alarmChain E.authOn ns cr) a ⊢
       ∃ ai : GoInterfaceOk, ⌜a = GoInterface.ok ai⌝ ∗
       □ (∀ (r : Loc) (rq : IRRModel) (o : OpFull) (log : mvcc.Log)
-          (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-        {{ apply.applyTok E ∗ rangePre E (alarmChain E.authOn ns cr) (.ok ai) info r rq o log }}
+          (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (γc : auth.AuthBkNames),
+        {{ apply.applyTokC E γc ∗ rangePre E (alarmChain E.authOn ns cr) (.ok ai) info r rq o log }}
           (App (Val #(methods ai.ty go!"Range" ai.v)) (Val #r))
         {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
             ∃ oc : Outcome, ⌜alarmRange cr log oc⌝ ∗ rangeOutcomeIs log o resp err oc ∗
-              kvOwn E (oc.logAfter log) ∗ chainRes (alarmChain E.authOn ns cr) (.ok ai) info ∗ traceRes trace ∗ apply.applyTok E ∗
+              kvOwn E (oc.logAfter log) ∗ chainRes (alarmChain E.authOn ns cr) (.ok ai) info ∗ traceRes trace ∗ apply.applyTokC E γc ∗
               (∀ _ : authPassed oc, reqClass E.authMode info rq) }}) := by
   iintro #Hs
   iunfold applierSpec at Hs
@@ -347,12 +355,12 @@ theorem chain_range (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoIn
   iunfold applierTriples at Ht
   icases Ht with ⟨-, -, #HRange, -⟩
   imodintro
-  iintro %r %rq %o %log %info
+  iintro %r %rq %o %log %info %γh
   imodintro
   iintro %Φ ⟨Htt, Hpre⟩ HΦ
   iunfold rangePre at Hpre
   icases Hpre with ⟨%Hk, #Hr, Hm⟩
-  iapply HRange $$ %r %rq %o %log %info [Htt Hm]
+  iapply HRange $$ %r %rq %o %log %info %γh [Htt Hm]
   · iframe Htt
     iunfold rangePre
     iframe Hm Hr
@@ -374,19 +382,21 @@ theorem chain_range (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoIn
 /-- **A transaction through the uber-applier's chain**: the outcome `alarmTxn` (the txn
 package's `txnModel`: `checkTxn`'s error or the server's run `srvRunTxn`), its answer, the log it
 commits; an outcome that passed the auth layer has the request's class and its puts' leases'
-(`reqLeaseClass`, at the item map before the transaction). -/
+(`reqLeaseClass`, at the item map before the transaction). (#102 item 6) `applyTokC` is
+the apply thread's token and, in the mode `on`, its write token on the auth store, which the apply thread holds
+(`auth.latestResC`) and gets back: with it the store is not closed, whose checks answer `ErrStopped`. -/
 theorem chain_txn (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoInterface) :
     applierSpec E Ch (alarmChain E.authOn ns cr) a ⊢
       ∃ ai : GoInterfaceOk, ⌜a = GoInterface.ok ai⌝ ∗
       □ (∀ (r : Loc) (skip : Bool) (rq : IRRModel) (t : TxnModel) (log F : mvcc.Log)
-          (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-        {{ apply.applyTok E ∗ txnPre E Ch (alarmChain E.authOn ns cr) (.ok ai) info r rq t log Pre Q Post ∗
+          (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (γc : auth.AuthBkNames),
+        {{ apply.applyTokC E γc ∗ txnPre E Ch (alarmChain E.authOn ns cr) (.ok ai) info r rq t log Pre Q Post ∗
             srvApi.kvLogLb E.γs F }}
           (App (App (Val #(methods ai.ty go!"Txn" ai.v)) (Val #r)) (Val #skip))
         {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
             ∃ oc : Outcome, ⌜alarmTxn ns cr t log oc⌝ ∗ txnAnswerIs log t skip resp err oc ∗
               kvOwn E (oc.logAfter log) ∗ chainRes (alarmChain E.authOn ns cr) (.ok ai) info ∗
-                (Post ∨ (Pre ∗ ⌜oc.logAfter log = log⌝)) ∗ traceRes trace ∗ apply.applyTok E ∗
+                (Post ∨ (Pre ∗ ⌜oc.logAfter log = log⌝)) ∗ traceRes trace ∗ apply.applyTokC E γc ∗
               (∀ _ : authPassed oc, reqClass E.authMode info rq ∗
                 reqLeaseClass E.authMode info (mvcc.leaseItemsOf (mvcc.stateAfter log)) rq) }}) := by
   iintro #Hs
@@ -398,12 +408,12 @@ theorem chain_txn (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoInte
   iunfold applierTriples at Ht
   icases Ht with ⟨-, -, -, #HTxn, -⟩
   imodintro
-  iintro %r %skip %rq %t %log %F %Pre %Q %Post %info
+  iintro %r %skip %rq %t %log %F %Pre %Q %Post %info %γh
   imodintro
   iintro %Φ ⟨Htt, Hpre, #HF⟩ HΦ
   iunfold txnPre at Hpre
   icases Hpre with ⟨%Hk, Hpre⟩
-  iapply HTxn $$ %r %skip %rq %t %log %F %Pre %Q %Post %info [Htt Hpre]
+  iapply HTxn $$ %r %skip %rq %t %log %F %Pre %Q %Post %info %γh [Htt Hpre]
   · iframe Htt HF
     iunfold txnPre
     iframe Hpre
@@ -436,13 +446,15 @@ deletions committed, `revokeLog`), its answer, the log it commits, the rest afte
 (`revokeResAfter`); an outcome that passed the auth layer has the request's class and its lease's
 (`reqLeaseClass`'s `.leaseRevoke` case, `leaseKeysClass`: in the mode `on`, the principal an admin
 or allowed to write every key the item map put on the lease before the revocation, the keys it
-deletes). -/
+deletes). (#102 item 6) `applyTokC` is
+the apply thread's token and, in the mode `on`, its write token on the auth store, which the apply thread holds
+(`auth.latestResC`) and gets back: with it the store is not closed, whose checks answer `ErrStopped`. -/
 theorem chain_revoke (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoInterface) :
     applierSpec E Ch (alarmChain E.authOn ns cr) a ⊢
       ∃ ai : GoInterfaceOk, ⌜a = GoInterface.ok ai⌝ ∗
       □ (∀ (r : Loc) (rq : IRRModel) (id : w64) (log : mvcc.Log) (T : List w64) (rs : RestM)
-          (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-        {{ apply.applyTok E ∗ revokePre E Ch (alarmChain E.authOn ns cr) (.ok ai) info r rq id log T rs Pre Q
+          (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (γc : auth.AuthBkNames),
+        {{ apply.applyTokC E γc ∗ revokePre E Ch (alarmChain E.authOn ns cr) (.ok ai) info r rq id log T rs Pre Q
             Post }}
           (App (Val #(methods ai.ty go!"LeaseRevoke" ai.v)) (Val #r))
         {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
@@ -450,7 +462,7 @@ theorem chain_revoke (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoI
               revokeOutcomeIs resp err oc ∗ kvOwn E (oc.logAfter log) ∗
               chainRes (alarmChain E.authOn ns cr) (.ok ai) info ∗
               (Post ∨ (Pre ∗ ⌜oc.logAfter log = log ∧ revokeNoEff rq T rs oc⌝)) ∗
-              revokeResAfter E rq T rs resp err oc ∗ apply.applyTok E ∗
+              revokeResAfter E rq T rs resp err oc ∗ apply.applyTokC E γc ∗
               (∀ _ : authPassed oc, reqClass E.authMode info rq ∗
                 reqLeaseClass E.authMode info (mvcc.leaseItemsOf (mvcc.stateAfter log)) rq) }}) := by
   iintro #Hs
@@ -462,10 +474,10 @@ theorem chain_revoke (E : AEnv GF) {Ch : apply.KChan GF} (ns cr : Bool) (a : GoI
   iunfold applierTriples at Ht
   icases Ht with ⟨-, -, -, -, #HRev, -⟩
   imodintro
-  iintro %r %rq %id %log %T %rs %Pre %Q %Post %info
+  iintro %r %rq %id %log %T %rs %Pre %Q %Post %info %γh
   imodintro
   iintro %Φ Hpre HΦ
-  iapply HRev $$ %r %rq %id %log %T %rs %Pre %Q %Post %info [Hpre]
+  iapply HRev $$ %r %rq %id %log %T %rs %Pre %Q %Post %info %γh [Hpre]
   · iexact Hpre
   inext
   iintro %resp %err ⟨Hpost, Htt⟩
@@ -531,8 +543,9 @@ theorem chainStep_log_same (B : IRRModel → mvcc.Log → Outcome → Prop) (rq 
     · exact ih o h
   | quota c ih =>
     intro o h
-    simp only [chainStep] at h
-    exact ih o h
+    rcases h with h | ⟨-, l, h, rfl⟩
+    · exact ih o h
+    · exact ih (.applied l false) h
   | capped c ih =>
     intro o h
     simp only [chainStep] at h
@@ -689,8 +702,10 @@ theorem kv_rejected_why_quota [GooseExts] (M : auth.AuthMode) (hs : List auth.Au
     (h : authOutL M hs ai (.quota .backend) rq log perms (.rejected .auth)) : refusedL M hs ai perms := by
   refine kv_rejected_why M hs ai _ rq log perms ?_ h
   intro hs'
-  simp only [chainStep, backendStep] at hs'
-  split at hs' <;> simp_all
+  rcases hs' with hs' | ⟨-, l, -, hs'⟩
+  · simp only [chainStep, backendStep] at hs'
+    split at hs' <;> simp_all
+  · cases hs'
 
 #print axioms Perennial.EtcdGrove.apply.admin_rejected_why
 #print axioms Perennial.EtcdGrove.apply.kv_rejected_why

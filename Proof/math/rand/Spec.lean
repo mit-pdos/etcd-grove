@@ -1,7 +1,7 @@
 /-
 (The lab's `Harness/Proof/math/rand.lean`, run `rabia-r1wake-1`.) `math/rand`'s specs Rabia's code
 and kit use, as **hypotheses** (notes/dsv-rabia.md, "The hypotheses"): Perennial translates
-`math/rand` names only (the main tree proves `Float64`/`Int63n` as trust-boundary specs; the lab
+`math/rand` names only (the main tree has `Float64` as a trust-boundary spec and proves `Int63n`; the lab
 proved these over its model), so the specs are the fields of the class `Hyps` (a `Prop`), which
 every theorem that calls them takes as an instance argument, up to the kit's closed statement.
 

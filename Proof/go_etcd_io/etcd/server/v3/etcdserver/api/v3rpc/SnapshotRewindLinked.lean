@@ -15,25 +15,22 @@ variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS HasLC.
 variable [sem : go.Semantics] [os.Assumptions]
 variable {D : Data} {T : Nat} {digest : List w8 → List w8} {file : List w8}
 
-/-- A failed copy returns the original image and the consumed prefix.
-A successful copy permits Sum(nil) and recovery of the bbolt image. -/
+/-- The complete copy permits Sum(nil) and recovery of the bbolt image. -/
 def hashImageResult (D : Data) (file : List w8) (i : Ino)
     (h : GoInterfaceOk) (hashState : GoInterfaceOk → List w8 → IProp GF)
     (n : w64) (err : GoInterface) : IProp GF :=
-  iprop((⌜err ≠ interface.nil⌝ ∗ copiedImage i (file.take (file.length - 32)) ∗
-      ∃ j : Nat, ⌜j ≤ file.length - 32 ∧ n = W64 j⌝ ∗ hashState h (file.take j)) ∨
-    (⌜err = interface.nil ∧ n = W64 ((file.length - 32 : Nat) : Int)⌝ ∗
+  iprop(⌜err = interface.nil ∧ n = W64 ((file.length - 32 : Nat) : Int)⌝ ∗
       ∀ Ψ : val → IProp GF,
         ▷ (∀ sl : GoSlice, sl ↦* file.drop (file.length - 32) ∗
           hashState h (file.take (file.length - 32)) ∗ bbolt.fileHoldsM i D -∗ Ψ #sl) -∗
-        WP (App (Val #(methods h.ty go!"Sum" h.v)) (Val #slice.nil)) {{ Ψ }}))
+        WP (App (Val #(methods h.ty go!"Sum" h.v)) (Val #slice.nil)) {{ Ψ }})
 
 /-- The old offset after Truncate may be beyond the new end. SeekStart
 resets it before the hasher is constructed. The caller supplies a fresh
 state and contracts for the chosen implementation at that point. -/
 theorem RestoreInput.wp_rewindHashSum [go.BasicIntoValInj] (s : RestoreInput D T digest file)
     (db : Loc) (fd : w64) (name : GoString) (d : OsFd) (off : w64)
-    (hfd : 0 ≤ fd.toInt) (hrd : d.readable = true) :
+    (hfd : 0 ≤ fd.toInt) (hrd : d.readable = true) (hne : FsNoErr) :
     {{ osInv (GF := GF) ∗ isPkgInit (PROP := IProp GF) pkg_id.os ∗
        os.ownFile db fd name (DFrac.own 1) ∗ osFd fd (DFrac.own 1) d ∗ os.ownOff db off ∗
        copiedImage d.ino (file.take (file.length - 32)) ∗ ⧖ T }}
@@ -77,19 +74,13 @@ theorem RestoreInput.wp_rewindHashSum [go.BasicIntoValInj] (s : RestoreInput D T
   iunfold hashImageResult
   rw [hl] at hj
   isimp only [List.take_take, Nat.min_eq_left hj.1] at HW
-  by_cases he : err = interface.nil
-  · iright
-    have hj' := hj.2.2 he
-    subst j
-    isplitr
-    · ipureintro; exact ⟨he, hj.2.1⟩
-    iintro %Ξ HΞ
-    iapply (s.wp_sumImage d.ino h hashState hmap) $$ [HW Himg HT] HΞ
-    iframe Hsum HW Himg HT
-  · ileft
-    iframe %he Himg
-    iexists j
-    iframe HW
-    ipureintro; exact ⟨hj.1, hj.2.1⟩
+  have he := hj.2.2.2 hne
+  have hj' := hj.2.2.1 he
+  subst j
+  isplitr
+  · ipureintro; exact ⟨he, hj.2.1⟩
+  iintro %Ξ HΞ
+  iapply (s.wp_sumImage d.ino h hashState hmap) $$ [HW Himg HT] HΞ
+  iframe Hsum HW Himg HT
 
 end Perennial.EtcdGrove.backend.SnapshotPipe

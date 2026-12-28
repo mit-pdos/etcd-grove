@@ -117,9 +117,10 @@ theorem v3rpc.kvServer.Compact.wp_proof
         ihave ⟨#Hu, #Hh⟩ := v3rpc.cmpErrIs_unlisted E.authMode (GoInterface.ok ei)
           (by intro h; cases h) $$ Pr Pa Pe Pm HcE
         ihave #Hu := errMsgUnlisted_mono _ _ (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
-            m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) (fun _ h => ⟨h.1.1, h.2⟩) $$ Hu
+            m ∉ go_etcd_io.etcd.cache.v3.refusalDescs ∧ m ≠ go_etcd_io.etcd.cache.v3.noSpaceDesc)
+            (fun _ h => ⟨h.1.1, h.2, kvMsgOk_notNoSpace h.1⟩) $$ Hu
         wp_apply (hTog (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
-            m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) (proto.marshalErrIs (GoInterface.ok ei))
+            m ∉ go_etcd_io.etcd.cache.v3.refusalDescs ∧ m ≠ go_etcd_io.etcd.cache.v3.noSpaceDesc) (proto.marshalErrIs (GoInterface.ok ei))
             (GoInterface.ok ei)) $$ [] as %e ⟨%He, #HSe, #Hgo⟩
         · iframe #
         (try wp_auto)

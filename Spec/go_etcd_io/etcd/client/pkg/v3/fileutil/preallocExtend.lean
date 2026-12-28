@@ -15,6 +15,7 @@ is not reached either). Proved in
 -/
 module
 
+public import Spec.errors.ErrReadable
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.Defs
 public import Proof.os.Off
 
@@ -45,7 +46,7 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.spec : Prop :=
       osFd (GF := GF) fd dq d ∗ osMeta (GF := GF) d.ino (DFrac.own 1) m }}
     (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend)) (Val #f))
       (Val #sz))
-  {{ (err : GoInterface), RET #err; os.ownFile f fd name dqf ∗ os.ownOff f o ∗ osFd fd dq d ∗
+  {{ (err : GoInterface), RET #err; os.ownFile f fd name dqf ∗ os.ownOff f o ∗ osFd fd dq d ∗ errReadableOrNil err ∗
       ∃ w : Nat, ⌜m.size ≤ w ∧ w ≤ sz.toNat ∧ (err = interface.nil → w = sz.toNat) ∧
           (err ≠ interface.nil → ¬ Fs.FsNoErrIno)⌝ ∗
         preGrown d.ino m w (err = interface.nil ∧ m.ZeroPg) }}

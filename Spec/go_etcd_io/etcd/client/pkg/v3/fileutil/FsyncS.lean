@@ -6,6 +6,7 @@ the caller knew its length, `osCommitLb n`). Proved in
 -/
 module
 
+public import Spec.errors.ErrPred
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.fileutil
 public import Spec.os.File__SyncS
 
@@ -44,6 +45,14 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specOutS : Prop :=
   {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ osOutFd fd }}
     (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync)) (Val #f))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ os.ownFile f fd name dqf ∗ osOutFd fd }}
+
+/-- `specOutS` with any predicate `E` of the error in the place of `fmtErrorOk`: at `fmtErrorOk` it is `specOutS`, at
+`errReadable` its error is one a program can read (`Spec/errors/ErrReadable.lean`; p2-su-err). -/
+abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specOutSErr (E : GoInterface → IProp GF) : Prop :=
+  ∀ (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac),
+  {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ osOutFd fd }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync)) (Val #f))
+  {{ (err : GoInterface), RET #err; errOrNil E err ∗ os.ownFile f fd name dqf ∗ osOutFd fd }}
 
 end spec
 

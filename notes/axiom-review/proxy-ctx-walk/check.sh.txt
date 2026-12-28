@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Run from the new worktree. First run plan.py beside this file.
+set -euo pipefail
+d=$(cd "$(dirname "$0")" && pwd)
+export OLDNEW_DIR="$d"
+old=$(cd "${1:?path to old worktree}" && pwd)
+export OLDNEW_ROOT="$old/.lake/build/lib/lean"
+for side in old new; do
+    root="$PWD"
+    if [[ "$side" == old ]]; then root="$old"; fi
+    python3 -B - "$root" "$d/$side.blobs" <<'PY'
+import hashlib
+from pathlib import Path
+import sys
+for line in Path(sys.argv[2]).read_text().splitlines():
+    expected, module = line.split()
+    p = Path(sys.argv[1]) / (module.replace(".", "/") + ".lean")
+    data = p.read_bytes()
+    if hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest() != expected:
+        raise SystemExit("Source mismatch in " + str(p))
+PY
+    lib="$root/.lake/build/lib/lean"
+    lake env lean --run "$d/Scan.lean" "$lib" "$d/$side.txt" > "$d/$side.tsv"
+done
+python3 -B "$d/compare.py"
+diff -u "$d/old-axioms.txt" "$d/new-axioms.txt"
+export OLDNEW_TARGETS="$d/links.txt"
+lake env lean "$d/check.lean" > "$d/check.log"
+grep -E '^(REPLAY|BLOCKED) ' "$d/check.log" | LC_ALL=C sort > "$d/results.txt"
+awk '$1 == "BLOCKED" {print $2}' "$d/results.txt" > "$d/blocked.txt"
+lake env lean --run "$d/Uses.lean" .lake/build/lib/lean "$d/blocked.txt" "$d/new.txt" | LC_ALL=C sort > "$d/uses.txt"
+awk '{print $2}' "$d/results.txt" | LC_ALL=C sort > "$d/checked.txt"
+diff -u "$d/new-linked.txt" "$d/checked.txt"
+cut -d' ' -f1 "$d/results.txt" | LC_ALL=C sort | uniq -c
+echo "Without a direct user in the new scan"
+LC_ALL=C comm -23 "$d/blocked.txt" <(cut -d' ' -f2 "$d/uses.txt" | LC_ALL=C sort -u)

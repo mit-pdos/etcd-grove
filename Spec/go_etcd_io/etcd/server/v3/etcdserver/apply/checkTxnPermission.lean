@@ -38,7 +38,7 @@ abbrev apply.checkTxnPermission.spec : Prop :=
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.checkTxnPermission))
       (Val #st)) (Val #ai)) (Val #le)) (Val #rt))
   {{ (err : GoInterface), RET #err; ai ↦{dq} info ∗ RD ∗ apply.lessorView (mvcc.api.mvccLeases γ) U w ∗
-      authApplyErrIs err ∗ ⌜on.isOn = false → err = GoInterface.nil⌝ ∗
+      apply.authChkErrIs on err ∗ ⌜on.isOn = false → err = GoInterface.nil⌝ ∗
       (∀ _ : err = GoInterface.nil, apply.txnClass on info t ∗
         apply.viewClass U (fun I => apply.txnLeaseClass on info I t)) }}
 

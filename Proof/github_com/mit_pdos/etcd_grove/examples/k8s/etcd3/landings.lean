@@ -1,10 +1,15 @@
 module
 
+public import Proof.AbstractBullets
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.landings
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.shows
 public import Perennial.Spec.sort.Search
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -5.8% of this module's CPU (2026-12-24; notes/STATUS.md, "Build performance (2026-12-24)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

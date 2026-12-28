@@ -18,6 +18,7 @@ environment variable PBGEN_TEST_SCALE (a float, default 1).
 
 from collections import deque
 
+import pbgen_core
 from pbgen_core import used_imports
 
 
@@ -1690,3 +1691,25 @@ func TestPbModelConcurrent(t *testing.T) {
 	}
 }
 '''
+
+
+def gen_pbtext_test_go(T, path, header, go_name):
+    """pbtext_gen_test.go: the text methods of the package's types against the real String()
+    (models/pbtexttest; tags pbmodel, for the methods, and pbtextchoose, for both of the choices)."""
+    S = T.S
+    L = pbgen_core.Local(S, path)
+    names = [L(n) for n in S.names if S.pkg[n] == path]
+    legacy = [d["go"]["name"] for d in T.legacy.get(path, [])]
+    imps = ['\t"testing"', "", '\t"models.lab/pbtexttest"']
+    if legacy:
+        imps.insert(2, '\tprotov1 "github.com/golang/protobuf/proto"')
+    out = []
+    if names:
+        out += ["func TestPbModelText(t *testing.T) {", f"\tpbtexttest.Run(t, \"{path}\", []pbtexttest.Message{{"]
+        out += [f"\t\t&{n}{{}}," for n in names] + ["\t})", "}"]
+    if legacy:
+        out += ([""] if names else []) + ["func TestPbModelCompactText(t *testing.T) {", f"\tpbtexttest.RunLegacy(t, \"{path}\", []any{{"]
+        out += [f"\t\t&{n}{{}}," for n in legacy]
+        out += ["\t}, func(m any) string { return protov1.CompactTextString(m.(protov1.Message)) })", "}"]
+    return (header + "//go:build pbmodel && pbtextchoose\n\n" + f"package {go_name}\n\nimport (\n" +
+            "\n".join(imps) + "\n)\n\n" + "\n".join(out) + "\n")

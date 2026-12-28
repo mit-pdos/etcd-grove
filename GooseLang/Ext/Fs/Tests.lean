@@ -170,14 +170,14 @@ def stOld : OsState :=
   { fs := { roots := [(rootP, 1)], treeDur := {[1 := ∅]},
             metaLog := [⟨.create 1 tB 0, 0⟩, ⟨.rename 1 tB 1 aB (.file 0) none, 1⟩],
             committed := fun _ => False, files := {[0 := fXY]}, nextIno := 2, stamp := 2 },
-    proc := ProcState.empty, env := fun _ => go!"" }
+    proc := ProcState.empty, environ := [] }
 
 /-- After: the crash kept the create, not the rename; `t` holds `Y`. -/
 def stNew : OsState :=
   { fs := { roots := [(rootP, 1)], treeDur := replay [.create 1 tB 0] {[1 := ∅]},
             metaLog := [], committed := fun _ => False, files := {[0 := OsFile.ofBytes [byt]]},
             nextIno := 2, stamp := 2 },
-    proc := ProcState.empty, env := fun _ => go!"" }
+    proc := ProcState.empty, environ := [] }
 
 theorem entry_new (j : Ino) (b : GoString) :
     stNew.fs.treeDur.entry j b = if j = 1 ∧ b = tB then some (.file 0) else none := by
@@ -902,14 +902,14 @@ def stOv : OsState :=
   { fs := { roots := [(rootP, 1)], treeDur := tree3,
             metaLog := [⟨.rename 1 aB 1 dB (.file 7) none, 0⟩, ⟨.create 5 yB 6, 0⟩],
             committed := fun _ => False, files := <[6 := newFile]> {[7 := newFile]}, nextIno := 8, stamp := 0 },
-    proc := ProcState.empty, env := fun _ => go!"" }
+    proc := ProcState.empty, environ := [] }
 
 /-- After a crash that kept the create but not the rename. -/
 def stOv' : OsState :=
   { fs := { roots := [(rootP, 1)], treeDur := replay [.create 5 yB 6] tree3,
             metaLog := [], committed := fun _ => False,
             files := <[6 := OsFile.ofBytes []]> {[7 := OsFile.ofBytes []]}, nextIno := 8, stamp := 0 },
-    proc := ProcState.empty, env := fun _ => go!"" }
+    proc := ProcState.empty, environ := [] }
 
 theorem named_ov (i : Ino) : Named stOv'.fs.treeDur i ↔ i = 6 ∨ i = 7 := by
   constructor
@@ -965,7 +965,7 @@ theorem crash_overlap : OsCrash stOv stOv' := by
 def stMk : OsState :=
   { fs := { roots := [(rootP, 1)], treeDur := {[1 := ∅]}, metaLog := [⟨.mkdir 1 go!"m" 2, 0⟩],
             committed := fun _ => False, files := ∅, nextIno := 3, stamp := 0 },
-    proc := { ProcState.empty with dfds := {[W64 3 := ⟨1, .idle⟩]} }, env := fun _ => go!"" }
+    proc := { ProcState.empty with dfds := {[W64 3 := ⟨1, .idle⟩]} }, environ := [] }
 
 /-- **After the root's `fsync` succeeds, every crash keeps `m`.** -/
 theorem dirsync_new_dir [GooseExts] [GoGlobalContext] [go.BasicIntoValInj] (st' st'' : OsState) (e' : Expr)
@@ -994,7 +994,7 @@ def stRm : OsState :=
   { fs := { roots := [(rootP, 1)], treeDur := <[1 := {[go!"m" := .dir 2]}]> {[2 := ∅]},
             metaLog := [], committed := fun _ => False, files := ∅, nextIno := 3, stamp := 0 },
     proc := { ProcState.empty with dfds := {[W64 3 := ⟨2, .idle⟩]}, calls := {[0 := (0, go!"/r/m")]} },
-    env := fun _ => go!"" }
+    environ := [] }
 
 /-- **`rmdir` succeeds although an fd is open on the directory** (the fd keeps it, empty). -/
 theorem rmdir_open_fd [GooseExts] [GoGlobalContext] :
@@ -1062,7 +1062,7 @@ noncomputable def durFiles (st st' : OsState) : GMap Ino OsFile :=
 /-- `st'` with every named file replaced by its pre-crash file as of its last sync. -/
 noncomputable def durCrash (st st' : OsState) : OsState :=
   ⟨⟨st'.fs.roots, st'.fs.treeDur, st'.fs.metaLog, st'.fs.committed, durFiles st st',
-    st'.fs.nextIno, st'.fs.stamp⟩, st'.proc, st'.env⟩
+    st'.fs.nextIno, st'.fs.stamp⟩, st'.proc, st'.environ⟩
 
 open Classical in
 theorem durCrash_files (st st' : OsState) (i : Ino) :

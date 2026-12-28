@@ -6,7 +6,7 @@ of `HttpPreds GF`, and every definition the trust-boundary axioms reach them thr
 axiom's statement names every opaque it speaks of (the pin gate's G-6 reads a sealed `c` as `c.interp` only where
 the statement names `c`, and unfolds no definition to find it: `etc/PinCheck.lean`, "Witnesses").
 
-Nothing changes for the callers: the definitions of `Boundary.lean` are unchanged, and each `XP httpPredsLit …` is
+The reader field now carries the choice of tracked or untracked reads (#102). Each `XP httpPredsLit …` is
 `X …` by `rfl` (the `XP_lit` theorems below; the specs' old statements, theorems of the axioms in `Axioms.lean`, by
 the same `rfl`).
 -/
@@ -14,6 +14,9 @@ module
 
 public import Proof.net.http.Boundary
 public import Proof.net.http.ReqContext
+public import Proof.net.ListenerOk
+public import Perennial.Proof.sync.atomic.Base
+public import Perennial.GeneratedProof.log
 
 @[expose] public section
 
@@ -55,7 +58,10 @@ structure HttpPreds [GooseExts] (GF : BundledGFunctors) where
 /-- **The literal record of the real opaques** (etcd-grove#94 pinH H0): a notation, so that a statement written
 with it contains each opaque constant itself (a definition would hide them behind its name). -/
 scoped notation "httpPredsLit" => HttpPreds.mk respWriterOpq respHdrsOpq bodyReaderOpq bodyFailedOpq bodyStreamOpq
-  respReaderOpq respCloserRaw netErrRaw readErrOfRaw respReadAnyRaw reqRestRaw reqCtxRaw reqStreamRaw srvHandedRaw
+  (respReaderChoice respReaderOpq respReadAnyRaw
+    _root_.Perennial.net.http.body.Read.impl _root_.Perennial.net.http.bodyEOFSignal.Read.impl
+    _root_.Perennial.net.http.gzipReader.Read.impl _root_.Perennial.net.http.cancelTimerBody.Read.impl)
+  respCloserRaw netErrRaw readErrOfRaw respReadAnyRaw reqRestRaw reqCtxRaw reqStreamRaw srvHandedRaw
   srvReqCtxRaw muxOwn transportErrRaw httpCliP httpSrvP urlOf transportOkRaw
 
 section global
@@ -81,9 +87,36 @@ variable [sem : go.Semantics]
 def httpProtoAtP (Q : HttpPreds GF) (a : GoString) (P : Proto GF) : IProp GF :=
   iprop(httpProtoAtGP (Gg := hG.goose_globalGS) Q a P ∗ proxyOk (hG := hG) a)
 
-/-- `httpListenerAt` over `Q`. -/
-def httpListenerAtP (Q : HttpPreds GF) (l : GoInterface) (a : GoString) (P : Proto GF) : IProp GF :=
-  iprop(netListenerOpen (hG := hG) l a ∗ httpProtoAtGP (Gg := hG.goose_globalGS) Q a P)
+/-- **The right to serve the listener `l` at `a` by the HTTP protocol `P`, once**, whatever `l`'s type
+(`Proof/net/ListenerOk.lean`: `lisServe`), or `l` a `*net.TCPListener` that others may close (#102's `netListenerServe`).
+The second form is a case of the first: `netListenerServe_lisServe_net` (`Proof/net/ListenerTcpLinked.lean`) proves it, in a
+linking module, so that the proofs that serve a TCP listener need not take that law. -/
+def httpLisServeP (Q : HttpPreds GF) (l : GoInterface) (a : GoString) (P : Proto GF) : IProp GF :=
+  iprop(⌜P.srvOk ∧ P.namesOnlyOk⌝ ∗ ∃ (_ : HasExt Net.netExt) (π : Net.NetProtoGS),
+    Net.addrProto (Gg := hG.goose_globalGS) (π := π) a (Q.httpCliP P) (Q.httpSrvP P) ∗
+    (lisServe l (netAccepted a (fun _ => Q.httpCliP P) (fun _ => Q.httpSrvP P)) ∨
+      netListenerServe (hG := hG) l a))
+
+/-- **A server's configuration that `ServerServe_implOk` is claimed of** (`&http.Server{...}`, not served yet): only
+the handler, the four timeouts, the error log and the HTTP/2 settings may be set (etcd's `embed` sets these).
+
+* `ErrorLog`: `nil`, or a logger that discards (`log.New(io.Discard, ...)`, etcd's): `log`'s `output` returns at once
+  (go1.27.3 `log/log.go`, `isDiscard`). The server logs through it, and another logger's writer could panic.
+* `HTTP2`: `nil`, or settings the server can read. It serves HTTP/2 only over TLS, or if `Protocols` asks for it.
+* All else zero: no TLS, no hook (`ConnState`, `BaseContext`, `ConnContext`: Go calls them and panics if one returns
+  `nil`), no `TLSNextProto`, and the unexported state of a server that was not used. -/
+def httpSrvCfgOk (sv : _root_.Perennial.net.http.Server) : IProp GF :=
+  iprop(⌜sv = { (zeroValDef : _root_.Perennial.net.http.Server) with
+      Handler' := sv.Handler', ReadTimeout' := sv.ReadTimeout', ReadHeaderTimeout' := sv.ReadHeaderTimeout',
+      WriteTimeout' := sv.WriteTimeout', IdleTimeout' := sv.IdleTimeout', ErrorLog' := sv.ErrorLog',
+      HTTP2' := sv.HTTP2' }⌝ ∗
+    (⌜sv.ErrorLog' = null⌝ ∨
+      sync.atomic.ownBool (structFieldRef _root_.Perennial.log.Logger go!"isDiscard" sv.ErrorLog') (DFrac.own 1) true) ∗
+    (⌜sv.HTTP2' = null⌝ ∨ ∃ (h2 : _root_.Perennial.net.http.HTTP2Config) (dq : DFrac), sv.HTTP2' ↦{dq} h2))
+
+/-- `httpListenerServe` over `Q`. -/
+def httpListenerServeP (Q : HttpPreds GF) (l : GoInterface) (a : GoString) (P : Proto GF) : IProp GF :=
+  iprop(netListenerServe (hG := hG) l a ∗ httpProtoAtGP (Gg := hG.goose_globalGS) Q a P)
 
 /-- `respHdrs` over `Q`. -/
 def respHdrsP (Q : HttpPreds GF) (wr : GoInterface) (hs : List (GoString × GoString)) : IProp GF :=
@@ -242,12 +275,16 @@ def hdrsReadyP (Q : HttpPreds GF) (H : HttpNet GF) (wr : GoInterface) (a : GoStr
   | none => iprop(∃ hs, respHdrsP Q wr hs ∗ ⌜(H.proto a).rhdr R hs ∧ respHdrsOk hs⌝)
   | some _ => iprop(True)
 
-/-- `Serve_specOf` over `Q`. -/
-def Serve_specOfP (serve : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
-  ∀ (l h : GoInterface) (a : GoString) (Rs : IProp GF),
-    ⊢ {{ httpListenerAtP (GF := GF) Q l a (H.proto a) ∗ handlerOkP Q H a iprop(Rs ∗ threadTok) h ∗
+/-- **`(*http.Server).Serve(l)`** (`serve`: its body), over `Q`: a server of a configuration as `httpSrvCfgOk` says, not
+served yet, serves the listener `l` at `a` (`httpLisServeP`) with its handler, which it calls as `handlerOk` says, at most
+`httpProcSlots` calls at once, each lent one of the copies of `Rs` and its goroutine's token; `Serve` returns an error if it
+returns. The server is `Serve`'s for good: nobody calls its `Shutdown` or `Close`. -/
+def ServerServe_specOfP (serve : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
+  ∀ (s : Loc) (sv : _root_.Perennial.net.http.Server) (l : GoInterface) (a : GoString) (Rs : IProp GF),
+    ⊢ {{ s ↦ sv ∗ httpSrvCfgOk sv ∗ httpLisServeP (GF := GF) Q l a (H.proto a) ∗
+          handlerOkP Q H a iprop(Rs ∗ threadTok) sv.Handler' ∗
           [∗list] _x ∈ List.replicate httpProcSlots (), Rs }}
-        (App (App (Val serve) (Val #l)) (Val #h))
+        (App (App (Val serve) (Val #s)) (Val #l))
       {{ (err : GoInterface), RET #err; True }}
 
 /-- `readErrOf` over `Q`. -/
@@ -281,8 +318,8 @@ theorem httpProtoAtGP_lit (a : GoString) (P : Proto GF) :
     httpProtoAtGP (Gg := hG.goose_globalGS) (httpPredsLit : HttpPreds GF) a P = httpProtoAtG (Gg := hG.goose_globalGS) a P := rfl
 theorem httpProtoAtP_lit (a : GoString) (P : Proto GF) :
     httpProtoAtP (httpPredsLit : HttpPreds GF) a P = httpProtoAt a P := rfl
-theorem httpListenerAtP_lit (l : GoInterface) (a : GoString) (P : Proto GF) :
-    httpListenerAtP (httpPredsLit : HttpPreds GF) l a P = httpListenerAt l a P := rfl
+theorem httpListenerServeP_lit (l : GoInterface) (a : GoString) (P : Proto GF) :
+    httpListenerServeP (httpPredsLit : HttpPreds GF) l a P = httpListenerServe l a P := rfl
 theorem respHdrsP_lit (wr : GoInterface) (hs : List (GoString × GoString)) :
     respHdrsP (httpPredsLit : HttpPreds GF) wr hs = respHdrs wr hs := rfl
 theorem reqOwnP_lit (r : Loc) (R : HReq) : reqOwnP (httpPredsLit : HttpPreds GF) r R = reqOwn r R := rfl
@@ -314,8 +351,6 @@ theorem handlerOkP_lit (H : HttpNet GF) (a : GoString) (Rs : IProp GF) (h : GoIn
 theorem hdrsReadyP_lit (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) (st : Option w64) :
     hdrsReadyP (httpPredsLit : HttpPreds GF) H wr a R st = hdrsReady H wr a R st := by
   cases st <;> rfl
-theorem Serve_specOfP_lit (serve : val) (H : HttpNet GF) :
-    Serve_specOfP (hG := hG) serve (httpPredsLit : HttpPreds GF) H = Serve_specOf serve H := rfl
 theorem readErrOfP_lit (rd err : GoInterface) : readErrOfP (httpPredsLit : HttpPreds GF) rd err = readErrOf rd err := rfl
 theorem transportErrP_lit (ctx : GoInterfaceOk) (err : GoInterface) :
     transportErrP (httpPredsLit : HttpPreds GF) ctx err = transportErr ctx err := rfl

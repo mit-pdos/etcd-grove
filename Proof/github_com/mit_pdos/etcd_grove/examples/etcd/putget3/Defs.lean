@@ -143,7 +143,7 @@ def bootPremise (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs : List (
   iprop(□ ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft),
       ⌜cfgOk name cfg ∧ urlsOk peerAddr client U ∧ γ.vs = ps ∧ γ.rule = srvRule (W64 0) bootLog ∧
         γ.boot = bootLog⌝ -∗
-      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContract cfg U γ id ctxs N dir)
+      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractFAt true iprop(emp) cfg U γ id ctxs N dir)
 
 instance bootPremise_persistent (N : Nat) (ps : List w64) (bootLog : List EntryM)
     (ctxs : List (List w8)) (dir : w64 → List GoString) (name peerAddr client : GoString)

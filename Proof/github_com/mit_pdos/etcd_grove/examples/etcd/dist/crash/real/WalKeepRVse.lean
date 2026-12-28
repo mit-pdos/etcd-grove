@@ -3,6 +3,7 @@ The clean result is certified at the selected index. A torn read may
 return records from outside the surviving prefix. Keep their provenance. -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepROpenR
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestartVse
 
@@ -251,18 +252,27 @@ def scanResultR (γw : GName) (sd : w64 → IProp GF) (cl : Cluster) (QF : GName
         ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
           (SDK sd (uint.nat s.1) ∨ tornScanR γw l s cl QF))
 
-/-- I-W. The actual ValidSnapshotEntries call over the restart store,
-using the same incarnation, closed pin, history and abstract half as Open. -/
-theorem walKeepR_vse
+/-- `scanResultR` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is that text (p2-su-err). -/
+def scanResultRErr (Er : GoInterface → IProp GF) (γw : GName) (sd : w64 → IProp GF) (cl : Cluster) (QF : GName → w64 → IProp GF) (sl : GoSlice)
+    (err : GoInterface) : IProp GF :=
+  iprop(Er err ∨
+    ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
+      ∃ l : List (w64 × w64), □ (snapsRR γw l ∨ tornLbR γw) ∗
+        ([∗list] p; it ∈ ps; l, recRR γw p it.1 it.2) ∗
+        ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
+          (SDK sd (uint.nat s.1) ∨ tornScanR γw l s cl QF))
+
+/-- `walKeepR_vse` for any predicate of the error (p2-su-err). -/
+theorem walKeepR_vseErr (Er : GoInterface → IProp GF)
     (hVSE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
-      wal.ValidSnapshotEntries.spec (GF := GF) walSrvMr)
+      wal.ValidSnapshotEntries.specErr Er (GF := GF) walSrvMr)
     [go.BasicIntoValInj] (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64)
     (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (lg : Loc) (γw : GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
         walCodeR ℓ cl nid sd sloc QF γw }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(ℓ.dir)))
     {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
-        walCodeR ℓ cl nid sd sloc QF γw ∗ scanResultR γw sd cl QF sl err }} := by
+        walCodeR ℓ cl nid sd sloc QF γw ∗ scanResultRErr Er γw sd cl QF sl err }} := by
   iintro %Φ ⟨#Hpkg, #Hzap, Hc⟩ HΦ
   iapply wp_ncfupd_post _ _ rfl
   iunfold walCodeR at Hc
@@ -293,7 +303,7 @@ theorem walKeepR_vse
     rw [hd]; simpa [slashB, List.append_assoc] using this
   icases WalFs.osCallPerm_halfSplit _ 1 $$ Hcp with ⟨Hcp1, Hcp2⟩
   ihave Hcp1 := Fs.osCallPerm_congr _ hkw.symm $$ Hcp1
-  wp_apply (Robust.wal.ValidSnapshotEntries.wp_filesLent hVSE walStoreRN
+  wp_apply (Robust.wal.ValidSnapshotEntries.wp_filesLentErr Er hVSE walStoreRN
       (fun _ : Unit => storeWtR γw i md Hs0 false) (fun _ : Unit => storeRowsTR a i md Hs0 false) (fun _ => iprop(True))
       lg a i (storeFactsR md Hs0 false) 1 () hia hca hpf walStoreRN_sub_walAuMask
       (storeRowsTR_unl a i md Hs0 false))
@@ -326,14 +336,6 @@ theorem walKeepR_vse
       ipureintro; exact ⟨hdℓ, hia, hca, hsp⟩
     iexists Hs0, md
     rw [← hw0]; iframe Hwc Hh
-  by_cases herr : err = GoInterface.nil
-  case neg =>
-    iapply ncfupd_ret
-    iapply HΦ
-    isplitl [Hmk Hw Hcf]
-    · iapply Hmk $$ Hw Hcf
-    iunfold scanResultR
-    ileft; ipureintro; exact herr
   obtain ⟨d,rfl,σ,id,cid,_,hf,hcut,_⟩ := hx
   have hmap : walSrvHist d.H = Hs0 := by simpa using hf.1
   have hread : walRead Hs0 = some σ := by simpa using hf.2.1
@@ -341,16 +343,21 @@ theorem walKeepR_vse
     rw [hcut, ← hmap]
     unfold walSrvHist
     rw [walValidSnaps_map]
-  iunfold Robust.vseOutL at Hr
-  icases Hr with (%hne | ⟨%d', %ps, %hd', #Hsl, Hr⟩)
-  · exact absurd herr hne
+  iunfold Robust.vseOutLErr at Hr
+  icases Hr with (He | ⟨%herr, %d', %ps, %hd', #Hsl, Hr⟩)
+  · iapply ncfupd_ret
+    iapply HΦ
+    isplitl [Hmk Hw Hcf]
+    · iapply Hmk $$ Hw Hcf
+    iunfold scanResultRErr
+    ileft; iexact He
   cases hd'
   icases Hr with (Hs | ⟨#Ht, %H0, %os, #Hpre, %hp, Hs⟩)
   · iapply ncfupd_ret
     iapply HΦ
     isplitl [Hmk Hw Hcf]
     · iapply Hmk $$ Hw Hcf
-    iunfold scanResultR
+    iunfold scanResultRErr
     iright
     isplitr
     · ipureintro; exact herr
@@ -392,7 +399,7 @@ theorem walKeepR_vse
   iapply HΦ
   isplitl [Hmk Hw Hcf]
   · iapply Hmk $$ Hw Hcf
-  iunfold scanResultR
+  iunfold scanResultRErr
   iright
   isplitr
   · ipureintro; exact herr
@@ -440,6 +447,20 @@ theorem walKeepR_vse
     isplitr
     · ipureintro; exact ⟨hsrc,hmap,hcut,rfl,hpin⟩
     iexact Hlbn
+
+/-- I-W. The actual ValidSnapshotEntries call over the restart store,
+using the same incarnation, closed pin, history and abstract half as Open. -/
+theorem walKeepR_vse
+    (hVSE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
+      wal.ValidSnapshotEntries.spec (GF := GF) walSrvMr)
+    [go.BasicIntoValInj] (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64)
+    (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (lg : Loc) (γw : GName) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+        walCodeR ℓ cl nid sd sloc QF γw }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(ℓ.dir)))
+    {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+        walCodeR ℓ cl nid sd sloc QF γw ∗ scanResultR γw sd cl QF sl err }} :=
+  walKeepR_vseErr errNe (by intros; exact wal.ValidSnapshotEntries.specErr_errNe hVSE) ℓ cl nid sd lg γw
 
 #print axioms walKeepR_vse
 end Perennial.EtcdGrove.etcd_dist.Skel.WalKeepR

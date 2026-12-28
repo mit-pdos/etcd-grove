@@ -30,7 +30,7 @@ set_option hygiene false in
 local macro "then_tail" : tactic => `(tactic| (
     (try wp_auto)
     wp_apply wp_toRequestOp v t $$ [] as %p #Hp
-    · iframe #; ipureintro; exact OpT.txnOp_leaves t op Hto
+    · iframe #; ipureintro; exact Hleaves
     wp_apply wp_slice_literal (V := Loc) [p]
     isplitr
     · ipureintro; rfl
@@ -50,7 +50,7 @@ local macro "then_tail" : tactic => `(tactic| (
         List.map_nil]
       iapply reqOpsFrozenAt_snoc
       iframe #
-      rw [← OpT.wire_txnOp t op Hto]
+      rw [← Hto]
       iexact Hp
     ipureintro; constructor <;> word))
 
@@ -78,7 +78,7 @@ theorem txn.Then.wp_proof (wp_isWrite : Op.isWrite.spec (GF := GF) (hG := hG))
   icases Hos with ⟨%vs, #Hvss, #Hvsa⟩
   ihave %Hvl := opListAtC_length false vs ts $$ Hvsa
   ihave %Hsll := ownSlice_len $$ Hvss
-  have Hopl : ops.length = ts.length := OpT.txnOps_length ts ops Hops
+  have Hopl : ops.length = ts.length := Hops.length
   ihave IH : iprop(∃ (n : w64) (ov : go_etcd_io.etcd.client.v3.Op) (iw' : Bool) (ssl' : GoSlice)
       (sps' : List Loc),
       "i" ∷ i_ptr ↦ n ∗ "op" ∷ op_ptr ↦ ov ∗ "Hiw" ∷
@@ -99,7 +99,7 @@ theorem txn.Then.wp_proof (wp_isWrite : Op.isWrite.spec (GF := GF) (hG := hG))
     obtain ⟨v, Hvi⟩ : ∃ v, vs[sint.nat n]? = some v := ⟨_, List.getElem?_eq_getElem Hlt⟩
     obtain ⟨t, Hti⟩ : ∃ t, ts[sint.nat n]? = some t :=
       ⟨_, List.getElem?_eq_getElem (by rw [← Hvl]; exact Hlt)⟩
-    obtain ⟨op, Hto, Hopi⟩ := OpT.txnOps_getElem ts ops _ t Hops Hti
+    obtain ⟨op, Hopi, Hto, Hleaves⟩ := Hops.getElem Hti
     have Hbnd : 0 ≤ sint.Z n ∧ sint.Z n < sint.Z sl.len := ⟨Hn.1, by word⟩
     icases ownSlice_elem_acc (sint.Z n) v sl DFrac.discard vs Hn.1 Hvi $$ Hvss
       with ⟨#Hve0, -⟩

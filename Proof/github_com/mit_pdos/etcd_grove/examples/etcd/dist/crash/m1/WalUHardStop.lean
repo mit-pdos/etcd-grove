@@ -64,7 +64,8 @@ theorem wal_readAll_wp_filesLentH
         RET (PairV (PairV (PairV #mdp #hp) #sl) #err);
         Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ Fs.osCallPerm (Fs.callKey a.R a.r) qc ∗ Wt o ∗
         ∃ d : WalDur, ⌜P d⌝ ∗
-          ⌜err ≠ GoInterface.nil⌝ ∗ WalFs.walReadFailedF walSrvMr w a.dir ∗ errIsTerm err }}) := by
+          ⌜err ≠ GoInterface.nil⌝ ∗ WalFs.walReadFailedF walSrvMr w a.dir ∗ errIsTerm err ∗
+          errReadable err }}) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, #Hao, Hpath, Hcp, Hop, #Hs, #Hds, Hw, #Hlent⟩ HΦ
   ihave Hau := walRowUnl_auNcRead Nk Wt RowsT RowsP a iw P o s hNk hrow hP $$ Hlent Hs Hw
@@ -84,7 +85,7 @@ theorem wal_readAll_wp_filesLentH
   iexact Hr
 
 /-- **`openWALFromSnapshot(cfg, snapshot)` at a hard-stop tail over the lent rows does not return**. -/
-theorem openWALFromSnapshot_wp_hardStopLent
+theorem openWALFromSnapshot.wp_proofHardStopLent
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -238,7 +239,7 @@ theorem openWALFromSnapshot_wp_hardStopLent
       (snapPairOf (so.map SnapC.model)) qp o0 hia hnm hca hpf hNk hrow)
     $$ [Hpath Hres Hcp Htok Hw] as %w %err ⟨Hpath, Hres, Hw, %x, %hx, Ho⟩
   · iframe; iframe #
-  icases Ho with (⟨%hne, Htok, Hcp⟩ | ⟨%heq, -, Hop, Hcp⟩)
+  icases Ho with (⟨%hne, #Hrd1, Htok, Hcp⟩ | ⟨%heq, -, Hop, Hcp⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, err = GoInterface.ok ti := by
       cases err with
       | nil => exact absurd rfl hne
@@ -260,7 +261,7 @@ theorem openWALFromSnapshot_wp_hardStopLent
       P go!"wal" w
       (snapPairOf (so.map SnapC.model)) qp (Qp.half 1) o0 hia hca hNk hrow
       hPm)
-    $$ [Hpath Hcp Hop Hw] as %mdp %hp %sl %err2 ⟨Hpath, Hcp, Hw, %d2, %hd2, %hne2, Hfail, #Hterm⟩
+    $$ [Hpath Hcp Hop Hw] as %mdp %hp %sl %err2 ⟨Hpath, Hcp, Hw, %d2, %hd2, %hne2, Hfail, #Hterm, #Hrd2⟩
   · iframe; iframe #
   obtain ⟨ti, rfl⟩ : ∃ ti, err2 = GoInterface.ok ti := by
     cases err2 with
@@ -356,7 +357,7 @@ theorem openWALFromSnapshot_wp_hardStopLent
   iframe
 
 /-- **`bootstrapWALFromSnapshot(cfg, bp)` at a hard-stop tail over the lent rows does not return**. -/
-theorem bootstrapWALFromSnapshot_wp_hardStopLent
+theorem bootstrapWALFromSnapshot.wp_proofHardStopLent
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -407,7 +408,7 @@ theorem bootstrapWALFromSnapshot_wp_hardStopLent
   icases typedPointsto_not_null_dup _ _ _ $$ Hbp with ⟨Hbp, %Hbpnn⟩
   iStructNamedPrefix Hbp "B"
   (try wp_auto)
-  wp_apply (openWALFromSnapshot_wp_hardStopLent hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair
+  wp_apply (openWALFromSnapshot.wp_proofHardStopLent hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair
       hRepairH Nk Wt RowsT RowsP Sl a iw P o0 hlent hPm hrow hds cfg bb.snapshot' sdq so qp hNk hU hD hN hA hC hP)
     $$ [Hsnap Hfh Hw Hheld]
     as %w %hp %esl %sp' %mp Hf
@@ -462,7 +463,7 @@ theorem walU_openHardStop
   · iunfold hardWt
     iframe Hpin Hhd
   icases Hbk with ⟨%bdq, %bb, %sdq, %so, Hbp, Hsnap, %hsp⟩
-  wp_apply (bootstrapWALFromSnapshot_wp_hardStopLent hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose
+  wp_apply (bootstrapWALFromSnapshot.wp_proofHardStopLent hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose
       hRepair hRepairH
       walStoreUN (hardWt (GF := GF) γw i m x) (hardRows a γw i m x) hardRowsP
       iprop(srvFilesLent walStoreUN (hardWt (GF := GF) γw i m x) (hardRows a γw i m x) hardRowsP ∗

@@ -41,7 +41,7 @@ theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof [HasExt reflectExt]
     (hGen : txn.warnOfExpensiveGenericRequest.spec (GF := GF) (hG := hG)) :
     txn.WarnOfExpensiveReadOnlyTxnRequest.spec (GF := GF) (hG := hG) := by
   intro lg d now r t resp err P
-  wp_start as ⟨#Hlg, #Hr, HP, Hresp⟩
+  wp_start as ⟨#Hlg, #Hr, #HrC, HP, Hresp⟩
   imod machineClockLb_min with #Hmclk
   ihave #Hpp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
   · iPkgInit
@@ -61,7 +61,7 @@ theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof [HasExt reflectExt]
   wp_apply (hLog r t) $$ [] as %rs #Hrs
   · iframe #
   (try wp_auto)
-  wp_apply hNil
+  wp_apply hNil.1
   wp_join iprop(∃ rs : GoString, resp_ptr ↦ rs ∗ txnResponse_ptr ↦ resp ∗ P)
     with [resp txnResponse HP Hresp] as ⟨%rs, resp, txnResponse, HP⟩
   · (try wp_auto)

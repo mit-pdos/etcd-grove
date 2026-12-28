@@ -40,8 +40,8 @@ theorem fileutil.TouchDirAll.wp_proofGen
       (hG := hG))
     (wp_ZError : zap.Error.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
-    (hSync : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.spec (GF := GF) (hG := hG))
-    (hSyncAbove : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRoot (GF := GF) (hG := hG))
+    (hSync : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specErr errReadable (GF := GF) (hG := hG))
+    (hSyncAbove : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRootErr errReadable (GF := GF) (hG := hG))
     (hStatAbove : os.Stat.specAboveRoot (GF := GF) (hG := hG))
     (lg : Loc) (d : GoString) (J : Ino) (T : IProp GF) (Q : GoInterface → IProp GF)
     (hIDW : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ T }}
@@ -51,7 +51,7 @@ theorem fileutil.TouchDirAll.wp_proofGen
         osAboveInv ∗ (£ 1 -∗ |NC={⊤}=> ∃ (R : Roots) (dq : DFrac) (qc : Qp) (n : Nat), osInv ∗ osSharedInv R ∗
           osPathS R d dq J ∗ osCallPerm (callKey R d) qc ∗ osLogLb n ∗ T) }}
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #lg)) (Val #d))
-    {{ (err : GoInterface), RET #err; T ∨ Q err }} := by
+    {{ (err : GoInterface), RET #err; (errReadableOrNil err ∗ T) ∨ Q err }} := by
   wp_start as ⟨#Hlg, #Hab, Hsh⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
@@ -182,7 +182,7 @@ theorem fileutil.TouchDirAll.wp_proofGen
     try wp_auto
     -- `wp_proofSpineS` is stated over `os.MkdirAll` (`@! os.MkdirAll`, go-models-rest), not `go!"os.MkdirAll"`
     try rw [show (go!"os.MkdirAll" : GoString) = os.MkdirAll from rfl]
-    wp_apply os.MkdirAll.wp_proofSpineS (joinPath [] rcs) j0 (W32 448) R dq qc hR hm cs J hcs (by decide) $$ [Hs Hperm]
+    wp_apply os.MkdirAll.wp_proofSpineSErr errReadable (joinPath [] rcs) j0 (W32 448) R dq qc hR hm cs J hcs (by decide) $$ [Hs Hperm]
       as %err ⟨Hs, Hperm, #Hfe⟩
     · iframe; (repeat' isplitl []) <;> iassumption
     cases err with
@@ -191,7 +191,7 @@ theorem fileutil.TouchDirAll.wp_proofGen
       iapply HΦ
       ihave Hperm := osCallPerm_congr _ hkey.symm $$ Hperm
       ihave Hp := (os.osPathS_joinPath R (joinPath [] rcs) j0 cs dq J hR hm hcs).2 $$ Hs
-      ileft; iexact HT
+      ileft; isplitr; (· iapply errReadableOrNil_errOrNil; iexact Hfe); iexact HT
     | nil =>
     ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
     have hCl := touchC_length full j
@@ -225,7 +225,7 @@ theorem fileutil.TouchDirAll.wp_proofGen
       subst hdr
       have hk' : j + sint.nat i - 1 ≤ (rcs ++ cs).length := by subst hfull; omega
       rw [hfull]
-      wp_apply wp_syncDirAnc hSync hSyncAbove R rcs cs j0 J dq qc nlb (j + sint.nat i - 1)
+      wp_apply wp_syncDirAncErr errReadable hSync hSyncAbove R rcs cs j0 J dq qc nlb (j + sint.nat i - 1)
         hR hm hrcs hcs hk' $$ [Hs Hperm] as %e ⟨#Hfe, Hs, Hperm, -⟩
       · iframe; iframe #
       rw [← hfull]
@@ -236,7 +236,7 @@ theorem fileutil.TouchDirAll.wp_proofGen
         iapply HΦ
         ihave Hperm := osCallPerm_congr _ hkey.symm $$ Hperm
         ihave Hp := (os.osPathS_joinPath R (joinPath [] rcs) j0 cs dq J hR hm hcs).2 $$ Hs
-        ileft; iexact HT
+        ileft; isplitr; (· iapply errReadableOrNil_errOrNil; iexact Hfe); iexact HT
       | nil =>
         wp_auto
         wp_for_post
@@ -290,7 +290,7 @@ theorem fileutil.TouchDirAll.wp_proofGen
     icases (os.osPathS_joinPath R (joinPath [] rcs) j0 cs dq J hR hm hcs).1 $$ Hp with Hs
     ihave Hperm := osCallPerm_congr _ hkey $$ Hperm
     subst hfull
-    wp_apply wp_syncDirAnc hSync hSyncAbove R rcs cs j0 J dq qc nlb ((rcs ++ cs).length - 1)
+    wp_apply wp_syncDirAncErr errReadable hSync hSyncAbove R rcs cs j0 J dq qc nlb ((rcs ++ cs).length - 1)
       hR hm hrcs hcs (by omega) $$ [Hs Hperm] as %e ⟨#Hfe, Hs, Hperm, -⟩
     · iframe; iframe #
     ihave Hperm := osCallPerm_congr _ hkey.symm $$ Hperm
@@ -299,7 +299,7 @@ theorem fileutil.TouchDirAll.wp_proofGen
     | ok e =>
       wp_auto
       iapply HΦ
-      ileft; iexact HT
+      ileft; isplitr; (· iapply errReadableOrNil_errOrNil; iexact Hfe); iexact HT
     | nil =>
       wp_auto
       wp_apply hIDW $$ [HT] as %err HQ

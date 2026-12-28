@@ -43,11 +43,11 @@ def leaseRenewErr (err : GoInterface) : IProp GF :=
 instance leaseRenewErr_persistent (err : GoInterface) : Persistent (leaseRenewErr (GF := GF) err) := by
   unfold leaseRenewErr; infer_instance
 
-/-- **`leaseTimeToLiveAsPrimary`'s response** at `p`, for the request's `id`: the success disjunct of its
+/-- **`leaseTimeToLiveAsPrimary`'s response** at `p`, for the request's `id`, with the granted TTL `t`: the success disjunct of its
 post, but the error. -/
-def ttlRespOk (p : Loc) (id : w64) : IProp GF :=
+def ttlRespOk (p : Loc) (id t : w64) : IProp GF :=
   iprop(∃ x : etcdserverpb.LeaseTimeToLiveResponse, p ↦ x ∗
-    ⌜x.Header' ≠ null⌝ ∗ ⌜x.ID' = id⌝ ∗
+    ⌜x.Header' ≠ null⌝ ∗ ⌜x.ID' = id ∧ x.GrantedTTL' = t⌝ ∗
     (∃ hv : etcdserverpb.ResponseHeader, x.Header' ↦ hv ∗ hv.unknownFields' ↦* ([] : List w8)) ∗
     x.unknownFields' ↦* ([] : List w8) ∗
     (∃ (kbs : List GoSlice) (kss : List (List w8)), x.Keys' ↦* kbs ∗

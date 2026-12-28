@@ -75,6 +75,16 @@ theorem readOff_reqSideWhy (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γa 
   icases Hq with ⟨#Hv, -⟩
   iapply readOff_verdict s E γr γa n hγa $$ Hr Hv
 
+/-- A closed store's answer needs an enabled verdict too (#102 item 6, 2026-12-22). -/
+theorem readOff_authStopped (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthNames)
+    (err : GoInterface) (hγa : E.authMode = .on γa) :
+    isServerReadM (GF := GF) false s E γr ⊢ auth.authStopped (.on γa) err ={⊤}=∗ False := by
+  iintro #Hr #Hs
+  iunfold auth.authStopped at Hs
+  icases Hs with ⟨-, -, #Hv, -⟩
+  iapply readOff_verdict s E γr γa 0 hγa $$ Hr
+  iapply auth.enabledVerdictFrom_zero (.on γa) true $$ Hv
+
 /-- The permission check's reasons need an enabled verdict or an enabled auth state. -/
 theorem readOff_permWhy (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthNames)
     (n : Nat) (tok : Option GoString) (err : GoInterface)
@@ -101,11 +111,12 @@ theorem readOff_adminWhy (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (n : Na
   ihave #Hw' : adminWhy s (.on γa) n tok err $$ [Hw]
   · rw [← hγa]; iexact Hw
   iunfold adminWhy at Hw'
-  icases Hw' with (#Hq | ⟨%info, -, #Har⟩)
+  icases Hw' with (#Hq | ⟨%info, -, #Har⟩ | #Hs)
   · iapply readOff_reqSideWhy s E γr γa n tok err hγa $$ Hr Hq
   · iunfold auth.adminRefusalFrom at Har
     icases Har with ⟨⟨%i, %sf, #Hsf, %hsf⟩, -⟩
     iapply readOff_authStateAt s E γr γa i sf hγa hsf.2 $$ Hr Hsf
+  · iapply readOff_authStopped s E γr γa err hγa $$ Hr Hs
 
 /-- The old-revision reason needs an enabled verdict or the TLS fallback. -/
 theorem readOff_oldRevWhy (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthNames)

@@ -11,10 +11,11 @@ listener at `a`, `a` serving `Svc`, and `grpcServes Svc`: a clause per entry kin
 unary entry naming no stream (C3) and met by the handler `gs` registers under its name as a run
 (`grpcRunOkMd`, the run contract: a run is given the fork's thread token without its top level, `threadTokBelowTop`, and one later
 credit, returns that token; the top level backs the goroutine's unit of `handlersWG`, F4), a stream entry naming no unary method (C3's mirror) and met by the stream `gs` registers
-under its name as a run (`grpcStreamRunOk`), through the conversions between the entry's content and
+under its name as a run (`grpcStreamRunOk`, or `grpcStreamRunEndOk` for a stream with a completion
+predicate), through the conversions between the entry's content and
 the handler's own. `Serve`'s post is `True`; its axiom says the server meets `Svc` on every connection
 to `a`, as the opaque protocols `grpcCliPI Svc`/`grpcSrvPI Svc` state it: no program but grpc's
-transport writes or reads such a connection meaningfully (`notes/axiom-review/s2-interface.md`, C1 and
+transport writes more there than a prefix of the client preface, or learns more of what it reads than `grpcCliPI_first` says (`notes/axiom-review/s2-interface.md`, C1 and
 C2). There is no server name. **Wildcards** (D21, 2026-12-01): the right to serve has a second form,
 `grpcServeTokOn`, a server built on a listener at a wildcard (`"0.0.0.0:p"`), every address the
 listener takes serving `Svc` (`grpcLisAt`, `InvGrpcWire.lean`), so that the axiom's claim holds on
@@ -48,6 +49,7 @@ dispatch), `grpcSrvChainAll c.ics`, `grpcSrvStreamChainAll c.sics`, `grpcDecOk`,
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcServer
+public import Proof.net.ListenerOk
 public import Perennial.Proof.ThreadPool
 
 @[expose] public section
@@ -138,6 +140,43 @@ instance grpcSrvStreamChainAll_persistent (sics : List GoFunc) (si : GoFunc) :
     Persistent (grpcSrvStreamChainAll (GF := GF) sics si) := by
   unfold grpcSrvStreamChainAll; infer_instance
 
+/-- A synchronous stream run with a completion predicate. The entire chain returns the sender's
+token on success, so the transport can check the exact list against its half of the authority.
+The persistent `finish` concerns that same list, even if the interceptor never called the handler.
+
+A non-nil return after any response must have a nonzero status code. Before the first
+response the exclusive send token at [] also suffices. Even an OK status there cannot
+produce a nonempty received prefix. `srvErrOk` alone does not exclude a
+`*status.Error` holding code zero. The model sends the status returned by `FromError` directly
+(`models/grpc/server.go:1276-1287`, `status/status.go:96-110`), and the client treats code zero
+as success (`stream.go:926-934`). The fallback `FromContextError` maps non-nil errors to
+Canceled, DeadlineExceeded or Unknown. An error needs no completion evidence. -/
+def grpcStreamRunEndOk {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface) (sics : List GoFunc)
+    (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep)
+    (finish : StreamNames → List Rep.M → IProp GF) : IProp GF :=
+  iprop(□ ∀ (γ : StreamNames) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
+      (cd : context.ContextDesc (IProp GF)) (st : GoInterface) (info : Loc),
+      grpcStreamSpecAt Spec ci γ Dn -∗ threadTokBelowTop -∗ £ 1 -∗
+      ⌜∃ ls : Loc, st = interface.mkOk
+        (go.GoType.PointerType google_golang_org.grpc.serverStream.ty) #ls⌝ -∗
+      srvRawStreamIs st γ Req Rep Up Dn ci cd -∗
+      srvRecvTok (Req := Req) γ [] -∗ srvSendTok (Rep := Rep) γ [] -∗ streamAuxTok γ -∗
+      srvStreamInfoIs info -∗
+      srvStreamChainWP iprop(True) #info sics mh #srv #st
+        (fun v => iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗
+          callerSupplied (go_etcd_io.etcd.cache.v3.srvErrOk err) ∗ threadTokBelowTop ∗
+          ((⌜err ≠ GoInterface.nil⌝ ∗
+             (srvSendTok (Rep := Rep) γ [] ∨
+               ∃ c : w32, ⌜c ≠ W32 0⌝ ∗ go_etcd_io.etcd.cache.v3.statusCodeIs err c)) ∨
+            (⌜err = GoInterface.nil⌝ ∗ ∃ xs : List Rep.M,
+              srvSendTok (Rep := Rep) γ xs ∗ □ finish γ xs)))))
+
+instance grpcStreamRunEndOk_persistent {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface)
+    (sics : List GoFunc) (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep)
+    (finish : StreamNames → List Rep.M → IProp GF) :
+    Persistent (grpcStreamRunEndOk mh srv sics Up Spec finish) := by
+  unfold grpcStreamRunEndOk; infer_instance
+
 /-- **What `gs` serves for the entry `ent` of the name `name`**: a clause per kind.
 * A unary entry names no stream (C3 of `notes/axiom-review/s2-interface.md`: a unary call of a
   stream's name would run the stream's handler), and a unary method `gs` registers under its name has
@@ -151,6 +190,8 @@ instance grpcSrvStreamChainAll_persistent (sics : List GoFunc) (si : GoFunc) :
   the handler's `Up`, the handler's specification holds at its own response content `Dns`, which gives
   the entry's `dn₀`, and the handler meets `Spec` as a run (`grpcStreamRunOk`). The server's own `Up`,
   `Spec` and `Dns` may mention its heap; the entry's do not.
+* A `streamEnd` entry additionally requires the intercepted run to establish the entry's completion
+  predicate on success (`grpcStreamRunEndOk`).
 An entry `gs` does not register gets grpc's `Unimplemented` (no handler's description). -/
 def grpcServesEnt (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (name : GoString) : GrpcSvcEntry GF → IProp GF
@@ -172,6 +213,20 @@ def grpcServesEnt (ics sics : List GoFunc) (regs sregs : List (GoString × GoFun
         (□ ∀ i m, up₀ i m -∗ Up i m) ∗ (□ ∀ md γ, Spec md γ (Dns md γ)) ∗
         (□ ∀ md γ j m, Dns md γ j m -∗ dn₀ md γ j m) ∗
         grpcStreamRunOk #mh srv sics Up Spec)
+  | .streamEnd e finish => iprop(⌜name ∉ regs.map Prod.fst⌝ ∗ ∀ (mh : GoFunc) (srv : GoInterface),
+      ⌜(name, mh, srv) ∈ sregs⌝ -∗
+      ∃ (Req Rep : StreamMsgT GF) (up₀ : Nat → Req.M → IProp GF)
+        (dn₀ : GrpcMd → StreamNames → Nat → Rep.M → IProp GF)
+        (spec₀ : GrpcMd → StreamSpec Rep.toStreamMsg) (Up : Nat → Req.M → IProp GF)
+        (Spec : GrpcMd → StreamSpec Rep.toStreamMsg)
+        (Dns : GrpcMd → StreamNames → Nat → Rep.M → IProp GF)
+        (finish₀ : StreamNames → List Rep.M → IProp GF),
+        ⌜streamReqModelOf GF Req.ty = some Req ∧ streamRepModelOf GF Rep.ty = some Rep ∧
+          GrpcSvcEntry.streamEnd e finish =
+            .streamEnd ⟨Req.wire, Rep.wire, up₀, dn₀, spec₀⟩ finish₀⌝ ∗
+        (□ ∀ i m, up₀ i m -∗ Up i m) ∗ (□ ∀ md γ, Spec md γ (Dns md γ)) ∗
+        (□ ∀ md γ j m, Dns md γ j m -∗ dn₀ md γ j m) ∗
+        grpcStreamRunEndOk #mh srv sics Up Spec finish₀)
 
 /-- **`gs` serves the table `Svc` with Go's chains `ics`, `sics`, methods `regs` and streams `sregs`**
 (persistent; a clause per entry kind, `grpcServesEnt`). -/
@@ -208,6 +263,8 @@ def grpcRepliesBounded (Svc : GrpcSvc GF) : IProp GF :=
     | .unary e => ∀ Rep : ProtoMsgT GF, ⌜grpcRepModelOf GF Rep.ty = some Rep ∧ Rep.ty = e.Wp.ty⌝ -∗
         □ ∀ (l : Loc) (m : Rep.M), Rep.send l m -∗ ⌜Rep.wireLen m < grpcMsgMax⌝
     | .stream e => ∀ Rep : StreamMsgT GF, ⌜streamRepModelOf GF Rep.ty = some Rep ∧ Rep.ty = e.Wp.ty⌝ -∗
+        □ ∀ (l : Loc) (m : Rep.M), Rep.send l m -∗ ⌜Rep.wireLen m < grpcMsgMax⌝
+    | .streamEnd e _ => ∀ Rep : StreamMsgT GF, ⌜streamRepModelOf GF Rep.ty = some Rep ∧ Rep.ty = e.Wp.ty⌝ -∗
         □ ∀ (l : Loc) (m : Rep.M), Rep.send l m -∗ ⌜Rep.wireLen m < grpcMsgMax⌝)
 
 instance grpcRepliesBounded_persistent (Svc : GrpcSvc GF) :
@@ -243,12 +300,28 @@ def grpcServeTokOn (gs : Loc) (lis : GoInterface) (la : GoString) (Svc : GrpcSvc
       grpcLisAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) la Svc) ∗
     grpcServes Svc c.ics c.sics c.regs c.sregs)
 
+/-- **The right to serve `gs` on any listener `lis` at `a`, for the table `Svc`** (the contract form of `grpcServeTok`; real
+start-up, T2b, 2026-12-24): `lis` need not be a `*net.TCPListener`. `lisServe` (`Proof/net/ListenerOk.lean`, whose header
+lists what `Serve` calls on it and on its connections, by the source) says that `Accept` gives connections dialed to an address
+that `a` takes, by grpc's protocols for `Svc`, over the same ghost names as the address's fact; any thread may close it
+(`lisClosable`). The rest is as in the other two forms: at a valid address (`grpcAddrAt`) under either size premise, or at a
+valid address or a wildcard (`grpcLisAt`) with the replies bounded. -/
+def grpcServeTokLis (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF) : IProp GF :=
+  iprop(∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
+    grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ ⌜grpcSrvNodup c⌝ ∗
+    (∃ (_ : HasExt netExt) (π : NetProtoGS) (σ : NetSlotGS),
+      lisServe lis (netAccepted (π := π) a (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc)) ∗
+      (((⌜grpcRepliesFit⌝ ∨ grpcRepliesBounded Svc) ∗
+          grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a Svc) ∨
+        (grpcRepliesBounded Svc ∗ grpcLisAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a Svc))) ∗
+    grpcServes Svc c.ics c.sics c.regs c.sregs)
+
 /-- **The right to serve `gs` on `lis` at `a`, for the table `Svc`** (what `gs.Serve(lis)` takes): at
 a valid address (`grpcServeTokAt`, which every server until 2026-12-01 makes: `grpcServeTok_at`), or at
 a valid address or a wildcard with every address it takes serving `Svc` (`grpcServeTokOn`; D21,
-quepaxa-plain plan §9 axiom 10). -/
+quepaxa-plain plan §9 axiom 10); or on a listener of any type that meets the contract `lisServe` (`grpcServeTokLis`). -/
 def grpcServeTok (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF) : IProp GF :=
-  iprop(grpcServeTokAt gs lis a Svc ∨ grpcServeTokOn gs lis a Svc)
+  iprop(grpcServeTokAt gs lis a Svc ∨ grpcServeTokOn gs lis a Svc ∨ grpcServeTokLis gs lis a Svc)
 
 /-- The specific-address form is the right to serve. -/
 theorem grpcServeTok_at (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF) :
@@ -263,6 +336,16 @@ theorem grpcServeTok_on (gs : Loc) (lis : GoInterface) (la : GoString) (Svc : Gr
     grpcServeTokOn gs lis la Svc ⊢ grpcServeTok gs lis la Svc := by
   unfold grpcServeTok
   iintro H
+  iright
+  ileft
+  iexact H
+
+/-- The contract form is the right to serve. -/
+theorem grpcServeTok_lis (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF) :
+    grpcServeTokLis gs lis a Svc ⊢ grpcServeTok gs lis a Svc := by
+  unfold grpcServeTok
+  iintro H
+  iright
   iright
   iexact H
 
@@ -750,6 +833,48 @@ theorem grpcRunOkMd_of_pools {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterfa
   unfold callerSupplied
   iframe
   iapply (threadTokBelowTop_levels0123 (GF := GF) HT).2
+  iframe
+
+/-- **The unary adapter with the run's level 4** (2026-12-28): `grpcRunOkMd_of_pools`, whose handler's bundle holds
+the run's level-4 token too, as the stream adapter's does (`grpcStreamRunOk_of_pools`): what a handler's
+`context.WithTimeout` child takes (`v3rpc.wp_WithTimeout_weak`), at `6 ≤ T`. -/
+theorem grpcRunOkMd_of_pools4 {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
+    (ics : List GoFunc) (Spec : GrpcSpecMd Req Rep) (R₁ R₂ R₃ : IProp GF)
+    (N₁ N₂ N₃ : Namespace) (γ₁ γ₂ γ₃ : GName) (HT : 6 ≤ threadBound GF) :
+    □ grpcMethodOkMd mh srv ics iprop(levelTok 0 ∗ levelTok 4 ∗ R₁ ∗ R₂ ∗ R₃) Spec ∗
+      threadPool.isThreadPoolL N₁ 1 γ₁ R₁ ∗ threadPool.isThreadPoolL N₂ 2 γ₂ R₂ ∗
+      threadPool.isThreadPoolL N₃ 3 γ₃ R₃ ⊢
+    grpcRunOkMd mh srv ics Spec := by
+  iintro ⟨#Hm, #Hp1, #Hp2, #Hp3⟩
+  iunfold grpcMethodOkMd at Hm
+  unfold grpcRunOkMd
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨Htok, Hlc, Hctx, Hrc, Hd, Hch, HSpec⟩ HΨ
+  icases (threadTokBelowTop_levels01234 (GF := GF) HT).1 $$ Htok with ⟨H0, H1, H2, H3, H4, H5⟩
+  imod threadPool.borrowL N₁ 1 γ₁ R₁ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp1 H1] with ⟨HR1, Hl1⟩
+  · iframe; iframe #
+  imod threadPool.borrowL N₂ 2 γ₂ R₂ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp2 H2] with ⟨HR2, Hl2⟩
+  · iframe; iframe #
+  imod threadPool.borrowL N₃ 3 γ₃ R₃ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp3 H3] with ⟨HR3, Hl3⟩
+  · iframe; iframe #
+  ihave HR : iprop(▷ (R₁ ∗ R₂ ∗ R₃)) $$ [HR1 HR2 HR3]
+  · inext; iframe
+  imod lc_fupd_elim_later (E := ⊤) $$ Hlc HR with HR
+  iapply wp_fupd
+  iapply Hm $$ %m %Φ %Ψe %ci %cd %dec %ui [H0 H4 HR Hctx Hrc Hd Hch HSpec]
+  · iframe
+  inext
+  iintro %resp %err ⟨⟨H0, H4, HB1, HB2, HB3⟩, Hok, Herr, Hsrv⟩
+  imod threadPool.giveBackL N₁ 1 γ₁ R₁ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp1 Hl1 HB1] with H1
+  · iframe; iframe #
+  imod threadPool.giveBackL N₂ 2 γ₂ R₂ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp2 Hl2 HB2] with H2
+  · iframe; iframe #
+  imod threadPool.giveBackL N₃ 3 γ₃ R₃ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp3 Hl3 HB3] with H3
+  · iframe; iframe #
+  imodintro
+  iapply HΨ
+  unfold callerSupplied
+  iframe
+  iapply (threadTokBelowTop_levels01234 (GF := GF) HT).2
   iframe
 
 /-- An update before a stream chain's call is absorbed (`fupd_wp` at the chain's first call). -/

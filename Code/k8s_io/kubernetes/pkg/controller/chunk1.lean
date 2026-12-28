@@ -3078,6 +3078,7 @@ noncomputable def FakePodControl.CreatePodsWithGenerateName.impl [GooseExts] [Go
   (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef FakePodControl.ty go!"CreateCallCount"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FakePodControl.ty)))) (Var "f")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.PodTemplateSpec.ty) go!"DeepCopy"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.PodTemplateSpec.ty)))) (Var "spec"))) (Val #()))
@@ -3132,7 +3133,7 @@ noncomputable def FakePodControl.CreatePodsWithGenerateName.impl [GooseExts] [Go
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef FakePodControl.ty go!"CreateCallCount"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FakePodControl.ty)))) (Var "f"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef FakePodControl.ty go!"CreateCallCount"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FakePodControl.ty)))) (Var "f")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef FakePodControl.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FakePodControl.ty)))) (Var "f"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))

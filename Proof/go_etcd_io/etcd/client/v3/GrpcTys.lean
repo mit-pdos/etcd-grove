@@ -14,6 +14,8 @@ registrations, which put the Auth and lease registrations into every single-proc
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVReplies
+
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeLease
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeAuth

@@ -6,6 +6,7 @@ with its body: `bootstrap`'s cluster on a restart (a WAL exists). Lean-first; bo
 -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootRestartParts
 
 @[expose] public section
@@ -59,6 +60,20 @@ abbrev runProbe (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp
     (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #(path.joinModel [cfg.DataDir', go!"member"])))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ (⌜err ≠ GoInterface.nil⌝ ∨ Q) }}
 
+/-- `runProbe` with `E` of the error in the place of `fmtErrorOk`: at `fmtErrorOk` it is that text (p2-su-err). -/
+abbrev runProbeErr (E : GoInterface → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF) : Prop :=
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ Q }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #(path.joinModel [cfg.DataDir', go!"member"])))
+  {{ (err : GoInterface), RET #err; errOrNil E err ∗ (⌜err ≠ GoInterface.nil⌝ ∨ Q) }}
+
+/-- The one wrap `bootstrapClusterWithWAL` makes, of the member probe's error: `Er` holds of the wrap of an error `E` holds
+of (`fmt.ErrorfWrap.specErr` at this format; p2-su-err). -/
+abbrev bootstrapClusterWithWAL.wrapErr (E Er : GoInterface → IProp GF) : Prop :=
+  ∀ (args_sl : GoSlice) (inner : GoInterfaceOk),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ args_sl ↦* [GoInterface.ok inner] ∗ E (GoInterface.ok inner) }}
+    (App (App (Val (@! _root_.Perennial.fmt.Errorf)) (Val #(go!"cannot write to member directory: %w"))) (Val #args_sl))
+  {{ (err : GoInterfaceOk), RET #(GoInterface.ok err); Er (GoInterface.ok err) }}
+
 /-- I-B. The cluster uses only the run handle at the member probe. -/
 abbrev clusterWithRun (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF) : Prop :=
   ∀ (mp : Loc) (dqm : DFrac)
@@ -70,6 +85,22 @@ abbrev clusterWithRun (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q :
     (App (App (Val (@! bootstrapClusterWithWAL)) (Val #cfg)) (Val #mp))
   {{ (c : Loc) (err : GoInterface), RET (PairV #c #err); mp ↦{dqm} mt ∗
       (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+      Q ∗
+      ∃ bc : bootstrappedCluster, c ↦ bc ∗
+        ⌜bc.nodeID' = mt.nodeID' ∧ bc.remotes' = slice.nil⌝ ∗
+        clusterBuiltR bc.cl' cfg mt.nodeID' mt.clusterID') }}
+
+/-- `clusterWithRun` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is that text (p2-su-err). -/
+abbrev clusterWithRunErr (Er : GoInterface → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF) : Prop :=
+  ∀ (mp : Loc) (dqm : DFrac)
+    (mt : snapshotMetadata),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      ⌜cfg.DataDir'.length < 2 ^ 60 ∧ cfg.DedicatedWALDir' ≠ []⌝ ∗
+      zapLoggerOk cfg.Logger' ∗ Q ∗
+      mp ↦{dqm} mt }}
+    (App (App (Val (@! bootstrapClusterWithWAL)) (Val #cfg)) (Val #mp))
+  {{ (c : Loc) (err : GoInterface), RET (PairV #c #err); mp ↦{dqm} mt ∗
+      (Er err ∨ ⌜err = GoInterface.nil⌝ ∗
       Q ∗
       ∃ bc : bootstrappedCluster, c ↦ bc ∗
         ⌜bc.nodeID' = mt.nodeID' ∧ bc.remotes' = slice.nil⌝ ∗

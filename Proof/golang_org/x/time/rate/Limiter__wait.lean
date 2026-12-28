@@ -115,7 +115,7 @@ theorem rate.Limiter.wait.wp_proof
     rw [show golang_org.x.time.rate.InfDuration = #(W64 9223372036854775807) from rfl]
     wp_auto
     -- `ctx.Deadline()`: the wait limit
-    wp_apply HDeadline
+    wp_apply HDeadline as %tdl -
     generalize cd.Deadline = dl
     cases dl
     all_goals (try wp_auto)

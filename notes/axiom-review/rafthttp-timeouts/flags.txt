@@ -1,0 +1,1108 @@
+== program one
+program: 53255 functions; func parameters: by caller
+carriers: 60 types, 11 named: flag.Flag, flag.FlagSet, flag.Value, flag.boolFlag, github.com/spf13/cobra.Command, github.com/spf13/cobra.commandSorterByName, github.com/spf13/pflag.FlagSet, github.com/spf13/pflag.flagValueWrapper, go.etcd.io/etcd/pkg/v3/flags.flagSetter, go.etcd.io/etcd/server/v3/etcdmain.config, go.etcd.io/etcd/server/v3/etcdmain.configFlags
+carriers: step 1 looks at 27066 functions, reached from go.etcd.io/etcd/server/v3/etcdmain.Main, the package initializers and every main.main; cut: go.etcd.io/etcd/server/v3/etcdmain.Main>(*github.com/spf13/cobra.Command).Execute
+carriers: local (only loaded or stored through): *flag.durationValue to *time.Duration in (*flag.durationValue).String at $GOROOT/src/flag/flag.go:296:66
+carriers: type-only (assumed: reflect.TypeOf keep only the dynamic type): flag.Value to any in flag.isZeroValue at -
+carriers: no leak but the 2 above of the two allowed kinds
+the address of go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout is taken in (*go.etcd.io/etcd/server/v3/embed.Config).AddFlags at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/embed/config.go:631:16
+the address of go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnWriteTimeout is taken in (*go.etcd.io/etcd/server/v3/embed.Config).AddFlags at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/embed/config.go:632:16
+a *flag.durationValue goes out of sight in flag.DurationVar at -: every load through one counts
+root (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).leaseTimeToLive: reaches 17556 functions, 0 of them may load a variable
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+root (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).monitorClusterVersions: reaches 17580 functions, 0 of them may load a variable
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+root (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).monitorStorageVersion: reaches 17716 functions, 0 of them may load a variable
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+root go.etcd.io/etcd/server/v3/etcdserver.bootstrap: reaches 18853 functions, 0 of them may load a variable
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+root go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.addPeerToProber: reaches 17564 functions, 0 of them may load a variable
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+root go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.logUnaryRequestStats: reaches 17564 functions, 0 of them may load a variable
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+control go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.newStreamRoundTripper: reaches 17565 functions, 1 of them may load a variable
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdserver/api/rafthttp/util.go:60:61; loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnWriteTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdserver/api/rafthttp/util.go:60:78; 
+        go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.newStreamRoundTripper
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+control (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.Transport).Start: reaches 17569 functions, 1 of them may load a variable
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdserver/api/rafthttp/util.go:60:61; loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnWriteTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdserver/api/rafthttp/util.go:60:78; 
+        (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.Transport).Start
+        > go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.newStreamRoundTripper
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+control (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.streamWriter).run: reaches 17576 functions, 1 of them may load a variable
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdserver/api/rafthttp/stream.go:169:26; 
+        (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.streamWriter).run
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+control go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.startStreamWriter: reaches 17577 functions, 1 of them may load a variable
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdserver/api/rafthttp/stream.go:169:26; 
+        go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.startStreamWriter
+        > (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.streamWriter).run
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+control (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).adjustTicks: reaches 17560 functions, 1 of them may load a variable
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdserver/server.go:510:23; 
+        (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).adjustTicks
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+control (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Start: reaches 19144 functions, 2 of them may load a variable
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdserver/server.go:510:23; 
+        (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Start
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Start$1
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).adjustTicks
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdserver/api/rafthttp/stream.go:169:26; 
+        (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Start
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).start
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).run
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).run$6
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).applyAll
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).applySnapshot
+        > (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.Transport).AddPeer
+        > go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.startPeer
+        > go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.startStreamWriter
+        > (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.streamWriter).run
+    note: reflect call in (*github.com/google/go-cmp/cmp.state).callTRFunc
+    note: reflect call in (*github.com/google/go-cmp/cmp.state).callTTBFunc
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in github.com/google/go-cmp/cmp.detectRaces
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+control go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.NewListener: reaches 17644 functions, 1 of them may load a variable
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdserver/api/rafthttp/util.go:42:111; loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnWriteTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdserver/api/rafthttp/util.go:42:128; 
+        go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.NewListener
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+control go.etcd.io/etcd/server/v3/embed.StartEtcd: reaches 23988 functions, 4 of them may load a variable
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdserver/server.go:510:23; 
+        go.etcd.io/etcd/server/v3/embed.StartEtcd
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Start
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Start$1
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).adjustTicks
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdserver/api/rafthttp/stream.go:169:26; 
+        go.etcd.io/etcd/server/v3/embed.StartEtcd
+        > go.etcd.io/etcd/server/v3/etcdserver.NewServer
+        > (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.Transport).AddPeer
+        > go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.startPeer
+        > go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.startStreamWriter
+        > (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.streamWriter).run
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/embed/etcd.go:578:35; loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnWriteTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/embed/etcd.go:578:61; 
+        go.etcd.io/etcd/server/v3/embed.StartEtcd
+        > go.etcd.io/etcd/server/v3/embed.configurePeerListeners
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdserver/api/rafthttp/util.go:60:61; loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnWriteTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdserver/api/rafthttp/util.go:60:78; 
+        go.etcd.io/etcd/server/v3/embed.StartEtcd
+        > go.etcd.io/etcd/server/v3/etcdserver.NewServer
+        > (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.Transport).Start
+        > go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.newStreamRoundTripper
+    note: reflect call in (*github.com/google/go-cmp/cmp.state).callTRFunc
+    note: reflect call in (*github.com/google/go-cmp/cmp.state).callTTBFunc
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in (reflect.Value).Seq$1
+    note: reflect call in (reflect.Value).Seq2$1
+    note: reflect call in github.com/google/go-cmp/cmp.detectRaces
+    note: reflect call in github.com/grpc-ecosystem/grpc-gateway/v2/runtime.decodeNonProtoField
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+    note: reflect call in text/template.safeCall
+control (*flag.durationValue).String: reaches 5 functions, 1 of them may load a variable
+    loads through a *flag.durationValue at -; holds a *flag.durationValue (parameter d); 
+        (*flag.durationValue).String
+control (*go.etcd.io/etcd/server/v3/etcdmain.config).parse: reaches 17969 functions, 63 of them may load a variable
+    holds a *flag.FlagSet (parameter f); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Arg
+    holds a *flag.FlagSet (parameter f); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Args
+    holds a *flag.FlagSet (parameter f); holds a *map[string]*flag.Flag ($GOROOT/src/flag/flag.go:484:11); holds a map[string]*flag.Flag ($GOROOT/src/flag/flag.go:484:11); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.UniqueURLsFromFlag
+        > (*flag.FlagSet).Lookup
+    holds a *flag.FlagSet (parameter f); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).failf
+        > (*flag.FlagSet).sprintf
+        > (*flag.FlagSet).Output
+    holds a *flag.FlagSet (parameter f); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+    holds a *flag.FlagSet (parameter f); holds a **flag.FlagSet ($GOROOT/src/flag/flag.go:607:7); holds a *flag.FlagSet ($GOROOT/src/flag/flag.go:609:2); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+    holds a *flag.Flag (parameter flag); holds a **flag.FlagSet (free variable f); holds a *flag.FlagSet ($GOROOT/src/flag/flag.go:640:14); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).PrintDefaults$1
+    holds a *flag.FlagSet (parameter f); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv$2
+        > go.etcd.io/etcd/pkg/v3/flags.setFlagFromEnv
+        > (*flag.FlagSet).Set
+    holds a *flag.FlagSet (parameter f); holds a *map[string]*flag.Flag ($GOROOT/src/flag/flag.go:471:35); holds a map[string]*flag.Flag ($GOROOT/src/flag/flag.go:471:35); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+    holds a *flag.FlagSet (parameter f); holds a *map[string]*flag.Flag ($GOROOT/src/flag/flag.go:457:35); holds a map[string]*flag.Flag ($GOROOT/src/flag/flag.go:457:35); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv
+        > (*flag.FlagSet).VisitAll
+    holds a *flag.FlagSet (parameter f); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+    holds a *flag.FlagSet (free variable recv); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage$bound
+    holds a *flag.FlagSet (parameter f); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).failf
+    holds a *flag.FlagSet (parameter f); holds a *map[string]*flag.Flag ($GOROOT/src/flag/flag.go:1109:16); holds a map[string]*flag.Flag ($GOROOT/src/flag/flag.go:1109:16); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+    holds a *flag.FlagSet (parameter f); holds a *map[string]*flag.Flag ($GOROOT/src/flag/flag.go:498:16); holds a map[string]*flag.Flag ($GOROOT/src/flag/flag.go:498:16); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv$2
+        > go.etcd.io/etcd/pkg/v3/flags.setFlagFromEnv
+        > (*flag.FlagSet).Set
+        > (*flag.FlagSet).set
+    holds a *flag.FlagSet (parameter f); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).failf
+        > (*flag.FlagSet).sprintf
+    holds a *flag.FlagSet (parameter f); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+    stores through a *flag.durationValue at $GOROOT/src/flag/flag.go:290:2; holds a *flag.durationValue (parameter d); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.durationValue).Set
+    holds a *github.com/spf13/pflag.FlagSet (parameter f); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv$2
+        > go.etcd.io/etcd/pkg/v3/flags.setFlagFromEnv
+        > (*github.com/spf13/pflag.FlagSet).Set
+        > (*github.com/spf13/pflag.FlagSet).normalizeFlagName
+        > (*github.com/spf13/pflag.FlagSet).GetNormalizeFunc
+    holds a *github.com/spf13/pflag.FlagSet (parameter f); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv$2
+        > go.etcd.io/etcd/pkg/v3/flags.setFlagFromEnv
+        > (*github.com/spf13/pflag.FlagSet).Set
+        > (*github.com/spf13/pflag.FlagSet).normalizeFlagName
+        > (*github.com/spf13/pflag.FlagSet).GetNormalizeFunc$1
+    holds a *github.com/spf13/pflag.FlagSet (parameter f); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv$2
+        > go.etcd.io/etcd/pkg/v3/flags.setFlagFromEnv
+        > (*github.com/spf13/pflag.FlagSet).Set
+        > (*github.com/spf13/pflag.FlagSet).Output
+    holds a *github.com/spf13/pflag.FlagSet (parameter f); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv$2
+        > go.etcd.io/etcd/pkg/v3/flags.setFlagFromEnv
+        > (*github.com/spf13/pflag.FlagSet).Set
+    holds a *github.com/spf13/pflag.FlagSet (parameter f); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv$2
+        > go.etcd.io/etcd/pkg/v3/flags.setFlagFromEnv
+        > (*github.com/spf13/pflag.FlagSet).Set
+        > (*github.com/spf13/pflag.FlagSet).normalizeFlagName
+    holds a *github.com/spf13/pflag.flagValueWrapper (parameter v); holds a *flag.Value (github.com/spf13/pflag@v1.0.10/golangflag.go:63:11); holds a flag.Value (github.com/spf13/pflag@v1.0.10/golangflag.go:63:11); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*github.com/spf13/pflag.flagValueWrapper).Set
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdmain/config.go:180:14; stores go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdmain/config.go:181:12; loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnWriteTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdmain/config.go:184:14; stores go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnWriteTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdmain/config.go:185:12; holds a *go.etcd.io/etcd/server/v3/etcdmain.config (parameter cfg); holds a **go.etcd.io/etcd/server/v3/etcdmain.config (github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdmain/config.go:157:7); holds a *go.etcd.io/etcd/server/v3/etcdmain.config (github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdmain/config.go:175:42); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+    holds a *flag.Flag (parameter f); holds a **go.etcd.io/etcd/server/v3/etcdmain.config (free variable cfg); holds a *go.etcd.io/etcd/server/v3/etcdmain.config (github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdmain/config.go:225:3); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine$1
+    holds a *go.etcd.io/etcd/server/v3/etcdmain.config (parameter cfg); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromFile
+    holds a *go.etcd.io/etcd/server/v3/etcdmain.config (parameter cfg); holds a *go.etcd.io/etcd/server/v3/etcdmain.configFlags (github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdmain/config.go:110:14); holds a **flag.FlagSet (github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdmain/config.go:110:17); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+    holds a *go.etcd.io/etcd/server/v3/etcdmain.config (parameter cfg); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).parseWarningUnaryRequestDuration
+    holds a *go.etcd.io/etcd/server/v3/etcdmain.config (parameter cfg); holds a *go.etcd.io/etcd/server/v3/etcdmain.configFlags (github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdmain/config.go:242:9); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).validate
+    holds a *flag.FlagSet ($GOROOT/src/flag/flag.go:680:2); holds a **flag.FlagSet (package variable flag.CommandLine); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > flag.commandLineUsage
+        > flag.init$1
+        > flag.PrintDefaults
+    holds a *flag.Flag (parameter flag); holds a *flag.Value ($GOROOT/src/flag/flag.go:585:20); holds a flag.Value ($GOROOT/src/flag/flag.go:585:20); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).PrintDefaults$1
+        > flag.UnquoteUsage
+    holds a *flag.FlagSet ($GOROOT/src/flag/flag.go:707:14); holds a **flag.FlagSet (package variable flag.CommandLine); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > flag.commandLineUsage
+        > flag.init$1
+    holds a *flag.Flag (parameter flag); holds a **flag.Flag ($GOROOT/src/flag/flag.go:538:18); holds a *flag.Flag ($GOROOT/src/flag/flag.go:542:24); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).PrintDefaults$1
+        > flag.isZeroValue
+    holds a **flag.Flag (free variable flag); holds a *flag.Flag ($GOROOT/src/flag/flag.go:557:84); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).PrintDefaults$1
+        > flag.isZeroValue
+        > flag.isZeroValue$1
+    holds a map[string]*flag.Flag (parameter flags); holds a []*flag.Flag ($GOROOT/src/flag/flag.go:417:16); holds a (ok bool, k invalid type, v *flag.Flag) (-); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+        > flag.sortFlags
+    holds a *flag.Flag (parameter a); holds a *flag.Flag (parameter b); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+        > flag.sortFlags
+        > flag.sortFlags$1
+    holds a *flag.FlagSet (parameter fs); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.IsSet
+    holds a *flag.Flag (parameter f); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.IsSet
+        > go.etcd.io/etcd/pkg/v3/flags.IsSet$1
+    holds a *flag.FlagSet (parameter fs); holds a **flag.FlagSet (github.com/upamanyus/etcd/pkg/v3@v3.0.0-20261227221232-49160b19be84/flags/flag.go:34:53); holds a *flag.FlagSet (github.com/upamanyus/etcd/pkg/v3@v3.0.0-20261227221232-49160b19be84/flags/flag.go:37:2); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv
+    holds a *flag.Flag (parameter f); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv$1
+    holds a *flag.Flag (parameter f); holds a **flag.FlagSet (free variable fs); holds a *flag.FlagSet (github.com/upamanyus/etcd/pkg/v3@v3.0.0-20261227221232-49160b19be84/flags/flag.go:42:33); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv$2
+    holds a *flag.FlagSet (parameter fs); holds a *flag.Flag (github.com/upamanyus/etcd/pkg/v3@v3.0.0-20261227221232-49160b19be84/flags/strings.go:52:19); holds a *flag.Value (github.com/upamanyus/etcd/pkg/v3@v3.0.0-20261227221232-49160b19be84/flags/strings.go:52:30); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.StringsFromFlag
+    holds a *flag.FlagSet (parameter fs); holds a *flag.Flag (github.com/upamanyus/etcd/pkg/v3@v3.0.0-20261227221232-49160b19be84/flags/uint32.go:43:19); holds a *flag.Value (github.com/upamanyus/etcd/pkg/v3@v3.0.0-20261227221232-49160b19be84/flags/uint32.go:43:26); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.Uint32FromFlag
+    holds a *flag.FlagSet (parameter fs); holds a *flag.Flag (github.com/upamanyus/etcd/pkg/v3@v3.0.0-20261227221232-49160b19be84/flags/unique_strings.go:72:20); holds a *flag.Value (github.com/upamanyus/etcd/pkg/v3@v3.0.0-20261227221232-49160b19be84/flags/unique_strings.go:72:31); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.UniqueStringsFromFlag
+    holds a *flag.FlagSet (parameter fs); holds a *flag.Flag (github.com/upamanyus/etcd/pkg/v3@v3.0.0-20261227221232-49160b19be84/flags/unique_strings.go:77:20); holds a *flag.Value (github.com/upamanyus/etcd/pkg/v3@v3.0.0-20261227221232-49160b19be84/flags/unique_strings.go:77:31); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.UniqueStringsMapFromFlag
+    holds a *flag.FlagSet (parameter fs); holds a *flag.Flag (github.com/upamanyus/etcd/pkg/v3@v3.0.0-20261227221232-49160b19be84/flags/unique_urls.go:91:20); holds a *flag.Value (github.com/upamanyus/etcd/pkg/v3@v3.0.0-20261227221232-49160b19be84/flags/unique_urls.go:91:35); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.UniqueURLsFromFlag
+    holds a *flag.FlagSet (parameter fs); holds a *flag.Flag (github.com/upamanyus/etcd/pkg/v3@v3.0.0-20261227221232-49160b19be84/flags/unique_urls.go:96:20); holds a *flag.Value (github.com/upamanyus/etcd/pkg/v3@v3.0.0-20261227221232-49160b19be84/flags/unique_urls.go:96:35); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.UniqueURLsMapFromFlag
+    holds a go.etcd.io/etcd/pkg/v3/flags.flagSetter (parameter fs); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv
+        > go.etcd.io/etcd/pkg/v3/flags.SetFlagsFromEnv$2
+        > go.etcd.io/etcd/pkg/v3/flags.setFlagFromEnv
+    holds a []*flag.Flag (parameter x); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:251:35); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:251:35); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.breakPatternsCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.choosePivotCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:50:36); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:50:36); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.heapSortCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:13:29); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:13:29); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.insertionSortCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.choosePivotCmpFunc[*flag.Flag]
+        > slices.medianAdjacentCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.choosePivotCmpFunc[*flag.Flag]
+        > slices.medianCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:299:13); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:299:13); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.choosePivotCmpFunc[*flag.Flag]
+        > slices.medianCmpFunc[*flag.Flag]
+        > slices.order2CmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:202:26); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:202:26); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.partialInsertionSortCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:136:29); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:136:29); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.partitionCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:174:29); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:174:29); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.partitionEqualCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:108:25); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:108:25); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:323:26); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:323:26); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.reverseRangeCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:30:16); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:30:16); 
+        (*go.etcd.io/etcd/server/v3/etcdmain.config).parse
+        > (*go.etcd.io/etcd/server/v3/etcdmain.config).configFromCmdLine
+        > (*flag.FlagSet).Visit
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.heapSortCmpFunc[*flag.Flag]
+        > slices.siftDownCmpFunc[*flag.Flag]
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+control (*flag.durationValue).Set: reaches 5 functions, 1 of them may load a variable
+    stores through a *flag.durationValue at $GOROOT/src/flag/flag.go:290:2; holds a *flag.durationValue (parameter d); 
+        (*flag.durationValue).Set
+control go.etcd.io/etcd/server/v3/etcdmain.newConfig: reaches 17625 functions, 41 of them may load a variable
+    holds a *flag.FlagSet (parameter f); holds a flag.Value (-); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > (*flag.FlagSet).BoolVar
+    holds a *flag.FlagSet (parameter f); holds a *flag.durationValue ($GOROOT/src/flag/flag.go:932:24); holds a flag.Value (-); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > (*go.etcd.io/etcd/server/v3/embed.Config).AddFlags
+        > (*flag.FlagSet).DurationVar
+    holds a *flag.FlagSet (parameter f); holds a flag.Value (-); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > (*go.etcd.io/etcd/server/v3/embed.Config).AddFlags
+        > (*flag.FlagSet).Int64Var
+    holds a *flag.FlagSet (parameter f); holds a flag.Value (-); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > (*go.etcd.io/etcd/server/v3/embed.Config).AddFlags
+        > (*flag.FlagSet).IntVar
+    holds a *flag.FlagSet (parameter f); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > (*flag.FlagSet).Var
+        > (*flag.FlagSet).sprintf
+        > (*flag.FlagSet).Output
+    holds a *flag.FlagSet (parameter f); holds a **flag.FlagSet ($GOROOT/src/flag/flag.go:607:7); holds a *flag.FlagSet ($GOROOT/src/flag/flag.go:609:2); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+    holds a *flag.Flag (parameter flag); holds a **flag.FlagSet (free variable f); holds a *flag.FlagSet ($GOROOT/src/flag/flag.go:640:14); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).PrintDefaults$1
+    holds a *flag.FlagSet (parameter f); holds a flag.Value (-); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > (*flag.FlagSet).StringVar
+    holds a *flag.FlagSet (parameter f); holds a flag.Value (-); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > (*go.etcd.io/etcd/server/v3/embed.Config).AddFlags
+        > (*flag.FlagSet).Uint64Var
+    holds a *flag.FlagSet (parameter f); holds a flag.Value (-); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > (*go.etcd.io/etcd/server/v3/embed.Config).AddFlags
+        > (*flag.FlagSet).UintVar
+    holds a *flag.FlagSet (parameter f); holds a flag.Value (parameter value); holds a *flag.Flag ($GOROOT/src/flag/flag.go:1019:15); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > (*flag.FlagSet).Var
+    holds a *flag.FlagSet (parameter f); holds a *map[string]*flag.Flag ($GOROOT/src/flag/flag.go:457:35); holds a map[string]*flag.Flag ($GOROOT/src/flag/flag.go:457:35); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+    holds a *flag.FlagSet (parameter f); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+    holds a *flag.FlagSet (free variable recv); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+    holds a *flag.FlagSet (parameter f); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > (*flag.FlagSet).Var
+        > (*flag.FlagSet).sprintf
+    loads through a *flag.durationValue at -; holds a *flag.durationValue (parameter d); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > (*flag.FlagSet).Var
+        > (*flag.durationValue).String
+    holds a *github.com/spf13/pflag.flagValueWrapper (parameter v); holds a *flag.Value (github.com/spf13/pflag@v1.0.10/golangflag.go:59:11); holds a flag.Value (github.com/spf13/pflag@v1.0.10/golangflag.go:59:11); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > (*flag.FlagSet).Var
+        > (*github.com/spf13/pflag.flagValueWrapper).String
+    holds a *flag.FlagSet (parameter fs); holds a flag.Value (-); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > (*go.etcd.io/etcd/server/v3/embed.Config).AddFlags
+        > (*go.etcd.io/etcd/pkg/v3/featuregate.featureGate).AddFlag
+    stores go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout (in flag.newDurationValue) at $GOROOT/src/flag/flag.go:281:2; holds a *flag.FlagSet (parameter fs); holds a flag.Value (-); holds a flag.Value (-); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > (*go.etcd.io/etcd/server/v3/embed.Config).AddFlags
+    holds a *flag.FlagSet ($GOROOT/src/flag/flag.go:1224:15); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+    holds a *flag.Flag (parameter flag); holds a *flag.Value ($GOROOT/src/flag/flag.go:585:20); holds a flag.Value ($GOROOT/src/flag/flag.go:585:20); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).PrintDefaults$1
+        > flag.UnquoteUsage
+    holds a *flag.Flag (parameter flag); holds a **flag.Flag ($GOROOT/src/flag/flag.go:538:18); holds a *flag.Flag ($GOROOT/src/flag/flag.go:542:24); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).PrintDefaults$1
+        > flag.isZeroValue
+    holds a **flag.Flag (free variable flag); holds a *flag.Flag ($GOROOT/src/flag/flag.go:557:84); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).PrintDefaults$1
+        > flag.isZeroValue
+        > flag.isZeroValue$1
+    holds a *flag.durationValue ($GOROOT/src/flag/flag.go:282:25); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > (*go.etcd.io/etcd/server/v3/embed.Config).AddFlags
+        > (*flag.FlagSet).DurationVar
+        > flag.newDurationValue
+    holds a map[string]*flag.Flag (parameter flags); holds a []*flag.Flag ($GOROOT/src/flag/flag.go:417:16); holds a (ok bool, k invalid type, v *flag.Flag) (-); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+    holds a *flag.Flag (parameter a); holds a *flag.Flag (parameter b); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > flag.sortFlags$1
+    holds a *go.etcd.io/etcd/server/v3/etcdmain.config (github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdmain/config.go:77:16); holds a *go.etcd.io/etcd/server/v3/etcdmain.configFlags (github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdmain/config.go:81:22); holds a **flag.FlagSet (github.com/upamanyus/etcd/server/v3@v3.0.0-20261227221232-49160b19be84/etcdmain/config.go:82:10); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+    holds a []*flag.Flag (parameter x); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:251:35); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:251:35); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.breakPatternsCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.choosePivotCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:50:36); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:50:36); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.heapSortCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:13:29); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:13:29); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.insertionSortCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.choosePivotCmpFunc[*flag.Flag]
+        > slices.medianAdjacentCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.choosePivotCmpFunc[*flag.Flag]
+        > slices.medianCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:299:13); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:299:13); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.choosePivotCmpFunc[*flag.Flag]
+        > slices.medianCmpFunc[*flag.Flag]
+        > slices.order2CmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:202:26); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:202:26); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.partialInsertionSortCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:136:29); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:136:29); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.partitionCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:174:29); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:174:29); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.partitionEqualCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:108:25); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:108:25); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:323:26); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:323:26); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.reverseRangeCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:30:16); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:30:16); 
+        go.etcd.io/etcd/server/v3/etcdmain.newConfig
+        > flag.NewFlagSet
+        > (*flag.FlagSet).defaultUsage$bound
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.heapSortCmpFunc[*flag.Flag]
+        > slices.siftDownCmpFunc[*flag.Flag]
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+control (*flag.FlagSet).Parse: reaches 17676 functions, 34 of them may load a variable
+    holds a *flag.FlagSet (parameter f); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).failf
+        > (*flag.FlagSet).sprintf
+        > (*flag.FlagSet).Output
+    holds a *flag.FlagSet (parameter f); 
+        (*flag.FlagSet).Parse
+    holds a *flag.FlagSet (parameter f); holds a **flag.FlagSet ($GOROOT/src/flag/flag.go:607:7); holds a *flag.FlagSet ($GOROOT/src/flag/flag.go:609:2); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+    holds a *flag.Flag (parameter flag); holds a **flag.FlagSet (free variable f); holds a *flag.FlagSet ($GOROOT/src/flag/flag.go:640:14); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).PrintDefaults$1
+    holds a *flag.FlagSet (parameter f); holds a *map[string]*flag.Flag ($GOROOT/src/flag/flag.go:457:35); holds a map[string]*flag.Flag ($GOROOT/src/flag/flag.go:457:35); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+    holds a *flag.FlagSet (parameter f); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+    holds a *flag.FlagSet (free variable recv); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage$bound
+    holds a *flag.FlagSet (parameter f); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).failf
+    holds a *flag.FlagSet (parameter f); holds a *map[string]*flag.Flag ($GOROOT/src/flag/flag.go:1109:16); holds a map[string]*flag.Flag ($GOROOT/src/flag/flag.go:1109:16); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+    holds a *flag.FlagSet (parameter f); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).failf
+        > (*flag.FlagSet).sprintf
+    holds a *flag.FlagSet (parameter f); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+    stores through a *flag.durationValue at $GOROOT/src/flag/flag.go:290:2; holds a *flag.durationValue (parameter d); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.durationValue).Set
+    holds a *github.com/spf13/pflag.flagValueWrapper (parameter v); holds a *flag.Value (github.com/spf13/pflag@v1.0.10/golangflag.go:63:11); holds a flag.Value (github.com/spf13/pflag@v1.0.10/golangflag.go:63:11); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*github.com/spf13/pflag.flagValueWrapper).Set
+    holds a *flag.FlagSet ($GOROOT/src/flag/flag.go:680:2); holds a **flag.FlagSet (package variable flag.CommandLine); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > flag.commandLineUsage
+        > flag.init$1
+        > flag.PrintDefaults
+    holds a *flag.Flag (parameter flag); holds a *flag.Value ($GOROOT/src/flag/flag.go:585:20); holds a flag.Value ($GOROOT/src/flag/flag.go:585:20); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).PrintDefaults$1
+        > flag.UnquoteUsage
+    holds a *flag.FlagSet ($GOROOT/src/flag/flag.go:707:14); holds a **flag.FlagSet (package variable flag.CommandLine); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > flag.commandLineUsage
+        > flag.init$1
+    holds a *flag.Flag (parameter flag); holds a **flag.Flag ($GOROOT/src/flag/flag.go:538:18); holds a *flag.Flag ($GOROOT/src/flag/flag.go:542:24); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).PrintDefaults$1
+        > flag.isZeroValue
+    holds a **flag.Flag (free variable flag); holds a *flag.Flag ($GOROOT/src/flag/flag.go:557:84); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).PrintDefaults$1
+        > flag.isZeroValue
+        > flag.isZeroValue$1
+    holds a map[string]*flag.Flag (parameter flags); holds a []*flag.Flag ($GOROOT/src/flag/flag.go:417:16); holds a (ok bool, k invalid type, v *flag.Flag) (-); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+    holds a *flag.Flag (parameter a); holds a *flag.Flag (parameter b); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > flag.sortFlags$1
+    holds a []*flag.Flag (parameter x); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:251:35); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:251:35); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.breakPatternsCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.choosePivotCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:50:36); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:50:36); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.heapSortCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:13:29); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:13:29); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.insertionSortCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.choosePivotCmpFunc[*flag.Flag]
+        > slices.medianAdjacentCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.choosePivotCmpFunc[*flag.Flag]
+        > slices.medianCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:299:13); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:299:13); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.choosePivotCmpFunc[*flag.Flag]
+        > slices.medianCmpFunc[*flag.Flag]
+        > slices.order2CmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:202:26); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:202:26); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.partialInsertionSortCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:136:29); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:136:29); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.partitionCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:174:29); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:174:29); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.partitionEqualCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:108:25); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:108:25); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:323:26); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:323:26); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.reverseRangeCmpFunc[*flag.Flag]
+    holds a []*flag.Flag (parameter data); holds a **flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:30:16); holds a *flag.Flag ($GOROOT/src/slices/zsortanyfunc.go:30:16); 
+        (*flag.FlagSet).Parse
+        > (*flag.FlagSet).parseOne
+        > (*flag.FlagSet).usage
+        > (*flag.FlagSet).defaultUsage
+        > (*flag.FlagSet).PrintDefaults
+        > (*flag.FlagSet).VisitAll
+        > flag.sortFlags
+        > slices.SortFunc[[]*flag.Flag, *flag.Flag]
+        > slices.pdqsortCmpFunc[*flag.Flag]
+        > slices.heapSortCmpFunc[*flag.Flag]
+        > slices.siftDownCmpFunc[*flag.Flag]
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+OK: no root reaches a load; every control does
+== program k8s: skipped, it does not import go.etcd.io/etcd/server/v3/etcdmain

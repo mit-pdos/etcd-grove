@@ -1206,6 +1206,7 @@ noncomputable def Client.SendWrite.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Client.ty)))) (Var "c"))
   (Let "value" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "value"))
   (Let "key" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "key"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Client.ty go!"seqnum"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"seqnum"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))))
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"ClientId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))))
@@ -1230,7 +1231,7 @@ noncomputable def Client.SendWrite.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.defs.Propose.ty))) (Pair (Var "p") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef Client.ty go!"seqnum"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"seqnum"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))) (Val #(W32 1))))))))))))
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "$l0")) (Val #(W32 1)))))))))))))
   (App (Val (GoInstruction (GoLoad go.int32))) (Var "$res0")))))))
 
 /-- go: client.go:216:18 -/
@@ -1241,6 +1242,7 @@ noncomputable def Client.SendRead.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Client.ty)))) (Var "c"))
   (Let "key" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "key"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Client.ty go!"seqnum"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"seqnum"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))))
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"ClientId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))))
@@ -1265,7 +1267,7 @@ noncomputable def Client.SendRead.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.defs.Propose.ty))) (Pair (Var "p") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef Client.ty go!"seqnum"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"seqnum"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))) (Val #(W32 1)))))))))))
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "$l0")) (Val #(W32 1))))))))))))
   (App (Val (GoInstruction (GoLoad go.int32))) (Var "$res0"))))))
 
 /-- go: client.go:233:18 -/
@@ -1278,6 +1280,7 @@ noncomputable def Client.SendScan.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Client.ty)))) (Var "c"))
   (Let "count" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "count"))
   (Let "key" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "key"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Client.ty go!"seqnum"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"seqnum"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))))
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"ClientId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))))
@@ -1307,7 +1310,7 @@ noncomputable def Client.SendScan.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.defs.Propose.ty))) (Pair (Var "p") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef Client.ty go!"seqnum"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"seqnum"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))) (Val #(W32 1))))))))))))
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "$l0")) (Val #(W32 1)))))))))))))
   (App (Val (GoInstruction (GoLoad go.int32))) (Var "$res0")))))))
 
 /-- go: client.go:252:18 -/

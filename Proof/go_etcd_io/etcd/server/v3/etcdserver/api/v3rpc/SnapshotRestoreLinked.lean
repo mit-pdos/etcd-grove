@@ -8,7 +8,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.TrkModel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.EtcdBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RestModel
-public import Proof.os.File__Truncate
+public import Proof.os.SeekTruncateNELinked
 public import Proof.io.CopyDefs
 
 @[expose] public section
@@ -147,14 +147,14 @@ theorem RestoreInput.fileHoldsM (s : RestoreInput D T digest file) (i : Ino)
 
 /-- The checksum branch of copyAndVerifyDB, given an exact copy of the stream
 in an unmapped destination file and the signed end offset. -/
-theorem RestoreInput.wp_truncate [os.Assumptions] (s : RestoreInput D T digest file)
+theorem RestoreInput.wp_truncate [os.Assumptions] [go.BasicIntoValInj] (s : RestoreInput D T digest file)
     (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (off : w64) (dq : DFrac) (d : OsFd)
-    (hfd : 0 ≤ fd.toInt) (hwr : d.writable = true) (hoff : sint.Z off = file.length) :
+    (hfd : 0 ≤ fd.toInt) (hwr : d.writable = true) (hoff : sint.Z off = file.length) (hne : FsNoErr) :
     {{ osInv (GF := GF) ∗ os.ownFile f fd name dqf ∗ osFd fd dq d ∗ copiedImage d.ino file }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Truncate")) (Val #(off - W64 32)))
     {{ (err : GoInterface), RET #err; os.ownFile f fd name dqf ∗ osFd fd dq d ∗
-      fmtErrorOkOrNil err ∗ (⌜err ≠ interface.nil⌝ ∨ (⌜err = interface.nil⌝ ∗
-        copiedImage d.ino (file.take (file.length - 32)))) }} := by
+      fmtErrorOkOrNil err ∗ ⌜err = interface.nil⌝ ∗
+        copiedImage d.ino (file.take (file.length - 32)) }} := by
   have h32 : 32 ≤ file.length := by have := s.hasChecksum; omega
   have hnonneg : 0 ≤ (off - W64 32).toInt := by word
   have hnat : (off - W64 32).toNat = file.length - 32 := by word
@@ -171,26 +171,28 @@ theorem RestoreInput.wp_truncate [os.Assumptions] (s : RestoreInput D T digest f
   icases (io.osBytes_append d.ino 0 (DFrac.own 1) (xs.take n) (xs.drop n)).1 $$ [Hb]
       with ⟨Hleft, Htail⟩
   · rw [List.take_append_drop]; iexact Hb
-  wp_apply os.File.Truncate.wp_proof f fd name dqf (off - W64 32) dq d m (xs.drop n)
-    hfd hwr hnonneg htail $$ [Hf Hfd Hm Htail] as %err ⟨Hf, Hfd, Hr, Herr⟩
+  iapply Fs.wp_osMeta_size _ _ rfl d.ino _ m $$ Hm
+  iintro %hmax Hm
+  wp_apply os.File.Truncate.wp_proofNE f fd name dqf (off - W64 32) dq d m (xs.drop n)
+    hfd hwr hnonneg htail hne.on (by omega) $$ [Hf Hfd Hm Htail] as %err ⟨Hf, Hfd, %herr, Hd⟩
   · rw [show min m.size (off - W64 32).toNat = 0 + (xs.take n).length by
       rw [hleft, Nat.zero_add, hnat, hs, Nat.min_eq_right hle]]
     iframe Hinv Hf Hfd Hm Htail
     iapply EtcdGrove.mcellsAny_empty (GF := GF) _ hm
+  subst err
   iapply HΦ
+  ihave #Herr := (EtcdGrove.fmtErrorOkOrNil_nil (GF := GF))
   iframe Hf Hfd Herr
-  icases Hr with (⟨%herr, Hd⟩ | ⟨%herr, -⟩)
-  · iright
-    iframe %herr
-    iunfold os.ftDone at Hd
-    icases Hd with ⟨%zs, -, Hm, -, -⟩
-    iexists rsPost true m (off - W64 32).toNat (off - W64 32).toNat, xs.take n
-    iframe Hm Hleft
-    ipureintro
-    refine ⟨?_, ?_, by rw [List.map_take, he]⟩
-    · simp [rsPost, OsMeta.announce, OsMeta.touch]; split <;> (try split) <;> exact hm
-    · rw [hleft]; exact hnat
-  · ileft; ipureintro; exact herr
+  isplitr
+  · ipureintro; rfl
+  iunfold os.ftDone at Hd
+  icases Hd with ⟨%zs, -, Hm, -, -⟩
+  iexists rsPost true m (off - W64 32).toNat (off - W64 32).toNat, xs.take n
+  iframe Hm Hleft
+  ipureintro
+  refine ⟨?_, ?_, by rw [List.map_take, he]⟩
+  · simp [rsPost, OsMeta.announce, OsMeta.touch]; split <;> (try split) <;> exact hm
+  · rw [hleft]; exact hnat
 
 end copied
 end Perennial.EtcdGrove.backend.SnapshotPipe

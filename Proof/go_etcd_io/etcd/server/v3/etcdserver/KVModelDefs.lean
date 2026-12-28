@@ -56,8 +56,8 @@ open go_etcd_io.etcd.server.v3.etcdserver
 
 /-! ## Plain requests and entries -/
 
-/-- **The requests the generic proofs cover** (the KV model below, `KVModel.lean`; the dead
-NOSPACE branch, `NoSpaceDead.lean`; the shapes, `WorkloadDefs.lean`): until the workload
+/-- **The requests the generic proofs cover** (the KV model below, `KVModel.lean`; the
+shapes, `WorkloadDefs.lean`): until the workload
 parameter (D19q, 2026-10-18) this was `plainReq` itself. 2026-10-15 (unit T2): a put with any
 flags but a lease, any delete, a plain transaction (`txn.txnPlain`: its gets at revision `0`, its
 puts with no lease and no `IgnoreLease`). D19k (2026-10-18): only the kinds the verified proposers
@@ -216,13 +216,13 @@ theorem primaryPropOk_nonCmp (rq : apply.IRRModel) (h : primaryPropOk rq) :
     apply.dispatchKind rq ≠ .compaction := by
   rw [h.1]; decide
 
-/-- **An alarm read admitted** (#98 Alarm GET, 2026-12-19; ledger of that date): a request the apply thread admits as
-an alarm `GET` (`apply.alarmGetKindOk`: `EtcdServer.Alarm`'s, any alarm type), at every lease mode. It is no write
-(`alarmGetPropOk_nonwrite`) and no claim: the entry changes no KV state, lease table or auth state, and
-`uberApplier.Alarm` keeps the chain. -/
-def alarmGetPropOk (rq : apply.IRRModel) : Prop := apply.alarmGetKindOk rq
+/-- **An alarm request the server admits** (#89 piece E, 2026-12-24; until then an alarm read only, `#98 Alarm GET`): a
+request the apply thread admits as an alarm request (`apply.alarmKindOk`: a `GET`, an `ACTIVATE` of `NOSPACE`, a
+`DEACTIVATE`), at every lease mode. It is no write (`alarmPropOk_nonwrite`) and no claim: the entry changes no KV
+state, lease table or auth state, only the log's alarm set (`kvAlarms`) and with it the chain (`kvChainAt`). -/
+def alarmPropOk (rq : apply.IRRModel) : Prop := apply.alarmKindOk rq
 
-theorem alarmGetPropOk_nonCmp (rq : apply.IRRModel) (h : alarmGetPropOk rq) :
+theorem alarmPropOk_nonCmp (rq : apply.IRRModel) (h : alarmPropOk rq) :
     apply.dispatchKind rq ≠ .compaction := by
   rw [h.1]; decide
 
@@ -314,11 +314,11 @@ meant (`plainEntryM_lg_false`) but for a lease-primary claim (`primaryPropOk`, a
 S5 stage B, ledger 2026-12-07). (#90 step 2, ledger 2026-12-08, "real auth-off leased transactions") Its
 first disjunct a request of the auth-on log at the mode (`plainReqL lm`, in place of `plainReq`): at the
 revocable mode a put with any lease or a leased transaction too. (#98 Alarm GET, ledger 2026-12-19) Or an alarm
-read (`alarmGetPropOk`, at every mode). -/
+request (`alarmPropOk`, at every mode). -/
 def plainEntryM (lm : lease.Mode) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
     plainReqL lm rq ∨ compactPropOk rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq ∨ primaryPropOk rq ∨
-      alarmGetPropOk rq
+      alarmPropOk rq
 
 /-- **A plain log in the lease mode**: every entry plain in the mode. -/
 def plainLogM (lm : lease.Mode) (A : List EntryModel) : Prop := ∀ m ∈ A, plainEntryM lm m
@@ -326,7 +326,7 @@ def plainLogM (lm : lease.Mode) (A : List EntryModel) : Prop := ∀ m ∈ A, pla
 /-- **In a cluster that grants none, the old reading** (no grant disjunct). -/
 theorem plainEntryM_lg_false (m : EntryModel) (h : plainEntryM .none m) :
     m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-      plainReq rq ∨ compactPropOk rq ∨ primaryPropOk rq ∨ alarmGetPropOk rq := by
+      plainReq rq ∨ compactPropOk rq ∨ primaryPropOk rq ∨ alarmPropOk rq := by
   intro ht hd rq hrq
   rcases h ht hd rq hrq with h | h | h | h | h | h
   · exact Or.inl ((plainReqL_none rq).1 h)
@@ -542,14 +542,16 @@ theorem backendTable_plain (rq : apply.IRRModel) (lt : LeaseTable) (hp : plainCo
   · rfl
 
 /-- **The chain's effect on the log**, deterministically: the corrupt and capped layers reject
-what they always reject; the auth layer lets everything through (auth disabled); the quota layer
+what they always reject (the capped layer a transaction with a put too, `apply.cappedRefuses`: its `Cost`
+is positive, for a request that fits, `apply.rqTxnFits`, which `rqOk .txn` asks); the auth layer lets everything through (auth disabled); the quota layer
 changes no log. -/
 def chainLog : apply.Chain → apply.IRRModel → LeaseTable → mvcc.Log → mvcc.Log
   | .backend, rq, lt, log => backendLog lt rq log
   | .corrupt c, rq, lt, log =>
       if apply.corruptRejects (apply.dispatchKind rq) then log else chainLog c rq lt log
   | .capped c, rq, lt, log =>
-      if apply.cappedRejects (apply.dispatchKind rq) then log else chainLog c rq lt log
+      -- (#89 step 3, G2) a transaction with a put too (`cappedRejectsRq`; was `cappedRejects` of the kind only)
+      if apply.cappedRefuses rq then log else chainLog c rq lt log
   | .auth _ c, rq, lt, log => chainLog c rq lt log
   | .quota c, rq, lt, log => chainLog c rq lt log
 
@@ -559,7 +561,7 @@ def chainTable : apply.Chain → apply.IRRModel → LeaseTable → LeaseTable
   | .corrupt c, rq, lt =>
       if apply.corruptRejects (apply.dispatchKind rq) then lt else chainTable c rq lt
   | .capped c, rq, lt =>
-      if apply.cappedRejects (apply.dispatchKind rq) then lt else chainTable c rq lt
+      if apply.cappedRefuses rq then lt else chainTable c rq lt
   | .auth _ c, rq, lt => chainTable c rq lt
   | .quota c, rq, lt => chainTable c rq lt
 
@@ -967,16 +969,16 @@ theorem compactPropOk_nonwrite (rq : apply.IRRModel) (h : compactPropOk rq) :
   unfold writeKind
   simp
 
-/-- An alarm read is no write. -/
-theorem alarmGetPropOk_nonwrite (rq : apply.IRRModel) (h : alarmGetPropOk rq) :
+/-- A lease-primary claim is no write. -/
+theorem primaryPropOk_nonwrite (rq : apply.IRRModel) (h : primaryPropOk rq) :
     ¬ writeKind (apply.dispatchKind rq) := by
   rw [h.1]
   unfold writeKind
   intro h'
   rcases h' with h' | h' | h' | h' | h' <;> cases h'
 
-/-- A lease-primary claim is no write. -/
-theorem primaryPropOk_nonwrite (rq : apply.IRRModel) (h : primaryPropOk rq) :
+/-- An alarm request is no write. -/
+theorem alarmPropOk_nonwrite (rq : apply.IRRModel) (h : alarmPropOk rq) :
     ¬ writeKind (apply.dispatchKind rq) := by
   rw [h.1]
   unfold writeKind
@@ -1001,7 +1003,7 @@ theorem kvTable_plainM (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable)
           · exact chainTable_plain rq lt h.1 ch
           · exact chainTable_nonwrite rq lt (compactPropOk_nonwrite rq h) ch
           · exact chainTable_nonwrite rq lt (primaryPropOk_nonwrite rq h) ch
-          · exact chainTable_nonwrite rq lt (alarmGetPropOk_nonwrite rq h) ch
+          · exact chainTable_nonwrite rq lt (alarmPropOk_nonwrite rq h) ch
       · rfl
   · rfl
 
@@ -1281,6 +1283,39 @@ def kvReqStep (rq : apply.IRRModel) (σ : KVState) : KVState :=
   | some op => kvOpStep op σ
   | none => σ
 
+/-- **The results of the transaction `t` at the state `σ`** (2026-12-24): a read-only `t`'s gets each read the store
+at the revision it names (`readRev`: the current one if none), its verdict and so its branch the current store's; a
+writing `t`'s are the server's run's (`srvRunTxn`). Those of the run wherever no get names a revision
+(`txnRunRes_latest`). -/
+def txnRunRes (σ : KVState) (t : TxnModel) : List TxnOpResult :=
+  txn.runRes (fun rev => (σ.at (σ.readRev rev)).kvs) (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t
+
+theorem txnRunRes_latest (σ : KVState) (t : TxnModel)
+    (h : txn.txnReadonly t = true → txn.getsRevLe 0 (t.branch (txn.txnOk σ.kvs t))) :
+    txnRunRes σ t = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.2 :=
+  txn.runRes_latest _ _ _ t
+    (fun rev hr => by unfold KVState.readRev; rw [if_pos hr]; rfl) h
+
+/-- A log's state answers a transaction as the log does (its gets at revisions the log has). -/
+theorem txnRunRes_kvStateOf (l : mvcc.Log) (lt : LeaseTable) (t : TxnModel) (hl : l ≠ [])
+    (h : txn.txnReadonly t = true →
+      txn.getsRevLe ((l.length : Int) - 1) (t.branch (txn.txnOk (mvcc.stateAfter l) t))) :
+    txnRunRes (kvStateOf l lt) t = txn.logRes l t := by
+  have hpos := List.length_pos_iff.2 hl
+  unfold txnRunRes txn.logRes
+  rw [kvStateOf_kvs, kvStateOf_rev, show l.length - 1 + 1 = l.length by omega]
+  cases hro : txn.txnReadonly t with
+  | false => unfold txn.runRes; rw [hro]; rfl
+  | true =>
+  apply txn.runRes_congr
+  intro o ho
+  have hle := h hro o ho
+  unfold KVState.readRev txn.logRead
+  split
+  · exact kvStateOf_kvs l
+  · apply kvStateOf_at_kvs
+    unfold sint.nat; unfold sint.Z at hle; omega
+
 theorem kvStateOf_commitLog (l : mvcc.Log) {lt : LeaseTable} (cs : List mvcc.Change) (hl : l ≠ []) :
     kvStateOf (mvcc.commitLog l cs) lt = (kvStateOf l lt).commit cs := by
   have hpos := List.length_pos_iff.2 hl
@@ -1447,7 +1482,7 @@ theorem kvCrevEntry_pos (c₀ : w64) (ch : apply.Chain) (crev : Int) (m : EntryM
       · rename_i rq hrq
         rcases plainEntryM_lg_false m hm ht hd rq hrq with hp | ⟨⟨-, r, hr, h1⟩, -, -⟩ | hp | hp
         rotate_right
-        · rw [apply.dispatchCrev_nonCmp _ _ _ _ (alarmGetPropOk_nonCmp rq hp)]; exact hc
+        · rw [apply.dispatchCrev_nonCmp _ _ _ _ (alarmPropOk_nonCmp rq hp)]; exact hc
         rotate_right
         · rw [apply.dispatchCrev_nonCmp _ _ _ _ (primaryPropOk_nonCmp rq hp)]; exact hc
         · rw [apply.dispatchCrev_nonCmp _ _ _ _ (plainReq_nonCmp rq hp)]; exact hc

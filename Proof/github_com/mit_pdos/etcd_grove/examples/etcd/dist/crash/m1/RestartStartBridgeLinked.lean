@@ -234,7 +234,7 @@ theorem boot_storageRMP_preH
       dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey bk) ⊢ |={⊤}=>
     ∃ γp : WTNames,
       □ (∀ E : apply.AEnv GF, ⌜E.γbe = γbe⌝ -∗ srvWTPool E γp) ∗ srvWTAt γp.cnt (W64 0) ∗
-      dghostVar γp.reg (DFrac.own 1) (none : Option GName) ∗ srvWTStockInv γp.cnt bk ∗
+      srvWTReg γp ∗ srvWTStockInv γp.cnt bk ∗
       mvcc.preNewImageWit bk D ∗
       mvcc.api.mvccStorageForPre bk (Pk bk.γB) L c u D ∗
       backend.isBackendS bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) (Pkh bk.γB) iprop(True) bk.be (Pr bk.γB) (Hk bk.γB) ∗
@@ -281,7 +281,12 @@ theorem boot_storageRMP_preH
     iexists bk
     iframe Hq HwN
     isplitr; · ipureintro; rfl
-    iunfold apply.bkRT; iframe HrtM HoM
+    isplitl [HrtM HoM]
+    · iunfold apply.bkRT; iframe HrtM HoM
+    iunfold srvWTBk
+    isplitr
+    · iexists _, _, _; iexact HnB
+    ipureintro; exact hbp.2.1
   have hd0 : d0 = bk := srvBkTie_inj d0 bk Hd0.symm
   subst hd0
   ihave #Hsup := wbSupply_of_stock E₂ γp d0 $$ [$Hpool $Hstock]
@@ -555,7 +560,7 @@ theorem EtcdServer.wp_startCrRestart_saved [ExtSemantics clockExt] [ClockSemOk] 
     (hmono : SrvLent.monoOpt (some L)) (hpri : PrimaryLaw L)
     (hrm : ∀ tag : Option Nat, SrvLent.rmOptT (fun cl => crRestartTMt lw IrB QB cl tag) (some L))
     (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
-    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (selCrLink γil)
+    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt gBoot)
       (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag
       (fun cl j rt => srvRtCert cl j rt) (SnapshotRow.guarded p backend.backend.wp_Snapshot).be crRestartChan) :
@@ -588,7 +593,7 @@ theorem EtcdServer.wp_startCrRestartH_saved [ExtSemantics clockExt] [ClockSemOk]
     (hrm : ∀ tag : Option Nat, SrvLent.rmOptTH (fun cl => crRestartTMt lw IrB QB cl tag)
       (fun cl => crRestartTMht lw IrB QB cl tag) (some L))
     (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
-    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (selCrLink γil)
+    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt gBoot)
       (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag
       (fun cl j rt => srvRtCert cl j rt) (crRestartRow p lw hSnap).be crRestartChan

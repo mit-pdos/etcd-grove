@@ -86,7 +86,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Main.spec (GF := GF) (hG := hG) := by
-  intro ES FS RS k N ids ps ctxs boot hk1 hk Hlen Hbf Hap Htb HLv Hrb48 HrbN HwbN Hbuq
+  intro ES FS RS k N ids ps ctxs boot hk1 hk Hlen Hbf Hap Htb HLv Hrb48 HrbN HwbN
     Hrf Hdbo Hmux Hlp Hms hAs
   wp_start as ⟨Hss, Htok, #Hprem⟩
   iunfold premises at Hprem
@@ -127,6 +127,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   imod (allocNOnM hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore
       (etcd_putgetN.dirN (members k) ids) (startOf (members k)) Hdok.1
       (fun i h hm => by rw [startOf_peers]; exact etcd_putgetN.dirN_host _ ids i h hm)
+      (by have h := congrArg List.length (startOf_peers (members k)); rw [List.length_map, List.length_map] at h; exact h.trans Hmlen)
       (by omega) (by omega) .revocable
       (lease.runCfg_revocable (srvRevokeLevels_of_srvLevels HLv) hrev) (fun _ => Hap) true clk)
       $$ Htie Hmarsh Hss
@@ -208,8 +209,8 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     simp
   have hzl : ((members k).zip gs).length ≤ 1000 := by
     rw [List.length_zip, ← hglen, Nat.min_self, membersOf_length]; exact hk
-  have hpe : ∀ x ∈ (members k).zip gs, plainEndpoint x.1.Client' :=
-    fun x hx => members_client_plain k _ (List.of_mem_zip hx).1
+  have hpe : ∀ x ∈ (members k).zip gs, plainEndpoint x.1.Client' ∧ netAddrLit x.1.Client' = true :=
+    fun x hx => members_client_plain k hk _ (List.of_mem_zip hx).1
   ihave Hcfree : [∗list] x ∈ (members k).zip gs, netAddrFree (GF := GF) x.1.Client' $$ [Hcfree]
   · have he := BigSepL.bigSepL_map (PROP := IProp GF) (fun x : GMember × MemberG GF => x.1)
       (Φ := fun _ m => netAddrFree (GF := GF) m.Client') (l := (members k).zip gs)
@@ -239,7 +240,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       (LogEntry.toEntries boot 0) ctxs
       (etcd_putgetN.dirN (members k) ids) Φs γn .revocable Htb Hrb48 HrbN HwbN
       (by simp [LogEntry.toEntries, hblen]; omega)
-      hγn2 Hdok Hbc hnd hutf hnlen haf hxok Hbuq Hdbo Hmux
+      hγn2 Hdok Hbc hnd hutf hnlen haf hxok Hdbo Hmux
       (fun _ _ _ => Hcu48)) $$ [Htok Hpres] as %ssl %serr Hsr
   · rw [hxs1]
     iframe; iframe #
@@ -254,7 +255,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   -- `run(srvs, ms, lg)`
   ihave #Hmsl : msl ↦*□ ((members k).zip gs).map (·.1) $$ []
   · rw [hxs1]; iexact Hmsl'
-  wp_apply (wp_run ssl msl lg ss ((members k).zip gs) x0 γn _ hx0 hzl hpe Htb HLv Hrb48 Hbuq Hrf Hms hAs
+  wp_apply (wp_run ssl msl lg ss ((members k).zip gs) x0 γn _ hx0 hzl hpe Htb HLv Hrb48 Hrf Hms hAs
       hc0₀ hlog₀ hlm Hlp hns₀ hsc
       (etcd_auth.changesOnce_boot γk ps _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) hlog)) $$ [Hss Htok Hcfree Hups Hview Hinit] as %r %Hr
   · iframe; iframe #

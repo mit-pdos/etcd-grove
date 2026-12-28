@@ -28,6 +28,12 @@ spec-thread ^Spec/go_etcd_io/etcd/server/v3/lease/leasehttp/NewHandler\.lean$
 stock ^(Spec|Proof)/go_etcd_io/etcd/server/v3/lease/(newLessor|NewLessorAlloc)\.lean$
 spec-readers ^Spec/go_etcd_io/etcd/server/v3/lease/newLessor\.lean$
 
+# (p2-su-err, 2026-12-24) `Transport.Start`, `t.mu`'s owner, hands the caller the lock's reader slots (`transportTok`): the
+# variant of its spec for a readable error repeats `spec`'s post (`spec`'s own matches stay in the baseline), and so does
+# (p2-mainlibs, 2026-12-28) `specErrT`, the same with a premise `T` of the `TLSInfo`.
+spec-readers ^Spec/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Transport__Start\.lean$ decl=^rafthttp\.Transport\.Start\.specErrT?$
+stock ^Spec/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Transport__Start\.lean$ decl=^rafthttp\.Transport\.Start\.specErrT?$
+
 # The store's readers, by their owner, mvcc (R-D1, 2026-11-04): the wait group's invariant holds the
 # readers its two loops leave at `Done` (`wsLoopN`), `watchableStore.Close` returns them, and the
 # readers retire together for the backend's open shares (`storeReaders_retire`, `storeRTs_shares`),
@@ -41,7 +47,7 @@ stock ^(Spec|Proof)/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__Close
 # (`RWMutexWLocked`'s `init_RWMutex_wlocked`, the lock's construction, as `sync.init_RWMutex`).
 stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/(NewStoreR|RWMutexWLocked)\.lean$
 # The store's `Rev` pool, by its owner (M6b-1, 2026-12-10): `NewStore` sets `revPoolN` of its locks' reader slots
-# aside (`revSlotsAll`), which `mvccRevTok_of` makes a level-1 thread pool (`revTokI`).
+# aside (`revSlotsAll`) for the counted `Rev` slots (`mvccRevSlots`; #102 item 6, 2026-12-22).
 stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/RevPool\.lean$
 # The store's late readers, by their owner, the readers' pool (the late-reader stage, 2026-12-05,
 # notes/late-reader-plan.md): `readerPool_detach` moves a slot and its open share into the current
@@ -59,7 +65,7 @@ stock ^Proof/go_etcd_io/etcd/server/v3/auth/InvAuth\.lean$
 # server's stop returns every reader for the backend's `Close` (`storeReaders_retire`,
 # `storeRTs_shares`), as `NewServer`'s error path does (R-D1). (Stage 5, 2026-11-05) The stop's slot
 # keeps them (`StopApi`), and the shutdown's census retires them all (`StopShutdown`).
-stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(InvRestart|StopApi|StopShutdown|StopReaders)\.lean$
+stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(InvRestart|StopApi|StopShutdown)\.lean$
 # The watchable store's readers `NewServer` hands out (`srvWatchReaders`, its count a parameter), by
 # their owner, the module that defines them, with their law into the store's readers (R2c review
 # round 2's N3, 2026-11-06).
@@ -230,6 +236,8 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(newC
 # `NewClients.spec` (counted in etcdstart's baseline), for `kvremote.NodeNS`'s `cli.KV = namespace.NewKV(...)`.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/outsideNamespace\.lean$
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/NewClients\.lean$ decl=^NewClients\.specO$
+# (#102 item 16, 2026-12-24) `NewClients.remoteSpec`, `NewClients.spec` with the client's Maintenance: the same premise again.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/NewClients\.lean$ decl=^NewClients\.remoteSpec$
 
 # (#98, 2026-12-19) RunMaint forwards the same machine bound to newClient.maintSpec
 # for each endpoint (RunMaint.wp_proof). Boot fixes it from etcdThreads as above.
@@ -242,6 +250,17 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunMo
 # (#102 item 9, 2026-12-22) RunHealth forwards the same machine bound to newClient.maintSpec
 # for each endpoint (RunHealth.wp_proof, as RunMaint). Boot fixes it from etcdThreads as above.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunHealth\.lean$ decl=^RunHealth\.spec$
+
+# (#102, 2026-12-23) RunLocks.wp_proofSessions passes the client machine's bound to newClient.
+# AdequacyClient discharges it from etcdThreads at boot, as for RunHealth.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunLocks\.lean$ decl=^RunLocks\.spec$
+
+# (#102, 2026-12-23) RunRecipes.wp_proofSessions passes the client machine's bound to newClient.
+# AdequacyClient discharges it from etcdThreads at boot, as for RunHealth.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunRecipes\.lean$ decl=^RunRecipes\.spec$
+
+# (#102 item 14, 2026-12-24) RunLeasing passes the client machine's bound to newClient, as RunLocks and RunRecipes.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunLeasing\.lean$ decl=^RunLeasing\.spec$
 
 # (N10a, 2026-11-26) the watch workload's machine programs over the logic's thread bound
 # (`threadBound GF ≤ 2 ^ 30`): `newClient` (NewClients', the line above), `RunWatch` (the orchestrator), `remoteWriters`,
@@ -322,6 +341,16 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(newC
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunMirror\.lean$
 # (#102 item 7, 2026-12-22) the naming workload, `RunNaming`: the same, `newClient`'s bound passed on.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunNaming\.lean$
+# (#102 item 13, 2026-12-24) the stm workload, `RunSTM`: the same, `newClient`'s bound passed on.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunSTM\.lean$
+# (#102 item 13, 2026-12-24) the stm workload's `receiptBound GF ≤ 2 ^ 56`: the accounts' puts are counted by receipts, one per
+# put (`stmLedger`), so their sum stays in an int64. The orchestrator's (`orchMachinePure`), discharged at its boot, as `RunWatch`'s above.
+spec-receipt ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(RunSTM|stmTransfer|stmAudit)\.lean$
+# (#102 item 15, 2026-12-24) the kube workload, `RunKube`: `threadBound GF ≤ 2 ^ 30` is `kubernetes.New`'s (`clientv3.New`'s),
+# passed on, and discharged by the client machine's boot, as the helpers above.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunKube\.lean$ decl=^RunKube\.spec$
+# (#102 item 16, 2026-12-24) the quota workload, `RunQuota`: the same, `newClient`'s bound passed on.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunQuota\.lean$ decl=^RunQuota\.spec$
 # (K12a-7 S5, 2026-11-29; allowed K12a-8) k8s-dist's client-machine helpers in `examples/etcd/dist/client`:
 # `ConnectRetry` (`newClient` until one succeeds) and `AwaitCluster` (`newClient`, then the reads of `dist/ready`).
 # Their `threadBound GF ≤ 2 ^ 30` is only `newClient`'s (`NewClients`' premise), passed on: the client machine's,
@@ -360,5 +389,23 @@ spec-receipt ^Spec/go_etcd_io/etcd/server/v3/lease/lessor__Attach\.lean$
 # owner: the store's `ReceiptBoundLe` ((C′))
 spec-receipt ^Spec/go_etcd_io/etcd/server/v3/storage/mvcc/store__restore\.lean$
 
-# (#94 pinH H0, 2026-12-16) `Serve_specOfP`, the copy over the `HttpPreds` record of `Serve_specOf` (Boundary.lean, the stock's one owner, counted in the baseline): the same triple, restated so that `Serve_implOk` names its sealed predicates; `Serve_specOfP_lit` proves it equal by `rfl`.
-stock ^Proof/net/http/Preds\.lean$ decl=^Serve_specOfP$
+# (real start-up, T2a, 2026-12-24) `ServerServe_specOfP`, over the `HttpPreds` record: the same stock as `Serve_sharedSpecOf`'s (Boundary.lean, the stock's one owner, counted in the baseline), which `Serve_sharedOk` passes on. Until then `Serve_sharedSpecOfP`.
+stock ^Proof/net/http/Boundary\.lean$ decl=^Serve_sharedSpecOf$  # (#102 item 6, 2026-12-24) `Serve_specOf`'s triple for a listener another thread may close: the same stock, `Serve_specOf`'s proof (`Serve_specOf_of_shared`) passes it on
+stock ^Proof/net/http/Preds\.lean$ decl=^ServerServe_specOfP$
+stock ^Proof/net/http/AxiomsCore\.lean$ decl=^ServerServe_ok$  # the same triple of the method's table entry, proved from the axiom
+
+# (#102 item 6, 2026-12-27) The readers of the store and the live flag that attached requests borrow, owner of their
+# count: `NewServer` puts them in escrow (`srvReqRdOwed`), hands out the tickets, and the drain returns every one.
+stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/InvReqRd\.lean$
+stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/InvServe\.lean$ decl=^(srvServeTickets|srvServeOpen_reader)$  # the raw stocks the run and version pools are built from (`srvServeOpen_pools`)
+stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServerStocks\.lean$ decl=^(srvServeStocks_new|mvccReaders_rep|mvccRevSlots_rep)$  # their constructor, once for the nine NewServer proofs
+stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/GoAttachInit\.lean$ decl=^goAttach_init$  # wgMu's reader slots, from its initialization (InvStart's until then)
+# The Snapshot slots, owner of the backend share the online Snapshot lends its calls: the constructor
+# splits the share over them, and the stop takes them back (`srvEpochOpen_stop`).
+stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/SnapshotSlotsLinked\.lean$ decl=^init_snapshot_slots$
+# (#102 item 6, 2026-12-24) The slots an online read borrows against its share of the live flag, all back at the stop.
+stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/InvEpochSlots\.lean$
+
+# (2026-12-25, p2-su-peers) The peer handler's stock for `http.Server.Serve`, named once for `embed`'s `servePeers`: the copies
+# that `ServerServe_specOfP` asks for (net/http's `httpProcSlots`), given by the member's `srvServeSlots`.
+stock ^Proof/go_etcd_io/etcd/server/v3/embed/PeerParts\.lean$ decl=^embed\.peerSlots$

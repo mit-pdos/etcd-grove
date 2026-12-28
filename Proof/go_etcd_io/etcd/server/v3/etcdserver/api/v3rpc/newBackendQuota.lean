@@ -34,7 +34,7 @@ theorem v3rpc.newBackendQuota.wp_proof
     (wp_Backend : EtcdServer.Backend.spec (GF := GF) (hG := hG))
     (wp_NewBackendQuota : storage.NewBackendQuota.spec (GF := GF) (hG := hG)) :
     v3rpc.newBackendQuota.spec (GF := GF) (hG := hG) := by
-  intro s lg qb name Hbuq
+  intro s lg qb name
   wp_start as ⟨#Hlg, #Hlgn, Hlr, #Hqb, Hbr⟩
   wp_auto
   wp_apply wp_Logger s lg $$ [Hlr] as ⟨-, Hlr⟩
@@ -47,7 +47,7 @@ theorem v3rpc.newBackendQuota.wp_proof
   iunfold srvBeRO at Hro
   icases Hro with ⟨%gx, %Pk, %Pr, #Hb, -⟩
   ihave #HqbData := apply.quotaBackend_of_isBackend _ _ _ _ _ Pr $$ Hb
-  wp_apply wp_NewBackendQuota _ _ _ _ Hbuq $$ [$Hlgn $HqbData] as %qv #Hq0
+  wp_apply wp_NewBackendQuota _ _ _ _ $$ [$Hlgn $HqbData] as %qv #Hq0
   ihave #Hq : apply.isQuota qv $$ []
   · icases Hq0 with ⟨%l, (⟨%Hql, #H⟩ | ⟨%Hql, #H⟩)⟩ <;> (subst Hql; iexact H)
   iclear Hq0

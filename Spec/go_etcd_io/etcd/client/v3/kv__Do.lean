@@ -25,8 +25,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- **What `kv.Do` needs of its `Op`** `o` on a `*kv` of etcd's KV `γ` (D44): a range (any sort
 option, checked against `etcdserverpb`'s enumerations, `sortNamesOk` if there
 is one) with the caller's persistent atomic read of `γ`'s state or, `Q` trivial, none; a put with
-no lease or a delete (any range end since N1b-4, `WithFromKey`'s included), with the caller's atomic update of `γ`'s state by it (`kvOpStep`), persistent if the
-client's writes may be delivered more than once (`□?dup`), all of the request the server reads (`rangeWireOf o`, `putWireOf o`, `deleteWireOf o`); a transaction
+no lease or a delete (any range end since N1b-4, `WithFromKey`'s included), with the caller's atomic update of `γ`'s state by it (`kvOpStep`; a put's told
+that no `NOSPACE` alarm was on, `kvOpAu1S`, #102 item 16), persistent if the client's writes may be delivered more than once (`□?dup`), all of the request the server reads (`rangeWireOf o`, `putWireOf o`, `deleteWireOf o`); a transaction
 (`OpTxn`, `Op.toTxnRequest`) is `kv.Do.spec`'s other arm (`opTxnIs`, `txnCommitPre`; #101 item 8, ledger 2026-12-21). (FIT (A) step 2, #81, S-4) A put within the cluster's workload `wl` (`KVOp.inWO`); (#81 7457510385)
 a delete too. -/
 def doRunOk (γ : KVNames) (wl : Option KVWl) (dup : Bool) (o : OpFull) (Q : KVState → IProp GF) : IProp GF :=
@@ -35,8 +35,7 @@ def doRunOk (γ : KVNames) (wl : Option KVWl) (dup : Bool) (o : OpFull) (Q : KVS
         AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>))) ∨
     (⌜o.t = W64 2 ∧ (putWireOf o).leaseID = W64 0 ∧ KVOp.inWO wl (.put (putWireOf o))⌝ ∗
-      □?dup (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-        <{ etcdKV γ (kvOpStep (.put (putWireOf o)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>)) ∨
+      □?dup (kvOpAu1S γ (.put (putWireOf o)) Q)) ∨
     (⌜o.t = W64 3 ∧ KVOp.inWO wl (.deleteRange (deleteWireOf o))⌝ ∗
       □?dup (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV γ (kvOpStep (.deleteRange (deleteWireOf o)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>)))

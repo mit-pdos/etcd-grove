@@ -10,7 +10,7 @@ that one (D22's finding 7: both are images of the committed state at `id`). Stat
 of the stream contract (`http.streamReaderOk`: the snapshot handler's body after the envelope,
 `http.bodyStream`), from what has been read `r0`, the rest's complete streams images of `D`
 (`boltImage`) with the certificate `□ img id D`, and the snapshot directory's invariant
-(`snapDirInvH`, `Proof/.../rafthttp/Net.lean`, D22 S-i): on success the rest was read to its end
+(`snapDirInvG`, `Proof/.../rafthttp/Net.lean`, D22 S-i): on success the rest was read to its end
 (`Φ`) and the index is saved (`snapSaved`; its ghost steps on the directory (`snapDirBody`, D6-T6
 2026-11-25): at the link, the index added to the files `M` with the file, pending (its name not yet
 durable, `fileAtPend`; settled too, `fileHoldsMDurS`, since (iii′)'s pending arm, 2026-12-05); at the directory's sync that follows, on both paths (the link's and a kept
@@ -31,6 +31,27 @@ so the ghost step "nothing at a kept file" would have been false. The fork's `2e
 (`os.Link`, which never replaces a file) and treats `ErrExist` as the kept file, then removes the
 temporary file: exactly one save of an index puts its file in place, and the ghost steps above are
 those of the code.
+
+(2026-12-28; coordinator-E, #102 8138960612) **The call borrows a share of the open directory**
+(`snapDirShare γh q`, `rafthttp/Net.lean`) and gives it back at its return, errors included. Until then the handle alone
+(`snapDirInvH`, persistent), and the text was false of Go across a graceful restart in one process: a stopped member's
+receive could still be copying into `tmpX` while the next incarnation's clean removed `tmp*`, a new receive's
+`os.CreateTemp` drew `tmpX` again, and the old call then linked the new one's partly written file and returned `nil`
+(`notes/specs-only/ledger.md`, 2026-12-28). With the share:
+* **no clean runs during the call**: a clean pins the claim, which needs every share outside the invariant
+  (`snapDirG_pin`), or follows a crash, after which the pin has a fresh name `γh`. So `tmpX` is this call's file from
+  its `CreateTemp` to its `os.Link` and `os.Remove`: the directory's other writers do not touch it. They are, by name:
+  `SaveDBFrom` itself (`tmp*`, created with `O_EXCL`, each call removing only its own; and `<index>.snap.db`, by
+  `os.Link`), `ReleaseSnapDBs` (`*.snap.db`, removals), the backend (`db`: bbolt's opens and writes, the renames of
+  `OpenSnapshotBackend` and `finishDefrag` onto it, `bootstrap`'s removals of it), the defragmentation (`db.tmp.*`) and
+  `fileutil.IsDirWriteable` (`.touch`); a start's clean also removes `*.snap` files, which this revision of etcd no longer
+  writes, and nothing here renames a file to `*.broken` (the WAL's repair does, in its own directory). None of the
+  names but `SaveDBFrom`'s own starts with `tmp`;
+* **if the call's `os.Remove` fails**, the temporary file stays, an orphan: harmless, since `os.CreateTemp` creates with
+  `O_EXCL` and so never returns an existing name; a later start's clean removes it;
+* **nothing of the call runs after its return**: it starts no goroutine (`copyReadsOnly` rules out a reader's own
+  `WriteTo`). etcd's only caller is the snapshot handler, which registers the receive (`snapshotReceives.begin`) before
+  the call, so `Transport.Stop` waits for it.
 
 (#88, 2026-12-06, coordinator-E 7453319411; `notes/specs-only/ledger.md`, the entry of 2026-12-06)
 **The saved file's receipt is the caller's.** The file the ghost step puts in the directory
@@ -82,16 +103,16 @@ variable [sem : go.Semantics]
 /-- `ss.SaveDBFrom(rd, id)` (see the file header). -/
 abbrev snap.Snapshotter.SaveDBFrom.spec : Prop :=
   ∀ (ss : Loc) (sd : GoString) (rd : GoInterface) (Src : List w8 → IProp GF) (Pre Φ : List w8 → Prop)
-    (e : GoInterface) (r0 : List w8) (id : w64) (D : backend.Data) (γd : GName)
+    (e : GoInterface) (r0 : List w8) (id : w64) (D : backend.Data) (γd γh : GName) (q : Qp)
     (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (T : Nat),
   (∀ t, Φ (r0 ++ t) → backend.boltImage t D ∧ backend.boltImageLe t T) →
-  {{ isSnapshotter (GF := GF) ss sd ∗ snapDirInvH sd γd img Rm ∗
+  {{ isSnapshotter (GF := GF) ss sd ∗ snapDirInvG sd γd γh img Rm ∗ snapDirShare γh q ∗
       http.streamReaderOk rd Src Pre Φ e ∗ http.ioEOF e ∗ Src r0 ∗ □ img id D ∗ ⧖ T ∗
       ⌜http.copyReadsOnly (GF := GF) rd⌝ }}
     (App (App (Val (ss @!! go.GoType.PointerType
         _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ty @!!
         go!"SaveDBFrom")) (Val #rd)) (Val #id))
-  {{ (n : w64) (err : GoInterface), RET (PairV #n #err); http.errStrOk err ∗
+  {{ (n : w64) (err : GoInterface), RET (PairV #n #err); http.errStrOk err ∗ snapDirShare γh q ∗
       ∃ t : List w8, Src (r0 ++ t) ∗
         (⌜err = GoInterface.nil⌝ -∗ ⌜Φ (r0 ++ t) ∧ 0 ≤ sint.Z n⌝ ∗ snapSaved γd id) }}
 

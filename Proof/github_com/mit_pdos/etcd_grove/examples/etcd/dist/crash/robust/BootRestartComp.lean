@@ -81,7 +81,7 @@ def bootRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvR
   iprop(∀ j : w64, ⌜uint.Z i < uint.Z j ∧ uint.Z b < uint.Z j⌝ -∗ Tk j -∗ Rk -∗ £ 1 -∗
     |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF) (c1R : Qp) (s1R : Option Qp) (js : Fs.Ino) (FR : Fs.Ino → IProp GF),
       ⌜fracRest c1R s1R⌝ ∗ storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) c1R js FR Rj ∗
-      ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf Dj)) ∗
+      ⌜metaIs Dj (j, metaTermOf Dj) ∧ mvcc.svKeyOk Dj⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf Dj)) ∗
       (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
         Kp -∗ openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
         bkRecPartsQ cfg j Dj γo (md0.at i0).tagOf s1R js FR c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk))
@@ -119,7 +119,7 @@ theorem dataImgRec_of_srvImageM (cl : DataCl GF) (γ : SrvRaft)
   iintro H
   ihave ⟨%hm, -⟩ := srvImageM_meta γ j Dj $$ H
   ipureintro
-  have h1 := hm.1
+  have h1 := hm.1.1
   refine ⟨?_, by rw [hx Dj, bkImage.metaIdxOf_encMeta h1]⟩
   unfold encMeta at h1
   simp only [hj0, ↓reduceIte] at h1
@@ -179,7 +179,7 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       -- removal facts)
       d.db = some D ∧ dataClAt cl γ γm⌝ -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
-      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
+      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A) ∧ mvcc.svKeyOk D⌝ ∗
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
     {{ zapLoggerOk cfg.Logger' ∗
@@ -212,7 +212,7 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
             ⌜h.toWalA = a⌝ ∗ walRestartPostH X γw γhw (token γtw) o md h) ∗
           dataKeptK dc cl g γt d J i0 D γo ∗
           dataTakeFree g cn ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG dc g)) }})
+          snapDirInvL (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG dc g)) }})
 
 /-- **The restart branch over the stores, the `.snap.db` recovery** (`bootstrapCrashContractK.recover` over the
 stores; the data store's received image `j ↦ Ds`). -/
@@ -227,7 +227,7 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
       (IC0 IC1 : backend.Data → backend.Data → IProp GF) (Out0 Out1 : backend.Data → IProp GF)
       (gic0 gout0 γo gic1 gout1 γo1 : GName),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
-      metaIs D (i, metaTermOf D) ∧
+      (metaIs D (i, metaTermOf D) ∧ mvcc.svKeyOk D) ∧
       walReadFacts σ ∧
       -- (#84 7592074441 item 3 (b), 7592429692, 2026-12-10) the bootstrap-log bounds for a boot member (`id ∈ γ.vs`):
       -- a member added later may save `Commit: 0` before it catches up (ledger 2026-12-10 "crash restart bounds")
@@ -262,7 +262,7 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
       dataClAt cl γ γm⌝ -∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
-      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
+      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A) ∧ mvcc.svKeyOk Ds⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
     (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
     {{ zapLoggerOk cfg.Logger' ∗
@@ -295,7 +295,7 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
             ⌜h.toWalA = a⌝ ∗ walRestartPostH X γw γhw (token γtw) o md h) ∗
           R' ∗ dataRecK dc cl g γt d J γo1 j ∗
           dataTakeFree g cn ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG dc g)) }})
+          snapDirInvL (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG dc g)) }})
 
 /-- **`compK`'s `Bt`**: the restart branch over the stores, both cases. -/
 def bootRestartS (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
@@ -538,7 +538,7 @@ theorem bootRestartS.kept_holds
     iframe Hmv
     ipureintro; exact hIm
   iintro %Φ
-  ihave Hc2 := Hc $$ %Φ
+  ihave Hc2 := Hc $$ %(fun v => iprop(|NC={⊤}=> Φ v))
   icases Hc2 with #Hc2
   iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, Hq, #Hst, #Hai, Hfh, Harea, #Htp, Hcl, Hin, HKp, #Hl0, #Hl1, Hdirs,
     ⟨%hsd, Hpre, Hγm⟩, #Hbn, #Hkr, Htok⟩ HΦ
@@ -554,6 +554,7 @@ theorem bootRestartS.kept_holds
   ihave #Hpath := dataPathLaw0 cfg dc cl g γt d J i0 D IC0 Out0 gic0 gout0 γo
   ihave Htake := dataRevTake cfg γ dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 γd γm cn i
     σ.base.index' hnf hdb hcl hD hsd.2 hdd (Option.some.inj (hsd.1.symm.trans hsl)) $$ [$Hsb $Hbn $Hkr $Hds $Hbo]
+  iapply wp_ncfupd_post _ _ rfl
   iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Hcl Hin HKp Hdirs Hpre Hγm Htake Htok]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Htp HKp Hdirs Htok Hγm
     isplitr
@@ -590,10 +591,22 @@ theorem bootRestartS.kept_holds
     iintro %_; itrivial
   inext
   iintro %b %err ⟨Htt, Hb⟩
+  dsimp only
+  iintro Hnc
+  icases Hb with (%Herr | ⟨%Herr, Hok, -, HQk, -, Hγm, #Hsdo, Hall, -⟩)
+  · imodintro
+    iframe Hnc
+    iapply HΦ
+    iframe Htt
+    ileft; ipureintro; exact Herr
+  -- a crash-mode member's directory is kept open for good (`snapDirInvL`)
+  imod snapDirAll_kept γd ⊤ $$ Hall with #Hkpt
+  ihave #Hsdo : snapDirInvL (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG dc g) $$ []
+  · iunfold snapDirInvL; iframe Hsdo Hkpt
+  imodintro
+  iframe Hnc
   iapply HΦ
   iframe Htt
-  icases Hb with (%Herr | ⟨%Herr, Hok, -, HQk, -, Hγm, #Hsdo, -⟩)
-  · ileft; ipureintro; exact Herr
   iright
   iframe Hok HQk Hγm Hsdo
   ipureintro; exact Herr
@@ -622,7 +635,7 @@ theorem bootRestartS.recover_holds
   replace Hbb := Hbb Hidps
   -- the backend's stored index is `i` (its meta keys): the revival's index bound
   have hD : cl.idx D ≤ uint.nat i := by
-    rw [hcl.2 D, bkImage.metaIdxOf_encMeta (i := i) Hmeta.1]; exact Nat.le_refl _
+    rw [hcl.2 D, bkImage.metaIdxOf_encMeta (i := i) Hmeta.1.1]; exact Nat.le_refl _
   subst hoid
   haveI := hXt
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Hrb⟩
@@ -664,7 +677,7 @@ theorem bootRestartS.recover_holds
     iframe HmI
     ipureintro; exact hImg
   iintro %Φ
-  ihave Hc2 := Hc $$ %Φ
+  ihave Hc2 := Hc $$ %(fun v => iprop(|NC={⊤}=> Φ v))
   icases Hc2 with #Hc2
   iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, Hq, #Hst, #Hai, Hfh, Harea, #Htp, Hsh, Hcl, Hin, HKp, HKB, #Hl0, #Hl1, Hdirs,
     ⟨%hsd, Hpre, Hγm⟩, #Hbn, #Hkr, Htok⟩ HΦ
@@ -682,6 +695,7 @@ theorem bootRestartS.recover_holds
   ihave #Hrec := dataRecLaw cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Ds
     (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hDs hidx
     (fun D' m hm => by rw [hcl.2 D', bkImage.metaIdxOf_encMeta hm.1]) $$ HKB
+  iapply wp_ncfupd_post _ _ rfl
   iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Hsh Hcl Hin HKp Hdirs Hpre Hγm Htake Htok]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Htp Hsh HKp Hdirs Htok Hγm
     isplitr
@@ -722,10 +736,22 @@ theorem bootRestartS.recover_holds
     iintro %_; itrivial
   inext
   iintro %b %err ⟨Htt, Hb⟩
+  dsimp only
+  iintro Hnc
+  icases Hb with (%Herr | ⟨%Herr, Hok, HR', HQk, -, Hγm, #Hsdo, Hall, -⟩)
+  · imodintro
+    iframe Hnc
+    iapply HΦ
+    iframe Htt
+    ileft; ipureintro; exact Herr
+  -- a crash-mode member's directory is kept open for good (`snapDirInvL`)
+  imod snapDirAll_kept γd ⊤ $$ Hall with #Hkpt
+  ihave #Hsdo : snapDirInvL (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG dc g) $$ []
+  · iunfold snapDirInvL; iframe Hsdo Hkpt
+  imodintro
+  iframe Hnc
   iapply HΦ
   iframe Htt
-  icases Hb with (%Herr | ⟨%Herr, Hok, HR', HQk, -, Hγm, #Hsdo, -⟩)
-  · ileft; ipureintro; exact Herr
   iright
   iframe Hok HR' HQk Hγm Hsdo
   ipureintro; exact Herr

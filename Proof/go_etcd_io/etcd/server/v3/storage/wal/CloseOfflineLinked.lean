@@ -90,7 +90,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofOffline
     iexists locks
     iframe; iframe #
     ipureintro; exact Hen
-  icases Hres with (⟨%herr, HS⟩ | ⟨-, (%hbad | ⟨%hbad, -⟩)⟩)
+  icases Hres with (⟨%herr, HS⟩ | ⟨-, -, (%hbad | ⟨%hbad, -⟩)⟩)
   all_goals try exact absurd (FsNoErr.on hfs) hbad
   subst err
   rw [List.append_nil]

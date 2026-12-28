@@ -2,7 +2,7 @@
 Package initialization of `io.ioutil`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact (`Base.lean`): `Discard` holds some writer, read-only for good (dsv-retire-3,
+Its fact (`Base.lean`): `Discard` holds `io.Discard`'s value `discard{}`, read-only for good (dsv-retire-3,
 2026-11-26: zerolog's `New(nil)` reads it; until then `True`). Its initializer allocates `Discard`,
 initializes its import `io` and copies `io.Discard` (which io's fact holds, read-only) into `Discard`.
 -/
@@ -55,7 +55,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
       EtcdGrove.ExternalInit.io _root_.Perennial.io.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of Discard))
   ihave #IO := _root_.Perennial.io.isInit_access $$ Hd1
-  icases IO with ⟨⟨%wd, #Hiod⟩, -⟩
+  icases IO with ⟨-, -, -, -, -, -, -, -, -, -, #Hiod, -⟩
   wp_auto
   -- translated initializer of _root_.Perennial.io.Discard))
   ipersist HDiscard
@@ -66,7 +66,6 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
     exact isPanic_intoVal _
   is_pkg_init_finish
   try imodintro
-  try iexists _
   try iexact HDiscard
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/

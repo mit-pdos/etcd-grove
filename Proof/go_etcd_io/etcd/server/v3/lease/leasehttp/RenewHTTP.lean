@@ -274,7 +274,7 @@ theorem leasehttp.RenewHTTP.wp_proof
   wp_apply (hRR ⟨fun _ => P⟩ resp st rd _ (leasehttp.renewHReq host
       (pbEncC (EtcdPb.pbLeaseKeepAliveReqC (GF := GF)) ⟨id, []⟩)) γk
       (show go!"POST" ≠ go!"HEAD" by decide) (show go!"POST" ≠ go!"CONNECT" by decide)) $$ [Hrr] as %b %rerr Hrres
-  · iframe Hra Hrr
+  · iframe Hra Hrr Hrc
   icases Hrres with (⟨%Hrerr, %bs, Hb, %Hblen, -⟩ | ⟨%Hrerr, #HrS, #HrE⟩ |
     ⟨%x, %msg, %Hx, #Hxc, #HxM⟩)
   rotate_left

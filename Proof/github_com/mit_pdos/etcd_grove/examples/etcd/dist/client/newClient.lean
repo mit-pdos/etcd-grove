@@ -38,7 +38,7 @@ private theorem newClient.wp_proofAt
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (eps : GoSlice) (addrs : List GoString) (Q : Loc → GoInterface → IProp GF)
     (wp_NewClients : ∀ lg : Loc,
-      {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
+      {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ tracingOff ∗
           levelTok 0 ∗ (zapLoggerOk lg ∗ eps ↦*□ addrs) }}
         (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClients))
           (Val #eps)) (Val #lg))
@@ -56,6 +56,10 @@ private theorem newClient.wp_proofAt
   (try wp_auto)
   wp_apply wp_NewNop as %lg #Hlg
   (try wp_auto)
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the package's fact
+  ihave #Htracing : tracingOff (GF := GF) $$ []
+  · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.tracingOff_of_init
+    iPkgInit
   wp_apply (wp_NewClients lg) $$ [$Hlt] as %cl %err ⟨Hlt, Hres⟩
   · iframe #
   (try wp_auto)
@@ -76,6 +80,13 @@ theorem newClient.wp_proofMaint
   intro eps ep V Htb Hpl Hp
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Htb⟩
   exact newClient.wp_proofAt wp_NewNop eps [ep] _ (fun lg => wp_NewClients eps ep lg V Hpl Hp)
+
+theorem newClient.wp_proofRemote
+    (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
+    (wp_NewClients : etcdstart.NewClients.remoteSpec (GF := GF) (hG := hG)) :
+    newClient.remoteSpec (GF := GF) (hG := hG) := by
+  intro eps addrs V Htb Hpl
+  exact newClient.wp_proofAt wp_NewNop eps addrs _ (fun lg => wp_NewClients eps addrs lg V Htb Hpl)
 
 end proof
 

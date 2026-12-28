@@ -70,7 +70,7 @@ state the message's term and its last entry's index. -/
 local macro "enc_full" : tactic => `(tactic| (
   have Hfr := V2Frame.full (frm := frm) (to := to) cst Hw0 (by omega) ⟨c, hcm, Hu, hcu, rfl, hcsz⟩
   simp only [go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.msgTypeApp]
-  ihave Hbw := wp_WriteUint8 go.uint8 wi (W8 2) iprop(Wr h)
+  ihave Hbw := wp_WriteUint8 wi (W8 2) iprop(Wr h)
     (fun n err => iprop(∃ k : Nat, Wr (h ++ ([W8 2]).take k) ∗
       ⌜sint.Z n = k ∧ k ≤ 1 ∧ (err = GoInterface.nil → k = 1)⌝ ∗ http.errStrOk err)) $$ []
   · iintro !> %sl !> %Φ ⟨Hsl, HWr⟩ HΦ

@@ -24,6 +24,8 @@ public import Spec.go_etcd_io.etcd.pkg.v3.wait.timeList__Wait
 public import Spec.go_etcd_io.etcd.pkg.v3.wait.timeList__Trigger
 public import Spec.go_etcd_io.etcd.pkg.v3.notify.NewNotifier
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.read.NewRead
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AlarmRaise
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.TimeListIfc
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadRaft
@@ -100,12 +102,12 @@ theorem srvSnapROM_leaseSite (lent : Option (SrvLent GF)) (s ci : Loc)
   ihave ⟨%Rm, #H⟩ := srvSnapROM_ex lent s ci E γr $$ Hro
   iunfold srvSnapROL at H
   icases H with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d,
-    %Hp, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hlpf, -, -, -, -, -, -, -, #Hcfg, #Hmt,
+    %Hp, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Half, -, #Hlpf, -, -, -, -, -, -, -, #Hcfg, #Hmt,
     -, -, -, -, #Hinv, -, -, -, -, #HregNew, -⟩
-  obtain ⟨htie, -, -, -, -, -, -, -, -, -, -, -, hlp, -, -, hRO, -⟩ := Hp
+  obtain ⟨htie, -, -, -, -, -, -, -, -, -, -, hlp, -, -, hRO, -⟩ := Hp
   iunfold srvLeaseSite
   iexists d, al, ast, lp, cl, (membership.memUrls (memBoot γr.raft.raft.boot))
-  iframe Hlpf Hcfg Hmt Hinv HregNew
+  iframe Half Hlpf Hcfg Hmt Hinv HregNew
   ipureintro; exact ⟨htie, hlp, hRO⟩
 
 set_option maxHeartbeats 0 in
@@ -155,8 +157,12 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     (hAI : EtcdServer.AppliedIndex.spec (GF := GF) (hG := hG))
     (hRSt : raftNode.ReadState.spec (GF := GF) (hG := hG))
     (hRI : raftNode.ReadIndex.spec (GF := GF) (hG := hG))
+    -- (#89 piece F, 2026-12-24) the alarm goroutine's request (`srvAlarmRaiseOk`)
+    (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
     (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG))
+    -- (#102 item 6, C0, 2026-12-22) the store readers' split, for the hash monitors' two
+    (hRdS : mvcc.api.mvccReaders_split.law (GF := GF))
     (hMS : ∀ cl γ γn, MSt cl γ γn ⊢ (∀ tag : Option Nat, srvMetaSnap (GF := GF) cl γ (TMt cl tag)) ∗ MirS γ γn) :
     EtcdServer.start.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt tag0 MSt Chan be TMht := by
   intro K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N
@@ -249,8 +255,8 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   imod (srvTpPend_fire s E.authMode _ (appliedAtLeast γr)) $$ [$Htpp $Haw $Hwt $Hlc1] with #Hrdy
   -- (R2c-4) the stop's: the configuration's data directory (the slot's), the right's claim
   iunfold srvStop.slotL at Hskeep
-  icases Hskeep with ⟨%cfgk, %γk, Hkeep, %hSTk⟩
-  icases srvStop.dataDirFieldL lent s cfgk E γn γk _ $$ Hkeep with ⟨#Hddf, Hkeep⟩
+  icases Hskeep with ⟨%cfgk, %γkp, Hkeep, %hSTk⟩
+  icases srvStop.dataDirFieldL lent s cfgk E γn γkp _ $$ Hkeep with ⟨#Hddf, Hkeep⟩
   imod token_alloc with ⟨%cs, Hcs⟩
   -- `s.done`, `s.stop`, `s.stopping`: `done`'s close announces the stopped server's image,
   -- escrowed for the claim (`srvDoneInv`; R2c-4: until then `True`)
@@ -260,16 +266,14 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   icases Hdone with ⟨%d0, Hdone⟩
   wp_auto
   wp_apply chan.wp_make1 (V := Unit) as %stc %γst ⟨#Hstc, %Hstcap, Hsto⟩
-  -- `stop`: the stop requests (`srvStopReq`, what `HardStop` sends; R2c-4: until then `False`)
-  imod start_bag (V := Unit) (fun _ => srvStopReqK (lent.isNone && K) s E ρ cfgk.DataDir' γn.wal.stop) _ stc γst (by trivial)
-    $$ Hstc Hsto with #Hstb
   icases Hstop with ⟨%st0, Hstop⟩
   wp_auto
-  wp_apply chan.wp_make2 (V := Unit) (W64 1) as %sgc %γsg ⟨#Hsgc, %Hsgcap, Hsgo⟩
-  · ipureintro; word
-  imod alloc_stop_chan (E := ⊤) iprop(True) γsg sgc $$ Hsgc Hsgo with Hsg
-  icases Hstopping with ⟨%sg0, Hstopping⟩
+  -- `if s.stopping == nil`: `NewServer` made it
+  iunfold srvStoppingBuilt at Hstopping
+  icases Hstopping with ⟨%sgc, %γsg, %Hsgn, Hstopping, Hsg⟩
   wp_auto
+  wp_if_destruct
+  · exact absurd rfl Hsgn
   -- `s.ctx, s.cancel = context.WithCancel(context.Background())`
   ihave #Hpctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
@@ -294,21 +298,6 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
       (srvDoneInvG (srvStopImgL IL lent ρ γn cfgk.DataDir') cs) .Unknown $$ []
   · iapply ownBroadcastChan_close _ _ _ _ γdi; iframe Hdint
   ihave Hdc := ownBroadcastChan_close _ _ _ .Pending γdi $$ [$Hdint $Hdtok]
-  -- (R2c-4) the right to stop the server: the channels, the claim, the data directory's field
-  ihave Hright : iprop(∃ dd : GoString, srvStopRightG (GF := GF) s E ρ dd (srvStopImgL IL lent ρ γn dd)
-      (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop))
-      $$ [Hcs]
-  · iexists cfgk.DataDir'
-    iunfold srvStopRightG
-    iexists stc, dch, γst, γd, cs
-    iframe Hcs
-    iframe #
-  -- the stop's slot, for `run`'s shutdown
-  ihave Hskeep : srvStop.slotL (GF := GF) lent s E γn Er $$ [Hkeep]
-  · iunfold srvStop.slotL
-    iexists cfgk, γk
-    iframe Hkeep
-    ipureintro; exact hSTk
   ihave #Hdok : srvDoneOk (GF := GF) (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s) $$ []
   · iunfold srvDoneOk
     iexists ⟨go.GoType.PointerType EtcdServer.ty, #s⟩
@@ -404,15 +393,16 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
   · iPkgInit
   ihave #Hvi : iprop(globalAddr go_etcd_io.etcd.api.v3.version.Version ↦□ go!"3.8.0-alpha.0" ∗
-      (∃ v : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ v) ∗
+      (∃ o6 : GoString,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 6) o6) ∗
       globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗
-      (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
-      (∃ v5 : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5) ∗
-        (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av)) $$ []
+      (∃ o7 o8 : GoString,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 7) o7 ∗
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 8) o8) ∗
+      (∃ o5 : GoString,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 5) o5) ∗
+        (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av) ∗
+        (∃ gs : GoString, globalAddr go_etcd_io.etcd.api.v3.version.GitSHA ↦□ gs)) $$ []
   · iapply isPkgInit_access $$ Hpver
   icases Hvi with ⟨#Hverv, -⟩
   ihave #Hpmem : isPkgInit (PROP := IProp GF)
@@ -513,12 +503,38 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   ihave #HrP := srvRevokeBuilt_raftPool s E $$ Hrvkb
   imod goAttach_init s sgc γsg (GoInterface.ok cctx) fv.lg
     (by unfold backend.rdPoolN at Hbound; omega) $$ Hstopping Hsg Hwg HwgMu
-    Hctx Hlgf Hlgn HrP with ⟨%γg, #Hgok, Hclose, Hwgs⟩
+    Hctx Hlgf Hlgn HrP with ⟨%γg, #Hgok, Hclose, Hh, Hwgs⟩
+  -- `stop`: the stop requests (`srvStopReq`, what `HardStop` sends; R2c-4: until then `False`)
+  -- with the stop's hold (`goHold`; #102 item 6, 2026-12-27)
+  imod start_bag (V := Unit) (fun _ => iprop(goHold γg ∗ srvStopReqK (lent.isNone && K) s E ρ cfgk.DataDir' γn.wal.stop)) _ stc γst (by trivial)
+    $$ Hstc Hsto with #Hstb
+  -- the stop's slot, for `run`'s shutdown, less the hash monitors' two store readers and the requests'
+  ihave Hskeep : srvStop.slotL (GF := GF) lent s E γn Er $$ [Hkeep]
+  · iunfold srvStop.slotL
+    iexists cfgk, γkp
+    iframe Hkeep
+    ipureintro; exact hSTk
+  icases srvStop.slotL_lend hRdS lent s E γn Er $$ Hskeep with ⟨Hreqs, Hm1, Hm2, Hskeep⟩
+  -- (R2c-4) the right to stop the server: the channels, the claim, the data directory's field
+  ihave Hright : iprop(∃ dd : GoString, srvStopRightG (GF := GF) s γg E ρ dd (srvStopImgL IL lent ρ γn dd)
+      (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop))
+      $$ [Hcs Hh]
+  · iexists cfgk.DataDir'
+    iunfold srvStopRightG
+    iexists stc, dch, γst, γd, cs
+    iframe Hh Hcs
+    iframe #
   icases replicate_take2 _ _ sync.actualMaxReaders_ge_2 $$ Hwgs with ⟨Hwg1, Hwg2, Hwgs⟩
   -- (revoke-open, 2026-11-06) the outer pool's `wgMu` slots
   icases replicate_takeN _ srvRevokePoolN _ (by
       unfold srvRevokePoolN backend.rdPoolN; rw [sync.rwmutex.actualMaxReaders_unseal]; decide)
     $$ Hwgs with ⟨HwgB, Hwgs⟩
+  -- (#102 item 6, 2026-12-27) the requests', for `attach`, at the server's names
+  icases replicate_takeN _ srvRevokePoolN _ (by
+      unfold srvRevokePoolN backend.rdPoolN; rw [sync.rwmutex.actualMaxReaders_unseal]; decide)
+    $$ Hwgs with ⟨HwgR, Hwgs⟩
+  rw [show Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN - srvRevokePoolN =
+    Int.toNat sync.rwmutex.actualMaxReaders - 2 - 2 * srvRevokePoolN by omega]
   ihave Hwg1 : srvWgReader s $$ [Hwg1]
   · iunfold srvWgReader; iexists γg; iexact Hwg1
   ihave Hwgs := replicate_map _ (srvWgReader s) (srvGoAttachOk s γg) _ $$ [$Hgok $Hwgs]
@@ -582,22 +598,11 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
       iframe G1 G2
     iframe G3 Hsite
     ipureintro; exact ⟨Hbound, by rw [hm]; rfl⟩
-  ihave #Hsa : isServerApplyAll s γr $$ []
-  · iunfold isServerApplyAll
-    iunfold srvApplyAllBuilt at Hsab
-    icases Hsab with ⟨%msc, #Hmsc, #Hmscb, #Hinfl, #Htrb, %Hkv0⟩
-    iexists _, msc, sc1
-    iframe #
-    isplitr
-    · iunfold stopChan
-      iexists γsg
-      iexact HsgU
-    ipureintro; exact ⟨Hscu1, Hkv0⟩
   icases Hrunb with ⟨%vr, #Hvr⟩
   iunfold srvRunBuilt at Hvr
   icases Hvr with ⟨#Herf, #Herb, #Hcpf, #Hcpo, #Hstf, #Hssi, #Hltg⟩
   ihave #Hrf : srvRunFieldsAt s γr γg γcx ⟨vr.errorc, stc, dch, cancel, vr.compactor, vr.stats, lcn⟩
-      (srvStopReqK (lent.isNone && K) s E ρ cfgk.DataDir' γn.wal.stop) $$ []
+      iprop(goHold γg ∗ srvStopReqK (lent.isNone && K) s E ρ cfgk.DataDir' γn.wal.stop) $$ []
   · iunfold srvRunFieldsAt
     iframe Hltg Hstf Hssi Hcpo Hcpf Herb Herf Hgok Hlc Hlcn Hcancel0 Hstop Hdone Hstb Hci' Hlcf
     iunfold context.cancelSpec
@@ -743,11 +748,29 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     isplitr
     · iexact Hstro
     ipureintro; exact ⟨rfl, γa, hm⟩
+  -- (#89 piece F) what the apply thread's alarm goroutine runs, from the request side's and the read side's views
+  ihave #Hraise : srvAlarmRaiseOk s $$ []
+  · iapply srvAlarmRaiseOk_intro hRR s E { ρ with wait := γw } γr _
+    subst Hρrd
+    iframe Hpkg Hreq Hrd Hrvkb HNR Hmidf
+  ihave #Hsa : isServerApplyAll s γr $$ []
+  · iunfold isServerApplyAll
+    iunfold srvApplyAllBuilt at Hsab
+    icases Hsab with ⟨%msc, #Hmsc, #Hmscb, #Hinfl, #Htrb, %Hkv0⟩
+    iexists _, msc, sc1
+    iframe #
+    isplitr
+    · iunfold stopChan
+      iexists γsg
+      iexact HsgU
+    ipureintro; exact ⟨Hscu1, Hkv0⟩
   -- `go s.run()`, with the write budget backed by time receipts (D19b; made by `NewServer` since
   -- M2's item 15, stage B3)
   iunfold srvWTBudget at HWB
   icases HWB with ⟨%γp, #HWB, #HWA0, HWreg⟩
   -- (H2, 2026-11-05) the budget's register set to `GoAttach`'s receipts' name, for good
+  iunfold srvWTReg at HWreg
+  icases HWreg with ⟨HWreg, HWmon⟩
   imod dghostVar_update (some γg.run) γp.reg none $$ HWreg with HWreg
   imod dghostVar_persist γp.reg 1 _ $$ HWreg with #HWreg
   -- `if s.compactor != nil { s.compactor.Run() }` (the fork's fix: `start()` runs the compactor,
@@ -829,13 +852,24 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   -- (ledger "Amendment D1 run.spec") `run`'s meta-snapshot row at every generation (one family at the defaults) and
   -- its mirror row's seed (`True` at the defaults)
   icases hMS γr.raft.raft.cl γ γn $$ HmetaSnap with ⟨#HmetaSnapT, Hmirs⟩
+  -- (#102 item 6, C0, 2026-12-22) the hash monitors' two store readers lent out of the stop's slot, `run`'s to reclaim
+  imod srvMonTickets_alloc E γg $$ [Hm1 Hm2] with ⟨Hmt1, Hmt2, Hmown⟩
+  · iframe Hm1 Hm2
+  -- (#102 item 6, 2026-12-27) and the requests' readers and the storage-version monitor's, collected with them
+  imod srvReqRd_lend γg E.γ E.γlv ⊤ hRdS $$ Hreqs with ⟨Htks, Hrown⟩
+  icases replicate_takeN _ srvRevokePoolN srvReqRdN (by unfold srvReqRdN; omega) $$ Htks with ⟨Htks, -⟩
+  ihave Htks : srvServeTickets s E γg $$ [Htks HwgR]
+  · iunfold srvServeTickets
+    isplitl [Htks]
+    · iexact Htks
+    · iexact HwgR
   -- (revoke-open Q8 (a)) `run` forked with the fresh thread token
   wp_apply wp_fork_tok_body $$ [HRr Hsend Hrdone Hcomm Hdc Hclose Hlr Hrunh
-      Hwth Hwtl Hskeep Hmirs]
+      Hwth Hwtl Hskeep Hmown Hrown Hmirs]
   · iintro Htok
     wp_apply hRun K s γ ci TM C E { ρ with wait := γw } γr k0 Er γn γg γcx γd
       ⟨vr.errorc, stc, dch, cancel, vr.compactor, vr.stats, lcn⟩ b ai₀ at₀ c₀ x₀ cfgk.DataDir' cs
-      $$ [HRr Hsend Hrdone Hcomm Hdc Hclose Hlr Hrunh Hwth Hwtl Hskeep Hmirs Htok]
+      $$ [HRr Hsend Hrdone Hcomm Hdc Hclose Hlr Hrunh Hwth Hwtl Hskeep Hmown Hrown Hmirs Htok]
       as Htok
     · simp only [srvStopReqK_wait, srvStopImgL_wait]
       iframe Htok
@@ -882,10 +916,15 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     iapply isReadRaft_of_raftNode hRSt hRI Er γn (srvRAddr s) $$ [$Hpkg $Hrn]
   icases replicate_take1 _ _ (by have := sync.actualMaxReaders_ge_2; omega) $$ Hlcslots with ⟨Hlc1, Hlcslots⟩
   ihave HWBx : iprop(∃ (γp : WTNames) (γg : GoNames), srvWTPool (GF := GF) E γp ∗
-      dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWgReaderAt s γg ∗
-      ∃ dd : GoString, srvStopRightG (GF := GF) s E ρ dd (srvStopImgL IL lent ρ γn dd)
-        (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop)) $$ [Hwg2 Hright]
-  · iexists γp, γg; iframe HWB HWreg Hwg2 Hright
+      dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWTMon γp ∗ srvWgReaderAt s γg ∗
+      srvMonTicket E γg ∗ srvMonTicket E γg ∗
+      srvServeTickets s E γg ∗
+      ∃ dd : GoString, srvStopRightG (GF := GF) s γg E ρ dd (srvStopImgL IL lent ρ γn dd)
+        (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop)) $$ [HWmon Hwg2 Hmt1 Hmt2 Hright Htks]
+  · iexists γp, γg; iframe HWB HWreg HWmon Hwg2 Hmt1 Hmt2
+    isplitl [Htks]
+    · iexact Htks
+    · iexact Hright
   iapply HΦ
   iexists γw
   ihave #HauLb := acRead_lb C s E $$ HaR
@@ -910,6 +949,10 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   have hrsL : 1 ≤ Int.toNat sync.rwmutex.actualMaxReaders - srvRevokePoolN := by
     rw [sync.rwmutex.actualMaxReaders_unseal]; simp only [srvRevokePoolN, backend.rdPoolN]; omega
   icases replicate_take1 _ _ hrsL $$ Hrslots with ⟨HrsL, Hrslots⟩
+  -- (#102 item 6, C0, 2026-12-22) and one for `monitorKVHash` (`Hmrd`)
+  have hrsM : 1 ≤ Int.toNat sync.rwmutex.actualMaxReaders - srvRevokePoolN - 1 := by
+    rw [sync.rwmutex.actualMaxReaders_unseal]; simp only [srvRevokePoolN, backend.rdPoolN]; omega
+  icases replicate_take1 _ _ hrsM $$ Hrslots with ⟨HrsM, Hrslots⟩
   isplitl [Hrslots]
   · -- (the count's name, `srvStartReadN`, unfolded in this conjunct's goal only)
     unfold srvStartReadN
@@ -920,6 +963,8 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     iframe Hr Hslot
   isplitl [HrsL]
   · iunfold srvReadReader; iexists rd; iframe Hread HrsL
+  isplitl [HrsM]
+  · iunfold srvReadReader; iexists rd; iframe Hread HrsM
   iapply replicate_map _ _ (srvLeaderChangedAddr s ↦□ lcn) $$ [$Hlc $Hlcslots]
   iintro ⟨#Hl, Hslot⟩
   iexists lcn
@@ -955,13 +1000,16 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     (hAI : EtcdServer.AppliedIndex.spec (GF := GF) (hG := hG))
     (hRSt : raftNode.ReadState.spec (GF := GF) (hG := hG))
     (hRI : raftNode.ReadIndex.spec (GF := GF) (hG := hG))
+    -- (#89 piece F, 2026-12-24) the alarm goroutine's request (`srvAlarmRaiseOk`)
+    (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
-    (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG)) :
+    (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG))
+    (hRdS : mvcc.api.mvccReaders_split.law (GF := GF)) :
     EtcdServer.start.spec (GF := GF) (hG := hG) lent IL :=
   EtcdServer.start.wp_proofLinkF (lent := lent) (IL := IL) (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) none
     hLg hInfo hZS hZU hWN hTL hTLW hTLT hNR hNN
     hMID hCl hRCID hIDS hVS hVC hGW hRun hAW hDone
-    hStop hLC hFC hNRID hRT hAI hRSt hRI hSt startMSLaw_default
+    hStop hLC hFC hNRID hRT hAI hRSt hRI hRR hSt hRdS startMSLaw_default
 
 end proof
 

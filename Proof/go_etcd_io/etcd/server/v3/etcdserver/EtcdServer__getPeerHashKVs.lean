@@ -5,7 +5,7 @@ proof takes laws pending E.
 
 `Members()` (`specU`: fresh clones whose peer URLs are `U`'s), the peers (each clone's `PeerURLs` slice persisted:
 the entries share it), the client literal (as `leasehttp.RenewHTTP`'s proof builds it), and for each peer with URLs
-`HashByRev` under `context.WithTimeout(context.Background(), …)`: `v3rpc.wp_WithTimeout_weak`'s `bg = true` arm,
+`HashByRev` under `context.WithTimeout(context.Background(), …)`: `v3rpc.wp_WithTimeout_background`,
 whose child gives `HashByRev` its context facts (`ctxDoneErr_of_child`; `netCtxOk` through the child's `Context`
 field, `Background()`'s chain answering `nil`; `ctxCauseOk` of its post).
 -/
@@ -132,7 +132,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 attribute [-instance] pure_wp_slice_for_range in
-theorem EtcdServer.getPeerHashKVs.wp_proof
+theorem EtcdServer.getPeerHashKVs.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hMembers : membership.RaftCluster.Members.specU (GF := GF) (hG := hG))
     (hMemberID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hLogger : EtcdServer.Logger.spec (GF := GF) (hG := hG))
@@ -296,12 +296,9 @@ theorem EtcdServer.getPeerHashKVs.wp_proof
       wp_apply hBg
       wp_apply (hReqT (structFieldRef EtcdServer go!"Cfg" s) et tm) as %tmo -
       · iframe #
-      wp_apply (v3rpc.wp_WithTimeout_weak _root_.Perennial.context.backgroundCtxVal
-          { Values := ∅, Deadline := none, Done_gn := ⟨0, 0⟩, PDone := iprop(True) } tmo true)
-        as %cctx %γc %cancel %dl ⟨-, -, #Hcancel, #Hcctx, #Hcfld, #Hccause⟩
-      · simp only [↓reduceIte]
-        itrivial
-      ihave #Hcvf := v3rpc.withTimeoutWeak_valueFrom _ _ $$ Hcfld
+      wp_apply (v3rpc.wp_WithTimeout_background tmo) as %cctx %γc %cancel %dl #Hchild
+      iunfold v3rpc.timeoutChild at Hchild
+      icases Hchild with ⟨#Hcancel, #Hcctx, #Hcvf, #Hccause⟩
       ihave #Hnet : http.netCtxOk cctx $$ []
       · iapply http.netCtxOk_of_netCtxOkC
         isplitl []

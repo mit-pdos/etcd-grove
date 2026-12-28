@@ -59,7 +59,7 @@ theorem electionServer.session.wp_proofStart
     · simp at Hfi Hgi; subst Hfi; subst Hgi; iexact Hf2
     · simp at Hfi
   (try wp_auto)
-  wp_apply NewSession.wp_proofStartOps v3.Client.wp_GetLogger v3.Client.wp_Ctx
+  wp_apply NewSession.wp_proof v3.Client.wp_GetLogger v3.Client.wp_Ctx
      c cctx _ [withLeaseSM lease, withContextM (GoInterface.ok ctx)] ctx cs $$
       [$Hcpkg $Hlt $Hsc $Hctx $HctxC $Hready] as %s %err ⟨Hlt, Hs⟩
   · isplitr

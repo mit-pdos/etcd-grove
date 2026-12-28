@@ -1,0 +1,7 @@
+# (real start-up, 2026-12-24) in etcdmain's import closure for its package initializer only (notes/real-startup-plan.md):
+# its variables, with the functions their initializers call (`New`); the loggers' methods names only (only the
+# gateway's websocket proxy logs with it, off in the deployment).
+translate = ["!*", "handlers", "bufferPool", "logrusPackage", "minimumCallerDepth", "callerInitOnce", "ErrorKey",
+  "std", "New", "levelPrefixOnce", "AllLevels", "*Level", "_", "baseTimestamp"]
+imports = ["*"]
+translate_types = true

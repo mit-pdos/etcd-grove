@@ -1,9 +1,9 @@
-/- The real raftRequest call for AlarmList, factored at the two alarm-specific
-facts about the proposal protocol and the successful apply. -/
+/- The real raftRequest call of an alarm request the server admits (a GET, an ACTIVATE of NOSPACE, a DEACTIVATE). -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Alarm
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AlarmGetProp
 public import Proof.context.ReqKeys
 public import Proof.google_golang_org.protobuf.proto.PbMsgAllocFrac
 
@@ -28,31 +28,22 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-abbrev alarmListRQ := irrAlarm v3rpc.alarmListModel
+/-- **Where the alarm set of a reply stands**: it is the set of the committed log `L` before the request. -/
+def alarmAt (ρ : ReqNames) (S : AlarmSet) : IProp GF :=
+  iprop(∃ L : List EntryModel, ⌜S = kvAlarms ρ.kv.c0 L⌝ ∗ srvRLogLb ρ.raft L)
 
-/-- In the no-alarm workload a GET of all alarms can be proposed at any time. -/
-def alarmListProposable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : Prop :=
-  ∀ on tok, ⊢ reqPropOkMC ρ.kv.au ρ.raft ρ.kv (hdrBoundM on s E tok)
-      alarmListRQ (fun _ _ => iprop(True))
+instance alarmAt_persistent (ρ : ReqNames) (S : AlarmSet) : Persistent (alarmAt (GF := GF) ρ S) := by
+  unfold alarmAt; infer_instance
 
-/-- The caller owns the fresh response while filling its header. -/
-def alarmListApplied (E : apply.AEnv GF) (ρ : ReqNames) : Prop :=
-  ∀ hm resp L,
-    appliedOkM ρ.kv.au E ρ (apply.withHeader alarmListRQ hm) [] resp L ⊢ |={⊤}=>
-      ∃ l : Loc, ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.AlarmResponse.ty) #l⌝ ∗
-        v3rpc.alarmGetReply l
-
-/-- A GET owns a sized protobuf. Freeze its empty Alarms slice and allocate
+/-- The answer owns a sized protobuf. Freeze its Alarms slice and allocate
 its hidden-field invariant. Only the RPC will write the header. -/
-theorem alarmGetReply_of_owned (l : Loc) :
-    alarmRespOwnC (GF := GF) l ⟨none, [], []⟩ ⊢ |={⊤}=> v3rpc.alarmGetReply l := by
-  unfold alarmRespOwnC alarmRespOwnP v3rpc.alarmGetReply
+theorem alarmReplyAt_of_owned (am : apply.AlarmModel) (W : AlarmSet → IProp GF) (S : AlarmSet) (l : Loc)
+    (ms : List AlarmMemC) (hms : alarmMemsOk am S ms) :
+    alarmRespOwnC (GF := GF) l ⟨none, ms, []⟩ ∗ W S ⊢ |={⊤}=> v3rpc.alarmReplyAt am W l := by
+  unfold alarmRespOwnC alarmRespOwnP v3rpc.alarmReplyAt
   simp only [optHdr]
-  iintro ⟨%sc, %ph, %ss, %ps, %v, Hl, %Hv, %Hph, ⟨%ds, Hsl⟩, Hps, ⟨%du, Hu⟩⟩
+  iintro ⟨⟨%sc, %ph, %ss, %ps, %v, Hl, %Hv, %Hph, ⟨%ds, Hsl⟩, #Hps, ⟨%du, Hu⟩⟩, HW⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hn⟩
-  ihave %Hlen := BigSepL2.bigSepL2_length $$ Hps
-  have hnil : ps = [] := List.eq_nil_of_length_eq_zero Hlen
-  subst ps
   rcases v with ⟨st, hd, als, us, sz⟩
   simp only at Hv ⊢
   obtain ⟨hhd, hals, hsz, -⟩ := Hv
@@ -67,69 +58,26 @@ theorem alarmGetReply_of_owned (l : Loc) :
   iframe Header Hpb
   isplitr
   · ipureintro; exact Hn
-  iexists ss
-  iframe Hals Hsl
-
-/-- Auth-off stamping is independent of the caller's metadata. An Alarm
-read neither stamps a primary nor updates member attributes. -/
-theorem alarmListProposable_of_req (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
-    (hau : ρ.kv.au = false)
-    (hp : ⊢ reqPropOk (GF := GF) ρ.kv alarmListRQ (fun _ => iprop(True))) :
-    alarmListProposable s E ρ := by
-  intro on tok
-  rw [hau]
-  iapply reqPropOkMC_intro
-  unfold reqPropOkM
-  isplitl []
-  · unfold primaryStamp
-    rw [ite_eq_right (by show apply.dispatchKind alarmListRQ ≠ .leasePrimary; decide)]
-    itrivial
-  isplitl []
-  · iexists fun _ : List EntryModel => (iprop(True) : IProp GF)
-    isplitl []
-    · iapply hp
-    ipureintro; rfl
-  ipureintro; exact attrIdOk_of_kind _ _ (by decide)
-
-/-- The only fact used about dispatch is the reply of an Alarm GET. -/
-theorem alarmListApplied_of_dispatch (E : apply.AEnv GF) (ρ : ReqNames)
-    (hd : ∀ hm log skip resp err o,
-      apply.dispatchAnswer (GF := GF) (apply.withHeader alarmListRQ hm) log skip resp err null o ⊢
-      ∃ l : Loc, ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.AlarmResponse.ty) #l ∧
-        err = GoInterface.nil⌝ ∗ alarmRespOwnC l ⟨none, [], []⟩) :
-    alarmListApplied E ρ := by
-  intro hm resp L
-  unfold appliedOkM
-  iintro ⟨%x, %x', %o, %skip, -, Hd, -⟩
-  icases hd hm x.log skip resp GoInterface.nil o $$ Hd with ⟨%l, %hr, Hown⟩
-  imod alarmGetReply_of_owned l $$ Hown with Hrep
-  imodintro
-  iexists l; iframe Hrep
-  ipureintro; exact hr.1
-
-theorem alarmListGet (hprop : ∀ γk : KVNames,
-    ⊢ reqPropOk (GF := GF) γk (irrAlarm ⟨W32 0, W32 0, W64 0⟩) (fun _ => iprop(True)))
-    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (hau : ρ.kv.au = false) :
-    alarmListProposable s E ρ ∧ alarmListApplied E ρ := by
-  refine ⟨alarmListProposable_of_req s E ρ hau (hprop ρ.kv), alarmListApplied_of_dispatch E ρ ?_⟩
-  intro hm log skip resp err o
-  iintro H; iExactEq H; rfl
+  iexists ss, ps, ms, S
+  iframe Hals Hsl Hps HW
+  ipureintro; exact hms
 
 abbrev alarmReaders (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(srvLeadTimeReader s ∗ E.RD)
 
 /-- The guard has authenticated before this call. The proposal's own
-auth token comes from the decoded metadata on the same gRPC context. -/
-theorem alarmListRaft (hRR : EtcdServer.raftRequest.spec (GF := GF))
+auth token comes from the decoded metadata on the same gRPC context. A DEACTIVATE is proposed with the right
+to disarm spent (`disarmPropOk`). -/
+theorem alarmRaft (hRR : EtcdServer.raftRequest.spec (GF := GF))
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (A : v3rpc.KVAns GF)
-    (hprop : alarmListProposable s E ρ) (happly : alarmListApplied E ρ)
+    (am : apply.AlarmModel) (ha : apply.alarmActOk am)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (tok : Option GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isServerReqM ρ.kv.au s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
-      context.isContext ci cd ∗ grpcRunCtx ci ∗ auth.ctxToken (GoInterface.ok ci) tok ⊢
-    authRaftOk s ci alarmListRQ etcdserverpb.AlarmResponse.ty
-      iprop(alarmReaders s E ∗ A.revR) (v3rpc.alarmGetResult iprop(alarmReaders s E ∗ A.revR)) := by
-  iintro ⟨#Hp, #Hsrv, #Hid, #Hctx, #Hrc, #Htok⟩
+      context.isContext ci cd ∗ grpcRunCtx ci ∗ auth.ctxToken (GoInterface.ok ci) tok ∗ disarmPropOk ρ.kv (irrAlarm am) ⊢
+    authRaftOk s ci (irrAlarm am) etcdserverpb.AlarmResponse.ty
+      iprop(alarmReaders s E ∗ A.revR) (v3rpc.alarmResult am (alarmAt ρ) iprop(alarmReaders s E ∗ A.revR)) := by
+  iintro ⟨#Hp, #Hsrv, #Hid, #Hctx, #Hrc, #Htok, #Hdz⟩
   ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   ihave #Hlib := libCtxOk_of_runCtx ci $$ Hrc
@@ -141,16 +89,23 @@ theorem alarmListRaft (hRR : EtcdServer.raftRequest.spec (GF := GF))
   iintro %p !> %Φ ⟨⟨⟨Hrd, Hard⟩, HR⟩, Hirr⟩ HΦ
   imod Hid with Hcred
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
-  ihave Hperm := hprop true tok
-  ihave Hperm := and_intro (PROP := IProp GF) true_intro .rfl $$ Hperm
   iapply wp_fupd
-  wp_apply hRR s E ρ ci cd tok p alarmListRQ (fun _ _ => iprop(True)) iprop(True) [] rfl
-    (apply.irrDepthOk_of_txn_none rfl) $$ [Hrd Hard Hcred Hirr Hperm]
+  wp_apply hRR s E ρ ci cd tok p (irrAlarm am) (fun _ _ => iprop(True)) iprop(True) [] rfl
+    (apply.irrDepthOk_of_txn_none rfl) $$ [Hrd Hard Hcred Hirr]
       as %resp %err ⟨Hrd, Hard, Hres⟩
   · iframe # Hrd Hard Hcred Hirr
-  icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, -, Hok, -⟩ | ⟨⟨%Hre, %Hne⟩, #HaE, -⟩)
+    isplit
+    · itrivial
+    iapply reqPropOkMC_alarm _ _ _ _ _ ha $$ Hdz
+  icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, #HL, Hok, -⟩ | ⟨⟨%Hre, %Hne⟩, #HaE, -⟩)
   · subst err; subst rq'
-    imod happly hm resp L $$ Hok with ⟨%l, %Hl, Hreply⟩
+    ihave ⟨%l, %ms, %h, Hown⟩ := appliedOkM_alarm ρ.kv.au E ρ (apply.withHeader (irrAlarm am) hm) [] resp L am
+      (dispatchKind_irrAlarm am) rfl $$ Hok
+    imod alarmReplyAt_of_owned am (alarmAt ρ) (kvAlarms ρ.kv.c0 L) l ms h.2 $$ [Hown] with Hreply
+    · iframe Hown
+      iunfold alarmAt
+      iexists L
+      iframe HL; ipureintro; rfl
     imodintro
     iapply HΦ
     isplitl []
@@ -160,8 +115,8 @@ theorem alarmListRaft (hRR : EtcdServer.raftRequest.spec (GF := GF))
     · ipureintro; rfl
     iexists l
     isplitr
-    · ipureintro; exact Hl
-    unfold v3rpc.alarmGetResult alarmReaders
+    · ipureintro; exact h.1
+    unfold v3rpc.alarmResult alarmReaders
     iframe Hrd Hard HR
     iintro -; iexact Hreply
   · imodintro
@@ -170,7 +125,7 @@ theorem alarmListRaft (hRR : EtcdServer.raftRequest.spec (GF := GF))
     iright
     isplitr
     · ipureintro; exact ⟨Hre, Hne⟩
-    unfold v3rpc.alarmGetResult alarmReaders
+    unfold v3rpc.alarmResult alarmReaders
     iframe Hrd Hard HR
     iintro %h; exact (Hne h).elim
 

@@ -241,19 +241,30 @@ theorem mvcc.newWatchableStore.wp_proof
   · iunfold mvcc.watchToks; iexact Htw
   isplitl [Hok]
   · iexact Hok
-  isplitr [Hstop Hab Hpn Hcr2 Hcr4 Htok Hnl Hlc Hrdk HrevL]
+  icases mvcc.rep_nReadersRev _ $$ Hmus with ⟨Hmus, HmusV⟩
+  isplitr [Hstop Hab Hpn Hcr2 Hcr4 Htok Hnl Hlc Hrdk HrevL HmusV]
   · have hjr : mvcc.nJobRd (some d) ≤ mvcc.nReaders := by
       have := mvcc.nReaders_val; have := mvcc.nJobRd_le (some d); omega
-    ihave Hmus := mvcc.rep_nReaders _ $$ Hmus
     icases mvcc.rep_sub _ (mvcc.nJobRd (some d)) _ hjr $$ Hmus with ⟨Hmus, -⟩
     iapply mvcc.watchReaders_of «$r0_ptr» st γ
     iframe Hreaders Hmus
-  iframe HcpIs Hwreg Hlc HrevL
+  iframe HcpIs Hwreg Hlc
   isplitl [Hstop]
   · iexists stc
     iframe stopc
     iunfold mvcc.stopCloser
     iexists γstc; iexact Hstop
+  isplitr [HrevL HmusV]
+  rotate_left
+  · -- the `Rev` slots: the inner store's, each with one of the watchable store's lock
+    iunfold mvcc.revStockI at HrevL
+    icases HrevL with ⟨%s0, #Hl0, Hrk, Hrs⟩
+    ihave %Hs0 : ⌜s0 = st⌝ $$ []
+    · iapply mvcc.api.locIs_agree γ.st.api s0 st; iframe Hl0 Hloc
+    subst Hs0
+    iunfold mvcc.revStockW
+    iframe Hrk Hrs
+    iexact HmusV
   iunfold mvcc.api.newClient
   iframe Hab Hpn Hcr2 Hcr4 Hclb Htok Hnl Hloc Hrdk
 

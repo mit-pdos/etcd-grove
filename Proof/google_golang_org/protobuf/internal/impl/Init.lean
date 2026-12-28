@@ -9,6 +9,7 @@ module
 
 public import Proof.google_golang_org.protobuf.PkgInit
 public import Perennial.Proof.strconv.Link
+public import Proof.google_golang_org.protobuf.encoding.prototext.Init
 public import Proof.google_golang_org.protobuf.internal.pragma.Init
 public import Proof.runtime.PkgInitExt
 
@@ -50,7 +51,8 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   iframe Hown
   iintro Hown
   wp_auto
-  wp_apply (_root_.Perennial.google_golang_org.protobuf.internal.pragma.wp_initialize'_lb _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
+  wp_apply (_root_.Perennial.google_golang_org.protobuf.internal.pragma.wp_initialize'_lb _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
+  wp_apply (_root_.Perennial.google_golang_org.protobuf.encoding.prototext.wp_initialize'_lb _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.strconv _root_.Perennial.strconv.initialize'
       EtcdGrove.ExternalInit.strconv _root_.Perennial.strconv.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   wp_call  -- wireTypes: its trusted initializer does nothing

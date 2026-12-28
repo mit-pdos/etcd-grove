@@ -460,11 +460,12 @@ noncomputable def RealFIFO.Pop.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$f" (Lam BAnon
   (Seq (App (Val exceptionDo)
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef RealFIFO.ty go!"initialPopulationCount"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RealFIFO.ty)))) (Var "f")))) (Val #(W64 0)))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef RealFIFO.ty go!"initialPopulationCount"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RealFIFO.ty)))) (Var "f")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RealFIFO.ty) go!"checkSynced_locked"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RealFIFO.ty)))) (Var "f"))) (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef RealFIFO.ty go!"initialPopulationCount"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RealFIFO.ty)))) (Var "f"))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef RealFIFO.ty go!"initialPopulationCount"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RealFIFO.ty)))) (Var "f")))) (Val #(W64 1))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))
   (App (Val doExecute)
   (Val #()))))
   (Val #())))

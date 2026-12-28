@@ -6,5 +6,3 @@
 # every heap). An anonymous premise (`(∀ G L, …) →`, Dsverify's form) is listed as `anon:<head>`; the
 # gate sees them since 2026-11-28 (the six lines below, `grandfathered (2026-11-28)`: in the statements
 # before then, not new premises).
-Spec/github_com/mit_pdos/etcd_grove/examples/k8s/all/TopLevelRobustness.lean:k8s_robust_single_process Hprem₁ unwitnessed grandfathered (2026-11-25): no witness yet
-Spec/github_com/mit_pdos/etcd_grove/examples/k8s/all/TopLevelRobustness.lean:k8s_robust_single_process Hprem₂ unwitnessed grandfathered (2026-11-25): no witness yet

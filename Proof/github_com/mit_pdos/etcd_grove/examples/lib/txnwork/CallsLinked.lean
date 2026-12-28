@@ -40,7 +40,7 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- `cli.Get(ctx, listFrom, WithRange(listTo))` by `New`'s client of the members `ms`, with a read
 update or none (see the file header). -/
-theorem client_List_st [HasExt reflectExt] (api : Loc)
+theorem client_List_st [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc)
     (ms : List (client.SrvAt GF)) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (sl : GoSlice) (Q : KVState → IProp GF)
     (hsz : opSizeOk (opGetModel listFrom [withRangeM listTo])) :
@@ -102,12 +102,12 @@ theorem client_List_st [HasExt reflectExt] (api : Loc)
     iright
     ipureintro; exact Herr.1
 
-theorem client_List_st_law_holds [HasExt reflectExt] : client_List_st.law (GF := GF) (hG := hG) :=
+theorem client_List_st_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_List_st.law (GF := GF) (hG := hG) :=
   client_List_st
 
 /-- `txn_Commit_st` within the workload `wl` (FIT (A) step 2, #81): the members' registrations within `wl`,
 the transaction within it. -/
-theorem txn_Commit_stW [HasExt reflectExt] (tp : Loc)
+theorem txn_Commit_stW [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (tp : Loc)
     (ms : List (client.SrvAt GF)) (wl : Option KVWl) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (b : TxnBuild) (Q : KVState → IProp GF) (cs : List (linkv.MCmp GoString GoString))
     (t e : List (linkv.MOp GoString GoString)) (hb : b.model = clientTxn cs t e)
@@ -138,7 +138,6 @@ theorem txn_Commit_stW [HasExt reflectExt] (tp : Loc)
   have hwl : txn.txnReadonly (txnWireOf b.model) = false → KVOp.inWO wl (.txn (txnWireOf b.model)) :=
     fun _ => by rw [hw]; exact Hwl
   have hp : client.TxnModel.plain b.model := by rw [hb]; exact clientTxn_plain cs t e
-  have hin : client.txnModelIn (txnWireOf b.model) := by rw [hw]; exact txnModelIn_txnOf cs t e
   have hro := txnReadonly_txnOf cs t e
   ihave #Hst' := srvStart_both ms $$ Hst
   unfold callUpd callRes
@@ -162,7 +161,7 @@ theorem txn_Commit_stW [HasExt reflectExt] (tp : Loc)
         BigAndL.bigAndL_persistent fun {_ _} _ => inferInstance
       exact intuitionistic_alias.trans (intuitionistically_mono (BigAndL.bigAndL_mono hm))
     ihave #Hau' := hbox $$ Hau
-    wp_apply (client.client_txn_anyW tp ms wl (W64 0) ci cd b Q [] (client.txnNestPre_of_plain _ hp hin) hwl hsz) $$ [Hlt Hobj]
+    wp_apply (client.client_txn_anyW tp ms wl (W64 0) ci cd b Q [] (client.txnWireDepthOk_of_plain _ hp) hwl hsz) $$ [Hlt Hobj]
       as %resp %err ⟨Hlt, Hout⟩
     · iframe Hlt Hobj
       iframe #
@@ -176,7 +175,10 @@ theorem txn_Commit_stW [HasExt reflectExt] (tp : Loc)
       unfold client.txnReplied
       simp only [hro, hser, Bool.false_eq_true, ↓reduceIte]
       icases Hr with ⟨%log, -, %Hlk, %Hp, -, ⟨%ltq, -, #HQ⟩⟩
-      obtain ⟨hlen, hb3, -, hrev, -, -, hok, hrel⟩ := Hp
+      obtain ⟨hlen, hb3, -, hrev, -, -, hok, hrel, -⟩ := Hp
+      rw [txn.logRes_latest log (linkv.txnOf cs t e) fun _ o ho => by
+        rw [txnModelIn_txnOf cs t e o (by unfold TxnModel.branch at ho; split at ho <;> simp [ho])]
+        decide] at hrel
       have hr : ((kvStateOf log ltq).rev + 1 : Nat) = log.length := client.kvStateOf_rev_succ _ hlen
       have hs : (kvStateOf log ltq).kvs = mvcc.stateAfter log := kvStateOf_kvs _
       iexists m, kvStateOf log ltq
@@ -210,7 +212,7 @@ theorem txn_Commit_stW [HasExt reflectExt] (tp : Loc)
         rw [hw]
         iExactEq H; rfl
     ihave Hau' := (BigAndL.bigAndL_mono hm) $$ Hau
-    wp_apply (client.client_txn_anyW tp ms wl (W64 0) ci cd b Q [] (client.txnNestPre_of_plain _ hp hin) hwl hsz)
+    wp_apply (client.client_txn_anyW tp ms wl (W64 0) ci cd b Q [] (client.txnWireDepthOk_of_plain _ hp) hwl hsz)
       $$ [Hlt Hobj Hau' Hone]
       as %resp %err ⟨Hlt, Hout⟩
     · iframe Hlt Hobj
@@ -249,7 +251,7 @@ theorem txn_Commit_stW [HasExt reflectExt] (tp : Loc)
 
 /-- **`Commit()` of the model's transaction** through a client of the members `ms` (see the file
 header): its update by its kind, one per member. -/
-theorem txn_Commit_st [HasExt reflectExt] (tp : Loc)
+theorem txn_Commit_st [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (tp : Loc)
     (ms : List (client.SrvAt GF)) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (b : TxnBuild) (Q : KVState → IProp GF) (cs : List (linkv.MCmp GoString GoString))
     (t e : List (linkv.MOp GoString GoString)) (hb : b.model = clientTxn cs t e)
@@ -285,10 +287,10 @@ theorem txn_Commit_st [HasExt reflectExt] (tp : Loc)
     exact client.kvRegsAt_W none x
   · ipureintro; exact KVOp.inWO_none _
 
-theorem txn_Commit_st_law_holds [HasExt reflectExt] : txn_Commit_st.law (GF := GF) (hG := hG) :=
+theorem txn_Commit_st_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : txn_Commit_st.law (GF := GF) (hG := hG) :=
   txn_Commit_st
 
-theorem txn_Commit_stW_law_holds [HasExt reflectExt] : txn_Commit_stW.law (GF := GF) (hG := hG) :=
+theorem txn_Commit_stW_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : txn_Commit_stW.law (GF := GF) (hG := hG) :=
   txn_Commit_stW
 
 end proofs

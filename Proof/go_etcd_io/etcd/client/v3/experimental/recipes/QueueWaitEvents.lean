@@ -70,6 +70,7 @@ theorem waitEvents.wp_proofQueue (wp_Err : WatchResponse.Err.spec (GF := GF) (hG
   icases H with ⟨HP, Hcons⟩
   ihave Helem := Hmap $$ %_ %_ HP
   iunfold queueWatchEvent at Helem
+  iunfold client.cursorWatchElem at Helem
   icases Helem with ⟨%r, %c, %c', #Hevs, #Hse, #Hc, #Hnext, %Hle, #Hok⟩
   rw [Int.toNat_natCast] at *
   ihave %HcurEq := mono_list_idx_agree γ.cur _ cur c $$ Hidx Hc

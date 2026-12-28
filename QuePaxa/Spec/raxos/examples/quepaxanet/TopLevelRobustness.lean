@@ -30,7 +30,11 @@ local states `σ k`), none of which crashes:
   back and connects to every proxy), then `remote.ServeClient` at its serve address, an operation one
   request (a `ClientBatch` of one command, sent to every proxy) answered by the first reply within
   its wait, at most 20 requests;
-* server `i`'s machine (`σ (1 + m + i)`, `m` the number of clients, `quepaxanet.Server(d, i)`): waits
+* server `i`'s machine (`σ (1 + m + i)`, `m` the number of clients, `quepaxanet.Server(d, i)`): **returns
+  at once if its environment sets `HTTP_PROXY`, `http_proxy`, `HTTPS_PROXY` or `https_proxy`** (not to
+  `""`; `proxyEnvSet`, #102, 2026-12-25: grpc-go would send the replica's dials to that proxy, starting
+  with a `CONNECT`), so the theorem says nothing of a replica behind a proxy: such a server is one that
+  never starts. The other two programs make no gRPC connection and do not look. Otherwise it waits
   for the configuration, then runs QuePaxa replica `i + 1` (its proxy over TCP, its recorder over
   gRPC, its proposers, which dial every recorder over gRPC) with the resident key-value store.
 

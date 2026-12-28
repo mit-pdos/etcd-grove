@@ -5,7 +5,7 @@ address's net protocols"; `notes/axiom-review/http-reserve-addrproto.md`; #84 S3
 
 An address's HTTP protocol `P` is recorded in the net extension's per-address protocols (`httpProtoAtG a P`,
 `Boundary.lean`: `addrProto a (httpCliP P) (httpSrvP P)`, opaque protocols with no law, as grpc's
-`grpcCliPI`/`grpcSrvPI`), set once: a program over the net extension may listen at `a`, accept, dial and read, but
+`grpcSrvPI`; `grpcCliPI` has two), set once: a program over the net extension may listen at `a`, accept, dial and read, but
 writes nothing on a connection to `a` but the empty write, and what it reads meets an opaque protocol, so tells it
 nothing. net/http itself does not run over these protocols: its client and server are the HTTP boundary's axioms,
 outside the extension; the protocols record `a`'s HTTP protocol and keep raw net code from answering or sending at

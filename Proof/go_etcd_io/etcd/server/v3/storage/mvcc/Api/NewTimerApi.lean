@@ -439,7 +439,7 @@ abbrev newWatchableStore.specT : Prop :=
       mvcc.writerReg st γ.st ∗
       newWsClientT γ.st d r.crev st Z ∗
       lease.leaseOwn γl Ls (mvcc.pendItems ([[], []] ++ R) []) ∗
-      mvcc.resumeBackM d r hk dq Post Y ∗ £ 1 ∗ mvcc.revLentI γ.st false }}
+      mvcc.resumeBackM d r hk dq Post Y ∗ £ 1 ∗ mvcc.revStockW s st γ }}
 
 theorem newWatchableStore.wp_proofT
     (hNop : zap.NewNop.spec (GF := GF) (hG := hG))
@@ -578,15 +578,26 @@ theorem newWatchableStore.wp_proofT
   iframe HhookP Hsclose wg Hret Hlo Hrb
   isplitl [Htw]; · iunfold mvcc.watchToks; iexact Htw
   isplitl [Hok]; · iexact Hok
-  isplitr [Hstop Hcr4 Htok Hlc Hrdk HobsT HrevL]
+  icases mvcc.rep_nReadersRev _ $$ Hmus with ⟨Hmus, HmusV⟩
+  isplitr [Hstop Hcr4 Htok Hlc Hrdk HobsT HrevL HmusV]
   · have hjr : mvcc.nJobRd (some d) ≤ mvcc.nReaders := by
       have := mvcc.nReaders_val; have := mvcc.nJobRd_le (some d); omega
-    ihave Hmus := mvcc.rep_nReaders _ $$ Hmus
     icases mvcc.rep_sub _ (mvcc.nJobRd (some d)) _ hjr $$ Hmus with ⟨Hmus, -⟩
     iapply mvcc.watchReaders_of «$r0_ptr» st γ; iframe Hreaders Hmus
-  iframe HcpIs Hwreg Hlc HrevL
+  iframe HcpIs Hwreg Hlc
   isplitl [Hstop]
   · iexists stc; iframe stopc; iunfold mvcc.stopCloser; iexists γstc; iexact Hstop
+  isplitr [HrevL HmusV]
+  rotate_left
+  · -- the `Rev` slots: the inner store's, each with one of the watchable store's lock
+    iunfold mvcc.revStockI at HrevL
+    icases HrevL with ⟨%s0, #Hl0, Hrk, Hrs⟩
+    ihave %Hs0 : ⌜s0 = st⌝ $$ []
+    · iapply mvcc.api.locIs_agree γ.st.api s0 st; iframe Hl0 Hloc
+    subst Hs0
+    iunfold mvcc.revStockW
+    iframe Hrk Hrs
+    iexact HmusV
   iunfold newWsClientT
   iframe Hcr4 Hclb Htok Hloc Hrdk HobsT
 
@@ -640,7 +651,7 @@ abbrev mvccNew.specT : Prop :=
         mvcc.writerReg st γ.st ∗
         newWsClientT γ.st d r.crev st Z ∗
         lease.leaseOwn γl Ls (mvcc.pendItems ([[], []] ++ R) []) ∗
-        mvcc.resumeBackM d r hk dq Post Y ∗ £ 1 ∗ mvcc.revLentI γ.st false }}
+        mvcc.resumeBackM d r hk dq Post Y ∗ £ 1 ∗ mvcc.revStockW s st γ }}
 
 private theorem nta_slots_take2 (Q : IProp GF) (n : Nat) (h : 2 ≤ n) :
     ([∗list] _x ∈ List.replicate n (), Q) ⊢
@@ -742,7 +753,7 @@ abbrev New.specT : Prop :=
         □ (∀ N : CoPset, ⌜↑mvccN ⊆ N⌝ -∗
             TimerSlot.live r_t -∗ TimerSlot.observing γ bk g_t ={N}=∗
             mvccBackend γ TimerSlot.quarter (etcdStorage bk) Pk) ∗
-        mvccReaders γ mvccReaderN ∗ mvccRevLent γ false ∗
+        mvccReaders γ mvccReaderN ∗ mvccRevSlots γ mvccRevN ∗
         (∃ rd : GoFunc, lease.rdOwn γl rd ∗ mvccDeleter rd γ) ∗
         lease.leaseOwn γl Ls (pendItems σ.log []) ∗ ⧖ (logCh σ.log) ∗
         (if u then iprop(storageHook (etcdStorage bk) dq f ∗ Post ∗ Y) else iprop(True)) }}
@@ -841,6 +852,13 @@ theorem New.wp_proofT
   imod watchReaders_split ws st γw _ $$ Hrds with ⟨Hrds, Htks⟩
   imod rdkPool_init γw.st (watchSlots ws st γw) _ $$ [Hrdk Htks Hrds] with ⟨#Hpool, Htks⟩
   · iframe Hrdk Htks Hrds
+  -- the `Rev` slots, in their pool
+  iunfold revStockW at HrevL
+  icases HrevL with ⟨Hrvk, HrvS, HrvW⟩
+  ihave HrvS := revStock_watchSlots ws st γw $$ [HrvS HrvW]
+  · iframe HrvS HrvW
+  imod revkPool_init γw.st (watchSlots ws st γw) _ $$ [Hrvk HrvS] with ⟨#HrvP, HrevL⟩
+  · iframe Hrvk HrvS
   have hrb' : receiptBound GF ≤ 2 ^ 63 - 2 := by omega
   imod watchTokPool_alloc γw ⊤ hrb' $$ Htw with #Htp
   ihave #Hfree' : certFree (GF := GF) γw.st $$ []
@@ -856,7 +874,7 @@ theorem New.wp_proofT
     iunfold isMvcc; iintro !>; iright
     iunfold isMvccWatchable
     iexists ws, st, γw
-    iframe Hws Htp Hpool Hloc Hcp Hfree'
+    iframe Hws Htp HrvP Hpool Hloc Hcp Hfree'
     ipureintro; exact ⟨rfl, rfl⟩
   imodintro
   iapply HΦ
@@ -915,7 +933,7 @@ theorem New.wp_proofT
       have h2 : nReaders = backend.rdStockN - 2 := rfl
       omega
     rw [← hN]; iexact Htks
-  isplitl [HrevL]; · iunfold mvccRevLent; iexact HrevL
+  isplitl [HrevL]; · iunfold mvccRevSlots; rw [show mvccRevN = revPoolN from rfl]; iexact HrevL
   iframe HLo Hrc Hres
   iexists rd; iframe Hro
   iapply (mvccDeleter_of hTODO _ _ (watchableStore.Write.wp_proofApi hWr ws) rd γw.st) $$ [$Hpkg $Hmv $Hrdc]

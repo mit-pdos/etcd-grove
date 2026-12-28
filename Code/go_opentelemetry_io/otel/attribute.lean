@@ -1072,7 +1072,7 @@ attribute [instance] «Type».TypeAssumptions.underlying
 
 structure Value [GooseExts] where
   mk ::
-  vtype' : Type'
+  vtype' : _root_.Perennial.go_opentelemetry_io.otel.«attribute».Type'
   numeric' : w64
   stringly' : GoString
   slice' : GoInterface
@@ -1100,7 +1100,7 @@ class Value.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   type_repr : go.TypeReprUnderlying Value.underlying Value
   underlying : go.UnderlyingDirectedEq Value.ty Value.underlying
   get_vtype : ∀ (x : Value), go.IsGoStepPureDetTagged under (StructFieldGet Value.underlying go!"vtype") #x (Val #(x.vtype'))
-  set_vtype : ∀ (x : Value) (y : Type'), go.IsGoStepPureDetTagged under (StructFieldSet Value.underlying go!"vtype") (PairV #x #y) (Val #(({ x with vtype' := y } : Value)))
+  set_vtype : ∀ (x : Value) (y : _root_.Perennial.go_opentelemetry_io.otel.«attribute».Type'), go.IsGoStepPureDetTagged under (StructFieldSet Value.underlying go!"vtype") (PairV #x #y) (Val #(({ x with vtype' := y } : Value)))
   get_numeric : ∀ (x : Value), go.IsGoStepPureDetTagged under (StructFieldGet Value.underlying go!"numeric") #x (Val #(x.numeric'))
   set_numeric : ∀ (x : Value) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Value.underlying go!"numeric") (PairV #x #y) (Val #(({ x with numeric' := y } : Value)))
   get_stringly : ∀ (x : Value), go.IsGoStepPureDetTagged under (StructFieldGet Value.underlying go!"stringly") #x (Val #(x.stringly'))

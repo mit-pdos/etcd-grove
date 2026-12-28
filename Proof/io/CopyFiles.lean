@@ -60,6 +60,7 @@ theorem os.File.WriteTo.wp_proofCp (wp_WriteAt : os.File.WriteAt.specLong (GF :=
       os.ownFile bf fdd nd (DFrac.own 1) ∗ osFd fdd (DFrac.own 1) dd ∗
       os.ownFile f fds ns (DFrac.own 1) ∗ osFd fds (DFrac.own 1) ds ∗
       osMeta ds.ino qm m ∗ osBytes ds.ino 0 qb bs ∗
+      ⌜FsNoErrIno → o.toNat < bs.length → err = interface.nil⌝ ∗
       io.copyDst dd.ino (fun vs => err = interface.nil → vs = (bs.map (·.1)).drop o.toNat) ∗
       ∃ (od os' : w64), os.ownOff bf od ∗ os.ownOff f os' ∗
         ⌜err = interface.nil → os' = W64 bs.length ∧ od = W64 (bs.length - o.toNat)⌝ }} := by
@@ -139,7 +140,7 @@ theorem os.File.WriteTo.wp_proofCp (wp_WriteAt : os.File.WriteAt.specLong (GF :=
     iframe
     ipureintro; omega
   wp_apply (os.File.ReadFrom.wp_proofCp wp_WriteAt bf f fdd fds nd ns dd ds m qm qb bs o.toNat 0 hfdd hfds hwr hrd
-    hbs hm) $$ [Hdfd Hsfd Hfdd Hfds Hm Hbs HS] as %n %err ⟨Hbf, Hfdd, Hf, Hfds, Hm, Hbs, HF⟩
+    hbs hm) $$ [Hdfd Hsfd Hfdd Hfds Hm Hbs HS] as %n %err ⟨Hbf, Hfdd, Hf, Hfds, Hm, Hbs, Hne, HF⟩
   · iunfold os.ownFile
     iframe; iframe #
   iapply HΦ
@@ -169,10 +170,10 @@ theorem io.CopyFiles.wp_proof (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) 
   wp_call
   try wp_auto
   wp_apply (os.File.WriteTo.wp_proofCp wp_WriteAt bf fdd nd dd f fds ns ds o qm qb m bs
-    hwr hrd hfdd hfds ho0 hob hbs hm) $$ [Hbf Hfdd Hbo Htr Hf Hfds Hfo Hm Hbs] as %n %err Hres
+    hwr hrd hfdd hfds ho0 hob hbs hm) $$ [Hbf Hfdd Hbo Htr Hf Hfds Hfo Hm Hbs] as %n %err ⟨Hbf, Hfdd, Hf, Hfds, Hm, Hbs, -, Hres⟩
   · iframe; iframe #
   iapply HΦ
-  iexact Hres
+  iframe
 
 omit [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] in
 /-- Two ordinary files, as in etcdutl copyAndVerifyDB. -/
@@ -193,6 +194,7 @@ theorem io.CopyFiles.wp_proofPlain (wp_WriteAt : os.File.WriteAt.specLong (GF :=
       os.ownFile bf fdd nd (DFrac.own 1) ∗ osFd fdd (DFrac.own 1) dd ∗
       os.ownFile f fds ns (DFrac.own 1) ∗ osFd fds (DFrac.own 1) ds ∗
       osMeta ds.ino qm m ∗ osBytes ds.ino 0 qb bs ∗
+      ⌜FsNoErrIno → o.toNat < bs.length → err = interface.nil⌝ ∗
       io.copyDst dd.ino (fun vs => err = interface.nil → vs = (bs.map (·.1)).drop o.toNat) ∗
       ∃ (od os' : w64), os.ownOff bf od ∗ os.ownOff f os' ∗
         ⌜err = interface.nil → os' = W64 bs.length ∧ od = W64 (bs.length - o.toNat)⌝ }} := by

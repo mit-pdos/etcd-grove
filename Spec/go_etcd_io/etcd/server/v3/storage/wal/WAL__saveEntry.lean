@@ -66,7 +66,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.saveEntry.spec (P : WalPbIn GF)
           walHandleIn P Mr w dir
             { h with rest := h.rest - 1, out := out', pend := pend', enti := e.Index', sz := sz' }
             TailMetaW) ∨
-      ⌜err ≠ GoInterface.nil⌝ }}
+      ⌜err ≠ GoInterface.nil⌝ ∗ errReadable err }}
 
 end spec
 

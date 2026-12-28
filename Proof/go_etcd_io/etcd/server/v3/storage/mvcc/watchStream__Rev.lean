@@ -30,10 +30,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 theorem mvcc.watchStream.Rev.wp_proof : mvcc.watchStream.Rev.spec (GF := GF) (hG := hG) := by
-  intro w γ ι Q
+  intro w γ ι rt Q
   wp_start as ⟨Hws, Hrt, Hau⟩
   icases mvcc.api.isMvccWatchStream_open w γ ι $$ Hws with
-    ⟨%γw, %γc, %s, %st, %γo, %hι, #Hinv, #Hws, #Htp, #Hrp, #Hpf⟩
+    ⟨%γw, %γc, %s, %st, %γo, %hι, #Hinv, #Hws, #⟨Htp, Hrvk⟩, #Hrp, #Hpf⟩
   obtain ⟨hι, hγ⟩ := hι
   iunfold mvcc.isWatchStreamAt at Hws
   iNamed Hws
@@ -42,19 +42,16 @@ theorem mvcc.watchStream.Rev.wp_proof : mvcc.watchStream.Rev.spec (GF := GF) (hG
   ihave Hcb := mvcc.api.rev_readCb γ Q $$ Hau
   wp_auto_lc 1
   iapply fupd_wp
-  ihave Hrt : ownToks (GF := GF) γw.st.api.rdk 1 $$ [Hrt]
-  · iunfold mvcc.api.mvccReaders at Hrt; (try rw [hγ]); iexact Hrt
-  imod mvcc.watchReader_lend s st γw $$ [$Hlc1 $Hrp $Hrt] with ⟨HPR, Hloan⟩
+  imod mvcc.api.watchParams_lend s st γw _ hγ rt $$ [$Hlc1 $Hrp $Hrvk $Hrt] with ⟨HPR, Hloan⟩
   imodintro
   wp_apply wp_with_defer as %defer defer
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold mvcc.isWatchable at Hwable
   icases Hwable with ⟨%wi, %hwa, #Hwatch, #Hprog, #HprogAll, #Hrev⟩
+  ihave #Hrev := Hrev $$ %rt
   have hwi : wi = ⟨go.GoType.PointerType watchableStore.ty, #s⟩ := by
     simp only [interface.mkOk, GoInterface.ok.injEq] at hwa; exact hwa.symm
   subst hwi
-  ihave HPR : (mvcc.storeWatchParams s st γw).R $$ [HPR]
-  · simp only [mvcc.storeWatchParams]; iexact HPR
   ihave Hcb : (mvcc.storeWatchParams s st γw).RevCb
       (fun L => iprop(∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜σ.log = L⌝)) $$ [Hcb]
   · simp only [mvcc.storeWatchParams]; rw [hγ]; iexact Hcb
@@ -63,8 +60,6 @@ theorem mvcc.watchStream.Rev.wp_proof : mvcc.watchStream.Rev.spec (GF := GF) (hG
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked $HR]
   simp only [mvcc.storeWatchParams]
   imod Hloan $$ HPR with Hrt
-  ihave Hrt : mvcc.api.mvccReaders (GF := GF) γ 1 $$ [Hrt]
-  · iunfold mvcc.api.mvccReaders; (try rw [← hγ]); iexact Hrt
   imodintro
   wp_auto
   iapply HΦ

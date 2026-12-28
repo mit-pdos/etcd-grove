@@ -100,7 +100,7 @@ abbrev bootstrapSnapshot.specAt (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       (match m with
        | .restart γd img Rm C =>
           (snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm C ∨
-            snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ C) ∗ backend.onFs Fs.osAboveInv
+            snapDirReopen (config.snapDirOf cfg.DataDir') γd img Rm C) ∗ backend.onFs Fs.osAboveInv
        | .held H γd img Rm =>
           ⌜bootstrapSnapDirClean.specAt H⌝ ∗ H (config.snapDirOf cfg.DataDir') γd img Rm ∗
             backend.onFs Fs.osAboveInv
@@ -115,7 +115,7 @@ abbrev bootstrapSnapshot.specAt (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   {{ (ss : Loc), RET #ss;
       snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
       (match m with
-       | .restart γd img Rm C => snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ C
+       | .restart γd img Rm C => snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ snapDirAll γd ∗ C
        | .held H γd img Rm => H (config.snapDirOf cfg.DataDir') γd img Rm
        | .lent R jm qm hm sn nl q r Ld LdJ =>
           backend.onFs iprop(∃ (hm' : Fs.NamesH) (js : Fs.Ino) (hs : Fs.NamesH) (n : Nat),

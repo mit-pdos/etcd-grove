@@ -30,6 +30,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta.PkgIni
 public import Code.go_etcd_io.etcd.server.v3.etcdserver
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Base
+public import Proof.runtime.StartCell
 public import Proof.go_etcd_io.etcd.pkg.v3.httputil.PkgInit
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Base
@@ -109,8 +110,12 @@ end golang_org.x.time.rate
 
 namespace github_com.xiang90.probing
 
+/-- The error read by Remove when the target is missing. -/
+def proberInit : IProp GF :=
+  iprop(∃ e : GoInterface, globalAddr ErrNotFound ↦□ e)
+
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.github_com.xiang90.probing :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init proberInit
 instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.github_com.xiang90.probing :=
   build_get_is_pkg_init_wf
 
@@ -140,7 +145,9 @@ trust-boundary axiom `linkHeartbeatMessage_init`'s);
 (2026-10-23) `RaftPrefix` (`http.go`), the pipeline's path, is `"/raft"`, read-only for good,
 and (2026-10-24) `ProbingPrefix`, `RaftStreamPrefix` and `RaftSnapshotPrefix` its `probing`,
 `stream` and `snapshot` subpaths;
-(stage 5b) `ConnReadTimeout` (`peer.go`) is five seconds, read-only for good. -/
+(stage 5b) `ConnReadTimeout` (`peer.go`) is five seconds, and `ConnWriteTimeout` too; each a variable that
+`main` may set at its start (`startCell`, 2026-12-24; until then read-only for good), read-only once the start is
+over (`startCell_over`). -/
 abbrev rafthttpInit : IProp GF :=
   iprop(EtcdGrove.errorsNewVar ErrExceedSizeLimit go!"rafthttp: error limit exceeded" ∗
     (EtcdGrove.msgOwn (globalAddr linkHeartbeatMessage) DFrac.discard hbSt ∗
@@ -170,8 +177,8 @@ abbrev rafthttpInit : IProp GF :=
     (∃ v : Loc, globalAddr disconnectedPeers ↦□ v ∗
       ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) v [go!"Local", go!"Remote"]⌝) ∗
     -- (2026-10-23, rafthttp stage 5b) the stream writer's heartbeat period's base (`peer.go`,
-    -- translated): `DefaultConnReadTimeout`, five seconds, read-only for good (tests change it)
-    globalAddr ConnReadTimeout ↦□ (W64 5000000000) ∗
+    -- translated): `DefaultConnReadTimeout`, five seconds; `main` may store it again at its start
+    EtcdGrove.startCell (globalAddr ConnReadTimeout) (W64 5000000000 : w64) ∗
     -- (2026-10-23, rafthttp stage 5b) the heartbeat's size (`stream.go`, untranslated), which the
     -- stream writer counts: some `int`, read-only for good
     (∃ n : w64, globalAddr linkHeartbeatSize ↦□ n ∗ ⌜0 ≤ sint.Z n ∧ sint.Z n < 2 ^ 50⌝) ∗
@@ -221,10 +228,14 @@ abbrev rafthttpInit : IProp GF :=
     -- (`util.go`, untranslated): some error, read-only for good
     (∃ e : GoInterface, globalAddr errMemberNotFound ↦□ e) ∗
     -- (prove-etcdserver, 2026-11-20) the connections' write timeout (`peer.go`, translated):
-    -- `DefaultConnWriteTimeout`, five seconds, read-only for good (tests change it), which the
+    -- `DefaultConnWriteTimeout`, five seconds; `main` may store it again at its start; which the
     -- server's `monitorVersionInterval` reads at its initialization (last, so that the positional
     -- patterns before it keep their places)
-    globalAddr ConnWriteTimeout ↦□ (W64 5000000000))
+    EtcdGrove.startCell (globalAddr ConnWriteTimeout) (W64 5000000000 : w64) ∗
+    -- (2026-12-28) the error of a snapshot receive's reads once the transport stopped (`transport.go`), and its cell,
+    -- which tells it from `io.EOF`
+    EtcdGrove.errorsNewVar errReceivesStopped go!"rafthttp: snapshot receives are stopped" ∗
+    EtcdGrove.errVarCells [(errReceivesStopped, go!"rafthttp: snapshot receives are stopped")])
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp :=
   define_is_pkg_init rafthttpInit

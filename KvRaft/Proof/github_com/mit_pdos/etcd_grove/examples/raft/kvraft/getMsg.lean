@@ -8,6 +8,7 @@ owned); the message built (`msgPtsC_of_struct`), then its snapshot (`getSnapshot
 -/
 module
 
+public import Proof.AbstractBullets
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.getMsg
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.getUint64
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.getBytes
@@ -19,6 +20,10 @@ public import KvRaft.Proof.go_etcd_io.raft.v3.InvPbLog
 public import KvRaft.Proof.go_etcd_io.raft.v3.InvPbSnapSet
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -21.6% of this module's CPU (2026-12-24; notes/STATUS.md, "Build performance (2026-12-24)").
+set_option abstractBullets 20
 
 noncomputable section
 

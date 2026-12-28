@@ -1,6 +1,6 @@
 /-
-The pure and logical lemmas behind `client/v3/leasing`'s main theorems (`Results.lean`): when a
-cached get is etcd's record (`cached_get_stable`, from `leased_value_stable`), when the cache's
+The pure and logical lemmas behind `client/v3/leasing`'s main theorems (`Results.lean`): what a
+cached get answers (`getResult_acq`), when the cache's
 `Update` tracks the holder's put (`update_tracks_put`) and how it does not (`WithIgnoreValue`, the
 lease, out-of-order updates), and when the cache's evaluation of a comparison is etcd's
 (`evalCmpM_agrees`, `leaseEvalCmps_agrees`) and how it is not. Lean-first (no Rocq counterpart).
@@ -169,45 +169,6 @@ theorem getResult_acq (o : OpFull) (e : LeaseEntry) (h : e.kv = e.acq) :
   split
   · rfl
   · cases e.kvs <;> simp
-
-section logic
-variable {GF : BundledGFunctors}
-variable [EM : EtcdModel GF]
-
-/-- **A cached read is etcd's record while the lease lasts** (the corollary of theorem 1, from
-`leased_value_stable`): under the protocol premise, an entry `e` with its facts (the lease key at
-`e.rev` is `lv`, with the holder's lease) has, at every revision `b ≥ e.rev` at which the lease key
-is present with `lv`'s create revision and in `(e.rev, b]` of which the holder committed nothing,
-`key`'s record `e.acq`. -/
-theorem cached_get_stable [GooseExts] [GooseSemantics] [GooseInterp]
-    [GoGlobalContext] [HeapGS HasLC.hasLC GF]
-    [go.Semantics]
-    (pfx key : GoString) (h : LeasingHist) (e : LeaseEntry) (b : w64) (sb : List EtcdKv)
-    (hk : LeasingDataKey pfx key) (hrev : sint.Z e.rev ≤ sint.Z b)
-    (hw : ∀ z : Int, sint.Z e.rev < z → z ≤ sint.Z b → h.writer z ≠ e.lease) :
-    LeasingProtocol (GF := GF) pfx h ∗ entryFacts pfx key e ∗ etcdState b [] sb ⊢
-      ∃ (s : List EtcdKv) (lv : EtcdKv), □ etcdState e.rev [] s ∗
-        ⌜kvOf s (pfx ++ key) = some lv ∧ lv.lease = e.lease ∧
-          ∀ lb, kvOf sb (pfx ++ key) = some lb → lb.createRev = lv.createRev → kvOf sb key = e.acq⌝ := by
-  iintro ⟨#Hp, Hf, Hb⟩
-  unfold entryFacts
-  icases Hf with ⟨%s, #Hs, %Hwf, %Hacq, %lv, %Hlv, %Hlease, %Hc⟩
-  ihave %Hrevs := etcdState_revs _ [] s $$ Hs
-  have ha0 : 0 ≤ sint.Z e.rev := by have := Hrevs lv (kvOf_mem Hlv).1; omega
-  ihave %Hok := leasingProtocol_ok pfx h $$ Hp
-  ihave %Hsa := leasingProtocol_agree pfx h e.rev s ha0 $$ [$Hp $Hs]
-  ihave %Hsb := leasingProtocol_agree pfx h b sb (by omega) $$ [$Hp $Hb]
-  iexists s, lv
-  iframe Hs
-  ipureintro
-  refine ⟨Hlv, Hlease, fun lb hlb hc => ?_⟩
-  have hb : sint.Z b < 2 ^ 63 := by word
-  rw [← Hacq]
-  subst Hsa Hsb
-  exact (leased_incarnation pfx key h Hok hk (sint.Z e.rev) (sint.Z b) lv lb ha0 hb Hlv hlb hc
-    (sint.Z b) hrev (Int.le_refl _)).2 (fun z h1 h2 => by rw [Hlease]; exact hw z h1 h2)
-
-end logic
 
 /-! ## The cache's evaluation of comparisons (theorem 4) -/
 

@@ -25,13 +25,25 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem serverVersionAdapter.GetStorageVersion.wp_proof
-    (hSV : EtcdServer.StorageVersion.spec (GF := GF) (hG := hG)) :
+    (hSV : EtcdServer.storageVersion.spec (GF := GF) (hG := hG)) :
     serverVersionAdapter.GetStorageVersion.spec (GF := GF) (hG := hG) := by
   intro va s lg γbe γlv r
   wp_start as ⟨#Hva, #Hlg, #Hz, Hrd, Hlv, Htok⟩
   wp_auto
-  -- the promoted `StorageVersion`: the embedded `*EtcdServer`'s
+  -- the promoted `storageVersion`: the embedded `*EtcdServer`'s
   wp_apply hSV s lg γbe γlv r $$ [$Hrd $Hlv $Htok] as %v Hpost
+  · iframe #
+  (try wp_auto)
+  iapply HΦ
+  iexact Hpost
+
+theorem serverVersionAdapter.GetStorageVersion.wp_proofLend
+    (hSV : EtcdServer.storageVersion.specLend (GF := GF) (hG := hG)) :
+    serverVersionAdapter.GetStorageVersion.specLend (GF := GF) (hG := hG) := by
+  intro va s lg γbe γlv Tok
+  wp_start as ⟨#Hva, #Hlg, #Hz, #Hl, Hrd, HT⟩
+  wp_auto
+  wp_apply hSV s lg γbe γlv Tok $$ [$Hrd $HT] as %v Hpost
   · iframe #
   (try wp_auto)
   iapply HΦ

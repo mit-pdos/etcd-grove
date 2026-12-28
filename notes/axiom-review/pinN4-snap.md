@@ -81,6 +81,14 @@ The remaining three, each with what stops its proof:
    caller may read (`msgOwn`), where `proto.Size` can wrap for a message with a large entry repeated
    (`proto-size-wrap.md`). The caller, `createMergedSnapshotMessage`, holds the bound (`msgSzC`): the axiom should take it.
 
+   **2026-12-28: a second obstacle, in the Go code.** The axiom gives the reader closer's `Close` at any time, so also while
+   a `Read` runs, as `rafthttp`'s sender does. `exactReadCloser.Close` reads its byte count `br` with no synchronization
+   while `Read` writes it (`issues/etcd-rafthttp-snapshot-close-races-body-read.md`, race confirmed with `-race`), and a
+   racing read is undefined in Perennial's memory model: the body cannot meet the axiom, whatever `readerStreams` is. The
+   issue's `fix.patch` (`br` an `atomic.Int64`) removes it. After the fix `readerStreams` can be defined (the reader's
+   output so far, end of file giving the post), and the message's reader proved over the pieces that exist:
+   `io.PipeExact.wp_pipe_exact`, `backend.SnapshotPipe`'s results, Perennial's `io.MultiReader.wp_proof`.
+
 `dirReadOk` is an opaque proposition, a conjunct of the premise `storage.diskOk`, that nothing relates to the file system.
 `DBFilePath`'s proof never uses its negation: at `backend.theFs` the calls do not fail. Once `ReleaseSnapDBs` is proved it can be
 defined as `True`, as `storage.renameOk` was; before that, defining it would change what the axiom says.

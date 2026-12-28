@@ -178,22 +178,22 @@ theorem v3rpc.watchReasons
     · iframe #
     · iexists e; iframe #
   isplitl
-  · icases HIT with ⟨%e, #Hg, -, #Hd⟩
+  · icases HIT with ⟨%e, #Hg, -, #Hd, -⟩
     iapply rv _ go!"etcdserver: invalid auth token" (by decide) $$ [] [Hg Hd]
     · iframe #
     · iexists e; iframe #
   isplitl
-  · icases HOR with ⟨%e, #Hg, -, #Hd⟩
+  · icases HOR with ⟨%e, #Hg, -, #Hd, -⟩
     iapply rv _ go!"etcdserver: revision of auth store is old" (by decide) $$ [] [Hg Hd]
     · iframe #
     · iexists e; iframe #
   isplitl
-  · icases HUE with ⟨%e, #Hg, -, #Hd⟩
+  · icases HUE with ⟨%e, #Hg, -, #Hd, -⟩
     iapply rv _ go!"etcdserver: user name is empty" (by decide) $$ [] [Hg Hd]
     · iframe #
     · iexists e; iframe #
   isplitl
-  · icases HPD with ⟨%e, #Hg, -, #Hd⟩
+  · icases HPD with ⟨%e, #Hg, -, #Hd, -⟩
     iapply rv _ go!"etcdserver: permission denied" (by decide) $$ [] [Hg Hd]
     · iframe #
     · iexists e; iframe #

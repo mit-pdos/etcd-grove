@@ -220,14 +220,14 @@ instance finShotB_U_persistent (γd : GName) : Persistent (finShotB_U (GF := GF)
   unfold finShotB_U; infer_instance
 
 /-- **The born store's post-open handle** (`DataUI.isDataStoreO`): the store's persistent invariant and the opened
-snapshot directory handle (`snapDirInvH` at `rmTB`), bound to `γd` via `bornPinD`. -/
+snapshot directory handle (`snapDirInvL` at `rmTB`), bound to `γd` via `bornPinD`. -/
 def isDataStoreOB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd : GName)
     (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (γf : GName) (g : DataGB),
     bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ dataStoreB c img eqD L g γd γf (WLb γf) ∗
-    snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)))
+    snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)))
 
 /-- **The born open backend's rows, open token apart** (`backendRowsU`'s twin on `DataBorn`, parameterized by the
 backend's `cmtInvKc` at `kbStageB c γc g.γb r`, concrete cap receipt `Out := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))`,

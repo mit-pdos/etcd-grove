@@ -5,7 +5,7 @@
 **Two statements**: `k8s_robust.spec` (`k8s_robust`, the members crashing and restarting; DRAFT, stated
 only, not proved: #92, Frans's ask of 2026-12-15) and `k8s_robust_nocrash.spec` (`k8s_safe_nocrash`, no
 machine crashing), both over etcd-dist's
-fixed bundle `etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt, clockExt]`, each extension's own semantics,
+fixed bundle `etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt, clockExt, sha256Ext sha256NoFilter]`, each extension's own semantics,
 `etcdNetExtsReal`), for the executions that satisfy etcd's environment assumptions
 (`RobustWithAssumption etcdEnvAssumption`, below; its covered executions exclude a WAL or bbolt file, or any
 file, reaching ext4's 16 TiB limit).
@@ -60,8 +60,7 @@ deployments, refuses malformed ones, and the real path runs.
   processes, no listener, no connection) is `Robust`'s own;
 - *bootstrap's log*, `BootFacts d.cluster boot` (pure): the node API's bootstrap log of the peers and
   contexts Go computes from the cluster;
-- *environment and workload*, `EtcdEnv d.cluster`: opaque propositions about the run (`backendUnderQuota`,
-  `grpcRepliesFit`, ...); here their workload is the k8s workloads' writes and replies;
+- *environment and workload*, `EtcdEnv d.cluster`: opaque propositions about the run (`grpcRepliesFit`, ...); here their workload is the k8s workloads' writes and replies;
 - *initial-state assumptions* (plain conditions on each machine's initial state, written in the
   statement): *`ETCD_VERIFY` unset or empty on every member*, `HEnv`, and gRPC's binary logging off on every machine,
   `Hbinlog` (`GRPC_BINARY_LOG_FILTER` empty), each over the machine's environment `(extLocal Fs.fsExt σ.world).env`
@@ -76,6 +75,18 @@ deployments, refuses malformed ones, and the real path runs.
 - the instance binders: the Goose translations' `Assumptions` classes of the two programs' packages
   (`examples/etcd/dist/server`'s and `examples/k8s/dist`'s, which include their imports' classes) and
   the `log` model.
+
+**Netlink replies come from the kernel** (a closed-world assumption, like the one that only the deployment's
+programs listen at its addresses): `netutil.GetDefaultHost`, which the initializer of etcd's `server/embed`
+calls (every member imports it: its program runs etcd's own `main` as one of its two start-ups), reads the
+machine's routes over a netlink socket, and its axiom assumes that every reply on that socket comes from the
+kernel. No reply of the kernel makes the Go code panic. A forged one can: a process with `CAP_NET_ADMIN` in
+etcd's network namespace could send it, and the deployments run no such process (coordinator-E, #102
+8093172683; `Proof/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`).
+
+**No SIGINT or SIGTERM is delivered** (a closed-world assumption, like the netlink one): etcd's own `main`
+stops the member on either (`osutil.HandleInterrupts`), which the proofs do not cover, and the deployments
+send neither (`os.signal.Notify.implOkQuietSigs`, `Proof/os/signal/ImplOk.lean`).
 
 No function contract is an assumption: each is a per-function axiom in the function's own file, or a
 theorem.

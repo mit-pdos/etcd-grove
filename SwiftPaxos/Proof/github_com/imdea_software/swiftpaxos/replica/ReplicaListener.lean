@@ -7,6 +7,7 @@ admits (`sp.stream_next`), every table message handed on with its witness.
 -/
 module
 
+public import Proof.AbstractBullets
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.pkg.TimeInit
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.Hyps
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.replica.Specs
@@ -15,6 +16,10 @@ public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.dlog.Logger__
 public import Perennial.Proof.time.Results
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -14.5% of this module's CPU (2026-12-24; notes/STATUS.md, "Build performance (2026-12-24)").
+set_option abstractBullets 20
 
 noncomputable section
 
@@ -197,7 +202,6 @@ theorem replica.Replica.replicaListener.wp_proof
             try wp_auto
             rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨Hrid.1, by omega⟩)]
             wp_auto
-            rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨Hrid.1, by omega⟩)]
             obtain ⟨lv, hlv⟩ : ∃ lv, lats[(sint.Z rid).toNat]? = some lv :=
               ⟨_, List.getElem?_eq_getElem (by omega)⟩
             wp_apply wp_load_slice_index _ _ _ _ lv Hrid.1 $$ [Hlat] as Hlat

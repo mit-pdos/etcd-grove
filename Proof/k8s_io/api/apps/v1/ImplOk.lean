@@ -62,7 +62,8 @@ see its spec (`Spec/k8s_io/api/apps/v1/Resource.lean`) and its proof file. -/
 axiom Resource.implOk [_root_.Perennial.k8s_io.api.apps.v1.Assumptions] : Resource.implSpec (GF := GF) (hG := hG) k8s_io.api.apps.v1.Resource.impl
 
 /-- The trust boundary of `DaemonSet.DeepCopyObject` (until etcd-grove#94 N9b the axiom `DaemonSet.DeepCopyObject.wp_proof`, over the table entry);
-see its spec (`Spec/k8s_io/api/apps/v1/DaemonSet__DeepCopyObject.lean`) and its proof file. -/
+see its spec (`Spec/k8s_io/api/apps/v1/DaemonSet__DeepCopyObject.lean`) and its proof file. No witness (#102, 2026-12-23): the post gives
+a fresh object with the same deep value, so one is a deep copy of the whole `DaemonSet`, the function itself. (A body that loops forever satisfies the statement, which shows only that it is consistent; it is not counted as a witness.) -/
 axiom DaemonSet.DeepCopyObject.implOk [_root_.Perennial.k8s_io.api.apps.v1.Assumptions] : DaemonSet.DeepCopyObject.implSpec (GF := GF) (hG := hG) k8s_io.api.apps.v1.DaemonSet.DeepCopyObject.impl
 
 end axioms

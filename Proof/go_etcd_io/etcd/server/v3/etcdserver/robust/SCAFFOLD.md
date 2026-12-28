@@ -1,5 +1,9 @@
 # #92 scaffolding: what is proved, what is `sorry`
 
+**2026-12-27:** `etcdBootCOff_viaSlot` and `etcdBootCOff_comp` (with `CompThmALinked.lean`: `CompPKArgs`, `CompPKLaws`,
+`I_comp_lawsPK2`) are deleted (coordinator-E, #102 8128618881). No result used them, and they held only for deployments whose members never
+stop. The entries below that name them are history; `I_slot_laws` and `I_comp_lawsPK1` stay.
+
 **Prototype branch `robust-scaffold/2026-12-09`, not for landing** until coordinator-E (and Frans, through 03) have
 ruled on its texts: the branch is how the M0 texts are produced (E's "texts before Lean" still holds for `lean`). Plan:
 `notes/etcd-robust-plan.md` (issue #92). No module here is reached by a `Link`/`Results`, so no tcb root reaches it. No
@@ -467,7 +471,7 @@ Proved (no `sorry`, axioms `propext`/`choice`/`Quot.sound` only, over their hypo
   law's precondition as they are): `lessorSlot_allocH`, `auth.namesFresh_alloc`, `hBK` (`bootPremiseDistK_of_firstK`,
   at `code`'s key `kr`) / `hCrashC` (`crashLawFacts_dist`; `srvModeOk` from `code`), `hNSF`/`hNSC`, the post into
   `memberBuiltLK true`.
-The bridge `etcdBootCOff_viaSlot`: theorem A's statement word for word (unchanged), proved by `etcdBootCOff_R` at
+The bridge `etcdBootCOff_viaSlot` (since 2026-12-24 for a deployment whose members never stop, `hns`; #102 item 6): theorem A's statement word for word (unchanged), proved by `etcdBootCOff_R` at
 `I_slot` and `I_slot_laws` over A's own hypotheses (`hcrash` from `hF0e`/`hR` as A builds it;
 `memberFirst_of_share_law_holds`, `wp_MarshalBootConfChange`; `hNSF`/`hNSC`/`hBK`/`hCrashC`; `Hd`, `Hcls`, `Hfips`,
 `hb`, `Hp`'s `EtcdEnv`). AXIOMS_LINE

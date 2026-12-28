@@ -44,7 +44,6 @@ public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.RemoteKV__Rev
 public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.RemoteKV__Value
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.Session__Client
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.Session__Lease
-public import Proof.go_etcd_io.etcd.client.v3.Version
 public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.WaitEvents
 public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.WaitPrefixEvents
 public import Proof.go_etcd_io.etcd.client.v3.WatchResponse__Err
@@ -83,6 +82,7 @@ public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError__Error
 public import Proof.google_golang_org.grpc.status.Error
 public import Proof.google_golang_org.grpc.status.FromError
 public import Proof.go_etcd_io.etcd.client.v3.Compare
+public import Proof.go_etcd_io.etcd.client.v3.Version
 public import Proof.go_etcd_io.etcd.client.v3.WithLease
 public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.waitEvents
 public import Proof.go_etcd_io.etcd.client.v3.withTop

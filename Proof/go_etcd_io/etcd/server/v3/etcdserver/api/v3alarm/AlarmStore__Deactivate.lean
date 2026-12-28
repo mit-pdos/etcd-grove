@@ -53,8 +53,9 @@ theorem alarm_bkDel_clear (bk : GMap GoString backend.BktData) (S : AlarmSet) (p
 theorem v3alarm.AlarmStore.Deactivate.wp_proof
     (hDel : schema.alarmBackend.MustDeleteAlarm.spec (GF := GF) (hG := hG)) :
     v3alarm.AlarmStore.Deactivate.spec (GF := GF) (hG := hG) := by
-  intro a id at' d W Pk f Pre Q Post S bk PA hbk hhas hPA
-  wp_start as ⟨#Ha, Hon, #HB, #Hhk, %Hf, Hcs, Hwt, Hrt, Hrb⟩
+  intro a id at' d W Pk f Pre Q Post S bk bk' PA Pr hbkS hbk' hhas hPA
+  wp_start as ⟨#Ha, Hon, #HB, #Hhk, %Hf, Hpre, Hrun, Hcl, Hwt, Hrt, Hrb⟩
+  have hbk : (bk.lookup go!"alarm").isSome := by rw [hbkS]; rfl
   iunfold isAlarmStore at Ha
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -132,13 +133,11 @@ theorem v3alarm.AlarmStore.Deactivate.wp_proof
       ipureintro
       rw [← alarmClear_of_not_mem _ _ (hnoty id)]; exact hPA
     (try wp_auto)
-    iunfold srvApi.csContractA at Hcs
-    icases Hcs with ⟨Hpre, -, -⟩
     rw [alarmClear_of_not_mem _ _ (hnoty id)]
     iapply HΦ
     iframe Hrt
     isplitl [Hpre]
-    · iright; iexact Hpre
+    · iright; iframe Hpre; ipureintro; exact hnoty id
     isplitl [Hbe' Htypes' Hm']
     · iunfold alarmSt
       iexists abl, lg, tm
@@ -146,9 +145,8 @@ theorem v3alarm.AlarmStore.Deactivate.wp_proof
       ipureintro; exact Hlg
     isplitr
     · ileft; ipureintro; exact ⟨rfl, hnoty id⟩
-    iexists _
-    iframe Hrb
-    ipureintro; exact ⟨hbk, fun h => h⟩
+    iapply (backend.rbPart_congr d.γB _ _ _ (fun n hn => by
+        rw [hn, hbk', alarmClear_of_not_mem _ _ (by first | exact hnot | exact hnoty id), hbkS])).1 $$ Hrb
   | some tv =>
     -- the set of this type
     simp only [Option.getD_some]
@@ -191,13 +189,11 @@ theorem v3alarm.AlarmStore.Deactivate.wp_proof
         ipureintro
         rw [← alarmClear_of_not_mem _ _ hnot]; exact hPA
       (try wp_auto)
-      iunfold srvApi.csContractA at Hcs
-      icases Hcs with ⟨Hpre, -, -⟩
       rw [alarmClear_of_not_mem _ _ hnot]
       iapply HΦ
       iframe Hrt
       isplitl [Hpre]
-      · iright; iexact Hpre
+      · iright; iframe Hpre; ipureintro; exact hnot
       isplitl [Hbe' Htypes' Hm']
       · iunfold alarmSt
         iexists abl, lg, tm
@@ -205,9 +201,8 @@ theorem v3alarm.AlarmStore.Deactivate.wp_proof
         ipureintro; exact Hlg
       isplitr
       · ileft; ipureintro; exact ⟨rfl, hnot⟩
-      iexists _
-      iframe Hrb
-      ipureintro; exact ⟨hbk, fun h => h⟩
+      iapply (backend.rbPart_congr d.γB _ _ _ (fun n hn => by
+          rw [hn, hbk', alarmClear_of_not_mem _ _ (by first | exact hnot | exact hnoty id), hbkS])).1 $$ Hrb
     | some m0 =>
       -- its alarm: removed from the set, deleted from the bucket, returned
       have hin : (id, at') ∈ S := (Hr id).1 (by rw [hj]; rfl)
@@ -221,11 +216,12 @@ theorem v3alarm.AlarmStore.Deactivate.wp_proof
       wp_apply (wp_mapDelete_underlying (K := w64) (V := Loc) (t := v3alarm.alarmSet.ty) tv im id)
         $$ [$Htv] as Htv
       (try wp_auto)
-      wp_apply (hDel abl d Pk f Pre Q Post bk W m0 (alarmMemOf (id, at')) (fun _ => iprop(True)) hbk hhas rfl)
-        $$ [$Hspkg $Hb0 $Hhk $Hcs $Hwt $Hrt $HB $Hrb $Hat0] as ⟨HPost, Hrt, Hrb⟩
+      wp_apply (hDel abl d Pk f Pre Q Post bk W m0 (alarmMemOf (id, at')) Pr hbk hhas rfl)
+        $$ [$Hspkg $Hb0 $Hhk $Hpre $Hrun $Hwt $Hrt $HB $Hrb $Hat0 Hcl] as ⟨HPost, Hrt, Hrb⟩
       · isplit
         · ipureintro; exact Hf
-        iapply backend.rbUpdS_true
+        iapply rbCloseS_congr d.γB Pk Q Post Pr _ bk _ _ (fun n hn => by
+          rw [hn, hbk']; exact (alarm_bkDel_clear bk S (id, at') hbkS).symm) $$ Hcl
       ihave Hrb := backend.rbOwnIn_part d.γB _ _ $$ Hrb
       (try wp_auto)
       ihave Hs : alarmSetsAt (GF := GF) (DFrac.own 1) (Std.delete gm at') S $$ [Hs]
@@ -287,12 +283,8 @@ theorem v3alarm.AlarmStore.Deactivate.wp_proof
         isplitr
         · ipureintro; exact Hm0
         iexists _; iexact Hal0
-      iexists _
-      iframe Hrb
-      ipureintro
-      refine ⟨?_, fun h => alarm_bkDel_clear bk S (id, at') h⟩
-      unfold apply.bkDel
-      rw [GMap.lookup_insert]; rfl
+      iapply (backend.rbPart_congr d.γB _ _ _ (fun n hn => by
+          rw [hn, hbk']; exact alarm_bkDel_clear bk S (id, at') hbkS)).1 $$ Hrb
 
 end proof
 

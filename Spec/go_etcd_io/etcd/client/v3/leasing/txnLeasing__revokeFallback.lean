@@ -33,14 +33,14 @@ def rangeKvsRO (p : Loc) (kvs : List EtcdKv) : IProp GF :=
 
 /-- **`txn.revokeFallback(fbResps)`** for the responses of the fallback gets (read-only): revokes
 the lease keys each lists (`revokeLeaseKvs`; etcd's keys, at most `etcdKeyMax` bytes): an error,
-or `nil`. The context must be cancelable. -/
+or `nil`. -/
 abbrev txnLeasing.revokeFallback.spec : Prop :=
   ∀ (txn lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (dq : DFrac) (sl : GoSlice) (ps : List Loc)
     (kvss : List (List EtcdKv)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ levelTok 0 ∗ (structFieldRef txnLeasing go!"lkv" txn ↦{dq} lkv ∗
       structFieldRef txnLeasing go!"ctx" txn ↦{dq} GoInterface.ok ctx ∗ isLeasingKV lkv γ pfx ∗ lkvReader lkv γ pfx ∗
-      sessionReady γ ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ context.isCancelCtxCtx ctx cs ∗
+      sessionReady γ ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
       sl ↦*□ ps ∗ ⌜ps.length = kvss.length⌝ ∗ ⌜∀ kvs ∈ kvss, ∀ v ∈ kvs, v.key.length ≤ etcdKeyMax⌝ ∗
       [∗list] i ↦ p ∈ ps, ∃ kvs, ⌜kvss[i]? = some kvs⌝ ∗ rangeKvsRO p kvs) }}
     (App (Val (txn @!! go.GoType.PointerType txnLeasing.ty @!! go!"revokeFallback")) (Val #sl))

@@ -260,7 +260,8 @@ theorem treeWp_maintHeader (h : Option HdrC) (Φ : val → IProp GF) :
     iapply H
 
 private theorem treeWp_maintMember (a : AlarmMemC) (Φ : val → IProp GF) :
-    (∀ p : Loc, p.[etcdserverpb.AlarmMember, go!"Alarm"] ↦□ a.alarm -∗ Φ #p) ⊢
+    (∀ p : Loc, p.[etcdserverpb.AlarmMember, go!"MemberID"] ↦□ a.memberID ∗
+      p.[etcdserverpb.AlarmMember, go!"Alarm"] ↦□ a.alarm -∗ Φ #p) ⊢
       treeWp (.ptr etcdserverpb.AlarmMember.ty (alarmMemTree a)) Φ := by
   iintro H
   unfold alarmMemTree
@@ -275,11 +276,12 @@ private theorem treeWp_maintMember (a : AlarmMemC) (Φ : val → IProp GF) :
   iintro %p Hp
   icases typedPointsto_split _ _ _ $$ Hp with Hp
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hp with ⟨-, -, HA, -, -, -⟩
+  icases Hp with ⟨-, HM, HA, -, -, -⟩
+  imod (typedPointsto_dfractional (GF := GF) _ a.memberID).dfractional_persist _ $$ HM with #HM
   imod (typedPointsto_dfractional (GF := GF) _ a.alarm).dfractional_persist _ $$ HA with #HA
   imodintro
   iapply H
-  iexact HA
+  iframe HM HA
 
 theorem pbDefragmentResponseT_repSat : (pbDefragmentResponseT (GF := GF)).RepSat := by
   apply ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)
@@ -390,7 +392,8 @@ theorem pbAlarmResponseT_repSat : (pbAlarmResponseT (GF := GF)).RepSat := by
   isplitr
   · ipureintro; exact isPanic_intoVal h
   iapply (treeWp_sliceMap (V := Loc) (fun a => .ptr etcdserverpb.AlarmMember.ty (alarmMemTree a))
-    (fun a p => iprop(p.[etcdserverpb.AlarmMember, go!"Alarm"] ↦□ a.alarm))
+    (fun a p => iprop(p.[etcdserverpb.AlarmMember, go!"MemberID"] ↦□ a.memberID ∗
+      p.[etcdserverpb.AlarmMember, go!"Alarm"] ↦□ a.alarm))
     (fun a Φ => treeWp_maintMember a Φ))
   iintro %ps %sl - Hmem Hsl -
   isplitr

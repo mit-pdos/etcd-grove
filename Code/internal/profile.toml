@@ -1,0 +1,7 @@
+# (real start-up, 2026-12-24) in etcdmain's import closure for its package initializer only (notes/real-startup-plan.md):
+# its variables: two errors and the seven decoders' tables of function literals (built, not called). The profile
+# parser, encoder and merger names only (nothing translated reads a profile).
+translate = ["!*", "profileDecoder", "valueTypeDecoder", "sampleDecoder", "labelDecoder", "mappingDecoder",
+  "locationDecoder", "lineDecoder", "functionDecoder", "errMalformed", "ErrNoData"]
+imports = ["*"]
+translate_types = true

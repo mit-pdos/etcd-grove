@@ -100,12 +100,20 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.pkg.v3.types.Assumptions]
 
-theorem types.URLsMap.String.wp_proof
+theorem types.URLsMap.String.wp_proofOne
     (hURL : http.URLStringAny_spec (GF := GF))
     (hSprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG))
     (hSort : sort.Strings.spec (GF := GF) (hG := hG))
     (hJoin : strings.Join.spec (GF := GF) (hG := hG)) :
-    types.URLsMap.String.spec (GF := GF) (hG := hG) := by
+  ∀ (mp : Loc) (m : GMap GoString GoSlice) (urls : GoString → List _root_.Perennial.net.url.URL),
+  (m.domList.map (fun k => (urls k).length)).sum ≤ 2 ^ 62 →
+  (∀ k, (m.lookup k).isSome → ∀ u ∈ urls k, http.urlRootPlain u) →
+  types.urlsMapStrLen m urls < 2 ^ 61 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types ∗ mp ↦$□ m ∗ [∗map] k ↦ sl ∈ m, sl ↦*□ urls k }}
+    (App (Val (mp @!! go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty @!! go!"String")) (Val #()))
+  {{ (s : GoString), RET #s;
+      ⌜(m.domList.map (fun k => (urls k).length)).sum = 1 →
+        1 < types.urlsMapStrLen m urls → s ≠ []⌝ }} := by
   intro mp m urls Hsum Hplain Hbytes
   wp_start as ⟨#Hm, #Hurls⟩
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
@@ -236,6 +244,28 @@ theorem types.URLsMap.String.wp_proof
     rw [hsep, ← (Hperm2.map _).sum_nat] at h1
     omega
   (try wp_auto)
+  iapply HΦ
+  ipureintro
+  intro hone hpos
+  have hl : xs'.length = 1 := by rw [← Hperm2.length_eq, Hxs, (hperm.map _).sum_nat, hone]
+  obtain ⟨s, hs⟩ := List.length_eq_one_iff.1 hl
+  have hb : 1 < (xs'.map (fun x => x.length + 1)).sum := by
+    rw [← (Hperm2.map _).sum_nat, Hxb, (hperm.map _).sum_nat]
+    exact hpos
+  rw [hs] at hb ⊢
+  simp at hb ⊢
+  exact List.ne_nil_of_length_pos hb
+
+theorem types.URLsMap.String.wp_proof
+    (hURL : http.URLStringAny_spec (GF := GF))
+    (hSprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG))
+    (hSort : sort.Strings.spec (GF := GF) (hG := hG))
+    (hJoin : strings.Join.spec (GF := GF) (hG := hG)) :
+    types.URLsMap.String.spec (GF := GF) (hG := hG) := by
+  intro mp m urls Hsum Hplain Hbytes
+  iintro %Φ H HΦ
+  wp_apply (types.URLsMap.String.wp_proofOne hURL hSprintf hSort hJoin
+    mp m urls Hsum Hplain Hbytes) $$ H as %s -
   iapply HΦ
   itrivial
 

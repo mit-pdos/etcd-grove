@@ -2,7 +2,7 @@
 
 # The etcd examples' extensions over the network, with crashes (etcd-dist D4c, 2026-11-24)
 
-`etcdNetExts` (`NetExts.lean`: `[idIssueExt, fsExt at etcdFsSemStall, netExt]`) with a crash interpretation,
+`etcdNetExts` (`NetExts.lean`, with `fsExt` at `etcdFsSemStall`) with a crash interpretation,
 for deployments whose machines crash and restart (`notes/etcd-dist-plan.md` §12): the file extension's
 at `etcdFsSemStall` (`Fs.fs_crash_interpS etcdSQ etcdCQ`: `etcdFsSemStall`'s crash is `OsCrash ∧ etcdCQ`, `etcdCQ` bbolt's `BoltCrashDb` since C★, 2026-11-29, and the WAL's `W1` since 2026-12-03), the net
 extension's (`Net.net_crash_interp`: nothing), and **any** crash interpretation `C` of the issue record
@@ -43,11 +43,22 @@ variable [ExtSemantics clockExt]
 attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdFsSemStall
   etcdNetExtsC_hasIdIssue etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemOk GooseGlobalGS.gooseInvGS etcdNetExtsC_hasClock
 
+/-- A machine has no local SHA-256 state. The history belongs to the entire run. -/
+@[instance_reducible] def sha256CrashInterp : ExtCrashInterp (sha256Ext sha256NoFilter) where
+  crashStart _ _ := iprop(emp)
+  local_crash _ _ _ _ _ _ := by
+    unfold ExtInterp.localCtx sha256_interp
+    simp only
+    iintro -
+    imodintro
+    iexists ()
+    isplitl [] <;> itrivial
+
 /-- The crash interpretations of `etcdNetExts`, for a crash interpretation `C` of the issue record: `C`,
-the file extension's at `etcdFsSemStall`, the net extension's. -/
+the file extension's at `etcdFsSemStall`, and the other extensions' own interpretations. -/
 @[reducible] def etcdNetExtsCrashInterp
     (C : @ExtCrashInterp idIssueExt idIssue_semantics idIssue_interp) : GooseCrashInterp :=
-  ⟨(C, Fs.fs_crash_interpS etcdFsSemStall etcdCQ (fun _ _ h => h), Net.net_crash_interp, reflect_crash_interp, clock_crash_interp, ⟨⟩)⟩
+  ⟨(C, Fs.fs_crash_interpS etcdFsSemStall etcdCQ (fun _ _ h => h), Net.net_crash_interp, reflect_crash_interp, clock_crash_interp, sha256CrashInterp, ⟨⟩)⟩
 
 /-- The issue record's crash resources of the generations `L` and `L'`, under `C`. -/
 def etcdIdCrashRest (C : @ExtCrashInterp idIssueExt idIssue_semantics idIssue_interp)
@@ -56,7 +67,7 @@ def etcdIdCrashRest (C : @ExtCrashInterp idIssueExt idIssue_semantics idIssue_in
     (extLocalGS idIssueExt (L := L)) (extLocalGS idIssueExt (L := L'))
 
 /-- **The crash resources of `etcdNetExts` split** as `robust_of_dist_crash_adequacy_fs` asks: the file extension's
-(crash premise `etcdCQ`) and the issue record's (`etcdIdCrashRest C`); the net extension's are `emp`. -/
+(crash premise `etcdCQ`) and the issue record's (`etcdIdCrashRest C`); the remaining extensions give `emp`. -/
 theorem etcdNet_crashStart_split (C : @ExtCrashInterp idIssueExt idIssue_semantics idIssue_interp)
     {GF : BundledGFunctors} (L L' : GooseLocalGS GF) :
     letI := etcdNetExtsCrashInterp C
@@ -67,7 +78,7 @@ theorem etcdNet_crashStart_split (C : @ExtCrashInterp idIssueExt idIssue_semanti
     letI := etcdNetExtsCrashInterp C
     show iprop(etcdIdCrashRest C L L' ∗
       (Fs.osLocalCrashStart etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗
-        (iprop(emp) ∗ (iprop(emp) ∗ (iprop(emp) ∗ iprop(emp)))))) ⊢ _
+        (iprop(emp) ∗ (iprop(emp) ∗ (iprop(emp) ∗ (iprop(emp) ∗ iprop(emp))))))) ⊢ _
     iintro ⟨Hi, Hf, -⟩
     isplitl [Hf]
     · iexact Hf

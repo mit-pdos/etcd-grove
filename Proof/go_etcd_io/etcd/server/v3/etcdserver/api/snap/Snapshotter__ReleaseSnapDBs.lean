@@ -31,9 +31,9 @@ What would discharge it: `snapshotter.go` translated with the file system's mode
 above). -/
 theorem snap.Snapshotter.ReleaseSnapDBs.wp_proof [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] :
     snap.Snapshotter.ReleaseSnapDBs.spec (GF := GF) (hG := hG) := by
-  intro ss sn mp sd dq dq' md γd img Rm
+  intro ss sn mp sd dq dq' md γd γh q img Rm
   wp_start as Hpre
-  wp_apply (snap.Snapshotter.ReleaseSnapDBs.implOk ss sn mp sd dq dq' md γd img Rm) $$ [$Hpre]
+  wp_apply (snap.Snapshotter.ReleaseSnapDBs.implOk ss sn mp sd dq dq' md γd γh q img Rm) $$ [$Hpre]
   iexact HΦ
 
 end proof

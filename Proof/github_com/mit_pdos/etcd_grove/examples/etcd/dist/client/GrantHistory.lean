@@ -29,12 +29,12 @@ private theorem missing_mono (k : KVNames) {P B : List EntryModel}
   intro h
   obtain ⟨Q, rfl⟩ := hp
   obtain ⟨p, hmem, rfl⟩ := List.mem_map.mp h
-  unfold kvLeases kvFold claimMask at hmem
-  rw [claimMaskFrom_append, kvRaftOfOn_append] at hmem
+  unfold kvLeases kvFold at hmem
+  rw [kvMask_append, kvRaftOfOn_append] at hmem
   rcases kvRaftOfOn_table_mem _ _ _ _ p hmem with h | h
   · exact ha (List.mem_map.mpr ⟨p, h, rfl⟩)
   rw [grantLog_append] at hn
-  exact absurd rfl ((List.nodup_append.1 hn).2.2 _ hg _ (srvGrantLog_claimMask h))
+  exact absurd rfl ((List.nodup_append.1 hn).2.2 _ hg _ (srvGrantLog_kvMaskFrom h))
 
 /-- A later listing either still shows the first grant, or yields a portable
 prefix containing its grant and recording its subsequent disappearance. -/

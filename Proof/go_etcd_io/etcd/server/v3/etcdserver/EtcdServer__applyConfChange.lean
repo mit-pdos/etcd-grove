@@ -375,7 +375,7 @@ local macro "succ_tail" : tactic => `(tactic| (
     iapply HΦ'
     iframe
   simp only [ccMembRes]
-  icases Hmr with ⟨#Hrc, %γn, %c, %ps, %Hcl, Hlive, %Hmd, %Hdk⟩
+  icases Hmr with ⟨#Hrc, %γn, %c, %ps, ⟨%Hcl, %HclS⟩, ⟨Hlive, Hback⟩, %Hmd, %Hdk⟩
   icases clusterVa_staticGU cl U $$ Hva with ⟨Hva, #HrcGU⟩
   have hU := HUrlc rfl hty0 hv
   ihave Hrb := (clusterBkts_split d.γB rs.bk).2 $$ [Hmb Hcv]
@@ -470,7 +470,12 @@ local macro "succ_tail" : tactic => `(tactic| (
         ipureintro
         exact ⟨memIdOk_insert _ _ _ Hmi.1 rfl,
           by simpa only [apply.RestM.putIn_bk] using restPresent_putIn rs _ _ _ Hmi.2⟩
-      iframe Hal Hau Hle
+      isplitl [Hal]
+      · -- (#89 piece E) a membership change leaves the alarm bucket
+        iapply (srvAlarmTie_congr (GF := GF) al d.be (r := rs) (by
+          simp only [apply.RestM.putIn_bk]
+          exact (bkPut_members_off rs.bk _ _ _ alarm_ncl).symm)) $$ Hal
+      iframe Hau Hle
       iframe Hva
       iunfold clusterBeField
       iexists mbl, lgm
@@ -485,9 +490,9 @@ local macro "succ_tail" : tactic => `(tactic| (
     -- batch's replay at a restart inside it)
     obtain ⟨ps', hmd', hdk'⟩ := ccDirOk_insert Hdk Hmd m.nodeId Hok.2.1 (membership.ccMemberAt m) rfl hU.1
     iexists γn, c, ps'
-    iframe Hlive
+    iframe Hlive Hback
     ipureintro
-    exact ⟨Hcl, hmd', hdk'⟩
+    exact ⟨⟨Hcl, HclS⟩, hmd', hdk'⟩
   · wsteps
     rw [decide_eq_false hlid]
     simp only [Bool.not_false]
@@ -553,7 +558,12 @@ local macro "succ_tail" : tactic => `(tactic| (
         ipureintro
         exact ⟨memIdOk_insert _ _ _ Hmi.1 rfl,
           by simpa only [apply.RestM.putIn_bk] using restPresent_putIn rs _ _ _ Hmi.2⟩
-      iframe Hal Hau Hle
+      isplitl [Hal]
+      · -- (#89 piece E) a membership change leaves the alarm bucket
+        iapply (srvAlarmTie_congr (GF := GF) al d.be (r := rs) (by
+          simp only [apply.RestM.putIn_bk]
+          exact (bkPut_members_off rs.bk _ _ _ alarm_ncl).symm)) $$ Hal
+      iframe Hau Hle
       iframe Hva
       iunfold clusterBeField
       iexists mbl, lgm
@@ -568,9 +578,9 @@ local macro "succ_tail" : tactic => `(tactic| (
     -- batch's replay at a restart inside it)
     obtain ⟨ps', hmd', hdk'⟩ := ccDirOk_insert Hdk Hmd m.nodeId Hok.2.1 (membership.ccMemberAt m) rfl hU.1
     iexists γn, c, ps'
-    iframe Hlive
+    iframe Hlive Hback
     ipureintro
-    exact ⟨Hcl, hmd', hdk'⟩))
+    exact ⟨⟨Hcl, HclS⟩, hmd', hdk'⟩))
 
 set_option maxHeartbeats 4000000 in
 theorem EtcdServer.applyConfChange.wp_proof
@@ -721,7 +731,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     · simp only [membership.ccMemberAt]
       iframe
     simp only [ccMembRes]
-    icases Hmr with ⟨#Hrc, %γn, %c, %ps, %Hcl', Hlive, %Hmd, %Hdk⟩
+    icases Hmr with ⟨#Hrc, %γn, %c, %ps, %Hcl', ⟨Hlive, Hback⟩, %Hmd, %Hdk⟩
     ihave ⟨%Uc, #HrcG⟩ := (membership.isRaftCluster_static cl).1 $$ Hrc
     -- `AddMember(&ctx.Member, false)`: only a log line, under the cluster's lock
     wp_apply (hAdd cl (membership.rcStatic Uc) rs.mem _ (DFrac.own 1) (membership.ccMemberAt m) false lgc
@@ -753,8 +763,8 @@ theorem EtcdServer.applyConfChange.wp_proof
       · iexists m; iframe Hcc; ipureintro; rfl
       isplitl [Hcsf]
       · iunfold epConfState; iframe Hcsf Hcsok
-      isplitl [Hlive]
-      · iframe Hrc; iexists γn, c, ps; iframe Hlive; ipureintro; exact ⟨Hcl', Hmd, Hdk⟩
+      isplitl [Hlive Hback]
+      · iframe Hrc; iexists γn, c, ps; iframe Hlive Hback; ipureintro; exact ⟨Hcl', Hmd, Hdk⟩
       iunfold srvRestOwnAtH; iunfold srvRestOwnAt; iunfold srvObjsOn; iunfold clusterBeOnU
       iframe Hcb Hnc Hcm Hvt Hal Hau Hle
       isplitr
@@ -784,8 +794,8 @@ theorem EtcdServer.applyConfChange.wp_proof
       · iexists m; iframe Hcc; ipureintro; rfl
       isplitl [Hcsf]
       · iunfold epConfState; iframe Hcsf Hcsok
-      isplitl [Hlive]
-      · iframe Hrc; iexists γn, c, ps; iframe Hlive; ipureintro; exact ⟨Hcl', Hmd, Hdk⟩
+      isplitl [Hlive Hback]
+      · iframe Hrc; iexists γn, c, ps; iframe Hlive Hback; ipureintro; exact ⟨Hcl', Hmd, Hdk⟩
       iunfold srvRestOwnAtH; iunfold srvRestOwnAt; iunfold srvObjsOn; iunfold clusterBeOnU
       iframe Hcb Hnc Hcm Hvt Hal Hau Hle
       isplitr

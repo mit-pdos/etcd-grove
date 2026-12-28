@@ -43,7 +43,6 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvAuthServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheck
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Base
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopReaders
 
 @[expose] public section
 
@@ -175,14 +174,14 @@ theorem utf8Keys_insert (M : GMap GoString GoSlice) (n : GoString) (sl : GoSlice
   · exact hM k h'
 
 /-- **`bootstrap`'s configuration conditions at either start** (`bootCfgOk`; 2026-11-03, the
-whole-`bootOk` review, C) from the fields a configuration literal sets: the default quota,
-batch limit and bootstrap defragmentation (zero), raft's `10` ticks, peer TLS with no certificate
+whole-`bootOk` review, C) from the fields a configuration literal sets: a quota of at
+most 8 GiB (#102 item 16; `bootCfgOk_of`: the default), the default batch limit and bootstrap defragmentation (zero), raft's `10` ticks, peer TLS with no certificate
 (the literal leaves `PeerTLSInfo` zero; 2026-11-25) (2026-11-03, the boot premises:
 the clock no longer `bootCfgOk`'s; `raftNode.bootCfg_of` takes it; sweep repairs 1, R1-2: the logger
 no longer `bootCfgOk`'s, `zapLoggerOk` in `bootstrap`'s contract; claim #34's final stage, 2026-11-25:
 the WAL's fsync on, `UnsafeNoFsync` false, the literal's zero value). -/
-theorem bootCfgOk_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (hq : cfg.QuotaBackendBytes' = W64 0)
+theorem bootCfgOk_ofQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hq : sint.Z cfg.QuotaBackendBytes' ≤ 8 * 2 ^ 30)
     (hbl : cfg.BackendBatchLimit' = W64 0)
     (hdf : cfg.BootstrapDefragThresholdMegabytes' = W64 0)
     (het : cfg.ElectionTicks' = W64 10)
@@ -193,11 +192,25 @@ theorem bootCfgOk_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     -- (lease timing S5 stage B, 2026-12-06) the lessor's handover slack unset (the default, one second)
     (hlpe : cfg.LeasePromoteExtension' = W64 0) : bootCfgOk cfg := by
   have hl : storage.openLimit cfg = W64 10000 := by unfold storage.openLimit; rw [if_pos hbl]
-  refine ⟨storage.openMmapOk_of_quota_zero cfg hq hml, ?_, ?_, hdf, ?_, htls, hnf,
-    Or.inl (by rw [hlpe]; decide)⟩
+  refine ⟨⟨?_, hml⟩, ?_, ?_, hdf, ?_, htls, hnf, Or.inl (by rw [hlpe]; decide)⟩
+  · by_cases h0 : sint.Z cfg.QuotaBackendBytes' ≤ 0
+    · exact Or.inl h0
+    · exact Or.inr (Or.inr (by omega))
   · rw [hl]; decide
   · rw [hl]; decide
   · rw [het]; decide
+
+/-- `bootCfgOk_ofQ` at the default quota, `0`. -/
+theorem bootCfgOk_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hq : cfg.QuotaBackendBytes' = W64 0)
+    (hbl : cfg.BackendBatchLimit' = W64 0)
+    (hdf : cfg.BootstrapDefragThresholdMegabytes' = W64 0)
+    (het : cfg.ElectionTicks' = W64 10)
+    (htls : transport.tlsEmpty cfg.PeerTLSInfo')
+    (hnf : cfg.UnsafeNoFsync' = false)
+    (hml : cfg.MemoryMlock' = false)
+    (hlpe : cfg.LeasePromoteExtension' = W64 0) : bootCfgOk cfg :=
+  bootCfgOk_ofQ cfg (by rw [hq]; decide) hbl hdf het htls hnf hml hlpe
 
 /-- The zero discovery configuration has no endpoints (`ShouldDiscover` is false). -/
 theorem discoveryZero_len :
@@ -230,7 +243,7 @@ theorem kvLtOk_of_eq {γk : KVNames} {lt : LeaseTimeNames} (h : γk.lt.D = lt.D 
 /-- A member's names `kvCongr` to the cluster's `γk` are at the cluster's constants. -/
 theorem memberLtOk_of_kvCongr {ρ : ReqNames} {γk : KVNames} {lt : LeaseTimeNames} (h : kvCongr ρ.rd.kv γk)
     (hl : kvLtOk γk lt) : memberLtOk ρ lt := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ht⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ht, -⟩ := h
   exact ⟨by rw [ht]; exact hl.1, by rw [ht]; exact hl.2⟩
 
 end pure
@@ -259,14 +272,15 @@ the storage registry they name), for its configuration and URLs meeting `Uok`, a
 contexts `ctxs`, the bound `N` and the directory `dir` (see the file header). (2026-11-03, the
 whole-`bootOk` review, C: the initial cluster's member names valid UTF-8, a conjunct here since
 2026-11-02, Q8, moved into the contract's precondition, `bootCfgFresh`, with the other
-configuration conditions `bootstrap` needs.) -/
+configuration conditions `bootstrap` needs.) (2026-12-28) At the read mode `true`, the one a member with auth off uses
+(`memberBoot`'s `au = false`), where `bootstrap` is proved (`wp_bootstrap`); until then at every mode. -/
 def bootPremise (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs : List (List w8))
     (dir : w64 → List GoString) (token name : GoString) (Uok : BootURLs → Prop) (id : w64) :
     IProp GF :=
   iprop(□ ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft),
       ⌜cfgOk token name cfg ∧ Uok U ∧
         γ.vs = ps ∧ γ.rule = srvRule (W64 0) bootLog ∧ γ.boot = bootLog⌝ -∗
-      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContract cfg U γ id ctxs N dir)
+      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractFAt true iprop(emp) cfg U γ id ctxs N dir)
 
 instance bootPremise_persistent (N : Nat) (ps : List w64) (bootLog : List EntryM)
     (ctxs : List (List w8)) (dir : w64 → List GoString) (token name : GoString)
@@ -276,14 +290,15 @@ instance bootPremise_persistent (N : Nat) (ps : List w64) (bootLog : List EntryM
 
 /-- **`bootPremise` with a frame `R`** (2026-11-27, restartN's first boots): at every configuration and URLs the
 member's (`cfgOk`, `Uok`) and server raft names of the cluster, `bootstrap`'s contract borrowing `R` for the call
-(`bootstrapContractF`); `bootPremise` gives it at any `R` (`bootPremiseF_of`). -/
+(`bootstrapContractFAt`; #34, 2026-12-28: at the read mode `true`, the one a member with auth off uses, `memberBoot`'s
+`au = false`); `bootPremise` gives it at any `R` (`bootPremiseF_of`). -/
 def bootPremiseF (R : IProp GF) (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs : List (List w8))
     (dir : w64 → List GoString) (token name : GoString) (Uok : BootURLs → Prop) (id : w64) :
     IProp GF :=
   iprop(□ ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft),
       ⌜cfgOk token name cfg ∧ Uok U ∧
         γ.vs = ps ∧ γ.rule = srvRule (W64 0) bootLog ∧ γ.boot = bootLog⌝ -∗
-      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractF R cfg U γ id ctxs N dir)
+      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractFAt true R cfg U γ id ctxs N dir)
 
 instance bootPremiseF_persistent (R : IProp GF) (N : Nat) (ps : List w64) (bootLog : List EntryM)
     (ctxs : List (List w8)) (dir : w64 → List GoString) (token name : GoString)
@@ -291,7 +306,14 @@ instance bootPremiseF_persistent (R : IProp GF) (N : Nat) (ps : List w64) (bootL
     Persistent (bootPremiseF (GF := GF) R N ps bootLog ctxs dir token name Uok id) := by
   unfold bootPremiseF; infer_instance
 
-/-- `bootPremise` at any frame (`bootstrapContractF_of`). -/
+/-- `bootPremise` is `bootPremiseF` at no frame. -/
+theorem bootPremise_eq (N : Nat) (ps : List w64) (bootLog : List EntryM)
+    (ctxs : List (List w8)) (dir : w64 → List GoString) (token name : GoString)
+    (Uok : BootURLs → Prop) (id : w64) :
+    bootPremise (GF := GF) N ps bootLog ctxs dir token name Uok id =
+      bootPremiseF (GF := GF) iprop(emp) N ps bootLog ctxs dir token name Uok id := rfl
+
+/-- `bootPremise` at any frame (`bootstrapContractFAt_frame`). -/
 theorem bootPremiseF_of (R : IProp GF) (N : Nat) (ps : List w64) (bootLog : List EntryM)
     (ctxs : List (List w8)) (dir : w64 → List GoString) (token name : GoString)
     (Uok : BootURLs → Prop) (id : w64) :
@@ -303,7 +325,7 @@ theorem bootPremiseF_of (R : IProp GF) (N : Nat) (ps : List w64) (bootLog : List
   imodintro
   iintro %cfg %U %γ %Hp
   letI : MemStorReg GF := ⟨γ.reg⟩
-  iapply (bootstrapContractF_of (GF := GF) R cfg U γ id ctxs N dir)
+  iapply (bootstrapContractFAt_frame (GF := GF) true R cfg U γ id ctxs N dir)
   iapply H
   ipureintro; exact Hp
 
@@ -316,7 +338,7 @@ theorem bootPremise_of (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs :
     (Hc : ∀ cfg, cfgOk token name cfg → cfgOk' cfg) (Hu : ∀ U, Uok U → Uok' U) :
     (□ ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft),
       ⌜cfgOk' cfg ∧ Uok' U ∧ γ.vs = ps ∧ γ.rule = srvRule (W64 0) bootLog ∧ γ.boot = bootLog⌝ -∗
-      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContract cfg U γ id ctxs N dir) ⊢
+      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractFAt true iprop(emp) cfg U γ id ctxs N dir) ⊢
       bootPremise (GF := GF) N ps bootLog ctxs dir token name Uok id := by
   iintro #H
   iunfold bootPremise
@@ -420,6 +442,15 @@ theorem srvLeaseRd_lessorRd (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
   iintro ⟨%on, #H | ⟨-, %σ₀, #H⟩⟩
   · iapply lease.srvInv_lessorRd s E m $$ H
   · iapply lease.srvInvAt_lessorRd s E m σ₀ $$ H
+
+/-- **The peers' round tripper, from `srvLeaseRd`** (2026-12-28): what a follower's `leaseTimeToLive` forwards
+through. -/
+theorem srvLeaseRd_peerRt (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
+    srvLeaseRd (GF := GF) s E m ⊢ srvPeerRt s := by
+  unfold srvLeaseRd
+  iintro ⟨%on, #H | ⟨-, %σ₀, #H⟩⟩
+  · iapply lease.srvInv_peerRt s E m $$ H
+  · iapply lease.srvInvAt_peerRt s E m σ₀ $$ H
 
 /-- **`srvLeaseRd` from a first start's lessor** (`NewServer.spec`'s `lease.srvInv`). -/
 theorem srvLeaseRd_of_srvInv (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) (on : Bool) :
@@ -544,23 +575,23 @@ theorem srvStartReaders_split (s : Loc) (γr : ReadNames) :
 open Iris.ProofMode in
 /-- **`Start`'s slots without the pool** (#99 boot4, 2026-12-19): the members' read-loop slots, the gRPC run pool's
 raw share (`srvRunReadStock`) and the wait group's slots. -/
-theorem srvStartReaders_offM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvStartReaders (GF := GF) s E γr false ⊢
+theorem srvStartReaders_offM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) {nv : Bool} :
+    srvStartReaders (GF := GF) s E γr false nv ⊢
       srvReadSlots s γr memberReadN ∗ srvRunReadStock s γr ∗
-      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 3 - srvRevokePoolN) := by
+      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 3 - 2 * srvRevokePoolN) := by
   unfold srvStartReaders memberReadN
   simp only [Bool.false_eq_true, ↓reduceIte]
   iintro H
   iexact H
 
 open Iris.ProofMode in
-/-- **`Start`'s slots with the pool** (#99 boot4, 2026-12-19): the members' read-loop slots, the gRPC run pool built
-at `Start` (with the `/version` pool and the revocation's built part) and the wait group's slots. -/
-theorem srvStartReaders_onM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvStartReaders (GF := GF) s E γr true ⊢
+/-- **`Start`'s slots with the pool** (#99 boot4, 2026-12-19): the members' read-loop slots, the request pools built
+at `Start` (of the member's kind `nv`, with the revocation's built part) and the wait group's slots. -/
+theorem srvStartReaders_onM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) {nv : Bool} :
+    srvStartReaders (GF := GF) s E γr true nv ⊢
       srvReadSlots s γr memberReadN ∗
-      (srvRunPool s E γr ∗ srvVerPool s E ∗ srvRevokeBuilt s E) ∗
-      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 3 - srvRevokePoolN) := by
+      (srvReqPools s E γr nv ∗ srvRevokeBuilt s E) ∗
+      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 3 - 2 * srvRevokePoolN) := by
   unfold srvStartReaders memberReadN
   simp only [↓reduceIte]
   iintro H
@@ -580,10 +611,9 @@ serving stocks a stop request hands back. (Per-type stage B2, 2026-11-11, r5 §3
 run pool's raw stocks: `NewServer`'s (`srvServeStock`, with the revocation's built part, from which a
 run borrows the inner pool `I` at level 2, `srvRevokeBuilt_innerBorrow`, and `raftPool` at level 1)
 and the read loop's share (`srvRunReadStock`), from which the serve step builds the run pool at
-level 3 (`srvRunPool_init`; raw here, r5's D6, so that a member that never serves returns the store's
-tokens to its stop, `memberUp_stop`). The dist line's `memberUpL`/`memberUpLK`/`memberUpOnL`
+level 3 (`srvRunPool_init`; raw here, r5's D6, as a member that never serves builds none). The dist line's `memberUpL`/`memberUpAt`/`memberUpOnL`
 (`dist/MemberLessor.lean`) hold the pool instead, built at `Start` (#85 S3, 2026-12-05): their peer routes borrow
-from it, and they have no stop that gathers the store's tokens. (Until stage B3 also `srvServeBuilt`'s 64-stocks and the
+from it (#102 item 6, 2026-12-27: a member that may stop lends them by `attach`, `srvReqPools`). (Until stage B3 also `srvServeBuilt`'s 64-stocks and the
 watch service's 64 reader tokens: the gRPC runs borrow the run pools.) -/
 def memberUp (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (m : lease.Mode := .none) : IProp GF :=
@@ -598,31 +628,30 @@ def memberUp (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : 
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
     srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
-    (∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ id dd) ∗
+    -- (#102 item 6, 2026-12-27) with the requests' tickets, which the serve step makes the request pools from, the
+    -- right given up (`memberUp_served`)
+    (∃ (γg : GoNames) (dd : GoString), srvServeKit s E γg ∗ srvStopRight s γg E ρ.rd.raft.raft ρ id dd) ∗
     -- (#92, 2026-12-17) the TLS fallback off (`memberBuilt`'s; `memberUp_cca`)
     srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 /-- **A started member that will not serve, split for its stop** (R2c review F4, 2026-11-06): the
 request view and the `GoAttach` resources (what `AppliedIndex()` and the goroutines need), and what a
 stop request takes of it: the right to stop it (`srvStopRight`) at its apply environment `E`, which
-has auth off, with its unused serving stocks (`srvStopReaders`; per-type
-stage B2, with the gRPC run pool's raw store tokens, `srvServeStock`'s). The rest of `memberUp` (its
-serving stocks' other parts) is dropped. -/
-theorem memberUp_stop (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (s : Loc) (ρ : ReqNames)
+has auth off. The rest of `memberUp` (its
+serving stocks among it) is dropped. -/
+theorem memberUp_stop (s : Loc) (ρ : ReqNames)
     (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (id : w64) (m : lease.Mode) :
     memberUp (GF := GF) s ρ E₀ lg γn id m ⊢
       (∃ (E : apply.AEnv GF) (γw : GName), isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ srvGoRes s) ∗
-      ∃ (E : apply.AEnv GF) (dd : GoString), srvStopRight s E ρ.rd.raft.raft ρ id dd ∗
-        srvStopReaders E := by
+      ∃ (E : apply.AEnv GF) (γg : GoNames) (dd : GoString), srvStopRight s γg E ρ.rd.raft.raft ρ id dd := by
   iintro Hup
   iunfold memberUp at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, -, -, Hgo, -, -, -, -, -, -, -, ⟨%dd, Hr⟩, -⟩
+  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, -, -, Hgo, -, -, -, -, -, -, -, ⟨%γg, %dd, -, Hr⟩, -⟩
   isplitl [Hgo]
   · iexists E, γw
     iframe Hreq Hgo
-  iexists E, dd
+  iexists E, γg, dd
   iframe Hr
-  iapply srvStopReaders_intro hRS s E $$ Hstk
 
 /-- **The Lease service `v3rpc.Server` registered** (persistent; the closed lease example,
 2026-11-02): its unary methods among the registrations `regs` (`leaseRegs`), on the
@@ -645,7 +674,7 @@ interceptors' `srvInterceptorNR`, which `v3rpc.Server.spec`'s post gives (the (i
 (`client.etcd_kv_startedNR`). -/
 def srvUnaryNR (s : Loc) (il im iu : GoFunc) : IProp GF :=
   iprop(srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR il (srvLgReader s) Q) ∗
+    srvInterceptorNR il (srvLgReader s) v3rpc.learnerReqOk ∗
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR im iprop(True) Q))
 
 instance srvUnaryNR_persistent (s : Loc) (il im iu : GoFunc) :
@@ -674,7 +703,7 @@ def grpcUp (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl :
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
     v3rpc.kvServerIs p s C.A cid mid C.n ∗
     v3rpc.isWatchServer pw R ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+    srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
@@ -744,7 +773,7 @@ theorem memberBootOn_lt_congr (γ : SrvRaft) (ctxs : List (List w8)) (ρ : ReqNa
 names it is the same (a member's from the cluster's, `memberBoot`'s carried right). -/
 theorem spRight_of_kvCongr {γk γk' : KVNames} (id : w64) (h : kvCongr γk γk') :
     spRight (GF := GF) γk id = spRight γk' id := by
-  unfold spRight; rw [h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2]
+  unfold spRight; rw [h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1]
 
 /-- (#90 pg13) **`memberBoot`'s carried right from the cluster's** (`memberBoot`'s, `memberBootOn`'s wand). -/
 theorem spWand_of_kvCongr {γk γk' : KVNames} (id : w64) (h : kvCongr γk γk') :
@@ -806,7 +835,9 @@ def memberUpOn (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn 
     -- and (C1's A4, 2026-10-31) its `Authenticate` side (`srvAuthStoreOn`)
     □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗
     -- (auth-lease S4, 2026-11-16) the lessor's reader side at the lease mode (`memberUp`'s)
-    srvLeaseRd s E m)
+    srvLeaseRd s E m ∗
+    -- (#102 item 6, 2026-12-27) the requests' tickets, the stop right given up (no example stops such a member)
+    srvServeOpen s E)
 
 /-- **What `v3rpc.Server` and `Listen` return, with auth on** (the auth plan's E3zb; `grpcUp`'s): at
 the KV answers with auth on (`srvKVAnsOn … 0 none`), and with the Auth service's registrations on
@@ -828,7 +859,7 @@ def grpcUpOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (gs
     v3rpc.kvServerIs p s C.A cid mid C.n ∗
     v3rpc.authServerIs pa s ∗
     v3rpc.isWatchServer pw R ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+    srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
@@ -856,7 +887,7 @@ def grpcUpM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
     v3rpc.kvServerIs p s C.A cid mid C.n ∗
     v3rpc.authServerIs pa s ∗
     v3rpc.isWatchServer pw R ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+    srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
@@ -864,14 +895,13 @@ def grpcUpM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
     netListenerAt lis addr ∗ netAddrLeft addr ∗ grpcLeaseUp s C.A regs ∗
     v3rpc.etcdUnaryIcs s [il, im, iu] ∗ srvUnaryNR s il im iu)
 
-/-- **What `v3rpc.Server` and `Listen` return at an address whose protocols are set** (#84 part 2,
-step C, 2026-12-05; `Serve.specAt`'s ghost step input): `grpcUpM`'s, with the listener open at `addr`
-(`netListenerOpen`, what `net.Listen.specProto` gives) in place of `netListenerAt lis addr ∗ netAddrLeft
-addr` (an unreserved address's claim and leftover, which a set address does not have); and etcd's own unary
-interceptor refusing nothing on its own (`srvInterceptorNR`, `v3rpc.Server.spec`'s post: the (ii) lead's S9),
-which `Serve_dist.servesOff.law` uses for the KV entries (#84 part 2, B follow-up, 2026-12-06). -/
-def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
-    (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
+/-- **What `v3rpc.Server` returns, with what the caller has of the listener it will be served on** (`LP`: any resource, of the names of the
+services registered; real start-up P11,
+2026-12-25): `grpcUpM`'s, and etcd's own unary interceptor refusing nothing on its own (`srvInterceptorNR`, `v3rpc.Server.spec`'s post: the (ii)
+lead's S9), which `Serve_dist.servesOff.law` uses for the KV entries (#84 part 2, B follow-up, 2026-12-06). Nothing here depends on the listener.
+`embed`'s `serve` serves it on a listener of cmux's, `etcdstart.Serve` on its own (`grpcUpMAt`). -/
+abbrev grpcUpMOn (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
+    (LP : List GoString → IProp GF) (cid mid : w64) (R : v3rpc.WSrv GF)
     (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF := fun _ _ _ => iprop(True)) : IProp GF :=
   iprop(∃ (C : v3rpc.GrpcCfg GF) (q p pw pa : Loc) (il im iu ims is : GoFunc)
       (svcs : List GoString) (regs sregs : List (GoString × GoFunc × GoInterface)),
@@ -886,19 +916,28 @@ def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
     v3rpc.kvServerIs p s C.A cid mid C.n ∗
     v3rpc.authServerIs pa s ∗
     v3rpc.isWatchServer pw R ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+    srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
     srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR il (srvLgReader s) Q) ∗
+    srvInterceptorNR il (srvLgReader s) v3rpc.learnerReqOk ∗
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR im iprop(True) Q) ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
-    netListenerOpen lis addr ∗ grpcLeaseUp s C.A regs ∗
+    LP svcs ∗ grpcLeaseUp s C.A regs ∗
     v3rpc.etcdUnaryIcs s [il, im, iu] ∗
     -- Keep the actual registered Maintenance receiver with any evidence
     -- the constructor retained. The other service witnesses are shared.
     ∃ (ql pc pm : Loc), ⌜v3rpc.serverRegsOk q pw ql pc pa pm regs sregs⌝ ∗ extra s C pm)
+
+/-- **What `v3rpc.Server` and `Listen` return at an address whose protocols are set** (#84 part 2,
+step C, 2026-12-05; `Serve.specAt`'s ghost step input): `grpcUpMOn` with the listener open at `addr`
+(`netListenerOpen`, what `net.Listen.specProto` gives), in place of `grpcUpM`'s `netListenerAt lis addr ∗ netAddrLeft
+addr` (an unreserved address's claim and leftover, which a set address does not have). -/
+def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
+    (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
+    (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF := fun _ _ _ => iprop(True)) : IProp GF :=
+  grpcUpMOn on s E ρ γr wl gs (fun _ => netListenerOpen lis addr) cid mid R extra
 
 open Iris.ProofMode in
 /-- **`grpcUpM` at the deployment's auth setting is `grpcUp`** (a bridge; no-mode N3 m5a: both at

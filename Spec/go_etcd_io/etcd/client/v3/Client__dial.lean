@@ -30,14 +30,14 @@ its tokens `""` or meeting `P` (`tokenBundleInv`); its endpoints
 etcd's scheme to `eps` (taken): an etcd connection to the servers at `eps` (`isEtcdConnG`: the retry interceptor installed,
 its contract once the client is ready), whose attempts carry no credentials' token or one meeting
 `P` (`connTokOk`, the auth plan's C1), or an error. The client's credentials `creds` are nil (etcd's
-plain client) or grpc's insecure ones (since 2026-12-02: grpc's `NewClient` dials only with insecure
+plain client; it dials with no proxy, `clientDirect`, #102, 2026-12-25) or grpc's insecure ones (since 2026-12-02: grpc's `NewClient` dials only with insecure
 transport credentials, `notes/axiom-review/grpc-creds-peer.md`). -/
 abbrev Client.dial.spec : Prop :=
   ∀ (c : Loc) (cfg : go_etcd_io.etcd.client.v3.Config) (cr : GoInterface) (sl : GoSlice)
     (rb : GoInterface) (esl : GoSlice) (eps : List GoString) (atb : GoInterface)
     (P : GoString → IProp GF) (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (retryClientOk c ∗ clientF c go!"cfg" ↦□ cfg ∗
-      noProxyOptsAt cfg.DialOptions' n ∗
+      noProxyOptsAt cfg.DialOptions' n ∗ clientDirect n eps ∗
       clientF c go!"authTokenBundle" ↦□ atb ∗ (⌜atb = GoInterface.nil⌝ ∨ tokenBundleInv atb P) ∗
       clientF c go!"endpoints" ↦□ esl ∗ esl ↦*□ eps ∗ ⌜plainEndpoints eps⌝ ∗
       dialOptsAt sl [.resolvers [rb]] ∗ grpcResolverAt rb etcdScheme eps ∗

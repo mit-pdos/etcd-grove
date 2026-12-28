@@ -62,11 +62,13 @@ theorem deleteRange_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
         | none =>
           (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
               structFieldRef etcdserverpb.DeleteRangeResponse go!"Header" resp ↦□ h ∗
-              hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗
+              hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.revRd E.γ true) h rv rv' ∗
               srvRdCall s E γr c ∗ deleteAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
               (⌜ρ.kv.au = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrDeleteRange o))) ∨
-          (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
-            srvRdCall s E γr c ∗ deleteErrOk s E ρ F o e)) ∗
+          (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ (∃ e : GoInterface,
+            srvRdCall s E γr c ∗ deleteErrOk s E ρ F o e) ∗
+            -- (#89) never the no-space text
+            ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗ ⌜m ≠ go_etcd_io.etcd.cache.v3.noSpaceDesc⌝)) ∗
         errNR err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #HrH, Hdep, %Hpre, #HtokC, #Hpin, %Hwl, #Hcca⟩ HΦ
   ihave #HKV := raftKV_of_serverNR EtcdServer.wp_Put EtcdServer.wp_DeleteRange EtcdServer.wp_Range
@@ -83,7 +85,7 @@ theorem deleteRange_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   · iPkgInit
   iapply (kvServer.wp_DeleteRange p s (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
   · iframe #; simp only [srvKVAnsNR, srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin; ipureintro
-    first | exact ⟨trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨fun _ => rfl, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨fun _ => trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩
+    exact (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   cases hc : deleteCheck o with
@@ -102,17 +104,32 @@ theorem deleteRange_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   | none =>
     simp only [hc]
     ihave ⟨Hpost, #Hnr⟩ := kvOut_nrL (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d na tok) (.deleteRange o) _
-      (fun _ => rfl) (fun _ h => h.2) cid mid _ resp err $$ Hpost
+      (fun _ => rfl) (fun _ h => h.2.1) cid mid _ resp err $$ Hpost
     iapply HΦ
     iframe HSe Hnr
     simp only [kvOut, srvKVAnsNR, srvKVAnsM]
-    icases Hpost with (Hok | ⟨%Herr, %e, -, ⟨HA, -⟩, -⟩)
+    icases Hpost with (Hok | ⟨%Herr, %e, %Hne, ⟨⟨Hc0, HA⟩, #HnL⟩, #Hgo⟩)
     · ileft; iexact Hok
     iright
     isplitr
     · ipureintro; exact Herr
-    iexists e
-    iexact HA
+    ihave #Hns := grpcErrOut_ne_noSpace _ (fun _ h => h.2.2) e err _ Hne $$ Hgo HnL
+    icases Hns with (#Hns | #Hbad)
+    · iframe Hns
+      iexists e
+      iframe
+    iexfalso
+    iunfold deleteErrOk at HA
+    icases HA with ⟨-, HA⟩
+    ihave #Pr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
+    · iPkgInit
+    ihave #Pa : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
+    · iPkgInit
+    ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+    · iPkgInit
+    ihave #Pap : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply $$ []
+    · iPkgInit
+    iapply deleteErr_noSpace E ρ F o e $$ Pr Pa Pe Pap HA Hbad
 
 end endToEnd
 
@@ -145,7 +162,7 @@ theorem etcd_deleteHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       grpcHandlerNRMd
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!!
           go!"DeleteRange")
-        (etcdRunSlot s E γr) (etcdDeleteSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid) := by
+        (etcdRunSlot s E γr) (neverNoSpace (etcdDeleteSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid)) := by
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hpin, #Hcca⟩
   unfold grpcHandlerNRMd
   iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
@@ -161,12 +178,12 @@ theorem etcd_deleteHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
   ihave #HtokC : iprop(□ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
-  iunfold etcdDeleteSpecMWl, etcdDeleteSpecM, etcdDeleteSpecMW at Hspec
+  iunfold neverNoSpace, etcdDeleteSpecMWl, etcdDeleteSpecM, etcdDeleteSpecMW at Hspec
   icases Hspec with ⟨%Hwl, #HΨe, %F, #HF, %Q, Hau, Hk⟩
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none)
     (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) F (.op1 (.deleteRange o) Q) 0 (auth.mdTokenOf md)) cid mid n rfl]
-  iunfold etcdRunSlot at Hslot
-  icases Hslot with ⟨Hlt, Hsr, Hlg, Hrd, Hard⟩
+  iunfold etcdRunSlot, srvReqReader at Hslot
+  icases Hslot with ⟨Hlt, ⟨Hsr, Hrvs⟩, Hlg, Hrd, Hard⟩
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
@@ -205,21 +222,27 @@ theorem etcd_deleteHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     icases Hpost with ⟨#Hco, Hc, Hc0, -⟩
     unfold v3rpc.srvCall
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, Hlt⟩
+    ihave #Hco0 := Hco
     iunfold v3rpc.checkOut at Hco
-    icases Hco with ⟨-, #Hev⟩
+    ihave #Prt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
+    · iPkgInit
+    ihave #Hns := v3rpc.checkOut_ne_noSpace e resp err $$ Prt Hco0
+    icases Hco with ⟨%Hre, #Hev⟩
     iunfold txn.errVarIs at Hev
     icases Hev with ⟨%e', -, %He'⟩
     imodintro
-    ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+    ihave Hed := handlerErrOut_butNoSpace (GF := GF) Ψe err $$ HΨe Hns
+    ihave #HSo : srvOutOk (pbDeleteRangeResponse (GF := GF)).ty resp err $$ []
+    · rw [Hre]; iapply srvOutOk_null $$ HSe
     iapply HΨ
-    iframe Hed HSe Hnr
-    isplitl [Hlt Hc0]
+    iframe Hed HSo Hnr
+    isplitl [Hlt Hc0 Hrvs]
     · iapply etcdRunSlot_back s E γr (W64 0)
       iframe
     iintro %Hnil
     rw [He'] at Hnil; cases Hnil
   | none =>
-    icases Hpost with (⟨%Herr, %h, %rv, %rv', #Hh, Hf, -, Hc0, Hap, #Hg⟩ | ⟨%Herr, %e, Hc0, Hep⟩)
+    icases Hpost with (⟨%Herr, %h, %rv, %rv', #Hh, Hf, -, Hc0, Hap, #Hg⟩ | ⟨%Herr, ⟨%e, Hc0, Hep⟩, #Hns⟩)
     · obtain ⟨rfl, Hrn⟩ := Herr
       iunfold v3rpc.deleteAppliedOk at Hap
       icases Hap with ⟨Hlt, Hap⟩
@@ -245,9 +268,12 @@ theorem etcd_deleteHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       ipersist Hl
       imodintro
       ihave Hed := handlerErrOut_nil (GF := GF) Ψe
+      ihave #Hsend := delRespSend_of_server resp h _ _ _ cid mid t ld $$ Hdr0 Hrt Hh Hcid Hmid Ht Hl
+      ihave #Hlg := deleteRespSend_log resp _ $$ Hsend
+      ihave #HSo := srvOutOk_intro (pbDeleteRangeResponse (GF := GF)).ty resp _ $$ HSe Hlg
       iapply HΨ
-      iframe Hed HSe Hnr
-      isplitl [Hlt Hc0]
+      iframe Hed HSo Hnr
+      isplitl [Hlt Hc0 Hrvs]
       · iapply etcdRunSlot_back s E γr (W64 0)
         iframe
       iintro -
@@ -258,7 +284,6 @@ theorem etcd_deleteHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
         (if op'.base.prevKV then rangeIn (mvcc.stateAfter x.log) op' else []))
       isplitl []
       · simp only [pbDeleteRangeResponse]
-        ihave #Hsend := delRespSend_of_server resp h _ _ _ cid mid t ld $$ Hdr0 Hrt Hh Hcid Hmid Ht Hl
         iexact Hsend
       · iapply Hk $$ [Htok HQv] Hg
         unfold deleteReplied
@@ -273,10 +298,12 @@ theorem etcd_deleteHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     · iunfold v3rpc.deleteErrOk at Hep
       icases Hep with ⟨Hlt, -⟩
       imodintro
-      ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+      ihave Hed := handlerErrOut_butNoSpace (GF := GF) Ψe err $$ HΨe Hns
+      ihave #HSo : srvOutOk (pbDeleteRangeResponse (GF := GF)).ty resp err $$ []
+      · rw [Herr.1]; iapply srvOutOk_null $$ HSe
       iapply HΨ
-      iframe Hed HSe Hnr
-      isplitl [Hlt Hc0]
+      iframe Hed HSo Hnr
+      isplitl [Hlt Hc0 Hrvs]
       · iapply etcdRunSlot_back s E γr (W64 0)
         iframe
       iintro %Hnil
@@ -300,8 +327,9 @@ theorem etcd_deleteMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs :
   · iintro !> %l Hl; simp only [pbDeleteRangeRequestU, pbDeleteRangeRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbDeleteRangeRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeRequest.ty) #l)) $$ []
-  · iintro !> %l -
-    iapply deleteReq_learnerOk
+  · iintro !> %l #Hr
+    iapply (deleteReq_learnerOk l m)
+    iexact Hr
   iapply (wp_unaryHandlerNRMd (V := etcdserverpb.DeleteRangeRequest)
     (pkg := pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb) etcdserverpb._KV_DeleteRange_Handler
     etcdserverpb.KVServer.ty etcdserverpb.DeleteRangeRequest.ty etcdserverpb.DeleteRangeResponse.ty
@@ -337,7 +365,7 @@ theorem etcd_deleteRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       □ grpcRunNRMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse)
           (@! etcdserverpb._KV_DeleteRange_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
-          [il, im, iu] (etcdDeleteSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid) := by
+          [il, im, iu] (neverNoSpace (etcdDeleteSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid)) := by
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, #Hb, #Hrp, #Hpin, #Hcca⟩
   ihave #Hd := etcd_deleteHandlerNR p s E ρ γr wl cid mid n hau $$ []
   · iframe #; ipureintro; exact Hany
@@ -347,7 +375,7 @@ theorem etcd_deleteRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         iapply (etcdRunSlot_split s E γr).2; iframe)
     (by unfold v3rpc.quotaRd; iintro ⟨H, Hb⟩
         ihave ⟨HK, Hl⟩ := (etcdRunSlot_split s E γr).1 $$ H; iframe) $$ Hd
-  ihave #Hqd := quotaKV_promotedHandlerNRMd (etcdDeleteSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid) q s
+  ihave #Hqd := quotaKV_promotedHandlerNRMd (neverNoSpace (etcdDeleteSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid)) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩
     iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s) go!"DeleteRange" inferInstance $$ [Hq Hd1]
   · iframe #
@@ -357,7 +385,7 @@ theorem etcd_deleteRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     iframe #
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
-  ihave #Hmd := etcd_deleteMethodNRMd q _ _ _ (etcdDeleteSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid)
+  ihave #Hmd := etcd_deleteMethodNRMd q _ _ _ (neverNoSpace (etcdDeleteSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid))
     $$ [Hqd' Ppb Hics]
   · iframe #
   ihave #Hmd' := etcd_runNR_of_slot (@! etcdserverpb._KV_DeleteRange_Handler)
@@ -390,7 +418,7 @@ theorem etcd_deleteRunNRVW [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       □ grpcRunNRMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse)
           (@! etcdserverpb._KV_DeleteRange_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
-          [il, im, iu] (etcdDeleteSpecVW (GF := GF) γk wl) := by
+          [il, im, iu] (neverNoSpace (etcdDeleteSpecVW (GF := GF) γk wl)) := by
   have hk' : kvSame ρ.rd.kv γk := by rw [hρ]; exact kvSame_of_kvCongr hk
   have hD : ∀ md o Φ Ψe, etcdDeleteSpecVW (GF := GF) γk wl md o Φ Ψe ⊢
       |==> etcdDeleteSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid md o Φ Ψe := by
@@ -402,7 +430,8 @@ theorem etcd_deleteRunNRVW [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ihave #Hm := etcd_deleteRunNRM p q s E ρ γr wl cid mid n il im iu hau HL $$ H
   imodintro
   iapply (grpcRunNRMd_mono_upd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse)
-    _ _ _ _ _ hD)
+    _ _ _ (neverNoSpace (etcdDeleteSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid)) (neverNoSpace (etcdDeleteSpecVW γk wl))
+    (fun md o Φ Ψe => hD md o Φ (butNoSpace Ψe)))
   iexact Hm
 
 end proofs

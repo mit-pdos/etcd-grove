@@ -1,6 +1,6 @@
 /-
 `Verify`'s proof (`internal/common/verify.go`): both branches (`f` run, or not), over `os.Getenv`'s
-and `strings.ToLower`'s trust-boundary specs (`Spec/os/Getenv.lean`, `Spec/strings/ToLower.lean`).
+and `strings.ToLower`'s specs (`Spec/os/Getenv.lean`, `Spec/strings/ToLower.lean`).
 -/
 module
 

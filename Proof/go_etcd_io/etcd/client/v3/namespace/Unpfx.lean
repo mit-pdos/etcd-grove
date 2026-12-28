@@ -9,6 +9,9 @@ Lean-first (no Rocq counterpart).
   `unprefixTxnResponse`'s recursion).
 - `prevKvK pk prev`: a put response's `PrevKv` pointer `pk` holds `prev`, its `Key` owned (the `match` of
   `putRespMsgK` and `opRespMsgK`'s `.put`).
+- `kvKeyOwn p key`: the `Key` field of the key-value `p`, owned, with its bytes and spare capacity: all that
+  `unprefixGetResponse` needs of a key-value. `kvsIsK_keys` and `kvsIsO_keys` lend the keys of a reply's
+  key-values and take them back unprefixed.
 - `opRespsMsgK` is the big separating conjunction of `opRespMsgK` (`opRespsMsgK_bigSep`).
 -/
 module
@@ -149,6 +152,89 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 def prevKvK (pk : Loc) : Option EtcdKv → IProp GF
   | none => iprop(⌜pk = null⌝)
   | some v => iprop(⌜pk ≠ null⌝ ∗ kvIsK pk v)
+
+/-- **The `Key` field of the `*mvccpb.KeyValue` `p`, owned, holds `key`**: the bytes read-only, the slice's spare
+capacity owned. -/
+def kvKeyOwn (p : Loc) (key : GoString) : IProp GF :=
+  iprop(∃ keySl : GoSlice, structFieldRef mvccpb.KeyValue go!"Key" p ↦ keySl ∗ keySl ↦*□ key ∗
+    ownSliceCap w8 keySl (DFrac.own 1))
+
+/-- The `Key` fields of the key-values `ps` hold, in order, `keys`. -/
+def kvsKeyOwn (ps : List Loc) (keys : List GoString) : IProp GF :=
+  iprop([∗list] p;k ∈ ps;keys, kvKeyOwn p k)
+
+section keys
+open Iris.ProofMode
+
+theorem kvIsK_key (n : Nat) (p : Loc) (v : EtcdKv) :
+    kvIsK (GF := GF) p v ⊢ kvKeyOwn p v.key ∗ (kvKeyOwn p (v.key.drop n) -∗ kvIsK p (v.unpfx n)) := by
+  unfold kvIsK kvKeyOwn
+  iintro ⟨%ks, %vs, Hk, #Hks, Hcap, #Hc, #Hm, #Hv, #Hva, #Hvs, #Hl, %Hn⟩
+  isplitl [Hk Hcap]
+  · iexists ks; iframe Hk Hks Hcap
+  iintro ⟨%ks', Hk, #Hks', Hcap⟩
+  iexists ks', vs
+  simp only [EtcdKv.unpfx]
+  iframe Hk Hks' Hcap Hc Hm Hv Hva Hvs Hl
+  ipureintro; exact Hn
+
+theorem kvIsO_key (n : Nat) (p : Loc) (v : EtcdKv) :
+    kvIsO (GF := GF) p v ⊢ kvKeyOwn p v.key ∗ (kvKeyOwn p (v.key.drop n) -∗ kvIsO p (v.unpfx n)) := by
+  unfold kvIsO kvKeyOwn
+  iintro ⟨%ks, %vs, Hk, #Hks, Hcap, Hc, Hm, Hv, Hva, #Hvs, Hl, %Hn⟩
+  isplitl [Hk Hcap]
+  · iexists ks; iframe Hk Hks Hcap
+  iintro ⟨%ks', Hk, #Hks', Hcap⟩
+  iexists ks', vs
+  simp only [EtcdKv.unpfx]
+  iframe Hk Hks' Hcap Hc Hm Hv Hva Hvs Hl
+  ipureintro; exact Hn
+
+/-- Key-values that each lend their key lend all their keys. -/
+theorem kvs_keys (K : Loc → EtcdKv → IProp GF) (n : Nat)
+    (hK : ∀ p v, K p v ⊢ kvKeyOwn p v.key ∗ (kvKeyOwn p (v.key.drop n) -∗ K p (v.unpfx n))) :
+    ∀ (ps : List Loc) (kvs : List EtcdKv),
+    ([∗list] p;v ∈ ps;kvs, K p v) ⊢ kvsKeyOwn ps (kvs.map EtcdKv.key) ∗
+      (kvsKeyOwn ps ((kvs.map EtcdKv.key).map (List.drop n)) -∗
+        [∗list] p;v ∈ ps;kvs.map (EtcdKv.unpfx n), K p v)
+  | [], [] => by
+    unfold kvsKeyOwn
+    simp only [List.map_nil]
+    iintro H
+    isplitl [H]
+    · iapply BigSepL2.bigSepL2_nil.2; itrivial
+    iintro -
+    iapply BigSepL2.bigSepL2_nil.2; itrivial
+  | p :: ps, v :: vs => by
+    iintro ⟨H, Hs⟩
+    ihave ⟨Hk, Hb⟩ := hK p v $$ H
+    ihave ⟨Hks, Hbs⟩ := kvs_keys K n hK ps vs $$ Hs
+    iunfold kvsKeyOwn at Hks
+    iunfold kvsKeyOwn at Hbs
+    unfold kvsKeyOwn
+    simp only [List.map_cons]
+    isplitl [Hk Hks]
+    · iapply BigSepL2.bigSepL2_cons.2
+      iframe Hk Hks
+    iintro ⟨Hk, Hks⟩
+    iapply BigSepL2.bigSepL2_cons.2
+    isplitl [Hk Hb]
+    · iapply Hb $$ Hk
+    iapply Hbs $$ Hks
+  | [], _ :: _ => by iintro H; ihave %hl := BigSepL2.bigSepL2_length $$ H; simp at hl
+  | _ :: _, [] => by iintro H; ihave %hl := BigSepL2.bigSepL2_length $$ H; simp at hl
+
+theorem kvsIsK_keys (n : Nat) (ps : List Loc) (kvs : List EtcdKv) :
+    kvsIsK (GF := GF) ps kvs ⊢ kvsKeyOwn ps (kvs.map EtcdKv.key) ∗
+      (kvsKeyOwn ps ((kvs.map EtcdKv.key).map (List.drop n)) -∗ kvsIsK ps (kvs.map (EtcdKv.unpfx n))) :=
+  kvs_keys kvIsK n (kvIsK_key n) ps kvs
+
+theorem kvsIsO_keys (n : Nat) (ps : List Loc) (kvs : List EtcdKv) :
+    kvsIsO (GF := GF) ps kvs ⊢ kvsKeyOwn ps (kvs.map EtcdKv.key) ∗
+      (kvsKeyOwn ps ((kvs.map EtcdKv.key).map (List.drop n)) -∗ kvsIsO ps (kvs.map (EtcdKv.unpfx n))) :=
+  kvs_keys kvIsO n (kvIsO_key n) ps kvs
+
+end keys
 
 open Iris.ProofMode in
 theorem opRespsMsgK_bigSep : ∀ (ps : List Loc) (ms : List OpRespM),

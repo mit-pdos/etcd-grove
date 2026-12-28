@@ -6,6 +6,7 @@ read-only (an outside fd, `osOutFd`, or an error), and `Sync`/`Close` of such an
 -/
 module
 
+public import Proof.errors.OsErr
 public import Proof.os.IgnoringEINTR
 public import Perennial.Proof.internal.gomodel.Link
 public import Proof.os.NsS
@@ -31,13 +32,13 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions] [go.BasicIntoValInj]
 
-/-- `os.OpenFile(p, O_RDONLY, perm)` of a strict ancestor of a root: an outside fd, or an error. -/
-theorem os.OpenFile.wp_proofAboveS (p : GoString) (perm : w32) (R : Roots) (hp : RootsAbove R p) :
+/-- `wp_proofAboveS` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem os.OpenFile.wp_proofAboveSErr (E : GoInterface → IProp GF) [OsErr E] (p : GoString) (perm : w32) (R : Roots) (hp : RootsAbove R p) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osAboveInv }}
       (App (App (App (Val (@! os.OpenFile)) (Val #p)) (Val #(W64 0))) (Val #perm))
     {{ (f : Loc) (err : GoInterface), RET (PairV #f #err);
         ((∃ fd : w64, ⌜err = interface.nil⌝ ∗ os.ownFile f fd p (DFrac.own 1) ∗ osOutFd fd) ∨
-         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOk err) }} := by
+         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ E err) }} := by
   wp_start as ⟨#Hos, #Hsi, #Hab⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
@@ -96,7 +97,7 @@ theorem os.OpenFile.wp_proofAboveS (p : GoString) (perm : w32) (R : Roots) (hp :
       try wp_auto
       wp_apply os.modelErrno.wp_proof
       try wp_auto
-      wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+      wp_apply modelPathError_osErr E _ _ e he0 $$ Hsys as %pe #Hok
       try wp_auto
       wp_for_post
       iapply HΦ
@@ -105,29 +106,47 @@ theorem os.OpenFile.wp_proofAboveS (p : GoString) (perm : w32) (R : Roots) (hp :
       · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
       iexact Hok
 
+/-- `os.OpenFile(p, O_RDONLY, perm)` of a strict ancestor of a root: an outside fd, or an error. -/
+theorem os.OpenFile.wp_proofAboveS (p : GoString) (perm : w32) (R : Roots) (hp : RootsAbove R p) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osAboveInv }}
+      (App (App (App (Val (@! os.OpenFile)) (Val #p)) (Val #(W64 0))) (Val #perm))
+    {{ (f : Loc) (err : GoInterface), RET (PairV #f #err);
+        ((∃ fd : w64, ⌜err = interface.nil⌝ ∗ os.ownFile f fd p (DFrac.own 1) ∗ osOutFd fd) ∨
+         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOk err) }} :=
+  os.OpenFile.wp_proofAboveSErr (fmtErrorOk (GF := GF) (hG := hG)) p perm R hp
+
+/-- `wp_proofAboveS` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem os.Open.wp_proofAboveSErr (E : GoInterface → IProp GF) [OsErr E] (p : GoString) (R : Roots) (hp : RootsAbove R p) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osAboveInv }}
+      (App (Val (@! os.Open)) (Val #p))
+    {{ (f : Loc) (err : GoInterface), RET (PairV #f #err);
+        ((∃ fd : w64, ⌜err = interface.nil⌝ ∗ os.ownFile f fd p (DFrac.own 1) ∗ osOutFd fd) ∨
+         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ E err) }} := by
+  wp_start as ⟨#Hinv, #Hsi, #Hab⟩
+  ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
+  · iPkgInit
+  ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
+  try wp_auto
+  wp_apply os.OpenFile.wp_proofAboveSErr E p (W32 0) R hp $$ [] as %f %err Hr
+  · isplitl [] <;> try isplitl []
+    all_goals iassumption
+  iapply HΦ
+  iexact Hr
+
 /-- `os.Open(p)` of a strict ancestor of a root: `OpenFile(p, O_RDONLY, 0)`. -/
 theorem os.Open.wp_proofAboveS (p : GoString) (R : Roots) (hp : RootsAbove R p) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osAboveInv }}
       (App (Val (@! os.Open)) (Val #p))
     {{ (f : Loc) (err : GoInterface), RET (PairV #f #err);
         ((∃ fd : w64, ⌜err = interface.nil⌝ ∗ os.ownFile f fd p (DFrac.own 1) ∗ osOutFd fd) ∨
-         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOk err) }} := by
-  wp_start as ⟨#Hinv, #Hsi, #Hab⟩
-  ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
-  · iPkgInit
-  ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
-  try wp_auto
-  wp_apply os.OpenFile.wp_proofAboveS p (W32 0) R hp $$ [] as %f %err Hr
-  · isplitl [] <;> try isplitl []
-    all_goals iassumption
-  iapply HΦ
-  iexact Hr
+         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOk err) }} :=
+  os.Open.wp_proofAboveSErr (fmtErrorOk (GF := GF) (hG := hG)) p R hp
 
-/-- `f.Sync()` of an outside fd: any error; the fd kept. -/
-theorem os.File.Sync.wp_proofOutS (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) :
+/-- `wp_proofOutS` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem os.File.Sync.wp_proofOutSErr (E : GoInterface → IProp GF) [OsErr E] (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) :
     {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ osOutFd fd }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Sync")) (Val #()))
-    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ os.ownFile f fd name dqf ∗ osOutFd fd }} := by
+    {{ (err : GoInterface), RET #err; errOrNil E err ∗ os.ownFile f fd name dqf ∗ osOutFd fd }} := by
   unfold os.ownFile
   wp_start as ⟨#Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hosfd⟩
   ihave #Hf2 := Hf
@@ -159,24 +178,31 @@ theorem os.File.Sync.wp_proofOutS (f : Loc) (fd : w64) (name : GoString) (dqf : 
     wp_for_post
     iapply HΦ
     isplitr
-    · iapply fmtErrorOkOrNil_nil
+    · iapply errOrNil_nil E
     iframe
     (repeat' isplitl []) <;> iassumption
   · simp only [decide_eq_false he, Bool.not_false]
     try wp_auto
-    wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he $$ Hn Hsys as %pe #Hpe
+    wp_apply modelWrapErrno_osErr E _ inner name e he $$ Hn Hsys as %pe #Hpe
     wp_for_post
     iapply HΦ
     isplitr
-    · iapply fmtErrorOkOrNil_of $$ Hpe
+    · iapply errOrNil_of E $$ Hpe
     iframe
     (repeat' isplitl []) <;> iassumption
 
-/-- `f.Close()` of an outside fd: any error; the fd gone. -/
-theorem os.File.Close.wp_proofOutS (f : Loc) (fd : w64) (name : GoString) :
+/-- `f.Sync()` of an outside fd: any error; the fd kept. -/
+theorem os.File.Sync.wp_proofOutS (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) :
+    {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ osOutFd fd }}
+      (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Sync")) (Val #()))
+    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ os.ownFile f fd name dqf ∗ osOutFd fd }} :=
+  os.File.Sync.wp_proofOutSErr (fmtErrorOk (GF := GF) (hG := hG)) f fd name dqf
+
+/-- `wp_proofOutS` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem os.File.Close.wp_proofOutSErr (E : GoInterface → IProp GF) [OsErr E] (f : Loc) (fd : w64) (name : GoString) :
     {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name (DFrac.own 1) ∗ osOutFd fd }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #()))
-    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err }} := by
+    {{ (err : GoInterface), RET #err; errOrNil E err }} := by
   unfold os.ownFile
   wp_start as ⟨#Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hosfd⟩
   ihave #Hf2 := Hf
@@ -199,13 +225,20 @@ theorem os.File.Close.wp_proofOutS (f : Loc) (fd : w64) (name : GoString) :
   · rw [decide_eq_true he]
     try wp_auto
     iapply HΦ
-    iapply fmtErrorOkOrNil_nil
+    iapply errOrNil_nil E
   · rw [decide_eq_false he]
     try wp_auto
-    wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he $$ Hn Hsys as %pe #Hpe
+    wp_apply modelWrapErrno_osErr E _ inner name e he $$ Hn Hsys as %pe #Hpe
     try wp_auto
     iapply HΦ
-    iapply fmtErrorOkOrNil_of $$ Hpe
+    iapply errOrNil_of E $$ Hpe
+
+/-- `f.Close()` of an outside fd: any error; the fd gone. -/
+theorem os.File.Close.wp_proofOutS (f : Loc) (fd : w64) (name : GoString) :
+    {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name (DFrac.own 1) ∗ osOutFd fd }}
+      (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #()))
+    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err }} :=
+  os.File.Close.wp_proofOutSErr (fmtErrorOk (GF := GF) (hG := hG)) f fd name
 
 end proof
 

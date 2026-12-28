@@ -556,25 +556,27 @@ theorem views_local {ps : List (GoString × GName)} {i : Nat} {p : GoString} {γ
   intro k e hk he
   exact hf.1 σ e.1 (hap k i e (p, γ) hk he hi) (hap i k (p, γ) e (Ne.symm hk) hi he)
 
-/-- **An owner's update of the KV, fired at most once, reading the history** (F5): `kvPfx_au1`'s, for an
+/-- **`kvPfx_au1H` from a lower bound `l0` of the changes** (e.g. those of a state read earlier; `l0 = []` needs
+none): the step also learns that the changes extend `l0`, as `kvPfx_readAuH`'s does, and that the revision has room. `kvPfx_au1`'s, for an
 owner under the discipline `okp` (`hok`: the update's changes satisfy it); the step also learns the state's
 compaction revision and base, that its changes keep the discipline, and the changes after the update (a lower
 bound at `γh`). -/
-theorem kvPfx_au1H (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Change → Prop) (γh : GName)
+theorem kvPfx_au1HL (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Change → Prop) (γh : GName)
     (σ₀ : KVState) (s : String) (hs : s ≠ "share")
-    (W : List EtcdKv → IProp GF) [hW : ∀ v, Timeless (W v)]
+    (W : List EtcdKv → IProp GF) [hW : ∀ v, Timeless (W v)] (l0 : List (List mvcc.Change))
     (f : KVState → KVState) (hf : PfxLocal p f)
     (hok : ∀ σ new, (f σ).changes = σ.changes ++ new → ∀ cs ∈ new, ∀ c ∈ cs, okp c)
     (Q : KVState → IProp GF) :
     kvPfxH γk p γ okp γh σ₀ ∗
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ (1 : Qp).half v ∗ W v) ∗
-      (∀ σ, ⌜KVExt σ₀ σ ∧ PfxChOk p okp σ.changes⌝ -∗
+      (⌜l0 = []⌝ ∨ monoListLbOwn γh l0) ∗
+      (∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
         monoListLbOwn γh (f σ).changes -∗ W (pfxView p σ) ==∗ W (pfxView p (f σ)) ∗ Q σ) ⊢
     AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
       <{ etcdKV γk (f σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }> := by
   have Hm := client.kvClientN_mask
   have Hm2 := kvShareN_mask s hs
-  iintro ⟨#Hpfx, #Hinv, Hstep⟩
+  iintro ⟨#Hpfx, #Hinv, #Hl0, Hstep⟩
   iunfold kvPfxH at Hpfx
   icases Hpfx with ⟨%ps, %qs, %i, %ok, %Hps, #Hsh⟩
   obtain ⟨Hap, Hi, Hok⟩ := Hps
@@ -610,10 +612,15 @@ theorem kvPfx_au1H (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Chang
     imod (ghostVar_update_halves (pfxView p (f σ)) γ (pfxView p σ) (pfxView p σ)) $$ Hhalf Hown
       with ⟨Hhalf, Hown⟩
     have hpre : σ.changes <+: (f σ).changes := by rw [hnew]; exact List.prefix_append _ _
+    ihave %Hl : ⌜l0 <+: σ.changes⌝ $$ [Hh]
+    · icases Hl0 with (%h0 | #Hl0)
+      · ipureintro; rw [h0]; exact List.nil_prefix
+      ihave %Hp := mono_list_auth_lb_valid (GF := GF) γh 1 σ.changes l0 $$ Hh Hl0
+      ipureintro; exact Hp.2
     imod (monoListAuthOwn_update (f σ).changes hpre) $$ Hh with ⟨Hh, #Hlb⟩
-    have hpre' : KVExt σ₀ σ ∧ PfxChOk p okp σ.changes :=
-      ⟨Hσok.1, fun cs hcs c hc hpc =>
-        (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi') cs hcs c hc hpc)⟩
+    have hpre' : l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ :=
+      ⟨Hl, Hσok.1, fun cs hcs c hc hpc =>
+        (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi') cs hcs c hc hpc), Hroom⟩
     imod Hstep $$ %σ %hpre' Hlb HW with ⟨HW, HQ⟩
     ihave Hrest := views_frame ps i σ (f σ) (views_local Hap.left Hi hf σ) $$ Hrest
     ihave Hqs := viewsV_keep qs σ (f σ) (fun e he => pfxVH_local hf σ e.1 (Hap.across (List.mem_of_getElem? Hi) he).2
@@ -634,6 +641,31 @@ theorem kvPfx_au1H (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Chang
     · inext; iexists (pfxView p (f σ)); iframe Hhalf HW
     imodintro
     iexact HQ
+
+/-- **An owner's update of the KV, fired at most once, reading the history** (F5): `kvPfx_au1HL` from no bound. -/
+theorem kvPfx_au1H (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Change → Prop) (γh : GName)
+    (σ₀ : KVState) (s : String) (hs : s ≠ "share")
+    (W : List EtcdKv → IProp GF) [hW : ∀ v, Timeless (W v)]
+    (f : KVState → KVState) (hf : PfxLocal p f)
+    (hok : ∀ σ new, (f σ).changes = σ.changes ++ new → ∀ cs ∈ new, ∀ c ∈ cs, okp c)
+    (Q : KVState → IProp GF) :
+    kvPfxH γk p γ okp γh σ₀ ∗
+      inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ (1 : Qp).half v ∗ W v) ∗
+      (∀ σ, ⌜KVExt σ₀ σ ∧ PfxChOk p okp σ.changes⌝ -∗
+        monoListLbOwn γh (f σ).changes -∗ W (pfxView p σ) ==∗ W (pfxView p (f σ)) ∗ Q σ) ⊢
+    AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+      <{ etcdKV γk (f σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }> := by
+  iintro ⟨#Hpfx, #Hinv, Hstep⟩
+  iapply (kvPfx_au1HL γk p γ okp γh σ₀ s hs W [] f hf hok Q)
+  isplitr
+  · iexact Hpfx
+  isplitr
+  · iexact Hinv
+  isplitr
+  · ileft; ipureintro; rfl
+  iintro %σ %h Hlb HW
+  have h' : KVExt σ₀ σ ∧ PfxChOk p okp σ.changes := ⟨h.2.1, h.2.2.1⟩
+  iapply Hstep $$ %σ %h' Hlb HW
 
 /-- **An owner's update of the KV, fired at most once** (see the file header): from the shared KV, the
 owner's invariant over its half and a step of its `W` (local to its prefix), an atomic update of the KV by

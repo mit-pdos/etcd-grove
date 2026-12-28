@@ -123,6 +123,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoFunc) ⊤ _ _) $$ HSnapshotMetricRegistryForTesting with #CSnapshotMetricRegistryForTesting
   imod (EtcdGrove.grpcInternal.fromOutRaw_alloc (hG := hG) _) $$ HFromOutgoingContextRaw with #CFromOutRaw
   ipersist HUserSetDefaultScheme
+  ipersist HKeepaliveMinServerPingTime
   iframe Hown
   imodintro
   isplitr

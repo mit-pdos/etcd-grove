@@ -212,6 +212,7 @@ noncomputable def PageWriter.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef PageWriter.ty go!"bufferedBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PageWriter.ty)))) (Var "pw")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "slack"))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -236,7 +237,7 @@ noncomputable def PageWriter.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef PageWriter.ty go!"bufferedBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PageWriter.ty)))) (Var "pw"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef PageWriter.ty go!"bufferedBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PageWriter.ty)))) (Var "pw")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "slack"))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (Var "slack")))))))))))
   (App (Val doExecute)
   (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef PageWriter.ty go!"buf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PageWriter.ty)))) (Var "pw"))))
   (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef PageWriter.ty go!"bufferedBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PageWriter.ty)))) (Var "pw"))))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$s")))))
@@ -259,6 +260,7 @@ noncomputable def PageWriter.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "p"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef PageWriter.ty go!"bufferedBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PageWriter.ty)))) (Var "pw")))))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef PageWriter.ty go!"bufWatermarkBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PageWriter.ty)))) (Var "pw")))))))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef PageWriter.ty go!"bufferedBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PageWriter.ty)))) (Var "pw")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "p"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))
@@ -272,8 +274,8 @@ noncomputable def PageWriter.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef PageWriter.ty go!"bufferedBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PageWriter.ty)))) (Var "pw"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef PageWriter.ty go!"bufferedBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PageWriter.ty)))) (Var "pw")))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "p"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "p"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))))))))))))
   (App (Val doExecute)
   (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef PageWriter.ty go!"buf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PageWriter.ty)))) (Var "pw"))))
   (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef PageWriter.ty go!"bufferedBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PageWriter.ty)))) (Var "pw"))))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$s")))))

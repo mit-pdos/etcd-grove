@@ -195,6 +195,16 @@ theorem NewStore.wp_proof
     iexact Hfree
   ihave #Hwts : □ (⧗ 1 ={⊤}=∗ storeWT (GF := GF) γ) $$ []
   · unfold storeWT kbWT; rw [show γ.kb = some bk from hγk]; iexact Hwbs
+  -- the `Rev` slots, in their pool
+  iunfold revStockI at HrevL
+  icases HrevL with ⟨%s0, #Hl0, Hrvk, HrvS⟩
+  ihave %Hs0 : ⌜s0 = s⌝ $$ []
+  · iapply locIs_agree γ.api s0 s; iframe Hl0 Hloc
+  have Hs0' := Hs0.symm
+  subst Hs0'
+  iunfold revSlotsAll at HrvS
+  imod revkPool_init γ (storeSlots s γ) revPoolN $$ [Hrvk HrvS] with ⟨#HrvP, HrevL⟩
+  · iframe Hrvk; iunfold storeSlots; iunfold revSlot at HrvS; iexact HrvS
   -- the compaction right, from the closer at the restored revision
   have hcmγ : kbCmpM γ.kb := by rw [hγk]; exact hcm
   icases (storeCloserM_on s γ r.crev hcmγ).1 $$ Hcl with Hright
@@ -211,7 +221,7 @@ theorem NewStore.wp_proof
       isplitr
       · ipureintro; rfl
       iexists rv, wv
-      iframe HrvF HrvI HwvF HwvI
+      iframe HrvF HrvI HwvF HwvI HrvP
     ipureintro; exact hγw
   imodintro
   iapply HΦ
@@ -268,7 +278,7 @@ theorem NewStore.wp_proof
   isplitl [Htks]
   · iunfold mvccReaders; iexact Htks
   isplitl [HrevL]
-  · iunfold mvccRevLent; iexact HrevL
+  · iunfold mvccRevSlots; rw [show mvccRevN = revPoolN from rfl]; iexact HrevL
   iframe HLo Hrc Hres
   iexists rd
   iframe Hro

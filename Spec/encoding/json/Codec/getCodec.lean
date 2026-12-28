@@ -32,6 +32,14 @@ abbrev getCodec.spec : Prop :=
     (App (Val (@! encoding.json.getCodec)) (Val #()))
   {{ (c : Loc), RET #c; codecFnsWith (GF := GF) fm fu c }}
 
+/-- A registered scanner takes precedence for every destination, including
+a type which also has a generated scanner of its own. -/
+abbrev decoderCodec.spec : Prop :=
+  ∀ (fm fu : GoFunc) (v : GoInterface),
+  {{ codecSetWith (GF := GF) fm fu }}
+    (App (Val (@! encoding.json.decoderCodec)) (Val #v))
+  {{ (c : Loc), RET #c; codecFnsWith (GF := GF) fm fu c }}
+
 end spec
 
 end encoding.json

@@ -31,22 +31,18 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 theorem mvcc.watchStream.RequestProgressAll.wp_proof :
     mvcc.watchStream.RequestProgressAll.spec (GF := GF) (hG := hG) := by
-  intro w γ ι
+  intro w γ ι rt
   wp_start as ⟨Hws, Hrt⟩
   icases mvcc.api.isMvccWatchStream_open w γ ι $$ Hws with
-    ⟨%γw, %γc, %s, %st, %γo, %hι, #Hinv, #Hws, #Htp, #Hrp, #Hpf⟩
+    ⟨%γw, %γc, %s, %st, %γo, %hι, #Hinv, #Hws, #⟨Htp, Hrvk⟩, #Hrp, #Hpf⟩
   obtain ⟨hι, hγ⟩ := hι
   generalize hch : (ι : api.WsAbs).ch = ch at hι
   iunfold mvcc.isWatchStreamAt at Hws
   iNamed Hws
   wp_auto_lc 1
   iapply fupd_wp
-  ihave Hrt : ownToks (GF := GF) γw.st.api.rdk 1 $$ [Hrt]
-  · iunfold mvcc.api.mvccReaders at Hrt; (try rw [hγ]); iexact Hrt
-  imod mvcc.watchReader_lend s st γw $$ [$Hlc1 $Hrp $Hrt] with ⟨HPR, Hloan⟩
+  imod mvcc.api.watchParams_lend s st γw _ hγ rt $$ [$Hlc1 $Hrp $Hrvk $Hrt] with ⟨HPR, Hloan⟩
   imodintro
-  ihave HPR : (mvcc.storeWatchParams s st γw).R $$ [HPR]
-  · simp only [mvcc.storeWatchParams]; iexact HPR
   iapply wp_fupd
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -54,6 +50,7 @@ theorem mvcc.watchStream.RequestProgressAll.wp_proof :
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold mvcc.isWatchable at Hwable
   icases Hwable with ⟨%wi, %hwa, #Hwatch, #Hprog, #HprogAll, #Hrev⟩
+  ihave #HprogAll := HprogAll $$ %rt
   have hwi : wi = ⟨go.GoType.PointerType watchableStore.ty, #s⟩ := by
     simp only [interface.mkOk, GoInterface.ok.injEq] at hwa; exact hwa.symm
   subst hwi
@@ -87,8 +84,6 @@ theorem mvcc.watchStream.RequestProgressAll.wp_proof :
       ipureintro; exact ⟨Hdom, Hnn⟩
     simp only [mvcc.storeWatchParams]
     imod Hloan $$ HPR with Hrt
-    ihave Hrt : mvcc.api.mvccReaders (GF := GF) γ 1 $$ [Hrt]
-    · iunfold mvcc.api.mvccReaders; (try rw [← hγ]); iexact Hrt
     imodintro
     iapply HΦ
     iframe Hrt
@@ -114,8 +109,6 @@ theorem mvcc.watchStream.RequestProgressAll.wp_proof :
       ipureintro; exact ⟨Hdom, Hnn, Hcnt⟩
     simp only [mvcc.storeWatchParams]
     imod Hloan $$ HPR with Hrt
-    ihave Hrt : mvcc.api.mvccReaders (GF := GF) γ 1 $$ [Hrt]
-    · iunfold mvcc.api.mvccReaders; (try rw [← hγ]); iexact Hrt
     imodintro
     iapply HΦ
     iframe Hrt

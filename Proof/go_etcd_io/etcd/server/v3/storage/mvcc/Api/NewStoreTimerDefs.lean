@@ -350,7 +350,7 @@ abbrev mvcc.NewStore.specT : Prop :=
       mvcc.crevPermIs γ Perm ∗ mvcc.writerReg s γ ∗
       mvcc.api.newClientT γ d ([[], []] ++ R) r.crev s Z ∗
       lease.leaseOwn γl Ls (mvcc.pendItems ([[], []] ++ R) []) ∗
-      mvcc.resumeBackM d r hk dq Post Y ∗ £ 1 ∗ mvcc.revLentI γ false }}
+      mvcc.resumeBackM d r hk dq Post Y ∗ £ 1 ∗ mvcc.revStockI γ }}
 
 end timer_handoff_defs
 

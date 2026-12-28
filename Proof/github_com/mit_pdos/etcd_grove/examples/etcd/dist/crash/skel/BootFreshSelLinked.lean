@@ -34,7 +34,7 @@ open Perennial.EtcdGrove.Robust (MemberDur WalAbs DiskImage)
 open Perennial.EtcdGrove.Skel.Model (MOk WOk recover)
 variable [ExtSemantics clockExt] [ClockSemOk]
 attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
-  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasSha256 etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   etcdFsSemOk
 section member
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -293,7 +293,7 @@ theorem bootFreshK_sel [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
   iNamed Hcr
   obtain ⟨Hnid, Hrm⟩ := Hbc
   ihave #Hpin : iprop(∃ γf' : GName, bornPinD γd γf' ∗
-      □ snapDirInvH (config.snapDirOf cfg.DataDir') (memberDataNU c d bl i).γsd (image c d bl L)
+      □ snapDirInvL (config.snapDirOf cfg.DataDir') (memberDataNU c d bl i).γsd (image c d bl L)
         (rmTB γf' (seamLbStar c d i L γf'))) $$ []
   · iexists γf
     have hdd : (memberDataNU c d bl i).dd = cfg.DataDir' := hcfg.1.symm
@@ -699,7 +699,7 @@ theorem bootFreshK_selFreshRt [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
   iNamed Hcr
   obtain ⟨Hnid, Hrm⟩ := Hbc
   ihave #Hpin : iprop(∃ γf' : GName, bornPinD γd γf' ∗
-      □ snapDirInvH (config.snapDirOf cfg.DataDir') (memberDataNU c d bl i).γsd (image c d bl L)
+      □ snapDirInvL (config.snapDirOf cfg.DataDir') (memberDataNU c d bl i).γsd (image c d bl L)
         (rmTB γf' (seamLbStar c d i L γf'))) $$ []
   · iexists γf
     have hdd : (memberDataNU c d bl i).dd = cfg.DataDir' := hcfg.1.symm

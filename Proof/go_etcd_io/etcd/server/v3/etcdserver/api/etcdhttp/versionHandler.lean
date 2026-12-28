@@ -36,7 +36,7 @@ theorem etcdhttp.versionHandler.wp_proof
     (hStr : semver.Version.String.spec (GF := GF) (hG := hG))
     (hServe : etcdhttp.serveVersion.spec (GF := GF) (hG := hG)) :
     etcdhttp.versionHandler.spec (GF := GF) (hG := hG) := by
-  intro H a sp lg γbe γlv rv Hproto
+  intro H a sp lg γg γ γbe γlv nv Hproto
   wp_start as ⟨#Hsrv, #Hlga, #Hlgz⟩
   iapply wp_fupd
   wp_auto
@@ -65,7 +65,7 @@ theorem etcdhttp.versionHandler.wp_proof
     simp only [membership.rcVerTok]
     itrivial
   try wp_auto
-  wp_apply (hSV sp lg γbe γlv rv) $$ [$Hbr $Hlv $Htok0] as %sv ⟨Hbr, Hlv, Htok0, Hsv⟩
+  wp_apply (hSV sp lg γg γbe γ γlv nv) $$ [$Hbr $Hlv $Htok0] as %sv ⟨Hlv, Hbr, Htok0, Hsv⟩
   · iframe #
   try wp_auto
   icases Hcv with (%Hcn | ⟨%Hcn, %x, #Hx, -⟩) <;> icases Hsv with (%Hsn | ⟨%Hsn, %y, #Hy⟩)

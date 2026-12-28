@@ -34,8 +34,10 @@ theorem ReadAll_resp_okP_witness [_root_.Perennial.io.Assumptions] (H : HttpNet 
   iintro %Φ !> Hpre _
   iunfold respReaderP at Hpre
   icases Hpre with ⟨Hf, -⟩
-  iunfold respReaderOpq.interp at Hf
-  icases Hf with %hf
+  iunfold respReaderChoice at Hf
+  ihave Hraw := (and_elim_l (PROP := IProp GF)) $$ Hf
+  iunfold respReaderOpq.interp at Hraw
+  icases Hraw with %hf
   exact hf.elim
 
 end witnesses

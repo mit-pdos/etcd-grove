@@ -86,17 +86,17 @@ open Iris.ProofMode go_etcd_io.etcd.api.v3 in
 Maintenance entries and a shared agreement law. The six premises identify
 the gRPC message models for the opaque registries. -/
 theorem wp_RunMaint_registered [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
-    [HasExt reflectExt] (H : w64 → w64 → w32 → IProp GF)
+    [HasExt reflectExt] (γ : KVNames) (H : w64 → w64 → w32 → IProp GF)
     (hDefragmentRequest : grpcReqModelOf GF etcdserverpb.DefragmentRequest.ty = some (pbDefragmentRequestT (GF := GF)))
     (hDefragmentResponse : grpcRepModelOf GF etcdserverpb.DefragmentResponse.ty = some (pbDefragmentResponseT (GF := GF)))
     (hHashKVRequest : grpcReqModelOf GF etcdserverpb.HashKVRequest.ty = some (pbHashKVRequestT (GF := GF)))
     (hHashKVResponse : grpcRepModelOf GF etcdserverpb.HashKVResponse.ty = some (pbHashKVResponseT (GF := GF)))
     (hAlarmRequest : grpcReqModelOf GF etcdserverpb.AlarmRequest.ty = some (pbAlarmRequestT (GF := GF)))
     (hAlarmResponse : grpcRepModelOf GF etcdserverpb.AlarmResponse.ty = some (pbAlarmResponseT (GF := GF)))
-    : RunMaint.spec (fun ep => iprop(maintService H ep ∗ maintHashAgree H)) := by
-  let Member := fun ep => iprop(maintService H ep ∗ maintHashAgree H)
+    : RunMaint.spec (fun ep => iprop(maintService γ H ep ∗ maintHashAgree H)) := by
+  let Member := fun ep => iprop(maintService γ H ep ∗ maintHashAgree H)
   let R := maintenanceReceiver Member
-  have svc : ∀ ep, Member ep ⊢ maintService H ep := fun _ => sep_elim_left
+  have svc : ∀ ep, Member ep ⊢ maintService γ H ep := fun _ => sep_elim_left
   have agree : ∀ m ep, R m ep ⊢ maintHashAgree H := by
     intro m ep
     unfold R maintenanceReceiver Member
@@ -104,17 +104,17 @@ theorem wp_RunMaint_registered [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     iexact Ha
   have hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty :=
     Or.inr (by go_type_set)
-  have wd := maintenance.Defragment.wp_proof Member H svc
+  have wd := maintenance.Defragment.wp_proof Member H γ svc
     (retryMaintenanceClient.Defragment.wp_proof
       (maintenanceClient.Defragment.wp_proof hDefragmentRequest hDefragmentResponse
         client.grpc.wp_StaticMethod client.grpc.ClientConn.wp_Invoke))
     client.v3.wp_ContextError grpc.ClientConn.wp_Close
-  have wh := maintenance.HashKV.wp_proof Member H svc
+  have wh := maintenance.HashKV.wp_proof Member H γ svc
     (retryMaintenanceClient.HashKV.wp_proof client.v3.wp_withRepeatablePolicy
       (maintenanceClient.HashKV.wp_proof hHashKVRequest hHashKVResponse
         client.grpc.wp_StaticMethod client.grpc.ClientConn.wp_Invoke))
     client.v3.wp_ContextError grpc.ClientConn.wp_Close
-  have wa := maintenance.AlarmList.wp_proof Member H svc
+  have wa := maintenance.AlarmList.wp_proof Member H γ svc
     (retryMaintenanceClient.Alarm.wp_proof client.v3.wp_withRepeatablePolicy
       (maintenanceClient.Alarm.wp_proof hAlarmRequest hAlarmResponse
         client.grpc.wp_StaticMethod client.grpc.ClientConn.wp_Invoke))
@@ -132,9 +132,9 @@ theorem wp_RunMaint_registered [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
 /-- All three Maintenance operations linked at the same cluster hash relation.
 The service and agreement law are supplied by the deployment at each endpoint. -/
 theorem wp_RunMaint [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
-    [HasExt reflectExt] (H : w64 → w64 → w32 → IProp GF) :
-    RunMaint.spec (fun ep => iprop(maintService H ep ∗ maintHashAgree H)) :=
-  wp_RunMaint_registered H pbDefragmentRequestT_reg pbDefragmentResponseT_reg
+    [HasExt reflectExt] (γ : KVNames) (H : w64 → w64 → w32 → IProp GF) :
+    RunMaint.spec (fun ep => iprop(maintService γ H ep ∗ maintHashAgree H)) :=
+  wp_RunMaint_registered γ H pbDefragmentRequestT_reg pbDefragmentResponseT_reg
     pbHashKVRequestT_reg pbHashKVResponseT_reg pbAlarmRequestT_reg pbAlarmResponseT_reg
 
 end links

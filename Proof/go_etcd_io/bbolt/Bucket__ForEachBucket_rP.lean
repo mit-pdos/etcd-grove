@@ -159,7 +159,7 @@ theorem Bucket.ForEachBucket_rP.wp_proof
     · unfold rKV
       have hic := rEnts_get_lt v bv p pg idx hent
       rw [if_pos hic]
-      icases Hkv with ⟨%ks, %vs, ⟨-, %hks, %hvs, %hfl⟩, #Hks, #Hvs⟩
+      icases Hkv with ⟨%ks, %vs, ⟨-, -, %hks, %hvs, %hfl⟩, #Hks, #Hvs⟩
       wp_auto
       have hlf : leafFlags pg idx = fl.toNat := by unfold leafFlags; rw [hfl]
       have hand : fl &&& W32 1 = W32 0 ↔ fl.toNat % 2 = 0 := by

@@ -3,6 +3,7 @@ Proof of `Spec/EtcdServer__apply.lean`. Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVChainAt
 public import Proof.AbstractBullets
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkCloseQ
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__apply
@@ -137,7 +138,8 @@ local macro "cc_kv_appliedOn" : tactic => `(tactic| (
         (saj, xj.log, kvLeases γr.kv (A ++ ms.take (sint.nat j))) $$ [Hka]
     · irevert Hka; rw [hcc0]; iintro Hka; iexact Hka
     ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr (A ++ ms.take (sint.nat j)) m xj saj _ m.index hiA
-      Hpe.2.2.1 (by rw [crevOf_snoc_nonNormal γr.kv _ m (by rw [h1]; decide)]; exact Hpe.2.2.2.2) $$ Hka
+      (Hpe.2.2.1.trans (kvChainAt_snoc_noAlarm _ _ _ (fun ht => absurd ht (by rw [h1]; decide))).symm)
+      (by rw [crevOf_snoc_nonNormal γr.kv _ m (by rw [h1]; decide)]; exact Hpe.2.2.2.2) $$ Hka
     -- (#90 S7b, pg35) T3′'s floor at `m.index`: the apply thread's `¼` of `γcl` lent by `srvRestM_floor`
     imod applied_predepositM s E γr aw m.index xj.log xj.log (by omega) (List.prefix_refl _) _
       $$ Hainv Hao Hlog HkL Hcq Hnf with ⟨Hpre, Hcq⟩
@@ -899,7 +901,7 @@ theorem EtcdServer.apply.wp_proofOnAtTicket (tk : Option (ApplyLeaseTicket GF))
         subst dP
         ihave Hwt := srvWT_at E dB hkbB $$ Hwt
         iunfold srvGoResLp at Hgr
-        icases Hgr with ⟨Hgr, HgrR, HgrC⟩
+        icases Hgr with ⟨Hgr, HgrR, HgrC, #HgrA⟩
         iunfold srvGoRes at Hgr
         icases Hgr with ⟨HgrW, HthT⟩
         -- (D43 M3) the driver's view: the entry is the next conf entry of the batch's log
@@ -1178,7 +1180,7 @@ theorem EtcdServer.apply.wp_proofOnAtTicket (tk : Option (ApplyLeaseTicket GF))
               simp
             iapply epCsAt_snoc_same ρ.raft kv _ m _ hA hids $$ Hcv
         ihave Hgr : srvGoResLp s ρ.kv E $$ [HgrW HthT HgrR HgrC]
-        · iunfold srvGoResLp; iunfold srvGoRes; iframe HgrW HthT HgrR HgrC
+        · iunfold srvGoResLp; iunfold srvGoRes; iframe HgrW HthT HgrR HgrC HgrA
         icases Hdvc $$ Hdvq with ⟨Hdv, Hrun⟩
         (try rw [ite_eq_left rfl])
         ihave Hpost' : iprop(∃ eff : w64, applyThreadOpt γ qo ⟨m.index, m.index, eff, false⟩ ∗
@@ -1356,7 +1358,12 @@ theorem EtcdServer.apply.wp_proofOnAtTicket (tk : Option (ApplyLeaseTicket GF))
             isplitr
             · ipureintro; exact hpA.subset (List.mem_append_right _ (List.mem_singleton_self m))
             ipureintro
-            refine ⟨hpend'', hOk1 h0, h0, by rw [hlc]; omega, hRB, Hxch.1, fun k hk => ?_, fun hd rq v hrq hv => ?_⟩
+            refine ⟨hpend'', hOk1 h0, h0, by rw [hlc]; omega, hRB,
+              ?_, fun k hk => ?_, fun hd rq v hrq hv => ?_⟩
+            · -- (#89 piece E) the chain the log's alarms give: the start's, or it capped
+              rw [Hxch.1]; unfold kvChainAt; split
+              · exact .inr rfl
+              · exact .inl rfl
             · rw [restReplay_memKeys]; exact Hmc HGA k hk
             · rw [restReplay_bk]
               exact (clusterVerIn_restModel γr.kv.c0 (γr.raft.raft.boot.take k0) _).2 ⟨m,

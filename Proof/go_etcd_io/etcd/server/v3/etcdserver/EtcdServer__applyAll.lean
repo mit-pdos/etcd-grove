@@ -164,7 +164,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLinkTicket (borrow : Bool)
   ihave #Hsa' := Hsa
   iunfold isServerApplyAll at Hsa'
   icases Hsa' with ⟨%wt, %msc, %sc, #Hwtf, #Hwt, #Hmscf, ⟨%γb, %Hγb, #Hmidm, -, #Hrnf, #Hrnsi⟩, #Hsc,
-    ⟨%stg, #Hstgf, #Hstgc⟩, -, #Hinf, -, ⟨%tr, %γN, %lid, %SN, %TSN, #Htrf, #Htr, %HγN⟩, %Hkv0⟩
+    ⟨%stg, #Hstgf, #Hstgc⟩, -, #Hinf, -, ⟨%tr, %γN, %lid, %SN, %TSN, #Htrf, #Htr, %HγN⟩, #HraL, %Hkv0⟩
   ihave #HstgS := Hstgc
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -247,7 +247,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLinkTicket (borrow : Bool)
     simp only [srvRunH_applyEntries_spec] at hAE1
     -- (the claim tie's ghost) the apply thread's resources for the lease-primary applier (`srvGoResLp`)
     ihave Hgr : srvGoResLp s ρ.kv E $$ [Hgr Hbr]
-    · iunfold srvGoResLp; iframe Hgr Hbr Hlci
+    · iunfold srvGoResLp; iframe Hgr Hbr Hlci HraL
     -- (I-L; option (b) layers B2, C1) the entries' triple supply from the kit, and the load row at the new mirror
     ihave #HtS := ciTripKit_sup (Tripc γr.raft.raft.cl) γr.raft.raft.cl γn rtm rt n ai f0 ms A Hms hAL hnA hrtE
       $$ [Hkit Hrt]
@@ -297,8 +297,15 @@ theorem EtcdServer.applyAll.wp_proofBatchLinkTicket (borrow : Bool)
     -- `ai'`, staying at most the ghost index plus one; at a lent start the store's floor raise), the rows at `g'` once
     -- `Rt` is back (`srvSnapOwnL_snap`)
     ihave ⟨Hso, HtokR, HwalT⟩ := Hreturn $$ %g' %(ciEff γ st'.k) %Hgg' HtokR
-    imod srvSnapOwnL_snap lent hmono hrm s ci E γr γ g' g' ai' (Int.le_refl _) (by word) (TMfh := TMsch) $$ Hso
-      with ⟨%Rm, %Rt, #HsdR, HRt, #HrmS, Hso⟩
+    ihave #HmidA : srvMemberIDAddr s ↦□ γn.id $$ []
+    · iunfold srvMergeAttachment at Hmerge
+      icases Hmerge with ⟨#H, -⟩
+      iexact H
+    imod srvSnapOwnL_snap lent hmono hrm s ci E γr γ g' g' ai' (Int.le_refl _) (by word) γn.id (TMfh := TMsch)
+      $$ [Hso] with ⟨%Rm, %Rt, #HsdR, HRt, #HrmS, Hso⟩
+    · iframe HmidA Hso
+    ihave #HsdR : srvSnapDirR γn.node γn.id s Rm $$ []
+    · rw [hγn]; iexact HsdR
     ihave Hss : srvSnapState s ep mst γs ai' (W64 0) $$ [Hsd0 Hsm0 Hsf1]
     · iunfold srvSnapState; iexists _, _, _; iframe Hsd0 Hsm0 Hsf1 Hmst Hslb0
       ipureintro; exact ⟨by have := Hdm0.1; omega, by have := Hdm0.2; omega⟩
@@ -563,7 +570,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLinkTicket (borrow : Bool)
     -- (restart3 A1) the merged send's receive through `isServerApplyAll`'s bag, of the raft node `γm`
     -- (until then `srvSnapBagN` at the run's names)
     iunfold srvMergeAttachment at Hmerge
-    icases Hmerge with ⟨%srcChan, %pin, #Hcf, #Hmscb, #Hlocpin, #Htagpin⟩
+    icases Hmerge with ⟨-, %srcChan, %pin, #Hcf, #Hmscb, #Hlocpin, #Htagpin⟩
     icombine Hmscf Hcf gives %hchan
     subst srcChan
     iunfold isRNMsgSnapC at Hmscb

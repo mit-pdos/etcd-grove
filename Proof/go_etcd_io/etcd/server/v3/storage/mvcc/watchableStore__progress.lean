@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 theorem mvcc.watchableStore.progress.wp_proof
     (hPIS : mvcc.watchableStore.progressIfSync.spec (GF := GF) (hG := hG)) :
     mvcc.watchableStore.progress.spec (GF := GF) (hG := hG) := by
-  intro s st γ w
+  intro s st γ rt w
   wp_start as ⟨#Hws, #Hiw, HR⟩
   ihave #Hiw' := Hiw
   simp only [mvcc.storeWatchParams]
@@ -40,7 +40,7 @@ theorem mvcc.watchableStore.progress.wp_proof
   wp_apply (wp_map_make1 (K := w64) (V := Loc)) as %mp Hmp
   wp_apply wp_mapInsert WatchID.ty mp ∅ r.id w $$ [$Hmp] as Hmp
   (try wp_auto)
-  wp_apply (hPIS s st γ mp (DFrac.own 1) (<[r.id := w]> ∅) r.id γw.wc iprop(True))
+  wp_apply (hPIS s st γ rt mp (DFrac.own 1) (<[r.id := w]> ∅) r.id γw.wc iprop(True))
     $$ [$Hws $Hmp $HR] as %b ⟨-, -, HR⟩
   · isplitr
     · imodintro

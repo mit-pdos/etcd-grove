@@ -18,6 +18,7 @@ module
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKV
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeTxn
 public import Proof.go_etcd_io.etcd.client.v3.KVRequestCodec
+public import Proof.go_etcd_io.etcd.client.v3.ReqFrozen
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreezeReq
 
 @[expose] public section
@@ -103,11 +104,11 @@ theorem pbCompactionRequestT_reqSat : (pbCompactionRequestT (GF := GF)).ReqSat :
   exact ⟨rfl, rfl, Nat.lt_of_le_of_lt (compactReqSize_le _ rfl) (by decide)⟩
 
 /-- **`pbCompactionResponse` with its store.** -/
-def pbCompactionResponseT : ProtoMsgT GF :=
-  { pbCompactionResponse with }
+def pbCompactionResponseLocalT : ProtoMsgT GF :=
+  { pbCompactionResponse with recv := compactRespMsg, recv_persistent := fun l m => compactRespMsg_persistent l m }
 
-/-- **`pbCompactionResponseT`'s reply model is satisfiable.** -/
-theorem pbCompactionResponseT_repSat : (pbCompactionResponseT (GF := GF)).RepSat := by
+/-- **`pbCompactionResponseLocalT`'s reply model is satisfiable.** -/
+theorem pbCompactionResponseLocalT_repSat : (pbCompactionResponseLocalT (GF := GF)).RepSat := by
   apply ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)
   refine ⟨⟨etcdserverpb.CompactionResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.CompactionResponse etcdserverpb.CompactionResponse.ty),
@@ -117,11 +118,11 @@ theorem pbCompactionResponseT_repSat : (pbCompactionResponseT (GF := GF)).RepSat
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro (m : CompactRespM)
-    simp only [pbCompactionResponseT, pbCompactionResponse, compactRespSend, EtcdPb.compactRespRoC]
+    simp only [pbCompactionResponseLocalT, pbCompactionResponse, compactRespSend, EtcdPb.compactRespRoC]
     iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
-  simp only [pbCompactionResponseT, pbCompactionResponse]
+  simp only [pbCompactionResponseLocalT, pbCompactionResponse]
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.CompactionResponse)
@@ -206,11 +207,11 @@ theorem treeWp_prevKvK (prev : Option EtcdKv) (Φ : val → IProp GF) :
     ipureintro; exact Hnn
 
 /-- **`pbPutResponse` with its store.** -/
-def pbPutResponseT : ProtoMsgT GF :=
-  { pbPutResponse with }
+def pbPutResponseLocalT : ProtoMsgT GF :=
+  { pbPutResponse with recvOwn := client.putRespMsgK }
 
-/-- **`pbPutResponseT`'s reply model is satisfiable.** -/
-theorem pbPutResponseT_repSat : (pbPutResponseT (GF := GF)).RepSat := by
+/-- **`pbPutResponseLocalT`'s reply model is satisfiable.** -/
+theorem pbPutResponseLocalT_repSat : (pbPutResponseLocalT (GF := GF)).RepSat := by
   refine ⟨⟨etcdserverpb.PutResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.PutResponse etcdserverpb.PutResponse.ty),
       fun l => .rfl⟩,
@@ -219,11 +220,11 @@ theorem pbPutResponseT_repSat : (pbPutResponseT (GF := GF)).RepSat := by
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro (m : PutRespM)
-    simp only [pbPutResponseT, pbPutResponse, putRespSend, EtcdPb.putRespRoC]
+    simp only [pbPutResponseLocalT, pbPutResponse, putRespSend, EtcdPb.putRespRoC]
     iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
-  simp only [pbPutResponseT, pbPutResponse]
+  simp only [pbPutResponseLocalT, pbPutResponse]
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.PutResponse)
@@ -263,11 +264,11 @@ theorem pbPutResponseT_repSat : (pbPutResponseT (GF := GF)).RepSat := by
   iframe HH Hh HP Hpk
 
 /-- **`pbDeleteRangeResponse` with its store.** -/
-def pbDeleteRangeResponseT : ProtoMsgT GF :=
-  { pbDeleteRangeResponse with }
+def pbDeleteRangeResponseLocalT : ProtoMsgT GF :=
+  { pbDeleteRangeResponse with recvOwn := client.delRespMsgK }
 
-/-- **`pbDeleteRangeResponseT`'s reply model is satisfiable.** -/
-theorem pbDeleteRangeResponseT_repSat : (pbDeleteRangeResponseT (GF := GF)).RepSat := by
+/-- **`pbDeleteRangeResponseLocalT`'s reply model is satisfiable.** -/
+theorem pbDeleteRangeResponseLocalT_repSat : (pbDeleteRangeResponseLocalT (GF := GF)).RepSat := by
   refine ⟨⟨etcdserverpb.DeleteRangeResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.DeleteRangeResponse etcdserverpb.DeleteRangeResponse.ty),
       fun l => .rfl⟩,
@@ -276,11 +277,11 @@ theorem pbDeleteRangeResponseT_repSat : (pbDeleteRangeResponseT (GF := GF)).RepS
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro (m : DelRespM)
-    simp only [pbDeleteRangeResponseT, pbDeleteRangeResponse, delRespSend, EtcdPb.delRangeRespRoC]
+    simp only [pbDeleteRangeResponseLocalT, pbDeleteRangeResponse, delRespSend, EtcdPb.delRangeRespRoC]
     iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
-  simp only [pbDeleteRangeResponseT, pbDeleteRangeResponse]
+  simp only [pbDeleteRangeResponseLocalT, pbDeleteRangeResponse]
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.DeleteRangeResponse)
@@ -350,7 +351,7 @@ theorem pbRangeRequestT_reqSat : (pbRangeRequestT (GF := GF)).ReqSat := by
     iintro ⟨%req, %k, %e, Hp, -⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
-  intro ls l o
+  intro ls l (o : OpFull)
   simp only [pbRangeRequestT, pbRangeRequest]
   iintro ⟨⟨%req, %k, %e, Hp, #Hk, #He, %Hm⟩, %Hw, Hl⟩
   obtain ⟨Ho, Hu⟩ := Hm
@@ -386,7 +387,9 @@ theorem pbRangeRequestT_reqSat : (pbRangeRequestT (GF := GF)).ReqSat := by
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HK, HE, HL, HR, HSO, HST, HS, HKO, HCO, H1, H2, H3, H4, -, -, -⟩
+  icases Hl with ⟨HMS, HK, HE, HL, HR, HSO, HST, HS, HKO, HCO, H1, H2, H3, H4, HU, HSC, -⟩
+  imod pbMsg_alloc_nil etcdserverpb.RangeRequest l _ _ ⊤ $$ [HMS HSC HU] with #Hm
+  · iframe HMS HSC HU
   imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
   imod (typedPointsto_dfractional (GF := GF) _ esl).dfractional_persist _ $$ HE with #HE
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HL with #HL
@@ -402,8 +405,7 @@ theorem pbRangeRequestT_reqSat : (pbRangeRequestT (GF := GF)).ReqSat := by
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ H4 with #H4
   imod bytes_freeze ksl o.key Hks.2 $$ Hks with ⟨#Hks, %Hk'⟩
   imod bytes_freeze esl o.base.rangeEnd Hes.2 $$ Hes with ⟨#Hes, %He'⟩
-  imodintro
-  isplitl
+  ihave #His : txn.rangeRequestIs (GF := GF) l o $$ []
   · unfold txn.rangeRequestIs
     isplitr
     · ipureintro; exact Hnn
@@ -414,6 +416,11 @@ theorem pbRangeRequestT_reqSat : (pbRangeRequestT (GF := GF)).ReqSat := by
     isplitr
     · ipureintro; rw [He'.1]; refine (getOk_eq hg).trans ?_; simp
     · ipureintro; exact ⟨len_bound ksl o.key hk Hk'.2.2.1, endOk_of_nil esl o.base.rangeEnd Hes.2⟩
+  imodintro
+  isplitl
+  · iframe His
+    iapply (rangeReqRoC_of_is l o)
+    iframe His Hm
   · ipureintro; trivial
 
 /-- **`DeleteRangeRequest`'s model** (2026-12-23): `pbDeleteRangeRequestU`, the message held by its content through protobuf's instance
@@ -506,8 +513,8 @@ theorem pbDeleteRangeRequestT_reqSat : (pbDeleteRangeRequestT (GF := GF)).ReqSat
 /-! ## Transaction responses -/
 
 /-- **`pbTxnResponse` with its store.** -/
-def pbTxnResponseT : ProtoMsgT GF :=
-  { pbTxnResponse with }
+def pbTxnResponseLocalT : ProtoMsgT GF :=
+  { pbTxnResponse with recvOwn := client.txnRespMsgK }
 
 theorem respOpsTree_length : ∀ ms : List OpRespM, (respOpsTree ms).length = ms.length
   | [] => rfl
@@ -515,14 +522,15 @@ theorem respOpsTree_length : ∀ ms : List OpRespM, (respOpsTree ms).length = ms
 
 /-! ### The inner responses, stored behind a pointer -/
 
-/-- **A stored `*pb.RangeResponse` holding `m`, its key-values' `Key` fields owned** (`rangeRespMsg` but
-`client.kvsIsK`, #100; the inner range response of a transaction's `ResponseOp`). -/
+/-- **A stored `*pb.RangeResponse` holding `m`, owned** (its header's contents and its key-values'
+bytes read-only; the inner range response of a transaction's `ResponseOp`, #102 item 14). -/
 def rangeRespMsgKF (r : Loc) (m : RangeRespM) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
-    structFieldRef etcdserverpb.RangeResponse go!"Header" r ↦□ h ∗ hdrFull h m.hdr ∗
-    structFieldRef etcdserverpb.RangeResponse go!"Kvs" r ↦□ sl ∗ sl ↦*□ ps ∗ client.kvsIsK ps m.kvs ∗
-    structFieldRef etcdserverpb.RangeResponse go!"More" r ↦□ m.more ∗
-    structFieldRef etcdserverpb.RangeResponse go!"Count" r ↦□ m.count)
+    structFieldRef etcdserverpb.RangeResponse go!"Header" r ↦ h ∗ hdrFull h m.hdr ∗
+    structFieldRef etcdserverpb.RangeResponse go!"Kvs" r ↦ sl ∗ sl ↦* ps ∗
+    ownSliceCap Loc sl (DFrac.own 1) ∗ client.kvsIsO ps m.kvs ∗
+    structFieldRef etcdserverpb.RangeResponse go!"More" r ↦ m.more ∗
+    structFieldRef etcdserverpb.RangeResponse go!"Count" r ↦ m.count)
 
 theorem treeWp_rangeRespP (m : RangeRespM) (Φ : val → IProp GF) :
     (∀ r : Loc, rangeRespMsgKF r m -∗ Φ #r) ⊢
@@ -534,9 +542,9 @@ theorem treeWp_rangeRespP (m : RangeRespM) (Φ : val → IProp GF) :
   iintro %h Hh
   isplitr
   · ipureintro; exact isPanic_intoVal h
-  iapply (treeWp_sliceMap (V := Loc) kvTree (fun v p => client.kvIsK (GF := GF) p v)
-    (fun a Φ => treeWp_kvK a Φ))
-  iintro %ps %sl %Hps Hkvs Hsl -
+  iapply (treeWp_sliceMap (V := Loc) kvTree (fun v p => client.kvIsO (GF := GF) p v)
+    (fun a Φ => treeWp_kvO a Φ))
+  iintro %ps %sl %Hps Hkvs Hsl Hcap
   isplitr
   · ipureintro; exact isPanic_intoVal sl
   try simp only [isPanic_intoVal]
@@ -551,22 +559,27 @@ theorem treeWp_rangeRespP (m : RangeRespM) (Φ : val → IProp GF) :
   icases typedPointsto_split _ _ _ $$ Hp with Hp
   simp only [TypedPointsto.typedPointstoDef]
   icases Hp with ⟨-, HH, HK, HM, HC, -, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ h).dfractional_persist _ $$ HH with #HH
-  imod (typedPointsto_dfractional (GF := GF) _ sl).dfractional_persist _ $$ HK with #HK
-  imod (typedPointsto_dfractional (GF := GF) _ m.more).dfractional_persist _ $$ HM with #HM
-  imod (typedPointsto_dfractional (GF := GF) _ m.count).dfractional_persist _ $$ HC with #HC
-  imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
-  ihave Hkvs := kvsIsK_of_sepL2 m.kvs ps $$ Hkvs
+  ihave Hkvs := kvsIsO_of_sepL2 m.kvs ps $$ Hkvs
   imodintro
   iapply H
   unfold rangeRespMsgKF
   isplitr
   · ipureintro; exact Hnn
   iexists h, sl, ps
-  iframe HH Hh HK Hsl Hkvs HM HC
+  iframe HH Hh HK Hsl Hcap Hkvs HM HC
+
+/-- **A stored `*pb.PutResponse` holding `m`, its `Header` pointer owned** (`client.putRespMsgK` but that; an inner
+put response, which stays writable until leasing installs the outer header). -/
+def putRespMsgKH (l : Loc) (m : PutRespM) : IProp GF :=
+  iprop(⌜l ≠ null⌝ ∗ ∃ h pk : Loc,
+    structFieldRef etcdserverpb.PutResponse go!"Header" l ↦ h ∗ hdrFull h m.hdr ∗
+    structFieldRef etcdserverpb.PutResponse go!"PrevKv" l ↦□ pk ∗
+    match m.prev with
+    | none => iprop(⌜pk = null⌝)
+    | some v => iprop(⌜pk ≠ null⌝ ∗ client.kvIsK pk v))
 
 theorem treeWp_putRespP (m : PutRespM) (Φ : val → IProp GF) :
-    (∀ r : Loc, client.putRespMsgK r m -∗ Φ #r) ⊢
+    (∀ r : Loc, putRespMsgKH r m -∗ Φ #r) ⊢
       treeWp (.ptr etcdserverpb.PutResponse.ty (putRespTree m)) Φ := by
   iintro H
   iapply (treeWp_ptr_fupd (V := etcdserverpb.PutResponse))
@@ -591,11 +604,10 @@ theorem treeWp_putRespP (m : PutRespM) (Φ : val → IProp GF) :
   icases typedPointsto_split _ _ _ $$ Hp with Hp
   simp only [TypedPointsto.typedPointstoDef]
   icases Hp with ⟨-, HH, HP, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ h).dfractional_persist _ $$ HH with #HH
   imod (typedPointsto_dfractional (GF := GF) _ pk).dfractional_persist _ $$ HP with #HP
   imodintro
   iapply H
-  unfold client.putRespMsgK
+  unfold putRespMsgKH
   isplitr
   · ipureintro; exact Hnn
   iexists h, pk
@@ -613,6 +625,15 @@ def txnRespMsgKH (l : Loc) (m : TxnRespM) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
     structFieldRef etcdserverpb.TxnResponse go!"Header" l ↦ h ∗ hdrFull h m.hdr ∗
     structFieldRef etcdserverpb.TxnResponse go!"Succeeded" l ↦□ m.succeeded ∗
+    structFieldRef etcdserverpb.TxnResponse go!"Responses" l ↦□ sl ∗ sl ↦*□ ps ∗
+    client.opRespsMsgK ps m.resps)
+
+/-- A stored `*pb.TxnResponse` holding `m`, before it is known to be the outer one (whose `Header` is then made
+read-only, `client.txnRespMsgK`) or an inner one (whose `Succeeded` is, `txnRespMsgKH`). -/
+def txnRespMsgKF (l : Loc) (m : TxnRespM) : IProp GF :=
+  iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
+    structFieldRef etcdserverpb.TxnResponse go!"Header" l ↦ h ∗ hdrFull h m.hdr ∗
+    structFieldRef etcdserverpb.TxnResponse go!"Succeeded" l ↦ m.succeeded ∗
     structFieldRef etcdserverpb.TxnResponse go!"Responses" l ↦□ sl ∗ sl ↦*□ ps ∗
     client.opRespsMsgK ps m.resps)
 
@@ -670,31 +691,32 @@ theorem hdrFull_rev (h : Loc) (rev : w64) :
 theorem rangeRespMsgKF_rev (r : Loc) (rev : w64) (kvs : List EtcdKv) (more : Bool) (count : w64) :
     rangeRespMsgKF (GF := GF) r ⟨revHdr rev, kvs, more, count⟩ ⊢
       ⌜r ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
-      structFieldRef etcdserverpb.RangeResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
+      structFieldRef etcdserverpb.RangeResponse go!"Header" r ↦ h ∗ ⌜h ≠ null⌝ ∗
       structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
-      structFieldRef etcdserverpb.RangeResponse go!"Kvs" r ↦□ sl ∗ sl ↦*□ ps ∗ client.kvsIsK ps kvs ∗
-      structFieldRef etcdserverpb.RangeResponse go!"More" r ↦□ more ∗
-      structFieldRef etcdserverpb.RangeResponse go!"Count" r ↦□ count := by
+      structFieldRef etcdserverpb.RangeResponse go!"Kvs" r ↦ sl ∗ sl ↦* ps ∗
+      ownSliceCap Loc sl (DFrac.own 1) ∗ client.kvsIsO ps kvs ∗
+      structFieldRef etcdserverpb.RangeResponse go!"More" r ↦ more ∗
+      structFieldRef etcdserverpb.RangeResponse go!"Count" r ↦ count := by
   simp only [rangeRespMsgKF]
-  iintro ⟨%Hn, %h, %sl, %ps, #HH, #Hh, #HK, #Hsl, Hkvs, #HM, #HC⟩
+  iintro ⟨%Hn, %h, %sl, %ps, HH, #Hh, HK, Hsl, Hcap, Hkvs, HM, HC⟩
   icases hdrFull_rev h rev $$ Hh with ⟨%Hhn, #HR⟩
   isplitr
   · ipureintro; exact Hn
   iexists h, sl, ps
-  iframe HH HR HK Hsl Hkvs HM HC
+  iframe HH HR HK Hsl Hcap Hkvs HM HC
   ipureintro; exact Hhn
 
 theorem putRespMsgK_rev (r : Loc) (rev : w64) (prev : Option EtcdKv) :
-    client.putRespMsgK (GF := GF) r ⟨revHdr rev, prev⟩ ⊢
+    putRespMsgKH (GF := GF) r ⟨revHdr rev, prev⟩ ⊢
       ⌜r ≠ null⌝ ∗ ∃ (h pk : Loc),
-      structFieldRef etcdserverpb.PutResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
+      structFieldRef etcdserverpb.PutResponse go!"Header" r ↦ h ∗ ⌜h ≠ null⌝ ∗
       structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
       structFieldRef etcdserverpb.PutResponse go!"PrevKv" r ↦□ pk ∗
       match prev with
       | none => iprop(⌜pk = null⌝)
       | some v => iprop(⌜pk ≠ null⌝ ∗ client.kvIsK pk v) := by
-  simp only [client.putRespMsgK]
-  iintro ⟨%Hn, %h, %pk, #HH, #Hh, #HP, Hpk⟩
+  simp only [putRespMsgKH]
+  iintro ⟨%Hn, %h, %pk, HH, #Hh, #HP, Hpk⟩
   icases hdrFull_rev h rev $$ Hh with ⟨%Hhn, #HR⟩
   isplitr
   · ipureintro; exact Hn
@@ -718,6 +740,18 @@ theorem delRespMsgK_rev (r : Loc) (rev n : w64) (prevs : List EtcdKv) :
   iexists h, sl, ps
   iframe HH HR HD HP Hsl Hkvs
   ipureintro; exact Hhn
+
+/-- An inner transaction response keeps its `Header` pointer owned, its `Succeeded` read-only. -/
+theorem txnRespMsgKF_inner (l : Loc) (m : TxnRespM) :
+    txnRespMsgKF (GF := GF) l m ⊢ |==> txnRespMsgKH l m := by
+  unfold txnRespMsgKF txnRespMsgKH
+  iintro ⟨%Hn, %h, %sl, %ps, HH, #Hh, HS, #HR, #Hsl, Hrs⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HS with #HS
+  imodintro
+  isplitr
+  · ipureintro; exact Hn
+  iexists h, sl, ps
+  iframe HH Hh HS HR Hsl Hrs
 
 theorem txnRespMsgK_rev (r : Loc) (rev : w64) (ok : Bool) (resps : List OpRespM) :
     txnRespMsgKH (GF := GF) r ⟨revHdr rev, ok, resps⟩ ⊢
@@ -952,7 +986,7 @@ def RespsWp (rs : List OpRespM) (bt : VTree) : Prop :=
 /-- **A transaction response's fields, stored.** -/
 theorem treeWp_txnRespStrct (hdr : HdrM) (ok : Bool) (rs : List OpRespM) (rsT : VTree)
     (hR : RespsWp (GF := GF) rs rsT) (Φ : val → IProp GF) :
-    (∀ x : etcdserverpb.TxnResponse, (∀ p : Loc, p ↦ x ={⊤}=∗ txnRespMsgKH p ⟨hdr, ok, rs⟩) -∗ Φ #x) ⊢
+    (∀ x : etcdserverpb.TxnResponse, (∀ p : Loc, p ↦ x ={⊤}=∗ txnRespMsgKF p ⟨hdr, ok, rs⟩) -∗ Φ #x) ⊢
       treeWp (txnRespStrct hdr ok rsT) Φ := by
   iintro H
   simp only [txnRespStrct, treeWp, treeWpL]
@@ -975,12 +1009,11 @@ theorem treeWp_txnRespStrct (hdr : HdrM) (ok : Bool) (rs : List OpRespM) (rsT : 
   icases typedPointsto_split _ _ _ $$ Hp with Hp
   simp only [TypedPointsto.typedPointstoDef]
   icases Hp with ⟨-, HH, HS, HR, -, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ ok).dfractional_persist _ $$ HS with #HS
   imod (typedPointsto_dfractional (GF := GF) _ sl).dfractional_persist _ $$ HR with #HR
   imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
   ihave Hrs := opRespsMsgK_of_sepL2 rs xs $$ Hrs
   imodintro
-  unfold txnRespMsgKH
+  unfold txnRespMsgKF
   isplitr
   · ipureintro; exact Hnn
   iexists h, sl, xs
@@ -999,23 +1032,23 @@ theorem treeWp_respOp : ∀ (m : OpRespM) (Φ : val → IProp GF),
     iapply H
     simp only [client.opRespMsgK]
     icases rangeRespMsgKF_rev r rev kvs more count $$ Hr with
-      ⟨%Hrn, %h, %sl, %ps, #HH, %Hhn, #Hrev, #HK, #Hsl, Hkvs, #HM, #HC⟩
+      ⟨%Hrn, %h, %sl, %ps, HH, %Hhn, #Hrev, HK, Hsl, Hcap, Hkvs, HM, HC⟩
     isplitr
     · ipureintro; exact Hnn
     iexists w, r, h, sl, ps
-    iframe HR HW HH Hrev HK Hsl Hkvs HM HC
+    iframe HR HW HH Hrev HK Hsl Hcap Hkvs HM HC
     isplitr
     · ipureintro; exact Hrn
     ipureintro; exact Hhn
   | .put rev prev, Φ => by
     iintro H
     simp only [respOpTree]
-    iapply (treeWp_wrapResponsePut _ (fun r => client.putRespMsgK r ⟨revHdr rev, prev⟩)
+    iapply (treeWp_wrapResponsePut _ (fun r => putRespMsgKH r ⟨revHdr rev, prev⟩)
       (fun Ψ => treeWp_putRespP _ Ψ))
     iintro %p %w %r %Hnn #HR #HW Hr
     iapply H
     simp only [client.opRespMsgK]
-    icases putRespMsgK_rev r rev prev $$ Hr with ⟨%Hrn, %h, %pk, #HH, %Hhn, #Hrev, #HP, Hpk⟩
+    icases putRespMsgK_rev r rev prev $$ Hr with ⟨%Hrn, %h, %pk, HH, %Hhn, #Hrev, #HP, Hpk⟩
     isplitr
     · ipureintro; exact Hnn
     iexists w, r, h, pk
@@ -1057,6 +1090,7 @@ theorem treeWp_respOp : ∀ (m : OpRespM) (Φ : val → IProp GF),
         · ipureintro; rfl
         iintro %q Hq
         imod Hx $$ Hq with HQ
+        imod txnRespMsgKF_inner q _ $$ HQ with HQ
         imodintro
         iapply HΨ $$ HQ))
     iintro %p %w %r %Hnn #HR #HW Hr
@@ -1097,8 +1131,8 @@ theorem treeWpL_respOps : ∀ (ms : List OpRespM) (acc : List val) (Ψ : List va
     iexact H
 end
 
-/-- **`pbTxnResponseT`'s reply model is satisfiable.** -/
-theorem pbTxnResponseT_repSat : (pbTxnResponseT (GF := GF)).RepSat := by
+/-- **`pbTxnResponseLocalT`'s reply model is satisfiable.** -/
+theorem pbTxnResponseLocalT_repSat : (pbTxnResponseLocalT (GF := GF)).RepSat := by
   refine ⟨⟨etcdserverpb.TxnResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.TxnResponse etcdserverpb.TxnResponse.ty),
       fun l => .rfl⟩,
@@ -1107,13 +1141,13 @@ theorem pbTxnResponseT_repSat : (pbTxnResponseT (GF := GF)).RepSat := by
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro (m : TxnRespM)
-    simp only [pbTxnResponseT, pbTxnResponse, txnRespSend]
+    simp only [pbTxnResponseLocalT, pbTxnResponse, txnRespSend]
     iintro ⟨%t, Ht, -⟩
     rw [EtcdPb.txnRespRoC_eq]
     icases Ht with ⟨%H, -⟩
     exact absurd rfl H
   intro ls l (m : TxnRespM)
-  simp only [pbTxnResponseT, pbTxnResponse]
+  simp only [pbTxnResponseLocalT, pbTxnResponse]
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.TxnResponse)
@@ -1130,7 +1164,7 @@ theorem pbTxnResponseT_repSat : (pbTxnResponseT (GF := GF)).RepSat := by
   iintro Hl
   ihave %Hnn := typedPointsto_not_null $$ Hl
   imod Hx $$ Hl with HQ
-  iunfold txnRespMsgKH at HQ
+  iunfold txnRespMsgKF at HQ
   icases HQ with ⟨-, %h, %sl, %ps, HH, Hrest⟩
   imod (typedPointsto_dfractional (GF := GF) _ h).dfractional_persist _ $$ HH with #HH
   imodintro
@@ -1146,7 +1180,12 @@ theorem pbTxnResponseT_repSat : (pbTxnResponseT (GF := GF)).RepSat := by
 /-! ## Registrations -/
 
 /-- **`RangeRequest`'s registration** (stage A: the one model of the Go type `RangeRequest` as a
-method's request). -/
+method's request).
+**Its unknown fields** (#102 8004514291; the evidence accepted for `PutRequest`, `DeleteRangeRequest` and `TxnRequest`): the
+received message's are well-formed (`recv`'s `EtcdPb.rangeReqRoC`). protobuf's decoder puts there exactly the bytes it parsed
+and skipped as fields, copied into the message's own slice, which nothing writes afterwards
+(`notes/axiom-review/marshalirr-uf-recv.md`); malformed ones are refused before any handler (tested:
+`notes/axiom-review/string-unknown-fields.md`). `RangeRequest` has no message-typed field, so there is no deeper level. -/
 axiom pbRangeRequestT_reg :
     grpcReqModelOf GF etcdserverpb.RangeRequest.ty = some (pbRangeRequestT (GF := GF))
 
@@ -1165,26 +1204,6 @@ every request, so it covers messages sent by verified senders only; another clie
 under `2 ^ 33`. -/
 axiom pbCompactionRequestT_reg :
     grpcReqModelOf GF etcdserverpb.CompactionRequest.ty = some (pbCompactionRequestT (GF := GF))
-
-/-- **`PutResponse`'s registration** (stage A: the one model of the Go type `PutResponse` as a
-method's reply). -/
-axiom pbPutResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.PutResponse.ty = some (pbPutResponseT (GF := GF))
-
-/-- **`DeleteRangeResponse`'s registration** (stage A: the one model of the Go type
-`DeleteRangeResponse` as a method's reply). -/
-axiom pbDeleteRangeResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.DeleteRangeResponse.ty = some (pbDeleteRangeResponseT (GF := GF))
-
-/-- **`TxnResponse`'s registration** (stage A: the one model of the Go type `TxnResponse` as a
-method's reply). -/
-axiom pbTxnResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.TxnResponse.ty = some (pbTxnResponseT (GF := GF))
-
-/-- **`CompactionResponse`'s registration** (stage A: the one model of the Go type
-`CompactionResponse` as a method's reply). -/
-axiom pbCompactionResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.CompactionResponse.ty = some (pbCompactionResponseT (GF := GF))
 
 end defs
 

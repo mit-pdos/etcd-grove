@@ -31,13 +31,15 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- `localCheck` at a member's health address, `path` a check of its own state. -/
+/-- `localCheck` at a member's health address, `path` a check of its own state: `mayStop` unless it answers no `503`
+(`st`: the member may stop gracefully). -/
 abbrev localCheck.spec : Prop :=
-  ∀ (hep path : GoString) (tr cnt : Loc) (γk : KVNames) (g : Option GName),
+  ∀ (hep path : GoString) (mayStop st : Bool) (tr cnt : Loc),
   path ∈ etcdhttp.healthSerPaths ++ etcdhttp.healthSurePaths →
+  (mayStop = false → st = false ∨ path ∈ etcdhttp.healthSurePaths) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-      healthHttpAt (Gg := hG.goose_globalGS) γk g hep ∗ healthTransport tr ∗ isHealthCount cnt }}
-    (App (App (App (App (Val (@! client.localCheck)) (Val #hep)) (Val #path)) (Val #tr)) (Val #cnt))
+      healthLocalAt (Gg := hG.goose_globalGS) hep st ∗ healthTransport tr ∗ isHealthCount cnt }}
+    (App (App (App (App (App (Val (@! client.localCheck)) (Val #hep)) (Val #path)) (Val #mayStop)) (Val #tr)) (Val #cnt))
   {{ RET #(); True }}
 
 end

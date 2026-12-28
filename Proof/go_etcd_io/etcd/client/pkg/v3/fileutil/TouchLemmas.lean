@@ -7,6 +7,7 @@ Lean-first.
 -/
 module
 
+public import Proof.errors.OsErr
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir
 public import Proof.os.StatS
 public import Proof.os.MkdirAllParts
@@ -178,11 +179,10 @@ theorem wp_statAnc (hAbove : os.Stat.specAboveRoot (GF := GF) (hG := hG)) (R : R
     iexists jm
     iframe
 
-/-- **`syncDir` of an ancestor of `parent`**: below the root over a borrowed prefix of the spine,
-committing on success; above it, the hypothesis (nothing known). -/
-theorem wp_syncDirAnc
-    (hSync : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.spec (GF := GF) (hG := hG))
-    (hAbove : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRoot (GF := GF) (hG := hG))
+/-- `wp_syncDirAnc` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem wp_syncDirAncErr (E : GoInterface → IProp GF) [OsErr E]
+    (hSync : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specErr E (GF := GF) (hG := hG))
+    (hAbove : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRootErr E (GF := GF) (hG := hG))
     (R : Roots) (rcs cs : List GoString) (j0 jp : Ino) (dq : DFrac) (qc : Qp) (n k : Nat)
     (hR : RootsOk R) (hm : (joinPath [] rcs, j0) ∈ R) (hrcs : rcs ≠ []) (hcs : ∀ c ∈ cs, NameOk c)
     (hk : k ≤ (rcs ++ cs).length) :
@@ -190,7 +190,7 @@ theorem wp_syncDirAnc
         osCallPerm (callKey R (joinPath [] rcs)) qc ∗ osLogLb n }}
       (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir))
         (Val #(os.ancPath ((rcs ++ cs).take k))))
-    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osSpine j0 cs dq jp ∗
+    {{ (err : GoInterface), RET #err; errOrNil E err ∗ osSpine j0 cs dq jp ∗
         osCallPerm (callKey R (joinPath [] rcs)) qc ∗
         (⌜rcs.length ≤ k⌝ -∗ ⌜err ≠ interface.nil⌝ ∨ ⌜err = interface.nil⌝ ∗ osCommitLb n) }} := by
   iintro %Φ ⟨#Hfupk, #Hinv, #Hsi, #Hab, Hs, Hperm, #Hlb⟩ HΦ
@@ -227,6 +227,23 @@ theorem wp_syncDirAnc
     · iexact Hperm
     iintro -
     iexact Hr
+
+/-- **`syncDir` of an ancestor of `parent`**: below the root over a borrowed prefix of the spine,
+committing on success; above it, the hypothesis (nothing known). -/
+theorem wp_syncDirAnc
+    (hSync : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.spec (GF := GF) (hG := hG))
+    (hAbove : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRoot (GF := GF) (hG := hG))
+    (R : Roots) (rcs cs : List GoString) (j0 jp : Ino) (dq : DFrac) (qc : Qp) (n k : Nat)
+    (hR : RootsOk R) (hm : (joinPath [] rcs, j0) ∈ R) (hrcs : rcs ≠ []) (hcs : ∀ c ∈ cs, NameOk c)
+    (hk : k ≤ (rcs ++ cs).length) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osAboveInv ∗ osSpine j0 cs dq jp ∗
+        osCallPerm (callKey R (joinPath [] rcs)) qc ∗ osLogLb n }}
+      (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir))
+        (Val #(os.ancPath ((rcs ++ cs).take k))))
+    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osSpine j0 cs dq jp ∗
+        osCallPerm (callKey R (joinPath [] rcs)) qc ∗
+        (⌜rcs.length ≤ k⌝ -∗ ⌜err ≠ interface.nil⌝ ∨ ⌜err = interface.nil⌝ ∗ osCommitLb n) }} :=
+  wp_syncDirAncErr (fmtErrorOk (GF := GF) (hG := hG)) hSync hAbove R rcs cs j0 jp dq qc n k hR hm hrcs hcs hk
 
 end iris
 

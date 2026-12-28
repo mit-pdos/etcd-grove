@@ -1,0 +1,8 @@
+# (real start-up, 2026-12-24) etcd's flag values and the ETCD_* environment check, with bodies:
+# what `etcdmain`'s configuration parsing calls (notes/real-startup-plan.md, piece A).
+# `SetPflagsFromEnv` (spf13/pflag, used by etcdctl only) is names only
+translate = ["*", "!SetPflagsFromEnv"]
+imports = ["!*", "errors", "flag", "fmt", "net/url", "os", "sort", "strconv", "strings", "go.uber.org/zap",
+  "go.etcd.io/etcd/client/pkg/v3/types"]
+
+translate_types = true

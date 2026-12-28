@@ -481,7 +481,7 @@ theorem dataBkPostU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : 
       bootBackendNewM p.cl p.N γA d D ((mfU (GF := GF) g).at i0).tagOf (Ir := Ir) (Q := fun _ _ => iprop(True)) ∗
       backend.wbTok d.γB ∗
       ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗
-      dataHalfKA cfg.DataDir' ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ⊢
+      dataHalfKA cfg.DataDir' ∗ snapDirInvL (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ⊢
     |={⊤}=> isDataStoreO c img γd ∗ backendU c img p γd bkl Lk Ir cfg false ∗ ∃ d, Q d () := by
   iintro ⟨Hbk, Hrows, Hnew, Hwb, Hfin, Hrm, Hhalf, #Hsi⟩
   imod (typedPointsto_dfractional _ _).dfractional_persist (DFrac.own 1) $$ Hbk with #Hbk

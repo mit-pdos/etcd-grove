@@ -47,12 +47,12 @@ private theorem pre_split (N : Nat) (ms : List GMember) (ps : List w64) (bootLog
           memberBoot x.2.γ ctxs x.2.ρ x.2.E Φs x.2.id ∗ netHttpOk γn x.2.id ∗
           memberFreshRes x.1.Name' {} γn) ∗
         ([∗list] x ∈ xs, http.httpAddrFree x.1.Peer') ∗
-        ([∗list] x ∈ xs, http.httpProtoAtG x.1.Peer' (raftProto (netRh γn))) := by
+        ([∗list] x ∈ xs, etcdstart.raftPeerAt γn x.1.Peer') := by
   refine (BigSepL.bigSepL_mono_of_forall (Ψ := fun _ x =>
     iprop((bootPremiseF (peersFree ms) N ps bootLog ctxs dir token x.1.Name' (urlsN ms x.1) x.2.id ∗
           memberBoot x.2.γ ctxs x.2.ρ x.2.E Φs x.2.id ∗ netHttpOk γn x.2.id ∗
           memberFreshRes x.1.Name' {} γn) ∗
-        (http.httpAddrFree x.1.Peer' ∗ http.httpProtoAtG x.1.Peer' (raftProto (netRh γn))))) ?_).trans ?_
+        (http.httpAddrFree x.1.Peer' ∗ etcdstart.raftPeerAt γn x.1.Peer'))) ?_).trans ?_
   · intro k x
     iintro Hx
     iunfold memberPreU at Hx
@@ -67,7 +67,7 @@ private theorem pre_split (N : Nat) (ms : List GMember) (ps : List w64) (bootLog
 /-- `peersFree` of the members, member by member. -/
 private theorem peersFree_eq (xs : List (GMember × MemberG GF)) :
     peersFree (GF := GF) (hG := hG) (xs.map (·.1)) = iprop([∗list] x ∈ xs, http.httpAddrFree x.1.Peer') := by
-  unfold peersFree etcdstart.addrsFree
+  unfold peersFree
   rw [List.map_map, BigSepL.bigSepL_map]
   rfl
 
@@ -76,7 +76,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
     (wp_newMember : newMember.spec (GF := GF) (hG := hG)) :
     startMembers.spec (GF := GF) (hG := hG) := by
   intro N msl lg xs ps bootLog ctxs dir Φs γn ThB RcB RcN HwbN Hbl Hγnd Hdok Hbc
-    Hnd Hutf HnL HaF Hx Hbuq Hdbo Hmux
+    Hnd Hutf HnL HaF Hx Hdbo Hmux
   wp_start as ⟨#Hlg, Htok, #Hms, #Hcc, Hpre⟩
   ihave %Hmsl := ownSlice_len $$ Hms
   (try wp_auto)
@@ -224,7 +224,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
       wp_apply (wp_build N xj.1.Name' xj.1.Peer' xj.1.Client' sl pm lg M
           (iuOf (xs.map (·.1))) (urlsN (xs.map (·.1)) xj.1) ps bootLog ctxs dir xj.2.id xj.2.γ
           xj.2.ρ xj.2.E Φs γn (peersFree (xs.map (·.1))) HwbN h1 h2 h3 Hbl h4 Hγnd Hdok h5 Hbc
-          ⟨rfl, rfl, Hdom, rfl⟩ (fun _ => etcdstart.advOk_iuOf_mem _ (by rw [List.map_map]; exact Hnd) _ (List.mem_map_of_mem hxj) (HaF xj hxj).1) (HaF xj hxj).1 (HaF xj hxj).2 hutf (HnL xj hxj) Hbuq Hdbo)
+          ⟨rfl, rfl, Hdom, rfl⟩ (fun _ => etcdstart.advOk_iuOf_mem _ (by rw [List.map_map]; exact Hnd) _ (List.mem_map_of_mem hxj) (HaF xj hxj).1) (HaF xj hxj).1 (HaF xj hxj).2 hutf (HnL xj hxj) Hdbo)
         $$ [Hfree Htok Hmb Hfr] as %s %err ⟨Hfree, Hr⟩
       · iframe; iframe #
       icases Hr with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, Hmb, #Hdd, #Hret⟩)
@@ -279,7 +279,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
       ihave Hfree : ([∗list] x ∈ xs, http.httpAddrFree x.1.Peer') $$ [Hfree]
       · rw [← peersFree_eq]; iexact Hfree
       ihave Hown : ([∗list] x ∈ xs,
-          http.httpAddrFree x.1.Peer' ∗ http.httpProtoAtG x.1.Peer' (raftProto (netRh γn))) $$ [Hfree Hown]
+          http.httpAddrFree x.1.Peer' ∗ etcdstart.raftPeerAt γn x.1.Peer') $$ [Hfree Hown]
       · iapply BigSepL.bigSepL_sep_eqv.2; iframe
       -- the third loop: the members served and started in order
       ihave HK : (∃ (j : w64) (mv : GMember) (jv : w64) (zs : List (Loc × Loc)),
@@ -290,7 +290,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
           "Hblt" ∷ ([∗list] s; x ∈ ss.drop (sint.nat j); xs.drop (sint.nat j),
             memberBuilt s x.2.ρ x.2.E lg γn x.2.id N false ∗ srvDataDir s (memberDataDir x.1.Name') ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0) ∗
           "Hown" ∷ ([∗list] x ∈ xs.drop (sint.nat j),
-            http.httpAddrFree x.1.Peer' ∗ http.httpProtoAtG x.1.Peer' (raftProto (netRh γn))) ∗
+            http.httpAddrFree x.1.Peer' ∗ etcdstart.raftPeerAt γn x.1.Peer') ∗
           "Htok" ∷ threadTok ∗
           "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z msl.len ∧ zs.length = sint.nat j ∧
             zs.map (·.1) = ss.take (sint.nat j)⌝ : IProp GF)

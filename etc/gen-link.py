@@ -25,6 +25,9 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --ordering > Proof/go_etcd_io/etcd/client/v3/ordering/Link.lean
        etc/gen-link.py --naming > Proof/go_etcd_io/etcd/client/v3/naming/Link.lean
        etc/gen-link.py --mirror > Proof/go_etcd_io/etcd/client/v3/mirror/Link.lean
+       etc/gen-link.py --transport > Proof/go_etcd_io/etcd/client/pkg/v3/transport/Link.lean
+       etc/gen-link.py --cmux > Proof/github_com/soheilhy/cmux/Link.lean
+       etc/gen-link.py --v3client > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3client/Link.lean
        etc/gen-link.py --recipes > Proof/go_etcd_io/etcd/client/v3/experimental/recipes/Link.lean
        etc/gen-link.py --v3lock > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3lock/Link.lean
        etc/gen-link.py --v3election > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3election/Link.lean
@@ -35,6 +38,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --mvcc > Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Link.lean
        etc/gen-link.py --backend > Proof/go_etcd_io/etcd/server/v3/storage/backend/Link.lean
        etc/gen-link.py --adt > Proof/go_etcd_io/etcd/pkg/v3/adt/Link.lean
+       etc/gen-link.py --otel > Proof/go_opentelemetry_io/otel/Link.lean
        etc/gen-link.py --txn > Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/Link.lean
        etc/gen-link.py --apply > Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Link.lean
        etc/gen-link.py --v3rpc > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Link.lean
@@ -65,6 +69,8 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --k8s-etcd3 > Proof/k8s_io/apiserver/pkg/storage/etcd3/Link.lean
        etc/gen-link.py --cacher > Proof/k8s_io/apiserver/pkg/storage/cacher/Link.lean
        etc/gen-link.py --k8setcd3 > Proof/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/Link.lean
+       etc/gen-link.py --flag > Proof/flag/Link.lean
+       etc/gen-link.py --flags > Proof/go_etcd_io/etcd/pkg/v3/flags/Link.lean
        etc/gen-link.py --common > Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/Link.lean
        etc/gen-link.py --cluster3 > Proof/github_com/mit_pdos/etcd_grove/examples/lib/cluster3/Link.lean
        etc/gen-link.py --workqueue > Proof/k8s_io/client_go/util/workqueue/Link.lean
@@ -84,7 +90,11 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --kvraft-udp > KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/cmd/kvraft_udp/Link.lean
        etc/gen-link.py --kvsimple > KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/kvsimple/Link.lean
        etc/gen-link.py --mvccfull > Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/Link.lean
+       etc/gen-link.py --gateway > Proof/github_com/grpc_ecosystem/grpc_gateway/v2/runtime/Link.lean
+       etc/gen-link.py --pberrors > Proof/google_golang_org/protobuf/internal/errors/Link.lean
        etc/gen-link.py --k8s-authz > Proof/github_com/mit_pdos/etcd_grove/examples/k8s/authz/Link.lean
+       etc/gen-link.py --clientpkg > Proof/go_etcd_io/etcd/client/pkg/v3/Link.lean
+       etc/gen-link.py --embed > Proof/go_etcd_io/etcd/server/v3/embed/Link.lean
        etc/gen-link.py --bbolt > Proof/go_etcd_io/bbolt/Link.lean
        etc/gen-link.py --hraft > Hraft/Proof/github_com/hashicorp/raft/Link.lean
        etc/gen-link.py --hraft-snapstore > Hraft/Proof/github_com/hashicorp/raft/examples/snapstore/Link.lean
@@ -114,6 +124,15 @@ package's assumptions; its results are in the namespace `«namespace»`, a clien
 etc/link-lean-first-naming.txt, as `--namespace`; its results are in the namespace `naming`.
 `--ordering` links the proofs of `client/v3/ordering` (the revision-ordering wrapper, #101 item 8) from
 etc/link-lean-first-ordering.txt, as `--namespace`; its results are in the namespace `ordering`.
+`--transport` links the proofs of the listeners of `client/pkg/v3/transport` (keep-alive, limited,
+timeout, `NewListenerWithOpts`) over the net extension, from etc/link-lean-first-transport.txt; its
+results are in the namespace `transport`.
+`--v3client` links the proofs of etcd's in-process client (`api/v3client`), grpcproxy's adapters it is made
+of and the lock and election services' registrations, from etc/link-lean-first-v3client.txt; its results
+are in the namespace `v3client`.
+`--cmux` links the proofs of `github.com/soheilhy/cmux` (the port multiplexer of etcd's peer and client
+ports) over the net extension, from etc/link-lean-first-cmux.txt; its results are in the namespace
+`cmux_links`.
 `--mirror` links the proofs of `client/v3/mirror` (the prefix syncer, #102 item 8) from
 etc/link-lean-first-mirror.txt, as `--ordering`; its results are in the namespace `mirror`.
 
@@ -163,6 +182,8 @@ under the read package's assumptions; as `--txn`, its results are in a namespace
 and the trust boundary they rest on (grpc's `ClientConn.Invoke`, an axiom), from
 etc/link-lean-first-client.txt, under clientv3's assumptions; as `--leasing`, its results are in
 a namespace of their own (`client`), a clientv3 function's with the prefix `v3.`.
+`--otel` links the functions otel's SDK and OTLP exporter call from their package initializers
+(etc/link-lean-first-otel.txt).
 `--fmt` and `--context` link etcd-grove's trust boundary of the standard library's `fmt`
 (`Errorf`, `Printf`) and `context` (the `Error()` of `Err()`'s error), from
 etc/link-lean-first-fmt.txt and etc/link-lean-first-context.txt, under those packages' own
@@ -263,10 +284,16 @@ SEM_PREMISES = [
     # mode's `etcdserver.Assumptions` does not include them): the peer handlers' proofs
     # (`allowMethod`, `serveVersion`) take them as an instance binder, and so do their results
     "go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions",
+    # (#34, 2026-12-28) file-system semantics where no call fails with an I/O error (`InvBbolt.lean`):
+    # `bootstrap`'s first start, whose `TouchDirAll` must leave the directory as it found it
+    "backend.FsNoErrAll",
 ]
 # The semantic premises a proof takes only as a section variable: `os`'s field assumptions also occur
 # inside the binders of a hypothesis (backend's `∀ [os.file.FieldAssumptions] ..., bbolt.Tx.Commit.spec`).
 SEM_VARIABLE_ONLY = {"os.file.FieldAssumptions", "os.fileStat.FieldAssumptions"}
+# The semantic premises a proof takes only as an instance binder of its own `wp_proof` (before its
+# hypotheses): `FsNoErrAll` also occurs inside the binders of other proofs' hypotheses.
+SEM_THEOREM_ONLY = {"backend.FsNoErrAll"}
 
 # The Lean-first links: (callee list, what the links open, the package assumptions they
 # are stated under, a description for the header, the module roots holding their specs).
@@ -381,6 +408,12 @@ LEAN_FIRST = {
                "go_etcd_io.etcd.server.v3.etcdserver.read.Assumptions",
                "The linearizable read loop's proofs (etcd's `server/v3/etcdserver/read`) and the "
                "functions they call", [""]),
+    # the functions of otel's packages that package initializers call (real start-up's initializers,
+    # 2026-12-24), under the assumptions of the OTLP exporter, which imports them all
+    "--otel": ("link-lean-first-otel.txt", "",
+               "go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.Assumptions",
+               "The functions of otel's SDK and OTLP trace exporter that their package initializers "
+               "call", [""]),
     # etcd-grove's trust boundary of `fmt` and `context`, shared by unrelated Links (`@`)
     "--fmt": ("link-lean-first-fmt.txt", "", "_root_.Perennial.fmt.Assumptions",
               "etcd-grove's trust boundary of `fmt` (axioms)", [""]),
@@ -682,6 +715,17 @@ LEAN_FIRST = {
                      "go_etcd_io.etcd.server.v3.etcdserver.api.membership go_etcd_io.etcd.client.pkg.v3.types",
                      "github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Assumptions",
                      "etcd_safe's deployment check (`examples/etcd/dist/deployment`)", [""]),
+    # (real start-up, 2026-12-24) the URL lists and maps of etcd's configuration, the TLS versions
+    "--clientpkg": ("link-lean-first-clientpkg.txt",
+                    "go_etcd_io.etcd.client.pkg.v3.types go_etcd_io.etcd.client.pkg.v3.tlsutil",
+                    "go_etcd_io.etcd.client.pkg.v3.types.Assumptions",
+                    "The proofs of `client/pkg/v3/types` and `client/pkg/v3/tlsutil` as etcd's configuration uses "
+                    "them", [""]),
+    # (real start-up, 2026-12-24) the configuration of etcd's own main
+    "--embed": ("link-lean-first-embed.txt",
+                "go_etcd_io.etcd.server.v3.embed",
+                "go_etcd_io.etcd.server.v3.embed.Assumptions",
+                "The methods of `embed.Config` that only compute (`server/v3/embed`)", [""]),
 }
 # The GooseLang extensions a mode's specs assume (their binders, after the semantics variables): the
 # Linux file extension's specs are over any semantics of it with `FsSemOk`
@@ -690,7 +734,8 @@ EXTS = {"--bboltfs": "[ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]"}
 # The package assumptions a mode's sections take beside its own package's (after `package_sem`): those
 # of packages its proofs call into that its package's `Assumptions` does not import (`types`'s and
 # `strings`'s come from the deployment's)
-PKG_ASMS = {"--deployment": "[go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] "
+PKG_ASMS = {"--clientpkg": "[go_etcd_io.etcd.client.pkg.v3.tlsutil.Assumptions]",
+            "--deployment": "[go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] "
                             "[_root_.Perennial.sort.Assumptions] [_root_.Perennial.crypto.sha1.Assumptions] "
                             "[encoding.binary.Assumptions]"}
 # The namespaces a mode's links open before those binders (the file extension's names are in `Fs`).
@@ -715,7 +760,8 @@ NAMESPACED = {"--backend": "backend", "--client": "client", "--concurrency": "co
               "--txn": "txn", "--porcupine": "porcupine", "--porcupine-dag": "porcupine", "--lintest": "lintest", "--perclient": "perclient",
               "--lintest-counter": "lintest", "--etcdapi": "bbolt_etcdapi", "--lintest-logkv": "lintest", "--lintest-logkvcompact": "lintest", "--lintest-logkvsnap": "lintest", "--lintest-logkvrw": "lintest", "--lintest-logkvappend": "lintest", "--linkv3p": "etcd_partition", "--linkvtxn": "etcd_txnlin", "--linkvtxn-main": "etcd_txnlin", "--watchkv": "etcd_watch", "--prophkv": "goose_prophkv", "--authkv": "etcd_auth", "--authkv-main": "etcd_auth", "--cachekv": "etcd_cache", "--common": "etcdstart", "--cluster3": "cluster3", "--k8s": "kubernetes", "--k8s-etcd3": "k8s", "--cacher": "cacher", "--k8setcd3": "k8s_etcd3", "--apply": "apply", "--v3rpc": "v3rpc", "--read": "read",
               "--workqueue": "workqueue", "--consistency": "consistency", "--k8scache": "k8scache", "--k8sinformers": "k8sinformers",
-              "--apimodel": "apimodel", "--bboltfs": "osfs_bboltfs", "--deployment": "etcd_dist"}
+              "--apimodel": "apimodel", "--bboltfs": "osfs_bboltfs", "--deployment": "etcd_dist",
+              "--clientpkg": "clientpkg", "--embed": "embed_config"}
 # The Links a mode imports for the callees' results they already define (see "Reuse" above), by
 # their module below `Proof/`, beside those of its `@` callees.
 REUSES = {"--server": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Link"],
@@ -729,9 +775,17 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  "--backend": ["Proof.os.RemoveAllFileS"],
                  # (etcd-dist D2) Perennial's results the member ids' proofs take (`=` callees), net/http's
                  # `URL.String` boundary, `fmt.Errorf` of basic arguments
+                 "--clientpkg": ["Perennial.Proof.strings.Link", "Proof.net.http.Axioms",
+                                 "Proof.go_etcd_io.etcd.client.pkg.v3.types.NewURLsLinked",
+                                 "Proof.fmt.ErrorfStrs", "Proof.io.fs.FileMode__String"],
+                 "--embed": ["Proof.net.http.Axioms", "Proof.net.url.Results", "Net.Proof.net.SplitHostPortLinked",
+                             "Perennial.Proof.fmt.Link", "Perennial.Proof.sort.Link", "Perennial.Proof.strings.Link",
+                             "Perennial.Proof.sync.Link", "Proof.go_etcd_io.etcd.pkg.v3.flags.Link",
+                             # (#102 item 6) the server's `StoppingNotify` (`errHandler`, an `=` callee)
+                             "Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__StoppingNotify"],
                  "--deployment": ["Perennial.Proof.strings.Link", "Perennial.Proof.sort.Link",
                                   "Perennial.Proof.crypto.sha1.Link", "Proof.net.http.Axioms",
-                                  "Proof.fmt.ErrorfStrs"],
+                                  "Proof.fmt.ErrorfStrs", "Proof.io.fs.FileMode__String"],
                  # (the import tiers, 2026-11-18) the client's laws its proofs take (`=client.*_law_holds`,
                  # `=etcd_txnlin.*_law_holds` callees)
                  "--k8s": ["Proof.go_etcd_io.etcd.client.v3.ClientPutGet",
@@ -828,6 +882,8 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                               # `lessor.Leases` takes (`=EtcdGrove.sort.«Sort».wp_anyLess`; an axiom
                               # until 2026-11-21)
                               "Proof.sort.SortAnyLessLinked",
+                              # (#102 item 12, 2026-12-23) `types.NewURLs`' `net.SplitHostPort`
+                              "Net.Proof.net.SplitHostPortLinked",
                               # (the `lean` merge, R6/R8, 2026-11-07) mvcc's API laws the server's
                               # proofs take as terms (`=mvcc.api.*` callees)
                               "Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults",
@@ -887,6 +943,12 @@ EXTRA_IMPORTS["--k8s-etcd3"] = EXTRA_IMPORTS.get("--k8s-etcd3", []) + [
     "Proof.encoding.json.Results", "Net.Proof.models_lab.jsoncodec.Linked"]
 # (m1-adv, 2026-12-11) `netutil.stringsToURLs`' `url.Parse` (`=_root_.Perennial.net.url.Parse.wp`)
 EXTRA_IMPORTS["--server"] += ["Proof.net.url.Results"]
+# (2026-12-28) the protobuf model's text encoder, which the generated `PbModelText` methods call (`=` callees)
+EXTRA_IMPORTS["--server"] += ["Net.Proof.models_lab.pbtext.Linked"]
+# (axioms, 2026-12-28) `redactToken`'s `=` callee
+EXTRA_IMPORTS["--server"] += ["Proof.encoding.hex.Link"]
+# (2026-12-28) `netutil.normalizeHost`'s `strings.Trim`, `net.ParseIP`, `IP.To4` and `IP.String`
+EXTRA_IMPORTS["--server"] += ["Perennial.Proof.strings.Link", "Net.Proof.net.ParseIPLinked", "Net.Proof.net.IPStringLinked"]
 # The lessor reads time through the linked clock primitives.
 EXTRA_IMPORTS["--server"] += ["Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim"]
 # (S5 stage B, 2026-12-06) `math/bits.Mul64` (Perennial's, an `=` callee) and `Div64` (proved here, 2026-12-07:
@@ -924,6 +986,8 @@ EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWa
 EXTRA_IMPORTS["--server"] += ["Proof.os.RemoveAbsentS", "Proof.os.RemoveN", "Proof.errors.IsPathErrnoNotExist"]
 # (wal-hdl-room step 4, 2026-12-06) the reopened WAL's slot, proved (`=wal.Reopen.specSrv.law_holds`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.etcdserver.WalReopenLawHolds"]
+# (#34, 2026-12-28) `wal.Create.specSrv`, over layer 1's no-error `Create` at the server's codec (`walRaftP_nil`)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsHs"]
 # (B1, 2026-12-04) `recoverSnapshot`'s protobuf callees, proved by pb37 (`=proto.*.wp_proof_linked`)
 EXTRA_IMPORTS["--server"] += ["Proof.google_golang_org.protobuf.proto.ProtoWalSnapLinked"]
 # (pin e94f33b50, 2026-11-25) `storage.syncDir`'s callees, proofs passed as terms (`=`)
@@ -945,8 +1009,9 @@ for _m in ["--apply", "--server"]:
 EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.NewClientLinked"]
 # (#102 item 12, 2026-12-22) `Client.Close` over grpc's `ClientConn.Close`, proved, and a context's `Err()`
 EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.CloseLinked", "Proof.context.Link"]
-# (perennial#759, 2026-12-23) `Duration.String` (`=` callee: the server's Link defines the linked name)
-EXTRA_IMPORTS.setdefault("--cache", []).append("Proof.time.Duration__String")
+# (perennial#759, 2026-12-23) `Duration.String` (`=` callee: Perennial's linked `time.Duration.wp_String`,
+# the duration's text since perennial#778)
+EXTRA_IMPORTS.setdefault("--cache", []).append("Perennial.Proof.time.Link")
 # (net-swap, etcd-dist D2, 2026-11-22) `net.Listen`'s proof takes the part `Net/`'s `Listen` spec, its
 # proof over the net extension
 for _m in ["--common", "--cluster3"]:
@@ -957,7 +1022,7 @@ EXTRA_IMPORTS["--k8setcd3"] += ["Proof.reflect.DeepEqualK8s", "Proof.maps.Keys",
                                 "Proof.maps.Equal", "Proof.github_com.google.go_cmp.cmp.Diff",
                                 "Proof.k8s_io.apimachinery.pkg.api.meta.SetList",
                                 "Perennial.Proof.strconv.Link"]
-EXTRA_IMPORTS.setdefault("--common", []).extend(["Proof.go_etcd_io.etcd.client.v3.ServeFromStart",
+EXTRA_IMPORTS.setdefault("--common", []).extend(["Proof.flag.Link", "Proof.go_etcd_io.etcd.client.v3.ServeFromStart",
                              "Proof.go_etcd_io.etcd.client.v3.ClientPutGet"])
 EXTRA_IMPORTS.setdefault("--linkv3p", []).append(
     "Proof.github_com.mit_pdos.etcd_grove.examples.etcd.partition.WatchWritesLinked")
@@ -1070,9 +1135,64 @@ LEAN_FIRST["--k8s-authz"] = ("link-lean-first-k8s-authz.txt",
                              "`pkg/authorization/{authorizer,union}`) and its driver's (`examples/k8s/authz`)",
                              [""])
 NAMESPACED["--k8s-authz"] = "k8s_authz"
+EXTRA_IMPORTS["--otel"] = ["GeneratedProof.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc"]
 EXTRA_IMPORTS["--k8s-authz"] = ["Perennial.Proof.errors.Link", "Perennial.Proof.context.Link",
                                 "Perennial.Proof.strings.Link", "Perennial.Proof.fmt.Link",
                                 "Perennial.Proof.slices.Link"]
+# Go's `flag` package (real start-up, 2026-12-24), with what its proofs need of `slices` and `strconv`
+# that Perennial does not have: `slices.SortFunc` over a comparison right only on the slice's elements,
+# `strconv.ParseUint` in base 0
+LEAN_FIRST["--flag"] = ("link-lean-first-flag.txt", "_root_.Perennial.flag", "_root_.Perennial.flag.Assumptions",
+                        "The proofs of Go's `flag` package", [""])
+NAMESPACED["--flag"] = "flag"
+EXTRA_IMPORTS["--flag"] = ["Perennial.Proof.strings.Link", "Perennial.Proof.math.bits.Link",
+                           "Perennial.Proof.slices.Link", "Perennial.Proof.time.Link"]
+# etcd's `pkg/v3/flags` (real start-up, 2026-12-24), over `--flag`'s results and zap's logger
+LEAN_FIRST["--flags"] = ("link-lean-first-flags.txt", "go_etcd_io.etcd.pkg.v3.flags", "go_etcd_io.etcd.pkg.v3.flags.Assumptions",
+                         "The proofs of etcd's flag values (`pkg/v3/flags`)", [""])
+NAMESPACED["--flags"] = "flags"
+EXTRA_IMPORTS["--flags"] = ["Perennial.Proof.strings.Link", "Perennial.Proof.sort.Link", "Proof.flag.Link", "Proof.os.EnvironLinked",
+                            "Proof.go_etcd_io.etcd.client.pkg.v3.types.NewURLsLinked", "Proof.net.url.Results"]
+# (2026-12-24, the etcd program's startup) `client/pkg/v3/transport`'s listeners over the net extension
+# (`Proof/net/ListenerOk.lean`)
+LEAN_FIRST["--transport"] = ("link-lean-first-transport.txt", "go_etcd_io.etcd.client.pkg.v3.transport",
+                             "go_etcd_io.etcd.client.pkg.v3.transport.Assumptions",
+                             "The proofs of the listeners of etcd's `client/pkg/v3/transport`", [""])
+NAMESPACED["--transport"] = "transport"
+EXTS["--transport"] = "[HasExt Net.netExt]"
+PKG_ASMS["--transport"] = "[π : Net.NetProtoGS]"
+EXTRA_IMPORTS["--transport"] = ["Net.Proof.net.Listen", "Net.Proof.net.ListenConfig__Listen", "Net.Proof.net.TCPConn__SetKeepAlive",
+                                "Net.Proof.net.TCPConn__SetKeepAlivePeriod", "Perennial.Proof.time.Link",
+                                "Proof.fmt.ErrorfWraps", "Proof.net.ListenerTcpLinked", "Proof.net.ListenErrLinked", "Proof.time.NowLoc"]
+# (2026-12-24, the etcd program's startup) `github.com/soheilhy/cmux` over the net extension
+LEAN_FIRST["--cmux"] = ("link-lean-first-cmux.txt", "github_com.soheilhy.cmux",
+                        "github_com.soheilhy.cmux.Assumptions",
+                        "The proofs of `github.com/soheilhy/cmux` (the port multiplexer of etcd's server)", [""])
+NAMESPACED["--cmux"] = "cmux_links"
+EXTS["--cmux"] = "[HasExt Net.netExt]"
+PKG_ASMS["--cmux"] = "[π : Net.NetProtoGS]"
+EXTRA_IMPORTS["--cmux"] = ["Perennial.Proof.bytes.Link", "Perennial.Proof.sync.Link", "Perennial.Proof.strings.Link"]
+# (real start-up, 2026-12-24) the grpc gateway's compiled patterns, which the generated `gw` packages'
+# initializers build
+LEAN_FIRST["--gateway"] = ("link-lean-first-gateway.txt", "github_com.grpc_ecosystem.grpc_gateway.v2.runtime",
+                           "github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions",
+                           "The grpc gateway's pattern compiler's proofs (`runtime`)", [""])
+NAMESPACED["--gateway"] = "gatewayrt"
+# (real start-up P9, P10, 2026-12-25) the in-process client and the lock and election services' registrations
+LEAN_FIRST["--v3client"] = ("link-lean-first-v3client.txt",
+                            "go_etcd_io.etcd.server.v3.etcdserver.api go_etcd_io.etcd.server.v3.etcdserver.api.v3election "
+                            "go_etcd_io.etcd.server.v3.etcdserver.api.v3lock go_etcd_io.etcd.server.v3.etcdserver "
+                            "go_etcd_io.etcd.server.v3.proxy.grpcproxy",
+                            "go_etcd_io.etcd.server.v3.etcdserver.api.v3client.Assumptions",
+                            "The proofs of etcd's in-process client (`api/v3client`) and of the lock and election "
+                            "services' registrations", [""])
+NAMESPACED["--v3client"] = "v3client"
+EXTS["--v3client"] = EXTS["--v3rpc"]
+# (real start-up, 2026-12-24) what the initializer of protobuf's `reflect/protoregistry` calls
+LEAN_FIRST["--pberrors"] = ("link-lean-first-pberrors.txt", "google_golang_org.protobuf.internal.errors",
+                            "google_golang_org.protobuf.internal.errors.Assumptions",
+                            "The proofs of protobuf's `internal/errors` (`New` and `format`)", [""])
+NAMESPACED["--pberrors"] = "pberrors_links"
 mode =LEAN_FIRST.get(sys.argv[1]) if len(sys.argv) > 1 else None
 if mode is None:
     sys.exit(f"usage: etc/gen-link.py MODE [--skip-unproved] (modes: {' '.join(LEAN_FIRST)} {' '.join(PART_ALIASES)})")
@@ -1102,7 +1222,9 @@ LOCAL_INSTANCES = {}
 # The modes whose blocked results take only the pending hypotheses they reach (k8s 7e-2,
 # 2026-11-10: the etcd3 store's list path pends specs the compactor, linked into a closed
 # result, does not reach); the others take every pending hypothesis
-PER_FN_PENDING = {"--k8s-etcd3", "--antithesis"}
+# (#34, 2026-12-28) the server's: `bootstrap`'s first start reaches neither the restart path's
+# pending specs nor its torn-tail law
+PER_FN_PENDING = {"--k8s-etcd3", "--antithesis", "--server"}
 # (2026-11-26, the Antithesis harness, parity B1) the specs over the harness's storage registry
 # (`[AntStor GF]`, `AntStorage.lean`) take it as a binder, beside the storage model; a result whose
 # proof holds only at the registry's model (`attribute [local instance] antStorageModelNC`:
@@ -1201,6 +1323,10 @@ for mroot in (mode[4] if cache else [""]):
                                                  (pkg, stem, mroot + "." if mroot else "")):
                         q2 = opkg[-2] + "_" + opkg[-1] + "_" + ostem
                         where[q2], prefix[q2] = ".".join(opkg + [ostem]), oprefix
+                        # (otel's two `internal/x`, 2026-12-24) and `<last three components>_<fn>`, for
+                        # packages that share two
+                        q3 = "_".join(opkg[-3:]) + "_" + ostem
+                        where[q3], prefix[q3] = where[q2], oprefix
                     ambiguous.add(qual)
                     ambiguous.add(stem)
                     continue
@@ -1215,7 +1341,7 @@ for name in ambiguous:
 # An ambiguous bare `<fn>` in a mode's list (the apply package's `Apply`, which linkvtxn's `Apply`
 # shares) is the function of the mode's own packages (`LEAN_FIRST`'s opens) if exactly one
 # candidate is in one of them: the qualified names stay the only ones elsewhere.
-own_pkgs = set((mode[1] if cache else "").split())
+own_pkgs = {p.removeprefix("_root_.Perennial.") for p in (mode[1] if cache else "").split()}
 for name in ambiguous:
     own = [c for c in candidates.get(name, [])
            if ".".join(c[0].split(".")[:-1]) in own_pkgs]
@@ -1407,6 +1533,11 @@ def result(fn):
         elif where[fn].split(".")[:-1] == ["go_etcd_io", "etcd", "client", "v3"]:
             parts = ["v3"] + parts
     return ".".join(parts[:-1] + [f"wp_{last}{sfx(fn)}"])
+
+
+# functions whose `wp_proof` proves more than `<F>.spec`: the suffix of the theorem that gives `<F>.spec`
+# (`grpc.Server.Serve.wp_proof` is an axiom over `specStop`)
+WEAKER_PROOF = {"grpc_Server__Serve": "Spec"}
 
 
 def specref(fn):
@@ -1622,7 +1753,7 @@ variable [sem : go.Semantics]
             # a result of `links_pending`: applied to the pending hypotheses (section variables
             # are not applied automatically)
             return "(" + result(c) + " " + " ".join(
-                [hyp(p) for p in sorted(reach[c])] + sorted(pending_laws)) + ")"
+                [hyp(p) for p in sorted(reach[c])] + sorted(law_reach[c])) + ")"
         # a callee's result named like the theorem's last component (`leaseCache.wp_evalCmp`
         # calling `wp_evalCmp`; `bootstrappedRaft.wp_newRaftNode` calling `wp_newRaftNode`,
         # 2026-10-16) would resolve to the theorem itself: qualify it
@@ -1678,7 +1809,7 @@ variable [sem : go.Semantics]
                     f"    {arg(fn, auth)}")
         else:
             args = " ".join(arg(fn, c) for c in callees[fn])
-        body = f"{specref(fn)}.wp_proof{sfx(fn)}" + (f" {args}" if args else "")
+        body = f"{specref(fn)}.wp_proof{sfx(fn) or WEAKER_PROOF.get(fn, '')}" + (f" {args}" if args else "")
         # the specs with ghost state (the store's) take `[AllG GF]`
         src = open(spec_file(fn)).read()
         if fn in ant_nc:
@@ -1730,12 +1861,20 @@ variable [sem : go.Semantics]
         if sys.argv[1] == "--v3rpc" and fn == "Server":
             # Register the constructor's receiver with arbitrary extra evidence.
             args = " ".join("hNewM" if c == "NewMaintenanceServer" else arg(fn, c) for c in callees[fn])
-            extra = (f"theorem wp_Server_withMaintenance {link_exts.BINDERS['clockExt']}{allg}\n"
+            extra = (f"theorem wp_Server_withMaintenanceOpts {link_exts.BINDERS['clockExt']}{allg}\n"
+                     f"    (optOk : GoInterface → IProp GF)\n"
+                     f"    (hopt : ∀ v, optOk v ⊢ ∃ k : SrvOptKind, ⌜k.unary = [] ∧ k.stream = []⌝ ∗ grpcSrvOpt v k)\n"
+                     f"    (P : Loc → v3rpc.GrpcCfg GF → IProp GF)\n"
+                     f"    (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)\n"
+                     f"    (hNewM : v3rpc.Server.constructMaintenance P R) :\n"
+                     f"    v3rpc.Server.withMaintenanceOpts optOk P R :=\n"
+                     f"  {specref(fn)}.wp_proof optOk hopt P R {args}\n\n"
+                     f"theorem wp_Server_withMaintenance {link_exts.BINDERS['clockExt']}{allg}\n"
                      f"    (P : Loc → v3rpc.GrpcCfg GF → IProp GF)\n"
                      f"    (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)\n"
                      f"    (hNewM : v3rpc.Server.constructMaintenance P R) :\n"
                      f"    v3rpc.Server.withMaintenance P R :=\n"
-                     f"  {specref(fn)}.wp_proof P R {args}\n\n")
+                     f"  wp_Server_withMaintenanceOpts _ EtcdGrove.v3rpc.srvOpt_neutral P R hNewM\n\n")
             body = f"{specref(fn)}.plain wp_NewMaintenanceServer (wp_Server_withMaintenance _ _)"
         if fn == "EtcdServer__ApplyLeasePrimary+At":
             # The linked callback is polymorphic in the installed lease row.
@@ -1839,6 +1978,8 @@ variable [sem : go.Semantics]
                 vs = "\n".join(l for l in src.splitlines() if l.startswith("variable "))
                 ps |= {p for p in SEM_PREMISES
                        if (premise_binder(p) in vs if p in SEM_VARIABLE_ONLY else
+                           re.search(r"^theorem \S+\.wp_proof" + re.escape(sfx(fn)) + r"\s+(?:\[[^\]]*\]\s*)*"
+                                     + re.escape(premise_binder(p)), src, re.M) if p in SEM_THEOREM_ONLY else
                            premise_binder(p.split(".")[-1]) in src or premise_binder(p) in src)}
             for c in callees[fn]:
                 ps |= premises.get(c, set())
@@ -1875,8 +2016,18 @@ variable [sem : go.Semantics]
                                     # (parity B1) and those of the results an `=` term names
                                     *(reach.get(f, set()) for c in callees[fn]
                                       if c.startswith("=") for f in eq_refs(c)))
+    # and the pending laws (`?(h_law : …)`) it reaches
+    law_reach = {fn: set() for fn in pending}
+    for fn in order:
+        if fn in blocked and fn not in pending:
+            law_reach[fn] = set().union(*(law_reach.get(c, set()) for c in callees[fn]),
+                                        *((term_names(c) & set(pending_laws)) for c in callees[fn]
+                                          if c.startswith("=")),
+                                        *(law_reach.get(f, set()) for c in callees[fn]
+                                          if c.startswith("=") for f in eq_refs(c)))
     if sys.argv[1] not in PER_FN_PENDING:
         reach = {fn: set(pending) for fn in reach}
+        law_reach = {fn: set(pending_laws) for fn in law_reach}
     # the results stated at the harness registry's storage model (`ANT_NC`): a proof stated only
     # there, and every result linking one
     ant_nc = set()
@@ -1928,7 +2079,8 @@ variable [sem : go.Semantics]
         # one `include` of every pending hypothesis for the section; in a `PER_FN_PENDING` mode,
         # each result includes the hypotheses it reaches
         per_fn = (sys.argv[1] in PER_FN_PENDING
-                  and any(reach[fn] != set(pending) for fn in later))
+                  and any(reach[fn] != set(pending) or law_reach[fn] != set(pending_laws)
+                          for fn in later))
         include_line = "" if per_fn else f"include {names}"
         out.append(f"""/-! The results that reach a function specified but not proved yet (a later unit's):
 its spec is a hypothesis (`h_<fn>`) of each of them. -/
@@ -1941,7 +2093,8 @@ variable [sem : go.Semantics]
 {("variable " + PKG_ASMS[sys.argv[1]] + chr(10)) if sys.argv[1] in PKG_ASMS else ""}{em}{LC_EXTRA_VARS.get(sys.argv[1], "")}{hyps}
 {include_line}
 """)
-        out.extend((("include " + " ".join(hyp(p) for p in sorted(reach[fn])) + " in\n")
+        out.extend((("include " + " ".join([hyp(p) for p in sorted(reach[fn])]
+                                           + sorted(law_reach[fn])) + " in\n")
                     if per_fn else "") + emit_cache(fn) for fn in later)
         out.append("end links_pending\n")
     out.append((f"end {nsd}\n" if nsd else "") + "end EtcdGrove\nend Perennial")

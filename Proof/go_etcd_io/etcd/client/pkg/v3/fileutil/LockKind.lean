@@ -68,7 +68,7 @@ theorem fileutil.lockPost_held {X : Type} (A : X → Bool → IProp GF) (C : X �
       ⌜err ≠ interface.nil ∧ lf = null⌝ ∗ (∃ (x : X) (b : Bool), A x b) ∗ osLock (GF := GF) k i fd := by
   unfold fileutil.lockPost
   iintro ⟨⟨%x, Hp⟩, Hl, #Hk⟩
-  icases Hp with (⟨%he, -, %f, %fd', %i', %k', %hc, -, -, -, -, Hl', #Hk'⟩ | ⟨%he, %b, HA⟩)
+  icases Hp with (⟨%he, -, %f, %fd', %i', %k', %hc, -, -, -, -, Hl', #Hk'⟩ | ⟨%he, #Hrd, %b, HA⟩)
   · obtain ⟨-, hci⟩ := hc
     have := hC x i' hci
     subst this

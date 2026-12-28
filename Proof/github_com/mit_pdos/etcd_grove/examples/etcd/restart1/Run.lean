@@ -61,11 +61,11 @@ theorem Run.wp_proof
     (wp_put : put.spec (GF := GF) (hG := hG))
     (wp_stop : stop.spec (GF := GF) (hG := hG))
     (wp_check : check.spec (GF := GF) (hG := hG))
-    (hne : mvcc.api.names_nonempty.law) (hRS : mvcc.api.mvccReaders_split.law (GF := GF))
+    (hne : mvcc.api.names_nonempty.law)
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Run.spec (GF := GF) (hG := hG) := by
-  intro lg N id ctxs boot ThB RcB RcN Hbf hlv HwbN Hbuq Hdbo
+  intro lg N id ctxs boot ThB RcB RcN Hbf hlv HwbN Hdbo
   wp_start as ⟨#Hzlg, Hstart, Htok, #Hprem⟩
   iunfold premises at Hprem
   icases Hprem with ⟨#HpremF, #HbR⟩
@@ -84,8 +84,9 @@ theorem Run.wp_proof
   have Hrb48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   -- the ghost state `NewServer` takes (`alloc1`)
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
+  icases etcdstart.memberStartRes_over _ _ $$ Hstart with ⟨#Hover, Hstart⟩
   imod (etcdstart.alloc1_falseW hne id ctxs boot Hbf (dir id) (dirOne_member id _)
-      (by omega) (by omega)) $$ Hmarsh
+      (by omega) (by omega)) $$ Hover Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, -⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
@@ -108,7 +109,7 @@ theorem Run.wp_proof
   (try wp_auto)
   -- `s, err := startMember(lg)`
   wp_apply (wp_startMember N lg (LogEntry.toEntries boot 0) ctxs id γ ρ E₀ Φs γn HwbN hvs hrule
-      hboot hblen hγn1 hγn2 Hdirok Hbuq Hdbo) $$ [Htok Hmb Hfresh] as %s %err Hr
+      hboot hblen hγn1 hγn2 Hdirok Hdbo) $$ [Htok Hmb Hfresh] as %s %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, Hup, #Hdd, #Hret⟩)
   · cases err with
@@ -118,8 +119,8 @@ theorem Run.wp_proof
     iapply HΦ; itrivial
   subst Herr
   wp_auto
-  icases memberUp_splitStop hRS s ρ E₀ lg γn id .none $$ Hup with
-    ⟨%E, %γw, %dd, %HE, #Hreq, #Hrd, #Hrvb, Hgo, Hsr, Hrds⟩
+  icases memberUp_splitStop s ρ E₀ lg γn id .none $$ Hup with
+    ⟨%E, %γw, %γg, %dd, %HE, #Hreq, #Hrd, #Hrvb, Hgo, Hsr⟩
   ihave #HpinM := kvWlIsM_none ρ.kv.au ρ.kv $$ Hpin
   ihave #Hai := etcd_restart1.isServerReadM_applied _ s E ρ.rd $$ Hrd
   iunfold srvGoRes at Hgo
@@ -168,13 +169,13 @@ theorem Run.wp_proof
     ipureintro; rw [Hρ.1]
   have Hb1 : ρ.rd.raft.raft.boot.length ≤ 1 := by rw [Hρr, hboot]; simp [LogEntry.toEntries, hblen0]
   have Hsc : ρ.rd.kv.au = false := HE.2
-  wp_apply (wp_stop s E E ρ id dd γn Hb1 Hsc) $$ [Hsr Hrds] as Hrr
+  wp_apply (wp_stop s γg E E ρ id dd γn Hb1 Hsc) $$ [Hsr] as Hrr
   · iframe; iframe #
   rw [Hρr]
   (try wp_auto)
   -- `sR, err := startMember(lg)`: the restart
   wp_apply (wp_startMemberR N lg (LogEntry.toEntries boot 0) ctxs id γ ρ γn HwbN hvs hrule
-      hboot hblen hγn1 hγn2 Hdirok Hbuq Hdbo) $$ [Htok Hrr] as %sR %err2 Hr
+      hboot hblen hγn1 hγn2 Hdirok Hdbo) $$ [Htok Hrr] as %sR %err2 Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %ρ', %E₀', %Hρ', HupR, -⟩)
   · cases err2 with

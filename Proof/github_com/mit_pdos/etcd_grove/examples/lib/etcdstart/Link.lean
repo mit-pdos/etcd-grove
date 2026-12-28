@@ -31,19 +31,28 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Writer
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.newServer
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.newServerMode
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__Add
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__AddFlag
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__Enabled
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__GetAll
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__KnownFeatures
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__Set
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__SetFromMap
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__String
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.New
 public import Proof.go_etcd_io.etcd.server.v3.features.NewDefaultServerFeatureGate
+public import Proof.fmt.ErrorfErrs
 public import Proof.google_golang_org.grpc.KeepaliveEnforcementPolicy
 public import Proof.google_golang_org.grpc.Server__Serve
 public import Proof.google_golang_org.grpc.WithNoProxy
 public import Proof.maps.Copy
 public import Proof.net.Listen
 public import Proof.net.ListenHttp
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.setUnsetAlphaGates
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.setUnsetBetaGates
 public import Proof.strconv.FormatUint
 public import Proof.go_uber_org.zap.NewNop
 public import Net.Proof.net.Listen
+public import Proof.flag.Link
 public import Proof.go_etcd_io.etcd.client.v3.ServeFromStart
 public import Proof.go_etcd_io.etcd.client.v3.ClientPutGet
 public import Proof.context.Link
@@ -104,6 +113,10 @@ theorem strconv.wp_FormatUint :
     EtcdGrove.strconv.FormatUint.spec (GF := GF) (hG := hG) :=
   EtcdGrove.strconv.FormatUint.wp_proof
 
+theorem fmt.wp_ErrorfErrs :
+    EtcdGrove.fmt.ErrorfErrs.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.fmt.ErrorfErrs.wp_proof
+
 end links
 
 /-! The specs stated at `HeapGS HasLC.hasLC GF`: those using channels, `sync.Once` or
@@ -135,39 +148,39 @@ theorem features.wp_NewDefaultServerFeatureGate [HasExt reflectExt] :
     EtcdGrove.features.NewDefaultServerFeatureGate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.features.NewDefaultServerFeatureGate.wp_proof featuregate.wp_New featuregate.featureGate.wp_Add featuregate.featureGate.wp_Enabled featuregate.featureGate.wp_GetAll
 
-theorem wp_newServerMode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_newServerMode [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.newServerMode.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.newServerMode.wp_proof features.wp_NewDefaultServerFeatureGate wp_NewServerG
 
-theorem wp_newServer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_newServer [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.newServer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.newServer.wp_proof wp_newServerMode
 
-theorem wp_BuildServer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_BuildServer [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.BuildServer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.BuildServer.wp_proof wp_newServer
 
-theorem wp_newServerModeF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_newServerModeF [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.newServerMode.specF (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.newServerMode.wp_proofF features.wp_NewDefaultServerFeatureGate wp_NewServerGAtA
 
-theorem wp_newServerF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_newServerF [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.newServer.specF (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.newServer.wp_proofF wp_newServerModeF
 
-theorem wp_BuildServerF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_BuildServerF [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.BuildServer.specF (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.BuildServer.wp_proofF wp_newServerF
 
-theorem wp_newServerModeRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_newServerModeRestart [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.newServerMode.specRestart (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.newServerMode.wp_proofRestart mvcc.api.mvccApi_names_nonempty_law_holds features.wp_NewDefaultServerFeatureGate wp_NewServerR
 
-theorem wp_newServerRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_newServerRestart [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.newServer.specRestart (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.newServer.wp_proofRestart wp_newServerModeRestart
 
-theorem wp_BuildServerRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_BuildServerRestart [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.BuildServer.specRestart (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.BuildServer.wp_proofRestart wp_newServerRestart
 
@@ -203,9 +216,9 @@ theorem net.wp_ListenHttp :
     EtcdGrove.net.Listen.specHttp (GF := GF) (hG := hG) :=
   EtcdGrove.net.Listen.wp_proofHttp _root_.Perennial.net.Listen.wp_proof
 
-theorem wp_NewMember [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_NewMember [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.NewMember.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcdstart.NewMember.wp_proof wp_newServer net.wp_ListenHttp EtcdServer.wp_RaftHandler
+  EtcdGrove.etcdstart.NewMember.wp_proof wp_newServerF net.wp_ListenHttp EtcdServer.wp_RaftHandler
 
 theorem grpc.wp_KeepaliveEnforcementPolicy :
     EtcdGrove.grpc.KeepaliveEnforcementPolicy.spec (GF := GF) (hG := hG) :=
@@ -215,49 +228,77 @@ theorem net.wp_Listen :
     EtcdGrove.net.Listen.spec (GF := GF) (hG := hG) :=
   EtcdGrove.net.Listen.wp_proof _root_.Perennial.net.Listen.wp_proof
 
-theorem grpc.Server.wp_Serve :
+theorem grpc.Server.wp_Serve [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.grpc.Server.Serve.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.grpc.Server.Serve.wp_proof
+  EtcdGrove.grpc.Server.Serve.wp_proofSpec
 
 theorem wp_Serve [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.Serve.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.Serve.wp_proof grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server net.wp_Listen grpc.Server.wp_Serve client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds
 
-theorem wp_StartCompactingServer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_StartCompactingServer [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.StartCompactingServer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.StartCompactingServer.wp_proof wp_newServerMode EtcdServer.wp_Start
 
-theorem wp_StartMember [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_StartMember [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.StartMember.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.StartMember.wp_proof wp_NewMember EtcdServer.wp_Start
 
-theorem wp_StartMembers [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_StartMembers [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.StartMembers.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.StartMembers.wp_proof wp_NewMember EtcdServer.wp_Start
 
-theorem wp_StartPeriodicServer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_StartPeriodicServer [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.StartPeriodicServer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.StartPeriodicServer.wp_proof wp_newServerMode EtcdServer.wp_Start
 
-theorem wp_StartServer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_StartServer [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.StartServer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.StartServer.wp_proof wp_newServer EtcdServer.wp_Start
 
-theorem wp_newServerModeAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_newServerModeAt [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.newServerMode.specAt (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.newServerMode.wp_proofAt features.wp_NewDefaultServerFeatureGate wp_NewServerGAt
 
-theorem wp_newServerAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_newServerAt [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.newServer.specAt (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.newServer.wp_proofAt wp_newServerModeAt
 
-theorem wp_StartServerAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_StartServerAt [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.StartServer.specAt (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.StartServer.wp_proofAt wp_newServerAt EtcdServer.wp_Start
 
 theorem wp_Writer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.Writer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.Writer.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny client.client_Put_kv_law_holds
+
+theorem featuregate.featureGate.wp_KnownFeatures [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.KnownFeatures.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.KnownFeatures.wp_proof _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings
+
+theorem featuregate.featureGate.wp_String [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.String.wp_proof _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join
+
+theorem featuregate.featureGate.wp_AddFlag [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.AddFlag.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.AddFlag.wp_proof featuregate.featureGate.wp_KnownFeatures featuregate.featureGate.wp_String _root_.Perennial.strings.wp_Join EtcdGrove.flag.FlagSet.wp_Var
+
+theorem featuregate.wp_setUnsetAlphaGates :
+    EtcdGrove.featuregate.setUnsetAlphaGates.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.setUnsetAlphaGates.wp_proof
+
+theorem featuregate.wp_setUnsetBetaGates :
+    EtcdGrove.featuregate.setUnsetBetaGates.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.setUnsetBetaGates.wp_proof
+
+theorem featuregate.featureGate.wp_SetFromMap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.SetFromMap.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.SetFromMap.wp_proof maps.wp_Copy featuregate.wp_setUnsetAlphaGates featuregate.wp_setUnsetBetaGates fmt.wp_ErrorfErrs _root_.Perennial.fmt.wp_Sprintf zap.Logger.wp_Warn zap.Logger.wp_Info
+
+theorem featuregate.featureGate.wp_Set [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.Set.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.Set.wp_proof _root_.Perennial.strings.wp_Split _root_.Perennial.strings.wp_SplitN _root_.Perennial.strings.wp_TrimSpace _root_.Perennial.strconv.wp_ParseBool _root_.Perennial.strconv.NumError.wp_Error fmt.wp_ErrorfErrs featuregate.featureGate.wp_SetFromMap
 
 end links_hasLC
 

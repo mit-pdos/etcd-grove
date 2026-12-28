@@ -19,7 +19,7 @@ runs an execution of `n` steps at `n + 1` receipts). Over the interim cross-mach
 (`notes/putget-dist-plan.md` §12; `etcd/dist/S2Interim.lean`'s table `etcdSvc`, defined
 since #84 part 2 TTL, 2026-12-07, and `Serve_dist`, an axiom until 2026-12-19, since the theorem
 `Serve_dist.wp_proof_lit`; the network model is closed-world, only the deployment's programs listen at its peer
-addresses, which `Serve_dist.wp_proof` rests on through `EtcdServer.leaseTimeToLive.implOk_peerProto`, narrow R1,
+addresses, which `Serve_dist.wp_proof` rests on through `EtcdServer.leaseTimeToLive.specPeer`, narrow R1,
 2026-12-21, where it once took the explicit premise `leasePeersOk`), `putget_safe` discharges it:
 * the start (`putget_shares`, proved): the one-member cluster's allocation (`etcdstart.clusterAllocN`), which
   fixes the cluster's view `c.view` (O1 option B, `notes/etcd-dist-plan.md` §18.3), the client's putget
@@ -91,7 +91,7 @@ def PutgetBoot : Prop :=
     [_root_.Perennial.fmt.Assumptions] [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     (peer client : GoString)
     (id : w64) (ctxs : List (List w8)) (boot : List LogEntry) (_Hbf : etcdstart.BootFacts id ctxs boot)
-    (_Hbuq : apply.backendUnderQuota) (_Hrf : grpcRepliesFit)
+    (_Hrf : grpcRepliesFit)
     (_Hdbo : storage.diskOk)
     (_Hbg : etcdstart.BootGo1 name peer client id ctxs boot) (_Hfips : crypto.fips140.GodebugFips140Off)
     (σm σc : state) (_Hm : MemberFiles σm) (_Hc : ClientFiles σc)
@@ -110,12 +110,12 @@ def PutgetBoot : Prop :=
 /-- **`putget_safe` from the two machines' boot WPs** (see the file header), by the all-stable bridge
 over `etcdNetExts` with `Robust`'s thread bound (`Net.robust_of_distBootIT`), with each machine's `FsInit` from the statement. -/
 theorem putget_safe_of_boot (HS : PutgetBoot) : putget_safe.spec := by
-  intro _ _ _ _ peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc g
+  intro _ _ _ _ peer client id ctxs boot Hbf Hrf Hdbo Hbg Hfips σm σc g
     Hm Hc Hlp Hlc HEnv HProxy Hbinlog
   refine etcdNetExts_robust_stall ?_
   refine Net.robust_of_distBootIT (GF := putgetGF) (startAddrs peer client) (system peer client σm σc) g
     putgetThreads putgetSteps ?_
-    (fun hb => HS peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc Hm Hc
+    (fun hb => HS peer client id ctxs boot Hbf Hrf Hdbo Hbg Hfips σm σc Hm Hc
       Hlp Hlc HEnv HProxy Hbinlog hb) (startAddrs_nodup peer client) (startAddrs_ok peer client)
   refine etcdNetExts_initP g _ ?_
   intro m hm
@@ -203,7 +203,7 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
   imod (etcdstart.clusterAllocNC (GF := putgetGF) [id] [id] (List.Perm.refl _) id
       (List.mem_singleton_self id) ctxs boot Hbf (by omega) (by omega) .none (fun h => nomatch h) 0 false
       (fun h => nomatch h) 0 {}) $$ Htie
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, -, %Hlt, %Hγ, #Hf, Hsl, Hspr, -, Hetcd⟩
   try isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
   icases BigSepL.bigSepL_cons.1 $$ Hsl with ⟨Hsl, -⟩
   -- (#90 pg13) the member's registration right, carried in its slice (`memberSliceOf`)
@@ -266,7 +266,7 @@ proved (`member_boot`), the client's boot is proved (`client_boot`), the bridge 
 the client's `Put`/`Get` by the client's specs since stage B′). -/
 theorem putget_safe : putget_safe.spec := by
   refine putget_safe_of_boot ?_
-  intro _ _ _ _ _ _ _ peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc
+  intro _ _ _ _ _ _ _ peer client id ctxs boot Hbf Hrf Hdbo Hbg Hfips σm σc
     Hm Hc Hlp Hlc HEnv HProxy Hbinlog G hb
   iintro Hs
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
@@ -280,7 +280,7 @@ theorem putget_safe : putget_safe.spec := by
     match i, hm with
     | 0, hm =>
       simp only [system, List.getElem?_cons_zero, Option.some.injEq] at hm; subst hm
-      exact member_boot peer client Hlp Hlc id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm Hm HEnv
+      exact member_boot peer client Hlp Hlc id ctxs boot Hbf Hrf Hdbo Hbg Hfips σm Hm HEnv
         (Hbinlog σm (by simp)) HProxy c
     | 1, hm => simp only [system, List.getElem?_cons_succ, List.getElem?_cons_zero,
         Option.some.injEq] at hm; subst hm; exact client_boot Hfips client Hlc σc (Hbinlog σc (by simp)) c.view id

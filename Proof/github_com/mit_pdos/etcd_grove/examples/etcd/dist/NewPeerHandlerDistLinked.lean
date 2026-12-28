@@ -23,6 +23,9 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__HashKVHandler
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.hashKVHandler__ServeHTTP
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__StorageVersion
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__storageVersion
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__attach
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.hashKVHandler__hashByRev
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.newPeerHandler
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler__ServeHTTP
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.versionHandler
@@ -73,14 +76,17 @@ theorem NewPeerHandler_dist.wp_proof [HasExt reflectExt] : NewPeerHandler_dist.s
   have hMarHKV : encoding.json.MarshalHashKVResponsePtr.specBytes (GF := GF) (hG := hG) :=
     encoding.json.MarshalHashKVResponsePtr.wp_proofBytes _root_.Perennial.encoding.json.Marshal.wp
       etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr
+  have hAtt : EtcdServer.attach.spec (GF := GF) (hG := hG) := EtcdServer.attach.wp_proof
   have hHKV : EtcdServer.HashKVHandler.spec (GF := GF) (hG := hG) :=
     EtcdServer.HashKVHandler.wp_proof EtcdServer.wp_Logger
       (hashKVHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Header.Get.wp_proof
         http.Error_ok http.respWrite_ok http.bodyRead_ok http.ReadAll_ok http.ReqBodyClose_ok
-        membership.RaftCluster.wp_ID types.ID.wp_String EtcdServer.wp_Cluster EtcdServer.wp_KV
+        membership.RaftCluster.wp_ID types.ID.wp_String EtcdServer.wp_Cluster
+        (hashKVHandler.hashByRev.wp_proof hAtt EtcdServer.wp_KV mvcc.api.mvccApi_persistent_law_holds
+          mvcc.api.store.HashStorage.wp_linked_answer mvcc.api.watchableStore.HashStorage.wp_linked_answer)
+        EtcdGrove.errors.wp_Is
         encoding.json.wp_UnmarshalHashKVRequestPtr hMarHKV zap.Logger.wp_Warn zap.wp_Error
-        zap.wp_Int64 mvcc.api.mvccApi_shapes_law mvcc.api.store.HashStorage.wp_linked_answer
-        mvcc.api.watchableStore.HashStorage.wp_linked_answer)
+        zap.wp_Int64)
   have hMem : etcdhttp.peerMembersHandler.ServeHTTP.spec (GF := GF) (hG := hG) etcdhttp.rcClusterOk :=
     etcdhttp.peerMembersHandler.ServeHTTP.wp_proof hAllow http.RespHeader_ok http.Header.Set.wp_proof
       http.Error_ok membership.RaftCluster.wp_ID types.ID.wp_String membership.RaftCluster.wp_Members
@@ -88,9 +94,10 @@ theorem NewPeerHandler_dist.wp_proof [HasExt reflectExt] : NewPeerHandler_dist.s
       (_root_.Perennial.encoding.json.Encoder.Encode_resp.wp_proof _root_.Perennial.encoding.json.marshalAny.wp http.respWrite_ok)
       _root_.Perennial.encoding.json.marshalElems.wp membership.Member.wp_JSONModelMarshalPtr
   have hSV : EtcdServer.StorageVersion.spec (GF := GF) (hG := hG) :=
-    EtcdServer.StorageVersion.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock
-      backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name
-      schema.bucket.wp_IsSafeRangeBucket schema.wp_DetectSchemaVersion zap.wp_Error zap.Logger.wp_Warn
+    EtcdServer.StorageVersion.wp_proof hAtt
+      (EtcdServer.storageVersion.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock
+        backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name
+        schema.bucket.wp_IsSafeRangeBucket schema.wp_DetectSchemaVersion zap.wp_Error zap.Logger.wp_Warn)
   have hMarVer : encoding.json.MarshalVersionsPtr.spec (GF := GF) (hG := hG) :=
     encoding.json.MarshalVersionsPtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp
       version.Versions.wp_JSONModelMarshalPtr

@@ -167,8 +167,8 @@ def bootContractRC (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.se
                 (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                   ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
                 -- the image's claim key's number the claim of its log (`dbImage`'s; claim tie step 4, A3)
-                claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+                (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk D) ∧
                 -- (member-start lead 23a, step D) the boot members' URLs the directory's (the walk's `Hdir`): inside
                 -- the bootstrap batch `Members()` gives only the recovered members' records
                 (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))⌝ ∗
@@ -224,8 +224,8 @@ def bootContractRCQ (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.s
                 imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
                 (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                   ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-                claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+                (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk D) ∧
                 (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))⌝ ∗
               srvRLogLb ⟨γ, [], W64 0⟩ A ∗
               mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
@@ -277,7 +277,7 @@ def restartFactsLaw (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config
       K.Pr h σ S ∗
       backend.bPathQ γB.db (config.backendPathOf cfg.DataDir') srvRowShare J ∗ K.Tk γB i0 J i ∗
       (∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗
-        snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ) K.Rm) ∗
+        snapDirInvL (config.snapDirOf cfg.DataDir') γd (srvImageM γ) K.Rm) ∗
       K.RD ∗ K.Qs i0 h)
 
 /-- **`newRaftNode` at a restart, raft's state input abstract** (I-R, I-W, I-CU; restart walk piece 5, 2026-12-11):

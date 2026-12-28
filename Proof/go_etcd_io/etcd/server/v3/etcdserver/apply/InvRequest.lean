@@ -19,6 +19,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.IrrModel
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbIrrUf
 public import Proof.github_com.Masterminds.semver.v3.Parse
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Accepts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.StorageBound
 
 @[expose] public section
 
@@ -33,12 +34,6 @@ namespace EtcdGrove
 namespace apply
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3
-
-/-- `version.Version` at the fork pin (`api/version/version.go`): this server's version, the string
-`Recover` and `SetVersion` parse (`MustParse(version.Version)`; `api/v3/version`'s package fact). When
-etcd's version moves at a pin bump, this moves with it (B7, 2026-12-04,
-`notes/axiom-review/semver-parse.md`), and `clusterMMOk` below, which bounds the cluster's version by it, is reviewed again. -/
-def serverVersionStr : GoString := go!"3.8.0-alpha.0"
 
 /-- **`s` parses**: `semver.NewVersion(s)` returns a version (`semver.parseFields`, its model;
 `semver.MustParse` returns a version for it, and panics otherwise). The premise of a
@@ -178,6 +173,32 @@ def dispatchKind (rq : IRRModel) : ReqKind :=
   else if rq.authUserList then .authUserList
   else if rq.authRoleList then .authRoleList
   else .none
+
+/-- A choice between kinds other than `k` is not `k`. -/
+theorem ite_kind_ne {c : Prop} [Decidable c] {a b k : ReqKind} (ha : a ≠ k) (hb : b ≠ k) : (if c then a else b) ≠ k := by
+  by_cases hc : c
+  · rw [if_pos hc]; exact ha
+  · rw [if_neg hc]; exact hb
+
+/-- A request with no `F` is not dispatched to it. -/
+theorem dispatchKind_ne_ver {rq : IRRModel} (h : rq.clusterVersionSet = none) : dispatchKind rq ≠ .clusterVersionSet := by
+  unfold dispatchKind
+  simp only [h, Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+  repeat (refine ite_kind_ne (by decide) ?_)
+  decide
+
+theorem dispatchKind_ne_attr {rq : IRRModel} (h : rq.clusterMemberAttrSet = none) :
+    dispatchKind rq ≠ .clusterMemberAttrSet := by
+  unfold dispatchKind
+  simp only [h, Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+  repeat (refine ite_kind_ne (by decide) ?_)
+  decide
+
+theorem dispatchKind_ne_alarm {rq : IRRModel} (h : rq.alarm = none) : dispatchKind rq ≠ .alarm := by
+  unfold dispatchKind
+  simp only [h, Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+  repeat (refine ite_kind_ne (by decide) ?_)
+  decide
 
 /-- A request dispatched to `ClusterVersionSet` carries one. -/
 theorem clusterVersionSet_of_kind {rq : IRRModel} (h : dispatchKind rq = .clusterVersionSet) :

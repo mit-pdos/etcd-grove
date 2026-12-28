@@ -74,7 +74,22 @@ theorem auth.authStore.CheckPassword.wp_proof
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (h_lockedReadTx st R M i) $$ [$Hinv $Hbr $HR $Hlb $Hev] as %tx ⟨Hbr, Htx⟩
+  wp_apply (h_lockedReadTx st R M i) $$ [$Hinv $Hbr $HR $Hlb $Hev] as %tx %etx ⟨Hbr, Htx⟩
+  icases Htx with (⟨%Herr0, Htx⟩ | ⟨-, #Hstop, HR⟩)
+  rotate_left
+  · -- (#102 item 6) the store is closed: `ErrStopped`
+    ihave #Hstop' := Hstop
+    iunfold auth.authStopped at Hstop'
+    icases Hstop' with ⟨⟨%eS, -, %HeS⟩, -⟩
+    subst HeS
+    (try wp_auto)
+    ihave #HnE := auth.notEnabled_of_stopped M (GoInterface.ok eS) $$ Hpkg Hstop
+    ihave #HL := auth.loginOkIf_of_stopped M i username password (GoInterface.ok eS) $$ Hpkg Hstop
+    iapply HΦ
+    iframe Hen Hbr HR HnE HL
+    iunfold passwordChecked
+    iright; iright; iexact Hstop
+  subst Herr0
   iunfold auth.authReadTxLockedFrom at Htx
   icases Htx with ⟨%ti, %Hti, Htx⟩
   subst Hti
@@ -199,6 +214,7 @@ theorem auth.authStore.CheckPassword.wp_proof
       iframe Hen Hbr HR HnE HL
       iunfold passwordChecked
       iright
+      ileft
       isplitr
       · ipureintro; rfl
       iframe Hev
@@ -309,6 +325,7 @@ theorem auth.authStore.CheckPassword.wp_proof
       iframe Hen Hbr HR HnE HL
       iunfold passwordChecked
       iright
+      ileft
       isplitr
       · ipureintro; rfl
       iframe Hev

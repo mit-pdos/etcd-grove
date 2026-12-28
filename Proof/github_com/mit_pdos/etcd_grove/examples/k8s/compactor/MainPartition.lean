@@ -68,11 +68,16 @@ theorem MainPartition.wp_proof
     (wp_writer : writer.spec (GF := GF) (hG := hG))
     (wp_apiserver : apiserver.spec (GF := GF) (hG := hG)) :
     MainPartition.spec (GF := GF) (hG := hG) := by
-  intro k N ids ps ctxs boot sched steps hk1 hk Hlen Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux Hms hAs
+  intro k N boot sched steps hk1 hk Hcb hfips Htb HLv Hrb48 HrbN HwbN Hrf Hdbo Hmux Hms hAs
   haveI : ThreadBoundLe GF (2 ^ 28) := ⟨Htb⟩
   haveI : ReceiptBoundLe GF (2 ^ 48) := ⟨Hrb48⟩
   haveI : ReceiptBoundLe GF (N + 1) := ⟨HrbN⟩
-  wp_start as ⟨Hstart, Hbrs, #Hsched, Htok, #Hprem, Hreg⟩
+  wp_start as ⟨Hstart, Hbrs, #Hsched, Htok, Hreg⟩
+  icases etcdstart.memberStartRes_overs _ (fun h => by have h' := congrArg List.length h; simp [k8s_etcd3N.startOf, k8s_compactorN.members, etcdstart.membersOf_length] at h'; omega) $$ Hstart with ⟨#Hover, Hstart⟩
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the start is over, by the start bundle
+  ihave #Pgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Pgrpc Hover with #Htracing
   -- `k == 0` is false
   have hk0 : decide ((W64 (k : Int)) = W64 0) = false := by
     rw [decide_eq_false_iff_not]; intro h
@@ -107,7 +112,7 @@ theorem MainPartition.wp_proof
   wp_apply wp_NewNop as %lg #Hlgz
   (try wp_auto)
   -- `startCluster(k, lg)`, in compaction mode
-  wp_apply (wp_startCluster k N ids ps ctxs boot lg hk1 hk Hlen Hbf HLv HwbN Hbuq Hrf Hdbo Hmux Hms)
+  wp_apply (wp_startCluster k N boot lg hk1 hk Hcb hfips HLv HwbN Hrf Hdbo Hmux Hms)
     $$ [Hstart Hbrs Htok] as %srvs %brs %baddrs %ok Hup
   · iframe; iframe #
   icases Hup with (%Hok | ⟨%Hok, Htok, Hup⟩)
@@ -147,7 +152,7 @@ theorem MainPartition.wp_proof
   have hs0 : kvSame sv0.γr.kv γk := Hsv sv0 hsv0m
   have hsame : ∀ x ∈ ms, kvSame x.γr.kv sv0.γr.kv :=
     fun x hx => kvSame_trans (Hsv x hx) (kvSame_symm hs0)
-  have hkr : sv0.γr.kv.cret = 0 := by rw [hs0.2.2.2.2.2]; exact hkr₀
+  have hkr : sv0.γr.kv.cret = 0 := by rw [hs0.2.2.2.2.2.1]; exact hkr₀
   have hrb : receiptBound GF ≤ 2 ^ 62 := by omega
   have htb : threadBound GF ≤ 2 ^ 30 := by omega
   ihave ⟨-, #Hrd0⟩ := k8s_etcd3N.regs_lookup ms ws 0 sv0 w0 hsv0 hw0 $$ Hwregs
@@ -157,8 +162,8 @@ theorem MainPartition.wp_proof
   -- the example's invariant, at the cluster's start store (no key)
   have hboot0 : kvModelSt γk (bootEntries (LogEntry.toEntries boot 0)) = kvStateOf [[], []] := by
     rw [kvModelSt_boot _ (fun _ _ => True) _ (LogEntry.toEntries boot 0)
-      (srvBootLogOk_of_BootLog _ _ _ Hbf.boot),
-      etcdstart.kvModel_boot _ _ _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hlog₁]
+      (srvBootLogOk_of_BootLog _ _ _ Hcb.1.boot),
+      etcdstart.kvModel_boot _ _ _ (srvBootLogOk_of_BootLog _ _ _ Hcb.1.boot), hlog₁]
   rw [hboot0] at *
   ihave Hetcd : etcdKV (GF := GF) sv0.γr.kv (kvStateOf [[], []]) $$ [Hetcd]
   · rw [← etcdKV_congr γk sv0.γr.kv hs0.1.symm]; iexact Hetcd

@@ -457,7 +457,7 @@ attribute [local instance] examples.vsrnet.jsonCodec encoding.json.decRepModel i
 /-- `events.Decoder.Decode_frame.spec` at the model's decoder (`decRepModel`) and the driver's codec
 (`vsrnet.jsonCodec`): see the file header. -/
 theorem events.Decoder.Decode_frame.wp_proof
-    (wp_getCodec : encoding.json.getCodec.spec (GF := GF) (hG := hG))
+    (wp_decoderCodec : encoding.json.decoderCodec.spec (GF := GF) (hG := hG))
     (wp_skipSpace : encoding.json.skipSpace.spec (GF := GF) (hG := hG))
     (wp_endsInNumber : encoding.json.endsInNumber.spec (GF := GF) (hG := hG))
     (wp_fetch : encoding.json.Decoder.fetch_conn.spec (GF := GF) (hG := hG)) :
@@ -521,7 +521,7 @@ theorem events.Decoder.Decode_frame.wp_proof
   rw [Hde]
   wp_auto
   iunfold encoding.json.codecSet at Hset
-  wp_apply wp_getCodec $$ Hset
+  wp_apply wp_decoderCodec $$ Hset
   iintro %cd #Hfns
   wp_auto
   have hst : events.rstreamAt ms pend (bs.drop (sint.nat d.prevEnd')) R := HU ▸ Hst

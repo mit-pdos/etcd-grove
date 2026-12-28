@@ -2090,9 +2090,9 @@ theorem snapDirRaw_alloc (L' : GooseLocalGS GF) (R : Roots) (sd : GoString) (γd
   ihave HF := (BigSepM.bigSepM_mono_of_forall (Ψ := fun i (_ : Unit) =>
     fileFreeDur (hG := ⟨G, L'⟩) (snap.snapDBPath sd i)) (fun {i _} => by rw [hfreeN])) $$ HF
   imod token_alloc (GF := GF) with ⟨%γk', Htok'⟩
-  imod ghostVar_alloc (GF := GF) ((J, h) : Ino × NamesH) with ⟨%γh', Hh'⟩
+  imod ghostVar_alloc (GF := GF) (some (J, h) : SnapPinSt) with ⟨%γh', Hh'⟩
   icases (ghostVar_split_half γh' 1 _).1 $$ Hh' with ⟨Hh1, Hh2⟩
-  imod (inv_alloc snapDirN Em (snapDirInvK (hG := ⟨G, L'⟩) sd γd γk' γl' γh' img Rm)) $$ [Hown Hh1 Ha HM HF]
+  imod (inv_alloc (snapDirNh γh') Em (snapDirInvK (hG := ⟨G, L'⟩) sd γd γk' γl' γh' img Rm)) $$ [Hown Hh1 Ha HM HF]
     with #Hinv'
   · inext
     iunfold snapDirInvK

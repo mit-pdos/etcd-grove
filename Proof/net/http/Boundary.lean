@@ -36,6 +36,10 @@ The model (the note's points 1-6):
   `httpProtoFree a` program start gave, D39a) gave `httpProtoAt a P` (opaque) and the right to serve
   `httpProtoOwn a P`, and `http.register` turned that and the listener with its claim `addrClaim a`
   into the opaque `httpListenerAt l a P`: a registry no member of a distributed run could get.
+* **A new spec that sends a request** (2026-12-25) takes `httpProtoAt` of the address it sends to, and must not follow a redirect
+  (`redirLastOk`, or `RoundTrip` called directly) unless it has `httpProtoAt` of every target it follows. A followed `Location` can name
+  a gRPC address, and `GET /…` there makes the axiom `grpcCliPI_first` false (`Proof/google_golang_org/grpc/InvGrpcDialOk.lean`); it can also
+  carry a query (`reqAt`). Add the sender to the list in `notes/axiom-review/http-reqat-no-query.md`.
 * (2026-10-23, D38b, the user's choice) **A request is handled at most once**: `RoundTrip` takes a
   fresh exclusive ghost ticket (`reqTicket γk`) and the handler of the request receives it; the
   protocols are indexed by the ticket's name. Go's client never replays a `POST` without an
@@ -48,8 +52,8 @@ The model (the note's points 1-6):
   server answers some requests itself (`srvStatuses`: `400`, `417`, `431`, `501`, `505`), and every
   registered protocol admits those answers (`Proto.srvOk`).
 * (renewhttp-fix, 2026-12-03) **Every registered protocol admits etcd's names-only clients' requests**
-  (`Proto.namesOnlyOk`): `leasehttp.RenewHTTP` and the other names-only peer clients may send to any peer URL
-  (`http://` and a host, then the endpoint's fixed path: never a query, `reqAt`), with no protocol fact of its host, so a server's handler is promised `req` of their requests only if
+  (`Proto.namesOnlyOk`): `leasehttp.RenewHTTP` and the other names-only peer clients (rafthttp's prober among them) send to a peer URL
+  (`http://` and a host, then the endpoint's fixed path: never a query, `reqAt`), with a protocol fact of the host (`httpProtoAt host P`) but none about which requests `P` admits, so a server's handler is promised `req` of their requests only if
   every protocol admits them (`namesOnlyReq`; `notes/axiom-review/renewhttp-anyurl.md`). (lease 7(b), 2026-12-09)
   A `POST` to `/leases/internal` only with a time-to-live request in its body (`leaseTTLReqOk`, `LeaseIntBody.lean`).
 * (2026-10-24, D42, rafthttp stage 7b) **A request's body is fixed or streamed.** A fixed body's
@@ -74,6 +78,7 @@ structs): the predicates speak of their fields' addresses.
 module
 
 public import Proof.net.InvNet
+public import Proof.net.ListenerServe
 public import Proof.context.BgCancel
 public import GeneratedProof.net.http
 public import Proof.net.http.Base
@@ -81,6 +86,7 @@ public import Proof.errors.NewVar
 public import Proof.bytes.Reader
 public import Proof.errors.ErrStr
 public import Perennial.Proof.io.Reader
+public import Proof.io.DrainReader
 public import GeneratedProof.net.url
 public import Proof.net.url.PkgInit
 public import Perennial.Code.io
@@ -92,6 +98,7 @@ public import Perennial.Ghost.DGhostVar
 public import Proof.unicode.utf8.Valid
 public import Perennial.Proof.errors.Base
 public import GooseLang.Ext.Fs.World
+public import Proof.net.http.ProxyEnv
 public import Proof.net.http.LeaseIntBody
 
 @[expose] public section
@@ -342,22 +349,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- The variables net/http's `ProxyFromEnvironment` reads a proxy from (`golang.org/x/net/http/httpproxy`'s
-`FromEnvironment`: `HTTP_PROXY` or `http_proxy` for `http` URLs, `HTTPS_PROXY` or `https_proxy` for `https` ones;
-`NO_PROXY` and `REQUEST_METHOD` only turn a proxy off). (#84 S3, 2026-12-04: a copy of `etcd_dist.proxyEnvKeys`,
-`S5Interim.lean`, which the distributed line's next step retires.) -/
-def proxyEnvKeys : List GoString :=
-  [go!"HTTP_PROXY", go!"http_proxy", go!"HTTPS_PROXY", go!"https_proxy"]
-
-/-- **This process uses no HTTP proxy** (persistent): each proxy variable is unset or empty in the process's
-environment (the Linux extension's, `Fs.fsEnv k = ""`, under every registration of it: `Fs.EnvAll`; #80). (#84 S3,
-2026-12-04: as `etcd_dist.noProxyEnv`, `S5Interim.lean`.) -/
-def noProxyEnv : IProp GF :=
-  iprop(⌜Fs.EnvAll (L := hG.goose_localGS) (fun e => ∀ k ∈ proxyEnvKeys, e k = go!"")⌝)
-
-instance noProxyEnv_persistent : Persistent (noProxyEnv (hG := hG)) := by
-  unfold noProxyEnv; infer_instance
-
 /-- **`a` is dialed directly** (persistent, process-local; #84 S3, 2026-12-04): a numeric loopback literal
 (`netAddrLit`), which Go never proxies, or no proxy variable set in this process (`noProxyEnv`). `HTTP_PROXY` is read
 from the process's environment, so it cannot be in the global `httpProtoAtG`: until then implicit, every
@@ -406,6 +397,12 @@ theorem httpListenerAt_of_listener (l : GoInterface) (a : GoString) (P : Proto G
   imodintro
   iunfold httpListenerAt
   iframe Hl Hp
+
+/-- **The right to serve the listener `l` at `a`, whose HTTP protocol is `P`** (exclusive; what `Serve` takes since #102
+item 6, 2026-12-24): `httpListenerAt` with the listener's state shared (`netListenerServe`), so that another thread may
+close it, and only close it. -/
+def httpListenerServe (l : GoInterface) (a : GoString) (P : Proto GF) : IProp GF :=
+  iprop(netListenerServe (hG := hG) l a ∗ httpProtoAtG (Gg := hG.goose_globalGS) a P)
 
 /-- The concurrency bound (D21 M2's `netProcSlots`, the user's (A)): at most `2 ^ 29` handlers at
 once. -/
@@ -1047,12 +1044,45 @@ theorem cliBodyTy_ok {rd : GoInterface} {ri : GoInterfaceOk} (h : cliBodyTy rd) 
 opaque respReaderOpq [HeapGS HasLC.hasLC GF] [go.Semantics] (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64)
   (r : List w8) : IProp GF
 
+/-- `respReadAny`'s fact, raw (opaque). -/
+opaque respReadAnyRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (rd : GoInterface) : IProp GF
+
+/-- Only the client response types without WriteTo are read by the discard pool.
+Each implementation is supplied explicitly so the axiom mentions no unpinned method. -/
+def respDrainImpl (b e g c : val) (rd : GoInterface) : IProp GF :=
+  iprop(□ ∀ ri : GoInterfaceOk, ⌜rd = GoInterface.ok ri⌝ -∗
+    ⌜ri.ty = _root_.Perennial.net.http.noBody.ty →
+        ri.v = #_root_.Perennial.net.http.noBody.mk⌝ ∗
+    (⌜ri.ty = go.GoType.PointerType _root_.Perennial.net.http.body.ty⌝ -∗
+      _root_.Perennial.io.drainRead (App (Val b) (Val ri.v))) ∗
+    (⌜ri.ty = go.GoType.PointerType _root_.Perennial.net.http.bodyEOFSignal.ty⌝ -∗
+      _root_.Perennial.io.drainRead (App (Val e) (Val ri.v))) ∗
+    (⌜ri.ty = go.GoType.PointerType _root_.Perennial.net.http.gzipReader.ty⌝ -∗
+      _root_.Perennial.io.drainRead (App (Val g) (Val ri.v))) ∗
+    (⌜ri.ty = go.GoType.PointerType _root_.Perennial.net.http.cancelTimerBody.ty⌝ -∗
+      _root_.Perennial.io.drainRead (App (Val c) (Val ri.v))))
+
+/-- An exclusive reader can irreversibly give up its prefix guarantee. The
+shared view is behind a consuming update because a persistent conjunct
+could otherwise be framed out while retaining the exclusive reader.
+The response producers supply the choice, which the tracked read operations
+return at the new offset. -/
+def respReaderChoice
+    (exclusive : HttpNet GF → GoInterface → HReq → GName → w64 → List w8 → IProp GF)
+    (anyRead : GoInterface → IProp GF) (b e g c : val)
+    (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64) (r : List w8) : IProp GF :=
+  iprop(exclusive H rd R γk st r ∧
+    (|==> ((□ anyRead rd) ∗ respDrainImpl b e g c rd)))
+
 /-- **A response's body reader** for the request `R` to `a`, of status `st`, having read `r`
 (exclusive): its reads stay a prefix of what the handler wrote. (etcd-grove#94 batch B r3, 2026-12-16) Of a client
 response's body type (`cliBodyTy`): until then opaque, now the opaque fact and the type. -/
 def respReader (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64)
     (r : List w8) : IProp GF :=
-  iprop(respReaderOpq H rd R γk st r ∗ ⌜cliBodyTy rd⌝)
+  iprop(respReaderChoice respReaderOpq respReadAnyRaw
+    _root_.Perennial.net.http.body.Read.impl _root_.Perennial.net.http.bodyEOFSignal.Read.impl
+    _root_.Perennial.net.http.gzipReader.Read.impl _root_.Perennial.net.http.cancelTimerBody.Read.impl
+    H rd R γk st r ∗ ⌜cliBodyTy rd⌝)
 
 theorem respReader_ty (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64) (r : List w8) :
     respReader H rd R γk st r ⊢ ⌜cliBodyTy rd⌝ := by
@@ -1456,8 +1486,44 @@ def Serve_specOf (serve : val) (H : HttpNet GF) : Prop :=
         (App (App (Val serve) (Val #l)) (Val #h))
       {{ (err : GoInterface), RET #err; True }}
 
+/-- **`Serve_specOf` of a listener that another thread may close** (`httpListenerServe`): the axiom's statement
+(`Serve_sharedOk`; #102 item 6, 2026-12-24). More than `Serve_specOf`, it claims that `Serve` neither panics nor gets stuck,
+and calls the handler only as there, when another thread closes `l`
+(a) before the call, or (b) during it, and claims it of no other use of `l`: no other thread accepts from `l`,
+which relies on the seal of `netListenerServe` (`Proof/net/ListenerServe.lean`; `import all` of it bypasses the seal), and
+`l` is served once.
+
+True of go1.27.3: `Accept` on a closed listener fails with `net.ErrClosed`, which is not temporary (`net/net.go:552-565`,
+`internal/poll/fd.go:27`), so `Serve` returns it (`net/http/server.go:3574-3592`); its deferred `Close` of `l`, by
+`onceCloseListener` (`server.go:3550-3551, 4171-4182`), then gets an error, which `Serve` ignores; handlers it started
+keep running. Tested with `-race`: a close before `Serve`, while it serves, with a handler in flight, twice, and 300 races
+of two closers with `Serve` and its clients (`examples/axiomcx/httpserveclose`). The right to serve is exclusive because more than
+2^20 - 1 goroutines waiting in `Accept` of one listener panic (`internal/poll/fd_mutex.go:156-159`). -/
+def Serve_sharedSpecOf (serve : val) (H : HttpNet GF) : Prop :=
+  ∀ (l h : GoInterface) (a : GoString) (Rs : IProp GF),
+    ⊢ {{ httpListenerServe (GF := GF) l a (H.proto a) ∗ handlerOk H a iprop(Rs ∗ threadTok) h ∗
+          [∗list] _x ∈ List.replicate httpProcSlots (), Rs }}
+        (App (App (Val serve) (Val #l)) (Val #h))
+      {{ (err : GoInterface), RET #err; True }}
+
+/-- The statement for a listener of the server's own follows: its state goes into the invariant. -/
+theorem Serve_specOf_of_shared (serve : val) (H : HttpNet GF) (h : Serve_sharedSpecOf serve H) :
+    Serve_specOf serve H := by
+  unfold Serve_sharedSpecOf at h
+  unfold Serve_specOf
+  intro l hd a Rs
+  wp_start_folded as ⟨Hl, Hh, Hs⟩
+  iunfold httpListenerAt at Hl
+  icases Hl with ⟨Hl, #Hp⟩
+  imod netListenerOpen_share ⊤ l a $$ Hl with ⟨Hl, -⟩
+  wp_apply (h l hd a Rs) $$ [Hl Hh Hs] as %err -
+  · iframe Hh Hs
+    iunfold httpListenerServe
+    iframe Hl Hp
+  iapply HΦ; itrivial
+
 /-- `Serve_specOf` of `http.Serve`'s table entry. (etcd-grove#94 N2, 2026-12-15) The triple is stated once,
-in `Serve_specOf`, of any body, so that the axiom on the `opaque` body (`Serve_implOk`, `Axioms.lean`)
+in `Serve_specOf`, of any body, so that the axiom on the `opaque` body (`ServerServe_implOk`, `Axioms.lean`)
 states the same triple of `Serve.impl` without a second copy of the reader-slot stock. -/
 def Serve_spec (H : HttpNet GF) : Prop := Serve_specOf (@! _root_.Perennial.net.http.Serve) H
 
@@ -1733,10 +1799,13 @@ the one caller needing it: `leasehttp.RenewHTTP`); the narrowest form, E's choic
 (`examples/premisefix/httphost`'s `keeps`, every grammar host, `GET` and `POST`; `TestLiteralPathBytes` for printable
 bytes, `TestLiteralPathControlFails` for the control bytes and 127, which make it fail). (#99 gate, 2026-12-19,
 #99 7874298880) Also the literal `"http://" ++ host ++ "/members/hashkv"`, as `corrupt.go`'s `HashByRev` builds it
-(`url + PeerHashKVPath`), the only other caller; the same evidence (`/members/hashkv` is in `httphost`'s `paths`). -/
+(`url + PeerHashKVPath`), the only other caller; the same evidence (`/members/hashkv` is in `httphost`'s `paths`).
+(2026-12-28) Also the literal `"http://" ++ host ++ "/leases/internal"`, as `EtcdServer.leaseTimeToLive` builds it
+(`url + leasehttp.LeaseInternalPrefix`, the caller of `leasehttp.TimeToLiveHTTP`); the same evidence
+(`/leases/internal` is in `httphost`'s `paths`, whose literal is checked for `GET` and `POST`). -/
 def NewRequest_spec : Prop :=
   ∀ (meth u : GoString) (body : GoInterface) (K : Body) (host path : GoString),
-    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/members/hashkv"))) →
+    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/leases/internal" ∨ path = go!"/members/hashkv"))) →
     urlHostOk host → path.head? = some (W8 47) →
     (meth = go!"POST" ∨ meth = go!"GET") →
     ⊢ {{ bodyHas (GF := GF) body K }}
@@ -1806,10 +1875,11 @@ reader's failed state at what its last `Read` left (#85 hashkv3, 2026-12-04, coo
 7426055636: until then the state was consumed, so a handler could not close the body it read,
 `hashKVHandler`'s `defer r.Body.Close()`; `notes/axiom-review/http-readall-src.md`; 2026-12-05,
 coordinator-E #85 7426660907: on an error the failed state `Fail`, not `Src`,
-`notes/axiom-review/http-bodyread-failed.md`). -/
+`notes/axiom-review/http-bodyread-failed.md`). (2026-12-23, #91) `io` is initialized: the body compares the error with
+`io.EOF`. Not asked: a bound on `B`, which no caller has (`notes/axiom-review/translated-bodies.md`, F8). -/
 def ReadAll_spec : Prop :=
   ∀ (rd : GoInterface) (Src Fail : List w8 → IProp GF) (B : List w8) (e : GoInterface),
-    ⊢ {{ prefixReaderOk rd Src Fail B e ∗ Src [] ∗ ioEOF e }}
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ prefixReaderOk rd Src Fail B e ∗ Src [] ∗ ioEOF e }}
         (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
           (⌜err ≠ GoInterface.nil⌝ ∗ ∃ ys, Fail ys) ∨ (⌜err = GoInterface.nil⌝ ∗ sl ↦* B ∗ Src B) }}
@@ -1894,9 +1964,6 @@ def ReadAll_resp_spec (H : HttpNet GF) : Prop :=
           ∃ bs : List w8, sl ↦* bs ∗ respReader H rd R γk st bs ∗ errStrOk err ∗
             □ ∃ w, ⌜bs <+: w⌝ ∗ (H.proto R.host).resp R γk st w }}
 
-/-- `respReadAny`'s fact, raw (opaque). -/
-opaque respReadAnyRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (rd : GoInterface) : IProp GF
-
 /-- **A response body read without a guarantee** (persistent; 2026-10-24, rafthttp stage 7d): its
 reads, from any goroutine, return any bytes. Two goroutines reading one body (the snapshot sender's
 `io.ReadAll` and its timer's `GracefulClose`, which drains the body after a timeout) may each take
@@ -1908,17 +1975,30 @@ def respReadAny (rd : GoInterface) : IProp GF := iprop(□ respReadAnyRaw rd)
 instance respReadAny_persistent (rd : GoInterface) : Persistent (respReadAny (GF := GF) rd) := by
   unfold respReadAny; infer_instance
 
+/-- On all client bodies except noBody, io.Copy drains through the
+discard pool. noBody implements WriteTo and returns without reading. -/
+def respDrain (rd : GoInterface) : IProp GF :=
+  iprop(□ ∀ ri : GoInterfaceOk,
+    ⌜rd = GoInterface.ok ri⌝ -∗
+    ⌜ri.ty = _root_.Perennial.net.http.noBody.ty →
+        ri.v = #_root_.Perennial.net.http.noBody.mk⌝ ∗
+    (⌜ri.ty ≠ _root_.Perennial.net.http.noBody.ty⌝ -∗ _root_.Perennial.io.drainReader ri))
+
+instance respDrain_persistent (rd : GoInterface) :
+    Persistent (respDrain (GF := GF) rd) := by
+  unfold respDrain; infer_instance
+
 /-- **A response body's reader gives up its guarantee** (stage 7d): its reads from then on are
-`respReadAny`'s. -/
+untracked, and can also be drained through io.Discard. -/
 def respReadAny_of_spec (H : HttpNet GF) : Prop :=
   ∀ (rd : GoInterface) (R : HReq) (γk : GName) (st : w64) (r : List w8),
-    respReader H rd R γk st r ⊢ respReadAny rd
+    respReader H rd R γk st r ⊢ |==> (respReadAny rd ∗ respDrain rd)
 
 /-- `io.ReadAll(rd)` of a response body read without a guarantee (stage 7d): some bytes and an
-error whose `Error()` returns. -/
+error whose `Error()` returns. (2026-12-23, #91) `io` is initialized, as in `ReadAll_spec`. -/
 def ReadAll_any_spec : Prop :=
   ∀ (rd : GoInterface),
-    ⊢ {{ respReadAny (GF := GF) rd }}
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ respReadAny (GF := GF) rd }}
         (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
           ∃ bs : List w8, sl ↦* bs ∗ errStrOk err ∗ netErr err }}

@@ -26,13 +26,14 @@ variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
 /-- `NewSTMSerializable(ctx, c, apply)`: `NewSTM(c, apply, WithAbortContext(ctx), WithIsolation(Serializable))`. -/
 abbrev NewSTMSerializable.spec : Prop :=
-  ∀ (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (c : Loc) (pfx : GoString)
-    (apply : GoFunc) (Q : STMSt → Prop) (lo : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ isEtcdSTMClient c pfx ∗ applySpec pfx 0 apply Q ∗
-      etcdReached lo }}
+  ∀ (V : EtcdView GF) (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (c : Loc) (pfx : GoString)
+    (apply : GoFunc) (Q : STMSt → Prop) (lo : w64)
+    (Pre : IProp GF) (Post : STMSt → w64 → List EtcdKv → List EtcdKv → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ isEtcdSTMClient V c pfx ∗ applySpec V pfx 0 apply Q ∗
+      etcdReached lo ∗ Pre ∗ stmUpdate V pfx isoS lo Q Pre Post }}
     (App (App (App (Val (@! go_etcd_io.etcd.client.v3.concurrency.NewSTMSerializable)) (Val #(GoInterface.ok ctx)))
       (Val #c)) (Val #apply))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); stmResult pfx isoS lo Q resp err }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); stmResult pfx isoS lo Q Pre Post resp err }}
 
 end spec
 

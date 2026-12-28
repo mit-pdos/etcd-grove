@@ -87,6 +87,15 @@ theorem RequestOp.GetRequestPut.wp_proofFrozen :
     · try wp_auto
       iapply HΦ; ipureintro; rfl
 
+theorem RequestOp.GetRequestPut.wp_proofField :
+    RequestOp.GetRequestPut.specField (GF := GF) (hG := hG) := by
+  intro p w rr
+  wp_start as ⟨%Hnn, #Hr, #Hrr⟩
+  wp_auto
+  wp_if_destruct
+  · exact absurd rfl Hnn
+  · wp_end
+
 end proof
 
 end EtcdGrove

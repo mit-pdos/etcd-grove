@@ -51,7 +51,7 @@ abbrev storage.storage.Save.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
           WalFs.walLenLb w dir γ.inc (d.H.length + 1) ∗
           (⌜walMustSync (d.H.map WalOpG.toM) hs es⌝ -∗ WalFs.walSyncedLb dir γ.inc (d.H.length + 1))) ∨
       (⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ ∃ d : WalDur, Q d) ∨
-      (⌜err ≠ GoInterface.nil ∧ maxSaveBatch < saveBatchBytes Mr es⌝ ∗ walOpenWS Sio P Mr w dir γ q)) }}
+      (⌜err ≠ GoInterface.nil ∧ maxSaveBatch < saveBatchBytes Mr es⌝ ∗ errReadable err ∗ walOpenWS Sio P Mr w dir γ q)) }}
 
 end spec
 

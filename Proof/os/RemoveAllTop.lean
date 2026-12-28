@@ -60,17 +60,24 @@ theorem os.osPathS_facts (R : Roots) (d : GoString) (dq : DFrac) (j : Ino) (b : 
   · exact hcs c hc
   · exact hb
 
-/-- A non-nil error pointer of `RemoveAll`'s model, as an `error`, is one `fmt` formats. -/
-theorem os.peOk_fmt (pe : Loc) (hpn : pe ≠ null) :
-    os.peOk (GF := GF) pe ⊢ |==> fmtErrorOkOrNil
+/-- A non-nil error pointer of `RemoveAll`'s model, as an `error`, is an error of the OS. -/
+theorem os.peOk_osErr (E : GoInterface → IProp GF) [hE : OsErr E] (pe : Loc) (hpn : pe ≠ null) :
+    os.peOk (GF := GF) pe ⊢ |==> errOrNil E
       (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe) := by
   unfold os.peOk
   iintro (%hn | ⟨%op, %path, %err, #Hop, Hpath, #Herr, #Hok⟩)
   · exact absurd hn hpn
   ipersist Hpath
   imodintro
-  iapply (EtcdGrove.fmtErrorOkOrNil_of _)
-  iapply (os.pathError_fmtErrorOk pe op path err) $$ Hop Hpath Herr Hok
+  iapply (errOrNil_of E _)
+  iapply (hE.pathErr pe op path err) $$ Hop Hpath Herr
+  iapply (osErrAll_elim E err) $$ Hok
+
+/-- A non-nil error pointer of `RemoveAll`'s model, as an `error`, is one `fmt` formats. -/
+theorem os.peOk_fmt (pe : Loc) (hpn : pe ≠ null) :
+    os.peOk (GF := GF) pe ⊢ |==> fmtErrorOkOrNil
+      (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe) :=
+  os.peOk_osErr fmtErrorOk pe hpn
 
 /-- The call permission's two halves. -/
 theorem os.osCallPerm_halves (r : GoString) (q : Qp) :

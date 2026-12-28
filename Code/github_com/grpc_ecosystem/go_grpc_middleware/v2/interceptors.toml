@@ -1,0 +1,5 @@
+# (real start-up, 2026-12-24) names only but for its variables, whose initializers etcdmain's import closure runs
+# (notes/real-startup-plan.md)
+translate = ["!*", "_", "AllCodes"]
+imports = ["!*", "context", "fmt", "time", "google.golang.org/grpc", "google.golang.org/grpc/codes"]
+translate_types = true

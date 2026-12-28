@@ -15,6 +15,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchStep
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatchStream
 public import Proof.go_etcd_io.etcd.client.v3.WatchClientModel
 public import Proof.go_etcd_io.etcd.client.v3.WatchBridges
+public import Proof.go_etcd_io.etcd.client.v3.CursorWatcher
 
 @[expose] public section
 
@@ -707,26 +708,6 @@ theorem eventsPkAt_nil (sl : GoSlice) : eventsAt (GF := GF) sl [] ⊢ eventsPkAt
   · ipureintro; exact Hl
   iintro !> %i %p %e %_ %he
   simp at he
-
-theorem keyRangeUnder_key_ne {pfx key re : GoString} (h : KeyRangeUnder pfx key re)
-    (hp : pfx ≠ []) : key ≠ [] := by
-  intro hk
-  subst hk
-  apply hp
-  have hin : inRange [] re [] = true := by
-    unfold inRange
-    by_cases h0 : re = []
-    · simp [h0]
-    · by_cases h1 : re = [W8 0]
-      · simp only [h0, h1, ↓reduceIte]
-        simp [go.GoStringLt]
-      · simp only [h0, h1, ↓reduceIte]
-        obtain ⟨b, bs, rfl⟩ : ∃ b bs, re = b :: bs := by
-          cases re with
-          | nil => exact absurd rfl h0
-          | cons b bs => exact ⟨b, bs, rfl⟩
-        simp [go.GoStringLt, List.Lex.nil]
-  exact List.prefix_nil.1 (h [] hin)
 
 /-- The events received so far of the watch id `X` (strict M1: by id). -/
 abbrev evsOf (Dm : List v3rpc.WatchRespM) (X : w64) : List mvcc.EvM :=

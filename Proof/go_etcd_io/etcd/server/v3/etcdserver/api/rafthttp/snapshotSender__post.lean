@@ -88,6 +88,8 @@ theorem rafthttp.snapshotSender.post.wp_proof
   wp_apply hBackground
   ihave #Hctxp : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
+  ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
+  · iPkgInit
   wp_apply hWithCancel as %ctx' %γc %cancel ⟨#Hcancel, #Hctx, #Hbgc⟩
   (try wp_auto)
   wp_apply hWithContext req _ (.stream Pre Φs) ctx' $$ [$Hreq $Hstr] as %req' ⟨Hreq, Hstr, #Hrctx⟩
@@ -142,13 +144,13 @@ theorem rafthttp.snapshotSender.post.wp_proof
       (try wp_auto)
       itrivial
     subst Hnil
-    ihave #Hany := hAny (raftHttpNet Rh) rd R γk rst [] $$ Hrr
+    imod hAny (raftHttpNet Rh) rd R γk rst [] $$ Hrr with ⟨#Hany, #Hdrain⟩
     wp_auto
     ipersist resp
     -- the timer: `GracefulClose(resp)`, the body read without a guarantee
     wp_apply hAfterFunc $$ [] as %tm -
     · wp_auto
-      wp_apply hGraceful resp rst rd _ $$ [$Hra $Hany]
+      wp_apply hGraceful resp rst rd _ $$ [$Hra $Hrc $Hdrain]
       (try wp_auto)
       (try (ipureintro; rfl))
       (try itrivial)

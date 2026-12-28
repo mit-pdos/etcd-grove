@@ -83,7 +83,7 @@ theorem errUeAns_end (IoE : GoInterface → Prop) (eof ueof err : GoInterface) (
   iintro ⟨#Henv, #Hue⟩
   ihave %hp := decEnv_ueof_ptr IoE eof ueof $$ Henv
   iunfold decUe at Hue
-  icases Hue with (%h | #Ht | #Hn)
+  icases Hue with ⟨(%h | #Ht | #Hn), -⟩
   · exact absurd h hn
   · unfold errUeAns
     iunfold errIsTerm at Ht

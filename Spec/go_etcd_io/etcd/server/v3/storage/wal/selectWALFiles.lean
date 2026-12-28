@@ -62,7 +62,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.spec : Prop :=
       osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j N dqn h ∗
       ((∃ ws : List GoString, ⌜err = interface.nil ∧ 0 ≤ sint.Z k ∧
           WalSelected N h s.1 ws (sint.nat k)⌝ ∗ r ↦* ws) ∨
-       ∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ errOk e) }}
+       ∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ errOk e ∗ errReadable err) }}
 
 end spec
 

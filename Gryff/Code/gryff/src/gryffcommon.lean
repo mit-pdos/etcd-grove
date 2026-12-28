@@ -669,6 +669,7 @@ noncomputable def GryffCoordinator.StartRead.impl [GooseExts] [GoGlobalContext] 
   (Let "key" (App (Val (GoInstruction (GoAlloc _root_.Perennial.gryff.src.state.Key.ty))) (Var "key"))
   (Let "clientId" (App (Val (GoInstruction (GoAlloc go.int32))) (Var "clientId"))
   (Let "requestId" (App (Val (GoInstruction (GoAlloc go.int32))) (Var "requestId"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef GryffCoordinator.ty go!"maxN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType GryffCoordinator.ty)))) (Var "c")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef GryffCoordinator.ty go!"maxN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType GryffCoordinator.ty)))) (Var "c"))))
   (Let "n" (App (Val (GoInstruction (GoAlloc go.int32))) (App (Val (GoInstruction (GoZeroVal go.int32))) (Val #())))
@@ -782,7 +783,7 @@ noncomputable def GryffCoordinator.StartRead.impl [GooseExts] [GoGlobalContext] 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "n") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef GryffCoordinator.ty go!"maxN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType GryffCoordinator.ty)))) (Var "c"))) (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef GryffCoordinator.ty go!"maxN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType GryffCoordinator.ty)))) (Var "c")))) (Val #(W32 1))))))))))))))
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "$l0")) (Val #(W32 1)))))))))))))))
   (Val #())))))))
 
 /-- go: coordinator.go:364:28 -/
@@ -807,6 +808,7 @@ noncomputable def GryffCoordinator.HandleRead1Reply.impl [GooseExts] [GoGlobalCo
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef ReadOp.ty go!"numRead1Replies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ReadOp.ty)))) (Var "read")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -951,6 +953,7 @@ noncomputable def GryffCoordinator.HandleRead1Reply.impl [GooseExts] [GoGlobalCo
   (App (Val doExecute)
   (Val #())))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.gryff.src.gryffproto.Tag.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.gryffproto.Tag.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.ValTag.ty go!"T"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.ValTag.ty)))) (Var "vt")))) (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.gryffproto.Tag.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.ValTag.ty go!"T"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.ValTag.ty)))) (App (Val (GoInstruction (StructFieldRef ReadOp.ty go!"maxValTag"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ReadOp.ty)))) (Var "read")))))))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef ReadOp.ty go!"readsWithMaxTag"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ReadOp.ty)))) (Var "read")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.int32)))) (App (Val (GoInstruction (StructFieldRef ReadOp.ty go!"replicasWithMaxTag"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ReadOp.ty)))) (Var "read"))))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.int32))) (Var "replicaId"))
@@ -966,7 +969,7 @@ noncomputable def GryffCoordinator.HandleRead1Reply.impl [GooseExts] [GoGlobalCo
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.int32)))) (Pair (App (Val (GoInstruction (StructFieldRef ReadOp.ty go!"replicasWithMaxTag"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ReadOp.ty)))) (Var "read"))) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef ReadOp.ty go!"readsWithMaxTag"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ReadOp.ty)))) (Var "read"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef ReadOp.ty go!"readsWithMaxTag"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ReadOp.ty)))) (Var "read")))) (Val #(W64 1))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))
   (App (Val doExecute)
   (Val #()))))))
   (If (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.ValTag.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.ValTag.ty)))) (App (Val (GoInstruction (StructFieldRef ReadOp.ty go!"maxValTag"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ReadOp.ty)))) (Var "read")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.ValTag.ty)))) (Val UntypedNil)))) (Val #true) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.gryffproto.Tag.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.ValTag.ty go!"T"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.ValTag.ty)))) (App (Val (GoInstruction (StructFieldRef ReadOp.ty go!"maxValTag"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ReadOp.ty)))) (Var "read"))))))
@@ -1017,7 +1020,7 @@ noncomputable def GryffCoordinator.HandleRead1Reply.impl [GooseExts] [GoGlobalCo
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.InterfaceType []))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (MethodResolve IGryffCoordinator.ty go!"Printf"))) (App (Val (GoInstruction (GoLoad IGryffCoordinator.ty))) (App (Val (GoInstruction (StructFieldRef GryffCoordinator.ty go!"icoord"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType GryffCoordinator.ty)))) (Var "c"))))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef ReadOp.ty go!"numRead1Replies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ReadOp.ty)))) (Var "read"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef ReadOp.ty go!"numRead1Replies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ReadOp.ty)))) (Var "read")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef ReadOp.ty go!"determinedReadVal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ReadOp.ty)))) (Var "read")))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"read_1_quorum"))
@@ -1063,6 +1066,7 @@ noncomputable def GryffCoordinator.HandleRead2Reply.impl [GooseExts] [GoGlobalCo
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef ReadOp.ty go!"numRead2Replies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ReadOp.ty)))) (Var "read")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef ReadOp.ty go!"numRead2Replies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ReadOp.ty)))) (Var "read")))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoDiv go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef GryffCoordinator.ty go!"numReplicas"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType GryffCoordinator.ty)))) (Var "c")))) (Val #(W64 2)))) (Val #(W64 1)))))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1095,7 +1099,7 @@ noncomputable def GryffCoordinator.HandleRead2Reply.impl [GooseExts] [GoGlobalCo
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef ReadOp.ty go!"numRead2Replies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ReadOp.ty)))) (Var "read"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef ReadOp.ty go!"numRead2Replies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ReadOp.ty)))) (Var "read")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"read_2_quorum"))
   (Let "$a1" (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "replicaId")))
@@ -1134,6 +1138,7 @@ noncomputable def GryffCoordinator.StartWrite.impl [GooseExts] [GoGlobalContext]
   (Let "key" (App (Val (GoInstruction (GoAlloc _root_.Perennial.gryff.src.state.Key.ty))) (Var "key"))
   (Let "clientId" (App (Val (GoInstruction (GoAlloc go.int32))) (Var "clientId"))
   (Let "requestId" (App (Val (GoInstruction (GoAlloc go.int32))) (Var "requestId"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef GryffCoordinator.ty go!"maxN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType GryffCoordinator.ty)))) (Var "c")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef GryffCoordinator.ty go!"maxN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType GryffCoordinator.ty)))) (Var "c"))))
   (Let "n" (App (Val (GoInstruction (GoAlloc go.int32))) (App (Val (GoInstruction (GoZeroVal go.int32))) (Val #())))
@@ -1327,7 +1332,7 @@ noncomputable def GryffCoordinator.StartWrite.impl [GooseExts] [GoGlobalContext]
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "n") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef GryffCoordinator.ty go!"maxN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType GryffCoordinator.ty)))) (Var "c"))) (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef GryffCoordinator.ty go!"maxN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType GryffCoordinator.ty)))) (Var "c")))) (Val #(W32 1)))))))))))))))
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "$l0")) (Val #(W32 1))))))))))))))))
   (Val #()))))))))
 
 /-- go: coordinator.go:569:28 -/
@@ -1381,6 +1386,7 @@ noncomputable def GryffCoordinator.HandleWrite1Reply.impl [GooseExts] [GoGlobalC
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef WriteOp.ty go!"numWrite1Replies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WriteOp.ty)))) (Var "write")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1522,14 +1528,15 @@ noncomputable def GryffCoordinator.HandleWrite1Reply.impl [GooseExts] [GoGlobalC
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.gryffproto.Tag.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.ValTag.ty go!"T"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.ValTag.ty)))) (App (Val (GoInstruction (StructFieldRef WriteOp.ty go!"maxValTag"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WriteOp.ty)))) (Var "write"))))))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Tag.ty) go!"Equals"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.ValTag.ty go!"T"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.ValTag.ty)))) (Var "vt")))) (Var "$a0")))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.gryff.src.state.Value.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Value.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.ValTag.ty go!"V"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.ValTag.ty)))) (Var "vt")))) (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Value.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.ValTag.ty go!"V"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.ValTag.ty)))) (App (Val (GoInstruction (StructFieldRef WriteOp.ty go!"maxValTag"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WriteOp.ty)))) (Var "write")))))))) (App (Val (GoInstruction (GoOp GoGe _root_.Perennial.gryff.src.state.Value.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Value.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.ValTag.ty go!"V"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.ValTag.ty)))) (App (Val (GoInstruction (StructFieldRef WriteOp.ty go!"maxValTag"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WriteOp.ty)))) (Var "write")))))) (Val #(W64 0)))) (Val #false)))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef WriteOp.ty go!"numWrite1Applies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WriteOp.ty)))) (Var "write")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef WriteOp.ty go!"numWrite1Applies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WriteOp.ty)))) (Var "write"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef WriteOp.ty go!"numWrite1Applies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WriteOp.ty)))) (Var "write")))) (Val #(W64 1)))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1))))))))
   (App (Val doExecute)
   (Val #())))
   (App (Val doExecute)
   (Val #())))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef WriteOp.ty go!"numWrite1Replies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WriteOp.ty)))) (Var "write"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef WriteOp.ty go!"numWrite1Replies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WriteOp.ty)))) (Var "write")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef WriteOp.ty go!"sentWrite2Round"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WriteOp.ty)))) (Var "write")))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"write_1_quorum"))
@@ -1748,6 +1755,7 @@ noncomputable def GryffCoordinator.HandleWrite2Reply.impl [GooseExts] [GoGlobalC
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef WriteOp.ty go!"numWrite2Replies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WriteOp.ty)))) (Var "write")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1867,12 +1875,13 @@ noncomputable def GryffCoordinator.HandleWrite2Reply.impl [GooseExts] [GoGlobalC
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.InterfaceType []))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl0"))), (KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl1"))), (KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl2")))])))))
   (App (App (App (Val (GoInstruction (MethodResolve IGryffCoordinator.ty go!"Printf"))) (App (Val (GoInstruction (GoLoad IGryffCoordinator.ty))) (App (Val (GoInstruction (StructFieldRef GryffCoordinator.ty go!"icoord"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType GryffCoordinator.ty)))) (Var "c"))))) (Var "$a0")) (Var "$a1"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "applied")) (Val #(W32 0)))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef WriteOp.ty go!"numWrite2Applies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WriteOp.ty)))) (Var "write")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef WriteOp.ty go!"numWrite2Applies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WriteOp.ty)))) (Var "write"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef WriteOp.ty go!"numWrite2Applies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WriteOp.ty)))) (Var "write")))) (Val #(W64 1)))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1))))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef WriteOp.ty go!"numWrite2Replies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WriteOp.ty)))) (Var "write"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef WriteOp.ty go!"numWrite2Replies"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WriteOp.ty)))) (Var "write")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"write_2_quorum"))
   (Let "$a1" (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "replicaId")))

@@ -94,7 +94,7 @@ set_option hygiene false in
 /-- `httputil.GracefulClose(resp)` then `cr.picker.unreachable(u)`. -/
 local macro "close_unreach" : tactic => `(tactic| (
   (try wp_auto)
-  ihave #Hany := hAny (raftHttpNet Rh) rd _ γk _ _ $$ Hrr
+  imod hAny (raftHttpNet Rh) rd _ γk _ _ $$ Hrr with ⟨-, #Hdrain⟩
   wp_apply hGraceful resp _ rd (fun _ => True) $$ []
   · iframe #
     iunfold http.respAt
@@ -130,7 +130,7 @@ local macro "status_switch" : tactic => `(tactic| (
     subst h410
     iexfalso
     icases Hrw with ⟨%w, %H410, -⟩
-    exact absurd rfl H410.2.1
+    exact absurd rfl H410.1.2.1
   rw [_root_.decide_eq_false (show ¬ rst = W64 410 from h410)]
   (try wp_auto)
   by_cases h200 : rst = W64 200
@@ -340,15 +340,16 @@ theorem rafthttp.streamReader.dial.wp_proof
   ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
   · iPkgInit
   ihave #Hvi : iprop(globalAddr go_etcd_io.etcd.api.v3.version.Version ↦□ go!"3.8.0-alpha.0" ∗
-      (∃ v : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ v) ∗
+      (∃ o6 : GoString,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 6) o6) ∗
       globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗
-      (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
-      (∃ v5 : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5) ∗
-        (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av)) $$ []
+      (∃ o7 o8 : GoString,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 7) o7 ∗
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 8) o8) ∗
+      (∃ o5 : GoString,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 5) o5) ∗
+        (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av) ∗
+        (∃ gs : GoString, globalAddr go_etcd_io.etcd.api.v3.version.GitSHA ↦□ gs)) $$ []
   · iapply isPkgInit_access $$ Hpver
   icases Hvi with ⟨#HVer, -, #HMCV, -⟩
   wp_auto

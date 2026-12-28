@@ -118,7 +118,7 @@ def srvBuiltRCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNa
     "Htpp" ∷ srvTpPend s E.authMode ∗
     "Hdone" ∷ (∃ c : Loc, srvDoneAddr s ↦ c) ∗
     "Hstop" ∷ (∃ c : Loc, srvStopAddr s ↦ c) ∗
-    "Hstopping" ∷ (∃ c : Loc, srvStoppingAddr s ↦ c) ∗
+    "Hstopping" ∷ srvStoppingBuilt s ∗
     "Hctx" ∷ (∃ c : GoInterface, srvCtxAddr s ↦ c) ∗
     "Hcancel" ∷ (∃ c : GoFunc, srvCancelAddr s ↦ c) ∗
     "Hread" ∷ (∃ r : Loc, srvReadAddr s ↦ r) ∗
@@ -262,7 +262,11 @@ def isServerRunCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     "#Hsnapb" ∷ srvSnapROM lent s ci E γr ∗
     "#Hsncfg" ∷ (∃ sc scu : w64, srvCfgFieldAddr s go!"SnapshotCount" ↦□ sc ∗
       srvCfgFieldAddr s go!"SnapshotCatchUpEntries" ↦□ scu) ∗
-    "Hskeep" ∷ srvStop.slotL lent s E γn Er)
+    -- (#102 item 6, C0, 2026-12-22) the slot less the hash monitors' two store readers, and the right to them after
+    -- `wg.Wait()`
+    "Hskeep" ∷ srvStop.slotOwedL lent s E γn Er ∗
+    "Hmown" ∷ srvMonOwed E γg ∗
+    "Hrown" ∷ srvReqRdOwed γg E.γ E.γlv)
 end defs
 
 section bridges

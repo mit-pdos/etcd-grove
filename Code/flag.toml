@@ -2,15 +2,35 @@
 # `MutableFeatureGate` names `*flag.FlagSet` (`AddFlag`), so that goose translates the interface
 # (`featuregate.New` returns a `*featureGate` as a `MutableFeatureGate`). This repository's, as
 # `os` (Code/os.toml): Perennial's would import Perennial's `os`.
-# Names only, but for what importing `flag` runs, with bodies: its package variables' initializers
+# What importing `flag` runs, with bodies: its package variables' initializers
 # (`ErrHelp`, `errParse`, `errRange`: `errors.New`; `Usage`: a function literal, built, not
 # called; `CommandLine`, set by `init`) and `init` (go1.27's: `NewFlagSet(os.Args[0],
 # ExitOnError)`, or `NewFlagSet("", ...)` when `os.Args` is empty, then `CommandLine.Usage =
 # commandLineUsage`), with `NewFlagSet` (an allocation and a method value).
+# (real start-up, 2026-12-24; notes/real-startup-plan.md, piece A) and, with bodies, what etcd's own
+# `main` runs of it: the built-in value types of `embed.Config.AddFlags` (bool, int, int64, uint, uint64,
+# string, duration) and their `...Var` methods, `Var`, `Parse`, `parseOne`, `Set`, `Lookup`, `Visit`,
+# `VisitAll`, `Args`. The error paths (`failf`, `sprintf`, `usage`) are translated too, down to
+# `PrintDefaults` and `isZeroValue`, which stay names only (`reflect`), as do the float, text and
+# function values and the package-level functions on `CommandLine`. `FlagSet.set` calls `runtime.Caller`
+# for a name that is not defined, so `runtime` is imported (every importer of `flag` imports zap, which
+# imports `runtime` already).
 translate = ["!*", "ErrHelp", "errParse", "errRange", "Usage", "CommandLine", "init.0",
   "NewFlagSet", "ExitOnError", "ContinueOnError", "PanicOnError", "ErrorHandling",
-  "FlagSet", "Flag", "Value"]
-imports = ["!*", "errors", "fmt", "io", "os"]
+  "FlagSet", "Flag", "Value", "numError",
+  "boolValue", "newBoolValue", "boolValue.Set", "boolValue.String", "boolValue.IsBoolFlag",
+  "intValue", "newIntValue", "intValue.Set", "intValue.String",
+  "int64Value", "newInt64Value", "int64Value.Set", "int64Value.String",
+  "uintValue", "newUintValue", "uintValue.Set", "uintValue.String",
+  "uint64Value", "newUint64Value", "uint64Value.Set", "uint64Value.String",
+  "stringValue", "newStringValue", "stringValue.Set", "stringValue.String",
+  "durationValue", "newDurationValue", "durationValue.Set", "durationValue.String",
+  "sortFlags", "FlagSet.Output", "FlagSet.VisitAll", "FlagSet.Visit", "FlagSet.Lookup",
+  "FlagSet.Set", "FlagSet.set", "FlagSet.NFlag", "FlagSet.Arg", "FlagSet.NArg", "FlagSet.Args",
+  "FlagSet.BoolVar", "FlagSet.IntVar", "FlagSet.Int64Var", "FlagSet.UintVar", "FlagSet.Uint64Var",
+  "FlagSet.StringVar", "FlagSet.DurationVar", "FlagSet.Var",
+  "FlagSet.sprintf", "FlagSet.failf", "FlagSet.usage", "FlagSet.parseOne", "FlagSet.Parse", "FlagSet.Parsed"]
+imports = ["!*", "errors", "fmt", "io", "os", "runtime", "slices", "strconv", "strings", "time"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

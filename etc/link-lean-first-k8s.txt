@@ -44,6 +44,11 @@ Client__Get+V: WithRev WithLimit
 # (K8-61) List the same: `Client__List+V` (`Client.List.specV`), the in-process spec its instance
 Client__List: Client__List+V =client.client_range_any_law_holds
 Client__List+V: WithRev WithLimit WithRange GetPrefixRangeEnd
+# Count the same (#102 item 15)
+WithPrefix: getPrefix
+WithCountOnly:
+Client__Count: Client__Count+V =client.client_range_any_law_holds
+Client__Count+V: WithPrefix WithCountOnly
 # (K8-61) the optimistic calls the same: `Client__Optimistic*+V` over a client view's `txnLaws`; the
 # in-process specs their instances (`inProc_txnLaws` from the builder's specs and `txn_Commit_st`'s law)
 Client__OptimisticPut: Client__OptimisticPut+V kv__Txn txn__If txn__Then txn__Else =etcd_txnlin.txn_Commit_stW_law_holds

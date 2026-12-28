@@ -14,6 +14,7 @@ Splits on `bkPreImageU D0`:
 Linking tier: imports `BootstrapBackendVse` and `BootstrapBackendHard` (linked in `RealWalkLinked.lean`). -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootstrapBackendVse
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootstrapBackendHard
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornBackend
@@ -40,13 +41,13 @@ section pure
 variable [GooseExts]
 
 theorem hardEqData_symm {P : BParams} {D0 S : Data} {m0 : MetaCI}
-    (hm0 : metaIs D0 m0) (h : hardEqData P D0 S m0) : hardEqData P S D0 m0 :=
-  ⟨fun k => (h.1 k).symm, h.2.1.symm, h.2.2.1.symm, hm0, h.2.2.2.2.1.symm, h.2.2.2.2.2.symm⟩
+    (hm0 : metaIs D0 m0) (hV : P.VK = true → backend.hvWfD P D0) (h : hardEqData P D0 S m0) : hardEqData P S D0 m0 :=
+  ⟨fun k => (h.1 k).symm, h.2.1.symm, h.2.2.1.symm, hm0, h.2.2.2.2.1.symm, h.2.2.2.2.2.1.symm, hV⟩
 
 theorem hardEqData_of_same {P : BParams} {D0 Dn S : Data} {m0 : MetaCI}
     (hDn : hardEqData P D0 Dn m0) (hS : hardEqData P D0 S m0) : hardEqData P Dn S m0 :=
   ⟨fun k => (hS.1 k).trans (hDn.1 k).symm, hS.2.1.trans hDn.2.1.symm, hS.2.2.1.trans hDn.2.2.1.symm,
-    hS.2.2.2.1, hS.2.2.2.2.1.trans hDn.2.2.2.2.1.symm, hS.2.2.2.2.2.trans hDn.2.2.2.2.2.symm⟩
+    hS.2.2.2.1, hS.2.2.2.2.1.trans hDn.2.2.2.2.1.symm, hS.2.2.2.2.2.1.trans hDn.2.2.2.2.2.1.symm, hS.2.2.2.2.2.2⟩
 
 private theorem metaIdx_of_metaIs' {D : Data} {m : MetaCI} (h : metaIs D m) : metaIdx D = m.1 := by
   unfold metaIdx
@@ -119,7 +120,7 @@ theorem authDataOf_of_rb {lim : w64} {Dn S : Data}
 
 theorem bootWin_hard_transfer {lim : w64} {Dn S : Data} {m0 : MetaCI}
     (hmDn : metaIs Dn m0) (heq : hardEqData (bootP lim) Dn S m0) (hw : bootWin Dn) : bootWin S := by
-  obtain ⟨hidx, hcl, hsc, hfn, hrb, hkey, hm00⟩ := hw
+  obtain ⟨hidx, hcl, hsc, hfn, hrb, hkey, hm00, -⟩ := hw
   have hiS : metaIdx S = metaIdx Dn := by rw [metaIdx_of_metaIs' heq.2.2.2.1, metaIdx_of_metaIs' hmDn]
   have h0m : m0 = (W64 0, W64 0) := by
     have h1 := metaIdx_of_metaIs' hmDn
@@ -127,8 +128,8 @@ theorem bootWin_hard_transfer {lim : w64} {Dn S : Data} {m0 : MetaCI}
     have h3 := metaTermOf_of_metaIs hmDn
     have h4 := metaTermOf_of_metaIs hm00
     exact Prod.ext (h1.symm.trans h2) (h3.symm.trans h4)
-  refine ⟨hiS.trans hidx, heq.2.2.2.2.2.trans hcl, (fkVals_sched_eq heq.2.1).trans hsc,
-    (fkVals_fin_eq heq.2.1).trans hfn, ?_, ?_, ?_⟩
+  refine ⟨hiS.trans hidx, heq.2.2.2.2.2.1.trans hcl, (fkVals_sched_eq heq.2.1).trans hsc,
+    (fkVals_fin_eq heq.2.1).trans hfn, ?_, ?_, ?_, svKeyOk_of_bootP (heq.2.2.2.2.2.2 rfl)⟩
   · intro n hn
     rw [rbLookup_eq_of_bootP heq.2.2.1 hn]
     exact hrb n hn
@@ -155,9 +156,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- Every `dbCert` guarantees well-formed `metaIs D (metaIdx D, metaTermOf D)` (so `UnsafeReadConsistentIndex`
-cannot panic). -/
+cannot panic) and the bound on its stored storage version. -/
 theorem metaIs_of_dbCert (γ : SrvRaft) (r : Option Nat) (D : Data) :
-    dbCert (GF := GF) γ r D ⊢ ⌜metaIs D (metaIdx D, metaTermOf D)⌝ := by
+    dbCert (GF := GF) γ r D ⊢ ⌜metaIs D (metaIdx D, metaTermOf D) ∧ mvcc.svKeyOk D⌝ := by
   iintro H
   iunfold dbCert at H
   icases H with ⟨Himg, -, -⟩
@@ -166,15 +167,15 @@ theorem metaIs_of_dbCert (γ : SrvRaft) (r : Option Nat) (D : Data) :
     icases Hsrv with ⟨⟨%γk, -, Hdb⟩, -⟩
     iunfold dbImageOn at Hdb
     icases Hdb with ⟨%A, %u, -, %hf, -⟩
-    obtain ⟨-, hrest, -, -⟩ := hf
+    obtain ⟨-, hrest, -, hclm⟩ := hf
     obtain ⟨hci, ⟨t, ht⟩, -, -⟩ := hrest
     ipureintro
     have hte : metaTermOf D = t := metaTermOf_of_encMeta ht
-    exact ⟨hci, by rw [hte]; exact ht⟩
+    exact ⟨⟨hci, by rw [hte]; exact ht⟩, hclm.2⟩
   · ipureintro
-    have hm := hwin.2.2.2.2.2.2
+    have hm := hwin.2.2.2.2.2.2.1
     rw [metaIdx_of_metaIs' hm, metaTermOf_of_metaIs hm]
-    exact hm
+    exact ⟨hm, hwin.2.2.2.2.2.2.2⟩
 
 /-- Under `hardEqData (bootP lim) Dn S m0` and `∀ j, r = some j → j = 0`, `dbCertP` transfers directly
 from `(r, Dn)` to `(none, S)` (and hence also to `(r, S)`). -/
@@ -207,7 +208,8 @@ theorem dbCertP_hard_transfer (γ : SrvRaft) (o : Prop) (r : Option Nat)
         iframe Hl
         isplitr
         · ipureintro
-          refine ⟨by rw [hiS]; exact hi, ?_, hst, by rw [heq.2.2.2.2.2]; exact hcl⟩
+          refine ⟨by rw [hiS]; exact hi, ?_, hst, by rw [heq.2.2.2.2.2.1]; exact hcl.1,
+            svKeyOk_of_bootP (heq.2.2.2.2.2.2 rfl)⟩
           refine ⟨?_, ⟨m0.2, heq.2.2.2.1.2⟩, ⟨f, hf1, ?_⟩, ?_⟩
           · rw [hiS, metaIdx_of_metaIs' hmDn]; exact heq.2.2.2.1.1
           · intro n hn hna
@@ -321,12 +323,13 @@ theorem hardEqData_preImageU (lim : w64) {Dn S : Data} (hDn : bkPreImageU Dn) (h
     rcases hD with rfl | rfl
     · simp
     · rw [GMap.lookup_insert_ne _ _ hne]; simp
-  refine ⟨fun k => by rw [dget_of_preImageU hS, dget_of_preImageU hDn], ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨fun k => by rw [dget_of_preImageU hS, dget_of_preImageU hDn], ?_, ?_, ?_, ?_, ?_, fun _ n k v hv => ?_⟩
   · unfold fkVals; rw [dget_of_preImageU hS, dget_of_preImageU hS, dget_of_preImageU hDn, dget_of_preImageU hDn]
   · exact rbData_eq fun n hn => by rw [hrb S hS n hn, hrb Dn hDn n hn]
   · exact ⟨by rw [dget_of_preImageU hS]; rfl, by rw [dget_of_preImageU hS]; rfl⟩
   · unfold metaRaftTermOf; rw [dget_of_preImageU hS, dget_of_preImageU hDn]
   · rw [dget_of_preImageU hS, dget_of_preImageU hDn]
+  · rw [dget_of_preImageU hS] at hv; cases hv
 
 /-- (I-B) **A pre-image's meta pair is `(0, 0)`.** -/
 theorem metaIs_of_preImageU {D : Data} (h : bkPreImageU D) : metaIs D (W64 0, W64 0) :=
@@ -1121,7 +1124,7 @@ theorem walU_backendHard_FDB
     · iintro !> %γB %a %b %hab -; imodintro; itrivial
     ihave #HlawR := bootOpenLawR_of_zero (L := L1) hpre.1 $$ Hlaw0
     ihave #Hsync := syncLaw_triv (L := L1) cfg c γc g.γb r gic gout γo ⟨cf, hcf⟩
-    have hm00 : metaIs D0 (W64 0, W64 0) := (preCreateB_window hpre).1.2.2.2.2.2.2
+    have hm00 : metaIs D0 (W64 0, W64 0) := (preCreateB_window hpre).1.2.2.2.2.2.2.1
     have hS := hCase1 (WalU.walHardU ℓ γw) (WalU.walHardU ℓ γw) hVseU
       p.N c.cl D0 (W64 0, W64 0) iprop(True) Lk Ir BQ (fun γ => srvPr γr' k0 γ.ph.ls) (fun _ => True)
       (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
@@ -1134,7 +1137,7 @@ theorem walU_backendHard_FDB
     wp_apply hS $$ [Hfg Hwal HFx Hnew HLB HIr] as %bkl %err Hr
     · iframe Hfg Hwal HFx Hnew
       iframe #
-      isplitr; · ipureintro; exact hm00
+      isplitr; · ipureintro; exact ⟨hm00, (preCreateB_window hpre).1.2.2.2.2.2.2.2⟩
       isplitr; · iintro !> %_ _ Hnc; imodintro; iframe Hnc
       isplitr; · iintro !> %_ _ Hnc; imodintro; iframe Hnc
       isplitr; · itrivial
@@ -1208,13 +1211,8 @@ theorem walU_backendHard_FDB
       ipureintro; rfl
 
 
-/-- **Discharge W02 `walU.backendHard.spec` at `WalU.FW ℓ L` and `FDB c img eqD p L` without the open certificate**
-(codex-1 #92 7700686168, 7700710647): `walU_backendHard_FDB` with Case 1 over the guarded pre-image boot.
-* Case 1 (`bkPreImageU D0`): `hCase1` (`bootstrapBackend.wp_proofHardPre`) + `kbStageB_pre_step`; the open
-  certificate (`D.openCertU`) is not used: the store's facade at any `openCertU := OC`.
-* Case 2 (`¬ bkPreImageU D0`): `hCase2` (`bootstrapBackend.wp_proofHard`) + `kbStageB_hard_step`.
-Both arms use `WalU.walHardU_vse` on `WalU.walHardU ℓ γw` and return `WalU.walHardBU ℓ γw bkl` on success. -/
-theorem walU_backendHard_FDBP
+/-- `walU_backendHard_FDBP` for any predicate of the error (p2-su-err). -/
+theorem walU_backendHard_FDBPErr (Er : GoInterface → IProp GF)
     (ℓ : WalU.WalLoc) (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (hL : L.goose_go_local_context = lctx)
@@ -1222,35 +1220,23 @@ theorem walU_backendHard_FDBP
     (hdd : c.dd = cfg.DataDir') (hdir : cfg.DedicatedWALDir' = ℓ.dir) (hcl : p.cl = c.cl)
     (hwb : p.N + 7 + bootWB ≤ backend.wbInit)
     (hVseW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
-      wal.ValidSnapshotEntries.spec (GF := GF) (hG := ⟨G, atCtxD L⟩) walSrvMr)
-    (hTorn : WalU.walHardU_vse_torn.law (GF := GF) (hG := ⟨G, atCtxD L⟩) ℓ)
+      wal.ValidSnapshotEntries.specErr Er (GF := GF) (hG := ⟨G, atCtxD L⟩) walSrvMr)
+    (hTorn : WalU.walHardU_vse_torn.lawErr (GF := GF) (hG := ⟨G, atCtxD L⟩) Er ℓ)
     (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF))
     (hCase1 : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       ∀ (WPre WPost : IProp GF),
-        ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ WPre }}
-          (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
-            (Val #cfg.DedicatedWALDir'))
-          {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
-            WPost ∗ (⌜err ≠ GoInterface.nil⌝ ∨
-              ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
-                ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }}) →
-        bootstrapBackend.specHardPre cfg WPre WPost)
+        EtcdGrove.vseZeroErr Er cfg.Logger' cfg.DedicatedWALDir' WPre WPost →
+        bootstrapBackend.specHardPreErr Er cfg WPre WPost)
     (hCase2 : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       ∀ (WPre WPost : IProp GF),
-        ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ WPre }}
-          (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
-            (Val #cfg.DedicatedWALDir'))
-          {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
-            WPost ∗ (⌜err ≠ GoInterface.nil⌝ ∨
-              ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
-                ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }}) →
-        bootstrapBackend.specHard cfg WPre WPost)
+        EtcdGrove.vseZeroErr Er cfg.Logger' cfg.DedicatedWALDir' WPre WPost →
+        bootstrapBackend.specHardErr Er cfg WPre WPost)
     (WLb : GName → Nat → IProp GF := fun γf =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
     [∀ γf j, Timeless (WLb γf j)] (OC : GName → IProp GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    walU.backendHard.spec (WalU.FW ℓ L) { FDB c img eqD p L WLb with openCertU := OC } cfg := by
+    walU.backendHard.specErr Er (WalU.FW ℓ L) { FDB c img eqD p L WLb with openCertU := OC } cfg := by
   obtain ⟨L1, rfl⟩ : ∃ L1, L = atCtxD L1 := ⟨L, by cases L; subst hL; rfl⟩
   letI : GooseLocalGS GF := atCtxD L1
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L1⟩
@@ -1320,7 +1306,7 @@ theorem walU_backendHard_FDBP
   let md := openSeedMd c γc g.γb r (kbStageIC c g.γb) Out gic gout γo
   ihave #HstK := kbStageB_stepI (GF := GF) c γc g.γb r
   ihave #HsyK := syncCap_bh (L := L1) c γc g.γb r
-  have hVseU := WalU.walHardU_vse (GF := GF) (hG := hG) hVseW ℓ hTorn cfg.Logger' cfg.DedicatedWALDir' hdir γw
+  have hVseU := WalU.walHardU_vseErr Er (GF := GF) (hG := hG) hVseW ℓ hTorn cfg.Logger' cfg.DedicatedWALDir' hdir γw
   icases Hcase with (⟨%hpre, Hv⟩ | ⟨⟨%hdb, %hnb⟩, #HdbD0, #Hlb1, Hv⟩)
   · -- **Case 1 (`bkPreImageU D0`, `n = 0`)**: the guarded pre-image boot `bootstrapBackend.wp_proofHardPre`; its
     -- commits keep a pre-image, so `kbStageB`'s step on pre-images (`kbStageB_pre_step`) is the commit law.
@@ -1366,8 +1352,8 @@ theorem walU_backendHard_FDBP
       iintro !> %Dl %Dn %S %h HK
       iapply Hcmt $$ %Dl %Dn %S [] HK
       ipureintro; exact h
-    icases Hr with (%he | ⟨%he, Hwal, %bk, %co, Hbk, Hsn⟩)
-    · iapply HΦ; ileft; ipureintro; exact he
+    icases Hr with (He | ⟨%he, Hwal, %bk, %co, Hbk, Hsn⟩)
+    · iapply HΦ; ileft; iexact He
     · iapply HΦ
       iright
       isplitr; · ipureintro; exact he
@@ -1413,8 +1399,8 @@ theorem walU_backendHard_FDBP
     wp_apply hS $$ [Hfg Hwal HFx Hnew] as %bkl %err Hr
     · iframe Hfg Hwal HFx Hnew
       iframe #
-    icases Hr with (%he | ⟨%he, Hwal, %bk, %co, Hbk, Hsn⟩)
-    · iapply HΦ; ileft; ipureintro; exact he
+    icases Hr with (He | ⟨%he, Hwal, %bk, %co, Hbk, Hsn⟩)
+    · iapply HΦ; ileft; iexact He
     · iapply HΦ
       iright
       isplitr; · ipureintro; exact he
@@ -1424,6 +1410,58 @@ theorem walU_backendHard_FDBP
       simp only [snapOptCC]
       iframe Hbk Hsn
       ipureintro; rfl
+
+/-- **Discharge W02 `walU.backendHard.spec` at `WalU.FW ℓ L` and `FDB c img eqD p L` without the open certificate**
+(codex-1 #92 7700686168, 7700710647): `walU_backendHard_FDB` with Case 1 over the guarded pre-image boot.
+* Case 1 (`bkPreImageU D0`): `hCase1` (`bootstrapBackend.wp_proofHardPre`) + `kbStageB_pre_step`; the open
+  certificate (`D.openCertU`) is not used: the store's facade at any `openCertU := OC`.
+* Case 2 (`¬ bkPreImageU D0`): `hCase2` (`bootstrapBackend.wp_proofHard`) + `kbStageB_hard_step`.
+Both arms use `WalU.walHardU_vse` on `WalU.walHardU ℓ γw` and return `WalU.walHardBU ℓ γw bkl` on success. -/
+theorem walU_backendHard_FDBP
+    (ℓ : WalU.WalLoc) (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (hL : L.goose_go_local_context = lctx)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hdd : c.dd = cfg.DataDir') (hdir : cfg.DedicatedWALDir' = ℓ.dir) (hcl : p.cl = c.cl)
+    (hwb : p.N + 7 + bootWB ≤ backend.wbInit)
+    (hVseW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
+      wal.ValidSnapshotEntries.spec (GF := GF) (hG := ⟨G, atCtxD L⟩) walSrvMr)
+    (hTorn : WalU.walHardU_vse_torn.law (GF := GF) (hG := ⟨G, atCtxD L⟩) ℓ)
+    (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF))
+    (hCase1 : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ (WPre WPost : IProp GF),
+        ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ WPre }}
+          (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
+            (Val #cfg.DedicatedWALDir'))
+          {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+            WPost ∗ (⌜err ≠ GoInterface.nil⌝ ∨
+              ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+                ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }}) →
+        bootstrapBackend.specHardPre cfg WPre WPost)
+    (hCase2 : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ (WPre WPost : IProp GF),
+        ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ WPre }}
+          (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
+            (Val #cfg.DedicatedWALDir'))
+          {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+            WPost ∗ (⌜err ≠ GoInterface.nil⌝ ∨
+              ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+                ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }}) →
+        bootstrapBackend.specHard cfg WPre WPost)
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] (OC : GName → IProp GF) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    walU.backendHard.spec (WalU.FW ℓ L) { FDB c img eqD p L WLb with openCertU := OC } cfg := by
+  obtain ⟨L1, rfl⟩ : ∃ L1, L = atCtxD L1 := ⟨L, by cases L; subst hL; rfl⟩
+  letI : GooseLocalGS GF := atCtxD L1
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L1⟩
+  intro hT0 hR0
+  exact walU_backendHard_FDBPErr errNe ℓ c img eqD p (atCtxD L1) rfl cfg hdd hdir hcl hwb
+    (by intros; exact wal.ValidSnapshotEntries.specErr_errNe hVseW) (WalU.walHardU_vse_torn.lawErr_errNe hTorn) hEx
+    (fun WPre WPost h => by intro hT hR; exact hCase1 WPre WPost (EtcdGrove.vseZero_of_err h))
+    (fun WPre WPost h => by intro hT hR; exact hCase2 WPre WPost (EtcdGrove.vseZero_of_err h)) WLb OC
 
 end bh
 

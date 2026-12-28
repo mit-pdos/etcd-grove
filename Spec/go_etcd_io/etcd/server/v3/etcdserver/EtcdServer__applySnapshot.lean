@@ -185,7 +185,8 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
         (γp : WTNames)
         (stp : Loc) (γd γt : GName) (img : w64 → backend.Data → IProp GF) (nt : Nat)
         (hnt : nt ≤ uint.nat sv.Metadata'.Index' + 1)
-        (halarm : ((backend.rbData d.P D).lookup go!"alarm").getD ∅ = ∅)
+        (halarm : (backend.rbData d.P D).lookup go!"alarm" = some (alarmBk (kvAlarms γr.kv.c0 A')) ∧
+      CorruptionCheck.noSpaceOnly (kvAlarms γr.kv.c0 A'))
         -- (the backend-auth-split stage) the alarm bucket in the table
         (halbi : d.P.has mvcc.alarmBI ∧
           d.P.has mvcc.authBI ∧ d.P.has mvcc.authUsersBI ∧ d.P.has mvcc.authRolesBI)
@@ -212,7 +213,6 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
         (hdir : γn.dir = dir) (hdok : netDirOk dir) (hps : ∀ f, dir f ≠ [] ↔ f ∈ ps)
         (hlid : c.lid = idm)
         (msi : w64) (cs0 : Loc) (fg : GoInterface) (quota : w64) (wad : time.Duration)
-        (hbuq : apply.backendUnderQuota)
         -- (S8d's named premise, S-j1's) at the snapshot's entries `A'`: the rest model after them is
         -- the image's rest buckets, with the `lease` and `alarm` buckets set to empty (the rest model
         -- holds neither: their contents are the lessor's and the alarm store's), and the decoded members
@@ -225,8 +225,8 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
         (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
         -- (claim tie step 4, A3, ledger 2026-12-08) the image's claim key's number the claim of its log (`dbImage`'s):
         -- the claim `loadLeaseClaim` loads from the new backend
-        (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
+        (hcl : (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A' ∧ mvcc.svKeyOk D))
         (hA' : snapRestImgM γr d.P D A' ∧
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
         -- (k0, ledger 2026-12-12) the snapshot's entries hold the boot log, so the apply thread's recovered members
@@ -313,8 +313,8 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- (2026-11-01, J8a-1, item 8) the directory's removal fact `srvSnapRm`, as the server's
            -- bundle (`srvSnapRO`) has it (until then `snapTakenLb γt`, its first disjunct); (restart
            -- S6a) the member's removal counter `γt` (`snapRmM`), its authority at most the index plus one
-           snapDirInvH (config.snapDirOf cfg.DataDir') γd img (snapRmM γt) ∗
-           srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al (· = []) ∗
+           rnSnapInv γw.node γw.id (config.snapDirOf cfg.DataDir') γd img (snapRmM γt) ∗
+           srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al CorruptionCheck.noSpaceOnly ∗
            srvAuthStoreAddr s ↦□ auth.authIface ast ∗ srvClusterAddr s ↦□ cl ∗
            membership.isRaftCluster cl ∗
            -- (premise-fixes-6) the cluster's logger, a zap logger (`RaftCluster.Recover`'s)
@@ -339,7 +339,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- and the image's committed log)
            snapAuthResM E.authMode s ast E.RD γr A' ∗
            -- (S8d's named premises, S-j1's: `NewServer`'s contracts of the stores on whichever backend)
-           alarmApplyOk al (· = []) ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
+           alarmApplyOk al CorruptionCheck.noSpaceOnly ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
            lease.lessorCfg lp ∗
            -- (#90 pg57 (3), ledger 2026-12-11 pg57) the lessor's minimum TTL, the cluster's (`srvSnapRO`'s at `E.mt`,
            -- `srvLpFix`), for the new applier's `isApplyLessor`
@@ -430,7 +430,8 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
         -- (M6b-6) the database syncing: the crash-mode open's (`newFileM`'s crash arm; bbolt's crash-mode `Open`), as at the
         -- member's boot (`bootstrap.spec`'s premise)
         (hnf : cfg.UnsafeNoFsync' = false)
-        (halarm : ((backend.rbData d.P D).lookup go!"alarm").getD ∅ = ∅)
+        (halarm : (backend.rbData d.P D).lookup go!"alarm" = some (alarmBk (kvAlarms γr.kv.c0 A')) ∧
+      CorruptionCheck.noSpaceOnly (kvAlarms γr.kv.c0 A'))
         -- (the backend-auth-split stage) the alarm bucket in the table
         (halbi : d.P.has mvcc.alarmBI ∧
           d.P.has mvcc.authBI ∧ d.P.has mvcc.authUsersBI ∧ d.P.has mvcc.authRolesBI)
@@ -457,7 +458,6 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
         (hdir : γn.dir = dir) (hdok : netDirOk dir) (hps : ∀ f, dir f ≠ [] ↔ f ∈ ps)
         (hlid : c.lid = idm)
         (msi : w64) (cs0 : Loc) (fg : GoInterface) (quota : w64) (wad : time.Duration)
-        (hbuq : apply.backendUnderQuota)
         -- (S8d's named premise, S-j1's) at the snapshot's entries `A'`: the rest model after them is
         -- the image's rest buckets, with the `lease` and `alarm` buckets set to empty (the rest model
         -- holds neither: their contents are the lessor's and the alarm store's), and the decoded members
@@ -470,8 +470,8 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
         (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
         -- (claim tie step 4, A3, ledger 2026-12-08) the image's claim key's number the claim of its log (`dbImage`'s):
         -- the claim `loadLeaseClaim` loads from the new backend
-        (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
+        (hcl : (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A' ∧ mvcc.svKeyOk D))
         (hA' : snapRestImgM γr d.P D A' ∧
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
         -- (k0, ledger 2026-12-12) the snapshot's entries hold the boot log, so the apply thread's recovered members
@@ -534,7 +534,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            S.Tkn i0 J sv.Metadata'.Index' D ∗
            (∃ (js isrc : Fs.Ino), storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') sv.Metadata'.Index')
              (1 : Qp).half js (fun i' => iprop(⌜i' = isrc⌝)) iprop(True)) ∗
-           □ snapDirInvH (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm ∗
+           □ rnSnapInv γw.node γw.id (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm ∗
            backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J ∗ srvDfOff E.γbe ∗
            (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
            -- (sweep repairs 1, B4) `ETCD_VERIFY` off (`OpenSnapshotBackend`'s `openPre`)
@@ -570,7 +570,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- bundle (`srvSnapRO`) has it (until then `snapTakenLb γt`, its first disjunct); (restart
            -- S6a) the member's removal counter `γt` (`snapRmM`), its authority at most the index plus one
            -- (M6b-6) the snapshot directory is the store's (`srvLiveTaken`'s `snapDirInvH … (dataImgG …) (dataRmG …)`)
-           srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al (· = []) ∗
+           srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al CorruptionCheck.noSpaceOnly ∗
            srvAuthStoreAddr s ↦□ auth.authIface ast ∗ srvClusterAddr s ↦□ cl ∗
            membership.isRaftCluster cl ∗
            -- (premise-fixes-6) the cluster's logger, a zap logger (`RaftCluster.Recover`'s)
@@ -596,7 +596,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- and the image's committed log)
            snapAuthResM E.authMode s ast E.RD γr A' ∗
            -- (S8d's named premises, S-j1's: `NewServer`'s contracts of the stores on whichever backend)
-           alarmApplyOk al (· = []) ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
+           alarmApplyOk al CorruptionCheck.noSpaceOnly ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
            lease.lessorCfg lp ∗
            -- (#90 pg57 (3), ledger 2026-12-11 pg57) the lessor's minimum TTL, the cluster's (`srvSnapRO`'s at `E.mt`,
            -- `srvLpFix`), for the new applier's `isApplyLessor`

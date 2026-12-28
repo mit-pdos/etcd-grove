@@ -215,10 +215,10 @@ def osCrashStart (Q : OsState → OsState → Prop) (hL hL' : OsGS GF) : IProp G
 /-- The restart's resources: the files' and the tree's (`osCrashStart`), and the environment, the
 previous generation's (a crash keeps it, `MachineCrash`). -/
 def osLocalCrashStart (Q : OsState → OsState → Prop) (hL hL' : OsGS GF) : IProp GF :=
-  iprop(⌜hL'.env = hL.env⌝ ∗ osCrashStart Q hL hL')
+  iprop(⌜hL'.environ = hL.environ⌝ ∗ osCrashStart Q hL hL')
 
 /-- A crash keeps the environment. -/
-theorem machineCrash_env {st st' : OsState} (hc : MachineCrash st st') : st'.env = st.env :=
+theorem machineCrash_env {st st' : OsState} (hc : MachineCrash st st') : st'.environ = st.environ :=
   hc.2.2.2.2.2.2.2.2
 
 variable (hL : OsGS GF)

@@ -400,8 +400,8 @@ theorem kvModel_revsLe [GooseExts] (γk : KVNames) (L : List EntryModel) (w : KV
     (h : kvWlOk (some w) γk.log0 L) (h0r : mvcc.LogRevsLe (max 1 w.writesMax) γk.log0)
     (h0l : mvcc.LogNoLease γk.log0) : mvcc.LogRevsLe (max 1 w.writesMax) (kvModel γk L) :=
   -- (the claim mask, lease timing S5 stage B) masked entries carry no data, so are within the shape
-  (kvRaftOfOn_revs w γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)
-    (claimMaskFrom_forall (h w rfl).2 (fun m _ => entryInW_empty w _ rfl)) (h w rfl).1
+  (kvRaftOfOn_revs w γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (kvMask γk.c0 L)
+    (kvMask_forall (h w rfl).2 (fun m _ => entryInW_empty w _ rfl)) (h w rfl).1
     (by simp [LeaseTable.ids]) h0r (Or.inr h0l)).1
 
 /-- **`kvModel_revsLe` at a server's boot log** (`log0 = [[], []]`, `NewServer.spec`'s premise). -/

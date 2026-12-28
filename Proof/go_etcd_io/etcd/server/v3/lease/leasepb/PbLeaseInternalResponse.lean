@@ -320,6 +320,21 @@ theorem leaseIntRespDecSt_freeze (l : Loc) (c : LeaseIntRespC) (hu : leaseIntRes
   · ipureintro; exact ⟨rfl, rfl, hu0⟩
   iexists (DFrac.own 1); iexact HUs
 
+/-- **A decoded `*LeaseInternalResponse`** (`decC`; 2026-12-28): the decoder's state, its sub-messages still owned
+(`EtcdServer.leaseTimeToLive` hands the decoded `LeaseTimeToLiveResponse` on, whose header the gRPC handler fills),
+with its unknown fields valid at every level (what freezing it needs, `leaseIntRespDecC_own`). -/
+def leaseIntRespDecC (l : Loc) (c : LeaseIntRespC) : IProp GF :=
+  iprop(⌜leaseIntRespUfValid c⌝ ∗ leaseIntRespDecSt l c)
+
+open Iris.ProofMode in
+/-- **The decoded message, frozen into the owned object** (`PbOwnedOk`'s first law). -/
+theorem leaseIntRespDecC_own (l : Loc) (c : LeaseIntRespC) (E : CoPset) :
+    leaseIntRespDecC (GF := GF) l c ⊢ |={E}=> leaseIntRespOwnC l c := by
+  unfold leaseIntRespDecC
+  iintro ⟨%hu, H⟩
+  iapply (leaseIntRespDecSt_freeze l c hu E)
+  iexact H
+
 open Iris.ProofMode in
 theorem leaseIntRespDecSt_any (l : Loc) (c : LeaseIntRespC) : leaseIntRespDecSt (GF := GF) l c ⊢ leaseIntRespAny l := by
   unfold leaseIntRespDecSt leaseIntRespAny
@@ -383,7 +398,7 @@ def pbLeaseIntRespM : PbModelC GF where
   wire m bs := leaseIntRespDecodeC bs = some m
   eqv m m' := m = m'
   blank l := iprop(l ↦ (zero_val leasepb.LeaseInternalResponse))
-  dec l m := iprop(∃ c, leaseIntRespOwnC l c ∗ ⌜id c = m⌝)
+  dec l m := iprop(∃ c, leaseIntRespDecC l c ∗ ⌜id c = m⌝)
   C := LeaseIntRespC
   roC := leaseIntRespRoC
   roC_persistent _ _ := inferInstance
@@ -398,7 +413,7 @@ def pbLeaseIntRespM : PbModelC GF where
     ihave %Hu := leaseIntRespRoC_valid l c $$ H
     ipureintro
     exact (leaseIntRespLevels_valid c).2 Hu
-  decC := leaseIntRespOwnC
+  decC := leaseIntRespDecC
   decC_dec l c _ := by
     iintro H
     iexists c
@@ -423,7 +438,7 @@ def pbLeaseIntRespO : PbOwned (pbLeaseIntRespC (GF := GF)) where
 @[simp] theorem pbLeaseIntRespC_roC : (pbLeaseIntRespC (GF := GF)).data.roC = leaseIntRespRoC := rfl
 @[simp] theorem pbLeaseIntRespC_size : (pbLeaseIntRespC (GF := GF)).data.size = leaseIntRespSize := rfl
 @[simp] theorem pbLeaseIntRespC_decC (l : Loc) (c : LeaseIntRespC) :
-    (pbLeaseIntRespC (GF := GF)).data.decC l c = leaseIntRespOwnC l c := rfl
+    (pbLeaseIntRespC (GF := GF)).data.decC l c = leaseIntRespDecC l c := rfl
 @[simp] theorem pbLeaseIntRespC_blank (l : Loc) :
     (pbLeaseIntRespC (GF := GF)).data.blank l = iprop(l ↦ (zero_val leasepb.LeaseInternalResponse)) := rfl
 theorem pbLeaseIntRespC_ufValid (c : LeaseIntRespC) :

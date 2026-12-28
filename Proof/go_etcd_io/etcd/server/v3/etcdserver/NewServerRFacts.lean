@@ -8,6 +8,7 @@ with restart S5's leftovers: `authStoreKit` itself takes a restart's auth bucket
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestAlarm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuiltRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageLeases
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSrv
@@ -61,7 +62,7 @@ theorem kvEntry_growsOkOnNR [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : Le
               · exact chainLog_growsOk_lease rq lt log (Or.inr hr.2.1) ch
               · rw [chainLog_nonwrite rq lt log (primaryPropOk_nonwrite rq hpr) ch]
                 exact growsOk_refl _
-              · rw [chainLog_nonwrite rq lt log (alarmGetPropOk_nonwrite rq hag) ch]
+              · rw [chainLog_nonwrite rq lt log (alarmPropOk_nonwrite rq hag) ch]
                 exact growsOk_refl _
               · rw [chainLog_nonwrite rq lt log (adminKindOk_kind rq ha).1 ch]
                 exact growsOk_refl _
@@ -151,7 +152,7 @@ is the stopped one's. -/
 theorem restartNames_bkRestAtL {ρ ρ' : ReqNames} (h : restartNames ρ ρ') (b : List EntryM)
     (L : List EntryModel) (D : backend.Data) :
     bkRestAtL ρ'.rd.kv b L D ↔ bkRestAtL ρ.rd.kv b L D := by
-  obtain ⟨-, h2, h3, -, -, -, -, -, -, -, -, -, -, -, -, -, ht⟩ := h.2.1
+  obtain ⟨-, h2, h3, -, -, -, -, -, -, -, -, -, -, -, -, -, ht, -⟩ := h.2.1
   unfold bkRestAtL; rw [h2, h3, ht]
 
 /-- The restarted names' lease table and leased image but the auth buckets are the stopped one's (m5a:
@@ -160,7 +161,7 @@ theorem restartNames_bkRestAtNAL {ρ ρ' : ReqNames} (h : restartNames ρ ρ') (
     (L : List EntryModel) (D : backend.Data) :
     bkRestAtNAL ρ'.rd.kv.lt.mt (kvLeases ρ'.rd.kv L) ρ'.rd.kv.c0 b L D ↔
       bkRestAtNAL ρ.rd.kv.lt.mt (kvLeases ρ.rd.kv L) ρ.rd.kv.c0 b L D := by
-  obtain ⟨-, h2, h3, h4, -, -, -, -, -, -, -, -, -, -, -, -, ht⟩ := h.2.1
+  obtain ⟨-, h2, h3, h4, -, -, -, -, -, -, -, -, -, -, -, -, ht, -⟩ := h.2.1
   unfold kvLeases kvFold; rw [h2, h3, h4, ht]
 
 /-- (The restarted lessor's requested TTLs) **`tableReq` of a table is at most the records' TTLs**,
@@ -285,7 +286,7 @@ theorem dbImageOn_kv_congr {γ : ServerRaftNames} {γk γk' : KVNames} {i : w64}
   have hl : kvLeases γk (γ.pre ++ A) = kvLeases γk' (γ.pre ++ A) := by
     simp only [kvLeases, kvFold, h0, h1, h2]
   exact ⟨hi, ⟨hci, ht, by rw [← hl, ← h0, ← h3]; exact hrest, by rw [← ha]; exact hau⟩,
-    ⟨hre.1, by rw [hre.2]; simp only [kvClaim, h0]⟩⟩
+    ⟨hre.1, by rw [hre.2.1]; simp only [kvClaim, h0], hre.2.2⟩⟩
 
 /-- (no-mode N3 m5a) **An image at the start's auth state** (`imageRestAt`'s body) from the one image's
 (`imageRestAtOn`), when the committed log's auth state is the start's (at `au = false`, `kvAuth_st0_of_lb`). -/
@@ -309,7 +310,7 @@ theorem appliedPubM_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List Entr
   isplitr
   · ipureintro; rw [hai, hi]; word
   unfold kvAuth kvFold at hst
-  rw [← kvRaftOfOn_claimMaskFrom_fst _ _ (W64 0) A _ _ rfl, hst]; iexact Hp
+  rw [← kvRaftOfOn_kvMask_fst _ _ A _ _ rfl, hst]; iexact Hp
 
 /-- (no-mode N3 m5a) **The committed log's compaction revision is the cluster's permit**, over the one `kvInv`
 (`crevOf_permit`'s proof, with `kv_entry_claim_on` and `kv_revLbZ_of_rlogLb_on`). -/
@@ -497,34 +498,37 @@ theorem imageRestAt_auth (γk : KVNames) (bootLog : List EntryM) (i : w64)
   ⟨imageRestAt_authAt h, authBucketsAt_st0_empty (imageRestAt_authAt h)⟩
 
 open backend go_etcd_io.etcd.server.v3.storage in
-/-- (Probe P7) **The image's alarm bucket is empty**, at every committed log. -/
+/-- (Probe P7; #89 step 3 P3, §4(e)2) **The image's alarm bucket is its log's alarm set's**, at every committed
+log (`restModel_alarm`). -/
 theorem imageRestAt_alarm (γk : KVNames) (bootLog : List EntryM) (i : w64)
     (L : List EntryModel) (D : Data) (h : imageRestAt γk bootLog i L D) :
-    (D.lookup go!"alarm").getD ∅ = ∅ := by
+    (D.lookup go!"alarm").getD ∅ = alarmBk (kvAlarms γk.c0 L) := by
   obtain ⟨f, -, hb⟩ := imageRestAt_rest h
   rw [hb go!"alarm" (by decide) (by unfold auth.authBkts; decide), restLeasesWith_lookup_other _ _ _ _ (by decide),
-    restModel_keep _ _ _ _ (by decide) (by decide) (by decide)]
-  simp [restBoot, restBootBk]
+    restModel_alarm]
+  rfl
 
 open backend go_etcd_io.etcd.server.v3.storage in
 /-- (Restart S6 B2, the post's `srvRest`) **The tracked buckets after the constructors at a restart
 are the leased image's**: the backend's tracked buckets `rbData d.P D` with the constructors' writes
 (the lessor's `lease` bucket created, the auth store's buckets at `authBoot`/`∅`/`∅`, the alarm
-store's `∅`) agree on every bucket with the image's rest state (`bkRestAtL`'s, at its TTLs `f`): the
+store's `alarmBk (kvAlarms …)`, `restore`'s, #89 step 3 P3) agree on every bucket with the image's rest state (`bkRestAtL`'s, at its TTLs `f`): the
 constructors' writes are what the image already holds (`restModel_keep`: no committed entry changes
 them), the other tracked buckets are the image's, the untracked ones absent from both. -/
 theorem restartBk_eq (d : mvcc.KBReal) (D : Data) (c0 : w64) (bootLog : List EntryM)
     (L : List EntryModel) (f : w64 → w64) (ids : List w64)
     (hb : ∀ n ∈ mvcc.restBuckets,
-      D.lookup n = (apply.restLeasesWith f ids (restModel c0 bootLog L)).bk.lookup n) (n : GoString) :
+      D.lookup n = (apply.restLeasesWith f ids (restModel c0 bootLog L)).bk.lookup n)
+    (n : GoString) :
     ((((((rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅)).insert go!"auth"
-      authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" ∅).lookup n =
+      authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm"
+        (alarmBk (kvAlarms c0 L))).lookup n =
       (apply.restLeasesWith f ids (restModel c0 bootLog L)).bk.lookup n := by
   have hother : ∀ n, mvcc.leaseName ≠ n → go!"members" ≠ n → go!"cluster" ≠ n →
-      go!"members_removed" ≠ n →
+      go!"members_removed" ≠ n → go!"alarm" ≠ n →
       (apply.restLeasesWith f ids (restModel c0 bootLog L)).bk.lookup n = restBootBk.lookup n := by
-    intro n h0 h1 h2 h3
-    rw [restLeasesWith_lookup_other _ _ _ _ h0, restModel_keep _ _ _ _ h1 h2 h3]; rfl
+    intro n h0 h1 h2 h3 h4
+    rw [restLeasesWith_lookup_other _ _ _ _ h0, restModel_keep _ _ _ _ h1 h2 h3 h4]; rfl
   by_cases hn : n ∈ mvcc.restBuckets
   · have hn' := hn
     simp only [mvcc.restBuckets, List.mem_cons, List.not_mem_nil, or_false] at hn'
@@ -542,11 +546,13 @@ theorem restartBk_eq (d : mvcc.KBReal) (D : Data) (c0 : w64) (bootLog : List Ent
       | none => rw [h] at hp; cases hp
       | some x => rfl
     all_goals first
-      | (rw [hother _ (by decide) (by decide) (by decide) (by decide)]; simp [restBootBk])
+      | (rw [restLeasesWith_lookup_other _ _ _ _ (by decide), restModel_alarm,
+          GMap.lookup_insert])
+      | (rw [hother _ (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [restBootBk])
       | (rw [← hb _ hn]; simp only [GMap.lookup_insert_eq_iff]
          rw [rbData_real_lookup d D _ hn]; simp)
   · rw [hother n (fun h => hn (h ▸ by decide)) (fun h => hn (h ▸ by decide))
-      (fun h => hn (h ▸ by decide)) (fun h => hn (h ▸ by decide))]
+      (fun h => hn (h ▸ by decide)) (fun h => hn (h ▸ by decide)) (fun h => hn (h ▸ by decide))]
     have : d.P.RB n = false := by show decide (n ∈ mvcc.restBuckets) = false; simpa using hn
     simp only [mvcc.restBuckets, List.mem_cons, List.not_mem_nil, or_false, not_or] at hn
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hn
@@ -559,15 +565,17 @@ constructors' auth buckets are the model's boot ones whatever the image holds. -
 theorem restartBk_eqNA (d : mvcc.KBReal) (D : Data) (c0 : w64) (bootLog : List EntryM)
     (L : List EntryModel) (f : w64 → w64) (ids : List w64)
     (hb : ∀ n ∈ mvcc.restBuckets, ¬ auth.authBkts n →
-      D.lookup n = (apply.restLeasesWith f ids (restModel c0 bootLog L)).bk.lookup n) (n : GoString) :
+      D.lookup n = (apply.restLeasesWith f ids (restModel c0 bootLog L)).bk.lookup n)
+    (n : GoString) :
     ((((((rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅)).insert go!"auth"
-      authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" ∅).lookup n =
+      authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm"
+        (alarmBk (kvAlarms c0 L))).lookup n =
       (apply.restLeasesWith f ids (restModel c0 bootLog L)).bk.lookup n := by
   have hother : ∀ n, mvcc.leaseName ≠ n → go!"members" ≠ n → go!"cluster" ≠ n →
-      go!"members_removed" ≠ n →
+      go!"members_removed" ≠ n → go!"alarm" ≠ n →
       (apply.restLeasesWith f ids (restModel c0 bootLog L)).bk.lookup n = restBootBk.lookup n := by
-    intro n h0 h1 h2 h3
-    rw [restLeasesWith_lookup_other _ _ _ _ h0, restModel_keep _ _ _ _ h1 h2 h3]; rfl
+    intro n h0 h1 h2 h3 h4
+    rw [restLeasesWith_lookup_other _ _ _ _ h0, restModel_keep _ _ _ _ h1 h2 h3 h4]; rfl
   by_cases hn : n ∈ mvcc.restBuckets
   · have hn' := hn
     simp only [mvcc.restBuckets, List.mem_cons, List.not_mem_nil, or_false] at hn'
@@ -585,11 +593,13 @@ theorem restartBk_eqNA (d : mvcc.KBReal) (D : Data) (c0 : w64) (bootLog : List E
       | none => rw [h] at hp; cases hp
       | some x => rfl
     all_goals first
-      | (rw [hother _ (by decide) (by decide) (by decide) (by decide)]; simp [restBootBk])
+      | (rw [restLeasesWith_lookup_other _ _ _ _ (by decide), restModel_alarm,
+          GMap.lookup_insert])
+      | (rw [hother _ (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [restBootBk])
       | (rw [← hb _ hn (by simp [auth.authBkts])]; simp only [GMap.lookup_insert_eq_iff]
          rw [rbData_real_lookup d D _ hn]; simp)
   · rw [hother n (fun h => hn (h ▸ by decide)) (fun h => hn (h ▸ by decide))
-      (fun h => hn (h ▸ by decide)) (fun h => hn (h ▸ by decide))]
+      (fun h => hn (h ▸ by decide)) (fun h => hn (h ▸ by decide)) (fun h => hn (h ▸ by decide))]
     have : d.P.RB n = false := by show decide (n ∈ mvcc.restBuckets) = false; simpa using hn
     simp only [mvcc.restBuckets, List.mem_cons, List.not_mem_nil, or_false, not_or] at hn
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hn
@@ -603,7 +613,7 @@ image's committed log `A` (`srvRest`'s), from the tracked buckets after the cons
 cluster that grants leases, the lessor's live-set half, permits, requests and ever-set half; the
 applied table's ids empty in a cluster that grants none (`hng`), so that `srvIds` is the table's. -/
 theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (D : Data)
-    (d : mvcc.KBReal) (M : auth.AuthMode) (hM : M = .off) (cl : Loc) (H : IProp GF)
+    (d : mvcc.KBReal) (M : auth.AuthMode) (hM : M = .off) (cl : Loc) (H : apply.RestM → IProp GF)
     (c0 : w64) (boot : List EntryM)
     (hRO : E.RO = srvRestOwnH M d.γB cl H) (hpre : γr.raft.pre = []) (hc0 : γr.kv.c0 = c0)
     (hboot : γr.raft.raft.boot = boot)
@@ -613,9 +623,11 @@ theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : Li
     (hng : E.lg = false → (appliedTable γr A).ids = []) :
     rbOwnIn d.γB (kitSet M)
         (((((((rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅)).insert go!"auth"
-          authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" ∅)) ∗
+          authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" (alarmBk (kvAlarms c0 A)))) ∗
       (membership.clusterMem cl (restModel c0 boot A).mem ∗
-        membership.clusterVerTie cl (restModel c0 boot A).bk) ∗ H ∗
+        membership.clusterVerTie cl (restModel c0 boot A).bk) ∗
+      -- (#89 piece E) the objects at the rest state's alarm bucket: whatever rest state has the log's alarm set
+      (∀ r : apply.RestM, ⌜r.bk.lookup go!"alarm" = some (alarmBk (kvAlarms c0 A))⌝ -∗ H r) ∗
       apply.ltHalf E (appliedTable γr A).ids ∗ srvGrantIf E ∗ srvReqsIf E (appliedTable γr A) ∗
       (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRestB E γr k0 A := by
   obtain ⟨f, hf, hb⟩ := HbkR
@@ -636,7 +648,11 @@ theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : Li
   isplitl [Hrb Hmem Hvt HH]
   · rw [hRO]
     unfold srvRestOwnH srvRestOwn
-    iframe HH
+    isplitr [HH]
+    rotate_left
+    · iapply HH
+      ipureintro
+      rw [restLeasesWith_lookup_other _ _ _ _ (by decide), restModel_alarm]
     icases rbOwnIn_kit_rest M d.γB _ $$ Hrb with ⟨Hc, Hp⟩
     rw [apply.restLeasesWith_mem]
     iframe Hmem
@@ -665,7 +681,7 @@ image's committed log `A` (`srvRest`'s), from the tracked buckets after the cons
 cluster that grants leases, the lessor's live-set half, permits, requests and ever-set half; the
 applied table's ids empty in a cluster that grants none (`hng`), so that `srvIds` is the table's. -/
 theorem srvRestM_restart (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (D : Data)
-    (d : mvcc.KBReal) (M : auth.AuthMode) (cl : Loc) (H : IProp GF)
+    (d : mvcc.KBReal) (M : auth.AuthMode) (cl : Loc) (H : apply.RestM → IProp GF)
     (c0 : w64) (boot : List EntryM)
     (hRO : E.RO = srvRestOwnH M d.γB cl H) (hpre : γr.raft.pre = []) (hc0 : γr.kv.c0 = c0)
     (hboot : γr.raft.raft.boot = boot)
@@ -675,9 +691,11 @@ theorem srvRestM_restart (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : L
     (hng : E.lg = false → (appliedTableM γr A).ids = []) :
     rbOwnIn d.γB (kitSet M)
         (((((((rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅)).insert go!"auth"
-          authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" ∅)) ∗
+          authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" (alarmBk (kvAlarms c0 A)))) ∗
       (membership.clusterMem cl (restModel c0 boot A).mem ∗
-        membership.clusterVerTie cl (restModel c0 boot A).bk) ∗ H ∗
+        membership.clusterVerTie cl (restModel c0 boot A).bk) ∗
+      -- (#89 piece E) the objects at the rest state's alarm bucket: whatever rest state has the log's alarm set
+      (∀ r : apply.RestM, ⌜r.bk.lookup go!"alarm" = some (alarmBk (kvAlarms c0 A))⌝ -∗ H r) ∗
       apply.ltHalf E (appliedTableM γr A).ids ∗ srvGrantIf E ∗ srvReqsIf E (appliedTableM γr A) ∗
       (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRestMB E γr k0 A := by
   obtain ⟨f, hf, hb⟩ := HbkR
@@ -698,7 +716,11 @@ theorem srvRestM_restart (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : L
   isplitl [Hrb Hmem Hvt HH]
   · rw [hRO]
     unfold srvRestOwnH srvRestOwn
-    iframe HH
+    isplitr [HH]
+    rotate_left
+    · iapply HH
+      ipureintro
+      rw [restLeasesWith_lookup_other _ _ _ _ (by decide), restModel_alarm]
     icases rbOwnIn_kit_rest M d.γB _ $$ Hrb with ⟨Hc, Hp⟩
     rw [apply.restLeasesWith_mem]
     iframe Hmem

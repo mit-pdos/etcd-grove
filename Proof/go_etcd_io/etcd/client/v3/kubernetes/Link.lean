@@ -8,6 +8,8 @@ hand.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__Count
+public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__CountV
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__Get
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__GetV
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__List
@@ -28,7 +30,9 @@ public import Proof.go_etcd_io.etcd.client.v3.OpGet
 public import Proof.go_etcd_io.etcd.client.v3.OpPut
 public import Proof.go_etcd_io.etcd.client.v3.Op__applyOpts
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp__GetResponseRange
+public import Proof.go_etcd_io.etcd.client.v3.WithCountOnly
 public import Proof.go_etcd_io.etcd.client.v3.WithLimit
+public import Proof.go_etcd_io.etcd.client.v3.WithPrefix
 public import Proof.go_etcd_io.etcd.client.v3.WithRange
 public import Proof.go_etcd_io.etcd.client.v3.WithRev
 public import Proof.go_etcd_io.etcd.client.v3.cloneCompare
@@ -62,6 +66,18 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.kubernetes.Assumptions]
 
+theorem v3.wp_getPrefix :
+    EtcdGrove.getPrefix.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.getPrefix.wp_proof
+
+theorem v3.wp_WithPrefix :
+    EtcdGrove.WithPrefix.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.WithPrefix.wp_proof v3.wp_getPrefix
+
+theorem v3.wp_WithCountOnly :
+    EtcdGrove.WithCountOnly.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.WithCountOnly.wp_proof
+
 theorem v3.wp_WithRev :
     EtcdGrove.WithRev.spec (GF := GF) (hG := hG) :=
   EtcdGrove.WithRev.wp_proof
@@ -73,10 +89,6 @@ theorem v3.wp_WithLimit :
 theorem v3.wp_WithRange :
     EtcdGrove.WithRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.WithRange.wp_proof
-
-theorem v3.wp_getPrefix :
-    EtcdGrove.getPrefix.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.getPrefix.wp_proof
 
 theorem v3.wp_GetPrefixRangeEnd :
     EtcdGrove.GetPrefixRangeEnd.spec (GF := GF) (hG := hG) :=
@@ -149,11 +161,19 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.kubernetes.Assumptions]
 
+theorem Client.wp_CountV :
+    EtcdGrove.kubernetes.Client.Count.specV (GF := GF) (hG := hG) :=
+  EtcdGrove.kubernetes.Client.Count.wp_proofV v3.wp_WithPrefix v3.wp_WithCountOnly
+
+theorem Client.wp_Count [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.kubernetes.Client.Count.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.kubernetes.Client.Count.wp_proof Client.wp_CountV client.client_range_any_law_holds
+
 theorem Client.wp_GetV :
     EtcdGrove.kubernetes.Client.Get.specV (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.Get.wp_proofV v3.wp_WithRev v3.wp_WithLimit
 
-theorem Client.wp_Get [HasExt reflectExt] :
+theorem Client.wp_Get [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.Get.wp_proof Client.wp_GetV client.client_range_any_law_holds
 
@@ -161,7 +181,7 @@ theorem Client.wp_ListV :
     EtcdGrove.kubernetes.Client.List.specV (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.List.wp_proofV v3.wp_WithRev v3.wp_WithLimit v3.wp_WithRange v3.wp_GetPrefixRangeEnd
 
-theorem Client.wp_List [HasExt reflectExt] :
+theorem Client.wp_List [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.List.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.List.wp_proof Client.wp_ListV client.client_range_any_law_holds
 

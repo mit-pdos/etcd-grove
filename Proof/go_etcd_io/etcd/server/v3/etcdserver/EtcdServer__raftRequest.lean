@@ -64,6 +64,8 @@ local macro "rr_ok" : tactic => `(tactic| (
     · iexact Hga'
     isplitl [Hva']
     · iexact Hva'
+    isplitl [Hla']
+    · iexact Hla'
     iexact Hqa'
   iexact HQL))
 
@@ -173,7 +175,7 @@ theorem EtcdServer.raftRequest.wp_proofFloor (floor : Bool)
         -- (#102 item 5) an auth query's reply
         ihave #Hqa' := apply.authQueryAnsIs_of_ar res rq' _ o skip v hve $$ Hqa Hv
         ihave Hga' := grantAnsM_of_ar E res rq' o skip v hve $$ Hga Hv
-        ihave Hva' := revokeAnsM_of_ar E (kvLeases ρ.kv L).ids res rq' o skip v hve $$ Hva Hv
+        ihave ⟨Hva', Hla'⟩ := opAnsM_of_ar E (kvLeases ρ.kv L).ids _ res rq' o skip v hve $$ Hva Hv
         (try wp_auto)
         wp_apply hV ctx $$ [] as %val %Hval
         · iframe #

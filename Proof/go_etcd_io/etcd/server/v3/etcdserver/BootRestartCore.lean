@@ -230,7 +230,7 @@ theorem restEntry_memIdsOk (c0 : w64) (m : EntryModel) (r : apply.RestM)
               split
               · exact memIdsOk_insert h _ _ hid
               · exact memIdsOk_insert h _ _ hid
-          · exact h
+          · rw [apply.restAlarmOf_mem]; exact h
       · exact h
   · split
     · rename_i cc _

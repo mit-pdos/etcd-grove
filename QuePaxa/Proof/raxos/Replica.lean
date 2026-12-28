@@ -25,6 +25,7 @@ module
 public import QuePaxa.Proof.raxos.Proxy.Slots
 public import QuePaxa.Proof.raxos.Replica.Slots
 public import QuePaxa.Proof.raxos.Proposer.Slots
+public import Proof.net.http.ProxyEnv
 
 @[expose] public section
 
@@ -149,10 +150,12 @@ abbrev Server.NetworkInit.spec : Prop :=
     (App (Val (s @!! go.GoType.PointerType Server.ty @!! go!"NetworkInit")) (Val #()))
   {{ RET #(); serverNet γ c k s }}
 
-/-- `s.StartProposers()`. -/
+/-- `s.StartProposers()`. It dials every recorder with `grpc.Dial` and no `WithNoProxy()`, so it takes that no
+proxy variable is set (#102, 2026-12-25; the driver checks, `proxyEnvSet`). -/
 abbrev Server.StartProposers.spec : Prop :=
   ∀ (γ : QNames) (c : QConf) (k : Nat) (s : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ serverNet γ c k s }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ serverNet γ c k s ∗
+      EtcdGrove.http.noProxyEnv (hG := hG) }}
     (App (Val (s @!! go.GoType.PointerType Server.ty @!! go!"StartProposers")) (Val #()))
   {{ RET #(); serverProp γ c k s }}
 

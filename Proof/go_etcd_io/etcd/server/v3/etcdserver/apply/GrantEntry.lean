@@ -36,17 +36,18 @@ instance apply.grantFor_persistent (ua : GoInterface) (E : AEnv GF) :
     Persistent (apply.grantFor ua E) := by
   unfold apply.grantFor; infer_instance
 
-/-- The lease writer lends the tied backend's tokens and one guarded close. -/
-def apply.grantToks (E : AEnv GF) (g : LeaseGrantModel) (T : List w64)
+/-- The lease writer lends the tied backend's tokens and one guarded close: the grant's, at a chain that lets it through
+(`goes`, `grantGoes`; the capped chain refuses it before the lessor, `apply/capped.go:47`). -/
+def apply.grantToks (goes : Bool) (E : AEnv GF) (g : LeaseGrantModel) (T : List w64)
     (rs : apply.RestM) (Pre Q Post : IProp GF) : IProp GF :=
   iprop(∀ B : mvcc.KBReal, E.BkTie B -∗ E.BkTie B ∗ apply.bkWT B ∗ apply.bkRT B ∗
     mvcc.api.hookRun (E.Pk B) E.f Pre Q (apply.bkRd B) ∗
-    apply.grantClV E g T rs Q Post B)
+    apply.grantClV goes E g T rs Q Post B)
 
 theorem apply.grantToks_pack (E : AEnv GF) (g : LeaseGrantModel) (T : List w64)
     (rs : apply.RestM) (Pre Q Post : IProp GF) (log : mvcc.Log) (goes : Bool) :
-    apply.kvOwn E log ∗ apply.grantToks E g T rs Pre Q Post ∗ Pre ⊢
-    apply.mPreVRest goes E log Pre Q Post (apply.grantClV E g T rs Q Post) := by
+    apply.kvOwn E log ∗ apply.grantToks goes E g T rs Pre Q Post ∗ Pre ⊢
+    apply.mPreVRest goes E log Pre Q Post (apply.grantClV goes E g T rs Q Post) := by
   iintro ⟨Hk, Ht, HPre⟩
   iunfold apply.kvOwn at Hk
   icases Hk with ⟨Hw, Hbk, Hll, Hrd⟩
@@ -72,11 +73,11 @@ abbrev apply.Apply.specGrant : Prop :=
     dispatchKind rq = .leaseGrant → rq.leaseGrant = some g →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.grantFor ua E ∗ waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
-      apply.grantToks E g T rs Pre Q Post ∗ Pre ∗ apply.applyKV E Ch ua x ∗
+      apply.grantToks (grantGoes x.chain rq) E g T rs Pre Q Post ∗ Pre ∗ apply.applyKV E Ch ua x ∗
       ⌜apply.irrDecodeLe m.data rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq⌝ ∗
       apply.grantPermRq E rq ∗ apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.grantFresh E rq U ∗
       apply.revokeOwn E rq ∗ apply.applyTok E ∗ E.FS ∗ apply.ciSplit E Pre ∗
-      E.RO rs ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.grantPayload E rq cl T }}
+      E.RO rs ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.grantPayload E x.chain rq cl T }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.Apply))
       (Val #lg)) (Val #e)) (Val #ua)) (Val #w)) (Val #true))
   {{ (ar : Loc) (id' : w64), RET (PairV #ar #id'); apply.claimHalf E (apply.claimNext cl rq true) ∗ apply.lrOwn E ∗ RD ∗ E.FS ∗ apply.applyTok E ∗ apply.bkRTOf E ∗
@@ -90,7 +91,7 @@ abbrev apply.Apply.specGrant : Prop :=
             ∀ o skip, out = .dispatched o skip → apply.grantTTLMt E.mt rq true o t⌝ ∗ E.RO (apply.revokeRestA T rq true out
           (apply.grantRestA t rq true out (apply.restOut rq true out rs)))) ∗
         ⌜apply.grantOutOkA x.chain rq true T out⌝ ∗ apply.grantResA E rq out ar ∗
-        apply.revokeAnsRA E rq T out ar ∗
+        apply.opAnsRA E rq T rs out ar ∗
         ⌜apply.applyStepCl cl rq true x x' out ∧ apply.applyFloorOk rq true F x.log out⌝ ∗
         apply.applyResultIs rq true x.log ar out ∗ apply.applyAuthRes E.authMode x.chain rq true out ∗
         (⌜out.waived = false⌝ ∨ G ot id) }}

@@ -1,5 +1,5 @@
 /- `proxyEnvSet()` (`examples/etcd/dist/client/health.go`): `server.proxyEnvSet`'s code, and its spec: when it returns
-`false`, the process has no proxy variable set (`noProxyEnv`, `S5Interim.lean`). Lean-first. -/
+`false`, the process has no proxy variable set (net/http's `http.noProxyEnv`). Lean-first. -/
 module
 
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client
@@ -29,7 +29,7 @@ abbrev proxyEnvSet.spec : Prop :=
   ∀ [_S : ExtSemantics Fs.fsExt] [_ok : Fs.FsSemOk] [_hX : HasExt Fs.fsExt],
   {{ isPkgInit (PROP := IProp GF) pkg_id.internal.testlog }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.proxyEnvSet)) (Val #()))
-  {{ (b : Bool), RET #b; if b then iprop(True) else noProxyEnv (hG := hG) }}
+  {{ (b : Bool), RET #b; if b then iprop(True) else http.noProxyEnv (hG := hG) }}
 
 end spec
 

@@ -8,6 +8,7 @@ every file back from the decoder's streams (`walTie_files`, `wal.walClosable`). 
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.readWALNames
@@ -57,15 +58,15 @@ variable [os_sem : os.Assumptions] [bufio_sem : _root_.Perennial.bufio.Assumptio
 variable [errs_sem : _root_.Perennial.errors.Assumptions]
 
 set_option maxHeartbeats 400000 in
-/-- See the spec file's header. -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinned
+/-- `specPinned`, and a program can read the error (`errReadable`; p2-su-err, 2026-12-24). -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinnedRd
  [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
     (P : WalPbIn GF) (Mr : WalMarshal) (U : WalUnmarshal) (hU : U.Ok Mr) (hUs : U.SnapCoh)
     (HsO : Loc → HardStateM → IProp GF) (hHs : WalHsOwn P U HsO)
     (hEnv : WalDecEnvSupply (GF := GF))
     (wp_IsEof : errors.IsPathErrnoEof.spec (GF := GF) (hG := hG))
     (wp_Term : errors.IsPathErrnoTerm.spec (GF := GF) (hG := hG))
-    (wp_names : go_etcd_io.etcd.server.v3.storage.wal.readWALNames.spec (GF := GF) (hG := hG))
+    (wp_names : go_etcd_io.etcd.server.v3.storage.wal.readWALNames.specRd (GF := GF) (hG := hG))
     (wp_openFiles : go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.spec (GF := GF) (hG := hG))
     (wp_NewDecoder : go_etcd_io.etcd.server.v3.storage.wal.NewDecoder.spec (GF := GF) (hG := hG))
     (wp_Decode : go_etcd_io.etcd.server.v3.storage.wal.decoder.Decode.spec (GF := GF) (hG := hG))
@@ -79,7 +80,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
     (wp_Stat : os.File.Stat.spec (GF := GF) (hG := hG))
     (wp_Size : os.fileStat.Size.spec (GF := GF) (hG := hG))
     (wp_FName : os.fileStat.Name.spec (GF := GF) (hG := hG)) :
-    go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specPinned (W := W) Mr := by
+    go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specPinnedRd (W := W) Mr := by
   intro lg R jr r dir qd d lay X hj hpin hdl
   have hdl' : dir.length < 4096 := hdl.1
   wp_start as ⟨#Hzap, #Hok, Hpd, Hperm, HS, Hj⟩
@@ -95,7 +96,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
   wp_apply wp_names lg dir R lay.j (DFrac.own qd) 1 (.except X) (DFrac.own (1 : Qp).half) hj
     $$ [Hpd Hperm Hj] as %rn %err ⟨Hpd, Hperm, Hj, Hnm⟩
   · iframe; iframe #
-  icases Hnm with (⟨%ws, ⟨%herr, %hout⟩, Hws⟩ | ⟨%e, %herr, #He, #Ht, -⟩)
+  icases Hnm with (⟨%ws, ⟨%herr, %hout⟩, Hws⟩ | ⟨%e, %herr, #He, #Ht, #Hrd, -⟩)
   rotate_left
   · -- `readWALNames` failed
     subst herr
@@ -103,8 +104,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
     iapply HΦ
     iframe Hpd Hperm HS Hj
     ileft
-    isplitr
-    · ipureintro; nofun
+    iframe Hrd
     iapply wal.vseErrIs_of_term
     iframe Hosp Ht
   subst herr
@@ -133,7 +133,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
     $$ [Hpd Hperm Hj Hws] as %rsl %lsl %clo %err2 ⟨Hpd, Hperm, Hj, Hws, Hopen⟩
   · iframe; iframe #
   icases Hopen with (⟨%frs, %lfs, ⟨%herr2, %hfl, %hll⟩, Hrsl, Hrc, Hlsl, Hlc, Hfiles, Hcl⟩ |
-    ⟨%e, %herr, #He, Hte⟩)
+    ⟨%e, %herr, #He, #Hrd, Hte⟩)
   rotate_left
   · -- `openWALFiles` failed
     subst herr
@@ -143,8 +143,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
     iapply HΦ
     iframe Hpd Hperm HS Hj
     ileft
-    isplitr
-    · ipureintro; nofun
+    iframe Hrd
     iapply wal.vseErrIs_of_term
     iframe Hosp Ht
   subst herr2
@@ -259,8 +258,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
     icases Hans with (%hn0 | #Hans)
     · exact absurd hn0 (by simp)
     ihave %hueofp := decEnv_ueof_ptr IoE eof ueof $$ Hde
+    ihave #Hrd : errReadable (GF := GF) (GoInterface.ok ei) $$ []
+    · iunfold decUe at Hue; icases Hue with ⟨-, H⟩; iapply errReadableOrNil_ne _ (by simp); iexact H
     wp_join (Q := fun v => iprop(∃ b : Bool, ⌜v = #b⌝ ∗ err_ptr ↦ GoInterface.ok ei ∗
-        (if b then wal.vseErrIs (GoInterface.ok ei)
+        (if b then iprop(errReadable (GoInterface.ok ei) ∗ wal.vseErrIs (GoInterface.ok ei))
         else ⌜(∃ rest, (rdRest walCodec (fs.map (·.bs)) 0 0#32).recs = acc ++ rest ∧
           ∀ y ∈ rest.head?, y.typ = 0#64) ∨ (TailTorn walCodec Mr d lay ∧ ∃ y ∈ acc, y.typ = 0#64)⌝))) at (If _ _ (Val #false)) with [err]
     · iunfold isEofAns at Hans
@@ -282,7 +283,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
         -- `errors.Is(err, io.ErrUnexpectedEOF)`: `false` on an I/O error; it returns otherwise
         icases Hcase with (%hrec | ⟨%hio, #Hn⟩)
         · iunfold decUe at Hue
-          icases Hue with (%hn | #Ht | #Hn)
+          icases Hue with ⟨(%hn | #Ht | #Hn), -⟩
           · cases hn
           · ihave #Ht' := Ht
             iunfold errIsTerm at Ht'
@@ -295,6 +296,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
               · ipureintro; rfl
               iframe err
               simp only [↓reduceIte]
+              iframe Hrd
               iapply wal.vseErrIs_of_term
               iframe Hosp Ht
             · iexists false
@@ -314,6 +316,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
             · ipureintro; rfl
             iframe err
             simp only [↓reduceIte]
+            iframe Hrd
             iapply wal.vseErrIs_of_term
             iframe Hosp Ht
         · iunfold notUeof at Hn
@@ -327,6 +330,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
           · ipureintro; rfl
           iframe err
           simp only [↓reduceIte]
+          iframe Hrd
           iapply wal.vseErrIs_of_term
           iframe Hosp Ht
     iintro ⟨%b, %hv, err, Hb⟩
@@ -526,7 +530,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
       iframe Hpd Hperm HS Hj
       ileft
       iframe Hb
-      ipureintro; nofun
   · -- the body: `err == nil`
     dsimp only
     (try wp_auto)
@@ -813,7 +816,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
       · -- checked
         ihave #Hde2 := Hde
         iunfold decEnv at Hde2
-        icases Hde2 with ⟨-, -, #Hfmt, -, -, #Heof2, -, -, -, ⟨%ecm, #Hcm, #Hcmok, #Hcmnot, -, #Hcmt⟩, -⟩
+        icases Hde2 with ⟨-, -, #Hfmt, -, -, #Heof2, -, -, -, ⟨%ecm, #Hcm, #Hcmok, #Hcmnot, -, #Hcmt, -⟩, -⟩
         ihave %heofT := decEnv_eof_target _ _ _ $$ Hde
         wp_apply wp_Validate rcp r c' ecm eof heofT $$ [Hr] as %verr ⟨Hr, Hv⟩
         · iframe Hr; iframe #
@@ -842,6 +845,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
           ihave #HeX := wal.walInit_ErrCRCMismatch $$ Hw
           ihave #Herrs_HeX : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
           · iPkgInit
+          ihave #HeXv := HeX
           ihave #HeX_ok := wal.errVar_ok _ $$ Herrs_HeX HeX
           icases HeX_ok with ⟨%eX, #HeX, -, #HeXt, -⟩
           (try wp_auto)
@@ -859,8 +863,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
           iapply HΦ
           iframe Hpd Hperm HS Hj
           ileft
-          isplitr
-          · ipureintro; nofun
+          isplitl []
+          · iapply wal.errVar_readable _ _; iframe HeXv HeX
           iapply wal.vseErrIs_of_term
           iframe Hosp HeXt
     · -- another type
@@ -880,6 +884,38 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
       iframe
       ipureintro
       exact ⟨hL', hFA', hLO', hkD'⟩
+
+/-- See the spec file's header. -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinned
+ [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
+    (P : WalPbIn GF) (Mr : WalMarshal) (U : WalUnmarshal) (hU : U.Ok Mr) (hUs : U.SnapCoh)
+    (HsO : Loc → HardStateM → IProp GF) (hHs : WalHsOwn P U HsO)
+    (hEnv : WalDecEnvSupply (GF := GF))
+    (wp_IsEof : errors.IsPathErrnoEof.spec (GF := GF) (hG := hG))
+    (wp_Term : errors.IsPathErrnoTerm.spec (GF := GF) (hG := hG))
+    (wp_names : go_etcd_io.etcd.server.v3.storage.wal.readWALNames.specRd (GF := GF) (hG := hG))
+    (wp_openFiles : go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.spec (GF := GF) (hG := hG))
+    (wp_NewDecoder : go_etcd_io.etcd.server.v3.storage.wal.NewDecoder.spec (GF := GF) (hG := hG))
+    (wp_Decode : go_etcd_io.etcd.server.v3.storage.wal.decoder.Decode.spec (GF := GF) (hG := hG))
+    (wp_LastCRC : go_etcd_io.etcd.server.v3.storage.wal.decoder.LastCRC.spec (GF := GF) (hG := hG))
+    (wp_UpdateCRC : go_etcd_io.etcd.server.v3.storage.wal.decoder.UpdateCRC.spec (GF := GF) (hG := hG))
+    (wp_GetType : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.GetType.spec (GF := GF) (hG := hG))
+    (wp_GetCrc : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.GetCrc.spec (GF := GF) (hG := hG))
+    (wp_Validate : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.Validate.spec (GF := GF) (hG := hG))
+    (wp_SnapIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF) (hG := hG))
+    (wp_UnmarshalSnap : go_etcd_io.etcd.pkg.v3.pbutil.MustUnmarshalMessage.specWalSnap (GF := GF) (hG := hG) U)
+    (wp_Stat : os.File.Stat.spec (GF := GF) (hG := hG))
+    (wp_Size : os.fileStat.Size.spec (GF := GF) (hG := hG))
+    (wp_FName : os.fileStat.Name.spec (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specPinned (W := W) Mr := by
+  intro lg R jr r dir qd d lay X hj hpin hdl
+  iintro %Φ Hpre HΦ
+  wp_apply (go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinnedRd P Mr U hU hUs HsO hHs hEnv wp_IsEof wp_Term wp_names wp_openFiles wp_NewDecoder wp_Decode wp_LastCRC wp_UpdateCRC wp_GetType wp_GetCrc wp_Validate wp_SnapIndex wp_UnmarshalSnap wp_Stat wp_Size wp_FName lg R jr r dir qd d lay X hj hpin hdl) $$ Hpre as %sl %err ⟨H1, H2, H3, H4, Hr⟩
+  iapply HΦ
+  iframe H1 H2 H3 H4
+  icases Hr with (⟨#H1, H2⟩ | H)
+  · ileft; iframe H2; iapply errReadable_ne $$ H1
+  · iright; iexact H
 
 end proof
 

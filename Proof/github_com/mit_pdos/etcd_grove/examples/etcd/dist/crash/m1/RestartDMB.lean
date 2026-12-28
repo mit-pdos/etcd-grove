@@ -121,7 +121,7 @@ def restartDMB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → 
     (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF) (γ0 : SrvRaft)
     (L : GooseLocalGS GF) : RestartDM GF where
   Qd γd γf γB i Dn := iprop(bornRunCode c img eqD L γd γf (WLb L γf) γB i (metaIdx Dn) ∗ monoNatLbOwn γf (uint.nat (metaIdx Dn)) ∗
-    snapDirInvH (hG := ⟨G, Robust.atCtxD L⟩) (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)))
+    snapDirInvL (hG := ⟨G, Robust.atCtxD L⟩) (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)))
   RD _ _ := iprop(True)
   Tk γd γf γB i _ a := bornActive c img eqD L γd γf (WLb L γf) γB i a
   -- (integrator r4, member-start's (a) change 1) the ticket at the server and raft's restart commit: the born
@@ -175,7 +175,7 @@ theorem restartDMB_snapDir (c : DataNU) (img : GooseLocalGS GF → w64 → backe
     ∀ (γd γf : GName) (γB : BNames) (i : Ino) (D : backend.Data),
       (restartDMB c img eqD WLb γ0 L).Qd γd γf γB i D ⊢ (restartDMB c img eqD WLb γ0 L).Qd γd γf γB i D ∗
         ∃ γs : GName, ⌜P γs⌝ ∗
-          snapDirInvH (hG := ⟨G, Robust.atCtxD L⟩) sd' γs img' ((restartDMB c img eqD WLb γ0 L).Rm γd γf) := by
+          snapDirInvL (hG := ⟨G, Robust.atCtxD L⟩) sd' γs img' ((restartDMB c img eqD WLb γ0 L).Rm γd γf) := by
   intro γd γf γB i D
   subst hsd himg
   simp only [restartDMB]

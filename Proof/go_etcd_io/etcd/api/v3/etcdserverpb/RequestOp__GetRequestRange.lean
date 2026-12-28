@@ -47,6 +47,15 @@ theorem RequestOp.GetRequestRange.wp_proof : RequestOp.GetRequestRange.spec (GF 
       | (iapply HΦ; first | (cases Hop; iexact Hr) | (ipureintro; rfl) | (rw [← Hop]; simp only [txn.putTxnOp]; split <;> (try split) <;> ipureintro <;> rfl))
       | (exfalso; revert Hop; unfold txn.putTxnOp; split <;> (try split) <;> simp)
 
+theorem RequestOp.GetRequestRange.wp_proofField :
+    RequestOp.GetRequestRange.specField (GF := GF) (hG := hG) := by
+  intro p w rr
+  wp_start as ⟨%Hnn, #Hr, #Hrr⟩
+  wp_auto
+  wp_if_destruct
+  · exact absurd rfl Hnn
+  · wp_end
+
 end proof
 
 end EtcdGrove

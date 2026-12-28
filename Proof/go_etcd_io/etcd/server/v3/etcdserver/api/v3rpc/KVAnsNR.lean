@@ -60,7 +60,7 @@ def srvKVAnsNR (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
     | .put o => (srvKVAnsM on s E ρ γr wl c F d n tok).errP (.put o) m ∧
         m ∉ go_etcd_io.etcd.cache.v3.refusalDescs
     | .deleteRange o => (srvKVAnsM on s E ρ γr wl c F d n tok).errP (.deleteRange o) m ∧
-        m ∉ go_etcd_io.etcd.cache.v3.refusalDescs
+        m ∉ go_etcd_io.etcd.cache.v3.refusalDescs ∧ m ≠ go_etcd_io.etcd.cache.v3.noSpaceDesc
     | .txn cs ts es => (srvKVAnsM on s E ρ γr wl c F d n tok).errP (.txn cs ts es) m ∧
         m ∉ go_etcd_io.etcd.cache.v3.refusalDescs
   passL q e := match q with
@@ -176,7 +176,7 @@ theorem errMsgP_of_rangeErrOutNR (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
       (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)
       (by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide)
       (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide)
-      (by unfold authnNeverDescs; decide),
+      (by unfold soloErrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc authnNeverDescs; decide),
       notMem_of_prefix _ _ _ (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide)⟩
 
 /-- **A failed read-only `Txn`'s message** (`txnRoErrIs`) is no KV refusal's nor refusal's
@@ -242,7 +242,7 @@ theorem errMsgUnlisted_of_txnRoErrIsNR (err : GoInterface) (hne : err ≠ GoInte
 
 /-! ### A writing `Txn`'s error at an auth-off member (hServe kvNR, 2026-12-12) -/
 
-local macro "p2_tac" : tactic => `(tactic| ((try unfold kvMsgOk authnNeverDescs go_etcd_io.etcd.cache.v3.permissionDeniedDesc go_etcd_io.etcd.cache.v3.userEmptyDesc); (try unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc); (try unfold go_etcd_io.etcd.cache.v3.refusalDescs); decide))
+local macro "p2_tac" : tactic => `(tactic| ((try unfold nrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc); (try unfold kvMsgOk soloErrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc authnNeverDescs go_etcd_io.etcd.cache.v3.permissionDeniedDesc go_etcd_io.etcd.cache.v3.userEmptyDesc); (try unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc); (try unfold go_etcd_io.etcd.cache.v3.refusalDescs); decide))
 
 /-- **A KV write's apply error at an auth-off member** (`kvApplyErrIs`) gives no refusal and has a
 message no KV refusal's nor refusal's, unless a map key (all of them are). -/
@@ -455,7 +455,7 @@ theorem kvRangeOk_of_serverNR [_root_.Perennial.context.Assumptions] (hRange : E
       kvRangeOk s (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok) := by
   iintro ⟨#Hpkg, %Hany, #Hsrv, #Hsrd, #Hlb, #Hcca⟩
   iunfold kvRangeOk
-  iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+  iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrC, %Hok⟩ HΦ
   simp only [srvKVAnsNR, srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK, -⟩
   ihave #Hdep' := kvDep_of_depM ρ.kv.au s E ρ γr tok d $$ Hdep
@@ -493,7 +493,7 @@ theorem kvRangeOk_of_serverNR [_root_.Perennial.context.Assumptions] (hRange : E
     isplitr
     · ipureintro; exact ⟨rfl, Hrn⟩
     iexists h, W64 ((log.length : Int) - 1)
-    ihave ⟨#Hhf2, Hw, Hri⟩ := hdr_of_own _ h _ (mvcc.api.mvccReaders E.γ 1)
+    ihave ⟨#Hhf2, Hw, Hri⟩ := hdr_of_own _ h _ (mvcc.api.revRd E.γ true)
       (w64_last_ne_zero log Hlen.2.1 Hlen.2.2.1) $$ [$Hown]
     · iframe #; ipureintro; exact Hhn
     iframe Hhf2 Hw Hri
@@ -538,7 +538,6 @@ theorem kvRangeOk_of_serverNR [_root_.Perennial.context.Assumptions] (hRange : E
     simp only
     iframe Hrc Hcred Hlt HrO HNR HrR
 
-
 /-- **`raftKV`'s `Txn` conjunct in the server's auth mode, from `EtcdServer.Txn.spec`** (as the
 other conjuncts). -/
 theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
@@ -551,9 +550,9 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
   iintro ⟨#Hpkg, %Hany, #Hsrv, #Hsrd, #Hlb, #Hcca⟩
   iunfold kvTxnOk
   iintro %ctx %r %cs %ts %es %n' !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
-  obtain ⟨Hck, Hdp, HivT, HivE, Hin, Hro⟩ := Hok
+  obtain ⟨Hck, Hdp, HivT, HivE, Hro⟩ := Hok
   obtain ⟨ts', es', hts, hes, hm⟩ := txnModelOf_of_check Hck
-  simp only [srvKVAnsNR, srvKVAnsM] at Hin ⊢
+  simp only [srvKVAnsNR, srvKVAnsM] at Hro ⊢
   simp only [kvDepPreML, kvDepPreL, kvLeaseOkML] at Hro
   obtain ⟨Hro, Hrw⟩ := Hro
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK, #Hpin, -⟩
@@ -564,7 +563,7 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
   ihave #HrtF := txnReqHidden_frozen r cs ts es ts' es' hts hes (txnCheck_wireOk _ _ _ _ Hck) $$ [$Hr $HrH]
   ihave #Hrt := txn.txnRequestIsU_base r _ $$ HrtU
   generalize ht : ({ cmps := cs, thenOps := ts', elseOps := es' } : TxnModel) = t at hm ⊢
-  have hg := txnGetsOk_of_check _ _ _ _ _ Hck hm Hin
+  have hg := txnGetsOk_of_check _ _ _ _ _ Hck hm
   have hT := hTxn s E ρ γr wl c ci cd tok r t (opDepQ d) (rangeDepQM ρ.kv.au γr.kv d) none false F n
   cases hro : txn.txnReadonly t
   · -- a writing transaction: through raft, as `Put`
@@ -620,7 +619,7 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
       · ipureintro; exact ⟨by first | rfl | trivial, Hrn⟩
       iexists h, W64 (mvcc.writeRev x.log
         (txn.srvRunTxn (W64 (x.log.length : Int)) (mvcc.stateAfter x.log) t').2.1 : Int)
-      ihave ⟨#Hhf2, Hw, Hri⟩ := hdr_of_own _ h _ (mvcc.api.mvccReaders E.γ 1)
+      ihave ⟨#Hhf2, Hw, Hri⟩ := hdr_of_own _ h _ (mvcc.api.revRd E.γ true)
         (writeRev_ne_zero _ _ Hlen.1 (by have := Hlen.2; omega)) $$ [$Hown]
       · iframe #; ipureintro; exact Hhn
       iframe Hhf2 Hw Hri
@@ -703,8 +702,8 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
       · simp only [traceutil.ownTraceOpt]; itrivial
       ipureintro
       first
-        | exact fun _ => ⟨hg hro, Hany⟩
-        | exact ⟨fun _ => ⟨hg hro, Hany⟩, fun h => by cases h⟩
+        | exact fun _ => ⟨hg, Hany⟩
+        | exact ⟨fun _ => ⟨hg, Hany⟩, fun h => by cases h⟩
     ihave #Hcore := srvKVCoreM_of_readM ρ.kv.au s E γr $$ Hsrd
     icases Hres with (⟨%Herr, #Hcls, Hok'⟩ | ⟨%Hne, #HaE, #HwO, #HeR⟩)
     · obtain ⟨rfl, Hrn⟩ := Herr
@@ -723,7 +722,7 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
       isplitr
       · ipureintro; exact ⟨rfl, Hrn⟩
       iexists h, W64 ((log.length : Int) - 1)
-      ihave ⟨#Hhf2, Hw, Hri⟩ := hdr_of_own _ h _ (mvcc.api.mvccReaders E.γ 1)
+      ihave ⟨#Hhf2, Hw, Hri⟩ := hdr_of_own _ h _ (mvcc.api.revRd E.γ true)
         (w64_last_ne_zero log Hlen.2.1 Hlen.2.2.1) $$ [$Hown]
       · iframe #; ipureintro; exact Hhn
       iframe Hhf2 Hw Hri
@@ -784,8 +783,6 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
       simp only [hro, ↓reduceIte]
       iframe Hcred HeR
 
-
-
 /-- **`raftKV`'s `Put` conjunct at `srvKVAnsNR`** (hServe kvNR, 2026-12-12): `kvPutOk_of_serverM`'s
 proof, at an auth-off member the error giving no refusal at the marshal hint and its message none of
 the refusals' (`writeFail_nrOff`: the apply's error no auth store's, `kvApplyErrAt`; the proposal's
@@ -801,7 +798,7 @@ theorem kvPutOk_of_serverNR [_root_.Perennial.context.Assumptions]
   ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
   iunfold kvPutOk
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
-  have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o) := Hok.2.2
+  have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o) := Hok.2
   simp only [srvKVAnsNR, srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin, -⟩
   iunfold srvCall at Hcall
@@ -838,7 +835,7 @@ theorem kvPutOk_of_serverNR [_root_.Perennial.context.Assumptions]
     isplitr
     · ipureintro; exact ⟨trivial, Hrn⟩
     iexists h, W64 (x.log.length : Int)
-    ihave ⟨#Hhf2, Hw, Hri⟩ := hdr_of_own _ h (W64 (x.log.length : Int)) (mvcc.api.mvccReaders E.γ 1)
+    ihave ⟨#Hhf2, Hw, Hri⟩ := hdr_of_own _ h (W64 (x.log.length : Int)) (mvcc.api.revRd E.γ true)
       (w64_rev_ne_zero _ (by omega) (by have := Hlen.2; omega)) $$ [$Hown]
     · iframe #; ipureintro; exact Hhn
     iframe Hhf2 Hw Hri
@@ -957,7 +954,7 @@ theorem kvDeleteOk_of_serverNR [_root_.Perennial.context.Assumptions]
   ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
   iunfold kvDeleteOk
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
-  have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.deleteRange o) := Hok.2.2
+  have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.deleteRange o) := Hok.2
   simp only [srvKVAnsNR, srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin, -⟩
   iunfold srvCall at Hcall
@@ -991,7 +988,7 @@ theorem kvDeleteOk_of_serverNR [_root_.Perennial.context.Assumptions]
     isplitr
     · ipureintro; exact ⟨trivial, Hrn⟩
     iexists h, W64 ((mvcc.writeRev x.log (txn.delChanges (mvcc.stateAfter x.log) op') : Nat) : Int)
-    ihave ⟨#Hhf2, Hw, Hri⟩ := hdr_of_own _ h _ (mvcc.api.mvccReaders E.γ 1)
+    ihave ⟨#Hhf2, Hw, Hri⟩ := hdr_of_own _ h _ (mvcc.api.revRd E.γ true)
       (writeRev_ne_zero _ _ Hlen.1 (by have := Hlen.2; omega)) $$ [$Hown]
     · iframe #; ipureintro; exact Hhn
     iframe Hhf2 Hw Hri
@@ -1049,7 +1046,7 @@ theorem kvDeleteOk_of_serverNR [_root_.Perennial.context.Assumptions]
       isplitr
       · iexact Hh
       isplitr
-      · iapply errMsgUnlisted_mono _ _ _ (fun m h => ⟨trivial, h.2⟩) $$ HmU2
+      · iapply errMsgUnlisted_mono _ _ _ (fun m h => ⟨trivial, h.2, kvMsgOk_notNoSpace h.1⟩) $$ HmU2
       iframe Hrc HnrL
       iunfold deleteErrOk
       iframe Hrd
@@ -1069,7 +1066,7 @@ theorem kvDeleteOk_of_serverNR [_root_.Perennial.context.Assumptions]
       isplitr
       · iexact Hh
       isplitr
-      · iapply errMsgUnlisted_mono _ _ _ (fun m h => ⟨trivial, h.2⟩) $$ HmU2
+      · iapply errMsgUnlisted_mono _ _ _ (fun m h => ⟨trivial, h.2, kvMsgOk_notNoSpace h.1⟩) $$ HmU2
       iframe Hrc HnrL
       iunfold deleteErrOk
       iframe Hrd
@@ -1211,7 +1208,7 @@ theorem grpcErrOut_nr (P : GoString → Prop)
   iintro !> -
   iexists m
   iframe Hd
-  ipureintro; exact Hm
+  ipureintro; exact notRefusal_of_nr Hm
 
 /-- **A `Range`'s answer at `srvKVAnsNR` is no refusal** (`kvOut`'s error arm: `nrErr` of the
 server's error, and the fallback's message none of the refusals'). -/

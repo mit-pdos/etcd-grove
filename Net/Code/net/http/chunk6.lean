@@ -16,26 +16,6 @@ noncomputable section
 
 namespace net.http
 
-/-- badRequestError is a literal string (used by in the server in HTML,
-    unescaped) to tell the user why their request was bad. It should
-    be plain text without user info or other embedded errors.
-
-    go: server.go:1914:6 -/
-noncomputable def badRequestError.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "e"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "e" (App (Val (GoInstruction (GoAlloc go.string))) (Var "e"))
-  (Let "$r0" (App (Val (GoInstruction (Convert statusError.ty go.error))) (Let "$v0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val StatusBadRequest))
-  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "e"))
-  (App (Val (GoInstruction (CompositeLiteral statusError.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.int (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1")))])))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
-
 /-- go: server.go:1923:22 -/
 noncomputable def statusError.Error.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
@@ -2871,6 +2851,8 @@ noncomputable def newLoggingConn.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "baseName" (App (Val (GoInstruction (GoAlloc go.string))) (Var "baseName"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$lm0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.int)))) (App (Val (GoInstruction (GlobalVarAddr uniqNameNext))) (Val #())))
+  (Let "$lk0" (App (Val (GoInstruction (GoLoad go.string))) (Var "baseName"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType loggingConn.ty) _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoAlloc loggingConn.ty))) (Let "$v0" (Let "$a0" (Val #(go!"%s-%d"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "baseName")))
@@ -2885,7 +2867,7 @@ noncomputable def newLoggingConn.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.int)))) (App (Val (GoInstruction (GlobalVarAddr uniqNameNext))) (Val #())))) (App (Val (GoInstruction (GoLoad go.string))) (Var "baseName"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (App (Val (map.lookup1 go.string go.int)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.int)))) (App (Val (GoInstruction (GlobalVarAddr uniqNameNext))) (Val #())))) (App (Val (GoInstruction (GoLoad go.string))) (Var "baseName"))) (Val #(W64 1)))))))))
+  (App (App (App (Val (map.insert go.string)) (Var "$lm0")) (Var "$lk0")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (App (Val (map.lookup1 go.string go.int)) (Var "$lm0")) (Var "$lk0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GlobalVarAddr uniqNameMu))) (Val #())))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))

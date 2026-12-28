@@ -90,7 +90,7 @@ theorem Server.list.wp_proof
   wp_apply wp_with_defer as %defer defer
   wp_if_destruct
   · wp_if_destruct
-    · wp_apply wp_chance $$ [$Hsrv] as %b %Hb
+    · wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b %Hb
       have hns : ¬ (lo.LabelSelector' ≠ go!"" ∨ lo.FieldSelector' ≠ go!"") := by
         rw [← Hsel.1, ← Hsel.2]; simp_all
       cases b

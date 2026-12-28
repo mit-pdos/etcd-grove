@@ -4,7 +4,7 @@
 
 `typed.maxMembers`, Go's `deployment.MaxMembers`, in a module of its own: the deployment's
 well-formedness (`DeploymentDefs.lean`) bounds the members by it, and the interim axiom
-`bootstrap.wp_proof_dist` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapDist.lean`) takes the
+`bootstrap.wp_proof_dist` (deleted 2026-12-27, `BootDist.lean`) takes the
 initial cluster's size below it, without importing the deployment's definitions.
 -/
 module

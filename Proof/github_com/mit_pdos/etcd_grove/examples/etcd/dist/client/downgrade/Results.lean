@@ -31,13 +31,13 @@ variable [sem : go.Semantics]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- The generated stub at the two Downgrade registrations. -/
-theorem etcdserverpb.maintenanceClient.wp_Downgrade :
+theorem etcdserverpb.maintenanceClient.wp_Downgrade [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     maintenanceClient.Downgrade.spec (GF := GF) (hG := hG) :=
   maintenanceClient.Downgrade.wp_proof pbDowngradeRequestT_reg pbDowngradeResponseT_reg
     client.grpc.wp_StaticMethod client.grpc.ClientConn.wp_Invoke
 
 /-- `maintenance.Downgrade` on the client's own connection. -/
-theorem v3.maintenance.wp_Downgrade [HasExt reflectExt] :
+theorem v3.maintenance.wp_Downgrade [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     maintenance.Downgrade.spec (GF := GF) (hG := hG) :=
   maintenance.Downgrade.wp_proof
     (retryMaintenanceClient.Downgrade.wp_proof etcdserverpb.maintenanceClient.wp_Downgrade)

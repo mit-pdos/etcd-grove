@@ -35,6 +35,18 @@ abbrev RequestOp.GetRequestRange.spec : Prop :=
       | .get o => txn.rangeRequestIs r o
       | _ => ⌜r = null⌝ }}
 
+/-- `p.GetRequestRange()` of a non-nil `*RequestOp` whose `Request` oneof holds a
+`*RequestOp_RequestRange` `w`: `w.RequestRange` (read-only). -/
+abbrev RequestOp.GetRequestRange.specField : Prop :=
+  ∀ (p w rr : Loc),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ ⌜p ≠ null⌝ ∗
+      structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□
+        interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestRange.ty) #w ∗
+      structFieldRef etcdserverpb.RequestOp_RequestRange go!"RequestRange" w ↦□ rr }}
+    (App (Val (p @!! go.GoType.PointerType etcdserverpb.RequestOp.ty @!! go!"GetRequestRange"))
+      (Val #()))
+  {{ RET #rr; True }}
+
 end spec
 
 end EtcdGrove

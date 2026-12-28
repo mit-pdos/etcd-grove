@@ -77,6 +77,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvRaftLog
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvUber
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVModelDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVAuthModelDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVMask
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WorkloadDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVKeys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVWorkload
@@ -279,6 +280,10 @@ structure KVNames where
   /-- (#90, the promise ghost's S3, 2026-12-10, ruling R1) **The lease timing's names and constants**
   (`LeaseTimeNames`): one for the cluster, as `cret`. -/
   lt : LeaseTimeNames := {}
+  /-- (#102 item 16, 2026-12-24) **The cluster's one-shot right to disarm** (`disarmPend`, `disarmSent`): no `DEACTIVATE`
+  is proposed, and none is in the requested log, while it is unspent (`kvInv`'s `disarmLogOk`). One for the cluster, as
+  `cret`; a boot that hands it to nobody rules out every disarm. -/
+  dar : GName := 0
 
 
 /-- **Whether the cluster's requests may grant leases** (the lease-expiry plan's X7 option (iii),
@@ -308,19 +313,21 @@ state, the same model (its start index, chain and start log), the same requested
 mode and retention; a member's own names (its certificates' map `cok`, `hi`, `ids`) aside. -/
 def kvSame (γk γk' : KVNames) : Prop :=
   γk.st = γk'.st ∧ γk.c0 = γk'.c0 ∧ γk.ch0 = γk'.ch0 ∧ γk.log0 = γk'.log0 ∧
-    γk.rlog = γk'.rlog ∧ γk.cret = γk'.cret
+    γk.rlog = γk'.rlog ∧ γk.cret = γk'.cret ∧
+    -- (#102 item 16) the right to disarm
+    γk.dar = γk'.dar
 
-theorem kvSame_refl (γk : KVNames) : kvSame γk γk := ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+theorem kvSame_refl (γk : KVNames) : kvSame γk γk := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 theorem kvSame_symm {γk γk' : KVNames} (h : kvSame γk γk') : kvSame γk' γk := by
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
-  exact ⟨h1.symm, h2.symm, h3.symm, h4.symm, h5.symm, h6.symm⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
+  exact ⟨h1.symm, h2.symm, h3.symm, h4.symm, h5.symm, h6.symm, h7.symm⟩
 
 theorem kvSame_trans {γk γk' γk'' : KVNames} (h : kvSame γk γk') (h' : kvSame γk' γk'') :
     kvSame γk γk'' := by
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
-  obtain ⟨h1', h2', h3', h4', h5', h6'⟩ := h'
-  exact ⟨h1.trans h1', h2.trans h2', h3.trans h3', h4.trans h4', h5.trans h5', h6.trans h6'⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
+  obtain ⟨h1', h2', h3', h4', h5', h6', h7'⟩ := h'
+  exact ⟨h1.trans h1', h2.trans h2', h3.trans h3', h4.trans h4', h5.trans h5', h6.trans h6', h7.trans h7'⟩
 
 /-- The KV invariant's namespace (disjoint from raft's commit). -/
 def kvN : Namespace := nroot .@ "server_kv"
@@ -415,10 +422,11 @@ variable [GooseExts]
 /-- **The KV fold of the committed log `L`** (the no-mode plan, N1b-2, 2026-11-28): the auth-aware
 model `kvRaftOfOn` from the server's start (`srvAuthSt0`, the start log, the empty lease table):
 the auth state, the KV log and the lease table after `L`. (Lease timing S5 stage B, ledger 2026-12-07)
-Over the entries the fold sees (`claimMask`): a revocation a later lease-primary claim superseded is
-skipped, as the fork's apply skips it. -/
+Over the entries the fold sees (`kvMask`): a revocation a later lease-primary claim superseded is
+skipped, as the fork's apply skips it, and (#89 step 3) while a `NOSPACE` alarm is raised (`kvAlarms`), a request
+the capped applier refuses is skipped, as the capped chain refuses it. -/
 def kvFold (γk : KVNames) (L : List EntryModel) : OnState :=
-  kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)
+  kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (kvMask γk.c0 L)
 
 /-- **The latest lease-primary claim after the committed log `L`**: the `LeasePrimary` entries after the start
 numbered from `0`, the claim of an empty start backend, as every `KVNames` is built (`c0 = 0`, `log0 = [[], []]`;
@@ -427,8 +435,8 @@ def kvClaim (γk : KVNames) (L : List EntryModel) : w64 := claimAfter γk.c0 (W6
 
 /-- **On a log whose revocations all carry claim 0 the fold is the claim-free one** (ledger 2026-12-07). -/
 theorem kvFold_claim0 (γk : KVNames) (L : List EntryModel) (h : ∀ m ∈ L, revokesClaim0 m) :
-    kvFold γk L = kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L := by
-  unfold kvFold claimMask; rw [claimMaskFrom_claim0 _ _ L h]
+    kvFold γk L = kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (capMask γk.c0 L) := by
+  unfold kvFold kvMask claimMask; rw [claimMaskFrom_claim0 _ _ L h]
 
 /-- **The KV model of the committed log `L`**: the fold's log (until N1b-2, the auth-free
 `kvRaftOf γk.c0 γk.ch0 γk.log0 L`, which it equals on a log with no `AuthEnable`: `kvModel_off`). -/
@@ -439,7 +447,7 @@ within `w`, `kvWlOk`; `kvRaftOfOn_in`). -/
 theorem kvModel_in (γk : KVNames) (L : List EntryModel) (w : KVWl)
     (h : kvWlOk (some w) γk.log0 L) : mvcc.LogIn w.keys w.valMax (kvModel γk L) :=
   kvRaftOfOn_in w γk.c0 γk.ch0 _ _
-    (claimMaskFrom_forall (h w rfl).2 (fun _ _ _ hd => absurd rfl hd)) (h w rfl).1
+    (kvMask_forall (h w rfl).2 (fun _ _ _ hd => absurd rfl hd)) (h w rfl).1
 
 /-- **The auth state after the committed log `L`**: the fold's. -/
 def kvAuth (γk : KVNames) (L : List EntryModel) : auth.AuthState := (kvFold γk L).1
@@ -462,10 +470,10 @@ theorem kvLeases_nil (γk : KVNames) : kvLeases γk [] = [] := rfl
 auth-free model's. -/
 theorem kvFold_off (γk : KVNames) (L : List EntryModel) (h : noAuthEnable γk.c0 L) :
     (kvAuth γk L).enabled = false ∧
-      kvModel γk L = kvRaftOf γk.c0 γk.ch0 γk.log0 (claimMask γk.c0 L) ∧
-      kvLeases γk L = kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L) := by
-  obtain ⟨h1, h2⟩ := kvRaftOfOn_disabled γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L) rfl
-    (noAuthEnable_claimMask h)
+      kvModel γk L = kvRaftOf γk.c0 γk.ch0 γk.log0 (kvMask γk.c0 L) ∧
+      kvLeases γk L = kvTableOf γk.c0 γk.ch0 [] (kvMask γk.c0 L) := by
+  obtain ⟨h1, h2⟩ := kvRaftOfOn_disabled γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (kvMask γk.c0 L) rfl
+    (noAuthEnable_kvMask h)
   refine ⟨h1, ?_, ?_⟩
   · unfold kvModel kvFold kvRaftOf; rw [h2]
   · unfold kvLeases kvFold; rw [h2]; exact kvRaftSt_snd _ _ _ (γk.log0, [])
@@ -475,29 +483,29 @@ invariant at the auth setting `false`, no-mode N3 m5a amendment). (Lease timing 
 entries the fold sees (`claimMask`). -/
 theorem kvAuth_noAdmin (γk : KVNames) (L : List EntryModel) (h : noAdminAbove γk.c0 L) :
     kvAuth γk L = srvAuthSt0 :=
-  kvRaftOfOn_noAdmin γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L) (noAdminAbove_claimMask h)
+  kvRaftOfOn_noAdmin γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (kvMask γk.c0 L) (noAdminAbove_kvMask h)
 
 theorem kvModel_off (γk : KVNames) (L : List EntryModel) (h : noAuthEnable γk.c0 L) :
-    kvModel γk L = kvRaftOf γk.c0 γk.ch0 γk.log0 (claimMask γk.c0 L) := (kvFold_off γk L h).2.1
+    kvModel γk L = kvRaftOf γk.c0 γk.ch0 γk.log0 (kvMask γk.c0 L) := (kvFold_off γk L h).2.1
 
 theorem kvLeases_off (γk : KVNames) (L : List EntryModel) (h : noAuthEnable γk.c0 L) :
-    kvLeases γk L = kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L) := (kvFold_off γk L h).2.2
+    kvLeases γk L = kvTableOf γk.c0 γk.ch0 [] (kvMask γk.c0 L) := (kvFold_off γk L h).2.2
 
 /-- `kvModel_off` on a plain log (`plainLogM`, the auth-off invariant's). -/
 theorem kvModel_offM (γk : KVNames) (L : List EntryModel) {lm : lease.Mode}
-    (h : plainLogM lm L) : kvModel γk L = kvRaftOf γk.c0 γk.ch0 γk.log0 (claimMask γk.c0 L) :=
+    (h : plainLogM lm L) : kvModel γk L = kvRaftOf γk.c0 γk.ch0 γk.log0 (kvMask γk.c0 L) :=
   kvModel_off γk L (noAuthEnable_of_plainLogM _ L h)
 
 /-- `kvLeases_off` on a plain log. -/
 theorem kvLeases_offM (γk : KVNames) (L : List EntryModel) {lm : lease.Mode}
-    (h : plainLogM lm L) : kvLeases γk L = kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L) :=
+    (h : plainLogM lm L) : kvLeases γk L = kvTableOf γk.c0 γk.ch0 [] (kvMask γk.c0 L) :=
   kvLeases_off γk L (noAuthEnable_of_plainLogM _ L h)
 
 /-- **A plain committed log of the lease mode `none` has the empty lease table** (#90, 2026-12-07:
 `kvModelSt_plain`'s table, the guard `lm = .none → lt = []` with auth off). -/
 theorem kvLeases_plain_none (γk : KVNames) (L : List EntryModel) (h : plainLogM .none L) :
     kvLeases γk L = [] := by
-  rw [kvLeases_offM γk L h, kvTableOf_plainM _ _ _ (claimMaskFrom_forall h (fun _ _ _ hd => absurd rfl hd))]
+  rw [kvLeases_offM γk L h, kvTableOf_plainM _ _ _ (kvMask_forall h (fun _ _ _ hd => absurd rfl hd))]
 
 /-- The table of a log with no `AuthEnable` never holds the id `0`. -/
 theorem kvLeases_ne0_of (γk : KVNames) (L : List EntryModel) (h : noAuthEnable γk.c0 L) :
@@ -506,33 +514,74 @@ theorem kvLeases_ne0_of (γk : KVNames) (L : List EntryModel) (h : noAuthEnable 
 
 /-- The model's log extends the start log. -/
 theorem kvModel_extends (γk : KVNames) (L : List EntryModel) : γk.log0 <+: kvModel γk L :=
-  kvRaftOfOn_extends γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)
+  kvRaftOfOn_extends γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (kvMask γk.c0 L)
 
 /-- **The model grows with the raft log.** -/
 theorem kvModel_prefix (γk : KVNames) (A B : List EntryModel) (h : A <+: B) :
     kvModel γk A <+: kvModel γk B :=
-  kvRaftOfOn_prefix γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) _ _ (claimMaskFrom_prefix _ _ h)
+  kvRaftOfOn_prefix γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) _ _ (kvMask_prefix _ h)
 
 /-- The model grows by at most one revision per entry. -/
 theorem kvModel_length_le (γk : KVNames) (L : List EntryModel) :
     (kvModel γk L).length ≤ γk.log0.length + L.length := by
-  have := kvRaftOfOn_length_le γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)
-  unfold claimMask at this; rw [claimMaskFrom_length] at this; exact this
+  have := kvRaftOfOn_length_le γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (kvMask γk.c0 L)
+  rw [kvMask_length] at this; exact this
 
 /-- The fold after `L ++ [e]` is the step of `e` from the fold after `L`, for an entry that is not a
 revocation the latest claim skips (lease timing S5 stage B; `kvFold_snoc_mask` in general). -/
 theorem kvFold_snoc (γk : KVNames) (L : List EntryModel) (e : EntryModel)
-    (hs : ¬ revokeSkipped γk.c0 (kvClaim γk L) e) :
+    (hs : ¬ revokeSkipped γk.c0 (kvClaim γk L) e) (hc : capEntry γk.c0 (kvAlarms γk.c0 L) e = e) :
     kvFold γk (L ++ [e]) = kvEntryOn γk.c0 γk.ch0 (kvFold γk L) e := by
-  unfold kvClaim at hs; unfold kvFold claimMask
-  rw [claimMaskFrom_snoc, kvRaftOfOn_snoc, maskEntry_of_not hs]; try rfl
+  unfold kvClaim at hs; unfold kvFold
+  rw [kvMask_snoc, kvRaftOfOn_snoc, maskEntry_of_not hs, hc]; try rfl
+
+/-- (#89 step 3) **The fold after an entry the claim does not skip** is its step, or, when the capped applier refuses
+it (`NOSPACE` raised), the fold before it. -/
+theorem kvFold_snoc_or (γk : KVNames) (L : List EntryModel) (e : EntryModel)
+    (hs : ¬ revokeSkipped γk.c0 (kvClaim γk L) e) :
+    kvFold γk (L ++ [e]) = kvFold γk L ∨
+      kvFold γk (L ++ [e]) = kvEntryOn γk.c0 γk.ch0 (kvFold γk L) e := by
+  rcases capEntry_cases γk.c0 (kvAlarms γk.c0 L) e with h | ⟨-, h⟩
+  · exact Or.inr (kvFold_snoc γk L e hs h)
+  · left
+    unfold kvClaim at hs; unfold kvFold
+    rw [kvMask_snoc, kvRaftOfOn_snoc, maskEntry_of_not hs, h]
+    exact kvEntryOn_noData _ _ _ _ rfl
 
 /-- The fold after `L ++ [e]`: the step of the entry the fold sees (lease timing S5 stage B). -/
 theorem kvFold_snoc_mask (γk : KVNames) (L : List EntryModel) (e : EntryModel) :
     kvFold γk (L ++ [e]) =
-      if revokeSkipped γk.c0 (kvClaim γk L) e then kvFold γk L else kvEntryOn γk.c0 γk.ch0 (kvFold γk L) e := by
-  unfold kvFold claimMask kvClaim
-  rw [claimMaskFrom_snoc, kvRaftOfOn_snoc, kvEntryOn_maskEntry]; try rfl
+      if revokeSkipped γk.c0 (kvClaim γk L) e then kvFold γk L
+      else kvEntryOn γk.c0 γk.ch0 (kvFold γk L) (capEntry γk.c0 (kvAlarms γk.c0 L) e) := by
+  classical
+  unfold kvFold kvClaim
+  rw [kvMask_snoc, kvRaftOfOn_snoc]
+  by_cases hs : revokeSkipped γk.c0 (claimAfter γk.c0 (W64 0) L) e
+  · rw [if_pos hs]
+    unfold maskEntry; rw [if_pos hs, capEntry_dataNil _ _ _ rfl]
+    exact kvEntryOn_noData _ _ _ _ rfl
+  · rw [if_neg hs, maskEntry_of_not hs]
+
+/-- **A capped entry keeps the fold** (#89 step 3 P3: the capped applier refuses it, `kvEntryOn_noData`). -/
+theorem kvFold_snoc_capped (γk : KVNames) (L : List EntryModel) (e : EntryModel)
+    (hc : capEntry γk.c0 (kvAlarms γk.c0 L) e = { e with data := [] }) :
+    kvFold γk (L ++ [e]) = kvFold γk L := by
+  rw [kvFold_snoc_mask]
+  split
+  · rfl
+  · rw [hc]; exact kvEntryOn_noData _ _ _ _ rfl
+
+/-- A capped entry keeps the model's log. -/
+theorem kvModel_snoc_capped (γk : KVNames) (L : List EntryModel) (e : EntryModel)
+    (hc : capEntry γk.c0 (kvAlarms γk.c0 L) e = { e with data := [] }) :
+    kvModel γk (L ++ [e]) = kvModel γk L := by
+  unfold kvModel; rw [kvFold_snoc_capped γk L e hc]
+
+/-- A capped entry keeps the model's table. -/
+theorem kvLeases_snoc_capped (γk : KVNames) (L : List EntryModel) (e : EntryModel)
+    (hc : capEntry γk.c0 (kvAlarms γk.c0 L) e = { e with data := [] }) :
+    kvLeases γk (L ++ [e]) = kvLeases γk L := by
+  unfold kvLeases; rw [kvFold_snoc_capped γk L e hc]
 
 /-- **The mask after an entry the claim does not skip** (lease timing S5 stage B). -/
 theorem claimMask_snoc_of (γk : KVNames) (A : List EntryModel) (m : EntryModel)
@@ -541,10 +590,68 @@ theorem claimMask_snoc_of (γk : KVNames) (A : List EntryModel) (m : EntryModel)
   unfold kvClaim at hs; unfold claimMask
   rw [claimMaskFrom_snoc, maskEntry_of_not hs]
 
+/-- **Both masks after an entry neither skips** (#89 step 3). -/
+theorem kvMask_snoc_of (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (hs : ¬ revokeSkipped γk.c0 (kvClaim γk A) m) (hc : capEntry γk.c0 (kvAlarms γk.c0 A) m = m) :
+    kvMask γk.c0 (A ++ [m]) = kvMask γk.c0 A ++ [m] := by
+  unfold kvClaim at hs
+  rw [kvMask_snoc, maskEntry_of_not hs, hc]
+
 /-- **The mask of a plain log is plain** (a masked entry has no data). -/
 theorem plainLogM_claimMask {lm : lease.Mode} (c₀ : w64) {L : List EntryModel} (h : plainLogM lm L) :
     plainLogM lm (claimMask c₀ L) :=
   claimMaskFrom_forall h (fun _ _ _ hd => absurd rfl hd)
+
+/-- **The apply thread's chain after the committed log `L`** (#89 step 3, P1; §4 a9): the start's chain, wrapped
+in `capped` while `L` has raised a `NOSPACE` alarm (`uberApplier.restoreAlarms`, `uber_applier.go:74-84`: the
+capped applier over the base chain; `CORRUPT` is never raised by the logs the invariant admits). Every instance
+starts at `ch0 = alarmChain on false false`, where this is `alarmChain on (alarmHas … NOSPACE) false`
+(`kvChainAt_alarmChain`). -/
+def kvChainAt (γk : KVNames) (L : List EntryModel) : apply.Chain :=
+  if alarmHas (kvAlarms γk.c0 L) alarmTyNoSpace then .capped γk.ch0 else γk.ch0
+
+/-- At the empty log the chain is the start's. -/
+@[simp] theorem kvChainAt_nil (γk : KVNames) : kvChainAt γk [] = γk.ch0 := rfl
+
+/-- The chain's auth mode is the start's (the capped layer has none). -/
+@[simp] theorem kvChainAt_authOn (γk : KVNames) (L : List EntryModel) :
+    (kvChainAt γk L).authOn = γk.ch0.authOn := by
+  unfold kvChainAt; split <;> rfl
+
+/-- With no `NOSPACE` alarm raised after `L`, the chain is the start's. -/
+theorem kvChainAt_noAlarm (γk : KVNames) (L : List EntryModel)
+    (h : alarmHas (kvAlarms γk.c0 L) alarmTyNoSpace = false) : kvChainAt γk L = γk.ch0 := by
+  unfold kvChainAt; rw [h]; rfl
+
+/-- At a start chain `alarmChain on false false` (every instance's), the chain is `restoreAlarms`' of the
+alarm set after `L`. -/
+theorem kvChainAt_alarmChain (γk : KVNames) (L : List EntryModel) {on : Bool}
+    (h : γk.ch0 = apply.alarmChain on false false) :
+    kvChainAt γk L = apply.alarmChain on (alarmHas (kvAlarms γk.c0 L) alarmTyNoSpace) false := by
+  unfold kvChainAt; rw [h]
+  cases alarmHas (kvAlarms γk.c0 L) alarmTyNoSpace <;> simp [apply.alarmChain]
+
+/-- **The write is capped at the commit** (#89 step 3 P3, b3; coordinator-E #89 7601834417): the log `L` before
+its entry has raised `NOSPACE` (what `capEntry` reads) and the capped applier refuses the request. -/
+def cappedAt (γk : KVNames) (rq : apply.IRRModel) (L : List EntryModel) : Prop :=
+  alarmHas (kvAlarms γk.c0 L) alarmTyNoSpace = true ∧ apply.cappedRefuses rq = true
+
+/-- An entry of `rq` not capped at `L` is seen as it is. -/
+theorem capEntry_of_not_cappedAt (γk : KVNames) (rq : apply.IRRModel) (L : List EntryModel) (e : EntryModel)
+    (hdec : apply.irrDecode e.data = some rq) (h : ¬ cappedAt γk rq L) :
+    capEntry γk.c0 (kvAlarms γk.c0 L) e = e := by
+  rcases capEntry_cases γk.c0 (kvAlarms γk.c0 L) e with h' | ⟨⟨hn, -, -, -, rq', hd', hr⟩, -⟩
+  · exact h'
+  · rw [hdec] at hd'; cases hd'; exact absurd ⟨hn, hr⟩ h
+
+/-- An entry of `rq` capped at `L` above `c₀` is seen without its data. -/
+theorem capEntry_of_cappedAt (γk : KVNames) (rq : apply.IRRModel) (L : List EntryModel) (e : EntryModel)
+    (ht : e.typ = W32 0) (hd : e.data ≠ []) (hi : uint.Z γk.c0 < uint.Z e.index)
+    (hdec : apply.irrDecode e.data = some rq) (h : cappedAt γk rq L) :
+    capEntry γk.c0 (kvAlarms γk.c0 L) e = { e with data := [] } := by
+  classical
+  unfold capEntry
+  rw [if_pos ⟨h.1, ht, hd, hi, rq, hdec, h.2⟩]
 
 /-- **An entry whose request is no revocation is never skipped** (lease timing S5 stage B). -/
 theorem not_revokeSkipped_of_dec {c₀ c : w64} {e : EntryModel} {rq : apply.IRRModel}
@@ -1375,6 +1482,159 @@ def kvAu1G (γk : KVNames) (f : KVState → KVState) (G Q : KVState → IProp GF
 
 end kvGhostHF
 
+section disarmPure
+variable [GooseExts]
+
+/-! ## The right to disarm, and what a write says of the alarms when it fires (#102 item 16; `DisarmRight.lean`) -/
+
+/-- A request to disarm an alarm (`DEACTIVATE`, of any type). -/
+def isDisarm (rq : apply.IRRModel) : Prop :=
+  apply.dispatchKind rq = .alarm ∧ ∃ a, rq.alarm = some a ∧ a.action = alarmActDeactivate
+
+/-- **No `DEACTIVATE` above `c₀`** in the log `A` (as `noAdminAbove`). -/
+def noDisarmAbove (c₀ : w64) (A : List EntryModel) : Prop :=
+  ∀ m ∈ A, ∀ rq, m.typ = W32 0 → m.data ≠ [] → apply.irrDecode m.data = some rq →
+    uint.Z c₀ < uint.Z m.index → ¬ isDisarm rq
+
+/-- **The operation costs space**: a put, a lease grant, or a transaction with a put on either branch. While a `NOSPACE`
+alarm is on the applier refuses it (`apply/capped.go`; `kvOpCosts_refuses`). -/
+def kvOpCosts : KVOp → Bool
+  | .put _ | .leaseGrant _ _ => true
+  | .txn t => apply.txnHasPut t
+  | _ => false
+
+theorem noDisarmAbove_nil (c₀ : w64) : noDisarmAbove c₀ [] := by
+  intro m hm; cases hm
+
+theorem noDisarmAbove_prefix (c₀ : w64) (A B : List EntryModel) (h : A <+: B) (hB : noDisarmAbove c₀ B) :
+    noDisarmAbove c₀ A := fun m hm => hB m (h.subset hm)
+
+/-- The entry carries no `DEACTIVATE`. -/
+def entryNoDisarm (e : EntryModel) : Prop :=
+  ∀ rq, e.typ = W32 0 → e.data ≠ [] → apply.irrDecode e.data = some rq → ¬ isDisarm rq
+
+/-- An entry whose request is not an alarm request. -/
+theorem entryNoDisarm_of_kind {e : EntryModel} {d : List w8} {rq : apply.IRRModel} (hed : e.data = d)
+    (hdec : apply.irrDecode d = some rq) (h : apply.dispatchKind rq ≠ .alarm) : entryNoDisarm e := by
+  intro rq' _ _ h' hd
+  rw [hed, hdec] at h'
+  cases h'
+  exact h hd.1
+
+theorem noDisarmAbove_snoc (c₀ : w64) (A : List EntryModel) (e : EntryModel) (hA : noDisarmAbove c₀ A)
+    (he : entryNoDisarm e) : noDisarmAbove c₀ (A ++ [e]) := by
+  intro m hm rq ht hd hdec hi
+  rw [List.mem_append, List.mem_singleton] at hm
+  rcases hm with hm | rfl
+  · exact hA m hm rq ht hd hdec hi
+  · exact he rq ht hd hdec
+
+end disarmPure
+
+section disarmGhost
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- **The right to disarm, unspent** (exclusive). -/
+def disarmPend (γk : KVNames) : IProp GF := monoListAuthOwn (A := Unit) γk.dar 1 []
+
+/-- **The right to disarm is spent** (persistent). -/
+def disarmSent (γk : KVNames) : IProp GF := monoListLbOwn (A := Unit) γk.dar [()]
+
+instance disarmPend_timeless (γk : KVNames) : Timeless (disarmPend (GF := GF) γk) := by
+  unfold disarmPend; infer_instance
+instance disarmSent_timeless (γk : KVNames) : Timeless (disarmSent (GF := GF) γk) := by
+  unfold disarmSent; infer_instance
+instance disarmSent_persistent (γk : KVNames) : Persistent (disarmSent (GF := GF) γk) := by
+  unfold disarmSent; infer_instance
+
+/-- **The KV invariant's clause at its log `L`** (a new conjunct of `kvInv`'s log slot): no `DEACTIVATE` committed, or
+the right spent. -/
+def disarmLogOk (γk : KVNames) (L : List EntryModel) : IProp GF :=
+  iprop(⌜noDisarmAbove γk.c0 L⌝ ∨ disarmSent γk)
+
+instance disarmLogOk_persistent (γk : KVNames) (L : List EntryModel) :
+    Persistent (disarmLogOk (GF := GF) γk L) := by
+  unfold disarmLogOk; infer_instance
+instance disarmLogOk_timeless (γk : KVNames) (L : List EntryModel) :
+    Timeless (disarmLogOk (GF := GF) γk L) := by
+  unfold disarmLogOk; infer_instance
+
+/-- **What a proposal owes** (a new conjunct of `reqPropOk`'s alarm arm; persistent): a `DEACTIVATE` only once the right
+is spent. -/
+def disarmPropOk (γk : KVNames) (rq : apply.IRRModel) : IProp GF :=
+  iprop(⌜¬ isDisarm rq⌝ ∨ disarmSent γk)
+
+instance disarmPropOk_persistent (γk : KVNames) (rq : apply.IRRModel) :
+    Persistent (disarmPropOk (GF := GF) γk rq) := by
+  unfold disarmPropOk; infer_instance
+
+/-- The clause at a commit: from the proposal's. -/
+theorem disarmLogOk_snoc (γk : KVNames) (L : List EntryModel) (e : EntryModel) (rq : apply.IRRModel)
+    (hdec : apply.irrDecode e.data = some rq) :
+    ⊢ disarmLogOk (GF := GF) γk L -∗ disarmPropOk γk rq -∗ disarmLogOk γk (L ++ [e]) := by
+  iintro H1 H2
+  iunfold disarmLogOk at H1
+  iunfold disarmPropOk at H2
+  unfold disarmLogOk
+  icases H1 with (%h1 | H1)
+  · icases H2 with (%h2 | H2)
+    · ileft; ipureintro
+      exact noDisarmAbove_snoc γk.c0 L e h1 (fun rq' _ _ h' => by rw [hdec] at h'; cases h'; exact h2)
+    · iright; iexact H2
+  · iright; iexact H1
+
+/-- The clause at the commit of an entry that carries no `DEACTIVATE`. -/
+theorem disarmLogOk_snoc_no (γk : KVNames) (L : List EntryModel) (e : EntryModel) (he : entryNoDisarm e) :
+    disarmLogOk (GF := GF) γk L ⊢ disarmLogOk γk (L ++ [e]) := by
+  iintro H1
+  iunfold disarmLogOk at H1
+  unfold disarmLogOk
+  icases H1 with (%h1 | H1)
+  · ileft; ipureintro; exact noDisarmAbove_snoc γk.c0 L e h1 he
+  · iright; iexact H1
+
+/-- **What a write tells its client when it fires at `σ`** (persistent): its entry's place in the cluster's log, right
+after a log `L` at `σ`, where no `NOSPACE` alarm was on. Nothing for an operation that costs no space. -/
+def spaceOffAt (γk : KVNames) (op : KVOp) (σ : KVState) : IProp GF :=
+  iprop(⌜kvOpCosts op = true⌝ → ∃ (L : List EntryModel) (e : EntryModel),
+    monoListLbOwn γk.rlog (L ++ [e]) ∗ disarmLogOk γk L ∗
+    ⌜kvModelSt γk L = σ ∧ kvModelSt γk (L ++ [e]) = kvOpStep op σ ∧
+      alarmHas (kvAlarms γk.c0 L) alarmTyNoSpace = false⌝)
+
+/-- **A client's update by `op`, fired at most once, told `spaceOffAt` when it fires.** `reqPropOkW`'s third form, and the
+view's contracts of `Put` and of a writing `Txn` (`etcdPutSpecV`, `txnUpdKV`), take it in place of `kvOpAu1`, which gives
+it (`kvOpAu1S_of`): what a client that ignores the clause holds today still suffices. -/
+def kvOpAu1S (γk : KVNames) (op : KVOp) (Q : KVState → IProp GF) : IProp GF :=
+  kvAu1G γk (kvOpStep op) (spaceOffAt γk op) Q
+
+/-- **What a write is told when it fires, in the auth mode `on`**: with auth on its grant `Gr`, with auth off that no
+`NOSPACE` alarm was on (`spaceOffAt`). -/
+abbrev kvToldM (on : Bool) (γk : KVNames) (op : KVOp) (Gr : KVState → IProp GF) : KVState → IProp GF :=
+  match on with
+  | true => Gr
+  | false => spaceOffAt γk op
+
+omit raftAsm in
+/-- **The same cluster's names tell the same of a write** (`kvSame`). -/
+theorem spaceOffAt_same {γk γk' : KVNames} (h : kvSame γk γk') (op : KVOp) (σ : KVState) :
+    spaceOffAt (GF := GF) γk op σ = spaceOffAt γk' op σ := by
+  obtain ⟨-, h2, h3, h4, h5, -, h7⟩ := h
+  unfold spaceOffAt disarmLogOk disarmSent kvModelSt kvLeases kvModel kvFold
+  rw [h2, h3, h4, h5, h7]
+
+omit raftAsm in
+theorem kvOpAu1S_same {γk γk' : KVNames} (h : kvSame γk γk') (op : KVOp) (Q : KVState → IProp GF) :
+    kvOpAu1S (GF := GF) γk op Q = kvOpAu1S γk' op Q := by
+  unfold kvOpAu1S kvAu1G etcdKV
+  rw [funext (spaceOffAt_same h op), h.1]
+
+end disarmGhost
+
 section kvGhost
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -1469,6 +1729,22 @@ theorem kvAu1_G (γk : KVNames) (f : KVState → KVState) (G Q : KVState → IPr
     kvAu1 (GF := GF) γk f Q ⊢ kvAu1G γk f G Q := by
   unfold kvAu1 kvAu1G
   exact aupd_post_mono (fun _ _ => sep_mono_right sep_elim_left)
+
+omit raftAsm in
+/-- A write's update not told `spaceOffAt` is one told it. -/
+theorem kvOpAu1S_of (γk : KVNames) (op : KVOp) (Q : KVState → IProp GF) :
+    kvOpAu1 (GF := GF) γk op Q ⊢ kvOpAu1S γk op Q := by
+  unfold kvOpAu1 kvOpAu1S kvAu1 kvAu1G
+  exact aupd_post_mono (fun _ _ => sep_mono_right sep_elim_left)
+
+omit raftAsm in
+/-- An operation that costs no space is told nothing. -/
+theorem kvOpAu1_of_S (γk : KVNames) (op : KVOp) (Q : KVState → IProp GF) (h : kvOpCosts op = false) :
+    kvOpAu1S (GF := GF) γk op Q ⊢ kvOpAu1 γk op Q := by
+  unfold kvOpAu1 kvOpAu1S kvAu1G kvAu1
+  exact aupd_post_mono (fun _ _ => sep_mono_right (sep_emp.2.trans (sep_mono_right (by
+    unfold spaceOffAt
+    iintro - %hc; rw [h] at hc; cases hc))))
 
 end kvGhost
 
@@ -1776,13 +2052,15 @@ abbrev kvCongr (γk γk' : KVNames) : Prop :=
     (kvPfxOk γk ↔ kvPfxOk γk') ∧
     γk.dep = γk'.dep ∧ γk.lp = γk'.lp ∧ γk.rt = γk'.rt ∧ γk.clk = γk'.clk ∧
     -- (#90, the promise ghost's S3b) the lease timing's names and constants (`KVNames.lt`), the cluster's
-    γk.lt = γk'.lt
+    γk.lt = γk'.lt ∧
+    -- (#102 item 16) the right to disarm, the cluster's
+    γk.dar = γk'.dar
 
 /-- `kvCongr` is symmetric. -/
 theorem kvCongr.symm {γk γk' : KVNames} (h : kvCongr γk γk') : kvCongr γk' γk := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h8, h9, h10, h11, hw, h12, hd, hl, hr, hc, ht⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h8, h9, h10, h11, hw, h12, hd, hl, hr, hc, ht, hda⟩ := h
   exact ⟨h1.symm, h2.symm, h3.symm, h4.symm, h5.symm, h6.symm, h8.symm, h9.symm,
-    h10.symm, h11.symm, hw.symm, h12.symm, hd.symm, hl.symm, hr.symm, hc.symm, ht.symm⟩
+    h10.symm, h11.symm, hw.symm, h12.symm, hd.symm, hl.symm, hr.symm, hc.symm, ht.symm, hda.symm⟩
 
 /-- `kvCongr` keeps the workload pin's name (so the pin, `kvWlIs_congr`). -/
 theorem kvCongr.wlg {γk γk' : KVNames} (h : kvCongr γk γk') : γk.wlg = γk'.wlg :=
@@ -1794,7 +2072,7 @@ height or its slots and prefix. -/
 theorem kvInv_congr (γs : ServerRaftNames) (γk γk' : KVNames)
     (h : kvCongr γk γk') :
     kvInvOff (GF := GF) γs γk = kvInvOff γs γk' := by
-  obtain ⟨h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, h13, hd, hl, hr, hc, ht⟩ := h
+  obtain ⟨h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, h13, hd, hl, hr, hc, ht, -⟩ := h
   unfold kvInvOff kvDepInv kvGrantDep kvDepHalf depIds depositAU kvAu1G etcdKV expiryEvK validUntilK
     validUntilUnderK promiseWitK kvClaim realTimeLbK kvWorkOff kvGrantIds idUnclaimed entryClaim kvModelSt kvLeases kvModel kvFold idRegdAt idWaitIs cmpLogOk
     cmpEntryOk kvModel kvFold kvLogSmall kvWlIs
@@ -2011,17 +2289,17 @@ def kvAppliedL (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) (l :
   iprop(srvRLogLb γ A ∗ ghostVar γk.hi (1 : Qp).half l.length ∗ kvCert γk l ∗
     ⌜l = kvModel γk A⌝)
 
-/-- `kvAppliedL` of the apply thread's state `x`, at the start's chain (the plain log does not
-change it), its compaction revision the committed log's (`crevOf`; M2 apply item 4's last clause,
+/-- `kvAppliedL` of the apply thread's state `x`, at the chain the log's alarms give (`kvChainAt`: the
+start's, `capped` while a `NOSPACE` alarm is raised; #89 step 3 P1, until then the start's), its compaction revision the committed log's (`crevOf`; M2 apply item 4's last clause,
 landed at #7-cmp's Freeze, 2026-11-02: the snapshot's image carries it). -/
 def kvApplied (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) (x : apply.ApplyKV) :
     IProp GF :=
-  iprop(kvAppliedL γ γk A x.log ∗ ⌜x.chain = γk.ch0 ∧ x.crev = crevOf γk A⌝)
+  iprop(kvAppliedL γ γk A x.log ∗ ⌜x.chain = kvChainAt γk A ∧ x.crev = crevOf γk A⌝)
 
 /-- **What a put of `op` needs** (2026-10-14, unit T1; 2026-10-15, unit T2: any flags but a
 lease): the lease `0`, and its client's update; since 2026-10-19 (D21 M6) fired at most once. -/
 def putPermit (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF) : IProp GF :=
-  iprop(⌜op.leaseID = W64 0⌝ ∗ kvOpAu1 γk (.put op) Q)
+  iprop(⌜op.leaseID = W64 0⌝ ∗ kvOpAu1S γk (.put op) Q)
 
 /-- **What a delete of `op` needs** (2026-10-15, unit T2): its client's update, fired at most once
 (`kvOpAu1`, as a put's since D21 M6; 2026-10-20, linkv-txn stage A). (Until N1b-4 also its range
@@ -2039,7 +2317,7 @@ its size clauses, which the gRPC layer's checks give, `v3rpc.txnShape_of_check`)
 (`txnPlainL`), as `txnPermitM`'s. -/
 def txnPermit (γk : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜(txn.txnPlainK t ∨ (γk.lm = .revocable ∧ txnPlainL t)) ∧ txn.txnShape t ∧ txn.txnKeysNodup t⌝ ∗
-    kvOpAu1 γk (.txn t) Q)
+    kvOpAu1S γk (.txn t) Q)
 
 /-- **What a proposal of `rq` needs** (2026-10-14, unit T1; 2026-10-15, unit T2: every plain
 write), with the result `Qr` its update gives: a plain request with no KV write (no put, no
@@ -2048,21 +2326,24 @@ with its client's update (`Qr L` the client's `□ Q` at the state of `L`'s mode
 (2026-10-18) either of a good shape (`rqShape`: the apply's premise at every log but for its size
 clauses). (Until N1b-4 also no range end `[0]`.) Since D19q (2026-10-18) plain (`plainReq`). (M2's apply side, item 6: the
 write forms, `reqPropOk`'s first disjunct.) (#90 step 2, ledger 2026-12-08) A KV write's forms a request of the
-auth-on log at the lease mode (`plainReqL γk.lm`): at the revocable mode a leased put or transaction too. -/
+auth-on log at the lease mode (`plainReqL γk.lm`): at the revocable mode a leased put or transaction too. (#89 step 3
+P3, b1, coordinator-E #89 7601834417) A write's result is also met when it is capped at the commit (`cappedAt`: the
+capped applier answers `ErrNoSpace`, `apply/capped.go:33-46`, and the update stays unfired). (#102 item 16, 2026-12-24)
+The third form's update is told, when it fires, that no `NOSPACE` alarm was on (`kvOpAu1S`). -/
 def reqPropOkW (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :
     IProp GF :=
   iprop((⌜plainReq rq ∧ ¬ writeKind (apply.dispatchKind rq) ∧ rqShape γk.lm rq ∧
       Qr = fun _ => iprop(True)⌝) ∨
     (∃ (op : KVOp) (Q : KVState → IProp GF), ⌜plainReqL γk.lm rq ∧ reqKVOp rq = some op ∧
-        rqShape γk.lm rq ∧ Qr = fun L => iprop(□ Q (kvModelSt γk L))⌝ ∗
+        rqShape γk.lm rq ∧ Qr = fun L => iprop(⌜cappedAt γk rq L⌝ ∨ □ Q (kvModelSt γk L))⌝ ∗
       -- (FIT (A) step 2, #81) the cluster's workload, the request within it
       (∃ wl, kvWlIs γk wl ∗ ⌜reqInWO wl rq⌝) ∗ kvOpAu γk op Q) ∨
     -- (2026-10-19, D21 M6) its client's update fired at most once, the result left at the
     -- token `γc` (`kvRes`)
     (∃ (op : KVOp) (Q : KVState → IProp GF) (γc : GName), ⌜plainReqL γk.lm rq ∧
         reqKVOp rq = some op ∧ rqShape γk.lm rq ∧
-        Qr = fun L => kvRes γc Q (kvModelSt γk L)⌝ ∗
-      (∃ wl, kvWlIs γk wl ∗ ⌜reqInWO wl rq⌝) ∗ kvOpAu1 γk op Q))
+        Qr = fun L => iprop(⌜cappedAt γk rq L⌝ ∨ kvRes γc Q (kvModelSt γk L))⌝ ∗
+      (∃ wl, kvWlIs γk wl ∗ ⌜reqInWO wl rq⌝) ∗ kvOpAu1S γk op Q))
 
 end kvGhost
 
@@ -2245,7 +2526,7 @@ omit raftAsm in
 /-- The same cluster's KV names have one compaction permit (C3's watch side). -/
 theorem kvCmpPermit_same (γk γk' : KVNames) (h : kvSame γk γk') :
     kvCmpPermit (GF := GF) γk = kvCmpPermit γk' := by
-  have hc : γk.cret = γk'.cret := h.2.2.2.2.2
+  have hc : γk.cret = γk'.cret := h.2.2.2.2.2.1
   obtain ⟨-, h2, h3, h4, h5, -⟩ := h
   funext c
   unfold kvCmpPermit kvRevLbZ kvModel kvFold
@@ -2355,7 +2636,8 @@ its claim not `0`), its result trivial, with a later credit and the expiry evide
 def reqPropOkL (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) : IProp GF :=
   iprop((∃ (op : KVOp) (Q : KVState → IProp GF) (γc γg : GName) (τ0 : Rat),
       ⌜(grantPropOk γk.lm rq ∨ (revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim = W64 0)) ∧ rqShape γk.lm rq ∧
-        reqKVOp rq = some op ∧ Qr = fun L => iprop(kvRes γc Q (kvModelSt γk L) ∗ grantOutK γk rq τ0 γg L)⌝ ∗
+        reqKVOp rq = some op ∧
+        Qr = fun L => iprop(⌜cappedAt γk rq L⌝ ∨ (kvRes γc Q (kvModelSt γk L) ∗ grantOutK γk rq τ0 γg L))⌝ ∗
       (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0) ∗
       grantIdOwn γk rq ∗ grantDepOwn γk rq ∗ kvAu1 γk (kvOpStep op) Q) ∨
     ⌜revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim ≠ W64 0 ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝ ∗
@@ -2373,8 +2655,9 @@ revocation; until then their results trivial and no client's update). At `γk.lg
 generated id's claim right in the revocable mode (`grantIdOwn`), which the commit deposits in the
 KV invariant (`kvGrantIds`). (Lease timing S5 stage B, ledger 2026-12-07, "the proposal and entry
 predicates admit a `LeasePrimary` request":) or, at every lease mode, a lease-primary claim
-(`primaryPropOk`), its result trivial: no write, the KV state unchanged. (#98 Alarm GET, ledger 2026-12-19) Or, at
-every lease mode, an alarm read (`alarmGetPropOk`), its result trivial: no write, no claim, the KV state unchanged. -/
+(`primaryPropOk`), its result trivial: no write, the KV state unchanged. (#89 step 3 P3, c6) (#89 piece E)
+Or, at every lease mode, an alarm request the server admits (`alarmPropOk`), its result trivial; (#102 item 16,
+2026-12-24) a `DEACTIVATE` once the right to disarm is spent (`disarmPropOk`). -/
 def reqPropOk (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :
     IProp GF :=
   iprop(reqPropOkW γk rq Qr ∨
@@ -2383,7 +2666,7 @@ def reqPropOk (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IP
       ∃ r : w64, ⌜rq.compaction = some r⌝ ∗ kvRevLbZ γk (sint.Z r + γk.cret)) ∨
     reqPropOkL γk rq Qr ∨
     ⌜primaryPropOk rq ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝ ∨
-    ⌜alarmGetPropOk rq ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝)
+    ⌜alarmPropOk rq ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝ ∗ disarmPropOk γk rq)
 
 /-- The write forms are proposals. -/
 theorem reqPropOk_of_W (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :
@@ -2973,8 +3256,9 @@ theorem chainStep_grow : ∀ (c : apply.Chain) {rq : apply.IRRModel} {log : mvcc
       · exact chainStep_grow c h
     · exact chainStep_grow c h
   | .quota c, _, _, _, h => by
-    simp only [apply.chainStep] at h
-    exact chainStep_grow c h
+    rcases h with h | ⟨-, l, h, rfl⟩
+    · exact chainStep_grow c h
+    · exact chainStep_grow (o := .applied l false) c h
 
 /-- **An application step appends at most one revision** to the KV's log. -/
 theorem applyStep_grow {rq : apply.IRRModel} {v3 : Bool} {x x' : apply.ApplyKV}
@@ -3101,13 +3385,15 @@ def resultIs (E : apply.AEnv GF) (rq : apply.IRRModel) (F : mvcc.Log) (ar : Loc)
 
 /-- **A dispatched grant's answer through the result `ar`** (the lease-grant plan's 2.6, the
 `authnArM` pattern): for a request dispatched as a grant, the result's `Resp` and `Err` answer it
-(`apply.grantAnswer`: a `*pb.LeaseGrantResponse`, without error its fields and the lease granted);
+(`apply.grantAnswer`: a `*pb.LeaseGrantResponse`, without error its fields and the lease granted), no error only if
+applied (#89 piece E: not refused for space);
 `True` otherwise. The apply thread hands it to the waiter with the result (`resultIsW`). -/
 def grantArM (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel) (out : apply.ApplyOut) : IProp GF :=
   match out with
-  | .dispatched _ _ =>
+  | .dispatched o _ =>
     if apply.dispatchKind rq = .leaseGrant then
       iprop(∃ v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result, ar ↦□ v ∗
+        ⌜v.Err' = GoInterface.nil → ∃ l ns, o = .applied l ns⌝ ∗
         apply.grantAnswer E rq v.Resp' v.Err')
     else iprop(True)
   | _ => iprop(True)
@@ -3128,8 +3414,8 @@ theorem grantArM_of_res (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel) (ou
     by_cases hk : apply.dispatchKind rq = .leaseGrant
     · unfold apply.grantRes
       simp only [hk, har, ne_eq, not_false_eq_true, and_self, ↓reduceIte]
-      iintro ⟨%v, #Hv, Hans, -⟩
-      iexists v; iframe Hv Hans
+      iintro ⟨%v, #Hv, Hans, -, %Hap⟩
+      iexists v; iframe Hv Hans; ipureintro; exact fun h => (Hap.2 h).elim fun l e => ⟨l, false, e⟩
     · simp only [hk, ↓reduceIte]; iintro -; itrivial
   | skipped => simp only [grantArM]; iintro -; itrivial
   | rejected => simp only [grantArM]; iintro -; itrivial
@@ -3146,10 +3432,11 @@ theorem grantArM_not_grantW (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel)
   iapply grantArM_not_grant E ar rq out h
 
 /-- **A grant's answer, as `raftRequest` reports it** (the lease-grant plan's 2.6): for a request
-dispatched as a grant, the answer `resp` without error (`apply.grantAnswer` at `nil`); `True`
-otherwise. -/
-def grantAnsM (E : apply.AEnv GF) (rq : apply.IRRModel) (resp : GoInterface) : IProp GF :=
-  if apply.dispatchKind rq = .leaseGrant then apply.grantAnswer E rq resp GoInterface.nil
+dispatched as a grant, the answer `resp` without error (`apply.grantAnswer` at `nil`), the outcome `o` applied (#89
+piece E); `True` otherwise. -/
+def grantAnsM (E : apply.AEnv GF) (rq : apply.IRRModel) (o : apply.Outcome) (resp : GoInterface) : IProp GF :=
+  if apply.dispatchKind rq = .leaseGrant then
+    iprop(⌜∃ l ns, o = .applied l ns⌝ ∗ apply.grantAnswer E rq resp GoInterface.nil)
   else iprop(True)
 
 /-- **A grant's answer from its result** (2.6, `authnAnsM_of_ar`'s pattern): a dispatched result
@@ -3157,14 +3444,16 @@ without error carries its answer. -/
 theorem grantAnsM_of_ar (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel) (o : apply.Outcome)
     (skip : Bool) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result)
     (hve : v.Err' = GoInterface.nil) :
-    grantArM (GF := GF) E ar rq (.dispatched o skip) ⊢ ar ↦□ v -∗ grantAnsM E rq v.Resp' := by
+    grantArM (GF := GF) E ar rq (.dispatched o skip) ⊢ ar ↦□ v -∗ grantAnsM E rq o v.Resp' := by
   unfold grantArM grantAnsM
   by_cases hk : apply.dispatchKind rq = .leaseGrant
   · simp only [hk, ↓reduceIte]
-    iintro ⟨%v', #Hv', Hans⟩ #Hv
+    iintro ⟨%v', #Hv', %Hap, Hans⟩ #Hv
     icombine Hv Hv' gives %Hvv
     subst Hvv
     rw [hve]
+    isplitr
+    · ipureintro; exact Hap hve
     iexact Hans
   · simp only [hk, ↓reduceIte]
     iintro - -; itrivial
@@ -3172,10 +3461,11 @@ theorem grantAnsM_of_ar (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel) (o 
 /-! ### A revocation's answer (the lease-expiry plan's X6, 2026-11-04, the user's (a): the grant's
 2.6 mirrored) -/
 
-/-- **A dispatched revocation's answer through the result `ar`** (`grantArM`'s pattern): for a
-request dispatched as a revocation, the result's `Resp` and `Err` answer it (`apply.revokeAnswer`:
-a `*pb.LeaseRevokeResponse`, without error its header); `True` otherwise. -/
-def revokeArM (E : apply.AEnv GF) (T : List w64) (ar : Loc) (rq : apply.IRRModel) (out : apply.ApplyOut) :
+/-- **A dispatched request's answer through the result `ar`, for the operations whose answer depends on the state
+they met beside the KV's log** (`grantArM`'s pattern; until #89 piece E `revokeArM`): a revocation's `Resp` and `Err`
+answer it at the lease ids `T` (`apply.revokeAnswer`: a `*pb.LeaseRevokeResponse`, without error its header); an alarm
+request's are the owned reply of the alarm set `S`, whose alarms are all `NOSPACE`, and no error (`apply.alarmReplyIs`). `True` otherwise. -/
+def opArM (E : apply.AEnv GF) (T : List w64) (S : AlarmSet) (ar : Loc) (rq : apply.IRRModel) (out : apply.ApplyOut) :
     IProp GF :=
   match out with
   | .dispatched _ _ =>
@@ -3185,46 +3475,84 @@ def revokeArM (E : apply.AEnv GF) (T : List w64) (ar : Loc) (rq : apply.IRRModel
           -- (lease timing S5 stage B, ledger 2026-12-07) a claimed revocation the claim check skipped
           (⌜rq.leaseRevokeClaim ≠ W64 0 ∧ v.Resp' = GoInterface.nil⌝ ∗
             txn.errVarIs go_etcd_io.etcd.server.v3.lease.ErrNotPrimary v.Err')))
+    else if apply.dispatchKind rq = .alarm then
+      iprop(∃ (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result) (am : apply.AlarmModel) (r : Loc), ar ↦□ v ∗
+        ⌜rq.alarm = some am ∧
+          v.Resp' = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty) #r ∧
+          v.Err' = GoInterface.nil ∧ (∀ p ∈ S, p.2 = alarmTyNoSpace)⌝ ∗ apply.alarmReplyIs am S r)
     else iprop(True)
   | _ => iprop(True)
 
-/-- **Not a revocation: nothing to carry.** -/
-theorem revokeArM_not_revoke (E : apply.AEnv GF) (T : List w64) (ar : Loc) (rq : apply.IRRModel)
-    (out : apply.ApplyOut) (h : apply.dispatchKind rq ≠ .leaseRevoke) :
-    ⊢ revokeArM (GF := GF) E T ar rq out := by
-  unfold revokeArM; split
-  · rw [if_neg h]; iintro; itrivial
+/-- **Neither a revocation nor an alarm request: nothing to carry.** -/
+theorem opArM_other (E : apply.AEnv GF) (T : List w64) (S : AlarmSet) (ar : Loc) (rq : apply.IRRModel)
+    (out : apply.ApplyOut) (h : apply.dispatchKind rq ≠ .leaseRevoke) (h' : apply.dispatchKind rq ≠ .alarm) :
+    ⊢ opArM (GF := GF) E T S ar rq out := by
+  unfold opArM; split
+  · rw [if_neg h, if_neg h']; iintro; itrivial
   · iintro; itrivial
 
-/-- **`Apply`'s revocation answer (`revokeAnsRA`) at a result that is not `nil`** is the
-waiter's. -/
-theorem revokeArM_of_res (E : apply.AEnv GF) (T : List w64) (ar : Loc) (rq : apply.IRRModel)
-    (out : apply.ApplyOut) (har : ar ≠ null) :
-    apply.revokeAnsRA (GF := GF) E rq T out ar ⊢ revokeArM E T ar rq out := by
+/-- An alarm reply at a set is one at any duplicate-free set with the same bucket. -/
+theorem alarmReplyIs_congr (am : apply.AlarmModel) {S S' : AlarmSet} (h : alarmBk S = alarmBk S') (hN : S.Nodup)
+    (hN' : S'.Nodup) (r : Loc) : apply.alarmReplyIs (GF := GF) am S r ⊢ apply.alarmReplyIs am S' r := by
+  iintro H
+  iunfold apply.alarmReplyIs at H
+  icases H with ⟨%ms, %hms, H⟩
+  iunfold apply.alarmReplyIs
+  iexists ms
+  iframe H
+  ipureintro
+  refine hms.trans (List.Perm.map _ ?_)
+  unfold apply.alarmReplyOf
+  split
+  · exact alarmGetOf_perm_congr h hN hN' _
+  · split
+    · exact List.Perm.refl _
+    · simp only [alarmBk_mem_iff h]; exact List.Perm.refl _
+
+/-- **`Apply`'s answer (`opAnsRA`) at a result that is not `nil`** is the waiter's, at the alarm set `S` whose image
+the rest state's bucket is. -/
+theorem opArM_of_res (E : apply.AEnv GF) (T : List w64) (rs : apply.RestM) (S : AlarmSet) (ar : Loc)
+    (rq : apply.IRRModel) (out : apply.ApplyOut) (har : ar ≠ null)
+    (hS : apply.dispatchKind rq = .alarm → S.Nodup ∧ rs.bk.lookup go!"alarm" = some (alarmBk S) ∧
+      ∀ p ∈ S, p.2 = alarmTyNoSpace) :
+    apply.opAnsRA (GF := GF) E rq T rs out ar ⊢ opArM E T S ar rq out := by
   cases out with
   | dispatched o sk =>
-    simp only [revokeArM, apply.revokeAnsRA]
+    simp only [opArM, apply.opAnsRA]
     by_cases hk : apply.dispatchKind rq = .leaseRevoke
-    · unfold apply.revokeAnsR
+    · unfold apply.opAnsR
       simp only [hk, har, ne_eq, not_false_eq_true, and_self, ↓reduceIte]
       iintro ⟨%v, #Hv, Hans⟩
       iexists v; iframe Hv Hans
-    · simp only [hk, ↓reduceIte]; iintro -; itrivial
-  | skipped => simp only [revokeArM]; iintro -; itrivial
-  | rejected => simp only [revokeArM]; iintro -; itrivial
+    · by_cases hk' : apply.dispatchKind rq = .alarm
+      · unfold apply.opAnsR
+        simp only [hk', har, ne_eq, not_false_eq_true, and_self, ↓reduceIte, reduceCtorEq, false_and]
+        iintro ⟨%v, %am, %S0, %r, #Hv, %h, Hrp⟩
+        iexists v, am, r
+        iframe Hv
+        isplitr
+        · ipureintro; exact ⟨h.1, h.2.2.2.1, h.2.2.2.2, (hS hk').2.2⟩
+        have h2 := (hS hk').2.1
+        rw [h.2.2.1] at h2
+        iapply alarmReplyIs_congr am (Option.some.inj h2) h.2.1 (hS hk').1 r $$ Hrp
+      · simp only [hk, hk', ↓reduceIte]; iintro -; itrivial
+  | skipped => simp only [opArM]; iintro -; itrivial
+  | rejected => simp only [opArM]; iintro -; itrivial
 
-theorem revokeArM_of_resW (E : apply.AEnv GF) (T : List w64) (ar : Loc) (rq : apply.IRRModel)
-    (out : apply.ApplyOut) :
-    apply.revokeAnsRA (GF := GF) E rq T out ar ⊢ ⌜ar ≠ null⌝ -∗ revokeArM E T ar rq out := by
+theorem opArM_of_resW (E : apply.AEnv GF) (T : List w64) (rs : apply.RestM) (S : AlarmSet) (ar : Loc)
+    (rq : apply.IRRModel) (out : apply.ApplyOut)
+    (hS : apply.dispatchKind rq = .alarm → S.Nodup ∧ rs.bk.lookup go!"alarm" = some (alarmBk S) ∧
+      ∀ p ∈ S, p.2 = alarmTyNoSpace) :
+    apply.opAnsRA (GF := GF) E rq T rs out ar ⊢ ⌜ar ≠ null⌝ -∗ opArM E T S ar rq out := by
   iintro H %har
-  iapply revokeArM_of_res E T ar rq out har $$ H
+  iapply opArM_of_res E T rs S ar rq out har hS $$ H
 
-/-- **Not a revocation: nothing to carry, at any result.** -/
-theorem revokeArM_not_revokeW (E : apply.AEnv GF) (T : List w64) (ar : Loc) (rq : apply.IRRModel)
-    (out : apply.ApplyOut) (h : apply.dispatchKind rq ≠ .leaseRevoke) :
-    ⊢ (⌜ar ≠ null⌝ -∗ revokeArM (GF := GF) E T ar rq out) := by
+/-- **Neither a revocation nor an alarm request: nothing to carry, at any result.** -/
+theorem opArM_otherW (E : apply.AEnv GF) (T : List w64) (S : AlarmSet) (ar : Loc) (rq : apply.IRRModel)
+    (out : apply.ApplyOut) (h : apply.dispatchKind rq ≠ .leaseRevoke) (h' : apply.dispatchKind rq ≠ .alarm) :
+    ⊢ (⌜ar ≠ null⌝ -∗ opArM (GF := GF) E T S ar rq out) := by
   iintro -
-  iapply revokeArM_not_revoke E T ar rq out h
+  iapply opArM_other E T S ar rq out h h'
 
 /-- **A revocation's answer, as `raftRequest` reports it** (`grantAnsM`'s pattern): for a request
 dispatched as a revocation, the answer `resp` without error (`apply.revokeAnswer` at `nil`); `True`
@@ -3233,12 +3561,39 @@ def revokeAnsM (E : apply.AEnv GF) (T : List w64) (rq : apply.IRRModel) (resp : 
   if apply.dispatchKind rq = .leaseRevoke then apply.revokeAnswer E rq T resp GoInterface.nil
   else iprop(True)
 
+/-- **An alarm request's answer, as `raftRequest` reports it** (#89 piece E; `revokeAnsM`'s pattern): for a request
+dispatched as an alarm request, the owned `*pb.AlarmResponse` of the alarm set `S` the entry met, whose alarms are all
+`NOSPACE`; `True` otherwise. -/
+def alarmAnsM (S : AlarmSet) (rq : apply.IRRModel) (resp : GoInterface) : IProp GF :=
+  if apply.dispatchKind rq = .alarm then
+    iprop(∃ (am : apply.AlarmModel) (r : Loc),
+      ⌜rq.alarm = some am ∧
+        resp = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty) #r ∧
+        (∀ p ∈ S, p.2 = alarmTyNoSpace)⌝ ∗ apply.alarmReplyIs am S r)
+  else iprop(True)
+
+/-- **An alarm request's answer from its result.** -/
+theorem alarmAnsM_of_ar (E : apply.AEnv GF) (T : List w64) (S : AlarmSet) (ar : Loc) (rq : apply.IRRModel) (o : apply.Outcome)
+    (skip : Bool) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result) :
+    opArM (GF := GF) E T S ar rq (.dispatched o skip) ⊢ ar ↦□ v -∗ alarmAnsM S rq v.Resp' := by
+  unfold opArM alarmAnsM
+  by_cases hk : apply.dispatchKind rq = .alarm
+  · simp only [hk, ↓reduceIte, reduceCtorEq]
+    iintro ⟨%v', %am, %r, #Hv', %h, HA⟩ #Hv
+    icombine Hv Hv' gives %Hvv
+    subst Hvv
+    iexists am, r
+    iframe HA
+    ipureintro; exact ⟨h.1, h.2.1, h.2.2.2⟩
+  · simp only [hk, ↓reduceIte]
+    iintro - -; itrivial
+
 /-- **A revocation's answer from its result**: a dispatched result without error carries it. -/
-theorem revokeAnsM_of_ar (E : apply.AEnv GF) (T : List w64) (ar : Loc) (rq : apply.IRRModel) (o : apply.Outcome)
+theorem revokeAnsM_of_ar (E : apply.AEnv GF) (T : List w64) (S : AlarmSet) (ar : Loc) (rq : apply.IRRModel) (o : apply.Outcome)
     (skip : Bool) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result)
     (hve : v.Err' = GoInterface.nil) :
-    revokeArM (GF := GF) E T ar rq (.dispatched o skip) ⊢ ar ↦□ v -∗ revokeAnsM E T rq v.Resp' := by
-  unfold revokeArM revokeAnsM
+    opArM (GF := GF) E T S ar rq (.dispatched o skip) ⊢ ar ↦□ v -∗ revokeAnsM E T rq v.Resp' := by
+  unfold opArM revokeAnsM
   by_cases hk : apply.dispatchKind rq = .leaseRevoke
   · simp only [hk, ↓reduceIte]
     iintro ⟨%v', #Hv', HA⟩ #Hv
@@ -3253,6 +3608,20 @@ theorem revokeAnsM_of_ar (E : apply.AEnv GF) (T : List w64) (ar : Loc) (rq : app
       rw [hve] at He; cases He
   · simp only [hk, ↓reduceIte]
     iintro - -; itrivial
+
+/-- **Both answers of a result**: the request is of one kind, so `opArM` gives the revocation's and the alarm's. -/
+theorem opAnsM_of_ar (E : apply.AEnv GF) (T : List w64) (S : AlarmSet) (ar : Loc) (rq : apply.IRRModel) (o : apply.Outcome)
+    (skip : Bool) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result) (hve : v.Err' = GoInterface.nil) :
+    opArM (GF := GF) E T S ar rq (.dispatched o skip) ⊢ ar ↦□ v -∗ revokeAnsM E T rq v.Resp' ∗ alarmAnsM S rq v.Resp' := by
+  by_cases hk : apply.dispatchKind rq = .alarm
+  · iintro H #Hv
+    isplitr
+    · unfold revokeAnsM; rw [if_neg (by rw [hk]; decide)]; itrivial
+    iapply alarmAnsM_of_ar E T S ar rq o skip v $$ H Hv
+  · iintro H #Hv
+    isplitl
+    · iapply revokeAnsM_of_ar E T S ar rq o skip v hve $$ H Hv
+    unfold alarmAnsM; rw [if_neg hk]; itrivial
 
 /-- **The result `ar` of applying `rq`, with its witness** (2026-10-14, unit C2a): `resultIs`
 (with its minted token, `revMinted`, unit V1, and its floor, the vertical slice's unit V2), and
@@ -3280,7 +3649,7 @@ def resultIsW (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F : m
       srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ appliedWit γr y'.log ∗
       E.Nx y'.log ∗
       ⧖ (mvcc.logCh y'.log) ∗ ⌜mvcc.LogWf' y'.log ∧ y'.log.length + 3 ≤ 2 ^ 63⌝ ∗
-      grantArM E ar rq out ∗ ∃ T : List w64, revokeArM E T ar rq out)
+      grantArM E ar rq out ∗ ∃ (T : List w64) (S : AlarmSet), opArM E T S ar rq out)
 
 /-- **The committed entry a result is of** (persistent; 2026-10-14, unit T1): an entry `e` at
 position `m` of a committed log `L`, normal, its data claimed under the id of `rq` (with some
@@ -4389,8 +4758,8 @@ def isReqAuthBound (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) : IPro
     □ (∀ (n : Nat) (a : Loc) (oinfo : Option go_etcd_io.etcd.server.v3.auth.AuthInfo) (dq : DFrac),
       {{ auth.authPubLbM M n ∗ auth.authInfoAt a dq oinfo ∗ RD }}
         (App (Val #(methods ai.ty go!"IsAdminPermitted" ai.v)) (Val #a))
-      {{ (err : GoInterface), RET #err; RD ∗ auth.authInfoAt a dq oinfo ∗ authApplyErrIs err ∗
-          auth.adminVerdictFromO M n oinfo err }}))
+      {{ (err : GoInterface), RET #err; RD ∗ auth.authInfoAt a dq oinfo ∗
+          apply.authCheckOut M (auth.adminVerdictFromO M n oinfo err) err }}))
 
 instance isReqAuthBound_persistent (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) :
     Persistent (isReqAuthBound (GF := GF) st RD M) := by

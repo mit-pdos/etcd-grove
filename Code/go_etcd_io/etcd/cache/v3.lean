@@ -3724,11 +3724,12 @@ noncomputable def conditionalProgressRequestor.add.impl [GooseExts] [GoGlobalCon
   (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType conditionalProgressRequestor.ty)))) (Var "p"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef conditionalProgressRequestor.ty go!"waiting"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType conditionalProgressRequestor.ty)))) (Var "p")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Cond.ty) go!"Signal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Cond.ty)))) (App (Val (GoInstruction (StructFieldRef conditionalProgressRequestor.ty go!"cond"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType conditionalProgressRequestor.ty)))) (Var "p"))))) (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef conditionalProgressRequestor.ty go!"waiting"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType conditionalProgressRequestor.ty)))) (Var "p"))) (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef conditionalProgressRequestor.ty go!"waiting"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType conditionalProgressRequestor.ty)))) (Var "p")))) (Val #(W32 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "$l0")) (Val #(W32 1)))))))))))
   (App (Val doExecute)
   (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef conditionalProgressRequestor.ty go!"mux"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType conditionalProgressRequestor.ty)))) (Var "p"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
@@ -3748,8 +3749,9 @@ noncomputable def conditionalProgressRequestor.remove.impl [GooseExts] [GoGlobal
   (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType conditionalProgressRequestor.ty)))) (Var "p"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef conditionalProgressRequestor.ty go!"waiting"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType conditionalProgressRequestor.ty)))) (Var "p")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef conditionalProgressRequestor.ty go!"waiting"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType conditionalProgressRequestor.ty)))) (Var "p"))) (App (Val (GoInstruction (GoOp GoSub go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef conditionalProgressRequestor.ty go!"waiting"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType conditionalProgressRequestor.ty)))) (Var "p")))) (Val #(W32 1)))))))))
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "$l0")) (Val #(W32 1))))))))))
   (App (Val doExecute)
   (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef conditionalProgressRequestor.ty go!"mux"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType conditionalProgressRequestor.ty)))) (Var "p"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
@@ -4017,8 +4019,9 @@ noncomputable def ringBuffer.Append.impl [GooseExts] [GoGlobalContext] («T#tp»
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty «T#tp»))]))) (Val #())) (Var "$a0")))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (Var "$r0")))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (Val #(W64 1)))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (entry.ty «T#tp»)))) (Pair (Var "entry") (Var "$r0"))))))))))
   (Val #()))))

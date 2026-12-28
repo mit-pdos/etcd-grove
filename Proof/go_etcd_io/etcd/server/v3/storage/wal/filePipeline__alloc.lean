@@ -80,7 +80,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.alloc.wp_proof [HasEx
   (try wp_auto)
   wp_apply wp_createTmp wp_create wp_open C Mr jr r R dir dq j (pipeTmp n) (pipeTmp_nameOk n)
     (pipeTmp_mem n) $$ [$Hos $Hpkg $Hsi $Hwi $Hkey $Hp $Hperm $Hc] as %lf %e ⟨Hkey, Hp, Hperm, Hr⟩
-  icases Hr with (⟨%he, %f, %fd, %i, %h, %lo, %lk, #Hlf, Hf, Hoff, Hfd, Hlks, Htr, Hn, %hfi⟩ | ⟨%he, Hc, %hw⟩)
+  icases Hr with (⟨%he, %f, %fd, %i, %h, %lo, %lk, #Hlf, Hf, Hoff, Hfd, Hlks, Htr, Hn, %hfi⟩ | ⟨%he, #Hrd, Hc, %hw⟩)
   · subst he
     (try wp_auto)
     iunfold fileutil.lockedFile at Hlf
@@ -94,7 +94,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.alloc.wp_proof [HasEx
     wp_apply wp_Preallocate f fd (child dir (pipeTmp n)) (DFrac.own 1) (DFrac.own 1)
       (⟨i, false, true, lo, lk⟩ : OsFd) m (W64 0) sz true hfd rfl hmaps
       (by decide) (by decide) hsz.1 hsz.2.1 (fun _ => by rw [hm0]; omega)
-      $$ [$Hos $Hf $Hoff $Hfd Hm] as %e ⟨Hf, Hoff, Hfd, Hpost⟩
+      $$ [$Hos $Hf $Hoff $Hfd Hm] as %e ⟨Hf, Hoff, Hfd, #Hrd, Hpost⟩
     · iapply (show osMeta (GF := GF) i (DFrac.own 1) m ⊢
         osMeta (⟨i, false, true, lo, lk⟩ : OsFd).ino (DFrac.own 1) m from .rfl) $$ Hm
     simp only [preallocPost, ite_true]
@@ -155,6 +155,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.alloc.wp_proof [HasEx
       iright
       isplitr
       · ipureintro; exact ⟨fun h => (by cases h), pipeErrW_of_ino (hw.2.2.2 fun h => (by cases h))⟩
+      isplitr
+      · unfold errReadableOrNil; iexact Hrd
       iframe Hcnt
       iunfold tmpClaim
       iexists h
@@ -178,7 +180,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.alloc.wp_proof [HasEx
     iunfold pipeRes
     iframe
     iright
-    iframe
+    iframe; iframe Hrd
     ipureintro; exact ⟨he, pipeErrW_of_child (by
       have : (pipeTmp n).length = 5 := by unfold pipeTmp; split <;> rfl
       omega) hw⟩

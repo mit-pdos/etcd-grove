@@ -499,3 +499,38 @@ func valid(c *Codec, data []byte) bool {
 	}
 	return skipSpace(data[n:]) == len(data)-int(n)
 }
+
+// decoderCodec uses a registered scanner for Decoder.readValue when present.
+// Without a registration a generated *T supplies its own scanner. On that
+// path Decode uses the returned Codec only for Scan, then dispatches to
+// the same type's JSONModelUnmarshal after reading a complete value.
+//
+// Use a typed nil *T to scan. The generated method ignores the receiver,
+// including when v itself is a typed nil. A promoted method, in contrast,
+// would need to dereference the nil pointer to reach an embedded field.
+// Stop there without inspecting the destination or calling user code. The
+// guard covers only the generated scanner, never Read or unmarshaling.
+func decoderCodec(v any) *Codec {
+	codecMu.Lock()
+	c := codec
+	codecMu.Unlock()
+	if c != nil {
+		return c
+	}
+	if _, ok := v.(modelElem); !ok {
+		stuck() // MODEL: not modelled (stuck): encoding/json model: no registered or same-package scanner
+	}
+	rv := reflect.ValueOf(v)
+	if rv.Kind() != reflect.Pointer {
+		stuck() // MODEL: not modelled (stuck): encoding/json model: promoted scanner on a non-pointer
+	}
+	m := reflect.Zero(rv.Type()).Interface().(modelElem)
+	return &Codec{Scan: func(b []byte, eof bool) (uint64, uint64) {
+		defer func() {
+			if recover() != nil {
+				stuck() // MODEL: not modelled (stuck): encoding/json model: promoted scanner on a pointer
+			}
+		}()
+		return m.JSONModelScan(b, eof)
+	}}
+}

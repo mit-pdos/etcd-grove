@@ -13,6 +13,8 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Open
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.openAtIndex
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__Close
 public import Spec.fmt.ErrorfErrs
+public import Spec.fmt.ErrorfWraps
+public import Proof.errors.ErrReadable
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDirOk
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.OpenAtPin
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.NameLoans
@@ -90,7 +92,7 @@ theorem walOpenDir_errOk (e : GoInterfaceOk) :
 theorem go_etcd_io.etcd.server.v3.storage.wal.Open.wp_proof (Mr : WalMarshal)
     (wp_open : go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.spec (W := W) Mr)
     (wp_Close : go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec (W := W) (Sio := WalFs.ioNone) WalFs.walPbNone Mr)
-    (wp_Errorf : fmt.ErrorfErrs.spec (GF := GF) (hG := hG)) :
+    (wp_Errorf : fmt.ErrorfWraps.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.Open.spec (W := W) Mr := by
   intro lg R jr r dir nm sp s qp Q ic hin hnmO hr hdl
   have hdl' : dir.length < 4096 := hdl.1
@@ -109,7 +111,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.Open.wp_proof (Mr : WalMarshal)
     as %w %err ⟨Hp, Hres, %o, HQ, Hr⟩
   · (try rw [hkd]); iframe; iframe #
   (try rw [← hkd])
-  icases Hr with (⟨%he, Hu, Hperm, %e, %hee, #He⟩ | ⟨%he, %ho, Hdf, Hop, Hrh, Hperm, Hcp⟩)
+  icases Hr with (⟨%he, Hu, Hperm, %e, %hee, #He, #Hrd⟩ | ⟨%he, %ho, Hdf, Hop, Hrh, Hperm, Hcp⟩)
   · -- `openAtIndex` failed
     subst hee
     try wp_auto
@@ -118,8 +120,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.Open.wp_proof (Mr : WalMarshal)
     isplitr
     · ipureintro; rfl
     iintro %asl ⟨Hasl, -⟩
-    wp_apply wp_Errorf _ _ [interface.ok e] [e] ?wf $$ [Hasl] as %e1 #He1
+    wp_apply wp_Errorf _ _ [interface.ok e] [e] e ?wf ?ww (by simp) $$ [Hasl] as %e1 ⟨#He1, #HwE⟩
     case wf => errargs_wf
+    case ww => wraps_err
     · iframe
       iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
       iexact He
@@ -131,6 +134,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.Open.wp_proof (Mr : WalMarshal)
     ileft
     isplitr
     · ipureintro; nofun
+    isplitr
+    · iapply errReadable_wrapsTo e1 _; iframe HwE He1 Hrd
     iframe
   · subst he
     try wp_auto
@@ -160,7 +165,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.Open.wp_proof (Mr : WalMarshal)
       iframe #
     imodintro
     iframe Hnc
-    icases Hod with (⟨%fd, %he2, Hf, Hfd⟩ | ⟨⟨%he2, %hf⟩, #He2, -⟩)
+    icases Hod with (⟨%fd, %he2, Hf, Hfd⟩ | ⟨⟨%he2, %hf⟩, #He2, #Hk2⟩)
     · -- success: the directory fd kept as `w.dirFile`
       subst he2
       try wp_auto
@@ -201,8 +206,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.Open.wp_proof (Mr : WalMarshal)
       · ipureintro; rfl
       iintro %asl ⟨Hasl, -⟩
       ihave #He2' := walOpenDir_errOk e2 $$ He2
-      wp_apply wp_Errorf _ _ [interface.ok e2] [e2] ?wf $$ [Hasl] as %e1 #He1
+      wp_apply wp_Errorf _ _ [interface.ok e2] [e2] e2 ?wf ?ww (by simp) $$ [Hasl] as %e1 ⟨#He1, #HwE⟩
       case wf => errargs_wf
+      case ww => wraps_err
       · iframe
         iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
         iexact He2'
@@ -215,6 +221,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.Open.wp_proof (Mr : WalMarshal)
       ileft
       isplitr
       · ipureintro; nofun
+      isplitr
+      · iapply errReadable_wrapsTo e1 _; iframe HwE He1
+        iapply (errReadable_osErrKnown (GoInterface.ok e2) (fun h => nomatch h)); iframe Hk2
+        iapply syscall.errnoOk_of_isPkgInit; iPkgInit
       iframe
 
 end proof

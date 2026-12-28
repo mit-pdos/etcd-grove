@@ -65,6 +65,6 @@ theorem revoke_no_write_model (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
     cases h
   rw [appliedTableM_true, appliedTableM_true, ← List.append_assoc] at hkeep
   simp only [ilModel, srvImgModelOn, ← List.append_assoc, hkeep, restModelAt_append,
-    restEntry_normal _ m rq _ ht hd hdec, apply.restAfter_other rq _ _ hn hm, kvRaftOfOn_snoc, hau]
+    restEntry_normal _ m rq _ ht hd hdec, apply.restAfter_other rq _ _ hn hm (by rw [hk]; decide), kvRaftOfOn_snoc, hau]
 
 end Perennial.EtcdGrove.etcd_dist.Skel

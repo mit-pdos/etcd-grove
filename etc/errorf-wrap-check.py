@@ -62,9 +62,10 @@ REVIEWED = {
     # as Go does and returns Go's error (`errors.New(s)`, `*wrapError`, `*wrapErrors`), stuck where it
     # cannot follow Go; the proofs that stepped into the previous model (`errors.New(format)`) now go
     # through `fmt.wp_Errorf` (ErrorfWrap, ErrorfErrs, ErrorfLeaf, `wp_Errorf_errStrOk`,
-    # `wp_Errorf_errorfIs`, the generated initializers) or are axioms (ErrorfStrs,
-    # `wp_Errorf_setArgs`, `wp_Errorf_labelArgs`; ErrorfSlice until 2026-11-24), so none is listed. A new step into the model's
-    # unfolding is still refused until reviewed here.
+    # `wp_Errorf_errorfIs`, ErrorfStrs (`fmt.wp_Errorf_bytes`, an axiom until 2026-12-23), the
+    # generated initializers) or are axioms (`wp_Errorf_setArgs`, `wp_Errorf_labelArgs`; ErrorfSlice
+    # until 2026-11-24), so none is listed. A new step into the model's unfolding is still refused
+    # until reviewed here.
 }
 
 # generated init proof (file): why its steps into its package initializer's `fmt.Errorf` calls are
@@ -88,6 +89,8 @@ REVIEWED_INIT = {
     'Rabia/Proof/rabia/internal/message/Init.lean': 'formats without %: Go returns errors.New(format); fmt.wp_Errorf',
     # (#102 item 11, 2026-12-23; etcd-grove#102 8005071690) its one format is in `REVIEWED_VERBS`
     'Proof/github_com/Masterminds/semver/v3/Init.lean': 'format with %d of a constant int (REVIEWED_VERBS); fmt.wp_Errorf_argsWf',
+    # (real start-up, 2026-12-24) `errMalformed`, `ErrNoData` (`fmt.Errorf` of constants without `%`)
+    'Proof/internal/profile/Init.lean': 'formats without %: Go returns errors.New(format); fmt.wp_Errorf',
 }
 
 # init proof (file): the formats with a verb its package's `initialize'` may give `fmt.Errorf`, exactly.
@@ -111,7 +114,8 @@ INIT_FMT = re.compile(r'\(Let "\$a0" \(Val #\(go!"((?:[^"\\]|\\.)*)"\)\)\s*\(Let
 # the same with the arguments' slice (`$a1`) over several lines, up to the call: read for a file of `REVIEWED_VERBS` only
 INIT_FMT_ARGS = re.compile(r'\(Let "\$a0" \(Val #\(go!"((?:[^"\\]|\\.)*)"\)\)\s*\(Let "\$a1" (?:(?!\(Let "\$a0" ).)*?'
                            r'\(App \(App \(App \(Val \(GoInstruction \(FuncResolve _root_\.Perennial\.fmt\.Errorf\b', re.S)
-INIT_STEP = re.compile(r'\bwp_func_call\b|Perennial\.fmt\.wp_')
+# (2026-12-24) not `fmt.wp_initialize'`, the initialization of the import `fmt`, which every such proof calls
+INIT_STEP = re.compile(r"\bwp_func_call\b|Perennial\.fmt\.wp_(?!initialize')")
 
 
 def init_errors():

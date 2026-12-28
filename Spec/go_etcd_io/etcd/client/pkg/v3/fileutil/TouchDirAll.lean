@@ -9,6 +9,7 @@ root: `osAboveInv`); if `false`, the climb collecting the directories `Exist` mi
 -/
 module
 
+public import Spec.errors.ErrPred
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.TmpDir
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.fileutil
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.PkgInit
@@ -92,6 +93,42 @@ abbrev fileutil.TouchDirAll.spec : Prop :=
       (match t with
        | .absent _ _ name nl =>
           (⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∗ ⌜∀ b, b ≠ name → h'.cur !! b = h.cur !! b⌝ ∗
+            tmpSubQ LdJ (h'.cur !! name)) ∨
+          (⌜err = interface.nil⌝ ∗ ∃ (hJ : NamesH) (J : Ino) (n : Nat),
+            ⌜h'.cur !! name = some (.dir J) ∧ (∀ b, b ≠ name → h'.cur !! b = h.cur !! b) ∧ h'.next ≤ n ∧ nl ≤ n ∧
+              hJ.cur = ∅ ∧ ∀ xe ∈ hJ.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes J b → xe.1 < n⌝ ∗
+            osNames J (.except []) (DFrac.own (1 : Qp).half) hJ ∗ LdJ J hJ ∗ osCommitLb n)
+       | .dir _ nl =>
+          WalFs.tmpEnt (h'.cur !! go!".touch") ∗
+          ⌜(err = interface.nil → h'.cur !! go!".touch" = none) ∧
+            ∀ b, b ≠ go!".touch" → h'.cur !! b = h.cur !! b⌝ ∗
+          (⌜err = interface.nil ∧ FsNoErrAt d ∧ ∀ j, (d, j) ∉ R⌝ -∗ osCommitLb nl)) }}
+
+/-- `spec` with any predicate `E` of the error in the place of `fmtErrorOk`: at `fmtErrorOk` it is `spec`, at
+`errReadable` its error is one a program can read (`Spec/errors/ErrReadable.lean`; p2-su-err). -/
+abbrev fileutil.TouchDirAll.specErr (E : GoInterface → IProp GF) : Prop :=
+  ∀ (lg : Loc) (R : Roots) (d : GoString) (t : TouchAt) (dq : DFrac) (qc : Qp) (N : NameSet) (q r : Qp)
+    (h : NamesH) (Ld : NamesH → IProp GF) (LdJ : Ino → NamesH → IProp GF),
+  d.length < 2 ^ 60 → q + r = 1 →
+  (match t with
+   | .absent _ parent name _ => d = child parent name ∧ NameOk name ∧ N = .only [name] ∧ h.cur !! name = none ∧
+       ∃ qd, dq = DFrac.own qd                -- rev. 3: `MkdirAll.specS`'s spine is at `own qd`
+   | .dir _ _ => N.Mem go!".touch") →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
+      zapLoggerOk (GF := GF) lg ∗ osInv ∗ osSharedInv R ∗ osAboveInv ∗
+      osPathS R (t.base d) dq t.ino ∗
+      osCallPerm (callKey R (t.base d)) (match t with | .absent .. => 1 | .dir _ _ => qc) ∗
+      osNames t.ino N (DFrac.own q) h ∗ Ld h ∗
+      (match t with
+       | .absent jp _ name nl => osNamesLendMk jp N r name Ld LdJ ∗ osLogLb nl
+       | .dir J nl => osNamesLend J N r (touchOk J) Ld ∗ WalFs.tmpEnt (h.cur !! go!".touch") ∗ osLogLb nl) }}
+    (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #lg)) (Val #d))
+  {{ (err : GoInterface), RET #err; errOrNil E err ∗ osPathS R (t.base d) dq t.ino ∗
+      osCallPerm (callKey R (t.base d)) (match t with | .absent .. => 1 | .dir _ _ => qc) ∗
+      ∃ h' : NamesH, osNames t.ino N (DFrac.own q) h' ∗ Ld h' ∗
+      (match t with
+       | .absent _ _ name nl =>
+          (⌜err ≠ interface.nil⌝ ∗ E err ∗ ⌜∀ b, b ≠ name → h'.cur !! b = h.cur !! b⌝ ∗
             tmpSubQ LdJ (h'.cur !! name)) ∨
           (⌜err = interface.nil⌝ ∗ ∃ (hJ : NamesH) (J : Ino) (n : Nat),
             ⌜h'.cur !! name = some (.dir J) ∧ (∀ b, b ≠ name → h'.cur !! b = h.cur !! b) ∧ h'.next ≤ n ∧ nl ≤ n ∧

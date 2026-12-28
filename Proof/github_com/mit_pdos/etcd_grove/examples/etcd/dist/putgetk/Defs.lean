@@ -110,8 +110,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **What `bootstrap` computes at each member's URLs** (pure; 2026-11-25, in place of the members' named
-premises `premises`, every member's `bootstrap` contract `etcdstart.bootPremise`, now derived from the interim
-axiom `bootstrap.wp_proof_dist`): for every member `m` of the configuration with its id `id`, the id is not one
+premises `premises`, every member's `bootstrap` contract `etcdstart.bootPremise`, now derived from
+`bootstrap.spec`): for every member `m` of the configuration with its id `id`, the id is not one
 of raft's local targets, and at every URLs the member's configuration names (`urlsN`) the peers `ps`, contexts
 `ctxs`, the directory `dirN` and `id` are Go's (`bootGo.*` at the token), the URLs and names plain, and the
 initial cluster is `etcd_safe`'s shape: one peer URL per member, **at most `etcd_dist.typed.maxMembers` (1000) members** (`etcd_dist.bootGoAt`).

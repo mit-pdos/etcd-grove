@@ -245,7 +245,7 @@ theorem Serve_dist.servesOnNC [HasExt reflectExt]
   · rw [hau]; iunfold kvWlIsM; ipureintro; rfl
   ihave #HNR : iprop(□ (|==> idCred ρ.ids 1)) $$ []
   · iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb48
-  ihave #Hleft := Hil $$ %v3rpc.learnerReqOk
+  ihave #Hleft := Hil
   ihave #Hmiddle := Him $$ %v3rpc.learnerReqOk
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid' C.n $$ Hkvs
   -- KV
@@ -263,7 +263,7 @@ theorem Serve_dist.servesOnNC [HasExt reflectExt]
     iexact Hkva
   -- Lease
   iunfold etcdstart.srvLeaseRdN at Hlr
-  icases Hlr with ⟨-, #Hlrd, #Hpool, -, -⟩
+  icases Hlr with ⟨#Hprt, #Hlrd, #Hpool, -, -⟩
   ihave #Hri : lease.lessorRdInv γl $$ []
   · ihave #Hlrd' := Hlrd
     iunfold srvLessorRd at Hlrd'
@@ -279,7 +279,7 @@ theorem Serve_dist.servesOnNC [HasExt reflectExt]
       (fun mh srv ics => (Iris.BI.sep_mono_left (by iintro ⟨#H, -⟩; iexact H)).trans
         (leaseRevokeRun_NC T E ρ Γ mid hM hk hh hr mh srv ics))
       (fun mh srv ics => leaseLeasesRun_NC T E γl Γ mid hM mh srv ics)
-      (fun mh srv ics => leaseTTLRun_NC T (leaseTTLRow s γl) E γl Γ mid hM mh srv ics) $$ []
+      (fun mh srv ics => leaseTTLRun_NC T (leaseTTLRow ρ.raft.raft) E γl Γ mid hM mh srv ics) $$ []
   · isplitr
     · iframe Hmw Hri
     iframe #
@@ -326,14 +326,14 @@ theorem Serve_dist.specOnNP_holds [HasExt reflectExt] [_root_.Perennial.net.Assu
       client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds
   intro hTB hRB π s a ρ E₀ lg γn mid Γ wl hA _
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
-  obtain ⟨Hms, Hbuq, Hfit, HL, hk, hh, hcl⟩ := Hp
+  obtain ⟨Hms, Hfit, HL, hk, hh, hcl⟩ := Hp
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   have hwlE : kvWlIsM (GF := GF) Γ.auth Γ.kv wl = iprop(⌜wl = none⌝) := by rw [hA]; rfl
   ihave %hwl : iprop(⌜wl = none⌝) $$ []
   · rw [← hwlE]; iexact HpinΓ
   subst hwl
   iunfold etcdstart.memberUpOnL at Hm
-  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, -, #Hrev, -, #HreqM, #HrdM, #Hlb, Hgo, Hlg, -, Hwb, #Hsf, Hbemu,
+  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hvp, #Hrev, -, #HreqM, #HrdM, #Hlb, Hgo, Hlg, -, Hwb, #Hsf, Hbemu,
     Hpc, #Htls, #Hstore, #Hreg, #Hlr⟩
   obtain ⟨-, HEa, Hlg', Htos, Hwpi, -, Hmto⟩ := Hpm
   have hon : (AuthC.on (Γ.au mid)).isOn = true := rfl
@@ -366,12 +366,13 @@ theorem Serve_dist.specOnNP_holds [HasExt reflectExt] [_root_.Perennial.net.Assu
   icases Ha with ⟨%σ, #Hga⟩
   ihave ⟨%P, %P', #Hap⟩ := grpcAddrAt_proto a (etcdSvcW (GF := GF) Γ none mid) $$ Hga
   subst Hlg'
+  ihave #Hsvs := srvServes_intro s E HL $$ Hvp
   wp_apply (wp_ServeAt s a P P' E ({ ρ with wait := γw } : ReqNames) ρ.rd none cfg (fun _ _ _ => iprop(True)))
     $$ [Hz Hwb Hlg Hbemu Hgo Hpc] as %err -
   · iframe Hz Hwb Hlg Hbemu Hgo
     iframe #
     isplitr
-    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
+    · ipureintro; exact ⟨⟨Htos.1, Htos.2.1⟩, Hwpi, Hms, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
     imod Serve_dist.servesOnNC s a ({ ρ with wait := γw } : ReqNames) E cfg mid Γ γn gs lis cid mid' R hau HEa hk hh hr hc
         HL Hms wp_ttl $$ [Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
@@ -403,9 +404,9 @@ theorem Serve_dist.specOnN_holds [HasExt reflectExt] [_root_.Perennial.net.Assum
 
 /-- **`etcdstart.Serve` on a member machine, proved** (#98 Serve_dist lead, 2026-12-19): `Serve_dist.specN` from its
 two halves `specOnNP_holds` and `specOffNP_holds`, at the linked TTL contract `EtcdServer.wp_leaseTimeToLivePeer`
-(`leaseTimeToLive.specPeer`, from the trust-boundary axiom `EtcdServer.leaseTimeToLive.implOk_peerProto`). A theorem
+(`leaseTimeToLive.specPeer`, a theorem since 2026-12-28, until then from the axiom `leaseTimeToLive.implOk_peerProto`). A theorem
 since 2026-12-19, under the deployment premise `leasePeersOk` until narrow R1 (2026-12-21), which replaced it by
-`implOk_peerProto` (the member's peer URLs answer raft's peer protocol, which `isServerReqM` already carries); until
+`specPeer` (the member's peer URLs answer raft's peer protocol, which `isServerReqM` already carries); until
 2026-12-19 the trust-boundary axiom of the same name (`Proof/.../etcd/dist/ServeDist.lean`, deleted; its docstring, in
 git history, says why each entry of the table is true of Go), whose text lacked `leasePeersOk` (coordinator-E #92
 7587499593: false of Go without it, a follower's `LeaseTimeToLive` forwarding to the leader's peer URLs,

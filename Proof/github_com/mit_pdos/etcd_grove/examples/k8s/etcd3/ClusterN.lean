@@ -1,5 +1,5 @@
 /-
-**The k8s etcd3 driver's `k`-member cluster: its named premises and vocabulary** (stage A of
+**The k8s etcd3 driver's `k`-member cluster: its vocabulary** (stage A of
 `notes/k8s-7f6-scope.md`, 2026-11-16; the user's decision (b): the cluster and partition theorems
 for `k` members, `1 ≤ k ≤ 1000`, on the generic start, as putgetN/txnlinfaultsN). Lean-first (no
 Rocq counterpart). txnlinfaultsN's (`etcd/txnlinfaultsN/Defs.lean`) at `startCluster`'s members
@@ -11,12 +11,11 @@ etcd clients.
 `127.0.0.1:(21000+i)`, every client address served (`startOf`), to the member's bridge at
 `127.0.0.1:(22000+i)` (`bridgeAt`, `bridges k`).
 
-**The pure facts** (`BootFacts`, putgetN's): the member ids `ids` in the members' order (etcd's,
+**The pure facts** (`etcdstart.ClusterBoot` at these members and token; until 2026-12-28 with an Iris premise,
+`bootstrap`'s contract at every member, proved since): the member ids `ids` in the members' order (etcd's,
 from each peer URL and the cluster token `k8setcd3N-6285`; `TestMemberIDs` checks their 16 low
 bits distinct and not `0` for every `k ≤ 1000`), the peers `ps` in `bootstrap`'s order, a
 permutation of the ids, and the bootstrap log.
-
-**The Iris premises** (`premises`, persistent): putgetN's at these members and token.
 
 **The cluster started, with its client** (`clusterUp`, `startCluster`'s success): the members'
 slice and the bridges'; each member, at its bridge's address, with etcd's KV calls registered and
@@ -34,6 +33,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.putgetN.Defs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.partition.Defs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ClusterBootDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WatchServed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WatchEnvL
 public import Proof.go_etcd_io.etcd.client.v3.GrpcTys
@@ -70,38 +70,7 @@ client address (every member is served). -/
 def startOf (ms : List GMember) : List (GoString × GoString × Option GoString) :=
   ms.map (fun m => (m.Name', m.Peer', some m.Client'))
 
-/-- **`bootstrap`'s results, as Go computes them** (putgetN's: the ids in the members' order, the
-peers a permutation of them, `BootCore`). -/
-abbrev BootFacts (ids : List w64) (ps : List w64) (ctxs : List (List w8)) (bl : List LogEntry) :
-    Prop :=
-  etcd_putgetN.BootFacts ids ps ctxs bl
-
 end pure
-
-section defs
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-
-/-- **The cluster's named premises** (persistent; see the file header), at the bound `N` of each
-member's apply thread's write tokens, the member ids (in the members' order), the peers, their
-contexts and the bootstrap log. putgetN's at these members and token. -/
-def premises (k N : Nat) (ids : List w64) (ps : List w64) (ctxs : List (List w8))
-    (boot : List LogEntry) : IProp GF :=
-  iprop(
-    ([∗list] m; id ∈ members k; ids,
-      etcdstart.bootPremise N ps (LogEntry.toEntries boot 0) ctxs (etcd_putgetN.dirN (members k) ids)
-        token m.Name' (urlsN (members k) m) id))
-
-instance premises_persistent (k N : Nat) (ids : List w64) (ps : List w64)
-    (ctxs : List (List w8)) (boot : List LogEntry) :
-    Persistent (premises (GF := GF) k N ids ps ctxs boot) := by
-  unfold premises; infer_instance
-
-end defs
 
 section wmems
 variable [GooseExts] [GooseSemantics] [GooseInterp]
