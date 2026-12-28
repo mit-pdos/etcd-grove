@@ -103,30 +103,30 @@ theorem wf_io : GetIsPkgInitProp pkg_id.io (getIsPkgInit (GF := GF)) := by
   · rfl
   exact ⟨wf_errors, wf_sync, True.intro⟩
 
-theorem wf_internal_bytealg : GetIsPkgInitProp pkg_id.internal.bytealg (getIsPkgInit (GF := GF)) := by
-  refine And.intro ?_ ?_
-  · rfl
-  exact ⟨wf_internal_gomodel, True.intro⟩
-
-theorem wf_bytes : GetIsPkgInitProp pkg_id.bytes (getIsPkgInit (GF := GF)) := by
-  refine And.intro ?_ ?_
-  · rfl
-  exact ⟨wf_errors, wf_io, wf_internal_bytealg, True.intro⟩
-
 theorem wf_unicode_utf8 : GetIsPkgInitProp pkg_id.unicode.utf8 (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
   exact True.intro
 
-theorem wf_internal_stringslite : GetIsPkgInitProp pkg_id.internal.stringslite (getIsPkgInit (GF := GF)) := by
+theorem wf_internal_bytealg : GetIsPkgInitProp pkg_id.internal.bytealg (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact ⟨wf_internal_bytealg, True.intro⟩
+  exact ⟨wf_internal_gomodel, True.intro⟩
 
 theorem wf_unicode : GetIsPkgInitProp pkg_id.unicode (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
   exact True.intro
+
+theorem wf_bytes : GetIsPkgInitProp pkg_id.bytes (getIsPkgInit (GF := GF)) := by
+  refine And.intro ?_ ?_
+  · rfl
+  exact ⟨wf_errors, wf_io, wf_unicode_utf8, wf_internal_bytealg, wf_unicode, True.intro⟩
+
+theorem wf_internal_stringslite : GetIsPkgInitProp pkg_id.internal.stringslite (getIsPkgInit (GF := GF)) := by
+  refine And.intro ?_ ?_
+  · rfl
+  exact ⟨wf_internal_bytealg, True.intro⟩
 
 theorem wf_strings : GetIsPkgInitProp pkg_id.strings (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -533,30 +533,30 @@ theorem wfNo_io : GetIsPkgInitProp pkg_id.io (gNo (getIsPkgInit (GF := GF))) := 
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact ⟨wfNo_errors, wfNo_sync, True.intro⟩
 
-theorem wfNo_internal_bytealg : GetIsPkgInitProp pkg_id.internal.bytealg (gNo (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_internal_gomodel, True.intro⟩
-
-theorem wfNo_bytes : GetIsPkgInitProp pkg_id.bytes (gNo (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_errors, wfNo_io, wfNo_internal_bytealg, True.intro⟩
-
 theorem wfNo_unicode_utf8 : GetIsPkgInitProp pkg_id.unicode.utf8 (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact True.intro
 
-theorem wfNo_internal_stringslite : GetIsPkgInitProp pkg_id.internal.stringslite (gNo (getIsPkgInit (GF := GF))) := by
+theorem wfNo_internal_bytealg : GetIsPkgInitProp pkg_id.internal.bytealg (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_internal_bytealg, True.intro⟩
+  exact ⟨wfNo_internal_gomodel, True.intro⟩
 
 theorem wfNo_unicode : GetIsPkgInitProp pkg_id.unicode (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact True.intro
+
+theorem wfNo_bytes : GetIsPkgInitProp pkg_id.bytes (gNo (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gNo_ne _ _ (by decide)]; rfl
+  exact ⟨wfNo_errors, wfNo_io, wfNo_unicode_utf8, wfNo_internal_bytealg, wfNo_unicode, True.intro⟩
+
+theorem wfNo_internal_stringslite : GetIsPkgInitProp pkg_id.internal.stringslite (gNo (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gNo_ne _ _ (by decide)]; rfl
+  exact ⟨wfNo_internal_bytealg, True.intro⟩
 
 theorem wfNo_strings : GetIsPkgInitProp pkg_id.strings (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -953,30 +953,30 @@ theorem wfS2_io : GetIsPkgInitProp pkg_id.io (gEx noPkgsS2 (getIsPkgInit (GF := 
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS2_errors, wfS2_sync, True.intro⟩
 
-theorem wfS2_internal_bytealg : GetIsPkgInitProp pkg_id.internal.bytealg (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_internal_gomodel, True.intro⟩
-
-theorem wfS2_bytes : GetIsPkgInitProp pkg_id.bytes (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_errors, wfS2_io, wfS2_internal_bytealg, True.intro⟩
-
 theorem wfS2_unicode_utf8 : GetIsPkgInitProp pkg_id.unicode.utf8 (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
 
-theorem wfS2_internal_stringslite : GetIsPkgInitProp pkg_id.internal.stringslite (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+theorem wfS2_internal_bytealg : GetIsPkgInitProp pkg_id.internal.bytealg (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_internal_bytealg, True.intro⟩
+  exact ⟨wfS2_internal_gomodel, True.intro⟩
 
 theorem wfS2_unicode : GetIsPkgInitProp pkg_id.unicode (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
+
+theorem wfS2_bytes : GetIsPkgInitProp pkg_id.bytes (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS2_errors, wfS2_io, wfS2_unicode_utf8, wfS2_internal_bytealg, wfS2_unicode, True.intro⟩
+
+theorem wfS2_internal_stringslite : GetIsPkgInitProp pkg_id.internal.stringslite (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS2_internal_bytealg, True.intro⟩
 
 theorem wfS2_strings : GetIsPkgInitProp pkg_id.strings (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1368,30 +1368,30 @@ theorem wfS1_io : GetIsPkgInitProp pkg_id.io (gEx noPkgsS1 (getIsPkgInit (GF := 
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS1_errors, wfS1_sync, True.intro⟩
 
-theorem wfS1_internal_bytealg : GetIsPkgInitProp pkg_id.internal.bytealg (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_internal_gomodel, True.intro⟩
-
-theorem wfS1_bytes : GetIsPkgInitProp pkg_id.bytes (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_errors, wfS1_io, wfS1_internal_bytealg, True.intro⟩
-
 theorem wfS1_unicode_utf8 : GetIsPkgInitProp pkg_id.unicode.utf8 (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
 
-theorem wfS1_internal_stringslite : GetIsPkgInitProp pkg_id.internal.stringslite (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+theorem wfS1_internal_bytealg : GetIsPkgInitProp pkg_id.internal.bytealg (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_internal_bytealg, True.intro⟩
+  exact ⟨wfS1_internal_gomodel, True.intro⟩
 
 theorem wfS1_unicode : GetIsPkgInitProp pkg_id.unicode (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
+
+theorem wfS1_bytes : GetIsPkgInitProp pkg_id.bytes (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS1_errors, wfS1_io, wfS1_unicode_utf8, wfS1_internal_bytealg, wfS1_unicode, True.intro⟩
+
+theorem wfS1_internal_stringslite : GetIsPkgInitProp pkg_id.internal.stringslite (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS1_internal_bytealg, True.intro⟩
 
 theorem wfS1_strings : GetIsPkgInitProp pkg_id.strings (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1773,30 +1773,30 @@ theorem wfS0_io : GetIsPkgInitProp pkg_id.io (gEx noPkgsS0 (getIsPkgInit (GF := 
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS0_errors, wfS0_sync, True.intro⟩
 
-theorem wfS0_internal_bytealg : GetIsPkgInitProp pkg_id.internal.bytealg (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_internal_gomodel, True.intro⟩
-
-theorem wfS0_bytes : GetIsPkgInitProp pkg_id.bytes (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_errors, wfS0_io, wfS0_internal_bytealg, True.intro⟩
-
 theorem wfS0_unicode_utf8 : GetIsPkgInitProp pkg_id.unicode.utf8 (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
 
-theorem wfS0_internal_stringslite : GetIsPkgInitProp pkg_id.internal.stringslite (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+theorem wfS0_internal_bytealg : GetIsPkgInitProp pkg_id.internal.bytealg (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_internal_bytealg, True.intro⟩
+  exact ⟨wfS0_internal_gomodel, True.intro⟩
 
 theorem wfS0_unicode : GetIsPkgInitProp pkg_id.unicode (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
+
+theorem wfS0_bytes : GetIsPkgInitProp pkg_id.bytes (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS0_errors, wfS0_io, wfS0_unicode_utf8, wfS0_internal_bytealg, wfS0_unicode, True.intro⟩
+
+theorem wfS0_internal_stringslite : GetIsPkgInitProp pkg_id.internal.stringslite (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS0_internal_bytealg, True.intro⟩
 
 theorem wfS0_strings : GetIsPkgInitProp pkg_id.strings (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_

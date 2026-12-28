@@ -381,7 +381,7 @@ theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_remote {G : GoString → 
 
 theorem wf_bytes {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.bytes G :=
-  And.intro h.e_bytes ⟨wf_errors h, wf_io h, wf_internal_bytealg h, True.intro⟩
+  And.intro h.e_bytes ⟨wf_errors h, wf_io h, wf_unicode_utf8 h, wf_internal_bytealg h, wf_unicode h, True.intro⟩
 
 theorem wf_bufio {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.bufio G :=
@@ -905,7 +905,7 @@ theorem wfO_github_com_mit_pdos_etcd_grove_examples_lib_remote {G : GoString →
 theorem wfO_bytes {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.bytes (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.bytes ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_bytes) ⟨wfO_errors h S hS, wfO_io h S hS, wfO_internal_bytealg h S hS, True.intro⟩
+    h.e_bytes) ⟨wfO_errors h S hS, wfO_io h S hS, wfO_unicode_utf8 h S hS, wfO_internal_bytealg h S hS, wfO_unicode h S hS, True.intro⟩
 
 theorem wfO_bufio {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.bufio (gOff S G) :=

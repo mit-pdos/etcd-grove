@@ -109,8 +109,8 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_slices : G pkg_id.slices = isPkgInit (PROP := IProp GF) pkg_id.slices
   e_internal_fmtsort : G pkg_id.internal.fmtsort = isPkgInit (PROP := IProp GF) pkg_id.internal.fmtsort
   e_fmt : G pkg_id.fmt = isPkgInit (PROP := IProp GF) pkg_id.fmt
-  e_bytes : G pkg_id.bytes = isPkgInit (PROP := IProp GF) pkg_id.bytes
   e_unicode : G pkg_id.unicode = isPkgInit (PROP := IProp GF) pkg_id.unicode
+  e_bytes : G pkg_id.bytes = isPkgInit (PROP := IProp GF) pkg_id.bytes
   e_strings : G pkg_id.strings = isPkgInit (PROP := IProp GF) pkg_id.strings
   e_github_com_hashicorp_raft : G pkg_id.github_com.hashicorp.raft = isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft
   e_github_com_mit_pdos_etcd_grove_examples_lib_scw : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw
@@ -303,13 +303,13 @@ theorem wf_fmt {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.fmt G :=
   And.intro h.e_fmt ⟨wf_errors h, wf_internal_stringslite h, wf_strconv h, wf_unicode_utf8 h, wf_internal_fmtsort h, wf_io h, wf_reflect h, wf_sync h, wf_internal_gomodel h, True.intro⟩
 
-theorem wf_bytes {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.bytes G :=
-  And.intro h.e_bytes ⟨wf_errors h, wf_io h, wf_internal_bytealg h, True.intro⟩
-
 theorem wf_unicode {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.unicode G :=
   And.intro h.e_unicode True.intro
+
+theorem wf_bytes {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.bytes G :=
+  And.intro h.e_bytes ⟨wf_errors h, wf_io h, wf_unicode_utf8 h, wf_internal_bytealg h, wf_unicode h, True.intro⟩
 
 theorem wf_strings {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.strings G :=
@@ -646,15 +646,15 @@ theorem wfO_fmt {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.fmt ∉ ownedPkgs) (hS _ hm))).trans
     h.e_fmt) ⟨wfO_errors h S hS, wfO_internal_stringslite h S hS, wfO_strconv h S hS, wfO_unicode_utf8 h S hS, wfO_internal_fmtsort h S hS, wfO_io h S hS, wfO_reflect h S hS, wfO_sync h S hS, wfO_internal_gomodel h S hS, True.intro⟩
 
-theorem wfO_bytes {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.bytes (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.bytes ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_bytes) ⟨wfO_errors h S hS, wfO_io h S hS, wfO_internal_bytealg h S hS, True.intro⟩
-
 theorem wfO_unicode {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.unicode (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.unicode ∉ ownedPkgs) (hS _ hm))).trans
     h.e_unicode) True.intro
+
+theorem wfO_bytes {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.bytes (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.bytes ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_bytes) ⟨wfO_errors h S hS, wfO_io h S hS, wfO_unicode_utf8 h S hS, wfO_internal_bytealg h S hS, wfO_unicode h S hS, True.intro⟩
 
 theorem wfO_strings {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.strings (gOff S G) :=
