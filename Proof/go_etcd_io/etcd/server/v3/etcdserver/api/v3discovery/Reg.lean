@@ -295,6 +295,16 @@ theorem IsRegs.prefix {tok : GoString} {size : w64} {σ : KVState} (h : DiscLaw 
       exact (reg_rev h c' hr hx.1).2 c hc hx.2
   exact ⟨_, by conv => rhs; rw [hsplit, ← hpre]⟩
 
+/-- Two states with the same stores at the revisions they share have the same registrations at them. -/
+theorem reg_agree {tok : GoString} {size : w64} {σ σ' : KVState} (h : DiscLaw tok size σ) (h' : DiscLaw tok size σ')
+    (ha : ∀ r, 0 < r → r ≤ σ.rev → r ≤ σ'.rev → (σ.at r).kvs = (σ'.at r).kvs ∧ σ.revEvents r = σ'.revEvents r)
+    {r : Nat} (hr : r ≤ σ.rev) (hr' : r ≤ σ'.rev) (m : memberInfo) : Reg tok σ r m ↔ Reg tok σ' r m := by
+  unfold Reg
+  rcases Nat.eq_zero_or_pos r with rfl | h0
+  · rw [at_kvs_log h.log hr, at_kvs_log h'.log hr']
+    simp [mvcc.stateAt, KVState.log]
+  · rw [(ha r h0 hr hr').1]
+
 /-! ## Adding what was read or watched -/
 
 theorem trim_nil : strings.trimSpace ([] : GoString) = [] := by

@@ -14,6 +14,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvOp
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDStr
 public import Proof.github_com.jonboulle.clockwork.Defs
 public import Spec.go_uber_org.zap.Defs
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.InvSsHandler
 
 @[expose] public section
 
@@ -28,18 +29,48 @@ namespace v3discovery
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery client
   go_etcd_io.etcd.server.v3.etcdserver
 
+section tmo
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
+
+/-- The request timeout of the `*DiscoveryConfig` `dc`. -/
+abbrev discTmo (dc : Loc) : Loc :=
+  structFieldRef go_etcd_io.etcd.client.v3.ConfigSpec go!"RequestTimeout" (structFieldRef DiscoveryConfig go!"ConfigSpec" dc)
+
+end tmo
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-- **A watcher of the KV `γ` under `context.Background()`** (persistent): `kvWatcherW` at that context, which is all
+`waitPeers` watches under. (`kvWatcherW` does not cover it: `watchCtx` asks for a context whose `Done()` is a channel, and
+`Background()`'s is nil, on which the watcher's `select`s wait for ever.) -/
+def bgWatcher (w : Loc) (γ : KVNames) : IProp GF :=
+  iprop(□ ∀ (key : GoString) (opts_sl : GoSlice) (opts : List (OpFull → OpFull)) (rev : w64) (Q : KVState → IProp GF),
+    {{ optsAt opts_sl opts ∗
+        ⌜(opWatchModel key opts).isRangeWatchP rev = true ∧ ¬ opWatchPanics key opts ∧
+          1 ≤ sint.Z rev ∧ watchSizeOk (opWatchModel key opts)⌝ ∗
+        □ (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) }}
+      (App (App (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty @!!
+          go!"Watch")) (Val #(GoInterface.ok _root_.Perennial.context.backgroundCtxVal))) (Val #key)) (Val #opts_sl))
+    {{ (ch : Loc) (γw : EtcdWatchNames), RET #ch;
+        isSpsc γw.spsc ch (watchStateElemPD γ γw (opWatchModel key opts).watchNorm Q iprop(True))
+          (fun _ => iprop(True)) ∗
+        spscConsumer γw.spsc ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
+        monoListIdxOwn γw.cur 0 (rev - W64 1) }})
+
+instance bgWatcher_persistent (w : Loc) (γ : KVNames) : Persistent (bgWatcher (GF := GF) w γ) := by
+  unfold bgWatcher; infer_instance
+
 /-- **The client `cl` of the KV `γ`** (persistent): its `KV` and `Watcher` are of `γ`, and it can be closed. Unless
 `dup`, a write is sent once. -/
 def discCli (cl : Loc) (γ : KVNames) (dup : Bool) : IProp GF :=
   iprop((∃ api : Loc, clientF cl go!"KV" ↦□
       interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api ∗ isKvW api γ none dup) ∗
-    (∃ w : Loc, clientF cl go!"Watcher" ↦□ GoInterface.ok (watcherIfaceOf w) ∗ kvWatcherW w γ) ∗ clientCloseAt cl)
+    (∃ w : Loc, clientF cl go!"Watcher" ↦□ GoInterface.ok (watcherIfaceOf w) ∗ bgWatcher w γ) ∗ clientCloseAt cl)
 
 instance discCli_persistent (cl : Loc) (γ : KVNames) (dup : Bool) : Persistent (discCli (GF := GF) cl γ dup) := by
   unfold discCli; infer_instance
@@ -94,6 +125,12 @@ instance regsAt_persistent (γ : KVNames) (tok : GoString) (size : w64) (c : Nat
 def clusterText (size : w64) (ms : List memberInfo) : GoString :=
   (go!"," : GoString).intercalate ((ms.take (sint.nat size)).map (·.peerURLsMap'))
 
+theorem clusterText_prefix {size : w64} {ms ms' : List memberInfo} (h : ms <+: ms') (hl : sint.nat size ≤ ms.length) :
+    clusterText size ms = clusterText size ms' := by
+  obtain ⟨t, rfl⟩ := h
+  unfold clusterText
+  rw [List.take_append_of_le_length hl]
+
 /-- **What a successful `JoinCluster` returned**: the text of the first `size` registrations, in creation order, of a
 state of the KV with at least `size`, among them this member's, `config` at `key`. Every member of the cluster that
 succeeds returns the same text (`joined_agree`). -/
@@ -138,6 +175,60 @@ theorem past_agree (γ : KVNames) (σ1 σ2 : KVState) :
   · exact kvStateOf_agree (kvModel_prefix γ _ _ hc) _ _ r h0 hr1
   · obtain ⟨a, b⟩ := kvStateOf_agree (kvModel_prefix γ _ _ hc) lt2 lt1 r h0 hr2
     exact ⟨a.symm, b.symm⟩
+
+/-- **The registrations at `c` begin those at a later `c'`.** -/
+theorem regsAt_prefix (γ : KVNames) (tok : GoString) (size : w64) (c c' : Nat) (h : c ≤ c') (ms ms' : List memberInfo) :
+    regsAt (GF := GF) γ tok size c ms ∗ regsAt γ tok size c' ms' ⊢ ⌜ms <+: ms'⌝ := by
+  unfold regsAt
+  iintro ⟨⟨%σ1, #H1, %h1⟩, ⟨%σ2, #H2, %h2⟩⟩
+  ihave %ha := past_agree γ σ1 σ2 $$ [$H1 $H2]
+  ipureintro
+  obtain ⟨d1, l1, r1⟩ := h1
+  obtain ⟨d2, l2, r2⟩ := h2
+  refine IsRegs.prefix d2 h l2 ⟨r1.1, r1.2.1, fun m => ?_⟩ r2
+  rw [r1.2.2, reg_agree d1 d2 ha l1 (by omega)]
+
+/-- **All the members that succeed return the same text.** -/
+theorem joined_agree (γ : KVNames) (tok : GoString) (size : w64) (key config s key' config' s' : GoString) :
+    joined (GF := GF) γ tok size key config s ∗ joined γ tok size key' config' s' ⊢ ⌜s = s'⌝ := by
+  unfold joined
+  iintro ⟨⟨%c1, %m1, #H1, %h1⟩, ⟨%c2, %m2, #H2, %h2⟩⟩
+  rcases Nat.le_total c1 c2 with h | h
+  · ihave %hp := regsAt_prefix γ tok size c1 c2 h m1 m2 $$ [$H1 $H2]
+    ipureintro
+    rw [h1.2.1, h2.2.1]; exact clusterText_prefix hp h1.1
+  · ihave %hp := regsAt_prefix γ tok size c2 c1 h m2 m1 $$ [$H2 $H1]
+    ipureintro
+    rw [h1.2.1, h2.2.1]; exact (clusterText_prefix hp h2.1).symm
+
+/-! ## The `*discovery` -/
+
+/-- **The `*discovery` `d`** of the member `id` of the cluster `tok`, a client of the KV `γ`, whose configuration `dc` has
+the request timeout `t` (borrowed at `dq`). It counts its retries. -/
+def ownDisc (d dc : Loc) (dq : DFrac) (t : w64) (tok : GoString) (id : w64) (γ : KVNames) (dup : Bool) : IProp GF :=
+  iprop(∃ (lg cl : Loc) (clk : GoInterface) (n : w64),
+    "#Hlg" ∷ structFieldRef discovery go!"lg" d ↦□ lg ∗ "#Hlgo" ∷ zapLoggerOk lg ∗
+    "#Htok" ∷ structFieldRef discovery go!"clusterToken" d ↦□ tok ∗
+    "#Hid" ∷ structFieldRef discovery go!"memberID" d ↦□ id ∗
+    "#Hc" ∷ structFieldRef discovery go!"c" d ↦□ cl ∗ "#Hcli" ∷ discCli cl γ dup ∗
+    "#Hcfg" ∷ structFieldRef discovery go!"cfg" d ↦□ dc ∗ "Htmo" ∷ discTmo dc ↦{dq} t ∗
+    "#Hclk" ∷ structFieldRef discovery go!"clock" d ↦□ clk ∗ "#Hclko" ∷ clockwork.clockOk clockwork.realClock clk ∗
+    "Hret" ∷ structFieldRef discovery go!"retries" d ↦ n)
+
+/-- **The package's error variables** hold errors `errors.Is` takes. -/
+theorem discErr_ok [_root_.Perennial.errors.Assumptions] {X m : GoString} (h : (X, m) ∈ discErrMsgs) :
+    discInit (GF := GF) ⊢ ∃ x : Loc,
+      globalAddr X ↦□ interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x ∗
+      go_etcd_io.etcd.cache.v3.statusErrOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) := by
+  unfold discInit
+  iintro ⟨#H, -⟩
+  ihave #Hx := errorsNewVars_mem h $$ H
+  iunfold errorsNewVar at Hx
+  icases Hx with ⟨%x, #Hg, #He⟩
+  iexists x
+  iframe Hg
+  iapply errStr_statusErrOk x m
+  iexact He
 
 end defs
 
