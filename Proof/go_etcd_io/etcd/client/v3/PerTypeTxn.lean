@@ -1154,5 +1154,10 @@ axiom pbTxnRequestT_reg {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [Go
     [GoGlobalContext] [HeapGS HasLC.hasLC GF] [go.Semantics] [go_etcd_io.etcd.client.v3.Assumptions] :
     grpcReqModelOf GF etcdserverpb.TxnRequest.ty = some (pbTxnRequestT (GF := GF))
 
+/-- `pbTxnRequestT` may be used (registered). -/
+theorem pbTxnRequestT_ok {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp]
+    [GoGlobalContext] [HeapGS HasLC.hasLC GF] [go.Semantics] [go_etcd_io.etcd.client.v3.Assumptions] :
+    grpcReqOk (pbTxnRequestT (GF := GF)) := .of_reg rfl pbTxnRequestT_reg
+
 end EtcdGrove
 end Perennial

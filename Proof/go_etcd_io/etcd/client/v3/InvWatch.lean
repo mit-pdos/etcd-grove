@@ -89,6 +89,7 @@ public import Proof.context.WatchCtx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
 public import Proof.go_etcd_io.etcd.client.v3.WatchCanon
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchReqCodec
 
 @[expose] public section
 
@@ -951,7 +952,7 @@ one-way and reads no member's facts; `watchConnFacts_ofM` makes it): the connect
 packages', the prefix not empty, the addresses distinct, `V` at one of its members. -/
 def watchConnFactsM (V : WEnv GF) : IProp GF :=
   iprop(etcdWatchConn V.conn V.addrs V.ics ∗
-    isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) V.addrs
+    isGrpcStreamsMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) V.addrs
       go!"/etcdserverpb.Watch/Watch" (fun a => v3rpc.watchUp (V.memOf a))
       (fun a md => v3rpc.watchSpec (V.memOf a) (V.memWOf a) (auth.mdTokenOf md)) ∗
     v3rpc.watchDescOk ∗ (□ ∀ i : Nat, ⌜i < V.nm⌝ -∗ watchMemberFactsM (V.atIdx i)) ∗
@@ -969,7 +970,7 @@ and watch facts' meeting `wLawsAt`), the epoch laws (`watchEpLaws`: the row's so
 the in-process form, with each member's facts, is `watchConnFactsM`. -/
 def watchConnFacts (V : WEnv GF) : IProp GF :=
   iprop(etcdWatchConn V.conn V.addrs V.ics ∗
-    isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) V.addrs
+    isGrpcStreamsMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) V.addrs
       go!"/etcdserverpb.Watch/Watch" (fun _ => watchUpW V) (fun a md => watchSpecW V a md) ∗
     v3rpc.watchDescOk ∗ watchEpLaws V ∗
     eofOk ∗ errorsNewOk ∗ ctxErrClientAllW ∗ clientWatchVars ∗ ⌜V.pfx ≠ [] ∧ 0 < V.nm⌝)
@@ -990,9 +991,9 @@ registration holds of `watchUpW` (`isGrpcStreamMd_mono`). -/
 theorem isGrpcStreamsMd_watchUpW (V : WEnv GF) (htbl : V.tbl = false)
     (Spec : GoString → GrpcMd → StreamSpec (GF := GF) v3rpc.pbWatchResponse) :
     ∀ l : List GoString, (∀ a ∈ l, a ∈ V.addrs) →
-    isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) l
+    isGrpcStreamsMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) l
         go!"/etcdserverpb.Watch/Watch" (fun a => v3rpc.watchUp (V.memOf a)) Spec ⊢
-      isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) l
+      isGrpcStreamsMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) l
         go!"/etcdserverpb.Watch/Watch" (fun _ => watchUpW V) Spec
   | [], _ => by
     iintro -
@@ -1001,7 +1002,7 @@ theorem isGrpcStreamsMd_watchUpW (V : WEnv GF) (htbl : V.tbl = false)
   | [a], h => by
     iintro #H
     simp only [isGrpcStreamsMd] at *
-    iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a _
+    iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) a _
       (v3rpc.watchUp (V.memOf a)) (watchUpW V) (Spec a) (Spec a))
     isplitr
     · iapply watchUpW_up V htbl a (h a (by simp))
@@ -1013,7 +1014,7 @@ theorem isGrpcStreamsMd_watchUpW (V : WEnv GF) (htbl : V.tbl = false)
     simp only [isGrpcStreamsMd] at *
     icases H with ⟨#H1, #H2⟩
     isplitl []
-    · iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a _
+    · iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) a _
         (v3rpc.watchUp (V.memOf a)) (watchUpW V) (Spec a) (Spec a))
       isplitr
       · iapply watchUpW_up V htbl a (h a (by simp))
@@ -1027,7 +1028,7 @@ theorem isGrpcStreamsMd_watchUpW (V : WEnv GF) (htbl : V.tbl = false)
 `watchUpW`. -/
 theorem watchConnFactsM_regW (V : WEnv GF) (htbl : V.tbl = false) :
     watchConnFactsM V ⊢
-      isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) V.addrs
+      isGrpcStreamsMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) V.addrs
         go!"/etcdserverpb.Watch/Watch" (fun _ => watchUpW V)
         (fun a md => v3rpc.watchSpec (V.memOf a) (V.memWOf a) (auth.mdTokenOf md)) := by
   iintro #H
@@ -1038,7 +1039,7 @@ theorem watchConnFactsM_regW (V : WEnv GF) (htbl : V.tbl = false) :
 /-- **A watch stream's registration** (#92 watchdist): `watchConnFacts`' second conjunct. -/
 theorem watchConnFacts_regW (V : WEnv GF) :
     watchConnFacts V ⊢
-      isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) V.addrs
+      isGrpcStreamsMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) V.addrs
         go!"/etcdserverpb.Watch/Watch" (fun _ => watchUpW V) (fun a md => watchSpecW V a md) := by
   iintro #H
   iunfold watchConnFacts at H

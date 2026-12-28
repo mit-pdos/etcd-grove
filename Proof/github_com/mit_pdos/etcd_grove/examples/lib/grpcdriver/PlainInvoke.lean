@@ -48,7 +48,7 @@ def invokeOut (method : GoString) (addrs : List GoString) (Rep : ProtoMsgT GF) (
 /-- **`Invoke` on a connection with no interceptor** (see the file header). -/
 theorem plain_Invoke (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
     (conn : Loc) (addrs : List GoString) (method : GoString) (Req Rep : ProtoMsgT GF)
-    (hreq : grpcReqModelOf GF Req.ty = some Req) (hrep : grpcRepModelOf GF Rep.ty = some Rep)
+    (hreq : grpcReqOk Req) (hrep : grpcRepOk Rep)
     (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg) (m : Req.M) (Φ : Rep.M → IProp GF)
     (Ψe : GoString → IProp GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (om : GrpcMd) (inp out : Loc) (opts : GoSlice) (vs : List GoInterface)

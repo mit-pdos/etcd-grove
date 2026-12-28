@@ -33,7 +33,7 @@ theorem mvccpb.KeyValue.PbModelMergeFrom.wp_proof :
   intro l c src cs
   wp_start as ⟨Hst, Hsrc⟩
   iunfold kvDecSt at Hst
-  icases Hst with ⟨%v, Hl, Hk, Hv, %Hs, Hu, Hucap⟩
+  icases Hst with ⟨%v, Hl, Hk, Hv, %Hs, Hu, Hucap, Hkc⟩
   ihave %Hlnn := typedPointsto_not_null _ _ _ $$ Hl
   wp_auto
   wp_if_destruct
@@ -77,8 +77,8 @@ theorem mvccpb.KeyValue.PbModelMergeFrom.wp_proof :
                   · ipureintro; rfl
                   iintro %p %Hp ⟨Hsl, Hslc⟩
                   wp_auto
-                  wp_apply wp_slice_append $$ [$Hsl $Hslc $Hks] as %d' ⟨Hk', -, -⟩
-                  iclear Hk
+                  wp_apply wp_slice_append $$ [$Hsl $Hslc $Hks] as %d' ⟨Hk', Hkc', -⟩
+                  iclear Hk Hkc
                   try wp_auto))
   all_goals wp_if_destruct
   all_goals wp_if_destruct

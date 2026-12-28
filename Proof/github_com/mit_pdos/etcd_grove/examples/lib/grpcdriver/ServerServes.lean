@@ -239,6 +239,13 @@ theorem fail_runOk (wp_Fail : server.Fail.spec (GF := GF) (hG := hG))
   iframe Hse
   iframe
 
+/-- The driver's reply model bounds every reply: a `StringValue`, below `stringValueMax`. -/
+theorem drv_unaryBound : (pbStringValueRT (GF := GF)).SendBounded := by
+  intro l m
+  iintro Hs
+  icases pbStringValueRT_send_wire l m $$ Hs with ⟨-, %Hw⟩
+  ipureintro; exact Hw
+
 /-- **The server's registrations serve the table's `Echo` entry** (`grpcServesEnt`): for
 registrations that put under `echoName` the generated handler on `s` and no stream, at
 `StringValue`'s registered models. -/
@@ -252,7 +259,7 @@ theorem echo_servesEnt (wp_Echo : server.Echo.spec (GF := GF) (hG := hG))
     isDrvServer γid s ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
       grpcServesEnt [] sics regs sregs echoName
-        (.unary ⟨reqWire (GF := GF), repWire (GF := GF), echoSpec γid, false⟩) := by
+        (.unary ⟨reqWire (GF := GF), repWire (GF := GF), echoSpec γid, false⟩) true := by
   iintro ⟨#Hs, #Hsvc⟩
   simp only [grpcServesEnt]
   isplitr
@@ -263,7 +270,7 @@ theorem echo_servesEnt (wp_Echo : server.Echo.spec (GF := GF) (hG := hG))
   iexists (pbStringValueT (GF := GF)), (pbStringValueRT (GF := GF)), echoSpec γid, false
   isplitr
   · ipureintro
-    exact ⟨pbStringValueT_reqReg, pbStringValueRT_repReg, rfl⟩
+    exact ⟨pbStringValueT_reqOk, pbStringValueRT_repOk, rfl, fun _ => drv_unaryBound⟩
   simp only [Bool.false_eq_true, ↓reduceIte]
   iapply echo_runOk wp_Echo wp_H γid s
   iframe #
@@ -280,7 +287,7 @@ theorem fail_servesEnt (wp_Fail : server.Fail.spec (GF := GF) (hG := hG))
     isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
       grpcServesEnt [] sics regs sregs failName
-        (.unary ⟨reqWire (GF := GF), repWire (GF := GF), failSpec, false⟩) := by
+        (.unary ⟨reqWire (GF := GF), repWire (GF := GF), failSpec, false⟩) true := by
   iintro ⟨#Hpkg, #Hsvc⟩
   simp only [grpcServesEnt]
   isplitr
@@ -291,7 +298,7 @@ theorem fail_servesEnt (wp_Fail : server.Fail.spec (GF := GF) (hG := hG))
   iexists (pbStringValueT (GF := GF)), (pbStringValueRT (GF := GF)), (failSpec (GF := GF)), false
   isplitr
   · ipureintro
-    exact ⟨pbStringValueT_reqReg, pbStringValueRT_repReg, rfl⟩
+    exact ⟨pbStringValueT_reqOk, pbStringValueRT_repOk, rfl, fun _ => drv_unaryBound⟩
   simp only [Bool.false_eq_true, ↓reduceIte]
   iapply fail_runOk wp_Fail wp_H s
   iframe #
@@ -353,7 +360,7 @@ theorem meta_servesEnt (wp_Meta : server.Meta.spec (GF := GF) (hG := hG))
     isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
       grpcServesEnt [] sics regs sregs metaName
-        (.unary ⟨reqWire (GF := GF), repWire (GF := GF), metaSpec, false⟩) := by
+        (.unary ⟨reqWire (GF := GF), repWire (GF := GF), metaSpec, false⟩) true := by
   iintro ⟨#Hpkg, #Hsvc⟩
   simp only [grpcServesEnt]
   isplitr
@@ -364,7 +371,7 @@ theorem meta_servesEnt (wp_Meta : server.Meta.spec (GF := GF) (hG := hG))
   iexists (pbStringValueT (GF := GF)), (pbStringValueRT (GF := GF)), (metaSpec (GF := GF)), false
   isplitr
   · ipureintro
-    exact ⟨pbStringValueT_reqReg, pbStringValueRT_repReg, rfl⟩
+    exact ⟨pbStringValueT_reqOk, pbStringValueRT_repOk, rfl, fun _ => drv_unaryBound⟩
   simp only [Bool.false_eq_true, ↓reduceIte]
   iapply meta_runOk wp_Meta wp_H s
   iframe #

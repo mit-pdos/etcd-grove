@@ -12,6 +12,7 @@ module
 
 public import Proof.google_golang_org.grpc.InvGrpcStream
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveMsg
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveReqCodec
 
 @[expose] public section
 
@@ -33,22 +34,30 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [pkg_pb : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
-/-- **`pbLeaseKeepAliveRequest` with its store.** -/
+/-- **`pbLeaseKeepAliveRequestU` with its store.** -/
 def pbLeaseKeepAliveRequestT : StreamMsgT GF :=
-  { pbLeaseKeepAliveRequest with }
+  { pbLeaseKeepAliveRequestU with }
 
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
+open Iris.ProofMode EtcdPb in
 /-- **`pbLeaseKeepAliveRequestT`'s request model is satisfiable.** -/
 theorem pbLeaseKeepAliveRequestT_reqSat : (pbLeaseKeepAliveRequestT (GF := GF)).ReqSat := by
   refine ⟨⟨etcdserverpb.LeaseKeepAliveRequest, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.LeaseKeepAliveRequest
         etcdserverpb.LeaseKeepAliveRequest.ty), fun l => .rfl⟩, ?_, ?_⟩
   · intro m
-    simp only [pbLeaseKeepAliveRequestT, pbLeaseKeepAliveRequest]
-    iintro ⟨%req, Hp, -⟩
+    show kaReqSendU (GF := GF) null m ⊢ False
+    unfold kaReqSendU
+    simp only [pbLeaseKeepAliveReqO_ownC_eq]
+    iintro ⟨%c, Hc, -⟩
+    ihave Ha := leaseKeepAliveReqOwnC_any null c $$ Hc
+    unfold leaseKeepAliveReqAny
+    icases Ha with ⟨%v, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
-  simp only [pbLeaseKeepAliveRequestT, pbLeaseKeepAliveRequest]
+  simp only [pbLeaseKeepAliveRequestT, pbLeaseKeepAliveRequestU, pbLeaseKeepAliveRequest]
   iintro ⟨Hs, %Hw, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.LeaseKeepAliveRequest)
@@ -70,7 +79,7 @@ theorem pbLeaseKeepAliveRequestT_reqSat : (pbLeaseKeepAliveRequestT (GF := GF)).
 
 theorem pbLeaseKeepAliveRequestT_wireLen_ok :
     ∃ m, (pbLeaseKeepAliveRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨⟨0, 0, 0⟩, by simp [pbLeaseKeepAliveRequestT, pbLeaseKeepAliveRequest, wireSlack, grpcMsgMax]⟩
+  ⟨⟨0, 0, 0⟩, by simp [pbLeaseKeepAliveRequestT, pbLeaseKeepAliveRequestU, pbLeaseKeepAliveRequest, wireSlack, grpcMsgMax]⟩
 
 /-- **`pbLeaseKeepAliveResponse` with its store.** -/
 def pbLeaseKeepAliveResponseT : StreamMsgT GF :=
@@ -115,17 +124,14 @@ theorem pbLeaseKeepAliveResponseT_repSat : (pbLeaseKeepAliveResponseT (GF := GF)
   iexists null
   iframe HH HI HT
 
-/-- **`LeaseKeepAliveRequest`'s registration** (stage A: the one model of the Go type
-`LeaseKeepAliveRequest` as a stream's request). -/
-axiom pbLeaseKeepAliveRequestT_reg :
-    streamReqModelOf GF etcdserverpb.LeaseKeepAliveRequest.ty =
-      some (pbLeaseKeepAliveRequestT (GF := GF))
-
 /-- **`LeaseKeepAliveResponse`'s registration** (stage A: the one model of the Go type
 `LeaseKeepAliveResponse` as a stream's reply). -/
 axiom pbLeaseKeepAliveResponseT_reg :
     streamRepModelOf GF etcdserverpb.LeaseKeepAliveResponse.ty =
       some (pbLeaseKeepAliveResponseT (GF := GF))
+
+/-- `pbLeaseKeepAliveResponseT` may be used (registered). -/
+theorem pbLeaseKeepAliveResponseT_ok : streamRepOk (pbLeaseKeepAliveResponseT (GF := GF)) := .of_reg rfl pbLeaseKeepAliveResponseT_reg
 
 end defs
 

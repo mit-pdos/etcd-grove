@@ -119,6 +119,10 @@ structure StreamMsg (GF : BundledGFunctors) where
   l` writes for a `*T` holding `m`. With `ty`, `M` and `cnt` it is the message's wire part
   (`StreamMsg.wire`, no heap). -/
   tree : M → VTree
+  /-- **The encodings of a model** (K-a2, 2026-12-28; heap-free, part of the wire part, so that the two ends of
+  a call agree on it): the bytes protobuf's marshal may produce for a message holding `m`. `none` (the default):
+  not stated, and the model is trusted through its registration (`streamReqOk`). -/
+  enc : Option (M → List w8 → Prop) := none
   send : Loc → M → IProp GF
   /-- **An upper bound on the length of the encoding** of every message `send` holds at `m`
   (as `ProtoMsg.wireLen`, read the same way: every wire field must be pinned by `send`, unknown fields
@@ -133,7 +137,7 @@ attribute [instance] StreamMsg.cnt
 
 /-- **A stream message type's wire part** (no heap: its Go type, its model, its stored form; phase 7,
 SW1). -/
-abbrev StreamMsg.wire {GF : BundledGFunctors} (T : StreamMsg GF) : ProtoWire := ⟨T.ty, T.M, T.tree, T.cnt⟩
+abbrev StreamMsg.wire {GF : BundledGFunctors} (T : StreamMsg GF) : ProtoWire := ⟨T.ty, T.M, T.tree, T.cnt, T.enc⟩
 
 end defs
 
@@ -182,6 +186,90 @@ opaque streamRepModelOf {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [Goose
     go.GoType → Option (StreamMsgT GF)
 
 end pertype
+
+/-! ## A stream's message model that is protobuf's codec (K-a2) -/
+
+section codec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **The stream model reads only the wire part `wire m`** (`CodecAtW`'s side condition). -/
+def StreamMsg.WireOnly (T : StreamMsg GF) {W : Type} (wire : T.M → W) : Prop :=
+  ∀ m m' : T.M, wire m = wire m' →
+    T.tree m = T.tree m' ∧ T.wireLen m = T.wireLen m' ∧ (∀ l, T.send l m ⊣⊢ T.send l m') ∧
+    (∀ l, T.recv l m ⊣⊢ T.recv l m')
+
+/-- **The stream model `T` is protobuf's codec at `I` (`O`) on its wire part** (`ProtoMsg.CodecAtW`'s text,
+but: no `blank` clause, and a decoded message is the receiver's `recv`, which it owns). -/
+def StreamMsg.CodecAtW (T : StreamMsg GF) {W : Type} (wire : T.M → W) (enc : W → List w8 → Prop)
+    (I : PbTypeC GF) (O : PbOwned I) (toW : I.data.C → W) : Prop :=
+  I.data.ty = T.ty ∧
+  (∀ (w : W) (bs : List w8), enc w bs →
+    ∃ c, toW c = w ∧ I.data.marshals (I.data.modelOf c) ∧ I.data.ufValid c ∧ bs = pbEncC I c) ∧
+  (∀ (l : Loc) (m : T.M), T.send l m ⊢ ∃ (h : PbHold) (c : I.data.C),
+    ⌜toW c = wire m ∧ (I.data.marshals (I.data.modelOf c) → enc (wire m) (pbEncC I c)) ∧
+      (T.wireLen m < grpcMsgMax → I.data.size c ≤ T.wireLen m)⌝ ∗
+    pbHeld I O h l c ∗ (pbHeld I O h l c -∗ T.send l m)) ∧
+  (∀ l, T.own l ⊣⊢ O.anyC l) ∧
+  (∀ (l : Loc) (c : I.data.C), I.data.ufValid c →
+    (∀ c₀ : I.data.C, I.data.marshals (I.data.modelOf c₀) → I.data.ufValid c₀ →
+      pbEncC I c₀ = pbEncC I c → c₀ = c) →
+    enc (toW c) (pbEncC I c) →
+    ∀ m : T.M, wire m = toW c → I.data.decC l c ⊢ |={⊤}=> T.recv l m) ∧
+  T.WireOnly wire
+
+/-- **A strict send clause: the sender's content marshals** (streams; `ProtoMsg.SendMarshalsW`). -/
+def StreamMsg.SendMarshalsW (T : StreamMsg GF) {W : Type} (wire : T.M → W) (enc : W → List w8 → Prop)
+    (I : PbTypeC GF) (O : PbOwned I) (toW : I.data.C → W) : Prop :=
+  ∀ (l : Loc) (m : T.M), T.send l m ⊢ ∃ (h : PbHold) (c : I.data.C),
+    ⌜toW c = wire m ∧ I.data.marshals (I.data.modelOf c) ∧ enc (wire m) (pbEncC I c) ∧
+      (T.wireLen m < grpcMsgMax → I.data.size c ≤ T.wireLen m)⌝ ∗
+    pbHeld I O h l c ∗ (pbHeld I O h l c -∗ T.send l m)
+
+/-- **The stream message model `T` is protobuf's codec** (K-a2; #81's review F for the send alternative): `T` names the
+encodings of its models (`T.enc`, shared by both ends of a call through the wire part), and they are those of
+some instance of the type's generated `PbModel*` methods (`PbCodecOk`, `PbOwnedOk`: proved, never asserted),
+read through a wire projection (`CodecAtW`: what a sender holds is a message the methods encode so and comes
+back; what a decode of such bytes leaves is what a receiver gets; the size bound). The size and
+append clauses of `PbCodecOk` and `PbOwnedOk` hold only below the declared `size`'s bounds, so the encoding is tied to
+the methods without one too (`PbExactOk`, 2026-12-28: until then an instance could declare a content's `size` as
+`2 ^ 63` and its encoding freely): whatever the size, a `nil` from the marshal means that the bytes are the content's
+encoding. It means that the content marshals too, or no sender holds one that does not (`SendMarshalsW`).
+
+That the `PbModel*` methods are protobuf-go's codec is trusted of the ones `models/protobuf/pbgen.py` generates, so `T` is of
+a type it generates them for (`pbgenTys`; `etc/gen-pbgen-tys.py`): Go's type may also have hand-written ones. What it
+decodes into is any struct of the type (`OwnAny`), so the clauses on what a receiver holds are not vacuous -/
+def StreamMsg.CodecOk (T : StreamMsg GF) : Prop :=
+  ∃ (W : Type) (wire : T.M → W) (enc : W → List w8 → Prop) (I : PbTypeC GF) (O : PbOwned I)
+    (toW : I.data.C → W),
+    T.enc = some (fun m => enc (wire m)) ∧ T.ty ∈ pbgenTys ∧ OwnAny T.ty T.own ∧ PbCodecOk I ∧ PbOwnedOk I O ∧
+    (PbExactOk I O (fun c => I.data.marshals (I.data.modelOf c)) ∨
+      (PbExactOk I O (fun _ => True) ∧ T.SendMarshalsW wire enc I O toW)) ∧
+    T.CodecAtW wire enc I O toW
+
+/-- **`T` is the model grpc may use for a request of its Go type**: the one registered for the type, if `T` names
+no encodings (`enc = none`: a type not converted yet, its registration an axiom), or any model proved to be
+protobuf's codec (`CodecOk`). The two never meet on one call: `enc` is in the wire part both ends share. -/
+def streamReqOk (T : StreamMsgT GF) : Prop :=
+  (T.enc = none ∧ streamReqModelOf GF T.ty = some T) ∨ T.CodecOk
+
+/-- A registered model naming no encodings may be used. -/
+theorem streamReqOk.of_reg {T : StreamMsgT GF} (he : T.enc = none) (h : streamReqModelOf GF T.ty = some T) :
+    streamReqOk T := .inl ⟨he, h⟩
+
+/-- **`T` is the model grpc may use for a reply of its Go type**: the one registered for the type, if `T` names
+no encodings (`enc = none`: a type not converted yet, its registration an axiom), or any model proved to be
+protobuf's codec (`CodecOk`). The two never meet on one call: `enc` is in the wire part both ends share. -/
+def streamRepOk (T : StreamMsgT GF) : Prop :=
+  (T.enc = none ∧ streamRepModelOf GF T.ty = some T) ∨ T.CodecOk
+
+/-- A registered model naming no encodings may be used. -/
+theorem streamRepOk.of_reg {T : StreamMsgT GF} (he : T.enc = none) (h : streamRepModelOf GF T.ty = some T) :
+    streamRepOk T := .inl ⟨he, h⟩
+
+end codec
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -1324,8 +1412,8 @@ deferred-call wrapper needs this, as `srvInterceptorOk` does) that grpc's `statu
 (`srvErrOk`, premise fixes 7: grpc-prometheus's reporter calls `status.FromError` on it), and so is
 an early error. -/
 def srvStreamInterceptorOk (ic : GoFunc) (R : IProp GF) : IProp GF :=
-  iprop(□ ∀ (Req Rep : StreamMsgT GF) (_ : streamReqModelOf GF Req.ty = some Req)
-      (_ : streamRepModelOf GF Rep.ty = some Rep) (Up : Nat → Req.M → IProp GF)
+  iprop(□ ∀ (Req Rep : StreamMsgT GF) (_ : streamReqOk Req)
+      (_ : streamRepOk Rep) (Up : Nat → Req.M → IProp GF)
       (Dn : Nat → Rep.M → IProp GF)
       (γ : StreamNames) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
       (srv st : GoInterface) (info : Loc) (h : GoFunc) (Ψ : val → IProp GF),
@@ -1365,7 +1453,7 @@ server end, an `info`, and both continuations of the handler's call (on any serv
 same stream with the same context, its result with the resources back; or an early error with
 them back), the chain's call meets `Ψ`. -/
 theorem srvStreamChainWP_of_ok (Rc : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) (Req Rep : StreamMsgT GF)
-    (hreq : streamReqModelOf GF Req.ty = some Req) (hrep : streamRepModelOf GF Rep.ty = some Rep)
+    (hreq : streamReqOk Req) (hrep : streamRepOk Rep)
     (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (γ : StreamNames)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (srv st : GoInterface)
     (info : Loc) (h : val) (Ψ : val → IProp GF) :
@@ -1489,8 +1577,8 @@ client requires a leader, a `serverStreamWithCtx` whose context is a `cancellabl
 call): the handler's call takes `R` and gives it back with its result, and the interceptor, done
 with it, hands it to the rest (`R -∗ Ψ v`). -/
 def srvStreamInterceptorWOk (ic : GoFunc) (R : IProp GF) : IProp GF :=
-  iprop(□ ∀ (Req Rep : StreamMsgT GF) (_ : streamReqModelOf GF Req.ty = some Req)
-      (_ : streamRepModelOf GF Rep.ty = some Rep) (Up : Nat → Req.M → IProp GF)
+  iprop(□ ∀ (Req Rep : StreamMsgT GF) (_ : streamReqOk Req)
+      (_ : streamRepOk Rep) (Up : Nat → Req.M → IProp GF)
       (Dn : Nat → Rep.M → IProp GF)
       (γ : StreamNames) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
       (srv st : GoInterface) (info : Loc) (h : GoFunc) (Ψ : val → IProp GF),
@@ -1518,7 +1606,7 @@ back, `icW`'s `RW` lent to the call, as `srvStreamInterceptorWOk` lends it; or a
 them back), the chain's call meets `Ψ`. -/
 theorem srvStreamChainWP_of_okW (Rc : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) (icW : GoFunc)
     (RW : IProp GF) (Req Rep : StreamMsgT GF)
-    (hreq : streamReqModelOf GF Req.ty = some Req) (hrep : streamRepModelOf GF Rep.ty = some Rep)
+    (hreq : streamReqOk Req) (hrep : streamRepOk Rep)
     (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (γ : StreamNames)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (srv st : GoInterface)
     (info : Loc) (h : val) (Ψ : val → IProp GF) :
@@ -1715,8 +1803,8 @@ structure GrpcStreamMethod (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] 
   dn : GrpcMd → StreamNames → Nat → Rep.M → IProp GF
   handler : GoFunc
   srv : GoInterface
-  reqReg : streamReqModelOf GF Req.ty = some Req
-  repReg : streamRepModelOf GF Rep.ty = some Rep
+  reqReg : streamReqOk Req
+  repReg : streamRepOk Rep
 
 end defs
 

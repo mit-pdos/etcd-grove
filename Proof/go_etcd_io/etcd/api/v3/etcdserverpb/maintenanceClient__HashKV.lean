@@ -7,6 +7,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.maintenanceClient__HashKV
 public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintReqCodec
 
 @[expose] public section
 
@@ -29,8 +30,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem maintenanceClient.HashKV.wp_proof
-    (hreq : grpcReqModelOf GF etcdserverpb.HashKVRequest.ty = some (pbHashKVRequestT (GF := GF)))
-    (hrep : grpcRepModelOf GF etcdserverpb.HashKVResponse.ty = some (pbHashKVResponseT (GF := GF)))
+    (hreq : grpcReqOk (pbHashKVRequestT (GF := GF)))
+    (hrep : grpcRepOk (pbHashKVResponseT (GF := GF)))
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
     (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
     maintenanceClient.HashKV.spec (GF := GF) (hG := hG) := by
@@ -51,10 +52,7 @@ theorem maintenanceClient.HashKV.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hsend : (pbHashKVRequest (GF := GF)).send inp ⟨req.Revision', []⟩ $$ [Hin]
-  · simp only [pbHashKVRequest]
-    iexists req
-    iframe Hin
-    ipureintro; simp [Hsz]
+  · iapply (pbHashKVRequest_send_intro inp req Hsz) $$ Hin
   ihave Hblank : (pbHashKVResponse (GF := GF)).blank «$r0_ptr» $$ [«$r0»]
   · iExactEq «$r0»; rfl
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Maintenance/HashKV"
@@ -69,8 +67,8 @@ theorem maintenanceClient.HashKV.wp_proof
     iframe
     ipureintro; exact pbHashKVRequestT_wireLen_lt (GF := GF) _ rfl
   iintro %err ⟨Hlt, Hin', Hres⟩
-  simp only [pbHashKVRequest] at *
-  icases Hin' with ⟨%req', Hin', -⟩
+  ihave ⟨%req', Hin'⟩ := (pbHashKVRequest_send_own inp _) $$ Hin'
+  try simp only [pbHashKVRequest] at *
   icases Hres with (⟨%Herr, %m', Hm, -, Hq⟩ | ⟨%Herr, #Hse, -⟩)
   · subst Herr
     wp_auto

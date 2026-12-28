@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.client.v3.retryLeaseClient__LeaseKeepAlive
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveResponse__GetHeader
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
 public import Proof.go_etcd_io.etcd.client.v3.LeaseIface
+public import Proof.go_etcd_io.etcd.client.v3.LeaseIfaceU
 
 @[expose] public section
 
@@ -73,7 +74,7 @@ theorem lessor.keepAliveOnce.wp_proof
     subst Hci
     (try wp_auto)
     ihave #HS := HSend $$ %([] : List KaReqM) %«$a0_ptr» %(⟨id, 0, 0⟩ : KaReqM) %(levelTok 0)
-    imod pbLeaseKeepAliveRequest_send_intro (GF := GF) «$a0_ptr»
+    imod pbLeaseKeepAliveRequestU_send_intro (GF := GF) «$a0_ptr»
       { state' := zeroValDef, ID' := id, unknownFields' := slice.nil, sizeCache' := 0 }
       (⟨id, 0, 0⟩ : KaReqM) rfl rfl $$ «$a0» with Hsend
     wp_apply HS $$ [Hlt HSt Hsend] as %serr ⟨Hlt, -, Hsr⟩
@@ -106,7 +107,7 @@ theorem lessor.keepAliveOnce.wp_proof
         ihave HSp := HMd $$ HMd0
         ihave #HΦ1 := HΦr $$ %a %md %γ %(Dn a md) HSp
         ihave ⟨%q, #Hq, HΦq⟩ := HΦ1 $$ %m HDn
-        ihave ⟨HSt, %Hq0⟩ := cliSendTok_upAt (GF := GF) (Req := pbLeaseKeepAliveRequest) γ _ 0 q $$ [$HSt $Hq]
+        ihave ⟨HSt, %Hq0⟩ := cliSendTok_upAt (GF := GF) (Req := pbLeaseKeepAliveRequestU) γ _ 0 q $$ [$HSt $Hq]
         simp only [List.nil_append, List.getElem?_cons_zero, Option.some.injEq] at Hq0
         subst Hq0
         imod pbLeaseKeepAliveResponse_recv_view (GF := GF) resp m $$ Hm with #Hm

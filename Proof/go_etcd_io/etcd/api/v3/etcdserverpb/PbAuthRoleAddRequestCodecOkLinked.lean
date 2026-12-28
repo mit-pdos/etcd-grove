@@ -89,11 +89,18 @@ theorem pbAuthRoleAddReqC_marshalFailOk_linked : PbMarshalFailOk (pbAuthRoleAddR
   pbAuthRoleAddReqC_marshalFailOk AuthRoleAddRequest.wp_PbModelSize AuthRoleAddRequest.wp_PbModelAppendFail
     AuthRoleAddRequest.PbModelIsInit.wp_proof
 
+/-- **`etcdserverpb.AuthRoleAddRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbAuthRoleAddReqC_exactOk_linked : PbExactOk (pbAuthRoleAddReqC (GF := GF)) pbAuthRoleAddReqO
+    (fun c => (pbAuthRoleAddReqC (GF := GF)).data.marshals ((pbAuthRoleAddReqC (GF := GF)).data.modelOf c)) :=
+  pbAuthRoleAddReqC_exactOk AuthRoleAddRequest.wp_PbModelSize AuthRoleAddRequest.wp_PbModelSizeOwned AuthRoleAddRequest.wp_PbModelAppend AuthRoleAddRequest.wp_PbModelAppendFail
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthRoleAddReqC_codecOk_linked
 #print axioms pbAuthRoleAddReqC_ownedOk_linked
+#print axioms pbAuthRoleAddReqC_exactOk_linked
 #print axioms pbAuthRoleAddReqC_marshalFailOk_linked
 
 end EtcdGrove

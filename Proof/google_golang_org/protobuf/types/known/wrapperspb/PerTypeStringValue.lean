@@ -48,7 +48,7 @@ def stringValueWireLen (s : GoString) : Nat := s.length + 11
 
 /-- **The longest `Value` a sender's reply or stream message holds**, below `2 ^ 30` bytes: its
 encoding is then below `grpcMsgMax` (`2 ^ 32`), what lets a server that sends `StringValue`s meet
-the replies' size bound without the workload premise (`grpcRepliesBounded`). -/
+the replies' size bound without the workload premise (`SendBounded`). -/
 def stringValueMax : Nat := 2 ^ 30
 
 /-- **The longest `Value` a unary request holds**, below `2 ^ 29` bytes: a handler answering a request
@@ -299,20 +299,36 @@ Go type, registered in each of grpc's four role-split registries it plays a role
 axiom pbStringValueT_reqReg :
     grpcReqModelOf GF wrapperspb.StringValue.ty = some (pbStringValueT (GF := GF))
 
+omit pkg_wr in
+/-- `pbStringValueT` may be used (registered). -/
+theorem pbStringValueT_reqOk : grpcReqOk (pbStringValueT (GF := GF)) := .of_reg rfl pbStringValueT_reqReg
+
 /-- **`StringValue`'s registration as a unary method's reply** (the one model of the Go type
 `wrapperspb.StringValue` as a method's reply). Interim, retired by #37's S3. -/
 axiom pbStringValueRT_repReg :
     grpcRepModelOf GF wrapperspb.StringValue.ty = some (pbStringValueRT (GF := GF))
+
+omit pkg_wr in
+/-- `pbStringValueRT` may be used (registered). -/
+theorem pbStringValueRT_repOk : grpcRepOk (pbStringValueRT (GF := GF)) := .of_reg rfl pbStringValueRT_repReg
 
 /-- **`StringValue`'s registration as a stream's request** (the one model of the Go type
 `wrapperspb.StringValue` as a stream's request). Interim, retired by #37's S3. -/
 axiom pbStringValueST_reqReg :
     streamReqModelOf GF wrapperspb.StringValue.ty = some (pbStringValueST (GF := GF))
 
+omit pkg_wr in
+/-- `pbStringValueST` may be used (registered). -/
+theorem pbStringValueST_reqOk : streamReqOk (pbStringValueST (GF := GF)) := .of_reg rfl pbStringValueST_reqReg
+
 /-- **`StringValue`'s registration as a stream's reply** (the one model of the Go type
 `wrapperspb.StringValue` as a stream's reply). Interim, retired by #37's S3. -/
 axiom pbStringValueST_repReg :
     streamRepModelOf GF wrapperspb.StringValue.ty = some (pbStringValueST (GF := GF))
+
+omit pkg_wr in
+/-- `pbStringValueST` may be used (registered). -/
+theorem pbStringValueST_repOk : streamRepOk (pbStringValueST (GF := GF)) := .of_reg rfl pbStringValueST_repReg
 
 end defs
 

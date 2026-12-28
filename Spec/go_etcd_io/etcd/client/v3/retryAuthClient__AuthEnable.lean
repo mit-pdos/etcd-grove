@@ -7,6 +7,7 @@ module
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
 public import Proof.go_etcd_io.etcd.client.v3.InvRefund
 public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
+public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 
 @[expose] public section
 

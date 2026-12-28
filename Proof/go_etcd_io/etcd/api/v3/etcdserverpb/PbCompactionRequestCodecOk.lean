@@ -10,6 +10,7 @@ no registry since #37 S5), so the type adds no trust.
 -/
 module
 
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest__PbModelSize
@@ -337,6 +338,104 @@ theorem pbCompactReqC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.CompactionRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`);
+every content marshals. -/
+theorem pbCompactReqC_exactOk
+    (wp_Size : CompactionRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : CompactionRequest.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : CompactionRequest.PbModelAppend.spec (GF := GF) (hG := hG)) :
+    PbExactOk (pbCompactReqC (GF := GF)) pbCompactReqO
+      (fun c => (pbCompactReqC (GF := GF)).data.marshals ((pbCompactReqC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbCompactReqC_ty, pbCompactReqC_roC, pbCompactReqO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : CompactReqC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : CompactReqC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold compactReqOwnC at Hown
+    icases Hown with ⟨%sc, Hown⟩
+    wp_apply (wp_SizeOwned l c sc false (fun h => by cases h)) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    iapply HΦ
+    unfold compactReqOwnC
+    iexists sc'
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : CompactReqC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    iunfold compactReqRoC at Hro
+    icases Hro with ⟨%Hl, #Hc, #Hpb, -⟩
+    iunfold compactReqCells at Hc
+    icases Hc with #Hf
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard us c b bs true Hl)
+      $$ [$Hf $HU $HUs $Hb $Hcap] as %b' ⟨-, -, -, Hb', Hcap', -⟩
+    iapply HΦ
+    iintro -
+    rw [pbEncC_pbCompactReqC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : CompactReqC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    iunfold compactReqOwnC at Hown
+    icases Hown with ⟨%sc, Hown⟩
+    iunfold compactReqOwnAt at Hown
+    icases Hown with ⟨%sv, Hl, Hv, %Hsc⟩
+    iunfold compactReqOwnV at Hv
+    icases Hv with ⟨⟨%du, HUs⟩, %Hvals⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hX1, hX2, Huf⟩ := Hvals
+    rcases sv with ⟨st, X1, X2, us, S⟩
+    simp only at hX1 hX2 Hsc
+    subst hX1 hX2 Hsc
+    iStructNamed Hl
+    ihave Hf : compactReqFields (GF := GF) l (DFrac.own 1) c $$ [Revision Physical]
+    · unfold compactReqFields; iframe
+    wp_apply (wp_Append l (DFrac.own 1) du us c b bs true Hl0)
+      $$ [$Hf $unknownFields $HUs $Hb $Hcap] as %b' ⟨Hf, HU, HUs, Hb', Hcap', -⟩
+    iapply HΦ
+    isplitr [Hb' Hcap']
+    · iunfold compactReqFields at Hf
+      icases Hf with ⟨Revision, Physical⟩
+      unfold compactReqOwnC compactReqOwnAt compactReqOwnV
+      iexists _
+      iexists (etcdserverpb.CompactionRequest.mk st c.revision c.physical us
+        _)
+      isplitl [state Revision Physical HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitl
+      · isplitl [HUs]
+        · iexists du; iexact HUs
+        ipureintro; exact ⟨rfl, rfl, Huf⟩
+      ipureintro; rfl
+    iintro -
+    rw [pbEncC_pbCompactReqC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
 
 end proof
 

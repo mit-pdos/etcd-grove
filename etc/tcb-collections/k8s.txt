@@ -9,7 +9,7 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/kubernetes/Link\.lean$
 roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
-axiom grpc.ClientConn.Invoke.wp_proof 14175261207736506365
+axiom grpc.ClientConn.Invoke.wp_proof 7417477282192275897
 axiom grpc.WithKeepaliveParams.wp_proof 12727590621379062162
 axiom klog.Errorf.implOk 10174484596664770838
 axiom klog.Verbose.InfoS.implOk 2907199186806428032
@@ -22,18 +22,12 @@ axiom metrics.RecordEtcdEvent.implOk 8649382736350594013
 axiom metrics.RecordEtcdRequest.implOk 11749861891346456797
 axiom metrics.RecordListLatency.implOk 8919698494237301275
 axiom metrics.RecordStorageListMetrics.implOk 829147270448694441
-axiom pbAuthenticateRequestT_reg 3638564177779427954
-axiom pbAuthenticateResponseT_reg 12792040698904748678
-axiom pbCompactionRequestT_reg 17645828155526647308
-axiom pbCompactionResponseT_reg 10539889424649278677
-axiom pbDeleteRangeRequestT_reg 3385837090526552138
-axiom pbDeleteRangeResponseT_reg 16559877429602189109
-axiom pbPutRequestT_reg 3712289332428228597
-axiom pbPutResponseT_reg 5264055414405486900
-axiom pbRangeRequestT_reg 510104307286044570
-axiom pbRangeResponseT_reg 10098669835461710559
-axiom pbTxnRequestT_reg 11395771984709907652
-axiom pbTxnResponseT_reg 17275162431380741825
+axiom pbAuthenticateResponseT_reg 10115326464647614283
+axiom pbCompactionResponseT_reg 12806597420308583234
+axiom pbDeleteRangeResponseT_reg 12989026559867706200
+axiom pbRangeResponseT_reg 3055759770019441166
+axiom pbTxnRequestT_reg 7742986408389988528
+axiom pbTxnResponseT_reg 1417994404807047035
 axiom proto.EqualStatus.implOk 10522554373769022884
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.New.wp_proof 5351632129966412245

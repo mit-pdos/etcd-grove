@@ -328,51 +328,55 @@ theorem pbDeleteRangeResponseLocalT_repSat : (pbDeleteRangeResponseLocalT (GF :=
 
 /-! ## Range and delete requests -/
 
-/-- **`pbRangeRequest` with its store.** -/
+/-- **`RangeRequest`'s model** (2026-12-28): `pbRangeRequestU`, the message held by its content through protobuf's instance
+(sent owned, received frozen), a proved codec, with its store. -/
 def pbRangeRequestT : ProtoMsgT GF :=
-  { pbRangeRequest with }
+  { pbRangeRequestU with }
 
-theorem pbRangeRequestT_wireLen_ok : ∃ m, (pbRangeRequestT (GF := GF)).wireLen m < grpcMsgMax :=
+theorem pbRangeRequestT_wireLen_ok :
+    ∃ m, (pbRangeRequestT (GF := GF)).wireLen m < grpcMsgMax :=
   ⟨rangeReqOp (zero_val _) [] [], by
-    simp [pbRangeRequestT, pbRangeRequest, opWireLen, wireSlack, grpcMsgMax, rangeReqOp,
+    simp [pbRangeRequestT, pbRangeRequestU, pbRangeRequest, opWireLen, wireSlack, grpcMsgMax, rangeReqOp,
       txn.rangeOpOf, OpFull.newOp]⟩
 
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
+open Iris.ProofMode EtcdPb in
 /-- **`pbRangeRequestT`'s request model is satisfiable.** -/
 theorem pbRangeRequestT_reqSat : (pbRangeRequestT (GF := GF)).ReqSat := by
-  refine ⟨⟨etcdserverpb.RangeRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.RangeRequest etcdserverpb.RangeRequest.ty),
-      fun l => .rfl⟩,
-    ⟨etcdserverpb.RangeRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.RangeRequest etcdserverpb.RangeRequest.ty),
-      fun l => .rfl⟩,
-    ?_, ?_⟩
+  refine ⟨⟨etcdserverpb.RangeRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.RangeRequest etcdserverpb.RangeRequest.ty), fun l => .rfl⟩,
+    ⟨etcdserverpb.RangeRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.RangeRequest etcdserverpb.RangeRequest.ty), fun l => .rfl⟩, ?_, ?_⟩
   · intro m
-    simp only [pbRangeRequestT, pbRangeRequest]
-    iintro ⟨%req, %k, %e, Hp, -⟩
+    show rangeReqSendU (GF := GF) null m ⊢ False
+    unfold rangeReqSendU
+    simp only [pbRangeReqO_ownC_eq]
+    iintro ⟨%c, Hc, -⟩
+    ihave Ha := rangeReqOwnC_any null c $$ Hc
+    unfold rangeReqAny
+    icases Ha with ⟨%v, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
-  intro ls l (o : OpFull)
-  simp only [pbRangeRequestT, pbRangeRequest]
-  iintro ⟨⟨%req, %k, %e, Hp, #Hk, #He, %Hm⟩, %Hw, Hl⟩
-  obtain ⟨Ho, Hu⟩ := Hm
-  have hg : GetOk o := ⟨k, e, req.Revision', req.Limit', req.SortOrder', req.SortTarget',
-    req.Serializable', req.KeysOnly', req.CountOnly', req.MinModRevision', req.MaxModRevision',
-    req.MinCreateRevision', req.MaxCreateRevision', Ho⟩
-  have hk : o.key.length < 2 ^ 32 := by
-    simp only [opWireLen, grpcMsgMax] at Hw; omega
+  intro ls l m
+  change OpFull at m
+  simp only [pbRangeRequestT, pbRangeRequestU, pbRangeRequest]
+  iintro ⟨Hs, %Hw, Hl⟩
+  ihave %Hm : ⌜∃ c, rangeReqToM c = m⌝ $$ [Hs]
+  · unfold rangeReqSendU
+    icases Hs with ⟨%c, -, %h⟩
+    ipureintro; exact ⟨c, h.1⟩
   iapply wp_fupd
-  iapply (storeInto_wp_typed (V := etcdserverpb.RangeRequest) (ty := etcdserverpb.RangeRequest.ty) l
-    (zero_val etcdserverpb.RangeRequest))
+  iapply (storeInto_wp_typed (V := etcdserverpb.RangeRequest) (ty := etcdserverpb.RangeRequest.ty) l (zero_val etcdserverpb.RangeRequest))
   simp only [rangeReqTree, getStrct, treeWp, treeWpL]
+  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
   iapply treeWp_bytes
-  iintro %ksl %Hks Hks -
+  iintro %s1 %Hn1 Hb1 -
   isplitr
-  · ipureintro; exact isPanic_intoVal ksl
+  · ipureintro; exact isPanic_intoVal s1
   iapply treeWp_bytes
-  iintro %esl %Hes Hes -
+  iintro %s2 %Hn2 Hb2 -
   isplitr
-  · ipureintro; exact isPanic_intoVal esl
-  simp [litBody, strctKes, kesσ, envσ]
+  · ipureintro; exact isPanic_intoVal s2
+  simp [litBody, strctKes, kesσ, envσ, isPanic_intoVal]
   repeat (isplitr; · ipureintro; trivial)
   wp_auto
   iexists _
@@ -380,47 +384,46 @@ theorem pbRangeRequestT_reqSat : (pbRangeRequestT (GF := GF)).ReqSat := by
   · ipureintro; rfl
   iframe Hl
   iintro Hl
-  isplitl [Hp]
-  · iexists req, k, e
-    iframe Hp Hk He
-    ipureintro; exact ⟨Ho, Hu⟩
   ihave %Hnn := typedPointsto_not_null $$ Hl
-  icases typedPointsto_split _ _ _ $$ Hl with Hl
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨HMS, HK, HE, HL, HR, HSO, HST, HS, HKO, HCO, H1, H2, H3, H4, HU, HSC, -⟩
-  imod pbMsg_alloc_nil etcdserverpb.RangeRequest l _ _ ⊤ $$ [HMS HSC HU] with #Hm
-  · iframe HMS HSC HU
-  imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
-  imod (typedPointsto_dfractional (GF := GF) _ esl).dfractional_persist _ $$ HE with #HE
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HL with #HL
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HR with #HR
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HSO with #HSO
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HST with #HST
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HS with #HS
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HKO with #HKO
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HCO with #HCO
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ H1 with #H1
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ H2 with #H2
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ H3 with #H3
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ H4 with #H4
-  imod bytes_freeze ksl o.key Hks.2 $$ Hks with ⟨#Hks, %Hk'⟩
-  imod bytes_freeze esl o.base.rangeEnd Hes.2 $$ Hes with ⟨#Hes, %He'⟩
-  ihave #His : txn.rangeRequestIs (GF := GF) l o $$ []
-  · unfold txn.rangeRequestIs
-    isplitr
-    · ipureintro; exact Hnn
-    iexists ksl, esl, o.key, o.base.rangeEnd, o.base.rev, o.base.limit, _, _, o.base.serializable,
-      o.keysOnly, o.base.countOnly, o.base.minModRev, o.base.maxModRev, o.base.minCreateRev,
-      o.base.maxCreateRev
-    iframe HK Hks HE Hes HL HR HSO HST HS HKO HCO H1 H2 H3 H4
-    isplitr
-    · ipureintro; rw [He'.1]; refine (getOk_eq hg).trans ?_; simp
-    · ipureintro; exact ⟨len_bound ksl o.key hk Hk'.2.2.1, endOk_of_nil esl o.base.rangeEnd Hes.2⟩
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  ihave Hd : rangeReqDecC (GF := GF) l ⟨m.key, m.base.rangeEnd, m.base.limit, m.base.rev, W32 (uint.Z m.sortOrder),
+      W32 (uint.Z m.sortTarget), m.base.serializable, m.keysOnly, m.base.countOnly, m.base.minModRev,
+      m.base.maxModRev, m.base.minCreateRev, m.base.maxCreateRev, []⟩ $$ [Hl Hb1 Hb2 Hu]
+  · unfold rangeReqDecC rangeReqOwnV
+    iexists _
+    iframe Hl
+    isplitl
+    · isplitl [Hb1]
+      · iexists (DFrac.own 1); iexact Hb1
+      isplitl [Hb2]
+      · iexists (DFrac.own 1); iexact Hb2
+      isplitl [Hu]
+      · iexists (DFrac.own 1); iexact Hu
+      ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ufWire_nil _⟩
+    · ipureintro; exact ⟨Hn1.2, Hn2.2⟩
+  imod ((show rangeReqDecC l _ ⊢ |={⊤}=> rangeReqRoC l _ ∗ rangeReqBytesNil l _ from rangeReqDecC_freeze l _ ⊤)) $$ Hd with ⟨Hc, HN⟩
   imodintro
+  iframe Hs
   isplitl
-  · iframe His
-    iapply (rangeReqRoC_of_is l o)
-    iframe His Hm
+  · try dsimp only
+    unfold rangeReqRecvU
+    simp only [pbRangeReqC_roC]
+    iexists _
+    isplitl [Hc]
+    · iexact Hc
+    iframe HN
+    ipureintro
+    have hm : rangeReqToM ⟨m.key, m.base.rangeEnd, m.base.limit, m.base.rev, W32 (uint.Z m.sortOrder),
+        W32 (uint.Z m.sortTarget), m.base.serializable, m.keysOnly, m.base.countOnly, m.base.minModRev,
+        m.base.maxModRev, m.base.minCreateRev, m.base.maxCreateRev, []⟩ = m := by
+      obtain ⟨c, rfl⟩ := Hm
+      exact (getOk_eq ⟨c.key, c.rangeEnd, c.revision, c.limit, c.sortOrder, c.sortTarget, c.serializable,
+        c.keysOnly, c.countOnly, c.minModRevision, c.maxModRevision, c.minCreateRevision, c.maxCreateRevision,
+        rfl⟩).symm
+    refine ⟨hm, Hw, rfl, ?_⟩
+    have Hw' := Hw
+    rw [← hm] at Hw'
+    exact Nat.lt_of_le_of_lt (rangeReqSize_le _ rfl Hw') Hw'
   · ipureintro; trivial
 
 /-- **`DeleteRangeRequest`'s model** (2026-12-23): `pbDeleteRangeRequestU`, the message held by its content through protobuf's instance
@@ -1178,32 +1181,6 @@ theorem pbTxnResponseLocalT_repSat : (pbTxnResponseLocalT (GF := GF)).RepSat := 
   iframe HH Hrest
 
 /-! ## Registrations -/
-
-/-- **`RangeRequest`'s registration** (stage A: the one model of the Go type `RangeRequest` as a
-method's request).
-**Its unknown fields** (#102 8004514291; the evidence accepted for `PutRequest`, `DeleteRangeRequest` and `TxnRequest`): the
-received message's are well-formed (`recv`'s `EtcdPb.rangeReqRoC`). protobuf's decoder puts there exactly the bytes it parsed
-and skipped as fields, copied into the message's own slice, which nothing writes afterwards
-(`notes/axiom-review/marshalirr-uf-recv.md`); malformed ones are refused before any handler (tested:
-`notes/axiom-review/string-unknown-fields.md`). `RangeRequest` has no message-typed field, so there is no deeper level. -/
-axiom pbRangeRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.RangeRequest.ty = some (pbRangeRequestT (GF := GF))
-
-/-- **`DeleteRangeRequest`'s registration** (stage A: the one model of the Go type
-`DeleteRangeRequest` as a method's request).
-**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
-every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
-under `2 ^ 33`. -/
-axiom pbDeleteRangeRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.DeleteRangeRequest.ty = some (pbDeleteRangeRequestT (GF := GF))
-
-/-- **`CompactionRequest`'s registration** (stage A: the one model of the Go type
-`CompactionRequest` as a method's request).
-**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
-every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
-under `2 ^ 33`. -/
-axiom pbCompactionRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.CompactionRequest.ty = some (pbCompactionRequestT (GF := GF))
 
 end defs
 

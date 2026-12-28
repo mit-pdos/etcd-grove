@@ -25,6 +25,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIface
 public import Proof.go_etcd_io.raft.v3.FrameH
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.StartLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchReasons
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIfaceU
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchStreamU
 
 @[expose] public section
 
@@ -155,10 +157,10 @@ theorem v3rpc.filterFuncs_length (fl : List w32) :
 
 /-- The receiver's token knows the request at each position it received. -/
 theorem v3rpc.srvRecvTok_upAtW (γ : v3rpc.StreamNames) (L : List v3rpc.WatchReqM) (m : v3rpc.WatchReqM) :
-    v3rpc.srvRecvTok (GF := GF) (Req := v3rpc.pbWatchRequest) γ (L ++ [m]) ⊢
-      v3rpc.srvRecvTok (Req := v3rpc.pbWatchRequest) γ (L ++ [m]) ∗ v3rpc.upAtW γ L.length m := by
+    v3rpc.srvRecvTok (GF := GF) (Req := v3rpc.pbWatchRequestU) γ (L ++ [m]) ⊢
+      v3rpc.srvRecvTok (Req := v3rpc.pbWatchRequestU) γ (L ++ [m]) ∗ v3rpc.upAtW γ L.length m := by
   rw [v3rpc.upAtW_eq_upAt]
-  exact srvRecvTok_upAt (Req := v3rpc.pbWatchRequest) γ L m
+  exact srvRecvTok_upAt (Req := v3rpc.pbWatchRequestU) γ L m
 
 /-- The answer token of the request received at position `L.length`. -/
 theorem v3rpc.ansPool_mint_snoc (γa : GName) (L : List v3rpc.WatchReqM) (m : v3rpc.WatchReqM) :
@@ -343,7 +345,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
   ihave ⟨%mDen, #HmDen', %HlDen⟩ := RPD $$ HeDeng
   wp_auto
   ihave Hinv : iprop(∃ (L : List v3rpc.WatchReqM) (sent : List Loc),
-      "Hrt" ∷ v3rpc.srvRecvTok (Req := v3rpc.pbWatchRequest) r.γs L ∗
+      "Hrt" ∷ v3rpc.srvRecvTok (Req := v3rpc.pbWatchRequestU) r.γs L ∗
       "Hprod" ∷ spscProducer r.γctrl sent ∗
       "Hpool" ∷ v3rpc.ansPool r.γa L.length) $$ [Hrt Hprod Hpool]
   · iexists L0, sent0; iframe
@@ -369,7 +371,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
       · ileft; ipureintro; rfl
       iframe Hrdr HRD
       iexists sent; iexact Hprod
-    imod v3rpc.pbWatchRequest_recv_view req m $$ Hreq with Hreq
+    imod v3rpc.pbWatchRequestU_recv_view req m $$ Hreq with Hreq
     iunfold v3rpc.watchReqRecv at Hreq
     icases Hreq with ⟨%u, #Hu, Hm⟩
     rcases m with c | cid | _ | _

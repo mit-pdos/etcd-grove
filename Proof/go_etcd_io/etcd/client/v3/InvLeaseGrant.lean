@@ -250,7 +250,7 @@ variable [sem : go.Semantics]
 spec is `etcdLeaseLeasesSpecW`, over the models alone, what a service table holds; this is its form
 at the message types). -/
 def etcdLeaseLeasesSpec (γl : GName) :
-    GrpcSpec (GF := GF) pbLeaseLeasesRequest pbLeaseLeasesResponse :=
+    GrpcSpec (GF := GF) pbLeaseLeasesRequestU pbLeaseLeasesResponse :=
   etcdLeaseLeasesSpecW γl
 
 /-- (S6) The old `LeaseGrant` contract is weaker. -/
@@ -336,7 +336,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 spec is `etcdLeaseTTLSpecLiveW`, over the models alone, what a service table holds; this is its form
 at the message types). -/
 def etcdLeaseTTLSpecLive (γl : GName) (R : IProp GF) :
-    GrpcSpec (GF := GF) pbLeaseTimeToLiveRequest pbLeaseTimeToLiveResponse :=
+    GrpcSpec (GF := GF) pbLeaseTimeToLiveRequestU pbLeaseTimeToLiveResponse :=
   etcdLeaseTTLSpecLiveW γl R
 
 end specsLive
@@ -372,7 +372,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 the spec is `etcdLeaseLeasesSpecLiveW`, over the models alone, what a service table holds; this is
 its form at the message types). -/
 def etcdLeaseLeasesSpecLive (γl : GName) :
-    GrpcSpec (GF := GF) pbLeaseLeasesRequest pbLeaseLeasesResponse :=
+    GrpcSpec (GF := GF) pbLeaseLeasesRequestU pbLeaseLeasesResponse :=
   etcdLeaseLeasesSpecLiveW γl
 
 /-- A registration with `Spec` is one with `Spec'` if `Spec'` gives `Spec` with the persistent `P`

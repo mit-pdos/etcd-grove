@@ -44,7 +44,7 @@ theorem Client_LeaseLeases_dist.wp_proof (wp_Leases : lessor.Leases.spec (GF := 
   · ihave #Hreg := view.leaseReg_of_leaseClientAt cl lp ep V Γ mid _ _
       (view.etcdSvc_leaseLeases_live Γ mid hauth hlm) $$ Hlc
     wp_apply (wp_Leases lp conn [ep]
-        (GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
+        (GrpcSpec.md (Req := pbLeaseLeasesRequestU) (Rep := pbLeaseLeasesResponse)
           (etcdLeaseLeasesSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid)))
         (fun (m : LeaseLeasesRespM) => (iprop(⌜m.ids.Nodup⌝) : IProp GF))
         ci om cd) $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩
@@ -82,7 +82,7 @@ theorem Client_LeaseLeases_dist.wp_proof (wp_Leases : lessor.Leases.spec (GF := 
     · ihave #Hreg := view.leaseReg_of_leaseClientAt cl lp ep V Γ mid _ _
         (view.etcdSvc_leaseLeases_mono Γ mid hauth hmono) $$ Hlc
       wp_apply (wp_Leases lp conn [ep]
-          (GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
+          (GrpcSpec.md (Req := pbLeaseLeasesRequestU) (Rep := pbLeaseLeasesResponse)
             (etcdLeaseLeasesSpecW (Γ.ls mid)))
           (fun (m : LeaseLeasesRespM) => (iprop(⌜m.ids.Nodup⌝) : IProp GF))
           ci om cd) $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩
@@ -124,7 +124,7 @@ theorem Client_LeaseLeases_dist.wp_proof (wp_Leases : lessor.Leases.spec (GF := 
       ihave #Hreg := view.leaseReg_of_leaseClientAt cl lp ep V Γ mid _ _
         (view.etcdSvc_leaseLeases_none Γ mid hauth hnone) $$ Hlc
       wp_apply (wp_Leases lp conn [ep]
-          (GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
+          (GrpcSpec.md (Req := pbLeaseLeasesRequestU) (Rep := pbLeaseLeasesResponse)
             (etcdLeaseLeasesSpecAnyW (GF := GF)))
           (fun (m : LeaseLeasesRespM) => (iprop(⌜m.ids.Nodup⌝) : IProp GF))
           ci om cd) $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩

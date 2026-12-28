@@ -12,6 +12,8 @@ public import Spec.errors.IsStatusErr
 public import Proof.go_etcd_io.etcd.client.v3.InvLessor
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Init
 public import Proof.go_etcd_io.etcd.client.v3.AuthIface
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
+public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 
 @[expose] public section
 
@@ -37,7 +39,7 @@ theorem getToken_reg (c : Loc) (eps : List GoString) (P : GoString → IProp GF)
     authTokReg eps u pw P ∗ tokFactPre c eps P Fo ∗
       structFieldRef go_etcd_io.etcd.client.v3.Client go!"Username" c ↦□ u ∗
       structFieldRef go_etcd_io.etcd.client.v3.Client go!"Password" c ↦□ pw ⊢
-    ∃ (Spec : GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse) (Q Ψe : GoString → IProp GF),
+    ∃ (Spec : GrpcSpecMd (GF := GF) pbAuthenticateRequestU pbAuthenticateResponse) (Q Ψe : GoString → IProp GF),
       isGrpcRpcsMd eps authnMethod Spec ∗ □ ▷ (∀ md, Spec md (u, pw) Q Ψe) ∗
       □ (∀ t, Q t -∗ □ P t ∗ tokFact Fo) ∗
       □ (Ψe go_etcd_io.etcd.cache.v3.authNotEnabledDesc -∗ tokFact Fo) ∗

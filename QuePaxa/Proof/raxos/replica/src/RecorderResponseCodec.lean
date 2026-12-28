@@ -6,7 +6,7 @@ its instance `pbQpRrC`/`pbQpRrO` (`PbRecorderResponse.lean`), with the bridge `C
 
 - `send` (a frozen reply, as the old `rrSend`): the instance's frozen message (`roC`) at a content whose value
   is `r`, with no unknown fields at any level and its encoding below `2 ^ 32` (the old send's bound,
-  `grpcRepliesBounded`) (`rrSendU`). No UTF-8 conjunct (question B (ii)), no `isPkgInit` (`EmptyCodec.lean`).
+  `SendBounded`) (`rrSendU`). No UTF-8 conjunct (question B (ii)), no `isPkgInit` (`EmptyCodec.lean`).
 - **The decoded reply is the caller's, owned** (`recvOwn`, `rrOwnU`: the instance's `ownC` at a content whose
   value is `r`, no unknown fields at any level), and `recv` is `True`. The old model split it in two, the
   program's fields read-only (`rrRecv`) and the top-level runtime fields owned (`rrRtOwn`), because the

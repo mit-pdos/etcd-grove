@@ -36,7 +36,7 @@ theorem authClient.UserDelete.wp_proof
   wp_auto
   imod pbAuthUserDeleteRequest_send_intro (GF := GF) «$a1_ptr» _ name $$ [«$a1»] with Hsend
   · iframe «$a1»
-    ipureintro; exact ⟨rfl, rfl⟩
+    ipureintro; exact ⟨rfl, rfl, pbAuthUserDeleteRequest_wireLen_lt (GF := GF) name Hsz⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, %Hvsc⟩
   ihave Hpre := adminReqPre_of (GF := GF) vs _ Hvsc $$ Hpre

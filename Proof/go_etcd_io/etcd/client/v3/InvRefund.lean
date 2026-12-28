@@ -95,7 +95,7 @@ theorem adminReqPre_scalar_app (ws vs : List GoInterface)
 given back after a refusal (`adminReqPre`). -/
 abbrev etcdConn.InvokeMdA.spec : Prop :=
   ∀ (conn : Loc) (addr : List GoString) (method : GoString) (Req Rep : ProtoMsgT GF),
-    grpcReqModelOf GF Req.ty = some Req → grpcRepModelOf GF Rep.ty = some Rep →
+    grpcReqOk Req → grpcRepOk Rep →
   ∀ (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg) (m : Req.M) (Φ : Rep.M → IProp GF) (ctx : GoInterfaceOk)
     (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (inp out : Loc) (opts : GoSlice)
     (vs : List GoInterface),

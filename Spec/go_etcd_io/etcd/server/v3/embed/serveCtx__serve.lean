@@ -40,7 +40,7 @@ abbrev embed.serveCtx.serve.spec (la : GoString) (Svc : GrpcSvc GF) (U : Loc →
     (gsl : GoSlice) (gvs : List GoInterface) (S : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗
       embed.ownServeCtx (fun l => lisServe l (netAccepted la (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc))) lg u sc ∗
-      grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) la Svc ∗ (⌜grpcRepliesFit⌝ ∨ grpcRepliesBounded Svc) ∗
+      grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) la Svc ∗ ⌜grpcRepliesFit⌝ ∗
       embed.clientMember U s ∗ ⌜handler = GoInterface.nil ∨ http.handlerRegOk handler⌝ ∗
       embed.errHandlerOk errh S ∗ S ∗ S ∗ gsl ↦*□ gvs ∗ ([∗list] v ∈ gvs, embed.clientOptOk v) ∗ threadTokFrom 1 }}
     (App (App (App (App (App (App (App (Val (sc @!! go.GoType.PointerType serveCtx.ty @!! go!"serve")) (Val #s)) (Val #tls)) (Val #handler))
