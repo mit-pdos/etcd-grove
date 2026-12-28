@@ -54,27 +54,6 @@ theorem writer_pending_hook (γ : ApplyNames) (Rw : TRow GF) (Lk : TLink GF)
   icases dghostVar_agree γ.ph.wr false _ true _ $$ Hw Hdone with %he
   exact absurd he (by decide)
 
-/-- I-L, I-B. One commit law throughout announcement, selection and
-retirement, using the actual opening hook disjunction. -/
-theorem writer_pending_commit (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
-    (γ : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (hP : ciKeys bk.P)
-    (Ir : IProp GF) (Q : w64 → IProp GF) (Pr : GMap GoString BktData → IProp GF)
-    (Hk : Data → IProp GF) [∀ S, Persistent (Hk S)] (Lk : TLink GF) (q : Qp)
-    (path : GoString) (hns : bk.γB.db.ns = dbNs path) :
-    let Pk := batchLockInv (γ.withPh π) (metaTMR c.γ.cl π bk.γB bk.P Ir Q)
-    inv applyN (consInv (γ.withPh π) TRow.triv Lk) ∗
-      cmtLastLawR bk.γB bk.P (mvccW bk.gx) Pk Pr (kbStageB c γc γb r) Hk (srvFloorLast π.q) ⊢
-      cmtLastLawR bk.γB bk.P (mvccW bk.gx) Pk Pr
-        (fun Dl Dn => iprop(srvRetired ρ ∨
-          (dghostVar π.wr (DFrac.own 1) false ∨
-            ∃ πs : ApplyPhys, ⌜πs.mt = π.mt⌝ ∗ ghostVar γ.cur q πs) ∗ kbStageB c γc γb r Dl Dn))
-        (fun S => iprop(Hk S ∨ applyRetired (γ.withPh π))) (srvFloorLast π.q) := by
-  exact writer_guard_commit c γc γb ρ r γ π bk hP Ir Q Pr Hk Lk
-    iprop(dghostVar π.wr (DFrac.own 1) false ∨
-      ∃ πs : ApplyPhys, ⌜πs.mt = π.mt⌝ ∗ ghostVar γ.cur q πs)
-    (fun TM H F hF => writer_pending_hook (γ.withPh π) TRow.triv Lk TM H F hF q)
-    path hns
-
 /-- I-B, I-S. Sync exposes the same guarded cap in both live phases. -/
 theorem writer_pending_laws (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
     (γ : ApplyNames) (q : Qp) :

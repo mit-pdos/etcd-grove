@@ -2,7 +2,9 @@
    expressed at the stopped names, while the live gate uses the new names. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartBootstrapPreLinked
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWalkAdapter
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Restart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopImage
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.KSwalk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerRFacts
 @[expose] public section
 set_option linter.unusedVariables false

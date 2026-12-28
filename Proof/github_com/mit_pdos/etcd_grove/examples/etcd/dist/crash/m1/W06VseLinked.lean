@@ -229,23 +229,6 @@ theorem w06_vseErr (Er : GoInterface → IProp etcdDistGF) (a : Inputs) (L : Goo
     (fun j => by unfold w06Tk; iintro H; ileft; iExactEq H; rfl)
     (fun j => by unfold w06Tk; iintro H; iright; iexact H)
 
-/-- (I-W, I-S) **W06's VSE scan at the member's restart image** (C1.1/C1.2/C3.5): `specVse` at the scan's pre
-`(W.sdAt ∗ R.CodeW) ∗ ⌜b = true⌝` (`XE b := ⌜b = true⌝`, the restart store's `Exist` evidence, agy-1's; option (a)),
-`WPost := R.CodeW`, `PostEmpty := False` (the zero pair kept as the newest: `recoveredSnapShape`'s `some`), `PostPair`
-the WAL's `newestR` or `tornR`, `Tk := w06Tk` (the torn arm's saved fact `Sv := snapSaved γsd` is `w06Tk`'s right
-disjunct), from `restart_wal_vseF` (premise-free: WAL lead 72 deleted `restartScanRec.law` and `restartFloorBound.law`). -/
-theorem w06_vse (a : Inputs) (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (hc : (member c d bl i a).cfgOk cfg) (γw γd γf : GName) :
-    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    Perennial.EtcdGrove.wal.ValidSnapshotEntries.specVse (GF := etcdDistGF) cfg
-      (fun b => iprop(((seamWI c d bl i L cfg).sdAt γw γd γf ∗ (member c d bl i a).CodeW (atCtx L) γw γf) ∗
-        ⌜b = true⌝))
-      ((member c d bl i a).CodeW (atCtx L) γw γf) iprop(False)
-      (fun s => iprop(□ ((seamWI c d bl i L cfg).newestR γw s ∨ (seamWI c d bl i L cfg).tornR γw)))
-      (w06Tk c d bl i L γf) :=
-  Perennial.EtcdGrove.wal.ValidSnapshotEntries.specVse_of_err (hG := ⟨G, atCtx L⟩) (w06_vseErr c d bl i errNe a L cfg hc
-    (by intros; exact wal.ValidSnapshotEntries.specErr_errNe (hG := ⟨G, atCtx L⟩) (srvWalVSE_linked (hG := ⟨G, atCtx L⟩))) γw γd γf)
-
 end X04
 end member
 end Perennial.EtcdGrove.etcd_dist.Skel

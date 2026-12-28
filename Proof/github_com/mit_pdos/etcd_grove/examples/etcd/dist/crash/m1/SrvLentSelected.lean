@@ -69,52 +69,6 @@ theorem writer_selected_hook (γ : ApplyNames) (Rw : TRow GF) (Lk : TLink GF)
       (H ∨ applyRetired γ) ={F}=∗ ghostVar γ.cur q γ.ph ∗ batchLockInv γ TM ∗ H := by
   exact writer_mirror_hook γ γ.ph rfl Rw Lk TM H F hF q
 
-/-- I-L. Lift a live law through a hook resolver. The guard belongs to
-the commit payload. The observation, private Last, and rest view stay
-at the same names for the entire lifetime. -/
-theorem writer_guard_commit (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
-    (γ : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (hP : ciKeys bk.P)
-    (Ir : IProp GF) (Q : w64 → IProp GF) (Pr : GMap GoString BktData → IProp GF)
-    (Hk : Data → IProp GF) [∀ S, Persistent (Hk S)] (Lk : TLink GF) (G : IProp GF)
-    (resolve : ∀ (TM : MetaCI → IProp GF) (H : IProp GF) (F : CoPset), ↑applyN ⊆ F →
-      ⊢ inv applyN (consInv (γ.withPh π) TRow.triv Lk) -∗ G -∗ batchLockInv (γ.withPh π) TM -∗
-        (H ∨ applyRetired (γ.withPh π)) ={F}=∗ G ∗ batchLockInv (γ.withPh π) TM ∗ H)
-    (path : GoString) (hns : bk.γB.db.ns = dbNs path) :
-    let Pk := batchLockInv (γ.withPh π) (metaTMR c.γ.cl π bk.γB bk.P Ir Q)
-    inv applyN (consInv (γ.withPh π) TRow.triv Lk) ∗
-      cmtLastLawR bk.γB bk.P (mvccW bk.gx) Pk Pr (kbStageB c γc γb r) Hk (srvFloorLast π.q) ⊢
-      cmtLastLawR bk.γB bk.P (mvccW bk.gx) Pk Pr
-        (fun Dl Dn => iprop(srvRetired ρ ∨ G ∗ kbStageB c γc γb r Dl Dn))
-        (fun S => iprop(Hk S ∨ applyRetired (γ.withPh π))) (srvFloorLast π.q) := by
-  intro Pk
-  have hd : (↑applyN : CoPset) ## ↑(dbNs path) := by
-    unfold applyN dbNs; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
-  have hc : (↑applyN : CoPset) ## ↑cmtN := by
-    unfold applyN cmtN bN; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
-  have hF : (↑applyN : CoPset) ⊆ (⊤ ∖ ↑bk.γB.db.ns) ∖ ↑cmtN := by
-    rw [hns]
-    intro p h
-    exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full,
-      fun e => hd p ⟨h, e⟩⟩, fun e => hc p ⟨h, e⟩⟩
-  unfold cmtLastLawR
-  iintro ⟨#Hi, #HL⟩ !> %Dl %Dn %S %X (#Hr | ⟨Hcu, HK⟩) Hlast Ho HPr #Hhook
-  · icases obsInX_floorLast c.γ.cl γ π bk.γB bk.P hP (mvccW bk.gx) Ir Q Dn S X $$ [Ho Hlast] with
-        ⟨⟨-, #Hnew⟩, Ho, -⟩
-    · iframe Ho Hlast
-    imodintro
-    iframe Hnew Ho HPr
-    ileft; iexact Hr
-  iunfold obsInX at Ho
-  icases Ho with ⟨Hw, Hb, Hrest⟩
-  imod resolve (metaTMR c.γ.cl π bk.γB bk.P Ir Q)
-    (Hk S) _ hF $$ Hi Hcu Hb Hhook with ⟨Hcu, Hb, #HH⟩
-  imod HL $$ %Dl %Dn %S %X HK Hlast [Hw Hb Hrest] HPr [] with ⟨HK, Hnew, Ho, HPr⟩
-  · iunfold obsInX; iframe Hw Hb Hrest
-  · iintro !>; iexact HH
-  imodintro
-  iframe Hnew Ho HPr
-  iright; iframe Hcu HK
-
 /-- I-B, I-S. The commit invariant's step and sync laws at the same
 payload as the delayed hook. The guard stays in the payload.
 Only the cap lower bound or the receipt escapes to a sync caller. -/

@@ -13,7 +13,9 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.rest
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartIdentityLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartLawsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartRowsLinked
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWalkAdapter
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Restart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopImage
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.KSwalk
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartCalleesLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWalLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartOpenLinked
@@ -163,31 +165,6 @@ theorem restart_data_prefixErr (E : GoInterface → IProp etcdDistGF) [hPE : ∀
     all_goals try iframe Hpermit
     all_goals iunfold snapHB
     all_goals iexists roots, q; iframe Hp Hq Hss
-
-/-- I-F, I-S, I-W. The restart directory prefix. Keep the same store
-and floor names across both calls, including when a prior attempt
-left a snapshot directory. The backend gets the store, phase and provenance views and root
-permission at the snapshotter returned by the second call, and (ledger "The restart's code handle carries
-`bootClosed`") the data's closed stage. -/
-theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (live : Bool := false) :
-    letI : GooseLocalGS etcdDistGF := atCtx L
-    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    let C := memberDataNU c d bl i
-    let R := member c d bl i (pinInputs a)
-    let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
-      dataStoreB C (image c d bl) sameImage L g γd γf (codeLbStar c d i (pinInputs a) L γf) ∗ □ bootClosed g.γb ∗
-      ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
-      (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ (if live then iprop(runPermitB γf ∗ snapHB C L g ss) else snapHB C L g ss))
-    ∃ M : GName → GName → IProp etcdDistGF,
-      (∀ (γd γf : GName),
-        {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
-            R.CodeD (atCtx L) γd γf }}
-          (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
-            (Val #(path.joinModel [cfg.DataDir', go!"member"])))
-        {{ (err : GoInterface), RET #err;
-            (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ (⌜err = GoInterface.nil⌝ ∗ M γd γf) }}) ∧
-      dataR.bootstrapSnapshot.spec cfg M S :=
-  restart_data_prefixErr c d bl i a L cfg (fmtErrorOk (hG := ⟨G, atCtx L⟩)) hc (walfs.fileutil.wp_TouchDirAll (hG := (⟨G, atCtx L⟩ : HeapGS .hasLC etcdDistGF))) live
 
 variable [π : NetProtoGS]
 

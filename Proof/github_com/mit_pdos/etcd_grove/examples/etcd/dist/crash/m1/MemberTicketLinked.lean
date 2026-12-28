@@ -47,19 +47,6 @@ def memberSelectedStore (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γA : A
            Tkn := fun I J idx D =>
              iprop(S.Tkn I J idx D ∗ ⌜γA.rd = true⌝ ∗ ∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb) }
 
-/-- I-S. Ordinary batches advance only the ticket’s upper bound. -/
-theorem memberSelected_mono (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
-    (γA : ApplyNames) (s : Loc) (c0 : Nat) :
-    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    ((memberSelectedSeam c d bl i π a L γw γd γf γA).modeAt s c0).TkMono := by
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro γB I J k k' hle
-  simp only [memberSelectedSeam, RestartSeam.modeAt, memberSelectedTk]
-  iintro ⟨⟨Ht, Hrd, Hcl⟩, Hdd⟩
-  iframe Hdd Hrd Hcl
-  iapply selectedActive_mono (memberDataNU c d bl i) (image c d bl) sameImage L γd γf
-    (seamLbStar c d i L γf) γB I k k' γA hle $$ Ht
-
 /-- I-S. At each server described by Mem the mode agrees with the member store. -/
 theorem memberSelected_eq (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
     (γA : ApplyNames) (ic : Cluster → Prop) :
@@ -77,26 +64,6 @@ theorem memberSelected_eq (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdD
   · intro D' m hm
     exact bornSrvStore_idx (memberDataNU c d bl i) (image c d bl) sameImage (seamLbStar c d i)
       L γd γf (image c d bl L) (fun _ _ _ _ => iprop(True)) ic D' m hm
-
-/-- I-S. A saved image above both bounds can take the current ticket. -/
-theorem memberSelected_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
-    (γA : ApplyNames) (ic : Cluster → Prop) (c0 : Nat) :
-    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    takePinned L (memberSelectedStore c d bl i L γd γf γA ic) c0 := by
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  haveI : ∀ j, Timeless (seamLbStar c d i L γf j) := seamLbStar_timeless c d i L γf
-  intro γB I J ai j hij hj
-  simp only [memberSelectedStore, memberSelectedTk, selectedStore]
-  iintro H1 H2 ⟨Ht, Hrd, Hcl⟩ Hsv Hp Hnc
-  have hTake := selectedStore_take (memberDataNU c d bl i) (image c d bl) sameImage (seamLbStar c d i)
-      L γd γf ic γA c0 none γB I J ai j hij hj
-  dsimp only [selectedStore] at hTake
-  imod hTake $$ H1 H2 Ht Hsv Hp Hnc with
-    ⟨Hnc, %D, %js, %src, Hout, Himg, Hheld⟩
-  imodintro
-  iframe Hnc
-  iexists D, js, src
-  iframe Hout Hrd Hcl Himg Hheld
 
 /-- I-S. Keep the writer's name visible from installation to the next take.
 Only the two tickets change. The directory, image, and floor are unchanged. -/
@@ -229,117 +196,6 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   iframe Hcl
   ipureintro
   exact hg
-
-/-- I-W. Sync gives the receipt at the current backend. Raise the floor
-under the data invariant while retaining the writer at the same owner. -/
-theorem memberSelected_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
-    (δ : ApplyNames) (s0 : Loc) (c0 : Nat)
-    -- (ledger "Amendment D1 item 6") at any batch-lock family: the sync reads only the stop channels' tag
-    (TMf : Cluster → ApplyPhys → BNames → BParams → IProp etcdDistGF → (w64 → IProp etcdDistGF) → MetaCI →
-      IProp etcdDistGF) :
-    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvLent.rmOptT TMf (some ((memberSelectedSeam c d bl i π a L γw γd γf δ).modeAt s0 c0)) := by
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro s E γA cl idx ai hle
-  iunfold srvRmSup
-  have hn : ((memberSelectedSeam c d bl i π a L γw γd γf δ).modeAt s0 c0).Hn =
-      floorNz (GF := etcdDistGF) γf := rfl
-  rw [hn]
-  iintro !> #Hsync #Hnz0 Hres Hnc
-  simp only [srvSnapResL, memberSelectedSeam, RestartSeam.modeAt, memberSelectedTk]
-  icases Hres with ⟨%I, %J, %b, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #HdfOff, #Hbf, ⟨⟨Htk, #Hrd, #Hcl⟩, #Hpx⟩⟩
-  ihave #Hnz : □ (⌜0 < uint.nat ai⌝ → floorNz γf) $$ []
-  · iintro !> -; iexact Hnz0
-  iunfold selectedActive at Htk
-  icases Htk with ⟨Hrun, #Hmem⟩
-  iunfold selectedRunCode at Hrun
-  icases Hrun with ⟨%ρ, %g, %u, %r, %hx, #Hs, Hv, #Hw⟩
-  -- Read the sync receipt without losing the selected writer.
-  ihave #Hr := Hw
-  iunfold selectedWriterB at Hr
-  icases Hr with ⟨%P, %W, %Pk, %Pkh, %Pr, %IC, %Hk, %gic, %gout, #Hci⟩
-  iunfold cmtInvKcH at Hci
-  icases Hci with ⟨-, -, -, -, #Hg, #Hsv, -⟩
-  iunfold pendingOut at Hsv
-  imod srvKVSyncedAt_live E ai b I cl γA ρ r.2.2.2 gout hbk ⊤ (TMf cl) $$ [$Hsync $Hst $Hg $Hsv] with #Hlb
-  -- Update the running half at this owner and retain the same writer.
-  ihave #Hs2 := Hs
-  iunfold dataStoreB at Hs2
-  icases Hs2 with ⟨#Hinv, -, -⟩
-  ihave Hacc := inv_nc_acc (P := dataRepB (memberDataNU c d bl i) sameImage L g γd γf (seamLbStar c d i L γf))
-    (Q := token g.γt) (E := ⊤) (N := dataBN) (by simp) $$ Hinv
-  imod Hacc $$ Hnc with ⟨Hnc, >Hi, Hclose⟩
-  imod bornRunRep_rmRaise (memberDataNU c d bl i) sameImage L g γd γf (seamLbStar c d i L γf)
-    (fun j k h => walLbN_mono (memberNr c d i L) L γf j k h) u (uint.nat ai) r (some ρ)
-    $$ [Hi Hv] with ⟨Hrep, Hv, #Hf, #Hrm⟩
-  · iframe Hi Hv Hnz
-    isimp only [runCapB]
-    iexact Hlb
-  imod Hclose $$ [Hrep] with -
-  · inext; iexact Hrep
-  imodintro
-  iframe Hnc
-  isplitl [Hbo Hp Hv]
-  · iexists I, J, b, al, dd
-    iframe Hst Hbo Hal Hdd Hp HdfOff Hbf Hpx Hrd Hcl
-    isplitr
-    · ipureintro; exact hbk
-    iunfold selectedActive
-    iframe Hmem
-    iunfold selectedRunCode
-    iexists ρ, g, max u (uint.nat ai), r
-    iframe Hs Hv Hw
-    ipureintro
-    exact ⟨hx.1, hx.2.1, by have hu := hx.2.2; have := uint_nat_eq idx; have := uint_nat_eq ai; omega⟩
-  isplitr
-  · iintro !>
-    ihave Hsd : bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf ai $$ []
-    · unfold bkImage.srvSnapSd; iright; iexact Hf
-    iExactEq Hsd; rfl
-  iintro !> HCb %j %hj
-  ihave #HWb : seamLbStar c d i L γf (uint.nat ai) $$ [HCb]
-  · iExactEq HCb; rfl
-  have hRm : rmTB γf (seamLbStar c d i L γf) j ⊢ (seams G π bl c d i L γw γd γf).Rm j := .rfl
-  iapply hRm
-  iapply Hrm $$ [HWb] %j
-  · iexact HWb
-  ipureintro
-  have := uint_nat_eq j
-  have := uint_nat_eq ai
-  omega
-
-/-- `memberSelected_rmT` at the default batch-lock family (`SrvLent.rmOpt`, the statement before ledger "Amendment D1
-item 6"). -/
-theorem memberSelected_rm (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
-    (δ : ApplyNames) (s0 : Loc) (c0 : Nat) :
-    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvLent.rmOpt (some ((memberSelectedSeam c d bl i π a L γw γd γf δ).modeAt s0 c0)) :=
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  memberSelected_rmT c d bl i π a L γw γd γf δ s0 c0 (@metaTMR _ _ _ _ _)
-
-/-- I-S, I-B (ledger "W02 selected member guarantee: the install obligation as a parameter"; codex-1 #92 7697480468).
-**The selected owner's install obligation**: the store is the member's selected store at the open's apply names `γA`
-and the generation's store names (its install, which changes the ticket, is paid by the crash arm of `applySnapshot`). -/
-abbrev memberSelInst : SelInst (GF := etcdDistGF) :=
-  fun γA L _ γd γf S => ∃ ic : Cluster → Prop, S = memberSelectedStore c d bl i L γd γf γA ic
-
-/-- I-B, I-S, I-L. **The selected member guarantee** (`hmemSel` until 2026-12-14): at every selected mode, the member's
-selected store at `γA` (`memberSelected_eq`, `memberSelected_take`) with the cluster's commit obligation, at the
-install obligation `memberSelInst`. -/
-theorem memberSelected_memOkSI (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
-    (γA : ApplyNames) (s : Loc) (j : Nat) :
-    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    ((memberSelectedSeam c d bl i π a L γw γd γf γA).modeAt s j).memOkSI
-      (memberSelInst c d bl i γA L γw γd γf) := by
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro s' γr nid c0 hM
-  have hM' := hM
-  obtain ⟨rfl, rfl, ⟨r, hr⟩, -⟩ := hM'
-  refine ⟨memberSelectedStore c d bl i L γd γf γA (fun cl => cl = c.γ.cl),
-    ⟨memberSelected_eq c d bl i π a L γw γd γf γA _ s' γr nid c0 hM,
-      take_of_pinned L _ c0 (memberSelected_take c d bl i L γd γf γA _ c0), _, rfl⟩, ?_, rfl⟩
-  show γr.raft.raft.cl = c.γ.cl
-  rw [hr]
 
 end X04
 end memberSel

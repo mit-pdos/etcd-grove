@@ -305,29 +305,6 @@ theorem writer_pending_access_tok (γ : ApplyNames) (s : ApplyState) (π : Apply
   icombine Hfull Hsel gives %hv
   exfalso; exact Qp_one_add_not_le _ hv.1
 
-/-- Sync-dir frame law for `pendingMd` (matching `bornRestart_syncFrames`). -/
-theorem bornRestart_syncFrames_sel [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
-    [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
-    [raftAsm : go_etcd_io.raft.v3.Assumptions]
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataNU)
-    (γc γb ρ : GName) (r : Option Nat) (γ : ApplyNames) (π : ApplyPhys) (q : Qp)
-    (gic gout γo : GName) (J : Ino) (A : IProp GF)
-    (hfs : ∃ cf, theFs GF = some cf) :
-    ⊢ bootSyncLaw (pendingMd c γc γb ρ r γ π q gic gout γo)
-      (fun y => iprop(A ∗ onFs (nameAtFQJ (dataBkPath cfg) srvRowShare y.2 J)))
-      (fun y => iprop(A ∗ onFs (nameAtFQJD (dataBkPath cfg) srvRowShare y.2 J))) := by
-  obtain ⟨⟨S, ok, has, ne⟩, hcf⟩ := hfs
-  simp only [bootSyncLaw, pendingMd, hcf, onFs_some hcf]
-  letI := S; letI := ok; letI := has
-  iintro %y ⟨HA, Hn⟩
-  imod nameAtFQJ_syncLaw (GF := GF) _ _ _ _ $$ Hn with ⟨%n, Hlb, Hw⟩
-  imodintro
-  iexists n
-  iframe Hlb
-  iintro Hc
-  iframe HA
-  iapply Hw $$ Hc
-
 end masksAndAccess
 
 /-! ### Part 3: Selected-owner open (`bornOpenGlue_sel`) and first swap (`bornROpen_swap0`) -/
@@ -625,137 +602,6 @@ theorem bornOpenGlue_selStage (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
     iapply hQu y
     iframe Hv Hpc Hcu0 HQ
 
-/-- The ordinary selected-owner payload keeps only the stage row. -/
-theorem bornOpenGlue_sel (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
-    (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
-    (js : Ino) (hs : NamesH) (p : Option Nat) (odb : Option backend.Data) (D : backend.Data)
-    (γo γc ρ0 gic gout : GName) (γ0 : ApplyNames) (π0 : ApplyPhys) (Lk : TLink GF)
-    (isRestart : Bool) (Q : DA → Unit → IProp GF)
-    (hD : odb = some D ∨ (odb = none ∧ D = ∅))
-    (Qu : Option (Nat × Nat × Ino) × Ino → IProp GF)
-    (hQu : ∀ y,
-      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-      iprop(ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb (some ρ0)) ∗
-        ghostVar g.γpv (1 : Qp).half (p, some D) ∗
-        ghostVar γ0.cur (1 : Qp).half γ0.ph ∗
-        ((∃ x, Q x ()) ∨ ⌜isRestart = true ∧ odb ≠ none⌝)) ⊢ Qu y) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    ⊢ dataStoreB c img eqD L g γd γf WLb -∗
-      inv applyN (consInv γ0 TRow.triv Lk) -∗
-      ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs, hs)) none) -∗
-      ghostVar g.γpv (1 : Qp).half (p, odb) -∗
-      ghostVar γ0.cur (1 : Qp).half γ0.ph -∗
-      srvLive ρ0 -∗ dghostVar π0.wr (DFrac.own 1) false -∗
-      tokQ γo -∗ £ 4 -∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) -∗
-      □ (⌜odb = none⌝ → dsKB c.γ p D D) -∗
-      bornClient L γd g.γb D odb isRestart Q -∗
-      dataOpenUpdC (dataBkPath cfg) js hs D
-        (pendingKB c γc g.γb ρ0 p γ0 π0 (1 : Qp).half.half)
-        (kbStageIC c g.γb) (pendingOut ρ0 γc) gic gout γo (gqOf γo) Qu (fun _ => iprop(True)) := by
-  letI : GooseLocalGS GF := atCtxD L
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro #Hs #Hi Hv Hpc Hcu Hl Hwr Htok Hlc Hcap #Htie Hau
-  ihave Hupd := bornOpenGlue_selStage cfg c img eqD L g γd γf WLb js hs p odb D γo γc ρ0 gic gout
-    γ0 π0 Lk isRestart Q hD Qu hQu (kbStageB c γc g.γb p) (fun _ _ => .rfl)
-    $$ [] Hs Hi Hv Hpc Hcu Hl Hwr Htok Hlc Hcap Htie Hau
-  · iintro !> %w %n - - H; iexact H
-  iExactEq Hupd; rfl
-
-/-- I-B, I-L. **First `SetBackend.specNC` swap AU (`SwapAu0`)** at `BornPh.ropen js γo γc odb (some ρ0)`:
-combines `Hs0` with `Hcu0` from `Qc0`/`QcS` into full `applyThread γ0 s0`, opens `dataBN` to borrow
-`srvLive ρ0 ∗ token γo`, calls `writer_pending_access_tok` on `md0`'s `cmtInvLastR` to trade
-`dghostVar π0.wr 1 false` for `ghostVar γ0.cur (1/4) (futPhys π0 γB)`, and restores `dataBN` and
-`openOutM` without `Hcu0`. -/
-theorem bornROpen_swap0 (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
-    (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
-    (js : Ino) (γo γc ρ0 gic gout : GName) (r : Option Nat) (odb : Option backend.Data)
-    (γ0 : ApplyNames) (π0 : ApplyPhys) (Lk : TLink GF) (s0 : ApplyState)
-    (path : GoString) (γB : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool)
-    (R : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (io : Fs.Ino)
-    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    let md := pendingMd c γc g.γb ρ0 r γ0 π0 (1 : Qp).half.half gic gout γo;
-    let Qo := fun y => iprop(ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb (some ρ0)) ∗
-      ghostVar γ0.cur (1 : Qp).half γ0.ph ∗ R y);
-    let QoOut := fun y => iprop(ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb (some ρ0)) ∗ R y);
-    ⊢ dataStoreB c img eqD L g γd γf WLb -∗
-      inv applyN (consInv γ0 TRow.triv Lk) -∗
-      openOutM path γB P W Pk noFsync Qo io md Pr Hk -∗
-      ghostVar γ0.st (1 : Qp).half s0 -∗
-      |NC={⊤ \ ↑ciN, ((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN}=>
-        applyThread γ0 s0 ∗ dghostVar π0.wr (DFrac.own 1) false ∗
-        (ghostVar γ0.cur (1 : Qp).half.half (futPhys π0 γB) ={((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN, ⊤ \ ↑ciN}=∗
-          openOutM path γB P W Pk noFsync QoOut io md Pr Hk) := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  intro md Qo QoOut
-  iintro #Hs #HinvA Hout Hs0 Hnc
-  iunfold openOutM at Hout
-  isimp only [md, pendingMd] at Hout
-  icases Hout with ⟨#Hcmt, ⟨%oc, Hv, Hcu0, HR⟩, Hdir⟩
-  ihave Hst : applyThread γ0 s0 $$ [Hs0 Hcu0]
-  · iunfold applyThread; iunfold curOwn; iframe Hs0 Hcu0
-  iunfold dataStoreB at Hs
-  icases Hs with ⟨#HinvD, -, -⟩
-  have hM := setBackend_masks
-  imod inv_acc hM.1 $$ HinvD with ⟨Hi, HcloseD⟩
-  imod notCrashed_or_crashed $$ [$Hnc $Hi] with ⟨Hnc, >Hrep⟩
-  iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, #Hl1, #Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
-  icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
-  subst hph
-  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
-  icases Hb with ⟨%hpr, %R0, %jd, %jm, %js0, %i0, %hd, %hm, %hs, %D, %M, %E, %γo0, %γc0, %nl,
-    %hf, #HpR, #Hpins, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hnl, Hpo, Htok,
-    Hc1, Hc2, Hc3, #Hfl, #Hfl3, Hraw, Hfr, Hroot⟩
-  obtain ⟨hR, hown, hpend, hdb, hi0, hmap, ejs, eo, ec, hn0, hn1⟩ := hf
-  subst js0; subst γo0; subst γc0
-  isimp only [ropenPinB] at Hpo
-  icases Hpo with ⟨Hl0, #Hpin0⟩
-  ihave #Hcmt0 := Hcmt
-  iunfold cmtInvKc at Hcmt
-  icases Hcmt with ⟨-, -, -, -, -, -, #Hlast⟩
-  ihave #Hlast' : cmtInvLastR γB P (W γB) (Pk γB) (Pk γB) (Pr γB)
-      (fun Dl Dn => iprop(srvRetired ρ0 ∨ pendingGuard γ0 (futPhys π0 γB) (1 : Qp).half.half ∗ kbStageB c γc g.γb r Dl Dn))
-      γo (Hk γB) $$ []
-  · iExactEq Hlast; rfl
-  iunfold tokQ at Htok
-  icases Htok with ⟨Htok, HgqT⟩
-  imod writer_pending_access_tok γ0 s0 (futPhys π0 γB) TRow.triv Lk ρ0 (1 : Qp).half.half
-      γB P (W γB) (Pk γB) (Pk γB) (Pr γB) io (kbStageB c γc g.γb r) γo (Hk γB)
-      ((⊤ \ ↑ciN) \ ↑dataBN) hM.2.1 hM.2.2 $$ [$HinvA $Hst $Hl0 $Hlast' $Htok]
-    with ⟨Hst, Hwr0, HcloseC⟩
-  imodintro
-  iframe Hnc Hst Hwr0
-  iintro Hcu4
-  imod HcloseC $$ Hcu4 with ⟨Hl0, Htok⟩
-  ihave Htok : tokQ _ $$ [Htok HgqT]
-  · iunfold tokQ; iframe Htok HgqT
-  imod HcloseD $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hcd Htd Hcm Htm Hsc Hdbn Hl0 Htok Hc1 Hc2 Hc3 Hraw Hfr Hroot] with -
-  · inext; ileft
-    iunfold dataRepB
-    iexists d
-    iframe Hd Hl1 Hl2 Hpv Hrow
-    iexists n
-    iframe Hn Hpf
-    iexists (BornPh.ropen js γo γc odb (some ρ0))
-    iframe Hv' Htr
-    isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
-    isplitr; · ipureintro; exact hpr
-    iexists R0, jd, jm, js, i0, hd, hm, hs, D, M, E, γo, γc, nl
-    isplitr; · ipureintro; exact ⟨hR, hown, hpend, hdb, hi0, hmap, rfl, rfl, rfl, hn0, hn1⟩
-    iframe HpR Hpins Hcpy H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hnl Htok Hc1 Hc2 Hc3 Hfl Hfl3 Hraw Hfr Hroot
-    isimp only [ropenPinB]; iframe Hl0 Hpin0
-  imodintro
-  iunfold openOutM
-  dsimp only [md, pendingMd]
-  iframe Hcmt0 Hdir
-  iexists oc
-  dsimp only [QoOut]
-  iframe Hv HR
-
 end selOpenAndSwap
 
 /-! ### Part 4: Selected-owner `.ropen → .running` and recovery take (`bornRestartTake_sel`) -/
@@ -1033,28 +879,6 @@ theorem bornROpen_runName_closed_sel_ticket (c : DataNU) (img : GooseLocalGS GF 
   iframe Htmp Hnc Hrest
   iapply Hback $$ Hn
 
-/-- Projection for callers without a defragmentation cell. -/
-theorem bornROpen_runName_closed_sel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
-    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (js i : Ino) (γo γc ρ : GName) (p : Option Nat)
-    (odb : Option backend.Data) (D : backend.Data) (sd : GoString)
-    (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗
-      ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb (some ρ)) -∗
-      ghostVar g.γpv (1 : Qp).half (p, some D) -∗ £ 1 -∗ £ 1 -∗
-      (onFs (nameAtFQJD (child sd go!"db") srvRowShare i js) ∨
-        (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (child sd go!"db") srvRowShare i js))) -∗ |NC={⊤}=>
-      (onFs (nameAtFQJ (child sd go!"db") srvRowShare i js) ∗
-       monoNatLbOwn γf (uint.nat (metaIdx D)) ∗ snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
-       ghostVar g.γv (1 : Qp).half (BornPh.running none none (uint.nat (metaIdx D)) (γo, i, p, γc) false (some ρ))) := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro Hs Hcl Hv Hpv Hlc HpinLc Hname Hnc
-  imod bornROpen_runName_closed_sel_ticket c img eqD L g γd γf WLb js i γo γc ρ p odb D sd htrans
-    $$ Hs Hcl Hv Hpv Hlc HpinLc Hname Hnc with ⟨Hnc, -, Hrest⟩
-  imodintro
-  iframe Hnc Hrest
-
 /-- I-S, I-W. `bornRun_tkSaved` parameterized over `owner : Option GName`. -/
 theorem bornRun_tkSaved_sel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB)
@@ -1092,44 +916,6 @@ theorem bornRun_tkSaved_sel (c : DataNU) (img : GooseLocalGS GF → w64 → back
       icases floorCeilB_lb γf γc u (uint.nat j) $$ Hfr Hlb with ⟨-, %hle⟩
       exfalso; omega
   · imodintro; iframe Hnc Hv Hsv
-
-/-- I-B, I-S, I-F, I-L. Selected-owner twin of `bornRestartTake`: transitions `.ropen ... (some ρ)`
-to `.running (some j) none (uint.nat (metaIdx D0)) (γo, i0, r, γc) false (some ρ)` and takes snapshot `j`. -/
-theorem bornRestartTake_sel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB)
-    (γd γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
-    (js i0 : Ino) (γo γc ρ : GName) (r : Option Nat) (D0 : backend.Data) (sd : GoString)
-    (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C)
-    (j : w64) (hj : uint.nat (metaIdx D0) < uint.nat j) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗
-      ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc (some D0) (some ρ)) -∗
-      ghostVar g.γpv (1 : Qp).half (r, some D0) -∗
-      onFs (nameAtFQJ (child sd go!"db") srvRowShare i0 js) -∗
-      (SDK (bkImage.srvSnapSd c.γsd γf) (uint.nat j) ∨ snapSaved c.γsd j) -∗
-      £ 1 -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗
-      |NC={⊤}=>
-        onFs (nameAtFQJ (child sd go!"db") srvRowShare i0 js) ∗
-        monoNatLbOwn γf (uint.nat (metaIdx D0)) ∗
-        snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
-        ∃ (Dj : Data) (js' isrc : Ino),
-          ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none (uint.nat (metaIdx D0)) (γo, i0, r, γc) false (some ρ)) ∗
-          imgPinB g j Dj ∗ ghostMapElem g.γT j DFrac.discard Dj ∗ □ img L j Dj ∗ snapSaved c.γsd j ∗
-          storage.snapHeldQ (snap.snapDBPath (config.snapDirOf c.dd) j) (1 : Qp).half js'
-            (fun i' => iprop(⌜i' = isrc⌝)) iprop(True) := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro #Hs #Hcl Hv Hpv Hname Htk Hlc1 HlcPin Hlc2 Hlc3 Hnc
-  imod bornROpen_runName_closed_sel c img eqD L g γd γf WLb js i0 γo γc ρ r (some D0) D0 sd htrans
-    $$ Hs Hcl Hv Hpv Hlc1 HlcPin [Hname] Hnc with ⟨Hnc, Hname, #Hfl, #Hdir, Hv⟩
-  · iright; iframe Hname; ipureintro; simp
-  imod bornRun_tkSaved_sel c img eqD L g γd γf WLb (uint.nat (metaIdx D0)) (γo, i0, r, γc) (some ρ) j hj
-    $$ Hs Hv Htk Hnc with ⟨Hnc, Hv, #Hsv⟩
-  imod bornTakeAtCeiling c img eqD L γd γf WLb g (uint.nat (metaIdx D0)) (γo, i0, r, γc) j hj (some ρ)
-    $$ Hlc2 Hlc3 Hs Hv Hsv Hnc with ⟨Hnc, %Dj, %js', %isrc, Hv, #Hip, #Hlit, #Himg, Hheld⟩
-  imodintro
-  iframe Hnc Hname Hfl Hdir
-  iexists Dj, js', isrc
-  iframe Hv Hip Hlit Himg Hsv Hheld
 
 end selTake
 
@@ -1531,147 +1317,6 @@ theorem bornInstall_open_sel [HasExt idIssueExt]
     iframe Hq
     ipureintro; exact hcur1
 
-/-- I-B, I-S, I-F, I-L. Complete selected-owner `bkRecPartsQ` recovery bundle for `bootstrapBackend.specVseSel`. -/
-theorem bornRestartRec_bundle_sel [HasExt idIssueExt]
-    (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
-    (eqD : Data → Data → Prop) (L : GooseLocalGS GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) [∀ k, Timeless (WLb k)]
-    (hW : ∀ a b, a ≤ b → (WLb b ⊢ WLb a))
-    (hdd : c.dd = cfg.DataDir') (hnf : cfg.UnsafeNoFsync' = false) (hImg : img L = srvImageM (hG := ⟨G, atCtxD L⟩) c.γ)
-    (γA : ApplyNames) (πJ : ApplyPhys) (Lk : TLink GF)
-    (γo γc ρ0 : GName) (r0 : Option Nat) (i0 js js' isrc : Ino) (u : Nat)
-    (γoB : BNames) (P0 : BParams) (W0 Pk0 Pkh0 : IProp GF)
-    (Pr0 : GMap GoString BktData → IProp GF) (Hk0 : Data → IProp GF)
-    (γo' γc' ρ1 gic' gout' : GName) (j : w64) (Dj : Data)
-    (hlive : Robust.dbLive Dj) (hu : u < uint.nat j) (hg : gnAtB g γf) :
-    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
-    let Out' : Data → IProp GF := pendingOut ρ1 γc';
-    let bm : Fs.Ino → BModeF HasLC.hasLC GF := fun _ =>
-      pendingMd c γc' g.γb ρ1 (some (uint.nat j)) γA πJ (1 : Qp).half.half gic' gout' γo';
-    let Qu : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF := fun y =>
-      iprop(⌜y.1 = none⌝ ∗
-        ghostVar g.γv (1 : Qp).half (BornPh.running none none (uint.nat j) (γo', y.2, some (uint.nat j), γc') false (some ρ1)) ∗
-        (ghostVar γA.cur (1 : Qp).half.half.half γA.ph ∗
-        ghostVar γA.cur (1 : Qp).half.half γA.ph ∗
-        monoNatLbOwn γf (uint.nat j)) ∗
-        onFs (iprop(∃ h : NamesH, ⌜h.cur !! go!"db" = some (.file y.2)⌝ ∗
-          osNames (L := atCtxD L) js (.only [go!"db"]) (.own Qp.quarter) h)));
-    let Qc : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF := fun y =>
-      iprop(ghostVar g.γv (1 : Qp).half (BornPh.running none none (uint.nat j) (γo', y.2, some (uint.nat j), γc') false (some ρ1)) ∗
-        ghostVar γA.cur (1 : Qp).half.half.half γA.ph ∗
-        ghostVar γA.cur (1 : Qp).half.half γA.ph ∗
-        monoNatLbOwn γf (uint.nat j) ∗
-        snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
-        □ WLb (uint.nat j) ∗
-        (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J')));
-    let Qr : Fs.Ino → IProp GF := fun _ =>
-      iprop(ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u (γo, i0, r0, γc) true (some ρ0)) ∗
-        bornInstallReceipt c L γd j);
-    ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗
-      inv applyN (consInv γA TRow.triv Lk) -∗
-      ghostVar γA.cur (1 : Qp).half.half.half γA.ph -∗
-      srvLive ρ1 -∗ dghostVar πJ.wr (DFrac.own 1) false -∗
-      ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u (γo, i0, r0, γc) false (some ρ0)) -∗
-      bornMember c L γd -∗
-      cmtInvLastR γoB P0 W0 Pk0 Pkh0 Pr0 (pendingKB c γc g.γb ρ0 r0 γA γA.ph (1 : Qp).half.half) γo Hk0 -∗
-      bPathQ γoB.db (config.backendPathOf cfg.DataDir') srvRowShare js -∗
-      imgPinB g j Dj -∗ ghostMapElem g.γT j DFrac.discard Dj -∗ □ img L j Dj -∗
-      snapSaved c.γsd j -∗ dbCertS c.γ (some (uint.nat j)) Dj -∗
-      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
-      □ WLb (uint.nat j) -∗
-      floorNz γf -∗
-      tokQ γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
-      monoNatLbOwn γc' (uint.nat (metaIdx Dj)) -∗
-      savedPredOwn gic' DFrac.discard (fun p : Data × Data => kbStageIC c g.γb p.1 p.2) -∗
-      savedPredOwn gout' DFrac.discard Out' -∗
-      £ 1 -∗ £ 1 ={⊤}=∗
-      ∀ (P : BParams) (W Pk : BNames → IProp GF),
-        bkRecPartsQ cfg j Dj γoB (some i0) (some (1 : Qp).half) js' (fun i' => iprop(⌜i' = isrc⌝))
-          srvRowShare (some (1 : Qp).half) bm Qu Qc Qr P W Pk := by
-  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  intro Out' bm Qu Qc Qr
-  iintro #Hs #HclB #HinvA Hcu8 Hl1 HwrJ Hv #Hmem #Hlast0 Hbp #Hpin #Hlit #Hi #Hsv #HcertJ #Hdir #Hw0 #Hfnz
-    Htok' Hcap' #HcapLb' #Hgic' #Hgout' Hlc1 Hlc2
-  imod bornTake_directory c img eqD L γd γf WLb g γoB js $$ [Hbp] with ⟨Hbp, %R0, #HpR0, %hok0, #HR0, #Hpath0⟩
-  · iframe Hs; rw [hdd]; iexact Hbp
-  imodintro
-  iintro %P %W %Pk
-  iunfold bkRecPartsQ
-  iexists js
-  isplitl [Hbp]
-  · rw [← hdd]; iexact Hbp
-  isplitl [Hv]
-  · iintro %D0' - - -
-    have hdst : config.backendPathOf c.dd = child (config.snapDirOf c.dd) go!"db" := rfl
-    ihave Hren := bornRestartRec_renStep_sel c img eqD L g γd γf WLb j js i0 u (γo, i0, r0, γc) ρ0 Dj γoB
-        (fun i' => iprop(⌜i' = isrc⌝)) (config.snapDirOf c.dd) hdst hlive hg hu hImg
-      $$ Hs Hv Hmem Hpin Hlit Hi Hsv HcertJ Hw0 []
-    · iexists R0; iframe HpR0 HR0 Hpath0; ipureintro; exact hok0
-    iunfold renStep at Hren
-    iunfold renStep
-    icases Hren with (%hnone | Hren)
-    · ileft; ipureintro; exact hnone
-    iright
-    iunfold dataStoreB at Hs
-    icases Hs with ⟨-, %hsto, -⟩
-    obtain ⟨cf, hfs⟩ := hsto.2.1
-    haveI : FsNoErrAll := by
-      have hS : cf.S = (inferInstance : ExtSemantics fsExt) :=
-        cf.has.sem_eq.symm.trans (inferInstance : HasExt fsExt).sem_eq
-      have h1 := cf.ne; rw [hS] at h1; exact h1
-    isimp only [onFs_eq, hdd, srvRowShare] at Hren
-    isimp only [onFs_eq, hdd, srvRowShare]
-    iintro %R %d %bs %bt %i %old %h %hd %l1 %l2 %hp Hsrc Hdst HF
-    ihave Hau := Hren $$ %R %d %bs %bt %i %old %h %hd %l1 %l2 %hp Hsrc Hdst HF
-    iapply osAUnc_coiter (L := atCtxD L) _ _ _ _ _ $$ [] Hau
-    iintro !> Hau
-    ihave Hp := osAUnc_unfold (L := atCtxD L) _ _ _ _ $$ Hau
-    unfold osAUncPre
-    iintro Hnc
-    imod Hp $$ Hnc with ⟨Hα, Hnc, Hcl⟩
-    imodintro
-    iframe Hα Hnc
-    isplit
-    · icases Hcl with ⟨Hab, -⟩; iexact Hab
-    · icases Hcl with ⟨-, Hco⟩
-      iintro %o Ho
-      imod Hco $$ %o Ho with ⟨Hout, Hq⟩
-      imodintro
-      isplitl [Hout]; · iExactEq Hout; rfl
-      iintro %ho
-      icases Hq $$ %ho with ⟨Hv', #Hrec, -⟩
-      dsimp only [Qr]
-      iframe Hv' Hrec
-  · iintro %is Hfid -
-    let M := iprop(ghostVar γA.cur (1 : Qp).half.half.half γA.ph ∗
-      ghostVar γA.cur (1 : Qp).half.half γA.ph ∗ monoNatLbOwn γf (uint.nat j))
-    let Z := fun i : Ino => iprop(ghostVar γA.cur (1 : Qp).half.half.half γA.ph ∗
-      ghostVar γA.cur (1 : Qp).half.half γA.ph ∗ monoNatLbOwn γf (uint.nat j) ∗
-      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗ □ WLb (uint.nat j) ∗
-      ∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i J'))
-    isimp only [← hdd] at Hfid
-    simp only [Qc, ← hdd, hnf]
-    iapply bornInstall_open_sel c img eqD L g γd γf WLb hW hImg γA πJ M Z
-        γo γc ρ0 r0 i0 u γoB P0 W0 Pk0 Pkh0 Pr0 Hk0 γo' γc' ρ1 gic' gout' j Dj is js hlive hu hg P W Pk
-      $$ Hs HclB [Hcu8] [] Hlast0 Hl1 [HwrJ] Hlit Hi [] [] Htok' Hcap' Hgic' Hgout' Hlc1 Hlc2 Hfid
-    · iintro - HG #Hfl -
-      iunfold pendingGuard at HG
-      icases HG with (Hwr | Hsel)
-      · imod writer_pending_current_false γA TRow.triv Lk (1 : Qp).half.half.half _
-          (openMaskB_applyN (config.backendPathOf c.dd)) $$ [$HinvA $Hcu8 $Hwr] with Hfalse
-        iexfalso; iexact Hfalse
-      icases Hsel with ⟨%πs, -, Hcu4⟩
-      icombine Hcu8 Hcu4 gives %heq
-      obtain ⟨-, hπs⟩ := heq
-      subst πs
-      imodintro; dsimp only [M]; iframe Hcu8 Hcu4 Hfl
-    · iintro %i ⟨H8, H4, #Hfl⟩ Hname
-      dsimp only [Z]; iframe H8 H4 Hfl Hdir Hw0; iexists js; iexact Hname
-    · iunfold pendingGuard; ileft; iexact HwrJ
-    · iintro !> -; iexact Hfnz
-    · iexists R0; iframe HpR0 HR0 Hpath0; ipureintro; exact hok0
-
 /-- (I-L, I-B, I-S) At SetBackend, the new file is already the running directory entry.
 Use its open receipt to select its payload. The old generation's retirement supplied the
 full apply half. Return the same receipt with the new quarter installed. -/
@@ -1767,71 +1412,6 @@ theorem bornRun_swap_held (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   dsimp only [QcJOut]
   iframe Hv HR
 
-theorem bornRun_swap (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
-    (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
-    (u : Nat) (γo' γc' ρ1 gic' gout' : GName) (r' : Option Nat)
-    (γA : ApplyNames) (πJ : ApplyPhys) (Lk : TLink GF) (s : ApplyState)
-    (path : GoString) (γB2 : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool)
-    (R : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (i1 : Fs.Ino)
-    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    let md := pendingMd c γc' g.γb ρ1 r' γA πJ (1 : Qp).half.half gic' gout' γo';
-    let QcJOut := fun y => iprop(ghostVar g.γv (1 : Qp).half (BornPh.running none none u (γo', y.2, r', γc') false (some ρ1)) ∗ R y);
-    ⊢ dataStoreB c img eqD L g γd γf WLb -∗
-      inv applyN (consInv γA TRow.triv Lk) -∗
-      openOutM path γB2 P W Pk noFsync QcJOut i1 md Pr Hk -∗
-      applyThread γA s -∗
-      |NC={⊤ \ ↑ciN, ((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN}=>
-        applyThread γA s ∗ dghostVar πJ.wr (DFrac.own 1) false ∗
-        (ghostVar γA.cur (1 : Qp).half.half (futPhys πJ γB2) ={((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN, ⊤ \ ↑ciN}=∗
-          openOutM path γB2 P W Pk noFsync QcJOut i1 md Pr Hk) :=
-  bornRun_swap_held c img eqD L g γd γf WLb u γo' γc' ρ1 gic' gout' r' γA πJ Lk s path γB2 P W Pk Pk noFsync R i1 Pr Hk
-
-/-- I-B, I-L. **Second (mutating) `SetBackend.specNC` swap AU (`SwapAu1`)** at
-`BornPh.running none none u (γo', i1, r', γc') false (some ρ1)`:
-unpacks `Hcu8 ∗ Hcu4` (reclaimed by retiring `ρ0` in `bornInstall_open_sel`) from `QcJ`, reassembles
-**full `applyThread γA s`** via `applyThread_of_Q18`, opens `dataBN` to borrow `srvLive ρ1 ∗ token γo'`,
-calls `writer_pending_access_tok` on `bmJ`'s `cmtInvLastR` to trade `dghostVar πJ.wr 1 false` for
-`ghostVar γA.cur (1/4) (futPhys πJ γB2)`, and closes back to `openOutM ... QcJOut ...`. -/
-theorem bornRun_swap1 (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
-    (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
-    (u : Nat) (γo' γc' ρ1 gic' gout' : GName) (r' : Option Nat)
-    (γA : ApplyNames) (πJ : ApplyPhys) (Lk : TLink GF) (s : ApplyState)
-    (path : GoString) (γB2 : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool)
-    (R : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (i1 : Fs.Ino)
-    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    let md := pendingMd c γc' g.γb ρ1 r' γA πJ (1 : Qp).half.half gic' gout' γo';
-    let QcJ := fun y => iprop(ghostVar g.γv (1 : Qp).half (BornPh.running none none u (γo', y.2, r', γc') false (some ρ1)) ∗
-      ghostVar γA.cur (1 : Qp).half.half.half γA.ph ∗
-      ghostVar γA.cur (1 : Qp).half.half γA.ph ∗ R y);
-    let QcJOut := fun y => iprop(ghostVar g.γv (1 : Qp).half (BornPh.running none none u (γo', y.2, r', γc') false (some ρ1)) ∗ R y);
-    ⊢ dataStoreB c img eqD L g γd γf WLb -∗
-      inv applyN (consInv γA TRow.triv Lk) -∗
-      openOutM path γB2 P W Pk noFsync QcJ i1 md Pr Hk -∗
-      applyThreadQ γA (1 : Qp).half.half.half s -∗
-      |NC={⊤ \ ↑ciN, ((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN}=>
-        applyThread γA s ∗ dghostVar πJ.wr (DFrac.own 1) false ∗
-        (ghostVar γA.cur (1 : Qp).half.half (futPhys πJ γB2) ={((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN, ⊤ \ ↑ciN}=∗
-          openOutM path γB2 P W Pk noFsync QcJOut i1 md Pr Hk) := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  intro md QcJ QcJOut
-  iintro #Hs #HinvA Hout Hst8 Hnc
-  iunfold openOutM at Hout
-  isimp only [md, pendingMd] at Hout
-  icases Hout with ⟨#Hcmt, ⟨%oc, Hv, Hcu8, Hcu4, HR⟩, Hdir⟩
-  ihave Hst : applyThread γA s $$ [Hst8 Hcu8 Hcu4]
-  · iapply applyThread_of_Q18 γA s $$ [$Hst8 $Hcu8 $Hcu4]
-  iapply bornRun_swap c img eqD L g γd γf WLb u γo' γc' ρ1 gic' gout' r'
-    γA πJ Lk s path γB2 P W Pk noFsync R i1 Pr Hk $$ Hs HinvA [Hv HR Hdir] Hst Hnc
-  iunfold openOutM
-  dsimp only [pendingMd]
-  iframe Hcmt Hdir
-  iexists oc
-  iframe Hv HR
-
 end selRecovery
 
 /-! ### Part 6: `restartDMBSel` (`Qd` existential over `owner : Option GName`) -/
@@ -1859,22 +1439,6 @@ def restartDMBSel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   Rm _ γf k := rmTB γf (WLb L γf) k
   Cb _ γf n := WLb L γf n
 
-theorem restartDMBSel_snapDir (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF) (γ0 : SrvRaft)
-    (L : GooseLocalGS GF) (sd' : GoString) (img' : w64 → backend.Data → IProp GF) (P : GName → Prop)
-    (hsd : config.snapDirOf c.dd = sd') (himg : img L = img') (hP : P c.γsd) :
-    ∀ (γd γf : GName) (γB : BNames) (i : Ino) (D : backend.Data),
-      (restartDMBSel c img eqD WLb γ0 L).Qd γd γf γB i D ⊢
-      (restartDMBSel c img eqD WLb γ0 L).Qd γd γf γB i D ∗
-        ∃ γs : GName, ⌜P γs⌝ ∗
-          snapDirInvL (hG := ⟨G, Robust.atCtxD L⟩) sd' γs img' ((restartDMBSel c img eqD WLb γ0 L).Rm γd γf) := by
-  intro γd γf γB i D
-  subst hsd himg
-  simp only [restartDMBSel]
-  iintro ⟨Hc, #Hlb, #Hsd⟩
-  iframe Hc Hlb Hsd
-  ipureintro; exact hP
-
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- I-B, I-L. The running pin and the writer for that exact pin. -/
@@ -1892,22 +1456,6 @@ def selectedActive (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IPro
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     (γB : BNames) (i : Ino) (a : w64) (γ : ApplyNames) (key : Option GName := none) : IProp GF :=
   iprop(selectedRunCode c img eqD L γd γf WLb γB i a γ key ∗ bornMember c L γd)
-
-/-- I-S. An ordinary batch raises the bound without changing the selected writer. -/
-theorem selectedActive_mono (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
-    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
-    (γB : BNames) (i : Ino) (a a' : w64) (γ : ApplyNames) (hle : uint.Z a ≤ uint.Z a') (key : Option GName := none) :
-    selectedActive c img eqD L γd γf WLb γB i a γ key ⊢ selectedActive c img eqD L γd γf WLb γB i a' γ key := by
-  unfold selectedActive selectedRunCode
-  iintro ⟨⟨%ρ, %g, %u, %r, %hx, Hs, Hv, Hw⟩, Hm⟩
-  iframe Hm
-  iexists ρ, g, u, r
-  iframe Hs Hv Hw
-  ipureintro
-  refine ⟨hx.1, hx.2.1, Nat.le_trans hx.2.2 ?_⟩
-  have := uint_nat_eq a
-  have := uint_nat_eq a'
-  omega
 
 /-- I-S. The active ticket with the writer chosen by this swap.
 Keep the binding under the same ticket as the writer. A defrag can change
@@ -1952,17 +1500,6 @@ def selectedStore (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp
     selectedTakenAt false c img eqD L γd γf (WLb L γf) i J j D ρ γ key)
   { bornSrvStore c img eqD WLb L γd γf (img L) taken ic with
     Tk := fun γB i _ a => selectedActive c img eqD L γd γf (WLb L γf) γB i a γ key }
-
-/-- I-S. The selected store uses the same ceiling and directory update. -/
-theorem selectedStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
-    (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
-    (L : GooseLocalGS GF) (γd γf : GName) [∀ j, Timeless (WLb L γf j)]
-    (ic : Cluster → Prop) (γ : ApplyNames) (c0 : Nat) (key : Option GName := none) :
-    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-    takePinned L (selectedStore c img eqD WLb L γd γf ic γ key) c0 := by
-  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  exact bornSrvStore_takeWith c img eqD WLb L γd γf ic c0 some
-    (fun ρ γb r γB => selectedWriterB c γb r γB ρ γ) key
 
 /-- I-S, I-F. The in-flight ticket determines the retirement name before
 the rename. The logged ticket at that same name is available on success. -/

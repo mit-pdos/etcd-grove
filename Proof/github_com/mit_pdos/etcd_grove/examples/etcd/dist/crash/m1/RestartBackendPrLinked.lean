@@ -25,7 +25,16 @@ Linking tier:
   `bornRestartBootOpenLaw`, leaving only `hso` and `hOpenCert : ⊢ openCertBR` (WAL lead 91). -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartBackendLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornRestartBackend
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W06VseLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartSnapshotLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealWalkLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootstrapBackendVse
+public import Proof.go_etcd_io.etcd.server.v3.storage.newBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.OpenBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.OpenCertRestart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterHooks
 

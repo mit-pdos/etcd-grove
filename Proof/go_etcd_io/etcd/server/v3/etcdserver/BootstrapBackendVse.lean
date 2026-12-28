@@ -149,20 +149,6 @@ abbrev wal.ValidSnapshotEntries.specVseErr (Er : GoInterface → IProp GF) (cfg 
            ∃ s : w64 × w64, ⌜snaps ≠ [] ∧ walNewestPair snaps = some s⌝ ∗ PostPair s ∗
              (Tk s.1 ∨ ⌜uint.Z s.1 ≤ uint.Z γA.m0.1⌝))) }}
 
-/-- From `errNe`, `specVse` (p2-su-err). -/
-theorem wal.ValidSnapshotEntries.specVse_of_err {cfg : go_etcd_io.etcd.server.v3.config.ServerConfig}
-    {WPre : Bool → IProp GF} {WPost PostEmpty : IProp GF} {PostPair : w64 × w64 → IProp GF} {Tk : w64 → IProp GF}
-    (h : wal.ValidSnapshotEntries.specVseErr errNe (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk) :
-    wal.ValidSnapshotEntries.specVse (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk := by
-  intro b γA γB P bl be hb
-  iintro %Φ Hpre HΦ
-  wp_apply (h b γA γB P bl be hb) $$ Hpre as %sl %err ⟨H1, Hr⟩
-  iapply HΦ
-  iframe H1
-  icases Hr with (H | ⟨-, H⟩)
-  · ileft; iexact H
-  · iright; iexact H
-
 /-- (I-W, I-B, I-S) **σ-free `recoverSnapshot` contract over `wal.ValidSnapshotEntries.specVse`**: single uniform
 recovery wand for any newest pair `p` with `uint.Z γA.m0.1 < uint.Z p.1` and `Tk p.1`, at caller `(Pr0, Pr1, Hk1)`
 and arbitrary `RecOk`, supporting both `beExist = true` and `beExist = false`; the scan's pre `WPre beExist` at the

@@ -40,19 +40,6 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- I-B, I-F, I-L. **The selected handle of the open backend** (`FDBSel.backendU`): before `Finalize` the guarded
-`backendBSelG` at the writer link `Lk` is; after it, `backendBSel … true`. -/
-def backendUSel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
-    (WLb : GName → Nat → IProp GF)
-    (γd : GName) (bkl : Loc) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : BNames → IProp GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Bool → IProp GF
-  | true => backendBSel c img eqD p L γd bkl Lk γr k0 Ir cfg true WLb
-  | false =>
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-    iprop(∃ lw γl : GName, ⌜Lk = writerLink (srvLink γr.raft.raft lw) γr k0 γl⌝ ∗
-      backendBSelG c img eqD p L γd bkl lw γl γr k0 Ir cfg WLb)
-
 /-- I-L. **The selected open's link requirement** (`FDBSel.openLinkU`): `openLinkB` at a writer link. -/
 def openLinkSel (c : DataNU) (L : GooseLocalGS GF) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -61,17 +48,6 @@ def openLinkSel (c : DataNU) (L : GooseLocalGS GF) (Lk : TLink GF) (γr : ReadNa
 instance openLinkSel_persistent (c : DataNU) (L : GooseLocalGS GF) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) :
     Persistent (openLinkSel (G := G) c L Lk γr k0) := by
   unfold openLinkSel; infer_instance
-
-/-- I-B, I-F, I-L. **The born store's selected fresh `DataUI`** (see the file header). -/
-def FDBSel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
-    (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf) :
-    DataUI GF :=
-  { FDB c img eqD p L WLb with
-    backendU := fun γd bkl Lk γr k0 Ir cfg fin => backendUSel c img eqD p L WLb γd bkl Lk γr k0 Ir cfg fin
-    openCertU := openCertBSelG c L
-    openLinkU := openLinkSel c L
-    openLinkU_persistent := openLinkSel_persistent c L }
 
 /-- I-L. Selected open's link requirement pinned to the caller's exact `lw` (`FDBSelFreshRt.openLinkU`). -/
 def openLinkSelAt (lw : GName) (c : DataNU) (L : GooseLocalGS GF) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) :

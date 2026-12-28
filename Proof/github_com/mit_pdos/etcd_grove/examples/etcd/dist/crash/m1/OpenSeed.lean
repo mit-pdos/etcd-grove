@@ -110,58 +110,6 @@ abbrev openSeedPk (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : BPara
     (Q : BNames → w64 → IProp GF) (γB : BNames) : IProp GF :=
   batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB))
 
-/-- I-L. Initialize the batch lock from the received file at the receiver's
-start window. The caller keeps the other half of the same counter for the
-apply link. The image certificate supplies the prefix and the bucket contents. -/
-theorem srvPr_recv (γr : ReadNames) (k0 : Nat) (d : mvcc.KBReal) (D : Data) (j : w64)
-    (γls : GName) (hpre : γr.raft.pre = []) (hstart : γr.raft.ai0 = W64 0)
-    (hc0 : γr.kv.c0 = W64 0) (hch : γr.kv.ch0 = apply.alarmChain true false false)
-    (hlog0 : γr.kv.log0 = [[], []]) :
-    srvImageM (GF := GF) γr.raft.raft j D ∗ srvRaftLogInv γr.raft ∗ kvInv γr.raft γr.kv ∗
-      monoNatAuthOwn γls (1 : Qp).half (uint.nat j) ⊢ srvPr γr k0 γls (rbData d.P D) := by
-  iintro ⟨#Himg, #Hlog, #Hkv, Hls⟩
-  ihave %hmt := kvInv_mt γr.raft γr.kv $$ Hkv
-  iunfold srvImageM at Himg
-  iunfold srvImageOn at Himg
-  icases Himg with ⟨⟨%k, %hk, #Hdb⟩, -⟩
-  iunfold dbImageOn at Hdb
-  icases Hdb with ⟨%A, %u, #Hlb, %him, -⟩
-  have er : γr.raft = ⟨γr.raft.raft, [], W64 0⟩ := by rw [← hpre, ← hstart]
-  ihave #HA : srvRLogLb (GF := GF) γr.raft A $$ []
-  · rw [er]; iexact Hlb
-  ihave %hbk := restModelAt_bk_inv γr k0 A (by simp [hc0, hstart]) $$ [Hlog HA]
-  · iframe Hlog HA
-  obtain ⟨hlen, ⟨_, _, hr, ha⟩, _⟩ := him
-  have he : uint.nat j = A.length := by
-    simp only [show uint.Z (W64 0) = 0 from rfl, Int.zero_add] at hlen
-    word
-  iunfold srvPr
-  iexists A
-  iframe HA
-  isplitl [Hls]
-  · rw [← he]; iexact Hls
-  ipureintro
-  obtain ⟨h0, h1, h2, h3⟩ := hk
-  have hf : kvFold k A = kvFold γr.kv A := by
-    unfold kvFold; rw [h0, h1, h2, hc0, hch, hlog0]
-  left
-  constructor
-  · obtain ⟨f, hft, hb⟩ := hr
-    simp only [List.nil_append] at hft hb
-    have ht : kvLeases k A = kvLeases γr.kv (γr.raft.pre ++ A) := by
-      unfold kvLeases; rw [hpre, List.nil_append, hf]
-    rw [ht, h3, ← hmt] at hft
-    refine ⟨f, hft, fun n hn hna => ?_⟩
-    rw [rbData_real_lookup d D n hn, hb n hn hna, ht, restLeasesWith_bk_congr _ _ _ _ hbk,
-      hpre, List.nil_append, hc0, h0]
-  · have hae : kvAuth k A = (srvImgModelOn γr A).2.2.2.2 := by
-      unfold kvAuth
-      rw [hf]
-      unfold kvFold
-      exact kvRaftOfOn_kvMask_fst _ _ _ _ _ rfl
-    rw [hae] at ha
-    exact authBucketsAt_rbData d D _ ha
-
 end seed
 
 end Perennial.EtcdGrove.etcd_dist.Skel
