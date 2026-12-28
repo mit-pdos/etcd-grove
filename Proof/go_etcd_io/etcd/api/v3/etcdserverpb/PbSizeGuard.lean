@@ -50,6 +50,19 @@ theorem guardF_elim (n : Nat) (P : IProp GF) (h : n < 2 ^ 63) : guardF n P ⊢ P
   iapply H
   ipureintro; exact h
 
+theorem guardFr {fr : Bool} (h : fr = true) {n : Nat} (hn : n < 2 ^ 63) : (fr && decide (n < 2 ^ 63)) = true := by
+  simp [h, hn]
+
+/-- A guarded witness, as the size call of the level takes it. -/
+theorem guardF_ite (fr : Bool) (n : Nat) (P : IProp GF) :
+    (if fr then guardF n P else True) ⊢ (if (fr && decide (n < 2 ^ 63)) then P else True) := by
+  by_cases h : n < 2 ^ 63
+  · cases fr
+    · simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte]; exact .rfl
+    · simp only [h, _root_.decide_true, Bool.and_self, ↓reduceIte]; exact guardF_elim n P h
+  · simp only [h, _root_.decide_false, Bool.and_false, Bool.false_eq_true, ↓reduceIte]
+    iintro -; itrivial
+
 end defs
 
 end EtcdPb

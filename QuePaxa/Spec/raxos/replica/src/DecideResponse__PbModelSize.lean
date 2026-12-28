@@ -38,19 +38,19 @@ abbrev QpxDecideResponse.PbModelSize.spec : Prop :=
     (App (Val (l @!! go.GoType.PointerType raxos.replica.src.DecideResponse.ty @!! go!"PbModelSize"))
       (Val #cached))
   {{ (n : w64), RET #n; ⌜qpDecRespSize c < 2 ^ 63 → sint.Z n = qpDecRespSize c⌝ ∗
-      (⌜cached = false ∧ qpDecRespSize c < 2 ^ 63⌝ -∗ qpDecRespFresh l c) }}
+      (⌜cached = false⌝ -∗ qpDecRespFresh l c) }}
 
 /-- See the file header. -/
 abbrev QpxDecideResponse.PbModelSize.specOwned : Prop :=
   ∀ (l : Loc) (c : QpDecRespC) (sc : w32) (ss : GoSlice) (ps : List Loc)
     (cached : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ qpDecRespOwnP (GF := GF) l c sc ss ps ∗
-      (if cached then ⌜sc = cacheStore (qpDecRespSize c)⌝ ∗ qpDecRespSubFresh ps c else True) }}
+      (if cached then ⌜qpDecRespSize c < 2 ^ 63 → sc = cacheStore (qpDecRespSize c)⌝ ∗ qpDecRespSubFresh ps c else True) }}
     (App (Val (l @!! go.GoType.PointerType raxos.replica.src.DecideResponse.ty @!! go!"PbModelSize"))
       (Val #cached))
   {{ (n : w64), RET #n; ∃ sc' : w32, qpDecRespOwnP l c sc' ss ps ∗
       ⌜qpDecRespSize c < 2 ^ 63 → sint.Z n = qpDecRespSize c ∧ sc' = cacheStore (qpDecRespSize c)⌝ ∗
-      (⌜qpDecRespSize c < 2 ^ 63⌝ -∗ qpDecRespSubFresh ps c) }}
+      qpDecRespSubFresh ps c }}
 
 end spec
 
