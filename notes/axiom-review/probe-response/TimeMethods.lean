@@ -1,6 +1,6 @@
 /-
 Check inside a private Perennial checkout with the two time methods
-translated. The hypotheses are on their RFC 3339 helpers only.
+and the strict parser translated. Their helper contracts are hypotheses.
 -/
 module
 
@@ -17,6 +17,39 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [time.Assumptions]
+
+/-- parseStrictRFC3339 falls back to Parse on exactly the original bytes.
+The strict validation cases are disabled by the unconditional first case
+of Go's switch. Neither branch inspects an unsuccessful parse's result. -/
+theorem time.parseStrictRFC3339.of_parsers (E : GoInterface → IProp GF)
+    (hNil : ⊢ E GoInterface.nil)
+    (hFast : ∀ (s : GoSlice) (bs : List w8) (l : Loc),
+      {{ isPkgInit (PROP := IProp GF) pkg_id.time ∗ s ↦* bs ∗ globalAddr time.Local ↦□ l }}
+        (App (App (Val #(functions time.parseRFC3339 [go.GoType.SliceType go.byte])) (Val #s)) (Val #l))
+      {{ (t : time.Time) (ok : Bool), RET (PairV #t #ok); s ↦* bs }})
+    (hFallback : ∀ (bs : GoString),
+      {{ isPkgInit (PROP := IProp GF) pkg_id.time }}
+        (App (App (Val (@! time.Parse)) (Val #(go!"2006-01-02T15:04:05Z07:00"))) (Val #bs))
+      {{ (t : time.Time) (e : GoInterface), RET (PairV #t #e); E e }}) :
+    ∀ (s : GoSlice) (bs : List w8),
+      {{ isPkgInit (PROP := IProp GF) pkg_id.time ∗ s ↦* bs }}
+        (App (Val (@! time.parseStrictRFC3339)) (Val #s))
+      {{ (t : time.Time) (e : GoInterface), RET (PairV #t #e); E e }} := by
+  intro s bs
+  wp_start as Hs
+  ihave ⟨-, ⟨%l, #Hl⟩, -⟩ := time.isInit_access $$ Hpkg
+  wp_auto
+  wp_apply (hFast s bs l) $$ [$Hs $Hl] as %t %ok Hs
+  cases ok
+  · wp_auto
+    wp_apply wp_bytes_to_string $$ Hs as -
+    wp_apply (hFallback bs) as %t' %e He
+    cases e <;> wp_auto <;> iapply HΦ <;> iexact He
+  · wp_auto
+    iapply HΦ
+    iapply hNil
+
+#print axioms time.parseStrictRFC3339.of_parsers
 
 /-- The caller chooses the error predicate. The worker uses http.errStrOk.
 The assignment updates the temporary even if parsing fails. -/

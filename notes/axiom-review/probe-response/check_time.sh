@@ -18,7 +18,7 @@ cd "$out"
 cp -a "$(GOTOOLCHAIN=go1.26.11 go env GOROOT)" test-go
 export GOROOT="$PWD/test-go" GOTOOLCHAIN=local PATH="$PWD/test-go/bin:$PATH"
 go version
-sed -i '/^translate = \[/a\  "Time.MarshalJSON", "Time.UnmarshalText",' Perennial/Code/time.toml
+sed -i '/^translate = \[/a\  "Time.MarshalJSON", "Time.UnmarshalText", "parseStrictRFC3339", "RFC3339",' Perennial/Code/time.toml
 for tool in goose proofgen; do
   go build -o "./$tool-bin" "./goose/cmd/$tool"
 done

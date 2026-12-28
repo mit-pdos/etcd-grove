@@ -46419,8 +46419,9 @@ generated `PbModelText` (`models/README.md`, "The text format").
 
 Choosing the concrete Go bodies for both methods keeps the JSON quoting,
 error wrapping and assignment in the proof. The two methods only need two
-new entries in Perennial's time translation. Their strict RFC 3339 helpers
-still require separate proofs. The [private translation check](axiom-review/probe-response/README.md)
+new entries in Perennial's time translation. Adding `parseStrictRFC3339` and `RFC3339`
+lets us verify the dispatch to the fast parser and the fallback. The fast
+parser must preserve the input because Go uses it again on failure. The [private translation check](axiom-review/probe-response/README.md)
 parameterizes the helper specifications by the predicates the caller needs on
 bytes and errors so Perennial need not import the JSON scanner or the HTTP
 library. The separate consistency witnesses implement no part of the program.
