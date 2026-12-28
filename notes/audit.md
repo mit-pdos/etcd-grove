@@ -993,3 +993,9 @@ model brings them to the auth-off text.
 | axiom | verdict | reason |
 |---|---|---|
 | `netutil.normalizeHost.implOk` | **true; kept, a candidate once Perennial models `unique.Make`** | claimed only of canonical dotted-IPv4 `host:port` strings, with a witness, and tested on 5 million of them. Its body's IPv4 path is in goose's fragment, but reads `netip`'s `z4` and `z6noz`, which `unique.Make` initializes and Perennial has no model of `unique`: proving it today would trade one narrow axiom for two trusted initializers and three opaques, and make `net` import `netip` in nearly every kit. Tried configuration, soundness condition and cost in the review note. |
+
+### `context.WithCancelValCtx.wp_core`: the time of `Deadline()` with no deadline (2026-12-28; coordinator-E #102 8149446815; `notes/axiom-review/valctx-deadline.md`)
+
+| axiom | verdict | reason |
+|---|---|---|
+| `context.WithCancelValCtx.wp_core` (through Perennial's `isContext`) | **false; fixed** (2026-12-28, branch `zp3-ax-ctx-dl/2026-12-28`; weakening) | `isContext` said a context with no deadline returns the zero time from `Deadline()`. The watch client's context returns etcd's `zeroTime`, `time.Unix(0, 0)` (`client/v3/watch.go:271`, `:277`), and a stream interceptor sees it. Refuted in Go (`examples/axiomcx/valctxdeadline`), not in Lean. Fix: Perennial's `isContext` family, `srvCtxWeak`, `ctxDoneErr` and `ctxChildErr` say nothing of the time when `ok` is false. The 15 axioms that take one of them in a premise were reviewed: none of their Go code uses the time then. |
