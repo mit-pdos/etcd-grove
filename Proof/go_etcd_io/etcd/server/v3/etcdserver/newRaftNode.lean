@@ -122,10 +122,10 @@ theorem newRaftNode.wp_proof
     (fun _ => iprop(False)) γap $$ Hapc Hapo with ⟨%γsp, #Hspsc, Hprod, Hcons⟩
   -- (2026-11-03, R2b-3b) the claim on the stop's escrow, which `done`'s close announces
   imod alloc_broadcast_chan (E := ⊤)
-    (rnDoneEsc E.keep ⟨node, id, nl, pre, ms, γs, γsp, cum, γd, key, wal, ss, sc, a0, t0, commit0, snap0, k0, fun _ => iprop(True)⟩) γd dnc $$ Hdnc Hdno with Hdc
+    (rnDoneEsc E.keep E.SB ⟨node, id, nl, pre, ms, γs, γsp, cum, γd, key, wal, ss, sc, a0, t0, commit0, snap0, k0, fun _ => iprop(True)⟩) γd dnc $$ Hdnc Hdno with Hdc
   icases ownBroadcastChan_open _ _ _ _ $$ Hdc with ⟨%γdi, #Hdint, Hdtok⟩
   ihave #HdcU : ownBroadcastChan (GF := GF) dnc γd
-      (rnDoneEsc E.keep ⟨node, id, nl, pre, ms, γs, γsp, cum, γd, key, wal, ss, sc, a0, t0, commit0, snap0, k0, fun _ => iprop(True)⟩) .Unknown $$ []
+      (rnDoneEsc E.keep E.SB ⟨node, id, nl, pre, ms, γs, γsp, cum, γd, key, wal, ss, sc, a0, t0, commit0, snap0, k0, fun _ => iprop(True)⟩) .Unknown $$ []
   · iapply ownBroadcastChan_close _ _ _ _ γdi; iframe #
   ihave Hdc := ownBroadcastChan_close _ _ _ .Pending γdi $$ [$Hdint $Hdtok]
   -- the struct `r`

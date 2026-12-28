@@ -6,14 +6,15 @@
 member's first-start contract (`etcdstart.bootPremiseF`, framing the members' peer addresses, `peersFree`) and
 each stop candidate's restart contract (`etcdstart.bootPremiseR`). They now come, at Go's values: the first starts
 from the proved `bootstrap.spec` over the cluster's network (`bootNetOk_of_netHttpOk`; until 2026-12-28 the interim
-axiom `bootstrap.wp_proofUnserved`), the restarts from `bootstrap.wp_proofRestart` (`bootstrap.specRestart`):
+axiom `bootstrap.wp_proofUnserved`), the restarts from the proved
+`bootstrap.specRestartGraceful` (`wp_bootstrapRestartGraceful`):
 * `BootGoN`: the pure facts that the member ids, peers, contexts and directory `Run(k)` names are what Go
   computes from each member's configuration (`bootGo.*` at the cluster token and the member's name), the
   members' names and URLs plain (putget's `BootGo1` for `k` members);
 * `firstPremises_of_spec`, `restartPremises_of_specRestart`: the two parts;
-* `premises_of_specs`: `premises` from the two axioms.
+* `premises_of_specs`: `premises` from the two.
 
-A defs module: it takes the axioms' statements as hypotheses and imports no proof.
+A defs module: it takes the two specs as hypotheses and imports no proof.
 -/
 module
 
@@ -97,11 +98,11 @@ theorem firstPremises_of_spec [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 
   iapply (bootNetOk_of_netHttpOk γn cfg U (by rw [htk, hdir]; exact hdirU.symm) hdok)
   iapply Hnet
 
-/-- **The stop candidates' restart contracts from `bootstrap.specRestart`** (`premises`' second part), at
+/-- **The stop candidates' restart contracts from `bootstrap.specRestartGraceful`** (`premises`' second part), at
 Go's values (`BootGoN`) and the cluster's boot facts (`BootFacts`: the boot log the node API's log of the
 peers and contexts, the peers a permutation of the ids). -/
 theorem restartPremises_of_specRestart [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specRestart (GF := GF) (hG := hG))
+    (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specRestartGraceful (GF := GF) (hG := hG))
     (k N : Nat) (ids ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (hfips : crypto.fips140.GodebugFips140Off) (Hbf : BootFacts ids ps ctxs boot)
     (Hbg : BootGoN k ids ps ctxs) (hlen : (members k).length = ids.length) (j : Nat) :
@@ -125,10 +126,10 @@ theorem restartPremises_of_specRestart [ThreadBoundLe GF (2 ^ 29)] [ReceiptBound
     (Hbf.perm.mem_iff.2 hidm))
   iexact Hpkg
 
-/-- **`Run(k)`'s named premises from `bootstrap.spec` and `bootstrap.specRestart`**. -/
+/-- **`Run(k)`'s named premises from `bootstrap.spec` and `bootstrap.specRestartGraceful`**. -/
 theorem premises_of_specs [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (hbU : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.spec (GF := GF) (hG := hG))
-    (hbR : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specRestart (GF := GF) (hG := hG))
+    (hbR : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specRestartGraceful (GF := GF) (hG := hG))
     (k N : Nat) (ids ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (hfips : crypto.fips140.GodebugFips140Off) (Hbf : BootFacts ids ps ctxs boot)
     (Hbg : BootGoN k ids ps ctxs) (hlen : (members k).length = ids.length) :

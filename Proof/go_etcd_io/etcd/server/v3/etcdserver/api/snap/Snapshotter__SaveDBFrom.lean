@@ -62,9 +62,9 @@ a byte, is `copyReadsOnly` (`http.bodyStream`; `examples/axiomcx/srvbodytypes`).
 above). -/
 theorem snap.Snapshotter.SaveDBFrom.wp_proof [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] :
     snap.Snapshotter.SaveDBFrom.spec (GF := GF) (hG := hG) := by
-  intro ss sd rd Src Pre Φp e r0 id D γd img Rm T Himg
+  intro ss sd rd Src Pre Φp e r0 id D γd γh q img Rm T Himg
   wp_start as Hpre
-  wp_apply (snap.Snapshotter.SaveDBFrom.implOk ss sd rd Src Pre Φp e r0 id D γd img Rm T Himg) $$ [$Hpre]
+  wp_apply (snap.Snapshotter.SaveDBFrom.implOk ss sd rd Src Pre Φp e r0 id D γd γh q img Rm T Himg) $$ [$Hpre]
   iexact HΦ
 
 end proof

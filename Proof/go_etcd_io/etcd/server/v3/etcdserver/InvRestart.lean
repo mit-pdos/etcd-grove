@@ -470,6 +470,8 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
       -- image (names in their crash home) is never one of these
       snapDirInvH (config.snapDirOf dd) γd (srvImageM γ)
           (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snap.defragTmpOwn (config.snapDirOf dd) ∗
+      -- (2026-12-28) with every share of the open directory: no snapshot receive is left, so the restart may pin it
+      snapDirAll γd ∗
       monoNatAuthOwn γm 1 c))
 
 /-- **Member `id`'s data directory as its last stop left it** (`srvDiskImageAt`'s body, above, at
@@ -1152,7 +1154,7 @@ monitors propose `ClusterVersionSet`, with the minimum of the members' versions,
 `Recover`'s panic on a newer stored version; the CP2 package's §5 listed it as a world assumption.)
 
 **The WAL's read facts** (restart S6, CP2 review, minor (a), 2026-11-13; a premise since 2026-11-27, the
-review of `bootstrap.wp_proofRestart`, R2: `notes/axiom-review/bootstrap-restart-walreadfacts.md`). `bootOkR`'s WAL slot (`wal.restartOk`) includes
+review of the axiom `bootstrap.wp_proofRestart`, retired 2026-12-28, R2: `notes/axiom-review/bootstrap-restart-walreadfacts.md`). `bootOkR`'s WAL slot (`wal.restartOk`) includes
 `walReadFacts σ` (the WAL interface's I1-I4: entries consecutive from the base, the last index within raft's
 room `2^61 - 1`, base ≤ commit ≤ last, the snapshot record at the base). `bootstrap` neither establishes
 nor checks them, and Go's `ReadAll` does not enforce I3: files whose WAL got a later `Save` of a hard state
@@ -1271,7 +1273,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
           (⌜g = false⌝ ∗ snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
               (fun j => monoNatLbOwn γm (uint.nat j + 1)) C ∨
             ⌜g = true⌝ ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snapDirAll γd ∗
               snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) ∗
           monoNatAuthOwn γm 1 c) ∗
         -- (B2) the boot thread's token, lent and given back
@@ -1284,7 +1286,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (rd := rd) (Ir := Ir) (Prt := Prt) ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snapDirAll γd ∗
           -- (row 6b-2) the crash image's: what the caller's publication gave at the prefix's end; the graceful
           -- stop's: the defragmentation names it lent
           (⌜g = false⌝ ∗ C ∨ ⌜g = true⌝ ∗ snap.defragTmpOwn (config.snapDirOf cfg.DataDir'))) }}) ∗
@@ -1337,7 +1339,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
           (⌜g = false⌝ ∗ snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
               (fun j => monoNatLbOwn γm (uint.nat j + 1)) C ∨
             ⌜g = true⌝ ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snapDirAll γd ∗
               snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) ∗
           monoNatAuthOwn γm 1 c) ∗
         threadTok ∗
@@ -1348,7 +1350,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Lk := Lk) (rd := rd) (Ir := Ir) (Prt := Prt) ∗ R' ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snapDirAll γd ∗
           -- (row 6b-2) the crash image's: what the caller's publication gave at the prefix's end; the graceful
           -- stop's: the defragmentation names it lent
           (⌜g = false⌝ ∗ C ∨ ⌜g = true⌝ ∗ snap.defragTmpOwn (config.snapDirOf cfg.DataDir'))) }}))
@@ -1357,11 +1359,13 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
 capability (`cond g T C`: the prefix's publication's `C`, or the lent names `T`), with the bare handle for the torn law
 and the take. -/
 theorem snapDirArm_split (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
-    (g : Bool) (C T : IProp GF) :
-    (⌜g = false⌝ ∗ snapDirPre sd γd img Rm C ∨ ⌜g = true⌝ ∗ snapDirInvH sd γd img Rm ∗ T) ⊢
+    (g : Bool) (C : IProp GF) :
+    (⌜g = false⌝ ∗ snapDirPre sd γd img Rm C ∨ ⌜g = true⌝ ∗ snapDirInvH sd γd img Rm ∗ snapDirAll γd ∗
+        snap.defragTmpOwn sd) ⊢
       snapDirInvB sd γd img Rm ∗
-        (snapDirPre sd γd img Rm (cond g T C) ∨ snapDirInvH sd γd img Rm ∗ cond g T C) := by
-  iintro (⟨%hg, H⟩ | ⟨%hg, #H, HT⟩)
+        (snapDirPre sd γd img Rm (cond g (snap.defragTmpOwn sd) C) ∨
+          snapDirReopen sd γd img Rm (cond g (snap.defragTmpOwn sd) C)) := by
+  iintro (⟨%hg, H⟩ | ⟨%hg, #H, Ha, HT⟩)
   · subst hg
     simp only [Bool.cond_false]
     icases snapDirPre_bare sd γd img Rm C $$ H with ⟨#Hb, H⟩
@@ -1371,13 +1375,14 @@ theorem snapDirArm_split (sd : GoString) (γd : GName) (img : w64 → backend.Da
     simp only [Bool.cond_true]
     ihave #Hb := snapDirInvH_bare sd γd img Rm $$ H
     iframe Hb
-    iright; iframe H HT
+    iright; iunfold snapDirReopen; iframe H Ha HT
+    iintro HT; iexact HT
 
 /-- (row 6b-2) **A graceful restart's handle as the contract's `g = true` arm.** -/
 theorem snapDirArm_grace (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
     (C T : IProp GF) :
-    snapDirInvH sd γd img Rm ∗ T ⊢ (⌜true = false⌝ ∗ snapDirPre sd γd img Rm C ∨ ⌜true = true⌝ ∗
-      snapDirInvH sd γd img Rm ∗ T) := by
+    snapDirInvH sd γd img Rm ∗ snapDirAll γd ∗ T ⊢ (⌜true = false⌝ ∗ snapDirPre sd γd img Rm C ∨ ⌜true = true⌝ ∗
+      snapDirInvH sd γd img Rm ∗ snapDirAll γd ∗ T) := by
   iintro H; iright; iframe H; ipureintro; rfl
 
 /-- (row 6b-2) **The core's capability back as the contract's arm.** -/

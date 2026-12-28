@@ -166,7 +166,7 @@ structure DataUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (G
   pinF : GName → GName → IProp GF
   pinF_persistent : ∀ γd γf, Persistent (pinF γd γf)
   pinF_agree : ∀ γd γf1 γf2, ⊢ pinF γd γf1 -∗ pinF γd γf2 -∗ ⌜γf1 = γf2⌝
-  /-- (I-S, P0) **The store's removal facts at the floor `γf`** (`snapDirInvH`'s `Rm`): the first start's snapshot
+  /-- (I-S, P0) **The store's removal facts at the floor `γf`** (`snapDirInvL`'s `Rm`): the first start's snapshot
   directory invariant and the restart mode's `Rm` at the same floor are one invariant. -/
   Rm : GName → GName → w64 → IProp GF
   /-- (I-L; ledger "`dataU.bootstrapBackend.spec` takes the link certificate", Data/K1 lead 36) **What the store's open

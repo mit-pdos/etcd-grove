@@ -1008,11 +1008,11 @@ def lendBB (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (R : Roots) : Option 
 `(γk, γl, γh)`** (the registry `g.γS`'s): its invariant at the generation's removal facts `rmTB γf WLb` (ledger
 d5730d0312c: the live removal law, a saved index whose file is gone having the floor and the WAL's bound, a held image
 protected only above the floor by `bornFloor`; or a live install's take) with the
-crash token `γk` in the `run` arm. Code holds the prefix end in `snapDirInvH`. -/
+crash token `γk` in the `run` arm. Code holds the prefix end in `snapDirInvL`. -/
 def dirHB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (γf : GName)
     (WLb : Nat → IProp GF) (x : GName × GName × GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(inv snapDirN (snapDirInvK (config.snapDirOf c.dd) c.γsd x.1 x.2.1 x.2.2 (img L) (rmTB γf WLb)) ∗
+  iprop(inv (snapDirNh x.2.2) (snapDirInvK (config.snapDirOf c.dd) c.γsd x.1 x.2.1 x.2.2 (img L) (rmTB γf WLb)) ∗
     -- (row 6b-2, 2026-12-19) the keep's crash reader of the defragmentation names' home (`snapDirKeepR`)
     □ (snapDirOpen x.2.1 -∗ snapCrash.tmpAccess (Robust.atCtxD L) (config.snapDirOf c.dd)))
 

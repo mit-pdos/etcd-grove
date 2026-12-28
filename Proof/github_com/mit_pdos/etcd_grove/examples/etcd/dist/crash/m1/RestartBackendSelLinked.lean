@@ -387,13 +387,13 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
       ghostVar γA.cur (1 : Qp).half.half.half γA.ph ∗
       ghostVar γA.cur (1 : Qp).half.half γA.ph ∗
       monoNatLbOwn γf (uint.nat j) ∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
       □ WLb L γf (uint.nat j) ∗
       (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J')))
   let QcJOut : w64 → ApplyNames → ApplyPhys → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF := fun j _ _ y =>
     iprop(ghostVar g.γv (1 : Qp).half (BornPh.running none none (uint.nat j) (γo', y.2, some (uint.nat j), γc') false (some ρ1)) ∗
       monoNatLbOwn γf (uint.nat j) ∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
       □ WLb L γf (uint.nat j) ∗
       (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J')))
   let QrJ : w64 → Data → Fs.Ino → IProp GF := fun j _ _ =>
@@ -636,7 +636,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
             (metaTMR γ.cl (futPhys πJ γB') γB' (bootP (storage.openLimit cfg)) (Ir γB') (fun _ => iprop(True))))
           cfg.UnsafeNoFsync'
           (fun y => iprop(monoNatLbOwn γf (uint.nat p.1) ∗
-            snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
+            snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
             □ WLb L γf (uint.nat p.1) ∗
             (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J'))))
           i1 (fun γB' => PrA (γA.withPh (futPhys πJ γB'))) HkJ $$ Hs HinvA Hout Hst8
@@ -1152,7 +1152,7 @@ theorem restartDMBSel_snapDir (a : Inputs) (L : GooseLocalGS etcdDistGF)
       memberSelectedQd c d bl i a L γA γd γf γB j D ⊢
         memberSelectedQd c d bl i a L γA γd γf γB j D ∗
         ∃ γs : GName, ⌜c.γ.snapLoc (memberIdD d i) = some γs⌝ ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM { c.γ with reg := r }) (DM.Rm γd γf) := by
+          snapDirInvL (config.snapDirOf cfg.DataDir') γs (srvImageM { c.γ with reg := r }) (DM.Rm γd γf) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro DM γA γd γf γB j D

@@ -324,7 +324,7 @@ theorem dataBkFSTakeU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → 
         ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd hd Dd) ∗
         osPathS g.R (config.snapDirOf c.dd) DFrac.discard js ∗ osCallPerm (callKey g.R (config.snapDirOf c.dd)) qc ∗
         osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
-        dataHalfKA c.dd ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) := by
+        dataHalfKA c.dd ∗ snapDirInvL (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) := by
   iintro #Hs Hnc Hc Hwin0 Hau
   ihave #Hs' := Hs
   iunfold dataStoreInvU at Hs'

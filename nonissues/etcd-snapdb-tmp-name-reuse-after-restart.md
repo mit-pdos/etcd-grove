@@ -2,7 +2,7 @@
 upstream: none
 checked: 2026-12-28
 links: []
-blocks-proof: yes
+blocks-proof: no
 ---
 
 # etcdserver: a member restarted in the same process can install another snapshot's partial file as `<id>.snap.db`
@@ -31,8 +31,12 @@ exits has no old handlers, so the etcd binary is not affected; a program that em
 
 ## Proof
 
-It makes the trusted specs of `Snapshotter.SaveDBFrom` ("the saved file is the complete database") and of `bootstrap`
+It made the trusted specs of `Snapshotter.SaveDBFrom` ("the saved file is the complete database") and of `bootstrap`
 at a restart (the removal of `tmp*`) jointly false for `examples/etcd/restartN`, which restarts a member without
-waiting for the old handlers. `examples/etcd/restart` (`raftSwap.close`) waits, so it is not affected. The fix
-agreed on #102 (8137881809, 8137875766): `restartN` waits too, and a save holds the snapshot directory's marker until
-it returns, which the restart needs back. Not done yet.
+waiting for the old handlers. `examples/etcd/restart` (`raftSwap.close`) waits, so it was not affected.
+
+Fixed in the fork (https://github.com/upamanyus/etcd/pull/2, `3794a1f1f2c6`): `Transport.Stop` refuses new snapshot
+receives, ends the running ones' reads and waits for them. Its test, `TestTransportStopEndsSnapshotReceive`, shows the late
+write after `Stop` without the fix, not the partial file. A save now borrows a share of the snapshot directory's marker
+(`snapDirShare`) and gives it back at its return, and a restart's clean needs every share, so `bootstrap` at a graceful
+restart is proved (`wp_bootstrapRestartGraceful`) and the axiom `bootstrap.wp_proofRestart` is gone.

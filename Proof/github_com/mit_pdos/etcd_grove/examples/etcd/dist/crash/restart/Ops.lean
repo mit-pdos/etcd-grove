@@ -906,7 +906,7 @@ structure RestartHyps (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
   dSnapDir : ∀ (γd γf : GName) (γB : backend.BNames) (i : Fs.Ino) (D : backend.Data),
     DM.Qd γd γf γB i D ⊢ DM.Qd γd γf γB i D ∗
       ∃ γs : GName, ⌜γ.snapLoc id = some γs⌝ ∗
-        snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
+        snapDirInvL (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
 
 /-- **The restart walk's hypotheses at split-share `q`, installed `Pr`, link cert `LkP`, and hook-cert law `HkOk`**
 (selected-owner restart port; exact twin of `RestartHyps` using `dataR.bootstrapBackend.specPrQ`). -/
@@ -931,7 +931,7 @@ structure RestartHypsPrQ (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
   dSnapDir : ∀ (γA : ApplyNames) (γd γf : GName) (γB : backend.BNames) (i : Fs.Ino) (D : backend.Data),
     QdAt γA γd γf γB i D ⊢ QdAt γA γd γf γB i D ∗
       ∃ γs : GName, ⌜γ.snapLoc id = some γs⌝ ∗
-        snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
+        snapDirInvL (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
 
 end hyps
 

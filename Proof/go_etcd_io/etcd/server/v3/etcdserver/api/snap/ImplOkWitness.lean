@@ -117,10 +117,10 @@ variable [sem : go.Semantics]
 theorem snap.Snapshotter.ReleaseSnapDBs.implOk_witness :
     snap.Snapshotter.ReleaseSnapDBs.implSpec (GF := GF) (hG := hG)
       (λ: "s", λ: "sn", #GoInterface.nil : val) := by
-  intro ss sn mp sd dq dq' md γd img Rm
-  wp_start as ⟨-, Hsn, Hsm, -, -⟩
+  intro ss sn mp sd dq dq' md γd γh q img Rm
+  wp_start as ⟨-, Hsn, Hsm, -, Hsh, -⟩
   iapply HΦ
-  iframe Hsn Hsm
+  iframe Hsn Hsm Hsh
   ipureintro
   left; rfl
 
@@ -134,13 +134,14 @@ def snap.Snapshotter.SaveDBFrom.implModel : val :=
 /-- `SaveDBFrom`'s model meets the axiom's statement. -/
 theorem snap.Snapshotter.SaveDBFrom.implOk_witness [_root_.Perennial.errors.Assumptions] :
     snap.Snapshotter.SaveDBFrom.implSpec (GF := GF) (hG := hG) snap.Snapshotter.SaveDBFrom.implModel := by
-  intro ss sd rd Src Pre Φ e r0 id D γd img Rm T _
-  wp_start as ⟨-, -, -, -, Hsrc, -, -, -⟩
+  intro ss sd rd Src Pre Φ e r0 id D γd γh q img Rm T _
+  wp_start as ⟨-, -, Hsh, -, -, Hsrc, -, -, -⟩
   wp_apply (_root_.Perennial.errors.wp_New_errorString go!"snap: model") as %x ⟨_, #HM⟩
   try wp_auto
   iapply HΦ
   isplitr
   · iapply http.errorString_errStrOk x go!"snap: model" $$ HM
+  iframe Hsh
   iexists []
   rw [List.append_nil]
   iframe Hsrc

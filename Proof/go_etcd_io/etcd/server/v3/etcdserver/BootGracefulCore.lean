@@ -65,7 +65,7 @@ theorem bootstrapGracefulContract_of_core [ReceiptBoundLe GF (2 ^ 60)]
     iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, HMc, Hfiles, Harea, Htp, Hdirs, ⟨%hsd, Hpre, Hγm⟩, Htok, HLB, HIr⟩ HΦ
     -- (F1 option 2, 2026-12-04) the handle (the prefix's or the open one) for `bootstrapSnapshot`, its bare one for the
     -- torn law and the take
-    icases snapDirArm_split _ _ _ _ g C _ $$ Hpre with ⟨#Hh, Hpre⟩
+    icases snapDirArm_split _ _ _ _ g C $$ Hpre with ⟨#Hh, Hpre⟩
     iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok Hγm Hpre HLB HIr]
     · iframe Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok HLB HIr
       isplitl [Hpre]
@@ -81,10 +81,10 @@ theorem bootstrapGracefulContract_of_core [ReceiptBoundLe GF (2 ^ 60)]
     iintro %b %err ⟨Htt, Hb⟩
     iapply HΦ
     iframe Htt
-    icases Hb with (%Herr | ⟨%Herr, Hok, HMc, Hγm, #Hsdo, HC⟩)
+    icases Hb with (%Herr | ⟨%Herr, Hok, HMc, Hγm, #Hsdo, HAll, HC⟩)
     · ileft; ipureintro; exact Herr
     iright
-    iframe Hok HMc Hγm Hsdo
+    iframe Hok HMc Hγm Hsdo HAll
     isplitr
     · ipureintro; exact Herr
     iapply snapDirArm_join; iexact HC
@@ -104,7 +104,7 @@ theorem bootstrapGracefulContract_of_core [ReceiptBoundLe GF (2 ^ 60)]
     iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, HMc, Hfiles, Harea, Htp, Hsh, Hdirs, ⟨%hsd, Hpre, Hγm⟩, Htok, HLB, HIr⟩ HΦ
     -- (F1 option 2, 2026-12-04) the handle (the prefix's or the open one) for `bootstrapSnapshot`, its bare one for the
     -- torn law and the take
-    icases snapDirArm_split _ _ _ _ g C _ $$ Hpre with ⟨#Hh, Hpre⟩
+    icases snapDirArm_split _ _ _ _ g C $$ Hpre with ⟨#Hh, Hpre⟩
     iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok Hγm Hpre HLB HIr]
     · iframe Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok HLB HIr
       isplitl [Hpre]
@@ -120,10 +120,10 @@ theorem bootstrapGracefulContract_of_core [ReceiptBoundLe GF (2 ^ 60)]
     iintro %b %err ⟨Htt, Hb⟩
     iapply HΦ
     iframe Htt
-    icases Hb with (%Herr | ⟨%Herr, Hok, HR', HMc, Hγm, #Hsdo, HC⟩)
+    icases Hb with (%Herr | ⟨%Herr, Hok, HR', HMc, Hγm, #Hsdo, HAll, HC⟩)
     · ileft; ipureintro; exact Herr
     iright
-    iframe Hok HR' HMc Hγm Hsdo
+    iframe Hok HR' HMc Hγm Hsdo HAll
     isplitr
     · ipureintro; exact Herr
     iapply snapDirArm_join; iexact HC

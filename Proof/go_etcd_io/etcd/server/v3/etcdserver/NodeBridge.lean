@@ -586,7 +586,7 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
   · iPkgInit
   ihave #Henv' := Henv
   iunfold rnEnvOk at Henv'
-  icases Henv' with ⟨%HT, %Hn, -, #Hinv, -, -, -, %HRQ⟩
+  icases Henv' with ⟨⟨%HT, -⟩, %Hn, -, #Hinv, -, -, -, %HRQ⟩
   obtain ⟨Hraft, Hpre, Hai0⟩ := Hn
   ihave #Hcl : srvClusterOk γ.srv $$ []
   · iunfold srvRaftLogInv at Hinv

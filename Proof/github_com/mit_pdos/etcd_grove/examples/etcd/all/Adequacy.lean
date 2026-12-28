@@ -35,7 +35,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.all.TopLevelDef
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NetExts
 public import Proof.runtime.Start
 public import Proof.runtime.Threads
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootstrapLitLinked
 
 @[expose] public section
 
@@ -183,17 +182,17 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     haveI : ReceiptBoundLe etcdGF (n + 1) := ⟨by rw [HN]; omega⟩
     iintro #Hinit Htok - ⟨Hms, -⟩
     -- (premises to axioms, 2026-11-27) restartN's and restart1's contracts: the first starts' from the proved
-    -- `wp_bootstrap` (2026-12-28), the restarts' from the interim axiom `bootstrap.wp_proofRestart`
+    -- `wp_bootstrap` (2026-12-28), the restarts' from `wp_bootstrapRestartGraceful`
     ihave #Hsrvpkg : isPkgInit (PROP := IProp etcdGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
     · iPkgInit
     haveI : backend.FsNoErrAll := etcdFsNoErr
     ihave #Hp5 := etcd_restartN.premises_of_specs
       (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrap)
-      (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_restartLit)
+      (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrapRestartGraceful)
       (uint.nat k₅) n ids₅ ps₅ ctxs₅ boot₅ Hfips Hbf₅ Hbg₅
       (by rw [etcdstart.membersOf_length, Hlen₅]) $$ Hsrvpkg
     ihave #HpR := etcd_restart1.premises_of_specs (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrap)
-      (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_restartLit) n rId ctxsR bootR Hfips HbgR $$ Hsrvpkg
+      (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrapRestartGraceful) n rId ctxsR bootR Hfips HbgR $$ Hsrvpkg
     unfold etcd_all.etcdStarts
     icases Hms with ⟨Hms5, HmsR⟩
     icases BigSepL.bigSepL_cons.1 $$ HmsR with ⟨HresR, -⟩
@@ -234,17 +233,17 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     haveI : ReceiptBoundLe etcdGF (n + 1) := ⟨by rw [HN]; omega⟩
     iintro #Hinit Htok - -
     -- (premises to axioms, 2026-11-27) restartN's and restart1's contracts: the first starts' from the proved
-    -- `wp_bootstrap` (2026-12-28), the restarts' from the interim axiom `bootstrap.wp_proofRestart`
+    -- `wp_bootstrap` (2026-12-28), the restarts' from `wp_bootstrapRestartGraceful`
     ihave #Hsrvpkg : isPkgInit (PROP := IProp etcdGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
     · iPkgInit
     haveI : backend.FsNoErrAll := etcdFsNoErr
     ihave #Hp5 := etcd_restartN.premises_of_specs
       (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrap)
-      (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_restartLit)
+      (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrapRestartGraceful)
       (uint.nat k₅) n ids₅ ps₅ ctxs₅ boot₅ Hfips Hbf₅ Hbg₅
       (by rw [etcdstart.membersOf_length, Hlen₅]) $$ Hsrvpkg
     ihave #HpR := etcd_restart1.premises_of_specs (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrap)
-      (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_restartLit) n rId ctxsR bootR Hfips HbgR $$ Hsrvpkg
+      (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrapRestartGraceful) n rId ctxsR bootR Hfips HbgR $$ Hsrvpkg
     have hM := hMain hG n k₅ ids₅ ps₅ ctxs₅ boot₅ rId ctxsR bootR (srvLevels_of_max HT)
       Hlen₅ Hbf₅ HbfR (by unfold bootWB backend.wbInit; omega) Hdbo Hmux
     wp_apply hM $$ [Htok]

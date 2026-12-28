@@ -68515,6 +68515,18 @@ The two production deployment statements are unchanged.
   and `specGAtA`/`specG_dist` take the contract at `true`.
 - **Trust base**: `bootstrap.wp_proof_dist` is deleted; `bootPremiseDist` follows from `bootstrap.spec` (`bootPremiseDist_of_spec`).
 - **Decision**: ours. No axiom is added and no top-level statement changes.
+### 2026-12-28: the snapshot directory's open marker is given back (`zp3-snapmarker/2026-12-28`)
+
+- **Specs**: `snap.Snapshotter.SaveDBFrom.spec` and `ReleaseSnapDBs.spec` (with their axioms' `implSpec`), `snapDirInvK`, `snapDirInvH`, `snapDirPre`, `snapDirOwn`, `bootstrapSnapDirCleanOpen.spec`,
+  `Transport.Start`/`Stop`, `raftNode.stop`, `NewServer`'s and `bootstrap`'s restart posts.
+- **Defect**: the entry below's open item. `snapDirInvH` is persistent, so a stopped server's handler kept its right to the directory, and `SaveDBFrom.implOk` was false of Go across a graceful restart in one process.
+- **Change**: the pin `γh` is `none` while the directory is open and `some (J, h)` while a start cleans it. A call takes `snapDirShare γh q` and gives it back. The stop collects the apply thread's share and the
+  transport's (whose `Stop` waits for the receives, etcd fix `3794a1f`), and the next start pins the directory with all of them. After a crash restart the outside half is put away for good (`snapDirKept`): persistent
+  shares, and no later restart in the same process.
+- **Trust base**: the two axioms' texts change (coordinator-E, #102 8138960612 and 8139301460: approved in direction, the final texts to be reviewed). `bootstrap.wp_proofRestart` is deleted, and with it `BootstrapLitLinked.lean`,
+  `BootHttpQ.lean` and `bootstrap.specRestartQ`. The torn-files contract `bootstrap.specRestartContract` keeps its pending laws; no closed theorem takes it.
+- **Limit**: a member restarted after a crash cannot be stopped and started again in the same process with this handle; no proved program does (`examples/etcd/crashreconf` does, and has no proof). `snapDirTrk` is there for one.
+
 ### 2026-12-28: `bootstrap`'s graceful restart contract, and the snapshot directory's clean (`zp3-bootrestart/2026-12-28`)
 
 - **Spec**: `NewServer.specR` took `bootstrapRestartContract` (the statement of the axiom `bootstrap.wp_proofRestart`).

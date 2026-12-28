@@ -14,7 +14,7 @@ Defs tier (imports no proof/linking modules):
 * `bornRun_tkSaved`: at `BornPh.run u r` with `u < uint.nat j`, resolves `SDK srvSnapSd ∨ snapSaved`
   to `snapSaved` (contradicting the floor lower bound against `floorCeilB γf γc u` with 0 credits).
 * `bornRestartTake`: on the recovery arm (`uint.nat (metaIdx D0) < uint.nat p.1`), runs
-  `bornROpen_runName_closed` + `bornRun_tkSaved` + `bornTakeAtCeiling` to take `p.1` from `snapDirInvH`
+  `bornROpen_runName_closed` + `bornRun_tkSaved` + `bornTakeAtCeiling` to take `p.1` from `snapDirInvL`
   and obtain `Dj`, `snapHeldQ`, `imgPinB`, `□ img L p.1 Dj`, and `BornPh.running (some p.1) none u r`.
 * Named sub-premises for the remaining open tracks (clearly separated, never hidden):
   - `bornRestartBootOpenLaw`: `bootOpenLawR` at `Pr = True, Hk = True` for `openSeedMd` (same open track as W02's `hCert`).
@@ -471,7 +471,7 @@ theorem bornRestartTake (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
       |NC={⊤}=>
         onFs (nameAtFQJ (child sd go!"db") srvRowShare i0 js) ∗
         monoNatLbOwn γf (uint.nat (metaIdx D0)) ∗
-        snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+        snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
         Robust.dataPinK g.γK (runOpenKeyB (γo, i0, r, γc)) ∗
         ∃ (Dj : Data) (js' isrc : Ino),
           ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none (uint.nat (metaIdx D0)) (γo, i0, r, γc)) ∗
@@ -780,7 +780,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
     let Qc : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF := fun y =>
       iprop(ghostVar g.γv (1 : Qp).half (BornPh.run (uint.nat j) (γo', y.2, some (uint.nat j), γc')) ∗
         monoNatLbOwn γf (uint.nat j) ∗
-        snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+        snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
         □ WLb (uint.nat j) ∗
         (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J')));
     let Qr : Fs.Ino → IProp GF := fun _ =>
@@ -792,7 +792,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗
       imgPinB g j Dj -∗ ghostMapElem g.γT j DFrac.discard Dj -∗ □ img L j Dj -∗
       dbCertS c.γ (some (uint.nat j)) Dj -∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
       □ WLb (uint.nat j) -∗
       -- (I-S; WAL lead 90) the floor's witness at the restart (the member's `codeW`): the install raises the floor
       floorNz γf -∗
@@ -1098,7 +1098,7 @@ theorem bornRestartRec_bundle [HasExt idIssueExt]
     let Qc : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF := fun y =>
       iprop(ghostVar g.γv (1 : Qp).half (BornPh.run (uint.nat j) (γo', y.2, some (uint.nat j), γc')) ∗
         monoNatLbOwn γf (uint.nat j) ∗
-        snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+        snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
         □ WLb (uint.nat j) ∗
         (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J')));
     let Qr : Fs.Ino → IProp GF := fun _ =>
@@ -1113,7 +1113,7 @@ theorem bornRestartRec_bundle [HasExt idIssueExt]
       bPathQ γoB.db (config.backendPathOf cfg.DataDir') srvRowShare js -∗
       imgPinB g j Dj -∗ ghostMapElem g.γT j DFrac.discard Dj -∗ □ img L j Dj -∗
       snapSaved c.γsd j -∗ dbCertS c.γ (some (uint.nat j)) Dj -∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
       □ WLb (uint.nat j) -∗
       -- (I-S; WAL lead 90) the floor's witness, for the open's install (`bornRestartRec_open`)
       floorNz γf -∗

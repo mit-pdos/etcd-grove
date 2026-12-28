@@ -521,7 +521,7 @@ theorem seam_receive_store (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd �
     let C := memberDataNU c d bl i;
     ⊢ memberReceipt (member c d bl i a) L γw γd -∗
       dataStoreB C (image c d bl) sameImage L g γd γf (seamLbStar c d i L γf) -∗
-      snapDirInvH (config.snapDirOf C.dd) C.γsd (image c d bl L) (rmTB γf (seamLbStar c d i L γf)) -∗
+      snapDirInvL (config.snapDirOf C.dd) C.γsd (image c d bl L) (rmTB γf (seamLbStar c d i L γf)) -∗
       seamRecv c d bl i L γf := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   haveI : ∀ j, Timeless (seamLbStar c d i L γf j) :=
@@ -536,7 +536,7 @@ theorem seam_receive_store (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd �
     obtain ⟨γs, hs⟩ := hloc
     change c.γ.snapLoc (memberIdD d i) = some ((c.γ.snapLoc (memberIdD d i)).getD 0)
     rw [hs]; rfl
-  ihave #Hdir := snapDirInvH_bare _ _ _ _ $$ Hd
+  ihave #Hdir := snapDirInvL_bare _ _ _ _ $$ Hd
   let R := member c d bl i a
   ihave Hrecv := recv_store (memberDataNU c d bl i) (image c d bl) sameImage L g γd γf
     (seamLbStar c d i L γf) c.γ (R.RH L γw γr) (R.WH L γw) iprop(emp) iprop(emp)

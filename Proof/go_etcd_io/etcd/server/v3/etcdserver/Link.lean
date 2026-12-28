@@ -406,6 +406,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapCluster
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapClusterWithWAL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapNewClusterNoWAL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapDirClean
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapDirCleanOpen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWALFromSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWALFromSnapshotTorn
@@ -748,6 +749,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.pipeline__
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.pipeline__post
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.pipeline__start
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.pipeline__stop
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.receiveBody__Read
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.remote__Pause
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.remote__Resume
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.remote__send
@@ -756,6 +758,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.reportCrit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.serverVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.setPeerURLsHeader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotHandler__ServeHTTP
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives__begin
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotReceives__stop
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotSender__post
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotSender__send
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotSender__stop
@@ -1130,7 +1134,6 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Proof.os.File__SyncS
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendMetaSnap
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapDirCleanOpen
 public import Proof.context.Link
 public import Proof.fmt.Link
 public import Proof.go_etcd_io.etcd.pkg.v3.adt.Link
@@ -3473,6 +3476,14 @@ theorem rafthttp.streamHandler.wp_ServeHTTP [ExtSemantics clockExt] [ClockSemOk]
     rafthttp.streamHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
   rafthttp.streamHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Header.Get.wp_proof http.Error_ok http.respWriteHeader_ok http.Flush_ok rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.streamType.wp_endpoint path.wp_Dir path.wp_Base types.wp_IDFromString types.ID.wp_String types.ID.wp_String _root_.Perennial.strings.wp_Split rafthttp.wp_newCloseNotifier rafthttp.closeNotifier.wp_Close rafthttp.closeNotifier.wp_closeNotify rafthttp.peer.wp_attachOutgoingConn zap.Logger.wp_Warn zap.Logger.wp_Debug zap.wp_String zap.wp_Error
 
+theorem rafthttp.snapshotReceives.wp_begin :
+    rafthttp.snapshotReceives.begin.spec (GF := GF) (hG := hG) :=
+  rafthttp.snapshotReceives.begin.wp_proof
+
+theorem rafthttp.receiveBody.wp_Read :
+    rafthttp.receiveBody.Read.spec (GF := GF) (hG := hG) :=
+  rafthttp.receiveBody.Read.wp_proof http.bodyStreamRead_ok
+
 theorem rafthttp.messageDecoder.wp_decodeLimit :
     rafthttp.messageDecoder.decodeLimit.spec (GF := GF) (hG := hG) :=
   rafthttp.messageDecoder.decodeLimit.wp_proof binary.wp_ReadUint64 proto.wp_UnmarshalPb pbMessageC_codecOk_linked
@@ -3483,7 +3494,7 @@ theorem snap.Snapshotter.wp_SaveDBFrom :
 
 theorem rafthttp.snapshotHandler.wp_ServeHTTP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
-  rafthttp.snapshotHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Error_ok http.respWriteHeader_ok http.bodyStreamRead_ok http.ReadFull_stream_ok rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.messageDecoder.wp_decodeLimit snap.Snapshotter.wp_SaveDBFrom proto.wp_SizeMessage fmt.wp_SprintfArgs errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_String zap.wp_Error zap.wp_Uint64 zap.wp_Int' zap.wp_Int64 types.ID.wp_String types.ID.wp_String prometheus.CounterVec.wp_WithLabelValues prometheus.GaugeVec.wp_WithLabelValues prometheus.HistogramVec.wp_WithLabelValues go_humanize.wp_Bytes raftpb.Message.wp_GetFrom raftpb.Message.wp_GetType raftpb.SnapshotMetadata.wp_GetIndex _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since _root_.Perennial.time.Duration.wp_String _root_.Perennial.time.Duration.wp_Seconds rafthttp_writerToResponse_asTarget
+  rafthttp.snapshotHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Error_ok http.respWriteHeader_ok rafthttp.snapshotReceives.wp_begin rafthttp.receiveBody.wp_Read rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.messageDecoder.wp_decodeLimit snap.Snapshotter.wp_SaveDBFrom proto.wp_SizeMessage fmt.wp_SprintfArgs errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_String zap.wp_Error zap.wp_Uint64 zap.wp_Int' zap.wp_Int64 types.ID.wp_String types.ID.wp_String prometheus.CounterVec.wp_WithLabelValues prometheus.GaugeVec.wp_WithLabelValues prometheus.HistogramVec.wp_WithLabelValues go_humanize.wp_Bytes raftpb.Message.wp_GetFrom raftpb.Message.wp_GetType raftpb.SnapshotMetadata.wp_GetIndex _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since _root_.Perennial.time.Duration.wp_String _root_.Perennial.time.Duration.wp_Seconds rafthttp_writerToResponse_asTarget
 
 theorem rafthttp.wp_addRemoteFromRequest :
     rafthttp.addRemoteFromRequest.spec (GF := GF) (hG := hG) :=
@@ -5029,6 +5040,14 @@ theorem wp_bootstrap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     bootstrap.spec (GF := GF) (hG := hG) :=
   bootstrap.wp_proof wp_bootstrapSnapshotPre wp_bootstrapBackendFresh wp_bootstrapCluster wp_bootstrapStorage bootstrappedCluster.wp_Finalize wp_bootstrapRaft bootstrappedBackend.wp_Close wp_bootFsTouchData wp_bootFsTouchMember wp_bootFsWalExist config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_String zap.wp_Int' fmt.wp_ErrorfWrap
 
+theorem wp_bootstrapSnapDirCleanOpen [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    bootstrapSnapDirCleanOpen.spec (GF := GF) (hG := hG) :=
+  bootstrapSnapDirCleanOpen.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist _root_.Perennial.EtcdGrove.walfs.filepath.wp_Clean _root_.Perennial.EtcdGrove.walfs.filepath.wp_Dir _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_CheckDirPermission zap.wp_Error zap.Logger.wp_Warn (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirErr errReadable) (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirAboveRootErr errReadable) _root_.Perennial.EtcdGrove.walfs.os.wp_StatAboveRoot _root_.Perennial.EtcdGrove.walfs.filepath.wp_Join _root_.Perennial.EtcdGrove.walfs.filepath.wp_Abs (_root_.Perennial.EtcdGrove.walfs.os.File.wp_CloseErr errReadable) _root_.Perennial.sort.wp_Strings _root_.Perennial.EtcdGrove.walfs.filepath.wp_Ext _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfStrs zap.wp_String zap.Logger.wp_Error
+
+theorem wp_bootstrapSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    bootstrapSnapshot.spec (GF := GF) (hG := hG) :=
+  bootstrapSnapshot.wp_proof config.ServerConfig.wp_SnapDir (_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllErr errReadable) _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_RemoveMatchFile snap.wp_New zap.Logger.wp_Fatal zap.Logger.wp_Error zap.Logger.wp_Info zap.wp_String zap.wp_Error wp_bootstrapSnapDirClean wp_bootstrapSnapDirCleanOpen strings.wp_ToLower _root_.Perennial.strings.wp_HasPrefix _root_.Perennial.strings.wp_HasSuffix
+
 theorem wp_bootstrapBackendMetaRT0 :
     bootstrapBackendMetaRT0.spec (GF := GF) (hG := hG) :=
   bootstrapBackendMetaRT0.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
@@ -5076,6 +5095,18 @@ theorem wp_recoverSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
 theorem wp_bootstrapBackendRestartR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     bootstrapBackend.specRestartR (GF := GF) (hG := hG) :=
   bootstrapBackend.wp_proofRestartR config.ServerConfig.wp_BackendPath wp_bootstrapBackendExistFree wp_NewConsistentIndex storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds wp_bootstrapBackendMetaSnapRdTrue wp_bootstrapBackendMetaRT0 wp_bootstrapBackendExistHolds wp_recoverSnapshot backend.backend.wp_Size backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close wp_syncBackendDir
+
+theorem wp_bootstrapRestartBranch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
+    bootstrap.specRestartBranch (GF := GF) (hG := hG) :=
+  bootstrap.wp_proofRestartBranch _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll wp_bootstrapSnapshot (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) wp_bootstrapBackendRestartR wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot wp_bootstrapCluster wp_bootstrapStorage bootstrappedCluster.wp_Finalize wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC raftpb.ConfState.wp_String wp_bootstrapRaft wal.Reopen.specSrv.law_holds wp_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
+
+theorem wp_bootstrapRestartRecover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
+    bootstrap.specRestartRecover (GF := GF) (hG := hG) :=
+  bootstrap.wp_proofRestartRecover _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll wp_bootstrapSnapshot (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) wp_bootstrapBackendRestartR wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot wp_bootstrapCluster wp_bootstrapStorage bootstrappedCluster.wp_Finalize wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC raftpb.ConfState.wp_String wp_bootstrapRaft wal.Reopen.specSrv.law_holds wp_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
+
+theorem wp_bootstrapRestartGraceful [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
+    bootstrap.specRestartGraceful (GF := GF) (hG := hG) :=
+  bootstrap.wp_proofRestartGraceful wp_bootstrapRestartBranch wp_bootstrapRestartRecover
 
 theorem wp_bootstrapBackendExistHalf [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapBackendExistHalf.spec (GF := GF) (hG := hG) :=
@@ -5305,13 +5336,17 @@ theorem rate.wp_Every :
     rate.Every.spec (GF := GF) (hG := hG) :=
   rate.Every.wp_proof _root_.Perennial.time.Duration.wp_Seconds
 
+theorem rafthttp.snapshotReceives.wp_stop :
+    rafthttp.snapshotReceives.stop.spec (GF := GF) (hG := hG) :=
+  rafthttp.snapshotReceives.stop.wp_proof
+
 theorem rafthttp.remote.wp_stop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.remote.stop.spec (GF := GF) (hG := hG) :=
   rafthttp.remote.stop.wp_proof rafthttp.pipeline.wp_stop
 
 theorem rafthttp.Transport.wp_Start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.Transport.Start.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.Start.wp_proof rafthttp.wp_newStreamRoundTripper rafthttp.wp_NewRoundTripper probing.wp_NewProber rate.wp_Every rafthttp.Transport.wp_Send rafthttp.peer.wp_stop rafthttp.remote.wp_stop rafthttp.Transport.wp_SendSnapshot rafthttp.Transport.wp_ActiveSince rafthttp.Transport.wp_ActivePeers
+  rafthttp.Transport.Start.wp_proof rafthttp.wp_newStreamRoundTripper rafthttp.wp_NewRoundTripper probing.wp_NewProber rate.wp_Every rafthttp.snapshotReceives.wp_stop rafthttp.Transport.wp_Send rafthttp.peer.wp_stop rafthttp.remote.wp_stop rafthttp.Transport.wp_SendSnapshot rafthttp.Transport.wp_ActiveSince rafthttp.Transport.wp_ActivePeers
 
 theorem rafthttp.wp_reportCriticalError :
     rafthttp.reportCriticalError.spec (GF := GF) (hG := hG) :=
@@ -5496,14 +5531,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable (h_etcdserver_bootstrapBackendMetaSnap : bootstrapBackendMetaSnap.spec (GF := GF) (hG := hG))
-variable (h_etcdserver_bootstrapSnapDirCleanOpen : bootstrapSnapDirCleanOpen.spec (GF := GF) (hG := hG))
 variable (h_tornLaw : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
 
-
-include h_etcdserver_bootstrapSnapDirCleanOpen in
-theorem wp_bootstrapSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    bootstrapSnapshot.spec (GF := GF) (hG := hG) :=
-  bootstrapSnapshot.wp_proof config.ServerConfig.wp_SnapDir (_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllErr errReadable) _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_RemoveMatchFile snap.wp_New zap.Logger.wp_Fatal zap.Logger.wp_Error zap.Logger.wp_Info zap.wp_String zap.wp_Error wp_bootstrapSnapDirClean h_etcdserver_bootstrapSnapDirCleanOpen strings.wp_ToLower _root_.Perennial.strings.wp_HasPrefix _root_.Perennial.strings.wp_HasSuffix
 
 include h_tornLaw in
 theorem wp_recoverSnapshotT [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
@@ -5515,40 +5544,25 @@ theorem wp_bootstrapBackendRestartT [ExtSemantics clockExt] [ClockSemOk] [HasExt
     bootstrapBackend.specRestartT (GF := GF) (hG := hG) :=
   bootstrapBackend.wp_proofRestartT config.ServerConfig.wp_BackendPath wp_bootstrapBackendExistFree wp_NewConsistentIndex storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds h_etcdserver_bootstrapBackendMetaSnap wp_bootstrapBackendMetaRT0 wp_bootstrapBackendExistHolds (wp_recoverSnapshotT h_tornLaw) backend.backend.wp_Size backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close wp_syncBackendDir
 
-include h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapDirCleanOpen h_tornLaw in
+include h_etcdserver_bootstrapBackendMetaSnap h_tornLaw in
 theorem wp_bootstrapRestartBranchT [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
     bootstrap.specRestartBranchT (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofRestartBranchT _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll (wp_bootstrapSnapshot h_etcdserver_bootstrapSnapDirCleanOpen) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) (wp_bootstrapBackendRestartT h_etcdserver_bootstrapBackendMetaSnap h_tornLaw) wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot wp_bootstrapWALFromSnapshotTorn wp_bootstrapCluster wp_bootstrapStorage bootstrappedCluster.wp_Finalize wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC raftpb.ConfState.wp_String wp_bootstrapRaft wal.Reopen.specSrv.law_holds wp_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
+  bootstrap.wp_proofRestartBranchT _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll wp_bootstrapSnapshot (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) (wp_bootstrapBackendRestartT h_etcdserver_bootstrapBackendMetaSnap h_tornLaw) wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot wp_bootstrapWALFromSnapshotTorn wp_bootstrapCluster wp_bootstrapStorage bootstrappedCluster.wp_Finalize wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC raftpb.ConfState.wp_String wp_bootstrapRaft wal.Reopen.specSrv.law_holds wp_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
 
-include h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapDirCleanOpen h_tornLaw in
+include h_etcdserver_bootstrapBackendMetaSnap h_tornLaw in
 theorem wp_bootstrapRestartRecoverT [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
     bootstrap.specRestartRecoverT (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofRestartRecoverT _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll (wp_bootstrapSnapshot h_etcdserver_bootstrapSnapDirCleanOpen) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) (wp_bootstrapBackendRestartT h_etcdserver_bootstrapBackendMetaSnap h_tornLaw) wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot wp_bootstrapWALFromSnapshotTorn wp_bootstrapCluster wp_bootstrapStorage bootstrappedCluster.wp_Finalize wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC raftpb.ConfState.wp_String wp_bootstrapRaft wal.Reopen.specSrv.law_holds wp_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
+  bootstrap.wp_proofRestartRecoverT _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll wp_bootstrapSnapshot (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) (wp_bootstrapBackendRestartT h_etcdserver_bootstrapBackendMetaSnap h_tornLaw) wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot wp_bootstrapWALFromSnapshotTorn wp_bootstrapCluster wp_bootstrapStorage bootstrappedCluster.wp_Finalize wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC raftpb.ConfState.wp_String wp_bootstrapRaft wal.Reopen.specSrv.law_holds wp_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
 
-include h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapDirCleanOpen h_tornLaw in
+include h_etcdserver_bootstrapBackendMetaSnap h_tornLaw in
 theorem wp_bootstrapCrashContract [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
     bootstrap.specCrashContract (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofCrashContract (wp_bootstrapRestartBranchT h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapDirCleanOpen h_tornLaw) (wp_bootstrapRestartRecoverT h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapDirCleanOpen h_tornLaw)
+  bootstrap.wp_proofCrashContract (wp_bootstrapRestartBranchT h_etcdserver_bootstrapBackendMetaSnap h_tornLaw) (wp_bootstrapRestartRecoverT h_etcdserver_bootstrapBackendMetaSnap h_tornLaw)
 
-include h_etcdserver_bootstrapSnapDirCleanOpen in
-theorem wp_bootstrapRestartBranch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
-    bootstrap.specRestartBranch (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofRestartBranch _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll (wp_bootstrapSnapshot h_etcdserver_bootstrapSnapDirCleanOpen) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) wp_bootstrapBackendRestartR wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot wp_bootstrapCluster wp_bootstrapStorage bootstrappedCluster.wp_Finalize wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC raftpb.ConfState.wp_String wp_bootstrapRaft wal.Reopen.specSrv.law_holds wp_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
-
-include h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapDirCleanOpen h_tornLaw in
+include h_etcdserver_bootstrapBackendMetaSnap h_tornLaw in
 theorem wp_bootstrapRestartContract [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
     bootstrap.specRestartContract (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofRestartContract (wp_bootstrapRestartBranchT h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapDirCleanOpen h_tornLaw) (wp_bootstrapRestartRecoverT h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapDirCleanOpen h_tornLaw)
-
-include h_etcdserver_bootstrapSnapDirCleanOpen in
-theorem wp_bootstrapRestartRecover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
-    bootstrap.specRestartRecover (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofRestartRecover _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll (wp_bootstrapSnapshot h_etcdserver_bootstrapSnapDirCleanOpen) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) wp_bootstrapBackendRestartR wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot wp_bootstrapCluster wp_bootstrapStorage bootstrappedCluster.wp_Finalize wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC raftpb.ConfState.wp_String wp_bootstrapRaft wal.Reopen.specSrv.law_holds wp_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
-
-include h_etcdserver_bootstrapSnapDirCleanOpen in
-theorem wp_bootstrapRestartGraceful [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
-    bootstrap.specRestartGraceful (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofRestartGraceful (wp_bootstrapRestartBranch h_etcdserver_bootstrapSnapDirCleanOpen) (wp_bootstrapRestartRecover h_etcdserver_bootstrapSnapDirCleanOpen)
+  bootstrap.wp_proofRestartContract (wp_bootstrapRestartBranchT h_etcdserver_bootstrapBackendMetaSnap h_tornLaw) (wp_bootstrapRestartRecoverT h_etcdserver_bootstrapBackendMetaSnap h_tornLaw)
 
 include h_etcdserver_bootstrapBackendMetaSnap in
 theorem wp_bootstrapBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :

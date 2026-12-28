@@ -450,7 +450,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
          go_etcd_io.etcd.server.v3.storage.storage.ty) #stp : GoInterface) ∗
        (∃ h : WalH GF, isWalStorage (interface.mkOk (go.GoType.PointerType
          go_etcd_io.etcd.server.v3.storage.storage.ty) #stp) h ss) ∗
-       snapDirInvH (config.snapDirOf cfg.DataDir') γd img (snapRmM γt) ∗
+       rnSnapInv γw.node γw.id (config.snapDirOf cfg.DataDir') γd img (snapRmM γt) ∗
        srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al CorruptionCheck.noSpaceOnly ∗
        srvAuthStoreAddr s ↦□ auth.authIface ast ∗ srvClusterAddr s ↦□ cl ∗
        membership.isRaftCluster cl ∗
@@ -1334,8 +1334,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave %Hsok := isWalStorage_ok _ _ _ $$ Hsave
   obtain ⟨si, Hsieq⟩ := Hsok
   ihave HRAU := rnDurK_read_au γw.node γw.id γw.walK γw.wal.h $$ Hdur Hwap
-  ihave #HRel := walRelease_spec _ γw.wal.h γw.ss _ Hsieq q sn smp DFrac.discard DFrac.discard
-      sv.Metadata' (config.snapDirOf cfg.DataDir') γd img (snapRmM γt) iw mw (token γw.wal.app) Hmw $$ Hsave
+  ihave #HRel := rnRelease_spec _ γw.wal.h γw.ss _ Hsieq q sn smp DFrac.discard DFrac.discard
+      sv.Metadata' γw.node γw.id (config.snapDirOf cfg.DataDir') γd img (snapRmM γt) iw mw (token γw.wal.app) Hmw $$ Hsave
   have Hsieq0 := Hsieq
   simp only [interface.mkOk, GoInterface.ok.injEq] at Hsieq
   subst Hsieq

@@ -753,7 +753,11 @@ PROJECTS = [
         # `goose-lean-timeoutconn-on-d927d559/2026-12-27` (one commit on d927d559c, the same patch as the approved
         # 886590a69 of `goose-lean-timeoutconn/2026-12-25`): `transport.timeoutConn` keeps a read's error
         # until the read deadline is set again (issues/etcd-peer-read-timeout-truncated-header.md).
-        rev="49160b19be84ffaccfd2ffb51c299a8c6cbc0a35",
+        # Then (2026-12-28, #102, https://github.com/upamanyus/etcd/pull/2) 3794a1f1f, branch
+        # `goose-lean-snapshot-receive-stop/2026-12-28` (on 49160b19b): `rafthttp.Transport.Stop` ends the running
+        # snapshot receives and waits for them, and `transport.newListener` applies `WithTimeout` to unix sockets
+        # (nonissues/etcd-snapdb-tmp-name-reuse-after-restart.md).
+        rev="3794a1f1f2c6949dcd5af34fbeb3a4a67bc99107",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

@@ -7,7 +7,7 @@ I-B, I-F, I-L, I-S. **Selected-owner fresh `Finalize`, `Close`, and `serverRows`
   preserving the exact same `selectedRunCode` (`γA`, `ρ`, `x`, `selectedWriterB`, `bootBackendRowsQ ... (1/4)`)
   through `Finalize`.
 * `dataBorn.serverRows_sel`: splits `isDataStoreOB ∗ backendBSel ... true ∗ finB` into `bootBackendRowsQ ... (1/4)`,
-  `newPostKM`, `cmtInvKc` at `pendingKB ... (1/4)`, `dghostVar γA.ph.ck (1/2) 0`, `dataHalfKA`, `□ snapDirInvH`,
+  `newPostKM`, `cmtInvKc` at `pendingKB ... (1/4)`, `dghostVar γA.ph.ck (1/2) 0`, `dataHalfKA`, `□ snapDirInvL`,
   `isDataStoreOB`, and the stage-2 pre-narrow handover bundle carrying `selectedWriterB` + `BornPh.running ... (some ρ)`.
 * `dataBorn.serverRows_alarm_sel`: bundles `dataBorn.serverRows_sel` with `dataBorn_alarm_obs_sel` into a single
   `srvAlarmK`-shaped observation callback producing `backendHoBSel ... γA d.γB x.2.1` (which feeds directly into
@@ -237,7 +237,7 @@ theorem dataBorn.finalize_wp_sel (c : DataNU) (img : GooseLocalGS GF → w64 →
 
 /-- I-B, I-F, I-L, I-S. **Split the post-`Finalize` selected backend before the server's boot commits**
 (selected-owner twin of `DataBornFinalize.dataBorn.serverRows`): yields `bootBackendRowsQ ... (1/4)`,
-`newPostKM`, `cmtInvKc` at `pendingKB ... (1/4)`, `dghostVar γA.ph.ck (1/2) 0`, `dataHalfKA`, `□ snapDirInvH`,
+`newPostKM`, `cmtInvKc` at `pendingKB ... (1/4)`, `dghostVar γA.ph.ck (1/2) 0`, `dataHalfKA`, `□ snapDirInvL`,
 `isDataStoreOB`, and the stage-2 pre-narrow handover bundle carrying `BornPh.running none none 0 x false (some ρ)`,
 `bkHandleHoU`, `monoNatLbOwn g.γb 2`, and `selectedWriterB c g.γb x d.γB ρ γA`. -/
 theorem dataBorn.serverRows_sel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
@@ -265,7 +265,7 @@ theorem dataBorn.serverRows_sel (c : DataNU) (img : GooseLocalGS GF → w64 → 
           (pendingKB c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
           (pendingOut ρ x.2.2.2) gic gout γt Hk (srvPr γr k0 γA.ph.ls) ∗
         dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗ dataHalfKA cfg.DataDir' ∗
-        □ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)) ∗
+        □ snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)) ∗
         isDataStoreOB c img eqD L γd WLb ∗ bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
         dataStoreB c img eqD L g γd γf (WLb γf) ∗
         ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 x false (some ρ)) ∗
@@ -360,7 +360,7 @@ theorem dataBorn.serverRows_alarm_sel (c : DataNU) (img : GooseLocalGS GF → w6
           (backendHoBSel c img eqD L γd bkl Lk Ir cfg γA d.γB i0 WLb) ∗
         dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗ dataHalfKA cfg.DataDir' ∗
         bornPinD γd γf ∗
-        □ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)) ∗
+        □ snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)) ∗
         isDataStoreOB c img eqD L γd WLb := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -1022,7 +1022,7 @@ theorem dataBorn.serverRows_selFreshRt (c : DataNU) (img : GooseLocalGS GF → w
           (pendingKB c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
           (pendingOut ρ x.2.2.2) gic gout γt Hk (srvPr γr k0 γA.ph.ls) ∗
         dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗ dataHalfKA cfg.DataDir' ∗
-        □ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)) ∗
+        □ snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)) ∗
         isDataStoreOB c img eqD L γd WLb ∗ bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
         dataStoreB c img eqD L g γd γf (WLb γf) ∗
         ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 x false (some ρ)) ∗
@@ -1119,7 +1119,7 @@ theorem dataBorn.serverRows_alarm_selFreshRt (c : DataNU) (img : GooseLocalGS GF
           (backendHoBSel c img eqD L γd bkl Lk Ir cfg γA d.γB i0 WLb) ∗
         dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗ dataHalfKA cfg.DataDir' ∗
         bornPinD γd γf ∗
-        □ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)) ∗
+        □ snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)) ∗
         isDataStoreOB c img eqD L γd WLb := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩

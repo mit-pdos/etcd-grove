@@ -2066,14 +2066,14 @@ theorem dataR.bootstrapBackend_holdsB_RtWiredErr (Er : GoInterface → IProp GF)
       ghostVar γA.cur (1 : Qp).half.half γA.ph ∗
       monoNatLbOwn γf (uint.nat j) ∗
       srvRetired ρ0 ∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
       □ WLb L γf (uint.nat j) ∗
       (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J')))
   let QcJOut : w64 → ApplyNames → ApplyPhys → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF := fun j _ _ y =>
     iprop(ghostVar g.γv (1 : Qp).half (BornPh.running none none (uint.nat j) (γo', y.2, some (uint.nat j), γc') false (some ρ1)) ∗
       monoNatLbOwn γf (uint.nat j) ∗
       srvRetired ρ0 ∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
       □ WLb L γf (uint.nat j) ∗
       (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J')))
   let QrJ : w64 → Data → Fs.Ino → IProp GF := fun j _ _ =>
@@ -2451,7 +2451,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWiredErr (Er : GoInterface → IProp GF)
           cfg.UnsafeNoFsync'
           (fun y => iprop(monoNatLbOwn γf (uint.nat p.1) ∗
             srvRetired ρ0 ∗
-            snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
+            snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
             □ WLb L γf (uint.nat p.1) ∗
             (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J'))))
           i1 (fun γB' => PrI (γA.withPh (futPhys πJ γB'))) HkJ $$ Hs HinvA Hout Hst8

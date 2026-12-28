@@ -1,7 +1,7 @@
 /-
 **`bootstrap`'s contract at a graceful restart** (2026-12-28): what `NewServer.specR` takes of `bootstrap`.
 
-`bootstrapRestartContract` (`InvRestart.lean`; the statement of the axiom `bootstrap.wp_proofRestart`) asks more of
+`bootstrapRestartContract` (`InvRestart.lean`; the statement of the axiom `bootstrap.wp_proofRestart`, retired 2026-12-28) asks more of
 `bootstrap` than a graceful restart needs, in two places where the more is not proved:
 
 * its files may be torn (`srvFilesRTA`), whose proof needs `wal.ValidSnapshotEntries.tornLaw`; a stop's are not
@@ -10,8 +10,7 @@
 * its meta-read mode `rd` is any, whose proof at `rd = false` needs `bootstrapBackendMetaSnap.spec`; a graceful
   restart's is `true`, where that law is proved (`metaSnap_rdTrue`).
 
-* `bootstrapAtR`: the contract at one image; `bootstrapGracefulContract`: at every image (`bootstrapAtR_of_graceful`);
-* `bootstrapGracefulContract_of_restart`: the axiom's contract gives it.
+* `bootstrapAtR`: the contract at one image; `bootstrapGracefulContract`: at every image (`bootstrapAtR_of_graceful`).
 
 Proved from the core's two cases at the files not torn: `bootstrapGracefulContract_of_core`
 (`Proof/.../BootGracefulCore.lean`), linked as `wp_bootstrapRestartGraceful`.
@@ -100,7 +99,7 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
           (⌜g = false⌝ ∗ snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
               (fun j => monoNatLbOwn γm (uint.nat j + 1)) C ∨
             ⌜g = true⌝ ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snapDirAll γd ∗
               snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) ∗
           monoNatAuthOwn γm 1 c) ∗
         -- (B2) the boot thread's token, lent and given back
@@ -112,7 +111,7 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (rd := rd) (Ir := Ir) ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snapDirAll γd ∗
           -- (row 6b-2) the crash image's: what the caller's publication gave at the prefix's end; the graceful
           -- stop's: the defragmentation names it lent
           (⌜g = false⌝ ∗ C ∨ ⌜g = true⌝ ∗ snap.defragTmpOwn (config.snapDirOf cfg.DataDir'))) }}) ∗
@@ -166,7 +165,7 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
           (⌜g = false⌝ ∗ snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
               (fun j => monoNatLbOwn γm (uint.nat j + 1)) C ∨
             ⌜g = true⌝ ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snapDirAll γd ∗
               snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) ∗
           monoNatAuthOwn γm 1 c) ∗
         threadTok ∗
@@ -176,7 +175,7 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Lk := Lk) (rd := rd) (Ir := Ir) ∗ R' ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snapDirAll γd ∗
           -- (row 6b-2) the crash image's: what the caller's publication gave at the prefix's end; the graceful
           -- stop's: the defragmentation names it lent
           (⌜g = false⌝ ∗ C ∨ ⌜g = true⌝ ∗ snap.defragTmpOwn (config.snapDirOf cfg.DataDir'))) }}))
@@ -206,53 +205,6 @@ theorem bootstrapAtR_of_graceful (cfg : go_etcd_io.etcd.server.v3.config.ServerC
   unfold bootstrapGracefulContract
   iintro H
   iapply H
-
-/-- **The axiom's contract gives the graceful one at an image** (the files maybe torn, any read mode). -/
-theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
-    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
-    (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) :
-    bootstrapRestartContract (GF := GF) cfg U γ id N dir ⊢ bootstrapAtR cfg U γ id N dir σ i L D M := by
-  unfold bootstrapRestartContract bootstrapAtR
-  iintro ⟨#H, #H2⟩
-  isplitl
-  · imodintro
-    iintro %Hs %a %γd %γm %c %Lk %Ir %rd %g %C %Hp - Hst Hpr
-    ihave Hc := H $$ %σ %Hs %i %L %D %M %a %γd %γm %c %Lk %Ir %rd %g %C [] [Hst]
-    · ipureintro; exact Hp
-    · iexact Hst
-    ihave Hc2 := Hc $$ Hpr
-    iintro %Φ
-    ihave Hc3 := Hc2 $$ %Φ
-    icases Hc3 with #Hc3
-    iintro !> Hpre HΦ
-    iapply Hc3 $$ [Hpre] HΦ
-    · icases Hpre with ⟨P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13⟩
-      ihave P6 := srvFilesRA_RTA _ _ _ _ _ _ $$ P6
-      iframe P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13
-  · imodintro
-    iintro %Hs %j %Ls %Ds %R' %a %γd %γm %c %Lk %Ir %rd %g %C %Hp - HpD Hst Hpr
-    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c %Lk %Ir %rd %g %C [] [HpD]
-      [Hst]
-    · ipureintro; exact Hp
-    · iexact HpD
-    · iexact Hst
-    ihave Hc2 := Hc $$ Hpr
-    iintro %Φ
-    ihave Hc3 := Hc2 $$ %Φ
-    icases Hc3 with #Hc3
-    iintro !> Hpre HΦ
-    iapply Hc3 $$ [Hpre] HΦ
-    · icases Hpre with ⟨P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13, P14⟩
-      ihave P6 := srvFilesRA_RTA _ _ _ _ _ _ $$ P6
-      iframe P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14
-
-/-- **The axiom's contract gives the graceful one.** -/
-theorem bootstrapGracefulContract_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
-    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) :
-    bootstrapRestartContract (GF := GF) cfg U γ id N dir ⊢ bootstrapGracefulContract cfg U γ id N dir := by
-  unfold bootstrapGracefulContract
-  iintro H %σ %i %L %D %M
-  iapply bootstrapAtR_of_restart cfg U γ id N dir σ i L D M $$ H
 
 end boot
 

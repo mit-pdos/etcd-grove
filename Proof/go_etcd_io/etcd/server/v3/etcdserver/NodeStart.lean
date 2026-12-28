@@ -148,7 +148,7 @@ theorem isRaftNode_of_rnParts (E : RNEnv GF) (γ : RNNames GF) (a : Loc) (rv : r
       rnFixed a rv ∗ rnTransportAddr a ↦□ rv.raftNodeConfig'.transport' ∗
       rnLatestTickTsAddr a ↦ rv.latestTickTs' ∗ rnReplayTermsAddr a ↦ rv.raftNodeConfig'.initialReplayTerms' ∗
       rnReplayState γ rv.raftNodeConfig'.initialReplayTerms' γ.snap0 ∗ rv.tickMu' ↦ (zero_val sync.RWMutex) ∗
-      ownBroadcastChan rv.done' γ.done (rnDoneEsc E.keep γ) .Pending ⊢
+      ownBroadcastChan rv.done' γ.done (rnDoneEsc E.keep E.SB γ) .Pending ⊢
       |={⊤}=> isRaftNode E γ a ∗ rnWorkerStartTok E γ a ∗
         rnNodeAddr a ↦□ rv.raftNodeConfig'.Node' ∗
         rnTransportAddr a ↦□ rv.raftNodeConfig'.transport' := by

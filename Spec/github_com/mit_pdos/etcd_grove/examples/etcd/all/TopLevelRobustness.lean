@@ -61,7 +61,7 @@ condition under which that trusted model is faithful (each cluster's own `BootFa
 cluster, `BootCore.lowNodup`).
 **`bootstrap`'s contracts** (assumptions to axioms, 2026-11-27; until then the Iris assumptions `Hprem₅` and
 `HpremR`, each cluster's named assumptions): every first start is the proved `bootstrap`'s (`wp_bootstrap`, since
-2026-12-28) and every restart the interim axiom `bootstrap.wp_proofRestart`'s, at Go's values, so the statement takes the
+2026-12-28) and every restart the proved `wp_bootstrapRestartGraceful`'s (since 2026-12-28), at Go's values, so the statement takes the
 pure facts that the ids, peers, contexts and directories it names are what `bootstrap` computes (`Hbg₅`,
 `HbgR`: putget's `BootGo1` per member) and `GODEBUG` `fips140` off (`Hfips`, `crypto/sha1`'s setting, as the
 distributed statements). No Iris assumption is left.
