@@ -35,7 +35,8 @@ bucket; 2026-11-16, until then one recorded state with both, which Go breaks), t
 kept; and `notEnabled` (an `ErrAuthNotEnabled` only when auth was off at a recorded state: #84 part
 2, (a1)). For a caller with a lower bound `i` of the published index, on success and on `ErrAuthNotEnabled` the
 login was good at a state recorded no earlier than `i` (`loginOkIf`: auth off, or the user's stored password
-accepts `password`; #101 item 6). -/
+accepts `password`; #101 item 6). Of a store closed because the server has stopped, only `ErrStopped`, with no login
+checked (`passwordChecked`; #102 item 6). -/
 abbrev auth.authStore.CheckPassword.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (username password : GoString) (i : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗

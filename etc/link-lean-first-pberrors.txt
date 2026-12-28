@@ -1,0 +1,5 @@
+# The functions linked in `Proof/google_golang_org/protobuf/internal/errors/Link.lean` (all Lean-first: no Rocq
+# counterpart; real start-up, 2026-12-24), read by `etc/gen-link.py --pberrors`: `<fn>: <callees in the order of
+# <fn>.wp_proof's hypotheses>`. The results are in the namespace `pberrors_links`.
+format:
+New: format

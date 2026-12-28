@@ -103,6 +103,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RootAuth
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootContractMode
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServe
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWatchBuilt
@@ -267,7 +268,7 @@ abbrev NewServer.specG : Prop :=
       -- `bootstrap`'s contract (D13b)
       -- (M2's item 15, stage B3) at `N` write tokens in both modes (until then `N + N` in
       -- compaction mode, `N` more for the compaction's own stock, `srvCmpStock`)
-      "#Hboot" ∷ bootstrapContract cfg U γ id ctxs N dir ∗
+      "#Hboot" ∷ bootstrapContractFAt true iprop(emp) cfg U γ id ctxs N dir ∗
       -- (sweep repairs 1, R1-2, L4) the configured logger a zap logger (what `bootstrap`'s contract
       -- takes; until then `cfg.Logger' ≠ null`, which a zero `&zap.Logger{}` meets)
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
@@ -333,7 +334,6 @@ abbrev NewServer.specG : Prop :=
       "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
       -- the named premises of the constructors' axioms (D14e, unit N4): the auth store's record
       -- bound (until 2026-11-12 also the lessor's checkpointer's effects, through `lease.bootCfg`)
-      "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       -- (D22 S-j2, 2026-10-20; an environment assumption the user approved) bbolt's `Open`
       -- succeeds on the database files the server opens after its start (`storage.OpenBackend`'s
       -- axiom: its goroutine panics otherwise), for `applySnapshot`'s snapshot backend; kept by
@@ -454,7 +454,7 @@ abbrev NewServer.specGAt : Prop :=
       "Htok" ∷ threadTok ∗
       "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
-      "#Hboot" ∷ bootstrapContract cfg U γ id ctxs N dir ∗
+      "#Hboot" ∷ bootstrapContractFAt true iprop(emp) cfg U γ id ctxs N dir ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
@@ -482,7 +482,6 @@ abbrev NewServer.specGAt : Prop :=
       "#Hpao" ∷ peerAddrsOk γn ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
-      "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
       "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
       "#Hcci" ∷ context.isClosedchanInit }}
@@ -569,7 +568,8 @@ abbrev NewServer.specGAtA : Prop :=
       "Htok" ∷ threadTok ∗
       "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
-      "#Hboot" ∷ bootstrapContractF R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗
+      -- (#34, 2026-12-28) `bootstrap`'s contract at the one read mode the server uses (2026-12-27: with auth on too)
+      "#Hboot" ∷ bootstrapContractFAt true R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
@@ -597,7 +597,6 @@ abbrev NewServer.specGAtA : Prop :=
       "#Hpao" ∷ peerAddrsOk γn ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
-      "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
       "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
       "#Hcci" ∷ context.isClosedchanInit }}

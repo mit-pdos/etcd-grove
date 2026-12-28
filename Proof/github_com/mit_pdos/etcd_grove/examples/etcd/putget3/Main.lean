@@ -128,8 +128,13 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Main.spec (GF := GF) (hG := hG) := by
-  intro N id₁ id₂ id₃ ps ctxs boot Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux Hms hAs
+  intro N id₁ id₂ id₃ ps ctxs boot Hbf Htb HLv Hrb48 HrbN HwbN Hrf Hdbo Hmux Hms hAs
   wp_start as ⟨Hs₁, Hs₂, Hs₃, Htok, #Hprem⟩
+  icases etcdstart.memberStartRes_over _ _ $$ Hs₁ with ⟨#Hover, Hs₁⟩
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the start is over, by the start bundle
+  ihave #Pgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Pgrpc Hover with #Htracing
   iunfold premises at Hprem
   icases Hprem with ⟨#Hb₁, #Hb₂, #Hb₃⟩
   -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s bytes at the
@@ -146,16 +151,19 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
       (etcdstart.urls3 name₁ name₂ name₃ initURLs3 peerAddr₁ clientAddr₁) id₁ (cfgOk name₁)
       (urlsOk peerAddr₁ clientAddr₁)
       (fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩) (fun _ h => h) $$ Hb₁
+  ihave #Hc₁ := etcdstart.bootPremiseF_of iprop(emp) $$ Hc₁
   ihave #Hc₂ := etcdstart.bootPremise_of N ps (LogEntry.toEntries boot 0) ctxs (dir3 id₁ id₂ id₃)
       go!"putget3" name₂
       (etcdstart.urls3 name₁ name₂ name₃ initURLs3 peerAddr₂ clientAddr₂) id₂ (cfgOk name₂)
       (urlsOk peerAddr₂ clientAddr₂)
       (fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩) (fun _ h => h) $$ Hb₂
+  ihave #Hc₂ := etcdstart.bootPremiseF_of iprop(emp) $$ Hc₂
   ihave #Hc₃ := etcdstart.bootPremise_of N ps (LogEntry.toEntries boot 0) ctxs (dir3 id₁ id₂ id₃)
       go!"putget3" name₃
       (etcdstart.urls3 name₁ name₂ name₃ initURLs3 peerAddr₃ clientAddr₃) id₃ (cfgOk name₃)
       (urlsOk peerAddr₃ clientAddr₃)
       (fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩) (fun _ h => h) $$ Hb₃
+  ihave #Hc₃ := etcdstart.bootPremiseF_of iprop(emp) $$ Hc₃
   -- `context`'s `closedchan`, from its package's fact
   ihave #Hcci : context.isClosedchanInit (GF := GF) $$ []
   · iapply context.isClosedchanInit_of_init
@@ -276,7 +284,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
       hvs hrule hboot hblen hγn1 hγn2 (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd₁
       (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf) ⟨rfl, rfl, ⟨_, _, _, rfl⟩, rfl⟩ (fun _ => by unfold initURLs3; (repeat' split) <;> first | exact etcdstart.advOk_httpURL _ (etcdstart.ipv4HostPort_of_addrFits _ (by first | assumption | decide)) | (exfalso; simp_all) | (exfalso; rename_i h; exact absurd h (by decide)) | (exfalso; rename_i h _; exact absurd h (by decide))) (by decide) (by decide)
       (etcdstart.utf8Keys_insert _ _ _ (by decide) (etcdstart.utf8Keys_insert _ _ _ (by decide)
-        (etcdstart.utf8Keys_insert _ _ _ (by decide) etcdstart.utf8Keys_empty))) (by decide) Hbuq Hdbo Hmux) $$ [Hfr₁ Htok Hmb₁] as %s₁ %err₁ Hr₁
+        (etcdstart.utf8Keys_insert _ _ _ (by decide) etcdstart.utf8Keys_empty))) (by decide) Hdbo Hmux) $$ [Hfr₁ Htok Hmb₁] as %s₁ %err₁ Hr₁
   · iframe; iframe #
     iExactEq Hq₁; rfl
   icases Hr₁ with (⟨%Herr, Htok⟩ | ⟨%Herr, Hup₁⟩)
@@ -287,7 +295,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iapply HΦ; itrivial
   subst Herr
   wp_auto
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup₁ with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
+  imod etcdstart.memberUp_served HLv _ _ _ _ _ _ _ $$ Hup₁ with ⟨%E, %cfg, %γw, %HEc, #Hsvs, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
   iunfold srvGoRes at Hgo
   icases Hgo with ⟨Hwgr, Htok⟩
@@ -301,7 +309,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
       hvs hrule hboot hblen hγn1 hγn2 (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd₂
       (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf) ⟨rfl, rfl, ⟨_, _, _, rfl⟩, rfl⟩ (fun _ => by unfold initURLs3; (repeat' split) <;> first | exact etcdstart.advOk_httpURL _ (etcdstart.ipv4HostPort_of_addrFits _ (by first | assumption | decide)) | (exfalso; simp_all) | (exfalso; rename_i h; exact absurd h (by decide)) | (exfalso; rename_i h _; exact absurd h (by decide))) (by decide) (by decide)
       (etcdstart.utf8Keys_insert _ _ _ (by decide) (etcdstart.utf8Keys_insert _ _ _ (by decide)
-        (etcdstart.utf8Keys_insert _ _ _ (by decide) etcdstart.utf8Keys_empty))) (by decide) Hbuq Hdbo Hmux) $$ [Hfr₂ Htok Hmb₂] as %s₂ %err₂ Hr₂
+        (etcdstart.utf8Keys_insert _ _ _ (by decide) etcdstart.utf8Keys_empty))) (by decide) Hdbo Hmux) $$ [Hfr₂ Htok Hmb₂] as %s₂ %err₂ Hr₂
   · iframe; iframe #
     iExactEq Hq₂; rfl
   icases Hr₂ with (⟨%Herr, Htok⟩ | ⟨%Herr, Hup₂⟩)
@@ -312,8 +320,8 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iapply HΦ; itrivial
   subst Herr
   wp_auto
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup₂ with
-    ⟨%E', %cfg', %γw', -, -, -, -, -, Hgo₂, -⟩
+  imod etcdstart.memberUp_served HLv _ _ _ _ _ _ _ $$ Hup₂ with
+    ⟨%E', %cfg', %γw', -, -, -, -, -, -, Hgo₂, -⟩
   iunfold srvGoRes at Hgo₂
   icases Hgo₂ with ⟨-, Htok⟩
   wp_apply (wp_StartMember N name₃ peerAddr₃ clientAddr₃ go!"putget3"
@@ -326,7 +334,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
       hvs hrule hboot hblen hγn1 hγn2 (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd₃
       (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf) ⟨rfl, rfl, ⟨_, _, _, rfl⟩, rfl⟩ (fun _ => by unfold initURLs3; (repeat' split) <;> first | exact etcdstart.advOk_httpURL _ (etcdstart.ipv4HostPort_of_addrFits _ (by first | assumption | decide)) | (exfalso; simp_all) | (exfalso; rename_i h; exact absurd h (by decide)) | (exfalso; rename_i h _; exact absurd h (by decide))) (by decide) (by decide)
       (etcdstart.utf8Keys_insert _ _ _ (by decide) (etcdstart.utf8Keys_insert _ _ _ (by decide)
-        (etcdstart.utf8Keys_insert _ _ _ (by decide) etcdstart.utf8Keys_empty))) (by decide) Hbuq Hdbo Hmux) $$ [Hfr₃ Htok Hmb₃] as %s₃ %err₃ Hr₃
+        (etcdstart.utf8Keys_insert _ _ _ (by decide) etcdstart.utf8Keys_empty))) (by decide) Hdbo Hmux) $$ [Hfr₃ Htok Hmb₃] as %s₃ %err₃ Hr₃
   · iframe; iframe #
     iExactEq Hq₃; rfl
   icases Hr₃ with (⟨%Herr, Htok⟩ | ⟨%Herr, Hup₃⟩)
@@ -337,8 +345,8 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iapply HΦ; itrivial
   subst Herr
   wp_auto
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup₃ with
-    ⟨%E'', %cfg'', %γw'', -, -, -, -, -, Hgo₃, -⟩
+  imod etcdstart.memberUp_served HLv _ _ _ _ _ _ _ $$ Hup₃ with
+    ⟨%E'', %cfg'', %γw'', -, -, -, -, -, -, Hgo₃, -⟩
   iunfold srvGoRes at Hgo₃
   icases Hgo₃ with ⟨-, Htok⟩
   ihave Hgo : srvGoRes s₁ $$ [Hwgr Htok]
@@ -355,7 +363,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     $$ [Hac Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, HEany, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
     iapply (etcdstart.kv_served_go0 s₁ E { ρ₁ with wait := γw } ρ₁.rd gs lis clientAddr₁ cid mid R Hrb48 Hrf rfl HLv Hau)

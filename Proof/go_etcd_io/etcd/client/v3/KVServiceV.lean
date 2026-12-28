@@ -124,7 +124,7 @@ def txnUpdKVL (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp G
   iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
     (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γ Q) ∨
     (⌜txn.txnReadonly t = false ∧ (txn.txnPlainK t ∨ (γ.lm = .revocable ∧ txnPlainL t))⌝ ∗
-      kvOpAu1 γ (.txn t) Q))
+      kvOpAu1S γ (.txn t) Q))
 
 /-- **etcd's `Txn` at the view, leased writes admitted**: `etcdTxnSpecV` with `txnUpdKVL` (the refusal, the
 shape premises and the error outcome `etcdTxnSpecV`'s). -/
@@ -135,7 +135,7 @@ def etcdTxnSpecVL (γk : KVNames) :
   | some e => iprop((□ ∀ d, ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗ Ψe e.desc)
   | none =>
     iprop((□ ∀ d, ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗
-      ⌜txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t)⌝ ∗
+      ⌜txnDepthOk t⌝ ∗
       ∃ Q : KVState → IProp GF, txnUpdKVL γk t Q ∗
         ((∀ m : TxnRespM, txnStOkV γk t Q m -∗ Φ m) ∧
          ((∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt t σ⌝) -∗ Ψe go_etcd_io.etcd.cache.v3.keyNotFoundDesc)))
@@ -219,8 +219,7 @@ theorem isKvL_rpcTxn (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
 /-- A leased writing transaction's update at `γ` (at the revocable lease mode) is the wide view's `Txn`
 precondition at every attempt, with the error outcome `txnErrV` (as `txnPre_V`'s). -/
 theorem txnPre_VL (conn : Loc) (om : GrpcMd) (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF)
-    (hok : txnRefusal t = none →
-      txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
+    (hok : txnDepthOk t)
     (hro : txn.txnReadonly t = false) (hl : γ.lm = .revocable ∧ txnPlainL t) :
     kvOpAu1 γ (.txn t) Q ⊢
       attemptPre (Req := pbTxnRequestU) (Rep := pbTxnResponse) conn om
@@ -255,14 +254,14 @@ theorem txnPre_VL (conn : Loc) (om : GrpcMd) (γ : KVNames) (t : TxnModel) (Q : 
   isplitr
   · iapply hbox
   isplitr
-  · ipureintro; exact hok hr
+  · ipureintro; exact hok
   iexists Q
   isplitl [Hu]
   · unfold txnUpdKVL
     iright; iright
     isplitr
     · ipureintro; exact ⟨hro, Or.inr hl⟩
-    iexact Hu
+    iapply (kvOpAu1S_of γ (.txn t) Q) $$ Hu
   isplit
   · iintro %m Hm
     iapply (txnStOkV_K γ t Q m hr) $$ Hm
@@ -285,8 +284,7 @@ theorem txnPre_VL (conn : Loc) (om : GrpcMd) (γ : KVNames) (t : TxnModel) (Q : 
 /-- `txnPre_VL` within the cluster's workload `wl` (as `txnPre_VW`). -/
 theorem txnPre_VLW (conn : Loc) (om : GrpcMd) (γ : KVNames) (wl : Option KVWl) (t : TxnModel)
     (Q : KVState → IProp GF)
-    (hok : txnRefusal t = none →
-      txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
+    (hok : txnDepthOk t)
     (hro : txn.txnReadonly t = false) (hl : γ.lm = .revocable ∧ txnPlainL t)
     (hw : KVOp.inWO wl (.txn t)) :
     kvOpAu1 γ (.txn t) Q ⊢ attemptPre (Req := pbTxnRequestU) (Rep := pbTxnResponse) conn om
@@ -308,9 +306,7 @@ theorem txnAuL_split (dup : Bool) (api : Loc) (γ : KVNames) (wl : Option KVWl) 
       (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗
         □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
-      (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗
-        AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-          <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>) ∨
+      (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗ kvOpAu1S γ (.txn t) Q) ∨
       (⌜txn.txnReadonly t = false ∧ γ.lm = .revocable ∧ txnPlainL t⌝ ∗ isKvL api γ wl dup ∗
         AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>))) ⊢
@@ -318,9 +314,7 @@ theorem txnAuL_split (dup : Bool) (api : Loc) (γ : KVNames) (wl : Option KVWl) 
       (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗
         □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
-      (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗
-        AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-          <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>))) ∨
+      (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗ kvOpAu1S γ (.txn t) Q))) ∨
       (⌜txn.txnReadonly t = false ∧ γ.lm = .revocable ∧ txnPlainL t⌝ ∗
         isKvL api γ wl dup ∗ writeUpd (!dup) (kvOpAu1 γ (.txn t) Q))) := by
   cases dup
@@ -361,8 +355,8 @@ end kvL
 
 /-- Names the KV invariant cannot tell apart are of the same KV. -/
 theorem kvSame_of_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk') : kvSame γk γk' := by
-  obtain ⟨h1, h2, h3, h4, -, -, h7, h8, -⟩ := h
-  exact ⟨h1, h2, h3, h4, h7, h8⟩
+  obtain ⟨h1, h2, h3, h4, -, -, h7, h8, -, -, -, -, -, -, -, -, -, h18⟩ := h
+  exact ⟨h1, h2, h3, h4, h7, h8, h18⟩
 
 section members
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -558,8 +552,6 @@ theorem etcdTxnSpecVL_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (�
   imodintro
   isplitr
   · iexact HΨe
-  isplitr
-  · ipureintro; exact Hpl.2
   iexists Q
   isplitl [Hd]
   · iunfold txnUpdKVL at Hd
@@ -576,7 +568,7 @@ theorem etcdTxnSpecVL_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (�
         have h2 := h.2
         unfold txnPlainL at h2
         exact ⟨hlm.trans h.1, h2.1, h2.2⟩
-      rw [kvOpAu1_names γr.kv γk hs.1]; iexact Ha
+      rw [kvOpAu1S_same hs]; iexact Ha
   iexists (W64 0), []
   isplitr
   · iexact Hc

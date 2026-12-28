@@ -72,7 +72,14 @@ theorem srvInterceptorPass_ok (ic : GoFunc) (R : IProp GF) (Q : GoInterface → 
   iintro #H !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #Hu #HQ Hk
   iapply H $$ HR Hctx Hrc Hinfo Hu HQ
   icases Hk with ⟨Hk, -⟩
-  iexact Hk
+  iintro HR
+  ispecialize Hk $$ HR
+  iapply (wp_wand (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
+    go_etcd_io.etcd.cache.v3.srvErrOk err ∗ EtcdPb.respLogOk resp ∗ R ∗ (R -∗ Ψ v)))) $$ Hk
+  iintro %v ⟨%resp, %err, %Hv, Hse, -, HR, HΨ⟩
+  iexists resp, err
+  iframe
+  ipureintro; exact Hv
 
 /-- A pass-through interceptor refuses nothing (it answers no error of its own). -/
 theorem srvInterceptorPass_nr (ic : GoFunc) (R : IProp GF) (Q : GoInterface → IProp GF) :
@@ -81,7 +88,14 @@ theorem srvInterceptorPass_nr (ic : GoFunc) (R : IProp GF) (Q : GoInterface → 
   iintro #H !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #Hu #HQ Hk
   iapply H $$ HR Hctx Hrc Hinfo Hu HQ
   icases Hk with ⟨Hk, -⟩
-  iexact Hk
+  iintro HR
+  ispecialize Hk $$ HR
+  iapply (wp_wand (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
+    go_etcd_io.etcd.cache.v3.srvErrOk err ∗ EtcdPb.respLogOk resp ∗ R ∗ (R -∗ Ψ v)))) $$ Hk
+  iintro %v ⟨%resp, %err, %Hv, Hse, -, HR, HΨ⟩
+  iexists resp, err
+  iframe
+  ipureintro; exact Hv
 
 end pass
 

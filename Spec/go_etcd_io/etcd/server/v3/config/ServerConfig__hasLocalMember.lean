@@ -4,6 +4,7 @@ configuration's fields are read through `p`, read-only (`↦□`), as the other 
 -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.config.Defs
 public import GeneratedProof.go_etcd_io.etcd.server.v3.config
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
@@ -35,6 +36,26 @@ abbrev config.ServerConfig.hasLocalMember.spec : Prop :=
     (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.config.ServerConfig.ty @!! go!"hasLocalMember")) (Val #()))
   {{ (err : GoInterface), RET #err;
       ⌜err ≠ GoInterface.nil ∨ err = GoInterface.nil ∧ (m.lookup cfg.Name').isSome⌝ }}
+
+/-- `spec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`; p2-su-err): at `errNe` it is
+`spec`, at `errReadable` its error is one a program can read. -/
+abbrev config.ServerConfig.hasLocalMember.specErr (Er : GoInterface → IProp GF) : Prop :=
+  ∀ (p : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (m : GMap GoString GoSlice),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"Name" p ↦□ cfg.Name' ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"InitialPeerURLsMap" p ↦□ cfg.InitialPeerURLsMap' ∗
+      cfg.InitialPeerURLsMap' ↦$□ m }}
+    (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.config.ServerConfig.ty @!! go!"hasLocalMember")) (Val #()))
+  {{ (err : GoInterface), RET #err;
+      Er err ∨ ⌜err = GoInterface.nil ∧ (m.lookup cfg.Name').isSome⌝ }}
+
+theorem config.ServerConfig.hasLocalMember.specErr_errNe (h : config.ServerConfig.hasLocalMember.spec (GF := GF) (hG := hG)) :
+    config.ServerConfig.hasLocalMember.specErr errNe (GF := GF) (hG := hG) := by
+  intro p cfg m
+  iintro %Φ Hpre HΦ
+  wp_apply (h p cfg m) $$ Hpre as %err %H
+  iapply HΦ
+  rcases H with H | H
+  · ileft; ipureintro; exact H
+  · iright; ipureintro; exact H
 
 end spec
 

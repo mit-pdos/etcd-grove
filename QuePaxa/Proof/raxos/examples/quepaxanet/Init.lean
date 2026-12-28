@@ -22,6 +22,7 @@ public import Proof.github_com.anishathalye.porcupine.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
 public import Proof.net.Init
+public import Proof.os.Init
 public import QuePaxa.Proof.raxos.configuration.Init
 public import QuePaxa.Proof.raxos.proto.client.Init
 public import QuePaxa.Proof.raxos.replica.src.Init

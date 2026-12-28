@@ -552,7 +552,7 @@ theorem os.model.wp_removeAllFrom_subDir (n : Nat) (ih : os.rmSubSpec (GF := GF)
           try wp_auto
           wp_apply os.modelErrno.wp_proof
           try wp_auto
-          wp_apply os.modelPathError.wp_proofOk _ _ rv hrv $$ Hsys as %pe0 #Hok
+          wp_apply modelPathError_osErr osErrAll _ _ rv hrv $$ Hsys as %pe0 #Hok
           try wp_auto
           wp_apply os.model.wp_pathErrorPtrN _ _ _ $$ Hok as %pe ⟨%hpn, Hpe⟩
           try wp_auto

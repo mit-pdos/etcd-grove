@@ -202,3 +202,50 @@ func Getenv(key string) (value string, found bool) {
 	}
 	return "", gomodel.Choose()
 }
+
+// MODEL: Environ (env_unix.go). Go's body, over envs = runtime_envs(), read at package initialization
+// (the environment the process starts with, entry by entry):
+// copyenv() (once), then under envLock.RLock the non-empty strings of envs, in order, in a fresh slice
+// of capacity len(envs). The model is that code, statement for statement, but for three things:
+//   - envs is a local copy, read here through the primitive envAt, since the package variable's model
+//     (runtime_envs, which a program with no OS extension also runs) is an arbitrary list, unrelated to
+//     Getenv's envGet. Only Setenv, Unsetenv and Clearenv change envs, and none is translated or modelled
+//     (a call is stuck), so every call in a run reads the launch environment, whenever it is read;
+//   - copyenv runs at every call, not once: on the same list, with the same result;
+//   - envLock is left out: unobservable without a setter.
+//
+// So: an entry whose key (the text before its first '=') is an earlier entry's is left out, the empty
+// key included ("=a", "=b": "=b" is left out); entries without '=' are all kept, but the empty ones.
+// Neither Go's body nor the model can panic. examples/osfs/semantics/env_environ.go.
+func Environ() []string {
+	envs := []string{}
+	for {
+		s, ok := envAt(len(envs))
+		if !ok {
+			break
+		}
+		envs = append(envs, s)
+	}
+	// copyenv
+	env := make(map[string]int)
+	for i, s := range envs {
+		for j := 0; j < len(s); j++ {
+			if s[j] == '=' {
+				key := s[:j]
+				if _, ok := env[key]; !ok {
+					env[key] = i // first mention of key
+				} else {
+					envs[i] = ""
+				}
+				break
+			}
+		}
+	}
+	a := make([]string, 0, len(envs))
+	for _, env := range envs {
+		if env != "" {
+			a = append(a, env)
+		}
+	}
+	return a
+}

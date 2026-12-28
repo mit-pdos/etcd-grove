@@ -86,7 +86,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIn
       [Henc Htw] as %err ⟨Henc, Hres⟩
   · iexact Hws
   · iframe; iframe #
-  icases Hres with (⟨%Herr, Htw⟩ | ⟨%Herr, -⟩)
+  icases Hres with (⟨%Herr, Htw⟩ | ⟨%Herr, #Hrd, -⟩)
   rotate_left
   · -- the flush failed
     rcases err with ei | _
@@ -94,7 +94,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIn
     · exact absurd rfl Herr
     wp_auto
     iapply HΦ
-    iright; ipureintro; exact Herr
+    iright; iframe Hrd; ipureintro; exact Herr
   subst Herr
   wp_auto
   ihave #Henv0 := Henv
@@ -154,7 +154,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIn
       ipureintro
       refine ⟨Hen, by simp, WalHS.split_flush hsplit, hfd, ?_, hsz, hidx, hidx1⟩ <;>
         simp only [List.length_append, List.length_nil] <;> omega
-    · iright; ipureintro; unfold errnoErr; simp; exact H0
+    · iright
+      isplitr
+      · ipureintro; unfold errnoErr; simp; exact H0
+      iapply (errReadable_errnoErr en (by intro h; exact H0 h))
+      iapply syscall.errnoOk_of_isPkgInit; iPkgInit
   · try wp_auto
     wp_apply (wp_Seconds dur) as %fl -
     try wp_auto
@@ -177,7 +181,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIn
       ipureintro
       refine ⟨Hen, by simp, WalHS.split_flush hsplit, hfd, ?_, hsz, hidx, hidx1⟩ <;>
         simp only [List.length_append, List.length_nil] <;> omega
-    · iright; ipureintro; unfold errnoErr; simp; exact H0
+    · iright
+      isplitr
+      · ipureintro; unfold errnoErr; simp; exact H0
+      iapply (errReadable_errnoErr en (by intro h; exact H0 h))
+      iapply syscall.errnoOk_of_isPkgInit; iPkgInit
 
 /-- **The core of `w.sync()`** (`sync.spec`, `specC`, `specCut`): what `sync` reads of the handle (the
 logger, `unsafeNoSync`, the encoder, the tail's writer state, the locks, the ghost handle), the pending
@@ -220,7 +228,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCore
           structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"locks" w ↦ locks ∗
           locks ↦* lfs ∗ WalFs.walOpenWI (W := W) w dir h.inc ∗ WalFs.walSyncedLb dir h.inc h.H.length ∗
           ⌜max h.sz (h.o0 + h.out.length + h.pend.length) ≤ 0xffffffff000⌝) ∨
-        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ WalFs.walOpenWI (W := W) w dir h.inc ∗
+        (⌜err ≠ GoInterface.nil⌝ ∗ errReadable err ∗ WalFs.walOpenWI (W := W) w dir h.inc ∗
           ∃ (rd : Bool) (lo lk : Option Bool), os.ownFile f fd name (DFrac.own 1) ∗
             osFd fd (DFrac.own 1) ⟨h.ino, rd, true, lo, lk⟩ ∗ fdLocks fd ⟨h.ino, rd, true, lo, lk⟩) }} := by
   wp_start as ⟨#Harea, Hlg, #Hzap, Hns, He, Henc, Htw, Hlocks, Hls, #Hltf, #Henv, #Hwpk, Hopen⟩
@@ -259,7 +267,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCore
     iright; iframe Hopen HB
     isplitr
     · ipureintro; exact Herr
-    iapply fmtErrorOk_of_errOkOrNil _ Herr; iexact Hek
+    iexact Hek
   subst Herr
   iunfold walTailWS at Htw
   icases Htw with ⟨Htw, %hbx⟩
@@ -328,7 +336,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCore
       isplitr
       · ipureintro; unfold errnoErr; simp; exact H0
       isplitr
-      · iapply (_root_.Perennial.errnoErr_fmtErrorOk en (by intro h; exact H0 h))
+      · iapply (errReadable_errnoErr en (by intro h; exact H0 h))
         iapply syscall.errnoOk_of_isPkgInit; iPkgInit
       unfold walTailW
       icases Htw with ⟨Hf, ⟨%rd, %lo, %lk, Hfd, Hlkt⟩, -⟩
@@ -354,7 +362,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCore
       isplitr
       · ipureintro; unfold errnoErr; simp; exact H0
       isplitr
-      · iapply (_root_.Perennial.errnoErr_fmtErrorOk en (by intro h; exact H0 h))
+      · iapply (errReadable_errnoErr en (by intro h; exact H0 h))
         iapply syscall.errnoOk_of_isPkgInit; iPkgInit
       unfold walTailW
       icases Htw with ⟨Hf, ⟨%rd, %lo, %lk, Hfd, Hlkt⟩, -⟩
@@ -404,7 +412,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proof
     ipureintro
     refine ⟨Hen, Hlt, WalHS.split_flush hsplit, hfd, ?_, hbx, hidx, hidx1⟩
     simp only [List.length_append]; omega
-  · iright; ipureintro; exact H0
+  · iright; iframe Hek; ipureintro; exact H0
 
 /-- **`WAL.sync.specC`**: `wp_core` over the handle after `Close` closed the pipeline (`walHandleC`),
 the tail synced (`TailMetaS`). -/

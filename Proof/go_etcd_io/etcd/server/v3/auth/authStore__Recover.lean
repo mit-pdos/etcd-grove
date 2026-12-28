@@ -28,6 +28,52 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
+/-- **`Recover`'s step on `beMu`'s guard**, at the write lock (#102 item 6, 2026-12-22): the store open, `recover_swap`;
+closed only with auth off, where nothing is swapped (with auth on, the apply thread's share of the backend's names,
+in `recoverIn`, excludes it). -/
+private theorem beP_recover (R : IProp GF) (M : AuthMode) (γc₀ γc : AuthBkNames) (be be' : AuthBackend) (c : Bool) :
+    ⊢ recoverIn (GF := GF) M γc₀ γc -∗ beOkM be' R M γc -∗
+      (if c then iprop(authShutM M ∗ authCurInvM M)
+        else iprop(∃ γ1 : AuthBkNames, beOkM be R M γ1 ∗ beCurM M 1 γ1)) ={⊤}=∗
+      (if c then iprop(authShutM M ∗ authCurInvM M)
+        else iprop(∃ γ1 : AuthBkNames, beOkM be' R M γ1 ∗ beCurM M 1 γ1)) ∗ recoverOut M γc₀ γc := by
+  cases c with
+  | false =>
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro Hin Hok ⟨%γ1, -, Hc⟩
+    imod (recover_swap M γc₀ γc γ1) $$ Hin Hc with ⟨Hc, Hout⟩
+    imodintro
+    iframe Hout
+    iexists γc; iframe Hok Hc
+  | true =>
+    simp only [↓reduceIte]
+    cases M with
+    | on γa =>
+      simp only [recoverIn, authShutM, authCurInvM]
+      iintro ⟨-, -, Hb⟩ - ⟨#Hsh, #Hci⟩
+      iunfold authCurInv at Hci
+      iinv Hci with >Hi Hclose
+      all_goals try exact fun _ _ => CoPset.mem_full
+      iunfold curInv at Hi
+      icases Hi with ⟨%K, %n, %γ', #Hauth, Htoks, Hdeps, -, Hq, Hrest⟩
+      icases Hrest with (⟨-, HoI⟩ | ⟨Hh, -, -⟩)
+      · iexfalso
+        iapply authOpenAt_shut γa _ $$ HoI Hsh
+      · icombine Hb Hq gives %h1_
+        obtain ⟨-, h1⟩ := h1_
+        subst h1
+        iexfalso
+        ihave Hw : authBkCur γa 1 γc₀ $$ [Hb Hh]
+        · iapply (authBkCur_split_half γa 1 γc₀).2 $$ [Hb Hh]
+          iframe Hb Hh
+        iapply authBkCur_excess γa _ γc₀ γc₀ $$ Hw Hq
+    | offN _ =>
+      simp only [recoverOut]
+      iintro - - ⟨#H1, #H2⟩; imodintro; iframe H1 H2
+    | any =>
+      simp only [authShutM]
+      iintro - - ⟨H, -⟩; iexfalso; iexact H
+
 theorem auth.authStore.Recover.wp_proof
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
     (h_setRevision : auth.authStore.setRevision.spec (GF := GF) (hG := hG)) :
@@ -49,17 +95,17 @@ theorem auth.authStore.Recover.wp_proof
   -- replace the backend under `beMu`'s write lock (in `on γa`, its names with it)
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$HbeGuard] as ⟨Hlk, HP⟩
   iunfold beP at HP
-  icases HP with ⟨%be1, %γ1, Hbe', -, Hcu1⟩
+  icases HP with ⟨%be1, %cl, Hbe', Hcl, HP⟩
   icombine Hbe Hbe' gives %Heq
   subst Heq
-  imod (recover_swap M γc₀ γc γ1) $$ Hin Hcu1 with ⟨Hcu, Hout⟩
+  ihave #Hbeok2 := beOkM_of_ok _ _ _ _ $$ Hbeok
+  imod (beP_recover R M γc₀ γc _ (GoInterface.ok bi) cl) $$ Hin Hbeok2 HP with ⟨HP, Hout⟩
   ihave Hbe := (typedPointsto_half_split _ _ (1 : Qp)).2 $$ [Hbe Hbe']
   · iframe
   (try wp_auto)
   ihave ⟨Hbe, Hbe'⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ Hbe
-  ihave #Hbeok2 := beOkM_of_ok _ _ _ _ $$ Hbeok
-  wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hbe' Hcu]
-  · inext; iunfold beP; iexists (GoInterface.ok bi), γc; iframe Hbe' Hbeok2 Hcu
+  wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hbe' Hcl HP]
+  · inext; iunfold beP; iexists (GoInterface.ok bi), cl; iframe Hbe' Hcl HP
   (try wp_auto)
   wp_apply HRT as %tx Htx
   ihave Htx := authReadTxOk_recover _ R M γc $$ Htx

@@ -1,0 +1,17 @@
+# (real start-up, 2026-12-24) in etcdmain's import closure for its package initializer only (notes/real-startup-plan.md):
+# its variables, but for the four name spaces (`[[skip]]` below). Every function is names only: nothing translated
+# calls the package. Not imported (not translated, and named by nothing translated here): `crypto/md5`,
+# `database/sql/driver`.
+translate = ["!*", "UUID", "xvalues", "Nil", "Max",
+  "nodeMu", "ifname", "nodeID", "zeroID", "interfaces", "jsonNull", "timeMu", "lasttime", "clockSeq", "timeNow",
+  "rander", "poolEnabled", "poolMu", "poolPos", "randPoolSize", "pool", "lastV7time"]
+imports = ["*", "!crypto/md5", "!database/sql/driver"]
+translate_types = true
+
+[[skip]]
+names = ["NameSpaceDNS", "NameSpaceURL", "NameSpaceOID", "NameSpaceX500"]
+reason = """
+`Must(Parse("6ba7b81x-9dad-11d1-80b4-00c04fd430c8"))` of a constant (hash.go:15-18). Goose refuses it: gc may inline
+the call and build the array in place, which the semantics' copy by value does not model (modelcheck,
+docs/design/unsafe-memory.md, R4). Each constant has the 36-byte form that `Parse` accepts, so `Must` does not
+panic, and the call has no effect beyond the variable."""

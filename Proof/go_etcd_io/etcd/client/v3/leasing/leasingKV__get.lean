@@ -49,8 +49,8 @@ theorem leasingKV.get.wp_proof
     (hAdd : leaseCache.Add.spec (GF := GF) (hG := hG))
     (hML : leasingKV.monitorLease.spec (GF := GF) (hG := hG)) :
     leasingKV.get.spec (GF := GF) (hG := hG) := by
-  intro lkv γ pfx ctx cs opv o lo q
-  wp_start as ⟨#Hlkv, #Hctx, #HctxC, #Hop, #Hlo, %Ho, Hopen, Htok⟩
+  intro lkv γ pfx ctx cs opv o lo q K F
+  wp_start as ⟨#Hlkv, #Hctx, #HctxC, #Hop, #Hlo, %Ho, Hopen, Htok, Ht, %HK⟩
   ihave #Hlkv' := Hlkv
   iunfold isLeasingKV at Hlkv'
   icases Hlkv' with ⟨%cl, %kv, %lctx, %lcs, %cancel, %osl, %Hpfx, #Hclf, #Hkvf, #Hpfxf, #Hctxf,
@@ -74,7 +74,7 @@ theorem leasingKV.get.wp_proof
   · -- the session is not ready: the client's `Do`
     wp_auto
     wp_apply HDo $$ %ctx %cs %opv %o %lo [$Hlt $Hctx $HctxC $Hop $Hlo] as %r %err ⟨Hlt, #Hres⟩
-    · ipureintro; exact ⟨Ho.1, opSizeOk_of_shape Ho.2 (by decide)⟩
+    · ipureintro; exact ⟨Ho.1, Ho.2.1, opSizeOk_of_shape Ho.2.2 (by decide)⟩
     try wp_auto
     wp_apply hRG $$ [$Hcv]
     try wp_auto
@@ -83,7 +83,13 @@ theorem leasingKV.get.wp_proof
     imodintro
     iapply HΦ
     iframe
+    iexists F o.key
+    rw [tokSet_id]
+    iframe Ht
     unfold getOutcome
+    iright
+    isplitr
+    · ipureintro; rfl
     ileft
     iframe
     iframe #
@@ -91,15 +97,16 @@ theorem leasingKV.get.wp_proof
   simp only [Bool.not_true]
   wp_auto
   ihave #Hpeek := leasingX_peek (GF := GF) lkv γ
-  wp_apply hCG (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingSeen γ) ctx cs opv o
-    $$ [$Hpkg $Hcache $Hrd $Hpeek $Hctx $Hop] as %ret %ok ⟨Hrd, Hres⟩
+  ihave #HpeekT := leasingX_peekT (GF := GF) lkv γ K F
+  wp_apply hCG (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingToks γ K F) (leasingSeenT γ K F) ctx
+    cs opv o $$ [$Hpkg $Hcache $Hrd $HpeekT $Ht $Hctx $Hop] as %ret %ok ⟨Hrd, Ht, Hres⟩
   icases Hres with (⟨%Hbad, %Hret, %Hok⟩ | ⟨%Hbad, %Hok, %Hret⟩ |
-    ⟨⟨%Hbad, %Hok⟩, %st, %e, #Hseen, %He, #Hfacts, Hfresh⟩)
+    ⟨⟨%Hbad, %Hok⟩, %st, %e, #Hseen, %He, ⟨%st0, %e00, #Hseen0, %He0⟩, #Hfacts, Hfresh⟩)
   · -- not a get the cache serves: the client's `Do`
     subst Hret Hok
     wp_auto
     wp_apply HDo $$ %ctx %cs %opv %o %lo [$Hlt $Hctx $HctxC $Hop $Hlo] as %r %err ⟨Hlt, #Hres⟩
-    · ipureintro; exact ⟨Ho.1, opSizeOk_of_shape Ho.2 (by decide)⟩
+    · ipureintro; exact ⟨Ho.1, Ho.2.1, opSizeOk_of_shape Ho.2.2 (by decide)⟩
     try wp_auto
     wp_apply hRG $$ [$Hcv]
     try wp_auto
@@ -108,7 +115,13 @@ theorem leasingKV.get.wp_proof
     imodintro
     iapply HΦ
     iframe
+    iexists F o.key
+    rw [tokSet_id]
+    iframe Ht
     unfold getOutcome
+    iright
+    isplitr
+    · ipureintro; rfl
     ileft
     iframe
     iframe #
@@ -129,7 +142,7 @@ theorem leasingKV.get.wp_proof
       cases mb
       · wp_auto
         wp_apply HDo $$ %ctx %cs %opv %o %lo [$Hlt $Hctx $HctxC $Hop $Hlo] as %r %err ⟨Hlt, #Hres⟩
-        · ipureintro; exact ⟨Ho.1, opSizeOk_of_shape Ho.2 (by decide)⟩
+        · ipureintro; exact ⟨Ho.1, Ho.2.1, opSizeOk_of_shape Ho.2.2 (by decide)⟩
         try wp_auto
         wp_apply hRG $$ [$Hcv]
         try wp_auto
@@ -138,7 +151,13 @@ theorem leasingKV.get.wp_proof
         imodintro
         iapply HΦ
         iframe
+        iexists F o.key
+        rw [tokSet_id]
+        iframe Ht
         unfold getOutcome
+        iright
+        isplitr
+        · ipureintro; rfl
         ileft
         iframe
         iframe #
@@ -150,7 +169,7 @@ theorem leasingKV.get.wp_proof
         wp_apply hAcq lkv γ pfx ctx cs o.key opK (opGetModel o.key []) lo
           $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $HopK $Hlo] as %resp %err ⟨Hlt, Hrd, Hacq⟩
         · ipureintro
-          refine ⟨keyGet_txnOpOf _, hkk, hke, ?_, ?_, ?_⟩ <;> simp [op_simps, (show o.key.length ≤ 2 ^ 27 from Ho.2.1)]
+          refine ⟨keyGet_txnOpOf _, latestGet_opGet _, ?_, ?_, ?_⟩ <;> simp [op_simps, (show o.key.length ≤ 2 ^ 27 from Ho.2.2.1)]
         icases Hacq with (⟨%Hne, %Hresp⟩ | ⟨%Heq, Hacq⟩)
         · obtain ⟨e, rfl⟩ : ∃ e, err = GoInterface.ok e := by
             cases err with
@@ -163,8 +182,14 @@ theorem leasingKV.get.wp_proof
           imodintro
           iapply HΦ
           iframe
+          iexists F o.key
+          rw [tokSet_id]
+          iframe Ht
           unfold getOutcome
-          iright; iright; iright; iright
+          iright
+          isplitr
+          · ipureintro; rfl
+          iright; iright; iright
           iframe
           ipureintro; exact ⟨Hne, rfl⟩
         subst Heq
@@ -194,9 +219,14 @@ theorem leasingKV.get.wp_proof
           imodintro
           iapply HΦ
           iframe
+          iexists F o.key
+          rw [tokSet_id]
+          iframe Ht
           unfold getOutcome
-          iright; iright; iright; ileft
-          iframe
+          iright
+          isplitr
+          · ipureintro; rfl
+          iright; iright; ileft
           isplitr
           · ipureintro; rfl
           unfold getNotAcquired
@@ -227,17 +257,26 @@ theorem leasingKV.get.wp_proof
           ipureintro
           exact ⟨Hwf, rfl, lv, Hlv.1, Hlv.2.1, Hlv.2.2⟩
         ihave Hstep : iprop(∀ (st : LeaseCacheSt) (li : Loc) (ch : GoChan),
+            ⌜LeaseCacheWf (st.add o.key { e0 with li := li, waitc := ch })⌝ -∗
             leasingX lkv γ st 1 ={⊤}=∗
-              leasingX lkv γ (st.add o.key { e0 with li := li, waitc := ch }) 1 ∗ True) $$ []
-        · iintro %st %li %ch HX
-          imod (leasingX_stepF (GF := GF) lkv γ (fun st => st.add o.key { e0 with li := li, waitc := ch }))
-            $$ %st HX with ⟨HX, -⟩
+              leasingX lkv γ (st.add o.key { e0 with li := li, waitc := ch }) 1 ∗
+              ∃ (li : Loc) (ch : GoChan), leasingToks γ K
+                (tokSet F o.key (some ({ e0 with li := li, waitc := ch } : LeaseEntry).val))) $$ [Ht]
+        · iintro %st %li %ch %hwf HX
+          imod leasingX_tok_step lkv γ st (st.add o.key { e0 with li := li, waitc := ch }) K F o.key
+            (fun v => v = some ({ e0 with li := li, waitc := ch } : LeaseEntry).val) HK
+            (fun _ => ⟨_, keyOk_add o.key _ st hwf, rfl⟩) (fun _ => ⟨_, rfl⟩)
+            (fun k v hk h => keyOk_add_ne (Ne.symm hk) _ st h) $$ [$HX $Ht] with ⟨%v, HX, Ht, -, %hv⟩
+          subst hv
           imodintro
-          iframe
+          iframe HX
+          iexists li, ch
+          iexact Ht
         wp_auto
         wp_apply hAdd (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingSeen γ) o.key e0 opv o
-          (fun _ => iprop(True)) $$ [$Hpkg $Hcache $Hpeek $Hready $HrespOwn $Hfacts $Hop $Hstep]
-          as %ret ⟨%st1, -, -, Hfresh⟩
+          (fun _ => iprop(∃ (li : Loc) (ch : GoChan), leasingToks γ K
+            (tokSet F o.key (some ({ e0 with li := li, waitc := ch } : LeaseEntry).val)))) $$ [$Hpkg $Hcache $Hpeek $Hready $HrespOwn $Hfacts $Hop $Hstep]
+          as %ret ⟨%st1, -, ⟨%li, %ch, Ht⟩, Hfresh⟩
         · ipureintro; exact he0
         ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
         · iPkgInit
@@ -269,7 +308,7 @@ theorem leasingKV.get.wp_proof
           try wp_auto
           wp_apply hML lkv γ pfx ctx cs o.key hm.revision $$ [$F0 $Hpkg $Hlkv $Hrd $Hsr $Hctx $HctxC]
             as ⟨F0, Hrd⟩
-          · ipureintro; rw [Hrev]; refine ⟨?_, ?_, Ho.2.1⟩ <;> omega
+          · ipureintro; rw [Hrev]; refine ⟨?_, ?_, Ho.2.2.1⟩ <;> omega
           try wp_auto
           wp_apply wp_leasingWg_Done lkv γ $$ [$Hsync $Hwg $Hwginv $Hrun] as Hloan
           imod lkv_giveBack lkv γ pfx $$ [Hlkv Hloan Hrd F0 F2] with Htok
@@ -282,20 +321,22 @@ theorem leasingKV.get.wp_proof
         iapply HΦ
         iframe
         unfold getOutcome
-        iright; iright; ileft
+        ileft
         isplitr
         · ipureintro; rfl
         unfold getAcquired
-        iexists e0
+        iexists { e0 with li := li, waitc := ch }
+        rw [show entryFacts (GF := GF) pfx o.key { e0 with li := li, waitc := ch } =
+          entryFacts pfx o.key e0 from rfl]
         have he : e0.rev = r := Hrev
         rw [he]
         iframe
         iframe #
         ipureintro
-        exact ⟨he0.2.symm, Hrev.symm, Hlo_r⟩
+        exact ⟨rfl, he0.2.symm, Hrev.symm, Hlo_r⟩
     · wp_auto
       wp_apply HDo $$ %ctx %cs %opv %o %lo [$Hlt $Hctx $HctxC $Hop $Hlo] as %r %err ⟨Hlt, #Hres⟩
-      · ipureintro; exact ⟨Ho.1, opSizeOk_of_shape Ho.2 (by decide)⟩
+      · ipureintro; exact ⟨Ho.1, Ho.2.1, opSizeOk_of_shape Ho.2.2 (by decide)⟩
       try wp_auto
       wp_apply hRG $$ [$Hcv]
       try wp_auto
@@ -304,11 +345,22 @@ theorem leasingKV.get.wp_proof
       imodintro
       iapply HΦ
       iframe
+      iexists F o.key
+      rw [tokSet_id]
+      iframe Ht
       unfold getOutcome
+      iright
+      isplitr
+      · ipureintro; rfl
       ileft
       iframe
       iframe #
-  · iunfold freshGetResp at Hfresh
+  · unfold leasingSeenT
+    icases Hseen with ⟨#Hseen, %Hk1⟩
+    icases Hseen0 with ⟨-, %Hk0⟩
+    have HF : o.key ∈ γ.keys → F o.key = some e.val := fun h =>
+      (Hk0 _ h (HK h)).read (Hk1 _ h (HK h)) He0.1 He0.2 He
+    iunfold freshGetResp at Hfresh
     icases Hfresh with ⟨%Hnn, Hfresh⟩
     rw [decide_eq_false Hnn]
     wp_auto
@@ -317,16 +369,21 @@ theorem leasingKV.get.wp_proof
     imodintro
     iapply HΦ
     iframe
+    iexists F o.key
+    rw [tokSet_id]
+    iframe Ht
     unfold getOutcome
+    iright
+    isplitr
+    · ipureintro; rfl
     iright; ileft
     isplitr
     · ipureintro; rfl
-    iframe
     unfold getCached freshGetResp
     iexists st, e
     iframe
     iframe #
-    ipureintro; exact ⟨He, Hnn⟩
+    ipureintro; exact ⟨He, HF, Hnn⟩
 
 end proof
 

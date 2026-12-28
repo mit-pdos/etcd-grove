@@ -776,7 +776,7 @@ structure RestartHypsPrQTM [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assu
   dSnapDir : ∀ (γA : ApplyNames) (γd γf : GName) (γB : backend.BNames) (i : Fs.Ino) (D : backend.Data),
     QdAt γA γd γf γB i D ⊢ QdAt γA γd γf γB i D ∗
       ∃ γs : GName, ⌜γ.snapLoc id = some γs⌝ ∗
-        snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
+        snapDirInvL (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
 
 end realW68
 

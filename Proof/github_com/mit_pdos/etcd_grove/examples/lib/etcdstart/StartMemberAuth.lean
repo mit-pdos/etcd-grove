@@ -47,11 +47,13 @@ theorem StartMemberAuth.wp_proof
     (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)) :
     StartMemberAuth.spec (GF := GF) (hG := hG) := by
   intro N name peerAddr client token snapCount catchUp peer cluster lg M iu Uok ps bootLog ctxs dir id γ ρ E₀ Φs γn m Htb Hrb48
-    HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hsrt Hpf Hcf HU8 HnL Hbuq Hdbo Hmux Hcu
+    HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hsrt Hpf Hcf HU8 HnL Hdbo Hmux Hcu
   wp_start as ⟨#Hzlg, Htok, #Hpeer, #Hcl, #Hsls, #Hboot, #Hcci, Hmb, #Hcap, #Hnet, Hfresh⟩
   -- the peer address's listen right and raft protocol, out of the fresh bundle (to `net.Listen` and
   -- `http.Serve`); the rest to `NewServer`
   icases memberFreshRes_peer _ _ _ _ rfl $$ Hfresh with ⟨⟨Haddr, Hpown⟩, Hfresh⟩
+  iunfold raftPeerAt at Hpown
+  icases Hpown with ⟨%Hlans, Hpown⟩
   iunfold bootPremiseOn at Hboot
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   iunfold memberBootOn at Hmb
@@ -108,7 +110,8 @@ theorem StartMemberAuth.wp_proof
   · iframe
     iframe #
     isplitr
-    · iapply Hboot
+    · iapply (bootstrapContractFAt_ofC (GF := GF) _ iprop(emp) _ _ γ id ctxs N dir)
+      iapply Hboot
       ipureintro
       refine ⟨?_, HU, hvs, hrule, hboot⟩
       unfold cfgOkOn cfgOk; simp [memberDataDir]
@@ -126,7 +129,6 @@ theorem StartMemberAuth.wp_proof
     · iapply memberFreshRes_boot _ _ _ rfl (srvWalDirOf_lit _); iexact Hfresh
     isplitr; · ipureintro; exact ⟨Hγn1, Hγn2⟩
     isplitr; · ipureintro; exact Hsloc
-    isplitr; · ipureintro; exact Hbuq
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, Hstk,
@@ -159,7 +161,7 @@ theorem StartMemberAuth.wp_proof
   have Hown : (netRh γn).owner peerAddr = id := by
     rw [netRh_owner]
     exact netOwner_of_mem γn.dir (by rw [Hγn2]; exact Hdirok.2.1) id peerAddr (by rw [Hγn2]; exact Hdir)
-  wp_apply (wp_RaftHandler Hmux srv γn id τ peerAddr Hown) as %h ⟨%_, Hh⟩
+  wp_apply (wp_RaftHandler Hmux srv γn id τ peerAddr Hlans Hown) as %h ⟨%_, Hh⟩
   · iframe #
   (try wp_auto)
   wp_apply wp_fork $$ [Hlis Hh HServeR]
@@ -207,19 +209,29 @@ theorem StartMemberAuth.wp_proof
     rw [show ρ.kv.au = true from hau]
     iframe Hrt Hcap
     iPkgInit
-  have h' := wp_Start false srv γA ci TM γa E ρ ρ.rd ρ.rd.raft.raft.boot.length Er γrn b (W64 0) (W64 0) (W64 0) x₀ N
+  have h' := wp_Start false false srv γA ci TM γa E ρ ρ.rd ρ.rd.raft.raft.boot.length Er γrn b (W64 0) (W64 0) (W64 0) x₀ N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
   simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
   -- (no-mode N3 m5a) the views at the deployment's auth setting, on (`memberBootOn`'s)
-  simp only [Option.isNone_none, Bool.true_and, srvStopReqK, rnWalTokLM, cond_false, hau] at h'
+  simp only [Option.isNone_none, Bool.true_and, srvStopReqK, rnWalTokLM, cond_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte, hau] at h'
   -- (#99 boot2) the hash monitors off: `Start`'s run configuration
   ihave HoffR := srvMonitorsRun_of_off srv E ρ.rd $$ Hoff
-  wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, ⟨#Hlb, -⟩, Hgo, Hlg3, Hsr, -⟩
+  -- (#102 item 6) an update after `Start` returns, to give the stop right up
+  iapply wp_fupd
+  wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, ⟨#Hlb, -⟩, Hgo, Hlg3, Hsr, -, ⟨%γg, %ddR, Hkit, Hright⟩⟩
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
   subst hEr hx₀
   icases srvStartReaders_offM srv E ρ.rd $$ Hsr with ⟨Hrslots, Hrun, -⟩
-  (try wp_auto)
+  -- (#102 item 6, 2026-12-27) this member is never stopped: its right given up
+  imod srvStopRight_giveUp srv γg E _ _ _ _ _ $$ Hright with #Hnv
+  ihave Hopen : srvServeOpen srv E $$ [Hkit]
+  · iunfold srvServeOpen
+    iexists γg
+    isplitr
+    · iexact Hnv
+    · iexact Hkit
+  imodintro
   iapply HΦ
   iright
   isplitr; · ipureintro; rfl

@@ -124,6 +124,81 @@ theorem log_prefix_of {l1 l2 : List (List Change)} (h : l1 <+: l2) :
   obtain ⟨t, rfl⟩ := h
   exact ⟨t, rfl⟩
 
+/-! ## The states the adapter meets -/
+
+/-- **A state built from its log**: nothing compacted, the base empty (`kvStateOf` of its log and its lease
+table), and no lease `0` in the table (a grant refuses it: `0` is a record's "no lease"). Every operation
+keeps it (`KMStateOk.step`) and a deployment starts with it (`kmStateOk_of`), so the adapter's invariant has it.
+Without it a state could hold records its log does not explain, and a revocation could delete them. -/
+def KMStateOk (σ : KVState) : Prop := σ = kvStateOf σ.log σ.leases ∧ W64 0 ∉ σ.leases.ids
+
+/-- The state of a log whose revision `0` has no change, with no lease. -/
+theorem kmStateOk_of (l : Log) (h : l[0]? = some []) : KMStateOk (kvStateOf l) := by
+  refine ⟨?_, by simp [kvStateOf, LeaseTable.ids]⟩
+  rw [kvStateOf_log l h]; rfl
+
+theorem KMStateOk.kvs {σ : KVState} (h : KMStateOk σ) : σ.kvs = stateAfter σ.log :=
+  (congrArg KVState.kvs h.1).trans (kvStateOf_kvs _)
+
+theorem KMStateOk.rev {σ : KVState} (h : KMStateOk σ) : σ.rev = σ.changes.length := by
+  have hc : σ.compacted = 0 := by rw [h.1]; rfl
+  simp only [KVState.rev, hc, Nat.zero_add]
+
+/-- A commit extends the state's log as the log's own commit. -/
+theorem log_commit (σ : KVState) (cs : List Change) : (σ.commit cs).log = commitLog σ.log cs := by
+  unfold KVState.commit commitLog KVState.log
+  split <;> simp
+
+theorem KMStateOk.commit {σ : KVState} (h : KMStateOk σ) (cs : List Change) :
+    KMStateOk (σ.commit cs) := by
+  refine ⟨?_, by rw [KVState.commit_leases]; exact h.2⟩
+  rw [log_commit, KVState.commit_leases]
+  exact (congrArg (fun s => KVState.commit s cs) h.1).trans
+    (kvStateOf_commitLog σ.log cs (by simp [KVState.log])).symm
+
+theorem KMStateOk.withLeases {σ : KVState} (h : KMStateOk σ) (T : LeaseTable) (hT : W64 0 ∉ T.ids) :
+    KMStateOk { σ with leases := T } :=
+  ⟨congrArg (fun s : KVState => { s with leases := T }) h.1, hT⟩
+
+/-- **Every operation keeps the state built from its log.** -/
+theorem KMStateOk.step {σ : KVState} (h : KMStateOk σ) (op : KVOp) : KMStateOk (kvOpStep op σ) := by
+  cases op with
+  | put o =>
+    simp only [kvOpStep]
+    split
+    · exact h
+    split
+    · exact h
+    · exact h.commit _
+  | range o => exact h
+  | deleteRange o => exact h.commit _
+  | txn t =>
+    simp only [kvOpStep]
+    split
+    · exact h.commit _
+    · exact h
+  | leaseGrant id ttl =>
+    simp only [kvOpStep]
+    split
+    · rename_i hg
+      refine h.withLeases _ ?_
+      unfold LeaseTable.ids
+      rw [List.map_append, List.mem_append]
+      rintro (h0 | h0)
+      · exact h.2 h0
+      · simp only [List.map_cons, List.map_nil, List.mem_singleton] at h0
+        exact hg.1 h0.symm
+    · exact h
+  | leaseRevoke id =>
+    simp only [kvOpStep]
+    split
+    · refine (h.commit (revokeChanges σ.kvs id)).withLeases _ ?_
+      intro h0
+      unfold LeaseTable.ids at h0
+      obtain ⟨p, hp, he⟩ := List.mem_map.1 h0
+      exact h.2 (List.mem_map.2 ⟨p, (List.mem_filter.1 hp).1, he⟩)
+    · exact h
+
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -489,12 +564,12 @@ theorem kmN_mask : (↑kmN : CoPset) ⊆ (⊤ \ ↑srvRaftN) \ ↑kvN := by
     fun h => ndot_ne_disjoint nroot (by decide) p ⟨hp, h⟩⟩
 
 /-- **The adapter's invariant** (see the file header): the KV state's shared half (`kvHalfAt`) and the
-right to step it, the list of its changes, the revisions' tokens minted (each at most the state's revision), and the application's
-property of the changes (`γ.W`). -/
+right to step it, the list of its changes, the revisions' tokens minted (each at most the state's revision), the state
+built from its log (`KMStateOk`), and the application's property of the changes (`γ.W`). -/
 def kmInv (γ : KMNames) : IProp GF :=
   iprop(∃ γs : GName, kvHalfAt γ.kv γs ∗ inv kmN iprop(∃ (σ : KVState) (m : GMap Nat Unit),
     ghostVar γs (1 : Qp).half σ ∗ monoListAuthOwn γ.ch 1 σ.changes ∗ ghostMapAuth γ.tok 1 m ∗
-    ⌜(∀ n, m.lookup n ≠ none → n ≤ σ.rev) ∧ γ.W σ.changes⌝))
+    ⌜((∀ n, m.lookup n ≠ none → n ≤ σ.rev) ∧ KMStateOk σ) ∧ γ.W σ.changes⌝))
 
 instance kmInv_persistent (γ : KMNames) : Persistent (kmInv (GF := GF) γ) := by
   unfold kmInv; infer_instance
@@ -502,7 +577,7 @@ instance kmInv_persistent (γ : KMNames) : Persistent (kmInv (GF := GF) γ) := b
 /-- **The adapter's start** from the KV state's shared half and the right to step it, with an application's property
 of its changes (`W`, true of the start's): its invariant, and the start's changes seen. -/
 theorem kmInv_alloc_half (γk : KVNames) (γs : GName) (σ0 : KVState) (W : List (List Change) → Prop)
-    (hW : W σ0.changes) :
+    (hW : W σ0.changes) (h0 : KMStateOk σ0) :
     kvHalfAt (GF := GF) γk γs ∗ ghostVar γs (1 : Qp).half σ0 ⊢ |={⊤}=> ∃ γ : KMNames, ⌜γ.kv = γk ∧ γ.W = W⌝ ∗
       kmInv γ ∗ monoListLbOwn γ.ch σ0.changes := by
   iintro ⟨#Hh, Hσ⟩
@@ -510,12 +585,12 @@ theorem kmInv_alloc_half (γk : KVNames) (γs : GName) (σ0 : KVState) (W : List
   imod (ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit)) with ⟨%γt, Ht⟩
   imod (inv_alloc kmN ⊤ iprop(∃ (σ : KVState) (m : GMap Nat Unit), ghostVar (GF := GF) γs (1 : Qp).half σ ∗
       monoListAuthOwn γc 1 σ.changes ∗ ghostMapAuth γt 1 m ∗
-      ⌜(∀ n, m.lookup n ≠ none → n ≤ σ.rev) ∧ W σ.changes⌝)) $$ [Hσ Hc Ht] with #Hinv
+      ⌜((∀ n, m.lookup n ≠ none → n ≤ σ.rev) ∧ KMStateOk σ) ∧ W σ.changes⌝)) $$ [Hσ Hc Ht] with #Hinv
   · inext
     iexists σ0, ∅
     iframe
     ipureintro
-    exact ⟨fun n hn => by simp at hn, hW⟩
+    exact ⟨⟨fun n hn => by simp at hn, h0⟩, hW⟩
   imodintro
   iexists ⟨γk, γc, γt, W⟩
   isplitr
@@ -528,12 +603,12 @@ theorem kmInv_alloc_half (γk : KVNames) (γs : GName) (σ0 : KVState) (W : List
 
 /-- `kmInv_alloc_half` from the KV state's half itself. -/
 theorem kmInv_alloc (γk : KVNames) (σ0 : KVState) (W : List (List Change) → Prop)
-    (hW : W σ0.changes) :
+    (hW : W σ0.changes) (h0 : KMStateOk σ0) :
     etcdKV (GF := GF) γk σ0 ⊢ |={⊤}=> ∃ γ : KMNames, ⌜γ.kv = γk ∧ γ.W = W⌝ ∗ kmInv γ ∗
       monoListLbOwn γ.ch σ0.changes := by
   iintro Hσ
   imod (kvHalfAt_allocH γk σ0 ⊤) $$ Hσ with ⟨%γs, #Hh, Hs⟩
-  iapply (kmInv_alloc_half γk γs σ0 W hW)
+  iapply (kmInv_alloc_half γk γs σ0 W hW h0)
   iframe Hh Hs
 
 /-- **A log the client saw has the application's property** (`γ.W`): it is a prefix of the
@@ -694,9 +769,10 @@ class KMWritable (γ : KMNames) : Prop where
 theorem KMWritable.of_true (γ : KMNames) (h : ∀ c, γ.W c) : KMWritable γ := ⟨fun _ _ _ => h _⟩
 
 /-- **A write's update at the adapter** (fired at most once): the KV's step by `op`, minting the
-token of the revision it makes; the step keeps the application's property (`hW`). -/
-theorem km_write_au (γ : KMNames) (l0 : List (List Change)) (op : KVOp)
-    (hW : ∀ σ : KVState, γ.W σ.changes → γ.W (kvOpStep op σ).changes) :
+token of the revision it makes; the step keeps the application's property at every state built from
+its log (`hW`). -/
+theorem km_write_au_ok (γ : KMNames) (l0 : List (List Change)) (op : KVOp)
+    (hW : ∀ σ : KVState, KMStateOk σ → γ.W σ.changes → γ.W (kvOpStep op σ).changes) :
     kmInv (GF := GF) γ ∗ monoListLbOwn γ.ch l0 ⊢ kvOpAu1 γ.kv op (kmWriteQ γ l0 op) := by
   have Hm := kmN_mask
   iintro ⟨#Hinv, #Hl0⟩
@@ -738,18 +814,18 @@ theorem km_write_au (γ : KMNames) (l0 : List (List Change)) (op : KVOp)
       have hfresh : m.lookup (σ.rev + 1) = none := by
         cases h : m.lookup (σ.rev + 1) with
         | none => rfl
-        | some _ => have := Hm.1 _ (by rw [h]; simp); omega
+        | some _ => have := Hm.1.1 _ (by rw [h]; simp); omega
       imod (ghost_map_insert (σ.rev + 1) () hfresh) $$ Ht with ⟨Ht, Htok⟩
       imod Hclose $$ [Hσ Hc Ht] with -
       · inext; iexists kvOpStep op σ, _; iframe
         ipureintro
-        refine ⟨fun n hn => ?_, hW σ Hm.2⟩
+        refine ⟨⟨fun n hn => ?_, Hm.1.2.step op⟩, hW σ Hm.1.2 Hm.2⟩
         by_cases hn1 : n = σ.rev + 1
         · omega
         · have : m.lookup n ≠ none := by
             have h' := GMap.lookup_insert_ne m (v := ()) (Ne.symm hn1)
             exact fun h0 => hn (by rw [← h0]; exact h')
-          have := Hm.1 n this; omega
+          have := Hm.1.1 n this; omega
       imodintro
       unfold kmWriteQ
       iframe Hlb' Hlb
@@ -760,8 +836,8 @@ theorem km_write_au (γ : KMNames) (l0 : List (List Change)) (op : KVOp)
     · imod Hclose $$ [Hσ Hc Ht] with -
       · inext; iexists kvOpStep op σ, m; iframe
         ipureintro
-        refine ⟨fun n hn => ?_, hW σ Hm.2⟩
-        have := Hm.1 n hn
+        refine ⟨⟨fun n hn => ?_, Hm.1.2.step op⟩, hW σ Hm.1.2 Hm.2⟩
+        have := Hm.1.1 n hn
         rcases hrev with h | h <;> omega
       imodintro
       unfold kmWriteQ
@@ -770,6 +846,12 @@ theorem km_write_au (γ : KMNames) (l0 : List (List Change)) (op : KVOp)
       · ipureintro; exact Hp.2
       rw [ite_cond_eq_false _ _ (eq_false hr)]
       itrivial
+
+/-- `km_write_au_ok` for a step that keeps the application's property at any state. -/
+theorem km_write_au (γ : KMNames) (l0 : List (List Change)) (op : KVOp)
+    (hW : ∀ σ : KVState, γ.W σ.changes → γ.W (kvOpStep op σ).changes) :
+    kmInv (GF := GF) γ ∗ monoListLbOwn γ.ch l0 ⊢ kvOpAu1 γ.kv op (kmWriteQ γ l0 op) :=
+  km_write_au_ok γ l0 op (fun σ _ => hW σ)
 
 /-! ## What the specs' replies give the model -/
 

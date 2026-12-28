@@ -1,0 +1,5 @@
+# (real start-up, 2026-12-24) its package variables with their initializers, which gorilla/websocket's initializer runs
+# (`flateReaderPool`, a pool holding a function that calls `NewReader`). The functions are names only.
+translate = ["!*", "compressionLevel", "levels", "errWriterClosed", "lengthExtraBits", "lengthBase", "offsetExtraBits",
+  "offsetCombined", "codegenOrder", "codeOrder", "lengthCodes", "lengthCodes1", "offsetCodes", "offsetCodes14",
+  "huffOffset", "fixedLiteralEncoding", "fixedOffsetEncoding", "offsetCodeCount", "_"]

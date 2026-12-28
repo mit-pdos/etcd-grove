@@ -1,0 +1,391 @@
+The functions of etc/tcb-baseline.txt that reach a variable of the five packages by calls of at most two callees
+(README.md, "The model's side"), with the path. No cuts, assumptions or checked facts.
+member, server.MainDeployment: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).leaseTimeToLive (at most 1)
+    (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).leaseTimeToLive
+    > go.etcd.io/etcd/server/v3/lease/leasehttp.TimeToLiveHTTP
+    > (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+    > (*vendor/golang.org/x/net/idna.Profile).process
+    > (*vendor/golang.org/x/net/idna.Profile).validateLabel
+member, server.MainDeployment: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).monitorClusterVersions (at most 1)
+    (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).monitorClusterVersions
+    > (*go.etcd.io/etcd/server/v3/etcdserver/version.Monitor).UpdateClusterVersionIfNeeded
+    > (*go.etcd.io/etcd/server/v3/etcdserver/version.Monitor).decideClusterVersion
+    > (*go.etcd.io/etcd/server/v3/etcdserver/version.Monitor).membersMinimalServerVersion
+    > (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).GetMembersVersions
+    > go.etcd.io/etcd/server/v3/etcdserver.getMembersVersions
+    > go.etcd.io/etcd/server/v3/etcdserver.getVersion
+    > (*net/http.Client).Get
+    > (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+    > (*vendor/golang.org/x/net/idna.Profile).process
+    > (*vendor/golang.org/x/net/idna.Profile).validateLabel
+member, server.MainDeployment: go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.addPeerToProber (at most 1)
+    go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.addPeerToProber
+    > (*github.com/xiang90/probing.prober).AddHTTP
+    > (*github.com/xiang90/probing.prober).AddHTTP$1
+    > (*net/http.Transport).RoundTrip
+    > (*net/http.Transport).roundTrip
+    > (*net/http.Transport).connectMethodForRequest
+    > net/http.canonicalAddr
+    > net/http.idnaASCIIFromURL
+    > net/http.idnaASCII
+    > (*vendor/golang.org/x/net/idna.Profile).ToASCII
+    > (*vendor/golang.org/x/net/idna.Profile).process
+    > (*vendor/golang.org/x/net/idna.Profile).validateLabel
+member, server.MainDeployment: go.etcd.io/etcd/server/v3/etcdserver/api/v3discovery.JoinCluster (at most 1)
+    go.etcd.io/etcd/server/v3/etcdserver/api/v3discovery.JoinCluster
+    > go.etcd.io/etcd/server/v3/etcdserver/api/v3discovery.newDiscovery
+    > go.etcd.io/etcd/client/v3.NewClientConfig
+    > go.etcd.io/etcd/client/v3.newTLSConfig
+    > (go.etcd.io/etcd/client/pkg/v3/transport.TLSInfo).ClientConfig
+    > (go.etcd.io/etcd/client/pkg/v3/transport.TLSInfo).ClientConfig$1
+    > crypto/tls.X509KeyPair
+    > crypto/tls.parsePrivateKey
+    > crypto/x509.ParseECPrivateKey
+    > crypto/x509.parseECPrivateKey
+    > crypto/ecdsa.ParseRawPrivateKey
+    > crypto/ecdsa.parseRawPrivateKey[*crypto/internal/fips140/nistec.P224Point]
+    > (*crypto/internal/fips140/nistec.P224Point).ScalarBaseMult
+    > (*crypto/internal/fips140/nistec.P224Point).generatorTable
+member, server.MainDeployment: go.etcd.io/etcd/server/v3/auth.newTokenProviderJWT (at most 1)
+    go.etcd.io/etcd/server/v3/auth.newTokenProviderJWT
+    > (*go.etcd.io/etcd/server/v3/auth.jwtOptions).Key
+    > (*go.etcd.io/etcd/server/v3/auth.jwtOptions).ecKey
+    > github.com/golang-jwt/jwt/v5.ParseECPrivateKeyFromPEM
+    > crypto/x509.ParseECPrivateKey
+    > crypto/x509.parseECPrivateKey
+    > crypto/ecdsa.ParseRawPrivateKey
+    > crypto/ecdsa.parseRawPrivateKey[*crypto/internal/fips140/nistec.P224Point]
+    > (*crypto/internal/fips140/nistec.P224Point).ScalarBaseMult
+    > (*crypto/internal/fips140/nistec.P224Point).generatorTable
+member, server.MainDeployment: go.etcd.io/etcd/server/v3/etcdserver.bootstrap (at most 1)
+    go.etcd.io/etcd/server/v3/etcdserver.bootstrap
+    > go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.NewRoundTripper
+    > go.etcd.io/etcd/client/pkg/v3/transport.NewTimeoutTransport
+    > go.etcd.io/etcd/client/pkg/v3/transport.NewTransport
+    > (go.etcd.io/etcd/client/pkg/v3/transport.TLSInfo).ClientConfig
+    > (go.etcd.io/etcd/client/pkg/v3/transport.TLSInfo).ClientConfig$1
+    > crypto/tls.X509KeyPair
+    > crypto/tls.parsePrivateKey
+    > crypto/x509.ParseECPrivateKey
+    > crypto/x509.parseECPrivateKey
+    > crypto/ecdsa.ParseRawPrivateKey
+    > crypto/ecdsa.parseRawPrivateKey[*crypto/internal/fips140/nistec.P224Point]
+    > (*crypto/internal/fips140/nistec.P224Point).ScalarBaseMult
+    > (*crypto/internal/fips140/nistec.P224Point).generatorTable
+member, server.MainDeployment: (*google.golang.org/grpc.ClientConn).Invoke (at most 1)
+    (*google.golang.org/grpc.ClientConn).Invoke
+    > google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+    > (*vendor/golang.org/x/net/idna.Profile).ToASCII
+    > (*vendor/golang.org/x/net/idna.Profile).process
+    > (*vendor/golang.org/x/net/idna.Profile).validateLabel
+member, server.MainDeployment: (*google.golang.org/grpc.ClientConn).NewStream (at most 1)
+    (*google.golang.org/grpc.ClientConn).NewStream
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+    > (*vendor/golang.org/x/net/idna.Profile).ToASCII
+    > (*vendor/golang.org/x/net/idna.Profile).process
+    > (*vendor/golang.org/x/net/idna.Profile).validateLabel
+member, server.MainDeployment: (*google.golang.org/grpc.Server).Serve (at most 2)
+    (*google.golang.org/grpc.Server).Serve
+    > (*google.golang.org/grpc.Server).Serve$3
+    > (*google.golang.org/grpc.Server).handleRawConn
+    > (*google.golang.org/grpc.Server).newHTTP2Transport
+    > google.golang.org/grpc/internal/transport.NewServerTransport
+    > (*google.golang.org/grpc/credentials.tlsCreds).ServerHandshake
+    > (*crypto/tls.Conn).Handshake
+    > (*crypto/tls.Conn).HandshakeContext
+    > (*crypto/tls.Conn).handshakeContext
+    > (*crypto/tls.Conn).clientHandshake$bound
+    > (*crypto/tls.Conn).clientHandshake
+    > (*crypto/tls.clientHandshakeStateTLS13).handshake
+    > (*crypto/tls.clientHandshakeStateTLS13).readServerCertificate
+    > crypto/tls.verifyHandshakeSignature
+    > crypto/ecdsa.VerifyASN1
+    > crypto/ecdsa.verifyFIPS[*crypto/internal/fips140/nistec.P224Point]
+    > crypto/internal/fips140/ecdsa.Verify[*crypto/internal/fips140/nistec.P224Point]
+    > crypto/internal/fips140/ecdsa.verify[*crypto/internal/fips140/nistec.P224Point]
+    > crypto/internal/fips140/ecdsa.verifyGeneric[*crypto/internal/fips140/nistec.P224Point]
+    > (*crypto/internal/fips140/nistec.P224Point).ScalarBaseMult
+    > (*crypto/internal/fips140/nistec.P224Point).generatorTable
+member, server.MainDeployment: (*net/http.Client).Do (at most 1)
+    (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+    > (*vendor/golang.org/x/net/idna.Profile).process
+    > (*vendor/golang.org/x/net/idna.Profile).validateLabel
+member, server.MainDeployment: (*net/http.Client).Get (at most 1)
+    (*net/http.Client).Get
+    > (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+    > (*vendor/golang.org/x/net/idna.Profile).process
+    > (*vendor/golang.org/x/net/idna.Profile).validateLabel
+member, server.MainDeployment: net/http.Serve (at most 2)
+    net/http.Serve
+    > (*net/http.Server).Serve
+    > (*net/http.conn).serve
+    > (*crypto/tls.Conn).HandshakeContext
+    > (*crypto/tls.Conn).handshakeContext
+    > (*crypto/tls.Conn).clientHandshake$bound
+    > (*crypto/tls.Conn).clientHandshake
+    > (*crypto/tls.clientHandshakeStateTLS13).handshake
+    > (*crypto/tls.clientHandshakeStateTLS13).readServerCertificate
+    > crypto/tls.verifyHandshakeSignature
+    > crypto/ecdsa.VerifyASN1
+    > crypto/ecdsa.verifyFIPS[*crypto/internal/fips140/nistec.P224Point]
+    > crypto/internal/fips140/ecdsa.Verify[*crypto/internal/fips140/nistec.P224Point]
+    > crypto/internal/fips140/ecdsa.verify[*crypto/internal/fips140/nistec.P224Point]
+    > crypto/internal/fips140/ecdsa.verifyGeneric[*crypto/internal/fips140/nistec.P224Point]
+    > (*crypto/internal/fips140/nistec.P224Point).ScalarBaseMult
+    > (*crypto/internal/fips140/nistec.P224Point).generatorTable
+member, server.MainDeployment: (*net/http.Transport).CloseIdleConnections (at most 1)
+    (*net/http.Transport).CloseIdleConnections
+    > (*net/http.persistConn).close
+    > (*net/http.persistConn).closeLocked
+    > (*net/http.Transport).decConnsPerHost
+    > (*net/http.Transport).startDialConnForLocked
+    > (*net/http.Transport).startDialConnForLocked$1
+    > (*net/http.Transport).dialConnFor
+    > (*net/http.Transport).dialConn
+    > (*net/http.Transport).http2AddConn
+    > (*net/http/internal/http2.Transport).AddConn
+    > net/http/internal/http2.authorityAddr
+    > vendor/golang.org/x/net/idna.ToASCII
+    > (*vendor/golang.org/x/net/idna.Profile).process
+    > (*vendor/golang.org/x/net/idna.Profile).validateLabel
+member, server.MainDeployment: (*net/http.Transport).RoundTrip (at most 1)
+    (*net/http.Transport).RoundTrip
+    > (*net/http.Transport).roundTrip
+    > (*net/http.Transport).connectMethodForRequest
+    > net/http.canonicalAddr
+    > net/http.idnaASCIIFromURL
+    > net/http.idnaASCII
+    > (*vendor/golang.org/x/net/idna.Profile).ToASCII
+    > (*vendor/golang.org/x/net/idna.Profile).process
+    > (*vendor/golang.org/x/net/idna.Profile).validateLabel
+member, server.MainDeployment: go.etcd.io/etcd/client/pkg/v3/transport.NewTimeoutTransport (at most 1)
+    go.etcd.io/etcd/client/pkg/v3/transport.NewTimeoutTransport
+    > go.etcd.io/etcd/client/pkg/v3/transport.NewTransport
+    > (go.etcd.io/etcd/client/pkg/v3/transport.TLSInfo).ClientConfig
+    > (go.etcd.io/etcd/client/pkg/v3/transport.TLSInfo).ClientConfig$1
+    > crypto/tls.X509KeyPair
+    > crypto/tls.parsePrivateKey
+    > crypto/x509.ParseECPrivateKey
+    > crypto/x509.parseECPrivateKey
+    > crypto/ecdsa.ParseRawPrivateKey
+    > crypto/ecdsa.parseRawPrivateKey[*crypto/internal/fips140/nistec.P224Point]
+    > (*crypto/internal/fips140/nistec.P224Point).ScalarBaseMult
+    > (*crypto/internal/fips140/nistec.P224Point).generatorTable
+member, server.MainDeployment: go.etcd.io/etcd/server/v3/etcdserver.bootstrapExistingClusterNoWAL (at most 1)
+    go.etcd.io/etcd/server/v3/etcdserver.bootstrapExistingClusterNoWAL
+    > go.etcd.io/etcd/server/v3/etcdserver.GetClusterFromRemotePeers
+    > go.etcd.io/etcd/server/v3/etcdserver.getClusterFromRemotePeers
+    > (*net/http.Client).Get
+    > (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+    > (*vendor/golang.org/x/net/idna.Profile).process
+    > (*vendor/golang.org/x/net/idna.Profile).validateLabel
+member, client.Orchestrator: (*google.golang.org/grpc.ClientConn).Invoke (at most 1)
+    (*google.golang.org/grpc.ClientConn).Invoke
+    > google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+    > (*vendor/golang.org/x/net/idna.Profile).ToASCII
+    > (*vendor/golang.org/x/net/idna.Profile).process
+    > (*vendor/golang.org/x/net/idna.Profile).validateLabel
+member, client.Orchestrator: (*google.golang.org/grpc.ClientConn).NewStream (at most 1)
+    (*google.golang.org/grpc.ClientConn).NewStream
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+    > (*vendor/golang.org/x/net/idna.Profile).ToASCII
+    > (*vendor/golang.org/x/net/idna.Profile).process
+    > (*vendor/golang.org/x/net/idna.Profile).validateLabel
+member, client.Orchestrator: (*net/http.Transport).RoundTrip (at most 1)
+    (*net/http.Transport).RoundTrip
+    > (*net/http.Transport).roundTrip
+    > (*net/http.Transport).decConnsPerHost
+    > (*net/http.Transport).startDialConnForLocked
+    > (*net/http.Transport).startDialConnForLocked$1
+    > (*net/http.Transport).dialConnFor
+    > (*net/http.Transport).dialConn
+    > (*crypto/tls.Conn).HandshakeContext
+    > (*crypto/tls.Conn).handshakeContext
+    > (*crypto/tls.Conn).clientHandshake$bound
+    > (*crypto/tls.Conn).clientHandshake
+    > (*crypto/tls.clientHandshakeStateTLS13).handshake
+    > (*crypto/tls.clientHandshakeStateTLS13).readServerCertificate
+    > crypto/tls.verifyHandshakeSignature
+    > crypto/ecdsa.VerifyASN1
+    > crypto/ecdsa.verifyFIPS[*crypto/internal/fips140/nistec.P224Point]
+    > crypto/internal/fips140/ecdsa.Verify[*crypto/internal/fips140/nistec.P224Point]
+    > crypto/internal/fips140/ecdsa.verify[*crypto/internal/fips140/nistec.P224Point]
+    > crypto/internal/fips140/ecdsa.verifyGeneric[*crypto/internal/fips140/nistec.P224Point]
+    > (*crypto/internal/fips140/nistec.P224Point).ScalarBaseMult
+    > (*crypto/internal/fips140/nistec.P224Point).generatorTable
+member, client.Orchestrator: go.etcd.io/etcd/client/pkg/v3/transport.NewTimeoutTransport (at most 1)
+    go.etcd.io/etcd/client/pkg/v3/transport.NewTimeoutTransport
+    > go.etcd.io/etcd/client/pkg/v3/transport.NewTransport
+    > (go.etcd.io/etcd/client/pkg/v3/transport.TLSInfo).ClientConfig
+    > (go.etcd.io/etcd/client/pkg/v3/transport.TLSInfo).ClientConfig$1
+    > crypto/tls.X509KeyPair
+    > crypto/tls.parsePrivateKey
+    > crypto/x509.ParseECPrivateKey
+    > crypto/x509.parseECPrivateKey
+    > crypto/ecdsa.ParseRawPrivateKey
+    > crypto/ecdsa.parseRawPrivateKey[*crypto/internal/fips140/nistec.P224Point]
+    > (*crypto/internal/fips140/nistec.P224Point).ScalarBaseMult
+    > (*crypto/internal/fips140/nistec.P224Point).generatorTable
+k8s, dist.Orchestrator: (*google.golang.org/grpc.ClientConn).Invoke (at most 1)
+    (*google.golang.org/grpc.ClientConn).Invoke
+    > google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+    > (*vendor/golang.org/x/net/idna.Profile).ToASCII
+    > (*vendor/golang.org/x/net/idna.Profile).process
+    > (*vendor/golang.org/x/net/idna.Profile).validateLabel
+k8s, dist.NodeDeployment: (*k8s.io/apiserver/pkg/storage/feature.defaultFeatureSupportChecker).CheckClient (at most 1)
+    (*k8s.io/apiserver/pkg/storage/feature.defaultFeatureSupportChecker).CheckClient
+    > (*k8s.io/apiserver/pkg/storage/feature.defaultFeatureSupportChecker).checkClient
+    > (*k8s.io/apiserver/pkg/storage/feature.defaultFeatureSupportChecker).checkClient$1
+    > (*k8s.io/apiserver/pkg/storage/feature.defaultFeatureSupportChecker).checkClient$1$1
+    > (*k8s.io/apiserver/pkg/storage/feature.defaultFeatureSupportChecker).clientSupportsRequestWatchProgress
+    > k8s.io/apiserver/pkg/storage/feature.endpointSupportsRequestWatchProgress
+    > (*go.etcd.io/etcd/client/v3/kubernetes.Client).Status
+    > (*go.etcd.io/etcd/client/v3.maintenance).Status
+    > (*go.etcd.io/etcd/client/v3.retryMaintenanceClient).Status
+    > (*go.etcd.io/etcd/api/v3/etcdserverpb.maintenanceClient).Status
+    > (*google.golang.org/grpc.ClientConn).Invoke
+    > google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+    > (*vendor/golang.org/x/net/idna.Profile).ToASCII
+    > (*vendor/golang.org/x/net/idna.Profile).process
+    > (*vendor/golang.org/x/net/idna.Profile).validateLabel
+k8s, dist.NodeDeployment: (*google.golang.org/grpc.ClientConn).Invoke (at most 1)
+    (*google.golang.org/grpc.ClientConn).Invoke
+    > google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+    > (*vendor/golang.org/x/net/idna.Profile).ToASCII
+    > (*vendor/golang.org/x/net/idna.Profile).process
+    > (*vendor/golang.org/x/net/idna.Profile).validateLabel
+k8s, dist.NodeDeployment: (*google.golang.org/grpc.ClientConn).NewStream (at most 1)
+    (*google.golang.org/grpc.ClientConn).NewStream
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+    > (*vendor/golang.org/x/net/idna.Profile).ToASCII
+    > (*vendor/golang.org/x/net/idna.Profile).process
+    > (*vendor/golang.org/x/net/idna.Profile).validateLabel

@@ -255,6 +255,14 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           #Hmsl, %HmsL, Hraw, ⟨%ss, #Hss, %Hr'⟩, #Hhs, #HhsC, %Hp', ⟨%rsL, #Hrs, #Hrsok⟩⟩
         subst HmsL
         obtain ⟨-, HLA, Hfit, Hlast, Horder⟩ := HA'
+        icases readySnap_other_leader γ.node.cl srvClusterN γ.id rd _ [] _ l $$ HrSn with ⟨%Hother, HrSn⟩
+        ihave %Hreceiver := enteredByCluster_mem γ.node.cl γ.id $$ Hentered
+        have Hremote : ∀ id, γ.node.cl.leaderIds ≠ GMap.listToSet [id] := by
+          intro id he
+          obtain ⟨sender, hm, hne⟩ := Hother
+          rw [he, GMap.elem_of_list_to_set, List.mem_singleton] at hm
+          rw [he, GMap.elem_of_list_to_set, List.mem_singleton] at Hreceiver
+          exact hne (hm.trans Hreceiver.symm)
         iunfold readySnap at HrSn
         icases HrSn with ⟨%Hl, Hsn, #HcL, #Hcert, ⟨%k, %old, %Hk, Hlog, Hend⟩, #Hgiven, #HcLbS,
           ⟨#HsnLoc, #HrestoreSrc, -⟩, -, %Hrns⟩
@@ -604,7 +612,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             isplitr
             · ipureintro
               exact ⟨HLA, hlenA, Hb61, Hbb, Hbwa.imp_right (fun h => by rw [hlenA]; exact h),
-                (by rw [hlenA]; exact Hbc0), Hrns⟩
+                (by rw [hlenA]; exact Hbc0), Hrns, Hremote⟩
             isplitr
             · ihave %HceL : iprop(⌜ceL.length = ([] : List EntryModel).length⌝) $$ []
               · iunfold entriesAt at Hcea; icases Hcea with ⟨%H, -⟩; ipureintro; exact H
@@ -751,7 +759,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           ihave #HSave := walSaveRn_spec _ γ.wal.h γ.ss si rfl (1 : Qp).half _ _ _ _ _ _ $$ Hsti
           wp_apply HSave $$ [$Hwo $Hrd $HhsC $Hes $Hesw $HAU] as %err Hres
           icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨#HhLbP, Hwv, -, #HhLb, %Hsv⟩, #HlenS, -⟩ |
-            ⟨%Herr, -, -⟩)
+            ⟨%Herr, #Hrde, -, -⟩)
           rotate_left
           · -- (fork fix 0009) a refused oversized batch: `lg.Fatal`
             rcases err with ei | _
@@ -793,7 +801,8 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           ihave Hwo := rnWalTok_open γ r (1 : Qp).half $$ Hwt
           -- (P5) `Sync` makes the `Save`'s record durable (its length bound): the batch enters after it
           ihave #HSync := walSync_spec _ γ.wal.h γ.ss si rfl (1 : Qp).half (Hs.length + 1) $$ Hsti
-          wp_apply HSync $$ [$Hwo $Hrd $HlenS] as %err ⟨Hwo, Hrd, #Hsynced⟩
+          wp_apply HSync $$ [$Hwo $Hrd $HlenS] as %err ⟨%Hserr, Hwo, Hrd, #Hsynced⟩
+          subst Hserr
           ihave Hwt : rnWalTok γ r (1 : Qp).half $$ [Hwo]
           · iunfold rnWalTok; iexists _; iframe Hst Hwo
           -- (D14, ledger 2026-12-12) the batch's hard state synced: the WAL's commit lower bound at the snapshot's
@@ -819,21 +828,6 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             iExactEq Hsynced
             simp
           ihave #HcLb := Perennial.EtcdGrove.etcd_dist.Skel.walCommitLb_le γ.wal.h hge $$ HcLb0
-          rcases err with ei | _
-          · wp_auto
-            wp_apply wp_Error $$ [$Hzap] as %f -
-            wp_apply wp_slice_literal
-            try (isplitr; (ipureintro; rfl))
-            try iintro %_ ⟨_, -⟩
-            try wp_auto
-            -- (focused: `wp_apply` overflows the stack on the long continuation)
-            wp_bind (App (App (Val _) (Val _)) (Val _))
-            iapply wp_Fatal lg $$ [$Hzap]
-            · iexact Hlgnn
-            inext
-            iintro %v Hf
-            iexfalso
-            iexact Hf
           wp_auto_lc 3
           -- (2026-11-03, R2b-3) *enter*, after the `Save`; (P5) after the `Sync`, the batch's record synced
           -- (`rnDurK_enter.law`: a snapshot batch need not be commit-only)
@@ -1650,7 +1644,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               ⌜(∃ σ', walRead (Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)]) = some σ') ∧
                 walLastHS Hs = p⌝))) $$ Hsti
         wp_apply HSave $$ [$Hwo $Hrd $HhsC $Hes $Hesw $HAU] as %err Hres
-        icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨-, Hwv, #Hop, #HhLbB, %Hsv⟩, -, Hsync⟩ | ⟨%Herr, -, -⟩)
+        icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨-, Hwv, #Hop, #HhLbB, %Hsv⟩, -, Hsync⟩ | ⟨%Herr, #Hrde, -, -⟩)
         rotate_left
         · -- (fork fix 0009) a refused oversized batch: `lg.Fatal`
           rcases err with ei | _

@@ -28,9 +28,11 @@ variable [sem : go.Semantics]
 /-- **`conn.NewStream(ctx, desc, method, opts...)`** on a connection with no default call options
 (`grpcConn conn addrs ics [] Ok`) dialed with the options `d` (`grpcConnOpts conn d`, `NewClient`'s):
 grpc calls the connection's stream interceptor (`d.streamIc`, the last `WithStreamInterceptor`'s)
-with grpc's streamer and the caller's arguments, or, with none, calls the streamer (below), whose contract is
-`grpcStreamerOk streamCallOptsOk conn addrs Ok` (`InvGrpcStreamer.lean`: one client stream of a
-streaming method registered at `addrs`, the caller's metadata delivered, grpc's errors). Stated as a
+with grpc's streamer and the caller's arguments, or, with none, calls the streamer (below).
+The same streamer supports `grpcStreamerOk` for ordinary registrations and `grpcStreamerEndOk`
+for server-streaming methods with a synchronous completion predicate at every address.
+The latter certifies the response list at EOF after a first successful receive
+(`InvGrpcStreamer.lean`). Both take `streamCallOptsOk`. Stated as a
 weakest precondition, for any postcondition `Ψ`: the call's behavior is the interceptor's, or the
 streamer's (as `ClientConn.Invoke`'s, and SpecPlan's `ClientConn.NewStream`). True of grpc-go v1.84
 (`stream.go`: `NewStream` combines the connection's default call options, none here, with `opts`,
@@ -60,6 +62,7 @@ abbrev grpc.ClientConn.NewStream.spec : Prop :=
   isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ grpcConn conn addrs ics [] Ok ∗
       grpcConnOpts conn d ∗
       (∀ str : GoFunc, grpcStreamerOk streamCallOptsOk conn addrs Ok str -∗
+        grpcStreamerEndOk streamCallOptsOk conn addrs Ok str -∗
         match d.streamIc with
         | none => WP (streamerCall str #ctx #desc #conn #method #opts) {{ Ψ }}
         | some si => WP (streamIcCall si #ctx #desc #conn #method str #opts) {{ Ψ }}) ⊢

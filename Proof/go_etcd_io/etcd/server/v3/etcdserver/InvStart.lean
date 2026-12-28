@@ -34,6 +34,7 @@ starts `run`. Everything else is `NewServer`'s, and is stated here as it is when
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRun
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.GoAttachInit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeBridge
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Inv
@@ -61,11 +62,11 @@ abbrev srvSnapCatchUpAddr (s : Loc) : Loc := srvCfgFieldAddr s go!"SnapshotCatch
 end addrs
 
 /-- **The read loop's reader slots `start` hands on** (revoke-open review round 1, S2, 2026-11-06):
-`read.mux`'s `actualMaxReaders` less the revocation's outer pool's `srvRevokePoolN`, which `start`
-keeps (`srvStarted`'s and `srvStartReaders`' count, `start_gives_views`'s). Named here, where the
+`read.mux`'s `actualMaxReaders` less the revocation's outer pool's `srvRevokePoolN`, `leasePrimaryLoop`'s and
+(#102 item 6, C0, 2026-12-22) `monitorKVHash`'s, which `start` keeps (`srvStarted`'s and `srvStartReaders`' count, `start_gives_views`'s). Named here, where the
 slots are owned, so that a change of the revocation's pool changes this body and no exported text;
 the members' stocks are written with it (`etcdstart.memberReadN`). -/
-def srvStartReadN : Nat := Int.toNat sync.rwmutex.actualMaxReaders - srvRevokePoolN - 1
+def srvStartReadN : Nat := Int.toNat sync.rwmutex.actualMaxReaders - srvRevokePoolN - 1 - 1
 
 /-- At least one slot (each consumer splits off one gRPC slot). -/
 theorem one_le_srvStartReadN : 1 ≤ srvStartReadN := by
@@ -101,7 +102,7 @@ def srvFieldsBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : M
       srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ leadCell (srvLeadAddr s) cl v.memberID ∗
       cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
-      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore (· = []) ∗ srvBeHooked s γ ci cl E (PrW := PrW) (TMs := TMs) (TMh := TMh) ∗
+      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore CorruptionCheck.noSpaceOnly ∗ srvBeHooked s γ ci cl E (PrW := PrW) (TMs := TMs) (TMh := TMh) ∗
       -- (lease timing S5 stage B, 2026-12-06) the claim fields (`NewServer`'s)
       srvLeaseClaimInv s E.γcl γk)
 
@@ -359,7 +360,7 @@ def isServerBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp 
     "Htpp" ∷ srvTpPend s E.authMode ∗
     "Hdone" ∷ (∃ c : Loc, srvDoneAddr s ↦ c) ∗
     "Hstop" ∷ (∃ c : Loc, srvStopAddr s ↦ c) ∗
-    "Hstopping" ∷ (∃ c : Loc, srvStoppingAddr s ↦ c) ∗
+    "Hstopping" ∷ srvStoppingBuilt s ∗
     "Hctx" ∷ (∃ c : GoInterface, srvCtxAddr s ↦ c) ∗
     "Hcancel" ∷ (∃ c : GoFunc, srvCancelAddr s ↦ c) ∗
     "Hread" ∷ (∃ r : Loc, srvReadAddr s ↦ r) ∗
@@ -405,8 +406,10 @@ def srvStarted (s : Loc) (γr : ReadNames) (ρ : ReqNames) (RQ : w64 → w64 →
     "Hrds" ∷ ([∗list] _x ∈ List.replicate srvStartReadN (), srvReadReader s γr) ∗
     -- (lease timing S5 stage B, 2026-12-07) `leasePrimaryLoop`'s, for the server's life
     "Hlrd" ∷ srvReadReader s γr ∗
+    -- (#102 item 6, C0, 2026-12-22) `monitorKVHash`'s, for the server's life
+    "Hmrd" ∷ srvReadReader s γr ∗
     "Hwgs" ∷ ([∗list] _x ∈ List.replicate
-      (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) (), srvWgReader s) ∗
+      (Int.toNat sync.rwmutex.actualMaxReaders - 2 - 2 * srvRevokePoolN) (), srvWgReader s) ∗
     "Hlcs" ∷ ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (),
       ∃ n : Loc, srvLeaderChangedAddr s ↦□ n ∗ notifyReader n))
 
@@ -548,73 +551,6 @@ theorem replicate_take2 (P : IProp GF) (M : Nat) (h : 2 ≤ M) :
   icases BigSepL.bigSepL_cons.1 $$ H with ⟨H1, Hs⟩
   icases BigSepL.bigSepL_cons.1 $$ Hs with ⟨H2, Hs⟩
   iframe H1 H2 Hs
-
-/-- Copies of `P` as copies of `Q`, given a persistent `R` with which `P` gives `Q`. -/
-theorem replicate_map (P Q R : IProp GF) [Persistent R] (M : Nat) (h : R ∗ P ⊢ Q) :
-    R ∗ ([∗list] _x ∈ List.replicate M (), P) ⊢ [∗list] _x ∈ List.replicate M (), Q := by
-  iintro ⟨#HR, Hs⟩
-  iapply BigSepL.bigSepL_impl $$ Hs
-  iintro !> %k %x %_ HP
-  iapply h
-  iframe HR HP
-
-/-- **`GoAttach`'s protocol, set up** (`start`): from the `stopping` channel's closer view, the
-zero `wg` and `wgMu`, and the fields the protocol reads, the protocol (`srvGoAttachOk`), the
-closer's token (`run`'s shutdown's) and the reader slots of `wgMu`. -/
-theorem goAttach_init (s ch : Loc) (γch : ChanNames) (c : GoInterface) (l : Loc)
-    (hbound : 2 * threadBound GF ≤ 2 ^ 31) :
-    ⊢ srvStoppingAddr' s ↦□ ch -∗ ownStopChan ch γch iprop(True) .Pending -∗
-      srvWgAddr s ↦ (zero_val sync.WaitGroup) -∗ srvWgMuAddr s ↦ (zero_val sync.RWMutex) -∗
-      srvCtxAddr s ↦□ c -∗ srvLgAddr s ↦□ l -∗ zapLoggerOk l -∗ raftPool (srvLgReader s) ={⊤}=∗
-      ∃ γ : GoNames, srvGoAttachOk s γ ∗ token γ.close ∗
-        [∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
-          srvWgReaderAt s γ := by
-  iintro #Hchf Hch Hwg HwgMu #Hctx #Hlg #Hlz #HrP
-  unfold ownStopChan
-  icases Hch with ⟨%γchi, #Hint, Hflag⟩
-  imod sync.init_WaitGroup goAttachWGN (srvWgAddr s) $$ Hwg with ⟨%γwg, #Hiswg, Hctr, Hwait⟩
-  imod ghostVar_alloc true with ⟨%γb, Hb⟩
-  icases ghostVar_halves γb true $$ Hb with ⟨Hb1, Hb2⟩
-  imod token_alloc with ⟨%γclose, Hclose⟩
-  imod token_alloc with ⟨%γwt, Hwt⟩
-  imod ownTokAuth_alloc with ⟨%γrun, Hrun⟩
-  imod ownTokAuth_alloc with ⟨%γpend, Hpend⟩
-  ihave H0 := levelToks_zero (GF := GF) 0
-  ihave H1 := levelToks_zero (GF := GF) 1
-  let γ : GoNames := ⟨γb, γclose, γwg, γrun, γch, γchi, γwt, γpend⟩
-  imod inv_alloc goAttachN ⊤ (goAttachInv γ) $$ [Hb2 Hctr Hrun Hpend H0 H1 Hwait Hwt] with #Hinv
-  · inext
-    iunfold goAttachInv
-    iexists true, (W32 0), 0, 0, DFrac.own 1
-    iframe Hb2 Hctr Hrun Hpend H0 H1
-    isplitr
-    · ipureintro; constructor <;> simp
-    isplitr
-    · ipureintro; exact Or.inl rfl
-    iright
-    iframe Hwait Hwt
-    ipureintro; rfl
-  imod sync.init_RWMutex (wgMuP γ) (srvWgMuAddr s) $$ [Hb1 Hflag] HwgMu with Hslots
-  · inext
-    iunfold wgMuP
-    iexists true
-    iframe Hb1
-    iunfold stopPart
-    simp only [↓reduceIte]
-    iexact Hflag
-  icases sync.ownRWMutex_slots_guard _ _ $$ Hslots with ⟨Hslots, #Hguard⟩
-  ihave #Hok : srvGoAttachOk s γ $$ []
-  · iunfold srvGoAttachOk
-    iexists ch, c
-    iframe #
-    ipureintro; exact hbound
-  imodintro
-  iexists γ
-  iframe Hok Hclose
-  iapply replicate_map _ _ (srvGoAttachOk s γ) $$ [$Hok $Hslots]
-  iintro ⟨#Hok', Hslot⟩
-  iunfold srvWgReaderAt
-  iframe Hok' Hslot
 
 end lemmas
 

@@ -73,7 +73,7 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- Keep the successful RLock result for release. The separate persistent
 facts support the writer and a linearizable prefix read before it starts. -/
-theorem wp_RLock_reader_check [π : NetProtoGS]
+theorem wp_RLock_reader_check [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [π : NetProtoGS]
     (cl : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (hauth : Γ.auth = false)
     (γ : KMNames) (hγ : γ.kv = Γ.kv) (pfx : GoString) (m : Loc) (rid lo : w64)
     (hlen : (readerPrefix pfx).length ≤ recipesPfxMax) :

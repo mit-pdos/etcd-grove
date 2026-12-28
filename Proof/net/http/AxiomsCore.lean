@@ -50,8 +50,6 @@ theorem from it (until then the axiom `X_ok`, which named the entry: an instance
 body refuted it, vasnesterov/etcd-grove `Audit/NoGoSemantics.lean`). No witness yet: each needs a shared model of the predicates it is
 stated in (`respWriter`, `reqOwn`, `muxOwn`, `httpListenerAt`, `handlerOk`, `readerOkUntil`, ...;
 `notes/axiom-review/pinN2-http.md`; the net/http reference implementation, #24 phase 7). -/
-def Serve_implSpec (impl : val) (H : HttpNet GF) : Prop := Serve_specOf impl H
-
 def MaxBytesReader_implSpec (impl : val) : Prop :=
   ∀ (wr : GoInterface) (ri : GoInterfaceOk) (S F : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (n : w64) (hs : List (GoString × GoString)),
@@ -85,7 +83,7 @@ def Error_implSpec (impl : val) (H : HttpNet GF) : Prop :=
 
 def NewRequest_implSpec (impl : val) : Prop :=
   ∀ (meth u : GoString) (body : GoInterface) (K : Body) (host path : GoString),
-    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/members/hashkv"))) →
+    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/leases/internal" ∨ path = go!"/members/hashkv"))) →
     urlHostOk host → path.head? = some (W8 47) →
     (meth = go!"POST" ∨ meth = go!"GET") →
     ⊢ {{ bodyHas (GF := GF) body K }}
@@ -277,7 +275,7 @@ read from the record `Q` (`HttpPreds`, `Preds.lean`), and, for the methods of a 
 record `httpPredsLit` and the opaque bodies, so that each names every opaque it speaks of (pin gate G-6); each old
 statement is a theorem from its axiom (`rfl` of the predicates, `MethodUnfold` of the entry). -/
 
-def Serve_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop := Serve_specOfP impl Q H
+def ServerServe_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop := ServerServe_specOfP impl Q H
 
 def Error_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
   ∀ (wr : GoInterface) (a : GoString) (R : HReq) (γk : GName) (msg : GoString) (code : w64),
@@ -290,7 +288,7 @@ def Error_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
 
 def NewRequest_implSpecP (impl : val) (Q : HttpPreds GF) : Prop :=
   ∀ (meth u : GoString) (body : GoInterface) (K : Body) (host path : GoString),
-    (u = Q.urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/members/hashkv"))) →
+    (u = Q.urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/leases/internal" ∨ path = go!"/members/hashkv"))) →
     urlHostOk host → path.head? = some (W8 47) →
     (meth = go!"POST" ∨ meth = go!"GET") →
     ⊢ {{ bodyHas (GF := GF) body K }}
@@ -476,13 +474,9 @@ def respRead_implSpecP (nImpl bImpl eImpl gImpl cImpl : val) (Q : HttpPreds GF) 
     respRead_implSpec1P gImpl (go.GoType.PointerType _root_.Perennial.net.http.gzipReader.ty) Q H ∧
     respRead_implSpec1P cImpl (go.GoType.PointerType _root_.Perennial.net.http.cancelTimerBody.ty) Q H
 
-def respReadAny_of_specP (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
-  ∀ (rd : GoInterface) (R : HReq) (γk : GName) (st : w64) (r : List w8),
-    respReaderP Q H rd R γk st r ⊢ respReadAnyP Q rd
-
 def ReadAll_any_specP (Q : HttpPreds GF) : Prop :=
   ∀ (rd : GoInterface),
-    ⊢ {{ respReadAnyP Q rd }}
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ respReadAnyP Q rd }}
         (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
           ∃ bs : List w8, sl ↦* bs ∗ errStrOk err ∗ netErrP Q err }}
@@ -603,19 +597,58 @@ theorem reserveAddr_at (E : CoPset) (a : GoString) (P : Proto GF) (hP : P.srvOk)
   iunfold httpProtoAt
   iframe Hp Hx
 
-/-- (rafthttp stage 6d, 2026-10-24: the examples' members serving their raft handler) `http.Serve`
-of a registered listener with a handler of its address's protocol (`Serve_spec`): it serves each
-request on its own goroutine, lending it one of `httpProcSlots` copies of the handler's resource,
-and returns an error if it returns. It replaces D21 M5's `net/http.Serve` axiom (on the opaque
-`raftHandlerOf`): what that axiom asserted of rafthttp's handlers is now proved (`Transport.Handler`,
-`handlerOk`), and the deployment fact (the address served by its member's handler) is the
-registration's (`httpListenerAt`, over `httpProtoAtG`; until 2026-12-04 the axiom `register`) and the directory's
-(`netOwner`).
-(etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
-the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
-theorem `Serve_implOk_lit`. -/
-axiom Serve_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
-    Serve_implSpecP _root_.Perennial.net.http.Serve.impl (httpPredsLit : HttpPreds GF) H
+/-- **`(*http.Server).Serve(l)`** (go1.27.3 `net/http/server.go:3529`): it serves each request that arrives on a connection
+`l` accepts with the server's handler, on the connection's goroutine, and returns an error if it returns.
+
+(real start-up, T2a, 2026-12-24) In place of the axiom `Serve_implOk` of the function `http.Serve`, whose body
+(`(&Server{Handler: h}).Serve(l)`) is translated since, so that its specs are theorems (`Serve_sharedOk`, `Serve_ok`). It says
+more: the server may have timeouts, an error log and HTTP/2 settings (`httpSrvCfgOk`), and `l` may be any listener that meets
+the contract `lisServe` (`httpLisServeP`), which says what this function asks of it and of its connections, by the source
+(`Proof/net/ListenerOk.lean`'s header). Why it is true of Go, case by case: `notes/axiom-review/serve-any-listener.md`.
+
+Another thread may close `l`: `Serve` then returns `Accept`'s error (#102 item 6, `Serve_sharedSpecOf`). An `Accept` error
+that is temporary is logged and retried.
+
+**Its soundness depends on two seals**, `Proof/net/ListenerServe.lean`'s and `Proof/net/ListenerOk.lean`'s, which the kernel
+does not check: `etc/import-all-check.py` does (`etc/gates.sh`, CI). A proof that sees inside could accept from `l` beside
+`Serve` (`notes/axiom-review/http-serve-close.md`).
+
+A connection whose `Read` failed must keep failing until the server sets its read deadline again (`RdSt.failed`): the header parser drops a
+`Read` error and reads on. etcd's `timeoutConn` with a read timeout meets that since the fork's 886590a69, which keeps the error
+(`issues/etcd-peer-read-timeout-truncated-header.md`).
+
+**etcd's peer port, as `embed` builds it** (`embed/etcd.go:598-604`: cmux over transport's timeout listener with a 5 s read timeout): the timeout
+listener meets the contract since the fork's 886590a69 (`transport.NewListenerWithOpts.spec`); `servePeers` itself is not proved.
+
+**Not covered: HTTP/1 clients of etcd's client port** (`embed/serve.go:207`: cmux's `Match(HTTP1())`). `cmux.HTTP1.spec` (proved: `cmux/HTTP1Linked.lean`) says
+nothing of a client that speaks HTTP/1, and an address has one protocol, http's or grpc's, so one that serves both kinds of client has none here.
+
+**Limit: it says nothing about a handler that reaches `(*response).EnableFullDuplex` or `(*response).SetReadDeadline`**, after which the server
+may read on where a `Read` failed (`examples/stdlib/servelis/failedread_test.go`). Neither has a translation, model or spec, and
+`etc/response-readfrom-check.py` fails if one appears.
+
+**Limit: it says nothing about a handler that reaches `(*response).ReadFrom`** (go1.27.3 `server.go:609`: `io.Copy` to the
+response writer, `http.ServeContent`). That method ignores a failed write of the header and can then send the body as the
+response, on a listener that meets the contract (`connOptOk`, `Proof/net/ListenerOk.lean`; `examples/stdlib/servelis/readfrom_test.go`),
+so the client would read a response the handler never made. No proof reaches it today: the method has no translation, model or
+spec, and the specs of `io.Copy` exclude such a destination. Any future spec of it, or of `io.Copy` to a response writer, must
+revisit the contract; `etc/response-readfrom-check.py` fails if one appears.
+
+**Limit: it says nothing about a server with a nil `ErrorLog` in a program that gave the standard logger a writer that panics**
+(`log.SetOutput`). The server then logs through `log.Printf`, for one when a handler panics, which `handlerOk` allows, and the writer's
+panic ends the process. The old axiom had the same gap.
+
+**None of these limits is a premise**: `handlerOkP` does not exclude the three methods, nor `httpSrvCfgOk` the logger. What keeps them out is
+that no proof can run the calls. For the methods: they have no table entry, model or spec, and `etc/response-readfrom-check.py` fails if
+one appears, or a claim about one of the functions it lists as reaching them (a list made by hand from Go's source). For the logger: `log.SetOutput` and the other functions
+that change its writer (`log.Default`, `log.Writer`, `slog.SetDefault`, zap's `RedirectStdLog`, ...) have no translation, model or spec that
+gives it, and nothing gives a proof the standard logger's memory; `etc/stdlog-check.py` fails if something may. This axiom must then ask that
+a nil `ErrorLog` comes with a standard logger whose writer does not panic.
+
+Stated over the literal record of the sealed predicates and the opaque body, so that it names each opaque it speaks of (pin
+gate G-6). The postcondition says nothing of the error; in Go it is not nil. -/
+axiom ServerServe_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
+    ServerServe_implSpecP _root_.Perennial.net.http.Server.Serve.impl (httpPredsLit : HttpPreds GF) H
 
 /-- A request body's `Read` (`bodyRead_spec`): Go's server body reader of a request's
 `Content-Length` or chunked body; a body cut short is `io.ErrUnexpectedEOF`, not `EOF`.  (etcd-grove#94 batch S http2, 2026-12-16)
@@ -734,15 +767,54 @@ axiom respRead_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
       _root_.Perennial.net.http.cancelTimerBody.Read.impl
       (httpPredsLit : HttpPreds GF) H
 
-/-- A response body's reader gives up its guarantee (`respReadAny_of_spec`; stage 7d).
-(etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
-the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
-theorem `respReadAny_of_ok`. -/
-axiom respReadAny_of_okP (H : HttpNet GF) : respReadAny_of_specP (httpPredsLit : HttpPreds GF) H
-
-/-- `respReadAny_of_okP` at its old statement, `respReadAny_of_spec` (`rfl` of the predicates). -/
-theorem respReadAny_of_ok (H : HttpNet GF) : respReadAny_of_spec H :=
-  respReadAny_of_okP H
+/-- Dispatch shared reads only on a pinned client response body. -/
+theorem respReadAny_of_ok [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
+    respReadAny_of_spec H := by
+  intro rd R γk st r
+  iintro Hr
+  ihave %ht := respReader_ty $$ Hr
+  iunfold respReader at Hr
+  icases Hr with ⟨Hr, -⟩
+  iunfold respReaderChoice at Hr
+  imod (and_elim_r (PROP := IProp GF)) $$ Hr with ⟨#Ha, Hd⟩
+  imodintro
+  iunfold respDrainImpl at Hd
+  ihave #Hds := Hd
+  isplitr
+  · unfold respReadAny; imodintro; iexact Ha
+  unfold respDrain
+  imodintro
+  iintro %ri %hr
+  ihave ⟨%h0, Hb, He, Hg, Hc⟩ := Hds $$ %ri %hr
+  isplitr
+  · ipureintro; exact h0
+  iintro %hne
+  have hty := cliBodyTy_ok ht hr
+  unfold _root_.Perennial.io.drainReader _root_.Perennial.io.drainRead
+  imodintro
+  iintro %p %xs
+  rcases hty with hty|hty|hty|hty|hty
+  · exact absurd hty hne
+  · ihave Hread := Hb $$ %hty
+    rw [hty]
+    wp_start as Hpre
+    wp_apply Hread $$ %p %xs [$Hpre]
+    iexact HΦ
+  · ihave Hread := He $$ %hty
+    rw [hty]
+    wp_start as Hpre
+    wp_apply Hread $$ %p %xs [$Hpre]
+    iexact HΦ
+  · ihave Hread := Hg $$ %hty
+    rw [hty]
+    wp_start as Hpre
+    wp_apply Hread $$ %p %xs [$Hpre]
+    iexact HΦ
+  · ihave Hread := Hc $$ %hty
+    rw [hty]
+    wp_start as Hpre
+    wp_apply Hread $$ %p %xs [$Hpre]
+    iexact HΦ
 
 /-- `io.ReadAll` of a response body read without a guarantee (`ReadAll_any_spec`; stage 7d).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
@@ -773,6 +845,8 @@ grammar host keeps `Host = host`; it claims nothing about which listener the hos
 (`NewRequest_spec`'s docstring; evidence `examples/premisefix/httphost`).
 (#99 gate, 2026-12-19, #99 7874298880) And of `"http://" ++ host ++ "/members/hashkv"` (`corrupt.go`'s `HashByRev`;
 same evidence).
+(2026-12-28) And of `"http://" ++ host ++ "/leases/internal"` (`v3_server.go`'s `leaseTimeToLive`,
+`url + leasehttp.LeaseInternalPrefix`; same evidence, whose `paths` list has it).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
 the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
 theorem `NewRequest_implOk_lit`. -/
@@ -1745,10 +1819,6 @@ variable [package_sem : _root_.Perennial.net.http.Assumptions]
 
 open Iris.ProofMode
 
-/-- `Serve_implOk`'s old statement, `Serve_implSpec` of the body, from the axiom at the literal record (`rfl`). -/
-theorem Serve_implOk_lit (H : HttpNet GF) : Serve_implSpec (GF := GF) _root_.Perennial.net.http.Serve.impl H :=
-  Serve_implOk H
-
 /-- `Error_implOk`'s old statement, `Error_implSpec` of the body, from the axiom at the literal record (`rfl`). -/
 theorem Error_implOk_lit (H : HttpNet GF) : Error_implSpec (GF := GF) _root_.Perennial.net.http.Error.impl H :=
   Error_implOk H
@@ -1795,11 +1865,48 @@ theorem Handle_implOk_lit : Handle_implSpec (GF := GF) _root_.Perennial.net.http
 theorem HandleFunc_implOk_lit : HandleFunc_implSpec (GF := GF) _root_.Perennial.net.http.ServeMux.HandleFunc.impl :=
   HandleFunc_implOk
 
-/-- `Serve_spec` from the axiom on the body the `Assumptions` pin the entry to. -/
-theorem Serve_ok (H : HttpNet GF) : Serve_spec H := by
-  unfold Serve_spec
-  simp only [func_unfold]
-  exact Serve_implOk_lit H
+/-- `ServerServe_implOk` of the method's table entry. -/
+theorem ServerServe_ok (H : HttpNet GF) (s : Loc) (sv : _root_.Perennial.net.http.Server) (l : GoInterface) (a : GoString)
+    (Rs : IProp GF) :
+    ⊢ {{ s ↦ sv ∗ httpSrvCfgOk sv ∗ httpLisServeP (GF := GF) (httpPredsLit : HttpPreds GF) l a (H.proto a) ∗
+          handlerOk H a iprop(Rs ∗ threadTok) sv.Handler' ∗ [∗list] _x ∈ List.replicate httpProcSlots (), Rs }}
+        (App (Val (s @!! go.GoType.PointerType _root_.Perennial.net.http.Server.ty @!! go!"Serve")) (Val #l))
+      {{ (err : GoInterface), RET #err; True }} := by
+  iintro %Φ !> Hpre HΦ
+  wp_method_call
+  wp_apply (ServerServe_implOk H s sv l a Rs) $$ [Hpre] as %err -
+  · rw [handlerOkP_lit]; iexact Hpre
+  iapply HΦ; itrivial
+
+/-- `http.Serve(l, h)`: a new server of the handler `h`, all else zero, serves `l`. (Until 2026-12-24 an axiom,
+`Serve_implOk`.) -/
+theorem Serve_sharedOk (H : HttpNet GF) : Serve_sharedSpecOf (@! _root_.Perennial.net.http.Serve) H := by
+  intro l h a Rs
+  wp_start as ⟨Hl, Hh, Hs⟩
+  wp_auto
+  wp_apply (ServerServe_ok H «$r0_ptr» _ l a Rs) $$ [«$r0» Hl Hh Hs] as %err -
+  · iframe «$r0» Hh Hs
+    iunfold httpListenerServe at Hl
+    iunfold httpProtoAtG at Hl
+    icases Hl with ⟨Hl, %hP, %hX, %π, #Hp⟩
+    isplitr
+    · unfold httpSrvCfgOk
+      isplitr
+      · ipureintro; rfl
+      isplitr
+      · ileft; ipureintro; rfl
+      · ileft; ipureintro; rfl
+    unfold httpLisServeP
+    isplitr
+    · ipureintro; exact hP
+    iexists hX, π
+    iframe Hp
+    iright; iexact Hl
+  iapply HΦ; itrivial
+
+/-- `Serve_spec`, of a listener that is `Serve`'s own. -/
+theorem Serve_ok (H : HttpNet GF) : Serve_spec H :=
+  Serve_specOf_of_shared _ H (Serve_sharedOk H)
 
 /-- `Error_spec` from the axiom on the body the `Assumptions` pin the entry to. -/
 theorem Error_ok (H : HttpNet GF) : Error_spec H := by

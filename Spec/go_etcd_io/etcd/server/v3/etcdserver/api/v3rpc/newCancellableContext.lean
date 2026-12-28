@@ -27,7 +27,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **`newCancellableContext(parent)`** over a context `parent` described by `cd`: a fresh
+/-- **`newCancellableContext(parent)`** over a context `parent` described by `cd`, whose errors and causes
+are context errors (`isContextX` at `v3rpc.ctxErrs`: grpc's run context): a fresh
 `*cancellableContext` `l` whose embedded context is `c1 = WithCancel(parent)`, the `*cancelCtx` `c`
 (done when `parent` is or when `l` is cancelled: the descriptor `cd` with fresh Done names `γ'` and
 no Done proposition), with its handle (`v3rpc.ccHandle`: the fields read-only, the lock's writer
@@ -37,7 +38,7 @@ guard and its reader slots in a thread pool at `v3rpc.ctxErrLvl`), `c`'s `Value`
 abbrev v3rpc.newCancellableContext.spec : Prop :=
   ∀ (parent : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      context.isContext parent cd ∗ ⌜threadBound GF ≤ 2 ^ 30⌝ }}
+      _root_.Perennial.context.isContextX v3rpc.ctxErrs parent cd ∗ ⌜threadBound GF ≤ 2 ^ 30⌝ }}
     (App (Val (@! v3rpc.newCancellableContext)) (Val #(interface.ok parent)))
   {{ (l c : Loc) (γ' : context.ContextNames), RET #l;
       v3rpc.ccHandle l (interface.mk (go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty) #c)

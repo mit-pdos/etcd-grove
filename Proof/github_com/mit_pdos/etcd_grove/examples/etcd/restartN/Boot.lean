@@ -3,25 +3,25 @@
 # restartN's contracts from `bootstrap`'s interim axioms (premises to axioms, 2026-11-27)
 
 `Run(k)`'s named premises (`premises`, `Defs.lean`) were the closed theorem's Iris premise `Hprem₅`: each
-member's first-start contract (since 2026-11-27 `etcdstart.bootPremiseF` at the members' peer addresses,
-`peersFree`) and each stop candidate's restart contract (`etcdstart.bootPremiseR`). They now come from the
-interim axioms, at Go's values: the first starts from `bootstrap.wp_proofUnserved` (`bootstrap.specUnserved`:
-`startMembers` builds every member before it serves any, and lends each first boot every member's peer address),
-the restarts from `bootstrap.wp_proofRestart` (`bootstrap.specRestart`):
+member's first-start contract (`etcdstart.bootPremiseF`, framing the members' peer addresses, `peersFree`) and
+each stop candidate's restart contract (`etcdstart.bootPremiseR`). They now come, at Go's values: the first starts
+from the proved `bootstrap.spec` over the cluster's network (`bootNetOk_of_netHttpOk`; until 2026-12-28 the interim
+axiom `bootstrap.wp_proofUnserved`), the restarts from the proved
+`bootstrap.specRestartGraceful` (`wp_bootstrapRestartGraceful`):
 * `BootGoN`: the pure facts that the member ids, peers, contexts and directory `Run(k)` names are what Go
   computes from each member's configuration (`bootGo.*` at the cluster token and the member's name), the
   members' names and URLs plain (putget's `BootGo1` for `k` members);
-* `firstPremises_of_specUnserved`, `restartPremises_of_specRestart`: the two parts;
-* `premises_of_specs`: `premises` from the two axioms.
+* `firstPremises_of_spec`, `restartPremises_of_specRestart`: the two parts;
+* `premises_of_specs`: `premises` from the two.
 
-A defs module: it takes the axioms' statements as hypotheses and imports no proof.
+A defs module: it takes the two specs as hypotheses and imports no proof.
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.Defs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.BootRestart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.BootBridge
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.BootUnserved
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootNetHttp
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.Dir
 
 @[expose] public section
@@ -62,41 +62,47 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.restartN.Assumptions]
 
-/-- **The members' first-start contracts from `bootstrap.specUnserved`** (`premises`' first part), at Go's
-values (`BootGoN`), the cluster's boot facts (`BootFacts`) and the shape `StartMembers`' URLs have
-(`urlsN_shapeUnserved`, at the members' peer addresses: the frame `peersFree`). -/
-theorem firstPremises_of_specUnserved [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specUnserved (GF := GF) (hG := hG))
-    (hC : bootFs.fsCtx.law (GF := GF))
+/-- **The members' first-start contracts from `bootstrap.spec`** (`premises`' first part), at Go's values (`BootGoN`)
+and the cluster's boot facts (`BootFacts`), over the cluster's network `γn`. -/
+theorem firstPremises_of_spec [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.spec (GF := GF) (hG := hG))
     (k N : Nat) (ids ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (hfips : crypto.fips140.GodebugFips140Off) (Hbf : BootFacts ids ps ctxs boot)
-    (Hbg : BootGoN k ids ps ctxs) (hlen : (members k).length = ids.length) (hk : k ≤ 1000) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
+    (Hbg : BootGoN k ids ps ctxs) (hlen : (members k).length = ids.length)
+    (γn : NetNames GF) (hdir : γn.dir = dirN (members k) ids) (hdok : netDirOk γn.dir) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ □ (∀ lid : w64, netHttpOk γn lid) ⊢
       [∗list] m; id ∈ members k; ids,
         etcdstart.bootPremiseF (peersFree (members k)) N ps (LogEntry.toEntries boot 0) ctxs
           (dirN (members k) ids) token m.Name' (etcdstart.urlsN (members k) m) id := by
-  iintro #Hpkg
+  iintro ⟨#Hpkg, #Hnet⟩
   iapply BigSepL2.bigSepL2_intro
   isplit
   · ipureintro; simp [hlen]
   iintro !> %i %m %id %Hm %Hid
   have hidm : id ∈ ids := List.mem_of_getElem? Hid
-  have hmm : m ∈ members k := List.mem_of_getElem? Hm
-  iapply (bootPremiseF_of_specUnserved hb hC N ps (LogEntry.toEntries boot 0) ctxs (dirN (members k) ids)
-    token m.Name' (etcdstart.urlsN (members k) m) id ((members k).map (fun m : GMember => m.Peer'))
-    (by have h := restartNAddrs_lit k hk; unfold restartNAddrs at h; exact h)
-    hfips (Hbg.idRaft id hidm)
-    (fun U hu => urlsN_shapeUnserved (members k) (members_names_nodup k hk) m hmm U hu)
+  iapply (bootPremiseF_of (GF := GF) (peersFree (members k)) N ps (LogEntry.toEntries boot 0) ctxs
+    (dirN (members k) ids) token m.Name' (etcdstart.urlsN (members k) m) id)
+  rw [bootPremise_eq]
+  iapply (bootPremise_of_spec hb N ps (LogEntry.toEntries boot 0) ctxs (dirN (members k) ids)
+    token m.Name' (etcdstart.urlsN (members k) m) id hfips (Hbg.idRaft id hidm)
     (fun U hu => by
-      obtain ⟨hplain, hps, hctxs, hdir, hidU, hnp, hune, hiok⟩ := Hbg.go i m id Hm Hid U hu
-      exact ⟨hplain, hps, hctxs, hdir, hidU, ⟨boot, Hbf.boot, rfl⟩, hnp, hune, hiok⟩))
-  iexact Hpkg
+      obtain ⟨hplain, hps, hctxs, hdirU, hidU, hnp, hune, hiok⟩ := Hbg.go i m id Hm Hid U hu
+      exact ⟨hplain, hps, hctxs, hdirU, hidU, ⟨boot, Hbf.boot, rfl⟩, hnp, hune, hiok⟩))
+  isplitr
+  · iexact Hpkg
+  imodintro
+  iintro %cfg %U %hcu
+  obtain ⟨hc, hu⟩ := hcu
+  obtain ⟨-, -, -, hdirU, -⟩ := Hbg.go i m id Hm Hid U hu
+  have htk : cfg.InitialClusterToken' = token := hc.2.2.1
+  iapply (bootNetOk_of_netHttpOk γn cfg U (by rw [htk, hdir]; exact hdirU.symm) hdok)
+  iapply Hnet
 
-/-- **The stop candidates' restart contracts from `bootstrap.specRestart`** (`premises`' second part), at
+/-- **The stop candidates' restart contracts from `bootstrap.specRestartGraceful`** (`premises`' second part), at
 Go's values (`BootGoN`) and the cluster's boot facts (`BootFacts`: the boot log the node API's log of the
 peers and contexts, the peers a permutation of the ids). -/
 theorem restartPremises_of_specRestart [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specRestart (GF := GF) (hG := hG))
+    (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specRestartGraceful (GF := GF) (hG := hG))
     (k N : Nat) (ids ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (hfips : crypto.fips140.GodebugFips140Off) (Hbf : BootFacts ids ps ctxs boot)
     (Hbg : BootGoN k ids ps ctxs) (hlen : (members k).length = ids.length) (j : Nat) :
@@ -120,11 +126,10 @@ theorem restartPremises_of_specRestart [ThreadBoundLe GF (2 ^ 29)] [ReceiptBound
     (Hbf.perm.mem_iff.2 hidm))
   iexact Hpkg
 
-/-- **`Run(k)`'s named premises from `bootstrap.specUnserved` and `bootstrap.specRestart`**. -/
+/-- **`Run(k)`'s named premises from `bootstrap.spec` and `bootstrap.specRestartGraceful`**. -/
 theorem premises_of_specs [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (hbU : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specUnserved (GF := GF) (hG := hG))
-    (hC : bootFs.fsCtx.law (GF := GF))
-    (hbR : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specRestart (GF := GF) (hG := hG))
+    (hbU : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.spec (GF := GF) (hG := hG))
+    (hbR : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specRestartGraceful (GF := GF) (hG := hG))
     (k N : Nat) (ids ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (hfips : crypto.fips140.GodebugFips140Off) (Hbf : BootFacts ids ps ctxs boot)
     (Hbg : BootGoN k ids ps ctxs) (hlen : (members k).length = ids.length) :
@@ -133,9 +138,11 @@ theorem premises_of_specs [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60
   iintro #Hpkg
   iunfold premises
   isplitl []
-  · iintro !> %hk
-    iapply (firstPremises_of_specUnserved hbU hC k N ids ps ctxs boot hfips Hbf Hbg hlen hk)
-    iexact Hpkg
+  · iintro !> %γn %h #Hnet
+    iapply (firstPremises_of_spec hbU k N ids ps ctxs boot hfips Hbf Hbg hlen γn h.2.1 h.2.2)
+    isplitr
+    · iexact Hpkg
+    · iexact Hnet
   · iapply (restartPremises_of_specRestart hbR k N ids ps ctxs boot hfips Hbf Hbg hlen (k - nStop k))
     iexact Hpkg
 

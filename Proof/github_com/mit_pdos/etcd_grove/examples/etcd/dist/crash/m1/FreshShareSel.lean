@@ -97,7 +97,7 @@ private theorem fresh_sel_sync_register [FsNoErrAll] (c : DataNU) (img : GooseLo
       snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) (rmLiveB γf WLb) M E
         ={⊤ \ ↑dataBN}=∗
       tmpCell (atCtxD L) (config.snapDirOf c.dd) ∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
       ∃ γk γl γh : GName, Robust.dataPinK g.γS (γk, γl, γh) ∗ token γk := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hhand #HpR #Hpins Hlc Hraw
@@ -209,7 +209,7 @@ theorem bornROpen_run_fresh_sel (c : DataNU) (img : GooseLocalGS GF → w64 → 
       (nameCrash (hG := ⟨G, atCtxD L⟩) hs js go!"db" (durNamed i) ∨ ⌜odb ≠ none⌝) -∗ |NC={⊤}=>
       tmpCell (atCtxD L) (config.snapDirOf c.dd) ∗
       (osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
-       monoNatLbOwn γf 0 ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+       monoNatLbOwn γf 0 ∗ snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
        ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 (γo, i, p, γc) false (some ρ))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hs Hv Hpv Hlc HpinLc Hcode Hdur Hnc
@@ -303,7 +303,7 @@ theorem bornROpen_runName_fresh_sel_ticket (c : DataNU) (img : GooseLocalGS GF �
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (child sd go!"db") srvRowShare i js))) -∗ |NC={⊤}=>
       tmpCell (atCtxD L) (config.snapDirOf c.dd) ∗
       (onFs (nameAtFQJ (child sd go!"db") srvRowShare i js) ∗
-       monoNatLbOwn γf 0 ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+       monoNatLbOwn γf 0 ∗ snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
        ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 (γo, i, p, γc) false (some ρ))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hs Hv Hpv Hlc HpinLc Hname Hnc
@@ -335,7 +335,7 @@ theorem bornROpen_runName_fresh_sel (c : DataNU) (img : GooseLocalGS GF → w64 
       (onFs (nameAtFQJD (child sd go!"db") srvRowShare i js) ∨
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (child sd go!"db") srvRowShare i js))) -∗ |NC={⊤}=>
       (onFs (nameAtFQJ (child sd go!"db") srvRowShare i js) ∗
-       monoNatLbOwn γf 0 ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+       monoNatLbOwn γf 0 ∗ snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
        ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 (γo, i, p, γc) false (some ρ))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro Hs Hv Hpv Hlc HpinLc Hname Hnc
@@ -596,7 +596,7 @@ theorem fresh_boot_to_narrow_sel (c : DataNU) (img : GooseLocalGS GF → w64 →
       bOpen γB qB -∗ token g.γpf -∗ R -∗ applyThreadQ γA (1 : Qp).half.half s -∗
       |NC={⊤}=>
         onFs (nameAtFQJ (child sd go!"db") srvRowShare i js) ∗
-        monoNatLbOwn γf 0 ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+        monoNatLbOwn γf 0 ∗ snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
         bOpen γB qB ∗ R ∗ bootClosed g.γb ∗ applyThreadQ γA (1 : Qp).half.half s ∗
         bornRunCode c img eqD L γd γf WLb γB i (W64 0) (some ρ) := by
   letI : GooseLocalGS GF := atCtxD L

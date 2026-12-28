@@ -4,6 +4,8 @@ counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVReplies
+
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__Txn
 public import Spec.google_golang_org.grpc.StaticMethod
@@ -28,10 +30,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem kVClient.Txn.wp_proof
+theorem kVClient.Txn.wp_proofFor (fwd : Bool)
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
     (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
-    kVClient.Txn.spec (GF := GF) (hG := hG) := by
+    kVClient.Txn.specFor (GF := GF) (hG := hG) fwd := by
   intro kc conn addr Spec Q ctx om cd inp req t opts vs Ψe
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hin, #Ht, #Hopts, #Hok, %Hsz⟩
   wp_auto
@@ -69,7 +71,7 @@ theorem kVClient.Txn.wp_proof
   ihave Hin' := pbTxnRequestU_send_own inp _ $$ Hin'
   icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse, #Hcl, Heo⟩)
   · subst Herr
-    imod pbTxnResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm
+    imod pbTxnResponse_recv_for (GF := GF) fwd «$r0_ptr» m' $$ [Hm Ho] with Hm
     · simp only [pbTxnResponse]
       isplitl [Hm]
       · iexact Hm
@@ -79,7 +81,7 @@ theorem kVClient.Txn.wp_proof
     iframe Hlt
     iframe
     isplitl
-    · unfold txnCallOut
+    · unfold txnCallOutFor
       ileft
       isplitl []
       · ipureintro; rfl
@@ -96,12 +98,18 @@ theorem kVClient.Txn.wp_proof
       isplitl [Hin']
       · iframe
       isplitr [Heo]
-      · unfold txnCallOut
+      · unfold txnCallOutFor
         iright
         iframe #
         ipureintro
         exact ⟨Hne, Hce, rfl⟩
       · iintro -; iexact Heo
+
+theorem kVClient.Txn.wp_proof
+    (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    kVClient.Txn.spec (GF := GF) (hG := hG) :=
+  kVClient.Txn.wp_proofFor false wp_StaticMethod wp_Invoke
 
 end proof
 

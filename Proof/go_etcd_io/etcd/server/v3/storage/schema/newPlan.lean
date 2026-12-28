@@ -3,6 +3,7 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/storage/schema/newPlan.lean` (b1-schema
 -/
 module
 
+public import Spec.fmt.ErrorfErr
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.newPlan
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.trimToMinor
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.schemaChangesForVersion
@@ -70,18 +71,19 @@ private theorem schema.ptr_ne (p q : Loc) (x y : github_com.Masterminds.semver.v
     · iexact major'
   · iintro -; ipureintro; exact h
 
-theorem schema.newPlan.wp_proof
+/-- `schema.newPlan.wp_proof` for any predicate of the error (p2-su-err). -/
+theorem schema.newPlan.wp_proofErr (Er : GoInterface → IProp GF)
     (hTrim : schema.trimToMinor.spec (GF := GF) (hG := hG))
     (hMaj : semver.Version.Major.spec (GF := GF) (hG := hG))
     (hMin : semver.Version.Minor.spec (GF := GF) (hG := hG))
     (hEq : semver.Version.Equal.spec (GF := GF) (hG := hG))
-    (hSCV : schema.schemaChangesForVersion.spec (GF := GF) (hG := hG))
+    (hSCV : schema.schemaChangesForVersion.specErr Er (GF := GF) (hG := hG))
     (hNMS : schema.newMigrationStep.spec (GF := GF) (hG := hG))
     (hStr : semver.Version.String.spec (GF := GF) (hG := hG))
     (hZStr : zap.String.spec (GF := GF) (hG := hG))
     (hZErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
-    (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
-    schema.newPlan.spec (GF := GF) (hG := hG) := by
+    (hErrorf : fmt.Errorf.specErr Er (GF := GF) (hG := hG)) :
+    schema.newPlan.specErr Er (GF := GF) (hG := hG) := by
   intro lg current target
   wp_start as #Hlg
   ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
@@ -111,7 +113,7 @@ theorem schema.newPlan.wp_proof
         "Hpl" ∷ pl ↦* l ∗ "Hcap" ∷ ownSliceCap migrationStep pl (DFrac.own 1) ∗ "err" ∷ err_ptr ↦ e ∗
         "HΦ" ∷ (∀ (p : GoSlice) (err : GoInterface), ((∃ sts : List migrationStep, p ↦*□ sts ∗
           □ ∀ st, ⌜st ∈ sts⌝ -∗ schema.migStepOk st) ∗
-          fmtErrorOkOrNil err ∗ ⌜err = GoInterface.nil → schema.planAccepts current target⌝) -∗ Φ (PairV #p #err)) : IProp GF) $$ [current target plan err HΦ]
+          errOrNil Er err ∗ ⌜err = GoInterface.nil → schema.planAccepts current target⌝) -∗ Φ (PairV #p #err)) : IProp GF) $$ [current target plan err HΦ]
     · iexists c1, slice.nil, [], GoInterface.nil
       iframe
       isplitr
@@ -134,7 +136,7 @@ theorem schema.newPlan.wp_proof
       (try wp_auto)
       wp_apply hMin
       (try wp_auto)
-      wp_apply hSCV as %chs %e2 ⟨Hchs, #He2, %hkey⟩
+      wp_apply hSCV as %chs %e2 ⟨Hchs, He2, %hkey⟩
       (try wp_auto)
       cases e2 with
       | ok e2 =>
@@ -199,7 +201,7 @@ theorem schema.newPlan.wp_proof
       isplitl []
       · iexists l; iframe Hpl Hsts
       isplitl []
-      · unfold fmtErrorOkOrNil; itrivial
+      · iapply errOrNil_nil
       · ipureintro; intro _
         rcases Hcur.2 with h | h
         · exact ⟨hmaj, fun hlt => by rw [← h, hm] at hlt; omega⟩
@@ -219,7 +221,7 @@ theorem schema.newPlan.wp_proof
     wp_apply hZErr $$ []
     · iframe #
     (try wp_auto)
-    wp_apply hErrorf _ _ _ DFrac.discard $$ [] as %e ⟨-, #Hes, %hem, -⟩
+    wp_apply hErrorf _ _ _ DFrac.discard (by fmt_no_w) $$ [] as %e ⟨-, He⟩
     · iframe #
       isplitl
       · iapply ownSlice_nil
@@ -231,9 +233,23 @@ theorem schema.newPlan.wp_proof
       isplitl []
       · iapply ownSlice_nil
       · iintro !> %st %h; exfalso; simp at h
-    isplitl []
-    · iapply fmtErrorOkOrNil_of; iapply fmtErrorOk_of_errorf _ hem $$ Hes
+    isplitl [He]
+    · iapply errOrNil_of; iexact He
     · ipureintro; intro h; cases h
+
+theorem schema.newPlan.wp_proof
+    (hTrim : schema.trimToMinor.spec (GF := GF) (hG := hG))
+    (hMaj : semver.Version.Major.spec (GF := GF) (hG := hG))
+    (hMin : semver.Version.Minor.spec (GF := GF) (hG := hG))
+    (hEq : semver.Version.Equal.spec (GF := GF) (hG := hG))
+    (hSCV : schema.schemaChangesForVersion.spec (GF := GF) (hG := hG))
+    (hNMS : schema.newMigrationStep.spec (GF := GF) (hG := hG))
+    (hStr : semver.Version.String.spec (GF := GF) (hG := hG))
+    (hZStr : zap.String.spec (GF := GF) (hG := hG))
+    (hZErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
+    (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
+    schema.newPlan.spec (GF := GF) (hG := hG) := by
+  exact schema.newPlan.wp_proofErr fmtErrorOk hTrim hMaj hMin hEq hSCV hNMS hStr hZStr hZErr (fmt.Errorf.specErr_fmtErrorOk hErrorf)
 
 end proof
 

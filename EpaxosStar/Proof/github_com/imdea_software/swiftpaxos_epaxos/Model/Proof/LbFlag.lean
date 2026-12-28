@@ -18,9 +18,14 @@ what calls `checkWaiting` or `recoverFromQuorum`); the others are One's `OKB` wi
 -/
 module
 
+public import Proof.AbstractBullets
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Proof.LbAcc
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -9.3% of this module's CPU (2026-12-24; notes/STATUS.md, "Build performance (2026-12-24)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 

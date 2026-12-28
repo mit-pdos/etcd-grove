@@ -24,10 +24,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem retryKVClient.Range.wp_proof
+theorem retryKVClient.Range.wp_proofFor (fwd : Bool)
     (wp_withRepeatablePolicy : withRepeatablePolicy.spec (GF := GF) (hG := hG))
-    (wp_kVClient_Range : kVClient.Range.spec (GF := GF) (hG := hG)) :
-    retryKVClient.Range.spec (GF := GF) (hG := hG) := by
+    (wp_kVClient_Range : kVClient.Range.specFor (GF := GF) (hG := hG) fwd) :
+    retryKVClient.Range.specFor (GF := GF) (hG := hG) fwd := by
   intro rkv conn addr Spec Q ctx om cd inp req k e opts vs Ψe
   wp_start as ⟨Hlt, #Hrkv, #Hconn, #Hrpc, #Hom, #Hpre, #Hctx, Hin, #Hk, #He, #Hopts, %Hcap, #Hok, %Hsz⟩
   iunfold retryKVAt at Hrkv
@@ -59,6 +59,12 @@ theorem retryKVClient.Range.wp_proof
     try (ipureintro; exact Hsz)
   iapply HΦ
   iexact Hres
+
+theorem retryKVClient.Range.wp_proof
+    (wp_withRepeatablePolicy : withRepeatablePolicy.spec (GF := GF) (hG := hG))
+    (wp_kVClient_Range : kVClient.Range.spec (GF := GF) (hG := hG)) :
+    retryKVClient.Range.spec (GF := GF) (hG := hG) :=
+  retryKVClient.Range.wp_proofFor false wp_withRepeatablePolicy wp_kVClient_Range
 
 end proof
 

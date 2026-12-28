@@ -250,6 +250,7 @@ noncomputable def Client.send.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "client"))))
   (Let "seq" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Client.ty go!"seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "client")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Call.ty)))) (Var "call"))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -301,7 +302,7 @@ noncomputable def Client.send.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (App (App (Val (map.insert go.uint64)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.uint64 (go.GoType.PointerType Call.ty))))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"pending"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "client"))))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "seq"))) (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef Client.ty go!"seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "client"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "client")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "seq") (Var "$r0")))))))))
   (If (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"shutdown"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "client")))) (Val #true) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"closing"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "client")))))
@@ -2287,6 +2288,7 @@ noncomputable def service.call.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "server" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Server.ty)))) (Var "server"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef methodType.ty go!"numCalls"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType methodType.ty)))) (Var "mtype")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.any))) (App (Val (GoInstruction (StructFieldRef service.ty go!"rcvr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType service.ty)))) (Var "s"))))
@@ -2323,7 +2325,7 @@ noncomputable def service.call.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef methodType.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType methodType.ty)))) (Var "mtype")))) (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint))) (Pair (App (Val (GoInstruction (StructFieldRef methodType.ty go!"numCalls"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType methodType.ty)))) (Var "mtype"))) (App (Val (GoInstruction (GoOp GoPlus go.uint))) (Pair (App (Val (GoInstruction (GoLoad go.uint))) (App (Val (GoInstruction (StructFieldRef methodType.ty go!"numCalls"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType methodType.ty)))) (Var "mtype")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint))) (Pair (App (Val (GoInstruction (GoLoad go.uint))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef methodType.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType methodType.ty)))) (Var "mtype")))) (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.sync.WaitGroup.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.WaitGroup.ty)))) (Var "wg")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.sync.WaitGroup.ty)))) (Val UntypedNil))))))

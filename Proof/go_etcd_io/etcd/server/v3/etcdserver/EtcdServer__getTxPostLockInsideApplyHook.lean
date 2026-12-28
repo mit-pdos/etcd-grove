@@ -54,7 +54,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof_link
   isplitr
   · ipureintro; simp [func.nil]
   iunfold hookSpec
-  iintro %q %st %i %t %rt %b %bl %rtx %nm %rv
+  iintro %q %st %i %t %rt %b %bl %rtx %nm %rv %nz
   wp_start as ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #HP, %Hb, Hrd⟩
   obtain ⟨hp, hi, hlt, hce, hld⟩ := Hpre
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
@@ -68,7 +68,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof_link
   iunfold batchLockInv at HL
   icases HL with ⟨%mm, Hmt, HTM, Htok, #Hreg⟩
   -- (D67 lead 8) with the lent read at the names' mode (`rdHeld`), which the unlocked read uses and gives back
-  wp_apply_core (wp_ci_unsafeGetQ (Rw := TRow.triv) hU (srvCIP cl γ.reg γ.dn) q γ ci b rt st hp bl rtx nm rv Hb Lk hMove)
+  wp_apply_core (wp_ci_unsafeGetHook (Rw := TRow.triv) hU (srvCIP cl γ.reg γ.dn) q γ ci b rt st hp bl rtx nm rv nz Hb Lk hMove)
       $$ [Hst Hbe Hrt Htok Hrd] [HΦ Hmt HTM Happ Hlh applyingIdx applyingTerm]
   · iframe Hcipkg Hci Hinv Hst Hbe Hrt Htok Hrd
     -- (keepfix, route (i)) the state is loaded: no load of a non-zero index

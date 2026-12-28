@@ -91,7 +91,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     StartMember.spec (GF := GF) (hG := hG) := by
   intro cfg N name peerAddr client peer cluster lg sl₁ sl₂ sl₃ ps bootLog ctxs dir id γ ρ E₀
     Φs γn lm Hcfg
-    Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HnL Hiu Hpf Hcf Hbuq Hrf Hdbo Hmux Hms
+    Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HnL Hiu Hpf Hcf Hrf Hdbo Hmux Hms
     HlP
   -- `Serve`'s thread bound, from the member's
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Nat.le_trans Htb (by decide)⟩
@@ -128,6 +128,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   ihave #Heof : v3rpc.eofVar (GF := GF) $$ []
   · iapply v3rpc.eofVar_of_init
     iPkgInit
+  ihave #Hboot := etcdstart.bootPremiseF_of iprop(emp) $$ Hboot
   (try wp_auto)
   -- `etcdstart.NewMember(name, peer, peerAddr, client, cluster, token, snapCount, catchUp, lg)`,
   -- in the cluster's compaction mode
@@ -138,7 +139,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       (by omega) Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
       ⟨rfl, rfl, ⟨_, _, _, rfl⟩, rfl⟩ (fun _ => by rw [Hiu]; exact etcdstart.advOk_httpURL _ (etcdstart.ipv4HostPort_of_addrFits _ Hpf)) Hpf Hcf
       (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf3 (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf2
-        (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf1 etcdstart.utf8Keys_empty))) HnL Hbuq Hdbo Hmux) $$ [Htok Hmb Hfresh] as %srv %err Hres
+        (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf1 etcdstart.utf8Keys_empty))) HnL Hdbo Hmux) $$ [Htok Hmb Hfresh] as %srv %err Hres
   · iframe; iframe #
   icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, Hmb⟩)
   · -- `NewMember` failed: the error returned
@@ -167,7 +168,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   (try wp_auto)
   -- (#92) the member's TLS fallback off, for the flagged start (`kv_lease_served_watch`)
   icases etcdstart.memberUp_cca _ _ _ _ _ _ _ $$ Hup with ⟨Hup, #Hcca⟩
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
+  imod etcdstart.memberUp_served HLv _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hsvs, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, Hctl, #HLR⟩
   obtain ⟨HEa, hau, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
   -- (no-mode N3 m5a) the store runs (`.on γa`), kept disabled at `au = false`
@@ -202,12 +203,14 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   (try wp_auto)
   imod ownSlice_persist _ _ _ $$ Hgsl with #Hgsl
   ihave #Hwpi := srvServeFacts_interval srv E cfg $$ Hsf
-  wp_apply (wp_Server Hms srv C _ _ [kv] Hbuq (by omega)) $$ [Hlg3 Hbemu Hgo]
+  wp_apply (wp_Server Hms srv C _ _ [kv] (by omega)) $$ [Hlg3 Hbemu Hgo]
     as %gs ⟨%q, %p, %pw, %pa, %ql, %pl, %pc, %pm, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %cid, %mid,
       %lcid, %lmid, %R,
       Hgsn, %Hregs, -, #Hql, #Hlat, #Hq, #Hkvs, #Hws, %HR, #Hil, #Him, #Hiu, #HiuNR, #HilNR, #HimNR, #Hims, #His, Hlg4,
-      Hbemu2, Hgo2, #Hics⟩
+      Hbemu2, Hgo2, #Hics, -⟩
   · iframe; iframe #
+    isplitr
+    · rw [HC.2.1]; iexact Hsvs
     ipureintro; rw [HEw]; simp
   -- the registrations' old form (`serverRegsOk`, exact since auth-mediation M1)
   replace Hregs := v3rpc.serverRegsOk_sub Hregs
@@ -319,7 +322,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     iframe #
   -- (D29, #92) the member never refuses: etcd's KV methods flagged never refusing in its table
   -- (authentication off, the TLS fallback off: `memberUp_cca`)
-  ihave #HilNR' := HilNR $$ %v3rpc.learnerReqOk
+  ihave #HilNR' := HilNR
   ihave #HimNR' := HimNR $$ %v3rpc.learnerReqOk
   imod (EtcdGrove.client.etcd_kv_started_withNR client gs q p srv clis E { ρ with wait := γw } ρ.rd none
       cid mid C.n il im iu ims is svcs regs sregs []

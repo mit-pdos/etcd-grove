@@ -3,13 +3,13 @@
 # restart1's named premises from the bootstrap axioms (premises to axioms, 2026-11-27)
 
 `Run`'s named premises (`premises`, `Defs.lean`) were the closed theorem's Iris premise `HpremR`: the member's
-first-start contract (`etcdstart.premises`) and its restart contract (`etcdstart.bootPremiseR`). Both now come
-from interim axioms at Go's values: the first start from `bootstrap.wp_proofOne` (`bootstrap.specOne`, through
-`etcdstart.premises_of_specOne`), the restart from `bootstrap.wp_proofRestart` (`bootstrap.specRestart`, through
+first-start contract (`etcdstart.premises`) and its restart contract (`etcdstart.bootPremiseR`). They now come,
+at Go's values: the first start from the proved `bootstrap.spec` (`etcdstart.premises_of_spec`; until 2026-12-28 an
+interim axiom), the restart from the proved `bootstrap.specRestartGraceful` (`wp_bootstrapRestartGraceful`, through
 `etcdstart.bootPremiseR_one`), given the one-member pure facts `BootGo` (putget's `etcdstart.BootGo1` at
 restart1's name and addresses) and the `fips140` GODEBUG setting off.
 
-A defs module: it takes the axioms' statements as hypotheses and imports no proof.
+A defs module: it takes the two specs as hypotheses and imports no proof.
 -/
 module
 
@@ -49,11 +49,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **`Run`'s named premises from `bootstrap.specOne` and `bootstrap.specRestart`** (see the file header). -/
+/-- **`Run`'s named premises from `bootstrap.spec` and `bootstrap.specRestartGraceful`** (see the file header). -/
 theorem premises_of_specs [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (hb1 : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specOne (GF := GF) (hG := hG))
-    (hC : bootFs.fsCtx.law (GF := GF))
-    (hbR : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specRestart (GF := GF) (hG := hG))
+    (hb1 : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.spec (GF := GF) (hG := hG))
+    (hbR : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specRestartGraceful (GF := GF) (hG := hG))
     (N : Nat) (id : w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (hfips : crypto.fips140.GodebugFips140Off) (hf : BootGo id ctxs boot) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
@@ -61,7 +60,7 @@ theorem premises_of_specs [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60
   iintro #Hpkg
   iunfold premises
   isplitl []
-  · iapply (etcdstart.premises_of_specOne hb1 hC name peerAddr clientAddr N id ctxs boot name_plain hfips hf)
+  · iapply (etcdstart.premises_of_spec hb1 name peerAddr clientAddr N id ctxs boot name_plain hfips hf)
     iexact Hpkg
   · iapply (etcdstart.bootPremiseR_one hbR name peerAddr clientAddr N id ctxs boot name_plain hfips hf)
     iexact Hpkg

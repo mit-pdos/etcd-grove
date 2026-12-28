@@ -2,6 +2,14 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.bytes
+public import GeneratedProof.encoding.csv
+public import GeneratedProof.flag
+public import Perennial.GeneratedProof.fmt
+public import Perennial.GeneratedProof.io
+public import Perennial.GeneratedProof.strconv
+public import Perennial.GeneratedProof.strings
+public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.github_com.spf13.pflag
 
@@ -34,25 +42,6 @@ noncomputable instance boolFlag_into_val_typed :
 
 end def_
 end boolFlag
-
-namespace boolValue
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.spf13.pflag.Assumptions]
-
-noncomputable instance boolValue_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.pflag.boolValue :=
-  sorry -- axiomatized type
-
-noncomputable instance boolValue_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.boolValue github_com.spf13.pflag.boolValue.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end boolValue
 
 namespace boolfuncValue
 section def_
@@ -148,25 +137,6 @@ noncomputable instance countValue_into_val_typed :
 
 end def_
 end countValue
-
-namespace durationValue
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.spf13.pflag.Assumptions]
-
-noncomputable instance durationValue_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.pflag.durationValue :=
-  sorry -- axiomatized type
-
-noncomputable instance durationValue_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.durationValue github_com.spf13.pflag.durationValue.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end durationValue
 
 namespace durationSliceValue
 section def_
@@ -282,25 +252,6 @@ noncomputable instance InvalidSyntaxError_into_val_typed :
 end def_
 end InvalidSyntaxError
 
-namespace ErrorHandling
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.spf13.pflag.Assumptions]
-
-noncomputable instance ErrorHandling_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.pflag.ErrorHandling :=
-  sorry -- axiomatized type
-
-noncomputable instance ErrorHandling_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.ErrorHandling github_com.spf13.pflag.ErrorHandling.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end ErrorHandling
-
 namespace ParseErrorsAllowlist
 section def_
 
@@ -310,34 +261,36 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.spf13.pflag.Assumptions]
 
 noncomputable instance ParseErrorsAllowlist_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.pflag.ParseErrorsAllowlist :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.spf13.pflag.ParseErrorsAllowlist where
+  typedPointstoDef l v dq := iprop(
+    "UnknownFlags" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.ParseErrorsAllowlist go!"UnknownFlags" l) v.UnknownFlags' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance ParseErrorsAllowlist_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.ParseErrorsAllowlist github_com.spf13.pflag.ParseErrorsAllowlist.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.ParseErrorsAllowlist github_com.spf13.pflag.ParseErrorsAllowlist.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance ParseErrorsAllowlist_access_load_UnknownFlags (l : Loc) (v : github_com.spf13.pflag.ParseErrorsAllowlist) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.ParseErrorsAllowlist go!"UnknownFlags" l) v.UnknownFlags' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.ParseErrorsAllowlist go!"UnknownFlags" l) v.UnknownFlags' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ParseErrorsAllowlist_access_store_UnknownFlags (l : Loc) (v : github_com.spf13.pflag.ParseErrorsAllowlist) (UnknownFlags' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.ParseErrorsAllowlist go!"UnknownFlags" l) v.UnknownFlags' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.ParseErrorsAllowlist go!"UnknownFlags" l) UnknownFlags' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with UnknownFlags' := UnknownFlags' } : github_com.spf13.pflag.ParseErrorsAllowlist) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end ParseErrorsAllowlist
-
-namespace NormalizedName
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.spf13.pflag.Assumptions]
-
-noncomputable instance NormalizedName_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.pflag.NormalizedName :=
-  sorry -- axiomatized type
-
-noncomputable instance NormalizedName_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.NormalizedName github_com.spf13.pflag.NormalizedName.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end NormalizedName
 
 namespace FlagSet
 section def_
@@ -348,12 +301,356 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.spf13.pflag.Assumptions]
 
 noncomputable instance FlagSet_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.pflag.FlagSet :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.spf13.pflag.FlagSet where
+  typedPointstoDef l v dq := iprop(
+    "Usage" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"Usage" l) v.Usage' dq ∗
+    "SortFlags" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"SortFlags" l) v.SortFlags' dq ∗
+    "ParseErrorsAllowlist" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"ParseErrorsAllowlist" l) v.ParseErrorsAllowlist' dq ∗
+    "ParseErrorsWhitelist" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"ParseErrorsWhitelist" l) v.ParseErrorsWhitelist' dq ∗
+    "name" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"name" l) v.name' dq ∗
+    "parsed" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"parsed" l) v.parsed' dq ∗
+    "actual" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"actual" l) v.actual' dq ∗
+    "orderedActual" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"orderedActual" l) v.orderedActual' dq ∗
+    "sortedActual" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"sortedActual" l) v.sortedActual' dq ∗
+    "formal" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"formal" l) v.formal' dq ∗
+    "orderedFormal" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"orderedFormal" l) v.orderedFormal' dq ∗
+    "sortedFormal" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"sortedFormal" l) v.sortedFormal' dq ∗
+    "shorthands" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"shorthands" l) v.shorthands' dq ∗
+    "args" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"args" l) v.args' dq ∗
+    "argsLenAtDash" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"argsLenAtDash" l) v.argsLenAtDash' dq ∗
+    "errorHandling" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"errorHandling" l) v.errorHandling' dq ∗
+    "output" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"output" l) v.output' dq ∗
+    "interspersed" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"interspersed" l) v.interspersed' dq ∗
+    "normalizeNameFunc" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"normalizeNameFunc" l) v.normalizeNameFunc' dq ∗
+    "addedGoFlagSets" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"addedGoFlagSets" l) v.addedGoFlagSets' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance FlagSet_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.FlagSet github_com.spf13.pflag.FlagSet.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.FlagSet github_com.spf13.pflag.FlagSet.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance FlagSet_access_load_Usage (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"Usage" l) v.Usage' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"Usage" l) v.Usage' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_Usage (l : Loc) (v : github_com.spf13.pflag.FlagSet) (Usage' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"Usage" l) v.Usage' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"Usage" l) Usage' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Usage' := Usage' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_SortFlags (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"SortFlags" l) v.SortFlags' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"SortFlags" l) v.SortFlags' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_SortFlags (l : Loc) (v : github_com.spf13.pflag.FlagSet) (SortFlags' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"SortFlags" l) v.SortFlags' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"SortFlags" l) SortFlags' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with SortFlags' := SortFlags' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_ParseErrorsAllowlist (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"ParseErrorsAllowlist" l) v.ParseErrorsAllowlist' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"ParseErrorsAllowlist" l) v.ParseErrorsAllowlist' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_ParseErrorsAllowlist (l : Loc) (v : github_com.spf13.pflag.FlagSet) (ParseErrorsAllowlist' : github_com.spf13.pflag.ParseErrorsAllowlist) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"ParseErrorsAllowlist" l) v.ParseErrorsAllowlist' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"ParseErrorsAllowlist" l) ParseErrorsAllowlist' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ParseErrorsAllowlist' := ParseErrorsAllowlist' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_ParseErrorsWhitelist (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"ParseErrorsWhitelist" l) v.ParseErrorsWhitelist' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"ParseErrorsWhitelist" l) v.ParseErrorsWhitelist' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_ParseErrorsWhitelist (l : Loc) (v : github_com.spf13.pflag.FlagSet) (ParseErrorsWhitelist' : github_com.spf13.pflag.ParseErrorsAllowlist) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"ParseErrorsWhitelist" l) v.ParseErrorsWhitelist' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"ParseErrorsWhitelist" l) ParseErrorsWhitelist' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ParseErrorsWhitelist' := ParseErrorsWhitelist' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_name (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"name" l) v.name' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"name" l) v.name' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_name (l : Loc) (v : github_com.spf13.pflag.FlagSet) (name' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"name" l) v.name' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"name" l) name' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with name' := name' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_parsed (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"parsed" l) v.parsed' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"parsed" l) v.parsed' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_parsed (l : Loc) (v : github_com.spf13.pflag.FlagSet) (parsed' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"parsed" l) v.parsed' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"parsed" l) parsed' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with parsed' := parsed' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_actual (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"actual" l) v.actual' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"actual" l) v.actual' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_actual (l : Loc) (v : github_com.spf13.pflag.FlagSet) (actual' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"actual" l) v.actual' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"actual" l) actual' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with actual' := actual' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_orderedActual (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"orderedActual" l) v.orderedActual' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"orderedActual" l) v.orderedActual' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_orderedActual (l : Loc) (v : github_com.spf13.pflag.FlagSet) (orderedActual' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"orderedActual" l) v.orderedActual' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"orderedActual" l) orderedActual' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with orderedActual' := orderedActual' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_sortedActual (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"sortedActual" l) v.sortedActual' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"sortedActual" l) v.sortedActual' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_sortedActual (l : Loc) (v : github_com.spf13.pflag.FlagSet) (sortedActual' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"sortedActual" l) v.sortedActual' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"sortedActual" l) sortedActual' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with sortedActual' := sortedActual' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_formal (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"formal" l) v.formal' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"formal" l) v.formal' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_formal (l : Loc) (v : github_com.spf13.pflag.FlagSet) (formal' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"formal" l) v.formal' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"formal" l) formal' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with formal' := formal' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_orderedFormal (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"orderedFormal" l) v.orderedFormal' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"orderedFormal" l) v.orderedFormal' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_orderedFormal (l : Loc) (v : github_com.spf13.pflag.FlagSet) (orderedFormal' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"orderedFormal" l) v.orderedFormal' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"orderedFormal" l) orderedFormal' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with orderedFormal' := orderedFormal' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_sortedFormal (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"sortedFormal" l) v.sortedFormal' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"sortedFormal" l) v.sortedFormal' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_sortedFormal (l : Loc) (v : github_com.spf13.pflag.FlagSet) (sortedFormal' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"sortedFormal" l) v.sortedFormal' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"sortedFormal" l) sortedFormal' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with sortedFormal' := sortedFormal' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_shorthands (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"shorthands" l) v.shorthands' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"shorthands" l) v.shorthands' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_shorthands (l : Loc) (v : github_com.spf13.pflag.FlagSet) (shorthands' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"shorthands" l) v.shorthands' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"shorthands" l) shorthands' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with shorthands' := shorthands' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_args (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"args" l) v.args' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"args" l) v.args' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_args (l : Loc) (v : github_com.spf13.pflag.FlagSet) (args' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"args" l) v.args' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"args" l) args' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with args' := args' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_argsLenAtDash (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"argsLenAtDash" l) v.argsLenAtDash' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"argsLenAtDash" l) v.argsLenAtDash' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_argsLenAtDash (l : Loc) (v : github_com.spf13.pflag.FlagSet) (argsLenAtDash' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"argsLenAtDash" l) v.argsLenAtDash' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"argsLenAtDash" l) argsLenAtDash' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with argsLenAtDash' := argsLenAtDash' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_errorHandling (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"errorHandling" l) v.errorHandling' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"errorHandling" l) v.errorHandling' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_errorHandling (l : Loc) (v : github_com.spf13.pflag.FlagSet) (errorHandling' : github_com.spf13.pflag.ErrorHandling) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"errorHandling" l) v.errorHandling' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"errorHandling" l) errorHandling' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with errorHandling' := errorHandling' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_output (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"output" l) v.output' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"output" l) v.output' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_output (l : Loc) (v : github_com.spf13.pflag.FlagSet) (output' : _root_.Perennial.io.Writer) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"output" l) v.output' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"output" l) output' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with output' := output' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_interspersed (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"interspersed" l) v.interspersed' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"interspersed" l) v.interspersed' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_interspersed (l : Loc) (v : github_com.spf13.pflag.FlagSet) (interspersed' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"interspersed" l) v.interspersed' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"interspersed" l) interspersed' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with interspersed' := interspersed' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_normalizeNameFunc (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"normalizeNameFunc" l) v.normalizeNameFunc' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"normalizeNameFunc" l) v.normalizeNameFunc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_normalizeNameFunc (l : Loc) (v : github_com.spf13.pflag.FlagSet) (normalizeNameFunc' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"normalizeNameFunc" l) v.normalizeNameFunc' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"normalizeNameFunc" l) normalizeNameFunc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with normalizeNameFunc' := normalizeNameFunc' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_load_addedGoFlagSets (l : Loc) (v : github_com.spf13.pflag.FlagSet) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"addedGoFlagSets" l) v.addedGoFlagSets' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"addedGoFlagSets" l) v.addedGoFlagSets' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlagSet_access_store_addedGoFlagSets (l : Loc) (v : github_com.spf13.pflag.FlagSet) (addedGoFlagSets' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"addedGoFlagSets" l) v.addedGoFlagSets' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.FlagSet go!"addedGoFlagSets" l) addedGoFlagSets' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with addedGoFlagSets' := addedGoFlagSets' } : github_com.spf13.pflag.FlagSet) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end FlagSet
@@ -367,34 +664,206 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.spf13.pflag.Assumptions]
 
 noncomputable instance Flag_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.pflag.Flag :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.spf13.pflag.Flag where
+  typedPointstoDef l v dq := iprop(
+    "Name" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Name" l) v.Name' dq ∗
+    "Shorthand" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Shorthand" l) v.Shorthand' dq ∗
+    "Usage" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Usage" l) v.Usage' dq ∗
+    "Value" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Value" l) v.Value' dq ∗
+    "DefValue" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"DefValue" l) v.DefValue' dq ∗
+    "Changed" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Changed" l) v.Changed' dq ∗
+    "NoOptDefVal" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"NoOptDefVal" l) v.NoOptDefVal' dq ∗
+    "Deprecated" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Deprecated" l) v.Deprecated' dq ∗
+    "Hidden" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Hidden" l) v.Hidden' dq ∗
+    "ShorthandDeprecated" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"ShorthandDeprecated" l) v.ShorthandDeprecated' dq ∗
+    "Annotations" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Annotations" l) v.Annotations' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance Flag_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.Flag github_com.spf13.pflag.Flag.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.Flag github_com.spf13.pflag.Flag.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Flag_access_load_Name (l : Loc) (v : github_com.spf13.pflag.Flag) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Name" l) v.Name' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Name" l) v.Name' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_store_Name (l : Loc) (v : github_com.spf13.pflag.Flag) (Name' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Name" l) v.Name' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Name" l) Name' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Name' := Name' } : github_com.spf13.pflag.Flag) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_load_Shorthand (l : Loc) (v : github_com.spf13.pflag.Flag) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Shorthand" l) v.Shorthand' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Shorthand" l) v.Shorthand' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_store_Shorthand (l : Loc) (v : github_com.spf13.pflag.Flag) (Shorthand' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Shorthand" l) v.Shorthand' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Shorthand" l) Shorthand' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Shorthand' := Shorthand' } : github_com.spf13.pflag.Flag) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_load_Usage (l : Loc) (v : github_com.spf13.pflag.Flag) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Usage" l) v.Usage' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Usage" l) v.Usage' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_store_Usage (l : Loc) (v : github_com.spf13.pflag.Flag) (Usage' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Usage" l) v.Usage' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Usage" l) Usage' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Usage' := Usage' } : github_com.spf13.pflag.Flag) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_load_Value (l : Loc) (v : github_com.spf13.pflag.Flag) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Value" l) v.Value' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Value" l) v.Value' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_store_Value (l : Loc) (v : github_com.spf13.pflag.Flag) (Value' : github_com.spf13.pflag.Value) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Value" l) v.Value' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Value" l) Value' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Value' := Value' } : github_com.spf13.pflag.Flag) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_load_DefValue (l : Loc) (v : github_com.spf13.pflag.Flag) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"DefValue" l) v.DefValue' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"DefValue" l) v.DefValue' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_store_DefValue (l : Loc) (v : github_com.spf13.pflag.Flag) (DefValue' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"DefValue" l) v.DefValue' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"DefValue" l) DefValue' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DefValue' := DefValue' } : github_com.spf13.pflag.Flag) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_load_Changed (l : Loc) (v : github_com.spf13.pflag.Flag) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Changed" l) v.Changed' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Changed" l) v.Changed' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_store_Changed (l : Loc) (v : github_com.spf13.pflag.Flag) (Changed' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Changed" l) v.Changed' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Changed" l) Changed' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Changed' := Changed' } : github_com.spf13.pflag.Flag) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_load_NoOptDefVal (l : Loc) (v : github_com.spf13.pflag.Flag) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"NoOptDefVal" l) v.NoOptDefVal' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"NoOptDefVal" l) v.NoOptDefVal' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_store_NoOptDefVal (l : Loc) (v : github_com.spf13.pflag.Flag) (NoOptDefVal' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"NoOptDefVal" l) v.NoOptDefVal' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"NoOptDefVal" l) NoOptDefVal' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with NoOptDefVal' := NoOptDefVal' } : github_com.spf13.pflag.Flag) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_load_Deprecated (l : Loc) (v : github_com.spf13.pflag.Flag) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Deprecated" l) v.Deprecated' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Deprecated" l) v.Deprecated' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_store_Deprecated (l : Loc) (v : github_com.spf13.pflag.Flag) (Deprecated' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Deprecated" l) v.Deprecated' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Deprecated" l) Deprecated' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Deprecated' := Deprecated' } : github_com.spf13.pflag.Flag) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_load_Hidden (l : Loc) (v : github_com.spf13.pflag.Flag) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Hidden" l) v.Hidden' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Hidden" l) v.Hidden' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_store_Hidden (l : Loc) (v : github_com.spf13.pflag.Flag) (Hidden' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Hidden" l) v.Hidden' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Hidden" l) Hidden' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Hidden' := Hidden' } : github_com.spf13.pflag.Flag) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_load_ShorthandDeprecated (l : Loc) (v : github_com.spf13.pflag.Flag) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"ShorthandDeprecated" l) v.ShorthandDeprecated' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"ShorthandDeprecated" l) v.ShorthandDeprecated' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_store_ShorthandDeprecated (l : Loc) (v : github_com.spf13.pflag.Flag) (ShorthandDeprecated' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"ShorthandDeprecated" l) v.ShorthandDeprecated' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"ShorthandDeprecated" l) ShorthandDeprecated' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ShorthandDeprecated' := ShorthandDeprecated' } : github_com.spf13.pflag.Flag) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_load_Annotations (l : Loc) (v : github_com.spf13.pflag.Flag) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Annotations" l) v.Annotations' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Annotations" l) v.Annotations' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Flag_access_store_Annotations (l : Loc) (v : github_com.spf13.pflag.Flag) (Annotations' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Annotations" l) v.Annotations' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.Flag go!"Annotations" l) Annotations' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Annotations' := Annotations' } : github_com.spf13.pflag.Flag) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end Flag
-
-namespace Value
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.spf13.pflag.Assumptions]
-
-noncomputable instance Value_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.pflag.Value :=
-  sorry -- axiomatized type
-
-noncomputable instance Value_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.Value github_com.spf13.pflag.Value.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Value
 
 namespace SliceValue
 section def_
@@ -566,25 +1035,6 @@ noncomputable instance goBoolFlag_into_val_typed :
 
 end def_
 end goBoolFlag
-
-namespace intValue
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.spf13.pflag.Assumptions]
-
-noncomputable instance intValue_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.pflag.intValue :=
-  sorry -- axiomatized type
-
-noncomputable instance intValue_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.intValue github_com.spf13.pflag.intValue.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end intValue
 
 namespace int16Value
 section def_
@@ -814,25 +1264,6 @@ noncomputable instance ipNetSliceValue_into_val_typed :
 end def_
 end ipNetSliceValue
 
-namespace stringValue
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.spf13.pflag.Assumptions]
-
-noncomputable instance stringValue_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.pflag.stringValue :=
-  sorry -- axiomatized type
-
-noncomputable instance stringValue_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.stringValue github_com.spf13.pflag.stringValue.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end stringValue
-
 namespace stringArrayValue
 section def_
 
@@ -861,12 +1292,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.spf13.pflag.Assumptions]
 
 noncomputable instance stringSliceValue_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.pflag.stringSliceValue :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.spf13.pflag.stringSliceValue where
+  typedPointstoDef l v dq := iprop(
+    "value" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.stringSliceValue go!"value" l) v.value' dq ∗
+    "changed" ∷ typedPointsto (structFieldRef github_com.spf13.pflag.stringSliceValue go!"changed" l) v.changed' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance stringSliceValue_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.stringSliceValue github_com.spf13.pflag.stringSliceValue.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.stringSliceValue github_com.spf13.pflag.stringSliceValue.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance stringSliceValue_access_load_value (l : Loc) (v : github_com.spf13.pflag.stringSliceValue) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.stringSliceValue go!"value" l) v.value' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.stringSliceValue go!"value" l) v.value' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance stringSliceValue_access_store_value (l : Loc) (v : github_com.spf13.pflag.stringSliceValue) (value' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.stringSliceValue go!"value" l) v.value' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.stringSliceValue go!"value" l) value' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with value' := value' } : github_com.spf13.pflag.stringSliceValue) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance stringSliceValue_access_load_changed (l : Loc) (v : github_com.spf13.pflag.stringSliceValue) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.stringSliceValue go!"changed" l) v.changed' dq)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.stringSliceValue go!"changed" l) v.changed' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance stringSliceValue_access_store_changed (l : Loc) (v : github_com.spf13.pflag.stringSliceValue) (changed' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.pflag.stringSliceValue go!"changed" l) v.changed' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.pflag.stringSliceValue go!"changed" l) changed' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with changed' := changed' } : github_com.spf13.pflag.stringSliceValue) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end stringSliceValue
@@ -966,25 +1435,6 @@ noncomputable instance timeValue_into_val_typed :
 end def_
 end timeValue
 
-namespace uintValue
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.spf13.pflag.Assumptions]
-
-noncomputable instance uintValue_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.pflag.uintValue :=
-  sorry -- axiomatized type
-
-noncomputable instance uintValue_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.uintValue github_com.spf13.pflag.uintValue.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end uintValue
-
 namespace uint16Value
 section def_
 
@@ -1003,25 +1453,6 @@ noncomputable instance uint16Value_into_val_typed :
 
 end def_
 end uint16Value
-
-namespace uint32Value
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.spf13.pflag.Assumptions]
-
-noncomputable instance uint32Value_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.pflag.uint32Value :=
-  sorry -- axiomatized type
-
-noncomputable instance uint32Value_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.pflag.uint32Value github_com.spf13.pflag.uint32Value.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end uint32Value
 
 namespace uint64Value
 section def_

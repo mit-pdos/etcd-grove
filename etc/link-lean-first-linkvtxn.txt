@@ -76,7 +76,7 @@ Op__applyOpts:
 OpPut: Op__applyOpts
 OpDelete: IsOptsWithPrefix IsOptsWithFromKey Op__applyOpts
 Value:
-Version:
+v3_Version:
 CreateRevision:
 ModRevision:
 LeaseValue:
@@ -100,7 +100,7 @@ WithPrevKV:
 ResponseOp__GetResponseRange:
 ResponseOp__GetResponseDeleteRange:
 ResponseOp__GetResponseTxn:
-cmpOf: resultOp Value Version CreateRevision LeaseValue ModRevision v3_Compare Cmp__WithRange
+cmpOf: resultOp Value v3_Version CreateRevision LeaseValue ModRevision v3_Compare Cmp__WithRange
 cmpsFor: cmpOf
 putOpts: WithIgnoreValue WithIgnoreLease
 prevOpts: WithPrevKV

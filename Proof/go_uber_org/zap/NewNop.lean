@@ -44,55 +44,10 @@ theorem zap.NewNop.wp_proofEmpty :
     · iexact Hzc
   iapply wp_fupd
   wp_apply EtcdGrove.zap_wp_NewNop_init $$ Hdeps as %l ⟨%v, Hl, %Hv⟩
-  ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hl
-  obtain ⟨hc, hd, ha, hp, hf, hn, c, hclk⟩ := Hv
-  iStructNamed Hl
-  ipersist core
-  ipersist development
-  ipersist addCaller
-  ipersist onPanic
-  ipersist onFatal
-  ipersist name
-  ipersist clock
-  ipersist errorOutput
-  ipersist addStack
-  ipersist callerSkip
+  imod zap.nopLoggerVal_ok l v Hv $$ Hl with H
   imodintro
   iapply HΦ
-  isplitr
-  unfold zapLoggerOk zap.nopLogger zap.nopLoggerB
-  isplitr
-  · ipureintro
-    exact Hnn
-  imodintro
-  rw [hc, hd, ha, hp, hf, hn, hclk] at *
-  isplitl []
-  · iexact core
-  isplitl []
-  · iexact development
-  isplitl []
-  · iexact addCaller
-  isplitl []
-  · iexact onPanic
-  isplitl []
-  · iexact onFatal
-  isplitl []
-  · iexists _
-    iframe name
-    ipureintro
-    decide
-  isplitl []
-  · iexists c
-    iexact clock
-  isplitl []
-  · iexists _
-    iexact errorOutput
-  isplitl []
-  · iexists _
-    iexact addStack
-  iexists _
-  iexact callerSkip
-  rw [hn] at *; iexact name
+  iexact H
 
 theorem zap.NewNop.wp_proof : zap.NewNop.spec (GF := GF) (hG := hG) := by
   iintro %Φ #Hpkg HΦ

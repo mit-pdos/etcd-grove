@@ -187,7 +187,7 @@ theorem waitBcast_receive (ch : Loc) (Q : IProp GF) :
 lease path is neither `/raft` nor the snapshot path (so not streamed) nor under the stream prefix,
 a `200` at the keep-alive path is not at `leaseInternalPath` and one at a `leaseTTLBodyOk` body meets
 its clause, and `verHdrOk` reads only `X-Server-Version`. -/
-theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) := by
+theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) (hlans : Rh.γn.N.lans) : leaseProtoOk (raftProto Rh) := by
   intro R hR
   have hraft : R.path ≠ go!"/raft" := by rcases hR with h | h <;> rw [h] <;> decide
   have hsnap : R.path ≠ snapPath := by rcases hR with h | h <;> rw [h] <;> decide
@@ -202,7 +202,7 @@ theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) 
       ⊢ (raftProto Rh).resp R γk st w := by
     intro γk st w h403 h410 hl
     refine raftProto_resp_intro' Rh R γk st w ⟨fun _ => h403, h410, fun h => absurd h.2 hmem, hl, fun h => absurd h hhkv,
-        fun h => absurd h.2 hver⟩
+        fun h => absurd h.2 hver⟩ (fun _ _ => hlans)
       (fun h => absurd h hhkv) ?_
     · iintro %h
       exfalso
@@ -228,6 +228,30 @@ protocol beside `leaseProtoOk`. -/
 def ttlProtoOk (P : http.Proto GF) : Prop :=
   ∀ (R : http.HReq) (γk : GName) (w : List w8), R.meth = go!"POST" → R.path = leaseInternalPath →
     P.resp R γk (W64 200) w ⊢ ⌜leaseTTLBodyOk w⌝
+
+/-- **`P` streams no lease request's body** (pure): what the two clients (`TimeToLiveHTTP`, `RenewHTTP`) ask of a
+host's protocol on the lease paths. -/
+def leaseNoStream (P : http.Proto GF) : Prop := ∀ R : http.HReq, leasePath R → ¬ P.streamed R
+
+theorem raftProto_leaseNoStream (Rh : RaftHttp GF) : leaseNoStream (raftProto Rh) := by
+  intro R hR h
+  rcases hR with h' | h' <;> exact absurd (h'.symm.trans h.2.1) (by unfold snapPath; decide)
+
+/-- **`P` gave a `200` or a `404` to some `POST /leases/internal`** (persistent; 2026-12-28): what `TimeToLiveHTTP`
+knows when it returns a reply or `ErrLeaseNotFound`. -/
+def ttlAnswered (P : http.Proto GF) : IProp GF :=
+  iprop(∃ (R : http.HReq) (γk : GName) (st : w64) (w : List w8),
+    ⌜R.meth = go!"POST" ∧ R.path = leaseInternalPath ∧ (st = W64 200 ∨ st = W64 404)⌝ ∗ □ P.resp R γk st w)
+
+instance ttlAnswered_persistent (P : http.Proto GF) : Persistent (ttlAnswered P) := by
+  unfold ttlAnswered; infer_instance
+
+open Iris.ProofMode in
+/-- **Such an answer of a raft member means that its network allows it** (`NetPayload.lans`). -/
+theorem ttlAnswered_raft (Rh : RaftHttp GF) : ttlAnswered (raftProto Rh) ⊢ ⌜Rh.γn.N.lans⌝ := by
+  unfold ttlAnswered
+  iintro ⟨%R, %γk, %st, %w, %h, #Hr⟩
+  iapply raftProto_resp_leaseAns Rh R γk st w h.1 h.2.1 h.2.2 $$ Hr
 
 /-- **Raft's peer protocol answers `/leases/internal` decodably** (`raftProto_resp_leaseInternal`). -/
 theorem raftProto_ttlProtoOk (Rh : RaftHttp GF) : ttlProtoOk (raftProto Rh) :=

@@ -37,7 +37,7 @@ body and codex-1's boxed reader of the defragmentation names' crash home at the 
 law needs of the open arm (`keepInput_keepR`). -/
 def snapDirKeepR (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
     (Rm : w64 → IProp GF) : IProp GF :=
-  iprop(∃ γk γl γh : GName, inv snapDirN (snapDirInvK sd γd γk γl γh img Rm) ∗ token γk ∗
+  iprop(∃ γk γl γh : GName, inv (snapDirNh γh) (snapDirInvK sd γd γk γl γh img Rm) ∗ token γk ∗
     □ (snapDirOpen γl -∗ snapCrash.tmpAccess hG.goose_localGS sd))
 
 /-- The bare handle of a kept invariant (`snapDirKeep_handle`'s). -/
@@ -126,6 +126,16 @@ theorem snapPart_namesX (L : GooseLocalGS GF) (ne : FsNoErrAll) (xs : List GoStr
     ipureintro
     exact fun b hb K hk => ⟨fun ht => hnd b hb ht K hk, hshort b hb K hk⟩
 
+/-- (2026-12-28) The carve keeps what `.touch` names. -/
+theorem restrict_touch (h : NamesH) (J : Ino) :
+    (h.restrict J otherSnapNames).cur !! go!".touch" = h.cur !! go!".touch" := by
+  have hm : otherSnapNames.Mem go!".touch" := by
+    intro hb
+    rcases List.mem_append.1 hb with hb | hb
+    · exact bootSnap.touch_not_snapName _ hb rfl
+    · exact (defragTmp_props hb).2.1 rfl
+  exact restrictN_lookup _ _ _ hm
+
 /-- (row 6b-2) **codex-1's publication is the restart prefix's** (`snapDirPublish`) at `C := tmpCell L sd`: its names
 input and output read through `snapPart_namesX` (the carved names, `otherSnapNames`, are `.except (snapDirNames ++
 defragTmpList)`), its mask bound `defragTmpN` is `snapTmpN`. -/
@@ -146,7 +156,9 @@ theorem snapDirPublish_tmp (L : GooseLocalGS GF) (ne : FsNoErrAll) (sd : GoStrin
   iframe Hc
   isplitr
   · iunfold snapDirOpen; iexact Ho
-  iexists h.restrict J otherSnapNames; iexact Hr
+  iexists h.restrict J otherSnapNames
+  isplitr; · ipureintro; exact restrict_touch h J
+  iexact Hr
 
 /-- (row 6b-2) **The carve at the instances** (codex-1's `carveIdle`, #98): the whole claim is the carved claim at the
 carved names' history and the defragmentation cell's names, each with half of the path and call shares. -/
@@ -231,7 +243,9 @@ without the defragmentation's temporary names and those names (`defragTmpOwn`), 
 directory's invariant (`snapDir_init`) and gives its defragmentation cell. -/
 theorem snapDirOwnAt_carve (sd : GoString) (J : Fs.Ino) (h : Fs.NamesH) (E : CoPset) (hE : ↑Fs.osShN ⊆ E) :
     snapDirOwnAt (GF := GF) (snapDBPath sd) J h ⊢
-      |={E}=> (∃ (J' : Fs.Ino) (h' : Fs.NamesH), snapDirOwnAtC (snapDBPath sd) J' h') ∗ defragTmpOwn sd := by
+      |={E}=> (∃ (J' : Fs.Ino) (h' : Fs.NamesH), snapDirOwnAtC (snapDBPath sd) J' h' ∗
+        ⌜(∀ i, h.cur !! go!".touch" ≠ some (.file i)) → ∀ i, h'.cur !! go!".touch" ≠ some (.file i)⌝) ∗
+        defragTmpOwn sd := by
   cases hc : backend.theFs GF with
   | none =>
     unfold snapDirOwnAt
@@ -245,7 +259,9 @@ theorem snapDirOwnAt_carve (sd : GoString) (J : Fs.Ino) (h : Fs.NamesH) (E : CoP
     imodintro
     iframe Ht
     iexists J, h.restrict J etcd_dist.Skel.otherSnapNames
-    iexact Hc
+    iframe Hc
+    ipureintro
+    rw [etcd_dist.Skel.restrict_touch]; exact id
 
 /-- (row 6b-2) **The defragmentation names into an active crash home, over `onFs`** (`etcd_dist.Skel.defragTmpOwn_cell`
 without the cell's ticket): the boxed reader a crash-mode first start's keep needs (`snapDirKeepR_of_keep`). -/
@@ -265,12 +281,25 @@ theorem defragTmpOwn_access [go.Semantics] (sd : GoString) (E : CoPset) :
     iexact Ha
 
 /-- (row 6b-2) The carve from the claim at some directory and history (`snapDirOwn`). -/
-theorem snapDirOwn_carve (sd : GoString) (E : CoPset) (hE : ↑Fs.osShN ⊆ E) :
+theorem snapDirOwn_carve [go.Semantics] (sd : GoString) (E : CoPset) (hE : ↑Fs.osShN ⊆ E) :
     snapDirOwn (GF := GF) (snapDBPath sd) ⊢
-      |={E}=> (∃ (J' : Fs.Ino) (h' : Fs.NamesH), snapDirOwnAtC (snapDBPath sd) J' h') ∗ defragTmpOwn sd := by
-  unfold snapDirOwn
-  iintro ⟨%J, %h, Hd⟩
-  iapply snapDirOwnAt_carve sd J h E hE $$ Hd
+      |={E}=> (∃ (J' : Fs.Ino) (h' : Fs.NamesH), snapDirOwnAtC (snapDBPath sd) J' h' ∗ snapTouchOwn h') ∗
+        defragTmpOwn sd := by
+  cases hc : backend.theFs GF with
+  | none =>
+    unfold snapDirOwn snapDirOwnAt
+    iintro ⟨%J, %h, Hd, -⟩
+    rw [backend.onFs_none hc]
+    iexfalso; iexact Hd
+  | some c =>
+    unfold snapDirOwn
+    iintro ⟨%J, %h, Hd, %ht⟩
+    imod snapDirOwnAt_carve sd J h E hE $$ Hd with ⟨⟨%J', %h', Hd, %ht'⟩, Ht⟩
+    imodintro
+    iframe Ht
+    iexists J', h'
+    iframe Hd
+    iapply snapTouchOwn_none (by rw [hc]; rfl) h' (ht' ht)
 
 end carve
 

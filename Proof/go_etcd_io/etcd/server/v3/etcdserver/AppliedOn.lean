@@ -276,6 +276,8 @@ def srvLeaseSite (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(∃ (d : mvcc.KBReal) (al ast lp cl : Loc) (u : w64 → Option (List GoString)),
     ⌜E.BkTie = srvBkTie d ∧ mvcc.leaseParams d.P ∧
       srvRestShape E d.γB cl (srvObjsOn al ast lp cl d.be u)⌝ ∗
+    -- (#89 piece E, 2026-12-24) the server's alarm store, the one the rest resource ties to its alarm bucket
+    srvAlarmStoreAddr s ↦□ al ∗
     srvLessorAddr s ↦□ lease.lessorIface lp ∗
     lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗ lease.lessorCfg lp ∗
     lease.lF go!"minLeaseTTL" lp ↦□ E.mt ∗
@@ -288,7 +290,7 @@ instance srvLeaseSite_persistent (s : Loc) (E : apply.AEnv GF) :
 theorem srvLeaseSite_revokeReg (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal)
     (hb : E.BkTie = srvBkTie d) : srvLeaseSite s E ⊢ □ (⌜E.lm ≠ .none⌝ -∗ srvRevokeReg E d) := by
   iunfold srvLeaseSite
-  iintro ⟨%dn, %al, %ast, %lp, %cl, %u, %hn, -, -, -, -, #Hreg⟩
+  iintro ⟨%dn, %al, %ast, %lp, %cl, %u, %hn, -, -, -, -, -, #Hreg⟩
   obtain rfl := srvBkTie_inj dn d (hn.1.symm.trans hb)
   iexact Hreg
 
@@ -543,7 +545,7 @@ theorem authOn_false_of_off (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI 
   imodintro
   isplitr
   · ipureintro
-    rw [← Hc, Hx.1, Hch, apply.alarmChain_authOn]
+    rw [← Hc, Hx.1, kvChainAt_authOn, Hch, apply.alarmChain_authOn]
   isplitl [Hua Hap Hakv Hrest]
   · iunfold srvApplyKV
     iexists ua
@@ -570,7 +572,7 @@ theorem authOn_false_of_run (E : apply.AEnv GF) (γr : ReadNames) (ua : GoInterf
   imodintro
   isplitr
   · ipureintro
-    rw [← Hc, Hx.1, Hch, apply.alarmChain_authOn]
+    rw [← Hc, Hx.1, kvChainAt_authOn, Hch, apply.alarmChain_authOn]
   iframe Hakv
   iunfold kvRun
   iunfold kvApplied

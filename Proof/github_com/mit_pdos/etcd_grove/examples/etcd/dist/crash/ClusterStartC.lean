@@ -80,7 +80,7 @@ abbrev memberClD (c : ClusterNames) (d : Deployment) (boot : List LogEntry) : Me
 
 /-- Member `i`'s directories' configuration (`memberDirCfg` at its data directory). -/
 abbrev memberCfgD (d : Deployment) (i : Nat) : go_etcd_io.etcd.server.v3.config.ServerConfig :=
-  memberDirCfg (memberDataDir (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).name)
+  memberDirCfg (memberDataDir (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).name)
 
 /-- Member `i`'s id. -/
 abbrev memberIdD (d : Deployment) (i : Nat) : w64 := d.ids.getD i (W64 0)

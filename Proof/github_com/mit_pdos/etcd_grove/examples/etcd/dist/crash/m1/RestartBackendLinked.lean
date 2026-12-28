@@ -325,7 +325,7 @@ theorem dataR.bootstrapBackend_holdsB [HasExt reflectExt]
   let QcJ : w64 → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF := fun j y =>
     iprop(ghostVar g.γv (1 : Qp).half (BornPh.run (uint.nat j) (γo', y.2, some (uint.nat j), γc')) ∗
       monoNatLbOwn γf (uint.nat j) ∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
       □ WLb L γf (uint.nat j) ∗
       (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J')))
   let QrJ : w64 → Data → Fs.Ino → IProp GF := fun j _ _ =>

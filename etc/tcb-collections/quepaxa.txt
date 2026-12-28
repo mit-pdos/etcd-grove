@@ -48,17 +48,16 @@ axiom Perennial.gopkg_in.yaml_v2.init_0_implOk 7586914161508159571
 axiom Perennial.gopkg_in.yaml_v2.opaqueInitsOk 514133661526627991
 axiom Perennial.math.rand.Seed.implOk 2503930676610064553
 axiom Perennial.raxos.hyp.fmt.Println.implOk 7764335270726963595
-axiom Perennial.raxos.msg.pbDecideRequestT_reqReg 10396572647631647340
-axiom Perennial.raxos.msg.pbDecideResponseT_repReg 6015952219494414190
-axiom Perennial.raxos.msg.pbDecisionsT_reqReg 12184979442073994877
-axiom Perennial.raxos.msg.pbEmptyT_repReg 8297811053911435627
-axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 14696219388771751210
-axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 16984942819215163258
-axiom grpc.ClientConn.Invoke.wp_proof 5223664327862034717
-axiom grpc.Server.Serve.wp_proof 5797216949804366771
-axiom grpcCliPI_preface 8398850085999165189
+axiom Perennial.raxos.msg.pbDecideRequestT_reqReg 13392389631061076042
+axiom Perennial.raxos.msg.pbDecideResponseT_repReg 12322605217355248028
+axiom Perennial.raxos.msg.pbDecisionsT_reqReg 4630467270660178315
+axiom Perennial.raxos.msg.pbEmptyT_repReg 560926494189170545
+axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 7065486316329195096
+axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 13734734759354118772
+axiom grpc.ClientConn.Invoke.wp_proof 14175261207736506365
+axiom grpc.Server.Serve.wp_proof 6181912476772491522
+axiom grpcCliPI_preface 747264276926023165
 axiom proto.EqualStatus.implOk 10522554373769022884
-axiom strings.ToLower.implOk 14179716517871294689
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
 opaque Perennial.encoding.gob.Decoder.Decode.impl
@@ -85,8 +84,6 @@ opaque Perennial.internal.poll.FD.SetBlocking.impl
 opaque Perennial.internal.poll.Splice.impl
 opaque Perennial.internal.poll.newPoolPipe.impl
 opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
-opaque Perennial.net.netip.Addr.Is4.impl
-opaque Perennial.net.netip.ParseAddr.impl
 opaque Perennial.os.Getpagesize.impl
 opaque Perennial.os.Getwd.impl
 opaque Perennial.os.checkPidfd.impl
@@ -109,4 +106,3 @@ opaque grpcSrvPI
 opaque streamRepModelOf
 opaque streamReqModelOf
 opaque trace.otelSpan
-opaque v3rpc.ctxCauseOkRaw

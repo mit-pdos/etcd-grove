@@ -63,6 +63,20 @@ abbrev newClient.maintSpec : Prop :=
         isMaintenanceClient cl ep) ∨
         ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }}
 
+/-- `newClient.spec` with the client's `Maintenance` too, at any endpoints (`NewClients.remoteSpec`; #102 item 16). -/
+abbrev newClient.remoteSpec : Prop :=
+  ∀ (eps : GoSlice) (addrs : List GoString) (V : WEnv GF),
+  threadBound GF ≤ 2 ^ 30 → plainEndpoints addrs →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
+      levelTok 0 ∗ eps ↦*□ addrs }}
+    (App (Val (@! client.newClient)) (Val #eps))
+  {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗
+      ((⌜err = GoInterface.nil⌝ ∗ isNewClient cl addrs V ∗
+        clientTokAt cl addrs (fun _ => iprop(False)) ∗ clientNoProxy cl ∗
+        ∃ cfg : go_etcd_io.etcd.client.v3.Config, clientF cl go!"cfg" ↦□ cfg ∗
+          ⌜cfg.Token' = [] ∧ cfg.Username' = go!"" ∧ cfg.Password' = go!""⌝ ∗ clientMaintenance cl addrs cfg) ∨
+        ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }}
+
 end spec
 
 end etcd_dist_client

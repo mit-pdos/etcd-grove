@@ -17,42 +17,35 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.
 variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [os.Assumptions]
 
-/-- On success the new database name denotes the inode of the returned
-descriptor. A failed call can still leave a directory entry. -/
-def restoreDBOpened (snap : GoString) (j : Ino) (h : NamesH) (db : Loc) (err : GoInterface) :
+/-- The new database name denotes the inode of the returned descriptor. -/
+def restoreDBOpened (snap : GoString) (j : Ino) (db : Loc) (err : GoInterface) :
     IProp GF :=
-  iprop((⌜err ≠ interface.nil ∧ db = null⌝ ∗ fmtErrorOkOrNil err ∗
-       ∃ o, crOut j (.only [go!"db"]) go!"db" h (DFrac.own 1) o ∗ crMeta o) ∨
-    (∃ (fd : w64) (i : Ino) (h' : NamesH),
+  iprop(∃ (fd : w64) (i : Ino) (h' : NamesH),
       ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ h'.cur !! go!"db" = some (.file i)⌝ ∗
       osNames j (.only [go!"db"]) (DFrac.own 1) h' ∗
       os.ownFile db fd (child snap go!"db") (DFrac.own 1) ∗ os.ownOff db (W64 0) ∗
-      osFd fd (DFrac.own 1) ⟨i, true, true, none, none⟩ ∗ trFile i True))
+      osFd fd (DFrac.own 1) ⟨i, true, true, none, none⟩ ∗ trFile i True)
 
 /-- The created destination supplies the writable empty file for copying,
 a readable descriptor for verification and the name claim for reopening. -/
 theorem wp_openRestoreDB (snap : GoString) (R : Roots) (j : Ino) (dq : DFrac)
-    (h : NamesH) (hfresh : h.cur !! go!"db" = none) :
+    (h : NamesH) (hfresh : h.cur !! go!"db" = none)
+    (hne : FsNoErr) (hfit : PathFits (child snap go!"db")) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗
         osPathS R snap dq j ∗ osCallPerm (callKey R snap) 1 ∗
         osNames j (.only [go!"db"]) (DFrac.own 1) h }}
       (App (App (App (Val (@! os.OpenFile)) (Val #(child snap go!"db"))) (Val #(W64 66)))
         (Val #(W32 0o600)))
     {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
-        osPathS R snap dq j ∗ osCallPerm (callKey R snap) 1 ∗ restoreDBOpened snap j h db err }} := by
+        osPathS R snap dq j ∗ osCallPerm (callKey R snap) 1 ∗ restoreDBOpened snap j db err }} := by
   iintro %Φ ⟨#Hos, #Hinv, #Hsi, Hp, Hperm, Hn⟩ HΦ
-  wp_apply wp_openFreshImage snap go!"db" R j dq 1 h (by decide) hfresh
+  wp_apply wp_openFreshImage snap go!"db" R j dq 1 h (by decide) hfresh hne hfit
     $$ [Hp Hperm Hn] as %db %err ⟨Hp, Hperm, %o, Hout, Hr⟩
   · iframe; iframe #
   iapply HΦ
   iframe Hp Hperm
   iunfold restoreDBOpened
-  icases Hr with (⟨%he, Herr, Hm⟩ | ⟨%fd, %i, %hr, Hf, Ho, Hfd, Htr⟩)
-  · ileft
-    iframe %he Herr
-    iexists o
-    iframe Hout Hm
-  iright
+  icases Hr with ⟨%fd, %i, %hr, Hf, Ho, Hfd, Htr⟩
   obtain ⟨he, hfd, hi⟩ := hr
   rcases o with _ | ⟨x, t, i'⟩
   · simp only [crIno, hfresh] at hi; cases hi
@@ -71,7 +64,8 @@ theorem wp_joinOpenRestoreDB [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions
     [_root_.Perennial.path.filepath.Assumptions]
     (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
     (snap : GoString) (R : Roots) (j : Ino) (dq : DFrac)
-    (h : NamesH) (sl : GoSlice) (hlen : snap.length < 2 ^ 60) (hfresh : h.cur !! go!"db" = none) :
+    (h : NamesH) (sl : GoSlice) (hlen : snap.length < 2 ^ 60) (hfresh : h.cur !! go!"db" = none)
+    (hne : FsNoErr) (hfit : PathFits (child snap go!"db")) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.path.filepath ∗ isPkgInit (PROP := IProp GF) pkg_id.os ∗
         osInv (GF := GF) ∗ osSharedInv R ∗ sl ↦* [snap, go!"db"] ∗ osPathS R snap dq j ∗
         osCallPerm (callKey R snap) 1 ∗ osNames j (.only [go!"db"]) (DFrac.own 1) h }}
@@ -79,7 +73,7 @@ theorem wp_joinOpenRestoreDB [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions
     {{ (path : GoString), RET #path; ⌜path = child snap go!"db"⌝ ∗ sl ↦* [snap, go!"db"] ∗
         ∀ Φ : val → IProp GF,
           ▷ (∀ (db : Loc) (err : GoInterface), osPathS R snap dq j ∗ osCallPerm (callKey R snap) 1 ∗
-              restoreDBOpened snap j h db err -∗ Φ (PairV #db #err)) -∗
+              restoreDBOpened snap j db err -∗ Φ (PairV #db #err)) -∗
           WP (App (App (App (Val (@! os.OpenFile)) (Val #path)) (Val #(W64 66))) (Val #(W32 0o600)))
             {{ Φ }} }} := by
   iintro %Ψ ⟨#Hfp, #Hos, #Hinv, #Hsi, Hsl, Hp, Hperm, Hn⟩ HΨ
@@ -93,7 +87,7 @@ theorem wp_joinOpenRestoreDB [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions
   isplitr
   · ipureintro; rfl
   iintro %Φ HΦ
-  iapply (wp_openRestoreDB snap R j dq h hfresh) $$ [Hp Hperm Hn] HΦ
+  iapply (wp_openRestoreDB snap R j dq h hfresh hne hfit) $$ [Hp Hperm Hn] HΦ
   iframe; iframe #
 
 /-- Permissions retained for the parent and the new directory, with

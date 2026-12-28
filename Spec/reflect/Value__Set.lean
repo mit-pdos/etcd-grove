@@ -7,7 +7,16 @@ or, for a slice type `[]E`, the `Value` of a slice `s` (`reflect.MakeSlice`'s, `
 Faithful: `Set` stores the value's contents into the addressable location (`reflect/value.go`:
 `typedmemmove`; for a slice, its header).
 
-The trust boundary: an axiom, `Proof/reflect/Value__Set.lean` (Perennial translates `reflect` with bodies, but this statement is still assumed, not proved; the reasoning principles of `Proof/reflect/Values.lean`). Lean-first (no Rocq counterpart).
+The types (premises added 2026-12-23): `T` is a defined type without type arguments or a pointer to one
+(`go.identByName`), or `[]E` of such an `E`, and no model changes its layout. The model's body is stuck
+elsewhere: `assignTo` calls `directlyAssignable(T, T)`, which is `gomodel.Stuck()` where equal type tokens
+do not decide Go's type identity (`tokIdent`: `[]struct{…}`, a struct, function, map or channel type
+literal, a type with type arguments), and then `TypeKind(T)`, stuck on a `go.layoutModelled` type.
+
+The trust boundary: an axiom, `Proof/reflect/Value__Set.lean`: Perennial translates `Set` with its body and
+proves it over its own predicate (`reflect.valueOfRepr`), but the premises here, `reflZero` and
+`reflSliceV` (`Proof/reflect/Values.lean`), are opaque, so this statement is assumed, not proved.
+Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -36,6 +45,8 @@ variable [reflect.Assumptions]
 abbrev reflect.Value.Set.spec : Prop :=
   ∀ (v z : _root_.Perennial.reflect.Value) (T : go.GoType) (p : Loc)
     (V : Type) [ZeroVal V] [TypedPointsto (GF := GF) V] [IntoValTyped (GF := GF) V T] (x y : V),
+  go.layoutModelled T = false →
+  (go.identByName T = true ∨ ∃ E, T = go.GoType.SliceType E ∧ go.identByName E = true) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.reflect ∗ ⌜reflElem v T p⌝ ∗
       ⌜reflZero z T ∧ y = zero_val V ∨ ∃ E s, T = go.GoType.SliceType E ∧ reflSliceV z E s ∧
         HEq y s⌝ ∗ p ↦ x }}

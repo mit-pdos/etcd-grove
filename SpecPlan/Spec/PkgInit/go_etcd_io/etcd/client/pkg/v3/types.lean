@@ -6,7 +6,9 @@ public import SpecPlan.Spec.PkgInit.Base
 public import Perennial.Proof.strconv.Base
 public import Perennial.Proof.strings.Base
 public import Perennial.Proof.sort.Base
+public import Perennial.Proof.errors.Base
 public import Perennial.Proof.fmt.Base
+public import SpecPlan.Spec.PkgInit.net
 public import SpecPlan.Spec.PkgInit.net.url
 
 @[expose] public section

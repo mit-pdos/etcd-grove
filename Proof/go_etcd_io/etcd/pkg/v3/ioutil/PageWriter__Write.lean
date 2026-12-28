@@ -314,7 +314,7 @@ theorem go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.Write.wp_proofNE
       (hpc _ _ ⟨xs.drop k, by simp only [List.append_assoc, List.take_append_drop]⟩ hok)) $$ [Hw] [Hpw Hout] as %err0 ⟨Hpw, Hres⟩
     · iexact Hw
     · iframe
-    icases Hres with (⟨%Herr0, Hout⟩ | ⟨%Herr0, -, Hbad⟩)
+    icases Hres with (⟨%Herr0, Hout⟩ | ⟨%Herr0, #Hrd, Hbad⟩)
     rotate_left
     · -- the flush failed
       rcases err0 with ei | _
@@ -329,7 +329,7 @@ theorem go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.Write.wp_proofNE
       iright
       iexists [], (List.take (sint.nat bb) bs ++ List.take k xs)
       rw [List.append_nil]
-      iframe Hbad
+      iframe Hrd Hbad
       ipureintro
       refine ⟨fun h => (nomatch h), rfl, ?_⟩
       rw [List.nil_append]
@@ -403,7 +403,7 @@ theorem go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.Write.wp_proofNE
             omega
           rw [hdk]; omega) [Hout H1] as %c %werr ⟨H1, Hres⟩
       · iframe
-      icases Hres with (⟨%Hc, Hout⟩ | ⟨%Herr, -, Hbad⟩)
+      icases Hres with (⟨%Hc, Hout⟩ | ⟨%Herr, #Hrd, Hbad⟩)
       rotate_left
       · -- the pages' write failed
         rcases werr with ei | _
@@ -426,7 +426,7 @@ theorem go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.Write.wp_proofNE
           iframe
         iright
         iexists ys, _
-        iframe Hbad
+        iframe Hrd Hbad
         ipureintro
         refine ⟨fun h => (nomatch h), rfl, ?_⟩
         rw [hys, List.append_assoc]

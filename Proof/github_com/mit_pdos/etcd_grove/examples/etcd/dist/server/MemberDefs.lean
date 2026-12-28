@@ -84,7 +84,8 @@ def configOf (d : Deployment) (m : Member) (cl : GoSlice) : server.Config :=
     CatchUp' := d.cfg.catchUp, Auth' := d.cfg.auth,
     -- (#99 boot, 2026-12-19) the corruption checks (f8b106da6e0)
     CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime,
-    InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag }
+    InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag,
+    Quota' := d.cfg.quota, StopAfter' := m.stopAfter }
 
 /-- **The initial cluster's URLs by name, as `serverConfig` builds them** (from `server.Peer`s): a name to the
 one peer URL `http://Addr` of its first entry, any other name to none. -/
@@ -129,7 +130,7 @@ instance configRepr_persistent (cv : server.Config) (d : Deployment) (i : Nat) :
 /-- **The `config.ServerConfig` `serverConfig(c, lg)` returns** (`server.go`'s literal): `c`'s name, its data
 directory and WAL directory under `etcdstart`'s bases, the initial cluster's map `cluster`, its peer and client
 URL slices `pu`, `cu`, the token, a new cluster, raft's clock (`TickMs` 100, `ElectionTicks` 10), the snapshot
-settings, etcd's default request limits (`MaxTxnOps` 128, `MaxRequestBytes` 1.5 MiB), the auto-compactor (its
+settings, etcd's default request limits (`MaxTxnOps` 128, `MaxRequestBytes` 1.5 MiB), the backend's quota, the auto-compactor (its
 mode `""` when the retention is `0`), the logger `lg`, the feature gate `fg`, and the simple token provider with a
 TTL of 300 s, etcd's default, with auth on or off (no-mode N3, milestone 2; until then only with `c.Auth`); every
 other field zero. (Its form is the literal's as GooseLang evaluates it.) -/
@@ -150,6 +151,7 @@ def memberCfg (c : server.Config) (lg : Loc) (cluster : Loc) (pu cu : GoSlice) (
       SnapshotCatchUpEntries' := c.CatchUp'
       MaxTxnOps' := W64 128
       MaxRequestBytes' := W64 1572864
+      QuotaBackendBytes' := c.Quota'
       AutoCompactionMode' := if c.Retention' = W64 0 then go!"" else c.CompactorMode'
       AutoCompactionRetention' := c.Retention'
       Logger' := lg

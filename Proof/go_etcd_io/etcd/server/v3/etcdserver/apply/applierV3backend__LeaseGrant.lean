@@ -57,7 +57,10 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   icases Hok with ⟨-, -, -, -, #Hle, -, -, -, -, -, -, #Hlend⟩
   iunfold apply.grantBackendAt at Hgb
   icases Hgb with ⟨%hplain, #Hgb⟩
+  have hgoe : (apply.grantGoes .backend rq = true ∧ grantIdsOk L g.id g.ttl) = grantIdsOk L g.id g.ttl :=
+    propext ⟨fun h => h.2, fun h => ⟨rfl, h⟩⟩
   iunfold apply.grantTransfer at Htransfer
+  rw [hgoe]
   icases apply.domainTransfer_open E L (L ++ [g.id]) (grantIdsOk L g.id g.ttl) (Or.inr hplain)
     $$ [$Htransfer $Hgate] with ⟨%D,Hd,HbackD⟩
   ihave Hrvk : lease.domainIn D (mvcc.api.mvccLeases E.γ) L (L ++ [g.id]) (grantIdsOk L g.id g.ttl)
@@ -168,16 +171,16 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
         iframe
       iframe HeI
       isplitr
-      · iintro %_; iexact HlE
+      · iapply apply.grantSide_rejected; iintro %_; iexact HlE
       isplitr
       · ipureintro
         refine ⟨?_, ?_, ?_⟩
         · simp [apply.chainStep, apply.backendStep, Hk]
         · constructor
-          · rintro ⟨_, _, h⟩; cases h
+          · rintro ⟨_, h⟩; cases h
           · intro h; cases h
         · constructor
-          · intro h; cases h
+          · rintro ⟨_, _, h⟩; cases h
           · rintro ⟨-, h⟩; exact absurd h Hne.2
       rw [apply.grantIds_rejected, apply.grantIds_rejected]
       iframe HltT HU HLE
@@ -260,13 +263,13 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
     isplitr
     · iapply applyErrIs_nil
     isplitr
-    · iintro %h; cases h
+    · iapply apply.grantSide_applied _ rq g _ _ _ Hg; iexact Hreq
     isplitr
     · ipureintro
       refine ⟨?_, ?_, ?_⟩
       · simp [apply.chainStep, apply.backendStep, Hk]
-      · exact ⟨fun _ => rfl, fun _ => ⟨log, false, rfl⟩⟩
-      · exact ⟨fun _ => ⟨rfl, Hgi⟩, fun _ => rfl⟩
+      · exact ⟨fun _ => rfl, fun _ => ⟨log, rfl⟩⟩
+      · exact ⟨fun _ => ⟨rfl, Hgi⟩, fun _ => ⟨log, false, rfl⟩⟩
     rw [apply.grantIds_applied rq g log false L Hk Hg, apply.grantIds_applied rq g log false U Hk Hg]
     iframe HltT HU HLE
     isplitl [HRO]

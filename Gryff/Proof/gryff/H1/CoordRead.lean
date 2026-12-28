@@ -94,7 +94,6 @@ theorem GryffCoordinator.HandleRead2Reply.wp_proof (ρ : Repl2Names) (co : Loc) 
     · stats_key
     · iframe Hstats
     simp only [Option.getD_some]
-    wp_auto
     have h2 : BitVec.sdiv (W64 (model.nR : Int)) (W64 2) + W64 1 = model.NHALF + 1 := by
       rw [sdiv_nR_two]; rfl
     rw [H2, h2] at *

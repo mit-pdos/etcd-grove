@@ -1,0 +1,4 @@
+# The gRPC proxy's range cache, including its LRU and interval-tree updates.
+translate = ["!*", "DefaultMaxEntries", "ErrCompacted", "NewCache", "keyFunc",
+  "cache.Add", "cache.Get", "cache.Invalidate", "cache.Compact", "cache.Size", "cache.Close"]
+translate_types = true

@@ -86,6 +86,26 @@ theorem isTxnBare_rev (mw s : Loc) (γ : StoreNames) (trace : Loc) (log : Log) (
     iframe #
   ipureintro; exact HrevT
 
+/-- A lock-only transaction's log is certified. -/
+theorem isTxnBare_cert (mw s : Loc) (γ : StoreNames) (trace : Loc) (log : Log) (rev : w64)
+    (crev : Int) :
+    isTxnBare (GF := GF) mw s γ trace log rev crev ⊢
+      isTxnBare mw s γ trace log rev crev ∗ idxCert γ.idx log ∗ ⌜log ≠ []⌝ := by
+  iintro Htx
+  iunfold isTxnBare at Htx
+  iNamed Htx
+  ihave #HtrT := Htr
+  iunfold storeTxnReadIs at HtrT
+  iNamedSuffix HtrT "T"
+  withPhys_simp
+  isplitl
+  · iunfold isTxnBare
+    iexists p, trw, tr, ti, rt, ranges, H
+    iframe
+    iframe #
+  iframe #
+  ipureintro; exact HneT
+
 end defs
 
 end mvcc

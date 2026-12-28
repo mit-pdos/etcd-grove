@@ -16,7 +16,7 @@ the client's boot (putget's `client_boot`, through `putgetk.Client`). The start 
 check (`idsOk (idsOf peers)` and the lists' shape, decidable): when it fails, every member's `Valid`
 fails too and the member returns at once (its share empty), and the client's `Put` finds no listener.
 The network model is closed-world: only the deployment's programs listen at its peer addresses; `Serve_dist.wp_proof`
-rests on it (through `EtcdServer.leaseTimeToLive.implOk_peerProto`, narrow R1, 2026-12-21) where it once took the
+rests on it (through `EtcdServer.leaseTimeToLive.specPeer`, narrow R1, 2026-12-21) where it once took the
 explicit premise `leasePeersOk`.
 -/
 module
@@ -50,7 +50,7 @@ def PutgetKBoot : Prop :=
     (peers clients : List GoString)
     (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (_Hbl : BootLogFacts (idsOf peers) ps ctxs boot)
-    (_Hbuq : apply.backendUnderQuota) (_Hrf : grpcRepliesFit)
+    (_Hrf : grpcRepliesFit)
     (_Hdbo : storage.diskOk)
     (_Hbgo : BootGoK peers clients ps ctxs)
     (σs : Nat → state) (σc : state)
@@ -84,12 +84,12 @@ theorem system_fsInit [GoGlobalContext] [GoSemanticsFunctions] {peers clients : 
 /-- **`putgetK_safe` from the machines' boot WPs** (see the file header), by the all-stable bridge over
 `etcdNetExts` (`Net.robust_of_distBootIL`), with each machine's `FsInit` from the statement. -/
 theorem putgetK_safe_of_boot (HS : PutgetKBoot) : putgetK_safe.spec := by
-  intro _ _ _ _ peers clients ps ctxs boot Hbl Hbuq Hrf Hdbo Hbgo σs σc g Hm Hc
+  intro _ _ _ _ peers clients ps ctxs boot Hbl Hrf Hdbo Hbgo σs σc g Hm Hc
     Hd HEnv Hbinlog Hfips
   refine etcdNetExts_robust_stall ?_
   refine Net.robust_of_distBootIL (GF := putgetGF) (addrs peers clients) (system peers clients σs σc) g
     (2 ^ 28) (2 ^ 28 - 1) srvLevelK (by unfold srvLevelK srvRevokeK; omega) ?_
-    (fun hlo hb => HS peers clients ps ctxs boot Hbl Hbuq Hrf Hdbo Hbgo σs σc Hm Hc Hfips
+    (fun hlo hb => HS peers clients ps ctxs boot Hbl Hrf Hdbo Hbgo σs σc Hm Hc Hfips
       Hd.1 Hd.2.1 HEnv Hbinlog hlo hb) Hd
   exact etcdNetExts_initP g _ (system_fsInit Hm Hc)
 

@@ -3,7 +3,9 @@ module
 
 public import GeneratedProof.go_etcd_io.etcd.pkg.v3.netutil
 public import SpecPlan.Spec.PkgInit.Base
+public import SpecPlan.Spec.PkgInit.net
 public import SpecPlan.Spec.PkgInit.net.url
+public import Perennial.Proof.strings.Base
 public import Perennial.Proof.context.Base
 public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.sort.Base

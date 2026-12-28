@@ -156,24 +156,20 @@ handle and names, the store invariant's namespace, the certified bounds of the n
 def srvWOf (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) : v3rpc.SrvW GF :=
   ⟨E.kv, E.γ, srvApi.kvsN, srvApi.histLb γr on E.γs, srvApi.crevOk γr, E.γs.nlog⟩
 
-/-- **The raw stocks a started member leaves for its gRPC runs** (per-type stage B3, 2026-11-11;
-`memberUp`'s, written once for `kv_served`, `kv_lease_served` and the watch servers): the server's
-serving stock (`srvServeStock`: the revocation's built part, the run pool's raw readers of the store
-and `bemu`) and the read loop's readers for the run pool (`srvRunReadStock`), from which the serve
-step builds the gRPC run pool (`srvRunPool_init`). Until B3: 64 reader slots of each kind, from which
-the served theorems' caller-chosen slots were made. -/
+/-- **What a served member's gRPC runs borrow from** (per-type stage B3, 2026-11-11; written once for
+`kv_served`, `kv_lease_served` and the watch servers; persistent): the gRPC run pool and the revocation's
+built part. (#102 item 6, 2026-12-27) Built before `Serve` (`memberUp_served`), which takes the version pool built
+with them (`srvServes`); until then the raw stocks, the pools built after `Listen`. -/
 def kvServeStocks (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
-  iprop(srvServeStock s E ∗ srvRunReadStock s γr)
+  iprop(srvRunPool s E γr ∗ srvRevokeBuilt s E)
 
-/-- **The run pools, built at the serve step** (per-type stage B3): `srvRunPool_init` on the stocks,
-at any mask. -/
+/-- **The run pools** (per-type stage B3), at any mask. -/
 theorem kvServeStocks_pools (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Em : CoPset) :
     kvServeStocks (GF := GF) s E γr ⊢ |={Em}=> srvRunPool s E γr ∗ srvRevokeBuilt s E := by
   iintro H
   unfold kvServeStocks
-  imod (srvRunPool_init s E γr Em) $$ H with ⟨#Hrp, -, #Hb⟩
   imodintro
-  iframe #
+  iexact H
 
 end served
 
@@ -189,18 +185,20 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 examples' ghost steps take of `memberUp`): at its apply environment `E` (agreeing with `E₀`, auth
 off), configuration `cfg` (with the logger `lg`, no tracer options, no progress-notify interval) and
 wait-registry name `γw`, the request and read views, the serving facts, the `GoAttach` resources, an
-`lgMu` and a `bemu` reader slot, the watchable store's built part (`srvWatchBuilt`), the raw stocks
-the gRPC run pools are built from (`kvServeStocks`, per-type stage B3), the partitioner's part (`srvPeerCtl`) and the lease
-subsystem's reader side (`srvLeaseRd`). The rest of `memberUp` (the right to stop it, the read
+`lgMu` and a `bemu` reader slot, the watchable store's built part (`srvWatchBuilt`), the
+gRPC runs' pools (`kvServeStocks`, per-type stage B3), the partitioner's part (`srvPeerCtl`) and the lease
+subsystem's reader side (`srvLeaseRd`). (#102 item 6, 2026-12-27) The member gives up its right to stop, for good
+(`srvServes`, what `v3rpc.Server` takes), hence the update. The rest of `memberUp` (the read
 loop's other slots) is dropped. The examples reach `memberUp` through this law and `memberUp_stop`, never its body, so that
 a new conjunct of `memberUp` changes only these laws' proofs. -/
-theorem memberUp_served (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
+theorem memberUp_served (HL : srvLevels (GF := GF)) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
     (γn : NetNames GF) (id : w64) (m : lease.Mode) :
-    memberUp (GF := GF) s ρ E₀ lg γn id m ⊢
+    memberUp (GF := GF) s ρ E₀ lg γn id m ⊢ |={⊤}=>
       ∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
         ⌜envAgree E E₀ ∧ ρ.kv.au = false ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
           (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧ cfg.WatchProgressNotifyInterval' = 0 ∧
           cfg.MaxTxnOps' = W64 128⌝ ∗
+        srvServes s E ∗
         isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
         srvServeFacts s E cfg ∗
         srvGoRes s ∗ srvLgReader s ∗ srvBemuReader s ∗ srvWatchBuilt s E ∗
@@ -209,12 +207,26 @@ theorem memberUp_served (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : L
   iintro Hup
   iunfold memberUp at Hup
   icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, Hrun, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, -, #Hwb, #Hsf, Hbemu,
-    Hctl, #HLR, -⟩
+    Hctl, #HLR, ⟨%γg, %dd, Hk, Hr⟩, -⟩
+  imod srvStopRight_giveUp s γg E ρ.rd.raft.raft ρ id dd _ $$ Hr with #Hnv
+  imod srvServeOpen_pools s E ρ.rd $$ [Hstk Hrun Hk] with ⟨#Hrp, #Hvp, #Hrb⟩
+  · isplitl [Hstk]
+    · iexact Hstk
+    isplitl [Hrun]
+    · iexact Hrun
+    iunfold srvServeOpen
+    iexists γg
+    isplitr
+    · iexact Hnv
+    · iexact Hk
+  imodintro
   iexists E, cfg, γw
   isplitr; · ipureintro; exact HEc
+  isplitr
+  · iunfold srvServes; iframe Hvp; ipureintro; exact HL
   iframe Hreq Hrd Hlb Hsf Hgo Hlg3 Hbemu Hwb Hctl HLR
   unfold kvServeStocks
-  iframe Hstk Hrun
+  iframe Hrp Hrb
 
 /-- **A started member's TLS fallback, off** (#92, 2026-12-17): the configuration field
 `ClientCertAuthEnabled` of a started member is `false` (`NewServer.spec`'s post at `newServer`'s
@@ -254,32 +266,34 @@ theorem memberUpOn_intro (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : 
       srvAuthLb s E ∗ srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
       srvGoRes s ∗ srvLgReader s ∗ srvBemuReader s ∗
       ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
-      srvPeerCtl γn s id ∗ □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗ srvLeaseRd s E m ⊢
+      srvPeerCtl γn s id ∗ □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗ srvLeaseRd s E m ∗
+      srvServeOpen s E ⊢
     memberUpOn (GF := GF) s ρ E₀ lg γn id γa m := by
   iintro ⟨%HEc, H⟩
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [HEc.2.1]; rfl
   irevert H
   rw [hon]
-  iintro ⟨Hstk, Hrun, #Hreq, #Hrd, #Hlb, #Hwb, #Hsf, Hgo, Hlg3, Hbemu, Hrslots, Hctl, #Htls, #HBF, #Hlrd⟩
+  iintro ⟨Hstk, Hrun, #Hreq, #Hrd, #Hlb, #Hwb, #Hsf, Hgo, Hlg3, Hbemu, Hrslots, Hctl, #Htls, #HBF, #Hlrd, Hopen⟩
   iunfold memberUpOn
   iexists E, cfg, γw
   isplitr; · ipureintro; exact HEc
   isplitl [Hstk]; · iexact Hstk
   isplitl [Hrun]; · iexact Hrun
-  iframe Hreq Hrd Hlb Hwb Hsf Htls HBF Hlrd
+  iframe Hreq Hrd Hlb Hwb Hsf Htls HBF Hlrd Hopen
   iframe
 
 /-- **A member started with auth on, for serving** (N6, 2026-11-06; `memberUp_served`'s): what
 `Serve` and authkv's ghost steps take of `memberUpOn`, the views in its mode (`E.authOn`, which is `true`: what `Serve` takes), the store's range
 check (`srvAuthLb`), the TLS fallback off, the auth store's `Authenticate` side and (auth-lease S4) the
 lessor's reader side at the lease mode (`srvLeaseRd`) besides. -/
-theorem memberUpOn_served (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
+theorem memberUpOn_served (HL : srvLevels (GF := GF)) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
     (γn : NetNames GF) (id : w64) (γa : auth.AuthNames) (m : lease.Mode := .none) :
-    memberUpOn (GF := GF) s ρ E₀ lg γn id γa m ⊢
+    memberUpOn (GF := GF) s ρ E₀ lg γn id γa m ⊢ |={⊤}=>
       ∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
         ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
           cfg.WatchProgressNotifyInterval' = 0 ∧
       cfg.MaxTxnOps' = W64 128⌝ ∗
+        srvServes s E ∗
         isServerReqM E.authOn s E { ρ with wait := γw } ∗ isServerReadM E.authOn s E ρ.rd ∗
         srvAuthLb s E ∗ srvServeFacts s E cfg ∗
         srvGoRes s ∗ srvLgReader s ∗ srvBemuReader s ∗ srvWatchBuilt s E ∗
@@ -288,14 +302,23 @@ theorem memberUpOn_served (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
   iintro Hup
   iunfold memberUpOn at Hup
   icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, Hrun, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, -, #Hwb, #Hsf,
-    Hbemu, Hctl, #Htls, #HBF, #Hlrd⟩
+    Hbemu, Hctl, #Htls, #HBF, #Hlrd, Hopen⟩
+  imod srvServeOpen_pools s E ρ.rd $$ [Hstk Hrun Hopen] with ⟨#Hrp, #Hvp, #Hrb⟩
+  · isplitl [Hstk]
+    · iexact Hstk
+    isplitl [Hrun]
+    · iexact Hrun
+    iexact Hopen
+  imodintro
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [HEc.2.1]; rfl
   iexists E, cfg, γw
   isplitr; · ipureintro; exact HEc
   rw [hon]
+  isplitr
+  · iunfold srvServes; iframe Hvp; ipureintro; exact HL
   iframe Hreq Hrd Hlb Hsf Hgo Hlg3 Hbemu Hwb Hctl Htls HBF Hlrd
   unfold kvServeStocks
-  iframe Hstk Hrun
+  iframe Hrp Hrb
 
 end memberUp
 

@@ -41,7 +41,7 @@ abbrev Main.spec : Prop :=
   BootFacts id ctxs boot →
   srvLevels (GF := GF) →
   N + 7 + bootWB ≤ backend.wbInit →
-  apply.backendUnderQuota → storage.diskOk →
+  storage.diskOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart1 ∗
       etcdstart.memberStartRes (GF := GF) name ⟨some peerAddr, none⟩ ∗ threadTok ∗ premises N id ctxs boot }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restart1.Main)) (Val #()))

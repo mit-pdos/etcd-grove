@@ -1,0 +1,4 @@
+# (real start-up's initializers, 2026-12-24, notes/real-startup-plan.md section 10) `DefaultConfig` and `waitFunc` with their initializers.
+translate = ["!*", "DefaultConfig", "waitFunc"]
+imports = ["!*", "context", "fmt", "github.com/cenkalti/backoff/v5", "time"]
+translate_types = true

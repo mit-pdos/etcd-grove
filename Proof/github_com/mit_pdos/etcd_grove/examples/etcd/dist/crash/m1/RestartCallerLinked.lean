@@ -26,7 +26,9 @@ completely untouched):
 Linking tier (`*Linked`). -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.ReceiptTactics
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SnapshotFirstLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootstrapBackendVseSelGH
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshBackendSelLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartRtLinked
@@ -1039,6 +1041,18 @@ theorem storage.wp_newBackendInGH [HasExt reflectExt] :
   storage.newBackend.wp_proofInGH backend.wp_DefaultBackendConfig config.ServerConfig.wp_BackendPath
     zap.Logger.wp_Info zap.wp_Int' zap.wp_Duration backend.wp_NewInGH
 
+/-- Carry the handoff through the constructor and the opening goroutine. -/
+theorem storage.wp_OpenBackendInGHWith [HasExt reflectExt] :
+    storage.OpenBackend.specInGHWith (GF := GF) (hG := hG) :=
+  storage.OpenBackend.wp_proofInGHWith config.ServerConfig.wp_BackendPath _root_.Perennial.time.wp_Now
+    _root_.Perennial.time.wp_Since _root_.Perennial.time.wp_After zap.wp_String zap.wp_Duration zap.Logger.wp_Info
+    (storage.newBackend.wp_proofInGHWith backend.wp_DefaultBackendConfig config.ServerConfig.wp_BackendPath
+      zap.Logger.wp_Info zap.wp_Int' zap.wp_Duration
+      (backend.New.wp_proofInGHWith (backend.newBackend.wp_proofInGHWith
+        backend.wp_newBoltLoggerZap backend.BackendConfig.wp_mmapSize backend.zap.wp_NewNop
+        backend.zap.wp_String backend.zap.wp_Error backend.zap.Logger.wp_Panic
+        backend.wp_newBatchTxBuffered backend.backend.wp_runG bbolt.wp_Open)))
+
 theorem storage.wp_OpenBackendInGH [HasExt reflectExt] :
     storage.OpenBackend.specInGH (GF := GF) (hG := hG) :=
   storage.OpenBackend.wp_proofInGH config.ServerConfig.wp_BackendPath _root_.Perennial.time.wp_Now
@@ -1057,13 +1071,25 @@ theorem storage.wp_RecoverSnapshotBackendPrInGH [HasExt reflectExt] :
     raftpb.SnapshotMetadata.wp_GetIndexCC zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close
     config.ServerConfig.wp_SnapDir snap.wp_New storage.wp_OpenSnapshotBackendInGH
 
-/-- Linked `bootstrapBackend.specVseSelTMGH` at `E_swap = ((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN` and `rd = true`. -/
-theorem wp_bootstrapBackendVseSelTMGH [HasExt reflectExt] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+theorem storage.wp_OpenSnapshotBackendInGHWith [HasExt reflectExt] :
+    storage.OpenSnapshotBackend.specInGHWith (GF := GF) (hG := hG) :=
+  storage.OpenSnapshotBackend.wp_proofInGHWith raftpb.SnapshotMetadata.wp_GetIndexCC
+    snap.Snapshotter.wp_DBFilePath fmt.wp_Errorf os.wp_Rename config.ServerConfig.wp_BackendPath
+    filepath.wp_Dir storage.wp_syncDir storage.wp_OpenBackendInGHWith
+
+theorem storage.wp_RecoverSnapshotBackendPrInGHWith [HasExt reflectExt] :
+    storage.RecoverSnapshotBackend.specPrInGHWith (GF := GF) (hG := hG) :=
+  storage.RecoverSnapshotBackend.wp_proofPrInGHWith schema.wp_ReadConsistentIndex
+    raftpb.SnapshotMetadata.wp_GetIndexCC zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close
+    config.ServerConfig.wp_SnapDir snap.wp_New storage.wp_OpenSnapshotBackendInGHWith
+
+/-- `wp_bootstrapBackendVseSelTMGH` for any predicate of the error (p2-su-err). -/
+theorem wp_bootstrapBackendVseSelTMGHErr (Er : GoInterface → IProp GF) [hA : ErrAny Er] [HasExt reflectExt] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (WPre WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF) (Tk : w64 → IProp GF)
-    (XE : Bool → IProp GF)
-    (hVSE : wal.ValidSnapshotEntries.specVse (GF := GF) (hG := hG) cfg (fun b => iprop(WPre ∗ XE b))
+    (XE : Bool → IProp GF) (hVal : schema.Validate.specErr Er (GF := GF) (hG := hG))
+    (hVSE : wal.ValidSnapshotEntries.specVseErr Er (GF := GF) (hG := hG) cfg (fun b => iprop(WPre ∗ XE b))
       WPost PostEmpty PostPair Tk) :
-    bootstrapBackend.specVseSelTMGH (GF := GF) (hG := hG) cfg (((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN)
+    bootstrapBackend.specVseSelTMGHErr Er (GF := GF) (hG := hG) cfg (((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN)
       WPre WPost PostEmpty PostPair Tk XE true := by
   intro _ _
   have hE : (↑applyN : CoPset) ⊆ ((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN :=
@@ -1076,25 +1102,36 @@ theorem wp_bootstrapBackendVseSelTMGH [HasExt reflectExt] (cfg : go_etcd_io.etcd
     bootstrapBackend.metaRT0Q_realG backend.backend.wp_ReadTxG backend.readTx.wp_RLockG
       backend.readTx.wp_RUnlockG backend.readTx.wp_UnsafeRangeG
       schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
-  have hRS : recoverSnapshot.specVseSelTMGH (GF := GF) (hG := hG) cfg (((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN)
+  have hRS : recoverSnapshot.specVseSelTMGHErr Er (GF := GF) (hG := hG) cfg (((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN)
       (fun b => iprop(WPre ∗ XE b)) WPost PostEmpty PostPair Tk :=
-    recoverSnapshot.wp_proofVseSelTMGH cfg (((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN) hE
+    recoverSnapshot.wp_proofVseSelTMGHErr Er cfg (((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN) hE
       (fun b => iprop(WPre ∗ XE b)) WPost PostEmpty PostPair Tk
       config.ServerConfig.wp_WALDir hVSE wp_newestSnapshotEntry
       (fun [_] => go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof)
       go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof
       proto.CloneWalCs.wp_proof_linked raftpb.SnapshotMetadata.wp_GetIndexCC
       proto.SizeSnapshot.wp_proof_linked raftpb.ConfState.wp_String zap.wp_Uint64 zap.wp_Int'
-      zap.wp_String zap.Logger.wp_Info storage.wp_RecoverSnapshotBackendPrInGH
+      zap.wp_String zap.Logger.wp_Info storage.wp_RecoverSnapshotBackendPrInGHWith
       consistentIndex.wp_SetBackend consistentIndex.SetBackend.wp_proofNC consistentIndex.wp_ConsistentIndex
-  exact bootstrapBackend.wp_proofVseSelTMGH cfg (((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN) hE
+  exact bootstrapBackend.wp_proofVseSelTMGHErr Er cfg (((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN) hE
     WPre WPost PostEmpty PostPair Tk XE true
     config.ServerConfig.wp_BackendPath wp_NewConsistentIndex storage.NewBackendHooks.wp_proofG
-    storage.wp_OpenBackendInGH consistentIndex.SetBackend.wp_proofNC backend.backend.wp_BatchTxG
+    storage.wp_OpenBackendInGHWith consistentIndex.SetBackend.wp_proofNC backend.backend.wp_BatchTxG
     schema.wp_CreateMetaBucketG consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64
     mvcc.api.mvccApi_mvccW_alloc_law_holds hMS hRT0Q hRS backend.backend.wp_Size backend.backend.wp_SizeInUseG
-    go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error
+    go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String hVal zap.Logger.wp_Error
     zap.wp_Error backend.backend.wp_CloseG wp_syncBackendDir
+
+/-- Linked `bootstrapBackend.specVseSelTMGH` at `E_swap = ((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN` and `rd = true`. -/
+theorem wp_bootstrapBackendVseSelTMGH [HasExt reflectExt] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (WPre WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF) (Tk : w64 → IProp GF)
+    (XE : Bool → IProp GF)
+    (hVSE : wal.ValidSnapshotEntries.specVse (GF := GF) (hG := hG) cfg (fun b => iprop(WPre ∗ XE b))
+      WPost PostEmpty PostPair Tk) :
+    bootstrapBackend.specVseSelTMGH (GF := GF) (hG := hG) cfg (((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN)
+      WPre WPost PostEmpty PostPair Tk XE true :=
+  wp_bootstrapBackendVseSelTMGHErr errNe cfg WPre WPost PostEmpty PostPair Tk XE
+    (schema.Validate.specErr_errNe schema.wp_Validate) (wal.ValidSnapshotEntries.specVseErr_errNe hVSE)
 
 end linkedTMGH
 
@@ -1503,7 +1540,7 @@ abbrev dataR.bootstrapBackend.specRtWired
             (Hk : backend.Data → IProp GF)
             (ρ γpre γcl : GName) (Rhk : IProp GF),
             bkl ↦ bk ∗ ⌜bk.beExist' = true ∧ bootBackendDataR γA Dn ∧ γA.m0.1 = metaIdx Dn ∧
-              γA.ph = futPhys π0 d.γB⌝ ∗
+              γA.ph = futPhys π0 d.γB ∧ d.P = bootP (storage.openLimit cfg)⌝ ∗
             snapOptCC bk.snapshot' (DFrac.own 1) so ∗ ⌜recoveredSnapShape so⌝ ∗
             □ (W.newestR γw (snapPairOf (so.map SnapC.model)) ∨ W.tornR γw) ∗
             ⌜uint.nat (snapPairOf (so.map SnapC.model)).1 ≤ uint.nat (metaIdx Dn)⌝ ∗
@@ -1550,6 +1587,94 @@ abbrev dataR.bootstrapBackend.specRtWired
             mvcc.api.mvccImage Dn (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
             (⌜metaIdx Dn = W64 0⌝ ∨ srvCIPair γ.cl (metaIdx Dn) (metaTermOf Dn)) ∗
             (∃ mb, confAt γ.cl (uint.nat (metaIdx Dn)) mb ∗ confRowW γ.cl (metaIdx Dn) Dn mb) ∗
+            (⌜∃ id, γ.vs = [id]⌝ -∗
+              snapshotAtOpen {bootKB d.γB null d.gx (storage.openLimit cfg) with cm := true}
+                (batchLockInv γA (rtMeta γ.cl r γA.ph d.γB (bootP (storage.openLimit cfg))
+                  iprop(Ir d.γB ∗ batchWrites lw γA.ph.q γA.ph.m0.1) (fun _ => iprop(True))))
+                (srvPrI γr k0 γA.ph.ls)) ∗
+            Qd ρ γA γd γf d.γB i0 Dn) }}
+
+/-- `dataR.bootstrapBackend.specRtWired` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is that text (p2-su-err). -/
+abbrev dataR.bootstrapBackend.specRtWiredErr (Er : GoInterface → IProp GF)
+    (R : ImgR GF) (W : RestartWI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (γ : SrvRaft) (k0 : Nat) (S : GName → GName → IProp GF) (rd : Bool) (q : Qp)
+    (Qd : GName → ApplyNames → GName → GName → BNames → Fs.Ino → backend.Data → IProp GF) : Prop :=
+  letI : GooseLocalGS GF := hG.goose_localGS
+  ∀ (ρo : ReqNames) (N : Nat) (γw γd γf lw γil : GName) (Ir : backend.BNames → IProp GF),
+    N + 7 + bootWB ≤ backend.wbInit →
+    let γr : ReadNames := readNamesAt γ ρo
+    let Lk : TLink GF := crLink γr lw k0 γil
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        ⌜bootCfgOk cfg ∧ cfg.UnsafeNoFsync' = false ∧ storage.dbOpensOk⌝ ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos γ.cl ∗
+        ⌜RestartTmp.kvPin γ ρo.rd.kv⌝ ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗ □ kvInv ⟨γ, [], W64 0⟩ ρo.rd.kv ∗
+        £ 8 ∗ S γd γf ∗ R.CodeW hG.goose_localGS γw γf ∗ □ W.sdAt γw γd γf ∗
+        memberReceipt R hG.goose_localGS γw γd ∗ Lk.B ∗
+        dghostVar lw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
+        □ (∀ γB : backend.BNames, Ir γB) }}
+      (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
+    {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+        Er err ∨
+        (⌜err = GoInterface.nil⌝ ∗ R.CodeW hG.goose_localGS γw γf ∗
+          ∃ (gBoot : GName) (bk : bootstrappedBackend) (γA : ApplyNames) (π0 : ApplyPhys)
+            (cil : Loc) (d : mvcc.KBReal) (Dn : backend.Data) (i0 : Fs.Ino) (r : Option Nat)
+            (so : Option SnapC) (A : List EntryModel) (u : Bool)
+            (Hk : backend.Data → IProp GF)
+            (ρ γpre γcl : GName) (Rhk : IProp GF),
+            bkl ↦ bk ∗ ⌜bk.beExist' = true ∧ bootBackendDataR γA Dn ∧ γA.m0.1 = metaIdx Dn ∧
+              γA.ph = futPhys π0 d.γB ∧ d.P = bootP (storage.openLimit cfg)⌝ ∗
+            snapOptCC bk.snapshot' (DFrac.own 1) so ∗ ⌜recoveredSnapShape so⌝ ∗
+            □ (W.newestR γw (snapPairOf (so.map SnapC.model)) ∨ W.tornR γw) ∗
+            ⌜uint.nat (snapPairOf (so.map SnapC.model)).1 ≤ uint.nat (metaIdx Dn)⌝ ∗
+            backend.wbTok d.γB ∗
+            lastWriteHalf γA.ph.q γA.ph.m0.1 ∗
+            restartOpenGateInv γr γA π0 d.γB d.P d.gx ρ γpre γcl lw Dn A ∗
+            dghostVar γpre (DFrac.own (1 : Qp).half) false ∗
+            dghostVar γcl (DFrac.own (1 : Qp).half) (none : GateRel) ∗
+            □ (dghostVar γpre DFrac.discard true -∗ □ Rhk) ∗
+            dghostVar lw (DFrac.own (1 : Qp).half.half.half) (none : Option SrvLate) ∗
+            dghostVar lw (DFrac.own (1 : Qp).half.half.half) (none : Option SrvLate) ∗
+            dghostVar lw (DFrac.own (1 : Qp).half.half.half) (none : Option SrvLate) ∗
+            bootBackendRowsRXQSG Rhk cfg bk gBoot
+              (fun π γB P Ir' Q' => rtMeta γ.cl r π γB P iprop(Ir' ∗ batchWrites lw π.q π.m0.1) Q')
+              γA q cil d γ.cl
+              (∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)
+              (Lk := Lk) (rd := rd) ∗
+            bootBackendNewInMSelTMGH (fun _ => restartPreGate d.P Dn γpre)
+              (fun π γB P Ir' Q' => rtMeta γ.cl r π γB P iprop(Ir' ∗ batchWrites lw π.q π.m0.1) Q')
+              (fun π γB P Ir' Q' mm => iprop(rtMeta γ.cl r π γB P Ir' Q' mm ∗
+                heldAt γA (batchWrites lw π.q π.m0.1) (savedWrites lw π.q π.m0.1) mm.1))
+              N γA d Dn (some i0) (Ir := Ir)
+              (Pr := srvPrI γr k0 γA.ph.ls) (Hk := Hk) ∗
+            ⌜srvHkRowPropIG d.P γr k0 γA.m0.1 γpre Hk⌝ ∗
+            bootMetaAtRT0Q γA d.γB d.P d.be bk.be' ∗
+            □ RestartTmp.dbCert γ r Dn ∗
+            (□ ∀ j, ⌜r = some j⌝ → R.WLb hG.goose_localGS γf j ∨ ImgR.NRB R hG.goose_localGS γf) ∗
+            □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) ∗
+            ⌜uint.nat (metaIdx Dn) = A.length ∧ imageRestAtOn ρo.rd.kv γ.boot (metaIdx Dn) A A Dn ∧
+              imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
+              (claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
+                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk Dn) ∧
+              (∀ f, ((restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).mem.lookup f).map
+                  apply.MemberM.peerURLs =
+                ((memBoot (γ.boot.take (min (uint.nat (metaIdx Dn)) γ.boot.length))).lookup f).map
+                  apply.MemberM.peerURLs) ∧
+              membership.allVoters (restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).mem ∧
+              clusterVerLogOk A ∧
+              membership.clusterImageOk (restModel (W64 0) γ.boot A).bk
+                (restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).mem ∧
+              (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
+                ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs)⌝ ∗
+            srvRLogLb ⟨γ, [], W64 0⟩ A ∗
+            mvcc.api.mvccImage Dn (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
+            (⌜metaIdx Dn = W64 0⌝ ∨ srvCIPair γ.cl (metaIdx Dn) (metaTermOf Dn)) ∗
+            (∃ mb, confAt γ.cl (uint.nat (metaIdx Dn)) mb ∗ confRowW γ.cl (metaIdx Dn) Dn mb) ∗
+            (⌜∃ id, γ.vs = [id]⌝ -∗
+              snapshotAtOpen {bootKB d.γB null d.gx (storage.openLimit cfg) with cm := true}
+                (batchLockInv γA (rtMeta γ.cl r γA.ph d.γB (bootP (storage.openLimit cfg))
+                  iprop(Ir d.γB ∗ batchWrites lw γA.ph.q γA.ph.m0.1) (fun _ => iprop(True))))
+                (srvPrI γr k0 γA.ph.ls)) ∗
             Qd ρ γA γd γf d.γB i0 Dn) }}
 
 end specRtWiredSec
@@ -1581,11 +1706,8 @@ theorem selectedRestartActiveAt_forget (c : DataNU) (img : GooseLocalGS GF → w
   icases Hrun with ⟨%g, %u, %r, Hx, Hs, Hv, Hw, -⟩
   iexists g, u, r; iframe Hx Hs Hv Hw
 
-/-- I-B, I-L, I-S, I-W, I-F. **Real restart backend caller with ZERO `openCertBRRt` / `openCertBRSel`
-assumptions**: runs `bootstrapBackend.specVseSelTMGH` with `restartPendingMd`, `crLink`, `restartOpenGateInv`,
-`hooks_rtHeldG_direct`, `restartGate_commitLaw_rt_lc`, shared `R := γpre0=true ∗ γpre1=true`, and
-`restartOpenGateInv_beginClose` + `restartOpenGateInv_retire` reclaiming `lw1 (1/8)` on recovery! -/
-theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
+/-- `dataR.bootstrapBackend_holdsB_RtWired` for any predicate of the error (p2-su-err). -/
+theorem dataR.bootstrapBackend_holdsB_RtWiredErr (Er : GoInterface → IProp GF) [HasExt reflectExt]
     (R : ImgR GF) (W : RestartWI GF) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop)
@@ -1615,7 +1737,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     (hR : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ReceiptBoundLe GF (2 ^ 60))
     (hSpecVseTMGH : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       ∀ γw γd γf,
-        EtcdGrove.bootstrapBackend.specVseSelTMGH (GF := GF) cfg (((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN)
+        EtcdGrove.bootstrapBackend.specVseSelTMGHErr Er (GF := GF) cfg (((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN)
           iprop(W.sdAt γw γd γf ∗ R.CodeW (atCtxD L) γw γf)
           (R.CodeW (atCtxD L) γw γf)
           iprop(False)
@@ -1629,7 +1751,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
       dataStoreB c img eqD L g γd γf (WLb L γf) ∗ □ bootClosed g.γb ∗
       ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
       (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ runPermitB γf ∗ snapHB c L g ss)
-    dataR.bootstrapBackend.specRtWired R W cfg γ k0 S rd (1 : Qp).half.half
+    dataR.bootstrapBackend.specRtWiredErr Er R W cfg γ k0 S rd (1 : Qp).half.half
       (selectedRestartQdDf c img eqD WLb L rd) := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -1867,9 +1989,69 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
       (fun Hk => ∀ γB, srvHkRowPropIG (GF := GF) (bootP (storage.openLimit cfg)) γr k0 (metaIdx D0) γpre0 (Hk γB))
       ExOut0 := by
     change _ ⊢ _; rw [show c.cl = γ.cl from hγcl]; exact BIBase.Entails.rfl
-  ihave Hlaw0 := eLaw0 $$ Hlaw0'
+  ihave HbaseLaw := eLaw0 $$ Hlaw0'
+  let ExIn := fun γA π gx γB => iprop(ExOut0 γA π gx γB ∗ srvRaftLogInv γr.raft)
+  ihave Hlaw0 : bootOpenLawRPTMGH Rhk γ.cl (fun gBoot γA => ciSaved gBoot γ.cl γA) G0 TM0 TM0h
+      (bootP (storage.openLimit cfg)) md0 D0 Lk Ir (fun _ _ => iprop(True)) PrI
+      (fun Hk => ∀ γB, srvHkRowPropIG (GF := GF) (bootP (storage.openLimit cfg)) γr k0 (metaIdx D0) γpre0 (Hk γB))
+      ExIn $$ [HbaseLaw]
+  · iunfold bootOpenLawRPTMGH
+    iunfold bootOpenLawRPTMGH at HbaseLaw
+    iintro %gb %ga %π %gx %bh %ci %lg Hm Hsp Hbp Hsch Hcp Hbh Hci Ht Hi
+    imod HbaseLaw $$ %gb %ga %π %gx %bh %ci %lg Hm Hsp Hbp Hsch Hcp Hbh Hci Ht Hi
+      with ⟨%Hk, %hok, Hhooks, Hmake, Hseed⟩
+    imodintro
+    iexists Hk
+    isplitr
+    · ipureintro; exact hok
+    iframe Hhooks Hseed
+    iintro %i0 %γB Hq
+    imod Hmake $$ %i0 %γB Hq with ⟨Hq, Hic, HG, Hex⟩
+    imodintro
+    unfold ExIn
+    iframe Hq Hic HG Hex
+    iExactEq Hsrl; rfl
+  -- Only a multi-voter cluster needs the original record.
+  let eligible := ∃ id, γ.vs = [id]
+  letI : Decidable eligible := Classical.propDecidable eligible
+  let ExAfter := fun γA π gx γB => iprop(ExOut0 γA π gx γB ∗
+    (if eligible then
+      snapshotAtOpen {bootKB γB null gx (storage.openLimit cfg) with cm := true}
+        (batchLockInv (γA.withPh (futPhys π γB))
+          (TM0 (futPhys π γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (fun _ => iprop(True))))
+        (srvPrI γr k0 π.ls)
+    else srvRaftLogInv γr.raft))
+  have hOpen : bootstrapBackend.firstOpen (bootP (storage.openLimit cfg)) D0 (metaIdx D0, metaTermOf D0)
+      G0 TM0 TM0h Ir (fun _ _ => iprop(True)) PrI md0 ExIn ExAfter := by
+    by_cases he : eligible
+    · simp only [ExAfter, ite_eq_left he]
+      obtain ⟨id, hv⟩ := he
+      exact firstOpen_snapshot _ D0 (metaIdx D0, metaTermOf D0) id γr k0 hPin.1 hv
+        G0 TM0 TM0h Ir (fun _ _ => iprop(True)) c γc g.γb ρ0 r (1 : Qp).half.half gic gout γo ExOut0
+    simp only [ExAfter, ite_eq_right he]
+    exact bootstrapBackend.firstOpen_same _ _ _ _ _ _ _ _ _ _ ExIn
   let bmJ : w64 → Data → ApplyNames → ApplyPhys → Fs.Ino → BModeF HasLC.hasLC GF := fun j _ γA πJ _ =>
     restartPendingMd c γc' g.γb ρ1 (some (uint.nat j)) γA πJ (1 : Qp).half.half gic' gout' γo'
+  let ExInJ := fun j Dj γA π gx γB => iprop(ExOutJ j Dj γA π gx γB ∗ srvRaftLogInv γr.raft)
+  let ExAfterJ := fun j Dj γA π gx γB => iprop(ExOutJ j Dj γA π gx γB ∗
+    (if eligible then
+      snapshotAtOpen {bootKB γB null gx (storage.openLimit cfg) with cm := true}
+        (batchLockInv (γA.withPh (futPhys π γB))
+          (TMJ j (futPhys π γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (fun _ => iprop(True))))
+        (srvPrI γr k0 π.ls)
+    else srvRaftLogInv γr.raft))
+  have hOpenJ : ∀ j Dj is, bootstrapBackend.firstOpen (bootP (storage.openLimit cfg)) Dj (j, metaTermOf Dj)
+      (GJ j Dj) (TMJ j) (TMJh j) Ir (fun _ _ => iprop(True)) PrI
+      (fun ga π => bmJ j Dj ga π is) (ExInJ j Dj) (ExAfterJ j Dj) := by
+    intro j Dj is
+    by_cases he : eligible
+    · simp only [ExAfterJ, ite_eq_left he]
+      obtain ⟨id, hv⟩ := he
+      exact firstOpen_snapshot _ Dj (j, metaTermOf Dj) id γr k0 hPin.1 hv
+        (GJ j Dj) (TMJ j) (TMJh j) Ir (fun _ _ => iprop(True)) c γc' g.γb ρ1 (some (uint.nat j))
+        (1 : Qp).half.half gic' gout' γo' (ExOutJ j Dj)
+    simp only [ExAfterJ, ite_eq_right he]
+    exact bootstrapBackend.firstOpen_same _ _ _ _ _ _ _ _ _ _ (ExInJ j Dj)
   let QuJ : w64 → ApplyNames → ApplyPhys → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF := fun j γA _ y =>
     iprop(⌜y.1 = none⌝ ∗
       ghostVar g.γv (1 : Qp).half (BornPh.running none none (uint.nat j) (γo', y.2, some (uint.nat j), γc') false (some ρ1)) ∗
@@ -1884,14 +2066,14 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
       ghostVar γA.cur (1 : Qp).half.half γA.ph ∗
       monoNatLbOwn γf (uint.nat j) ∗
       srvRetired ρ0 ∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
       □ WLb L γf (uint.nat j) ∗
       (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J')))
   let QcJOut : w64 → ApplyNames → ApplyPhys → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF := fun j _ _ y =>
     iprop(ghostVar g.γv (1 : Qp).half (BornPh.running none none (uint.nat j) (γo', y.2, some (uint.nat j), γc') false (some ρ1)) ∗
       monoNatLbOwn γf (uint.nat j) ∗
       srvRetired ρ0 ∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
       □ WLb L γf (uint.nat j) ∗
       (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J')))
   let QrJ : w64 → Data → Fs.Ino → IProp GF := fun j _ _ =>
@@ -1961,14 +2143,14 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
         rw [hd]; exact heq.2.2
     · iright; iexact Hrel
   have hS := hSpecVseTMGH γw γd γf N γ.cl lw Rhk D0 (metaIdx D0, metaTermOf D0) Rk Lk Ir
-    (fun _ _ => iprop(True)) G0 GJ TM0 TM0h TMJ TMJh ExOut0 ExOutJ PrI
+    (fun _ _ => iprop(True)) G0 GJ TM0 TM0h TMJ TMJh ExAfter ExAfterJ PrI
     (fun Hk => ∀ γB, srvHkRowPropIG (GF := GF) (bootP (storage.openLimit cfg)) γr k0 (metaIdx D0) γpre0 (Hk γB))
     (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
     md0 Qu0 Qc0 QcS Qc0Out QcSOut Qs Kp ((some D0 : Option Data) ≠ none)
     srvRowShare (some (1 : Qp).half)
     bmJ QuJ QcJ QcJOut QrJ PrI
     (fun j Hk => ∀ γB, srvHkRowPropIG (GF := GF) (bootP (storage.openLimit cfg)) γr k0 j γpre1 (Hk γB))
-    RecPost
+    RecPost ExIn ExInJ hOpen hOpenJ
     hlen hwne hcfg.1 hwb trivial (by unfold fracRest srvRowShare; exact Qp.half_add_half 1)
     (fun γA' π γB P Ir' Q' m => rtMeta_held_to_bw γ.cl r0 lw γA' π γB P Ir' Q' m)
     (fun j γA' π γB P Ir' Q' m => rtMeta_held_to_bw γ.cl (some (uint.nat j)) lw γA' π γB P Ir' Q' m)
@@ -2051,7 +2233,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     · -- Uniform recovery wand (`uint.Z (metaIdx D0) < uint.Z p.1`, releasing `G0` via `beginClose`!)
       iintro %p %i0 %γoB %gx0 %γ0 %π0 %Hk0 ⟨%hlt, -, %hπ0m⟩ #HinvA Htk #Hpp
         ⟨Hlc1, HlcPin, Hlc2, Hlc3⟩ ⟨Hl1, Hi0pin, Ho', Hcap', Hlc4, Hpre0b, Hcl0b, Hpre1Full, Hcl1a, Hcl1b, Hlw2⟩
-        #Hgate0 HnV HnFk HnCk Hout Hlc5 Hnc
+        ⟨#Hgate0, -⟩ HnV HnFk HnCk Hout Hlc5 Hnc
       let γA := γ0.withPh (futPhys π0 γoB)
       -- Split `HnCk` into two 1/4 shares and run `restartOpenGateInv_beginClose` to release `G0` for `bo.Close()`!
       have hckSp := dghostVar_split (GF := GF) (futPhys π0 γoB).ck (claimOfP (bootP (storage.openLimit cfg)) D0)
@@ -2118,7 +2300,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
       ihave HlawJ : bootOpenLawRFPTMGH Rhk γ.cl (fun gBoot γA => ciSaved gBoot γ.cl γA) (GJ p.1 Dj) (TMJ p.1) (TMJh p.1)
           (bootP (storage.openLimit cfg)) (bmJ p.1 Dj) Dj Lk Ir (fun _ _ => iprop(True)) PrI
           (fun Hk => ∀ γB, srvHkRowPropIG (GF := GF) (bootP (storage.openLimit cfg)) γr k0 p.1 γpre1 (Hk γB))
-          (ExOutJ p.1 Dj) $$ [HlawJ']
+          (ExInJ p.1 Dj) $$ [HlawJ']
       · have hclEq : c.cl = γ.cl := hγcl
         iunfold bootOpenLawRFPTMGH at HlawJ'
         iunfold bootOpenLawRFPTMGH
@@ -2138,6 +2320,10 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
           imodintro; iframe Hq HG
           isplitl [Hic]
           · iExactEq Hic; dsimp only [TMJ, TMJh, PrI]; rw [hclEq, htagJ]; rfl
+          unfold ExInJ
+          isplitl [HEx]
+          rotate_left
+          · iExactEq Hsrl; rfl
           dsimp only [ExOutJ]; iexists AJ; iframe HLbJ' HEx; ipureintro; exact hLenJ
         · imodintro; iExactEq Hseed; rfl
       isimp only [hdd] at Hheld
@@ -2265,15 +2451,15 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
           cfg.UnsafeNoFsync'
           (fun y => iprop(monoNatLbOwn γf (uint.nat p.1) ∗
             srvRetired ρ0 ∗
-            snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
+            snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
             □ WLb L γf (uint.nat p.1) ∗
             (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J'))))
           i1 (fun γB' => PrI (γA.withPh (futPhys πJ γB'))) HkJ $$ Hs HinvA Hout Hst8
     isplitr; · iexact HIr
     iintro %_; itrivial
   -- Postcondition
-  icases Hr with (%herr | ⟨%herr, Hcw, (⟨Hfalse, -⟩ | ⟨%p, #Hpp, %gBoot, %bk, %γA, %cil, %d, %Dn, Hbk, %hpp, ⟨%co, Hsn⟩, Hwb, Hbranch⟩)⟩)
-  · iintro Hnc; imodintro; iframe Hnc; iapply HΦ; ileft; ipureintro; exact herr
+  icases Hr with (He | ⟨%herr, Hcw, (⟨Hfalse, -⟩ | ⟨%p, #Hpp, %gBoot, %bk, %γA, %cil, %d, %Dn, Hbk, %hpp, ⟨%co, Hsn⟩, Hwb, Hbranch⟩)⟩)
+  · iintro Hnc; imodintro; iframe Hnc; iapply HΦ; ileft; iexact He
   · iintro Hnc; iexfalso; iexact Hfalse
   obtain ⟨hbeF, hbeT, hbd, hdP⟩ := hpp
   have hbeTrue : bk.beExist' = true := by
@@ -2287,9 +2473,9 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
   ihave HsnapOpt : snapOptCC bk.snapshot' (DFrac.own 1) so $$ [Hsn]
   · iunfold snapOptCC; iexact Hsn
   icases Hbranch with (⟨⟨%hle, %hDn, %hγm0⟩, ⟨Hlc1, HlcPin, -, -⟩, ⟨-, -, -, -, -, Hpre0b, Hcl0b, Hpre1Full, -, -, Hlw2⟩,
-      %γ0, %π0, %i0, %Hk0, %hγA, Hlwh0, #Hgate0, Hrows, Hnew⟩ |
+      %γ0, %π0, %i0, %Hk0, %hγA, Hlwh0, ⟨#Hgate0, Hobs0⟩, Hrows, Hnew⟩ |
       ⟨⟨%hlt, %hγm0⟩, ⟨Htmp, #Hcert1, #Hpre0Disc, Hpre1b, Hcl1b, ⟨%γ0old, %π0old, %gx0old, %γoold, #Hgate0old, Hcl0b⟩⟩, -,
-      %γA0, %πJ, %Hk1, %is, %i1, %hγA, Hlwh1, ⟨%A1g, %hA1gLen, #HA1gLb, #Hgate1⟩, Hrows, Hnew⟩)
+      %γA0, %πJ, %Hk1, %is, %i1, %hγA, Hlwh1, ⟨⟨%A1g, %hA1gLen, #HA1gLb, #Hgate1⟩, HobsJ⟩, Hrows, Hnew⟩)
   · -- Kept arm (`uint.Z p.1 ≤ uint.Z (metaIdx D0)`, `Dn = D0`, `tag = r0`)
     subst Dn
     iintro Hnc
@@ -2343,7 +2529,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     iexists gBoot, bk, γA, π0, cil, d, D0, i0, r0, so, A0, u0, Hk0 d.γB, ρ0, γpre0, γcl0, Rhk
     iframe Hbk HsnapOpt Hwb Hlwh0 Hpre0b Hcl0b Hlw2 Hlw3 Hlw4 Hdb0' HbootRT0 HLb0 Hmv0 Hpair0 Hconf0
     isplitr
-    · ipureintro; exact ⟨hbeTrue, hbd, by rw [hγm0], by rw [hγA.1]⟩
+    · ipureintro; exact ⟨hbeTrue, hbd, by rw [hγm0], by rw [hγA.1], hdP⟩
     isplitr; · ipureintro; exact hshape_so
     isplitr; · rw [hpair_so]; iexact Hpp
     isplitr
@@ -2385,6 +2571,12 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
       iintro !>; iunfold bkImage.srvSnapSd; iright; iexact Hfl
     isplitr
     · ipureintro; exact ⟨hLen0, hRest0, hSt0, hClm0, hAtP0, hAtV0, hCvl0, hCio0, hPurl0⟩
+    isplitl [Hobs0]
+    · iintro %hkept
+      have he : eligible := hkept
+      isimp only [ite_eq_left he] at Hobs0
+      rw [hγA.1]
+      iExactEq Hobs0; rfl
     iunfold selectedRestartQdDf
     isplitl [Hpermit Htmp]
     · iunfold bootDf; iframe Hpermit Htmp
@@ -2441,7 +2633,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     iexists gBoot, bk, γA, πJ, cil, d, Dn, i1, some (uint.nat p.1), so, A1g, u1, Hk1 d.γB, ρ1, γpre1, γcl1, Rhk
     iframe Hbk HsnapOpt Hwb Hlwh1 Hpre1b Hcl1b Hlw1 Hlw3 Hlw4 Hdb1 HbootRT0 HLb1 Hmv1 Hpair1 Hconf1
     isplitr
-    · ipureintro; exact ⟨hbeTrue, hbd, by rw [hγm0, hidx1], by rw [hγA.1]⟩
+    · ipureintro; exact ⟨hbeTrue, hbd, by rw [hγm0, hidx1], by rw [hγA.1], hdP⟩
     isplitr; · ipureintro; exact hshape_so
     isplitr; · rw [hpair_so]; iexact Hpp
     isplitr; · ipureintro; rw [hpair_so, hidx1]; exact Nat.le_refl _
@@ -2474,6 +2666,12 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
       iintro !>; iunfold bkImage.srvSnapSd; iright; rw [hidx1]; iexact Hfl1
     isplitr
     · ipureintro; exact ⟨hLen1, hRest1, hSt1, hClm1, hAtP1, hAtV1, hCvl1, hCio1, hPurl1⟩
+    isplitl [HobsJ]
+    · iintro %hnew
+      have he : eligible := hnew
+      isimp only [ite_eq_left he] at HobsJ
+      rw [hγA.1]
+      iExactEq HobsJ; rfl
     iunfold selectedRestartQdDf
     isplitl [Hpermit Htmp]
     · iunfold bootDf; iframe Hpermit Htmp
@@ -2491,6 +2689,58 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     isplitr
     · iexists g; iframe HclB; ipureintro; exact hg
     · rw [hidx1]; iexact Hfl1
+
+/-- I-B, I-L, I-S, I-W, I-F. **Real restart backend caller with ZERO `openCertBRRt` / `openCertBRSel`
+assumptions**: runs `bootstrapBackend.specVseSelTMGH` with `restartPendingMd`, `crLink`, `restartOpenGateInv`,
+`hooks_rtHeldG_direct`, `restartGate_commitLaw_rt_lc`, shared `R := γpre0=true ∗ γpre1=true`, and
+`restartOpenGateInv_beginClose` + `restartOpenGateInv_retire` reclaiming `lw1 (1/8)` on recovery! -/
+theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
+    (R : ImgR GF) (W : RestartWI GF) (c : DataNU)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop)
+    (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
+    [∀ L γf j, Timeless (WLb L γf j)]
+    (γ0 γ : SrvRaft) (k0 : Nat) (L : GooseLocalGS GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (rd : Bool)
+    (hdd : c.dd = cfg.DataDir') (hwne : cfg.DedicatedWALDir' ≠ [])
+    (hγreg : { γ with reg := c.γ.reg } = c.γ)
+    (hSD : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ γd γf j, R.SD (atCtxD L) γd γf j = SDK (bkImage.srvSnapSd c.γsd γf) j)
+    (hWLb : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ γf j, WLb L γf j ⊢ R.WLb (atCtxD L) γf j ∨ ImgR.NRB R (atCtxD L) γf)
+    (hWlbMono : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ γf a b, a ≤ b → (WLb L γf b ⊢ WLb L γf a))
+    (hImgEq : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; img L = srvImageM c.γ)
+    (hMem : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ γw γd, memberReceipt R (atCtxD L) γw γd ⊢ bornMember c L γd)
+    (hWlbPost : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ γw γf, R.CodeW (atCtxD L) γw γf ⊢ R.CodeW (atCtxD L) γw γf ∗
+        □ (∀ p : w64 × w64, (W.newestR γw p ∨ W.tornR γw) -∗ WLb L γf (uint.nat p.1)))
+    (hFloorNz : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ γw γf, R.CodeW (atCtxD L) γw γf ⊢ R.CodeW (atCtxD L) γw γf ∗ floorNz γf)
+    (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C)
+    (hso : storage.snapOpensOk)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ThreadBoundLe GF (2 ^ 29))
+    (hR : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ReceiptBoundLe GF (2 ^ 60))
+    (hSpecVseTMGH : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ γw γd γf,
+        EtcdGrove.bootstrapBackend.specVseSelTMGH (GF := GF) cfg (((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN)
+          iprop(W.sdAt γw γd γf ∗ R.CodeW (atCtxD L) γw γf)
+          (R.CodeW (atCtxD L) γw γf)
+          iprop(False)
+          (fun s => iprop(□ (W.newestR γw s ∨ W.tornR γw)))
+          (fun j => iprop(SDK (bkImage.srvSnapSd c.γsd γf) (uint.nat j) ∨ snapSaved c.γsd j))
+          (fun b => iprop(⌜b = true⌝)) rd)
+    (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF)) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
+      dataStoreB c img eqD L g γd γf (WLb L γf) ∗ □ bootClosed g.γb ∗
+      ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
+      (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ runPermitB γf ∗ snapHB c L g ss)
+    dataR.bootstrapBackend.specRtWired R W cfg γ k0 S rd (1 : Qp).half.half
+      (selectedRestartQdDf c img eqD WLb L rd) :=
+  dataR.bootstrapBackend_holdsB_RtWiredErr errNe R W c img eqD WLb γ0 γ k0 L cfg rd hdd hwne hγreg hSD hWLb hWlbMono hImgEq hMem hWlbPost hFloorNz htrans hso hT hR hSpecVseTMGH hEx
 
 end holdsBRtWired
 
@@ -2515,14 +2765,17 @@ namespace X04
 open WalKeepR
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 
-/-- I-B, I-L, I-S, I-W, I-F. **Member-level real guarded restart backend opener (`bootstrapBackend(cfg, true)`)
-with ZERO `openCertBRRt` / `openCertBRSel` assumptions!** -/
-theorem restart_backend_RtWired [HasExt reflectExt] (a : Inputs) (L : GooseLocalGS etcdDistGF)
+/-- `restart_backend_RtWired` for any predicate of the error (p2-su-err). -/
+theorem restart_backend_RtWiredErr (Er : GoInterface → IProp etcdDistGF) [HasExt reflectExt] (a : Inputs) (L : GooseLocalGS etcdDistGF)
+    [hA : ErrAny (hG := ⟨G, atCtx L⟩) Er]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hc : (member c d bl i (pinInputs a)).cfgOk cfg)
-    (hso : storage.snapOpensOk) :
+    (hso : storage.snapOpensOk)
+    (hVSE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS etcdDistGF] [go.BasicIntoValInj],
+      wal.ValidSnapshotEntries.specErr Er (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) walSrvMr)
+    (hVal : schema.Validate.specErr Er (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let R := member c d bl i (pinInputs a)
@@ -2532,7 +2785,7 @@ theorem restart_backend_RtWired [HasExt reflectExt] (a : Inputs) (L : GooseLocal
       dataStoreB C (image c d bl) sameImage L g γd γf (codeLbStar c d i (pinInputs a) L γf) ∗ □ bootClosed g.γb ∗
       ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
       (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ runPermitB γf ∗ snapHB C L g ss)
-    dataR.bootstrapBackend.specRtWired R (seamWI c d bl i L cfg) cfg γ c.γ.boot.length S true (1 : Qp).half.half
+    dataR.bootstrapBackend.specRtWiredErr Er R (seamWI c d bl i L cfg) cfg γ c.γ.boot.length S true (1 : Qp).half.half
       (memberSelectedRestartQdDf c d bl i a L) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -2587,7 +2840,7 @@ theorem restart_backend_RtWired [HasExt reflectExt] (a : Inputs) (L : GooseLocal
     · ileft; iapply walLbF_mono walOf γf j k hjk $$ Hl
     · iright; iexact Hr
   have hSpecVseTMGH : ∀ γw γd γf,
-      EtcdGrove.bootstrapBackend.specVseSelTMGH (GF := etcdDistGF) cfg (((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN)
+      EtcdGrove.bootstrapBackend.specVseSelTMGHErr Er (GF := etcdDistGF) cfg (((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN)
         iprop((seamWI c d bl i L cfg).sdAt γw γd γf ∗ (member c d bl i (pinInputs a)).CodeW (atCtx L) γw γf)
         ((member c d bl i (pinInputs a)).CodeW (atCtx L) γw γf)
         iprop(False)
@@ -2595,15 +2848,15 @@ theorem restart_backend_RtWired [HasExt reflectExt] (a : Inputs) (L : GooseLocal
         (fun j => iprop(SDK (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) (uint.nat j) ∨
           snapSaved (memberDataNU c d bl i).γsd j))
         (fun b => iprop(⌜b = true⌝)) true := fun γw γd γf =>
-    wp_bootstrapBackendVseSelTMGH cfg
+    wp_bootstrapBackendVseSelTMGHErr Er cfg
       iprop((seamWI c d bl i L cfg).sdAt γw γd γf ∗ (member c d bl i (pinInputs a)).CodeW (atCtx L) γw γf)
       ((member c d bl i (pinInputs a)).CodeW (atCtx L) γw γf)
       iprop(False)
       (fun s => iprop(□ ((seamWI c d bl i L cfg).newestR γw s ∨ (seamWI c d bl i L cfg).tornR γw)))
       (w06Tk c d bl i L γf)
       (fun b => iprop(⌜b = true⌝))
-      (w06_vse c d bl i (pinInputs a) L cfg hc γw γd γf)
-  exact dataR.bootstrapBackend_holdsB_RtWired (member c d bl i (pinInputs a)) (seamWI c d bl i L cfg)
+      hVal (w06_vseErr c d bl i Er (pinInputs a) L cfg hc hVSE γw γd γf)
+  exact dataR.bootstrapBackend_holdsB_RtWiredErr Er (member c d bl i (pinInputs a)) (seamWI c d bl i L cfg)
     (memberDataNU c d bl i) (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ { c.γ with reg := r }
     c.γ.boot.length L cfg true hdd hwne rfl (fun _ _ _ => rfl)
     (fun γf j => by
@@ -2614,6 +2867,29 @@ theorem restart_backend_RtWired [HasExt reflectExt] (a : Inputs) (L : GooseLocal
     hWlbMono rfl hMem hWlbPost hFloorNz
     (fun _ _ _ h1 h2 => h1.trans h2) hso hT hR
     hSpecVseTMGH (fresh_exist_half L)
+
+/-- I-B, I-L, I-S, I-W, I-F. **Member-level real guarded restart backend opener (`bootstrapBackend(cfg, true)`)
+with ZERO `openCertBRRt` / `openCertBRSel` assumptions!** -/
+theorem restart_backend_RtWired [HasExt reflectExt] (a : Inputs) (L : GooseLocalGS etcdDistGF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName)
+    (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
+    (hc : (member c d bl i (pinInputs a)).cfgOk cfg)
+    (hso : storage.snapOpensOk) :
+    letI : GooseLocalGS etcdDistGF := atCtx L
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    let R := member c d bl i (pinInputs a)
+    let C := memberDataNU c d bl i
+    let γ := { c.γ with reg := r }
+    let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
+      dataStoreB C (image c d bl) sameImage L g γd γf (codeLbStar c d i (pinInputs a) L γf) ∗ □ bootClosed g.γb ∗
+      ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
+      (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ runPermitB γf ∗ snapHB C L g ss)
+    dataR.bootstrapBackend.specRtWired R (seamWI c d bl i L cfg) cfg γ c.γ.boot.length S true (1 : Qp).half.half
+      (memberSelectedRestartQdDf c d bl i a L) :=
+  restart_backend_RtWiredErr c d bl i errNe a L (hA := errAny_errNe (hG := ⟨G, atCtx L⟩)) cfg r ht hb hc hso
+    (by intros; exact wal.ValidSnapshotEntries.specErr_errNe (hG := ⟨G, atCtx L⟩) (srvWalVSE_linked (hG := ⟨G, atCtx L⟩)))
+    (schema.Validate.specErr_errNe (hG := ⟨G, atCtx L⟩) (schema.wp_Validate (hG := ⟨G, atCtx L⟩)))
 
 end X04
 end memberRtWired

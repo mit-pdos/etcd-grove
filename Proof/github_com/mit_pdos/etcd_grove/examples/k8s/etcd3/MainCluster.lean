@@ -57,11 +57,11 @@ theorem MainCluster.wp_proof
     (wp_Watch : EtcdGrove.watcher.Watch.spec (GF := GF) (hG := hG))
     (wp_Check : Check.spec (GF := GF) (hG := hG)) :
     MainCluster.spec (GF := GF) (hG := hG) := by
-  intro EK RT SC ST VA k N ids ps ctxs boot clients ops watchers wops ThB RcB RcN HLv hk1 hk
-    Hlen Hbf HwbN Hbuq Hrf Hdbo Hmux Hms hAs hse Hty H0 Hw0 H31 Hops Hwops Hmul
+  intro EK RT SC ST VA k N boot clients ops watchers wops ThB RcB RcN HLv hk1 hk
+    Hcb hfips HwbN Hrf Hdbo Hmux Hms hAs hse Hty H0 Hw0 H31 Hops Hwops Hmul
   have Htb := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   have Hrb48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
-  wp_start as ⟨Hstart, Hbrs, Htok, #Hprem⟩
+  wp_start as ⟨Hstart, Hbrs, Htok⟩
   -- `k == 0` is false
   have hk0 : decide ((W64 (k : Int)) = W64 0) = false := by
     rw [decide_eq_false_iff_not]; intro h
@@ -83,7 +83,7 @@ theorem MainCluster.wp_proof
   wp_apply wp_NewNop as %lg #Hlgz
   (try wp_auto)
   -- the cluster and its client (`startCluster(k, lg)`)
-  wp_apply (wp_startCluster k N ids ps ctxs boot lg hk1 hk Hlen Hbf HLv HwbN Hbuq Hrf Hdbo Hmux Hms) $$ [Hstart Hbrs Htok] as %srvs %brs %kc %ok Hup
+  wp_apply (wp_startCluster k N boot lg hk1 hk Hcb hfips HLv HwbN Hrf Hdbo Hmux Hms) $$ [Hstart Hbrs Htok] as %srvs %brs %kc %ok Hup
   · iframe; iframe #
   icases Hup with (%Hok | ⟨%Hok, Htok, Hup⟩)
   · subst Hok
@@ -109,8 +109,8 @@ theorem MainCluster.wp_proof
   -- the seeding, from the cluster's start state (`σb`: no key, revision `1`), at every member
   have hboot0 : kvModelSt γk (bootEntries (LogEntry.toEntries boot 0)) = σb := by
     rw [kvModelSt_boot _ (fun _ _ => True) _ (LogEntry.toEntries boot 0)
-      (srvBootLogOk_of_BootLog _ _ _ Hbf.boot),
-      etcdstart.kvModel_boot _ _ _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hlog₁]
+      (srvBootLogOk_of_BootLog _ _ _ Hcb.1.boot),
+      etcdstart.kvModel_boot _ _ _ (srvBootLogOk_of_BootLog _ _ _ Hcb.1.boot), hlog₁]
     rfl
   imod (seedInv_alloc γk σb ⊤) $$ [Hetcd] with ⟨%γs, #Hsi, Hs⟩
   · rw [← hboot0]; iexact Hetcd

@@ -83,3 +83,15 @@ func envGet(key string) string {
 	}
 	return ""
 }
+
+// envAt is the i'th entry of the environment the process was launched with, and whether it has one: a
+// primitive stub (trusted, TrustedCode/syscall.lean: the Linux extension's operation EnvAt, which reads
+// the machine's OsState.environ, the list envGet's values come from, GooseLang/Ext/Fs/Impl.lean). This
+// Go body is for gc builds and difftests only.
+func envAt(i int) (string, bool) {
+	envs := runtime_envs()
+	if i < 0 || i >= len(envs) {
+		return "", false
+	}
+	return envs[i], true
+}

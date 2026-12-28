@@ -36,6 +36,7 @@ ghost state is the pure model's (`WalEncDecoder.lean`, `goDecode`): the files le
 -/
 module
 
+public import Spec.errors.ErrReadable
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.fileutil
 public import Proof.bufio.Defs
@@ -119,9 +120,9 @@ instance notUeof_persistent (e : GoInterface) : Persistent (notUeof (GF := GF) e
   unfold notUeof; infer_instance
 
 /-- **An error of `IoE` is not `io.ErrUnexpectedEOF` for `errors.Is`** (persistent): `e` is `nil` or no
-I/O error, or `notUeof e`. -/
+I/O error, or `notUeof e`, and a program can read `e` (`errReadable`, p2-su-err, 2026-12-24). -/
 def ioUeof (IoE : GoInterface → Prop) (e : GoInterface) : IProp GF :=
-  iprop(⌜e = GoInterface.nil ∨ ¬ IoE e⌝ ∨ notUeof e)
+  iprop(⌜e = GoInterface.nil ∨ ¬ IoE e⌝ ∨ notUeof e ∗ errReadable e)
 
 instance ioUeof_persistent (IoE : GoInterface → Prop) (e : GoInterface) :
     Persistent (ioUeof (GF := GF) IoE e) := by
@@ -284,7 +285,7 @@ protobuf's `proto` initialized (`proto.Unmarshal`). `errors.Is(ErrCRCMismatch, i
 `errors.Is(ErrCRCMismatch, io.ErrUnexpectedEOF)` (since 2026-12-10, F12 (D1): a non-torn CRC mismatch is a hard stop), and `errors.Is` on it
 returns for every pointer target (`errTreeTerm`: a leaf; 2026-11-14, `wal-vsnap3`). As error trees since
 2026-11-22, which `Record.Validate`'s `fmt.Errorf` needs (ledger 2026-11-22, "`fmt.ErrorfErrsNot.spec`/
-`fmt.ErrorfErrsTerm.spec` -- premises no proof can use"). -/
+`fmt.ErrorfErrsTerm.spec` -- premises no proof can use"). A program can read `ErrCRCMismatch` (`errReadable`, 2026-12-24). -/
 def decEnv (IoE : GoInterface → Prop) (eof ueof : GoInterface) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.io ∗ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗
     isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ isPkgInit (PROP := IProp GF) pkg_id.sync ∗
@@ -295,7 +296,7 @@ def decEnv (IoE : GoInterface → Prop) (eof ueof : GoInterface) : IProp GF :=
     (∃ e : GoInterfaceOk,
       globalAddr go_etcd_io.etcd.server.v3.storage.wal.walpb.ErrCRCMismatch ↦□ GoInterface.ok e ∗
       errOk e ∗ errTreeNot (GoInterface.ok e) eof ∗ errTreeNot (GoInterface.ok e) ueof ∗
-      errTreeTerm (GoInterface.ok e)) ∗
+      errTreeTerm (GoInterface.ok e) ∗ errReadable (GoInterface.ok e)) ∗
     isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto)
 
 instance decEnv_persistent (IoE : GoInterface → Prop) (eof ueof : GoInterface) :
@@ -349,9 +350,9 @@ def decPostB (C : WalCodec) (d rp : Loc) (IoE : GoInterface → Prop) (eof ueof 
 returns on every pointer target (`errIsTerm`: `Decode`'s own errors), or answers `false` on
 `io.ErrUnexpectedEOF` (`notUeof`: a reader's I/O error). No answer on `Decode`'s own errors: Go's on
 `fmt.Errorf("%w ...", io.ErrUnexpectedEOF)` (`true`) is not Perennial's `fmt` model's (ledger 2026-11-14, "no
-`errors.Is(_, io.ErrUnexpectedEOF)` termination"). -/
+`errors.Is(_, io.ErrUnexpectedEOF)` termination"). And a program can read `err` (`errReadable`, p2-su-err, 2026-12-24). -/
 def decUe (err : GoInterface) : IProp GF :=
-  iprop(⌜err = GoInterface.nil⌝ ∨ errIsTerm err ∨ notUeof err)
+  iprop((⌜err = GoInterface.nil⌝ ∨ errIsTerm err ∨ notUeof err) ∗ errReadableOrNil err)
 
 instance decUe_persistent (err : GoInterface) : Persistent (decUe (GF := GF) err) := by
   unfold decUe; infer_instance

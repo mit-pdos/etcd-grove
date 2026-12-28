@@ -59,10 +59,14 @@ trusted premise) does not have this condition yet: `notes/STATUS.md`, "`bootstra
 member's id not one of raft's local targets (`bootGo.idRaftOk`): raft's `StartNode` refuses it, and
 `bootOk`'s `Hraft` (`rnStartCfg`'s `ConfigValid`) excludes it; a pure fact of the URLs and the token.
 And with every initial-cluster entry holding a peer URL (`bootGo.urlsNe`; ledger, "`bootstrapRaftFromCluster`: a
-member with no peer URL"): the contexts `bootGo.ctxs` write each member's peer URLs as an array. -/
-abbrev bootstrap.spec : Prop :=
+member with no peer URL"): the contexts `bootGo.ctxs` write each member's peer URLs as an array.
+
+(#34, 2026-12-28) At one read mode `rd` of the store's metadata (until then `∀ rd`): `bootstrap.spec` is it at `true`,
+the mode a server with auth off uses (`BootContractMode.lean`), where the backend's reads are proved
+(`bootstrapBackend.metaSnap_rdTrue`). -/
+abbrev bootstrap.specRd (rd : Bool) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool),
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   cfg.UnsafeNoFsync' = false → bootGo.idRaftOk cfg U → bootGo.urlsNe U →
   bootGo.bootURLsPlain U →
   -- (claim #34, stage 2, 2026-11-25) `bootstrapCluster`'s two new premises
@@ -94,6 +98,9 @@ abbrev bootstrap.spec : Prop :=
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
           (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (rd := rd) (Ir := Ir) }}
+
+/-- **`bootstrap(cfg)` at a first start** (`bootstrap.specRd`), at the read mode of a server with auth off. -/
+abbrev bootstrap.spec : Prop := bootstrap.specRd (GF := GF) (hG := hG) true
 
 end spec
 

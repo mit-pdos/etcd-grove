@@ -29,8 +29,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.Alarm(ctx, r)`** for a request `r` holding `am` (any action, `NONE` alarm included):
 `raftRequest` on the request `irrAlarm am` (`&pb.InternalRaftRequest{Alarm: r}`), taken as the contract
-`authRaftOk` for the response type `*pb.AlarmResponse` (`reqPropOk` covers no alarm request yet, #89's
-step 3), over the caller's `P` answering `Q`; the outcome `authEntryOut`: the applied response (typed)
+`authRaftOk` for the response type `*pb.AlarmResponse` (`reqPropOk` covers
+the alarm requests of `alarmKindOk` only, #89 piece E), over the caller's `P` answering `Q`; the outcome `authEntryOut`: the applied response (typed)
 with `Q resp nil`, or `nil` and the error with `Q null err`, an error the apply package's facts
 describe (`applyErrIs`). What the request does at apply (activate, deactivate, get; `NONE`) is the
 contract's, the apply layer's (`uberApplier.Alarm`, `applierV3backend.Alarm`): this function adds nothing

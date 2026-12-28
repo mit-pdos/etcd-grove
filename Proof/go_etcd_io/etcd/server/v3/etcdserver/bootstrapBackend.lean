@@ -2466,6 +2466,47 @@ theorem bootstrapBackend.wp_proof
     all_goals first | exact hto.elim | exact absurd hto.2 (by decide) | simp at hto
 
 
+/-- (2026-12-28) **`bootstrapBackend`'s restart arm at the files not torn and the read mode `true`**
+(`bootstrapBackend.specRestartR`): `wp_proofRestartAt`'s instance over the read law at `true`. -/
+theorem bootstrapBackend.wp_proofRestartR
+    (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
+    (hExF : bootstrapBackend.existFree.law (GF := GF) (hG := hG))
+    (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
+    (hNBH : storage.NewBackendHooks.spec (GF := GF) (hG := hG))
+    (hOB : storage.OpenBackend.spec (GF := GF) (hG := hG))
+    (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
+    (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
+    (hCMB : schema.CreateMetaBucket.spec (GF := GF) (hG := hG))
+    (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
+    (hMS : bootstrapBackend.metaSnap.lawAt (GF := GF) true)
+    (hRT0 : bootstrapBackend.metaRT0.law (GF := GF))
+    (hExH : bootstrapBackend.existHolds.law (GF := GF) (hG := hG))
+    (hRS : recoverSnapshot.spec (GF := GF) (hG := hG))
+    (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
+    (hSIU : backend.backend.SizeInUse.spec (GF := GF) (hG := hG))
+    (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
+    (hI64 : zap.Int64.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hVal : schema.Validate.spec (GF := GF) (hG := hG))
+    (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
+    (hZE : zap.Error.spec (GF := GF) (hG := hG))
+    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
+    (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
+    bootstrapBackend.specRestartR (GF := GF) (hG := hG) :=
+  bootstrapBackend.wp_proofRestartAt true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False)) true
+    hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hRT0 hExH hRS
+    hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD
+
 /-- (bootstrap restart S6, 2026-12-03, P1) **`bootstrapBackend`'s restart arm on the crash contract's files, maybe torn**
 (`bootstrapBackend.specRestartT`): `wp_proofRestartAt`'s instance over `recoverSnapshot.specT`. -/
 theorem bootstrapBackend.wp_proofRestartT
@@ -4104,6 +4145,99 @@ theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
         isplitr
         · ipureintro; exact hpb
         iexact Hsn
+
+open backend storage in
+/-- **The first start of `bootstrapBackend` on a free backend name** (`specFresh`): `wp_proofFirstExist` at `fileFree`,
+`Exist` by `hExF`, the post's path row `openOutM … .plain` with `dbOpts` dropped. (#34, 2026-12-28; the proof was
+`bootstrapBackend.spec_fresh`'s.) -/
+theorem bootstrapBackend.wp_proofFresh
+    (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
+    (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
+    (hNBH : storage.NewBackendHooks.spec (GF := GF) (hG := hG))
+    (hOB : storage.OpenBackend.spec (GF := GF) (hG := hG))
+    (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
+    (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
+    (hCMB : schema.CreateMetaBucket.spec (GF := GF) (hG := hG))
+    (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
+    (hMS : bootstrapBackend.metaSnap.lawAt (GF := GF) true)
+    (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
+    (hSIU : backend.backend.SizeInUse.spec (GF := GF) (hG := hG))
+    (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
+    (hI64 : zap.Int64.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hVal : schema.Validate.spec (GF := GF) (hG := hG))
+    (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
+    (hZE : zap.Error.spec (GF := GF) (hG := hG))
+    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
+    (hSBD : syncBackendDir.spec (GF := GF) (hG := hG))
+    (hExF : bootstrapBackend.existFree.law (GF := GF) (hG := hG)) :
+    bootstrapBackend.specFresh (GF := GF) (hG := hG) := by
+  intro _ _ cfg N cl Lk Ir Q h1 h2 h3 h4 h5
+  have hEx : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
+      backend.fileFree (config.backendPathOf cfg.DataDir') }}
+      (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
+      {{ (b : Bool), RET #b; backend.fileFree (config.backendPathOf cfg.DataDir') ∗
+        ⌜(b = false → (∅ : backend.Data) = ∅) ∧ (b = true → False)⌝ }} := by
+    iintro %Φ Hpre HΦ
+    wp_apply (hExF (config.backendPathOf cfg.DataDir')) $$ [Hpre] as Hf
+    · iexact Hpre
+    iapply HΦ
+    iframe Hf
+    ipureintro
+    exact ⟨fun _ => rfl, fun h => nomatch h⟩
+  iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, ⟨Hfree, HQ⟩, HLB, HIr⟩ HΦ
+  wp_apply (bootstrapBackend.wp_proofFirstExist true hBP hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD
+      cfg N cl Lk Ir Q (fun _ _ => iprop(True)) (fun Hk => Hk = fun _ _ => iprop(True))
+      (backend.fileFree (config.backendPathOf cfg.DataDir')) .plain ∅
+      (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True)) False h1 h2 h3 h4 h5 hEx)
+    $$ [Hfg Hfree HLB HIr HQ] as %bkl %err Hr
+  · iframe Hfg Hfree HLB HIr HQ
+    try iframe #
+    isplitr
+    · ipureintro; exact Or.inl rfl
+    isplitr
+    · iintro Hf - %P %W %Pk
+      simp only [newFileM]
+      iapply fileHolds_of_fileFree $$ Hf
+    isplitr
+    · iapply bootOpenLaw_of_bootIcLaw
+      iintro !> %_
+      iunfold bootIcLaw
+      iintro !> %_ %_ %_ %_ %_
+      simp only [BModeF.at, kbIcM]
+      itrivial
+    simp only [bootSyncLaw]
+    iempintro
+  iapply HΦ
+  icases Hr with (%hx | ⟨%Herr, %bk, %γA, %cil, %d, %D, %i0, %Hk, Hbk, %hpure, %hHk, Hrows, Hnew, Hwb, -⟩)
+  · first | exact hx.elim | exact hx.2.elim
+  subst hHk
+  isplitr
+  · ipureintro; exact Herr
+  iexists bk, γA, cil, d, D
+  iframe Hbk Hwb
+  isplitr
+  · ipureintro; exact ⟨hpure.1, hpure.2.1⟩
+  isplitl [Hrows]
+  · iapply (bootBackendRows_mono _ _ _ _ _ _ _ _ _ true)
+    iframe Hrows
+    simp only [storage.openOutM]
+    iintro ⟨Hp, -⟩
+    iexact Hp
+  rw [bootBackendNew_M]
+  iExactEq Hnew
+  simp [BModeF.at, BMode.tagOf]
+
 
 end proof
 

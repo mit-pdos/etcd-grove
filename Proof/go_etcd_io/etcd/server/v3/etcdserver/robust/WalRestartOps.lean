@@ -59,7 +59,7 @@ theorem wal.Open.wp_storeR
     {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
         Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr ∗ walRW γw γk γhw o ∗
         ∃ x : Option WalDur, ⌜∃ d : WalDur, x = some d ∧ walClosedP o d⌝ ∗
-        ((⌜err ≠ GoInterface.nil⌝ ∗ WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.r) 1) ∨
+        ((⌜err ≠ GoInterface.nil⌝ ∗ errReadable err ∗ WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.r) 1) ∨
          (⌜err = GoInterface.nil⌝ ∗ ⌜x ≠ none⌝ ∗ WalFs.walOpeningF w a.dir s o.iw ∗
            Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)) }}) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -91,7 +91,8 @@ theorem wal.WAL.ReadAll.wp_storeR
         RET (PairV (PairV (PairV #mdp #hp) #sl) #err);
         Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ Fs.osCallPerm (Fs.callKey a.R a.r) qc ∗ walRW γw γk γhw o ∗
         ∃ d : WalDur, ⌜walClosedP o d⌝ ∗
-        ((⌜err ≠ GoInterface.nil⌝ ∗ WalFs.walReadFailedF walSrvMr w a.dir ∗ errIsTerm err) ∨
+        ((⌜err ≠ GoInterface.nil⌝ ∗ WalFs.walReadFailedF walSrvMr w a.dir ∗ errIsTerm err ∗
+          errReadable err) ∨
          (⌜err = GoInterface.nil⌝ ∗ ∃ (σ : StorContents) (esL : List Loc),
           ⌜walReadAllOk (d.H.map WalOpG.toM) d.cut s σ⌝ ∗ walSrvP.hsIn hp σ.hs ∗ sl ↦*□ esL ∗
           walEntsIn walSrvP esL σ.ents ∗ mdp ↦*□ d.metadata ∗
@@ -149,7 +150,7 @@ theorem wal.WAL.RecordSnapshotDrop.wp_storeR
               (match pd with
                | some _ => WalFs.walSyncedLb a.dir o.iw (d.H.length + 1) ∗ WalFs.walLenLb w a.dir o.iw (d.H.length + 1)
                | none => True)) ∨
-          ⌜err ≠ GoInterface.nil⌝) }}) := by
+          (⌜err ≠ GoInterface.nil⌝ ∗ errReadable err)) }}) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hao, Hwfd, Hw, #Hst⟩ HΦ
   ihave #Hl := walStoreR_lent a X γw γk γhw γnm γds tok $$ Hst

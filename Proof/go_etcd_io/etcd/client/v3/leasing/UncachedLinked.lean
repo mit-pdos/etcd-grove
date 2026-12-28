@@ -34,11 +34,11 @@ theorem leasingKV.wp_get_uncached
     (lo : w64) (q : Qp) (hbad : isBadOpM o = true) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗
       isLeasingKV lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
-      opFullAt opv o ∗ etcdReached lo ∗ ⌜o.t = W64 1 ∧ opSizeOk o⌝ ∗ leasingOpen γ q ∗ threadTok }}
+      opFullAt opv o ∗ etcdReached lo ∗ ⌜o.t = W64 1 ∧ o.getServed ∧ opSizeOk o⌝ ∗ leasingOpen γ q ∗ threadTok }}
     (App (App (Val (lkv @!! go.GoType.PointerType leasingKV.ty @!! go!"get"))
       (Val #(GoInterface.ok ctx))) (Val #opv))
   {{ (ret : Loc) (err : GoInterface), RET (PairV #ret #err);
-      leasingOpen γ q ∗ threadTok ∗ kvGetResult [] lo o ret err }} := by
+      leasingOpen γ q ∗ threadTok ∗ kvGetAnswer [] lo o ret err }} := by
   wp_start as ⟨#Hlkv, #Hctx, #HctxC, #Hop, #Hlo, %Ho, Hopen, Htok⟩
   ihave #Hlkv' := Hlkv
   iunfold isLeasingKV at Hlkv'
@@ -63,8 +63,9 @@ theorem leasingKV.wp_get_uncached
     simp only [Bool.not_true]
     wp_auto
     ihave #Hpeek := leasingX_peek (GF := GF) lkv γ
-    wp_apply leaseCache.wp_Get (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingSeen γ) ctx cs opv o
-      $$ [$Hpkg $Hcache $Hrd $Hpeek $Hctx $Hop] as %ret %ok ⟨Hrd, Hres⟩
+    ihave #HpeekR := lcPeek_R (leasingX lkv γ) iprop(True) (leasingSeen γ) $$ Hpeek
+    wp_apply leaseCache.wp_Get (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) iprop(True) (leasingSeen γ)
+      ctx cs opv o $$ [$Hpkg $Hcache $Hrd $HpeekR $Hctx $Hop] as %ret %ok ⟨Hrd, -, Hres⟩
     icases Hres with (⟨%_, %Hret, %Hok⟩ | ⟨%Hgood, -⟩ | ⟨⟨%Hgood, -⟩, -⟩)
     all_goals first | subst Hret Hok | simp [hbad] at Hgood
   all_goals
@@ -91,12 +92,13 @@ theorem leasingKV.wp_Get_uncached
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗
       isLeasingKV lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
       optsAt sl gs ∗ etcdReached lo ∗
-      ⌜¬ opGetPanics gs ∧ (opGetModel key gs).t = W64 1 ∧ opSizeOk (opGetModel key gs)⌝ ∗
+      ⌜¬ opGetPanics gs ∧ (opGetModel key gs).t = W64 1 ∧ (opGetModel key gs).getServed ∧
+        opSizeOk (opGetModel key gs)⌝ ∗
       leasingOpen γ q ∗ threadTok }}
     (App (App (App (Val (lkv @!! go.GoType.PointerType leasingKV.ty @!! go!"Get"))
       (Val #(GoInterface.ok ctx))) (Val #key)) (Val #sl))
   {{ (ret : Loc) (err : GoInterface), RET (PairV #ret #err);
-      leasingOpen γ q ∗ threadTok ∗ kvGetResult [] lo (opGetModel key gs) ret err }} := by
+      leasingOpen γ q ∗ threadTok ∗ kvGetAnswer [] lo (opGetModel key gs) ret err }} := by
   wp_start as ⟨#Hlkv, #Hctx, #HctxC, #Hopts, #Hlo, %Hgs, Hopen, Htok⟩
   wp_auto
   ihave #Hcv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
@@ -127,12 +129,15 @@ theorem needsServer.not_eval (st : LeaseCacheSt) {os : List OpFull} (h : needsSe
 branch needs the server. With no comparisons only the then-branch matters,
 in particular for single-op put and delete transactions. -/
 theorem commitOutcome_uncached
-    (γ : LeasingNames) (lo : w64) (b : LTxnBuild) (resp : Loc) (err : GoInterface)
+    (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool)
+    (F F' : GoString → Option LeaseVal) (lo : w64) (b : LTxnBuild) (I : IProp GF)
+    (Q : w64 → List EtcdKv → IProp GF) (resp : Loc) (err : GoInterface)
     (ht : needsServer b.thenOs) (he : b.cmps = [] ∨ needsServer b.elseOs)
     {tops eops : List TxnOp} (htops : b.thenOps = some tops) (heops : b.elseOps = some eops) :
-    commitOutcome (GF := GF) γ lo b resp err ⊢ txnCommitResult [] lo (b.model tops eops) resp err := by
+    commitOutcome (GF := GF) γ pfx K F F' lo b I Q resp err ⊢
+      serverOutcome γ pfx K F F' lo b (b.model tops eops) Q resp err := by
   unfold commitOutcome evalResult
-  iintro (⟨-, %st, %ok, %hdr, %rsl, %ps, -, %h, -⟩ | ⟨%ts, %es, %h, Hres⟩)
+  iintro (⟨-, ⟨%st, %ok, %hdr, %rsl, %ps, -, %h, -⟩, -⟩ | ⟨%ts, %es, %h, Hres⟩)
   · obtain ⟨hc, -, hop, -⟩ := h
     cases ok with
     | true => exact absurd hop (ht.not_eval st)
@@ -145,25 +150,34 @@ theorem commitOutcome_uncached
     iexact Hres
 
 /-- Commit on this class of transactions gives the underlying contract with
-the original user operations. This holds even if other clients acquire keys. -/
+the original user operations (`serverOutcome`, which gives the client's `txnCommitResult` by
+`serverOutcome_result`, and the step of the caller's tokens). This holds even if other clients
+acquire keys. -/
 theorem txnLeasing.wp_Commit_uncached [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (txn lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (b : LTxnBuild) (lo : w64)
+    (K : GoString → Bool) (F : GoString → Option LeaseVal) (I : IProp GF)
+    (Q : w64 → List EtcdKv → IProp GF)
     (ht : needsServer b.thenOs) (he : b.cmps = [] ∨ needsServer b.elseOs)
     {tops eops : List TxnOp} (htops : b.thenOps = some tops) (heops : b.elseOps = some eops) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗
-      ownTxnLeasing txn lkv γ pfx ctx cs b ∗ threadTok ∗ context.isCancelCtxCtx ctx cs ∗
-      etcdReached lo ∗ ⌜(b.thenOs.length : Int) + b.elseOs.length < 2 ^ 63 ∧ b.sizeOk pfx⌝ }}
+      ownTxnLeasing txn lkv γ pfx ctx cs b ∗ threadTok ∗
+      etcdReached lo ∗ commitRight lkv γ pfx K F b I Q ∗
+      ⌜(b.thenOs.length : Int) + b.elseOs.length < 2 ^ 63 ∧ b.sizeOk pfx ∧ b.putsOk⌝ ∗
+      leasingToks γ K F ∗ ⌜ToksCover γ K (b.thenOs ++ b.elseOs)⌝ }}
     (App (Val (txn @!! go.GoType.PointerType txnLeasing.ty @!! go!"Commit")) (Val #()))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-      threadTok ∗ txnCommitResult [] lo (b.model tops eops) resp err }} := by
+      threadTok ∗ ∃ F' : GoString → Option LeaseVal, leasingToks γ K F' ∗
+        serverOutcome γ pfx K F F' lo b (b.model tops eops) Q resp err }} := by
   iintro %Φ H HΦ
-  iapply txnLeasing.wp_Commit txn lkv γ pfx ctx cs b lo $$ H
+  iapply txnLeasing.wp_Commit txn lkv γ pfx ctx cs b lo K F I Q $$ H
   inext
-  iintro %resp %err ⟨Htok, Hres⟩
+  iintro %resp %err ⟨Htok, %F', HT, Hres⟩
   iapply HΦ
-  iframe
-  iapply commitOutcome_uncached γ lo b resp err ht he htops heops $$ Hres
+  iframe Htok
+  iexists F'
+  iframe HT
+  iapply commitOutcome_uncached γ pfx K F F' lo b I Q resp err ht he htops heops $$ Hres
 
 end proof
 

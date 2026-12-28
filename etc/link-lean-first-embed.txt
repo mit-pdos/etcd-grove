@@ -1,0 +1,69 @@
+# The functions linked in `Proof/go_etcd_io/etcd/server/v3/embed/Link.lean` (the methods of etcd's `embed.Config` that
+# only compute; all Lean-first), read by `etc/gen-link.py --embed`: `<fn>: <callees in the order of <fn>.wp_proof's
+# hypotheses>`. The results are in the namespace `embed_config`.
+#
+# Proved, linked elsewhere (`etcdmain`'s `ParseLinked`, `StartLinked`, `StartEtcdLinked`): `checkBindURLs` (`net.ParseIP`, names only), `Config.Validate`
+# (`checkBindURLs`, `Config.setupLogging`), `parseCompactionRetention` (`time.ParseDuration.specText`),
+# `Config.UpdateDefaultClusterFromName` (`URL.Hostname` and `URL.Port`, over `strings.LastIndexByte`).
+#
+# the feature gate (as `etc/link-lean-first-common.txt`)
+zap_NewNop:
+# etcd main's logger, over the weak model of notes/known-limitations.md
+zap_Config__Build: zap_NewNop
+maps_Copy:
+featuregate_New: zap_NewNop
+featureGate__Add: maps_Copy
+featureGate__Enabled:
+featureGate__GetAll: maps_Copy
+features_NewDefaultServerFeatureGate: featuregate_New featureGate__Add featureGate__Enabled featureGate__GetAll
+# the configuration
+embed_Config__IsNewCluster:
+embed_Config__ElectionTicks:
+embed_Config__GetLogger:
+embed_Config__InferLocalAddr: featureGate__Enabled
+embed_Config__InitialClusterFromName: =http.URLStringAny_ok
+embed_Config__PeerURLsMapAndToken: types_NewURLsMap
+embed_Config__defaultPeerHost: =http.URLStringAny_ok
+embed_Config__defaultClientHost: =http.URLStringAny_ok
+embed_Config__getAdvertisePeerURLs: =http.URLStringAny_ok
+embed_Config__getAdvertiseClientURLs: =http.URLStringAny_ok
+embed_Config__getListenPeerURLs: =http.URLStringAny_ok
+embed_Config__getListenClientURLs: =http.URLStringAny_ok
+embed_Config__getMetricsURLs: =http.URLStringAny_ok
+embed_NewConfig: =_root_.Perennial.net.url.Parse.wp features_NewDefaultServerFeatureGate embed_Config__InitialClusterFromName
+embed_checkHostURLs: =_root_.Perennial.net.SplitHostPort.wp_linked
+embed_parseBackendFreelistType:
+embed_resolveURL:
+embed_updateCipherSuites:
+embed_updateMinMaxVersions: tlsutil_GetTLSVersion
+types_NewURLsMap: @
+tlsutil_GetTLSVersion: @
+# the command line's flags (over `flag`'s and `pkg/v3/flags`' results)
+embed_Config__AddFlags: =EtcdGrove.flag.FlagSet.wp_StringVar =EtcdGrove.flag.FlagSet.wp_BoolVar =EtcdGrove.flag.FlagSet.wp_IntVar =EtcdGrove.flag.FlagSet.wp_Int64Var =EtcdGrove.flag.FlagSet.wp_UintVar =EtcdGrove.flag.FlagSet.wp_Uint64Var =EtcdGrove.flag.FlagSet.wp_DurationVar =EtcdGrove.flag.FlagSet.wp_Var =EtcdGrove.flags.wp_NewUniqueURLsWithExceptions =EtcdGrove.flags.wp_NewUniqueStringsValue =EtcdGrove.flags.wp_NewStringsValue =EtcdGrove.flags.wp_NewUint32Value =EtcdGrove.flags.UniqueURLs.wp_String =EtcdGrove.flags.UniqueStringsValue.wp_String =EtcdGrove.flags.StringsValue.wp_String =EtcdGrove.flags.uint32Value.wp_String featureGate__AddFlag
+featureGate__AddFlag: featureGate__KnownFeatures featureGate__String =_root_.Perennial.strings.wp_Join =EtcdGrove.flag.FlagSet.wp_Var
+featureGate__KnownFeatures: =_root_.Perennial.fmt.wp_Sprintf =_root_.Perennial.sort.wp_Strings
+featureGate__String: =_root_.Perennial.fmt.wp_Sprintf =_root_.Perennial.sort.wp_Strings =_root_.Perennial.strings.wp_Join
+# (p2-su-start, 2026-12-24) the goroutines of an `embed.Etcd` (`Goroutines.lean`); zap's proofs as in `etc/link-lean-first-backend.txt`
+zap_Error:
+zap_Logger__check:
+zapcore_CheckedEntry__Write: pool_Pool__Put
+pool_Pool__Put:
+zap_Logger__Error: zap_Logger__check zapcore_CheckedEntry__Write
+embed_Etcd__Err:
+embed_Etcd__GetLogger:
+zap_Logger__Info: zap_Logger__check zapcore_CheckedEntry__Write
+embed_Etcd__errHandler: embed_Etcd__GetLogger zap_Error zap_Logger__Error =EtcdGrove.EtcdServer.StoppingNotify.wp_proof zap_Logger__Info
+embed_Etcd__startHandler: embed_Etcd__errHandler =_root_.Perennial.sync.WaitGroup.wp_Add =_root_.Perennial.sync.WaitGroup.wp_Done
+embed_serveCtx__startHandler: =_root_.Perennial.sync.WaitGroup.wp_Add =_root_.Perennial.sync.WaitGroup.wp_Done
+# (p2-su-start, 2026-12-24) `StartEtcd`'s question whether the member is initialized
+embed_isMemberInitialized: embed_Config__GetLogger
+# (real start-up P11, 2026-12-25) the constructors of the client port's HTTP server
+embed_serveCtx__createMux: =http.NewServeMux_ok =http.Handle_ok
+embed_createAccessController: zap_NewNop
+# (real start-up P11, 2026-12-25) what `serveClients` calls before it serves
+embed_configureHTTPServer:
+embed_Etcd__grpcGatewayDial:
+grpc_KeepaliveParams:
+grpc_KeepaliveEnforcementPolicy:
+# an axiom; `ServeLinked.lean` takes its form with `Stop` (`grpc.Server.Serve.wp_proof`) through this Link
+grpc_Server__Serve:

@@ -133,7 +133,7 @@ theorem MainWatch.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     (wp_WithCreatedNotify : WithCreatedNotify.spec (GF := GF) (hG := hG)) :
     MainWatch.spec (GF := GF) (hG := hG) := by
   intro ES FS RS N id₁ id₂ id₃ ps ctxs boot nw nops sched steps Hbf Htb HLv Hrb48
-    HrbN HwbN Hbuq Hrf Hdbo Hmux Hms hAs H0 H31 Hops Hmul
+    HrbN HwbN Hrf Hdbo Hmux Hms hAs H0 H31 Hops Hmul
   wp_start as ⟨Hstart, #Hsched, Htok, #Hprem⟩
   -- `io.EOF` (the watch client's) and `context`'s `closedchan`, from their packages' facts
   ihave #Heo : client.eofOk (GF := GF) $$ []
@@ -183,7 +183,7 @@ theorem MainWatch.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   wp_apply wp_NewNop as %lg #Hlgz
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hlgz
   (try wp_auto)
-  wp_apply (wp_startCluster N id₁ id₂ id₃ ps ctxs boot lg wkPfx Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux Hms)
+  wp_apply (wp_startCluster N id₁ id₂ id₃ ps ctxs boot lg wkPfx Hbf Htb HLv Hrb48 HrbN HwbN Hrf Hdbo Hmux Hms)
     $$ [Hstart Htok] as %srvs %brs %clis %ok Hup
   · iframe; iframe #
   icases Hup with (%Hok | ⟨%Hok, Htok, Hup⟩)
@@ -242,7 +242,10 @@ theorem MainWatch.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       (LogEntry.toEntries boot 0) (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hlog₁]
   have hW0 : wkW (trs.map pairOf) (kvModelSt ρ₁.rd.kv (bootEntries (LogEntry.toEntries boot 0))).changes := by
     rw [kvModelSt_boot _ (fun _ _ => True) _ _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hboot]; exact wkW_start _
-  imod (client.kmInv_alloc ρ₁.rd.kv _ (wkW (trs.map pairOf)) hW0) $$ Hetcd
+  have hS0 : client.KMStateOk (kvModelSt ρ₁.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
+    rw [kvModelSt_boot _ (fun _ _ => True) _ _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hboot]
+    exact client.kmStateOk_of _ rfl
+  imod (client.kmInv_alloc ρ₁.rd.kv _ (wkW (trs.map pairOf)) hW0 hS0) $$ Hetcd
     with ⟨%γ, %Hγ, #Hkm, #Hlb0⟩
   obtain ⟨hγk, hγW⟩ := Hγ
   -- each member's watch facts (the watch condition from the plan, through the adapter's read)

@@ -39,6 +39,7 @@ theorem rafthttp.Transport.ActivePeers.wp_proof
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   iunfold transportTok at Htok
+  icases Htok with ⟨Htok, Htick⟩
   iunfold trReadTok at Htok
   wp_apply sync.RWMutex.wp_RLock $$ [$Htok] as ⟨Hrl, HP⟩
   iunfold trLockP at HP
@@ -81,7 +82,7 @@ theorem rafthttp.Transport.ActivePeers.wp_proof
   iapply HΦ
   iunfold transportTok
   iunfold trReadTok
-  iexact Htok
+  iframe
 
 end proof
 

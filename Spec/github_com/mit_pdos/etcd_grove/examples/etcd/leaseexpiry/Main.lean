@@ -10,12 +10,12 @@ then `Leases()`, and a panic if the listing has the lease. Lean-first (no Rocq c
 `Main()` returns without panic. The member runs in revocable mode and its
 expiry loop revokes the lease. Why the listing cannot have it: `TimeToLive`'s not-found answer says
 the lease was absent from the lessor's history at an index after its grant (the single-member,
-first-incarnation row of the trusted `leaseTimeToLive`), and a lease id is granted once (generated
+first-incarnation row of `leaseTimeToLive`), and a lease id is granted once (generated
 ids only, the plan's E3), so it stays absent at every later index, among them the listing's.
 
 The premises include the member id and bootstrap log Go computes (`BootFacts`); the thread and
 time-receipt bounds; the write budget; the named workload and effect premises of the server's
-construction (`apply.backendUnderQuota`, `grpcRepliesFit`,
+construction (`grpcRepliesFit`,
 `storage.diskOk`); the deployment's peers answering the lease handler's path (`leasePeersOk`); Go's
 method sets of the gRPC service values and `errors.As`'s target.
 
@@ -58,7 +58,7 @@ abbrev Main.spec : Prop :=
     receiptBound GF ≤ N + 1 →
   -- (2026-11-03, the whole-`bootOk` review, A) the write budget `bootstrap`'s own write-backs leave
   N + 7 + bootWB ≤ backend.wbInit →
-  apply.backendUnderQuota → grpcRepliesFit → storage.diskOk →
+  grpcRepliesFit → storage.diskOk →
   leasePeersOk →
   v3rpc.ServerMethodSets →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →

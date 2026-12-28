@@ -1,0 +1,79 @@
+module
+
+public import Proof.net.url.Results
+public import Proof.net.http.Boundary
+
+@[expose] public section
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+
+theorem axprem.escape_host (l : List w8) (h : ∀ c ∈ l, http.hostByteNoEscape c) :
+    _root_.Perennial.net.url.escapeF l _root_.Perennial.net.url.mHost = l := by
+  induction l with
+  | nil => rfl
+  | cons c l ih =>
+    have hc := h c (List.mem_cons_self ..)
+    have ih' := ih fun d hd => h d (List.mem_cons_of_mem _ hd)
+    unfold _root_.Perennial.net.url.escapeF at ih' ⊢
+    rw [List.flatMap_cons, ih']
+    have hs : ∀ c : w8, http.hostByteNoEscape c →
+        _root_.Perennial.net.url.shouldEscapeRef c _root_.Perennial.net.url.mHost = false := by
+      intro c hc
+      have : ∀ n : Fin 256, http.hostByteNoEscape (W8 (n.val : Int)) →
+          _root_.Perennial.net.url.shouldEscapeRef (W8 (n.val : Int)) _root_.Perennial.net.url.mHost = false := by
+        unfold http.hostByteNoEscape; decide +kernel
+      have h2 := this ⟨c.toNat, by have := c.isLt; omega⟩
+      have h3 : W8 ((c.toNat : Nat) : Int) = c := by word
+      simp only [h3] at h2
+      exact h2 hc
+    rw [hs c hc]
+    simp [_root_.Perennial.net.url.mHost, _root_.Perennial.net.url.mQueryComponent]
+
+section p
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- F3, form (a): `URL.String.spec`'s premises. -/
+def axprem.URLStringAny : Prop :=
+  ∀ (p : Loc) (dq : DFrac) (u : _root_.Perennial.net.url.URL),
+    u.Scheme' ≠ [] → u.Opaque' = [] → u.User' = null → u.OmitHost' = false → u.Fragment' = [] →
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.url ∗ p ↦{dq} u }}
+        (App (Val (p @!! go.GoType.PointerType _root_.Perennial.net.url.URL.ty @!! go!"String"))
+          (Val #()))
+      {{ (s : GoString), RET #s; p ↦{dq} u ∗ ⌜http.urlRootPlain u → s = go!"http://" ++ u.Host'⌝ }}
+
+theorem axprem.URLStringAny.proof [_root_.Perennial.net.url.Assumptions]
+    [_root_.Perennial.strings.Assumptions] : axprem.URLStringAny (GF := GF) (hG := hG) := by
+  intro p dq u h1 h2 h3 h4 h5
+  iintro %Φ !> H HΦ
+  iapply (_root_.Perennial.net.url.URL.String.wp p dq u h1 h2 h3 h4 h5) $$ H
+  inext
+  iintro Hp
+  iapply HΦ
+  iframe Hp
+  ipureintro
+  intro hu
+  obtain ⟨hS, hO, hU, hF, hQ, hRP, hRF, hFQ, hOH, hP, hH, hc⟩ := hu
+  have he := axprem.escape_host _ hc
+  have e : _root_.Perennial.net.url.escapedPathF ("" : GoString) ("" : GoString) = [] := by decide +kernel
+  have e0 : (("" : GoString)) = [] := by decide +kernel
+  unfold _root_.Perennial.net.url.urlStringF
+  rw [he, hS, hQ, hFQ, hP, hRP, e]
+  simp [hH, e0]
+
+theorem axprem.URLStringAny_less (h : http.URLStringAny_spec (GF := GF) (hG := hG)) :
+    axprem.URLStringAny (GF := GF) (hG := hG) := by
+  intro p dq u _ _ _ _ _
+  iintro %Φ !> ⟨-, H⟩ HΦ
+  iapply (h p dq u) $$ H HΦ
+end p
+
+end EtcdGrove
+end Perennial
+#print axioms Perennial.EtcdGrove.axprem.URLStringAny.proof
+#print axioms Perennial.EtcdGrove.axprem.URLStringAny_less

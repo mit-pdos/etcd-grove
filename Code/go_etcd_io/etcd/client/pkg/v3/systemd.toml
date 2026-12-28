@@ -1,0 +1,4 @@
+# (real start-up, 2026-12-24) in etcdmain's import closure for its package initializer only (notes/real-startup-plan.md):
+# no package variable, no `init`; `DialJournal` names only (journal logging is off in the deployment).
+translate = ["!*"]
+imports = ["!*", "net"]

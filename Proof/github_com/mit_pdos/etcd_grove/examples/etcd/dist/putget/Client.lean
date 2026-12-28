@@ -96,6 +96,10 @@ theorem Client.wp_proof
   wp_apply wp_NewNop as %lg #Hlgz
   (try wp_auto)
   -- `NewClient(ep, lg)`, at any watch environment (`Put`/`Get` read none of it)
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the package's fact
+  ihave #Htracing : tracingOff (GF := GF) $$ []
+  · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.tracingOff_of_init
+    iPkgInit
   wp_apply (wp_NewClient ep lg (Classical.choice (wenv_nonempty (GF := GF) hne)) hplain Htb) $$ [$Hlt]
     as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #

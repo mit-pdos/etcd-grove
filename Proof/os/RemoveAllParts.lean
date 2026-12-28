@@ -5,6 +5,7 @@ Lean-first; untrusted.
 -/
 module
 
+public import Proof.errors.OsErr
 public import Proof.os.MkdirAllParts
 public import Spec.os.RemoveAll
 public import Proof.os.ErrorOk
@@ -227,19 +228,19 @@ theorem os.osPathS_borrow (R : Roots) (d b : GoString) (j J : Ino) (qd : Qp) (h 
   iframe
 
 /-- `RemoveAll`'s error pointer: `nil`, or a `*PathError` whose `Path` it owns (the model prefixes
-it) and whose other fields are persistent, its `Err` one `fmt` formats. -/
+it) and whose other fields are persistent, its `Err` an error of the OS (`osErrAll`). -/
 def os.peOk (pe : Loc) : IProp GF :=
   iprop(⌜pe = null⌝ ∨ ∃ (op path : GoString) (err : GoInterface),
     structFieldRef io.fs.PathError go!"Op" pe ↦□ op ∗
     structFieldRef io.fs.PathError go!"Path" pe ↦ path ∗
-    structFieldRef io.fs.PathError go!"Err" pe ↦□ err ∗ fmtErrorOk err)
+    structFieldRef io.fs.PathError go!"Err" pe ↦□ err ∗ osErrAll err)
 
 theorem os.peOk_null : ⊢ os.peOk (GF := GF) null := by
   unfold os.peOk; iintro; ileft; ipureintro; rfl
 
-/-- `model.pathErrorPtr op path err` of an `err` `fmt` formats. -/
+/-- `model.pathErrorPtr op path err` of an error `err` of the OS. -/
 theorem os.model.wp_pathErrorPtr (op path : GoString) (err : GoInterface) :
-    {{ fmtErrorOk (GF := GF) err }}
+    {{ osErrAll (GF := GF) err }}
       (App (App (App (Val (@! os.modelPathErrorPtr)) (Val #op)) (Val #path)) (Val #err))
     {{ (pe : Loc), RET #pe; os.peOk pe }} := by
   wp_start as #Herr
@@ -259,7 +260,7 @@ theorem os.model.wp_pathErrorPtr (op path : GoString) (err : GoInterface) :
 
 /-- `model.pathErrorPtr op path err`, the pointer non-null. -/
 theorem os.model.wp_pathErrorPtrN (op path : GoString) (err : GoInterface) :
-    {{ fmtErrorOk (GF := GF) err }}
+    {{ osErrAll (GF := GF) err }}
       (App (App (App (Val (@! os.modelPathErrorPtr)) (Val #op)) (Val #path)) (Val #err))
     {{ (pe : Loc), RET #pe; ⌜pe ≠ null⌝ ∗ os.peOk pe }} := by
   wp_start as #Herr
@@ -310,7 +311,7 @@ theorem os.model.wp_pathErrorPtr_errno (op path : GoString) (e : w64) (he : e �
   iintro #Hsys HΦ
   wp_apply os.modelErrno.wp_proof
   wp_apply os.model.wp_pathErrorPtr op path (errnoErr e) $$ [] as %pe Hpe
-  · iapply errnoErr_fmtErrorOk e he $$ Hsys
+  · iapply ((osErr_osErrAll (GF := GF)).errno e he) $$ Hsys
   iapply HΦ $$ Hpe
 
 /-- `model.pathErrorPtr "readdirnames" b (model.pathError "readdirent" b (Errno e))`, `e`
@@ -321,7 +322,7 @@ theorem os.model.wp_pathErrorPtr_rd (b : GoString) (e : w64) (he : e ≠ 0) (Φ 
         (App (App (App (Val (@! os.modelPathError)) (Val #go!"readdirent")) (Val #b))
           (App (Val (@! os.modelErrno)) (Val #e)))) {{ Φ }} := by
   iintro #Hsys HΦ
-  wp_apply os.wp_pathError_ok _ _ e he $$ Hsys as %pe0 #Hok
+  wp_apply wp_pathError_osErr osErrAll _ _ e he $$ Hsys as %pe0 #Hok
   wp_apply os.model.wp_pathErrorPtr _ _ _ $$ Hok as %pe Hpe
   iapply HΦ $$ Hpe
 
@@ -334,7 +335,7 @@ theorem os.model.wp_pathErrorPtr_errnoN (op path : GoString) (e : w64) (he : e �
   iintro #Hsys HΦ
   wp_apply os.modelErrno.wp_proof
   wp_apply os.model.wp_pathErrorPtrN op path (errnoErr e) $$ [] as %pe ⟨%hpn, Hpe⟩
-  · iapply errnoErr_fmtErrorOk e he $$ Hsys
+  · iapply ((osErr_osErrAll (GF := GF)).errno e he) $$ Hsys
   iapply HΦ $$ %pe %hpn Hpe
 
 /-- `wp_pathErrorPtr_rd`, the pointer non-null. -/
@@ -344,7 +345,7 @@ theorem os.model.wp_pathErrorPtr_rdN (b : GoString) (e : w64) (he : e ≠ 0) (Φ
         (App (App (App (Val (@! os.modelPathError)) (Val #go!"readdirent")) (Val #b))
           (App (Val (@! os.modelErrno)) (Val #e)))) {{ Φ }} := by
   iintro #Hsys HΦ
-  wp_apply os.wp_pathError_ok _ _ e he $$ Hsys as %pe0 #Hok
+  wp_apply wp_pathError_osErr osErrAll _ _ e he $$ Hsys as %pe0 #Hok
   wp_apply os.model.wp_pathErrorPtrN _ _ _ $$ Hok as %pe ⟨%hpn, Hpe⟩
   iapply HΦ $$ %pe %hpn Hpe
 
@@ -357,7 +358,7 @@ theorem os.model.wp_pathErrorPtr_errnoV (op path : GoString) (e : w64) (he : e �
         (Val #(errnoErr e))) {{ Φ }} := by
   iintro #Hsys HΦ
   wp_apply os.model.wp_pathErrorPtr op path (errnoErr e) $$ [] as %pe Hpe
-  · iapply errnoErr_fmtErrorOk e he $$ Hsys
+  · iapply ((osErr_osErrAll (GF := GF)).errno e he) $$ Hsys
   iapply HΦ $$ Hpe
 
 /-- `wp_pathErrorPtr_errnoV`, the pointer non-null. -/
@@ -368,7 +369,7 @@ theorem os.model.wp_pathErrorPtr_errnoNV (op path : GoString) (e : w64) (he : e 
         (Val #(errnoErr e))) {{ Φ }} := by
   iintro #Hsys HΦ
   wp_apply os.model.wp_pathErrorPtrN op path (errnoErr e) $$ [] as %pe ⟨%hpn, Hpe⟩
-  · iapply errnoErr_fmtErrorOk e he $$ Hsys
+  · iapply ((osErr_osErrAll (GF := GF)).errno e he) $$ Hsys
   iapply HΦ $$ %pe %hpn Hpe
 
 /-- A `for` loop's condition `true`, as `wp_for_loeb` leaves it. -/

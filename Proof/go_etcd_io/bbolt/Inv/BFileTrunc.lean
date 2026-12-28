@@ -103,7 +103,8 @@ theorem wp_bTruncate (hT : os.File.Truncate.spec (GF := GF) (hG := hG))
       $$ [Hf Hfd Hm Hnil Hc]
     · rw [hmin]; iframe; iframe #
     inext
-    iintro %err ⟨Hf, Hfd, Hr, Herr⟩
+    iintro %err ⟨Hf, Hfd, Hr, #Hrd⟩
+    ihave Herr := errReadableOrNil_fmt err $$ Hrd
     iapply HΦ $$ %err
     iframe Hf Hfd Herr
     rw [hd]

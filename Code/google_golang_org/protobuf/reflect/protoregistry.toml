@@ -1,0 +1,6 @@
+# (real start-up, 2026-12-24) its types (protojson's options embed `MessageTypeResolver` and `ExtensionTypeResolver`) and
+# its package variables. Function and method bodies are names only.
+translate = ["!*", "conflictPolicy", "ignoreConflict", "globalMutex", "GlobalFiles", "GlobalTypes", "NotFound", "_"]
+imports = ["!*", "fmt", "os", "strings", "sync", "google.golang.org/protobuf/internal/errors",
+  "google.golang.org/protobuf/reflect/protoreflect"]
+translate_types = true

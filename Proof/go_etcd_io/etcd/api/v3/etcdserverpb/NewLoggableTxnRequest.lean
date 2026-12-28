@@ -29,11 +29,14 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
 /-- `txnRequestStringer.String()` of a body `impl` in place of the method: on a stringer `p` holding the
-transaction request `r` (`txnRequestIs`, read-only), it returns a string. -/
+transaction request `r` (`txnRequestIs`, read-only), frozen, its unknown fields well formed at every level
+(`txnReqRoC`; 2026-12-23: the claim was false without it, since prototext panics on malformed ones:
+`notes/axiom-review/string-unknown-fields.md`), it returns a string. -/
 abbrev txnRequestStringer.String.implSpec (impl : val) : Prop :=
   ∀ (p r : Loc) (t : TxnModel),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      p ↦□ etcdserverpb.txnRequestStringer.mk r ∗ txn.txnRequestIs r t }}
+      p ↦□ etcdserverpb.txnRequestStringer.mk r ∗ txn.txnRequestIs r t ∗
+      (∃ rc : EtcdPb.TxnReqC, EtcdPb.txnReqRoC r rc) }}
     (App (App (Val impl) (Val #p)) (Val #()))
   {{ (s : GoString), RET #s; True }}
 
@@ -64,7 +67,7 @@ theorem txnRequestStringer.String.implOk_witness :
 `fmt.Stringer`; its `String` is the trusted body's (`txnRequestStringer.String.implOk`). -/
 theorem NewLoggableTxnRequest.wp_proof : NewLoggableTxnRequest.spec (GF := GF) (hG := hG) := by
   intro r t
-  wp_start as #Hreq
+  wp_start as ⟨#Hreq, #HrC⟩
   wp_auto
   wp_alloc p as Hp
   ipersist Hp
@@ -78,7 +81,7 @@ theorem NewLoggableTxnRequest.wp_proof : NewLoggableTxnRequest.spec (GF := GF) (
   iintro !> %Φ' - HΦ'
   dsimp only
   rw [method_unfold (t := go.GoType.PointerType etcdserverpb.txnRequestStringer.ty) (m := go!"String")]
-  wp_apply (txnRequestStringer.String.implOk p r t) $$ [$Hpkg $Hp $Hreq] as %s -
+  wp_apply (txnRequestStringer.String.implOk p r t) $$ [$Hpkg $Hp $Hreq $HrC] as %s -
   iapply HΦ'
   itrivial
 

@@ -26,6 +26,8 @@ neutral module path"). Translated by goose project `models` (`etc/goose.py`, lea
 | `gods/`: gods v1.18.1 as a model (a module model: Go module `github.com/emirpasic/gods`, put in place by a `replace`): the packages the kits reach (`utils`, `containers`, `maps`, `trees`, `trees/redblacktree`, `maps/treemap`) | gods' code verbatim but the red-black tree iterator's `Next` and `Prev`, rewritten without `goto` (`MODEL:`, `trees/redblacktree/iterator.go`; goose takes no `goto`, mit-pdos/perennial#691); translated by the dsv-epaxos and dsv-swiftpaxos projects (`module_models`); proved: the treemap specs the kits use (`NewWith`, `Put`, `Get`, `Select`, `Iterator`, `Next`, `Value`: `treemap.hyps_true`, `Dsverify/Proof/github_com/emirpasic/gods/maps/treemap/`; `notes/gods-verified.md`) | that the rewritten `Next`/`Prev` behave as gods' (the same conditions, field reads and writes, in the same order) | `internal/tpdifftest` (`run.sh`: `rbt_test.go`, random red-black trees and iterator walks step by step against gods v1.18.1, and the treemap tests, equal transcripts) |
 | `concurrent-map/`: orcaman/concurrent-map v1.0.0 as a model (module `github.com/orcaman/concurrent-map`) | v1.0.0's code unchanged for what the kits call (`New`, `GetShard`, `Set`, `Upsert`, `Get`, `Has`, `Remove`, `IterCb`; `Count`, `IsEmpty` for the fork's tests); `MarshalJSON` (encoding/json's interface) not modelled (stuck); the rest removed; Goose takes it (tried); no spec yet | every behavior of v1.0.0 through that API is one of the model's (the same code and types), but JSON (`concurrent_map.go`'s doc) | `internal/tpdifftest` (random sequences under several `SHARD_COUNT`s, concurrent runs, formatting, against v1.0.0 and the model; JSON stuck in the model) |
 | `log/slog/`: Go 1.27.3's `log/slog` as a model (a standard-library model: `goroot.py`) | the API the vr kit calls (`New`, `DiscardHandler`, `Logger.{Debug,Info,Warn,Error,Handler}`, `Debug`, `Handler`; `Record`, `Attr` opaque) and `Level` with its methods (Go's code, reached by fmt and the encoders); `New` refuses any handler but `DiscardHandler` (`MODEL:`); Goose takes it (tried, with its bodies); no spec yet | **no effect the program observes**: every behavior of Go's log/slog through that API is one of the model's, no record being ever enabled through it (DiscardHandler; the default handler, level Info, behind `Debug`); not modelled (stuck): a program-supplied Handler (`doc.go`) | `internal/slogdifftest` (`run.sh`: the same tests against Go's log/slog and the model, an overlay: returns and panics, a nil and a zero Logger, `New(nil)`, `Handler()`'s identity, `Level`'s formatting and parsing, no argument method called, nothing written to stdout/stderr) |
+| `unique/`: Go 1.27.3's `unique` as a model (a standard-library model: `goroot.py`), for `net/netip`'s zone handles | the type `Handle` and `Value` are Go's; `Make` is the model's code (`MODEL:`): one mutex-protected `map[any]any` from the value boxed with its type (`box[T]`) to its canonical pointer, for Go's concurrent map of weak pointers per type. Translated with its bodies (project etcd's `std_models`, `Code/unique.toml`); `Make` at `net/netip`'s `addrDetail` proved within `net/netip`'s initializer (`Proof/net/netip/Init.lean`) | that, for a type whose `==` is identity, that holds no pointer the program watches and no `unsafe` string over memory that changes (`addrDetail` is one, and the only one used), every behavior of Go's `unique` the program observes is one of the model's: two handles of a type are equal exactly if the values are (the map compares the type `box[T]` and then the value with `==`; a NaN equals nothing), `Value` returns the value, a value with no hash panics. Not the same: Go drops an entry no handle refers to and clones strings, the model does neither, which a program can see outside those types (`handle.go`'s limits, `notes/axiom-review/unique-model.md`) | `internal/uniquedifftest/run.sh` (in the gates): equality, NaN, zeros, a zero-size type, interface values (`Make[any](1)` beside `Make[int](1)`: a first version that boxed the value alone confused them, found by this test), `Value`, `net.ParseIP` and `netip` zones, signed zeros inside a struct and an array, handles of several types interleaved, two interface types of one printed name, goroutines making the same new values at once, a value with no hash (the panic's text), plain and with `-race`, against Go's package and the model |
+| `net/netip/`: Go 1.27.3's `netip.AddrFromSlice`, for `net.IP.String` (etcd's `netutil.normalizeHost`) | `AddrFromSlice` is Go's code with its conversions `[4]byte(slice)` and `[16]byte(slice)` written as array literals of the elements: Perennial's semantics has no rule for a slice-to-array conversion (`notes/perennial-changes.md`). Everything else of the package is Go's own | that the literal and the conversion agree on a slice of exactly the array's length, the only ones they get (the enclosing `switch len(slice)`) | the package's own tests with the model spliced in (`etc/model-tests.sh netip`; `TestAddrFromSlice`) |
 
 Layout: a model's Go package at the top (`pbcodec/`, `jsoncodec/`, `pbdesc/`, `rpcdesc/`, `jsondesc/`),
 its generator in a directory named for the library (`protobuf/`, `json/`, `net/rpc/`), its differential
@@ -106,6 +108,31 @@ etcd, which translates from a git checkout (`etc/goose.py`'s `jsonmodel_roots`),
 `PbModel*`. The follow-up (one mechanism change, shared with Perennial's `primitive.Mutex`):
 materialize a module-cache package that has a `[model]` outside GOMODCACHE, as `goroot.py farm` does
 for GOROOT's.
+
+## Streaming JSON without a registered codec
+
+`Decoder.Decode` in `encoding/json/` first looks up the registered scanner under
+the registry mutex. If the registry is empty, it can use a generated
+`JSONModelScan` method directly on a pointer to a root type. The scanner
+ignores its receiver. Even a typed nil destination must go through framing
+and reading before Go can report an invalid destination.
+
+**Known gap.** Without a registered scanner, a type that only acquires the
+method by embedding another type is unsupported. The model gets stuck before
+the first read, including on empty input where Go would return `io.EOF`.
+A promoted method can dereference the outer pointer before reaching the
+scanner. The model probes with a typed nil pointer and catches a panic only
+inside this generated scanner call. A panic in the reader or unmarshaler is
+outside that guard. Non-pointer destinations and destinations without the
+generated methods also get stuck on this path.
+
+`internal/jsonstreamtest/run.sh -race` runs `internal/jsonpkgtest/dispatch_decoder_test.go`
+against both Go 1.27.3 and the overlay. Both builds check the same 33 calls
+across 11 streams against Go's transcript, including offsets, buffered data,
+read sizes and errors. Separate tests cover the promoted scanner, reader panics,
+mixed destinations and registry precedence. In the promoted `UnmarshalJSON`
+test, Go panics on a nil embedded pointer only after reading a complete value.
+The model stops before the read because this destination is unsupported.
 
 ## The grpc model (`grpc/`)
 
@@ -452,16 +479,39 @@ reaches one: every translated `PbModelIsInit` (158 of them, 2026-12-04) is the c
 reaches the stuck load (`notes/decisions.md`, "`PbMarshalFailOk`: what is provable"). A translated type with a
 required field needs this initializer modelled first.
 
-**Planned, not started: the text format** (2026-12-11, coordinator-E #92, M1's csStr). protojson and prototext are not
-covered (`protobuf/pbgen_core.py`), so every message `String()` is a trust-boundary axiom: `RangeRequest.String.wp_proof`
-(`Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RangeRequest__String.lean`) and `raftpb.ConfState.String.wp_proof`
-(`Proof/go_etcd_io/raft/v3/raftpb/ConfState__String.lean`), each "some string, reads only". Their retirement plan: pbgen
-generates a text formatter per message (`PbModelText`, under the same build tag), and `impl.MessageStringOf` /
-`prototext.Format` become entry points of this model that call it. Trusted: pbgen's claim to match v1.36.12's text output
-up to `detrand`'s whitespace (evidence: differential tests against the real `Format`, as for the binary coders),
-including `marshalUnknown`'s panics on malformed unknown bytes. Lean: each message's text method over strconv/strings,
-and the unknown-field walker over pbcodec's `ConsumeTag`/`SkipField` and `ufWire`. Estimate 4-6 days
-(`/shared/tmp/zeldovich-proving-3/m1/BOUNDARY-PACKET.md`, "(B) verification attempt").
+**The text format** (`String()`; 2026-12-28). A message's
+`String()` is `prototext.MarshalOptions{Multiline: false}.Format`, by reflection. pbgen's text mode
+(`pbgen.py --pbtext`) writes, into each message type's package, `PbModelText() string` and what it calls
+(`pbtext_gen.go`, build tag `goose || pbmodel`), from the same dump. Trusted: `protobuf/pbgen_text.py` (its doc is the
+claim, by field kind), the encoder `pbtext/` it writes calls to, and `pbdesc`. What to know:
+
+- **Spaces.** protobuf-go writes one or two spaces between fields by `internal/detrand`, a hash of the binary. The model
+  chooses at each place (`pbtext.Choose`, whose Lean model is `internal.gomodel.Choose.impl`; `etc/pbtext-choose-check.py`), so it has the real outputs and mixed ones.
+- **Unknown fields** are written by `Encoder.WriteUnknown`, prototext's `marshalUnknown`, which panics where that does: a
+  malformed tag or value (slice bounds out of range), an end-group tag or a reserved wire type (its own message).
+  Nothing the decoder accepts panics.
+- **Two legacy types.** etcd's `loggablePutRequest` and `loggableValueCompare` (`raft_internal_stringer.go`) are no generated
+  messages: their `String()` is golang/protobuf v1.5.4's `CompactTextString`, another writer (a space after every field,
+  octal escapes). The mode writes `PbModelCompactText()` for them, from the descriptor protobuf-go derives from their tags.
+- **Refused:** what pbgen refuses (maps, floats, groups, extensions, editions), and `google.protobuf.Any`.
+- **Limitation: recursion depth.** Go ends the program ("stack overflow") on a cyclic or very deeply nested message;
+  neither the method nor Goose's semantics has that limit. The decoder refuses nesting beyond 10000, so etcd is unaffected.
+- **One store left out:** `ProtoReflect()` atomically stores the message's `state` (always the type's own `MessageInfo`,
+  read only by protobuf-go). The binary methods leave it out too.
+
+Evidence, always at both spacings and with panics compared: `pbtext`'s own tests (every rune, every unknown field of up
+to 2 bytes), structured unknown fields whose parts may be wrong (`pbtexttest`: field numbers to 2^40, overlong,
+overflowing and truncated varints, lengths past the end, bad group ends, reserved wire types), random schemas (`internal/pbgenrand`), etcd's types with a kept corpus (`pbtexttest/corpus`), and etcd's
+stringers over the methods (`../examples/models/pbetcd/pbmodel_forks.py --text-only`). The model of
+protobuf-go's `prototext` (`protobuf-go/encoding/prototext/model.go`): `Format`, which every generated `String()` reaches through
+`protoimpl.X.MessageStringOf`, calls the method, and is stuck on a type without one or with an option that changes the text;
+the rest of the package is not modelled (`internal/pbmodeltest/text_test.go`: the same tests against protobuf-go).
+
+Proved: `pbtext` (`Net/Proof/models_lab/pbtext/`, its specs only the encoder's ownership, not the text; `WriteUnknown`
+requires well-formed unknown fields, nested at most 10000 deep), `Format`, `MessageStringOf`, and over them
+`raftpb.ConfState.String` and etcdserverpb's `AlarmMember.String` and `RangeRequest.String` (axioms until then). A message
+type's own specs and proofs (of `PbModelText` and `PbModelTextFields`) are generated: `etc/gen-pbtext-proofs.py`, by hand for
+`ConfState` (repeated fields are not generated yet). To come: golang/protobuf's `CompactTextString`, and `txnRequestStringer`'s axiom.
 
 ## The other kinds of trusted model
 

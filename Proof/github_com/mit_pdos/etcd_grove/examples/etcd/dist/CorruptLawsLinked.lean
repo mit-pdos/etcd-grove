@@ -34,7 +34,8 @@ variable [_root_.Perennial.google_golang_org.grpc.codes.Code.TypeAssumptions]
 /-- **The corruption checks' laws hold** (`corruptChecks.law`). -/
 theorem corruptChecks_law_holds : corruptChecks.law (GF := GF) (hG := hG) :=
   ⟨adapterHash_law_holds, adapterPeer_law_holds, adapterRead_law_holds, corruptionChecker.wp_InitialCheck,
-    mvcc.api.mvccApi_persistent_law_holds, mvcc.api.mvccApi_mvccState_reachable_law_holds⟩
+    mvcc.api.mvccApi_persistent_law_holds, mvcc.api.mvccApi_mvccState_reachable_law_holds,
+    mvcc.api.mvccApi_mvccReaders_split_law_holds⟩
 
 /-- **The #99 premises hold** (`corruptLinks.law`): THE LANDING GATE's discharge. -/
 theorem corruptLinks_law_holds : corruptLinks.law (GF := GF) (hG := hG) :=

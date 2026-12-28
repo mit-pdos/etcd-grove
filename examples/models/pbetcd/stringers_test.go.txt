@@ -1,0 +1,79 @@
+//go:build pbmodel && pbtextchoose
+
+package etcdserverpb
+
+import (
+	"fmt"
+	"math/rand"
+	"testing"
+
+	"models.lab/pbtexttest"
+)
+
+// The stringers whose bodies are etcd's (raft_internal_stringer.go) over the text methods, as the
+// translation is to see them, against the same over the real String()s and CompactTextString:
+// pbmodel_forks.py copies this file into its scratch copy of etcdserverpb, where it made every
+// String() of a message dispatch on pbtextUseModel.
+
+func withModel(f func() string) func() string {
+	return func() string {
+		pbtextUseModel = true
+		defer func() { pbtextUseModel = false }()
+		return f()
+	}
+}
+
+func compareStringer(t *testing.T, s fmt.Stringer, what any) [2]pbtexttest.Outcome {
+	t.Helper()
+	o, err := pbtexttest.Compare(s.String, withModel(s.String))
+	if err != nil {
+		t.Fatalf("%T: %v\nof %#v", s, err, what)
+	}
+	return o
+}
+
+func TestStringers(t *testing.T) {
+	r := rand.New(rand.NewSource(1))
+	texts, panics := 0, map[string]int{}
+	count := func(o [2]pbtexttest.Outcome) {
+		if o[0].Panic != "" {
+			panics[o[0].Panic]++
+		} else {
+			texts++
+		}
+	}
+	for i := 0; i < 60000; i++ {
+		txn := &TxnRequest{}
+		pbtexttest.Fill(r, txn, 1+r.Intn(5), i%8 == 0)
+		count(compareStringer(t, NewLoggableTxnRequest(txn), txn))
+		rq := &InternalRaftRequest{}
+		pbtexttest.Fill(r, rq, 1+r.Intn(5), i%8 == 0)
+		count(compareStringer(t, &InternalRaftStringer{Request: rq}, rq))
+	}
+	t.Logf("pbtexttest: stringers: %d texts, panics %v", texts, panics)
+}
+
+// TestStringerPanics: the two panics the axioms' premises exclude, and where they come from.
+func TestStringerPanics(t *testing.T) {
+	const bounds = "runtime error: runtime error: slice bounds out of range"
+	const null = "runtime error: runtime error: invalid memory address or nil pointer dereference"
+	check := func(what string, s fmt.Stringer, want string) {
+		t.Helper()
+		if o := compareStringer(t, s, what); o[0].Panic != want {
+			t.Errorf("%s: %+v, want panic %q", what, o[0], want)
+		}
+	}
+	bad := &RangeRequest{Key: []byte("a")}
+	bad.ProtoReflect().SetUnknown([]byte{0x80})
+	check("malformed unknown fields", bad, bounds)
+	check("the same in a transaction", NewLoggableTxnRequest(&TxnRequest{Success: []*RequestOp{
+		{Request: &RequestOp_RequestRange{RequestRange: bad}}}}), bounds)
+	nilOp := &TxnRequest{Success: []*RequestOp{nil}}
+	check("a nil operation, etcd's stringer (as.Op.Request)", NewLoggableTxnRequest(nilOp), null)
+	check("a nil operation, in a raft request", &InternalRaftStringer{Request: &InternalRaftRequest{Txn: nilOp}}, null)
+	check("a nil operation, prototext", nilOp, "")
+	if o := compareStringer(t, nilOp, nilOp); o[0].Text != "success:{}" {
+		t.Errorf("prototext of a nil operation: %+v", o[0])
+	}
+	check("a nil request", &InternalRaftStringer{}, null)
+}

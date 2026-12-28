@@ -1,0 +1,40 @@
+"""List the changed Spec and Proof modules and all their importers, on each side."""
+from collections import defaultdict
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, "etc")
+import proof_roots as pr
+
+old, new = "5cbbd7aa437", "cd5a4470d73"
+out = Path(__file__).resolve().parent
+
+def git(*args):
+    return subprocess.check_output(["git", *args], text=True).splitlines()
+
+def module(path):
+    return path.removesuffix(".lean").replace("/", ".")
+
+changed = {module(p) for p in git("diff", "--no-renames", "--name-only", old, new, "--", "*.lean")}
+for side, rev in (("old", old), ("new", new)):
+    tree = git("ls-tree", "-r", rev, "--", *pr.PROJECT_DIRS)
+    files = {module(path): attr.split()[-1] for row in tree for attr, path in [row.split("\t")]
+             if path.endswith(".lean")}
+    users = defaultdict(set)
+    for line in git("grep", "-a", "-E", r"^[[:space:]]*((public|meta)[[:space:]]+)*import[[:space:]]", rev, "--", *pr.PROJECT_DIRS):
+        _, path, text = line.split(":", 2)
+        if path.endswith(".lean"):
+            for name in re.split(r"\bimport\s+", text, maxsplit=1)[1].split():
+                users[name].add(module(path))
+    seen = changed & files.keys()
+    todo = list(seen)
+    while todo:
+        for name in users[todo.pop()] - seen:
+            seen.add(name)
+            todo.append(name)
+    print(side, len(seen), "source modules")
+    (out / (side + ".txt")).write_text("".join(m + "\n" for m in sorted(seen)))
+    (out / (side + ".blobs")).write_text("".join(files[m] + " " + m + "\n" for m in sorted(seen)))

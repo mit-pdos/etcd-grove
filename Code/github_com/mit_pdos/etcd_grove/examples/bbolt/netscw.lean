@@ -569,6 +569,7 @@ noncomputable def history.now.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType history.ty)))) (Var "h"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef history.ty go!"clock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType history.ty)))) (Var "h")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef history.ty go!"clock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType history.ty)))) (Var "h"))))
   (Let "t" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
@@ -585,7 +586,7 @@ noncomputable def history.now.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "t") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef history.ty go!"clock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType history.ty)))) (Var "h"))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef history.ty go!"clock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType history.ty)))) (Var "h")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef history.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType history.ty)))) (Var "h")))) (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0"))))))
@@ -5255,7 +5256,7 @@ attribute [instance] Pair.TypeAssumptions.type_repr
 structure Entry [GooseExts] where
   mk ::
   Path' : GoSlice
-  Item' : Pair'
+  Item' : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Pair'
 
 noncomputable instance Entry.zero_val [GooseExts] : ZeroVal Entry :=
   ⟨Entry.mk zeroValDef zeroValDef⟩
@@ -5280,7 +5281,7 @@ class Entry.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   get_Path : ∀ (x : Entry), go.IsGoStepPureDetTagged under (StructFieldGet Entry.underlying go!"Path") #x (Val #(x.Path'))
   set_Path : ∀ (x : Entry) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Entry.underlying go!"Path") (PairV #x #y) (Val #(({ x with Path' := y } : Entry)))
   get_Item : ∀ (x : Entry), go.IsGoStepPureDetTagged under (StructFieldGet Entry.underlying go!"Item") #x (Val #(x.Item'))
-  set_Item : ∀ (x : Entry) (y : Pair'), go.IsGoStepPureDetTagged under (StructFieldSet Entry.underlying go!"Item") (PairV #x #y) (Val #(({ x with Item' := y } : Entry)))
+  set_Item : ∀ (x : Entry) (y : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.Pair'), go.IsGoStepPureDetTagged under (StructFieldSet Entry.underlying go!"Item") (PairV #x #y) (Val #(({ x with Item' := y } : Entry)))
   method_set : go.MethodSetIs Entry.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Entry.ty) []
 

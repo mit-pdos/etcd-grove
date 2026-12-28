@@ -5,7 +5,7 @@ proofs `Conf`, `ModelProof`, `CodecProof`, `KitProof`, `MkClientProof`, `OpProof
 `Results.lean`, remote's `Link.lean`, `Net/`'s net proofs). The `encoding/json` `Decoder` specs the
 machines' proofs take (`JsonHyps`, `JsonHyps.lean`) hold at the model's decoder (`decRepModel`):
 `jsonHypsModel`, from `Proof/events/DecodeFrame.lean` over the main tree's `NewDecoder`,
-`getCodec`, `skipSpace`, `endsInNumber` and `Decoder.fetch` on a connection; the model's `Encoder` is
+`decoderCodec`, `skipSpace`, `endsInNumber` and `Decoder.fetch` on a connection; the model's `Encoder` is
 `encRepModel`, its `NewEncoder` and `Encode` proved (`Proof/encoding/json/Codec/`); a connection's `io.Reader` is Net's
 `net.conn_readerOk` over `net.Conn.Read`'s proof, finding 5); remote's `Check` and `ServeClient` are remote's proofs,
 the main tree's `Unmarshal` and `SetCodec` its proofs (`Proof/encoding/json/Results.lean`).
@@ -219,7 +219,7 @@ attribute [local instance] encoding.json.decRepModel in
 theorem jsonHypsModel :
     letI := encoding.json.decRepModel (hG := hG); JsonHyps (GF := GF) (hG := hG) :=
   ⟨pkg.events.newDecoder.wp_proof encoding.json.NewDecoder.wp_proof,
-    pkg.events.Decoder.Decode_frame.wp_proof encoding.json.getCodec.wp encoding.json.skipSpace.wp
+    pkg.events.Decoder.Decode_frame.wp_proof encoding.json.decoderCodec.wp encoding.json.skipSpace.wp
       encoding.json.endsInNumber.wp
       (encoding.json.Decoder.fetch_conn.wp_proof net.Conn.Read.wp_proofLc)⟩
 

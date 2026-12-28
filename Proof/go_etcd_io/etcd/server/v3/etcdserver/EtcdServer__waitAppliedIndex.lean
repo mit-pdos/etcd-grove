@@ -12,6 +12,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitAppliedI
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getCommittedIndex
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Inv
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseNotFoundErr
 
 @[expose] public section
 
@@ -59,6 +60,12 @@ theorem EtcdServer.waitAppliedIndex.wp_proof [ExtSemantics clockExt] [ClockSemOk
     (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) $$ Hev
   ihave #LTW := EtcdGrove.errVarLeaf_of_newVar _ _ $$ NTW
   ihave ⟨%eTW, #HeTW, #HaTW⟩ := errVarLeaf_get _ $$ LTW
+  ihave #Hlnp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
+  · iPkgInit
+  ihave #HnneStop := errorsVar_notLeaseNotFound go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped go!"etcdserver: server stopped" eStop
+    (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) (by decide) $$ Herr Hlnp HeStop
+  ihave #HnneTW := errorsVar_notLeaseNotFound go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeoutWaitAppliedIndex go!"etcdserver: request timed out, waiting for the applied index took too long" eTW
+    (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) (by decide) $$ Herr Hlnp HeTW
   iunfold stopChan at Hstc
   icases Hstc with ⟨%γst, #Hstc⟩
   wp_auto_lc 2
@@ -115,7 +122,7 @@ theorem EtcdServer.waitAppliedIndex.wp_proof [ExtSemantics clockExt] [ClockSemOk
     iright
     isplitr
     · ipureintro; intro h; cases h
-    iexact HaStop
+    iframe HaStop HnneStop
   iapply BigAndL.bigAndL_cons.2
   isplit
   · -- the timeout: `ErrTimeoutWaitAppliedIndex`
@@ -133,7 +140,7 @@ theorem EtcdServer.waitAppliedIndex.wp_proof [ExtSemantics clockExt] [ClockSemOk
     iright
     isplitr
     · ipureintro; intro h; cases h
-    iexact HaTW
+    iframe HaTW HnneTW
   iapply BigAndL.bigAndL_nil.2
   itrivial
 

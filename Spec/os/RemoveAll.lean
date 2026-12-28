@@ -39,6 +39,7 @@ Proved in `Proof/os/RemoveAll.lean` (`specSubS`: `Proof/os/RemoveAllSub.lean`). 
 -/
 module
 
+public import Spec.errors.ErrPred
 public import Proof.os.PkgInit
 public import Proof.os.SharedAu
 public import Spec.fmt.ErrorOk
@@ -147,6 +148,19 @@ abbrev os.RemoveAll.specSubS : Prop :=
         ⌜EntsSub h'.cur h.cur ∧ ClsSub cl' cl ∧
           (err = interface.nil → FsNoErrAt (child d b) → FsNoErrAt d → h'.cur !! b = none)⌝) ∗
       fmtErrorOkOrNil err }}
+
+/-- `specSubS` with `errOrNil E` of the error (p2-su-err): at `fmtErrorOk` it is `specSubS`. -/
+abbrev os.RemoveAll.specSubSErr (E : GoInterface → IProp GF) : Prop :=
+  ∀ (d b : GoString) (j : Ino) (R : Roots) (qd : Qp) (h : NamesH) (cl : List Claim),
+  NameOk b → SubCover cl (h.cur !! b) → ClRanked cl →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d (DFrac.own qd) j ∗
+      osNames j (.only [b]) (DFrac.own 1) h ∗ osClaimsW cl ∗ osCallPerm (callKey R d) 1 }}
+    (App (Val (@! os.RemoveAll)) (Val #(child d b)))
+  {{ (err : GoInterface), RET #err; osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) 1 ∗
+      (∃ (h' : NamesH) (cl' : List Claim), osNames j (.only [b]) (DFrac.own 1) h' ∗ osClaimsW cl' ∗
+        ⌜EntsSub h'.cur h.cur ∧ ClsSub cl' cl ∧
+          (err = interface.nil → FsNoErrAt (child d b) → FsNoErrAt d → h'.cur !! b = none)⌝) ∗
+      errOrNil E err }}
 
 end spec
 

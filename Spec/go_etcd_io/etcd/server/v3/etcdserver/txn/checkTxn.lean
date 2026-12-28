@@ -29,7 +29,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 local notation "pkgInit" => isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn
 
 /-- `checkTxn(trace, rv, rt, lessor, txnPath)` on a read transaction at `σ`: the checks of the
-path's ranges and puts (`checkRange`, `checkPut`), the number of nested transactions, or the first
+path's ranges and puts (`checkRange`: a success says the path's gets read revisions the store has, `getsRevIn`,
+2026-12-24; `checkPut`), the number of nested transactions, or the first
 error (of a read-only transaction, a range's: `checkRoErrIs`; kvscw, #84, 2026-12-06).
 
 (Strict M1, 2026-11-05: over mvcc's API as `notes/mvcc-api-clients/TxnSpecs.lean` drafts it.)
@@ -52,7 +53,8 @@ abbrev txn.checkTxn.spec : Prop :=
       traceutil.ownTrace trace te ∗ (⌜lu = false⌝ ∨ lease.lessorUserW γl L I w) ∗
       ((⌜err = GoInterface.nil ∧ n = W64 (txn.nestedCount (mvcc.stateAfter σ.log) t : Int) ∧
           txn.PathsIgnOk (mvcc.stateAfter σ.log)
-            (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t))⌝ ∗
+            (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t)) ∧
+          txn.getsRevIn σ.crev (σ.rev : Int) (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t))⌝ ∗
         txn.leasesOk L (txn.opsLeases (mvcc.stateAfter σ.log)
           (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t)))) ∨
        (⌜err ≠ GoInterface.nil ∧ n = W64 0 ∧

@@ -220,8 +220,9 @@ theorem etcd_authenticateHandlerOkMdP [HasExt reflectExt] [ExtSemantics clockExt
     · iapply handlerErrOut_nil
     ihave #HSe : go_etcd_io.etcd.cache.v3.srvErrOk GoInterface.nil $$ []
     · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+    ihave #HSo := srvOutOk_other (pbAuthenticateResponse (GF := GF)).ty (by not_logged etcdserverpb.AuthenticateResponse.ty) resp _ $$ HSe
     iapply HΨ
-    iframe Hed HSe
+    iframe Hed HSo
     iunfold authnAns at Ha
     icases Ha with ⟨Hs, -, Hok, #HlF, -⟩
     iframe Hs
@@ -266,8 +267,9 @@ theorem etcd_authenticateHandlerOkMdP [HasExt reflectExt] [ExtSemantics clockExt
       iapply HΨe $$ %md %hnv
       iintro %hd
       iapply Hw $$ %hd
+    ihave #HSo := srvOutOk_other (pbAuthenticateResponse (GF := GF)).ty (by not_logged etcdserverpb.AuthenticateResponse.ty) resp _ $$ HSe
     iapply HΨ
-    iframe Hed HSe Hs
+    iframe Hed HSo Hs
     iintro %He
     exact absurd He Hre.2
 
@@ -310,7 +312,8 @@ theorem etcd_authenticateMethodOk (p : Loc)
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthenticateRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthenticateRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthenticateRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthenticateRequest.ty, EtcdPb.loggedReq, etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty, etcdserverpb.DeleteRangeRequest.ty,
+      etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_Authenticate_Handler pbAuthenticateRequest pbAuthenticateResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.authServer_isAuthServer)
@@ -327,7 +330,7 @@ the interceptors'). -/
 theorem etcdGrpcSlot_auth (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     etcdGrpcSlot (GF := GF) s E γr ⊣⊢
       iprop((v3rpc.authSlot s E ∗ [∗list] R ∈ etcdIcRs s, R) ∗
-        (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s)) := by
+        (srvReqReader s E ∗ srvReadReader s γr ∗ srvBemuReader s)) := by
   unfold etcdGrpcSlot etcdKVSlot v3rpc.authSlot
   constructor
   · iintro ⟨⟨⟨Hlt, Hsr, Hrd, Hard⟩, Hb⟩, Hics⟩
@@ -341,7 +344,7 @@ quota check's `bemu` reader. -/
 theorem etcdGrpcSlot_authn (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     etcdGrpcSlot (GF := GF) s E γr ⊣⊢
       iprop((iprop(srvLeadTimeReader s ∗ srvReadReader s γr ∗ E.RD) ∗ [∗list] R ∈ etcdIcRs s, R) ∗
-        (mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReader s)) := by
+        (srvReqReader s E ∗ srvBemuReader s)) := by
   unfold etcdGrpcSlot etcdKVSlot
   constructor
   · iintro ⟨⟨⟨Hlt, Hsr, Hrd, Hard⟩, Hb⟩, Hics⟩
@@ -648,10 +651,13 @@ theorem etcd_leaseRunOks_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSe
   ihave #Hg' := v3rpc.grpcHandlerOwnOkMd_frame _ _ (srvLgReader s)
     (etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) $$ Hg
   ihave #Hqg := v3rpc.quotaLease_grantHandlerOkMd_of v3rpc.quotaLeaseServer.wp_LeaseGrant
-    (etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) ql s
+    (etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ))
+    (etcdLeaseGrantSpecOn_noSpace _ _ _ _) ql s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #pl⟩
     (etcdKVSlot s E γr) $$ [Hg']
   · iframe #
+    iapply quotaRaiseOk_kvSlot s E ρ γr
+    iframe #
   ihave #Hr' := grpcHandlerOkMd_frame _ _ (v3rpc.quotaRd s) (etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) $$ Hr
   ihave #Hqr := v3rpc.quotaLease_revokeHandlerOkMd (etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) ql s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #pl⟩

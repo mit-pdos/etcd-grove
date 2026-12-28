@@ -29,8 +29,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **`newLogUnaryInterceptor(s)`** returns a transparent interceptor (`srvInterceptorOk`, for any
-requests), whose run holds a reader slot of `s.lgMu` (`s.Logger()`, after the handler): it calls
+/-- **`newLogUnaryInterceptor(s)`** returns a transparent interceptor (`srvInterceptorOk`, for the
+requests `v3rpc.learnerReqOk`: it formats them), whose run holds a reader slot of `s.lgMu` (`s.Logger()`, after the handler): it calls
 the handler and, the logger a zap logger (premise fixes 6), logs the call in a deferred `logUnaryRequestStats`
 with `s.Cfg.WarningUnaryRequestDuration`. (kvnr G1c, 2026-12-10) It refuses nothing
 (`srvInterceptorNR`): it has no error of its own (`interceptor.go:79-89`, `resp, err := handler(ctx,
@@ -44,9 +44,8 @@ abbrev v3rpc.newLogUnaryInterceptor.spec : Prop :=
       srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗
       srvCfgFieldAddr s go!"WarningUnaryRequestDuration" ↦□ wd }}
     (App (Val (@! v3rpc.newLogUnaryInterceptor)) (Val #s))
-  {{ (ic : GoFunc), RET #ic; (□ ∀ Q : GoInterface → IProp GF,
-      srvInterceptorOk ic (srvLgReader s) Q) ∗
-      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR ic (srvLgReader s) Q) ∗
+  {{ (ic : GoFunc), RET #ic; srvInterceptorOk ic (srvLgReader s) v3rpc.learnerReqOk ∗
+      srvInterceptorNR ic (srvLgReader s) v3rpc.learnerReqOk ∗
       v3rpc.isLogUnaryIc ic s }}
 
 end spec

@@ -26,6 +26,7 @@ an early EOF with a partial ReadFull does not by itself justify exit. -/
 structure Sent [GooseExts] (D : Data) (T size : Nat) (ver : List w8)
     (total sent : w64) (xs : List SnapshotRespC) : Prop where
   measured : sint.Z total = size
+  positive : 0 < size
   align : size % 4096 = 0
   count : sint.Z sent = (payload xs).length
   bound : (payload xs).length ≤ size
@@ -39,7 +40,7 @@ variable [GooseExts]
 theorem Sent.start (D : Data) (T size : Nat) (ver : List w8) (total : w64)
     (ht : sint.Z total = size) (ha : size % 4096 = 0) (hs : 0 < size) :
     Sent D T size ver total (W64 0) [] := by
-  refine ⟨ht, ha, by decide, Nat.zero_le _, by simp, ?_, rfl, ?_⟩
+  refine ⟨ht, hs, ha, by decide, Nat.zero_le _, by simp, ?_, rfl, ?_⟩
   · intro h; change size ≤ 0 at h; omega
   · simp
 
@@ -59,7 +60,7 @@ theorem Sent.push {D : Data} {T size : Nat} {ver : List w8} {total sent : w64}
   intro left y
   obtain ⟨hc, hl, -⟩ := sent_step D T size (payload xs) ys total sent n s.measured s.count hn hle hi
   have he : payload (xs ++ [y]) = payload xs ++ ys := by simp [payload, y, frame]
-  refine ⟨⟨s.measured, s.align, he.symm ▸ hc, ?_, ?_, ?_, ?_, ?_⟩, by rw [he]; exact hl⟩
+  refine ⟨⟨s.measured, s.positive, s.align, he.symm ▸ hc, ?_, ?_, ?_, ?_, ?_⟩, by rw [he]; exact hl⟩
   · rw [he, List.length_append]; exact hle
   · intro z zs hz
     cases xs with
@@ -92,6 +93,7 @@ The digest is an arbitrary function with 32-byte output. -/
 structure RestoreInput (D : Data) (T : Nat) (digest : List w8 → List w8) (file : List w8) : Prop where
   fits : file.length < 2 ^ 63
   hasChecksum : file.length % 512 = 32
+  hasImage : 32 < file.length
   imageAfterTruncate : image D T (file.take (file.length - 32))
   digestMatches : file.drop (file.length - 32) = digest (file.take (file.length - 32))
 
@@ -136,6 +138,7 @@ theorem Sent.finish {D : Data} {T size : Nat} {ver : List w8} {total sent : w64}
     constructor
     · rw [List.length_append, hlen]; word
     · rw [List.length_append, hlen]; omega
+    · rw [List.length_append, hlen]; have := s.positive; omega
     · rw [hm, List.take_left]
       exact s.exactAtEnd (by omega)
     · rw [hm, List.take_left, List.drop_left]

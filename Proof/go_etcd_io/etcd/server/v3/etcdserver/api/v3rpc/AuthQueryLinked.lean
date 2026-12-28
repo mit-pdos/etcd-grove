@@ -64,7 +64,7 @@ theorem etcd_userGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       grpcHandlerOwnOkMd (Req := pbAuthUserGetRequest) (Rep := pbAuthUserGetResponse)
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserGet")
         (authSlot s E) (etcdAuthQuerySpecW authQUserGet (srvTLSId s) E ρ) := by
-  refine authQueryHandlerOk (Req := pbAuthUserGetRequest) (Rep := pbAuthUserGetResponse) go!"UserGet" authQUserGet (fun x => irrUserGet x.name)
+  refine authQueryHandlerOk (Req := pbAuthUserGetRequest) (Rep := pbAuthUserGetResponse) (by not_logged etcdserverpb.AuthUserGetResponse.ty) go!"UserGet" authQUserGet (fun x => irrUserGet x.name)
     (fun r x => iprop(∃ c, EtcdPb.authUserGetReqRoC r c ∗ ⌜c.name = x.name ∧ EtcdPb.authUserGetReqSize c < EtcdPb.reqSizeMax⌝))
     AuthServer.wp_UserGet ?_ server_raft_request ?_ (fun _ => rfl) ?_ (fun _ => rfl) ?_ p s E ρ
   · intro s ctx r x P Q
@@ -103,7 +103,8 @@ theorem etcd_userGetMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthUserG
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthUserGetRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserGetRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthUserGetRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthUserGetRequest.ty, EtcdPb.loggedReq, etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty, etcdserverpb.DeleteRangeRequest.ty,
+      etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_UserGet_Handler pbAuthUserGetRequest pbAuthUserGetResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
@@ -122,7 +123,7 @@ theorem etcd_userListHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
       grpcHandlerOwnOkMd (Req := pbAuthUserListRequest) (Rep := pbAuthUserListResponse)
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserList")
         (authSlot s E) (etcdAuthQuerySpecW authQUserList (srvTLSId s) E ρ) := by
-  refine authQueryHandlerOk (Req := pbAuthUserListRequest) (Rep := pbAuthUserListResponse) go!"UserList" authQUserList (fun _ => irrUserList)
+  refine authQueryHandlerOk (Req := pbAuthUserListRequest) (Rep := pbAuthUserListResponse) (by not_logged etcdserverpb.AuthUserListResponse.ty) go!"UserList" authQUserList (fun _ => irrUserList)
     (fun r x => iprop(∃ c, EtcdPb.authUserListReqRoC r c ∗ ⌜EtcdPb.authUserListReqSize c < EtcdPb.reqSizeMax⌝))
     AuthServer.wp_UserList ?_ server_raft_request ?_ (fun _ => rfl) ?_ (fun _ => rfl) ?_ p s E ρ
   · intro s ctx r x P Q
@@ -161,7 +162,8 @@ theorem etcd_userListMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthUser
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthUserListRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserListRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthUserListRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthUserListRequest.ty, EtcdPb.loggedReq, etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty, etcdserverpb.DeleteRangeRequest.ty,
+      etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_UserList_Handler pbAuthUserListRequest pbAuthUserListResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
@@ -180,7 +182,7 @@ theorem etcd_roleGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       grpcHandlerOwnOkMd (Req := pbAuthRoleGetRequest) (Rep := pbAuthRoleGetResponse)
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleGet")
         (authSlot s E) (etcdAuthQuerySpecW authQRoleGet (srvTLSId s) E ρ) := by
-  refine authQueryHandlerOk (Req := pbAuthRoleGetRequest) (Rep := pbAuthRoleGetResponse) go!"RoleGet" authQRoleGet (fun x => irrRoleGet x.role)
+  refine authQueryHandlerOk (Req := pbAuthRoleGetRequest) (Rep := pbAuthRoleGetResponse) (by not_logged etcdserverpb.AuthRoleGetResponse.ty) go!"RoleGet" authQRoleGet (fun x => irrRoleGet x.role)
     (fun r x => iprop(∃ c, EtcdPb.authRoleGetReqRoC r c ∗ ⌜c.role = x.role ∧ EtcdPb.authRoleGetReqSize c < EtcdPb.reqSizeMax⌝))
     AuthServer.wp_RoleGet ?_ server_raft_request ?_ (fun _ => rfl) ?_ (fun _ => rfl) ?_ p s E ρ
   · intro s ctx r x P Q
@@ -219,7 +221,8 @@ theorem etcd_roleGetMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthRoleG
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthRoleGetRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleGetRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthRoleGetRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthRoleGetRequest.ty, EtcdPb.loggedReq, etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty, etcdserverpb.DeleteRangeRequest.ty,
+      etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_RoleGet_Handler pbAuthRoleGetRequest pbAuthRoleGetResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
@@ -238,7 +241,7 @@ theorem etcd_roleListHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
       grpcHandlerOwnOkMd (Req := pbAuthRoleListRequest) (Rep := pbAuthRoleListResponse)
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleList")
         (authSlot s E) (etcdAuthQuerySpecW authQRoleList (srvTLSId s) E ρ) := by
-  refine authQueryHandlerOk (Req := pbAuthRoleListRequest) (Rep := pbAuthRoleListResponse) go!"RoleList" authQRoleList (fun _ => irrRoleList)
+  refine authQueryHandlerOk (Req := pbAuthRoleListRequest) (Rep := pbAuthRoleListResponse) (by not_logged etcdserverpb.AuthRoleListResponse.ty) go!"RoleList" authQRoleList (fun _ => irrRoleList)
     (fun r x => iprop(∃ c, EtcdPb.authRoleListReqRoC r c ∗ ⌜EtcdPb.authRoleListReqSize c < EtcdPb.reqSizeMax⌝))
     AuthServer.wp_RoleList ?_ server_raft_request ?_ (fun _ => rfl) ?_ (fun _ => rfl) ?_ p s E ρ
   · intro s ctx r x P Q
@@ -277,7 +280,8 @@ theorem etcd_roleListMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthRole
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthRoleListRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleListRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthRoleListRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthRoleListRequest.ty, EtcdPb.loggedReq, etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty, etcdserverpb.DeleteRangeRequest.ty,
+      etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_RoleList_Handler pbAuthRoleListRequest pbAuthRoleListResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
@@ -296,7 +300,7 @@ theorem etcd_authStatusHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
       grpcHandlerOwnOkMd (Req := pbAuthStatusRequest) (Rep := pbAuthStatusResponse)
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"AuthStatus")
         (authSlot s E) (etcdAuthQuerySpecW authQAuthStatus (srvTLSId s) E ρ) := by
-  refine authQueryHandlerOk (Req := pbAuthStatusRequest) (Rep := pbAuthStatusResponse) go!"AuthStatus" authQAuthStatus (fun _ => irrAuthStatus)
+  refine authQueryHandlerOk (Req := pbAuthStatusRequest) (Rep := pbAuthStatusResponse) (by not_logged etcdserverpb.AuthStatusResponse.ty) go!"AuthStatus" authQAuthStatus (fun _ => irrAuthStatus)
     (fun r x => iprop(∃ c, EtcdPb.authStatusReqRoC r c ∗ ⌜EtcdPb.authStatusReqSize c < EtcdPb.reqSizeMax⌝))
     AuthServer.wp_AuthStatus ?_ server_raft_request ?_ (fun _ => rfl) ?_ (fun _ => rfl) ?_ p s E ρ
   · intro s ctx r x P Q
@@ -335,7 +339,8 @@ theorem etcd_authStatusMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthSt
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthStatusRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthStatusRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthStatusRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthStatusRequest.ty, EtcdPb.loggedReq, etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty, etcdserverpb.DeleteRangeRequest.ty,
+      etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_AuthStatus_Handler pbAuthStatusRequest pbAuthStatusResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)

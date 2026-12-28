@@ -2082,6 +2082,9 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof [ExtSemantics clockExt] [Clock
   iunfold v3rpc.wsInv at Hinv
   ihave %Hsh := hShapes.2.2.2 r.ws r.W.γm r.ι $$ Hwstream
   obtain ⟨wsty, wsv, hws, -, hCh, hRP, -, -, -, -⟩ := Hsh
+  -- `RequestProgress` at a reader token of the store (`revRd_false`)
+  replace hRP := fun γ' ι' => hRP γ' ι' false
+  simp only [mvcc.api.revRd_false] at hRP
   rw [hws]
   -- the stream's channel: its blocking receive and the drain's poll (`wsChan_recv.law`)
   icases hR (interface.mkOk wsty wsv) r.W.γm r.ι $$ Hwstream with ⟨#Hch, #Hrecvb, -⟩

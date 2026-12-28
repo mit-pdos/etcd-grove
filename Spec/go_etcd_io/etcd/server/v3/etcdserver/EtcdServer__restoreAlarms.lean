@@ -26,7 +26,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- `s.restoreAlarms()` over the real backend `d` (`s.be`), its alarm bucket in the table
-(`d.P.has`) and empty in a part of any bucket set `S` containing it, with a pooled reader's resource
+(`d.P.has`) and holding the image of a set `Sb` of `NOSPACE` alarms (absent counts as empty) in a part of any bucket
+set `S` containing it (#89 piece E, 2026-12-24: until then empty; a restart's image has the alarms its log raised,
+`restoreAlarms` over a database, `server.go:403-407`), with a pooled reader's resource
 and the caller's thread token: the alarm store `NewAlarmStore` made (its lock, `isAlarmStore`, and
 the apply contract at the backend's batch lock `Pk` and any frozen hook, as
 `v3alarm.NewAlarmStore.spec` gives; unit N4, 2026-10-17: at any batch-lock invariant and hook until
@@ -35,11 +37,12 @@ names) in `s.alarmStore`, no error, the part **idle**. (2026-11-02, the backend-
 until then also an error arm, the field unchanged, which `NewAlarmStore` never takes, and the
 writer's half `rbOwn`.) (alarm-noax, 2026-12-05, coordinator-E's OK on #50) Two write-back tokens
 and the alarm bucket's claim tokens (`rbClaimToks d.γB d.P (· = "alarm")`, given back), as
-`NewAlarmStore.spec` takes them: until then one token and no claim tokens. -/
+`NewAlarmStore.spec` takes them: until then one token and no claim tokens. The store holds `Sb` (`alarmSt`) and keeps
+`NOSPACE` alarms only from then on. -/
 abbrev EtcdServer.restoreAlarms.spec : Prop :=
   ∀ (s lg : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp) (a0 : Loc) (dq : DFrac)
-    (S : GoString → Prop) (r : GMap GoString backend.BktData),
-  S go!"alarm" → d.P.has mvcc.alarmBI →
+    (S : GoString → Prop) (r : GMap GoString backend.BktData) (Sb : AlarmSet),
+  S go!"alarm" → d.P.has mvcc.alarmBI → CorruptionCheck.noSpaceOnly Sb →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗
       srvBeAddr s ↦{dq} (interface.mkOk
@@ -48,16 +51,16 @@ abbrev EtcdServer.restoreAlarms.spec : Prop :=
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ backend.wbTok d.γB ∗
       backend.wbTok d.γB ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
       backend.rbPart d.γB S r ∗ backend.rbClaimToks d.γB d.P (· = go!"alarm") ∗
-      srvAlarmStoreAddr s ↦ a0 ∗ ⌜(r.lookup go!"alarm").getD ∅ = ∅⌝ }}
+      srvAlarmStoreAddr s ↦ a0 ∗ ⌜(r.lookup go!"alarm").getD ∅ = alarmBk Sb ∧ Sb.Nodup⌝ }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"restoreAlarms")) (Val #()))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ backend.bOpen d.γB qo ∗
       backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
-      backend.rbOwnIn d.γB S (r.insert go!"alarm" ∅) ∗ backend.rbClaimToks d.γB d.P (· = go!"alarm") ∗
+      backend.rbOwnIn d.γB S (r.insert go!"alarm" (alarmBk Sb)) ∗ backend.rbClaimToks d.γB d.P (· = go!"alarm") ∗
       srvBeAddr s ↦{dq} (interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be :
           GoInterface) ∗
       ∃ a : Loc, ⌜a ≠ null⌝ ∗ srvAlarmStoreAddr s ↦ a ∗
-        isAlarmStore a (· = []) ∗ alarmEmpty a d.be ∗ alarmApplyOk a (· = []) }}
+        isAlarmStore a CorruptionCheck.noSpaceOnly ∗ alarmSt a d.be Sb ∗ alarmApplyOk a CorruptionCheck.noSpaceOnly }}
 
 end spec
 

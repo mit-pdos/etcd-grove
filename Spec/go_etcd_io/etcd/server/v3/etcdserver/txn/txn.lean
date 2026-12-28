@@ -33,7 +33,8 @@ local notation "pkgInit" => isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.
 
 set_option linter.iris.dupNamespace false in
 /-- `txn(ctx, lg, txnWrite, rt, isWrite, txnPath, skip)` on a fresh write transaction begun at `σ`
-(`isWrite`), or the read-only wrapper of a read transaction at `σ`.
+(`isWrite`), or the read-only wrapper of a read transaction at `σ`, whose gets each read the revision they name,
+one the store has (`getsRevIn`, what `checkTxn` checked; the results `logRes`; 2026-12-24).
 
 (Strict M1, 2026-11-05: restated over mvcc's API as `notes/mvcc-api-clients/TxnSpecs.lean`
 drafts it, frozen; `notes/mvcc-api-clients/clients-txn.md`. The pending premise only for a write
@@ -55,8 +56,10 @@ abbrev txn.txn.spec : Prop :=
       (if ro then iprop(True) else txn.leasesKnown L (mvcc.stateAfter σ.log)) ∗
       (⌜ro = true⌝ ∨ lease.leaseOwnW (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.stateAfter σ.log)) w) ∗
       ⌜txn.Reach σ ∧ (ro = false → σ.pending = none) ∧
-        txn.OpsOk false (mvcc.stateAfter σ.log) (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log)
-          (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t)) ∧
+        ((ro = true → txn.getsRevIn σ.crev (σ.rev : Int) (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t)) ∧
+            ∀ o : OpFull, TxnOp.get o ∈ t.branch (txn.txnOk (mvcc.stateAfter σ.log) t) → txn.validSortTarget o) ∧
+          (ro = false → txn.OpsOk false (mvcc.stateAfter σ.log) (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log)
+            (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t)))) ∧
         (ro = true ∨ txn.WinOps w (mvcc.stateAfter σ.log) (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log)
           (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t))) ∧
         (ro = true → txn.txnReadonly t = true) ∧ (nd = false → ro = true) ∧
@@ -69,7 +72,7 @@ abbrev txn.txn.spec : Prop :=
         mvcc.api.mvccTxn tw γ trace (txn.MTxn.append k chs) ∗
         txn.txnResponseIs skip (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) resp (W64 (mvcc.writeRev σ.log chs : Int)) t
           (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).1
-          (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.2 ∗
+          (txn.logRes σ.log t) ∗
         txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txn.txnRespRt resp ∗
         (if ro then iprop(True) else
           txn.leasesKnown L (mvcc.applyChanges (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) chs)) ∗

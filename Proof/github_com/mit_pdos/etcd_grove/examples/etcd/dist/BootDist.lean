@@ -1,26 +1,25 @@
 /- Lean-first (no Rocq counterpart).
 
-# `bootstrap`'s contract on a member machine, from the interim axiom `bootstrap.wp_proof_dist`
+# `bootstrap`'s contract on a member machine, from `bootstrap.spec`
 
-`notes/etcd-dist-plan.md` §16.3. The members of `etcd_safe`'s line took `bootstrap`'s contract as an Iris premise
-(`etcdstart.bootPremise`, every member's `bootstrapContract`, in each statement's `Hprem`); now from the interim
-axiom (`bootstrap.specDist`), as `etcdstart.BootBridge` does from `bootstrap.spec`:
-* `bootGoAt`: the pure facts the axiom asks of a member's URLs: the values the caller names are Go's (`bootGo.*`
+`notes/etcd-dist-plan.md` §16.3. `bootstrap`'s contract for a member of `etcd_safe`'s line, from the proved
+`bootstrap.spec` (as `etcdstart.BootBridge`) and the round tripper's contract:
+* `bootGoAt`: the pure facts of a member's URLs: the values the caller names are Go's (`bootGo.*`
   at the token and the member's name), and the URLs are `etcd_safe`'s shape (one peer URL per entry, at most `typed.maxMembers`
   entries, this member's peer URLs its entry's, one client URL);
-* `bootPremiseDist`: `bootPremise` with the round tripper's contract `etcd_dist.bootRTOk` at the raft names `γ`
-  as a further hypothesis (the caller has it where it builds the server: `NewServer.specG_dist`'s `#Hpeers`,
-  `#Hnoproxy`);
-* `bootstrapContract_of_specDist`, `bootPremiseDist_of_specDist`: the contract from the axiom;
-(Until the B4 widening, 2026-12-04, also `bootstrap.specDist_of_spec`: `bootstrap.spec` implied the axiom's
-statement. The axiom now asks a first start's leftovers `wal.bootResLeftD` where `bootstrap.spec` asks fresh areas
-`wal.bootRes`, so it is dropped; `bootstrapContract_of_specDist` applies `wal.bootRes_bootResLeftD`.)
+* `bootPremiseDist`: `etcdstart.bootPremiseF` at no frame, with the round tripper's contract `etcd_dist.bootRTOk` at
+  the raft names `γ` as a further hypothesis (the caller has it where it builds the server: `NewServer.specG_dist`'s
+  `#Hpeers`, `#Hnoproxy`);
+* `bootNetOk_of_bootRTOk`, `bootPremiseDist_of_spec`: the contract from `bootstrap.spec`.
+(Until 2026-12-27 from an interim axiom, `bootstrap.wp_proof_dist`, stated at every read mode of the store's metadata
+and at a first start's leftovers; no member used either.)
 
-A defs module: it takes the axiom's statement as a hypothesis and imports no proof.
+A defs module: it takes `bootstrap.spec` as a hypothesis and imports no proof.
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S5Interim
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaxMembers
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.BootBridge
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 
@@ -66,7 +65,7 @@ def bootPremiseDist (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs : Li
       ⌜cfgOk token name cfg ∧ Uok U ∧
         γ.vs = ps ∧ γ.rule = srvRule (W64 0) bootLog ∧ γ.boot = bootLog⌝ -∗
       bootRTOk (hG := hG) γ id dir -∗
-      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContract cfg U γ id ctxs N dir)
+      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractFAt true iprop(emp) cfg U γ id ctxs N dir)
 
 instance bootPremiseDist_persistent (N : Nat) (ps : List w64) (bootLog : List EntryM)
     (ctxs : List (List w8)) (dir : w64 → List GoString) (token name : GoString)
@@ -77,7 +76,7 @@ instance bootPremiseDist_persistent (N : Nat) (ps : List w64) (bootLog : List En
 /-- (hNS H7 (n), 2026-12-09, the ledger's entry of that date) **`bootNetOk` from the round tripper's contract**, at
 `raftHttpNet (netRh γn)` for `bootRTOk`'s `γn`: each other peer's address `a` is registered (`httpProtoAtG`, so valid,
 `addrProto`'s `addrTok`, hence `http.urlHostOk a` by `addrOk_plainHostPort`), its protocol answers `GET /members`
-(`raftHttpNet_membersOk`), and this process uses no proxy (`noProxyEnv`). -/
+(`raftHttpNet_membersOk`), and this process uses no proxy (`http.noProxyEnv`). -/
 theorem bootNetOk_of_bootRTOk (γ : SrvRaft) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (hvs : γ.vs = bootGo.ps U cfg.InitialClusterToken') :
     bootRTOk (hG := hG) γ (bootGo.id cfg U) (bootGo.dir U cfg.InitialClusterToken') ⊢
@@ -113,68 +112,16 @@ theorem bootNetOk_of_bootRTOk (γ : SrvRaft) (cfg : go_etcd_io.etcd.server.v3.co
       ipureintro; exact ⟨by rw [hvs]; exact hp, hne, hd⟩
     · iunfold http.proxyOk
       iright
-      iapply noProxyEnv_http
       iexact Hnp
 
-/-- **`bootstrapContract` at Go's values, from `bootstrap.specDist`**: for raft names `γ` meeting the spec's
-conditions, given the package's initialization and the round tripper's contract (both persistent). -/
-theorem bootstrapContract_of_specDist [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    [MemStorReg GF]
-    (hb : _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG))
-    (hC : bootFs.fsCtx.law (GF := GF))
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
-    (h1 : ∀ k, (U.initMap.lookup k).isSome → (U.initURLs k).length = 1)
-    (h64 : GMap.size U.initMap ≤ typed.maxMembers) (hpeer : U.peer = U.initURLs cfg.Name')
-    (hcl : U.client.length = 1)
-    (hidr : bootGo.idRaftOk cfg U) (hune : bootGo.urlsNe U)
-    (hplain : bootGo.bootURLsPlain U) (hfips : crypto.fips140.GodebugFips140Off)
-    (hiok : bootGo.initMapOk U cfg.InitialClusterToken')
-    (hvs : γ.vs = bootGo.ps U cfg.InitialClusterToken')
-    (hbl : ∃ bl : List LogEntry, BootLog (bootGo.ps U cfg.InitialClusterToken')
-      (bootGo.ctxs U cfg.InitialClusterToken') bl ∧ γ.boot = LogEntry.toEntries bl 0)
-    (hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken') :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
-      bootRTOk (hG := hG) γ (bootGo.id cfg U) (bootGo.dir U cfg.InitialClusterToken') -∗
-      bootstrapContract cfg U γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-        (bootGo.dir U cfg.InitialClusterToken') := by
-  iintro #Hpkg #Hrt
-  iunfold bootstrapContract
-  imodintro
-  iintro %Lk %Ir %rd %Φ !> Hpre HΦ
-  icases Hpre with ⟨-, %Hpure, Hz, Hfg, Hv, Hro, Hms, Hwal, Htp, HLB, HIr⟩
-  have hnf : cfg.UnsafeNoFsync' = false := by
-    obtain ⟨⟨-, -, -, -, -, -, h, -⟩, -⟩ := Hpure; exact h
-  iapply (hb hC cfg U γ N Lk Ir rd h1 h64 hpeer hcl hnf hidr hune hplain hfips hiok hvs hbl hmem) $$
-    [Hz Hfg Hv Hro Hms Hwal Htp HLB HIr] HΦ
-  isplitr
-  · iexact Hrt
-  isplitr
-  · iexact Hpkg
-  isplitr
-  · ipureintro; exact Hpure
-  isplitl [Hz]
-  · iexact Hz
-  isplitl [Hfg]
-  · iexact Hfg
-  isplitl [Hv]
-  · iexact Hv
-  isplitl [Hro]
-  · iexact Hro
-  isplitl [Hms]
-  · iexact Hms
-  isplitl [Hwal]
-  · iapply wal.bootRes_bootResLeftD $$ Hwal
-  · iframe Htp HLB HIr
-    iapply bootNetOk_of_bootRTOk γ cfg U hvs $$ Hrt
-
-/-- **`bootPremiseDist` from `bootstrap.specDist`**: for member `name` of the cluster with token `token`, at the
+/-- **`bootPremiseDist` from `bootstrap.spec`**: for member `name` of the cluster with token `token`, at the
 peers `ps`, bootstrap log `bootLog`, contexts `ctxs`, directory `dir` and id `id`, when, for every URLs `U` the
 caller admits (`Uok`), these are Go's and the URLs `etcd_safe`'s shape (`bootGoAt`), and the bootstrap log is the
 node API's log of `ps` and `ctxs` (`BootLog`); the id not one of raft's local targets, and the `fips140` GODEBUG
-setting off (`bootstrap.spec`'s). As `etcdstart.bootPremise_of_spec`. -/
-theorem bootPremiseDist_of_specDist [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG))
-    (hC : bootFs.fsCtx.law (GF := GF))
+setting off (`bootstrap.spec`'s). As `etcdstart.bootPremise_of_spec`, the other members' addresses from the round
+tripper's contract (`bootNetOk_of_bootRTOk`). -/
+theorem bootPremiseDist_of_spec [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.spec (GF := GF) (hG := hG))
     (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs : List (List w8))
     (dir : w64 → List GoString) (token name : GoString) (Uok : BootURLs → Prop) (id : w64)
     (hfips : crypto.fips140.GodebugFips140Off)
@@ -188,18 +135,18 @@ theorem bootPremiseDist_of_specDist [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe 
   imodintro
   iintro %cfg %U %γ %Hp #Hrt
   obtain ⟨hc, hu, hvs, -, hboot⟩ := Hp
-  obtain ⟨hplain, hps, hctxs, hdir, hid, hnp, hune, hiok, h1, h64, hpeer, hcl⟩ := hfacts U hu
+  obtain ⟨hplain, hps, hctxs, hdir, hid, hnp, hune, hiok, -, -, -, -⟩ := hfacts U hu
   obtain ⟨bl, hbl, hbl0⟩ := hlog
   obtain ⟨hname, -, htok, -⟩ := hc
   have hid' : bootGo.id cfg U = id := by unfold bootGo.id; rw [htok, hname]; exact hid
-  rw [← hname] at hpeer
   subst hps hctxs hdir hid' hboot htok
   have hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' := by
     rw [hbl0]; exact memBoot_bootLog U _ bl hplain hnp hbl
+  ihave #Hnet := bootNetOk_of_bootRTOk γ cfg U hvs $$ Hrt
   iapply (letI : MemStorReg GF := ⟨γ.reg⟩
-    bootstrapContract_of_specDist hb hC cfg U γ N h1 h64 hpeer hcl
-      (by unfold bootGo.idRaftOk; exact hidr) hune hplain hfips hiok hvs ⟨bl, hbl, hbl0⟩ hmem)
-  all_goals first | iexact Hpkg | iexact Hrt
+    etcdstart.bootstrapContract_of_spec hb cfg U γ N (by unfold bootGo.idRaftOk; exact hidr) hune hplain hfips hiok
+      hvs ⟨bl, hbl, hbl0⟩ hmem)
+  iframe #
 
 end defs
 

@@ -51,7 +51,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.restartN.As
 
 /-- **restartN's `Main(k)` does not panic** (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/restartN/Main.lean`),
 over its callees' linked results. -/
-theorem etcd_restartN.wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem etcd_restartN.wp_Main [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_restartN.Main.spec (GF := GF) (hG := hG) :=
   etcd_restartN.Main.wp_proof zap.NewNop.wp_proof
     (etcd_restartN.Run.wp_proof etcdstart.wp_Members
@@ -71,7 +71,7 @@ theorem etcd_restartN.wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         EtcdServer.wp_Start)
       (etcd_restartN.check.wp_proof EtcdServer.wp_Range EtcdServer.wp_Leader context.wp_Background
         context.WithTimeoutBackground.wp_proof)
-      mvcc.api.mvccApi_names_nonempty_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds
+      mvcc.api.mvccApi_names_nonempty_law_holds
       (fun dir ps h hl => rafthttp.bootCfg_of_le dir ps h (by unfold peersMax; omega)) _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange)
 
 end results

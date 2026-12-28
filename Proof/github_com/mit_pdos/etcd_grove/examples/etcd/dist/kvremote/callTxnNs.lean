@@ -146,7 +146,7 @@ theorem callTxn_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
     isplitl []
     · ipureintro
       rw [hW]
-      exact ⟨hdepth, fun hn => hnest (hr ▸ hn)⟩
+      exact hdepth
     isplitl []
     · ipureintro; exact fun _ => KVOp.inWO_none _
     isplitl [Hupd]
@@ -168,6 +168,7 @@ theorem callTxn_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
   · subst Herr
     obtain ⟨hok, hrel, hrev, -, -, -, hnr, -, hnone⟩ := Hσ
     rw [hW] at hok hrel hrev hnr hnone
+    have hrel := hrel.run (hnest (hr ▸ hnone))
     ihave Hm := txnRespMsgK_persist resp (mr.unpfx nsPfx.length) $$ Hm
     imod Hm
     iunfold txnRespMsg at Hm
@@ -196,7 +197,7 @@ theorem callTxn_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
     iright; iright; iright; iright
     iexists σ, mr.succeeded, OpRespM.unpfxL nsPfx.length mr.resps, mr.hdr.revision
     isplitl [HQ]
-    · unfold txnResAt; rw [hW]; iexact HQ
+    · rw [hW]; iapply (txnResAt_of_commit _ _ Q σ) $$ HQ
     isplit
     · iapply outOwn_mk _ _ rs ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
       iframe #

@@ -1,0 +1,15 @@
+# (real start-up's initializers, 2026-12-24, notes/real-startup-plan.md section 10) The variables with their initializers.
+translate = ["!*", "ErrPartialResource", "_", "containerID", "defaultOSStat", "osStat", "defaultOSOpen", "osOpen", "errMissingValue", "defaultOwnerProvider", "owner", "defaultUnameProvider", "currentUnameProvider",
+  "defaultHostIDProvider", "hostID", "platformHostIDReader", "defaultOSDescriptionProvider", "osDescription",
+  "defaultPidProvider", "defaultExecutablePathProvider", "defaultCommandArgsProvider", "defaultRuntime*Provider",
+  "pid", "executablePath", "commandArgs",
+  "runtimeName", "runtimeVersion", "runtimeOS", "runtimeArch", "defaultResource", "defaultResourceOnce", "ErrSchemaURLConflict"]
+imports = ["!*", "context", "errors", "fmt", "github.com/google/uuid", "go.opentelemetry.io/otel/attribute", "go.opentelemetry.io/otel/sdk",
+  "go.opentelemetry.io/otel/sdk/internal/attrnorm", "go.opentelemetry.io/otel/sdk/internal/x", "golang.org/x/sys/unix", "io", "net/url", "os", "os/user",
+  "path/filepath", "regexp", "runtime", "strings", "sync"]
+translate_types = true
+
+[[skip]]
+names = ["cgroupContainerIDRe"]
+reason = """
+Left out of the model (trusted): `regexp.MustCompile` of a constant (`container.go:21`), over `regexp/syntax`, not translated."""

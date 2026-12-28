@@ -314,7 +314,6 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (hnt : nt ≤ uint.nat sv.Metadata'.Index' + 1)
     (hNAB : schema.NewAlarmBackend.spec (GF := GF) (hG := hG))
     (hAR : v3alarm.AlarmStore.Recover.spec (GF := GF) (hG := hG))
-    (halarm : ((backend.rbData d.P D).lookup go!"alarm").getD ∅ = ∅)
     (halbi : d.P.has mvcc.alarmBI ∧
       d.P.has mvcc.authBI ∧ d.P.has mvcc.authUsersBI ∧ d.P.has mvcc.authRolesBI)
     -- (prove-ps2-members, 2026-11-22) the membership's buckets in the table, for `SetBackend`
@@ -322,7 +321,10 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (hlpw : mvcc.leaseParams d.P)
     (hNAuB : schema.NewAuthBackend.spec (GF := GF) (hG := hG))
     -- (P6.2, F9) the image's auth facts by the mode (off, `hauthb`), its log `A'`
-    (A' : List EntryModel) (hauthI : snapAuthImgM E.authMode γr d.P D A A') (hAA' : A <+: A')
+    (A' : List EntryModel)
+    (halarm : (backend.rbData d.P D).lookup go!"alarm" = some (alarmBk (kvAlarms γr.kv.c0 A')) ∧
+      CorruptionCheck.noSpaceOnly (kvAlarms γr.kv.c0 A'))
+    (hauthI : snapAuthImgM E.authMode γr d.P D A A') (hAA' : A <+: A')
     (ht : E.lg = true → ∀ id, id ∈ (appliedTableM γr A').ids ↔ id ∈ Lr)
     -- (d6 round (B) B2, Finding 13, proposed) the image's committed log ends at the snapshot's index
     (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
@@ -361,7 +363,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (hlid : c.lid = idm)
     (hNUA : EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG))
     (msi : w64) (cs0 : Loc) (fg : GoInterface) (quota : w64) (wad : time.Duration)
-    (hbuq : apply.backendUnderQuota) (γnc : NotifyNames)
+    (γnc : NotifyNames)
     -- (wal-link L3, 2026-11-19) the raft node's names and the apply thread's share of the WAL (`Release`'s)
     (γw : RNNames GF) (q : Qp)
     -- (2026-11-01, J8a-5) the alarm store's `Get` with no alarm, after its `Recover`
@@ -448,8 +450,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
          go_etcd_io.etcd.server.v3.storage.storage.ty) #stp : GoInterface) ∗
        (∃ h : WalH GF, isWalStorage (interface.mkOk (go.GoType.PointerType
          go_etcd_io.etcd.server.v3.storage.storage.ty) #stp) h ss) ∗
-       snapDirInvH (config.snapDirOf cfg.DataDir') γd img (snapRmM γt) ∗
-       srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al (· = []) ∗
+       rnSnapInv γw.node γw.id (config.snapDirOf cfg.DataDir') γd img (snapRmM γt) ∗
+       srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al CorruptionCheck.noSpaceOnly ∗
        srvAuthStoreAddr s ↦□ auth.authIface ast ∗ srvClusterAddr s ↦□ cl ∗
        membership.isRaftCluster cl ∗
        -- (premise-fixes-6) the cluster's logger, a zap logger (`RaftCluster.Recover`'s)
@@ -1332,8 +1334,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave %Hsok := isWalStorage_ok _ _ _ $$ Hsave
   obtain ⟨si, Hsieq⟩ := Hsok
   ihave HRAU := rnDurK_read_au γw.node γw.id γw.walK γw.wal.h $$ Hdur Hwap
-  ihave #HRel := walRelease_spec _ γw.wal.h γw.ss _ Hsieq q sn smp DFrac.discard DFrac.discard
-      sv.Metadata' (config.snapDirOf cfg.DataDir') γd img (snapRmM γt) iw mw (token γw.wal.app) Hmw $$ Hsave
+  ihave #HRel := rnRelease_spec _ γw.wal.h γw.ss _ Hsieq q sn smp DFrac.discard DFrac.discard
+      sv.Metadata' γw.node γw.id (config.snapDirOf cfg.DataDir') γd img (snapRmM γt) iw mw (token γw.wal.app) Hmw $$ Hsave
   have Hsieq0 := Hsieq
   simp only [interface.mkOk, GoInterface.ok.injEq] at Hsieq
   subst Hsieq
@@ -1375,11 +1377,15 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     $$ HnTok with ⟨HnTok, HnTokC⟩
   icases (backend.rbClaimToks_split d'.γB d.P (· = go!"alarm") authBkts (fun n h1 h2 => by
       subst h1; simp [authBkts, auth.authBkts] at h2)).1 $$ HnTok with ⟨HnTokA, HnTok⟩
-  ihave HoAl := alarmEmpty_beOn al d.be $$ HoAl
+  -- (#89 piece E) the old store, out of the rest resource's alarm tie (its set: `Recover` resets it)
+  iunfold srvAlarmTie at HoAl
+  icases HoAl with ⟨%S0, HoAl, -⟩
+  ihave HoAl : alarmBeOn al d.be $$ [HoAl]
+  · iunfold alarmBeOn; iexists S0; iexact HoAl
   wp_apply hAR al d.be abl sfv.lg d'.be d'.γB d.P (mvcc.api.mvccW d'.gx)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) (1 : Qp).half
-      (fun _ => True) ((backend.rbData d.P D).insert go!"lease" lb) [] (· = []) trivial
-      (by simp [mvcc.KBReal.P, mvcc.restBuckets]) halbi.1 rfl
+      (fun _ => True) ((backend.rbData d.P D).insert go!"lease" lb) (kvAlarms γr.kv.c0 A') CorruptionCheck.noSpaceOnly trivial
+      (by simp [mvcc.KBReal.P, mvcc.restBuckets]) halbi.1 halarm.2
     $$ [HoAl HnOh Hwba Hwa2 HnRB HnPl HthT HnTokA]
     as %aerr ⟨%Haerr, HnAl, HnOh, HnPl, HthT, HnRB, -⟩
   · iframe #; iframe HoAl HnOh HnRB HnPl HthT HnTokA
@@ -1393,10 +1399,9 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     · iunfold backend.wbTok; iexact Hwa2
     ipureintro
     rw [GMap.lookup_insert_ne _ _ (by decide)]
-    exact ⟨halarm, List.nodup_nil⟩
-  rw [alarmBk_nil]
-  ihave HnAl : alarmEmpty al d'.be $$ [HnAl]
-  · iunfold alarmEmpty; iexact HnAl
+    exact ⟨by rw [halarm.1]; rfl, kvAlarms_nodup _ _⟩
+  -- the recovered alarm bucket is the image's: no override
+  rw [GMap.insert_id _ go!"alarm" _ (by rw [GMap.lookup_insert_ne _ _ (by decide)]; exact halarm.1)]
   subst Haerr
   (try wp_auto)
   -- `s.authStore.Recover(schema.NewAuthBackend(lg, newbe))` (the named premise)
@@ -1421,7 +1426,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   imod (backend.plHook_persist (GF := GF) d'.γB g) $$ HnH with #HplRO
   wp_apply (wp_authRecoverM s ast aubl sfv.lg E γr ua A A' d d' (mvcc.api.mvccW d'.gx)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) g
-      (((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅) hkb hany hon
+      ((backend.rbData d.P D).insert go!"lease" lb) hkb hany hon
       (snapAuthImgR_of _ γr d.P D A A' hauthI) hAA' (by rw [hP']; exact halbi.2) Hlgnn Hgnn hRecOn)
     $$ [HauR HoAu Hauar HnOh HnPl HthT HnRB HnRA HnTok HoOh]
     as ⟨HnAu, HnOh, HnPl, HthT, HnRB, HoOh, Hauar⟩
@@ -1442,7 +1447,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · iPkgInit
   wp_apply hCSB cl d.be mbl sfv.lg d' (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))))
       (srvOpenQ E.authMode) (snapKeepS E.authMode)
-      ((((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅)) (membership.memUrls (memBoot γr.raft.raft.boot))
+      ((backend.rbData d.P D).insert go!"lease" lb) (membership.memUrls (memBoot γr.raft.raft.boot))
       (fun n h => snapKeepS_cluster _ n h) (by rw [hP']; exact hmbP.1) (by rw [hP']; exact hmbP.2.1)
       (by rw [hP']; exact hmbP.2.2)
     $$ [HoCl HnOh Hwbm HnRB] as ⟨HnCl, HnOh, HnRB⟩
@@ -1455,7 +1460,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     · iunfold backend.wbTok; iexact Hwbm
     ipureintro
     refine ⟨?_, ?_, ?_⟩ <;>
-      rw [GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide)]
+      rw [GMap.lookup_insert_ne _ _ (by decide)]
     · exact hmemb.1
     · exact hmemb.2.1
     · exact hmemb.2.2
@@ -1529,22 +1534,21 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave #Hapipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api $$ []
   · iPkgInit
   have himg' : membership.clusterImageOk
-      ((((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅)) memI := by
+      ((backend.rbData d.P D).insert go!"lease" lb) memI := by
     unfold membership.clusterImageOk at himg ⊢
     rw [GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide),
-      GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide),
-      GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide)]
+      GMap.lookup_insert_ne _ _ (by decide)]
     exact himg
   -- (2026-11-02, the backend-auth-split stage) the cluster's buckets idle, for its read
   icases (rbOwnIn_keep_split (GF := GF) E.authMode d'.γB _).1 $$ HnRB
     with ⟨HnRC, HnRB⟩
   ihave HnRB := backend.rbOwnIn_part (GF := GF) _ _ _ $$ HnRB
   ihave HoVt := membership.clusterVerTie_mono cl (fun h => apply.clusterVerIn_congr
-    (show (((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅).lookup go!"cluster" =
+    (show ((backend.rbData d.P D).insert go!"lease" lb).lookup go!"cluster" =
         (backend.rbData d.P D).lookup go!"cluster" by
-      rw [GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide)]) (hverk h)) $$ HoVt
+      rw [GMap.lookup_insert_ne _ _ (by decide)]) (hverk h)) $$ HoVt
   wp_apply hCRec cl d' (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) (fun _ => iprop(True))
-      ((((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅)) _ memI (membership.memUrls (memBoot γr.raft.raft.boot)) himg' hurl hmsz hvoters
+      ((backend.rbData d.P D).insert go!"lease" lb) _ memI (membership.memUrls (memBoot γr.raft.raft.boot)) himg' hurl hmsz hvoters
       (by rw [hP']; exact hmbP.2.2) (by rw [hP']; exact hmbP.1) (by rw [hP']; exact hmbP.2.1)
     $$ [HnCl HnPl HthT HnRC HnTokC HoMem HoVt] as ⟨HnCl, HnPl, HthT, HnRC, -, HnMem, HnVt⟩
   · rw [hP']; (try rw [hgx']); iframe Hclgz; iframe #; iframe HnCl HnPl HthT HnRC HnTokC HoMem HoVt
@@ -1703,21 +1707,22 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   icases Hcs0 with ⟨Hcs0, -⟩
   (try wp_auto)
   -- `s.uberApply = s.NewUberApplier()`
-  -- (2026-11-01, J8a-5) the store recovered has no alarm: `Get` returns none (`alarmEmpty`)
-  ihave #HalG := alarmGetIs_empty hAG al d'.be $$ [$Halpkg $HisAl]
+  -- (#89 piece E) the store recovered holds the alarm set of the image's log: `Get` answers of it
+  ihave #HalG := alarmGetIs_st hAG al d'.be (kvAlarms γr.kv.c0 A') $$ [$Halpkg $HisAl]
   ihave #HquotaBe := apply.quotaBackend_of_isBackend _ _ _ _ _ $$ HnB
   wp_apply hNUA s sfv.lg al cl _ _ _ _ _ fg quota wad (DFrac.own (1 : Qp).half)
-      (alarmEmpty al d'.be) true hbuq
+      (alarmSt al d'.be (kvAlarms γr.kv.c0 A')) (kvAlarms γr.kv.c0 A')
     $$ [HbeA HnAl] as %ua' ⟨HbeA, HnAl, %up', %opts', %Hua', %Hopts', Hube⟩
   · iframe #; iframe HbeA HnAl
   ihave Hube : iprop(∀ (E1 : apply.AEnv GF) (γk1 : KVNames) (γ1 : ApplyNames) (ci1 : Loc) (cl1 : Cluster),
       apply.backendOptsOk E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) opts' -∗ srvLpCtx s γk1 γ1 ci1 cl1 E1 -∗
-      apply.uberIs E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' opts' ∗ apply.uberOwn E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' (apply.alarmChain E1.authOn false false))
+      apply.uberIs E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' opts' ∗ apply.uberOwn E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' (apply.alarmChain E1.authOn (alarmHas (kvAlarms γr.kv.c0 A') alarmTyNoSpace) false))
       $$ [Hube]
   · iintro %E1 %γk1 %γ1 %ci1 %cl1 Hbo Hlp
-    icases Hube $$ %E1 %(srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) %γk1 %γ1 %ci1 %cl1 Hbo Hlp with ⟨Hu, %ns, %cr, %hz, Ho⟩
-    obtain ⟨rfl, rfl⟩ := hz trivial
+    icases Hube $$ %E1 %(srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) %γk1 %γ1 %ci1 %cl1 Hbo Hlp with ⟨Hu, Ho⟩
+    rw [alarmHas_corrupt_of_noSpaceOnly halarm.2]
     iframe Hu Ho
+  ihave HnAl := srvAlarmAt_intro al d'.be _ (kvAlarms γr.kv.c0 A') halarm.2 halarm.1 $$ HnAl
   (try wp_auto)
   -- the deferred "applied snapshot" log and the gauge's `Dec`
   wp_apply hU64 as %fd1 -

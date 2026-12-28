@@ -180,7 +180,7 @@ theorem endpointManager.Update.wp_proof (wp_Marshal : encoding.json.MarshalUpdat
     · iframe #
       iframe Hobj
       ipureintro
-      exact ⟨hops, rfl, rfl⟩
+      exact ⟨OpT.sends_of_txnOps hops, rfl, rfl⟩
     ihave Hobj : txnObjAt (GF := GF) tp addrs ci cd ⟨opsTxn ops, false, true, false⟩ $$ [Hobj]
     · iExactEq Hobj
       simp [TxnModel.empty, opsTxn, TxnBuild.empty]
@@ -192,7 +192,7 @@ theorem endpointManager.Update.wp_proof (wp_Marshal : encoding.json.MarshalUpdat
     · iframe Hlt Hobj
       iframe #
       isplitl []
-      · ipureintro; exact ⟨hdepth, fun _ h => by rw [hro] at h; cases h⟩
+      · ipureintro; exact hdepth
       isplitl []
       · ipureintro; exact fun _ => KVOp.inWO_none _
       isplitl [HAU]

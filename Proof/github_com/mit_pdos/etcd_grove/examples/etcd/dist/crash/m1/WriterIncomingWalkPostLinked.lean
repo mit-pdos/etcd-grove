@@ -89,9 +89,9 @@ def incomingWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) 
     □ ([∗list] x ∈ recs, lease.leaseReqIs (mvccLeases E.γ) x.1 (reqOf x.1)) ∗
     (∃ rd : GoFunc, lease.rdOwn (mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
     apply.envAus E (C (snapγ γ π0 d'.γB)) ∗ apply.bkRT d' ∗
-    backend.rbOwnIn d'.γB membership.clusterBkts (r.insert go!"alarm" ∅) ∗
-    srvRestPart true E.authMode d'.γB (r.insert go!"alarm" ∅) ∗
-    (membership.clusterMem cl memI ∗ membership.clusterVerTie cl (r.insert go!"alarm" ∅)) ∗ backend.bOpen d'.γB (srvOpenQ E.authMode) ∗
+    backend.rbOwnIn d'.γB membership.clusterBkts r ∗
+    srvRestPart true E.authMode d'.γB r ∗
+    (membership.clusterMem cl memI ∗ membership.clusterVerTie cl r) ∗ backend.bOpen d'.γB (srvOpenQ E.authMode) ∗
     backend.bkRPool d'.γB d'.P d'.be ∗
     mvcc.api.mvccOpen E.γ ∗
     mvcc.api.mvccBackend E.γ mvcc.api.TimerSlot.callerShare (mvcc.api.etcdStorage d')
@@ -102,11 +102,11 @@ def incomingWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) 
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfStateAddr ep ↦ spc ∗ csOptA spc DFrac.discard sv.Metadata'.ConfState' ∗
     pathAt d'.γB J' ∗
-    backend.bFile d'.γB (config.backendPathOf dd) ∗ alarmEmpty al d'.be ∗ E.RD ∗
+    backend.bFile d'.γB (config.backendPathOf dd) ∗ srvAlarmAt al d'.be (r.lookup go!"alarm") ∗ E.RD ∗
     (∀ (E1 : apply.AEnv GF) (γk1 : KVNames) (γ1 : ApplyNames) (ci1 : Loc) (cl1 : Cluster),
       apply.backendOptsOk E1 (C (snapγ γ π0 d'.γB)) opts' -∗ srvLpCtx s γk1 γ1 ci1 cl1 E1 -∗
       apply.uberIs E1 (C (snapγ γ π0 d'.γB)) up' opts' ∗
-        apply.uberOwn E1 (C (snapγ γ π0 d'.γB)) up' (apply.alarmChain E1.authOn false false)) ∗
+        apply.uberOwn E1 (C (snapγ γ π0 d'.γB)) up' (apply.alarmChain E1.authOn (alarmHas (kvAlarms γr.kv.c0 A') alarmTyNoSpace) false)) ∗
     srvUberApplyAddr s ↦ (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) ∗
     revAuth E x.log ∗
     snapAuthRowM E.authMode s E (C γ) ua ast γr A' d' (incomingPk γ π0 d.P TMn d'.γB) g ∗

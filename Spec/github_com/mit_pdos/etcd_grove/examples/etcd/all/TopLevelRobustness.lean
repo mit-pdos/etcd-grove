@@ -21,7 +21,7 @@ members (the user's decision N2: with the tokens searched for `Hlow`).
 **The single-process theorem** (2026-11-23, etcd-grove#28, `notes/single-process-restore.md`): retired at
 the net swap (2026-11-22) as `etcd_robust`, whose name the distributed theorem took
 (`Spec/.../examples/etcd/dist/`), and restored under this name. Since the swap `net` is the net extension's
-(`GooseLang/Ext/Net`): the program runs over `etcdNetExts` (`[idIssueExt, fsExt, netExt]`,
+(`GooseLang/Ext/Net`): the program runs over `etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt, clockExt, sha256Ext sha256NoFilter]`,
 `Proof/.../examples/lib/etcdstart/NetExts.lean`), the network starting with no connection and no listener
 (`Robust`'s assumptions on the extensions' initial states). (It took Net's hand-stated field facts of `net`'s
 structs, `net.FieldAssumptions`, until the Go-model overlays S6, 2026-11-24, translated `net`'s structs.)
@@ -50,7 +50,7 @@ This file only states it (to audit); the proof is to be in
 `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/all/TopLevelRobustness.lean`.
 
 **The assumptions** are the union of the two drivers' theorems': each cluster's member ids and bootstrap
-log (`BootFacts`), the server's opaque workload and environment assumptions once (`Haf`, `Hbuq`, `Hdbo`),
+log (`BootFacts`), the server's opaque workload and environment assumptions once (`Haf`, `Hdbo`),
 the program's addresses and data directories (both clusters', concatenated), the
 file system's initial state and the members' WAL areas (`HWal`, both clusters'); two initial-state assumptions, plain conditions on the machine's initial state written in the statement (`HEnv`: `ETCD_VERIFY` unset or empty; `Hbinlog`: `GRPC_BINARY_LOG_FILTER` unset or empty, gRPC's binary logging off); and one
 assumption of the composition, `Hlow`: the 16 low bits of the ids of the process's every member (both
@@ -60,10 +60,8 @@ checked at the bound by `examples/etcd/all`'s `TestMemberIDs`. The proof does no
 condition under which that trusted model is faithful (each cluster's own `BootFacts` states it for that
 cluster, `BootCore.lowNodup`).
 **`bootstrap`'s contracts** (assumptions to axioms, 2026-11-27; until then the Iris assumptions `Hprem₅` and
-`HpremR`, each cluster's named assumptions): every first start and restart is `bootstrap`'s interim axioms'
-(`bootstrap.wp_proofOne` for restart1's first start, `bootstrap.wp_proofUnserved` for restartN's, whose
-`startMembers` builds every member before it serves any, so that no first boot's `GET /members` finds a
-listener; `bootstrap.wp_proofRestart` for both clusters' restarts; at Go's values), so the statement takes the
+`HpremR`, each cluster's named assumptions): every first start is the proved `bootstrap`'s (`wp_bootstrap`, since
+2026-12-28) and every restart the proved `wp_bootstrapRestartGraceful`'s (since 2026-12-28), at Go's values, so the statement takes the
 pure facts that the ids, peers, contexts and directories it names are what `bootstrap` computes (`Hbg₅`,
 `HbgR`: putget's `BootGo1` per member) and `GODEBUG` `fips140` off (`Hfips`, `crypto/sha1`'s setting, as the
 distributed statements). No Iris assumption is left.
@@ -140,7 +138,7 @@ def etcd_restart_robust_single_process.spec : Prop :=
     -- the process's every member: their ids' 16 low bits distinct (idutil's trusted model)
     (Hlow : ((ids₅ ++ [rId]).map (fun id => uint.Z id % 2 ^ 16)).Nodup)
     -- the server's workload and environment
-    (Hbuq : apply.backendUnderQuota) (Hdbo : storage.diskOk)
+    (Hdbo : storage.diskOk)
     -- the program's addresses, data directories and environment
     (HAs : addrsUnclaimed (etcdProgram k₅) (etcdProgAddrs k₅))
     (HDs : dataDirsAbsent (etcdProgram k₅) (etcdProgDirs k₅))

@@ -2,6 +2,16 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.context
+public import Perennial.GeneratedProof.errors
+public import Perennial.GeneratedProof.fmt
+public import Perennial.GeneratedProof.io
+public import Perennial.GeneratedProof.runtime
+public import Perennial.GeneratedProof.slices
+public import Perennial.GeneratedProof.sync
+public import Perennial.GeneratedProof.sync.atomic
+public import Perennial.GeneratedProof.time
+public import Perennial.GeneratedProof.«unsafe»
 public import Perennial.Golang.Theory
 public import Code.runtime.trace
 
@@ -210,101 +220,6 @@ noncomputable instance batch_access_store_data (l : Loc) (v : runtime.trace.batc
 end def_
 end batch
 
-namespace FlightRecorder
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : runtime.trace.Assumptions]
-
-noncomputable instance FlightRecorder_typed_pointsto :
-    TypedPointsto (GF := GF) runtime.trace.FlightRecorder :=
-  sorry -- axiomatized type
-
-noncomputable instance FlightRecorder_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) runtime.trace.FlightRecorder runtime.trace.FlightRecorder.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end FlightRecorder
-
-namespace FlightRecorderConfig
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : runtime.trace.Assumptions]
-
-noncomputable instance FlightRecorderConfig_typed_pointsto :
-    TypedPointsto (GF := GF) runtime.trace.FlightRecorderConfig :=
-  sorry -- axiomatized type
-
-noncomputable instance FlightRecorderConfig_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) runtime.trace.FlightRecorderConfig runtime.trace.FlightRecorderConfig.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end FlightRecorderConfig
-
-namespace recorder
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : runtime.trace.Assumptions]
-
-noncomputable instance recorder_typed_pointsto :
-    TypedPointsto (GF := GF) runtime.trace.recorder where
-  typedPointstoDef l v dq := iprop(
-    "r" ∷ typedPointsto (structFieldRef runtime.trace.recorder go!"r" l) v.r' dq ∗
-    "headerReceived" ∷ typedPointsto (structFieldRef runtime.trace.recorder go!"headerReceived" l) v.headerReceived' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance recorder_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) runtime.trace.recorder runtime.trace.recorder.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance recorder_access_load_r (l : Loc) (v : runtime.trace.recorder) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef runtime.trace.recorder go!"r" l) v.r' dq)
-      (typedPointsto (structFieldRef runtime.trace.recorder go!"r" l) v.r' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance recorder_access_store_r (l : Loc) (v : runtime.trace.recorder) (r' : Loc) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef runtime.trace.recorder go!"r" l) v.r' (DFrac.own 1))
-      (typedPointsto (structFieldRef runtime.trace.recorder go!"r" l) r' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with r' := r' } : runtime.trace.recorder) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance recorder_access_load_headerReceived (l : Loc) (v : runtime.trace.recorder) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef runtime.trace.recorder go!"headerReceived" l) v.headerReceived' dq)
-      (typedPointsto (structFieldRef runtime.trace.recorder go!"headerReceived" l) v.headerReceived' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance recorder_access_store_headerReceived (l : Loc) (v : runtime.trace.recorder) (headerReceived' : Bool) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef runtime.trace.recorder go!"headerReceived" l) v.headerReceived' (DFrac.own 1))
-      (typedPointsto (structFieldRef runtime.trace.recorder go!"headerReceived" l) headerReceived' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with headerReceived' := headerReceived' } : runtime.trace.recorder) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end recorder
-
 namespace rawGeneration
 section def_
 
@@ -396,6 +311,347 @@ noncomputable instance rawGeneration_access_store_batches (l : Loc) (v : runtime
 end def_
 end rawGeneration
 
+namespace FlightRecorder
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : runtime.trace.Assumptions]
+
+noncomputable instance FlightRecorder_typed_pointsto :
+    TypedPointsto (GF := GF) runtime.trace.FlightRecorder where
+  typedPointstoDef l v dq := iprop(
+    "err" ∷ typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"err" l) v.err' dq ∗
+    "header" ∷ typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"header" l) v.header' dq ∗
+    "active" ∷ typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"active" l) v.active' dq ∗
+    "ringMu" ∷ typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"ringMu" l) v.ringMu' dq ∗
+    "ring" ∷ typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"ring" l) v.ring' dq ∗
+    "freq" ∷ typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"freq" l) v.freq' dq ∗
+    "targetSize" ∷ typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"targetSize" l) v.targetSize' dq ∗
+    "targetPeriod" ∷ typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"targetPeriod" l) v.targetPeriod' dq ∗
+    "enabled" ∷ typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"enabled" l) v.enabled' dq ∗
+    "writing" ∷ typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"writing" l) v.writing' dq ∗
+    "wantSize" ∷ typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"wantSize" l) v.wantSize' dq ∗
+    "wantDur" ∷ typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"wantDur" l) v.wantDur' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance FlightRecorder_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) runtime.trace.FlightRecorder runtime.trace.FlightRecorder.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance FlightRecorder_access_load_err (l : Loc) (v : runtime.trace.FlightRecorder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"err" l) v.err' dq)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"err" l) v.err' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_store_err (l : Loc) (v : runtime.trace.FlightRecorder) (err' : GoError) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"err" l) v.err' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"err" l) err' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with err' := err' } : runtime.trace.FlightRecorder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_load_header (l : Loc) (v : runtime.trace.FlightRecorder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"header" l) v.header' dq)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"header" l) v.header' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_store_header (l : Loc) (v : runtime.trace.FlightRecorder) (header' : (GoArray w8 16)) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"header" l) v.header' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"header" l) header' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with header' := header' } : runtime.trace.FlightRecorder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_load_active (l : Loc) (v : runtime.trace.FlightRecorder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"active" l) v.active' dq)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"active" l) v.active' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_store_active (l : Loc) (v : runtime.trace.FlightRecorder) (active' : runtime.trace.rawGeneration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"active" l) v.active' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"active" l) active' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with active' := active' } : runtime.trace.FlightRecorder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_load_ringMu (l : Loc) (v : runtime.trace.FlightRecorder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"ringMu" l) v.ringMu' dq)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"ringMu" l) v.ringMu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_store_ringMu (l : Loc) (v : runtime.trace.FlightRecorder) (ringMu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"ringMu" l) v.ringMu' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"ringMu" l) ringMu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ringMu' := ringMu' } : runtime.trace.FlightRecorder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_load_ring (l : Loc) (v : runtime.trace.FlightRecorder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"ring" l) v.ring' dq)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"ring" l) v.ring' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_store_ring (l : Loc) (v : runtime.trace.FlightRecorder) (ring' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"ring" l) v.ring' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"ring" l) ring' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ring' := ring' } : runtime.trace.FlightRecorder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_load_freq (l : Loc) (v : runtime.trace.FlightRecorder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"freq" l) v.freq' dq)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"freq" l) v.freq' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_store_freq (l : Loc) (v : runtime.trace.FlightRecorder) (freq' : runtime.trace.frequency) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"freq" l) v.freq' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"freq" l) freq' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with freq' := freq' } : runtime.trace.FlightRecorder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_load_targetSize (l : Loc) (v : runtime.trace.FlightRecorder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"targetSize" l) v.targetSize' dq)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"targetSize" l) v.targetSize' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_store_targetSize (l : Loc) (v : runtime.trace.FlightRecorder) (targetSize' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"targetSize" l) v.targetSize' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"targetSize" l) targetSize' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with targetSize' := targetSize' } : runtime.trace.FlightRecorder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_load_targetPeriod (l : Loc) (v : runtime.trace.FlightRecorder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"targetPeriod" l) v.targetPeriod' dq)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"targetPeriod" l) v.targetPeriod' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_store_targetPeriod (l : Loc) (v : runtime.trace.FlightRecorder) (targetPeriod' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"targetPeriod" l) v.targetPeriod' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"targetPeriod" l) targetPeriod' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with targetPeriod' := targetPeriod' } : runtime.trace.FlightRecorder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_load_enabled (l : Loc) (v : runtime.trace.FlightRecorder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"enabled" l) v.enabled' dq)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"enabled" l) v.enabled' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_store_enabled (l : Loc) (v : runtime.trace.FlightRecorder) (enabled' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"enabled" l) v.enabled' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"enabled" l) enabled' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with enabled' := enabled' } : runtime.trace.FlightRecorder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_load_writing (l : Loc) (v : runtime.trace.FlightRecorder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"writing" l) v.writing' dq)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"writing" l) v.writing' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_store_writing (l : Loc) (v : runtime.trace.FlightRecorder) (writing' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"writing" l) v.writing' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"writing" l) writing' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with writing' := writing' } : runtime.trace.FlightRecorder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_load_wantSize (l : Loc) (v : runtime.trace.FlightRecorder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"wantSize" l) v.wantSize' dq)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"wantSize" l) v.wantSize' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_store_wantSize (l : Loc) (v : runtime.trace.FlightRecorder) (wantSize' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"wantSize" l) v.wantSize' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"wantSize" l) wantSize' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with wantSize' := wantSize' } : runtime.trace.FlightRecorder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_load_wantDur (l : Loc) (v : runtime.trace.FlightRecorder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"wantDur" l) v.wantDur' dq)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"wantDur" l) v.wantDur' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorder_access_store_wantDur (l : Loc) (v : runtime.trace.FlightRecorder) (wantDur' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"wantDur" l) v.wantDur' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorder go!"wantDur" l) wantDur' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with wantDur' := wantDur' } : runtime.trace.FlightRecorder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end FlightRecorder
+
+namespace FlightRecorderConfig
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : runtime.trace.Assumptions]
+
+noncomputable instance FlightRecorderConfig_typed_pointsto :
+    TypedPointsto (GF := GF) runtime.trace.FlightRecorderConfig where
+  typedPointstoDef l v dq := iprop(
+    "MinAge" ∷ typedPointsto (structFieldRef runtime.trace.FlightRecorderConfig go!"MinAge" l) v.MinAge' dq ∗
+    "MaxBytes" ∷ typedPointsto (structFieldRef runtime.trace.FlightRecorderConfig go!"MaxBytes" l) v.MaxBytes' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance FlightRecorderConfig_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) runtime.trace.FlightRecorderConfig runtime.trace.FlightRecorderConfig.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance FlightRecorderConfig_access_load_MinAge (l : Loc) (v : runtime.trace.FlightRecorderConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorderConfig go!"MinAge" l) v.MinAge' dq)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorderConfig go!"MinAge" l) v.MinAge' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorderConfig_access_store_MinAge (l : Loc) (v : runtime.trace.FlightRecorderConfig) (MinAge' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorderConfig go!"MinAge" l) v.MinAge' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorderConfig go!"MinAge" l) MinAge' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MinAge' := MinAge' } : runtime.trace.FlightRecorderConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorderConfig_access_load_MaxBytes (l : Loc) (v : runtime.trace.FlightRecorderConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorderConfig go!"MaxBytes" l) v.MaxBytes' dq)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorderConfig go!"MaxBytes" l) v.MaxBytes' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance FlightRecorderConfig_access_store_MaxBytes (l : Loc) (v : runtime.trace.FlightRecorderConfig) (MaxBytes' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorderConfig go!"MaxBytes" l) v.MaxBytes' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.FlightRecorderConfig go!"MaxBytes" l) MaxBytes' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MaxBytes' := MaxBytes' } : runtime.trace.FlightRecorderConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end FlightRecorderConfig
+
+namespace recorder
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : runtime.trace.Assumptions]
+
+noncomputable instance recorder_typed_pointsto :
+    TypedPointsto (GF := GF) runtime.trace.recorder where
+  typedPointstoDef l v dq := iprop(
+    "r" ∷ typedPointsto (structFieldRef runtime.trace.recorder go!"r" l) v.r' dq ∗
+    "headerReceived" ∷ typedPointsto (structFieldRef runtime.trace.recorder go!"headerReceived" l) v.headerReceived' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance recorder_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) runtime.trace.recorder runtime.trace.recorder.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance recorder_access_load_r (l : Loc) (v : runtime.trace.recorder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.recorder go!"r" l) v.r' dq)
+      (typedPointsto (structFieldRef runtime.trace.recorder go!"r" l) v.r' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance recorder_access_store_r (l : Loc) (v : runtime.trace.recorder) (r' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.recorder go!"r" l) v.r' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.recorder go!"r" l) r' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with r' := r' } : runtime.trace.recorder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance recorder_access_load_headerReceived (l : Loc) (v : runtime.trace.recorder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.recorder go!"headerReceived" l) v.headerReceived' dq)
+      (typedPointsto (structFieldRef runtime.trace.recorder go!"headerReceived" l) v.headerReceived' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance recorder_access_store_headerReceived (l : Loc) (v : runtime.trace.recorder) (headerReceived' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.recorder go!"headerReceived" l) v.headerReceived' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.recorder go!"headerReceived" l) headerReceived' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with headerReceived' := headerReceived' } : runtime.trace.recorder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end recorder
+
 namespace traceMultiplexer
 section def_
 
@@ -405,12 +661,118 @@ variable [sem : go.Semantics]
 variable [package_sem' : runtime.trace.Assumptions]
 
 noncomputable instance traceMultiplexer_typed_pointsto :
-    TypedPointsto (GF := GF) runtime.trace.traceMultiplexer :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) runtime.trace.traceMultiplexer where
+  typedPointstoDef l v dq := iprop(
+    "Mutex" ∷ typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"Mutex" l) v.Mutex' dq ∗
+    "enabled" ∷ typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"enabled" l) v.enabled' dq ∗
+    "subscribers" ∷ typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"subscribers" l) v.subscribers' dq ∗
+    "subscribersMu" ∷ typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"subscribersMu" l) v.subscribersMu' dq ∗
+    "traceStartWriter" ∷ typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"traceStartWriter" l) v.traceStartWriter' dq ∗
+    "flightRecorder" ∷ typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"flightRecorder" l) v.flightRecorder' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance traceMultiplexer_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) runtime.trace.traceMultiplexer runtime.trace.traceMultiplexer.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) runtime.trace.traceMultiplexer runtime.trace.traceMultiplexer.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance traceMultiplexer_access_load_Mutex (l : Loc) (v : runtime.trace.traceMultiplexer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"Mutex" l) v.Mutex' dq)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"Mutex" l) v.Mutex' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance traceMultiplexer_access_store_Mutex (l : Loc) (v : runtime.trace.traceMultiplexer) (Mutex' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"Mutex" l) v.Mutex' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"Mutex" l) Mutex' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Mutex' := Mutex' } : runtime.trace.traceMultiplexer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance traceMultiplexer_access_load_enabled (l : Loc) (v : runtime.trace.traceMultiplexer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"enabled" l) v.enabled' dq)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"enabled" l) v.enabled' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance traceMultiplexer_access_store_enabled (l : Loc) (v : runtime.trace.traceMultiplexer) (enabled' : _root_.Perennial.sync.atomic.Bool') :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"enabled" l) v.enabled' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"enabled" l) enabled' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with enabled' := enabled' } : runtime.trace.traceMultiplexer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance traceMultiplexer_access_load_subscribers (l : Loc) (v : runtime.trace.traceMultiplexer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"subscribers" l) v.subscribers' dq)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"subscribers" l) v.subscribers' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance traceMultiplexer_access_store_subscribers (l : Loc) (v : runtime.trace.traceMultiplexer) (subscribers' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"subscribers" l) v.subscribers' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"subscribers" l) subscribers' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with subscribers' := subscribers' } : runtime.trace.traceMultiplexer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance traceMultiplexer_access_load_subscribersMu (l : Loc) (v : runtime.trace.traceMultiplexer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"subscribersMu" l) v.subscribersMu' dq)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"subscribersMu" l) v.subscribersMu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance traceMultiplexer_access_store_subscribersMu (l : Loc) (v : runtime.trace.traceMultiplexer) (subscribersMu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"subscribersMu" l) v.subscribersMu' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"subscribersMu" l) subscribersMu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with subscribersMu' := subscribersMu' } : runtime.trace.traceMultiplexer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance traceMultiplexer_access_load_traceStartWriter (l : Loc) (v : runtime.trace.traceMultiplexer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"traceStartWriter" l) v.traceStartWriter' dq)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"traceStartWriter" l) v.traceStartWriter' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance traceMultiplexer_access_store_traceStartWriter (l : Loc) (v : runtime.trace.traceMultiplexer) (traceStartWriter' : _root_.Perennial.io.Writer) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"traceStartWriter" l) v.traceStartWriter' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"traceStartWriter" l) traceStartWriter' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with traceStartWriter' := traceStartWriter' } : runtime.trace.traceMultiplexer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance traceMultiplexer_access_load_flightRecorder (l : Loc) (v : runtime.trace.traceMultiplexer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"flightRecorder" l) v.flightRecorder' dq)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"flightRecorder" l) v.flightRecorder' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance traceMultiplexer_access_store_flightRecorder (l : Loc) (v : runtime.trace.traceMultiplexer) (flightRecorder' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"flightRecorder" l) v.flightRecorder' (DFrac.own 1))
+      (typedPointsto (structFieldRef runtime.trace.traceMultiplexer go!"flightRecorder" l) flightRecorder' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with flightRecorder' := flightRecorder' } : runtime.trace.traceMultiplexer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end traceMultiplexer

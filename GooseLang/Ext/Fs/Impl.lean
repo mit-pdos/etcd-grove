@@ -8,8 +8,8 @@ A node's files and directories as Linux exposes them to one process: the directo
 fixed roots (`Tree.lean`); each file's page cache and, byte by byte, what its disk may hold after a
 crash; and the process's fds, directory fds, system calls in flight and read-only shared mappings.
 The machine's part (`FsState`) survives the process; the process's part (`ProcState`) does not.
-And the environment the program is launched with (`OsState.env`), which `Getenv` reads and every
-restart keeps (#80: until 2026-12-04 part of core GooseLang's state).
+And the environment the program is launched with (`OsState.environ`), which `Getenv` and `EnvAt`
+read and every restart keeps (#80: until 2026-12-04 part of core GooseLang's state).
 
 **The stock-ext4 configuration** (the one target; `notes/axiom-review/fs-config/README.md`, whose `check.sh`
 checks a machine against it and whose `mkfs-mount.sh` every experiment uses). Linux 7.0, x86-64,
@@ -74,10 +74,12 @@ describe otherwise) and a `sync(2)` has made everything it left durable (a super
 before restarting the program, e.g. systemd's `ExecStartPre=/bin/sync`): with no failed
 writeback, the disk then holds the page cache and the journal is committed, so a process's
 restart is the machine crash that keeps everything, and the model has machine crashes only. **Every
-start of the program after the first gets the environment of the first** (`envp`, `OsState.env`;
-#80, 2026-12-04): whatever restarts the program relaunches it with its launch environment, as a
-supervisor with a fixed unit does, and etcd-grove's robustness harness (`examples/lib/robust/run.go`,
-the same `cmd.Env` for every start); `MachineCrash` keeps `env` (`env_restart_env.go`). The
+start of the program after the first gets the environment of the first** (`envp`, `OsState.environ`;
+#80, 2026-12-04): whatever restarts the program relaunches it with its launch environment, as
+etcd-grove's robustness harness does (`examples/lib/robust/run.go`, the same `cmd.Env` for every
+start); `MachineCrash` keeps `environ` (`env_restart_env.go`). A supervisor that gives each start
+variables of its own (systemd's `INVOCATION_ID`, a new value at every start of a unit) is outside
+this assumption, even with a fixed unit. The
 device honours cache flushes, has no media errors, and never returns garbage: a write it was
 doing when the power went leaves each byte with its old or its new value (SQLite's "linear"
 sector writes, `https://www.sqlite.org/atomiccommit.html`; nothing is assumed about which).
@@ -440,29 +442,45 @@ structure ProcState where
 def ProcState.empty : ProcState :=
   { fds := ∅, dfds := ∅, inflight := ∅, maps := ∅, calls := ∅, ofds := ∅, mapDesc := ∅ }
 
+/-- The key of an environment entry, as Go's `copyenv` splits it (`syscall/env_unix.go`): the text
+before the entry's first `=` (byte 61), possibly empty; none for an entry without `=`. -/
+def envKey (e : GoString) : Option GoString :=
+  if 61#8 ∈ e then some (e.takeWhile (· ≠ 61#8)) else none
+
+/-- The value of the key `k` in the environment `l`, Go's `copyenv` and `Getenv` (an entry's value is
+the text after its first `=`): the value of the first entry whose key is `k`; `""` when there is
+none, and for the empty key (even if an entry starts with `=`). A key containing `=` is no entry's. -/
+def envOf (l : List GoString) (k : GoString) : GoString :=
+  match l.find? (fun e => decide (k ≠ [] ∧ envKey e = some k)) with
+  | some e => (e.dropWhile (· ≠ 61#8)).drop 1
+  | none => []
+
 /-- A node's state: the machine's and the process's, and the environment the machine's program is
 launched with. -/
 structure OsState where
   fs : FsState
   proc : ProcState
-  /-- **The process environment** (#80, 2026-12-04; until then core GooseLang's `state.env`,
-  Perennial `3d7ac3016`): the environment the kernel handed the program at launch (`envp`), as Go's
-  `syscall.Getenv` reads it. For a non-empty key `k` that contains no `=`, `env k` is the text after
-  the first `=` of the first entry that contains `=` and whose text before its first `=` is `k` (Go's
-  `copyenv` keeps the first of duplicate keys and ignores entries without `=`), and `""` when there
-  is none; for any other key (the empty key, a key containing `=`), `""`. Unset and set-to-empty
-  are not told apart (`os.Getenv` does not tell them apart either). No step changes it: Go's setters
-  (`os.Setenv`/`Unsetenv`/`Clearenv`, `syscall`'s) have no translation or model, so a program
-  reaching one is stuck; a crash keeps it (`MachineCrash`, the environment's "Restarts"). The
-  semantics allows any function, including ones no real `envp` produces: a theorem over every `env`
-  covers every real one. `FsInit` puts no condition on it. Go examples:
-  `examples/osfs/semantics/env_getenv.go` (measured), `env_restart_env.go`; read by `GetenvStep`. -/
-  env : GoString → GoString
+  /-- **The process environment** (#80, 2026-12-04, as a function; the list since 2026-12-24): the
+  environment the program starts with, its entries in order, as Go's `runtime_envs()` returns them (the
+  launch environment `envp`; for a setuid or setgid program the Go runtime first sets `GOTRACEBACK=none`
+  in it, `runtime/security_unix.go`): duplicate keys, entries without `=`, entries starting with `=` and
+  empty entries included. `Getenv` reads it through `OsState.env`, `EnvAt` entry by entry. No step
+  changes it: Go's setters (`os.Setenv`/`Unsetenv`/`Clearenv`, `syscall`'s) have no translation or
+  model, so a program reaching one is stuck; a crash keeps it (`MachineCrash`, the environment's
+  "Restarts"). The semantics allows any list, including ones no real `envp` produces (an entry
+  containing a NUL byte, more than the kernel's `ARG_MAX`): a theorem over every `environ` covers
+  every real one. `FsInit` puts no condition on it. Go examples: `examples/osfs/semantics/env_getenv.go`,
+  `env_environ.go` (measured), `env_restart_env.go`; read by `GetenvStep` and `EnvAtStep`. -/
+  environ : List GoString
+
+/-- The environment as Go's `syscall.Getenv` reads it: the value of each key (`envOf`), `""` when it
+has none. Unset and set-to-empty are not told apart (`os.Getenv` does not tell them apart either). -/
+def OsState.env (st : OsState) : GoString → GoString := envOf st.environ
 
 instance : Inhabited OsState :=
   ⟨{ fs := { roots := [], treeDur := ∅, metaLog := [], committed := fun _ => False,
                 files := ∅, nextIno := 0, stamp := 0 }
-     proc := ProcState.empty, env := fun _ => go!"" }⟩
+     proc := ProcState.empty, environ := [] }⟩
 
 /-- The Linux file extension. Its values are the tokens of in-flight changes; it has no global
 state. -/
@@ -737,7 +755,7 @@ def OsState.metaEnd (st : OsState) (t : Nat) : OsState :=
 def OsState.metaDo (st : OsState) (o : MetaOp) (start : Nat) : OsState :=
   { fs := { st.fs with metaLog := st.fs.metaLog ++ [⟨o, start⟩] },
     proc := { st.proc with dfds := GMap.fmap (·.note o) st.proc.dfds },
-    env := st.env }
+    environ := st.environ }
 
 /-- `st` with the next inode number taken. -/
 def OsState.takeIno (st : OsState) : OsState :=
@@ -1417,11 +1435,24 @@ def GetenvStep (op : String) (v : val) (h : GMap Loc (NonAtomic val)) (st : OsSt
     (h' : GMap Loc (NonAtomic val)) (st' : OsState) : Prop :=
   op = "Getenv" ∧ ∃ k : GoString, v = #k ∧ e' = Val (#(st.env k)) ∧ h' = h ∧ st' = st
 
+/-- **`EnvAt(i)`**: the `i`th entry of the environment the program was launched with
+(`OsState.environ`) and `true`, or `""` and `false` when it has no more than `i` entries; nothing
+changing, the heap included. Not a system call, so it cannot fail. The trusted model of `syscall`'s
+primitive stub `envAt` (`TrustedCode/syscall.lean`), under `Environ`'s Go model. Go example:
+`examples/osfs/semantics/env_environ.go`. -/
+def EnvAtStep (op : String) (v : val) (h : GMap Loc (NonAtomic val)) (st : OsState) (e' : Expr)
+    (h' : GMap Loc (NonAtomic val)) (st' : OsState) : Prop :=
+  op = "EnvAt" ∧ ∃ i : w64, v = #i ∧
+    e' = Val (PairV (#(st.environ.getD i.toNat [])) (#(decide (i.toNat < st.environ.length)))) ∧
+    h' = h ∧ st' = st
+
 /-- The step relation: an operation's step, the heap rendered from the new state (`FsStepV`);
-`mmap`'s step to itself with no room for the mapping (`MmapStall`); or `Getenv`'s (`GetenvStep`). -/
+`mmap`'s step to itself with no room for the mapping (`MmapStall`); or a read of the environment
+(`GetenvStep`, `EnvAtStep`). -/
 def FsStep (op : String) (v : val) (h : GMap Loc (NonAtomic val)) (st : OsState) (_g : Unit)
     (e' : Expr) (h' : GMap Loc (NonAtomic val)) (st' : OsState) (_g' : Unit) : Prop :=
-  FsStepV op v h st () e' h' st' () ∨ MmapStall op v h st e' h' st' ∨ GetenvStep op v h st e' h' st'
+  FsStepV op v h st () e' h' st' () ∨ MmapStall op v h st e' h' st' ∨ GetenvStep op v h st e' h' st' ∨
+    EnvAtStep op v h st e' h' st'
 
 end step
 
@@ -1454,7 +1485,7 @@ def Named (m : Tree) (i : Ino) : Prop := ∃ j b, m.entry j b = some (.file i)
 replayed in log order, a set that holds the committed ones and is closed under `Follows` (what the
 journal may have on disk), all of it durable; every file it names is what a crash may leave of its
 file (`CrashFile`); every other file is gone; the process has nothing open or in flight; and the
-program is relaunched with the environment it was launched with (`env`, the environment's
+program is relaunched with the environment it was launched with (`environ`, the environment's
 "Restarts": an assumption about the deployment, `env_restart_env.go`). -/
 def MachineCrash (st st' : OsState) : Prop :=
   st'.proc = ProcState.empty ∧ st'.fs.roots = st.fs.roots ∧ st'.fs.metaLog = [] ∧
@@ -1464,7 +1495,7 @@ def MachineCrash (st st' : OsState) : Prop :=
   (∀ i, (Named st'.fs.treeDur i →
       ∃ f f', st.fs.files !! i = some f ∧ CrashFile st i f f' ∧ st'.fs.files !! i = some f') ∧
     (¬ Named st'.fs.treeDur i → st'.fs.files !! i = none)) ∧
-  st'.env = st.env
+  st'.environ = st.environ
 
 /-- A crash: of the machine (a process's restart is one, by the environment's assumption). -/
 def OsCrash (st st' : OsState) : Prop := MachineCrash st st'

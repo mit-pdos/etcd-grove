@@ -6,6 +6,9 @@ public import GeneratedProof.flag
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.go_uber_org.zap
 public import Perennial.GeneratedProof.maps
+public import Perennial.GeneratedProof.sort
+public import Perennial.GeneratedProof.strconv
+public import Perennial.GeneratedProof.strings
 public import Perennial.GeneratedProof.sync
 public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.Golang.Theory

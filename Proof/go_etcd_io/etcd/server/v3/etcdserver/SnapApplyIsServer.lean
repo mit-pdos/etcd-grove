@@ -56,7 +56,7 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
       srvClusterAddr s ↦□ cl ∗
       isServerCI s (snapγ γ π0 d'.γB) ci γr.raft.raft.cl TRow.triv Lk CIP ∗ HkS (snapγ γ π0 d'.γB) ci γr.raft.raft.cl (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True))) ρ.lw #g ∗
       -- (2026-11-02, branch `snap-window`) the new backend's hooks, the server's `s.beHooks`
-      srvLessorAddr s ↦□ lease.lessorIface lp ∗
+      srvLessorAddr s ↦□ lease.lessorIface lp ∗ srvAlarmStoreAddr s ↦□ al ∗
       lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗ lease.lessorCfg lp ∗
       lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
       backend.hooksAt d'.be (storage.hooksIface hk) ∗ structFieldRef EtcdServer go!"beHooks" s ↦□ hk ∗
@@ -73,7 +73,7 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
   subst hP
   unfold isServerM srvFieldsAtM
   iintro ⟨⟨%Hrd, #Hci, #Hlp, Hv, #Hat, #Hgen, #Hrn, %Htb, %Hon, -⟩, #Hcl, #Hci', #Hhook,
-    #Hlpf, #Hlinv, #Hlcfg, #Hlmt, #HhkAt, #HbhF, #Hrr, #Hlock⟩
+    #Hlpf, #Half, #Hlinv, #Hlcfg, #Hlmt, #HhkAt, #HbhF, #Hrr, #Hlock⟩
   icases Hv with ⟨%v, Hf⟩
   icases Hf with ⟨#Hlg, #Hlgn, #Hw, #Hwi, %HP, %Henv, #Hhk, #Hles, #Hlok, #Hfc, #Hal,
     #Hclv, #Hrc, #Hq, #Hlm, #Hmid, #Hli, #He, #Ht, #Hn, #Has, #Hbeh, #Hlcl⟩
@@ -100,7 +100,7 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
   have hfix : srvLpFix s ρ.kv E := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv; exact h
   have hgate : ((fun _ : mvcc.KBReal => PrNew) = (fun _ _ => iprop(True)) →
-      E.lpRow = none ∧ (ρ.kv.au = true → γ.rd = false ∧ E.adminGate)) ∧
+      E.lpRow = none ∧ (ρ.kv.au = true → E.adminGate)) ∧
       (E.adminGate → (fun _ : mvcc.KBReal => PrNew) = (fun _ _ => iprop(True))) := by
     obtain ⟨⟨hopen, -⟩, hwrite⟩ := Henv.2.2.1.2.2.2
     constructor
@@ -147,7 +147,7 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
   · ipureintro; exact ⟨rfl, hlp, secured, rfl, fun h => hsec (congrFun h d')⟩
   simp only [snapE_γ, snapE, apply.AEnv.onBe]
   rw [srvLpFix.mt hfix]
-  iframe Hlpf Hlinv Hlcfg Hlmt
+  iframe Half Hlpf Hlinv Hlcfg Hlmt
   iintro !> _
   iExactEq Hrr; rfl
 

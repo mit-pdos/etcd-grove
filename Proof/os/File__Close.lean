@@ -3,6 +3,7 @@ The proof of `Spec/os/File__Close.lean`: a store of -1 to the fd field, and `wp_
 -/
 module
 
+public import Proof.errors.OsErr
 public import Spec.os.File__Close
 public import Proof.os.ErrorOk
 public import GooseLang.Ext.Fs.NoMapLockErrSpecs
@@ -25,13 +26,13 @@ variable [sem : go.Semantics]
 variable [os.Assumptions]
 
 /-- `os.File.Close.spec` without the error witness (session S6: a helper of the proof below). -/
-private abbrev os.File.Close.tripleOld : Prop :=
+private abbrev os.File.Close.tripleOld (E : GoInterface → IProp GF) : Prop :=
   ∀ (f : Loc) (fd : w64) (name : GoString) (d : OsFd),
   {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name (DFrac.own 1) ∗
       osFd (GF := GF) fd (DFrac.own 1) d ∗ lockToks (GF := GF) fd d }}
     (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err; os.ownFile f (-1 : w64) name (DFrac.own 1) ∗
-      fmtErrorOkOrNil err }}
+      errOrNil E err }}
 
 /-- `os.File.Close.spec` over a semantics with no errors (the former `os.File.Close.specNoErr`). -/
 private abbrev os.File.Close.tripleNE : Prop :=
@@ -42,7 +43,7 @@ private abbrev os.File.Close.tripleNE : Prop :=
     (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #()))
   {{ RET #(interface.nil : GoInterface); os.ownFile f (-1 : w64) name (DFrac.own 1) }}
 
-private theorem os.File.Close.wp_proofOld : os.File.Close.tripleOld (GF := GF) (hG := hG) := by
+private theorem os.File.Close.wp_proofOld (E : GoInterface → IProp GF) [OsErr E] : os.File.Close.tripleOld E (GF := GF) (hG := hG) := by
   intro f fd name d
   unfold os.ownFile
   wp_start as ⟨#Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hosfd, Hlt⟩
@@ -65,7 +66,7 @@ private theorem os.File.Close.wp_proofOld : os.File.Close.tripleOld (GF := GF) (
   by_cases he : e = W64 0
   · rw [decide_eq_true he]
     try wp_auto
-    ihave #Hokn := (EtcdGrove.fmtErrorOkOrNil_nil (GF := GF))
+    ihave #Hokn := (errOrNil_nil E)
     iapply HΦ
     iframe Hokn
     iexists inner
@@ -73,8 +74,8 @@ private theorem os.File.Close.wp_proofOld : os.File.Close.tripleOld (GF := GF) (
     (repeat' isplitl []) <;> iassumption
   · rw [decide_eq_false he]
     try wp_auto
-    wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he $$ Hn Hsys as %pe #Hok
-    ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
+    wp_apply modelWrapErrno_osErr E _ inner name e he $$ Hn Hsys as %pe #Hok
+    ihave #Hokn := errOrNil_of E _ $$ Hok
     iapply HΦ
     iframe Hokn
     iexists inner
@@ -106,9 +107,8 @@ private theorem os.File.Close.wp_proofNE : os.File.Close.tripleNE (GF := GF) (hG
   iframe
   (repeat' isplitl []) <;> iassumption
 
-/-- **`Close.spec`**: by cases on `FsNoErr`, the error-free triple (`nil`) or the one without the
-witness. -/
-theorem os.File.Close.wp_proof : os.File.Close.spec (GF := GF) (hG := hG) := by
+/-- `wp_proof` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem os.File.Close.wp_proofErr (E : GoInterface → IProp GF) [OsErr E] : os.File.Close.specErr E (GF := GF) (hG := hG) := by
   intro f fd name d
   iintro %Φ Hpre HΦ
   by_cases hne : FsNoErr
@@ -121,13 +121,18 @@ theorem os.File.Close.wp_proof : os.File.Close.spec (GF := GF) (hG := hG) := by
     iframe Hfo
     isplitl []
     · ipureintro; left; rfl
-    iapply EtcdGrove.fmtErrorOkOrNil_nil
-  · iapply os.File.Close.wp_proofOld f fd name d $$ Hpre
+    iapply errOrNil_nil E
+  · iapply os.File.Close.wp_proofOld E f fd name d $$ Hpre
     inext
     iintro %err ⟨Hfo, #Hok⟩
     iapply HΦ
     iframe Hfo Hok
     ipureintro; right; exact hne
+
+/-- **`Close.spec`**: by cases on `FsNoErr`, the error-free triple (`nil`) or the one without the
+witness. -/
+theorem os.File.Close.wp_proof : os.File.Close.spec (GF := GF) (hG := hG) :=
+  os.File.Close.wp_proofErr (fmtErrorOk (GF := GF) (hG := hG))
 
 end proof
 

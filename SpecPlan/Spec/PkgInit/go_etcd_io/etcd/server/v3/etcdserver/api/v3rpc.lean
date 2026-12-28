@@ -35,6 +35,7 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.txn
 public import Perennial.Proof.errors.Base
 public import Perennial.Proof.io.Base
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.lease
+public import Perennial.Proof.crypto.sha256.Base
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.config
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.errors
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.version

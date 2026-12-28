@@ -1,6 +1,6 @@
 /-
 `(*leasepb.LeaseInternalResponse).PbModelClone()` (#37 S4.3 batch F, by the S4.1 recipe; `proto.Clone`): a frozen receiver merged into a new
-`LeaseInternalResponse{}`, its sub-messages then frozen: the owned object holding exactly its content. Lean-first.
+`LeaseInternalResponse{}`: the decoded object (`leaseIntRespDecC`) holding exactly its content. Lean-first.
 -/
 module
 
@@ -29,7 +29,7 @@ abbrev LeaseInternalResponse.PbModelClone.spec : Prop :=
   {{ (i : GoInterface), RET #i;
       if l = null then ⌜i = interface.mkOk (go.GoType.PointerType leasepb.LeaseInternalResponse.ty) #l⌝
       else ∃ l' : Loc, ⌜i = interface.mkOk (go.GoType.PointerType leasepb.LeaseInternalResponse.ty) #l'⌝ ∗
-        leaseIntRespOwnC l' c }}
+        leaseIntRespDecC l' c }}
 
 end spec
 

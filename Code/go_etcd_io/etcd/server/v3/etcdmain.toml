@@ -1,0 +1,16 @@
+# (real start-up, 2026-12-24) etcd's `main` package, with bodies, but for the `gateway` and `grpc-proxy` subcommands'
+# run functions, which `etcdmain.Main` reaches only with that first argument (notes/real-startup-plan.md)
+translate = ["*", "!startGateway", "!stripSchema", "!startGRPCProxy", "!checkArgs", "!mustNew*", "!newProxy*", "!newClientCfg", "!newTLS",
+  "!mustListenCMux", "!newGRPCProxyServer", "!mustMatchHTTPListener", "!mustHTTPServer", "!maybeServeMetrics", "!startServe",
+  "!newHTTPTransport", "!mustMetricsListener", "!grpcProxyLogger", "!grpcProxyLogger.*", "!logFieldsFromPayload", "!protoToJSON",
+  "!reportable", "!discoverEndpoints", "!config.configFromFile"]
+imports = ["!*", "errors", "flag", "fmt", "math", "io", "strconv", "net/url", "github.com/golang/protobuf/jsonpb", "github.com/spf13/pflag", "github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors",
+  "go.etcd.io/etcd/client/v3", "go.etcd.io/etcd/client/pkg/v3/transport", "go.etcd.io/etcd/pkg/v3/featuregate", "go.etcd.io/etcd/server/v3/etcdserver", "go.etcd.io/etcd/server/v3/etcdserver/api/v3discovery", "os", "runtime", "strings", "time",
+  "github.com/coreos/go-systemd/v22/daemon", "github.com/spf13/cobra", "go.uber.org/zap", "google.golang.org/grpc",
+  "go.etcd.io/etcd/api/v3/version", "go.etcd.io/etcd/client/pkg/v3/fileutil", "go.etcd.io/etcd/client/pkg/v3/logutil",
+  "go.etcd.io/etcd/client/pkg/v3/types", "go.etcd.io/etcd/pkg/v3/flags", "go.etcd.io/etcd/pkg/v3/osutil",
+  "go.etcd.io/etcd/server/v3/embed", "go.etcd.io/etcd/server/v3/etcdserver/errors", "go.etcd.io/etcd/server/v3/features",
+  "golang.org/x/crypto/bcrypt", "go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp", "go.etcd.io/etcd/server/v3/proxy/grpcproxy",
+  "go.etcd.io/etcd/client/v3/leasing", "go.etcd.io/etcd/client/v3/namespace", "go.etcd.io/etcd/client/v3/ordering",
+  "go.etcd.io/etcd/server/v3/proxy/tcpproxy"]
+translate_types = true

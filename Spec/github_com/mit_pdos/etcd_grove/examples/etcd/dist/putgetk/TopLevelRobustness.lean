@@ -34,14 +34,14 @@ colliding id prefixes); `TestMemberIDEtcd`: `MemberID` is etcd's id on 3000.
   one conf change per peer, ...): what `bootstrap` produces, at the ids etcd computes (`idsOf`); the ids'
   own conditions are the program's check, not an assumption;
 - carried over from `putget_safe` until converted to axioms in their functions' files (the survey of
-  2026-11-24): the server's workload and environment assumptions (`backendUnderQuota`, ...) (`context`'s two
+  2026-11-24): the server's workload and environment assumptions (`grpcRepliesFit`, ...) (`context`'s two
   classes `Hctx`, `Hcec` until ctx-leaf-fix, 2026-11-25: theorems since);
 - what `bootstrap` computes at each member's URLs (`Hbgo : BootGoK peers clients ps ctxs`: the peers `ps`,
   the contexts `ctxs`, the peer-URL directory and each member's id are Go's values, `bootGo.*`, and the
-  cluster has **at most `etcd_dist.typed.maxMembers` (1000) members**, the interim axiom `bootstrap.wp_proof_dist`'s shape): facts of the
+  cluster has **at most `etcd_dist.typed.maxMembers` (1000) members**): facts of the
   configuration, not yet evaluated in Lean. (Until 2026-11-25 the members' named Iris assumptions `Hprem`, every
-  member's `bootstrap` contract at every ghost-state instance; now the interim axiom
-  `bootstrap.wp_proof_dist`, from which the member boot derives the contract);
+  member's `bootstrap` contract at every ghost-state instance; until
+  2026-12-28 an interim axiom; now the member boot derives the contract from the proved `bootstrap.spec`);
 - initial-state assumptions (plain conditions on each machine's initial state, written in the statement):
   `ETCD_VERIFY` unset or empty on every member (`HEnv`, over `σs i`'s environment) and gRPC's binary logging
   off on every machine (`Hbinlog`), as `putget_safe`'s (env80, 2026-12-02: until then `EtcdVerifyOff`)
@@ -97,7 +97,7 @@ def putgetK_safe.spec : Prop :=
     (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (Hbl : BootLogFacts (idsOf peers) ps ctxs boot)
     -- the server's workload and environment (putget_safe's)
-    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
+    (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     -- what bootstrap computes at each member's URLs, and at most `etcd_dist.typed.maxMembers` members (the interim axiom's shape)
     (Hbgo : BootGoK peers clients ps ctxs)

@@ -89,20 +89,28 @@ theorem hasExt_localStart [GooseExts] [GooseSemantics] [GooseInterp] {X : GooseE
   rw [ExtInterp.localStart_cast hX.interp_eq'] at H
   exact H
 
+/-- `localStart_fsEnv` for the environment's entries (`environ`, which `Fs.fsEnviron` reads). -/
+theorem localStart_fsEnviron [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt]
+    [HasExt Fs.fsExt] {GF : BundledGFunctors} [L : GooseLocalGS GF] (w : ExtsLocalState exts) :
+    extsLocalStart (GF := GF) w ⊢
+      ⌜(Fs.gooseOsGS (L := L)).environ = (extLocal Fs.fsExt w).environ⌝ ∗
+        extsLocalStart (GF := GF) w := by
+  have H0 : extsLocalStart (GF := GF) (L := L) w ⊢
+      Fs.osLocalStart (Fs.gooseOsGS (L := L)) (extLocal Fs.fsExt w) :=
+    hasExt_localStart (X := Fs.fsExt) w
+  have H1 : extsLocalStart (GF := GF) (L := L) w ⊢
+      ⌜(Fs.gooseOsGS (L := L)).environ = (extLocal Fs.fsExt w).environ⌝ :=
+    H0.trans (by unfold Fs.osLocalStart; exact sep_elim_left)
+  exact (and_intro H1 .rfl).trans persistent_and_sep_mp
+
 /-- **The environment a machine is launched with, out of its start resources** (#80): with the Linux
 extension in the list, the local start resources say the generation's environment (`Fs.gooseOsGS`'s
 `env`, which `Fs.fsEnv` reads) is the machine's initial one (`Fs.osLocalStart`); the resources are kept. -/
 theorem localStart_fsEnv [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt]
     [HasExt Fs.fsExt] {GF : BundledGFunctors} [L : GooseLocalGS GF] (w : ExtsLocalState exts) :
     extsLocalStart (GF := GF) w ⊢
-      ⌜(Fs.gooseOsGS (L := L)).env = (extLocal Fs.fsExt w).env⌝ ∗ extsLocalStart (GF := GF) w := by
-  have H0 : extsLocalStart (GF := GF) (L := L) w ⊢
-      Fs.osLocalStart (Fs.gooseOsGS (L := L)) (extLocal Fs.fsExt w) :=
-    hasExt_localStart (X := Fs.fsExt) w
-  have H1 : extsLocalStart (GF := GF) (L := L) w ⊢
-      ⌜(Fs.gooseOsGS (L := L)).env = (extLocal Fs.fsExt w).env⌝ :=
-    H0.trans (by unfold Fs.osLocalStart; exact sep_elim_left)
-  exact (and_intro H1 .rfl).trans persistent_and_sep_mp
+      ⌜(Fs.gooseOsGS (L := L)).env = (extLocal Fs.fsExt w).env⌝ ∗ extsLocalStart (GF := GF) w :=
+  (localStart_fsEnviron w).trans (sep_mono_left (pure_mono (congrArg Fs.envOf)))
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
@@ -398,6 +406,7 @@ theorem fsStartResG_of_localStart [G : GooseGlobalGS .hasLC GF] (L : GooseLocalG
   icases H0 $$ Hs with Hs
   unfold Fs.osLocalStart
   icases Hs with ⟨%Henv, Hs⟩
+  replace Henv := congrArg Fs.envOf Henv
   unfold Fs.osStart Fs.osStartF Fs.treeStart Fs.bytesMap Fs.metaMap
   icases Hs with ⟨⟨Hb, Hm, Hv⟩, Hd⟩
   ihave Hfs := Fs.start_files (Fs.gooseOsGS (L := L)) hdisk $$ [Hb Hm]
@@ -455,7 +464,7 @@ theorem crashBootWpE_of_G [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF]
   imodintro
   simp only []
   iframe HP
-  ipureintro; rw [hE']; exact hE
+  ipureintro; exact (congrArg Fs.envOf hE').trans hE
 
 /-- **A stable machine's boot program `e`, from the local state `σ`, is safe from `P`**, from the file
 start resources (`fsStartResG`), no package initialized and its main thread's token, with the bounds of
@@ -593,7 +602,7 @@ theorem crashBootWpET_of_GT [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF
   imodintro
   simp only []
   iframe HP
-  ipureintro; rw [hE']; exact hE
+  ipureintro; exact (congrArg Fs.envOf hE').trans hE
 
 /-- **Distributed crash adequacy as `Robust`, with the Linux file extension and `Robust`'s thread
 bound** (`robust_of_dist_crash_adequacyT` with the file extension's resources unpacked, as

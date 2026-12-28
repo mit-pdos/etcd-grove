@@ -134,7 +134,7 @@ theorem check.wp_proof
   intro s ρ E₀ lg γn id γc hlv
   wp_start as ⟨Hup, #Hinv, #Hlb⟩
   iunfold etcdstart.memberUp at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, #Hrd, #Halb, Hgo, Hlgr, Hrds, -, -, -, -, -, -⟩
+  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, #Hrd, #Halb, Hgo, Hlgr, Hrds, -, -, -, -, -, ⟨%γg, %ddR, Hkit, Hright⟩, -⟩
   -- (no-mode N3 m5a) the server at auth on, in a deployment with auth off
   obtain ⟨γa, hon⟩ := HEc.2.2.1
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
@@ -191,8 +191,8 @@ theorem check.wp_proof
       SortOrder' := W32 0, SortTarget' := W32 0, Serializable' := false, KeysOnly' := false,
       CountOnly' := false, MinModRevision' := W64 0, MaxModRevision' := W64 0,
       MinCreateRevision' := W64 0, MaxCreateRevision' := W64 0, unknownFields' := slice.nil,
-      sizeCache' := W32 0 } go!"k" go!"l" hkl (Or.inr (by simp))
-  imod Ha $$ [«$a1»] with #Hr
+      sizeCache' := W32 0 } go!"k" go!"l" hkl (Or.inr (by simp)) rfl
+  imod Ha $$ [«$a1»] with ⟨#Hr, #HrC⟩
   · isplitl [«$a1»]
     · iExactEq «$a1»
       congr 1
@@ -207,9 +207,15 @@ theorem check.wp_proof
   clear Ha
   -- the read call's resources (`srvRdCall`)
   iunfold srvServeStock at Hstk
-  icases Hstk with ⟨#Hb, Hpool, -⟩
-  have h1p : 1 ≤ srvRevokePoolN := by unfold srvRevokePoolN backend.rdPoolN; omega
-  icases bigSepL_replicate_one _ h1p $$ Hpool with ⟨⟨⟨Hmr, -⟩, -⟩, -⟩
+  icases Hstk with ⟨#Hb, -⟩
+  -- (#102 item 6, 2026-12-27) the store's reader: the member checked is not stopped again, its right given up
+  imod srvStopRight_giveUp s γg E _ _ _ _ _ $$ Hright with #Hnv
+  imod srvServeOpen_reader s E $$ [Hkit] with Hmr
+  · iunfold srvServeOpen
+    iexists γg
+    isplitr
+    · iexact Hnv
+    · iexact Hkit
   icases bigSepL_replicate_one _ etcdstart.one_le_memberReadN $$ Hrds with ⟨Hrr, -⟩
   imod monoNatLbOwn_0 (GF := GF) ρ.rd.committed with #Hc0
   iunfold srvGoRes at Hgo

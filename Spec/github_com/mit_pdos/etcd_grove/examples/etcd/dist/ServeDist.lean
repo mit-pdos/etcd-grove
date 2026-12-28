@@ -92,7 +92,7 @@ abbrev Serve_dist.spec
   (Γ.auth = true → ∀ a b : w64, Γ.au a = Γ.au b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
-      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+      ⌜v3rpc.ServerMethodSets ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv ∧
           (Γ.auth = false ∨ (ρ.rd.kv.hist = Γ.kv.hist ∧ Γ.cl = some ρ.rd.raft.raft.cl))⌝ ∗
       -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`
@@ -111,7 +111,7 @@ abbrev Serve_dist.spec
 the server keeps them) where `Serve_dist.spec` has `etcdstart.srvPeerCtl γn s mid`, which adds the transport's state
 `trState` (whose peers' stream writers reach net/http's `respWriterOpq`) and one of its reader tokens. The statement of
 `Serve_dist.wp_proof` (an axiom until 2026-12-19, since a theorem, `ServeOnNCLinked.lean`; under `leasePeersOk` until
-narrow R1, 2026-12-21, which put the trust-boundary axiom `EtcdServer.leaseTimeToLive.implOk_peerProto` in its place): it
+narrow R1, 2026-12-21, which put `EtcdServer.leaseTimeToLive.specPeer` in its place, an axiom until 2026-12-28): it
 asks less than `Serve_dist.spec` (`srvPeerCtl` gives the process fact, `srvPeerCtl_procOk`), which is the theorem
 `Serve_dist.wp_proof_lit`. True of Go: `Serve` builds the client gRPC
 server and its handlers, which never call the raft transport (the peer server is `PeerServe_dist`'s); of the peer
@@ -138,7 +138,7 @@ abbrev Serve_dist.specOff : Prop :=
   Γ.auth = false → leasePeersOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
-      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+      ⌜v3rpc.ServerMethodSets ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv⌝ ∗
       etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid) ∗
       -- (FIT (A) step 2, #81) the cluster's KV workload: auth off, its pin; on, none
@@ -159,7 +159,7 @@ abbrev Serve_dist.specOn : Prop :=
   (∀ a b : w64, Γ.au a = Γ.au b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
-      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+      ⌜v3rpc.ServerMethodSets ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv ∧ ρ.rd.kv.hist = Γ.kv.hist ∧ Γ.cl = some ρ.rd.raft.raft.cl⌝ ∗
       etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid) ∗
       -- (FIT (A) step 2, #81) the cluster's KV workload: auth off, its pin; on, none

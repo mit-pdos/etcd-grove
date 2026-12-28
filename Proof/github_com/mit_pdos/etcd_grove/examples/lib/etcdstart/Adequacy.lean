@@ -35,6 +35,7 @@ public import Perennial.GooseLang.AdequacyAlong
 public import Proof.runtime.Threads
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Metrics
 public import Proof.runtime.PkgInitRes
+public import Proof.runtime.StartCell
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeLevels
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.TopLevelDefs
 
@@ -67,13 +68,14 @@ variable {GF : BundledGFunctors}
 
 /-- **A program `init #() ;; body`, proved** (at the instance `hG`): the initializer's triple
 for some post-initialization map `getInit`, from the right to initialize and `R`, giving the
-package's predicate `I`; and the body's WP from `I`, the main thread's token and `B`. -/
+package's predicate `I`; and the body's WP from `I`, the main thread's token, the start being over (`startOver`: the
+package state given up after the initializer, 2026-12-24) and `B`. -/
 def progOk [hG : HeapGS .hasLC GF] (R B : IProp GF) (init : val) (body : Expr) (φ : val → Prop) :
     Prop :=
   ∃ (getInit : GoString → IProp GF) (I : IProp GF),
     ({{ ownInitializing getInit ∗ R }} (App (Val init) (Val #()))
       {{ RET #(); ownInitializing getInit ∗ I }}) ∧
-    (⊢ I -∗ threadTok -∗ B -∗ WP body @ Stuckness.NotStuck; ⊤ {{ v, ⌜φ v⌝ }})
+    (⊢ I -∗ threadTok -∗ startOver -∗ B -∗ WP body @ Stuckness.NotStuck; ⊤ {{ v, ⌜φ v⌝ }})
 
 /-- `progOk`'s WP of the whole program, from the empty package state. -/
 theorem wp_of_progOk [hG : HeapGS .hasLC GF] (R B : IProp GF) (init : val) (body : Expr)
@@ -84,9 +86,13 @@ theorem wp_of_progOk [hG : HeapGS .hasLC GF] (R B : IProp GF) (init : val) (body
   iintro Hgs Htok HR HB
   ihave Hown := (ownInitializing_of_empty getInit) $$ Hgs
   imodintro
-  wp_apply Hinit $$ [Hown HR] as ⟨-, HI⟩
+  wp_apply Hinit $$ [Hown HR] as ⟨Hown, HI⟩
   · iframe
-  iapply Hbody $$ HI Htok HB
+  ihave Hown := (ownInitializing_lb getInit) $$ Hown
+  iapply fupd_wp
+  imod (startOver_intro ⊤ getInit ∅) $$ Hown with #Hover
+  imodintro
+  iapply Hbody $$ HI Htok Hover HB
 
 /-- **A program `init #() ;; body` whose initializer takes no resource, proved** (`progOk`'s
 form for a program that registers no metric name and listens on no address). -/

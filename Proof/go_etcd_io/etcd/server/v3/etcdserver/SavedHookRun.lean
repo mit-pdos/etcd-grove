@@ -52,8 +52,8 @@ theorem savedHookQ_runQ (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM
     iapply mvcc.api.hookRun_lend
     iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ hf)
     iunfold savedHookQ at Hhook
-    ihave #Hh := Hhook $$ %st %i %t %rt %b %Loc.null %Loc.null %(default : backend.DBNames) %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))
-    rw [rdHeld_false γ γ.ph.bn γ.ph.bP Loc.null Loc.null _ _ hr]
+    ihave #Hh := Hhook $$ %st %i %t %rt %b %Loc.null %Loc.null %(default : backend.DBNames) %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) %false
+    rw [hookRd_false, rdHeld_false γ γ.ph.bn γ.ph.bP Loc.null Loc.null _ _ hr]
     imodintro
     iintro %Φ !> ⟨HP, Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩ HΦ
     iapply Hh $$ [HP Hst Happ Hrtm Hbe Hl] [Hu HΦ]
@@ -61,7 +61,7 @@ theorem savedHookQ_runQ (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM
       isplitr
       · ipureintro; exact Hf
       isplitr
-      · ipureintro; intro h; exact absurd (hr ▸ h) (by decide)
+      · ipureintro; exact ⟨fun h => Bool.noConfusion h, fun _ h => absurd (hr ▸ h) (by decide)⟩
       iempintro
     inext
     iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl, -⟩
@@ -76,11 +76,11 @@ theorem savedHookQ_runQ (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM
     iunfold apply.bkRd at Hbl
     iunfold backend.rtHeldBL at Hbl
     icases Hbl with ⟨%nm, Hbl⟩
-    ihave #Hh := Hhook $$ %st %i %t %rt %b %d.be %rtx %nm %rv
-    rw [rdHeld_true γ γ.ph.bn γ.ph.bP d.be rtx nm rv hr, hn, hp]
+    ihave #Hh := Hhook $$ %st %i %t %rt %b %d.be %rtx %nm %rv %false
+    rw [hookRd_false, rdHeld_true γ γ.ph.bn γ.ph.bP d.be rtx nm rv hr, hn, hp]
     iapply Hh $$ [HP Hst Happ Hrtm Hbe Hl Hbl] [Hu HΦ]
     · iframe HP Hst Happ Hrtm Hbe Hl Hct Hbl
-      ipureintro; exact ⟨Hf, fun _ => hb⟩
+      ipureintro; exact ⟨Hf, fun h => Bool.noConfusion h, fun _ _ => hb⟩
     inext
     iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl, Hbl⟩
     ihave Hbl := backend.rtHeldBL_intro d.γB d.P d.be rtx rv $$ Hbl

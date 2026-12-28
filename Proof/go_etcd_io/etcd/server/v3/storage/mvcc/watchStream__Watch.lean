@@ -42,10 +42,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 theorem mvcc.watchStream.Watch.wp_proof (hspan : trace.SpanFromContext.spec (GF := GF) (hG := hG)) :
     mvcc.watchStream.Watch.spec (GF := GF) (hG := hG) := by
-  intro w γ ι ctx cd key endk fcs kk e fs startRev Q
+  intro w γ ι rt ctx cd key endk fcs kk e fs startRev Q
   wp_start as ⟨Hws, Hrt, #Hctx, #Hk, #He, #Hfi, %Hsr, Hau⟩
   icases mvcc.api.isMvccWatchStream_open w γ ι $$ Hws with
-    ⟨%γw, %γc, %s, %st, %γo, %hι, #Hinv, #Hws, #Htp, #Hrp, -⟩
+    ⟨%γw, %γc, %s, %st, %γo, %hι, #Hinv, #Hws, #⟨Htp, Hrvk⟩, #Hrp, -⟩
   obtain ⟨hι, hγ⟩ := hι
   generalize hch : (ι : api.WsAbs).ch = ch at hι
   have hι' : ι = (mvcc.wsAbsOf γw ch γc : api.WsAbs) := hι
@@ -60,6 +60,7 @@ theorem mvcc.watchStream.Watch.wp_proof (hspan : trace.SpanFromContext.spec (GF 
   ihave Hwable2 := Hwable
   iunfold mvcc.isWatchable at Hwable2
   icases Hwable2 with ⟨%wi, %hwa, #Hwatch, #Hprog, #HprogAll, #Hrev⟩
+  ihave #Hwatch := Hwatch $$ %rt
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -153,9 +154,7 @@ theorem mvcc.watchStream.Watch.wp_proof (hspan : trace.SpanFromContext.spec (GF 
     wp_auto_lc 1
     -- the store's reader slot, from the handle's pool (given back after the registration)
     iapply fupd_wp
-    ihave Hrt : ownToks (GF := GF) γw.st.api.rdk 1 $$ [Hrt]
-    · iunfold mvcc.api.mvccReaders at Hrt; (try rw [hγ]); iexact Hrt
-    imod mvcc.watchReader_lend s st γw $$ [$Hlc1 $Hrp $Hrt] with ⟨HPR, Hloan⟩
+    imod mvcc.api.watchParams_lend s st γw _ rfl rt $$ [$Hlc1 $Hrp $Hrvk $Hrt] with ⟨HPR, Hloan⟩
     imodintro
     -- `AutoWatchID`: the first free id from `nextID`
     ihave IH : iprop(∃ n : w64, "HnextID" ∷ w.[watchStream, go!"nextID"] ↦ n ∗
@@ -227,9 +226,9 @@ theorem mvcc.watchStream.Watch.wp_proof (hspan : trace.SpanFromContext.spec (GF 
         iframe #
         ipureintro; exact ⟨Hsr, hidm⟩
       iapply fupd_wp
+      ihave HPR : (mvcc.storeWatchParams s st γw).R rt $$ [HPR]
+      · simp only [mvcc.storeWatchParams]; iexact HPR
       imod Hloan $$ HPR with Hrt
-      ihave Hrt : mvcc.api.mvccReaders (GF := GF) γw.st 1 $$ [Hrt]
-      · iunfold mvcc.api.mvccReaders; (try rw [← hγ]); iexact Hrt
       imodintro
       iunfold mvcc.api.watchBack at HBack
       icases HBack with ⟨⟨%σ, %S, HQ, %HSc⟩, Hids, %lm', Hm, %Hrep⟩

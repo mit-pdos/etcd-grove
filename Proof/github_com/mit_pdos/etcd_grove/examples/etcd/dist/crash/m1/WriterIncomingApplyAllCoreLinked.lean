@@ -224,6 +224,7 @@ abbrev applyAllPinnedLaw (fresh : Bool) (key : Option GName) [mvccSem : go_etcd_
     (reg : GName) (hrPin : γr.raft.raft = { (memberDataNU cn dep bl i).γ with reg := reg })
     (hγPin : γ = δ.withPh γ.ph),
     Mpin.Mem s γr nid γn.commit0 →
+    (∀ id, γr.raft.raft.cl.leaderIds ≠ GMap.listToSet [id]) →
     γn.commit0 < uint.nat sv.Metadata'.Index' →
     rtMax rtm rt ≠ W64 0 →
     E.authMode ≠ .any →
@@ -318,7 +319,7 @@ theorem etcdserver.EtcdServer.applyAll.wp_proofSnapPinnedSnapshot [HasExt reflec
     hClose hCRec hRAP hAP hMID hMembers hNUA hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hLead hTerm hFS hAG hRec
     hTODO hAE hBk hV hSINC hMsgGT hCM hSMS hGTo hRSn hImg hx hOnPlain hSRT Mpin hLA hHn TMo TMoh
   intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
-    sa ag r0 rtm reg hrPin hγPin hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hr0bk hraft hc0 hch hlog0 hγn hnI hbase hns
+    sa ag r0 rtm reg hrPin hγPin hMem hremote hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hr0bk hraft hc0 hch hlog0 hγn hnI hbase hns
     links prsW qo CIPc HkS IrIn QIn TMt TMht Chan row
   have hCP : ∀ cl greg gdn k tm rt, CIPc cl greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
     exact incomingCIP_srvCIP fresh gBoot ρ.lw
@@ -330,19 +331,27 @@ theorem etcdserver.EtcdServer.applyAll.wp_proofSnapPinnedSnapshot [HasExt reflec
   obtain ⟨ic, hEq, htake, hic, hdfSlot⟩ := hLA s γr nid γn.commit0 hMem
   let S := memberPinStore cn dep bl i L γdPin γf owner δ ic p key
   obtain ⟨hTk, hRm, hCb, hloc, hImgEq, hIM⟩ := hEq
+  have hmulti : ¬ ∃ id, γr.raft.raft.cl.leaderIds = GMap.listToSet [id] := by
+    rintro ⟨id, he⟩
+    exact hremote id he
+  have hids : ¬ ∃ id, cn.γ.cl.leaderIds = GMap.listToSet [id] := by
+    rw [hrPin] at hmulti
+    exact hmulti
   have hpathEq : ∀ (s : Loc) (γbe γlv : GName) (B : backend.BNames) (dd : GoString) (J : Fs.Ino),
       Mpin.pathAt s γbe γlv B dd J =
         incomingPath (pinTemp L cn dep bl i) (pinPermit L cn dep bl i γdPin γf key) s γbe γlv dd J key B := by
     intros
     unfold SrvLent.pathAt
     rw [hdfSlot]
-    cases key <;> rfl
+    cases key with
+    | none => rfl
+    | some k => simp only [Option.map, pinSlot, if_neg hids, incomingPath]
   have hoffEq : ∀ γbe, Mpin.offAt γbe = incomingOff (GF := etcdDistGF) γbe key := by
     intro γbe
     unfold SrvLent.offAt
     rw [hdfSlot]
     cases key <;> rfl
-  simp only [srvSnapOwnL.eq_2, srvSnapResL.eq_2, hpathEq, hoffEq]
+  simp only [srvSnapOwnL.eq_2, srvSnapResL.eq_2, srvEpochOpen_multi hmulti, hpathEq, hoffEq]
   cases hM : E.authMode with
   | any => exact absurd hM hany
   | offN γo =>
@@ -386,11 +395,19 @@ theorem etcdserver.EtcdServer.applyAll.wp_proofSnapPinnedSnapshot [HasExt reflec
     %Hp, #Hcflg, #Hcfzl, #Hcfdd, #Hcffg, #Hfg, #Hvoff, #Hcfq, #Hcfw, #Hssf, #Hssi, #Hhkf, #Hhk, #Hstp, #Hidm,
     #Hdinv, #Half, #Hauf, #Hlpf, #Hclf, #Hal, #HalOk, #HauOk, #HauR, #HauSK, #HlpOk, #HlpCfg, #HlpMt, #Hrc,
     #HclOk, #Hvc, #Hks, #HlpI, #HlpM, ⟨#Hkvaddr, #Hkvm⟩, #Hcfg, #Hclgz, -, #Hsws⟩
-  obtain ⟨hkb, hdbo, hmm, hbuq, hsl, hdirps, hsop, hbr, hci, hhk, hwf, hlim, hlp,
+  obtain ⟨hkb, hdbo, hmm, hsl, hdirps, hsop, hbr, hci, hhk, hwf, hlim, hlp,
     halbi, hmbP, hRO, hrb, hdd, hnf⟩ := Hp
   icases HlpM with ⟨%Hmo, #HlpM, #HgrantGuard⟩
   icombine Hnid Hidm gives %Hidn
   subst Hidn
+  -- (2026-12-28) the member's snapshot directory, by raft's names (`rnSnapInv`)
+  have hslw : γn.node.snapLoc nid = some γd := by rw [hγn]; exact hsl
+  ihave %hnidw : ⌜nid = γn.id⌝ $$ []
+  · iunfold srvMergeAttachment at Hmerge
+    icases Hmerge with ⟨#Hmidn, -⟩
+    icombine Hnid Hmidn gives %h
+    ipureintro; exact h
+  rw [hnidw] at hslw
   ihave #Hcok := Hrli
   iunfold srvRaftLogInv at Hcok
   icases Hcok with ⟨-, #Hcok, -⟩
@@ -418,8 +435,11 @@ theorem etcdserver.EtcdServer.applyAll.wp_proofSnapPinnedSnapshot [HasExt reflec
   subst hγd
   have hag' : uint.nat ag < uint.nat sv.Metadata'.Index' := by word
   have hc0' : γn.commit0 < uint.nat sv.Metadata'.Index' := by omega
-  ihave #Hsdinv : snapDirInvH (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm $$ []
-  · rw [show S.img = srvImageM γr.raft.raft from funext fun j => funext fun Dj => hImgEq j Dj]; iexact Hdinv
+  ihave #Hsdinv : rnSnapInv γn.node γn.id (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm $$ []
+  · iunfold rnSnapInv
+    isplitr
+    · ipureintro; exact hslw
+    rw [show S.img = srvImageM γr.raft.raft from funext fun j => funext fun Dj => hImgEq j Dj]; iexact Hdinv
   wp_auto_lc 2
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
@@ -448,7 +468,7 @@ theorem etcdserver.EtcdServer.applyAll.wp_proofSnapPinnedSnapshot [HasExt reflec
     refine ⟨?_, Hch0.2⟩
     unfold kvModel; rw [← He0]
   imod snapRecv_kv_jumpOn E γr A A' x _ Hif.pre (by have := Hif.hst.2; omega) $$ Hkvi Hka HA'
-    with ⟨%Hxch, HkaL⟩
+    with ⟨%Hnso, HkaL⟩
   obtain ⟨tI, hmeta⟩ := Hif.hmetaI
   ihave #HcpI : srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI $$ []
   · ihave #HimgU := Himg
@@ -467,7 +487,7 @@ theorem etcdserver.EtcdServer.applyAll.wp_proofSnapPinnedSnapshot [HasExt reflec
   icombine Hidm Hmidf gives %Hlide
   subst Hlide
   iunfold ccMembRes at Hmr
-  icases Hmr with ⟨#Hrc', %γN, %c, %ps0, %Hcl, Htlive, -, %Hdk0⟩
+  icases Hmr with ⟨#Hrc', %γN, %c, %ps0, %Hcl, ⟨Htlive, Hback⟩, -, %Hdk0⟩
   imod restModelAt_bootUrls_inv γr k0 A (by rw [hc0, hraft]; simp) $$ Hrli HA0 with %HbU
   obtain ⟨-, HbC, HbSz⟩ := HbU
   obtain ⟨ps', hmdI, hiffI, hdkI⟩ := ccDirOk_image Hdk0 HbC
@@ -492,7 +512,7 @@ theorem etcdserver.EtcdServer.applyAll.wp_proofSnapPinnedSnapshot [HasExt reflec
   iunfold isServerApplyAll at Hsa'
   icases Hsa' with ⟨%wt, %msc, %sc, #Hwtf, #Hwt, #Hmscf, ⟨%γm, %Hγm, #Hmidm, -, #Hrnf, #Hrnsi⟩, #Hscf,
     ⟨%stg, #Hstgf, #Hstgc⟩, ⟨%scu, #Hscuf, -⟩, #Hinf, -,
-    ⟨%tr, %γNt, %lidt, %SN, %TSN, #Htrf2, #Htr, %HγNt⟩, %Hkv0⟩
+    ⟨%tr, %γNt, %lidt, %SN, %TSN, #Htrf2, #Htr, %HγNt⟩, -, %Hkv0⟩
   ihave #Hcfg' := Hcfg $$ %sc %scu Hscf Hscuf
   iunfold srvGoRes at Hgr
   icases Hgr with ⟨HgrW, HthT⟩
@@ -506,9 +526,9 @@ theorem etcdserver.EtcdServer.applyAll.wp_proofSnapPinnedSnapshot [HasExt reflec
       hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega) (by omega)
       al ast lp cl x A r0 hRO A' u HxA Hif.hst Hif.nolease
       hbr hlp γp stp
-      i0 J HddS' hCb hHn hnf Hif.halarm
-      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot (snapImage_clusterVerIn Hif hcatch hr0bk) γN tl c prs γN.dir ps' _ rfl Hdk0.net hiffI Hcl sm0 cs
-      cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq
+      i0 J HddS' hCb hHn hnf ⟨Hif.halarm, Hnso⟩
+      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot (snapImage_clusterVerIn Hif hcatch hr0bk) γN tl c prs γN.dir ps' _ rfl Hdk0.net hiffI Hcl.1 sm0 cs
+      cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration'
       Hif.pre (by
         have h0 : γr.raft.ai0 = W64 0 := by rw [hraft]
         have := Hif.len; rw [h0, show uint.Z (W64 0) = 0 from rfl]; omega)
@@ -604,7 +624,7 @@ theorem etcdserver.EtcdServer.applyAll.wp_proofSnapPinnedSnapshot [HasExt reflec
   · iunfold kvAppliedOn
     isplitl
     · rw [hxm]; iexact HkaL
-    ipureintro; exact ⟨by first | (rw [hxch, hon, hch]; done) | (rw [hxch, hch]; done) | (rw [hxch, hon]; done) | simp only [hxch, hon, hch], hxcr⟩
+    ipureintro; exact ⟨by first | exact hxch.trans (kvChainAt_alarmChain γr.kv A' hch).symm | (rw [hxch, hon, kvChainAt_alarmChain γr.kv A' hch]; done) | rw [hxch, kvChainAt_alarmChain γr.kv A' hch], hxcr⟩
   imod srvApplyKVOn_appliedPub Hp s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL (row.be s E' ρ.lw) (Chan γ' ρ.lw) $$ Hkvi1 HKV Hka
     with ⟨HKV, Hka, #Hpub⟩
   icases srvRestM_floor E' γr A' sv.Metadata'.Index' hiL $$ [HRS HA'] with ⟨Hcq, #Hnf, HRSw⟩
@@ -646,17 +666,17 @@ theorem etcdserver.EtcdServer.applyAll.wp_proofSnapPinnedSnapshot [HasExt reflec
     rw [hks]; exact Hdk0.boot k (Hdk0.cfg k hk)
   have hcov : srvPeersCover γr.raft γr.kv.c0 nid k0 A' Lp := srvPeersCover_of_cfg _ _ _ _ _ _ hmo fun f hf hne =>
     hL f ((netRh_member γN f).2 (Hdk0.cfg f hf)) hne
-  ihave HAR' : srvApRes s γr k0 A' $$ [Htlive]
+  ihave HAR' : srvApRes s γr k0 A' $$ [Htlive Hback]
   · iunfold srvApRes
     iexists bh, ix, lgh', tl, nid, cl, lgc, cid, Lp
     iframe Hbhf Hbh Htrf Hmidf Hclf' Hlgcf Hcidf Hdl
     isplitr
     · iexact Hlgcnn
-    isplitl [Htlive]
+    isplitl [Htlive Hback]
     · iunfold ccMembRes
       iframe Hrc'
       iexists γN, c, ps'
-      iframe Htlive
+      iframe Htlive Hback
       ipureintro; rw [hcatch]; exact ⟨Hcl, hmdI, hdkI k0 A'⟩
     ipureintro; exact ⟨hcov, hmo⟩
   ihave #HnewReg := srvLeaseSite_revokeReg s E' d' hkb' $$ HnewSite
@@ -772,7 +792,7 @@ theorem etcdserver.EtcdServer.applyAll.wp_proofSnapPinnedSnapshot [HasExt reflec
   have hF : loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' := ⟨hlo', hci'⟩
   have hlenZ : uint.Z sv.Metadata'.Index' = (A'.length : Int) := Hif.len
   iunfold srvMergeAttachment at Hmerge
-  icases Hmerge with ⟨%srcChan, %pin, #Hcf, #Hmscb, #Hlocpin, #Htagpin⟩
+  icases Hmerge with ⟨-, %srcChan, %pin, #Hcf, #Hmscb, #Hlocpin, #Htagpin⟩
   icombine Hmscf Hcf gives %hchan
   subst srcChan
   iunfold isRNMsgSnapC at Hmscb

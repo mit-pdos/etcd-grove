@@ -20,6 +20,7 @@ The member directory's call (`TouchDirAll(cfg.MemberDir())`) needs the missing d
 Defs tier: lemmas and the triples over the store's parts; no proof of a Go function's `wp_proof`. -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornProbe
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll
 
@@ -309,13 +310,9 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- **`TouchDirAll(cfg.DataDir)` over the born store at rest** (I-F, I-B; `bootstrap.go:63`; `dataR.touchDir.spec`'s
-`.data` case at `R.CodeD = CodeDB`): from code's handle (the view at `rest none none`), the data directory (which the rest
-arm always has) probed under the window (T1 `bornRep_probeLendD`, T2 `bornProbeLend`, T3 `bornRep_closeG` with
-`restCB_probeCloseD`), over `TouchDirAll.spec`'s `.dir` case (`hT`); the handle back, and an error (printable) or
-`nil`. -/
-theorem dataBornTouchData_wp_g (L : GooseLocalGS GF)
-    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
+/-- `dataBornTouchData_wp_g` for any predicate of the error (p2-su-err). -/
+theorem dataBornTouchData_wp_gErr (E : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] (L : GooseLocalGS GF)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; fileutil.TouchDirAll.specErr E (GF := GF))
     (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
@@ -326,7 +323,7 @@ theorem dataBornTouchData_wp_g (L : GooseLocalGS GF)
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
         (Val #cfg.DataDir'))
     {{ (err : GoInterface), RET #err; ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
-        ((⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ ⌜err = GoInterface.nil⌝) }} := by
+        ((⌜err ≠ GoInterface.nil⌝ ∗ E err) ∨ ⌜err = GoInterface.nil⌝) }} := by
   letI : GooseLocalGS GF := Robust.atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro %Φ ⟨#Hpkg, #Hz, #Hs, Hv⟩ HΦ
@@ -397,9 +394,56 @@ theorem dataBornTouchData_wp_g (L : GooseLocalGS GF)
     ileft
     isplitr
     · ipureintro; intro hc; cases hc
-    iapply fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hfe
+    iapply errOrNil_ne E _ (by intro hc; cases hc) $$ Hfe
   | nil =>
     iright; ipureintro; rfl
+
+/-- **`TouchDirAll(cfg.DataDir)` over the born store at rest** (I-F, I-B; `bootstrap.go:63`; `dataR.touchDir.spec`'s
+`.data` case at `R.CodeD = CodeDB`): from code's handle (the view at `rest none none`), the data directory (which the rest
+arm always has) probed under the window (T1 `bornRep_probeLendD`, T2 `bornProbeLend`, T3 `bornRep_closeG` with
+`restCB_probeCloseD`), over `TouchDirAll.spec`'s `.dir` case (`hT`); the handle back, and an error (printable) or
+`nil`. -/
+theorem dataBornTouchData_wp_g (L : GooseLocalGS GF)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
+    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (γd γf : GName)
+    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') (g : DataGB) :
+    letI : GooseLocalGS GF := Robust.atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+        dataStoreB c img eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) }}
+      (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+        (Val #cfg.DataDir'))
+    {{ (err : GoInterface), RET #err; ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
+        ((⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ ⌜err = GoInterface.nil⌝) }} :=
+  dataBornTouchData_wp_gErr (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; fmtErrorOk) L hT c img eqD γd γf WLb cfg hdd g
+
+/-- `dataBornTouchData_wp` for any predicate of the error (p2-su-err). -/
+theorem dataBornTouchData_wpErr (E : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] (L : GooseLocalGS GF)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; fileutil.TouchDirAll.specErr E (GF := GF))
+    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (γd γf : GName)
+    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') :
+    letI : GooseLocalGS GF := Robust.atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+        CodeDB c img eqD L γd γf WLb }}
+      (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+        (Val #cfg.DataDir'))
+    {{ (err : GoInterface), RET #err; CodeDB c img eqD L γd γf WLb ∗
+        ((⌜err ≠ GoInterface.nil⌝ ∗ E err) ∨ ⌜err = GoInterface.nil⌝) }} := by
+  letI : GooseLocalGS GF := Robust.atCtxD L
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iintro %Φ ⟨#Hpkg, #Hz, Hc⟩ HΦ
+  iunfold CodeDB at Hc
+  icases Hc with ⟨%g, #Hs, Hv, Hpc⟩
+  wp_apply (dataBornTouchData_wp_gErr E L hT c img eqD γd γf WLb cfg hdd g) $$ [Hv] as %err ⟨Hv, Herr⟩
+  · try iframe Hpkg Hz
+    try iframe #
+    iexact Hv
+  iapply HΦ
+  iframe Herr
+  iunfold CodeDB; iexists g; iframe Hs Hv Hpc
 
 theorem dataBornTouchData_wp (L : GooseLocalGS GF)
     (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
@@ -413,20 +457,35 @@ theorem dataBornTouchData_wp (L : GooseLocalGS GF)
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
         (Val #cfg.DataDir'))
     {{ (err : GoInterface), RET #err; CodeDB c img eqD L γd γf WLb ∗
-        ((⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ ⌜err = GoInterface.nil⌝) }} := by
+        ((⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ ⌜err = GoInterface.nil⌝) }} :=
+  dataBornTouchData_wpErr (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; fmtErrorOk) L hT c img eqD γd γf WLb cfg hdd
+
+
+/-- `dataBornTouchData_wpC` for any predicate of the error (p2-su-err). -/
+theorem dataBornTouchData_wpCErr (E : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] (L : GooseLocalGS GF)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; fileutil.TouchDirAll.specErr E (GF := GF))
+    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (γd γf : GName)
+    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') :
+    letI : GooseLocalGS GF := Robust.atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+        CodeDBc c img eqD L γd γf WLb }}
+      (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+        (Val #cfg.DataDir'))
+    {{ (err : GoInterface), RET #err; CodeDBc c img eqD L γd γf WLb ∗
+        ((⌜err ≠ GoInterface.nil⌝ ∗ E err) ∨ ⌜err = GoInterface.nil⌝) }} := by
   letI : GooseLocalGS GF := Robust.atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro %Φ ⟨#Hpkg, #Hz, Hc⟩ HΦ
-  iunfold CodeDB at Hc
-  icases Hc with ⟨%g, #Hs, Hv, Hpc⟩
-  wp_apply (dataBornTouchData_wp_g L hT c img eqD γd γf WLb cfg hdd g) $$ [Hv] as %err ⟨Hv, Herr⟩
+  icases CodeDBc_split c img eqD L γd γf WLb $$ Hc with ⟨Hc, Hback⟩
+  wp_apply (dataBornTouchData_wpErr E L hT c img eqD γd γf WLb cfg hdd) $$ [Hc] as %err ⟨Hc, Herr⟩
   · try iframe Hpkg Hz
     try iframe #
-    iexact Hv
+    iexact Hc
   iapply HΦ
   iframe Herr
-  iunfold CodeDB; iexists g; iframe Hs Hv Hpc
-
+  iapply Hback $$ Hc
 
 /-- **`TouchDirAll(cfg.DataDir)` at the restart's handle** (`CodeDBc`, ledger "The restart's code handle carries
 `bootClosed`"): `dataBornTouchData_wp` on the `CodeDB` it lends (`CodeDBc_split`). -/
@@ -442,18 +501,8 @@ theorem dataBornTouchData_wpC (L : GooseLocalGS GF)
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
         (Val #cfg.DataDir'))
     {{ (err : GoInterface), RET #err; CodeDBc c img eqD L γd γf WLb ∗
-        ((⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ ⌜err = GoInterface.nil⌝) }} := by
-  letI : GooseLocalGS GF := Robust.atCtxD L
-  letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro %Φ ⟨#Hpkg, #Hz, Hc⟩ HΦ
-  icases CodeDBc_split c img eqD L γd γf WLb $$ Hc with ⟨Hc, Hback⟩
-  wp_apply (dataBornTouchData_wp L hT c img eqD γd γf WLb cfg hdd) $$ [Hc] as %err ⟨Hc, Herr⟩
-  · try iframe Hpkg Hz
-    try iframe #
-    iexact Hc
-  iapply HΦ
-  iframe Herr
-  iapply Hback $$ Hc
+        ((⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ ⌜err = GoInterface.nil⌝) }} :=
+  dataBornTouchData_wpCErr (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; fmtErrorOk) L hT c img eqD γd γf WLb cfg hdd
 
 end wp
 

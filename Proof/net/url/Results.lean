@@ -2,8 +2,8 @@
 net/url's proofs, each instantiated with its callees' results (a `Results.lean`, not a `Link.lean`: no
 `etc/gen-link.py` mode covers net/url). The escaping functions (phase 7 S5, 2026-11-24; until
 2026-12-02 linked in `Net/Proof/net/http/Results.lean`, which now imports this module) and `url.Parse`
-with its callees (mit-pdos/etcd-grove#81 D5, 2026-12-02), over Perennial's `strings`, `errors` and
-`fmt` and the trust-boundary axiom `strings.ToLower.wp_proof` (`Proof/strings/ToLower.lean`).
+with its callees (mit-pdos/etcd-grove#81 D5, 2026-12-02), over Perennial's `strings` (`ToLower` through
+`Proof/strings/ToLower.lean`), `errors` and `fmt`.
 
 `#print axioms` on a result is its trust base.
 -/

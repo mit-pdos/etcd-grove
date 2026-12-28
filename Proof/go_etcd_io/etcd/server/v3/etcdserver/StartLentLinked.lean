@@ -83,7 +83,7 @@ theorem EtcdServer.wp_runL_of_jobs [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) links prs qo)
     (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links prs qo) :
     EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo :=
-  EtcdServer.run.wp_proofLink links prs qo (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
+  EtcdServer.run.wp_proofLink (hRdS := mvcc.api.mvccApi_mvccReaders_split_law_holds) links prs qo (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
     (hCl := (stop_cleanup_crash EtcdServer.wp_Cleanup storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
       backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID
       schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccReaders_split_law_holds
@@ -118,7 +118,7 @@ theorem EtcdServer.wp_runL_of_jobsF [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (hAB : ∀ tag : Option Nat, EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) links prs qo CIPc Tripc HkSp
       (TMsc := fun cl => TMt cl tag) (be := be) (Chan := Chan) (TMsch := fun cl => TMht cl tag))
     (hAS : ∀ tag : Option Nat,
-      EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links prs qo CIPc HkSp TMt tag RtC be Chan TMht)
+      EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L.forInstall) links prs qo CIPc HkSp TMt tag RtC be Chan TMht)
     (hKit : runKitLaw MirK Tripc CIPc) (hNext : runNextLaw MirK) (hRtC : runRtCLaw MirK RtC)
     (hSeed : runSeedLaw MirK MirS) (hLS : runLoadLaw CIPc MirK) (hRevL : runRevokeLaw (hG := hG) HkSp TMt)
     (hFz : ∀ cl tag, tmFreezeLawH (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl) (TMht cl tag))
@@ -126,7 +126,7 @@ theorem EtcdServer.wp_runL_of_jobsF [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (hRowV : ∀ s E lw, be s E lw ⊢ srvBeOwnLent (GF := GF) s E lw ∗ ∃ d : mvcc.KBReal,
       ⌜E.BkTie = srvBkTie d⌝ ∗ inv shareN (srvShare E.γ d E.γl) ∗ rowOwn E.γ d) :
     EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo CIPc HkSp TMt tag0 MirS Chan be TMht :=
-  EtcdServer.run.wp_proofLink links prs qo (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
+  EtcdServer.run.wp_proofLink (hRdS := mvcc.api.mvccApi_mvccReaders_split_law_holds) links prs qo (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
     EtcdServer.wp_Logger raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm
     schedule.wp_NewFIFOScheduler EtcdServer.wp_getLead EtcdServer.wp_setLead EtcdServer.wp_isLeader
     notify.Notifier.wp_Notify v2stats.ServerStats.wp_BecomeLeader EtcdServer.wp_leaseDemote EtcdServer.wp_kickLeasePrimary EtcdServer.wp_getCommittedIndex
@@ -170,8 +170,8 @@ theorem EtcdServer.wp_startL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt
     EtcdServer.wp_Cluster membership.RaftCluster.wp_ID types.ID.wp_String semver.Version.wp_String version.wp_Cluster
     prometheus.GaugeVec.wp_With hRun EtcdServer.wp_ApplyWait EtcdServer.wp_Done EtcdServer.wp_Stopping
     EtcdServer.wp_LeaderChanged EtcdServer.wp_FirstCommitInTermNotify EtcdServer.wp_NextRequestID
-    EtcdServer.wp_RequestTimeout EtcdServer.wp_AppliedIndex raftNode.wp_ReadState raftNode.wp_ReadIndex srvApi_wp_Status
-    startMSLaw_default
+    EtcdServer.wp_RequestTimeout EtcdServer.wp_AppliedIndex raftNode.wp_ReadState raftNode.wp_ReadIndex EtcdServer.wp_raftRequest srvApi_wp_Status
+    mvcc.api.mvccApi_mvccReaders_split_law_holds startMSLaw_default
 
 /-- I-L. (ledger "Amendment D1 start at the families") **`start` at a lent mode, at any families**: `wp_startL_of_run`
 with `run` at the families (`wp_runL_of_jobsF`'s) and the built row's meta-snapshot bundle `MSt` with its law `hMS`
@@ -197,8 +197,8 @@ theorem EtcdServer.wp_startL_of_runF [ExtSemantics clockExt] [ClockSemOk] [HasEx
     EtcdServer.wp_Cluster membership.RaftCluster.wp_ID types.ID.wp_String semver.Version.wp_String version.wp_Cluster
     prometheus.GaugeVec.wp_With hRun EtcdServer.wp_ApplyWait EtcdServer.wp_Done EtcdServer.wp_Stopping
     EtcdServer.wp_LeaderChanged EtcdServer.wp_FirstCommitInTermNotify EtcdServer.wp_NextRequestID
-    EtcdServer.wp_RequestTimeout EtcdServer.wp_AppliedIndex raftNode.wp_ReadState raftNode.wp_ReadIndex srvApi_wp_Status
-    hMS
+    EtcdServer.wp_RequestTimeout EtcdServer.wp_AppliedIndex raftNode.wp_ReadState raftNode.wp_ReadIndex EtcdServer.wp_raftRequest srvApi_wp_Status
+    mvcc.api.mvccApi_mvccReaders_split_law_holds hMS
 
 /-- I-L. Link both startup calls to the running server at the selected link. -/
 theorem EtcdServer.wp_StartL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
@@ -215,6 +215,7 @@ theorem EtcdServer.wp_StartL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt
     wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion
     read.Read.wp_LinearizableReadLoop EtcdServer.wp_monitorKVHash EtcdServer.wp_monitorCompactHash
     EtcdServer.wp_monitorDowngrade EtcdServer.wp_leasePrimaryLoop corruptionChecker.wp_PeriodicCheck hCHC
+    mvcc.api.mvccApi_persistent_law_holds
 
 /-- **`start` at a lent first start**, linked (`Link.lean`'s `wp_start` with `wp_runL` for `wp_run`). -/
 theorem EtcdServer.wp_startL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
@@ -246,6 +247,7 @@ theorem EtcdServer.wp_StartPool [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion
     read.Read.wp_LinearizableReadLoop EtcdServer.wp_monitorKVHash EtcdServer.wp_monitorCompactHash
     EtcdServer.wp_monitorDowngrade EtcdServer.wp_leasePrimaryLoop corruptionChecker.wp_PeriodicCheck (fun _ => hCHC)
+    mvcc.api.mvccApi_persistent_law_holds
 
 end linked
 

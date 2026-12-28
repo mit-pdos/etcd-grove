@@ -174,6 +174,32 @@ def dispatchKind (rq : IRRModel) : ReqKind :=
   else if rq.authRoleList then .authRoleList
   else .none
 
+/-- A choice between kinds other than `k` is not `k`. -/
+theorem ite_kind_ne {c : Prop} [Decidable c] {a b k : ReqKind} (ha : a ≠ k) (hb : b ≠ k) : (if c then a else b) ≠ k := by
+  by_cases hc : c
+  · rw [if_pos hc]; exact ha
+  · rw [if_neg hc]; exact hb
+
+/-- A request with no `F` is not dispatched to it. -/
+theorem dispatchKind_ne_ver {rq : IRRModel} (h : rq.clusterVersionSet = none) : dispatchKind rq ≠ .clusterVersionSet := by
+  unfold dispatchKind
+  simp only [h, Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+  repeat (refine ite_kind_ne (by decide) ?_)
+  decide
+
+theorem dispatchKind_ne_attr {rq : IRRModel} (h : rq.clusterMemberAttrSet = none) :
+    dispatchKind rq ≠ .clusterMemberAttrSet := by
+  unfold dispatchKind
+  simp only [h, Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+  repeat (refine ite_kind_ne (by decide) ?_)
+  decide
+
+theorem dispatchKind_ne_alarm {rq : IRRModel} (h : rq.alarm = none) : dispatchKind rq ≠ .alarm := by
+  unfold dispatchKind
+  simp only [h, Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+  repeat (refine ite_kind_ne (by decide) ?_)
+  decide
+
 /-- A request dispatched to `ClusterVersionSet` carries one. -/
 theorem clusterVersionSet_of_kind {rq : IRRModel} (h : dispatchKind rq = .clusterVersionSet) :
     ∃ v, rq.clusterVersionSet = some v := by

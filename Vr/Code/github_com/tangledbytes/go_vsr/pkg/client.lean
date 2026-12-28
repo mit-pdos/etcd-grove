@@ -159,6 +159,7 @@ noncomputable def Client.Request.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Client.ty)))) (Var "c"))
   (Let "op" (App (Val (GoInstruction (GoAlloc go.string))) (Var "op"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef VSRState.ty go!"RequestNumber"))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"state"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.events.Request.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef VSRState.ty go!"RequestNumber"))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"state"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))))
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef VSRState.ty go!"ID"))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"state"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))))
@@ -202,7 +203,7 @@ noncomputable def Client.Request.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.events.Request.ty)))) (Pair (Var "clusterRequest") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef VSRState.ty go!"RequestNumber"))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"state"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef VSRState.ty go!"RequestNumber"))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"state"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1)))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.events.Request.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.events.Request.ty)))) (App (Val (GoInstruction (StructFieldRef Internal.ty go!"request"))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"internal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.events.Request.ty)))) (Val UntypedNil))))))
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon

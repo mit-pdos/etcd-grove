@@ -59,8 +59,9 @@ instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.syscall :=
 instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.syscall :=
   build_get_is_pkg_init_wf
 
-/-! `internal/strconv`'s package fact is timeless (its own fact is `True`; it imports `math/bits`,
-whose fact is a persistent points-to of a table, which imports `unsafe`): `os.ownFile` carries it
+/-! `internal/strconv`'s package fact is timeless (its own fact is persistent points-tos of `optimize`,
+`float64info` and the table `pow10Tab`; it imports `math/bits`, whose fact is a persistent points-to of a
+table, which imports `unsafe`): `os.ownFile` carries it
 (`errnoOk`), and bbolt's invariants need its timelessness. -/
 
 instance isPkgInit_unsafe_timeless : Timeless (isPkgInit (PROP := IProp GF) pkg_id.«unsafe») := by

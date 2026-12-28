@@ -1590,12 +1590,12 @@ mode-off rest buckets `bkRestAtM .off` of the applied log, at its leases where t
 them, are its leased image `bkRestAtL` (`imageRestAt`'s), given that a cluster granting none has a
 log granting none (`hn`). -/
 theorem bkRestAtL_of_M_off {γk : KVNames} {bootLog : List EntryM} {L : List EntryModel}
-    {D : backend.Data} (lg : Bool) (hn : lg = false → (kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L)).ids = [])
-    (h : bkRestAtM γk.lt.mt .off (if lg then kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L) else []) γk.c0 bootLog L D) :
+    {D : backend.Data} (lg : Bool) (hn : lg = false → (kvTableOf γk.c0 γk.ch0 [] (kvMask γk.c0 L)).ids = [])
+    (h : bkRestAtM γk.lt.mt .off (if lg then kvTableOf γk.c0 γk.ch0 [] (kvMask γk.c0 L) else []) γk.c0 bootLog L D) :
     bkRestAtL γk bootLog L D := by
   obtain ⟨f, hb, hrest⟩ := h
   have hall : ∀ n ∈ restBuckets, D.lookup n = (apply.restLeasesWith f
-      (LeaseTable.ids (if lg then kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L) else [])) (restModel γk.c0 bootLog L)).bk.lookup n :=
+      (LeaseTable.ids (if lg then kvTableOf γk.c0 γk.ch0 [] (kvMask γk.c0 L) else [])) (restModel γk.c0 bootLog L)).bk.lookup n :=
     fun n hn' => hrest n hn' (Classical.em _ |>.elim Or.inl (fun h => Or.inr h))
   cases lg
   · have he : LeaseTable.ids ([] : LeaseTable) = [] := rfl

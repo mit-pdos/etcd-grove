@@ -42,7 +42,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.saveState.spec (P : WalPbIn GF)
       (⌜err = GoInterface.nil ∧ ¬ hsEmptyP hs⌝ ∗ ∃ (out' pend' : List w8) (sz' : Nat),
           walHandleIn P Mr w dir
             { h with rest := h.rest - 1, out := out', pend := pend', st := hs, sz := sz' } TailMetaW) ∨
-      ⌜err ≠ GoInterface.nil⌝ }}
+      ⌜err ≠ GoInterface.nil⌝ ∗ errReadable err }}
 
 end spec
 

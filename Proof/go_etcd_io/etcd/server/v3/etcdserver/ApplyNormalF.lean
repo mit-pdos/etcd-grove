@@ -38,11 +38,11 @@ def stageNames (γr : ReadNames) : Prop := γr.kv.lm = .none ∧ γr.kv.au = fal
 
 /-- (I-L) **A normal entry whose request leaves the rest image alone, by dispatch** (codex-1's `keepsRest`, stated on
 the entry, in this package: `m1/WriterBatchClose.noRestChange` turns it into the image identity): not a cluster save,
-grant, revocation or admin step. -/
+grant, revocation, alarm request or admin step. -/
 def keepsRestE (m : EntryModel) : Prop :=
   m.typ = W32 0 ∧ m.data ≠ [] ∧ ∃ rq, apply.irrDecode m.data = some rq ∧
     apply.dispatchKind rq ≠ .clusterVersionSet ∧ apply.dispatchKind rq ≠ .clusterMemberAttrSet ∧
-    apply.dispatchKind rq ≠ .leaseGrant ∧ apply.dispatchKind rq ≠ .leaseRevoke ∧
+    apply.dispatchKind rq ≠ .leaseGrant ∧ apply.dispatchKind rq ≠ .leaseRevoke ∧ apply.dispatchKind rq ≠ .alarm ∧
     (adminDispatchKind (apply.dispatchKind rq) ≠ true ∨ apply.authQueryOk rq)
 
 theorem keepsRestE_kind {m : EntryModel} {rq : apply.IRRModel} (ht : m.typ = W32 0) (hd : m.data ≠ [])
@@ -58,7 +58,7 @@ theorem keepsRestE_kind {m : EntryModel} {rq : apply.IRRModel} (ht : m.typ = W32
 the auth state kept: `kvEntryOn_query`). -/
 theorem keepsRestE_query {m : EntryModel} {rq : apply.IRRModel} (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hq : apply.authQueryOk rq) : keepsRestE m := by
-  refine ⟨ht, hd, rq, hdec, ?_, ?_, (authQueryOk_other rq hq).2.2.1, (authQueryOk_other rq hq).2.2.2.1, Or.inr hq⟩ <;>
+  refine ⟨ht, hd, rq, hdec, ?_, ?_, (authQueryOk_other rq hq).2.2.1, (authQueryOk_other rq hq).2.2.2.1, ?_, Or.inr hq⟩ <;>
   · intro hk
     have h := hq.1
     unfold apply.authQueryOf at h
@@ -145,7 +145,7 @@ theorem NormalLinkOps.advance {links : ReadNames → Nat → GName → TLink GF}
   icases ops.move γ γr k0 lw s i $$ H with ⟨-, HL⟩
   imodintro; iexact HL
 
-/-- A cluster save leaves the lease bucket (its writes are to `cluster` and `members`). -/
+/-- A rest-bucket write leaves the lease bucket (its writes are to `cluster`, `members` or `alarm`). -/
 theorem restAfter_lookup_lease (rq : apply.IRRModel) (v3 : Bool) (r : apply.RestM) :
     (apply.restAfter rq v3 r).bk.lookup mvcc.leaseName = r.bk.lookup mvcc.leaseName := by
   have hc : go!"cluster" ≠ mvcc.leaseName := by decide
@@ -161,7 +161,50 @@ theorem restAfter_lookup_lease (rq : apply.IRRModel) (v3 : Bool) (r : apply.Rest
       · split
         · simp only [apply.RestM.putIn]; rw [GMap.lookup_insert_ne _ _ hm]
         · rfl
+    · unfold apply.restAlarmOf; split
+      · split
+        · unfold apply.restAlarm; exact GMap.lookup_insert_ne _ _ (by decide)
+        · rfl
+      · rfl
+
+/-- (#89) **A rest-bucket write leaves the buckets outside its own** (`restWrBkts`). -/
+theorem restAfter_lookup_off (rq : apply.IRRModel) (v3 : Bool) (r : apply.RestM) (n : GoString)
+    (h : ¬ apply.restWrBkts rq n) : (apply.restAfter rq v3 r).bk.lookup n = r.bk.lookup n := by
+  by_cases ha : apply.dispatchKind rq = .alarm
+  · rw [apply.restWrBkts_alarm ha] at h
+    obtain ⟨h1, h2⟩ := apply.dispatchKind_alarm_cluster ha
+    unfold apply.restAfter
+    rw [h1, h2]
+    simp only
+    unfold apply.restAlarmOf; split
+    · split
+      · unfold apply.restAlarm; exact GMap.lookup_insert_ne _ _ (fun e => h e.symm)
+      · rfl
     · rfl
+  · rw [apply.restWrBkts_cluster ha] at h
+    have hc : go!"cluster" ≠ n := fun e => h (by
+      subst e; unfold membership.clusterBkts membership.memberBkts; simp)
+    have hm : go!"members" ≠ n := fun e => h (by
+      subst e; unfold membership.clusterBkts membership.memberBkts; simp)
+    unfold apply.restAfter
+    split
+    · unfold apply.restSetVersion; split
+      · simp only [apply.RestM.putIn]; rw [GMap.lookup_insert_ne _ _ hc]
+      · rfl
+    · split
+      · unfold apply.restUpdateAttrs; split
+        · rfl
+        · split
+          · simp only [apply.RestM.putIn]; rw [GMap.lookup_insert_ne _ _ hm]
+          · rfl
+      · unfold apply.restAlarmOf; rw [if_neg (fun h' => ha h'.2)]
+
+/-- The rest-bucket writes leave the lease bucket. -/
+theorem restWrBkts_ne_lease (rq : apply.IRRModel) {n : GoString} (h : apply.restWrBkts rq n) : mvcc.leaseName ≠ n := by
+  unfold apply.restWrBkts at h
+  split at h
+  · subst h; decide
+  · rcases h with ((rfl | rfl) | rfl) <;> decide
 
 /-- (I-L) **A cluster save that changed nothing in the leased image changed no bucket** of the image under it:
 `restAfter` commutes with the lease records (`restAfter_restGrantT`) and leaves the lease bucket, which the records
@@ -176,8 +219,8 @@ theorem restAfter_bk_of_leased {rq : apply.IRRModel} {v3 : Bool} {f : w64 → w6
   · subst hn; exact restAfter_lookup_lease rq v3 r
   · rw [← restLeasesWith_lookup_other f ids _ n hn, h, restLeasesWith_lookup_other f ids _ n hn]
 
-/-- (I-L; D67 lead 24) **The cluster save of a normal entry at a link** (the installed writer's in
-`m1/WriterNormalLinked.lean`, `writerCluster_close`): the one close of the cluster buckets at the link's write
+/-- (I-L; D67 lead 24; #89, 2026-12-24: an alarm request too) **The rest-bucket write of a normal entry at a link** (the installed writer's in
+`m1/WriterNormalLinked.lean`, `writerCluster_close`): the one close of the request's buckets (`restWrBkts`) at the link's write
 protocol `prs`, and the skip of a save that changed nothing (its rest image's buckets unchanged). -/
 structure NormalClusterOps (links : ReadNames → Nat → GName → TLink GF)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (qo : Option Qp := none) (loan : Bool := false) : Prop where
@@ -187,7 +230,7 @@ structure NormalClusterOps (links : ReadNames → Nat → GName → TLink GF)
     (hpre : st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
       uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
-    (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet)
+    (hk : apply.restWrRq rq)
     (hv : uint.Z γr.kv.c0 < uint.Z m.index) (d : mvcc.KBReal) (f : w64 → w64) (ids : List w64)
     (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0)
     (hTM : loan = true → ∀ mm, TM mm ⊢ batchWrites γw γ.ph.q γ.ph.m0.1 ∗ (batchWrites γw γ.ph.q γ.ph.m0.1 -∗ TM mm)),
@@ -198,7 +241,7 @@ structure NormalClusterOps (links : ReadNames → Nat → GName → TLink GF)
         ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
       iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
         applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
-      (prs γr k0 γ.ph.ls) membership.clusterBkts
+      (prs γr k0 γ.ph.ls) (apply.restWrBkts rq)
       (apply.restLeasesWith f ids (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))).bk
       (apply.restAfter rq true
         (apply.restLeasesWith f ids (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)))).bk
@@ -207,7 +250,7 @@ structure NormalClusterOps (links : ReadNames → Nat → GName → TLink GF)
     (hp : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)
     (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z i)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
-    (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet)
+    (hk : apply.restWrRq rq)
     (hv : uint.Z γr.kv.c0 < uint.Z m.index)
     (hbk : (apply.restAfter rq true (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))).bk =
       (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk)
@@ -289,7 +332,7 @@ def EtcdServer.applyEntryNormal.specOnF
         srvWT E ∗ srvFS s ∗ ⧗ 1 ∗ apply.adminWTs E ∗ committedAtLeast γr m.index ∗ srvRestRpM E γr A₀ r ∗
         srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝ ∗
         ⌜st.pending = false ∧ entryOkOn E.lm x m ∧ m.typ = W32 0 ∧
-          uint.Z m.index ≤ uint.Z (ciEff γ st.k) ∧ receiptBound GF ≤ 2 ^ 48 ∧ x.chain = γr.kv.ch0 ∧
+          uint.Z m.index ≤ uint.Z (ciEff γ st.k) ∧ receiptBound GF ≤ 2 ^ 48 ∧ (x.chain = γr.kv.ch0 ∨ x.chain = .capped γr.kv.ch0) ∧
           -- (#102 item 11, 2026-12-22) a version request replayed: the backend, ahead of it, holds a cluster version
           (∀ k, k ∈ γr.raft.raft.cfg → (r.mem !! k).isSome = true) ∧ clusterVerReplay m r⌝)) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyEntryNormal"))

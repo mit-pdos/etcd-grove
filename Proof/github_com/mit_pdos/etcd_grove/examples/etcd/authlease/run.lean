@@ -114,7 +114,7 @@ theorem serve_member_lease [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     (s lg : Loc) (addr : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF)
     (id : w64) (γa : auth.AuthNames)
     (Htb : threadBound GF ≤ 2 ^ 28) (HLv : srvLevels (GF := GF)) (Hrb48 : receiptBound GF ≤ 2 ^ 48)
-    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit) (Hms : v3rpc.ServerMethodSets)
+    (Hrf : grpcRepliesFit) (Hms : v3rpc.ServerMethodSets)
     (hlog : ρ.rd.kv.log0 = [[], []]) (hlm : ρ.rd.kv.lm = .revocable) (hLp : leasePeersOk) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -136,7 +136,7 @@ theorem serve_member_lease [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   iintro %Φ ⟨#Pst, #Psrv, #Pv3, #Ppb, #Heo, #Hlgz, Haddr, Hup, #Honce⟩ HΦ
   iapply wp_fupd
   wp_apply (serve_member wp_Serve wp_BcryptCost hP hR s lg addr ρ E₀ γn id γa .revocable
-      Htb HLv Hrb48 Hbuq Hrf Hms hlog) $$ [Haddr Hup] as %err Hs
+      Htb HLv Hrb48 Hrf Hms hlog) $$ [Haddr Hup] as %err Hs
   · iframe; iframe #
   icases Hs with (%Herr | ⟨%Herr, Htok, %E, %γw, %cid, %mid, %R, %HR, #Hrd, #Htls,
     #HKV, #HSA, #HAu, #HWF, #Htag, #HLR⟩)
@@ -186,7 +186,7 @@ abbrev bArg (γz : GName) (hs : List auth.AuthState) (Lset Lc : List EntryModel)
 theorem barrierPre_all (x0 : GMember × MemberG GF) (w0 : Wit GF) (γz : GName) (hs : List auth.AuthState)
     (Lset Lc : List EntryModel) (r : Nat) (Q : KVState → IProp GF)
     (l : List ((Loc × (GMember × MemberG GF)) × Wit GF))
-    (hl : ∀ q ∈ l, etcdstart.sameCluster x0.2.ρ q.1.2.2.ρ ∧ plainEndpoint q.1.2.1.Client')
+    (hl : ∀ q ∈ l, etcdstart.sameCluster x0.2.ρ q.1.2.2.ρ ∧ (plainEndpoint q.1.2.1.Client' ∧ netAddrLit q.1.2.1.Client' = true))
     (hadm : admStates { x0.2.ρ with wait := w0.γw }.kv Lset = hs ∧
       kvAuth { x0.2.ρ with wait := w0.γw }.kv Lset = setupSt r)
     (hlc : kvAuth { x0.2.ρ with wait := w0.γw }.kv Lc = setupSt r) :
@@ -339,7 +339,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     (hR : mvcc.api.mvccState_reachable.law (GF := GF))
     (hlaw : lessor_keys_of_read_stmt (GF := GF)) :
     run.spec (GF := GF) (hG := hG) := by
-  intro ES FS RS srvsl msl lg ss xs x0 γn σ0 hx0 hxl Hpe Htb HLv Hrb48 Hbuq Hrf Hms hAs hc0
+  intro ES FS RS srvsl msl lg ss xs x0 γn σ0 hx0 hxl Hpe Htb HLv Hrb48 Hrf Hms hAs hc0
     hlog hlm hLp hns hsc hx1
   have Htb31 : threadBound GF ≤ 2 ^ 31 := by omega
   have hk1 : 1 ≤ xs.length := by
@@ -441,7 +441,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     ihave #Honcej := cell_onceAu xj.2.ρ.rd.kv γc (by rw [Hγp0]; exact hx1) $$ []
     · iapply cellInv_same x0.2.ρ.rd.kv xj.2.ρ.rd.kv γc (hsc xj hxj).1; iexact Hinv
     wp_apply (serve_member_lease wp_Serve wp_BcryptCost hP hR sj lg xj.1.Client' xj.2.ρ xj.2.E γn xj.2.id γa
-        Htb HLv Hrb48 Hbuq Hrf Hms (hlogx xj hxj) (hlm xj hxj) hLp) $$ [Hcj Hupj] as %serr Hs
+        Htb HLv Hrb48 Hrf Hms (hlogx xj hxj) (hlm xj hxj) hLp) $$ [Hcj Hupj] as %serr Hs
     · iframe; iframe #
     icases Hs with (%Hserr | ⟨%Hserr, Htok, %E, %γw, %cid, %mid, %R, %HR, #Hrd, #Htls,
       #HKV, #HSA, #HAu, #HWF, #Htag, #HLS⟩)
@@ -528,7 +528,11 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   icases H0 with ⟨⟨%HR₁, #Hrd₁, #Htls₁, #HKV₁, #HSA₁, #HAu₁, #HWF₁, #Htag₁⟩, #HLS₁⟩
   -- `NewClient(a1, lg)`: the client with no user name, at member 0
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
-  wp_apply (wp_NewClient x0.1.Client' lg (akV x0.1.Client' x0.2.ρ w0.R) (Hpe x0 hx0m) (by omega)) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the package's fact
+  ihave #Htracing : tracingOff (GF := GF) $$ []
+  · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.auth.tracingOff_of_init
+    iPkgInit
+  wp_apply (wp_NewClient x0.1.Client' lg (akV x0.1.Client' x0.2.ρ w0.R) (Hpe x0 hx0m).1 (by omega)) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
   icases Hcl with (⟨%Hcerr, #Hnc, #Hctk, -⟩ | %Hcfail)
   rotate_left
@@ -564,7 +568,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   (try wp_auto)
   -- `barriers(ms, lg)`: each member's auth state fixed after the set-up
   have hlq : ∀ q ∈ (ss.zip xs).zip ws, etcdstart.sameCluster x0.2.ρ q.1.2.2.ρ ∧
-      plainEndpoint q.1.2.1.Client' := by
+      (plainEndpoint q.1.2.1.Client' ∧ netAddrLit q.1.2.1.Client' = true) := by
     intro q hq
     have hx := List.of_mem_zip (List.of_mem_zip hq).1 |>.2
     exact ⟨hsc _ hx, Hpe _ hx⟩
@@ -683,7 +687,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     iapply HΦ; ipureintro; right; rfl
   subst Hverr
   wp_auto
-  wp_apply (wp_NewClient xu.1.Client' lg (akV xu.1.Client' xu.2.ρ wu.R) (Hpe xu hxum) (by omega)) $$ [$Hlt] as %bcl %berr ⟨Hlt, Hbc⟩
+  wp_apply (wp_NewClient xu.1.Client' lg (akV xu.1.Client' xu.2.ρ wu.R) (Hpe xu hxum).1 (by omega)) $$ [$Hlt] as %bcl %berr ⟨Hlt, Hbc⟩
   · iframe #
   icases Hbc with (⟨%Hberr, #Hbnc, #Hbtk, -⟩ | %Hbfail)
   rotate_left
@@ -905,7 +909,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   (try wp_auto)
   wp_apply (client.client_txn_on tp uapi uconn xu.1.Client' (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } xu.2.ρ.rd
       wu.cid wu.mid (W64 0) i₂ tctx none tcd ⟨leaseTxn tK lu, false, true, false⟩ (orMissing lu (psAtLeast γc 3)) F₂
-      (fun h => by simp [hro] at h) htsz (by simp [leaseTxn, txnWireOf, opWire, txnModelDepth, txnOpDepth, txnOpsDepth, EtcdPb.pbRecursionLimit])) $$ [$Hlt Hobj] as %tresp %terr ⟨Hlt, Ht⟩
+      htsz (by simp [leaseTxn, txnWireOf, opWire, txnModelDepth, txnOpDepth, txnOpsDepth, EtcdPb.pbRecursionLimit])) $$ [$Hlt Hobj] as %tresp %terr ⟨Hlt, Ht⟩
   · iframe Hobj; iframe #
     ileft
     imodintro
@@ -1145,7 +1149,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   (try wp_auto)
   wp_apply (client.client_txn_on tp3 uapi uconn xu.1.Client' (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } xu.2.ρ.rd
       wu.cid wu.mid (W64 0) i₂ xctx none xcd ⟨leaseTxn xK lz, false, true, false⟩ (orMissing lz (fun _ => iprop(False))) F₂
-      (fun h => by simp [hro'] at h) htsz' (by simp [leaseTxn, txnWireOf, opWire, txnModelDepth, txnOpDepth, txnOpsDepth, EtcdPb.pbRecursionLimit])) $$ [$Hlt Hobj3] as %xresp %xerr ⟨Hlt, Hx⟩
+      htsz' (by simp [leaseTxn, txnWireOf, opWire, txnModelDepth, txnOpDepth, txnOpsDepth, EtcdPb.pbRecursionLimit])) $$ [$Hlt Hobj3] as %xresp %xerr ⟨Hlt, Hx⟩
   · iframe Hobj3; iframe #
     ileft
     imodintro

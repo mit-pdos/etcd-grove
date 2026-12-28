@@ -113,6 +113,24 @@ theorem not_claimSkips_claim0 {cl : w64} {rq : IRRModel} {v3 : Bool} (h : rq.lea
 theorem not_claimSkips_false {cl : w64} {rq : IRRModel} : ¬ claimSkips cl rq false := fun h => by
   cases h.1
 
+/-- **The mode in which `dispatch` runs a request through the chain `c`'s triples** (#102 item 6): a KV request or a
+revocation that reaches the chain (with `v3`, not skipped at the claim `cl`) only outside the mode `on` (`kvNotOn`); in
+the mode `on` it goes through the triples at the latest state (`uberApplier.dispatch.kvSpecL`). -/
+def dispatchModeOk (M : auth.AuthMode) (cl : w64) (rq : IRRModel) (v3 : Bool) : Prop :=
+  v3 = true → ¬ claimSkips cl rq v3 → (isKVKind (dispatchKind rq) = true ∨ dispatchKind rq = .leaseRevoke) →
+    kvNotOn M
+
+theorem dispatchModeOk_false {M : auth.AuthMode} {cl : w64} {rq : IRRModel} :
+    dispatchModeOk M cl rq false := fun h => by cases h
+
+/-- A request that is neither a KV request nor a revocation: every mode. -/
+theorem dispatchModeOk_nonKV {M : auth.AuthMode} {cl : w64} {rq : IRRModel} {v3 : Bool}
+    (h1 : isKVKind (dispatchKind rq) = false) (h2 : dispatchKind rq ≠ .leaseRevoke) : dispatchModeOk M cl rq v3 :=
+  fun _ _ h => by
+    rcases h with h | h
+    · rw [h1] at h; cases h
+    · exact absurd h h2
+
 /-- An admitted request (`rqOk`) needing the admin permission is no revocation (`revokeKindOk`). -/
 theorem not_claimSkips_admin [GooseExts] {cl : w64} {rq : IRRModel} {v3 : Bool} {lm : lease.Mode}
     {log : mvcc.Log} (hok : rqOk lm log rq) (hna : needAdminPermission rq = true) :
@@ -175,6 +193,36 @@ store's answers ask for (#98 Alarm GET, 2026-12-19: not after a `GET`, which `ub
 def chainAfter (rq : IRRModel) (v3 : Bool) (c c' : Chain) : Prop :=
   c' = c ∨ (v3 = true ∧ dispatchKind rq = .alarm ∧ (∀ a, rq.alarm = some a → a.action ≠ alarmActGet) ∧
     ∃ ns cr, c' = alarmChain c.authOn ns cr)
+
+/-- **The uber-applier's chain after `dispatch(rq, v3)` at the rest state `rs`, exactly** (#89 step 3 P2, a4/a7):
+the same chain, except for an alarm request dispatched with `v3`, whose `ACTIVATE` or `DEACTIVATE` makes
+`uberApplier.Alarm` call `restoreAlarms` (`uber_applier.go:227-235`), which re-selects the chain from the alarm
+store's answers (`uber_applier.go:74-84`): `capped` iff a `NOSPACE` alarm, `corrupt` iff a `CORRUPT` one, of the
+set after the request (`alarmReqApply S am`, `S` the set whose image `rs`'s alarm bucket holds). (Kept beside
+`chainAfter`, which `applyStep` names and which this implies, `chainAfter_of_at`: `applyStep` has no rest state.) -/
+def chainAfterAt (rq : IRRModel) (v3 : Bool) (rs : RestM) (c c' : Chain) : Prop :=
+  if v3 = true ∧ dispatchKind rq = .alarm then
+    ∃ am S, rq.alarm = some am ∧ rs.bk.lookup go!"alarm" = some (alarmBk S) ∧
+      ((am.action ≠ alarmActActivate ∧ am.action ≠ alarmActDeactivate ∧ c' = c) ∨
+        (am.action ≠ alarmActGet ∧ c' = alarmChain c.authOn (alarmHas (alarmReqApply S am) alarmTyNoSpace)
+          (alarmHas (alarmReqApply S am) alarmTyCorrupt)))
+  else c' = c
+
+theorem chainAfter_of_at {rq : IRRModel} {v3 : Bool} {rs : RestM} {c c' : Chain}
+    (h : chainAfterAt rq v3 rs c c') : chainAfter rq v3 c c' := by
+  unfold chainAfterAt at h
+  unfold chainAfter
+  split at h
+  · rename_i hv
+    obtain ⟨am, S, ha, -, h | h⟩ := h
+    · exact Or.inl h.2.2
+    · refine Or.inr ⟨hv.1, hv.2, fun a h1 => ?_, _, _, h.2⟩
+      rw [ha] at h1; cases h1; exact h.1
+  · exact Or.inl h
+
+theorem chainAfterAt_other {rq : IRRModel} {v3 : Bool} {rs : RestM} {c : Chain}
+    (h : ¬ (v3 = true ∧ dispatchKind rq = .alarm)) : chainAfterAt rq v3 rs c c := by
+  unfold chainAfterAt; rw [if_neg h]
 
 /-- **The state `apply.Apply` changes**: the committed log of the KV, the uber-applier's
 current chain, and the compaction revision `crev` the apply thread's compaction resources are at
@@ -356,6 +404,24 @@ theorem applyStepCl_of_dispatch {cl : w64} {rq : IRRModel} {v3 : Bool} {x : Appl
     rw [dispatchCrev_nonCmp _ _ _ _ (by rw [hs.2.1]; decide)]
     rfl
   · exact applyStepCl_of hs ⟨hsk, dispatchStep_of_Cl hs hd, rfl, hc, rfl⟩
+
+/-- Off an alarm request dispatched with `v3`, `chainAfterAt` keeps the chain. -/
+theorem chainAfterAt_eq {rq : IRRModel} {v3 : Bool} {rs : RestM} {c c' : Chain}
+    (h : ¬ (v3 = true ∧ dispatchKind rq = .alarm)) (hc : chainAfterAt rq v3 rs c c') : c' = c := by
+  unfold chainAfterAt at hc; rw [if_neg h] at hc; exact hc
+
+/-- `applyStepCl_of_dispatch` with the chain `dispatch` leaves (a7: an alarm request may change it). -/
+theorem applyStepCl_of_dispatchAt {cl : w64} {rq : IRRModel} {v3 : Bool} {x : ApplyKV} {o : Outcome} {sk : Bool}
+    {rs : RestM} {c' : Chain}
+    (hsk : sk = true → rq.txn.isSome = true) (hd : dispatchStepCl cl x.chain rq v3 x.log o)
+    (hc : chainAfterAt rq v3 rs x.chain c') :
+    applyStepCl cl rq v3 x ⟨o.logAfter x.log, c', dispatchCrev x.chain rq v3 x.crev⟩
+      (.dispatched o sk) := by
+  by_cases hs : claimSkips cl rq v3
+  · have hc' : c' = x.chain := chainAfterAt_eq (by rw [hs.2.1]; simp) hc
+    subst hc'
+    exact applyStepCl_of_dispatch hsk hd (Or.inl rfl)
+  · exact applyStepCl_of hs ⟨hsk, dispatchStep_of_Cl hs hd, rfl, chainAfter_of_at hc, rfl⟩
 
 /-- A request that is no compaction leaves the compaction revision. -/
 theorem applyStep_crev_nonCmp (rq : IRRModel) (v3 : Bool) (x x' : ApplyKV) (out : ApplyOut)
@@ -622,8 +688,8 @@ instance uberIs_persistent (E : AEnv GF) (Ch : apply.KChan GF) (p : Loc) (opts :
 /-- **The current applier's shape** (the auth plan's E2o, 2026-10-26; persistent): the chain
 `c` is `restoreAlarms`' for some alarms (`alarmChain`), and the applier `a` is the base applier
 (`applyV3base`) wrapped as those alarms ask (`alarmShape`), what `applierAdmin_curG`
-(`AdminChain.lean`) needs to lift the base's admin triples to it. `dispatch` never changes the
-current applier (no alarm request is admitted, `rqOk`), so this is fixed after `NewUberApplier`. -/
+(`AdminChain.lean`) needs to lift the base's admin triples to it. It is a fact of one
+applier value: only `uberApplier.Alarm` changes the current applier (`restoreAlarms` at the new alarm set). -/
 def uberShape (E : AEnv GF) (p : Loc) (c : Chain) (a : GoInterface) : IProp GF :=
   iprop(∃ (base : GoInterface) (ns cr : Bool), ⌜c = alarmChain E.authOn ns cr⌝ ∗
     structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗ alarmShape ns cr base a)
@@ -748,10 +814,10 @@ def dispatchAnswer (rq : IRRModel) (log : mvcc.Log) (skip : Bool) (resp err : Go
   | .authStatus => iprop(∃ r : Loc, ⌜resp =
       interface.mkOk (go.GoType.PointerType etcdserverpb.AuthStatusResponse.ty) #r ∧
         (err = GoInterface.nil → r ≠ null)⌝ ∗ adminRespRo (EtcdPb.pbAuthStatusRespC (GF := GF)) r err)
-  -- (#98 Alarm GET, 2026-12-19) an alarm read (`rqOk` admits only `GET`): the store's empty answer, owned
-  | .alarm => iprop(∃ r : Loc, ⌜resp =
-      interface.mkOk (go.GoType.PointerType etcdserverpb.AlarmResponse.ty) #r ∧ err = GoInterface.nil⌝ ∗
-      alarmGetResp r)
+  -- (#98 Alarm GET, 2026-12-19; #89 piece E) an admitted alarm request (`alarmActOk`) never errs; its reply, owned, is
+  -- `opAnsR`'s, exact at the alarm set it met
+  | .alarm => iprop(⌜(∃ r : Loc, resp =
+      interface.mkOk (go.GoType.PointerType etcdserverpb.AlarmResponse.ty) #r) ∧ err = GoInterface.nil⌝)
   | _ => iprop(True)
 
 /-- **Without an error the answer does not depend on the trace** (only a compaction's error arm
@@ -799,15 +865,17 @@ def dispatchResult (rq : IRRModel) (v3 : Bool) (log : mvcc.Log) (skip : Bool) (a
 2.10): `grantAnswer` of the result's `Resp` and `Err`, for a request dispatched as a grant; `True`
 otherwise, and when `ar` is `nil` (`dispatch` without `v3` returns `nil`, `dispatchResult`). The
 outcome `o` is the spec's argument (2.10's text); (amendment (E)) at `.rejected .backend` the
-error is the lessor's (`lease.lessorErrIs`), and an applied outcome has no error (the user's
-decision superseding (E'), true at every chain: `grantPost`'s tie). -/
+error is the lessor's (`grantSide`), and an outcome applied without `ErrNoSpace` has no error (the user's
+decision superseding (E'), true at every chain: `grantPost`'s tie), and only such an outcome has none (#89 pieces E, F). -/
 def grantRes (E : AEnv GF) (rq : IRRModel) (o : Outcome) (ar : Loc) : IProp GF :=
   if dispatchKind rq = .leaseGrant ∧ ar ≠ null then
     iprop(∃ v : Result, ar ↦□ v ∗ grantAnswer E rq v.Resp' v.Err' ∗
-      -- (amendment (E), 2026-11-03) the backend's rejection is the lessor's error
-      (⌜o = .rejected .backend⌝ -∗ lease.lessorErrIs v.Err') ∗
-      -- (the user's decision superseding (E'), 2026-11-03) an applied grant succeeded
-      ⌜(∃ l ns, o = .applied l ns) → v.Err' = GoInterface.nil⌝)
+      -- the backend's rejection is the lessor's error, and an applied grant's request (`grantSide`)
+      grantSide E rq o v.Err' ∗
+      -- (the user's decision superseding (E'), 2026-11-03) an applied grant succeeded; (#89 piece E, 2026-12-24) and only
+      -- one, `grantPost`'s: a grant refused for space has an error, so a grant that succeeded was not capped; (piece F)
+      -- nor over the quota: that one is applied, with `ErrNoSpace`
+      ⌜(∃ l, o = .applied l false) ↔ v.Err' = GoInterface.nil⌝)
   else iprop(True)
 
 theorem grantRes_not_grant (E : AEnv GF) (rq : IRRModel) (o : Outcome) (ar : Loc)
@@ -818,24 +886,32 @@ theorem grantRes_null (E : AEnv GF) (rq : IRRModel) (o : Outcome) :
     ⊢ grantRes (GF := GF) E rq o null := by
   unfold grantRes; rw [if_neg (fun h' => h'.2 rfl)]; iintro; itrivial
 
-/-- **A dispatched revocation's answer through `dispatch`'s result `ar`** (the lease-expiry plan's
-X6, 2026-11-04, the user's (a): `grantRes` mirrored): `revokeAnswer` of the result's `Resp` and
-`Err`, for a request dispatched as a revocation; `True` otherwise, and when `ar` is `nil`. -/
-def revokeAnsR (E : AEnv GF) (rq : IRRModel) (T : List w64) (ar : Loc) : IProp GF :=
+/-- **A dispatched request's answer through `dispatch`'s result `ar`, for the operations whose answer depends on
+the state they met beside the KV's log** (until #89 piece E `revokeAnsR`): a revocation's (the lease-expiry plan's
+X6, 2026-11-04, the user's (a): `grantRes` mirrored), `revokeAnswer` of the result's `Resp` and `Err` at the lease
+ids `T`; an alarm request's (piece E), no error and the owned reply of the set `S` whose image the rest state
+`rs`'s alarm bucket is (`alarmReplyIs`). `True` for the others, and when `ar` is `nil`. -/
+def opAnsR (E : AEnv GF) (rq : IRRModel) (T : List w64) (rs : RestM) (ar : Loc) : IProp GF :=
   if dispatchKind rq = .leaseRevoke ∧ ar ≠ null then
     iprop(∃ v : Result, ar ↦□ v ∗ (revokeAnswer E rq T v.Resp' v.Err' ∨
       -- (lease timing S5 stage B, ledger 2026-12-07) a claimed revocation the claim check skipped: no
       -- response, `ErrNotPrimary` (only a claimed one: a client's carries claim `0`)
       (⌜rq.leaseRevokeClaim ≠ W64 0 ∧ v.Resp' = GoInterface.nil⌝ ∗
         txn.errVarIs go_etcd_io.etcd.server.v3.lease.ErrNotPrimary v.Err')))
+  else if dispatchKind rq = .alarm ∧ ar ≠ null then
+    iprop(∃ (v : Result) (am : AlarmModel) (S : AlarmSet) (r : Loc), ar ↦□ v ∗
+      ⌜rq.alarm = some am ∧ S.Nodup ∧ rs.bk.lookup go!"alarm" = some (alarmBk S) ∧
+        v.Resp' = interface.mkOk (go.GoType.PointerType etcdserverpb.AlarmResponse.ty) #r ∧ v.Err' = GoInterface.nil⌝ ∗
+      alarmReplyIs am S r)
   else iprop(True)
 
-theorem revokeAnsR_not_revoke (E : AEnv GF) (rq : IRRModel) (T : List w64) (ar : Loc)
-    (h : dispatchKind rq ≠ .leaseRevoke) : ⊢ revokeAnsR (GF := GF) E rq T ar := by
-  unfold revokeAnsR; rw [if_neg (fun h' => h h'.1)]; iintro; itrivial
+theorem opAnsR_other (E : AEnv GF) (rq : IRRModel) (T : List w64) (rs : RestM) (ar : Loc)
+    (h : dispatchKind rq ≠ .leaseRevoke) (h' : dispatchKind rq ≠ .alarm) : ⊢ opAnsR (GF := GF) E rq T rs ar := by
+  unfold opAnsR; rw [if_neg (fun e => h e.1), if_neg (fun e => h' e.1)]; iintro; itrivial
 
-theorem revokeAnsR_null (E : AEnv GF) (rq : IRRModel) (T : List w64) : ⊢ revokeAnsR (GF := GF) E rq T null := by
-  unfold revokeAnsR; rw [if_neg (fun h' => h'.2 rfl)]; iintro; itrivial
+theorem opAnsR_null (E : AEnv GF) (rq : IRRModel) (T : List w64) (rs : RestM) :
+    ⊢ opAnsR (GF := GF) E rq T rs null := by
+  unfold opAnsR; rw [if_neg (fun e => e.2 rfl), if_neg (fun e => e.2 rfl)]; iintro; itrivial
 
 /-- **The trace of `dispatch`'s result** `ar` (unit P1b, 2026-10-14): owned (`traceRes`), unless
 the result is `nil` or an error (`raftRequest` reads the trace only of a result without error).
@@ -890,16 +966,17 @@ theorem grantResA_not_grant (E : AEnv GF) (rq : IRRModel) (out : ApplyOut) (ar :
   · exact grantRes_not_grant E rq _ ar h
   · iintro; itrivial
 
-/-- `revokeAnsR` over `apply.Apply`'s outcome: a dispatched request's (X6). -/
-def revokeAnsRA (E : AEnv GF) (rq : IRRModel) (T : List w64) (out : ApplyOut) (ar : Loc) : IProp GF :=
+/-- `opAnsR` over `apply.Apply`'s outcome: a dispatched request's (X6). -/
+def opAnsRA (E : AEnv GF) (rq : IRRModel) (T : List w64) (rs : RestM) (out : ApplyOut) (ar : Loc) : IProp GF :=
   match out with
-  | .dispatched _ _ => revokeAnsR E rq T ar
+  | .dispatched _ _ => opAnsR E rq T rs ar
   | _ => iprop(True)
 
-theorem revokeAnsRA_not_revoke (E : AEnv GF) (rq : IRRModel) (T : List w64) (out : ApplyOut) (ar : Loc)
-    (h : dispatchKind rq ≠ .leaseRevoke) : ⊢ revokeAnsRA (GF := GF) E rq T out ar := by
-  unfold revokeAnsRA; split
-  · exact revokeAnsR_not_revoke E rq T ar h
+theorem opAnsRA_other (E : AEnv GF) (rq : IRRModel) (T : List w64) (rs : RestM) (out : ApplyOut) (ar : Loc)
+    (h : dispatchKind rq ≠ .leaseRevoke) (h' : dispatchKind rq ≠ .alarm) :
+    ⊢ opAnsRA (GF := GF) E rq T rs out ar := by
+  unfold opAnsRA; split
+  · exact opAnsR_other E rq T rs ar h h'
   · iintro; itrivial
 
 end defs

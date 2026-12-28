@@ -212,7 +212,7 @@ abbrev mvcc.NewStore.spec : Prop :=
       mvcc.crevPermIs γ Perm ∗ mvcc.writerReg s γ ∗
       (∃ pr : Qp, ⌜mvcc.pndW γ + pr = 1⌝ ∗ mvcc.api.newClient γ.api ([[], []] ++ R) r.crev pr s) ∗
       lease.leaseOwn γl Ls (mvcc.pendItems ([[], []] ++ R) []) ∗
-      mvcc.resumeBackM d r hk dq Post Y ∗ £ 1 ∗ mvcc.revLentI γ false }}
+      mvcc.resumeBackM d r hk dq Post Y ∗ £ 1 ∗ mvcc.revStockI γ }}
 
 end spec
 

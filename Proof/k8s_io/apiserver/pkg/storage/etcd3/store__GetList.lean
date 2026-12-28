@@ -203,7 +203,7 @@ theorem store.GetList.wp_proof [HasExt reflectExt]
   icases Hlc' with ⟨#Hrefl, #Hdecl, #Hupd, %Hnu⟩
   ihave #Hrefl' := Hrefl
   iunfold listContractOk' at Hrefl'
-  icases Hrefl' with ⟨#HGI, #HMk0, #HMk, #HApp⟩
+  icases Hrefl' with ⟨-, #HGI, #HMk0, #HMk, #HApp⟩
   (try wp_auto)
   wp_bind (App (Val _) (Val #(interface.mkOk (go.GoType.PointerType L.listTy) #pl : GoInterface)))
   iapply HGI $$ %pl %_ %Hpl

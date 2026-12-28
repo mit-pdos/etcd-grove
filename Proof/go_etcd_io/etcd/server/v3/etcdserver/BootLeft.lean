@@ -6,7 +6,7 @@
 Definitions (and the sanity lemmas `wal.bootRes_bootResLeftD`, `dataAreaFresh_left`). Used (B4 S3, 2026-12-04) by
 `memberFirstL` (`etcd/dist/crash/MemberGen.lean`), P3's boot law and, in the keep slot's form (`walAreaBlankK`,
 `dataAreaLeft`), by `wal.bootResLeftK`, the fresh `Pre` of `NewServer.crashAware_dist.law` (an internal `.law`). The
-trusted text (`bootstrap.wp_proof_dist`'s precondition) is to take `wal.bootResLeftD` in place of `wal.bootRes` once
+trusted text (`bootstrap.wp_proof_dist`'s precondition, an axiom deleted 2026-12-27) is to take `wal.bootResLeftD` in place of `wal.bootRes` once
 approved (§2.1 of the trusted note); not applied.
 
 Go at the etcd pin (`d60ae0595`, `etc/goose.py`), dedicated WAL directory `srvWalDirOf d` (a root of its own, so the
@@ -529,7 +529,7 @@ def memberAreasLeft (cl : Cluster) (d : GoString) : IProp GF :=
     (walAreaTornA a (srvWalDirOf d) ∗ bootLeft.dataAreaLeftAD a d cl))
 
 /-- **What a first start's `bootstrap` may find, widened to a first start's leftovers** (B4 S1; the proposed
-precondition of `bootstrap.wp_proof_dist` in place of `wal.bootRes`, `notes/etcd-crash-b4-trusted.md`): the dedicated
+precondition of the interim `bootstrap.wp_proof_dist` (deleted 2026-12-27) in place of `wal.bootRes`, `notes/etcd-crash-b4-trusted.md`): the dedicated
 WAL directory the member's, and the member's areas with leftovers (`memberAreasLeft`, at the member's cluster `cl`,
 F12 (D1) dfix: case (D)'s `db` well formed at `cl`). `wal.bootRes cfg` is an instance (`wal.bootRes_bootResLeftD`). -/
 def wal.bootResLeftD (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) : IProp GF :=

@@ -112,7 +112,7 @@ theorem memberUpOn_tok (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
   iintro H
   iunfold etcdstart.memberUpOn at H
   icases H with ⟨%E, %cfg, %γw, %HE, H1, H2, #H3, #H4, #H5, Hgo, H7, H8, #H9, #H10, H11, H12,
-    #H13, #H14⟩
+    #H13, #H14, H15⟩
   iunfold srvGoRes at Hgo
   icases Hgo with ⟨Hwgr, Htok⟩
   iframe Htok
@@ -135,7 +135,7 @@ theorem Main.wp_proof
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Main.spec (GF := GF) (hG := hG) := by
-  intro ES FS RS N id₁ id₂ id₃ ps ctxs boot Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux
+  intro ES FS RS N id₁ id₂ id₃ ps ctxs boot Hbf Htb HLv Hrb48 HrbN HwbN Hrf Hdbo Hmux
     Hms hAs
   wp_start as ⟨Hs₁, Hs₂, Hs₃, Htok, #Hprem⟩
   iunfold premises at Hprem
@@ -255,7 +255,7 @@ theorem Main.wp_proof
       hvs hrule hboot hblen hγn1 hγn2 (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd₁
       (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf) ⟨rfl, rfl, ⟨_, _, _, rfl⟩, rfl⟩ (by unfold initURLs3; (repeat' split) <;> first | rfl | (exfalso; simp_all) | (exfalso; rename_i h; exact absurd h (by decide)) | (exfalso; rename_i h _; exact absurd h (by decide))) (by decide) (by decide)
       (etcdstart.utf8Keys_insert _ _ _ (by decide) (etcdstart.utf8Keys_insert _ _ _ (by decide)
-        (etcdstart.utf8Keys_insert _ _ _ (by decide) etcdstart.utf8Keys_empty))) (by decide) Hbuq Hdbo Hmux) $$ [Hfr₁ Htok Hmb₁] as %s₁ %err₁ Hr₁
+        (etcdstart.utf8Keys_insert _ _ _ (by decide) etcdstart.utf8Keys_empty))) (by decide) Hdbo Hmux) $$ [Hfr₁ Htok Hmb₁] as %s₁ %err₁ Hr₁
   · iframe; iframe #
   icases Hr₁ with (⟨%Herr, Htok⟩ | ⟨%Herr, %γa, Hup₁⟩)
   · cases err₁ with
@@ -275,7 +275,7 @@ theorem Main.wp_proof
       hvs hrule hboot hblen hγn1 hγn2 (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd₂
       (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf) ⟨rfl, rfl, ⟨_, _, _, rfl⟩, rfl⟩ (by unfold initURLs3; (repeat' split) <;> first | rfl | (exfalso; simp_all) | (exfalso; rename_i h; exact absurd h (by decide)) | (exfalso; rename_i h _; exact absurd h (by decide))) (by decide) (by decide)
       (etcdstart.utf8Keys_insert _ _ _ (by decide) (etcdstart.utf8Keys_insert _ _ _ (by decide)
-        (etcdstart.utf8Keys_insert _ _ _ (by decide) etcdstart.utf8Keys_empty))) (by decide) Hbuq Hdbo Hmux) $$ [Hfr₂ Htok Hmb₂] as %s₂ %err₂ Hr₂
+        (etcdstart.utf8Keys_insert _ _ _ (by decide) etcdstart.utf8Keys_empty))) (by decide) Hdbo Hmux) $$ [Hfr₂ Htok Hmb₂] as %s₂ %err₂ Hr₂
   · iframe; iframe #
   icases Hr₂ with (⟨%Herr, Htok⟩ | ⟨%Herr, %γa₂, Hup₂⟩)
   · cases err₂ with
@@ -295,7 +295,7 @@ theorem Main.wp_proof
       hvs hrule hboot hblen hγn1 hγn2 (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd₃
       (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf) ⟨rfl, rfl, ⟨_, _, _, rfl⟩, rfl⟩ (by unfold initURLs3; (repeat' split) <;> first | rfl | (exfalso; simp_all) | (exfalso; rename_i h; exact absurd h (by decide)) | (exfalso; rename_i h _; exact absurd h (by decide))) (by decide) (by decide)
       (etcdstart.utf8Keys_insert _ _ _ (by decide) (etcdstart.utf8Keys_insert _ _ _ (by decide)
-        (etcdstart.utf8Keys_insert _ _ _ (by decide) etcdstart.utf8Keys_empty))) (by decide) Hbuq Hdbo Hmux) $$ [Hfr₃ Htok Hmb₃] as %s₃ %err₃ Hr₃
+        (etcdstart.utf8Keys_insert _ _ _ (by decide) etcdstart.utf8Keys_empty))) (by decide) Hdbo Hmux) $$ [Hfr₃ Htok Hmb₃] as %s₃ %err₃ Hr₃
   · iframe; iframe #
   icases Hr₃ with (⟨%Herr, Htok⟩ | ⟨%Herr, %γa₃, Hup₃⟩)
   · cases err₃ with
@@ -311,7 +311,7 @@ theorem Main.wp_proof
   wp_apply (wp_run s₁ s₂ s₃ lg clientAddr₁ clientAddr₂ clientAddr₃ ρ₁ ρ₂ ρ₃ E₁ E₂ E₃ γn id₁ id₂ id₃
       γa γa₂ γa₃ (by unfold plainEndpoint clientAddr₁; decide)
       (by unfold plainEndpoint clientAddr₂; decide) (by unfold plainEndpoint clientAddr₃; decide)
-      Htb HLv Hrb48 Hbuq Hrf Hms hAs hc0₁ hlog₁ hs₂ hs₃)
+      Htb HLv Hrb48 Hrf Hms hAs hc0₁ hlog₁ hs₂ hs₃)
     $$ [Hac Hac₂ Hac₃ Hup₁ Hup₂ Hup₃ Hview] as %r %Hr
   · iframe; iframe #
   iapply HΦ; ipureintro; exact Hr

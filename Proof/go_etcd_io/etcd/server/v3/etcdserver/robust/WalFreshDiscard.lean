@@ -215,7 +215,7 @@ theorem walPhC_discView (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64
     iintro ⟨%o, Hd, %ho, #Hcl⟩
     obtain ⟨hcw, hef, hns, hic⟩ := ho
     cases o with
-    | none => exact absurd rfl (hic (by rw [h1]; decide))
+    | none => exact absurd rfl (hic.1 (by rw [h1]; decide))
     | some d =>
       icases Hcl with (%hn | ⟨#Hcl, %hs⟩ | %ht)
       · cases hn
@@ -294,7 +294,7 @@ theorem walPhC_discWin (a : WalA GF) (i : Nat) (w : WalAbs) (d : WalDur) (hns : 
   · iexact Hd
   isplitr
   · ipureintro
-    refine ⟨?_, Or.inr ⟨_, rfl, hns.toW.1, rfl⟩, fun d' h' => ?_, fun _ => by simp⟩
+    refine ⟨?_, Or.inr ⟨_, rfl, hns.toW.1, rfl⟩, fun d' h' => ?_, ⟨fun _ h => (by cases h), fun _ => (by decide)⟩⟩
     · rcases hcw with h | ⟨md, d', hw, hd', hmd⟩
       · exact Or.inl h
       · cases hd'; exact Or.inr ⟨md, _, hw, rfl, hmd⟩
@@ -314,7 +314,7 @@ theorem walPhC_discEnd (a : WalA GF) (i : Nat) :
   · iexact Hd
   isplitr
   · ipureintro
-    refine ⟨Or.inl rfl, Or.inl rfl, fun d h => ?_, fun h => ?_⟩
+    refine ⟨Or.inl rfl, Or.inl rfl, fun d h => ?_, ⟨fun h => ?_, fun h => absurd rfl h⟩⟩
     · cases h
     · exact absurd h (by decide)
   ileft; ipureintro; rfl
@@ -502,6 +502,85 @@ theorem walDiscAUs (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w
   · iapply walDiscAU1 a X γw γk γhw γnm γds γtw w v hfr hv hb h1 $$ Hs Hrm Hc
   iintro %d Hq Hnc
   iapply walDiscAU2 a X γw γk γhw γnm γds γtw w v.1 Fd hw $$ Hs Hq Hnc HFd Hu
+
+/-- **The WAL's name is free at a checked pin with no WAL** (`ic.1 = 0`: after `Discard`'s fsync), at a program step
+(zp3-walcreate, 2026-12-28): the store's fragment says that the directory names no WAL (`walFreshPin_true`), so the
+program's part of the area has the name free (`walAreaFreshAK_free`), what `wal.Create.specSrv` starts from. -/
+theorem walStoreF_free (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (tok : IProp GF) [Timeless tok]
+    (γw γk γhw γnm γds : GName) (w0 : WalAbs) (i : Nat) (ic : w64 × w64) (hic : ic.1 = W64 0) (dir : GoString) :
+    ⊢ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok -∗
+      walRWF γw γk γhw w0 (some (i, true, ic)) -∗ walAreaFreshAK a dir -∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walRWF γw γk γhw w0 (some (i, true, ic)) ∗
+        walAreaFreshFree a dir := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro #Hinv Hw Hak Hnc
+  unfold walStore
+  imod inv_acc (show (↑walStoreN : CoPset) ⊆ ⊤ from fun _ _ => CoPset.mem_full) $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (⟨%w, Hw', Hrep, HQ⟩ | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  icases (walRWF_some γw γk γhw w0 i true ic).1 $$ Hw with ⟨Hg, Hp, %hfr, Hk⟩
+  icases ghostVar_agree γw _ _ _ _ $$ Hg Hw' with %hw
+  subst hw
+  obtain ⟨k0, hk0⟩ := hfr
+  iunfold walRepR at Hrep
+  icases Hrep with (⟨%iw, %Hs, %dr, %ic', -, HK, -⟩ | ⟨%h, #HS, -, -⟩ | Hf)
+  · iexfalso; iapply walClosedK_fresh a iw Hs dr ic' w0 k0 hk0 $$ HK
+  · iexfalso; iapply walHdl_PS $$ [Hp HS]; iframe Hp HS
+  iunfold walFreshK at Hf
+  icases Hf with ⟨%k, %hk, Hp', Ht, (⟨-, Hk1, -⟩ | ⟨%i', %b, %ic', Hk2, Hk4, Hpin, Hm⟩ | ⟨%i', %ic', %b', %t, Hk2, -, -⟩)⟩
+  · iexfalso
+    icases ghostVar_agree γk _ _ _ _ $$ Hk Hk1 with %he
+    simp [walUnpinV] at he
+  rotate_left
+  · iexfalso
+    icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
+    simp at he
+  icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
+  cases he
+  icases (walFreshPin_true a i ic w0).1 $$ Hpin with ⟨%o, Hd, %ho, Hcl⟩
+  have hon : o = none := by
+    by_cases h : o = none
+    · exact h
+    · exact absurd hic (ho.2.2.2.2 h)
+  subst hon
+  have hsh : (↑Fs.osShN : CoPset) ⊆ ((⊤ : CoPset) \ ↑walStoreN) \ ↑WalFs.walN := by
+    have h1 : (↑walStoreN : CoPset) ## ↑Fs.osShN := ndot_ne_disjoint nroot (by decide)
+    have h2 : (↑WalFs.walN : CoPset) ## ↑Fs.osShN := ndot_ne_disjoint nroot (by decide)
+    intro q hq
+    exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h1 q ⟨hn, hq⟩⟩,
+      fun hn => h2 q ⟨hn, hq⟩⟩
+  imod walAreaFreshAK_free a dir i ((⊤ : CoPset) \ ↑walStoreN) walN_walStoreN_top hsh $$ Hak Hnc [Hd]
+    with ⟨Hnc, Hd, Hfree⟩
+  · iunfold WalFs.walAbsentI; iexact Hd
+  iunfold WalFs.walAbsentI at Hd
+  imod Hclose $$ [Hw' HQ Hp' Ht Hk2 Hk4 Hd Hcl Hm] with -
+  · inext; ileft; iexists w0
+    simp only []
+    iframe Hw' HQ
+    unfold walRepR
+    iright; iright
+    unfold walFreshK
+    iexists k
+    iframe Hp' Ht
+    isplitr
+    · ipureintro; exact hk
+    iright; ileft
+    iexists i, true, ic
+    iframe Hk2 Hk4 Hm
+    iapply (walFreshPin_true a i ic w0).2
+    iexists none
+    isplitl [Hd]
+    · iexact Hd
+    isplitr
+    · ipureintro; exact ho
+    ileft; ipureintro; rfl
+  imodintro
+  iframe Hnc Hfree
+  iapply (walRWF_some γw γk γhw w0 i true ic).2
+  iframe Hg Hp Hk
+  ipureintro; exact ⟨k0, hk0⟩
 
 end acc
 

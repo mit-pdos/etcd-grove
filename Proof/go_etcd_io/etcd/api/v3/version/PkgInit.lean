@@ -45,7 +45,8 @@ reader's `X-Min-Cluster-Version`); `V3_7` and `V3_8` hold read-only values too (
 2026-11-21: `storage/schema`'s initializer reads them, the keys of its `schemaChanges`); `V3_5` too
 (b1-schema, 2026-12-04: `schema.UnsafeDetectSchemaVersion` returns it); each `V3_n` of these is `3.n.0` (`verOf`;
 #102 item 11 stage 2, 2026-12-22, for `schema.UnsafeMigrate`: until then some version); `APIVersion` holds a fixed
-read-only string (pinEr, 2026-12-16: `client/v3`'s `withVersion` sends it; set by `version.go`'s `init`). -/
+read-only string (pinEr, 2026-12-16: `client/v3`'s `withVersion` sends it; set by `version.go`'s `init`); `GitSHA` too
+(p2-su-start, 2026-12-25: `embed`'s `print` logs it). -/
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version :=
   define_is_pkg_init iprop(globalAddr go_etcd_io.etcd.api.v3.version.Version ↦□ go!"3.8.0-alpha.0" ∗
     (∃ o6 : GoString,
@@ -56,7 +57,8 @@ instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.api.v3.ver
       globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 8) o8) ∗
     (∃ o5 : GoString,
       globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 5) o5) ∗
-    (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av))
+    (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av) ∗
+    (∃ gs : GoString, globalAddr go_etcd_io.etcd.api.v3.version.GitSHA ↦□ gs))
 instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version :=
   build_get_is_pkg_init_wf
 

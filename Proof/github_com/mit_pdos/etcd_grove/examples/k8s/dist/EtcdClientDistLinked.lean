@@ -37,7 +37,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- GAP-1's `kvGetFuture.law`, from the client's linked `kv.Get.specG` (K8-51; from `KvLinked.lean`,
 K8-61). -/
-theorem kvGetFuture_law_holds [HasExt reflectExt] : kvGetFuture.law (GF := GF) (hG := hG) :=
+theorem kvGetFuture_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : kvGetFuture.law (GF := GF) (hG := hG) :=
   kvGetFuture.law_of_specG client.v3.kv.wp_GetG
 
 end gap1

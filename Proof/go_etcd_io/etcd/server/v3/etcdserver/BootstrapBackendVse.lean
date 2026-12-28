@@ -18,6 +18,7 @@
 Proof tier: proves `recoverSnapshot.wp_proofVse` and `bootstrapBackend.wp_proofVse` over their callees' specs. -/
 module
 
+public import Spec.errors.ErrOf
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackendPlain
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.ValidSnapshotEntriesTorn
@@ -142,6 +143,55 @@ abbrev wal.ValidSnapshotEntries.specVse (cfg : go_etcd_io.etcd.server.v3.config.
           ((⌜snaps = []⌝ ∗ PostEmpty) ∨
            ∃ s : w64 × w64, ⌜snaps ≠ [] ∧ walNewestPair snaps = some s⌝ ∗ PostPair s ∗
              (Tk s.1 ∨ ⌜uint.Z s.1 ≤ uint.Z γA.m0.1⌝))) }}
+
+/-- `wal.ValidSnapshotEntries.specVse` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is that text, and `err = nil` said of the other outcome (p2-su-err). -/
+abbrev wal.ValidSnapshotEntries.specVseErr (Er : GoInterface → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (WPre : Bool → IProp GF) (WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF)
+    (Tk : w64 → IProp GF) : Prop :=
+  ∀ (beExist : Bool) (γA : ApplyNames) (γB : BNames) (P : BParams) (bl : Loc) (be : GoInterface),
+  (beExist = false → γA.m0.1 = W64 0) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
+      WPre beExist ∗ (if beExist then bootMetaAt γA γB P bl be else iprop(True)) }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
+      (Val #cfg.DedicatedWALDir'))
+  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+      WPost ∗
+      (Er err ∨
+        ⌜err = GoInterface.nil⌝ ∗ ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+          ((⌜snaps = []⌝ ∗ PostEmpty) ∨
+           ∃ s : w64 × w64, ⌜snaps ≠ [] ∧ walNewestPair snaps = some s⌝ ∗ PostPair s ∗
+             (Tk s.1 ∨ ⌜uint.Z s.1 ≤ uint.Z γA.m0.1⌝))) }}
+
+/-- At `errNe`: from `specVse` (p2-su-err). -/
+theorem wal.ValidSnapshotEntries.specVseErr_errNe {cfg : go_etcd_io.etcd.server.v3.config.ServerConfig}
+    {WPre : Bool → IProp GF} {WPost PostEmpty : IProp GF} {PostPair : w64 × w64 → IProp GF} {Tk : w64 → IProp GF}
+    (h : wal.ValidSnapshotEntries.specVse (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk) :
+    wal.ValidSnapshotEntries.specVseErr errNe (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk := by
+  intro b γA γB P bl be hb
+  iintro %Φ Hpre HΦ
+  wp_apply (h b γA γB P bl be hb) $$ Hpre as %sl %err ⟨H1, Hr⟩
+  iapply HΦ
+  iframe H1
+  cases err with
+  | ok ei => ileft; ipureintro; intro h; cases h
+  | nil =>
+    icases Hr with (%h | H)
+    · exact absurd rfl h
+    · iright; iframe H; ipureintro; rfl
+
+/-- From `errNe`, `specVse` (p2-su-err). -/
+theorem wal.ValidSnapshotEntries.specVse_of_err {cfg : go_etcd_io.etcd.server.v3.config.ServerConfig}
+    {WPre : Bool → IProp GF} {WPost PostEmpty : IProp GF} {PostPair : w64 × w64 → IProp GF} {Tk : w64 → IProp GF}
+    (h : wal.ValidSnapshotEntries.specVseErr errNe (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk) :
+    wal.ValidSnapshotEntries.specVse (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk := by
+  intro b γA γB P bl be hb
+  iintro %Φ Hpre HΦ
+  wp_apply (h b γA γB P bl be hb) $$ Hpre as %sl %err ⟨H1, Hr⟩
+  iapply HΦ
+  iframe H1
+  icases Hr with (H | ⟨-, H⟩)
+  · ileft; iexact H
+  · iright; iexact H
 
 /-- (I-W, I-B, I-S) **σ-free `recoverSnapshot` contract over `wal.ValidSnapshotEntries.specVse`**: single uniform
 recovery wand for any newest pair `p` with `uint.Z γA.m0.1 < uint.Z p.1` and `Tk p.1`, at caller `(Pr0, Pr1, Hk1)`

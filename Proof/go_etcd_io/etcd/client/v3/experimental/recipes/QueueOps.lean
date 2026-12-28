@@ -3,6 +3,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.InvRecipesQueue
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
+public import Proof.go_etcd_io.etcd.client.v3.CursorWatcher
 
 @[expose] public section
 noncomputable section
@@ -60,12 +61,9 @@ instance queueTxn_persistent (kv : GoInterfaceOk) (pfx : GoString) (lease : w64)
   infer_instance
 
 /-- The consumer carries the cursor lower bound through successive receives. -/
-def queueWatchEvent (γ : EtcdWatchNames) (pfx : GoString) (o : OpFull) (rev : w64) (i : Int)
+abbrev queueWatchEvent (γ : EtcdWatchNames) (pfx : GoString) (o : OpFull) (rev : w64) (i : Int)
     (v : go_etcd_io.etcd.client.v3.WatchResponse) : IProp GF :=
-  iprop(∃ (r : RespModel) (c c' : w64), eventsAt v.Events' r.events ∗ statusErrOk v.closeErr' ∗
-    monoListIdxOwn γ.cur i.toNat c ∗ monoListIdxOwn γ.cur (i.toNat + 1) c' ∗
-    ⌜sint.Z c ≤ sint.Z c'⌝ ∗ □ ∀ (j : Nat) (e : EvModel), ⌜r.events[j]? = some e⌝ -∗
-      ⌜sint.Z rev ≤ sint.Z c + 1⌝ -∗ rangeWatchEvOk pfx o rev e)
+  client.cursorWatchElem γ pfx o rev i v
 
 abbrev putNewKV.specQueue : Prop :=
   ∀ (kv : GoInterfaceOk) (pfx key val : GoString) (lease lo : w64),

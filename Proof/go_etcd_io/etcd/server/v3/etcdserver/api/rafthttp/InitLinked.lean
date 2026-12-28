@@ -109,6 +109,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := GoInterface) errMemberNotFound _ as HerrMemberNotFound
   wp_apply wp_GlobalAlloc (V := GoInterface) errMemberRemoved _ as HerrMemberRemoved
+  wp_apply wp_GlobalAlloc (V := GoInterface) errReceivesStopped _ as HerrReceivesStopped
   wp_apply wp_GlobalAlloc (V := w64) linkHeartbeatSize _ as HlinkHeartbeatSize
   wp_apply wp_GlobalAlloc (V := _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message) linkHeartbeatMessage _ as HlinkHeartbeatMessage
   wp_apply wp_GlobalAlloc (V := Loc) supportedStream _ as HsupportedStream
@@ -474,6 +475,9 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     have he := HnlinkHeartbeatSize (by omega)
     omega
   try wp_auto
+  -- translated initializer of errReceivesStopped))
+  try wp_auto
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xerrReceivesStopped ⟨#MerrReceivesStopped, #CerrReceivesStopped⟩
   -- translated initializer of errMemberRemoved))
   try wp_auto
   -- `fmt.Errorf("the member has been permanently removed from the cluster")`: no verb, Go returns `errors.New` of the format
@@ -682,11 +686,12 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ipersist HProbingPrefix
   ipersist HRaftStreamPrefix
   ipersist HRaftSnapshotPrefix
-  ipersist HConnReadTimeout
-  ipersist HConnWriteTimeout
+  imod (EtcdGrove.startCell_alloc ⊤ _ _) $$ HConnReadTimeout with #HConnReadTimeout
+  imod (EtcdGrove.startCell_alloc ⊤ _ _) $$ HConnWriteTimeout with #HConnWriteTimeout
   ipersist HlinkHeartbeatSize
   ipersist HreadBytesLimit
   ipersist HerrUnsupportedStreamType
+  ipersist HerrReceivesStopped
   ipersist HsupportedStream
   ipersist HsnapResponseReadTimeout
   ipersist HerrMemberNotFound

@@ -44,6 +44,7 @@ STD_MODELS = {
     "net/http": "net/http",
     "encoding/json": "encoding/json",
     "log/slog": "log/slog",
+    "unique": "unique",
 }
 
 

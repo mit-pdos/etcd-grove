@@ -257,7 +257,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     iunfold v3rpc.kaUp at HUq
     icases HUq with ⟨#Hnb, #Hmb⟩
     ihave #HRn' := HRn $$ %ci %tok %cd %v.ID' %q.nb %q.mb
-    wp_apply HRn' $$ [HS HE] as %ttl %rerr ⟨HS, HE, Hans⟩
+    wp_apply HRn' $$ [HS HR HE] as %ttl %rerr ⟨⟨HS, HR⟩, HE, Hans⟩
     · iframe; iframe #
     (try wp_auto)
     ihave ⟨Hrt, #Hupq⟩ := srvRecvTok_upAt (Req := pbLeaseKeepAliveRequest) γs L q $$ Hrt

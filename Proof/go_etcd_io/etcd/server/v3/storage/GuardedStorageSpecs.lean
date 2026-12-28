@@ -135,6 +135,48 @@ abbrev storage.OpenBackend.specInGH : Prop :=
       bFile γ (config.backendPathOf cfg.DataDir') ∗
       openOutMH (config.backendPathOf cfg.DataDir') γ P W Pk Pkh cfg.UnsafeNoFsync' Qo i0 md Pr Hk }}
 
+/-- A configured open can deliver a client resource that depends on
+the selected commit record. -/
+abbrev storage.newBackend.specInGHWith : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (G : BNames → Data → IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
+    (D : Data) (W Pk Pkh K : BNames → IProp GF) (md : BModeF HasLC.hasLC GF)
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
+    (hrel : ∀ γ, Pkh γ ⊢ Pk γ) (K0 : BNames → IProp GF)
+    (handoff : handsOffCommit P W Pk Pkh K0 K md D Pr Hk),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗
+      storage.openPreRGH G cfg h P D W Pk Pkh K0 md Pr Hk ∗ threadTok }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.newBackend)) (Val #cfg)) (Val #h))
+  {{ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
+      RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b);
+      newPostKMGInH G γ P W Pk Pkh K b D (md.at i0).tagOf Pr Hk ∗ hooksAt b h ∗
+      bFile γ (config.backendPathOf cfg.DataDir') ∗
+      openOutMH (config.backendPathOf cfg.DataDir') γ P W Pk Pkh cfg.UnsafeNoFsync' Qo i0 md Pr Hk ∗
+      threadTok }}
+
+/-- Opening in a separate goroutine preserves the same hook contract. -/
+abbrev storage.OpenBackend.specInGHWith : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (G : BNames → Data → IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
+    (D : Data) (W Pk Pkh K : BNames → IProp GF) (md : BModeF HasLC.hasLC GF)
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
+    (hrel : ∀ γ, Pkh γ ⊢ Pk γ) (K0 : BNames → IProp GF)
+    (handoff : handsOffCommit P W Pk Pkh K0 K md D Pr Hk),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗
+      storage.openPreRGH G cfg h P D W Pk Pkh K0 md Pr Hk }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenBackend)) (Val #cfg)) (Val #h))
+  {{ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
+      RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b);
+      newPostKMGInH G γ P W Pk Pkh K b D (md.at i0).tagOf Pr Hk ∗ hooksAt b h ∗
+      bFile γ (config.backendPathOf cfg.DataDir') ∗
+      openOutMH (config.backendPathOf cfg.DataDir') γ P W Pk Pkh cfg.UnsafeNoFsync' Qo i0 md Pr Hk }}
+
 /-- Guarded twin of `schema.CreateMetaBucket.spec` preserving `G` across `st.create mvcc.metaBI`. -/
 abbrev schema.CreateMetaBucket.specG : Prop :=
   ∀ (G : Data → IProp GF) (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF)

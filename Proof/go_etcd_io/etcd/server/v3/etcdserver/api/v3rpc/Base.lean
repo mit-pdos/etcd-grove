@@ -28,6 +28,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.BaseStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.BaseWatch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ErrMapKey
 public import Proof.math.rand.Base
+public import Perennial.Proof.crypto.sha256.Base
 public import Proof.unicode.utf8.Base
 
 @[expose] public section
@@ -179,7 +180,8 @@ def grpcErrMapAuthOk (M : GMap GoInterface GoInterface) (kf kc ka : GoInterface)
         ⌜mv ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ mv ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝ ∗
         (⌜mv = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ k) ∗
         (⌜mv = go_etcd_io.etcd.cache.v3.permissionDeniedDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.auth.ErrPermissionDenied ↦□ k) ∗
-        (⌜mv = go_etcd_io.etcd.cache.v3.userEmptyDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.auth.ErrUserEmpty ↦□ k)) ∗
+        (⌜mv = go_etcd_io.etcd.cache.v3.userEmptyDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.auth.ErrUserEmpty ↦□ k) ∗
+        (⌜mv = go_etcd_io.etcd.cache.v3.noSpaceDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace ↦□ k)) ∗
       (∃ mk : GoString, go_etcd_io.etcd.cache.v3.descIs k mk ∗
         ⌜mk ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.compactedDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ ∗
         ⌜mk ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝ ∗
@@ -193,7 +195,7 @@ instance grpcErrMapAuthOk_persistent (M : GMap GoInterface GoInterface) (kf kc k
 gRPC errors (each an `rpctypes.ErrGRPC*`/`ErrTooManyRequests`/`ErrMemberNotEnoughStarted`, all
 `status` errors), as `grpcErrMapOk` says: non-nil values, and mvcc's two read errors (the cells of
 `mvcc.ErrFutureRev` and `mvcc.ErrCompacted`) the only keys mapped to the read errors'
-descriptions (k8s etcd3 7c), and every value one grpc's `status.FromError` accepts (`statusErrOk`;
+descriptions (k8s etcd3 7c), and every value one grpc's `status.FromError` accepts with a nonzero code (`statusErrOk`, `statusCodeIs`;
 k8s etcd3 7c, HS-6: `ErrTooManyRequests` and `ErrMemberNotEnoughStarted` are `EtcdError`s, leaves
 with only `Code` and `Error`; `notes/axiom-review/hs6.md`). Which other keys it has is left open:
 `togRPCError` returns the mapped error for a key, or `status.Error(codes.Unknown, err.Error())`; the
@@ -208,7 +210,9 @@ def grpcErrMap : IProp GF :=
     globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ kc ∗
     □ (∀ (k v : GoInterface), ⌜M !! k = some v⌝ → go_etcd_io.etcd.cache.v3.statusErrOk v) ∗
     □ (∀ (g : GoString) (k : GoInterface), ⌜g ∈ grpcErrKeyGlobals⌝ → globalAddr g ↦□ k -∗ ⌜(M !! k).isSome⌝) ∗ grpcErrMapOk M kf kc ∗
-    globalAddr go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled ↦□ ka ∗ grpcErrMapAuthOk M kf kc ka)
+    globalAddr go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled ↦□ ka ∗ grpcErrMapAuthOk M kf kc ka ∗
+    (□ ∀ (k v : GoInterface), ⌜M !! k = some v⌝ -∗
+      ∃ c : w32, ⌜c ≠ W32 0⌝ ∗ go_etcd_io.etcd.cache.v3.statusCodeIs v c))
 
 /-- The values of the gRPC error map are non-nil (`grpcErrMapOk`'s first part). -/
 theorem grpcErrMapOk_ne {M : GMap GoInterface GoInterface} {kf kc : GoInterface} :
@@ -328,11 +332,22 @@ theorem grpcErrMapAuthOk_valAuthn {M : GMap GoInterface GoInterface} {kf kc ka k
         (⌜mv = go_etcd_io.etcd.cache.v3.userEmptyDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.auth.ErrUserEmpty ↦□ k) := by
   unfold grpcErrMapAuthOk
   iintro #H %hk
-  ihave ⟨⟨%mv, #D, %a, -, -, #P, #U⟩, -⟩ := H $$ %k %v %hk
+  ihave ⟨⟨%mv, #D, %a, -, -, #P, #U, -⟩, -⟩ := H $$ %k %v %hk
   iexists mv
   iframe D P U
   ipureintro
   exact a.2.2
+
+/-- **A value of the gRPC error map that is the no-space text** is `errors.ErrNoSpace`'s (`util.go`; #89). -/
+theorem grpcErrMapAuthOk_valNoSpace {M : GMap GoInterface GoInterface} {kf kc ka k v : GoInterface} :
+    grpcErrMapAuthOk (GF := GF) M kf kc ka ⊢ ⌜M !! k = some v⌝ -∗
+      ∃ mv : GoString, go_etcd_io.etcd.cache.v3.descIs v mv ∗
+        (⌜mv = go_etcd_io.etcd.cache.v3.noSpaceDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace ↦□ k) := by
+  unfold grpcErrMapAuthOk
+  iintro #H %hk
+  ihave ⟨⟨%mv, #D, -, -, -, -, -, #N⟩, -⟩ := H $$ %k %v %hk
+  iexists mv
+  iframe D N
 
 /-- **A key of the gRPC error map, all its description facts at once** (#84 part 2 F1): neither read
 error's nor `authNotEnabledDesc`, no duplicate-key or too-many-ops one, and key-not-found's only for
@@ -525,13 +540,14 @@ instance get_isPkgInit_wf_inst [EtcdGrove.prometheus.PromRegGS GF] :
 
 /-- **A description that is no handler's** (k8s etcd3 7c-2 part 2, S7): neither
 `togRPCError`'s future-revision nor its compacted one, nor (kvscw, #84, 2026-12-05) one of the KV
-refusals' (`kvRefusalDescs`), nor (#101 item 6, 2026-12-22) the denial's or a refusal's: the handlers' descriptions
+refusals' (`kvRefusalDescs`), nor (#101 item 6, 2026-12-22) the denial's or a refusal's, nor (#89, 2026-12-24)
+the no-space one: the handlers' descriptions
 (`handlerDescs`). -/
 abbrev notReadDesc (err : GoInterface) : IProp GF :=
   go_etcd_io.etcd.cache.v3.notDescIn ([go_etcd_io.etcd.cache.v3.futureRevDesc, go_etcd_io.etcd.cache.v3.compactedDesc,
     go_etcd_io.etcd.cache.v3.keyNotFoundDesc, go_etcd_io.etcd.cache.v3.dupKeyDesc,
     go_etcd_io.etcd.cache.v3.tooManyOpsDesc, go_etcd_io.etcd.cache.v3.authNotEnabledDesc,
-    go_etcd_io.etcd.cache.v3.permissionDeniedDesc] ++ go_etcd_io.etcd.cache.v3.refusalDescs) err
+    go_etcd_io.etcd.cache.v3.noSpaceDesc, go_etcd_io.etcd.cache.v3.permissionDeniedDesc] ++ go_etcd_io.etcd.cache.v3.refusalDescs) err
 
 /-- **The interceptor's errors are neither read error** (k8s etcd3 7c-2 part 2, S7):
 `ErrGRPCNotCapable`, `ErrGRPCInvalidClientAPIVersion` and `ErrGRPCNoLeader` (not

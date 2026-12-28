@@ -189,8 +189,10 @@ theorem chainStep_quota_not_auth (rq : apply.IRRModel) (log : mvcc.Log) (o : app
     (h : apply.chainStep apply.backendStep (.quota .backend) rq log o) :
     o ≠ .rejected .auth := by
   rintro rfl
-  simp only [apply.chainStep, apply.backendStep] at h
-  split at h <;> simp_all
+  rcases h with h | ⟨-, l, -, h⟩
+  · simp only [apply.chainStep, apply.backendStep] at h
+    split at h <;> simp_all
+  · cases h
 
 /-- **The auth layer's verdict is the model's** (`authTie`, for the waiter): a request of a kind the
 auth layer checks (`authKVKind`: a KV request or a revocation), dispatched to an outcome decided at the
@@ -207,9 +209,9 @@ theorem authTie_of_kvOutL (γa : auth.AuthNames) (hs : List auth.AuthState) (st 
     (hex : ∀ o b, out = .dispatched o b → plainCover rq ∨ apply.leaseExactL lt.ids rq log o) :
     authTie st log lt rq out := by
   intro _ _ o skip hout
-  refine ⟨?_, hex o skip hout⟩
+  refine and_assoc.1 ⟨?_, hex o skip hout⟩
   rcases kvGrantedL_of_kvOutL γa hs st hl _ rq log o (h o skip hout) with ⟨rfl, hr⟩ | ⟨hc, hg⟩
-  · exact ⟨fun _ => hr, fun _ => rfl⟩
+  · exact ⟨fun _ => hr, fun _ => Or.inl rfl⟩
   · exact ⟨fun hr => absurd hr (chainStep_quota_not_auth rq log o hc), fun hn => absurd hg hn⟩
 
 /-- A revocation's outcome is lease-exact at any table (`leaseExactL` reads only puts and
@@ -358,7 +360,7 @@ theorem entryOkOn_of_shape {lm : lease.Mode} (x : apply.ApplyKV) (m : EntryModel
     · exact Or.inl hdn
     refine Or.inr ⟨rq, ⟨hdec, (hk ht hdn).1⟩, hid, ?_⟩
     rcases hsh with hsh | hadm
-    · exact ⟨Or.inl (hsh.2 x.log (rqSmall_of_small x.log rq hl hc ((hk ht hdn).2 rq hdec))), hsh.1 _⟩
+    · exact ⟨Or.inl (hsh.2 x.log (rqSmall_of_small x.log rq hl hc (entryPutsOk_fits hk ht hdn hdec))), hsh.1 _⟩
     · refine ⟨Or.inr hadm, ?_, fun _ => ha⟩
       intro h
       rcases hadm with hadm | hq
@@ -454,16 +456,17 @@ theorem srvRest_admin (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List
   iintro H
   ihave ⟨H, HU⟩ := (srvRestB_eq_at E γr A).1 $$ H
   iapply srvRestB_snoc E γr A m (appliedTable_nonLease γr A m rq ht hd hdec hg hr)
-  rw [restEntry_normal _ _ rq _ ht hd hdec, apply.restAfter_other rq _ _ h1 h2]
+  rw [restEntry_normal _ _ rq _ ht hd hdec, apply.restAfter_other rq _ _ h1 h2
+    (fun h => by unfold apply.adminKindOk at hk; rw [h] at hk; exact hk)]
   iframe H HU
 
 /-- **After the entry, in the mode `on`** (`kvApplied_next`'s counterpart): the apply thread's KV
 ghost state at the next state `x'` and auth state `st'` (the model's after `A ++ [m]`, the chain
-the start's), and the applied log the mode-`on` model of the committed raft log through `i`
+the log's alarms give, `kvChainAt`), and the applied log the mode-`on` model of the committed raft log through `i`
 (`kvLogAtM`). -/
 theorem kvApplied_nextOn (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (x' : apply.ApplyKV) (st' : auth.AuthState) (lt' : LeaseTable) (i : w64)
-    (hi : uint.Z i = uint.Z γr.raft.ai0 + A.length + 1) (hc : x'.chain = γr.kv.ch0)
+    (hi : uint.Z i = uint.Z γr.raft.ai0 + A.length + 1) (hc : x'.chain = kvChainAt γr.kv (A ++ [m]))
     (hcr : x'.crev = crevOf γr.kv (A ++ [m])) :
     kvAppliedLOn (GF := GF) γr.raft γr.kv (A ++ [m]) (st', x'.log, lt') ⊢
       kvAppliedOn γr.raft γr.kv (A ++ [m]) x' st' (kvLeases γr.kv (A ++ [m])) ∗ kvLogAtM γr i x'.log := by

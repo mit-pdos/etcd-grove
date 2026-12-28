@@ -1,0 +1,203 @@
+module
+
+public import Proof.google_golang_org.grpc.Server__Serve
+public import Proof.google_golang_org.grpc.ClientConn__Invoke
+public import Proof.google_golang_org.grpc.ClientConn__NewStream
+public import Proof.context.WithValue
+public import Proof.io.Pipe
+public import Proof.io.PipeWriter__CloseWithError
+public import Proof.io.MultiReader
+public import Proof.net.http.AxiomsCore
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WithTimeoutWeak
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapDist
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapOne
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRestart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapUnserved
+public import Perennial.Proof.time.Link
+
+/-! The premise-only rows: each proposed text as a `def … : Prop` (it elaborates), and `X_less`: the text of
+today gives it, so the proposal claims less. No axiom of the tree is used by the `_less` theorems. -/
+
+@[expose] public section
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+
+section g
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- F4, `Serve`: the extensions as instance binders, and grpc initialized. -/
+def axprem.Serve : Prop :=
+  ∀ [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [ThreadBoundLe GF (2 ^ 30)] (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ grpcServeTok (GF := GF) gs lis a Svc }}
+    (App (Val (gs @!! go.GoType.PointerType google_golang_org.grpc.Server.ty @!! go!"Serve")) (Val #lis))
+  {{ (err : GoInterface), RET #err; True }}
+
+theorem axprem.Serve_less (h : grpc.Server.Serve.spec (GF := GF) (hG := hG)) : axprem.Serve (GF := GF) (hG := hG) := by
+  intro _ _ _ _ _ gs lis a Svc
+  iintro %Φ ⟨-, H⟩ HΦ
+  iapply (h gs lis a Svc) $$ H HΦ
+
+/-- F4, `Invoke`. -/
+def axprem.Invoke [google_golang_org.grpc.peer.Assumptions] : Prop :=
+  ∀ [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt],
+    grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)
+
+theorem axprem.Invoke_less [google_golang_org.grpc.peer.Assumptions]
+    (h : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) : axprem.Invoke (GF := GF) (hG := hG) := by
+  intro _ _ _ _; exact h
+
+/-- F4, `NewStream`. -/
+def axprem.NewStream : Prop :=
+  ∀ [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt],
+    grpc.ClientConn.NewStream.spec (GF := GF) (hG := hG)
+
+theorem axprem.NewStream_less (h : grpc.ClientConn.NewStream.spec (GF := GF) (hG := hG)) :
+    axprem.NewStream (GF := GF) (hG := hG) := by
+  intro _ _ _ _; exact h
+
+/-- F5: the axiom's own signature with `[HasExt reflectExt]`: here, that it elaborates as a use. -/
+theorem axprem.WithValue_less [HasExt reflectExt] [_root_.Perennial.context.Assumptions] :
+    context.WithValue.spec (GF := GF) (hG := hG) := context.WithValue.wp_proof
+
+/-- F7, `MultiReader`. -/
+def axprem.MultiReader : Prop :=
+  ∀ (sl : GoSlice) (dq : DFrac) (b : Loc) (pre : List w8) (rc : GoInterface)
+    (Φ : List w8 → Prop) (E : GoInterface → IProp GF),
+  (∀ ri : GoInterfaceOk, rc = GoInterface.ok ri →
+    ri.ty ≠ go.GoType.PointerType _root_.Perennial.io.multiReader.ty) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗
+      sl ↦*{dq} [interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) #b, rc] ∗
+      bufferM.ownBuffer (GF := GF) b pre ∗ backend.readerStreams rc Φ E }}
+    (App (Val (@! _root_.Perennial.io.MultiReader)) (Val #sl))
+  {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType _root_.Perennial.io.multiReader.ty) #l);
+      http.streamReads (interface.mkOk (go.GoType.PointerType _root_.Perennial.io.multiReader.ty) #l)
+        (fun x => x <+: pre ∨ pre <+: x) (fun x => ∃ t, x = pre ++ t ∧ Φ t) E }}
+
+theorem axprem.MultiReader_less (h : io.MultiReader.spec (GF := GF) (hG := hG)) :
+    axprem.MultiReader (GF := GF) (hG := hG) := by
+  intro sl dq b pre rc P E _
+  iintro %Φ ⟨-, H⟩ HΦ
+  iapply (h sl dq b pre rc P E) $$ H HΦ
+
+open http in
+/-- F8, `ReadAll_any_okP`. No length can be stated: `respReadAnyRaw` is opaque. -/
+def axprem.ReadAll_any : Prop :=
+  ∀ (rd : GoInterface),
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ http.respReadAnyP httpPredsLit rd }}
+        (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
+      {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+          ∃ bs : List w8, sl ↦* bs ∗ http.errStrOk err ∗ http.netErrP httpPredsLit err }}
+
+open http in
+theorem axprem.ReadAll_any_less (h : http.ReadAll_any_specP (httpPredsLit : http.HttpPreds GF)) :
+    axprem.ReadAll_any (GF := GF) (hG := hG) := by
+  intro rd
+  iintro %Φ !> ⟨-, H⟩ HΦ
+  iapply (h rd) $$ H HΦ
+
+/-- F8, `ReadAll_ok`. -/
+def axprem.ReadAll : Prop :=
+  ∀ (rd : GoInterface) (Src Fail : List w8 → IProp GF) (B : List w8) (e : GoInterface),
+    B.length < 2 ^ 60 →
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ http.prefixReaderOk rd Src Fail B e ∗ Src [] ∗ http.ioEOF e }}
+        (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
+      {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+          (⌜err ≠ GoInterface.nil⌝ ∗ ∃ ys, Fail ys) ∨ (⌜err = GoInterface.nil⌝ ∗ sl ↦* B ∗ Src B) }}
+
+theorem axprem.ReadAll_less (h : http.ReadAll_spec (GF := GF) (hG := hG)) :
+    axprem.ReadAll (GF := GF) (hG := hG) := by
+  intro rd Src Fail B e _
+  iintro %Φ !> ⟨-, H⟩ HΦ
+  iapply (h rd Src Fail B e) $$ H HΦ
+
+/-- F11: the axiom's text under the clock instances, as a use of it under them. -/
+example [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [_root_.Perennial.context.Assumptions]
+    (parent : GoInterfaceOk) (pd : context.ContextDesc (IProp GF)) (timeout : time.Duration) (bg : Bool) :=
+  v3rpc.wp_WithTimeout_weak parent pd timeout bg
+end g
+
+section p
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- F7, `Pipe`. -/
+def axprem.Pipe : Prop :=
+  ∀ (Φ : List w8 → Prop) (T : IProp GF) (R : GoInterface → Prop) (E : GoInterface → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗
+      □ (∀ e, globalAddr _root_.Perennial.io.EOF ↦□ e -∗ E e) ∗
+      □ (∀ e, globalAddr _root_.Perennial.io.ErrClosedPipe ↦□ e -∗ E e) }}
+    (App (Val (@! _root_.Perennial.io.Pipe)) (Val #()))
+  {{ (pr pw : Loc), RET (PairV #pr #pw);
+      io.writerOkErr ⟨go.GoType.PointerType _root_.Perennial.io.PipeWriter.ty, #pw⟩
+        (io.pipeW pw Φ E T) (io.pipeWriteErr R) ∗
+      io.pipeW pw Φ E T false [] ∗
+      (T -∗ backend.readerStreams
+          (interface.mkOk (go.GoType.PointerType _root_.Perennial.io.PipeReader.ty) #pr) Φ E ∗
+        io.rcCloseOk
+          (interface.mkOk (go.GoType.PointerType _root_.Perennial.io.PipeReader.ty) #pr) ∗
+        io.rcCloseWithErrOk
+          (interface.mkOk (go.GoType.PointerType _root_.Perennial.io.PipeReader.ty) #pr) R) }}
+
+theorem axprem.Pipe_less (h : io.Pipe.spec (GF := GF) (hG := hG)) : axprem.Pipe (GF := GF) (hG := hG) := by
+  intro P T R E
+  iintro %Φ ⟨-, H⟩ HΦ
+  iapply (h P T R E) $$ H HΦ
+
+/-- F7, `CloseWithError`. -/
+def axprem.CloseWithError : Prop :=
+  ∀ (pw : Loc) (Φ : List w8 → Prop) (E : GoInterface → IProp GF) (T : IProp GF) (c : Bool)
+    (bs : List w8) (err : GoInterface),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.pipeW (GF := GF) pw Φ E T c bs ∗
+      ⌜err = GoInterface.nil → Φ bs⌝ ∗ (⌜err = GoInterface.nil⌝ ∨ □ E err) }}
+    (App (Val (pw @!! go.GoType.PointerType _root_.Perennial.io.PipeWriter.ty @!!
+      go!"CloseWithError")) (Val #err))
+  {{ RET #GoInterface.nil; if c then T else True }}
+
+theorem axprem.CloseWithError_less (h : io.PipeWriter.CloseWithError.spec (GF := GF) (hG := hG)) :
+    axprem.CloseWithError (GF := GF) (hG := hG) := by
+  intro pw P E T c bs err
+  iintro %Φ ⟨-, H⟩ HΦ
+  iapply (h pw P E T c bs err) $$ H HΦ
+end p
+
+section b
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] [MemStorReg GF]
+
+/-- B1. -/
+def axprem.bootOne : Prop := ∀ [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt],
+  bootstrap.specOneQ (GF := GF) (hG := hG)
+def axprem.bootRestart : Prop := ∀ [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt],
+  bootstrap.specRestartQ (GF := GF) (hG := hG)
+def axprem.bootUnserved : Prop := ∀ [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt],
+  bootstrap.specUnservedQ (GF := GF) (hG := hG)
+def axprem.bootDist [HasExt Net.netExt] [HasExt reflectExt] [Net.NetProtoGS] : Prop :=
+  ∀ [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt], bootstrap.specDistQ (GF := GF) (hG := hG)
+theorem axprem.bootOne_less (h : bootstrap.specOneQ (GF := GF) (hG := hG)) : axprem.bootOne (GF := GF) (hG := hG) := by
+  intro _ _ _ _; exact h
+end b
+
+end EtcdGrove
+end Perennial
+
+#print axioms Perennial.EtcdGrove.axprem.Serve_less
+#print axioms Perennial.EtcdGrove.axprem.Invoke_less
+#print axioms Perennial.EtcdGrove.axprem.NewStream_less
+#print axioms Perennial.EtcdGrove.axprem.MultiReader_less
+#print axioms Perennial.EtcdGrove.axprem.ReadAll_any_less
+#print axioms Perennial.EtcdGrove.axprem.ReadAll_less
+#print axioms Perennial.EtcdGrove.axprem.Pipe_less
+#print axioms Perennial.EtcdGrove.axprem.CloseWithError_less
+#print axioms Perennial.EtcdGrove.axprem.bootOne_less

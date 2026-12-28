@@ -86,12 +86,12 @@ abbrev Serve_dist.kvNR.law : Prop :=
           grpcRunNRMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdRangeSpecVF (GF := GF) γk fl)) ∗
+          (client.neverNoSpace (client.etcdRangeSpecVF (GF := GF) γk fl))) ∗
         grpcRunNRMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse)
           (@! etcdserverpb._KV_DeleteRange_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdDeleteSpecVW (GF := GF) γk wl) ∗
+          (client.neverNoSpace (client.etcdDeleteSpecVW (GF := GF) γk wl)) ∗
         grpcRunNRMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) (@! etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
@@ -100,7 +100,7 @@ abbrev Serve_dist.kvNR.law : Prop :=
           (@! etcdserverpb._KV_Compact_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdCompactSpecV (GF := GF) γk)))
+          (client.neverNoSpace (client.etcdCompactSpecV (GF := GF) γk))))
 
 /-- **The rest of the `grpcServes` step** (see the file header): given `kvNR.law` and the service values' method
 sets (`v3rpc.ServerMethodSets`, the `Watch` stream's), a member's serving resources in a deployment with auth off (`memberUpL`'s:

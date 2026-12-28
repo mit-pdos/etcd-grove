@@ -4,7 +4,7 @@
 their specs share. Lean-first (no Rocq counterpart).
 
 * `dbOpensOk` (`True` since KC-17, 2026-12-02; until then an opaque `Prop`, a named premise about the program's environment, D19a's first
-  kind, as `apply.backendUnderQuota`): bbolt's `Open` succeeds on every database file the server
+  kind): bbolt's `Open` succeeds on every database file the server
   opens: `bootstrap`'s (2026-11-03, the final whole-`bootOk` review's M1: `newBackend`'s `lg.Panic`,
   `backend/backend.go:235`, on `OpenBackend`'s goroutine; until then only the files opened after
   the server's start) and the snapshot path's (the file system, the disk and the file lock

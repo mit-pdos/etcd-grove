@@ -8,6 +8,7 @@ or nothing there (hNS H7, N2-os item 5 rev. 9).
 -/
 module
 
+public import Proof.errors.OsErr
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PipeLemmas
 public import Spec.path.filepath.Join
@@ -98,16 +99,16 @@ variable [os_sem : os.Assumptions]
 /-- **The probe's write** of the empty `dir/.touch`: the create, borrowed, if `.touch` is absent; the `O_TRUNC` write
 of a leftover file otherwise. After it, the claim at a history `hJ1` changed only at `.touch`, with the lender's state
 and what `.touch` holds; on success a file there. -/
-private theorem touch_write
-    (wp_WriteFileN : os.WriteFile.specEmptySncN (GF := GF) (hG := hG))
-    (wp_WriteFileT : os.WriteFile.specTruncS (GF := GF) (hG := hG))
+private theorem touch_write (E : GoInterface → IProp GF) [OsErr E]
+    (wp_WriteFileN : os.WriteFile.specEmptySncNErr E (GF := GF) (hG := hG))
+    (wp_WriteFileT : os.WriteFile.specTruncSErr E (GF := GF) (hG := hG))
     (dir : GoString) (R : Roots) (J : Ino) (dq : DFrac) (N : NameSet) (q r qc : Qp) (hJ : NamesH)
     (Ld : NamesH → IProp GF) (sl : GoSlice) (dqs : DFrac) (hN : N.Mem go!".touch") (hqr : q + r = 1) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R dir dq J ∗
         osCallPerm (callKey R dir) qc ∗ osNames J N (DFrac.own q) hJ ∗ Ld hJ ∗
         osNamesLend J N r (touchOk J) Ld ∗ WalFs.tmpEnt (hJ.cur !! go!".touch") ∗ sl ↦*{dqs} ([] : List w8) }}
       (App (App (App (Val (@! os.WriteFile)) (Val #(child dir go!".touch"))) (Val #sl)) (Val #(W32 384)))
-    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R dir dq J ∗ osCallPerm (callKey R dir) qc ∗
+    {{ (err : GoInterface), RET #err; errOrNil E err ∗ osPathS R dir dq J ∗ osCallPerm (callKey R dir) qc ∗
         ∃ hJ1, osNames J N (DFrac.own q) hJ1 ∗ Ld hJ1 ∗ WalFs.tmpEnt (hJ1.cur !! go!".touch") ∗
           ⌜(err = interface.nil → ∃ i, hJ1.cur !! go!".touch" = some (.file i)) ∧
             ∀ b, b ≠ go!".touch" → hJ1.cur !! b = hJ.cur !! b⌝ }} := by
@@ -183,17 +184,21 @@ private theorem touch_write
   · intro _; exact ⟨i, rfl⟩
   · intros; trivial
 
-theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proof
+/-- `wp_proof` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proofErr (E : GoInterface → IProp GF) [OsErr E]
     (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
     (wp_Abs : filepath.Abs.spec (GF := GF) (hG := hG))
-    (wp_WriteFileN : os.WriteFile.specEmptySncN (GF := GF) (hG := hG))
-    (wp_WriteFileT : os.WriteFile.specTruncS (GF := GF) (hG := hG))
+    (wp_WriteFileN : os.WriteFile.specEmptySncNErr E (GF := GF) (hG := hG))
+    (wp_WriteFileT : os.WriteFile.specTruncSErr E (GF := GF) (hG := hG))
     (wp_Remove : os.Remove.specFileSncNFmt (GF := GF) (hG := hG)) :
-    go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG) := by
+    go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specErr E (GF := GF) (hG := hG) := by
   intro dir R J dq N q r qc hJ Ld hlen hN hqr
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm, Hn, HLd, #HL, Ht⟩
   ihave #Hospkg : isPkgInit (PROP := IProp GF) pkg_id.os $$ []
   · iPkgInit
+  ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
+  · iPkgInit
+  ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   icases osPathS_cleanAbs_keep R dir dq J $$ Hp with ⟨Hp, %hclean⟩
   (try wp_auto)
   wp_apply wp_slice_literal (V := GoString) [dir, go!".touch"]
@@ -210,7 +215,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proof
   (try wp_auto)
   wp_apply wp_string_to_bytes ([] : GoString) as %sl ⟨Hsl, -⟩
   (try wp_auto)
-  wp_apply touch_write wp_WriteFileN wp_WriteFileT dir R J dq N q r qc hJ Ld sl (DFrac.own 1) hN hqr
+  wp_apply touch_write E wp_WriteFileN wp_WriteFileT dir R J dq N q r qc hJ Ld sl (DFrac.own 1) hN hqr
       $$ [Hp Hperm Hn HLd Ht Hsl] as %err ⟨#Hfe, Hp, Hperm, %hJ1, Hn, HLd, Ht, %hw⟩
   · iframe; iframe #
   cases err with
@@ -250,8 +255,12 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proof
       %(fun _ => iprop(emp)) %(touchRmH J N i hJ1) %hsplit HLd
     wp_apply wp_Remove dir go!".touch" J i N R dq hJ1 q r qc (fun o => iprop(Ld (touchRmH J N i hJ1 o) ∗ emp))
         touch_nameOk hN hc1 hqr $$ [Hp Hperm Hn Hau]
-      as %e ⟨#Hre, Hp, Hperm, ⟨%o, %hoc, ⟨HLd, -⟩, Hout⟩, -⟩
+      as %e ⟨-, Hp, Hperm, ⟨%o, %hoc, ⟨HLd, -⟩, Hout⟩, #Hsh⟩
     · iframe; iframe #
+    ihave #Hre : errOrNil E e $$ []
+    · icases Hsh with (%h0 | ⟨%en, %hen, #Hpe⟩)
+      · subst h0; iapply errOrNil_nil
+      · iapply (errnoPathErr_osErrOrNil E e en hen) $$ Hsys Hpe
     (try wp_auto)
     iapply HΦ
     iframe Hre Hp Hperm
@@ -276,6 +285,15 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proof
       simp only [NamesH.log]
       rw [touchRm_agree hrc b hb]
       exact hw.2 b hb
+
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proof
+    (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
+    (wp_Abs : filepath.Abs.spec (GF := GF) (hG := hG))
+    (wp_WriteFileN : os.WriteFile.specEmptySncN (GF := GF) (hG := hG))
+    (wp_WriteFileT : os.WriteFile.specTruncS (GF := GF) (hG := hG))
+    (wp_Remove : os.Remove.specFileSncNFmt (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG) :=
+  go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proofErr (fmtErrorOk (GF := GF) (hG := hG)) wp_Join wp_Abs wp_WriteFileN wp_WriteFileT wp_Remove
 
 /-- **`IsDirWriteable` with no error** (`Spec/.../IsDirWriteableNE.lean`): `wp_proof`'s create branch, the create
 and the unlink each answering `nil`. -/

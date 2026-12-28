@@ -8,6 +8,7 @@ them (ledger 2026-11-14, "no `errors.Is(_, io.ErrUnexpectedEOF)` termination"; `
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecLemmas
 public import Perennial.Proof.errors.Results
 public import Proof.errors.NewVar
@@ -33,9 +34,17 @@ variable [sem : go.Semantics]
 variable [bufio_sem : _root_.Perennial.bufio.Assumptions]
 variable [errs_sem : _root_.Perennial.errors.Assumptions]
 
-/-- **`io.EOF`'s and `io.ErrUnexpectedEOF`'s `errors.Is` return** (`decEnv`'s `io` initialization). -/
+/-- What `decUe` keeps of an error that is not `nil`: `errors.Is` returns on it, and a program can read it. -/
+def decErrOk (e : GoInterface) : IProp GF := iprop(errIsTerm e ∗ errReadable e)
+
+omit bufio_sem errs_sem in
+instance decErrOk_persistent (e : GoInterface) : Persistent (decErrOk (GF := GF) e) := by
+  unfold decErrOk; infer_instance
+
+/-- **`io.EOF`'s and `io.ErrUnexpectedEOF`'s `errors.Is` return, and a program can read them** (`decEnv`'s `io`
+initialization). -/
 theorem decEnv_term (IoE : GoInterface → Prop) (eof ueof : GoInterface) :
-    decEnv (GF := GF) IoE eof ueof ⊢ errIsTerm eof ∗ errIsTerm ueof := by
+    decEnv (GF := GF) IoE eof ueof ⊢ decErrOk eof ∗ decErrOk ueof := by
   iintro #Henv
   iunfold decEnv at Henv
   icases Henv with ⟨#Hio, -, -, -, -, #Heof, #Hueof, -⟩
@@ -43,12 +52,18 @@ theorem decEnv_term (IoE : GoInterface → Prop) (eof ueof : GoInterface) :
   · iPkgInit
   ihave #HI := io.isInit_access $$ Hio
   icases HI with ⟨-, -, -, -, #HE1, #HU1, -⟩
+  ihave #HrE := errReadable_newVar _ _ eof $$ [HE1 Heof]
+  · iframe HE1 Heof
+  ihave #HrU := errReadable_newVar _ _ ueof $$ [HU1 Hueof]
+  · iframe HU1 Hueof
   iunfold errors.newVar at HE1
   icases HE1 with ⟨%x1, #Hx1, -⟩
   ihave ⟨%x2, #Hx2, -⟩ := errOk_newVar _ _ $$ HU1
   icombine Heof Hx1 gives %he
   icombine Hueof Hx2 gives %hu
   subst he hu
+  unfold decErrOk
+  iframe HrE HrU
   isplitl []
   · iapply errIsTerm_errorString x1; iexact Herrs
   · iapply errIsTerm_errorString x2; iexact Herrs
@@ -128,9 +143,12 @@ theorem decUeS_not_elim (ueof err : GoInterface) (s : WalStop) (hs : s.unexpecte
   rw [if_neg (by simp [hs]), if_neg he]
 
 /-- `decUe` of an error `errors.Is` returns on. -/
-theorem decUe_term (e : GoInterface) : errIsTerm (GF := GF) e ⊢ decUe e := by
-  iintro #H
-  unfold decUe
+theorem decUe_term (e : GoInterface) : decErrOk (GF := GF) e ⊢ decUe e := by
+  unfold decErrOk decUe
+  iintro ⟨#H, #Hr⟩
+  isplitl
+  rotate_left
+  · iapply errReadableOrNil_of; iexact Hr
   iright; ileft
   iexact H
 
@@ -138,7 +156,7 @@ theorem decUe_term (e : GoInterface) : errIsTerm (GF := GF) e ⊢ decUe e := by
 theorem errIsTerm_of_decUe (e : GoInterface) (h : e ≠ GoInterface.nil) : decUe (GF := GF) e ⊢ errIsTerm e := by
   unfold decUe notUeof
   iintro #H
-  icases H with (%h0 | #H | ⟨-, #H⟩)
+  icases H with ⟨(%h0 | #H | ⟨-, #H⟩), -⟩
   · exact absurd h0 h
   · iexact H
   · iexact H
@@ -146,14 +164,19 @@ theorem errIsTerm_of_decUe (e : GoInterface) (h : e ≠ GoInterface.nil) : decUe
 /-- `decUe` of `nil`. -/
 theorem decUe_nil : ⊢ decUe (GF := GF) GoInterface.nil := by
   unfold decUe
-  ileft
-  ipureintro
-  rfl
+  isplitl
+  · ileft
+    ipureintro
+    rfl
+  · iapply errReadableOrNil_nil
 
 /-- `decUe` of an I/O error (`notUeof`). -/
-theorem decUe_not (e : GoInterface) : notUeof (GF := GF) e ⊢ decUe e := by
-  iintro #H
+theorem decUe_not (e : GoInterface) : notUeof (GF := GF) e ∗ errReadable e ⊢ decUe e := by
+  iintro ⟨#H, #Hr⟩
   unfold decUe
+  isplitl
+  rotate_left
+  · iapply errReadableOrNil_of; iexact Hr
   iright; iright
   iexact H
 
@@ -168,9 +191,9 @@ theorem decUe_eofOk (IoE : GoInterface → Prop) (eof ueof e : GoInterface)
   · iapply decUe_term; iexact H1
   · iapply decUe_term; iexact H2
 
-/-- `decUe` of `nil`, `io.EOF` or `io.ErrUnexpectedEOF`, from their `errIsTerm`s. -/
+/-- `decUe` of `nil`, `io.EOF` or `io.ErrUnexpectedEOF`, from their `decErrOk`s. -/
 theorem decUe_of_eq (eof ueof e : GoInterface) (h : e = GoInterface.nil ∨ e = eof ∨ e = ueof) :
-    errIsTerm (GF := GF) eof ∗ errIsTerm ueof ⊢ decUe e := by
+    decErrOk (GF := GF) eof ∗ decErrOk ueof ⊢ decUe e := by
   iintro ⟨#H1, #H2⟩
   rcases h with rfl | rfl | rfl
   · iapply decUe_nil
@@ -181,7 +204,7 @@ theorem decUe_of_eq (eof ueof e : GoInterface) (h : e = GoInterface.nil ∨ e = 
 `io.ErrUnexpectedEOF`). -/
 theorem decUe_rd (IoE : GoInterface → Prop) (eof ueof e : GoInterface)
     (h : IoE e ∨ e = GoInterface.nil ∨ e = eof ∨ e = ueof) :
-    errIsTerm (GF := GF) eof ∗ errIsTerm ueof ∗ ioUeof IoE e ⊢ decUe e := by
+    decErrOk (GF := GF) eof ∗ decErrOk ueof ∗ ioUeof IoE e ⊢ decUe e := by
   iintro ⟨#H1, #H2, #Hu⟩
   rcases h with hI | h
   · iunfold ioUeof at Hu

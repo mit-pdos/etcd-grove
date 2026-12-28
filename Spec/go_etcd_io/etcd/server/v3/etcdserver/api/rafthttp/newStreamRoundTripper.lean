@@ -5,6 +5,7 @@ round trippers): translated and proved over `transport.NewTimeoutTransport`'s sp
 -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseApply
 public import Proof.net.http.Boundary
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp
@@ -36,10 +37,29 @@ tripper of the one network `H` the caller chose (`http.roundTripperOk H rt`), wh
 abbrev rafthttp.newStreamRoundTripper.spec : Prop :=
   ∀ (tls : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt : w64),
   transport.tlsEmpty tls →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗ startOver }}
     (App (App (Val (@! rafthttp.newStreamRoundTripper)) (Val #tls)) (Val #dt))
   {{ (rt err : GoInterface), RET (PairV #rt #err);
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ transport.peerRtOk rt }}
+
+/-- `spec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is `spec` (p2-su-err). -/
+abbrev rafthttp.newStreamRoundTripper.specErr (Er : GoInterface → IProp GF) : Prop :=
+  ∀ (tls : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt : w64),
+  transport.tlsEmpty tls →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗ startOver }}
+    (App (App (Val (@! rafthttp.newStreamRoundTripper)) (Val #tls)) (Val #dt))
+  {{ (rt err : GoInterface), RET (PairV #rt #err);
+      Er err ∨ ⌜err = GoInterface.nil⌝ ∗ transport.peerRtOk rt }}
+
+/-- `specErr` with a premise `T` of the `TLSInfo` (`transport.NewTimeoutTransport.specErrT`'s; p2-mainlibs, 2026-12-28):
+at `fun _ => True` it is `specErr`. -/
+abbrev rafthttp.newStreamRoundTripper.specErrT (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (Er : GoInterface → IProp GF) : Prop :=
+  ∀ (tls : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt : w64),
+  transport.tlsEmpty tls → T tls →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗ startOver }}
+    (App (App (Val (@! rafthttp.newStreamRoundTripper)) (Val #tls)) (Val #dt))
+  {{ (rt err : GoInterface), RET (PairV #rt #err);
+      Er err ∨ ⌜err = GoInterface.nil⌝ ∗ transport.peerRtOk rt }}
 
 end spec
 

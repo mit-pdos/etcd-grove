@@ -4,6 +4,7 @@ module
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb
 public import Code.google_golang_org.protobuf.reflect.protoreflect
 public import Code.google_golang_org.protobuf.runtime.protoimpl
+public import Code.google_golang_org.grpc
 public import Perennial.Golang.Defn
 public import TrustedCode.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb
 
@@ -71,8 +72,6 @@ attribute [irreducible] UnsafeLockServer.ty
 
 opaque LockClient.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque lockClient.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque file_v3lock_proto_rawDesc [GooseExts] [GoGlobalContext] : val
 
 opaque Lock_Lock_FullMethodName [GooseExts] [GoGlobalContext] : val
@@ -90,8 +89,6 @@ noncomputable def file_v3lock_proto_rawDescData [GooseExts] [GoGlobalContext] : 
 
 noncomputable def Lock_ServiceDesc [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3lock/v3lockpb.Lock_ServiceDesc"
-
-opaque Lock_ServiceDesc.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def file_v3lock_proto_rawDescGZIP [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3lock/v3lockpb.file_v3lock_proto_rawDescGZIP"
@@ -264,6 +261,38 @@ noncomputable def UnlockResponse.GetHeader.impl [GooseExts] [GoGlobalContext] : 
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader.ty)))) (Var "$res0"))))))
 
+/-- go: v3lock_grpc.pb.go:117:6 -/
+noncomputable def RegisterLockServer.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "srv"
+  (Seq (App (Val exceptionDo)
+  (Let "srv" (App (Val (GoInstruction (GoAlloc LockServer.ty))) (Var "srv"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.ServiceRegistrar.ty))) (Var "s"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GlobalVarAddr Lock_ServiceDesc))) (Val #()))
+  (Let "$a1" (App (Val (GoInstruction (Convert LockServer.ty go.any))) (App (Val (GoInstruction (GoLoad LockServer.ty))) (Var "srv")))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.ServiceRegistrar.ty go!"RegisterService"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.ServiceRegistrar.ty))) (Var "s"))) (Var "$a0")) (Var "$a1")))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3lock/v3lockpb.testEmbeddedByValue" (go.signature.Signature [] false []))])))) (App (Val (GoInstruction (GoLoad LockServer.ty))) (Var "srv")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3lock/v3lockpb.testEmbeddedByValue" (go.signature.Signature [] false []))])))) (App (Val (GoInstruction (GoZeroVal (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3lock/v3lockpb.testEmbeddedByValue" (go.signature.Signature [] false []))])))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3lock/v3lockpb.testEmbeddedByValue" (go.signature.Signature [] false []))]) go!"testEmbeddedByValue"))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3lock/v3lockpb.testEmbeddedByValue" (go.signature.Signature [] false []))])))) (Var "t"))) (Val #())))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3lock/v3lockpb.testEmbeddedByValue" (go.signature.Signature [] false []))])))) (Pair (Var "t") (Var "$r0"))))))))))))))))
+  (Val #()))))
+
 /-- The package variables goose does not translate (the `skip` entries of the package's
 goose config): no Lean name, allocation or initialization step, so no translated code names
 them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
@@ -288,7 +317,7 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"go.etcd.io/etcd/server/v3/etcdserver/api/v3lock/v3lockpb.file_v3lock_proto_depIdxs", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var file_v3lock_proto_depIdxs = []int32{ 4, 4, 0, 2, 1, 3, 4, 2, 2, 2, 0, }"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb where
-  pkgImportedPkgs := [pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.google_golang_org.protobuf.reflect.protoreflect, pkg_id.google_golang_org.protobuf.runtime.protoimpl]
+  pkgImportedPkgs := [pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.google_golang_org.protobuf.reflect.protoreflect, pkg_id.google_golang_org.protobuf.runtime.protoimpl, pkg_id.google_golang_org.grpc]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
@@ -298,16 +327,32 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$v0" (Val #(go!"v3lockpb.Lock"))
+  (Let "$v1" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LockServer.ty)))) (Val UntypedNil))
+  (Let "$v2" (Let "$v0" (Val #(go!"Lock"))
+  (Let "$v1" (App (Val (GoInstruction (FuncResolve _Lock_Lock_Handler []))) (Val #()))
+  (Let "$v2" (Val #(go!"Unlock"))
+  (Let "$v3" (App (Val (GoInstruction (FuncResolve _Lock_Unlock_Handler []))) (Val #()))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.MethodDesc.ty)))) (LiteralValue [(KeyedElement none (ElementLiteralValue [(KeyedElement (some (KeyField go!"MethodName")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Handler")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [(go.GoType.InterfaceType []), _root_.Perennial.context.Context.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error])), _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty] false [(go.GoType.InterfaceType []), go.error])) (Var "$v1")))])), (KeyedElement none (ElementLiteralValue [(KeyedElement (some (KeyField go!"MethodName")) (ElementExpression go.string (Var "$v2"))), (KeyedElement (some (KeyField go!"Handler")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [(go.GoType.InterfaceType []), _root_.Perennial.context.Context.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error])), _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty] false [(go.GoType.InterfaceType []), go.error])) (Var "$v3")))]))]))))))
+  (Let "$v3" (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.StreamDesc.ty)))) (LiteralValue []))
+  (Let "$v4" (Val #(go!"v3lock.proto"))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.google_golang_org.grpc.ServiceDesc.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"ServiceName")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"HandlerType")) (ElementExpression (go.GoType.PointerType LockServer.ty) (Var "$v1"))), (KeyedElement (some (KeyField go!"Methods")) (ElementExpression (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.MethodDesc.ty) (Var "$v2"))), (KeyedElement (some (KeyField go!"Streams")) (ElementExpression (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.StreamDesc.ty) (Var "$v3"))), (KeyedElement (some (KeyField go!"Metadata")) (ElementExpression go.string (Var "$v4")))])))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (FuncResolve init.«0» []))) (Val #())) (Val #())))))
   (App (Val doExecute)
-  (App (Val Lock_ServiceDesc.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.ServiceDesc.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr Lock_ServiceDesc))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.initialize') (Val #()))))))
   (App (Val doExecute)
-  (App (Val _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.initialize') (Val #()))))))))
+  (App (Val _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.google_golang_org.grpc.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc Lock_ServiceDesc _root_.Perennial.google_golang_org.grpc.ServiceDesc.ty)) (Val #()))))))))
 
 structure LockRequest [GooseExts] where
   mk ::
@@ -555,7 +600,7 @@ class LockClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   type_repr : go.TypeReprUnderlying LockClient.underlying LockClient
   underlying : go.UnderlyingDirectedEq LockClient.ty LockClient.underlying
   isUnderlying : go.IsUnderlying LockClient.underlying LockClient.underlying
-  method_set : go.MethodSetIs LockClient.ty [(go!"Lock", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LockRequest.ty), (go.GoType.SliceType (go.GoType.Named go!"google.golang.org/grpc.CallOption" []))] true [(go.GoType.PointerType LockResponse.ty), go.error]))), (go!"Unlock", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType UnlockRequest.ty), (go.GoType.SliceType (go.GoType.Named go!"google.golang.org/grpc.CallOption" []))] true [(go.GoType.PointerType UnlockResponse.ty), go.error])))]
+  method_set : go.MethodSetIs LockClient.ty [(go!"Lock", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LockRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType LockResponse.ty), go.error]))), (go!"Unlock", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType UnlockRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType UnlockResponse.ty), go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType LockClient.ty) []
 
 attribute [instance] LockClient.TypeAssumptions.type_repr
@@ -564,22 +609,38 @@ attribute [instance] LockClient.TypeAssumptions.type_repr
   LockClient.TypeAssumptions.method_set
   LockClient.TypeAssumptions.ptr_method_set
 
-opaque lockClient.nonempty_type : NonemptyType.{0}
-def lockClient : Type := lockClient.nonempty_type.type
-instance lockClient.nonempty : Nonempty lockClient := lockClient.nonempty_type.property
-opaque lockClient.zero_val : ZeroVal lockClient := ⟨Classical.ofNonempty⟩
-attribute [instance] lockClient.zero_val
+structure lockClient [GooseExts] where
+  mk ::
+  cc' : _root_.Perennial.google_golang_org.grpc.ClientConnInterface
+
+noncomputable instance lockClient.zero_val [GooseExts] : ZeroVal lockClient :=
+  ⟨lockClient.mk zeroValDef⟩
+
+@[reducible] noncomputable def lockClient.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"cc" _root_.Perennial.google_golang_org.grpc.ClientConnInterface.ty)]
+
+@[irreducible] noncomputable def lockClient.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  lockClient.fieldsUnsealed
+
+noncomputable instance equals_unfold_lockClient [GooseExts] [GoGlobalContext] :
+    EqualsUnfold lockClient.fields lockClient.fieldsUnsealed :=
+  ⟨by unfold lockClient.fields; rfl⟩
+
+@[reducible] noncomputable def lockClient.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType lockClient.fields)
 
 class lockClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying lockClient.underlying lockClient
   underlying : go.UnderlyingDirectedEq lockClient.ty lockClient.underlying
-  isUnderlying : go.IsUnderlying lockClient.underlying lockClient.underlying
+  get_cc : ∀ (x : lockClient), go.IsGoStepPureDetTagged under (StructFieldGet lockClient.underlying go!"cc") #x (Val #(x.cc'))
+  set_cc : ∀ (x : lockClient) (y : _root_.Perennial.google_golang_org.grpc.ClientConnInterface), go.IsGoStepPureDetTagged under (StructFieldSet lockClient.underlying go!"cc") (PairV #x #y) (Val #(({ x with cc' := y } : lockClient)))
   method_set : go.MethodSetIs lockClient.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType lockClient.ty) [(go!"Lock", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LockRequest.ty), (go.GoType.SliceType (go.GoType.Named go!"google.golang.org/grpc.CallOption" []))] true [(go.GoType.PointerType LockResponse.ty), go.error]))), (go!"Unlock", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType UnlockRequest.ty), (go.GoType.SliceType (go.GoType.Named go!"google.golang.org/grpc.CallOption" []))] true [(go.GoType.PointerType UnlockResponse.ty), go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType lockClient.ty) [(go!"Lock", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LockRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType LockResponse.ty), go.error]))), (go!"Unlock", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType UnlockRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType UnlockResponse.ty), go.error])))]
 
 attribute [instance] lockClient.TypeAssumptions.type_repr
   lockClient.TypeAssumptions.underlying
-  lockClient.TypeAssumptions.isUnderlying
+  lockClient.TypeAssumptions.get_cc
+  lockClient.TypeAssumptions.set_cc
   lockClient.TypeAssumptions.method_set
   lockClient.TypeAssumptions.ptr_method_set
 
@@ -652,9 +713,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   UnimplementedLockServer_instance : UnimplementedLockServer.TypeAssumptions
   UnsafeLockServer_instance : UnsafeLockServer.TypeAssumptions
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  RegisterLockServer_unfold : FuncUnfold RegisterLockServer [] RegisterLockServer.impl
   import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
   import_protoreflect_Assumption : _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Assumptions
   import_protoimpl_Assumption : _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.Assumptions
+  import_grpc_Assumption : _root_.Perennial.google_golang_org.grpc.Assumptions
 
 attribute [instance] Assumptions.LockRequest_instance
   Assumptions.LockResponse_instance
@@ -666,9 +729,11 @@ attribute [instance] Assumptions.LockRequest_instance
   Assumptions.UnimplementedLockServer_instance
   Assumptions.UnsafeLockServer_instance
   Assumptions.«init.0_unfold»
+  Assumptions.RegisterLockServer_unfold
   Assumptions.import_etcdserverpb_Assumption
   Assumptions.import_protoreflect_Assumption
   Assumptions.import_protoimpl_Assumption
+  Assumptions.import_grpc_Assumption
 
 end go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb
 

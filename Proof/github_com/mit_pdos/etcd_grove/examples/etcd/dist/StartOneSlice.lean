@@ -59,7 +59,7 @@ theorem wp_StartServer1_slice [π : Net.NetProtoGS] (wp_StartServer : StartServe
     (hpf : addrFits peer) (hcf : addrFits client)
     (Htb : threadBound GF ≤ 2 ^ 28) (Hrb48 : receiptBound GF ≤ 2 ^ 48)
     (HrbN : receiptBound GF ≤ N + 1) (HwbN : N + 7 + bootWB ≤ backend.wbInit)
-    (Hbuq : apply.backendUnderQuota) (Hdbo : storage.diskOk)
+    (Hdbo : storage.diskOk)
     (c : ClusterNames) (Hcok : ClusterOk c [id] boot .none 0 [id]) (γl : GName) (gr : GName) :
     {{ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
@@ -106,8 +106,10 @@ theorem wp_StartServer1_slice [π : Net.NetProtoGS] (wp_StartServer : StartServe
   have Hγn : γn.N = srvNet { c.γ with reg := c.reg id } ∧ γn.dir = dir1 peer id := ⟨rfl, rfl⟩
   ihave #Hnet : netHttpOk γn id $$ []
   · iapply netHttpOk_single γn id (fun f hf => dirOne_member id _ f hf)
-    iunfold peerRegInv at Hgr
-    iExactEq Hgr; rfl
+    isplitr
+    · iunfold peerRegInv at Hgr
+      iExactEq Hgr; rfl
+    iapply noProxyEnv_over $$ Hnp
   -- (lease 7(b) Phase B) the member's own peer URL answers the network's raft protocol: the start set it
   -- (`peerAddrG`), and the process uses no proxy (`noProxyEnv`, from the machine's initial environment)
   ihave #Hpao : peerAddrsOk γn $$ []
@@ -136,7 +138,7 @@ theorem wp_StartServer1_slice [π : Net.NetProtoGS] (wp_StartServer : StartServe
   wp_apply (wp_StartServer N name peer client lg (LogEntry.toEntries boot 0) ctxs (dir1 peer id) id
       { c.γ with reg := c.reg id } ρ (env₀ γm (c.idx id) (c.rev id) (srvApi.kvNx ρ.rd))
       (fun _ => srvFloorFacts (GF := GF) (c.idx id).slog) γn .none γl Htb Hrb48 HrbN HwbN hvs hrule hboot
-      hblen Hγn.1 Hγn.2 Hdirok (by simp [dir1, dirOne]) (rafthttp.bootCfg_dirOne id _) hu hn hpf hcf Hbuq Hdbo)
+      hblen Hγn.1 Hγn.2 Hdirok (by simp [dir1, dirOne]) (rafthttp.bootCfg_dirOne id _) hu hn hpf hcf Hdbo)
     $$ [Hlslot Htok Hmb Hfresh] as %srv %err Hr
   · isplitl [Hlslot]; · iexact Hlslot
     iframe; iframe #

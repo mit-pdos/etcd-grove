@@ -61,8 +61,11 @@ abbrev bootstrapNewWAL.spec : Prop :=
         c ↦{dq} bc ∗ membership.rcCidAddr bc.cl' ↦{dqc} cid }}
 
 /-- (hNS H7, S1) **The plain start's form of `bootstrapNewWAL.spec`**: the whole fresh area (`bootFs.walPart`) and
-`wal.bootOk`, at the plain client (`bootFs.walPart_split`, `wal.bootOkQ_plain`); the text of the spec until (S1). -/
-theorem bootstrapNewWAL.spec_plain (h : bootstrapNewWAL.spec (GF := GF) (hG := hG)) :
+`wal.bootOk`, at the plain client (`bootFs.walPart_split`, `wal.bootOkQ_plain`); the text of the spec until (S1).
+(zp3-walcreate, 2026-12-28) Where the program's file system does not fail (`FsNoErrAll`), which `bootFs.walPart` does
+not say. -/
+theorem bootstrapNewWAL.spec_plain (h : bootstrapNewWAL.spec (GF := GF) (hG := hG))
+    [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [backend.FsNoErrAll] :
     ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : Loc) (bc : bootstrappedCluster)
       (dq dqc : DFrac) (cid : w64),
     cfg.UnsafeNoFsync' = false →
@@ -78,7 +81,11 @@ theorem bootstrapNewWAL.spec_plain (h : bootstrapNewWAL.spec (GF := GF) (hG := h
           c ↦{dq} bc ∗ membership.rcCidAddr bc.cl' ↦{dqc} cid }} := by
   intro cfg c bc dq dqc cid Hnf
   iintro %Φ ⟨#Hpkg, #Hzlg, Hwp, Hc, Hcid⟩ HΦ
-  icases bootFs.walPart_split cfg bc.nodeID' cid $$ Hwp with ⟨%a, Hk, Hus⟩
+  iapply (wp_notCrashed_acc _ _ rfl)
+  iintro Hnc
+  imod bootFs.walPart_split cfg bc.nodeID' cid $$ Hwp Hnc with ⟨Hnc, %a, Hk, Hus⟩
+  imodintro
+  iframe Hnc
   iapply (h cfg c bc dq dqc cid Hnf a _ (wal.plainQ2 a)) $$ [Hk Hus Hc Hcid]
   · iframe Hpkg Hzlg Hk Hus Hc Hcid
   iintro !> %w ⟨%bw, Hw, %Hbw, Hq, Hc, Hcid⟩

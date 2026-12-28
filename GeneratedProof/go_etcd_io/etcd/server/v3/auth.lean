@@ -6,7 +6,9 @@ public import ManualProof.go_etcd_io.etcd.server.v3.auth
 public import Perennial.GeneratedProof.bytes
 public import Perennial.GeneratedProof.context
 public import Perennial.GeneratedProof.crypto.rand
+public import Perennial.GeneratedProof.crypto.sha256
 public import GeneratedProof.encoding.base64
+public import GeneratedProof.encoding.hex
 public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.prometheus.client_golang.prometheus
@@ -14,6 +16,7 @@ public import GeneratedProof.go_etcd_io.etcd.api.v3.authpb
 public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb
 public import GeneratedProof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
 public import GeneratedProof.go_etcd_io.etcd.pkg.v3.adt
+public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.errors
 public import GeneratedProof.go_uber_org.zap
 public import GeneratedProof.golang_org.x.crypto.bcrypt
 public import GeneratedProof.google_golang_org.grpc.metadata
@@ -526,6 +529,7 @@ noncomputable instance authStore_typed_pointsto :
     "enabled" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"enabled" l) v.enabled' dq ∗
     "enabledMu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"enabledMu" l) v.enabledMu' dq ∗
     "beMu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"beMu" l) v.beMu' dq ∗
+    "closed" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"closed" l) v.closed' dq ∗
     "rangePermCache" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"rangePermCache" l) v.rangePermCache' dq ∗
     "rangePermCacheMu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"rangePermCacheMu" l) v.rangePermCacheMu' dq ∗
     "tokenProvider" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"tokenProvider" l) v.tokenProvider' dq ∗
@@ -632,6 +636,22 @@ noncomputable instance authStore_access_store_beMu (l : Loc) (v : go_etcd_io.etc
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"beMu" l) v.beMu' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"beMu" l) beMu' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with beMu' := beMu' } : go_etcd_io.etcd.server.v3.auth.authStore) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance authStore_access_load_closed (l : Loc) (v : go_etcd_io.etcd.server.v3.auth.authStore) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"closed" l) v.closed' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"closed" l) v.closed' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance authStore_access_store_closed (l : Loc) (v : go_etcd_io.etcd.server.v3.auth.authStore) (closed' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"closed" l) v.closed' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"closed" l) closed' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with closed' := closed' } : go_etcd_io.etcd.server.v3.auth.authStore) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

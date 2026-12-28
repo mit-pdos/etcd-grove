@@ -5,6 +5,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer__LeaseGrant
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaAlarmer__check
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.QuotaRaise
 
 @[expose] public section
 
@@ -30,21 +31,36 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 theorem v3rpc.quotaLeaseServer.LeaseGrant.wp_proof
     (wp_check : v3rpc.quotaAlarmer.check.spec (GF := GF) (hG := hG)) :
     v3rpc.quotaLeaseServer.LeaseGrant.spec (GF := GF) (hG := hG) := by
-  intro Req Rep Spec q s ls S m Φ' Ψe ci cd r
-  wp_start_folded as ⟨#Hq, #Hh, HS, Hqr, #Hctx, #Hrc, #Hr, Hown, HSpec⟩
+  intro Req Rep Spec hNS q s ls S m Φ' Ψe ci cd r
+  wp_start_folded as ⟨#Hq, #Hh, HS, Hqr, #Hraise, #Hctx, #Hrc, #Hr, Hown, HSpec⟩
+  iunfold grpcSpecAt at HSpec
+  icases HSpec with ⟨%md, #Hmd, HSpec⟩
   rw [method_unfold (t := go.GoType.PointerType v3rpc.quotaLeaseServer.ty) (m := go!"LeaseGrant")]
   wp_call
   iunfold v3rpc.quotaLeaseServerAt at Hq
   icases Hq with ⟨%Hqn, #Hkv, #Hqa⟩
   wp_auto
-  wp_apply wp_check _ s ci r (go.GoType.PointerType etcdserverpb.LeaseGrantRequest.ty)
-    $$ [Hqr] as %err ⟨%Herr, Hqr⟩
+  wp_apply wp_check _ s ci cd md r (go.GoType.PointerType etcdserverpb.LeaseGrantRequest.ty) S
+    $$ [Hqr HS] as %err ⟨#Hqe, Hqr, HS⟩
   · iframe; iframe #
     iunfold apply.quotaReqOk
     iright; iright; ipureintro; rfl
   cases err with
-  | ok ei => cases Herr
+  | ok ei =>
+    -- no room: the check's error, and the service is not called
+    ihave ⟨#Hnh, #Hse, #Hnr⟩ := v3rpc.quotaErr_ok ei $$ [] Hqe
+    · iPkgInit
+    wp_auto
+    iapply HΦ
+    iframe HS Hqr
+    isplitl []
+    · iintro %h; cases h
+    isplitl [HSpec]
+    · iapply v3rpc.quotaErr_out Spec hNS ei md m Φ' Ψe $$ Hnh HSpec
+    iapply srvOutOk_null $$ Hse
   | nil =>
+    ihave HSpec : grpcSpecAt Spec ci m Φ' Ψe $$ [HSpec]
+    · iunfold grpcSpecAt; iexists md; iframe Hmd HSpec
     iunfold v3rpc.quotaRd at Hqr
     icases Hqr with ⟨Hlg, Hbm⟩
     wp_auto

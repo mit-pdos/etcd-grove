@@ -96,7 +96,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Sync.wp_proof (P : WalPbIn GF)
     (try wp_auto)
     wp_apply (wp_sync R jr r w dir h hD.1) $$ [Hh] as %err Hpost
     · iframe Harea Hh
-    icases Hpost with (⟨%Herr, Hh, #Hs⟩ | %Herr)
+    icases Hpost with (⟨%Herr, Hh, #Hs⟩ | ⟨%Herr, #Hrd⟩)
     · iapply fupd_wp
       imod walOpenWS_release Sio P Mr w dir γ q $$ [Hheld Hh Hr] with ⟨Hw, Hlocked⟩
       · iframe Hpers Hheld
@@ -126,6 +126,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Sync.wp_proof (P : WalPbIn GF)
       (try wp_auto)
       iapply HΦ
       iright
+      iframe Hrd
       ipureintro; exact ⟨Herr, hc⟩
 
 end proof

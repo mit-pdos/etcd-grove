@@ -1266,6 +1266,22 @@ noncomputable def Getenv.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.internal.testlog.Getenv []))) (Val #())) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
+/-- Environ returns a copy of strings representing the environment,
+    in the form "key=value".
+
+    go: env.go:139:6 -/
+noncomputable def Environ.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.syscall.Environ []))) (Val #())) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0")))))
+
 /-- go: error.go:30:6 -/
 noncomputable def errNoDeadline.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
@@ -1377,6 +1393,29 @@ noncomputable def IsExist.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (Var "err"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrExist))) (Val #())))
+  (App (App (App (Val (GoInstruction (FuncResolve underlyingErrorIs []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
+
+/-- IsNotExist returns a boolean indicating whether its argument is known to
+    report that a file or directory does not exist. It is satisfied by
+    [ErrNotExist] as well as some syscall errors.
+
+    This function predates [errors.Is]. It only supports errors returned by
+    the os package. New code should use errors.Is(err, fs.ErrNotExist).
+
+    go: error.go:90:6 -/
+noncomputable def IsNotExist.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "err"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (Var "err"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrNotExist))) (Val #())))
   (App (App (App (Val (GoInstruction (FuncResolve underlyingErrorIs []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -4976,8 +5015,9 @@ noncomputable def File.copyFileRange.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty)))) (Var "lr")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty)))) (Val UntypedNil))))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef _root_.Perennial.io.LimitedReader.ty go!"N"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty)))) (Var "lr")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.io.LimitedReader.ty go!"N"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty)))) (Var "lr"))) (App (Val (GoInstruction (GoOp GoSub go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.io.LimitedReader.ty go!"N"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty)))) (Var "lr")))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "written")))))))
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "written"))))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -8236,10 +8276,12 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   File_instance : File.TypeAssumptions
   fileStat_instance : fileStat.TypeAssumptions
   Getenv_unfold : FuncUnfold Getenv [] Getenv.impl
+  Environ_unfold : FuncUnfold Environ [] Environ.impl
   errNoDeadline_unfold : FuncUnfold errNoDeadline [] errNoDeadline.impl
   errDeadlineExceeded_unfold : FuncUnfold errDeadlineExceeded [] errDeadlineExceeded.impl
   NewSyscallError_unfold : FuncUnfold NewSyscallError [] NewSyscallError.impl
   IsExist_unfold : FuncUnfold IsExist [] IsExist.impl
+  IsNotExist_unfold : FuncUnfold IsNotExist [] IsNotExist.impl
   underlyingErrorIs_unfold : FuncUnfold underlyingErrorIs [] underlyingErrorIs.impl
   underlyingError_unfold : FuncUnfold underlyingError [] underlyingError.impl
   genericReadFrom_unfold : FuncUnfold genericReadFrom [] genericReadFrom.impl
@@ -8363,10 +8405,12 @@ attribute [instance] Assumptions.readdirMode_instance
   Assumptions.File_instance
   Assumptions.fileStat_instance
   Assumptions.Getenv_unfold
+  Assumptions.Environ_unfold
   Assumptions.errNoDeadline_unfold
   Assumptions.errDeadlineExceeded_unfold
   Assumptions.NewSyscallError_unfold
   Assumptions.IsExist_unfold
+  Assumptions.IsNotExist_unfold
   Assumptions.underlyingErrorIs_unfold
   Assumptions.underlyingError_unfold
   Assumptions.genericReadFrom_unfold

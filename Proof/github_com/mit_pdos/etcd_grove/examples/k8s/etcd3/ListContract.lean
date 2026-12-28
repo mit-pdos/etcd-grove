@@ -56,6 +56,8 @@ theorem driver_listContractOk' (wp_GetItemsPtr : apimeta.GetItemsPtr.spec (GF :=
   iintro ⟨#Prf, #Pmeta⟩
   unfold listContractOk'
   isplitr
+  · ipureintro; exact objTyD_identByName
+  isplitr
   · iintro !> %pl %Φ %Hpl HΦ
     wp_apply (wp_GetItemsPtr pl) $$ []
     · iframe #

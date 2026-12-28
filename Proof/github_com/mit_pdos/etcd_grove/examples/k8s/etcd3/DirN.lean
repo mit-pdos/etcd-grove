@@ -108,6 +108,15 @@ theorem bridges_plain (k : Nat) (hk : 1 ≤ k) : plainEndpoints (bridges k) := b
   obtain ⟨i, -, rfl⟩ := bridge_port k b hb
   exact loopback_plainEndpoint _
 
+/-- The bridges' first address is a loopback literal: no proxy (#102, 2026-12-25). -/
+theorem bridges_head_lit (k : Nat) (hk1 : 1 ≤ k) (hk : k ≤ 1000) :
+    ∃ ep, (bridges k).head? = some ep ∧ netAddrLit ep = true := by
+  cases hb : bridges k with
+  | nil => exact absurd hb (bridges_plain k hk1).1
+  | cons a l =>
+    obtain ⟨i, hi, rfl⟩ := bridge_port k a (by rw [hb]; exact List.mem_cons_self)
+    exact ⟨_, rfl, etcdstart.netAddrLit_loopback _ (by simp [W64]; omega) (by simp [W64]; omega)⟩
+
 theorem bridges_nodup (k : Nat) (hk : k ≤ 1000) : (bridges k).Nodup := by
   unfold bridges
   refine List.pairwise_map.2 (List.Pairwise.imp_of_mem ?_ List.nodup_range)

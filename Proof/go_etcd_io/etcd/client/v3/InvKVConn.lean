@@ -26,8 +26,9 @@ field the wire carries (`PutRespM`, `RangeRespM`: its header (`hdrFull`, the fiv
 previous key-value (`txn.kvIs`, the six fields), a range's key-values (`txn.kvsIs`), `More`,
 `Count`; a slice's contents, not whether it is `nil`): the sender's frozen (the instance's `roC`, `xSend`:
 `putRespSend`, `rangeRespSend`, `delRespSend`, `compactRespSend`, `txnRespSend`; #81 S6R, 2026-12-05), the
-receiver's decoded copy field by field (`putRespMsg`, `delRespMsg`, `compactRespMsg`, `txnRespMsg`; Range's
-`rangeRespRecv` with its owned `Kvs`).
+receiver's choice of the ordinary decoded view or a fancy update to the same frozen
+send predicate (#102, 2026-12-23). Compact returns a frozen view directly. The choice
+is additive so that a mutable key field cannot coexist with a frozen alias.
 
 **Call options** (`callOptOk`, `callOptsOk`): what the client passes in a call's `opts`: grpc's own
 option values that hold only scalars (`StaticMethodCallOption`, `FailFastCallOption`,
@@ -55,6 +56,7 @@ the wire carries, its contents: the server reads an empty one as `nil`, as the a
 -/
 module
 
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LogResp
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxnOwn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
 public import Proof.go_etcd_io.etcd.client.v3.TxnReqModelBase
@@ -898,6 +900,24 @@ def kvIsK (l : Loc) (v : EtcdKv) : IProp GF :=
 def kvsIsK (ps : List Loc) (kvs : List EtcdKv) : IProp GF :=
   iprop([∗list] p;v ∈ ps;kvs, kvIsK p v)
 
+/-- **The `*mvccpb.KeyValue` `l` holds `v`, every field owned** (`kvIsK` with `CreateRevision`, `ModRevision`,
+`Version`, `Value` and `Lease` at `1` too; the key's and the value's bytes read-only): a transaction's inner get
+reply's (#102 item 14). Leasing makes that reply its cache entry, and its `leaseCache.Update` writes `ModRevision`,
+`Version` and `Value` in place. `kvIsO_kvIsK` gives `kvIsK`. Why it is true of Go: `notes/axiom-review/txn-reply-owned.md`. -/
+def kvIsO (l : Loc) (v : EtcdKv) : IProp GF :=
+  iprop(∃ keySl valSl : GoSlice,
+    structFieldRef mvccpb.KeyValue go!"Key" l ↦ keySl ∗ keySl ↦*□ v.key ∗
+    ownSliceCap w8 keySl (DFrac.own 1) ∗
+    structFieldRef mvccpb.KeyValue go!"CreateRevision" l ↦ v.createRev ∗
+    structFieldRef mvccpb.KeyValue go!"ModRevision" l ↦ v.modRev ∗
+    structFieldRef mvccpb.KeyValue go!"Version" l ↦ v.version ∗
+    structFieldRef mvccpb.KeyValue go!"Value" l ↦ valSl ∗ valSl ↦*□ v.value ∗
+    structFieldRef mvccpb.KeyValue go!"Lease" l ↦ v.lease ∗ ⌜l ≠ null⌝)
+
+/-- The `*mvccpb.KeyValue`s `ps` hold, in order, `kvs`, every field owned. -/
+def kvsIsO (ps : List Loc) (kvs : List EtcdKv) : IProp GF :=
+  iprop([∗list] p;v ∈ ps;kvs, kvIsO p v)
+
 /-- **A `*pb.RangeResponse` holding `m`, its key-values' `Key` fields owned** (`rangeRespMsg` but
 `kvsIsK`). -/
 def rangeRespMsgK (l : Loc) (m : RangeRespM) : IProp GF :=
@@ -922,26 +942,31 @@ def delRespMsgK (l : Loc) (m : DelRespM) : IProp GF :=
     kvsIsK ps m.prevs)
 
 mutual
-/-- **A `*pb.ResponseOp` holding `m`, with owned key fields and, on a nested
-delete or transaction, the writable header pointer that leasing replaces** (`opRespMsg` but `kvsIsK`/
-`kvIsK`, recursively). -/
+/-- **A `*pb.ResponseOp` holding `m`, with what leasing writes in it owned** (`opRespMsg`, recursively, but): the
+reply's `Header` pointer, which leasing replaces by the outer one; a range reply whole (`Kvs`, its cells and spare
+capacity, `More`, `Count`, the key-values' fields: `kvsIsO`), which leasing keeps as its cache entry and updates in
+place (#102 item 14); a put's and a delete's previous key-values' `Key` fields (`kvIsK`). The decoder
+allocates all of it for this reply alone: `examples/axiomcx/respkvown/txnowned_test.go` writes every owned field and
+cell under the race detector while the wire buffer is read. The argument, with the Go lines:
+`notes/axiom-review/txn-reply-owned.md`. -/
 def opRespMsgK (p : Loc) : OpRespM → IProp GF
   | .range rev kvs more count => iprop(⌜p ≠ null⌝ ∗ ∃ (w r h : Loc) (sl : GoSlice) (ps : List Loc),
       structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□
         (interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponseRange.ty) #w :
           GoInterface) ∗
       structFieldRef etcdserverpb.ResponseOp_ResponseRange go!"ResponseRange" w ↦□ r ∗ ⌜r ≠ null⌝ ∗
-      structFieldRef etcdserverpb.RangeResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
+      structFieldRef etcdserverpb.RangeResponse go!"Header" r ↦ h ∗ ⌜h ≠ null⌝ ∗
       structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
-      structFieldRef etcdserverpb.RangeResponse go!"Kvs" r ↦□ sl ∗ sl ↦*□ ps ∗ kvsIsK ps kvs ∗
-      structFieldRef etcdserverpb.RangeResponse go!"More" r ↦□ more ∗
-      structFieldRef etcdserverpb.RangeResponse go!"Count" r ↦□ count)
+      structFieldRef etcdserverpb.RangeResponse go!"Kvs" r ↦ sl ∗ sl ↦* ps ∗
+      ownSliceCap Loc sl (DFrac.own 1) ∗ kvsIsO ps kvs ∗
+      structFieldRef etcdserverpb.RangeResponse go!"More" r ↦ more ∗
+      structFieldRef etcdserverpb.RangeResponse go!"Count" r ↦ count)
   | .put rev prev => iprop(⌜p ≠ null⌝ ∗ ∃ (w r h pk : Loc),
       structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□
         (interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponsePut.ty) #w :
           GoInterface) ∗
       structFieldRef etcdserverpb.ResponseOp_ResponsePut go!"ResponsePut" w ↦□ r ∗ ⌜r ≠ null⌝ ∗
-      structFieldRef etcdserverpb.PutResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
+      structFieldRef etcdserverpb.PutResponse go!"Header" r ↦ h ∗ ⌜h ≠ null⌝ ∗
       structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
       structFieldRef etcdserverpb.PutResponse go!"PrevKv" r ↦□ pk ∗
       match prev with
@@ -976,11 +1001,13 @@ def opRespsMsgK : List Loc → List OpRespM → IProp GF
   | _, _ => iprop(False)
 end
 
-/-- **A `*pb.TxnResponse` holding `m`, its key-values' `Key` fields owned**. -/
+/-- **A `*pb.TxnResponse` holding `m`, its `Succeeded` owned** (leasing's `acquire` writes it, #102 item 14) **and
+what `opRespMsgK` gives of its responses**. Evidence: `examples/axiomcx/respkvown/txnowned_test.go`,
+`notes/axiom-review/txn-reply-owned.md`. -/
 def txnRespMsgK (l : Loc) (m : TxnRespM) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
     structFieldRef etcdserverpb.TxnResponse go!"Header" l ↦□ h ∗ hdrFull h m.hdr ∗
-    structFieldRef etcdserverpb.TxnResponse go!"Succeeded" l ↦□ m.succeeded ∗
+    structFieldRef etcdserverpb.TxnResponse go!"Succeeded" l ↦ m.succeeded ∗
     structFieldRef etcdserverpb.TxnResponse go!"Responses" l ↦□ sl ∗ sl ↦*□ ps ∗
     opRespsMsgK ps m.resps)
 
@@ -995,6 +1022,43 @@ theorem kvIsK_persist (l : Loc) (v : EtcdKv) : kvIsK (GF := GF) l v ⊢ |==> txn
   iexists ks, vs
   iframe #
   ipureintro; exact Hn
+
+/-- **An owned key-value is one whose `Key` field is owned**: its other fields made read-only. -/
+theorem kvIsO_kvIsK (l : Loc) (v : EtcdKv) : kvIsO (GF := GF) l v ⊢ |==> kvIsK l v := by
+  unfold kvIsO kvIsK
+  iintro ⟨%ks, %vs, Hk, #Hks, Hcap, Hc, Hm, Hv, Hva, #Hvs, Hl, %Hn⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hc with #Hc
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hm with #Hm
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hv with #Hv
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hva with #Hva
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hl with #Hl
+  imodintro
+  iexists ks, vs
+  iframe Hk Hks Hcap Hc Hm Hv Hva Hvs Hl
+  ipureintro; exact Hn
+
+theorem kvsIsO_kvsIsK : ∀ (ps : List Loc) (kvs : List EtcdKv),
+    kvsIsO (GF := GF) ps kvs ⊢ |==> kvsIsK ps kvs
+  | [], [] => by
+    unfold kvsIsO kvsIsK
+    iintro H
+    imodintro
+    iapply BigSepL2.bigSepL2_nil.2; itrivial
+  | p :: ps, v :: vs => by
+    unfold kvsIsO
+    iintro ⟨H1, H2⟩
+    imod kvIsO_kvIsK p v $$ H1 with H1
+    ihave H2' : iprop(kvsIsO (GF := GF) ps vs) $$ [H2]
+    · unfold kvsIsO; iexact H2
+    imod kvsIsO_kvsIsK ps vs $$ H2' with H2
+    imodintro
+    unfold kvsIsK
+    iapply BigSepL2.bigSepL2_cons.2
+    iframe H1 H2
+  | [], _ :: _ => by
+    unfold kvsIsO; iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+  | _ :: _, [] => by
+    unfold kvsIsO; iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
 
 theorem kvsIsK_persist : ∀ (ps : List Loc) (kvs : List EtcdKv),
     kvsIsK (GF := GF) ps kvs ⊢ |==> txn.kvsIs ps kvs
@@ -1078,7 +1142,13 @@ theorem opRespMsgK_persist (p : Loc) : ∀ m : OpRespM,
     opRespMsgK (GF := GF) p m ⊢ |==> opRespMsg p m
   | .range rev kvs more count => by
     unfold opRespMsgK opRespMsg txn.rangeResponseIs
-    iintro ⟨#Hnn, %w, %r, %h, %sl, %ps, #HR, #HW, #Hr, #HH, #Hh, #HV, #HK, #Hsl, Hkvs, #HM, #HC⟩
+    iintro ⟨#Hnn, %w, %r, %h, %sl, %ps, #HR, #HW, #Hr, HH, #Hh, #HV, HK, Hsl, -, Hkvs, HM, HC⟩
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HH with #HH
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HK with #HK
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HM with #HM
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HC with #HC
+    imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
+    imod kvsIsO_kvsIsK ps kvs $$ Hkvs with Hkvs
     imod kvsIsK_persist ps kvs $$ Hkvs with #Hkvs
     imodintro
     iframe #
@@ -1086,13 +1156,15 @@ theorem opRespMsgK_persist (p : Loc) : ∀ m : OpRespM,
     cases prev with
     | none =>
       unfold opRespMsgK opRespMsg txn.putResponseIs
-      iintro ⟨#Hnn, %w, %r, %h, %pk, #HR, #HW, #Hr, #HH, #Hh, #HV, #HP, #Hpk⟩
+      iintro ⟨#Hnn, %w, %r, %h, %pk, #HR, #HW, #Hr, HH, #Hh, #HV, #HP, #Hpk⟩
+      imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HH with #HH
       imodintro
       iframe #
     | some v =>
       unfold opRespMsgK opRespMsg txn.putResponseIs
       dsimp only
-      iintro ⟨#Hnn, %w, %r, %h, %pk, #HR, #HW, #Hr, #HH, #Hh, #HV, #HP, #Hpk, Hv⟩
+      iintro ⟨#Hnn, %w, %r, %h, %pk, #HR, #HW, #Hr, HH, #Hh, #HV, #HP, #Hpk, Hv⟩
+      imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HH with #HH
       imod kvIsK_persist pk v $$ Hv with #Hv
       imodintro
       isplitr
@@ -1142,7 +1214,8 @@ end
 theorem txnRespMsgK_persist (l : Loc) (m : TxnRespM) :
     txnRespMsgK (GF := GF) l m ⊢ |==> txnRespMsg l m := by
   unfold txnRespMsgK txnRespMsg
-  iintro ⟨%Hnn, %h, %sl, %ps, #HH, #Hh, #HS, #HR, #Hsl, Hrs⟩
+  iintro ⟨%Hnn, %h, %sl, %ps, #HH, #Hh, HS, #HR, #Hsl, Hrs⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HS with #HS
   imod opRespsMsgK_persist ps m.resps $$ Hrs with #Hrs
   imodintro
   isplitr
@@ -1994,7 +2067,11 @@ def pbPutRequest : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.PutRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.RangeRequest`** on the wire (see the file header). -/
+/-- **A `*pb.RangeRequest`** on the wire (see the file header). Its `recv` also gives the decoded message frozen as
+protobuf's own (`EtcdPb.rangeReqRoC` at some wire content: every field read-only, the hidden cells in `pbMsg`), as the
+restated models of the other KV requests do (`pbPutRequestU`, ...): grpc decodes into a fresh message (`blank`) that
+nothing writes after but protobuf's runtime (its size cache and `state`, atomically), so the server may print it at any
+time (`EtcdServer.Range`'s slow-call warning). -/
 def pbRangeRequest : ProtoMsg GF where
   ty := etcdserverpb.RangeRequest.ty
   M := OpFull
@@ -2002,7 +2079,7 @@ def pbRangeRequest : ProtoMsg GF where
   send inp o := iprop(∃ (req : etcdserverpb.RangeRequest) (k e : GoString), inp ↦ req ∗
     req.Key' ↦*□ k ∗ req.RangeEnd' ↦*□ e ∗ ⌜o = rangeReqOp req k e ∧ req.unknownFields' = slice.nil⌝)
   wireLen := opWireLen
-  recv r o := txn.rangeRequestIs r o
+  recv r o := iprop(txn.rangeRequestIs r o ∗ ∃ c : EtcdPb.RangeReqC, EtcdPb.rangeReqRoC r c)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.RangeRequest))
   own l := iprop(∃ v : etcdserverpb.RangeRequest, l ↦ v)
@@ -2042,7 +2119,9 @@ instance delRespSend_persistent (l : Loc) (m : DelRespM) : Persistent (delRespSe
 decoded copy field by field, its previous key-value's `Key` field owned (`recvOwn`, `client.putRespMsgK`; #100,
 2026-12-19: protobuf-go decodes every `KeyValue` and its bytes fresh, `examples/axiomcx/respkvown`; until then the
 read-only `putRespMsg` as `recv`). Until 2026-12-05 the sender's was the field-wise `putRespMsg`, which
-pinned no level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
+pinned no level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05).
+For forwarding, the receiver may instead freeze this graph at the same model
+at the point of receipt (see `PerTypeKVReplies`). -/
 def pbPutResponse : ProtoMsg GF where
   ty := etcdserverpb.PutResponse.ty
   M := PutRespM
@@ -2050,7 +2129,7 @@ def pbPutResponse : ProtoMsg GF where
   send := putRespSend
   recv l _ := iprop(⌜l ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  recvOwn := client.putRespMsgK
+  recvOwn := fun l m => iprop(client.putRespMsgK l m ∧ (|={⊤}=> putRespSend l m))
   blank l := iprop(l ↦ (zero_val etcdserverpb.PutResponse))
   own l := iprop(∃ v : etcdserverpb.PutResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
@@ -2060,7 +2139,9 @@ receiver's decoded copy (`rangeRespRecv`, its owned `Kvs` `rangeRespKvsOwn`: the
 2026-12-19, each element's `Key` field; protobuf-go decodes every `KeyValue` and its bytes fresh,
 `examples/axiomcx/respkvown`). Until 2026-12-05 the sender's was the
 field-wise `rangeRespMsg`, which pinned no level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R,
-ledger 2026-12-05). -/
+ledger 2026-12-05).
+For forwarding, the receiver may instead freeze this graph at the same model
+at the point of receipt (see `PerTypeKVReplies`). -/
 def pbRangeResponse : ProtoMsg GF where
   ty := etcdserverpb.RangeResponse.ty
   M := RangeRespM
@@ -2068,7 +2149,7 @@ def pbRangeResponse : ProtoMsg GF where
   send := rangeRespSend
   recv := rangeRespRecv
   recv_persistent _ _ := inferInstance
-  recvOwn := rangeRespKvsOwn
+  recvOwn := fun l m => iprop(rangeRespKvsOwn l m ∧ (|={⊤}=> rangeRespSend l m))
   blank l := iprop(l ↦ (zero_val etcdserverpb.RangeResponse))
   own l := iprop(∃ v : etcdserverpb.RangeResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
@@ -2092,7 +2173,9 @@ def pbDeleteRangeRequest : ProtoMsg GF where
 /-- **A `*pb.DeleteRangeResponse`** on the wire: the sender's frozen (`delRespSend`), the receiver's decoded copy
 field by field, its previous key-values' `Key` fields owned (`recvOwn`, `client.delRespMsgK`; #100, 2026-12-19,
 `examples/axiomcx/respkvown`; until then the read-only `delRespMsg` as `recv`). Until 2026-12-05 the sender's was the field-wise `delRespMsg`, which pinned no
-level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
+level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05).
+For forwarding, the receiver may instead freeze this graph at the same model
+at the point of receipt (see `PerTypeKVReplies`). -/
 def pbDeleteRangeResponse : ProtoMsg GF where
   ty := etcdserverpb.DeleteRangeResponse.ty
   M := DelRespM
@@ -2100,7 +2183,7 @@ def pbDeleteRangeResponse : ProtoMsg GF where
   send := delRespSend
   recv l _ := iprop(⌜l ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  recvOwn := client.delRespMsgK
+  recvOwn := fun l m => iprop(client.delRespMsgK l m ∧ (|={⊤}=> delRespSend l m))
   blank l := iprop(l ↦ (zero_val etcdserverpb.DeleteRangeResponse))
   own l := iprop(∃ v : etcdserverpb.DeleteRangeResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
@@ -2150,7 +2233,9 @@ instance txnRespSend_persistent (l : Loc) (m : TxnRespM) : Persistent (txnRespSe
 (`recvOwn`, `client.txnRespMsgK`: the header, `Succeeded`, the responses, nested; #100, 2026-12-19, protobuf-go
 decodes every `KeyValue` and its bytes fresh, `examples/axiomcx/respkvown`; until then the read-only `txnRespMsg` as
 `recv`). Until 2026-12-05 the sender's was the field-wise `txnRespMsg`, which pinned no level's unknown fields
-(F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
+(F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05).
+For forwarding, the receiver may instead freeze this graph at the same model
+at the point of receipt (see `PerTypeKVReplies`). -/
 def pbTxnResponse : ProtoMsg GF where
   ty := etcdserverpb.TxnResponse.ty
   M := TxnRespM
@@ -2158,10 +2243,49 @@ def pbTxnResponse : ProtoMsg GF where
   send := txnRespSend
   recv l _ := iprop(⌜l ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  recvOwn := client.txnRespMsgK
+  recvOwn := fun l m => iprop(client.txnRespMsgK l m ∧ (|={⊤}=> txnRespSend l m))
   blank l := iprop(l ↦ (zero_val etcdserverpb.TxnResponse))
   own l := iprop(∃ v : etcdserverpb.TxnResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
+
+/-! What the server's log interceptor reads of a KV reply the handler returned (`EtcdPb.respLogOk`, 2026-12-28):
+the frozen message. -/
+
+open Iris.ProofMode in
+theorem putRespSend_log (l : Loc) (m : PutRespM) :
+    putRespSend (GF := GF) l m ⊢ EtcdPb.respLogOk
+      (interface.mkOk (go.GoType.PointerType (pbPutResponse (GF := GF)).ty) #l) := by
+  simp only [pbPutResponse]
+  unfold putRespSend
+  iintro ⟨%c, #H, -⟩
+  iapply EtcdPb.respLogOk_put l c $$ H
+
+open Iris.ProofMode in
+theorem rangeRespSend_log (l : Loc) (m : RangeRespM) :
+    rangeRespSend (GF := GF) l m ⊢ EtcdPb.respLogOk
+      (interface.mkOk (go.GoType.PointerType (pbRangeResponse (GF := GF)).ty) #l) := by
+  simp only [pbRangeResponse]
+  unfold rangeRespSend
+  iintro ⟨%c, #H, -⟩
+  iapply EtcdPb.respLogOk_range l c $$ H
+
+open Iris.ProofMode in
+theorem deleteRespSend_log (l : Loc) (m : DelRespM) :
+    delRespSend (GF := GF) l m ⊢ EtcdPb.respLogOk
+      (interface.mkOk (go.GoType.PointerType (pbDeleteRangeResponse (GF := GF)).ty) #l) := by
+  simp only [pbDeleteRangeResponse]
+  unfold delRespSend
+  iintro ⟨%c, #H, -⟩
+  iapply EtcdPb.respLogOk_delete l c $$ H
+
+open Iris.ProofMode in
+theorem txnRespSend_log (l : Loc) (m : TxnRespM) :
+    txnRespSend (GF := GF) l m ⊢ EtcdPb.respLogOk
+      (interface.mkOk (go.GoType.PointerType (pbTxnResponse (GF := GF)).ty) #l) := by
+  simp only [pbTxnResponse]
+  unfold txnRespSend
+  iintro ⟨%c, #H, -⟩
+  iapply EtcdPb.respLogOk_txn l c $$ H
 
 /-! ## The KV service's `Compact` (the client's `kv.Compact`, 2026-11-01) -/
 
@@ -2241,15 +2365,15 @@ instance compactRespSend_persistent (l : Loc) (m : CompactRespM) :
     Persistent (compactRespSend (GF := GF) l m) := by
   unfold compactRespSend; infer_instance
 
-/-- **A `*pb.CompactionResponse`** on the wire: the sender's frozen (`compactRespSend`), the receiver's decoded copy
-field by field (`compactRespMsg`). Until 2026-12-05 the sender's was the field-wise `compactRespMsg`, which pinned no
+/-- **A `*pb.CompactionResponse`** on the wire: the sender's frozen (`compactRespSend`), the receiver's copy
+frozen too, giving the ordinary view (`compactRespMsg`) by projection. Until 2026-12-05 the sender's was the field-wise `compactRespMsg`, which pinned no
 level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
 def pbCompactionResponse : ProtoMsg GF where
   ty := etcdserverpb.CompactionResponse.ty
   M := CompactRespM
   tree := compactRespTree
   send := compactRespSend
-  recv := compactRespMsg
+  recv := compactRespSend
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.CompactionResponse))
   own l := iprop(∃ v : etcdserverpb.CompactionResponse, l ↦ v)

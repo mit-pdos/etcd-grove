@@ -65,6 +65,9 @@ theorem v3rpc.NewMaintenanceServer.wp_proof
   (try wp_auto)
   wp_alloc adp as Hadp
   (try wp_auto)
+  wp_apply chan.wp_make2 (V := Unit) (W64 64) as %snapc %γsnap -
+  · ipureintro; decide
+  (try wp_auto)
   wp_if_destruct
   · wp_apply hNop as %l -
     (try wp_auto)

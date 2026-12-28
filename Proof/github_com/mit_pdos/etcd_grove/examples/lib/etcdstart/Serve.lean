@@ -46,8 +46,8 @@ theorem Serve.wp_proof
     (h_raftKV_serverM : v3rpc.raftKV_serverM.law (GF := GF) (hG := hG)) :
     Serve.spec (GF := GF) (hG := hG) := by
   intro s addr E ρ γr wl cfg Q
-  wp_start as ⟨#Hzlg, %Hpure, Haddr, #Hreq, #Hpin, #Hrd, #Hlb, #Hsf, HWR, Hlg3, Hbemu, Hgo, HG⟩
-  obtain ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩ := Hpure
+  wp_start as ⟨#Hzlg, %Hpure, Haddr, #Hreq, #Hpin, #Hrd, #Hlb, #Hsf, HWR, #Hsvs, Hlg3, Hbemu, Hgo, HG⟩
+  obtain ⟨Htos, Hwpi, Hms, Hany, Htb, Hmto⟩ := Hpure
   -- `Serve`'s thread bound, from the member's
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Nat.le_trans Htb (by decide)⟩
   ihave #Hwp := srvServeFacts_interval s E cfg $$ Hsf
@@ -83,12 +83,14 @@ theorem Serve.wp_proof
   simp only [go.arrayLiteralSize, List.foldl]
   (try wp_auto)
   imod ownSlice_persist _ _ _ $$ Hgsl with #Hgsl
-  wp_apply (wp_Server Hms s C _ _ [kv] Hbuq (by omega)) $$ [Hlg3 Hbemu Hgo]
+  wp_apply (wp_Server Hms s C _ _ [kv] (by omega)) $$ [Hlg3 Hbemu Hgo]
     as %gs ⟨%q, %p, %pw, %pa, %ql, %pl, %pc, %pm, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %cid, %mid,
       %lcid, %lmid, %R,
       Hgsn, %Hregs, #Has, #Hql, #Hlat, #Hq, #Hkvs, #Hws, %HR, #Hil, #Him, #Hiu, #HiuNR, #HilNR, #HimNR, #Hims, #His, Hlg4,
-      Hbemu2, Hgo2, #Hics⟩
+      Hbemu2, Hgo2, #Hics, -⟩
   · iframe; iframe #
+    isplitr
+    · rw [HC.2.1]; iexact Hsvs
     ipureintro; rw [Hwpi]; simp
   -- the registrations' old form (`serverRegsOk`, exact since auth-mediation M1)
   replace Hregs := v3rpc.serverRegsOk_sub Hregs

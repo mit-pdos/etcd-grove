@@ -30,64 +30,56 @@ theorem RestoreInput.hasChecksum_srem (s : RestoreInput D T digest file)
   exact s.hasChecksum
 
 /-- A one-use proof for the pending Truncate call. The offset is owned
-separately since the call leaves it at the old end even on success. -/
+separately since the call leaves it at the old end. -/
 def truncateImageAt (db : Loc) (fd : w64) (name : GoString) (d : OsFd)
     (file : List w8) (off : w64) : IProp GF :=
   iprop(∀ Ψ : val → IProp GF,
     ▷ (∀ err : GoInterface, os.ownFile db fd name (DFrac.own 1) ∗
         osFd fd (DFrac.own 1) d ∗ fmtErrorOkOrNil err ∗
-        (⌜err ≠ interface.nil⌝ ∨
-          (⌜err = interface.nil⌝ ∗ copiedImage d.ino (file.take (file.length - 32)))) -∗ Ψ #err) -∗
+        ⌜err = interface.nil⌝ ∗ copiedImage d.ino (file.take (file.length - 32)) -∗ Ψ #err) -∗
     WP (App (Val (db @!! go.GoType.PointerType os.File.ty @!! go!"Truncate")) (Val #(off - W64 32)))
       {{ Ψ }})
 
 def seekImageResult (db : Loc) (fd : w64) (name : GoString) (d : OsFd)
-    (file : List w8) (o off : w64) (err : GoInterface) : IProp GF :=
-  iprop(
-    (⌜err ≠ interface.nil⌝ ∗ osErrKnown err ∗ os.ownFile db fd name (DFrac.own 1) ∗
-      os.ownOff db o ∗ osFd fd (DFrac.own 1) d ∗ copiedImage d.ino file) ∨
-    (⌜err = interface.nil ∧ sint.Z off = file.length ∧ BitVec.srem off (W64 512) = W64 32⌝ ∗
-      os.ownOff db off ∗ truncateImageAt db fd name d file off))
+    (file : List w8) (off : w64) (err : GoInterface) : IProp GF :=
+  iprop(⌜err = interface.nil ∧ sint.Z off = file.length ∧ BitVec.srem off (W64 512) = W64 32⌝ ∗
+      os.ownOff db off ∗ truncateImageAt db fd name d file off)
 
-/-- If the seek succeeds, the checksum branch is taken and the actual
+/-- The checksum branch is taken and the actual
 returned offset can be used to remove exactly the trailer. -/
-theorem RestoreInput.wp_seekEndTruncate (s : RestoreInput D T digest file)
+theorem RestoreInput.wp_seekEndTruncate [go.BasicIntoValInj] (s : RestoreInput D T digest file)
     (db : Loc) (fd : w64) (name : GoString) (d : OsFd) (o : w64)
-    (hfd : 0 ≤ fd.toInt) (hwr : d.writable = true) :
+    (hfd : 0 ≤ fd.toInt) (hwr : d.writable = true) (hne : FsNoErr) :
     {{ osInv (GF := GF) ∗ os.ownFile db fd name (DFrac.own 1) ∗ os.ownOff db o ∗
         osFd fd (DFrac.own 1) d ∗ copiedImage d.ino file }}
       (App (App (Val (db @!! go.GoType.PointerType os.File.ty @!! go!"Seek")) (Val #(W64 0)))
         (Val #(W64 2)))
     {{ (off : w64) (err : GoInterface), RET (PairV #off #err);
-        seekImageResult db fd name d file o off err }} := by
+        seekImageResult db fd name d file off err }} := by
   iintro %Φ ⟨#Hinv, Hd, Ho, Hfd, Himg⟩ HΦ
-  wp_apply s.wp_seekEnd db fd name d o hfd $$ [Hd Ho Hfd Himg]
-    as %off %err ⟨Hd, Hfd, Himg, Hr⟩
+  wp_apply s.wp_seekEnd db fd name d o hfd hne $$ [Hd Ho Hfd Himg]
+    as %off %err ⟨Hd, Hfd, Himg, %he, Ho⟩
   · iframe Hinv Hd Ho Hfd Himg
   iapply HΦ
   iunfold seekImageResult
-  icases Hr with (⟨%he, Ho, Herr⟩ | ⟨%he, Ho⟩)
-  · ileft
-    iframe %he Herr Hd Ho Hfd Himg
-  iright
   iframe Ho
   isplitr
   · ipureintro
     exact ⟨he.1, he.2.1, s.hasChecksum_srem off he.2.1⟩
   iunfold truncateImageAt
   iintro %Ψ HΨ
-  iapply (s.wp_truncate db fd name (DFrac.own 1) off (DFrac.own 1) d hfd hwr he.2.1)
+  iapply (s.wp_truncate db fd name (DFrac.own 1) off (DFrac.own 1) d hfd hwr he.2.1 hne)
     $$ [Hd Hfd Himg] HΨ
   iframe Hinv Hd Hfd Himg
 
-/-- After a successful copy the destination resources justify the next
-two calls. The source resources are returned independently in both cases. -/
+/-- The destination resources justify the next two calls.
+The source resources are returned independently. -/
 theorem RestoreInput.wp_copySeekTruncate [go.BasicIntoValInj] (s : RestoreInput D T digest file)
     (db : Loc) (fd : w64) (name : GoString) (d : OsFd)
     (src : Loc) (sf : w64) (path : GoString) (r : OsFd)
     (qm qb : DFrac) (m : OsMeta) (bs : List ByteG)
     (hwr : d.writable = true) (hrd : r.readable = true) (hfd : 0 ≤ fd.toInt) (hsf : 0 ≤ sf.toInt)
-    (hbs : bs.length = m.size) (he : bs.map Prod.fst = file) :
+    (hbs : bs.length = m.size) (he : bs.map Prod.fst = file) (hne : FsNoErr) :
     {{ osInv (GF := GF) ∗ isPkgInit (PROP := IProp GF) pkg_id.os ∗
        os.ownFile db fd name (DFrac.own 1) ∗ osFd fd (DFrac.own 1) d ∗ os.ownOff db (W64 0) ∗
        trFile d.ino True ∗ os.ownFile src sf path (DFrac.own 1) ∗ osFd sf (DFrac.own 1) r ∗
@@ -99,30 +91,25 @@ theorem RestoreInput.wp_copySeekTruncate [go.BasicIntoValInj] (s : RestoreInput 
        os.ownFile src sf path (DFrac.own 1) ∗ osFd sf (DFrac.own 1) r ∗
        osMeta r.ino qm m ∗ osBytes r.ino 0 qb bs ∗
        ∃ (od os' : w64), os.ownOff src os' ∗
-       ((⌜err ≠ interface.nil⌝ ∗ os.ownFile db fd name (DFrac.own 1) ∗ osFd fd (DFrac.own 1) d ∗
-          os.ownOff db od ∗ trFile d.ino False) ∨
-        (⌜err = interface.nil ∧ od = W64 file.length ∧ os' = od⌝ ∗
+       ⌜err = interface.nil ∧ od = W64 file.length ∧ os' = od⌝ ∗
           ∀ Ψ : val → IProp GF,
             ▷ (∀ (off : w64) (e : GoInterface),
-              seekImageResult db fd name d file od off e -∗ Ψ (PairV #off #e)) -∗
+              seekImageResult db fd name d file off e -∗ Ψ (PairV #off #e)) -∗
             WP (App (App (Val (db @!! go.GoType.PointerType os.File.ty @!! go!"Seek"))
-              (Val #(W64 0))) (Val #(W64 2))) {{ Ψ }})) }} := by
+              (Val #(W64 0))) (Val #(W64 2))) {{ Ψ }} }} := by
   iintro %Φ ⟨#Hinv, #Hos, Hd, Hfd, Ho, Htr, Hs, Hsf, Hso, Hm, Hb⟩ HΦ
-  wp_apply (wp_copyImage db fd name d src sf path r qm qb m bs hwr hrd hfd hsf hbs he)
+  wp_apply (wp_copyImage db fd name d src sf path r qm qb m bs hwr hrd hfd hsf hbs he hne
+      (by have := s.hasChecksum; omega))
     $$ [Hd Hfd Ho Htr Hs Hsf Hso Hm Hb] as %n %err
-      ⟨Hd, Hfd, Hs, Hsf, Hm, Hb, %od, %os', Ho, Hso, Hr⟩
+      ⟨Hd, Hfd, Hs, Hsf, Hm, Hb, %od, %os', Ho, Hso, %hcopy, Himg⟩
   · iframe; iframe #
   iapply HΦ
   iframe Hs Hsf Hm Hb
   iexists od, os'
   iframe Hso
-  icases Hr with (⟨%he, Htr⟩ | ⟨%he, Himg⟩)
-  · ileft
-    iframe %he Hd Hfd Ho Htr
-  iright
-  iframe %he
+  iframe %hcopy
   iintro %Ψ HΨ
-  iapply (s.wp_seekEndTruncate db fd name d od hfd hwr) $$ [Hd Ho Hfd Himg] HΨ
+  iapply (s.wp_seekEndTruncate db fd name d od hfd hwr hne) $$ [Hd Ho Hfd Himg] HΨ
   iframe Hinv Hd Ho Hfd Himg
 
 end Perennial.EtcdGrove.backend.SnapshotPipe

@@ -1,0 +1,6 @@
+# (real start-up's initializers, 2026-12-24, notes/real-startup-plan.md section 10) The variables, with their initializers: strings and
+# slices of metric options.
+translate = ["!*", "ErrorTypeOther", "ComponentType*", "SpanParentOrigin*", "SpanSamplingResult*", "newSDK*Opts",
+  "SDKProcessorSpanProcessed.AttrErrorType"]
+imports = ["!*", "context", "go.opentelemetry.io/otel/attribute", "go.opentelemetry.io/otel/metric"]
+translate_types = true

@@ -3,8 +3,8 @@ Keep the old boot helpers for deployments using the original service table
 and the members-only boot used by Kubernetes.
 The network model is closed-world: only the deployment's programs listen at its peer addresses (the net extension's
 one protocol per address). Since narrow R1 (2026-12-21) the no-crash member's `Serve` (`Serve_dist.wp_proof`, over
-`EtcdServer.leaseTimeToLive.implOk_peerProto`) rests on that instead of `EtcdEnv.leasePeers`; the premise stays in
-the statements for the crash line's lease reads (`implOk`). -/
+`EtcdServer.leaseTimeToLive.specPeer`) rests on that instead of `EtcdEnv.leasePeers`; the premise stays in
+the statements for the crash line's lease reads (`leaseTimeToLive.spec`). -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NoCrashTransfer
@@ -89,7 +89,7 @@ from its share: a member's by `server.member_boot_dist` at the lease mode `lmOf 
 the shared expiry updates), an orchestrator's by `orchBoot` and a client machine's by
 `nodeBoot` (the dispatch's shares at the Go index, `orchShareF_at`/`nodeShareF_at`; the indices below `2 ^ 63` by
 `workloads_length_le`/`nodeList_length_lt`). No hypothesis. -/
-theorem etcdBootNCOffAuth_holds :
+theorem etcdBootNCOffAuth_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : server.distEtcdMainNC.law) :
     EtcdBootNCAt (fun d => (d.cfg.auth = false ∧ d.NoMaint) ∨ d.workloads.map (·.kind) = [W64 5] ∨
       d.workloads.map (·.kind) = [W64 6] ∨ d.workloads.map (·.kind) = [W64 12]) := by
   intro gctx lctx sem srvA clA d Hd HP σs σc σn Hp Hfips Hmux G hb
@@ -130,7 +130,7 @@ theorem etcdBootNCOffAuth_holds :
         i d.members[i] (List.getElem?_eq_getElem hi) σs[i] Hst
         (HEnv σs[i] (List.getElem_mem hiσ)) hbl
         -- (#99 gate (C)) the #99 premises, proved
-        (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, atCtx L⟩))
+        (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, atCtx L⟩)) hhost (fun L => hEMnc L)
     · rcases Nat.lt_or_ge i (d.members.length + d.workloads.length) with hi2 | hi2
       · obtain ⟨j, rfl⟩ : ∃ j, i = d.members.length + j := ⟨i - d.members.length, by omega⟩
         rw [List.getElem?_append_left (by simp [List.length_append]; omega),
@@ -175,36 +175,36 @@ theorem etcdBootNCOffAuth_holds :
 
 /-- **Auth-off deployments without Maintenance boot** (every class but A and AL): `etcdBootNCOffAuth_holds`'s left
 case. -/
-theorem etcdBootNCOff_legacy : EtcdBootNCAt (fun d => d.cfg.auth = false ∧ d.NoMaint) := by
+theorem etcdBootNCOff_legacy (hhost : netutil.GetDefaultHost.law) (hEMnc : server.distEtcdMainNC.law) : EtcdBootNCAt (fun d => d.cfg.auth = false ∧ d.NoMaint) := by
   intro gctx lctx sem srvA clA d Hd ha σs σc σn Hp Hfips Hmux G hb
-  exact etcdBootNCOffAuth_holds d Hd (Or.inl ha) σs σc σn Hp Hfips Hmux hb
+  exact etcdBootNCOffAuth_holds hhost hEMnc d Hd (Or.inl ha) σs σc σn Hp Hfips Hmux hb
 
 /-- **`EtcdAuthBootNC` holds** (F7 S14): the `auth` class's deployments boot, `etcdBootNCOffAuth_holds`'s right
 case (the start `etcd_startAuth`; the orchestrator's arm `MainReadyAuth`, the principal machines' `NodeMainAuth`). -/
-theorem etcdAuthBootNC_holds : EtcdAuthBootNC := by
+theorem etcdAuthBootNC_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : server.distEtcdMainNC.law) : EtcdAuthBootNC := by
   intro gctx lctx sem srvA clA d Hd h5 σs σc σn Hp Hfips Hmux G hb
-  exact etcdBootNCOffAuth_holds d Hd (Or.inr (Or.inl h5)) σs σc σn Hp Hfips Hmux hb
+  exact etcdBootNCOffAuth_holds hhost hEMnc d Hd (Or.inr (Or.inl h5)) σs σc σn Hp Hfips Hmux hb
 
 /-- **`EtcdAuthLeaseBootNC` holds** (F7, option "(fork)"): the `authLease` class's deployments boot,
 `etcdBootNCOffAuth_holds`'s third case (the start `etcd_startAuthLease`; the orchestrator's arm `RunAuthLease`,
 `client/RunAuthLeaseLinked.lean`). -/
-theorem etcdAuthLeaseBootNC_holds : EtcdAuthLeaseBootNC := by
+theorem etcdAuthLeaseBootNC_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : server.distEtcdMainNC.law) : EtcdAuthLeaseBootNC := by
   intro gctx lctx sem srvA clA d Hd h6 σs σc σn Hp Hfips Hmux G hb
-  exact etcdBootNCOffAuth_holds d Hd (Or.inr (Or.inr (Or.inl h6))) σs σc σn Hp Hfips Hmux hb
+  exact etcdBootNCOffAuth_holds hhost hEMnc d Hd (Or.inr (Or.inr (Or.inl h6))) σs σc σn Hp Hfips Hmux hb
 
 /-- **`EtcdAuthAdminBootNC` holds** (#101 item 6): the `authAdmin` class's deployments boot,
 `etcdBootNCOffAuth_holds`'s fourth case (the start `etcd_startAuthAdmin`; the orchestrator's arm `RunAuthAdmin`,
 `client/RunAuthAdminLinked.lean`). -/
-theorem etcdAuthAdminBootNC_holds : EtcdAuthAdminBootNC := by
+theorem etcdAuthAdminBootNC_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : server.distEtcdMainNC.law) : EtcdAuthAdminBootNC := by
   intro gctx lctx sem srvA clA d Hd h12 σs σc σn Hp Hfips Hmux G hb
-  exact etcdBootNCOffAuth_holds d Hd (Or.inr (Or.inr (Or.inr h12))) σs σc σn Hp Hfips Hmux hb
+  exact etcdBootNCOffAuth_holds hhost hEMnc d Hd (Or.inr (Or.inr (Or.inr h12))) σs σc σn Hp Hfips Hmux hb
 
 /-- **The members alone boot, at the lease mode `.none`** (#89 step 3, for `k8s_robust_nocrash`'s malformed
 deployments whose cluster is well-formed: there only the members run, so no lease is ever granted): for a
 well-formed deployment of any class, from its addresses unset (the client machines' dropped), the net extension's
 registry (`netProto_alloc`) and the cluster's start `clusterStartDC` at `.none` and `cretOf d`, every member's boot
 WP by `server.member_boot_dist` at `.none`, whose lease premises are vacuous there. -/
-theorem etcdMembersBootNC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem etcdMembersBootNC_none (hhost : netutil.GetDefaultHost.law) (hEMnc : server.distEtcdMainNC.law) [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
@@ -226,7 +226,7 @@ theorem etcdMembersBootNC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : 
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
   imod (clusterStartDC (GF := etcdDistGF) d Hd boot Hbf hrb lease.Mode.none (nomatch ·) (cretOf d)
       (cretOf_bootCfg Hd) (cretOf_auth Hd)) $$ Hreg Hm
-    with ⟨%c, -, -, -, -, -, Hms⟩
+    with ⟨%c, -, -, -, -, -, -, Hms⟩
   imodintro
   iexists (fun i => iprop(∃ c : ClusterNames,
     memberShareD (GF := etcdDistGF) c lease.Mode.none d (distPs d) (distCtxs d) boot i))
@@ -242,7 +242,7 @@ theorem etcdMembersBootNC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : 
       ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
     exact server.member_boot_none d Hd boot Hbf Henv Hfips Hmux
       i d.members[i] (List.getElem?_eq_getElem hi) σs[i] Hst (HEnv σs[i] (List.getElem_mem hiσ))
-      (Hbinlog σs[i] (List.getElem_mem hiσ)) (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, atCtx L⟩))
+      (Hbinlog σs[i] (List.getElem_mem hiσ)) (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, atCtx L⟩)) hhost (fun L => hEMnc L)
   · iapply (cls_bigSepL_idx (fun i => iprop(∃ c : ClusterNames,
       memberShareD (GF := etcdDistGF) c lease.Mode.none d (distPs d) (distCtxs d) boot i))
       d.members (servers d σs) hsl.symm)
@@ -259,12 +259,14 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 /-- **`etcd_safe_nocrash` from the auth-off boot and the three auth classes' boots** (`etcdBootNC_of_split`, the
 skeleton's bridge and malformed case). -/
 theorem etcd_safe_nocrash_of_split (Hoff : EtcdBootNCAt (fun d => d.cfg.auth = false))
-    (Ha : EtcdAuthBootNC) (Hal : EtcdAuthLeaseBootNC) (Haa : EtcdAuthAdminBootNC) : etcd_robust_nocrash.spec :=
-  etcd_safe_nocrash_of_bootWF (etcdBootNC_of_split Hoff Ha Hal Haa)
+    (Ha : EtcdAuthBootNC) (Hal : EtcdAuthLeaseBootNC) (Haa : EtcdAuthAdminBootNC) (hhost : netutil.GetDefaultHost.law) :
+    etcd_robust_nocrash.direct :=
+  etcd_safe_nocrash_of_bootWF (etcdBootNC_of_split Hoff Ha Hal Haa) hhost
 
 /-- The same deployment and environment as etcd_safe with every machine stable. -/
 theorem etcd_safe_nocrash : etcd_robust_nocrash.spec :=
-  etcd_safe_nocrash_of_crash etcd_safe
+  -- mainarm (2026-12-28): over both of a member's arms; `netutil.GetDefaultHost.law_holds` from the approved axiom `netutil.GetDefaultHost.implOk`
+  etcd_safe_nocrash_of_crash (etcd_safe_of_hostLaw netutil.GetDefaultHost.law_holds)
 
 #print axioms etcd_safe_nocrash
 

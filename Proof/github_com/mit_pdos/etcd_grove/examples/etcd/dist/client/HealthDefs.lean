@@ -78,12 +78,21 @@ instance healthRangeAt_persistent [π : NetProtoGS] (γk : KVNames) (fl : Nat �
 
 /-- **`hep` is the health address of a member of the KV `γk` with the floor `g`** (persistent; see the file header). -/
 def healthHttpAt (γk : KVNames) (g : Option GName) (hep : GoString) : IProp GF :=
-  iprop(⌜http.urlHostOk hep⌝ ∗ ∃ γt : GName, healthTabAt γt γk ∗
-    http.httpProtoAtG (Gg := Gg) hep (healthProto false γt g))
+  iprop(⌜http.urlHostOk hep⌝ ∗ ∃ (fl : Bool) (γt : GName), healthTabAt γt γk ∗
+    http.httpProtoAtG (Gg := Gg) hep (healthProto fl γt g))
 
 instance healthHttpAt_persistent (γk : KVNames) (g : Option GName) (hep : GoString) :
     Persistent (healthHttpAt (GF := GF) γk g hep) := by
   unfold healthHttpAt; infer_instance
+
+/-- **The member at the health address `hep` answers no `503` to a check of its own state**, but, if `st` (it may stop
+gracefully), to one that reads the store (persistent). -/
+def healthLocalAt (hep : GoString) (st : Bool) : IProp GF :=
+  iprop(⌜http.urlHostOk hep⌝ ∗ ∃ (γt : GName) (g : Option GName),
+    http.httpProtoAtG (Gg := Gg) hep (healthProto st γt g))
+
+instance healthLocalAt_persistent (hep : GoString) (st : Bool) : Persistent (healthLocalAt (GF := GF) hep st) := by
+  unfold healthLocalAt; infer_instance
 
 /-- A health address's protocol asks nothing of a request. -/
 theorem healthProto_req (au : Bool) (γt : GName) (g : Option GName) (R : http.HReq) (t : GName) :
@@ -116,13 +125,14 @@ theorem healthPeer_addrOk [π : NetProtoGS] (γk : KVNames) (eps heps : List GoS
     ipureintro
     exact List.forall_mem_cons.2 ⟨he, hr⟩
 
-/-- **The health workload's share** (persistent): the members' client endpoints `eps` and health addresses `heps`, in
-the same order, over one KV whose revision only grows. -/
-def healthShare [π : NetProtoGS] (eps heps : List GoString) : IProp GF :=
-  iprop(∃ γk : KVNames, healthRevUpd γk ∗ [∗list] ep;hep ∈ eps;heps, healthPeer γk ep hep)
+/-- **The health workload's share** (persistent): the members' client endpoints `eps` and health addresses `heps`, and
+which may stop gracefully, `sts`, in the same order, over one KV whose revision only grows. -/
+def healthShare [π : NetProtoGS] (eps heps : List GoString) (sts : List Bool) : IProp GF :=
+  iprop(∃ γk : KVNames, healthRevUpd γk ∗ ([∗list] ep;hep ∈ eps;heps, healthPeer γk ep hep) ∗
+    [∗list] hep;st ∈ heps;sts, healthLocalAt hep st)
 
-instance healthShare_persistent [π : NetProtoGS] (eps heps : List GoString) :
-    Persistent (healthShare (GF := GF) eps heps) := by
+instance healthShare_persistent [π : NetProtoGS] (eps heps : List GoString) (sts : List Bool) :
+    Persistent (healthShare (GF := GF) eps heps sts) := by
   unfold healthShare; infer_instance
 
 end global
@@ -162,8 +172,10 @@ theorem healthClient_of_new [π : NetProtoGS] (γk : KVNames) (fl : Nat → IPro
   iunfold healthClient
   iexists api, [ep]
   iframe Hkvf Hobj
+  iapply (isGrpcRpcMd_mono (Req := pbRangeRequest) (Rep := pbRangeResponse) ep go!"/etcdserverpb.KV/Range"
+    (neverNoSpace (etcdRangeSpecVF γk fl)) (etcdRangeSpecVF γk fl) (etcdRangeSpecVF_never γk fl))
   iapply (isGrpcRpcMd_of_addr (Req := pbRangeRequest) (Rep := pbRangeResponse) (σ := σ) ep
-    go!"/etcdserverpb.KV/Range" Svc (etcdRangeSpecVF γk fl) true h) $$ Ha
+    go!"/etcdserverpb.KV/Range" Svc (neverNoSpace (etcdRangeSpecVF γk fl)) true h) $$ Ha
 
 /-- **The client `cl` and the health address `hep` are of one member** (persistent). -/
 def healthMember (γk : KVNames) (cl : Loc) (hep : GoString) : IProp GF :=

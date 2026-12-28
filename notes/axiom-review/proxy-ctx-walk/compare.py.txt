@@ -1,0 +1,93 @@
+"""Select both sides' affected statements. Inventories and batches stay in the scratch directory."""
+from collections import defaultdict, deque, namedtuple
+from pathlib import Path
+
+D = Path(__file__).resolve().parent
+NS = "Perennial.EtcdGrove."
+Decl = namedtuple("Decl", "module kind type_hash value_hash refs")
+duplicates = set()
+
+
+def save(name, rows):
+    (D / (name + ".txt")).write_text("".join(line + "\n" for line in sorted(rows)))
+
+
+def load(side):
+    modules, ds = set(), {}
+    for row in (D / (side + ".tsv")).read_text().splitlines():
+        fields = row.split("\t")
+        if fields[0] == "MODULE":
+            modules.add(fields[1])
+            continue
+        if len(fields) != 7:
+            raise ValueError(row[:200])
+        m, name, k, th, vh, t, v = fields
+        d = Decl(m, k, th, vh, set((t + " " + v).split()))
+        if name in ds:
+            a = ds[name]
+            if a[1:] == d[1:] or a.kind == k == "detail":
+                continue
+            if a.kind == k == "thm":
+                duplicates.add(name)
+                d = a._replace(type_hash=a.type_hash + "+" + th, refs=a.refs | d.refs)
+            else:
+                duplicates.add(name)
+                d = a._replace(refs=a.refs | d.refs)
+        ds[name] = d
+    assert modules == set((D / (side + ".txt")).read_text().splitlines())
+    print(side, len(modules), "compiled modules")
+    return ds
+
+
+def paths(ds, seeds):
+    users = defaultdict(set)
+    for n, d in ds.items():
+        for r in d.refs:
+            users[r].add(n)
+    q = deque(sorted(seeds))
+    result = {n: [n] for n in q}
+    while q:
+        n = q.popleft()
+        for u in sorted(users[n]):
+            if u not in result:
+                result[u] = [u] + result[n]
+                q.append(u)
+    return result
+
+
+def theorem(ds, n):
+    return n.startswith("Perennial.") and ds[n].kind == "thm"
+
+
+def linked(module):
+    leaf = module.rsplit(".", 1)[-1]
+    return leaf.startswith(("Link", "Results")) or leaf.endswith(("Linked", "Results", "TopLevelRobustness"))
+
+
+old, new = load("old"), load("new")
+seed = NS + "grpcRunCtx"
+old_path = paths(old, {seed})
+new_path = paths(new, {seed})
+for side, ds, path in [("old", old, old_path), ("new", new, new_path)]:
+    save(side + "-paths", (" > ".join(path[n]) for n in path if theorem(ds, n)))
+    save(side + "-axioms", (ds[n].module + " " + n for n in path if ds[n].kind == "axiom"))
+    save(side + "-other", (n + " " + ds[n].kind for n in path if ds[n].kind in {"opaque", "other"}))
+    save(side + "-linked", (n for n in path if theorem(ds, n) and linked(ds[n].module)))
+paired = old.keys() & new.keys()
+changed = {n for n in paired if old[n].kind in {"def", "opaque"} and old[n][1:4] != new[n][1:4]}
+save("changed", changed)
+targets = {n for n in paired if theorem(old, n) and theorem(new, n)
+           and (n in old_path or n in new_path)}
+save("old-only", (n for n in old_path if theorem(old, n) and n not in paired))
+save("new-only", (n for n in new_path if theorem(new, n) and n not in paired))
+save("duplicates", targets & duplicates)
+copy = {n for n in old_path if old[n].kind in {"def", "opaque"}}
+copy |= {n for n, d in old.items() if d.kind == "detail" and "._proof_" in n and n in old_path}
+save("copy", copy)
+links = {n for n in targets if linked(old[n].module) or linked(new[n].module)}
+assert not targets & duplicates
+save("replay-locations", (old[n].module + " " + n for n in copy | {n for n in old_path if old[n].kind in {"thm", "detail", "axiom"}}))
+save("links", (new[n].module + " " + n + " " + n for n in links))
+imports = "\n".join("import " + m for m in sorted({new[n].module for n in links}))
+(D / "check.lean").write_text((D / "Replay.lean").read_text().replace("-- AUTO_IMPORTS", imports))
+print(len(links), "matched linking statements")

@@ -224,13 +224,14 @@ abbrev Client.spec : Prop :=
     (App (App (Val (@! raxos.examples.quepaxanet.Client)) (Val #v)) (Val #c))
   {{ RET #(); False }}
 
-/-- `Server(d, i)`: server machine `i` (`i < nS`), replica `i + 1`; it never returns. -/
+/-- `Server(d, i)`: server machine `i` (`i < nS`), replica `i + 1`: it returns at once if a proxy variable is set in
+its environment (`proxyEnvSet`; #102, 2026-12-25), and never otherwise. -/
 abbrev Server.spec : Prop :=
   ∀ (γ : QNames) (v : raxos.examples.quepaxanet.Deployment) (i : w64), uint.nat i < nS →
   {{ isPkgInit (PROP := IProp GF) kpkg ∗ quepaxa_dist.deployRepr v QpCfg.cfgD ∗
       serverRes (Gg := hG.goose_globalGS) γ (uint.nat i + 1) }}
     (App (App (Val (@! raxos.examples.quepaxanet.Server)) (Val #v)) (Val #i))
-  {{ RET #(); False }}
+  {{ RET #(); True }}
 
 end good
 

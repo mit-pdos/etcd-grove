@@ -8,7 +8,9 @@ field set); `fn` on its half; the field cleared, the halves joined, `Rollback` (
 module
 
 public import Spec.go_etcd_io.bbolt.DB__View
-public import Spec.go_etcd_io.bbolt.DB__Begin
+public import Proof.go_etcd_io.bbolt.Txn.BeginErrSpec
+public import Proof.go_etcd_io.bbolt.ViewPrivate
+import all Spec.go_etcd_io.bbolt.ApiCrash
 public import Proof.go_etcd_io.bbolt.Txn.RollbackRSpec
 import all Spec.go_etcd_io.bbolt.Api
 
@@ -39,27 +41,42 @@ private theorem reg_agree_v [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : 
   icombine H1 H2 gives %h
   ipureintro; exact h.2
 
-theorem DB.View.wp_proof
-    (wp_Begin : DB.Begin.spec (GF := GF) (hG := hG))
+private theorem DB.View.wp_proofWith
+    (wp_Begin : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
+      DB.Begin_err.spec (GF := GF) (hG := hG))
     (wp_Rollback_r : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
-      Tx.Rollback_r.spec (GF := GF) (hG := hG)) :
-    DB.View.spec (GF := GF) (hG := hG) := by
+      Tx.Rollback_r.spec (GF := GF) (hG := hG)) (g : Bool) :
+  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (nc : Bool) (db : Loc) (γ : BoltName) (fn : GoFunc)
+    (P : Data × Nat → IProp GF) (R : GoInterface → IProp GF),
+  {{ isBolt (GF := GF) db γ ∗ levelTok γ.lvl ∗ readGuard (bnsOf γ.gs γ.lvl) g ∗
+      ncAUd nc (fun P' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
+        <{ boltStateV γ q D ν, COMM P' (D, ν) }>)) P ∗
+      (∀ (tx : Loc) (D : Data) (ν : Nat),
+        txDB tx γ db -∗ boltTx tx γ (1 : Qp).half (TxView.ro D) -∗ P (D, ν) -∗ boltSynced γ ν -∗
+        WP (App (Val #fn) (Val #tx)) {{ v, ∃ err : GoInterface, ⌜v = #err⌝ ∗
+          boltTx tx γ (1 : Qp).half (TxView.ro D) ∗ R err }}) }}
+    (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"View")) (Val #fn))
+  {{ (err : GoInterface), RET #err; levelTok γ.lvl ∗
+      ((R err ∗ readGuard (bnsOf γ.gs γ.lvl) g) ∨
+       (⌜err ≠ GoInterface.nil ∧ g = false⌝ ∗ fmtErrorOk err ∗
+        ncAUd nc (fun P' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
+          <{ boltStateV γ q D ν, COMM P' (D, ν) }>)) P)) }} := by
   intro _ _ _ nc db γ fn P R
-  wp_start as ⟨#Hdb, Htok, Hau, Hfn⟩
+  wp_start as ⟨#Hdb, Htok, HG, Hau, Hfn⟩
   wp_auto
   wp_bind (App (Val wrapDefer) _)
   wp_apply wp_with_defer as %defer defer
   try wp_auto
-  wp_apply wp_Begin nc db γ false P 1 false false false $$ [Htok Hau] as %tx %err Hpost
+  wp_apply wp_Begin g nc db γ false P 1 false false false $$ [Htok HG Hau] as %tx %err Hpost
   · iframe #
     isimp only [Bool.false_eq_true, ↓reduceIte]
     iframe
   try wp_auto
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hpost
-  icases Hpost with (⟨%He, #Htd, %D, Ht, %ν, HP, #Hsy⟩ | ⟨%Herr, Hfe, Htok, Hau⟩)
+  icases Hpost with (⟨%He, #Htd, %D, Ht, HG, %ν, HP, #Hsy⟩ | ⟨%Herr, Hfe, %hg, Htok, Hau⟩)
   · -- `Begin` succeeded
     subst He
-    unfold boltTx
+    unfold boltTx boltSynced
     ihave ⟨Ha, Hb⟩ := ((boltTxDef_fractional (bnsOf γ.gs γ.lvl) γ.ns tx (TxView.ro D)).fractional
       (1 : Qp).half (1 : Qp).half).1 $$ [Ht]
     · rw [Qp.half_add_half]; iexact Ht
@@ -140,7 +157,7 @@ theorem DB.View.wp_proof
       isimp only [↓reduceIte] at Hpb
       isplitl [Hpb]
       · rw [← hl]; iexact Hpb
-      ileft; iexact HR
+      ileft; iframe HR HG
     | ok ii =>
       wp_auto
       wp_apply wp_Rollback_r K tx .loan _ v $$ [Hrd] as %e2 ⟨%He2, -, Hpb, Hnil⟩
@@ -152,7 +169,7 @@ theorem DB.View.wp_proof
       isimp only [↓reduceIte] at Hpb
       isplitl [Hpb]
       · rw [← hl]; iexact Hpb
-      ileft; iexact HR
+      ileft; iframe HR HG
   · -- `Begin` failed: `fn` is not called
     obtain ⟨hne, rfl⟩ := Herr
     obtain ⟨ii, rfl⟩ : ∃ ii, err = GoInterface.ok ii := by
@@ -164,8 +181,50 @@ theorem DB.View.wp_proof
     iapply HΦ
     iframe Htok
     iright
-    iframe
-    ipureintro; exact hne
+    iframe Hau
+    isplitr
+    · ipureintro; exact ⟨hne, hg⟩
+    iapply storageErr_fmt _ $$ Hfe
+
+theorem DB.View.wp_proof
+    (wp_Begin : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
+      DB.Begin_err.spec (GF := GF) (hG := hG))
+    (wp_Rollback_r : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
+      Tx.Rollback_r.spec (GF := GF) (hG := hG)) :
+    DB.View.spec (GF := GF) (hG := hG) := by
+  intro _ _ _ nc db γ fn P R
+  wp_start_folded as ⟨#Hdb, Htok, Hau, Hfn⟩
+  wp_apply DB.View.wp_proofWith wp_Begin wp_Rollback_r false nc db γ fn P R
+    $$ [Htok Hau Hfn] as %err ⟨Htok, Hres⟩
+  · isimp only [readGuard, Bool.false_eq_true, ↓reduceIte]
+    iframe Hdb Htok Hau Hfn
+  iapply HΦ
+  iframe Htok
+  icases Hres with (⟨HR, -⟩ | ⟨%he, Hfe, Hau⟩)
+  · ileft; iexact HR
+  iright; iframe Hfe Hau
+  ipureintro; exact he
+
+theorem DB.View.wp_proofPrivate
+    (wp_Begin : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
+      DB.Begin_err.spec (GF := GF) (hG := hG))
+    (wp_Rollback_r : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
+      Tx.Rollback_r.spec (GF := GF) (hG := hG)) :
+    DB.View.spec_private (GF := GF) (hG := hG) := by
+  intro _ _ _ nc db γ fn P R
+  wp_start_folded as ⟨#Hdb, Htok, Hcl, Hwr, Hau, Hfn⟩
+  unfold boltCloser boltWrM
+  icases Hcl with ⟨Hcl, Hpath⟩
+  wp_apply DB.View.wp_proofWith wp_Begin wp_Rollback_r true nc db γ fn P R
+    $$ [Htok Hcl Hwr Hau Hfn] as %err ⟨Htok, Hres⟩
+  · isimp only [readGuard, ↓reduceIte]
+    iframe Hdb Htok Hcl Hwr Hau Hfn
+  icases Hres with (⟨HR, HG⟩ | ⟨%he, -⟩)
+  · isimp only [readGuard, ↓reduceIte] at HG
+    icases HG with ⟨Hcl, -⟩
+    iapply HΦ
+    iframe Htok Hcl Hpath HR
+  · exact he.elim
 
 end proof
 

@@ -26,14 +26,19 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- **`as.Close()`**, with the token provider's admin resource (`tpAdmin`, which `AuthDisable` also
-takes): under `enabledMu`, if auth is enabled, the token provider's `disable()`; it returns `nil`.
-The model's state is unchanged (the flag is only read). -/
+takes) and, with auth's names, the apply thread's share of the current backend's name (`closeIn`: the apply
+thread has stopped): under `beMu`'s write lock, once no reader is in `lockedReadTx`'s section, the store is
+closed for good (`authShutM`: the checks fail with `ErrStopped`), and the backend's whole currency comes out
+(`closeOut`), what its release needs (`authBkLife`) before the backend closes; then, under `enabledMu`, if
+auth is enabled, the token provider's `disable()`; it returns `nil`. The model's state is unchanged (the
+flag is only read). (#102 item 6, 2026-12-22: until then it closed only the provider.) -/
 abbrev auth.authStore.Close.spec : Prop :=
-  ∀ (st : Loc) (R : IProp GF) (M : AuthMode),
+  ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (γc : AuthBkNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      tpAdmin st M }}
+      tpAdmin st M ∗ closeIn M γc }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"Close")) (Val #()))
-  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ tpAdmin st M }}
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ tpAdmin st M ∗
+      authShutM M ∗ closeOut M γc }}
 
 end spec
 
