@@ -1,6 +1,6 @@
 /-
-The vocabulary of `go.opentelemetry.io/otel/trace` (names-only): a span (`trace.isSpan`: otel's no-op
-span, or a caller-supplied span with the method facts `trace.isSpanRaw`; #94 pin428 G2) and a
+The vocabulary of `go.opentelemetry.io/otel/trace` (names-only): a span (`trace.isSpan`: one otel
+makes with tracing off, whose method facts are `trace.isSpanRaw`) and a
 context whose span, under otel's key, is one (`trace.spanCtxOk`). A module of its own, light, so
 that grpc's run context (`grpcRunCtx`, `Proof/google_golang_org/grpc/InvGrpc.lean`) can state it.
 Lean-first (no Rocq counterpart).
@@ -8,8 +8,8 @@ Lean-first (no Rocq counterpart).
 module
 
 public import GeneratedProof.go_opentelemetry_io.otel.trace
+public import GeneratedProof.go_opentelemetry_io.otel.trace.noop
 public import Perennial.Proof.context
-public import Perennial.Proof.CallerSupplied
 
 @[expose] public section
 
@@ -34,8 +34,8 @@ the server's request path) `AddEvent(name, opts...)` and `RecordError(err, opts.
 `SetStatus(code, description)` (`codes.Code` is a `uint32`), which otelgrpc's `HandleRPC` calls on the
 span of the context it is given (`stats_handler.go:327-385`, v0.71.0). Each of otel's spans has them
 (`noopSpan`: `trace.isSpanRaw_noopSpan`; `nonRecordingSpan`, the SDK's `*recordingSpan`). The method facts
-themselves, of a span of any type: `trace.isSpan` is what the specs say, this its unfolding
-(`trace.isSpan_raw`, `trace.isSpan_of_raw`). -/
+themselves, of a span of any type: `trace.isSpan` is what the specs say, this its consequence
+(`trace.isSpan_raw`). -/
 def trace.isSpanRaw (sp : GoInterface) : IProp GF :=
   iprop(∃ si : GoInterfaceOk, ⌜sp = GoInterface.ok si⌝ ∗
     □ (∀ (opts : GoSlice),
@@ -58,42 +58,28 @@ def trace.isSpanRaw (sp : GoInterface) : IProp GF :=
 instance trace.isSpanRaw_persistent (sp : GoInterface) : Persistent (trace.isSpanRaw (GF := GF) sp) := by
   unfold trace.isSpanRaw; infer_instance
 
-/-- **`sp` is a span** (persistent; #94 pin428 G2, 2026-12-16, the (3a) shape of `ctxChain`, coordinator-E
-7790513163; meaning unchanged: `trace.isSpan_raw`, `trace.isSpan_of_raw`): otel's no-op span `noopSpan`
-(the package's own, translated, its methods pinned by otel/trace's `Assumptions`; what
-`trace.SpanFromContext` returns of a context without a span), or a span of another type whose methods
-the caller states (`trace.isSpanRaw`, marked `Perennial.callerSupplied`). Why the second disjunct is the
-caller's: a span reaches the specs here through a context (`trace.spanCtxOk`, `trace.spanCtxOkC`, a
-stats handler's or a request's context) or a tracer's `Start` (`traceutil.Tracer.Start`, otelgrpc's
-`otelTracerOk`), and it is the span of the tracer the program configured: etcd builds otelgrpc's stats
-handler only `if s.Cfg.EnableDistributedTracing` (etcd `server/etcdserver/api/v3rpc/grpc.go:67-69`, rev
-d3feef9bc) and always with `otelgrpc.WithTracerProvider(traceProvider)`, the SDK provider it builds
-(`server/embed/config_tracing.go:88-97`), whose spans (the SDK's `*recordingSpan`, `nonRecordingSpan`)
-are not translated. (With no provider option otelgrpc would start its spans with otel's global provider:
-`otelgrpc.NewServerHandler.implOk` requires one, `otelSrvProvOpt`, #94 pin32 G2.) -/
-def trace.isSpan (sp : GoInterface) : IProp GF :=
-  iprop((∃ x : trace.noopSpan, ⌜sp = interface.mkOk trace.noopSpan.ty #x⌝) ∨
-    callerSupplied (trace.isSpanRaw sp))
+/-- **`sp` is a span otel makes with tracing off** (2026-12-28; until then a no-op span, or any span whose
+methods the caller stated): `noopSpan` (what `trace.SpanFromContext` returns of a context without a span), or a
+`noop.Span` with the zero `SpanContext` (`noopSpanInstance`, what the no-op tracer's `Start` returns of a
+context whose span has no span context; otel v1.47.0 `trace/noop.go`, `trace/noop/noop.go:54-75`).
 
-instance trace.isSpan_persistent (sp : GoInterface) : Persistent (trace.isSpan (GF := GF) sp) := by
-  unfold trace.isSpan callerSupplied; infer_instance
+An SDK span is none, nor a remote parent's: the specs that take or give a span cover a server with
+`EnableDistributedTracing` off (`v3rpc.grpcCfgOk`), which is every program verified here. Without otelgrpc's
+stats handler nothing in grpc, go-grpc-middleware or grpc-prometheus stores a span in a request's context
+(`examples/premisefix/streamctx`, `TestRunCtxNoSpan`). -/
+def trace.isSpan (sp : GoInterface) : Prop :=
+  (∃ x : trace.noopSpan, sp = interface.mkOk trace.noopSpan.ty #x) ∨
+  (∃ x : trace.noop.Span, sp = interface.mkOk trace.noop.Span.ty #x ∧
+    x.sc' = zero_val trace.SpanContext)
 
-/-- **A `noopSpan` as a `Span` is a span** (the typed disjunct). -/
+/-- **A `noopSpan` as a `Span` is a span.** -/
 theorem trace.isSpan_noopSpan (x : trace.noopSpan) :
-    ⊢ trace.isSpan (GF := GF) (interface.mkOk trace.noopSpan.ty #x) := by
-  unfold trace.isSpan
-  ileft
-  iexists x
-  ipureintro; rfl
+    trace.isSpan (interface.mkOk trace.noopSpan.ty #x) := Or.inl ⟨x, rfl⟩
 
-/-- **A span's method facts make it a span** (the caller's disjunct). -/
-theorem trace.isSpan_of_raw (sp : GoInterface) :
-    trace.isSpanRaw (GF := GF) sp ⊢ trace.isSpan sp := by
-  iintro #H
-  unfold trace.isSpan
-  iright
-  iapply callerSupplied_intro
-  iexact H
+/-- **The no-op tracer's `noopSpanInstance` is a span.** -/
+theorem trace.isSpan_noopTracerSpan :
+    trace.isSpan (interface.mkOk trace.noop.Span.ty #(zero_val trace.noop.Span)) :=
+  Or.inr ⟨zero_val trace.noop.Span, rfl, rfl⟩
 
 /-- otel's span key `currentSpanKey` as an `any` (`trace/context.go`: `type traceContextKeyType int`,
 `const currentSpanKey traceContextKeyType = iota`, unexported; `ContextWithSpan(parent, span)` is
@@ -102,20 +88,14 @@ theorem trace.isSpan_of_raw (sp : GoInterface) :
 abbrev trace.spanKeyVal : GoInterface :=
   interface.mkOk trace.traceContextKeyType.ty #(W64 0)
 
-/-- **The context `ctx`'s span is a span** (persistent; 2026-11-06, the fix of
-`notes/axiom-review/otel-spanfromcontext-todo.md`): its `Value(currentSpanKey)`, from any
-goroutine, returns `nil` or a span (`trace.isSpan`). Through a pure property `R` of the result
-(the value returned satisfies `R`, and every value satisfying `R` is `nil` or a span), so that a
-context's laws stated for pure properties (`context.WithValue`'s delegation to its parent at
-another key) carry it. What `trace.SpanFromContext` needs of a context (it returns the value
-when it is a `Span`, else the no-op span); `context.isContext` says nothing of keys other than
-`&cancelCtxKey`, so a context of the program's own could answer otel's key with a span whose
-`End` panics. -/
+/-- **The context `ctx` holds no span, or one otel makes with tracing off** (persistent): its
+`Value(currentSpanKey)` is `nil` or a `trace.isSpan`, in Perennial's chain form (`context.ctxValue`: it holds of
+the contexts derived from `ctx` too). What `trace.SpanFromContext` needs of a context (it returns the value when
+it is a `Span`, else the no-op span); `context.isContext` says nothing of keys other than `&cancelCtxKey`, so a
+context of the program's own could answer otel's key with a span whose `End` panics. -/
 def trace.spanCtxOk (ctx : GoInterfaceOk) : IProp GF :=
-  iprop(∃ R : GoInterface → Prop,
-    □ (∀ v : GoInterface, ⌜R v⌝ -∗ (⌜v = GoInterface.nil⌝ ∨ trace.isSpan v)) ∗
-    □ ({{ True }} (App (Val #(methods ctx.ty go!"Value" ctx.v)) (Val #trace.spanKeyVal))
-      {{ (v : GoInterface), RET #v; ⌜R v⌝ }}))
+  _root_.Perennial.context.ctxValue ctx trace.spanKeyVal
+    (fun v => v = GoInterface.nil ∨ trace.isSpan v)
 
 instance trace.spanCtxOk_persistent (ctx : GoInterfaceOk) :
     Persistent (trace.spanCtxOk (GF := GF) ctx) := by
@@ -170,18 +150,66 @@ theorem trace.isSpanRaw_noopSpan (x : trace.noopSpan) :
     wp_start
     iapply HΦ; itrivial
 
-/-- **A span has the method facts** (both disjuncts: the no-op span's are translated). -/
+end laws
+
+section noopLaws
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_opentelemetry_io.otel.trace.noop.Assumptions]
+
+open Iris.ProofMode
+
+/-- **A `noop.Span` as a `Span` has the method facts**: empty bodies, and `IsRecording` returns `false`
+(translated, `noop/noop.go`). -/
+theorem trace.isSpanRaw_noopTracerSpan (x : trace.noop.Span) :
+    ⊢ trace.isSpanRaw (GF := GF) (interface.mkOk trace.noop.Span.ty #x) := by
+  unfold trace.isSpanRaw
+  iexists ⟨trace.noop.Span.ty, #x⟩
+  isplitr
+  · ipureintro; rfl
+  isplitr
+  · imodintro
+    iintro %opts
+    wp_start
+    iapply HΦ; itrivial
+  isplitr
+  · imodintro
+    iintro %name %opts
+    wp_start
+    iapply HΦ; itrivial
+  isplitr
+  · imodintro
+    iintro %err %opts
+    wp_start
+    iapply HΦ; itrivial
+  isplitr
+  · imodintro
+    wp_start
+    wp_auto
+    iapply HΦ; itrivial
+  isplitr
+  · imodintro
+    iintro %kv
+    wp_start
+    iapply HΦ; itrivial
+  · imodintro
+    iintro %c %d
+    wp_start
+    iapply HΦ; itrivial
+
+/-- **A span has the method facts** (both disjuncts: the methods are translated). -/
 theorem trace.isSpan_raw (sp : GoInterface) :
-    trace.isSpan (GF := GF) sp ⊢ trace.isSpanRaw sp := by
-  iintro #H
-  unfold trace.isSpan
-  icases H with (⟨%x, %hx⟩ | #H)
+    iprop(⌜trace.isSpan sp⌝) ⊢ trace.isSpanRaw (GF := GF) sp := by
+  iintro %h
+  rcases h with ⟨x, hx⟩ | ⟨x, hx, -⟩
   · subst hx
     iapply trace.isSpanRaw_noopSpan
-  · iapply callerSupplied_elim
-    iexact H
+  · subst hx
+    iapply trace.isSpanRaw_noopTracerSpan
 
-end laws
+end noopLaws
 
 end EtcdGrove
 end Perennial

@@ -34,7 +34,7 @@ view `rawView`), every key lower case (`rawKeyLower`: grpc lower-cases each key,
 already is). Its panic on an odd-length row is unreachable (`rawOk`).
 (premise fixes 8, approved by etcd-grove-81) `Value(mdOutgoingKey{})` returns, the same value each call,
 one grpc's `metadata` stored or not a `rawMD`. (pinEb, 2026-12-16, ledger) The metadata in the post: until
-then `isContext ctx cd ∗ metadata.outgoingCtxOk ctx` in the precondition (`outgoingCtxOk` is this
+then `isContext ctx cd ∗ metadata.outgoingCtxOkC ctx` in the precondition (`outgoingCtxOkC` is this
 precondition's `∃ v md`; `isContext` was unused) and only "some fresh map" in the post, which
 `withVersion` and `WithRequireLeader`, proved over their bodies since, cannot use. -/
 abbrev metadata.FromOutgoingContext.spec : Prop :=

@@ -675,8 +675,6 @@ member that served, with the fork fix.
   (`MeterConfig`, `AddConfig`, `RecordConfig`, `ObserveConfig`, `attrOpt`: a field of `attribute`'s type), and no initializer allocates one. It adds no axiom, model or omission, and needs no change to goose or to a proof written by
   hand. **Done on `p2-su-maininit` as a configuration change that waits for approval** (`/shared/tmp/ps2/p2-su-maininit/request.md`, item 2). The entry goes when that commit lands and
   `#print axioms etcdmain.wp_initialize'` shows no `sorryAx`.
->>>>>>>>> Temporary merge branch 2
-=======
 
 ## Can the start's statements be met? (2026-12-25, p2-su-audit)
 

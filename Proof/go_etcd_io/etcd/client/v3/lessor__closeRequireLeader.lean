@@ -248,8 +248,13 @@ theorem lessor.closeRequireLeader.wp_proof
       icases Hco with ⟨%ci, %cdi, %Hcieq, #Hci, -, #HciO⟩
       rw [Hcieq]
       (try wp_auto)
-      iunfold metadata.outgoingCtxOk at HciO
-      icases HciO with ⟨%ov, %omd, #HovV, #HovH⟩
+      iunfold metadata.outgoingCtxOkC at HciO
+      icases HciO with ⟨%omd, #HciO⟩
+      iunfold metadata.outMD at HciO
+      icases HciO with ⟨%ov, #HovC, #HovH⟩
+      ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+      · iPkgInit
+      ihave #HovV := context.valueAt_of_ctxValue ci _ _ $$ [$Pctx $HovC]
       wp_apply wp_FromOutgoing ci ov omd $$ [$Hmd $HovV $HovH] as %md %ok Hres
       icases Hres with (⟨%Hok, -⟩ | ⟨%mdm, %V, %Hp, Hmdm, Hvs⟩)
       · subst Hok

@@ -30,7 +30,7 @@ variable [package_sem : context.Assumptions]
 (`keepAliveOk`): `nil` or a `*context.Context`. -/
 abbrev context.ValueKeepAlive.spec : Prop :=
   ∀ (ctx : GoInterfaceOk),
-  {{ context.keepAliveOk (GF := GF) ctx }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗ context.keepAliveOk ctx }}
     (App (Val #(methods ctx.ty go!"Value" ctx.v)) (Val #keepAliveKeyAny))
   {{ (v : GoInterface), RET #v; ⌜keepAliveRes v⌝ }}
 
