@@ -52,6 +52,8 @@ axiom Perennial.runtime.init_8_implOk 11835041363635384168
 axiom bcrypt.noCollision_aaPw 2036927048460340664
 axiom etcd_dist.pbAlarmResponseT_reg 10053308159129812976
 axiom etcd_dist.pbDefragmentResponseT_reg 11845290194273440581
+axiom etcd_dist.pbDowngradeRequestT_reg 6247262477239433710
+axiom etcd_dist.pbDowngradeResponseT_reg 9097489953422261632
 axiom etcd_dist.pbHashKVResponseT_reg 2738348996484486035
 axiom etcd_dist.pbMoveLeaderResponseT_reg 9196222141872418121
 axiom etcd_dist.pbStatusResponseT_reg 16964380434352622062
@@ -110,7 +112,7 @@ axiom pbLeaseLeasesResponseT_reg 6111853054498515419
 axiom pbLeaseRevokeResponseT_reg 7535858929026689775
 axiom pbLeaseTimeToLiveResponseT_reg 7206731822669858575
 axiom pbRangeResponseT_reg 3055759770019441166
-axiom pbTxnRequestT_reg 7742986408389988528
+axiom pbTxnRequestT_reg 2609578835654355072
 axiom pbTxnResponseT_reg 1417994404807047035
 axiom probing.NewHandler.implOk 11296721131882998370
 axiom prometheus.CounterVec.With.implOk 11778472831453100167

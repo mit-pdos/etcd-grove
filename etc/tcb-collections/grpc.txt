@@ -122,7 +122,7 @@ axiom pbLeaseLeasesResponseT_reg 6111853054498515419
 axiom pbLeaseRevokeResponseT_reg 7535858929026689775
 axiom pbLeaseTimeToLiveResponseT_reg 7206731822669858575
 axiom pbRangeResponseT_reg 3055759770019441166
-axiom pbTxnRequestT_reg 7742986408389988528
+axiom pbTxnRequestT_reg 2609578835654355072
 axiom pbTxnResponseT_reg 1417994404807047035
 axiom probing.NewHandler.implOk 11296721131882998370
 axiom v3rpc.codec_proto 131079199783827209

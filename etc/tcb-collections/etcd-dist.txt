@@ -42,13 +42,15 @@ axiom Perennial.runtime.init_5_implOk 11435477804841140132
 axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
-axiom auth.authStore.AuthInfoFromTLS.implOk 16311230145502584043
+axiom auth.authStore.AuthInfoFromTLS.implOk 17516196463283837827
 axiom auth.tokenSimple.genTokenPrefix.implOk 1533824904599278388
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom bcrypt.noCollision_aaPw 2036927048460340664
 axiom etcd_dist.pbAlarmResponseT_reg 10053308159129812976
 axiom etcd_dist.pbDefragmentResponseT_reg 11845290194273440581
+axiom etcd_dist.pbDowngradeRequestT_reg 6247262477239433710
+axiom etcd_dist.pbDowngradeResponseT_reg 9097489953422261632
 axiom etcd_dist.pbHashKVResponseT_reg 2738348996484486035
 axiom etcd_dist.pbMoveLeaderResponseT_reg 9196222141872418121
 axiom etcd_dist.pbStatusResponseT_reg 16964380434352622062
@@ -121,7 +123,7 @@ axiom pbLeaseLeasesResponseT_reg 6111853054498515419
 axiom pbLeaseRevokeResponseT_reg 7535858929026689775
 axiom pbLeaseTimeToLiveResponseT_reg 7206731822669858575
 axiom pbRangeResponseT_reg 3055759770019441166
-axiom pbTxnRequestT_reg 7742986408389988528
+axiom pbTxnRequestT_reg 2609578835654355072
 axiom pbTxnResponseT_reg 1417994404807047035
 axiom probing.NewHandler.implOk 11296721131882998370
 axiom prometheus.CounterVec.With.implOk 11778472831453100167
@@ -153,7 +155,7 @@ axiom traceutil.Tracer.Start.implOk 11191671843057153175
 axiom transport.NewTimeoutTransport.implOk 775561331814095715
 axiom transportErrEtcdTree_okP 15787214694421019751
 axiom v3rpc.codec_proto 131079199783827209
-axiom v3rpc.logUnaryRequestStats.implOk 1278308304579608004
+axiom v3rpc.logUnaryRequestStats.implOk 17829485442756348442
 axiom v3rpc.pbRangeStreamResponseT_reg 4689401160442370467
 axiom v3rpc.pbWatchResponseT_reg 6826522337021041429
 axiom zap.Stack.implOk 2905345365510728914

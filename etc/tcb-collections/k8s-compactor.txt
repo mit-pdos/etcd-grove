@@ -14,7 +14,7 @@ axiom klog.Verbose.Infof.implOk 11980770231948295427
 axiom pbCompactionResponseT_reg 12806597420308583234
 axiom pbDeleteRangeResponseT_reg 12989026559867706200
 axiom pbRangeResponseT_reg 3055759770019441166
-axiom pbTxnRequestT_reg 7742986408389988528
+axiom pbTxnRequestT_reg 2609578835654355072
 axiom pbTxnResponseT_reg 1417994404807047035
 axiom proto.EqualStatus.implOk 10522554373769022884
 opaque Perennial.compress.gzip.Reader.Close.impl

@@ -75,7 +75,7 @@ axiom apimeta.GetItemsPtr.implOk 3596603519440872661
 axiom appslisters.wp_Errorf_labelArgs 17547201888613142947
 axiom appsv1.DaemonSet.DeepCopyObject.implOk 10580707941633029317
 axiom appsv1.Resource.implOk 5610785303688074310
-axiom auth.authStore.AuthInfoFromTLS.implOk 16311230145502584043
+axiom auth.authStore.AuthInfoFromTLS.implOk 17516196463283837827
 axiom auth.tokenSimple.genTokenPrefix.implOk 1533824904599278388
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
@@ -192,7 +192,7 @@ axiom pbStringValueRT_repReg 16279361790815325024
 axiom pbStringValueST_repReg 16621416825224805136
 axiom pbStringValueST_reqReg 6357793109912997455
 axiom pbStringValueT_reqReg 16329118872700820657
-axiom pbTxnRequestT_reg 7742986408389988528
+axiom pbTxnRequestT_reg 2609578835654355072
 axiom pbTxnResponseT_reg 1417994404807047035
 axiom probing.NewHandler.implOk 11296721131882998370
 axiom prometheus.CounterVec.With.implOk 11778472831453100167
@@ -236,7 +236,7 @@ axiom semver.NewVersion.implOk 2158197406869011024
 axiom snap.NewMessage.implOk 4706937264945745839
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 4219550994138323129
 axiom snap.Snapshotter.SaveDBFrom.implOk 9202040134695502378
-axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 11599279088460200480
+axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 15764485126184415888
 axiom time.Time.Format.implOkBroken 15260306610824272553
 axiom trace.Trace.LogIfLong.implOk 17640128130954467092
 axiom traceutil.Tracer.Start.implOk 11191671843057153175
@@ -247,7 +247,7 @@ axiom transport.NewTimeoutTransport.implOk 775561331814095715
 axiom transportErrEtcdTree_okP 15787214694421019751
 axiom utilruntime.HandleCrashWithLogger.implOk 12288886137990176242
 axiom v3rpc.codec_proto 131079199783827209
-axiom v3rpc.logUnaryRequestStats.implOk 1278308304579608004
+axiom v3rpc.logUnaryRequestStats.implOk 17829485442756348442
 axiom v3rpc.pbRangeStreamResponseT_reg 4689401160442370467
 axiom v3rpc.pbWatchResponseT_reg 6826522337021041429
 axiom validation.IsDNS1123Subdomain.implOk 15987027090531557985
