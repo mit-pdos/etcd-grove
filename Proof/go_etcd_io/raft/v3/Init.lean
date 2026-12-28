@@ -40,6 +40,7 @@ public import Proof.google_golang_org.protobuf.reflect.protoreflect.Init
 public import Proof.google_golang_org.protobuf.runtime.protoimpl.Init
 public import Proof.google_golang_org.protobuf.encoding.protowire.Init
 public import Proof.models_lab.pbcodec.Init
+public import Proof.models_lab.pbtext.Init
 public import Proof.models_lab.jsoncodec.Init
 public import Perennial.Proof.sync.atomic.Link
 
@@ -126,8 +127,10 @@ theorem go_etcd_io.raft.v3.raftpb.wp_initialize' [HasExt reflectExt]
   wp_apply wp_GlobalAlloc (V := Loc) go_etcd_io.raft.v3.raftpb.EntryType_value _ as HEntryType_value
   wp_apply wp_GlobalAlloc (V := Loc) go_etcd_io.raft.v3.raftpb.EntryType_name _ as HEntryType_name
   repeat (first
-    | wp_apply google_golang_org.protobuf.runtime.protoimpl.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H10⟩
-    | wp_apply google_golang_org.protobuf.reflect.protoreflect.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H9⟩
+    | wp_apply google_golang_org.protobuf.runtime.protoimpl.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H11⟩
+    | wp_apply google_golang_org.protobuf.reflect.protoreflect.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H10⟩
+    -- (2026-12-28) `models.lab/pbtext`, which `ConfState`'s text methods call
+    | wp_apply models_lab.pbtext.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H9⟩
     -- (#37 stage S3b) `sync/atomic` and `models.lab/pbcodec`, which the `PbModel*` methods call
     | wp_apply sync.atomic.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H8⟩
     | wp_apply models_lab.pbcodec.wp_initialize' _ Hinit.2.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #H7⟩

@@ -390,6 +390,9 @@ inst['net'] = [('@Net.Proof.net.Base', 'isInit')]
 # generated here over the main tree's imports, as `net`'s.
 inv['models_lab.pbcodec'] = inventory('Net/Code')['models_lab.pbcodec']
 inst['models_lab.pbcodec'] = [('@Net.Proof.models_lab.pbcodec.Base', 'iprop(True)')]
+# (2026-12-28) so do the text methods (`pbtext_gen.go`, pbtext_roots) `models.lab/pbtext`
+inv['models_lab.pbtext'] = inventory('Net/Code')['models_lab.pbtext']
+inst['models_lab.pbtext'] = [('@Net.Proof.models_lab.pbtext.Base', 'iprop(True)')]
 # (#24 J3, 2026-11-23) the encoding/json model's same-package methods in membership
 # (`json_model_gen.go`, `etc/goose.py`'s overlay) call `models.lab/jsoncodec`, the part `Net/`'s
 # translation (`models.lab=Net`), with its `IsPkgInit` instance in
@@ -8637,6 +8640,8 @@ def gen_table(p, path, also=None):
 PART_ROOT = 'RaftWitness'
 PART_INITS = ['github_com.anishathalye.porcupine', 'github_com.mit_pdos.etcd_grove.examples.lib.lintest',
               'google_golang_org.protobuf.internal.impl', 'google_golang_org.protobuf.internal.pragma',
+              # (2026-12-28) `impl`'s new import (the generated `String()`s)
+              'google_golang_org.protobuf.encoding.prototext',
               'google_golang_org.protobuf.reflect.protoreflect',
               'google_golang_org.protobuf.runtime.protoimpl',
               # (2026-11-03) `os`'s, now generated (raft's `Init.lean` imports it), and its imports'
@@ -8972,7 +8977,7 @@ NET_PKGS = ['net', 'github_com.mit_pdos.etcd_grove.examples.net.wire'] + \
      ['echo', 'framed', 'acceptloop', 'duplex', 'halfclose', 'shutdown', 'preface']]
 # The library models' Go code (`models/`, project models, phase 5 of
 # notes/dsverify-net-port-plan.md).
-NET_PKGS += ['models_lab.pbcodec', 'models_lab.jsoncodec']
+NET_PKGS += ['models_lab.pbcodec', 'models_lab.jsoncodec', 'models_lab.pbtext']
 # (2026-11-22, notes/remote-port-plan.md) clients on machines of their own (`examples/lib/remote`).
 NET_PKGS += ['github_com.mit_pdos.etcd_grove.examples.lib.remote']
 # (2026-12-01, notes/scw.md) generic support for the self-checking workloads (`examples/lib/scw`), which
@@ -10670,6 +10675,14 @@ function value `ignoreConflict` (built, not called), the two empty registries `G
                          'go!"not found" [.lit go!"not found"] (by fmt_encode) (by fmt_fits) (by fmt_noquote)) as %xnf -',
                          'try wp_auto']},
     imports=[f'Proof.{_PB}.internal.errors.New', f'Proof.{_PB}.internal.errors.format'])
+# (2026-12-28) `X`, which the generated `String()`s load
+SPECIAL[f'{_PB}.runtime.protoimpl'] = dict(
+    doc='''Its fact (`Proof/google_golang_org/protobuf/PkgInit.lean`): the address of `X` (an `impl.Export`, which
+has no field) is not `nil`. Its initializer allocates it (the allocation gives its points-to, hence the
+address) and initializes its imports.''',
+    alloc_types={'X': 'google_golang_org.protobuf.internal.impl.Export'},
+    finish=['ihave %Hnn := typedPointsto_not_null _ _ _ $$ HX'] + FIN_PRE[:6],
+)
 SPECIAL[f'{_PB}.encoding.protojson'] = newvars_cfg(dict(
     doc=_START_DOC + """: two `fmt.Errorf`s of
 constant texts. `typeFieldDesc` (`encode.go:179`) is a goose `[[skip]]`."""),

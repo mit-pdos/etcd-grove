@@ -479,16 +479,39 @@ reaches one: every translated `PbModelIsInit` (158 of them, 2026-12-04) is the c
 reaches the stuck load (`notes/decisions.md`, "`PbMarshalFailOk`: what is provable"). A translated type with a
 required field needs this initializer modelled first.
 
-**Planned, not started: the text format** (2026-12-11, coordinator-E #92, M1's csStr). protojson and prototext are not
-covered (`protobuf/pbgen_core.py`), so every message `String()` is a trust-boundary axiom: `RangeRequest.String.wp_proof`
-(`Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RangeRequest__String.lean`) and `raftpb.ConfState.String.wp_proof`
-(`Proof/go_etcd_io/raft/v3/raftpb/ConfState__String.lean`), each "some string, reads only". Their retirement plan: pbgen
-generates a text formatter per message (`PbModelText`, under the same build tag), and `impl.MessageStringOf` /
-`prototext.Format` become entry points of this model that call it. Trusted: pbgen's claim to match v1.36.12's text output
-up to `detrand`'s whitespace (evidence: differential tests against the real `Format`, as for the binary coders),
-including `marshalUnknown`'s panics on malformed unknown bytes. Lean: each message's text method over strconv/strings,
-and the unknown-field walker over pbcodec's `ConsumeTag`/`SkipField` and `ufWire`. Estimate 4-6 days
-(`/shared/tmp/zeldovich-proving-3/m1/BOUNDARY-PACKET.md`, "(B) verification attempt").
+**The text format** (`String()`; 2026-12-28). A message's
+`String()` is `prototext.MarshalOptions{Multiline: false}.Format`, by reflection. pbgen's text mode
+(`pbgen.py --pbtext`) writes, into each message type's package, `PbModelText() string` and what it calls
+(`pbtext_gen.go`, build tag `goose || pbmodel`), from the same dump. Trusted: `protobuf/pbgen_text.py` (its doc is the
+claim, by field kind), the encoder `pbtext/` it writes calls to, and `pbdesc`. What to know:
+
+- **Spaces.** protobuf-go writes one or two spaces between fields by `internal/detrand`, a hash of the binary. The model
+  chooses at each place (`pbtext.Choose`, whose Lean model is `internal.gomodel.Choose.impl`; `etc/pbtext-choose-check.py`), so it has the real outputs and mixed ones.
+- **Unknown fields** are written by `Encoder.WriteUnknown`, prototext's `marshalUnknown`, which panics where that does: a
+  malformed tag or value (slice bounds out of range), an end-group tag or a reserved wire type (its own message).
+  Nothing the decoder accepts panics.
+- **Two legacy types.** etcd's `loggablePutRequest` and `loggableValueCompare` (`raft_internal_stringer.go`) are no generated
+  messages: their `String()` is golang/protobuf v1.5.4's `CompactTextString`, another writer (a space after every field,
+  octal escapes). The mode writes `PbModelCompactText()` for them, from the descriptor protobuf-go derives from their tags.
+- **Refused:** what pbgen refuses (maps, floats, groups, extensions, editions), and `google.protobuf.Any`.
+- **Limitation: recursion depth.** Go ends the program ("stack overflow") on a cyclic or very deeply nested message;
+  neither the method nor Goose's semantics has that limit. The decoder refuses nesting beyond 10000, so etcd is unaffected.
+- **One store left out:** `ProtoReflect()` atomically stores the message's `state` (always the type's own `MessageInfo`,
+  read only by protobuf-go). The binary methods leave it out too.
+
+Evidence, always at both spacings and with panics compared: `pbtext`'s own tests (every rune, every unknown field of up
+to 2 bytes), structured unknown fields whose parts may be wrong (`pbtexttest`: field numbers to 2^40, overlong,
+overflowing and truncated varints, lengths past the end, bad group ends, reserved wire types), random schemas (`internal/pbgenrand`), etcd's types with a kept corpus (`pbtexttest/corpus`), and etcd's
+stringers over the methods (`../examples/models/pbetcd/pbmodel_forks.py --text-only`). The model of
+protobuf-go's `prototext` (`protobuf-go/encoding/prototext/model.go`): `Format`, which every generated `String()` reaches through
+`protoimpl.X.MessageStringOf`, calls the method, and is stuck on a type without one or with an option that changes the text;
+the rest of the package is not modelled (`internal/pbmodeltest/text_test.go`: the same tests against protobuf-go).
+
+Proved: `pbtext` (`Net/Proof/models_lab/pbtext/`, its specs only the encoder's ownership, not the text; `WriteUnknown`
+requires well-formed unknown fields, nested at most 10000 deep), `Format`, `MessageStringOf`, and over them
+`raftpb.ConfState.String` and etcdserverpb's `AlarmMember.String` and `RangeRequest.String` (axioms until then). A message
+type's own specs and proofs (of `PbModelText` and `PbModelTextFields`) are generated: `etc/gen-pbtext-proofs.py`, by hand for
+`ConfState` (repeated fields are not generated yet). To come: golang/protobuf's `CompactTextString`, and `txnRequestStringer`'s axiom.
 
 ## The other kinds of trusted model
 
