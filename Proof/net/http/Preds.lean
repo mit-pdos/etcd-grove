@@ -43,7 +43,8 @@ structure HttpPreds [GooseExts] (GF : BundledGFunctors) where
   netErrRaw : GoInterface → IProp GF
   readErrOfRaw : GoInterface → GoInterface → IProp GF
   respReadAnyRaw : GoInterface → IProp GF
-  reqSaysRaw : GoString → _root_.Perennial.net.url.URL → GoInterface → GoFunc → w64 → GoString → GoString → List w8 → IProp GF
+  reqSaysRaw : GoString → GoString → _root_.Perennial.net.url.URL → GoInterface → GoFunc → w64 → GoString → GoString →
+    List w8 → IProp GF
   reqSendRaw : GoInterface → GoFunc → w64 → Body → IProp GF
   srvHandedRaw : Loc → IProp GF
   srvReqCtxRaw : GoInterfaceOk → IProp GF

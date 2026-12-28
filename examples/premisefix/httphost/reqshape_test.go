@@ -8,6 +8,14 @@ package httphost
 // Evidence: measured (go test -race, Go 1.27.3 linux/amd64). TestRequestShape: every kind of body etcd sends, and a
 // stream; every field by reflection, so a new field of Request fails the test. TestSendLeavesRequest: Client.Do and
 // RoundTrip while another goroutine keeps reading the whole struct, so that a write would be a race.
+//
+// Decision (2026-12-28, after the independent review's counterexample). What a request sends is one fact over its
+// Method, URL, Host, Body, GetBody and ContentLength together (http.reqSaysRaw), given by NewRequest only: a struct the
+// program builds from the parts of NewRequest's results has it for no other method and no mixture.
+//
+// Evidence: measured. TestEmptyMethodIsGet: a copy with Method "" reaches the server as GET. TestMixedRequest: one
+// request's method, URL and host with another's body is a request of its own, which neither NewRequest call described.
+// TestGetContext: the context Client.Get's request has when *http.Transport reads it.
 
 import (
 	"bytes"
@@ -66,6 +74,87 @@ func TestRequestShape(t *testing.T) {
 				checkShape(t, r, meth)
 				checkShape(t, r.WithContext(context.TODO()), meth)
 			}
+		}
+	}
+}
+
+// arrival is what a handler saw of a request.
+type arrival struct{ method, host, path, body string }
+
+func sendTo(t *testing.T, build func(host string) *http.Request) (string, arrival) {
+	t.Helper()
+	got := make(chan arrival, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got <- arrival{r.Method, r.Host, r.URL.Path, string(b)}
+	}))
+	defer srv.Close()
+	host := strings.TrimPrefix(srv.URL, "http://")
+	resp, err := http.DefaultTransport.RoundTrip(build(host))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	return host, <-got
+}
+
+func newReq(t *testing.T, meth, host, path, body string) *http.Request {
+	t.Helper()
+	var rd io.Reader
+	if body != "" {
+		rd = bytes.NewReader([]byte(body))
+	}
+	r, err := http.NewRequest(meth, "http://"+host+path, rd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func TestEmptyMethodIsGet(t *testing.T) {
+	host, got := sendTo(t, func(host string) *http.Request {
+		r := *newReq(t, "POST", host, "/a", "")
+		r.Method = ""
+		return &r
+	})
+	if want := (arrival{"GET", host, "/a", ""}); got != want {
+		t.Errorf("the server saw %+v, want %+v", got, want)
+	}
+	// NewRequest itself never leaves the method empty
+	if m := newReq(t, "", "h", "/", "").Method; m != "GET" {
+		t.Errorf("NewRequest(\"\") has Method %q", m)
+	}
+}
+
+func TestMixedRequest(t *testing.T) {
+	host, got := sendTo(t, func(host string) *http.Request {
+		a, b := newReq(t, "GET", host, "/a", ""), newReq(t, "POST", host, "/b", "body of b")
+		r := *a
+		r.Body, r.GetBody, r.ContentLength = b.Body, b.GetBody, b.ContentLength
+		return &r
+	})
+	if want := (arrival{"GET", host, "/a", "body of b"}); got != want {
+		t.Errorf("the server saw %+v, want %+v", got, want)
+	}
+}
+
+func TestGetContext(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer srv.Close()
+	for tmo, want := range map[time.Duration]string{0: "context.backgroundCtx", time.Minute: "*context.timerCtx"} {
+		var got string
+		tr := &http.Transport{Proxy: func(r *http.Request) (*url.URL, error) {
+			got = reflect.TypeOf(r.Context()).String()
+			return nil, nil
+		}}
+		resp, err := (&http.Client{Transport: tr, Timeout: tmo}).Get(srv.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		tr.CloseIdleConnections()
+		if got != want {
+			t.Errorf("Timeout %v: the transport's request has a %s, want %s", tmo, got, want)
 		}
 	}
 }

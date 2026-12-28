@@ -843,13 +843,15 @@ theorem respHdrs_ty (wr : GoInterface) (hs : List (GoString × GoString)) :
 
 /-! ### The client's side (continued) -/
 
-/-- **What a client request's own fields say it sends** (opaque; used under `□`): a request whose `Host` field is `h`,
-whose `URL` field points to a URL holding `u`, and whose `Body`, `GetBody` and `ContentLength` fields are `b`, `g` and `n`
-is one for `path` at `host`, with the body bytes `body` (`[]` for a streamed body, `Body.bytes`). `NewRequest` gives it of
-the fields it sets. It is an `IProp`, not a pure fact, because `b` and `g` are pointers: which bytes they lead to depends on
-the heap, so the same values can come with other bytes in another execution. -/
-opaque reqSaysRaw [GooseSemantics] [HeapGS HasLC.hasLC GF] [go.Semantics] (h : GoString) (u : _root_.Perennial.net.url.URL)
-    (b : GoInterface) (g : GoFunc) (n : w64) (host path : GoString) (body : List w8) : IProp GF
+/-- **What a client request's own fields say it sends** (opaque; used under `□`): a request whose `Method` field is `m`,
+whose `Host` field is `h`, whose `URL` field points to a URL holding `u`, and whose `Body`, `GetBody` and `ContentLength`
+fields are `b`, `g` and `n` sends the method `m`, for `path` at `host`, with the body bytes `body` (`[]` for a streamed body,
+`Body.bytes`). `NewRequest` gives it of the fields it sets, all of them together: everything the request sends but its
+headers. So no request a program builds itself has it for a method `NewRequest` was not given (Go sends the method `""` as
+`GET`, go1.27.3 `net/http/request.go:683`), nor for parts of two requests. It is an `IProp`, not a pure fact, because `b` and `g` are
+pointers: which bytes they lead to depends on the heap, so the same values can come with other bytes in another execution. -/
+opaque reqSaysRaw [GooseSemantics] [HeapGS HasLC.hasLC GF] [go.Semantics] (m h : GoString)
+    (u : _root_.Perennial.net.url.URL) (b : GoInterface) (g : GoFunc) (n : w64) (host path : GoString) (body : List w8) : IProp GF
 
 /-- **A client request's shape**: `Method` is `meth`, the protocol is HTTP/1.1, and every field is zero but those and the
 ones named here as `v`'s own, which `NewRequest` sets (go1.27.3 `net/http/request.go:917-960`) and, for `ctx` and `Cancel`,
@@ -870,11 +872,11 @@ def cancelFromDone (ctx : GoInterfaceOk) (ch : GoChan) : IProp GF :=
     context.isContextDone cd ch γch)
 
 /-- `reqRestRaw` over the predicate `says` in place of `reqSaysRaw`. -/
-def reqRestOf (says : GoString → _root_.Perennial.net.url.URL → GoInterface → GoFunc → w64 → GoString → GoString →
-    List w8 → IProp GF) (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF :=
+def reqRestOf (says : GoString → GoString → _root_.Perennial.net.url.URL → GoInterface → GoFunc → w64 → GoString →
+    GoString → List w8 → IProp GF) (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF :=
   iprop(∃ (v : _root_.Perennial.net.http.Request) (u : _root_.Perennial.net.url.URL),
     r ↦□ v ∗ v.URL' ↦□ u ∗ ⌜reqShape v meth⌝ ∗
-    □ says v.Host' u v.Body' v.GetBody' v.ContentLength' host path body ∗
+    □ says v.Method' v.Host' u v.Body' v.GetBody' v.ContentLength' host path body ∗
     (⌜v.Cancel' = zeroValDef⌝ ∨ ∃ c : GoInterfaceOk, cancelFromDone c v.Cancel'))
 
 /-- **The request struct at `r`**, read-only for good, and its URL: a client request of method `meth` for `path` at `host`

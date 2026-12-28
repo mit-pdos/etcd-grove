@@ -91,11 +91,11 @@ def readErrOfRaw.interp [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (rd er
 
 /-! ### A request being built, a mux -/
 
-/-- `reqSaysRaw`, consistency-only: no fact. Only `RoundTrip` reads where a request goes and its body, and it returns its
-dial's error whatever they are. -/
-def reqSaysRaw.interp [gs : GooseSemantics] [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (h : GoString)
+/-- `reqSaysRaw`, consistency-only: the method is one `NewRequest_implOk` is about, nothing else. Only `RoundTrip` reads
+where a request goes and its body, and it returns its dial's error whatever they are. -/
+def reqSaysRaw.interp [gs : GooseSemantics] [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (m h : GoString)
     (u : _root_.Perennial.net.url.URL) (b : GoInterface) (g : GoFunc) (n : w64) (host path : GoString) (body : List w8) :
-    IProp GF := iprop(True)
+    IProp GF := iprop(⌜m = go!"GET" ∨ m = go!"POST"⌝)
 
 /-- `reqSendRaw`, consistency-only: no fact. Every dial fails before the body is read. -/
 def reqSendRaw.interp [gs : GooseSemantics] [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (b : GoInterface)

@@ -181,7 +181,7 @@ theorem CloseIdleConnections_implOk_witness [_root_.Perennial.net.http.Assumptio
 /-- **`NewRequest_implOk` under the reading**, of `newRequestModel`. -/
 theorem NewRequest_implOk_witness [_root_.Perennial.net.http.Assumptions] :
     NewRequest_implSpecP newRequestModel (httpPredsInterp : HttpPreds GF) := by
-  intro meth u body K host path _ _ _ _
+  intro meth u body K host path _ _ _ hmeth
   iintro %Φ !> - HΦ
   unfold newRequestModel
   iapply wp_fupd
@@ -217,7 +217,7 @@ theorem NewRequest_implOk_witness [_root_.Perennial.net.http.Assumptions] :
         isplitr
         · ipureintro; rfl
         isplitr
-        · iintro !>; itrivial
+        · iintro !>; ipureintro; exact hmeth.symm
         ileft; ipureintro; rfl
       iexists _, _
       isplitr
@@ -232,6 +232,52 @@ theorem NewRequest_implOk_witness [_root_.Perennial.net.http.Assumptions] :
     ihave ⟨#Hb, #Hg, #Hn⟩ := req_body_fields _ _ $$ Hreq
     iexists _, _, _
     iframe #
+
+/-- **One fact covers all a request sends** (whatever `reqSaysRaw` and `reqSendRaw` are): `reqOwn` and `reqStream` of a
+request give one `reqSaysRaw` of `R`'s method, host, path and body, over one value of each field, and the right to send the
+same three body fields. So a request made of parts of two others needs a `reqSaysRaw` over the mixture, which `NewRequest`
+gave of neither (`notes/axiom-review/http-request-struct.md`, attack 6). -/
+theorem reqOwnP_says (Q : HttpPreds GF) (r : Loc) (R : HReq) (K : Body) :
+    reqOwnP Q r R ∗ reqStreamP Q r K ⊢
+      ∃ (h : GoString) (u : _root_.Perennial.net.url.URL) (b : GoInterface) (g : GoFunc) (n : w64),
+        □ Q.reqSaysRaw R.meth h u b g n R.host R.path R.body ∗ Q.reqSendRaw b g n K := by
+  iintro ⟨Hown, Hstr⟩
+  iunfold reqOwnP at Hown
+  icases Hown with ⟨%hm, -, -, Hrest, -⟩
+  iunfold reqRestP at Hrest
+  icases Hrest with ⟨Hrest, -⟩
+  iunfold reqRestOf at Hrest
+  icases Hrest with ⟨%v, %u, #Hr, -, %Hshape, #Hsays, -⟩
+  iunfold reqStreamP at Hstr
+  iunfold reqStreamOf at Hstr
+  icases Hstr with ⟨%b, %g, %n, #Hb, #Hg, #Hn, Hsend⟩
+  ihave ⟨#Hb', #Hg', #Hn'⟩ := req_body_fields r v $$ Hr
+  icombine Hb Hb' gives %Heb
+  icombine Hg Hg' gives %Heg
+  icombine Hn Hn' gives %Hen
+  have hmeth : v.Method' = R.meth := by unfold reqShape at Hshape; rw [Hshape]
+  iexists v.Host', u, b, g, n
+  rw [Heb, Heg, Hen, ← hmeth]
+  iframe # ∗
+
+/-- **No request with an empty method** (the counterexample of the independent review of 2026-12-28): under the shared
+reading, where every axiom of the unit holds (`NewRequest_implOk_witness` and the others), `reqOwn` gives a method
+`NewRequest` was given. So `reqOwn` with the method `""` does not follow from the axioms, however a program builds its
+struct. -/
+theorem reqOwnP_interp_meth (r : Loc) (R : HReq) :
+    reqOwnP (httpPredsInterp : HttpPreds GF) r R ⊢ ⌜R.meth = go!"GET" ∨ R.meth = go!"POST"⌝ := by
+  iintro Hown
+  iunfold reqOwnP at Hown
+  icases Hown with ⟨%hm, -, -, Hrest, -⟩
+  iunfold reqRestP at Hrest
+  icases Hrest with ⟨Hrest, -⟩
+  iunfold reqRestOf at Hrest
+  icases Hrest with ⟨%v, %u, -, -, %Hshape, #Hsays, -⟩
+  have hmeth : v.Method' = R.meth := by unfold reqShape at Hshape; rw [Hshape]
+  unfold reqSaysRaw.interp
+  icases Hsays with %h
+  ipureintro
+  rw [← hmeth]; exact h
 
 end witnesses
 
