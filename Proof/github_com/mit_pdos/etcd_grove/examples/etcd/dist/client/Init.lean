@@ -18,6 +18,7 @@ public import Perennial.Proof.strconv.Link
 public import Perennial.Proof.sync.Link
 public import Perennial.Proof.time.Link
 public import Proof.github_com.anishathalye.porcupine.Init
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Init

@@ -7646,7 +7646,9 @@ def linked_module(q):
 RAND_PKG = 'crypto.rand'
 RAND_FIPS_COND = ('_root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ '
                   '_root_.Perennial.crypto.fips140.godebugFips140 = go!"off"')
-RAND_FIPS_THMS = ['crypto.rand', 'go_etcd_io.raft.v3']  # hand-written or Perennial's, taking `hfips`
+# The SHA-256 initializer also needs hfips. Each current importer already
+# reaches crypto/rand, so it has the same binder.
+RAND_FIPS_THMS = ['crypto.rand', 'crypto.sha256', 'go_etcd_io.raft.v3']  # hand-written or Perennial's, taking `hfips`
 
 
 def rand_fips_fix(p, txt):

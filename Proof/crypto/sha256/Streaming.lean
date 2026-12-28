@@ -1,9 +1,8 @@
-/- Contract for the standard non-BoringCrypto streaming API.
-The three bodies are opaque. A caller must bind the actual function
-and method tables to them. The pinned Perennial package currently only
-pins Sum256 and package init. -/
+/- Contract for the non-BoringCrypto streaming API. The implementation
+names refer to Go bodies translated by Perennial 530e1727a. -/
 module
 public import Perennial.Proof.crypto.sha256.Base
+public import Perennial.Code.crypto.internal.fips140.sha256
 public import Perennial.GooseLang.Ext.Sha256.Impl
 
 @[expose] public section
@@ -13,12 +12,12 @@ open Iris Iris.BI
 
 variable [GooseExts] [GoGlobalContext]
 
-def receiver : go.GoType := go.GoType.PointerType
-  (go.GoType.Named go!"crypto/internal/fips140/sha256.Digest" [])
+abbrev receiver : go.GoType :=
+  go.GoType.PointerType _root_.Perennial.crypto.internal.fips140.sha256.Digest.ty
 
-opaque newImpl [GooseExts] [GoGlobalContext] : val
-opaque writeImpl [GooseExts] [GoGlobalContext] : val
-opaque sumImpl [GooseExts] [GoGlobalContext] : val
+abbrev newImpl : val := _root_.Perennial.crypto.sha256.New.impl
+abbrev writeImpl : val := _root_.Perennial.crypto.internal.fips140.sha256.Digest.Write.impl
+abbrev sumImpl : val := _root_.Perennial.crypto.internal.fips140.sha256.Digest.Sum.impl
 
 def digest (xs : List w8) : List w8 := (sha256Hash xs).val
 
@@ -30,8 +29,12 @@ variable [GooseSemantics] [GooseInterp] {GF : BundledGFunctors}
 variable [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 
 /-- Trust-boundary assumption for Go 1.27.3 crypto/sha256.New in the
-non-BoringCrypto build. New gives an independent digest. Write appends
-the full argument and preserves the caller's bytes. Sum(nil) returns
+non-BoringCrypto build. Sum calls RecordApproved. This contract covers
+the return of getIndicator and, when unset, setIndicator. Go implements
+these runtime calls by reading and updating a per-goroutine indicator.
+New gives an independent digest. Write appends
+the full argument and preserves the caller's bytes. For fewer than
+2^61 accumulated bytes (a 64-bit bit count), Sum(nil) returns
 an owned slice and leaves the accumulator available for more writes.
 See crypto/sha256/sha256.go and crypto/internal/fips140/sha256/sha256.go
 and the Go tests in examples/axiomcx/sha256stream. Only the existing
@@ -47,7 +50,7 @@ axiom streaming :
            (App (Val (λ: "arg1", writeImpl #p "arg1")) (Val #sl))
          {{ RET (PairV #(W64 chunk.length) #GoInterface.nil);
             sl ↦*{dq} chunk ∗ state ⟨receiver, #p⟩ (ws ++ chunk) }}) ∗
-       (□ ∀ ws : List w8,
+       (□ ∀ (ws : List w8) (_ : ws.length < 2 ^ 61),
          {{ state ⟨receiver, #p⟩ ws }}
            (App (Val (λ: "arg1", sumImpl #p "arg1")) (Val #slice.nil))
          {{ (sl : GoSlice), RET #sl; sl ↦* digest ws ∗ state ⟨receiver, #p⟩ ws }}) }}

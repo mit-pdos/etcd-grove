@@ -163,6 +163,8 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_github_com_imdea_software_swiftpaxos_client : G pkg_id.github_com.imdea_software.swiftpaxos.client = isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos.client
   e_github_com_imdea_software_swiftpaxos_replica : G pkg_id.github_com.imdea_software.swiftpaxos.replica = isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos.replica
   e_encoding_gob : G pkg_id.encoding.gob = isPkgInit (PROP := IProp GF) pkg_id.encoding.gob
+  e_crypto_internal_fips140deps_byteorder : G pkg_id.crypto.internal.fips140deps.byteorder = isPkgInit (PROP := IProp GF) pkg_id.crypto.internal.fips140deps.byteorder
+  e_crypto_internal_fips140_sha256 : G pkg_id.crypto.internal.fips140.sha256 = isPkgInit (PROP := IProp GF) pkg_id.crypto.internal.fips140.sha256
   e_crypto_sha256 : G pkg_id.crypto.sha256 = isPkgInit (PROP := IProp GF) pkg_id.crypto.sha256
   e_github_com_orcaman_concurrent_map : G pkg_id.github_com.orcaman.concurrent_map = isPkgInit (PROP := IProp GF) pkg_id.github_com.orcaman.concurrent_map
   e_os_signal : G pkg_id.os.signal = isPkgInit (PROP := IProp GF) pkg_id.os.signal
@@ -546,9 +548,17 @@ theorem wf_encoding_gob {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.encoding.gob G :=
   And.intro h.e_encoding_gob True.intro
 
+theorem wf_crypto_internal_fips140deps_byteorder {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.crypto.internal.fips140deps.byteorder G :=
+  And.intro h.e_crypto_internal_fips140deps_byteorder ⟨wf_internal_byteorder h, True.intro⟩
+
+theorem wf_crypto_internal_fips140_sha256 {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.crypto.internal.fips140.sha256 G :=
+  And.intro h.e_crypto_internal_fips140_sha256 ⟨wf_bytes h, wf_crypto_internal_fips140 h, wf_errors h, wf_crypto_internal_fips140deps_byteorder h, wf_hash h, wf_math_bits h, True.intro⟩
+
 theorem wf_crypto_sha256 {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.crypto.sha256 G :=
-  And.intro h.e_crypto_sha256 True.intro
+  And.intro h.e_crypto_sha256 ⟨wf_crypto_internal_boring h, wf_crypto_internal_fips140_sha256 h, wf_hash h, True.intro⟩
 
 theorem wf_github_com_orcaman_concurrent_map {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.orcaman.concurrent_map G :=
@@ -1031,10 +1041,20 @@ theorem wfO_encoding_gob {G : GoString → IProp GF} (h : BootG G) (S : List GoS
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.encoding.gob ∉ ownedPkgs) (hS _ hm))).trans
     h.e_encoding_gob) True.intro
 
+theorem wfO_crypto_internal_fips140deps_byteorder {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.internal.fips140deps.byteorder (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.crypto.internal.fips140deps.byteorder ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_crypto_internal_fips140deps_byteorder) ⟨wfO_internal_byteorder h S hS, True.intro⟩
+
+theorem wfO_crypto_internal_fips140_sha256 {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.internal.fips140.sha256 (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.crypto.internal.fips140.sha256 ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_crypto_internal_fips140_sha256) ⟨wfO_bytes h S hS, wfO_crypto_internal_fips140 h S hS, wfO_errors h S hS, wfO_crypto_internal_fips140deps_byteorder h S hS, wfO_hash h S hS, wfO_math_bits h S hS, True.intro⟩
+
 theorem wfO_crypto_sha256 {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.sha256 (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.crypto.sha256 ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_crypto_sha256) True.intro
+    h.e_crypto_sha256) ⟨wfO_crypto_internal_boring h S hS, wfO_crypto_internal_fips140_sha256 h S hS, wfO_hash h S hS, True.intro⟩
 
 theorem wfO_os_signal {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.os.signal (gOff S G) :=

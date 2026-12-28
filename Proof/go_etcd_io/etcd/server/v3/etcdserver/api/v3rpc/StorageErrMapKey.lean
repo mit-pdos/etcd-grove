@@ -65,6 +65,10 @@ attribute [local instance 1100] storageKeys in
 theorem safeMapKey_storage (k : GoInterface) (hk : storageKey k) :
     SafeMapKey (GF := GF) go.error k where
   key_ok := hk
+  wp_check_key s E Φ := by
+    rcases hk with h | ⟨e, rfl⟩
+    · exact (safeMapKey_errKeys (GF := GF) k h).wp_check_key s E Φ
+    · iintro HΦ; wp_auto; iapply HΦ
   wp_go_eq_map_key k' hk' s E Φ := wp_storageKey_eq k k' hk hk' s E Φ
 
 attribute [local instance 1100] errKeys in

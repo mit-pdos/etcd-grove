@@ -472,6 +472,10 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
         iexists _
         iexact Hcode
   · have hdone : sint.Z (total - off) ≤ 0 := by word
+    have hbound : (payload xs).length < 2 ^ 61 :=
+      Nat.lt_of_le_of_lt (Nat.le_trans hsent.bound hsz.2)
+        (show bbolt.boltMaxMapSize < 2 ^ 61 by decide)
+    ispecialize Hsum $$ %(payload xs) %hbound
     wp_apply Hsum $$ Hhash as %sha ⟨Hsha, -⟩
     try wp_auto
     wp_apply backend.zap.wp_Int64 as %f1 -

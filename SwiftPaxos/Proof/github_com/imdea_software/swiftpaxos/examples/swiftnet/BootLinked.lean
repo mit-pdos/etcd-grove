@@ -326,7 +326,7 @@ theorem boot_swift [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (Hfips
   try wp_auto
   wp_apply slices.wp_initialize' _ (wf_slices hk) $$ Hown as ⟨Hown, #Hs_slices⟩
   try wp_auto
-  wp_apply crypto.sha256.wp_initialize' _ (wf_crypto_sha256 hk) $$ Hown as ⟨Hown, #Hs_crypto_sha256⟩
+  wp_apply crypto.sha256.wp_initialize' Hfips _ (wf_crypto_sha256 hk) $$ Hown as ⟨Hown, #Hs_crypto_sha256⟩
   try wp_auto
   wp_apply bytes.wp_initialize' _ (wf_bytes hk) $$ Hown as ⟨Hown, #Hs_bytes⟩
   try wp_auto
