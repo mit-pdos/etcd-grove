@@ -441,5 +441,9 @@ entry Perennial.EtcdGrove.traceutil.Tracer.Start.implOk 7:X:context.CtxErrsGF,7:
 entry Perennial.EtcdGrove.transportErrEtcdTree_okP 2:L:v3rpc.ctxErrLvl:handedtoacallback2/supplieddirectly0  a law with no program: `ctxCauseOk ctx` is a premise only for the errors `ctx` stores; the two tokens are the parameters of its `Err` triples; no `Err` is called and no token is supplied or minted
 # `ctxOk`'s `isContext` reaches Perennial's `isCancelCtxOf` one definition deeper (`∃ X, isCancelCtxOfX ..`), so its mutex, `isClosedchanInit` and
 # channel lie past depth 14. They are the context's own persistent handles, as in every other axiom taking an `isContext`, where the walk reaches them.
+# `Invoke`: depth 16 needed (at 14 the walk stops at `sync.isMutex`, `context.isClosedchanInit` and `isChan`, at 15 at `isChan`; at 16 to 18 nothing).
+# If the checker's default depth is raised to 16 or more, drop this line and judge the findings it was hiding.
 trunc Perennial.EtcdGrove.grpc.ClientConn.Invoke.wp_proof
+# `NewStream`: depth 16 needed (at 14 the walk stops at `sync.isMutex`, `context.isClosedchanInit` and `isChan`, at 15 at `isChan`; at 16 to 18 nothing).
+# If the checker's default depth is raised to 16 or more, drop this line and judge the findings it was hiding.
 trunc Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof
