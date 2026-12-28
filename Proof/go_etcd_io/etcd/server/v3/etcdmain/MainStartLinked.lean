@@ -1,15 +1,15 @@
 /-
-**`startEtcdOrProxyV2` after the package's initialization** (2026-12-25; Lean-first, no Rocq counterpart): a check, by the build, that
-the package rows of `startEtcdOrProxyV2.spec`'s precondition agree with what `etcdmain`'s initializer leaves.
+**`startEtcdOrProxyV2` and `etcdmain.Main` after the package's initialization** (2026-12-25; Lean-first, no Rocq counterpart): a check, by the build, that
+the package rows of `startEtcdOrProxyV2.spec`'s and `Main.spec`'s preconditions agree with what `etcdmain`'s initializer leaves.
 
-`etcdmain.initStart.wp_of_init`: `etcdmain`'s initializer, from the package state of a program's start, leaves a state in which the call is safe, **by the function's
+`etcdmain.initStart.wp_of_init` and `etcdmain.initMain.wp_of_init`: `etcdmain`'s initializer, from the package state of a program's start, leaves a state in which the call is safe, **by the function's
 own spec**, given one row more, `logutil.DefaultLogLevel ↦□ lvl`. `isPkgInit etcdmain` and the package state `ownInitLb` come together from the initializer
-(`etcdmain.initialized_rows`). A row added to the precondition breaks this file until the initializer, or a premise here with its reason, gives it. (Until 2026-12-25 the precondition
+(`etcdmain.initialized_rows`). A row added to either precondition breaks this file until the initializer, or a premise here with its reason, gives it. (Until 2026-12-25 the preconditions
 also had the ownership of `rafthttp`'s two timeouts, which contradicts these two rows, and nothing noticed.)
 
 **The named row, and what this check is worth.** `logutil`'s initializer allocates `DefaultLogLevel` with `"info"`, still owns it in full at its end, and drops
 it. `logutil`'s package fact, `logutilInit`, does not name it. So **no theorem gives the row today**, and a check with a named row is not a full check of
-the precondition: it does not show that the row can be had together with the others. The row is a premise about the state after initialization, for
+the preconditions: it does not show that the row can be had together with the others. The row is a premise about the state after initialization, for
 nobody holds the variable before. It cannot be a consequence of the package fact as that is: `isPkgInit logutil ⊢ DefaultLogLevel ↦□ lvl` is false for every
 `lvl` (with it, a first run of `logutil`'s initializer proves `False`).
 
@@ -25,6 +25,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.PkgInit
 public import Proof.runtime.PkgInit
 public import Proof.runtime.PkgInitRes
+public import Spec.go_etcd_io.etcd.server.v3.etcdmain.Main
 public import Spec.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2
 
 @[expose] public section
@@ -46,7 +47,7 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Assumptions]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
-/-- **The package rows of the precondition**, together, from what the initializer leaves. -/
+/-- **The package rows of the two preconditions**, together, from what the initializer leaves. -/
 theorem etcdmain.initialized_rows (g : GoString → IProp GF) :
     ownInitializing g ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ⊢
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb g ∅ := by
@@ -90,6 +91,42 @@ theorem etcdmain.initStart.wp_of_init (g : GoString → IProp GF) (Rg : IProp GF
   iapply HΦ
   iintro #Hlvl
   iapply wp_startEtcdOrProxyV2 argsSl prog dir g ∅ hargs hst hver henv hP hproxy $$ [Hown Hos HR HD HF Hargs]
+  · iframe Hown Hos HR HD HF Hargs; iframe #
+  inext
+  iintro %v Hv
+  iexact Hv
+
+/-- **The initializer, then `Main(args)`**, given the row of `DefaultLogLevel` in between (see the file header). -/
+theorem etcdmain.initMain.wp_of_init (g : GoString → IProp GF) (Rg : IProp GF) (wp_init : etcdmain.initializer.law g Rg)
+    (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF) (F : IProp GF)
+    (lvl : GoString) (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (argsSl : GoSlice) (prog dir : GoString)
+    (wp_Main : etcdmain.Main.spec (GF := GF) (hG := hG) P F lvl sets R qc D)
+    (hargs : ∀ a ∈ sets, a.ok)
+    (hst : ∀ r0 : embed.CfgRefs, etcdmain.stateOk r0 (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) (sets.map (·.name)) ∧
+      etcdmain.startOk (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) ∧ (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets).cfg.Dir' = dir)
+    (hver : Fs.fsEnv (L := hG.goose_localGS) go!"ETCD_VERSION" = [])
+    (henv : ∀ n ∈ etcdmain.mainNames, n ∉ sets.map (·.name) → Fs.fsEnv (L := hG.goose_localGS) (flags.envName go!"ETCD" n) = [])
+    (hP : ∀ (r0 : embed.CfgRefs) (r : embed.ParsedRefs), etcdmain.keepsRefs r0 r → (r.logOutputs ↦* [go!"default"] ∗
+      r.loggerMu ↦ (zeroValDef : _root_.Perennial.sync.RWMutex) : IProp GF) ⊢
+        P (etcdmain.parsedCfg (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) r))
+    (hproxy : D.hasProxy = false) :
+    {{ -- the start of the program
+        ownInitializing g ∗ Rg ∗
+        -- about no package
+        Fs.osInv ∗ Fs.osSharedInv R ∗ D.own R dir qc ∗ F ∗ argsSl ↦*□ (prog :: sets.map fun a => flag.argText a.name a.text) }}
+      (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize') (Val #()))
+    {{ RET #();
+        -- the named row
+        globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl -∗
+        WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)) {{ _v, False }} }} := by
+  iintro %Φ ⟨Hown, Hreg, Hos, HR, HD, HF, Hargs⟩ HΦ
+  iapply wp_init $$ [$Hown $Hreg]
+  inext
+  iintro ⟨Hown, #Hpkg⟩
+  icases etcdmain.initialized_rows g $$ [$Hown $Hpkg] with ⟨-, Hown⟩
+  iapply HΦ
+  iintro #Hlvl
+  iapply wp_Main argsSl prog dir g ∅ hargs hst hver henv hP hproxy $$ [Hown Hos HR HD HF Hargs]
   · iframe Hown Hos HR HD HF Hargs; iframe #
   inext
   iintro %v Hv

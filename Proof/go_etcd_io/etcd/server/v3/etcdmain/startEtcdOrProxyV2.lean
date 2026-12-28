@@ -141,8 +141,8 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
       exact List.take_of_length_le (by simp)]
     iexact H
   try wp_auto
-  wp_apply wp_parse p f l m r0 _ _ sets hargs hok hver henv (hP r0) $$ [Hec Hst Hcmd Hraft]
-    as %r %c0 ⟨%hc0, Hec, #Hlg, Hmu, #Hlgd, Hrefs, Hgate, Hset, Hraft⟩
+  wp_apply wp_parse p f l m r0 _ _ sets g σ0 hargs hok hver henv (hP r0) $$ [Hec Hst Hcmd Hown]
+    as %r %c0 ⟨%hc0, Hec, #Hlg, Hmu, #Hlgd, Hrefs, Hgate, Hset, Hown⟩
   · unfold etcdmain.ownCmd etcdmain.ownMainSt
     simp only [named]
     iframe Hec Hst Hcmd Hown; iframe #
@@ -256,7 +256,7 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
       · unfold etcdmain.ownStart etcdmain.ownParsed etcdmain.gateLaw
         rw [hkr.1, hkr.2.2.1, hkr.2.2.2.1, hkr.2.2.2.2, hdirc]
         simp only [named]
-        iframe Hec Hmu Hlp Hlc H1 H2 Hap Hac Hrefs Hdisc Hset Hgate Hraft HD Hown HF; iframe #
+        iframe Hec Hmu Hlp Hlc H1 H2 Hap Hac Hrefs Hdisc Hset Hgate HD Hown HF; iframe #
         ipureintro; exact ⟨⟨hso, r0, hok, hkr⟩, hcfg⟩
       try wp_auto
       wp_join_done

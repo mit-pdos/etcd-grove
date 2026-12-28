@@ -20,7 +20,7 @@ The hypotheses left:
   `embed.errReadable_ne_nil` and `etcdmain.serving_memberID`/`serving_runs` (`crash/robust/MemberStart.lean`), over one Go law,
   `transport.NewTimeoutTransport.specReadable`, and the facts of `Robust.memberFm`;
 * `EtcdServer.StopNotify.law` (P14);
-* functions translated by name only: `time.ParseDuration`, `net.ParseIP`, `slices.Compact`;
+* functions translated by name only: `time.ParseDuration`, `slices.Compact`;
 * for `startEtcdOrProxyV2`, those of `StartLinked.lean` but `startEtcd.law`.
 -/
 module
@@ -136,7 +136,7 @@ theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etc
     (wp_serveClients : embed.Etcd.serveClients.law (GF := GF) (hG := hG) (fun l => lisServe l (netAccepted la P Q)) V W)
     (wp_GOMAXPROCS : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)) (wp_NumCPU : runtime.NumCPU.law (GF := GF) (hG := hG))
     (wp_GitSHA : version.GitSHA.law (GF := GF) (hG := hG))
-    (wp_ParseDuration : time.ParseDuration.spec (GF := GF) (hG := hG)) :
+    (wp_ParseDuration : time.ParseDuration.specText (GF := GF) (hG := hG)) :
     embed.StartEtcd.spec (GF := GF) (hG := hG) Ap (fun u => iprop(⌜u.Host' = la⌝ ∗ lisAddrProto la P Q)) Er G W :=
   embed.StartEtcd.wp_proof Ap _ Lp (fun l => lisServe l (netAccepted la P Q)) Er G U V W hEr hW hStart wp_peerListeners
     (embed.configureClientListeners.wp_linked wp_SelfCert wp_FDLimit la P Q)
@@ -159,10 +159,9 @@ theorem etcdmain.startEtcd.wp_linked (Ap : List _root_.Perennial.net.url.URL →
     (hW : ∀ srv, W srv ⊢ W srv ∗ etcdmain.serverRuns srv)
     (wp_StartEtcd : embed.StartEtcd.spec (GF := GF) (hG := hG) Ap Ac Er G W)
     (wp_StopNotify : EtcdServer.StopNotify.law (GF := GF) (hG := hG))
-    (wp_ParseIP : _root_.Perennial.net.ParseIP.spec (GF := GF) (hG := hG))
     (wp_Compact : slices.Compact.spec (GF := GF) (hG := hG)) :
     etcdmain.startEtcd.spec (GF := GF) (hG := hG) Ap Ac Er G W :=
-  etcdmain.startEtcd.wp_proof Ap Ac Er G W hW wp_StartEtcd (etcdmain.ownStart_Validate_linked wp_ParseIP wp_Compact)
+  etcdmain.startEtcd.wp_proof Ap Ac Er G W hW wp_StartEtcd (etcdmain.ownStart_Validate_linked wp_Compact)
     (osutil.RegisterInterruptHandler.wp_proof _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock) wp_StopNotify
     EtcdServer.ReadyNotify.wp_proof embed_config.embed.Etcd.wp_Err
 

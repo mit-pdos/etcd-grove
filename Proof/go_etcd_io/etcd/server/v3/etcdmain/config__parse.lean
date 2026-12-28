@@ -133,9 +133,9 @@ theorem etcdmain.config.parse.wp_proof
       refine ⟨hst.1, ?_, rfl⟩
       simp only [flag.FlagSetSt.setAll, hw, hst.2.1, List.nil_append]
     · ipureintro; exact Hign
-  wp_apply wp_configFromCmdLine p f l m r0 _ _ hs hver henv hP $$ [HRT Hcmd]
-    as %r %c' ⟨%hk, Hec, #Hlg, Hmu, #Hlgd, Hparsed, #Hgate, Hset, HRT⟩
-  · iframe HRT Hcmd; iframe #
+  wp_apply wp_configFromCmdLine p f l m r0 _ _ g σ0 hs hver henv hP $$ [Hown Hcmd]
+    as %r %c' ⟨%hk, Hec, #Hlg, Hmu, #Hlgd, Hparsed, #Hgate, Hset, Hown⟩
+  · iframe Hown Hcmd; iframe #
   try wp_auto
   have hwd : c'.WarningUnaryRequestDuration' = W64 300000000 := by
     have h := hk.2
