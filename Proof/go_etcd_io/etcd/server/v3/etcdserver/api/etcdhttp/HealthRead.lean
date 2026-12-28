@@ -205,7 +205,8 @@ theorem etcdhttp.healthCtx_root (parent child : GoInterfaceOk) (cd : context.Con
       subst h
       simp [google_golang_org.grpc.metadata.mdOutgoingKey.ty, google_golang_org.grpc.metadata.mdIncomingKey.ty]
     isplitl []
-    · iexists vp
+    · iunfold peer.peerCtxOk
+      iexists vp
       iframe Hph
       iapply Hoth $$ %_ %_ [] Hpe
       ipureintro
@@ -214,14 +215,18 @@ theorem etcdhttp.healthCtx_root (parent child : GoInterfaceOk) (cd : context.Con
       simp only [GoInterface.ok.injEq] at h
       subst h
       simp [google_golang_org.grpc.peer.peerKey.ty, google_golang_org.grpc.metadata.mdIncomingKey.ty]
-    · iapply Hoth $$ %_ %_ [] Hsp
+    · iunfold trace.spanValOk at Hsp
+      iunfold trace.spanValOk
+      iapply Hoth $$ %_ %_ [] Hsp
       ipureintro
       refine ⟨context.libKeys_notIntPtr _ (by simp), ?_⟩
       intro ki h
       simp only [GoInterface.ok.injEq] at h
       subst h
       simp [go_opentelemetry_io.otel.trace.traceContextKeyType.ty, google_golang_org.grpc.metadata.mdIncomingKey.ty]
-  · iapply Hoth $$ %_ %_ [] Ht
+  · iunfold traceutil.ctxTraceIs at Ht
+    iunfold traceutil.ctxTraceIs
+    iapply Hoth $$ %_ %_ [] Ht
     ipureintro
     refine ⟨etcdhttp.traceKeyVal_notIntPtr, ?_⟩
     intro ki h
