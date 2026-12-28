@@ -15,6 +15,11 @@ settle, mechanically and not by reading, both ways main's flag values reach the 
 Either show that none of the six functions can format or set one of main's flag values, or give those values their own `startCell` discipline. Until
 then no top-level theorem may run etcd's main over these axioms.
 
+**Settled mechanically, 2026-12-28 (p2-rafttimeouts), for review by coordinator-E: `flags.md`.** `etc/global-readers -carriers`
+(`run-rafthttp-flags.sh`, in `etc/gates.sh`) finds that none of the six functions holds a flag set, flag or flag value, nor loads or stores
+either variable, with etcd's main in the program; every control is reported. It rests on one assumption (`reflect.TypeOf` keeps only the
+dynamic type) and one cut (`Main` never runs cobra's `rootCmd`, proved by `etcdmain.Main.wp_proof`); `flags.md` says what it does not cover.
+
 - **Tool:** `etc/global-readers` (what it does and does not see: the header of `main.go`; self-test: `go test`).
 - **Run:** `etc/global-readers/run-rafthttp-timeouts.sh [k8s|etcdmain] [-plain]`, at the pins of `examples/go.mod`, go1.27.3 (2026-12-24).
 
@@ -25,6 +30,7 @@ then no top-level theorem may run etcd's main over these axioms.
 | `examples/etcd` | VTA only | one, from `monitorClusterVersions` only | `today-plain.txt` |
 | `examples/etcd` with etcd's own main (`etcdmain`) | by caller | none directly; **one through a pointer, from all six** | `etcdmain.txt` |
 | the same | VTA only | both of the above | `etcdmain-plain.txt` |
+| the same, with `-carriers` and `-var-stores` (`run-rafthttp-flags.sh`, 2026-12-28) | by caller | **none**, and no store | `flags.txt` |
 
 Every control (functions known to read the variables) is reported in each run.
 

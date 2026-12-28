@@ -20,7 +20,7 @@
 //     calls f may have been made in a run that no reached caller started (a closure in a package variable). -plain turns
 //     this rule off.
 //
-// A load is a use of the variable's value, directly or through its address. The address is followed from where it is
+// A load is a use of the variable's value, directly or through its address (with -var-stores, a store to it counts too). The address is followed from where it is
 // taken (&V) through conversions, parameters and results. Where it goes anywhere else (into a field, a variable, an
 // interface, a closure, a function without a Go body), it is out of sight: from there on every load through a pointer of
 // its type at that point counts, in every function, unless the pointer is visibly another variable's, field's or
@@ -32,6 +32,9 @@
 //
 // Not seen: loads and calls made by reflection, unsafe, assembly or linkname; the reached calls to reflect's Call are
 // printed. Package initializers count only if a root calls them.
+//
+// -carriers (carriers.go): which functions may hold a value that an address went out of sight into (a flag set's values),
+// so that the loads through such a value count only there, not in every function.
 //
 // Other questions than -vars: names.go (-calls, -stores, -vars-of: every function that mentions a variable of a package).
 //
@@ -82,6 +85,8 @@ type analysis struct {
 	impl      map[implKey]bool
 	// functions that are given a variable's address as a parameter
 	given map[*ssa.Function]string
+	// -carriers (carriers.go)
+	carrier *carrierInfo
 }
 
 func main() {
@@ -104,9 +109,16 @@ func main() {
 	only := flag.String("callers", "", "with -whole: FUNC=CALLER, only CALLER calls FUNC (options.go)")
 	assume := flag.String("assume", "", "with -whole: facts taken for granted by the roots and the controls (facts.go): say why in the script")
 	check := flag.String("check", "", "with -whole: fields that may never be set, checked for each root and then used (facts.go)")
+	flag.BoolVar(&varStores, "var-stores", false, "with -vars: a store to a variable, directly or through its address, counts as a load does")
+	carriers := flag.String("carriers", "", "with -vars: types, pkg/path.Name or *pkg/path.Name, whose values no root may hold (carriers.go)")
+	entries := flag.String("entries", "", "with -carriers: functions the program starts in, besides inits and main.main (carriers.go)")
+	entryCut := flag.String("entry-cut", "", "with -entries: call edges 'CALLER>CALLEE' the program never takes (carriers.go): say why in the script")
+	typeOnly := flag.String("type-only", "", "with -carriers: functions assumed to keep only the dynamic type of an interface argument (carriers.go)")
 	flag.StringVar(&why, "why", "", "with -whole: functions; print how the initializers and the roots reach them, and how the initializers reach a function that mentions them")
 	flag.Parse()
 	optionList, callerList = split(*opts), split(*only)
+	carrierNames, typeOnlyNames = split(*carriers), split(*typeOnly)
+	entryNames, entryCuts = split(*entries), split(*entryCut)
 	assumed, checked = split(*assume), split(*check)
 	from = split(*froms)
 	cfg := &packages.Config{Mode: packages.LoadAllSyntax, Dir: *dir, BuildFlags: []string{"-tags=" + *tags}}
@@ -124,6 +136,7 @@ func main() {
 
 // -whole, -assume, -check
 var wholeProgram bool
+var varStores bool
 var assumed, checked []string
 var why string
 var from []string
@@ -180,11 +193,31 @@ func run(pkgs []*packages.Package, vars, roots, controls []string, plain bool, f
 	if len(names[0])+len(names[1])+len(names[3]) > 0 {
 		return a.runNames(byName, names[0], names[1], roots, controls, except, names[2], names[3])
 	}
+	status := 0
+	if len(carrierNames) > 0 {
+		c, ok := a.setupCarriers()
+		if !ok {
+			return 2
+		}
+		fns, ok := a.entries(byName) // before a.carrier is set: nothing pruned
+		if !ok {
+			return 2
+		}
+		if !a.leaks(c, fns) {
+			status = 1
+		}
+		a.carrier = c
+		a.holders(c)
+	}
 	reads, ok := a.readers(vars)
 	if !ok {
 		return 2
 	}
-	status := 0
+	if a.carrier != nil {
+		for f, w := range a.carrier.holders {
+			reads[f] += w
+		}
+	}
 	for i, names := range [][]string{roots, controls} {
 		for _, n := range names {
 			f := byName[n]
@@ -279,6 +312,11 @@ func (a *analysis) readers(vars []string) (map[*ssa.Function]string, bool) {
 		case *ssa.Store:
 			if in.Val == v {
 				hide()
+			} else if varStores {
+				if f != origin {
+					name += " (in " + f.String() + ")"
+				}
+				note(origin, in, "stores "+name)
 			}
 		case *ssa.DebugRef:
 		case *ssa.BinOp: // a comparison of the pointer
@@ -356,18 +394,25 @@ func (a *analysis) readers(vars []string) (map[*ssa.Function]string, bool) {
 		for _, b := range f.Blocks {
 			for _, in := range b.Instrs {
 				u, ok := in.(*ssa.UnOp)
-				if !ok || u.Op != token.MUL || hidden[u.X.Type().String()] == "" {
+				what := "loads"
+				var x ssa.Value
+				if ok && u.Op == token.MUL {
+					x = u.X
+				} else if st, isStore := in.(*ssa.Store); isStore && varStores {
+					x, what = st.Addr, "stores"
+				}
+				if x == nil || hidden[x.Type().String()] == "" {
 					continue
 				}
-				switch u.X.(type) {
+				switch x.(type) {
 				case *ssa.Global, *ssa.FieldAddr, *ssa.IndexAddr, *ssa.Alloc:
 					continue
 				case *ssa.FreeVar:
-					if _, isCell := a.cell(u.X); isCell {
+					if _, isCell := a.cell(x); isCell {
 						continue
 					}
 				}
-				note(f, in, "loads through a "+u.X.Type().String())
+				note(f, in, what+" through a "+x.Type().String())
 			}
 		}
 	}
@@ -389,8 +434,16 @@ func (a *analysis) reach(root *ssa.Function) (map[*ssa.Function]*ssa.Function, [
 		}
 		return parent, refl
 	}
-	parent := map[*ssa.Function]*ssa.Function{root: nil}
-	byValue := map[*ssa.Function]bool{root: true} // may be called from somewhere we do not see
+	return a.reachFrom([]*ssa.Function{root})
+}
+
+// reachFrom is reach from several roots at once (carriers.go's entries).
+func (a *analysis) reachFrom(roots []*ssa.Function) (map[*ssa.Function]*ssa.Function, []string) {
+	parent := map[*ssa.Function]*ssa.Function{}
+	byValue := map[*ssa.Function]bool{} // may be called from somewhere we do not see
+	for _, r := range roots {
+		parent[r], byValue[r] = nil, true
+	}
 	refl := map[string]bool{}
 	for changed := true; changed; {
 		changed = false
@@ -435,6 +488,9 @@ func (a *analysis) reach(root *ssa.Function) (map[*ssa.Function]*ssa.Function, [
 			for _, e := range n.Out {
 				if e.Site != nil && !a.plain && !e.Site.Common().IsInvoke() && e.Site.Common().StaticCallee() == nil &&
 					a.passed(e.Site.Common().Value, parent, byValue, map[passKey]bool{}) {
+					continue
+				}
+				if a.carrier.pruned(e) {
 					continue
 				}
 				if s := e.Callee.Func.String(); s == "(reflect.Value).Call" || s == "(reflect.Value).CallSlice" {
