@@ -146,7 +146,7 @@ invariant (`memSync_boot`, `fold_sync`) makes the members the boot members overw
 writes (`foldMem`), which keep peer URLs (`foldMem_peerURLs`); the boot entries put back the members
 `memBoot` already holds (`bootFold_mem`, `memBoot_lookup`: the saved ids distinct). -/
 theorem committed_peerURLs (γ : ServerRaftNames) (A : List EntryModel)
-    (hpre : γ.pre = []) :
+    (_hpre : γ.pre = []) :
     ⊢ srvRaftLogInv (GF := GF) γ -∗ srvRLogLb γ A ={⊤}=∗
       ⌜∀ f, ((restModel (W64 0) γ.raft.boot A).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.raft.boot).lookup f).map apply.MemberM.peerURLs⌝ := by
@@ -180,22 +180,11 @@ theorem committed_peerURLs (γ : ServerRaftNames) (A : List EntryModel)
   rcases Hpfx with hR | hR
   · -- past the bootstrap log: the boot members, overwritten by attribute writes
     obtain ⟨R, hR⟩ := hR
-    have hcfg : γ.raft.cfg = GMap.listToSet γ.raft.vs := rfl
-    have hmem : ∀ m ∈ A, m.typ = W32 1 → ccWideOk γ.raft.cfg m.data := fun m hm ht =>
-      Hcc m.toLE (by simp only [srvLE, hpre, List.nil_append]; exact List.mem_map_of_mem hm) ht
     have hbcc : ∀ e ∈ γ.raft.boot, ∀ cc, ccDecodeV1 e.Data' = some cc →
         ccAddOk (GMap.listToSet γ.raft.vs) cc :=
       -- (route B) the boot policy's, `srvClusterOk`'s boot fact
       fun e he cc hd => Hbcc0 e he cc hd
-    have hcc : ∀ e ∈ R, e.typ ≠ W32 0 → ∀ cc, ccDecodeV1 e.data = some cc →
-        ccApplyOk (GMap.listToSet γ.raft.vs) cc := by
-      intro e he hne cc hd
-      have hin : e ∈ A := by rw [← hR]; exact List.mem_append_right _ he
-      obtain ⟨k, hk, hke⟩ := List.getElem_of_mem hin
-      obtain ⟨-, hty⟩ := Hidx k e (by rw [← hke]; exact List.getElem?_eq_getElem hk)
-      rcases hty with h0 | ⟨h1, -⟩
-      · exact absurd h0 hne
-      · exact hmem e hin h1 cc hd
+    have hcc := srv_committed_change_suffix γ Hidx Hcc hR
     have hsync := memSync_boot γ.raft.vs γ.raft.boot hps hvs.1 Hurl hbcc
     have hfold : restModel (W64 0) γ.raft.boot A =
         R.foldl (fun r m => restEntry (W64 0) m r)
@@ -303,7 +292,7 @@ the boot policy's (`ccAddOk`: voters) and the committed log's the committed log'
 voter `AddNode`s or promotions), so the rest model's members are voters (`memVoters_restModel`'s
 `memOk`). What the cluster's lock invariant (`rcLockInv`'s `allVoters`) needs of a recovered image
 (`RaftCluster.Recover.spec`'s premise at `applySnapshot`, `Finalize`'s restart). -/
-theorem committed_voters (γ : ServerRaftNames) (A : List EntryModel) (hpre : γ.pre = []) :
+theorem committed_voters (γ : ServerRaftNames) (A : List EntryModel) (_hpre : γ.pre = []) :
     ⊢ srvRaftLogInv (GF := GF) γ -∗ srvRLogLb γ A ={⊤}=∗
       ⌜membership.allVoters (restModel (W64 0) γ.raft.boot A).mem⌝ := by
   iintro #Hinv #HA
@@ -319,16 +308,7 @@ theorem committed_voters (γ : ServerRaftNames) (A : List EntryModel) (hpre : γ
   · iframe Hinv Hl
   imodintro
   ipureintro
-  have hmem : ∀ m ∈ A, m.typ = W32 1 → ccWideOk γ.raft.cfg m.data := fun m hm ht =>
-    Hcc m.toLE (by simp only [srvLE, hpre, List.nil_append]; exact List.mem_map_of_mem hm) ht
-  have hcc : ∀ e ∈ A, e.typ ≠ W32 0 → ∀ cc, ccDecodeV1 e.data = some cc →
-      ccApplyOk (GMap.listToSet γ.raft.vs) cc := by
-    intro e hin hne cc hd
-    obtain ⟨k, hk, hke⟩ := List.getElem_of_mem hin
-    obtain ⟨-, hty⟩ := Hidx k e (by rw [← hke]; exact List.getElem?_eq_getElem hk)
-    rcases hty with h0 | ⟨h1, -⟩
-    · exact absurd h0 hne
-    · exact hmem e hin h1 cc hd
+  have hcc := srv_committed_change γ Hidx Hcc
   have hbcc : ∀ e ∈ γ.raft.boot, ∀ cc, ccDecodeV1 e.Data' = some cc →
       ccAddOk (GMap.listToSet γ.raft.vs) cc := fun e he cc hd => Hbcc0 e he cc hd
   have h := (memVoters_restModel γ.raft.vs (W64 0) γ.raft.boot A hbcc hcc).1

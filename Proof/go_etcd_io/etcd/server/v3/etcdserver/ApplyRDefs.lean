@@ -467,15 +467,8 @@ theorem srvMemIds_cfg_inv (γ : ServerRaftNames) (k0 : Nat) (L : List EntryModel
   rw [Hpre, List.nil_append] at hbl ⊢
   refine srvMemIds_eq_cfg γ.raft.vs γ.raft.boot k0 L hbo hnd Hurl (fun e he cc hd => Hbcc0 e he cc hd) ?_ ?_
   · intro m hm ht cc hd
-    obtain ⟨n, hn⟩ := List.getElem?_of_mem hm
-    have h1 : m.typ = W32 1 := by
-      rcases (Hidx n m hn).2 with h | ⟨h, -⟩
-      · exact absurd h ht
-      · exact h
-    have he : m.toLE ∈ srvLE γ L := by
-      unfold srvLE; rw [Hpre, List.nil_append]; exact List.mem_map_of_mem hm
-    have := Hall _ he (by simpa [EntryModel.toLE] using h1) cc (by simpa [EntryModel.toLE] using hd)
-    exact ⟨this.1, this.2.1⟩
+    have hc := srv_committed_change γ Hidx Hall m hm ht cc hd
+    exact ⟨hc.1, hc.2.1⟩
   · by_cases hk : γ.raft.boot.length ≤ k0
     · exact Or.inl hk
     · refine Or.inr ?_
@@ -756,10 +749,9 @@ once Go's log reaches the backend's (`G = A₀`), the replayed image is the rest
 facts: the server's log invariant (the bootstrap log, its peers distinct, the start at index `0`),
 the boot members' URLs (`srvClusterOk`), the committed conf entries the server's
 (`srv_committed_ccBoot`), the start's `c0` at most raft's first index, and the backend's log's
-entries normal or v1 conf changes (`apply`'s `logShape` of the batches that applied them). -/
+entries normal or v1 conf changes (from `srvRLogLb`'s index invariant). -/
 theorem restReplay_closeI (γr : ReadNames) {k0 : Nat} (rp : RestartPt) (Em : CoPset) (hL : ↑srvLogN ⊆ Em)
-    (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0)
-    (hty : ∀ m ∈ rp.A₀, m.typ = W32 0 ∨ m.typ = W32 1) :
+    (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0) :
     srvRaftLogInv (GF := GF) γr.raft ∗ srvRLogLb γr.raft rp.A₀ ⊢ |={Em}=>
       ⌜restReplay γr k0 rp rp.A₀ = restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ rp.A₀)⌝ := by
   iintro ⟨#Hinv, #HA⟩
@@ -772,20 +764,12 @@ theorem restReplay_closeI (γr : ReadNames) {k0 : Nat} (rp : RestartPt) (Em : Co
   · iframe Hb HA
   ihave #HA2 := HA
   iunfold srvRLogLb at HA2
-  icases HA2 with ⟨#Hcl2, -⟩
+  icases HA2 with ⟨#Hcl2, %Hidx⟩
   imod srv_committed_ccBoot γr.raft _ Em hL $$ [$Hinv $Hcl2] with %Hcc
   imodintro
   ipureintro
   have hai0 : uint.Z γr.raft.ai0 = 0 := by rw [Hai, Hpre]; rfl
   have hc00 : γr.kv.c0 = W64 0 := by word
-  -- each entry of `A₀`'s conf changes the server's
-  have hccA : ∀ m ∈ rp.A₀, m.typ ≠ W32 0 → ∀ cc, ccDecodeV1 m.data = some cc →
-      ccApplyOk (GMap.listToSet γr.raft.raft.vs) cc := by
-    intro m hm ht cc hd
-    have h1 : m.typ = W32 1 := (hty m hm).resolve_left ht
-    have hin : m.toLE ∈ srvLE γr.raft rp.A₀ := by
-      unfold srvLE; rw [Hpre, List.nil_append]; exact List.mem_map_of_mem hm
-    exact Hcc _ hin h1 cc hd
   unfold restReplay
   rw [Hpre, List.nil_append, hc00]
   rcases Hp with ⟨R, hR⟩ | hpb
@@ -798,8 +782,7 @@ theorem restReplay_closeI (γr : ReadNames) {k0 : Nat} (rp : RestartPt) (Em : Co
     · -- (route B) the boot policy's, `srvClusterOk`'s boot fact
       intro e he cc hd
       exact Hbcc0 e he cc hd
-    · intro m hm ht cc hd
-      exact hccA m (by rw [← hR]; exact List.mem_append_right _ hm) ht cc hd
+    · exact srv_committed_change_suffix γr.raft Hidx Hcc hR
   · -- inside the bootstrap log: every entry a conf change, whose replay is the identity
     obtain ⟨-, -, hbo, -⟩ := Hok
     have hall : ∀ m ∈ rp.A₀.drop rp.b, m.typ ≠ W32 0 := by
@@ -838,14 +821,8 @@ theorem srv_promote_novalid (γ : ServerRaftNames) (L : List EntryModel) (c0 : w
   intro cc hty hp
   refine ccValidOn_restModel_promote γ.raft.vs c0 γ.raft.boot (γ.pre ++ L)
     (fun e he cc hd => Hbcc0 e he cc hd) ?_ cc hty hp
-  intro m hm ht cc' hd
-  rw [Hpre, List.nil_append] at hm
-  obtain ⟨k, hk, hke⟩ := List.getElem_of_mem hm
-  obtain ⟨-, hty'⟩ := Hidx k m (by rw [← hke]; exact List.getElem?_eq_getElem hk)
-  rcases hty' with h0 | ⟨h1, -⟩
-  · exact absurd h0 ht
-  · exact Hcc m.toLE (by simp only [srvLE, Hpre, List.nil_append]; exact List.mem_map_of_mem hm) h1
-      cc' hd
+  rw [Hpre, List.nil_append]
+  exact srv_committed_change γ Hidx Hcc
 
 /-- **The apply thread's membership resource at a replayed `AddNode`** (R2d' A4): the fields
 `applyConfChange(cc, ep, false)` reads (`server.go:2037-2083` at the pin `673da07c8`: `beHooks`,

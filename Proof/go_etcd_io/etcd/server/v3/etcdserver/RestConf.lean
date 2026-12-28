@@ -31,6 +31,31 @@ open go_etcd_io.raft.v3
 section pure
 variable [GooseExts]
 
+/-- Transfer the committed log policy from Raft's entries to the entries
+    consumed by apply and recovery. The index invariant rules out non-v1
+    configuration entries. This gives the shape of the change, independently
+    of whether validation succeeds at the preceding prefix. -/
+theorem srv_committed_change (γ : ServerRaftNames) {L : List EntryModel}
+    (hidx : srvIdxOkW γ.ai0 L)
+    (hc : ∀ e ∈ srvLE γ L, e.type = W32 1 → ccWideOk γ.raft.cfg e.data) :
+    ∀ m ∈ L, m.typ ≠ W32 0 → ccWideOk γ.raft.cfg m.data := by
+  intro m hm hne
+  obtain ⟨i, hi⟩ := List.getElem?_of_mem hm
+  rcases (hidx i m hi).2 with h0 | ⟨h1, _⟩
+  · exact absurd h0 hne
+  · exact hc m.toLE (List.mem_map_of_mem (List.mem_append_right γ.pre hm)) h1
+
+/-- The same rule on the suffix after the bootstrap log. -/
+theorem srv_committed_change_suffix (γ : ServerRaftNames) {L B R : List EntryModel}
+    (hidx : srvIdxOkW γ.ai0 L)
+    (hc : ∀ e ∈ srvLE γ L, e.type = W32 1 → ccWideOk γ.raft.cfg e.data)
+    (hL : B ++ R = L) :
+    ∀ m ∈ R, m.typ ≠ W32 0 → ccWideOk γ.raft.cfg m.data := by
+  intro m hm
+  apply srv_committed_change γ hidx hc m
+  rw [← hL]
+  exact List.mem_append_right _ hm
+
 /-- The `members` bucket of the rest buckets `bk` (empty if absent). -/
 abbrev memBktOf (bk : GMap GoString backend.BktData) : backend.BktData :=
   (bk.lookup go!"members").getD ∅

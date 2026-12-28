@@ -1314,7 +1314,7 @@ theorem EtcdServer.apply.wp_proofOnAtTicket (tk : Option (ApplyLeaseTicket GF))
           have := HkB.2.1; rw [hlenA]; omega
         ihave HRS : srvRestRpM E γr rp.A₀ (restReplay γr k0 rp (A ++ ms.take (sint.nat j))) $$ [HRS]
         · rw [← srvRestRM_in E γr rp _ hW]; iexact HRS
-        imod restReplay_closeI γr rp ⊤ CoPset.subseteq_top HkB.2.2.2.1 HkB.2.2.2.2.1 $$ [$Hrli $HlbA0]
+        imod restReplay_closeI γr rp ⊤ CoPset.subseteq_top HkB.2.2.2.1 $$ [$Hrli $HlbA0]
           with %Hclose
         -- the rest buckets after the replay: inside the window, or closed (`restReplay_close`)
         have hRS : srvRestRpM (GF := GF) E γr rp.A₀

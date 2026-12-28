@@ -101,7 +101,7 @@ invariant's: a premise). (F12 (A4'), 2026-12-10, coordinator-E #84 7579347796) A
 at one at least as long as the boot log (`hboot`); a shorter one is the boot log's prefix, whose buckets are an image
 of the prefix's members, the in-memory members of a restart from it (`restModelAt` at `min |A| bootLen`; at
 `bootLen ≤ |A|` the rest model's, `restModelAt_full`). -/
-theorem restart_clusterImageOk (γ : ServerRaftNames) (A : List EntryModel) (hpre : γ.pre = [])
+theorem restart_clusterImageOk (γ : ServerRaftNames) (A : List EntryModel) (_hpre : γ.pre = [])
     (hver : clusterVerLogOk A) :
     srvRaftLogInv (GF := GF) γ ∗ srvRLogLb γ A ⊢
       |={⊤}=> ⌜membership.clusterImageOk (restModel (W64 0) γ.raft.boot A).bk
@@ -168,17 +168,7 @@ theorem restart_clusterImageOk (γ : ServerRaftNames) (A : List EntryModel) (hpr
       have : A = γ.raft.boot.map EntryModel.ofM :=
         h.eq_of_length (by simp only [List.length_map]; omega)
       rw [this]; exact List.prefix_refl _
-  have hmem : ∀ m ∈ A, m.typ = W32 1 → ccWideOk γ.raft.cfg m.data := fun m hm ht =>
-    Hcc m.toLE (by simp only [srvLE, hpre, List.nil_append]; exact List.mem_map_of_mem hm) ht
-  have hcc : ∀ e ∈ R, e.typ ≠ W32 0 → ∀ cc, ccDecodeV1 e.data = some cc →
-      ccApplyOk (GMap.listToSet γ.raft.vs) cc := by
-    intro e he hne cc hd
-    have hin : e ∈ A := by rw [← hR]; exact List.mem_append_right _ he
-    obtain ⟨k, hk, hke⟩ := List.getElem_of_mem hin
-    obtain ⟨-, hty⟩ := Hidx k e (by rw [← hke]; exact List.getElem?_eq_getElem hk)
-    rcases hty with h0 | ⟨h1, -⟩
-    · exact absurd h0 hne
-    · exact hmem e hin h1 cc hd
+  have hcc := srv_committed_change_suffix γ Hidx Hcc hR
   have hidxA : ∀ e ∈ A, 0 < uint.Z e.index := by
     intro e he
     obtain ⟨k, hk, hke⟩ := List.getElem_of_mem he
