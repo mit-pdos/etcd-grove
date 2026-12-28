@@ -19,14 +19,15 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ### Streaming SHA-256 for snapshot restore (#102 item 2, 2026-12-28)
 
-The [review patch](axiom-review/perennial-sha256-stream.md) supplies the
+[Perennial #794](axiom-review/perennial-sha256-stream.md) supplies the
 three missing table entries for the non-BoringCrypto stream. It pins
 `sha256.New` in the public package and `Write` and `Sum` on
 `*crypto/internal/fips140/sha256.Digest` in its owning package. The generated
 method set also proves the two missing fast-path interfaces are absent.
 The candidate uses these generated facts. Its behavioral assumption
 `Proof/crypto/sha256/Streaming.lean` now includes a 2^61 byte limit. Both
-callers establish it from bbolt’s map limit. Neither the patch nor a pin update has landed.
+callers establish it from bbolt’s map limit. Perennial merged the translation as
+`530e1727a`. This branch tests it via a private override pending a shared pin update.
 
 ### `slices.Compact` is not translated (2026-12-24, real start-up)
 

@@ -1,5 +1,5 @@
 /- Contract for the non-BoringCrypto streaming API. The implementation
-names below refer to the bodies pinned by the generated Go packages. -/
+names refer to Go bodies translated by Perennial 530e1727a. -/
 module
 public import Perennial.Proof.crypto.sha256.Base
 public import Perennial.Code.crypto.internal.fips140.sha256
@@ -29,7 +29,10 @@ variable [GooseSemantics] [GooseInterp] {GF : BundledGFunctors}
 variable [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 
 /-- Trust-boundary assumption for Go 1.27.3 crypto/sha256.New in the
-non-BoringCrypto build. New gives an independent digest. Write appends
+non-BoringCrypto build. Sum calls RecordApproved. This contract covers
+the return of getIndicator and, when unset, setIndicator. Go implements
+these runtime calls by reading and updating a per-goroutine indicator.
+New gives an independent digest. Write appends
 the full argument and preserves the caller's bytes. For fewer than
 2^61 accumulated bytes (a 64-bit bit count), Sum(nil) returns
 an owned slice and leaves the accumulator available for more writes.
