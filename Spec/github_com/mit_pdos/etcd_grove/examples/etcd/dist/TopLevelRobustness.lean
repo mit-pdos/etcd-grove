@@ -22,6 +22,16 @@ dial refused; a partition is such an execution) of fewer than `etcdSteps` (`2 ^ 
 every machine keeps fewer than `etcdThreads` (`2 ^ 28`) live threads, **no thread of any machine is stuck
 or has an unrecovered panic**. Each client panics if its check fails, so no check fails.
 
+**Optional backup** (dist.StartWithBackup) runs on one auth-off voter with PutGet alone.
+After checking the deployment, the harness starts client.RunPutGet and backup.Run in
+separate stable processes. The latter has a fresh private directory (modeled as /work
+with an empty out child) and an empty environment. Save can fail. Once it succeeds,
+a failed copy, malformed length, failed offline restore, missing output, unreadable
+database or differing ordered raw MVCC histories causes a panic. This checks the
+downloaded image, with no guarantee of completion or freshness relative to PutGet.
+Only this launch requires the backup package and streaming SHA-256 table bindings.
+An ineligible request leaves the original deployment unchanged.
+
 **Not covered by the executable checks**
 - In `authLease`, root checks the attachment of a present `z/lease` after u's refused revoke.
   Root accepts an empty Get without checking whether Lz expired. The proof establishes that
@@ -35,7 +45,7 @@ or has an unrecovered panic**. Each client panics if its check fails, so no chec
   lifetime counters of the Go code: `idutil`'s request ids (a 48-bit suffix: distinct for fewer than
   `2 ^ 48` ids per generator), the mvcc store's changes, and the auth store's admin requests (its fuel).
 
-**The deployment is not an assumption.** Every machine's program receives the whole deployment as a Go value
+**The deployment is not an assumption.** Each ordinary machine's program receives the whole deployment as a Go value
 and checks it first (Go's `deployment.WellFormed`: names, `addrOk` addresses, all distinct, the members'
 ids apart in their low bits, the server configuration in its supported set, the workloads compatible and
 within their bounds), returning at once if it fails; `TestWellFormed` and `TestDist` show the check
@@ -113,11 +123,12 @@ downgrade enable`): no workload asks for one, and the invariant of the requested
 
 **Trusted gap**: the binaries (`cmd/{server,client,node}`) parse a JSON file the harness writes from the
 deployment; the parsing is not translated, so the boot programs are the entry points applied to the
-deployment's Go value.
+deployment's Go value. For backup the harness also checks eligibility,
+sets up the work directory and passes the endpoint arguments to the two entry points.
 -/
 module
 
-public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ReadLaunch
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BackupLaunch
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelDefs
 public import Proof.runtime.Start
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Env
@@ -164,6 +175,7 @@ def etcd_robust.spec : Prop :=
     -- the machines' start states: members, orchestrators, client machines
     (σs σc σn : List state) (g : GlobalState)
     (plan : Option readlaunch.Plan) (Hplan : readlaunch.starts plan)
+    (useBackup : Bool) (Hbackup : useBackup = true → backupEligible d → BackupBindings)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
@@ -180,7 +192,7 @@ def etcd_robust.spec : Prop :=
     -- 1.21's rules and redirects with `301`, which the models of the members' peer mux do not describe;
     -- `net.http.godebugHttpmuxgo121`, the setting's opaque text)
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
-    RobustWithAssumption etcdEnvAssumption (servers d σs) (readlaunch.programs d σc σn plan) g
+    RobustWithAssumption etcdEnvAssumption (servers d σs) (stablePrograms d σc σn plan useBackup) g
       (threads := etcdThreads) (bound := etcdSteps)
 
 /-- **`etcd_safe_nocrash`** (the interim milestone): `etcd_safe`'s deployment with no
@@ -195,6 +207,7 @@ def etcd_robust_nocrash.spec : Prop :=
     (Henv : EtcdEnv d)
     (σs σc σn : List state) (g : GlobalState)
     (plan : Option readlaunch.Plan) (Hplan : readlaunch.starts plan)
+    (useBackup : Bool) (Hbackup : useBackup = true → backupEligible d → BackupBindings)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
@@ -211,7 +224,7 @@ def etcd_robust_nocrash.spec : Prop :=
     -- 1.21's rules and redirects with `301`, which the models of the members' peer mux do not describe;
     -- `net.http.godebugHttpmuxgo121`, the setting's opaque text)
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
-    RobustWithAssumption etcdEnvAssumption [] (servers d σs ++ readlaunch.programs d σc σn plan) g (threads := etcdThreads)
+    RobustWithAssumption etcdEnvAssumption [] (servers d σs ++ stablePrograms d σc σn plan useBackup) g (threads := etcdThreads)
       (bound := etcdSteps)
 
 end etcd_dist
