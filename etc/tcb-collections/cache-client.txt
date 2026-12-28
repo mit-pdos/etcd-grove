@@ -11,11 +11,10 @@
 roots \b(cache_end_to_end_(client|new)|etcd_cache_served)$
 axiom RangeRequest.String.implOk 18310834448227895186
 axiom addrClaim 2856782305012976628
-axiom context.WithCancelValCtx.wp_core 10049519345329100981
 axiom context.WithValue.wp_core 17828242031325267059
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 16758680472882285415
-axiom grpc.ClientConn.NewStream.wp_proof 17002853916687712380
+axiom grpc.ClientConn.Invoke.wp_proof 12876894914387759550
+axiom grpc.ClientConn.NewStream.wp_proof 16429376168793151265
 axiom pbCompactionRequestT_reg 17645828155526647308
 axiom pbCompactionResponseT_reg 10539889424649278677
 axiom pbDeleteRangeRequestT_reg 3385837090526552138
@@ -33,9 +32,8 @@ axiom proto.EqualStatus.implOk 10522554373769022884
 axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom streamKeyFromCtx.implOk 13267246992260228540
-axiom strings.ToLower.implOk 14179716517871294689
-axiom traceutil.Tracer.Start.implOk 12004704541466767086
+axiom streamKeyFromCtx.implOk 12992746279693428510
+axiom traceutil.Tracer.Start.implOk 10906019742704280378
 axiom txnRequestStringer.String.implOk 3262855309402590283
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
 axiom v3rpc.pbWatchResponseT_reg 10925499436656355134
@@ -163,4 +161,3 @@ opaque prometheus.vecLabels
 opaque streamRepModelOf
 opaque streamReqModelOf
 opaque trace.otelSpan
-opaque v3rpc.ctxCauseOkRaw
