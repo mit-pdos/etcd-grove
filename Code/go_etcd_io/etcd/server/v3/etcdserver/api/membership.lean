@@ -82,6 +82,7 @@ class RaftCluster.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef RaftCluster.ty go!"Mutex"))) (Var "$r"))))
   ptr_UnsafeLoad_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"UnsafeLoad" RaftCluster.UnsafeLoad.impl
   ptr_UpdateAttributes_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"UpdateAttributes" RaftCluster.UpdateAttributes.impl
+  ptr_UpdateRaftAttributes_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"UpdateRaftAttributes" RaftCluster.UpdateRaftAttributes.impl
   ptr_ValidateConfigurationChange_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"ValidateConfigurationChange" RaftCluster.ValidateConfigurationChange.impl
   ptr_Version_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"Version" RaftCluster.Version.impl
   ptr_VotingMemberIDs_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"VotingMemberIDs" RaftCluster.VotingMemberIDs.impl
@@ -142,6 +143,7 @@ attribute [instance] RaftCluster.TypeAssumptions.type_repr
   RaftCluster.TypeAssumptions.ptr_Unlock_unfold
   RaftCluster.TypeAssumptions.ptr_UnsafeLoad_unfold
   RaftCluster.TypeAssumptions.ptr_UpdateAttributes_unfold
+  RaftCluster.TypeAssumptions.ptr_UpdateRaftAttributes_unfold
   RaftCluster.TypeAssumptions.ptr_ValidateConfigurationChange_unfold
   RaftCluster.TypeAssumptions.ptr_Version_unfold
   RaftCluster.TypeAssumptions.ptr_VotingMemberIDs_unfold
