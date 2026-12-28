@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Code.strconv
+public import Code.google_golang_org.protobuf.encoding.prototext
 public import Code.google_golang_org.protobuf.internal.pragma
 public import Perennial.Golang.Defn
 public import TrustedCode.google_golang_org.protobuf.internal.impl
@@ -593,8 +594,6 @@ noncomputable instance «equals_unfold_struct#15a64e1b» [GooseExts] [GoGlobalCo
 
 @[reducible] noncomputable def «struct#15a64e1b».underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType «struct#15a64e1b».fields)
-
-opaque Export.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 @[reducible] noncomputable def enum.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.InterfaceType [])
@@ -2927,13 +2926,34 @@ noncomputable def newFieldValidationInfo [GooseExts] [GoGlobalContext] : GoStrin
 noncomputable def newValidationInfo [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/protobuf/internal/impl.newValidationInfo"
 
+/-- MessageStringOf returns the message value as a string,
+    which is the message serialized in the protobuf text format.
+
+    go: api_export.go:175:15 -/
+noncomputable def Export.MessageStringOf.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.ProtoMessage.ty))) (Var "m"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.ProtoMessage.ty))) (Var "m"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.protobuf.encoding.prototext.MarshalOptions.ty go!"Format"))) (Let "$v0" (Val #false)
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.google_golang_org.protobuf.encoding.prototext.MarshalOptions.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Multiline")) (ElementExpression go.bool (Var "$v0")))])))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.protobuf.internal.impl where
-  pkgImportedPkgs := [pkg_id.strconv, pkg_id.google_golang_org.protobuf.internal.pragma]
+  pkgImportedPkgs := [pkg_id.strconv, pkg_id.google_golang_org.protobuf.encoding.prototext, pkg_id.google_golang_org.protobuf.internal.pragma]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.google_golang_org.protobuf.internal.impl)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -3469,26 +3489,44 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.strconv.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.google_golang_org.protobuf.encoding.prototext.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.protobuf.internal.pragma.initialize') (Val #()))))))))
 
-opaque Export.nonempty_type : NonemptyType.{0}
-def Export : Type := Export.nonempty_type.type
-instance Export.nonempty : Nonempty Export := Export.nonempty_type.property
-opaque Export.zero_val : ZeroVal Export := ⟨Classical.ofNonempty⟩
-attribute [instance] Export.zero_val
+structure Export [GooseExts] where
+  mk ::
+
+noncomputable instance Export.zero_val [GooseExts] : ZeroVal Export :=
+  ⟨Export.mk⟩
+
+@[reducible] noncomputable def Export.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  []
+
+@[irreducible] noncomputable def Export.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  Export.fieldsUnsealed
+
+noncomputable instance equals_unfold_Export [GooseExts] [GoGlobalContext] :
+    EqualsUnfold Export.fields Export.fieldsUnsealed :=
+  ⟨by unfold Export.fields; rfl⟩
+
+@[reducible] noncomputable def Export.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType Export.fields)
 
 class Export.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying Export.underlying Export
   underlying : go.UnderlyingDirectedEq Export.ty Export.underlying
-  isUnderlying : go.IsUnderlying Export.underlying Export.underlying
   method_set : go.MethodSetIs Export.ty [(go!"AtomicCheckPointerIsNil", (some (go.signature.Signature [go.any] false [go.bool]))), (go!"AtomicInitializePointer", (some (go.signature.Signature [Pointer.ty, Pointer.ty] false []))), (go!"AtomicLoadPointer", (some (go.signature.Signature [Pointer.ty, Pointer.ty] false []))), (go!"AtomicSetPointer", (some (go.signature.Signature [go.any, go.any] false []))), (go!"ClearPresent", (some (go.signature.Signature [(go.GoType.PointerType go.uint32), go.uint32] false []))), (go!"CompressGZIP", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"EnumDescriptorOf", (some (go.signature.Signature [enum.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.EnumDescriptor" [])]))), (go!"EnumOf", (some (go.signature.Signature [enum.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Enum" [])]))), (go!"EnumStringOf", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.EnumDescriptor" []), (go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.EnumNumber" [])] false [go.string]))), (go!"EnumTypeOf", (some (go.signature.Signature [enum.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.EnumType" [])]))), (go!"LegacyEnumName", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.EnumDescriptor" [])] false [go.string]))), (go!"LegacyMessageTypeOf", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/runtime/protoiface.MessageV1" []), (go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.FullName" [])] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.MessageType" [])]))), (go!"MessageDescriptorOf", (some (go.signature.Signature [message.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.MessageDescriptor" [])]))), (go!"MessageFieldStringOf", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.MessageDescriptor" []), (go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Number" [])] false [go.string]))), (go!"MessageOf", (some (go.signature.Signature [message.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"MessageStateOf", (some (go.signature.Signature [Pointer.ty] false [(go.GoType.PointerType messageState.ty)]))), (go!"MessageStringOf", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.ProtoMessage" [])] false [go.string]))), (go!"MessageTypeOf", (some (go.signature.Signature [message.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.MessageType" [])]))), (go!"NewError", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true [go.error]))), (go!"Present", (some (go.signature.Signature [(go.GoType.PointerType go.uint32), go.uint32] false [go.bool]))), (go!"ProtoMessageV1Of", (some (go.signature.Signature [message.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/runtime/protoiface.MessageV1" [])]))), (go!"ProtoMessageV2Of", (some (go.signature.Signature [message.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.ProtoMessage" [])]))), (go!"SetPresent", (some (go.signature.Signature [(go.GoType.PointerType go.uint32), go.uint32, go.uint32] false []))), (go!"SetPresentNonAtomic", (some (go.signature.Signature [(go.GoType.PointerType go.uint32), go.uint32, go.uint32] false []))), (go!"UnmarshalField", (some (go.signature.Signature [go.any, go.int32] false []))), (go!"UnmarshalJSONEnum", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.EnumDescriptor" []), (go.GoType.SliceType go.byte)] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.EnumNumber" []), go.error]))), (go!"google.golang.org/protobuf/internal/impl.protoMessageV2Of", (some (go.signature.Signature [message.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.ProtoMessage" [])])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Export.ty) [(go!"AtomicCheckPointerIsNil", (some (go.signature.Signature [go.any] false [go.bool]))), (go!"AtomicInitializePointer", (some (go.signature.Signature [Pointer.ty, Pointer.ty] false []))), (go!"AtomicLoadPointer", (some (go.signature.Signature [Pointer.ty, Pointer.ty] false []))), (go!"AtomicSetPointer", (some (go.signature.Signature [go.any, go.any] false []))), (go!"ClearPresent", (some (go.signature.Signature [(go.GoType.PointerType go.uint32), go.uint32] false []))), (go!"CompressGZIP", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"EnumDescriptorOf", (some (go.signature.Signature [enum.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.EnumDescriptor" [])]))), (go!"EnumOf", (some (go.signature.Signature [enum.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Enum" [])]))), (go!"EnumStringOf", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.EnumDescriptor" []), (go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.EnumNumber" [])] false [go.string]))), (go!"EnumTypeOf", (some (go.signature.Signature [enum.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.EnumType" [])]))), (go!"LegacyEnumName", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.EnumDescriptor" [])] false [go.string]))), (go!"LegacyMessageTypeOf", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/runtime/protoiface.MessageV1" []), (go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.FullName" [])] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.MessageType" [])]))), (go!"MessageDescriptorOf", (some (go.signature.Signature [message.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.MessageDescriptor" [])]))), (go!"MessageFieldStringOf", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.MessageDescriptor" []), (go.GoType.Named go!"google.golang.org/protobuf/encoding/protowire.Number" [])] false [go.string]))), (go!"MessageOf", (some (go.signature.Signature [message.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"MessageStateOf", (some (go.signature.Signature [Pointer.ty] false [(go.GoType.PointerType messageState.ty)]))), (go!"MessageStringOf", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.ProtoMessage" [])] false [go.string]))), (go!"MessageTypeOf", (some (go.signature.Signature [message.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.MessageType" [])]))), (go!"NewError", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true [go.error]))), (go!"Present", (some (go.signature.Signature [(go.GoType.PointerType go.uint32), go.uint32] false [go.bool]))), (go!"ProtoMessageV1Of", (some (go.signature.Signature [message.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/runtime/protoiface.MessageV1" [])]))), (go!"ProtoMessageV2Of", (some (go.signature.Signature [message.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.ProtoMessage" [])]))), (go!"SetPresent", (some (go.signature.Signature [(go.GoType.PointerType go.uint32), go.uint32, go.uint32] false []))), (go!"SetPresentNonAtomic", (some (go.signature.Signature [(go.GoType.PointerType go.uint32), go.uint32, go.uint32] false []))), (go!"UnmarshalField", (some (go.signature.Signature [go.any, go.int32] false []))), (go!"UnmarshalJSONEnum", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.EnumDescriptor" []), (go.GoType.SliceType go.byte)] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.EnumNumber" []), go.error]))), (go!"google.golang.org/protobuf/internal/impl.protoMessageV2Of", (some (go.signature.Signature [message.ty] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.ProtoMessage" [])])))]
+  MessageStringOf_unfold : MethodUnfold Export.ty go!"MessageStringOf" Export.MessageStringOf.impl
+  ptr_MessageStringOf_unfold : MethodUnfold (go.GoType.PointerType Export.ty) go!"MessageStringOf" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Export.ty go!"MessageStringOf"))) (App (Val (GoInstruction (GoLoad Export.ty))) (Var "$r"))))
 
 attribute [instance] Export.TypeAssumptions.type_repr
   Export.TypeAssumptions.underlying
-  Export.TypeAssumptions.isUnderlying
   Export.TypeAssumptions.method_set
   Export.TypeAssumptions.ptr_method_set
+  Export.TypeAssumptions.MessageStringOf_unfold
+  Export.TypeAssumptions.ptr_MessageStringOf_unfold
 
 opaque legacyMessageWrapper.nonempty_type : NonemptyType.{0}
 def legacyMessageWrapper : Type := legacyMessageWrapper.nonempty_type.type
@@ -5209,6 +5247,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   «struct#f228ed0d_instance» : «struct#f228ed0d».TypeAssumptions
   «struct#15a64e1b_instance» : «struct#15a64e1b».TypeAssumptions
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
+  import_prototext_Assumption : _root_.Perennial.google_golang_org.protobuf.encoding.prototext.Assumptions
   import_pragma_Assumption : _root_.Perennial.google_golang_org.protobuf.internal.pragma.Assumptions
 
 attribute [instance] Assumptions.Export_instance
@@ -5300,6 +5339,7 @@ attribute [instance] Assumptions.Export_instance
   Assumptions.«struct#f228ed0d_instance»
   Assumptions.«struct#15a64e1b_instance»
   Assumptions.import_strconv_Assumption
+  Assumptions.import_prototext_Assumption
   Assumptions.import_pragma_Assumption
 
 end google_golang_org.protobuf.internal.impl

@@ -24,7 +24,9 @@ def consts : List (Name × String) := [
   (`Perennial.log.ownLoggerDiscard, "ownLogger"),
   (`Perennial.log.Logger, "a log.Logger or a field of one"),
   (`Perennial.github_com.despreston.go_craq.StdLogger, "StdLogger"),
-  (`Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVars.body, "etcdhttp.serveVars's body")]
+  (`Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVars.body, "etcdhttp.serveVars's body"),
+  (`Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.TagRPC.impl, "otelgrpc's serverHandler.TagRPC"),
+  (`Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.HandleRPC.impl, "otelgrpc's serverHandler.HandleRPC")]
 
 def nLoggerTy : Name := `Perennial.log.Logger.ty
 /-- The fields that hold the writer, of a `log.Logger`. -/

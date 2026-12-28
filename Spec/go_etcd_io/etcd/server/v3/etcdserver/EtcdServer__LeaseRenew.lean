@@ -56,7 +56,7 @@ revision re-check is not stated (`checkLeaseRenew.spec`'s margin).
 takes (`http.netCtxOk`). (k8s 7f-4, Addendum T-k: T-h4's form, pulled into T-k, decided by
 etcd-grove-81 with the user's approval, 2026-11-13) The context may be a stream handler's weak one
 (`srvCtxWeak`, the caller lending `levelTok v3rpc.ctxErrLvl`, returned): `Tracer.Start` keeps it weak,
-and the forwarding's `context.WithTimeout` child is `v3rpc.wp_WithTimeout_weak`'s; its causes are
+and the forwarding's `context.WithTimeout` child is `v3rpc.wp_WithTimeout_srv`'s; its causes are
 context errors or etcd's no-leader error (`v3rpc.ctxCauseOk`, carried to the child, which `RenewHTTP`
 takes). The child's `Err()` may then be `ErrGRPCNoLeader` (or, read twice, `nil` the second time in
 the model), so the switch's default arm is reachable: it logs "Unexpected lease renew context error"
@@ -68,7 +68,7 @@ abbrev EtcdServer.LeaseRenew.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗
       srvAuthAt s E ∗ srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ auth.authPubLbM E.authMode n ∗
-      lease.lessorLb γl m ∗ srvCtxWeak ctx cd ∗ levelTok v3rpc.ctxErrLvl ∗ context.libCtxOk ctx ∗
+      lease.lessorLb γl m ∗ srvCtxWeak ctx cd ∗ levelTok v3rpc.ctxErrLvl ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       http.netCtxOkC ctx ∗ v3rpc.ctxCauseOk ctx ∗ E.RD ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗
       srvLgReader s ∗ srvReadReader s γr ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗

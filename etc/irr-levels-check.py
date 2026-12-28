@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Every message an `InternalRaftRequest` can hold has its unknown fields in the premises of
-`InternalRaftStringer.String.implOk` (and of every other user of `apply.irrUfIs`).
+`InternalRaftStringer.String.spec` (an axiom until 2026-12-28; and of every other user of `apply.irrUfIs`).
 
 Formatting a message panics on malformed unknown fields at any level, so the two predicates must cover
 every level the protobuf descriptors have: `EtcdPb.irrUfRo` (`PbIrrUf.lean`: each level's bytes, in

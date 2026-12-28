@@ -11,8 +11,7 @@ context `ci`. Its incoming metadata is `ci`'s by two proved laws over Perennial'
 (`SrvCtxWeakLaws.lean`), composed in `v3rpc.ctxInMD_wrapper`. Until perheap 1b two axioms said it,
 over the pure `metadata.incomingOf` (`incomingOf_cancelCtx`, `v3rpc.incomingOf_cancellableContext`),
 refuted: `notes/axiom-review/incomingof.md`. Here: the wrapper's names and
-`v3rpc.wp_WithCancel_cancelCtx` (proved, from Perennial's linked specs: Perennial's
-`wp_WithCancel_any` with the child's location and its `Context` field's persistent points-to).
+`v3rpc.wp_WithCancel_cancelCtx` (from Perennial's `wp_WithCancelX`).
 -/
 module
 
@@ -29,7 +28,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Iris.ProgramLogic
+open Iris Iris.BI Iris.ProgramLogic Iris.ProofMode
 
 section names
 variable [GooseExts] [GoGlobalContext]
@@ -54,12 +53,13 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.context.Assumptions]
 
 open _root_.Perennial.context in
-/-- **`WithCancel(parent)` for any context `parent`, with the child's location**: Perennial's
-`context.wp_WithCancel_any`, whose proof (`wp_WithCancel_any_of`) builds the child as the
-`*cancelCtx` `c` with `ctxField c ↦□ parent` and then hides both; restated here from the same
-linked specs with them in the post (for `v3rpc.ctxInMD_wrapper`). -/
-theorem v3rpc.wp_WithCancel_cancelCtx (parent : GoInterfaceOk) (s : ContextDesc (IProp GF)) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗ isContext parent s }}
+/-- **`WithCancel(parent)` with the child's location**, for a context `parent` whose errors `X` are context
+errors: Perennial's `wp_WithCancelX` at the Done proposition `True`, the child also an `isContext`, and its
+`Context` field and the values it takes from `parent` (for `v3rpc.ctxInMD_wrapper`). -/
+theorem v3rpc.wp_WithCancel_cancelCtx (X : CtxErrs GF) (parent : GoInterfaceOk)
+    (s : ContextDesc (IProp GF)) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗ isContextX X parent s ∗
+        CtxErrs.sub X (CtxErrs.std (fun _ => True)) ∗ CtxErrs.hasCanceled X }}
       (App (Val (@! _root_.Perennial.context.WithCancel)) (Val #(interface.ok parent)))
     {{ (c : Loc) (γ' : ContextNames) (cancel : GoFunc),
         RET (PairV #(interface.mkOk (go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty) #c)
@@ -69,40 +69,26 @@ theorem v3rpc.wp_WithCancel_cancelCtx (parent : GoInterfaceOk) (s : ContextDesc 
           { s with PDone := iprop(True), Done_gn := γ' } ∗
         ctxValueFrom parent
           (interface.mk (go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty) #c) ∗
-        ctxField c ↦□ (interface.ok parent : GoInterface) ∗ isCancelCtxOf c γ' iprop(True) }} := by
-  have childCancelSpec_cancelCtx := childCancelSpec_cancelCtx_of (GF := GF) cancelCtx.wp_cancel
-  have isContext_cancelCtx := isContext_cancelCtx_of (GF := GF) cancelCtx.wp_Done cancelCtx.wp_Err
-      cancelCtx.wp_Value sync.atomic.Value.wp_Load
-  have wp_WithCancel_gen := wp_WithCancel_gen_of (GF := GF) wp_withCancel cancelCtx.wp_cancel
-  have wp_propagateCancel_any := wp_propagateCancel_any_of (GF := GF) cancelCtx.wp_propagateCancel
-  iintro %Φ ⟨#Hpkg, #Hctx⟩ HΦ
-  ihave #Hctx2 := Hctx
-  iunfold isContext at Hctx2
-  iunfold isContextDef at Hctx2
-  icases Hctx2 with ⟨-, -, -, -, -, -, -, #Hcci, -⟩
-  iapply wp_WithCancel_gen parent iprop(True) iprop(isContext parent s)
-      (fun c γ => by
-        iintro %Φ ⟨#Hpkg, #Hc, Hf, #Hctx⟩ HΦ
-        ihave #Htt : □ (iprop(True) -∗ iprop(True)) $$ []
-        · imodintro; iintro -; itrivial
-        ihave #Hk := childCancelSpec_cancelCtx c γ iprop(True) iprop(True) $$ [$Hpkg $Hc $Htt]
-        iapply wp_propagateCancel_any c parent s _ $$ [$Hpkg $Hf $Hctx $Hk] HΦ)
-  · iframe #
-    unfold isParentCtx; iright; iexists s; iframe #
-  inext
-  iintro %c %γ %cancel ⟨#Hcancel, #Hc, #Hf⟩
-  ihave #Hdl := deadlineSpec_isContext _ _ $$ Hctx
+        ctxField c ↦□ (interface.ok parent : GoInterface) ∗
+        isContextX X (interface.mk (go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty) #c)
+          { s with PDone := iprop(True), Done_gn := γ' } }} := by
+  iintro %Φ ⟨#Hpkg, #Hctx, #Hstd, #HC⟩ HΦ
+  ihave #Hpar := isContextX_isParentX X iprop(True) parent s $$ Hctx
+  ihave #Hrefl := CtxErrs.sub_refl X
+  iapply wp_WithCancelX X X iprop(True) parent s iprop(True) $$ [$Hpkg $Hpar $Hrefl $HC]
+  iintro !> %c %γ %cancel ⟨#Hcancel, -, #Hf, #Hc, -⟩
+  ihave #Hc' := isContextX_mono X X _ _ iprop(True) $$ Hrefl [] Hc
+  · iintro !> -; itrivial
+  ihave #Hs := isContextX_mono X (CtxErrs.std (fun _ => True)) _ _ iprop(True) $$ Hstd [] Hc
+  · iintro !> -; itrivial
   iapply HΦ $$ %c
+  isplitl []; · iexact Hcancel
   isplitl []
-  · iexact Hcancel
-  isplitl []
-  · iapply isContext_cancelCtx c γ _ parent _ rfl rfl
+  · iapply isContext_isContextX_of sync.atomic.Value.wp_Load
     iframe #
-  isplitl []
-  · iapply ctxValueFrom_cancel c parent; iexact Hf
-  isplitl []
-  · iexact Hf
-  · iexact Hc
+  isplitl []; · iapply ctxValueFrom_cancel c parent; iexact Hf
+  isplitl []; · iexact Hf
+  iexact Hc'
 
 end proofs
 

@@ -83,13 +83,16 @@ sec_links() {
 fail=0
 # 2. every generated Link.lean
 links=ok
+# (no mode listed, or an empty Link.lean: the comparison below would pass on nothing, 2026-12-28)
+python3 etc/link-modes.py > "$tmp/modes" || links=FAILED
+python3 etc/link-modes.py --selftest > "$tmp/lms.log" 2>&1 || { cat "$tmp/lms.log"; links=FAILED; }
 while read -r mode file; do
   if ! python3 etc/gen-link.py "$mode" > "$tmp/l.lean" 2>"$tmp/l.err"; then
     echo "links: gen-link $mode failed"; links=FAILED
   elif ! cmp -s "$tmp/l.lean" "$file"; then
     echo "links: $file differs from gen-link $mode"; links=FAILED
   fi
-done < <(grep -o "etc/gen-link.py --[a-z0-9-]* > [^ ]*Link.lean" etc/gen-link.py | sort -u | awk '{print $2, $4}')
+done < "$tmp/modes"
 bfile=$(grep -o "> [^ ]*Link.lean" etc/gen-btree-link.py | head -1 | cut -c3-)
 if ! python3 etc/gen-btree-link.py > "$tmp/l.lean" 2>/dev/null || ! cmp -s "$tmp/l.lean" "$bfile"; then
   echo "links: $bfile differs from gen-btree-link"; links=FAILED
@@ -100,6 +103,12 @@ if python3 etc/gen-raft-tla.py --check > "$tmp/tla.log" 2>&1; then
   echo "$(tail -1 "$tmp/tla.log")"
 else
   echo "gen-raft-tla: FAILED"; tail -10 "$tmp/tla.log"; fail=1
+fi
+# 2c. The specs and proofs of the generated text methods
+if python3 etc/gen-pbtext-proofs.py --check > "$tmp/pt.log" 2>&1; then
+  echo "$(tail -1 "$tmp/pt.log")"
+else
+  echo "gen-pbtext-proofs: FAILED"; tail -10 "$tmp/pt.log"; fail=1
 fi
 # (the parts RaftNoAx/ and KvRaft/: one summary line each)
 if python3 etc/copy-part.py --check > "$tmp/cp.log" 2>&1; then
@@ -232,6 +241,8 @@ return $fail
 sec_goose() {
 fail=0
 # 4. the translations and the examples' go.mod pins, 5. the generated initializers
+# its selftest: a stray entry in a project's pbtext lists or record fails --check
+python3 etc/goose.py --selftest > "$tmp/gooses.log" 2>&1 && tail -1 "$tmp/gooses.log" || { echo "goose selftest: FAILED"; tail -10 "$tmp/gooses.log"; fail=1; }
 if python3 etc/goose.py --check > "$tmp/goose.log" 2>&1; then
   echo "goose: ok ($(grep -c 'is up to date' "$tmp/goose.log") projects up to date)"
 else
@@ -318,7 +329,7 @@ if python3 etc/gen-pbschema.py --check > "$tmp/pbschemagen.log" 2>&1; then
 else
   echo "gen-pbschema: FAILED"; tail -10 "$tmp/pbschemagen.log"; fail=1
 fi
-# the premises of `InternalRaftStringer.String.implOk` cover every message an `InternalRaftRequest` can hold,
+# the premises of `InternalRaftStringer.String.spec` cover every message an `InternalRaftRequest` can hold,
 # by the same descriptors (etc/irr-levels-check.py, with its negative tests; seconds)
 python3 etc/irr-levels-check.py --selftest || fail=1
 # the hand-written wire trees (`VTree`s, proto/Store.lean) have the fields of the generated Go structs,
@@ -423,25 +434,29 @@ nm=0
 nmfail() { echo "models: FAILED step: $1" >> "$tmp/nmsteps.log"; nm=1; }
 : > "$tmp/nmsteps.log"
 : > "$tmp/nm.log"
-# (a third field --pbmodel: the same-package methods, written into the packages under the
+# (a third field --pbmodel or --pbtext: the same-package methods, written into the packages under the
 # second; pbdifftest's are committed, etcd's are made in a scratch copy of the forks, below)
 pbinputs="models/internal/pbdifftest/protobuf.toml:models/internal/pbdifftest/codec:codec
 models/internal/pbdifftest/protobuf.toml:models/internal/pbdifftest:--pbmodel
+models/internal/pbdifftest/protobuf.toml:models/internal/pbdifftest:--pbtext
 examples/models/pbetcd/protobuf.toml:examples/models/pbetcd:pbetcd"
 for x in $pbinputs; do
   IFS=: read -r t o p <<< "$x"
-  if [ "$p" = --pbmodel ]; then
-    python3 models/protobuf/pbgen.py "$t" "$o" --pbmodel --check >> "$tmp/nm.log" 2>&1 || nmfail 'python3 models/protobuf/pbgen.py t o --pbmodel --check'
+  if [ "$p" = --pbmodel ] || [ "$p" = --pbtext ]; then
+    python3 models/protobuf/pbgen.py "$t" "$o" "$p" --check >> "$tmp/nm.log" 2>&1 || nmfail "python3 models/protobuf/pbgen.py t o $p --check"
   else
     python3 models/protobuf/pbgen.py "$t" "$o" --pkg "$p" --check >> "$tmp/nm.log" 2>&1 || nmfail 'python3 models/protobuf/pbgen.py t o --pkg p --check'
   fi
 done
 # the same-package methods' prefix: no Go code names it but the generated files, the proto model and
-# their tests (#37, D1's condition 1: no other code may reach the methods); also not pbdesc (which
+# their tests (#37, D1's condition 1: no other code may reach the methods; golang/protobuf's model calls
+# `PbModelCompactText` in `CompactTextString`); also not pbdesc (which
 # refuses a type that has the prefix), pbgenrand's tests of that refusal and of the methods, embedcheck
 # and the S1 vectors' test (which name it in comments)
-if git grep -n -E '\bPbModel\w*|\bpbmodel(codec|atomic)\b' -- '*.go' ':!*pbmodel_gen.go' ':!*pbmodel_gen_test.go' \
+if git grep -n -E '\bPbModel\w*|\bpbmodel(codec|atomic)\b' -- '*.go' ':!*pbmodel_gen.go' ':!*pbmodel_gen_test.go' ':!*pbtext_gen.go' ':!*pbtext_gen_test.go' \
+     ':!models/pbtexttest/pbtexttest.go' ':!models/pbtext/pbtext.go' \
      ':!models/protobuf-go/' ':!models/internal/pbmodeltest/' ':!models/internal/pbgenrand/cache_test.go' \
+     ':!models/golang-protobuf/proto/model.go' ':!models/golang-protobuf/proto/text_encode.go' \
      ':!models/pbdesc/pbdesc.go' ':!models/internal/pbgenrand/orders_test.go' \
      ':!models/internal/pbgenrand/pbgenrand_test.go' ':!examples/models/pbetcd/embedcheck/main.go' \
      ':!examples/pbschema/d1post_test.go' ':!examples/axiomcx/grpccodecok/grpccodecok_test.go' ':!old/' >> "$tmp/nm.log" 2>&1; then
@@ -457,6 +472,8 @@ if git grep -n -E '\b[Nn]otModelled\b' -- 'models/*.go' 'models/*.py' 'examples/
   echo "models: a not-modelled point is a NotModelled panic, not stuck (above)" >> "$tmp/nm.log"; nm=1
 fi
 python3 etc/models-stuck-check.py >> "$tmp/nm.log" 2>&1 || nmfail 'python3 etc/models-stuck-check.py'
+# pbtext's `Choose` (protobuf-go's second space) is a free boolean in every translation, never its Go body
+{ python3 etc/pbtext-choose-check.py && python3 etc/pbtext-choose-check.py --selftest; } >> "$tmp/nm.log" 2>&1 || nmfail 'python3 etc/pbtext-choose-check.py'
 for t in $(git ls-files '*protobuf.toml' ':!old/'); do  # old/: reference copies, not built
   grep -q "^$t:" <<< "$pbinputs" || { echo "models: $t is not checked by the gates (add it)" >> "$tmp/nm.log"; nm=1; }
 done
@@ -521,8 +538,13 @@ done
 # concurrent tests under -race; the proto model (models/protobuf-go) against protobuf-go, equal
 # transcripts; and the methods on etcd's and raft's message packages, in a scratch copy of the forks
 (cd models && export GOTOOLCHAIN=go1.27.3 && GOWORK=off gotest -tags pbmodel ./internal/pbdifftest/... &&
+  GOWORK=off gotest -tags pbmodel,pbtextchoose ./internal/pbdifftest/... &&
   GOWORK=off gotest -race -tags pbmodel -run 'TestCache|TestPbModelConcurrent' ./internal/pbgenrand/ \
     ./internal/pbdifftest/...) >> "$tmp/nm.log" 2>&1 || nmfail './internal/pbdifftest/...'
+# pbgen's text mode (models/protobuf/pbgen_text.py): its encoder against prototext, and its test library's
+# own tests (its random schemas run in pbgenrand above, etcd's types in pbmodel_forks.py below)
+(cd models && GOTOOLCHAIN=go1.27.3 GOWORK=off gotest -tags pbtextchoose ./pbtext ./pbtexttest) \
+  >> "$tmp/nm.log" 2>&1 || nmfail 'models pbtext, pbtexttest'
 GOTOOLCHAIN=go1.27.3 models/internal/pbmodeltest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'GOTOOLCHAIN=go1.27.3 models/internal/pbmodeltest/run.sh'
 GOTOOLCHAIN=go1.27.3 models/internal/pbv1test/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'GOTOOLCHAIN=go1.27.3 models/internal/pbv1test/run.sh'
 GOTOOLCHAIN=go1.27.3 python3 examples/models/pbetcd/pbmodel_forks.py >> "$tmp/nm.log" 2>&1 || nmfail 'GOTOOLCHAIN=go1.27.3 python3 examples/models/pbetcd/pbmodel_forks.py'
@@ -615,11 +637,12 @@ sec_globalreaders() {
 fail=0
 # 7f. rafthttp's timeouts under the ten axioms that take their `startCell` (coordinator-E's hard condition, #102 8041764471;
 # notes/axiom-review/rafthttp-timeouts/flags.md): none of the six functions loads or stores ConnReadTimeout or ConnWriteTimeout,
-# directly, through their addresses, or through etcd's main's flag values (etc/global-readers, -carriers); and the same
-# without etcd's main for today's programs (run-rafthttp-timeouts.sh, the approval's premise). Then -carriers' self-test
+# directly, through their addresses, or through etcd's main's flag values (etc/global-readers, -carriers), over every program
+# with etcd's main (examples/ and k8s's members, never skipped: coordinator-E 8139342486, 8147457231); and the same without
+# main's flag values for the packages that do not import etcdmain (run-rafthttp-timeouts.sh nomain). Then -carriers' self-test
 # (-count=1: its toy packages are loaded by go list, which Go's test cache does not see). Reads the Go code only; about 2 min.
 gr=ok
-for r in "run-rafthttp-flags.sh" "run-rafthttp-timeouts.sh" "run-rafthttp-timeouts.sh k8s"; do
+for r in "run-rafthttp-flags.sh" "run-rafthttp-timeouts.sh nomain"; do
   if ! GOTOOLCHAIN=go1.27.3 etc/global-readers/$r > "$tmp/gr.log" 2>&1; then
     echo "global-readers $r: FAILED"; grep -v "^    note:" "$tmp/gr.log" | tail -30; gr=FAILED
   fi

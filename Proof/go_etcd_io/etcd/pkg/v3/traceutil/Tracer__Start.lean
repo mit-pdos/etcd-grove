@@ -32,7 +32,7 @@ variable [package_sem : context.Assumptions]
 abbrev traceutil.Tracer.Start.implSpec (impl : val) : Prop :=
   ∀ (t : go_opentelemetry_io.otel.trace.noop.Tracer) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (name : GoString)
     (opts : GoSlice),
-  {{ (mvcc.txnCtx ctx cd ∨ srvCtxWeak ctx cd) ∗ trace.spanValOk ctx }}
+  {{ (mvcc.txnCtx ctx cd ∨ srvCtxWeak ctx cd) ∗ trace.spanValOk ctx ∗ trace.spanCtxOk ctx }}
     (App (App (App (App (Val impl) (Val #t)) (Val #(GoInterface.ok ctx))) (Val #name)) (Val #opts))
   {{ (ctx' : GoInterfaceOk) (sp : GoInterface), RET (PairV #(GoInterface.ok ctx') #sp);
       (∃ vs : GMap GoInterface GoInterface,
@@ -41,7 +41,7 @@ abbrev traceutil.Tracer.Start.implSpec (impl : val) : Prop :=
       □ (srvCtxWeak ctx cd -∗ srvCtxWeak ctx' cd) ∗
       □ (∀ o : Option Loc, traceutil.ctxTraceIs ctx o -∗ traceutil.ctxTraceIs ctx' o) ∗
       □ (∀ md, metadata.ctxInMD ctx md -∗ metadata.ctxInMD ctx' md) ∗
-      trace.isSpan sp ∗ □ (trace.spanCtxOk ctx -∗ trace.spanCtxOk ctx') ∗
+      ⌜trace.isSpan sp⌝ ∗ □ (trace.spanCtxOk ctx -∗ trace.spanCtxOk ctx') ∗
       □ (context.startTimeOk ctx -∗ context.startTimeOk ctx') ∗
       □ (context.libCtxOk ctx -∗ context.libCtxOk ctx') ∗
       □ (http.netCtxOkC ctx -∗ http.netCtxOkC ctx') ∗
@@ -74,7 +74,13 @@ the claim made about the `opaque` body of otel's no-op `Tracer.Start` (`go_opent
 the spec's docstring (`Spec/go_etcd_io/etcd/pkg/v3/traceutil/Tracer__Start.lean`) for why it is faithful.
 Go (otel v1.47.0 `trace/noop/noop.go:54-73`): it returns `ctx` and `ctx`'s own span (not recording, with a
 span context), or `trace.ContextWithSpan(ctx, s)` (`context.WithValue(ctx, currentSpanKey, s)`,
-`trace/context.go:13-15`) and `s`, a no-op `Span` (`Span{sc: sc}` or `noopSpanInstance`). Witness:
+`trace/context.go:13-15`) and `s`, a no-op `Span` (`Span{sc: sc}` or `noopSpanInstance`):
+`examples/premisefix/tracerctx`, `TestNoopStartLink`. That the tracer is the no-op one is etcd's
+`EnableDistributedTracing = false` (only `embed`'s `config_tracing.go:86` calls `traceutil.Init`, when it is set):
+the programs of `examples/lib/etcdstart` leave it at its zero value in their `config.ServerConfig` literals
+(`common.go:88`, `auth.go:24`), and for etcd's `main` it is a theorem from `Deployment.WellFormed`, whose
+`ServerCfg` has no tracing setting (`memberArgs_startMore`'s `noTracing`: no `--enable-distributed-tracing`
+among `mainArgs`). Witness:
 `traceutil.Tracer.Start.implOk_witness` (the model returns `ctx` and a no-op `Span{}`). -/
 axiom traceutil.Tracer.Start.implOk [_root_.Perennial.context.Assumptions]
     [_root_.Perennial.go_opentelemetry_io.otel.trace.noop.Assumptions] :
@@ -105,46 +111,7 @@ theorem traceutil.Tracer.Start.implOk_witness [_root_.Perennial.context.Assumpti
   isplitl []
   · imodintro; iintro %md H; iexact H
   isplitl []
-  · iapply trace.isSpan_of_raw
-    unfold trace.isSpanRaw
-    iexists _
-    isplitl []
-    · ipureintro; rfl
-    isplitl []
-    · imodintro; iintro %o !> %Φ' - HΦ'
-      dsimp only
-      rw [method_unfold (t := go_opentelemetry_io.otel.trace.noop.Span.ty) (m := go!"End")]
-      wp_auto
-      iapply HΦ'; itrivial
-    isplitl []
-    · imodintro; iintro %n %o !> %Φ' - HΦ'
-      dsimp only
-      rw [method_unfold (t := go_opentelemetry_io.otel.trace.noop.Span.ty) (m := go!"AddEvent")]
-      wp_auto
-      iapply HΦ'; itrivial
-    isplitl []
-    · imodintro; iintro %e %o !> %Φ' - HΦ'
-      dsimp only
-      rw [method_unfold (t := go_opentelemetry_io.otel.trace.noop.Span.ty) (m := go!"RecordError")]
-      wp_auto
-      iapply HΦ'; itrivial
-    isplitl []
-    · imodintro; iintro !> %Φ' - HΦ'
-      dsimp only
-      rw [method_unfold (t := go_opentelemetry_io.otel.trace.noop.Span.ty) (m := go!"IsRecording")]
-      wp_auto
-      iapply HΦ'; itrivial
-    isplitl []
-    · imodintro; iintro %kv !> %Φ' - HΦ'
-      dsimp only
-      rw [method_unfold (t := go_opentelemetry_io.otel.trace.noop.Span.ty) (m := go!"SetAttributes")]
-      wp_auto
-      iapply HΦ'; itrivial
-    · imodintro; iintro %c %d !> %Φ' - HΦ'
-      dsimp only
-      rw [method_unfold (t := go_opentelemetry_io.otel.trace.noop.Span.ty) (m := go!"SetStatus")]
-      wp_auto
-      iapply HΦ'; itrivial
+  · ipureintro; exact trace.isSpan_noopTracerSpan
   isplitl []
   · imodintro; iintro H; iexact H
   isplitl []

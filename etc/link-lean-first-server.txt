@@ -1,7 +1,7 @@
 # The etcd server's functions (all Lean-first: no Rocq counterpart), read by
 # `etc/gen-link.py --server`: `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`.
 # The trust boundary (`axiom … .wp_proof`): encoding/binary's BigEndian (Perennial translates
-# only LittleEndian); `os.Getenv` and `strings.ToLower` (names-only in Perennial), which etcd's
+# only LittleEndian); `os.Getenv`, which etcd's
 # verify.Verify calls (proved, etcdstorage 2026-11-20).
 binary_bigEndian__Uint64:
 binary_bigEndian__PutUint64:
@@ -412,9 +412,6 @@ traceutil_Trace__SetStartTime:
 traceutil_Trace__InsertStep:
 txn_WarnOfExpensiveReadOnlyRangeRequest: @
 txn_WarnOfExpensiveReadOnlyTxnRequest: @
-etcdserverpb_RangeRequest__String:
-# (d4-status-srv, 2026-12-21) the trust boundary `AlarmMember.String.implOk` (v3rpc's Status formats each alarm)
-etcdserverpb_AlarmMember__String:
 etcdserver_isConnectedSince: =_root_.Perennial.time.Time.wp_IsZero
 etcdserver_isConnectedToQuorumSince: numConnectedSince quorum
 config_ServerConfig__ReqTimeout:
@@ -986,10 +983,11 @@ v2stats_NewServerStats: =_root_.Perennial.time.wp_Now
 # `NewLeaderStats` translated and proved (2026-10-22), over zap's `NewNop` (mvcc's `@`).
 zap_NewNop: @
 v2stats_NewLeaderStats: zap_NewNop
-membership_RaftCluster__String:
+fmt_SprintfLen:
+membership_RaftCluster__String: types_ID__String fmt_SprintfLen
 membership_RaftCluster__SetVersionChangedNotifier:
 # `URLs.StringSlice` translated and proved (prove-ps2-misc, 2026-11-21), over `url.URL.String`'s spec.
-types_URLs__StringSlice: =http.URLStringAny_ok
+types_URLs__StringSlice: =http.wp_URLStringPlain
 config_ServerConfig__PeerDialTimeout:
 # (featuregate-4, 2026-11-23) `addFeatureGateMetrics` translated and proved, over featuregate's
 # `GetAll`/`Enabled` (through `isFeatureGate`) and `GaugeVec.With`
@@ -1217,9 +1215,9 @@ bootstrappedServer__Close: bootstrappedStorage__Close
 types_IDSlice__Len:
 types_IDSlice__Less:
 types_IDSlice__Swap:
-types_URLs__StringSlice+P: =http.URLStringAny_ok
-types_URLsMap__String: =http.URLStringAny_ok =_root_.Perennial.fmt.wp_Sprintf =_root_.Perennial.sort.wp_Strings =_root_.Perennial.strings.wp_Join
-config_CheckDuplicateURL: =http.URLStringAny_ok
+types_URLs__StringSlice+P: =http.wp_URLStringPlain
+types_URLsMap__String: =http.wp_URLStringPlain =_root_.Perennial.fmt.wp_Sprintf =_root_.Perennial.sort.wp_Strings =_root_.Perennial.strings.wp_Join
+config_CheckDuplicateURL: =http.wp_URLStringPlain
 config_ServerConfig__BootstrapTimeoutEffective:
 config_ServerConfig__ShouldDiscover:
 config_ServerConfig__hasLocalMember: fmt_Errorf
@@ -1398,7 +1396,7 @@ etcdserver_bootstrapBackendExistHalf: =_root_.Perennial.EtcdGrove.walfs.go_etcd_
 # (B1 bridge, 2026-12-04) `recoverSnapshot`, linked: `ValidSnapshotEntries` on the restart's files from the WAL
 # Link's result (`OpenWalLinked.lean`, `=srvWalVSEFilesR_linked`), walpb's getters' proofs; pending (`?`), each a
 # hypothesis here: `proto.Clone` of the record's conf state and `proto.Size` of the snapshot (PROPOSED, S4-A,
-# their spec files say why), and `ConfState.String` (below)
+# their spec files say why), `ConfState.String` is proved (below)
 # (B4-R R6, 2026-12-06) at `recoverSnapshot.spec`, now `specAtM`'s instance (`specAt`'s is its corollary)
 etcdserver_recoverSnapshot: config_ServerConfig__WALDir =srvWalVSEFilesR_linked newestSnapshotEntry =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof =proto.CloneWalCs.wp_proof_linked SnapshotMetadata__GetIndex+CC =proto.SizeSnapshot.wp_proof_linked ConfState__String zap_Uint64 zap_Int zap_String zap_Logger__Info storage_RecoverSnapshotBackend consistentIndex__SetBackend consistentIndex__ConsistentIndex
 # (b1-schema, 2026-12-04) `schema.Validate`, linked: restated over the backend's meta view (`metaReadTx`: the reader's
@@ -1467,7 +1465,7 @@ etcdserver_bootstrap: etcdserver_bootstrapSnapshot+Pre etcdserver_bootstrapBacke
 # the WAL's base (the crash contract's case 1, `bootstrap.specRestartBranch`, the files not torn), over the restart's
 # callees. Pending (`?`), each a hypothesis of `wp_bootstrapRestartBranch`: `bootstrapWALFromSnapshot` (proved, over
 # `openWALFromSnapshot.spec`, not linked here: its WAL callees are linked in the WAL Link only), `bootstrapWalDirWriteable`
-# (likewise), `ConfState.String` (an axiom since 2026-12-11, as for `recoverSnapshot`), and the decided laws
+# (likewise), and the decided laws
 # (notes/bootstrap-restart-s5.md, Packet (S5)): `bootClusterRowsR` (the restart's rows of the static cluster),
 # `bootClusterImageR` (G12, option (a): the restart's image tie), and the WAL probes and `TouchDirAll` on existing
 # directories at the file extension's instances (proved in the WAL Link, whose results take the extension's
@@ -1487,8 +1485,21 @@ etcdserver_bootClusterRowsR:
 # (F12, 2026-12-10, coordinator-E #84 7579604207) `bootClusterImageR` retired: it was false as stated (ledger
 # "`bootClusterImageR.spec` ties no log to the boot log"); the restart branch derives the image tie itself
 # (`image_clusterImageOk`) from the crash/restart contracts' premise (the rest model's own image, `restart_clusterImageOk`)
-# (M1 csStr, 2026-12-11, coordinator-E #92) the trust boundary: an axiom (`Proof/go_etcd_io/raft/v3/raftpb/ConfState__String.lean`)
-ConfState__String:
+# (2026-12-28) `ConfState.String` over its real body: `protoimpl.X.MessageStringOf`, the protobuf model's text
+# format (`models/README.md`, "The text format"; `models.lab/pbtext`'s linked results), and the generated text methods
+prototext_MarshalOptions__modelFormat:
+prototext_MarshalOptions__Format: prototext_MarshalOptions__modelFormat
+impl_Export__MessageStringOf: prototext_MarshalOptions__Format
+raftpb_ConfState__PbModelTextFields: =_root_.Perennial.models_lab.pbtext.Encoder.WriteName.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteUint.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteBool.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteUnknown.wp
+raftpb_ConfState__PbModelText: =_root_.Perennial.models_lab.pbtext.NewEncoder.wp =_root_.Perennial.models_lab.pbtext.Encoder.String.wp raftpb_ConfState__PbModelTextFields
+ConfState__String: impl_Export__MessageStringOf raftpb_ConfState__PbModelText
+# (2026-12-28) and two etcdserverpb messages' (their text methods' specs and proofs: etc/gen-pbtext-proofs.py)
+etcdserverpb_AlarmMember__PbModelTextFields: =_root_.Perennial.models_lab.pbtext.Encoder.WriteName.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteInt.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteUint.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteLiteral.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteUnknown.wp
+etcdserverpb_AlarmMember__PbModelText: =_root_.Perennial.models_lab.pbtext.NewEncoder.wp =_root_.Perennial.models_lab.pbtext.Encoder.String.wp etcdserverpb_AlarmMember__PbModelTextFields
+etcdserverpb_AlarmMember__String: impl_Export__MessageStringOf etcdserverpb_AlarmMember__PbModelText
+etcdserverpb_RangeRequest__PbModelTextFields: =_root_.Perennial.models_lab.pbtext.Encoder.WriteName.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteInt.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteBool.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteString.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteLiteral.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteUnknown.wp
+etcdserverpb_RangeRequest__PbModelText: =_root_.Perennial.models_lab.pbtext.NewEncoder.wp =_root_.Perennial.models_lab.pbtext.Encoder.String.wp etcdserverpb_RangeRequest__PbModelTextFields
+etcdserverpb_RangeRequest__String: impl_Export__MessageStringOf etcdserverpb_RangeRequest__PbModelText
 SnapshotMetadata__GetTerm+CC:
 etcdserver_bootstrap+RestartBranch: =_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll etcdserver_bootstrapSnapshot =_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist~walCodec~walSrvMr =_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved~walSrvMr~walSrvU~walSrvU_ok~walSrvU_snapCoh~wal_decEnvSupply etcdserver_bootstrapBackend+RestartR etcdserver_bootstrapWalDirWriteable etcdserver_bootstrapWALFromSnapshot etcdserver_bootstrapCluster bootstrapStorage bootstrappedCluster__Finalize buildConfStateFromV3store SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC ConfState__String bootstrapRaft =wal.Reopen.specSrv.law_holds etcdserver_bootClusterRowsR bootstrappedBackend__Close config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_Uint64 zap_String zap_Int zap_Error fmt_ErrorfWrap
 # (bootstrap restart S5, 2026-12-03, the eleventh session) the core's second case (the `.snap.db` recovery,
@@ -1630,13 +1641,13 @@ rafthttp_Transport__Start: rafthttp_newStreamRoundTripper rafthttp_NewRoundTripp
 rafthttp_addPeerToProber:
 rafthttp_addRemoteFromRequest: =http.Header.Get.wp_proof types_IDFromString =_root_.Perennial.strings.wp_Split
 rafthttp_checkClusterCompatibilityFromHeader: =http.Header.Get.wp_proof rafthttp_serverVersion rafthttp_minClusterVersion rafthttp_checkVersionCompatibility Version__String types_ID__String zap_Logger__Warn zap_String zap_Error
-rafthttp_checkPostResponse: strings_TrimSuffix fmt_ErrorfPlain zap_Logger__Error zap_String types_ID__String =http.Header.Get.wp_proof =http.Header.Get.wp_proofOwn =http.StatusText.wp_proof =http.URLStringAny_ok =http.reqURL_ok
+rafthttp_checkPostResponse: strings_TrimSuffix fmt_ErrorfPlain zap_Logger__Error zap_String types_ID__String =http.Header.Get.wp_proof =http.Header.Get.wp_proofOwn =http.StatusText.wp_proof =_root_.Perennial.net.url.URL.String.wp =http.reqURL_ok
 rafthttp_checkStreamSupport: semver_v3_New v3_Version__Major v3_Version__Minor Version__String
 rafthttp_checkVersionCompatibility: v3_MustParse rafthttp_compareMajorMinorVersion Version__String fmt_Errorf
 rafthttp_closeNotifier__Close:
 rafthttp_closeNotifier__closeNotify:
 rafthttp_compareMajorMinorVersion: semver_v3_New v3_Version__Major v3_Version__Minor v3_Version__LessThan
-rafthttp_createPostRequest: =http.URLString_ok =http.NewRequest_ok =http.Header.Set.wp_proof types_ID__String rafthttp_setPeerURLsHeader
+rafthttp_createPostRequest: =http.wp_URLString =http.NewRequest_ok =http.Header.Set.wp_proof types_ID__String rafthttp_setPeerURLsHeader
 rafthttp_isLinkHeartbeatMessage: Message__GetType Message__GetFrom raftpb_Message__GetTo
 rafthttp_isMsgApp: Message__GetType
 rafthttp_isMsgSnap: Message__GetType
@@ -1687,7 +1698,7 @@ rafthttp_remote__stop: rafthttp_pipeline__stop
 rafthttp_reportCriticalError:
 rafthttp_serverVersion: =http.Header.Get.wp_proof v3_MustParse
 # (`strings.Join`'s proof itself: its linked result in raft's Link takes `[StorageModel GF]`)
-rafthttp_setPeerURLsHeader: =http.URLStringAny_ok =_root_.Perennial.strings.wp_Join =http.Header.Set.wp_proof
+rafthttp_setPeerURLsHeader: =http.wp_URLStringPlain =_root_.Perennial.strings.wp_Join =http.Header.Set.wp_proof
 rafthttp_snapshotSender__stop:
 rafthttp_startPeer: rafthttp_newPeerStatus rafthttp_newURLPicker rafthttp_newSnapshotSender rafthttp_pipeline__start rafthttp_startStreamWriter rafthttp_streamReader__start types_ID__String rate_NewLimiter zap_Logger__Info zap_Logger__Warn zap_String zap_Error context_WithCancelBackground =_root_.Perennial.context.wp_Background
 rafthttp_startRemote: rafthttp_newPeerStatus rafthttp_newURLPicker rafthttp_pipeline__start
@@ -1695,7 +1706,7 @@ rafthttp_startStreamWriter: rafthttp_streamWriter__run
 rafthttp_streamHandler__ServeHTTP: =http.RespHeader_ok =http.Header.Set.wp_proof =http.Header.Get.wp_proof =http.Error_ok =http.respWriteHeader_ok =http.Flush_ok rafthttp_checkClusterCompatibilityFromHeader rafthttp_streamType__endpoint path_Dir path_Base types_IDFromString types_ID__String types_ID__String =_root_.Perennial.strings.wp_Split rafthttp_newCloseNotifier rafthttp_closeNotifier__Close rafthttp_closeNotifier__closeNotify rafthttp_peer__attachOutgoingConn zap_Logger__Warn zap_Logger__Debug zap_String zap_Error
 rafthttp_streamReader__close: =http.RespCloseAny_ok zap_Logger__Warn zap_String zap_Error types_ID__String
 rafthttp_streamReader__decodeLoop: rafthttp_streamReader__close rafthttp_newMsgAppV2Decoder rafthttp_messageDecoder__decode rafthttp_msgAppV2Decoder__decode =http.ReadFull_resp_ok =http.RespCloseAny_ok rafthttp_peerStatus__isActive rafthttp_isLinkHeartbeatMessage raftpb_MessageType__String proto_SizeMessage Message__GetFrom raftpb_Message__GetTo Message__GetType types_ID__String types_ID__String prometheus_CounterVec__WithLabelValues zap_Logger__Warn zap_String zap_Bool
-rafthttp_streamReader__dial: rafthttp_urlPicker__pick rafthttp_urlPicker__unreachable rafthttp_streamType__endpoint path_Join types_ID__String types_ID__String =http.Header.Get.wp_proof =http.URLString_ok =http.NewRequest_ok =http.readerHas_nil =http.Header.Set.wp_proof rafthttp_setPeerURLsHeader =http.WithContext_ok rafthttp_serverVersion v3_MustParse rafthttp_compareMajorMinorVersion rafthttp_checkStreamSupport httputil_GracefulClose =http.respReadAny_of_ok =http.ReadAll_resp_ok =http.RespClose_ok strings_TrimSuffix fmt_ErrorfPlain zap_Logger__Debug zap_Logger__Warn zap_String zap_Error
+rafthttp_streamReader__dial: rafthttp_urlPicker__pick rafthttp_urlPicker__unreachable rafthttp_streamType__endpoint path_Join types_ID__String types_ID__String =http.Header.Get.wp_proof =http.wp_URLString =http.NewRequest_ok =http.readerHas_nil =http.Header.Set.wp_proof rafthttp_setPeerURLsHeader =http.WithContext_ok rafthttp_serverVersion v3_MustParse rafthttp_compareMajorMinorVersion rafthttp_checkStreamSupport httputil_GracefulClose =http.respReadAny_of_ok =http.ReadAll_resp_ok =http.RespClose_ok strings_TrimSuffix fmt_ErrorfPlain zap_Logger__Debug zap_Logger__Warn zap_String zap_Error
 rafthttp_streamReader__pause:
 rafthttp_streamReader__resume:
 rafthttp_streamReader__run: rafthttp_streamReader__dial rafthttp_streamReader__decodeLoop rafthttp_streamType__String rafthttp_peerStatus__activate rafthttp_peerStatus__deactivate types_ID__String errors_Is transport_IsClosedConnError rate_Limiter__Wait zap_Logger__Info zap_Logger__Warn zap_String zap_Error

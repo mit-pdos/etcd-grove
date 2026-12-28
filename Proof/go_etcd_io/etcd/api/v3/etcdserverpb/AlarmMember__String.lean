@@ -1,81 +1,70 @@
 /-
-The trust boundary: `etcdserverpb.AlarmMember.String()` (`api/etcdserverpb/rpc.pb.go:4008`, trusted:
-`protoimpl.X.MessageStringOf(x)`, protobuf's reflective text format; d4-status-srv, 2026-12-21, #101 items 4/10).
-
-As `RangeRequest.String` (etcd-grove#94 N8): the table entry is pinned by the package's `Assumptions` to an `opaque`
-body (`TrustedCode/`, goose `trusted`); the axiom is `AlarmMember.String.implOk`, of that body, with the model witness
-`AlarmMember.String.implOk_witness`, and `AlarmMember.String.wp_proof` is a theorem from it.
-
-Why the claim holds of Go's body (protobuf-go v1.36.12, the fork's pin): `MessageStringOf(m)` is
-`prototext.MarshalOptions{Multiline: false}.Format(m)` (`internal/impl/api_export.go:175-177`); `Format`
-(`encoding/prototext/encode.go:92-101`) returns `"<nil>"` for a nil or invalid message, else marshals with
-`AllowPartial`, `EmitUnknown` and invalid UTF-8 allowed and discards the error: it returns a string, and on a valid
-message (a frozen one, `alarmMemRoC`) it only reads it. The spec claims nothing about the string.
+The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmMember__String.lean` over the method's real body,
+`protoimpl.X.MessageStringOf(x)`: the text method of the message's type (`PbModelText`), which the protobuf
+model's `Format` calls. (An axiom of an `opaque` body until 2026-12-28: `models/README.md`, "The text format".)
 -/
 module
 
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember__String
+public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember__PbModelText
+public import Spec.google_golang_org.protobuf.internal.impl.Export__MessageStringOf
+public import Net.Proof.models_lab.pbtext.WireLemmas
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
+set_option linter.iris.style.nameCheck false
 
 noncomputable section
 
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Iris.ProofMode
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.etcd.api.v3
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
+
+/-- What the text reads, from a frozen alarm member. -/
+theorem AlarmMember.textRo_of_roC (l : Loc) (c : EtcdPb.AlarmMemC) :
+    EtcdPb.alarmMemRoC (GF := GF) l c ⊢ AlarmMember.textRo l := by
+  unfold EtcdPb.alarmMemRoC EtcdPb.alarmMemCells EtcdPb.alarmMemFields pbMsg AlarmMember.textRo EtcdPb.pbUfRo
+  iintro ⟨%Hl, ⟨#F1, #F2⟩, ⟨-, #HU, -⟩, %Huf⟩
+  isplitl []
+  · ipureintro; exact Hl
+  isplitl []
+  · iexists _; iframe F1
+  isplitl []
+  · iexists _; iframe F2
+  iexists _
+  iframe HU
+  ipureintro
+  exact TextWire.wfields_of_ufWire Huf
+
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
-/-- `AlarmMember.String.spec` (`Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmMember__String.lean`) of a body `impl` in place of the table entry. -/
-abbrev AlarmMember.String.implSpec (impl : val) : Prop :=
-  ∀ (r : Loc) (o : EtcdPb.AlarmMemC),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      EtcdPb.alarmMemRoC r o }}
-    (App (App (Val impl) (Val #r))
-      (Val #()))
-  {{ (s : GoString), RET #s; True }}
+set_option goose.wp.extras true
 
-include sem in
-/-- **Trust boundary**: `AlarmMember.String.spec` of the `opaque` body `go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.String.impl` (`TrustedCode/`, goose
-`trusted`; d4-status-srv, 2026-12-21; the form of etcd-grove#94 N8), to which the package's `Assumptions` pin the table entry. Until
-then the axiom `AlarmMember.String.wp_proof` over the entry itself, which an instance could bind to another body. -/
-axiom AlarmMember.String.implOk [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions] : AlarmMember.String.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.String.impl
-
-/-- **A model of `go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.String.impl`**: the body that returns the empty string has `AlarmMember.String.implSpec`, in every
-semantics instance, so interpreting the `opaque` as it turns `AlarmMember.String.implOk` into this theorem. -/
-theorem AlarmMember.String.implOk_witness :
-    AlarmMember.String.implSpec (GF := GF) (hG := hG)
-      (λ: "r", λ: <>, #(go!"") : val) := by
-  intro r o
-  wp_start
+theorem AlarmMember.String.wp_proof
+    (wp_MessageStringOf : impl.Export.MessageStringOf.spec (GF := GF) (hG := hG))
+    (wp_PbModelText : AlarmMember.PbModelText.spec (GF := GF) (hG := hG)) :
+    AlarmMember.String.spec (GF := GF) (hG := hG) := by
+  have hT : go.typeSetContains (go.GoType.PointerType etcdserverpb.AlarmMember.ty)
+      google_golang_org.protobuf.encoding.prototext.pbModelText.ty = true := by go_type_set
+  intro p o
+  wp_start as #Hm
+  ihave #Hro := AlarmMember.textRo_of_roC p _ $$ Hm
+  ihave #HX := google_golang_org.protobuf.protoimpl_X_load $$ []
+  · iPkgInit
+  wp_auto
+  wp_apply (wp_MessageStringOf _ _ _ _ _ hT (wp_PbModelText p)) $$ [$Hpkg $Hro] as %s -
+  try wp_auto
   iapply HΦ
   itrivial
 
 end proof
-
-section link
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
-
-/-- `AlarmMember.String.spec` from the axiom on the body the `Assumptions` pin the entry to. -/
-theorem AlarmMember.String.wp_proof : AlarmMember.String.spec (GF := GF) (hG := hG) := by
-  intro r o
-  wp_start as Hpre
-  wp_apply (AlarmMember.String.implOk r o) $$ [$Hpkg $Hpre]
-  iexact HΦ
-
-end link
 
 end EtcdGrove
 end Perennial

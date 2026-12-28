@@ -431,7 +431,7 @@ theorem featuregate.featureGate.SetFromMap.wp_proof
     · ipureintro; rfl
     iintro %asl ⟨Hasl, -⟩
     try wp_auto
-    wp_apply (featuregate.wp_sprintfEnabled wp_Sprintf ne _ (featuregate.setGates K E M) (hfit hsetok)) $$ [$Hasl] as %msg -
+    wp_apply (featuregate.wp_sprintfEnabled wp_Sprintf ne _ (featuregate.setGates K E M)) $$ [$Hasl] as %msg -
     · iexact Hne
     try wp_auto
     wp_apply wp_Info $$ []

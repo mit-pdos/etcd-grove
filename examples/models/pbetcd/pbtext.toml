@@ -1,0 +1,16 @@
+# models/protobuf/pbgen.py's text mode (--pbtext, pbgen_text.py) over the messages whose String() etcd's
+# server formats: raftpb.ConfState, etcdserverpb's AlarmMember, RangeRequest and InternalRaftRequest,
+# and what they reach (TxnRequest, Compare, RequestOp, ...); and the two structs of etcdserverpb's
+# raft_internal_stringer.go that replace a value by its size, which are no generated messages.
+# pbmodel_forks.py writes the methods into a scratch copy of the forks and tests them there:
+#     examples/models/pbetcd/pbmodel_forks.py --text-only
+[protobuf]
+imports = { etcdserverpb = "go.etcd.io/etcd/api/v3/etcdserverpb", raftpb = "go.etcd.io/raft/v3/raftpb" }
+roots = ["raftpb.ConfState", "etcdserverpb.AlarmMember", "etcdserverpb.RangeRequest",
+         "etcdserverpb.InternalRaftRequest"]
+
+# types: unexported struct types with protobuf tags; keep: functions that use them, so that the
+# program that dumps their descriptors holds their types
+[legacy]
+types = ["etcdserverpb.loggablePutRequest", "etcdserverpb.loggableValueCompare"]
+keep = ["etcdserverpb.NewLoggableTxnRequest"]

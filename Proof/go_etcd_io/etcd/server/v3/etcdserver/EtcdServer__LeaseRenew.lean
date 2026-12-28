@@ -5,7 +5,7 @@ Rocq counterpart); the lease-renew plan (2026-11-01).
 On the leader: `ensureLeadership`, `waitAppliedIndex` (unless `FastLeaseKeepAlive` finds the lease),
 `checkLeaseRenew`, then the lessor's `Renew`; on `ErrNotPrimary` (or not the leader), the forwarding
 loop: `waitLeader`, `checkLeaseRenew`, `RenewHTTP` to each of the leader's peer URLs, over the
-`context.WithTimeout` child of a weak context (`v3rpc.wp_WithTimeout_weak`, k8s 7f-4 Addendum T-k).
+`context.WithTimeout` child of a weak context (`v3rpc.wp_WithTimeout_srv`, k8s 7f-4 Addendum T-k).
 After the loop, the child's `Err()` is `nil`, a context error or etcd's no-leader error: on a context
 error the switch's default case (an unexpected context error, logged) is unreachable (`errors.Is` of
 an error with itself is `true`, `errors.IsCtxErr`); otherwise (`errors.IsStatusErr`) it may be
@@ -181,10 +181,11 @@ local macro "renew_forward" : tactic => `(tactic| (
   wp_apply hReqT (structFieldRef EtcdServer go!"Cfg" s) rv.electionTicks rv.tickMs as %tmo -
   · iframe #
   (try wp_auto)
-  wp_apply v3rpc.wp_WithTimeout_parent ctx1 cd tmo $$ [Hetok]
-    as %cctx %γc %cancel %dl ⟨-, Hetok, #Hcancel, #Hcctx, #Hcfld, #Hccause⟩
+  wp_apply v3rpc.wp_WithTimeout_srv ctx1 tmo $$ [Hetok]
+    as %cctx %γc %cancel %dl ⟨Hetok, #Hchild⟩
   · iframe #; iframe Hetok; try iPkgInit
-  ihave #Hcvf := v3rpc.withTimeoutWeak_valueFrom ctx1 cctx $$ Hcfld
+  iunfold v3rpc.timeoutChild at Hchild
+  icases Hchild with ⟨#Hcancel, #Hcctx, #Hcvf, #Hccause⟩
   (try wp_auto)
   ihave #Hnetw' : http.netCtxOk cctx $$ []
   · iapply http.netCtxOk_of_netCtxOkC
@@ -510,7 +511,7 @@ theorem EtcdServer.LeaseRenew.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     EtcdServer.LeaseRenew.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr γl ctx cd tok id n m
-  wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, Hetok, #Hlib, #HtokC, #Hnet, #Hcause, HRD, #Hpool,
+  wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, Hetok, #Hlib, #Hspc, #HtokC, #Hnet, #Hcause, HRD, #Hpool,
     Htok, Hlgr, Hrrd, %Hbound, #Hprt⟩
   ihave #HpoolB := lease.lessorRdPoolB_intro γl Hbound $$ Hpool
   -- `errors.IsCtxErr` takes `context`'s initialization (errors-is-axioms, 2026-11-22)

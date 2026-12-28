@@ -15,7 +15,7 @@ connection and no dial ever succeeds:
 So no handler ever gets a response writer, a request body or a request the server handed over, and no client ever
 gets a response: those predicates read `False` and their consumers' witnesses hold vacuously. The other predicates
 read what Go gives of a request being built (`NewRequest`, `WithContext`), of a mux and of an error
-(`InterpErr.lean`), and `urlOf` reads as what `url.URL.String` returns (`InterpURL.lean`). `httpCliP` and `httpSrvP`
+(`InterpErr.lean`). `httpCliP` and `httpSrvP`
 are kept (no interpretation): the unit's axioms name them only in premises.
 
 These show that the unit's axioms are jointly satisfiable by a behaviour of Go's net/http, nothing about a request
@@ -95,7 +95,7 @@ def readErrOfRaw.interp [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (rd er
 the `*Request` (go1.27.3 `net/http/request.go:917-925`, `req := &Request{...}`) with `URL: u`, the `*url.URL` `url.Parse`
 returned, and etcd writes none of its fields after (it calls `Header.Set`, which writes the header map, not the
 field; `WithContext` copies the struct into a new one, `request.go:373-381`, which reads all of it, hence the whole
-struct here, not only the `URL` field; `reqURL_okP` reads the URL). The method, host, path and body are read only by
+struct here, not only the `URL` field). The method, host, path and body are read only by
 `RoundTrip`, which fails before reading them. (etcd-grove#94 pinH H1v, 2026-12-16: until then the `URL` field only,
 which a faithful `WithContext` copy cannot load the struct from.) -/
 def reqRestRaw.interp [gs : GooseSemantics] [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF :=

@@ -56,6 +56,11 @@ noncomputable def fieldNum.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] fieldNum.ty
 
+noncomputable def pbModelCompactText.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/golang/protobuf/proto.pbModelCompactText" [])
+
+attribute [irreducible] pbModelCompactText.ty
+
 noncomputable def StructProperties.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"github.com/golang/protobuf/proto.StructProperties" [])
 
@@ -596,6 +601,48 @@ noncomputable def Merge.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.protobuf.proto.Merge []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
   (Val #()))))
 
+/-- CompactTextString returns a compact proto text formatted string of m.
+
+    go: text_encode.go:106:6 -/
+noncomputable def CompactTextString.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc Message.ty))) (Var "m"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(go!""))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #()))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 pbModelCompactText.ty))) (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "x" (App (Val (GoInstruction (GoAlloc pbModelCompactText.ty))) (App (Val (GoInstruction (GoZeroVal pbModelCompactText.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve pbModelCompactText.ty go!"PbModelCompactText"))) (App (Val (GoInstruction (GoLoad pbModelCompactText.ty))) (Var "x"))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore pbModelCompactText.ty))) (Pair (Var "x") (Var "$r0")))))))))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
+
 noncomputable instance info' : PkgInfo pkg_id.github_com.golang.protobuf.proto where
   pkgImportedPkgs := [pkg_id.errors, pkg_id.google_golang_org.protobuf.reflect.protoreflect, pkg_id.google_golang_org.protobuf.proto, pkg_id.google_golang_org.protobuf.runtime.protoiface, pkg_id.sync]
 
@@ -856,6 +903,20 @@ attribute [instance] fieldNum.TypeAssumptions.type_repr
   fieldNum.TypeAssumptions.isUnderlying
   fieldNum.TypeAssumptions.method_set
   fieldNum.TypeAssumptions.ptr_method_set
+
+abbrev pbModelCompactText [GooseExts] : Type := GoInterface
+
+@[reducible] noncomputable def pbModelCompactText.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"PbModelCompactText" (go.signature.Signature [] false [go.string]))])
+
+class pbModelCompactText.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq pbModelCompactText.ty pbModelCompactText.underlying
+  method_set : go.MethodSetIs pbModelCompactText.ty [(go!"PbModelCompactText", (some (go.signature.Signature [] false [go.string])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType pbModelCompactText.ty) []
+
+attribute [instance] pbModelCompactText.TypeAssumptions.underlying
+  pbModelCompactText.TypeAssumptions.method_set
+  pbModelCompactText.TypeAssumptions.ptr_method_set
 
 opaque StructProperties.nonempty_type : NonemptyType.{0}
 def StructProperties : Type := StructProperties.nonempty_type.type
@@ -1147,6 +1208,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   InternalMessageInfo_instance : InternalMessageInfo.TypeAssumptions
   extensionResolver_instance : extensionResolver.TypeAssumptions
   fieldNum_instance : fieldNum.TypeAssumptions
+  pbModelCompactText_instance : pbModelCompactText.TypeAssumptions
   StructProperties_instance : StructProperties.TypeAssumptions
   Properties_instance : Properties.TypeAssumptions
   OneofProperties_instance : OneofProperties.TypeAssumptions
@@ -1164,6 +1226,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   stuck_unfold : FuncUnfold stuck [] stuck.impl
   MessageV2_unfold : FuncUnfold MessageV2 [] MessageV2.impl
   Merge_unfold : FuncUnfold Merge [] Merge.impl
+  CompactTextString_unfold : FuncUnfold CompactTextString [] CompactTextString.impl
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_protoreflect_Assumption : _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Assumptions
   import_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
@@ -1176,6 +1239,7 @@ attribute [instance] Assumptions.Buffer_instance
   Assumptions.InternalMessageInfo_instance
   Assumptions.extensionResolver_instance
   Assumptions.fieldNum_instance
+  Assumptions.pbModelCompactText_instance
   Assumptions.StructProperties_instance
   Assumptions.Properties_instance
   Assumptions.OneofProperties_instance
@@ -1193,6 +1257,7 @@ attribute [instance] Assumptions.Buffer_instance
   Assumptions.stuck_unfold
   Assumptions.MessageV2_unfold
   Assumptions.Merge_unfold
+  Assumptions.CompactTextString_unfold
   Assumptions.import_errors_Assumption
   Assumptions.import_protoreflect_Assumption
   Assumptions.import_proto_Assumption

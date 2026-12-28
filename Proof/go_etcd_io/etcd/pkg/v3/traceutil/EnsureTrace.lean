@@ -38,7 +38,7 @@ local macro "et_new" : tactic => `(tactic| (
   wp_apply hWV ctx ⟨go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty,
       #(zero_val go_etcd_io.etcd.pkg.v3.traceutil.TraceKey)⟩ _ $$ []
     as %c ⟨%Hcnn, -, -, %c', %vs, %Hc, -, #Hmd, #Htx, #Hic, #Htr, -, #Hdel, %q, %Hq, #Hpf, -, -⟩
-  · iframe #; ipureintro; right; right; right; left; rfl
+  · iframe #; iapply context.valueKeyOk_trace
   subst Hc
   (try wp_auto)
   iapply HΦ
@@ -75,9 +75,10 @@ local macro "et_new" : tactic => `(tactic| (
         #(zero_val go_etcd_io.etcd.pkg.v3.traceutil.TraceKey)⟩ c' _ hk)
     iframe Hdel Hsp
   iintro !> #Hlib
-  iapply (context.libCtxOk_of_valueWand (GF := GF) ctx c' ⟨go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty,
+  iapply (context.libCtxOk_of_valueFromParent (GF := GF) ctx c' ⟨go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty,
       #(zero_val go_etcd_io.etcd.pkg.v3.traceutil.TraceKey)⟩ _
-      (by context_libKeys_ne [go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty])) $$ Hdel Hmd Hlib))
+      (by context_libKeys_ne [go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty]))
+  iframe Hdel Hlib))
 
 theorem traceutil.EnsureTrace.wp_proof
     (hGet : traceutil.Get.spec (GF := GF) (hG := hG))

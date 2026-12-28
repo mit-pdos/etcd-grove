@@ -7,8 +7,8 @@
 * The library facts of etcd's wrapper `*cancellableContext` `l` over the `WithCancel` child `c` of
   grpc's run context `ci`: the wrapper's `Value` is promoted from its embedded `Context` field
   (`v3rpc.ccField l ↦□ c`), so a WP fact of `c.Value` is one of the wrapper's
-  (`v3rpc.valueAt_cc`); `c`'s come from `ci`'s chain forms (`context.libCtxOkC`,
-  `trace.spanCtxOkC`, which grpc's model gives of a stream's run context, `srvRawStreamIs`) through
+  (`v3rpc.valueAt_cc`); `c`'s come from `ci`'s chain forms (`context.libCtxOk`,
+  `trace.spanCtxOk`, which grpc's model gives of a stream's run context, `srvRawStreamIs`) through
   `ctxValueFrom ci c` (`v3rpc.wp_WithCancel_cancelCtx`): `v3rpc.wrapperLibCtx`; and nothing at
   net/http's keys, in the chain form (`http.netCtxOkC`, Addendum T-h0): `v3rpc.wrapperNetCtx`.
 -/
@@ -112,6 +112,25 @@ theorem v3rpc.statusErrOk_of_noLeaderErr :
   rw [← h]
   iexact Se
 
+/-- **etcd's no-leader error implements `error`** (`isTypedErr`, what `*cancelCtx`'s `Err()` asserts of
+the error it stored). -/
+theorem v3rpc.isTypedErr_of_noLeaderErr (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      noLeaderErr err ⊢ ⌜_root_.Perennial.context.isTypedErr err⌝ := by
+  iintro ⟨#Hpv, #Hn⟩
+  ihave #Hs := v3rpc.statusErrOk_of_noLeaderErr $$ Hpv
+  ihave #Hst := Hs $$ %err Hn
+  iunfold noLeaderErr at Hn
+  icases Hn with ⟨%e, -, %Heq⟩
+  subst Heq
+  iunfold go_etcd_io.etcd.cache.v3.statusErrOk at Hst
+  ihave #He := Hst $$ %e %rfl
+  icases He with ⟨-, -, -, ⟨-, %hE⟩, -⟩
+  ipureintro
+  simp only [_root_.Perennial.context.isTypedErr, go.typeSetContains_underlying,
+    go.typeSetElemsContains_cons, go.typeSetElemsContains_nil, go.typeSetElemContains, hE]
+  simp [EtcdGrove.noArgStringSig, _root_.Perennial.fmt.noArgStringSig]
+
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **The wrapper's promoted `Value` is its embedded context's**: `(*cancellableContext).Value(k)`
@@ -126,25 +145,6 @@ theorem v3rpc.valueAt_cc (l : Loc) (c : GoInterfaceOk) (k : GoInterface) (R : Go
     go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.cancellableContext.ty)]
   wp_auto
   iapply Hv
-  inext
-  iexact HΦ
-
-/-- **The wrapper has its embedded context's span fact** (`trace.spanCtxOk`). -/
-theorem v3rpc.spanCtxOk_cc (l : Loc) (c : GoInterfaceOk) :
-    (v3rpc.ccField l ↦□ (GoInterface.ok c) : IProp GF) ∗ trace.spanCtxOk c ⊢
-      trace.spanCtxOk (v3rpc.ccCtx l) := by
-  iintro ⟨#Hf, #H⟩
-  unfold trace.spanCtxOk
-  icases H with ⟨%R, #HR, #Hv⟩
-  iexists R
-  iframe #
-  imodintro
-  iintro %Φ !> - HΦ
-  rw [method_unfold (t := go.GoType.PointerType
-    go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.cancellableContext.ty)]
-  wp_auto
-  iapply Hv
-  · itrivial
   inext
   iexact HΦ
 
@@ -188,41 +188,59 @@ theorem v3rpc.ctxInMD_wrapper (l c : Loc) (ci : GoInterfaceOk) :
   ihave #H1 := metadata.ctxInMD_cancel c ci md $$ [$Hc $H]
   iapply v3rpc.ctxInMD_cc; iframe #
 
-/-- **The wrapper has its embedded context's library values** (`libCtxOk`, the WP form). -/
+/-- **The wrapper answers as its embedded context**, as Perennial's chain says: the wrapper's type is one
+`context.value()` does not special-case, so the chain calls its promoted `Value` (`v3rpc.valueAt_cc`). -/
+theorem v3rpc.ctxValue_cc (l : Loc) (c : GoInterfaceOk) (k : GoInterface) (R : GoInterface → Prop) :
+    isPkgInit (PROP := IProp GF) pkg_id.context ∗
+      (v3rpc.ccField l ↦□ (GoInterface.ok c) : IProp GF) ∗ _root_.Perennial.context.ctxValue c k R ⊢
+      _root_.Perennial.context.ctxValue (v3rpc.ccCtx l) k R := by
+  iintro ⟨#Hpkg, #Hf, #H⟩
+  iapply context.ctxValue_raw (v3rpc.ccCtx l) k R (v3rpc.ccCtx_notSpecial l)
+  iapply v3rpc.valueAt_cc
+  iframe Hf
+  iapply context.valueAt_of_ctxValue
+  iframe #
+
+/-- **The wrapper has its embedded context's span fact** (`trace.spanCtxOk`). -/
+theorem v3rpc.spanCtxOk_cc (l : Loc) (c : GoInterfaceOk) :
+    isPkgInit (PROP := IProp GF) pkg_id.context ∗
+      (v3rpc.ccField l ↦□ (GoInterface.ok c) : IProp GF) ∗ trace.spanCtxOk c ⊢
+      trace.spanCtxOk (v3rpc.ccCtx l) := by
+  iintro ⟨#Hpkg, #Hf, #H⟩
+  unfold trace.spanCtxOk
+  iapply v3rpc.ctxValue_cc; iframe #
+
+/-- **The wrapper has its embedded context's library values** (`libCtxOk`). -/
 theorem v3rpc.libCtxOk_cc (l : Loc) (c : GoInterfaceOk) :
     isPkgInit (PROP := IProp GF) pkg_id.context ∗
       (v3rpc.ccField l ↦□ (GoInterface.ok c) : IProp GF) ∗ context.libCtxOk c ⊢
       context.libCtxOk (v3rpc.ccCtx l) := by
   iintro ⟨#Hpkg, #Hf, #H⟩
-  unfold context.libCtxOk metadata.incomingCtxOk metadata.outgoingCtxOk peer.peerCtxOk
-    trace.spanValOk
-  icases H with ⟨⟨%md, #Hi⟩, ⟨%vo, %omd, #Ho, #Hho⟩, ⟨%vp, #Hp, #Hhp⟩, #Hs⟩
+  unfold context.libCtxOk metadata.incomingCtxOk metadata.outgoingCtxOkC metadata.outMD
+    peer.peerCtxOk trace.spanValOk
+  icases H with ⟨⟨%md, #Hi⟩, ⟨%omd, %vo, #Ho, #Hho⟩, ⟨%vp, #Hp, #Hhp⟩, #Hs⟩
   isplitl []
   · iexists md
     iapply v3rpc.ctxInMD_cc; iframe #
   isplitl []
-  · iexists vo, omd; iframe Hho
-    iapply v3rpc.valueAt_cc; iframe #
+  · iexists omd, vo; iframe Hho
+    iapply v3rpc.ctxValue_cc; iframe #
   isplitl []
   · iexists vp; iframe Hhp
-    iapply v3rpc.valueAt_cc; iframe #
-  · iapply v3rpc.valueAt_cc; iframe #
+    iapply v3rpc.ctxValue_cc; iframe #
+  · iapply v3rpc.ctxValue_cc; iframe #
 
 /-- **The library facts of etcd's stream wrapper** (step 3): the `*cancellableContext` `l` whose
 `Context` field holds `c`, a child of grpc's run context `ci` by `WithCancel` (`ctxValueFrom ci c`,
-`v3rpc.wp_WithCancel_cancelCtx`), has the WP-form library values and span fact that the handlers
-take (`libCtxOk`, `trace.spanCtxOk`), from `ci`'s chain forms (`srvRawStreamIs`'s
-`context.libCtxOkC ci`, `trace.spanCtxOkC ci`). -/
+`v3rpc.wp_WithCancel_cancelCtx`), has `ci`'s library values and span fact, which the handlers take. -/
 theorem v3rpc.wrapperLibCtx (l : Loc) (c ci : GoInterfaceOk) :
     isPkgInit (PROP := IProp GF) pkg_id.context ∗
       (v3rpc.ccField l ↦□ (GoInterface.ok c) : IProp GF) ∗
-      _root_.Perennial.context.ctxValueFrom ci c ∗ context.libCtxOkC ci ∗ trace.spanCtxOkC ci ⊢
+      _root_.Perennial.context.ctxValueFrom ci c ∗ context.libCtxOk ci ∗ trace.spanCtxOk ci ⊢
       context.libCtxOk (v3rpc.ccCtx l) ∗ trace.spanCtxOk (v3rpc.ccCtx l) := by
   iintro ⟨#Hpkg, #Hf, #Hfrom, #Hlib, #Hspan⟩
-  ihave #Hlib' := context.libCtxOkC_from ci c $$ [$Hfrom $Hlib]
-  ihave #Hspan' := trace.spanCtxOkC_from ci c $$ [$Hfrom $Hspan]
-  ihave #Hl := context.libCtxOk_of_libCtxOkC c $$ [$Hpkg $Hlib']
-  ihave #Hs := trace.spanCtxOk_of_spanCtxOkC c $$ [$Hpkg $Hspan']
+  ihave #Hlib' := context.libCtxOk_from ci c $$ [$Hfrom $Hlib]
+  ihave #Hspan' := trace.spanCtxOk_from ci c $$ [$Hfrom $Hspan]
   isplitl []
   · iapply v3rpc.libCtxOk_cc; iframe #
   · iapply v3rpc.spanCtxOk_cc; iframe #
@@ -282,17 +300,8 @@ theorem v3rpc.wrapperTrace (l : Loc) (c ci : GoInterfaceOk) :
     iapply Hfrom
     · ipureintro; exact traceutil.traceKeyVal_notIntPtr
     iexact Htr
-  ihave #Hv := context.valueAt_of_ctxValue c traceutil.traceKeyVal (· = GoInterface.nil) $$ [$Hpkg $Hc]
-  ihave #Hw := v3rpc.valueAt_cc l c traceutil.traceKeyVal (· = GoInterface.nil) $$ [$Hf $Hv]
-  iunfold context.valueAt at Hw
-  unfold traceutil.ctxTraceIs
-  iintro !> %Φ HΦ
-  iapply Hw
-  inext
-  iintro %v %hv
-  iapply HΦ
-  ipureintro
-  left; exact hv
+  iapply traceutil.ctxTraceIs_nil
+  iapply v3rpc.ctxValue_cc l c; iframe #
 
 end laws
 

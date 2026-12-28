@@ -46395,3 +46395,44 @@ shows `NOSPACE` and its own first disarm; if an acknowledged put is lost; or if 
   refused. A plan with its workloads dropped (`Deployment.directPlan`, the direct Maintenance runs) therefore keeps the quota workload when the
   deployment has a quota; nothing runs it.
 * **The store is compacted at the current revision**, so the start gives `cret = 0` to a quota deployment.
+
+## A message's `String()`: specs of ownership, and the method as a hypothesis (2026-12-28 · branch `zp3-textfmt-proofs/2026-12-28`)
+
+A generated `String()` runs over the protobuf model: `MessageStringOf` calls `prototext`'s `Format`, which calls the message's own
+generated `PbModelText` (`models/README.md`, "The text format").
+
+* **The text is not in any spec.** Its callers only log it, and protobuf-go chooses its spaces at random (`pbtext.Choose`). The
+  encoder's specs say who owns the buffer (`ownEncoder`), and `String` returns some string.
+* **The dispatch is generic in the type.** `Format`'s and `MessageStringOf`'s specs take the type's method set
+  (`go.typeSetContains T pbModelText`) and the method's own triple, with any pre and post. So one proof serves every message, and
+  the model's stuck branch is excluded by the type, not by a premise on the caller.
+* **Unknown fields need `ufWire`.** The real `marshalUnknown` panics on malformed ones, so `WriteUnknown` requires `WFields 10001`
+  (`wfields_of_ufWire`, from what `pbMsg` already holds). Its proof is by induction on the length, a group's body being shorter.
+* **`protoimpl`'s package fact is `X`'s address, not `nil`.** `X` is an empty struct, whose points-to says nothing else.
+* **`Choose` is never translated**: its Go body returns `false`. `etc/pbtext-choose-check.py` (in the gates) refuses any binding but
+  `internal.gomodel.Choose.impl`.
+* **A type's own specs and proofs are generated** (`etc/gen-pbtext-proofs.py`, from the translation's field list): `M.textRo l`
+  is every exported field, some value, read-only, and the unknown fields, well-formed (`WFields 10001`); it is persistent, so the methods give
+  nothing back. The `String` specs keep their callers' predicates and derive `textRo` (`RangeRequest.textRo_of_roC`).
+
+## Spans with tracing off only: `trace.isSpan` is otel's two no-op spans (2026-12-28 · #102, branch `zp3-ax-ctx-c/2026-12-28`)
+
+**Supersedes** the span part of "`trace.SpanFromContext`'s `isContext` arm" and "k8s 7f-4 Revision 2", where `isSpan` was any span whose
+methods the caller stated, so that a server with tracing on was covered by assumption.
+
+* **`trace.isSpan` is pure**: a `noopSpan`, or a `noop.Span` with the zero `SpanContext`. Those are the spans otel makes with tracing
+  off, and their methods are translated, so the method facts (`trace.isSpanRaw`) are a theorem (`trace.isSpan_raw`).
+* **Tracing on is given up, on purpose.** `v3rpc.grpcCfgOk` says `EnableDistributedTracing` is false, which holds of every program
+  verified here. With the new `isSpan`, `otelgrpc.NewServerHandler`'s axiom would be false (its handler puts an SDK span in
+  the request's context), so it is deleted, and the arm of `v3rpc.Server` that calls it is dead.
+* **`Tracer.Start` takes `trace.spanCtxOk ctx`**: the no-op tracer may return `ctx`'s own span. `Range`, `RangeStream` and
+  `LeaseRenew` call `Start` on their caller's context, so they take it too.
+* **A gate keeps it so**: `etc/stdlog-check.py` lists the functions that make or attach another span (`otelgrpc.NewServerHandler`,
+  `sdk/trace.NewTracerProvider`, `traceutil.Init`, `trace.ContextWithSpanContext`, `trace.ContextWithRemoteSpanContext`, the methods `TagRPC` and
+  `HandleRPC` of otelgrpc's handler) and fails on any spec, axiom or theorem that names one.
+* **Evidence that nothing else stores a span**: `examples/premisefix/streamctx`, `TestRunCtxNoSpan`.
+* **Rejected:** `isSpan` with a remote parent's `nonRecordingSpan`. Only otelgrpc's handler attaches one.
+
+**`context.WithValue` is a theorem.** The facts about a context's values (`libCtxOk`, `startTimeOk`, `ctxTraceIs`, `spanValOk`,
+`peerCtxOk`, `keepAliveOk`) are in Perennial's chain form (`context.ctxValue`), which follows Go's `value` down the parent fields. They
+were a triple about calling `Value`, which the real `WithValue` could not carry from a parent it knows nothing of.

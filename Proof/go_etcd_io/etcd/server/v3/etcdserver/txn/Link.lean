@@ -91,6 +91,7 @@ public import Proof.go_uber_org.zap.String
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReplyLentLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbText.Linked
 
 @[expose] public section
 
@@ -112,10 +113,6 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 theorem traceutil.wp_TODO :
     EtcdGrove.traceutil.TODO.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.TODO.wp_proof
-
-theorem traceutil.wp_Get :
-    EtcdGrove.traceutil.Get.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.Get.wp_proof traceutil.wp_TODO
 
 theorem traceutil.Trace.wp_IsEmpty :
     EtcdGrove.traceutil.Trace.IsEmpty.spec (GF := GF) (hG := hG) :=
@@ -289,9 +286,9 @@ theorem wp_WarnOfExpensiveReadOnlyRangeRequest [ExtSemantics clockExt] [ClockSem
     EtcdGrove.txn.WarnOfExpensiveReadOnlyRangeRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.WarnOfExpensiveReadOnlyRangeRequest.wp_proof wp_isNil wp_warnOfExpensiveGenericRequest
 
-theorem wp_NewLoggableTxnRequest :
+theorem wp_NewLoggableTxnRequest [HasExt reflectExt] :
     EtcdGrove.NewLoggableTxnRequest.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.NewLoggableTxnRequest.wp_proof
+  EtcdGrove.NewLoggableTxnRequest.wp_proof EtcdGrove.txnRequestStringer.String.wp
 
 theorem ResponseOp.wp_GetResponseRange :
     EtcdGrove.ResponseOp.GetResponseRange.spec (GF := GF) (hG := hG) :=
@@ -343,6 +340,10 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
+
+theorem traceutil.wp_Get :
+    EtcdGrove.traceutil.Get.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.traceutil.Get.wp_proof traceutil.wp_TODO
 
 theorem context.wp_WithValue [HasExt reflectExt] :
     EtcdGrove.context.WithValue.spec (GF := GF) (hG := hG) :=

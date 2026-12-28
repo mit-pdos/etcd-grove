@@ -90,7 +90,7 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proofErr (Er : GoInterface → IP
     iapply HΦ
     ileft; iapply errOrNil_ne Er _ (by assumption) $$ Herr2
   try wp_auto
-  wp_apply hDup cfg.InitialPeerURLsMap' m urls $$ [] as %dup -
+  wp_apply hDup cfg.InitialPeerURLsMap' m urls Hplain $$ [] as %dup -
   · iframe #
   wp_if_destruct
   rotate_left

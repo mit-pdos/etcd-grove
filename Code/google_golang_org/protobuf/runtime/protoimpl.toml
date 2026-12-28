@@ -1,5 +1,6 @@
 # Only the three aliases that protobuf messages' fields have, to their targets in
 # internal/impl (MessageState) or their underlying types (SizeCache, UnknownFields);
+# and (2026-12-28) the variable `X`, an `impl.Export` (no field), whose methods the generated messages call;
 # the rest is names only.
-translate = ["!*", "MessageState", "SizeCache", "UnknownFields"]
+translate = ["!*", "MessageState", "SizeCache", "UnknownFields", "X"]
 imports = ["!*", "google.golang.org/protobuf/internal/impl"]

@@ -29,10 +29,10 @@ theorem membership.newMember.wp_proofOne
     [go_etcd_io.etcd.client.pkg.v3.types.Assumptions]
     (hSS : types.URLs.StringSlice.spec (GF := GF) (hG := hG)) :
     membership.newMember.specOne (GF := GF) (hG := hG) := by
-  intro name sl us id l
+  intro name sl us id l Hplain
   wp_start as #Hsl
   wp_auto
-  wp_apply (hSS sl us) $$ [] as %out ⟨%ss, Hout, %Hss⟩
+  wp_apply (hSS sl us Hplain) $$ [] as %out ⟨%ss, Hout, %Hss⟩
   · iframe #
   iapply HΦ
   iframe

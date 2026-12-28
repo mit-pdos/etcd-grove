@@ -63,7 +63,7 @@ theorem store.Get.wp_proof
     (wp_Record : metrics.OperationLatencyTracker.Record.spec (GF := GF) (hG := hG)) :
     store.Get.spec (GF := GF) (hG := hG) := by
   intro _ Obj _ sp c ci cd key opts out o0 rv0 k n Q hQ
-  wp_start as ⟨Hlt, #Hst, %Hpre, #Hctx, #Hce, #Hk8, Hout, Hau⟩
+  wp_start as ⟨Hlt, #Hst, %Hpre, #Hctx, #Hce, #Hk8, #Haud, Hout, Hau⟩
   imod machineClockLb_min with #Hmclk
   obtain ⟨hk, hkl, hrv⟩ := Hpre
   ihave #Hst0 := Hst
@@ -100,11 +100,7 @@ theorem store.Get.wp_proof
   rw [hk] at Hpk
   obtain ⟨rfl, rfl⟩ := Hpk
   (try wp_auto)
-  ihave #Hk8a := Hk8
-  iunfold k8sctx.k8sCtxOk at Hk8a
-  icases Hk8a with ⟨#Haud, -, -⟩
-  wp_apply wp_GetAuditIDTruncated ci $$ [] as %aid -
-  · iframe #
+  wp_apply wp_GetAuditIDTruncated ci $$ [$Haud]
   wp_apply wp_String as %kv0 -
   wp_apply wp_String as %kv1 -
   (try wp_auto)

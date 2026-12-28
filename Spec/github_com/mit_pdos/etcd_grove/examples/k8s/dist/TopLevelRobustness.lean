@@ -76,6 +76,18 @@ deployments, refuses malformed ones, and the real path runs.
   (`examples/etcd/dist/server`'s and `examples/k8s/dist`'s, which include their imports' classes) and
   the `log` model.
 
+**Netlink replies come from the kernel** (a closed-world assumption, like the one that only the deployment's
+programs listen at its addresses): `netutil.GetDefaultHost`, which the initializer of etcd's `server/embed`
+calls (every member imports it: its program runs etcd's own `main` as one of its two start-ups), reads the
+machine's routes over a netlink socket, and its axiom assumes that every reply on that socket comes from the
+kernel. No reply of the kernel makes the Go code panic. A forged one can: a process with `CAP_NET_ADMIN` in
+etcd's network namespace could send it, and the deployments run no such process (coordinator-E, #102
+8093172683; `Proof/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`).
+
+**No SIGINT or SIGTERM is delivered** (a closed-world assumption, like the netlink one): etcd's own `main`
+stops the member on either (`osutil.HandleInterrupts`), which the proofs do not cover, and the deployments
+send neither (`os.signal.Notify.implOkQuietSigs`, `Proof/os/signal/ImplOk.lean`).
+
 No function contract is an assumption: each is a per-function axiom in the function's own file, or a
 theorem.
 

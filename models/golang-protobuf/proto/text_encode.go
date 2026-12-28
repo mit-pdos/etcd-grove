@@ -103,7 +103,17 @@ func MarshalTextString(m Message) string { return defaultTextMarshaler.Text(m) }
 func CompactText(w io.Writer, m Message) error { return compactTextMarshaler.Marshal(w, m) }
 
 // CompactTextString returns a compact proto text formatted string of m.
-func CompactTextString(m Message) string { return compactTextMarshaler.Text(m) }
+func CompactTextString(m Message) string {
+	// MODEL: compactTextMarshaler.Text(m), which walks the message by reflection. The model calls the
+	// method models/protobuf/pbgen.py's text mode writes into the type's own package (pbtext_gen.go):
+	// pbgen_text.py, THE LEGACY TYPES, is the claim that the two agree, a nil pointer included.
+	if x, ok := m.(pbModelCompactText); ok {
+		return x.PbModelCompactText()
+	}
+	// MODEL: not modelled (stuck): a message whose type has no compact text method
+	stuck()
+	return "" // (not reached: stuck does not return)
+}
 
 var (
 	newline         = []byte("\n")
