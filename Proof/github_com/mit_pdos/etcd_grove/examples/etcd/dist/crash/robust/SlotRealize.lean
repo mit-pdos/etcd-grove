@@ -2,7 +2,7 @@
 
 **PROTOTYPE (issue #92, M0 item 6; branches `robust-scaffold-real{,2}/2026-12-09`, not for landing).** Today's slot realizes
 the member-disk interface (`Facade.lean`, `NewServerFacade.lean`): `I_slot`, the interface built from today's pieces,
-its laws from today's laws, and the bridge back to theorem A.
+and its laws from today's laws. (Its bridge back to theorem A, `etcdBootCOff_viaSlot`, was deleted on 2026-12-27, #102 8128618881.)
 
 * `I_slot C cfg id KeepB KeepBc`:
   - `disk` at `.fresh`: `memberFirstL` less proto's rows (`slotDiskF`: the incarnation key's claims entry, key fact
@@ -22,8 +22,6 @@ its laws from today's laws, and the bridge back to theorem A.
   F/FTP/backend laws), (5) `restCrash` from the same crash law at `memberKeepS`'s pre-boot arm: **proved** over those
   laws. (2) `boot`: proved (`slot_boot`, per arm). (4) `newServer`: proved (`SlotNewServer.lean`, per arm: today's
   `NewServer` step past the slot's closing).
-* `etcdBootCOff_viaSlot`: theorem A's statement, proved by `etcdBootCOff_R` at `I_slot` and `I_slot_laws` (so A's
-  hypotheses are exactly what the interface's laws need of today's slot; no `sorry`).
 
 Findings (R1-R4) are in `SCAFFOLD.md`'s section "Item 6".
 -/
@@ -858,106 +856,6 @@ theorem I_slot_lawsB0 [HasExt reflectExt] (c : ClusterNames) (d : Deployment) (b
 
 end laws
 
-
-/-! ## The bridge back to theorem A -/
-
-section bridge
-
-open Iris.ProgramLogic Robustness Net etcdstart
-open github_com.mit_pdos.etcd_grove.examples.etcd.dist
-
-variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
-attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
-  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
-
-set_option maxHeartbeats 1600000 in
-/-- **The bridge: theorem A from `etcdBootCOff_R` at `I_slot`** (theorem A's statement, `etcdBootCOff_holds`'s, word
-for word): its hypotheses are what `I_slot_laws` takes of today's pieces. `hcrash` is A's own (P6 from `hF0e`, `hR` and
-the proved F/FTP/backend laws); (1) from the proved `memberFirst_of_share_law_holds`; (2) over lean's
-`wp_MarshalBootConfChange`; (4) over `hNSF`, `hNSC`, `hBK`, `hCrashC` and A's `Hd`, `Hcls`, `Hfips`, `Hp`'s `EtcdEnv`. -/
-theorem etcdBootCOff_viaSlot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
-    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
-    [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (hlegacy : d.NoMaint) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
-    (σs σc σn : List state) (Hp : BootPremises d σs σc σn) (Hfips : crypto.fips140.GodebugFips140Off)
-    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") (hhost : netutil.GetDefaultHost.law) :
-    letI := etcdNetExtsCrashInterpD4b
-    ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
-    (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
-      memberCrash.memberFirstCrashF0e.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-        (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)) etcdCQ) →
-    (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
-      memberCrash.memberFirstCrashR.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-        (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)) etcdCQ) →
-    (∀ [π : NetProtoGS] (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF)
-        (ctxs : List (List w8)),
-      NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-        (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
-          (memberCrash.memberKbOf (memberIdD d i) (bkImage.KeepB (G := G)))
-          (memberCrash.memberKbcOf (memberIdD d i) (bkImage.KeepBc (G := G))))
-        (.fresh ctxs)) →
-    (∀ [π : NetProtoGS] (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF)
-        (w : DirImage),
-      NewServer.armE.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-        (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
-          (memberCrash.memberKbOf (memberIdD d i) (bkImage.KeepB (G := G)))
-          (memberCrash.memberKbcOf (memberIdD d i) (bkImage.KeepBc (G := G))))
-        (.crashed w)) →
-    (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
-      Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
-    (∀ (L : GooseLocalGS etcdDistGF), ∀ [MemStorReg etcdDistGF],
-      bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
-    (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF), ∀ [MemStorReg etcdDistGF],
-      bootstrap.firstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
-    -- (#99 boot9, as `etcdBootCOff_holds`) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds`
-    (∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) →
-    -- (mainarm, 2026-12-28) each member's other arm, etcd's own main, over this realization (`EtcdMainArm.lean`): open
-    (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
-      Robust.EtcdMainArm (I_slotD c d boot i (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G))) c d (d.withClientPlan d) boot i none (memberAddrD c d i)) →
-      ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
-        ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
-          ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
-            Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
-              m.1 (extLocal Fs.fsExt m.2.world).env (Pc i)⌝ ∗
-          ⌜∀ (j : Nat) (m : Expr × state), (clients d σc ++ nodeMachines d σn)[j]? = some m →
-            Net.DistBootWpSLT etcdThreads 0 etcdSteps m.1 m.2 (Ps j)⌝ ∗
-          ([∗list] i ↦ m ∈ servers d σs, ∀ L : GooseLocalGS etcdDistGF,
-            ⌜L.goose_go_local_context = lctx⌝ -∗
-            ⌜@ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads⌝ -∗
-            Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
-            ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
-          [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  intro G hb hF0e hR hNSF hNSC hServe hCrashC hBK hCL hEM
-  have Henv : EtcdEnv d := by obtain ⟨_, _, Henv, -⟩ := id Hp; exact Henv
-  have hrb62 : ReceiptBoundLe etcdDistGF (2 ^ 62) := ⟨by unfold etcdSteps at hb; omega⟩
-  have hcrash : ∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
-      memberGen_crash.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-        (memberCrash.memberKeepS (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-          (memberCrash.memberKeepFOf (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-            (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
-          (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
-        etcdCQ := fun boot c i =>
-    have hS := memberCrash.memberFirstCrash_split _ _ _ _ _ etcdCQ
-      (memberCrash.memberFirstCrashF_law_holds _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1)
-        (bkImage.memberBackend_law_KeepB _ _) bkImage.memberBackendF_law_KeepB
-        (memberCrash.memberFirstCrashF0_law_holds _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) rfl hrb62
-          (hF0e boot c i))
-        (memberCrash.memberFirstCrashFTP_law_holds _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) rfl hrb62
-          bkImage.memberBackendF_law_KeepB)) (hR boot c i)
-    memberCrash.memberGenS_crash_law_holds _ _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) hS.1 hS.2
-      (bkImage.memberBackend_law_KeepB _ _) (bkImage.memberBackend_law_KeepBc _ _)
-  exact etcdBootCOff_R d Hd hlegacy Hcls σs σc σn Hp Hfips Hmux hhost hb
-    (fun _ boot c i => I_slotD c d boot i (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
-    (fun boot c i hok => I_slot_laws c d boot i _ _ hok Hd Hcls Henv Hfips hb
-      (memberFirst_of_share_law_holds Hd Hcls.1 hb c boot i) (hcrash boot c i)
-      (fun L => _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange (hG := ⟨G, atCtx L⟩))
-      (hNSF i) (hNSC i) (fun L => hBK L) hCrashC hCL)
-    hServe hCL hEM
-
-end bridge
 
 end Robust
 end etcd_dist

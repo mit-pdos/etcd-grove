@@ -51,11 +51,11 @@ theorem srvStop.image_inputsL (L : SrvLent GF) (s : Loc) (cfg : go_etcd_io.etcd.
         ⌜γrn.wal.h.dir = srvWalDirOf dd⌝) ∗
       (∃ qp, walAreaHeld γrn.wal.h.toWalA qp) ∗ L.RD := by
   unfold srvStop.restL
-  iintro ⟨⟨Hl, Ha, Hr, Hret, Hcp, Hreg, #Hdd, #Hwd, ⟨%st, #Hst, %Hw⟩, Hwa, Hrd⟩, #Hdir⟩
+  iintro ⟨⟨Hg, Hl, Ha, Hr, Hret, Hcp, Hreg, #Hdd, #Hwd, ⟨%st, #Hst, %Hw⟩, Hwa, Hrd⟩, #Hdir⟩
   iunfold srvDataDir at Hdir
   icases Hdir with ⟨-, #Hwd'⟩
   icombine Hwd Hwd' gives %Heq2
-  ihave ⟨H1, H2⟩ := srvStop.cleanupCensus_intro s cfg E $$ [Hl Ha Hr Hret Hcp]
+  ihave ⟨H1, H2⟩ := srvStop.cleanupCensus_intro s cfg E $$ [Hg Hl Ha Hr Hret Hcp]
   · iframe
   iframe H1 H2 Hreg Hwa Hrd
   iexists st
@@ -154,8 +154,8 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
       ⌜E.BkTie = srvBkTie d⌝ ∗ inv shareN (srvShare E.γ d E.γl) ∗ rowOwn E.γ d := by
       exact fun s E lw => srvBeOwn_stopView s E lw) :
     stopCleanupImage.specCrash (GF := GF) (hG := hG) links prs qo CIPc HkS TMt Chan be TMht := by
-  intro L K C k0 rp A Er γg γcx v SP TM cfg dd tag0 hM hoff hEr hdisk
-  iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hrest, #Hdd, Hrds, #Hba, Hvac,
+  intro L K C k0 rp A Er γg γcx v SP TM cfg dd tag0 hM hEr hdisk
+  iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hrest, #Hdd, #Hba, Hvac,
     -, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
   -- the keep's cleanup rows: `Cleanup`'s and the census's parts, the registry, the WAL's directory and area, `L.RD`
   icases srvStop.image_inputsL L C.s cfg C.E C.rn dd $$ [Hrest Hdd] with
@@ -184,7 +184,6 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave #Hsrv' := Hsrv
   iunfold isServerC at Hsrv'
   icases Hsrv' with ⟨%hρ, #HCI, -, ⟨%vf, #Hf⟩, -⟩
-  have hau : C.γr.kv.au = false := by rw [← hρ]; exact hoff
   ihave ⟨%hrev, -⟩ := kvRunM_rev C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa $$ Hkr
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, %Henv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh, -⟩
@@ -203,11 +202,10 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold srvKVInvs at Hkis
   icases Hkis with ⟨#Hkvi, -, #Hrl, #Htie, -, %Hwit, %hNx, -⟩
   ihave #Htp := srvRaftLogInv_termPos hTP _ $$ Hrl
-  icases srvStop.cleanup_pieces C.s C.E $$ Hclp with ⟨⟨%lp, #Hlpa, Hlst⟩, #Hcon⟩
+  icases srvStop.cleanup_pieces C.s C.E $$ Hclp with ⟨Hrds, ⟨%lp, #Hlpa, Hlst⟩, #Hcon⟩
   iunfold srvCleanupOn at Hcon
   ihave Hcon' := Hcon $$ %γa %hM'
   icases Hcon' with ⟨%stl, %R, #Hstla, #HaInv⟩
-  ihave #Hacl := authCloser_of_inv hAC stl R (.on γa) $$ HaInv
   -- the snapshot path's resources at the crash tag `some i0`
   rw [srvSnapOwnL.eq_2, srvSnapResL.eq_2]
   icases Hso with ⟨-, -, Hsr⟩
@@ -256,9 +254,10 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Har with ⟨%hs, %P0, %f0, %T, %be0, Hfu, -, -, Hwh, -, Hpub, Htpa, %Hl, -, -, #Hins, -⟩
   iunfold auth.authOwnFu at Hfu
   icases Hfu with ⟨Hown, -⟩
-  imod stop_authOpen B.E C.γr γa hs sa stl' T d B.E.RD hBam hau Hl hrev B.E.adminGate $$ [Hown Hwh Hpub]
-    with ⟨HoAuth, %RL, -, -⟩
-  · iframe Hrl Hkvi Htie Hown Hwh Hpub Hins
+  imod stop_authRetire γa hs sa stl' T d B.E.RD Hl hrev B.E.adminGate $$ [Hown Hwh Hpub]
+    with ⟨Hcin, Hretd, %RL, -, -⟩
+  · iframe Hown Hwh Hpub Hins
+  ihave #Hacl := authCloser_of_inv hAC stl R (.on γa) T $$ HaInv
   icombine Hstla Hsf gives %Hstl
   obtain rfl : stl = stl' := by
     have h := Hstl
@@ -269,39 +268,39 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold srvRunFieldsAt at Hrf
   icases Hrf with ⟨-, -, -, -, -, -, -, #Hcpa, #Hcpok, -⟩
   ihave Hcr0 := srvStop.census_readers C.s C.E cfg $$ Hcsp
-  iunfold srvStopReaders at Hrds
-  icases Hrds with ⟨Hrds, HlvR⟩
   rw [hBγ] at *
-  ihave Hlv : dghostVar C.E.γlv (DFrac.own 1) false $$ [Hlv HlvR]
-  · ihave Hlv : dghostVar C.E.γlv (DFrac.own (1 : Qp).half) false $$ [Hlv]
-    · rw [← hBlv]; iexact Hlv
-    ihave Hlv := (dghostVar_fractional (GF := GF) C.E.γlv false).fractional (1 : Qp).half (1 : Qp).half |>.2 $$ [Hlv HlvR]
-    · iframe Hlv HlvR
-    iExactEq Hlv; rw [Qp.half_add_half]
-  icases srvEpochOpen_stop L.dfSlot.isSome C.γr.raft.raft.cl C.E.γlv d.γB (srvOpenQ B.E.authMode)
-    $$ [$Hlv $Hhalf] with ⟨Hlv, Hhalf⟩
-  ihave Hhalf : backend.bOpen d.γB (1 : Qp).half $$ [Hhalf HoAuth]
-  · iapply authOpenM_join B.E.authMode d
-    rw [hBam]
-    simp only [authOpenM]
-    iframe Hhalf HoAuth
-  ihave Hrs := (hRS C.E.γ (srvKeepRdN + 1) srvRevokePoolN).2 $$ [Hcr0 Hrds]
-  · iframe Hcr0 Hrds
-  ihave Hrs := (hRS C.E.γ (srvKeepRdN + 1 + srvRevokePoolN) 1).2 $$ [Hrs Hrdk]
-  · iframe Hrs Hrdk
-  rw [srvKeepRdN_total]
-  ihave Hwand : iprop(mvcc.api.mvccClosed C.E.γ ∗ mvcc.api.mvccReaders C.E.γ mvcc.api.mvccReaderN ∗
+  ihave Hlv : dghostVar C.E.γlv (DFrac.own (1 : Qp).half) false $$ [Hlv]
+  · rw [← hBlv]; iexact Hlv
+  -- (#102 item 6, 2026-12-27) with the requests', which `run` collected after `s.wg.Wait()`
+  ihave Hrs := srvReqRdStock_whole hRS C.E.γ C.E.γlv $$ [Hcr0 Hrdk Hrds Hlv]
+  · iframe Hcr0 Hrdk Hrds Hlv
+  icases Hrs with ⟨Hrs, Hlv⟩
+  -- (#102 item 6) the auth store's `Close` gives the backend's whole currency, with which the auth readers' share of the
+  -- open token comes home (`stop_authRelease`)
+  ihave Hwand : iprop((auth.tpAdmin stl (.on γa) ∗ auth.authShutM (.on γa) ∗ auth.closeOut (.on γa) T) ∗ dghostVar C.E.γlv DFrac.discard true ∗ mvcc.api.mvccClosed C.E.γ ∗ mvcc.api.mvccReaders C.E.γ mvcc.api.mvccReaderN ∗
         mvcc.api.mvccBackend C.E.γ srvWindowShare (mvcc.api.etcdStorage d) (B.E.Pk d) ∗ backend.bOpen d.γB backend.rdOpen ={⊤}=∗
-      backend.bOpen d.γB 1 ∗ mvcc.api.mvccBackend C.E.γ srvWindowShare (mvcc.api.etcdStorage d) (B.E.Pk d))
-    $$ [HoA HoM Hhalf HbPl HoMeta]
-  · iintro ⟨Hc, Hr, Hm, HoB⟩
+      backend.bOpen d.γB 1 ∗ mvcc.api.mvccBackend C.E.γ srvWindowShare (mvcc.api.etcdStorage d) (B.E.Pk d) ∗ True)
+    $$ [HoA HoM Hhalf HbPl HoMeta Hretd]
+  · iintro ⟨⟨-, -, Hcout⟩, #Hlvd, Hc, Hr, Hm, HoB⟩
+    imod stop_authRelease γa stl T d B.E.RD B.E.adminGate $$ [Hretd Hcout] with HoAuth
+    · iframe Hins Hretd Hcout
+    -- the share lent to the online Snapshot, back since the requests' readers are
+    imod srvEpochOpen_stop L.dfSlot.isSome C.γr.raft.raft.cl C.E.γlv d.γB (srvOpenQ B.E.authMode)
+      $$ [$Hlvd $Hhalf] with Hhalf
+    ihave Hhalf : backend.bOpen d.γB (1 : Qp).half $$ [Hhalf HoAuth]
+    · iapply authOpenM_join B.E.authMode d
+      rw [hBam]
+      simp only [authOpenM]
+      iframe Hhalf HoAuth
     ihave HbPl := backend.bkRPool_shares _ _ _ $$ [HbPl HoMeta HoB]
     · iframe HbPl HoMeta HoB
     icases HbPl with ⟨-, HoPs⟩
     ihave Hw := stop_census_open hCR C.E.γ d srvWindowShare (B.E.Pk d) $$ [HoA HoM Hhalf HoPs]
     · iframe HoA HoM Hhalf HoPs
-    iapply Hw
-    iframe Hc Hr Hm
+    imod Hw $$ [Hc Hr Hm] with ⟨Hb1, Hm⟩
+    · iframe Hc Hr Hm
+    imodintro
+    iframe Hb1 Hm
   -- the stop commit's request (`commitReq_freeze`)
   ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage $$ []
   · iPkgInit
@@ -327,13 +326,14 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hkv with ⟨%kv, #Hkva, #HisKV, %HkvE⟩
   -- `s.Cleanup()`, at the crash tag `some i0`
   iapply wp_fupd
-  wp_apply hCl C.s lp kv C.E.γ srvWindowShare (B.E.Pk d) stl (auth.tpAdmin stl (.on γa)) C.E.γbe C.E.γlv d
+  wp_apply hCl C.s lp kv C.E.γ srvWindowShare (B.E.Pk d) stl iprop(auth.tpAdmin stl (.on γa) ∗ auth.closeIn (.on γa) T)
+      iprop(auth.tpAdmin stl (.on γa) ∗ auth.authShutM (.on γa) ∗ auth.closeOut (.on γa) T) iprop(True) C.E.γbe C.E.γlv d
       (DFrac.own (1 : Qp).half.half.half) (mvcc.api.mvccW d.gx)
       (batchLockInv B.γ (TMt C.γr.raft.raft.cl tag B.γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) PrS HkC (batchLockInv B.γ (TMht C.γr.raft.raft.cl tag B.γ B.γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) iprop(True) v.compactor (applyThreadOpt B.γ qo st) (freezeYOpt B.γ qo st)
       (some i0)
-    $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hlv Hwand Hst Htpa]
+    $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hlv Hwand Hst Htpa Hcin]
     as ⟨-, -, -, -, -, -, %D, -, Hfile⟩
-  · iframe Hlpa Hlst Hkva HisKV Hop Hrs HmB Hstla Hacl Htpa Hbr Hbe Hg Hlv HB HSC Hwand Hst Hreq Hcpa Hcpok
+  · iframe Hlpa Hlst Hkva HisKV Hop Hrs HmB Hstla Hacl Htpa Hcin Hbr Hbe Hg Hlv HB HSC Hwand Hst Hreq Hcpa Hcpok
   icases Hfile with (Hcd | %hbad)
   rotate_left
   · exact absurd hdisk.2.2.2 hbad

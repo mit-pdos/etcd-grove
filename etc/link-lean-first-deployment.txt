@@ -33,4 +33,5 @@ deployment_WellFormed: deployment_nameOk deployment_kindNames deployment_boundsO
 # the dispatch's accessors (N7-kv)
 deployment_Deployment__Endpoints:
 deployment_Deployment__HealthEndpoints:
+deployment_Deployment__Stops:
 deployment_Deployment__Node:

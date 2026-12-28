@@ -76,10 +76,10 @@ theorem clusterStartDCC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     (fun c i hcret hprefix hs => by
       let a := Skel.Stage1.inputs Skel.Stage1.seamsX π boot c d i
       apply Skel.laws_imgR (Skel.Stage1.realRGuarded (G := G) d π boot c i) c d boot i
-      exact Skel.X04.hypsGuarded_lx c d boot i a Hd hcret Hrb Henv (Or.inl rfl) hprefix hs hCL
+      exact Skel.X04.hypsGuarded_lx c d boot i a Hd hcret Hrb Henv (Or.inl rfl) hprefix hs hCL (stop := d.mayStopAt i)
         (hf := Skel.X04.newServerFresh_law_guarded_lx c d boot i a (fun _ _ _ _ => rfl)
           (fun _ _ _ _ => rfl) Hd hcret Hrb Henv (Or.inl rfl) hprefix hs Hfips hCL))
-    hServe hCL hhost
+    (fun _ _ => rfl) hServe hCL hhost
     (fun c i hcret hprefix hs => Classical.choice (hEM d d boot c i .none Hd hcret Hrb Henv (Or.inl rfl) hprefix hs Hfips Hmux))
   iintro #Hreg Hs
   imod hcs $$ Hreg Hs with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩

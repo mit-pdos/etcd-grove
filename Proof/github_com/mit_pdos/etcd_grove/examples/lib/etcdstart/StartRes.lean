@@ -18,7 +18,7 @@ What a member's starters take of the program's start resources, as three sealed 
   start (rafthttp's timeouts) are read-only.
 * `memberFreshRes name a γn`: what a first-start starter takes, after the cluster's network
   allocation (`alloc1`, `alloc3`): the same, the peer address's protocol reserved for the raft
-  protocol of the network `γn` (`http.httpProtoAtG p (raftProto (netRh γn))`; until 2026-12-04 the right `httpProtoOwn`), and (2026-11-24) its net
+  protocol of the network `γn` (`raftPeerAt γn p`; until 2026-12-04 the right `httpProtoOwn`), and (2026-11-24) its net
   protocols set to net/http's, the right to listen at it now `http.httpAddrFree p` (`http.reserveAddr_at`;
   `notes/axiom-review/http-reserve-addrproto.md`); and (lease 7(b) Phase B, 2026-12-11) every listed peer URL of the
   network answering its raft protocol (`peerAddrsOk γn`, persistent: the allocation's, for `NewServer`'s `#Hpao`).
@@ -92,13 +92,29 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-- **The peer address `p` answers the raft protocol of the network `γn`** (persistent), whose claims say that a
+member may answer the peers' `/leases/internal` (`NetPayload.lans`): what serving etcd's peer handler at `p` takes
+(`EtcdServer.RaftHandler.spec`, whose handler answers it). -/
+def raftPeerAt (γn : NetNames GF) (p : GoString) : IProp GF :=
+  iprop(⌜γn.N.lans⌝ ∗ http.httpProtoAtG p (raftProto (netRh γn)))
+
+instance raftPeerAt_persistent (γn : NetNames GF) (p : GoString) : Persistent (raftPeerAt γn p) := by
+  unfold raftPeerAt; infer_instance
+
+theorem raftPeerAt_intro (γn : NetNames GF) (p : GoString) (h : γn.N.lans) :
+    http.httpProtoAtG p (raftProto (netRh γn)) ⊢ raftPeerAt γn p := by
+  unfold raftPeerAt
+  iintro H
+  iframe H
+  ipureintro; exact h
+
 /-- **What a first-start starter takes** (see the file header): the peer's protocol reserved at
 the cluster's network `γn`. -/
 @[no_expose] def memberFreshRes (name : GoString) (a : MemberAddrs) (γn : NetNames GF) :
     IProp GF :=
   iprop(⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (memberDataDir name) ∗
     (match a.peer with
-      | some p => http.httpAddrFree p ∗ http.httpProtoAtG p (raftProto (netRh γn))
+      | some p => http.httpAddrFree p ∗ raftPeerAt γn p
       | none => emp) ∗
     (match a.client with | some c => netAddrFree c | none => emp) ∗
     peerAddrsOk γn)
@@ -108,7 +124,7 @@ the cluster's network `γn`. -/
     (γ : SrvRaft) (ρ : ReqNames) (id : w64) : IProp GF :=
   iprop(srvDiskImage γ ρ id (memberDataDir name) ∗
     (match a.peer with
-      | some p => http.httpAddrFree p ∗ http.httpProtoAtG p (raftProto (netRh γn))
+      | some p => http.httpAddrFree p ∗ raftPeerAt γn p
       | none => emp) ∗
     (match a.client with | some c => netAddrFree c | none => emp) ∗
     peerAddrsOk γn)
@@ -148,7 +164,7 @@ raft listener, `net.Listen` and `http.Serve`). -/
 theorem memberFreshRes_peer (n : GoString) (a : MemberAddrs) (γn : NetNames GF) (p : GoString)
     (h : a.peer = some p) :
     memberFreshRes (GF := GF) n a γn ⊢
-      (http.httpAddrFree p ∗ http.httpProtoAtG p (raftProto (netRh γn))) ∗
+      (http.httpAddrFree p ∗ raftPeerAt γn p) ∗
         memberFreshRes n { a with peer := none } γn := by
   unfold memberFreshRes
   rw [h]
@@ -159,7 +175,7 @@ theorem memberFreshRes_peer (n : GoString) (a : MemberAddrs) (γn : NetNames GF)
 theorem memberRestartRes_peer (n : GoString) (a : MemberAddrs) (γn : NetNames GF) (γ : SrvRaft)
     (ρ : ReqNames) (id : w64) (p : GoString) (h : a.peer = some p) :
     memberRestartRes (GF := GF) n a γn γ ρ id ⊢
-      (http.httpAddrFree p ∗ http.httpProtoAtG p (raftProto (netRh γn))) ∗
+      (http.httpAddrFree p ∗ raftPeerAt γn p) ∗
         memberRestartRes n { a with peer := none } γn γ ρ id := by
   unfold memberRestartRes
   rw [h]
@@ -193,7 +209,7 @@ theorem memberRestartRes_raft (n : GoString) (a : MemberAddrs) (γn : NetNames G
 theorem memberRestartRes_intro (n : GoString) (p : GoString) (γn : NetNames GF) (γ : SrvRaft)
     (ρ : ReqNames) (id : w64) :
     srvDiskImage (GF := GF) γ ρ id (memberDataDir n) ∗ http.httpAddrFree p ∗
-        http.httpProtoAtG p (raftProto (netRh γn)) ∗ peerAddrsOk γn ⊢
+        raftPeerAt γn p ∗ peerAddrsOk γn ⊢
       memberRestartRes n { peer := some p } γn γ ρ id := by
   unfold memberRestartRes
   simp only

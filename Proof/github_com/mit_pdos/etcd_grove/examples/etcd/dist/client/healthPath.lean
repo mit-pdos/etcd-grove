@@ -38,7 +38,7 @@ theorem healthPath.wp_proof : healthPath.spec (GF := GF) (hG := hG) := by
   all_goals (try wp_auto)
   all_goals iapply HΦ
   all_goals ipureintro
-  all_goals (split <;> first | decide | (exfalso; word))
+  all_goals (split <;> (try split) <;> first | decide | (exfalso; word))
 
 end
 

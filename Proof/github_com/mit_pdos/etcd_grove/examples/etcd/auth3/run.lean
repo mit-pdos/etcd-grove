@@ -122,7 +122,7 @@ theorem serve_member [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
             isGrpcRpcMd addr authnMethod (client.etcdAuthenticateSpecMd γa) ∗
             watchAddrFacts (akV addr ρ R) ∗ auth.modeTag R.tag (.on γa)) }} := by
   iintro %Φ ⟨#Pst, #Psrv, #Pv3, #Ppb, #Heo, #Hlgz, Haddr, Hup, #Honce⟩ HΦ
-  icases etcdstart.memberUpOn_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HE, #Hreq, #Hrd0,
+  imod etcdstart.memberUpOn_served HLv _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HE, #Hsvs, #Hreq, #Hrd0,
     #Hlb, #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, #Htls, #HBF, -⟩
   obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HE
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [HEo]; rfl

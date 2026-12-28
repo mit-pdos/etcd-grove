@@ -202,7 +202,8 @@ theorem etcdBootCOff_realOf [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
     obtain ⟨_, _, h, _⟩ := Hp
     exact h
   exact etcdBootCOff_img d Hd hlegacy Hcls σs σc σn Hp Hfips Hmux hhost hb (Stage1.realR (Stage1.seamsX (G := G)) d)
-    (Stage1.realR_hyps (H (G := G)) d Hd Hcls hb he Hfips) (fun L => Stage1.hServe L) hCL hEM
+    (fun boot c i hs => (Stage1.realR_hyps (H (G := G)) d Hd Hcls hb he Hfips boot c i hs).withStop
+      (X04.start c d boot i (Stage1.inputs Stage1.seamsX _ boot c d i))) (fun L => Stage1.hServe L) hCL hEM
 
 end Perennial.EtcdGrove.etcd_dist.Skel
 

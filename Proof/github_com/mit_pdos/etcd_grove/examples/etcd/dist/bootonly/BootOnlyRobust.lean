@@ -668,7 +668,7 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
   etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
-/-- **Theorem A's open laws but `Serve`** (`etcdBootCOff_viaSlot`'s hypotheses `hF0e`, `hR`, `hNSF`, `hNSC`,
+/-- **Theorem A's open laws but `Serve`** (at today's slot: `hF0e`, `hR`, `hNSF`, `hNSC`,
 `hCrashC`, `hBK`, word for word; not `hServe`: the boot-only program serves nothing), at every Go context, deployment
 and global ghost state. Today's slot realizes the facade's laws from them (`I_slot_laws`); they are open in theorem A
 too, not `sorry`s of this file. (#99 boot9, 2026-12-20) `hNSC` stays at `NewServer.arm.law` (theorem A's is now
@@ -713,8 +713,7 @@ def BootOnlyOpenLaws : Prop :=
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
 
 set_option maxHeartbeats 1600000 in
-/-- **The boot-only start at today's slot**: `etcdBootOnly_R` at `I_slotD` and `I_slot_laws` (as `etcdBootCOff_viaSlot`
-for theorem A), from theorem A's open laws but `Serve`. The realization is generic in `etcdBootOnly_R`: today it is
+/-- **The boot-only start at today's slot**: `etcdBootOnly_R` at `I_slotD` and `I_slot_laws`, from theorem A's open laws but `Serve`. The realization is generic in `etcdBootOnly_R`: today it is
 closed by `I_slot_laws`; the component realization (`I_comp`, `I_comp_laws`) is to close it later, in place of this
 theorem. -/
 theorem etcdBootOnly_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]

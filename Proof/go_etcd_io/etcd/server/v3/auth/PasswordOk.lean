@@ -51,11 +51,15 @@ theorem passwordOkV_iff (γa : auth.AuthNames) (u : GoString) (rev : w64) :
     auth.passwordChecked (GF := GF) (.on γa) u rev GoInterface.nil ⊣⊢ passwordOkV γa u rev := by
   unfold auth.passwordChecked passwordOkV auth.authViewSnap auth.authViewSnapFrom
   constructor
-  · iintro (⟨%h, -⟩ | ⟨-, Hv, Hs⟩)
+  · iintro (⟨%h, -⟩ | ⟨-, Hv, Hs⟩ | H)
     · exact absurd rfl h
     · iframe Hv Hs
+    · -- (#102 item 6) a closed store's answer is `ErrStopped`, not `nil`
+      iunfold auth.authStopped at H
+      icases H with ⟨⟨%e, -, %he⟩, -⟩
+      cases he
   · iintro ⟨Hv, Hs⟩
-    iright
+    iright; ileft
     isplitr
     · ipureintro; rfl
     iframe Hv Hs

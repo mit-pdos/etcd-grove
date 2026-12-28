@@ -21,28 +21,40 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-/-- **A store handle's `HashStorage()` meets the answer contract at its type** (see the file header). -/
+/-- **A store handle is an `interface.mkOk` whose `HashStorage()` meets the answer contract at its type** (see the
+file header). Not through `shapes.law`, whose other rows need the clock and `reflect`. -/
 theorem KV.HashStorage.answer_of_isMvcc (hs : store.HashStorage.answer (GF := GF) (hG := hG))
     (hw : watchableStore.HashStorage.answer (GF := GF) (hG := hG)) (kv : GoInterface) (γ : MvccName) :
     isMvcc (GF := GF) kv γ ⊢
-      ⌜∀ (ty : go.GoType) (v : val), kv = interface.mkOk ty v → KV.HashStorage.answer (GF := GF) ty v⌝ := by
+      ⌜∃ (ty : go.GoType) (v : val), kv = interface.mkOk ty v ∧ KV.HashStorage.answer (GF := GF) ty v⌝ := by
   iintro Hmv
   iunfold isMvcc at Hmv
   icases Hmv with #(⟨Hmv, -⟩ | Hmv)
   · iunfold isMvccPlain at Hmv
     icases Hmv with ⟨%s, %Hk, -⟩
     ipureintro
-    intro ty v he
-    rw [Hk, interface_mkOk_inj] at he
-    obtain ⟨rfl, rfl⟩ := he
-    exact hs s
+    exact ⟨_, _, Hk, hs s⟩
   · iunfold isMvccWatchable at Hmv
     icases Hmv with ⟨%s, %st, %γw, %Hk, -⟩
     ipureintro
-    intro ty v he
-    rw [Hk.1, interface_mkOk_inj] at he
-    obtain ⟨rfl, rfl⟩ := he
-    exact hw s
+    exact ⟨_, _, Hk.1, hw s⟩
+
+/-- The same for the plain contract, which is linked under no thread bound. -/
+theorem KV.HashStorage.contract_of_isMvcc (hs : store.HashStorage.spec (GF := GF) (hG := hG))
+    (hw : watchableStore.HashStorage.spec (GF := GF) (hG := hG)) (kv : GoInterface) (γ : MvccName) :
+    isMvcc (GF := GF) kv γ ⊢
+      ⌜∃ (ty : go.GoType) (v : val), kv = interface.mkOk ty v ∧ KV.HashStorage.contract (GF := GF) ty v⌝ := by
+  iintro Hmv
+  iunfold isMvcc at Hmv
+  icases Hmv with #(⟨Hmv, -⟩ | Hmv)
+  · iunfold isMvccPlain at Hmv
+    icases Hmv with ⟨%s, %Hk, -⟩
+    ipureintro
+    exact ⟨_, _, Hk, hs s⟩
+  · iunfold isMvccWatchable at Hmv
+    icases Hmv with ⟨%s, %st, %γw, %Hk, -⟩
+    ipureintro
+    exact ⟨_, _, Hk.1, hw s⟩
 
 end Perennial.EtcdGrove.mvcc.api
 end

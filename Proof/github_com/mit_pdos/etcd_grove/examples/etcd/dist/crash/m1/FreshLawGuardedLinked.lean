@@ -29,7 +29,7 @@ open Perennial.EtcdGrove.Robust (MemberDur WalAbs DiskImage)
 open Perennial.EtcdGrove.Skel.Model (MOk WOk recover)
 variable [ExtSemantics clockExt] [ClockSemOk]
 attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
-  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasSha256 etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   etcdFsSemOk
 
 section member
@@ -86,8 +86,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     srv_uber_kit_on
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
     mvcc.api.mvccApi_shapes_law
-    mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccRevTok_of_law_holds
-    mvcc.api.mvccApi_mvccRevTok_persistent_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
+    mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccRevSlots_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
     wp_newCorruptionChecker
     (fun _ => mvcc.api.watchableStore.HashStorage.wp_linked_answerH) schema.wp_NewAuthBackend v3compactor.wp_New
     EtcdServer.wp_restoreAlarmsObs EtcdServer.wp_NewUberApplier
@@ -152,14 +151,16 @@ theorem Stage1.liveLaws [π : NetProtoGS] (c : ClusterNames) (d : Deployment)
     (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off)
     -- (#99 boot9) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds` (the landing gate)
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) (pub : Bool := decide (lm ≠ .none)) (backup : Bool := false) :
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) (pub : Bool := decide (lm ≠ .none))
+      (backup : Bool := false)
+      (stop : Bool := false) :
     Robust.MemberDiskI.Laws (ImgR.IB (Stage1.realRGuarded (G := G) d π bl c i))
-      c d bl i d.cfg.auth lm Addr (some (if backup then X04.backupAt c else etcd_dist.server.liveDfAt)) pub (wt := false) := by
+      c d bl i d.cfg.auth lm Addr (some (if backup then X04.backupAt c else etcd_dist.server.liveDfAt)) pub (wt := false) (stop := stop) := by
   let a := Stage1.inputs Stage1.seamsX π bl c d i
   apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
   exact X04.hypsGuarded_lx c d bl i a Hd hcret hb Henv hlx hprefix hs hCL Addr true
     (X04.newServerFresh_law_guarded_lx c d bl i a (fun _ _ _ _ => rfl)
-      (fun _ _ _ _ => rfl) Hd hcret hb Henv hlx hprefix hs Hfips hCL Addr true) pub backup
+      (fun _ _ _ _ => rfl) Hd hcret hb Henv hlx hprefix hs Hfips hCL Addr true) pub backup stop
 
 end member
 attribute [local instance] GooseGlobalGS.gooseInvGS
@@ -216,7 +217,7 @@ theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
     exact h
   refine etcdBootCMode_R_retention (wt := false) d Hd hlegacy Hcls.2 σs σc σn Hp Hfips Hmux hhost hb
     (fun π boot c i => ImgR.IB (Stage1.realRGuarded (G := G) d π boot c i))
-    ?_ ?_ (hCL (G := G))
+    ?_ (fun _ _ => rfl) ?_ (hCL (G := G))
     (fun boot c i hcret hprefix hs => Classical.choice (hEM d d boot c i lm Hd hcret hb he (Or.inr Hcls.2) hprefix hs Hfips Hmux))
   · intro π bl c i hcret hprefix hs
     let a := Stage1.inputs Stage1.seamsX π bl c d i
@@ -224,7 +225,7 @@ theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
     exact X04.hypsGuarded c d bl i a Hd hcret hb he Hcls.2 hprefix hs
       (hCL (G := G))
       (X04.newServerFresh_law_guarded c d bl i a (fun _ _ _ _ => rfl)
-        (fun _ _ _ _ => rfl) Hd hcret hb he Hcls.2 hprefix hs Hfips (hCL (G := G)))
+        (fun _ _ _ _ => rfl) Hd hcret hb he Hcls.2 hprefix hs Hfips (hCL (G := G))) (d.mayStopAt i)
   · intro π L
     rw [Hcls.1]
     exact hServe L

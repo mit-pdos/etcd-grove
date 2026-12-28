@@ -5,7 +5,7 @@
     etc/polwalk.py --ax NAME [--ax NAME] TARGET...     these axioms only
     etc/polwalk.py --selftest                the toys of etc/polwalk-selftest/Selftest.lean
 
-A target or axiom is a name or its last components (`kvInv`, `leaseTimeToLive.implOk`); each must exist. For every axiom that
+A target or axiom is a name or its last components (`kvInv`, `Tracer.Start.implOk`); each must exist. For every axiom that
 reaches a target, prints the target with its signs:
 
     +       the axiom claims it (a postcondition): a stronger text claims more

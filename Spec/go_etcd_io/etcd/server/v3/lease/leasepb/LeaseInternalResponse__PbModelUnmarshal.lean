@@ -34,7 +34,7 @@ abbrev LeaseInternalResponse.PbModelUnmarshal.spec : Prop :=
           ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e⌝ ∗
           e ↦ ({ Msg' := go!"cannot parse invalid wire-format data" } : models_lab.pbcodec.Error)) ∗
           leaseIntRespAny l
-      | some c => ⌜err = GoInterface.nil⌝ ∗ leaseIntRespOwnC l c }}
+      | some c => ⌜err = GoInterface.nil⌝ ∗ leaseIntRespDecC l c }}
 
 end spec
 

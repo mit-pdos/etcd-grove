@@ -4,7 +4,9 @@ the server-construction unit, stage N0 (2026-10-16, D13: `notes/decisions.md`), 
 Settled at unit N1 (2026-10-17) as an axiom at the trust boundary; proved since the auth plan's E2g
 (2026-10-25, `Proof/go_etcd_io/etcd/server/v3/auth/NewTokenProvider.lean`): `decomposeOpts`, the
 simple and no-op providers' constructors proved, the JWT provider's an axiom
-(`newTokenProviderJWT`), and the simple provider's facts added to the post.
+(`newTokenProviderJWT`), and the simple provider's facts added to the post. Since 2026-12-28 the token
+type `"jwt"` is excluded by a premise and that axiom is gone: a server with JWT tokens is **not covered**
+(no server of ours was: `NewServer`'s premise is `cfg.AuthToken = "simple"`).
 -/
 module
 
@@ -30,8 +32,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- `NewTokenProvider(lg, opts, iw, ttl)`: a token provider, or an error (an invalid `opts`): on
-success the provider is not nil (`*tokenSimple`, `*tokenJWT`, `*tokenNop`: a typed pointer in the
+/-- `NewTokenProvider(lg, opts, iw, ttl)`, for options whose token type is not `"jwt"` (the JWT provider's
+constructor, over `crypto` and `golang-jwt`, is not translated): a token provider, or an error (an invalid
+`opts`): on success the provider is not nil (`*tokenSimple`, `*tokenNop`: a typed pointer in the
 interface). For the options `"simple"` and a positive TTL (2026-10-25, the auth plan's E2g) the
 provider is the simple one, with `newTokenProviderSimple`'s facts: its index waiter `iw`
 (read-only; the provider's `info` calls it, whose contract, `simpleWaitOk`, its caller states) and,
@@ -41,10 +44,11 @@ disabled auth store needs (`auth.tokenProviderOff`, `NewAuthStore`'s premise: on
 three providers, the simple one with the admin half of its keeper field; #89 step 1c, 2026-12-05,
 `notes/axiom-review/newauthstore-reqclause.md`, D: until then `NewAuthStore` took only `tp ≠ nil`);
 in the simple case it follows from `simpleOk ∗ simpleAdmin` (`auth.tokenProviderOff_simple`). No path panics (`decomposeOpts`'s
-`strings.Split` has a first field; the JWT constructor returns: its axiom). The logger is nil or a zap logger (`zapLoggerOrNil`; premise fixes 6): Go
+`strings.Split` has a first field). The logger is nil or a zap logger (`zapLoggerOrNil`; premise fixes 6): Go
 logs under `lg != nil`, and the providers replace nil by `zap.NewNop()`. -/
 abbrev auth.NewTokenProvider.spec : Prop :=
   ∀ (lg : Loc) (opts : GoString) (iw : GoFunc) (ttl : time.Duration),
+  (_root_.Perennial.strings.split opts go!",").head! ≠ go!"jwt" →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ zapLoggerOrNil lg }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.NewTokenProvider)) (Val #lg))
       (Val #opts)) (Val #iw)) (Val #ttl))
@@ -61,6 +65,7 @@ authority `auth.tokAuth γt γf ∅` given (the distributed start's) in place of
 (`newTokenProviderSimple.specAt`); its rights' authority stays the caller's. -/
 abbrev auth.NewTokenProvider.specAt : Prop :=
   ∀ (lg : Loc) (opts : GoString) (iw : GoFunc) (ttl : time.Duration) (γt γf : GName),
+  (_root_.Perennial.strings.split opts go!",").head! ≠ go!"jwt" →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ zapLoggerOrNil lg ∗
       auth.tokAuth γt γf ∅ }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.NewTokenProvider)) (Val #lg))

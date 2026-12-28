@@ -17,13 +17,16 @@ public import Perennial.Proof.math.big.Base
 public import Perennial.Proof.strconv.Base
 public import Perennial.Proof.strings.Base
 public import Perennial.Proof.bytes.Base
+public import Perennial.Proof.crypto.sha256.Base
 public import SpecPlan.Spec.PkgInit.encoding.base64
+public import SpecPlan.Spec.PkgInit.encoding.hex
 public import Perennial.Proof.sort.Base
 public import Perennial.Proof.sync.atomic.Base
 public import SpecPlan.Spec.PkgInit.golang_org.x.crypto.bcrypt
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.metadata
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.etcdserverpb
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.errors
 
 @[expose] public section
 noncomputable section

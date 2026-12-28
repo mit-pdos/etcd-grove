@@ -45,13 +45,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- `as.lockedReadTx()` for a caller holding the admin side's authority `hs` and its write token on
 the current backend (`authWHeldM`; the apply thread, outside a batch): the locked read transaction
-is at the latest state (`authReadTxLockedL`); the authority and the token back. -/
+is at the latest state (`authReadTxLockedL`); the authority and the token back. The error is `nil`: the store
+is not closed while there is a write token (`authShut_wHeld`; #102 item 6), so replicas do not differ. -/
 abbrev auth.authStore.lockedReadTx.specL : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode) (hs : List auth.AuthState) (γw : auth.AuthBkNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
       beRd st R M ∗ R ∗ authOwn M hs ∗ authWHeldM M γw ∗ ⌜M.isOn = true⌝ }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"lockedReadTx")) (Val #()))
-  {{ (tx : GoInterface), RET #tx; beRd st R M ∗ authReadTxLockedL tx R M hs ∗ authOwn M hs ∗
+  {{ (tx : GoInterface), RET (PairV #tx #GoInterface.nil); beRd st R M ∗ authReadTxLockedL tx R M hs ∗ authOwn M hs ∗
       authWHeldM M γw }}
 
 end spec
@@ -78,7 +79,20 @@ theorem auth.authStore.lockedReadTx.wp_proofLatest :
   (try wp_auto)
   wp_apply sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hlk, HP⟩
   iunfold beP at HP
-  icases HP with ⟨%be, %γc, Hbe, #Hbeok, Hcu⟩
+  icases HP with ⟨%be, %c, Hbe, Hcl, HP⟩
+  ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
+  ihave ⟨%eS, #HeS⟩ := errStopped_get $$ Herrs
+  wp_auto
+  rcases c with _ | _
+  rotate_left
+  · -- closed: no transaction
+    simp only [↓reduceIte]
+    icases HP with ⟨#Hsh, #Hsci⟩
+    imod (authShut_wHeldM M γw HMon) $$ Hsci Hw Hsh with Hf
+    iexfalso; iexact Hf
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  icases HP with ⟨%γc, #Hbeok, Hcu⟩
   ihave #Hbeok' := beOkM_ok _ _ _ _ HMon $$ Hbeok
   iunfold authBackendOk at Hbeok'
   icases Hbeok' with ⟨%bi, %Hbi, #HRT⟩
@@ -95,8 +109,9 @@ theorem auth.authStore.lockedReadTx.wp_proofLatest :
   inext
   iintro ⟨%sta, Htok, #Hsnap, Hown, Hw, Hcu, %Hlast⟩
   (try wp_auto)
-  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hbe Hcu] as Hrd
-  · inext; iunfold beP; iexists _, γc; iframe Hbe Hbeok Hcu
+  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hbe Hcl Hcu] as Hrd
+  · inext; iunfold beP; iexists _, false; simp only [Bool.false_eq_true, ↓reduceIte]
+    iframe Hbe Hcl; iexists γc; iframe Hbeok Hcu
   iapply HΦ
   iunfold beRd
   iframe Hrd Htk Hown Hw

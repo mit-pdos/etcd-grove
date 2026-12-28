@@ -10,7 +10,7 @@ then `Leases()`, and a panic if the listing has the lease. Lean-first (no Rocq c
 `Main()` returns without panic. The member runs in revocable mode and its
 expiry loop revokes the lease. Why the listing cannot have it: `TimeToLive`'s not-found answer says
 the lease was absent from the lessor's history at an index after its grant (the single-member,
-first-incarnation row of the trusted `leaseTimeToLive`), and a lease id is granted once (generated
+first-incarnation row of `leaseTimeToLive`), and a lease id is granted once (generated
 ids only, the plan's E3), so it stays absent at every later index, among them the listing's.
 
 The premises include the member id and bootstrap log Go computes (`BootFacts`); the thread and

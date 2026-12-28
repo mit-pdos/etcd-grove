@@ -49,7 +49,9 @@ theorem apply.authApplierV3.RoleGet.wp_proof :
   iunfold apply.applierTriples at Ht
   icases Ht with ⟨-, -, -, -, -, -, #HResp, -⟩
   wp_auto
-  wp_apply HAdmin $$ [$Hinfo $Hard] as %err ⟨Hinfo, Hard, #HeI, %Hnil, -⟩
+  wp_apply HAdmin $$ [$Hinfo $Hard] as %err ⟨Hinfo, Hard, %Hnil, #HC⟩
+  ihave ⟨#HeC, -⟩ := apply.authCheckOut_split _ _ _ $$ HC
+  ihave #HeI := apply.authChkErrIs_apply _ _ $$ HeC
   ihave Hkv := Hkv $$ Hard
   cases err with
   | nil =>

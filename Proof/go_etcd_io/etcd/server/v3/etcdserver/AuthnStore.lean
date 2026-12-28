@@ -41,6 +41,7 @@ def authnStoreOk (M : auth.AuthMode) (st : GoInterface) (RD : IProp GF) : IProp 
     □ (∀ (name pw : GoString) (n : Nat),
       {{ RD ∗ auth.authPubLbM M n }} (App (App (Val #(methods ai.ty go!"CheckPassword" ai.v)) (Val #name)) (Val #pw))
       {{ (rev : w64) (err : GoInterface), RET (PairV #rev #err); RD ∗ applyErrIs err ∗
+        -- (#102 item 6) the last case of `passwordChecked`: the store closed, `ErrStopped`
         auth.passwordChecked M name rev err ∗ auth.notEnabled M err ∗
         auth.loginOkIf M n name pw err }}) ∗
     □ ({{ True }} (App (Val #(methods ai.ty go!"GenTokenPrefix" ai.v)) (Val #()))

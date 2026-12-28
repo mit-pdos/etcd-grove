@@ -107,6 +107,39 @@ theorem alloc_stop_chan {E : CoPset} (Q : IProp GF) (γ : ChanNames) (ch : GoCha
   unfold named
   isplit <;> iassumption
 
+/-- **A (blocking) receive, at the channel's internal names**: it commits only once the channel is closed. -/
+theorem stop_chan_receive_at (ch : GoChan) (γ : ChanNames) (γch : BroadcastInternalNames) (Q : IProp GF)
+    (Φ : Unit → Bool → IProp GF) :
+    ⊢ isStopChanInternal ch γ γch Q -∗ (□ Q ∗ dghostVar γch.doneGn .discard true -∗ Φ () false) -∗
+      recvAu γ Unit Φ := by
+  unfold isStopChanInternal recvAu
+  iintro ⟨#His_ch, #Hinv⟩ HΦ
+  iapply ncfupd_of_fupd
+  iinv Hinv with Hi Hclose
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  inext
+  unfold stopChanInv
+  icases Hi with ⟨%st, Hch, Hs⟩
+  iexists st
+  iframe Hch
+  rcases st with (_ | ⟨_, _⟩) | _ | _ | _ | _ | _ | (_ | ⟨_, _⟩)
+  all_goals dsimp only
+  case Closed.nil =>
+    iintro Hch
+    icases Hs with ⟨#HQ, #Hs⟩
+    imod Hmask with -
+    imod Hclose $$ [Hch] with -
+    · inext; iexists .Closed []; dsimp only; iframe Hch
+      isplitl []
+      · imodintro; iexact HQ
+      · iexact Hs
+    imodintro
+    iapply HΦ
+    iframe Hs
+    imodintro; iexact HQ
+  all_goals first | itrivial | (iexfalso; iexact Hs)
+
 /-- **A (blocking) receive**: it commits only once the channel is closed, with the zero value and
 `□ Q`. -/
 theorem stop_chan_receive (ch : GoChan) (γ : ChanNames) (Q : IProp GF)

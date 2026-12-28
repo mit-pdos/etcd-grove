@@ -45,7 +45,7 @@ abbrev v3rpc.LeaseServer.LeaseKeepAlive.spec : Prop :=
     (ci : GoInterfaceOk) (tok : Option GoString) (au : Bool) (cd : context.ContextDesc (IProp GF))
     (Kt : w64 → w64 → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      v3rpc.leaseServerAt p s A cid mid ∗ v3rpc.raftLeaseRenew au s E γl S' Kt ∗
+      v3rpc.leaseServerAt p s A cid mid ∗ v3rpc.raftLeaseRenew au s E γl iprop(S' ∗ A.revR) Kt ∗
       srvStreamIs st γs pbLeaseKeepAliveRequest pbLeaseKeepAliveResponse Up Dn ci cd ∗
       □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗
       v3rpc.kaStreamSpec s E γl γs tok Dn Kt ∗

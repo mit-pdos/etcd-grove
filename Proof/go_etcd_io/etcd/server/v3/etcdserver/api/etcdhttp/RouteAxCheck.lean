@@ -5,7 +5,6 @@ Distributed members instead use `promoteRouteOk_raft` from `PeerAssembly.lean`.
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.versionHandlerRaft
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.versionHandler
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler__ServeHTTPRaft
 
@@ -29,17 +28,18 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 variable [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The `/version` obligation from `versionHandler.spec`** (`/version` Stage C), on any network whose
-protocol admits the handler's answers, for an `Rs` that lends `verReqRes sp γbe γlv r`. -/
+protocol admits the handler's answers, for an `Rs` that lends `verReqRes sp γg γ γbe γlv nv`. -/
 theorem etcdhttp.verRouteOk_of_spec
     (hVH : etcdhttp.versionHandler.spec (GF := GF) (hG := hG))
-    (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (sp lg : Loc) (γbe γlv : GName) (r : Qp)
+    (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (sp lg : Loc) (γg : GoNames) (γ : mvcc.api.MvccName) (γbe γlv : GName)
+    (nv : Bool)
     (hP : etcdhttp.verProtoOk (H.proto a)) :
     □ etcdhttp.verSrvOk sp ∗ srvLgAddr sp ↦□ lg ∗ zapLoggerOk lg ∗
-      http.rsLends Rs (etcdhttp.verReqRes sp γbe γlv r) ⊢ etcdhttp.verRouteOk H a Rs sp := by
+      http.rsLends Rs (etcdhttp.verReqRes sp γg γ γbe γlv nv) ⊢ etcdhttp.verRouteOk H a Rs sp := by
   iintro ⟨#Hsrv, #Hlga, #Hlgz, #HL⟩
   iunfold etcdhttp.verRouteOk
   iintro !> %Φ !> #Hpkg HΦ
-  iapply (hVH H a sp lg γbe γlv r hP) $$ [] [HΦ]
+  iapply (hVH H a sp lg γg γ γbe γlv nv hP) $$ [] [HΦ]
   · iframe Hpkg Hsrv Hlga Hlgz
   iintro %f
   inext
@@ -48,7 +48,7 @@ theorem etcdhttp.verRouteOk_of_spec
   isplitr
   · ipureintro; exact Hf
   iintro !> %pats
-  ihave Hlend := (http.handlerFnFor_lend H a Rs (etcdhttp.verReqRes sp γbe γlv r) pats etcdhttp.verPath f) $$ HL
+  ihave Hlend := (http.handlerFnFor_lend H a Rs (etcdhttp.verReqRes sp γg γ γbe γlv nv) pats etcdhttp.verPath f) $$ HL
   iapply Hlend
   iexact Hh
 

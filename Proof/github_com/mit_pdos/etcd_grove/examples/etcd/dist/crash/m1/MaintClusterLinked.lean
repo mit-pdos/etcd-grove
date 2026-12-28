@@ -40,7 +40,7 @@ abbrev distMainArmMaint.law : Prop :=
         leaseModeOk d lm → (c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps) →
         Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm → crypto.fips140.GodebugFips140Off → net.http.godebugHttpmuxgo121 ≠ go!"1" →
         Nonempty (Robust.EtcdMainArm (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π bl c i)) c d (d.withClientPlan input) bl i (kf (memberIdD d i))
-          (withHealth d kf (maintAddrAt (GF := etcdDistGF) kf) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))))
+          (withHealth d kf (maintAddrAt (GF := etcdDistGF) kf) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (d.ids.getD i (W64 0))))
 
 /-- Compose the actual disk laws with the Maintenance registration.
 The running server supplies the defrag call. The GET proposal and
@@ -86,7 +86,8 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
     (addrsSet_withHealth d Hd.idsNodup.1 kf _ (maintClientsAt_start kf)) (withHealth_member d Hd.idsNodup.1 kf _)
     (fun _ => some server.liveDfAt)
     (fun c i hcret hprefix hs => Skel.Stage1.liveLaws c d boot i _ Hd hcret Hrb Henv hlx hprefix hs Hfips hCL
-      (server.needPub lm (kf (memberIdD d i))))
+      (server.needPub lm (kf (memberIdD d i))) (stop := d.mayStopAt i))
+    (fun _ _ => rfl)
     (fun c i m hm hs _ L => by
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       rw [ha]
@@ -103,7 +104,7 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
   imodintro
   iexists c, (fun i => Robust.memberPcViewAt (GF := etcdDistGF)
     (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i)) c d boot i (kf (memberIdD d i))
-    (withHealth d kf (maintAddrAt kf) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))))
+    (withHealth d kf (maintAddrAt kf) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (d.ids.getD i (W64 0))))
   isplitr
   · ipureintro; exact Hc
   iframe Hcf Hetcd Hdar Hcs Hsl

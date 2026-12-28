@@ -1,0 +1,15 @@
+diff --git a/server/etcdserver/api/v3rpc/maintenance.go b/server/etcdserver/api/v3rpc/maintenance.go
+index 647348e69..3c7dad9d8 100644
+--- a/server/etcdserver/api/v3rpc/maintenance.go
++++ b/server/etcdserver/api/v3rpc/maintenance.go
+@@ -138,7 +138,9 @@ func (ms *maintenanceServer) Defragment(ctx context.Context, sr *pb.DefragmentRe
+ const snapshotSendBufferSize = 32 * 1024
+ 
+ func (ms *maintenanceServer) Snapshot(sr *pb.SnapshotRequest, srv pb.Maintenance_SnapshotServer) error {
+-	ver := schema.ReadStorageVersion(ms.bg.Backend().ReadTx())
++	be := ms.bg.Backend()
++	time.Sleep(200 * time.Millisecond)
++	ver := schema.ReadStorageVersion(be.ReadTx())
+ 	storageVersion := ""
+ 	if ver != nil {
+ 		storageVersion = ver.String()
