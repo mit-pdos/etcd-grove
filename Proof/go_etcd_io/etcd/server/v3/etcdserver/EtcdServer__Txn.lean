@@ -650,7 +650,7 @@ theorem EtcdServer.Txn.wp_proof
   iintro %osl ⟨-, -⟩
   (try wp_auto)
   wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, #Hspw, -, #Hlibw, -⟩
-  · iframe Htr Hlib; iunfold mvcc.txnCtx; iright; iexact Hctx
+  · iframe Htr Hlib Hspc; iunfold mvcc.txnCtx; iright; iexact Hctx
   ihave #Hctx1 := Hctx1w $$ Hctx
   ihave #Hlib1 := Hlibw $$ Hlib
   ihave #Hspc1 := Hspw $$ Hspc
@@ -696,14 +696,15 @@ theorem EtcdServer.Txn.wp_proof
       wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
       (try wp_auto)
       wp_apply hWV ctx2 ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _ $$ [] as %c3 ⟨%Hc3, -, #Hc3w, %c3', %vs3', %Hc3e', -, #Hmd3, -, -, -, -, #Hdel3, -⟩
-      · ipureintro; right; right; left; rfl
+      · iframe #; iapply context.valueKeyOk_startTime
       ihave ⟨%ctx3, %vs3, %Hc3e, -, #Hctx3⟩ := Hc3w $$ %_ Hctx2i
       subst Hc3e
       ihave #Hlib3 : context.libCtxOk ctx3 $$ []
       · rw [show ctx3 = c3' from GoInterface.ok.inj Hc3e']
-        iapply (context.libCtxOk_of_valueWand (GF := GF) ctx2 c3'
+        iapply (context.libCtxOk_of_valueFromParent (GF := GF) ctx2 c3'
           ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _
-          (by context_libKeys_ne [go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty])) $$ Hdel3 Hmd3 Hlib2
+          (by context_libKeys_ne [go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty]))
+        iframe Hdel3 Hlib2
       -- (the span fact) the context `raftRequest` sees has it, through `WithValue`'s delegation
       ihave #Hspc3 : trace.spanCtxOk ctx3 $$ []
       · rw [show ctx3 = c3' from GoInterface.ok.inj Hc3e']
@@ -718,14 +719,7 @@ theorem EtcdServer.Txn.wp_proof
       ihave #Hst3 : context.startTimeOk ctx3 $$ []
       · rw [show ctx3 = c3' from GoInterface.ok.inj Hc3e']
         iunfold context.startTimeOk
-        imodintro
-        iintro %Φ' HΦ'
-        iapply Hdel3 $$ %startTimeKeyAny %startTimeRes
-        · ipureintro; left; rfl
-        · ipureintro; intro _; right; exact ⟨now, rfl⟩
-        · iintro %hne; exact absurd rfl hne
-        · itrivial
-        · iexact HΦ'
+        iapply context.valueFromParent_key ctx2 c3' _ _ startTimeRes (Or.inr ⟨now, rfl⟩) $$ Hdel3
       (try wp_auto)
       obtain ⟨tw, htq, Htw, Htz⟩ : ∃ tw, apply.txnOfC cr = tw ∧ tw.toModel = t ∧ tw.wireOk := ⟨_, rfl, hTm, hTw⟩
       subst Htw
@@ -915,14 +909,15 @@ theorem EtcdServer.Txn.wp_proof
       wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
       (try wp_auto)
       wp_apply hWV ctx2 ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _ $$ [] as %c3 ⟨%Hc3, -, #Hc3w, %c3', %vs3', %Hc3e', -, #Hmd3, -, -, -, -, #Hdel3, -⟩
-      · ipureintro; right; right; left; rfl
+      · iframe #; iapply context.valueKeyOk_startTime
       ihave ⟨%ctx3, %vs3, %Hc3e, -, #Hctx3⟩ := Hc3w $$ %_ Hctx2i
       subst Hc3e
       ihave #Hlib3 : context.libCtxOk ctx3 $$ []
       · rw [show ctx3 = c3' from GoInterface.ok.inj Hc3e']
-        iapply (context.libCtxOk_of_valueWand (GF := GF) ctx2 c3'
+        iapply (context.libCtxOk_of_valueFromParent (GF := GF) ctx2 c3'
           ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _
-          (by context_libKeys_ne [go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty])) $$ Hdel3 Hmd3 Hlib2
+          (by context_libKeys_ne [go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty]))
+        iframe Hdel3 Hlib2
       -- (the span fact) the context `raftRequest` sees has it, through `WithValue`'s delegation
       ihave #Hspc3 : trace.spanCtxOk ctx3 $$ []
       · rw [show ctx3 = c3' from GoInterface.ok.inj Hc3e']
@@ -937,14 +932,7 @@ theorem EtcdServer.Txn.wp_proof
       ihave #Hst3 : context.startTimeOk ctx3 $$ []
       · rw [show ctx3 = c3' from GoInterface.ok.inj Hc3e']
         iunfold context.startTimeOk
-        imodintro
-        iintro %Φ' HΦ'
-        iapply Hdel3 $$ %startTimeKeyAny %startTimeRes
-        · ipureintro; left; rfl
-        · ipureintro; intro _; right; exact ⟨now, rfl⟩
-        · iintro %hne; exact absurd rfl hne
-        · itrivial
-        · iexact HΦ'
+        iapply context.valueFromParent_key ctx2 c3' _ _ startTimeRes (Or.inr ⟨now, rfl⟩) $$ Hdel3
       -- (E3zb) the context `raftRequest` sees carries the request's metadata
       ihave #HtokR : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx3) tok) $$ []
       · rw [show ctx3 = c3' from GoInterface.ok.inj Hc3e']

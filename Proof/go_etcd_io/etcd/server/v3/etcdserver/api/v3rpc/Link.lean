@@ -178,7 +178,6 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.newHealthNoti
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.newLogUnaryInterceptor
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.newStreamInterceptor
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.newUnaryInterceptor
-public import Proof.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.NewServerHandler
 public import Proof.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.WithPropagators
 public import Proof.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.WithTracerProvider
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
@@ -702,14 +701,6 @@ theorem grpc.wp_CustomCodec :
     EtcdGrove.grpc.CustomCodec.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc.CustomCodec.wp_proof
 
-theorem grpc.wp_StatsHandler :
-    EtcdGrove.grpc.StatsHandler.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.grpc.StatsHandler.wp_proof
-
-theorem otelgrpc.wp_NewServerHandler :
-    EtcdGrove.otelgrpc.NewServerHandler.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.otelgrpc.NewServerHandler.wp_proof
-
 theorem grpc.wp_ChainUnaryInterceptor :
     EtcdGrove.grpc.ChainUnaryInterceptor.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc.ChainUnaryInterceptor.wp_proof
@@ -865,7 +856,7 @@ theorem wp_Server_withMaintenanceOpts [ExtSemantics clockExt] [ClockSemOk] [HasE
     (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
     (hNewM : v3rpc.Server.constructMaintenance P R) :
     v3rpc.Server.withMaintenanceOpts optOk P R :=
-  EtcdGrove.v3rpc.Server.wp_proof optOk hopt P R grpc.wp_CustomCodec grpc.wp_StatsHandler otelgrpc.wp_NewServerHandler grpc.wp_ChainUnaryInterceptor grpc.wp_ChainStreamInterceptor grpc.wp_MaxRecvMsgSize grpc.wp_MaxSendMsgSize grpc.wp_MaxConcurrentStreams grpc.wp_WaitForHandlers grpc.wp_NewServer EtcdServer.wp_StopServing wp_getServerMetrics wp_newLogUnaryInterceptor grpc_prometheus.ServerMetrics.wp_UnaryServerInterceptor wp_newUnaryInterceptor grpc_prometheus.ServerMetrics.wp_StreamServerInterceptor wp_newStreamInterceptor config.ServerConfig.wp_MaxRequestBytesWithOverhead wp_NewQuotaKVServer etcdserverpb.wp_RegisterKVServer wp_NewWatchServer etcdserverpb.wp_RegisterWatchServer wp_NewQuotaLeaseServer etcdserverpb.wp_RegisterLeaseServer wp_NewClusterServer etcdserverpb.wp_RegisterClusterServer wp_NewAuthServer etcdserverpb.wp_RegisterAuthServer health.wp_NewServer wp_newHealthNotifier grpc_health_v1.wp_RegisterHealthServer hNewM etcdserverpb.wp_RegisterMaintenanceServer grpc_prometheus.ServerMetrics.wp_InitializeMetrics
+  EtcdGrove.v3rpc.Server.wp_proof optOk hopt P R grpc.wp_CustomCodec grpc.wp_ChainUnaryInterceptor grpc.wp_ChainStreamInterceptor grpc.wp_MaxRecvMsgSize grpc.wp_MaxSendMsgSize grpc.wp_MaxConcurrentStreams grpc.wp_WaitForHandlers grpc.wp_NewServer EtcdServer.wp_StopServing wp_getServerMetrics wp_newLogUnaryInterceptor grpc_prometheus.ServerMetrics.wp_UnaryServerInterceptor wp_newUnaryInterceptor grpc_prometheus.ServerMetrics.wp_StreamServerInterceptor wp_newStreamInterceptor config.ServerConfig.wp_MaxRequestBytesWithOverhead wp_NewQuotaKVServer etcdserverpb.wp_RegisterKVServer wp_NewWatchServer etcdserverpb.wp_RegisterWatchServer wp_NewQuotaLeaseServer etcdserverpb.wp_RegisterLeaseServer wp_NewClusterServer etcdserverpb.wp_RegisterClusterServer wp_NewAuthServer etcdserverpb.wp_RegisterAuthServer health.wp_NewServer wp_newHealthNotifier grpc_health_v1.wp_RegisterHealthServer hNewM etcdserverpb.wp_RegisterMaintenanceServer grpc_prometheus.ServerMetrics.wp_InitializeMetrics
 
 theorem wp_Server_withMaintenance [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (P : Loc → v3rpc.GrpcCfg GF → IProp GF)
@@ -1057,6 +1048,10 @@ theorem wp_filterNoDelete :
 theorem wp_filterNoPut :
     EtcdGrove.v3rpc.filterNoPut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.filterNoPut.wp_proof
+
+theorem grpc.wp_StatsHandler :
+    EtcdGrove.grpc.StatsHandler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.grpc.StatsHandler.wp_proof
 
 theorem healthNotifier.wp_defragFinished :
     EtcdGrove.v3rpc.healthNotifier.defragFinished.spec (GF := GF) (hG := hG) :=

@@ -184,9 +184,7 @@ theorem clientMember_of_memberUp (au wr K : Bool) (g : Option GName) (c : Cluste
     rw [hto.1]
     isplitr
     · iapply ownSlice_nil
-    isplitr
-    · iapply BigSepL.bigSepL_nil.2; itrivial
-    · ileft; ipureintro; exact hto.2.1
+    · ipureintro; exact hto.2.1
   ihave #Hwp := srvServeFacts_interval s E cfg $$ Hsf
   imodintro
   iframe Hnc

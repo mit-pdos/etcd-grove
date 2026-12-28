@@ -226,10 +226,9 @@ EtcdServer__KV: @
 EtcdServer__FeatureEnabled: @
 grpc_CustomCodec:
 grpc_StatsHandler:
-otelgrpc_NewServerHandler:
 # (grpc-otelopt, 2026-12-04, #81) the two option constructors etcd's `embed` passes in
-# `TracerOptions`, proved over otelgrpc's translated `config.go` to give `otelSrvOptOk`, the premise
-# of `NewServerHandler` (no caller here: every `TracerOptions` is nil)
+# `TracerOptions`, proved over otelgrpc's translated `config.go` to give `otelSrvOptOk`
+# (no caller here: every `TracerOptions` is nil, and `NewServerHandler` has no spec: `grpcCfgOk` says tracing is off)
 otelgrpc_WithPropagators:
 otelgrpc_WithTracerProvider:
 grpc_ChainUnaryInterceptor:
@@ -358,7 +357,7 @@ maintenanceServer__MoveLeader: EtcdServer__MemberID header__fill togRPCError
 maintenanceServer__Downgrade: header__fill togRPCError
 newHealthNotifier: healthNotifier__startServe EtcdServer__Logger EtcdServer__FeatureEnabled
 getServerMetrics: prometheus_NewServerMetrics prometheus_WithServerHandlingTimeHistogram prometheus_Register zap_Logger__Warn zap_Error
-Server: grpc_CustomCodec grpc_StatsHandler otelgrpc_NewServerHandler grpc_ChainUnaryInterceptor grpc_ChainStreamInterceptor grpc_MaxRecvMsgSize grpc_MaxSendMsgSize grpc_MaxConcurrentStreams grpc_WaitForHandlers grpc_NewServer EtcdServer__StopServing getServerMetrics newLogUnaryInterceptor prometheus_ServerMetrics__UnaryServerInterceptor newUnaryInterceptor prometheus_ServerMetrics__StreamServerInterceptor newStreamInterceptor config_ServerConfig__MaxRequestBytesWithOverhead NewQuotaKVServer RegisterKVServer NewWatchServer RegisterWatchServer NewQuotaLeaseServer RegisterLeaseServer NewClusterServer RegisterClusterServer NewAuthServer RegisterAuthServer health_NewServer newHealthNotifier grpc_health_v1_RegisterHealthServer NewMaintenanceServer RegisterMaintenanceServer prometheus_ServerMetrics__InitializeMetrics
+Server: grpc_CustomCodec grpc_ChainUnaryInterceptor grpc_ChainStreamInterceptor grpc_MaxRecvMsgSize grpc_MaxSendMsgSize grpc_MaxConcurrentStreams grpc_WaitForHandlers grpc_NewServer EtcdServer__StopServing getServerMetrics newLogUnaryInterceptor prometheus_ServerMetrics__UnaryServerInterceptor newUnaryInterceptor prometheus_ServerMetrics__StreamServerInterceptor newStreamInterceptor config_ServerConfig__MaxRequestBytesWithOverhead NewQuotaKVServer RegisterKVServer NewWatchServer RegisterWatchServer NewQuotaLeaseServer RegisterLeaseServer NewClusterServer RegisterClusterServer NewAuthServer RegisterAuthServer health_NewServer newHealthNotifier grpc_health_v1_RegisterHealthServer NewMaintenanceServer RegisterMaintenanceServer prometheus_ServerMetrics__InitializeMetrics
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
 pool_Pool__Put:

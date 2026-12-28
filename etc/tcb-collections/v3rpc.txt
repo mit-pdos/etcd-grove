@@ -23,12 +23,11 @@
 # client's collection).
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean$
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
-axiom context.WithValue.wp_core 17828242031325267059
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc_prometheus.NewServerMetrics.implOk 17708830328999196720
-axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 9970999812572954871
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 15862607179133732347
-axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 9751482744129608752
+axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 13818630062009121032
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 13796981184387234953
+axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 13504044768088871097
 axiom http.NewRequest_implOk 2213228375669139779
 axiom http.RespCloseAny_implOk 15123584224327367843
 axiom http.RespClose_implOk 17321544381367946223
@@ -36,7 +35,6 @@ axiom http.WithContext_implOk 14308608645365857222
 axiom http.respRead_implOk 7252138362147677132
 axiom leasehttp.ClientDo.implOk 15568872658957092270
 axiom leasehttp.transportErr_notLeaseNotFoundP 11571586966731620609
-axiom otelgrpc.NewServerHandler.implOk 3313885118336456544
 axiom pbAuthEnableRequestT_reg 1858371192864631156
 axiom pbAuthEnableResponseT_reg 4002275107966264174
 axiom pbAuthRoleAddRequestT_reg 6722443363301218155
@@ -56,10 +54,10 @@ axiom proto.EqualStatus.implOk 10522554373769022884
 axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom traceutil.Tracer.Start.implOk 10906019742704280378
+axiom traceutil.Tracer.Start.implOk 11191671843057153175
 axiom txnRequestStringer.String.implOk 17183722847840100639
 axiom v3rpc.codec_proto 131079199783827209
-axiom v3rpc.logUnaryRequestStats.implOk 14074860460748113294
+axiom v3rpc.logUnaryRequestStats.implOk 6710773073733453859
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
