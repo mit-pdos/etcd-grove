@@ -461,8 +461,6 @@ opaque mdnsTest.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque sysDialer.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque SRV.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque byPriorityWeight.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque MX.underlying [GooseExts] [GoGlobalContext] : go.GoType
@@ -6072,22 +6070,56 @@ attribute [instance] sysListener.TypeAssumptions.type_repr
   sysListener.TypeAssumptions.ptr_Listen_unfold
   sysListener.TypeAssumptions.ptr_listenUDP_unfold
 
-opaque SRV.nonempty_type : NonemptyType.{0}
-def SRV : Type := SRV.nonempty_type.type
-instance SRV.nonempty : Nonempty SRV := SRV.nonempty_type.property
-opaque SRV.zero_val : ZeroVal SRV := ⟨Classical.ofNonempty⟩
-attribute [instance] SRV.zero_val
+structure SRV [GooseExts] where
+  mk ::
+  Target' : GoString
+  Port' : w16
+  Priority' : w16
+  Weight' : w16
+
+noncomputable instance SRV.zero_val [GooseExts] : ZeroVal SRV :=
+  ⟨SRV.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def SRV.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"Target" go.string),
+(go.field_decl.FieldDecl go!"Port" go.uint16),
+(go.field_decl.FieldDecl go!"Priority" go.uint16),
+(go.field_decl.FieldDecl go!"Weight" go.uint16)]
+
+@[irreducible] noncomputable def SRV.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  SRV.fieldsUnsealed
+
+noncomputable instance equals_unfold_SRV [GooseExts] [GoGlobalContext] :
+    EqualsUnfold SRV.fields SRV.fieldsUnsealed :=
+  ⟨by unfold SRV.fields; rfl⟩
+
+@[reducible] noncomputable def SRV.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType SRV.fields)
 
 class SRV.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying SRV.underlying SRV
   underlying : go.UnderlyingDirectedEq SRV.ty SRV.underlying
-  isUnderlying : go.IsUnderlying SRV.underlying SRV.underlying
+  get_Target : ∀ (x : SRV), go.IsGoStepPureDetTagged under (StructFieldGet SRV.underlying go!"Target") #x (Val #(x.Target'))
+  set_Target : ∀ (x : SRV) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet SRV.underlying go!"Target") (PairV #x #y) (Val #(({ x with Target' := y } : SRV)))
+  get_Port : ∀ (x : SRV), go.IsGoStepPureDetTagged under (StructFieldGet SRV.underlying go!"Port") #x (Val #(x.Port'))
+  set_Port : ∀ (x : SRV) (y : w16), go.IsGoStepPureDetTagged under (StructFieldSet SRV.underlying go!"Port") (PairV #x #y) (Val #(({ x with Port' := y } : SRV)))
+  get_Priority : ∀ (x : SRV), go.IsGoStepPureDetTagged under (StructFieldGet SRV.underlying go!"Priority") #x (Val #(x.Priority'))
+  set_Priority : ∀ (x : SRV) (y : w16), go.IsGoStepPureDetTagged under (StructFieldSet SRV.underlying go!"Priority") (PairV #x #y) (Val #(({ x with Priority' := y } : SRV)))
+  get_Weight : ∀ (x : SRV), go.IsGoStepPureDetTagged under (StructFieldGet SRV.underlying go!"Weight") #x (Val #(x.Weight'))
+  set_Weight : ∀ (x : SRV) (y : w16), go.IsGoStepPureDetTagged under (StructFieldSet SRV.underlying go!"Weight") (PairV #x #y) (Val #(({ x with Weight' := y } : SRV)))
   method_set : go.MethodSetIs SRV.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType SRV.ty) []
 
 attribute [instance] SRV.TypeAssumptions.type_repr
   SRV.TypeAssumptions.underlying
-  SRV.TypeAssumptions.isUnderlying
+  SRV.TypeAssumptions.get_Target
+  SRV.TypeAssumptions.set_Target
+  SRV.TypeAssumptions.get_Port
+  SRV.TypeAssumptions.set_Port
+  SRV.TypeAssumptions.get_Priority
+  SRV.TypeAssumptions.set_Priority
+  SRV.TypeAssumptions.get_Weight
+  SRV.TypeAssumptions.set_Weight
   SRV.TypeAssumptions.method_set
   SRV.TypeAssumptions.ptr_method_set
 

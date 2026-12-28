@@ -2,9 +2,9 @@
 Package initialization of `go_etcd_io.etcd.client.pkg.v3.srv`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs their
-translated initializers: the function values
-`lookupSRV = net.LookupSRV` and `resolveTCPAddr = net.ResolveTCPAddr` (taken, not called).
+Its fact (`srvInit`, `srv/Base.lean`; `True` until 2026-12-28): `lookupSRV` and `resolveTCPAddr` hold
+`net.LookupSRV` and `net.ResolveTCPAddr` for good. Its initializer initializes its imports, allocates its variables and
+runs their translated initializers: the two function values (taken, not called).
 -/
 module
 
@@ -53,6 +53,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   iframe Hown
   iintro Hown
   wp_auto
+  iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := _) resolveTCPAddr _ as HresolveTCPAddr
   wp_apply wp_GlobalAlloc (V := _) lookupSRV _ as HlookupSRV
   wp_apply (_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.wp_initialize'_lb _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
@@ -64,8 +65,19 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       EtcdGrove.ExternalInit.fmt _root_.Perennial.fmt.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of lookupSRV))
   -- translated initializer of resolveTCPAddr))
+  try wp_auto
+  ipersist HlookupSRV
+  ipersist HresolveTCPAddr
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
+  imodintro
+  unfold srvInit
+  iframe HlookupSRV
+  iexact HresolveTCPAddr
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

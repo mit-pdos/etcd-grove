@@ -7013,9 +7013,12 @@ SPECIAL['github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors'] = dict(
 `AllCodes` of the 17 status codes; `var _ Reporter = NoopReporter{}` runs a conversion only.""",
     alloc_types=_ALLOC_ANY, before={'AllCodes': slice_lit_steps('ac')})
 SPECIAL['go_etcd_io.etcd.client.pkg.v3.srv'] = dict(
-    doc=_START_DOC + """: the function values
-`lookupSRV = net.LookupSRV` and `resolveTCPAddr = net.ResolveTCPAddr` (taken, not called).""",
-    alloc_types=_ALLOC_ANY)
+    doc="""Its fact (`srvInit`, `srv/Base.lean`; `True` until 2026-12-28): `lookupSRV` and `resolveTCPAddr` hold
+`net.LookupSRV` and `net.ResolveTCPAddr` for good. Its initializer initializes its imports, allocates its variables and
+runs their translated initializers: the two function values (taken, not called).""",
+    alloc_types=_ALLOC_ANY,
+    finish=['try wp_auto', 'ipersist HlookupSRV', 'ipersist HresolveTCPAddr'] + FIN_PRE[:6] + [
+        'imodintro', 'unfold srvInit', 'iframe HlookupSRV', 'iexact HresolveTCPAddr'])
 SPECIAL['gopkg_in.natefinch.lumberjack_v2'] = dict(
     doc=_START_DOC + """: the function values
 `osChown = os.Chown`, `currentTime = time.Now` and `osStat = os.Stat` (taken, not called) and `megabyte`.""",
