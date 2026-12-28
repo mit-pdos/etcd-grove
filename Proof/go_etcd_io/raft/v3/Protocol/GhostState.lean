@@ -312,12 +312,12 @@ def isMessage (γ : RaftNames) (m : Msg) : IProp GF :=
   | .appResp =>
       -- an acceptance: the acknowledgement, and (2026-10-16, stage R8a, D11) its index within
       -- the term's leader's log, for the leader's `MaybeUpdate` (`ownRaftGhost_ackIn_le`).
-      -- (2026-10-19, D21 M3) A rejection, in a cluster with a non-empty bootstrap log: of an
-      -- index past it, with a hint in `[1, index]` (`ownLogGhost_reject_ok`), for the leader's
+      -- (2026-10-19, D21 M3) A rejection, in the no-snapshot mode (2026-12-28; until then in every
+      -- cluster with a bootstrap log, false of a joiner's): of an index past the bootstrap log, with a hint in `[1, index]` (`ownLogGhost_reject_ok`), for the leader's
       -- `MaybeDecrTo` to keep `Next ≥ 2` in the no-snapshot mode
       -- (2026-11-30, #66 tier 2, T2: F1) and the trivial acknowledgement `(term, 0)`, entered
       -- (`ackFrag`): the rejecting node's restart term is at least the rejection's
-      if m.reject then iprop(⌜γ.reBoot ≠ [] → (γ.reBoot.length : Int) < uint.Z m.index ∧
+      if m.reject then iprop(⌜γ.reNoSnap = true → (γ.reBoot.length : Int) < uint.Z m.index ∧
         1 ≤ uint.Z m.rejecthint ∧ uint.Z m.rejecthint ≤ uint.Z m.index⌝ ∗
         ackFrag γ m.src m.term (W64 0))
       else iprop(isAcked γ m.src m.term m.index ∗ ackIn γ m.term m.index)
@@ -489,12 +489,12 @@ theorem isMessage_appResp_ackIn (γ : RaftNames) (m : Msg) :
   unfold isMessage; rw [Hty]; simp only [Hrej, Bool.false_eq_true, ↓reduceIte]
   iintro ⟨-, #H⟩; iexact H
 
-/-- (2026-10-19, D21 M3) A rejecting `MsgAppResp`, in a cluster with a non-empty bootstrap log,
+/-- (2026-10-19, D21 M3) A rejecting `MsgAppResp`, in the no-snapshot mode,
 rejects an index past it, with a hint in `[1, index]`. -/
 theorem isMessage_appResp_rej_inv (γ : RaftNames) (m : Msg) :
     m.ty = .appResp → m.reject = true →
     ⊢ isMessage (GF := GF) γ m -∗
-      ⌜γ.reBoot ≠ [] → (γ.reBoot.length : Int) < uint.Z m.index ∧ 1 ≤ uint.Z m.rejecthint ∧
+      ⌜γ.reNoSnap = true → (γ.reBoot.length : Int) < uint.Z m.index ∧ 1 ≤ uint.Z m.rejecthint ∧
         uint.Z m.rejecthint ≤ uint.Z m.index⌝ := by
   intro Hty Hrej
   unfold isMessage; rw [Hty]; simp only [Hrej, ↓reduceIte]
@@ -4018,6 +4018,71 @@ instance lagWit_persistent (γ : RaftNames) (id : w64) (D : RaftState) (snap : O
     (es : List EntryM) : Persistent (lagWit (GF := GF) γ id D snap es) := by
   unfold lagWit; infer_instance
 
+/-- (2026-12-28, joining a bootstrapped cluster) **The node is no voter inside the bootstrap log**
+(persistent, dynamic mode): by recorded decisions `Ms`, the configuration after every prefix of the
+bootstrap log short of the whole does not have `id` as a voter. What keeps a joiner that has not caught up
+with the bootstrap log from campaigning. Not true of every cluster (a client may decide any change at a
+bootstrap entry): the joiner's start takes it from the decisions already recorded. -/
+def noBootVoter (γ : RaftNames) (id : w64) : IProp GF :=
+  iprop(∃ (D : DynCfg) (Ms : DecMap), ⌜γ.dyn = some D ∧
+      ∀ n, n < γ.reBoot.length → ∃ c, D.fold Ms (γ.reBoot.take n) = some c ∧ id ∉ c.voters⌝ ∗
+    decLb γ Ms)
+
+instance noBootVoter_persistent (γ : RaftNames) (id : w64) :
+    Persistent (noBootVoter (GF := GF) γ id) := by
+  unfold noBootVoter; infer_instance
+
+/-- (2026-12-28) **A lagging joiner** (persistent): a node added after bootstrap, whose full log `F` is
+still shorter than the bootstrap log. A follower, in an untraced cluster that sends snapshots. -/
+def joinLag (γ : RaftNames) (id : w64) (s : PState) (F : List EntryM) : IProp GF :=
+  iprop(⌜γ.reTrace = none ∧ γ.reNoSnap = false ∧ s.role = .follower ∧ F.length < γ.reBoot.length⌝ ∗
+    noBootVoter γ id)
+
+instance joinLag_persistent (γ : RaftNames) (id : w64) (s : PState) (F : List EntryM) :
+    Persistent (joinLag (GF := GF) γ id s F) := by
+  unfold joinLag; infer_instance
+
+/-- (2026-12-28) **The bootstrap log in a node's full log `F`**: its prefix (the commit index past it in a
+traced cluster), or the node a lagging joiner. -/
+def bootIn (γ : RaftNames) (id : w64) (s : PState) (F : List EntryM) : IProp GF :=
+  iprop(⌜γ.reBoot <+: F ∧ (γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z s.commit)⌝ ∨
+    joinLag γ id s F)
+
+instance bootIn_persistent (γ : RaftNames) (id : w64) (s : PState) (F : List EntryM) :
+    Persistent (bootIn (GF := GF) γ id s F) := by
+  unfold bootIn; infer_instance
+
+/-- A node that is no follower has the bootstrap log. -/
+theorem bootIn_nonfol (γ : RaftNames) (id : w64) (s : PState) (F : List EntryM)
+    (h : s.role ≠ .follower) :
+    bootIn (GF := GF) γ id s F ⊢
+      ⌜γ.reBoot <+: F ∧ (γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z s.commit)⌝ := by
+  unfold bootIn joinLag
+  iintro (%H | ⟨%H, -⟩)
+  · ipureintro; exact H
+  · exact absurd H.2.2.1 h
+
+/-- A node of a traced cluster, or of one that sends no snapshots, has the bootstrap log. -/
+theorem bootIn_mode (γ : RaftNames) (id : w64) (s : PState) (F : List EntryM)
+    (h : γ.reTrace ≠ none ∨ γ.reNoSnap = true) :
+    bootIn (GF := GF) γ id s F ⊢
+      ⌜γ.reBoot <+: F ∧ (γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z s.commit)⌝ := by
+  unfold bootIn joinLag
+  iintro (%H | ⟨%H, -⟩)
+  · ipureintro; exact H
+  · rcases h with h | h
+    · exact absurd H.1 h
+    · rw [H.2.1] at h; cases h
+
+/-- `bootIn` at a state with the role, or a follower's, and a commit index no lower. -/
+theorem bootIn_mono (γ : RaftNames) (id : w64) (s s' : PState) (F : List EntryM)
+    (hr : s.role = .follower → s'.role = .follower) (hc : uint.Z s.commit ≤ uint.Z s'.commit) :
+    bootIn (GF := GF) γ id s F ⊢ bootIn γ id s' F := by
+  unfold bootIn joinLag
+  iintro (%H | ⟨%H, #Hn⟩)
+  · ileft; ipureintro; exact ⟨H.1, fun h => Int.le_trans (H.2 h) hc⟩
+  · iright; iframe Hn; ipureintro; exact ⟨H.1, H.2.1, hr H.2.2.1, H.2.2.2⟩
+
 def ownLogGhost (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : DurMaps) :
     IProp GF :=
   iprop(∃ γm, ∃ (terms : GMap w64 TermRec),
@@ -4068,8 +4133,9 @@ def ownLogGhost (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : 
     -- the bootstrapped start): no longer that the commit index is past it, which a node started
     -- at commit `0` over its storage's bootstrap entries (`HardState{Term:1}`) does not have;
     -- that only in a traced cluster, where `RawNode.Bootstrap` commits it.
-    "%Hboot"   ∷ ⌜γ.reBoot <+: fp ++ s.log ∧
-                   (γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z s.commit)⌝)
+    -- 2026-12-28: or the node is a lagging joiner (`joinLag`), added after bootstrap with an empty
+    -- log and not caught up with the bootstrap log yet.
+    "#Hboot"   ∷ bootIn γ id s (fp ++ s.log))
 
 -- Not `Timeless` since 2026-10-05: it holds the invariant `raftCommitInv`.
 

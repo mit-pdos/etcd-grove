@@ -727,13 +727,14 @@ sentinel term `0` (2026-10-16; 2026-11-26, #33 parity B1: from the prefix, the c
 longer past it in general). -/
 private theorem ownLogGhost_boot_commit (γ : RaftNames) (id : w64) (s : PState)
     (kl : Option w64) (W : DurMaps) :
-    s.term ≠ W64 0 → (γ.reBoot ≠ [] → 2 ≤ uint.Z s.term) →
+    s.role = .leader → s.term ≠ W64 0 → (γ.reBoot ≠ [] → 2 ≤ uint.Z s.term) →
     plogTermAt s.base s.log s.commit = some s.term →
     ⊢ ownLogGhost (GF := GF) γ id s kl W -∗ ⌜(γ.reBoot.length : Int) ≤ uint.Z s.commit⌝ := by
-  intro Ht0 Ht2 Hct
+  intro Hrl Ht0 Ht2 Hct
   unfold ownLogGhost
   iintro ⟨%γm, %terms, %fp, %γw, %wins, H⟩
   iNamed H
+  icases bootIn_nonfol γ id s _ (by rw [Hrl]; decide) $$ Hboot with %Hboot
   obtain ⟨Hf, Hw, -⟩ := Hfull
   have HwF : PlogWf base0 (fp ++ s.log) := full_wf _ _ _ Hf Hw
   ihave #HrF := logRecs_full γ s.base fp s.log Hf $$ Hfrecs Hrecs
@@ -890,7 +891,7 @@ theorem ownRaftGhost_read_arrive (γ : RaftNames) (id : w64) (s : PState) (c : L
   · rw [← leaderWit_leader γ id s Hr]; iexact Hlead
   ihave ⟨%fp, %Hfl, #Hfr, #Hrecs, #Hcmt⟩ := ownLogGhost_commitIn γ id s kl (virt V πc) $$ Hlg
   ihave %Hl2 := isLeader_boot γ id s.term $$ Hl
-  ihave %Hboot := ownLogGhost_boot_commit γ id s kl (virt V πc) Htnz Hl2 Hct $$ Hlg
+  ihave %Hboot := ownLogGhost_boot_commit γ id s kl (virt V πc) Hr Htnz Hl2 Hct $$ Hlg
   ihave #Hinv := ownLogGhost_inv $$ Hlg
   ihave #Hrq' := Hrq
   ieval (unfold readReq) at Hrq'

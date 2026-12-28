@@ -436,7 +436,7 @@ theorem cut_durPers (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (
     isplitr; · ipureintro; exact Hevs
     isplitr; · iexact Hcmt
     isplitr; · ipureintro; exact Hlacks
-    ipureintro; rw [← HF]; exact Hboot
+    rw [← HF]; iexact Hboot
   unfold durPers
   iexists kl, F.take m
   rw [Hfeq]
@@ -665,7 +665,7 @@ theorem ownLogGhost_close (γ : RaftNames) (id : w64) (s : PState) (kl : Option 
   isplitr; · ipureintro; exact Hwins_ok
   isplitr; · ipureintro; exact Hevs
   isplitr; · ipureintro; exact Hlacks
-  ipureintro; exact Hboot
+  iexact Hboot
 
 variable [CrashGS GF] in
 theorem ownLogGhost_cutClose (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (V : DurMaps)
@@ -1754,16 +1754,19 @@ generation and its free queue slot. Amendment 1: the bootstrap log within the du
 cluster needs). (2026-11-22, ledger `RestartNode`) The accessor (the client's update) is given the generation's
 `notCrashed` and gives it back, so that it may open a crash invariant. -/
 theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : CrashNames)
-    (b : entryID) (c : w64) (Φ : RaftState → Prop) (R : RaftState → IProp GF) :
+    (b : entryID) (c : w64) (Φ : RaftState → Prop) (R : RaftState → IProp GF)
+    -- (2026-12-28) whether the node is a joiner that may not have the whole bootstrap log
+    (jn : Prop) :
     ↑(raftN γ) ⊆ E →
     γ.reDyn.isSome = md →
+    (jn → γ.reTrace = none ∧ γ.reNoSnap = false) →
     (∀ S, Φ S → uint.Z S.base.index' ≤ uint.Z b.index' ∧ uint.Z b.index' ≤ uint.Z c ∧
       uint.Z c ≤ uint.Z S.commit ∧ plogTermAt S.base S.ents b.index' = some b.term' ∧
       -- (2026-11-26, #33 parity B1) the durable log reaches the bootstrap log's end (or, as
       -- until then, the commit `c` is past it, which the durable log reaches)
-      ((γ.reBoot.length : Int) ≤ uint.Z c ∨ γ.reBoot.length ≤ S.last)) →
+      ((γ.reBoot.length : Int) ≤ uint.Z c ∨ γ.reBoot.length ≤ S.last ∨ jn)) →
     (γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z c) →
-    ⊢ notCrashed -∗ raftArmed (GF := GF) γ id x -∗
+    ⊢ □ (⌜jn⌝ -∗ noBootVoter γ id) -∗ notCrashed -∗ raftArmed (GF := GF) γ id x -∗
       (notCrashed -∗ |={E \ ↑(slotN γ id), ∅}=> ∃ S, ownDurGhost γ id S ∗ ⌜Φ S⌝ ∗
         (ownDurGhost γ id S ={∅, E \ ↑(slotN γ id)}=∗ notCrashed ∗ R S)) ={E}=∗
       notCrashed ∗ ∃ S, ⌜Φ S⌝ ∗ R S ∗ ownRaftGhost γ id (restartP S b c) md ∗
@@ -1773,9 +1776,9 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
         -- (2026-11-02, stage II (p)) the restarted log is `S`'s full log (`durFull_rebase`;
         -- 2026-11-29, #64: until then with I1 at the commit, from `S.wcommit ≤ c`)
         □ (∀ fp, ⌜FullOk b fp⌝ -∗ logRecs γ base0 fp -∗ ⌜DurFull S (fp ++ S.entsFrom b)⌝) := by
-  intro HE Hmd HΦ Hboot
+  intro HE Hmd Hjn HΦ Hboot
   have HC : (↑(crashNs γ id) : CoPset) ⊆ E := fun p hp => HE p (crashNs_raftN γ id p hp)
-  iintro Hnc Hslot Hacc
+  iintro #Hnbv Hnc Hslot Hacc
   unfold raftArmed
   icases Hslot with ⟨%V, %g, %terms, %wins, %lcm, %rqm, %D, %Hnz, Hxv, Hxg, Hxt, Hxw, Hxl, Hxq, Hxd,
     Hfree, #Hinv, #Hsinv, #Hcinv, #Hrci⟩
@@ -1852,17 +1855,29 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
   -- (2026-11-26, #33 parity B1) the restored full log is `S`'s, so it starts with the bootstrap log
   ihave #HrFb := logRecs_full γ b fp (S.entsFrom b) HfB $$ Hfp Hrb
   icases logRecs_boot_prefix γ (fp ++ S.entsFrom b) (full_wf _ _ _ HfB Hwfb) $$ HrFb with %Hbp
-  have HbpS : γ.reBoot <+: fp ++ S.entsFrom b := by
-    apply Hbp
-    have HL := full_last_index b fp (S.entsFrom b) HfB
-    have Hr := (plogTermAt_some_range _ _ _ _ Hbt).2
-    have Hd : (S.entsFrom b).length =
-        S.ents.length - (uint.Z b.index' - uint.Z S.base.index').toNat := by
-      unfold RaftState.entsFrom; rw [List.length_drop]
-    unfold plogLastIndexZ at HL Hr HcL; rw [base0_index] at HL
-    unfold RaftState.last at HbL
-    have := uint_nat_eq S.base.index'
-    rcases HbL with HbL | HbL <;> omega
+  ihave #HbpS : bootIn (GF := GF) γ id (restartP S b c) (fp ++ S.entsFrom b) $$ []
+  · unfold bootIn
+    by_cases Hlong : γ.reBoot.length ≤ (fp ++ S.entsFrom b).length
+    · ileft; ipureintro; exact ⟨Hbp Hlong, Hboot⟩
+    iright; unfold joinLag
+    have HJ : jn := by
+      apply Classical.byContradiction
+      intro Hnj
+      apply Hlong
+      have HbL' : (γ.reBoot.length : Int) ≤ uint.Z c ∨ γ.reBoot.length ≤ S.last :=
+        HbL.imp_right (fun h => h.resolve_right Hnj)
+      have HL := full_last_index b fp (S.entsFrom b) HfB
+      have Hr := (plogTermAt_some_range _ _ _ _ Hbt).2
+      have Hd : (S.entsFrom b).length =
+          S.ents.length - (uint.Z b.index' - uint.Z S.base.index').toNat := by
+        unfold RaftState.entsFrom; rw [List.length_drop]
+      unfold plogLastIndexZ at HL Hr HcL; rw [base0_index] at HL
+      unfold RaftState.last at HbL'
+      have := uint_nat_eq S.base.index'
+      rcases HbL' with HbL' | HbL' <;> omega
+    isplitr
+    · ipureintro; exact ⟨(Hjn HJ).1, (Hjn HJ).2, rfl, by omega⟩
+    iapply Hnbv $$ %HJ
   iclear HrFb
   imod durPers_restart_acks E γ id S V b c HE Hb1 Hb2 Hb3 Hbt $$ Hdp Hfr0 with #Hacks
   imod rdCred_zero (GF := GF) γ with Hcr0
@@ -1957,7 +1972,7 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     · ipureintro
       unfold LeadAcksOk
       exact ⟨fun h => (by rw [Hrole] at h; cases h), fun h => (by rw [Hrole] at h; cases h)⟩
-    · ipureintro; rw [Hlog, Hcommit]; exact ⟨HbpS, Hboot⟩
+    · rw [Hlog]; iexact HbpS
   isplitr; · ipureintro; intro _ h; exact Hnz h.symm
   isplitr; · ipureintro; intro _; rfl
   isplitr
@@ -2352,7 +2367,7 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
     · ipureintro
       unfold LeadAcksOk
       exact ⟨fun h => (by rw [Hrole] at h; cases h), fun h => (by rw [Hrole] at h; cases h)⟩
-    · ipureintro
+    · unfold bootIn; ileft; ipureintro
       exact ⟨by rw [Hlog]; exact List.prefix_refl _, fun _ => by rw [Hcommit, HWL]; exact Int.le_refl _⟩
   isplitr; · ipureintro; intro _ h; exact Hnz h.symm
   isplitr; · ipureintro; intro _; rfl

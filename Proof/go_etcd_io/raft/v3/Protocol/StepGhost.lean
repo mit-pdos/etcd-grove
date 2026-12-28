@@ -298,9 +298,21 @@ theorem ownLogGhost_upd (γ : RaftNames) (id : w64) (s s' : PState) (kl kl' : Op
   ihave #HrF' := logRecs_full γ s'.base fp' s'.log Hfull'.1 $$ Hfr' Hr'
   icases logRecs_boot_prefix γ (fp' ++ s'.log) (full_wf _ _ _ Hfull'.1 Hfull'.2.1) $$ HrF'
     with %Hbp'
-  have Hboot' : γ.reBoot <+: fp' ++ s'.log ∧
-      (γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z s'.commit) :=
-    ⟨Hbp' (Hblen Hboot.1), fun h => by have := Hboot.2 h; omega⟩
+  ihave #Hboot' : bootIn (GF := GF) γ id s' (fp' ++ s'.log) $$ []
+  · unfold bootIn
+    icases Hboot with (%Hb | #Hj)
+    · ileft; ipureintro
+      exact ⟨Hbp' (Hblen Hb.1), fun h => by have := Hb.2 h; omega⟩
+    · iunfold joinLag at Hj
+      icases Hj with ⟨%Hj, #Hnv⟩
+      by_cases Hlen : γ.reBoot.length ≤ (fp' ++ s'.log).length
+      · ileft; ipureintro; exact ⟨Hbp' Hlen, fun h => absurd Hj.1 h⟩
+      · iright; unfold joinLag; iframe Hnv; ipureintro
+        refine ⟨Hj.1, Hj.2.1, ?_, by omega⟩
+        cases hr : s'.role with
+        | follower => rfl
+        | candidate => have := (Hcand hr).1; rw [Hj.2.2.1] at this; cases this
+        | leader => have := (Hlead hr).1; rw [Hj.2.2.1] at this; cases this
   iclear HrF'
   iexists γm, terms, fp', γw, wins
   iframe # ∗ <;> iframe %
@@ -832,9 +844,14 @@ theorem ownLogGhost_stepDown (γ : RaftNames) (id : w64) (s s' : PState) (kl : O
     (Or.inl ⟨rfl, Hte, fun h => by rw [← Hv]; exact h, fun h => absurd h Hnl⟩) $$ Hkl
   ihave #Hcmt' : isCommitted (GF := GF) γ (cprefix fp s') $$ []
   · unfold cprefix; rw [Hlg, Hc]; iexact Hcmt
-  have Hboot' : γ.reBoot <+: fp ++ s'.log ∧
-      (γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z s'.commit) := by
-    rw [Hlg, Hc]; exact Hboot
+  ihave #Hboot' : bootIn (GF := GF) γ id s' (fp ++ s'.log) $$ []
+  · rw [Hlg]
+    iapply bootIn_mono γ id s s' _ ?_ (Int.le_of_eq (congrArg _ Hc.symm)) $$ Hboot
+    intro _
+    cases hr : s'.role with
+    | follower => rfl
+    | candidate => exact absurd hr Hnc
+    | leader => exact absurd hr Hnl
   iexists γm, terms, fp, γw, wins
   iframe # ∗ <;> iframe %
 
@@ -868,22 +885,89 @@ variable [CrashGS GF] in
 cluster the commit index is past it (2026-11-26, #33 parity B1: only there). -/
 theorem ownLogGhost_boot (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : DurMaps) :
     ⊢ ownLogGhost (GF := GF) γ id s kl W -∗
-      ⌜(γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z s.commit) ∧
-        (γ.reBoot ≠ [] → 1 ≤ uint.Z s.term)⌝ ∗
-      ∃ fp, ⌜FullOk s.base fp ∧ γ.reBoot <+: fp ++ s.log⌝ ∗ logRecs γ base0 fp := by
+      ∃ fp, ⌜FullOk s.base fp⌝ ∗ logRecs γ base0 fp ∗
+        (⌜(γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z s.commit) ∧
+            (γ.reBoot ≠ [] → 1 ≤ uint.Z s.term) ∧ γ.reBoot <+: fp ++ s.log⌝ ∨
+          joinLag γ id s (fp ++ s.log)) := by
   unfold ownLogGhost
   iintro ⟨%γm, %terms, %fp, %γw, %wins, H⟩
   iNamed H
   have ⟨Hf, Hw, Htle⟩ := Hfull
   have HwF : PlogWf base0 (fp ++ s.log) := full_wf _ _ _ Hf Hw
   ihave #HrF0 := logRecs_full γ s.base fp s.log Hf $$ Hfrecs Hrecs
-  have Hbpre : γ.reBoot <+: fp ++ s.log := Hboot.1
-  icases boot_term_le γ (fp ++ s.log) s.term HwF Hbpre (fun j x Hx => (Htle j x Hx).1)
-    $$ HrF0 with %Hbt
-  isplitr; · ipureintro; exact ⟨Hboot.2, Hbt⟩
   iexists fp
-  isplitr; · ipureintro; exact ⟨Hf, Hbpre⟩
-  iexact Hfrecs
+  isplitr; · ipureintro; exact Hf
+  isplitr; · iexact Hfrecs
+  iunfold bootIn at Hboot
+  icases Hboot with (%Hb | #Hj)
+  · ileft
+    icases boot_term_le γ (fp ++ s.log) s.term HwF Hb.1 (fun j x Hx => (Htle j x Hx).1)
+      $$ HrF0 with %Hbt
+    ipureintro; exact ⟨Hb.2, Hbt, Hb.1⟩
+  · iright; iexact Hj
+
+variable [CrashGS GF] in
+/-- `ownLogGhost_boot` where no joiner lags: a traced cluster, one that sends no snapshots, or a node that
+is no follower. -/
+theorem ownLogGhost_boot_full (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : DurMaps)
+    (h : γ.reTrace ≠ none ∨ γ.reNoSnap = true ∨ s.role ≠ .follower) :
+    ⊢ ownLogGhost (GF := GF) γ id s kl W -∗
+      ⌜(γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z s.commit) ∧
+        (γ.reBoot ≠ [] → 1 ≤ uint.Z s.term)⌝ ∗
+      ∃ fp, ⌜FullOk s.base fp ∧ γ.reBoot <+: fp ++ s.log⌝ ∗ logRecs γ base0 fp := by
+  iintro H
+  icases ownLogGhost_boot γ id s kl W $$ H with ⟨%fp, %Hf, #Hr, (%Hb | #Hj)⟩
+  · isplitr; · ipureintro; exact ⟨Hb.1, Hb.2.1⟩
+    iexists fp; iframe Hr; ipureintro; exact ⟨Hf, Hb.2.2⟩
+  · iunfold joinLag at Hj
+    icases Hj with ⟨%Hj, -⟩
+    exfalso
+    rcases h with h | h | h
+    · exact h Hj.1
+    · rw [Hj.2.1] at h; cases h
+    · exact h Hj.2.2.1
+
+variable [CrashGS GF] in
+/-- (2026-12-28) **A lagging joiner is no voter of its configuration** (`dynEnv`'s): the configuration is
+that of a prefix of its full log, a prefix of the bootstrap log short of the whole (`noBootVoter`). -/
+theorem joinLag_not_voter (γ : RaftNames) (id : w64) (c : CfgM) (s : PState) (fp : List EntryM)
+    (Hin : id ∈ c.voters) (Hf : FullOk s.base fp) (Hw : PlogWf s.base s.log)
+    (Hcl : uint.Z s.commit ≤ plogLastIndexZ s.base s.log) :
+    ⊢ dynEnv (GF := GF) γ id c s -∗ logRecs γ base0 fp -∗ logRecs γ base0 (fp ++ s.log) -∗
+      joinLag γ id s (fp ++ s.log) -∗ False := by
+  iintro #Henv #Hfr #HrF #Hj
+  iunfold joinLag at Hj
+  icases Hj with ⟨%Hj, #Hnv⟩
+  iunfold noBootVoter at Hnv
+  icases Hnv with ⟨%D, %Ms, %Hs, #HMs⟩
+  iunfold dynEnv at Henv
+  icases Henv with (%HC | ⟨-, %fpR, %a, %M, %He, #HfR, #HM⟩)
+  · exfalso
+    have h1 := HC.2.2
+    have h2 := Hs.1
+    unfold RaftNames.dyn at h2
+    rw [h1] at h2; cases h2
+  obtain ⟨HfR, -, Hac, Hat, -, -⟩ := He
+  icases FullOk_unique γ s.base fpR fp HfR Hf $$ HfR Hfr with %Heq
+  subst Heq
+  icases logRecs_boot_take γ (fpR ++ s.log) (full_wf _ _ _ Hf Hw) $$ HrF with %Htk
+  icases decLb_compat γ M Ms $$ [HM HMs] with %Hcp
+  · iframe HM HMs
+  ipureintro
+  have HL := full_last_index s.base fpR s.log Hf
+  have Han : (uint.Z a).toNat ≤ (fpR ++ s.log).length := by
+    have h1 : plogLastIndexZ base0 (fpR ++ s.log) = ((fpR ++ s.log).length : Int) := by
+      unfold plogLastIndexZ; rw [base0_index]; omega
+    have := uint_Z_nonneg a
+    omega
+  have Hlt := Hj.2.2.2
+  unfold CfgAt at Hat
+  rw [Hs.1, Htk _ (by omega) Han] at Hat
+  obtain ⟨c', Hc', Hni⟩ := Hs.2 _ (by omega : (uint.Z a).toNat < γ.reBoot.length)
+  have h1 := D.mono M (M ∪ Ms) _ _ (DecCompat.sub_left M Ms) Hat
+  have h2 := D.mono Ms (M ∪ Ms) _ _ (DecCompat.sub_right Hcp) Hc'
+  rw [h1] at h2
+  exact Hni (Option.some.inj h2 ▸ Hin)
 
 variable [CrashGS GF] in
 variable [CrashGS GF] in
@@ -895,7 +979,9 @@ latter's justification left to the caller, which has the vote's freshness.) -/
 theorem ownLogGhost_campaign (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : DurMaps) :
     s.role ≠ .leader →
     uint.Z s.term + 1 < 2 ^ 64 →
-    ⊢ ownLogGhost (GF := GF) γ id s kl W -∗
+    -- (2026-12-28) the campaign's configuration, with the node a voter: no lagging joiner campaigns
+    ∀ (c : CfgM), id ∈ c.voters →
+    ⊢ dynEnv (GF := GF) γ id c s -∗ ownLogGhost (GF := GF) γ id s kl W -∗
       ∃ F, ⌜W.camps !! (s.term + W64 1) = none ∧ (F, s.commit) ≠ campNone⌝ ∗
         ownLogGhost γ id (pbecomeCandidate id s) none
           (virt W [.camp (s.term + W64 1) F s.commit, .vote (s.term + W64 1) id false F]) ∗
@@ -907,8 +993,8 @@ theorem ownLogGhost_campaign (γ : RaftNames) (id : w64) (s : PState) (kl : Opti
         -- (2026-10-14, stage B5) the campaign log's prefix and commit justification
         (∃ fp, ⌜FullOk s.base fp ∧ F = fp ++ s.log⌝ ∗ logRecs γ base0 fp ∗
           commitIn γ F s.commit s.term) := by
-  intro Hr Hnw
-  iintro H
+  intro Hr Hnw c Hin
+  iintro #Henv H
   unfold ownLogGhost
   icases H with ⟨%γm, %terms, %fp, %γw, %wins, H⟩
   iNamed H
@@ -923,7 +1009,16 @@ theorem ownLogGhost_campaign (γ : RaftNames) (id : w64) (s : PState) (kl : Opti
     | none => rfl
     | some _ => have := Hcamps_ok _ (by rw [h]; rfl); omega
   ihave #HrF0 := logRecs_full γ s.base fp s.log Hf $$ Hfrecs Hrecs
-  have Hbpre : γ.reBoot <+: fp ++ s.log := Hboot.1
+  ihave %Hbt0 : ⌜γ.reBoot <+: fp ++ s.log ∧
+      (γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z s.commit)⌝ $$ []
+  · iunfold bootIn at Hboot
+    icases Hboot with (%Hb | #Hj)
+    · ipureintro; exact Hb
+    · iexfalso
+      iapply joinLag_not_voter γ id c s fp Hin Hf Hw Hlog_ok.2.2 $$ Henv Hfrecs HrF0 Hj
+  have Hbpre : γ.reBoot <+: fp ++ s.log := Hbt0.1
+  ihave #Hboot' : bootIn (GF := GF) γ id (pbecomeCandidate id s) (fp ++ s.log) $$ []
+  · unfold bootIn; ileft; ipureintro; exact Hbt0
   icases boot_term_le γ (fp ++ s.log) s.term HwF Hbpre (fun j x Hx => (Htle j x Hx).1)
     $$ HrF0 with %Hbt
   have Hbterm : γ.reBoot ≠ [] → 2 ≤ uint.Z (s.term + W64 1) := fun Hne => by
