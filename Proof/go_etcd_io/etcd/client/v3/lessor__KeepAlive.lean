@@ -116,7 +116,8 @@ theorem lessor.KeepAlive.wp_proof_many
       iapply context.valueFromParent_key ctx c' _ _ keepAliveRes (Or.inr ⟨_, rfl⟩) $$ HVk
     -- (premise fixes 8) the stored context's outgoing metadata is `ctx`'s (another key)
     ihave #HoK' : metadata.outgoingCtxOkC c' $$ []
-    · iapply metadata.outgoingCtxOkC_of_valueFromParent ctx c' _ _
+    · iapply metadata.outgoingCtxOkC_of_valueFromParent ctx c' ⟨go_etcd_io.etcd.client.v3.keepAliveCtxKey.ty,
+          #(zero_val go_etcd_io.etcd.client.v3.keepAliveCtxKey)⟩ _
         (by simp [google_golang_org.grpc.metadata.mdOutgoingKey.ty,
           go_etcd_io.etcd.client.v3.keepAliveCtxKey.ty])
       iframe HVk HctxO

@@ -266,10 +266,6 @@ theorem traceutil.wp_TODO :
     EtcdGrove.traceutil.TODO.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.TODO.wp_proof
 
-theorem traceutil.wp_Get :
-    EtcdGrove.traceutil.Get.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.Get.wp_proof traceutil.wp_TODO
-
 theorem traceutil.Trace.wp_IsEmpty :
     EtcdGrove.traceutil.Trace.IsEmpty.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Trace.IsEmpty.wp_proof
@@ -500,6 +496,10 @@ theorem applierV3backend.wp_ClusterMemberAttrSet :
 theorem applierV3backend.wp_DowngradeInfoSet :
     EtcdGrove.apply.applierV3backend.DowngradeInfoSet.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.DowngradeInfoSet.wp_proof
+
+theorem traceutil.wp_Get :
+    EtcdGrove.traceutil.Get.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.traceutil.Get.wp_proof traceutil.wp_TODO
 
 theorem traceutil.wp_EnsureTrace [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.traceutil.EnsureTrace.spec (GF := GF) (hG := hG) :=

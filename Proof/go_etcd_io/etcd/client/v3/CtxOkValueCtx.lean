@@ -191,7 +191,8 @@ theorem context.libCtxOk_of_bgOther (c : GoInterfaceOk) :
   isplitl []
   · iexact Ho
   isplitl []
-  · iexists GoInterface.nil
+  · unfold peer.peerCtxOk
+    iexists GoInterface.nil
     isplitl []
     · iapply HCh
       · ipureintro
@@ -201,7 +202,8 @@ theorem context.libCtxOk_of_bgOther (c : GoInterfaceOk) :
         simp [google_golang_org.grpc.peer.peerKey.ty, google_golang_org.grpc.metadata.mdOutgoingKey.ty]
       iapply _root_.Perennial.context.ctxValue_background
     iapply peer.peerHeld_nil
-  · iapply HCh
+  · unfold trace.spanValOk
+    iapply HCh
     · ipureintro
       intro k' h
       simp only [trace.spanKeyVal, interface.mkOk, GoInterface.ok.injEq] at h

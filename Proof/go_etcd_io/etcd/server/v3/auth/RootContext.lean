@@ -10,6 +10,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Proof.context.ReqKeys
 public import Proof.context.LibKeysChain
+public import Proof.go_opentelemetry_io.otel.trace.SpanCtxLaws
 public import Spec.google_golang_org.grpc.metadata.NewIncomingContext
 
 @[expose] public section
@@ -212,7 +213,7 @@ theorem rootCtx_of_child (ctx child : GoInterfaceOk) (cd : context.ContextDesc (
     · iexists GoInterface.nil
       iframe Hpeer
       iapply peer.peerHeld_nil
-    iapply context.ctxValue_mono _ _ (· = GoInterface.nil) _ (fun x hx => Or.inl hx) $$ Hspan
+    iapply context.ctxValue_mono _ _ (· = GoInterface.nil) trace.spanRes (fun x hx => Or.inl hx) $$ Hspan
   isplitl []
   · iapply trace.spanCtxOk_of_nil $$ Hspan
   isplitl []
