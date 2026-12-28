@@ -1056,7 +1056,8 @@ auth_NewTokenProvider+At: auth_decomposeOpts auth_newTokenProviderSimple+At auth
 # Perennial's model of the runtime clock (2026-11-21, prove-clock).
 clockwork_realClock__Now: =_root_.Perennial.time.wp_Now
 clockwork_realClock__After: =_root_.Perennial.time.wp_After
-clockwork_NewRealClock: clockwork_realClock__Now clockwork_realClock__After
+clockwork_realClock__Sleep: =_root_.Perennial.time.wp_Sleep
+clockwork_NewRealClock: clockwork_realClock__Now clockwork_realClock__After clockwork_realClock__Sleep
 # `EtcdServer.Compact` (the compactor's Compactable) and the request's getters (its trace attributes);
 # (M2's S3; the apply side's stage 4c, 2026-10-31: over the request path's one spec, at
 # `reqPropOk`'s compaction form)

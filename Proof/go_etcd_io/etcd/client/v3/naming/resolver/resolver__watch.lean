@@ -52,12 +52,16 @@ theorem resolver.watch.wp_proof (wp_convert : convertToGRPCEndpoint.spec (GF := 
     ileft; ipureintro; exact ⟨rfl, rfl, rfl⟩
   wp_for HI
   icases HR with ⟨%c0, %hc0, HR⟩
-  wp_apply +noauto HDone as %dch %dγ #Hdone
+  wp_apply +noauto HDone as %dch #Hdone
+  iunfold EtcdGrove.context.doneOrNil at Hdone
   wp_auto_lc 3
-  wp_apply_core chan.wp_select_blocking
+  wp_apply_core chan.wp_select_blocking_nil
   iapply BigAndL.bigAndL_cons.2
   isplit
-  · -- the resolver was closed
+  · icases Hdone with (%Hnil | ⟨%dγ, #Hdone⟩)
+    · iright
+      iapply chan.nilClausePre_recv Unit _ _ Hnil
+    ileft
     simp only [chan.blockingClausePre]
     iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, dch, dγ
     isplit
@@ -77,6 +81,7 @@ theorem resolver.watch.wp_proof (wp_convert : convertToGRPCEndpoint.spec (GF := 
   isplit
   rotate_left
   · iapply BigAndL.bigAndL_nil.2; itrivial
+  ileft
   simp only [chan.blockingClausePre]
   iexists GoSlice, inferInstance, inferInstance, inferInstance, inferInstance, ch, γn.spsc.chanName
   isplit

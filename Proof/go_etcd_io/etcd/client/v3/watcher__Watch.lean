@@ -379,12 +379,14 @@ theorem watcher.Watch.wp_proofCore
     ipureintro; exact Hc2
   ihave #Hctx1 := Hctx
   iNamed Hctx1
-  wp_apply +noauto HDone as %dch %dγ #Hdone
+  wp_apply +noauto HDone as %dch #Hdone
+  iunfold EtcdGrove.context.doneOrNil at Hdone
   wp_auto_lc 3
-  wp_apply_core chan.wp_select_blocking
+  wp_apply_core chan.wp_select_blocking_nil
   iapply BigAndL.bigAndL_cons.2
   isplit
-  · simp only [chan.blockingClausePre]
+  · ileft
+    simp only [chan.blockingClausePre]
     iexists GoInterface, inferInstance, inferInstance, inferInstance, inferInstance, G.reqc, G.γreq,
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.watchRequest.ty) #«$r0_ptr»)
     isplit
@@ -396,12 +398,14 @@ theorem watcher.Watch.wp_proofCore
     iapply bag_send_au $$ [$Hlc1 $Hlc2] Hbreq HreqG
     inext
     wp_auto
-    wp_apply +noauto HDone as %dch' %dγ' #Hdone'
+    wp_apply +noauto HDone as %dch' #Hdone'
+    iunfold EtcdGrove.context.doneOrNil at Hdone'
     wp_auto_lc 2
-    wp_apply_core chan.wp_select_blocking
+    wp_apply_core chan.wp_select_blocking_nil
     iapply BigAndL.bigAndL_cons.2
     isplit
-    · simp only [chan.blockingClausePre]
+    · ileft
+      simp only [chan.blockingClausePre]
       iexists Loc, inferInstance, inferInstance, inferInstance, inferInstance, retc, γret
       isplitr
       · ipureintro; rfl
@@ -420,7 +424,11 @@ theorem watcher.Watch.wp_proofCore
       iframe #
     iapply BigAndL.bigAndL_cons.2
     isplit
-    · simp only [chan.blockingClausePre]
+    · icases Hdone' with (%Hnil | ⟨%dγ', #Hdone'⟩)
+      · iright
+        iapply chan.nilClausePre_recv Unit _ _ Hnil
+      ileft
+      simp only [chan.blockingClausePre]
       iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, dch', dγ'
       isplit
       · ipureintro; rfl
@@ -437,7 +445,8 @@ theorem watcher.Watch.wp_proofCore
       iframe #
     iapply BigAndL.bigAndL_cons.2
     isplit
-    · simp only [chan.blockingClausePre]
+    · ileft
+      simp only [chan.blockingClausePre]
       iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, G.donec, G.γdone
       isplit
       · ipureintro; rfl
@@ -485,7 +494,11 @@ theorem watcher.Watch.wp_proofCore
     itrivial
   iapply BigAndL.bigAndL_cons.2
   isplit
-  · simp only [chan.blockingClausePre]
+  · icases Hdone with (%Hnil | ⟨%dγ, #Hdone⟩)
+    · iright
+      iapply chan.nilClausePre_recv Unit _ _ Hnil
+    ileft
+    simp only [chan.blockingClausePre]
     iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, dch, dγ
     isplit
     · ipureintro; rfl
@@ -502,7 +515,8 @@ theorem watcher.Watch.wp_proofCore
     iframe #
   iapply BigAndL.bigAndL_cons.2
   isplit
-  · simp only [chan.blockingClausePre]
+  · ileft
+    simp only [chan.blockingClausePre]
     iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, G.donec, G.γdone
     isplit
     · ipureintro; rfl

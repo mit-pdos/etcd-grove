@@ -88,6 +88,7 @@ theorem discovery.waitPeers.wp_proof
   ipersist Hosl
   try wp_auto
   ihave #Hopts := optsAt_two _ f1 f2 _ _ $$ [$Hosl $Hf1 $Hf2]
+  imod bgWatcher_of_kvWatcherW _ γ $$ Hw with #Hw
   iunfold bgWatcher at Hw
   ihave #HWW := Hw $$ %(memberPfx tok) %_ %([withPrefixM, withRevM (rev + W64 1)]) %(rev + W64 1) %Q
   have hwok := memsWatch_ok (memberPfx tok) (memberPfx_ne tok) (rev + W64 1)

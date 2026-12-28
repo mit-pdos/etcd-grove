@@ -138,12 +138,17 @@ theorem watchGRPCStream.waitCancelSubstreams.wp_proof :
         icases Hrb with ⟨%k0, %rv0, %rcv, %nr, %bl, %dc, Hrun, #Hls, Hcl, Hbl, #Hblok, Houtf, Hdnf,
           Hgx, Hel⟩
         wp_auto
-        wp_apply +noauto CHDone as %dch %dγ #Hdn
+        wp_apply +noauto CHDone as %dch #Hdn
+        iunfold EtcdGrove.context.doneOrNil at Hdn
         wp_auto
-        wp_apply_core chan.wp_select_blocking
+        wp_apply_core chan.wp_select_blocking_nil
         iapply BigAndL.bigAndL_cons.2
         isplit
-        · simp only [chan.blockingClausePre]
+        · icases Hdn with (%Hnil | ⟨%dγ, #Hdn⟩)
+          · iright
+            iapply chan.nilClausePre_recv Unit _ _ Hnil
+          ileft
+          simp only [chan.blockingClausePre]
           iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, dch, dγ
           isplit
           · ipureintro; rfl
@@ -216,7 +221,8 @@ theorem watchGRPCStream.waitCancelSubstreams.wp_proof :
           first | iexact Htt | (iframe Htt; ipureintro; rfl)
         iapply BigAndL.bigAndL_cons.2
         isplit
-        · simp only [chan.blockingClausePre]
+        · ileft
+          simp only [chan.blockingClausePre]
           iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, stopc, γst
           isplit
           · ipureintro; rfl
