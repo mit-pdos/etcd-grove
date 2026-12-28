@@ -13,7 +13,7 @@ namespace Perennial.EtcdGrove.http
 /-- The original sealed predicates for the two transport error laws (#94).
 No reader capability is produced or consumed by either law. -/
 scoped notation "httpTransportErrLit" => HttpPreds.mk respWriterOpq respHdrsOpq bodyReaderOpq bodyFailedOpq bodyStreamOpq
-  respReaderOpq respCloserRaw netErrRaw readErrOfRaw respReadAnyRaw reqRestRaw reqCtxRaw reqStreamRaw srvHandedRaw
+  respReaderOpq respCloserRaw netErrRaw readErrOfRaw respReadAnyRaw reqSaysRaw reqSendRaw srvHandedRaw
   srvReqCtxRaw muxOwn transportErrRaw httpCliP httpSrvP transportOkRaw
 
 end Perennial.EtcdGrove.http

@@ -302,15 +302,6 @@ def NewServeMux_implSpecP (impl : val) (Q : HttpPreds GF) : Prop :=
       (App (Val impl) (Val #()))
     {{ (m : Loc), RET #m; Q.muxOwn m [] }}
 
-/-- The descriptor shared with the context's Done method. Only that
-method's channel or the copied Cancel field can close the request. -/
-def cancelFromDone (ctx : GoInterfaceOk) (ch : GoChan) : IProp GF :=
-  iprop(∃ (cd : context.ContextDesc (IProp GF)) (γch : ChanNames),
-    (□ (∀ Φ : val → IProp GF, True -∗
-      ▷ (∀ (d : GoChan) (γd : ChanNames), context.isContextDone cd d γd -∗ Φ #d) -∗
-      WP (App (Val #(methods ctx.ty go!"Done" ctx.v)) (Val #())) {{ Φ }})) ∗
-    context.isContextDone cd ch γch)
-
 /-- Request.WithContext makes a fresh shallow copy (request.go:373-381).
 The old request is consumed. Hand out the copy's Cancel exactly once,
 before transfer to the transport, so the peer hash client can install
@@ -721,12 +712,140 @@ theorem `Error_implOk_lit`. -/
 axiom Error_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
     Error_implSpecP _root_.Perennial.net.http.Error.impl (httpPredsLit : HttpPreds GF) H
 
-/-- `Request.WithContext` (`WithContext_spec`): a shallow copy with the context.
-(etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
-the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
-theorem `WithContext_implOk_lit`. -/
-axiom WithContext_implOk [_root_.Perennial.net.http.Assumptions] :
-    WithContext_implSpecP _root_.Perennial.net.http.Request.WithContext.impl (httpPredsLit : HttpPreds GF)
+/-- A read-only request's `URL` field. -/
+theorem req_URL_field (r : Loc) (v : _root_.Perennial.net.http.Request) :
+    (r ↦□ v : IProp GF) ⊢ reqF go!"URL" r ↦□ v.URL' := by
+  iintro #H
+  iStructNamed H
+  iexact URL
+
+/-- A read-only request's `Header` field. -/
+theorem req_Header_field (r : Loc) (v : _root_.Perennial.net.http.Request) :
+    (r ↦□ v : IProp GF) ⊢ reqF go!"Header" r ↦□ v.Header' := by
+  iintro #H
+  iStructNamed H
+  iexact Header
+
+/-- A read-only request's three body fields. -/
+theorem req_body_fields (r : Loc) (v : _root_.Perennial.net.http.Request) :
+    (r ↦□ v : IProp GF) ⊢ reqF go!"Body" r ↦□ v.Body' ∗ reqF go!"GetBody" r ↦□ v.GetBody' ∗
+      reqF go!"ContentLength" r ↦□ v.ContentLength' := by
+  iintro #H
+  iStructNamed H
+  iframe #
+
+/-- A points-to made read-only. -/
+theorem typedPointsto_persist' {V : Type} [TypedPointsto (GF := GF) V] (l : Loc) (v : V) (dq : DFrac) :
+    typedPointsto (GF := GF) l v dq ⊢ |==> l ↦□ v :=
+  (typedPointsto_dfractional (GF := GF) l v).dfractional_persist dq
+
+/-- `Request.WithContext` (`WithContext_spec`): a shallow copy with the context, its `Cancel` field lent. Proved over Go's
+body (go1.27.3 `net/http/request.go:373-381`); until 2026-12-28 an axiom over an opaque one. -/
+theorem WithContext_implOk [_root_.Perennial.net.http.Assumptions] :
+    WithContext_implSpecP _root_.Perennial.net.http.Request.WithContext.impl (httpPredsLit : HttpPreds GF) := by
+  intro r R K ctx
+  iintro %Φ !> ⟨Hown, Hstr⟩ HΦ
+  iunfold reqOwnP at Hown
+  icases Hown with ⟨%hm, #Hhf, Hhdr, Hrest, %Hcanon⟩
+  iunfold reqRestP at Hrest
+  icases Hrest with ⟨Hrest, %up, %u', #Hup, #Hu', %Hren⟩
+  iunfold reqRestOf at Hrest
+  icases Hrest with ⟨%v, %u, #Hr, #Hu, %Hshape, #Hsays, Hold⟩
+  iunfold reqStreamP at Hstr
+  iunfold reqStreamOf at Hstr
+  icases Hstr with ⟨%b, %g, %n, #Hb, #Hg, #Hn, Hsend⟩
+  ihave #Hhf' := req_Header_field r v $$ Hr
+  icombine Hhf Hhf' gives %Heq
+  ihave #Hup' := req_URL_field r v $$ Hr
+  icombine Hup Hup' gives %Hequ
+  ihave ⟨#Hb', #Hg', #Hn'⟩ := req_body_fields r v $$ Hr
+  icombine Hb Hb' gives %Heb
+  icombine Hg Hg' gives %Heg
+  icombine Hn Hn' gives %Hen
+  unfold _root_.Perennial.net.http.Request.WithContext.impl
+  iapply wp_fupd
+  wp_auto
+  -- the copy is fresh: every field but `Cancel` is made read-only now, `Cancel` when it is given back
+  ihave %Hnn := typedPointsto_not_null _ _ _ $$ «$r0»
+  iStructNamedPrefix «$r0» "c"
+  ipersist cHeader
+  ipersist cMethod
+  ipersist cURL
+  ipersist cProto
+  ipersist cProtoMajor
+  ipersist cProtoMinor
+  ipersist cBody
+  ipersist cGetBody
+  ipersist cContentLength
+  ipersist cTransferEncoding
+  ipersist cClose
+  ipersist cHost
+  ipersist cForm
+  ipersist cPostForm
+  ipersist cMultipartForm
+  ipersist cTrailer
+  ipersist cRemoteAddr
+  ipersist cRequestURI
+  ipersist cTLS
+  ipersist cResponse
+  ipersist cPattern
+  ipersist cctx
+  ipersist cpat
+  ipersist cmatches'
+  ipersist cotherValues
+  imodintro
+  iapply HΦ
+  isplitl [Hsend]
+  · iunfold reqStreamP
+    iunfold reqStreamOf
+    iexists b, g, n
+    rw [Heb, Heg, Hen]
+    iframe # ∗
+  isplitr
+  · iunfold reqCtxP
+    iunfold reqCtx
+    iexact cctx
+  iexists hm, v.Cancel'
+  isplitr
+  · rw [Heq]
+    iexact cHeader
+  iframe Hhdr
+  isplitr
+  · ipureintro; exact Hcanon
+  isplitl [cCancel]
+  · iexact cCancel
+  iintro %ch Hch Hor
+  ipersist Hch
+  imodintro
+  iunfold reqRestP
+  isplitl [Hold Hor]
+  · iunfold reqRestOf
+    iexists { v with ctx' := GoInterface.ok ctx, Cancel' := ch }, u
+    isplitr
+    · iapply typedPointsto_combine _ _ _ Hnn
+      simp only [TypedPointsto.typedPointstoDef]
+      iframe #
+    isplitr
+    · iexact Hu
+    isplitr
+    · ipureintro
+      unfold reqShape at Hshape ⊢
+      rw [Hshape]
+    isplitr
+    · iexact Hsays
+    icases Hor with (%Hch | Hor)
+    · subst Hch
+      iexact Hold
+    · iright
+      iexists ctx
+      iexact Hor
+  iexists up, u'
+  isplitr
+  · rw [Hequ]
+    iexact cURL
+  isplitr
+  · iexact Hu'
+  · ipureintro; exact Hren
 
 /-- `io.ReadAll` of a response body (`ReadAll_resp_spec`).
 (etcd-grove#94 pinH H1v, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`), so that
@@ -1904,10 +2023,11 @@ theorem NewServeMux_ok : NewServeMux_spec (GF := GF) := by
   simp only [func_unfold]
   exact NewServeMux_implOk_lit 
 
-/-- `WithContext_spec` from the axiom on the body the `Assumptions` pin the method to. -/
+/-- `WithContext_spec` from `WithContext_implOk`, on the body the `Assumptions` pin the method to. -/
 theorem WithContext_ok : WithContext_spec (GF := GF) := by
   intro r R K ctx
-  wp_start as Hpre
+  iintro %Φ !> Hpre HΦ
+  wp_method_call
   wp_apply (WithContext_implOk_lit r R K ctx) $$ [$Hpre]
   iexact HΦ
 

@@ -43,9 +43,8 @@ structure HttpPreds [GooseExts] (GF : BundledGFunctors) where
   netErrRaw : GoInterface → IProp GF
   readErrOfRaw : GoInterface → GoInterface → IProp GF
   respReadAnyRaw : GoInterface → IProp GF
-  reqRestRaw : Loc → GoString → GoString → GoString → List w8 → IProp GF
-  reqCtxRaw : Loc → GoInterfaceOk → IProp GF
-  reqStreamRaw : Loc → Body → IProp GF
+  reqSaysRaw : GoString → _root_.Perennial.net.url.URL → GoInterface → GoFunc → w64 → GoString → GoString → List w8 → IProp GF
+  reqSendRaw : GoInterface → GoFunc → w64 → Body → IProp GF
   srvHandedRaw : Loc → IProp GF
   srvReqCtxRaw : GoInterfaceOk → IProp GF
   muxOwn : Loc → List (GoString × GoInterface) → IProp GF
@@ -60,7 +59,7 @@ scoped notation "httpPredsLit" => HttpPreds.mk respWriterOpq respHdrsOpq bodyRea
   (respReaderChoice respReaderOpq respReadAnyRaw
     _root_.Perennial.net.http.body.Read.impl _root_.Perennial.net.http.bodyEOFSignal.Read.impl
     _root_.Perennial.net.http.gzipReader.Read.impl _root_.Perennial.net.http.cancelTimerBody.Read.impl)
-  respCloserRaw netErrRaw readErrOfRaw respReadAnyRaw reqRestRaw reqCtxRaw reqStreamRaw srvHandedRaw
+  respCloserRaw netErrRaw readErrOfRaw respReadAnyRaw reqSaysRaw reqSendRaw srvHandedRaw
   srvReqCtxRaw muxOwn transportErrRaw httpCliP httpSrvP transportOkRaw
 
 section global
@@ -123,7 +122,7 @@ def respHdrsP (Q : HttpPreds GF) (wr : GoInterface) (hs : List (GoString × GoSt
 
 /-- `reqRest` over `Q`. -/
 def reqRestP (Q : HttpPreds GF) (r : Loc) (R : HReq) : IProp GF :=
-  iprop(Q.reqRestRaw r R.meth R.host R.path R.body ∗
+  iprop(reqRestOf Q.reqSaysRaw r R.meth R.host R.path R.body ∗
     ∃ (up : Loc) (u : _root_.Perennial.net.url.URL), reqF go!"URL" r ↦□ up ∗ up ↦□ u ∗ ⌜urlRenders u⌝)
 
 /-- `reqOwn` over `Q`. -/
@@ -131,7 +130,7 @@ def reqOwnP (Q : HttpPreds GF) (r : Loc) (R : HReq) : IProp GF :=
   iprop(∃ hm : Loc, reqF go!"Header" r ↦□ hm ∗ hdrOwn hm R.hdr ∗ reqRestP Q r R ∗ ⌜hdrsCanon R.hdr⌝)
 
 /-- `reqCtx` over `Q`. -/
-def reqCtxP (Q : HttpPreds GF) (r : Loc) (ctx : GoInterfaceOk) : IProp GF := iprop(□ Q.reqCtxRaw r ctx)
+def reqCtxP (_Q : HttpPreds GF) (r : Loc) (ctx : GoInterfaceOk) : IProp GF := reqCtx r ctx
 
 instance reqCtxP_persistent (Q : HttpPreds GF) (r : Loc) (ctx : GoInterfaceOk) :
     Persistent (reqCtxP Q r ctx) := by
@@ -145,7 +144,7 @@ instance reqCtxBgP_persistent (Q : HttpPreds GF) (r : Loc) : Persistent (reqCtxB
   unfold reqCtxBgP; infer_instance
 
 /-- `reqStream` over `Q`. -/
-@[reducible] def reqStreamP (Q : HttpPreds GF) (r : Loc) (K : Body) : IProp GF := Q.reqStreamRaw r K
+def reqStreamP (Q : HttpPreds GF) (r : Loc) (K : Body) : IProp GF := reqStreamOf Q.reqSendRaw r K
 
 /-- `respReader` over `Q`. -/
 def respReaderP (Q : HttpPreds GF) (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64)

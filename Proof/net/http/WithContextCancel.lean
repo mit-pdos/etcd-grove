@@ -1,6 +1,6 @@
 /-
 **`r.WithContext(ctx)` with the copy's `Cancel` field lent** (#99, helper "http", 2026-12-19): the statement
-`WithContextCancel_spec` and its proof from the axiom `WithContext_implOk` (whose post lends the copy's `Cancel`
+`WithContextCancel_spec` and its proof from `WithContext_implOk` (whose post lends the copy's `Cancel`
 field once, so that a client can install its context's `Done` channel there, `cancelFromDone`, as
 `etcdserver.HashByRev`'s `req.Cancel = ctx.Done()` does), at the method the `Assumptions` pin. No new trusted text:
 `WithContext_spec` (`WithContext_ok`) is this with the field closed unchanged. Lean-first.
@@ -53,10 +53,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [_root_.Perennial.net.http.Assumptions]
 
-/-- `WithContextCancel_spec` from the axiom, at the method's body. -/
+/-- `WithContextCancel_spec` from `WithContext_implOk`, at the method's body. -/
 theorem WithContextCancel_ok : WithContextCancel_spec (GF := GF) := by
   intro r R K ctx
-  wp_start as Hpre
+  iintro %Φ !> Hpre HΦ
+  wp_method_call
   wp_apply (WithContext_implOk r R K ctx) $$ [Hpre] as %r' ⟨Hs, Hctx, %hm, %old, #Hf, Hhdr, %hc, Hcan, Hclose⟩
   · rw [reqOwnP_lit, reqStreamP_lit]; iexact Hpre
   iapply HΦ
