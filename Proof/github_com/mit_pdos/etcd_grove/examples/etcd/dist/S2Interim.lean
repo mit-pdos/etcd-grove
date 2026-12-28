@@ -184,9 +184,9 @@ abbrev authStatusReqWire : ProtoWire :=
 abbrev authStatusRespWire : ProtoWire :=
   ⟨etcdserverpb.AuthStatusResponse.ty, EtcdPb.AuthStatusRespC, EtcdPb.authStatusRespTree, inferInstance, some authStatusRepEncM⟩
 /-- An empty auth response's wire part (`pbAuthUserAddResponse.wire`, ...: no field the client reads), at its
-message type `ty`. -/
-abbrev authEmptyRespWire (ty : go.GoType) (enc : Unit → List w8 → Prop) : ProtoWire :=
-  ⟨ty, Unit, EtcdGrove.emptyRepTree ty, inferInstance, some enc⟩
+message type `ty`; its encodings are set where it is used. -/
+abbrev authEmptyRespWire (ty : go.GoType) : ProtoWire :=
+  ⟨ty, Unit, EtcdGrove.emptyRepTree ty, inferInstance, none⟩
 
 end authwire
 
@@ -663,20 +663,20 @@ def etcdSvcOn (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
   else if name = go!"/etcdserverpb.Auth/Authenticate" then
     some (.unary ⟨authenticateReqWire, authenticateRespWire, authon.etcdAuthenticateSpecV Γ mid, false⟩)
   else if name = go!"/etcdserverpb.Auth/UserAdd" then
-    some (.unary ⟨userAddReqWire, authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty authUserAddRepEncM,
+    some (.unary ⟨userAddReqWire, { authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty with enc := some authUserAddRepEncM },
       authon.etcdUserAddSpecV Γ, false⟩)
   else if name = go!"/etcdserverpb.Auth/UserGrantRole" then
-    some (.unary ⟨userGrantRoleReqWire, authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty authUserGrantRoleRepEncM,
+    some (.unary ⟨userGrantRoleReqWire, { authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty with enc := some authUserGrantRoleRepEncM },
       authon.etcdUserGrantRoleSpecV Γ, false⟩)
   else if name = go!"/etcdserverpb.Auth/RoleAdd" then
-    some (.unary ⟨roleAddReqWire, authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty authRoleAddRepEncM,
+    some (.unary ⟨roleAddReqWire, { authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty with enc := some authRoleAddRepEncM },
       authon.etcdRoleAddSpecV Γ, false⟩)
   else if name = go!"/etcdserverpb.Auth/RoleGrantPermission" then
     some (.unary ⟨roleGrantPermissionReqWire,
-      authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty authRoleGrantPermissionRepEncM,
+      { authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty with enc := some authRoleGrantPermissionRepEncM },
       authon.etcdRoleGrantPermissionSpecV Γ, false⟩)
   else if name = go!"/etcdserverpb.Auth/AuthEnable" then
-    some (.unary ⟨authEnableReqWire, authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty authEnableRepEncM,
+    some (.unary ⟨authEnableReqWire, { authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty with enc := some authEnableRepEncM },
       authon.etcdAuthEnableSpecV Γ, false⟩)
   else if name = go!"/etcdserverpb.Auth/AuthDisable" then
     some (.unary ⟨authDisableReqWire, authDisableRespWire, authon.etcdAuthDisableSpecV Γ, false⟩)
