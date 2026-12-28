@@ -86,11 +86,18 @@ theorem pbQpEmptyC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbQpEmptyC_codecOk_linked
     pbQpEmptyC_ownedOk_linked (fun _ => trivial)
 
+/-- **`raxos.replica.src.Empty`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over
+its methods' linked proofs. -/
+theorem pbQpEmptyC_exactOk_linked : PbExactOk (pbQpEmptyC (GF := GF)) pbQpEmptyO
+    (fun c => (pbQpEmptyC (GF := GF)).data.marshals ((pbQpEmptyC (GF := GF)).data.modelOf c)) :=
+  pbQpEmptyC_exactOk QpxEmpty.wp_PbModelSize QpxEmpty.wp_PbModelSizeOwned QpxEmpty.wp_PbModelAppend
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbQpEmptyC_codecOk_linked
 #print axioms pbQpEmptyC_ownedOk_linked
+#print axioms pbQpEmptyC_exactOk_linked
 #print axioms pbQpEmptyC_marshalFailOk_linked
 
 end EtcdGrove
