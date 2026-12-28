@@ -8,7 +8,6 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Results
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.Results
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootContractSrc
-public import Proof.go_etcd_io.etcd.client.pkg.v3.Link
 
 @[expose] public section
 
@@ -41,7 +40,8 @@ theorem wp_bootDiscCallees : bootDiscCallees errNe (GF := GF) (hG := hG) where
   text := types.URLsMap.String.wp_proofText http.URLStringAny_ok _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings
     _root_.Perennial.strings.wp_Join
   str := types.URLsMap.wp_String
-  parse := clientpkg.types.wp_NewURLsMap
+  parse := types.NewURLsMap.wp_proof
+    (types.parse.wp_proof _root_.Perennial.strings.wp_IndexAny _root_.Perennial.strings.wp_Index) types.NewURLs.wp_linked
   dup := config.wp_CheckDuplicateURL
 
 theorem wp_bootstrapNewClusterNoWALSrc : bootstrapNewClusterNoWAL.specSrcErr errNe True (GF := GF) (hG := hG) :=
