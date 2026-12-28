@@ -32,10 +32,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assumptions]
 
 set_option maxRecDepth 8000 in
-/-- `rafthttp.Transport.Start_ok` for any predicate of the error (p2-su-err). -/
+/-- `rafthttp.Transport.Start_ok` for any predicate of the error (p2-su-err) and any premise `T` of the `TLSInfo`
+(p2-mainlibs, 2026-12-28). -/
 theorem rafthttp.Transport.Start_okErr (Er : GoInterface → IProp GF) [hA : ErrAny Er]
-    (hNSRT : rafthttp.newStreamRoundTripper.specErr Er (GF := GF) (hG := hG))
-    (hNRT : rafthttp.NewRoundTripper.specErr Er (GF := GF) (hG := hG))
+    (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop)
+    (hNSRT : rafthttp.newStreamRoundTripper.specErrT T Er (GF := GF) (hG := hG))
+    (hNRT : rafthttp.NewRoundTripper.specErrT T Er (GF := GF) (hG := hG))
     (hNewProber : probing.NewProber.spec (GF := GF) (hG := hG))
     (hEvery : rate.Every.spec (GF := GF) (hG := hG))
     (hSend : rafthttp.Transport.Send.spec (GF := GF) (hG := hG))
@@ -44,10 +46,10 @@ theorem rafthttp.Transport.Start_okErr (Er : GoInterface → IProp GF) [hA : Err
     (hSS : rafthttp.Transport.SendSnapshot.spec (GF := GF) (hG := hG))
     (hAS : rafthttp.Transport.ActiveSince.spec (GF := GF) (hG := hG))
     (hAP : rafthttp.Transport.ActivePeers.spec (GF := GF) (hG := hG)) :
-    rafthttp.Transport.Start.specErr Er (GF := GF) (hG := hG) := by
-  intro γn t tv R γd Rm sd uvs L
+    rafthttp.Transport.Start.specErrT T Er (GF := GF) (hG := hG) := by
+  intro γn t tv R γd Rm sd uvs L HT
   wp_start_folded as ⟨Ht, #Hlgz, %Hpre, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hlsi, Hlsf, #HssI, HRL⟩
-  wp_apply (rafthttp.Transport.Start_fullErr Er hNSRT hNRT hNewProber hEvery γn t tv R γd Rm sd uvs L)
+  wp_apply (rafthttp.Transport.Start_fullErr Er T hNSRT hNRT hNewProber hEvery γn t tv R γd Rm sd uvs L HT)
     $$ [Ht Hlsf HRL] as %err Hres
   · iframe; iframe #; ipureintro; exact Hpre
   iapply HΦ
@@ -83,7 +85,9 @@ theorem rafthttp.Transport.Start_ok
     (hAS : rafthttp.Transport.ActiveSince.spec (GF := GF) (hG := hG))
     (hAP : rafthttp.Transport.ActivePeers.spec (GF := GF) (hG := hG)) :
     rafthttp.Transport.Start.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.Start_okErr errNe hNSRT hNRT hNewProber hEvery hSend hPeerStop hRemoteStop hSS hAS hAP
+  fun γn t tv R γd Rm sd uvs L => rafthttp.Transport.Start_okErr errNe (fun _ => True)
+    (fun tls dt h _ => hNSRT tls dt h) (fun tls dt h _ => hNRT tls dt h) hNewProber hEvery hSend hPeerStop
+    hRemoteStop hSS hAS hAP γn t tv R γd Rm sd uvs L trivial
 
 theorem rafthttp.Transport.AddPeer_ok
     (hNewURLs : types.NewURLs.spec (GF := GF) (hG := hG))

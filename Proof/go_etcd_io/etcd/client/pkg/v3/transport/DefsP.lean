@@ -72,6 +72,32 @@ abbrev transport.NewTimeoutTransport.implSpecP (impl rtImpl : val) (Q : http.Htt
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         (□ ∀ H : http.HttpNet GF, http.transportRtOkP Q H rtImpl tr) ∗ http.transportOkP Q tr }}
 
+/-- `transport.NewTimeoutTransport.implSpecP` with (p2-mainlibs, 2026-12-28, coordinator-E #102 8139051641) a first
+conjunct: at a `TLSInfo` with no certificate, key or CA file, no local address and `EmptyCN` false (`transport.tlsNone`)
+the error is `nil`. The statement of the axiom `transport.NewTimeoutTransport.implOk` (its docstring: why it is true of Go);
+`implSpecP` is a consequence (`transport.NewTimeoutTransport.implSpecP_of_PN`). -/
+abbrev transport.NewTimeoutTransport.implSpecPN (impl rtImpl : val) (Q : http.HttpPreds GF) : Prop :=
+  ∀ (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt rd wr : w64),
+  transport.tlsEmpty info →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport }}
+    (App (App (App (App (Val impl) (Val #info)) (Val #dt)) (Val #rd)) (Val #wr))
+  {{ (tr : Loc) (err : GoInterface), RET (PairV #tr #err);
+      ⌜transport.tlsNone info → err = GoInterface.nil⌝ ∗
+      (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+        (□ ∀ H : http.HttpNet GF, http.transportRtOkP Q H rtImpl tr) ∗ http.transportOkP Q tr) }}
+
+open Iris.ProofMode in
+/-- `implSpecPN` without its first conjunct. -/
+theorem transport.NewTimeoutTransport.implSpecP_of_PN {impl rtImpl : val} {Q : http.HttpPreds GF}
+    (h : transport.NewTimeoutTransport.implSpecPN (GF := GF) (hG := hG) impl rtImpl Q) :
+    transport.NewTimeoutTransport.implSpecP (GF := GF) (hG := hG) impl rtImpl Q := by
+  intro info dt rd wr hinfo
+  iintro %Φ #Hpre HΦ
+  iapply (h info dt rd wr hinfo) $$ Hpre
+  iintro !> %tr %err ⟨-, Hpost⟩
+  iapply HΦ
+  iexact Hpost
+
 end peerRtP
 
 end EtcdGrove
