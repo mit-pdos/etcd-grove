@@ -47,7 +47,7 @@ instance futureΨ_persistent (o : OpFull) (Q : KVState → IProp GF) (d : GoStri
 
 /-- `rangePre_V` at the error outcome `futureΨ`. -/
 theorem rangePre_VF (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) :
-    rangeUpdK γ o Q ⊢ attemptPre (Req := pbRangeRequest) (Rep := pbRangeResponse) conn om
+    rangeUpdK γ o Q ⊢ attemptPre (Req := pbRangeRequestU) (Rep := pbRangeResponse) conn om
       (etcdRangeSpecV γ) o (rangeStOk γ o Q) (futureΨ o Q) := by
   iintro Hu
   unfold attemptPre etcdRangeSpecV

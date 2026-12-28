@@ -32,11 +32,11 @@ variable [sem : go.Semantics]
 `pbStringValueS` (so that its content type is `GoString` up to reducible unfolding). -/
 abbrev strmTT : StreamMsgT GF := ⟨pbStringValueS (GF := GF)⟩
 
-theorem strmTT_reqReg : streamReqModelOf GF (strmTT (GF := GF)).ty = some (strmTT (GF := GF)) :=
-  pbStringValueST_reqReg
+theorem strmTT_reqReg : streamReqOk (strmTT (GF := GF)) :=
+  pbStringValueST_reqOk
 
-theorem strmTT_repReg : streamRepModelOf GF (strmTT (GF := GF)).ty = some (strmTT (GF := GF)) :=
-  pbStringValueST_repReg
+theorem strmTT_repReg : streamRepOk (strmTT (GF := GF)) :=
+  pbStringValueST_repOk
 
 /-- **The wrapped client end's `CloseAndRecv`** (persistent): closes the up queue after the requests
 sent (`upClosed`), then receives the first response: its content (`Dn`), or an error (`io.EOF`'s

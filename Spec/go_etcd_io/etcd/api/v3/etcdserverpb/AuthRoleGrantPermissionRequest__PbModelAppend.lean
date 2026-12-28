@@ -69,6 +69,28 @@ abbrev AuthRoleGrantPermissionRequest.PbModelAppend.specFail : Prop :=
       (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ sliceKeep w8 b b' ∗
       ⌜err = GoInterface.nil → authRoleGrantPermissionReqStrOk c⌝ }}
 
+/-- **At every size, whatever the size caches hold** (K-a2's repair, `PbExactOk`): if `nil` comes back, the encoding was
+appended and the strings are valid UTF-8. A sub-message's length prefix is compared with what follows it, so a stale or
+wrapped size is an error. -/
+abbrev AuthRoleGrantPermissionRequest.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (po : Loc) (us : GoSlice) (c : AuthRoleGrantPermissionReqC) (b : GoSlice) (bs : List w8)
+    (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[etcdserverpb.AuthRoleGrantPermissionRequest, go!"Name"] ↦{dq} c.name ∗
+      l.[etcdserverpb.AuthRoleGrantPermissionRequest, go!"Perm"] ↦{dq} po ∗
+      optGrPerm po c.perm ∗
+      l.[etcdserverpb.AuthRoleGrantPermissionRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.AuthRoleGrantPermissionRequest.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[etcdserverpb.AuthRoleGrantPermissionRequest, go!"Name"] ↦{dq} c.name ∗
+      l.[etcdserverpb.AuthRoleGrantPermissionRequest, go!"Perm"] ↦{dq} po ∗
+      l.[etcdserverpb.AuthRoleGrantPermissionRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗
+        b' ↦* (bs ++ authRoleGrantPermissionReqEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ ⌜authRoleGrantPermissionReqStrOk c⌝) }}
+
 end spec
 
 end EtcdGrove

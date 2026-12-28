@@ -1,7 +1,7 @@
 /-
 `(*etcdserverpb.PutResponse).PbModelUnmarshal(b)` (#37 S4.1; `proto.Unmarshal`): on an owned message in any
-state, the reset and the decode at depth 10000; the decoded content (`putRespDecodeC`), owned with its
-sub-messages frozen (`putRespOwnC`), or a parse error, the message owned in some state. Lean-first.
+state, the reset and the decode at depth 10000; the decoded content (`putRespDecodeC`), owned whole
+(`putRespDecC`), or a parse error, the message owned in some state. Lean-first.
 -/
 module
 
@@ -34,7 +34,7 @@ abbrev PutResponse.PbModelUnmarshal.spec : Prop :=
           ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e⌝ ∗
           e ↦ ({ Msg' := go!"cannot parse invalid wire-format data" } : models_lab.pbcodec.Error)) ∗
           putRespAny l
-      | some c => ⌜err = GoInterface.nil⌝ ∗ putRespOwnC l c }}
+      | some c => ⌜err = GoInterface.nil⌝ ∗ putRespDecC l c }}
 
 end spec
 

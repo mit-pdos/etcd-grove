@@ -108,7 +108,7 @@ theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTN
   icases (threadTokBelowTop_levels01234 (GF := GF) HT).1 $$ Htok with ⟨H0, H1, H2, H3, H4, H5⟩
   ihave HRs := (interceptorTokens (GF := GF) ics).1 $$ H0
   iapply (srvStreamChainWP_of_okW iprop(True) ics (ics.map fun _ => iprop(True)) icW
-    (levelTok 0) pbSnapshotRequestT pbSnapshotResponseT pbSnapshotRequestT_reg pbSnapshotResponseT_reg (fun _ _ => iprop(True))
+    (levelTok 0) pbSnapshotRequestT pbSnapshotResponseT pbSnapshotRequestT_ok pbSnapshotResponseT_ok (fun _ _ => iprop(True))
     (delivery sg accept digest) sg ci cd
     (GoInterface.ok ⟨go.GoType.PointerType authMaintenanceServer.ty, #p⟩) st info
     (@! etcdserverpb._Maintenance_Snapshot_Handler) _)

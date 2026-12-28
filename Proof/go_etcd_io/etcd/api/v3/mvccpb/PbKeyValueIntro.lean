@@ -38,9 +38,9 @@ open Iris.ProofMode in
 /-- **A `KeyValue` literal is owned** (`kvDecSt`) at the content of its fields, its key and value owned, its
 unknown fields nil (its size cache anything). -/
 theorem kvDecSt_intro (l : Loc) (v : mvccpb.KeyValue) (k vl : List w8) (hu : v.unknownFields' = slice.nil) :
-    l ↦ v ∗ v.Key' ↦* k ∗ v.Value' ↦* vl ⊢ kvDecSt (GF := GF) l (kvOfStruct v k vl) := by
+    l ↦ v ∗ v.Key' ↦* k ∗ v.Value' ↦* vl ∗ ownSliceCap w8 v.Key' (DFrac.own 1) ⊢ kvDecSt (GF := GF) l (kvOfStruct v k vl) := by
   unfold kvDecSt kvOfStruct
-  iintro ⟨Hl, Hk, Hv⟩
+  iintro ⟨Hl, Hk, Hv, Hc⟩
   iexists v
   iframe Hl Hk Hv
   isplitr
@@ -48,7 +48,9 @@ theorem kvDecSt_intro (l : Loc) (v : mvccpb.KeyValue) (k vl : List w8) (hu : v.u
   rw [hu]
   isplitr
   · iapply (ownSlice_nil (V := w8) (DFrac.own 1))
+  isplitr
   · iapply (ownSliceCap_nil (V := w8))
+  · iexact Hc
 
 open Iris.ProofMode in
 /-- **A `KeyValue` literal, frozen**, its key and value at any fraction, its unknown fields nil. -/

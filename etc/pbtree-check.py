@@ -678,9 +678,9 @@ class Checker:
 
     @staticmethod
     def projection(ty, tree):
-        """`X.ty` with `X.tree`: another model's own pair."""
+        """`X.ty` with `X.tree` (`X` may be a path, `I.data`): another model's own pair."""
         return len(ty) == len(tree) == 1 and ty[0].k == tree[0].k == "id" and \
-            re.fullmatch(r"\w+\.ty", ty[0].v) and tree[0].v == ty[0].v[:-3] + ".tree"
+            re.fullmatch(r"\w+(\.\w+)*\.ty", ty[0].v) and tree[0].v == ty[0].v[:-3] + ".tree"
 
     def models(self):
         """`tree := t` beside `ty := T.ty` in one structure instance."""
@@ -743,8 +743,8 @@ class Checker:
                 return
             inner = grp(body[0], "⟨") if body and len(body) == 1 else None
             parts = split(inner, ",") if inner is not None else []
-            if len(parts) != 4:
-                raise Unparsed(f"a `ProtoWire` that is not `<ty, M, tree, _>`: {body}")
+            if len(parts) not in (4, 5):  # the fifth, if given: the model's encodings (`ProtoWire.enc`)
+                raise Unparsed(f"a `ProtoWire` that is not `<ty, M, tree, _>` or `<ty, M, tree, _, enc>`: {body}")
             if self.projection(parts[0], parts[2]):
                 self.passed.add(at.full)
                 return

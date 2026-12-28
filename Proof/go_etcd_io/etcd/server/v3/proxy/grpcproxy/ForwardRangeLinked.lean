@@ -36,7 +36,7 @@ On success the cache and the caller can both use the same frozen reply. -/
 theorem rangeCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (p api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (r : RangeReqC)
-    (c g : GoInterfaceOk) (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse)
+    (c g : GoInterfaceOk) (Sr : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse)
     (Φ : RangeRespM → IProp GF) (Ψe : GoString → IProp GF)
     (S : IProp GF) (hs : S ⊢ levelTok 0 ∗ (levelTok 0 -∗ S)) :
     isPkgInit pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗
@@ -153,7 +153,7 @@ theorem rangeCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
 theorem rangeCalls_forward [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (p api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (r : RangeReqC)
-    (c g : GoInterfaceOk) (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse)
+    (c g : GoInterfaceOk) (Sr : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse)
     (Φ : RangeRespM → IProp GF) (Ψe : GoString → IProp GF) :
     isPkgInit pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗
       p.[kvProxy, go!"cache"] ↦□ GoInterface.ok c ∗
@@ -178,7 +178,7 @@ theorem rangeCalls_forward [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
 /-- The incoming contract supplies a linearizable read, an accepted client
 context and the normalized request precondition for every retry. -/
 def rangeForwardPre (conn : Loc)
-    (front back : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) : IProp GF :=
+    (front back : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse) : IProp GF :=
   iprop(□ ∀ (m : OpFull) (Φ : RangeRespM → IProp GF) (Ψe : GoString → IProp GF)
       (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
     context.isContext ci cd -∗ grpcRunCtx ci -∗ grpcSpecAt front ci m Φ Ψe -∗
@@ -189,7 +189,7 @@ def rangeForwardPre (conn : Loc)
 /-- Recover the handler resource after forwarding through the concrete client. -/
 theorem rangeServiceCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p api conn : Loc) (addr : List GoString)
     (cache g : GoInterfaceOk)
-    (front back : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse)
+    (front back : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse)
     (S : IProp GF) (hs : S ⊢ levelTok 0 ∗ (levelTok 0 -∗ S)) :
     isPkgInit pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗
     p.[kvProxy, go!"kv"] ↦□ GoInterface.ok (kvIfaceOf api) ∗

@@ -31,7 +31,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem etcdserverpb.authClient.AuthEnable.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hReq : grpcReqOk (pbAuthEnableRequestT (GF := GF))) (hRep : grpcRepOk (pbAuthEnableResponseT (GF := GF))) :
     etcdserverpb.authClient.AuthEnable.spec (GF := GF) (hG := hG) := by
   intro ac conn addr Spec Q ctx om cd inp m opts vs
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hsend, #Hopts, #Hok⟩
@@ -50,7 +51,7 @@ theorem etcdserverpb.authClient.AuthEnable.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hblank := pbAuthEnableResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/AuthEnable" pbAuthEnableRequestT pbAuthEnableResponseT pbAuthEnableRequestT_reg pbAuthEnableResponseT_reg Spec m Q ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/AuthEnable" pbAuthEnableRequestT pbAuthEnableResponseT hReq hRep Spec m Q ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthEnableRequestT, pbAuthEnableResponseT] at hI
   rw [show (pbAuthEnableRequestU (GF := GF)).ty = etcdserverpb.AuthEnableRequest.ty from rfl,

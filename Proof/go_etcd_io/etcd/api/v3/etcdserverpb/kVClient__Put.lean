@@ -32,7 +32,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem kVClient.Put.wp_proofFor (fwd : Bool)
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hReq : grpcReqOk (pbPutRequestT (GF := GF))) (hRep : grpcRepOk (pbPutResponseT (GF := GF))) :
     kVClient.Put.specFor (GF := GF) (hG := hG) fwd := by
   intro kc conn addr Spec Q ctx om cd inp req k v opts vs Ψe
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hin, #Hk, #Hv, #Hopts, #Hok, %Hsz⟩
@@ -53,7 +54,7 @@ theorem kVClient.Put.wp_proofFor (fwd : Bool)
   imod pbPutRequestU_send_intro (GF := GF) inp req k v Hsz.1 Hsz.2 $$ [Hin] with Hsend
   · iframe Hin Hk Hv
   ihave Hblank := pbPutResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.KV/Put" pbPutRequestT pbPutResponseT pbPutRequestT_reg pbPutResponseT_reg Spec (putReqOp req k v) Q Ψe ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.KV/Put" pbPutRequestT pbPutResponseT hReq hRep Spec (putReqOp req k v) Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbPutRequestT, pbPutResponseT] at hI
   rw [show (pbPutRequestU (GF := GF)).ty = etcdserverpb.PutRequest.ty from rfl,
@@ -100,9 +101,10 @@ theorem kVClient.Put.wp_proofFor (fwd : Bool)
 
 theorem kVClient.Put.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hReq : grpcReqOk (pbPutRequestT (GF := GF))) (hRep : grpcRepOk (pbPutResponseT (GF := GF))) :
     kVClient.Put.spec (GF := GF) (hG := hG) :=
-  kVClient.Put.wp_proofFor false wp_StaticMethod wp_Invoke
+  kVClient.Put.wp_proofFor false wp_StaticMethod wp_Invoke hReq hRep
 
 end proof
 

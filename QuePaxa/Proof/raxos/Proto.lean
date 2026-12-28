@@ -164,17 +164,17 @@ section wires
 variable [GooseExts] [go_gctx : GoGlobalContext]
 
 /-- `ProposerMessage`'s wire part. -/
-def pmWire : ProtoWire := ⟨ProposerMessage.ty, PM, pmTree, inferInstance⟩
+def pmWire : ProtoWire := ⟨ProposerMessage.ty, PM, pmTree, inferInstance, none⟩
 /-- `DecideRequest`'s wire part. -/
-def dReqWire : ProtoWire := ⟨DecideRequest.ty, List GoString, dReqTree, inferInstance⟩
+def dReqWire : ProtoWire := ⟨DecideRequest.ty, List GoString, dReqTree, inferInstance, none⟩
 /-- `Decisions`' wire part. -/
-def decsWire : ProtoWire := ⟨Decisions.ty, List DSlot, decsTree, inferInstance⟩
+def decsWire : ProtoWire := ⟨Decisions.ty, List DSlot, decsTree, inferInstance, none⟩
 /-- `RecorderResponse`'s wire part. -/
-def rrWire : ProtoWire := ⟨RecorderResponse.ty, RR, rrTree, inferInstance⟩
+def rrWire : ProtoWire := ⟨RecorderResponse.ty, RR, rrTree, inferInstance, none⟩
 /-- `DecideResponse`'s wire part. -/
-def dRespWire : ProtoWire := ⟨DecideResponse.ty, List Batch, dRespTree, inferInstance⟩
+def dRespWire : ProtoWire := ⟨DecideResponse.ty, List Batch, dRespTree, inferInstance, none⟩
 /-- `Empty`'s wire part. -/
-def emptyWire : ProtoWire := ⟨Empty.ty, Unit, emptyTree, inferInstance⟩
+def emptyWire : ProtoWire := ⟨Empty.ty, Unit, emptyTree, inferInstance, none⟩
 
 end wires
 

@@ -229,7 +229,7 @@ four methods `cliStreamIs` calls are the model's translated `(*clientStreamWrapp
 def grpcStreamerOk (Opts : List GoInterface → IProp GF) (conn : Loc) (addrs : List GoString)
     (Ok : IProp GF → Prop) (str : GoFunc) : IProp GF :=
   iprop(□ ∀ (method : GoString) (Req Rep : StreamMsgT GF)
-      (_ : streamReqModelOf GF Req.ty = some Req) (_ : streamRepModelOf GF Rep.ty = some Rep)
+      (_ : streamReqOk Req) (_ : streamRepOk Rep)
       (Up : Nat → Req.M → IProp GF) (Spec : GoString → GrpcMd → StreamSpec Rep.toStreamMsg)
       (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (desc : Loc)
       (opts : GoSlice) (vs : List GoInterface) (R : IProp GF),
@@ -310,7 +310,7 @@ The client and server share the stream names and the same per-response content. 
 def grpcStreamerEndOk (Opts : List GoInterface → IProp GF) (conn : Loc) (addrs : List GoString)
     (Ok : IProp GF → Prop) (str : GoFunc) : IProp GF :=
   iprop(□ ∀ (method : GoString) (Req Rep : StreamMsgT GF)
-      (_ : streamReqModelOf GF Req.ty = some Req) (_ : streamRepModelOf GF Rep.ty = some Rep)
+      (_ : streamReqOk Req) (_ : streamRepOk Rep)
       (Up : Nat → Req.M → IProp GF) (Spec : GoString → GrpcMd → StreamSpec Rep.toStreamMsg)
       (finish : StreamNames → List Rep.M → IProp GF)
       (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (desc : Loc)
@@ -357,7 +357,7 @@ def streamIcOk (Opts : List GoInterface → IProp GF) (Ok : IProp GF → Prop)
     (F : GrpcMd → GrpcMd → Prop) (si : GoFunc)
     (Srv : List GoInterface → Prop := fun _ => False) : IProp GF :=
   iprop(□ ∀ (conn : Loc) (addrs : List GoString) (method : GoString) (Req Rep : StreamMsgT GF)
-      (_ : streamReqModelOf GF Req.ty = some Req) (_ : streamRepModelOf GF Rep.ty = some Rep)
+      (_ : streamReqOk Req) (_ : streamRepOk Rep)
       (Up : Nat → Req.M → IProp GF) (Spec : GoString → GrpcMd → StreamSpec Rep.toStreamMsg)
       (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (desc : Loc)
       (opts : GoSlice) (vs : List GoInterface) (R : IProp GF) (str : GoFunc),

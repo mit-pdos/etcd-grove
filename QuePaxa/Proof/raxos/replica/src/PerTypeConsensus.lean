@@ -200,25 +200,49 @@ the Go type in that role; `wireLen` against `proto.Size`: `consensus_test.go`). 
 axiom pbProposerMessageT_reqReg [_root_.Perennial.encoding.base64.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.google_golang_org.grpc.metadata.Assumptions] [_root_.Perennial.raxos.replica.src.Assumptions] :
     grpcReqModelOf GF ProposerMessage.ty = some (pbProposerMessageT (GF := GF))
 
+/-- `pbProposerMessageT` may be used (registered). -/
+theorem pbProposerMessageT_reqOk [_root_.Perennial.encoding.base64.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.google_golang_org.grpc.metadata.Assumptions] [_root_.Perennial.raxos.replica.src.Assumptions] :
+    grpcReqOk (pbProposerMessageT (GF := GF)) := .of_reg rfl pbProposerMessageT_reqReg
+
 /-- **`DecideRequest`'s registration as a unary method's request** (§9 axiom 4). -/
 axiom pbDecideRequestT_reqReg [_root_.Perennial.encoding.base64.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.google_golang_org.grpc.metadata.Assumptions] [_root_.Perennial.raxos.replica.src.Assumptions] :
     grpcReqModelOf GF DecideRequest.ty = some (pbDecideRequestT (GF := GF))
+
+/-- `pbDecideRequestT` may be used (registered). -/
+theorem pbDecideRequestT_reqOk [_root_.Perennial.encoding.base64.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.google_golang_org.grpc.metadata.Assumptions] [_root_.Perennial.raxos.replica.src.Assumptions] :
+    grpcReqOk (pbDecideRequestT (GF := GF)) := .of_reg rfl pbDecideRequestT_reqReg
 
 /-- **`Decisions`' registration as a unary method's request** (§9 axiom 5). -/
 axiom pbDecisionsT_reqReg [_root_.Perennial.encoding.base64.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.google_golang_org.grpc.metadata.Assumptions] [_root_.Perennial.raxos.replica.src.Assumptions] :
     grpcReqModelOf GF Decisions.ty = some (pbDecisionsT (GF := GF))
 
+/-- `pbDecisionsT` may be used (registered). -/
+theorem pbDecisionsT_reqOk [_root_.Perennial.encoding.base64.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.google_golang_org.grpc.metadata.Assumptions] [_root_.Perennial.raxos.replica.src.Assumptions] :
+    grpcReqOk (pbDecisionsT (GF := GF)) := .of_reg rfl pbDecisionsT_reqReg
+
 /-- **`RecorderResponse`'s registration as a unary method's reply** (§9 axiom 6). -/
 axiom pbRecorderResponseT_repReg [_root_.Perennial.encoding.base64.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.google_golang_org.grpc.metadata.Assumptions] [_root_.Perennial.raxos.replica.src.Assumptions] :
     grpcRepModelOf GF RecorderResponse.ty = some (pbRecorderResponseT (GF := GF))
+
+/-- `pbRecorderResponseT` may be used (registered). -/
+theorem pbRecorderResponseT_repOk [_root_.Perennial.encoding.base64.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.google_golang_org.grpc.metadata.Assumptions] [_root_.Perennial.raxos.replica.src.Assumptions] :
+    grpcRepOk (pbRecorderResponseT (GF := GF)) := .of_reg rfl pbRecorderResponseT_repReg
 
 /-- **`DecideResponse`'s registration as a unary method's reply** (§9 axiom 7). -/
 axiom pbDecideResponseT_repReg [_root_.Perennial.encoding.base64.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.google_golang_org.grpc.metadata.Assumptions] [_root_.Perennial.raxos.replica.src.Assumptions] :
     grpcRepModelOf GF DecideResponse.ty = some (pbDecideResponseT (GF := GF))
 
+/-- `pbDecideResponseT` may be used (registered). -/
+theorem pbDecideResponseT_repOk [_root_.Perennial.encoding.base64.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.google_golang_org.grpc.metadata.Assumptions] [_root_.Perennial.raxos.replica.src.Assumptions] :
+    grpcRepOk (pbDecideResponseT (GF := GF)) := .of_reg rfl pbDecideResponseT_repReg
+
 /-- **`Empty`'s registration as a unary method's reply** (§9 axiom 8). -/
 axiom pbEmptyT_repReg [_root_.Perennial.encoding.base64.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.google_golang_org.grpc.metadata.Assumptions] [_root_.Perennial.raxos.replica.src.Assumptions] :
     grpcRepModelOf GF Empty.ty = some (pbEmptyT (GF := GF))
+
+/-- `pbEmptyT` may be used (registered). -/
+theorem pbEmptyT_repOk [_root_.Perennial.encoding.base64.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.google_golang_org.grpc.metadata.Assumptions] [_root_.Perennial.raxos.replica.src.Assumptions] :
+    grpcRepOk (pbEmptyT (GF := GF)) := .of_reg rfl pbEmptyT_repReg
 
 end regs
 

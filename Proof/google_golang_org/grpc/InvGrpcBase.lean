@@ -75,9 +75,13 @@ public import Code.google_golang_org.grpc.credentials
 public import Code.google_golang_org.grpc.credentials.insecure
 public import GooseLang.Ext.Net.Ghost
 public import Proof.google_golang_org.protobuf.proto.Store
+public import Proof.google_golang_org.protobuf.proto.PbHeld
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailOk
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.grpc.ThreadTokTop
 public import Proof.unicode.utf8.Valid
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LogResp
+public import Proof.google_golang_org.grpc.PbgenTys
 
 @[expose] public section
 
@@ -121,6 +125,10 @@ structure ProtoMsg (GF : BundledGFunctors) where
   call's queues are ghost lists of models (`ProtoWire.cnt`). Filled by instance resolution at the
   instance's `M`; not itself a global instance (a projection instance could disagree with `M`'s own). -/
   cnt : Pos.Countable M := by infer_instance
+  /-- **The encodings of a model** (K-a2, 2026-12-28; heap-free, part of the wire part, so that the two ends of
+  a call agree on it): the bytes protobuf's marshal may produce for a message holding `m`. `none` (the default):
+  not stated, and the model is trusted through its registration (`grpcReqOk`). -/
+  enc : Option (M → List w8 → Prop) := none
   /-- The sender's `*T` holding `m` (what marshaling needs; it comes back). -/
   send : Loc → M → IProp GF
   /-- **An upper bound on the length of the encoding** (`proto.Size`) of every message `send`
@@ -1329,6 +1337,106 @@ opaque grpcRepModelOf {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSe
 
 end pertype
 
+/-! ## A message model that is protobuf's codec (K-a2) -/
+
+/-- **The encodings of `m`**: some content `toM` reads as `m`, meeting `ok`, encoded by `encode`. Heap-free
+when `toM`, `ok` and `encode` are (a model's `enc`, design §2.2). -/
+def wireEncRel {C M : Type} (toM : C → M) (ok : C → Prop) (encode : C → List w8)
+    (m : M) (bs : List w8) : Prop :=
+  ∃ c, toM c = m ∧ ok c ∧ bs = encode c
+
+section codec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **The model reads only the wire part `wire m`** (`CodecAtW`'s side condition; see above). -/
+def ProtoMsg.WireOnly (T : ProtoMsg GF) {W : Type} (wire : T.M → W) : Prop :=
+  ∀ m m' : T.M, wire m = wire m' →
+    T.tree m = T.tree m' ∧ T.wireLen m = T.wireLen m' ∧ (∀ l, T.send l m ⊣⊢ T.send l m') ∧
+    (∀ l, T.recv l m ⊣⊢ T.recv l m') ∧ (∀ l, T.recvOwn l m ⊣⊢ T.recvOwn l m')
+
+/-- **The model `T` is protobuf's codec at `I` (`O`) on its wire part** (`CodecAtE` over the projection
+`wire : T.M → W`, read through `toW`, with the wire's encodings `enc : W → …`; decision (A)): `CodecAtE`'s
+clauses at `wire m`, a decoded content the receiver's copy of every model whose wire part it is, and the
+model reads only its wire part (`WireOnly`). -/
+def ProtoMsg.CodecAtW (T : ProtoMsg GF) {W : Type} (wire : T.M → W) (enc : W → List w8 → Prop)
+    (I : PbTypeC GF) (O : PbOwned I) (toW : I.data.C → W) : Prop :=
+  I.data.ty = T.ty ∧
+  (∀ (w : W) (bs : List w8), enc w bs →
+    ∃ c, toW c = w ∧ I.data.marshals (I.data.modelOf c) ∧ I.data.ufValid c ∧ bs = pbEncC I c) ∧
+  (∀ (l : Loc) (m : T.M), T.send l m ⊢ ∃ (h : PbHold) (c : I.data.C),
+    ⌜toW c = wire m ∧ (I.data.marshals (I.data.modelOf c) → enc (wire m) (pbEncC I c)) ∧
+      (T.wireLen m < grpcMsgMax → I.data.size c ≤ T.wireLen m)⌝ ∗
+    pbHeld I O h l c ∗ (pbHeld I O h l c -∗ T.send l m)) ∧
+  (∀ l, T.blank l ⊢ O.anyC l) ∧ (∀ l, T.own l ⊣⊢ O.anyC l) ∧
+  (∀ (l : Loc) (c : I.data.C), I.data.ufValid c →
+    (∀ c₀ : I.data.C, I.data.marshals (I.data.modelOf c₀) → I.data.ufValid c₀ →
+      pbEncC I c₀ = pbEncC I c → c₀ = c) →
+    enc (toW c) (pbEncC I c) →
+    ∀ m : T.M, wire m = toW c → I.data.decC l c ⊢ |={⊤}=> T.recv l m ∗ T.recvOwn l m) ∧
+  T.WireOnly wire
+
+/-- **A strict send clause: the sender's content marshals** (#81, option (1), coordinator-E 7427255871).
+`CodecAtW`'s send clause asks only `marshals → enc` of the sender's content (question B (ii): a content that
+does not marshal makes Go's `Marshal` refuse, `PbExactOk`'s `Q`). That is sound only at an instance whose
+non-marshaling contents really make Go refuse; at the four types whose `marshals` holds a decode-only part
+(`TxnRequest`, `RequestOp`, `TxnResponse`, `ResponseOp`: the nesting within protobuf-go's recursion limit,
+which `Marshal` does not check), it is false. A model at such an instance proves instead that its sends
+marshal: this clause, the send clause with the content's `marshals` and its encoding one of the wire's
+(`ProtoMsg.sendMarshalsW_send` gives `CodecAtW`'s send clause from it). `ProtoMsg.CodecOk` takes
+`PbExactOk` with `Q` the content's `marshals`, or `PbExactOk` with no `Q` and `T.SendMarshalsW …`. -/
+def ProtoMsg.SendMarshalsW (T : ProtoMsg GF) {W : Type} (wire : T.M → W) (enc : W → List w8 → Prop)
+    (I : PbTypeC GF) (O : PbOwned I) (toW : I.data.C → W) : Prop :=
+  ∀ (l : Loc) (m : T.M), T.send l m ⊢ ∃ (h : PbHold) (c : I.data.C),
+    ⌜toW c = wire m ∧ I.data.marshals (I.data.modelOf c) ∧ enc (wire m) (pbEncC I c) ∧
+      (T.wireLen m < grpcMsgMax → I.data.size c ≤ T.wireLen m)⌝ ∗
+    pbHeld I O h l c ∗ (pbHeld I O h l c -∗ T.send l m)
+
+/-- **The message model `T` is protobuf's codec** (K-a2; #81's review F for the send alternative): `T` names the
+encodings of its models (`T.enc`, shared by both ends of a call through the wire part), and they are those of
+some instance of the type's generated `PbModel*` methods (`PbCodecOk`, `PbOwnedOk`: proved, never asserted),
+read through a wire projection (`CodecAtW`: what a sender holds is a message the methods encode so and comes
+back; what a decode of such bytes leaves is what a receiver gets; the size bound). The size and
+append clauses of `PbCodecOk` and `PbOwnedOk` hold only below the declared `size`'s bounds, so the encoding is tied to
+the methods without one too (`PbExactOk`, 2026-12-28: until then an instance could declare a content's `size` as
+`2 ^ 63` and its encoding freely): whatever the size, a `nil` from the marshal means that the bytes are the content's
+encoding. It means that the content marshals too, or no sender holds one that does not (`SendMarshalsW`).
+
+That the `PbModel*` methods are protobuf-go's codec is trusted of the ones `models/protobuf/pbgen.py` generates, so `T` is of
+a type it generates them for (`pbgenTys`; `etc/gen-pbgen-tys.py`): Go's type may also have hand-written ones. A blank
+message is the type's zero struct (`BlankZero`), so the clauses on what a receiver holds are not vacuous -/
+def ProtoMsg.CodecOk (T : ProtoMsg GF) : Prop :=
+  ∃ (W : Type) (wire : T.M → W) (enc : W → List w8 → Prop) (I : PbTypeC GF) (O : PbOwned I)
+    (toW : I.data.C → W),
+    T.enc = some (fun m => enc (wire m)) ∧ T.ty ∈ pbgenTys ∧ BlankZero T.ty T.blank ∧ PbCodecOk I ∧ PbOwnedOk I O ∧
+    (PbExactOk I O (fun c => I.data.marshals (I.data.modelOf c)) ∨
+      (PbExactOk I O (fun _ => True) ∧ T.SendMarshalsW wire enc I O toW)) ∧
+    T.CodecAtW wire enc I O toW
+
+/-- **`T` is the model grpc may use for a request of its Go type**: the one registered for the type, if `T` names
+no encodings (`enc = none`: a type not converted yet, its registration an axiom), or any model proved to be
+protobuf's codec (`CodecOk`). The two never meet on one call: `enc` is in the wire part both ends share. -/
+def grpcReqOk (T : ProtoMsgT GF) : Prop :=
+  (T.enc = none ∧ grpcReqModelOf GF T.ty = some T) ∨ T.CodecOk
+
+/-- A registered model naming no encodings may be used. -/
+theorem grpcReqOk.of_reg {T : ProtoMsgT GF} (he : T.enc = none) (h : grpcReqModelOf GF T.ty = some T) :
+    grpcReqOk T := .inl ⟨he, h⟩
+
+/-- **`T` is the model grpc may use for a reply of its Go type**: the one registered for the type, if `T` names
+no encodings (`enc = none`: a type not converted yet, its registration an axiom), or any model proved to be
+protobuf's codec (`CodecOk`). The two never meet on one call: `enc` is in the wire part both ends share. -/
+def grpcRepOk (T : ProtoMsgT GF) : Prop :=
+  (T.enc = none ∧ grpcRepModelOf GF T.ty = some T) ∨ T.CodecOk
+
+/-- A registered model naming no encodings may be used. -/
+theorem grpcRepOk.of_reg {T : ProtoMsgT GF} (he : T.enc = none) (h : grpcRepModelOf GF T.ty = some T) :
+    grpcRepOk T := .inl ⟨he, h⟩
+
+end codec
+
 section method
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -1336,8 +1444,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **A method a server registers**: its full name (`"/etcdserverpb.KV/Put"`), its message
-types (registered, stage A: the request's model is the one `grpcReqModelOf` registers for its Go
-type, the reply's the one `grpcRepModelOf` registers), its spec, the generated handler its
+types (models grpc may use, `grpcReqOk`/`grpcRepOk`: registered for the Go type, or proved to be protobuf's
+codec), its spec, the generated handler its
 `ServiceDesc`'s `MethodDesc` holds (`etcdserverpb._KV_Put_Handler`), and the service value
 registered with the `ServiceDesc` (`RegisterKVServer(s, srv)`'s `srv`, as `any`). -/
 structure GrpcMethod (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] where
@@ -1347,8 +1455,8 @@ structure GrpcMethod (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] [sem :
   spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg
   handler : GoFunc
   srv : GoInterface
-  reqReg : grpcReqModelOf GF Req.ty = some Req
-  repReg : grpcRepModelOf GF Rep.ty = some Rep
+  reqReg : grpcReqOk Req
+  repReg : grpcRepOk Rep
 
 end method
 

@@ -30,7 +30,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem etcdserverpb.authClient.UserChangePassword.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hReq : grpcReqOk (pbAuthUserChangePasswordRequestT (GF := GF))) (hRep : grpcRepOk (pbAuthUserChangePasswordResponseT (GF := GF))) :
     etcdserverpb.authClient.UserChangePassword.spec (GF := GF) (hG := hG) := by
   intro ac conn addr Spec Q ctx om cd inp m opts vs
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hsend, #Hopts, #Hok, %Hsz⟩
@@ -49,7 +50,7 @@ theorem etcdserverpb.authClient.UserChangePassword.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hblank := pbAuthUserChangePasswordResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/UserChangePassword" pbAuthUserChangePasswordRequestT pbAuthUserChangePasswordResponseT pbAuthUserChangePasswordRequestT_reg pbAuthUserChangePasswordResponseT_reg Spec m (fun _ => Q ()) ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/UserChangePassword" pbAuthUserChangePasswordRequestT pbAuthUserChangePasswordResponseT hReq hRep Spec m (fun _ => Q ()) ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthUserChangePasswordRequestT, pbAuthUserChangePasswordResponseT] at hI
   rw [show (pbAuthUserChangePasswordRequest (GF := GF)).ty = etcdserverpb.AuthUserChangePasswordRequest.ty from rfl,

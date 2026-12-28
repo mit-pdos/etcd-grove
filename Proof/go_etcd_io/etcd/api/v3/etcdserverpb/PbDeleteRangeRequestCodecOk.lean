@@ -10,6 +10,7 @@ no registry since #37 S5), so the type adds no trust.
 -/
 module
 
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest__PbModelSize
@@ -343,6 +344,108 @@ theorem pbDelRangeReqC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.DeleteRangeRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`);
+every content marshals. -/
+theorem pbDelRangeReqC_exactOk
+    (wp_Size : DeleteRangeRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : DeleteRangeRequest.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : DeleteRangeRequest.PbModelAppend.spec (GF := GF) (hG := hG)) :
+    PbExactOk (pbDelRangeReqC (GF := GF)) pbDelRangeReqO
+      (fun c => (pbDelRangeReqC (GF := GF)).data.marshals ((pbDelRangeReqC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbDelRangeReqC_ty, pbDelRangeReqC_roC, pbDelRangeReqO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : DelRangeReqC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : DelRangeReqC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold delRangeReqOwnC at Hown
+    icases Hown with ⟨%sc, Hown⟩
+    wp_apply (wp_SizeOwned l c sc false (fun h => by cases h)) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    iapply HΦ
+    unfold delRangeReqOwnC
+    iexists sc'
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : DelRangeReqC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    iunfold delRangeReqRoC at Hro
+    icases Hro with ⟨%Hl, #Hc, #Hpb, -⟩
+    iunfold delRangeReqCells at Hc
+    icases Hc with ⟨%s1, %s2, #Hf, #HB1, #HB2⟩
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard DFrac.discard DFrac.discard s1 s2 us c b bs true Hl)
+      $$ [$Hf $HB1 $HB2 $HU $HUs $Hb $Hcap] as %b' ⟨-, -, -, -, -, Hb', Hcap', -⟩
+    iapply HΦ
+    iintro -
+    rw [pbEncC_pbDelRangeReqC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : DelRangeReqC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    iunfold delRangeReqOwnC at Hown
+    icases Hown with ⟨%sc, Hown⟩
+    iunfold delRangeReqOwnAt at Hown
+    icases Hown with ⟨%sv, Hl, Hv, %Hsc⟩
+    iunfold delRangeReqOwnV at Hv
+    icases Hv with ⟨⟨%d1, HB1⟩, ⟨%d2, HB2⟩, ⟨%du, HUs⟩, %Hvals⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hX3, Huf⟩ := Hvals
+    rcases sv with ⟨st, s1, s2, X3, us, S⟩
+    simp only at hX3 Hsc
+    subst hX3 Hsc
+    iStructNamed Hl
+    ihave Hf : delRangeReqFields (GF := GF) l (DFrac.own 1) s1 s2 c $$ [Key RangeEnd PrevKv]
+    · unfold delRangeReqFields; iframe
+    wp_apply (wp_Append l (DFrac.own 1) d1 d2 du s1 s2 us c b bs true Hl0)
+      $$ [$Hf $HB1 $HB2 $unknownFields $HUs $Hb $Hcap] as %b' ⟨Hf, HB1, HB2, HU, HUs, Hb', Hcap', -⟩
+    iapply HΦ
+    isplitr [Hb' Hcap']
+    · iunfold delRangeReqFields at Hf
+      icases Hf with ⟨Key, RangeEnd, PrevKv⟩
+      unfold delRangeReqOwnC delRangeReqOwnAt delRangeReqOwnV
+      iexists _
+      iexists (etcdserverpb.DeleteRangeRequest.mk st s1 s2 c.prevKv us
+        _)
+      isplitl [state Key RangeEnd PrevKv HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitl
+      · isplitl [HB1]
+        · iexists d1; iexact HB1
+        isplitl [HB2]
+        · iexists d2; iexact HB2
+        isplitl [HUs]
+        · iexists du; iexact HUs
+        ipureintro; exact ⟨rfl, Huf⟩
+      ipureintro; rfl
+    iintro -
+    rw [pbEncC_pbDelRangeReqC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
 
 end proof
 

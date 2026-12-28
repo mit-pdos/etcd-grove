@@ -31,6 +31,8 @@ public import Proof.go_etcd_io.etcd.client.v3.WatchApiLemmas
 public import Proof.go_etcd_io.etcd.client.v3.WatchResumeSrv
 public import Proof.go_etcd_io.etcd.client.v3.WatchEpoch
 public import Proof.go_etcd_io.etcd.client.v3.WatchFire
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIfaceU
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchStreamU
 
 @[expose] public section
 
@@ -674,7 +676,7 @@ def runCore (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (b n : Nat) (clm c
     wgsF G.wgs go!"substreams" ↦ mref ∗ ownMap mref (DFrac.own 1) S.M ∗
     wgsF G.wgs go!"resuming" ↦ s ∗ sliceOwn s S.l ∗
     wgsF G.wgs go!"closeErr" ↦ e ∗ closeErrOk e ∗
-    cliSendTok (Req := v3rpc.pbWatchRequest) γs S.L ∗ sspscConsumer G.γr rcv ∗
+    cliSendTok (Req := v3rpc.pbWatchRequestU) γs S.L ∗ sspscConsumer G.γr rcv ∗
     ⌜rcv.length = b + S.Dm.length⌝ ∗
     epochAt V G γs b S.Dm ∗
     v3rpc.downLbW γs S.Dm ∗
@@ -714,7 +716,7 @@ theorem wsElem_mono (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) 
 
 /-- **A cancel request `run` builds** (`&pb.WatchRequest{RequestUnion:
 &pb.WatchRequest_CancelRequest{CancelRequest: &pb.WatchCancelRequest{WatchId: X}}}`), the request
-model's message (`pbWatchRequest_send_intro`, within the cancel's bound). -/
+model's message (`pbWatchRequestU_send_intro`, within the cancel's bound). -/
 theorem cancelReq_send (a b c : Loc) (X : w64)
     (s1 s3 : google_golang_org.protobuf.internal.impl.MessageState) (z1 z3 : w32) :
     a ↦ ({ state' := s1, WatchId' := X, unknownFields' := slice.nil, sizeCache' := z1 } :
@@ -724,10 +726,10 @@ theorem cancelReq_send (a b c : Loc) (X : w64)
              RequestUnion' :=
                interface.mkOk (go.GoType.PointerType etcdserverpb.WatchRequest_CancelRequest.ty) #b,
              unknownFields' := slice.nil, sizeCache' := z3 } : etcdserverpb.WatchRequest) ⊢
-    |={⊤}=> (v3rpc.pbWatchRequest (GF := GF)).send c (.cancel X) := by
+    |={⊤}=> (v3rpc.pbWatchRequestU (GF := GF)).send c (.cancel X) := by
   iintro ⟨Ha, Hb, Hc⟩
-  iapply v3rpc.pbWatchRequest_send_intro c (.cancel X)
-    (by rw [v3rpc.pbWatchRequest_wireLen_cancel]; decide)
+  iapply v3rpc.pbWatchRequestU_send_intro c (.cancel X)
+    (by rw [v3rpc.pbWatchRequestU_wireLen_cancel]; decide)
   unfold v3rpc.watchReqLit
   iexists _
   iframe Hc
@@ -798,8 +800,8 @@ theorem wsElem_mono' (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames)
   iapply noCancelOk_mono P ph (fun X _ i hi => by rw [hLe] at hi; exact hi) $$ Hnc
 
 theorem sendTok_lookup (γs : StreamNames) (L : List v3rpc.WatchReqM) (i : Nat) (r : v3rpc.WatchReqM) :
-    cliSendTok (GF := GF) (Req := v3rpc.pbWatchRequest) γs L ∗ v3rpc.upAtW γs i r ⊢
-      cliSendTok (Req := v3rpc.pbWatchRequest) γs L ∗ ⌜L[i]? = some r⌝ :=
+    cliSendTok (GF := GF) (Req := v3rpc.pbWatchRequestU) γs L ∗ v3rpc.upAtW γs i r ⊢
+      cliSendTok (Req := v3rpc.pbWatchRequestU) γs L ∗ ⌜L[i]? = some r⌝ :=
   v3rpc.cliSendTok_upAtW γs L i r
 
 theorem ans_fresh (γs : StreamNames) (ansd : List Nat) (i : Nat) (r : v3rpc.WRun GF) :
@@ -2394,9 +2396,9 @@ theorem bcast_regPair (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames
 cancel requests are among its sent requests (`cliSendTok`). -/
 theorem cov_cancel (γs : StreamNames) (L : List v3rpc.WatchReqM) (Q : w64 → Loc → IProp GF)
     [∀ X ws, Persistent (Q X ws)] :
-    ∀ kvs : List (w64 × Loc), cliSendTok (GF := GF) (Req := v3rpc.pbWatchRequest) γs L ∗
+    ∀ kvs : List (w64 × Loc), cliSendTok (GF := GF) (Req := v3rpc.pbWatchRequestU) γs L ∗
       □ ([∗list] kv ∈ kvs, v3rpc.cancelQ γs kv.1 ∨ Q kv.1 kv.2) ⊢
-      cliSendTok (Req := v3rpc.pbWatchRequest) γs L ∗
+      cliSendTok (Req := v3rpc.pbWatchRequestU) γs L ∗
         □ ([∗list] kv ∈ kvs, ⌜∃ i : Nat, L[i]? = some (.cancel kv.1)⌝ ∨ Q kv.1 kv.2)
   | [] => by
     iintro ⟨Ht, -⟩
@@ -2434,8 +2436,8 @@ theorem bcast_covAll (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames)
     (hinj : ∀ X Y ws, S.M !! X = some ws → S.M !! Y = some ws → X = Y) :
     srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗ streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗
       v3rpc.downLbW γs S.Dm ∗
-      cliSendTok (Req := v3rpc.pbWatchRequest) γs S.L ∗ ([∗map] _X ↦ ws ∈ S.M, wsElem V G n γs S ws) ⊢
-      |={⊤}=> cliSendTok (Req := v3rpc.pbWatchRequest) γs S.L ∗
+      cliSendTok (Req := v3rpc.pbWatchRequestU) γs S.L ∗ ([∗map] _X ↦ ws ∈ S.M, wsElem V G n γs S ws) ⊢
+      |={⊤}=> cliSendTok (Req := v3rpc.pbWatchRequestU) γs S.L ∗
         ([∗map] _X ↦ ws ∈ S.M, wsElem V G n γs S ws) ∗
         □ (∀ (X : w64) (ws : Loc), ⌜S.M !! X = some ws⌝ -∗ bcastCov V γs S r nx x X ws) := by
   iintro ⟨#Hl, #Ho, #Hax, #Hmv, #Hdn, Ht, Hm⟩

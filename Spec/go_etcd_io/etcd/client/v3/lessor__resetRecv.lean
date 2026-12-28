@@ -34,7 +34,7 @@ abbrev lessor.resetRecv.spec : Prop :=
   {{ (st err : GoInterface), RET (PairV #st #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : StreamNames) (Up : Nat → KaReqM → IProp GF)
           (Md : GoString → GrpcMd → IProp GF) (Dn : GoString → GrpcMd → Nat → (w64 × w64) → IProp GF)
           (cd : context.ContextDesc (IProp GF)),
-        cliBidiStreamIs st γ pbLeaseKeepAliveRequest pbLeaseKeepAliveResponse Up Md Dn cd clientRes ∗
+        cliBidiStreamIs st γ pbLeaseKeepAliveRequestU pbLeaseKeepAliveResponse Up Md Dn cd clientRes ∗
         kaUpZero Up ∗
         cliRecvTok (Rep := pbLeaseKeepAliveResponse) γ []) ∨
       -- (phase7-s3-interceptor, 2026-11-26) an opening error (`cliOpenErr`, the stub's)

@@ -1,7 +1,7 @@
 /-
 **The interface of the lease keep-alive stream's message models, server side** (#81 switch step S-B for
 KeepAlive's server, helper s9d of grpc lead 9, 2026-12-05; design `grpc/s9w/WATCH-SB.md` §2.4): what the
-server's handler (`LeaseServer.leaseKeepAlive`) uses of `pbLeaseKeepAliveRequest` and
+server's handler (`LeaseServer.leaseKeepAlive`) uses of `pbLeaseKeepAliveRequestU` and
 `pbLeaseKeepAliveResponse` (`LeaseKeepAliveMsg.lean`; the client side's laws are `client/v3/LeaseIface.lean`'s):
 
 - K1 `pbLeaseKeepAliveRequest_recv_view` (reader): a received request is the struct holding its id;
@@ -20,6 +20,7 @@ module
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveMsg
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeader
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveRespCodec
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveReqCodec
 
 @[expose] public section
 
@@ -42,7 +43,7 @@ variable [sem : go.Semantics]
 
 /-- **(K1) Reader**: a received keep-alive request, the struct holding its id. -/
 theorem pbLeaseKeepAliveRequest_recv_view (l : Loc) (q : KaReqM) :
-    (pbLeaseKeepAliveRequest (GF := GF)).recv l q ⊢
+    (pbLeaseKeepAliveRequestU (GF := GF)).recv l q ⊢
       |={⊤}=> ∃ v : etcdserverpb.LeaseKeepAliveRequest, l ↦ v ∗ ⌜q.id = v.ID'⌝ := by
   iintro H; imodintro; iexact H
 

@@ -19,7 +19,7 @@ and `Clone` freeze the sub-messages they build before handing the message out.
   sub-messages), its unknown fields at some fraction; `ownC` any cache, `ownCFresh` the cache `cacheStore`
   of the size and the sub-messages' witnesses.
 - **Decoded** (`putRespDecSt`): the struct and its sub-messages owned whole (`hdrDecSt`, `kvDecSt`);
-  `putRespDecSt_freeze` freezes the sub-messages (an update).
+  `putRespDecSt_freeze` freezes the sub-messages (an update). The decoded object `decC` (`putRespDecC`) is it.
 -/
 module
 
@@ -289,7 +289,7 @@ def putRespOwnP (l : Loc) (c : PutRespC) (sc : w32) (ph pk : Loc) : IProp GF :=
     ⌜v.Header' = ph ∧ v.PrevKv' = pk ∧ v.sizeCache' = sc ∧ ufWire putRespSchema c.uf⌝ ∗
     optHdr ph c.header ∗ optKv pk c.prevKv ∗ (∃ du, v.unknownFields' ↦*{du} c.uf))
 
-/-- An owned `*PutResponse` holding `c` (`PbOwned`'s `ownC`, and the decoded object). -/
+/-- An owned `*PutResponse` holding `c` (`PbOwned`'s `ownC`). -/
 def putRespOwnC (l : Loc) (c : PutRespC) : IProp GF :=
   iprop(∃ (sc : w32) (ph pk : Loc), putRespOwnP l c sc ph pk)
 
@@ -345,6 +345,22 @@ theorem putRespDecSt_freeze (l : Loc) (c : PutRespC) (hu : putRespUfValid c) (E 
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, hu0⟩
   iexists (DFrac.own 1); iexact HUs
+
+/-- **The decoded `*PutResponse` holding `c`** (`PbModelC`'s `decC`): the struct and its sub-messages owned
+whole (`putRespDecSt`: the decoder's and `Clone`'s own allocations), every level's unknown fields valid. An
+owned message (`putRespOwnC`) holds its sub-messages frozen; the receiver of a decoded one may keep its
+`PrevKv`'s cells (grpc's reply model gives the caller its `Key`, `client.putRespMsgK`). -/
+def putRespDecC (l : Loc) (c : PutRespC) : IProp GF :=
+  iprop(putRespDecSt l c ∗ ⌜putRespUfValid c⌝)
+
+open Iris.ProofMode in
+/-- **The decoded object, its sub-messages frozen, is an owned one** (`PbOwnedOk`'s first law). -/
+theorem putRespDecC_own (l : Loc) (c : PutRespC) (E : CoPset) :
+    putRespDecC (GF := GF) l c ⊢ |={E}=> putRespOwnC l c := by
+  unfold putRespDecC
+  iintro ⟨H, %Hu⟩
+  iapply (putRespDecSt_freeze l c Hu E)
+  iexact H
 
 open Iris.ProofMode in
 theorem putRespDecSt_any (l : Loc) (c : PutRespC) : putRespDecSt (GF := GF) l c ⊢ putRespAny l := by
@@ -415,7 +431,7 @@ def pbPutRespM : PbModelC GF where
   wire m bs := putRespDecodeC bs = some m
   eqv m m' := m = m'
   blank l := iprop(l ↦ (zero_val etcdserverpb.PutResponse))
-  dec l m := iprop(∃ c, putRespOwnC l c ∗ ⌜id c = m⌝)
+  dec l m := iprop(∃ c, putRespDecC l c ∗ ⌜id c = m⌝)
   C := PutRespC
   roC := putRespRoC
   roC_persistent _ _ := inferInstance
@@ -430,7 +446,7 @@ def pbPutRespM : PbModelC GF where
     ihave %Hu := putRespRoC_valid l c $$ H
     ipureintro
     exact (putRespLevels_valid c).2 Hu
-  decC := putRespOwnC
+  decC := putRespDecC
   decC_dec l c _ := by
     iintro H
     iexists c
@@ -455,7 +471,7 @@ def pbPutRespO : PbOwned (pbPutRespC (GF := GF)) where
 @[simp] theorem pbPutRespC_roC : (pbPutRespC (GF := GF)).data.roC = putRespRoC := rfl
 @[simp] theorem pbPutRespC_size : (pbPutRespC (GF := GF)).data.size = putRespSize := rfl
 @[simp] theorem pbPutRespC_decC (l : Loc) (c : PutRespC) :
-    (pbPutRespC (GF := GF)).data.decC l c = putRespOwnC l c := rfl
+    (pbPutRespC (GF := GF)).data.decC l c = putRespDecC l c := rfl
 @[simp] theorem pbPutRespC_blank (l : Loc) :
     (pbPutRespC (GF := GF)).data.blank l = iprop(l ↦ (zero_val etcdserverpb.PutResponse)) := rfl
 theorem pbPutRespC_ufValid (c : PutRespC) :

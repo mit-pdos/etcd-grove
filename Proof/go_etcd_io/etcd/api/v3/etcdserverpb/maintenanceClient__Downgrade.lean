@@ -29,8 +29,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem maintenanceClient.Downgrade.wp_proof
-    (hreq : grpcReqModelOf GF etcdserverpb.DowngradeRequest.ty = some (pbDowngradeRequestT (GF := GF)))
-    (hrep : grpcRepModelOf GF etcdserverpb.DowngradeResponse.ty = some (pbDowngradeResponseT (GF := GF)))
+    (hreq : grpcReqOk (pbDowngradeRequestT (GF := GF)))
+    (hrep : grpcRepOk (pbDowngradeResponseT (GF := GF)))
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
     (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
     maintenanceClient.Downgrade.spec (GF := GF) (hG := hG) := by

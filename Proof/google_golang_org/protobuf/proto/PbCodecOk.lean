@@ -85,7 +85,10 @@ def PbFreshOk (I : PbTypeC GF) (fresh : Loc → I.data.C → IProp GF) : Prop :=
     {{ (b' : GoSlice), RET (PairV #b' #(GoInterface.nil));
         b' ↦* (bs ++ pbEncC I c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }})
 
-/-- **The contract of a registered type's generated `PbModel*` methods** (see the file header). -/
+/-- **The contract of a registered type's generated `PbModel*` methods** (see the file header). The decode's clause that the
+decoded content is every marshaling content with those bytes must have no premise on sizes: grpc's class of message models
+(`ProtoMsg.CodecOk`) rests on it for a receiver to be reachable (`examples/axiomcx/grpccodecok/DupExcluded.lean` stops
+compiling if it is weakened, for one construction). -/
 def PbCodecOk (I : PbTypeC GF) : Prop :=
   go.typeSetContains (go.GoType.PointerType I.data.ty)
       google_golang_org.protobuf.proto.pbModelMessage.ty = true ∧

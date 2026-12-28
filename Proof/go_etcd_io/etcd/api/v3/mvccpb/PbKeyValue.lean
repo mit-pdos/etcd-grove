@@ -168,13 +168,15 @@ theorem kvRoC_agree (l : Loc) (c1 c2 : KvC) :
   rcases c2 with ⟨_, _, _, _, _, _, _⟩
   simp_all
 
-/-- **A `*KeyValue` at `l` holding `c` while it is decoded or merged into**, owned whole. -/
+/-- **A `*KeyValue` at `l` holding `c` while it is decoded or merged into**, owned whole, its
+key with its capacity (the decoder's own copy: a receiver may append to it). -/
 def kvDecSt (l : Loc) (c : KvC) : IProp GF :=
   iprop(∃ v : mvccpb.KeyValue,
     l ↦ v ∗ v.Key' ↦* c.key ∗ v.Value' ↦* c.value ∗
     ⌜v.CreateRevision' = c.createRevision ∧ v.ModRevision' = c.modRevision ∧ v.Version' = c.version ∧
       v.Lease' = c.lease⌝ ∗
-    v.unknownFields' ↦* c.uf ∗ ownSliceCap w8 v.unknownFields' (DFrac.own 1))
+    v.unknownFields' ↦* c.uf ∗ ownSliceCap w8 v.unknownFields' (DFrac.own 1) ∗
+    ownSliceCap w8 v.Key' (DFrac.own 1))
 
 open Iris.ProofMode in
 /-- **A decoded `KeyValue`, frozen** (its unknown fields valid). -/
