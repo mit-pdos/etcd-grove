@@ -145,7 +145,7 @@ theorem strlen_le (n k : Nat) (hn : n < 2 ^ 63) (hk : k < 2 ^ 63)
 
 theorem kind_index_bounds (k : w64) (s : GoSlice) (h1 : ¬ sint.Z k < sint.Z (W64 0))
     (h2 : ¬ sint.Z s.len ≤ sint.Z k) (hl : kindNameList.length = sint.nat s.len) (h0 : 0 ≤ sint.Z s.len) :
-    0 ≤ sint.Z k ∧ sint.Z k < 24 := by
+    0 ≤ sint.Z k ∧ sint.Z k < 25 := by
   have hlen := kindNameList_length
   constructor <;> word
 
@@ -607,7 +607,8 @@ theorem WellFormed.wp_proof
                   "%Hj" ∷ ⌜j ≤ d.workloads.length ∧ (∀ w ∈ d.workloads.take j,
                     (kindAlone w.kind = true → d.cfg.auth = true) ∧
                     (w.kind = W64 3 → ¬ (d.cfg.retention ≠ W64 0 ∧ d.cfg.compactorMode = go!"periodic")) ∧
-                    (w.kind = W64 17 → ∀ m ∈ d.members, m.health ≠ [])) ∧
+                    (w.kind = W64 17 → ∀ m ∈ d.members, m.health ≠ []) ∧
+                    (w.kind = W64 24 → d.members.length = 1)) ∧
                     (nb = true → ∃ w ∈ d.workloads.take j, kindAlone w.kind = true) ∧
                     (nf = true ↔ ∃ w ∈ d.workloads.take j, w.kind = W64 23)⌝ : IProp GF) $$ [i w needed fills]
               · iexists 0, _, false, false
@@ -690,14 +691,48 @@ theorem WellFormed.wp_proof
                         rcases hw' with hw' | rfl
                         · exact Hf2 w hw'
                         · exact ⟨fun h => absurd (hal.symm.trans h) (by decide),
-                            fun h => absurd (hH.symm.trans h) (by decide), fun _ => Hk2'⟩
+                            fun h => absurd (hH.symm.trans h) (by decide), fun _ => Hk2',
+                            fun h => absurd (hH.symm.trans h) (by decide)⟩
                       · obtain ⟨w, hw', hk⟩ := Hf3 hnb
                         rw [htake]
                         exact ⟨w, List.mem_append_left _ hw', hk⟩
+                  by_cases hb : ww.kind = W64 24
+                  · have hal : kindAlone ww.kind = false := by rw [hb]; decide
+                    rw [hal]
+                    simp only [Workload.val, hb]
+                    wp_auto
+                    wp_if_destruct
+                    rotate_left
+                    · err_exit
+                    have hlen : d.members.length = 1 := by
+                      rw [Hlm.1]
+                      have HE : v.Members'.len = W64 1 := by first | assumption | simp_all
+                      rw [HE]
+                      rfl
+                    try wp_auto
+                    wp_for_post
+                    iframe
+                    iexists (j + 1), _, _, _
+                    rw [hw]
+                    iframe
+                    ipureintro
+                    refine ⟨by omega, fun w hw' => ?_, fun hnb => ?_, by
+                      have h23 := fills_step (ww := ww) Hf4
+                      rw [← htake] at h23
+                      first | exact h23 | simpa using h23 | simpa [hb] using h23⟩
+                    · rw [htake, List.mem_append, List.mem_singleton] at hw'
+                      rcases hw' with hw' | rfl
+                      · exact Hf2 w hw'
+                      · exact ⟨fun h => absurd (hal.symm.trans h) (by decide),
+                          fun h => absurd (hb.symm.trans h) (by decide), fun h => absurd h hH,
+                          fun _ => hlen⟩
+                    · obtain ⟨w, hw', hk⟩ := Hf3 hnb
+                      rw [htake]
+                      exact ⟨w, List.mem_append_left _ hw', hk⟩
                   rcases hal : kindAlone ww.kind with _ | _ <;> rcases hau : d.cfg.auth with _ | _ <;>
                     (try simp only [ServerCfg.val, hau]) <;> (try wp_auto)
                   all_goals (repeat' wp_if_destruct)
-                  all_goals first | exact absurd ‹_› hH | err_exit | skip
+                  all_goals first | exact absurd ‹_› hH | exact absurd ‹_› hb | err_exit | skip
                   all_goals (
                     wp_for_post
                     iframe
@@ -714,7 +749,7 @@ theorem WellFormed.wp_proof
                       · have h := Hf2 w hw'
                         first | exact h | (simp only [hau] at h; exact h) | simpa [hau] using h
                       clear hNameOk hNames hBounds hAddr hNodeCount hIds hCompat hAuth hErrorf
-                      refine ⟨fun h => ?_, fun h => ?_, fun h => absurd h hH⟩ <;> simp_all
+                      refine ⟨fun h => ?_, fun h => ?_, fun h => absurd h hH, fun h => absurd h hb⟩ <;> simp_all
                     · rw [htake]
                       first
                         | exact ⟨ww, List.mem_append_right _ (List.mem_singleton_self _), hal⟩
@@ -753,7 +788,8 @@ theorem WellFormed.wp_proof
                 refine ⟨hmem, Hj3, fun m hm => (Hj4 m hm).1, Hk2, hnl', fun a ha => (Hok.2.2 a ha).1,
                   Hok.2.1, ?_, hbid hpeers rfl, htok0, hsnap, hcatch, hret, hcp, hcq, hbc rfl,
                   fun w hw => (Hf2 w hw).1, fun w hw => (Hf2 w hw).2.1,
-                  hneed, hmax, fun m hm => (Hj4 m hm).2, fun a ha => (Hok.2.2 a ha).2, ?_, fun w hw => (Hf2 w hw).2.2, hquota⟩
+                  hneed, hmax, fun m hm => (Hj4 m hm).2, fun a ha => (Hok.2.2 a ha).2, ?_, fun w hw => (Hf2 w hw).2.2.1, hquota,
+                  fun w hw => (Hf2 w hw).2.2.2⟩
                 · intro j' w ns hw hns
                   exact Hn3 j' w ns (List.getElem?_eq_some_iff.1 hw).1 hw hns
                 · unfold etcd_dist.typed.maxLen; rw [← htok]; exact htokl))
