@@ -67,6 +67,8 @@ importable Proof.google_golang_org.grpc.PbgenTys
 importable Proof.google_golang_org.grpc.CodecOkBytes
 # a codec proved at one encoding is one at the wire part (`codecAtW_of_codecAtE`), used by the types' bridges
 importable Proof.google_golang_org.grpc.CodecAtOf
+# the same bridge for a sender that holds the message frozen (the replies)
+importable Proof.google_golang_org.grpc.CodecFrozen
 # the single-process start and `grpc.serve` (`grpcServerAt`)
 importable Proof.google_golang_org.grpc.InvGrpcRun
 # registering more services keeps the right to serve (`grpcServes_append`; real start-up P10, 2026-12-25)

@@ -11,18 +11,8 @@
 roots \b(cache_end_to_end_(client|new)|etcd_cache_served)$
 axiom addrClaim 2856782305012976628
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 12495077926501563490
-axiom grpc.ClientConn.NewStream.wp_proof 7333178494029896729
-axiom pbCompactionRequestT_reg 17645828155526647308
-axiom pbCompactionResponseT_reg 10539889424649278677
-axiom pbDeleteRangeRequestT_reg 3385837090526552138
-axiom pbDeleteRangeResponseT_reg 16559877429602189109
-axiom pbPutRequestT_reg 3712289332428228597
-axiom pbPutResponseT_reg 5264055414405486900
-axiom pbRangeRequestT_reg 510104307286044570
-axiom pbRangeResponseT_reg 10098669835461710559
-axiom pbTxnRequestT_reg 11395771984709907652
-axiom pbTxnResponseT_reg 17275162431380741825
+axiom grpc.ClientConn.Invoke.wp_proof 3586142193776389282
+axiom grpc.ClientConn.NewStream.wp_proof 10915279243873787178
 axiom prometheus.CounterVec.WithLabelValues.implOk 13869767719801075279
 axiom prometheus.HistogramVec.WithLabelValues.implOk 4884540708356933568
 axiom prometheus.histogram.Observe.implOk 8873696383730110657
@@ -63,6 +53,7 @@ opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ReleaseSnapDBs.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.SaveDBFrom.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.JoinCluster.impl

@@ -38,18 +38,18 @@ abbrev RequestOp.PbModelSize.spec : Prop :=
     (App (Val (l @!! go.GoType.PointerType etcdserverpb.RequestOp.ty @!! go!"PbModelSize"))
       (Val #cached))
   {{ (n : w64), RET #n; ⌜reqOpSize c < 2 ^ 63 → sint.Z n = reqOpSize c⌝ ∗
-      (⌜cached = false ∧ reqOpSize c < 2 ^ 63⌝ -∗ reqOpFresh l c) }}
+      (⌜cached = false⌝ -∗ reqOpFresh l c) }}
 
 /-- See the file header. -/
 abbrev RequestOp.PbModelSize.specOwned : Prop :=
   ∀ (l : Loc) (c : ReqOpC) (sc : w32) (iv : GoInterface) (cached : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ reqOpOwnP (GF := GF) l c sc iv ∗
-      (if cached then ⌜sc = cacheStore (reqOpSize c)⌝ ∗ reqOpUFresh iv c.req else True) }}
+      (if cached then ⌜reqOpSize c < 2 ^ 63 → sc = cacheStore (reqOpSize c)⌝ ∗ reqOpUFresh iv c.req else True) }}
     (App (Val (l @!! go.GoType.PointerType etcdserverpb.RequestOp.ty @!! go!"PbModelSize"))
       (Val #cached))
   {{ (n : w64), RET #n; ∃ sc' : w32, reqOpOwnP l c sc' iv ∗
       ⌜reqOpSize c < 2 ^ 63 → sint.Z n = reqOpSize c ∧ sc' = cacheStore (reqOpSize c)⌝ ∗
-      (⌜reqOpSize c < 2 ^ 63⌝ -∗ reqOpUFresh iv c.req) }}
+      reqOpUFresh iv c.req }}
 
 end spec
 

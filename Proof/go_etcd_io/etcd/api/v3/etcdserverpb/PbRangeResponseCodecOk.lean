@@ -91,7 +91,7 @@ theorem pbRangeRespC_codecOk
     · iPkgInit
     ihave Hfr' : (if true = true then rangeRespFresh (GF := GF) l c else True) $$ []
     · simp only [↓reduceIte]; iexact Hfr
-    wp_apply (wp_Size l c true true (fun _ => rfl)) $$ [$Hat $Hro $Hfr'] as %n ⟨%Hn, -⟩
+    wp_apply (wp_Size l c true true (fun _ _ => rfl)) $$ [$Hat $Hro $Hfr'] as %n ⟨%Hn, -⟩
     iapply HΦ
     ipureintro; exact Hn hsz
   -- PbModelAppend(b, true): the frozen message's fields at `□`, its sub-messages' witnesses
@@ -224,7 +224,7 @@ theorem pbRangeRespC_ownedOk
   try dsimp only [pbRangeRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   -- decC ⊢ |={E}=> ownC
-  · intro l (c : RangeRespC) E; exact pbOwned_dec_of_ent (rangeRespDecC_own l c) E
+  · intro l (c : RangeRespC) E; exact rangeRespDecW_own l c E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.RangeResponse) : IProp GF) ⊢ rangeRespAny l

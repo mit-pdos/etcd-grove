@@ -292,15 +292,22 @@ theorem lie_codecAtW {T : ProtoMsg GF} {W : Type} {wire : T.M → W} {enc : W �
     obtain ⟨-, -, h3, -, -⟩ := hwo m m' hw
     exact ⟨rfl, rfl, h3, fun _ => .rfl, fun _ => .rfl⟩
 
-/-- **Were the lying model `CodecOk`, no message its sender holds would ever marshal** (at any instance, through
-either disjunct): after `PbModelSize(false)` (`ProtoMsg.CodecOk.size_keeps`), the append returns an error. -/
+/-- **Were the lying model `CodecOk`, no message its sender holds would ever marshal** (at any instance, by any of the
+alternatives): after `PbModelSize(false)`, the append returns an error (`ProtoMsg.CodecOk.marshal_enc`). -/
 theorem lieMsg_never_marshals {T : ProtoMsg GF} {W : Type} {wire : T.M → W} {I : PbTypeC GF} {toW : I.data.C → W}
-    (h : (lieMsg T wire I toW).toProtoMsg.CodecOk) (l : Loc) (m : T.M) (b : GoSlice) (bs : List w8) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ (lieMsg T wire I toW).send l m ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
-      (App (App (Val (l @!! go.GoType.PointerType (lieMsg T wire I toW).ty @!! go!"PbModelAppend")) (Val #b)) (Val #true))
-    {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err); (lieMsg T wire I toW).send l m ∗ ⌜err ≠ GoInterface.nil⌝ }} := by
+    (h : (lieMsg T wire I toW).toProtoMsg.CodecOk) (l : Loc) (m : T.M) :
+    ∃ S : IProp GF,
+      ({{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ (lieMsg T wire I toW).send l m }}
+        (App (Val (l @!! go.GoType.PointerType (lieMsg T wire I toW).ty @!! go!"PbModelSize")) (Val #false))
+      {{ (n : w64), RET #n; S }}) ∧
+      ∀ (b : GoSlice) (bs : List w8),
+      {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ S ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+        (App (App (Val (l @!! go.GoType.PointerType (lieMsg T wire I toW).ty @!! go!"PbModelAppend")) (Val #b)) (Val #true))
+      {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err); (lieMsg T wire I toW).send l m ∗ ⌜err ≠ GoInterface.nil⌝ }} := by
+  obtain ⟨S, h1, h2⟩ := ProtoMsg.CodecOk.marshal_enc h l m
+  refine ⟨S, h1, fun b bs => ?_⟩
   iintro %Φ Hpre HΦ
-  iapply (ProtoMsg.CodecOk.append_enc h l m b bs) $$ Hpre
+  iapply (h2 b bs) $$ Hpre
   inext
   iintro %b' %err ⟨Hs, Hr⟩
   iapply HΦ
@@ -363,15 +370,22 @@ theorem s_lie_codecAtW {T : StreamMsg GF} {W : Type} {wire : T.M → W} {enc : W
     obtain ⟨-, -, h3, -⟩ := hwo m m' hw
     exact ⟨rfl, rfl, h3, fun _ => .rfl⟩
 
-/-- **Were the lying model `CodecOk`, no message its sender holds would ever marshal** (at any instance, through
-either disjunct): after `PbModelSize(false)` (`StreamMsg.CodecOk.size_keeps`), the append returns an error. -/
+/-- **Were the lying model `CodecOk`, no message its sender holds would ever marshal** (at any instance, by any of the
+alternatives): after `PbModelSize(false)`, the append returns an error (`StreamMsg.CodecOk.marshal_enc`). -/
 theorem s_lieMsg_never_marshals {T : StreamMsg GF} {W : Type} {wire : T.M → W} {I : PbTypeC GF} {toW : I.data.C → W}
-    (h : (s_lieMsg T wire I toW).toStreamMsg.CodecOk) (l : Loc) (m : T.M) (b : GoSlice) (bs : List w8) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ (s_lieMsg T wire I toW).send l m ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
-      (App (App (Val (l @!! go.GoType.PointerType (s_lieMsg T wire I toW).ty @!! go!"PbModelAppend")) (Val #b)) (Val #true))
-    {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err); (s_lieMsg T wire I toW).send l m ∗ ⌜err ≠ GoInterface.nil⌝ }} := by
+    (h : (s_lieMsg T wire I toW).toStreamMsg.CodecOk) (l : Loc) (m : T.M) :
+    ∃ S : IProp GF,
+      ({{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ (s_lieMsg T wire I toW).send l m }}
+        (App (Val (l @!! go.GoType.PointerType (s_lieMsg T wire I toW).ty @!! go!"PbModelSize")) (Val #false))
+      {{ (n : w64), RET #n; S }}) ∧
+      ∀ (b : GoSlice) (bs : List w8),
+      {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ S ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+        (App (App (Val (l @!! go.GoType.PointerType (s_lieMsg T wire I toW).ty @!! go!"PbModelAppend")) (Val #b)) (Val #true))
+      {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err); (s_lieMsg T wire I toW).send l m ∗ ⌜err ≠ GoInterface.nil⌝ }} := by
+  obtain ⟨S, h1, h2⟩ := StreamMsg.CodecOk.marshal_enc h l m
+  refine ⟨S, h1, fun b bs => ?_⟩
   iintro %Φ Hpre HΦ
-  iapply (StreamMsg.CodecOk.append_enc h l m b bs) $$ Hpre
+  iapply (h2 b bs) $$ Hpre
   inext
   iintro %b' %err ⟨Hs, Hr⟩
   iapply HΦ

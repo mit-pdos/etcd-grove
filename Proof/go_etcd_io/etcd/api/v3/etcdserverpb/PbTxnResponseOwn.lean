@@ -5,7 +5,7 @@ frozen objects, as `RequestOp`'s and `TxnRequest`'s (`PbTxnRequestOwn.lean`). Mu
 structural recursion on the content; each list-valued one (`respOpsFresh`, `respOpsDecSt`) is a `[∗list]`
 (`_to`/`_of`).
 
-- **The witness** (`respOpFresh`, `txnRespFresh`): the level's flag (`pbFresh`) and its sub-messages' witnesses
+- **The witness** (`respOpFresh`, `txnRespFresh`): the level's flag (`pbFresh`, if its size fits an `int`: `guardF`) and its sub-messages' witnesses
   (the header's, if set: `hdrOptFresh`), through the frozen fields that reach them (`↦□`).
 - **Owned** (`respOpOwnP`, `txnRespOwnP`): the struct at `1`, its sub-messages frozen (`respOpURo`, the header's
   and the elements' `roC`), its slice and unknown fields at some fraction (as `RangeResponse`'s).
@@ -19,6 +19,7 @@ structural recursion on the content; each list-valued one (`respOpsFresh`, `resp
 module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbSizeGuard
 
 @[expose] public section
 
@@ -74,7 +75,7 @@ theorem respOpsRoC_of : ∀ (ps : List Loc) (cs : List RespOpC),
 /-- **The header's witness**, if it is set. -/
 def hdrOptFresh (ph : Loc) : Option HdrC → IProp GF
   | none => iprop(True)
-  | some h => hdrFresh ph h
+  | some h => guardF (hdrSize h) (hdrFresh ph h)
 
 instance hdrOptFresh_persistent (ph : Loc) (o : Option HdrC) : Persistent (hdrOptFresh (GF := GF) ph o) := by
   cases o <;> unfold hdrOptFresh <;> infer_instance
@@ -82,23 +83,27 @@ instance hdrOptFresh_persistent (ph : Loc) (o : Option HdrC) : Persistent (hdrOp
 mutual
 /-- **A `ResponseOp`'s size caches fresh, for good**: its own flag, its member's witness. -/
 def respOpFresh (l : Loc) : RespOpC → IProp GF
-  | ⟨o, uf⟩ => iprop(pbFresh etcdserverpb.ResponseOp l uf (respOpSize ⟨o, uf⟩) ∗
+  | ⟨o, uf⟩ => iprop(guardF (respOpSize ⟨o, uf⟩) (pbFresh etcdserverpb.ResponseOp l uf (respOpSize ⟨o, uf⟩)) ∗
       ∃ iv : GoInterface, l.[etcdserverpb.ResponseOp, go!"Response"] ↦□ iv ∗ respOpUFresh iv o)
 /-- **The member's witness**, through its wrapper's field. -/
 def respOpUFresh (iv : GoInterface) : Option RespOpU → IProp GF
   | none => iprop(True)
   | some (.range r) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk respOpTyR #w⌝ ∗
-      w.[etcdserverpb.ResponseOp_ResponseRange, go!"ResponseRange"] ↦□ q ∗ rangeRespFresh q r)
+      w.[etcdserverpb.ResponseOp_ResponseRange, go!"ResponseRange"] ↦□ q ∗
+      guardF (rangeRespSize r) (rangeRespFresh q r))
   | some (.put r) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk respOpTyP #w⌝ ∗
-      w.[etcdserverpb.ResponseOp_ResponsePut, go!"ResponsePut"] ↦□ q ∗ putRespFresh q r)
+      w.[etcdserverpb.ResponseOp_ResponsePut, go!"ResponsePut"] ↦□ q ∗
+      guardF (putRespSize r) (putRespFresh q r))
   | some (.delRange r) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk respOpTyD #w⌝ ∗
-      w.[etcdserverpb.ResponseOp_ResponseDeleteRange, go!"ResponseDeleteRange"] ↦□ q ∗ delRangeRespFresh q r)
+      w.[etcdserverpb.ResponseOp_ResponseDeleteRange, go!"ResponseDeleteRange"] ↦□ q ∗
+      guardF (delRangeRespSize r) (delRangeRespFresh q r))
   | some (.txn t) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk respOpTyT #w⌝ ∗
       w.[etcdserverpb.ResponseOp_ResponseTxn, go!"ResponseTxn"] ↦□ q ∗ txnRespFresh q t)
 /-- **A `TxnResponse`'s size caches fresh, for good**: its own flag, its header's and its elements'
 witnesses. -/
 def txnRespFresh (l : Loc) : TxnRespC → IProp GF
-  | .mk h s rs uf => iprop(pbFresh etcdserverpb.TxnResponse l uf (txnRespSize (.mk h s rs uf)) ∗
+  | .mk h s rs uf => iprop(guardF (txnRespSize (.mk h s rs uf))
+        (pbFresh etcdserverpb.TxnResponse l uf (txnRespSize (.mk h s rs uf))) ∗
       (∃ (ph : Loc) (s3 : GoSlice) (ps3 : List Loc),
         l.[etcdserverpb.TxnResponse, go!"Header"] ↦□ ph ∗ l.[etcdserverpb.TxnResponse, go!"Responses"] ↦□ s3 ∗
         s3 ↦*□ ps3 ∗ hdrOptFresh ph h ∗ respOpsFresh ps3 rs))
@@ -146,7 +151,7 @@ instance respOpsFresh_persistent (ps : List Loc) (cs : List RespOpC) :
     Persistent (respOpsFresh (GF := GF) ps cs) := respOpsFresh_pers ps cs
 
 theorem respOpFresh_eq (l : Loc) (c : RespOpC) :
-    respOpFresh (GF := GF) l c = iprop(pbFresh etcdserverpb.ResponseOp l c.uf (respOpSize c) ∗
+    respOpFresh (GF := GF) l c = iprop(guardF (respOpSize c) (pbFresh etcdserverpb.ResponseOp l c.uf (respOpSize c)) ∗
       ∃ iv : GoInterface, l.[etcdserverpb.ResponseOp, go!"Response"] ↦□ iv ∗ respOpUFresh iv c.resp) := by
   rcases c with ⟨o, uf⟩; rfl
 
@@ -159,7 +164,7 @@ instance txnRespSubFresh_persistent (ph : Loc) (ps3 : List Loc) (t : TxnRespC) :
   unfold txnRespSubFresh; infer_instance
 
 theorem txnRespFresh_eq (l : Loc) (t : TxnRespC) :
-    txnRespFresh (GF := GF) l t = iprop(pbFresh etcdserverpb.TxnResponse l t.uf (txnRespSize t) ∗
+    txnRespFresh (GF := GF) l t = iprop(guardF (txnRespSize t) (pbFresh etcdserverpb.TxnResponse l t.uf (txnRespSize t)) ∗
       (∃ (ph : Loc) (s3 : GoSlice) (ps3 : List Loc),
         l.[etcdserverpb.TxnResponse, go!"Header"] ↦□ ph ∗ l.[etcdserverpb.TxnResponse, go!"Responses"] ↦□ s3 ∗
         s3 ↦*□ ps3 ∗ hdrOptFresh ph t.header ∗ respOpsFresh ps3 t.responses)) := by
@@ -197,7 +202,7 @@ theorem respOpU_range_fresh (iv : GoInterface) (r : RangeRespC) :
     respOpURo (GF := GF) iv (some (.range r)) ⊢ respOpUFresh iv (some (.range r)) -∗
       ∃ w q : Loc, ⌜iv = interface.mkOk respOpTyR #w ∧ w ≠ null⌝ ∗
         w.[etcdserverpb.ResponseOp_ResponseRange, go!"ResponseRange"] ↦□ q ∗ rangeRespRoC q r ∗
-        rangeRespFresh q r := by
+        guardF (rangeRespSize r) (rangeRespFresh q r) := by
   simp only [respOpURo, respOpUFresh]
   iintro ⟨%w, %q, %h, #HW, #HQ⟩ ⟨%w', %q', %h', #HW', #HF⟩
   obtain ⟨-, e⟩ := mkOk_inj (sem := sem) (h.1.symm.trans h')
@@ -209,7 +214,7 @@ theorem respOpU_range_fresh (iv : GoInterface) (r : RangeRespC) :
 theorem respOpU_put_fresh (iv : GoInterface) (r : PutRespC) :
     respOpURo (GF := GF) iv (some (.put r)) ⊢ respOpUFresh iv (some (.put r)) -∗
       ∃ w q : Loc, ⌜iv = interface.mkOk respOpTyP #w ∧ w ≠ null⌝ ∗
-        w.[etcdserverpb.ResponseOp_ResponsePut, go!"ResponsePut"] ↦□ q ∗ putRespRoC q r ∗ putRespFresh q r := by
+        w.[etcdserverpb.ResponseOp_ResponsePut, go!"ResponsePut"] ↦□ q ∗ putRespRoC q r ∗ guardF (putRespSize r) (putRespFresh q r) := by
   simp only [respOpURo, respOpUFresh]
   iintro ⟨%w, %q, %h, #HW, #HQ⟩ ⟨%w', %q', %h', #HW', #HF⟩
   obtain ⟨-, e⟩ := mkOk_inj (sem := sem) (h.1.symm.trans h')
@@ -222,7 +227,7 @@ theorem respOpU_delRange_fresh (iv : GoInterface) (r : DelRangeRespC) :
     respOpURo (GF := GF) iv (some (.delRange r)) ⊢ respOpUFresh iv (some (.delRange r)) -∗
       ∃ w q : Loc, ⌜iv = interface.mkOk respOpTyD #w ∧ w ≠ null⌝ ∗
         w.[etcdserverpb.ResponseOp_ResponseDeleteRange, go!"ResponseDeleteRange"] ↦□ q ∗ delRangeRespRoC q r ∗
-        delRangeRespFresh q r := by
+        guardF (delRangeRespSize r) (delRangeRespFresh q r) := by
   simp only [respOpURo, respOpUFresh]
   iintro ⟨%w, %q, %h, #HW, #HQ⟩ ⟨%w', %q', %h', #HW', #HF⟩
   obtain ⟨-, e⟩ := mkOk_inj (sem := sem) (h.1.symm.trans h')
@@ -246,7 +251,7 @@ theorem respOpU_txn_fresh (iv : GoInterface) (t : TxnRespC) :
 /-- **The frozen `Response` field and a witness's agree**: the witness's member at the frozen field's value. -/
 theorem respOpFresh_member (l : Loc) (c : RespOpC) (iv : GoInterface) :
     (l.[etcdserverpb.ResponseOp, go!"Response"] ↦□ iv : IProp GF) -∗ respOpFresh l c -∗
-      pbFresh etcdserverpb.ResponseOp l c.uf (respOpSize c) ∗ respOpUFresh iv c.resp := by
+      guardF (respOpSize c) (pbFresh etcdserverpb.ResponseOp l c.uf (respOpSize c)) ∗ respOpUFresh iv c.resp := by
   rw [respOpFresh_eq]
   iintro #HR ⟨#Hpf, %iv', #HR', #HU⟩
   ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HR HR'
@@ -257,7 +262,7 @@ theorem respOpFresh_member (l : Loc) (c : RespOpC) (iv : GoInterface) :
 theorem txnRespFresh_elems (l : Loc) (t : TxnRespC) (ph : Loc) (s3 : GoSlice) (ps3 : List Loc) :
     (l.[etcdserverpb.TxnResponse, go!"Header"] ↦□ ph : IProp GF) -∗
       l.[etcdserverpb.TxnResponse, go!"Responses"] ↦□ s3 -∗ s3 ↦*□ ps3 -∗ txnRespFresh l t -∗
-      pbFresh etcdserverpb.TxnResponse l t.uf (txnRespSize t) ∗ txnRespSubFresh ph ps3 t := by
+      guardF (txnRespSize t) (pbFresh etcdserverpb.TxnResponse l t.uf (txnRespSize t)) ∗ txnRespSubFresh ph ps3 t := by
   rw [txnRespFresh_eq]
   iintro #A1 #C1 #C2 ⟨#Hpf, %ph', %s3', %ps3', #A1', #C1', #C2', #HH, #C3⟩
   ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ A1 A1'
@@ -532,6 +537,21 @@ theorem txnRespDecSt_freeze (l : Loc) (t : TxnRespC) (hu : txnRespUfOk t) (E : C
   · iexists (DFrac.own 1); iexact HS3
   iexists (DFrac.own 1); iexact HUs
 
+/-- **The decoded `*TxnResponse` holding `t`** (`PbModelC`'s `decC`): the struct and its sub-messages owned whole
+(`txnRespDecSt`: the decoder's and `Clone`'s own allocations), every level's unknown fields valid. An owned message
+(`txnRespOwnC`) holds its sub-messages frozen; the receiver of a decoded one may keep its cells (grpc's reply model
+gives the caller some of them, `client.txnRespMsgK`). -/
+def txnRespDecC (l : Loc) (t : TxnRespC) : IProp GF :=
+  iprop(txnRespDecSt l t ∗ ⌜txnRespUfOk t⌝)
+
+/-- **The decoded object, its sub-messages frozen, is an owned one** (`PbOwnedOk`'s first law). -/
+theorem txnRespDecC_own (l : Loc) (t : TxnRespC) (E : CoPset) :
+    txnRespDecC (GF := GF) l t ⊢ |={E}=> txnRespOwnC l t := by
+  unfold txnRespDecC
+  iintro ⟨H, %Hu⟩
+  iapply (txnRespDecSt_freeze l t Hu E)
+  iexact H
+
 /-! ## Validity of a frozen object -/
 
 theorem optHdr_valid (p : Loc) (o : Option HdrC) :
@@ -719,7 +739,7 @@ def pbTxnRespM : PbModelC GF where
   wire m bs := txnRespDecodeC bs = some m
   eqv m m' := m = m'
   blank l := iprop(l ↦ (zero_val etcdserverpb.TxnResponse))
-  dec l m := iprop(∃ t, txnRespOwnC l t ∗ ⌜id t = m⌝)
+  dec l m := iprop(∃ t, txnRespDecC l t ∗ ⌜id t = m⌝)
   C := TxnRespC
   roC := txnRespRoC
   roC_persistent _ _ := inferInstance
@@ -733,7 +753,7 @@ def pbTxnRespM : PbModelC GF where
     iintro #H
     ihave %Hu := txnRespRoC_valid l t $$ H
     ipureintro; exact Hu
-  decC := txnRespOwnC
+  decC := txnRespDecC
   decC_dec l t _ := by
     iintro H
     iexists t
@@ -769,7 +789,7 @@ theorem pbRespOpC_marshals (c : RespOpC) :
 @[simp] theorem pbTxnRespC_roC : (pbTxnRespC (GF := GF)).data.roC = txnRespRoC := rfl
 @[simp] theorem pbTxnRespC_size : (pbTxnRespC (GF := GF)).data.size = txnRespSize := rfl
 @[simp] theorem pbTxnRespC_decC (l : Loc) (t : TxnRespC) :
-    (pbTxnRespC (GF := GF)).data.decC l t = txnRespOwnC l t := rfl
+    (pbTxnRespC (GF := GF)).data.decC l t = txnRespDecC l t := rfl
 @[simp] theorem pbTxnRespC_blank (l : Loc) :
     (pbTxnRespC (GF := GF)).data.blank l = iprop(l ↦ (zero_val etcdserverpb.TxnResponse)) := rfl
 theorem pbTxnRespC_ufValid (t : TxnRespC) : (pbTxnRespC (GF := GF)).data.ufValid t ↔ txnRespUfOk t := Iff.rfl

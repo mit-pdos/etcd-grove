@@ -42,14 +42,7 @@ namespace EtcdGrove
 open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
 
 /-! ## The model read off the content (`txnRespToM`, `txnRespOkM`: moved to `InvKVConn.lean` at #81 S6R,
-2026-12-05, where the registered model's frozen `send` uses them) -/
-
-/-- **The encodings of a `*pb.TxnResponse` holding `m`** (heap-free): `txnRespEnc` of a content whose model
-is `m`, within protobuf's recursion limit (it marshals), with valid unknown fields at every level and the
-old model's facts (`txnRespOkM`). -/
-def txnRespRepEnc : TxnRespM → List w8 → Prop :=
-  wireEncRel txnRespToM
-    (fun t => txnRespDepth t ≤ pbRecursionLimit ∧ txnRespUfOk t ∧ txnRespOkM t) txnRespEnc
+2026-12-05, where the registered model's frozen `send` uses them; `txnRespRepEnc` at K-a2, 2026-12-28, its `enc`) -/
 
 /-! ## The nesting of a reply's model -/
 
@@ -467,8 +460,9 @@ theorem pbTxnResponseU_codecAt :
     have htt : t' = t := huniq t' hm' ((pbTxnRespC_ufValid t').2 hu') heq.symm
     subst htt
     have hf : txnRespOwnC (GF := GF) l t' ⊢ |={⊤}=> txnRespRoC l t' := txnRespOwnC_freeze l t' ⊤
-    change txnRespOwnC l t' ⊢ |={⊤}=> iprop(txnRespMsgU l (txnRespToM t') ∗ True)
+    change txnRespDecC l t' ⊢ |={⊤}=> iprop(txnRespMsgU l (txnRespToM t') ∗ True)
     iintro H
+    imod (txnRespDecC_own l t' ⊤) $$ H with H
     imod hf $$ H with Hr
     imodintro
     isplitl

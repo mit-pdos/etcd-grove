@@ -1,6 +1,6 @@
 /-
 `(*etcdserverpb.TxnResponse).PbModelUnmarshal(b)` (#37 S4.3 batch E): the message reset and `b` decoded into it at
-protobuf-go's recursion limit (`txnRespDecodeC`): the owned message holding the content, or the generated error.
+protobuf-go's recursion limit (`txnRespDecodeC`): the decoded message holding the content (`txnRespDecC`), or the generated error.
 Lean-first.
 -/
 module
@@ -34,7 +34,7 @@ abbrev TxnResponse.PbModelUnmarshal.spec : Prop :=
           ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e⌝ ∗
           e ↦ ({ Msg' := go!"cannot parse invalid wire-format data" } : models_lab.pbcodec.Error)) ∗
           txnRespAny l
-      | some t => ⌜err = GoInterface.nil⌝ ∗ txnRespOwnC l t }}
+      | some t => ⌜err = GoInterface.nil⌝ ∗ txnRespDecC l t }}
 
 end spec
 

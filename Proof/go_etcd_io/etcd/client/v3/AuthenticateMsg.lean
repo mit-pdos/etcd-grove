@@ -64,6 +64,13 @@ def pbAuthenticateRequest : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.AuthenticateRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
+open EtcdPb in
+/-- **The encodings of an authentication reply holding the token `t`** (heap-free): any `Header`, well-formed unknown
+fields, its own none. -/
+def authenticateRepEnc : GoString → List w8 → Prop :=
+  wireEncRel (fun c : AuthenticateRespC => c.token)
+    (fun c => models_lab.pbcodec.utf8Valid c.token = true ∧ authenticateRespUfValid c ∧ c.uf = []) authenticateRespEnc
+
 /-- **A `*pb.AuthenticateResponse`** on the wire: its token; the sender's is frozen
 (`EtcdPb.authenticateRespRoC`: its `Header` and the header's fields, its `Token`, read-only, both levels'
 hidden cells in protobuf's invariant, as `pbRangeResponse`'s `rangeRespMsg`) with no unknown fields
@@ -73,6 +80,7 @@ def pbAuthenticateResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthenticateResponse.ty
   M := GoString
   tree := authenticateRepTree
+  enc := some authenticateRepEnc
   send r t := iprop(∃ c : EtcdPb.AuthenticateRespC, EtcdPb.authenticateRespRoC r c ∗ ⌜c.token = t ∧ c.uf = []⌝)
   recv r t := iprop(⌜r ≠ null⌝ ∗
     structFieldRef etcdserverpb.AuthenticateResponse go!"Token" r ↦□ t)

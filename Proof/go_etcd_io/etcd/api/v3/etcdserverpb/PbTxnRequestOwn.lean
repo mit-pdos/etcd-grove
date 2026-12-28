@@ -18,6 +18,7 @@ frozen objects. Mutually recursive predicates, by structural recursion on the co
 module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbSizeGuard
 
 @[expose] public section
 
@@ -73,24 +74,28 @@ theorem reqOpsRoC_of : ∀ (ps : List Loc) (cs : List ReqOpC),
 mutual
 /-- **A `RequestOp`'s size caches fresh, for good**: its own flag, its member's witness. -/
 def reqOpFresh (l : Loc) : ReqOpC → IProp GF
-  | ⟨o, uf⟩ => iprop(pbFresh etcdserverpb.RequestOp l uf (reqOpSize ⟨o, uf⟩) ∗
+  | ⟨o, uf⟩ => iprop(guardF (reqOpSize ⟨o, uf⟩) (pbFresh etcdserverpb.RequestOp l uf (reqOpSize ⟨o, uf⟩)) ∗
       ∃ iv : GoInterface, l.[etcdserverpb.RequestOp, go!"Request"] ↦□ iv ∗ reqOpUFresh iv o)
 /-- **The member's witness**, through its wrapper's field. -/
 def reqOpUFresh (iv : GoInterface) : Option ReqOpU → IProp GF
   | none => iprop(True)
   | some (.range r) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk reqOpTyR #w⌝ ∗
-      w.[etcdserverpb.RequestOp_RequestRange, go!"RequestRange"] ↦□ q ∗ rangeReqFresh q r)
+      w.[etcdserverpb.RequestOp_RequestRange, go!"RequestRange"] ↦□ q ∗
+      guardF (rangeReqSize r) (rangeReqFresh q r))
   | some (.put r) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk reqOpTyP #w⌝ ∗
-      w.[etcdserverpb.RequestOp_RequestPut, go!"RequestPut"] ↦□ q ∗ putReqFresh q r)
+      w.[etcdserverpb.RequestOp_RequestPut, go!"RequestPut"] ↦□ q ∗
+      guardF (putReqSize r) (putReqFresh q r))
   | some (.delRange r) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk reqOpTyD #w⌝ ∗
-      w.[etcdserverpb.RequestOp_RequestDeleteRange, go!"RequestDeleteRange"] ↦□ q ∗ delRangeReqFresh q r)
+      w.[etcdserverpb.RequestOp_RequestDeleteRange, go!"RequestDeleteRange"] ↦□ q ∗
+      guardF (delRangeReqSize r) (delRangeReqFresh q r))
   | some (.txn t) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk reqOpTyT #w⌝ ∗
       w.[etcdserverpb.RequestOp_RequestTxn, go!"RequestTxn"] ↦□ q ∗ txnReqFresh q t)
 /-- **A `TxnRequest`'s size caches fresh, for good**: its own flag, its elements' witnesses. -/
 def txnReqFresh (l : Loc) : TxnReqC → IProp GF
-  | .mk cs ss fs uf => iprop(pbFresh etcdserverpb.TxnRequest l uf (txnReqSize (.mk cs ss fs uf)) ∗
+  | .mk cs ss fs uf => iprop(guardF (txnReqSize (.mk cs ss fs uf))
+        (pbFresh etcdserverpb.TxnRequest l uf (txnReqSize (.mk cs ss fs uf))) ∗
       (∃ (s1 : GoSlice) (ps1 : List Loc),
-        l.[etcdserverpb.TxnRequest, go!"Compare"] ↦□ s1 ∗ s1 ↦*□ ps1 ∗ ([∗list] q;c ∈ ps1;cs, cmpFresh q c)) ∗
+        l.[etcdserverpb.TxnRequest, go!"Compare"] ↦□ s1 ∗ s1 ↦*□ ps1 ∗ ([∗list] q;c ∈ ps1;cs, guardF (cmpSize c) (cmpFresh q c))) ∗
       (∃ (s2 : GoSlice) (ps2 : List Loc),
         l.[etcdserverpb.TxnRequest, go!"Success"] ↦□ s2 ∗ s2 ↦*□ ps2 ∗ reqOpsFresh ps2 ss) ∗
       (∃ (s3 : GoSlice) (ps3 : List Loc),
@@ -140,22 +145,22 @@ instance reqOpsFresh_persistent (ps : List Loc) (cs : List ReqOpC) :
     Persistent (reqOpsFresh (GF := GF) ps cs) := reqOpsFresh_pers ps cs
 
 theorem reqOpFresh_eq (l : Loc) (c : ReqOpC) :
-    reqOpFresh (GF := GF) l c = iprop(pbFresh etcdserverpb.RequestOp l c.uf (reqOpSize c) ∗
+    reqOpFresh (GF := GF) l c = iprop(guardF (reqOpSize c) (pbFresh etcdserverpb.RequestOp l c.uf (reqOpSize c)) ∗
       ∃ iv : GoInterface, l.[etcdserverpb.RequestOp, go!"Request"] ↦□ iv ∗ reqOpUFresh iv c.req) := by
   rcases c with ⟨o, uf⟩; rfl
 
 /-- **A `TxnRequest`'s elements' witnesses.** -/
 def txnReqSubFresh (ps1 ps2 ps3 : List Loc) (t : TxnReqC) : IProp GF :=
-  iprop(([∗list] q;c ∈ ps1;t.compare, cmpFresh q c) ∗ reqOpsFresh ps2 t.success ∗ reqOpsFresh ps3 t.failure)
+  iprop(([∗list] q;c ∈ ps1;t.compare, guardF (cmpSize c) (cmpFresh q c)) ∗ reqOpsFresh ps2 t.success ∗ reqOpsFresh ps3 t.failure)
 
 instance txnReqSubFresh_persistent (ps1 ps2 ps3 : List Loc) (t : TxnReqC) :
     Persistent (txnReqSubFresh (GF := GF) ps1 ps2 ps3 t) := by
   unfold txnReqSubFresh; infer_instance
 
 theorem txnReqFresh_eq (l : Loc) (t : TxnReqC) :
-    txnReqFresh (GF := GF) l t = iprop(pbFresh etcdserverpb.TxnRequest l t.uf (txnReqSize t) ∗
+    txnReqFresh (GF := GF) l t = iprop(guardF (txnReqSize t) (pbFresh etcdserverpb.TxnRequest l t.uf (txnReqSize t)) ∗
       (∃ (s1 : GoSlice) (ps1 : List Loc),
-        l.[etcdserverpb.TxnRequest, go!"Compare"] ↦□ s1 ∗ s1 ↦*□ ps1 ∗ ([∗list] q;c ∈ ps1;t.compare, cmpFresh q c)) ∗
+        l.[etcdserverpb.TxnRequest, go!"Compare"] ↦□ s1 ∗ s1 ↦*□ ps1 ∗ ([∗list] q;c ∈ ps1;t.compare, guardF (cmpSize c) (cmpFresh q c))) ∗
       (∃ (s2 : GoSlice) (ps2 : List Loc),
         l.[etcdserverpb.TxnRequest, go!"Success"] ↦□ s2 ∗ s2 ↦*□ ps2 ∗ reqOpsFresh ps2 t.success) ∗
       (∃ (s3 : GoSlice) (ps3 : List Loc),
@@ -193,7 +198,7 @@ theorem reqOpsFresh_of : ∀ (ps : List Loc) (cs : List ReqOpC),
 theorem reqOpU_range_fresh (iv : GoInterface) (r : RangeReqC) :
     reqOpURo (GF := GF) iv (some (.range r)) ⊢ reqOpUFresh iv (some (.range r)) -∗
       ∃ w q : Loc, ⌜iv = interface.mkOk reqOpTyR #w ∧ w ≠ null⌝ ∗
-        w.[etcdserverpb.RequestOp_RequestRange, go!"RequestRange"] ↦□ q ∗ rangeReqRoC q r ∗ rangeReqFresh q r := by
+        w.[etcdserverpb.RequestOp_RequestRange, go!"RequestRange"] ↦□ q ∗ rangeReqRoC q r ∗ guardF (rangeReqSize r) (rangeReqFresh q r) := by
   simp only [reqOpURo, reqOpUFresh]
   iintro ⟨%w, %q, %h, #HW, #HQ⟩ ⟨%w', %q', %h', #HW', #HF⟩
   obtain ⟨-, e⟩ := mkOk_inj (sem := sem) (h.1.symm.trans h')
@@ -205,7 +210,7 @@ theorem reqOpU_range_fresh (iv : GoInterface) (r : RangeReqC) :
 theorem reqOpU_put_fresh (iv : GoInterface) (r : PutReqC) :
     reqOpURo (GF := GF) iv (some (.put r)) ⊢ reqOpUFresh iv (some (.put r)) -∗
       ∃ w q : Loc, ⌜iv = interface.mkOk reqOpTyP #w ∧ w ≠ null⌝ ∗
-        w.[etcdserverpb.RequestOp_RequestPut, go!"RequestPut"] ↦□ q ∗ putReqRoC q r ∗ putReqFresh q r := by
+        w.[etcdserverpb.RequestOp_RequestPut, go!"RequestPut"] ↦□ q ∗ putReqRoC q r ∗ guardF (putReqSize r) (putReqFresh q r) := by
   simp only [reqOpURo, reqOpUFresh]
   iintro ⟨%w, %q, %h, #HW, #HQ⟩ ⟨%w', %q', %h', #HW', #HF⟩
   obtain ⟨-, e⟩ := mkOk_inj (sem := sem) (h.1.symm.trans h')
@@ -218,7 +223,7 @@ theorem reqOpU_delRange_fresh (iv : GoInterface) (r : DelRangeReqC) :
     reqOpURo (GF := GF) iv (some (.delRange r)) ⊢ reqOpUFresh iv (some (.delRange r)) -∗
       ∃ w q : Loc, ⌜iv = interface.mkOk reqOpTyD #w ∧ w ≠ null⌝ ∗
         w.[etcdserverpb.RequestOp_RequestDeleteRange, go!"RequestDeleteRange"] ↦□ q ∗ delRangeReqRoC q r ∗
-        delRangeReqFresh q r := by
+        guardF (delRangeReqSize r) (delRangeReqFresh q r) := by
   simp only [reqOpURo, reqOpUFresh]
   iintro ⟨%w, %q, %h, #HW, #HQ⟩ ⟨%w', %q', %h', #HW', #HF⟩
   obtain ⟨-, e⟩ := mkOk_inj (sem := sem) (h.1.symm.trans h')
@@ -242,7 +247,7 @@ theorem reqOpU_txn_fresh (iv : GoInterface) (t : TxnReqC) :
 /-- **The frozen `Request` field and a witness's agree**: the witness's member at the frozen field's value. -/
 theorem reqOpFresh_member (l : Loc) (c : ReqOpC) (iv : GoInterface) :
     (l.[etcdserverpb.RequestOp, go!"Request"] ↦□ iv : IProp GF) -∗ reqOpFresh l c -∗
-      pbFresh etcdserverpb.RequestOp l c.uf (reqOpSize c) ∗ reqOpUFresh iv c.req := by
+      guardF (reqOpSize c) (pbFresh etcdserverpb.RequestOp l c.uf (reqOpSize c)) ∗ reqOpUFresh iv c.req := by
   rw [reqOpFresh_eq]
   iintro #HR ⟨#Hpf, %iv', #HR', #HU⟩
   ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HR HR'
@@ -254,7 +259,7 @@ theorem txnReqFresh_elems (l : Loc) (t : TxnReqC) (s1 s2 s3 : GoSlice) (ps1 ps2 
     (l.[etcdserverpb.TxnRequest, go!"Compare"] ↦□ s1 : IProp GF) -∗ s1 ↦*□ ps1 -∗
       l.[etcdserverpb.TxnRequest, go!"Success"] ↦□ s2 -∗ s2 ↦*□ ps2 -∗
       l.[etcdserverpb.TxnRequest, go!"Failure"] ↦□ s3 -∗ s3 ↦*□ ps3 -∗ txnReqFresh l t -∗
-      pbFresh etcdserverpb.TxnRequest l t.uf (txnReqSize t) ∗ txnReqSubFresh ps1 ps2 ps3 t := by
+      guardF (txnReqSize t) (pbFresh etcdserverpb.TxnRequest l t.uf (txnReqSize t)) ∗ txnReqSubFresh ps1 ps2 ps3 t := by
   rw [txnReqFresh_eq]
   iintro #A1 #A2 #B1 #B2 #C1 #C2 ⟨#Hpf, ⟨%s1', %ps1', #A1', #A2', #A3⟩, ⟨%s2', %ps2', #B1', #B2', #B3⟩,
     ⟨%s3', %ps3', #C1', #C2', #C3⟩⟩

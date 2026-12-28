@@ -92,11 +92,23 @@ theorem pbDelRangeRespC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbDelRangeRespC_codecOk_linked
     pbDelRangeRespC_ownedOk_linked (fun _ => trivial)
 
+open models_lab.pbcodec in
+theorem DeleteRangeResponse.wp_PbModelAppendExact : DeleteRangeResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  DeleteRangeResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp ResponseHeader.wp_PbModelSize
+    ResponseHeader.wp_PbModelAppend mvccpb.KeyValue.wp_PbModelSize mvccpb.KeyValue.wp_PbModelAppend
+
+/-- **`etcdserverpb.DeleteRangeResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbDelRangeRespC_exactOk_linked : PbExactOk (pbDelRangeRespC (GF := GF)) pbDelRangeRespO
+    (fun c => (pbDelRangeRespC (GF := GF)).data.marshals ((pbDelRangeRespC (GF := GF)).data.modelOf c)) :=
+  pbDelRangeRespC_exactOk DeleteRangeResponse.wp_PbModelSize DeleteRangeResponse.wp_PbModelSizeOwned DeleteRangeResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbDelRangeRespC_codecOk_linked
 #print axioms pbDelRangeRespC_ownedOk_linked
+#print axioms pbDelRangeRespC_exactOk_linked
 #print axioms pbDelRangeRespC_marshalFailOk_linked
 
 end EtcdGrove

@@ -18,6 +18,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AlarmEntry
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MaintMoveLeader
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReqEncM
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RepEncM
 
 @[expose] public section
 
@@ -117,19 +118,19 @@ abbrev defragReqWire : ProtoWire :=
   ⟨etcdserverpb.DefragmentRequest.ty, DefragReqC, defragReqTree, inferInstance, some defragReqEncM⟩
 
 abbrev defragRespWire : ProtoWire :=
-  ⟨etcdserverpb.DefragmentResponse.ty, DefragRespC, defragRespTree, inferInstance, none⟩
+  ⟨etcdserverpb.DefragmentResponse.ty, DefragRespC, defragRespTree, inferInstance, some defragRepEncM⟩
 
 abbrev hashKVReqWire : ProtoWire :=
   ⟨etcdserverpb.HashKVRequest.ty, HashKVReqC, hashKVReqTree, inferInstance, some hashKVReqEncM⟩
 
 abbrev hashKVRespWire : ProtoWire :=
-  ⟨etcdserverpb.HashKVResponse.ty, HashKVRespC, hashKVRespTree, inferInstance, none⟩
+  ⟨etcdserverpb.HashKVResponse.ty, HashKVRespC, hashKVRespTree, inferInstance, some hashKVRepEncM⟩
 
 abbrev alarmReqWire : ProtoWire :=
   ⟨etcdserverpb.AlarmRequest.ty, AlarmReqC, alarmReqTree, inferInstance, some alarmReqEncM⟩
 
 abbrev alarmRespWire : ProtoWire :=
-  ⟨etcdserverpb.AlarmResponse.ty, AlarmRespC, alarmRespTree, inferInstance, none⟩
+  ⟨etcdserverpb.AlarmResponse.ty, AlarmRespC, alarmRespTree, inferInstance, some alarmRepEncM⟩
 
 
 abbrev statusReqWire : ProtoWire :=
@@ -142,7 +143,7 @@ abbrev moveLeaderReqWire : ProtoWire :=
   ⟨etcdserverpb.MoveLeaderRequest.ty, MoveLeaderReqC, moveLeaderReqTree, inferInstance, some moveLeaderReqEncM⟩
 
 abbrev moveLeaderRespWire : ProtoWire :=
-  ⟨etcdserverpb.MoveLeaderResponse.ty, MoveLeaderRespC, moveLeaderRespTree, inferInstance, none⟩
+  ⟨etcdserverpb.MoveLeaderResponse.ty, MoveLeaderRespC, moveLeaderRespTree, inferInstance, some moveLeaderRepEncM⟩
 
 end wire
 

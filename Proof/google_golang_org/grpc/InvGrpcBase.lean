@@ -78,6 +78,7 @@ public import Proof.google_golang_org.protobuf.proto.Store
 public import Proof.google_golang_org.protobuf.proto.PbHeld
 public import Proof.google_golang_org.protobuf.proto.PbMarshalFailOk
 public import Proof.google_golang_org.protobuf.proto.PbExactOk
+public import Proof.google_golang_org.protobuf.proto.PbExactSeqOk
 public import Proof.google_golang_org.grpc.ThreadTokTop
 public import Proof.unicode.utf8.Valid
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LogResp
@@ -1386,7 +1387,7 @@ non-marshaling contents really make Go refuse; at the four types whose `marshals
 which `Marshal` does not check), it is false. A model at such an instance proves instead that its sends
 marshal: this clause, the send clause with the content's `marshals` and its encoding one of the wire's
 (`ProtoMsg.sendMarshalsW_send` gives `CodecAtW`'s send clause from it). `ProtoMsg.CodecOk` takes
-`PbExactOk` with `Q` the content's `marshals`, or `PbExactOk` with no `Q` and `T.SendMarshalsW …`. -/
+`PbExactOk` with `Q` the content's `marshals`, or `PbExactOk` or `PbExactSeqOk` with no `Q` and `T.SendMarshalsW …`. -/
 def ProtoMsg.SendMarshalsW (T : ProtoMsg GF) {W : Type} (wire : T.M → W) (enc : W → List w8 → Prop)
     (I : PbTypeC GF) (O : PbOwned I) (toW : I.data.C → W) : Prop :=
   ∀ (l : Loc) (m : T.M), T.send l m ⊢ ∃ (h : PbHold) (c : I.data.C),
@@ -1404,6 +1405,16 @@ the methods without one too (`PbExactOk`, 2026-12-28: until then an instance cou
 `2 ^ 63` and its encoding freely): whatever the size, a `nil` from the marshal means that the bytes are the content's
 encoding. It means that the content marshals too, or no sender holds one that does not (`SendMarshalsW`).
 
+For a type whose sub-messages have sub-messages (`TxnRequest`, `TxnResponse`), `PbExactOk`'s append, which holds whatever the caches
+hold, is not provable. The third alternative ties the bytes to the calls of one marshal instead, in their order
+(`PbExactSeqOk`): `PbModelSize(false)`, `PbModelSize(true)`, `PbModelAppend(b, true)`, on one goroutine, on one message nobody changes in
+between. **That grpc calls them so is an assumption of its axioms, not proved.** The code: grpc v1.84.0's `codecV2.Marshal`
+(`encoding/proto/proto.go:43-83`) calls `proto.Size(vv)`, then `Marshal(vv)` or `MarshalAppend(_, vv)` with `UseCachedSize`
+(its comment: "We just computed the size", "We assume the message is not being mutated concurrently"); these are the three
+calls (`modelMarshal`, `models/protobuf-go/proto/model.go:106-124`). Binary logging, when on, marshals the message once more
+(`internal/binarylog/method_logger.go:243,283`: `proto.Marshal(m)`), starting with its own `PbModelSize(false)`, which any
+state of the message allows.
+
 That the `PbModel*` methods are protobuf-go's codec is trusted of the ones `models/protobuf/pbgen.py` generates, so `T` is of
 a type it generates them for (`pbgenTys`; `etc/gen-pbgen-tys.py`): Go's type may also have hand-written ones. A blank
 message is the type's zero struct (`BlankZero`), so the clauses on what a receiver holds are not vacuous -/
@@ -1412,7 +1423,8 @@ def ProtoMsg.CodecOk (T : ProtoMsg GF) : Prop :=
     (toW : I.data.C → W),
     T.enc = some (fun m => enc (wire m)) ∧ T.ty ∈ pbgenTys ∧ BlankZero T.ty T.blank ∧ PbCodecOk I ∧ PbOwnedOk I O ∧
     (PbExactOk I O (fun c => I.data.marshals (I.data.modelOf c)) ∨
-      (PbExactOk I O (fun _ => True) ∧ T.SendMarshalsW wire enc I O toW)) ∧
+      (PbExactOk I O (fun _ => True) ∧ T.SendMarshalsW wire enc I O toW) ∨
+      (PbExactSeqOk I O (fun _ => True) ∧ T.SendMarshalsW wire enc I O toW)) ∧
     T.CodecAtW wire enc I O toW
 
 /-- **`T` is the model grpc may use for a request of its Go type**: the one registered for the type, if `T` names
