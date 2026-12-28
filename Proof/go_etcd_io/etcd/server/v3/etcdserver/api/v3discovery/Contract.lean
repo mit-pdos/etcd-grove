@@ -201,6 +201,35 @@ theorem joined_agree (γ : KVNames) (tok : GoString) (size : w64) (key config s 
     ipureintro
     rw [h1.2.1, h2.2.1]; exact (clusterText_prefix hp h2.1).symm
 
+/-! ## A call's options -/
+
+theorem optsAt_one (sl : GoSlice) (f : GoFunc) (g : OpFull → OpFull) :
+    (sl ↦*□ [f] ∗ optSpec f g : IProp GF) ⊢ optsAt sl [g] := by
+  iintro ⟨#Hs, #Hf⟩
+  iunfold optsAt
+  iexists [f]
+  iframe Hs
+  isplitl []
+  · ipureintro; rfl
+  iintro !> %i %a %b %h1 %h2
+  match i, h1, h2 with
+  | 0, h1, h2 => cases h1; cases h2; iexact Hf
+  | i + 1, h1, h2 => simp at h1
+
+theorem optsAt_two (sl : GoSlice) (f f' : GoFunc) (g g' : OpFull → OpFull) :
+    (sl ↦*□ [f, f'] ∗ optSpec f g ∗ optSpec f' g' : IProp GF) ⊢ optsAt sl [g, g'] := by
+  iintro ⟨#Hs, #Hf, #Hf'⟩
+  iunfold optsAt
+  iexists [f, f']
+  iframe Hs
+  isplitl []
+  · ipureintro; rfl
+  iintro !> %i %a %b %h1 %h2
+  match i, h1, h2 with
+  | 0, h1, h2 => cases h1; cases h2; iexact Hf
+  | 1, h1, h2 => cases h1; cases h2; iexact Hf'
+  | i + 2, h1, h2 => simp at h1
+
 /-! ## The `*discovery` -/
 
 /-- **The `*discovery` `d`** of the member `id` of the cluster `tok`, a client of the KV `γ`, whose configuration `dc` has

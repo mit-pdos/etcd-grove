@@ -27,7 +27,7 @@ variable [sem : go.Semantics]
 member's, its value has a `=` and no registration has its key; else it changes nothing and returns an error. -/
 abbrev clusterInfo.add.spec : Prop :=
   ∀ (l : Loc) (tok : GoString) (ms : List memberInfo) (m : memberInfo),
-  tok.length < 2 ^ 61 → m.peerURLsMap'.length < 2 ^ 63 → ms.length < 2 ^ 62 →
+  tok.length < 2 ^ 61 → m.peerURLsMap'.length < 2 ^ 63 → (addable tok ms m → ms.length < 2 ^ 62) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery ∗ ownCls l tok ms }}
     (App (App (App (Val (l @!! go.GoType.PointerType clusterInfo.ty @!! go!"add")) (Val #(m.peerRegKey'))) (Val #(m.peerURLsMap'))) (Val #(m.createRev')))
   {{ (err : GoInterface), RET #err;

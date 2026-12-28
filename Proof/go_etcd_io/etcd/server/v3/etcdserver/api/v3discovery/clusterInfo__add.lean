@@ -144,7 +144,7 @@ theorem clusterInfo.add.wp_proof (wp_Sort : EtcdGrove.sort.«Sort».spec (GF := 
         iapply HΨ $$ HL
     isplitl
     · iunfold ownCls; iexists sl'; iframe
-    ipureintro; simp only [List.length_append, List.length_cons, List.length_nil]; omega
+    ipureintro; have := hms ⟨hp, hq, hk⟩; simp only [List.length_append, List.length_cons, List.length_nil]; omega
   try wp_auto
   iapply HΦ
   ileft

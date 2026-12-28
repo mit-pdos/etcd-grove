@@ -442,6 +442,28 @@ theorem regs_length {tok : GoString} {size : w64} {σ : KVState} (h : DiscLaw to
   unfold mvcc.stateAt at h1
   omega
 
+/-- `add` has room: what it takes is one more registration. -/
+theorem Adding.room {tok : GoString} {size : w64} {σ : KVState} (h : DiscLaw tok size σ) {c : Nat} (hc : c ≤ σ.rev)
+    {ms₀ xs ms : List memberInfo} {j : Nat} (ha : Adding tok σ c ms₀ xs j ms) {x : memberInfo}
+    (hx : xs[j]? = some x) (hor : Reg tok σ c x ∨ x.peerURLsMap' = []) (had : addable tok ms (trimReg x)) :
+    ms.length < 2 ^ 62 := by
+  have hr : Reg tok σ c x := by
+    rcases hor with hr | hn
+    · exact hr
+    · exfalso
+      have := had.2.1
+      simp only [trimReg, hn, trim_nil] at this
+      exact indexRune_nil this
+  rw [trimReg_reg h hc hr] at had
+  have := regs_length h hc (ms := x :: ms) (by
+    rw [List.map_cons, List.nodup_cons]; exact ⟨had.2.2, ha.nodup⟩) (by
+    intro m hm
+    rcases List.mem_cons.1 hm with rfl | hm
+    · exact hr
+    · exact ha.reg m hm)
+  simp only [List.length_cons] at this
+  omega
+
 /-- The registrations' values, as `getInitClusterStr` takes them. -/
 theorem regs_vals {tok : GoString} {size : w64} {σ : KVState} (h : DiscLaw tok size σ) {c : Nat} (hc : c ≤ σ.rev) :
     ∀ ms : List memberInfo, (∀ m ∈ ms, Reg tok σ c m) → ∃ ess : List (List (GoString × GoString)),
