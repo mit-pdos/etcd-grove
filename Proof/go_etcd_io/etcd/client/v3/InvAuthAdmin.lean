@@ -20,6 +20,7 @@ The models are registered once each (`PerTypeAuthAdmin.lean`).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RepEncM
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthDisableRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthDisableResponse
@@ -227,6 +228,7 @@ def pbAuthDisableResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthDisableResponse.ty
   M := AuthDisableRespC
   tree := authDisableRespTree
+  enc := some authDisableRepEncM
   send := authDisableRespRoC
   recv := fun p _ => iprop(⌜p ≠ null⌝)
   recv_persistent _ _ := inferInstance
@@ -239,6 +241,7 @@ def pbAuthUserDeleteResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthUserDeleteResponse.ty
   M := AuthUserDeleteRespC
   tree := authUserDeleteRespTree
+  enc := some authUserDeleteRepEncM
   send := authUserDeleteRespRoC
   recv := fun p _ => iprop(⌜p ≠ null⌝)
   recv_persistent _ _ := inferInstance
@@ -251,6 +254,7 @@ def pbAuthUserChangePasswordResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthUserChangePasswordResponse.ty
   M := AuthUserChangePasswordRespC
   tree := authUserChangePasswordRespTree
+  enc := some authUserChangePasswordRepEncM
   send := authUserChangePasswordRespRoC
   recv := fun p _ => iprop(⌜p ≠ null⌝)
   recv_persistent _ _ := inferInstance
@@ -263,6 +267,7 @@ def pbAuthUserRevokeRoleResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthUserRevokeRoleResponse.ty
   M := AuthUserRevokeRoleRespC
   tree := authUserRevokeRoleRespTree
+  enc := some authUserRevokeRoleRepEncM
   send := authUserRevokeRoleRespRoC
   recv := fun p _ => iprop(⌜p ≠ null⌝)
   recv_persistent _ _ := inferInstance
@@ -275,6 +280,7 @@ def pbAuthRoleRevokePermissionResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthRoleRevokePermissionResponse.ty
   M := AuthRoleRevokePermissionRespC
   tree := authRoleRevokePermissionRespTree
+  enc := some authRoleRevokePermissionRepEncM
   send := authRoleRevokePermissionRespRoC
   recv := fun p _ => iprop(⌜p ≠ null⌝)
   recv_persistent _ _ := inferInstance
@@ -287,6 +293,7 @@ def pbAuthRoleDeleteResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthRoleDeleteResponse.ty
   M := AuthRoleDeleteRespC
   tree := authRoleDeleteRespTree
+  enc := some authRoleDeleteRepEncM
   send := authRoleDeleteRespRoC
   recv := fun p _ => iprop(⌜p ≠ null⌝)
   recv_persistent _ _ := inferInstance

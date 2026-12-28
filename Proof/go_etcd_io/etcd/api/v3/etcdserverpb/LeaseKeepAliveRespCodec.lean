@@ -35,11 +35,6 @@ namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
 
-/-- **The encodings of a keep-alive response holding `m`** (heap-free): `leaseKeepAliveRespEnc` of a content
-whose model is `m`, with valid unknown fields. -/
-def kaRespRepEnc : w64 × w64 → List w8 → Prop :=
-  wireEncRel kaRespToM leaseKeepAliveRespUfValid leaseKeepAliveRespEnc
-
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -164,6 +159,59 @@ theorem pbLeaseKeepAliveResponseU_codecAt :
     iexists c
     iframe H
     ipureintro; rfl
+
+open Iris.ProofMode in
+/-- **The keep-alive response model is protobuf's codec at `pbLeaseKeepAliveRespC`** (no
+hypothesis: the receiver's owned copy is made read-only, `kaRespRecvU_recv`). -/
+theorem pbLeaseKeepAliveResponse_codecAt :
+    (pbLeaseKeepAliveResponse (GF := GF)).CodecAtE kaRespRepEnc pbLeaseKeepAliveRespC
+      pbLeaseKeepAliveRespO kaRespToM := by
+  refine ⟨rfl, ?_, ?_, ?_, ?_⟩
+  · -- soundness
+    rintro m bs ⟨c, rfl, hu, rfl⟩
+    exact ⟨c, rfl, trivial, (pbLeaseKeepAliveRespC_ufValid c).2 hu, rfl⟩
+  · -- the sender's message: frozen, comes back
+    intro l m
+    change kaRespSend l m ⊢ _
+    rw [← kaRespSendU_eq]
+    unfold kaRespSendU
+    rw [pbLeaseKeepAliveRespC_roC]
+    iintro ⟨%c, #Hc, %Hm⟩
+    subst Hm
+    ihave %Hu := leaseKeepAliveRespRoC_valid l c $$ Hc
+    iexists PbHold.frozen, c
+    simp only [pbHeld, pbLeaseKeepAliveRespC_roC]
+    isplitr
+    · ipureintro
+      exact ⟨trivial, fun _ => ⟨c, rfl, Hu, rfl⟩, fun h => absurd h (Nat.lt_irrefl _)⟩
+    isplitr
+    · iexact Hc
+    · iintro -
+      rw [← kaRespSendU_eq]
+      unfold kaRespSendU
+      rw [pbLeaseKeepAliveRespC_roC]
+      iexists c
+      isplitr
+      · iexact Hc
+      · ipureintro; rfl
+  · -- an owned message is any owned message
+    intro l
+    exact .rfl
+  · -- the decoded message: the receiver's owned copy
+    intro l c _ _ _
+    change leaseKeepAliveRespOwnC l c ⊢ |={⊤}=> keepAliveRespMsg l (kaRespToM c)
+    have h : leaseKeepAliveRespOwnC (GF := GF) l c ⊢ kaRespRecvU l (kaRespToM c) := by
+      iintro H
+      unfold kaRespRecvU
+      rw [pbLeaseKeepAliveRespO_ownC_eq]
+      iexists c
+      iframe H
+      ipureintro; rfl
+    iintro H
+    ihave H := h $$ H
+    imod kaRespRecvU_recv l (kaRespToM c) $$ H with H
+    imodintro
+    iexact H
 
 end defs
 

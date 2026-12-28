@@ -124,15 +124,6 @@ theorem pbLeaseKeepAliveResponseT_repSat : (pbLeaseKeepAliveResponseT (GF := GF)
   iexists null
   iframe HH HI HT
 
-/-- **`LeaseKeepAliveResponse`'s registration** (stage A: the one model of the Go type
-`LeaseKeepAliveResponse` as a stream's reply). -/
-axiom pbLeaseKeepAliveResponseT_reg :
-    streamRepModelOf GF etcdserverpb.LeaseKeepAliveResponse.ty =
-      some (pbLeaseKeepAliveResponseT (GF := GF))
-
-/-- `pbLeaseKeepAliveResponseT` may be used (registered). -/
-theorem pbLeaseKeepAliveResponseT_ok : streamRepOk (pbLeaseKeepAliveResponseT (GF := GF)) := .of_reg rfl pbLeaseKeepAliveResponseT_reg
-
 end defs
 
 end EtcdGrove

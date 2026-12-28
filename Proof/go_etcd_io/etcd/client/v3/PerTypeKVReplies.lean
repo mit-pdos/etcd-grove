@@ -78,14 +78,4 @@ axiom pbTxnResponseT_reg :
 /-- `pbTxnResponseT` may be used (registered). -/
 theorem pbTxnResponseT_ok : grpcRepOk (pbTxnResponseT (GF := GF)) := .of_reg rfl pbTxnResponseT_reg
 
-/-- One registration for `CompactionResponse`. The frozen view implies the ordinary client view.
-`pbCompactionResponseT_repSat` establishes the receiver from the decoder store.
-`examples/axiomcx/respkvown.TestProxyForwardsDecodedReply` checks the real codec
-with nonempty unknown fields, including concurrent sends (#102, 8007819422). -/
-axiom pbCompactionResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.CompactionResponse.ty = some (pbCompactionResponseT (GF := GF))
-
-/-- `pbCompactionResponseT` may be used (registered). -/
-theorem pbCompactionResponseT_ok : grpcRepOk (pbCompactionResponseT (GF := GF)) := .of_reg rfl pbCompactionResponseT_reg
-
 end Perennial.EtcdGrove

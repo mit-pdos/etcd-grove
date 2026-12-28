@@ -2371,6 +2371,12 @@ instance compactRespSend_persistent (l : Loc) (m : CompactRespM) :
     Persistent (compactRespSend (GF := GF) l m) := by
   unfold compactRespSend; infer_instance
 
+open EtcdPb in
+/-- **The encodings of a `*pb.CompactionResponse` holding `m`** (heap-free): `compactRespEnc` of a content whose model is
+`m`, with valid unknown fields and a header. -/
+def compactRespRepEnc : CompactRespM → List w8 → Prop :=
+  wireEncRel compactRespToM (fun c => compactRespUfValid c ∧ c.header.isSome = true) compactRespEnc
+
 /-- **A `*pb.CompactionResponse`** on the wire: the sender's frozen (`compactRespSend`), the receiver's copy
 frozen too, giving the ordinary view (`compactRespMsg`) by projection. Until 2026-12-05 the sender's was the field-wise `compactRespMsg`, which pinned no
 level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
@@ -2378,6 +2384,7 @@ def pbCompactionResponse : ProtoMsg GF where
   ty := etcdserverpb.CompactionResponse.ty
   M := CompactRespM
   tree := compactRespTree
+  enc := some compactRespRepEnc
   send := compactRespSend
   recv := compactRespSend
   recv_persistent _ _ := inferInstance

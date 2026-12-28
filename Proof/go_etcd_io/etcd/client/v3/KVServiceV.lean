@@ -76,7 +76,7 @@ abbrev compactReqWire : ProtoWire :=
 
 /-- A `CompactionResponse`'s wire part (`pbCompactionResponse.wire`). -/
 abbrev compactRespWire : ProtoWire :=
-  ⟨etcdserverpb.CompactionResponse.ty, CompactRespM, compactRespTree, inferInstance, none⟩
+  ⟨etcdserverpb.CompactionResponse.ty, CompactRespM, compactRespTree, inferInstance, some compactRespRepEnc⟩
 
 end wire
 

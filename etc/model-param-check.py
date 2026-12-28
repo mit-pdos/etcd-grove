@@ -74,7 +74,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(ROOT, "etc"))
 import proof_roots  # noqa: E402
 
-MIN_REGS = 48  # - 35 (K-a2, 2026-12-28): `Put`'s two and thirty-three more requests, whose models are proved to be protobuf's codec (MsgCodecLinked.lean)
+MIN_REGS = 21  # - 27 (K-a2, 2026-12-28): twenty-seven replies (MsgCodecLinked.lean)
+# 48: - 35 (K-a2, 2026-12-28): `Put`'s two and thirty-three more requests, whose models are proved to be protobuf's codec
 # 82: + 2 Snapshot stream registrations (#102 item 2)
 # 80: + 2 Downgrade (request and response, #102 item 10); 78: + 10 auth queries (UserGet, UserList, RoleGet, RoleList, AuthStatus request and response, #102 item 5); 68: + 2 Status (request and response, #101 items 4/10); 66: + the RangeStream stream registrations (pbRangeRequestST_reg, pbRangeStreamResponseT_reg, #101 item 7)
 # 64: + 12 Auth admin registrations (AuthDisable, UserDelete, UserChangePassword, UserRevokeRole,

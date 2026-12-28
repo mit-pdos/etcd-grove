@@ -390,11 +390,6 @@ end defs
 
 /-! ### `CompactionResponse` (its header only) -/
 
-/-- **The encodings of a `*pb.CompactionResponse` holding `m`** (heap-free): `compactRespEnc` of a content whose model is
-`m`, with valid unknown fields and a header. -/
-def compactRespRepEnc : CompactRespM → List w8 → Prop :=
-  wireEncRel compactRespToM (fun c => compactRespUfValid c ∧ c.header.isSome = true) compactRespEnc
-
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]

@@ -40,14 +40,6 @@ open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
 
 /-! ### `LeaseGrantResponse` (its header, `ID`, `TTL`, `Error`) -/
 
-/-- **The encodings of a `*pb.LeaseGrantResponse` holding `m`** (heap-free): its `Error` valid UTF-8 (the
-content marshals), its unknown fields valid, a header. -/
-def leaseGrantRespRepEnc : LeaseGrantRespM → List w8 → Prop :=
-  wireEncRel leaseGrantRespToM
-    (fun c => models_lab.pbcodec.utf8Valid c.error = true ∧ leaseGrantRespUfValid c ∧
-      c.header.isSome = true)
-    leaseGrantRespEnc
-
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -212,10 +204,6 @@ end defs
 
 /-! ### `LeaseTimeToLiveResponse` (its header, `ID`, `TTL`, `GrantedTTL`; `Keys` not in the model) -/
 
-/-- **The encodings of a `*pb.LeaseTimeToLiveResponse` holding `m`** (heap-free). -/
-def leaseTTLRespRepEnc : LeaseTTLRespM → List w8 → Prop :=
-  wireEncRel leaseTTLRespToM (fun c => leaseTTLRespUfValid c ∧ c.header.isSome = true) leaseTTLRespEnc
-
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -365,11 +353,6 @@ theorem leaseTTLRespSend_of_lit (l : Loc) (v : etcdserverpb.LeaseTimeToLiveRespo
 end defs
 
 /-! ### `LeaseRevokeResponse` (its header only) -/
-
-/-- **The encodings of a `*pb.LeaseRevokeResponse` holding `m`** (heap-free): `leaseRevokeRespEnc` of a content whose model is
-`m`, with valid unknown fields and a header. -/
-def leaseRevokeRespRepEnc : LeaseRevokeRespM → List w8 → Prop :=
-  wireEncRel leaseRevokeRespToM (fun c => leaseRevokeRespUfValid c ∧ c.header.isSome = true) leaseRevokeRespEnc
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]

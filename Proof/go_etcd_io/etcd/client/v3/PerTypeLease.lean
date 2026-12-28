@@ -565,41 +565,6 @@ theorem pbLeaseLeasesResponseT_repSat : (pbLeaseLeasesResponseT (GF := GF)).RepS
 
 /-! ## Registrations -/
 
-/-- **`LeaseGrantResponse`'s registration** (stage A: the one model of the Go type
-`LeaseGrantResponse` as a method's reply). -/
-axiom pbLeaseGrantResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.LeaseGrantResponse.ty = some (pbLeaseGrantResponseT (GF := GF))
-
-/-- `pbLeaseGrantResponseT` may be used (registered). -/
-theorem pbLeaseGrantResponseT_ok : grpcRepOk (pbLeaseGrantResponseT (GF := GF)) := .of_reg rfl pbLeaseGrantResponseT_reg
-
-/-- **`LeaseRevokeResponse`'s registration** (stage A: the one model of the Go type
-`LeaseRevokeResponse` as a method's reply). -/
-axiom pbLeaseRevokeResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.LeaseRevokeResponse.ty =
-      some (pbLeaseRevokeResponseT (GF := GF))
-
-/-- `pbLeaseRevokeResponseT` may be used (registered). -/
-theorem pbLeaseRevokeResponseT_ok : grpcRepOk (pbLeaseRevokeResponseT (GF := GF)) := .of_reg rfl pbLeaseRevokeResponseT_reg
-
-/-- **`LeaseTimeToLiveResponse`'s registration** (stage A: the one model of the Go type
-`LeaseTimeToLiveResponse` as a method's reply). -/
-axiom pbLeaseTimeToLiveResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.LeaseTimeToLiveResponse.ty =
-      some (pbLeaseTimeToLiveResponseT (GF := GF))
-
-/-- `pbLeaseTimeToLiveResponseT` may be used (registered). -/
-theorem pbLeaseTimeToLiveResponseT_ok : grpcRepOk (pbLeaseTimeToLiveResponseT (GF := GF)) := .of_reg rfl pbLeaseTimeToLiveResponseT_reg
-
-/-- **`LeaseLeasesResponse`'s registration** (stage A: the one model of the Go type
-`LeaseLeasesResponse` as a method's reply). -/
-axiom pbLeaseLeasesResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.LeaseLeasesResponse.ty =
-      some (pbLeaseLeasesResponseT (GF := GF))
-
-/-- `pbLeaseLeasesResponseT` may be used (registered). -/
-theorem pbLeaseLeasesResponseT_ok : grpcRepOk (pbLeaseLeasesResponseT (GF := GF)) := .of_reg rfl pbLeaseLeasesResponseT_reg
-
 end defs
 
 end EtcdGrove
