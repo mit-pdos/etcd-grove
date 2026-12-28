@@ -37,7 +37,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
 
 set_option maxHeartbeats 1600000 in
-theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proofClose
+theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proofClosePeer
     (hKey : schema.BackendMemberKey.spec (GF := GF) (hG := hG))
     (hMarshal : encoding.json.MarshalMemberPtr.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
@@ -47,8 +47,8 @@ theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proofClose
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
-    schema.membershipBackend.MustSaveMemberToBackend.specClose (GF := GF) (hG := hG) := by
-  intro mb lg d P f Pre Q Post S bk m mm W Pr hS _hbm hm
+    schema.membershipBackend.MustSaveMemberToBackend.specClosePeer (GF := GF) (hG := hG) := by
+  intro pu mb lg d P f Pre Q Post S bk m mm W Pr hS _hbm hm
   wp_start as ⟨#Hbe, #Hlgf, %Hlg, #Hhk, %Hf, Hpre, Hrun, Hwt, Hrt, #HB, Hrb, Hmem, HU⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
@@ -65,7 +65,7 @@ theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proofClose
   have hSBm : d.P.SB mvcc.membersBI.name = false := schema.kb_SB d _ (by decide)
   have hHBm : d.P.HB mvcc.membersBI.name = true := schema.kb_HB d _ (by decide)
   -- the member's record, whole
-  icases membership.memberAt_rec m mm $$ Hmem with ⟨%pu, %cu, Hm, Hpus, #Hcus, %Hjs, Hback⟩
+  icases membership.memberAtPeer_rec m mm pu $$ Hmem with ⟨%cu, Hm, Hpus, #Hcus, %Hjs, Hback⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   -- `mkey := BackendMemberKey(m.ID)`
@@ -177,6 +177,33 @@ theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proofClose
   · iunfold apply.bkRT; iframe Hrd Ho
   iExactEq Hrb
   rfl
+
+theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proofClose
+    (hKey : schema.BackendMemberKey.spec (GF := GF) (hG := hG))
+    (hMarshal : encoding.json.MarshalMemberPtr.spec (GF := GF) (hG := hG))
+    (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
+    (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
+    (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
+    schema.membershipBackend.MustSaveMemberToBackend.specClose (GF := GF) (hG := hG) := by
+  have h := schema.membershipBackend.MustSaveMemberToBackend.wp_proofClosePeer
+    hKey hMarshal hBT hLI hUP hUL hID hName hSafe
+  intro mb lg d P f Pre Q Post S bk m mm W Pr hS hbm hm
+  iintro %Φ ⟨Hpkg, Hbe, Hlg, Hnn, Hhk, Hf, Hpre, Hrun, Hwt, Hrt, HB, Hrb, Hmem, HU⟩ HΦ
+  icases (membership.memberAt_peer m 1 mm).1 $$ Hmem with ⟨%pu, Hmem⟩
+  iapply (h pu mb lg d P f Pre Q Post S bk m mm W Pr hS hbm hm)
+    $$ [Hpkg Hbe Hlg Hnn Hhk Hf Hpre Hrun Hwt Hrt HB Hrb Hmem HU]
+  · iframe
+  inext
+  iintro ⟨Hpost, Hrt, Hrb, Hmem⟩
+  iapply HΦ
+  iframe Hpost Hrt Hrb
+  iapply (membership.memberAt_peer m 1 mm).2
+  iexists pu
+  iexact Hmem
 
 theorem schema.membershipBackend.MustSaveMemberToBackend.ofClose
     (h : schema.membershipBackend.MustSaveMemberToBackend.specClose (GF := GF) (hG := hG)) :
