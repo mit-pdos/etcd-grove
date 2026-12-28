@@ -44,14 +44,19 @@ func ReadyFile(file string, j int) string {
 // ReadyFile, for the test to hold its faults until then; RoleNode client.NodeDeployment, which never
 // returns on a well-formed deployment. What cmd/server and cmd/client do, for a binary that is both
 // (the test binary). RoleReadProxy and RoleReadNode take one more argument, the proxy address.
-// They run readlaunch.Serve (index 0) and readlaunch.Node (the original node index).
+// RoleVoter uses etcd main. RoleMembership takes the initial and replacement
+// peer addresses and the client address for the joining member.
+// RoleReadProxy and RoleReadNode run readlaunch.Serve (index 0) and readlaunch.Node (the original node index).
 func RunProcess(args []string) error {
 	argc := 3
 	if len(args) > 0 && (args[0] == RoleReadProxy || args[0] == RoleReadNode) {
 		argc++
 	}
+	if len(args) > 0 && args[0] == RoleMembership {
+		argc += 3
+	}
 	if len(args) != argc {
-		return fmt.Errorf("usage: ROLE DEPLOYMENT.json INDEX [PROXY]")
+		return fmt.Errorf("usage: ROLE DEPLOYMENT.json INDEX [PROXY | PEER NEXT CLIENT]")
 	}
 	b, err := os.ReadFile(args[1])
 	if err != nil {
@@ -66,6 +71,10 @@ func RunProcess(args []string) error {
 		return err
 	}
 	switch args[0] {
+	case RoleVoter:
+		return runVoter(d, i)
+	case RoleMembership:
+		return runMembership(d, args[1], i, args[3], args[4], args[5])
 	case RoleServer:
 		lg := zap.NewNop()
 		if os.Getenv("DIST_LOG") != "" {
@@ -112,9 +121,10 @@ type Cluster struct {
 	nodes    [][]*robust.Machine // nodes[j][c] is at d.Nodes[j][c]
 	machines []*robust.Machine   // every machine of the deployment: the network faults'
 
-	proxy     *robust.Machine
-	proxyAddr string
-	readCount int
+	membership *robust.Client
+	proxy      *robust.Machine
+	proxyAddr  string
+	readCount  int
 }
 
 // Result is a run's outcome: each workload's result line (in the workloads' order), and the first
@@ -200,6 +210,10 @@ func NodeMachines(n *robust.Network, ws []Workload) ([][]*robust.Machine, [][]st
 // process started with role RoleServer; then an orchestrator machine per workload. The clients are
 // started by Run. On an error, it removes its links; the caller stops r.
 func Start(d Deployment, r *robust.Run, n *robust.Network, ms []*robust.Machine, nodes [][]*robust.Machine) (_ *Cluster, err error) {
+	return start(d, r, n, ms, nodes, RoleServer)
+}
+
+func start(d Deployment, r *robust.Run, n *robust.Network, ms []*robust.Machine, nodes [][]*robust.Machine, role string) (_ *Cluster, err error) {
 	c := &Cluster{d: d, run: r, nodes: nodes, file: filepath.Join(r.Work(), "deployment.json")}
 	defer func() {
 		if err != nil {
@@ -232,7 +246,7 @@ func Start(d Deployment, r *robust.Run, n *robust.Network, ms []*robust.Machine,
 		if err := robust.SyncFS(mb.Dir); err != nil {
 			return nil, err
 		}
-		mb.Args = []string{RoleServer, c.file, strconv.Itoa(i)}
+		mb.Args = []string{role, c.file, strconv.Itoa(i)}
 	}
 	if err := g.Start(); err != nil {
 		return nil, err
@@ -328,6 +342,9 @@ func (c *Cluster) Run() Result {
 	if c.proxy != nil {
 		nodes = append(nodes, robust.Client{Name: RoleReadProxy, Machine: c.proxy,
 			Args: []string{RoleReadProxy, c.file, "0", c.proxyAddr}})
+	}
+	if c.membership != nil {
+		orchs = append(orchs, *c.membership)
 	}
 	lines := c.run.RunClientsAwait(nodes, orchs, c.machines, c.await)
 	return Result{Lines: lines, Err: c.run.Err()}
