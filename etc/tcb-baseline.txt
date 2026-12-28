@@ -1,8 +1,8 @@
 # This repository's part of the proofs' trust base (etc/tcb-report.py --check --update).
 axiom AlarmMember.String.implOk 46345217290338576
 axiom DescribeConfChange.wp_proof 17664480768752828996
-axiom EtcdServer.leaseTimeToLive.implOk 205551967058434260
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 6858016429190405136
+axiom EtcdServer.leaseTimeToLive.implOk 4425059587664777434
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 133688080072563774
 axiom Perennial.encoding.gob.Decoder.Decode.implOk 12374564063270203062
 axiom Perennial.encoding.gob.Encoder.EncodeW.implOk 4987504803434092525
 axiom Perennial.encoding.gob.NewDecoder.implOk 14692439066240704339
@@ -264,7 +264,7 @@ axiom proto.SizeEntry.wp_proof 16310687437093627249
 axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom proto.UnmarshalConfChange.wp_proof 3301102742048221485
 axiom proto.UnmarshalConfChangeV2.wp_proof 943411155310911767
-axiom rafthttp.addPeerToProber.implOk 13184841022088262774
+axiom rafthttp.addPeerToProber.implOk 965734080149225860
 axiom rafthttp.netErrNotRemoved_okP 17360228900899356854
 axiom raftpb.ConfState.String.implOk 2227550398544993634
 axiom rand.Float64.implOk 7655886293047999035
@@ -280,8 +280,8 @@ axiom reflect.Zero.wp_proof 9170420382422712766
 axiom reflect.rtype.String.implOk 8719541242982391520
 axiom semver.NewVersion.implOk 2158197406869011024
 axiom snap.NewMessage.implOk 9931877054736451875
-axiom snap.Snapshotter.ReleaseSnapDBs.implOk 2164685971039204864
-axiom snap.Snapshotter.SaveDBFrom.implOk 4145609484991177093
+axiom snap.Snapshotter.ReleaseSnapDBs.implOk 8539998943742660651
+axiom snap.Snapshotter.SaveDBFrom.implOk 2784893837653765662
 axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 9529884045712340710
 axiom streamKeyFromCtx.implOk 3428657532124576778
 axiom strings.ToLower.implOk 14179716517871294689
@@ -291,7 +291,7 @@ axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom tracing.Span.AddEvent.implOk 5335967823829226015
 axiom tracing.Span.End.implOk 8298176701941336550
 axiom tracing.Start.implOk 793141865428508789
-axiom transport.NewTimeoutTransport.implOk 4029127134852964870
+axiom transport.NewTimeoutTransport.implOk 17108621084816220179
 axiom transportErrEtcdTree_okP 12996622198390268771
 axiom txn.WarnOfExpensiveRequest.implOk 12603656506957180724
 axiom txn.WarnOfFailedRequest.implOk 17830688293225335986
@@ -299,7 +299,7 @@ axiom txnRequestStringer.String.implOk 8868198575086263240
 axiom utilruntime.HandleCrashWithLogger.implOk 12288886137990176242
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 12503860754065724439
+axiom v3rpc.logUnaryRequestStats.implOk 13575759722045438045
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
