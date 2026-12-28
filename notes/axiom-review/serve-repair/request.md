@@ -32,6 +32,8 @@ code has changed: only docstrings, notes and the guard.
 * **The timeout listener.** The old request said that transport's timeout listener meets the contract (`lisServe`). It is not proved, and with a read timeout it is false. What is proved is its
   `Accept`, with no read timeout. **etcd's peer port, as `embed` builds it (5s), is not covered.** It needs a change of `timeoutConn` in the fork (`issues/etcd-peer-read-timeout-truncated-header.md`), which waits
   for a decision; its own semantics there are this contract's.
+  (2026-12-25, `p2-su-timeoutconn`: the fork's 886590a69 is that change. The timeout listener now meets the contract with any timeouts, proved, and so does the listener of
+  etcd's peer port, TLS and socket options off.)
 * **A second limit** of the http axiom: handlers that reach `(*response).EnableFullDuplex` or `(*response).SetReadDeadline` (part 2).
 * **The guard** `etc/response-readfrom-check.py` walks elaborated constants instead of searching text, and catches the forms the third and fourth reviews found it to miss (part 5).
 
@@ -359,7 +361,8 @@ does not check: `etc/import-all-check.py` does (`etc/gates.sh`, CI). A proof tha
 `Serve` (`notes/axiom-review/http-serve-close.md`).
 
 A connection whose `Read` failed must keep failing until the server sets its read deadline again (`RdSt.failed`): the header parser drops a
-`Read` error and reads on. etcd's `timeoutConn` with a read timeout does not meet that.
+`Read` error and reads on. etcd's `timeoutConn` with a read timeout meets that since the fork's 886590a69, which keeps the error
+(`issues/etcd-peer-read-timeout-truncated-header.md`).
 
 **Limit: it says nothing about a handler that reaches `(*response).EnableFullDuplex` or `(*response).SetReadDeadline`**, after which the server
 may read on where a `Read` failed (`examples/stdlib/servelis/failedread_test.go`). Neither has a translation, model or spec, and

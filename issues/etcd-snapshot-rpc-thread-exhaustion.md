@@ -45,8 +45,8 @@ process that needs more than 10,000 threads (`runtime/debug.SetMaxThreads`).
 ## Proof
 
 no: the model of Go the proofs use has no limit on operating system threads, so no theorem says that a member stays
-under it. The fork carries a fix all the same (2026-12-26, approved by zeldovich): the pin is `d927d559c`
-(`etc/goose.py`, branch `goose-lean-snaplimit-on-4fdcfabf/2026-12-26`), with which the test above passes.
+under it. The fork carries a fix all the same (2026-12-26, approved by zeldovich): the fix is `d927d559c`
+(branch `goose-lean-snaplimit-on-4fdcfabf/2026-12-26`, an ancestor of `etc/goose.py`'s pin), with which the test above passes.
 
 ## Fix
 

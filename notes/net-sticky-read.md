@@ -379,9 +379,11 @@ until the read deadline is set again". etcd's peer port is such a server: `embed
 *What it does not give.* etcd's peer listener is not the plain one: `embed/etcd.go` makes it with
 `transport.WithTimeout(rafthttp.ConnReadTimeout, ...)` (5 s by default), whose `timeoutConn.Read` sets the read deadline before
 every `Read`. There a `Read` after a timeout may return bytes in Go too, so that connection does not meet the clause, with
-D27 or without (`rwTimeoutListener.Accept`'s proof is for a listener with no read timeout), and the peer server does handle
+D27 or without, and the peer server does handle
 a request with its header cut short (`issues/etcd-peer-read-timeout-truncated-header.md`). D27 is about
 the connections whose deadline only the server sets.
+(2026-12-25: the fork's 886590a69 keeps the error of a failed `Read` until the server sets the deadline again. With it the peer
+listener meets the clause, whatever its timeouts: `rwTimeoutListener.Accept`'s proof, which uses D27 of the wrapped connection.)
 
 **Go** (go1.27.3). `runtime/netpoll.go`: when the deadline passes, `netpolldeadlineimpl` sets `pd.rd = -1`; `netpollcheckerr`
 returns the timeout while `pd.rd < 0` (after the check for closing, before the one for a socket error); only
