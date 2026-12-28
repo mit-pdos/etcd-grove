@@ -21,7 +21,7 @@ open Perennial.EtcdGrove.Skel.Model (MOk WOk recover)
 
 variable [ExtSemantics clockExt] [ClockSemOk]
 attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
-  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasSha256 etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 section member
@@ -52,7 +52,7 @@ theorem coreGuardedNe (L : GooseLocalGS etcdDistGF) :
     mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law
     mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_openM_law_holds
     mvcc.api.mvccApi_backendRestM_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds
-    mvcc.api.mvccApi_mvccRevTok_of_law_holds mvcc.api.mvccApi_mvccRevTok_persistent_law_holds
+    mvcc.api.mvccApi_mvccRevSlots_split_law_holds
     mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker
     (fun _ => mvcc.api.watchableStore.HashStorage.wp_linked_answerH) schema.wp_NewAuthBackend v3compactor.wp_New
     EtcdServer.wp_restoreAlarmsObs EtcdServer.wp_NewUberApplier

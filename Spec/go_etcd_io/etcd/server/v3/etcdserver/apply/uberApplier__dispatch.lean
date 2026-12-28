@@ -64,7 +64,7 @@ abbrev apply.uberApplier.dispatch.spec : Prop :=
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E Ch c a ∗
       apply.kvOwnPreO cc v3 E Ch c rq log T (fun _ => True) rs Pre Q Post cl apply.bkRd ∗ apply.certPreV v3 E c rq log ∗
       ⌜apply.rqOk E.lm log rq ∧ apply.dispatchOk E.authOn rq ∧
-        (v3 = true → apply.cmpAdmit log rq)⌝ ∗
+        (v3 = true → apply.cmpAdmit log rq) ∧ apply.dispatchModeOk E.authMode cl rq v3⌝ ∗
       ⌜(E.lg = true → v3 = true → apply.winTgt E.win rq log T) ∧ (E.lg = false → E.win = none)⌝ ∗
       □ (⌜v3 = true⌝ → apply.cmpPermRq E rq) ∗ □ (⌜v3 = true⌝ → apply.grantPermRq E rq) ∗
       apply.ltHalf E T ∗ apply.everOwn E U ∗ □ (⌜v3 = true⌝ → apply.grantFresh E rq U) ∗

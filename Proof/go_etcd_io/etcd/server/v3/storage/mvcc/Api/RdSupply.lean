@@ -27,6 +27,7 @@ knows no read is in flight.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RevPool
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.TxnHandle
 
 @[expose] public section
@@ -222,6 +223,92 @@ theorem rdkPool_giveBack (γ : StoreNames) (R : IProp GF) :
     iframe Hauth
     isplitl [Htk Htk1]
     · iapply (ownToks_add 1 k γ.tk).2; iframe Htk Htk1
+    rw [List.replicate_succ]
+    iapply BigSepL.bigSepL_cons.2
+    iframe HR HRs
+  imodintro
+  iexact Hrk
+
+/-- `New`'s `Rev` slots, each with its slot of the watchable store's lock. -/
+theorem revStock_watchSlots (s st : Loc) (γ : WsNames) :
+    revSlotsAll (GF := GF) st γ.st ∗
+      ([∗list] _x ∈ List.replicate revPoolN (), sync.ownRWMutex (wsMuAddr s) (watchStoreInv s γ)) ⊢
+      [∗list] _x ∈ List.replicate revPoolN (), watchSlots s st γ := by
+  unfold revSlotsAll
+  generalize revPoolN = n
+  induction n with
+  | zero => iintro -; rw [List.replicate_zero]; iapply BigSepL.bigSepL_nil.2; itrivial
+  | succ n ih =>
+    rw [List.replicate_succ]
+    iintro ⟨H1, H2⟩
+    icases BigSepL.bigSepL_cons.1 $$ H1 with ⟨Ha, H1⟩
+    icases BigSepL.bigSepL_cons.1 $$ H2 with ⟨Hb, H2⟩
+    iapply BigSepL.bigSepL_cons.2
+    isplitl [Ha Hb]
+    · iunfold watchSlots; iunfold storeSlots; iunfold revSlot at Ha; iframe Ha Hb
+    · iapply ih; iframe H1 H2
+
+/-- The `Rev` slots' namespace. -/
+def revkPoolN : Namespace := (nroot .@ "mvcc") .@ "revkPool"
+
+/-- **The pool of the `Rev` slots** (#102 item 6, 2026-12-22): for each of the `k` tokens out
+(`ownToks γ.api.revl`, the API's `mvccRevSlots`), a copy of `R` (a reader's lock slots); no ticket, so no
+right to read the storage, and none in the way of its close. -/
+def revkPool (γ : StoreNames) (R : IProp GF) : IProp GF :=
+  inv revkPoolN iprop(∃ k : Nat, ownTokAuth γ.api.revl k ∗ [∗list] _x ∈ List.replicate k (), R)
+
+instance revkPool_persistent (γ : StoreNames) (R : IProp GF) :
+    Persistent (revkPool (GF := GF) γ R) := by
+  unfold revkPool; infer_instance
+
+/-- The pool made from `n` copies of `R`: its `n` tokens. -/
+theorem revkPool_init (γ : StoreNames) (R : IProp GF) (n : Nat) :
+    ownTokAuth (GF := GF) γ.api.revl 0 ∗ ([∗list] _x ∈ List.replicate n (), R) ⊢
+      |={⊤}=> revkPool γ R ∗ ownToks γ.api.revl n := by
+  iintro ⟨Hauth, HR⟩
+  imod ownTokAuth_add n γ.api.revl 0 $$ Hauth with ⟨Hauth, Htoks⟩
+  rw [Nat.zero_add]
+  imod inv_alloc revkPoolN ⊤ iprop(∃ k : Nat, ownTokAuth γ.api.revl k ∗
+      [∗list] _x ∈ List.replicate k (), R) $$ [Hauth HR] with #Hinv
+  · inext
+    iexists n
+    iframe
+  imodintro
+  iframe Htoks
+  iunfold revkPool
+  iexact Hinv
+
+/-- **A copy for a token.** -/
+theorem revkPool_borrow (γ : StoreNames) (R : IProp GF) :
+    revkPool (GF := GF) γ R ∗ ownToks γ.api.revl 1 ⊢ |={⊤}=> ▷ R := by
+  iintro ⟨#Hinv, Hrk⟩
+  iunfold revkPool at Hinv
+  iinv Hinv with Hi Hclose
+  icases Hi with ⟨%k, >Hauth, HRs⟩
+  icombine Hauth Hrk gives %Hk
+  obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
+  imod ownTokAuth_delete_S γ.api.revl k' $$ Hauth Hrk with Hauth
+  simp only [List.replicate]
+  icases HRs with ⟨HR, HRs⟩
+  imod Hclose $$ [Hauth HRs] with _
+  · inext
+    iexists k'
+    iframe
+  imodintro
+  iexact HR
+
+/-- **A copy back, for the token.** -/
+theorem revkPool_giveBack (γ : StoreNames) (R : IProp GF) :
+    revkPool (GF := GF) γ R ∗ ▷ R ⊢ |={⊤}=> ownToks γ.api.revl 1 := by
+  iintro ⟨#Hinv, HR⟩
+  iunfold revkPool at Hinv
+  iinv Hinv with Hi Hclose
+  icases Hi with ⟨%k, >Hauth, HRs⟩
+  imod ownTokAuth_S γ.api.revl k $$ Hauth with ⟨Hauth, Hrk⟩
+  imod Hclose $$ [Hauth HR HRs] with _
+  · inext
+    iexists k + 1
+    iframe Hauth
     rw [List.replicate_succ]
     iapply BigSepL.bigSepL_cons.2
     iframe HR HRs

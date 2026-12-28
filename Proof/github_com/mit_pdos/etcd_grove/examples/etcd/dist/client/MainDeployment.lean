@@ -11,6 +11,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Main
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.WellFormed
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment__Endpoints
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment__HealthEndpoints
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment__Stops
 
 @[expose] public section
 
@@ -36,6 +37,7 @@ theorem MainDeployment.wp_proofKv (OP : List GoString → List GoString → w64 
     (hWF : WellFormed.spec (GF := GF) (hG := hG))
     (hEp : Deployment.Endpoints.spec (GF := GF) (hG := hG))
     (hHep : Deployment.HealthEndpoints.spec (GF := GF) (hG := hG))
+    (hSt : Deployment.Stops.spec (GF := GF) (hG := hG))
     (hMR : MainReady.specKv (GF := GF) (hG := hG) OP) :
     MainDeployment.specKv (GF := GF) (hG := hG) OP := by
   intro v d j ready
@@ -94,9 +96,14 @@ theorem MainDeployment.wp_proofKv (OP : List GoString → List GoString → w64 
     iapply fupd_wp
     imod ownSlice_persist _ _ _ $$ Hheps with #Hheps
     imodintro
+    wp_apply (hSt v d) as %stops Hstops
+    · iframe #
+    iapply fupd_wp
+    imod ownSlice_persist _ _ _ $$ Hstops with #Hstops
+    imodintro
     have hk : w.kind = W64 0 := hkv w (List.mem_of_getElem? hw)
     rw [orchShare_eq OP d j w ns h0 hw hns]
-    wp_apply (hMR w eps s heps (d.members.map Member.client) ns (d.members.map Member.health) ready) $$ [Hsh] as %r -
+    wp_apply (hMR w eps s heps stops (d.members.map Member.client) ns (d.members.map Member.health) (d.members.map Member.mayStop) ready) $$ [Hsh] as %r -
     · iframe #
       iframe
       ipureintro; exact hk
@@ -122,6 +129,7 @@ theorem MainDeployment.wp_proof
     (hWF : WellFormed.spec (GF := GF) (hG := hG))
     (hEp : Deployment.Endpoints.spec (GF := GF) (hG := hG))
     (hHep : Deployment.HealthEndpoints.spec (GF := GF) (hG := hG))
+    (hSt : Deployment.Stops.spec (GF := GF) (hG := hG))
     (hMR : MainReady.spec (GF := GF) (hG := hG)) :
     MainDeployment.spec (GF := GF) (hG := hG) := by
   intro π ρ errA fmtA rpcA v d j ready
@@ -180,8 +188,13 @@ theorem MainDeployment.wp_proof
     iapply fupd_wp
     imod ownSlice_persist _ _ _ $$ Hheps with #Hheps
     imodintro
+    wp_apply (hSt v d) as %stops Hstops
+    · iframe #
+    iapply fupd_wp
+    imod ownSlice_persist _ _ _ $$ Hstops with #Hstops
+    imodintro
     rw [orchShareF_eq d j w ns h0 hw hns]
-    wp_apply (hMR w eps s heps (d.members.map Member.client) ns (d.members.map Member.health) ready) $$ [Htok Hsh] as %r -
+    wp_apply (hMR w eps s heps stops (d.members.map Member.client) ns (d.members.map Member.health) (d.members.map Member.mayStop) ready) $$ [Htok Hsh] as %r -
     · iframe #
       iframe
       ipureintro

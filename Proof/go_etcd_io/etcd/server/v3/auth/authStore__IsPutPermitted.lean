@@ -35,7 +35,7 @@ theorem auth.authStore.IsPutPermitted.wp_proof
   iStructNamed Ha
   wp_auto
   wp_apply (h_isOpPermitted st R M info key slice.nil k [] dk (DFrac.own 1)
-      (W32 1)) $$ [$Hinv $Hrd $Hk] as %err ⟨Hrd, Hk, -, Herr, #Hv⟩
+      (W32 1)) $$ [$Hinv $Hrd $Hk] as %err ⟨Hrd, Hk, -, Hans⟩
   · isplitl
     · iapply ownSlice_nil (V := w8) (DFrac.own 1)
     ipureintro; exact ⟨by simp [permTypOk], Hlen⟩
@@ -45,7 +45,6 @@ theorem auth.authStore.IsPutPermitted.wp_proof
     iframe
   iapply HΦ
   iframe
-  iapply permVerdict_permOp_write M info k [] err $$ Hv
 
 end proof
 

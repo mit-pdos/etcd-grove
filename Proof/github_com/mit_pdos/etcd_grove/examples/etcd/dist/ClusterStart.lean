@@ -89,7 +89,7 @@ def ClusterNames.lsNone : w64 → GName := fun _ => 0
 def ClusterNames.frNone : w64 → GName := fun _ => 0
 
 /-- The constant auth names of the starts that allocate none (`DistView.ofKV`'s). -/
-def ClusterNames.auNone : w64 → EtcdGrove.auth.AuthNames := fun _ => ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩
+def ClusterNames.auNone : w64 → EtcdGrove.auth.AuthNames := fun _ => ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩
 
 /-- The cluster view records the KV names, each member's lessor and auth names,
 and the configured auth mode. Both modes carry the committed log name `some c.γ.cl`.

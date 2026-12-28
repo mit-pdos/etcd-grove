@@ -50,7 +50,7 @@ theorem embed.Etcd.startHandler.wp_proof
     subst Hv
     wp_auto
     icases (threadTokFrom_succ (GF := GF) 1 threadBound_gt).1 $$ Hrest with ⟨Htok, Hrest⟩
-    wp_apply wp_errHandler e c γ q.half err $$ [$Hpkg $Hpkg2 $He $Hq' $Htok] as ⟨Hq', Htok⟩
+    wp_apply wp_errHandler e c γ q.half err $$ [$Hpkg $Hpkg2 $Hpkg3 $He $Hq' $Htok] as ⟨Hq', Htok⟩
     wp_apply (sync.tokJoinL.WaitGroup.wp_Done_of wp_Done (nroot.@"embed.wg") 1 (structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"wg" e) (embed.errSend γ q.half)) $$ [$Hpkg $Hdone $Hq'] as Htok0
     ihave Hrest := (threadTokFrom_succ (GF := GF) 1 threadBound_gt).2 $$ [Htok Hrest]
     · iframe

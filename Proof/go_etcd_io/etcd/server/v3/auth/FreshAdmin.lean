@@ -244,8 +244,8 @@ abbrev auth.authStore.IsAdminPermitted.specLb : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
       authRd st R M ∗ a ↦{dq} info ∗ authPubLbM M n }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsAdminPermitted")) (Val #a))
-  {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ authErrIs err ∗
-      auth.adminVerdictFrom M n info err }}
+  {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ authAnswer M
+      (auth.adminVerdictFrom M n info err) err }}
 
 /-- `as.IsAdminPermitted(authInfo)` read by a reader with the lower bound `n`, the auth info `nil`
 or not (`authInfoAt`): both halves of the verdict at states no older than `n`
@@ -256,8 +256,8 @@ abbrev auth.authStore.IsAdminPermitted.specLbO : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
       authRd st R M ∗ authInfoAt a dq oinfo ∗ authPubLbM M n }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsAdminPermitted")) (Val #a))
-  {{ (err : GoInterface), RET #err; authRd st R M ∗ authInfoAt a dq oinfo ∗ authErrIs err ∗
-      auth.adminVerdictFromO M n oinfo err }}
+  {{ (err : GoInterface), RET #err; authRd st R M ∗ authInfoAt a dq oinfo ∗ authAnswer M
+      (auth.adminVerdictFromO M n oinfo err) err }}
 
 end spec
 
@@ -307,6 +307,8 @@ theorem auth.authStore.IsAdminPermitted.wp_proofLbO
     iapply HΦ
     iunfold authRd
     iframe
+    iunfold authAnswer
+    ileft
     isplitl []
     · iunfold authErrIs; ileft; ipureintro; rfl
     · iapply adminVerdictFromO_of_disabled M n oinfo $$ Hev
@@ -322,6 +324,8 @@ theorem auth.authStore.IsAdminPermitted.wp_proofLbO
     iframe
     isplitl []
     · iunfold authInfoAt; ipureintro; rfl
+    iunfold authAnswer
+    ileft
     isplitl []
     · iunfold authErrIs
       iright
@@ -347,6 +351,8 @@ theorem auth.authStore.IsAdminPermitted.wp_proofLbO
       iframe
       isplitl [Ha]
       · iunfold authInfoAt; iexact Ha
+      iunfold authAnswer
+      ileft
       isplitl []
       · iunfold authErrIs
         iright
@@ -357,7 +363,27 @@ theorem auth.authStore.IsAdminPermitted.wp_proofLbO
           (fun i h => by cases h; exact Hif)) $$ Hev HoUE
     have hname : info.Username' ≠ [] := Hif
     ihave #Hev' := enabledVerdictFrom_verdict M n true $$ Hev
-    wp_apply (h_lockedReadTx st R M n) $$ [$Hinv $Hbr $HR $Hlb $Hev'] as %tx ⟨Hbr, Htx⟩
+    wp_apply (h_lockedReadTx st R M n) $$ [$Hinv $Hbr $HR $Hlb $Hev'] as %tx %etx ⟨Hbr, Htx⟩
+    icases Htx with (⟨%Herr0, Htx⟩ | ⟨-, #Hstop, HR⟩)
+    rotate_left
+    · -- (#102 item 6) the store is closed: `ErrStopped`
+      ihave Ha : a ↦{dq} info $$ [Username Revision]
+      · iapply typedPointsto_combine a info dq Hann
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      ihave #Hstop' := Hstop
+      iunfold auth.authStopped at Hstop'
+      icases Hstop' with ⟨⟨%eS, -, %HeS⟩, -⟩
+      subst HeS
+      (try wp_auto)
+      iapply HΦ
+      iunfold authRd
+      iframe
+      isplitl [Ha]
+      · iunfold authInfoAt; iexact Ha
+      iunfold authAnswer
+      iright; iexact Hstop
+    subst Herr0
     iunfold authReadTxLockedFrom at Htx
     icases Htx with ⟨%ti, %Hti, Htx⟩
     subst Hti
@@ -390,6 +416,8 @@ theorem auth.authStore.IsAdminPermitted.wp_proofLbO
       iframe
       isplitl [Ha]
       · iunfold authInfoAt; iexact Ha
+      iunfold authAnswer
+      ileft
       isplitl []
       · iunfold authErrIs
         iright
@@ -415,6 +443,8 @@ theorem auth.authStore.IsAdminPermitted.wp_proofLbO
       iframe
       isplitl [Ha]
       · iunfold authInfoAt; iexact Ha
+      iunfold authAnswer
+      ileft
       isplitl []
       · iunfold authErrIs
         iright
@@ -435,6 +465,8 @@ theorem auth.authStore.IsAdminPermitted.wp_proofLbO
       iframe
       isplitl [Ha]
       · iunfold authInfoAt; iexact Ha
+      iunfold authAnswer
+      ileft
       isplitl []
       · iunfold authErrIs; ileft; ipureintro; rfl
       · iapply (adminVerdictFromO_root M n info v.atUsers roles hname Hur.1 hroot) $$ Hsnap
@@ -450,10 +482,12 @@ theorem auth.authStore.IsAdminPermitted.wp_lb
   iapply (auth.authStore.IsAdminPermitted.wp_proofLbO h_IsAuthEnabled h_lockedReadTx h_hasRootRole
     st R M n a (some info) dq) $$ [Hrd Ha]
   · iunfold authInfoAt; iframe; iframe #
-  iintro !> %err ⟨Hrd, Ha, #He, #Hv⟩
+  iintro !> %err ⟨Hrd, Ha, Hans⟩
   iunfold authInfoAt at Ha
   iapply HΦ
-  iframe Hrd Ha He
+  iframe Hrd Ha
+  iapply authAnswer_mono $$ Hans
+  iintro Hv
   iapply adminVerdictFromO_some M n info err $$ Hv
 
 end proof

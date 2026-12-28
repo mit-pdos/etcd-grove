@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem apply.authApplierV3.LeaseRevoke.wp_proof
     (hLP : apply.checkLeasePuts.spec (GF := GF) (hG := hG)) :
     apply.authApplierV3.LeaseRevoke.spec (GF := GF) (hG := hG) := by
-  intro E Ch c inner p r rq id log T rs Pre Q Post info
+  intro E Ch c inner p r rq id log T rs Pre Q Post info γh
   -- over `mPreRest` with `lean`'s revocation post by the outcome (`mPreRest_lend` keeps the half
   -- of the live set `ltHalf` inside its way back)
   wp_start as ⟨#Hauth, #Hinner, Htt, Hpre⟩
@@ -51,6 +51,7 @@ theorem apply.authApplierV3.LeaseRevoke.wp_proof
   wp_apply (hLP st le E.γ E.Pk E.f E.BkTie E.RD E.authMode E.RW _ info (DFrac.own 1) id L
       (mvcc.leaseItemsOf (mvcc.stateAfter log))) $$ [$Hst $Hle' $Hinfo $Hard $Hu]
     as %err ⟨Hinfo, Hard, Hu, #HeI, %Hoff, #Hlc⟩
+  imod apply.authCheckOut_held E γh _ _ $$ [$Htt $HeI] with ⟨Htt, #HeI, -⟩
   ihave Hkv := Hkv $$ Hard Hu
   cases err with
   | ok e' =>
@@ -86,7 +87,7 @@ theorem apply.authApplierV3.LeaseRevoke.wp_proof
   icases Hres with ⟨%info', Hres⟩
   wp_auto
   ihave Hkv := apply.mPreRestK_auth _ _ _ _ _ _ _ _ _ $$ Hkv
-  wp_apply HRevI $$ %r %rq %id %log %T %rs %Pre %Q %Post %info' [Htt Hkv Hres Hrr]
+  wp_apply HRevI $$ %r %rq %id %log %T %rs %Pre %Q %Post %info' %γh [Htt Hkv Hres Hrr]
     as %resp %err ⟨Hpost, Htt⟩
   · iframe Htt
     iunfold apply.revokePre

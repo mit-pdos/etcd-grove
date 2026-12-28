@@ -88,7 +88,7 @@ def permCheck3Lb (ai : GoInterfaceOk) (m : GoString) (RD : IProp GF) (M : auth.A
     {{ a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗ ⌜sint.Z key.len < 2 ^ 63 - 1⌝ }}
       (App (App (App (Val #(methods ai.ty m ai.v)) (Val #a)) (Val #key)) (Val #re))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗
-        authApplyErrIs err ∗ auth.permVerdictFrom M n info k e op err }}))
+        authCheckOut M (auth.permVerdictFrom M n info k e op err) err }}))
 
 /-- **The auth store's range check no older than a reader's lower bound `n`** (the read path's
 store: `IsRangePermitted.specLb`). -/
@@ -110,8 +110,8 @@ def permCheck3LbR (ai : GoInterfaceOk) (m : GoString) (RD : IProp GF) (M : auth.
     {{ a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗ ⌜sint.Z key.len < 2 ^ 63 - 1⌝ }}
       (App (App (App (Val #(methods ai.ty m ai.v)) (Val #a)) (Val #key)) (Val #re))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗
-        authApplyErrIs err ∗ auth.permVerdictFrom M n info k e op err ∗
-        auth.permRefusalM M n info k e op err }}))
+        authCheckOut M iprop(auth.permVerdictFrom M n info k e op err ∗
+          auth.permRefusalM M n info k e op err) err }}))
 
 /-- **The auth store's range check no older than `n`, with why it refused** (the watch's check:
 `IsRangePermitted.specLbR`; beside `isAuthStoreRangeLb`, which the read path and the lease checks
@@ -137,7 +137,7 @@ def permCheck3LbW (ai : GoInterfaceOk) (m : GoString) (RD : IProp GF) (M : auth.
     {{ a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗ ⌜sint.Z key.len < 2 ^ 63 - 1⌝ }}
       (App (App (App (Val #(methods ai.ty m ai.v)) (Val #a)) (Val #key)) (Val #re))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗
-        authApplyErrIs err ∗ auth.permVerdictFrom M n info k e op err ∗ W info k e err }}))
+        authCheckOut M iprop(auth.permVerdictFrom M n info k e op err ∗ W info k e err) err }}))
 
 /-- **The store's range check no older than `n`, with the refusal predicate `W`.** -/
 def isAuthStoreRangeLbW (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) (n : Nat)
@@ -163,8 +163,10 @@ theorem isAuthStoreRangeLbW_of_Lb (st : GoInterface) (RD : IProp GF) (M : auth.A
   iunfold permCheck3LbW
   iintro !> %a %info %dq %key %re %k %e %dk %de %Φ !> Hpre HΦ
   iapply HP $$ Hpre
-  iintro !> %err ⟨Ha, Hk, He, HRD, #Herr, #Hv⟩
-  iapply HΦ; iframe Ha Hk He HRD Herr Hv
+  iintro !> %err ⟨Ha, Hk, He, HRD, Hck⟩
+  iapply HΦ; iframe Ha Hk He HRD
+  iapply authCheckOut_mono $$ Hck
+  iintro Hv; iframe Hv
 
 /-- `isAuthStoreRangeLbR` is the range check with `auth.permRefusalM` its refusal predicate. -/
 theorem isAuthStoreRangeLbW_of_LbR (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) (n : Nat) :
@@ -179,8 +181,8 @@ theorem isAuthStoreRangeLbW_of_LbR (st : GoInterface) (RD : IProp GF) (M : auth.
   iunfold permCheck3LbW
   iintro !> %a %info %dq %key %re %k %e %dk %de %Φ !> Hpre HΦ
   iapply HP $$ Hpre
-  iintro !> %err ⟨Ha, Hk, He, HRD, #Herr, #Hv, #Hr⟩
-  iapply HΦ; iframe Ha Hk He HRD Herr Hv Hr
+  iintro !> %err ⟨Ha, Hk, He, HRD, Hck⟩
+  iapply HΦ; iframe Ha Hk He HRD Hck
 
 end defs
 
@@ -290,6 +292,30 @@ theorem permVerdictFrom_isOn (M : auth.AuthMode) (n : Nat) (info : auth.AuthInfo
   | on γa => iintro -; ipureintro; intro h; cases h
   | any => iintro -; ipureintro; intro h; cases h
 
+/-- A check's answer with the refusal predicate `W`, by cases: the verdict and `W`, or the closed store. -/
+theorem checkOutW_cases (M : auth.AuthMode) (n : Nat) (info : auth.AuthInfo)
+    (k e : GoString) (op : auth.PermType) (err : GoInterface) (W : IProp GF) :
+    authCheckOut M iprop(auth.permVerdictFrom M n info k e op err ∗ W) err ⊢
+      authChkErrIs M err ∗ ⌜M.isOn = false → err = GoInterface.nil⌝ ∗
+      ((auth.permVerdictFrom M n info k e op err ∗ W) ∨
+        (auth.authStopped M err ∗ ⌜err ≠ GoInterface.nil⌝)) := by
+  unfold authChkErrIs authCheckOut
+  iintro ⟨#H1, (⟨#H2, #HV, HW⟩ | #Hs)⟩
+  · ihave %hoff := permVerdictFrom_isOn M n info k e op err $$ HV
+    iframe H1
+    isplitl []
+    · ileft; iframe H2
+    isplitl []
+    · ipureintro; exact hoff
+    · ileft; iframe HV HW
+  · ihave %hs := authStopped_ne M err $$ Hs
+    iframe H1
+    isplitl []
+    · iright; iexact Hs
+    isplitl []
+    · ipureintro; intro hf; rw [hs.2] at hf; cases hf
+    · iright; iframe Hs; ipureintro; exact hs.1
+
 /-- A passed check's verdict no older than `n` gives the class of its one permission no older than
 `n` (G2's freeze, 2026-10-30). -/
 theorem classResFrom_of_permVerdictFrom (M : auth.AuthMode) (n : Nat) (info : auth.AuthInfo)
@@ -315,7 +341,7 @@ theorem rangeCheckFrom_of_isAuthStoreRangeLb (ai : GoInterfaceOk) (RD : IProp GF
       (App (App (App (Val #(methods ai.ty go!"IsRangePermitted" ai.v)) (Val #a)) (Val #key))
         (Val #re))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗
-        authApplyErrIs err ∗ (⌜err = GoInterface.nil⌝ → classResFrom M n info [(k, e, .read)]) }}) := by
+        authChkErrIs M err ∗ (⌜err = GoInterface.nil⌝ → classResFrom M n info [(k, e, .read)]) }}) := by
   iintro HR
   iunfold isAuthStoreRangeLb at HR
   icases HR with ⟨%ai', %Hai', HP3L⟩
@@ -325,11 +351,13 @@ theorem rangeCheckFrom_of_isAuthStoreRangeLb (ai : GoInterfaceOk) (RD : IProp GF
   iintro !> %a %info %dq %key %re %k %e %dk %de
   iintro %Φ !> Hpre HΦ
   iapply HP3L $$ Hpre
-  iintro !> %err ⟨Ha, Hk, He, HRD, #Herr, #Hv⟩
+  iintro !> %err ⟨Ha, Hk, He, HRD, Hck⟩
+  ihave ⟨#Herr, #Hn, -⟩ := authCheckOut_split _ _ _ $$ Hck
   iapply HΦ
   iframe Ha Hk He HRD Herr
   iintro %h
   subst h
+  ihave #Hv := Hn $$ %rfl
   iapply classResFrom_of_permVerdictFrom $$ Hv
 
 /-- **The store's range check outside the mode `on`, as a class no older than any `n`** (G2's
@@ -343,14 +371,15 @@ theorem rangeCheckFrom_of_permCheck3 (ai : GoInterfaceOk) (RD : IProp GF) (M : a
       (App (App (App (Val #(methods ai.ty go!"IsRangePermitted" ai.v)) (Val #a)) (Val #key))
         (Val #re))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗
-        authApplyErrIs err ∗ (⌜err = GoInterface.nil⌝ → classResFrom M n info [(k, e, .read)]) }}) := by
+        authChkErrIs M err ∗ (⌜err = GoInterface.nil⌝ → classResFrom M n info [(k, e, .read)]) }}) := by
   iintro HP3
   iunfold permCheck3 at HP3
   icases HP3 with #HP3
   iintro !> %a %info %dq %key %re %k %e %dk %de
   iintro %Φ !> Hpre HΦ
   iapply HP3 $$ Hpre
-  iintro !> %err ⟨Ha, Hk, He, HRD, #Herr, -, -⟩
+  iintro !> %err ⟨Ha, Hk, He, HRD, -, Hck⟩
+  ihave ⟨#Herr, -, -⟩ := authCheckOut_split _ _ _ $$ Hck
   iapply HΦ
   iframe Ha Hk He HRD Herr
   iintro -
@@ -368,8 +397,8 @@ theorem rangeCheckFromR_of_isAuthStoreRangeLbR (ai : GoInterfaceOk) (RD : IProp 
       (App (App (App (Val #(methods ai.ty go!"IsRangePermitted" ai.v)) (Val #a)) (Val #key))
         (Val #re))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗
-        authApplyErrIs err ∗ (⌜err = GoInterface.nil⌝ → classResFrom M n info [(k, e, .read)]) ∗
-        auth.permRefusalM M n info k e .read err }}) := by
+        authChkErrIs M err ∗ (⌜err = GoInterface.nil⌝ → classResFrom M n info [(k, e, .read)]) ∗
+        (auth.permRefusalM M n info k e .read err ∨ auth.authStopped M err) }}) := by
   iintro HR
   iunfold isAuthStoreRangeLbR at HR
   icases HR with ⟨%ai', %Hai', HP3L⟩
@@ -379,12 +408,18 @@ theorem rangeCheckFromR_of_isAuthStoreRangeLbR (ai : GoInterfaceOk) (RD : IProp 
   iintro !> %a %info %dq %key %re %k %e %dk %de
   iintro %Φ !> Hpre HΦ
   iapply HP3L $$ Hpre
-  iintro !> %err ⟨Ha, Hk, He, HRD, #Herr, #Hv, #Hr⟩
+  iintro !> %err ⟨Ha, Hk, He, HRD, Hck⟩
+  ihave ⟨#Herr, #Hn, #Hor⟩ := authCheckOut_split _ _ _ $$ Hck
   iapply HΦ
-  iframe Ha Hk He HRD Herr Hr
-  iintro %h
-  subst h
-  iapply classResFrom_of_permVerdictFrom $$ Hv
+  iframe Ha Hk He HRD Herr
+  isplitl
+  · iintro %h
+    subst h
+    ihave ⟨#Hv, -⟩ := Hn $$ %rfl
+    iapply classResFrom_of_permVerdictFrom $$ Hv
+  · icases Hor with (⟨-, #Hr⟩ | #Hs)
+    · ileft; iexact Hr
+    · iright; iexact Hs
 
 /-- `rangeCheckFrom_of_permCheck3` with the (trivial, outside `on`) refusal half. -/
 theorem rangeCheckFromR_of_permCheck3 (ai : GoInterfaceOk) (RD : IProp GF) (M : auth.AuthMode)
@@ -396,22 +431,24 @@ theorem rangeCheckFromR_of_permCheck3 (ai : GoInterfaceOk) (RD : IProp GF) (M : 
       (App (App (App (Val #(methods ai.ty go!"IsRangePermitted" ai.v)) (Val #a)) (Val #key))
         (Val #re))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗
-        authApplyErrIs err ∗ (⌜err = GoInterface.nil⌝ → classResFrom M n info [(k, e, .read)]) ∗
-        auth.permRefusalM M n info k e .read err }}) := by
+        authChkErrIs M err ∗ (⌜err = GoInterface.nil⌝ → classResFrom M n info [(k, e, .read)]) ∗
+        (auth.permRefusalM M n info k e .read err ∨ auth.authStopped M err) }}) := by
   iintro HP3
   iunfold permCheck3 at HP3
   icases HP3 with #HP3
   iintro !> %a %info %dq %key %re %k %e %dk %de
   iintro %Φ !> Hpre HΦ
   iapply HP3 $$ Hpre
-  iintro !> %err ⟨Ha, Hk, He, HRD, #Herr, -, -⟩
+  iintro !> %err ⟨Ha, Hk, He, HRD, -, Hck⟩
+  ihave ⟨#Herr, -, -⟩ := authCheckOut_split _ _ _ $$ Hck
   iapply HΦ
   iframe Ha Hk He HRD Herr
   isplitl
   · iintro -
     iapply classResFrom_not_on
     exact h
-  · cases M with
+  · ileft
+    cases M with
     | on γa => exact absurd rfl (h γa)
     | _ => unfold auth.permRefusalM; itrivial
 
@@ -443,11 +480,10 @@ theorem apply.isAuthStoreRangeLb_of_authInv
   iintro !> %a %info %dq %key %re %k %e %dk %de %Φ !> ⟨Ha, Hk, He, Hrd, %Hlen⟩ HΦ
   iapply (hRange st R M n a info dq key re k e dk de) $$ [Ha Hk He Hrd]
   · iframe; iframe #; ipureintro; exact Hlen
-  iintro !> %err ⟨Hrd, Ha, Hk, He, #Herr, #Hv⟩
+  iintro !> %err ⟨Hrd, Ha, Hk, He, Hans⟩
   iapply HΦ
-  iframe
-  iframe #
-  iapply apply.authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
+  iframe Hrd Ha Hk He
+  iapply apply.authAnswer_checkOut M _ err $$ Hpkg Hans
 
 /-- **The real store's range check with why it refused, of its invariant.** -/
 theorem apply.isAuthStoreRangeLbR_of_authInv
@@ -465,11 +501,10 @@ theorem apply.isAuthStoreRangeLbR_of_authInv
   iintro !> %a %info %dq %key %re %k %e %dk %de %Φ !> ⟨Ha, Hk, He, Hrd, %Hlen⟩ HΦ
   iapply (hRange st R M n a info dq key re k e dk de) $$ [Ha Hk He Hrd]
   · iframe; iframe #; ipureintro; exact Hlen
-  iintro !> %err ⟨Hrd, Ha, Hk, He, #Herr, #Hv, #Hr⟩
+  iintro !> %err ⟨Hrd, Ha, Hk, He, Hans⟩
   iapply HΦ
-  iframe
-  iframe #
-  iapply apply.authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
+  iframe Hrd Ha Hk He
+  iapply apply.authAnswer_checkOut M _ err $$ Hpkg Hans
 
 /-- **`checkTxnReqsPermission` of a read-only branch no older than a lower bound**: every
 operation a get, each get's read checked at states no older than `n`; a refusal with the range
@@ -484,12 +519,12 @@ theorem apply.checkTxnReqsPermission.wp_proofCheckTxnReqsLbW :
       reqs ↦*□ ps ∗ txn.requestOpsIsW ps ops ∗ ⌜∀ op ∈ ops, apply.opW_isGet op = true⌝ }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.checkTxnReqsPermission))
       (Val #st)) (Val #ai)) (Val #le)) (Val #reqs))
-  {{ (err : GoInterface), RET #err; ai ↦{dq} info ∗ RD ∗ authApplyErrIs err ∗
+  {{ (err : GoInterface), RET #err; ai ↦{dq} info ∗ RD ∗ apply.authChkErrIs on err ∗
       ⌜on.isOn = false → err = GoInterface.nil⌝ ∗
       (∀ _ : err = GoInterface.nil, apply.opsClass on info (txn.TxnOpW.toOps ops)) ∗
       (∀ _ : err = GoInterface.nil, ∃ L, ⌜apply.opsChecked ops L⌝ ∗ apply.verdictsFrom on n info L) ∗
-      (∀ _ : err ≠ GoInterface.nil, ∃ x : apply.Perm3, ⌜apply.opsMay ops x⌝ ∗
-        auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err ∗ W info x.1 x.2.1 err) }} := by
+      (∀ _ : err ≠ GoInterface.nil, (∃ x : apply.Perm3, ⌜apply.opsMay ops x⌝ ∗
+        auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err ∗ W info x.1 x.2.1 err) ∨ auth.authStopped on err) }} := by
   intro st le RD on n W ai info dq reqs ps ops
   wp_start as ⟨#Hst, Hai, Hrd, #Hreqs, #Hops, %Hro⟩
   ihave %Hsll := ownSlice_len _ _ _ $$ Hreqs
@@ -551,11 +586,14 @@ theorem apply.checkTxnReqsPermission.wp_proofCheckTxnReqsLbW :
       simp only [Hrn, decide_false]
       wp_auto
       wp_apply HRange $$ %ai %info %dq %ksl %esl %k %e %DFrac.discard %DFrac.discard [Hai Hrd]
-        as %err ⟨Hai, -, -, Hrd, #HeI1, #Hpv1, Hw1⟩
+        as %err ⟨Hai, -, -, Hrd, Hck⟩
       · iframe; iframe #; ipureintro; exact Hkb
-      ihave %Hoff := apply.permVerdictFrom_isOn on n info k e .read err $$ Hpv1
+      ihave ⟨#HeI1, %Hoff, Hr1⟩ := apply.checkOutW_cases on n info k e .read err _ $$ Hck
       cases err with
       | nil =>
+        icases Hr1 with (⟨#Hpv1, -⟩ | ⟨-, %hbad⟩)
+        rotate_left
+        · exact absurd rfl hbad
         wp_auto
         wp_for_post
         iframe
@@ -594,9 +632,12 @@ theorem apply.checkTxnReqsPermission.wp_proofCheckTxnReqsLbW :
         isplitl []
         · iintro %h; cases h
         iintro %_
-        iexists (k, e, .read)
-        iframe Hpv1 Hw1
-        ipureintro; exact hmay
+        icases Hr1 with (⟨#Hpv1, Hw1⟩ | ⟨#Hs, -⟩)
+        · ileft
+          iexists (k, e, .read)
+          iframe Hpv1 Hw1
+          ipureintro; exact hmay
+        · iright; iexact Hs
     all_goals exact absurd hget (by simp [apply.opW_isGet])
   iapply HΦ; iframe Hai Hrd
   ihave %Hpl := txn.requestOpsIsW_length ps ops $$ Hops
@@ -604,7 +645,7 @@ theorem apply.checkTxnReqsPermission.wp_proofCheckTxnReqsLbW :
   icases Hvs with ⟨%Lp, %hLp, #HLp⟩
   rw [List.take_of_length_le hle] at hLp
   isplitl []
-  · iapply authApplyErrIs_nil
+  · iapply apply.authChkErrIs_nil
   isplitl []
   · ipureintro; intro _; rfl
   isplitl []
@@ -629,12 +670,12 @@ abbrev apply.checkTxnPermission.specLb : Prop :=
       txn.txnRequestIsW rt t ∗ ⌜apply.readonlyW t⌝ }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.checkTxnPermission))
       (Val #st)) (Val #ai)) (Val #le)) (Val #rt))
-  {{ (err : GoInterface), RET #err; ai ↦{dq} info ∗ RD ∗ authApplyErrIs err ∗
+  {{ (err : GoInterface), RET #err; ai ↦{dq} info ∗ RD ∗ apply.authChkErrIs on err ∗
       ⌜on.isOn = false → err = GoInterface.nil⌝ ∗
       (∀ _ : err = GoInterface.nil, apply.txnClass on info t.toModel) ∗
       (∀ _ : err = GoInterface.nil, ∃ L, ⌜apply.txnChecked t L⌝ ∗ apply.verdictsFrom on n info L) ∗
-      (∀ _ : err ≠ GoInterface.nil, ∃ x : apply.Perm3, ⌜apply.txnMay t x⌝ ∗
-        auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err) }}
+      (∀ _ : err ≠ GoInterface.nil, (∃ x : apply.Perm3, ⌜apply.txnMay t x⌝ ∗
+        auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err) ∨ auth.authStopped on err) }}
 
 /-- **`CheckTxnAuth` of a read-only transaction no older than a reader's lower bound**
 (`checkTxnPermission`'s). -/
@@ -646,12 +687,12 @@ abbrev apply.CheckTxnAuth.specLb : Prop :=
       txn.txnRequestIsW rt t ∗ ⌜apply.readonlyW t⌝ }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.CheckTxnAuth))
       (Val #st)) (Val #ai)) (Val #le)) (Val #rt))
-  {{ (err : GoInterface), RET #err; ai ↦{dq} info ∗ RD ∗ authApplyErrIs err ∗
+  {{ (err : GoInterface), RET #err; ai ↦{dq} info ∗ RD ∗ apply.authChkErrIs on err ∗
       ⌜on.isOn = false → err = GoInterface.nil⌝ ∗
       (∀ _ : err = GoInterface.nil, apply.txnClass on info t.toModel) ∗
       (∀ _ : err = GoInterface.nil, ∃ L, ⌜apply.txnChecked t L⌝ ∗ apply.verdictsFrom on n info L) ∗
-      (∀ _ : err ≠ GoInterface.nil, ∃ x : apply.Perm3, ⌜apply.txnMay t x⌝ ∗
-        auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err) }}
+      (∀ _ : err ≠ GoInterface.nil, (∃ x : apply.Perm3, ⌜apply.txnMay t x⌝ ∗
+        auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err) ∨ auth.authStopped on err) }}
 
 /-- **`checkTxnPermission` of a read-only transaction no older than a reader's lower bound** (the
 read path's `CheckTxnAuth`, see the file header), with the range check's refusal predicate `W`
@@ -666,12 +707,12 @@ abbrev apply.checkTxnPermission.specLbW : Prop :=
       txn.txnRequestIsW rt t ∗ ⌜apply.readonlyW t⌝ }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.checkTxnPermission))
       (Val #st)) (Val #ai)) (Val #le)) (Val #rt))
-  {{ (err : GoInterface), RET #err; ai ↦{dq} info ∗ RD ∗ authApplyErrIs err ∗
+  {{ (err : GoInterface), RET #err; ai ↦{dq} info ∗ RD ∗ apply.authChkErrIs on err ∗
       ⌜on.isOn = false → err = GoInterface.nil⌝ ∗
       (∀ _ : err = GoInterface.nil, apply.txnClass on info t.toModel) ∗
       (∀ _ : err = GoInterface.nil, ∃ L, ⌜apply.txnChecked t L⌝ ∗ apply.verdictsFrom on n info L) ∗
-      (∀ _ : err ≠ GoInterface.nil, ∃ x : apply.Perm3, ⌜apply.txnMay t x⌝ ∗
-        auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err ∗ W info x.1 x.2.1 err) }}
+      (∀ _ : err ≠ GoInterface.nil, (∃ x : apply.Perm3, ⌜apply.txnMay t x⌝ ∗
+        auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err ∗ W info x.1 x.2.1 err) ∨ auth.authStopped on err) }}
 
 /-- **`CheckTxnAuth` of a read-only transaction no older than a reader's lower bound**
 (`checkTxnPermission`'s), with the range check's refusal predicate `W` (G4). -/
@@ -684,12 +725,12 @@ abbrev apply.CheckTxnAuth.specLbW : Prop :=
       txn.txnRequestIsW rt t ∗ ⌜apply.readonlyW t⌝ }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.CheckTxnAuth))
       (Val #st)) (Val #ai)) (Val #le)) (Val #rt))
-  {{ (err : GoInterface), RET #err; ai ↦{dq} info ∗ RD ∗ authApplyErrIs err ∗
+  {{ (err : GoInterface), RET #err; ai ↦{dq} info ∗ RD ∗ apply.authChkErrIs on err ∗
       ⌜on.isOn = false → err = GoInterface.nil⌝ ∗
       (∀ _ : err = GoInterface.nil, apply.txnClass on info t.toModel) ∗
       (∀ _ : err = GoInterface.nil, ∃ L, ⌜apply.txnChecked t L⌝ ∗ apply.verdictsFrom on n info L) ∗
-      (∀ _ : err ≠ GoInterface.nil, ∃ x : apply.Perm3, ⌜apply.txnMay t x⌝ ∗
-        auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err ∗ W info x.1 x.2.1 err) }}
+      (∀ _ : err ≠ GoInterface.nil, (∃ x : apply.Perm3, ⌜apply.txnMay t x⌝ ∗
+        auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err ∗ W info x.1 x.2.1 err) ∨ auth.authStopped on err) }}
 
 theorem apply.checkTxnPermission.wp_proofLbW :
     apply.checkTxnPermission.specLbW (GF := GF) (hG := hG) := by
@@ -750,11 +791,14 @@ theorem apply.checkTxnPermission.wp_proofLbW :
     icases Hvs with ⟨%Lp, %hLp, #HLp⟩
     wp_auto
     wp_apply HRange $$ %ai %info %dq %ksl %esl %cm.key %e %DFrac.discard %DFrac.discard [Hai Hrd]
-      as %err ⟨Hai, -, -, Hrd, #HeI7, #Hpv7, Hw7⟩
+      as %err ⟨Hai, -, -, Hrd, Hck⟩
     · iframe; iframe #; ipureintro; exact Hkb
-    ihave %Hoff := apply.permVerdictFrom_isOn on n info cm.key e .read err $$ Hpv7
+    ihave ⟨#HeI7, %Hoff, Hr7⟩ := apply.checkOutW_cases on n info cm.key e .read err _ $$ Hck
     cases err with
     | nil =>
+      icases Hr7 with (⟨#Hpv7, -⟩ | ⟨-, %hbad⟩)
+      rotate_left
+      · exact absurd rfl hbad
       wp_auto
       wp_for_post
       iframe
@@ -786,9 +830,12 @@ theorem apply.checkTxnPermission.wp_proofLbW :
       isplitl []
       · iintro %h; cases h
       iintro %_
-      iexists (cm.key, e, .read)
-      iframe Hpv7 Hw7
-      ipureintro; exact hmay
+      icases Hr7 with (⟨#Hpv7, Hw7⟩ | ⟨#Hs, -⟩)
+      · ileft
+        iexists (cm.key, e, .read)
+        iframe Hpv7 Hw7
+        ipureintro; exact hmay
+      · iright; iexact Hs
   have hle : t.cmps.length ≤ sint.nat m := by unfold sint.nat at *; word
   icases Hvs with ⟨%L1, %hL1, #HL1⟩
   rw [List.take_of_length_le hle] at hL1
@@ -810,10 +857,13 @@ theorem apply.checkTxnPermission.wp_proofLbW :
     isplitl []
     · iintro %h; cases h
     iintro %_
-    ihave ⟨%x, %hx, #Hx, Hwx⟩ := Href8 $$ %(fun h => by cases h)
-    iexists x
-    iframe Hx Hwx
-    ipureintro; exact Or.inr (Or.inl hx)
+    ihave H8 := Href8 $$ %(fun h => by cases h)
+    icases H8 with (⟨%x, %hx, #Hx, Hwx⟩ | #Hs)
+    · ileft
+      iexists x
+      iframe Hx Hwx
+      ipureintro; exact Or.inr (Or.inl hx)
+    · iright; iexact Hs
   | nil =>
   wp_auto
   wp_apply (apply.checkTxnReqsPermission.wp_proofCheckTxnReqsLbW _ le RD on n W ai info dq fsl fps t.elseOps)
@@ -844,10 +894,13 @@ theorem apply.checkTxnPermission.wp_proofLbW :
       iapply apply.verdictsFrom_append
       iframe HL2 HL3
   · iintro %herr
-    ihave ⟨%x, %hx, #Hx, Hwx⟩ := Href9 $$ %herr
-    iexists x
-    iframe Hx Hwx
-    ipureintro; exact Or.inr (Or.inr hx)
+    ihave H9 := Href9 $$ %herr
+    icases H9 with (⟨%x, %hx, #Hx, Hwx⟩ | #Hs)
+    · ileft
+      iexists x
+      iframe Hx Hwx
+      ipureintro; exact Or.inr (Or.inr hx)
+    · iright; iexact Hs
 
 /-- `specLb`, the refusal predicate `True` (`specLbW`'s). -/
 theorem apply.checkTxnPermission.wp_lb :
@@ -865,8 +918,10 @@ theorem apply.checkTxnPermission.wp_lb :
   isplitr
   · ipureintro; exact Hof
   iintro %herr
-  ihave ⟨%x, %hx, #Hx, -⟩ := Hr $$ %herr
-  iexists x; iframe Hx; ipureintro; exact hx
+  ihave Hr' := Hr $$ %herr
+  icases Hr' with (⟨%x, %hx, #Hx, -⟩ | #Hs)
+  · ileft; iexists x; iframe Hx; ipureintro; exact hx
+  · iright; iexact Hs
 
 theorem apply.CheckTxnAuth.wp_proofLb
     (hTxn : apply.checkTxnPermission.specLb (GF := GF) (hG := hG)) :

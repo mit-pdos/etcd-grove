@@ -19,6 +19,7 @@ with `RD := auth.authRd st R`. `Revision` is derived as `isAuthStore` states it
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Contracts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Init
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__IsPutPermitted
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__IsRangePermitted
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__IsDeleteRangePermitted
@@ -213,6 +214,40 @@ theorem authErrVar_authApplyErrIs (g : GoString)
     iunfold errVarLeaf; iunfold errLeaf; iunfold errMsgOk; iexact HX
   iapply errVarLeaf_authApplyErrIs g hg err hna $$ Hv Herr
 
+/-- **`errors.ErrStopped` is an error the gRPC layer can take.** -/
+theorem applyErrIs_of_errStopped (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
+      (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped ↦□
+        GoInterface.ok e ∗ ⌜err = GoInterface.ok e⌝) -∗ applyErrIs err := by
+  iintro #Hp #Hst
+  ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hp
+  icases Hei with ⟨-, #HNV, -⟩
+  ihave #HvS := errorsNewVars_mem (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped)
+    (m := go!"etcdserver: server stopped")
+    (by simp [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs]) $$ HNV
+  ihave #Hl := EtcdGrove.errVarLeaf_of_newVar _ _ $$ HvS
+  iapply errVar_applyErrIs _ err $$ Hl Hst
+
+/-- **The auth package's answer (`auth.authAnswer`) as the contracts state it** (#102 item 6). -/
+theorem authAnswer_checkOut (M : auth.AuthMode) (V : IProp GF) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      auth.authAnswer M V err -∗ authCheckOut M V err := by
+  iintro #Hpkg Hans
+  unfold auth.authAnswer authCheckOut
+  icases Hans with (⟨#Herr, HV⟩ | #Hs)
+  · ihave #Ha := authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
+    iunfold authApplyErrIs at Ha
+    icases Ha with ⟨#H1, #H2⟩
+    iframe H1; ileft; iframe H2 HV
+  · isplitl []
+    · ihave #Perr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+      · iPkgInit
+      iunfold auth.authStopped at Hs
+      icases Hs with ⟨#He, -⟩
+      iapply applyErrIs_of_errStopped err $$ Perr He
+    · iright; iexact Hs
+
 /-- **`isAuthStore`'s `Revision` clause, of the real store** (as the contract states it). -/
 theorem authRevision_of_authInv
     (hRev : auth.authStore.Revision.spec (GF := GF) (hG := hG))
@@ -230,6 +265,7 @@ theorem authRevision_of_authInv
   iapply HΦ
   iexact Hv
 
+omit package_sem in
 /-- A check's verdict says the check passed in the mode `off` (`isAuthStore`'s pure conjunct). -/
 theorem permVerdict_isOn (M : auth.AuthMode) (info : auth.AuthInfo) (key rangeEnd : GoString)
     (op : auth.PermType) (err : GoInterface) :
@@ -240,6 +276,7 @@ theorem permVerdict_isOn (M : auth.AuthMode) (info : auth.AuthInfo) (key rangeEn
   ipureintro
   exact Hoff
 
+omit package_sem in
 theorem adminVerdict_isOn (M : auth.AuthMode) (ai : Option auth.AuthInfo) (err : GoInterface) :
     auth.adminVerdict (GF := GF) M ai err ⊢ ⌜M.isOn = false → err = GoInterface.nil⌝ := by
   iintro H
@@ -281,55 +318,51 @@ theorem isAuthStore_of_authInv
     iintro !> %a %info %dq %key %k %dk %Φ !> ⟨Ha, Hk, Hrd, %Hlen⟩ HΦ
     iapply (hPut st R M a info dq key k dk) $$ [Ha Hk Hrd]
     · iframe; iframe #; ipureintro; exact Hlen
-    iintro !> %err ⟨Hrd, Ha, Hk, #Herr, #Hv⟩
+    iintro !> %err ⟨Hrd, Ha, Hk, Hans⟩
     iapply HΦ
     iframe
+    ihave #Hck := authAnswer_checkOut M _ err $$ Hpkg Hans
     isplitl []
-    · iapply authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
-    isplitl []
-    · iapply permVerdict_isOn M info k [] .write err $$ Hv
-    · iexact Hv
+    · iapply authCheckOut_isOn M _ err (permVerdict_isOn M info k [] .write err) $$ Hck
+    · iexact Hck
   isplitr
   · iunfold permCheck3
     iintro !> %a %info %dq %key %re %k %e %dk %de %Φ !> ⟨Ha, Hk, He, Hrd, %Hlen⟩ HΦ
     iapply (hRange st R M a info dq key re k e dk de) $$ [Ha Hk He Hrd]
     · iframe; iframe #; ipureintro; exact Hlen
-    iintro !> %err ⟨Hrd, Ha, Hk, He, #Herr, #Hv⟩
+    iintro !> %err ⟨Hrd, Ha, Hk, He, Hans⟩
     iapply HΦ
     iframe
+    ihave #Hck := authAnswer_checkOut M _ err $$ Hpkg Hans
     isplitl []
-    · iapply authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
-    isplitl []
-    · iapply permVerdict_isOn M info k e .read err $$ Hv
-    · iexact Hv
+    · iapply authCheckOut_isOn M _ err (permVerdict_isOn M info k e .read err) $$ Hck
+    · iexact Hck
   isplitr
   · iunfold permCheck3
     iintro !> %a %info %dq %key %re %k %e %dk %de %Φ !> ⟨Ha, Hk, He, Hrd, %Hlen⟩ HΦ
     iapply (hDel st R M a info dq key re k e dk de) $$ [Ha Hk He Hrd]
     · iframe; iframe #; ipureintro; exact Hlen
-    iintro !> %err ⟨Hrd, Ha, Hk, He, #Herr, #Hv⟩
+    iintro !> %err ⟨Hrd, Ha, Hk, He, Hans⟩
     iapply HΦ
     iframe
+    ihave #Hck := authAnswer_checkOut M _ err $$ Hpkg Hans
     isplitl []
-    · iapply authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
-    isplitl []
-    · iapply permVerdict_isOn M info k e .write err $$ Hv
-    · iexact Hv
+    · iapply authCheckOut_isOn M _ err (permVerdict_isOn M info k e .write err) $$ Hck
+    · iexact Hck
   isplitr
   · iintro !> %a %info %dq %Φ !> ⟨Ha, Hrd⟩ HΦ
     ihave Ha' : auth.authInfoAt a dq (some info) $$ [Ha]
     · iunfold auth.authInfoAt; iexact Ha
     iapply (hAdmin st R M a (some info) dq) $$ [Ha' Hrd]
     · iframe; iframe #
-    iintro !> %err ⟨Hrd, Ha', #Herr, #Hv⟩
+    iintro !> %err ⟨Hrd, Ha', Hans⟩
     iunfold auth.authInfoAt at Ha'
     iapply HΦ
     iframe
+    ihave #Hck := authAnswer_checkOut M _ err $$ Hpkg Hans
     isplitl []
-    · iapply authErrIs_applyErrIs err $$ [$Hpkg $Herr]
-    isplitl []
-    · iapply adminVerdict_isOn M (some info) err $$ Hv
-    · iexact Hv
+    · iapply authCheckOut_isOn M _ err (adminVerdict_isOn M (some info) err) $$ Hck
+    · iexact Hck
   isplitr
   · iintro !> %Φ !> Hrd HΦ
     iunfold auth.authRd at Hrd
@@ -354,14 +387,13 @@ theorem isAuthStore_of_authInv
   iintro !> %Φ !> Hrd HΦ
   iapply (hAdmin st R M null none (DFrac.own 1)) $$ [Hrd]
   · iframe; iframe #; iunfold auth.authInfoAt; ipureintro; rfl
-  iintro !> %err ⟨Hrd, -, #Herr, #Hv⟩
+  iintro !> %err ⟨Hrd, -, Hans⟩
   iapply HΦ
   iframe
+  ihave #Hck := authAnswer_checkOut M _ err $$ Hpkg Hans
   isplitl []
-  · iapply authErrIs_applyErrIs err $$ [$Hpkg $Herr]
-  isplitl []
-  · iapply adminVerdict_isOn M none err $$ Hv
-  · iexact Hv
+  · iapply authCheckOut_isOn M _ err (adminVerdict_isOn M none err) $$ Hck
+  · iexact Hck
 
 /-- **`isAuthStoreAdmin` in the mode `on`** (the auth plan's E2i): vacuous (`adminAdmitted`), so
 of any store `st`, its interface's methods unconstrained. -/

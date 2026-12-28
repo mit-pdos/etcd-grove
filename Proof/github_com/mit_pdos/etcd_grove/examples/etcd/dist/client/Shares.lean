@@ -21,7 +21,7 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | 9 `leaseExpiry` | the same at `.revocable` |
   | 11 `maint` | `maintShare eps` (the three registered calls with one hash relation) |
   | 10 `durable` | `durableShare eps` (N9a) |
-  | 17 `health` | `healthShare eps heps`, `heps` the members' health addresses (`client/HealthDefs.lean`; #102 item 9; |
+  | 17 `health` | `healthShare eps heps sts`, `sts` which members may stop, `heps` the members' health addresses (`client/HealthDefs.lean`; #102 item 9; |
   | | in `wlShareH`, not in `wlShare`: only it reads `heps`) |
   | 12 `authAdmin` | `authAdminShare eps` (`client/AuthShares.lean`; #101 item 6) |
   | 13 `locks` | the right to update the shared KV half for both contenders and their leases |
@@ -295,17 +295,17 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   else if w.kind = W64 23 then quotaShare (Gg := Gg) eps
   else iprop(True)
 
-/-- **Workload `w`'s orchestrator share at the members' health addresses `heps`** too (in the members' order; #102
-item 9): the health workload's `healthShare`, every other's `wlShare`. -/
-def wlShareH (w : Workload) (eps heps ns : List GoString) : IProp GF :=
-  if w.kind = W64 17 then healthShare (Gg := Gg) eps heps else wlShare (Gg := Gg) w eps ns
+/-- **Workload `w`'s orchestrator share at the members' health addresses `heps`** and graceful stops `sts` too (in the members'
+order; #102 item 9): the health workload's `healthShare`, every other's `wlShare`. -/
+def wlShareH (w : Workload) (eps heps : List GoString) (sts : List Bool) (ns : List GoString) : IProp GF :=
+  if w.kind = W64 17 then healthShare (Gg := Gg) eps heps sts else wlShare (Gg := Gg) w eps ns
 
-theorem wlShareH_health {w : Workload} {eps heps ns : List GoString} (h : w.kind = W64 17) :
-    wlShareH (Gg := Gg) w eps heps ns = healthShare (Gg := Gg) eps heps := by
+theorem wlShareH_health {w : Workload} {eps heps ns : List GoString} {sts : List Bool} (h : w.kind = W64 17) :
+    wlShareH (Gg := Gg) w eps heps sts ns = healthShare (Gg := Gg) eps heps sts := by
   unfold wlShareH; rw [if_pos h]
 
-theorem wlShareH_ne {w : Workload} {eps heps ns : List GoString} (h : w.kind ≠ W64 17) :
-    wlShareH (Gg := Gg) w eps heps ns = wlShare (Gg := Gg) w eps ns := by
+theorem wlShareH_ne {w : Workload} {eps heps ns : List GoString} {sts : List Bool} (h : w.kind ≠ W64 17) :
+    wlShareH (Gg := Gg) w eps heps sts ns = wlShare (Gg := Gg) w eps ns := by
   unfold wlShareH; rw [if_neg h]
 
 /-- **Client machine `c`'s share in workload `w`** (see the file header), at the members' client addresses `eps`
@@ -439,7 +439,8 @@ workload's client machines, when the deployment has a workload `j` (otherwise th
 def orchShareF (d : Deployment) (j : w64) : IProp GF :=
   if 0 ≤ sint.Z j then
     match d.workloads[sint.nat j]?, d.nodes[sint.nat j]? with
-    | some w, some ns => wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health) ns
+    | some w, some ns => wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health)
+        (d.members.map Member.mayStop) ns
     | _, _ => iprop(True)
   else iprop(True)
 
@@ -457,7 +458,8 @@ def nodeShareF (d : Deployment) (n : w64) : IProp GF :=
 theorem orchShareF_eq (d : Deployment) (j : w64) (w : Workload) (ns : List GoString) (h0 : 0 ≤ sint.Z j)
     (hw : d.workloads[sint.nat j]? = some w) (hns : d.nodes[sint.nat j]? = some ns) :
     orchShareF (Gg := Gg) d j =
-      wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health) ns := by
+      wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health)
+        (d.members.map Member.mayStop) ns := by
   unfold orchShareF; rw [if_pos h0, hw, hns]
 
 /-- **Law**: the `n`-th client machine's share, when the deployment has an `n`-th client machine. -/

@@ -308,7 +308,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- **etcd's spec of `LeaseTimeToLive` at the lessor `γl` and the server `s`, in the revocable lease
 mode** (the lease-expiry plan's E3, 2026-11-05): the caller hands in a lower bound `m` of the
 lessor's history (`lessorLb`), and the reply, about the asked lease, carries, under the lease-TTL row
-(`leaseTTLRow s γl`: `s` its cluster's only member, in its first start), that its `GrantedTTL` is the
+(`leaseTTLRow γg`: no member of the cluster `γg` serves `/leases/internal` at a peer URL), that its `GrantedTTL` is the
 lease's TTL at an index `≥ m`, or that the lease is absent from `m` on (the server's
 `EtcdServer.leaseTimeToLive.spec`'s answer through `LeaseServer.LeaseTimeToLive`, whose TTL `-1`
 reply is the not-found arm). -/
@@ -396,9 +396,9 @@ theorem isGrpcRpc_mono_with {Req Rep : ProtoMsg GF} (addr name : GoString) (P : 
 
 /-- **A registration of `LeaseTimeToLive` at the revocable mode's spec is one at the old spec**,
 with a lower bound of the lessor's history to hand in. -/
-theorem isGrpcRpc_leaseTTL_live_any (addr : GoString) (γl : GName) (s : Loc) (m : Nat) :
+theorem isGrpcRpc_leaseTTL_live_any (addr : GoString) (γl : GName) (γg : SrvRaft) (m : Nat) :
     lease.lessorLb (GF := GF) γl m ∗
-      isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseTimeToLive" (etcdLeaseTTLSpecLive γl (leaseTTLRow s γl)) ⊢
+      isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseTimeToLive" (etcdLeaseTTLSpecLive γl (leaseTTLRow γg)) ⊢
       isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseTimeToLive" etcdLeaseTTLSpec := by
   apply isGrpcRpc_mono_with
   intro r Φ
@@ -434,7 +434,7 @@ variable [EM : EtcdModel GF]
 
 open Iris.ProofMode in
 /-- (O2, 2026-11-23) **`LeaseTimeToLive`'s live spec is monotone in the row fact**: a registration
-at the server's row `R1` (`leaseTTLRow s γl`) serves a caller at `R2` (a table's `⌜row = true⌝`)
+at the server's row `R1` (`leaseTTLRow γg`) serves a caller at `R2` (a table's `⌜row = true⌝`)
 when `□ (R2 -∗ R1)`. -/
 theorem etcdLeaseTTLSpecLiveW_mono (γl : GName) (R1 R2 : IProp GF) (req : w64 × Bool)
     (Φ : LeaseTTLRespM → IProp GF) :

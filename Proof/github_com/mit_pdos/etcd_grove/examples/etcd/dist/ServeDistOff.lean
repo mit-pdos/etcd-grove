@@ -51,8 +51,8 @@ theorem Serve_dist.wp_proofOffNP
   obtain ⟨Hms, Hfit, HL, Hcg⟩ := Hp
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   iunfold etcdstart.memberUpL at Hm
-  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, -, #Hrev, -, #HreqM, #HrdM, #Hlb, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
-    Hpc, #Hlr, -, #Hcca⟩
+  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hvp, #Hrev, -, #HreqM, #HrdM, #Hlb, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
+    Hpc, #Hlr, #Hcca⟩
   obtain ⟨-, Hau, ⟨γa, HEa⟩, Hlg', Htos, Hwpi, Hls, Hmto⟩ := Hpm
   have Hany : E.authMode ≠ .any := by rw [HEa]; intro h; cases h
   ihave #Hpv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc $$ []
@@ -68,6 +68,7 @@ theorem Serve_dist.wp_proofOffNP
   icases Ha with ⟨%σ, #Hga⟩
   ihave ⟨%P, %P', #Hap⟩ := grpcAddrAt_proto a (etcdSvcW (GF := GF) Γ wl mid) $$ Hga
   subst Hlg'
+  ihave #Hsvs := srvServes_intro s E HL $$ Hvp
   wp_apply (wp_ServeAt s a P P' E { ρ with wait := γw } ρ.rd wl cfg (fun _ _ _ => iprop(True)))
     $$ [Hz Hwb Hlg Hbemu Hgo Hrr Hpc] as %err -
   · iframe Hz Hwb Hlg Hbemu Hgo
@@ -121,21 +122,20 @@ theorem Serve_dist.wp_proofOff
   Serve_dist.specOff_of_N (Serve_dist.wp_proofOffN wp_ServeAt h_kvNR h_servesOff)
 
 /-- **`Serve_dist.specCanonOffNone` (theorem A's `Serve`), proved over the same laws** (hServe H3, 2026-12-10;
-coordinator-E #92 7587361108): `wp_proofOff` at the keep mode `K` (`memberUpLK`, whose stop right, the only part `K`
-changes, `Serve` never uses: dropped as there), any lessor name `γl` (the table at `.none` names none:
+coordinator-E #92 7587361108): `wp_proofOff` at any lessor name `γl` (the table at `.none` names none:
 `servesOff.law`'s tie is premised only outside `.none`) and workload `none`. -/
 theorem Serve_dist.wp_proofOffNone
     (wp_ServeAt : etcdstart.Serve.specAt (GF := GF) (hG := hG))
     (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG))
     (h_servesOff : Serve_dist.servesOff.law (GF := GF) (hG := hG)) :
     Serve_dist.specCanonOffNone (GF := GF) (hG := hG) := by
-  intro hTB hRB π s a ρ E₀ lg γn mid Γ γl K wt hA hlmN hlp
+  intro hTB hRB π s a ρ E₀ lg γn mid Γ γl hA hlmN hlp
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
   obtain ⟨Hms, Hfit, HL, Hcg⟩ := Hp
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
-  iunfold etcdstart.memberUpLK at Hm
-  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, -, #Hrev, -, #HreqM, #HrdM, #Hlb, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
-    Hpc, #Hlr, -, #Hcca⟩
+  iunfold etcdstart.memberUpL at Hm
+  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hvp, #Hrev, -, #HreqM, #HrdM, #Hlb, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
+    Hpc, #Hlr, #Hcca⟩
   obtain ⟨-, Hau, ⟨γa, HEa⟩, Hlg', Htos, Hwpi, -, Hmto⟩ := Hpm
   -- (#98 srvd-off) the law's narrowed parts
   ihave Hpc := etcdstart.srvPeerCtl_procOk γn s mid $$ Hpc
@@ -154,6 +154,7 @@ theorem Serve_dist.wp_proofOffNone
   icases Ha with ⟨%σ, #Hga⟩
   ihave ⟨%P, %P', #Hap⟩ := grpcAddrAt_proto a (etcdSvcW (GF := GF) Γ none mid) $$ Hga
   subst Hlg'
+  ihave #Hsvs := srvServes_intro s E HL $$ Hvp
   wp_apply (wp_ServeAt s a P P' E { ρ with wait := γw } ρ.rd none cfg (fun _ _ _ => iprop(True)))
     $$ [Hz Hwb Hlg Hbemu Hgo Hrr Hpc] as %err -
   · iframe Hz Hwb Hlg Hbemu Hgo

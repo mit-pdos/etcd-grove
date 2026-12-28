@@ -65,7 +65,7 @@ theorem authBoot_givenHist (γa : AuthNames) (hs : List AuthState) (st : AuthSta
       (∃ γ0 : AuthBkNames, ghostVar γa.bk 1 γ0) ∗ authSucc γa ∗
       authPubQ γa (1 : Qp).half 0) := by
   unfold authBootFresh
-  iintro ⟨Hh, Hc, Hp, He, Hk, Hcap, Hbk, Hsucc, Hrt⟩
+  iintro ⟨Hh, Hc, Hp, He, Hk, Hcap, Hbk, Hsucc, Hrt, Ho⟩
   imod (monoListAuthOwn_update (γ := γa.hist) (l := [bootState]) hs
     ((List.prefix_append [bootState] [bump bootState]).trans hp)) $$ Hh with ⟨Hh, -⟩
   imod (ghostVar_update st γa.cur bootState) $$ Hc with Hc
@@ -85,7 +85,7 @@ theorem authBoot_givenHist (γa : AuthNames) (hs : List AuthState) (st : AuthSta
   iframe Hown HI Hcap Hbk Hsucc Hp'
   iunfold authStoreInit
   iunfold authCurHalf
-  iframe Hc2 Hp Hq Hrt Hcl
+  iframe Hc2 Hp Hq Hrt Hcl Ho
   isplitl [He]
   · iexists false; iframe He
   iexists ((null : Loc), 0); iframe Hk

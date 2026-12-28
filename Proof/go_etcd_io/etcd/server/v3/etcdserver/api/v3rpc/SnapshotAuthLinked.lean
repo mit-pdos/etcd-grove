@@ -97,7 +97,9 @@ theorem v3rpc.AuthAdmin.isPermitted.wp_proofStream
       icases Ha with (%Han | ⟨%user, %rev, -, #Hau⟩)
       · subst Han
         (try wp_auto)
-        wp_apply HAdmNil $$ [$HRD] as %err2 ⟨HRD, #Herr2, %Hoff, #Hv⟩
+        wp_apply HAdmNil $$ [$HRD] as %err2 ⟨HRD, %Hoff, #HC⟩
+        ihave ⟨#HeC, #Hv, -⟩ := apply.authCheckOut_split _ _ _ $$ HC
+        ihave #Herr2 := apply.authChkErrIs_apply _ _ $$ HeC
         (try wp_auto)
         iapply HΦ
         iframe HRD
@@ -109,7 +111,7 @@ theorem v3rpc.AuthAdmin.isPermitted.wp_proofStream
           subst h
           iexists none
           isplitl
-          · iapply (adminRes_of_adminVerdict _ _) $$ Hv
+          · iapply (adminRes_of_adminVerdict _ _) $$ [Hv]; iapply Hv $$ %rfl
           iintro !> -; iunfold principalBound; itrivial
         · iintro %_; iapply (adminWhy_off s E.authMode n _ _ hon)
       · ihave #Hap := authInfoIs_pointsto a user rev $$ Hau
@@ -117,7 +119,9 @@ theorem v3rpc.AuthAdmin.isPermitted.wp_proofStream
         iunfold authInfoIs at Hau
         icases Hau with ⟨%Hann, -, -⟩
         (try wp_auto)
-        wp_apply HAdm $$ [$Hap $HRD] as %err2 ⟨-, HRD, #Herr2, %Hoff, #Hv⟩
+        wp_apply HAdm $$ [$Hap $HRD] as %err2 ⟨-, HRD, %Hoff, #HC⟩
+        ihave ⟨#HeC, #Hv, -⟩ := apply.authCheckOut_split _ _ _ $$ HC
+        ihave #Herr2 := apply.authChkErrIs_apply _ _ $$ HeC
         (try wp_auto)
         iapply HΦ
         iframe HRD
@@ -129,7 +133,7 @@ theorem v3rpc.AuthAdmin.isPermitted.wp_proofStream
           subst h
           iexists (some _)
           isplitl
-          · iapply (adminRes_of_adminVerdict _ _) $$ Hv
+          · iapply (adminRes_of_adminVerdict _ _) $$ [Hv]; iapply Hv $$ %rfl
           iexact Hpb
         · iintro %_; iapply (adminWhy_off s E.authMode n _ _ hon)
     · -- auth on: the bound request side's admin check at the lower bound
@@ -142,9 +146,10 @@ theorem v3rpc.AuthAdmin.isPermitted.wp_proofStream
         (try wp_auto)
         ihave #HAdmN := HAdmLb $$ %n %null %(none : Option go_etcd_io.etcd.server.v3.auth.AuthInfo)
           %(DfracOwn 1)
-        wp_apply HAdmN $$ [$HRD] as %err2 ⟨HRD, -, #Herr2, #Hv⟩
+        wp_apply HAdmN $$ [$HRD] as %err2 ⟨HRD, -, #HC⟩
         · iframe #; iunfold auth.authInfoAt; ipureintro; rfl
-        ihave #Herr2' := authApplyErrIs_apply _ $$ Herr2
+        ihave ⟨#HeC, #Hv, #Hw⟩ := apply.authCheckOut_split _ _ _ $$ HC
+        ihave #Herr2 := apply.authChkErrIs_apply _ _ $$ HeC
         (try wp_auto)
         iapply HΦ
         iframe HRD
@@ -156,11 +161,13 @@ theorem v3rpc.AuthAdmin.isPermitted.wp_proofStream
           subst h
           iexists none
           isplitl
-          · iapply (adminRes_of_verdictFromO _ _ _) $$ Hv
+          · iapply (adminRes_of_verdictFromO _ _ _) $$ [Hv]; iapply Hv $$ %rfl
           iintro !> -; iunfold principalBound; itrivial
         · iintro %hne
-          iapply (adminWhy_none s E.authMode n _ _ hne) $$ [] Hv
-          iapply Hz'; exact ⟨rfl, rfl⟩
+          icases Hw with (#Hw | #Hs)
+          · iapply (adminWhy_none s E.authMode n _ _ hne) $$ [] Hw
+            iapply Hz'; exact ⟨rfl, rfl⟩
+          · iapply (adminWhy_of_authStopped s E.authMode n _ _) $$ Hs
       · ihave #Hap := authInfoIs_pointsto a user rev $$ Hau
         ihave #Hpb := principalBound_of_ctxBoundOrTLS_gate s E.authMode tok a user rev $$ [$Hb $Hau]
         ihave #Hpb' := Hpb $$ %hon
@@ -169,9 +176,10 @@ theorem v3rpc.AuthAdmin.isPermitted.wp_proofStream
         (try wp_auto)
         ihave #HAdmS := HAdmLb $$ %n %a %(some ({ Username' := user, Revision' := rev } :
             go_etcd_io.etcd.server.v3.auth.AuthInfo)) %DfracDiscarded
-        wp_apply HAdmS $$ [$HRD] as %err2 ⟨HRD, -, #Herr2, #Hv⟩
+        wp_apply HAdmS $$ [$HRD] as %err2 ⟨HRD, -, #HC⟩
         · iframe #; iunfold auth.authInfoAt; iexact Hap
-        ihave #Herr2' := authApplyErrIs_apply _ $$ Herr2
+        ihave ⟨#HeC, #Hv, #Hw⟩ := apply.authCheckOut_split _ _ _ $$ HC
+        ihave #Herr2 := apply.authChkErrIs_apply _ _ $$ HeC
         (try wp_auto)
         iapply HΦ
         iframe HRD
@@ -183,10 +191,12 @@ theorem v3rpc.AuthAdmin.isPermitted.wp_proofStream
           subst h
           iexists (some _)
           isplitl
-          · iapply (adminRes_of_verdictFromO _ _ _) $$ Hv
+          · iapply (adminRes_of_verdictFromO _ _ _) $$ [Hv]; iapply Hv $$ %rfl
           iexact Hpb
         · iintro %hne
-          iapply (adminWhy_some s E.authMode n _ _ _ hne) $$ Hpb' Hv
+          icases Hw with (#Hw | #Hs)
+          · iapply (adminWhy_some s E.authMode n _ _ _ hne) $$ Hpb' Hw
+          · iapply (adminWhy_of_authStopped s E.authMode n _ _) $$ Hs
 
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 

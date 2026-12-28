@@ -16,7 +16,7 @@ noncomputable section
 
 namespace go_etcd_io.etcd.server.v3.embed
 
-/-- go: etcd.go:644:6 -/
+/-- go: etcd.go:647:6 -/
 noncomputable def configureClientListeners.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cfg"
   (Let "sctxs" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string (go.GoType.PointerType serveCtx.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType go.string (go.GoType.PointerType serveCtx.ty))))) (Val #())))
@@ -433,7 +433,7 @@ noncomputable def configureClientListeners.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.PointerType serveCtx.ty))))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: etcd.go:748:6 -/
+/-- go: etcd.go:751:6 -/
 noncomputable def resolveURL.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "u"
   (Let "addr" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -483,7 +483,7 @@ noncomputable def resolveURL.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "addr") (Var "$r0"))))))))
   (Pair (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "$res2")))))))))))
 
-/-- go: etcd.go:759:16 -/
+/-- go: etcd.go:762:16 -/
 noncomputable def Etcd.serveClients.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam BAnon
@@ -624,7 +624,7 @@ noncomputable def Etcd.serveClients.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (Val #()))))
 
-/-- go: etcd.go:807:16 -/
+/-- go: etcd.go:810:16 -/
 noncomputable def Etcd.grpcGatewayDial.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam "splitHTTP"
@@ -804,7 +804,7 @@ noncomputable def Etcd.grpcGatewayDial.impl [GooseExts] [GoGlobalContext] : val 
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.ClientConn.ty), go.error]))))) (Var "$res0")))))))
 
-/-- go: etcd.go:843:16 -/
+/-- go: etcd.go:846:16 -/
 noncomputable def Etcd.pickGRPCGatewayServeContext.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam "splitHTTP"
@@ -838,7 +838,7 @@ noncomputable def Etcd.pickGRPCGatewayServeContext.impl [GooseExts] [GoGlobalCon
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType serveCtx.ty)))) (Pair (Var "sctx") (Var "$value"))))))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serveCtx.ty)))) (Var "$res0"))))))
 
-/-- go: etcd.go:854:16 -/
+/-- go: etcd.go:857:16 -/
 noncomputable def Etcd.createMetricsListener.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam "murl"
@@ -896,7 +896,7 @@ noncomputable def Etcd.createMetricsListener.impl [GooseExts] [GoGlobalContext] 
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo.ty)))) (Pair (Var "tlsInfo") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: etcd.go:870:16 -/
+/-- go: etcd.go:873:16 -/
 noncomputable def Etcd.serveMetrics.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam BAnon
@@ -1001,7 +1001,7 @@ noncomputable def Etcd.serveMetrics.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: etcd.go:896:16 -/
+/-- go: etcd.go:899:16 -/
 noncomputable def Etcd.startHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam "handler"
@@ -1031,13 +1031,14 @@ noncomputable def Etcd.startHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.WaitGroup.ty) go!"Add"))) (App (Val (GoInstruction (StructFieldRef Etcd.ty go!"wg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Var "e")))) (Var "$a0"))))))))
   (Val #()))))
 
-/-- go: etcd.go:905:16 -/
+/-- go: etcd.go:908:16 -/
 noncomputable def Etcd.errHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam "err"
   (Seq (App (Val exceptionDo)
   (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Etcd.ty)))) (Var "e"))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$ch0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef Etcd.ty go!"stopc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Var "e"))))
@@ -1061,12 +1062,27 @@ noncomputable def Etcd.errHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Error"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Etcd.ty) go!"GetLogger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Var "e"))) (Val #()))) (Var "$a0")) (Var "$a1")))))
   (App (Val doExecute)
-  (Val #())))))))
+  (Val #()))))))
+  (Let "$ch0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) go!"StoppingNotify"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef Etcd.ty go!"Server"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Var "e"))))) (Val #()))
+  (App (Val (GoInstruction SelectStmt)) (SelectStmtClauses (some (App (Val doExecute)
+  (Val #()))) [(CommClause (RecvCase (go.GoType.StructType []) (Var "$ch0")) (Lam "$recvVal"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"stopped serving"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Error []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Etcd.ty) go!"GetLogger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Var "e"))) (Val #()))) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #()))))))])))))))
   (Val #()))))
 
 /-- GetLogger returns the logger.
 
-    go: etcd.go:921:16 -/
+    go: etcd.go:933:16 -/
 noncomputable def Etcd.GetLogger.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam BAnon
@@ -1092,7 +1108,7 @@ noncomputable def Etcd.GetLogger.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty)))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"loggerMu"))) (App (Val (GoInstruction (StructFieldRef Etcd.ty go!"cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Var "e")))))) (Val #()))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "$res0"))))))
 
-/-- go: etcd.go:928:6 -/
+/-- go: etcd.go:940:6 -/
 noncomputable def parseCompactionRetention.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "mode"
   (Lam "retention"
@@ -1457,10 +1473,21 @@ noncomputable def serveCtx.serve.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v3" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.log.Logger.ty)))) (Var "logger"))
   (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.net.http.Server.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Handler")) (ElementExpression _root_.Perennial.net.http.Handler.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"TLSConfig")) (ElementExpression (go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty) (Var "$v1"))), (KeyedElement (some (KeyField go!"ReadHeaderTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v2"))), (KeyedElement (some (KeyField go!"ErrorLog")) (ElementExpression (go.GoType.PointerType _root_.Perennial.log.Logger.ty) (Var "$v3")))])))))))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "grpcEnabled"))
+  (App (Val doExecute)
+  (Let "$a0" (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.http.Server.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Server.ty)))) (Var "srv"))) (Val #()))))
+  (Val #())))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) go!"StopServing"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s"))) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Server.ty)))) (Var "srv"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty go!"Cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s"))))
-  (App (App (App (Val (GoInstruction (FuncResolve configureHTTPServer []))) (Val #())) (Var "$a0")) (Var "$a1")))))))
+  (App (App (App (Val (GoInstruction (FuncResolve configureHTTPServer []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.http.Server.ty)))) (Pair (Var "srv") (Var "$r0"))))))))
   (App (Val doExecute)
@@ -1809,7 +1836,7 @@ noncomputable def serveCtx.serve.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.log.Logger.ty)))) (Pair (Var "logger") (Var "$r0")))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))))))))
 
-/-- go: serve.go:301:6 -/
+/-- go: serve.go:306:6 -/
 noncomputable def configureHTTPServer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "srv"
   (Lam "cfg"
@@ -1832,7 +1859,7 @@ noncomputable def configureHTTPServer.impl [GooseExts] [GoGlobalContext] : val :
 /-- grpcHandlerFunc returns an http.Handler that delegates to grpcServer on incoming gRPC
     connections or otherHandler otherwise. Given in gRPC docs.
 
-    go: serve.go:314:6 -/
+    go: serve.go:319:6 -/
 noncomputable def grpcHandlerFunc.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "grpcServer"
   (Lam "otherHandler"
@@ -1884,7 +1911,7 @@ noncomputable def grpcHandlerFunc.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Handler.ty))) (Var "$res0"))))))
 
-/-- go: serve.go:398:23 -/
+/-- go: serve.go:403:23 -/
 noncomputable def serveCtx.createMux.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "sctx"
   (Lam "gwmux"
@@ -1969,7 +1996,7 @@ noncomputable def serveCtx.createMux.impl [GooseExts] [GoGlobalContext] : val :=
     - check hostname whitelist
     client HTTP requests goes here first
 
-    go: serve.go:431:6 -/
+    go: serve.go:436:6 -/
 noncomputable def createAccessController.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "s"
@@ -1997,7 +2024,7 @@ noncomputable def createAccessController.impl [GooseExts] [GoGlobalContext] : va
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Handler.ty))) (Var "$res0")))))))
 
-/-- go: serve.go:444:29 -/
+/-- go: serve.go:449:29 -/
 noncomputable def accessController.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ac"
   (Lam "rw"
@@ -2133,7 +2160,7 @@ noncomputable def accessController.ServeHTTP.impl [GooseExts] [GoGlobalContext] 
 
 /-- addCORSHeader adds the correct cors headers given an origin
 
-    go: serve.go:493:6 -/
+    go: serve.go:498:6 -/
 noncomputable def addCORSHeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "origin"
@@ -2158,7 +2185,7 @@ noncomputable def addCORSHeader.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- https://github.com/transmission/transmission/pull/468
 
-    go: serve.go:500:6 -/
+    go: serve.go:505:6 -/
 noncomputable def errCVE20185702.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "host"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -2178,7 +2205,7 @@ noncomputable def errCVE20185702.impl [GooseExts] [GoGlobalContext] : val :=
 /-- WrapCORS wraps existing handler with CORS.
     TODO: deprecate this after v2 proxy deprecate
 
-    go: serve.go:515:6 -/
+    go: serve.go:520:6 -/
 noncomputable def WrapCORS.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cors"
   (Lam "h"
@@ -2197,7 +2224,7 @@ noncomputable def WrapCORS.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.http.Handler.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Handler.ty))) (Var "$res0"))))))
 
-/-- go: serve.go:527:24 -/
+/-- go: serve.go:532:24 -/
 noncomputable def corsHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ch"
   (Lam "rw"
@@ -2243,7 +2270,7 @@ noncomputable def corsHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "origin") (Var "$r0")))))))))))))
   (Val #())))))
 
-/-- go: serve.go:542:23 -/
+/-- go: serve.go:547:23 -/
 noncomputable def serveCtx.registerUserHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "sctx"
   (Lam "s"
@@ -2271,7 +2298,7 @@ noncomputable def serveCtx.registerUserHandler.impl [GooseExts] [GoGlobalContext
   (Val #()))))))))
   (Val #())))))
 
-/-- go: serve.go:563:23 -/
+/-- go: serve.go:568:23 -/
 noncomputable def serveCtx.close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "sctx"
   (Lam BAnon

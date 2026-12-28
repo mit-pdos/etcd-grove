@@ -85,32 +85,29 @@ def leasesRespIs (E : apply.AEnv GF) (resp : Loc) (cid mid : w64) (ids : List w6
   iprop(∃ v : etcdserverpb.LeaseLeasesResponse, resp ↦ v ∗ srvHeaderAt E v.Header' cid mid ∗
     leasesListIs v ids ∗ ⌜v.unknownFields' = slice.nil⌝)
 
-/-- **The lease-TTL row** (the lease-expiry plan's E2, the user's): this member `mid` is the
-cluster's only member, no membership change is admitted, and it is in its first start. Through
-`s`'s own node object `n`: `n` was made by `StartNode` with the voters `[mid]` (its log began as
-the bootstrap log), every committed index's configuration is `{mid}` alone, with no learner, and
-the lessor `γl`'s history begins empty (true of every lessor today, `NewLessor` taking an empty
-bucket; meaningful once a restart recovers leases). Returned by `BuildServer`'s and `StartServer`'s
-first-start postconditions, as their own conjunct; a restart gives none. (Revision 5's text, typed:
-the cluster `cl` is a server raft's `γ.cl`, whose storage model, `srvStor γ`, `nodeStartedFresh`,
-`isCommittedLogLb` and `confAt` are stated at; decided by the agent, 2026-11-05.) -/
-def leaseTTLRow (s : Loc) (γl : GName) : IProp GF :=
-  iprop(∃ (mid : w64) (n : NodeH) (γ : SrvRaft) (ctxs : List (List w8)),
-    srvMemberIDAddr s ↦□ mid ∗
-    srvNodeAddr s ↦□ interface.mkOk (go.GoType.PointerType go_etcd_io.raft.v3.node.ty) #n.loc ∗
-    (letI := srvStor (GF := GF) γ; nodeStartedFresh n γ.cl srvClusterN [mid] ctxs mid) ∗
-    □ (∀ (l : List LogEntry) (k : Nat), (letI := srvStor (GF := GF) γ; isCommittedLogLb γ.cl l) -∗
-        ⌜k ≤ l.length⌝ ={⊤}=∗
-        (letI := srvStor (GF := GF) γ; confAt γ.cl k (Membership.simple (GMap.listToSet [mid])))) ∗
-    lease.lessorAt γl 0 (∅, ∅, ∅))
+/-- **The lease-TTL row** (persistent, pure): no member of the server's raft network `γ` answers a `TimeToLive`
+forwarded to it (`SrvRaft.lans`, chosen when the cluster's ghost state is allocated; a member that serves a peer handler
+shows it `true`: `rafthttp.Transport.Handler.spec`). Under it a `TimeToLive` answer is the server's own lessor's: a
+forwarded request gets no `200` and no `404`. A one-member program that serves no peer handler has it
+(`examples/etcd/leaseexpiry`). (Until 2026-12-28 the row said that the server was its cluster's only member, in its
+first start, which only the then axiom `leaseTimeToLive.implOk` could use.) -/
+def leaseTTLRow (γ : SrvRaft) : IProp GF := iprop(⌜γ.lans = false⌝)
 
-instance leaseTTLRow_persistent (s : Loc) (γl : GName) : Persistent (leaseTTLRow (GF := GF) s γl) := by
+instance leaseTTLRow_persistent (γ : SrvRaft) : Persistent (leaseTTLRow (GF := GF) γ) := by
   unfold leaseTTLRow; infer_instance
 
-/-- **The lease-TTL row's raft part, at the voters `vs`** (persistent; untrusted): `leaseTTLRow`
-without the lessor, what `NewServer`'s first start gives (its lessor's name is inside the built
-server's existentials); with `vs = [x]` and the lessor's first snapshot, the row
-(`leaseTTLRow_intro`). -/
+/-- **`err` is not `lease.ErrLeaseNotFound`, as `errors.Is` sees it** (persistent). -/
+def errNotLeaseNotFound (err : GoInterface) : IProp GF :=
+  iprop(□ (∀ e : GoInterfaceOk,
+    globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□ GoInterface.ok e -∗
+    errIsTrue err (GoInterface.ok e) -∗ False))
+
+instance errNotLeaseNotFound_persistent (err : GoInterface) : Persistent (errNotLeaseNotFound (GF := GF) err) := by
+  unfold errNotLeaseNotFound; infer_instance
+
+/-- **A first start's raft, at the voters `vs`** (persistent): what `NewServer`'s first start gives of `s`'s own node
+`n`: made by `StartNode` with the voters `vs`, the member id one of them, and every committed index's configuration
+`vs` alone, with no learner. -/
 def leaseTTLRowR (s : Loc) (vs : List w64) : IProp GF :=
   iprop(∃ (mid : w64) (n : NodeH) (γ : SrvRaft) (ctxs : List (List w8)), ⌜mid ∈ vs⌝ ∗
     srvMemberIDAddr s ↦□ mid ∗
@@ -125,21 +122,10 @@ instance leaseTTLRowR_persistent (s : Loc) (vs : List w64) :
   unfold leaseTTLRowR; infer_instance
 
 open Iris.ProofMode in
-/-- **The row from its raft part at one voter and the lessor's first snapshot.** -/
-theorem leaseTTLRow_intro (s : Loc) (x : w64) (γl : GName) :
-    leaseTTLRowR (GF := GF) s [x] ∗ lease.lessorAt γl 0 (∅, ∅, ∅) ⊢ leaseTTLRow s γl := by
-  unfold leaseTTLRowR leaseTTLRow
-  iintro ⟨⟨%mid, %n, %γ, %ctxs, %Hm, #Hmid, #Hn, #Hf, #Hc⟩, #Hl⟩
-  rw [List.mem_singleton] at Hm
-  subst Hm
-  iexists mid, n, γ, ctxs
-  iframe Hmid Hn Hf Hc Hl
-
-open Iris.ProofMode in
-/-- **Owned keys, their bytes named** (`leaseTimeToLive.spec`'s keys as `LeaseTimeToLive.spec` states them). -/
+/-- **Frozen keys, their bytes named** (`leaseTimeToLive.spec`'s keys as `LeaseTimeToLive.spec` states them). -/
 theorem keysOwned_bigSepL2 (kbs : List GoSlice) :
-    ([∗list] kb ∈ kbs, ∃ k : List w8, kb ↦* k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝) ⊢@{IProp GF}
-      ∃ ks : List (List w8), [∗list] kb;k ∈ kbs;ks, kb ↦* k := by
+    ([∗list] kb ∈ kbs, ∃ k : List w8, kb ↦*□ k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝) ⊢@{IProp GF}
+      ∃ ks : List (List w8), [∗list] kb;k ∈ kbs;ks, kb ↦*□ k := by
   induction kbs with
   | nil =>
     iintro -
@@ -162,7 +148,7 @@ answers a POST to `/leases/internal` (`leasehttp.LeaseInternalPrefix`) with `200
 `LeaseInternalResponse` whose `LeaseTimeToLiveResponse` and its header are set (etcd's
 `leasehttp.NewHandler`, `http.go:116-156`), or not with `200` (`404` where nothing serves the path,
 as on the examples' members, whose peer listeners serve only the raft handler, or no answer). What
-the trust-boundary `EtcdServer.leaseTimeToLive.spec` takes: a follower's `TimeToLiveHTTP` reads the
+`EtcdServer.leaseTimeToLive.spec` takes: a follower's `TimeToLiveHTTP` reads the
 leader's `200` reply and dereferences its response (`http.go:274`).
 
 **False of** a program serving a peer address with another handler that answers that path `200`
