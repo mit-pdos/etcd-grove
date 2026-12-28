@@ -126,7 +126,7 @@ theorem PutResponse.PbModelSize.wp_proof
     isplitr
     · ipureintro
       intro hsz
-      obtain ⟨hsc, -⟩ := Hfsc (hcf rfl)
+      obtain ⟨hsc, -⟩ := Hfsc (hcf rfl hsz)
       subst hsc
       unfold cacheStore at Hif ⊢
       split
@@ -181,13 +181,14 @@ theorem PutResponse.PbModelSize.wp_proof
       intro hsz
       subst hM hrc
       try clear Hif
+      try have hfr' := hcf rfl hsz
       simp only [putRespSize, optLenSize, Option.map] at hsz ⊢
       try (have e1 : uint.nat k1 = hdrSize h := by
-             have := Hk1 (by first | exact Or.inl rfl | exact Or.inr (hcf rfl)) (by omega)
+             have := Hk1 (by first | exact Or.inl rfl | exact Or.inr hfr') (by omega)
              word
            rw [e1, models_lab.pbcodec.w64OfNat k1 _ e1])
       try (have e2 : uint.nat k2 = kvSize k := by
-             have := Hk2 (by first | exact Or.inl rfl | exact Or.inr (hcf rfl)) (by omega)
+             have := Hk2 (by first | exact Or.inl rfl | exact Or.inr hfr') (by omega)
              word
            rw [e2, models_lab.pbcodec.w64OfNat k2 _ e2])
       rw [models_lab.pbcodec.w64OfNat us.len u.length hul]

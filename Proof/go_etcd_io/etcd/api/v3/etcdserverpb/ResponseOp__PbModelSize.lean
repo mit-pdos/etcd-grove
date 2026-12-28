@@ -58,7 +58,7 @@ abbrev respOpSizeT (l : Loc) (c : RespOpC) (cached fr : Bool) : Prop :=
     (App (Val (l @!! go.GoType.PointerType etcdserverpb.ResponseOp.ty @!! go!"PbModelSize"))
       (Val #cached))
   {{ (n : w64), RET #n; ⌜respOpSize c < 2 ^ 63 → sint.Z n = respOpSize c⌝ ∗
-      (⌜cached = false ∧ respOpSize c < 2 ^ 63⌝ -∗ respOpFresh l c) }}
+      (⌜cached = false⌝ -∗ respOpFresh l c) }}
 
 /-- `TxnResponse.PbModelSize.spec`'s triple at one content. -/
 abbrev txnRespSizeT (l : Loc) (t : TxnRespC) (cached fr : Bool) : Prop :=
@@ -67,7 +67,7 @@ abbrev txnRespSizeT (l : Loc) (t : TxnRespC) (cached fr : Bool) : Prop :=
     (App (Val (l @!! go.GoType.PointerType etcdserverpb.TxnResponse.ty @!! go!"PbModelSize"))
       (Val #cached))
   {{ (n : w64), RET #n; ⌜txnRespSize t < 2 ^ 63 → sint.Z n = txnRespSize t⌝ ∗
-      (⌜cached = false ∧ txnRespSize t < 2 ^ 63⌝ -∗ txnRespFresh l t) }}
+      (⌜cached = false⌝ -∗ txnRespFresh l t) }}
 
 /-! ## The running sum's steps -/
 
@@ -109,7 +109,8 @@ theorem respOpSize_step
   simp only [respOpRoC]
   icases Hro with ⟨%Hl, ⟨%iv, #HR, #HO⟩, #Hpb, %Huf⟩
   ihave ⟨Hpf, #Hmf⟩ := respOpSz_fresh_split l ⟨o, u⟩ iv fr $$ HR Hfr
-  ihave ⟨%γ, #Hinv, Hset⟩ := pbFresh_opt etcdserverpb.ResponseOp l u (respOpSize ⟨o, u⟩) fr $$ Hpb Hpf
+  ihave Hpf := guardF_ite fr (respOpSize ⟨o, u⟩) (pbFresh etcdserverpb.ResponseOp l u (respOpSize ⟨o, u⟩)) $$ Hpf
+  ihave ⟨%γ, #Hinv, Hset⟩ := pbFresh_opt etcdserverpb.ResponseOp l u (respOpSize ⟨o, u⟩) (fr && decide (respOpSize ⟨o, u⟩ < 2 ^ 63)) $$ Hpb Hpf
   iunfold pbMsg at Hpb
   icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
   iunfold pbCacheInv at Hinv
@@ -123,7 +124,7 @@ theorem respOpSize_step
   wp_apply (wp_LoadInt32 _ (DFrac.own 1))
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%st, %sc, %o', Hst, Hsc, Ho⟩
-  ihave ⟨Ho, %Hfsc⟩ := pbCacheSt_opt etcdserverpb.ResponseOp l u γ sc o' (respOpSize ⟨o, u⟩) fr $$ Ho Hset
+  ihave ⟨Ho, %Hfsc⟩ := pbCacheSt_opt etcdserverpb.ResponseOp l u γ sc o' (respOpSize ⟨o, u⟩) (fr && decide (respOpSize ⟨o, u⟩ < 2 ^ 63)) $$ Ho Hset
   iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
   iintro Hclose2
   inext
@@ -140,7 +141,7 @@ theorem respOpSize_step
     isplitr
     · ipureintro
       intro hsz
-      obtain ⟨hsc, -⟩ := Hfsc (hcf rfl)
+      obtain ⟨hsc, -⟩ := Hfsc (guardFr (hcf rfl) hsz)
       subst hsc
       unfold cacheStore at Hif ⊢
       split
@@ -150,12 +151,12 @@ theorem respOpSize_step
       · rename_i hle
         simp only [hle, ↓reduceIte] at Hif
         word
-    · iintro %h; cases h.1
+    · iintro %h; cases h
   -- the member: the type switch, joined
   all_goals
     wp_join iprop(∃ nv1 : w64, "n" ∷ n_ptr ↦ nv1 ∗ "m" ∷ m_ptr ↦ l ∗
         "%Hn1" ∷ ⌜respOpSize ⟨o, u⟩ < 2 ^ 63 → sint.Z nv1 = respOpUSize o⌝ ∗
-        "Hmo" ∷ (⌜respOpSize ⟨o, u⟩ < 2 ^ 63⌝ -∗ respOpUFresh iv o) ∗
+        "Hmo" ∷ respOpUFresh iv o ∗
         "cached" ∷ (∃ cv : Bool, cached_ptr ↦ cv)) at next
       with [n m cached] as ⟨%nv1, n, m, %Hn1, Hmo, cached⟩
     rcases o with _ | (r | r | r | t)
@@ -170,16 +171,17 @@ theorem respOpSize_step
       iframe
       isplitr
       · ipureintro; intro _; rfl
-      · iintro -; simp only [respOpUFresh]; itrivial
+      · simp only [respOpUFresh]; itrivial
     · simp only [respOpURo]
       icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
       rcases hiv with ⟨hiv, hw⟩
-      ihave #Hqf := respOpSz_get_range iv r w q hiv fr $$ HW Hmf
+      ihave #Hqg := respOpSz_get_range iv r w q hiv fr $$ HW Hmf
+      ihave #Hqf := guardF_ite fr (rangeRespSize r) (rangeRespFresh q r) $$ Hqg
       subst hiv
       wp_auto
       simp only [decide_eq_false hw]
       wp_auto
-      wp_apply (wp_RangeSize q r _ fr hcf) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, Hkf⟩
+      wp_apply (wp_RangeSize q r _ (fr && decide (rangeRespSize r < 2 ^ 63)) (fun h h' => guardFr (hcf h) h')) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, Hkf⟩
       wp_apply wp_SizeVarint
       try wp_auto
       first | wp_join_done | skip
@@ -194,29 +196,28 @@ theorem respOpSize_step
         intro h
         exact respOpSz_member k _ u.length Hk
           (hb h)
-      · iintro %h
-        iunfold respOpUFresh
+      · iunfold respOpUFresh
         iexists w, q
         iframe HW
         isplitr
         · ipureintro; rfl
-        iapply (respOpSz_fresh_of fr _ hcf (rangeRespFresh q r) (rangeRespSize r)
-          (by have := hb h; have := msgLen_gt (rangeRespSize r); omega))
+        iapply (witF_of fr _ hcf (guardF (rangeRespSize r) (rangeRespFresh q r)))
         isplitr [Hkf]
-        · iexact Hqf
+        · iexact Hqg
         · iintro %h0
           first
-            | exact absurd h0.1 (by decide)
-            | (iapply Hkf; ipureintro; exact h0.2)
+            | exact absurd h0 (by decide)
+            | (iapply guardF_intro; iintro %h1; iapply Hkf; ipureintro; first | exact h1 | exact ⟨rfl, h1⟩)
     · simp only [respOpURo]
       icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
       rcases hiv with ⟨hiv, hw⟩
-      ihave #Hqf := respOpSz_get_put iv r w q hiv fr $$ HW Hmf
+      ihave #Hqg := respOpSz_get_put iv r w q hiv fr $$ HW Hmf
+      ihave #Hqf := guardF_ite fr (putRespSize r) (putRespFresh q r) $$ Hqg
       subst hiv
       wp_auto
       simp only [decide_eq_false hw]
       wp_auto
-      wp_apply (wp_PutSize q r _ fr hcf) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, Hkf⟩
+      wp_apply (wp_PutSize q r _ (fr && decide (putRespSize r < 2 ^ 63)) (fun h h' => guardFr (hcf h) h')) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, Hkf⟩
       wp_apply wp_SizeVarint
       try wp_auto
       first | wp_join_done | skip
@@ -231,29 +232,28 @@ theorem respOpSize_step
         intro h
         exact respOpSz_member k _ u.length Hk
           (hb h)
-      · iintro %h
-        iunfold respOpUFresh
+      · iunfold respOpUFresh
         iexists w, q
         iframe HW
         isplitr
         · ipureintro; rfl
-        iapply (respOpSz_fresh_of fr _ hcf (putRespFresh q r) (putRespSize r)
-          (by have := hb h; have := msgLen_gt (putRespSize r); omega))
+        iapply (witF_of fr _ hcf (guardF (putRespSize r) (putRespFresh q r)))
         isplitr [Hkf]
-        · iexact Hqf
+        · iexact Hqg
         · iintro %h0
           first
-            | exact absurd h0.1 (by decide)
-            | (iapply Hkf; ipureintro; exact h0.2)
+            | exact absurd h0 (by decide)
+            | (iapply guardF_intro; iintro %h1; iapply Hkf; ipureintro; first | exact h1 | exact ⟨rfl, h1⟩)
     · simp only [respOpURo]
       icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
       rcases hiv with ⟨hiv, hw⟩
-      ihave #Hqf := respOpSz_get_delRange iv r w q hiv fr $$ HW Hmf
+      ihave #Hqg := respOpSz_get_delRange iv r w q hiv fr $$ HW Hmf
+      ihave #Hqf := guardF_ite fr (delRangeRespSize r) (delRangeRespFresh q r) $$ Hqg
       subst hiv
       wp_auto
       simp only [decide_eq_false hw]
       wp_auto
-      wp_apply (wp_DelRangeSize q r _ fr hcf) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, Hkf⟩
+      wp_apply (wp_DelRangeSize q r _ (fr && decide (delRangeRespSize r < 2 ^ 63)) (fun h h' => guardFr (hcf h) h')) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, Hkf⟩
       wp_apply wp_SizeVarint
       try wp_auto
       first | wp_join_done | skip
@@ -269,20 +269,18 @@ theorem respOpSize_step
         intro h
         exact respOpSz_member k _ u.length Hk
           (hb h)
-      · iintro %h
-        iunfold respOpUFresh
+      · iunfold respOpUFresh
         iexists w, q
         iframe HW
         isplitr
         · ipureintro; rfl
-        iapply (respOpSz_fresh_of fr _ hcf (delRangeRespFresh q r) (delRangeRespSize r)
-          (by have := hb h; have := msgLen_gt (delRangeRespSize r); omega))
+        iapply (witF_of fr _ hcf (guardF (delRangeRespSize r) (delRangeRespFresh q r)))
         isplitr [Hkf]
-        · iexact Hqf
+        · iexact Hqg
         · iintro %h0
           first
-            | exact absurd h0.1 (by decide)
-            | (iapply Hkf; ipureintro; exact h0.2)
+            | exact absurd h0 (by decide)
+            | (iapply guardF_intro; iintro %h1; iapply Hkf; ipureintro; first | exact h1 | exact ⟨rfl, h1⟩)
     · simp only [respOpURo]
       icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
       rcases hiv with ⟨hiv, hw⟩
@@ -307,20 +305,18 @@ theorem respOpSize_step
       · ipureintro
         intro h
         exact respOpSz_member k _ u.length Hk (hb h)
-      · iintro %h
-        iunfold respOpUFresh
+      · iunfold respOpUFresh
         iexists w, q
         iframe HW
         isplitr
         · ipureintro; rfl
-        iapply (respOpSz_fresh_of fr _ hcf (txnRespFresh q t) (txnRespSize t)
-          (by have := hb h; have := msgLen_gt (txnRespSize t); omega))
+        iapply (witF_of fr _ hcf (txnRespFresh q t))
         isplitr [Hkf]
         · iexact Hqf
         · iintro %h0
           first
-            | exact absurd h0.1 (by decide)
-            | (iapply Hkf; ipureintro; exact h0.2)
+            | exact absurd h0 (by decide)
+            | (iapply Hkf; ipureintro; first | exact h0 | trivial)
   -- the unknown fields, then the cache
   all_goals try wp_auto
   all_goals wp_if_destruct
@@ -359,14 +355,16 @@ theorem respOpSize_step
         | (exfalso; revert Hc; simp; done)
         | (rw [respOpFresh_eq]
            isplitl [Hrf]
-           · unfold pbFresh pbCacheInv
+           · iapply guardF_intro
+             iintro %h1
+             unfold pbFresh pbCacheInv
              iexists γ
              iframe Hinv
              iapply Hrf
-             ipureintro; exact Hc.2
+             ipureintro; exact h1
            iexists iv
            iframe HR
-           iapply Hmo; ipureintro; exact Hc.2)
+           iexact Hmo)
 
 /-! ## `TxnResponse`, frozen, below `N + 1`, over `ResponseOp`'s below `N` -/
 
@@ -409,7 +407,8 @@ theorem txnRespSize_step
   iunfold txnRespSubs at Hro
   icases Hro with ⟨%Hl, ⟨%ph, %s3, %ps3, #F1, #Hh, #F2, #F3, #HS3, #H3s⟩, #Hpb, %Huf⟩
   ihave ⟨Hpf, #Hsf⟩ := txnRespSz_fresh_split l t ph s3 ps3 fr $$ F1 F3 HS3 Hfr
-  ihave ⟨%γ, #Hinv, Hset⟩ := pbFresh_opt etcdserverpb.TxnResponse l t.uf (txnRespSize t) fr $$ Hpb Hpf
+  ihave Hpf := guardF_ite fr (txnRespSize t) (pbFresh etcdserverpb.TxnResponse l t.uf (txnRespSize t)) $$ Hpf
+  ihave ⟨%γ, #Hinv, Hset⟩ := pbFresh_opt etcdserverpb.TxnResponse l t.uf (txnRespSize t) (fr && decide (txnRespSize t < 2 ^ 63)) $$ Hpb Hpf
   iunfold pbMsg at Hpb
   icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
   iunfold pbCacheInv at Hinv
@@ -427,7 +426,7 @@ theorem txnRespSize_step
   wp_apply (wp_LoadInt32 _ (DFrac.own 1))
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%st, %sc, %o', Hst, Hsc, Ho⟩
-  ihave ⟨Ho, %Hfsc⟩ := pbCacheSt_opt etcdserverpb.TxnResponse l t.uf γ sc o' (txnRespSize t) fr $$ Ho Hset
+  ihave ⟨Ho, %Hfsc⟩ := pbCacheSt_opt etcdserverpb.TxnResponse l t.uf γ sc o' (txnRespSize t) (fr && decide (txnRespSize t < 2 ^ 63)) $$ Ho Hset
   iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
   iintro Hclose2
   inext
@@ -444,7 +443,7 @@ theorem txnRespSize_step
     isplitr
     · ipureintro
       intro hsz
-      obtain ⟨hsc, -⟩ := Hfsc (hcf rfl)
+      obtain ⟨hsc, -⟩ := Hfsc (guardFr (hcf rfl) hsz)
       subst hsc
       unfold cacheStore at Hif ⊢
       split
@@ -454,12 +453,12 @@ theorem txnRespSize_step
       · rename_i hle
         simp only [hle, ↓reduceIte] at Hif
         word
-    · iintro %h; cases h.1
+    · iintro %h; cases h
   -- `Header`: its part, joined
   all_goals
     wp_join iprop(∃ nv1 : w64, "n" ∷ n_ptr ↦ nv1 ∗ "m" ∷ m_ptr ↦ l ∗
         "%Hn1" ∷ ⌜txnRespSize t < 2 ^ 63 → sint.Z nv1 = hdrOptSize t.header⌝ ∗
-        "Hhfr" ∷ (⌜txnRespSize t < 2 ^ 63⌝ -∗ hdrOptFresh ph t.header) ∗
+        "Hhfr" ∷ hdrOptFresh ph t.header ∗
         "cached" ∷ cached_ptr ↦ cb) at next
       with [n m cached] as ⟨%nv1, n, m, %Hn1, Hhfr, cached⟩
     · subst hcb
@@ -472,18 +471,21 @@ theorem txnRespSize_step
         first | wp_join_done | skip
         iexists _
         iframe
-        isplitr
-        · ipureintro; intro _; simp [hdrOptSize, EtcdPb.optLenSize]
-        · iintro -; itrivial
+        first
+          | (isplitr
+             · (ipureintro; intro _; simp [hdrOptSize, EtcdPb.optLenSize]; done)
+             · itrivial)
+          | (ipureintro; intro _; simp [hdrOptSize, EtcdPb.optLenSize]; done)
       | some h =>
         simp only [optHdr, hdrOptFresh]
         ihave %Hphn : ⌜ph ≠ null⌝ $$ [Hh]
         · iunfold hdrRoC at Hh; icases Hh with ⟨%H, -⟩; ipureintro; exact H
-        ihave #Hhf := txnRespSz_sub_hdr ph ps3 t h hh fr $$ Hsf
+        ihave #Hhg := txnRespSz_sub_hdr ph ps3 t h hh fr $$ Hsf
+        ihave #Hhf := guardF_ite fr (hdrSize h) (hdrFresh ph h) $$ Hhg
         try wp_auto
         try simp only [decide_eq_false Hphn, Bool.not_false]
         try wp_auto
-        wp_apply (wp_HdrSize ph h _ fr) $$ [$Hpkg $Hh $Hhf] as %k1 ⟨%Hk1, Hhfr⟩
+        wp_apply (wp_HdrSize ph h _ (fr && decide (hdrSize h < 2 ^ 63))) $$ [$Hpkg $Hh $Hhf] as %k1 ⟨%Hk1, Hhfr⟩
         wp_apply wp_SizeVarint
         try wp_auto
         first | wp_join_done | skip
@@ -496,16 +498,14 @@ theorem txnRespSize_step
         · ipureintro
           intro h'
           rw [txnRespSz_hdrSome]
-          exact respOpSz_member k1 _ 0 (Hk1 (by first | exact Or.inl rfl | exact Or.inr (hcf rfl))) (hb h')
-        · iintro %h'
-          iapply (respOpSz_fresh_of fr _ hcf (hdrFresh ph h) (hdrSize h)
-            (by have := hb h'; have := msgLen_gt (hdrSize h); omega))
+          exact respOpSz_member k1 _ 0 (fun hs => Hk1 (by first | exact Or.inl rfl | exact Or.inr (guardFr (hcf rfl) hs)) hs) (hb h')
+        · iapply (witF_of fr _ hcf (guardF (hdrSize h) (hdrFresh ph h)))
           isplitr [Hhfr]
-          · iexact Hhf
+          · iexact Hhg
           · iintro %h0
             first
-              | exact absurd h0.1 (by decide)
-              | (iapply Hhfr; ipureintro; first | exact h0 | exact h0.2 | exact ⟨rfl, h0.2⟩)
+              | exact absurd h0 (by decide)
+              | (iapply guardF_intro; iintro %h1; iapply Hhfr; ipureintro; first | exact h1 | exact ⟨rfl, h1⟩)
   all_goals subst hcb
   -- `Succeeded`: its part, joined
   all_goals
@@ -537,7 +537,7 @@ theorem txnRespSize_step
   all_goals
     ihave HI : (∃ (j : Nat) (nv : w64) (ev : Loc), "i" ∷ i_ptr ↦ W64 j ∗ "n" ∷ n_ptr ↦ nv ∗
         "e" ∷ e_ptr ↦ ev ∗
-        "Hacc3" ∷ (⌜txnRespSize t < 2 ^ 63⌝ -∗ [∗list] q;e ∈ ps3.take j;t.responses.take j, respOpFresh q e) ∗
+        "Hacc3" ∷ ([∗list] q;e ∈ ps3.take j;t.responses.take j, respOpFresh q e) ∗
         "%Hj" ∷ ⌜j ≤ t.responses.length⌝ ∗
         "%Hn3" ∷ ⌜txnRespSize t < 2 ^ 63 →
           sint.Z nv = ((hdrOptSize t.header + txnBoolSize t.succeeded) +
@@ -546,8 +546,7 @@ theorem txnRespSize_step
     · iexists 0, _, _
       iframe
       isplitr
-      · iintro -
-        simp only [List.take_zero]
+      · simp only [List.take_zero]
         iapply BigSepL2.bigSepL2_nil.2; itrivial
       ipureintro
       refine ⟨by omega, ?_⟩
@@ -587,15 +586,14 @@ theorem txnRespSize_step
         rw [hS, respOpsSize_eq]
         omega
       isplitl [Hacc3 Hkwf]
-      · iapply (txnSz_acc_step (fun q e => respOpFresh (GF := GF) q e) ps3 t.responses j p en _ hp hen) $$ Hacc3
-        iapply (txnSz_fresh_of fr _ hcf (respOpFresh p en) (respOpSize en) (txnRespSize t)
-          (fun h => by have := msgLen_gt (respOpSize en); omega))
+      · iapply (accF_step (fun q e => respOpFresh (GF := GF) q e) ps3 t.responses j p en hp hen) $$ Hacc3
+        iapply (witF_of fr _ hcf (respOpFresh p en))
         isplitr [Hkwf]
         · iexact Hxf
         · iintro %h0
           first
-            | exact absurd h0.1 (by decide)
-            | (iapply Hkwf; ipureintro; first | exact h0.2 | exact ⟨rfl, h0.2⟩)
+            | exact absurd h0 (by decide)
+            | (iapply Hkwf; ipureintro; first | exact h0 | trivial)
       ipureintro
       refine ⟨hj, ?_⟩
       rw [txnSz_sum_take_succ _ _ j en hen]
@@ -649,17 +647,19 @@ theorem txnRespSize_step
         | (exfalso; revert Hc; simp; done)
         | (rw [txnRespFresh_eq]
            isplitl [Hrf]
-           · unfold pbFresh pbCacheInv
+           · iapply guardF_intro
+             iintro %h1
+             unfold pbFresh pbCacheInv
              iexists γ
              iframe Hinv
              iapply Hrf
-             ipureintro; exact Hc.2
+             ipureintro; exact h1
            iexists ph, s3, ps3
            iframe F1 F3 HS3
            isplitl [Hhfr]
-           · iapply Hhfr; ipureintro; exact Hc.2
+           · iexact Hhfr
            iapply respOpsFresh_of
-           iapply Hacc3; ipureintro; exact Hc.2)
+           iexact Hacc3)
 
 
 /-! ## The group, by induction on the size -/
@@ -704,8 +704,8 @@ end joint
 
 /-- The owned call's freshness premise split: the cache's value and the member's witness. -/
 theorem respOpSz_ownPre_split (sc : w32) (iv : GoInterface) (c : RespOpC) (cached : Bool) :
-    (if cached then ⌜sc = cacheStore (respOpSize c)⌝ ∗ respOpUFresh (GF := GF) iv c.resp else True) ⊢
-      ⌜cached = true → sc = cacheStore (respOpSize c)⌝ ∗ (if cached then respOpUFresh iv c.resp else True) := by
+    (if cached then ⌜respOpSize c < 2 ^ 63 → sc = cacheStore (respOpSize c)⌝ ∗ respOpUFresh (GF := GF) iv c.resp else True) ⊢
+      ⌜cached = true → respOpSize c < 2 ^ 63 → sc = cacheStore (respOpSize c)⌝ ∗ (if cached then respOpUFresh iv c.resp else True) := by
   cases cached
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro -
@@ -776,6 +776,7 @@ theorem ResponseOp.PbModelSize.wp_proofOwned
     isplitr
     · ipureintro
       intro hsz
+      have hsc := hsc hsz
       refine ⟨?_, hsc⟩
       subst hsc
       unfold cacheStore at Hif ⊢
@@ -786,15 +787,14 @@ theorem ResponseOp.PbModelSize.wp_proofOwned
       · rename_i hle
         simp only [hle, ↓reduceIte] at Hif
         word
-    · iintro %_
-      subst hfr
+    · subst hfr
       simp only [↓reduceIte]
       iexact Hmf
   -- the member: the type switch, joined
   all_goals
     wp_join iprop(∃ nv1 : w64, "n" ∷ n_ptr ↦ nv1 ∗ "m" ∷ m_ptr ↦ l ∗
         "%Hn1" ∷ ⌜respOpSize ⟨o, u⟩ < 2 ^ 63 → sint.Z nv1 = respOpUSize o⌝ ∗
-        "Hmo" ∷ (⌜respOpSize ⟨o, u⟩ < 2 ^ 63⌝ -∗ respOpUFresh iv o) ∗
+        "Hmo" ∷ respOpUFresh iv o ∗
         "cached" ∷ (∃ cv : Bool, cached_ptr ↦ cv) ∗
         "Response" ∷ l.[etcdserverpb.ResponseOp, go!"Response"] ↦ iv) at next
       with [n m cached Response] as ⟨%nv1, n, m, %Hn1, Hmo, cached, Response⟩
@@ -810,16 +810,17 @@ theorem ResponseOp.PbModelSize.wp_proofOwned
       iframe
       isplitr
       · ipureintro; intro _; rfl
-      · iintro -; simp only [respOpUFresh]; itrivial
+      · simp only [respOpUFresh]; itrivial
     · simp only [respOpURo]
       icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
       rcases hiv with ⟨hiv, hw⟩
-      ihave #Hqf := respOpSz_get_range iv r w q hiv fr $$ HW Hmf
+      ihave #Hqg := respOpSz_get_range iv r w q hiv fr $$ HW Hmf
+      ihave #Hqf := guardF_ite fr (rangeRespSize r) (rangeRespFresh q r) $$ Hqg
       subst hiv
       wp_auto
       simp only [decide_eq_false hw]
       wp_auto
-      wp_apply (wp_RangeSize q r _ fr hcf) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, Hkf⟩
+      wp_apply (wp_RangeSize q r _ (fr && decide (rangeRespSize r < 2 ^ 63)) (fun h h' => guardFr (hcf h) h')) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, Hkf⟩
       wp_apply wp_SizeVarint
       try wp_auto
       first | wp_join_done | skip
@@ -834,29 +835,28 @@ theorem ResponseOp.PbModelSize.wp_proofOwned
         intro h
         exact respOpSz_member k _ u.length Hk
           (hb h)
-      · iintro %h
-        iunfold respOpUFresh
+      · iunfold respOpUFresh
         iexists w, q
         iframe HW
         isplitr
         · ipureintro; rfl
-        iapply (respOpSz_fresh_of fr _ hcf (rangeRespFresh q r) (rangeRespSize r)
-          (by have := hb h; have := msgLen_gt (rangeRespSize r); omega))
+        iapply (witF_of fr _ hcf (guardF (rangeRespSize r) (rangeRespFresh q r)))
         isplitr [Hkf]
-        · iexact Hqf
+        · iexact Hqg
         · iintro %h0
           first
-            | exact absurd h0.1 (by decide)
-            | (iapply Hkf; ipureintro; exact h0.2)
+            | exact absurd h0 (by decide)
+            | (iapply guardF_intro; iintro %h1; iapply Hkf; ipureintro; first | exact h1 | exact ⟨rfl, h1⟩)
     · simp only [respOpURo]
       icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
       rcases hiv with ⟨hiv, hw⟩
-      ihave #Hqf := respOpSz_get_put iv r w q hiv fr $$ HW Hmf
+      ihave #Hqg := respOpSz_get_put iv r w q hiv fr $$ HW Hmf
+      ihave #Hqf := guardF_ite fr (putRespSize r) (putRespFresh q r) $$ Hqg
       subst hiv
       wp_auto
       simp only [decide_eq_false hw]
       wp_auto
-      wp_apply (wp_PutSize q r _ fr hcf) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, Hkf⟩
+      wp_apply (wp_PutSize q r _ (fr && decide (putRespSize r < 2 ^ 63)) (fun h h' => guardFr (hcf h) h')) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, Hkf⟩
       wp_apply wp_SizeVarint
       try wp_auto
       first | wp_join_done | skip
@@ -871,29 +871,28 @@ theorem ResponseOp.PbModelSize.wp_proofOwned
         intro h
         exact respOpSz_member k _ u.length Hk
           (hb h)
-      · iintro %h
-        iunfold respOpUFresh
+      · iunfold respOpUFresh
         iexists w, q
         iframe HW
         isplitr
         · ipureintro; rfl
-        iapply (respOpSz_fresh_of fr _ hcf (putRespFresh q r) (putRespSize r)
-          (by have := hb h; have := msgLen_gt (putRespSize r); omega))
+        iapply (witF_of fr _ hcf (guardF (putRespSize r) (putRespFresh q r)))
         isplitr [Hkf]
-        · iexact Hqf
+        · iexact Hqg
         · iintro %h0
           first
-            | exact absurd h0.1 (by decide)
-            | (iapply Hkf; ipureintro; exact h0.2)
+            | exact absurd h0 (by decide)
+            | (iapply guardF_intro; iintro %h1; iapply Hkf; ipureintro; first | exact h1 | exact ⟨rfl, h1⟩)
     · simp only [respOpURo]
       icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
       rcases hiv with ⟨hiv, hw⟩
-      ihave #Hqf := respOpSz_get_delRange iv r w q hiv fr $$ HW Hmf
+      ihave #Hqg := respOpSz_get_delRange iv r w q hiv fr $$ HW Hmf
+      ihave #Hqf := guardF_ite fr (delRangeRespSize r) (delRangeRespFresh q r) $$ Hqg
       subst hiv
       wp_auto
       simp only [decide_eq_false hw]
       wp_auto
-      wp_apply (wp_DelRangeSize q r _ fr hcf) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, Hkf⟩
+      wp_apply (wp_DelRangeSize q r _ (fr && decide (delRangeRespSize r < 2 ^ 63)) (fun h h' => guardFr (hcf h) h')) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, Hkf⟩
       wp_apply wp_SizeVarint
       try wp_auto
       first | wp_join_done | skip
@@ -909,20 +908,18 @@ theorem ResponseOp.PbModelSize.wp_proofOwned
         intro h
         exact respOpSz_member k _ u.length Hk
           (hb h)
-      · iintro %h
-        iunfold respOpUFresh
+      · iunfold respOpUFresh
         iexists w, q
         iframe HW
         isplitr
         · ipureintro; rfl
-        iapply (respOpSz_fresh_of fr _ hcf (delRangeRespFresh q r) (delRangeRespSize r)
-          (by have := hb h; have := msgLen_gt (delRangeRespSize r); omega))
+        iapply (witF_of fr _ hcf (guardF (delRangeRespSize r) (delRangeRespFresh q r)))
         isplitr [Hkf]
-        · iexact Hqf
+        · iexact Hqg
         · iintro %h0
           first
-            | exact absurd h0.1 (by decide)
-            | (iapply Hkf; ipureintro; exact h0.2)
+            | exact absurd h0 (by decide)
+            | (iapply guardF_intro; iintro %h1; iapply Hkf; ipureintro; first | exact h1 | exact ⟨rfl, h1⟩)
     · simp only [respOpURo]
       icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
       rcases hiv with ⟨hiv, hw⟩
@@ -945,20 +942,18 @@ theorem ResponseOp.PbModelSize.wp_proofOwned
       · ipureintro
         intro h
         exact respOpSz_member k _ u.length Hk (hb h)
-      · iintro %h
-        iunfold respOpUFresh
+      · iunfold respOpUFresh
         iexists w, q
         iframe HW
         isplitr
         · ipureintro; rfl
-        iapply (respOpSz_fresh_of fr _ hcf (txnRespFresh q t) (txnRespSize t)
-          (by have := hb h; have := msgLen_gt (txnRespSize t); omega))
+        iapply (witF_of fr _ hcf (txnRespFresh q t))
         isplitr [Hkf]
         · iexact Hqf
         · iintro %h0
           first
-            | exact absurd h0.1 (by decide)
-            | (iapply Hkf; ipureintro; exact h0.2)
+            | exact absurd h0 (by decide)
+            | (iapply Hkf; ipureintro; first | exact h0 | trivial)
   -- the unknown fields, then the cache
   all_goals try wp_auto
   all_goals wp_if_destruct
@@ -1003,8 +998,8 @@ theorem ResponseOp.PbModelSize.wp_proofOwned
 
 /-- The owned call's freshness premise split: the cache's value and the elements' witnesses. -/
 theorem txnRespSz_ownPre_split (sc : w32) (ph : Loc) (ps3 : List Loc) (t : TxnRespC) (cached : Bool) :
-    (if cached then ⌜sc = cacheStore (txnRespSize t)⌝ ∗ txnRespSubFresh (GF := GF) ph ps3 t else True) ⊢
-      ⌜cached = true → sc = cacheStore (txnRespSize t)⌝ ∗
+    (if cached then ⌜txnRespSize t < 2 ^ 63 → sc = cacheStore (txnRespSize t)⌝ ∗ txnRespSubFresh (GF := GF) ph ps3 t else True) ⊢
+      ⌜cached = true → txnRespSize t < 2 ^ 63 → sc = cacheStore (txnRespSize t)⌝ ∗
         (if cached then txnRespSubFresh ph ps3 t else True) := by
   cases cached
   · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -1082,6 +1077,7 @@ theorem TxnResponse.PbModelSize.wp_proofOwned
     isplitr
     · ipureintro
       intro hsz
+      have hsc := hsc hsz
       refine ⟨?_, hsc⟩
       subst hsc
       unfold cacheStore at Hif ⊢
@@ -1092,15 +1088,14 @@ theorem TxnResponse.PbModelSize.wp_proofOwned
       · rename_i hle
         simp only [hle, ↓reduceIte] at Hif
         word
-    · iintro %_
-      subst hfr
+    · subst hfr
       simp only [↓reduceIte]
       iexact Hsf
   -- `Header`: its part, joined
   all_goals
     wp_join iprop(∃ nv1 : w64, "n" ∷ n_ptr ↦ nv1 ∗ "m" ∷ m_ptr ↦ l ∗
         "%Hn1" ∷ ⌜txnRespSize t < 2 ^ 63 → sint.Z nv1 = hdrOptSize t.header⌝ ∗
-        "Hhfr" ∷ (⌜txnRespSize t < 2 ^ 63⌝ -∗ hdrOptFresh ph t.header) ∗
+        "Hhfr" ∷ hdrOptFresh ph t.header ∗
         "cached" ∷ cached_ptr ↦ cb ∗
         "Header" ∷ l.[etcdserverpb.TxnResponse, go!"Header"] ↦ ph) at next
       with [n m cached Header] as ⟨%nv1, n, m, %Hn1, Hhfr, cached, Header⟩
@@ -1114,18 +1109,21 @@ theorem TxnResponse.PbModelSize.wp_proofOwned
         first | wp_join_done | skip
         iexists _
         iframe
-        isplitr
-        · ipureintro; intro _; simp [hdrOptSize, EtcdPb.optLenSize]
-        · iintro -; itrivial
+        first
+          | (isplitr
+             · (ipureintro; intro _; simp [hdrOptSize, EtcdPb.optLenSize]; done)
+             · itrivial)
+          | (ipureintro; intro _; simp [hdrOptSize, EtcdPb.optLenSize]; done)
       | some h =>
         simp only [optHdr, hdrOptFresh]
         ihave %Hphn : ⌜ph ≠ null⌝ $$ [Hh]
         · iunfold hdrRoC at Hh; icases Hh with ⟨%H, -⟩; ipureintro; exact H
-        ihave #Hhf := txnRespSz_sub_hdr ph ps3 t h hh fr $$ Hsf
+        ihave #Hhg := txnRespSz_sub_hdr ph ps3 t h hh fr $$ Hsf
+        ihave #Hhf := guardF_ite fr (hdrSize h) (hdrFresh ph h) $$ Hhg
         try wp_auto
         try simp only [decide_eq_false Hphn, Bool.not_false]
         try wp_auto
-        wp_apply (wp_HdrSize ph h _ fr) $$ [$Hpkg $Hh $Hhf] as %k1 ⟨%Hk1, Hhfr⟩
+        wp_apply (wp_HdrSize ph h _ (fr && decide (hdrSize h < 2 ^ 63))) $$ [$Hpkg $Hh $Hhf] as %k1 ⟨%Hk1, Hhfr⟩
         wp_apply wp_SizeVarint
         try wp_auto
         first | wp_join_done | skip
@@ -1138,16 +1136,14 @@ theorem TxnResponse.PbModelSize.wp_proofOwned
         · ipureintro
           intro h'
           rw [txnRespSz_hdrSome]
-          exact respOpSz_member k1 _ 0 (Hk1 (by first | exact Or.inl rfl | exact Or.inr (hcf rfl))) (hb h')
-        · iintro %h'
-          iapply (respOpSz_fresh_of fr _ hcf (hdrFresh ph h) (hdrSize h)
-            (by have := hb h'; have := msgLen_gt (hdrSize h); omega))
+          exact respOpSz_member k1 _ 0 (fun hs => Hk1 (by first | exact Or.inl rfl | exact Or.inr (guardFr (hcf rfl) hs)) hs) (hb h')
+        · iapply (witF_of fr _ hcf (guardF (hdrSize h) (hdrFresh ph h)))
           isplitr [Hhfr]
-          · iexact Hhf
+          · iexact Hhg
           · iintro %h0
             first
-              | exact absurd h0.1 (by decide)
-              | (iapply Hhfr; ipureintro; first | exact h0 | exact h0.2 | exact ⟨rfl, h0.2⟩)
+              | exact absurd h0 (by decide)
+              | (iapply guardF_intro; iintro %h1; iapply Hhfr; ipureintro; first | exact h1 | exact ⟨rfl, h1⟩)
   all_goals subst hcb
   -- `Succeeded`: its part, joined
   all_goals
@@ -1180,7 +1176,7 @@ theorem TxnResponse.PbModelSize.wp_proofOwned
   all_goals
     ihave HI : (∃ (j : Nat) (nv : w64) (ev : Loc), "i" ∷ i_ptr ↦ W64 j ∗ "n" ∷ n_ptr ↦ nv ∗
         "e" ∷ e_ptr ↦ ev ∗
-        "Hacc3" ∷ (⌜txnRespSize t < 2 ^ 63⌝ -∗ [∗list] q;e ∈ ps3.take j;t.responses.take j, respOpFresh q e) ∗
+        "Hacc3" ∷ ([∗list] q;e ∈ ps3.take j;t.responses.take j, respOpFresh q e) ∗
         "%Hj" ∷ ⌜j ≤ t.responses.length⌝ ∗
         "%Hn3" ∷ ⌜txnRespSize t < 2 ^ 63 →
           sint.Z nv = ((hdrOptSize t.header + txnBoolSize t.succeeded) +
@@ -1189,8 +1185,7 @@ theorem TxnResponse.PbModelSize.wp_proofOwned
     · iexists 0, _, _
       iframe
       isplitr
-      · iintro -
-        simp only [List.take_zero]
+      · simp only [List.take_zero]
         iapply BigSepL2.bigSepL2_nil.2; itrivial
       ipureintro
       refine ⟨by omega, ?_⟩
@@ -1226,15 +1221,14 @@ theorem TxnResponse.PbModelSize.wp_proofOwned
         rw [hS, respOpsSize_eq]
         omega
       isplitl [Hacc3 Hkwf]
-      · iapply (txnSz_acc_step (fun q e => respOpFresh (GF := GF) q e) ps3 t.responses j p en _ hp hen) $$ Hacc3
-        iapply (txnSz_fresh_of fr _ hcf (respOpFresh p en) (respOpSize en) (txnRespSize t)
-          (fun h => by have := msgLen_gt (respOpSize en); omega))
+      · iapply (accF_step (fun q e => respOpFresh (GF := GF) q e) ps3 t.responses j p en hp hen) $$ Hacc3
+        iapply (witF_of fr _ hcf (respOpFresh p en))
         isplitr [Hkwf]
         · iexact Hxf
         · iintro %h0
           first
-            | exact absurd h0.1 (by decide)
-            | (iapply Hkwf; ipureintro; first | exact h0.2 | exact ⟨rfl, h0.2⟩)
+            | exact absurd h0 (by decide)
+            | (iapply Hkwf; ipureintro; first | exact h0 | trivial)
       ipureintro
       refine ⟨hj, ?_⟩
       rw [txnSz_sum_take_succ _ _ j en hen]
@@ -1292,12 +1286,11 @@ theorem TxnResponse.PbModelSize.wp_proofOwned
       intro hsz
       exact ⟨key hsz, cacheStore_of_sum M _ _
         (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩) (key hsz)⟩
-    · iintro %Hc
-      unfold txnRespSubFresh
+    · unfold txnRespSubFresh
       isplitl [Hhfr]
-      · iapply Hhfr; ipureintro; exact Hc
+      · iexact Hhfr
       · iapply respOpsFresh_of
-        iapply Hacc3; ipureintro; exact Hc
+        iexact Hacc3
 
 
 set_option maxHeartbeats 400000000 in

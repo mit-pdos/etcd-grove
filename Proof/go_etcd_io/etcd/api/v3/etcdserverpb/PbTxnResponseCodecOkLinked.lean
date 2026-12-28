@@ -98,6 +98,13 @@ theorem TxnResponse.wp_PbModelAppend : TxnResponse.PbModelAppend.spec (GF := GF)
     DeleteRangeResponse.wp_PbModelAppend ResponseHeader.wp_PbModelAppend
 
 open models_lab.pbcodec in
+theorem TxnResponse.wp_PbModelAppendExact : TxnResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  TxnResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp EncodeBool.wp RangeResponse.wp_PbModelSize
+    PutResponse.wp_PbModelSize DeleteRangeResponse.wp_PbModelSize ResponseHeader.wp_PbModelSize
+    ResponseOp.wp_PbModelSize TxnResponse.wp_PbModelSize ResponseHeader.wp_PbModelAppend
+    RangeResponse.wp_PbModelAppendExact PutResponse.wp_PbModelAppendExact DeleteRangeResponse.wp_PbModelAppendExact
+
+open models_lab.pbcodec in
 theorem ResponseOp.wp_PbModelDecode : ResponseOp.PbModelDecode.spec (GF := GF) (hG := hG) :=
   ResponseOp.PbModelDecode.wp_proof ConsumeFieldTag.wp ConsumeBytes.wp SkipField.wp AppendTag.wp
     (RangeResponse.PbModelDecode.wp_proof ConsumeFieldTag.wp
@@ -205,6 +212,11 @@ theorem pbTxnRespC_ownedOk_linked : PbOwnedOk (pbTxnRespC (GF := GF)) pbTxnRespO
   pbTxnRespC_ownedOk TxnResponse.wp_PbModelSizeOwned TxnResponse.wp_PbModelAppend TxnResponse.PbModelIsInit.wp_proof
     TxnResponse.PbModelIsNil.wp_proof TxnResponse.wp_PbModelUnmarshal TxnResponse.PbModelReset.wp_proof
 
+/-- **`etcdserverpb.TxnResponse`'s generated marshal writes the content's encoding at every size** (`PbExactSeqOk`),
+over its linked proofs. -/
+theorem pbTxnRespC_exactSeqOk_linked : PbExactSeqOk (pbTxnRespC (GF := GF)) pbTxnRespO (fun _ => True) :=
+  pbTxnRespC_exactSeqOk TxnResponse.wp_PbModelSize TxnResponse.wp_PbModelSizeOwned TxnResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
@@ -212,6 +224,7 @@ end linked
 #print axioms pbRespOpC_ownedOk_linked
 #print axioms pbTxnRespC_codecOk_linked
 #print axioms pbTxnRespC_ownedOk_linked
+#print axioms pbTxnRespC_exactSeqOk_linked
 
 end EtcdGrove
 end Perennial
