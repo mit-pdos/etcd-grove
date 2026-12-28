@@ -147,7 +147,7 @@ theorem mvccpb.Event.PbModelSize.wp_proof
     isplitr
     · ipureintro
       intro hsz
-      obtain ⟨hsc, -⟩ := Hfsc (hcf rfl)
+      obtain ⟨hsc, -⟩ := Hfsc (hcf rfl hsz)
       subst hsc
       unfold cacheStore at Hif ⊢
       split
@@ -247,17 +247,18 @@ theorem mvccpb.Event.PbModelSize.wp_proof
     have key : eventSize rc < 2 ^ 63 → sint.Z M = eventSize rc := by
       intro hsz
       subst hM hrc
+      try have hfr' := hcf rfl hsz
       have hV := event_varSize_le t
       have e0 : uint.nat nv0 = varSize (W64 (sint.Z t)) := by (clear_props_except [Hn0, hul, Hif, hV]; word)
       rw [models_lab.pbcodec.w64OfNat nv0 _ e0]
       try clear Hif
       simp only [eventSize, optLenSize, Option.map] at hsz ⊢
       try (have e1 : uint.nat k1 = kvSize h := by
-             have := Hk1 (by first | exact Or.inl rfl | exact Or.inr (hcf rfl)) (by omega)
+             have := Hk1 (by first | exact Or.inl rfl | exact Or.inr hfr') (by omega)
              word
            rw [e1, models_lab.pbcodec.w64OfNat k1 _ e1])
       try (have e2 : uint.nat k2 = kvSize k := by
-             have := Hk2 (by first | exact Or.inl rfl | exact Or.inr (hcf rfl)) (by omega)
+             have := Hk2 (by first | exact Or.inl rfl | exact Or.inr hfr') (by omega)
              word
            rw [e2, models_lab.pbcodec.w64OfNat k2 _ e2])
       rw [models_lab.pbcodec.w64OfNat us.len u.length hul]

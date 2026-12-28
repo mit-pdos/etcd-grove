@@ -44,6 +44,25 @@ abbrev StatusResponse.PbModelAppend.spec : Prop :=
       l.[etcdserverpb.StatusResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ statusRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
 
+/-- **At any content and any size-cache state** (the sub-messages' cached sizes may be stale: the method compares each with what it
+appended): if the method returns `nil`, exactly the content's encoding was appended, and the content marshals. -/
+abbrev StatusResponse.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq ds du : DFrac) (ph pd : Loc) (ss us : GoSlice) (c : StatusRespC)
+    (b : GoSlice) (bs : List w8) (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      statusRespFields (GF := GF) l dq ph pd ss c ∗ ss ↦*{ds} c.errors ∗
+      optHdr ph c.header ∗ optDowngradeInfo pd c.downgradeInfo ∗
+      l.[etcdserverpb.StatusResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.StatusResponse.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      statusRespFields l dq ph pd ss c ∗ ss ↦*{ds} c.errors ∗
+      l.[etcdserverpb.StatusResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗
+        b' ↦* (bs ++ statusRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ ⌜statusRespStrValid c⌝) }}
+
 end spec
 
 end EtcdGrove

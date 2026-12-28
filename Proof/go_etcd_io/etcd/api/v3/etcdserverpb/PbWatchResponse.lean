@@ -23,6 +23,7 @@ module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchResponseWire
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.PbEvent
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbSizeGuard
 
 @[expose] public section
 
@@ -320,10 +321,11 @@ instance watchRespRoC_persistent (l : Loc) (c : WatchRespC) :
     Persistent (watchRespRoC (GF := GF) l c) := by
   unfold watchRespRoC; infer_instance
 
-/-- The sub-messages' size caches fresh, for good: `Header`'s if present, every element's. -/
+/-- The sub-messages' size caches fresh, for good: `Header`'s if present, every element's, each guarded by its own size
+(`guardF`). -/
 def watchRespSubFresh (ph : Loc) (ps : List Loc) (c : WatchRespC) : IProp GF :=
-  iprop((match c.header with | none => True | some h => hdrFresh ph h) ∗
-    [∗list] p;e ∈ ps;c.events, eventFresh p e)
+  iprop((match c.header with | none => True | some h => guardF (hdrSize h) (hdrFresh ph h)) ∗
+    [∗list] p;e ∈ ps;c.events, guardF (eventSize e) (eventFresh p e))
 
 instance watchRespSubFresh_persistent (ph : Loc) (ps : List Loc) (c : WatchRespC) :
     Persistent (watchRespSubFresh (GF := GF) ph ps c) := by
@@ -333,7 +335,7 @@ instance watchRespSubFresh_persistent (ph : Loc) (ps : List Loc) (c : WatchRespC
 /-- **The size caches of the frozen message and its sub-messages fresh, for good** (`pbWatchRespC`'s
 `PbCodecOk` witness). -/
 def watchRespFresh (l : Loc) (c : WatchRespC) : IProp GF :=
-  iprop(pbFresh etcdserverpb.WatchResponse l c.uf (watchRespSize c) ∗
+  iprop(guardF (watchRespSize c) (pbFresh etcdserverpb.WatchResponse l c.uf (watchRespSize c)) ∗
     ∃ (ph : Loc) (ss : GoSlice) (ps : List Loc), l.[etcdserverpb.WatchResponse, go!"Header"] ↦□ ph ∗
       l.[etcdserverpb.WatchResponse, go!"Events"] ↦□ ss ∗ ss ↦*□ ps ∗ watchRespSubFresh ph ps c)
 
@@ -380,7 +382,8 @@ def watchRespOwnFresh (l : Loc) (c : WatchRespC) : IProp GF :=
 
 /-- **The decoded `*WatchResponse` holding `c`** (`PbModelC`'s `decC`, 2026-12-04): as `watchRespOwnP`, but its
 `Header` owned whole (`optHdrDec`: `ResponseHeader`'s owned predicate `hdrDecSt`, the receiver's own allocation) and
-its header's unknown fields valid. `PbOwnedOk`'s first law freezes the header (`watchRespDecC_own`); the client takes
+its header's unknown fields valid, its `Events` slice owned with its spare capacity (the decoder's own `append`s;
+the client appends to it, `watchGRPCStream.run`). `PbOwnedOk`'s first law freezes the header (`watchRespDecC_own`); the client takes
 it owned (`watchRespDecC_split`). -/
 def watchRespDecC (l : Loc) (c : WatchRespC) : IProp GF :=
   iprop(∃ (ph : Loc) (ss : GoSlice) (ps : List Loc) (v : etcdserverpb.WatchResponse), l ↦ v ∗
@@ -388,15 +391,15 @@ def watchRespDecC (l : Loc) (c : WatchRespC) : IProp GF :=
       v.CompactRevision' = c.compactRevision ∧ v.CancelReason' = c.cancelReason ∧
       v.Fragment' = c.fragment ∧ v.Events' = ss ∧ ufWire watchRespSchema c.uf ∧
       (∀ h, c.header = some h → ufWire respHeaderSchema h.uf)⌝ ∗
-    optHdrDec ph c.header ∗ (∃ ds, ss ↦*{ds} ps) ∗ ([∗list] p;e ∈ ps;c.events, eventRoC p e) ∗
-    (∃ du, v.unknownFields' ↦*{du} c.uf))
+    optHdrDec ph c.header ∗ (ss ↦* ps ∗ ownSliceCap Loc ss (DFrac.own 1)) ∗
+    ([∗list] p;e ∈ ps;c.events, eventRoC p e) ∗ (∃ du, v.unknownFields' ↦*{du} c.uf))
 
 open Iris.ProofMode in
 /-- **The decoded object, its header frozen, is an owned one** (`PbOwnedOk`'s first law). -/
 theorem watchRespDecC_own (l : Loc) (c : WatchRespC) (E : CoPset) :
     watchRespDecC (GF := GF) l c ⊢ |={E}=> watchRespOwnC l c := by
   unfold watchRespDecC watchRespOwnC watchRespOwnP
-  iintro ⟨%ph, %ss, %ps, %v, Hl, %Hv, Hh, Hps, Hes, Hu⟩
+  iintro ⟨%ph, %ss, %ps, %v, Hl, %Hv, Hh, ⟨Hps, -⟩, Hes, Hu⟩
   obtain ⟨d0, d1, d2, d3, d4, d5, d6, d7, hu0, hu1⟩ := Hv
   ihave Hh' : |={E}=> optHdr (GF := GF) ph c.header $$ [Hh]
   · cases hh : c.header with
@@ -413,7 +416,7 @@ theorem watchRespDecC_own (l : Loc) (c : WatchRespC) (E : CoPset) :
   · ipureintro
     exact ⟨d0, d1, d2, d3, d4, d5, d6, d7, rfl, hu0⟩
   isplitl [Hps]
-  · iexact Hps
+  · iexists (DFrac.own 1); iexact Hps
   iexact Hu
 
 /-- Any owned `*WatchResponse`. -/
@@ -437,7 +440,7 @@ theorem watchRespDecSt_dec (l : Loc) (c : WatchRespC) (hu : watchRespUfValid c) 
     watchRespDecSt (GF := GF) l c ⊢ |={E}=> watchRespDecC l c := by
   obtain ⟨hu0, hu1, hu2⟩ := hu
   unfold watchRespDecSt watchRespDecC
-  iintro ⟨%v, Hl, Hh, %Hd, ⟨%ps, Hps, -, Hes⟩, HUs, -⟩
+  iintro ⟨%v, Hl, Hh, %Hd, ⟨%ps, Hps, Hcap, Hes⟩, HUs, -⟩
   imod (eventsDec_freeze ps E c.events hu2) $$ Hes with Hes
   imodintro
   iexists v.Header', v.Events', ps, v
@@ -446,8 +449,8 @@ theorem watchRespDecSt_dec (l : Loc) (c : WatchRespC) (hu : watchRespUfValid c) 
   · ipureintro
     obtain ⟨d1, d2, d3, d4, d5, d6⟩ := Hd
     exact ⟨rfl, d1, d2, d3, d4, d5, d6, rfl, hu0, hu1⟩
-  isplitl [Hps]
-  · iexists (DFrac.own 1); iexact Hps
+  isplitl [Hps Hcap]
+  · iframe Hps Hcap
   iexists (DFrac.own 1); iexact HUs
 
 open Iris.ProofMode in
@@ -623,7 +626,7 @@ theorem watchRespDecC_split (l : Loc) (c : WatchRespC) (E : CoPset) :
     (pbWatchRespC (GF := GF)).data.decC l c ⊢ |={E}=> watchRespRest l c ∗ watchRespHdrOwn l c := by
   rw [pbWatchRespC_decC]
   unfold watchRespDecC watchRespRest watchRespHdrOwn
-  iintro ⟨%ph, %ss, %ps, %v, Hl, %Hv, Hh, ⟨%ds, Hps⟩, #Hes, -⟩
+  iintro ⟨%ph, %ss, %ps, %v, Hl, %Hv, Hh, ⟨Hps, -⟩, #Hes, -⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
   rcases v with ⟨st, ph', wi, cr, ca, cv, cn, fr, ss', us, sc'⟩
   simp only at Hv
