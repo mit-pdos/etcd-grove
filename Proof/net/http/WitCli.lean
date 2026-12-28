@@ -260,10 +260,13 @@ theorem reqOwnP_says (Q : HttpPreds GF) (r : Loc) (R : HReq) (K : Body) :
   rw [Heb, Heg, Hen, ← hmeth]
   iframe # ∗
 
-/-- **No request with an empty method** (the counterexample of the independent review of 2026-12-28): under the shared
-reading, where every axiom of the unit holds (`NewRequest_implOk_witness` and the others), `reqOwn` gives a method
-`NewRequest` was given. So `reqOwn` with the method `""` does not follow from the axioms, however a program builds its
-struct. -/
+/-- **A consistency check under one interpretation**, `httpPredsInterp`: there, `reqOwn`'s method is one of the two that
+`NewRequest_spec` allows, so `reqOwn` with the method `""` (the counterexample of the independent review of 2026-12-28) is
+false. This lemma says nothing of the real, opaque predicates, and nothing in Lean checks more. That no proof can reach
+`reqOwn` with `""` from the axioms is reasoning: a proof cannot look inside the opaque predicates, so it would also be one
+under this interpretation, if every axiom that names them holds there (their witnesses, each a separate theorem;
+nothing checks that the list is complete). What the real predicates guarantee is `reqOwnP_says` (one `reqSaysRaw` covers
+all of the request's fields), with the fact that among the axioms only `NewRequest_implOk` produces a `reqSaysRaw`. -/
 theorem reqOwnP_interp_meth (r : Loc) (R : HReq) :
     reqOwnP (httpPredsInterp : HttpPreds GF) r R ⊢ ⌜R.meth = go!"GET" ∨ R.meth = go!"POST"⌝ := by
   iintro Hown

@@ -964,7 +964,14 @@ is a grammar since hNS H7 N5 (2026-12-08, #84 7507725931 C; `examples/premisefix
 one listener (`127.0.0.1:0PORT`, `LocalHost:PORT`); what rules out an alias answering for a protocol is the premise
 `httpProtoAt a`, whose only producer `addr_set_proto` spends `addrUnset a`, given only by `addrs_start` under the
 canonical `Net.addrOk`.
-**Do not reuse this round-tripper premise for a client that follows redirects** (`redirLastOk` is what makes it enough): a followed
+**The post is a direct claim about the real `(*http.Transport).RoundTrip`**; it does not follow from the premise
+`roundTripperOk`. That premise's triple asks `reqCtxBg`, a `*cancelCtx` child of `Background()` (`context.bgCancelChild`), and
+`Get`'s request never has one: its context is `Background()` itself when `tmo` is 0 (`request.go:872-874`) and a `*timerCtx` when
+`tmo > 0` (`client.go:365-374`; `TestGetContext`, `examples/premisefix/httphost/reqshape_test.go`). The premise is kept because its
+`transportOk` part, with `ti.ty`, says which transport it is. The claim holds for both contexts: they have no value but the
+context package's own, so no trace hook runs, and their cause is only ever `DeadlineExceeded` or `Canceled`
+(`notes/axiom-review/http-request-struct.md`, attack 8; `http-clientget.md`, attack 3).
+**Do not reuse these premises for a client that follows redirects** (`redirLastOk` excludes them, so the call sends one request): a followed
 `Location` gives the round tripper a new request, whose URL can have a user and a fragment and whose host's protocol nobody
 gave (`examples/premisefix/httphost/redirect_test.go`, `notes/axiom-review/leasehttp-clientdo.md`).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
