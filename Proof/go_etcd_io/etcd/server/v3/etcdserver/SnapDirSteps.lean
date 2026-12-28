@@ -460,6 +460,141 @@ theorem wp_pin_cur (e : Expr) (Φ : val → IProp GF) (he : toVal e = none) (sd 
 
 end pin
 
+/-! ### The taker's steps on the directory's contents (2026-12-28)
+
+What the owner of a taken file's ticket does to the directory: at the rename's commit (`snapBody_rename`), and once the
+rename is durable (`snapBody_renamed`). The owner opens the invariant itself, in the same step as whatever else it keeps
+of the install (a store keeps the ticket in its own invariant). -/
+
+section taken
+open Iris Iris.BI Iris.ProofMode Iris.Std backend
+
+variable [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+private theorem takeIns {T : GMap w64 TakeSt} {i : w64} {st : TakeSt} (st' : TakeSt) (hT : T.lookup i = some st)
+    (j : w64) : (T.insert i st').lookup j ≠ none ↔ T.lookup j ≠ none := by
+  by_cases h : i = j
+  · subst h
+    have e : (T.insert i st').lookup i = some st' := GMap.lookup_insert _ _ _
+    rw [e, hT]; simp
+  · have e : (T.insert i st').lookup j = T.lookup j := GMap.lookup_insert_ne _ _ h
+    rw [e]
+
+/-- **The rename's step on the directory.** The ticket of a held slot gives the directory's half of the claim on the
+name, its crash promise and the file. Then either the rename does not happen and they go back, or it takes effect at the
+log entry `(x, e)` and the whole claim goes back, past that entry (`takenMoved`): the file is the taker's, and the ticket
+says where the rename is. -/
+theorem snapBody_rename (ne : FsNoErrAll) (sd : GoString) (γd γt : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : SnapRel GF) (i : w64) (J : Ino) (h : NamesH) (is : Ino) (D : backend.Data) :
+    snapDirBody sd γd γt img Rm ∗ snapTicket γt i ((J, h, is, D), none) ⊢
+      nameAtFQH (snap.snapDBPath sd i) (1 : Qp).half J (snap.snapDBName i) h is ∗
+      nameCrash h J (snap.snapDBName i) (durNamed is) ∗ bbolt.fileHoldsMDurS is D ∗ □ img i D ∗
+      ((nameAtFQH (snap.snapDBPath sd i) (1 : Qp).half J (snap.snapDBName i) h is ∗ bbolt.fileHoldsMDurS is D -∗
+          snapDirBody sd γd γt img Rm ∗ snapTicket γt i ((J, h, is, D), none)) ∧
+        (∀ (x : Nat) (e : LogEntry), ⌜e.op.Writes J (snap.snapDBName i)⌝ -∗
+          snapClaim sd i J (h.log x e (GMap.delete (snap.snapDBName i) h.cur)) ==∗
+          (snapDirBody sd γd γt img Rm ∗ snapTicket γt i ((J, h, is, D), some (x, e))))) := by
+  have hfs := theFs_eq GF (ne := ne)
+  iintro ⟨Hb, Ht⟩
+  iunfold snapDirBody at Hb
+  icases Hb with ⟨%M, %E, %F, %Gn, %T, Ha, HT, %hMF, %hTG, %hTn, HM, HF, HTs, HGs, #HEs⟩
+  iunfold snapTicket at Ht
+  ihave %hT := ghost_map_lookup $$ HT Ht
+  icases (BigSepM.bigSepM_delete (Φ := fun (j : w64) (st : TakeSt) => takenSlot sd img Rm j st) hT).1 $$ HTs
+    with ⟨Hs, HTs⟩
+  ihave Hs := (show takenSlot sd img Rm i ((J, h, is, D), none) ⊢ takenHeld sd img Rm i J h is D from .rfl) $$ Hs
+  iunfold takenHeld at Hs
+  isimp only [onFs_some hfs] at Hs
+  icases Hs with ⟨⟨Hn, #Hc, Hf⟩, #Hi, Hh⟩
+  iframe Hn Hc Hf Hi
+  isplit
+  · iintro ⟨Hn, Hf⟩
+    iunfold snapTicket
+    iframe Ht
+    iunfold snapDirBody
+    iexists M, E, F, Gn, T
+    iframe Ha HT HM HF HGs HEs
+    isplitr; · ipureintro; exact hMF
+    isplitr; · ipureintro; exact hTG
+    isplitr; · ipureintro; exact hTn
+    iapply (BigSepM.bigSepM_delete (Φ := fun (j : w64) (st : TakeSt) => takenSlot sd img Rm j st) hT).2
+    iframe HTs
+    iapply (show takenHeld sd img Rm i J h is D ⊢ takenSlot sd img Rm i ((J, h, is, D), none) from .rfl)
+    iunfold takenHeld
+    simp only [onFs_some hfs]
+    iframe Hn Hc Hf Hi Hh
+  · iintro %x %e %hw Hcl
+    imod ghost_map_update (((J, h, is, D), some (x, e)) : TakeSt) $$ HT Ht with ⟨HT, Ht⟩
+    imodintro
+    iunfold snapTicket
+    iframe Ht
+    iunfold snapDirBody
+    iexists M, E, F, Gn, T.insert i ((J, h, is, D), some (x, e))
+    iframe Ha HT HM HF HGs HEs
+    isplitr; · ipureintro; exact hMF
+    isplitr
+    · ipureintro; intro j; rw [takeIns _ hT j]; exact hTG j
+    isplitr
+    · ipureintro; intro j; rw [takeIns _ hT j]; exact hTn j
+    iapply (BigSepM.bigSepM_insert_delete (Φ := fun (j : w64) (st : TakeSt) => takenSlot sd img Rm j st)
+      (m := T) (i := i) (x := (((J, h, is, D), some (x, e)) : TakeSt))).2
+    iframe HTs
+    iapply (show takenMoved sd img Rm i J h is D x e ⊢ takenSlot sd img Rm i ((J, h, is, D), some (x, e)) from .rfl)
+    iapply takenMoved_intro sd img Rm i J h is D x e ne hw
+    iframe Hcl Hc Hi Hh
+
+/-- **The rename is durable.** The ticket of a moved slot ends the slot: the index is gone, and the taker gets its hold
+back in the same step, turning it into the removal fact and what it keeps (`Rq`: a raised counter's authority). -/
+theorem snapBody_renamed (ne : FsNoErrAll) (sd : GoString) (γd γt : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : SnapRel GF) (i : w64) (J : Ino) (h : NamesH) (is : Ino) (D : backend.Data) (x : Nat) (e : LogEntry)
+    (Rq : IProp GF) :
+    snapDirBody sd γd γt img Rm ∗ snapTicket γt i ((J, h, is, D), some (x, e)) ∗ (Rm.hold i ==∗ Rq ∗ □ Rm i) ⊢
+      |==> (snapDirBody sd γd γt img Rm ∗ Rq) := by
+  iintro ⟨Hb, Ht, Hup⟩
+  iunfold snapDirBody at Hb
+  icases Hb with ⟨%M, %E, %F, %Gn, %T, Ha, HT, %hMF, %hTG, %hTn, HM, HF, HTs, HGs, #HEs⟩
+  iunfold snapTicket at Ht
+  ihave %hT := ghost_map_lookup $$ HT Ht
+  icases (BigSepM.bigSepM_delete (Φ := fun (j : w64) (st : TakeSt) => takenSlot sd img Rm j st) hT).1 $$ HTs
+    with ⟨Hs, HTs⟩
+  ihave Hs := (show takenSlot sd img Rm i ((J, h, is, D), some (x, e)) ⊢ takenMoved sd img Rm i J h is D x e
+    from .rfl) $$ Hs
+  imod takenMoved_gone sd img Rm i J h is D x e Rq ne $$ [$Hs $Hup] with ⟨Hg, HRq⟩
+  imod ghost_map_delete $$ HT Ht with HT
+  imodintro
+  iframe HRq
+  have hTi : T.lookup i ≠ none := by rw [hT]; simp
+  have hGi : Gn.lookup i = none := hTn i hTi
+  have eT : ∀ j, i ≠ j → (T.delete i).lookup j = T.lookup j := fun j hj => GMap.lookup_delete_ne _ hj
+  have eG : ∀ j, i ≠ j → (Gn.insert i ()).lookup j = Gn.lookup j := fun j hj => GMap.lookup_insert_ne _ _ hj
+  have eT' : (T.delete i).lookup i = none := GMap.lookup_delete _ _
+  have eG' : (Gn.insert i ()).lookup i = some () := GMap.lookup_insert _ _ _
+  iunfold snapDirBody
+  iexists M, E, F, Gn.insert i (), T.delete i
+  iframe Ha HT HM HF HTs HEs
+  isplitr; · ipureintro; exact hMF
+  isplitr
+  · ipureintro
+    intro j
+    by_cases hj : i = j
+    · subst hj
+      rw [eT', eG']
+      exact ⟨fun _ => (hTG i).1 (.inl hTi), fun _ => .inr (by simp)⟩
+    · rw [eT j hj, eG j hj]; exact hTG j
+  isplitr
+  · ipureintro
+    intro j ht
+    by_cases hj : i = j
+    · subst hj; exact absurd eT' ht
+    · rw [eT j hj] at ht; rw [eG j hj]; exact hTn j ht
+  iapply (BigSepM.bigSepM_insert (Φ := fun (j : w64) (_x : Unit) => takenGone sd Rm j) (m := Gn) (i := i) (x := ())
+    hGi).2
+  iframe Hg HGs
+
+end taken
+
 end snapSteps
 end EtcdGrove
 end Perennial
