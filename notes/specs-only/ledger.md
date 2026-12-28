@@ -1514,6 +1514,17 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-28: `proto.Marshal` of a stored key-value claimed a result at lengths where Go panics (`zp3-ax-streams/2026-12-28`)
+
+- **Spec.** `proto.Marshal.spec` (`Spec/google_golang_org/protobuf/proto/Marshal.lean`): the bytes of a `mvccpb.KeyValue`, `mvcc.kvEncode kv`.
+- **Defect.** An over-claim. The axiom `proto.Marshal.wp_proof` had no size premise, so it gave a result for a key-value of any length. `Marshal`
+  allocates its result with a `make` of the computed size, and Go's `make([]byte, n)` panics (`makeslice: len out of range`) above `2 ^ 48` bytes.
+- **Reach.** None in etcd: mvcc's two callers, `storeTxnWrite.put` and `.delete`, marshal keys and values of at most `etcdKeyMax` bytes.
+- **Evidence.** The proof over the protobuf model's code and the type's generated codec, which needs the bound at the `make`.
+- **Change.** The premise `(mvcc.kvEncode kv).length < 2 ^ 48`, the one `proto.MarshalUser.spec` has. The two callers prove it from `etcdKeyMax`
+  (`kvEncode_length_le`); their specs do not change. The axiom is now a theorem.
+- **Decision.** The premise is accepted by coordinator-E (#102, 8163198967).
+
 ## 2026-12-25: `Stage1.etcdMain_run` no longer asks for the right to listen (`p2-su-listenrev/2026-12-25`)
 
 - **Specs.** `Stage1.mainRows`, `Stage1.mainNamed` (`crash/m1/{EtcdMainLinked,EtcdMainStartLinked}.lean`): proved composition, no top-level result.
