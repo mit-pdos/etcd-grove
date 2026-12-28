@@ -73,7 +73,7 @@ axiom http.Error_implOk 6607680216729667160
 axiom http.Flush_implOk 13989322589123530410
 axiom http.HandleFunc_implOk 5021614881953242516
 axiom http.Handle_implOk 3689897062463831970
-axiom http.NewRequest_implOk 722286770264246288
+axiom http.NewRequest_implOk 3524581067648341745
 axiom http.NewServeMux_implOk 15642602274641025771
 axiom http.ReadAll_ok 9171777479919262253
 axiom http.ReadAll_resp_okP 8748709107946758293
@@ -178,8 +178,8 @@ axiom streamKeyFromCtx.implOk 15922196704783938300
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 7291882762335091289
-axiom txn.WarnOfExpensiveRequest.implOk 6619658438905427305
-axiom txn.WarnOfFailedRequest.implOk 9301573192830215991
+axiom txn.WarnOfExpensiveRequest.implOk 7102490745625202937
+axiom txn.WarnOfFailedRequest.implOk 4015547823118467051
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
@@ -218,10 +218,7 @@ opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.normalizeHost.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.auth.newTokenProviderJWT.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.auth.redactToken.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.leaseTimeToLive.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVars.body
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
