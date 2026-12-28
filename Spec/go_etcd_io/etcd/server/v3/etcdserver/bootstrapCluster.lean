@@ -22,7 +22,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -148,7 +148,7 @@ abbrev bootstrapCluster.specFreshSrcErr (Er : GoInterface → IProp GF) (D : Pro
 /-- Without discovery, `specFreshSrcErr` is `spec`'s first start. -/
 theorem bootstrapCluster.specFreshSrcErr_of (h : bootstrapCluster.spec (GF := GF) (hG := hG)) :
     bootstrapCluster.specFreshSrcErr errNe False (GF := GF) (hG := hG) := by
-  intro cfg U0 U H prt Hnew HD HU Hfips HiOk -
+  intro cfg U0 U H prt Hnew HD HU Hfips HiOk _
   have hend : cfg.DiscoveryCfg'.ConfigSpec'.Endpoints'.len = W64 0 := Classical.byContradiction HD
   iintro %Φ ⟨#Hpkg, #H1, #H2, #H3, #H4, Hsrc⟩ HΦ
   iunfold bootSrc at Hsrc
