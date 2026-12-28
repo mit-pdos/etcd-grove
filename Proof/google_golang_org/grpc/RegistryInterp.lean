@@ -40,7 +40,6 @@ public import Proof.google_golang_org.protobuf.types.known.wrapperspb.PerTypeStr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PerTypeWatch
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PerTypeLeaseKeepAlive
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PerTypeRangeStream
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotModels
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.InvStatusMsg
 
 @[expose] public section
@@ -120,7 +119,6 @@ a stream's request (convention G-6; one registration per type, `etc/ModelParamCh
 `none` for every other type:
 - `wrapperspb.StringValue` (google.golang.org/protobuf v1.36.12 `types/known/wrapperspb/wrappers.pb.go:459`)
   to `pbStringValueST` (`PerTypeStringValue.lean`, `pbStringValueST_reqReg`);
-- `etcdserverpb.SnapshotRequest` to `pbSnapshotRequestT` (`PerTypeSnapshotLinked.lean`, `pbSnapshotRequestT_reg`).
 Each record's `StreamMsgT.ReqSat` is proved beside it. -/
 def streamReqModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] [hG : HeapGS hlc GF] [sem : go.Semantics] : go.GoType → Option (StreamMsgT GF) :=
@@ -128,8 +126,6 @@ def streamReqModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [G
   | .hasLC, h, s => fun T =>
     if T = google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty then
       some (pbStringValueST (GF := GF) (hG := h) (sem := s))
-    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotRequest.ty then
-      some (pbSnapshotRequestT (GF := GF) (hG := h))
     else none
   | _, _, _ => fun _ => none
 
@@ -143,7 +139,6 @@ a stream's reply (convention G-6; one registration per type, `etc/ModelParamChec
   to `v3rpc.pbWatchResponseT` (`PerTypeWatch.lean`, `v3rpc.pbWatchResponseT_reg`);
 - `etcdserverpb.RangeStreamResponse` (`api/etcdserverpb/rpc.pb.go`, its `RangeStreamResponse` type)
   to `v3rpc.pbRangeStreamResponseT` (`PerTypeRangeStream.lean`, `v3rpc.pbRangeStreamResponseT_reg`).
-- `etcdserverpb.SnapshotResponse` to `pbSnapshotResponseT` (`PerTypeSnapshotLinked.lean`, `pbSnapshotResponseT_reg`).
 Each record's `StreamMsgT.RepSat` is proved beside it. -/
 def streamRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] [hG : HeapGS hlc GF] [sem : go.Semantics] : go.GoType → Option (StreamMsgT GF) :=
@@ -155,8 +150,6 @@ def streamRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [G
       some (v3rpc.pbWatchResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.RangeStreamResponse.ty then
       some (v3rpc.pbRangeStreamResponseT (GF := GF) (hG := h) (sem := s))
-    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotResponse.ty then
-      some (pbSnapshotResponseT (GF := GF) (hG := h))
     else none
   | _, _, _ => fun _ => none
 
@@ -213,15 +206,6 @@ theorem pbStringValueST_reqReg_witness :
     google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
     ↓reduceIte]
 
-/-- `pbSnapshotRequestT_reg` with the registry read as `streamReqModelOf.interp`. -/
-theorem pbSnapshotRequestT_reg_witness :
-    streamReqModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotRequest.ty =
-      some (pbSnapshotRequestT (GF := GF)) := by
-  simp (config := { decide := true }) only [streamReqModelOf.interp,
-    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotRequest.ty.eq_1,
-    go.GoType.Named.injEq, ↓reduceIte]
-
 /-- `pbStringValueST_repReg` with the registry read as `streamRepModelOf.interp`. -/
 theorem pbStringValueST_repReg_witness :
     streamRepModelOf.interp GF google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty =
@@ -247,17 +231,6 @@ theorem v3rpc.pbRangeStreamResponseT_reg_witness :
     google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.WatchResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeStreamResponse.ty.eq_1,
-    go.GoType.Named.injEq, ↓reduceIte]
-
-/-- `pbSnapshotResponseT_reg` with the registry read as `streamRepModelOf.interp`. -/
-theorem pbSnapshotResponseT_reg_witness :
-    streamRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotResponse.ty =
-      some (pbSnapshotResponseT (GF := GF)) := by
-  simp (config := { decide := true }) only [streamRepModelOf.interp,
-    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.WatchResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.RangeStreamResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotResponse.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
 theorem etcd_dist.pbDowngradeRequestT_reg_witness :
