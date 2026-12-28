@@ -2,7 +2,7 @@
 upstream: none
 checked: 2026-12-28
 links: []
-blocks-proof: yes
+blocks-proof: no
 ---
 
 # apiserver: the etcd feature check's per-endpoint goroutines race on one shared backoff
@@ -47,14 +47,16 @@ the loop.
 
 ## Proof
 
-yes: a racing access is undefined behavior in GooseLang, which the Kubernetes top-level theorems exclude for every
-thread. `k8s_robust` and `k8s_robust_nocrash` cover it: each store machine connects to the client address of every
+no longer: the pinned fork has the fix (below) since 2026-12-28. Before it, a racing access was undefined behavior in
+GooseLang, which the Kubernetes top-level theorems exclude for every thread. `k8s_robust` and `k8s_robust_nocrash` cover it: each store machine connects to the client address of every
 member (`dist.Deployment`'s `Cluster.Members`, through `Endpoints()` and `newKubeClient`), and `etcd3.New` always calls
 `CheckClient`. So does `k8s_robust_single_process` when its `k1` is at least 2. The proofs hide it behind the axiom
 `defaultFeatureSupportChecker.CheckClient.implOk` (`Proof/k8s_io/apiserver/pkg/storage/feature/ImplOk.lean`: the call
-returns), which the real body does not meet for such a client.
+returns), which the real body did not meet for such a client. Every theorem it reached:
+`notes/axiom-review/k8s-checkclient-race.md`.
 
 ## Fix
 
-Create the `delayFunc` inside the goroutine, so that each endpoint has its own. A local commit on the fork's
-`goose-lean-fmt1` does this, with the test: under `-race` the test fails before it and passes after it.
+Create the `delayFunc` inside the goroutine, so that each endpoint has its own. Fixed in our fork, not upstream:
+https://github.com/upamanyus/kubernetes/pull/1 (`8d8e32e17ee4`, on
+`goose-lean-fmt1`), which `examples/k8s`'s Go modules pin, with the test. Under `-race` (go1.27.3) `TestCheckClientThreeEndpoints` fails before it and passes at `8d8e32e17ee4`.
