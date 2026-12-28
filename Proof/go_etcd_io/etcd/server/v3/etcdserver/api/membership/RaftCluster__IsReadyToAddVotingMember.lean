@@ -28,17 +28,17 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem membership.RaftCluster.IsReadyToAddVotingMember.wp_proofAt
-    (hVoters : membership.RaftCluster.VotingMembers.specAt (GF := GF) (hG := hG))
+theorem membership.RaftCluster.IsReadyToAddVotingMember.wp_proofAt {lock : membership.VoterLock GF}
+    (hVoters : membership.RaftCluster.VotingMembers.specAt (GF := GF) (hG := hG) lock)
     (hStarted : membership.Member.IsStarted.spec (GF := GF) (hG := hG))
     (hInt : zap.Int'.spec (GF := GF) (hG := hG))
     (hIDS : types.ID.String.spec (GF := GF) (hG := hG))
     (hString : zap.String.spec (GF := GF) (hG := hG))
     (hDebug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
-    membership.RaftCluster.IsReadyToAddVotingMember.specAt (GF := GF) (hG := hG) := by
+    membership.RaftCluster.IsReadyToAddVotingMember.specAt (GF := GF) (hG := hG) lock := by
   intro c RM Q lg cid
-  wp_start as ⟨#Hrc, Hcm, #Hlg, #Hlog, #Hcid⟩
+  wp_start as ⟨Hrc, Hcm, #Hlg, #Hlog, #Hcid⟩
   ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   ihave #Ptypes : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []

@@ -1,6 +1,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MemberVals
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ClusterUrls
 
 @[expose] public section
 
@@ -61,10 +62,11 @@ theorem membership.observeMembers_owned (c : Loc) (RM : membership.RcSide GF)
 
 /-- The voter snapshot contains one clone of each non-learner, in ascending ID order.
 The bound follows from the cluster lock's map size bound. -/
-abbrev membership.RaftCluster.VotingMembers.specAt : Prop :=
+abbrev membership.RaftCluster.VotingMembers.specAt
+    (lock : membership.VoterLock GF := membership.isRaftClusterG) : Prop :=
   ∀ (c : Loc) (RM : membership.RcSide GF) (Q : GMap w64 apply.MemberM → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
-      membership.isRaftClusterG c RM ∗ membership.observeMembers c RM Q }}
+      lock c RM ∗ membership.observeMembers c RM Q }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"VotingMembers")) (Val #()))
   {{ (sl : GoSlice), RET #sl; ∃ (mem : GMap w64 apply.MemberM) (l : List (Loc × apply.MemberM)), sl ↦* l.map Prod.fst ∗
       ([∗list] p ∈ l, membership.memberOwnV p.1 p.2) ∗
@@ -73,10 +75,11 @@ abbrev membership.RaftCluster.VotingMembers.specAt : Prop :=
       Q mem ∗ ∃ lid : w64, membership.rcLocalIDAddr c ↦□ lid }}
 
 /- The apply thread can identify the snapshot with its own member map. -/
-abbrev membership.RaftCluster.VotingMembers.spec : Prop :=
+abbrev membership.RaftCluster.VotingMembers.spec
+    (lock : membership.VoterLock GF := membership.isRaftClusterG) : Prop :=
   ∀ (c : Loc) (RM : membership.RcSide GF) (mem : GMap w64 apply.MemberM),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
-      membership.isRaftClusterG c RM ∗ membership.clusterMem c mem }}
+      lock c RM ∗ membership.clusterMem c mem }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"VotingMembers")) (Val #()))
   {{ (sl : GoSlice), RET #sl; ∃ l : List (Loc × apply.MemberM), sl ↦* l.map Prod.fst ∗
       ([∗list] p ∈ l, membership.memberOwnV p.1 p.2) ∗
@@ -85,10 +88,11 @@ abbrev membership.RaftCluster.VotingMembers.spec : Prop :=
       membership.clusterMem c mem ∗ ∃ lid : w64, membership.rcLocalIDAddr c ↦□ lid }}
 
 /- A concurrent RPC needs only the persistent cluster and logging facts. -/
-abbrev membership.RaftCluster.VotingMembers.specRead : Prop :=
+abbrev membership.RaftCluster.VotingMembers.specRead
+    (lock : membership.VoterLock GF := membership.isRaftClusterG) : Prop :=
   ∀ (c : Loc) (RM : membership.RcSide GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
-      membership.isRaftClusterG c RM }}
+      lock c RM }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"VotingMembers")) (Val #()))
   {{ (sl : GoSlice), RET #sl; ∃ (mem : GMap w64 apply.MemberM) (l : List (Loc × apply.MemberM)), sl ↦* l.map Prod.fst ∗
       ([∗list] p ∈ l, membership.memberOwnV p.1 p.2) ∗
@@ -96,9 +100,9 @@ abbrev membership.RaftCluster.VotingMembers.specRead : Prop :=
         (l.map Prod.snd).Pairwise (fun a b => uint.Z a.id ≤ uint.Z b.id)⌝ ∗
       ∃ lid : w64, membership.rcLocalIDAddr c ↦□ lid }}
 
-theorem membership.RaftCluster.VotingMembers.specAt.toOwned
-    (h : membership.RaftCluster.VotingMembers.specAt (GF := GF) (hG := hG)) :
-    membership.RaftCluster.VotingMembers.spec (GF := GF) (hG := hG) := by
+theorem membership.RaftCluster.VotingMembers.specAt.toOwned {lock : membership.VoterLock GF}
+    (h : membership.RaftCluster.VotingMembers.specAt (GF := GF) (hG := hG) lock) :
+    membership.RaftCluster.VotingMembers.spec (GF := GF) (hG := hG) lock := by
   intro c RM mem
   iintro %Φ ⟨Hp, Hrc, Hcm⟩ HΦ
   iapply (h c RM (fun m => iprop(⌜m = mem⌝ ∗ membership.clusterMem c mem))) $$ [Hp Hrc Hcm]
@@ -112,9 +116,9 @@ theorem membership.RaftCluster.VotingMembers.specAt.toOwned
   iframe Hsl Hown Hlid Hcm
   ipureintro; exact Hv
 
-theorem membership.RaftCluster.VotingMembers.specAt.toRead
-    (h : membership.RaftCluster.VotingMembers.specAt (GF := GF) (hG := hG)) :
-    membership.RaftCluster.VotingMembers.specRead (GF := GF) (hG := hG) := by
+theorem membership.RaftCluster.VotingMembers.specAt.toRead {lock : membership.VoterLock GF}
+    (h : membership.RaftCluster.VotingMembers.specAt (GF := GF) (hG := hG) lock) :
+    membership.RaftCluster.VotingMembers.specRead (GF := GF) (hG := hG) lock := by
   intro c RM
   iintro %Φ ⟨Hp, Hrc⟩ HΦ
   iapply (h c RM (fun _ => iprop(True))) $$ [Hp Hrc]
