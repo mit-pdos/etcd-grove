@@ -110,30 +110,30 @@ theorem newClient.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   icases Hvars with ⟨⟨%dsl, #Hdsl, #Hdslok⟩, -, -, -⟩
   wp_auto
   -- the logger: the configuration's, or one of the client's own
-  wp_join iprop(∃ l : Loc, lg_ptr ↦ l ∗ err_ptr ↦ GoInterface.nil ∗ zapLoggerOk l)
-    with [lg err] as ⟨%l, lg, err, #Hzlg⟩
+  wp_join iprop(∃ l : Loc, cfg_ptr ↦ p ∗ lg_ptr ↦ l ∗ err_ptr ↦ GoInterface.nil ∗ zapLoggerOk l)
+    with [cfg lg err] as ⟨%l, cfg, lg, err, #Hzlg⟩
   · by_cases Hlg : cfg.Logger' = null
     · obtain ⟨Hlc, Hmk⟩ := Hmk Hlg
-      rw [Hlg, Hlc]
-      wp_auto
+      rw [Hlc]
+      wp_if_destruct
+      rotate_left
+      · contradiction
       wp_apply Hmk.level
       wp_apply Hmk.create (W8 0) as %l0 ⟨#Hl0, #Hn0⟩
       ihave %Hl0n := zapLoggerOk_ne_null _ $$ Hl0
-      wp_auto
-      rw [decide_eq_false Hl0n]
-      wp_auto
+      wp_if_destruct
+      · contradiction
       wp_apply Hmk.named l0 go!"etcd-client" (by decide) $$ [$Hl0 $Hn0] as %l1 ⟨#Hl1, -⟩
       wp_join_done
       iexists l1
-      iframe lg err Hl1
-    · rw [decide_eq_false Hlg]
-      wp_auto
-      wp_join_done
-      iexists cfg.Logger'
-      iframe lg err
-      iapply zapLoggerOrNil_ok _ Hlg
-      iexact Hlgn
-  wp_auto
+      iframe cfg lg err Hl1
+    · contradiction
+  · by_cases Hlg : cfg.Logger' = null
+    · contradiction
+    iexists cfg.Logger'
+    iframe cfg lg err
+    iapply zapLoggerOrNil_ok _ Hlg
+    iexact Hlgn
   icases typedPointsto_not_null_dup _ _ _ $$ «$r0» with ⟨«$r0», %Hcnn⟩
   iStructNamed «$r0»
   -- the `ctx` field (read-only from here: `isNewClient`'s last conjunct), renamed apart from the

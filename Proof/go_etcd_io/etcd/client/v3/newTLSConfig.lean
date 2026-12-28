@@ -33,16 +33,24 @@ theorem newTLSConfig.wp_proof : newTLSConfig.spec (GF := GF) (hG := hG) := by
     ileft; ipureintro; rfl
   · obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hv
     ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hs
+    iStructNamedSuffix Hs "S"
     wp_auto
     rw [decide_eq_false Hnn]
     wp_auto
-    simp only [h1, h2, h3, h4, h5, h6]
+    rw [h1, h2, h3, h4]
+    wp_auto
+    rw [h5]
+    wp_auto
+    rw [h6]
     wp_auto
     iapply HΦ
     unfold noTLSAt
     iright
     iexists v
-    iframe Hs
+    isplitl
+    · iapply typedPointsto_combine _ _ _ Hnn
+      simp only [TypedPointsto.typedPointstoDef, h1, h2, h3, h4, h5, h6]
+      iframe
     ipureintro; exact ⟨h1, h2, h3, h4, h5, h6⟩
 
 end proof
