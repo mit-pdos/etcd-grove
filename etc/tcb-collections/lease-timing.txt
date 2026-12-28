@@ -71,8 +71,8 @@ nomention ClockStallStep
 # semantics in use satisfies `R`", which names no modified semantics; the 21 axioms that mention it reach it through
 # `leaseAnchor`'s `∃ S, ClockSemOk S` (Perennial's `bootReading`), sound for every `ClockSemOk` semantics.
 # Baseline: written by the first `--check --update` on a built tree (no build on this branch yet).
-axiom EtcdServer.leaseTimeToLive.implOk 2797840969697834983
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 7720019555388809411
+axiom EtcdServer.leaseTimeToLive.implOk 632724426166512964
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 17512058921136271968
 axiom http.ReqContext_implOk 259967162939202464
 axiom leasehttp.ClientDo.implOk 7957212947905707661
 axiom leasehttp.transportErr_notLeaseNotFoundP 8849939304015240732
