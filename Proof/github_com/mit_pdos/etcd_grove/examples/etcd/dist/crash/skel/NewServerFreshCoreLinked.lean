@@ -38,7 +38,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- (G2 r2) **The core, linked**: `NewServer.specFreshK R L` at the seam's law (`bootFreshK.law`) and raft's lend
 (`codeR_lend.law`). -/
-theorem NewServer.wp_specFreshK [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+theorem NewServer.wp_specFreshK [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (L : GooseLocalGS GF) (R : Perennial.EtcdGrove.etcd_dist.Skel.ImgR GF)
     {qo : Option Qp} {Ho : ApplyNames → Perennial.EtcdGrove.etcd_dist.Skel.FreshBackendHo GF}
     (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L true qo Ho)
@@ -119,7 +119,7 @@ theorem NewServer.wp_specFreshK [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
 `MSo := some (fun cl γA => iprop(∀ tag : Option Nat, srvMetaSnap cl γA (rtMeta cl tag)))`,
 and `SelG := fun k => iprop(∃ g : GName, bootSeal g (W64 0) ∗ k g)`, discharging `h34` via `wp_postlock_savedQ_ci`,
 `hSelG` via `selGLaw_exists`, and `hBeAny` via `srvBeHookedAny_ofTM (rtMeta_claimLaw _ none IrB QB)`. -/
-theorem NewServer.wp_specFreshKSaved [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+theorem NewServer.wp_specFreshKSaved [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (L : GooseLocalGS GF) (R : Perennial.EtcdGrove.etcd_dist.Skel.ImgR GF)
     (q : Qp)
     (IrB : backend.BNames → IProp GF := fun _ => iprop(True))
@@ -212,7 +212,7 @@ theorem NewServer.wp_specFreshKSaved [ExtSemantics clockExt] [ClockSemOk] [HasEx
 `lw`-indexed lock family**: instantiates `NewServer.wp_proofFreshCore` at any `TMs : Cluster → GName → TMFam GF`
 satisfying `tmClaimLaw (TMs cl lw) (∃ nm : SrvLate, latePub lw nm)` (e.g. `tm86` + `claim86`), discharging `hBeAny`
 via `srvBeHookedAny_ofTMR` with `#HpubP` at `NewServerFreshCore`'s `srvLpCtx` site. -/
-theorem NewServer.wp_specFreshKSavedGuarded [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+theorem NewServer.wp_specFreshKSavedGuarded [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (L : GooseLocalGS GF) (R : Perennial.EtcdGrove.etcd_dist.Skel.ImgR GF)
     (q : Qp)
     (TMs : Cluster → GName → TMFam GF)
@@ -308,7 +308,7 @@ theorem NewServer.wp_specFreshKSavedGuarded [ExtSemantics clockExt] [ClockSemOk]
 /-- I-L, I-B. (`#92 7699580112`) **Concrete fresh `freshRtMeta` + `ciSavedFresh` + `savedHookQ` + `bootSeal`
 fresh core, linked**: specializes `NewServer.wp_specFreshKSavedGuarded` to
 `TMs := fun cl lw π γB P _ _ => freshRtMeta cl none lw π γB P (IrB γB) (QB γB)` via `freshRtMeta_claimLaw_none`. -/
-theorem NewServer.wp_specFreshKFreshRt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+theorem NewServer.wp_specFreshKFreshRt [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (L : GooseLocalGS GF) (R : Perennial.EtcdGrove.etcd_dist.Skel.ImgR GF)
     (q : Qp)
     (IrB : backend.BNames → IProp GF := fun _ => iprop(True))

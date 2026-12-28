@@ -46,3 +46,15 @@ codex-1's unlanded `518b5a3b9c8` (branches `codex1-*`) also creates
 `TrustedCode/go_etcd_io/etcd/server/v3/auth.lean` and `ManualProof/go_etcd_io/etcd/server/v3/auth.lean` and
 adds `trusted = ["tokenSimple.genTokenPrefix"]` to the toml: whichever lands second takes the union (one
 `trusted` list, both opaques in the TrustedCode file; the ManualProof files are identical).
+
+## 2026-12-28: `redactToken` and `AuthInfoFromTLS` proved over their bodies
+
+Both are translated with their bodies and proved; their two axioms and two opaque bodies are gone, and nothing is
+assumed in their place.
+- `redactToken`: over Perennial's `sha256.Sum256` and this repository's `hex.EncodeToString`. SHA-256 is the extension
+  `sha256Ext sha256NoFilter`, already in the etcd deployments' bundle (`sha256-deployment.md`), so the linked results that
+  reach it take `[HasExt (sha256Ext sha256NoFilter)]` (`etc/link_exts.py`'s `PROPAGATED`); no top-level statement changes.
+- `AuthInfoFromTLS`: over grpc's `peer.FromContext`, translated and proved too (`peer.FromContext.spec`: no peer, or one of
+  the shape `peer.peerCtxOk` gives). A peer's `AuthInfo` is nil or insecure's `info`, so the assertion to
+  `credentials.TLSInfo` fails and the method returns nil. `credentials.TLSInfo` is now a translated struct
+  (`Code/google_golang_org/grpc/credentials.toml` imports `crypto/tls` and `net/url`).

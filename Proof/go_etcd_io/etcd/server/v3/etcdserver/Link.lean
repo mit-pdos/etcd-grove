@@ -1105,6 +1105,8 @@ public import Proof.net.http.WithContextCancel
 public import Proof.bytes.BufferLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.QueryEntryLinked
 public import Proof.net.url.Results
+public import Proof.encoding.hex.Link
+public import Proof.google_golang_org.grpc.peer.FromContext
 public import Proof.time.ClockAtomicLinked
 public import Proof.time.AddMonoInterim
 public import Perennial.Proof.math.bits.Link
@@ -2388,9 +2390,9 @@ theorem auth.authStore.wp_authInfoFromToken :
     auth.authStore.authInfoFromToken.spec (GF := GF) (hG := hG) :=
   auth.authStore.authInfoFromToken.wp_proof auth.authStore.wp_Revision
 
-theorem auth.wp_redactToken :
+theorem auth.wp_redactToken [HasExt (sha256Ext sha256NoFilter)] :
     auth.redactToken.spec (GF := GF) (hG := hG) :=
-  auth.redactToken.wp_proof
+  auth.redactToken.wp_proof EtcdGrove.hex.wp_EncodeToString
 
 theorem auth.authStore.wp_IsAuthEnabled :
     auth.authStore.IsAuthEnabled.spec (GF := GF) (hG := hG) :=
@@ -4544,15 +4546,15 @@ theorem metadata.wp_FromIncomingContext :
     metadata.FromIncomingContext.spec (GF := GF) (hG := hG) :=
   metadata.FromIncomingContext.wp_proof strings.wp_ToLower
 
-theorem auth.authStore.wp_AuthInfoFromCtx [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem auth.authStore.wp_AuthInfoFromCtx [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.AuthInfoFromCtx.spec (GF := GF) (hG := hG) :=
   auth.authStore.AuthInfoFromCtx.wp_proof metadata.wp_FromIncomingContext auth.authStore.wp_authInfoFromToken auth.wp_redactToken zap.wp_String zap.Logger.wp_Warn
 
 theorem auth.authStore.wp_AuthInfoFromTLS :
     auth.authStore.AuthInfoFromTLS.spec (GF := GF) (hG := hG) :=
-  auth.authStore.AuthInfoFromTLS.wp_proof
+  auth.authStore.AuthInfoFromTLS.wp_proof peer.FromContext.wp_proof
 
-theorem auth.authStore.wp_Authenticate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem auth.authStore.wp_Authenticate [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.Authenticate.spec (GF := GF) (hG := hG) :=
   auth.authStore.Authenticate.wp_proof auth.authStore.wp_IsAuthEnabled auth.authStore.wp_Revision auth.wp_redactToken zap.wp_String zap.Logger.wp_Check zapcore.CheckedEntry.wp_Write
 

@@ -21,6 +21,7 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.Base
 public import Perennial.Proof.bytes.Link
 public import Perennial.Proof.context.Link
 public import Perennial.Proof.crypto.rand.Link
+public import Perennial.Proof.crypto.sha256.Link
 public import Perennial.Proof.errors.Link
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.math.big.Link
@@ -31,6 +32,7 @@ public import Perennial.Proof.sync.Link
 public import Perennial.Proof.sync.atomic.Link
 public import Perennial.Proof.time.Link
 public import Proof.encoding.base64.Init
+public import Proof.encoding.hex.Init
 public import Proof.github_com.prometheus.client_golang.prometheus.Init
 public import Proof.go_etcd_io.etcd.api.v3.authpb.Init
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.Init
@@ -38,7 +40,9 @@ public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Init
 public import Proof.go_etcd_io.etcd.pkg.v3.adt.Init
 public import Proof.go_uber_org.zap.Init
 public import Proof.golang_org.x.crypto.bcrypt.Init
+public import Proof.google_golang_org.grpc.credentials.Init
 public import Proof.google_golang_org.grpc.metadata.Init
+public import Proof.google_golang_org.grpc.peer.Init
 public import Proof.errors.NewVar
 public import Proof.errors.NewVarCell
 public import Perennial.Proof.context.NewErrorString

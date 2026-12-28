@@ -61,19 +61,19 @@ variable [NaInvG GF]
 
 /-- **`MainChecked`, the program's entry point, does not panic** (`MainLinked.lean`'s
 `k8s_all.wp_MainChecked`). -/
-theorem k8s_all_MainChecked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [backend.FsNoErrAll] :
+theorem k8s_all_MainChecked [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [backend.FsNoErrAll] :
     k8s_all.MainChecked.spec (GF := GF) (hG := hG) :=
   k8s_all.wp_MainChecked
 
 /-- **`Main` does not panic** (`MainLinked.lean`'s `k8s_all.wp_Main`). -/
-theorem k8s_all_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [backend.FsNoErrAll] :
+theorem k8s_all_Main [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [backend.FsNoErrAll] :
     k8s_all.Main.spec (GF := GF) (hG := hG) :=
   k8s_all.wp_Main
 
 end results
 
 section adequacy
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasSha256
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk
 variable [go_gctx : GoGlobalContext]
 

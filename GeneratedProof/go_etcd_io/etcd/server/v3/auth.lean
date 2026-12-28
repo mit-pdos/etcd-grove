@@ -6,7 +6,9 @@ public import ManualProof.go_etcd_io.etcd.server.v3.auth
 public import Perennial.GeneratedProof.bytes
 public import Perennial.GeneratedProof.context
 public import Perennial.GeneratedProof.crypto.rand
+public import Perennial.GeneratedProof.crypto.sha256
 public import GeneratedProof.encoding.base64
+public import GeneratedProof.encoding.hex
 public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.prometheus.client_golang.prometheus
@@ -16,7 +18,9 @@ public import GeneratedProof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
 public import GeneratedProof.go_etcd_io.etcd.pkg.v3.adt
 public import GeneratedProof.go_uber_org.zap
 public import GeneratedProof.golang_org.x.crypto.bcrypt
+public import GeneratedProof.google_golang_org.grpc.credentials
 public import GeneratedProof.google_golang_org.grpc.metadata
+public import GeneratedProof.google_golang_org.grpc.peer
 public import Perennial.GeneratedProof.math.big
 public import Perennial.GeneratedProof.sort
 public import Perennial.GeneratedProof.strconv

@@ -941,6 +941,8 @@ EXTRA_IMPORTS["--k8s-etcd3"] = EXTRA_IMPORTS.get("--k8s-etcd3", []) + [
     "Proof.encoding.json.Results", "Net.Proof.models_lab.jsoncodec.Linked"]
 # (m1-adv, 2026-12-11) `netutil.stringsToURLs`' `url.Parse` (`=_root_.Perennial.net.url.Parse.wp`)
 EXTRA_IMPORTS["--server"] += ["Proof.net.url.Results"]
+# (axioms, 2026-12-28) `redactToken`'s and `AuthInfoFromTLS`'s `=` callees
+EXTRA_IMPORTS["--server"] += ["Proof.encoding.hex.Link", "Proof.google_golang_org.grpc.peer.FromContext"]
 # The lessor reads time through the linked clock primitives.
 EXTRA_IMPORTS["--server"] += ["Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim"]
 # (S5 stage B, 2026-12-06) `math/bits.Mul64` (Perennial's, an `=` callee) and `Div64` (proved here, 2026-12-07:
