@@ -17,7 +17,7 @@ Defs tier: definitions and lemmas; no proof of a Go function. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUBase
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRestCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataCrash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUSnapDbU
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.PfxCrash
 

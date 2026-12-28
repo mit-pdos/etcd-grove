@@ -224,41 +224,6 @@ def compRestD (C : MemberCl) (id : w64) (γm : GName) (D : backend.Data) : IProp
       (⌜i = W64 0⌝ ∨ srvCIPair C.γ.cl i (metaTermOf D)) ∗
       confAt C.γ.cl (uint.nat i) m ∗ confRowW C.γ.cl i D m)
 
-/-- **`compRestI` splits** into the data rows and the WAL's crash image against raft's durable state (which a crash
-gets from `rnDurK_crash.law`'s post, decision (c)). -/
-theorem compRestI_split (C : MemberCl) (id : w64) (γm : GName) (σ : StorContents) (D : backend.Data)
-    (S : RaftState) :
-    compRestI (GF := GF) C id γm σ D S ⊣⊢ compRestD (GF := GF) C id γm D ∗ wal.crashImageR (GF := GF) C.γ.cl S σ := by
-  unfold compRestI compRestD
-  constructor
-  · iintro ⟨%ρo, %Hk, Hrf, %i, %A, %m, %Hr, Hlb, %Hi, Hmv, Hci, Hca, Hcw, Hw⟩
-    isplitr [Hw]
-    · iexists ρo
-      isplitr; · ipureintro; exact Hk
-      isplitl [Hrf]; · iexact Hrf
-      iexists i, A, m
-      isplitr; · ipureintro; exact Hr
-      isplitl [Hlb]; · iexact Hlb
-      isplitr; · ipureintro; exact Hi
-      isplitl [Hmv]; · iexact Hmv
-      isplitl [Hci]; · iexact Hci
-      isplitl [Hca]; · iexact Hca
-      iexact Hcw
-    iexact Hw
-  · iintro ⟨⟨%ρo, %Hk, Hrf, %i, %A, %m, %Hr, Hlb, %Hi, Hmv, Hci, Hca, Hcw⟩, Hw⟩
-    iexists ρo
-    isplitr; · ipureintro; exact Hk
-    isplitl [Hrf]; · iexact Hrf
-    iexists i, A, m
-    isplitr; · ipureintro; exact Hr
-    isplitl [Hlb]; · iexact Hlb
-    isplitr; · ipureintro; exact Hi
-    isplitl [Hmv]; · iexact Hmv
-    isplitl [Hci]; · iexact Hci
-    isplitl [Hca]; · iexact Hca
-    isplitl [Hcw]; · iexact Hcw
-    iexact Hw
-
 /-- **The components' exports to the member invariant** (`CompExports`, coupling revision §§3.1-3.2): the WAL's
 lifecycle (`walFresh`, `walSaved`), the data's (`dataFresh`, `dataBorn`), the born state's data-side certificates
 (`dataBornCertsAt` at some snapshot index: provisional, the WAL side is to supply the index the first `Save`'s records
@@ -292,33 +257,6 @@ theorem compX_receipt_lent (γrl : GName) :
   iintro ⟨H1, H2⟩
   ihave %h := ghostVar_agree γrl false (1 : Qp) true (1 : Qp).half $$ H1 H2
   cases h
-
-/-- (finding 9 (a)) **The not-born arm at the unlent receipt**: the whole receipt `false` (the slot's arms (ii), (iii),
-(iii′)) gives `compX.unborn`'s raft state back (its lent form refuted), the snapshot map's part unchanged. -/
-theorem compX_unborn_unlent (C : MemberCl) (id : w64) (c : DataN) (g : Perennial.EtcdGrove.Robust.DataG)
-    (γrl : GName) :
-    (compX (GF := GF) C id c g γrl).unborn ∗ ghostVar γrl (1 : Qp) false ⊢
-      ghostVar γrl (1 : Qp) false ∗ raftState C.γ.cl id RaftState.init ∗
-        ∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗
-          (ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∨ ∃ γk : GName, Perennial.EtcdGrove.Robust.dataPin g.γps γk) := by
-  simp only [compX]
-  iintro ⟨⟨(Hr | Hl), Hm⟩, Hg⟩
-  · iframe Hg Hr Hm
-  · iexfalso; iapply compX_receipt_lent γrl; iframe Hg Hl
-
-/-- (finding 9 (a)) **The not-born arm, lent**: the receipt's half and the snapshot map's part give `compX.unborn`
-(its right disjunct). -/
-theorem compX_unborn_lent (C : MemberCl) (id : w64) (c : DataN) (g : Perennial.EtcdGrove.Robust.DataG)
-    (γrl : GName) :
-    ghostVar (GF := GF) γrl (1 : Qp).half true ∗
-        (∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗
-          (ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∨ ∃ γk : GName, Perennial.EtcdGrove.Robust.dataPin g.γps γk)) ⊢
-      (compX C id c g γrl).unborn := by
-  simp only [compX]
-  iintro ⟨Hl, Hm⟩
-  isplitl [Hl]
-  · iright; iexact Hl
-  · iexact Hm
 
 /-- (item (5), H7-d11 2026-12-09; SCAFFOLD's witness table) **One authority on the member's snapshot map**: the
 not-born arm's resource `compX.unborn` and the data body's images before `member/snap` is made (`dataSnapsB … false`)
@@ -364,24 +302,6 @@ def compPendK (γpn γwt : GName) : WalFresh → IProp GF
 
 instance compPendK_timeless (γpn γwt : GName) (k : WalFresh) : Timeless (compPendK (GF := GF) γpn γwt k) := by
   cases k <;> unfold compPendK <;> infer_instance
-
-/-- **The not-written mark as the store's pending mark at a not-pending phase**, both halves the store's. -/
-theorem compPendK_noPend (γpn γwt : GName) (k : WalFresh) (hk : ∀ md, k ≠ .pending md) :
-    Perennial.EtcdGrove.Robust.walNoPendG (GF := GF) γpn ⊢ compPendK γpn γwt k := by
-  iintro H
-  icases Perennial.EtcdGrove.Robust.walNoPendG_halves γpn $$ H with ⟨H1, H2⟩
-  cases k with
-  | pending md => exact absurd rfl (hk md)
-  | none =>
-    simp only [compPendK]
-    isplitl [H1]
-    · iexact H1
-    · ileft; iexact H2
-  | unsaved md =>
-    simp only [compPendK]
-    isplitl [H1]
-    · iexact H1
-    · ileft; iexact H2
 
 /-- (W1 rev., H7-d11 2026-12-09) **The store lends its second half** (at `removeBackendDurably`'s unlink): at a phase
 not pending, the data store's window token refutes the store's `walPendLent` arm (`token_exclusive`), so the second half
@@ -448,20 +368,6 @@ theorem compUnbornK_notPend (γbn : GName) (k k' : WalFresh) (hk' : ∀ md, k' �
   · iframe H1; ileft; iexact H2
   · iframe H1; iright; ipureintro; exact hk'
 
-/-- The not-born mark as the store's halves, the slot's half given out (a fresh boot's allocation, at a phase not
-pending). -/
-theorem compUnbornK_alloc (γbn : GName) (k : WalFresh) (hk : ∀ md, k ≠ .pending md) :
-    Perennial.EtcdGrove.Robust.walUnbornG (GF := GF) γbn ⊢
-      compUnbornK γbn k ∗ Perennial.EtcdGrove.Robust.walUnbornH γbn := by
-  iintro H
-  icases Perennial.EtcdGrove.Robust.walUnbornG_halves γbn $$ H with ⟨H1, H2⟩
-  unfold compUnbornK
-  isplitl [H1]
-  · isplitl [H1]
-    · iexact H1
-    · iright; ipureintro; exact hk
-  · iexact H2
-
 /-- **The store's lifecycle half, not born** (this generation's): the member's lifecycle half at the store's phase
 `w.fresh?`, the generation's not-born mark `walUnbornG γbn` (exclusive; the birth spends it, `walFresh_birth`) and its
 pending mark at the phase (`compPendK`: `walPendG γpn` once the first `Save` is written). (S0 finding 12, coordinator-E
@@ -488,27 +394,6 @@ instance compWalLifeU_timeless (γwf γbn γpn γwt : GName) (w : WalAbs) :
 instance compWalLife_timeless (γwf γbn γpn γwt : GName) (w : WalAbs) :
     Timeless (compWalLife (GF := GF) γwf γbn γpn γwt w) := by
   unfold compWalLife walSaved Perennial.EtcdGrove.Robust.walBornG; infer_instance
-
-/-- **The generation's birth mark refutes the not-born arm** (walBornG's exclusivity at `compWalLife`). -/
-theorem compWalLifeU_born (γwf γbn γpn γwt : GName) (w : WalAbs) :
-    Perennial.EtcdGrove.Robust.walBornG (GF := GF) γbn ∗ compWalLifeU γwf γbn γpn γwt w ⊢ False := by
-  unfold compWalLifeU compUnbornK
-  iintro ⟨#Hb, ⟨%k, -, -, ⟨Hu, -⟩, -⟩⟩
-  iapply Perennial.EtcdGrove.Robust.walBornG_unbornH γbn $$ [Hu]
-  iframe Hb Hu
-
-/-- **Under the generation's birth mark, the store's lifecycle half is its born arm.** -/
-theorem compWalLife_born (γwf γbn γpn γwt : GName) (w : WalAbs) :
-    Perennial.EtcdGrove.Robust.walBornG (GF := GF) γbn ∗ compWalLife γwf γbn γpn γwt w ⊢
-      ∃ md : WalMeta, ⌜w.born⌝ ∗ walSaved γwf md := by
-  unfold compWalLife
-  iintro ⟨#Hb, (Hu | ⟨%md, %hb, #Hs, -⟩)⟩
-  · iexfalso
-    iapply compWalLifeU_born γwf γbn γpn γwt w
-    iframe Hb Hu
-  · iexists md
-    iframe Hs
-    ipureintro; exact hb
 
 /-- **The first start's exclusive area rows** (gap 2, the H7 lead's ruling 2026-12-09): what `wal.Create.specSrv` and the
 data directory's first open take, which the start's `memberAreasFresh0` gives and the components' rest does not hold:
@@ -579,103 +464,6 @@ def walRepCF (C : CoupleCtx) (KBn KBs : IProp GF) (b : DbFresh) (a : WalA GF) : 
         (∃ (i : Nat) (σ : StorContents) (id cid : w64), Perennial.EtcdGrove.Robust.walFilesZ a id cid i σ ∗
           ⌜md = walMetaEnc id cid⌝ ∗ walKBU C KBn KBs b)))
   | .made md (c :: H) m => walRepC a (.made md (c :: H) m)
-
-/-- (Area D) **A torn blank WAL's closed files cross a crash into `walRepCF`'s right disjunct**, at any backend phase
-`b'` (the disjunct carries no `phaseOk`): `walFilesK_nil_crash`. -/
-theorem walRepCF_torn_crash (C : CoupleCtx) (KBn KBs : IProp GF) (b' : DbFresh) (a : WalA GF) (W' : WalFs.WalGS GF)
-    (md : WalMeta) :
-    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
-      (∃ (i : Nat) (σ : StorContents) (id cid : w64), Perennial.EtcdGrove.Robust.walFilesZ a id cid i σ ∗ ⌜md = walMetaEnc id cid⌝) ∗
-      walKBU C KBn KBs b' ⊢
-      walRepCF C KBn KBs b' { a with W := W' } (.made md [] 0) := by
-  iintro ⟨Hc, Hf, HK⟩
-  ihave H := Perennial.EtcdGrove.Robust.walFilesK_nil_crash a W' md $$ [Hc Hf]
-  · iframe Hc Hf
-  simp only [walRepCF]
-  isplitr
-  · ipureintro; trivial
-  iright
-  icases H with ⟨%i, %σ, %id, %cid, Hk, %hmd⟩
-  iexists i, σ, id, cid
-  iframe Hk HK
-  ipureintro; exact hmd
-
-/-- `walRepC .none` is a `walRepCF … .none` (`walNoneT`'s first two disjuncts), with the unshot witness. -/
-theorem walRepCF_none (C : CoupleCtx) (KBn KBs : IProp GF) (b : DbFresh) (a : WalA GF) :
-    walRepC a .none ∗ KBn ⊢ walRepCF C KBn KBs b a .none := by
-  iintro ⟨H, HK⟩
-  simp only [walRepCF]
-  iframe HK
-  iapply Perennial.EtcdGrove.Robust.walRepC_noneT a $$ H
-
-/-- **(P) The pending mark refutes a not-born phase before the first `Save`'s write** (`walPendG`'s exclusivity at
-`compWalLifeU`): the phase is `.pending`. -/
-theorem compWalLifeU_pend (γwf γbn γpn γwt : GName) (w : WalAbs) :
-    Perennial.EtcdGrove.Robust.walPendG (GF := GF) γpn ∗ compWalLifeU γwf γbn γpn γwt w ⊢
-      ⌜∃ md, w.fresh? = some (.pending md)⌝ := by
-  unfold compWalLifeU
-  iintro ⟨#Hp, ⟨%k, %hk, -, -, Hk⟩⟩
-  cases k with
-  | pending md => ipureintro; exact ⟨md, hk⟩
-  | none =>
-    iexfalso
-    unfold compPendK
-    icases Hk with ⟨Hk, -⟩
-    iapply Perennial.EtcdGrove.Robust.walPendG_noPendH γpn
-    iframe Hp Hk
-  | unsaved md =>
-    iexfalso
-    unfold compPendK
-    icases Hk with ⟨Hk, -⟩
-    iapply Perennial.EtcdGrove.Robust.walPendG_noPendH γpn
-    iframe Hp Hk
-
-/-- **(P) The crash reads the generation's mark off the store's lifecycle half**: at a pending or born phase, the
-half lends a mark `Q` that refutes the run's keep slot's half of the not-born mark (S0 finding 12): the persistent
-`walBornG γbn` once born, else (`.pending`, where the store holds both halves) `walPendG γpn` with the whole not-born
-mark `walUnbornG γbn`; the half is back once `Q` is. -/
-theorem compWalLife_mark (γwf γbn γpn γwt : GName) (w : WalAbs)
-    (hw : (∃ md, w.fresh? = some (.pending md)) ∨ w.born) :
-    compWalLife (GF := GF) γwf γbn γpn γwt w ⊢ ∃ Q : IProp GF,
-      ⌜Q ∗ Perennial.EtcdGrove.Robust.walUnbornH γbn ⊢ False⌝ ∗ Q ∗ (Q -∗ compWalLife γwf γbn γpn γwt w) := by
-  unfold compWalLife compWalLifeU compUnbornK
-  iintro (⟨%k, %hk, Hf, ⟨Hu, Hu2⟩, Hk⟩ | ⟨%md, %hb, #Hs, #Hb⟩)
-  · cases k with
-    | pending md =>
-      icases Hu2 with (Hu2 | %hnp)
-      · ihave Hg := Perennial.EtcdGrove.Robust.walUnbornH_join (GF := GF) γbn $$ [Hu Hu2]
-        · iframe Hu Hu2
-        iexists iprop(Perennial.EtcdGrove.Robust.walUnbornG (GF := GF) γbn)
-        isplitr
-        · ipureintro; exact Perennial.EtcdGrove.Robust.walUnbornG_unbornH γbn
-        iframe Hg
-        iintro Hg
-        icases Perennial.EtcdGrove.Robust.walUnbornG_halves γbn $$ Hg with ⟨Hu, Hu2⟩
-        ileft; iexists (WalFresh.pending md)
-        isplitr
-        · ipureintro; exact hk
-        iframe Hf Hk Hu
-        ileft; iexact Hu2
-      · exact absurd rfl (hnp md)
-    | none =>
-      exfalso
-      rcases hw with ⟨md, hmd⟩ | hb
-      · rw [hk] at hmd; cases hmd
-      · rcases w with _ | ⟨_, _ | ⟨_, _⟩, _ | _⟩ <;> simp_all [WalAbs.fresh?, WalAbs.born]
-    | unsaved md' =>
-      exfalso
-      rcases hw with ⟨md, hmd⟩ | hb
-      · rw [hk] at hmd; cases hmd
-      · rcases w with _ | ⟨_, _ | ⟨_, _⟩, _ | _⟩ <;> simp_all [WalAbs.fresh?, WalAbs.born]
-  · iexists iprop(Perennial.EtcdGrove.Robust.walBornG (GF := GF) γbn)
-    isplitr
-    · ipureintro; exact Perennial.EtcdGrove.Robust.walBornG_unbornH γbn
-    iframe Hb
-    iintro -
-    iright; iexists md
-    isplitr
-    · ipureintro; exact hb
-    iframe Hs
 
 end split
 
@@ -779,29 +567,6 @@ instance compIdsK_persistent (C : MemberCl) (id : w64) (γd γbn : GName) (L : G
     Persistent (compIdsK (GF := GF) C id γd γbn L) := by
   unfold compIdsK; infer_instance
 
-/-- **The keep**: the cluster's facts, and the running generation's stores at their names `n` (P-C2) with their crash
-tokens (the data store `isDataStore` at `n.g`, the WAL store `walStore` at `n.γw` over `walRepR n.a n.γk n.γhw` (P-C1:
-closed, or open at the handle the one-shot `γhw` names) with the store's lifecycle half `compWalLife`), the member
-invariant with its crash token, and the run's keep slot `P.srvK` at `n.γs` with its token (raft's durability and the WAL area's keep, which
-`NewServer` allocates; the raft arm's crash token is in its arms, since raft's `νk.x` must be the one inside
-`srvDurKeep`). (The H7 lead's ruling 2026-12-09) The data component's roots are the WAL area's, `N.c.R = n.a.R`
-(this generation's custody: one machine, one root set; the crash's tree step needs it), from the disk (`compDiskI`/
-`compDiskF`). ((a′), H7-d11 2026-12-09) The data store's guard is the WAL store's birth mark, `n.g.γbn = n.γbn` (the
-not-born crash hands `compWalLife`'s `walUnbornG n.γbn` to the data body as `dataUnbornIn n.g`); (W1, 2026-12-09) its
-removal window's lent half is the WAL store's pending mark's, `n.g.γpn = n.γpn`. Provisional: `keep`
-and `code` name the stores separately (both `∃`); M3 ties them (a pin at `γm`). -/
-def compKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF)
-    (γm : GName) (L : GooseLocalGS GF) : IProp GF :=
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  iprop(memberCrash.memberClusterFacts C ∗
-    ∃ (N : CompN) (n : CompRN GF) (γt γtw γtm : GName),
-      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
-      isDataStore N.c (P.cl.at N.γkb) n.g γt ∗ token (GF := GF) γt ∗
-      walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
-        (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ compIdsK C id N.c.γd n.γbn L ∗ token (GF := GF) γtw ∗
-      memberInvR (compX C id N.c n.g n.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) N.γwf N.c.γf γtm n.γnm n.γhw n.γds ∗ token (GF := GF) γtm ∗
-      P.srvK L N n ∗ token (GF := GF) n.γs)
-
 /-- **The boot program's side** (`slotCode`'s shape at the component handles): the two stores, the data directory's
 custody over them (`P.dirC`), raft's log invariant, the request ids and the KV member, at request names whose KV names
 agree with the cluster's, raft's names the member's (at the registry `r`), auth off, the directory state's mode. -/
@@ -817,17 +582,7 @@ def compCode (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     P.dirC L N n ρ dsd ∗
     srvRaftLogInv ρ.rd.raft ∗ srvReqIds ρ E₀ id ∗ MemberDir.kvMember ρ E₀)
 
-/-- **The components as a member-disk interface.** (S1, d26b 2026-12-11) Its protocol state is `compProto`
-(`slotProto` until then). -/
-abbrev I_comp (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF) :
-    MemberDiskI GF where
-  disk γm L ds := compDisk C cfg id P γm L ds
-  proto γm L ds := compProto (hG := ⟨G, atCtx L⟩) C id γm ds
-  keep := compKeep C cfg id P
-  code := compCode C cfg id P
-
 end defs
-
 
 end Robust
 end etcd_dist

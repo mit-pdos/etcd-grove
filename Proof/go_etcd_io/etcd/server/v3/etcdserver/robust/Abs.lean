@@ -224,10 +224,6 @@ theorem dataAbsCrash_of_rest {d d' : DataAbs} (hr : d.rest) (h : dataAbsCrash d 
   · cases d; simp only [DataAbs.rest] at hr; subst hr; rfl
   · simp only [DataAbs.rest] at hr; rw [hr] at hD; cases hD
 
-/-- **Crash idempotence** for the data directory. -/
-theorem dataAbsCrash_idem {d d' d'' : DataAbs} (h : dataAbsCrash d d') (h' : dataAbsCrash d' d'') : d'' = d' :=
-  dataAbsCrash_of_rest (dataAbsCrash_rest h) h'
-
 theorem dataAbsCrash_total (d : DataAbs) : ∃ d', dataAbsCrash d d' := ⟨_, .inl rfl⟩
 
 /-- A crash leaves a backend a crash of `d` may leave. -/

@@ -20,7 +20,7 @@ weakening to `dbIdle`. Here:
 Defs tier: definitions and lemmas. -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRestCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataCrash
 
 @[expose] public section
 

@@ -24,7 +24,15 @@ Two differences from `wal.Discard`'s twin, both forced by the code:
 Defs tier: definitions and lemmas, no proof of a Go function. -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFDataDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRealize
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootFirstComp
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalFreshOps
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRestartOpen
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeepDbOff
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFWalOps
 
 @[expose] public section
 

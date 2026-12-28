@@ -17,7 +17,9 @@ Defs tier: lemmas over hypotheses, no proof of a Go function. -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalKeepK
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalBornCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalReads
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestart
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Crash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RaftProto
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.RaftInitFresh
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendKeep
@@ -41,11 +43,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- **The born WAL at rest after the crash, at its abstract state** (`RestW`): the next generation's `walBornC` at a
-history `Hc` whose recomputed state (at the WAL's metadata, synced through) is `w`. -/
-def bornRestW (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m : Nat) (w : WalAbs) : IProp GF :=
-  iprop(∃ Hc : WalHist, ⌜w = walAbsOfHist h.md Hc Hc.length⌝ ∗ walBornC h W' md m Hc)
 
 /-- **What the WAL store's crash leaves of a WAL whose history raft holds** (`compCrash_walOpen`'s lent arm): the
 crash view at the next generation's names `W'`, the lent marker, the next generation's lock token and the WAL
@@ -87,44 +84,6 @@ theorem raftProtoX_of_crashW (cl : Cluster) (id : w64) (S : RaftState) (σ : Sto
     iexists l
     iframe Hl
     ipureintro; exact ⟨hb, hda⟩
-
-/-- **The WAL keep's crash law at the dist's real rows** (`walKeep_crashK` at `RestW := bornRestW`,
-`Proto := raftProtoX`; the WAL store's part `WS` its crash's residue). -/
-theorem walKeep_crashK_born (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (W' : WalFs.WalGS GF)
-    (md : WalMeta) (m : Nat) (WLb : Nat → IProp GF) (hWLb : ∀ j, WLb j ⊢ rnCommitLb νk.γc j) :
-    letI := srvStor (GF := GF) γn;
-    etcd_dist.Skel.walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb (walHandedNz νk.ν)
-      iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝)
-      iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗
-        (crashed -∗ |={⊤}=> bornResidue h W' md m)) iprop(emp) iprop(emp)
-      (bornRestW h W' md m) (raftProtoX γn.cl id) := by
-  letI := srvStor (GF := GF) γn
-  refine walKeep_crashK γn id νk h (bornRestW h W' md m) (raftProtoX γn.cl id) _ _ _ WLb hWLb ?_ ?_
-  · iintro HWS - #Hcr
-    imod HWS $$ Hcr with Hres
-    iunfold bornResidue at Hres
-    ihave Hcb := walRepR_born_crash h W' md m ((⊤ \ ↑rnDurKN) \ ↑walHistKN) $$ Hres
-    imodintro
-    isplitl []
-    · itrivial
-    iintro %Hs %n %_ - - Hr #Hsy
-    imod Hcb $$ %Hs %n Hr Hsy with ⟨Hr, %j, %hj, Hf⟩
-    imodintro
-    iframe Hr
-    iexists j
-    isplitr
-    · ipureintro; exact hj
-    iintro %σ %hσ
-    ihave Hb := Hf $$ %σ %hσ
-    iunfold bornRestW
-    iexists Hs.take j
-    iframe Hb
-    ipureintro
-    have hl : (Hs.take j).length = j := by simp; omega
-    rw [hl]
-  · intro S σ l Hc
-    iintro HS Hv %hf #Hsc #Hl
-    iapply (raftProtoX_of_crashW γn.cl id S σ l Hc h.md hf) $$ HS Hv Hsc Hl
 
 /-- **The dist's certificate of record `0`** (C9; `SDK`'s `0` arm does not carry it): the backend's durable floor is at
 least `0` (`monoNatLbOwn_0`). -/

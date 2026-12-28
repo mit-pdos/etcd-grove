@@ -47,38 +47,6 @@ private theorem durShares_valid_2 (γ : RaftNames) (id : w64) (q1 q2 : Qp) (E1 E
   ihave %H := ghostMapAuth_valid_2 γa' q1 q2 E1.acks E2.acks $$ Ha Ha'
   ipureintro; exact H.1
 
-/-- **Node `id`'s durable state is exclusive**, at a mask holding the cluster's namespace `N`. -/
-theorem raftState_excl (γ : Cluster) (N : Namespace) (id : w64) (S S' : RaftState) (E : CoPset)
-    (HE : ↑N ⊆ E) :
-    ⊢ isCluster (GF := GF) γ N -∗ raftState γ id S -∗ raftState γ id S' ={E}=∗ False := by
-  iintro #Hcl H1 H2
-  iunfold isCluster at Hcl
-  iunfold ApiImpl.isClusterU at Hcl
-  icases Hcl with ⟨-, #Hci, -⟩
-  iunfold ApiImpl.clusterInv at Hci
-  icases Hci with ⟨%HNs, -⟩
-  have hS : (↑(slotN γ.raft id) : CoPset) ⊆ E := fun p hp => HE p (nclose_subseteq N "raft" p (by
-    have h := nclose_subseteq (raftN γ.raft .@ "slot") id p hp
-    have h' := nclose_subseteq (raftN γ.raft) "slot" p h
-    unfold raftN at h'; rw [HNs] at h'; exact h'))
-  iunfold raftState at H1 H2
-  iunfold ApiImpl.raftStateU at H1 H2
-  icases H1 with ⟨H1, -, -⟩
-  icases H2 with ⟨H2, -, -⟩
-  iunfold ownDurGhost at H1 H2
-  icases H1 with ⟨%E1, Hsh1, -, #Hsi⟩
-  icases H2 with ⟨%E2, Hsh2, -, -⟩
-  icases durShares_agree γ.raft id _ _ E1 E2 $$ Hsh1 Hsh2 with ⟨Hsh1, Hsh2, %he⟩
-  subst he
-  ihave Hsh := (durShares_combine γ.raft id E1).1 $$ [Hsh1 Hsh2]
-  · iframe Hsh1 Hsh2
-  iunfold slotInv at Hsi
-  iinv Hsi with Hb Hclose
-  iunfold slotBody at Hb
-  icases Hb with ⟨%γs, %E0, %g, %hd, %Q, %Mq, >%-, >Hsh0, -⟩
-  ihave %Hq := durShares_valid_2 γ.raft id 1 (1 : Qp).half E1 E0 $$ Hsh Hsh0
-  exact absurd Hq (Qp_one_add_not_le _)
-
 /-- **Node `id`'s durable state is exclusive**, at `⊤` (no cluster premise). -/
 theorem raftState_excl_top (γ : Cluster) (id : w64) (S S' : RaftState) :
     ⊢ raftState (GF := GF) γ id S -∗ raftState γ id S' ={⊤}=∗ False := by

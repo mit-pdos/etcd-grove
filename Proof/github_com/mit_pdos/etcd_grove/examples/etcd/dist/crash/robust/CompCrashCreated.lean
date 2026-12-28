@@ -13,7 +13,22 @@ Defs tier: definitions and lemmas (no `wp_proof`).
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrashUnborn
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.RestartComp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRealize
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalReads
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestart
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Crash
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberWalBoot
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.TreeSplitK
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataCrash
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompFirst
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.CrashImageKRF
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrashClosed
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrashBorn
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRestCrash
+public import Proof.go_etcd_io.raft.v3.RaftStateExcl
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashSteps
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalCreateOps
 
 @[expose] public section
 
@@ -97,68 +112,6 @@ abbrev compCrashCreated.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
       -- (`compX_unborn_unlent`)
       ghostVar n.γrl (1 : Qp) false ={⊤}=∗
       ∃ γm' : GName, compDiskF C cfg id P L' ∗ compProtoF (hG := ⟨G, atCtx L'⟩) C id γm')
-
-/-- (F12, E #84 7583522533) **`compCrashCreated.law` holds**: the store at `Create`'s shot is its open arm at `h`,
-unsaved, with a server's metadata (`compCreated_row`: the closed and fresh arms, `.none` and the closed form refuted);
-the history `[]` the slot holds crashes to an unsaved row (`compCreatedRow_crash`, the `.none` outcome under `False`),
-inside the data's crash; the rest is `compCrash_unbornTail` with the slot's `srvWalKeep h`, the receipt (finding 9 (a):
-`compX_unborn_unlent` gives `raftState init`) and the payload's `.none` witness, vacuous at the unsaved row (the unsaved WAL's tie and the
-backend-removed flag are not needed: the row is unsaved whatever the backend, so the tail's `hUC` is vacuous). -/
-theorem compCrashCreated_holds (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
-    (P : CompP etcdDistGF) : compCrashCreated.law C cfg id P := by
-  intro L L' V' N n h w k b s d ph x hN hk hnp hph hWA hRB
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  letI : CrashGS etcdDistGF := (atCtx L).goose_crashGS
-  have hN0 := hN
-  obtain ⟨hdd, hwa, hR', hgeo, hγbn, hγpn⟩ := hN0
-  iintro #Hcf #Hcr #Hos Hrest Hic Hlc Hwr #Hai Hf1 Hf2 Hdf Hun Hrs Hti Hunb #Hids Hbody #HH Htok Harm Hrl
-  iunfold compArmCreated at Harm
-  icases Harm with ⟨%ha, #Hs, Hk, HH0⟩
-  rw [← ha] at hgeo
-  obtain ⟨hne, hr, hia, hcl, hfit, hpa⟩ := hgeo
-  have hpa' : h.dir = srvWalDirOf N.c.dd ∧ WalFs.InArea h.r h.dir go!"wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir :=
-    ⟨hpa.1, hia, hpa.2.1, hpa.2.2⟩
-  -- the store's open arm at `Create`'s shot: unsaved, a server's metadata
-  icases compCreated_row n.a n.γk n.γhw n.γnm n.γds h ha w k hk hnp $$ [Hwr HH0] with ⟨%hc, HH0⟩
-  · iframe Hwr Hs HH0
-  -- (hKBnone (C′)) the tie's lineage witness at the unsaved WAL: the shot side, or the unshot one with the backend at a
-  -- phase `.none` admits
-  ihave HKb : iprop(P.cl.KBshot N.γkb ∨ (⌜Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b⌝ ∗ (P.cl.at N.γkb).KBnone))
-      $$ [Hti]
-  · obtain ⟨md, rfl⟩ := hc.1
-    isimp only [phaseTie, compX] at Hti
-    icases Hti with (⟨-, -, HKs⟩ | ⟨-, HKs⟩ | ⟨%hpn, HKn⟩)
-    · ileft; iexact HKs
-    · ileft; iexact HKs
-    · iright; iframe HKn; ipureintro; exact hpn
-  ihave #Hd0 : iprop(letI := h.ext; letI := h.semOk; letI := h.has; WalFs.dirDurable (W := h.W) h.r) $$ []
-  · rw [← ha]
-    iunfold Perennial.EtcdGrove.Robust.walAreaInv at Hai
-    icases Hai with ⟨-, -, #Hd⟩
-    iexact Hd
-  iclear Hrs
-  -- the WAL row's crash
-  have hW : ∀ W' : WalFs.WalGS etcdDistGF, letI := h.ext; letI := h.semOk; letI := h.has;
-      ⊢ WalFs.walCrashWal h.W W' -∗ WalFs.walUnlockedTok (W := W') -∗ WalFs.walCrashTok (W := W') -∗
-        WalFs.walAreaOk (L := atCtx L') (W := W') walCodec walSrvMr h.R h.jr h.r -∗
-        WalFs.walAreaRes (L := atCtx L') (W := W') h.jr -∗
-        Fs.osPathS (L := atCtx L') h.R h.r (DFrac.own 1) h.jr -∗
-        Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.r) 1 -∗
-        iprop((walHistH h [] true ∗ ⌜∃ id cid : w64, h.md = walMetaEnc id cid⌝ ∗
-          WalFs.dirDurable (W := h.W) h.r) ∗
-          (P.cl.KBshot N.γkb ∨ (⌜Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b⌝ ∗ (P.cl.at N.γkb).KBnone))) ={⊤}=∗
-        compRowOutP (hG := ⟨G, atCtx L'⟩) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) { h.toWalA with W := W' } N.c.dd
-          (Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b) := by
-    intro W'
-    dsimp only
-    iintro Hcw Hu Hct #Hok Hres Hp Hcp ⟨Hrw, HKb⟩
-    iapply compCreatedRow_crash L L' h P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) _ N.c.dd hpa' hr W' $$ Hcw Hu Hct Hok Hres Hp Hcp Hrw HKb
-  iapply compCrash_unbornTail C cfg id P L L' (hWA L L') hRB V' N n h ha k b d ph x hN hnp hph _
-    (Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b) (fun e => e) hW
-    $$ Hcf Hcr Hos Hrest Hic Hlc Hk [HH0 HKb] Hf1 Hf2 Hdf Hun Hrl Hunb Hids Hbody HH Htok
-  iframe HKb
-  iframe HH0 Hd0
-  ipureintro; exact hc.2
 
 end laws
 

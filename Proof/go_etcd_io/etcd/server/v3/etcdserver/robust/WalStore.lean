@@ -156,31 +156,6 @@ instance walSaved_persistent (γw : GName) (md : WalMeta) : Persistent (walSaved
 instance walFresh_timeless (γw : GName) (q : Qp) (k : WalFresh) : Timeless (walFresh (GF := GF) γw q k) := by
   unfold walFresh; infer_instance
 
-/-- **Born refutes fresh.** -/
-theorem walFresh_saved (γw : GName) (q : Qp) (k : WalFresh) (md : WalMeta) :
-    walFresh (GF := GF) γw q k ∗ walSaved γw md ⊢ False := by
-  iintro ⟨H1, H2⟩
-  unfold walFresh walSaved
-  icases dghostVar_agree γw _ _ _ _ $$ H1 H2 with %h
-  cases h
-
-/-- The halves agree. -/
-theorem walFresh_agree (γw : GName) (k1 k2 : WalFresh) :
-    walFresh (GF := GF) γw (1 : Qp).half k1 ∗ walFresh γw (1 : Qp).half k2 ⊢ ⌜k1 = k2⌝ := by
-  iintro ⟨H1, H2⟩
-  unfold walFresh
-  icases dghostVar_agree γw _ _ _ _ $$ H1 H2 with %h
-  ipureintro
-  cases h; rfl
-
-/-- **A lifecycle step** (`Create`: `none → unsaved md`; `Discard`: `unsaved md → none`), with both halves. -/
-theorem walFresh_update (γw : GName) (k1 k2 k : WalFresh) :
-    walFresh (GF := GF) γw (1 : Qp).half k1 ∗ walFresh γw (1 : Qp).half k2 ==∗
-      walFresh γw (1 : Qp).half k ∗ walFresh γw (1 : Qp).half k := by
-  iintro ⟨H1, H2⟩
-  unfold walFresh
-  iapply dghostVar_update_halves (WalPhase.fresh k) γw _ _ $$ H1 H2
-
 /-! ### The generation's birth mark `walBornG`
 
 The member's lifecycle name `γwf` is life-long: its `walSaved γwf md` survives every later generation, so it never says
@@ -204,18 +179,6 @@ instance walBornG_timeless (γbn : GName) : Timeless (walBornG (GF := GF) γbn) 
 
 instance walUnbornG_timeless (γbn : GName) : Timeless (walUnbornG (GF := GF) γbn) := by
   unfold walUnbornG; infer_instance
-
-/-- **The exclusivity**: born and not born at the same generation's mark are contradictory. -/
-theorem walBornG_unborn (γbn : GName) : walBornG (GF := GF) γbn ∗ walUnbornG γbn ⊢ False := by
-  unfold walBornG walUnbornG
-  iintro ⟨H1, H2⟩
-  icases dghostVar_agree γbn _ _ _ _ $$ H1 H2 with %h
-  exact absurd h (by decide)
-
-/-- Allocation at a fresh boot: a not-born mark at a new name. -/
-theorem walUnbornG_alloc : ⊢ |==> ∃ γbn, walUnbornG (GF := GF) γbn := by
-  unfold walUnbornG
-  iapply dghostVar_alloc (GF := GF) (0 : Nat)
 
 /-- Allocation at a boot from an image (the store born): a born mark at a new name. -/
 theorem walBornG_alloc : ⊢ |==> ∃ γbn, walBornG (GF := GF) γbn := by
@@ -277,26 +240,12 @@ instance walNoPendH_timeless (γpn : GName) : Timeless (walNoPendH (GF := GF) γ
 instance walPendLent_timeless (γwt : GName) : Timeless (walPendLent (GF := GF) γwt) := by
   unfold walPendLent; infer_instance
 
-/-- The not-written mark is two halves. -/
-theorem walNoPendG_halves (γpn : GName) : walNoPendG (GF := GF) γpn ⊢ walNoPendH γpn ∗ walNoPendH γpn := by
-  unfold walNoPendG walNoPendH
-  have h := dghostVar_split (GF := GF) γpn (0 : Nat) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)
-  rw [DFrac.op_own, Qp.half_add_half] at h
-  exact wand_entails h
-
 /-- Two halves are the not-written mark (the window's half back: the first `Save` may be written again). -/
 theorem walNoPendH_join (γpn : GName) : walNoPendH (GF := GF) γpn ∗ walNoPendH γpn ⊢ walNoPendG γpn := by
   unfold walNoPendG walNoPendH
   iintro ⟨H1, H2⟩
   icombine H1 H2 as H
   iexact H
-
-/-- **The pending mark refutes a half of the not-written mark** (`walPendG_noPend` at the kept half). -/
-theorem walPendG_noPendH (γpn : GName) : walPendG (GF := GF) γpn ∗ walNoPendH γpn ⊢ False := by
-  unfold walPendG walNoPendH
-  iintro ⟨H1, H2⟩
-  icases dghostVar_agree γpn _ _ _ _ $$ H1 H2 with %h
-  exact absurd h (by decide)
 
 /-- **No first `Save` while the half is lent** (W1): a half held elsewhere (the data window's) and the whole
 not-written mark `walFresh_pend` spends are contradictory, so the write needs the window closed. -/
@@ -324,55 +273,12 @@ def walUnbornH (γbn : GName) : IProp GF := dghostVar γbn (DFrac.own (1 : Qp).h
 instance walUnbornH_timeless (γbn : GName) : Timeless (walUnbornH (GF := GF) γbn) := by
   unfold walUnbornH; infer_instance
 
-/-- The not-born mark is two halves. -/
-theorem walUnbornG_halves (γbn : GName) : walUnbornG (GF := GF) γbn ⊢ walUnbornH γbn ∗ walUnbornH γbn := by
-  unfold walUnbornG walUnbornH
-  have h := dghostVar_split (GF := GF) γbn (0 : Nat) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)
-  rw [DFrac.op_own, Qp.half_add_half] at h
-  exact wand_entails h
-
-/-- Two halves are the not-born mark. -/
-theorem walUnbornH_join (γbn : GName) : walUnbornH (GF := GF) γbn ∗ walUnbornH γbn ⊢ walUnbornG γbn := by
-  unfold walUnbornG walUnbornH
-  iintro ⟨H1, H2⟩
-  icombine H1 H2 as H
-  iexact H
-
 /-- **The birth mark refutes a half of the not-born mark.** -/
 theorem walBornG_unbornH (γbn : GName) : walBornG (GF := GF) γbn ∗ walUnbornH γbn ⊢ False := by
   unfold walBornG walUnbornH
   iintro ⟨H1, H2⟩
   icases dghostVar_agree γbn _ _ _ _ $$ H1 H2 with %h
   exact absurd h (by decide)
-
-/-- **The whole not-born mark refutes a further half.** -/
-theorem walUnbornG_unbornH (γbn : GName) : walUnbornG (GF := GF) γbn ∗ walUnbornH γbn ⊢ False := by
-  unfold walUnbornG walUnbornH
-  iintro ⟨H1, H2⟩
-  icases dghostVar_valid_2 γbn _ _ _ _ $$ H1 H2 with ⟨%hv, -⟩
-  have := DFrac.valid_own_op hv
-  have : (1 : Qp).val = 1 := rfl
-  grind
-
-/-- Allocation at every boot: a not-written mark at a new name (dropped at a boot from an image, whose store is born:
-nothing can mint `walPendG` at that name then). -/
-theorem walNoPendG_alloc : ⊢ |==> ∃ γpn, walNoPendG (GF := GF) γpn := by
-  unfold walNoPendG
-  iapply dghostVar_alloc (GF := GF) (0 : Nat)
-
-/-- **The first `Save`'s write** (the lifecycle to `.pending md`), with both halves; it spends this generation's
-not-written mark for its pending mark: the only point that mints `walPendG`. -/
-theorem walFresh_pend (γw γpn : GName) (k1 k2 : WalFresh) (md : WalMeta) :
-    walFresh (GF := GF) γw (1 : Qp).half k1 ∗ walFresh γw (1 : Qp).half k2 ∗ walNoPendG γpn ==∗
-      walFresh γw (1 : Qp).half (.pending md) ∗ walFresh γw (1 : Qp).half (.pending md) ∗ walPendG γpn := by
-  iintro ⟨H1, H2, Hn⟩
-  imod walFresh_update γw k1 k2 (.pending md) $$ [H1 H2] with ⟨H1, H2⟩
-  · iframe H1 H2
-  unfold walNoPendG walPendG
-  imod dghostVar_update (1 : Nat) γpn _ $$ Hn with Hn
-  imod dghostVar_persist $$ Hn with Hn
-  imodintro
-  iframe H1 H2 Hn
 
 /-- **The birth** (the first durable `Save`), with both halves; it also spends this generation's not-born mark for its
 birth mark. -/
@@ -387,17 +293,6 @@ theorem walFresh_birth (γw γbn : GName) (k1 k2 : WalFresh) (md : WalMeta) :
   imod dghostVar_persist $$ Hu with Hu
   imodintro
   iframe H1 Hu
-
-/-- Allocation: a fresh WAL's lifecycle, both halves. -/
-theorem walFresh_alloc (k : WalFresh) :
-    ⊢ |==> ∃ γw, walFresh (GF := GF) γw (1 : Qp).half k ∗ walFresh γw (1 : Qp).half k := by
-  imod dghostVar_alloc (GF := GF) (WalPhase.fresh k) with ⟨%γw, H⟩
-  imodintro
-  iexists γw
-  unfold walFresh
-  iapply dghostVar_split γw (WalPhase.fresh k) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)
-  rw [DFrac.op_own, Qp.half_add_half]
-  iexact H
 
 end store
 
@@ -465,11 +360,6 @@ def walLentAt (h : WalH GF) (md : WalMeta) (m : Nat) : IProp GF :=
 instance walLentAt_timeless (h : WalH GF) (md : WalMeta) (m : Nat) : Timeless (walLentAt h md m) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walLentAt; infer_instance
-
-/-- `walLentAt` does not depend on the generation's local state (`walHistLb_genEq`). -/
-theorem walLentAt_genEq {G : GooseGlobalGS HasLC.hasLC GF} (L L' : GooseLocalGS GF) (h : WalH GF) (md : WalMeta)
-    (m : Nat) : walLentAt (hG := ⟨G, L⟩) h md m = walLentAt (hG := ⟨G, L'⟩) h md m := by
-  unfold walLentAt walHistLb; rfl
 
 /-- **The WAL's representation over the handle `h`'s pieces.**
 - `none`: the directory's fragment at some incarnation and state, holding no WAL or one with nothing saved, named or

@@ -19,8 +19,7 @@ takes every `Proof/**/TopLevelRobustness.lean` as a root of the trust-base repor
   as `etcdBootCOff_R`).
 - `bootOnlyBadWp`: on any other deployment, `MainBootOnly` returns at its Go checks (`deployment.WellFormed`,
   `server.bootOnlyClass`), before using a file or the network.
-- `etcdBootOnly_viaSlot`: `etcdBootOnly_R` at today's slot, closed by `I_slot_laws`. The component realization
-  (`I_comp`, `I_comp_laws`) is to close it later instead.
+- `etcdBootOnly_viaSlot`: `etcdBootOnly_R` at today's slot, closed by `I_slot_laws`.
 - `etcd_bootonly_robust_of_laws`: the statement, by the deployment's case (as `etcd_safe_of_boot`): of the class over
   `etcdBootOnly_viaSlot`, otherwise over `bootOnlyBadWp`; then `robust_of_dist_crash_adequacy_etcdNet` and
   `etcdNetExts_robust_stall`. The statement has no premise on the deployment: `Hd` and `Hcls` come from the Go checks.
@@ -713,9 +712,8 @@ def BootOnlyOpenLaws : Prop :=
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
 
 set_option maxHeartbeats 1600000 in
-/-- **The boot-only start at today's slot**: `etcdBootOnly_R` at `I_slotD` and `I_slot_laws`, from theorem A's open laws but `Serve`. The realization is generic in `etcdBootOnly_R`: today it is
-closed by `I_slot_laws`; the component realization (`I_comp`, `I_comp_laws`) is to close it later, in place of this
-theorem. -/
+/-- **The boot-only start at today's slot**: `etcdBootOnly_R` at `I_slotD` and `I_slot_laws`, from theorem A's open laws but `Serve`. The realization is generic in `etcdBootOnly_R`;
+it is closed by `I_slot_laws`. -/
 theorem etcdBootOnly_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]

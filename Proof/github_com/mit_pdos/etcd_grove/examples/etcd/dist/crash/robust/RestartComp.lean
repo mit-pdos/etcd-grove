@@ -68,20 +68,6 @@ structure RestartP where
   Wc : WalA etcdDistGF → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF
   Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF
 
-/-- **The keep, the WAL store at a restart's form** (P-C1: `compKeep` with `h` ↦ `a γk γhw`, `walRep h` ↦ `RP.Rw L a γk γhw`). -/
-def compKeepX (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
-    (P : CompP etcdDistGF) (γm : GName) (L : GooseLocalGS etcdDistGF) : IProp etcdDistGF :=
-  letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop(memberCrash.memberClusterFacts C ∗
-    ∃ (N : CompN) (n : CompRN etcdDistGF) (γt γtw γtm : GName),
-      ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
-      isDataStore N.c (P.cl.at N.γkb) n.g γt ∗ token (GF := etcdDistGF) γt ∗
-      walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(RP.Rw L n.a n.γk n.γhw n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
-        (token (GF := etcdDistGF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ compIdsK C id N.c.γd n.γbn L ∗
-        token (GF := etcdDistGF) γtw ∗
-      memberInvR (compX C id N.c n.g n.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) N.γwf N.c.γf γtm n.γnm n.γhw n.γds ∗ token (GF := etcdDistGF) γtm ∗
-      P.srvK L N n ∗ token (GF := etcdDistGF) n.γs)
-
 /-- **The code, the WAL store at a restart's form** (P-C1, as `compKeepX`). -/
 def compCodeX (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (P : CompP etcdDistGF) (γm : GName) (L : GooseLocalGS etcdDistGF) (ds : MemberDur) : IProp etcdDistGF :=
@@ -161,80 +147,6 @@ abbrev memBootR.law (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server
         P.srvK L N { n with γs := γs } ∗ token (GF := etcdDistGF) γs ∗
         P.dirC L N { n with γs := γs } ρ dsd ∗ srvRaftLogInv ρ.rd.raft ∗ srvReqIds ρ E₀ id ∗ MemberDir.kvMember ρ E₀)
 
-/-- **(2) boot's `.image w` arm** (`I_comp_boot_image`'s statement at `compKeepX`/`compCodeX`), over the three laws. -/
-theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (id : w64) (P : CompP etcdDistGF) (hW : walBootR.law RP) (hD : dataBootR.law RP P)
-    (hM : memBootR.law RP C cfg id P) (w : DiskImage) (L : GooseLocalGS etcdDistGF) (γm : GName) :
-    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto -∗
-      etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
-      nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl -∗
-      (I_comp C cfg id P).disk γm L (.image w) -∗ (I_comp C cfg id P).proto γm L (.image w) -∗ £ 4 -∗
-      notCrashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
-      notCrashed (hC := L.goose_crashGS) ∗ compCodeX RP C cfg id P γm L (.image w) ∗
-        compKeepX RP C cfg id P γm L) := by
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  simp only [I_comp, compDisk]
-  iintro #Hpp #Hcf #Hnb Hd Hp Hlc4 Hnc
-  iunfold compDiskI at Hd
-  icases Hd with ⟨%N, %a, %wa, %da, %md, ⟨%hdd, %ha, %hR, %hgeo, %habs, %hsl⟩, Hwr, Hct, #Hai, Hdi, Hdc, #Hws, #Hdb,
-    Hrest⟩
-  icases (lc_split (n := 1) (m := 3)).1 $$ Hlc4 with ⟨Hl1, Hl3⟩
-  icases (lc_split (n := 1) (m := 2)).1 $$ Hl3 with ⟨Hl1', Hl2⟩
-  -- (W1 rev.) the removal window's token's name: the stores' payload and the data store agree on it (no window at a
-  -- restart: the token is dropped)
-  imod token_alloc (GF := etcdDistGF) with ⟨%γwt, -⟩
-  imod (hW L a wa N.γwf md γwt) $$ Hwr Hct Hai Hws Hl1 Hnc
-    with ⟨Hnc, -, %γk, %γhw, %γnm, %γds, %γwa, %γtw, %γbn, %γpn, %o, #Hwst, Htw, Hwc, #Hbn, Hhq⟩
-  imod (hD L N.c N.γkb da γbn γpn γwt) $$ Hdi Hdc Hl1' Hnc Hbn with ⟨Hnc, %g, %γt, %hgbn, #Hdst, Htt, Hdcl⟩
-  obtain ⟨hgb, hgp, hgw⟩ := hgbn
-  rcases g with ⟨g1, g2, g3, g4, g5, g6, g7, g8, γbn', γpn', γwt', γtk', g13, g14, g15, g16, g17, g18, g19⟩ -- (H7-dataB's open names; D10 γdt, applied by H7)
-  simp only at hgb hgp hgw
-  subst hgw
-  let g : DataG := ⟨g1, g2, g3, g4, g5, g6, g7, g8, γbn', γpn', γwt', γtk', g13, g14, g15, g16, g17, g18, g19⟩ -- (H7-dataB's open names; D10 γdt, applied by H7)
-  -- the stores' names (P-C2); the slot's name `γs` is the member boot's (`memBootR.law` allocates it)
-  -- (finding 9 (a)) the not-born raft state's receipt, allocated whole and unlent
-  imod ghostVar_alloc (GF := etcdDistGF) false with ⟨%γrl, Hrl⟩
-  let n0 : CompRN etcdDistGF := ⟨a, γwa, γk, γhw, γnm, γds, o, g, γwa, γbn, γpn, γrl⟩
-  imod (hM L γm w N n0 wa da md γt hdd habs) $$ Hpp Hcf Hnb Hrest Hp Hws Hdb Hwc Hdcl Hl2 Hhq Hrl
-    with ⟨%r, %γtm, %γs, %dsd, %ρ, %E₀, %hpure, Hminv, Htm, Hsk, Hts, Hdir, #Hsrl, Hids, Hkv⟩
-  imodintro
-  iframe Hnc
-  isplitl [Hdir Hids Hkv]
-  · iunfold compCodeX
-    iexists N, { n0 with γs := γs }, γt, γtw, r, dsd, ρ, E₀
-    isplitr
-    · ipureintro; exact ⟨hdd, hpure⟩
-    isplitr
-    · iExactEq Hdst; rfl
-    isplitr
-    · iExactEq Hwst; rfl
-    isplitr
-    · iExactEq Hai; rfl
-    isplitl [Hdir]
-    · iexact Hdir
-    isplitr
-    · iExactEq Hsrl; rfl
-    iframe
-  · iunfold compKeepX
-    isplitr
-    · iunfold memberCrash.memberClusterFacts; iexact Hcf
-    iexists N, { n0 with γs := γs }, γt, γtw, γtm
-    isplitr
-    · ipureintro; exact ⟨hdd, ha, hR, hgeo, hgb, hgp⟩
-    isplitr
-    · iExactEq Hdst; rfl
-    isplitl [Htt]
-    · iexact Htt
-    isplitr
-    · iExactEq Hwst; rfl
-    isplitr
-    · iExactEq Hai; rfl
-    isplitr
-    · iunfold compIdsK; isplitr; · ipureintro; exact hsl
-      ileft; iexact Hbn
-    iframe
-
 /-- **`NewServer`'s step at an image over the components** (`hNSC`'s remainder at the component custody, F-C1; the
 `bootstrap` restart branch over M4-A's and M4-B's specs inside it): `newServer.law`'s image case at `compCodeX`. -/
 abbrev newServerR.law (RP : RestartP) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
@@ -277,27 +189,7 @@ abbrev newServerF.law (c : ClusterNames) (d : Deployment) (boot : List LogEntry)
         (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false)
         (fun ρ => kvCongr ρ.rd.kv (c.view false).kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd))
 
-/-- **(4) newServer's `.image w` arm** (`I_comp_newServer_image`'s statement at `compCodeX`), from `newServerR.law`. -/
-theorem I_comp_newServer_image_X (RP : RestartP) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
-    (P : CompP etcdDistGF) (hNS : newServerR.law RP c d boot i P) (w : DiskImage) (L : GooseLocalGS etcdDistGF)
-    (γm : GName) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
-    (hL : L.goose_go_local_context = lctx)
-    (hT : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads) :
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    EtcdVerifyOff (GF := etcdDistGF) →
-    (⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server -∗
-      zapLoggerOk lg -∗ configRepr cv d i -∗
-      memberDistFacts c d boot i -∗
-      etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
-        (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
-      compCodeX RP (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P γm L (.image w) -∗
-      server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
-        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false)
-        (fun ρ => kvCongr ρ.rd.kv (c.view false).kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd)) :=
-  hNS w L γm cv lg hL hT
-
 end laws
-
 
 /-! ## `NewServer.specCaseComp` (F-C1 option (ii), E-approved 2026-12-09: DRAFT TEXT, statement only)
 
@@ -421,7 +313,6 @@ theorem specCase_iff_specCaseComp (κ : SrvCustody GF) (ds : DirState) :
 
 end specComp
 
-
 /-! ## A concrete component custody at the member's names (M4-C round 4) -/
 
 section compK
@@ -524,7 +415,6 @@ abbrev bootFirstK.law
     BtF R cfg U γ id N dir cs
 
 end compK
-
 
 /-! ## The member's parameters at the custody `compK` (the glue: `RestartGlue.lean`) -/
 

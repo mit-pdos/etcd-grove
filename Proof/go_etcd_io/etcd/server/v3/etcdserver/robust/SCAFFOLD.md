@@ -2,7 +2,13 @@
 
 **2026-12-27:** `etcdBootCOff_viaSlot` and `etcdBootCOff_comp` (with `CompThmALinked.lean`: `CompPKArgs`, `CompPKLaws`,
 `I_comp_lawsPK2`) are deleted (coordinator-E, #102 8128618881). No result used them, and they held only for deployments whose members never
-stop. The entries below that name them are history; `I_slot_laws` and `I_comp_lawsPK1` stay.
+stop. The entries below that name them are history; `I_slot_laws` stays.
+
+**2026-12-28:** the component realization's results, `I_comp_laws`, `I_comp_lawsPK` and `I_comp_lawsPK1`, are retired
+(coordinator-E, #102 8163145641; etcd-grove-d4, 8163176311), and what only they used is deleted: `CompLaws`' and the
+`CompCrash*` files' proofs of the laws, `CompPKLinked`, `S0Witness` (its slot met those laws) and `CompLendFresh` (over
+its slot), and the older data store's restart, `bootRestartS_holds` with its take, rename and open. Theorem A and the
+boot-only theorem are closed by `I_slot_laws`. The entries below that name them are history; the deleted text is in git.
 
 **Prototype branch `robust-scaffold/2026-12-09`, not for landing** until coordinator-E (and Frans, through 03) have
 ruled on its texts: the branch is how the M0 texts are produced (E's "texts before Lean" still holds for `lean`). Plan:

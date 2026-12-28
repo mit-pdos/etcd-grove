@@ -375,15 +375,6 @@ theorem walAbsOfHist_cons (md : WalMeta) {Hc : WalHist} (m : Nat) (hne : walNz H
   obtain ⟨c, H, hcH⟩ := List.exists_cons_of_length_pos hpos
   exact ⟨c, H, by simp only [walAbsOfHist, hcH]⟩
 
-/-- **The member's abstract state at a recomputed WAL** (`absOf`): a history with a writing operation reading `σ`, with
-the backend `D` durable, is the image `⟨σ, D, S⟩`. -/
-theorem absOf_walAbsOfHist (S : RaftState) (md : WalMeta) {Hc : WalHist} {σ : StorContents} (m : Nat) {d : DataAbs}
-    {D : backend.Data} (hne : walNz Hc ≠ []) (hσ : walRead Hc = some σ) (hD : d.db = some D) :
-    absOf S (walAbsOfHist md Hc m) d = .image ⟨σ, D, S⟩ := by
-  have hc := walAbsOfHist_contents md m hne hσ
-  simp only [walAbsOfHist, WalAbs.contents?] at hc
-  simp only [walAbsOfHist, absOf, hc, hD]
-
 end pure
 
 end Robust
