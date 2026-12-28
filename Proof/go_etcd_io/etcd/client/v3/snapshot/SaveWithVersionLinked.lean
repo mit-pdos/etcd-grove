@@ -130,14 +130,14 @@ theorem SaveWithVersion.wp_withCompletion (lg : Loc) (cfg : Config) (ep : GoStri
   wp_apply wp_with_defer as %defer defer
   wp_apply (zap.Logger.Named.wp_proofEmpty lg go!"client" (by decide)) $$ [$Hz $Hlg $Hz0] as %named ⟨#Hnamed, -⟩
   iunfold clientCfgOk at Hcfg
-  icases Hcfg with ⟨#Heps, #Hopts, %Hcfg, -⟩
+  icases Hcfg with ⟨#Heps, #Hopts, %Hcfg, -, #Htracing⟩
   ihave %Hel := ownSlice_len _ _ _ $$ Heps
   rw [decide_eq_true (show cfg.Endpoints'.len = W64 1 by have := Hel.1; simp at this; word)]
   wp_auto
   let cfg' := { cfg with Logger' := named }
   ihave #Hconf : clientCfgOk (GF := GF) cfg' [ep] $$ []
   · unfold clientCfgOk cfg'
-    iframe Heps Hopts Hnamed
+    iframe Heps Hopts Hnamed Htracing
     ipureintro
     exact Hcfg
   ihave #Hauth : clientAuthPre (GF := GF) cfg' [ep] (fun _ => iprop(True)) $$ []

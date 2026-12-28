@@ -19,6 +19,7 @@ public import Proof.go_etcd_io.etcd.pkg.v3.flags.Defs
 public import Proof.go_etcd_io.etcd.pkg.v3.netutil.ParsePeerURL
 public import Proof.go_etcd_io.etcd.server.v3.features.Defs
 public import Proof.flag.Bound
+public import Proof.runtime.StartCell
 
 @[expose] public section
 
@@ -324,10 +325,15 @@ def embed.ownFlagVals (l : embed.FlagLocs) (v : embed.FlagVals) : IProp GF :=
     "Vhosts" ∷ flags.ownUniqueStrings l.hosts [go!"*"] ∗
     "VlogOutputs" ∷ flags.ownUniqueStrings l.logOutputs [go!"default"])
 
-/-- `rafthttp`'s two timeouts, at their defaults, five seconds, while main owns them. -/
-def embed.ownRaftTimeouts : IProp GF :=
-  iprop(globalAddr _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.ConnReadTimeout ↦ (W64 5000000000) ∗
-    globalAddr _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.ConnWriteTimeout ↦ (W64 5000000000))
+/-- **`rafthttp`'s two timeouts**, that `main`'s flags may set before the first goroutine: five seconds, writable for the holder of the package state
+(`ownInitLb`) and read-only for good once the start is over (`startCell`, `Proof/runtime/StartCell.lean`). `rafthttp`'s package fact gives both. A holder
+borrows one at a time. -/
+def embed.raftTimeouts : IProp GF :=
+  iprop(startCell (globalAddr _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.ConnReadTimeout) (W64 5000000000 : w64) ∗
+    startCell (globalAddr _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.ConnWriteTimeout) (W64 5000000000 : w64))
+
+instance embed.raftTimeouts_persistent : Persistent (embed.raftTimeouts (GF := GF) (hG := hG)) := by
+  unfold embed.raftTimeouts; infer_instance
 
 end defs
 

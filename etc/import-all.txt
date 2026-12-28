@@ -139,15 +139,18 @@ allow Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart Proof.go_etcd_io.etc
 allow Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__HardStop
 
 # (#102 item 6, 2026-12-24; coordinator-E 8024460968) the right to serve a listener and the right to close it, sealed:
-# `http.Serve_implOk` is true of Go only if no other thread accepts from the served listener, and whoever sees the bodies
-# can build `netListenerServe` over an invariant of its own and accept through it. The two allowed files: `Close` and the
-# exclusivity of the right to serve; the axiom's witness, which reads the listener's Go value.
+# `http.ServerServe_implOk` is true of Go only if no other thread accepts from the served listener, and whoever sees the bodies
+# can build `netListenerServe` over an invariant of its own and accept through it. The allowed file: `Close` and the
+# exclusivity of the right to serve.
 sealed Proof.net.ListenerServe
 allow Proof.net.ListenerServe Proof.net.ListenerServeClose
-allow Proof.net.ListenerServe Proof.net.http.WitSrv
-# an `import all` of one of these two reaches the sealed bodies through it: nobody may
+# (2026-12-24) the law that turns the right to serve into `lisServe`, which is sealed too: it consumes the right, and its
+# `Accept` is by who holds it. The lemma that builds `lisServe` from a caller's updates is private to the file.
+allow Proof.net.ListenerServe Proof.net.ListenerTcpLinked
+# an `import all` of one of these reaches the sealed bodies through it: nobody may
 sealed Proof.net.ListenerServeClose
 sealed Proof.net.http.WitSrv
+sealed Proof.net.ListenerTcpLinked
 
 # (real start-up, 2026-12-24) the right to serve a listener value (`lisServe`, for any `net.Listener`), sealed for the same
 # reason. The allowed files each build it by consuming a listener's: the TCP listener's law, and the constructors of

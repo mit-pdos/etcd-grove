@@ -30,10 +30,10 @@ variable [package_sem' : net.Assumptions]
 variable [go.BasicIntoValInj]
 
 /-- `conn`'s own `Read`: `conn.Read.impl` over the model's `netFD`. -/
-theorem conn.Read.wp_proofLc : conn.Read.specLc (GF := GF) (hG := hG) := by
-  intro t cn s a la ra b bs0 eof ed Q
+theorem conn.Read.wp_proofLcExp : conn.Read.specLcExp (GF := GF) (hG := hG) := by
+  intro t cn s a la ra b bs0 eof ed x Q
   unfold connAt connFd
-  wp_start as ⟨⟨%nw, %Hnw, ⟨%fd, #Ht, #Hfd⟩, #Hla, #Hra, #Hat⟩, Hsl, #Heof, #Hed, HAU⟩
+  wp_start as ⟨⟨%nw, %Hnw, ⟨%fd, #Ht, #Hfd⟩, #Hla, #Hra, #Hat⟩, Hsl, #Heof, #Hed, Hx, HAU⟩
   ihave #HE := _root_.Perennial.io.eof_of_init $$ Hpkg
   unfold _root_.Perennial.errors.newVar
   icases HE with ⟨%xe, #Hxe, -⟩
@@ -51,7 +51,7 @@ theorem conn.Read.wp_proofLc : conn.Read.specLc (GF := GF) (hG := hG) := by
   wp_apply conn.ok.wp_proofNonnil _ fd Hfdn $$ conn
   iStructNamed conn
   wp_auto
-  wp_apply wp_fd_Read fd cn s a _ _ _ b bs0 _ _ Q $$ Hfd Hat Hsl Heof Hed HAU
+  wp_apply wp_fd_Read fd cn s a _ _ _ b bs0 _ _ x Q $$ Hfd Hat Hsl Heof Hed Hx HAU
     as %r %bs' %k %e HQ Hsl %Hout #He Hlc1 Hlc2
   cases r with
   | bytes bs =>
@@ -102,15 +102,45 @@ theorem conn.Read.wp_proofLc : conn.Read.specLc (GF := GF) (hG := hG) := by
       (by first | exact edTyped_none | (intro x h; cases h; exact ⟨_, rfl⟩)) $$ Hpe He
     all_goals first | iapply addrOrNil_nil | (iapply addrOrNil_addr; iassumption)
 
-/-- `*TCPConn`'s: the call of its `conn`'s. -/
-theorem Conn.Read.wp_proofLc : Conn.Read.specLc (GF := GF) (hG := hG) := by
+/-- From `conn.Read.specLcExp`, nothing known of an earlier timeout. -/
+theorem conn.Read.wp_proofLc : conn.Read.specLc (GF := GF) (hG := hG) := by
   intro t cn s a la ra b bs0 eof ed Q
+  iintro %Φ ⟨#Hio, #Hpoll, #Hc, Hsl, #Heof, #Hed, HAU⟩ HΦ
+  iapply conn.Read.wp_proofLcExp t cn s a la ra b bs0 eof ed none Q $$ [Hsl HAU] HΦ
+  iframe Hio Hpoll Hc Hsl Heof Hed
+  isplitr
+  · iintro %k %h; cases h
+  imod HAU with ⟨%st, %d, HE, HD, Hk⟩
+  imodintro
+  iexists st, d
+  iframe HE HD
+  iintro %r %d' %Hr HE HD -
+  iapply Hk $$ %r %d' %Hr.1 HE HD
+
+/-- `*TCPConn`'s: the call of its `conn`'s. -/
+theorem Conn.Read.wp_proofLcExp : Conn.Read.specLcExp (GF := GF) (hG := hG) := by
+  intro t cn s a la ra b bs0 eof ed x Q
   iintro %Φ H HΦ
   wp_method_call
   wp_pures
-  iapply conn.Read.wp_proofLc t cn s a la ra b bs0 eof ed Q $$ H
+  iapply conn.Read.wp_proofLcExp t cn s a la ra b bs0 eof ed x Q $$ H
   inext
   iexact HΦ
+
+/-- From `Conn.Read.specLcExp`, nothing known of an earlier timeout. -/
+theorem Conn.Read.wp_proofLc : Conn.Read.specLc (GF := GF) (hG := hG) := by
+  intro t cn s a la ra b bs0 eof ed Q
+  iintro %Φ ⟨#Hio, #Hpoll, #Hc, Hsl, #Heof, #Hed, HAU⟩ HΦ
+  iapply Conn.Read.wp_proofLcExp t cn s a la ra b bs0 eof ed none Q $$ [Hsl HAU] HΦ
+  iframe Hio Hpoll Hc Hsl Heof Hed
+  isplitr
+  · iintro %k %h; cases h
+  imod HAU with ⟨%st, %d, HE, HD, Hk⟩
+  imodintro
+  iexists st, d
+  iframe HE HD
+  iintro %r %d' %Hr HE HD -
+  iapply Hk $$ %r %d' %Hr.1 HE HD
 
 /-- `Conn.Read.spec`, from `Conn.Read.specLc`: the count as `ReadOut`'s, the credits dropped. -/
 theorem Conn.Read.wp_proof : Conn.Read.spec (GF := GF) (hG := hG) := by
