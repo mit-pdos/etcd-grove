@@ -55,6 +55,8 @@ importable Proof.go_etcd_io.raft.v3.ConfRule
 importable Proof.go_etcd_io.raft.v3.InvNodeRule
 # A client retaining durable-state ownership can observe the ordered, committed log prefix.
 importable Proof.go_etcd_io.raft.v3.DurableLogView
+# Single-entry configuration changes with learners, including promotion.
+importable Proof.go_etcd_io.raft.v3.MembershipChanges
 # (2026-11-24) leader completeness through the durable state: `cmtBefore` (sealed), L1/L2
 importable Proof.go_etcd_io.raft.v3.LeaderCompleteLaw
 # (2026-11-27) a durable log ends within its cluster's room (the restart's WAL read facts, I2)
