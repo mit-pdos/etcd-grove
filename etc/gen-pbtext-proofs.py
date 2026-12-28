@@ -472,7 +472,74 @@ end proof
         for m in types + HAND.get(pkg, []):
             if m in TEXT:
                 out.update(text_files(pkg, path, opens, m))
+    out[LINKED_FILE] = linked(out)
     return out
+
+
+# the text methods a linking module of the main tree takes linked (`=<name>.wp` callees), with all they call
+LINKED = ["RequestHeader.String", "InternalRaftRequest.String", "NewLoggablePutRequest", "loggablePutRequest.String",
+          "txnRequestStringer.String"]
+LINKED_FILE = "Proof/go_etcd_io/etcd/api/v3/etcdserverpb/PbText/Linked.lean"
+LINKED_DIRS = ["Proof/go_etcd_io/etcd/api/v3/" + d for d in ("etcdserverpb", "authpb", "membershippb")] + [
+    "Proof/google_golang_org/protobuf/internal/impl", "Proof/google_golang_org/protobuf/encoding/prototext",
+    "Proof/github_com/golang/protobuf/proto"]
+
+
+def linked(out):
+    """Each proof reached from LINKED applied to its callees' results, callees first."""
+    texts = {}
+    for d in LINKED_DIRS:
+        for f in glob.glob(os.path.join(ROOT, d, "*.lean")):
+            texts[os.path.relpath(f, ROOT)] = open(f).read()
+    texts.update({p: t for p, t in out.items() if p.startswith("Proof/")})
+    sigs = {}
+    for p, t in texts.items():
+        for m in re.finditer(r"^theorem (\S+)\.wp_proof\b(.*?):= by", t, re.M | re.S):
+            sigs[m[1]] = (p, m[2])
+    done, order, ext = {}, [], {}
+
+    def visit(fn):
+        if fn in done:
+            if done[fn] is None:
+                sys.exit(f"gen-pbtext-proofs: {fn}: calls itself")
+            return
+        if fn not in sigs:
+            sys.exit(f"gen-pbtext-proofs: {fn}: no proof in {LINKED_DIRS}")
+        done[fn] = None
+        hyps = re.findall(r"^    \((\w+) : (.*)$", sigs[fn][1], re.M)
+        args = []
+        ext[fn] = False
+        for h, ty in hyps:
+            m = re.match(r"(\S+)\.spec \(GF := GF\) \(hG := hG\)\)", ty)
+            if not m:
+                sys.exit(f"gen-pbtext-proofs: {fn}: hypothesis {h} : {ty}")
+            c = m[1]
+            if c.startswith("models_lab.pbtext."):
+                args.append(f"_root_.Perennial.{c}.wp")
+            elif c.startswith("_root_.Perennial."):
+                q, _, x = c.rpartition(".")
+                args.append(f"{q}.wp_{x}")
+                ext[fn] = ext[fn] or q.endswith(".fmt")
+            else:
+                visit(c)
+                ext[fn] = ext[fn] or ext[c]
+                args.append(f"{c}.wp")
+        done[fn] = args
+        order.append(fn)
+    for fn in LINKED:
+        visit(fn)
+    imports = sorted({sigs[fn][0][:-5].replace("/", ".") for fn in order})
+    thms = "".join(f"theorem {fn}.wp{' [HasExt reflectExt]' if ext[fn] else ''} : {fn}.spec (GF := GF) (hG := hG) :=\n"
+                   f"  {fn}.wp_proof{''.join(chr(10) + '    ' + a for a in done[fn])}\n\n" for fn in order)
+    return module(
+        "The text methods of etcd's messages, linked: each proof applied to its callees' results (a linking module: "
+        "the callers'\n`Link.lean` take these as `=` callees).",
+        imports + ["Net.Proof.models_lab.pbtext.Linked", "Perennial.Proof.strconv.Link", "Perennial.Proof.strings.Link",
+                   "Perennial.Proof.fmt.Link"], f"""section links
+{VARS}variable [package_sem : {API}.etcdserverpb.Assumptions]
+
+{thms}end links
+""", f" {API} {API}.authpb {API}.membershippb", "set_option linter.iris.style.nameCheck false\n\n")
 
 
 def main():

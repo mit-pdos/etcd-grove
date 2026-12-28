@@ -121,5 +121,27 @@ theorem Sprintf_str3 (wp_Sprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) 
 
 end sprintf
 
+section stringer
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
+
+/-- `NewLoggableTxnRequest(r)` allocates the stringer. -/
+theorem newTxnStringer (r : Loc) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb }}
+      (App (Val (@! etcdserverpb.NewLoggableTxnRequest)) (Val #r))
+    {{ (p : Loc), RET #(interface.mkOk (go.GoType.PointerType etcdserverpb.txnRequestStringer.ty) #p);
+        p ↦□ etcdserverpb.txnRequestStringer.mk r }} := by
+  wp_start as -
+  wp_auto
+  wp_alloc p as Hp
+  ipersist Hp
+  wp_auto
+  iapply HΦ $$ Hp
+
+end stringer
+
 end EtcdGrove
 end Perennial

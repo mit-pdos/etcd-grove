@@ -68853,3 +68853,13 @@ The two production deployment statements are unchanged.
   `os.signal.Notify.implOkQuietSigs`, not applied while the decision is open), `daemon.SdNotify.spec` (its body allocates a `net.UnixAddr`, an axiomatized
   type of the `Net/` part's translation, whose typed points-to is `sorry`), `types.URLs.String.law`; and the premise `etcdmain.notifySocketUnset` (B6).
 - **Decision**: proposed; no axiom.
+
+### 2026-12-28: the redacting stringers' requests are bounded in size
+
+- **Specs**: `NewLoggableTxnRequest.spec`, `txn.WarnOfExpensiveReadOnlyTxnRequest.spec`; `apply.irrUfIs` (the premise of `InternalRaftStringer.String.spec`).
+- **Defect**: they did not bound the request's size, and `txnRequestStringer.String` calls `strings.Join`, which panics when the total length overflows an `int`.
+  Not reachable in Go; in the Goose semantics reasoned, not proved, reachable (`notes/axiom-review/stringer-join-size.md`).
+- **Evidence**: the proofs of `txnRequestStringer.String` and `InternalRaftStringer.String`, which need the bound (`strings.Join.spec`'s premise).
+- **Change**: `NewLoggableTxnRequest.spec` and its caller take `EtcdPb.txnReqSize rc < EtcdPb.reqSizeMax`, which `EtcdServer.Txn`'s premise already had
+  (`txnReqFrozen`); `irrUfIs` says the decoded request's size is at most `auth.reqFieldMax`, which the decoder's proof gives, and holds its transaction frozen.
+- **Decision**: made; two axioms retired, no axiom's premise weakened, no top-level statement changed.

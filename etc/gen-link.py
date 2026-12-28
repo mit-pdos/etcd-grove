@@ -943,6 +943,9 @@ EXTRA_IMPORTS["--k8s-etcd3"] = EXTRA_IMPORTS.get("--k8s-etcd3", []) + [
 EXTRA_IMPORTS["--server"] += ["Proof.net.url.Results"]
 # (2026-12-28) the protobuf model's text encoder, which the generated `PbModelText` methods call (`=` callees)
 EXTRA_IMPORTS["--server"] += ["Net.Proof.models_lab.pbtext.Linked"]
+# and the text methods of etcd's messages, linked (the stringers the expensive-request warnings log through)
+for _m in ["--txn", "--apply"]:
+    EXTRA_IMPORTS[_m] += ["Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbText.Linked"]
 # The lessor reads time through the linked clock primitives.
 EXTRA_IMPORTS["--server"] += ["Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim"]
 # (S5 stage B, 2026-12-06) `math/bits.Mul64` (Perennial's, an `=` callee) and `Div64` (proved here, 2026-12-07:

@@ -29,19 +29,6 @@ variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
 set_option goose.wp.extras true
 
-/-- `NewLoggableTxnRequest(r)` allocates the stringer. -/
-private theorem newTxnStringer (r : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb }}
-      (App (Val (@! etcdserverpb.NewLoggableTxnRequest)) (Val #r))
-    {{ (p : Loc), RET #(interface.mkOk (go.GoType.PointerType etcdserverpb.txnRequestStringer.ty) #p);
-        p ↦□ etcdserverpb.txnRequestStringer.mk r }} := by
-  wp_start as -
-  wp_auto
-  wp_alloc p as Hp
-  ipersist Hp
-  wp_auto
-  iapply HΦ $$ Hp
-
 theorem requestOpStringer.String.wp_proof
     (wp_NewLoggablePutRequest : NewLoggablePutRequest.spec (GF := GF) (hG := hG))
     (wp_putString : loggablePutRequest.String.spec (GF := GF) (hG := hG))

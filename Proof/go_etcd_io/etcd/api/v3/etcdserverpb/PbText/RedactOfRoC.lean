@@ -24,8 +24,13 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.etcd.api.
 /-- The bound on the string of a message of size `n`. -/
 def redactCost (n : Nat) : Nat := 256 * (n + 1)
 
+/-- **The length of a redacted text** of a request of at most `2 ^ 48` bytes (`EtcdPb.reqSizeMax` is below that) is far
+below what `strings.Join` takes. -/
+theorem redactCost_lt (n : Nat) (h : n ≤ 2 ^ 48) : redactCost n < 2 ^ 61 := by
+  unfold redactCost; omega
+
 open EtcdPb in
-theorem lenSize_ge (bs : List w8) : bs.length ≤ EtcdPb.lenSize bs := by
+private theorem lenSize_ge (bs : List w8) : bs.length ≤ EtcdPb.lenSize bs := by
   unfold EtcdPb.lenSize; split <;> simp_all <;> omega
 
 theorem cmpLenSize64_ge (bs : List w8) : bs.length ≤ EtcdPb.cmpLenSize64 bs := by

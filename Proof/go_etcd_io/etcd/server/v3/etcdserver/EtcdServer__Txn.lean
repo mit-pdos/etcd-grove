@@ -473,7 +473,9 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
   · isplitr; · iexact Ptxn
     isplitr; · iexact Hlgn
     isplitr; · iexact Hrt
-    isplitr; · iexists cr; iexact HrF
+    isplitr
+    · iexists cr; isplitr; · iexact HrF
+      ipureintro; exact hsz
     iframe HP Hw
   iintro !> HP
   -- `success := err == nil`

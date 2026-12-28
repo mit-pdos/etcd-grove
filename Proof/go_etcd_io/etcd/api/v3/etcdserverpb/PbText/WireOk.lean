@@ -30,7 +30,7 @@ theorem varintVal_varintEnc (n : Nat) : varintVal (varintEnc n) = n := by
       have : (W8 (n % 128 + 128)).toNat = n % 128 + 128 := by simp [BitVec.toNat_ofNat]; omega
       omega
 
-theorem varintEnc_length_le (k n : Nat) (h : n < 128 ^ (k + 1)) : (varintEnc n).length ≤ k + 1 := by
+private theorem varintEnc_length_le (k n : Nat) (h : n < 128 ^ (k + 1)) : (varintEnc n).length ≤ k + 1 := by
   induction k generalizing n with
   | zero =>
     unfold varintEnc

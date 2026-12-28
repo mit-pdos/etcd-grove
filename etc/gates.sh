@@ -324,7 +324,7 @@ if python3 etc/gen-pbschema.py --check > "$tmp/pbschemagen.log" 2>&1; then
 else
   echo "gen-pbschema: FAILED"; tail -10 "$tmp/pbschemagen.log"; fail=1
 fi
-# the premises of `InternalRaftStringer.String.implOk` cover every message an `InternalRaftRequest` can hold,
+# the premises of `InternalRaftStringer.String.spec` cover every message an `InternalRaftRequest` can hold,
 # by the same descriptors (etc/irr-levels-check.py, with its negative tests; seconds)
 python3 etc/irr-levels-check.py --selftest || fail=1
 # the hand-written wire trees (`VTree`s, proto/Store.lean) have the fields of the generated Go structs,
