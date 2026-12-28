@@ -61,6 +61,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   iframe Hown
   iintro Hown
   wp_auto
+  iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := w64) maxExponentialRetries _ as HmaxExponentialRetries
   wp_apply wp_GlobalAlloc (V := w64) nRetries _ as HnRetries
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrTooManyRetries _ as HErrTooManyRetries
@@ -104,8 +105,24 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrTooManyRetries ⟨#_, #MErrTooManyRetries⟩
   -- translated initializer of nRetries))
   -- translated initializer of maxExponentialRetries))
+  try wp_auto
+  ipersist HErrInvalidURL
+  ipersist HErrBadSizeKey
+  ipersist HErrSizeNotFound
+  ipersist HErrFullCluster
+  ipersist HErrTooManyRetries
+  ipersist HnRetries
+  ipersist HmaxExponentialRetries
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
+  imodintro
+  unfold discInit discErrMsgs
+  simp only [EtcdGrove.errorsNewVars, EtcdGrove.errorsNewVar]
+  iframe #
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
