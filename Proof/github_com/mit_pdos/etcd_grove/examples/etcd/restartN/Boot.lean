@@ -14,7 +14,7 @@ axiom `bootstrap.wp_proofUnserved`), the restarts from the proved
 * `firstPremises_of_spec`, `restartPremises_of_specRestart`: the two parts;
 * `premises_of_specs`: `premises` from the two.
 
-A defs module: it takes the axioms' statements as hypotheses and imports no proof.
+A defs module: it takes the two specs as hypotheses and imports no proof.
 -/
 module
 

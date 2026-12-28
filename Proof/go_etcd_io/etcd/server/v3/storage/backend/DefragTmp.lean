@@ -5,7 +5,7 @@ the names `os.CreateTemp(dir, "db.tmp.*")` can give the temporary database (`cre
 and `defragTmpName`, which define it) is trusted** since row 6b-2 (2026-12-19, #98): the snapshot directory's
 invariant's open arm claims every name but `snap.snapDirNames ++ defragTmpList` (`snap.snapDirOwnAtC`), and the
 defragmentation cell's share is the claim on exactly these names (`snap.defragTmpOwn`); both are read by trust-boundary
-axioms (`snapDirInvH` in `SaveDBFrom.implOk`/`ReleaseSnapDBs.implOk`, `bootstrap.wp_proofRestart`'s contract), so
+axioms (`snapDirInvH` in `SaveDBFrom.implOk`/`ReleaseSnapDBs.implOk`), so
 which names the list holds is part of what those axioms mean. It must be exactly the names `os.CreateTemp` can give
 (below): a name missing from it would stay in the invariant's claim, one too many would be carved out of it. The
 claim `tmpNames` and `dfgDir` below stay untrusted. `dfgDir` bundles the claim with the shared path and a share of

@@ -16,7 +16,7 @@ on the claim meanwhile), and gets it back. Two triples:
   some error (which `bootstrapSnapshot` only logs), the prefix's handle back, and changes nothing the invariant's
   holders see.
 
-The graceful route's prefix, where the open handle is all a stopped server's image holds, is a separate law
+The graceful route's prefix, over the directory pinned from a stopped server's shares, is a separate law
 (`bootstrapSnapDirCleanOpen.spec`).
 
 Why it is true of Go. `TouchDirAll` (`client/pkg/fileutil/fileutil.go`) of the existing directory: `Exist(sd)`
@@ -38,24 +38,15 @@ Phase B of F1 option 2 (2026-12-04, session fd2397cc): **proved** (`bootstrapSna
 `SnapDirProbe.lean`), the second `snapSteps.bootstrapSnapDirClean.remove_holds` (`SnapDirRemoveMatch.lean`, over the
 pinned `ReadDir` of `SnapDirReadDir.lean`): `RemoveMatchFile`'s `filepath.Join(sd, name)` of a name `ReadDir` returns fits
 `filepath.Join.spec`'s bound because every name of the claim is at most 255 bytes (`snap.snapDirOwnAt`'s name-length
-fact, coordinator-E #50 7426054433; ledger 2026-12-04). Not linked: its caller `bootstrapSnapshot` is `?` in
-`etc/link-lean-first-server.txt` (its `TouchDirAll`/`RemoveMatchFile` callees are linked in the WAL Link only). Over the open handle (`snapDirInvH`, the graceful route's
-`bootstrapSnapDirCleanOpen.spec`) it is not provable over today's file extension (#50 7417929881, coordinator-E's
-decision 7420228192: a named `?` law in the server's link). The steps that change nothing (`Stat`, the sync,
-`ReadDir` at a split-off `.only []`, an `unlink`/`rmdir` of an absent name) go through inside one opening each; a
-step that creates or removes a name does not. Each attempt is two extension steps, `CallBegin` (fixing the call's
-start `s0`) and then the step, and every write step of the shared mode needs the claim's history below `s0`
-(`wp_osUnlinkSN`'s `h.next ≤ s0`, `Proof/os/UnlinkN.lean`; `wp_logStepSWGQ`'s `hnext`,
-`GooseLang/Ext/Fs/TreeSharedLog.lean`); between the two openings, another holder of `snapDirInvH` (`SaveDBFrom`'s
-axiom) may log on the claim. On a graceful restart that is real in Go only before the driver's drain
-(`examples/etcd/restart`'s `raftSwap.close`, Upamanyu's approval #50 7420300151); after it the route is sequential
-in Go but stays unproved, because its open witness `snapDirOpen` is persistent. The crash route is this spec, over
-`snapDirPre` (coordinator-E's option 2, 7420468359): with the pin the history is the caller's `h` from `CallBegin`
-on (each opening of the invariant agrees with the caller's half, and `snapDirOpen_excl` rules out the open
-witness; a step updates both halves), so each step is one opening of the invariant at the claim held whole
-(`wp_osUnlinkSN`, `wp_osRmdirSN_none`, the create-and-truncate of `.touch`); then `TouchDirAll` and
-`RemoveMatchFile`'s loop (sized 600-1000 lines, #50 7420501522). Not linked (`bootstrapSnapshot.wp_proof`'s
-hypothesis; `bootstrapSnapshot` is `?` in `etc/link-lean-first-server.txt`). Lean-first.
+fact, coordinator-E #50 7426054433; ledger 2026-12-04). Linked (`wp_bootstrapSnapDirClean`).
+
+Why the directory must be pinned: a step that creates or removes a name is two extension steps, `CallBegin` (fixing the
+call's start `s0`) and then the step, and the step needs the claim's history below `s0` (`wp_osUnlinkSN`'s `h.next ≤ s0`,
+`Proof/os/UnlinkN.lean`; `wp_logStepSWGQ`'s `hnext`, `GooseLang/Ext/Fs/TreeSharedLog.lean`); between the two, another
+holder of a share of the open directory (`SaveDBFrom`) may log on the claim. With the pin the history is the caller's
+`h` from `CallBegin` on, so each step is one opening of the invariant at the claim held whole. A crash image is pinned
+already (`snapDirPre`); a graceful restart pins the directory from every share of it, which the stop gave back
+(`bootstrapSnapDirCleanOpen.spec`, 2026-12-28). Lean-first.
 -/
 module
 
@@ -83,7 +74,7 @@ variable [sem : go.Semantics]
 
 /-- **The prefix's two triples over a handle `H` of the snapshot directory, given back** (F1 option 2, 2026-12-04):
 the shape of this law (`H := snapDirPre`) and of the graceful route's (`bootstrapSnapDirCleanOpen.spec`, `H :=
-snapDirInvH`), so that `bootstrapSnapshot`'s restart arm is proved once over either. -/
+snapSteps.snapDirPinG`), so that `bootstrapSnapshot`'s restart arm is proved once over either. -/
 abbrev bootstrapSnapDirClean.specAt
     (H : GoString → GName → (w64 → backend.Data → IProp GF) → (w64 → IProp GF) → IProp GF) : Prop :=
   (∀ (lg : Loc) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),

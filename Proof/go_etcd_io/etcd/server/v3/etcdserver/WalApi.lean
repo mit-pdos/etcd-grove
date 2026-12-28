@@ -961,7 +961,7 @@ theorem wal.restartOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
 /-- (B4-R R4 point 1, 2026-12-05; #50 7430584424 §2) **What a crash restart's `bootstrap` gives the WAL, its rows lent**:
 `wal.restartOk` at the open WAL `h` (a parameter) without the history handle and the area's share, which stay with the
 keep slot's rows (`srvRowsT`'s `.handle` phase) and the code-held share; sealed as `wal.restartOk`. The graceful slot
-`wal.restartOk` (reached by `axiom bootstrap.wp_proofRestart`) is unchanged: it is these three bundled
+`wal.restartOk` is these three bundled
 (`wal.restartOkL_bundle`). -/
 @[no_expose] def wal.restartOkL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
     (w : Loc) (h : WalH GF) (σ : StorContents) (Hs : WalHist) : IProp GF :=

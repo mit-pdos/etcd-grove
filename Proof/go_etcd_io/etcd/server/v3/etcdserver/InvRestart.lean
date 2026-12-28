@@ -1154,7 +1154,7 @@ monitors propose `ClusterVersionSet`, with the minimum of the members' versions,
 `Recover`'s panic on a newer stored version; the CP2 package's §5 listed it as a world assumption.)
 
 **The WAL's read facts** (restart S6, CP2 review, minor (a), 2026-11-13; a premise since 2026-11-27, the
-review of `bootstrap.wp_proofRestart`, R2: `notes/axiom-review/bootstrap-restart-walreadfacts.md`). `bootOkR`'s WAL slot (`wal.restartOk`) includes
+review of the axiom `bootstrap.wp_proofRestart`, retired 2026-12-28, R2: `notes/axiom-review/bootstrap-restart-walreadfacts.md`). `bootOkR`'s WAL slot (`wal.restartOk`) includes
 `walReadFacts σ` (the WAL interface's I1-I4: entries consecutive from the base, the last index within raft's
 room `2^61 - 1`, base ≤ commit ≤ last, the snapshot record at the base). `bootstrap` neither establishes
 nor checks them, and Go's `ReadAll` does not enforce I3: files whose WAL got a later `Save` of a hard state

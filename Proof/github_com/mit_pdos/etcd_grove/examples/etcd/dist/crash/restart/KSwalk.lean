@@ -36,8 +36,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 /-- **The member's snapshot directory at its images** (I-S): the snapshot directory of the data directory `dd` at the
 member's snapshot location `γ.snapLoc id`, the member's images (`srvImageM γ`) and the start mode's removal facts
 `Rm`; before the restart's first open, its crash-image prefix (`snapDirPre`: a crash restart, `snapDir_crash.law`;
-link-holes 2026-12-12, ledger "bsnapR: …": until then also the open handle `snapDirInvL`, a graceful restart's, whose
-route needs the `?` law `bootstrapSnapDirCleanOpen.spec`), after it its invariant (`snapDirInvL`). -/
+link-holes 2026-12-12, ledger "bsnapR: …": until then also the open handle `snapDirInvL`, a graceful restart's), after it its invariant (`snapDirInvL`). -/
 def ksSnapDir (dd : GoString) (γ : SrvRaft) (id : w64) (Rm : w64 → IProp GF) (pre : Bool) : IProp GF :=
   iprop(∃ γs : GName, ⌜γ.snapLoc id = some γs⌝ ∗
     if pre then snapDirPre (config.snapDirOf dd) γs (srvImageM γ) Rm iprop(emp)

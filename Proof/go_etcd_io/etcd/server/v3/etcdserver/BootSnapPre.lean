@@ -3,8 +3,8 @@
 **`bootstrapSnapshot` without the open handle's restart** (bsnap, the data lead's request 2026-12-11; I-S). The
 first-start boot (`etcd_dist`'s M1 data store, `DataUBoot.lean`) calls `bootstrapSnapshot` (`bootstrap.go:69`,
 `:214-257`) only in its `.lent` mode or in its `.restart` mode over the snapshot directory's crash-image prefix
-(`snapDirPre`, a crashed first start's `member/snap`); never over the open handle (`snapDirInvH`), whose route
-needs `bootstrapSnapDirCleanOpen.spec` (a `?` law). `bootstrapSnapshot.specPre` is that part of
+(`snapDirPre`, a crashed first start's `member/snap`); never over the open directory (a graceful restart's), whose route
+is `bootstrapSnapDirCleanOpen.spec`'s. `bootstrapSnapshot.specPre` is that part of
 `bootstrapSnapshot.spec`: the `.lent` triples (`specLent`) and the `.restart` triple at `snapDirPre` alone
 (`specRestartPre`), the same pre and post otherwise (`bootstrap.go:214-257`; `bootstrapSnapDirClean.spec` is the
 prefix's law). `bootstrapSnapshot.specPre_of`: the full spec gives it. Proved without `bootstrapSnapDirCleanOpen`

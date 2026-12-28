@@ -3,14 +3,6 @@
 # or `trunc|closure-trunc AXIOM -`;
 # `interp-reach AXIOM OPAQUE`: an axiom reaching an interpreted opaque only through definitions, without a witness (G-6).
 # It only shrinks: `etc/pin-check.py --check --update` removes the lines whose finding is gone.
-dyn bootstrap.wp_proofRestart .?
-cs bootstrap.wp_proofRestart .Error via bbolt.logArgOk
-cs bootstrap.wp_proofRestart .Error via bootOkRK
-cs bootstrap.wp_proofRestart .Is via bootOkRK
-cs bootstrap.wp_proofRestart .String via bbolt.logArgOk
-cs bootstrap.wp_proofRestart .Unwrap via bootOkRK
-closure bootstrap.wp_proofRestart *go.uber.org/zap.SugaredLogger.sweetenFields
-closure bootstrap.wp_proofRestart go.uber.org/zap.getMessage
 cs context.WithCancelValCtx.wp_core .Value via context.foreignCtxValue
 cs context.WithValue.wp_core .Value via context.foreignCtxValue
 interp-reach grpc.ClientConn.Invoke.wp_proof grpcRepModelOf
