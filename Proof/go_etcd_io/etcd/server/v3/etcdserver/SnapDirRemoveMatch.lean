@@ -312,7 +312,7 @@ theorem bootstrapSnapDirClean.remove_holds
     (wp_ZString : zap.String.spec (GF := GF) (hG := hG))
     (wp_ZError : zap.Error.spec (GF := GF) (hG := hG))
     (wp_LError : zap.Logger.Error.spec (GF := GF) (hG := hG))
-    (lg : Loc) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+    (lg : Loc) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF)
     (mf : GoFunc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗
         iprop(snapDirPre sd γd img Rm C ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝) ∗
@@ -331,7 +331,7 @@ theorem bootstrapSnapDirClean.remove_holds
 the pinned claim at some `(J, h)` with the leftover probe file `snapTouchOwn h`, the directory's name `sd0` and its
 length bound. `snapDirPre` is the `snapPin` instance's content; the born store's pin (`bornSnapPin`) is another. -/
 def pinH (sd0 : GoString) (P : Ino → NamesH → IProp GF) :
-    GoString → GName → (w64 → backend.Data → IProp GF) → (w64 → IProp GF) → IProp GF :=
+    GoString → GName → (w64 → backend.Data → IProp GF) → SnapRel GF → IProp GF :=
   fun sd _ _ _ => iprop(⌜sd = sd0 ∧ sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝ ∗
     ∃ (J : Ino) (h : NamesH), P J h ∗ snapTouchOwn h)
 

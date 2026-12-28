@@ -225,6 +225,7 @@ instance snapDirRawM_timeless (R : Roots) (sd : GoString) (γd : GName) (img : w
     unfold freeG nameCrash rootsIs; infer_instance
   haveI : ∀ E i D, Timeless (fileOldG (GF := GF) iprop(emp) (rootsIs R) sd img E i D) := fun E i D => by
     unfold fileOldG; infer_instance
+  haveI : ∀ E M F, Timeless (restNames (GF := GF) iprop(emp) (rootsIs R) sd E M F) := restNames_timeless R sd
   haveI : ∀ i, Timeless (snapSaved (GF := GF) γd i) := fun i => by unfold snapSaved; infer_instance
   unfold snapDirRawM
   infer_instance
@@ -313,7 +314,7 @@ holder has. The directory's claim (`dirR`) stays with the rest of the row, so a 
   iprop(∃ (F : GMap w64 Unit), dirR R sd J h ∗
     ghostMapAuth γd 1 E ∗ ⌜∀ i, F !! i ≠ none ↔ (E !! i = none ∧ M !! i = none)⌝ ∗
     ([∗map] i ↦ D ∈ M, fileOldG iprop(emp) (rootsIs R) sd img E i D) ∗
-    ([∗map] i ↦ _x ∈ F, freeG iprop(emp) (rootsIs R) (snap.snapDBPath sd i)) ∗
+    restNames iprop(emp) (rootsIs R) sd E M F ∗
     □ (∀ i, ⌜E !! i ≠ none⌝ → snapSaved γd i) ∗
     □ (∀ i, ⌜E !! i ≠ none ∧ M !! i = none⌝ → Rm i))
 
@@ -437,6 +438,7 @@ instance snapDirRawPin_timeless (R : Roots) (sd : GoString) (γd : GName) (img :
     unfold freeG nameCrash rootsIs; infer_instance
   haveI : ∀ E i D, Timeless (fileOldG (GF := GF) iprop(emp) (rootsIs R) sd img E i D) := fun E i D => by
     unfold fileOldG; infer_instance
+  haveI : ∀ E M F, Timeless (restNames (GF := GF) iprop(emp) (rootsIs R) sd E M F) := restNames_timeless R sd
   haveI : ∀ i, Timeless (snapSaved (GF := GF) γd i) := fun i => by unfold snapSaved; infer_instance
   unfold snapDirRawPin
   infer_instance
@@ -680,35 +682,10 @@ theorem snapDirRawPin_crash (Q : OsState → OsState → Prop) (L L' : GooseLoca
         snapDirRawM (hG := ⟨G, L'⟩) R sd γd img' Rm' M' E ∗
         crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (D' ++ D) tt V' := by
   iintro Hraw #Hsh #Hrm #Himg #Hk Hcr Hown Hslots
-  ihave #HkJ : keptJ (hG := ⟨G, L⟩) R sd J $$ []
-  · iunfold keptJ
-    iintro !> %dq %j Hp
-    iunfold snapDirKeptF at Hk
-    ihave %h := Hk $$ Hp
-    ipureintro; rw [hJ] at h; injection h with h; injection h with h; exact h.symm
   iunfold snapDirRawPin at Hraw
   icases Hraw with ⟨%F, Hd0, Ha, %hMF, HM, HF, #HEs, #HRm⟩
-  imod dirCrash Q L L' D tt V' hV R J J1 sd h1 hJ ⊤ CoPset.subseteq_top $$ HkJ Hsh Hcr Hd0 Hown
-    with ⟨-, Hcr, -, Hdn⟩
-  ihave #HE : shEq (hG := ⟨G, L⟩) Q L L' tt V' R (rootsIs R) $$ []
-  · iunfold shEq
-    iintro !> %R0 %Dl Hr Hcr
-    iunfold rootsIs at Hr
-    icases Hr with %hr
-    imodintro
-    iframe Hcr
-    ipureintro; exact hr
-  imod bodyCrashM Q L L' D tt V' hV R J sd γd img img' Rm Rm' hJ hD hDt iprop(emp) (rootsIs R) M E F hMF $$
-    HkJ Hsh HE Hrm Himg Hcr Ha HM HF HEs HRm Hslots
-    with ⟨%D', %M', %F', %hM', Ha, %hMF', HM', HF', #HEs', #HRm', Htouch, Hcr⟩
-  imodintro
-  iexists D', M'
-  iframe Hcr
-  isplitr; · ipureintro; exact hM'
-  iunfold snapDirRawM
-  iexists J, namesOf V' J (.except snap.snapDirNames), F'
-  iframe Hdn Htouch Ha HM' HF' HEs' HRm'
-  ipureintro; exact hMF'
+  iapply rawContents_crash Q L L' D tt V' hV R J J1 h1 sd γd img img' Rm Rm' M E F hJ hD hDt hMF
+    $$ Hd0 Ha HM HF HEs HRm Hsh Hrm Himg Hk Hcr Hown Hslots
 
 /-- (Data/K1 lead 34) **The raw row at any pin crosses a crash** (unpinned: `snapDirRawM_crash`; pinned:
 `snapDirRawPin_crash`), into the new generation's unpinned row. -/

@@ -16,7 +16,10 @@ of the stream contract (`http.streamReaderOk`: the snapshot handler's body after
 durable, `fileAtPend`; settled too, `fileHoldsMDurS`, since (iii′)'s pending arm, 2026-12-05); at the directory's sync that follows, on both paths (the link's and a kept
 file's), the index added to the saved `E`, its file durable and settled (`fileAtDurS`: (iii′), 2026-12-05, no sync
 cut and its crash sizes known; until then `fileAtDur`); nothing else at a kept file;
-an index that `ReleaseSnapDBs` removed meanwhile is in `E` already). An error
+an index that `ReleaseSnapDBs` removed meanwhile is in `E` already. An index saved before and no longer in `M` has a slot in the
+directory with the claim on its name (`rafthttp/SnapSlot.lean`, 2026-12-28): held, the file is still there and is kept;
+moved or gone, the link puts the file in the slot, and nothing else changes. Until then the directory had no claim on such a name, and the text
+was false of a second save of an index whose file had been renamed: `notes/axiom-review/savedbfrom-relink.md`). An error
 reads some of it. On success the count `n` (`io.Copy`'s) is not negative (2026-10-25, stage 7e: the
 handler adds it to a counter). The trust boundary (an axiom since the handler's proof, stage 7e).
 Lean-first (no Rocq counterpart).
@@ -104,7 +107,7 @@ variable [sem : go.Semantics]
 abbrev snap.Snapshotter.SaveDBFrom.spec : Prop :=
   ∀ (ss : Loc) (sd : GoString) (rd : GoInterface) (Src : List w8 → IProp GF) (Pre Φ : List w8 → Prop)
     (e : GoInterface) (r0 : List w8) (id : w64) (D : backend.Data) (γd γh : GName) (q : Qp)
-    (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (T : Nat),
+    (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF) (T : Nat),
   (∀ t, Φ (r0 ++ t) → backend.boltImage t D ∧ backend.boltImageLe t T) →
   {{ isSnapshotter (GF := GF) ss sd ∗ snapDirInvG sd γd γh img Rm ∗ snapDirShare γh q ∗
       http.streamReaderOk rd Src Pre Φ e ∗ http.ioEOF e ∗ Src r0 ∗ □ img id D ∗ ⧖ T ∗

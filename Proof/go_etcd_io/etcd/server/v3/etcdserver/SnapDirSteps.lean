@@ -158,23 +158,23 @@ abbrev Nsd : NameSet := .except snap.snapDirNames
 
 /-- **The invariant pinned at the claim's directory `J` and history `h`**: `snapDirPre` without the leftover probe
 file (`snapDirPre_pin`). -/
-def snapPin (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+def snapPin (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF)
     (C : IProp GF) (J : Ino) (h : NamesH) : IProp GF :=
-  iprop(∃ γk γl γh : GName, inv (snapDirNh γh) (snapDirInvK sd γd γk γl γh img Rm) ∗
+  iprop(∃ γt γk γl γh : GName, inv (snapDirNh γh) (snapDirInvK sd γd γt γk γl γh img Rm) ∗
     ghostVar γh (1 : Qp).half (some (J, h) : SnapPinSt) ∗ dghostVar γl (DFrac.own (1 : Qp).half) false ∗ snapDirPublish sd J γl C)
 
 theorem snapDirPre_pin (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) :
+    (Rm : SnapRel GF) :
     snapDirPre (GF := GF) sd γd img Rm C ⊣⊢ ∃ J h, snapPin sd γd img Rm C J h ∗ snapTouchOwn h := by
   unfold snapDirPre snapPin
   constructor
-  · iintro ⟨%γk, %γl, %γh, %J, %h, #Hi, Hh, Hl, Ht, Hp⟩
+  · iintro ⟨%γt, %γk, %γl, %γh, %J, %h, #Hi, Hh, Hl, Ht, Hp⟩
     iexists J, h
     iframe Ht
-    iexists γk, γl, γh
+    iexists γt, γk, γl, γh
     iframe Hi Hh Hl Hp
-  · iintro ⟨%J, %h, ⟨%γk, %γl, %γh, #Hi, Hh, Hl, Hp⟩, Ht⟩
-    iexists γk, γl, γh, J, h
+  · iintro ⟨%J, %h, ⟨%γt, %γk, %γl, %γh, #Hi, Hh, Hl, Hp⟩, Ht⟩
+    iexists γt, γk, γl, γh, J, h
     iframe Hi Hh Hl Ht Hp
 
 theorem osN_snapDirN : (↑osN : CoPset) ⊆ ⊤ \ ↑snapDirN := by
@@ -191,9 +191,9 @@ theorem osShN_snapDirN' : (↑osShN : CoPset) ⊆ ⊤ \ ↑snapDirN := by
 
 /-- (2026-12-28) `snapPin_open` from the pin alone (the invariant and the pin's half), whoever holds it: a crash restart's
 prefix (`snapPin`) or a graceful one's (`snapPinG`, `SnapDirRepin.lean`). -/
-theorem snapPinK_open (sd : GoString) (γd γk γl γh : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+theorem snapPinK_open (sd : GoString) (γd γt γk γl γh : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF)
     (J : Ino) (h : NamesH) (E : CoPset) (hE : ↑snapDirN ⊆ E) :
-    ⊢ £ 1 -∗ inv (snapDirNh γh) (snapDirInvK sd γd γk γl γh img Rm) -∗
+    ⊢ £ 1 -∗ inv (snapDirNh γh) (snapDirInvK sd γd γt γk γl γh img Rm) -∗
       ghostVar γh (1 : Qp).half (some (J, h) : SnapPinSt) ={E, E \ ↑snapDirN}=∗
       ∃ (R : Roots) (q qc : Qp) (n : Nat), osInv ∗ osSharedInv R ∗ osPathS R sd (DFrac.own q) J ∗
         osCallPerm (callKey R sd) qc ∗ osNames J Nsd (DFrac.own 1) h ∗ osCommitLb n ∗ ⌜pinFact h J n⌝ ∗
@@ -247,7 +247,7 @@ theorem snapPinK_open (sd : GoString) (γd γk γl γh : GName) (img : w64 → b
 token excludes the open arm), the directory's spine and call permission at the invariant's fractions, and the
 no-directory fact at the invariant's committed bound `n`; closed at any history `h'` keeping the fact, the pin moved
 to `h'`, with any fractions of the spine and the call permission. -/
-theorem snapPin_open (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+theorem snapPin_open (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF)
     (J : Ino) (h : NamesH) (E : CoPset) (hE : ↑snapDirN ⊆ E) :
     ⊢ £ 1 -∗ snapPin sd γd img Rm C J h ={E, E \ ↑snapDirN}=∗
       ∃ (R : Roots) (q qc : Qp) (n : Nat), osInv ∗ osSharedInv R ∗ osPathS R sd (DFrac.own q) J ∗
@@ -256,8 +256,8 @@ theorem snapPin_open (sd : GoString) (γd : GName) (img : w64 → backend.Data �
           osCallPerm (callKey R sd) qc' -∗ osNames J Nsd (DFrac.own 1) h' ={E \ ↑snapDirN, E}=∗
           snapPin sd γd img Rm C J h') := by
   unfold snapPin
-  iintro Hlc ⟨%γk, %γl, %γh, #Hinv, Hh, Hl, Hpub⟩
-  imod snapPinK_open sd γd γk γl γh img Rm J h E hE $$ Hlc Hinv Hh
+  iintro Hlc ⟨%γt, %γk, %γl, %γh, #Hinv, Hh, Hl, Hpub⟩
+  imod snapPinK_open sd γd γt γk γl γh img Rm J h E hE $$ Hlc Hinv Hh
     with ⟨%R, %q, %qc, %n, #Hos, #Hsh, Hp, Hc, Hn, #Hlb, %hf, Hcl⟩
   imodintro
   iexists R, q, qc, n
@@ -266,7 +266,7 @@ theorem snapPin_open (sd : GoString) (γd : GName) (img : w64 → backend.Data �
   iintro %h' %q' %qc' %hf' Hp Hc Hn
   imod Hcl $$ %h' %q' %qc' %hf' Hp Hc Hn with Hh
   imodintro
-  iexists γk, γl, γh
+  iexists γt, γk, γl, γh
   iframe Hinv Hh Hl Hpub
 
 /-- **One extension step with the pinned claim** (`wp_au_step`'s shape): the invariant opened around the step (a later
@@ -274,7 +274,7 @@ credit for its contents), the step at the claim and the no-directory fact at the
 step's history `h'`, which must keep the fact; the continuation gets the pin at `h'` and the log's bound `h'.next`
 (`osNames_next`). -/
 theorem wp_snapPin_step (op : String) [FsRetOp op] (v : val) (sd : GoString) (γd : GName)
-    (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (J : Ino) (h : NamesH) (Ψ : val → IProp GF) :
+    (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF) (J : Ino) (h : NamesH) (Ψ : val → IProp GF) :
     ⊢ £ 1 -∗ snapPin sd γd img Rm C J h -∗
       (∀ (n : Nat), osNames J Nsd (DFrac.own 1) h -∗ ⌜pinFact h J n⌝ -∗
         WP (ExternalOp fsExt.name op (Val v)) @ ((⊤ : CoPset) \ ↑snapDirN) {{ w,
@@ -297,7 +297,7 @@ theorem wp_snapPin_step (op : String) [FsRetOp op] (v : val) (sd : GoString) (γ
 /-- **The directory's spine and call permission out of the pinned invariant** (at the invariant's roots `R`, the
 file system's invariants with them), the invariant's own fractions halved, and the log's bound at the pinned
 history: what the prefix's steps outside the claim (`Stat`, `CallBegin`, the syncs) use. -/
-theorem snapPin_shares (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+theorem snapPin_shares (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF)
     (J : Ino) (h : NamesH) (E : CoPset) (hE : ↑snapDirN ⊆ E) (hE' : ↑osShN ⊆ E \ ↑snapDirN) :
     ⊢ £ 1 -∗ snapPin sd γd img Rm C J h ={E}=∗ snapPin sd γd img Rm C J h ∗ osLogLb h.next ∗
       ∃ (R : Roots) (q qc : Qp) (n : Nat), osInv ∗ osSharedInv R ∗ osPathS R sd (DFrac.own q) J ∗
@@ -320,7 +320,7 @@ theorem snapPin_shares (sd : GoString) (γd : GName) (img : w64 → backend.Data
 
 /-- **The pinned claim's current entries** (`noDirAt_cur`, `shortAt_cur`, with the claim's coherence): no name of it
 but `.touch` holds a directory, and every name holding something is at most 255 bytes. -/
-theorem snapPin_cur (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+theorem snapPin_cur (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF)
     (J : Ino) (h : NamesH) (E : CoPset) (hE : ↑snapDirN ⊆ E) (hE' : ↑osShN ⊆ E \ ↑snapDirN) :
     ⊢ £ 1 -∗ snapPin sd γd img Rm C J h ={E}=∗ snapPin sd γd img Rm C J h ∗
       ⌜(∀ b, Nsd.Mem b → b ≠ go!".touch" → ∀ J', h.cur !! b ≠ some (.dir J')) ∧
@@ -354,7 +354,7 @@ def PinOpenLaw (N : Namespace) (sd : GoString) (P : Ino → NamesH → IProp GF)
           osCallPerm (callKey R sd) qc' -∗ osNames J Nsd (DFrac.own 1) h' ={E \ ↑N, E}=∗ P J h')
 
 /-- `snapPin` is a pin (`snapPin_open`). -/
-theorem snapPin_openLaw (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+theorem snapPin_openLaw (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF) :
     PinOpenLaw snapDirN sd (snapPin sd γd img Rm C) := by
   refine ⟨osN_snapDirN, osShN_snapDirN', ?_⟩
   intro J h E hE

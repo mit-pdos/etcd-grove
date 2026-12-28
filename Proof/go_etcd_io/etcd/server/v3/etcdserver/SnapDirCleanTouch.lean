@@ -128,7 +128,7 @@ theorem bootstrapSnapDirClean.touch_holds
     (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
     (wp_Abs : filepath.Abs.spec (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.specErr errReadable (GF := GF) (hG := hG))
-    (lg : Loc) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+    (lg : Loc) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗
         backend.onFs Fs.osAboveInv ∗
         iprop(snapDirPre sd γd img Rm C ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝) }}

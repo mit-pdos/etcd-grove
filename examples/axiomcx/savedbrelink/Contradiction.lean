@@ -8,6 +8,9 @@ fails. In Go the second save links a new file there and `os.Stat` succeeds (`sav
 alone; the rename hands it back free (`fileFreeQ`), and nothing makes the second save take it. The file is opened
 with `import all SnapHeld`, as `OpenSnapshotBackend`'s own proof opens it: the seal hides the definition, it is
 not a premise of the axiom.
+
+This is over the texts until 2026-12-28 (last at `ee6b2a7e5ec`), and compiles only there. Over the repaired ones (`rafthttp/SnapSlot.lean`)
+the argument stops: no claim on the name is left for the last `os.Stat` (`../snaprepair/Checks.lean`).
 -/
 module
 

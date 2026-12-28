@@ -89,7 +89,6 @@ allow Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net Proof.go_etcd_
 # `snapDirInvK`/`snapDirBody` as it: `snapDirRawM_saved` (a saved index names a file, D10 Q2) and `snapDirRawM_crashK`
 # (the raw directory crosses a crash reviving one lent index, D1 (c))
 allow Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawSaved
-allow Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawRevive
 # (#92 robust-int stage 1, 2026-12-13; coordinator-E #91 7679943748) `m1/RecvDir`: opens sealed `rafthttp.Net`'s
 # `snapDirInvK`/`snapDirBody`/`snapDirInvB` for the live directory's saved-index authority, as `SnapDirCrash`/`SnapDirRaw*`;
 # declares no axiom, opaque or `sorry`

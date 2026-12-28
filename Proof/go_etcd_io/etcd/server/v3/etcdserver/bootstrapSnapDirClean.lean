@@ -33,11 +33,11 @@ variable [os.Assumptions]
 /-- Without the file extension's instances the prefix's handle is `False` (its leftover `.touch` ownership is an
 `onFs`). -/
 theorem snapDirPre_noFs (h0 : backend.theFs GF = none) (sd : GoString) (γd : GName)
-    (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+    (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF) :
     snapDirPre (GF := GF) sd γd img Rm C ⊢ False := by
   unfold snapDirPre snapTouchOwn backend.onFs
   rw [h0]
-  iintro ⟨%γk, %γl, %γh, %J, %h, -, -, -, Ht, -⟩
+  iintro ⟨%γt, %γk, %γl, %γh, %J, %h, -, -, -, Ht, -⟩
   iexact Ht
 
 theorem bootstrapSnapDirClean.wp_proof

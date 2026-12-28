@@ -133,6 +133,8 @@ theorem bodyG_to_snapDirBodyE (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : Go
     bodyG (GF := GF) Oi Sh sd γd img Rm ⊢ snapDirBodyE Oi Sh sd γd img Rm := by
   unfold bodyG snapDirBodyE
   iintro ⟨%M, %E, %F, Ha, %hMF, HM, HF, #HE, #HRm⟩
+  iunfold restNames at HF
+  icases HF with ⟨HF, -⟩
   -- Build `U` as the disjoint union of `M`'s keys and `F`'s keys.
   have hdisj : ∀ k, M !! k ≠ none → F !! k = none := by
     intro k hM

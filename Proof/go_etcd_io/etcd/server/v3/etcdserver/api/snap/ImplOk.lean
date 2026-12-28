@@ -38,7 +38,7 @@ variable [sem : go.Semantics]
 (etcd-grove#94 N4). -/
 abbrev snap.Snapshotter.ReleaseSnapDBs.implSpec (impl : val) : Prop :=
   ∀ (ss sn mp : Loc) (sd : GoString) (dq dq' : DFrac) (md : SnapshotMetadataM) (γd γh : GName) (q : Qp)
-    (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+    (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap ∗
       isSnapshotter ss sd ∗
       sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗
@@ -61,7 +61,7 @@ axiom snap.Snapshotter.ReleaseSnapDBs.implOk [_root_.Perennial.go_etcd_io.etcd.s
 abbrev snap.Snapshotter.SaveDBFrom.implSpec (impl : val) : Prop :=
   ∀ (ss : Loc) (sd : GoString) (rd : GoInterface) (Src : List w8 → IProp GF) (Pre Φ : List w8 → Prop)
     (e : GoInterface) (r0 : List w8) (id : w64) (D : backend.Data) (γd γh : GName) (q : Qp)
-    (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (T : Nat),
+    (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF) (T : Nat),
   (∀ t, Φ (r0 ++ t) → backend.boltImage t D ∧ backend.boltImageLe t T) →
   {{ isSnapshotter (GF := GF) ss sd ∗ snapDirInvG sd γd γh img Rm ∗ snapDirShare γh q ∗
       http.streamReaderOk rd Src Pre Φ e ∗ http.ioEOF e ∗ Src r0 ∗ □ img id D ∗ ⧖ T ∗

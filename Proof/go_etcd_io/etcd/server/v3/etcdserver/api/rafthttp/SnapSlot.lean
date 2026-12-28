@@ -81,7 +81,6 @@ section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
 
 /-- The whole claim on `sd`'s name of index `i`, in the directory `J`, at the history `h`. -/
 def snapClaim [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (sd : GoString) (i : w64) (J : Ino) (h : NamesH) :

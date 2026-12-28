@@ -711,9 +711,9 @@ theorem snapEntryInv_crash (Q : OsState → OsState → Prop) (L L' : GooseLocal
   iunfold shEq at HE
   imod HE $$ %R0 %Dl HSh0 Hcr with ⟨%hR0, Hcr⟩
   subst R0
-  ihave %hdj := old_dirJ L R sd sd (snap.snapDBName k) k J j dq (snap.snapDBName_nameOk k)
-    (bootSnap.snapDBPath_child sd k) $$ Hk Hp
-  obtain ⟨-, -, hjJ⟩ := hdj
+  ihave %hjJ : ⌜j = J⌝ $$ [Hp]
+  · iunfold keptJ at Hk
+    iapply Hk $$ %dq %j Hp
   subst j
   imod nameCrash_crash Q L L' Dl tt V' R J (snap.snapDBName k) (DFrac.own 1) h
     (entryCrashOk E k S aa) ⊤ CoPset.subseteq_top $$ HshR Hcr Hn Hnc with ⟨%hPv, Hcr, -⟩

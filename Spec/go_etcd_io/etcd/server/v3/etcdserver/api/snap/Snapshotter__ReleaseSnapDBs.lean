@@ -28,8 +28,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **`ss.ReleaseSnapDBs(sn)`**: `sn`'s metadata read at index `i = md.Index` (a nil `Metadata`
-reads `0`), the snapshot directory's invariant at any removal fact `Rm`, with `Rm j` for every
-`j < i`: `nil`, or an error when the directory cannot be opened or listed (`¬ dirReadOk ss`).
+reads `0`), the snapshot directory's invariant at any removal facts and holds `Rm` (`SnapRel`), with `Rm j` for every
+`j < i`: `nil`, or an error when the directory cannot be opened or listed (`¬ dirReadOk ss`; the clause stays only until
+the function is proved over the file model, where the premise that no I/O fails does its work and `dirReadOk` goes).
 
 What Go does: it opens and lists `ss`'s directory (the only errors), and removes each entry whose
 name ends in `.snap.db` and whose prefix parses as a base-16 `uint64` below `i`
@@ -37,12 +38,15 @@ name ends in `.snap.db` and whose prefix parses as a base-16 `uint64` below `i`
 a failed removal (a non-empty directory, I/O) is logged and skipped, not returned
 (`examples/axiomcx/releasesnapdbs`, `TestAttackNames`). Why the statement is true of it:
 * A canonical name is `snapDBPath sd j` (`sd` the snapshotter's `dir`, `isSnapshotter ss sd`;
-  wal-link, 2026-11-19, until then the opaque `snapDBPath ss`, `notes/snapdir-crossworld.md`). Such a file is in the invariant's `M`, or held by a taker
-  (`snapDir_take`, `rafthttp/Net.lean`: it hands out no `fileHolds`, only the sealed token
-  `storage.snapHeld` that `OpenSnapshotBackend` consumes at its rename, the seal gated by
-  `etc/import-all.txt`), whose premise refutes `Rm j` and which keeps the resource it could make
-  `Rm j` from sealed in the token: so no caller of this function holds `Rm j` for a held `j`, and Go
-  removes only files in `M` below `i`. At each removal the file leaves `M` with its removal fact
+  wal-link, 2026-11-19, until then the opaque `snapDBPath ss`, `notes/snapdir-crossworld.md`). Such a file is in the invariant's `M`, or
+  its index is saved and out of `M`, and then the invariant has a slot for it (`rafthttp/SnapSlot.lean`, 2026-12-28; until then a
+  release between a take and its rename removed the taken file, and the text was false:
+  `notes/axiom-review/releasesnapdbs-held.md`). *Held* or *moved* (from the take until the rename is durable), the slot has the
+  taker's hold, which contradicts `Rm j` (`SnapRel.hold_rm`): this function's premise `Rm j` cannot be met, so no caller runs
+  it at an index above `j` in that window. *Gone* (removed, or renamed durably), the slot has the whole claim on the name; a
+  file is there only if a later save linked it, and its removal is a step on that claim. So Go
+  removes only files in `M` or of gone slots, below `i`. At each removal from `M` the file leaves it, its name's claim goes
+  into a gone slot with its removal fact
   `Rm j` (given), and its index joins the saved `E` if it was pending (linked by a `SaveDBFrom` not
   yet past its directory sync, D6-T6 2026-11-25: the name may reappear after a crash, an orphan
   later releases remove; `nonissues/etcd-snapdb-removed-before-dirsync.md`); a file whose removal failed leaves `M` too (forgetting its `fileHolds` is sound; a
@@ -72,7 +76,7 @@ The post does not say that the files below `i` are gone (a removal may fail sile
 gets nothing but the invariant kept. -/
 abbrev snap.Snapshotter.ReleaseSnapDBs.spec : Prop :=
   ∀ (ss sn mp : Loc) (sd : GoString) (dq dq' : DFrac) (md : SnapshotMetadataM) (γd γh : GName) (q : Qp)
-    (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+    (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap ∗
       isSnapshotter ss sd ∗
       sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗

@@ -29,7 +29,7 @@ variable [os.Assumptions]
 /-- Without the file extension's instances the pinned handle is `False` (its leftover `.touch` ownership is an
 `onFs`). -/
 theorem snapDirPinG_noFs (h0 : backend.theFs GF = none) (sd : GoString) (γd : GName)
-    (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+    (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF) :
     snapDirPinG (GF := GF) sd γd img Rm ⊢ False := by
   unfold snapDirPinG snapTouchOwn backend.onFs
   rw [h0]

@@ -76,13 +76,13 @@ variable [sem : go.Semantics]
 the shape of this law (`H := snapDirPre`) and of the graceful route's (`bootstrapSnapDirCleanOpen.spec`, `H :=
 snapSteps.snapDirPinG`), so that `bootstrapSnapshot`'s restart arm is proved once over either. -/
 abbrev bootstrapSnapDirClean.specAt
-    (H : GoString → GName → (w64 → backend.Data → IProp GF) → (w64 → IProp GF) → IProp GF) : Prop :=
-  (∀ (lg : Loc) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+    (H : GoString → GName → (w64 → backend.Data → IProp GF) → SnapRel GF → IProp GF) : Prop :=
+  (∀ (lg : Loc) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗
         backend.onFs Fs.osAboveInv ∗ H sd γd img Rm }}
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #lg)) (Val #sd))
     {{ (err : GoInterface), RET #err; errReadableOrNil err ∗ H sd γd img Rm }}) ∧
-  (∀ (lg : Loc) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+  (∀ (lg : Loc) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF)
       (mf : GoFunc),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗
         H sd γd img Rm ∗

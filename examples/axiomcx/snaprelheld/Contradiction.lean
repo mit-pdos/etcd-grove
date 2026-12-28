@@ -7,6 +7,9 @@ removes the file and the rename fails (`snaprelheld_test.go`).
 The axiom's docstring says that no caller holds `Rm i` of a held file, since the taker's resource is sealed in the
 token. But `snapDir_takeQ` makes `□ Rm i` at the take, and its `Q` lets the taker keep it. The file is opened with
 `import all SnapHeld`, as `OpenSnapshotBackend`'s own proof opens it.
+
+This is over the texts until 2026-12-28 (last at `ee6b2a7e5ec`), and compiles only there. Over the repaired ones (`rafthttp/SnapSlot.lean`)
+the argument stops: `ReleaseSnapDBs`'s premise at the taken index (`../snaprepair/Checks.lean`).
 -/
 module
 
