@@ -16,7 +16,7 @@ roots \bclient\.(client_(put|get|delete|txn)_end_to_end|client_get_after_put|etc
 roots \brecipes\.(recipes_kv_of_km|recipes_client_of_km|queue_vertical)$
 axiom context.WithValue.wp_core 17828242031325267059
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 12876894914387759550
+axiom grpc.ClientConn.Invoke.wp_proof 14175261207736506365
 axiom pbCompactionRequestT_reg 17645828155526647308
 axiom pbCompactionResponseT_reg 10539889424649278677
 axiom pbDeleteRangeRequestT_reg 3385837090526552138

@@ -54,8 +54,8 @@ axiom Perennial.raxos.msg.pbDecisionsT_reqReg 4630467270660178315
 axiom Perennial.raxos.msg.pbEmptyT_repReg 560926494189170545
 axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 7065486316329195096
 axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 13734734759354118772
-axiom grpc.ClientConn.Invoke.wp_proof 12876894914387759550
-axiom grpc.Server.Serve.wp_proof 2255087829826068477
+axiom grpc.ClientConn.Invoke.wp_proof 14175261207736506365
+axiom grpc.Server.Serve.wp_proof 6181912476772491522
 axiom grpcCliPI_preface 747264276926023165
 axiom proto.EqualStatus.implOk 10522554373769022884
 opaque Perennial.compress.gzip.Reader.Close.impl

@@ -77,7 +77,7 @@ axiom http.respWrite_implOk 7494147628095201256
 axiom io.MultiReader.wp_proof 18409472140143122714
 axiom io.Pipe.wp_proof 8625276813662358691
 axiom io.PipeWriter.CloseWithError.wp_proof 2597053053231332084
-axiom membership.RaftCluster.String.implOk 3616924120981410557
+axiom membership.RaftCluster.String.implOk 6982479222219875120
 axiom os.Getpagesize.implOk 5786832145342143509
 axiom probing.NewHandler.implOk 962503667654200790
 axiom prometheus.CounterVec.WithLabelValues.implOk 13869767719801075279
@@ -95,7 +95,7 @@ axiom prometheus.histogram.Observe.implOk 8873696383730110657
 axiom proto.EqualStatus.implOk 10522554373769022884
 axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
-axiom rafthttp.addPeerToProber.implOk 7438074944199182813
+axiom rafthttp.addPeerToProber.implOk 3995955918962600788
 axiom rafthttp.netErrNotRemoved_okP 17360228900899356854
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057

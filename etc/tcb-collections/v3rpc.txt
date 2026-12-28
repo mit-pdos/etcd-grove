@@ -26,9 +26,9 @@ axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom context.WithValue.wp_core 17828242031325267059
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc_prometheus.NewServerMetrics.implOk 17708830328999196720
-axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 17652987087311489856
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 9338895889399753520
-axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 6643866397085332727
+axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 9970999812572954871
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 15862607179133732347
+axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 9751482744129608752
 axiom http.NewRequest_implOk 2213228375669139779
 axiom http.RespCloseAny_implOk 15123584224327367843
 axiom http.RespClose_implOk 17321544381367946223
@@ -59,7 +59,7 @@ axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom traceutil.Tracer.Start.implOk 10906019742704280378
 axiom txnRequestStringer.String.implOk 17183722847840100639
 axiom v3rpc.codec_proto 131079199783827209
-axiom v3rpc.logUnaryRequestStats.implOk 5571614717275781878
+axiom v3rpc.logUnaryRequestStats.implOk 865551506694543989
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
