@@ -34,7 +34,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- **What an auth-off member's address registers of the methods that store nothing** (persistent): never answered "no
 space", and `Compact` never refused (the others: `kvViewAt`). -/
 def kvNSAt (a : GoString) (γk : KVNames) : IProp GF :=
-  iprop(isGrpcRpcMd (Req := pbRangeRequest) (Rep := pbRangeResponse) a go!"/etcdserverpb.KV/Range"
+  iprop(isGrpcRpcMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) a go!"/etcdserverpb.KV/Range"
       (neverNoSpace (etcdRangeSpecV γk)) ∗
     isGrpcRpcMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse) a go!"/etcdserverpb.KV/DeleteRange"
       (neverNoSpace (etcdDeleteSpecV γk)) ∗
@@ -53,12 +53,12 @@ theorem kvNSAt_of_callerAddr [π : NetProtoGS] (a : GoString) (Γ : DistView) (m
   unfold kvNSAt
   isplitl []
   · rcases hSvc _ _ (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_range Γ.kv)) with h | ⟨-, fl, h⟩
-    · iapply (isGrpcRpcMd_of_addr (Req := pbRangeRequest) (Rep := pbRangeResponse) (σ := σ) a
+    · iapply (isGrpcRpcMd_of_addr (Req := pbRangeRequestU) (Rep := pbRangeResponse) (σ := σ) a
         go!"/etcdserverpb.KV/Range" Svc (neverNoSpace (etcdRangeSpecV Γ.kv)) true h) $$ Ha
-    · iapply (isGrpcRpcMd_mono (Req := pbRangeRequest) (Rep := pbRangeResponse) a go!"/etcdserverpb.KV/Range"
+    · iapply (isGrpcRpcMd_mono (Req := pbRangeRequestU) (Rep := pbRangeResponse) a go!"/etcdserverpb.KV/Range"
         (neverNoSpace (etcdRangeSpecVF Γ.kv fl)) (neverNoSpace (etcdRangeSpecV Γ.kv))
         (etcdRangeSpecV_VF_never Γ.kv fl))
-      iapply (isGrpcRpcMd_of_addr (Req := pbRangeRequest) (Rep := pbRangeResponse) (σ := σ) a
+      iapply (isGrpcRpcMd_of_addr (Req := pbRangeRequestU) (Rep := pbRangeResponse) (σ := σ) a
         go!"/etcdserverpb.KV/Range" Svc (neverNoSpace (etcdRangeSpecVF Γ.kv fl)) true h) $$ Ha
   isplitl []
   · iapply (isGrpcRpcMd_mono (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse) a
@@ -103,7 +103,7 @@ theorem isKvNS_of_kvClientAt [π : NetProtoGS] (cl api : Loc) (eps : List GoStri
   iexists eps
   iframe Hobj
   isplitl []
-  · iapply (isGrpcRpcsMd_of_each (Req := pbRangeRequest) (Rep := pbRangeResponse) _ _ (fun a => kvNSAt (GF := GF) a Γ.kv)
+  · iapply (isGrpcRpcsMd_of_each (Req := pbRangeRequestU) (Rep := pbRangeResponse) _ _ (fun a => kvNSAt (GF := GF) a Γ.kv)
       (fun a => by unfold kvNSAt; iintro ⟨H, -⟩; iexact H) eps) $$ Hn
   isplitl []
   · iapply (isGrpcRpcsMd_of_each (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse) _ _ (fun a => kvNSAt (GF := GF) a Γ.kv)

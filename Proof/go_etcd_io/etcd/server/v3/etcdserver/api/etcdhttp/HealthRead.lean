@@ -31,6 +31,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
 public import Proof.go_etcd_io.etcd.client.v3.ReqFrozen
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Proof.context.LibKeysChain
+public import Proof.go_opentelemetry_io.otel.trace.SpanCtxLaws
 public import Proof.net.http.ReqContextInterimCore
 
 @[expose] public section
@@ -99,9 +100,10 @@ def etcdhttp.healthCall (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64
     srvLgReader s ∗ committedAtLeast γr c ∗ srvReadReader s γr ∗ E.RD)
 
 /-- **A context the health checks can read with** (persistent): a context whose values at the keys of the libraries
-below `Range` are well formed, and which carries no trace. A child of it is one (`healthCtx_from`). -/
+below `Range` are well formed (its span included, `trace.spanCtxOk`), and which carries no trace. A child of it is one (`healthCtx_from`). -/
 def etcdhttp.healthCtx (ctx : GoInterfaceOk) : IProp GF :=
-  iprop((∃ cd : context.ContextDesc (IProp GF), context.isContext ctx cd) ∗ context.libCtxOkC ctx ∗
+  iprop((∃ cd : context.ContextDesc (IProp GF), context.isContext ctx cd) ∗ context.libCtxOk ctx ∗
+    trace.spanCtxOk ctx ∗
     _root_.Perennial.context.ctxValue ctx traceutil.traceKeyVal (· = GoInterface.nil))
 
 instance etcdhttp.healthCtx_persistent (ctx : GoInterfaceOk) :
@@ -170,12 +172,14 @@ theorem etcdhttp.healthCtx_from (parent child : GoInterfaceOk) (cd : context.Con
       _root_.Perennial.context.ctxValueFrom parent child ⊢ etcdhttp.healthCtx child := by
   iintro ⟨#Hp, #Hc, #Hf⟩
   iunfold etcdhttp.healthCtx at Hp
-  icases Hp with ⟨-, #Hl, #Ht⟩
+  icases Hp with ⟨-, #Hl, #Hsc, #Ht⟩
   iunfold etcdhttp.healthCtx
   isplitl []
   · iexists cd; iexact Hc
   isplitl []
-  · iapply context.libCtxOkC_from parent child; iframe #
+  · iapply context.libCtxOk_from parent child; iframe #
+  isplitl []
+  · iapply trace.spanCtxOk_from parent child; iframe #
   iunfold _root_.Perennial.context.ctxValueFrom at Hf
   iapply Hf
   · ipureintro; exact etcdhttp.traceKeyVal_notIntPtr
@@ -212,8 +216,9 @@ theorem etcdhttp.healthCtx_root (parent child : GoInterfaceOk) (cd : context.Con
       etcdhttp.healthCtx child := by
   iintro ⟨#Hp, #Hc, #Hr⟩
   iunfold etcdhttp.healthCtx at Hp
-  icases Hp with ⟨-, #Hl, #Ht⟩
-  iunfold context.libCtxOkC at Hl
+  icases Hp with ⟨-, #Hl, #Hsc, #Ht⟩
+  iunfold context.libCtxOk at Hl
+  iunfold peer.peerCtxOk at Hl
   icases Hl with ⟨-, #Ho, ⟨%vp, #Hpe, #Hph⟩, #Hsp⟩
   iunfold auth.rootChild at Hr
   icases Hr with ⟨#Hin, #Hoth⟩
@@ -221,7 +226,7 @@ theorem etcdhttp.healthCtx_root (parent child : GoInterfaceOk) (cd : context.Con
   isplitl []
   · iexists cd; iexact Hc
   isplitl []
-  · iunfold context.libCtxOkC
+  · iunfold context.libCtxOk
     isplitl []
     · iunfold metadata.incomingCtxOk
       iexists some (auth.rootMD t); iexact Hin
@@ -243,7 +248,8 @@ theorem etcdhttp.healthCtx_root (parent child : GoInterfaceOk) (cd : context.Con
       subst h
       simp [google_golang_org.grpc.metadata.mdOutgoingKey.ty, google_golang_org.grpc.metadata.mdIncomingKey.ty]
     isplitl []
-    · iexists vp
+    · iunfold peer.peerCtxOk
+      iexists vp
       iframe Hph
       iapply Hoth $$ %_ %_ [] Hpe
       ipureintro
@@ -252,13 +258,25 @@ theorem etcdhttp.healthCtx_root (parent child : GoInterfaceOk) (cd : context.Con
       simp only [GoInterface.ok.injEq] at h
       subst h
       simp [google_golang_org.grpc.peer.peerKey.ty, google_golang_org.grpc.metadata.mdIncomingKey.ty]
-    · iapply Hoth $$ %_ %_ [] Hsp
+    · iunfold trace.spanValOk at Hsp
+      iunfold trace.spanValOk
+      iapply Hoth $$ %_ %_ [] Hsp
       ipureintro
       refine ⟨context.libKeys_notIntPtr _ (by simp), ?_⟩
       intro ki h
       simp only [GoInterface.ok.injEq] at h
       subst h
       simp [go_opentelemetry_io.otel.trace.traceContextKeyType.ty, google_golang_org.grpc.metadata.mdIncomingKey.ty]
+  isplitl []
+  · iunfold trace.spanCtxOk at Hsc
+    iunfold trace.spanCtxOk
+    iapply Hoth $$ %_ %_ [] Hsc
+    ipureintro
+    refine ⟨context.libKeys_notIntPtr _ (by simp), ?_⟩
+    intro ki h
+    simp only [GoInterface.ok.injEq] at h
+    subst h
+    simp [go_opentelemetry_io.otel.trace.traceContextKeyType.ty, google_golang_org.grpc.metadata.mdIncomingKey.ty]
   · iapply Hoth $$ %_ %_ [] Ht
     ipureintro
     refine ⟨etcdhttp.traceKeyVal_notIntPtr, ?_⟩
@@ -278,7 +296,7 @@ theorem etcdhttp.healthCtx_of_srvReq (ctx : GoInterfaceOk) :
   iunfold etcdhttp.healthCtx
   iframe Hc
   isplitl []
-  · iunfold context.libCtxOkC
+  · iunfold context.libCtxOk
     isplitl []
     · unfold metadata.incomingCtxOk metadata.ctxInMD
       iexists none, GoInterface.nil
@@ -302,7 +320,8 @@ theorem etcdhttp.healthCtx_of_srvReq (ctx : GoInterfaceOk) :
       unfold google_golang_org.grpc.metadata.mdOutgoingKey.ty; simp⟩
       iapply metadata.outgoingHeld_nil
     isplitl []
-    · iexists GoInterface.nil
+    · unfold peer.peerCtxOk
+      iexists GoInterface.nil
       isplitl []
       · iapply Hv; ipureintro
         refine ⟨context.libKeys_notIntPtr _ (by simp), by
@@ -311,9 +330,18 @@ theorem etcdhttp.healthCtx_of_srvReq (ctx : GoInterfaceOk) :
       subst h
       unfold google_golang_org.grpc.peer.peerKey.ty; simp⟩
       iapply peer.peerHeld_nil
-    · iapply _root_.Perennial.context.ctxValue_mono _ _ (· = GoInterface.nil) trace.spanRes (fun v h => Or.inl h)
+    · unfold trace.spanValOk
+      iapply _root_.Perennial.context.ctxValue_mono _ _ (· = GoInterface.nil) trace.spanRes (fun v h => Or.inl h)
       iapply Hv; ipureintro
       refine ⟨context.libKeys_notIntPtr _ (by simp), by
+      intro ki h
+      simp only [GoInterface.ok.injEq] at h
+      subst h
+      unfold go_opentelemetry_io.otel.trace.traceContextKeyType.ty; simp⟩
+  isplitl []
+  · iapply trace.spanCtxOk_of_nil
+    iapply Hv; ipureintro
+    refine ⟨context.libKeys_notIntPtr _ (by simp), by
       intro ki h
       simp only [GoInterface.ok.injEq] at h
       subst h
@@ -329,20 +357,16 @@ theorem etcdhttp.healthCtx_of_srvReq (ctx : GoInterfaceOk) :
 theorem etcdhttp.healthCtx_range (ctx : GoInterfaceOk) :
     isPkgInit (PROP := IProp GF) pkg_id.context ∗ etcdhttp.healthCtx ctx ⊢
       (∃ cd : context.ContextDesc (IProp GF), context.isContext ctx cd) ∗ context.libCtxOk ctx ∗
-        traceutil.ctxTraceIs ctx none := by
+        trace.spanCtxOk ctx ∗ traceutil.ctxTraceIs ctx none := by
   iintro ⟨#Hpkg, #H⟩
   iunfold etcdhttp.healthCtx at H
-  icases H with ⟨#Hc, #Hl, #Ht⟩
+  icases H with ⟨#Hc, #Hl, #Hsc, #Ht⟩
   iframe Hc
   isplitl []
-  · iapply context.libCtxOk_of_libCtxOkC; iframe #
-  iunfold traceutil.ctxTraceIs
-  imodintro
-  iintro %Φ HΦ
-  wp_apply _root_.Perennial.context.ctxValue_Value ctx traceutil.traceKeyVal _ $$ [] as %w %Hw
-  · iframe #
-  iapply HΦ
-  ipureintro; left; exact Hw
+  · iexact Hl
+  isplitl []
+  · iexact Hsc
+  iapply traceutil.ctxTraceIs_nil $$ Ht
 
 /-- **The checks' `&pb.RangeRequest{KeysOnly: true, Limit: 1, Serializable: b}` is `healthOp b`.** -/
 theorem etcdhttp.healthReqIs_alloc (r : Loc) (v : etcdserverpb.RangeRequest) (b : Bool)

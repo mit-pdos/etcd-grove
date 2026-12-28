@@ -8,8 +8,7 @@ the trust base; never run.
 Under the shared reading (`Interp.lean`: no dial ever succeeds, so `RoundTrip` never returns a response) a client
 response's body predicates `respReaderOpq`, `respCloserRaw` and `respReadAnyRaw` read `False`, so the consumers of a
 response body (`respRead`, `RespClose`, `RespCloseAny`, `ReadAll_any`) hold vacuously, whatever the
-bodies do; the models are still go1.27.3 behaviours of the methods they stand for (each docstring). `reqURL_okP` holds
-by the reading of `reqRestRaw` (the request, whole and persistent, with a URL).
+bodies do; the models are still go1.27.3 behaviours of the methods they stand for (each docstring).
 
 `NewRequest_implOk` and `WithContext_implOk` allocate an `*http.Request` (a translated struct type since 2026-12-16,
 `Code/net/http.toml`), `CloseIdleConnections_implOk` (restated 2026-12-16 over `transportOk`, coordinator-E 7782600396;
@@ -52,10 +51,10 @@ def closeIdleModel : val := LamV "t" (Lam BAnon (Val #()))
 `ProtoMinor` and `Header` set, and no error: go1.27.3 `request.go:917-925`'s `req := &Request{ctx, Method: method,
 URL: u, Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1, Header: make(Header), Body: rc, Host: u.Host}` (with
 `NewRequest`'s `ctx = context.Background()`, `request.go:868-870`), as a fresh allocation followed by field stores.
-**Where it differs from Go**: the `URL` it stores is a fresh zero `url.URL`, not `url.Parse(url)`'s (the model would
-need `isPkgInit net/url`, which the axiom does not give), and it leaves `ctx`, `Body`, `GetBody`, `ContentLength` and
+**Where it differs from Go**: the `URL` it stores is a fresh `url.URL` with only the scheme `http`, not `url.Parse(url)`'s (the
+model would need `isPkgInit net/url`, which the axiom does not give), and it leaves `ctx`, `Body`, `GetBody`, `ContentLength` and
 `Host` zero. Nothing the reading lets a client see reads them: the axiom's post exposes the `Header` field and map
-(`reqOwnP`) and the reading's `reqRestRaw` only that some `url.URL` is at the `URL` field; the rest is read only by
+(`reqOwnP`), and of the `URL` field only that a `url.URL` of `urlRenders` is there (`reqRestP`); the rest is read only by
 `RoundTrip` (and `WithContext`'s copy), which fails before reading it. -/
 def newRequestModel : val :=
   LamV "method" (Lam "url" (Lam "body"
@@ -68,6 +67,9 @@ def newRequestModel : val :=
     (Seq (App (Val (GoInstruction (GoStore go.string)))
         (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Request.ty go!"Method"))) (Var "req"))
           (Var "method")))
+    (Seq (App (Val (GoInstruction (GoStore go.string)))
+        (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.url.URL.ty go!"Scheme"))) (Var "u"))
+          (Val #go!"http")))
     (Seq (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.url.URL.ty))))
         (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Request.ty go!"URL"))) (Var "req"))
           (Var "u")))
@@ -83,7 +85,7 @@ def newRequestModel : val :=
     (Seq (App (Val (GoInstruction (GoStore _root_.Perennial.net.http.Header.ty)))
         (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Request.ty go!"Header"))) (Var "req"))
           (Var "h")))
-      (Pair (Var "req") (Val #GoInterface.nil)))))))))))))
+      (Pair (Var "req") (Val #GoInterface.nil))))))))))))))
 
 /-- The model of `(*Request).WithContext(ctx)` on a non-nil `ctx`: its body, go1.27.3 `request.go:373-381`:
 `r2 := new(Request); *r2 = *r; r2.ctx = ctx; return r2` (the `ctx == nil` panic, `request.go:374-376`, is dead: the
@@ -199,25 +201,6 @@ theorem typedPointsto_persist' {V : Type} [TypedPointsto (GF := GF) V] (l : Loc)
     typedPointsto (GF := GF) l v dq ⊢ |==> l ↦□ v :=
   (typedPointsto_dfractional (GF := GF) l v).dfractional_persist dq
 
-/-- `reqURL_okP`'s witness: `reqRestRaw.interp` is the request, read-only, and its URL (`Interp.lean`), which give
-the `URL` field and its `*url.URL`. -/
-theorem reqURL_okP_witness : reqURL_specP (httpPredsInterp : HttpPreds GF) := by
-  intro r R
-  show reqRestRaw.interp r R.meth R.host R.path R.body ⊢ reqRestRaw.interp r R.meth R.host R.path R.body ∗
-    ∃ (up : Loc) (u : _root_.Perennial.net.url.URL), reqF go!"URL" r ↦□ up ∗ up ↦□ u
-  unfold reqRestRaw.interp
-  iintro ⟨%v, %u, #H1, #H2⟩
-  isplitr
-  · iexists v, u
-    isplitr
-    · iexact H1
-    · iexact H2
-  · iexists v.URL', u
-    isplitr
-    · iapply req_URL_field
-      iexact H1
-    · iexact H2
-
 /-- **`CloseIdleConnections_implOk` under the reading**, of `closeIdleModel`: it returns. -/
 theorem CloseIdleConnections_implOk_witness [_root_.Perennial.net.http.Assumptions] :
     CloseIdleConnections_implSpecP closeIdleModel (httpPredsInterp : HttpPreds GF) := by
@@ -258,10 +241,19 @@ theorem NewRequest_implOk_witness [_root_.Perennial.net.http.Assumptions] :
       · ipureintro; intro k _; rfl
     isplitr
     · dsimp only [reqRestP, reqRestRaw.interp]
+      isplitr
+      · iexists _, _
+        isplitr
+        · iexact Hreq
+        · iexact Hu
       iexists _, _
       isplitr
-      · iexact Hreq
+      · iapply req_URL_field
+        iexact Hreq
+      isplitr
       · iexact Hu
+      ipureintro
+      exact ⟨List.cons_ne_nil _ _, rfl, rfl, rfl, rfl⟩
     · ipureintro; exact hdrsCanon_nil
   · dsimp only [reqStreamP, reqStreamRaw.interp]
     itrivial
@@ -274,11 +266,14 @@ theorem WithContext_implOk_witness [_root_.Perennial.net.http.Assumptions] :
   iunfold reqOwnP at Hown
   icases Hown with ⟨%hm, #Hhf, Hhdr, Hrest, %Hcanon⟩
   iunfold reqRestP at Hrest
+  icases Hrest with ⟨Hrest, %up, %u', #Hup, #Hu', %Hren⟩
   ihave ⟨%v, %u, #Hr, #Hu⟩ := (show reqRestRaw.interp r R.meth R.host R.path R.body ⊢
     iprop(∃ (v : _root_.Perennial.net.http.Request) (u : _root_.Perennial.net.url.URL), r ↦□ v ∗ v.URL' ↦□ u)
     from .rfl) $$ Hrest
   ihave #Hhf' := req_Header_field r v $$ Hr
   icombine Hhf Hhf' gives %Heq
+  ihave #Hup' := req_URL_field r v $$ Hr
+  icombine Hup Hup' gives %Hequ
   unfold withContextModel
   iapply wp_fupd
   wp_auto
@@ -335,12 +330,20 @@ theorem WithContext_implOk_witness [_root_.Perennial.net.http.Assumptions] :
   ipersist cotherValues
   imodintro
   dsimp only [reqRestP, reqRestRaw.interp]
-  iexists { v with ctx' := GoInterface.ok ctx, Cancel' := ch }, u
   isplitr
-  · iapply typedPointsto_combine _ _ _ Hnn
-    simp only [TypedPointsto.typedPointstoDef]
-    iframe #
-  · iexact Hu
+  · iexists { v with ctx' := GoInterface.ok ctx, Cancel' := ch }, u
+    isplitr
+    · iapply typedPointsto_combine _ _ _ Hnn
+      simp only [TypedPointsto.typedPointstoDef]
+      iframe #
+    · iexact Hu
+  iexists up, u'
+  isplitr
+  · rw [Hequ]
+    iexact cURL
+  isplitr
+  · iexact Hu'
+  · ipureintro; exact Hren
 
 end witnesses
 

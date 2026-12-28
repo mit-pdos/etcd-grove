@@ -1,16 +1,14 @@
 /-
-**etcd's unary methods and their registered message models** (phase 7 S2's interface, 2026-11-24): the
+**etcd's unary methods and their message models** (phase 7 S2's interface, 2026-11-24): the
 table `etcdTys` the single-process start (`grpc.start'`) sets a served address's service table with
 (`grpcStartSvc ics regs etcdTys sms`, `InvGrpcRun.lean`: phase 7's switch, SW1), by full name.
 
-The table is read off the registries (`etcdTyOf`): `etcdTyNames` names each method's request and reply
-Go types, and the entry is the registered models of those types. So `etcdTys_reg` (what `grpc.start'`
-asks of the table) holds by definition and rests on no registration axiom, and each method's entry
-(`etcdTys_put`, ...) rests on its own two registrations only: a program's trust base holds the
-registrations of the methods its proofs serve (`grpc.serve`'s premise `etcdTys m.name = some (m.Req,
-m.Rep)`), which building those methods (`GrpcMethod.reqReg`/`repReg`) already needs, and no other.
-(Until 2026-11-24 the table listed the models themselves and `etcdTys_reg` used all thirty
-registrations, which put the Auth and lease registrations into every single-process result.)
+`etcdTyEntries` lists each method's request and reply models; its entry of `etcdTys` is there if grpc may use
+both (`grpcReqOk`, `grpcRepOk`: proved to be protobuf's codec, K-a2, or registered). So `etcdTys_reg` (what
+`grpc.start'` asks of the table) holds by definition and rests on no axiom, and each method's entry
+(`etcdTys_range`, ..., `MsgCodecLinked.lean`) rests on its own two models only: a program's trust base holds
+the registrations left of the methods its proofs serve (`grpc.serve`'s premise `etcdTys m.name = some (m.Req,
+m.Rep)`), and no other.
 -/
 module
 
@@ -38,199 +36,120 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **etcd's served unary methods, by full name, with their request and reply Go types.** -/
-def etcdTyNames : List (GoString × go.GoType × go.GoType) :=
-  [(go!"/etcdserverpb.KV/Put", etcdserverpb.PutRequest.ty, etcdserverpb.PutResponse.ty),
-   (go!"/etcdserverpb.KV/Range", etcdserverpb.RangeRequest.ty, etcdserverpb.RangeResponse.ty),
-   (go!"/etcdserverpb.KV/DeleteRange", etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.DeleteRangeResponse.ty),
-   (go!"/etcdserverpb.KV/Txn", etcdserverpb.TxnRequest.ty, etcdserverpb.TxnResponse.ty),
-   (go!"/etcdserverpb.KV/Compact", etcdserverpb.CompactionRequest.ty, etcdserverpb.CompactionResponse.ty),
-   (go!"/etcdserverpb.Lease/LeaseGrant", etcdserverpb.LeaseGrantRequest.ty, etcdserverpb.LeaseGrantResponse.ty),
-   (go!"/etcdserverpb.Lease/LeaseRevoke", etcdserverpb.LeaseRevokeRequest.ty, etcdserverpb.LeaseRevokeResponse.ty),
-   (go!"/etcdserverpb.Lease/LeaseTimeToLive", etcdserverpb.LeaseTimeToLiveRequest.ty, etcdserverpb.LeaseTimeToLiveResponse.ty),
-   (go!"/etcdserverpb.Lease/LeaseLeases", etcdserverpb.LeaseLeasesRequest.ty, etcdserverpb.LeaseLeasesResponse.ty),
-   (go!"/etcdserverpb.Auth/UserAdd", etcdserverpb.AuthUserAddRequest.ty, etcdserverpb.AuthUserAddResponse.ty),
-   (go!"/etcdserverpb.Auth/UserGrantRole", etcdserverpb.AuthUserGrantRoleRequest.ty, etcdserverpb.AuthUserGrantRoleResponse.ty),
-   (go!"/etcdserverpb.Auth/RoleAdd", etcdserverpb.AuthRoleAddRequest.ty, etcdserverpb.AuthRoleAddResponse.ty),
-   (go!"/etcdserverpb.Auth/RoleGrantPermission", etcdserverpb.AuthRoleGrantPermissionRequest.ty, etcdserverpb.AuthRoleGrantPermissionResponse.ty),
-   (go!"/etcdserverpb.Auth/AuthEnable", etcdserverpb.AuthEnableRequest.ty, etcdserverpb.AuthEnableResponse.ty),
-   (go!"/etcdserverpb.Auth/Authenticate", etcdserverpb.AuthenticateRequest.ty, etcdserverpb.AuthenticateResponse.ty)]
+/-- **etcd's served unary methods, by full name, with their request and reply models.** -/
+def etcdTyEntries : List (GoString × ProtoMsgT GF × ProtoMsgT GF) :=
+  [(go!"/etcdserverpb.KV/Put", pbPutRequestT, pbPutResponseT),
+   (go!"/etcdserverpb.KV/Range", pbRangeRequestT, pbRangeResponseT),
+   (go!"/etcdserverpb.KV/DeleteRange", pbDeleteRangeRequestT, pbDeleteRangeResponseT),
+   (go!"/etcdserverpb.KV/Txn", pbTxnRequestT, pbTxnResponseT),
+   (go!"/etcdserverpb.KV/Compact", pbCompactionRequestT, pbCompactionResponseT),
+   (go!"/etcdserverpb.Lease/LeaseGrant", pbLeaseGrantRequestT, pbLeaseGrantResponseT),
+   (go!"/etcdserverpb.Lease/LeaseRevoke", pbLeaseRevokeRequestT, pbLeaseRevokeResponseT),
+   (go!"/etcdserverpb.Lease/LeaseTimeToLive", pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveResponseT),
+   (go!"/etcdserverpb.Lease/LeaseLeases", pbLeaseLeasesRequestT, pbLeaseLeasesResponseT),
+   (go!"/etcdserverpb.Auth/UserAdd", pbAuthUserAddRequestT, pbAuthUserAddResponseT),
+   (go!"/etcdserverpb.Auth/UserGrantRole", pbAuthUserGrantRoleRequestT, pbAuthUserGrantRoleResponseT),
+   (go!"/etcdserverpb.Auth/RoleAdd", pbAuthRoleAddRequestT, pbAuthRoleAddResponseT),
+   (go!"/etcdserverpb.Auth/RoleGrantPermission", pbAuthRoleGrantPermissionRequestT, pbAuthRoleGrantPermissionResponseT),
+   (go!"/etcdserverpb.Auth/AuthEnable", pbAuthEnableRequestT, pbAuthEnableResponseT),
+   (go!"/etcdserverpb.Auth/Authenticate", pbAuthenticateRequestT, pbAuthenticateResponseT)]
 
 open Classical in
-/-- **The registered models of the request type `tq` and reply type `tp`**, when both are
-registered (at models of those types). -/
-def etcdTyOf (tq tp : go.GoType) : Option (ProtoMsgT GF × ProtoMsgT GF) :=
-  match grpcReqModelOf GF tq, grpcRepModelOf GF tp with
-  | some Rq, some Rp => if Rq.ty = tq ∧ Rp.ty = tp then some (Rq, Rp) else none
-  | _, _ => none
-
-/-- **The message models of etcd's unary method `n`**: its types' registered models. -/
+/-- **The message models of etcd's unary method `n`**: its entry's, if grpc may use them (`grpcReqOk`,
+`grpcRepOk`: proved to be protobuf's codec, or registered). -/
 def etcdTys (n : GoString) : Option (ProtoMsgT GF × ProtoMsgT GF) :=
-  (etcdTyNames.find? (fun p => decide (p.1 = n))).bind fun p => etcdTyOf (GF := GF) p.2.1 p.2.2
+  match (etcdTyEntries (GF := GF)).find? (fun p => decide (p.1 = n)) with
+  | some p => if grpcReqOk p.2.1 ∧ grpcRepOk p.2.2 then some p.2 else none
+  | none => none
 
-theorem etcdTyOf_reg {tq tp : go.GoType} {Req Rep : ProtoMsgT GF}
-    (h : etcdTyOf (GF := GF) tq tp = some (Req, Rep)) :
-    grpcReqModelOf GF Req.ty = some Req ∧ grpcRepModelOf GF Rep.ty = some Rep := by
-  unfold etcdTyOf at h
+/-- **grpc may use the table's models** (by definition: no registration axiom). -/
+theorem etcdTys_reg : ∀ (n : GoString) (Req Rep : ProtoMsgT GF), etcdTys (GF := GF) n = some (Req, Rep) →
+    grpcReqOk Req ∧ grpcRepOk Rep := by
+  intro n Req Rep h
+  unfold etcdTys at h
   split at h
-  · next Rq Rp hq hp =>
-    split at h
-    · next ht =>
-      simp only [Option.some.injEq, Prod.mk.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      exact ⟨by rw [ht.1]; exact hq, by rw [ht.2]; exact hp⟩
+  · split at h
+    · next hok =>
+      simp only [Option.some.injEq] at h
+      rw [h] at hok
+      exact hok
     · cases h
   · cases h
 
-theorem etcdTyOf_eq {tq tp : go.GoType} {Rq Rp : ProtoMsgT GF}
-    (hq : grpcReqModelOf GF tq = some Rq) (hp : grpcRepModelOf GF tp = some Rp)
-    (hqt : Rq.ty = tq) (hpt : Rp.ty = tp) : etcdTyOf (GF := GF) tq tp = some (Rq, Rp) := by
-  unfold etcdTyOf
-  rw [hq, hp]
-  simp [hqt, hpt]
-
-/-- **The table's models are registered** (by definition: no registration axiom). -/
-theorem etcdTys_reg : ∀ (n : GoString) (Req Rep : ProtoMsgT GF), etcdTys (GF := GF) n = some (Req, Rep) →
-    grpcReqModelOf GF Req.ty = some Req ∧ grpcRepModelOf GF Rep.ty = some Rep := by
-  intro n Req Rep h
-  unfold etcdTys at h
-  obtain ⟨p, -, hp⟩ := Option.bind_eq_some_iff.1 h
-  exact etcdTyOf_reg hp
-
-/-- `Put`'s entry (from its two registrations only). -/
-@[simp] theorem etcdTys_put :
+/-- `Put`'s entry, grpc being allowed its two models (`etcdTys_put`, `MsgCodecLinked.lean`). -/
+theorem etcdTys_put_of (hq : grpcReqOk (pbPutRequestT (GF := GF))) (hp : grpcRepOk (pbPutResponseT (GF := GF))) :
     etcdTys (GF := GF) go!"/etcdserverpb.KV/Put" = some (pbPutRequestT, pbPutResponseT) := by
-  have h : etcdTys (GF := GF) go!"/etcdserverpb.KV/Put" =
-      etcdTyOf etcdserverpb.PutRequest.ty etcdserverpb.PutResponse.ty := by
-    simp [etcdTys, etcdTyNames]
-  rw [h]
-  exact etcdTyOf_eq pbPutRequestT_reg pbPutResponseT_reg rfl rfl
+  simp [etcdTys, etcdTyEntries, hq, hp]
 
-/-- `Range`'s entry (from its two registrations only). -/
-@[simp] theorem etcdTys_range :
+/-- `Range`'s entry, grpc being allowed its two models (`etcdTys_range`, `MsgCodecLinked.lean`). -/
+theorem etcdTys_range_of (hq : grpcReqOk (pbRangeRequestT (GF := GF))) (hp : grpcRepOk (pbRangeResponseT (GF := GF))) :
     etcdTys (GF := GF) go!"/etcdserverpb.KV/Range" = some (pbRangeRequestT, pbRangeResponseT) := by
-  have h : etcdTys (GF := GF) go!"/etcdserverpb.KV/Range" =
-      etcdTyOf etcdserverpb.RangeRequest.ty etcdserverpb.RangeResponse.ty := by
-    simp [etcdTys, etcdTyNames]
-  rw [h]
-  exact etcdTyOf_eq pbRangeRequestT_reg pbRangeResponseT_reg rfl rfl
+  simp [etcdTys, etcdTyEntries, hq, hp]
 
-/-- `DeleteRange`'s entry (from its two registrations only). -/
-@[simp] theorem etcdTys_deleteRange :
+/-- `DeleteRange`'s entry, grpc being allowed its two models (`etcdTys_deleteRange`, `MsgCodecLinked.lean`). -/
+theorem etcdTys_deleteRange_of (hq : grpcReqOk (pbDeleteRangeRequestT (GF := GF))) (hp : grpcRepOk (pbDeleteRangeResponseT (GF := GF))) :
     etcdTys (GF := GF) go!"/etcdserverpb.KV/DeleteRange" = some (pbDeleteRangeRequestT, pbDeleteRangeResponseT) := by
-  have h : etcdTys (GF := GF) go!"/etcdserverpb.KV/DeleteRange" =
-      etcdTyOf etcdserverpb.DeleteRangeRequest.ty etcdserverpb.DeleteRangeResponse.ty := by
-    simp [etcdTys, etcdTyNames]
-  rw [h]
-  exact etcdTyOf_eq pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg rfl rfl
+  simp [etcdTys, etcdTyEntries, hq, hp]
 
-/-- `Txn`'s entry (from its two registrations only). -/
-@[simp] theorem etcdTys_txn :
+/-- `Txn`'s entry, grpc being allowed its two models (`etcdTys_txn`, `MsgCodecLinked.lean`). -/
+theorem etcdTys_txn_of (hq : grpcReqOk (pbTxnRequestT (GF := GF))) (hp : grpcRepOk (pbTxnResponseT (GF := GF))) :
     etcdTys (GF := GF) go!"/etcdserverpb.KV/Txn" = some (pbTxnRequestT, pbTxnResponseT) := by
-  have h : etcdTys (GF := GF) go!"/etcdserverpb.KV/Txn" =
-      etcdTyOf etcdserverpb.TxnRequest.ty etcdserverpb.TxnResponse.ty := by
-    simp [etcdTys, etcdTyNames]
-  rw [h]
-  exact etcdTyOf_eq pbTxnRequestT_reg pbTxnResponseT_reg rfl rfl
+  simp [etcdTys, etcdTyEntries, hq, hp]
 
-/-- `Compact`'s entry (from its two registrations only). -/
-@[simp] theorem etcdTys_compact :
+/-- `Compact`'s entry, grpc being allowed its two models (`etcdTys_compact`, `MsgCodecLinked.lean`). -/
+theorem etcdTys_compact_of (hq : grpcReqOk (pbCompactionRequestT (GF := GF))) (hp : grpcRepOk (pbCompactionResponseT (GF := GF))) :
     etcdTys (GF := GF) go!"/etcdserverpb.KV/Compact" = some (pbCompactionRequestT, pbCompactionResponseT) := by
-  have h : etcdTys (GF := GF) go!"/etcdserverpb.KV/Compact" =
-      etcdTyOf etcdserverpb.CompactionRequest.ty etcdserverpb.CompactionResponse.ty := by
-    simp [etcdTys, etcdTyNames]
-  rw [h]
-  exact etcdTyOf_eq pbCompactionRequestT_reg pbCompactionResponseT_reg rfl rfl
+  simp [etcdTys, etcdTyEntries, hq, hp]
 
-/-- `LeaseGrant`'s entry (from its two registrations only). -/
-@[simp] theorem etcdTys_leaseGrant :
+/-- `LeaseGrant`'s entry, grpc being allowed its two models (`etcdTys_leaseGrant`, `MsgCodecLinked.lean`). -/
+theorem etcdTys_leaseGrant_of (hq : grpcReqOk (pbLeaseGrantRequestT (GF := GF))) (hp : grpcRepOk (pbLeaseGrantResponseT (GF := GF))) :
     etcdTys (GF := GF) go!"/etcdserverpb.Lease/LeaseGrant" = some (pbLeaseGrantRequestT, pbLeaseGrantResponseT) := by
-  have h : etcdTys (GF := GF) go!"/etcdserverpb.Lease/LeaseGrant" =
-      etcdTyOf etcdserverpb.LeaseGrantRequest.ty etcdserverpb.LeaseGrantResponse.ty := by
-    simp [etcdTys, etcdTyNames]
-  rw [h]
-  exact etcdTyOf_eq pbLeaseGrantRequestT_reg pbLeaseGrantResponseT_reg rfl rfl
+  simp [etcdTys, etcdTyEntries, hq, hp]
 
-/-- `LeaseRevoke`'s entry (from its two registrations only). -/
-@[simp] theorem etcdTys_leaseRevoke :
+/-- `LeaseRevoke`'s entry, grpc being allowed its two models (`etcdTys_leaseRevoke`, `MsgCodecLinked.lean`). -/
+theorem etcdTys_leaseRevoke_of (hq : grpcReqOk (pbLeaseRevokeRequestT (GF := GF))) (hp : grpcRepOk (pbLeaseRevokeResponseT (GF := GF))) :
     etcdTys (GF := GF) go!"/etcdserverpb.Lease/LeaseRevoke" = some (pbLeaseRevokeRequestT, pbLeaseRevokeResponseT) := by
-  have h : etcdTys (GF := GF) go!"/etcdserverpb.Lease/LeaseRevoke" =
-      etcdTyOf etcdserverpb.LeaseRevokeRequest.ty etcdserverpb.LeaseRevokeResponse.ty := by
-    simp [etcdTys, etcdTyNames]
-  rw [h]
-  exact etcdTyOf_eq pbLeaseRevokeRequestT_reg pbLeaseRevokeResponseT_reg rfl rfl
+  simp [etcdTys, etcdTyEntries, hq, hp]
 
-/-- `LeaseTimeToLive`'s entry (from its two registrations only). -/
-@[simp] theorem etcdTys_leaseTimeToLive :
+/-- `LeaseTimeToLive`'s entry, grpc being allowed its two models (`etcdTys_leaseTimeToLive`, `MsgCodecLinked.lean`). -/
+theorem etcdTys_leaseTimeToLive_of (hq : grpcReqOk (pbLeaseTimeToLiveRequestT (GF := GF))) (hp : grpcRepOk (pbLeaseTimeToLiveResponseT (GF := GF))) :
     etcdTys (GF := GF) go!"/etcdserverpb.Lease/LeaseTimeToLive" = some (pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveResponseT) := by
-  have h : etcdTys (GF := GF) go!"/etcdserverpb.Lease/LeaseTimeToLive" =
-      etcdTyOf etcdserverpb.LeaseTimeToLiveRequest.ty etcdserverpb.LeaseTimeToLiveResponse.ty := by
-    simp [etcdTys, etcdTyNames]
-  rw [h]
-  exact etcdTyOf_eq pbLeaseTimeToLiveRequestT_reg pbLeaseTimeToLiveResponseT_reg rfl rfl
+  simp [etcdTys, etcdTyEntries, hq, hp]
 
-/-- `LeaseLeases`'s entry (from its two registrations only). -/
-@[simp] theorem etcdTys_leaseLeases :
+/-- `LeaseLeases`'s entry, grpc being allowed its two models (`etcdTys_leaseLeases`, `MsgCodecLinked.lean`). -/
+theorem etcdTys_leaseLeases_of (hq : grpcReqOk (pbLeaseLeasesRequestT (GF := GF))) (hp : grpcRepOk (pbLeaseLeasesResponseT (GF := GF))) :
     etcdTys (GF := GF) go!"/etcdserverpb.Lease/LeaseLeases" = some (pbLeaseLeasesRequestT, pbLeaseLeasesResponseT) := by
-  have h : etcdTys (GF := GF) go!"/etcdserverpb.Lease/LeaseLeases" =
-      etcdTyOf etcdserverpb.LeaseLeasesRequest.ty etcdserverpb.LeaseLeasesResponse.ty := by
-    simp [etcdTys, etcdTyNames]
-  rw [h]
-  exact etcdTyOf_eq pbLeaseLeasesRequestT_reg pbLeaseLeasesResponseT_reg rfl rfl
+  simp [etcdTys, etcdTyEntries, hq, hp]
 
-/-- `UserAdd`'s entry (from its two registrations only). -/
-@[simp] theorem etcdTys_userAdd :
+/-- `UserAdd`'s entry, grpc being allowed its two models (`etcdTys_userAdd`, `MsgCodecLinked.lean`). -/
+theorem etcdTys_userAdd_of (hq : grpcReqOk (pbAuthUserAddRequestT (GF := GF))) (hp : grpcRepOk (pbAuthUserAddResponseT (GF := GF))) :
     etcdTys (GF := GF) go!"/etcdserverpb.Auth/UserAdd" = some (pbAuthUserAddRequestT, pbAuthUserAddResponseT) := by
-  have h : etcdTys (GF := GF) go!"/etcdserverpb.Auth/UserAdd" =
-      etcdTyOf etcdserverpb.AuthUserAddRequest.ty etcdserverpb.AuthUserAddResponse.ty := by
-    simp [etcdTys, etcdTyNames]
-  rw [h]
-  exact etcdTyOf_eq pbAuthUserAddRequestT_reg pbAuthUserAddResponseT_reg rfl rfl
+  simp [etcdTys, etcdTyEntries, hq, hp]
 
-/-- `UserGrantRole`'s entry (from its two registrations only). -/
-@[simp] theorem etcdTys_userGrantRole :
+/-- `UserGrantRole`'s entry, grpc being allowed its two models (`etcdTys_userGrantRole`, `MsgCodecLinked.lean`). -/
+theorem etcdTys_userGrantRole_of (hq : grpcReqOk (pbAuthUserGrantRoleRequestT (GF := GF))) (hp : grpcRepOk (pbAuthUserGrantRoleResponseT (GF := GF))) :
     etcdTys (GF := GF) go!"/etcdserverpb.Auth/UserGrantRole" = some (pbAuthUserGrantRoleRequestT, pbAuthUserGrantRoleResponseT) := by
-  have h : etcdTys (GF := GF) go!"/etcdserverpb.Auth/UserGrantRole" =
-      etcdTyOf etcdserverpb.AuthUserGrantRoleRequest.ty etcdserverpb.AuthUserGrantRoleResponse.ty := by
-    simp [etcdTys, etcdTyNames]
-  rw [h]
-  exact etcdTyOf_eq pbAuthUserGrantRoleRequestT_reg pbAuthUserGrantRoleResponseT_reg rfl rfl
+  simp [etcdTys, etcdTyEntries, hq, hp]
 
-/-- `RoleAdd`'s entry (from its two registrations only). -/
-@[simp] theorem etcdTys_roleAdd :
+/-- `RoleAdd`'s entry, grpc being allowed its two models (`etcdTys_roleAdd`, `MsgCodecLinked.lean`). -/
+theorem etcdTys_roleAdd_of (hq : grpcReqOk (pbAuthRoleAddRequestT (GF := GF))) (hp : grpcRepOk (pbAuthRoleAddResponseT (GF := GF))) :
     etcdTys (GF := GF) go!"/etcdserverpb.Auth/RoleAdd" = some (pbAuthRoleAddRequestT, pbAuthRoleAddResponseT) := by
-  have h : etcdTys (GF := GF) go!"/etcdserverpb.Auth/RoleAdd" =
-      etcdTyOf etcdserverpb.AuthRoleAddRequest.ty etcdserverpb.AuthRoleAddResponse.ty := by
-    simp [etcdTys, etcdTyNames]
-  rw [h]
-  exact etcdTyOf_eq pbAuthRoleAddRequestT_reg pbAuthRoleAddResponseT_reg rfl rfl
+  simp [etcdTys, etcdTyEntries, hq, hp]
 
-/-- `RoleGrantPermission`'s entry (from its two registrations only). -/
-@[simp] theorem etcdTys_roleGrantPermission :
+/-- `RoleGrantPermission`'s entry, grpc being allowed its two models (`etcdTys_roleGrantPermission`, `MsgCodecLinked.lean`). -/
+theorem etcdTys_roleGrantPermission_of (hq : grpcReqOk (pbAuthRoleGrantPermissionRequestT (GF := GF))) (hp : grpcRepOk (pbAuthRoleGrantPermissionResponseT (GF := GF))) :
     etcdTys (GF := GF) go!"/etcdserverpb.Auth/RoleGrantPermission" = some (pbAuthRoleGrantPermissionRequestT, pbAuthRoleGrantPermissionResponseT) := by
-  have h : etcdTys (GF := GF) go!"/etcdserverpb.Auth/RoleGrantPermission" =
-      etcdTyOf etcdserverpb.AuthRoleGrantPermissionRequest.ty etcdserverpb.AuthRoleGrantPermissionResponse.ty := by
-    simp [etcdTys, etcdTyNames]
-  rw [h]
-  exact etcdTyOf_eq pbAuthRoleGrantPermissionRequestT_reg pbAuthRoleGrantPermissionResponseT_reg rfl rfl
+  simp [etcdTys, etcdTyEntries, hq, hp]
 
-/-- `AuthEnable`'s entry (from its two registrations only). -/
-@[simp] theorem etcdTys_authEnable :
+/-- `AuthEnable`'s entry, grpc being allowed its two models (`etcdTys_authEnable`, `MsgCodecLinked.lean`). -/
+theorem etcdTys_authEnable_of (hq : grpcReqOk (pbAuthEnableRequestT (GF := GF))) (hp : grpcRepOk (pbAuthEnableResponseT (GF := GF))) :
     etcdTys (GF := GF) go!"/etcdserverpb.Auth/AuthEnable" = some (pbAuthEnableRequestT, pbAuthEnableResponseT) := by
-  have h : etcdTys (GF := GF) go!"/etcdserverpb.Auth/AuthEnable" =
-      etcdTyOf etcdserverpb.AuthEnableRequest.ty etcdserverpb.AuthEnableResponse.ty := by
-    simp [etcdTys, etcdTyNames]
-  rw [h]
-  exact etcdTyOf_eq pbAuthEnableRequestT_reg pbAuthEnableResponseT_reg rfl rfl
+  simp [etcdTys, etcdTyEntries, hq, hp]
 
-/-- `Authenticate`'s entry (from its two registrations only). -/
-@[simp] theorem etcdTys_authenticate :
+/-- `Authenticate`'s entry, grpc being allowed its two models (`etcdTys_authenticate`, `MsgCodecLinked.lean`). -/
+theorem etcdTys_authenticate_of (hq : grpcReqOk (pbAuthenticateRequestT (GF := GF))) (hp : grpcRepOk (pbAuthenticateResponseT (GF := GF))) :
     etcdTys (GF := GF) go!"/etcdserverpb.Auth/Authenticate" = some (pbAuthenticateRequestT, pbAuthenticateResponseT) := by
-  have h : etcdTys (GF := GF) go!"/etcdserverpb.Auth/Authenticate" =
-      etcdTyOf etcdserverpb.AuthenticateRequest.ty etcdserverpb.AuthenticateResponse.ty := by
-    simp [etcdTys, etcdTyNames]
-  rw [h]
-  exact etcdTyOf_eq pbAuthenticateRequestT_reg pbAuthenticateResponseT_reg rfl rfl
+  simp [etcdTys, etcdTyEntries, hq, hp]
 
 /-! ### etcd's KV methods, never refusing (#92, 2026-12-17)
 

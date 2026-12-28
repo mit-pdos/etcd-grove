@@ -13,7 +13,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__M
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.BackendMemberKey
 public import Spec.encoding.json.MarshalMemberPtr
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MemberBkts
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.JsonMemberEnc
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MemberRec
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
@@ -27,81 +27,6 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage
 
-section member
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-
-open go_etcd_io.etcd.server.v3.etcdserver.api
-
-/-- The record of a member of value `mm` whose URL slices are `pu`, `cu`. -/
-abbrev membership.memberRec (mm : apply.MemberM) (pu cu : GoSlice) : membership.Member :=
-  membership.Member.mk mm.id (membership.RaftAttributes.mk pu mm.isLearner)
-    (membership.Attributes.mk mm.name cu)
-
-open Classical in
-/-- **The model's `json.Marshal` of a member's record is `apply.memberEnc`** of its value, the peer-URL slice's
-nil-ness the value's flag. -/
-theorem membership.memberJson_rec (mm : apply.MemberM) (pu cu : GoSlice)
-    (hpn : mm.peerNil = true ↔ pu = slice.nil) (hp : pu = slice.nil → mm.peerURLs = [])
-    (hc : cu = slice.nil → mm.clientURLs = []) :
-    membership.memberJson (membership.memberRec mm pu cu) mm.peerURLs mm.clientURLs =
-      apply.memberEnc mm := by
-  rw [membership.memberJson_eq_encB _ _ _ hp hc]
-  have hb : decide (pu = slice.nil) = mm.peerNil :=
-    Bool.eq_iff_iff.mpr ⟨fun h => hpn.2 (of_decide_eq_true h), fun h => decide_eq_true (hpn.1 h)⟩
-  try simp only []
-  rw [hb]
-  rfl
-
-/-- **A member's record, whole** (msm-noax): `memberAt m 1 mm` is the record's points-to (`typedPointsto_combine`,
-at the member and at its two embedded structs, whose addresses `memberAt` holds non-nil), its URL slices, the
-model's `json.Marshal` of it, and the way back. -/
-theorem membership.memberAt_rec (m : Loc) (mm : apply.MemberM) :
-    membership.memberAt (GF := GF) m 1 mm ⊢ ∃ pu cu : GoSlice,
-      m ↦ membership.memberRec mm pu cu ∗ pu ↦* mm.peerURLs ∗ cu ↦*□ mm.clientURLs ∗
-      ⌜membership.memberJson (membership.memberRec mm pu cu) mm.peerURLs mm.clientURLs =
-        apply.memberEnc mm⌝ ∗
-      (m ↦ membership.memberRec mm pu cu -∗ pu ↦* mm.peerURLs -∗ membership.memberAt m 1 mm) := by
-  unfold membership.memberAt
-  iintro ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, #Hcus, %Hpn⟩
-  obtain ⟨hpn, hra, hat⟩ := Hpn
-  ihave %Hpul := ownSlice_len _ _ _ $$ Hpus
-  ihave %Hcul := ownSlice_len _ _ _ $$ Hcus
-  have hp : pu = slice.nil → mm.peerURLs = [] := fun h => by
-    subst h; exact List.eq_nil_of_length_eq_zero (by rw [Hpul.1]; rfl)
-  have hc : cu = slice.nil → mm.clientURLs = [] := fun h => by
-    subst h; exact List.eq_nil_of_length_eq_zero (by rw [Hcul.1]; rfl)
-  ihave Hra : (membership.mRaftAttrAddr m ↦ membership.RaftAttributes.mk pu mm.isLearner : IProp GF)
-    $$ [Hpu Hil]
-  · iapply typedPointsto_combine _ _ _ hra
-    simp only [TypedPointsto.typedPointstoDef]
-    iframe
-  ihave Hat : (membership.mAttrAddr m ↦ membership.Attributes.mk mm.name cu : IProp GF) $$ [Hnm Hcu]
-  · iapply typedPointsto_combine _ _ _ hat
-    simp only [TypedPointsto.typedPointstoDef]
-    iframe
-  iexists pu, cu
-  isplitl [Hid Hra Hat]
-  · iapply typedPointsto_combine _ _ _ Hnn
-    simp only [TypedPointsto.typedPointstoDef]
-    iframe
-  iframe Hpus Hcus
-  isplitr
-  · ipureintro; exact membership.memberJson_rec mm pu cu hpn hp hc
-  iintro Hm Hpus
-  iStructNamed Hm
-  iStructNamed RaftAttributes
-  iStructNamed Attributes
-  isplitr; (ipureintro; exact Hnn)
-  iexists pu, cu
-  iframe
-  try iframe Hcus
-  try (ipureintro; exact ⟨hpn, hra, hat⟩)
-
-end member
-
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -112,7 +37,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
 
 set_option maxHeartbeats 1600000 in
-theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proofClose
+theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proofClosePeer
     (hKey : schema.BackendMemberKey.spec (GF := GF) (hG := hG))
     (hMarshal : encoding.json.MarshalMemberPtr.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
@@ -122,8 +47,8 @@ theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proofClose
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
-    schema.membershipBackend.MustSaveMemberToBackend.specClose (GF := GF) (hG := hG) := by
-  intro mb lg d P f Pre Q Post S bk m mm W Pr hS _hbm hm
+    schema.membershipBackend.MustSaveMemberToBackend.specClosePeer (GF := GF) (hG := hG) := by
+  intro pu mb lg d P f Pre Q Post S bk m mm W Pr hS _hbm hm
   wp_start as ⟨#Hbe, #Hlgf, %Hlg, #Hhk, %Hf, Hpre, Hrun, Hwt, Hrt, #HB, Hrb, Hmem, HU⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
@@ -140,7 +65,7 @@ theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proofClose
   have hSBm : d.P.SB mvcc.membersBI.name = false := schema.kb_SB d _ (by decide)
   have hHBm : d.P.HB mvcc.membersBI.name = true := schema.kb_HB d _ (by decide)
   -- the member's record, whole
-  icases membership.memberAt_rec m mm $$ Hmem with ⟨%pu, %cu, Hm, Hpus, #Hcus, %Hjs, Hback⟩
+  icases membership.memberAtPeer_rec m mm pu $$ Hmem with ⟨%cu, Hm, Hpus, #Hcus, %Hjs, Hback⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   -- `mkey := BackendMemberKey(m.ID)`
@@ -252,6 +177,33 @@ theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proofClose
   · iunfold apply.bkRT; iframe Hrd Ho
   iExactEq Hrb
   rfl
+
+theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proofClose
+    (hKey : schema.BackendMemberKey.spec (GF := GF) (hG := hG))
+    (hMarshal : encoding.json.MarshalMemberPtr.spec (GF := GF) (hG := hG))
+    (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
+    (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
+    (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
+    schema.membershipBackend.MustSaveMemberToBackend.specClose (GF := GF) (hG := hG) := by
+  have h := schema.membershipBackend.MustSaveMemberToBackend.wp_proofClosePeer
+    hKey hMarshal hBT hLI hUP hUL hID hName hSafe
+  intro mb lg d P f Pre Q Post S bk m mm W Pr hS hbm hm
+  iintro %Φ ⟨Hpkg, Hbe, Hlg, Hnn, Hhk, Hf, Hpre, Hrun, Hwt, Hrt, HB, Hrb, Hmem, HU⟩ HΦ
+  icases (membership.memberAt_peer m 1 mm).1 $$ Hmem with ⟨%pu, Hmem⟩
+  iapply (h pu mb lg d P f Pre Q Post S bk m mm W Pr hS hbm hm)
+    $$ [Hpkg Hbe Hlg Hnn Hhk Hf Hpre Hrun Hwt Hrt HB Hrb Hmem HU]
+  · iframe
+  inext
+  iintro ⟨Hpost, Hrt, Hrb, Hmem⟩
+  iapply HΦ
+  iframe Hpost Hrt Hrb
+  iapply (membership.memberAt_peer m 1 mm).2
+  iexists pu
+  iexact Hmem
 
 theorem schema.membershipBackend.MustSaveMemberToBackend.ofClose
     (h : schema.membershipBackend.MustSaveMemberToBackend.specClose (GF := GF) (hG := hG)) :

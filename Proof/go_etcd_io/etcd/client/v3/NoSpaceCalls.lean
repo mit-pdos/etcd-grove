@@ -44,7 +44,7 @@ instance notNoSpaceErr_persistent (err : GoInterface) : Persistent (notNoSpaceEr
 (persistent; the file header). -/
 def isKvNS (api : Loc) (γ : KVNames) : IProp GF :=
   iprop(∃ addrs : List GoString, kvObjAt api addrs ∗
-    isGrpcRpcsMd (Req := pbRangeRequest) (Rep := pbRangeResponse) addrs go!"/etcdserverpb.KV/Range"
+    isGrpcRpcsMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) addrs go!"/etcdserverpb.KV/Range"
       (neverNoSpace (etcdRangeSpecV γ)) ∗
     isGrpcRpcsMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse) addrs
       go!"/etcdserverpb.KV/DeleteRange" (neverNoSpace (etcdDeleteSpecV γ)) ∗
@@ -101,7 +101,7 @@ theorem notNoSpaceErr_ne [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.TypeAs
 /-! ### The requests' preconditions at every attempt -/
 
 theorem rangePre_NS (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) :
-    rangeUpdK γ o Q ⊢ attemptPre (Req := pbRangeRequest) (Rep := pbRangeResponse) conn om
+    rangeUpdK γ o Q ⊢ attemptPre (Req := pbRangeRequestU) (Rep := pbRangeResponse) conn om
       (neverNoSpace (etcdRangeSpecV γ)) o (rangeStOk γ o Q)
       (fun d => iprop(⌜d ≠ go_etcd_io.etcd.cache.v3.noSpaceDesc⌝)) := by
   iintro Hu

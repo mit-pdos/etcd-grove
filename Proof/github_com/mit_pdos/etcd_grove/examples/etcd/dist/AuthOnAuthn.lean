@@ -63,7 +63,7 @@ def etcdAuthenticateSpecWLMd (γa : auth.AuthNames) (γr : ReadNames) :
 
 /-- `etcdAuthenticateSpecWLMd` at the messages' models. -/
 def etcdAuthenticateSpecLMd (γa : auth.AuthNames) (γr : ReadNames) :
-    GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
+    GrpcSpecMd (GF := GF) pbAuthenticateRequestU pbAuthenticateResponse :=
   etcdAuthenticateSpecWLMd γa γr
 
 -- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)

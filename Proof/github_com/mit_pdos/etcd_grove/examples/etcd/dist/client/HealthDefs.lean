@@ -151,12 +151,12 @@ def healthClient (γk : KVNames) (fl : Nat → IProp GF) (cl : Loc) : IProp GF :
   iprop(∃ (api : Loc) (addr : List GoString),
     clientF cl go!"KV" ↦□ interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api ∗
     kvObjAt api addr ∗
-    isGrpcRpcsMd (Req := pbRangeRequest) (Rep := pbRangeResponse) addr go!"/etcdserverpb.KV/Range"
+    isGrpcRpcsMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) addr go!"/etcdserverpb.KV/Range"
       (etcdRangeSpecVF γk fl))
 
 instance healthClient_persistent (γk : KVNames) (fl : Nat → IProp GF) (cl : Loc) :
     Persistent (healthClient γk fl cl) := by
-  have h : ∀ addr : List GoString, Persistent (isGrpcRpcsMd (Req := pbRangeRequest) (Rep := pbRangeResponse) addr
+  have h : ∀ addr : List GoString, Persistent (isGrpcRpcsMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) addr
       go!"/etcdserverpb.KV/Range" (etcdRangeSpecVF γk fl)) := fun addr => isGrpcRpcsMd_persistent addr _ _
   unfold healthClient; infer_instance
 
@@ -172,9 +172,9 @@ theorem healthClient_of_new [π : NetProtoGS] (γk : KVNames) (fl : Nat → IPro
   iunfold healthClient
   iexists api, [ep]
   iframe Hkvf Hobj
-  iapply (isGrpcRpcMd_mono (Req := pbRangeRequest) (Rep := pbRangeResponse) ep go!"/etcdserverpb.KV/Range"
+  iapply (isGrpcRpcMd_mono (Req := pbRangeRequestU) (Rep := pbRangeResponse) ep go!"/etcdserverpb.KV/Range"
     (neverNoSpace (etcdRangeSpecVF γk fl)) (etcdRangeSpecVF γk fl) (etcdRangeSpecVF_never γk fl))
-  iapply (isGrpcRpcMd_of_addr (Req := pbRangeRequest) (Rep := pbRangeResponse) (σ := σ) ep
+  iapply (isGrpcRpcMd_of_addr (Req := pbRangeRequestU) (Rep := pbRangeResponse) (σ := σ) ep
     go!"/etcdserverpb.KV/Range" Svc (neverNoSpace (etcdRangeSpecVF γk fl)) true h) $$ Ha
 
 /-- **The client `cl` and the health address `hep` are of one member** (persistent). -/

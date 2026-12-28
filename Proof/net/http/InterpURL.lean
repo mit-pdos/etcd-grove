@@ -1,8 +1,5 @@
 /-
-**`urlOf`'s shared interpretation** (etcd-grove#94 pinH H1v, 2026-12-16; `Interp.lean`): what the translated
-`url.URL.String` returns for `url.URL{Scheme: "http", Host: host, Path: path}`, `net.url.urlStrOf host path`
-(`Proof/net/url/Defs.lean`; `URL.String.spec`, `Spec/net/url/URL__String.lean`, proved over the translated body in
-`Proof/net/url/URL__String.lean`, gives `urlStringF u`, which `urlStringF_http` turns into `urlStrOf`). Untrusted.
+`urlOf` (`Boundary.lean`) of a grammar host and a path starting with `/`: `http://`, the host and the escaped path.
 -/
 module
 
@@ -16,13 +13,6 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 namespace http
-
-/-- `urlOf`'s interpretation: go1.27.3 `net/url/url.go:798-872`'s `URL.String` of
-`url.URL{Scheme: "http", Host: host, Path: path}`: `http:`, then `//` unless host and path are both empty
-(`url.go:830-832`), the host escaped in mode `encodeHost` (`url.go:837-839`), a `/` between a non-empty host and an
-escaped path not starting with `/` (`url.go:850-852`), and the escaped path (`EscapedPath`, `url.go:842`; `RawPath`
-empty: `escape(path, encodePath)`, or `"*"` for `"*"`). -/
-def urlOf.interp (host path : GoString) : GoString := _root_.Perennial.net.url.urlStrOf host path
 
 open _root_.Perennial.net.url in
 /-- A byte `hostByteNoEscape` admits (a letter, a digit, `.`, `-`, `:`) is not escaped in a host. -/
@@ -68,11 +58,11 @@ theorem urlHostOk_noEscape (host : GoString) (h : urlHostOk host) : ∀ c ∈ ho
       unfold hostByteNoEscape; omega
 
 open _root_.Perennial.net.url in
-/-- **`urlOf.interp` of a grammar host and a path starting with `/`**: `http://`, the host, the path escaped in
+/-- **`urlOf` of a grammar host and a path starting with `/`**: `http://`, the host, the path escaped in
 mode `encodePath` (go1.27.3 `url.go:830-852`: `//` as the host is non-empty, the host unescaped, no `/` added as the
 escaped path starts with `/`, which `encodePath` keeps). -/
-theorem urlOf.interp_plain (host path : GoString) (hh : urlHostOk host) (hp : path.head? = some (W8 47)) :
-    urlOf.interp host path = go!"http://" ++ host ++ escapeF path mPath := by
+theorem urlOf_plain (host path : GoString) (hh : urlHostOk host) (hp : path.head? = some (W8 47)) :
+    urlOf host path = go!"http://" ++ host ++ escapeF path mPath := by
   have hne : host ≠ [] := by
     intro h; obtain ⟨h0, h1, -⟩ := hh; rw [h] at h1; simp at h1
   obtain ⟨rest, rfl⟩ : ∃ rest, path = W8 47 :: rest := by
@@ -87,7 +77,7 @@ theorem urlOf.interp_plain (host path : GoString) (hh : urlHostOk host) (hp : pa
     unfold escapeF
     rw [List.flatMap_cons]
     simp only [h32, hs, Bool.false_eq_true, ↓reduceIte, List.singleton_append]
-  unfold urlOf.interp urlStrOf
+  unfold urlOf urlStrOf
   rw [hep, h47, escapeF_host_of host (urlHostOk_noEscape host hh)]
   simp [hne]
 

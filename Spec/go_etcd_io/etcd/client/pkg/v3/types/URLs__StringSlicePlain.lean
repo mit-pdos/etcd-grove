@@ -30,6 +30,7 @@ URLs read-only (`sl ↦*□ us`): a fresh slice of as many strings, the string o
 `http` and a plain host (`http.urlRootPlain`) being `http://` and the host. -/
 abbrev types.URLs.StringSlicePlain.spec : Prop :=
   ∀ (sl : GoSlice) (us : List _root_.Perennial.net.url.URL),
+  (∀ u ∈ us, http.urlRootPlain u) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types ∗ sl ↦*□ us }}
     (App (Val (sl @!! go_etcd_io.etcd.client.pkg.v3.types.URLs.ty @!!
       go!"StringSlice")) (Val #()))

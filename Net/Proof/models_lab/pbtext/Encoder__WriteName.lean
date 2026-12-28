@@ -30,12 +30,12 @@ set_option goose.wp.extras true
 theorem Encoder.WriteName.wp_proof
     (wp_prepareNext : Encoder.prepareNext.spec (GF := GF) (hG := hG)) :
     Encoder.WriteName.spec (GF := GF) (hG := hG) := by
-  intro e s
+  intro e n s
   wp_start as He
   wp_auto
   wp_apply wp_prepareNext $$ [$He] as He
-  iunfold ownEncoder at He
-  icases He with ⟨%enc, %bs, He, Hbs, Hcap⟩
+  iunfold ownEncoderN at He
+  icases He with ⟨%enc, %bs, He, Hbs, Hcap, %Hn⟩
   wp_auto
   wp_apply wp_string_to_bytes as %s1 ⟨Hs1, -⟩
   try wp_auto
@@ -49,9 +49,12 @@ theorem Encoder.WriteName.wp_proof
   wp_apply wp_slice_append $$ [$Hbs $Hcap $Hs2] as %o2 ⟨Hbs, Hcap, -⟩
   try wp_auto
   iapply HΦ
-  unfold ownEncoder
+  unfold ownEncoderN
   iexists _, _
   iframe
+  ipureintro
+  simp only [List.length_append, List.length_cons, List.length_nil]
+  omega
 
 end proof
 

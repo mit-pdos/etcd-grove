@@ -9,6 +9,7 @@ Its precondition takes `isPkgInit etcdmain`, which `etcdmain.wp_initialize'` (`I
 -/
 module
 
+public import Proof.net.http.URLStringPlainLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.ParseLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.Main
@@ -66,8 +67,8 @@ theorem embed.Config.UpdateDefaultClusterFromName.wp_linked :
   have hSplit := _root_.Perennial.net.url.splitHostPort.wp_proof strings.LastIndexByte.wp_proof _root_.Perennial.net.url.validOptionalPort.wp_proof
     _root_.Perennial.strings.wp_HasPrefix _root_.Perennial.strings.wp_HasSuffix
   embed.Config.UpdateDefaultClusterFromName.wp_proof (_root_.Perennial.net.url.URL.Hostname.wp_proof hSplit)
-    (_root_.Perennial.net.url.URL.Port.wp_proof hSplit) (embed.Config.defaultPeerHost.wp_proof http.URLStringAny_ok)
-    (embed.Config.defaultClientHost.wp_proof http.URLStringAny_ok) embed_config.embed.Config.wp_InitialClusterFromName
+    (_root_.Perennial.net.url.URL.Port.wp_proof hSplit) (embed.Config.defaultPeerHost.wp_proof http.wp_URLStringPlain)
+    (embed.Config.defaultClientHost.wp_proof http.wp_URLStringPlain) embed_config.embed.Config.wp_InitialClusterFromName
 
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [go.BasicIntoValInj]
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]

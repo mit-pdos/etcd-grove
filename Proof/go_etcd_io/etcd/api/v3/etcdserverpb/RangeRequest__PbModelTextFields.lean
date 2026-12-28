@@ -5,13 +5,7 @@ The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeRequest__PbModelText
 module
 
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__PbModelTextFields
-public import Net.Proof.models_lab.pbtext.WireLemmas
-public import Net.Spec.models_lab.pbtext.Encoder__WriteName
-public import Net.Spec.models_lab.pbtext.Encoder__WriteInt
-public import Net.Spec.models_lab.pbtext.Encoder__WriteBool
-public import Net.Spec.models_lab.pbtext.Encoder__WriteString
-public import Net.Spec.models_lab.pbtext.Encoder__WriteLiteral
-public import Net.Spec.models_lab.pbtext.Encoder__WriteUnknown
+public import Net.Proof.models_lab.pbtext.AnySpecs
 
 @[expose] public section
 
@@ -41,152 +35,166 @@ theorem RangeRequest.PbModelTextFields.wp_proof
     (wp_WriteLiteral : models_lab.pbtext.Encoder.WriteLiteral.spec (GF := GF) (hG := hG))
     (wp_WriteUnknown : models_lab.pbtext.Encoder.WriteUnknown.spec (GF := GF) (hG := hG)) :
     RangeRequest.PbModelTextFields.spec (GF := GF) (hG := hG) := by
-  intro l e
+  intro l e n k
   wp_start as ⟨#Hro, He⟩
-  iunfold RangeRequest.textRo at Hro
-  icases Hro with ⟨%Hl, ⟨%f1, %b1, #F1, #B1⟩, ⟨%f2, %b2, #F2, #B2⟩, ⟨%f3, #F3⟩, ⟨%f4, #F4⟩, ⟨%f5, #F5⟩, ⟨%f6, #F6⟩, ⟨%f7, #F7⟩, ⟨%f8, #F8⟩, ⟨%f9, #F9⟩, ⟨%f10, #F10⟩, ⟨%f11, #F11⟩, ⟨%f12, #F12⟩, ⟨%f13, #F13⟩, %uf, #HU, %Huf⟩
+  iunfold RangeRequest.textRoK at Hro
+  icases Hro with ⟨%Hl, %b1, %b2, %uf, ⟨%f1, #F1, #B1⟩, ⟨%f2, #F2, #B2⟩, ⟨%f3, #F3⟩, ⟨%f4, #F4⟩, ⟨%f5, #F5⟩, ⟨%f6, #F6⟩, ⟨%f7, #F7⟩, ⟨%f8, #F8⟩, ⟨%f9, #F9⟩, ⟨%f10, #F10⟩, ⟨%f11, #F11⟩, ⟨%f12, #F12⟩, ⟨%f13, #F13⟩, #HU, %Huf, %Hk⟩
   iunfold EtcdPb.pbUfRo at HU
   icases HU with ⟨%us, #HUc, #HUs⟩
   wp_auto
   simp only [decide_eq_false Hl]
   wp_auto
   -- `Key`
-  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoder e) with [m e He] as ⟨m, e, He⟩
+  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoderN e (n + 18 + 6 * b1.length)) with [m e He] as ⟨m, e, He⟩
+  all_goals try (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 18 + 6 * b1.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
   all_goals try
     (wp_apply wp_WriteName $$ [$He] as He
      repeat any_goals first
-        | (wp_join_done; done)
+        | (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 18 + 6 * b1.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
         | (wp_apply wp_WriteString $$ [$He] as He)
         | (wp_apply wp_bytes_to_string f1 b1 DFrac.discard $$ B1 as -)
         | wp_auto
         | wp_if_destruct
      done)
   -- `RangeEnd`
-  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoder e) with [m e He] as ⟨m, e, He⟩
+  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoderN e (n + 46 + 6 * b1.length + 6 * b2.length)) with [m e He] as ⟨m, e, He⟩
+  all_goals try (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 46 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
   all_goals try
     (wp_apply wp_WriteName $$ [$He] as He
      repeat any_goals first
-        | (wp_join_done; done)
+        | (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 46 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
         | (wp_apply wp_WriteString $$ [$He] as He)
         | (wp_apply wp_bytes_to_string f2 b2 DFrac.discard $$ B2 as -)
         | wp_auto
         | wp_if_destruct
      done)
   -- `Limit`
-  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoder e) with [m e He] as ⟨m, e, He⟩
+  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoderN e (n + 87 + 6 * b1.length + 6 * b2.length)) with [m e He] as ⟨m, e, He⟩
+  all_goals try (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 87 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
   all_goals try
     (wp_apply wp_WriteName $$ [$He] as He
      repeat any_goals first
-        | (wp_join_done; done)
+        | (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 87 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
         | (wp_apply wp_WriteInt $$ [$He] as He)
         | wp_auto
         | wp_if_destruct
      done)
   -- `Revision`
-  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoder e) with [m e He] as ⟨m, e, He⟩
+  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoderN e (n + 134 + 6 * b1.length + 6 * b2.length)) with [m e He] as ⟨m, e, He⟩
+  all_goals try (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 134 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
   all_goals try
     (wp_apply wp_WriteName $$ [$He] as He
      repeat any_goals first
-        | (wp_join_done; done)
+        | (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 134 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
         | (wp_apply wp_WriteInt $$ [$He] as He)
         | wp_auto
         | wp_if_destruct
      done)
   -- `SortOrder`
-  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoder e) with [m e He] as ⟨m, e, He⟩
+  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoderN e (n + 200 + 6 * b1.length + 6 * b2.length)) with [m e He] as ⟨m, e, He⟩
+  all_goals try (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 200 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
   all_goals try
     (wp_apply wp_WriteName $$ [$He] as He
      repeat any_goals first
-        | (wp_join_done; done)
+        | (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 200 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
         | (wp_apply wp_WriteLiteral $$ [$He] as He)
         | (wp_apply wp_WriteInt $$ [$He] as He)
         | wp_auto
         | wp_if_destruct
      done)
   -- `SortTarget`
-  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoder e) with [m e He] as ⟨m, e, He⟩
+  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoderN e (n + 268 + 6 * b1.length + 6 * b2.length)) with [m e He] as ⟨m, e, He⟩
+  all_goals try (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 268 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
   all_goals try
     (wp_apply wp_WriteName $$ [$He] as He
      repeat any_goals first
-        | (wp_join_done; done)
+        | (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 268 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
         | (wp_apply wp_WriteLiteral $$ [$He] as He)
         | (wp_apply wp_WriteInt $$ [$He] as He)
         | wp_auto
         | wp_if_destruct
      done)
   -- `Serializable`
-  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoder e) with [m e He] as ⟨m, e, He⟩
+  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoderN e (n + 307 + 6 * b1.length + 6 * b2.length)) with [m e He] as ⟨m, e, He⟩
+  all_goals try (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 307 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
   all_goals try
     (wp_apply wp_WriteName $$ [$He] as He
      repeat any_goals first
-        | (wp_join_done; done)
+        | (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 307 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
         | (wp_apply wp_WriteBool $$ [$He] as He)
         | wp_auto
         | wp_if_destruct
      done)
   -- `KeysOnly`
-  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoder e) with [m e He] as ⟨m, e, He⟩
+  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoderN e (n + 338 + 6 * b1.length + 6 * b2.length)) with [m e He] as ⟨m, e, He⟩
+  all_goals try (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 338 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
   all_goals try
     (wp_apply wp_WriteName $$ [$He] as He
      repeat any_goals first
-        | (wp_join_done; done)
+        | (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 338 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
         | (wp_apply wp_WriteBool $$ [$He] as He)
         | wp_auto
         | wp_if_destruct
      done)
   -- `CountOnly`
-  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoder e) with [m e He] as ⟨m, e, He⟩
+  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoderN e (n + 371 + 6 * b1.length + 6 * b2.length)) with [m e He] as ⟨m, e, He⟩
+  all_goals try (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 371 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
   all_goals try
     (wp_apply wp_WriteName $$ [$He] as He
      repeat any_goals first
-        | (wp_join_done; done)
+        | (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 371 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
         | (wp_apply wp_WriteBool $$ [$He] as He)
         | wp_auto
         | wp_if_destruct
      done)
   -- `MinModRevision`
-  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoder e) with [m e He] as ⟨m, e, He⟩
+  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoderN e (n + 430 + 6 * b1.length + 6 * b2.length)) with [m e He] as ⟨m, e, He⟩
+  all_goals try (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 430 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
   all_goals try
     (wp_apply wp_WriteName $$ [$He] as He
      repeat any_goals first
-        | (wp_join_done; done)
+        | (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 430 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
         | (wp_apply wp_WriteInt $$ [$He] as He)
         | wp_auto
         | wp_if_destruct
      done)
   -- `MaxModRevision`
-  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoder e) with [m e He] as ⟨m, e, He⟩
+  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoderN e (n + 489 + 6 * b1.length + 6 * b2.length)) with [m e He] as ⟨m, e, He⟩
+  all_goals try (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 489 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
   all_goals try
     (wp_apply wp_WriteName $$ [$He] as He
      repeat any_goals first
-        | (wp_join_done; done)
+        | (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 489 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
         | (wp_apply wp_WriteInt $$ [$He] as He)
         | wp_auto
         | wp_if_destruct
      done)
   -- `MinCreateRevision`
-  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoder e) with [m e He] as ⟨m, e, He⟩
+  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoderN e (n + 554 + 6 * b1.length + 6 * b2.length)) with [m e He] as ⟨m, e, He⟩
+  all_goals try (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 554 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
   all_goals try
     (wp_apply wp_WriteName $$ [$He] as He
      repeat any_goals first
-        | (wp_join_done; done)
+        | (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 554 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
         | (wp_apply wp_WriteInt $$ [$He] as He)
         | wp_auto
         | wp_if_destruct
      done)
   -- `MaxCreateRevision`
-  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoder e) with [m e He] as ⟨m, e, He⟩
+  wp_join iprop(m_ptr ↦ l ∗ e_ptr ↦ e ∗ models_lab.pbtext.ownEncoderN e (n + 619 + 6 * b1.length + 6 * b2.length)) with [m e He] as ⟨m, e, He⟩
+  all_goals try (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 619 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
   all_goals try
     (wp_apply wp_WriteName $$ [$He] as He
      repeat any_goals first
-        | (wp_join_done; done)
+        | (ihave He := models_lab.pbtext.ownEncoderN_mono e (m := (n + 619 + 6 * b1.length + 6 * b2.length)) (by first | omega | (simp; done) | (simp; omega)) $$ He; first | (wp_join_done; done) | (iframe; done))
         | (wp_apply wp_WriteInt $$ [$He] as He)
         | wp_auto
         | wp_if_destruct
      done)
-  wp_apply (wp_WriteUnknown e us DFrac.discard uf Huf) $$ [$He $HUs] as ⟨He, -⟩
+  wp_apply (wp_WriteUnknown e _ us DFrac.discard uf Huf) $$ [$He $HUs] as ⟨He, -⟩
   try wp_auto
-  iapply HΦ $$ He
+  iapply HΦ
+  iapply (models_lab.pbtext.ownEncoderN_mono e (by omega)) $$ He
 
 end proof
 

@@ -166,18 +166,11 @@ theorem traceutil.ctxTraceIs_bgFrom (ctx : GoInterfaceOk) :
       _root_.Perennial.context.ctxValueFrom _root_.Perennial.context.backgroundCtxVal ctx ⊢
       traceutil.ctxTraceIs ctx none := by
   iintro ⟨#Hpkg, #Hf⟩
-  ihave #Hv : _root_.Perennial.context.ctxValue ctx traceutil.traceKeyVal (· = interface.nil) $$ []
-  · iunfold _root_.Perennial.context.ctxValueFrom at Hf
-    iapply Hf
-    · ipureintro; exact traceKeyVal_notIntPtr
-    iapply _root_.Perennial.context.ctxValue_background
-  iunfold traceutil.ctxTraceIs
-  imodintro
-  iintro %Φ HΦ
-  wp_apply _root_.Perennial.context.ctxValue_Value ctx traceutil.traceKeyVal _ $$ [] as %w %Hw
-  · iframe #
-  iapply HΦ
-  ipureintro; left; exact Hw
+  iapply traceutil.ctxTraceIs_nil
+  iunfold _root_.Perennial.context.ctxValueFrom at Hf
+  iapply Hf
+  · ipureintro; exact traceKeyVal_notIntPtr
+  iapply _root_.Perennial.context.ctxValue_background
 
 /-- **What a request context made from `Background()` carries** (see the file header). -/
 theorem bgCtx_facts (ctx : GoInterfaceOk) :
@@ -188,15 +181,7 @@ theorem bgCtx_facts (ctx : GoInterfaceOk) :
   isplitl []
   · iapply context.libCtxOk_bgFrom; iframe #
   isplitl []
-  · iapply trace.spanCtxOk_of_spanCtxOkC
-    iframe #
-    iapply trace.spanCtxOkC_from _root_.Perennial.context.backgroundCtxVal ctx
-    iframe #
-    iunfold trace.spanCtxOkC
-    iexists (· = interface.nil)
-    isplitl []
-    · imodintro; iintro %v %hv; ileft; ipureintro; exact hv
-    iapply _root_.Perennial.context.ctxValue_background
+  · iapply spanCtxOk_bgFrom'; iframe #
   iapply traceutil.ctxTraceIs_bgFrom; iframe #
 
 end ctx

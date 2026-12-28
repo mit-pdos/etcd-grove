@@ -144,6 +144,16 @@ theorem membersDirOk_insert_fresh (mem : GMap w64 apply.MemberM) (ps : List w64)
       · exact absurd e.symm hkf
       · exact e
 
+/-- The directory's members are as many as its peers (their ids are distinct, being ascending). -/
+theorem membersDirOk_size {mem : GMap w64 apply.MemberM} {ps : List w64} {dir : w64 → List GoString}
+    (h : membersDirOk mem ps dir) : GMap.size mem ≤ ps.length := by
+  have hnd := GMap.toList_keys_nodup mem
+  have hle := List.Nodup.length_le_of_subset hnd (l₂ := ps) (fun k hk => by
+    obtain ⟨⟨k', v⟩, hkv, rfl⟩ := List.mem_map.1 hk
+    exact (h.2.1 k').2 (by rw [(GMap.mem_toList _ _ _).1 hkv]; rfl))
+  rw [List.length_map] at hle
+  exact hle
+
 end pure
 
 section defs

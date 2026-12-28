@@ -30,14 +30,16 @@ set_option goose.wp.extras true
 theorem Encoder.WriteBool.wp_proof
     (wp_WriteLiteral : Encoder.WriteLiteral.spec (GF := GF) (hG := hG)) :
     Encoder.WriteBool.spec (GF := GF) (hG := hG) := by
-  intro e b
+  intro e n b
   wp_start as He
   wp_auto
   wp_if_destruct
   · wp_apply wp_WriteLiteral $$ [$He] as He
-    iapply HΦ $$ He
+    iapply HΦ
+    iapply (ownEncoderN_mono e (by simp <;> omega)) $$ He
   · wp_apply wp_WriteLiteral $$ [$He] as He
-    iapply HΦ $$ He
+    iapply HΦ
+    iapply (ownEncoderN_mono e (by simp <;> omega)) $$ He
 
 end proof
 

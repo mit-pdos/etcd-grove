@@ -163,7 +163,7 @@ theorem check.wp_proof
   (try wp_auto)
   wp_apply hWT $$ [] as %ctx %cd %cancel ⟨#Hcancel, #Hctx, #Hfrom⟩
   · iframe #
-  ihave ⟨#Hlib, -, #Htr⟩ := bgCtx_facts ctx $$ []
+  ihave ⟨#Hlib, #Hspc, #Htr⟩ := bgCtx_facts ctx $$ []
   · iframe #
   (try wp_auto)
   -- `&pb.RangeRequest{Key: []byte(RangeKey), RangeEnd: []byte(RangeEnd)}`

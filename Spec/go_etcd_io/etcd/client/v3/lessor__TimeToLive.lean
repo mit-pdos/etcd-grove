@@ -5,6 +5,7 @@ Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseRead
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 
 @[expose] public section
 
@@ -34,7 +35,7 @@ spec at every metadata an attempt may deliver (`attemptPre`); the old form is th
 `GrpcSpec.md` (`attemptPre_md`, `isGrpcRpcs_md`, `lessorRemoteAt_conn`). -/
 abbrev lessor.TimeToLive.specWith (post : LeaseTTLRespM → GoSlice → IProp GF → IProp GF) : Prop :=
   ∀ (l conn : Loc) (addr : List GoString)
-    (Spec : GrpcSpecMd (GF := GF) pbLeaseTimeToLiveRequest pbLeaseTimeToLiveResponse)
+    (Spec : GrpcSpecMd (GF := GF) pbLeaseTimeToLiveRequestU pbLeaseTimeToLiveResponse)
     (Q : LeaseTTLRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (id : w64) (sl : GoSlice) (gs : List (Bool → Bool)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (lessorRemoteAtC l conn addr ∗

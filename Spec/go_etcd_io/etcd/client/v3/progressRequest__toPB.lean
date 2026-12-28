@@ -27,13 +27,13 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- `pr.toPB()`: a `*pb.WatchRequest` the client sends holding a progress request (the request model's
-message, `pbWatchRequest.send`: #81 S-B for Watch, L2). -/
+message, `pbWatchRequestU.send`: #81 S-B for Watch, L2). -/
 abbrev progressRequest.toPB.spec : Prop :=
   ∀ (pr : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 }}
     (App (Val (pr @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.progressRequest.ty @!! go!"toPB"))
       (Val #()))
-  {{ (p : Loc), RET #p; (v3rpc.pbWatchRequest (GF := GF)).send p .progress }}
+  {{ (p : Loc), RET #p; (v3rpc.pbWatchRequestU (GF := GF)).send p .progress }}
 
 end spec
 

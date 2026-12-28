@@ -17,6 +17,18 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `crypto/x509`'s package initializer has no configuration (2026-12-28, etcd's `AuthInfoFromTLS`)
+
+- **Where.** `Code/crypto/tls.toml` does not import `crypto/x509`, which Go's `crypto/tls` does, so every program here that initializes
+  `crypto/tls` leaves out x509's initializer, and nothing says so. For the same reason `tls.ConnectionState` (its fields name `*x509.Certificate`),
+  and grpc's `credentials.TLSInfo` over it, are axiomatized types, whose generated points-to is a `sorry`.
+- **Who needs it.** etcd's `authStore.AuthInfoFromTLS` declares a `TLSInfo` variable before its checked assertion, even for a peer with no TLS, so
+  a proof of its body would rest on that `sorry`. It stays trusted (`authStore.AuthInfoFromTLS.implOk`).
+- **What it takes.** `crypto/x509` in the `imports` of `tls.toml`; about 90 `[[skip]]` entries with reasons for x509's variables (literals, `errors.New`,
+  `godebug.New`, and `mustNewOIDFromInts`, which panics in general, of a constant); its two `init` functions translated and proved (`constraints.go`
+  fills `dnsCompareTable`; `root_linux.go` does nothing unless on Android). Not done: too much trusted configuration for one simple axiom
+  (2026-12-28). A draft that does not build: branch `zp3-authtls/2026-12-28` (local).
+
 ### `slices.Compact` is not translated (2026-12-24, real start-up)
 
 **Done (perennial#779, in the pin since `3fb1bba0f`; linked here 2026-12-28, p2-mainlibs: `slices.Compact.spec_holds`).** Was:
@@ -6411,6 +6423,31 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
   (`ownSlice_length_lt_maxAddr_of_cellsF`, same proof), and an instance-level lemma giving such a cell for every
   `TypedPointsto` of a nonzero-size type (a struct's first field, an integer's first byte). General: every
   `SortFunc` of a slice built elsewhere needs it.
+- **Partly done** (perennial#786, in the pin since `e02d097ba`, 2026-12-28): `ownSlice_length_lt_maxAddr_of_fields` bounds a slice of structs
+  through a field that is one heap cell. `KvHashSliceBound.lean` is not ported to it.
+
+## `fmt.Sprintf`'s result is not known to be shorter than the address space (2026-12-28, `RaftCluster.String`)
+
+- **Where.** `membership.RaftCluster.String` (`cluster.go:213`) joins the members' `%+v` texts with `strings.Join`, whose spec needs the total length.
+- **Limitation.** `fmt.Sprintf.spec` says what the text is (`Out`), not how long. The printer's buffer is a `[]byte` it owns, so the text is
+  shorter than `maxAddr`.
+- **Workaround here.** `Spec/fmt/SprintfLen.lean` and its proof: `Sprintf`'s proof again, with that bound in the post (`fmt.Sprintf.wp_proofLen`).
+- **Proposed change.** The bound in `fmt.Sprintf.spec`'s own post, and in `Sprint`'s and `Sprintln`'s. Not proposed yet.
+
+## `strings.Join`'s spec stops at `2^61` bytes, not at Go's limit (2026-12-28, `RaftCluster.String`)
+
+- **Where.** `peersMax` (`rafthttp/Net.lean`) is `2 ^ 13` for now, `2 ^ 20` until 2026-12-28: `RaftCluster.String` joins the members' texts, each
+  known only to be shorter than `2 ^ 47` bytes.
+- **Limitation.** Go's `Join` panics when the length overflows an `int`, at `2 ^ 63`. The spec's `2 ^ 61` is `Builder.Grow`'s: it allows for any
+  capacity the builder has, and `grow` doubles it. `Join`'s builder is new and has none.
+- **Proposed change.** `Grow`'s spec at the builder's capacity, and `Join`'s at Go's limit (with the check on `len(sep)`, which is a little stricter).
+  By count, `2 ^ 16 - 1` members then fit. Not started. `2 ^ 20` also needs a bound on the members' names and URLs in the bootstrap contract.
+
+## `fmt.Fprintf` to a `strings.Builder` has no spec (2026-12-28, `RaftCluster.String`, grpc's `Peer.String`)
+
+- **Limitation.** `fmt.Fprintf.spec` takes any writer with a spec of its `Write`; the instance for a `*strings.Builder` is each user's to prove.
+- **Workaround here.** `Proof/fmt/FprintfBuilder.lean` (`fmt.wp_Fprintf_builder`), shared by the two users.
+- **Proposed change.** The lemma in Perennial, beside `strings.Builder`'s specs. Not proposed yet.
 
 ## Goose evaluates a `case` list from right to left (2026-12-24, real start-up, a soundness gap)
 

@@ -24,11 +24,10 @@ variable [package_sem : context.Assumptions]
 
 theorem context.ValueStartTime.wp_proof : context.ValueStartTime.spec (GF := GF) (hG := hG) := by
   intro ctx
-  iintro %Φ #Hst HΦ
-  unfold context.startTimeOk
-  iapply Hst
-  inext
-  iintro %v %hv
+  iintro %Φ ⟨#Hpkg, #Hst⟩ HΦ
+  iunfold context.startTimeOk at Hst
+  wp_apply context.ctxValue_Value ctx startTimeKeyAny _ $$ [] as %v %hv
+  · iframe #
   iapply HΦ; ipureintro; exact hv
 
 end proof

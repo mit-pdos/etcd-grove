@@ -9,7 +9,9 @@ Span__End:
 # (proved over their real bodies since 2026-11-18)
 attribute_String:
 attribute_Int:
-GetAuditIDTruncated:
+AuditContextFrom:
+AuditIDFrom: AuditContextFrom
+GetAuditIDTruncated: AuditIDFrom
 OperationLatencyTracker__Record:
 HasSuffix:
 strings_Contains:

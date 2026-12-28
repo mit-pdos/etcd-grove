@@ -185,7 +185,7 @@ with the caller's error outcome `Ψr` (k8s 7e-1; none by default), a put's with 
 2026-12-06; none by default). -/
 def doRunGen (api conn : Loc) (addr : List GoString) (om : GrpcMd) (o : OpFull)
     (Sp : GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse) (Qp : PutRespM → IProp GF)
-    (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) (Qr : RangeRespM → IProp GF)
+    (Sr : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse) (Qr : RangeRespM → IProp GF)
     (Sd : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse)
     (Qd : DelRespM → IProp GF) (Ψr : GoString → IProp GF := fun _ => iprop(True))
     (Ψp : GoString → IProp GF := fun _ => iprop(True))
@@ -226,7 +226,7 @@ abbrev kv.Do.specGFor (fwd : Bool) : Prop :=
     ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
       (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (opv : go_etcd_io.etcd.client.v3.Op) (o : OpFull)
       (Sp : GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse) (Qp : PutRespM → IProp GF)
-      (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) (Qr : RangeRespM → IProp GF)
+      (Sr : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse) (Qr : RangeRespM → IProp GF)
       (Sd : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse)
       (Qd : DelRespM → IProp GF) (Ψr Ψp : GoString → IProp GF)
       (St : GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse) (Qt : TxnRespM → IProp GF)
@@ -263,7 +263,7 @@ abbrev kv.Do.specG : Prop :=
     ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
       (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (opv : go_etcd_io.etcd.client.v3.Op) (o : OpFull)
       (Sp : GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse) (Qp : PutRespM → IProp GF)
-      (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) (Qr : RangeRespM → IProp GF)
+      (Sr : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse) (Qr : RangeRespM → IProp GF)
       (Sd : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse)
       (Qd : DelRespM → IProp GF) (Ψr Ψp : GoString → IProp GF)
       (St : GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse) (Qt : TxnRespM → IProp GF)
@@ -318,7 +318,7 @@ abbrev kv.Get.specG : Prop :=
   ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
     (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (R : IProp GF)
-    (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) (Qr : RangeRespM → IProp GF)
+    (Sr : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse) (Qr : RangeRespM → IProp GF)
     (Ψr : GoString → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn addr ∗
       metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAtRes sl gs R ∗ R ∗
@@ -339,7 +339,7 @@ abbrev kv.Get.specGC : Prop :=
   ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
     (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (R : IProp GF)
-    (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) (Qr : RangeRespM → IProp GF)
+    (Sr : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse) (Qr : RangeRespM → IProp GF)
     (Ψr : GoString → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn addr ∗
       metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAtRes sl gs R ∗ R ∗

@@ -30,7 +30,10 @@ the examples' relative replaces made absolute), and there:
      legacy types of raft_internal_stringer.go), which writes pbtext_gen.go and pbtext_gen_test.go into
      their packages, and runs those tests (tags pbmodel, pbtextchoose) against the real String(), and
      etcd's stringers over the methods against the same over the real ones (stringers_test.go.txt).
-     `--record` writes their corpora (models/pbtexttest/corpus) afresh; `--text-only` runs only this.
+     `--record` writes their corpora (models/pbtexttest/corpus) afresh; `--text-only` runs only this and 5;
+  5. runs the two legacy messages' own String(), proto.CompactTextString(m), with etcd's file unchanged, over
+     the real github.com/golang/protobuf v1.5.4 and over its model (models/golang-protobuf, whose
+     CompactTextString calls PbModelCompactText), and compares the transcripts (compacttext_test.go.txt).
 
 Prints the per-package counts; exits 1 on any failure. `--keep` leaves the scratch directory.
 """
@@ -135,7 +138,41 @@ def pbmodel_step(a, mod, mods, env):
     return pkgs
 
 
-def pbtext_step(a, mod, mods, env):
+def compacttext_step(tmp, mod, mods, env):
+    # 5. CompactTextString: the real golang/protobuf and the model, on etcd's unchanged stringers
+    d = os.path.join(mods["go.etcd.io/etcd/api/v3"], "etcdserverpb")
+    if "PbModel" in open(os.path.join(d, "raft_internal_stringer.go")).read():
+        sys.exit("pbmodel_forks: step 5 runs before step 4 rewrites raft_internal_stringer.go")
+    test = os.path.join(d, "compacttext_test.go")
+    shutil.copy(os.path.join(HERE, "compacttext_test.go.txt"), test)
+    model = os.path.join(tmp, "golang-protobuf-model")
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "models", "golang-protobuf", "gomodel.py"), "assemble", model],
+                       cwd=mod, env=env, capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(f"pbmodel_forks: golang-protobuf/gomodel.py assemble failed:\n{r.stdout}{r.stderr}")
+    outs = {}
+    for what in ("real", "model"):
+        if what == "model":
+            go(["mod", "edit", f"-replace=github.com/golang/protobuf={model}"], mod, env)
+        out = os.path.join(tmp, f"compacttext-{what}.txt")
+        r = go(["test", "-count=1", "-v", "-tags", "pbmodel", "-run", "TestCompactTextTranscript",
+                "go.etcd.io/etcd/api/v3/etcdserverpb"], mod, dict(env, COMPACTTEXT_OUT=out), check=False)
+        if r.returncode != 0 or "compacttext: " not in r.stdout:
+            sys.exit(f"pbmodel_forks: compacttext ({what}) failed:\n{r.stdout[-4000:]}{r.stderr[-3000:]}")
+        used = go(["list", "-f", "{{.Dir}}", "github.com/golang/protobuf/proto"], mod, env).stdout.strip()
+        if used.startswith(model) != (what == "model"):
+            sys.exit(f"pbmodel_forks: compacttext ({what}) ran with golang/protobuf from {used}")
+        outs[what] = open(out).read().splitlines()
+    go(["mod", "edit", "-dropreplace=github.com/golang/protobuf"], mod, env)
+    os.remove(test)
+    if outs["real"] != outs["model"]:
+        i = next((i for i, (x, y) in enumerate(zip(outs["real"], outs["model"])) if x != y), min(map(len, outs.values())))
+        sys.exit("pbmodel_forks: CompactTextString differs at message "
+                 f"{i}:\nreal:  {outs['real'][i:i + 1]}\nmodel: {outs['model'][i:i + 1]}")
+    print(f"CompactTextString: golang/protobuf v1.5.4 and the model equal on {len(outs['real'])} messages")
+
+
+def pbtext_generate(mod, mods, env):
     # 4. the text methods and their tests
     toml = os.path.join(HERE, "pbtext.toml")
     r = subprocess.run([sys.executable, PBGEN, toml, mod, "--pbtext"], cwd=mod, env=env, capture_output=True,
@@ -143,7 +180,10 @@ def pbtext_step(a, mod, mods, env):
     print(r.stdout, end="")
     if r.returncode != 0:
         sys.exit(f"pbgen --pbtext failed (exit {r.returncode}):\n{r.stderr}")
-    pkgs = written(r.stdout, "pbtext_gen.go", mods)
+    return written(r.stdout, "pbtext_gen.go", mods)
+
+
+def pbtext_step(a, mod, mods, env, pkgs):
     # etcd's own stringers over the methods (stringers_test.go.txt): in the scratch copy, String and
     # CompactTextString of a message dispatch on a variable
     d = os.path.join(mods["go.etcd.io/etcd/api/v3"], "etcdserverpb")
@@ -180,7 +220,6 @@ def pbtext_step(a, mod, mods, env):
     if r.returncode != 0 or "--- PASS: TestStringerPanics" not in r.stdout:
         print(r.stdout[-6000:] + r.stderr[-3000:])
         sys.exit("pbmodel_forks: the text methods differ from the real String()")
-    return pkgs
 
 
 def main():
@@ -246,7 +285,9 @@ def main():
         edits += [f"-replace={m}={d}" for m, d in mods.items()]
         go(["mod", "edit"] + edits, mod, env)
         pkgs = [] if a.text_only else pbmodel_step(a, mod, mods, env)
-        text = pbtext_step(a, mod, mods, env)
+        text = pbtext_generate(mod, mods, env)
+        compacttext_step(tmp, mod, mods, env)
+        pbtext_step(a, mod, mods, env, text)
         print(f"pbmodel_forks: ok ({len(pkgs)} packages: {', '.join(pkgs)}; text: {', '.join(text)})")
         ok = True
     finally:

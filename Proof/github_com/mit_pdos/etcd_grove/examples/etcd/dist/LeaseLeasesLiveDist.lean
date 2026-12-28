@@ -42,7 +42,7 @@ theorem Lease_LeasesLive_dist.wp_proof (wp_Leases : lessor.Leases.spec (GF := GF
     (view.etcdSvc_leaseLeases_live Γ mid hauth hlm) $$ Hlc
   icases view.outMD_of_ctxOk ctx cd $$ Hctx with ⟨%om, #Hom⟩
   wp_apply (wp_Leases lp conn [ep]
-      (GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
+      (GrpcSpec.md (Req := pbLeaseLeasesRequestU) (Rep := pbLeaseLeasesResponse)
         (etcdLeaseLeasesSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid)))
       (fun (m : LeaseLeasesRespM) =>
         (iprop(∃ j : Nat, ⌜n ≤ j⌝ ∗ lease.leaseIdsAt (Γ.ls mid) j m.ids) : IProp GF))

@@ -69,7 +69,7 @@ theorem authnRun_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames) (s : Lo
     (hrr : γr.raft.raft.log = Γ.kv.rlog) (mh : val) (srv : GoInterface) (ics : List GoFunc) :
     (R1Upd γa Γ.cl ∗ readBridge γa (Γ.au mid) Γ.kv ∗ isServerReadM true s E γr) ∗
       grpcRunOkMd mh srv ics (client.etcdAuthenticateSpecPMd γa γr) ⊢
-      grpcRunOkMd (Req := pbAuthenticateRequest) (Rep := pbAuthenticateResponse)
+      grpcRunOkMd (Req := pbAuthenticateRequestU) (Rep := pbAuthenticateResponse)
         mh srv ics (etcdAuthenticateSpecV Γ mid) := by
   refine grpcRunOkMd_reply _ _ _ _ _ _ true ?_
   intro md m Φ Ψe
@@ -121,7 +121,7 @@ theorem authAdminRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) (P : IProp GF) [Persistent P]
     (hN : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
       P ∗ grpcRunOkMd mh srv ics (client.etcdAuthenticateSpecPMd γa γr) ⊢
-        grpcRunOkMd (Req := pbAuthenticateRequest) (Rep := pbAuthenticateResponse)
+        grpcRunOkMd (Req := pbAuthenticateRequestU) (Rep := pbAuthenticateResponse)
           mh srv ics (etcdAuthenticateSpecV Γ mid)) :
     P ∗ memberAdmV (srvTLSId s) ρ (memberView Γ γa) mid ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗

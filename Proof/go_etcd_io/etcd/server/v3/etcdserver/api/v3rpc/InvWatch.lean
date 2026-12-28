@@ -73,6 +73,7 @@ public import Perennial.IrisLib.BI
 public import Perennial.Ghost.MonoList
 public import Perennial.Ghost.DGhostVar
 public import Perennial.ProgramLogic.Bounds
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchReqCodec
 
 @[expose] public section
 
@@ -803,7 +804,7 @@ def swsIs (sws : Loc) (r : WRun GF) (Up : Nat → WatchReqM → IProp GF)
     swsF sws go!"fragment" ↦□ r.fm ∗
     swsF sws go!"closec" ↦□ r.cc ∗
     watchSrvOk r.srv.s r.srv.E r.srv.tag ∗
-    srvStreamIs st r.γs pbWatchRequest pbWatchResponse Up Dn ci cd ∗
+    srvStreamIs st r.γs pbWatchRequestU pbWatchResponse Up Dn ci cd ∗
     □ (∀ i : Nat, auth.enabledVerdictFrom r.srv.E.authMode i true ={⊤}=∗
       auth.ctxToken (GoInterface.ok ci) tok) ∗
     watchStreamSpec r.γs r.srv r.W tok Dn ∗

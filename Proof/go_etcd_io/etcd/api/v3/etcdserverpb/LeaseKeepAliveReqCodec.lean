@@ -77,9 +77,10 @@ def kaReqRecvU (l : Loc) (q : KaReqM) : IProp GF :=
   iprop(∃ c : LeaseKeepAliveReqC, (pbLeaseKeepAliveReqO (GF := GF)).ownC l c ∗
     ⌜kaReqToW c = kaReqWire q⌝)
 
-/-- **`pbLeaseKeepAliveRequest` restated over the instance** (`kaReqSendU`, `kaReqRecvU`; `KaReqM` kept). -/
-def pbLeaseKeepAliveRequestU : StreamMsg GF :=
-  { pbLeaseKeepAliveRequest with send := kaReqSendU, recv := kaReqRecvU }
+/-- **`pbLeaseKeepAliveRequest`, its sender's message held through the instance** (`kaReqSendU`; `KaReqM` and `recv`
+kept): a proved codec on its wire part (2026-12-28). -/
+@[reducible] def pbLeaseKeepAliveRequestU : StreamMsg GF :=
+  { pbLeaseKeepAliveRequest with enc := some (fun q => kaReqEnc (kaReqWire q)), send := kaReqSendU }
 
 theorem pbLeaseKeepAliveRequestU_send :
     (pbLeaseKeepAliveRequestU (GF := GF)).send = kaReqSendU := rfl
@@ -164,9 +165,10 @@ theorem pbLeaseKeepAliveRequestU_codecAtW :
     exact .rfl
   · -- the decoded message: the receiver's owned copy, at every model of its wire part
     intro l c _ _ _ m hm
-    change leaseKeepAliveReqOwnC l c ⊢ |={⊤}=> kaReqRecvU l m
+    change leaseKeepAliveReqOwnC l c ⊢ |={⊤}=> (pbLeaseKeepAliveRequest (GF := GF)).recv l m
     iintro H
     imodintro
+    iapply (kaReqRecvU_recv l m)
     unfold kaReqRecvU
     rw [pbLeaseKeepAliveReqO_ownC_eq]
     iexists c
@@ -180,8 +182,9 @@ theorem pbLeaseKeepAliveRequestU_codecAtW :
       unfold kaReqTree; rw [hid]
     · show kaReqSendU l m ⊣⊢ kaReqSendU l m'
       unfold kaReqSendU kaReqWire; rw [hid]; exact .rfl
-    · show kaReqRecvU l m ⊣⊢ kaReqRecvU l m'
-      unfold kaReqRecvU kaReqWire; rw [hid]; exact .rfl
+    · show iprop(∃ v : etcdserverpb.LeaseKeepAliveRequest, l ↦ v ∗ ⌜m.id = v.ID'⌝) ⊣⊢
+        iprop(∃ v : etcdserverpb.LeaseKeepAliveRequest, l ↦ v ∗ ⌜m'.id = v.ID'⌝)
+      rw [hid]; exact .rfl
 
 end defs
 

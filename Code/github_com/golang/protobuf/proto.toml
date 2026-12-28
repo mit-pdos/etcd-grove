@@ -6,6 +6,8 @@
 # byte slices), so that its initialization is the code's (no opaque initializer). The rest of the package
 # is not translated.
 translate = ["!*", "Message", "GeneratedMessage", "Merge", "MessageV2",
+  # (2026-12-28) the model's: the message's own generated method (models/protobuf/pbgen_text.py, THE LEGACY TYPES)
+  "CompactTextString", "pbModelCompactText",
   "ErrNil", "ErrTooLarge", "ErrInternalBadWireType", "ErrMissingExtension", "errNotExtendable", "errBadUTF8",
   "zeroBytes", "TextMarshaler",
   "defaultTextMarshaler", "compactTextMarshaler", "newline", "endBraceNewline", "posInf", "negInf", "nan",

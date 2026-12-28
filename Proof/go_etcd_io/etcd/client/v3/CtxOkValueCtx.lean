@@ -166,15 +166,15 @@ theorem ctxOk_valueCtx (q : Loc) (p : GoInterfaceOk) (key val : GoInterface)
 /-- **The library keys of a context answering the keys other than grpc's outgoing one as `Background()`
 does**, with grpc's outgoing metadata (`WithRequireLeader(Background())`): `Background()`'s `nil` at the
 incoming-metadata, peer and span keys. -/
-theorem context.libCtxOkC_of_bgOther (c : GoInterfaceOk) :
+theorem context.libCtxOk_of_bgOther (c : GoInterfaceOk) :
     (□ ∀ (k : GoInterface) (R : GoInterface → Prop),
         ⌜∀ k' : GoInterfaceOk, k = GoInterface.ok k' →
           k'.ty ≠ google_golang_org.grpc.metadata.mdOutgoingKey.ty⌝ -∗
         _root_.Perennial.context.ctxValue _root_.Perennial.context.backgroundCtxVal k R -∗
         _root_.Perennial.context.ctxValue c k R) ∗
-      metadata.outgoingCtxOkC c ⊢ context.libCtxOkC (GF := GF) c := by
+      metadata.outgoingCtxOkC c ⊢ context.libCtxOk (GF := GF) c := by
   iintro ⟨#HCh, #Ho⟩
-  unfold context.libCtxOkC
+  unfold context.libCtxOk
   isplitl []
   · unfold metadata.incomingCtxOk metadata.ctxInMD
     iexists none, GoInterface.nil
@@ -191,7 +191,8 @@ theorem context.libCtxOkC_of_bgOther (c : GoInterfaceOk) :
   isplitl []
   · iexact Ho
   isplitl []
-  · iexists GoInterface.nil
+  · unfold peer.peerCtxOk
+    iexists GoInterface.nil
     isplitl []
     · iapply HCh
       · ipureintro
@@ -201,7 +202,8 @@ theorem context.libCtxOkC_of_bgOther (c : GoInterfaceOk) :
         simp [google_golang_org.grpc.peer.peerKey.ty, google_golang_org.grpc.metadata.mdOutgoingKey.ty]
       iapply _root_.Perennial.context.ctxValue_background
     iapply peer.peerHeld_nil
-  · iapply HCh
+  · unfold trace.spanValOk
+    iapply HCh
     · ipureintro
       intro k' h
       simp only [trace.spanKeyVal, interface.mkOk, GoInterface.ok.injEq] at h

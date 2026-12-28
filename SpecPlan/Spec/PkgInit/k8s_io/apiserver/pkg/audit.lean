@@ -3,6 +3,9 @@ module
 
 public import GeneratedProof.k8s_io.apiserver.pkg.audit
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.context.Base
+public import Perennial.Proof.sync.atomic.Base
+public import SpecPlan.Spec.PkgInit.k8s_io.apimachinery.pkg.types
 
 @[expose] public section
 noncomputable section

@@ -16,6 +16,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WatchSrv
 public import Proof.go_etcd_io.etcd.client.v3.InvWatch
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchReqCodec
 
 @[expose] public section
 
@@ -45,7 +46,7 @@ facts, and `R` the server's (`s`, `E`). The watch condition (`srvOnce`) is not h
 header. -/
 def watchRegAt (addr : GoString) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (R : v3rpc.WSrv GF) : IProp GF :=
-  iprop(isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) addr
+  iprop(isGrpcStreamMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) addr
       go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp R)
       (fun md => v3rpc.watchSpec R (srvWOf E γr false) (auth.mdTokenOf md)) ∗
     (∃ pw : Loc, v3rpc.isWatchServer pw R) ∗ client.srvWLaws (srvWOf E γr false) ∗

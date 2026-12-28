@@ -112,7 +112,7 @@ theorem lessor.Revoke.specP_of (h : lessor.Revoke.spec (GF := GF) (hG := hG)) :
 /-- `lessor.TimeToLive.spec` at a plain spec over any connection (the form before auth-lease S4's §2.2). -/
 abbrev lessor.TimeToLive.specP : Prop :=
   ∀ (l : Loc) (addr : List GoString)
-    (Spec : GrpcSpec (GF := GF) pbLeaseTimeToLiveRequest pbLeaseTimeToLiveResponse)
+    (Spec : GrpcSpec (GF := GF) pbLeaseTimeToLiveRequestU pbLeaseTimeToLiveResponse)
     (Q : LeaseTTLRespM → IProp GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (id : w64) (sl : GoSlice) (gs : List (Bool → Bool)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (lessorRemoteAt l addr ∗
@@ -157,7 +157,7 @@ theorem lessor.TimeToLive.specP_of (h : lessor.TimeToLive.spec (GF := GF) (hG :=
 /-- `lessor.Leases.spec` at a plain spec over any connection (the form before auth-lease S4's §2.2). -/
 abbrev lessor.Leases.specP : Prop :=
   ∀ (l : Loc) (addr : List GoString)
-    (Spec : GrpcSpec (GF := GF) pbLeaseLeasesRequest pbLeaseLeasesResponse)
+    (Spec : GrpcSpec (GF := GF) pbLeaseLeasesRequestU pbLeaseLeasesResponse)
     (Q : LeaseLeasesRespM → IProp GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (lessorRemoteAt l addr ∗
       isGrpcRpcs addr go!"/etcdserverpb.Lease/LeaseLeases" Spec ∗ □ ▷ Spec () Q ∗

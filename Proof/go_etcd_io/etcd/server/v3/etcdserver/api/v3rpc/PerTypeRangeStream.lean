@@ -22,6 +22,7 @@ module
 public import Proof.google_golang_org.grpc.InvGrpcStream
 public import Proof.google_golang_org.protobuf.proto.PbMsgAllocFrac
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeTxn
+public import Proof.go_etcd_io.etcd.client.v3.ReqRecv
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RequestAt
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeStreamResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreeze
@@ -57,10 +58,67 @@ def pbRangeRequestS : StreamMsg GF where
   M := OpFull
   cnt := inferInstance
   tree := rangeReqTree
-  send := (pbRangeRequest (GF := GF)).send
+  enc := some rangeReqEncU
+  send := (pbRangeRequestU (GF := GF)).send
   wireLen := opWireLen
   recv l o := txn.rangeRequestAt l (DFrac.own 1) o
   own l := iprop(∃ v : etcdserverpb.RangeRequest, l ↦ v)
+
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
+open Iris.ProofMode EtcdPb in
+/-- **A decoded `RangeRequest` is the range stream's received request**: `Key`, `Limit` and `Revision` stay owned, the
+rest is frozen. -/
+theorem rangeReqDecC_rangeRequestAt (l : Loc) (c : RangeReqC) (hk : c.key.length < grpcMsgMax) :
+    rangeReqDecC (GF := GF) l c ⊢ |={⊤}=> txn.rangeRequestAt l (DFrac.own 1) (rangeReqToM c) := by
+  unfold rangeReqDecC rangeReqOwnV rangeReqNilV
+  iintro ⟨%v, Hl, ⟨⟨%dHk, Hk⟩, ⟨%dHr, Hr⟩, -, %Hv⟩, %Hn⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  rcases v with ⟨st, s1, s2, li, re, so, sto, se, ko, co, mi, ma, mic, mac, us, sc'⟩
+  simp only at Hv Hn
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, -⟩ := Hv
+  subst h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
+  iStructNamed Hl
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ RangeEnd with #F2
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ SortOrder with #F5
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ SortTarget with #F6
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Serializable with #F7
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ KeysOnly with #F8
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ CountOnly with #F9
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ MinModRevision with #F10
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ MaxModRevision with #F11
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ MinCreateRevision with #F12
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ MaxCreateRevision with #F13
+  imod ownSlice_persist _ _ _ $$ Hk with #Hk
+  imod ownSlice_persist _ _ _ $$ Hr with #Hr
+  ihave %Hkl := ownSlice_len _ _ _ $$ Hk
+  ihave %Hel := ownSlice_len _ _ _ $$ Hr
+  imodintro
+  unfold txn.rangeRequestAt
+  isplitr
+  · ipureintro; exact Hl0
+  iexists s1, s2, c.key, c.rangeEnd, c.revision, c.limit, c.sortOrder, c.sortTarget, c.serializable,
+    c.keysOnly, c.countOnly, c.minModRevision, c.maxModRevision, c.minCreateRevision, c.maxCreateRevision
+  iframe Key Hk F2 Hr Limit Revision F5 F6 F7 F8 F9 F10 F11 F12 F13
+  ipureintro
+  refine ⟨?_, reqRecv_keyLen Hkl hk, reqRecv_nil_or Hn.2⟩
+  rw [txn.rangeEndOf_ok _ _ Hel.1 (reqRecv_nil_or Hn.2)]; rfl
+
+open Iris.ProofMode EtcdPb in
+/-- **The range stream's request model is protobuf's codec at `pbRangeReqC`** (the unary model's bridge for the
+sender's side, `rangeReqDecC_rangeRequestAt` for the receiver's). -/
+theorem pbRangeRequestS_codecAt (hfz : rangeReqFreezeLaw (GF := GF)) :
+    (pbRangeRequestS (GF := GF)).CodecAtE rangeReqEncU pbRangeReqC pbRangeReqO rangeReqToM := by
+  have h := pbRangeRequestU_codecAt hfz
+  refine ⟨rfl, h.2.1, h.2.2.1, h.2.2.2.2.1, ?_⟩
+  intro l c _ _ henc
+  obtain ⟨c', hc', ⟨-, -, hw⟩, -⟩ := henc
+  have hk : c.key.length < grpcMsgMax := by
+    have hw' : opWireLen (rangeReqToM c) < grpcMsgMax := by
+      rw [← hc']; exact hw
+    have e := opWireLen_rangeReqToM c
+    omega
+  exact rangeReqDecC_rangeRequestAt l c hk
 
 /-- **`pbRangeRequestS` with its store** (I-N). -/
 def pbRangeRequestST : StreamMsgT GF :=
@@ -78,17 +136,27 @@ theorem pbRangeRequestST_reqSat : (pbRangeRequestST (GF := GF)).ReqSat := by
       (inferInstance : IntoValTyped etcdserverpb.RangeRequest etcdserverpb.RangeRequest.ty),
       fun l => .rfl⟩, ?_, ?_⟩
   · intro m
-    simp only [pbRangeRequestST, pbRangeRequestS, pbRangeRequest]
-    iintro ⟨%req, %k, %e, Hp, -⟩
+    show rangeReqSendU (GF := GF) null m ⊢ False
+    unfold rangeReqSendU
+    simp only [pbRangeReqO_ownC_eq]
+    iintro ⟨%c, Hc, -⟩
+    ihave Ha := EtcdPb.rangeReqOwnC_any null c $$ Hc
+    unfold EtcdPb.rangeReqAny
+    icases Ha with ⟨%v, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l o
-  simp only [pbRangeRequestST, pbRangeRequestS, pbRangeRequest]
-  iintro ⟨⟨%req, %k, %e, Hp, #Hk, #He, %Hm⟩, %Hw, ⟨%x0, Hl⟩⟩
-  obtain ⟨Ho, Hu⟩ := Hm
-  have hg : GetOk o := ⟨k, e, req.Revision', req.Limit', req.SortOrder', req.SortTarget',
-    req.Serializable', req.KeysOnly', req.CountOnly', req.MinModRevision', req.MaxModRevision',
-    req.MinCreateRevision', req.MaxCreateRevision', Ho⟩
+  change OpFull at o
+  simp only [pbRangeRequestST, pbRangeRequestS, pbRangeRequestU]
+  iintro ⟨Hs, %Hw, ⟨%x0, Hl⟩⟩
+  ihave %Hm : ⌜∃ c, rangeReqToM c = o⌝ $$ [Hs]
+  · unfold rangeReqSendU
+    icases Hs with ⟨%c, -, %h⟩
+    ipureintro; exact ⟨c, h.1⟩
+  have hg : GetOk o := by
+    obtain ⟨c, rfl⟩ := Hm
+    exact ⟨c.key, c.rangeEnd, c.revision, c.limit, c.sortOrder, c.sortTarget, c.serializable,
+      c.keysOnly, c.countOnly, c.minModRevision, c.maxModRevision, c.minCreateRevision, c.maxCreateRevision, rfl⟩
   have hk : o.key.length < 2 ^ 32 := by
     simp only [opWireLen, grpcMsgMax] at Hw; omega
   iapply wp_fupd
@@ -110,10 +178,7 @@ theorem pbRangeRequestST_reqSat : (pbRangeRequestST (GF := GF)).ReqSat := by
   · ipureintro; rfl
   iframe Hl
   iintro Hl
-  isplitl [Hp]
-  · iexists req, k, e
-    iframe Hp Hk He
-    ipureintro; exact ⟨Ho, Hu⟩
+  iframe Hs
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
@@ -369,7 +434,7 @@ theorem treeWp_kvD (k : KvC) (Φ : val → IProp GF) :
   iapply (treeWp_ptr_fupd (V := mvccpb.KeyValue))
   simp only [kvTreeD, treeWp, treeWpL]
   iapply treeWp_bytes
-  iintro %ksl %Hks Hks -
+  iintro %ksl %Hks Hks Hkc
   repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
   iapply treeWp_bytes
   iintro %vsl %Hvs Hvs -
@@ -387,7 +452,7 @@ theorem treeWp_kvD (k : KvC) (Φ : val → IProp GF) :
   iapply H
   unfold kvDecSt
   iexists _
-  iframe Hp Hks Hvs Hus Huc
+  iframe Hp Hks Hvs Hus Huc Hkc
   ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
 
 open Iris.ProofMode in
@@ -551,15 +616,13 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **`RangeRequest`'s registration as a stream's request** (#101 item 7: the one model of the Go type
-`RangeRequest` as the request of a stream, `/etcdserverpb.KV/RangeStream`; I-N). -/
-axiom pbRangeRequestST_reg :
-    streamReqModelOf GF etcdserverpb.RangeRequest.ty = some (pbRangeRequestST (GF := GF))
-
 /-- **`RangeStreamResponse`'s registration** (#101 item 7: the one model of the Go type
 `RangeStreamResponse` as a stream's reply; I-N). -/
 axiom pbRangeStreamResponseT_reg :
     streamRepModelOf GF etcdserverpb.RangeStreamResponse.ty = some (pbRangeStreamResponseT (GF := GF))
+
+/-- `pbRangeStreamResponseT` may be used (registered). -/
+theorem pbRangeStreamResponseT_ok : streamRepOk (pbRangeStreamResponseT (GF := GF)) := .of_reg rfl pbRangeStreamResponseT_reg
 
 end reg
 

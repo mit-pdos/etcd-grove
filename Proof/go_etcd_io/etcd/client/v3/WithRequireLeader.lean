@@ -170,12 +170,12 @@ theorem WithRequireLeader.wp_proof [_root_.Perennial.context.Assumptions]
     icases Hicc with ⟨%pc, %hpc, -⟩
     isplitl []; · ipureintro; rw [hpc]
     iframe Hcs Hic
-    ihave #HL : context.libCtxOkC (vctxVal q) $$ []
-    · iapply context.libCtxOkC_of_bgOther
+    ihave #HL : context.libCtxOk (vctxVal q) $$ []
+    · iapply context.libCtxOk_of_bgOther
       iframe HCh HO
-    ihave #HL' := context.libCtxOkC_from (vctxVal q) ctx' $$ [$Hfrom $HL]
+    ihave #HL' := context.libCtxOk_from (vctxVal q) ctx' $$ [$Hfrom $HL]
     isplitl []
-    · iapply context.libCtxOk_of_libCtxOkC; iframe #
+    · iexact HL'
     · iapply metadata.outgoingCtxOkC_from; iframe #
   wp_auto
   wp_apply wp_FromOutgoing ctx v md $$ [$Pmd $Hva $Hheld] as %out %ok Hres

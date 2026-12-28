@@ -172,13 +172,13 @@ theorem watchEnv_conn [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fm
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗ client.eofOk ∗
       memberWatch γr s₁ E₁ ρ₁ R₁ ∗ memberWatch γr s₂ E₂ ρ₂ R₂ ∗ memberWatch γr s₃ E₃ ρ₃ R₃ ∗
-      isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) cfg.Bridge1'
+      isGrpcStreamMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) cfg.Bridge1'
         go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp R₁)
         (fun md => v3rpc.watchSpec R₁ (etcdstart.srvWOf E₁ ρ₁.rd false) (auth.mdTokenOf md)) ∗
-      isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) cfg.Bridge2'
+      isGrpcStreamMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) cfg.Bridge2'
         go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp R₂)
         (fun md => v3rpc.watchSpec R₂ (etcdstart.srvWOf E₂ ρ₂.rd false) (auth.mdTokenOf md)) ∗
-      isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) cfg.Bridge3'
+      isGrpcStreamMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) cfg.Bridge3'
         go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp R₃)
         (fun md => v3rpc.watchSpec R₃ (etcdstart.srvWOf E₃ ρ₃.rd false) (auth.mdTokenOf md)) ⊢
       □ ∀ (conn : Loc) (ics : List GoFunc),
