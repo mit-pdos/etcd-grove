@@ -256,9 +256,9 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   try wp_auto
   wp_apply _root_.Perennial.strconv.wp_Itoa
   try wp_auto
-  wp_apply _root_.Perennial.time.Duration.wp_String as %ds1 -
+  wp_apply _root_.Perennial.time.Duration.wp_String
   try wp_auto
-  wp_apply _root_.Perennial.time.Duration.wp_String as %ds2 -
+  wp_apply _root_.Perennial.time.Duration.wp_String
   try wp_auto
   wp_apply EtcdGrove.embed_config.features.wp_NewDefaultServerFeatureGate _ null $$ [] as %gp ⟨%hgp, Hgate⟩
   · ileft; ipureintro; rfl

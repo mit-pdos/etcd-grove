@@ -30,7 +30,7 @@ theorem pflag.durationValue.String.wp_proof :
   intro p v
   wp_start as Hp
   try wp_auto
-  wp_apply time.Duration.wp_String as %t -
+  wp_apply time.Duration.wp_String
   iapply HΦ
   iframe Hp
 

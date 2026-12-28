@@ -10431,8 +10431,8 @@ SPECIAL[_ETCDMAIN] = dict(
     before={'ignored': [x.replace('(l := _)', '(l := EtcdGrove.etcdmain.ignoredNames)') for x in slice_lit_steps('ig')], 'rootCmd': slice_lit_steps('sf'),
             'flagsline': ['try wp_auto', 'ihave Hroot := EtcdGrove.cobra.ownCommand_new _ _ ⟨rfl, rfl⟩ rfl rfl rfl $$ «$r0»', 'try wp_auto'] + [
                 'wp_apply _root_.Perennial.strconv.wp_Itoa', 'try wp_auto'] + [
-                'wp_apply _root_.Perennial.time.Duration.wp_String as %ds1 -', 'try wp_auto'] + [
-                'wp_apply _root_.Perennial.time.Duration.wp_String as %ds2 -', 'try wp_auto'] + [
+                'wp_apply _root_.Perennial.time.Duration.wp_String', 'try wp_auto'] + [
+                'wp_apply _root_.Perennial.time.Duration.wp_String', 'try wp_auto'] + [
                 'wp_apply EtcdGrove.embed_config.features.wp_NewDefaultServerFeatureGate _ null $$ [] as %gp ⟨%hgp, Hgate⟩',
                 '· ileft; ipureintro; rfl',
                 'try wp_auto',
