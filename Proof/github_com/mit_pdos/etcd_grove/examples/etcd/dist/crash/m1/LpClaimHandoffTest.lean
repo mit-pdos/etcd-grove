@@ -134,7 +134,7 @@ theorem lp_observer_release (cl : Cluster) (γ : ApplyNames) (π : ApplyPhys) (b
   iexists D
   iframe HD
   ipureintro
-  exact ⟨hl, hm.2.trans hv.1⟩
+  exact ⟨hl, hm.2.1.trans hv.1⟩
 
 #print axioms lp_put_pending
 #print axioms lp_close

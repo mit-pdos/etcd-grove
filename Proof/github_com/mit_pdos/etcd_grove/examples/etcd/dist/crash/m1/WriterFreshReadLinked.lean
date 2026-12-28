@@ -31,7 +31,7 @@ private theorem freshStage_window (hfresh : mvccImage_fresh.law (GF := GF))
   · imodintro; iframe Hpr; ileft; iexact Hsaved
   icases Hstage with (%hn | #Hhot)
   · imodintro; iframe Hpr; iright; ipureintro; exact ⟨hn,hw⟩
-  obtain ⟨hi,hcl,hs,hf,_,hk,hmeta⟩ := hw
+  obtain ⟨hi,hcl,hs,hf,_,hk,hmeta,hsv⟩ := hw
   have hnone : ∀ k, dget S mvcc.keyName k = none := by
     intro k
     rcases hk with h | h <;> simp [dget, h]
@@ -49,7 +49,7 @@ private theorem freshStage_window (hfresh : mvccImage_fresh.law (GF := GF))
     ipureintro
     refine ⟨by rw [hi]; rfl, fun _ => hzero (by rw [hi]; rfl), ?_, ⟨MvccReachable.start, by decide⟩, ?_⟩
     · rw [hi,ht]; exact hmeta
-    · rw [hcl]; rfl
+    · exact ⟨by rw [hcl]; rfl, hsv⟩
   · ileft; ipureintro; exact hi
 
 /-- During New the timer has direct access to the initial MVCC state.
@@ -73,6 +73,8 @@ private theorem freshHeld_pending (γr : ReadNames) (k0 : Nat)
   iintro ⟨#Hread,#HL,#Hhk,Ho,Hun,Hlive,Hst⟩
   icases freshHeld_unpublished γr.raft.raft.cl γ π d.P lw Ir Q d.γB hP hc (mvccW d.gx) S X
     (1 : Qp).half.half $$ [$Ho $Hun] with ⟨%hzero,Ho,Hun⟩
+  -- (#102 item 11 stage 2) the stored storage version's bound, from the backend
+  ihave %hsvS := obsInX_svKeyOk d _ _ S X $$ Ho
   iunfold TimerSlot.readRule at Hread
   imod Hread $$ %mvccStart %Pkh %S %X %E %hM [$Hlive $Hst $Ho] with
     ⟨⟨%u,#Hmv⟩,Hlive,Hst,Ho⟩
@@ -92,12 +94,12 @@ private theorem freshHeld_pending (γr : ReadNames) (k0 : Nat)
       ipureintro
       refine ⟨by rw [hi]; rfl, fun _ => hI, ?_, ⟨MvccReachable.start, by decide⟩, ?_⟩
       · rw [hi,ht']; exact hzero.1
-      · rw [hzero.2]; rfl
+      · exact ⟨by rw [hzero.2]; rfl, hsvS⟩
     · ileft; ipureintro; exact hi
   · ihave %himg := mvccImage_imageOk S mvccStart.log mvccStart.crev u $$ Hmv
     obtain ⟨hk,hs,hf⟩ := mvccImageOk_start S u himg
     iright; ipureintro
-    refine ⟨hi,hzero.2,hs,hf,hw,?_,hzero.1⟩
+    refine ⟨hi,hzero.2,hs,hf,hw,?_,hzero.1,hsvS⟩
     cases he : S.lookup mvcc.keyName with
     | none => exact Or.inl rfl
     | some bk =>
@@ -166,6 +168,7 @@ theorem freshReleasedReadStaged_of_state (Hp : mvcc.api.persistent.law (GF := GF
     icases Hpre with ⟨Hvw,Hdl,Hfk⟩
     icases Hrows with ⟨HC,HL,Ho,Hpr,Ha⟩
     imod freshHeld_beforeNew hfresh cl γ π γr k0 hz hlog d.P lw Ir Q d.γB hP hc hp hbp
+      rfl (fun _ h => svKeyOk_of_hvWfD d h)
       (mvccW d.gx) D S X hD q q q $$ [$HA $Hhook Ho $Hun $Hvw $Hfk] with
       ⟨⟨Ho,Hun,Hvw,Hfk⟩,Hsaved⟩
     · iExactEq Ho; rfl

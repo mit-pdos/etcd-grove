@@ -35,6 +35,8 @@ abbrev runner.openBackend.spec : Prop :=
     (h : Loc) (γh : HistNames) (path : GoString) (D : backend.Data)
     (W Pk K : backend.BNames → IProp GF),
   backend.dbOpenOk → sint.Z (limOf cfg) ≤ 2 ^ 57 →
+  -- (#102 item 11 stage 2, 2026-12-22) `backend.New`'s well-formed values, of the data opened
+  backend.hvWfD (mvccfull.rcP (limOf cfg)) D →
   {{ writerCtx (GF := GF) x ks cfg wr h γh ∗ backend.fileHolds path D ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗ threadTok ∗
       (∀ γ : backend.BNames, backend.hkOwn γ (backend.hkData (mvccfull.rcP (limOf cfg)) D) ∗
         backend.bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) }}

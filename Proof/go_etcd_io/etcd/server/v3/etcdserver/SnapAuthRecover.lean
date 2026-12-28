@@ -743,7 +743,7 @@ def snapRestImgM (γr : ReadNames) (P : backend.BParams) (D : backend.Data)
     (A' : List EntryModel) : Prop :=
   ∀ n, ¬ auth.authBkts n →
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).bk.lookup n =
-      (<[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData P D))).lookup n
+      (<[go!"lease" := ∅]> (backend.rbData P D)).lookup n
 
 /-- **The auth store's `Recover` facts, by the mode** (F9): `off`, lean's `authRecoverOk`; `on`,
 the store's invariant at the server's read resource with the snapshot clause (`srvAuthSnapOk`);

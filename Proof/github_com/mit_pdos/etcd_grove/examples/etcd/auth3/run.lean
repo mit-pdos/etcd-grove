@@ -103,7 +103,7 @@ theorem serve_member [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     (s lg : Loc) (addr : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF)
     (id : w64) (γa : auth.AuthNames)
     (Htb : threadBound GF ≤ 2 ^ 28) (HLv : srvLevels (GF := GF)) (Hrb48 : receiptBound GF ≤ 2 ^ 48)
-    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit) (Hms : v3rpc.ServerMethodSets)
+    (Hrf : grpcRepliesFit) (Hms : v3rpc.ServerMethodSets)
     (hlog : ρ.rd.kv.log0 = [[], []]) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -151,7 +151,7 @@ theorem serve_member [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, by rw [HEo]; simp, Htb, HEmto⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, by rw [HEo]; simp, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
     rw [hau', hon]
     ihave Hg := etcdstart.grpcUpM_true _ _ _ _ _ _ _ _ _ _ $$ Hg
@@ -237,7 +237,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     (hR : mvcc.api.mvccState_reachable.law (GF := GF)) :
     run.spec (GF := GF) (hG := hG) := by
   intro ES FS RS s₁ s₂ s₃ lg a₁ a₂ a₃ ρ₁ ρ₂ ρ₃ E₁₀ E₂₀ E₃₀ γn id₁ id₂ id₃ γa₁ γa₂ γa₃
-    Hpe₁ Hpe₂ Hpe₃ Htb HLv Hrb48 Hbuq Hrf Hms hAs hc0 hlog hs₂ hs₃
+    Hpe₁ Hpe₂ Hpe₃ Htb HLv Hrb48 Hrf Hms hAs hc0 hlog hs₂ hs₃
   have Htb31 : threadBound GF ≤ 2 ^ 31 := by omega
   wp_start as ⟨#Hlgz, Ha₁, Ha₂, Ha₃, Hup₁, Hup₂, Hup₃, #Hhist, Hview⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hlgz
@@ -263,7 +263,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   -- `Serve(s1, a1)`, `Serve(s2, a2)`, `Serve(s3, a3)`: the thread token from member to member
   ihave #Honce₁ := akHist_onceAu ρ₁.rd.kv $$ Hhist
   wp_apply (serve_member wp_Serve wp_BcryptCost hP hR s₁ lg a₁ ρ₁ E₁₀ γn id₁ γa₁ Htb HLv Hrb48
-      Hbuq Hrf Hms hlog) $$ [Ha₁ Hup₁] as %serr₁ Hs₁
+      Hrf Hms hlog) $$ [Ha₁ Hup₁] as %serr₁ Hs₁
   · iframe; iframe #
   icases Hs₁ with (%Hserr | ⟨%Hserr, Htok, %E₁, %γw₁, %cid₁, %mid₁, %R₁, %HR₁, #Hrd₁, #Htls₁,
     #HKV₁, #HSA₁, #HAu₁, #HWF₁, #Htag₁⟩)
@@ -278,7 +278,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Honce₂ := akHist_onceAu ρ₂.rd.kv $$ []
   · iapply akHistInv_same ρ₁ ρ₂ hs₂; iexact Hhist
   wp_apply (serve_member wp_Serve wp_BcryptCost hP hR s₂ lg a₂ ρ₂ E₂₀ γn id₂ γa₂ Htb HLv Hrb48
-      Hbuq Hrf Hms hlog₂) $$ [Ha₂ Hup₂] as %serr₂ Hs₂
+      Hrf Hms hlog₂) $$ [Ha₂ Hup₂] as %serr₂ Hs₂
   · iframe; iframe #
   icases Hs₂ with (%Hserr | ⟨%Hserr, Htok, %E₂, %γw₂, %cid₂, %mid₂, %R₂, %HR₂, #Hrd₂, #Htls₂,
     #HKV₂, -, #HAu₂, #HWF₂, #Htag₂⟩)
@@ -293,7 +293,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Honce₃ := akHist_onceAu ρ₃.rd.kv $$ []
   · iapply akHistInv_same ρ₁ ρ₃ hs₃; iexact Hhist
   wp_apply (serve_member wp_Serve wp_BcryptCost hP hR s₃ lg a₃ ρ₃ E₃₀ γn id₃ γa₃ Htb HLv Hrb48
-      Hbuq Hrf Hms hlog₃) $$ [Ha₃ Hup₃] as %serr₃ Hs₃
+      Hrf Hms hlog₃) $$ [Ha₃ Hup₃] as %serr₃ Hs₃
   · iframe; iframe #
   icases Hs₃ with (%Hserr | ⟨%Hserr, Htok, %E₃, %γw₃, %cid₃, %mid₃, %R₃, %HR₃, #Hrd₃, #Htls₃,
     #HKV₃, -, #HAu₃, #HWF₃, #Htag₃⟩)

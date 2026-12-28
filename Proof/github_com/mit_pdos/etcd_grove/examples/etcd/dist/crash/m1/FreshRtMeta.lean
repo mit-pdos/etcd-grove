@@ -89,7 +89,7 @@ theorem freshMetaMarker_init (lw : GName) (D : Data) (h : preCreateB D) :
     ⊢ freshMetaMarker (GF := GF) lw D := by
   iunfold freshMetaMarker; ileft; ipureintro
   have hw := (preCreateB_window h).1
-  exact ⟨hw.2.2.2.2.2.2, hw.2.1⟩
+  exact ⟨hw.2.2.2.2.2.2.1, hw.2.1⟩
 
 /-- I-L, I-B. `freshMetaMarker` moves across equal hook-key slices (`move86`). -/
 theorem freshMetaMarker_move (lw : GName) (P : BParams) (hP : ciKeys P)

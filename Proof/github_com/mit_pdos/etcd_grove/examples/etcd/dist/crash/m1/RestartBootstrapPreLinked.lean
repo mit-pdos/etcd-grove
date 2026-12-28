@@ -135,8 +135,8 @@ theorem bootstrap.wp_proofRestartWalkPreHErr (E : GoInterface → IProp GF) [hPE
               imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧
               (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                 ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-              claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρ.rd.kv A⌝ ∗
+              (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρ.rd.kv A ∧ mvcc.svKeyOk D)⌝ ∗
             srvRLogLb ⟨γ, [], W64 0⟩ A ∗
             mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u ∗
             (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
@@ -173,7 +173,7 @@ theorem bootstrap.wp_proofRestartWalkPreHErr (E : GoInterface → IProp GF) [hPE
     · iPkgInit
     ihave Hsi : (srvInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hpkg
-    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩⟩
+    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩, -⟩
     wp_apply hC.hUint as %f0 -
     wp_apply hC.hBytes as %hs -
     wp_apply hC.hStr as %f1 -
@@ -360,7 +360,7 @@ theorem bootstrap.wp_proofRestartWalkPreHErr (E : GoInterface → IProp GF) [hPE
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hck
   ihave HckG' : dghostVar (futPhys π0 d.γB).ck (DFrac.own (1 : Qp).half.half)
       (kvClaim ρ.rd.kv A) $$ [HckG]
-  · rw [← hγA, ← Hclaim, ← claimOfP_KB d Dn]
+  · rw [← hγA, ← Hclaim.1, ← claimOfP_KB d Dn]
     iexact HckG
   ihave #HgateB : restartOpenGateInv ρ.rd γA π0 bkR.γB bkR.P bkR.gx ρw γpre γcl ρ.lw Dn A $$ []
   · iExactEq Hgate; rfl
@@ -541,6 +541,10 @@ theorem bootstrap.wp_proofRestartWalkPreHErr (E : GoInterface → IProp GF) [hPE
     · iframe Hopen; iframe Hbk HB HSCclose; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; iexact He
   subst Heq
+  -- (2026-12-22) the version field's tie at the rest model's buckets, as the image's
+  ihave Hdone := bootClusterDoneR_bk (bk' := (restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).bk) (fun hv => by
+    have h := walkR.on_clusterVerIn d.P HI (schema.kb_RB d _ (by decide)) (min (uint.nat (metaIdx Dn)) γ.boot.length) hv
+    rw [Hk0] at h; exact h) $$ Hdone
   try wp_auto
   -- (22-25) conf state from backend members at `(TMs r, PrR, Hk)`
   icases snapCC_meta_open v.snapshot' _ $$ Hsnap with ⟨%pm, %Hsnn, Hsmeta, Hsm, Hsclose⟩
@@ -706,8 +710,8 @@ theorem bootstrap.wp_proofRestartWalkPreH [HasExt reflectExt]
               imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧
               (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                 ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-              claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρ.rd.kv A⌝ ∗
+              (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρ.rd.kv A ∧ mvcc.svKeyOk D)⌝ ∗
             srvRLogLb ⟨γ, [], W64 0⟩ A ∗
             mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u ∗
             (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗

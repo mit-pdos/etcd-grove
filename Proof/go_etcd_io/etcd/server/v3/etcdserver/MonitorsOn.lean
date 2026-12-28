@@ -69,6 +69,10 @@ def srvMonitorPermitM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) 
     □ ∀ (rq : apply.IRRModel) (Gb : apply.HeaderModel → IProp GF), ⌜monitorReq lid rq⌝ -∗
       reqPropOkM on ρ.raft ρ.kv Gb rq (fun _ _ => iprop(True)))
 
+instance srvMonitorPermitM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    Persistent (srvMonitorPermitM (GF := GF) on s E ρ) := by
+  unfold srvMonitorPermitM; infer_instance
+
 /-- The monitors' permission in either mode, from the server's request path, its id field and
 that the id is a voter of raft's configuration (`isServerBuilt`'s, at `Start`; 2026-11-02, the
 cluster-rows stage). -/
@@ -102,6 +106,13 @@ theorem srvMonitorPermitM_of (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
     iintro %hm
     iunfold reqPropOkOn
     ileft
+    isplitr
+    rotate_left
+    · unfold disarmPropOk
+      ileft; ipureintro
+      intro hd
+      exact putgetKind_notAlarm (monitorReq_prop lid (apply.withHeader rq hm)
+        ((monitorReq_withHeader lid rq hm).2 hrq)).1.2 hd.1
     ipureintro
     obtain ⟨h1, h2, h4⟩ := monitorReq_prop lid (apply.withHeader rq hm)
       ((monitorReq_withHeader lid rq hm).2 hrq)

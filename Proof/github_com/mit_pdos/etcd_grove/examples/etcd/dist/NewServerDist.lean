@@ -56,7 +56,6 @@ theorem NewServer_dist.wp_proof
     iframe Hkvinv Hnet Hpao Hsdir Hcci
     iframe %Hγn
     iframe %Hsloc
-    iframe %Hbuq
     iframe %Hdisk
     ipureintro; exact Hmmap
   iintro !> %srv %err ⟨-, Hpost⟩

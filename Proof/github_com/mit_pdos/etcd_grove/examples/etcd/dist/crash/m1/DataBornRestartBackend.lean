@@ -121,11 +121,11 @@ theorem imageRestAtOn_ne_empty {γk : KVNames} {bootLog : List EntryM} {i : w64}
 /-- `srvImageOn` directly supplies `metaIs D (j, metaTermOf D)` and `(j = 0 ∨ srvCIPair)`. -/
 theorem srvImageOn_meta_ci (γ : SrvRaft) (j : w64) (D : backend.Data) :
     srvImageOn (GF := GF) γ j D ⊢
-      ⌜metaIs D (j, metaTermOf D)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf D)) := by
+      ⌜metaIs D (j, metaTermOf D) ∧ mvcc.svKeyOk D⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf D)) := by
   unfold srvImageOn dbImageOn
   iintro ⟨⟨%γk, -, %A, %u, -, %hf, -⟩, #Hp⟩
   isplitr
-  · ipureintro; exact imageRestAtOn_metaIs hf.2.1
+  · ipureintro; exact ⟨imageRestAtOn_metaIs hf.2.1, hf.2.2.2.2⟩
   · icases Hp with (%h0 | #Hc)
     · ileft; ipureintro; exact h0
     · iright; iintro !>; iexact Hc
@@ -197,8 +197,8 @@ theorem dbCertS_restartImgFacts (γ0 γ : SrvRaft) (ρo : ReqNames)
           uint.nat (metaIdx D) = A.length ∧
           imageRestAtOn ρo.rd.kv γ.boot (metaIdx D) A A D ∧
           imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
-          claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-            go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+          (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+            go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk D) ∧
           (∀ f, ((restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx D)) γ.boot.length) A).mem.lookup f).map
               apply.MemberM.peerURLs =
             ((memBoot (γ.boot.take (min (uint.nat (metaIdx D)) γ.boot.length))).lookup f).map

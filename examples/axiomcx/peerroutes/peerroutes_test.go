@@ -159,6 +159,11 @@ func TestVersion(t *testing.T) {
 	if err := json.Unmarshal(a.body, &vs); err != nil || vs.Server == "" || vs.Storage == "" || vs.Cluster == "" {
 		t.Fatalf("GET body: %q (%v)", a.body, err)
 	}
+	// the shape raft's protocol claims of the answer (version.versionsBodyOk, in raftRespOk): exactly the JSON of the
+	// versions, its keys in this order, the server's version this build's
+	if want := fmt.Sprintf(`{"etcdserver":%q,"etcdcluster":%q,"storage":%q}`, version.Version, vs.Cluster, vs.Storage); string(a.body) != want {
+		t.Fatalf("GET body: %q, want %q", a.body, want)
+	}
 	t.Logf("GET /version: 200 %s", a.body)
 	for _, meth := range []string{"POST", "PUT", "DELETE", "HEAD", "PATCH"} {
 		a := do(t, meth, u, []byte("x"), nil)

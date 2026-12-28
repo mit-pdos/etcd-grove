@@ -76,7 +76,7 @@ theorem clusterD_wf (ms : List GMember) (token : GoString) (boot : List LogEntry
     (clusterD ms token).WellFormed := by
   obtain ⟨Hbf, Hraft⟩ := Hb
   have hp := clusterD_perm ms token hnd
-  let t : typed.Deployment := ⟨(clusterD ms token).members, token, ⟨.off, 1, 1, false⟩, [], []⟩
+  let t : typed.Deployment := ⟨(clusterD ms token).members, token, ⟨.off, 1, 1, false, 0⟩, [], []⟩
   have hids : t.ids = (clusterD ms token).ids := rfl
   have hadd : t.addrs = ms.flatMap (fun m => [m.Peer', m.Client']) := by
     show (clusterD ms token).members.flatMap Member.addrs ++ _ = _
@@ -86,18 +86,18 @@ theorem clusterD_wf (ms : List GMember) (token : GoString) (boot : List LogEntry
     intro a ha
     rw [hadd, List.mem_flatMap] at ha
     obtain ⟨m, hm, ha⟩ := ha
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+    simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at ha
     rcases ha with rfl | rfl
     · exact (haok m hm).1
     · exact (haok m hm).2
   refine ⟨t, ⟨rfl, rfl, ?_, List.Forall₂.nil, rfl⟩, ?_⟩
-  · have h : typed.ServerCfg.Encodes ⟨.off, 1, 1, false⟩
-        ⟨[], W64 0, W64 1, W64 1, false, W64 0, W64 0, false⟩ := by
+  · have h : typed.ServerCfg.Encodes ⟨.off, 1, 1, false, 0⟩
+        ⟨[], W64 0, W64 1, W64 1, false, W64 0, W64 0, false, W64 0⟩ := by
       unfold typed.ServerCfg.Encodes; decide
     exact h
   unfold typed.Deployment.WellFormed typed.maxMembers typed.maxLen typed.maxNameLen
   refine ⟨?_, ?_, ?_, haok', by rw [hadd]; exact hand, rfl, by simp [t], ?_, ?_, ?_, by simp [t], htok.1, ?_, ?_,
-    by simp [t], by simp [t], by simp [t], by simp [t], ?_, ?_, ?_, htok.2, by simp [t]⟩
+    by simp [t], by simp [t], by simp [t], by simp [t], ?_, ?_, ?_, htok.2, by simp [t], by simp [t]⟩
   · simpa [t, clusterD] using hne
   · simpa [t, clusterD, List.map_map, Function.comp_def] using hnd
   · intro m hm
@@ -107,7 +107,7 @@ theorem clusterD_wf (ms : List GMember) (token : GoString) (boot : List LogEntry
   · rw [hids]; exact (hp.map _).nodup_iff.1 Hbf.lowNodup
   · rw [hids]; exact fun id h => Hbf.lowNz id (hp.symm.subset h)
   · rw [hids]; exact Hraft
-  · show typed.ServerCfg.Supported ⟨.off, 1, 1, false⟩
+  · show typed.ServerCfg.Supported ⟨.off, 1, 1, false, 0⟩
     decide
   · show typed.Compatible []
     decide
@@ -176,7 +176,7 @@ theorem membersOf_wf (pfx : GoString) (k pb cb : Nat) (token : GoString) (boot :
       have hj := List.mem_range.1 hj
       intro a ha b hb hab
       subst hab
-      simp only [memberAt, List.mem_cons, List.not_mem_nil, or_false] at ha hb
+      simp only [memberAt, List.mem_cons, List.not_mem_nil, _root_.or_false] at ha hb
       rcases ha with rfl | rfl <;> rcases hb with h | h <;>
         · have := hinj _ _ h
           rw [hport _ _ (by omega) (by omega), hport _ _ (by omega) (by omega)] at this

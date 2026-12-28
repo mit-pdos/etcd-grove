@@ -42,10 +42,7 @@ theorem Serve_dist.specAtMember_snapshot_restart [ExtSemantics netExt] [_root_.P
     (digest : List w8 → List w8)
     (hashState : GoInterfaceOk → List w8 → IProp GF)
     (hNew : hashFactory hashState digest)
-    (hdigest : ∀ bs, (digest bs).length = 32)
-    (hget : ∀ s (E : apply.AEnv GF) (ρ : ReqNames), ρ.kv.au = false → E.authMode ≠ .any →
-      ρ.kv.ch0 = apply.alarmChain true false false →
-      alarmListProposable s E ρ ∧ alarmListApplied E ρ) :
+    (hdigest : ∀ bs, (digest bs).length = 32) :
     Serve_dist.specAtMember (GF := GF) (hG := hG) c false lm a mid (kf mid)
       iprop(∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a
         (withSnapshot (etcdSvcMaintW c.view none mid (hashAnswerOk ⟨c.γ, [], W64 0⟩ c.γk)
@@ -53,7 +50,7 @@ theorem Serve_dist.specAtMember_snapshot_restart [ExtSemantics netExt] [_root_.P
       (some (fun s E => iprop(server.srvLiveDf s E ∗ snapshotReady c.γ E))) := by
   intro hTB hRB s ρ E₀ lg γn γl wt _ hlp _
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
-  obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
+  obtain ⟨Hms, Hfit, HL, Hcg⟩ := Hp
   have hk : kvCongr ρ.rd.kv c.γk := Hcg.basic.basic
   have hm : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
     ⟨Hcg.2, hk.2.1, hk.2.2.1, hk.2.2.2.1⟩
@@ -79,12 +76,11 @@ theorem Serve_dist.specAtMember_snapshot_restart [ExtSemantics netExt] [_root_.P
     iframe Hlb Hlink Hk
   ihave #Hfl := rangeFloorOk_of_live (kf mid) c.view E $$ Hkvl
   subst Hlg'
-  obtain ⟨hp, hap⟩ := hget s E {ρ with wait := γw} Hau Hany hchain
   have leases := leaseEntriesAtMember s E {ρ with wait := γw} c.view mid hk Hau hlp HL
   wp_apply (Serve_dist.wp_Serve_snapshot_restart s a {ρ with wait := γw} E cfg mid c.view none γn rfl
-    Hau hk HL Hms Hbuq Hfit _ leases
+    Hau hk HL Hms Hfit _ leases
     (kaReadyAt_memberLeaseReady s E {ρ with wait := γw} c.view mid) ⟨c.γ, [], W64 0⟩ hm hc
-    c.γ h digest hashState hNew hdigest hp hap (kvFloorSeen (kf mid)))
+    c.γ h digest hashState hNew hdigest (kvFloorSeen (kf mid)))
     $$ [Hz Hwb Hlg Hbemu Hgo Hrr Hpc] as %err -
   · iframe Hz Hwb Hlg Hbemu Hgo Hrr Hpc
     iframe #
@@ -101,15 +97,12 @@ theorem Serve_dist.specAtMember_snapshot [ExtSemantics netExt] [_root_.Perennial
     (digest : List w8 → List w8)
     (hashState : GoInterfaceOk → List w8 → IProp GF)
     (hNew : hashFactory hashState digest)
-    (hdigest : ∀ bs, (digest bs).length = 32)
-    (hget : ∀ s (E : apply.AEnv GF) (ρ : ReqNames), ρ.kv.au = false → E.authMode ≠ .any →
-      ρ.kv.ch0 = apply.alarmChain true false false →
-      alarmListProposable s E ρ ∧ alarmListApplied E ρ) :
+    (hdigest : ∀ bs, (digest bs).length = 32) :
     Serve_dist.specAtMember (GF := GF) (hG := hG) c false lm a mid (kf mid)
       (snapshotAddrAt (G := hG.goose_globalGS) kf c a mid digest)
       (some (fun s E => iprop(server.srvLiveDf s E ∗ snapshotReady c.γ E))) := by
   exact Serve_dist.specAtMember_mono (snapshotAddrAt_local kf c a mid digest)
-    (Serve_dist.specAtMember_snapshot_restart kf c lm a mid hch h digest hashState hNew hdigest hget)
+    (Serve_dist.specAtMember_snapshot_restart kf c lm a mid hch h digest hashState hNew hdigest)
 
 end Perennial.EtcdGrove.etcd_dist
 end

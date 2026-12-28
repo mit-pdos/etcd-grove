@@ -92,14 +92,19 @@ theorem chainStep_exists_ne_auth (B : IRRModel → mvcc.Log → Outcome → Prop
     simp only [chainStep]; split
     · exact Or.inr h
     · exact h
-  | .quota c => chainStep_exists_ne_auth B rq log hB c
+  | .quota c => by
+    obtain ⟨oc, h, hne⟩ := chainStep_exists_ne_auth B rq log hB c
+    exact ⟨oc, Or.inl h, hne⟩
   | .capped c => by
     obtain ⟨oc, h, hne⟩ := chainStep_exists_ne_auth B rq log hB c
     simp only [chainStep]
     split
     · exact ⟨.rejected .noSpace, rfl, by simp⟩
     · split
-      · exact ⟨oc, Or.inr h, hne⟩
+      · -- (#89 step 3) a transaction the capped applier refuses when it fits: refused, else the inner's
+        by_cases hc : cappedRejectsRq rq = true
+        · exact ⟨.rejected .noSpace, ⟨Or.inl rfl, fun _ => by rw [if_pos hc]⟩, by simp⟩
+        · exact ⟨oc, ⟨Or.inr h, fun _ => by rw [if_neg hc]; exact h⟩, hne⟩
       · exact ⟨oc, h, hne⟩
   | .corrupt c => by
     obtain ⟨oc, h, hne⟩ := chainStep_exists_ne_auth B rq log hB c

@@ -70,8 +70,8 @@ theorem bootStOn_model (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List w
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hm'
     simp only [EntryModel.ofM]
     rw [(he k _ (List.getElem?_eq_getElem hk)).2.2.1]; decide
-  unfold kvModel kvFold claimMask
-  rw [kvRaftOfOn_conf _ _ _ _ (claimMaskFrom_forall hconf (fun m hm => hconf m hm))]
+  unfold kvModel kvFold
+  rw [kvRaftOfOn_conf _ _ _ _ (kvMask_forall hconf (fun m hm => hconf m hm))]
   exact hlog
 
 /-- See `bootStOn_model`. -/
@@ -145,7 +145,7 @@ theorem etcd_startAuth (d : Deployment) (Hd : d.WellFormed) (h5 : d.workloads.ma
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   rw [hns, List.flatten_cons, List.flatten_nil, List.append_nil]
-  imod hcs $$ Hreg Hm with ⟨%c, -, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, #Hcs, #Hsl, Hms⟩
+  imod hcs $$ Hreg Hm with ⟨%c, -, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, -, #Hcs, #Hsl, Hms⟩
   obtain ⟨hlog, hlm, -, hinj⟩ := Hc
   let Γ : DistView := c.view true
   let γR : ServerRaftNames := ⟨c.γ, [], W64 0⟩
@@ -254,7 +254,7 @@ theorem etcd_startAuthLease (d : Deployment) (Hd : d.WellFormed) (h6 : d.workloa
   iintro #Hreg Hs
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, -⟩
-  imod hcs $$ Hreg Hm with ⟨%c, -, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, #Hcs, #Hsl, Hms⟩
+  imod hcs $$ Hreg Hm with ⟨%c, -, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, -, #Hcs, #Hsl, Hms⟩
   obtain ⟨hlog, hlm, -, hinj⟩ := Hc
   let Γ : DistView := c.view true
   let γR : ServerRaftNames := ⟨c.γ, [], W64 0⟩
@@ -325,7 +325,7 @@ theorem etcd_startAuthAdmin (d : Deployment) (Hd : d.WellFormed) (h12 : d.worklo
   iintro #Hreg Hs
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, -⟩
-  imod hcs $$ Hreg Hm with ⟨%c, -, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, #Hcs, #Hsl, Hms⟩
+  imod hcs $$ Hreg Hm with ⟨%c, -, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, -, #Hcs, #Hsl, Hms⟩
   obtain ⟨hlog, hlm, -, hinj⟩ := Hc
   let Γ : DistView := c.view true
   let γR : ServerRaftNames := ⟨c.γ, [], W64 0⟩

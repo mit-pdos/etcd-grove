@@ -49,14 +49,14 @@ instance bootContract_persistent (κ : SrvCustody GF) (R : IProp GF)
 
 /-- **`envOk`'s introduction** from today's premises (`Hpkg`, `Hcci` and the pure ones). -/
 theorem envOk_intro (hvoff : EtcdVerifyOff (GF := GF)) (htb : threadBound GF ≤ backend.rdPoolN)
-    (hrb : receiptBound GF ≤ 2 ^ 48) (hbuq : apply.backendUnderQuota) (hdisk : storage.diskOk) :
+    (hrb : receiptBound GF ≤ 2 ^ 48) (hdisk : storage.diskOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ context.isClosedchanInit ⊢
       envOk (GF := GF) := by
   unfold envOk
   iintro ⟨#Hpkg, #Hcci⟩
   iframe Hpkg Hcci
   ipureintro
-  exact ⟨hvoff, htb, hrb, hbuq, hdisk⟩
+  exact ⟨hvoff, htb, hrb, hdisk⟩
 
 /-- **`cfgOk`'s introduction** from today's premises (the `NewServer` arms' premises on the configuration, the modes,
 the names' ties and the write budget, and the read-only cells `Hfg`, `Hlcp`, `Hzlg`, `Hcfgro`). -/

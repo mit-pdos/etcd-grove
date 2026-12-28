@@ -45,7 +45,7 @@ theorem ilModel_masked (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (m : E
     rw [hk] at h; cases h
   simp only [ilModel, srvImgModelOn, hp, List.nil_append, hlease,
     restModelAt_append, restEntry_normal _ m rq _ ht hd hdec,
-    apply.restAfter_other rq _ _ h1 h2, kvRaftOfOn_snoc, hau]
+    apply.restAfter_other rq _ _ h1 h2 (by rw [hk]; decide), kvRaftOfOn_snoc, hau]
 
 theorem writerMaskedOpsCrBootOpt (γil : GName) (qo : Option Qp) :
     NormalMaskedOps (GF := GF) (fun γr _ lw => crLink γr lw γr.raft.raft.boot.length γil) qo true where

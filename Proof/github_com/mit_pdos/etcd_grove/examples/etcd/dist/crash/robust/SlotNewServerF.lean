@@ -229,7 +229,7 @@ theorem slotNS_fresh
         { Name' := m.name, Peer' := m.peer, Client' := m.client, Health' := m.health, Cluster' := cl, Token' := d.token,
           CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount,
           CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime,
-          CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag } lg cluster pu cu
+          CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag, Quota' := d.cfg.quota } lg cluster pu cu
         (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) =
       memberCfg
         { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
@@ -239,7 +239,7 @@ theorem slotNS_fresh
           CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
           CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
           CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
-          InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', BlockingDefrag' := (configOf d m cl).BlockingDefrag' } lg cluster pu cu
+          InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', BlockingDefrag' := (configOf d m cl).BlockingDefrag', Quota' := (configOf d m cl).Quota' } lg cluster pu cu
         (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) from rfl]
   -- (no-mode N3 m5a) this generation's fresh auth names (every server is built at `.on γa`)
   imod (auth.namesFresh_alloc (GF := etcdDistGF)) with ⟨%γa, Hγa⟩
@@ -251,7 +251,7 @@ theorem slotNS_fresh
           CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
           CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
           CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
-          InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', BlockingDefrag' := (configOf d m cl).BlockingDefrag' } lg cluster pu cu
+          InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', BlockingDefrag' := (configOf d m cl).BlockingDefrag', Quota' := (configOf d m cl).Quota' } lg cluster pu cu
         (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp)) ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
       { (memberClD c d boot).γ with reg := r } (memberIdD d i) ρ E₀ (2 ^ 48 - 1)
       γn (dirD d) .none γl γa iprop(emp) trivial
@@ -264,7 +264,7 @@ theorem slotNS_fresh
             CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
             CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
             CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
-            InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', BlockingDefrag' := (configOf d m cl).BlockingDefrag' } lg cluster pu cu
+            InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', BlockingDefrag' := (configOf d m cl).BlockingDefrag', Quota' := (configOf d m cl).Quota' } lg cluster pu cu
           (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
   iapply wpNS2 $$ [Htok Hmd Hids Hkvm Hlh Hls Hγa]
   · iunfold bootPremiseDistK at Hbp
@@ -272,7 +272,7 @@ theorem slotNS_fresh
     -- (P4-30) framed one by one (a bare `iframe` on this context does not finish); the bundles by their
     -- introduction laws
     isplitr
-    · iapply (MemberDir.envOk_intro (GF := etcdDistGF) (hG := hG) HEnvOff Htb Hrb48 Henv.underQuota Henv.disk)
+    · iapply (MemberDir.envOk_intro (GF := etcdDistGF) (hG := hG) HEnvOff Htb Hrb48 Henv.disk)
       isplitr
       · iexact Pesrv
       iexact Hcci
@@ -281,14 +281,14 @@ theorem slotNS_fresh
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
         ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { (memberClD c d boot).γ with reg := r }
         (memberIdD d i) (dirD d) ρ .none (2 ^ 48 - 1)
-        (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
+        (bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
         ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩
         (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
         (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
         v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl (etcdstart.memberLtOk_of_kvCongr Hkc.1 (memberClOk.lt Hcok)).1
           (etcdstart.memberLtOk_of_kvCongr Hkc.1 (memberClOk.lt Hcok)).2)
-        (storage.openMmapOk_of_quota_zero _ rfl rfl)
+        ((bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl).1)
         rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
         (v3compactor.bootCfg_off _ _ _ Hret)
         (memberCfg_tokenOk _ _ _ _ _ _)

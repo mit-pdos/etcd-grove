@@ -83,6 +83,7 @@ const (
 	leasedPrefix  = "ld/" // the leasing workload's keys
 	leasePrefix   = "le/" // and the leasing KVs' records of who holds them
 	kubePrefix    = "op/"
+	quotaPrefix   = "qu/"
 	// naming's keys are under namingTarget + "/", "nm/svc/" (naming.go)
 )
 
@@ -203,6 +204,8 @@ func MainReady(w deployment.Workload, eps []string, nodes []string, heps []strin
 		return RunLeasing(eps, w.Clients, w.Ops)
 	case deployment.Kube:
 		return RunKube(eps)
+	case deployment.Quota:
+		return RunQuota(eps)
 	}
 	return ended("unknown workload")
 }

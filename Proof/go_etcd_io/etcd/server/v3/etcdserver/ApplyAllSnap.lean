@@ -93,7 +93,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) none (CIPc := CIPc) (HkS := HkS) (TMt := TMt) (tag0 := tag0)
       (RtC := RtC) := by
   intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
-    sa ag r0 rtm hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
+    sa ag r0 rtm hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hr0bk hraft hc0 hch hlog0 hγn hnI hbase hns
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
   cases hM : E.authMode with
   | any => exact absurd hM hany
@@ -140,7 +140,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     %Hp, #Hcflg, #Hcfzl, #Hcfdd, #Hcffg, #Hfg, #Hvoff, #Hcfq, #Hcfw, #Hssf, #Hssi, #Hhkf, #Hhk, #Hstp, #Hidm,
     #Hdinv, #Half, #Hauf, #Hlpf, #Hclf, #Hal, #HalOk, #HauOk, #HauR, #HauSK, #HlpOk, #HlpCfg, #HlpMt, #Hrc,
     #HclOk, #Hvc, #Hks, #HlpI, #HlpM, ⟨#Hkvaddr, #Hkvm⟩, #Hcfg, #Hclgz, -, #Hsws⟩
-  obtain ⟨hkb, hdbo, hmm, hbuq, hsl, hdirps, hsop, hbr, hci, hhk, hwf, hlim, hlp,
+  obtain ⟨hkb, hdbo, hmm, hsl, hdirps, hsop, hbr, hci, hhk, hwf, hlim, hlp,
     halbi, hmbP, hRO, hrb, hdd, -⟩ := Hp
   -- (auth-lease S3a §5) the lessor's mode the KV names' (`Hmo`), any lease mode
   icases HlpM with ⟨%Hmo, #HlpM, -⟩
@@ -197,7 +197,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     unfold kvModel; rw [← He0]
   -- the KV's ghost state jumps to the image's log
   imod snapRecv_kv_jumpOn E γr A A' x _ Hif.pre (by have := Hif.hst.2; omega) $$ Hkvi Hka HA'
-    with ⟨%Hxch, HkaL⟩
+    with ⟨%Hnso, HkaL⟩
   obtain ⟨tI, hmeta⟩ := Hif.hmetaI
   -- (keepfix (c) step 1, #50) the image's stored pair committed (its certificate's term row)
   ihave #HcpI : srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI $$ []
@@ -261,7 +261,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   iunfold isServerApplyAll at Hsa'
   icases Hsa' with ⟨%wt, %msc, %sc, #Hwtf, #Hwt, #Hmscf, ⟨%γm, %Hγm, #Hmidm, -, #Hrnf, #Hrnsi⟩, #Hscf,
     ⟨%stg, #Hstgf, #Hstgc⟩, ⟨%scu, #Hscuf, -⟩, #Hinf, -,
-    ⟨%tr, %γNt, %lidt, %SN, %TSN, #Htrf2, #Htr, %HγNt⟩, %Hkv0⟩
+    ⟨%tr, %γNt, %lidt, %SN, %TSN, #Htrf2, #Htr, %HγNt⟩, -, %Hkv0⟩
   ihave #Hcfg' := Hcfg $$ %sc %scu Hscf Hscuf
   -- `s.applySnapshot(ep, apply)`, in the mode `on`
   iunfold srvGoRes at Hgr
@@ -273,13 +273,13 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega) (by omega)
       al ast lp cl x A r0 hRO A' u HxA Hif.hst
       (by first | exact Hif.nolease | (unfold snapImageLeasesOk; rw [hon]; exact Hif.nolease)) hbr hlp γp stp γd γt
-      (srvImageOn γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) Hif.halarm
-      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot γN tl c prs γN.dir ps' _ rfl Hdk0.net hiffI Hcl sm0 cs
-      cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq
+      (srvImageOn γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) ⟨Hif.halarm, Hnso⟩
+      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot (snapImage_clusterVerIn Hif hcatch hr0bk) γN tl c prs γN.dir ps' _ rfl Hdk0.net hiffI Hcl sm0 cs
+      cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration'
       Hif.pre (by
         have h0 : γr.raft.ai0 = W64 0 := by rw [hraft]
         have := Hif.len; rw [h0, show uint.Z (W64 0) = 0 from rfl]; omega)
-      (by rw [Hif.hclaim, srvClaimM_pre_nil _ _ (by rw [hraft])])
+      ⟨by rw [Hif.hclaim.1, srvClaimM_pre_nil _ _ (by rw [hraft])], Hif.hclaim.2⟩
       (by first | exact Hif.hA' | (rw [hon]; exact Hif.hA')) hcatch (by first | exact Hif.hlease | (rw [hon]; exact Hif.hlease)) (by rw [hraft]) Hmo hany
       (by rw [hM]; exact ⟨⟨halbi.2.1, halbi.2.2.1, halbi.2.2.2⟩, Hif.hauthI,
         by have := Hif.len; omega⟩)
@@ -383,7 +383,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   · iunfold kvAppliedOn
     isplitl
     · rw [hxm]; iexact HkaL
-    ipureintro; exact ⟨by first | (rw [hxch, hon, hch]; done) | (rw [hxch, hch]; done) | (rw [hxch, hon]; done) | simp only [hxch, hon, hch], hxcr⟩
+    ipureintro; exact ⟨by first | exact hxch.trans (kvChainAt_alarmChain γr.kv A' hch).symm | (rw [hxch, hon, kvChainAt_alarmChain γr.kv A' hch]; done) | rw [hxch, kvChainAt_alarmChain γr.kv A' hch], hxcr⟩
   imod srvApplyKVOn_appliedPub hPers s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL $$ Hkvi1 HKV Hka
     with ⟨HKV, Hka, #Hpub⟩
   -- (#90 S7b, pg35) T3′'s floor at the image's index: the apply thread's `¼` of `γcl` lent by `srvRestM_floor`

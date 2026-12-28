@@ -60,7 +60,7 @@ abbrev Serve_distR.spec : Prop :=
   Γ.auth = false → Γ.kv.lm = .none →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
-      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+      ⌜v3rpc.ServerMethodSets ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv ∧
           (Γ.auth = false ∨ (ρ.rd.kv.hist = Γ.kv.hist ∧ Γ.cl = some ρ.rd.raft.raft.cl))⌝ ∗
       -- the incarnation's lessor `γl` (its own: `NewLessor` recovered it), at the lease mode `.none`

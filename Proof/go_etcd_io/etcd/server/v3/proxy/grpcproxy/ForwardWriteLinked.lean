@@ -70,7 +70,7 @@ theorem forwardPut (p api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk
     (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True))
     (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True))
     (fun _ => iprop(True)) (fun _ => iprop(True))
-    (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) (fun _ => iprop(True)) TxnModel.empty) $$ [Hlt Hreq]
+    (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) (fun _ => iprop(True)) TxnModel.empty (fun _ => iprop(True))) $$ [Hlt Hreq]
   · simp only [h4, ↓reduceIte]
     iframe Hclient Hlt Hobj Hmd Hctx Hce Hop
     isplitl [Hreq]
@@ -136,7 +136,7 @@ theorem forwardDeleteRange (p api conn : Loc) (addr : List GoString) (ci : GoInt
     (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True))
     back Φ
     (fun _ => iprop(True)) (fun _ => iprop(True))
-    (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) (fun _ => iprop(True)) TxnModel.empty) $$ [Hlt Hreq]
+    (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) (fun _ => iprop(True)) TxnModel.empty (fun _ => iprop(True))) $$ [Hlt Hreq]
   · simp only [h4, ↓reduceIte]
     iframe Hclient Hlt Hobj Hmd Hctx Hce Hop
     isplitl [Hreq]

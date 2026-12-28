@@ -174,6 +174,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__shouldSnaps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__snapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__snapshotIfNeededAndCompactRaftLog
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__start
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__updateClusterVersionV3
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitAppliedIndex
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitLeader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitLeaseAckWindow
@@ -229,6 +230,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetFailure
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetSuccess
 public import Proof.github_com.Masterminds.semver.v3.Version__String
 public import Proof.go_etcd_io.etcd.api.v3.version.Versions__JSONModelMarshalPtr
+public import Proof.go_etcd_io.etcd.api.v3.version.Versions__JSONModelUnmarshal
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.addFeatureGateMetrics
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.adjustChunkLimit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability
@@ -455,8 +457,10 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpType
 public import Proof.fmt.SprintfArgs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getClusterFromRemotePeers
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getMembersVersions
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getRemotePeerURLs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getRequestType
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getVersion
 public import Proof.internal.godebug.Setting__IncNonDefault
 public import Proof.internal.godebug.Setting__Value
 public import Proof.internal.godebug.modelSetting
@@ -493,6 +497,7 @@ public import Proof.encoding.json.UnmarshalHashKVRequestPtr
 public import Proof.encoding.json.UnmarshalHashKVResponsePtr
 public import Proof.encoding.json.UnmarshalMemberPtrPtr
 public import Proof.encoding.json.UnmarshalMembers
+public import Proof.encoding.json.UnmarshalVersionsPtr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.leaseTTLKeyFits
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__Init
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__Len
@@ -797,6 +802,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.replayTerms__covers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.replayTerms__termAt
 public import Proof.go_etcd_io.etcd.pkg.v3.runtime.FDLimit
 public import Proof.go_etcd_io.etcd.pkg.v3.runtime.FDUsage
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ActionList__unsafeExecute
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ActionList__unsafeExecuteInReversedOrder
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.BackendMemberKey
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.CreateMetaBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.DetectSchemaVersion
@@ -813,11 +820,13 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeCreateLeaseBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDeleteLease
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDetectSchemaVersion
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeMigrate
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadConsistentIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadConsistentIndexRaftTerm
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadLeasePrimaryClaim
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadMembers
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadStorageVersion
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeSetStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndexForce
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndexRaftTerm
@@ -860,6 +869,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.authReadTx__UnsafeG
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.authReadTx__UnsafeGetUser
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.authReadTx__UnsafeReadAuthEnabled
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.authReadTx__UnsafeReadAuthRevision
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.deleteKeyAction__unsafeDo
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.leaseIDToBytes
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.localBinaryVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__ClusterVersionFromBackend
@@ -873,10 +883,14 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustSaveMemberToBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__readMembersFromBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__readMembersFromBackendTok
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.migrationPlan__unsafeExecute
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.migrationStep__unsafeExecute
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.mustParseMemberIDFromBytes
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.newMigrationStep
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.newPlan
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.restoreFieldValueAction
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.schemaChangesForVersion
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.setKeyAction__unsafeDo
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.simpleSchemaChange__downgradeAction
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.simpleSchemaChange__upgradeAction
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.trimToMinor
@@ -889,8 +903,12 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.unsafeReadAuthRevis
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.unsafeUpdateConsistentIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.unsafeValidate
 public import Proof.github_com.Masterminds.semver.v3.New
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.serverVersionAdapter__GetClusterVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.serverVersionAdapter__GetDowngradeInfo
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.serverVersionAdapter__GetMembersVersions
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.serverVersionAdapter__GetStorageVersion
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.serverVersionAdapter__UpdateClusterVersion
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.serverVersionAdapter__UpdateStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.setIsLearnerMetric
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message__CloseNotify
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message__CloseWithError
@@ -916,6 +934,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.syncDir
 public import Proof.strconv.FormatBool
 public import Proof.strconv.FormatUint
 public import Proof.strings.Contains
+public import Proof.strings.ContainsRune
 public import Proof.strings.TrimSuffix
 public import Proof.syscall.Exit
 public import Proof.go_opentelemetry_io.otel.trace.WithAttributes
@@ -965,6 +984,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v2stats.ServerStats
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v2stats.statsQueue__Insert
 public import Proof.github_com.Masterminds.semver.v3.MustParse
 public import Proof.github_com.Masterminds.semver.v3.NewVersion
+public import Proof.github_com.Masterminds.semver.v3.StrictNewVersion
 public import Proof.github_com.Masterminds.semver.v3.Version__Compare
 public import Proof.github_com.Masterminds.semver.v3.Version__Equal
 public import Proof.github_com.Masterminds.semver.v3.Version__LessThan
@@ -975,6 +995,9 @@ public import Proof.github_com.Masterminds.semver.v3.Version__Prerelease
 public import Proof.github_com.Masterminds.semver.v3.comparePrePart
 public import Proof.github_com.Masterminds.semver.v3.comparePrerelease
 public import Proof.github_com.Masterminds.semver.v3.compareSegment
+public import Proof.github_com.Masterminds.semver.v3.containsOnly
+public import Proof.github_com.Masterminds.semver.v3.validateMetadata
+public import Proof.github_com.Masterminds.semver.v3.validatePrerelease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.NewAlarmStore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.New
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic__Pause
@@ -992,13 +1015,23 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.newPeri
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.newRevision
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.verifyConsistentIndexIsLatest
 public import Proof.go_etcd_io.etcd.api.v3.version.Cluster
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo__GetTargetVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.IsValidClusterVersionChange
 public import Proof.go_etcd_io.etcd.api.v3.version.LessThan
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Monitor__UpdateClusterVersionIfNeeded
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Monitor__UpdateStorageVersionIfNeeded
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Monitor__decideClusterVersion
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Monitor__membersMinimalServerVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.MustDetectDowngrade
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.NewMonitor
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.allowedDowngradeVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.isValidDowngrade
+public import Proof.go_etcd_io.etcd.api.v3.version.jdecMember_Versions
+public import Proof.go_etcd_io.etcd.api.v3.version.jdec_Versions
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.jenc_DowngradeInfo
 public import Proof.go_etcd_io.etcd.api.v3.version.jenc_Versions
+public import Proof.go_etcd_io.etcd.api.v3.version.jsonSetErr
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.parseServerVersion
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.New
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.NewTimeList
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.NewWithResponse
@@ -2096,6 +2129,54 @@ theorem runtime.wp_FDLimit :
     runtime.FDLimit.spec (GF := GF) (hG := hG) :=
   runtime.FDLimit.wp_proof
 
+theorem strings.wp_ContainsRune :
+    strings.ContainsRune.spec (GF := GF) (hG := hG) :=
+  strings.ContainsRune.wp_proof _root_.Perennial.strings.wp_IndexRune
+
+theorem semver.wp_containsOnly :
+    semver.containsOnly.spec (GF := GF) (hG := hG) :=
+  semver.containsOnly.wp_proof _root_.Perennial.strings.wp_IndexFunc strings.wp_ContainsRune
+
+theorem semver.wp_validateMetadata :
+    semver.validateMetadata.spec (GF := GF) (hG := hG) :=
+  semver.validateMetadata.wp_proof _root_.Perennial.strings.wp_Split semver.wp_containsOnly
+
+theorem semver.wp_validatePrerelease :
+    semver.validatePrerelease.spec (GF := GF) (hG := hG) :=
+  semver.validatePrerelease.wp_proof _root_.Perennial.strings.wp_Split semver.wp_containsOnly
+
+theorem semver.wp_StrictNewVersion :
+    semver.StrictNewVersion.spec (GF := GF) (hG := hG) :=
+  semver.StrictNewVersion.wp_proof _root_.Perennial.strings.wp_SplitN _root_.Perennial.strings.wp_Contains _root_.Perennial.strconv.wp_ParseUint semver.wp_containsOnly semver.wp_validateMetadata semver.wp_validatePrerelease
+
+theorem membership.RaftCluster.wp_Version :
+    membership.RaftCluster.Version.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.Version.wp_proof semver.wp_MustParse semver.Version.wp_String
+
+theorem membership.RaftCluster.wp_MembersU :
+    membership.RaftCluster.Members.specU (GF := GF) (hG := hG) :=
+  membership.RaftCluster.Members.wp_proofU membership.Member.wp_CloneVals sort.wp_Sort membership.MembersByID.wp_Len membership.MembersByID.wp_LessVals membership.MembersByID.wp_Swap
+
+theorem version.wp_jsonSetErr :
+    version.jsonSetErr.spec (GF := GF) (hG := hG) :=
+  version.jsonSetErr.wp_proof
+
+theorem version.wp_jdecMember_Versions :
+    version.jdecMember_Versions.spec (GF := GF) (hG := hG) :=
+  version.jdecMember_Versions.wp_proof _root_.Perennial.models_lab.jsoncodec.String.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp _root_.Perennial.models_lab.jsoncodec.SkipSpace.wp _root_.Perennial.models_lab.jsoncodec.FoldEq.wp version.wp_jsonSetErr
+
+theorem version.wp_jdec_Versions :
+    version.jdec_Versions.spec (GF := GF) (hG := hG) :=
+  version.jdec_Versions.wp_proof _root_.Perennial.models_lab.jsoncodec.At.wp _root_.Perennial.models_lab.jsoncodec.Empty.wp _root_.Perennial.models_lab.jsoncodec.Member.wp _root_.Perennial.models_lab.jsoncodec.Next.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp version.wp_jsonSetErr version.wp_jdecMember_Versions
+
+theorem version.Versions.wp_JSONModelUnmarshal :
+    version.Versions.JSONModelUnmarshal.spec (GF := GF) (hG := hG) :=
+  version.Versions.JSONModelUnmarshal.wp_proof _root_.Perennial.models_lab.jsoncodec.Valid.wp version.wp_jdec_Versions
+
+theorem encoding.json.wp_UnmarshalVersionsPtr [HasExt reflectExt] :
+    encoding.json.UnmarshalVersionsPtr.spec (GF := GF) (hG := hG) :=
+  encoding.json.UnmarshalVersionsPtr.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp version.Versions.wp_JSONModelUnmarshal _root_.Perennial.models_lab.jsoncodec.scanOk_scanF
+
 theorem types.IDSlice.wp_Len :
     types.IDSlice.Len.spec (GF := GF) (hG := hG) :=
   types.IDSlice.Len.wp_proof
@@ -2143,10 +2224,6 @@ theorem TxnRequest.wp_GetFailure :
 theorem bcrypt.wp_GenerateFromPassword :
     bcrypt.GenerateFromPassword.spec (GF := GF) (hG := hG) :=
   bcrypt.GenerateFromPassword.wp_proof
-
-theorem membership.RaftCluster.wp_MembersU :
-    membership.RaftCluster.Members.specU (GF := GF) (hG := hG) :=
-  membership.RaftCluster.Members.wp_proofU membership.Member.wp_CloneVals sort.wp_Sort membership.MembersByID.wp_Len membership.MembersByID.wp_LessVals membership.MembersByID.wp_Swap
 
 theorem etcdserverpb.wp_jencA_HashKVRequest :
     etcdserverpb.jencA_HashKVRequest.spec (GF := GF) (hG := hG) :=
@@ -2267,10 +2344,6 @@ theorem membership.RaftCluster.wp_SetDowngradeInfo :
 theorem membership.RaftCluster.wp_UpdateAttributes :
     membership.RaftCluster.UpdateAttributes.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.UpdateAttributes.wp_proof
-
-theorem membership.RaftCluster.wp_Version :
-    membership.RaftCluster.Version.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.Version.wp_proof semver.wp_MustParse semver.Version.wp_String
 
 theorem raftpb.SnapshotMetadata.wp_GetTermCC :
     raftpb.SnapshotMetadata.GetTerm.specCC (GF := GF) (hG := hG) :=
@@ -4094,7 +4167,7 @@ theorem raftNode.wp_ReadIndex :
 
 theorem EtcdServer.wp_start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.start.spec (GF := GF) (hG := hG) :=
-  EtcdServer.start.wp_proof EtcdServer.wp_Logger zap.Logger.wp_Info zap.wp_String zap.wp_Uint64 wait.wp_New wait.wp_NewTimeList wait.timeList.wp_Wait wait.timeList.wp_Trigger read.wp_NewRead notify.wp_NewNotifier EtcdServer.wp_MemberID EtcdServer.wp_Cluster membership.RaftCluster.wp_ID types.ID.wp_String semver.Version.wp_String version.wp_Cluster prometheus.GaugeVec.wp_With EtcdServer.wp_run EtcdServer.wp_ApplyWait EtcdServer.wp_Done EtcdServer.wp_Stopping EtcdServer.wp_LeaderChanged EtcdServer.wp_FirstCommitInTermNotify EtcdServer.wp_NextRequestID EtcdServer.wp_RequestTimeout EtcdServer.wp_AppliedIndex raftNode.wp_ReadState raftNode.wp_ReadIndex srvApi_wp_Status
+  EtcdServer.start.wp_proof EtcdServer.wp_Logger zap.Logger.wp_Info zap.wp_String zap.wp_Uint64 wait.wp_New wait.wp_NewTimeList wait.timeList.wp_Wait wait.timeList.wp_Trigger read.wp_NewRead notify.wp_NewNotifier EtcdServer.wp_MemberID EtcdServer.wp_Cluster membership.RaftCluster.wp_ID types.ID.wp_String semver.Version.wp_String version.wp_Cluster prometheus.GaugeVec.wp_With EtcdServer.wp_run EtcdServer.wp_ApplyWait EtcdServer.wp_Done EtcdServer.wp_Stopping EtcdServer.wp_LeaderChanged EtcdServer.wp_FirstCommitInTermNotify EtcdServer.wp_NextRequestID EtcdServer.wp_RequestTimeout EtcdServer.wp_AppliedIndex raftNode.wp_ReadState raftNode.wp_ReadIndex EtcdServer.wp_raftRequest srvApi_wp_Status
 
 theorem raftNode.wp_advanceTicks [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     raftNode.advanceTicks.spec (GF := GF) (hG := hG) :=
@@ -4116,13 +4189,153 @@ theorem wp_monitorFileDescriptor [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     monitorFileDescriptor.spec (GF := GF) (hG := hG) :=
   monitorFileDescriptor.wp_proof _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop runtime.wp_FDUsage runtime.wp_FDLimit zap.Logger.wp_Warn zap.wp_Error zap.wp_Uint64
 
-theorem EtcdServer.wp_monitorClusterVersions :
-    EtcdServer.monitorClusterVersions.spec (GF := GF) (hG := hG) :=
-  EtcdServer.monitorClusterVersions.wp_proof
+theorem version.wp_NewMonitor :
+    version.NewMonitor.spec (GF := GF) (hG := hG) :=
+  version.NewMonitor.wp_proof
 
-theorem EtcdServer.wp_monitorStorageVersion :
+theorem version.wp_parseServerVersion :
+    version.parseServerVersion.spec (GF := GF) (hG := hG) :=
+  version.parseServerVersion.wp_proof _root_.Perennial.strings.wp_TrimPrefix semver.wp_StrictNewVersion
+
+theorem version.Monitor.wp_membersMinimalServerVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    version.Monitor.membersMinimalServerVersion.spec (GF := GF) (hG := hG) :=
+  version.Monitor.membersMinimalServerVersion.wp_proof version.wp_parseServerVersion semver.wp_MustParse semver.Version.wp_LessThan semver.Version.wp_String zap.wp_String zap.wp_Error zap.Logger.wp_Warn
+
+theorem version.DowngradeInfo.wp_GetTargetVersion :
+    version.DowngradeInfo.GetTargetVersion.spec (GF := GF) (hG := hG) :=
+  version.DowngradeInfo.GetTargetVersion.wp_proof semver.wp_MustParse
+
+theorem version.Monitor.wp_decideClusterVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    version.Monitor.decideClusterVersion.spec (GF := GF) (hG := hG) :=
+  version.Monitor.decideClusterVersion.wp_proof version.Monitor.wp_membersMinimalServerVersion version.DowngradeInfo.wp_GetTargetVersion version.wp_isValidDowngrade version.wp_IsValidClusterVersionChange semver.wp_MustParse semver.Version.wp_LessThan semver.Version.wp_Equal semver.Version.wp_String zap.wp_String zap.Logger.wp_Error
+
+theorem version.Monitor.wp_UpdateClusterVersionIfNeeded [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    version.Monitor.UpdateClusterVersionIfNeeded.spec (GF := GF) (hG := hG) :=
+  version.Monitor.UpdateClusterVersionIfNeeded.wp_proof version.Monitor.wp_decideClusterVersion semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_String
+
+theorem serverVersionAdapter.wp_GetClusterVersion :
+    serverVersionAdapter.GetClusterVersion.spec (GF := GF) (hG := hG) :=
+  serverVersionAdapter.GetClusterVersion.wp_proof membership.RaftCluster.wp_Version
+
+theorem serverVersionAdapter.wp_GetDowngradeInfo :
+    serverVersionAdapter.GetDowngradeInfo.spec (GF := GF) (hG := hG) :=
+  serverVersionAdapter.GetDowngradeInfo.wp_proof membership.RaftCluster.wp_DowngradeInfo
+
+theorem wp_getVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    getVersion.spec (GF := GF) (hG := hG) :=
+  getVersion.wp_proof http.ClientGet_ok http.ReadAll_resp_ok http.RespClose_ok encoding.json.wp_UnmarshalVersionsPtr types.ID.wp_String zap.Logger.wp_Warn zap.wp_String zap.wp_Error
+
+theorem wp_getMembersVersions [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    getMembersVersions.spec (GF := GF) (hG := hG) :=
+  getMembersVersions.wp_proof membership.RaftCluster.wp_MembersU membership.RaftCluster.wp_Version semver.Version.wp_String types.ID.wp_String wp_getVersion zap.Logger.wp_Warn zap.wp_String zap.wp_Error
+
+theorem serverVersionAdapter.wp_GetMembersVersions [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    serverVersionAdapter.GetMembersVersions.spec (GF := GF) (hG := hG) :=
+  serverVersionAdapter.GetMembersVersions.wp_proof wp_getMembersVersions EtcdServer.wp_MemberID config.ServerConfig.wp_ReqTimeout
+
+theorem EtcdServer.wp_updateClusterVersionV3 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdServer.updateClusterVersionV3.spec (GF := GF) (hG := hG) :=
+  EtcdServer.updateClusterVersionV3.wp_proof EtcdServer.wp_Logger membership.RaftCluster.wp_Version semver.Version.wp_String version.wp_Cluster config.ServerConfig.wp_ReqTimeout EtcdServer.wp_raftRequest errors.wp_Is zap.wp_String zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
+
+theorem serverVersionAdapter.wp_UpdateClusterVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    serverVersionAdapter.UpdateClusterVersion.spec (GF := GF) (hG := hG) :=
+  serverVersionAdapter.UpdateClusterVersion.wp_proof EtcdServer.wp_GoAttach EtcdServer.wp_updateClusterVersionV3
+
+theorem EtcdServer.wp_monitorClusterVersions [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdServer.monitorClusterVersions.spec (GF := GF) (hG := hG) :=
+  EtcdServer.monitorClusterVersions.wp_proof EtcdServer.wp_Logger EtcdServer.wp_MemberID EtcdServer.wp_Leader version.wp_NewMonitor version.Monitor.wp_UpdateClusterVersionIfNeeded serverVersionAdapter.wp_GetClusterVersion serverVersionAdapter.wp_GetDowngradeInfo serverVersionAdapter.wp_GetMembersVersions serverVersionAdapter.wp_UpdateClusterVersion notify.Notifier.wp_Receive _root_.Perennial.time.wp_After zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Error
+
+theorem version.Monitor.wp_UpdateStorageVersionIfNeeded [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    version.Monitor.UpdateStorageVersionIfNeeded.spec (GF := GF) (hG := hG) :=
+  version.Monitor.UpdateStorageVersionIfNeeded.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_String zap.wp_String zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Error
+
+theorem schema.wp_UnsafeReadStorageVersion :
+    schema.UnsafeReadStorageVersion.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeReadStorageVersion.wp_proof semver.wp_NewVersion
+
+theorem schema.wp_UnsafeDetectSchemaVersion :
+    schema.UnsafeDetectSchemaVersion.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeDetectSchemaVersion.wp_proof schema.wp_UnsafeReadStorageVersion schema.wp_UnsafeReadConsistentIndex fmt.wp_Errorf
+
+theorem schema.wp_DetectSchemaVersion :
+    schema.DetectSchemaVersion.spec (GF := GF) (hG := hG) :=
+  schema.DetectSchemaVersion.wp_proof schema.wp_UnsafeDetectSchemaVersion
+
+theorem EtcdServer.wp_StorageVersionLend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdServer.StorageVersion.specLend (GF := GF) (hG := hG) :=
+  EtcdServer.StorageVersion.wp_proofLend backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket schema.wp_DetectSchemaVersion zap.wp_Error zap.Logger.wp_Warn
+
+theorem serverVersionAdapter.wp_GetStorageVersionLend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    serverVersionAdapter.GetStorageVersion.specLend (GF := GF) (hG := hG) :=
+  serverVersionAdapter.GetStorageVersion.wp_proofLend EtcdServer.wp_StorageVersionLend
+
+theorem schema.wp_trimToMinor :
+    schema.trimToMinor.spec (GF := GF) (hG := hG) :=
+  schema.trimToMinor.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor
+
+theorem schema.wp_schemaChangesForVersion :
+    schema.schemaChangesForVersion.spec (GF := GF) (hG := hG) :=
+  schema.schemaChangesForVersion.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_String fmt.wp_Errorf
+
+theorem schema.simpleSchemaChange.wp_upgradeAction :
+    schema.simpleSchemaChange.upgradeAction.spec (GF := GF) (hG := hG) :=
+  schema.simpleSchemaChange.upgradeAction.wp_proof
+
+theorem schema.simpleSchemaChange.wp_downgradeAction :
+    schema.simpleSchemaChange.downgradeAction.spec (GF := GF) (hG := hG) :=
+  schema.simpleSchemaChange.downgradeAction.wp_proof
+
+theorem schema.wp_newMigrationStep :
+    schema.newMigrationStep.spec (GF := GF) (hG := hG) :=
+  schema.newMigrationStep.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor schema.simpleSchemaChange.wp_upgradeAction schema.simpleSchemaChange.wp_downgradeAction
+
+theorem schema.wp_newPlan [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    schema.newPlan.spec (GF := GF) (hG := hG) :=
+  schema.newPlan.wp_proof schema.wp_trimToMinor semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_Equal schema.wp_schemaChangesForVersion schema.wp_newMigrationStep semver.Version.wp_String zap.wp_String zap.Logger.wp_Error fmt.wp_Errorf
+
+theorem schema.ActionList.wp_unsafeExecuteInReversedOrder :
+    schema.ActionList.unsafeExecuteInReversedOrder.spec (GF := GF) (hG := hG) :=
+  schema.ActionList.unsafeExecuteInReversedOrder.wp_proof
+
+theorem schema.ActionList.wp_unsafeExecute :
+    schema.ActionList.unsafeExecute.spec (GF := GF) (hG := hG) :=
+  schema.ActionList.unsafeExecute.wp_proof schema.ActionList.wp_unsafeExecuteInReversedOrder
+
+theorem schema.wp_restoreFieldValueAction :
+    schema.restoreFieldValueAction.spec (GF := GF) (hG := hG) :=
+  schema.restoreFieldValueAction.wp_proof
+
+theorem schema.setKeyAction.wp_unsafeDo :
+    schema.setKeyAction.unsafeDo.spec (GF := GF) (hG := hG) :=
+  schema.setKeyAction.unsafeDo.wp_proof schema.wp_restoreFieldValueAction
+
+theorem schema.deleteKeyAction.wp_unsafeDo :
+    schema.deleteKeyAction.unsafeDo.spec (GF := GF) (hG := hG) :=
+  schema.deleteKeyAction.unsafeDo.wp_proof schema.wp_restoreFieldValueAction
+
+theorem schema.wp_UnsafeSetStorageVersion :
+    schema.UnsafeSetStorageVersion.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeSetStorageVersion.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_String
+
+theorem schema.migrationStep.wp_unsafeExecute :
+    schema.migrationStep.unsafeExecute.spec (GF := GF) (hG := hG) :=
+  schema.migrationStep.unsafeExecute.wp_proof schema.ActionList.wp_unsafeExecute schema.setKeyAction.wp_unsafeDo schema.deleteKeyAction.wp_unsafeDo schema.wp_UnsafeSetStorageVersion semver.Version.wp_LessThan
+
+theorem schema.migrationPlan.wp_unsafeExecute [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    schema.migrationPlan.unsafeExecute.spec (GF := GF) (hG := hG) :=
+  schema.migrationPlan.unsafeExecute.wp_proof schema.migrationStep.wp_unsafeExecute semver.Version.wp_String zap.wp_String zap.Logger.wp_Info
+
+theorem schema.wp_UnsafeMigrate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    schema.UnsafeMigrate.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeMigrate.wp_proof schema.wp_UnsafeDetectSchemaVersion schema.wp_newPlan semver.Version.wp_LessThan schema.migrationPlan.wp_unsafeExecute fmt.wp_Errorf
+
+theorem serverVersionAdapter.wp_UpdateStorageVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    serverVersionAdapter.UpdateStorageVersion.spec (GF := GF) (hG := hG) :=
+  serverVersionAdapter.UpdateStorageVersion.wp_proof backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeDelete schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket schema.wp_UnsafeMigrate
+
+theorem EtcdServer.wp_monitorStorageVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.monitorStorageVersion.spec (GF := GF) (hG := hG) :=
-  EtcdServer.monitorStorageVersion.wp_proof
+  EtcdServer.monitorStorageVersion.wp_proof EtcdServer.wp_Logger version.wp_NewMonitor version.Monitor.wp_UpdateStorageVersionIfNeeded serverVersionAdapter.wp_GetClusterVersion serverVersionAdapter.wp_GetDowngradeInfo serverVersionAdapter.wp_GetStorageVersionLend serverVersionAdapter.wp_UpdateStorageVersion notify.Notifier.wp_Receive _root_.Perennial.time.wp_After zap.Logger.wp_Info
 
 theorem EtcdServer.wp_monitorKVHash [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.monitorKVHash.spec (GF := GF) (hG := hG) :=
@@ -4175,18 +4388,6 @@ theorem EtcdServer.wp_Stop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
 theorem EtcdServer.wp_StoppingNotify :
     EtcdServer.StoppingNotify.spec (GF := GF) (hG := hG) :=
   EtcdServer.StoppingNotify.wp_proof
-
-theorem schema.wp_UnsafeReadStorageVersion :
-    schema.UnsafeReadStorageVersion.spec (GF := GF) (hG := hG) :=
-  schema.UnsafeReadStorageVersion.wp_proof semver.wp_NewVersion
-
-theorem schema.wp_UnsafeDetectSchemaVersion :
-    schema.UnsafeDetectSchemaVersion.spec (GF := GF) (hG := hG) :=
-  schema.UnsafeDetectSchemaVersion.wp_proof schema.wp_UnsafeReadStorageVersion schema.wp_UnsafeReadConsistentIndex fmt.wp_Errorf
-
-theorem schema.wp_DetectSchemaVersion :
-    schema.DetectSchemaVersion.spec (GF := GF) (hG := hG) :=
-  schema.DetectSchemaVersion.wp_proof schema.wp_UnsafeDetectSchemaVersion
 
 theorem EtcdServer.wp_StorageVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.StorageVersion.spec (GF := GF) (hG := hG) :=
@@ -4756,30 +4957,6 @@ theorem schema.wp_localBinaryVersion :
     schema.localBinaryVersion.spec (GF := GF) (hG := hG) :=
   schema.localBinaryVersion.wp_proof semver.wp_MustParse semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor
 
-theorem schema.wp_trimToMinor :
-    schema.trimToMinor.spec (GF := GF) (hG := hG) :=
-  schema.trimToMinor.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor
-
-theorem schema.wp_schemaChangesForVersion :
-    schema.schemaChangesForVersion.spec (GF := GF) (hG := hG) :=
-  schema.schemaChangesForVersion.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_String fmt.wp_Errorf
-
-theorem schema.simpleSchemaChange.wp_upgradeAction :
-    schema.simpleSchemaChange.upgradeAction.spec (GF := GF) (hG := hG) :=
-  schema.simpleSchemaChange.upgradeAction.wp_proof
-
-theorem schema.simpleSchemaChange.wp_downgradeAction :
-    schema.simpleSchemaChange.downgradeAction.spec (GF := GF) (hG := hG) :=
-  schema.simpleSchemaChange.downgradeAction.wp_proof
-
-theorem schema.wp_newMigrationStep :
-    schema.newMigrationStep.spec (GF := GF) (hG := hG) :=
-  schema.newMigrationStep.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor schema.simpleSchemaChange.wp_upgradeAction schema.simpleSchemaChange.wp_downgradeAction
-
-theorem schema.wp_newPlan [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    schema.newPlan.spec (GF := GF) (hG := hG) :=
-  schema.newPlan.wp_proof schema.wp_trimToMinor semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_Equal schema.wp_schemaChangesForVersion schema.wp_newMigrationStep semver.Version.wp_String zap.wp_String zap.Logger.wp_Error fmt.wp_Errorf
-
 theorem schema.wp_unsafeValidate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.unsafeValidate.spec (GF := GF) (hG := hG) :=
   schema.unsafeValidate.wp_proof schema.wp_UnsafeDetectSchemaVersion schema.wp_localBinaryVersion schema.wp_newPlan zap.Logger.wp_Warn
@@ -5211,10 +5388,6 @@ theorem schema.authBatchTx.wp_UnsafePutRole :
 theorem schema.authBatchTx.wp_UnsafePutUser :
     schema.authBatchTx.UnsafePutUser.spec (GF := GF) (hG := hG) :=
   schema.authBatchTx.UnsafePutUser.wp_proof proto.wp_MarshalUser
-
-theorem serverVersionAdapter.wp_GetDowngradeInfo :
-    serverVersionAdapter.GetDowngradeInfo.spec (GF := GF) (hG := hG) :=
-  serverVersionAdapter.GetDowngradeInfo.wp_proof membership.RaftCluster.wp_DowngradeInfo
 
 theorem serverVersionAdapter.wp_GetStorageVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     serverVersionAdapter.GetStorageVersion.spec (GF := GF) (hG := hG) :=

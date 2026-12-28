@@ -42,7 +42,7 @@ theorem obsInX_mvccImage (Hp : mvcc.api.persistent.law (GF := GF))
   iunfold kvStoreInv at Hi
   icases Hi with ⟨#Hm, #Hi⟩
   iunfold obsInX at Ho
-  icases Ho with ⟨HW, HPk, Hv, Hd, Hh, HR, Hf⟩
+  icases Ho with ⟨HW, HPk, Hv, Hd, Hh, HR, Hf, %hwfS⟩
   imod inv_acc hk $$ Hi with ⟨⟨%σ, >Hs, >Hst, >Hcr, >Hsl, >Hnl, >#Hnx, >#Hnn, >#Hrc, >#Hco⟩, Hclose⟩
   icombine Hst Hl gives %he
   icombine Hcr Hc' gives %hc
@@ -60,7 +60,7 @@ theorem obsInX_mvccImage (Hp : mvcc.api.persistent.law (GF := GF))
   imodintro
   iframe HB Hl Hc' Hreg
   isplitl [HW HPk Hv Hd Hh HR Hf]
-  · iunfold obsInX; iframe HW HPk Hv Hd Hh HR Hf
+  · iunfold obsInX; iframe HW HPk Hv Hd Hh HR Hf; ipureintro; exact hwfS
   isplitr
   · ipureintro
     exact ⟨heq.2.symm.trans hp, hσ ▸ hf.1, heq.1 ▸ hf.2.1⟩
@@ -177,9 +177,11 @@ theorem obsInX_metaClaim (cl : Cluster) (γ : ApplyNames) (π : ApplyPhys) (bk :
     obsInX bk.γB bk.P (mvccW bk.gx) (batchLockInv (γ.withPh π) (metaTMR cl π bk.γB bk.P Ir Q)) S X ∗
       dghostVar π.ck (DFrac.own qa) a ∗
       ⌜metaIs S (metaIdx S, metaTermOf S) ∧
-        claimNum (backend.dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
-          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = a⌝ := by
+        (claimNum (backend.dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
+          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = a ∧ mvcc.svKeyOk S)⌝ := by
   iintro ⟨Ho, Ha⟩
+  -- (#102 item 11 stage 2) the stored storage version's bound: the backend's own, at every commit point
+  ihave %hsv := obsInX_svKeyOk bk _ _ S X $$ Ho
   iunfold obsInX at Ho
   icases Ho with ⟨HW, HPk, Hv, Hd, Hh, Hr, Hf⟩
   iunfold batchLockInv at HPk
@@ -212,7 +214,7 @@ theorem obsInX_metaClaim (cl : Cluster) (γ : ApplyNames) (π : ApplyPhys) (bk :
   · rw [metaIdx_of_metaIs hm, metaTermOf_of_metaIs hm]
     exact hm
   · rw [← claimOfP_KB bk S, ← claimOfP_of_hkData heq]
-    exact hck
+    exact ⟨hck, hsv⟩
 
 
 /-- I-L, I-B. Assemble the actual saved rows at the write. The apply link
@@ -265,8 +267,8 @@ theorem hkSavedRows_key (γr : ReadNames) (k0 : Nat) (S : Data) :
       ⌜uint.nat (metaIdx S) = A.length ∧
         (A = [] → restImgI γr k0 A S) ∧
         imageStOk (kvModel γr.kv A) (crevOf γr.kv A) ∧
-        claimNum (dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
-          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A⌝ ∗
+        (claimNum (dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
+          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A ∧ mvcc.svKeyOk S)⌝ ∗
       mvcc.api.mvccImage S (kvModel γr.kv A) (crevOf γr.kv A) u := by
   iintro H
   iunfold hkSavedRows at H

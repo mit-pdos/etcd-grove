@@ -165,7 +165,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           mvcc.api.mvccApi_names_nonempty_law_holds config.ServerConfig.wp_WALDir
           EtcdServer.CorruptionChecker.wp_proof existBefore.fresh_law_holds (hCL hG.goose_localGS)))
       v d i m (distPs d) (distCtxs d) boot lm hm Hfips Hmux Hbf (BootGoD.of_wf Hd) Hrun HLv
-      Henv.underQuota Henv.repliesFit Henv.disk inferInstance)
+      Henv.repliesFit Henv.disk inferInstance)
     $$ [Htok Hwa Hshare]
   · iframe; iframe #
     iintro -

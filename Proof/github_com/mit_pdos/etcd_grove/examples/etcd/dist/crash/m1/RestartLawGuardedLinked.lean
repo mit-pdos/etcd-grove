@@ -210,7 +210,7 @@ theorem restart_callE (a : Inputs) (Er : GoInterface → IProp etcdDistGF)
     hCfg m cl lg cluster pu cu (server.gateI fgp) hm
   have hwd : ((memberCfgAt (configOf d m cl) lg o cluster token pu cu (server.gateI fgp))).DedicatedWALDir' = srvWalDirOf ((memberCfgAt (configOf d m cl) lg o cluster token pu cu (server.gateI fgp))).DataDir' := srvWalDirOf_lit _
   have hwcfg : restartCfgOk (memberCfgAt (configOf d m cl) lg o cluster token pu cu (server.gateI fgp)) := by
-    refine ⟨bootCfgOk_of _ rfl rfl rfl rfl HoOk.noTLS rfl rfl rfl, rfl, rfl, hwd, ?_⟩
+    refine ⟨bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl HoOk.noTLS rfl rfl rfl, rfl, rfl, hwd, ?_⟩
     have hn : m.name.length ≤ 200 := Hd.members.2.2.2.2 m (List.mem_of_getElem? hm)
     change (go!"/tmp/etcd-grove-data/" ++ m.name ++ go!".etcd").length < 2 ^ 60
     simp only [List.length_append]
@@ -323,7 +323,7 @@ theorem restart_callE (a : Inputs) (Er : GoInterface → IProp etcdDistGF)
         (etcdstart.memberLtOk_of_kvCongr hcg hlt).2) (by rw [hvsγ]; exact Hbc)
       (memberCfg_tokenOk (configOf d m cl) lg cluster pu cu (server.gateI fgp))
       hbootLease
-      (bootCfgOk_of _ rfl rfl rfl rfl HoOk.noTLS rfl rfl rfl) rfl hwd HwbN hbind hcbl hhnl
+      (bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl HoOk.noTLS rfl rfl rfl) rfl hwd HwbN hbind hcbl hhnl
       (lawSeam c d bl i π ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf r))
     $$ [Hγa' Hspn Hlh Hls Htok HRf HPb Hrauth Hfacts Hsh Hwt Hkvs Hcok' Hrev Hrdn Hlw]
   · iframe Hγa' Hspn Htok Hro HRf HPb Hrauth Hfacts Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint Hrdctx Hsh Hwt Hkvs Hcok' Hrev
@@ -348,10 +348,8 @@ theorem restart_callE (a : Inputs) (Er : GoInterface → IProp etcdDistGF)
     isplitr
     · ipureintro; exact ⟨rfl, rfl⟩
     isplitr
-    · ipureintro; exact Henv.underQuota
-    isplitr
     · ipureintro; exact Henv.disk
-    ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
+    ipureintro; exact (bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl HoOk.noTLS rfl rfl rfl).1
   iintro !> %srv %err ⟨-, Hres⟩
   icases Hres with (⟨%Hn, He, Htok⟩ | ⟨%Herr, Htok, %gBoot, %tag, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h,
     %k0, %γil, %ρw, %p, %key, %HE, #Hil, #Hseal, #HcatR, HQo, HQs, Hstk, Hwb, #Hlive, #HreadySnap, Hbg, Hserve, Hsv, Hmon, Hraw, Hrc, Hnm, Htokp, Hslots, #Hli, Htag, Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩)

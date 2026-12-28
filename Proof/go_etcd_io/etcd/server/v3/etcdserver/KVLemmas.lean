@@ -4,9 +4,8 @@
 persistent updates the server hands raft are built from the KV invariant (`kvInvOff`,
 `InvRequest.lean`), which they keep:
 
-- `kv_prop_au`: a proposal's (`srvPropAu1`), for a request with no KV write, or a client's plain
-  write (a put, a delete, a transaction: firing the client's `kvOpAu` at the commit, the state
-  stepped by `kvOpStep`);
+- (until #89 step 3 P3 also the auth-off proposals' updates over `kvInvOff`, `kv_prop_au`; the merged `kvInv`'s are in
+  `KVPropOff`, `ProposeOn`);
 - `kv_qinv`: the server's result predicates, of the KV model of the log, are ones the server's
   two logs agree on (`srvQInv`; 2026-10-27, `kvModel_eqv`); (`kv_noop_au`, raft's own entries'
   standing update, is gone with raft's node API: its fillers commit without the client);
@@ -53,10 +52,11 @@ theorem kvModel_snoc_state_ns (γk : KVNames) (L : List EntryModel) (e : EntryMo
     (rq : apply.IRRModel) (hch : γk.ch0 = apply.alarmChain false false false)
     (h0 : γk.log0 ≠ []) (ht : e.typ = W32 0) (hd : e.data ≠ [])
     (hdec : apply.irrDecode e.data = some rq) (hidx : uint.Z γk.c0 < uint.Z e.index)
-    (hL : noAuthEnable γk.c0 L) (hns : ¬ revokeSkipped γk.c0 (kvClaim γk L) e) :
+    (hL : noAuthEnable γk.c0 L) (hns : ¬ revokeSkipped γk.c0 (kvClaim γk L) e)
+    (hc : capEntry γk.c0 (kvAlarms γk.c0 L) e = e) :
     kvModelSt γk (L ++ [e]) = kvReqStep rq (kvModelSt γk L) := by
   have hs : (kvFold γk (L ++ [e])).2 = kvEntrySt γk.c0 γk.ch0 (kvFold γk L).2 e := by
-    rw [kvFold_snoc γk L e hns]; exact kvEntryOn_snd_disabled _ _ _ e (kvFold_off γk L hL).1
+    rw [kvFold_snoc γk L e hns hc]; exact kvEntryOn_snd_disabled _ _ _ e (kvFold_off γk L hL).1
   have h1 : kvModel γk (L ++ [e]) = kvEntry γk.c0 γk.ch0 (kvLeases γk L) (kvModel γk L) e := by
     unfold kvModel; rw [hs]; rfl
   have h2 : kvLeases γk (L ++ [e]) = kvTable γk.c0 γk.ch0 (kvLeases γk L) e := by
@@ -71,9 +71,10 @@ theorem kvModel_snoc_state (γk : KVNames) (L : List EntryModel) (e : EntryModel
     (rq : apply.IRRModel) (hch : γk.ch0 = apply.alarmChain false false false)
     (h0 : γk.log0 ≠ []) (ht : e.typ = W32 0) (hd : e.data ≠ [])
     (hdec : apply.irrDecode e.data = some rq) (hidx : uint.Z γk.c0 < uint.Z e.index)
-    (hL : noAuthEnable γk.c0 L) (hrv : apply.dispatchKind rq ≠ .leaseRevoke) :
+    (hL : noAuthEnable γk.c0 L) (hrv : apply.dispatchKind rq ≠ .leaseRevoke)
+    (hc : capEntry γk.c0 (kvAlarms γk.c0 L) e = e) :
     kvModelSt γk (L ++ [e]) = kvReqStep rq (kvModelSt γk L) :=
-  kvModel_snoc_state_ns γk L e rq hch h0 ht hd hdec hidx hL (not_revokeSkipped_of_dec hdec hrv)
+  kvModel_snoc_state_ns γk L e rq hch h0 ht hd hdec hidx hL (not_revokeSkipped_of_dec hdec hrv) hc
 
 /-- **A revocation the latest claim skips keeps the state** (#90; the fold sees it without its data). -/
 theorem kvModelSt_snoc_skipped (γk : KVNames) (L : List EntryModel) (e : EntryModel)
@@ -106,6 +107,7 @@ theorem kvModelSt_snoc_revoke (γk : KVNames) (L : List EntryModel) (e : EntryMo
   by_cases hs : revokeSkipped γk.c0 (kvClaim γk L) e
   · exact Or.inl (kvModelSt_snoc_skipped γk L e hs)
   have hst := kvModel_snoc_state_ns γk L e rq hch h0 ht hd hdec hidx hL hs
+    (capEntry_of_dec _ _ hdec (by simp [apply.cappedRefuses, apply.cappedRejectsRq, apply.cappedRejects, hk]))
   cases hr : rq.leaseRevoke with
   | none =>
     left
@@ -183,14 +185,16 @@ theorem kvModel_snoc_nonwrite (γk : KVNames) (L : List EntryModel) (e : EntryMo
     (h : e.data = [] ∨ e.typ ≠ W32 0 ∨ ∀ rq, apply.irrDecode e.data = some rq →
       ¬ writeKind (apply.dispatchKind rq)) :
     kvModel γk (L ++ [e]) = kvModel γk L := by
-  unfold kvModel; rw [kvFold_snoc γk L e (not_revokeSkipped_of_nonwrite h), kvEntryOn_snd_nonwrite _ _ _ e h]
+  unfold kvModel; rw [kvFold_snoc γk L e (not_revokeSkipped_of_nonwrite h) (capEntry_nonwrite _ _ e h),
+    kvEntryOn_snd_nonwrite _ _ _ e h]
 
 /-- A write-free entry keeps the model's lease table (unit T3, L3a). -/
 theorem kvLeases_snoc_nonwrite (γk : KVNames) (L : List EntryModel) (e : EntryModel)
     (h : e.data = [] ∨ e.typ ≠ W32 0 ∨ ∀ rq, apply.irrDecode e.data = some rq →
       ¬ writeKind (apply.dispatchKind rq)) :
     kvLeases γk (L ++ [e]) = kvLeases γk L := by
-  unfold kvLeases; rw [kvFold_snoc γk L e (not_revokeSkipped_of_nonwrite h), kvEntryOn_snd_nonwrite _ _ _ e h]
+  unfold kvLeases; rw [kvFold_snoc γk L e (not_revokeSkipped_of_nonwrite h) (capEntry_nonwrite _ _ e h),
+    kvEntryOn_snd_nonwrite _ _ _ e h]
 
 /-- A write-free entry keeps the model's state (unit T3, L3a). -/
 theorem kvModelSt_snoc_nonwrite (γk : KVNames) (L : List EntryModel) (e : EntryModel)
@@ -198,6 +202,119 @@ theorem kvModelSt_snoc_nonwrite (γk : KVNames) (L : List EntryModel) (e : Entry
       ¬ writeKind (apply.dispatchKind rq)) :
     kvModelSt γk (L ++ [e]) = kvModelSt γk L := by
   unfold kvModelSt; rw [kvModel_snoc_nonwrite γk L e h, kvLeases_snoc_nonwrite γk L e h]
+
+/-! ### The capped chain over the entries the fold sees (#89 step 3, 2d; moved from `KVApplyOn`) -/
+
+/-- A request the capped applier refuses changes no log through the capped chain. -/
+theorem kvEntry_capped_refused {c₀ : w64} {c : apply.Chain} {lt : LeaseTable} {log : mvcc.Log}
+    {m : EntryModel} {rq : apply.IRRModel} (hdec : apply.irrDecode m.data = some rq)
+    (hr : apply.cappedRefuses rq = true) : kvEntry c₀ (.capped c) lt log m = log := by
+  unfold kvEntry dispatchLog
+  split
+  · split
+    · rfl
+    · rw [hdec]; simp only [chainLog, hr, ↓reduceIte]; split <;> (try split) <;> rfl
+  · rfl
+
+theorem kvTable_capped_refused {c₀ : w64} {c : apply.Chain} {lt : LeaseTable}
+    {m : EntryModel} {rq : apply.IRRModel} (hdec : apply.irrDecode m.data = some rq)
+    (hr : apply.cappedRefuses rq = true) : kvTable c₀ (.capped c) lt m = lt := by
+  unfold kvTable dispatchTable
+  split
+  · split
+    · rfl
+    · rw [hdec]; simp only [chainTable, hr, ↓reduceIte]; split <;> rfl
+  · rfl
+
+/-- Over an entry the capped applier does not refuse, the capped chain is the chain under it. -/
+theorem kvEntry_capped_ok {c₀ : w64} {c : apply.Chain} {lt : LeaseTable} {log : mvcc.Log}
+    {m : EntryModel}
+    (h : ∀ rq, m.typ = W32 0 → m.data ≠ [] → apply.irrDecode m.data = some rq →
+      uint.Z c₀ < uint.Z m.index → apply.cappedRefuses rq = false) :
+    kvEntry c₀ (.capped c) lt log m = kvEntry c₀ c lt log m := by
+  unfold kvEntry dispatchLog
+  split
+  · rename_i ht
+    split
+    · rfl
+    · rename_i hd
+      split
+      · rename_i rq hdec
+        by_cases hi : uint.Z c₀ < uint.Z m.index
+        · simp only [chainLog, h rq ht hd hdec hi, Bool.false_eq_true, ↓reduceIte]
+        · simp only [decide_eq_false hi, Bool.false_eq_true, or_true, ↓reduceIte]
+      · rfl
+  · rfl
+
+theorem kvTable_capped_ok {c₀ : w64} {c : apply.Chain} {lt : LeaseTable} {m : EntryModel}
+    (h : ∀ rq, m.typ = W32 0 → m.data ≠ [] → apply.irrDecode m.data = some rq →
+      uint.Z c₀ < uint.Z m.index → apply.cappedRefuses rq = false) :
+    kvTable c₀ (.capped c) lt m = kvTable c₀ c lt m := by
+  unfold kvTable dispatchTable
+  split
+  · rename_i ht
+    split
+    · rfl
+    · rename_i hd
+      split
+      · rename_i rq hdec
+        by_cases hi : uint.Z c₀ < uint.Z m.index
+        · simp only [chainTable, h rq ht hd hdec hi, Bool.false_eq_true, ↓reduceIte]
+        · simp only [decide_eq_false hi, Bool.false_eq_true, or_true, ↓reduceIte]
+      · rfl
+  · rfl
+
+/-- The compaction revision ignores the capped layer (`chainCompacts`). -/
+theorem kvCrevEntry_capped (c₀ : w64) (c : apply.Chain) (crev : Int) (m : EntryModel) :
+    kvCrevEntry c₀ (.capped c) crev m = kvCrevEntry c₀ c crev m := rfl
+
+/-- The compaction revision through the chain after `L` is the start chain's. -/
+theorem kvCrevEntry_chainAt (γk : KVNames) (L : List EntryModel) (crev : Int) (m : EntryModel) :
+    kvCrevEntry γk.c0 (kvChainAt γk L) crev m = kvCrevEntry γk.c0 γk.ch0 crev m := by
+  unfold kvChainAt; split <;> rfl
+
+/-- **The bridge at the chain after `L`** (#89 step 3 P3, mode off): the step of an entry through
+`kvChainAt γk L` is the start chain's step of the entry as the fold sees it (`capEntry` at `L`'s alarms). -/
+theorem kvEntry_chainAt (γk : KVNames) (L : List EntryModel) (lt : LeaseTable) (log : mvcc.Log)
+    (m : EntryModel) :
+    kvEntry γk.c0 (kvChainAt γk L) lt log m =
+      kvEntry γk.c0 γk.ch0 lt log (capEntry γk.c0 (kvAlarms γk.c0 L) m) := by
+  unfold kvChainAt
+  cases ha : alarmHas (kvAlarms γk.c0 L) alarmTyNoSpace
+  · rw [capEntry_noAlarm _ _ _ ha]; rfl
+  · show kvEntry γk.c0 (.capped γk.ch0) lt log m = _
+    unfold capEntry
+    rw [ha]
+    split
+    · rename_i hc
+      obtain ⟨-, -, -, -, rq, hdec, hr⟩ := hc
+      rw [kvEntry_capped_refused hdec hr, kvEntry_nonwrite _ _ _ _ { m with data := [] } (Or.inl rfl)]
+    · rename_i hc
+      refine kvEntry_capped_ok (fun rq ht hd hdec hi => ?_)
+      cases hr : apply.cappedRefuses rq
+      · rfl
+      · exact absurd ⟨rfl, ht, hd, hi, rq, hdec, hr⟩ hc
+
+/-- `kvEntry_chainAt` for the table. -/
+theorem kvTable_chainAt (γk : KVNames) (L : List EntryModel) (lt : LeaseTable) (m : EntryModel) :
+    kvTable γk.c0 (kvChainAt γk L) lt m =
+      kvTable γk.c0 γk.ch0 lt (capEntry γk.c0 (kvAlarms γk.c0 L) m) := by
+  unfold kvChainAt
+  cases ha : alarmHas (kvAlarms γk.c0 L) alarmTyNoSpace
+  · rw [capEntry_noAlarm _ _ _ ha]; rfl
+  · show kvTable γk.c0 (.capped γk.ch0) lt m = _
+    unfold capEntry
+    rw [ha]
+    split
+    · rename_i hc
+      obtain ⟨-, -, -, -, rq, hdec, hr⟩ := hc
+      rw [kvTable_capped_refused hdec hr]
+      unfold kvTable; simp
+    · rename_i hc
+      refine kvTable_capped_ok (fun rq ht hd hdec hi => ?_)
+      cases hr : apply.cappedRefuses rq
+      · rfl
+      · exact absurd ⟨rfl, ht, hd, hi, rq, hdec, hr⟩ hc
 
 end pureStart
 
@@ -424,6 +541,87 @@ theorem opsOf_claimMaskFrom (c₀ : w64) :
         rw [maskEntry_of_not hs, if_neg hsLE]
         simp [opsOf, hf, hv]
 
+/-! ### The capped mask over the requested entries (#89 step 3) -/
+
+/-- A normal entry with data decoding to a request the capped applier refuses (`capEntry`'s condition, on raft's
+entry). -/
+def capRefusedLE (e : LogEntry) : Prop :=
+  e.type = W32 0 ∧ e.data ≠ [] ∧ ∃ rq, apply.irrDecode e.data = some rq ∧ apply.cappedRefuses rq = true
+
+/-- `alarmEntryStep` on raft's entry (above the start). -/
+def alarmStepLE (al : AlarmSet) (e : LogEntry) : AlarmSet :=
+  if e.type = W32 0 ∧ e.data ≠ [] then
+    match apply.irrDecode e.data with
+    | some rq =>
+      if apply.dispatchKind rq = .alarm then
+        match rq.alarm with
+        | some a => alarmReqApply al a
+        | none => al
+      else al
+    | none => al
+  else al
+
+open Classical in
+/-- **The requested entries the capped mask keeps**, from the alarm set `al`. -/
+def dropCappedFrom : AlarmSet → List LogEntry → List LogEntry
+  | _, [] => []
+  | al, e :: es =>
+    (if alarmHas al alarmTyNoSpace = true ∧ capRefusedLE e then [] else [e]) ++
+      dropCappedFrom (alarmStepLE al e) es
+
+theorem alarmEntryStep_above (c₀ : w64) (al : AlarmSet) (m : EntryModel) (hm : uint.Z c₀ < uint.Z m.index) :
+    alarmEntryStep c₀ al m = alarmStepLE al m.toLE := by
+  unfold alarmEntryStep alarmStepLE
+  simp only [EntryModel.toLE, hm, and_true]
+  rfl
+
+theorem alarmEntryStep_dataNil (c₀ : w64) (al : AlarmSet) (m : EntryModel) (h : m.data = []) :
+    alarmEntryStep c₀ al m = al := by
+  unfold alarmEntryStep
+  rw [if_neg (fun hc => hc.2.1 h)]
+
+/-- **The capped mask commutes with the requested entries**: above the start, the requested entries of the
+masked log are the requested entries but the refused ones, a function of the requested entries alone. -/
+theorem opsOf_capMaskFrom (c₀ : w64) :
+    ∀ (al : AlarmSet) (A : List EntryModel), (∀ m ∈ A, uint.Z c₀ < uint.Z m.index) →
+      opsOf ((capMaskFrom c₀ al A).map EntryModel.toLE) = dropCappedFrom al (opsOf (A.map EntryModel.toLE))
+  | _, [], _ => rfl
+  | al, m :: A, h => by
+    classical
+    have hA : ∀ m' ∈ A, uint.Z c₀ < uint.Z m'.index := fun m' hm' => h m' (List.mem_cons_of_mem _ hm')
+    have hm := h m (List.mem_cons_self ..)
+    show opsOf ((capEntry c₀ al m :: capMaskFrom c₀ (alarmEntryStep c₀ al m) A).map EntryModel.toLE) = _
+    by_cases hn : m.toLE.isFiller ∨ m.toLE.isEmptyV2
+    · have hd : m.data = [] := by rcases hn with ⟨hd, -⟩ | ⟨hd, -⟩ <;> exact hd
+      have e1 : ∀ X : List EntryModel, opsOf ((m :: X).map EntryModel.toLE) = opsOf (X.map EntryModel.toLE) := by
+        intro X; rcases hn with h' | h' <;> simp [opsOf, h']
+      rw [capEntry_dataNil c₀ al m hd, alarmEntryStep_dataNil c₀ al m hd, e1, e1, opsOf_capMaskFrom c₀ al A hA]
+    · have hf : ¬ m.toLE.isFiller := fun h' => hn (Or.inl h')
+      have hv : ¬ m.toLE.isEmptyV2 := fun h' => hn (Or.inr h')
+      have e1 : opsOf ((m :: A).map EntryModel.toLE) = m.toLE :: opsOf (A.map EntryModel.toLE) := by
+        simp [opsOf, hf, hv]
+      rw [e1]
+      show _ = (if alarmHas al alarmTyNoSpace = true ∧ capRefusedLE m.toLE then [] else [m.toLE]) ++
+        dropCappedFrom (alarmStepLE al m.toLE) (opsOf (A.map EntryModel.toLE))
+      rw [← alarmEntryStep_above c₀ al m hm, ← opsOf_capMaskFrom c₀ _ A hA]
+      have hiff : (alarmHas al alarmTyNoSpace = true ∧ m.typ = W32 0 ∧ m.data ≠ [] ∧ uint.Z c₀ < uint.Z m.index ∧
+          ∃ rq, apply.irrDecode m.data = some rq ∧ apply.cappedRefuses rq = true) ↔
+          (alarmHas al alarmTyNoSpace = true ∧ capRefusedLE m.toLE) := by
+        simp only [capRefusedLE, EntryModel.toLE]
+        exact ⟨fun ⟨a, b, c, _, d⟩ => ⟨a, b, c, d⟩, fun ⟨a, b, c, d⟩ => ⟨a, b, c, hm, d⟩⟩
+      by_cases hc : alarmHas al alarmTyNoSpace = true ∧ capRefusedLE m.toLE
+      · rw [if_pos hc]
+        have hce : capEntry c₀ al m = { m with data := [] } := by
+          unfold capEntry; rw [if_pos (hiff.2 hc)]
+        have hfm : ({ m with data := [] } : EntryModel).toLE.isFiller := ⟨rfl, hc.2.1⟩
+        rw [hce]
+        simp [opsOf, hfm]
+      · rw [if_neg hc]
+        have hce : capEntry c₀ al m = m := by
+          unfold capEntry; rw [if_neg (fun h' => hc (hiff.1 h'))]
+        rw [hce]
+        simp [opsOf, hf, hv]
+
 /-- **The KV model of two logs with the same requested entries** is the same (2026-10-27): the
 server's two logs (`srvEqv`), its start's consistent index at most the start index. -/
 theorem kvFold_eqv (γ : ServerRaftNames) (γk : KVNames) (A B : List EntryModel)
@@ -437,11 +635,50 @@ theorem kvFold_eqv (γ : ServerRaftNames) (γk : KVNames) (A B : List EntryModel
       claimMaskFrom_forall hA' (fun m hm => hA' m hm)
     have hmB : ∀ m ∈ claimMask γk.c0 B, uint.Z γk.c0 < uint.Z m.index :=
       claimMaskFrom_forall hB' (fun m hm => hB' m hm)
+    have hkA : ∀ m ∈ kvMask γk.c0 A, uint.Z γk.c0 < uint.Z m.index :=
+      kvMask_forall hA' (fun m hm => hA' m hm)
+    have hkB : ∀ m ∈ kvMask γk.c0 B, uint.Z γk.c0 < uint.Z m.index :=
+      kvMask_forall hB' (fun m hm => hB' m hm)
     unfold kvFold
-    rw [kvRaftOfOn_ops γk.c0 γk.ch0 _ _ hmA, kvRaftOfOn_ops γk.c0 γk.ch0 _ _ hmB]
+    rw [kvRaftOfOn_ops γk.c0 γk.ch0 _ _ hkA, kvRaftOfOn_ops γk.c0 γk.ch0 _ _ hkB]
+    -- (#89 step 3) the capped mask too commutes with `opsOf` (`opsOf_capMaskFrom`)
+    show (opsOf ((capMaskFrom γk.c0 [] (claimMask γk.c0 A)).map EntryModel.toLE)).foldl _ _ =
+      (opsOf ((capMaskFrom γk.c0 [] (claimMask γk.c0 B)).map EntryModel.toLE)).foldl _ _
+    rw [opsOf_capMaskFrom _ _ _ hmA, opsOf_capMaskFrom _ _ _ hmB]
     unfold claimMask
     rw [opsOf_claimMaskFrom _ _ A hA', opsOf_claimMaskFrom _ _ B hB', hops]
   exact hst
+
+/-- **The alarm set over the requested entries** (#89 step 3 P3): above the start, the alarm fold is a fold over
+the requested entries alone. -/
+theorem alarmsAfter_ops (c₀ : w64) :
+    ∀ (al : AlarmSet) (A : List EntryModel), (∀ m ∈ A, uint.Z c₀ < uint.Z m.index) →
+      alarmsAfter c₀ al A = (opsOf (A.map EntryModel.toLE)).foldl alarmStepLE al
+  | _, [], _ => rfl
+  | al, m :: A, h => by
+    have hA : ∀ m' ∈ A, uint.Z c₀ < uint.Z m'.index := fun m' hm' => h m' (List.mem_cons_of_mem _ hm')
+    have hm := h m (List.mem_cons_self ..)
+    show alarmsAfter c₀ (alarmEntryStep c₀ al m) A = _
+    by_cases hn : m.toLE.isFiller ∨ m.toLE.isEmptyV2
+    · have hd : m.data = [] := by rcases hn with ⟨hd, -⟩ | ⟨hd, -⟩ <;> exact hd
+      have e1 : opsOf ((m :: A).map EntryModel.toLE) = opsOf (A.map EntryModel.toLE) := by
+        rcases hn with h' | h' <;> simp [opsOf, h']
+      rw [alarmEntryStep_dataNil c₀ al m hd, e1]
+      exact alarmsAfter_ops c₀ al A hA
+    · have hf : ¬ m.toLE.isFiller := fun h' => hn (Or.inl h')
+      have hv : ¬ m.toLE.isEmptyV2 := fun h' => hn (Or.inr h')
+      have e1 : opsOf ((m :: A).map EntryModel.toLE) = m.toLE :: opsOf (A.map EntryModel.toLE) := by
+        simp [opsOf, hf, hv]
+      rw [e1, List.foldl_cons, alarmEntryStep_above c₀ al m hm]
+      exact alarmsAfter_ops c₀ _ A hA
+
+/-- **Logs with the same requested entries have the same alarm set.** -/
+theorem kvAlarms_eqv (γ : ServerRaftNames) (c₀ : w64) (A B : List EntryModel)
+    (h : srvEqv γ A B) (hc : uint.Z c₀ ≤ uint.Z γ.ai0) : kvAlarms c₀ A = kvAlarms c₀ B := by
+  obtain ⟨hA, hB, hops⟩ := h
+  unfold kvAlarms
+  rw [alarmsAfter_ops c₀ [] A (srvIdxOkW_above _ _ A hA hc), alarmsAfter_ops c₀ [] B (srvIdxOkW_above _ _ B hB hc),
+    hops]
 
 theorem kvModel_eqv (γ : ServerRaftNames) (γk : KVNames) (A B : List EntryModel)
     (h : srvEqv γ A B) (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0) :
@@ -758,615 +995,6 @@ theorem kvDep_client (γk : KVNames) (rq : apply.IRRModel) (op : KVOp) (σ : KVS
     iintro #Hdi Hd -
     iapply kvDep_sub γk _ _ _ (List.filter_append_perm _ _) E hE $$ Hdi Hd
 
-/-- **The commit step (G4): a compaction proposal's update** over the KV invariant (`reqPropOk`'s
-compaction form: the cluster's mode on, in M2's scope, of a good shape, at a reached revision `r`),
-for data claimed under the request's id, as `kv_prop_auW`'s arms.
-The entry leaves the model (a compaction is no write: `kvModelSt_snoc_nonwrite`), is plain in the
-mode (`plainLogM`), and its claim (`cmpEntryOk`) is the leading step's bound, placed below the
-committed log. The result is `True`. -/
-theorem kv_prop_au_cmp (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
-    (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : reqDataOk d rq)
-    (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
-    (ha : attrIdOk γ.raft.cfg rq) (E : CoPset) (hE1 : ↑kvcN ⊆ E) (hE2 : ↑srvRaftN ⊆ E)
-    (r : w64) (hr : rq.compaction = some r)
-    (hform : compactPropOk rq ∧ rqShape γk.lm rq) :
-    ⊢ kvInvOff (GF := GF) γ γk -∗ kvCertInvOff γ γk -∗ srvRaftLogInv γ -∗
-      idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ kvRevLbZ γk (sint.Z r + γk.cret) ={E}=∗
-      srvPropAu1 γ d (fun _ => iprop(True)) := by
-  have Hdisj := kvN_raftN
-  iintro #Hinv #Hci #Hrl #Hcl #Hreg #Hr
-  iunfold kvRevLbZ at Hr
-  icases Hr with ⟨%L₀, #HL0, %HL0r⟩
-  imodintro
-  unfold srvPropAu1
-  iauintro
-  unfold atomic_acc
-  iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
-  have HkvM := kvMainN_sub
-  iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
-  -- the revision's bound, on the cluster's requested log (the invariant's tie), below the log
-  have hrl : γk.rlog = γ.raft.log := Hok.2.2.2.2.2.2.1
-  ihave #HL0' : srvReqLogLb γ L₀ $$ []
-  · unfold srvReqLogLb; rw [← hrl]; iexact HL0
-  icases srvReqLogLb_prefix γ L L₀ $$ [$HL $HL0'] with ⟨HL, %Hpre⟩
-  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
-  iintro Hmask
-  iexists L
-  iframe HL
-  isplit
-  · iintro HL
-    imod Hmask with -
-    imod Hclose $$ [HL Hσ HG] with -
-    · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
-    imodintro
-    itrivial
-  · iintro %e ⟨%He, HL⟩
-    imod Hmask with -
-    obtain ⟨het, hed, hidx, hsz⟩ := He
-    have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.1 hidx (Or.inl het)
-    have hent : kvModelSt γk (L ++ [e]) = kvModelSt γk L := by
-      apply kvModelSt_snoc_nonwrite
-      right; right
-      intro rq' h
-      rw [hed, hdec] at h
-      cases h
-      exact compactPropOk_nonwrite rq hform.1
-    -- the entry's claim: its revision one of the model's before it
-    have hclaim : cmpEntryOk γk L e := by
-      intro _ _ rq' h _
-      rw [hed, hdec] at h
-      cases h
-      refine ⟨hform.1, fun r' hr' => ?_⟩
-      rw [hr] at hr'
-      cases hr'
-      have h1 := HL0r
-      have h2 := (kvModel_prefix γk L₀ L Hpre).length_le
-      omega
-    -- plain in the mode: a compaction in M2's scope
-    have hplain : plainEntryM γk.lm e := by
-      intro _ _ rq' h
-      rw [hed, hdec] at h
-      cases h
-      exact Or.inr (Or.inl hform.1)
-    have hsh : entryShape γk.lm e :=
-      ⟨fun _ => Or.inr ⟨rq, by rw [hed]; exact hdec, ⟨id, hid⟩, hform.2⟩, fun h => absurd het h⟩
-    ihave #Hecl : entryClaim γk.ids e $$ []
-    · iunfold entryClaim
-      iright
-      iexists rq, id, γf, γk.ids.key
-      rw [hed]
-      iunfold idClaim at Hcl
-      iframe Hcl Hreg
-      ipureintro; exact ⟨hdec, hid⟩
-    ihave #Hw' := kvWork_snoc' γ.raft γk L e hsh (fun h => absurd het h)
-      (entryPutsOk_of_data e d rq hed hdec hk) (attrEntryOk_of _ e d rq hed hdec ha)
-      (fun w => entryInW_of_data w e d rq hed hdec
-        (reqInW_of_nonwrite w rq (compactPropOk_nonwrite rq hform.1))) $$ Hw Hecl
-    ihave Hgo := grantIdOwn_cmp (GF := GF) γk rq hform.1
-    ihave HG := kvGrantDep_snoc γk L e d rq het hed hdec (by rw [hent]) $$ HG Hgo
-    imod Hclose $$ [HL Hσ HG] with -
-    · inext
-      iexists L ++ [e]
-      rw [hent]
-      iframe HL Hσ Hw' HG
-      ipureintro
-      obtain ⟨hpl, -, hc0, hch, h0, hcl, hrl', hao, hsm⟩ := Hok
-      refine ⟨fun m hm => ?_, hidx', hc0, hch, h0, cmpLogOk_snoc γk L e hcl hclaim, hrl', hao,
-        kvLogSmall_snoc γk L e hsm (by omega)⟩
-      rw [List.mem_append, List.mem_singleton] at hm
-      rcases hm with hm | hm
-      · exact hpl m hm
-      · subst hm; exact hplain
-    imodintro
-    iintro !>
-    itrivial
-
-/-- **A write proposal's update, from the KV invariant** (see the file header): since D19c
-(2026-10-18) for data claimed under the request's id (`idClaim`), which the invariant keeps with
-the request's shape (`reqPropOkW`'s `rqShape`). -/
-theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : apply.IRRModel)
-    (Qr : List EntryModel → IProp GF) (hd : d ≠ []) (hdec : apply.irrDecode d = some rq)
-    (hk : reqDataOk d rq)
-    (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
-    (ha : attrIdOk γ.raft.cfg rq) (E : CoPset) (hE : ↑kvN ⊆ E) :
-    ⊢ kvInvOff (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ reqPropOkW γk rq Qr ={E}=∗
-      srvPropAu1 γ d Qr := by
-  have Hdisj := kvN_raftN
-  iintro #Hinv #Hcl #Hreg Hok
-  -- the entry's workload facts, whichever case
-  have hsh : ∀ e : EntryModel, e.typ = W32 0 → e.data = d → rqShape γk.lm rq → entryShape γk.lm e := by
-    intro e het hed hs
-    refine ⟨fun _ => Or.inr ⟨rq, by rw [hed]; exact hdec, ⟨id, hid⟩, hs⟩, fun h => absurd het h⟩
-  ihave #Hecl : iprop(∀ e : EntryModel, ⌜e.data = d⌝ -∗ entryClaim γk.ids e) $$ []
-  · iintro %e %hed
-    iunfold entryClaim
-    iright
-    iexists rq, id, γf, γk.ids.key
-    rw [hed]
-    iunfold idClaim at Hcl
-    iframe Hcl Hreg
-    ipureintro; exact ⟨hdec, hid⟩
-  iunfold reqPropOkW at Hok
-  icases Hok with (%Hno | ⟨%op, %Q, %Hop, ⟨%wl, #Hpin, %Hwl⟩, #Hau⟩ | ⟨%op, %Q, %γc, %Hop, ⟨%wl, #Hpin, %Hwl⟩, Hau⟩)
-  · -- no KV write
-    obtain ⟨hplain, hnw, hshape, hQr⟩ := Hno
-    subst hQr
-    imodintro
-    unfold srvPropAu1
-    iauintro
-    unfold atomic_acc
-    iunfold kvInvOff at Hinv
-    icases Hinv with ⟨#Hinv, #HinvSh, -⟩
-    have HkvM := kvMainN_sub
-    iinv Hinv with >Hi Hclose
-    icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
-    isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-    iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
-    iintro Hmask
-    iexists L
-    iframe HL
-    isplit
-    · iintro HL
-      imod Hmask with -
-      imod Hclose $$ [HL Hσ HG] with -
-      · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
-      imodintro
-      itrivial
-    · iintro %e ⟨%He, HL⟩
-      imod Hmask with -
-      obtain ⟨het, hed, hidx, hsz⟩ := He
-      have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.1 hidx (Or.inl het)
-      have hent : kvModelSt γk (L ++ [e]) = kvModelSt γk L := by
-        apply kvModelSt_snoc_nonwrite
-        right; right
-        intro rq' h
-        rw [hed, hdec] at h
-        cases h
-        exact hnw
-      ihave #Hw' := kvWork_snoc' γ.raft γk L e (hsh e het hed hshape)
-        (fun h => absurd het h) (entryPutsOk_of_data e d rq hed hdec hk) (attrEntryOk_of _ e d rq hed hdec ha)
-        (fun w => entryInW_of_data w e d rq hed hdec (reqInW_of_nonwrite w rq hnw)) $$ Hw (Hecl $$ %e %hed)
-      ihave Hgo := grantIdOwn_plain (GF := GF) γk rq hplain
-      ihave HG := kvGrantDep_snoc γk L e d rq het hed hdec (by rw [hent]) $$ HG Hgo
-      imod Hclose $$ [HL Hσ HG] with -
-      · inext
-        iexists L ++ [e]
-        rw [hent]
-        iframe HL Hσ Hw' HG
-        ipureintro
-        exact kvInv_facts_snoc γ γk L e Hok hidx' (plainEntryM_of _ _ (plainEntry_of_data _ d rq hed hdec hplain))
-          (cmpEntryOk_plain γk L e (plainEntry_of_data _ d rq hed hdec hplain)) (by omega)
-      imodintro
-      iintro !>
-      itrivial
-  · -- a plain write, with its client's update
-    obtain ⟨hplain, hop, hshape, hQr⟩ := Hop
-    subst hQr
-    iunfold kvOpAu at Hau
-    iunfold kvAu at Hau
-    imodintro
-    unfold srvPropAu1
-    iauintro
-    unfold atomic_acc
-    iunfold kvInvOff at Hinv
-    icases Hinv with ⟨#Hinv, #HinvSh, -⟩
-    have HkvM := kvMainN_sub
-    iinv Hinv with >Hi Hclose
-    icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
-    imod (fupd_mask_subseteq (kvN_diff_main (⊤ \ ↑srvRaftN))) with Hsb
-    ihave Hacc := aupd_aacc $$ Hau
-    unfold atomic_acc
-    imod Hacc with Hacc
-    isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
-    icases Hacc with ⟨%σ, Hc, Hucl⟩
-    iunfold etcdKV at Hc
-    ihave %Hag := ghostVar_agree γk.st _ _ _ _ $$ Hσ Hc
-    isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-    imodintro
-    iexists L
-    iframe HL
-    isplit
-    · iintro HL
-      icases Hucl with ⟨Habort, -⟩
-      imod Habort $$ [Hc] with -
-      · iunfold etcdKV; iexact Hc
-      imod Hsb with -
-      imod Hclose $$ [HL Hσ HG] with -
-      · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
-      imodintro
-      itrivial
-    · iintro %e ⟨%He, HL⟩
-      icases Hucl with ⟨-, Hcommit⟩
-      isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
-      obtain ⟨het, hed, hidx, hsz⟩ := He
-      have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.1 hidx (Or.inl het)
-      imod ghostVar_update_halves (kvOpStep op σ) γk.st _ _ $$ Hσ Hc with ⟨Hσ, Hc⟩
-      imod Hcommit $$ [Hc] with #HQ
-      · iunfold etcdKV; isplitl [Hc]
-        · iexact Hc
-        · ipureintro; rw [← Hag]; exact kvRoom_model γk L Hok.2.2.2.2.2.2.2.2
-      have hdata : e.data ≠ [] := by rw [hed]; exact hd
-      have hidxe : uint.Z γk.c0 < uint.Z e.index := by
-        have := Hok.2.2.1
-        omega
-      have hst : kvModelSt γk (L ++ [e]) = kvOpStep op σ := by
-        rw [kvModel_snoc_state γk L e rq Hok.2.2.2.1 Hok.2.2.2.2.1.1 het hdata
-          (by rw [hed]; exact hdec) hidxe (noAuthEnable_of_plainLogM _ L Hok.1)
-          (fun h => by rcases (plainReqL_facts _ rq hplain).2.2 with h' | h' | h' | h' | h' <;> rw [h'] at h <;> cases h), Hag]
-        unfold kvReqStep; rw [hop]
-      ihave #Hw' := kvWork_snoc γ.raft γk L e (hsh e het hed hshape)
-        (fun h => absurd het h) (entryPutsOk_of_data e d rq hed hdec hk) (attrEntryOk_of _ e d rq hed hdec ha)
-        wl (fun w hw => entryInW_of_data w e d rq hed hdec (Hwl w hw)) $$ Hw (Hecl $$ %e %hed) Hpin
-      ihave Hgo := grantIdOwn_nonGrant (GF := GF) γk rq (fun hk => by
-        have h := (plainReqL_facts _ rq hplain).2.2; rw [hk] at h; simp [putgetKind] at h)
-      ihave HG := kvGrantDep_snoc γk L e d rq het hed hdec (by
-        rw [hst, ← Hag]
-        exact depIds_isKV γk op (reqKVOp_opIsKV hop
-          (by rcases (plainReqL_facts _ rq hplain).2.2 with h' | h' | h' | h' | h' <;> rw [h'] <;> decide)
-          (by rcases (plainReqL_facts _ rq hplain).2.2 with h' | h' | h' | h' | h' <;> rw [h'] <;> decide)) _) $$ HG Hgo
-      imod Hsb with -
-      imod Hclose $$ [HL Hσ HG] with -
-      · inext
-        iexists L ++ [e]
-        rw [hst]
-        iframe HL Hσ Hw' HG
-        ipureintro
-        exact kvInv_facts_snoc γ γk L e Hok hidx' (plainEntryM_of_data _ e d rq hed hdec hplain)
-          (cmpEntryOk_of_data γk L _ e d rq hed hdec hplain) (by omega)
-      imodintro
-      iintro !>
-      rw [Hag]
-      iexact HQ
-  · -- (D21 M6) a plain write, with its client's update fired at most once, the result left at
-    -- its token
-    obtain ⟨hplain, hop, hshape, hQr⟩ := Hop
-    subst hQr
-    iunfold kvOpAu1 at Hau
-    iunfold kvAu1 at Hau
-    imodintro
-    unfold srvPropAu1
-    iauintro
-    unfold atomic_acc
-    iunfold kvInvOff at Hinv
-    icases Hinv with ⟨#Hinv, #HinvSh, -⟩
-    have HkvM := kvMainN_sub
-    iinv Hinv with >Hi Hclose
-    icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
-    imod (fupd_mask_subseteq (kvN_diff_main (⊤ \ ↑srvRaftN))) with Hsb
-    ihave Hacc := aupd_aacc $$ Hau
-    unfold atomic_acc
-    imod Hacc with Hacc
-    isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
-    icases Hacc with ⟨%σ, Hc, Hucl⟩
-    iunfold etcdKV at Hc
-    ihave %Hag := ghostVar_agree γk.st _ _ _ _ $$ Hσ Hc
-    isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-    imodintro
-    iexists L
-    iframe HL
-    isplit
-    · iintro HL
-      icases Hucl with ⟨Habort, -⟩
-      imod Habort $$ [Hc] with Hau
-      · iunfold etcdKV; iexact Hc
-      imod Hsb with -
-      imod Hclose $$ [HL Hσ HG] with -
-      · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
-      imodintro
-      iexact Hau
-    · iintro %e ⟨%He, HL⟩
-      icases Hucl with ⟨-, Hcommit⟩
-      isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
-      obtain ⟨het, hed, hidx, hsz⟩ := He
-      have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.1 hidx (Or.inl het)
-      imod ghostVar_update_halves (kvOpStep op σ) γk.st _ _ $$ Hσ Hc with ⟨Hσ, Hc⟩
-      imod Hcommit $$ [Hc] with HQ
-      · iunfold etcdKV; isplitl [Hc]
-        · iexact Hc
-        · ipureintro; rw [← Hag]; exact kvRoom_model γk L Hok.2.2.2.2.2.2.2.2
-      imod kvRes_alloc γc Q σ _ $$ HQ with #HQ
-      have hdata : e.data ≠ [] := by rw [hed]; exact hd
-      have hidxe : uint.Z γk.c0 < uint.Z e.index := by
-        have := Hok.2.2.1
-        omega
-      have hst : kvModelSt γk (L ++ [e]) = kvOpStep op σ := by
-        rw [kvModel_snoc_state γk L e rq Hok.2.2.2.1 Hok.2.2.2.2.1.1 het hdata
-          (by rw [hed]; exact hdec) hidxe (noAuthEnable_of_plainLogM _ L Hok.1)
-          (fun h => by rcases (plainReqL_facts _ rq hplain).2.2 with h' | h' | h' | h' | h' <;> rw [h'] at h <;> cases h), Hag]
-        unfold kvReqStep; rw [hop]
-      ihave #Hw' := kvWork_snoc γ.raft γk L e (hsh e het hed hshape)
-        (fun h => absurd het h) (entryPutsOk_of_data e d rq hed hdec hk) (attrEntryOk_of _ e d rq hed hdec ha)
-        wl (fun w hw => entryInW_of_data w e d rq hed hdec (Hwl w hw)) $$ Hw (Hecl $$ %e %hed) Hpin
-      ihave Hgo := grantIdOwn_nonGrant (GF := GF) γk rq (fun hk => by
-        have h := (plainReqL_facts _ rq hplain).2.2; rw [hk] at h; simp [putgetKind] at h)
-      ihave HG := kvGrantDep_snoc γk L e d rq het hed hdec (by
-        rw [hst, ← Hag]
-        exact depIds_isKV γk op (reqKVOp_opIsKV hop
-          (by rcases (plainReqL_facts _ rq hplain).2.2 with h' | h' | h' | h' | h' <;> rw [h'] <;> decide)
-          (by rcases (plainReqL_facts _ rq hplain).2.2 with h' | h' | h' | h' | h' <;> rw [h'] <;> decide)) _) $$ HG Hgo
-      imod Hsb with -
-      imod Hclose $$ [HL Hσ HG] with -
-      · inext
-        iexists L ++ [e]
-        rw [hst]
-        iframe HL Hσ Hw' HG
-        ipureintro
-        exact kvInv_facts_snoc γ γk L e Hok hidx' (plainEntryM_of_data _ e d rq hed hdec hplain)
-          (cmpEntryOk_of_data γk L _ e d rq hed hdec hplain) (by omega)
-      imodintro
-      iintro !>
-      rw [Hag]
-      iexact HQ
-
-/-- **A lease-primary claim's update, from the KV invariant** (lease timing S5 stage B, ledger 2026-12-07,
-"the proposal and entry predicates admit a `LeasePrimary` request"): the claim is no write, so the commit
-keeps the KV state's ghost variable (`kvModelSt_snoc_nonwrite`) and needs no client's update nor the share;
-the entry is plain in every mode (`plainEntryM`'s claim disjunct), of a good shape, claims nothing. The
-result is `True`. -/
-theorem kv_prop_au_primary (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
-    (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : reqDataOk d rq)
-    (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
-    (E : CoPset) (hE : ↑kvN ⊆ E)
-    (hform : (primaryPropOk rq ∨ alarmGetPropOk rq) ∧ rqShape γk.lm rq) :
-    ⊢ kvInvOff (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id ={E}=∗
-      srvPropAu1 γ d (fun _ => iprop(True)) := by
-  have Hdisj := kvN_raftN
-  have hkk : apply.dispatchKind rq = .leasePrimary ∨ apply.dispatchKind rq = .alarm :=
-    hform.1.imp (fun h => h.1) (fun h => h.1)
-  have hnw : ¬ writeKind (apply.dispatchKind rq) :=
-    hform.1.elim (primaryPropOk_nonwrite rq) (alarmGetPropOk_nonwrite rq)
-  iintro #Hinv #Hcl #Hreg
-  imodintro
-  unfold srvPropAu1
-  iauintro
-  unfold atomic_acc
-  iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, -⟩
-  have HkvM := kvMainN_sub
-  iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
-  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
-  iintro Hmask
-  iexists L
-  iframe HL
-  isplit
-  · iintro HL
-    imod Hmask with -
-    imod Hclose $$ [HL Hσ HG] with -
-    · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
-    imodintro
-    itrivial
-  · iintro %e ⟨%He, HL⟩
-    imod Hmask with -
-    obtain ⟨het, hed, hidx, hsz⟩ := He
-    have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.1 hidx (Or.inl het)
-    have hst : kvModelSt γk (L ++ [e]) = kvModelSt γk L :=
-      kvModelSt_snoc_nonwrite γk L e (Or.inr (Or.inr fun rq' h => by
-        rw [hed, hdec] at h; cases h; exact hnw))
-    -- no compaction: the entry claims nothing
-    have hclaim : cmpEntryOk γk L e := by
-      intro _ _ rq' h hkd
-      rw [hed, hdec] at h
-      cases h
-      rcases hkk with hkk | hkk <;> rw [hkk] at hkd <;> cases hkd
-    -- plain in every mode: a lease-primary claim or an alarm read
-    have hplain : plainEntryM γk.lm e := by
-      intro _ _ rq' h
-      rw [hed, hdec] at h
-      cases h
-      rcases hform.1 with h1 | h1
-      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h1))))
-      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr h1))))
-    have hsh : entryShape γk.lm e :=
-      ⟨fun _ => Or.inr ⟨rq, by rw [hed]; exact hdec, ⟨id, hid⟩, hform.2⟩, fun h => absurd het h⟩
-    ihave #Hecl : entryClaim γk.ids e $$ []
-    · iunfold entryClaim
-      iright
-      iexists rq, id, γf, γk.ids.key
-      rw [hed]
-      iunfold idClaim at Hcl
-      iframe Hcl Hreg
-      ipureintro; exact ⟨hdec, hid⟩
-    ihave #Hw' := kvWork_snoc' γ.raft γk L e hsh (fun h => absurd het h)
-      (entryPutsOk_of_data e d rq hed hdec hk)
-      (attrEntryOk_of _ e d rq hed hdec (attrIdOk_of_kind _ rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)))
-      (fun w => entryInW_of_data w e d rq hed hdec
-        (reqInW_of_kind w rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
-          (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
-          (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide))) $$ Hw Hecl
-    ihave Hgo : grantIdOwn γk rq $$ []
-    · iapply grantIdOwn_nonGrant (GF := GF) γk rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
-    ihave HG := kvGrantDep_snoc γk L e d rq het hed hdec (by rw [hst]) $$ HG Hgo
-    imod Hclose $$ [HL Hσ HG] with -
-    · inext
-      iexists L ++ [e]
-      rw [hst]
-      iframe HL Hσ Hw' HG
-      ipureintro
-      obtain ⟨hpl, -, hc0, hch, h0, hcl, hrl', hao, hsm⟩ := Hok
-      refine ⟨fun m hm => ?_, hidx', hc0, hch, h0, cmpLogOk_snoc γk L e hcl hclaim, hrl', hao,
-        kvLogSmall_snoc γk L e hsm (by omega)⟩
-      rw [List.mem_append, List.mem_singleton] at hm
-      rcases hm with hm | hm
-      · exact hpl m hm
-      · subst hm; exact hplain
-    imodintro
-    iintro !>
-    itrivial
-
-/-- **A client's lease proposal's update, from the KV invariant** (`reqPropOkL`'s first form; #90, the
-deposited-update design, ledgers 2026-12-07 and 2026-12-08): a client's grant or claim-`0` revocation, never skipped
-by the claim (`not_revokeSkipped_client`), steps the KV state by its operation (`kvModel_snoc_state_ns`); the commit
-fires the client's update, its result left at the token `γc` at the state of the log before the entry, and steps
-the deposits (`kvDep_client`: a revocable-mode grant that succeeds deposits its lease's revocation, a revocation drops
-the lease's); the entry is plain in the modes, of a good shape, claims nothing, and the grant's generated id's claim
-right goes to `kvGrantIds`. -/
-theorem kv_prop_au_leaseC (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : apply.IRRModel)
-    (hd : d ≠ []) (hdec : apply.irrDecode d = some rq) (hk : reqDataOk d rq)
-    (id : w64) (γf : GName) (hid : apply.irrId rq = some id) (E : CoPset) (hE : ↑kvN ⊆ E)
-    (op : KVOp) (Q : KVState → IProp GF) (γc : GName)
-    (hform : (grantPropOk γk.lm rq ∨ (revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim = W64 0)) ∧
-      rqShape γk.lm rq)
-    (hop : reqKVOp rq = some op) :
-    ⊢ kvInvOff (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ grantIdOwn γk rq -∗
-      grantDepOwn γk rq -∗ kvAu1 γk (kvOpStep op) Q ={E}=∗
-      srvPropAu1 γ d (fun L => kvRes γc Q (kvModelSt γk L)) := by
-  have Hdisj := kvN_raftN
-  have hkk : apply.dispatchKind rq = .leaseGrant ∨ apply.dispatchKind rq = .leaseRevoke := by
-    rcases hform.1 with hg | hr
-    · exact Or.inl hg.2.1
-    · exact Or.inr hr.1.2.1
-  have hgr : grantPropOk γk.lm rq ∨ revokePropOk γk.lm rq := by
-    rcases hform.1 with hg | hr
-    · exact Or.inl hg
-    · exact Or.inr hr.1
-  have hns : apply.dispatchKind rq ≠ .leaseRevoke ∨ rq.leaseRevokeClaim = W64 0 := by
-    rcases hform.1 with hg | hr
-    · left; rw [hg.2.1]; decide
-    · exact Or.inr hr.2
-  have hdepE := kvDepN_sub_main (⊤ \ ↑srvRaftN) Hdisj
-  iintro #Hinv #Hcl #Hreg Hgo Hdep Hau
-  iunfold kvAu1 at Hau
-  imodintro
-  unfold srvPropAu1
-  iauintro
-  unfold atomic_acc
-  iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #Hdi, -⟩
-  have HkvM := kvMainN_sub
-  iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
-  imod (fupd_mask_subseteq (kvN_diff_main (⊤ \ ↑srvRaftN))) with Hsb
-  ihave Hacc := aupd_aacc $$ Hau
-  unfold atomic_acc
-  imod Hacc with Hacc
-  isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
-  icases Hacc with ⟨%σ, Hc, Hucl⟩
-  iunfold etcdKV at Hc
-  ihave %Hag := ghostVar_agree γk.st _ _ _ _ $$ Hσ Hc
-  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-  imodintro
-  iexists L
-  iframe HL
-  isplit
-  · iintro HL
-    icases Hucl with ⟨Habort, -⟩
-    imod Habort $$ [Hc] with Hau
-    · iunfold etcdKV; iexact Hc
-    imod Hsb with -
-    imod Hclose $$ [HL Hσ HG] with -
-    · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
-    imodintro
-    iframe Hgo Hdep
-    iexact Hau
-  · iintro %e ⟨%He, HL⟩
-    icases Hucl with ⟨-, Hcommit⟩
-    isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
-    obtain ⟨het, hed, hidx, hsz⟩ := He
-    have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.1 hidx (Or.inl het)
-    imod ghostVar_update_halves (kvOpStep op σ) γk.st _ _ $$ Hσ Hc with ⟨Hσ, Hc⟩
-    imod Hcommit $$ [Hc] with HQ
-    · iunfold etcdKV; isplitl [Hc]
-      · iexact Hc
-      · ipureintro; rw [← Hag]; exact kvRoom_model γk L Hok.2.2.2.2.2.2.2.2
-    imod kvRes_alloc γc Q σ _ $$ HQ with #HQ
-    have hdata : e.data ≠ [] := by rw [hed]; exact hd
-    have hidxe : uint.Z γk.c0 < uint.Z e.index := by
-      have := Hok.2.2.1
-      omega
-    have hst : kvModelSt γk (L ++ [e]) = kvOpStep op σ := by
-      rw [kvModel_snoc_state_ns γk L e rq Hok.2.2.2.1 Hok.2.2.2.2.1.1 het hdata
-        (by rw [hed]; exact hdec) hidxe (noAuthEnable_of_plainLogM _ L Hok.1)
-        (not_revokeSkipped_client hed hdec hns), Hag]
-      unfold kvReqStep; rw [hop]
-    -- the deposits stepped by the operation
-    imod Hsb with -
-    iunfold kvGrantDep at HG
-    icases HG with ⟨HG, HD⟩
-    iunfold kvDepHalf at HD
-    imod kvDep_client γk rq op (kvModelSt γk L) _ hdepE hop hkk $$ Hdi HD Hdep with HD
-    ihave HG := kvGrantIds_snoc γk L e d rq het hed hdec $$ HG Hgo
-    ihave HG' : kvGrantDep γk (L ++ [e]) $$ [HG HD]
-    · iunfold kvGrantDep
-      iframe HG
-      iunfold kvDepHalf
-      rw [hst, ← Hag]
-      iexact HD
-    -- no compaction: the entry claims nothing
-    have hclaim : cmpEntryOk γk L e := by
-      intro _ _ rq' h hkd
-      rw [hed, hdec] at h
-      cases h
-      rcases hkk with hkk | hkk <;> rw [hkk] at hkd <;> cases hkd
-    -- plain in the modes: a grant in a granting cluster
-    have hplain : plainEntryM γk.lm e := by
-      intro _ _ rq' h
-      rw [hed, hdec] at h
-      cases h
-      rcases hgr with hg | hr
-      · exact Or.inr (Or.inr (Or.inl hg))
-      · exact Or.inr (Or.inr (Or.inr (Or.inl hr)))
-    have hsh : entryShape γk.lm e :=
-      ⟨fun _ => Or.inr ⟨rq, by rw [hed]; exact hdec, ⟨id, hid⟩, hform.2⟩, fun h => absurd het h⟩
-    ihave #Hecl : entryClaim γk.ids e $$ []
-    · iunfold entryClaim
-      iright
-      iexists rq, id, γf, γk.ids.key
-      rw [hed]
-      iunfold idClaim at Hcl
-      iframe Hcl Hreg
-      ipureintro; exact ⟨hdec, hid⟩
-    ihave #Hw' := kvWork_snoc' γ.raft γk L e hsh (fun h => absurd het h)
-      (entryPutsOk_of_data e d rq hed hdec hk)
-      (attrEntryOk_of _ e d rq hed hdec (attrIdOk_of_kind _ rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)))
-      (fun w => entryInW_of_data w e d rq hed hdec
-        (reqInW_of_kind w rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
-          (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
-          (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide))) $$ Hw Hecl
-    ihave Hσ : ghostVar γk.st (1 : Qp).half (kvModelSt γk (L ++ [e])) $$ [Hσ]
-    · rw [hst]; iexact Hσ
-    imod Hclose $$ [HL Hσ HG'] with -
-    · inext
-      iexists L ++ [e]
-      iframe HL Hσ Hw' HG'
-      ipureintro
-      obtain ⟨hpl, -, hc0, hch, h0, hcl, hrl', hao, hsm⟩ := Hok
-      refine ⟨fun m hm => ?_, hidx', hc0, hch, h0, cmpLogOk_snoc γk L e hcl hclaim, hrl', hao,
-        kvLogSmall_snoc γk L e hsm (by omega)⟩
-      rw [List.mem_append, List.mem_singleton] at hm
-      rcases hm with hm | hm
-      · exact hpl m hm
-      · subst hm; exact hplain
-    imodintro
-    iintro !>
-    rw [Hag]
-    iexact HQ
-
-/-- **A result predicate of the KV model of the log is one the server's two logs agree on**
-(2026-10-27): the KV invariant keeps the start's consistent index at most the start index
-(`kvModel_eqv`). -/
-theorem kv_qinv (γ : ServerRaftNames) (γk : KVNames) (Q : KVState → IProp GF) :
-    ⊢ kvInvOff (GF := GF) γ γk -∗ srvQInv γ (fun L => Q (kvModelSt γk L)) := by
-  iintro #Hinv
-  iunfold srvQInv
-  iintro !> %A %B %Hab #HA
-  iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
-  have HkvM := kvMainN_sub
-  iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
-  imod Hclose $$ [HL Hσ HG] with -
-  · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
-  imodintro
-  inext
-  have hAB := kvModel_eqv γ γk A B Hab Hok.2.2.1
-  rw [show kvModelSt γk B = kvModelSt γk A by unfold kvModelSt; rw [hAB.1, hAB.2]]
-  iexact HA
-
 /-- (#90 pg71) `grantOutK` read off the KV model's state `σ` and the claim `c` of the log (what it reads of it). -/
 def grantOutKAt (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) (γg : GName) (σ : KVState) (c : w64) :
     IProp GF :=
@@ -1382,58 +1010,35 @@ def grantOutKAt (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) (γg : GName) 
 theorem grantOutK_at (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) (γg : GName) (L : List EntryModel) :
     grantOutK (GF := GF) γk rq τ0 γg L = grantOutKAt γk rq τ0 γg (kvModelSt γk L) (kvClaim γk L) := rfl
 
-/-- `kv_qinv` for a result of the KV model's state and the claim of the log (#90 pg69: `grantOutK`'s). -/
-theorem kv_qinvC (γ : ServerRaftNames) (γk : KVNames) (Q : KVState → w64 → IProp GF) :
-    ⊢ kvInvOff (GF := GF) γ γk -∗ srvQInv γ (fun L => Q (kvModelSt γk L) (kvClaim γk L)) := by
-  iintro #Hinv
-  iunfold srvQInv
-  iintro !> %A %B %Hab #HA
-  iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
-  have HkvM := kvMainN_sub
-  iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
-  imod Hclose $$ [HL Hσ HG] with -
-  · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
-  imodintro
-  inext
-  have hAB := kvModel_eqv γ γk A B Hab Hok.2.2.1
-  rw [show kvModelSt γk B = kvModelSt γk A by unfold kvModelSt; rw [hAB.1, hAB.2],
-    show kvClaim γk B = kvClaim γk A from (kvClaim_eqv γ γk A B Hab Hok.2.2.1).symm]
-  iexact HA
-
 /-- The result predicates `reqPropOk` admits are of the KV model's state of the log (#90: its whole
-state `kvModelSt`, until then its log's) (#90 pg69) and of its claim (`grantOutK`'s stamp and witness). -/
+state `kvModelSt`, until then its log's), (#89 piece E) of its alarm set (a write capped at the commit) and (#90 pg69)
+of its claim (`grantOutK`'s stamp and witness). -/
 theorem reqPropOk_shape (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :
     reqPropOk (GF := GF) γk rq Qr ⊢
-      ⌜∃ Q : KVState → w64 → IProp GF, Qr = fun L => Q (kvModelSt γk L) (kvClaim γk L)⌝ := by
+      ⌜∃ Q : KVState → AlarmSet → w64 → IProp GF,
+        Qr = fun L => Q (kvModelSt γk L) (kvAlarms γk.c0 L) (kvClaim γk L)⌝ := by
   iintro Hok
   iunfold reqPropOk at Hok
-  icases Hok with (Hok | ⟨%Hc, -⟩ | Hg | %Hl | %Ha)
+  icases Hok with (Hok | ⟨%Hc, -⟩ | Hg | %Hl | ⟨%Ha, -⟩)
   rotate_left
-  · ipureintro; exact ⟨fun _ _ => iprop(True), Hc.2.2⟩
+  · ipureintro; exact ⟨fun _ _ _ => iprop(True), Hc.2.2⟩
   · iunfold reqPropOkL at Hg
     icases Hg with (⟨%op, %Q, %γc, %γg, %τ0, %Hg, -⟩ | ⟨%Hx, -⟩)
     · ipureintro
-      exact ⟨fun σ c => iprop(kvRes γc Q σ ∗ grantOutKAt γk rq τ0 γg σ c), Hg.2.2.2⟩
-    · ipureintro; exact ⟨fun _ _ => iprop(True), Hx.2.2.2⟩
-  · ipureintro; exact ⟨fun _ _ => iprop(True), Hl.2.2⟩
-  · ipureintro; exact ⟨fun _ _ => iprop(True), Ha.2.2⟩
+      exact ⟨fun σ al c => iprop(⌜alarmHas al alarmTyNoSpace = true ∧ apply.cappedRefuses rq = true⌝ ∨
+        (kvRes γc Q σ ∗ grantOutKAt γk rq τ0 γg σ c)), Hg.2.2.2⟩
+    · ipureintro; exact ⟨fun _ _ _ => iprop(True), Hx.2.2.2⟩
+  · ipureintro; exact ⟨fun _ _ _ => iprop(True), Hl.2.2⟩
+  · ipureintro; exact ⟨fun _ _ _ => iprop(True), Ha.2.2⟩
   iunfold reqPropOkW at Hok
   icases Hok with (%Hno | ⟨%op, %Q, %Hop, -⟩ | ⟨%op, %Q, %γc, %Hop, -⟩)
-  · ipureintro; exact ⟨fun _ _ => iprop(True), Hno.2.2.2⟩
-  · ipureintro; exact ⟨fun σ _ => iprop(□ Q σ), Hop.2.2.2⟩
-  · ipureintro; exact ⟨fun σ _ => kvRes γc Q σ, Hop.2.2.2⟩
-
-theorem reqPropOk_qinv (γ : ServerRaftNames) (γk : KVNames) (rq : apply.IRRModel)
-    (Qr : List EntryModel → IProp GF) :
-    reqPropOk (GF := GF) γk rq Qr ⊢ reqPropOk γk rq Qr ∗ (kvInvOff γ γk -∗ srvQInv γ Qr) := by
-  refine (persistent_entails_left (reqPropOk_shape γk rq Qr)).trans ?_
-  iintro ⟨Hok, %Hq⟩
-  obtain ⟨Q, rfl⟩ := Hq
-  iframe Hok
-  iintro #Hinv
-  iapply kv_qinvC γ γk Q $$ Hinv
+  · ipureintro; exact ⟨fun _ _ _ => iprop(True), Hno.2.2.2⟩
+  · ipureintro
+    exact ⟨fun σ al _ => iprop(⌜alarmHas al alarmTyNoSpace = true ∧ apply.cappedRefuses rq = true⌝ ∨ □ Q σ),
+      Hop.2.2.2⟩
+  · ipureintro
+    exact ⟨fun σ al _ => iprop(⌜alarmHas al alarmTyNoSpace = true ∧ apply.cappedRefuses rq = true⌝ ∨ kvRes γc Q σ),
+      Hop.2.2.2⟩
 
 /-! ## Reads: one update for many clients -/
 
@@ -1635,6 +1240,10 @@ theorem readQs_get (gs : List GName) (L : List EntryModel) (n : Nat) (g : GName)
 theorem dispatchKind_withHeader (rq : apply.IRRModel) (hm : apply.HeaderModel) :
     apply.dispatchKind (apply.withHeader rq hm) = apply.dispatchKind rq := rfl
 
+/-- What a proposal owes for a disarm ignores the header. -/
+theorem disarmPropOk_withHeader (γk : KVNames) (rq : apply.IRRModel) (hm : apply.HeaderModel) :
+    disarmPropOk (GF := GF) γk rq ⊢ disarmPropOk γk (apply.withHeader rq hm) := .rfl
+
 /-- A grant id's hand-over ignores the header (the lease-expiry plan's E3 (b)). -/
 theorem grantIdOwn_withHeader (γk : KVNames) (rq : apply.IRRModel) (hm : apply.HeaderModel) :
     grantIdOwn (GF := GF) γk (apply.withHeader rq hm) = grantIdOwn γk rq := by
@@ -1676,7 +1285,7 @@ theorem reqPropOk_wire (γk : KVNames) (rq rq' : apply.IRRModel) (hm : apply.Hea
     reqPropOk γk rq Qr ⊢ reqPropOk γk rq' Qr := by
   subst hw
   unfold reqPropOk
-  iintro (H | ⟨%Hc, %r, %hr, #Hr⟩ | Hg | %Hl | %Ha)
+  iintro (H | ⟨%Hc, %r, %hr, #Hr⟩ | Hg | %Hl | ⟨%Ha, #Hdp⟩)
   rotate_left
   · -- (M2's apply side, item 6) a compaction: the header is all the wire changes
     iright; ileft
@@ -1705,7 +1314,9 @@ theorem reqPropOk_wire (γk : KVNames) (rq rq' : apply.IRRModel) (hm : apply.Hea
     ipureintro; exact Hl
   · -- (#98 Alarm GET) an alarm read: likewise
     iright; iright; iright; iright
-    ipureintro; exact Ha
+    isplitr
+    · ipureintro; exact Ha
+    · iapply (disarmPropOk_withHeader γk rq hm) $$ Hdp
   ileft
   unfold reqPropOkW
   irevert H

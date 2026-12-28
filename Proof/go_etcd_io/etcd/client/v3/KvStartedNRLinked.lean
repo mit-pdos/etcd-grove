@@ -147,10 +147,16 @@ theorem etcd_kv_served_withNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     iapply bigSepL_cons_intro'
     isplitl []
     · change Iris.ProofMode.Entails' _ (grpcRunNRMd (Req := pbRangeRequest) (Rep := pbRangeResponse) _ _ _ _)
+      iapply (grpcRunNRMd_mono_upd (Req := pbRangeRequest) (Rep := pbRangeResponse) _ _ _
+        (neverNoSpace (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid)) (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid)
+        (fun md o Φ Ψe => (etcdRangeSpecM_never ρ.kv.au (srvTLSId s) E γr cid mid md o Φ Ψe).trans BIUpdate.intro))
       iexact Hmr
     iapply bigSepL_cons_intro'
     isplitl []
     · change Iris.ProofMode.Entails' _ (grpcRunNRMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse) _ _ _ _)
+      iapply (grpcRunNRMd_mono_upd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse) _ _ _
+        (neverNoSpace (etcdDeleteSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid)) (etcdDeleteSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid)
+        (fun md o Φ Ψe => (etcdDeleteSpecMWl_never ρ.kv.au (srvTLSId s) E ρ wl cid mid md o Φ Ψe).trans BIUpdate.intro))
       iexact Hmd
     iapply bigSepL_cons_intro'
     isplitl []
@@ -163,6 +169,9 @@ theorem etcd_kv_served_withNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         (interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
         (GrpcSpec.md (etcdCompactSpec E ρ.rd cid mid)))
+      iapply (grpcRunNRMd_mono_upd (Req := pbCompactionRequestU) (Rep := pbCompactionResponse) _ _ _
+        (neverNoSpace (GrpcSpec.md (etcdCompactSpec E ρ.rd cid mid))) (GrpcSpec.md (etcdCompactSpec E ρ.rd cid mid))
+        (fun md o Φ Ψe => (grpcSpecMd_never (etcdCompactSpec E ρ.rd cid mid) md o Φ Ψe).trans BIUpdate.intro))
       iexact Hmc
     iapply BigSepL.bigSepL_nil.2
     itrivial

@@ -81,9 +81,9 @@ theorem applyNoEff_of_dispatch [GooseExts] {rq : IRRModel} {v3 : Bool} {x x' : A
 /-- `applyNoEff` of a dispatched request from `dispatchNoEff`, at the state `apply.Apply` leaves (the chain
 kept). -/
 theorem applyNoEff_of_dispatchNoEff [GooseExts] {rq : IRRModel} {v3 : Bool} {x : ApplyKV}
-    {T : List w64} {rs : RestM} {o : Outcome} {sk : Bool}
+    {T : List w64} {rs : RestM} {o : Outcome} {sk : Bool} {c' : Chain}
     (hd : dispatchNoEff x.chain rq v3 x.log x.crev T rs o) :
-    applyNoEff rq v3 x ⟨o.logAfter x.log, x.chain, dispatchCrev x.chain rq v3 x.crev⟩ T rs
+    applyNoEff rq v3 x ⟨o.logAfter x.log, c', dispatchCrev x.chain rq v3 x.crev⟩ T rs
       (.dispatched o sk) := by
   obtain ⟨hl', hc', hT, hr⟩ := hd
   exact ⟨hl', hc', hT, hr⟩

@@ -85,26 +85,32 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 
 /-- **The alarm store `a`'s apply contract on whichever backend it is on** (persistent; D22 receiver
-epochs, S7c, 2026-10-23; `v3alarm.NewAlarmStore.spec`'s, the trust boundary): for a real backend
-`d` (its contract at some `W`, `Pk`, its frozen post-lock hook `f`) and a write right `RW` lending
+epochs, S7c, 2026-10-23; proved: `alarmApplyOk_of`, `api/v3alarm/NewAlarmStore.lean`, from the
+store's `Get`, `Activate` and `Deactivate`): for a real backend
+`d` (its contract at some `W`, `Pk`, its frozen post-lock hook `f`) and the rest resource `RO` lending
 the tracked buckets' half of `d` and the store's user's half of `a.be` at an alarm backend over
-`d` (`alarmBeOn`), the apply package's contract at `d`'s batch lock `Pk` and hook `f`. The user's
+`d`, at the set whose image the rest state's alarm bucket is (`roLens`, `srvAlarmTie`), the apply
+package's contract at `d`'s batch lock `Pk` and hook `f`. The user's
 half, with the lock's (`alarmLockInv`), is what pins the store's writes to `d`, so the contract
 stays true when `Recover` moves the store to another backend (the old user's half is gone, the new
 one names the new backend; until S7c the contract was for `NewAlarmStore`'s backend only, false
 once `Recover` runs). (alarm-noax, 2026-12-05, coordinator-E's OK on #50 7430006769) At a backend
 whose table has the alarm bucket (`d.P.has mvcc.alarmBI`: schema's `Alarm`, id 4), which the writes'
 puts and deletes take (`MustPutAlarm`/`MustDeleteAlarm`); every backend the server builds has it
-(`bootOk`'s, `applySnapshot`'s `halbi`). (#102 item 9, 2026-12-22) For a store whose set satisfies `PA`
-(`isAlarmStore a PA`), and only if `PA` admits every write: at `(· = [])`, every server's, it says that `a` is not
-nil. -/
+(`bootOk`'s, `applySnapshot`'s `halbi`). (#89 step 3 P2, a8, T2; piece E) Over `RO`, no longer over a write
+right the server never has: the calls are used, not vacuous. (#102 item 9, 2026-12-22) For a store whose set
+satisfies `PA` (`isAlarmStore a PA`); the calls only if `PA` admits every set of `NOSPACE` alarms, which is all they
+make of one (`Activate`'s contract is for `NOSPACE`). At a backend of any batch-lock `Pr`: the crash walks' is the
+installed writer's (`srvPr`), which a write moves with the hook's (`rbCloseS`). -/
 def alarmApplyOk (a : Loc) (PA : AlarmSet → Prop) : IProp GF :=
   -- The pointer survives replacement independently of the installed backend writer.
-  iprop(⌜a ≠ null⌝ ∗ □ ∀ (_ : ∀ S p, PA (alarmRaise S p) ∧ PA (alarmClear S p))
-      (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
-    backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
-    ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.alarmBI⌝ -∗ rwLens RW iprop(srvRestRW d.γB ∗ alarmBeOn a d.be) -∗
-    apply.isAlarmStore a (fun _ => Pk) f (srvBkTie d) RW)
+  iprop(⌜a ≠ null⌝ ∗ □ ∀ (_ : ∀ S, CorruptionCheck.noSpaceOnly S → PA S) (secured : Bool) (M : auth.AuthMode) (c : Loc)
+      (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RO : apply.RestM → IProp GF)
+      (Pr : GMap GoString backend.BktData → IProp GF),
+    backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
+    ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.alarmBI⌝ -∗
+    roLens RO (fun r => iprop(srvRestOwnAt secured M d.γB c r ∗ srvAlarmTie a d.be r)) -∗
+    apply.isAlarmStore a (fun _ => Pk) f (srvBkTie d) RO (fun _ => Pr))
 
 instance alarmApplyOk_persistent (a : Loc) (PA : AlarmSet → Prop) :
     Persistent (alarmApplyOk (GF := GF) a PA) := by
@@ -180,13 +186,13 @@ lease bucket's part of the tracked buckets' client half, the right its put takes
 2026-10-27; the lease bucket's part since 2026-11-02, the backend-auth-split stage, as
 `lessorApplyOk` now takes it). -/
 theorem srvRestRWH_lessor [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] {U : w64 → Option (List GoString)}
-    (γB : backend.BNames) (al ast lp cl be : Loc) :
-    ⊢ □ (srvRestRWH (GF := GF) γB (srvObjsOn al ast lp cl be U) -∗
+    (γB : backend.BNames) (ast lp cl be : Loc) :
+    ⊢ □ (srvRestRWH (GF := GF) γB (srvObjs0 ast lp cl be U) -∗
       lease.lessorBeOn lp be ∗ ∃ r, backend.rbPart γB (· = go!"lease") r) := by
   iintro !> Hrw
   iunfold srvRestRWH at Hrw
-  iunfold srvObjsOn at Hrw
-  icases Hrw with ⟨Hrw, -, -, Hle, -⟩
+  iunfold srvObjs0 at Hrw
+  icases Hrw with ⟨Hrw, -, Hle, -⟩
   ihave ⟨%r, Hrw, -, -⟩ := srvRestRW_lend (GF := GF) γB (fun n : GoString => n = go!"lease")
     [go!"lease"] (fun n => by simp) (fun n hn => by subst hn; unfold auth.authBkts; decide) $$ Hrw
   iframe Hle
@@ -299,7 +305,7 @@ theorem srvRestOwnAtH_lens_revoke (secured : Bool) [go_etcd_io.etcd.server.v3.st
   iunfold srvObjsOn at Hro
   icases Hro with ⟨Hro, Hal, Hau, Hle, Hcb⟩
   iunfold srvRestOwnAt at Hro
-  icases Hro with ⟨Hcl, Hnc, Hmem, %Hmi⟩
+  icases Hro with ⟨Hcl, Hnc, ⟨Hmem, Hvt⟩, %Hmi⟩
   icases (srvRestPart_split secured M d.γB rs.bk).1 $$ Hnc with ⟨Hl, Hnc⟩
   iframe Hl Hle
   isplitr
@@ -308,7 +314,11 @@ theorem srvRestOwnAtH_lens_revoke (secured : Bool) [go_etcd_io.etcd.server.v3.st
   iunfold srvRestOwnAtH
   iunfold srvObjsOn
   iunfold srvRestOwnAt
-  iframe Hmem Hal Hau Hle Hcb
+  ihave Hvt := membership.clusterVerTie_mono cl (apply.clusterVerIn_congr
+    (hbk go!"cluster" (by unfold mvcc.leaseName; decide))) $$ Hvt
+  ihave Hal := srvAlarmTie_congr (GF := GF) al d.be (r := rs) (r' := { rs with bk := bk })
+    (hbk go!"alarm" (by unfold mvcc.leaseName; decide)) $$ Hal
+  iframe Hmem Hvt Hal Hau Hle Hcb
   isplitl [Hcl]
   · iapply (backend.rbOwnIn_congr (GF := GF) d.γB _ rs.bk bk
       (fun n hn => (hbk n (fun e => hlc (e ▸ hn))).symm)).1 $$ Hcl
@@ -334,7 +344,7 @@ epochs, S7e, 2026-10-23; `bootOk`'s, the bootstrap contract): for a real backend
 contract at some `W`, `Pk`, its frozen post-lock hook `f`), the apply package's `isCluster` at `d`'s
 batch lock `Pk` and hook `f`, given a rest resource `RO` lending the backend's tracked buckets'
 half and the cluster's in-memory members with its `be` field at a membership backend over `d`
-(`clusterBeOn`, `roLens`), and a write right `RW` lending the half and the field (`rwLens`). The
+(`clusterBeOn`, `roLensA`: given back with the alarm bucket as it was, which the cluster's rows never write), and a write right `RW` lending the half and the field (`rwLens`). The
 field (`c.be`: no lock guards it, the apply thread is its only reader and writer) pins the
 cluster's writes to `d`; `SetBackend` replaces it. Until S7e the contract was for the boot
 backend's batch lock only, false once `applySnapshot` calls `SetBackend`. (2026-11-01, the
@@ -368,7 +378,7 @@ def clusterApplyOk (c : Loc) : IProp GF :=
     backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.clusterBI⌝ -∗
     (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗
-    roLens RO (fun r => iprop(srvRestOwnAt secured M d.γB c r ∗ clusterBeOnU c d.be U)) -∗
+    roLensA RO (fun r => iprop(srvRestOwnAt secured M d.γB c r ∗ clusterBeOnU c d.be U)) -∗
     rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOnU c d.be U) -∗
     -- (I-L; D67 lead 24) the write right's saves update `Pr` (`True` at `Pr := True`, vacuous at `RW := False`)
     □ (RW -∗ RW ∗ □ ∀ (S : GoString → Prop) (bk bk' : GMap GoString backend.BktData), backend.rbUpdS Pr S bk bk') -∗
@@ -392,7 +402,7 @@ def clusterApplyRest (c : Loc) : IProp GF :=
     backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.clusterBI⌝ -∗
     (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n ∗ (⌜n = null⌝ ∨ isNotifier n)) -∗
-    roLens RO (fun r => iprop(srvRestOwnAt secured M d.γB c r ∗ clusterBeOnU c d.be U)) -∗
+    roLensA RO (fun r => iprop(srvRestOwnAt secured M d.γB c r ∗ clusterBeOnU c d.be U)) -∗
     rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOnU c d.be U) -∗
     -- (I-L; D67 lead 24) the write right's saves update `Pr` (`True` at `Pr := True`, vacuous at `RW := False`)
     □ (RW -∗ RW ∗ □ ∀ (S : GoString → Prop) (bk bk' : GMap GoString backend.BktData), backend.rbUpdS Pr S bk bk') -∗
@@ -525,7 +535,7 @@ def srvSnapRO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) :
       (d : mvcc.KBReal),
     ⌜E.BkTie = srvBkTie d ∧ storage.dbOpensOk ∧
       storage.openMmapOk cfg ∧
-      apply.backendUnderQuota ∧ γr.raft.raft.snapLoc idm = some γd ∧
+      γr.raft.raft.snapLoc idm = some γd ∧
       (∀ f, dir f ≠ [] ↔ f ∈ ps) ∧
       -- (2026-11-01, J8a-1, item 7) the environment's facts `specSnapM` takes: the snapshot files'
       -- opens, the backend's parameters, the rest buckets' resource at this backend, the receipts'
@@ -581,7 +591,7 @@ def srvSnapRO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) :
     -- the stores and their contracts on whichever backend
     srvAlarmStoreAddr s ↦□ al ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
     srvLessorAddr s ↦□ lease.lessorIface lp ∗ srvClusterAddr s ↦□ cl ∗
-    isAlarmStore al (· = []) ∗ alarmApplyOk al (· = []) ∗ authApplyOkM E.authMode ast E.RD ∗
+    isAlarmStore al CorruptionCheck.noSpaceOnly ∗ alarmApplyOk al CorruptionCheck.noSpaceOnly ∗ authApplyOkM E.authMode ast E.RD ∗
     □ (⌜E.authMode = auth.AuthMode.off⌝ → authRecoverOk ast) ∗
     -- (the auth-on snapshot plan's decision 8) with auth on, the store's invariant and snapshot
     -- clause at the server's `E.RD` (`authSnapKitM`)
@@ -655,7 +665,7 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
   icombine Hle H16 gives %e3
   icombine Hcl H17 gives %e4
   simp only [auth.authIface, lease.lessorIface, interface_mkOk_inj] at e2 e3
-  obtain ⟨hkb0, hdbo, hmm, hbuq, hsl, hdir, hsop, hbr, hci, hhk, hwf, hlim, hlp, halbi, hmbP,
+  obtain ⟨hkb0, hdbo, hmm, hsl, hdir, hsop, hbr, hci, hhk, hwf, hlim, hlp, halbi, hmbP,
     -, hrb, hdd, hnf⟩ := Hp
   rw [hkb] at hkb0
   obtain rfl := srvBkTie_inj d d0 hkb0
@@ -669,7 +679,7 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
   iexists cfg, ss, hk, lgh, stp, γd, idm, al, ast, lp, cl, ps, dir, d'
   isplitr
   · ipureintro
-    refine ⟨hkb', hdbo, hmm, hbuq, hsl, hdir, hsop, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    refine ⟨hkb', hdbo, hmm, hsl, hdir, hsop, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
       hRO, hrb, hdd, hnf⟩ <;> rw [hP] <;> assumption
   have e5 : (E.onBe b P f c RO RW γl γk γo PB).authMode = E.authMode := rfl
   have e6 : (E.onBe b P f c RO RW γl γk γo PB).RD = E.RD := rfl
@@ -813,8 +823,8 @@ constructors' half of its open token (W7), the removal counter past the snapshot
 S6a: at the index plus one; until then the snapshot-taken counter at the index), the
 backend's path `bp` (2026-10-31, `os.Rename` restated: until then the snapshot file's) with the
 backend's file there (`bFile`, the restart plan's R2d) and the transport's live state (W8: with
-every other member re-added, `L`). The new backend at the old one's parameters (`d'.P = d.P`); the new applier's chain with no alarm
-(`alarmChain E.authOn false false`, what `kvApplied_of_jump` takes); the KV's handle at `E'`, the
+every other member re-added, `L`). The new backend at the old one's parameters (`d'.P = d.P`); the new applier's chain at the alarm set of the
+snapshot's log (`kvChainAt_alarmChain`); the KV's handle at `E'`, the
 store's (`isMvcc`); `ep.confState` the snapshot's (`csOptA`, what `applyAll.specSnap` reads the
 voters off). (Strict M1, 2026-11-06: moved here from `SnapApplyDefs.lean`, beside the snapshot
 path's other resources; the KV at the image's model in place of the restored log `[[], []] ++ R`
@@ -834,7 +844,7 @@ def srvSnapApplied (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E
       srvRestShape E' d'.γB cl (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot))) ∧
       loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' ∧
       x'.log = kvModel γr.kv A' ∧ x'.crev = crevOf γr.kv A' ∧
-      x'.chain = apply.alarmChain E.authOn false false ∧
+      x'.chain = apply.alarmChain E.authOn (alarmHas (kvAlarms γr.kv.c0 A') alarmTyNoSpace) false ∧
       (∀ f, (netRh γn).member f → f ≠ idm → f ∈ L) ∧
       -- (I-L; D67 lead 10) `ci.be = s.be` at the new backend (`ci.SetBackend(newbe)`, `s.be = newbe`)
       b' = srvBeIface d'.be⌝ ∗

@@ -575,8 +575,9 @@ theorem chainStep_applied_false : ∀ (c : apply.Chain) {rq : apply.IRRModel} {l
       · exact chainStep_applied_false c h
     · exact chainStep_applied_false c h
   | .quota c, _, _, _, h => by
-    simp only [apply.chainStep] at h
-    exact chainStep_applied_false c h
+    rcases h with h | ⟨-, l', -, h⟩
+    · exact chainStep_applied_false c h
+    · cases h
 
 /-- **A successful put appended a revision**: the request's application (applied, no
 `ErrNoSpace`) appended one revision to the KV's log. -/

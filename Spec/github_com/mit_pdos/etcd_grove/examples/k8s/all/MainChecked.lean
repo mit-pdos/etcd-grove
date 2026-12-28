@@ -59,7 +59,7 @@ abbrev MainChecked.spec : Prop :=
   -- (#34, 2026-12-28) `fips140`'s GODEBUG setting off: `bootstrap`'s SHA-1 member ids
   crypto.fips140.GodebugFips140Off →
   N + 7 + bootWB ≤ backend.wbInit →
-  apply.backendUnderQuota → grpcRepliesFit →
+  grpcRepliesFit →
   storage.diskOk →
   -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
   net.http.godebugHttpmuxgo121 ≠ go!"1" → v3rpc.ServerMethodSets →

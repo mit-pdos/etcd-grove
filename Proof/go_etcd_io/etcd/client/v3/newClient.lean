@@ -478,6 +478,12 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iexact Hclose
     isplitl []; rotate_left
     · iunfold clientMaintenance
+      isplitl []
+      · iunfold clientRemoteAt
+        iexists mp, conn
+        iframe Maintenance Hconn
+        iapply maintenanceObjS_remote _ mp conn
+        iexact HmpS
       iintro !> %ep %Hep
       obtain ⟨rfl, Hun, Hsafe⟩ := Hep
       iunfold isMaintenanceClient

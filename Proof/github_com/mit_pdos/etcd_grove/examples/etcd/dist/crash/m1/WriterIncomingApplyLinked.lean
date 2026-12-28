@@ -123,7 +123,7 @@ theorem incomingApplyKV (Hp : mvcc.api.persistent.law (GF := GF))
     let B := (SnapshotRow.guarded p hSnap).be s E' ρ.lw;
     (∀ (E1 : apply.AEnv GF) (γk : KVNames) (γ1 : ApplyNames) (ci1 : Loc) (cl1 : Cluster),
         apply.backendOptsOk E1 C opts -∗ srvLpCtx s γk γ1 ci1 cl1 E1 -∗
-        apply.uberIs E1 C up opts ∗ apply.uberOwn E1 C up (apply.alarmChain E1.authOn false false)) ∗
+        apply.uberIs E1 C up opts ∗ apply.uberOwn E1 C up (apply.alarmChain E1.authOn (alarmHas (kvAlarms γr.kv.c0 A) alarmTyNoSpace) false)) ∗
       apply.backendOptsOk E' C opts ∗ srvLpCtx s ρ.kv α ci γr.raft.raft.cl E' ∗
       srvAuthStoreAddr s ↦□ auth.authIface ast ∗ srvLessorAddr s ↦□ lease.lessorIface lp ∗
       snapAuthRowM E.authMode s E C₀ ua ast γr A d (batchLockInv α T) g ∗
@@ -141,7 +141,7 @@ theorem incomingApplyKV (Hp : mvcc.api.persistent.law (GF := GF))
       SnapshotRow.timerOwn p E.γ d (1 : Qp).half.half ∗ revAuth E x.log ∗ srvWAddr s ↦□ w ∗
       waitOk w RD (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ∗ RD ⊢
     |={⊤}=> ∃ x' : apply.ApplyKV,
-      ⌜x'.log = log ∧ x'.chain = apply.alarmChain E.authOn false false ∧ x'.crev = cp⌝ ∗
+      ⌜x'.log = log ∧ x'.chain = apply.alarmChain E.authOn (alarmHas (kvAlarms γr.kv.c0 A) alarmTyNoSpace) false ∧ x'.crev = cp⌝ ∗
       srvApplyKVM s E' ρ.wait α ρ.lw x' (kvAuth γr.kv A) B C := by
   intro α T E' C C₀ log cp B
   iintro ⟨Hnew,#Hopts,#Hlp,#Hast,#Hle,Hauth,Hua,Hst,Hcmp,Hwt,HmO,Hmv,Htok,#Hhk,Hlo,Hlr,Hrv,

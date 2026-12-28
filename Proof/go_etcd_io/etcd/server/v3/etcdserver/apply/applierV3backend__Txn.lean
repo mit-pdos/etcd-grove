@@ -44,7 +44,7 @@ theorem apply.applierV3backend.Txn.wp_proof
   iunfold apply.applyTok at Htt
   icases Htt with Hmr
   iunfold apply.txnPre at Hpre
-  icases Hpre with ⟨%Hrq, #Hr, %L, %Hwn, #Hcp, Hpre⟩
+  icases Hpre with ⟨%Hrq, #Hr, -, %L, %Hwn, #Hcp, Hpre⟩
   obtain ⟨Hwt, hnd⟩ := Hwn
   iunfold apply.mPreAt at Hpre
   icases Hpre with ⟨⟨%c, Hw⟩, Hlive, Hard, Hres, %B, Hbk, Htk, Hhk, Htie, Hcs⟩

@@ -62,12 +62,12 @@ abbrev Serve_dist.kvNRim.law : Prop :=
           grpcRunNRMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdRangeSpecVF (GF := GF) γk fl)) ∗
+          (client.neverNoSpace (client.etcdRangeSpecVF (GF := GF) γk fl))) ∗
         grpcRunNRMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse)
           (@! etcdserverpb._KV_DeleteRange_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdDeleteSpecVW (GF := GF) γk wl) ∗
+          (client.neverNoSpace (client.etcdDeleteSpecVW (GF := GF) γk wl)) ∗
         grpcRunNRMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) (@! etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
@@ -76,7 +76,7 @@ abbrev Serve_dist.kvNRim.law : Prop :=
           (@! etcdserverpb._KV_Compact_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdCompactSpecV (GF := GF) γk)))
+          (client.neverNoSpace (client.etcdCompactSpecV (GF := GF) γk))))
 
 end laws
 
