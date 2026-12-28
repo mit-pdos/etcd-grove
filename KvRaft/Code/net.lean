@@ -557,8 +557,6 @@ opaque sockaddr.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque addrPortUDPAddr.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque UnixAddr.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque UnixConn.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque UnixListener.underlying [GooseExts] [GoGlobalContext] : go.GoType
@@ -7742,22 +7740,44 @@ attribute [instance] UDPConn.TypeAssumptions.type_repr
   UDPConn.TypeAssumptions.ptr_readFromUDP_unfold
   UDPConn.TypeAssumptions.ptr_writeTo_unfold
 
-opaque UnixAddr.nonempty_type : NonemptyType.{0}
-def UnixAddr : Type := UnixAddr.nonempty_type.type
-instance UnixAddr.nonempty : Nonempty UnixAddr := UnixAddr.nonempty_type.property
-opaque UnixAddr.zero_val : ZeroVal UnixAddr := ⟨Classical.ofNonempty⟩
-attribute [instance] UnixAddr.zero_val
+structure UnixAddr [GooseExts] where
+  mk ::
+  Name' : GoString
+  Net' : GoString
+
+noncomputable instance UnixAddr.zero_val [GooseExts] : ZeroVal UnixAddr :=
+  ⟨UnixAddr.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def UnixAddr.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"Name" go.string),
+(go.field_decl.FieldDecl go!"Net" go.string)]
+
+@[irreducible] noncomputable def UnixAddr.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  UnixAddr.fieldsUnsealed
+
+noncomputable instance equals_unfold_UnixAddr [GooseExts] [GoGlobalContext] :
+    EqualsUnfold UnixAddr.fields UnixAddr.fieldsUnsealed :=
+  ⟨by unfold UnixAddr.fields; rfl⟩
+
+@[reducible] noncomputable def UnixAddr.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType UnixAddr.fields)
 
 class UnixAddr.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying UnixAddr.underlying UnixAddr
   underlying : go.UnderlyingDirectedEq UnixAddr.ty UnixAddr.underlying
-  isUnderlying : go.IsUnderlying UnixAddr.underlying UnixAddr.underlying
+  get_Name : ∀ (x : UnixAddr), go.IsGoStepPureDetTagged under (StructFieldGet UnixAddr.underlying go!"Name") #x (Val #(x.Name'))
+  set_Name : ∀ (x : UnixAddr) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet UnixAddr.underlying go!"Name") (PairV #x #y) (Val #(({ x with Name' := y } : UnixAddr)))
+  get_Net : ∀ (x : UnixAddr), go.IsGoStepPureDetTagged under (StructFieldGet UnixAddr.underlying go!"Net") #x (Val #(x.Net'))
+  set_Net : ∀ (x : UnixAddr) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet UnixAddr.underlying go!"Net") (PairV #x #y) (Val #(({ x with Net' := y } : UnixAddr)))
   method_set : go.MethodSetIs UnixAddr.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType UnixAddr.ty) [(go!"Network", (some (go.signature.Signature [] false [go.string]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"net.family", (some (go.signature.Signature [] false [go.int]))), (go!"net.isWildcard", (some (go.signature.Signature [] false [go.bool]))), (go!"net.opAddr", (some (go.signature.Signature [] false [Addr.ty]))), (go!"net.sockaddr", (some (go.signature.Signature [go.int] false [_root_.Perennial.syscall.Sockaddr.ty, go.error]))), (go!"net.toLocal", (some (go.signature.Signature [go.string] false [sockaddr.ty])))]
 
 attribute [instance] UnixAddr.TypeAssumptions.type_repr
   UnixAddr.TypeAssumptions.underlying
-  UnixAddr.TypeAssumptions.isUnderlying
+  UnixAddr.TypeAssumptions.get_Name
+  UnixAddr.TypeAssumptions.set_Name
+  UnixAddr.TypeAssumptions.get_Net
+  UnixAddr.TypeAssumptions.set_Net
   UnixAddr.TypeAssumptions.method_set
   UnixAddr.TypeAssumptions.ptr_method_set
 
