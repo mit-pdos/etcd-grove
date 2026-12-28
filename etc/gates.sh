@@ -443,12 +443,14 @@ for x in $pbinputs; do
   fi
 done
 # the same-package methods' prefix: no Go code names it but the generated files, the proto model and
-# their tests (#37, D1's condition 1: no other code may reach the methods); also not pbdesc (which
+# their tests (#37, D1's condition 1: no other code may reach the methods; golang/protobuf's model calls
+# `PbModelCompactText` in `CompactTextString`); also not pbdesc (which
 # refuses a type that has the prefix), pbgenrand's tests of that refusal and of the methods, embedcheck
 # and the S1 vectors' test (which name it in comments)
 if git grep -n -E '\bPbModel\w*|\bpbmodel(codec|atomic)\b' -- '*.go' ':!*pbmodel_gen.go' ':!*pbmodel_gen_test.go' ':!*pbtext_gen.go' ':!*pbtext_gen_test.go' \
      ':!models/pbtexttest/pbtexttest.go' ':!models/pbtext/pbtext.go' \
      ':!models/protobuf-go/' ':!models/internal/pbmodeltest/' ':!models/internal/pbgenrand/cache_test.go' \
+     ':!models/golang-protobuf/proto/model.go' ':!models/golang-protobuf/proto/text_encode.go' \
      ':!models/pbdesc/pbdesc.go' ':!models/internal/pbgenrand/orders_test.go' \
      ':!models/internal/pbgenrand/pbgenrand_test.go' ':!examples/models/pbetcd/embedcheck/main.go' \
      ':!examples/pbschema/d1post_test.go' ':!old/' >> "$tmp/nm.log" 2>&1; then

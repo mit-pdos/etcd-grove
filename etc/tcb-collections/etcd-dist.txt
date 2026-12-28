@@ -17,7 +17,6 @@
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TopLevelRobustness\.lean$
 # M1 `etcd_kv_safe_nocrash` (etcd_safe_nocrash at kv-only, auth-off deployments; notes/etcd-dist-plan.md §21):
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/kvremote/TopLevelRobustness\.lean$
-axiom InternalRaftStringer.String.implOk 10391830893890235323
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 9623282351489334023
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -42,12 +41,12 @@ axiom Perennial.runtime.init_5_implOk 11435477804841140132
 axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
-axiom auth.authStore.AuthInfoFromTLS.implOk 6306640632702201894
-axiom auth.tokenSimple.genTokenPrefix.implOk 6002727340301893212
+axiom auth.authStore.AuthInfoFromTLS.implOk 880116634452419274
+axiom auth.tokenSimple.genTokenPrefix.implOk 1533824904599278388
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom bcrypt.noCollision_aaPw 2036927048460340664
-axiom context.WithCancelValCtx.wp_core 8710915004501449785
+axiom context.WithCancelValCtx.wp_core 11933996638050342135
 axiom context.WithValue.wp_core 17828242031325267059
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom etcd_dist.pbAlarmRequestT_reg 16557160050828674868
@@ -158,7 +157,7 @@ axiom pbPutRequestT_reg 3712289332428228597
 axiom pbPutResponseT_reg 5264055414405486900
 axiom pbRangeRequestT_reg 510104307286044570
 axiom pbRangeResponseT_reg 10098669835461710559
-axiom pbTxnRequestT_reg 12275552820714847015
+axiom pbTxnRequestT_reg 7273316875496264430
 axiom pbTxnResponseT_reg 17275162431380741825
 axiom probing.NewHandler.implOk 962503667654200790
 axiom prometheus.CounterVec.With.implOk 11778472831453100167
@@ -185,15 +184,14 @@ axiom semver.NewVersion.implOk 2158197406869011024
 axiom snap.NewMessage.implOk 4706937264945745839
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 4219550994138323129
 axiom snap.Snapshotter.SaveDBFrom.implOk 9202040134695502378
-axiom streamKeyFromCtx.implOk 17217319206076430683
+axiom streamKeyFromCtx.implOk 5320337183732695174
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 15407640525022069911
 axiom transportErrEtcdTree_okP 12996622198390268771
-axiom txnRequestStringer.String.implOk 17183722847840100639
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 8939018531943399967
+axiom v3rpc.logUnaryRequestStats.implOk 591594704548196464
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
@@ -224,8 +222,6 @@ opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observ
 opaque Perennial.github_com.prometheus.client_golang.prometheus.promhttp.Handler.impl
 opaque Perennial.github_com.xiang90.probing.NewHandler.impl
 opaque Perennial.github_com.xiang90.probing.httpHealth.ServeHTTP.impl
-opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftStringer.String.impl
-opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
