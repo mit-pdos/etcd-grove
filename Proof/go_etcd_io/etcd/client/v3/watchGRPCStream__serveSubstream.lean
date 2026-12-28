@@ -563,7 +563,8 @@ theorem watchGRPCStream.serveSubstream.wp_proof
   wp_auto
   wp_apply +noauto WHDone as %dch2 %dγ2 #Hdone2
   wp_auto
-  wp_apply +noauto CHDone as %dch3 %dγ3 #Hdone3
+  wp_apply +noauto CHDone as %dch3 #Hdone3
+  iunfold EtcdGrove.context.doneOrNil at Hdone3
   wp_auto_lc 5
   wp_apply_core chan.wp_select_blocking_nil
   iapply BigAndL.bigAndL_cons.2
@@ -1177,7 +1178,10 @@ theorem watchGRPCStream.serveSubstream.wp_proof
     ss_return
   iapply BigAndL.bigAndL_cons.2
   isplit
-  · ileft
+  · icases Hdone3 with (%Hnil | ⟨%dγ3, #Hdone3⟩)
+    · iright
+      iapply chan.nilClausePre_recv Unit _ _ Hnil
+    ileft
     simp only [chan.blockingClausePre]
     iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, dch3, dγ3
     isplit

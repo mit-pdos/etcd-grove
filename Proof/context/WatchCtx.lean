@@ -25,11 +25,15 @@ it also has `isContext`'s `Value(&cancelCtxKey)` triple (`"#HCC"`: the call retu
 (promoted) and dereferences a `*cancelCtx` it returns (go1.27.3 `context.go:388-392`). Without the
 clause, a context whose `Value` panics there, or returns a typed-nil `*cancelCtx`, met the premise and
 made the watch panic (`examples/premisefix/watchctx`).
+
+Since 2026-12-28 (discovery) `"#HDone"` lets `Done()` return nil (`doneOrNil`), as `context.Background()`'s does: a
+`select` case on a nil channel never fires. `v3discovery`'s `waitPeers` watches under `Background()`.
 -/
 module
 
 public import Perennial.Proof.context
 public import Proof.context.LibKeysChain
+public import Perennial.Golang.Theory.Chan
 
 @[expose] public section
 
@@ -50,12 +54,21 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.context.Assumptions]
 
+/-- **The channel `ch` that `Done()` returned** (persistent): the context's, or nil, for a context that is never done
+(`context.Background()`). -/
+def doneOrNil (s : ContextDesc (IProp GF)) (ch : GoChan) : IProp GF :=
+  iprop(⌜ch = chan.nil⌝ ∨ ∃ γch : ChanNames, isContextDone s ch γch)
+
+instance doneOrNil_persistent (s : ContextDesc (IProp GF)) (ch : GoChan) :
+    Persistent (doneOrNil (GF := GF) s ch) := by
+  unfold doneOrNil; infer_instance
+
 /-- **A context the client's watch takes** (persistent; see the file header). -/
 abbrev watchCtx (c : GoInterfaceOk) (s : ContextDesc (IProp GF)) : IProp GF :=
   iprop(
   "#HDone" ∷
     □ (∀ Φ : val → IProp GF, True -∗
-      ▷ (∀ (ch : GoChan) (γch : ChanNames), isContextDone s ch γch -∗ Φ #ch) -∗
+      ▷ (∀ ch : GoChan, doneOrNil s ch -∗ Φ #ch) -∗
       WP (App (Val #(methods c.ty go!"Done" c.v)) (Val #())) {{ Φ }}) ∗
   "#HErr" ∷
     (∀ cl : Broadcast, □ (∀ Φ : val → IProp GF,
@@ -90,7 +103,15 @@ theorem watchCtx_of_isContext (c : GoInterfaceOk) (s : ContextDesc (IProp GF)) :
   iNamed H
   unfold watchCtx
   isplitr
-  · iexact HDone
+  · imodintro
+    iintro %Φ - HΦ
+    iapply HDone
+    · itrivial
+    inext
+    iintro %ch %γch #Hd
+    iapply HΦ
+    unfold doneOrNil
+    iright; iexists γch; iexact Hd
   isplitr
   · iexact HErr
   isplitr

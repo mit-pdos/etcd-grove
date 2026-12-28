@@ -112,14 +112,16 @@ theorem watchGRPCStream.sendCloseSubstream.wp_proof [ExtSemantics clockExt] [Clo
       exact absurd rfl h
     rw [Hcr]; iapply cmpOkOf_zero
   (try wp_auto)
-  wp_apply +noauto HDone as %dch %dγ #Hdone
+  wp_apply +noauto HDone as %dch #Hdone
+  iunfold EtcdGrove.context.doneOrNil at Hdone
   (try wp_auto)
   wp_apply +noauto (time.After.spec_pkgInit time.wp_After _) as %tch %γt #Htch
   wp_auto_lc 3
-  wp_apply_core chan.wp_select_blocking
+  wp_apply_core chan.wp_select_blocking_nil
   iapply BigAndL.bigAndL_cons.2
   isplit
-  · simp only [chan.blockingClausePre]
+  · ileft
+    simp only [chan.blockingClausePre]
     iexists go_etcd_io.etcd.client.v3.WatchResponse, inferInstance, inferInstance, inferInstance,
       inferInstance, P.outc, P.γ.spsc.chanName, v
     isplit
@@ -138,7 +140,11 @@ theorem watchGRPCStream.sendCloseSubstream.wp_proof [ExtSemantics clockExt] [Clo
     iapply HΦ; itrivial
   iapply BigAndL.bigAndL_cons.2
   isplit
-  · simp only [chan.blockingClausePre]
+  · icases Hdone with (%Hnil | ⟨%dγ, #Hdone⟩)
+    · iright
+      iapply chan.nilClausePre_recv Unit _ _ Hnil
+    ileft
+    simp only [chan.blockingClausePre]
     iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, dch, dγ
     isplit
     · ipureintro; rfl
@@ -152,7 +158,8 @@ theorem watchGRPCStream.sendCloseSubstream.wp_proof [ExtSemantics clockExt] [Clo
     iapply HΦ; itrivial
   iapply BigAndL.bigAndL_cons.2
   isplit
-  · simp only [chan.blockingClausePre]
+  · ileft
+    simp only [chan.blockingClausePre]
     iexists time.Time, inferInstance, inferInstance, inferInstance, inferInstance, tch, γt
     isplitr
     · ipureintro; rfl

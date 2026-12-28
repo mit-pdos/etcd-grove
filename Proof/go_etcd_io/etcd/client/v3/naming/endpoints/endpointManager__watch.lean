@@ -101,12 +101,16 @@ theorem endpointManager.watch.wp_proof (wp_Prefix : EtcdGrove.WithPrefix.spec (G
     · iunfold epSkip; ileft; ipureintro; word
     · ipureintro; exact hn
   wp_for HI
-  wp_apply +noauto HDone as %dch %dγ #Hdone
+  wp_apply +noauto HDone as %dch #Hdone
+  iunfold EtcdGrove.context.doneOrNil at Hdone
   wp_auto_lc 3
-  wp_apply_core chan.wp_select_blocking
+  wp_apply_core chan.wp_select_blocking_nil
   iapply BigAndL.bigAndL_cons.2
   isplit
-  · -- the context is done
+  · icases Hdone with (%Hnil | ⟨%dγ, #Hdone⟩)
+    · iright
+      iapply chan.nilClausePre_recv Unit _ _ Hnil
+    ileft
     simp only [chan.blockingClausePre]
     iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, dch, dγ
     isplit
@@ -123,7 +127,8 @@ theorem endpointManager.watch.wp_proof (wp_Prefix : EtcdGrove.WithPrefix.spec (G
     itrivial
   iapply BigAndL.bigAndL_cons.2
   isplit
-  · simp only [chan.blockingClausePre]
+  · ileft
+    simp only [chan.blockingClausePre]
     iexists go_etcd_io.etcd.client.v3.WatchResponse, inferInstance, inferInstance, inferInstance, inferInstance, wch, γw.spsc.chanName
     isplit
     · ipureintro; rfl
