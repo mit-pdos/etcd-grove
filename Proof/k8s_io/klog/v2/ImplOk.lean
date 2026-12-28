@@ -4,11 +4,10 @@
 entry (`X.wp_proof`), is goose `trusted` (`Code/k8s_io/klog/v2.toml`): its body is an `opaque X.impl`
 (`TrustedCode/k8s_io/klog/v2.lean`), to which the package's `Assumptions` pin the entry (`FuncUnfold`). `X.implSpec impl` is `X.spec` with the body `impl` in place of the entry, the axiom
 `X.implOk` is `X.implSpec X.impl`, and `X.wp_proof : X.spec` (the files `<X>.lean`) is a theorem from it.
-Witnesses: `ImplOkWitness.lean` (all three). `Verbose.Infof` and `Verbose.InfoS` left on 2026-12-28 (proved).
+Witnesses: `ImplOkWitness.lean` (both). `Verbose.Infof`, `Verbose.InfoS` and `Background` left on 2026-12-28 (proved).
 -/
 module
 
-public import Spec.k8s_io.klog.v2.Background
 public import Spec.k8s_io.klog.v2.Errorf
 public import Spec.k8s_io.klog.v2.Warningf
 
@@ -29,12 +28,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.klog.v2.Assumptions]
-
-/-- `klog.Background.spec` of the body `impl` in place of the table entry. -/
-abbrev klog.Background.implSpec (impl : val) : Prop :=
-  {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.klog.v2 }}
-    (App (Val impl) (Val #()))
-  {{ (l : github_com.go_logr.logr.Logger), RET #l; True }}
 
 /-- `klog.Errorf.spec` of the body `impl` in place of the table entry. -/
 abbrev klog.Errorf.implSpec (impl : val) : Prop :=
@@ -58,11 +51,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.klog.v2.Assumptions]
-
-include sem in
-/-- The trust boundary of `Background` (until etcd-grove#94 N9a the axiom `klog.Background.wp_proof`, over the table entry);
-see its spec (`Spec/k8s_io/klog/v2/Background.lean`). -/
-axiom klog.Background.implOk [_root_.Perennial.k8s_io.klog.v2.Assumptions] : klog.Background.implSpec (GF := GF) (hG := hG) k8s_io.klog.v2.Background.impl
 
 include sem in
 /-- The trust boundary of `Errorf` (until etcd-grove#94 N9a the axiom `klog.Errorf.wp_proof`, over the table entry);

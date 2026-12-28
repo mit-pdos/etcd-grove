@@ -6361,16 +6361,37 @@ their translated initializers: {_what} (prove-smallinits, 2026-11-20; until then
 axiom `opaqueInitsOk`).''', alloc_types=_ALLOC_ANY,
         # the `&T{}` allocations
         before={'$end': ['try wp_auto', 'repeat (wp_alloc_anon; try wp_auto)']} if _p in _K8S_ALLOCS else {})
+# (2026-12-28) logr's `runtimeInfo`, translated: what `New` (klog's `klogLogger`) hands to a sink's `Init`
+SPECIAL['github_com.go_logr.logr'] = dict(doc='''Its fact (`logrInit`, `storage/etcd3/Base.lean`): `runtimeInfo` is `RuntimeInfo{CallDepth: 1}`, read-only
+for good. Its initializer allocates it and runs its translated initializer, a literal.''',
+    alloc_types={'runtimeInfo': 'github_com.go_logr.logr.RuntimeInfo'},
+    finish=['ipersist HruntimeInfo'] + FIN_PRE[:6] +
+           # (it has no imports: their part is `True`)
+           ['isplitl []', '· imodintro; itrivial',
+            'imodintro', 'unfold k8s_io.apiserver.pkg.storage.etcd3.logrInit', 'iexact HruntimeInfo'],
+)
 # (klog-leaves, 2026-11-23; etcd-grove#25) klog's `logging`, translated (zero: no initializer) for `V`
 SPECIAL['k8s_io.klog.v2'] = dict(doc='''Its fact (`klogInit`, `storage/etcd3/Base.lean`): of the global `logging`, `verbosity` and
-`filterLength` are 0 and `logger` is `nil`, read-only for good. Its initializer
+`filterLength` are 0, `logger` is `nil` and `loggerOptions.contextualLogger` is `false`, read-only for good, and
+`klogLogger` holds a fixed logger. Its initializer
 initializes its imports, allocates `logging` (zero: it has no initializer; the allocation gives its
-fields' points-tos) and runs its `init` functions (trusted no-ops, `TrustedCode/k8s_io/klog/v2.lean`:
+fields' points-tos), runs `klogLogger`'s translated initializer, `logr.New(&klogger{})` (2026-12-28), stepping
+into `logr.New`, `Logger.setSink` and `klogger.Init`, and runs its `init` functions (trusted no-ops, `TrustedCode/k8s_io/klog/v2.lean`:
 `init.1` writes 0 to `verbosity` and `filterLength`, as the zero value has them; klog-leaves,
 2026-11-23).''',
-    alloc_types={'logging': 'k8s_io.klog.v2.loggingT'},
-    finish=['iStructNamed Hlogging', 'iStructNamed settings',
-            'ipersist verbosity', 'ipersist filterLength', 'ipersist logger'] + FIN_PRE[:6] +
+    alloc_types={'logging': 'k8s_io.klog.v2.loggingT', 'klogLogger': 'github_com.go_logr.logr.Logger'},
+    before={'klogLogger': [
+        'try wp_auto',
+        'ihave #Hrt : (k8s_io.apiserver.pkg.storage.etcd3.logrInit : IProp GF) $$ []',
+        '· iapply isPkgInit_access $$ {Hd:github_com.go_logr.logr}',
+        'iunfold k8s_io.apiserver.pkg.storage.etcd3.logrInit at Hrt',
+        'wp_alloc sk as Hsk', 'try wp_auto',
+        # `logr.New`: `setSink`, then the sink's `Init`
+        'wp_func_call', 'wp_call', 'wp_auto', 'wp_method_call', 'wp_call', 'wp_auto',
+        'wp_method_call', 'wp_call', 'wp_auto']},
+    finish=['iStructNamed Hlogging', 'iStructNamed settings', 'iStructNamed loggerOptions',
+            'ipersist verbosity', 'ipersist filterLength', 'ipersist logger', 'ipersist contextualLogger',
+            'ipersist HklogLogger'] + FIN_PRE[:6] +
            ['imodintro', 'unfold k8s_io.apiserver.pkg.storage.etcd3.klogInit',
             'isplitl []',
             # the zero value's fields, by `rfl`
@@ -6378,8 +6399,12 @@ fields' points-tos) and runs its `init` functions (trusted no-ops, `TrustedCode/
             '  rw [← hz]', '  iexact verbosity', 'isplitl []',
             "· have hz : (zero_val k8s_io.klog.v2.loggingT).settings'.filterLength' = W32 0 := rfl",
             '  rw [← hz]', '  iexact filterLength',
+            'isplitl []',
             "· have hz : (zero_val k8s_io.klog.v2.loggingT).settings'.logger' = null := rfl",
-            '  rw [← hz]', '  iexact logger'],
+            '  rw [← hz]', '  iexact logger', 'isplitl []',
+            "· have hz : (zero_val k8s_io.klog.v2.loggingT).settings'.loggerOptions'.contextualLogger' = false := rfl",
+            '  rw [← hz]', '  iexact contextualLogger',
+            '· iexists _; iexact HklogLogger'],
 )
 # (prove-k8s, 2026-11-20) more k8s lists translated (until then each package's `opaqueInitsOk`); their
 # facts are `True`.

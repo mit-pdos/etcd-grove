@@ -53,3 +53,13 @@ these fields. Searched: the files `go list -deps` compiles (go1.27.3), standard 
   the packages.
 
 Test files are not part of these programs (`examples/k8s/daemonset/dsmain/dsmain_test.go` calls `klog.SetLogger`).
+
+## `Background` (2026-12-28)
+
+`klog.Background.spec` (some `Logger`, and nothing about its methods) is proved over the translated body (`contextual.go:177-185`), which reads:
+
+- `logging.loggerOptions.contextualLogger`: `false`, the zero value. `init.1` does not write `loggerOptions`; only `SetLoggerWithOptions`
+  (`SetLogger` calls it), `ClearLogger` and the restore of a captured state do, and the search above finds no call of them.
+- `klogLogger`: its initializer, `logr.New(&klogger{})`, is translated and runs in klog's (until then a skipped variable).
+  `logr.New` (logr v1.4.4, `logr.go:213`) stores the sink and calls its `Init` with `runtimeInfo`, `RuntimeInfo{CallDepth: 1}`
+  (logr's init fact, `logrInit`); `klogger.Init` (`klogr.go:51`) adds it to the sink's own `callDepth`.

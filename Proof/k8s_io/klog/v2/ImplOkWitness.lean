@@ -2,7 +2,7 @@
 **Witnesses of klog's `implOk` axioms** (etcd-grove#94 N9a, 2026-12-15): `X.implSpec` of a concrete model body,
 proved in every semantics instance with Lean's three axioms only, so that reading the opaque `X.impl` as the model
 turns the axiom into a theorem (coordinator-E 7742304004, 7742502006). The loggers' models return (giving back the
-arguments' slice and `argsOk`); `Background`'s returns the zero `Logger`.
+arguments' slice and `argsOk`).
 -/
 module
 
@@ -25,14 +25,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.klog.v2.Assumptions]
-
-/-- `Background`'s model: the zero `Logger`. -/
-theorem klog.Background.implOk_witness :
-    klog.Background.implSpec (GF := GF) (hG := hG)
-      (λ: <>, #(zero_val github_com.go_logr.logr.Logger) : val) := by
-  wp_start
-  iapply HΦ
-  itrivial
 
 /-- `Errorf`'s model: it returns. -/
 theorem klog.Errorf.implOk_witness :

@@ -3,9 +3,11 @@ Package initialization of `k8s_io.klog.v2`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
 Its fact (`klogInit`, `storage/etcd3/Base.lean`): of the global `logging`, `verbosity` and
-`filterLength` are 0 and `logger` is `nil`, read-only for good. Its initializer
+`filterLength` are 0, `logger` is `nil` and `loggerOptions.contextualLogger` is `false`, read-only for good, and
+`klogLogger` holds a fixed logger. Its initializer
 initializes its imports, allocates `logging` (zero: it has no initializer; the allocation gives its
-fields' points-tos) and runs its `init` functions (trusted no-ops, `TrustedCode/k8s_io/klog/v2.lean`:
+fields' points-tos), runs `klogLogger`'s translated initializer, `logr.New(&klogger{})` (2026-12-28), stepping
+into `logr.New`, `Logger.setSink` and `klogger.Init`, and runs its `init` functions (trusted no-ops, `TrustedCode/k8s_io/klog/v2.lean`:
 `init.1` writes 0 to `verbosity` and `filterLength`, as the zero value has them; klog-leaves,
 2026-11-23).
 -/
@@ -60,6 +62,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_auto
   iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := k8s_io.klog.v2.loggingT) logging _ as Hlogging
+  wp_apply wp_GlobalAlloc (V := github_com.go_logr.logr.Logger) klogLogger _ as HklogLogger
   wp_apply (_root_.Perennial.k8s_io.klog.v2.internal.severity.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd7⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.sync.atomic _root_.Perennial.sync.atomic.initialize'
       EtcdGrove.ExternalInit.sync_atomic _root_.Perennial.sync.atomic.wp_initialize' _ Hinit.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd6⟩
@@ -71,6 +74,22 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.time _root_.Perennial.time.initialize'
       EtcdGrove.ExternalInit.time _root_.Perennial.time.wp_initialize' _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (_root_.Perennial.github_com.go_logr.logr.wp_initialize'_lb _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
+  -- translated initializer of klogLogger))
+  try wp_auto
+  ihave #Hrt : (k8s_io.apiserver.pkg.storage.etcd3.logrInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hd1
+  iunfold k8s_io.apiserver.pkg.storage.etcd3.logrInit at Hrt
+  wp_alloc sk as Hsk
+  try wp_auto
+  wp_func_call
+  wp_call
+  wp_auto
+  wp_method_call
+  wp_call
+  wp_auto
+  wp_method_call
+  wp_call
+  wp_auto
   -- the translated init.«0»
   wp_func_call
   wp_call
@@ -81,9 +100,12 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   iStructNamed Hlogging
   iStructNamed settings
+  iStructNamed loggerOptions
   ipersist verbosity
   ipersist filterLength
   ipersist logger
+  ipersist contextualLogger
+  ipersist HklogLogger
   iframe Hown
   imodintro
   isplitr
@@ -100,9 +122,15 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   · have hz : (zero_val k8s_io.klog.v2.loggingT).settings'.filterLength' = W32 0 := rfl
     rw [← hz]
     iexact filterLength
+  isplitl []
   · have hz : (zero_val k8s_io.klog.v2.loggingT).settings'.logger' = null := rfl
     rw [← hz]
     iexact logger
+  isplitl []
+  · have hz : (zero_val k8s_io.klog.v2.loggingT).settings'.loggerOptions'.contextualLogger' = false := rfl
+    rw [← hz]
+    iexact contextualLogger
+  · iexists _; iexact HklogLogger
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

@@ -27,7 +27,8 @@ def init.«0».impl : val :=
 /-- `k8s.io/klog/v2`'s `init` (klog v2.140.0) at `klog.go:426`: the default `logging` thresholds, the `commandLine` flag set's flags (constant, distinct names: a duplicate would panic), and `newFlushDaemon` (built, not started). It cannot panic. Of what it writes, translated code reads only
 `logging.verbosity` and `logging.filterLength` (`V`, translated since klog-leaves, 2026-11-23), to which
 it writes 0 (`setVState(0, nil, false)`, `klog.go:434`): the zero value `logging` is allocated with
-already has them. The model does nothing (etcd-grove#32; until 2026-11-22 the
+already has them. It does not write the other two fields translated code reads, `logging.logger` (`V`) and
+`logging.loggerOptions` (`Background`, 2026-12-28). The model does nothing (etcd-grove#32; until 2026-11-22 the
 trust-boundary axiom `initFuncsOk` said it returns). -/
 def init.«1».impl : val :=
   λ: <>, #()
@@ -37,9 +38,6 @@ def init.«1».impl : val :=
 Each is goose `trusted`: an `opaque` body, the same in every semantics instance, to which the package's
 `Assumptions` pin the table entry (`FuncUnfold`/`MethodUnfold`). **Not models**: an `opaque` body, not a
 model; the claim made about each is its trust-boundary axiom `X.implOk` (`Proof/k8s_io/klog/v2/ImplOk.lean`). -/
-
-/-- klog v2.140.0 `contextual.go:177-185` `func Background() Logger`: `logging.logger.Logger` if a contextual logger was set, else `klogLogger`. Claim: `Background.implOk`. -/
-opaque Background.impl [GooseExts] [GoGlobalContext] : val
 
 /-- klog v2.140.0 `klog.go:1641-1643` `func Errorf(format string, args ...interface{})`: `logging.printf(severity.ErrorLog, logging.logger, logging.filter, format, args...)`. Claim: `Errorf.implOk`. -/
 opaque Errorf.impl [GooseExts] [GoGlobalContext] : val

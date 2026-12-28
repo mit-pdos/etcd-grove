@@ -169,6 +169,9 @@ opaque flushInterval [GooseExts] [GoGlobalContext] : val
 
 opaque nameKey [GooseExts] [GoGlobalContext] : val
 
+noncomputable def klogLogger [GooseExts] [GoGlobalContext] : GoString :=
+  go!"k8s.io/klog/v2.klogLogger"
+
 noncomputable def Stats [GooseExts] [GoGlobalContext] : GoString :=
   go!"k8s.io/klog/v2.Stats"
 
@@ -445,6 +448,34 @@ noncomputable def slogOutput [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def SafePtr [GooseExts] [GoGlobalContext] : GoString :=
   go!"k8s.io/klog/v2.SafePtr"
 
+/-- Background retrieves the fallback logger. It should not be called before
+    that logger was initialized by the program and not by code that should
+    better receive a logger via its parameters. TODO can be used as a temporary
+    solution for such code.
+
+    go: contextual.go:177:6 -/
+noncomputable def Background.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Logger.ty))) (App (Val (GoInstruction (GoZeroVal Logger.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.go_logr.logr.Logger.ty))) (App (Val (GoInstruction (GlobalVarAddr klogLogger))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Logger.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef loggerOptions.ty go!"contextualLogger"))) (App (Val (GoInstruction (StructFieldRef settings.ty go!"loggerOptions"))) (App (Val (GoInstruction (StructFieldRef loggingT.ty go!"settings"))) (App (Val (GoInstruction (GlobalVarAddr logging))) (Val #()))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Logger.ty))) (App (Val (GoInstruction (StructFieldRef logWriter.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logWriter.ty)))) (App (Val (GoInstruction (StructFieldRef settings.ty go!"logger"))) (App (Val (GoInstruction (StructFieldRef loggingT.ty go!"settings"))) (App (Val (GoInstruction (GlobalVarAddr logging))) (Val #())))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Logger.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val (GoInstruction (GoLoad Logger.ty))) (Var "$res0")))))
+
 /-- get returns the value of the Level.
 
     go: klog.go:221:17 -/
@@ -684,14 +715,23 @@ noncomputable def Verbose.InfoS.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Val #())))))
 
+/-- go: klogr.go:51:19 -/
+noncomputable def klogger.Init.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "info"
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType klogger.ty)))) (Var "l"))
+  (Let "info" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.go_logr.logr.RuntimeInfo.ty))) (Var "info"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef klogger.ty go!"callDepth"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType klogger.ty)))) (Var "l")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.go_logr.logr.RuntimeInfo.ty go!"CallDepth"))) (Var "info"))))))))))))
+  (Val #()))))
+
 /-- The package variables goose does not translate (the `skip` entries of the package's
 goose config): no Lean name, allocation or initialization step, so no translated code names
 them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
 panic, and has no effect beyond the variable), for the reason given.
 
-- `klogLogger` (`var // klogLogger is used as fallback for logging through the normal klog code // when no Logger is set. klogLogger logr … [sha256:e3d8898f31d30e95]`): Its initializer calls, besides literals of constants and other variables' values:
-`logr.New(&klogger{})` allocates a logger over a new sink and calls its `Init`, which sets the
-sink's own field. So it terminates, cannot panic and has no effect beyond its variable.
 - `ExitFlushTimeout` (`var // ExitFlushTimeout is the timeout that klog has traditionally used during // calls like Fatal or Exit when flushing … [sha256:eced69ee8f02db6c]`): Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
 function values (built, not called) and other package variables' values or addresses, with no call.
 Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
@@ -751,7 +791,6 @@ has no effect beyond its variable.
 - `_@klogr_slog.go:101` (`var _ logr.SlogSink = &klogger{}`): An interface check: `&klogger{}` converted to `logr.SlogSink`. No call, no panic, no effect.
 -/
 noncomputable def skipped' : List go.SkippedVar := [
-  ⟨"k8s.io/klog/v2.klogLogger", "Its initializer calls, besides literals of constants and other variables' values:\n`logr.New(&klogger{})` allocates a logger over a new sink and calls its `Init`, which sets the\nsink's own field. So it terminates, cannot panic and has no effect beyond its variable.", "var // klogLogger is used as fallback for logging through the normal klog code // when no Logger is set. klogLogger logr … [sha256:e3d8898f31d30e95]"⟩,
   ⟨"k8s.io/klog/v2.ExitFlushTimeout", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var // ExitFlushTimeout is the timeout that klog has traditionally used during // calls like Fatal or Exit when flushing … [sha256:eced69ee8f02db6c]"⟩,
   ⟨"k8s.io/klog/v2.OsExit", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var // OsExit is the function called by FlushAndExit to terminate the program. // // Can be set for testing purpose or t … [sha256:a39d86bde8dbc365]"⟩,
   ⟨"k8s.io/klog/v2._@format.go:64", "An interface check: `formatAny{}` converted to `fmt.Stringer`. No call, no panic, no effect.", "var _ fmt.Stringer = formatAny{}"⟩,
@@ -792,10 +831,16 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType klogger.ty) _root_.Perennial.github_com.go_logr.logr.LogSink.ty))) (App (Val (GoInstruction (GoAlloc klogger.ty))) (App (Val (GoInstruction (CompositeLiteral klogger.ty))) (LiteralValue []))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.go_logr.logr.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (FuncResolve init.«1» []))) (Val #())) (Val #())))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (FuncResolve init.«0» []))) (Val #())) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.go_logr.logr.Logger.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr klogLogger))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.go_logr.logr.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -810,6 +855,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.sync.atomic.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.k8s_io.klog.v2.internal.severity.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc klogLogger _root_.Perennial.github_com.go_logr.logr.Logger.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc logging loggingT.ty)) (Val #()))))))))
 
@@ -1711,6 +1758,7 @@ class klogger.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   set_groups : ∀ (x : klogger) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet klogger.underlying go!"groups") (PairV #x #y) (Val #(({ x with groups' := y } : klogger)))
   method_set : go.MethodSetIs klogger.ty [(go!"WithCallDepth", (some (go.signature.Signature [go.int] false [_root_.Perennial.github_com.go_logr.logr.LogSink.ty]))), (go!"WithName", (some (go.signature.Signature [go.string] false [_root_.Perennial.github_com.go_logr.logr.LogSink.ty]))), (go!"WithValues", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true [_root_.Perennial.github_com.go_logr.logr.LogSink.ty])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType klogger.ty) [(go!"Enabled", (some (go.signature.Signature [go.int] false [go.bool]))), (go!"Error", (some (go.signature.Signature [go.error, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Handle", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.Named go!"log/slog.Record" [])] false [go.error]))), (go!"Info", (some (go.signature.Signature [go.int, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Init", (some (go.signature.Signature [_root_.Perennial.github_com.go_logr.logr.RuntimeInfo.ty] false []))), (go!"WithAttrs", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.Named go!"log/slog.Attr" []))] false [_root_.Perennial.github_com.go_logr.logr.SlogSink.ty]))), (go!"WithCallDepth", (some (go.signature.Signature [go.int] false [_root_.Perennial.github_com.go_logr.logr.LogSink.ty]))), (go!"WithGroup", (some (go.signature.Signature [go.string] false [_root_.Perennial.github_com.go_logr.logr.SlogSink.ty]))), (go!"WithName", (some (go.signature.Signature [go.string] false [_root_.Perennial.github_com.go_logr.logr.LogSink.ty]))), (go!"WithValues", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true [_root_.Perennial.github_com.go_logr.logr.LogSink.ty])))]
+  ptr_Init_unfold : MethodUnfold (go.GoType.PointerType klogger.ty) go!"Init" klogger.Init.impl
 
 attribute [instance] klogger.TypeAssumptions.type_repr
   klogger.TypeAssumptions.underlying
@@ -1724,6 +1772,7 @@ attribute [instance] klogger.TypeAssumptions.type_repr
   klogger.TypeAssumptions.set_groups
   klogger.TypeAssumptions.method_set
   klogger.TypeAssumptions.ptr_method_set
+  klogger.TypeAssumptions.ptr_Init_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   LoggerOption_instance : LoggerOption.TypeAssumptions

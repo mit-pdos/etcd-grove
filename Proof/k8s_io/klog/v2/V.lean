@@ -46,7 +46,7 @@ theorem klog.V.wp_proof : klog.V.spec (GF := GF) (hG := hG) := by
   ihave Hk : (k8s_io.apiserver.pkg.storage.etcd3.klogInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   iunfold k8s_io.apiserver.pkg.storage.etcd3.klogInit at Hk
-  icases Hk with ⟨#Hverb, #Hflen, #Hlogger⟩
+  icases Hk with ⟨#Hverb, #Hflen, #Hlogger, -⟩
   ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit
   wp_auto
