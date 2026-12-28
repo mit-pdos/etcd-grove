@@ -39,8 +39,8 @@ theorem embed.clientOptOk_quiet (v : GoInterface) :
     iapply grpcSrvOpt_keepalive $$ H
 
 /-- `v3rpc.Server`'s contract at the options of `serveClients`. -/
-theorem embed.wp_Server_clientOpts [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
-    [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem embed.wp_Server_clientOpts [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] [HasExt Net.netExt]
+    [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (P : Loc → v3rpc.GrpcCfg GF → IProp GF) (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
     (hNewM : v3rpc.Server.constructMaintenance P R) :
     v3rpc.Server.withMaintenanceOpts embed.clientOptOk P R :=

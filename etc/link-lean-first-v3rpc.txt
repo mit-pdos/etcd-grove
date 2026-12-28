@@ -131,7 +131,23 @@ strings_ToLower:
 utf8_word:
 utf8_ValidString: utf8_word
 prometheus_CounterVec__WithLabelValues:
-logUnaryRequestStats:
+# (2026-12-28) the log interceptor's function with its body: the text model's stringers, `proto.Size` at the messages' codecs
+peer_FromContext:
+etcdserverpb_RangeResponse__GetCount:
+etcdserverpb_DeleteRangeResponse__GetDeleted:
+etcdserverpb_TxnResponse__GetSucceeded:
+TxnRequest__GetSuccess: @
+TxnRequest__GetFailure: @
+proto_SizePb: @
+etcdserverpb_RangeRequest__String: @
+impl_Export__MessageStringOf: @
+etcdserverpb_DeleteRangeRequest__PbModelText: =_root_.Perennial.models_lab.pbtext.NewEncoder.wp =_root_.Perennial.models_lab.pbtext.Encoder.String.wp =EtcdGrove.DeleteRangeRequest.PbModelTextFields.wp
+etcdserverpb_DeleteRangeRequest__String: impl_Export__MessageStringOf etcdserverpb_DeleteRangeRequest__PbModelText
+zap_Time: @
+zap_Int64: @
+zap_Int: @
+logExpensiveRequestStats: zap_Time zap_Duration zap_String zap_Int64 zap_Int zap_Logger__Warn
+logUnaryRequestStats: peer_FromContext =_root_.Perennial.net.TCPAddr.String.wp_proof proto_SizePb =(v3rpc.LogCodecs.mk pbRangeReqC_codecOk_linked pbRangeRespC_codecOk_linked pbPutReqC_codecOk_linked pbPutRespC_codecOk_linked pbDelRangeReqC_codecOk_linked pbDelRangeRespC_codecOk_linked pbReqOpC_codecOk_linked pbTxnRespC_codecOk_linked) etcdserverpb_RangeResponse__GetCount etcdserverpb_DeleteRangeResponse__GetDeleted etcdserverpb_TxnResponse__GetSucceeded TxnRequest__GetSuccess TxnRequest__GetFailure etcdserverpb_RangeRequest__String etcdserverpb_DeleteRangeRequest__String =EtcdGrove.NewLoggablePutRequest.wp =EtcdGrove.loggablePutRequest.String.wp =EtcdGrove.txn.wp_NewLoggableTxnRequest logExpensiveRequestStats
 isRPCSupportedForLearner:
 newBackendQuota: EtcdServer__Logger EtcdServer__Backend =_root_.Perennial.EtcdGrove.apply.storage.wp_NewBackendQuota
 NewQuotaKVServer: NewKVServer

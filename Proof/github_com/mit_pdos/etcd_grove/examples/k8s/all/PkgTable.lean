@@ -1474,7 +1474,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h284 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h106, h165, h235, h124, h55, h6, h280, h151, h198, h119, h99, h283, h281, h125, h232, h214, h11, h17, h66, h52, h120, h166, h206, h176, h42, h54, h153, h231, h10, h24, h220, h163, h205, h132, h133, h215, h152, h222, h177, h27, h130, h191, h197, h104, h147, h131, h218, True.intro⟩
+    exact ⟨h12, h106, h165, h235, h124, h55, h6, h280, h151, h198, h119, h99, h283, h281, h125, h232, h214, h11, h17, h66, h91, h52, h120, h166, h206, h176, h42, h54, h153, h231, h10, h24, h220, h163, h205, h132, h133, h215, h152, h222, h177, h27, h130, h191, h197, h104, h147, h131, h218, True.intro⟩
   have h285 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
