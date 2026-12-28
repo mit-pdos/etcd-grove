@@ -11,7 +11,7 @@ roots ^Proof/go_etcd_io/etcd/client/v3/kubernetes/Link\.lean$
 roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
 axiom conversion.EnforcePtr.implOk 1219099963937768149
-axiom grpc.ClientConn.Invoke.wp_proof 5559906278111877720
+axiom grpc.ClientConn.Invoke.wp_proof 14175261207736506365
 axiom grpc.WithKeepaliveParams.wp_proof 12727590621379062162
 axiom klog.Errorf.implOk 10174484596664770838
 axiom klog.Verbose.InfoS.implOk 2907199186806428032
@@ -41,10 +41,9 @@ axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.New.wp_proof 5351632129966412245
 axiom reflect.Value.Set.wp_proof 18102605248576978105
 axiom reflect.rtype.String.implOk 8719541242982391520
-axiom strings.ToLower.implOk 14179716517871294689
 axiom tracing.Span.AddEvent.implOk 5335967823829226015
 axiom tracing.Span.End.implOk 8298176701941336550
-axiom tracing.Start.implOk 793141865428508789
+axiom tracing.Start.implOk 13722942933629704479
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
@@ -73,7 +72,6 @@ opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.i
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
-opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl

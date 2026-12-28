@@ -28,10 +28,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **`l.Err()`**, by a thread lending its level-`v3rpc.ctxErrLvl` token (returned; with it the
-call borrows a reader slot of `l.lock` from the wrapper's pool, Freeze addendum T-f'): some error,
-nil or not (a stored reason is returned before the embedded context is cancelled); if the wrapper
-was known done before the call (`b`, `ContextClosed`), a non-nil error that is a context error
-(`isCtxErr`) or etcd's no-leader error (`noLeaderErr`). -/
+call borrows a reader slot of `l.lock` from the wrapper's pool, Freeze addendum T-f'): `nil`, a context
+error (`isCtxErr`) or etcd's no-leader error (`noLeaderErr`: a stored reason is returned before the
+embedded context is cancelled); not `nil` if the wrapper was known done before the call (`b`,
+`ContextClosed`). -/
 abbrev v3rpc.cancellableContext.Err.spec : Prop :=
   ∀ (l : Loc) (c1 : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -39,8 +39,8 @@ abbrev v3rpc.cancellableContext.Err.spec : Prop :=
       (if b then context.ContextClosed cd.Done_gn else iprop(True)) }}
     (App (Val (l @!! go.GoType.PointerType v3rpc.cancellableContext.ty @!! go!"Err")) (Val #()))
   {{ (err : GoInterface), RET #err; levelTok v3rpc.ctxErrLvl ∗
-      (if b then iprop(⌜err ≠ GoInterface.nil⌝ ∗ (context.isCtxErr err ∨ noLeaderErr err))
-        else iprop(True)) }}
+      (if b then iprop(⌜context.isTypedErr err⌝ ∗ (context.isCtxErr err ∨ noLeaderErr err))
+        else iprop(⌜err = GoInterface.nil⌝ ∨ context.isCtxErr err ∨ noLeaderErr err)) }}
 
 end spec
 

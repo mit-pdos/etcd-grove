@@ -93,7 +93,7 @@ only its zero value, whose hooks are `nil`; the residual rests on that opacity (
 opaque fact, e.g. a persistent `rafthttp.peerTransport rt`, from `NewRoundTripper`'s spec). (k8s
 7f-4, Addendum T-j) The context premise is `v3rpc.ctxDoneErr ctx cd`, weaker than `srvCtxWeak`
 (`v3rpc.ctxDoneErr_of_srvCtxWeak`), so that `LeaseRenew`'s `context.WithTimeout` child, whose
-`*cancelCtx` may store `ErrGRPCNoLeader`, is one (`v3rpc.wp_WithTimeout_weak`,
+`*cancelCtx` may store `ErrGRPCNoLeader`, is one (`v3rpc.wp_WithTimeout_srv`,
 `v3rpc.ctxDoneErr_of_child`): it states the `*cancelCtx` that `Value(&cancelCtxKey)` and
 `parentCancelCtx` find as one `context` made (`context.madeCancelCtx`), whatever error it stores, in
 place of `isCancelCtx`. That is what net/http's `WithCancelCause(req.Context())` needs: its

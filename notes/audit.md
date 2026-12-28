@@ -999,3 +999,9 @@ model brings them to the auth-off text.
 | axiom | verdict | reason |
 |---|---|---|
 | `netutil.GetDefaultHost.implOk` | **survives under a stated assumption**, approved | the netlink replies are the kernel's (a closed-world assumption of the deployments): `notes/axiom-review/getdefaulthost/README.md` |
+
+### `context.WithCancelValCtx.wp_core`: the time of `Deadline()` with no deadline (2026-12-28; coordinator-E #102 8149446815; `notes/axiom-review/valctx-deadline.md`)
+
+| axiom | verdict | reason |
+|---|---|---|
+| `context.WithCancelValCtx.wp_core` (through Perennial's `isContext`) | **false; fixed** (2026-12-28, branch `zp3-ax-ctx-dl/2026-12-28`; weakening) | `isContext` said a context with no deadline returns the zero time from `Deadline()`. The watch client's context returns etcd's `zeroTime`, `time.Unix(0, 0)` (`client/v3/watch.go:271`, `:277`), and a stream interceptor sees it. Refuted in Go (`examples/axiomcx/valctxdeadline`), not in Lean. Fix: Perennial's `isContext` family, `srvCtxWeak`, `ctxDoneErr` and `ctxChildErr` say nothing of the time when `ok` is false. The 15 axioms that take one of them in a premise were reviewed: none of their Go code uses the time then. |

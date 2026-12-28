@@ -74,7 +74,7 @@ kvServer__RangeStream: checkRangeStreamRequest togRPCError headerFillingRangeStr
 # prometheus's `CounterVec.WithLabelValues`, and
 # `logUnaryRequestStats` (zap, peer, proto.Size). `utf8.ValidString` is proved (2026-10-26; until
 # then an axiom), over `utf8.word`; `metadata.MD.Get` (2026-11-18; until then an axiom), over
-# `strings.ToLower`'s (an axiom); `metadata.FromIncomingContext` (2026-12-02, until then an axiom), likewise. otel's `trace.WithAttributes` and `attribute.{String,Int64,Bool}`
+# `strings.ToLower`'s; `metadata.FromIncomingContext` (2026-12-02, until then an axiom), likewise. otel's `trace.WithAttributes` and `attribute.{String,Int64,Bool}`
 # below are proved over their real bodies (2026-11-18); `api.IsCapabilityEnabled` (2026-11-23, until then
 # an axiom), over `api`'s pool of `enableMapMu`'s reader slots (`CapPool.lean`).
 _KV_Put_Handler:

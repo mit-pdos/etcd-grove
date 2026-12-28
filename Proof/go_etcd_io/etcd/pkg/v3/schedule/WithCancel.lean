@@ -64,7 +64,7 @@ theorem context.WithCancel.wp_proofGenNn (parent : GoInterfaceOk) (P Pre : IProp
   iintro %Φ' #Hp HΦ'
   ihave #HcE := isCtxErr_of_Canceled canceled $$ Hpkg Hcanceled
   wp_auto
-  wp_apply cancelCtx.wp_cancel c γ P (fun _ => True) true canceled GoInterface.nil hcanceled trivial
+  wp_apply wp_cancelCtx_cancel c γ P (fun _ => True) true canceled GoInterface.nil hcanceled trivial
     $$ [$HcA]
     as #Hclosed
   · iframe #

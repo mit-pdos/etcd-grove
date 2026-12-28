@@ -1238,9 +1238,6 @@ Proof.bufio.Reader__Peek Perennial.EtcdGrove.bufio.wp_readErr_pk Perennial.EtcdG
 Proof.bufio.Reader__ReadByte Perennial.EtcdGrove.bufio.wp_fill Perennial.EtcdGrove.bufio.Reader.fill.wp_proofCore
 Proof.bufio.Reader__ReadByteNE Perennial.EtcdGrove.bufio.wp_readErr_rb Perennial.EtcdGrove.bufio.Reader.readErr.wp_proofRb
 Proof.bufio.Reader__Reset Perennial.EtcdGrove.bufio.wp_reset_rr Perennial.EtcdGrove.bufio.Reader.reset.wp_proofRr
-Proof.context.WithTimeoutTodo Perennial.EtcdGrove.context.wp_WithDeadlineCause_Todo_of Perennial.EtcdGrove.context.WithDeadlineCause.wp_proofTodoOf
-Proof.context.WithTimeoutTodo Perennial.EtcdGrove.context.wp_WithDeadline_Todo_of Perennial.EtcdGrove.context.WithDeadline.wp_proofTodoOf
-Proof.context.WithTimeoutTodo Perennial.EtcdGrove.context.wp_WithTimeout_Todo_of Perennial.EtcdGrove.context.WithTimeout.wp_proofTodoOf
 Proof.errors.ErrTree Perennial.EtcdGrove.wp_wrapError_Unwrap Perennial.EtcdGrove.fmt.wrapError.Unwrap.wp_proof
 Proof.errors.NewVarCell Perennial.EtcdGrove.wp_New_errorString_cell Perennial.EtcdGrove.errors.New.wp_proofErrorStringCell
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.BootOnlyRobust Perennial.EtcdGrove.etcd_dist.member_bootonly_R Perennial.EtcdGrove.etcd_dist.MainBootOnly.wp_proofR
