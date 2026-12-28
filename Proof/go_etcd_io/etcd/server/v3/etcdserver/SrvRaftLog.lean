@@ -1354,15 +1354,18 @@ theorem srv_bootPrefix_ccBoot (γ : ServerRaftNames) (L : List EntryModel) :
     cases hb
     exact Hbt e (List.mem_of_getElem? he)
 
-/-- One more index of a committed log at the voters' membership (`srv_confAt_simple`'s step). -/
-theorem srv_confAt_simple_ind (γ : ServerRaftNames) (l : List LogEntry) (E : CoPset)
-    (hC : ↑srvConfN ⊆ E)
-    (hall : ∀ e ∈ l, e.type = W32 1 → ccWideOk γ.raft.cfg e.data)
-    (hkeep : srvRuleKeeps γ.raft.rule γ.raft.cfg) :
+/-- Lift a configuration at each prefix of the committed log to Raft's
+    confAt resource. A configuration entry follows the actual policy decision
+    at its own prefix. Other entries preserve the preceding configuration. -/
+theorem srv_confAt_prefix_ind (γ : ServerRaftNames) (l : List LogEntry) (E : CoPset)
+    (hC : ↑srvConfN ⊆ E) (C : Nat → Membership)
+    (hchange : ∀ k e, l[k]? = some e → e.isConfChange →
+      (ConfDecision.ofRule (γ.raft.rule (l.take k) (C k) e)).step (C k) = some (C (k + 1)))
+    (hother : ∀ k e, l[k]? = some e → ¬ e.isConfChange → C (k + 1) = C k) :
     ∀ k, k ≤ l.length → (letI := srvStor (GF := GF) γ.raft
       isCluster (GF := GF) γ.raft.cl srvClusterN ∗ confPolicy γ.raft.cl srvConfN γ.raft.rule ∗
-        isCommittedLogLb γ.raft.cl l ∗ confAt γ.raft.cl 0 (Membership.simple γ.raft.cfg) ⊢
-      |={E}=> confAt γ.raft.cl k (Membership.simple γ.raft.cfg)) := by
+        isCommittedLogLb γ.raft.cl l ∗ confAt γ.raft.cl 0 (C 0) ⊢
+      |={E}=> confAt γ.raft.cl k (C k)) := by
   letI := srvStor (GF := GF) γ.raft
   intro k
   induction k with
@@ -1378,14 +1381,7 @@ theorem srv_confAt_simple_ind (γ : ServerRaftNames) (l : List LogEntry) (E : Co
     have hlt : k < l.length := by omega
     obtain ⟨e, he⟩ : ∃ e, l[k]? = some e := ⟨_, List.getElem?_eq_getElem hlt⟩
     by_cases hcc : e.isConfChange
-    · have hstep : (ConfDecision.ofRule (γ.raft.rule (l.take k) (Membership.simple γ.raft.cfg) e)).step
-          (Membership.simple γ.raft.cfg) = some (Membership.simple γ.raft.cfg) := by
-        by_cases ht : e.type = W32 1
-        · have hb := hall e (List.mem_of_getElem? he) ht
-          cases hr : γ.raft.rule (l.take k) (Membership.simple γ.raft.cfg) e with
-          | none => rfl
-          | some o => exact (hkeep (l.take k) e).1 ht hb o hr
-        · rw [(hkeep (l.take k) e).2 ht]; rfl
+    · have hstep := hchange k e he hcc
       imod confPolicy_decide γ.raft.cl srvClusterN srvConfN E γ.raft.rule l k e _ _ he hcc hC hstep
         $$ [$Hc $Hp $Hl $Hk] with #Hd
       imodintro
@@ -1400,8 +1396,28 @@ theorem srv_confAt_simple_ind (γ : ServerRaftNames) (l : List LogEntry) (E : Co
         subst this
         rw [he] at hj; cases hj; exact hcc
       imodintro
+      rw [hother k e he hcc]
       iapply confAt_noConf γ.raft.cl l k (k + 1) _ hnc (by omega) (by omega)
       iframe Hl Hk
+
+/-- One more index of a committed log at the voters' membership (`srv_confAt_simple`'s step). -/
+theorem srv_confAt_simple_ind (γ : ServerRaftNames) (l : List LogEntry) (E : CoPset)
+    (hC : ↑srvConfN ⊆ E)
+    (hall : ∀ e ∈ l, e.type = W32 1 → ccWideOk γ.raft.cfg e.data)
+    (hkeep : srvRuleKeeps γ.raft.rule γ.raft.cfg) :
+    ∀ k, k ≤ l.length → (letI := srvStor (GF := GF) γ.raft
+      isCluster (GF := GF) γ.raft.cl srvClusterN ∗ confPolicy γ.raft.cl srvConfN γ.raft.rule ∗
+        isCommittedLogLb γ.raft.cl l ∗ confAt γ.raft.cl 0 (Membership.simple γ.raft.cfg) ⊢
+      |={E}=> confAt γ.raft.cl k (Membership.simple γ.raft.cfg)) := by
+  refine srv_confAt_prefix_ind γ l E hC (fun _ => Membership.simple γ.raft.cfg)
+    ?_ (fun _ _ _ _ => rfl)
+  intro k e he _
+  by_cases ht : e.type = W32 1
+  · have hb := hall e (List.mem_of_getElem? he) ht
+    cases hr : γ.raft.rule (l.take k) (Membership.simple γ.raft.cfg) e with
+    | none => rfl
+    | some o => exact (hkeep (l.take k) e).1 ht hb o hr
+  · rw [(hkeep (l.take k) e).2 ht]; rfl
 
 /-- (2026-10-30, the repair; D3) **The cluster's membership is the voters' at every index of a
 committed log**: each conf entry of it is one of the server's log's (`srv_entry_src`: the boot
