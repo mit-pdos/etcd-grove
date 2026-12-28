@@ -60,11 +60,13 @@ body those three fields hold. Opaque predicates: two where there were three.
    *Mixtures*: A's `Method`, `URL` and `Host` with B's body fields need one `reqSaysRaw` over all six, and `NewRequest` gave one of
    A's six and one of B's. If the six values are equal to one of them, it is that request. Machine-checked
    (`Proof/net/http/WitCli.lean`): `reqOwnP_says` (for any predicates, `reqOwn` and `reqStream` give one `reqSaysRaw` of `R`'s
-   method, host, path and body, and `reqSendRaw` of the same `b`, `g`, `n`), and `reqOwnP_interp_meth`, a consistency check under one interpretation (`httpPredsInterp`: there `reqOwn`'s
-   method is `GET` or `POST`). That no proof reaches `reqOwn` with `""` from the axioms is reasoning, not checked in Lean: a proof cannot look
-   inside the opaque predicates, so it would also be one under that interpretation, if every axiom naming them holds there (each has its
-   own witness theorem; nothing checks that the list is complete). The guarantee for the real predicates is `reqOwnP_says`, with the fact that
-   among the axioms only `NewRequest_implOk` produces a `reqSaysRaw`. In Go:
+   method, host, path and body, and `reqSendRaw` of the same `b`, `g`, `n`), and `reqOwnP_interp_meth`, a consistency check under
+   one interpretation (`httpPredsInterp`: there `reqOwn`'s method is `GET` or `POST`). That no proof reaches `reqOwn` with `""` from
+   the axioms is reasoning, not checked in Lean: a proof cannot look inside the opaque predicates, so it would also be one under that
+   interpretation, if every axiom naming them holds there. The four that speak of a client's request do (`NewRequest_implOk`,
+   `ClientGet_implOk`, `leasehttp.ClientDo.implOk`, `transport.NewTimeoutTransport.implOk`: a witness theorem each, `WitCli.lean`,
+   `WitClientGet.lean`, `WitTransport.lean`); nothing checks that no other axiom is missed. The guarantee for the real predicates is
+   `reqOwnP_says`, with the fact that among the axioms only `NewRequest_implOk` produces a `reqSaysRaw`. In Go:
    `TestEmptyMethodIsGet`, `TestMixedRequest`.
 7. *`Cancel` from another context.* `reqRestRaw` allows any context's `Done` channel, as the axiom did before. When it closes, Go
    returns `errRequestCanceled`, the error the request's own `Done` channel in `Cancel` can also give (`transport.go:777-783`).
