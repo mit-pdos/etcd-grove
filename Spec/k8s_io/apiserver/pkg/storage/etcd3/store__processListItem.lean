@@ -39,7 +39,7 @@ abbrev store.processListItem.spec : Prop :=
     (sel : Obj → Bool) (emp : Bool) (nf : GoFunc) (ag : GoInterface)
     (v : _root_.Perennial.reflect.Value) (p : Loc)
     (s : GoSlice) (os : List (Obj × GoString)) (o : Obj),
-  (∃ b, c.S.dec kv.value = some (o, b)) → os.length + 1 < 2 ^ 63 →
+  (∃ b, c.S.dec kv.value = some (o, b)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 ∗ isStore sp c ∗
       listContractOk c L ∗ selPredOk c.S pred sel emp ∗ newItemOk c.S nf ∗ ctxNeverDone ctx ∗
       ⌜reflElem v (go.GoType.SliceType c.S.objTy) p⌝ ∗ txn.kvIs kvp kv ∗ p ↦ s ∗ L.itemsAt s os }}

@@ -5,8 +5,10 @@ slice with the object appended, as its `Value`, consuming the old slice's elemen
 (as Perennial's `slice.append`: with spare capacity the result shares the backing array); the
 variable is unchanged until `Set`.
 
-The length (premise added 2026-12-28): `len + 1` does not overflow an `int`, else `Append` panics
-("reflect.Value.Grow: slice overflow").
+The length needs no premise: `Append` panics ("reflect.Value.Grow: slice overflow") when `len + 1`
+overflows an `int`, but the slice is owned in full and an `Obj` has heap cells, so it has fewer than
+`maxAddr = 2^47` elements (`objSlice_length_lt`, `Proof/reflect/Append.lean`;
+`notes/axiom-review/reflect-append.md`).
 
 Faithful: `Append` grows by `growslice` and copies the element, as `append` does
 (`reflect/value.go`; `TestAppendSet`).
@@ -48,7 +50,7 @@ abbrev reflect.Append.spec : Prop :=
     (o : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj),
   {{ isPkgInit (PROP := IProp GF) pkg_id.reflect ∗
       ⌜reflElem v (go.GoType.SliceType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty) p ∧
-        reflElem e github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty q ∧ os.length + 1 < 2 ^ 63⌝ ∗
+        reflElem e github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty q⌝ ∗
       esl ↦*{dqe} [e] ∗
       p ↦{dq} s ∗ s ↦* os ∗ ownSliceCap github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj s (DFrac.own 1) ∗
       q ↦{dq'} o }}

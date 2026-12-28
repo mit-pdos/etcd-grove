@@ -111,7 +111,7 @@ theorem driver_listContractOk' (wp_GetItemsPtr : apimeta.GetItemsPtr.spec (GF :=
       as %w ⟨%s', Hw, %hro, Hesl, Hvs, Hcap, Hp, Hq⟩
     · iframe #
       iframe
-      ipureintro; exact ⟨Hh.1, Hh.2.1, by rw [← Hf.length_eq]; exact Hh.2.2⟩
+      ipureintro; exact Hh
     (try simp only [objTyD])
     iapply HΦ $$ %w %s' Hw %hro Hp [Hvs Hcap] Hesl
     · iexists vs ++ [o.toObj n]
