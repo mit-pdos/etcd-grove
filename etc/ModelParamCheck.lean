@@ -37,7 +37,10 @@ user supplies what is negative and receives what is positive; `→`, `-∗`, `�
   `∃` at positive polarity, a `∀` at negative polarity), except the exact-shape registrations
   themselves. The same for theorems whose proof reaches `sorryAx`.
 - **Registrations** (rules 3, 4): an axiom whose statement, under its binders, is a registry atom
-  is a registration. It must have the exact shape `R <binders> <key> = some <value>`: the
+  is a registration. Registration axioms are permanently retired. New message types must
+  prove `CodecOk`. Even a single well-shaped registration with a valid `Sat` proof fails.
+  Keep checking the old rules separately for diagnostics and regression tests.
+  The old shape is `R <binders> <key> = some <value>`: the
   registry applied to distinct bound variables, the key and the value constants applied to bound
   variables only; its non-`Prop` binders are exactly the registry's arguments (rule 4). One per
   (registry, key's constant) (rule 3).
@@ -911,6 +914,11 @@ def check (env : Environment) (parts : List Name) (emit : String → IO Unit) (o
             emit s!"\{\"t\":\"sat\",\"reg\":{jstr n.toString},\"bad\":{jstr s!"{t} rests on {a} ({modOf env a}), not allowed"}}"
           else
             emit s!"\{\"t\":\"satax\",\"theorem\":{jstr t.toString},\"axiom\":{jstr a.toString},\"module\":{jstr (modOf env a).toString}}"
+  -- Keep this after the independent shape, uniqueness, and Sat checks so that
+  -- their negative tests must still produce the original diagnostics.
+  for (n, _, _, _, _) in regs do
+    bad := bad + 1
+    emit s!"\{\"t\":\"reg\",\"name\":{jstr n.toString},\"bad\":\"registration axioms are retired; prove CodecOk\"}"
   return bad
 
 /-! ## Rule 6: the negative tests -/
@@ -947,6 +955,9 @@ def SELFTESTS : List (String × String × Bool) := [
    "axiom st_eq : grpcReqModelOf GF go.bool = grpcReqModelOf GF go.int64", true),
   ("a theorem proved with sorry stating a registration",
    "theorem st_sorry : ∀ (T : ProtoMsgT GF), grpcReqModelOf GF T.ty = some T := sorry", true),
+  ("a single fresh registration with a valid Sat proof",
+   "axiom st_fresh_reg : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))
+theorem st_fresh_sat : (pbRangeResponseT (GF := GF)).RepSat := pbRangeResponseT_repSat", true),
   ("a second registration of a type",
    "axiom st_dup1 : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))
 axiom st_dup2 : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))", true),

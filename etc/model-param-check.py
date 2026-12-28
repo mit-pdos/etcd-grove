@@ -17,7 +17,7 @@ main group, and its selftests (rule 6's negative tests) on the registration modu
   files are the translations `etc/goose.py --check` checks);
 - every selftest must behave as declared (refused, or the one that must pass), and the pair
   entries' selftests too (`PAIR_SELFTESTS`, on the `PAIRTESTS` declarations' lines);
-- no registration axioms (use a proved codec);
+- registration axioms are permanently retired. New message types must prove `CodecOk`;
 - the marshal laws (`PbExactOk`, `PbExactSeqOk`) in no trusted statement but through `CodecOk` (`exact`, `exactwalk` lines).
 
     etc/model-param-check.py [--json FILE] [--reuse] [--no-cache] [--cache-dir DIR] [-v]
@@ -75,19 +75,6 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(ROOT, "etc"))
 import proof_roots  # noqa: E402
 
-# 48: - 34 (K-a2, 2026-12-28): `Put`'s two and thirty-two more requests, whose models are proved to be protobuf's codec (MsgCodecLinked.lean)
-# 82: + 2 Snapshot stream registrations (#102 item 2)
-# 80: + 2 Downgrade (request and response, #102 item 10); 78: + 10 auth queries (UserGet, UserList, RoleGet, RoleList, AuthStatus request and response, #102 item 5); 68: + 2 Status (request and response, #101 items 4/10); 66: + the RangeStream stream registrations (pbRangeRequestST_reg, pbRangeStreamResponseT_reg, #101 item 7)
-# 64: + 12 Auth admin registrations (AuthDisable, UserDelete, UserChangePassword, UserRevokeRole,
-# RoleRevokePermission, RoleDelete request and response, #101 item 6); + 6 gRPC Maintenance registrations
-# (Defragment, HashKV, Alarm request and response, #98); + 2 MoveLeader (request and response, #101 item 10)
-# (#37 S5, 2026-12-03) - pbRecordC_reg, pbSnapC_reg, pbHsC_reg, pbEntryC_reg, pbMessageC_reg,
-# raxos.msg.pbClientBatchC_reg (deleted: the specs take PbCodecOk, proved;
-# rule 7 at pbModelOf goes with its registrations, notes/decisions.md "The protobuf registry retired")
-# + the WAL pbRecordC_reg, pbSnapC_reg (2026-11-15); + pbHsC_reg (wal-item3, 2026-11-21); + the gRPC driver's
-# StringValue pbStringValueT_reqReg, pbStringValueRT_repReg, pbStringValueST_reqReg, pbStringValueST_repReg (2026-11-25);
-# + QuePaxa's ClientBatch pbClientBatchC_reg (quepaxa-port, 2026-12-02); + QuePaxa's six Consensus
-# messages pb*T_reqReg/pb*T_repReg (quepaxa-port's switch, plan §9 axioms 3-8, 2026-12-02)
 ALLOW = os.path.join(ROOT, "etc", "model-param-allow.txt")
 # a registry's model types (an R1 hit's `type`): the families a pair entry's registry accepts. A unary
 # registry also accepts `ProtoWire` (phase 7 S2's interface, 2026-11-24): a service table's entry holds
@@ -450,6 +437,12 @@ def main():
            "a Sat theorem over a hand-written False Assumptions": "no theorem of type",
            "a wireLen witness of wireLen m - wireLen m": "wireLen",
            "a marshal law outside": '"t":"exact"'}
+    # This registration must satisfy all the former rules. Rejecting it for
+    # malformed syntax or a missing Sat proof would not test retirement.
+    fresh = [st for st in selftests if st["name"] == "a single fresh registration with a valid Sat proof"]
+    if len(fresh) != 1 or not fresh[0].get("refused") or " | " in fresh[0].get("by", "") or \
+            "registration axioms are retired" not in fresh[0].get("by", ""):
+        fails.add("selftest: expected just the retirement error for a single valid registration")
     for st in selftests:
         for k, w in why.items():
             if st["name"].startswith(k) and st.get("refused") and w not in st.get("by", ""):
