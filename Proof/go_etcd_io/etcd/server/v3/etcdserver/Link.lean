@@ -484,10 +484,11 @@ public import Proof.go_etcd_io.etcd.pkg.v3.idutil.NewGenerator
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.lowbit
 public import Proof.io.CopyDrain
 public import Proof.io.MultiReader
-public import Proof.io.Pipe
-public import Proof.io.PipeWriter__CloseWithError
 public import Proof.io.ReadAllScratch
+public import Proof.go_etcd_io.etcd.pkg.v3.ioutil.NewExactReadCloser
 public import Proof.go_etcd_io.etcd.pkg.v3.ioutil.NewLimitedBufferReader
+public import Proof.go_etcd_io.etcd.pkg.v3.ioutil.exactReadCloser__Close
+public import Proof.go_etcd_io.etcd.pkg.v3.ioutil.exactReadCloser__Read
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isPriorityRequest
 public import Proof.encoding.json.MarshalConfStatePtr
 public import Proof.encoding.json.MarshalConfigChangeContext
@@ -1118,6 +1119,8 @@ public import Net.Proof.net.ParseIPLinked
 public import Net.Proof.net.IPStringLinked
 public import Proof.time.ClockAtomicLinked
 public import Proof.time.AddMonoInterim
+public import Proof.io.PipeExactLinked
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.SnapshotExactLinked
 public import Perennial.Proof.math.bits.Link
 public import Proof.math.bits.Div64Linked
 public import Perennial.Proof.errors.Link
@@ -2098,14 +2101,6 @@ theorem storage.BackendHooks.wp_SetConfState :
 theorem backend.wp_VerifyBackendConsistency :
     backend.VerifyBackendConsistency.spec (GF := GF) (hG := hG) :=
   backend.VerifyBackendConsistency.wp_proof verify.wp_Verify
-
-theorem io.wp_Pipe :
-    io.Pipe.spec (GF := GF) (hG := hG) :=
-  io.Pipe.wp_proof
-
-theorem io.PipeWriter.wp_CloseWithError :
-    io.PipeWriter.CloseWithError.spec (GF := GF) (hG := hG) :=
-  io.PipeWriter.CloseWithError.wp_proof
 
 theorem snap.Message.wp_CloseNotify :
     snap.Message.CloseNotify.spec (GF := GF) (hG := hG) :=
@@ -4117,11 +4112,23 @@ theorem EtcdServer.wp_snapshotIfNeededAndCompactRaftLog [ExtSemantics clockExt] 
 
 theorem wp_newSnapshotReaderCloser [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     newSnapshotReaderCloser.spec (GF := GF) (hG := hG) :=
-  newSnapshotReaderCloser.wp_proof io.wp_Pipe backend.snapshot.wp_WriteTo zap.wp_Int64 go_humanize.wp_Bytes zap.wp_String zap.Logger.wp_Info zap.wp_Error zap.Logger.wp_Warn io.PipeWriter.wp_CloseWithError backend.snapshot.wp_Close
+  newSnapshotReaderCloser.wp_proof io.PipeExact.wp_pipe_exact_law_holds backend.snapshot.wp_WriteToExact zap.wp_Int64 go_humanize.wp_Bytes zap.wp_String zap.Logger.wp_Info zap.wp_Error zap.Logger.wp_Warn backend.snapshot.wp_Close
 
-theorem snap.wp_NewMessage :
+theorem ioutil.exactReadCloser.wp_Read :
+    ioutil.exactReadCloser.Read.spec (GF := GF) (hG := hG) :=
+  ioutil.exactReadCloser.Read.wp_proof _root_.Perennial.sync.atomic.Int64.wp_Add
+
+theorem ioutil.exactReadCloser.wp_Close :
+    ioutil.exactReadCloser.Close.spec (GF := GF) (hG := hG) :=
+  ioutil.exactReadCloser.Close.wp_proof _root_.Perennial.sync.atomic.Int64.wp_Load
+
+theorem ioutil.wp_NewExactReadCloser :
+    ioutil.NewExactReadCloser.spec (GF := GF) (hG := hG) :=
+  ioutil.NewExactReadCloser.wp_proof ioutil.exactReadCloser.wp_Read ioutil.exactReadCloser.wp_Close
+
+theorem snap.wp_NewMessage [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     snap.NewMessage.spec (GF := GF) (hG := hG) :=
-  snap.NewMessage.wp_proof
+  snap.NewMessage.wp_proof ioutil.wp_NewExactReadCloser proto.wp_SizePb pbMessageC_codecOk_linked
 
 theorem replayTerms.wp_covers :
     replayTerms.covers.spec (GF := GF) (hG := hG) :=
@@ -4133,7 +4140,7 @@ theorem replayTerms.wp_termAt :
 
 theorem EtcdServer.wp_createMergedSnapshotMessage [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.createMergedSnapshotMessage.spec (GF := GF) (hG := hG) :=
-  EtcdServer.createMergedSnapshotMessage.wp_proof EtcdServer.wp_Logger EtcdServer.wp_KV wp_newSnapshotReaderCloser proto.wp_CloneConfState backend.snapshot.wp_Size snap.wp_NewMessage schema.wp_UnsafeReadConsistentIndex backend.snapshot.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket replayTerms.wp_covers replayTerms.wp_termAt
+  EtcdServer.createMergedSnapshotMessage.wp_proof EtcdServer.wp_Logger EtcdServer.wp_KV backend.snapOpenQ_measure_law_holds wp_newSnapshotReaderCloser proto.wp_CloneConfState backend.snapshot.wp_SizeExact snap.wp_NewMessage schema.wp_UnsafeReadConsistentIndex backend.snapshot.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket replayTerms.wp_covers replayTerms.wp_termAt
 
 theorem EtcdServer.wp_sendMergedSnap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.sendMergedSnap.spec (GF := GF) (hG := hG) :=

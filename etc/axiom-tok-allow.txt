@@ -48,7 +48,6 @@ entry Perennial.EtcdGrove.grpc.Server.Serve.wp_proof 2:LS:0:threadBoundGF-1:hand
 # whose pre the walk counts as produced), an observation callback with a pure conclusion, or an
 # abstract family bound together with the one handle that uses it (rule 7's neutral case, not
 # recognized through a defined, non-opaque handle).
-entry Perennial.EtcdGrove.io.MultiReader.wp_proof 7:Src:Listw8→IPropGF  `∃ Src` is `streamHas`'s representation predicate, bound with the one reader contract (`streamReaderOk`) that uses it and its start `Src []`
 entry Perennial.EtcdGrove.Sha256Stream.streaming 7:state:GoInterfaceOk→Listw8→IPropGF  The implementation chooses the digest state predicate. New provides its empty state for the returned receiver. Both Write and Sum require the current state on that same receiver and return one state. The caller cannot choose the predicate or extract a thread token from it. See notes/axiom-review/snapshot-library.md.
 
 # --- CP3 (2026-11-11): the walks the scenario cap collapsed, now decided; the same reasons as above ---
@@ -73,7 +72,6 @@ trunc Perennial.EtcdGrove.context.WithValue.wp_core
 trunc Perennial.EtcdGrove.corev1.Node.DeepCopyObject.implOk
 trunc Perennial.EtcdGrove.corev1.Pod.DeepCopyObject.implOk
 trunc Perennial.EtcdGrove.grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk
-trunc Perennial.EtcdGrove.snap.NewMessage.implOk
 trunc Perennial.EtcdGrove.traceutil.Tracer.Start.implOk
 trunc Perennial.EtcdGrove.tracing.Start.implOk
 

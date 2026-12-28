@@ -951,6 +951,9 @@ EXTRA_IMPORTS["--server"] += ["Proof.encoding.hex.Link"]
 EXTRA_IMPORTS["--server"] += ["Perennial.Proof.strings.Link", "Net.Proof.net.ParseIPLinked", "Net.Proof.net.IPStringLinked"]
 # The lessor reads time through the linked clock primitives.
 EXTRA_IMPORTS["--server"] += ["Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim"]
+# (2026-12-28) the merged snapshot's sender: the measured pipe and the snapshot's measured shares
+EXTRA_IMPORTS["--server"] += ["Proof.io.PipeExactLinked",
+                              "Proof.go_etcd_io.etcd.server.v3.storage.backend.SnapshotExactLinked"]
 # (S5 stage B, 2026-12-06) `math/bits.Mul64` (Perennial's, an `=` callee) and `Div64` (proved here, 2026-12-07:
 # until then an interim axiom), which `ServerConfig.LeaseLocalAckWindow` takes (`notes/perennial-changes.md`)
 EXTRA_IMPORTS["--server"] += ["Perennial.Proof.math.bits.Link", "Proof.math.bits.Div64Linked"]

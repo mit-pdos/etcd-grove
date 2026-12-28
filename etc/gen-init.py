@@ -1369,13 +1369,18 @@ for _p, _k in [('internal.filepathlite', '$end'), ('path.filepath', '$end'), ('k
 LFS_SPECIAL = {}  # the part's packages whose main-tree namesake has another configuration
 LFS_SPECIAL['go_etcd_io.etcd.pkg.v3.ioutil'] = dict(
     doc='''Its fact (`ioutilInit`, `PkgInit.lean`): `defaultBufferBytes` holds `128 * 1024`, read-only for
-good. Its initializer stores that value and runs the translated initializers of its other variables,
+good, and `ErrShortRead` its `errors.New` error (`errors.newVar`). Its initializer stores that value and runs the translated initializers of its other variables,
 `ErrShortRead` and `ErrExpectEOF` (`readcloser.go`: `fmt.Errorf` without verbs, whose trusted model is
 `errors.New(format)`; until 2026-11-19 untranslated, `opaqueInitsOk`).''',
     alloc_types={'defaultBufferBytes': 'w64'},
-    finish=['ipersist HdefaultBufferBytes'] + FIN_PRE[:-2],
+    finish=['ipersist HdefaultBufferBytes', 'ipersist HErrShortRead',
+            'ihave #NErrShortRead : (_root_.Perennial.errors.newVar ErrShortRead go!"ioutil: short read" : IProp GF) $$ []',
+            '· unfold _root_.Perennial.errors.newVar',
+            '  iunfold EtcdGrove.errStrCell at CErrShortRead',
+            '  iexists _; iframe HErrShortRead CErrShortRead MErrShortRead'] + FIN_PRE[:-2] +
+           ['imodintro', 'unfold EtcdGrove.ioutil.ioutilInit', 'isplitr', '· iexact HdefaultBufferBytes', 'iexact NErrShortRead'],
 )
-newvars_cfg(LFS_SPECIAL['go_etcd_io.etcd.pkg.v3.ioutil'], ['ErrShortRead', 'ErrExpectEOF'],
+newvars_cfg(LFS_SPECIAL['go_etcd_io.etcd.pkg.v3.ioutil'], ['ErrShortRead', 'ErrExpectEOF'], cell=True,
             errorf={'ErrShortRead': 'ioutil: short read', 'ErrExpectEOF': 'ioutil: expect EOF'})
 # (WAL package init, 2026-11-13) the part's `walpb`: `ErrCRCMismatch`, a translated `errors.New`
 LFS_SPECIAL['go_etcd_io.etcd.server.v3.storage.wal.walpb'] = dict(

@@ -374,21 +374,20 @@ def closeErr (err : GoInterface) : IProp GF :=
         go!"Error" #x)) (Val #())) {{ Φ }})
 
 /-- `m`'s fields, read-only (see the file header; opaque until 2026-11-19, when `CloseWithError` was
-translated and proved): the raft message `ml`; the total size, not negative; the reader, an
-exact-size wrapper whose complete streams are `rc`'s and whose `Close` returns `snap.closeErr` (F2b-1,
-2026-12-05: `nil`, or `ioutil.ErrShortRead` after a short stream, an `*errors.errorString`); `closeC`, a
+translated and proved): the raft message `ml`; the total size, not negative; the reader `rc` (since
+2026-12-28 the message's own, the exact-size wrapper `NewMessage` makes; until then the reader it wraps)
+whose `Close` returns `snap.closeErr` (F2b-1, 2026-12-05: `nil`, or `ioutil.ErrShortRead` after a short
+stream, an `*errors.errorString`); `closeC`, a
 channel of booleans whose receives carry nothing (`isChanBag` at `True`); and (prove-grpcsmall,
 2026-11-20) the raft message `ml` itself, read-only at some content (`NewMessage`'s read-only
-argument, which the promoted getters read). `NewMessage` makes it
-(its trust-boundary axiom, `Proof/.../snap/NewMessage.lean`). -/
+argument, which the promoted getters read). `NewMessage` makes it. -/
 def msgRO (m ml : Loc) (rc : GoInterface) : IProp GF :=
   iprop(structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message go!"Message" m ↦□ ml ∗
     (∃ tsz : w64, structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message
       go!"TotalSize" m ↦□ tsz ∗ ⌜0 ≤ sint.Z tsz⌝) ∗
-    (∃ (rd : GoInterface) (ri : GoInterfaceOk),
+    (∃ ri : GoInterfaceOk,
       structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message
-        go!"ReadCloser" m ↦□ rd ∗ ⌜rd = GoInterface.ok ri⌝ ∗
-      □ (∀ Φ : List w8 → Prop, backend.readerStreams rc Φ -∗ backend.readerStreams rd Φ) ∗
+        go!"ReadCloser" m ↦□ rc ∗ ⌜rc = GoInterface.ok ri⌝ ∗
       □ {{ (True : IProp GF) }}
           (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
         {{ (err : GoInterface), RET #err; closeErr err }}) ∗
