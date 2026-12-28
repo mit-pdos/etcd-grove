@@ -23,6 +23,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.featureGate
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__OverrideDefault
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.NewServerFacade
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.EtcdMainArm
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.HashKVMemberSrc
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.ClusterStartCC
@@ -196,7 +197,11 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
       c d.cfg.auth lm m.client (memberIdD d i) g Addr (df.map (· L)))
     -- (#99 boot9, as `member_crash_boot`) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds`
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
+    -- (mainarm, 2026-12-28) `embed`'s `init()`, which `dist.server`'s initializer runs since it imports `etcdmain`
+    (hhost : ∀ L : GooseLocalGS etcdDistGF, netutil.GetDefaultHost.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    -- (mainarm) the program's other arm, etcd's own main (`server.EtcdMain`), over the interface (`EtcdMainArm.lean`)
+    (hEM : Robust.EtcdMainArm I c d (d.withClientPlan input) boot i g Addr) :
     letI := etcdNetExtsCrashInterpD4b
     Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps (serverProg (d.withClientPlan input) i)
       env (Robust.memberPcViewAt (GF := etcdDistGF) I c d boot i g Addr) := by
@@ -234,7 +239,8 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
   imod token_alloc (GF := etcdDistGF) with ⟨%γb, Htkb⟩
   imod inv_alloc Robust.memberRobustN ⊤ (iprop(Robust.memberGenR I (memberClD c d boot) ⟨fl, lctx, nh, gs, th, cr⟩ ∨
     (£ Robust.crashCredits ∗ token (GF := etcdDistGF) γb ∗ ∃ γm : GName, I.keep γm ⟨fl, lctx, nh, gs, th, cr⟩) ∨
-    (crashed (hC := cr) ∗ token (GF := etcdDistGF) γh))) $$ [Hg] with #Hslot
+    (crashed (hC := cr) ∗ token (GF := etcdDistGF) γh) ∨
+    (£ 1 ∗ token (GF := etcdDistGF) γb ∗ ∃ w : hEM.W, hEM.keep ⟨fl, lctx, nh, gs, th, cr⟩ w))) $$ [Hg] with #Hslot
   · inext; ileft; iunfold Robust.memberGenR; iframe Hcf Hg
   imodintro
   isplitl [Htok Hgs Htkb Hstart HrunS]
@@ -247,13 +253,11 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
     ihave Hns := prometheus.idToks_regsFree (GF := etcdDistGF) server.regQs $$ Hregs
     ihave Hown := ownInitializing_of_empty (server.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
     unfold serverProg
-    wp_apply (server.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨Hown, #Hpkg⟩
+    wp_apply (server.wp_initialize' Hfips ((congrFun hE _).trans Hbl) (hhost ⟨fl, lctx, nh, gs, th, cr⟩) _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨Hown, #Hpkg⟩
     · iframe
-    -- the package state given up: the program's start is over (`startOver`)
+    -- (mainarm) the package state kept: `MainLogger`'s arm ends the start itself (`startOver`), etcd's main still writes package
+    -- variables
     ihave Hown := (ownInitializing_lb server.getIsPkgInit) $$ Hown
-    iapply fupd_wp
-    imod (startOver_intro ⊤ server.getIsPkgInit ∅) $$ Hown with #Hover
-    imodintro
     let actual := d.withClientPlan input
     wp_bind (deploymentLit actual)
     -- (P4-21, B4R-10) the literal's six later credits, for the generation slot's opening at `NewServer`
@@ -262,13 +266,13 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
     -- what `MainLogger`'s run takes of the generation: its address facts, the cluster's facts, the generation slot
     let Rg : IProp etcdDistGF := iprop(memberDistFacts (GF := etcdDistGF) c d boot i Addr ∗
       memberCrash.memberClusterFacts (GF := etcdDistGF) (memberClD c d boot) ∗
-      Robust.memberGenSlotR I (memberClD c d boot) γh γb ⟨fl, lctx, nh, gs, th, cr⟩ ∗
+      Robust.memberGenSlotM hEM γh γb ⟨fl, lctx, nh, gs, th, cr⟩ ∗
       token (GF := etcdDistGF) γb ∗ £ 10 ∗ startBoth d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high ∗
       spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i)) ∗
-      monoListLbOwn (c.view d.cfg.auth).kv.rlog high ∗ authExpiryCap d.cfg.auth c.γk ∗ startOver)
+      monoListLbOwn (c.view d.cfg.auth).kv.rlog high ∗ authExpiryCap d.cfg.auth c.γk)
     have hML : ∀ (lg : Loc) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config), actual.WellFormed →
         {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
-            zapLoggerOk lg ∗ threadTok ∗ configRepr cv actual i ∗ Rg }}
+            zapLoggerOk lg ∗ threadTok ∗ configRepr cv actual i ∗ startOver ∗ Rg }}
           (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
             (Val #lg))
         {{ RET #(); True }} := by
@@ -284,7 +288,7 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
         rw [hidm', dirD_self d Hidnd i m hm]; simp
       -- the lease mode pinned by the cluster
       have Hlm : (c.view d.cfg.auth).kv.lm = lm := Hcok.2.2.2.2.2.2.2.2.1
-      wp_start_folded as ⟨#Hzlg, Htok, #Hcfg, HRg⟩
+      wp_start_folded as ⟨#Hzlg, Htok, #Hcfg, #Hover, HRg⟩
       -- The Go configuration carries the caller's Auth flag. The same
       -- cluster slice represents the disk law's configuration, and both
       -- compute definitionally equal input to NewServer.
@@ -302,7 +306,7 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
           rfl
         iExactEq Hcl; rfl
       iunfold Rg at HRg
-      icases HRg with ⟨#Hdf, #Hcf', Hslot', Htkb, Hlc4, Hstart, HrunS, #Hhigh, #HexpCap, #Hover⟩
+      icases HRg with ⟨#Hdf, #Hcf', Hslot', Htkb, Hlc4, Hstart, HrunS, #Hhigh, #HexpCap⟩
       -- (FIT (A) step 2) the cluster's workload pin, out of its facts
       ihave #HpinV : kvWlIs (GF := etcdDistGF) (c.view d.cfg.auth).kv none $$ []
       · rw [show (c.view d.cfg.auth).kv = (memberClD c d boot).γk from rfl, ← kvWlIsM_false]
@@ -383,10 +387,10 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
         iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre HΦe
         iapply (wp_notCrashed_acc _ _ rfl)
         iintro Hnc
-        iunfold Robust.memberGenSlotR at Hslot'
+        iunfold Robust.memberGenSlotM at Hslot'
         iinv Hslot' with Hs Hclose
         all_goals try exact (show (↑Robust.memberRobustN : CoPset) ⊆ ⊤ from fun _ _ => CoPset.mem_full)
-        icases Hs with (Hg | ⟨-, Htkb2, -⟩ | ⟨Hcr, -⟩)
+        icases Hs with (Hg | ⟨-, Htkb2, -⟩ | ⟨Hcr, -⟩ | ⟨-, Htkb2, -⟩)
         · icases (lc_split (n := 9) (m := 1)).1 $$ Hlc4 with ⟨Hlc5, Hl1⟩
           imod lc_fupd_elim_later (E := ⊤ \ ↑Robust.memberRobustN) $$ Hl1 Hg with Hg
           iunfold Robust.memberGenR at Hg
@@ -461,6 +465,9 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
         · imod Hcr with Hcr
           iexfalso
           iapply notCrashed_crashed (GF := etcdDistGF) $$ Hnc Hcr
+        · imod Htkb2 with Htkb2
+          iexfalso
+          iapply token_exclusive (GF := etcdDistGF) γb $$ Htkb Htkb2
       -- (batch 3, L8) `Start` by (6) at the names the step chose
       have hStB : server.MainLogger.startBAt (GF := etcdDistGF) (hG := hG) d.cfg.auth
           (fun srv ρ E₀ γl => iprop(∃ x, Bt x srv ρ E₀ γl)) true lg γn (memberIdD d i) lm high dfL (server.needPub lm g) (wt := wt) := by
@@ -497,9 +504,64 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
           iunfold memberDistFacts at Hdf2; icases Hdf2 with ⟨-, #HA, -⟩; iexact HA
         iframe; iframe #
       iexact HΦ
-    wp_apply (etcd_dist.server.MainDeployment.wp_proofRunR zap.NewNop.wp_proof iprop(⌜actual.WellFormed⌝ -∗ Rg) v actual i
-        (fun lg => etcd_dist.server.MainDeploymentLogger.wp_proofRunR wp_WellFormed etcd_dist.server.ConfigOf.wp_proof Rg v actual i m lg hm Hfips
-          (hML lg))) $$ [Htok Htkb Hlc4 Hstart HrunS]
+    -- (mainarm) the other arm, etcd's own main: the slot opened at the call, `hEM.start` inside it, the slot closed at its fourth
+    -- arm with the arm's keep, then the arm's call
+    have hEMc : ∀ (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config), actual.WellFormed →
+        {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
+            threadTok ∗ configRepr cv actual i ∗ ownInitLb server.getIsPkgInit ∅ ∗ Rg }}
+          (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.EtcdMain)) (Val #cv))
+        {{ RET #(); True }} := by
+      intro cv Hwf
+      wp_start_folded as ⟨#Hpk, Htok, #Hcfg, Hown, HRg⟩
+      let core := { cv with Auth' := d.cfg.auth }
+      ihave #Hcore : configRepr core d i $$ []
+      · iunfold configRepr at Hcfg
+        icases Hcfg with ⟨%m₀, %h, #Hcl⟩
+        iunfold configRepr
+        iexists m₀
+        isplitr
+        · ipureintro
+          refine ⟨h.1, ?_⟩
+          unfold core
+          rw [h.2]
+          rfl
+        iExactEq Hcl; rfl
+      iunfold Rg at HRg
+      icases HRg with ⟨#Hdf, #Hcf', Hslot', Htkb, Hlc, Hstart, HrunS, #Hhigh, #HexpCap⟩
+      iapply (wp_notCrashed_acc _ _ rfl)
+      iintro Hnc
+      iunfold Robust.memberGenSlotM at Hslot'
+      iinv Hslot' with Hs Hclose
+      all_goals try exact (show (↑Robust.memberRobustN : CoPset) ⊆ ⊤ from fun _ _ => CoPset.mem_full)
+      icases Hs with (Hg | ⟨-, Htkb2, -⟩ | ⟨Hcr, -⟩ | ⟨-, Htkb2, -⟩)
+      · icases (lc_split (n := 9) (m := 1)).1 $$ Hlc with ⟨Hlc9, Hl1⟩
+        imod lc_fupd_elim_later (E := ⊤ \ ↑Robust.memberRobustN) $$ Hl1 Hg with Hg
+        imod (hEM.start ⟨fl, lctx, nh, gs, th, cr⟩ (⊤ \ ↑Robust.memberRobustN)) $$ Hg with ⟨%w, Hk, Hr⟩
+        icases (lc_split (n := 8) (m := 1)).1 $$ Hlc9 with ⟨-, Hl1'⟩
+        imod Hclose $$ [Hl1' Htkb Hk] with -
+        · inext; iright; iright; iright
+          iframe Hl1' Htkb
+          iexists w
+          iexact Hk
+        imodintro
+        iframe Hnc
+        wp_apply (hEM.call ⟨fl, lctx, nh, gs, th, cr⟩ w cv high server.getIsPkgInit ∅ Hwf rfl h3) $$
+          [Htok Hown Hstart HrunS Hr]
+        · iframe; iframe #
+        iexact HΦ
+      · imod Htkb2 with Htkb2
+        iexfalso
+        iapply token_exclusive (GF := etcdDistGF) γb $$ Htkb Htkb2
+      · imod Hcr with Hcr
+        iexfalso
+        iapply notCrashed_crashed (GF := etcdDistGF) $$ Hnc Hcr
+      · imod Htkb2 with Htkb2
+        iexfalso
+        iapply token_exclusive (GF := etcdDistGF) γb $$ Htkb Htkb2
+    wp_apply (etcd_dist.server.MainDeployment.wp_proofRunR zap.NewNop.wp_proof iprop(⌜actual.WellFormed⌝ -∗ Rg)
+        server.getIsPkgInit ∅ v actual i
+        (fun lg => etcd_dist.server.MainDeploymentLogger.wp_proofRunR wp_WellFormed etcd_dist.server.ConfigOf.wp_proof Rg
+          server.getIsPkgInit ∅ v actual i m lg hm Hfips (hML lg) hEMc)) $$ [Htok Htkb Hlc4 Hstart HrunS Hown]
     · iframe; iframe #
       iintro -
       iunfold Rg
@@ -508,8 +570,7 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
       · iexact Hdf
       isplitr
       · iexact Hcf
-      iframe Htkb Hlc4 Hstart HrunS Hhigh Hcap Hover
-      iunfold Robust.memberGenSlotR
+      iframe Htkb Hlc4 Hstart HrunS Hhigh Hcap
       iexact Hslot
     ipureintro
     rfl
@@ -547,10 +608,10 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
     iExactEq Hcr; rfl
   iinv Hslot with Hs Hclose
   all_goals try exact (show (↑Robust.memberRobustN : CoPset) ⊆ ⊤ from fun _ _ => CoPset.mem_full)
-  icases Hs with (Hg | ⟨Hl1, -, Hb⟩ | Htk2)
+  icases Hs with (Hg | ⟨Hl1, -, Hb⟩ | Htk2 | ⟨Hl1, -, Hb⟩)
   · -- unbooted: (5), the disk at rest under its later, with the handler's credit
     imod Hclose $$ [Htkh] with -
-    · inext; iright; iright; iframe Hcr Htkh
+    · inext; iright; iright; ileft; iframe Hcr Htkh
     iunfold Robust.memberGenR at Hg
     icases Hg with ⟨-, Hg⟩
     imod (hRC ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' rfl rfl) $$
@@ -581,7 +642,7 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
     imod lc_fupd_elim_later (E := ⊤ \ ↑Robust.memberRobustN) $$ Hl1 Hb with Hb
     icases Hb with ⟨%γm, Hk⟩
     imod Hclose $$ [Htkh] with -
-    · inext; iright; iright; iframe Hcr Htkh
+    · inext; iright; iright; ileft; iframe Hcr Htkh
     ihave Hlc : £ Robust.crashCredits $$ [Hlc Hl4]
     · iapply (lc_split (n := 1) (m := 4)).2; iframe
     imod (hCR ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γm rfl rfl) $$
@@ -610,6 +671,27 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
     imod Htk2 with Htk2
     iexfalso
     iapply token_exclusive (GF := etcdDistGF) γh $$ Htkh Htk2
+  · -- (mainarm) etcd's main ran: the slot's credit strips the later, then the arm's crash with the handler's credit
+    imod Hl1 with Hl1
+    imod lc_fupd_elim_later (E := ⊤ \ ↑Robust.memberRobustN) $$ Hl1 Hb with Hb
+    icases Hb with ⟨%w, Hk⟩
+    imod Hclose $$ [Htkh] with -
+    · inext; iright; iright; ileft; iframe Hcr Htkh
+    imod (hEM.crash ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' w rfl rfl) $$
+      Hk Hlc Hcr Hrest Hic Hosi with Hg'
+    imodintro
+    iunfold Robust.memberPcViewAt
+    iframe Hcap Hauth Hlease Hkvf
+    isplitr [Hsp]
+    rotate_left
+    · iExactEq Hsp; rfl
+    iunfold Robust.memberPcRD
+    isplitl [Hg' Hgs']
+    · iunfold Robust.memberPcR
+      isplitl [Hg']
+      · iexact Hg'
+      · iexact Hgs'
+    · iexact Hdf
 
 theorem member_crash_boot_R_any_at [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
