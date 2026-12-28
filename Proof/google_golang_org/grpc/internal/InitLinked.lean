@@ -124,6 +124,8 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   imod (EtcdGrove.grpcInternal.fromOutRaw_alloc (hG := hG) _) $$ HFromOutgoingContextRaw with #CFromOutRaw
   ipersist HUserSetDefaultScheme
   ipersist HKeepaliveMinServerPingTime
+  rw [show (W64 10 * W64 1000000000 : w64) = W64 10000000000 by decide]
+  ipersist HKeepaliveMinPingTime
   iframe Hown
   imodintro
   isplitr

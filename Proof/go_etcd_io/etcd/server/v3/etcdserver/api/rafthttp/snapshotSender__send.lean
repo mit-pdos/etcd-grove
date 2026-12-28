@@ -160,7 +160,7 @@ theorem rafthttp.snapshotSender.send.wp_proof
     #Hfrom, #Hto, #Hcid, #Htr, #Hpk, #Hps, #Hr, #Hec, #Hsc, #Hlg, #Hlgz, #Hurls, #Huvs, #Hrtf,
     #Hrt, #Hpick, #Hpst, #Hraft, #Hstop, #Hreg, %Hmem, %Hturls⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgz
-  ihave ⟨#HfM, ⟨%tsz, #HfT, %Htsz⟩, %rd, %ri, #HfR, %Hrd, #Hwrap, #Hclose⟩ := hFields m ml rc $$ Hmsg
+  ihave ⟨#HfM, ⟨%tsz, #HfT, %Htsz⟩, %ri, #HfR, %Hrd, #Hclose⟩ := hFields m ml rc $$ Hmsg
   ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hri with ⟨-, -, -, -, -, #HSnP, -, -, -, #HMR, -, -, ⟨%vSB, #HSB, %HSBl⟩,

@@ -189,16 +189,16 @@ theorem v3rpc.wp_Is_applyErr (hIs : errors.Is.spec (GF := GF) (hG := hG)) (err :
 set_option hygiene false in
 /-- A refused create's response (`Created` and `Canceled`, watch id `-1`, `CancelReason = msg`) sent on
 `sws.ctrlStream`, or the return on `sws.closec`: after a negative start revision (the compacted
-response), the watcher's creation refused and permission denied (`msg` the reason, `hl` its length bound). -/
+response), the watcher's creation refused and permission denied (`msg` the reason, `hl` its length bound and its UTF-8 validity). -/
 local macro "create_refused" msg:term:max hl:term:max : tactic => `(tactic| (
     wp_auto_lc 3
     irename «$r0» => Hwr
     let m : v3rpc.WatchRespM := ⟨⟨r.srv.cid, r.srv.mid, rv, t, ld⟩, W64 (-1), true, true, 0,
       $msg, false, [], none⟩
-    ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponse (GF := GF)).send «$r0_ptr» m) $$ [Hwr]
-    · iapply (v3rpc.pbWatchResponse_send_ctrl «$r0_ptr»
+    ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponseU (GF := GF)).send «$r0_ptr» m) $$ [Hwr]
+    · iapply (v3rpc.pbWatchResponseU_send_ctrl «$r0_ptr»
         (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2 Hhc.1
-        rfl rfl rfl rfl rfl rfl)
+        rfl rfl rfl rfl rfl rfl (And.right $hl))
       iframe Hwr Hh
     imod Hmsg with #Hmsg
     wp_apply_core chan.wp_select_blocking
@@ -220,7 +220,7 @@ local macro "create_refused" msg:term:max hl:term:max : tactic => `(tactic| (
         isplitr
         · ipureintro; exact ⟨rfl, rfl, rfl⟩
         isplitr
-        · ipureintro; exact $hl
+        · ipureintro; exact And.left $hl
         iunfold v3rpc.ctrlOk
         iexists L.length, (.create c)
         iframe Hat Hans
@@ -687,10 +687,10 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
           irename «$r0» => Hwr
           let m : v3rpc.WatchRespM := ⟨⟨r.srv.cid, r.srv.mid, rv, t, ld⟩, id', true, false, 0,
             [], false, [], none⟩
-          ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponse (GF := GF)).send «$r0_ptr» m) $$ [Hwr]
-          · iapply (v3rpc.pbWatchResponse_send_ctrl «$r0_ptr»
+          ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponseU (GF := GF)).send «$r0_ptr» m) $$ [Hwr]
+          · iapply (v3rpc.pbWatchResponseU_send_ctrl «$r0_ptr»
               (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2 Hhc.1
-              rfl rfl rfl rfl rfl rfl)
+              rfl rfl rfl rfl rfl rfl rfl)
             iframe Hwr Hh
           imod Hmsg with #Hmsg
           wp_apply_core chan.wp_select_blocking
@@ -775,7 +775,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
         · -- refused (the empty range, or the stream closed)
           ihave ⟨%ei, %mE, %Hwei, #Heim, %HlE⟩ : ∃ (ei : GoInterfaceOk) (mE : GoString),
               ⌜werr = GoInterface.ok ei⌝ ∗ go_etcd_io.etcd.cache.v3.errorMsgIs ei mE ∗
-                ⌜mE.length ≤ EtcdPb.cancelReasonMax⌝ $$ []
+                ⌜mE.length ≤ EtcdPb.cancelReasonMax ∧ models_lab.pbcodec.utf8Valid mE = true⌝ $$ []
           · icombine Hge HeEWRg gives %Heq
             ihave ⟨%mE, #HmE, %HlE⟩ := REW $$ HeEWRg
             iexists eEWR, mE
@@ -794,7 +794,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
       -- not permitted: the denied response
       wp_auto
       wp_join iprop(∃ reason : GoString, cancelReason_ptr ↦ reason ∗ err_ptr ↦ GoInterface.ok pi ∗
-          sws_ptr ↦ sws ∗ ⌜reason.length ≤ EtcdPb.cancelReasonMax⌝) at next with [cancelReason err sws]
+          sws_ptr ↦ sws ∗ ⌜reason.length ≤ EtcdPb.cancelReasonMax ∧ models_lab.pbcodec.utf8Valid reason = true⌝) at next with [cancelReason err sws]
           as ⟨%reason, cancelReason, err, sws, %Hlr⟩
       · wp_apply v3rpc.wp_Is_applyErr hIs (GoInterface.ok pi) aInv HaInvL $$ [] as %b1 -
         · iframe #
@@ -870,10 +870,10 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
         irename «$r0» => Hwr
         let m : v3rpc.WatchRespM := ⟨⟨r.srv.cid, r.srv.mid, rv, t, ld⟩, cid, false, true, 0,
           [], false, [], none⟩
-        ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponse (GF := GF)).send «$r0_ptr» m) $$ [Hwr]
-        · iapply (v3rpc.pbWatchResponse_send_ctrl «$r0_ptr»
+        ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponseU (GF := GF)).send «$r0_ptr» m) $$ [Hwr]
+        · iapply (v3rpc.pbWatchResponseU_send_ctrl «$r0_ptr»
             (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2 Hhc.1
-            rfl rfl rfl rfl rfl rfl)
+            rfl rfl rfl rfl rfl rfl rfl)
           iframe Hwr Hh
         imod Hmsg with #Hmsg
         wp_apply_core chan.wp_select_blocking

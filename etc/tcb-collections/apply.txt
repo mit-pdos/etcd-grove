@@ -10,8 +10,6 @@ axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom prometheus.GaugeVec.WithLabelValues.implOk 11362236526692348489
 axiom prometheus.HistogramVec.WithLabelValues.implOk 4884540708356933568
 axiom prometheus.histogram.Observe.implOk 8873696383730110657
-axiom proto.Marshal.wp_proof 5008557925929144314
-axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 2158197406869011024
 axiom zap.Stack.implOk 2905345365510728914
@@ -38,7 +36,6 @@ opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ReleaseSnapDBs.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.SaveDBFrom.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.JoinCluster.impl
@@ -69,6 +66,7 @@ opaque Perennial.net.http.Error.impl
 opaque Perennial.net.http.NewRequest.impl
 opaque Perennial.net.http.NewServeMux.impl
 opaque Perennial.net.http.Request.Context.impl
+opaque Perennial.net.http.Request.WithContext.impl
 opaque Perennial.net.http.ServeMux.Handle.impl
 opaque Perennial.net.http.ServeMux.HandleFunc.impl
 opaque Perennial.net.http.ServeMux.ServeHTTP.impl
@@ -104,7 +102,6 @@ opaque Perennial.syscall.Faccessat.impl
 opaque Perennial.syscall.Getpagesize.impl
 opaque Perennial.syscall.mmap.impl
 opaque Perennial.syscall.munmap.impl
-opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque prometheus.metric.histogramOk
 opaque prometheus.vecLabels

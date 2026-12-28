@@ -44,7 +44,7 @@ abbrev watchGRPCStream.serveWatchClient.spec : Prop :=
       v3rpc.cliWatchStreamIs wc γs (watchUpW V) (watchMdW V G.omd) Dn cd' ∗
       □ (∀ a md, watchMdW V G.omd a md -∗
         watchSpecW V a md γs (Dn a md)) ∗
-      cliRecvTok (Rep := v3rpc.pbWatchResponse) γs [] ∗
+      cliRecvTok (Rep := v3rpc.pbWatchResponseU) γs [] ∗
       monoListIdxOwn G.γep e ((γs, sent.length, γc) : EpInfo) ∗ sspscProducer G.γr sent ∗
       monoNatAuthOwn γc 1 sent.length) }}
     (App (Val (G.wgs @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watchGRPCStream.ty @!! go!"serveWatchClient")) (Val #wc))

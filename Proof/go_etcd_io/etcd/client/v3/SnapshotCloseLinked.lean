@@ -190,7 +190,8 @@ theorem maintenance.wp_snapshotPipe (T : IProp GF) (size : Nat)
   wp_apply wp_pipe_exact T size image statusErrOk statusErrOk hs
     $$ [$Hio $Hdef] as %pr %pw ⟨%γ, Hends⟩
   iunfold ends at Hends
-  icases Hends with ⟨#Hwrite, Hw, #Hclose, #Hstream, Hdeposit⟩
+  icases Hends with ⟨#Hwrite, Hw, #Hclose, #Hexact, Hdeposit⟩
+  ihave #Hstream := io.exactStream_readerStream _ _ _ $$ Hexact
   imod Hdeposit $$ Ht with ⟨Hr, #Hrc, -⟩
   iunfold reader at Hr
   icases Hr with ⟨Hcursor, #Hready, %hok⟩

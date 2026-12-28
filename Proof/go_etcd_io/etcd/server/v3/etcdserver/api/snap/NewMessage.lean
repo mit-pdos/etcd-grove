@@ -1,12 +1,13 @@
 /-
-Trust boundary: `snap.NewMessage` (an axiom; see
-`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/NewMessage.lean`). D22 S-h, 2026-10-20;
-`notes/decisions.md`, "D22 S-h carried out".
+Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/NewMessage.lean` (D22 S-h, 2026-10-20; an
+axiom until 2026-12-28).
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.ImplOkWitness
+public import Spec.go_etcd_io.etcd.pkg.v3.ioutil.NewExactReadCloser
+public import Spec.google_golang_org.protobuf.proto.SizePb
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PerTypeMessage
 
 @[expose] public section
 
@@ -15,44 +16,84 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Iris.ProofMode
+open Iris Iris.BI Iris.ProofMode snap
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions]
 
-/- **Trust boundary** (D22 S-h): `NewMessage(rs, rc, rcSize)` (`snap/message.go`) allocates a
-`Message{Message: rs, ReadCloser: ioutil.NewExactReadCloser(rc, rcSize), TotalSize:
-int64(proto.Size(rs)) + rcSize, closeC: make(chan bool, 1)}`: `proto.Size` only reads `rs`
-(read-only for good), the exact-size wrapper only records `rc` and the size, and the fields are
-written once here; `rc`'s `Close` returns (`io.rcCloseOk`, the premise; sweep repairs 1, S1), so the
-wrapper's `Close` and `CloseWithError` return; (S2) `TotalSize = int64(proto.Size(rs)) + rcSize`
-does not overflow, so it is not negative (what `fields` states): `rcSize < 2^62` (the premise) and
-`proto.Size(rs) < 2^47` (the premise `msgSzC False` since 2026-12-22, #102 item 12; until then an
-unstated assumption of this axiom, false of a message that repeats one large entry,
-`notes/axiom-review/proto-size-wrap.md`; etcd's merged message is a `MsgSnap` with an empty snapshot
-`Data`, 16-67 bytes measured, `notes/axiom-review/snap-stream.md`); `closeC` is fresh, sent on only by the message's `CloseWithError` (the
-transport's, once a send ends) and received from by `CloseNotify`'s callers, the values carrying
-nothing the proof reads. `msgIs` records that `m` is this message of `rs` and `rc` (the transport
-streams `rc` through the wrapper); since 2026-11-19 it is defined (`msgRO`, `Proof/.../snap/Defs.lean`):
-the fields read-only, `TotalSize` not negative, the wrapper's streams `rc`'s and its `Close`
-returning, and `closeC`'s `isChanBag` at `True` (what the `fields` axiom stated until then; this
-one is now the one place those facts are assumed); since 2026-11-20 (prove-grpcsmall, to prove the
-promoted `GetTo`) also `rs`'s read-only content, the precondition's persistent `msgOwn rs □ st`
-handed back. What would discharge it: translating `snap/message.go` (with
-`snap.Message` a translated struct: its imports, `io` and raftpb, in `snap.toml`) and
-`ioutil.NewExactReadCloser`, over a spec of `proto.Size` of a raft message. -/
-/-- `snap.NewMessage.spec` from its trust-boundary axiom `snap.NewMessage.implOk` (`ImplOk.lean`) on the body the
-`Assumptions` pin the entry to (etcd-grove#94 N4, 2026-12-15; until then this was the axiom, documented
-above). -/
-theorem snap.NewMessage.wp_proof [_root_.Perennial.errors.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] :
+theorem snap.NewMessage.wp_proof
+    (hNew : ioutil.NewExactReadCloser.spec (GF := GF) (hG := hG))
+    (hSize : proto.SizePb.spec (GF := GF) (hG := hG))
+    (hMsg : PbCodecOk (pbMessageC (GF := GF))) :
     snap.NewMessage.spec (GF := GF) (hG := hG) := by
-  unfold snap.NewMessage.spec
-  simp only [func_unfold]
-  exact snap.NewMessage.implOk
+  intro ml st rc sz size image
+  wp_start as ⟨#Hml, #Hsz, Hrd, #Hcl, %hsz⟩
+  iunfold msgSzC at Hsz
+  icases Hsz with ⟨%c, #Hc, %hc⟩
+  have wpS := hSize pbMessageC hMsg ml c
+  simp only [pbMessageC_ty, pbMessageC_roC, pbMessageC_size] at wpS
+  ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.ioutil $$ []
+  · iPkgInit
+  ihave #Hi : (ioutil.ioutilInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hio
+  iapply wp_fupd
+  wp_auto
+  wp_apply hNew rc sz size image hsz.1 $$ [$Hrd $Hcl] as %l ⟨Hrs, #Hclose⟩
+  (try wp_auto)
+  wp_apply wpS $$ [$Hc] as %n %hn
+  have hn := hn (by omega)
+  (try wp_auto)
+  wp_apply chan.wp_make2 (V := Bool) (W64 1) as %cc %γc ⟨#Hch, %hcap, Hoc⟩
+  · ipureintro; word
+  imod start_bag (V := Bool) (fun _ => iprop(True)) _ cc γc (by simp) $$ Hch Hoc with #Hbag
+  iStructNamed «$r0»
+  ipersist «Message»
+  ipersist «ReadCloser»
+  ipersist «TotalSize»
+  ipersist «closeC»
+  (try wp_auto)
+  imodintro
+  iapply HΦ
+  iexists _
+  iframe Hrs
+  isplitl
+  · unfold msgIs msgRO
+    imodintro
+    iframe «Message»
+    isplitr
+    · iexists _; iframe «TotalSize»; ipureintro; word
+    isplitr
+    · iexists _
+      iframe «ReadCloser»
+      isplitr
+      · ipureintro; rfl
+      iintro !> %Ψ !> - HΨ
+      wp_apply Hclose as %err #Herr
+      iapply HΨ
+      iunfold ioutil.exactCloseErr at Herr
+      iunfold closeErr
+      icases Herr with (%h | #Hg)
+      · ileft; ipureintro; exact h
+      icases Hi with ⟨-, #Hshort⟩
+      iunfold _root_.Perennial.errors.newVar at Hshort
+      icases Hshort with ⟨%x, #Hg', -, #HM⟩
+      icombine Hg Hg' gives %hx
+      iright
+      iexists x, _
+      iframe HM
+      ipureintro; exact hx
+    isplitr
+    · iexists cc, γc; iframe «closeC» Hbag
+    iexists st; iexact Hml
+  iexists _, cc, γc
+  iframe «TotalSize» Hbag
+  unfold msgCloseC msgCloseRO
+  imodintro
+  iexact «closeC»
 
 end proof
 

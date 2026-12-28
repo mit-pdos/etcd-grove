@@ -50,6 +50,7 @@ theorem store.stateFromEtcdResponse.wp_proof
     (wp_Interface : reflect.Value.Interface.spec (GF := GF) (hG := hG)) :
     store.stateFromEtcdResponse.spec (GF := GF) (hG := hG) := by
   intro _ Obj _ sp c ctx kvp mkv rev key v p ign hdec
+  obtain ⟨V, _, _, _, hnew⟩ := c.S.newObj
   wp_start as ⟨#Hst, #Hkv, %Hv⟩
   iunfold isStore at Hst
   icases Hst with ⟨%Hsp, #Fcl, #Fcodec, #Fvi, #Fti, #Fdi, #Fpp, #Frp, #Fgr, #Fmt, #Flt, %Hlt, #Hkc, #Hkcl, #Hcon, -⟩
@@ -73,7 +74,7 @@ theorem store.stateFromEtcdResponse.wp_proof
   · iframe #
     ipureintro; exact Hv
   (try wp_auto)
-  wp_apply +noauto wp_New rt c.S.objTy $$ [] as %w' %p' ⟨%Hw', Hnew⟩
+  wp_apply +noauto wp_New V rt c.S.objTy $$ [] as %w' %p' ⟨%Hw', Hnew⟩
   · iframe #
     ipureintro; exact Hrt
   wp_apply wp_Interface w' c.S.objTy p' $$ []
@@ -102,7 +103,7 @@ theorem store.stateFromEtcdResponse.wp_proof
         ipureintro; rfl
       | true =>
         (try wp_auto)
-        imod (c.S.newObj p') $$ Hnew with Hobj
+        imod (hnew p') $$ Hnew with Hobj
         iunfold zeroOk at Hzero
         wp_bind
         iapply Hzero $$ Hobj
@@ -143,7 +144,7 @@ theorem store.stateFromEtcdResponse.wp_proof
     icases Htres with ⟨%Hterr, #Hdsl⟩
     obtain ⟨rfl, rfl⟩ := Hterr
     (try wp_auto)
-    imod (c.S.newObj p') $$ Hnew with Hobj
+    imod (hnew p') $$ Hnew with Hobj
     iunfold decoderOk at Hdec
     wp_apply Hdec $$ [$Hdsl] [$Hobj] as %derr Hdres
     rw [hdc]

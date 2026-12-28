@@ -7,12 +7,12 @@ does not translate, whose axiom named the table entry (`X.wp_proof`), is goose `
 to which the package's `Assumptions` pin the entry (`FuncUnfold`, `MethodUnfold (ptr Snapshotter)`).
 `X.implSpec impl` is `X.spec` with the body `impl` in place of the entry, the axiom `X.implOk` is
 `X.implSpec X.impl` (same binders as the old axiom), and `X.wp_proof : X.spec` (the files `<X>.lean`) is a
-theorem from it, taking snap's `Assumptions`. Witnesses: `ImplOkWitness.lean` (`NewMessage`,
-`ReleaseSnapDBs`, `SaveDBFrom`). `DBFilePath` was here until 2026-12-22 (#102 item 12): proved over its body.
+theorem from it, taking snap's `Assumptions`. Witnesses: `ImplOkWitness.lean` (`ReleaseSnapDBs`,
+`SaveDBFrom`). `DBFilePath` was here until 2026-12-22 (#102 item 12), `NewMessage` until 2026-12-28: proved
+over their bodies.
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__ReleaseSnapDBs
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__SaveDBFrom
 public import GeneratedProof.io.fs
@@ -27,36 +27,6 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI snap go_etcd_io.raft.v3
-
-section newMessage
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
-
-/-- `snap.NewMessage.spec` of the body `impl` in place of the table entry (etcd-grove#94 N4). -/
-abbrev snap.NewMessage.implSpec (impl : val) : Prop :=
-  ∀ (ml : Loc) (st : MsgSt) (rc : GoInterface) (sz : w64),
-  {{ msgOwn (GF := GF) ml DFrac.discard st ∗ msgSzC False ml st ∗ io.rcCloseOk rc ∗
-      ⌜0 ≤ sint.Z sz ∧ sint.Z sz < 2 ^ 62⌝ }}
-    (App (App (App (Val impl) (Val #ml)) (Val #rc)) (Val #sz))
-  {{ (m : Loc), RET #m;
-      msgIs m ml rc ∗ ∃ (tsz : w64) (c : Loc) (γc : ChanNames),
-        structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message
-          go!"TotalSize" m ↦□ tsz ∗
-        msgCloseC m c ∗ isChanBag γc c (V := Bool) (fun _ => iprop(True)) }}
-
-include sem in
-/-- The trust boundary of `snap.NewMessage` (until etcd-grove#94 N4 the axiom `snap.NewMessage.wp_proof`,
-over the table entry); see `NewMessage.lean`'s docstring and the spec's
-(`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/NewMessage.lean`). -/
-axiom snap.NewMessage.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] [_root_.Perennial.errors.Assumptions]
-    [_root_.Perennial.go_etcd_io.raft.v3.Assumptions] :
-  snap.NewMessage.implSpec (GF := GF) (hG := hG)
-    _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
-
-end newMessage
 
 section rest
 variable [GooseExts] [GooseSemantics] [GooseInterp]

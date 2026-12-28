@@ -1,6 +1,6 @@
 /-
-`proto.Marshal` of an `mvccpb.KeyValue`: the trust boundary (`google.golang.org/protobuf` is
-names-only; the encoding `kvEncode` is opaque, `Model.lean`). Lean-first.
+`proto.Marshal` of an `mvccpb.KeyValue`, as mvcc's backend stores its key-values (`Model.lean`'s `kvEncode`): proved
+over the protobuf model's code and the type's generated codec (an axiom until 2026-12-28). Lean-first.
 -/
 module
 
@@ -38,9 +38,11 @@ date; a fact of protobuf's wire format, true): at most the key's and the value's
 more. `KeyValue` has six fields (`key` 1, `create_revision` 2, `mod_revision` 3, `version` 4,
 `value` 5, `lease` 6), each encoded, when present, as a one-byte tag and a varint of at most 10
 bytes (the four `int64`s, the two lengths), then for the two byte fields their bytes: at most 66
-bytes of framing. -/
+bytes of framing. **The size premise** (2026-12-28, as `proto.MarshalUser.spec`'s): the computed size is the length of a
+`make`, and Go's `make` panics from `2^48` on; the axiom until then had no size premise, and so claimed a result at
+lengths the code does not reach. Both callers' keys and values are at most `etcdKeyMax` bytes. -/
 abbrev proto.Marshal.spec : Prop :=
-  ∀ (p : Loc) (x : mvccpb.KeyValue) (kv : EtcdKv) (dqk dqv : DFrac),
+  ∀ (p : Loc) (x : mvccpb.KeyValue) (kv : EtcdKv) (dqk dqv : DFrac), (mvcc.kvEncode kv).length < 2 ^ 48 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
       p ↦ x ∗ x.Key' ↦*{dqk} kv.key ∗ x.Value' ↦*{dqv} kv.value ∗
       ⌜x.CreateRevision' = kv.createRev ∧ x.ModRevision' = kv.modRev ∧

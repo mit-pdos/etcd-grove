@@ -1372,13 +1372,18 @@ for _p, _k in [('internal.filepathlite', '$end'), ('path.filepath', '$end'), ('k
 LFS_SPECIAL = {}  # the part's packages whose main-tree namesake has another configuration
 LFS_SPECIAL['go_etcd_io.etcd.pkg.v3.ioutil'] = dict(
     doc='''Its fact (`ioutilInit`, `PkgInit.lean`): `defaultBufferBytes` holds `128 * 1024`, read-only for
-good. Its initializer stores that value and runs the translated initializers of its other variables,
+good, and `ErrShortRead` its `errors.New` error (`errors.newVar`). Its initializer stores that value and runs the translated initializers of its other variables,
 `ErrShortRead` and `ErrExpectEOF` (`readcloser.go`: `fmt.Errorf` without verbs, whose trusted model is
 `errors.New(format)`; until 2026-11-19 untranslated, `opaqueInitsOk`).''',
     alloc_types={'defaultBufferBytes': 'w64'},
-    finish=['ipersist HdefaultBufferBytes'] + FIN_PRE[:-2],
+    finish=['ipersist HdefaultBufferBytes', 'ipersist HErrShortRead',
+            'ihave #NErrShortRead : (_root_.Perennial.errors.newVar ErrShortRead go!"ioutil: short read" : IProp GF) $$ []',
+            '· unfold _root_.Perennial.errors.newVar',
+            '  iunfold EtcdGrove.errStrCell at CErrShortRead',
+            '  iexists _; iframe HErrShortRead CErrShortRead MErrShortRead'] + FIN_PRE[:-2] +
+           ['imodintro', 'unfold EtcdGrove.ioutil.ioutilInit', 'isplitr', '· iexact HdefaultBufferBytes', 'iexact NErrShortRead'],
 )
-newvars_cfg(LFS_SPECIAL['go_etcd_io.etcd.pkg.v3.ioutil'], ['ErrShortRead', 'ErrExpectEOF'],
+newvars_cfg(LFS_SPECIAL['go_etcd_io.etcd.pkg.v3.ioutil'], ['ErrShortRead', 'ErrExpectEOF'], cell=True,
             errorf={'ErrShortRead': 'ioutil: short read', 'ErrExpectEOF': 'ioutil: expect EOF'})
 # (WAL package init, 2026-11-13) the part's `walpb`: `ErrCRCMismatch`, a translated `errors.New`
 LFS_SPECIAL['go_etcd_io.etcd.server.v3.storage.wal.walpb'] = dict(
@@ -5212,8 +5217,11 @@ other variables with initializers are goose `[[skip]]`s (literals), the rest nam
     finish=_hook_alloc_steps('GoInterface', _GI_ANY) + _hook_alloc_steps('GoFunc', _GI_FUNC)
         + ['imod (EtcdGrove.grpcInternal.fromOutRaw_alloc (hG := hG) _) $$ HFromOutgoingContextRaw with #CFromOutRaw']
         # (#81 group D stage 3, 2026-12-03) `UserSetDefaultScheme` holds `false` for good (`NewClient` reads it)
-        # and `KeepaliveMinServerPingTime` one second (`KeepaliveParams` reads it)
-        + ['ipersist HUserSetDefaultScheme', 'ipersist HKeepaliveMinServerPingTime']
+        # and `KeepaliveMinServerPingTime` one second (`KeepaliveParams` reads it), `KeepaliveMinPingTime` ten
+        # (`WithKeepaliveParams` reads it; 2026-12-28)
+        + ['ipersist HUserSetDefaultScheme', 'ipersist HKeepaliveMinServerPingTime',
+           'rw [show (W64 10 * W64 1000000000 : w64) = W64 10000000000 by decide]',
+           'ipersist HKeepaliveMinPingTime']
         + FIN_PRE[:6] + ['try imodintro',
                          f'unfold {_GI_BASE}.internalInit {_GI_BASE}.hooksAny {_GI_BASE}.hooksFunc',
                          f'simp only [{_GI_BASE}.hookCells]', 'iframe #', 'try (imodintro; itrivial)'],

@@ -13,6 +13,8 @@ module
 public import Proof.google_golang_org.grpc.InvGrpcStream
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatchStream
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchReqCodec
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIface
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIfaceU
 
 @[expose] public section
 
@@ -275,9 +277,9 @@ theorem pbWatchRequestT_reqStore : (pbWatchRequestT (GF := GF)).ReqStore := by
 
 /-! ## Watch responses -/
 
-/-- **`pbWatchResponse` with its store.** -/
+/-- **`pbWatchResponseU` with its store.** -/
 def pbWatchResponseT : StreamMsgT GF :=
-  { pbWatchResponse with }
+  { pbWatchResponseU with }
 
 theorem treeWp_hdrOwn (h : HdrM) (Φ : val → IProp GF) :
     (∀ p : Loc, hdrOwn p h -∗ Φ #p) ⊢ treeWp (hdrTreeW h) Φ := by
@@ -381,11 +383,14 @@ theorem pbWatchResponseT_repSat : (pbWatchResponseT (GF := GF)).RepSat := by
       (inferInstance : IntoValTyped etcdserverpb.WatchResponse etcdserverpb.WatchResponse.ty),
       fun l => .rfl⟩, ?_, ?_⟩
   · intro m
-    simp only [pbWatchResponseT, pbWatchResponse, watchRespMsg]
-    iintro ⟨%H, -⟩
+    show watchRespSendU (GF := GF) null m ⊢ False
+    unfold watchRespSendU
+    rw [EtcdPb.pbWatchRespC_roC]
+    iintro ⟨%c, Hc, -⟩
+    ihave ⟨%H, -⟩ := EtcdPb.watchRespRoC_fields null c $$ Hc
     exact absurd rfl H
   intro ls l m
-  simp only [pbWatchResponseT, pbWatchResponse]
+  simp only [pbWatchResponseT, pbWatchResponseU, pbWatchResponse]
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.WatchResponse)
@@ -421,8 +426,10 @@ theorem pbWatchResponseT_repSat : (pbWatchResponseT (GF := GF)).RepSat := by
   isplitr
   · ipureintro; exact Hnn
   iexists h, sl, ps
-  iframe HH Hh HW HCr HCa HCo HR HF HE Hsl Hcap Hevs
-  ipureintro; exact Hlen
+  iframe HH Hh HW HCr HCa HCo HR HF HE Hsl Hcap
+  isplitr
+  · ipureintro; exact Hlen
+  iapply (BigSepL.bigSepL_mono (fun _ => evIs_watchEvRd_old _ _)) $$ Hevs
 
 /-- **`pbWatchRequestT`'s request model is satisfiable.** -/
 theorem pbWatchRequestT_reqSat : (pbWatchRequestT (GF := GF)).ReqSat := by
@@ -442,14 +449,6 @@ theorem pbWatchRequestT_reqSat : (pbWatchRequestT (GF := GF)).ReqSat := by
 /-- **A watch request fits a gRPC message** (rule 7's witness that `wireLen` is not the default). -/
 theorem pbWatchRequestT_wireLen_ok : ∃ m, (pbWatchRequestT (GF := GF)).wireLen m < grpcMsgMax :=
   ⟨.other, by simp [pbWatchRequestT, pbWatchRequestU, pbWatchRequest, watchReqWireLen, wireSlack, grpcMsgMax]⟩
-
-/-- **`WatchResponse`'s registration** (the stream reply registry; its `Sat` is
-`pbWatchResponseT_repSat`). -/
-axiom pbWatchResponseT_reg :
-    streamRepModelOf GF etcdserverpb.WatchResponse.ty = some (pbWatchResponseT (GF := GF))
-
-/-- `pbWatchResponseT` may be used (registered). -/
-theorem pbWatchResponseT_ok : streamRepOk (pbWatchResponseT (GF := GF)) := .of_reg rfl pbWatchResponseT_reg
 
 end defs
 

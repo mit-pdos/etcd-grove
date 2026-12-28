@@ -99,6 +99,86 @@ theorem DowngradeInfo.PbModelAppend.wp_proof
       show uint.nat (W64 1) = 1 from rfl, show uint.nat (W64 0) = 0 from rfl, ite_true, ite_false, Bool.false_eq_true, ↓reduceIte, show uint.nat (W64 2) = 2 from rfl]
     iframe
 
+set_option maxHeartbeats 20000000 in
+theorem DowngradeInfo.PbModelAppend.wp_proofExact
+    (wp_AppendTag : models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG))
+    (wp_AppendVarint : models_lab.pbcodec.AppendVarint.spec (GF := GF) (hG := hG))
+    (wp_EncodeBool : models_lab.pbcodec.EncodeBool.spec (GF := GF) (hG := hG))
+    (wp_AppendString : models_lab.pbcodec.AppendString.spec (GF := GF) (hG := hG))
+    (wp_ValidString : models_lab.pbcodec.ValidString.spec (GF := GF) (hG := hG)) :
+    DowngradeInfo.PbModelAppend.specExact (GF := GF) (hG := hG) := by
+  intro l dq du us c b bs cached Hl
+  wp_start as ⟨Hf, HU, HUs, Hb, Hcap⟩
+  ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
+  ihave Hkp := sliceKeep_refl (V := w8) b Hwf
+  iunfold downgradeInfoFields at Hf
+  icases Hf with ⟨HN, HP⟩
+  have hn1 : uint.nat (W64 1) < 2 ^ 61 := by decide
+  have ht2 : uint.nat (W64 2) < 8 := by decide
+  wp_auto
+  simp only [decide_eq_false Hl]
+  wp_auto
+  obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
+  rcases c with ⟨e, w, u⟩
+  simp only [downgradeInfoStrOk]
+  -- `Enabled`
+  wp_if_destruct
+  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                  wp_apply wp_EncodeBool
+                  wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                  try wp_auto))
+  -- `TargetVersion` (valid UTF-8: the check passes)
+  all_goals wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl1
+  all_goals wp_if_destruct
+  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                  wp_apply wp_AppendString $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                  wp_apply wp_ValidString
+                  cases hv : models_lab.pbcodec.utf8Valid w <;> (try rw [hv]) <;> try wp_auto))
+  -- a failing check: the error, at once
+  all_goals (first
+    | (wp_alloc pe as Hpe
+       try wp_auto
+       iapply HΦ
+       iunfold downgradeInfoFields
+       iframe
+       iintro %h
+       simp [interface.mkOk] at h
+       done)
+    | skip)
+  -- the unknown fields, then the result
+  all_goals
+    wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk1'⟩
+    ihave Hkp := sliceKeep_trans b _ b7 Hwf.1 $$ [$Hkp $Hk1']
+    iapply HΦ
+    iunfold downgradeInfoFields
+    iframe HN HP HU HUs
+    iintro -
+    have hsw : models_lab.pbcodec.utf8Valid w = true := by
+      first
+        | exact hv
+        | (have he : w = [] := List.eq_nil_of_length_eq_zero (by word)
+           subst he; rfl)
+    rw [downgradeInfoEnc_unfold]
+    simp only []
+    try (rw [if_pos (show e = true by assumption)])
+    try (rw [if_neg (show ¬ e = true by assumption)])
+    try (have hw : ¬ w = [] := by
+           have : w.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑w.length)›; word
+           intro h; rw [h] at this; exact this rfl
+         rw [if_neg hw])
+    try (have hw : w = [] := by
+           have : w.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑w.length)›; word
+           exact List.eq_nil_of_length_eq_zero this
+         rw [if_pos hw])
+    simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil,
+      show uint.nat (W64 1) = 1 from rfl, show uint.nat (W64 0) = 0 from rfl, ite_true, ite_false, Bool.false_eq_true, ↓reduceIte, show uint.nat (W64 2) = 2 from rfl]
+    iframe
+    try (ipureintro; exact hsw)
+
 end proof
 
 end EtcdGrove
