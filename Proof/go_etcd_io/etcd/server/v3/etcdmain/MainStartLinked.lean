@@ -14,7 +14,9 @@ nobody holds the variable before. It cannot be a consequence of the package fact
 `lvl` (with it, a first run of `logutil`'s initializer proves `False`).
 
 **The initializer**: the theorems take its statement (`etcdmain.initializer.law`), and `etcdmain.initializer_law_holds` proves it (`etcdmain.wp_initialize'`), at any
-package table in which `etcdmain`'s closure has its facts. `etcdmain.initStart.wp_of` and `etcdmain.initMain.wp_of` put them together.
+package table in which `etcdmain`'s closure has its facts. `etcdmain.initStart.wp_of` and `etcdmain.initMain.wp_of` put them together,
+at the table `pkgInitOff grpcFixers g` (no package of `grpcFixers` initialized: `startEtcdOrProxyV2`'s first statement stores to `grpc.EnableTracing`,
+`etcdmain.storeTracing.law`), which `etcdmain`'s closure allows (`etcdmain.pkgInit_off`).
 
 **The other premises**, about no package: `osInv`, `osSharedInv R` and the data directory `D.own`, which the member's crash invariant gives together
 (`Robust.memberGenL_start`); `F`, which is the caller's; the arguments, which the program builds; and the pure premises on the arguments and the environment,
@@ -59,7 +61,7 @@ abbrev etcdmain.initializer.law (g : GoString → IProp GF) (Rg : IProp GF) : Pr
   {{ RET #(); ownInitializing g ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain }}
 
 /-- **The initializer, then `startEtcdOrProxyV2(args)`**, given the row of `DefaultLogLevel` in between (see the file header). -/
-theorem etcdmain.initStart.wp_of_init (g : GoString → IProp GF) (Rg : IProp GF) (wp_init : etcdmain.initializer.law g Rg)
+theorem etcdmain.initStart.wp_of_init (g : GoString → IProp GF) (Rg : IProp GF) (wp_init : etcdmain.initializer.law (pkgInitOff grpcFixers g) Rg)
     (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF) (F : IProp GF)
     (lvl : GoString) (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (argsSl : GoSlice) (prog dir : GoString)
     (wp_startEtcdOrProxyV2 : etcdmain.startEtcdOrProxyV2.spec (GF := GF) (hG := hG) P F lvl sets R qc D)
@@ -73,7 +75,7 @@ theorem etcdmain.initStart.wp_of_init (g : GoString → IProp GF) (Rg : IProp GF
         P (etcdmain.parsedCfg (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) r))
     (hproxy : D.hasProxy = false) :
     {{ -- the start of the program
-        ownInitializing g ∗ Rg ∗
+        ownInitializing (pkgInitOff grpcFixers g) ∗ Rg ∗
         -- about no package
         Fs.osInv ∗ Fs.osSharedInv R ∗ D.own R dir qc ∗ F ∗ argsSl ↦*□ (prog :: sets.map fun a => flag.argText a.name a.text) }}
       (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize') (Val #()))
@@ -85,7 +87,7 @@ theorem etcdmain.initStart.wp_of_init (g : GoString → IProp GF) (Rg : IProp GF
   iapply wp_init $$ [$Hown $Hreg]
   inext
   iintro ⟨Hown, #Hpkg⟩
-  icases etcdmain.initialized_rows g $$ [$Hown $Hpkg] with ⟨-, Hown⟩
+  icases etcdmain.initialized_rows (pkgInitOff grpcFixers g) $$ [$Hown $Hpkg] with ⟨-, Hown⟩
   iapply HΦ
   iintro #Hlvl
   iapply wp_startEtcdOrProxyV2 argsSl prog dir g ∅ hargs hst hver henv hP hproxy $$ [Hown Hos HR HD HF Hargs]
@@ -95,7 +97,7 @@ theorem etcdmain.initStart.wp_of_init (g : GoString → IProp GF) (Rg : IProp GF
   iexact Hv
 
 /-- **The initializer, then `Main(args)`**, given the row of `DefaultLogLevel` in between (see the file header). -/
-theorem etcdmain.initMain.wp_of_init (g : GoString → IProp GF) (Rg : IProp GF) (wp_init : etcdmain.initializer.law g Rg)
+theorem etcdmain.initMain.wp_of_init (g : GoString → IProp GF) (Rg : IProp GF) (wp_init : etcdmain.initializer.law (pkgInitOff grpcFixers g) Rg)
     (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF) (F : IProp GF)
     (lvl : GoString) (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (argsSl : GoSlice) (prog dir : GoString)
     (wp_Main : etcdmain.Main.spec (GF := GF) (hG := hG) P F lvl sets R qc D)
@@ -109,7 +111,7 @@ theorem etcdmain.initMain.wp_of_init (g : GoString → IProp GF) (Rg : IProp GF)
         P (etcdmain.parsedCfg (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) r))
     (hproxy : D.hasProxy = false) :
     {{ -- the start of the program
-        ownInitializing g ∗ Rg ∗
+        ownInitializing (pkgInitOff grpcFixers g) ∗ Rg ∗
         -- about no package
         Fs.osInv ∗ Fs.osSharedInv R ∗ D.own R dir qc ∗ F ∗ argsSl ↦*□ (prog :: sets.map fun a => flag.argText a.name a.text) }}
       (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize') (Val #()))
@@ -121,7 +123,7 @@ theorem etcdmain.initMain.wp_of_init (g : GoString → IProp GF) (Rg : IProp GF)
   iapply wp_init $$ [$Hown $Hreg]
   inext
   iintro ⟨Hown, #Hpkg⟩
-  icases etcdmain.initialized_rows g $$ [$Hown $Hpkg] with ⟨-, Hown⟩
+  icases etcdmain.initialized_rows (pkgInitOff grpcFixers g) $$ [$Hown $Hpkg] with ⟨-, Hown⟩
   iapply HΦ
   iintro #Hlvl
   iapply wp_Main argsSl prog dir g ∅ hargs hst hver henv hP hproxy $$ [Hown Hos HR HD HF Hargs]
@@ -133,6 +135,11 @@ theorem etcdmain.initMain.wp_of_init (g : GoString → IProp GF) (Rg : IProp GF)
 /-! ## With the initializer's theorem -/
 
 variable [promreg_gs : prometheus.PromRegGS GF]
+
+/-- `etcdmain`'s closure has no package of `grpcFixers`, so its facts are also those of the table that says that none of them is initialized. -/
+theorem etcdmain.pkgInit_off (g : GoString → IProp GF) (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdmain g) :
+    GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdmain (pkgInitOff grpcFixers g) := by
+  unfold grpcFixers; solve_pkg_init_off Hinit
 
 /-- The initializer's theorem, as the law. -/
 theorem etcdmain.initializer_law_holds [_root_.Perennial.errors.Assumptions] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
@@ -162,7 +169,7 @@ theorem etcdmain.initStart.wp_of [_root_.Perennial.errors.Assumptions] [ExtSeman
         P (etcdmain.parsedCfg (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) r))
     (hproxy : D.hasProxy = false) :
     {{ -- the start of the program
-        ownInitializing g ∗ prometheus.regsFree (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs ∗
+        ownInitializing (pkgInitOff grpcFixers g) ∗ prometheus.regsFree (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs ∗
         -- about no package
         Fs.osInv ∗ Fs.osSharedInv R ∗ D.own R dir qc ∗ F ∗ argsSl ↦*□ (prog :: sets.map fun a => flag.argText a.name a.text) }}
       (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize') (Val #()))
@@ -170,7 +177,7 @@ theorem etcdmain.initStart.wp_of [_root_.Perennial.errors.Assumptions] [ExtSeman
         -- the named row
         globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl -∗
         WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2)) (Val #argsSl)) {{ _v, False }} }} :=
-  etcdmain.initStart.wp_of_init g _ (etcdmain.initializer_law_holds hfips hbinlog hhost g Hinit) P F lvl sets R qc D argsSl prog dir wp_startEtcdOrProxyV2 hargs hst hver henv hP hproxy
+  etcdmain.initStart.wp_of_init g _ (etcdmain.initializer_law_holds hfips hbinlog hhost (pkgInitOff grpcFixers g) (etcdmain.pkgInit_off g Hinit)) P F lvl sets R qc D argsSl prog dir wp_startEtcdOrProxyV2 hargs hst hver henv hP hproxy
 
 /-- `etcdmain.initMain.wp_of_init` with the initializer's theorem: what is left to give before the call is the named row. -/
 theorem etcdmain.initMain.wp_of [_root_.Perennial.errors.Assumptions] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
@@ -191,7 +198,7 @@ theorem etcdmain.initMain.wp_of [_root_.Perennial.errors.Assumptions] [ExtSemant
         P (etcdmain.parsedCfg (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) r))
     (hproxy : D.hasProxy = false) :
     {{ -- the start of the program
-        ownInitializing g ∗ prometheus.regsFree (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs ∗
+        ownInitializing (pkgInitOff grpcFixers g) ∗ prometheus.regsFree (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs ∗
         -- about no package
         Fs.osInv ∗ Fs.osSharedInv R ∗ D.own R dir qc ∗ F ∗ argsSl ↦*□ (prog :: sets.map fun a => flag.argText a.name a.text) }}
       (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize') (Val #()))
@@ -199,7 +206,7 @@ theorem etcdmain.initMain.wp_of [_root_.Perennial.errors.Assumptions] [ExtSemant
         -- the named row
         globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl -∗
         WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)) {{ _v, False }} }} :=
-  etcdmain.initMain.wp_of_init g _ (etcdmain.initializer_law_holds hfips hbinlog hhost g Hinit) P F lvl sets R qc D argsSl prog dir wp_Main hargs hst hver henv hP hproxy
+  etcdmain.initMain.wp_of_init g _ (etcdmain.initializer_law_holds hfips hbinlog hhost (pkgInitOff grpcFixers g) (etcdmain.pkgInit_off g Hinit)) P F lvl sets R qc D argsSl prog dir wp_Main hargs hst hver henv hP hproxy
 
 end linked
 

@@ -68509,3 +68509,18 @@ The two production deployment statements are unchanged.
   `schemaChangesForVersion.specErr` lacked the plan facts (`planAccepts`, `migStepOk`), `bootstrappedCluster.Finalize.specPrErr` the version's tie at the
   image's buckets, and the restart's backend specs (`specVseSelTMGHErr`, `specRtWiredErr`, `bootContractRCQPreHErr`) and `specHardErr` the bounded storage version (`svKeyOk`).
 - **Change.** Each says what its original says, with `Er` of the error in the place of `err ≠ nil`; premises and posts are the originals'. No axiom changes.
+
+### 2026-12-28: `startEtcdOrProxyV2` and `Main` at a table with no package of `grpcFixers` (p2-mainlibs/2026-12-28; the "later" of 2026-12-26's grpc entry)
+
+- **Spec**: `etcdmain.startEtcdOrProxyV2.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdmain/startEtcdOrProxyV2.lean`), `etcdmain.Main.spec` (`Spec/.../etcdmain/Main.lean`) and
+  the law `etcdmain.storeTracing.law` (`Proof/.../etcdmain/StartState.lean`).
+- **Defect**: the law, `main`'s first statement `grpc.EnableTracing = false`, had no proof at any package table `g`: the store needs `EnableTracing`'s cell, which grpc's fact
+  (`fixCell grpcFixers`) gives only while no package of `grpcFixers` is initialized, and `ownInitLb g σ0` says nothing of that. It was the field `MainLaws.storeTracing` of
+  `Stage1.etcdMain_linked`.
+- **Change**: in the three preconditions (and the law's post) `ownInitLb g σ0` becomes `ownInitLb (pkgInitOff grpcFixers g) σ0`; nothing else changes. The law is proved
+  (`etcdmain.storeTracing_law_holds`, `storeTracing.lean`: `tracing_cell` and `wp_fixCell_store`), and `startEtcdOrProxyV2.wp_linked` no longer takes it. Callers:
+  `startEtcdOrProxyV2.wp_proof` (generalizes the table after the store), `Main.wp_proof` (unchanged text), `MainStartLinked`'s `initStart`/`initMain.wp_of_init` (the
+  initializer's law and `ownInitializing` at `pkgInitOff grpcFixers g`) and `.wp_of` (`etcdmain.pkgInit_off`: `etcdmain`'s closure has none of `grpcFixers`, `solve_pkg_init_off`),
+  and `Stage1.etcdMain_linked`, whose precondition row is `ownInitLb (pkgInitOff grpcFixers g) σ0`. `etc/importers.py --uses` finds no other user (`dist/server/StartArgs.lean`
+  names the spec in a comment only).
+- **Decision**: the text of 2026-12-26's approved A1 (#102 8088818225, `a1part_edits.py`); no axiom, no trusted definition, no top-level statement changes.

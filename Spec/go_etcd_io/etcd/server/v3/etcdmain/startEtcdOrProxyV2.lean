@@ -31,7 +31,8 @@ variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Assu
 /-- **`startEtcdOrProxyV2(args)`**, `args` the program's name and the settings `sets`, which make a valid state of the flags (`etcdmain.stateOk`,
 `etcdmain.startOk`), by the holder of the program's package state. The data directory `dir` they name is in the state `D`: absent, or a directory with
 or without `member`, and without `proxy` (etcd panics on a v2 proxy's). It never returns. `P` is what `setupLogging` needs, as in `parse`'s spec;
-`F` is passed on to `startEtcd`. (`lvl` is `logutil.DefaultLogLevel`, any string: `logutil`'s package fact does not name it.) -/
+`F` is passed on to `startEtcd`. (`lvl` is `logutil.DefaultLogLevel`, any string: `logutil`'s package fact does not name it.) The table of the
+package state says that no package of `grpcFixers` is initialized, for the first statement's store (`etcdmain.storeTracing.law`). -/
 abbrev etcdmain.startEtcdOrProxyV2.spec (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF) (F : IProp GF)
     (lvl : GoString) (sets : List etcdmain.MainArg) (R : Roots) (qc : Qp) (D : etcdmain.DataDir) : Prop :=
   ∀ (argsSl : GoSlice) (prog dir : GoString) (g : GoString → IProp GF) (σ0 : GMap GoString Bool),
@@ -46,7 +47,7 @@ abbrev etcdmain.startEtcdOrProxyV2.spec (P : _root_.Perennial.go_etcd_io.etcd.se
   D.hasProxy = false →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗
       globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
-      osInv ∗ osSharedInv R ∗ D.own R dir qc ∗ ownInitLb g σ0 ∗ F ∗
+      osInv ∗ osSharedInv R ∗ D.own R dir qc ∗ ownInitLb (pkgInitOff grpcFixers g) σ0 ∗ F ∗
       argsSl ↦*□ (prog :: sets.map fun a => flag.argText a.name a.text) }}
     (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2)) (Val #argsSl))
   {{ (v : val), RET v; False }}

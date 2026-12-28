@@ -2,8 +2,8 @@
 `slices.Compact(s)` on strings (`slices.go:371`): each run of equal elements is replaced by one of them, in place; the
 elements between the new length and the old one are zeroed; the slice returned has the same array and capacity.
 
-**No proof here**: Perennial has the function's name only, and goose refuses its body
-(`notes/perennial-changes.md`, "`slices.Compact` is not translated"). A hypothesis of `logutil.mergePaths`' proof.
+Proved over Perennial's translation (mit-pdos/perennial#779): `slices.Compact.spec_holds` (`Proof/slices/CompactLinked.lean`, p2-mainlibs,
+2026-12-28). A hypothesis of `logutil.mergePaths`' proof.
 Lean-first (real start-up, 2026-12-24; no Rocq counterpart).
 -/
 module
