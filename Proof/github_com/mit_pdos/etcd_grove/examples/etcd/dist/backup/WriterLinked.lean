@@ -109,18 +109,14 @@ theorem snapshotAddrAt_caller [GoGlobalContext] [GoLocalContext] [go.Semantics]
   ipureintro
   exact fun h => absurd h Bool.false_ne_true
 
-/-- One voter, auth off, explicit streaming checksum bindings. The generated
+/-- One voter with authentication disabled. The generated
 PutGet client uses the same server that takes the snapshot. The two stable
 clients start on separate disks. A successful restore preserves the downloaded
 history. There is no guarantee of completion or freshness relative to PutGet. -/
 theorem etcd_robust_backup_putget [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [backup.Assumptions]
     [client.Assumptions]
-    [FuncUnfold _root_.Perennial.crypto.sha256.New [] newImpl]
-    [MethodUnfold receiver go!"Write" writeImpl]
-    [MethodUnfold receiver go!"Sum" sumImpl]
-    (hconn : go.typeSetContains receiver _root_.Perennial.syscall.Conn.ty = false)
-    (hread : go.typeSetContains receiver _root_.Perennial.io.ReaderFrom.ty = false)
+    [_root_.Perennial.crypto.internal.fips140.sha256.Assumptions]
     (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false)
     (m : Member) (hm : d.members = [m])
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
@@ -134,6 +130,14 @@ theorem etcd_robust_backup_putget [GoGlobalContext] [lctx : GoLocalContext] [sem
     (hhost : netutil.GetDefaultHost.law) :
     @RobustWithAssumption _ etcdNetExtsReal _ lctx (@etcdEnvAssumption _ etcdNetExtsReal _ _)
       (servers d σs) [(backupWriter d, σc), backupMachine m] g etcdThreads etcdSteps := by
+  have hconn : go.typeSetContains receiver _root_.Perennial.syscall.Conn.ty = false := by
+    rw [go.typeSetContains_underlying, go.typeSetElemsContains_cons,
+      go.typeSetElemContains_method_none _ (by
+        simp [go.methodSetLookup_cons, go.methodSetLookup_nil])]
+  have hread : go.typeSetContains receiver _root_.Perennial.io.ReaderFrom.ty = false := by
+    rw [go.typeSetContains_underlying, go.typeSetElemsContains_cons,
+      go.typeSetElemContains_method_none _ (by
+        simp [go.methodSetLookup_cons, go.methodSetLookup_nil])]
   refine robust_of_snapshot_boot hconn hread d Hd ha m hm boot Hbf Henv σs g Hσs HEnv Hbinlog
     Hfips Hmux hhost _ ?_ ?_
   · intro x hx

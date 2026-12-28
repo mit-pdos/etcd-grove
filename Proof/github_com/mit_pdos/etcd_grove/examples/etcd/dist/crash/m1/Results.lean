@@ -93,7 +93,7 @@ theorem etcd_safe_of_hostLaw (hhost : netutil.GetDefaultHost.law) : etcd_robust.
   unfold stablePrograms
   split
   · rename_i h
-    obtain ⟨pkg, new, write, sum, hconn, hread⟩ := Hbackup h.1 h.2
+    obtain ⟨pkg, sha⟩ := Hbackup h.1 h.2
     obtain ⟨hm, ha, hw, Hd⟩ := h.2
     obtain ⟨m, hm⟩ := List.length_eq_one_iff.mp hm
     have hc : σc.length = 1 := by
@@ -101,7 +101,7 @@ theorem etcd_safe_of_hostLaw (hhost : netutil.GetDefaultHost.law) : etcd_robust.
       rfl
     obtain ⟨σ, rfl⟩ := List.length_eq_one_iff.mp hc
     rw [hm]
-    exact etcd_robust_backup_putget hconn hread d Hd ha m hm boot Hbf Henv σ
+    exact etcd_robust_backup_putget d Hd ha m hm boot Hbf Henv σ
       (Hσc.2 σ (by simp)) (Hbinlog σ (by simp)) σs g Hσs HEnv
       (fun σ' hs => Hbinlog σ' (by simp [hs])) Hfips Hmux hhost
   have hd := directSafe hhost hEM hEMm d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux

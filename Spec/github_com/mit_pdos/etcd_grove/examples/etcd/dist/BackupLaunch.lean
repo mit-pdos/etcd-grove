@@ -5,13 +5,12 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ReadLaunch
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintSnapshotDisk
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DeploymentLit
-public import Proof.crypto.sha256.Streaming
+public import Perennial.Code.crypto.internal.fips140.sha256
 
 @[expose] public section
 noncomputable section
 namespace Perennial.EtcdGrove.etcd_dist
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist
-open Sha256Stream
 
 attribute [local instance] etcdNetExts
 
@@ -19,15 +18,9 @@ attribute [local instance] etcdNetExts
 def backupEligible (d : Deployment) : Prop :=
   d.members.length = 1 ∧ d.cfg.auth = false ∧ d.workloads.map Workload.kind = [W64 4] ∧ d.WellFormed
 
-/-- The additional Go package and table entries used only by backup.
-The streaming receiver implements neither syscall.Conn nor io.ReaderFrom. -/
-structure BackupBindings [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  pkg : backup.Assumptions
-  new : FuncUnfold _root_.Perennial.crypto.sha256.New [] newImpl
-  write : MethodUnfold receiver go!"Write" writeImpl
-  sum : MethodUnfold receiver go!"Sum" sumImpl
-  conn : go.typeSetContains receiver _root_.Perennial.syscall.Conn.ty = false
-  readerFrom : go.typeSetContains receiver _root_.Perennial.io.ReaderFrom.ty = false
+/-- The two generated Go packages needed only when backup is enabled. -/
+def BackupPackages [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop :=
+  backup.Assumptions ∧ _root_.Perennial.crypto.internal.fips140.sha256.Assumptions
 
 def backupMachine [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] (m : Member) : Expr × state :=
   ((App (Val backup.initialize') (Val #()) ;;

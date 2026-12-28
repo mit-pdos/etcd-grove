@@ -29,7 +29,7 @@ with an empty out child) and an empty environment. Save can fail. Once it succee
 a failed copy, malformed length, failed offline restore, missing output, unreadable
 database or differing ordered raw MVCC histories causes a panic. This checks the
 downloaded image, with no guarantee of completion or freshness relative to PutGet.
-Only this launch requires the backup package and streaming SHA-256 table bindings.
+Only this launch requires the backup and internal SHA-256 package assumptions.
 An ineligible request leaves the original deployment unchanged.
 
 **Not covered by the executable checks**
@@ -175,7 +175,7 @@ def etcd_robust.spec : Prop :=
     -- the machines' start states: members, orchestrators, client machines
     (σs σc σn : List state) (g : GlobalState)
     (plan : Option readlaunch.Plan) (Hplan : readlaunch.starts plan)
-    (useBackup : Bool) (Hbackup : useBackup = true → backupEligible d → BackupBindings)
+    (useBackup : Bool) (Hbackup : useBackup = true → backupEligible d → BackupPackages)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
@@ -207,7 +207,7 @@ def etcd_robust_nocrash.spec : Prop :=
     (Henv : EtcdEnv d)
     (σs σc σn : List state) (g : GlobalState)
     (plan : Option readlaunch.Plan) (Hplan : readlaunch.starts plan)
-    (useBackup : Bool) (Hbackup : useBackup = true → backupEligible d → BackupBindings)
+    (useBackup : Bool) (Hbackup : useBackup = true → backupEligible d → BackupPackages)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
