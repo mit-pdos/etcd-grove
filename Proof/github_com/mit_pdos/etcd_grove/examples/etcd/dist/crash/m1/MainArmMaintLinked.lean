@@ -1,6 +1,5 @@
 /- **The second arm at the members of a deployment with Maintenance clients** (mainarm, 2026-12-28; plan piece J; Lean-first).
-`distMainArmMaint.law` (`MaintClusterLinked.lean`) by `Skel.Stage1.etcdMainArm_of` (`EtcdMainArmLinked.lean`). (The snapshot clients' arm,
-`distMainArmSnap.law`, stays open: `MaintSnapshotClusterLinked.lean`.) Linking tier. -/
+`distMainArmMaint.law` (`MaintClusterLinked.lean`) by `Skel.Stage1.etcdMainArm_of` (`EtcdMainArmLinked.lean`). Linking tier. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.EtcdMainArmLinked
@@ -31,6 +30,15 @@ theorem distMainArmMaint_law_holds : distMainArmMaint.law := by
     (kf (memberIdD d i)) false (Skel.Stage1.maintSvc c d i kf)
     (fun L ht => Skel.Stage1.servedAs_maint c d bl i Henv hs L ht (by unfold etcdSteps at hb; omega) ha kf)
     (Skel.Stage1.addr_maint c d i kf)⟩
+
+/-- The same voter serves Snapshot and the writer calls after either startup. -/
+theorem distMainArmSnap_law_holds : distMainArmSnap.law := by
+  intro _ _ _ _ G π input d bl c i lm kf digest hashState Hd ha hcret hb Henv hlx hprefix hs Hfips Hmux h hNew hdigest
+  exact ⟨Skel.Stage1.etcdMainArm_of c d bl i (d.withClientPlan input) _ ⟨Hd, hcret, hb, Henv, hlx, hprefix, hs, Hfips, Hmux⟩
+    (kf (memberIdD d i)) true (snapshotSvc kf c (memberIdD d i) digest)
+    (fun L ht => Skel.Stage1.servedAs_snapshot c d bl i Henv hs L ht (by unfold etcdSteps at hb; omega)
+      ha kf h digest (hashState L) (hNew L) hdigest)
+    (Skel.Stage1.addr_snapshot c d i kf digest)⟩
 
 end Perennial.EtcdGrove.etcd_dist
 

@@ -98,7 +98,7 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
       exact Serve_dist.specAtMember_maint (hG := ⟨G, atCtx L⟩) kf c lm m.client (memberIdD d i)
         hs.1.2.2.2.2.2.1 server.srvLiveDf
         (fun {_ _} s E => maintDefrag_callee EtcdServer.wp_Defragment s E)) hCL hhost
-    (fun c i hcret hprefix hs => Classical.choice (hEM input d boot c i lm kf Hd ha hcret Hrb Henv hlx hprefix hs Hfips Hmux))
+    (fun c i hcret hprefix hs _ => Classical.choice (hEM input d boot c i lm kf Hd ha hcret Hrb Henv hlx hprefix hs Hfips Hmux))
   iintro #Hreg Hkvf Hs
   imod hcs $$ Hreg Hkvf Hs with ⟨%c, %Hc, #Hcf, Hetcd, Hdar, #Hcs, #Hsl, %Hwp, Hfirst⟩
   imodintro
