@@ -39,7 +39,9 @@ theorem clusterStartDCC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
     -- (#99 boot9) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds` (the landing gate)
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
+    -- (mainarm) `embed`'s initializer, now part of the server's, and every member's second arm
+    (hhost : netutil.GetDefaultHost.law) (hEM : Skel.distMainArm.law) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ (c : ClusterNames) (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF),
         ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
@@ -77,7 +79,8 @@ theorem clusterStartDCC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go
       exact Skel.X04.hypsGuarded_lx c d boot i a Hd hcret Hrb Henv (Or.inl rfl) hprefix hs hCL
         (hf := Skel.X04.newServerFresh_law_guarded_lx c d boot i a (fun _ _ _ _ => rfl)
           (fun _ _ _ _ => rfl) Hd hcret Hrb Henv (Or.inl rfl) hprefix hs Hfips hCL))
-    hServe hCL
+    hServe hCL hhost
+    (fun c i hcret hprefix hs => Classical.choice (hEM d d boot c i .none Hd hcret Hrb Henv (Or.inl rfl) hprefix hs Hfips))
   iintro #Hreg Hs
   imod hcs $$ Hreg Hs with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
   imodintro

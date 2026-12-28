@@ -75,6 +75,15 @@ variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-t
 attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue etcdNetExtsC_hasReflect etcdNetExtsC_hasClock
   etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS
 
+/-- **etcd's own `main` as a member's second arm, with no crash** (mainarm, 2026-12-28; plan piece J): `EtcdMain.atShare.law` at every
+heap of the dist machines, the hypothesis `member_boot_dist`/`member_boot_none` take for it (`wp_EtcdMain`). Open: the no-crash
+counterpart of `Skel.Stage1.distMainOpen.law` (`crash/m1/EtcdMainArmLinked.lean`), from etcd's `main` laws at the share's rows. -/
+abbrev distEtcdMainNC.law : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [G : GooseGlobalGS .hasLC etcdDistGF] (L : GooseLocalGS etcdDistGF),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdMain.atShare.law (GF := etcdDistGF)
+
 set_option maxHeartbeats 3200000 in
 /-- **Member `i`'s machine's boot** (see the file header): the form `EtcdBootNC` asks of each member machine,
 from its share `∃ c, memberShareD c d (distPs d) (distCtxs d) boot i`. -/

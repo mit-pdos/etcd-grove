@@ -138,7 +138,7 @@ theorem etcdBootCOff_comp [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hd : d.WellFormed) (hlegacy : d.NoMaint) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (σs σc σn : List state) (Hp : BootPremises d σs σc σn) (Hfips : crypto.fips140.GodebugFips140Off)
-    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") (hhost : netutil.GetDefaultHost.law) :
     letI := etcdNetExtsCrashInterpD4b
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
     ∀ (A : NetProtoGS → List LogEntry → ClusterNames → Nat → CompPKArgs),
@@ -149,6 +149,9 @@ theorem etcdBootCOff_comp [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     -- (#99 boot9) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds` (the landing gate)
     (∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) →
+    -- (mainarm, 2026-12-28) each member's other arm, etcd's own main, over this realization (`EtcdMainArm.lean`): open
+    (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
+      Robust.EtcdMainArm (I_compD c d boot i ((A π boot c i).P d i)) c d (d.withClientPlan d) boot i (memberAddrD c d i)) →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
@@ -162,12 +165,12 @@ theorem etcdBootCOff_comp [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  intro G hb A hL hServe hCL
+  intro G hb A hL hServe hCL hEM
   have Henv : EtcdEnv d := by obtain ⟨_, _, Henv, -⟩ := id Hp; exact Henv
-  exact etcdBootCOff_R d Hd hlegacy Hcls σs σc σn Hp Hfips Hmux hb
+  exact etcdBootCOff_R d Hd hlegacy Hcls σs σc σn Hp Hfips Hmux hhost hb
     (fun π boot c i => I_compD c d boot i ((A π boot c i).P d i))
     (fun boot c i hok => I_comp_lawsPK2 _ c d boot i (hL boot c i hok) hok Hd Hcls Henv Hfips hb)
-    hServe hCL
+    hServe hCL hEM
 
 end bridge
 
