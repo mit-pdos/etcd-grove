@@ -57,6 +57,21 @@ theorem MemberImage.promote_voter (hi : MemberImage r removed)
       cases hh
   exact ⟨hf, rejected_change cc hf hv⟩
 
+/-- One reduction rule for both the committed entry and its replay proof. -/
+theorem MemberImage.ccRest_promote (hi : MemberImage r removed)
+    (cc : ConfChangeM) (ht : cc.type = W32 0)
+    (hp : membership.ccIsPromote cc.context = true)
+    (hv : membership.ccValidOn r.bk cc = true)
+    {m : apply.MemberM} (hm : r.mem !! cc.nodeId = some m) :
+    ccRest true cc r =
+      ({ r with mem := r.mem.insert cc.nodeId {m with isLearner := false} } : apply.RestM).putIn
+        go!"members" (apply.memberKey cc.nodeId) (apply.memberEnc {m with isLearner := false}) := by
+  have hex : (r.mem !! cc.nodeId).isSome = true := by rw [hm]; rfl
+  have hs : membership.ccSaved cc r.mem = {m with isLearner := false} := by
+    simp only [membership.ccSaved, hp, ↓reduceIte, hm, Option.getD_some]
+    rw [(hi.valid _ _ hm).1]
+  rw [ccRest, ite_eq_left ⟨rfl, hv⟩, ite_eq_left ⟨Or.inl ht, Or.inr hex⟩, hs]
+
 /-- At the matched prefix, validation reads the learner bit out of the
     backend. The write preserves the complete record except for that bit. -/
 theorem MemberImage.promote_step (hi : MemberImage r removed) (hr : HasRoles r.mem V L)
@@ -80,18 +95,10 @@ theorem MemberImage.promote_step (hi : MemberImage r removed) (hr : HasRoles r.m
     intro h
     rw [hi.disjoint _ h] at hm
     cases hm
-  have hsaved : membership.ccSaved cc r.mem = {m with isLearner := false} := by
-    simp only [membership.ccSaved, hp, ↓reduceIte, hm, Option.getD_some]
-    rw [← hid]
   have hsave := hi.save {m with isLearner := false} hu hcanon
     (show m.id ∉ removed by rw [hid]; exact hf)
-  change MemberImage ⟨apply.bkPut r.bk go!"members" (apply.memberKey m.id)
-    (apply.memberEnc {m with isLearner := false}), r.mem.insert m.id {m with isLearner := false}⟩ removed at hsave
-  rw [hid] at hsave
-  have hex : (r.mem !! cc.nodeId).isSome = true := by rw [hm]; rfl
-  unfold ccRest
-  rw [ite_eq_left ⟨rfl, hok⟩, ite_eq_left ⟨Or.inl ht, Or.inr hex⟩, hsaved,
-    membership.ccRaftEff, ite_eq_left hok]
+  rw [show ({m with isLearner := false} : apply.MemberM).id = cc.nodeId from hid] at hsave
+  rw [hi.ccRest_promote cc ht hp hok hm, membership.ccRaftEff, ite_eq_left hok]
   refine ⟨?_, hs.promote hm, hr.promote _ _, Membership.applyChange_promote cc ht hn hin hv⟩
   rw [hid]
   exact hsave
