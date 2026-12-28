@@ -2,6 +2,8 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.context
+public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.github_com.goose_lang.primitive
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
@@ -11,9 +13,12 @@ public import GeneratedProof.go_etcd_io.etcd.server.v3.config
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdmain
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp
+public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc
 public import GeneratedProof.go_etcd_io.etcd.server.v3.features
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal
 public import GeneratedProof.go_uber_org.zap
+public import GeneratedProof.google_golang_org.grpc
+public import GeneratedProof.google_golang_org.grpc.keepalive
 public import Net.GeneratedProof.net
 public import GeneratedProof.net.http
 public import GeneratedProof.os

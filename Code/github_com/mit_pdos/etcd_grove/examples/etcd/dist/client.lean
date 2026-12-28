@@ -591,6 +591,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_net_Assumption : _root_.Perennial.net.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_deployment_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Assumptions
+  import_memberchange_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.memberchange.Assumptions
   import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
   import_http_Assumption : _root_.Perennial.net.http.Assumptions
   import_url_Assumption : _root_.Perennial.net.url.Assumptions
@@ -796,6 +797,7 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.import_net_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_deployment_Assumption
+  Assumptions.import_memberchange_Assumption
   Assumptions.import_primitive_Assumption
   Assumptions.import_http_Assumption
   Assumptions.import_url_Assumption

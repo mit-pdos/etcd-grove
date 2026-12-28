@@ -396,6 +396,97 @@ noncomputable instance ServerCfg_access_store_Quota (l : Loc) (v : github_com.mi
 end def_
 end ServerCfg
 
+namespace Joining
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Assumptions]
+
+noncomputable instance Joining_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining where
+  typedPointstoDef l v dq := iprop(
+    "Peer" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Peer" l) v.Peer' dq ∗
+    "Next" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Next" l) v.Next' dq ∗
+    "Client" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Client" l) v.Client' dq ∗
+    "Dir" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Dir" l) v.Dir' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance Joining_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Joining_access_load_Peer (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Peer" l) v.Peer' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Peer" l) v.Peer' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Joining_access_store_Peer (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining) (Peer' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Peer" l) v.Peer' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Peer" l) Peer' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Peer' := Peer' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Joining_access_load_Next (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Next" l) v.Next' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Next" l) v.Next' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Joining_access_store_Next (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining) (Next' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Next" l) v.Next' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Next" l) Next' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Next' := Next' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Joining_access_load_Client (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Client" l) v.Client' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Client" l) v.Client' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Joining_access_store_Client (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining) (Client' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Client" l) v.Client' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Client" l) Client' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Client' := Client' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Joining_access_load_Dir (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Dir" l) v.Dir' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Dir" l) v.Dir' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Joining_access_store_Dir (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining) (Dir' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Dir" l) v.Dir' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining go!"Dir" l) Dir' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Dir' := Dir' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end Joining
+
 namespace Deployment
 section def_
 
@@ -412,6 +503,7 @@ noncomputable instance Deployment_typed_pointsto :
     "Cfg" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Cfg" l) v.Cfg' dq ∗
     "Workloads" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Workloads" l) v.Workloads' dq ∗
     "Nodes" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Nodes" l) v.Nodes' dq ∗
+    "Joining" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Joining" l) v.Joining' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -498,6 +590,22 @@ noncomputable instance Deployment_access_store_Nodes (l : Loc) (v : github_com.m
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Nodes" l) v.Nodes' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Nodes" l) Nodes' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Nodes' := Nodes' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Deployment_access_load_Joining (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Joining" l) v.Joining' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Joining" l) v.Joining' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Deployment_access_store_Joining (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment) (Joining' : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Joining) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Joining" l) v.Joining' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Joining" l) Joining' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Joining' := Joining' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
