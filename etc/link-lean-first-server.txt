@@ -1364,14 +1364,15 @@ bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster bo
 # as specs over `BootBackendLaws.lean`; the file-system laws as specs (`bootFsTouchData` and
 # `bootFsWalExist` proved in `BootFsLaws.lean` over the WAL's results, as above; `bootFsTouchMember`
 # too since 2026-12-28, #34, over file-system semantics with no I/O errors, `[backend.FsNoErrAll]`).
-etcdserver_bootstrapSnapDirCleanOpen: ?
+# (2026-12-28) the clean at the open handle (a graceful restart's), from every share of it: proved
+etcdserver_bootstrapSnapDirCleanOpen: =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist =_root_.Perennial.EtcdGrove.walfs.filepath.wp_Clean =_root_.Perennial.EtcdGrove.walfs.filepath.wp_Dir =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_CheckDirPermission zap_Error zap_Logger__Warn =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirErr~errReadable =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirAboveRootErr~errReadable =_root_.Perennial.EtcdGrove.walfs.os.wp_StatAboveRoot =_root_.Perennial.EtcdGrove.walfs.filepath.wp_Join =_root_.Perennial.EtcdGrove.walfs.filepath.wp_Abs =_root_.Perennial.EtcdGrove.walfs.os.File.wp_CloseErr~errReadable =_root_.Perennial.sort.wp_Strings =_root_.Perennial.EtcdGrove.walfs.filepath.wp_Ext =_root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfStrs zap_String zap_Logger__Error
 # (pending-callees, etcd-grove-d4 M1, 2026-12-11) `bootstrapSnapshot` at a first start and at a restart over the
 # snapshot directory's prefix only (`bootstrapSnapshot.specPre`, BootSnapPre.lean; no `bootstrapSnapDirCleanOpen`),
 # over the proved `bootstrapSnapDirClean` (F1 option 2) and the WAL Link's file-system results at every instance
 etcdserver_bootstrapSnapDirClean: =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist =_root_.Perennial.EtcdGrove.walfs.filepath.wp_Clean =_root_.Perennial.EtcdGrove.walfs.filepath.wp_Dir =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_CheckDirPermission zap_Error zap_Logger__Warn =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirErr~errReadable =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirAboveRootErr~errReadable =_root_.Perennial.EtcdGrove.walfs.os.wp_StatAboveRoot =_root_.Perennial.EtcdGrove.walfs.filepath.wp_Join =_root_.Perennial.EtcdGrove.walfs.filepath.wp_Abs =_root_.Perennial.EtcdGrove.walfs.os.File.wp_CloseErr~errReadable =_root_.Perennial.sort.wp_Strings =_root_.Perennial.EtcdGrove.walfs.filepath.wp_Ext =_root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfStrs zap_String zap_Logger__Error
 etcdserver_bootstrapSnapshot+Pre: config_ServerConfig__SnapDir =_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllErr~errReadable =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_RemoveMatchFile snap_New zap_Logger__Fatal zap_Logger__Error zap_Logger__Info zap_String zap_Error etcdserver_bootstrapSnapDirClean strings_ToLower =_root_.Perennial.strings.wp_HasPrefix =_root_.Perennial.strings.wp_HasSuffix
-# (2026-12-28) `bootstrapSnapshot` at every mode: its one pending callee is the clean at the directory's open handle
-# (`bootstrapSnapDirCleanOpen`, a graceful restart's)
+# (2026-12-28) `bootstrapSnapshot` at every mode, the clean at the directory's open handle
+# (`bootstrapSnapDirCleanOpen`, a graceful restart's) included
 etcdserver_bootstrapSnapshot: config_ServerConfig__SnapDir =_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllErr~errReadable =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_RemoveMatchFile snap_New zap_Logger__Fatal zap_Logger__Error zap_Logger__Info zap_String zap_Error etcdserver_bootstrapSnapDirClean etcdserver_bootstrapSnapDirCleanOpen strings_ToLower =_root_.Perennial.strings.wp_HasPrefix =_root_.Perennial.strings.wp_HasSuffix
 etcdserver_bootstrapBackendExistFree: =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
 etcdserver_bootstrapBackendMetaSnap: ?
@@ -1506,7 +1507,7 @@ etcdserver_bootstrap+CrashContract: etcdserver_bootstrap+RestartBranchT etcdserv
 # `bootstrapRestartContract_of_core`: a linked result over the pending entries above, which the axiom stays until (B1)
 etcdserver_bootstrap+RestartContract: etcdserver_bootstrap+RestartBranchT etcdserver_bootstrap+RestartRecoverT
 # (2026-12-28) `bootstrap` at a graceful restart (`bootstrap.specRestartGraceful`, what `NewServer.specR` takes), from the
-# two cases at the files not torn: pending only `bootstrapSnapDirCleanOpen`
+# two cases at the files not torn: nothing pending
 etcdserver_bootstrap+RestartGraceful: etcdserver_bootstrap+RestartBranch etcdserver_bootstrap+RestartRecover
 # (no-mode N3 m5a, 2026-12-06) the auth-off first starts (`NewServer+Off`, `+At`, `+AtA`) are gone: every server
 # runs at auth on, linked in `Results` (`wp_NewServerGAtA`, `wp_NewServerGAt`, `wp_NewServerG`)
@@ -1619,7 +1620,7 @@ rafthttp_Transport__Handler: rafthttp_newPipelineHandler rafthttp_newStreamHandl
 rafthttp_Transport__MendPeer: rafthttp_peer__Resume rafthttp_remote__Resume
 rafthttp_Transport__Send: rafthttp_peer__send rafthttp_remote__send rafthttp_isMsgApp v2stats_ServerStats__SendAppendReq proto_SizeMessage raftpb_Message__GetTo Message__GetType raftpb_MessageType__String types_ID__String types_ID__String zap_Logger__Debug zap_String
 rafthttp_Transport__SendSnapshot: rafthttp_peer__sendSnap snap_Message__CloseWithError snap_Message__fields raftpb_Message__GetTo
-rafthttp_Transport__Start: rafthttp_newStreamRoundTripper rafthttp_NewRoundTripper probing_NewProber rate_Every rafthttp_Transport__Send rafthttp_peer__stop rafthttp_remote__stop rafthttp_Transport__SendSnapshot rafthttp_Transport__ActiveSince rafthttp_Transport__ActivePeers
+rafthttp_Transport__Start: rafthttp_newStreamRoundTripper rafthttp_NewRoundTripper probing_NewProber rate_Every rafthttp_snapshotReceives__stop rafthttp_Transport__Send rafthttp_peer__stop rafthttp_remote__stop rafthttp_Transport__SendSnapshot rafthttp_Transport__ActiveSince rafthttp_Transport__ActivePeers
 rafthttp_addPeerToProber:
 rafthttp_addRemoteFromRequest: =http.Header.Get.wp_proof types_IDFromString =_root_.Perennial.strings.wp_Split
 rafthttp_checkClusterCompatibilityFromHeader: =http.Header.Get.wp_proof rafthttp_serverVersion rafthttp_minClusterVersion rafthttp_checkVersionCompatibility Version__String types_ID__String zap_Logger__Warn zap_String zap_Error
@@ -1650,7 +1651,10 @@ rafthttp_newMsgAppV2Encoder:
 rafthttp_newPeerStatus:
 rafthttp_newPipelineHandler:
 rafthttp_newSnapshotHandler:
-rafthttp_snapshotHandler__ServeHTTP: =http.RespHeader_ok =http.Header.Set.wp_proof =http.Error_ok =http.respWriteHeader_ok =http.bodyStreamRead_ok =http.ReadFull_stream_ok rafthttp_checkClusterCompatibilityFromHeader rafthttp_messageDecoder__decodeLimit snap_Snapshotter__SaveDBFrom proto_SizeMessage fmt_SprintfArgs errors_AsLeaf context_TODO zap_Logger__Warn zap_Logger__Info zap_String zap_Error zap_Uint64 zap_Int zap_Int64 types_ID__String types_ID__String prometheus_CounterVec__WithLabelValues prometheus_GaugeVec__WithLabelValues prometheus_HistogramVec__WithLabelValues go_humanize_Bytes Message__GetFrom Message__GetType SnapshotMetadata__GetIndex =_root_.Perennial.time.wp_Now =_root_.Perennial.time.wp_Since =_root_.Perennial.time.Duration.wp_String =_root_.Perennial.time.Duration.wp_Seconds =rafthttp_writerToResponse_asTarget
+rafthttp_snapshotReceives__begin:
+rafthttp_snapshotReceives__stop:
+rafthttp_receiveBody__Read: =http.bodyStreamRead_ok
+rafthttp_snapshotHandler__ServeHTTP: =http.RespHeader_ok =http.Header.Set.wp_proof =http.Error_ok =http.respWriteHeader_ok rafthttp_snapshotReceives__begin rafthttp_receiveBody__Read rafthttp_checkClusterCompatibilityFromHeader rafthttp_messageDecoder__decodeLimit snap_Snapshotter__SaveDBFrom proto_SizeMessage fmt_SprintfArgs errors_AsLeaf context_TODO zap_Logger__Warn zap_Logger__Info zap_String zap_Error zap_Uint64 zap_Int zap_Int64 types_ID__String types_ID__String prometheus_CounterVec__WithLabelValues prometheus_GaugeVec__WithLabelValues prometheus_HistogramVec__WithLabelValues go_humanize_Bytes Message__GetFrom Message__GetType SnapshotMetadata__GetIndex =_root_.Perennial.time.wp_Now =_root_.Perennial.time.wp_Since =_root_.Perennial.time.Duration.wp_String =_root_.Perennial.time.Duration.wp_Seconds =rafthttp_writerToResponse_asTarget
 rafthttp_newSnapshotSender:
 rafthttp_newStreamHandler:
 rafthttp_newStreamRoundTripper: transport_NewTimeoutTransport

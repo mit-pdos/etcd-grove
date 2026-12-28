@@ -76,7 +76,7 @@ theorem rafthttp.Transport.wp_StartRd
     (hNTT : transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG)) :
     rafthttp.Transport.Start.specErr errReadable (GF := GF) (hG := hG) :=
   rafthttp.Transport.Start.wp_proofErr errReadable (rafthttp.newStreamRoundTripper.wp_proofErr errReadable hNTT)
-    (rafthttp.wp_NewRoundTripperRd hNTT) probing.wp_NewProber rate.wp_Every rafthttp.Transport.wp_Send
+    (rafthttp.wp_NewRoundTripperRd hNTT) probing.wp_NewProber rate.wp_Every rafthttp.snapshotReceives.wp_stop rafthttp.Transport.wp_Send
     rafthttp.peer.wp_stop rafthttp.remote.wp_stop rafthttp.Transport.wp_SendSnapshot rafthttp.Transport.wp_ActiveSince
     rafthttp.Transport.wp_ActivePeers
 

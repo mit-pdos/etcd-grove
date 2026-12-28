@@ -610,9 +610,9 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
-/-- **What a transport's `Stop` gives back of its member's snapshot directory** (2026-12-28): the share its snapshot
-receives write with. -/
-def srvTrBack (c : TrN GF) : IProp GF := snapDirShr c.γd (1 : Qp).half.half.half
+/-- **The transport's share of its member's snapshot directory** (2026-12-28): the one `NewServer` gave to its `Start`
+(`srvSnapSlot_split`), which its snapshot receives write with and its `Stop` gives back (`Transport.Stop_live`). -/
+def srvTrBack (c : TrN GF) : IProp GF := iprop(⌜c.q0 = (1 : Qp).half.half.half⌝)
 
 /-- **The cluster and the transport, as `applyConfChange` writes them** (see the file header),
 the transport `t` with the member `lid` and the peers' ids `rs`. -/

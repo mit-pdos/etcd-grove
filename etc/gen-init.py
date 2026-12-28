@@ -629,7 +629,7 @@ trust-boundary axioms `<X>_init`).''',
             'imod (EtcdGrove.startCell_alloc ⊤ _ _) $$ HConnReadTimeout with #HConnReadTimeout',
             'imod (EtcdGrove.startCell_alloc ⊤ _ _) $$ HConnWriteTimeout with #HConnWriteTimeout',
             'ipersist HlinkHeartbeatSize',
-            'ipersist HreadBytesLimit', 'ipersist HerrUnsupportedStreamType',
+            'ipersist HreadBytesLimit', 'ipersist HerrUnsupportedStreamType', 'ipersist HerrReceivesStopped',
             'ipersist HsupportedStream', 'ipersist HsnapResponseReadTimeout', 'ipersist HerrMemberNotFound',
             'ipersist Hss'] + [f'ipersist Sss{i}' for i in range(13)] + [
             'iframe Hown', 'imodintro', 'isplitr',
@@ -2792,7 +2792,7 @@ promvec(SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp'], 'rttSec', 
 # `errors.New`, and (`errMemberRemoved`, `errUnsupportedStreamType`) `fmt.Errorf` without verbs
 newvars_cfg(SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp'],
             ['ErrExceedSizeLimit', 'errIncompatibleVersion', 'ErrClusterIDMismatch', 'errStopped',
-             'errMemberRemoved', 'errUnsupportedStreamType'], cell=True,
+             'errMemberRemoved', 'errUnsupportedStreamType', 'errReceivesStopped'], cell=True,
             errorf={'errMemberRemoved': 'the member has been permanently removed from the cluster',
                     'errUnsupportedStreamType': 'unsupported stream type'})
 SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp']['finish'][0:0] = [
@@ -4323,7 +4323,7 @@ _SV['alloc_types']['monitorVersionInterval'] = 'w64'
 _SV['before']['monitorVersionInterval'] = [
     'ihave Hrhi : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []',
     '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp}',
-    'icases Hrhi with ⟨' + '-, ' * 34 + '#HCWT⟩',
+    'icases Hrhi with ⟨' + '-, ' * 34 + '#HCWT, -⟩',
     'imod (EtcdGrove.startCell_borrow ⊤ CoPset.subseteq_top _ _ _ (EtcdGrove.ownInitResL_state _ _)) $$ HCWT Hown with ⟨HCWTc, HCWTb⟩',
     'try wp_auto', 'imod HCWTb $$ HCWTc with Hown']
 _SV['doc'] += """ (prove-errinits, 2026-11-19) Its other metrics (`learnerPromoteFailed`,

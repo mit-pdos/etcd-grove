@@ -37,7 +37,7 @@ theorem startDemo (hN : rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG
   wp_start_folded as Hown
   ihave Hri : (rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCRT, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCWT⟩
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCRT, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCWT, -⟩
   wp_apply (wp_startCell_store (V := w64) (t := go.int64) _ _ g σ0) $$ [$HCRT $Hown] as Hown
   wp_pures
   wp_apply (wp_startCell_store (V := w64) (t := go.int64) _ _ g σ0) $$ [$HCWT $Hown] as Hown

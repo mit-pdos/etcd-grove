@@ -270,13 +270,14 @@ theorem stream_handlerFor (hServe : rafthttp.streamHandler.ServeHTTP.spec (GF :=
   iapply (hServe Rh a γd Rs hl wi r R γk rd Hr.1 (http.route_stream_pfx _ _ (http.route_of_muxRoute Hr.2))) $$ Hpkg Hh Hra Hreq
     Htk Hbody Hw Hhd %Hfl HRs
 
-/-- **A snapshot handler is a handler of what is routed to the snapshot path** (stage 7e). -/
+/-- **A snapshot handler is a handler of what is routed to the snapshot path** (stage 7e), lent a receive's ticket with
+what its `Raft` borrows (`HRs0`). -/
 theorem snap_handlerFor (hServe : rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG))
-    (Rh : RaftHttp GF) (a : GoString) (γd : GName) (Rs : IProp GF) (hl : Loc)
-    (pats : List GoString) :
+    (Rh : RaftHttp GF) (a : GoString) (γd : GName) (Rs Rs0 : IProp GF) (γv γf : GName)
+    (Sh : Qp → IProp GF) (q0 : Qp) (hl : Loc) (HRs0 : Rs0 ⊣⊢ Rs ∗ recvTick γv) (pats : List GoString) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp -∗
-      snapHandlerOk Rh a γd Rs hl -∗
-      http.handlerFor (raftHttpNet Rh) a Rs pats snapPath
+      snapHandlerOk Rh a γd Rs γv γf Sh q0 hl -∗
+      http.handlerFor (raftHttpNet Rh) a Rs0 pats snapPath
         (interface.mkOk (go.GoType.PointerType rafthttp.snapshotHandler.ty) #hl) := by
   iintro #Hpkg #Hh
   unfold http.handlerFor
@@ -287,8 +288,14 @@ theorem snap_handlerFor (hServe : rafthttp.snapshotHandler.ServeHTTP.spec (GF :=
   ihave #Hreq : (raftProto Rh).req R γk $$ []
   · rw [show (raftProto Rh).req R γk = ((raftHttpNet Rh).proto a).req R γk from rfl]
     iexact Hreq0
-  iapply (hServe Rh a γd Rs hl wi r R γk rd Hr.1 (http.route_snap _ _ (http.route_of_muxRoute Hr.2))) $$ Hpkg Hh Hra Hreq Htk
-    Hbody Hw Hhd HRs
+  icases HRs0.1 $$ HRs with ⟨HRs, Htick⟩
+  iapply wp_wand $$ [Hra Htk Hbody Hw Hhd HRs Htick]
+  · iapply (hServe Rh a γd Rs γv γf Sh q0 hl wi r R γk rd Hr.1 (http.route_snap _ _ (http.route_of_muxRoute Hr.2))) $$ Hpkg Hh
+      Hra Hreq Htk Hbody Hw Hhd HRs Htick
+  iintro %v ⟨HRs, Htick, Hd⟩
+  iframe Hd
+  iapply HRs0.2
+  iframe
 
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 8000000 in
@@ -307,16 +314,17 @@ theorem rafthttp.Transport.Handler_core
     (hSnServe : rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG))
     (hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (Rh : RaftHttp GF) (t : Loc) (lid : w64) (γd : GName) (R : IProp GF) (γs γr : GName)
-    (a : GoString) (ss : Loc) (sd : GoString) (Rm : w64 → IProp GF) (Hown : Rh.owner a = lid) :
+    (γv γf : GName) (Sh : Qp → IProp GF) (q0 : Qp) (a : GoString) (ss : Loc) (sd : GoString) (Rm : w64 → IProp GF) (Hown : Rh.owner a = lid) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
         trFixed Rh t lid γd R ∗
         t.[rafthttp.Transport, go!"Snapshotter"] ↦□ ss ∗ snap.isSnapshotter ss sd ∗
         snapDirInvH sd γd Rh.γn.N.img Rm ∗
-        trAddRemoteReq Rh t lid ∗ trAddRemote Rh t lid }}
+        trAddRemoteReq Rh t lid ∗ trAddRemote Rh t lid ∗
+        snapRecvOk (t.[rafthttp.Transport, go!"snapReceives"]) γv γf Sh q0 }}
       (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Handler")) (Val #()))
     {{ (h : GoInterface), RET #h; ⌜http.handlerRegOk h⌝ ∗
-        http.handlerOk (raftHttpNet Rh) a iprop(R ∗ trReadTok Rh t lid γd R γs γr) h }} := by
-  wp_start as ⟨#Htr, #Hssf, #Hss, #Hdir, #Harr, #HAddR⟩
+        http.handlerOk (raftHttpNet Rh) a iprop(R ∗ trReadTok Rh t lid γd R γs γr ∗ recvTick γv) h }} := by
+  wp_start as ⟨#Htr, #Hssf, #Hss, #Hdir, #Harr, #HAddR, #Hrcv⟩
   ihave #Htr' := Htr
   iunfold trFixed at Htr'
   icases Htr' with ⟨%lg, %ls, %ss0, %turls, %tuvs, %cid, %r, %ec, %srt, %prt, %drf, %ppr, %spr,
@@ -327,20 +335,20 @@ theorem rafthttp.Transport.Handler_core
   ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hri with ⟨-, -, #HRP, #HPP, -, #HSP, -⟩
-  ihave #HraftRs := netRaftOk_frame Rh.γn lid γd R (trReadTok Rh t lid γd R γs γr) r $$ Hraft
+  ihave #HraftRs := netRaftOk_frame Rh.γn lid γd R iprop(trReadTok Rh t lid γd R γs γr ∗ recvTick γv) r $$ Hraft
   wp_alloc_auto
   wp_auto
-  wp_apply hNPH Rh a γd iprop(R ∗ trReadTok Rh t lid γd R γs γr) t r cid lg lid Hown $$ []
+  wp_apply hNPH Rh a γd iprop(R ∗ trReadTok Rh t lid γd R γs γr ∗ recvTick γv) t r cid lg lid Hown $$ []
     as %hp ⟨%hpl, %Hhp, #Hhpok⟩
   · iunfold trAddRemoteReq at Harr
     iframe #
   (try wp_auto)
-  wp_apply hNSH Rh a γd iprop(R ∗ trReadTok Rh t lid γd R γs γr) t
+  wp_apply hNSH Rh a γd iprop(R ∗ trReadTok Rh t lid γd R γs γr ∗ recvTick γv) t
     ⟨go.GoType.PointerType rafthttp.Transport.ty, #t⟩ r lid cid lg Hown $$ []
     as %hs ⟨%hsl, %Hhs, #Hhsok⟩
   · iunfold trAddRemote at HAddR
     iframe #
-    iintro !> %pid %Φ' !> ⟨HR, Htok⟩ HΦ'
+    iintro !> %pid %Φ' !> ⟨HR, Htok, Htick⟩ HΦ'
     wp_apply hGet Rh t lid γd R γs γr pid $$ [$Htok] as %pi ⟨Htok, Hpi⟩
     iapply HΦ'
     iframe
@@ -351,7 +359,8 @@ theorem rafthttp.Transport.Handler_core
       · ipureintro; exact Hp
       iapply peerStreams_of_peerOk $$ Hpok
   (try wp_auto)
-  wp_apply hNSnH Rh a γd iprop(R ∗ trReadTok Rh t lid γd R γs γr) t r ss sd cid lg lid Rm Hown
+  ihave #HraftSn := netRaftOk_frame Rh.γn lid γd R (trReadTok Rh t lid γd R γs γr) r $$ Hraft
+  wp_apply hNSnH Rh a γd iprop(R ∗ trReadTok Rh t lid γd R γs γr) γv γf Sh q0 t r ss sd cid lg lid Rm Hown
     $$ [] as %hsn ⟨%hsnl, %Hhsn, #Hsnok⟩
   · iunfold trAddRemoteReq at Harr
     iframe #
@@ -385,7 +394,7 @@ theorem rafthttp.Transport.Handler_core
   isplitr
   · ipureintro; exact http.handlerRegOk_ptr _ _
   ihave Hmux := http.mux_handlerOk_ok (raftHttpNet Rh) hmux m _ a
-    iprop(R ∗ trReadTok Rh t lid γd R γs γr) $$ Hm
+    iprop(R ∗ trReadTok Rh t lid γd R γs γr ∗ recvTick γv) $$ Hm
   iapply Hmux
   · -- each registered handler handles what is routed to it
     simp only [List.nil_append, List.cons_append, List.map_cons, List.map_nil]
@@ -397,7 +406,11 @@ theorem rafthttp.Transport.Handler_core
     · iapply stream_handlerFor hSServe $$ Hpkg Hhsok
     iapply BigSepL.bigSepL_cons.2
     isplitr
-    · ihave #Hsnf := snap_handlerFor hSnServe Rh a γd _ hsnl
+    · ihave #Hsnf := snap_handlerFor hSnServe Rh a γd iprop(R ∗ trReadTok Rh t lid γd R γs γr)
+        iprop(R ∗ trReadTok Rh t lid γd R γs γr ∗ recvTick γv) γv γf Sh q0 hsnl (by
+          constructor
+          · iintro ⟨H1, H2, H3⟩; iframe
+          · iintro ⟨⟨H1, H2⟩, H3⟩; iframe)
         [go!"/raft", go!"/raft/stream/", go!"/raft/snapshot", go!"/raft/probing"] $$ Hpkg Hsnok
       iunfold snapPath at Hsnf
       iapply Hsnf
