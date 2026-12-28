@@ -73,7 +73,7 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     subst hI
     intro c1
     unfold etcdmain.ownStart etcdmain.ownParsed embed.ownDiscovery flags.ownKeys
-    iintro ⟨⟨%Hok, %Hcfg, Hec, #Hlg, Hmu, -, Hrefs, Hdisc, -, Hgate, #HgateLaw, Hdir, Hown⟩, Hap, Hac, Hcrd, HFm⟩
+    iintro ⟨⟨%Hok, %Hcfg, Hec, #Hlg, Hmu, -, Hrefs, Hdisc, -, Hgate, #HgateLaw, -, Hdir, Hown⟩, Hap, Hac, Hcrd, HFm⟩
     obtain ⟨hso, r0, hs, hkr⟩ := Hok
     icases Hrefs with ⟨Hlp, Hlc, Hlh, Hlm, Haq, Had, Hep, Hcs, -, -, -, ⟨%M1, Hcors, %hM1⟩, ⟨%M2, Hhosts, %hM2⟩⟩
     have hs1 := keys_one hM1
