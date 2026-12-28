@@ -68,7 +68,7 @@ theorem walStorSpecs_holds [HasExt reflectExt] [ExtSemantics clockExt] [ClockSem
       storage.storage.Sync.wp_proof walSrvP walSrvMr
         (walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_Sync walSrvP walSrvMr),
       storage.storage.Close.wp_proof walSrvP walSrvMr
-        (walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_Close walSrvP walSrvMr),
+        (walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_CloseClean walSrvP walSrvMr),
       storage.storage.Release.wp_proof walSrvP walSrvMr wpGI
         (walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_ReleaseLockTo walSrvP walSrvMr)
         snap.Snapshotter.ReleaseSnapDBs.wp_proof⟩

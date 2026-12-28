@@ -250,7 +250,8 @@ theorem walHistH_closeAU (h : WalH GF) (σ : StorContents) (Hs : WalHist) (sized
       AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d }> @ WalFs.walAuMask, ∅
         <{ WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d,
           COMM (WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc d.H.length ∗ WalFs.walUnlockedTok (W := h.W) ∗
-              Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half -∗ walFilesAt h.toWalA id cid σ Hs sized) }> := by
+              Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ∗ WalFs.walCleanI (W := h.W) h.dir h.γ.inc -∗
+              walFilesAt h.toWalA id cid σ Hs sized) }> := by
   letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W
   iintro ⟨Hr, Hm⟩
   iunfold walMetaIs at Hm
@@ -273,10 +274,10 @@ theorem walHistH_closeAU (h : WalH GF) (σ : StorContents) (Hs : WalHist) (sized
   · iintro Hd
     imod Hclose with -
     imodintro
-    iintro ⟨#Hs, Hu, Hp⟩
+    iintro ⟨#Hs, Hu, Hp, #Hcln⟩
     unfold walFilesAt
     iexists h.γ.inc, d
-    iframe Hd Hs Hn Hu Hp
+    iframe Hd Hs Hn Hu Hp Hcln
     ipureintro
     subst hH
     exact ⟨rfl, walRead_of_fold hfold hb, hmd.trans hm, hsz, hes, hcl, hcut⟩

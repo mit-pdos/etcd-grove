@@ -27,6 +27,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestartGraceful
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootHttpQ
 
 @[expose] public section
@@ -69,6 +70,24 @@ abbrev bootstrap.specRestart (Prt : GoInterface → IProp GF := transport.peerRt
 from the core's two cases at the files maybe torn, `bootstrapRestartContract_of_core`): the same statement, under a name
 of its own so that the linked theorem and the axiom `bootstrap.wp_proofRestart` do not clash. -/
 abbrev bootstrap.specRestartContract : Prop := bootstrap.specRestart (GF := GF) (hG := hG)
+
+/-- (2026-12-28) **`bootstrap(cfg)` at a graceful restart**: `bootstrap.specRestart`'s premises give
+`bootstrapGracefulContract` (`InvRestartGraceful.lean`: the files not torn, the read mode `true`), what `NewServer.specR`
+takes. Linked as `wp_bootstrapRestartGraceful`, over one open hypothesis, `bootstrapSnapDirCleanOpen.spec` (the snapshot
+directory's clean at its open handle). -/
+abbrev bootstrap.specRestartGraceful : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat),
+  cfg.UnsafeNoFsync' = false → bootGo.idRaftOk cfg U → bootGo.urlsNe U →
+  bootGo.bootURLsPlain U →
+  crypto.fips140.GodebugFips140Off → bootGo.initMapOk U cfg.InitialClusterToken' →
+  γ.vs = bootGo.ps U cfg.InitialClusterToken' →
+  (∃ bl : List LogEntry, BootLog (bootGo.ps U cfg.InitialClusterToken')
+    (bootGo.ctxs U cfg.InitialClusterToken') bl ∧ γ.boot = LogEntry.toEntries bl 0) →
+  memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
+  bootGo.id cfg U ∈ bootGo.ps U cfg.InitialClusterToken' →
+  isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
+    bootstrapGracefulContract cfg U γ (bootGo.id cfg U) N (bootGo.dir U cfg.InitialClusterToken')
 
 /-- **`bootstrap.specRestart` for every reading of the HTTP boundary's predicates** (etcd-grove#94 pinH, interp-reach,
 2026-12-16; ledger of that date, "bootstrap axioms over `Q`"): at every `Q` with

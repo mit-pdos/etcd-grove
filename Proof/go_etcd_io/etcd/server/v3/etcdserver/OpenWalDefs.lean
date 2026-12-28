@@ -297,12 +297,29 @@ theorem walFilesAt_walFilesRT (a : WalA GF) (id cid : w64) (σ : StorContents) (
     (hidx : walIdxLe (2 ^ 61 - 1) Hs) (hcl : walCommitLe Hs) (hmono : walCommitMono Hs) (hsp : SnapPos Hs) :
     walFilesAt (GF := GF) a id cid σ Hs true ⊢ walFilesRT a id cid σ Hs := by
   unfold walFilesAt walFilesRT
-  iintro ⟨%i, %d, Hd, -, Hn, Hu, Hc, %hf⟩
+  iintro ⟨%i, %d, Hd, -, Hn, -, Hu, Hc, %hf⟩
   iexists i, d
   iframe Hd Hn Hu Hc
   ipureintro
   obtain ⟨h1, h2, h3, h4, h5, -, h7⟩ := hf
   exact ⟨⟨h1, h2, hcl, hmono, hidx, h3, h4, h5 rfl, hsp⟩, h7⟩
+
+/-- (2026-12-28) **A closed WAL's files are a restart's files, nothing purged and not torn** (`walFilesR`; as
+`walFilesAt_walFilesRT`): `Close` recorded their incarnation clean (`WAL.Close.specClean`). What the graceful image's
+files row is made of, so that a graceful restart needs nothing of torn files (`wal.ValidSnapshotEntries.tornLaw`). -/
+theorem walFilesAt_walFilesR (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
+    (hidx : walIdxLe (2 ^ 61 - 1) Hs) (hcl : walCommitLe Hs) (hmono : walCommitMono Hs) (hsp : SnapPos Hs) :
+    walFilesAt (GF := GF) a id cid σ Hs true ⊢ walFilesR a id cid σ Hs := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walFilesAt walFilesR
+  iintro ⟨%i, %d, Hd, -, Hn, #Hcln, Hu, Hc, %hf⟩
+  iexists i, d
+  iframe Hd Hn Hu Hc
+  obtain ⟨h1, h2, h3, h4, h5, -, h7⟩ := hf
+  isplitr
+  · ipureintro
+    exact ⟨⟨h1, h2, hcl, hmono, hidx, h3, h4, h5 rfl, hsp⟩, h7⟩
+  iapply WalFs.walCleanI_not_torn (W := a.W) a.dir i $$ Hcln
 
 /-- (B4-R gap 3(a), (A), 2026-12-05, etcd-grove-03 #50 7435169240) **The WAL's files after a crash, nothing purged**
 (`walFilesC_crash` at `walFilesRT`): when nothing was purged before the crash (`d.pur = 0`, what the server's rows

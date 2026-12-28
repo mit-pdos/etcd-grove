@@ -30,7 +30,7 @@ variable {Sio : IoSet} [FsStepSat (NoIoErr Sio)]
 
 /-- **`st.Close()`** of the storage `p` over the WAL `w`, with the whole share of the WAL's handle: under
 `st.mux`'s write lock (its persistent guard is in `storageOver`: no reader token), `w.Close()`
-(`WAL.Close.spec`, its `shared` state), whose update is crash-aware (`notCrashed` lent to the update, and back at its
+(`WAL.Close.specClean`: the incarnation recorded clean, for a restart's files), whose update is crash-aware (`notCrashed` lent to the update, and back at its
 commit), so that a caller whose crash-aware invariant holds the WAL's history opens it there; a plain update is one
 (`WAL.Close.au_nc`). -/
 abbrev storage.storage.Close.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
@@ -44,7 +44,8 @@ abbrev storage.storage.Close.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
     (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err;
       (⌜walCov Sio → err = GoInterface.nil⌝ ∗ ∃ d : WalDur, Q d ∗
-          WalFs.walSyncedLb dir γ.inc d.H.length ∗ WalFs.walUnlockedTok ∗ osCallPerm (callKey R dir) (1 : Qp).half) ∨
+          WalFs.walSyncedLb dir γ.inc d.H.length ∗ WalFs.walUnlockedTok ∗ osCallPerm (callKey R dir) (1 : Qp).half ∗
+          WalFs.walCleanI dir γ.inc) ∨
       ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }}
 
 end spec
