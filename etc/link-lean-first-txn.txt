@@ -93,10 +93,10 @@ traceutil_newTrace:
 context_WithValue:
 #
 # util.go's read-only loggers, proved (unit P4, 2026-10-14; they were trust-boundary axioms, linked
-# in the server's Link.lean): their callees, and the trust boundary they reach (etcdserverpb's
-# `NewLoggableTxnRequest`). `isNil` is proved over Perennial's model of
+# in the server's Link.lean): their callees (the transaction's redacting stringer
+# proved since 2026-12-28). `isNil` is proved over Perennial's model of
 # `reflect` (reflect S0, 2026-11-24), without hypotheses.
-etcdserverpb_NewLoggableTxnRequest:
+etcdserverpb_NewLoggableTxnRequest: =EtcdGrove.txnRequestStringer.String.wp
 etcdserverpb_ResponseOp__GetResponseRange:
 etcdserverpb_RangeResponse__GetKvs:
 zap_Duration:

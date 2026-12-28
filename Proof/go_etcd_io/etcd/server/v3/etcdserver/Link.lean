@@ -424,8 +424,12 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.syncBackendDir
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.tickToDur
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember__PbModelText
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember__PbModelTextFields
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember__String
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType__String
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__PbModelText
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__PbModelTextFields
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__String
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdecMember_HashKVRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdecMember_HashKVResponse
@@ -461,6 +465,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpKey
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpType
 public import Proof.fmt.SprintfArgs
+public import Proof.fmt.SprintfLen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getClusterFromRemotePeers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getMembersVersions
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getRemotePeerURLs
@@ -481,6 +486,7 @@ public import Proof.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.Generator__Next
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.NewGenerator
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.lowbit
+public import Proof.google_golang_org.protobuf.internal.impl.Export__MessageStringOf
 public import Proof.io.CopyDrain
 public import Proof.io.MultiReader
 public import Proof.io.Pipe
@@ -681,6 +687,8 @@ public import Proof.google_golang_org.protobuf.proto.modelEmptyBytesLease
 public import Proof.google_golang_org.protobuf.proto.modelMarshalLease
 public import Proof.google_golang_org.protobuf.proto.modelOfLease
 public import Proof.google_golang_org.protobuf.proto.modelUnmarshalLease
+public import Proof.google_golang_org.protobuf.encoding.prototext.MarshalOptions__Format
+public import Proof.google_golang_org.protobuf.encoding.prototext.MarshalOptions__modelFormat
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.quorum
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.raftConfig
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.raftNode__ReadIndex
@@ -791,6 +799,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamWrit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.urlPicker__pick
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.urlPicker__unreachable
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.waitSchedule
+public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__PbModelText
+public import Proof.go_etcd_io.raft.v3.raftpb.ConfState__PbModelTextFields
 public import Proof.go_etcd_io.raft.v3.raftpb.jencA_ConfState
 public import Proof.go_etcd_io.raft.v3.raftpb.jenc_P_bool
 public import Proof.go_etcd_io.raft.v3.raftpb.jenc_S_uint64
@@ -1110,6 +1120,8 @@ public import Proof.net.http.WithContextCancel
 public import Proof.bytes.BufferLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.QueryEntryLinked
 public import Proof.net.url.Results
+public import Proof.net.http.URLStringPlainLinked
+public import Net.Proof.models_lab.pbtext.Linked
 public import Proof.encoding.hex.Link
 public import Perennial.Proof.strings.Link
 public import Net.Proof.net.ParseIPLinked
@@ -1208,6 +1220,26 @@ theorem raftpb.wp_jencA_ConfState :
 theorem raftpb.ConfState.wp_JSONModelMarshalPtr :
     raftpb.ConfState.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
   raftpb.ConfState.JSONModelMarshalPtr.wp_proof raftpb.wp_jencA_ConfState _root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
+
+theorem prototext.MarshalOptions.wp_modelFormat :
+    prototext.MarshalOptions.modelFormat.spec (GF := GF) (hG := hG) :=
+  prototext.MarshalOptions.modelFormat.wp_proof
+
+theorem prototext.MarshalOptions.wp_Format :
+    prototext.MarshalOptions.Format.spec (GF := GF) (hG := hG) :=
+  prototext.MarshalOptions.Format.wp_proof prototext.MarshalOptions.wp_modelFormat
+
+theorem impl.Export.wp_MessageStringOf :
+    impl.Export.MessageStringOf.spec (GF := GF) (hG := hG) :=
+  impl.Export.MessageStringOf.wp_proof prototext.MarshalOptions.wp_Format
+
+theorem raftpb.ConfState.wp_PbModelTextFields :
+    raftpb.ConfState.PbModelTextFields.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfState.PbModelTextFields.wp_proof _root_.Perennial.models_lab.pbtext.Encoder.WriteName.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteUint.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteBool.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteUnknown.wp
+
+theorem raftpb.ConfState.wp_PbModelText :
+    raftpb.ConfState.PbModelText.spec (GF := GF) (hG := hG) :=
+  raftpb.ConfState.PbModelText.wp_proof _root_.Perennial.models_lab.pbtext.NewEncoder.wp _root_.Perennial.models_lab.pbtext.Encoder.String.wp raftpb.ConfState.wp_PbModelTextFields
 
 theorem membership.wp_jenc_S_string :
     membership.jenc_S_string.spec (GF := GF) (hG := hG) :=
@@ -1701,9 +1733,17 @@ theorem RangeRequest.wp_GetKeysOnly :
     RangeRequest.GetKeysOnly.spec (GF := GF) (hG := hG) :=
   RangeRequest.GetKeysOnly.wp_proof
 
+theorem RangeRequest.wp_PbModelTextFields :
+    RangeRequest.PbModelTextFields.spec (GF := GF) (hG := hG) :=
+  RangeRequest.PbModelTextFields.wp_proof _root_.Perennial.models_lab.pbtext.Encoder.WriteName.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteInt.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteBool.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteString.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteLiteral.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteUnknown.wp
+
+theorem RangeRequest.wp_PbModelText :
+    RangeRequest.PbModelText.spec (GF := GF) (hG := hG) :=
+  RangeRequest.PbModelText.wp_proof _root_.Perennial.models_lab.pbtext.NewEncoder.wp _root_.Perennial.models_lab.pbtext.Encoder.String.wp RangeRequest.wp_PbModelTextFields
+
 theorem RangeRequest.wp_String :
     RangeRequest.String.spec (GF := GF) (hG := hG) :=
-  RangeRequest.String.wp_proof
+  RangeRequest.String.wp_proof impl.Export.wp_MessageStringOf RangeRequest.wp_PbModelText
 
 theorem schema.wp_UnsafeReadConsistentIndex :
     schema.UnsafeReadConsistentIndex.spec (GF := GF) (hG := hG) :=
@@ -2589,9 +2629,17 @@ theorem etcdserverpb.AlarmType.wp_String :
     etcdserverpb.AlarmType.String.spec (GF := GF) (hG := hG) :=
   etcdserverpb.AlarmType.String.wp_proof strconv.wp_Itoa
 
+theorem AlarmMember.wp_PbModelTextFields :
+    AlarmMember.PbModelTextFields.spec (GF := GF) (hG := hG) :=
+  AlarmMember.PbModelTextFields.wp_proof _root_.Perennial.models_lab.pbtext.Encoder.WriteName.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteInt.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteUint.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteLiteral.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteUnknown.wp
+
+theorem AlarmMember.wp_PbModelText :
+    AlarmMember.PbModelText.spec (GF := GF) (hG := hG) :=
+  AlarmMember.PbModelText.wp_proof _root_.Perennial.models_lab.pbtext.NewEncoder.wp _root_.Perennial.models_lab.pbtext.Encoder.String.wp AlarmMember.wp_PbModelTextFields
+
 theorem AlarmMember.wp_String :
     AlarmMember.String.spec (GF := GF) (hG := hG) :=
-  AlarmMember.String.wp_proof
+  AlarmMember.String.wp_proof impl.Export.wp_MessageStringOf AlarmMember.wp_PbModelText
 
 theorem snap.wp_New :
     snap.New.spec (GF := GF) (hG := hG) :=
@@ -2664,6 +2712,10 @@ theorem membership.RaftCluster.wp_MembersOwned :
 theorem zap.wp_Uint :
     zap.Uint.spec (GF := GF) (hG := hG) :=
   zap.Uint.wp_proof
+
+theorem fmt.wp_SprintfLen [HasExt reflectExt] :
+    fmt.SprintfLen.spec (GF := GF) (hG := hG) :=
+  fmt.SprintfLen.wp_proof
 
 theorem idutil.wp_NewGenerator :
     idutil.NewGenerator.spec (GF := GF) (hG := hG) :=
@@ -2874,7 +2926,7 @@ theorem v3alarm.AlarmStore.wp_Recover [ExtSemantics clockExt] [ClockSemOk] [HasE
 
 theorem raftpb.ConfState.wp_String :
     raftpb.ConfState.String.spec (GF := GF) (hG := hG) :=
-  raftpb.ConfState.String.wp_proof
+  raftpb.ConfState.String.wp_proof impl.Export.wp_MessageStringOf raftpb.ConfState.wp_PbModelText
 
 theorem EtcdServer.wp_AuthStore :
     EtcdServer.AuthStore.spec (GF := GF) (hG := hG) :=
@@ -3539,11 +3591,11 @@ theorem rafthttp.urlPicker.wp_unreachable :
 
 theorem rafthttp.wp_setPeerURLsHeader :
     rafthttp.setPeerURLsHeader.spec (GF := GF) (hG := hG) :=
-  rafthttp.setPeerURLsHeader.wp_proof http.URLStringAny_ok _root_.Perennial.strings.wp_Join http.Header.Set.wp_proof
+  rafthttp.setPeerURLsHeader.wp_proof http.wp_URLStringPlain _root_.Perennial.strings.wp_Join http.Header.Set.wp_proof
 
 theorem rafthttp.wp_createPostRequest :
     rafthttp.createPostRequest.spec (GF := GF) (hG := hG) :=
-  rafthttp.createPostRequest.wp_proof http.URLString_ok http.NewRequest_ok http.Header.Set.wp_proof types.ID.wp_String rafthttp.wp_setPeerURLsHeader
+  rafthttp.createPostRequest.wp_proof http.wp_URLString http.NewRequest_ok http.Header.Set.wp_proof types.ID.wp_String rafthttp.wp_setPeerURLsHeader
 
 theorem strings.wp_TrimSuffix :
     strings.TrimSuffix.spec (GF := GF) (hG := hG) :=
@@ -3551,7 +3603,7 @@ theorem strings.wp_TrimSuffix :
 
 theorem rafthttp.wp_checkPostResponse [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.checkPostResponse.spec (GF := GF) (hG := hG) :=
-  rafthttp.checkPostResponse.wp_proof strings.wp_TrimSuffix fmt.wp_ErrorfPlain zap.Logger.wp_Error zap.wp_String types.ID.wp_String http.Header.Get.wp_proof http.Header.Get.wp_proofOwn http.StatusText.wp_proof http.URLStringAny_ok http.reqURL_ok
+  rafthttp.checkPostResponse.wp_proof strings.wp_TrimSuffix fmt.wp_ErrorfPlain zap.Logger.wp_Error zap.wp_String types.ID.wp_String http.Header.Get.wp_proof http.Header.Get.wp_proofOwn http.StatusText.wp_proof _root_.Perennial.net.url.URL.String.wp http.reqURL_ok
 
 theorem rafthttp.wp_waitSchedule :
     rafthttp.waitSchedule.spec (GF := GF) (hG := hG) :=
@@ -3903,7 +3955,7 @@ theorem rafthttp.wp_checkStreamSupport :
 
 theorem rafthttp.streamReader.wp_dial [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamReader.dial.spec (GF := GF) (hG := hG) :=
-  rafthttp.streamReader.dial.wp_proof rafthttp.urlPicker.wp_pick rafthttp.urlPicker.wp_unreachable rafthttp.streamType.wp_endpoint path.wp_Join types.ID.wp_String types.ID.wp_String http.Header.Get.wp_proof http.URLString_ok http.NewRequest_ok http.readerHas_nil http.Header.Set.wp_proof rafthttp.wp_setPeerURLsHeader http.WithContext_ok rafthttp.wp_serverVersion semver.wp_MustParse rafthttp.wp_compareMajorMinorVersion rafthttp.wp_checkStreamSupport httputil.wp_GracefulClose http.respReadAny_of_ok http.ReadAll_resp_ok http.RespClose_ok strings.wp_TrimSuffix fmt.wp_ErrorfPlain zap.Logger.wp_Debug zap.Logger.wp_Warn zap.wp_String zap.wp_Error
+  rafthttp.streamReader.dial.wp_proof rafthttp.urlPicker.wp_pick rafthttp.urlPicker.wp_unreachable rafthttp.streamType.wp_endpoint path.wp_Join types.ID.wp_String types.ID.wp_String http.Header.Get.wp_proof http.wp_URLString http.NewRequest_ok http.readerHas_nil http.Header.Set.wp_proof rafthttp.wp_setPeerURLsHeader http.WithContext_ok rafthttp.wp_serverVersion semver.wp_MustParse rafthttp.wp_compareMajorMinorVersion rafthttp.wp_checkStreamSupport httputil.wp_GracefulClose http.respReadAny_of_ok http.ReadAll_resp_ok http.RespClose_ok strings.wp_TrimSuffix fmt.wp_ErrorfPlain zap.Logger.wp_Debug zap.Logger.wp_Warn zap.wp_String zap.wp_Error
 
 theorem rafthttp.wp_newMsgAppV2Decoder :
     rafthttp.newMsgAppV2Decoder.spec (GF := GF) (hG := hG) :=
@@ -4783,11 +4835,11 @@ theorem clockwork.wp_NewRealClock [ExtSemantics clockExt] [ClockSemOk] [HasExt c
 
 theorem config.wp_CheckDuplicateURL :
     config.CheckDuplicateURL.spec (GF := GF) (hG := hG) :=
-  config.CheckDuplicateURL.wp_proof http.URLStringAny_ok
+  config.CheckDuplicateURL.wp_proof http.wp_URLStringPlain
 
 theorem types.URLs.wp_StringSliceP :
     types.URLs.StringSlice.specP (GF := GF) (hG := hG) :=
-  types.URLs.StringSlice.wp_proofP http.URLStringAny_ok
+  types.URLs.StringSlice.wp_proofP http.wp_URLStringPlain
 
 theorem context.wp_WithTimeoutTodo [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     context.WithTimeoutTodo.spec (GF := GF) (hG := hG) :=
@@ -4799,7 +4851,7 @@ theorem config.ServerConfig.wp_advertiseMatchesCluster [ExtSemantics clockExt] [
 
 theorem types.URLsMap.wp_String [HasExt reflectExt] :
     types.URLsMap.String.spec (GF := GF) (hG := hG) :=
-  types.URLsMap.String.wp_proof http.URLStringAny_ok _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join
+  types.URLsMap.String.wp_proof http.wp_URLStringPlain _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join
 
 theorem config.ServerConfig.wp_VerifyBootstrap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG) :=
@@ -5253,9 +5305,9 @@ theorem membership.RaftCluster.wp_SetVersionChangedNotifier :
     membership.RaftCluster.SetVersionChangedNotifier.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.SetVersionChangedNotifier.wp_proof
 
-theorem membership.RaftCluster.wp_String :
+theorem membership.RaftCluster.wp_String [HasExt reflectExt] :
     membership.RaftCluster.String.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.String.wp_proof
+  membership.RaftCluster.String.wp_proof types.ID.wp_String fmt.wp_SprintfLen
 
 theorem mvcc.store.wp_HashStorage :
     mvcc.store.HashStorage.spec (GF := GF) (hG := hG) :=
@@ -5471,7 +5523,7 @@ theorem storage.wp_RecoverSnapshotBackendPr [ExtSemantics clockExt] [ClockSemOk]
 
 theorem types.URLs.wp_StringSlice :
     types.URLs.StringSlice.spec (GF := GF) (hG := hG) :=
-  types.URLs.StringSlice.wp_proof http.URLStringAny_ok
+  types.URLs.StringSlice.wp_proof http.wp_URLStringPlain
 
 theorem v2stats.wp_NewServerStats [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     v2stats.NewServerStats.spec (GF := GF) (hG := hG) :=

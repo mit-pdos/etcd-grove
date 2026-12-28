@@ -21,7 +21,7 @@ namespace EtcdGrove
 
 /-- **The URLs `us` in `URL.String()` order** (I-B: the boot configuration's shape; `config.go:263`,
 `types/urls.go:56,72-77`): each before every later one, by Go's string order of the plain rendering `http://host`
-(`URL.String()` of a plain URL, `http.URLStringAny_spec`); the premise under which `urls.Sort()` writes nothing. -/
+(`URL.String()` of a plain URL, `http.URLStringPlain_spec`); the premise under which `urls.Sort()` writes nothing. -/
 def config.urlsSorted [GooseExts] (us : List _root_.Perennial.net.url.URL) : Prop :=
   us.Pairwise (fun a b => go.GoStringLe (go!"http://" ++ a.Host') (go!"http://" ++ b.Host'))
 

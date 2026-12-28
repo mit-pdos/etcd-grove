@@ -1384,9 +1384,9 @@ theorem v3.retryLeaseClient.wp_LeaseTimeToLive [ExtSemantics clockExt] [ClockSem
     EtcdGrove.retryLeaseClient.LeaseTimeToLive.spec (GF := GF) (hG := hG) :=
   EtcdGrove.retryLeaseClient.LeaseTimeToLive.wp_proof v3.wp_withRepeatablePolicy leaseClient.wp_LeaseTimeToLive
 
-theorem v3.wp_streamKeyFromCtx [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
+theorem v3.wp_streamKeyFromCtx [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.streamKeyFromCtx.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.streamKeyFromCtx.wp_proof
+  EtcdGrove.streamKeyFromCtx.wp_proof metadata.wp_FromOutgoingContext _root_.Perennial.fmt.wp_Sprintf
 
 theorem v3.wp_toLeaseTimeToLiveRequest :
     EtcdGrove.toLeaseTimeToLiveRequest.spec (GF := GF) (hG := hG) :=

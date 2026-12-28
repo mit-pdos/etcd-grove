@@ -20,6 +20,39 @@ One entry per defect, newest first, in this format:
 - **Decision.** Approved (#102 8069835182, coordinator-E, 2026-12-25): the axiom claims less.
 
 ## 2026-12-24: a failed `NewServer` gives no server (`p2-su-start/2026-12-24`)
+## 2026-12-28: `RaftCluster.String` is lent the members, and `peersMax` is `2 ^ 13` for now (`zp3-ax-plusv/2026-12-28`)
+
+- **Specs.** `membership.RaftCluster.String.spec`; `peersMax` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Net.lean`), the bound in
+  `NewServer`'s premise `rafthttp.bootCfg`.
+- **Defect.** The spec was the axiom `RaftCluster.String.implOk`: from the cluster's lock alone, some string. It claimed no panic whatever the number
+  of members and the length of their names. The body joins the members' `%+v` texts with `strings.Join`, which panics
+  (`strings: Join output length overflow`) when the result is longer than an `int`. No program here gets there.
+- **Evidence.** `server/etcdserver/api/membership/cluster.go:213`; `strings/strings.go`, `Join`; the proof over the translated body.
+- **Change.** The precondition gains the cluster's id (`clusterCid`) and the caller's half of the members (`clusterMem`, given back), of at most
+  `2 ^ 13` members. Its nine callers (`NewServer`'s proofs) have both from the bootstrap contract. Proved; the axiom and its `opaque` body go.
+- **`peersMax`: interim.** `2 ^ 20` until now. It is not a limit of the code. Perennial's `strings.Join.spec` takes a result shorter than `2 ^ 61`
+  bytes, and a member's text is known only to be shorter than the address space, `2 ^ 47` (`fmt.Sprintf.wp_proofLen`). Way back up: a bound on the boot
+  members' names and client URLs in the bootstrap contract; with texts of at most `2 ^ 40` bytes, `2 ^ 20` members fit.
+  No axiom mentions `peersMax` (`etc/polwalk.py`) and no top-level statement reaches it. `putgetk`'s member proof had used the program's 16-bit id
+  check (at most `2 ^ 16 - 1` members); it now takes the bound of `BootGoK` (`typed.maxMembers`), which its statement has.
+- **Decision.** The translation (`membership.toml`) is approved by coordinator-E (#102, 8147780207), who asks that a bound lowered for a proof be
+  recorded here as interim.
+
+## 2026-12-28: `streamKeyFromCtx` is proved, with its package initialized (`zp3-ax-plusv/2026-12-28`)
+
+- **Spec.** `streamKeyFromCtx.spec` (`Spec/go_etcd_io/etcd/client/v3/streamKeyFromCtx.lean`), until now the axiom `streamKeyFromCtx.implOk`.
+- **Defect.** It lacked `isPkgInit` of `client/v3`. The body calls grpc's `metadata` and `fmt`, whose specs need their packages initialized.
+- **Change.** The precondition gains it; the three callers have it. Proved over the translated body: `streamKeyOf` is the text Perennial's `fmt`
+  prints for the map (`streamKeyOf_text`).
+- **Decision.** The translation (`client/v3.toml`) is approved by coordinator-E (#102, 8147780207).
+## 2026-12-28: a context with no deadline returns the zero time (`zp3-ax-ctx-dl/2026-12-28`)
+
+- **Spec.** Perennial's `context.isContext` (and `isContextX`, `isParentX`), here `srvCtxWeak`, `v3rpc.ctxDoneErr`, `v3rpc.ctxChildErr` (`SrvCtxWeak.lean`).
+- **Defect.** With no deadline, `Deadline()` was said to return exactly `(time.Time{}, false)`. Go promises only `false`.
+- **Evidence.** etcd's `valCtx` returns `time.Unix(0, 0)`, so the axiom `context.WithCancelValCtx.wp_core` was false (`examples/axiomcx/valctxdeadline`; `notes/axiom-review/valctx-deadline.md`).
+- **Change.** The time is unspecified when `ok` is false (`context.deadlineTime`).
+- **Decision.** Option (a), coordinator-E, #102 8149446815, 2026-12-28, with a review of every axiom that takes one of these in a premise.
+
 ## 2026-12-26: `promhttp.Handler()` is an axiom, and `serveVars` a trusted body of which nothing is claimed (`p2-su-bodies-land/2026-12-26`)
 
 - **Specs.** `etcdhttp.HandleVersion.law`, `HandleDebug.law` and `HandleMetrics.law`: until now hypotheses (`embed.ServeClientsLaws`), texts unchanged. Proved.
@@ -68807,6 +68840,24 @@ The two production deployment statements are unchanged.
   image's buckets, and the restart's backend specs (`specVseSelTMGHErr`, `specRtWiredErr`, `bootContractRCQPreHErr`) and `specHardErr` the bounded storage version (`svKeyOk`).
 - **Change.** Each says what its original says, with `Er` of the error in the place of `err ≠ nil`; premises and posts are the originals'. No axiom changes.
 
+### 2026-12-28: the member's two arms (plan piece J, `p2-mainarm/2026-12-28`)
+
+- **Specs**: `MainDeployment.spec`, `MainDeploymentLogger.spec` (`Spec/.../examples/etcd/dist/server/`), and `server.Args.spec` (`Spec/.../server/Args.lean`).
+- **Defects**:
+  1. The two `MainDeployment` specs gave the member's start `startOver` (the package state consumed). The second arm, `EtcdMain`, runs etcd's own `main`, whose initializers read the
+     package state. So the state has to stay (`ownInitLb g σ0`).
+  2. `server.Args.spec` cannot be proved of today's Go text. `Args` (`examples/etcd/dist/server/server.go`) passes no `--quota-backend-bytes`, so etcd's `main` runs at the default quota. But
+     `MainLogger` runs at `c.Quota`, and the spec's `mainArgs` lists `.quota`.
+- **Evidence**: `MainDeploymentLogger.wp_proofRunR` (`server/MainDeploymentRun.lean`) proves the two arms with `ownInitLb`. It is built. `Args.spec` is stated and has no proof: it is a field of
+  `Stage1.EtcdMainOpen` (`crash/m1/EtcdMainArmLinked.lean`).
+- **Change**:
+  1. `ownInitLb g σ0` replaces `startOver` in both MainDeployment specs. Their callers (`member_crash_boot_R_any_at_input`, `member_boot_dist`, `member_store`) keep the state.
+  2. For `Args`, none in the specs. The proposed Go fix needs zeldovich: in `Args`, after the `--snapshot-catchup-entries` line, add `"--quota-backend-bytes=" + strconv.FormatInt(c.Quota, 10),`.
+- **Decision**: (1) made. (2) made (zeldovich, 2026-12-28): the quota line is in `Args`; `server.Args.spec` is proved (`Proof/.../server/Args.lean`, linked as
+  `server.Args.wp_linked`) and is no longer a field of `Stage1.EtcdMainOpen`. With the same decision `Args.spec` lost its premise `c.Health' = ""`: a member with a
+  health address passes `--listen-metrics-urls=http://<Health>`, which `mainArgs` lists. That branch is unreachable from the deployments: a member with a
+  health address always runs `MainLogger` (zeldovich, 2026-12-28, `MainDeploymentLogger`: etcd's `serveMetrics` would serve `/metrics` beside the health
+  endpoints, whose promhttp handler is not specified), and the arm's call (`Robust.EtcdMainArm.call.law`) takes `cv.Health' = ""`.
 ### 2026-12-28: `NewTimeoutTransport`'s error at the member's peer `TLSInfo` (p2-mainlibs/2026-12-28; plan section 8, finding 5)
 
 - **Spec**: the axiom `transport.NewTimeoutTransport.implOk` (`Proof/go_etcd_io/etcd/client/pkg/v3/transport/NewTimeoutTransport.lean`), `transport.NewTimeoutTransport.specReadable`
@@ -68908,6 +68959,28 @@ The two production deployment statements are unchanged.
   size is below `2 ^ 63`, all the way down) and the second to take it, a change to trusted text.
 - **Decision**: `pbTxnRequestT_reg` stays an axiom for now; the replies of the same shape (`TxnResponse`, `WatchResponse`, `RangeStreamResponse`) are to be
   checked for the same.
+### 2026-12-28: a request's URL is stated, and `URL.String` is not assumed (`zp3-ax-url/2026-12-28`)
+
+- **Specs**: `http.urlOf`, `http.reqRest`; the axioms `http.URLStringAny_ok`, `http.URLString_okP`, `http.reqURL_okP`.
+- **Defect**: `net/url`'s `String` is proved, but `net/http`'s vocabulary had a second, assumed account of it: `urlOf` was opaque, tied to `String` by
+  `URLString_okP`; `URLStringAny_ok` allowed a URL on which the body is stuck (`User'` at unallocated memory: missing-premises F3); and `reqURL_okP`
+  gave a request's URL with nothing known of it, so `checkPostResponse` could not use the proved spec.
+- **Change**: `urlOf` is a definition (what `URL.String` returns for scheme `http`, a host and a path) and `URLString_okP` a theorem; callers of `String`
+  take its spec at a URL that renders (`urlRenders`: a scheme; no user, opaque part or fragment); `reqRest` says that the request's `URL` is
+  read-only and renders, so `reqURL_okP` is a theorem. Three axioms and one opaque go.
+- **What claims more**: `NewRequest_implOk` and `WithContext_implOk` give a request with such a URL. `ClientDo.implOk`, `ClientGet_implOk` and
+  `NewTimeoutTransport.implOk` ask the round tripper only for such requests: `notes/axiom-review/leasehttp-clientdo.md`, last section.
+- **Evidence**: `examples/premisefix/httphost` against go1.27.3 (`urlOf`, a request's URL, redirects).
+- **Decision**: both texts approved in substance by coordinator-E, #102 8149548777; the closures and changed rows wait for a yes.
+### 2026-12-28: the redacting stringers' requests are bounded in size
+
+- **Specs**: `NewLoggableTxnRequest.spec`, `txn.WarnOfExpensiveReadOnlyTxnRequest.spec`; `apply.irrUfIs` (the premise of `InternalRaftStringer.String.spec`).
+- **Defect**: they did not bound the request's size, and `txnRequestStringer.String` calls `strings.Join`, which panics when the total length overflows an `int`.
+  Not reachable in Go; in the Goose semantics reasoned, not proved, reachable (`notes/axiom-review/stringer-join-size.md`).
+- **Evidence**: the proofs of `txnRequestStringer.String` and `InternalRaftStringer.String`, which need the bound (`strings.Join.spec`'s premise).
+- **Change**: `NewLoggableTxnRequest.spec` and its caller take `EtcdPb.txnReqSize rc < EtcdPb.reqSizeMax`, which `EtcdServer.Txn`'s premise already had
+  (`txnReqFrozen`); `irrUfIs` says the decoded request's size is at most `auth.reqFieldMax`, which the decoder's proof gives, and holds its transaction frozen.
+- **Decision**: made; two axioms retired, no axiom's premise weakened, no top-level statement changed.
 ### 2026-12-28: `auth.NewTokenProvider` excludes the token type `"jwt"` (`zp3-ax-auth/2026-12-28`, proposed)
 
 - **Spec**: `auth.NewTokenProvider.spec` and `.specAt` (`Spec/`); `SpecPlan/`'s own is unchanged.

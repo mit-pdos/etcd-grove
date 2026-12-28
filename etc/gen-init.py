@@ -390,6 +390,9 @@ inst['net'] = [('@Net.Proof.net.Base', 'isInit')]
 # generated here over the main tree's imports, as `net`'s.
 inv['models_lab.pbcodec'] = inventory('Net/Code')['models_lab.pbcodec']
 inst['models_lab.pbcodec'] = [('@Net.Proof.models_lab.pbcodec.Base', 'iprop(True)')]
+# (2026-12-28) so do the text methods (`pbtext_gen.go`, pbtext_roots) `models.lab/pbtext`
+inv['models_lab.pbtext'] = inventory('Net/Code')['models_lab.pbtext']
+inst['models_lab.pbtext'] = [('@Net.Proof.models_lab.pbtext.Base', 'iprop(True)')]
 # (#24 J3, 2026-11-23) the encoding/json model's same-package methods in membership
 # (`json_model_gen.go`, `etc/goose.py`'s overlay) call `models.lab/jsoncodec`, the part `Net/`'s
 # translation (`models.lab=Net`), with its `IsPkgInit` instance in
@@ -3967,6 +3970,8 @@ _C['finish'] = (['ipersist Hsnp', 'ipersist HnoPrefixEnd', 'ipersist HdefaultOpt
                  'ipersist HdefaultUnaryMaxRetries', 'ipersist HdefaultStreamMaxRetries', 'ipersist HdefaultBackoffWaitBetween',
                  'ipersist HdefaultBackoffJitterFraction', 'ipersist HvalCtxCh', 'ipersist HzeroTime',
                  'ipersist HmaxBackoff', 'ipersist HLeaseResponseChSize', 'ipersist Sco'] +
+                # (2026-12-28) nobody closes `valCtxCh`: the channel's permission is given up
+                ['imod _root_.Perennial.context.isNeverDoneCh_alloc ⊤ ch γ $$ His_ch Hch with #Hnever'] +
                 # (real fmt stage 1, 2026-11-24) `clientTargetSeq`'s invariant (`Client.dial`'s counter)
                 ['ihave Hcts : _root_.Perennial.sync.atomic.ownUint64 (GF := GF) (globalAddr go_etcd_io.etcd.client.v3.clientTargetSeq) (DFrac.own 1) (W64 0) $$ [HclientTargetSeq]',
                  '· rw [_root_.Perennial.sync.atomic.ownUint64_unseal]',
@@ -6059,7 +6064,8 @@ SPECIAL[_Z]['alloc_types'].update({'_sinkRegistry': 'Loc'})
 SPECIAL[_Z]['before'].update({
     '_sinkRegistry': ['try wp_auto',
                       'wp_apply (EtcdGrove.zap_wp_newSinkRegistry_init EtcdGrove.strings.ToLower.wp_proof) $$ '
-                      '{Hd:sync} as %srl -',
+                      '[{Hd:sync} {Hd:strings}] as %srl -',
+                      '· iframe #',
                       'try wp_auto'],
 })
 # (prove-logutil, 2026-11-28) logutil's package variables, translated (until then `DefaultZapLoggerConfig`'s
@@ -6189,7 +6195,7 @@ SPECIAL[_Z]['pre'][_i:_i] = [
     'no upper-case letter is the word itself (its spec, `strings.lowersTo`), whose first byte is a letter and',
     'whose other bytes are letters. -/',
     'theorem EtcdGrove.zap_wp_normalizeScheme_file (hTL : EtcdGrove.strings.ToLower.spec (GF := GF) (hG := hG)) :',
-    '    {{ (True : IProp GF) }}',
+    '    {{ isPkgInit (PROP := IProp GF) pkg_id.strings }}',
     '      (App (Val (@! _root_.Perennial.go_uber_org.zap.normalizeScheme)) (Val #(go!"file")))',
     '    {{ RET (PairV #(go!"file") #interface.nil); True }} := by',
     '  wp_start',
@@ -6222,10 +6228,10 @@ SPECIAL[_Z]['pre'][_i:_i] = [
     'file sink registered by `RegisterSink`, under the registry\'s fresh mutex, `normalizeScheme("file")`',
     'succeeding and the map holding no factory yet). -/',
     'theorem EtcdGrove.zap_wp_newSinkRegistry_init (hTL : EtcdGrove.strings.ToLower.spec (GF := GF) (hG := hG)) :',
-    '    {{ isPkgInit (PROP := IProp GF) pkg_id.sync }}',
+    '    {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ isPkgInit (PROP := IProp GF) pkg_id.strings }}',
     '      (App (Val (@! _root_.Perennial.go_uber_org.zap.newSinkRegistry)) (Val #()))',
     '    {{ (sr : Loc), RET #sr; True }} := by',
-    '  wp_start as #Hsync',
+    '  wp_start as ⟨#Hsync, #Hstrings⟩',
     '  wp_auto',
     '  wp_apply wp_map_make1 (K := GoString) (V := GoFunc) as %m Hm',
     '  try wp_auto',
@@ -8637,6 +8643,8 @@ def gen_table(p, path, also=None):
 PART_ROOT = 'RaftWitness'
 PART_INITS = ['github_com.anishathalye.porcupine', 'github_com.mit_pdos.etcd_grove.examples.lib.lintest',
               'google_golang_org.protobuf.internal.impl', 'google_golang_org.protobuf.internal.pragma',
+              # (2026-12-28) `impl`'s new import (the generated `String()`s)
+              'google_golang_org.protobuf.encoding.prototext',
               'google_golang_org.protobuf.reflect.protoreflect',
               'google_golang_org.protobuf.runtime.protoimpl',
               # (2026-11-03) `os`'s, now generated (raft's `Init.lean` imports it), and its imports'
@@ -8972,7 +8980,7 @@ NET_PKGS = ['net', 'github_com.mit_pdos.etcd_grove.examples.net.wire'] + \
      ['echo', 'framed', 'acceptloop', 'duplex', 'halfclose', 'shutdown', 'preface']]
 # The library models' Go code (`models/`, project models, phase 5 of
 # notes/dsverify-net-port-plan.md).
-NET_PKGS += ['models_lab.pbcodec', 'models_lab.jsoncodec']
+NET_PKGS += ['models_lab.pbcodec', 'models_lab.jsoncodec', 'models_lab.pbtext']
 # (2026-11-22, notes/remote-port-plan.md) clients on machines of their own (`examples/lib/remote`).
 NET_PKGS += ['github_com.mit_pdos.etcd_grove.examples.lib.remote']
 # (2026-12-01, notes/scw.md) generic support for the self-checking workloads (`examples/lib/scw`), which
@@ -10670,6 +10678,14 @@ function value `ignoreConflict` (built, not called), the two empty registries `G
                          'go!"not found" [.lit go!"not found"] (by fmt_encode) (by fmt_fits) (by fmt_noquote)) as %xnf -',
                          'try wp_auto']},
     imports=[f'Proof.{_PB}.internal.errors.New', f'Proof.{_PB}.internal.errors.format'])
+# (2026-12-28) `X`, which the generated `String()`s load
+SPECIAL[f'{_PB}.runtime.protoimpl'] = dict(
+    doc='''Its fact (`Proof/google_golang_org/protobuf/PkgInit.lean`): the address of `X` (an `impl.Export`, which
+has no field) is not `nil`. Its initializer allocates it (the allocation gives its points-to, hence the
+address) and initializes its imports.''',
+    alloc_types={'X': 'google_golang_org.protobuf.internal.impl.Export'},
+    finish=['ihave %Hnn := typedPointsto_not_null _ _ _ $$ HX'] + FIN_PRE[:6],
+)
 SPECIAL[f'{_PB}.encoding.protojson'] = newvars_cfg(dict(
     doc=_START_DOC + """: two `fmt.Errorf`s of
 constant texts. `typeFieldDesc` (`encode.go:179`) is a goose `[[skip]]`."""),

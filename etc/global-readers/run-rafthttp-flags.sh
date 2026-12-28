@@ -11,7 +11,7 @@
 #
 # Programs (the pins of each Go module, go1.27.3): `one`, every example of examples/etcd and examples/k8s with etcd's main
 # (package etcdmain, added whether or not an example imports it); `k8s`, the members and k8s's nodes and clients of
-# examples/k8s/dist (a Go module of its own), when it imports etcdmain (it does not yet: then it is skipped, saying so). -carriers (carriers.go) is what settles the flag values; -vars the rest, as run-rafthttp-timeouts.sh.
+# examples/k8s/dist (a Go module of its own), whose members run examples/etcd/dist/server and so etcd's main (never skipped). -carriers (carriers.go) is what settles the flag values; -vars the rest, as run-rafthttp-timeouts.sh.
 #
 # The carriers: *flag.durationValue, and the interfaces it is kept behind or converted to in what the program runs: flag.Value
 # (FlagSet.Var), flag.boolFlag (FlagSet.parseOne, UnquoteUsage) and etcd's flags.flagSetter (SetFlagsFromEnv). With them,
@@ -36,10 +36,10 @@ one() {
   local dir=../../examples pk="./etcd/... ./k8s/..."
   if [ "$1" = k8s ]; then
     dir=../../examples/k8s/dist; pk="./... github.com/mit-pdos/etcd-grove/examples/etcd/dist/server"
-    # only a program that runs etcd's main has the obligation; examples/k8s/dist's go.mod does not reach etcdmain today
-    if ! (cd $dir && go list -deps $pk 2>/dev/null | grep -qx "$S/etcdmain"); then
-      echo "== program k8s: skipped, it does not import $S/etcdmain"; return 0
-    fi
+    # k8s's members run examples/etcd/dist/server, which imports etcdmain since the member's choice (2026-12-28): never skipped;
+    # if the module stops reaching etcdmain, the run still adds it, as `one` does
+    (cd $dir && go list -deps $pk 2>/dev/null | grep -qx "$S/etcdmain") \
+      || echo "== program k8s: note: it does not import $S/etcdmain; checked with it added"
   fi
   echo "== program $1"
   "${TMPDIR:-/tmp}/global-readers.$$" -dir $dir -tags netgo,osusergo -vars "$R.ConnReadTimeout,$R.ConnWriteTimeout" -var-stores \

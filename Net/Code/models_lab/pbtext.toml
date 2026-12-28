@@ -1,0 +1,9 @@
+# Project models's pbtext (etc/goose.py): models.lab/pbtext, protobuf's text encoder, with all its bodies
+# (2026-12-28; models/README.md, "The text format").
+#
+# Trusted (Net/TrustedCode/models_lab/pbtext.lean): `Choose`, an arbitrary boolean, protobuf-go's extra space
+# between fields; its model is Perennial's `internal.gomodel.Choose.impl`, as pbcodec's `Stuck` is
+# `internal.gomodel.Stuck.impl`.
+translate = ["*", "!Choose"]
+imports = ["*"]
+trusted = ["Choose"]

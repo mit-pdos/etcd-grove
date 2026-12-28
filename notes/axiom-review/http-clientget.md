@@ -110,3 +110,6 @@ No counterexample. Every claim held in Go; each attack below failed on Go's code
   address model, the proxy) is `roundTripperOk`'s trust, re-asserted here for the deadline context; this review
   re-measured it for the one client shape, not for every `roundTripperOk`.
 * **C4.** The spec says nothing about `resp` on an error (Go returns `nil`); a consumer must not read it.
+* **C5 (2026-12-28).** `reqRest` states that the request's URL has no user or fragment (`zp3-ax-url/2026-12-28`), so the round tripper's premise
+  asks less, and the axiom holds only because no redirect is followed (`redirLastOk cr`): `leasehttp-clientdo.md`, "The round
+  tripper's premise once `reqRest` states the URL".

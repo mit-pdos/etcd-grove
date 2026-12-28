@@ -93,7 +93,10 @@ def REGISTRIES : List Name :=
 /-- **The use predicates** (K-a2, 2026-12-28): `grpcReqOk T` says `T` is registered for its Go type (naming no
 encodings) or is proved to be protobuf's codec at its type's generated methods (`ProtoMsg.CodecOk`, from
 `PbCodecOk`). Either ties the model to its Go type, so an application is a tie on `T` as the registry's atom is
-(value and key `T`), never unfolded (its codec disjunct's instance is a proof's witness, not a chosen model). -/
+(value and key `T`), never unfolded (its codec disjunct's instance is a proof's witness, not a chosen model).
+Not looking inside is safe because this gate is not what `CodecOk`'s strength rests on: that is its reviewed text (#102
+8150113452, 8150727281), `etc/pin-check.py` (what pins each generated method), and the trust base's fingerprints: its
+definition is in the vocabulary of grpc's axioms, so a change to it moves their rows and comes back for review. -/
 def USE_PREDS : List (Name × Name) :=
   [(`Perennial.EtcdGrove.grpcReqOk, `Perennial.EtcdGrove.grpcReqModelOf),
    (`Perennial.EtcdGrove.grpcRepOk, `Perennial.EtcdGrove.grpcRepModelOf),

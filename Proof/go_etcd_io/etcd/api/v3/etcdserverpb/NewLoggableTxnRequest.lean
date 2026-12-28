@@ -1,14 +1,14 @@
 /-
 `etcdserverpb.NewLoggableTxnRequest`, proved over its translated body (`return &txnRequestStringer{request}`,
-`api/etcdserverpb/raft_internal_stringer.go:81-83`), and the trust boundary of the stringer's `String`
-(`raft_internal_stringer.go:85-121`): goose `trusted`, an `opaque` body
-(`TrustedCode/go_etcd_io/etcd/api/v3/etcdserverpb.lean`), the axiom `txnRequestStringer.String.implOk` with the
-model witness `txnRequestStringer.String.implOk_witness` (#94 batch S, helper ctx, 2026-12-16: until then the
-axiom `NewLoggableTxnRequest.wp_proof`, over a names-only function). Unit P4 (2026-10-14).
+`api/etcdserverpb/raft_internal_stringer.go:81-83`) and the stringer's `String` (`txnRequestStringer.String.spec`). Unit
+P4 (2026-10-14). (2026-12-28: until then `String` was the trust boundary here, the axiom
+`txnRequestStringer.String.implOk`.)
 -/
 module
 
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.NewLoggableTxnRequest
+public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer__String
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbText.RedactOfRoC
 
 @[expose] public section
 
@@ -19,7 +19,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI go_etcd_io.etcd.api.v3
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -28,46 +28,14 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
-/-- `txnRequestStringer.String()` of a body `impl` in place of the method: on a stringer `p` holding the
-transaction request `r` (`txnRequestIs`, read-only), frozen, its unknown fields well formed at every level
-(`txnReqRoC`; 2026-12-23: the claim was false without it, since prototext panics on malformed ones:
-`notes/axiom-review/string-unknown-fields.md`), it returns a string. -/
-abbrev txnRequestStringer.String.implSpec (impl : val) : Prop :=
-  ∀ (p r : Loc) (t : TxnModel),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      p ↦□ etcdserverpb.txnRequestStringer.mk r ∗ txn.txnRequestIs r t ∗
-      (∃ rc : EtcdPb.TxnReqC, EtcdPb.txnReqRoC r rc) }}
-    (App (App (Val impl) (Val #p)) (Val #()))
-  {{ (s : GoString), RET #s; True }}
-
-include sem in
-/-- (TRUSTED) **`txnRequestStringer.String()`** (#94 batch S, helper ctx, 2026-12-16): the claim made about the
-`opaque` body `etcdserverpb.txnRequestStringer.String.impl` (`TrustedCode/`, goose `trusted`), to which the
-package's `Assumptions` pin the method of `*txnRequestStringer`. Go (`raft_internal_stringer.go:85-121`, etcd
-`8b012706e`): it reads `as.Request` (a non-nil `*TxnRequest` here, `txnRequestIs`; `NewLoggableTxnRequest(nil)`
-would panic in `String`, which no caller does) and its comparisons and operations, formats them through
-protobuf's `String()` and the redacting stringers, and returns the `loggableTxnRequest`'s `String()`; it writes
-nothing. Until then the axiom `NewLoggableTxnRequest.wp_proof`, which made the same claim through `stringerOk`. -/
-axiom txnRequestStringer.String.implOk [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions] :
-    txnRequestStringer.String.implSpec (GF := GF) (hG := hG)
-      _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.impl
-
-/-- **A model of `etcdserverpb.txnRequestStringer.String.impl`**: the body that returns the empty string has
-`txnRequestStringer.String.implSpec` in every semantics instance, so interpreting the `opaque` as it turns
-`txnRequestStringer.String.implOk` into this theorem. -/
-theorem txnRequestStringer.String.implOk_witness :
-    txnRequestStringer.String.implSpec (GF := GF) (hG := hG)
-      (λ: "p", λ: <>, #(go!"") : val) := by
-  intro p r t
-  wp_start
-  iapply HΦ
-  itrivial
-
 /-- `NewLoggableTxnRequest(r)`: allocates `txnRequestStringer{r}` (read-only from then on) and returns it as a
-`fmt.Stringer`; its `String` is the trusted body's (`txnRequestStringer.String.implOk`). -/
-theorem NewLoggableTxnRequest.wp_proof : NewLoggableTxnRequest.spec (GF := GF) (hG := hG) := by
+`fmt.Stringer`; its `String` reads the request, whose size bounds the text (`txnReqRoC_redact`). -/
+theorem NewLoggableTxnRequest.wp_proof
+    (wp_String : txnRequestStringer.String.spec (GF := GF) (hG := hG)) :
+    NewLoggableTxnRequest.spec (GF := GF) (hG := hG) := by
   intro r t
-  wp_start as ⟨#Hreq, #HrC⟩
+  wp_start as ⟨-, %rc, #HrC, %hsz⟩
+  ihave #HR := txnReqRoC_redact r rc _ (Nat.le_refl _) $$ HrC
   wp_auto
   wp_alloc p as Hp
   ipersist Hp
@@ -80,8 +48,9 @@ theorem NewLoggableTxnRequest.wp_proof : NewLoggableTxnRequest.spec (GF := GF) (
   imodintro
   iintro !> %Φ' - HΦ'
   dsimp only
-  rw [method_unfold (t := go.GoType.PointerType etcdserverpb.txnRequestStringer.ty) (m := go!"String")]
-  wp_apply (txnRequestStringer.String.implOk p r t) $$ [$Hpkg $Hp $Hreq $HrC] as %s -
+  wp_apply (wp_String _ p r _) $$ [$Hpkg $Hp $HR] as %s -
+  · ipureintro
+    exact redactCost_lt _ (Nat.le_trans (Nat.le_of_lt hsz) (by unfold EtcdPb.reqSizeMax; decide))
   iapply HΦ'
   itrivial
 

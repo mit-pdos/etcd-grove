@@ -26,7 +26,7 @@ entry `name=url` for each of them, `default` for an empty name (and `""` with no
 abbrev embed.Config.InitialClusterFromName.spec : Prop :=
   ∀ (p : Loc) (dq dqu : DFrac) (c : go_etcd_io.etcd.server.v3.embed.Config) (us : List _root_.Perennial.net.url.URL) (name : GoString),
   (∀ u ∈ us, http.urlRootPlain u) →
-  {{ (p ↦{dq} c ∗ c.AdvertisePeerUrls' ↦*{dqu} us : IProp GF) }}
+  {{ (isPkgInit (PROP := IProp GF) pkg_id.net.url ∗ p ↦{dq} c ∗ c.AdvertisePeerUrls' ↦*{dqu} us : IProp GF) }}
     (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.embed.Config.ty @!! go!"InitialClusterFromName")) (Val #name))
   {{ RET #(types.clusterStr (us.map fun u => (if name = go!"" then go!"default" else name, embed.urlStr u)));
       p ↦{dq} c ∗ c.AdvertisePeerUrls' ↦*{dqu} us }}

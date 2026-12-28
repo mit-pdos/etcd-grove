@@ -79,6 +79,15 @@ def startURLs [GooseExts] [GoGlobalContext] (s : MainSt) : embed.CfgURLs :=
     listenMetrics := (embed.urlsSt s.vals.listenMetrics).urls, advertisePeer := (embed.urlsSt s.vals.advertisePeer).urls
     advertiseClient := (embed.urlsSt s.vals.advertiseClient).urls }
 
+/-- They are plain (`stateOk.bindAll`, `startOk.plain`). -/
+theorem startURLs_plain [GooseExts] [GoGlobalContext] {s : MainSt} {ws : List GoString} {r0 : embed.CfgRefs} (hs : stateOk r0 s ws)
+    (hso : startOk s) : (startURLs s).plain where
+  listenPeer u hu := (hs.bindAll u (by simp only [List.mem_append]; exact .inl (.inl (.inl hu)))).1
+  listenClient u hu := (hs.bindAll u (by simp only [List.mem_append]; exact .inl (.inl (.inr hu)))).1
+  listenMetrics u hu := (hs.bindAll u (by simp only [List.mem_append]; exact .inr hu)).1
+  advertisePeer u hu := hso.plain u (List.mem_append_left _ hu)
+  advertiseClient u hu := hso.plain u (List.mem_append_right _ hu)
+
 /-- See the file header. -/
 abbrev startIn [GooseExts] [GoGlobalContext] (s : MainSt) (gate : Loc) (d : StartPick) : embed.StartIn :=
   { us := startURLs s, u := netutil.peerURLOf s.vals.listenClient, es := d.es, g := gate, K := serverGateKnown, E := s.gates

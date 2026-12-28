@@ -106,7 +106,7 @@ theorem etcdBootCOff_img [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hd : d.WellFormed) (hlegacy : d.NoMaint) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (σs σc σn : List state) (Hp : BootPremises d σs σc σn) (Hfips : crypto.fips140.GodebugFips140Off)
-    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") (hhost : netutil.GetDefaultHost.law) :
     letI := etcdNetExtsCrashInterpD4b
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
     ∀ (Rf : NetProtoGS → List LogEntry → ClusterNames → Nat → ImgR etcdDistGF),
@@ -117,6 +117,9 @@ theorem etcdBootCOff_img [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     -- (#99 boot9) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds` (the landing gate)
     (∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) →
+    -- (mainarm, 2026-12-28) each member's other arm, etcd's own main, over this realization (`EtcdMainArm.lean`): open
+    (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
+      Robust.EtcdMainArm (ImgR.IB (Rf π boot c i)) c d (d.withClientPlan d) boot i none (memberAddrD c d i)) →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
@@ -130,9 +133,9 @@ theorem etcdBootCOff_img [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  intro G hb Rf hH hServe hCL
-  exact etcdBootCOff_R d Hd hlegacy Hcls σs σc σn Hp Hfips Hmux hb (fun π boot c i => ImgR.IB (Rf π boot c i))
-    (fun boot c i hok => laws_imgR (Rf _ boot c i) c d boot i (hH boot c i hok)) (fun _ _ => rfl) hServe hCL
+  intro G hb Rf hH hServe hCL hEM
+  exact etcdBootCOff_R d Hd hlegacy Hcls σs σc σn Hp Hfips Hmux hhost hb (fun π boot c i => ImgR.IB (Rf π boot c i))
+    (fun boot c i hok => laws_imgR (Rf _ boot c i) c d boot i (hH boot c i hok)) (fun _ _ => rfl) hServe hCL hEM
 
 end thm
 

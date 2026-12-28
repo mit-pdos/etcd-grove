@@ -32,7 +32,7 @@ theorem embed.commaEntries (e : GoString × GoString) (es : List (GoString × Go
   | cons f es ih => rw [List.flatMap_cons, ih f, types.clusterStr_cons]; rfl
 
 theorem embed.Config.InitialClusterFromName.wp_proof
-    (hURLString : http.URLStringAny_spec (GF := GF) (hG := hG)) :
+    (hURLString : http.URLStringPlain_spec (GF := GF) (hG := hG)) :
     embed.Config.InitialClusterFromName.spec (GF := GF) (hG := hG) := by
   intro p dq dqu c us name Hplain
   wp_start as ⟨Hc, Hus⟩
@@ -78,12 +78,12 @@ theorem embed.Config.InitialClusterFromName.wp_proof
     (try wp_auto)
     (try simp only [Hb, _root_.and_self, ↓reduceIte])
     ihave ⟨Hu, Hus⟩ := (ownSlice_elem_acc (sint.Z k) u c.AdvertisePeerUrls' dqu us Hk1 Hu_lookup) $$ Hus
-    wp_apply (hURLString _ dqu u) $$ [Hu] as %s ⟨Hu, %Hs⟩
+    wp_apply (hURLString _ dqu u (Hplain u (List.mem_of_getElem? Hu_lookup))) $$ [Hu] as Hu
     · iexact Hu
     ihave Hus := Hus $$ Hu
     rw [show us.set (sint.nat k) u = us from by
       obtain ⟨hl, he⟩ := List.getElem?_eq_some_iff.1 Hu_lookup
-      rw [← he, List.set_getElem_self], Hs (Hplain u (List.mem_of_getElem? Hu_lookup))]
+      rw [← he, List.set_getElem_self]]
     (try wp_auto)
     wp_for_post
     iframe

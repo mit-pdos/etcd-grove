@@ -1,0 +1,90 @@
+// (Copied into etcdserverpb by pbmodel_forks.py, step 5, which runs it twice: over the real github.com/golang/
+// protobuf v1.5.4 and over its model, models/golang-protobuf. The transcripts must be equal.) What etcd's two legacy
+// messages' own String() returns, which is proto.CompactTextString(m), unchanged in both builds.
+package etcdserverpb
+
+import (
+	"bufio"
+	"fmt"
+	"math"
+	"math/rand"
+	"os"
+	"testing"
+
+	"github.com/golang/protobuf/proto"
+)
+
+func TestCompactTextTranscript(t *testing.T) {
+	f, err := os.Create(os.Getenv("COMPACTTEXT_OUT"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := bufio.NewWriter(f)
+	n := 0
+	out := func(m proto.Message) {
+		s := m.String()
+		if d := proto.CompactTextString(m); d != s {
+			t.Fatalf("String %q, CompactTextString %q", s, d)
+		}
+		fmt.Fprintf(w, "%q\n", s)
+		n++
+	}
+	out((*loggablePutRequest)(nil))
+	out((*loggableValueCompare)(nil))
+	out(&loggablePutRequest{})
+	out(&loggableValueCompare{})
+	r := rand.New(rand.NewSource(1))
+	ints := []int64{0, 1, -1, 7, 1 << 31, math.MaxInt64, math.MinInt64}
+	num := func() int64 {
+		if r.Intn(2) == 0 {
+			return ints[r.Intn(len(ints))]
+		}
+		return int64(r.Uint64())
+	}
+	bytes := func() []byte {
+		switch r.Intn(4) {
+		case 0:
+			return nil
+		case 1:
+			return []byte{}
+		case 2:
+			return []byte("key/\"\\\n\r\t\x00\x7f\xff é日")
+		}
+		b := make([]byte, r.Intn(40))
+		r.Read(b)
+		return b
+	}
+	enum := func() int32 {
+		if r.Intn(4) == 0 {
+			return int32(r.Uint32())
+		}
+		return int32(r.Intn(6))
+	}
+	flag := func() bool { return r.Intn(2) == 0 }
+	put := func(k, v []byte) {
+		out(NewLoggablePutRequest(&PutRequest{Key: k, Value: v, Lease: num(), PrevKv: flag(), IgnoreValue: flag(), IgnoreLease: flag()}))
+		out(&loggablePutRequest{Key: k, ValueSize: num(), Lease: num(), PrevKv: flag(), IgnoreValue: flag(), IgnoreLease: flag()})
+	}
+	cmp := func(k, v, e []byte) {
+		c := &Compare{Result: Compare_CompareResult(enum()), Target: Compare_CompareTarget(enum()), Key: k, RangeEnd: e}
+		out(newLoggableValueCompare(c, &Compare_Value{Value: v}))
+		out(&loggableValueCompare{Result: c.Result, Target: c.Target, Key: k, ValueSize: num(), RangeEnd: e})
+	}
+	for a := 0; a < 256; a++ { // every byte, alone and before a digit
+		for _, b := range [][]byte{{byte(a)}, {byte(a), '1'}} {
+			put(b, b)
+			cmp(b, b, b)
+		}
+	}
+	for i := 0; i < 20000; i++ {
+		put(bytes(), bytes())
+		cmp(bytes(), bytes(), bytes())
+	}
+	if err := w.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	fmt.Printf("compacttext: %d messages\n", n)
+}

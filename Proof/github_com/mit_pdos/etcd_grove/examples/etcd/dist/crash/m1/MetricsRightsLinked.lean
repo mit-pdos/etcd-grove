@@ -4,23 +4,25 @@
 to register promhttp's two metrics on the default registry.
 
 * `Stage1.mainRegQsOk_promhttp`: promhttp's two names collide with no metric that `etcdmain`'s packages register, the deployment server's among them.
-* `Stage1.wrapperInit_metricsRights`: from the empty package state alone, the initializers of `dist.server` and of `etcdmain`, in this order, leave the
+* `Stage1.wrapperInit_metricsRights`: from the empty package state alone, the initializer of `dist.server`, which runs `etcdmain`'s, leaves both
   packages' facts, the package state and `embed.metricsRights`.
+* `Stage1.initsGive_of_inits`: the same at the program's table, less grpc's fixers (`Stage1.initsGive`), for theorem A's start and etcd's `main`
+  (moved here from `EtcdMainStartLinked.lean`, mainarm 2026-12-28, so that theorem A, below `EtcdMainLinked`, can use it).
 
 The rights are at the registry name that the program chose (`Stage1.regKeys_allocPromhttp`), and prometheus's fact at that name comes from the first run
-of `dist.server`'s initializer (`dist.server.wp_initialize'_first`). `etcdmain`'s initializer finds prometheus initialized and adds nothing to it.
+of `dist.server`'s initializer (`dist.server.wp_initialize'_first`).
 
-**The order.** In the program to come `dist.server` imports `etcdmain`, so `etcdmain`'s initializer runs inside `dist.server`'s and not after it. Goose runs
-the imports from the last, and there `etcdstart`'s is not the first any more: eleven run before it, `storage/wal`'s first. `InitPromLinked.lean` has to be redone
-for that order (`notes/real-startup-plan.md`, "The program with etcd's `main` in it").
+**The order.** Goose runs the imports from the last. Eleven run before `etcdstart`'s, `storage/wal`'s first, and `etcdmain`'s runs after it (`InitPromLinked.lean`).
 
 Linking tier.
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberClientsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MetricsRightsReg
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.InitPromLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.InitLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainPkgTable
+public import Proof.go_etcd_io.etcd.server.v3.etcdmain.MainStartLinked
 
 @[expose] public section
 
@@ -57,10 +59,9 @@ theorem Stage1.mainRegQsOk_promhttp :
   prometheus.regQsOk_of_keys _ _ rfl (by decide +kernel) (by decide +kernel)
 
 /-- The packages of the deployment server that register metrics are among `etcdmain`'s. -/
-theorem Stage1.serverRegQs_sub : server.regQs.Sublist _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs :=
-  .cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ .slnil)))))))))))))))
+theorem Stage1.serverRegQs_sub : server.regQs.Sublist _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs := List.Sublist.refl _
 
-/-- **The initializers of `dist.server` and `etcdmain`, from the empty package state** (see the file header). `tbl` is the program's package table, at the
+/-- **The initializer of `dist.server`, which runs `etcdmain`'s, from the empty package state** (see the file header). `tbl` is the program's package table, at the
 registry name that the proof chooses; `hhost` is `etcdmain`'s own premise (`wp_initialize'`). -/
 theorem Stage1.wrapperInit_metricsRights (L : GooseLocalGS etcdDistGF)
     (hfips : crypto.fips140.GodebugFips140Off) (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
@@ -76,7 +77,7 @@ theorem Stage1.wrapperInit_metricsRights (L : GooseLocalGS etcdDistGF)
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     {{ ownGoState (∅ : GMap GoString Bool) }}
-      (server.initialize' #() ;; _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize' #())
+      (server.initialize' #())
     {{ RET #(); (∃ x : prometheus.PromRegGS etcdDistGF, ownInitializing (tbl x)) ∗
         isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
         isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗
@@ -93,15 +94,66 @@ theorem Stage1.wrapperInit_metricsRights (L : GooseLocalGS etcdDistGF)
     pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc] (tbl γreg)) _) $$ [$Hgs $HL]
   wp_apply (initResL_sub_off _ (tbl γreg) (regResL (GF := etcdDistGF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs) (regResL (GF := etcdDistGF) server.regQs)
     (List.Sublist.map _ Stage1.serverRegQs_sub) _ _
-    (server.wp_initialize'_first hfips hbinlog (tbl γreg) (hsrv γreg))) $$ Hown as ⟨Hown, #Hsrv, #Hp⟩
-  wp_apply (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.wp_initialize'_res hfips hbinlog hhost (tbl γreg) (hmain γreg))
-    $$ Hown as ⟨Hown, #Hmain⟩
+    (server.wp_initialize'_first hfips hbinlog hhost (tbl γreg) (hsrv γreg))) $$ Hown as ⟨Hown, #Hsrv, #Hp⟩
+  ihave #Hmain : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain $$ []
+  · iPkgInit
   iapply HΦ
   iframe Hsrv Hmain
   isplitl [Hown]
   · iexists γreg
     iapply (ownInitResL_inits (tbl γreg) _) $$ Hown
   · iapply (Stage1.metricsRights_of_reg L _) $$ [$Hp $Hprom]
+
+/-- **What the initializers leave**, those of the deployment server's package and of `etcdmain` (which the server's runs), run from the empty package
+state: the package state at the program's table `ig`, less grpc's fixers (`main` stores to `grpc.EnableTracing`), the facts of both packages, and the right
+to register promhttp's two metrics (`Stage1.initsGive_of_inits`). -/
+abbrev Stage1.initsGive (L : GooseLocalGS etcdDistGF) (ig : GoString → IProp etcdDistGF) : IProp etcdDistGF :=
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iprop(ownInitializing (pkgInitOff grpcFixers ig) ∗
+    isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
+    isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗
+    embed.metricsRights (hG := hG))
+
+/-- `dist.server` imports none of `grpcFixers`: its facts are the same at the table that says that those are not initialized. -/
+theorem Stage1.server_pkgInit_off (L : GooseLocalGS etcdDistGF) [promreg_gs : prometheus.PromRegGS etcdDistGF] (ig : GoString → IProp etcdDistGF)
+    (hsrv : letI : GooseLocalGS etcdDistGF := atCtx L
+      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+      GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ig) :
+    letI : GooseLocalGS etcdDistGF := atCtx L
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server (pkgInitOff grpcFixers ig) := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  have H : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ig := hsrv
+  show GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server (pkgInitOff grpcFixers ig)
+  unfold grpcFixers; solve_pkg_init_off H
+
+/-- **`Stage1.initsGive` at a deployed member's program**, from `Stage1.wrapperInit_metricsRights`: `dist.server`'s initializer (which runs `etcdmain`'s)
+from the empty package state (what the crash boot has). The table is `server.withMain.getIsPkgInit`, every package of the closure with its fact. None of
+`grpcFixers` is in the closure, so the state can say so. -/
+theorem Stage1.initsGive_of_inits (L : GooseLocalGS etcdDistGF)
+    (hfips : crypto.fips140.GodebugFips140Off) (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (hhost : letI : GooseLocalGS etcdDistGF := atCtx L
+      netutil.GetDefaultHost.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
+    letI : GooseLocalGS etcdDistGF := atCtx L
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    {{ ownGoState (∅ : GMap GoString Bool) }}
+      (server.initialize' #())
+    {{ (ig : GoString → IProp etcdDistGF), RET #(); Stage1.initsGive L ig }} := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iintro %Φ Hgs HΦ
+  iapply Stage1.wrapperInit_metricsRights L hfips hbinlog hhost
+    (fun x => pkgInitOff grpcFixers (server.withMain.getIsPkgInit (GF := etcdDistGF) (hG := hG) (promreg_gs := x)))
+    (fun x => Stage1.server_pkgInit_off (promreg_gs := x) L _ (server.withMain.getIsPkgInit_wf (GF := etcdDistGF) (hG := hG) (promreg_gs := x)).1)
+    (fun x => etcdmain.pkgInit_off (hG := hG) (promreg_gs := x) _ (server.withMain.getIsPkgInit_wf (GF := etcdDistGF) (hG := hG) (promreg_gs := x)).2) $$ Hgs
+  inext
+  iintro ⟨⟨%x, Hown⟩, #Hsrv, #Hmain, Hmet⟩
+  iapply HΦ $$ %_
+  iunfold Stage1.initsGive
+  iframe Hsrv Hmain Hmet
+  iexact Hown
 
 end member
 
