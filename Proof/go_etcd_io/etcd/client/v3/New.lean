@@ -109,6 +109,43 @@ theorem clientv3.New.wp_proofF (wp_newClient : newClient.specF (GF := GF) (hG :=
     iright
     ipureintro; exact He
 
+/-- `New.specN`: a configuration with no logger (#102 item 3, 2026-12-28). -/
+theorem clientv3.New.wp_proofN (wp_newClient : newClient.specN (GF := GF) (hG := hG)) :
+    clientv3.New.specN (GF := GF) (hG := hG) := by
+  intro _S _ok _hX _ cfg eps V P Hoff
+  iintro %Φ Hpre HΦ
+  iapply wp_fupd
+  irevert HΦ
+  irevert Hpre
+  iintro ⟨#Hg, #Hg2, Hlt, #Hcfg, #Hauth⟩ HΦ
+  ihave #Hcfg' := Hcfg
+  iunfold clientCfgOkN, clientCfgOkRest at Hcfg'
+  icases Hcfg' with ⟨⟨#Heps, -, %Hpure, -⟩, -⟩
+  ihave %Hel := ownSlice_len _ _ _ $$ Heps
+  wp_func_call
+  wp_call
+  wp_auto
+  rw [decide_eq_false (show ¬ (cfg.Endpoints'.len = W64 0) by
+    intro h; rw [h] at Hel; have h0 := Hel.1
+    exact Hpure.1.1 (List.eq_nil_of_length_eq_zero (by rw [h0]; rfl)))]
+  wp_auto
+  ipersist cfg
+  wp_apply wp_newClient cfg_ptr cfg eps V P Hoff $$ [$Hlt $cfg $Hcfg $Hauth] as %cl %err ⟨Hlt, Hres⟩
+  · iframe #
+  icases Hres with (⟨%He, H, #Hc⟩ | %He)
+  · imod (kvFieldO_persist cl eps _) $$ H with ⟨#Hnc, #Htok, HM⟩
+    imodintro
+    iapply HΦ
+    iframe Hlt
+    ileft
+    iframe Hnc Htok Hc
+    ipureintro; exact He
+  · imodintro
+    iapply HΦ
+    iframe Hlt
+    iright
+    ipureintro; exact He
+
 /-- Project the original interface for clients that do not use Maintenance. -/
 theorem clientv3.New.wp_proof (wp_newClient : newClient.spec (GF := GF) (hG := hG)) :
     clientv3.New.spec (GF := GF) (hG := hG) := by

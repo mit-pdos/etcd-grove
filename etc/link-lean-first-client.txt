@@ -412,6 +412,16 @@ client_v3_New+O: newClient+O
 # (#101 item 6) with the fact `Authenticate` gives
 newClient+F: context_TODO context_WithCancelTodo resolver_New Client__SetEndpoints manual_Resolver__Close Client__dialWithBalancer v3_NewCluster v3_NewKV v3_NewLease NewWatcher v3_NewAuth v3_NewMaintenance Client__getToken+F Client__autoSync Client__Close credentials_NewPerRPCCredentialBundle
 client_v3_New+F: newClient+F
+# (#102 item 3, discovery, 2026-12-28) the client configuration of a declarative one, and a client that makes its own logger
+newTLSConfig:
+NewClientConfig: newTLSConfig
+ClientLogLevel: =EtcdGrove.os.Getenv.wp_linked
+zap_NewNop+E:
+zap_Config__Build+E: zap_NewNop+E
+logutil_CreateDefaultZapLogger+E: zap_Config__Build+E =_root_.Perennial.sync.atomic.Int32.wp_Store
+zap_Logger__Named+E:
+newClient+N: context_TODO context_WithCancelTodo resolver_New Client__SetEndpoints manual_Resolver__Close Client__dialWithBalancer v3_NewCluster v3_NewKV v3_NewLease NewWatcher v3_NewAuth v3_NewMaintenance Client__getToken+F Client__autoSync Client__Close credentials_NewPerRPCCredentialBundle ClientLogLevel logutil_CreateDefaultZapLogger+E zap_Logger__Named+E
+client_v3_New+N: newClient+N
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
 pool_Pool__Put:

@@ -799,7 +799,7 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  "--raft-tla": ["Perennial.Proof.strings.Link", "RaftTla.Proof.go_etcd_io.raft.v3.PbEntryCodecOk"],
                  "--raft-witness": ["Perennial.Proof.strings.Link"],
                  # (prove-ps2-rqb, 2026-11-22) Perennial's `math.Float64bits` (zap's `Float64`, `=` callee)
-                 "--client": ["Perennial.Proof.math.Link"],
+                 "--client": ["Perennial.Proof.math.Link", "Proof.os.GetenvLinked"],
                  # Perennial's `time.After` (the compactor's watch loop, `=` callee)
                  "--k8s-etcd3": ["Perennial.Proof.time.Link"],
                  # Perennial's linked results `sets.List`'s proof takes as terms (`=` callees)

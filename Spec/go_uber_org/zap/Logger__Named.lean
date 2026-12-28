@@ -36,6 +36,14 @@ abbrev zap.Logger.Named.spec : Prop :=
     (App (Val (l @!! go.GoType.PointerType zap.Logger.ty @!! go!"Named")) (Val #s))
   {{ (l' : Loc), RET #l'; zapLoggerN l' }}
 
+/-- `Named(s)` of a logger with no name: a logger named `s`, itself a `zapLoggerOk` (#102 item 3, 2026-12-28). -/
+abbrev zap.Logger.Named.specE : Prop :=
+  ∀ (l : Loc) (s : GoString), s.length < 2 ^ 40 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ zapLoggerOk l ∗
+      l.[go_uber_org.zap.Logger, go!"name"] ↦□ go!"" }}
+    (App (Val (l @!! go.GoType.PointerType zap.Logger.ty @!! go!"Named")) (Val #s))
+  {{ (l' : Loc), RET #l'; zapLoggerOk l' ∗ l'.[go_uber_org.zap.Logger, go!"name"] ↦□ s }}
+
 end spec
 
 end EtcdGrove

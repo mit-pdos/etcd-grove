@@ -29,6 +29,13 @@ abbrev zap.Config.Build.spec : Prop :=
     (App (Val (cfg @!! zap.Config.ty @!! go!"Build")) (Val #opts))
   {{ (l : Loc), RET (PairV #l #interface.nil); zapLoggerOk l }}
 
+/-- `Build.spec`, and the logger has no name yet (#102 item 3, 2026-12-28: `newClient` names it). -/
+abbrev zap.Config.Build.specE : Prop :=
+  ∀ (cfg : zap.Config) (opts : GoSlice),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap }}
+    (App (Val (cfg @!! zap.Config.ty @!! go!"Build")) (Val #opts))
+  {{ (l : Loc), RET (PairV #l #interface.nil); zapLoggerOk l ∗ l.[go_uber_org.zap.Logger, go!"name"] ↦□ go!"" }}
+
 end spec
 
 end EtcdGrove

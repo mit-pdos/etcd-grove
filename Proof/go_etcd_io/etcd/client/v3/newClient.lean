@@ -6,6 +6,8 @@ module
 
 public import Spec.go_etcd_io.etcd.client.v3.newClient
 public import Spec.context.TODO
+public import Spec.go_uber_org.zap.Logger__Named
+public import Spec.go_etcd_io.etcd.client.pkg.v3.logutil.CreateDefaultZapLogger
 public import Spec.context.WithCancelTodo
 public import Spec.go_etcd_io.etcd.client.v3.internal.resolver.New
 public import Spec.go_etcd_io.etcd.client.v3.Client__SetEndpoints
@@ -47,7 +49,17 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+/-- **What `newClient` needs to make a logger of its own**, when the configuration has none: the specs of the three calls. -/
+structure newClientLogger : Prop where
+  level : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 }}
+      (App (Val (@! go_etcd_io.etcd.client.v3.ClientLogLevel)) (Val #()))
+    {{ RET #(W8 0); True }}
+  create : logutil.CreateDefaultZapLogger.specE (GF := GF) (hG := hG)
+  named : zap.Logger.Named.specE (GF := GF) (hG := hG)
+
+/-- `newClient` at any configuration `New` takes, with a logger or without one (#102 item 3, 2026-12-28): `specF` and `specN`
+are its two cases. -/
+theorem newClient.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_TODO : context.TODO.spec (GF := GF) (hG := hG))
     (wp_WithCancelTodo : context.WithCancelTodo.spec (GF := GF) (hG := hG))
     (wp_resolverNew : resolver.New.spec (GF := GF) (hG := hG))
@@ -63,16 +75,23 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     (wp_getToken : Client.getToken.specF (GF := GF) (hG := hG))
     (wp_autoSync : Client.autoSync.spec (GF := GF) (hG := hG))
     (wp_Close : Client.Close.spec (GF := GF) (hG := hG))
-    (wp_NewBundle : credentials.NewPerRPCCredentialBundle.spec (GF := GF) (hG := hG)) :
-    newClient.specF (GF := GF) (hG := hG) := by
-  intro _ p cfg eps V P Fo
-  wp_start as ⟨Hlt, #Hp, #Hcfg, #Hauth, #Hfact⟩
+    (wp_NewBundle : credentials.NewPerRPCCredentialBundle.spec (GF := GF) (hG := hG))
+    [ThreadBoundLe GF (2 ^ 30)] (p : Loc) (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString) (V : WEnv GF)
+    (P : GoString → IProp GF) (Fo : _root_.Option (IProp GF))
+    (Hmk : cfg.Logger' = null → cfg.LogConfig' = null ∧ newClientLogger (GF := GF) (hG := hG)) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ levelTok 0 ∗ (p ↦□ cfg ∗ (clientCfgOkRest cfg eps ∗ zapLoggerOrNil cfg.Logger') ∗
+        clientAuthPre cfg eps P ∗ newAuthFact cfg eps P Fo) }}
+      (App (Val (@! go_etcd_io.etcd.client.v3.newClient)) (Val #p))
+    {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗
+          kvFieldO cl eps iprop(isNewClient cl eps V ∗ clientTokAt cl eps P ∗ clientMaintenance cl eps cfg) ∗
+          clientF cl go!"cfg" ↦□ cfg ∗ tokFact Fo) ∨
+        ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }} := by
+  wp_start as ⟨Hlt, #Hp, ⟨#Hcfg, #Hlgn⟩, #Hauth, #Hfact⟩
   ihave #Hvars : (clientNewVars : IProp GF) $$ []
   · iapply clientNewVars_of_init; iPkgInit
-  iunfold clientCfgOk at Hcfg
-  icases Hcfg with ⟨#Heps, ⟨%nd, #Hdo, #Hdir⟩, %Hc, #Hzlg, #Htracing⟩
+  iunfold clientCfgOkRest at Hcfg
+  icases Hcfg with ⟨#Heps, ⟨%nd, #Hdo, #Hdir⟩, %Hc, #Htracing⟩
   obtain ⟨Hplain, Htls, Htok, Hctx, Hms, Hmr, Hrej, Has⟩ := Hc
-  ihave %Hlg := zapLoggerOk_ne_null _ $$ Hzlg
   ihave %Hpnn := typedPointsto_not_null _ _ _ $$ Hp
   ihave #Hpf := Hp
   iStructNamed Hpf
@@ -90,8 +109,31 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   iunfold clientNewVars at Hvars
   icases Hvars with ⟨⟨%dsl, #Hdsl, #Hdslok⟩, -, -, -⟩
   wp_auto
-  rw [decide_eq_false Hlg]
-  wp_auto
+  -- the logger: the configuration's, or one of the client's own
+  wp_join iprop(∃ l : Loc, cfg_ptr ↦ p ∗ lg_ptr ↦ l ∗ err_ptr ↦ GoInterface.nil ∗ zapLoggerOk l)
+    with [cfg lg err] as ⟨%l, cfg, lg, err, #Hzlg⟩
+  · by_cases Hlg : cfg.Logger' = null
+    · obtain ⟨Hlc, Hmk⟩ := Hmk Hlg
+      rw [Hlc]
+      wp_if_destruct
+      rotate_left
+      · contradiction
+      wp_apply Hmk.level
+      wp_apply Hmk.create (W8 0) as %l0 ⟨#Hl0, #Hn0⟩
+      ihave %Hl0n := zapLoggerOk_ne_null _ $$ Hl0
+      wp_if_destruct
+      · contradiction
+      wp_apply Hmk.named l0 go!"etcd-client" (by decide) $$ [$Hl0 $Hn0] as %l1 ⟨#Hl1, -⟩
+      wp_join_done
+      iexists l1
+      iframe cfg lg err Hl1
+    · contradiction
+  · by_cases Hlg : cfg.Logger' = null
+    · contradiction
+    iexists cfg.Logger'
+    iframe cfg lg err
+    iapply zapLoggerOrNil_ok _ Hlg
+    iexact Hlgn
   icases typedPointsto_not_null_dup _ _ _ $$ «$r0» with ⟨«$r0», %Hcnn⟩
   iStructNamed «$r0»
   -- the `ctx` field (read-only from here: `isNewClient`'s last conjunct), renamed apart from the
@@ -102,9 +144,9 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   ihave Hlgown : sync.atomic.ownPointer (hG := hG) (T' := go_uber_org.zap.Logger)
       (clientLgAddr «$r0_ptr») (DFrac.own 1) null $$ [lg]
   · rw [sync.atomic.ownPointer_unseal]; unfold sync.atomic.ownPointerDef; iexact lg
-  wp_bind (App (Val #(methods _ _ _)) (Val #cfg.Logger'))
+  wp_bind (App (Val #(methods _ _ _)) (Val #l))
   iapply (sync.atomic.Pointer.wp_Store (T' := go_uber_org.zap.Logger) go_uber_org.zap.Logger.ty
-    (clientLgAddr «$r0_ptr») cfg.Logger')
+    (clientLgAddr «$r0_ptr») l)
   · iPkgInit
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
   iintro Hmask
@@ -550,6 +592,75 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iframe Hlt
       iright
       try (ipureintro; exact ⟨Hderr, rfl⟩)
+
+/-- With the caller's logger. -/
+theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    (wp_TODO : context.TODO.spec (GF := GF) (hG := hG))
+    (wp_WithCancelTodo : context.WithCancelTodo.spec (GF := GF) (hG := hG))
+    (wp_resolverNew : resolver.New.spec (GF := GF) (hG := hG))
+    (wp_SetEndpoints : Client.SetEndpoints.spec (GF := GF) (hG := hG))
+    (wp_rClose : manual.Resolver.Close.spec (GF := GF) (hG := hG))
+    (wp_dialWithBalancer : Client.dialWithBalancer.spec (GF := GF) (hG := hG))
+    (wp_NewCluster : NewCluster.spec (GF := GF) (hG := hG))
+    (wp_NewKV : NewKV.spec (GF := GF) (hG := hG))
+    (wp_NewLease : NewLease.spec (GF := GF) (hG := hG))
+    (wp_NewWatcher : NewWatcher.spec (GF := GF) (hG := hG))
+    (wp_NewAuth : NewAuth.spec (GF := GF) (hG := hG))
+    (wp_NewMaintenance : NewMaintenance.spec (GF := GF) (hG := hG))
+    (wp_getToken : Client.getToken.specF (GF := GF) (hG := hG))
+    (wp_autoSync : Client.autoSync.spec (GF := GF) (hG := hG))
+    (wp_Close : Client.Close.spec (GF := GF) (hG := hG))
+    (wp_NewBundle : credentials.NewPerRPCCredentialBundle.spec (GF := GF) (hG := hG)) :
+    newClient.specF (GF := GF) (hG := hG) := by
+  intro _ p cfg eps V P Fo
+  iintro %Φ ⟨#Hg, #Hg2, Hlt, #Hp, #Hcfg, #Hauth, #Hfact⟩ HΦ
+  ihave #Hc := clientCfgOk_rest cfg eps $$ Hcfg
+  icases Hc with ⟨#Hr, #Hl, %Hn⟩
+  iapply (newClient.wp_proofG wp_TODO wp_WithCancelTodo wp_resolverNew wp_SetEndpoints wp_rClose wp_dialWithBalancer wp_NewCluster wp_NewKV wp_NewLease wp_NewWatcher wp_NewAuth wp_NewMaintenance wp_getToken wp_autoSync wp_Close wp_NewBundle p cfg eps V P Fo
+    (fun h => absurd h Hn)) $$ [Hlt] HΦ
+  iframe #
+  iframe Hlt
+
+/-- `newClient.specN`: with a logger of the client's own. -/
+theorem newClient.wp_proofN [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    (wp_TODO : context.TODO.spec (GF := GF) (hG := hG))
+    (wp_WithCancelTodo : context.WithCancelTodo.spec (GF := GF) (hG := hG))
+    (wp_resolverNew : resolver.New.spec (GF := GF) (hG := hG))
+    (wp_SetEndpoints : Client.SetEndpoints.spec (GF := GF) (hG := hG))
+    (wp_rClose : manual.Resolver.Close.spec (GF := GF) (hG := hG))
+    (wp_dialWithBalancer : Client.dialWithBalancer.spec (GF := GF) (hG := hG))
+    (wp_NewCluster : NewCluster.spec (GF := GF) (hG := hG))
+    (wp_NewKV : NewKV.spec (GF := GF) (hG := hG))
+    (wp_NewLease : NewLease.spec (GF := GF) (hG := hG))
+    (wp_NewWatcher : NewWatcher.spec (GF := GF) (hG := hG))
+    (wp_NewAuth : NewAuth.spec (GF := GF) (hG := hG))
+    (wp_NewMaintenance : NewMaintenance.spec (GF := GF) (hG := hG))
+    (wp_getToken : Client.getToken.specF (GF := GF) (hG := hG))
+    (wp_autoSync : Client.autoSync.spec (GF := GF) (hG := hG))
+    (wp_Close : Client.Close.spec (GF := GF) (hG := hG))
+    (wp_NewBundle : credentials.NewPerRPCCredentialBundle.spec (GF := GF) (hG := hG))
+    (wp_ClientLogLevel : ClientLogLevel.spec (GF := GF) (hG := hG))
+    (wp_CreateDefaultZapLogger : logutil.CreateDefaultZapLogger.specE (GF := GF) (hG := hG))
+    (wp_Named : zap.Logger.Named.specE (GF := GF) (hG := hG)) :
+    newClient.specN (GF := GF) (hG := hG) := by
+  intro _S _ok _hX _ p cfg eps V P Hoff
+  iintro %Φ ⟨#Hg, #Hg2, Hlt, #Hp, #Hcfg, #Hauth⟩ HΦ
+  iunfold clientCfgOkN at Hcfg
+  icases Hcfg with ⟨#Hr, %Hn⟩
+  iapply (newClient.wp_proofG wp_TODO wp_WithCancelTodo wp_resolverNew wp_SetEndpoints wp_rClose wp_dialWithBalancer wp_NewCluster wp_NewKV wp_NewLease wp_NewWatcher wp_NewAuth wp_NewMaintenance wp_getToken wp_autoSync wp_Close wp_NewBundle p cfg eps V P none
+    (fun _ => ⟨Hn.2, wp_ClientLogLevel Hoff, wp_CreateDefaultZapLogger, wp_Named⟩)) $$ [Hlt]
+  · iframe #
+    iframe Hlt
+    isplitl []
+    · rw [Hn.1]; iapply zapLoggerOrNil_null
+    · unfold newAuthFact; itrivial
+  inext
+  iintro %cl %err ⟨Hlt, H⟩
+  iapply HΦ
+  iframe Hlt
+  icases H with (⟨%He, H, #Hcfg', -⟩ | %He)
+  · ileft; iframe H Hcfg'; ipureintro; exact He
+  · iright; ipureintro; exact He
 
 /-- `newClient.specO` from `newClient.specF`: no fact asked for. -/
 theorem newClient.wp_proofO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]

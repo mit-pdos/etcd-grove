@@ -396,8 +396,12 @@ translate = [
   # (#102 item 12, cclose, 2026-12-22) `(*Client).Close` and lease.go's `lessor.Close`, with bodies; until
   # then `Client.Close` was goose `trusted`, an `opaque` body with the axiom `Client.Close.implOk`
   "Client.Close", "lessor.Close",
+  # (#102 item 3, discovery, 2026-12-28) config.go's `NewClientConfig` and `newTLSConfig` (what `v3discovery.newDiscovery`
+  # builds its client's configuration with), and logger.go's `ClientLogLevel` (the level of the logger `newClient` makes when
+  # the configuration has none, as that one)
+  "NewClientConfig", "newTLSConfig", "ClientLogLevel",
 ]
-imports = ["!*", "context", "sync", "time", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/authpb", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/v3rpc/rpctypes", "google.golang.org/grpc/codes", "google.golang.org/grpc/status", "google.golang.org/grpc", "google.golang.org/grpc/credentials", "go.etcd.io/etcd/client/v3/internal/resolver", "go.etcd.io/etcd/client/v3/credentials", "go.uber.org/zap", "sync/atomic", "google.golang.org/protobuf/proto", "github.com/golang/protobuf/proto", "fmt", "errors", "google.golang.org/grpc/peer", "crypto/tls", "strings", "google.golang.org/grpc/keepalive", "google.golang.org/grpc/credentials/insecure", "go.etcd.io/etcd/client/v3/internal/endpoint", "go.etcd.io/etcd/client/pkg/v3/logutil", "io", "google.golang.org/grpc/metadata", "math/rand", "go.etcd.io/etcd/api/v3/version"]
+imports = ["!*", "context", "sync", "time", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/authpb", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/v3rpc/rpctypes", "google.golang.org/grpc/codes", "google.golang.org/grpc/status", "google.golang.org/grpc", "google.golang.org/grpc/credentials", "go.etcd.io/etcd/client/v3/internal/resolver", "go.etcd.io/etcd/client/v3/credentials", "go.uber.org/zap", "sync/atomic", "google.golang.org/protobuf/proto", "github.com/golang/protobuf/proto", "fmt", "errors", "google.golang.org/grpc/peer", "crypto/tls", "strings", "google.golang.org/grpc/keepalive", "google.golang.org/grpc/credentials/insecure", "go.etcd.io/etcd/client/v3/internal/endpoint", "go.etcd.io/etcd/client/pkg/v3/logutil", "io", "google.golang.org/grpc/metadata", "math/rand", "go.etcd.io/etcd/api/v3/version", "go.etcd.io/etcd/client/pkg/v3/transport", "os", "log", "go.uber.org/zap/zapcore"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

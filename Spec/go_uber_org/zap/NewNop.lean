@@ -29,6 +29,12 @@ abbrev zap.NewNop.spec : Prop :=
     (App (Val (@! zap.NewNop)) (Val #()))
   {{ (l : Loc), RET #l; zapLoggerOk l }}
 
+/-- `NewNop.spec`, and the logger has no name yet (#102 item 3, 2026-12-28). -/
+abbrev zap.NewNop.specE : Prop :=
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap }}
+    (App (Val (@! zap.NewNop)) (Val #()))
+  {{ (l : Loc), RET #l; zapLoggerOk l ∗ l.[go_uber_org.zap.Logger, go!"name"] ↦□ go!"" }}
+
 end spec
 
 end EtcdGrove

@@ -60,6 +60,8 @@ public import Proof.path.PkgInit
 public import Proof.go_etcd_io.etcd.api.v3.version.PkgInit
 -- (real start-up, 2026-12-24) `logutil`'s package fact, `True` here until then
 public import Proof.go_etcd_io.etcd.client.pkg.v3.logutil.PkgInit
+-- (#102 item 3, 2026-12-28) `client/v3` imports `transport` (`newTLSConfig`): its package fact
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.PkgInit
 
 @[expose] public section
 

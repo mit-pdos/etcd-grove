@@ -30,6 +30,13 @@ abbrev logutil.CreateDefaultZapLogger.spec : Prop :=
     (App (Val (@! _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.CreateDefaultZapLogger)) (Val #level))
   {{ (lg : Loc), RET (PairV #lg #interface.nil); zapLoggerOk lg }}
 
+/-- `CreateDefaultZapLogger.spec`, and the logger has no name yet (#102 item 3, 2026-12-28: `newClient` names it). -/
+abbrev logutil.CreateDefaultZapLogger.specE : Prop :=
+  ∀ (level : w8),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil }}
+    (App (Val (@! _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.CreateDefaultZapLogger)) (Val #level))
+  {{ (lg : Loc), RET (PairV #lg #interface.nil); zapLoggerOk lg ∗ lg.[go_uber_org.zap.Logger, go!"name"] ↦□ go!"" }}
+
 end spec
 
 end EtcdGrove

@@ -155,6 +155,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   mustInt64_unfold : FuncUnfold mustInt64 [] mustInt64.impl
   mustInt64orLeaseID_unfold : FuncUnfold mustInt64orLeaseID [] mustInt64orLeaseID.impl
   cloneCompare_unfold : FuncUnfold cloneCompare [] cloneCompare.impl
+  NewClientConfig_unfold : FuncUnfold NewClientConfig [] NewClientConfig.impl
+  newTLSConfig_unfold : FuncUnfold newTLSConfig [] newTLSConfig.impl
   WithRequireLeader_unfold : FuncUnfold WithRequireLeader [] WithRequireLeader.impl
   withVersion_unfold : FuncUnfold withVersion [] withVersion.impl
   GetStreamToGetResponse_unfold : FuncUnfold GetStreamToGetResponse [] GetStreamToGetResponse.impl
@@ -163,6 +165,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NewLease_unfold : FuncUnfold NewLease [] NewLease.impl
   NewLeaseFromLeaseClient_unfold : FuncUnfold NewLeaseFromLeaseClient [] NewLeaseFromLeaseClient.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  ClientLogLevel_unfold : FuncUnfold ClientLogLevel [] ClientLogLevel.impl
   NewMaintenance_unfold : FuncUnfold NewMaintenance [] NewMaintenance.impl
   NewMaintenanceFromMaintenanceClient_unfold : FuncUnfold NewMaintenanceFromMaintenanceClient [] NewMaintenanceFromMaintenanceClient.impl
   NewOp_unfold : FuncUnfold NewOp [] NewOp.impl
@@ -252,9 +255,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_resolver_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.internal.resolver.Assumptions
   import_google_golang_org_protobuf_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
   import_tls_Assumption : _root_.Perennial.crypto.tls.Assumptions
+  import_transport_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions
   import_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.metadata.Assumptions
   import_io_Assumption : _root_.Perennial.io.Assumptions
   import_golang_protobuf_proto_Assumption : _root_.Perennial.github_com.golang.protobuf.proto.Assumptions
+  import_log_Assumption : _root_.Perennial.log.Assumptions
+  import_os_Assumption : _root_.Perennial.os.Assumptions
+  import_zapcore_Assumption : _root_.Perennial.go_uber_org.zap.zapcore.Assumptions
   import_peer_Assumption : _root_.Perennial.google_golang_org.grpc.peer.Assumptions
   import_rand_Assumption : _root_.Perennial.math.rand.Assumptions
   import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
@@ -391,6 +398,8 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.mustInt64_unfold
   Assumptions.mustInt64orLeaseID_unfold
   Assumptions.cloneCompare_unfold
+  Assumptions.NewClientConfig_unfold
+  Assumptions.newTLSConfig_unfold
   Assumptions.WithRequireLeader_unfold
   Assumptions.withVersion_unfold
   Assumptions.GetStreamToGetResponse_unfold
@@ -399,6 +408,7 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.NewLease_unfold
   Assumptions.NewLeaseFromLeaseClient_unfold
   Assumptions.«init.0_unfold»
+  Assumptions.ClientLogLevel_unfold
   Assumptions.NewMaintenance_unfold
   Assumptions.NewMaintenanceFromMaintenanceClient_unfold
   Assumptions.NewOp_unfold
@@ -488,9 +498,13 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.import_resolver_Assumption
   Assumptions.import_google_golang_org_protobuf_proto_Assumption
   Assumptions.import_tls_Assumption
+  Assumptions.import_transport_Assumption
   Assumptions.import_metadata_Assumption
   Assumptions.import_io_Assumption
   Assumptions.import_golang_protobuf_proto_Assumption
+  Assumptions.import_log_Assumption
+  Assumptions.import_os_Assumption
+  Assumptions.import_zapcore_Assumption
   Assumptions.import_peer_Assumption
   Assumptions.import_rand_Assumption
   Assumptions.import_mvccpb_Assumption

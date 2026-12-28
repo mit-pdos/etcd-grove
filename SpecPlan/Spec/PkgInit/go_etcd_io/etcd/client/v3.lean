@@ -27,9 +27,13 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.internal.endpoint
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.internal.resolver
 public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.proto
 public import SpecPlan.Spec.PkgInit.crypto.tls
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.transport
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.metadata
 public import Perennial.Proof.io.Base
 public import SpecPlan.Spec.PkgInit.github_com.golang.protobuf.proto
+public import Perennial.Proof.log.Base
+public import SpecPlan.Spec.PkgInit.os
+public import SpecPlan.Spec.PkgInit.go_uber_org.zap.zapcore
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.peer
 public import Perennial.Proof.math.rand.Base
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.mvccpb
