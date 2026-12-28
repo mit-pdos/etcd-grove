@@ -1,11 +1,10 @@
 /-
-`etcdserverpb.AlarmMember.String()`: the trust boundary (`api/etcdserverpb/rpc.pb.go:4008`, trusted:
-`protoimpl.X.MessageStringOf(x)`, protobuf's reflective text format). Lean-first (no Rocq counterpart);
+`etcdserverpb.AlarmMember.String()` (`api/etcdserverpb/rpc.pb.go:4008`: `protoimpl.X.MessageStringOf(x)`, protobuf's
+text format, over the protobuf model: `models/README.md`, "The text format"). Lean-first (no Rocq counterpart);
 d4-status-srv (2026-12-21, #101 items 4/10), for v3rpc's `maintenanceServer.Status`, which appends each alarm's
 `String()` to its answer's `Errors` (`maintenance.go:301-303`).
 
-It reads the frozen alarm member (`alarmMemRoC`, read-only; the message's internal state, which `ProtoReflect`
-initializes with an atomic store, is not modelled, as for `RangeRequest.String`) and returns some string.
+It reads the frozen alarm member (`alarmMemRoC`, read-only) and returns some string.
 -/
 module
 

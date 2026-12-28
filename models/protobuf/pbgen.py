@@ -13,6 +13,7 @@ and `models/protobuf/pbgen_testgen.py` (the regression test generated beside eac
 
 Use:
 
+    models/protobuf/pbgen.py SECTION.toml OUTDIR --pbmodel | --pbtext [--no-test] [--check]
     models/protobuf/pbgen.py SECTION.toml OUTDIR --pkg NAME [--register] [--no-test] [--check]
                  [--dump FILE] [--print-dump]
 
@@ -58,6 +59,7 @@ import tomllib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pbgen_core  # noqa: E402
 import pbgen_testgen  # noqa: E402
+import pbgen_text  # noqa: E402
 
 
 class InputError(Exception):
@@ -90,6 +92,24 @@ def read_input(path):
     return aliases, roots
 
 
+def read_legacy(path):
+    """(legacy types, functions that keep them in a program), as "import/path.name", of the toml's
+    [legacy] table (the text mode's: pbgen_text.py, THE LEGACY TYPES), each named "alias.name"."""
+    with open(path, "rb") as fh:
+        doc = tomllib.load(fh)
+    aliases = doc["protobuf"]["imports"]
+    leg = doc.get("legacy", {})
+    out = []
+    for k in ("types", "keep"):
+        for r in leg.get(k, []):
+            if r.count(".") != 1 or r.split(".")[0] not in aliases:
+                raise InputError(f"{path}: [legacy].{k}: {r!r}: \"alias.name\", alias in [protobuf].imports")
+        out.append([tuple(r.split(".")) for r in leg.get(k, [])])
+    if set(leg) - {"types", "keep"}:
+        raise InputError(f"{path}: [legacy]: unknown key")
+    return [aliases[a] + "." + n for a, n in out[0]], [aliases[a] + "." + n for a, n in out[1]]
+
+
 def module_root(d):
     d = os.path.abspath(d)
     while True:
@@ -101,8 +121,9 @@ def module_root(d):
         d = up
 
 
-def derive(aliases, roots, outdir):
-    """The schema dump of the roots, by pbdesc run in OUTDIR's Go module."""
+def derive(aliases, roots, outdir, legacy=(), keep=()):
+    """The schema dump of the roots, by pbdesc run in OUTDIR's Go module; and of the legacy types
+    ("import/path.T"), which the functions `keep` use (so that the linker keeps them)."""
     mod = module_root(outdir if os.path.isdir(outdir) else os.path.dirname(os.path.abspath(outdir)))
     tmp = tempfile.mkdtemp(prefix="_pbgendump", dir=mod)
     try:
@@ -111,8 +132,15 @@ def derive(aliases, roots, outdir):
             fh.write("package main\n\nimport (\n\t\"models.lab/pbdesc\"\n")
             for p in paths:
                 fh.write(f"\t_ \"{p}\"\n")
-            fh.write(")\n\nfunc main() { pbdesc.Main() }\n")
+            for i, k in enumerate(keep):
+                fh.write(f"\tk{i} \"{k.rpartition('.')[0]}\"\n")
+            fh.write(")\n\n")
+            if keep:
+                fh.write("var Keep = []any{" + ", ".join(f"k{i}.{k.rpartition('.')[2]}" for i, k in enumerate(keep)) +
+                         "}\n\n")
+            fh.write("func main() { " + ("defer func() { _ = Keep[0] }(); " if keep else "") + "pbdesc.Main() }\n")
         args = [aliases[r.split(".")[0]] + "." + r.split(".")[1] for r in roots]
+        args += ["legacy:" + t for t in legacy]
         env = dict(os.environ, GOWORK="off")
         r = subprocess.run(["go", "run", "./" + os.path.basename(tmp)] + args, cwd=mod, env=env,
                            capture_output=True, text=True)
@@ -163,6 +191,17 @@ def pbmodel_files(S, header, outdir, test):
     return out
 
 
+def pbtext_files(T, header, outdir, test):
+    """{path: contents} of pbtext_gen.go (and pbtext_gen_test.go) in every package of the closure."""
+    dirs = package_dirs({T.S.pkg[n] for n in T.S.names} | set(T.legacy), outdir)
+    out = {}
+    for path, (d, name) in sorted(dirs.items()):
+        out[os.path.join(d, "pbtext_gen.go")] = pbgen_text.pbtext_go(T, path, header, name)
+        if test:
+            out[os.path.join(d, "pbtext_gen_test.go")] = pbgen_testgen.gen_pbtext_test_go(T, path, header, name)
+    return out
+
+
 def files(S, header, go_name, register, test):
     out = {"pb_gen.go": pbgen_core.codec_go(S, header, go_name)}
     if register:
@@ -203,6 +242,9 @@ def main():
                     help="the same-package methods instead of a codec: pbmodel_gen.go (and "
                     "pbmodel_gen_test.go) written into the directory of every Go package of the "
                     "closure, as `go list` in OUTDIR's module finds it (--pkg is not used)")
+    ap.add_argument("--pbtext", action="store_true",
+                    help="the text mode: pbtext_gen.go (each message's String as a method, "
+                    "pbgen_text.py) and pbtext_gen_test.go written as --pbmodel's files are")
     ap.add_argument("--register", action="store_true",
                     help="also write registerProto (pb_model_gen.go, pb_real_gen.go)")
     ap.add_argument("--no-test", action="store_true", help="do not write pb_gen_test.go")
@@ -216,13 +258,16 @@ def main():
             with open(a.dump) as fh:
                 dump = json.load(fh)
         else:
-            dump = derive(aliases, roots, a.outdir)
+            legacy, keep = read_legacy(a.toml) if a.pbtext else ((), ())
+            dump = derive(aliases, roots, a.outdir, legacy, keep)
         if a.print_dump:
             json.dump(dump, sys.stdout, indent=1)
             print()
-        S = pbgen_core.Schema(dump, aliases, pbmodel=a.pbmodel)
+        S = pbgen_core.Schema(dump, aliases, pbmodel=a.pbmodel or a.pbtext)
         header = f"// Code generated by pbgen.py from {os.path.basename(a.toml)}. DO NOT EDIT.\n\n"
-        if a.pbmodel:
+        if a.pbtext:
+            fs = pbtext_files(pbgen_text.TextSchema(S, dump), header, a.outdir, not a.no_test)
+        elif a.pbmodel:
             fs = pbmodel_files(S, header, a.outdir, not a.no_test)
         elif not a.pkg:
             raise InputError("--pkg NAME is required (codec mode)")

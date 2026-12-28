@@ -9,13 +9,12 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/(Link|Results)\.lean$
-axiom RangeRequest.String.implOk 18310834448227895186
 axiom addrClaim 2856782305012976628
 axiom context.WithValue.wp_core 17828242031325267059
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Invoke.wp_proof 12876894914387759550
 axiom grpc.ClientConn.NewStream.wp_proof 16429376168793151265
-axiom grpc.WithKeepaliveParams.wp_proof 5539787713150907525
+axiom grpc.WithKeepaliveParams.wp_proof 12727590621379062162
 axiom pbAuthDisableRequestT_reg 11668424442619174046
 axiom pbAuthDisableResponseT_reg 12821773742141274376
 axiom pbAuthEnableRequestT_reg 1858371192864631156
@@ -68,10 +67,10 @@ axiom pbPutRequestT_reg 3712289332428228597
 axiom pbPutResponseT_reg 5264055414405486900
 axiom pbRangeRequestT_reg 510104307286044570
 axiom pbRangeResponseT_reg 10098669835461710559
-axiom pbTxnRequestT_reg 4017304349802274808
+axiom pbTxnRequestT_reg 12275552820714847015
 axiom pbTxnResponseT_reg 17275162431380741825
-axiom prometheus.HistogramVec.WithLabelValues.implOk 3837808699195105966
-axiom prometheus.histogram.Observe.implOk 11053790657033001837
+axiom prometheus.HistogramVec.WithLabelValues.implOk 4884540708356933568
+axiom prometheus.histogram.Observe.implOk 8873696383730110657
 axiom proto.EqualStatus.implOk 10522554373769022884
 axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
@@ -79,7 +78,7 @@ axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom streamKeyFromCtx.implOk 12992746279693428510
 axiom traceutil.Tracer.Start.implOk 10906019742704280378
-axiom txnRequestStringer.String.implOk 3262855309402590283
+axiom txnRequestStringer.String.implOk 17183722847840100639
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
@@ -108,9 +107,7 @@ opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogramVec.
 opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observe.impl
 opaque Perennial.github_com.xiang90.probing.NewHandler.impl
 opaque Perennial.github_com.xiang90.probing.httpHealth.ServeHTTP.impl
-opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.String.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftStringer.String.impl
-opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
@@ -129,7 +126,6 @@ opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrapExistingClusterNo
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL.NewConfigChangeEntries.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.String.impl
-opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
 opaque Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.NewServerHandler.impl
 opaque Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.HandleRPC.impl
 opaque Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.TagRPC.impl

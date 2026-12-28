@@ -32,7 +32,7 @@ roots \bv3rpc\.(new_stream_interceptor|etcd_watch_served_etcd_chain)$
 roots \bclient\.(client_watcher_rangeWatcher|client_newWatcher_rangeWatcher|client_watcher_etcdWatcher|client_watcher_progressNotifier)$
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.NewStream.wp_proof 16429376168793151265
-axiom prometheus.CounterVec.WithLabelValues.implOk 13829217054615214557
+axiom prometheus.CounterVec.WithLabelValues.implOk 13869767719801075279
 axiom proto.EqualStatus.implOk 10522554373769022884
 axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
@@ -65,9 +65,7 @@ opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogramVec.
 opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observe.impl
 opaque Perennial.github_com.xiang90.probing.NewHandler.impl
 opaque Perennial.github_com.xiang90.probing.httpHealth.ServeHTTP.impl
-opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.String.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftStringer.String.impl
-opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
@@ -86,7 +84,6 @@ opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrapExistingClusterNo
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL.NewConfigChangeEntries.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.String.impl
-opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
 opaque Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.NewServerHandler.impl
 opaque Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.HandleRPC.impl
 opaque Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.TagRPC.impl

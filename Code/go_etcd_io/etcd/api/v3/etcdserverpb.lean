@@ -301,6 +301,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
   import_pbcodec_Assumption : _root_.Perennial.models_lab.pbcodec.Assumptions
   import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
+  import_pbtext_Assumption : _root_.Perennial.models_lab.pbtext.Assumptions
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_grpc_Assumption : _root_.Perennial.google_golang_org.grpc.Assumptions
 
@@ -565,6 +566,7 @@ attribute [instance] Assumptions.Metadata_instance
   Assumptions.import_mvccpb_Assumption
   Assumptions.import_pbcodec_Assumption
   Assumptions.import_atomic_Assumption
+  Assumptions.import_pbtext_Assumption
   Assumptions.import_context_Assumption
   Assumptions.import_grpc_Assumption
 

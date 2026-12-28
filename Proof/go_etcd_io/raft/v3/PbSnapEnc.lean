@@ -73,6 +73,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
+omit package_sem in
 /-- Folding `csPtsCC` back from its fields (the methods' proofs open it). -/
 theorem csPtsCC_fold (p : Loc) (dq : DFrac) (c : CSC) (al : Bool) (sv sl so sn : GoSlice) (pa : Loc)
     (hp : p ≠ null) (hal : al = true → pa ≠ null) :
@@ -119,6 +120,7 @@ theorem ownSnapCC_fold' (p : Loc) (dq : DFrac) (data : Option (List w8)) (md : O
     pbMsg raftpb.Snapshot p uf -∗ ownSnapCC p dq ⟨data, md, uf⟩ :=
   ownSnapCC_fold p dq ⟨data, md, uf⟩ ds pm hp
 
+omit package_sem in
 theorem csPtsCC_ne_null (p : Loc) (dq : DFrac) (c : CSC) (al : Bool) :
     csPtsCC (GF := GF) p dq c al ⊢ ⌜p ≠ null⌝ := by
   unfold csPtsCC

@@ -129,6 +129,7 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_raxos_configuration : G pkg_id.raxos.configuration = isPkgInit (PROP := IProp GF) pkg_id.raxos.configuration
   e_google_golang_org_protobuf_reflect_protoreflect : G pkg_id.google_golang_org.protobuf.reflect.protoreflect = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.reflect.protoreflect
   e_google_golang_org_protobuf_internal_pragma : G pkg_id.google_golang_org.protobuf.internal.pragma = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.internal.pragma
+  e_google_golang_org_protobuf_encoding_prototext : G pkg_id.google_golang_org.protobuf.encoding.prototext = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.encoding.prototext
   e_google_golang_org_protobuf_internal_impl : G pkg_id.google_golang_org.protobuf.internal.impl = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.internal.impl
   e_google_golang_org_protobuf_runtime_protoimpl : G pkg_id.google_golang_org.protobuf.runtime.protoimpl = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.runtime.protoimpl
   e_google_golang_org_protobuf_encoding_protowire : G pkg_id.google_golang_org.protobuf.encoding.protowire = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.encoding.protowire
@@ -422,9 +423,13 @@ theorem wf_google_golang_org_protobuf_internal_pragma {G : GoString → IProp GF
     GetIsPkgInitProp pkg_id.google_golang_org.protobuf.internal.pragma G :=
   And.intro h.e_google_golang_org_protobuf_internal_pragma ⟨wf_sync h, True.intro⟩
 
+theorem wf_google_golang_org_protobuf_encoding_prototext {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.google_golang_org.protobuf.encoding.prototext G :=
+  And.intro h.e_google_golang_org_protobuf_encoding_prototext ⟨wf_google_golang_org_protobuf_internal_pragma h, wf_google_golang_org_protobuf_reflect_protoreflect h, True.intro⟩
+
 theorem wf_google_golang_org_protobuf_internal_impl {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.protobuf.internal.impl G :=
-  And.intro h.e_google_golang_org_protobuf_internal_impl ⟨wf_strconv h, wf_google_golang_org_protobuf_internal_pragma h, True.intro⟩
+  And.intro h.e_google_golang_org_protobuf_internal_impl ⟨wf_strconv h, wf_google_golang_org_protobuf_encoding_prototext h, wf_google_golang_org_protobuf_internal_pragma h, True.intro⟩
 
 theorem wf_google_golang_org_protobuf_runtime_protoimpl {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.protobuf.runtime.protoimpl G :=
@@ -952,10 +957,15 @@ theorem wfO_google_golang_org_protobuf_internal_pragma {G : GoString → IProp G
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.protobuf.internal.pragma ∉ ownedPkgs) (hS _ hm))).trans
     h.e_google_golang_org_protobuf_internal_pragma) ⟨wfO_sync h S hS, True.intro⟩
 
+theorem wfO_google_golang_org_protobuf_encoding_prototext {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.encoding.prototext (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.protobuf.encoding.prototext ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_google_golang_org_protobuf_encoding_prototext) ⟨wfO_google_golang_org_protobuf_internal_pragma h S hS, wfO_google_golang_org_protobuf_reflect_protoreflect h S hS, True.intro⟩
+
 theorem wfO_google_golang_org_protobuf_internal_impl {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.internal.impl (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.protobuf.internal.impl ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_protobuf_internal_impl) ⟨wfO_strconv h S hS, wfO_google_golang_org_protobuf_internal_pragma h S hS, True.intro⟩
+    h.e_google_golang_org_protobuf_internal_impl) ⟨wfO_strconv h S hS, wfO_google_golang_org_protobuf_encoding_prototext h S hS, wfO_google_golang_org_protobuf_internal_pragma h S hS, True.intro⟩
 
 theorem wfO_google_golang_org_protobuf_runtime_protoimpl {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.runtime.protoimpl (gOff S G) :=
