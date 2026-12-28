@@ -113,8 +113,8 @@ Why it is stated on `Serve`: `Serve` takes the server for good and returns nothi
 
 What grpc-go v1.84.0 does (`server.go:1676-1735`), after `Serve` has returned: `Stop` closes the listeners that are left (none: `Serve` closed its own and
 forgot it), waits for `Serve`'s wait group, closes every connection, and waits until each connection's goroutine has removed it. The calls of these
-connections have their contexts cancelled. **It does not wait for the handlers** (only with the option `WaitForHandlers`, which etcd does not
-set): when it returns, some may still run, and nothing is said of them. One call is
+connections have their contexts cancelled. **That the handlers have ended when it returns is not claimed**: it waits for them only with the option
+`WaitForHandlers`, which etcd sets (`v3rpc.Server`), but which this triple does not see. One call is
 claimed, which is what `serve` makes. If a connection's goroutine never
 ends, `Stop` never returns; the triple is of partial correctness. -/
 abbrev embed.grpcServeStop.law : Prop :=

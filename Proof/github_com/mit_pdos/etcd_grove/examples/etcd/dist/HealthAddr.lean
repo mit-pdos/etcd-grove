@@ -48,6 +48,18 @@ theorem healthOf_member (d : Deployment) (hnd : d.ids.Nodup) (m : Member) (hm : 
   rw [show d.ids = d.members.map (fun m : Member => memberId (go!"http://" ++ m.peer) d.token) from rfl, h]
   rfl
 
+/-- **Whether a serializable health check of the member with the id `mid` may fail**: with auth on (a check reads as
+root), or at a member that may stop (its store is closed then). -/
+def healthFl (d : Deployment) (mid : w64) : Bool :=
+  d.cfg.auth || (((d.ids.zip d.members).lookup mid).map Member.mayStop).getD false
+
+theorem healthFl_member (d : Deployment) (hnd : d.ids.Nodup) (m : Member) (hm : m ∈ d.members) :
+    healthFl d (memberId (go!"http://" ++ m.peer) d.token) = (d.cfg.auth || m.mayStop) := by
+  have h := lookup_zip_map (fun m : Member => memberId (go!"http://" ++ m.peer) d.token) d.members hnd m hm
+  unfold healthFl
+  rw [show d.ids = d.members.map (fun m : Member => memberId (go!"http://" ++ m.peer) d.token) from rfl, h]
+  rfl
+
 end pure
 
 section
@@ -57,7 +69,7 @@ variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [Has
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **The health address `a` of a member whose KV floor is `g`** (persistent; nothing if the member serves no health
-endpoints), `au` whether the deployment's auth is on. -/
+endpoints), `fl` whether its serializable checks may fail (`healthFl`). -/
 def healthAddrAt (au : Bool) (a : GoString) (g : Option GName) (γk : KVNames) : IProp GF :=
   match g with
   | none => healthAddrPlain au a
@@ -96,7 +108,7 @@ theorem healthAddrAt_set (au : Bool) (m : Member) (g : Option GName) (γk : KVNa
 /-- **The client address facts `Addr` with each member's health address**, the members' KV floors `kf`. -/
 def withHealth (d : Deployment) (kf : w64 → Option GName) (Addr : ClusterNames → GoString → w64 → IProp GF) :
     ClusterNames → GoString → w64 → IProp GF :=
-  fun c a mid => iprop(Addr c a mid ∗ healthAddrAt d.cfg.auth (healthOf d mid) (kf mid) c.γk)
+  fun c a mid => iprop(Addr c a mid ∗ healthAddrAt (healthFl d mid) (healthOf d mid) (kf mid) c.γk)
 
 instance withHealth_persistent (d : Deployment) (kf : w64 → Option GName)
     (Addr : ClusterNames → GoString → w64 → IProp GF) [∀ c a i, Persistent (Addr c a i)] (c : ClusterNames)
@@ -119,14 +131,14 @@ theorem withHealth_health (d : Deployment) (kf : w64 → Option GName)
     (Addr : ClusterNames → GoString → w64 → IProp GF) (c : ClusterNames) (a : GoString) (hnd : d.ids.Nodup)
     (m : Member) (hm : m ∈ d.members) :
     withHealth d kf Addr c a (memberId (go!"http://" ++ m.peer) d.token) ⊢
-      healthAddrAt d.cfg.auth m.health (kf (memberId (go!"http://" ++ m.peer) d.token)) c.γk := by
-  unfold withHealth; rw [healthOf_member d hnd m hm]; iintro ⟨-, H⟩; iexact H
+      healthAddrAt (d.cfg.auth || m.mayStop) m.health (kf (memberId (go!"http://" ++ m.peer) d.token)) c.γk := by
+  unfold withHealth; rw [healthOf_member d hnd m hm, healthFl_member d hnd m hm]; iintro ⟨-, H⟩; iexact H
 
 theorem withHealth_member (d : Deployment) (hnd : d.ids.Nodup) (kf : w64 → Option GName)
     (Addr : ClusterNames → GoString → w64 → IProp GF) (c : ClusterNames) (i : Nat) (m : Member)
     (hm : d.members[i]? = some m) :
     withHealth d kf Addr c m.client (d.ids.getD i (W64 0)) ⊢
-      healthAddrAt d.cfg.auth m.health (kf (d.ids.getD i (W64 0))) c.γk := by
+      healthAddrAt (d.cfg.auth || m.mayStop) m.health (kf (d.ids.getD i (W64 0))) c.γk := by
   rw [show d.ids.getD i (W64 0) = memberId (go!"http://" ++ m.peer) d.token by
     simp [Deployment.ids, List.getD_eq_getElem?_getD, hm]]
   exact withHealth_health d kf Addr c _ hnd m (List.mem_of_getElem? hm)
@@ -137,7 +149,7 @@ abbrev memberAddrD [go_etcd_io.etcd.client.v3.Assumptions] [go_etcd_io.etcd.serv
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] (c : ClusterNames) (d : Deployment) (i : Nat) :
     IProp GF :=
   withHealth d noFloor (fun c a mid => etcdAddrAt a (c.view d.cfg.auth) mid) c
-    ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client) (d.ids.getD i (W64 0))
+    ((d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client) (d.ids.getD i (W64 0))
 
 end
 

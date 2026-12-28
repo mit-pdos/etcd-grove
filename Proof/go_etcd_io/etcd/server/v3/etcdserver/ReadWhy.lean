@@ -245,44 +245,58 @@ theorem rangeRefuseWhy_of_result (s : Loc) (M : auth.AuthMode) (γr : ReadNames)
 /-! ### From `doSerialize`'s reason -/
 
 /-- `doSerialize`'s reason, its check the store's range check of `[o.key, e)` at a bound `n' ≥ n`
-(`permRefusalM`), is `rangeWhy` at `n`. -/
+(`permRefusalM`), is `rangeWhy` at `n`; or the store was closed (the server has stopped). -/
 theorem rangeWhy_of_serialWhy (s : Loc) (M : auth.AuthMode) (n n' : Nat) (h : n ≤ n')
     (tok : Option GoString) (o : OpFull) (e : GoString) (he : e = o.base.rangeEnd)
     (err : GoInterface) (herr : err ≠ GoInterface.nil) :
     serialWhy (GF := GF) s M n tok err
-        (fun info err => auth.permRefusalM M n' info o.key e .read err) ⊢
-      rangeWhy s M n tok o err := by
+        (fun info err => iprop(auth.permRefusalM M n' info o.key e .read err ∨ auth.authStopped M err)) ⊢
+      rangeWhy s M n tok o err ∨ auth.authStopped M err := by
   cases M with
   | on γa =>
     unfold serialWhy rangeWhy
-    iintro (#Hr | ⟨%info, #Hi, #HR⟩ | #Ho)
-    · ileft; iexact Hr
-    · iright; ileft
+    iintro (#Hr | ⟨%info, #Hi, (#HR | #Hs)⟩ | #Ho)
+    · ileft; ileft; iexact Hr
+    · ileft; iright; ileft
       iexists info, e
       isplitr
       · ipureintro; exact he
       · iapply (permWhy_of_infoWhy s γa n n' h tok err info o.key e .read herr) $$ Hi HR
-    · iright; iright; iexact Ho
-  | _ => unfold rangeWhy; iintro -; itrivial
+    · iright; iexact Hs
+    · ileft; iright; iright; iexact Ho
+  | _ => unfold rangeWhy; iintro -; ileft; itrivial
 
 /-- `doSerialize`'s reason, its check `CheckTxnAuth` of the wire transaction `tw` (one of its range
-checks refused at a bound `n' ≥ n`, `permRefusalM`), is `txnWhy` at `n`. -/
+checks refused at a bound `n' ≥ n`, `permRefusalM`, is `txnWhy` at `n`; or the store was closed, and the error
+is one `readErrIs` has (`ErrStopped`; the statement keeps no check for it). -/
 theorem txnWhy_of_serialWhy (s : Loc) (M : auth.AuthMode) (γa : auth.AuthNames) (hM : M = .on γa)
     (n n' : Nat) (h : n ≤ n') (tok : Option GoString) (t : TxnModel) (tw : txn.TxnModelW)
     (htw : tw.toModel = t) (err : GoInterface) (herr : err ≠ GoInterface.nil) :
-    serialWhy (GF := GF) s M n tok err (fun info err => iprop(∃ x : apply.Perm3,
-        ⌜apply.txnMay tw x⌝ ∗ auth.permRefusalM (.on γa) n' info x.1 x.2.1 .read err)) ⊢
-      txnWhy s M n tok t err := by
+    serialWhy (GF := GF) s M n tok err (fun info err => iprop((∃ x : apply.Perm3,
+        ⌜apply.txnMay tw x⌝ ∗ auth.permRefusalM (.on γa) n' info x.1 x.2.1 .read err) ∨
+          auth.authStopped (.on γa) err)) ⊢
+      txnWhyOut s M n tok t err := by
   subst hM
-  unfold serialWhy txnWhy
-  iintro (#Hr | ⟨%info, #Hi, %x, %hx, #HR⟩ | #Ho)
-  · ileft; iexact Hr
-  · iright; ileft
+  unfold serialWhy txnWhyOut txnWhy
+  iintro (#Hr | ⟨%info, #Hi, (⟨%x, %hx, #HR⟩ | #Hs)⟩ | #Ho)
+  · ileft; ileft; iexact Hr
+  rotate_left
+  · iright; ileft; iapply readErrIs_of_authStopped $$ Hs
+  · ileft; iright; iright; iexact Ho
+  · ileft; iright; ileft
     iexists info, tw, x
     isplitr
     · ipureintro; exact ⟨htw, hx⟩
     · iapply (permWhy_of_infoWhy s γa n n' h tok err info x.1 x.2.1 .read herr) $$ Hi HR
-  · iright; iright; iexact Ho
+
+/-- A failed `Range`'s error from its auth check's reason, or the closed store's `ErrStopped` (`readErrIs`). -/
+theorem rangeWhyOut_of_whyStopped (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (o : OpFull)
+    (err : GoInterface) (E : GoInterface → IProp GF := context.isCtxErr) :
+    rangeWhy s M n tok o err ∨ auth.authStopped M err ⊢ rangeWhyOut (GF := GF) s M n tok o err E := by
+  unfold rangeWhyOut
+  iintro (#H | #H)
+  · ileft; iexact H
+  · iright; ileft; iapply readErrIs_of_authStopped $$ H
 
 /-- **An auth error variable from a failed `Range` is a refusal with its reason**, or `rangeKeys`'
 `%w`-wrapped context error (`mvcc.rangeKeysErr`), which Perennial's errorf model leaves opaque

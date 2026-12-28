@@ -10,9 +10,9 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-dist-lease.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/Results\.lean$
 axiom context.WithValue.wp_core 17828242031325267059
-axiom grpc.ClientConn.Invoke.wp_proof 18102300231351928517
-axiom grpc.ClientConn.NewStream.wp_proof 15306760010704067158
-axiom grpc.WithKeepaliveParams.wp_proof 7943424935732654615
+axiom grpc.ClientConn.Invoke.wp_proof 12876894914387759550
+axiom grpc.ClientConn.NewStream.wp_proof 16429376168793151265
+axiom grpc.WithKeepaliveParams.wp_proof 5539787713150907525
 axiom pbAuthenticateRequestT_reg 3638564177779427954
 axiom pbAuthenticateResponseT_reg 12792040698904748678
 axiom pbLeaseGrantRequestT_reg 6960945775117798724
@@ -25,7 +25,6 @@ axiom pbLeaseTimeToLiveRequestT_reg 9616205707082063
 axiom pbLeaseTimeToLiveResponseT_reg 1075227519395196318
 axiom proto.EqualStatus.implOk 10522554373769022884
 axiom rand.Float64.implOk 7655886293047999035
-axiom strings.ToLower.implOk 14179716517871294689
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
@@ -50,18 +49,15 @@ opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observ
 opaque Perennial.github_com.xiang90.probing.NewHandler.impl
 opaque Perennial.github_com.xiang90.probing.httpHealth.ServeHTTP.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.String.impl
+opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftStringer.String.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
-opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.normalizeHost.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.auth.newTokenProviderJWT.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.auth.redactToken.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.leaseTimeToLive.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
@@ -72,8 +68,6 @@ opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestS
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrapExistingClusterNoWAL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL.NewConfigChangeEntries.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveRequest.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfFailedRequest.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.String.impl
 opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
 opaque Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.NewServerHandler.impl

@@ -239,8 +239,13 @@ imports = ["!*", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/member
 # the claim `AlarmMember.String.implOk` with a model witness,
 # Proof/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmMember__String.lean): v3rpc's `maintenanceServer.Status` formats
 # each alarm with it (`maintenance.go:301-303`). Until then names-only.
+# (2026-12-28) `InternalRaftStringer.String` trusted the same way (an `opaque` body, the claim
+# `InternalRaftStringer.String.implOk` with a model witness,
+# Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftStringer__String.lean): the server's warnings
+# `txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest`, translated, format the request with it. Until then names-only.
 trusted = ["init.0", "init.1", "init.2", "AlarmType.String",
-  "RangeRequest.String", "txnRequestStringer.String", "AlarmMember.String"]
+  "RangeRequest.String", "txnRequestStringer.String", "AlarmMember.String",
+  "InternalRaftStringer.String"]
 translate_types = true
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---

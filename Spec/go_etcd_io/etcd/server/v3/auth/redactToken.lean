@@ -1,8 +1,4 @@
-/-
-`redactToken` (`server/auth/store.go`): the trust boundary (names only:
-`hex.EncodeToString(sha256.Sum256([]byte(token)))[:12]`; `crypto/sha256` is not translated).
-Lean-first (no Rocq counterpart; unit P2).
--/
+/- The auth store uses the first twelve hex digits of the hash for logging. -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.auth.Base

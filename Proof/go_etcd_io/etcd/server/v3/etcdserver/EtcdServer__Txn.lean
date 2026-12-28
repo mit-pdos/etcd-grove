@@ -216,8 +216,8 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
          txn.txnRespPartRt respv ∗
          txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv))) ∗
       (∃ te, traceutil.ownTrace trc te)) (fun info => txnClassFrom (.on γa) nA info t)
-      (fun info err => iprop(∃ x : apply.Perm3, ⌜apply.txnMay tw x⌝ ∗
-        auth.permRefusalM (.on γa) nA info x.1 x.2.1 .read err)) trc false n)
+      (fun info err => iprop((∃ x : apply.Perm3, ⌜apply.txnMay tw x⌝ ∗
+        auth.permRefusalM (.on γa) nA info x.1 x.2.1 .read err) ∨ auth.authStopped (.on γa) err)) trc false n)
       $$ [resp err Hsr Hlr Hown0 Hard] as %serr Hds
   · iframe #
     isplitr
@@ -225,10 +225,11 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
       wp_auto
       wp_apply (hCTA w.auth w.lessor E.RD (.on γa) nA
           (fun info k e err => auth.permRefusalM (.on γa) nA info k e .read err) a info dq r tw) $$ [Ha Hard]
-        as %cerr ⟨Ha, Hard, #HcE0, -, -, #Hcl, Hrf⟩
+        as %cerr ⟨Ha, Hard, #HcE1, -, -, #Hcl, Hrf⟩
       · iframe # Ha Hard
         ipureintro; exact apply.readonlyW_of_txnReadonly tw (by rw [Htw]; exact hro)
-      ihave #HcE := authApplyErrIs_apply cerr $$ HcE0
+      ihave #HcE0 : apply.authChkErrIs E.authMode cerr $$ []
+      · rw [hM]; iexact HcE1
       iapply HΦ'
       iframe Ha Hard HGc HcE0
       isplitr [Hrf]
@@ -239,8 +240,10 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
         iframe Hv
         ipureintro; exact ⟨Htw, apply.txnCheckedW_of tw L HL⟩
       · iintro %hne
-        ihave ⟨%x, %hx, -, Hw⟩ := Hrf $$ %hne
-        iexists x; iframe Hw; ipureintro; exact hx
+        ihave Hrf' := Hrf $$ %hne
+        icases Hrf' with (⟨%x, %hx, -, Hw⟩ | Hs)
+        · ileft; iexists x; iframe Hw; ipureintro; exact hx
+        · iright; iexact Hs
     isplitr
     · iintro !> %Φ' ⟨⟨Hresp, Herr, Hsr, Hlr⟩, Hown0, -⟩ HΦ'
       wp_auto
@@ -421,16 +424,16 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
       | nil => exact absurd rfl Hs0
       | ok sei =>
         ihave #HeE : applyErrIs (GoInterface.ok sei) $$ []
-        · iapply authApplyErrIs_apply _ $$ HsE
+        · iapply apply.authChkErrIs_apply _ _ $$ HsE
         ihave #HeR : txnRoErrIs (GF := GF) (GoInterface.ok sei) $$ []
         · ihave #HsE' := HsE
-          iunfold authApplyErrIs at HsE'
-          icases HsE' with ⟨-, #Ha⟩
-          unfold txnRoErrIs; ileft; iexact Ha
-        ihave #HsW1 := txnWhy_of_serialWhy s E.authMode γa hM n nA HnA _ t tw Htw (GoInterface.ok sei)
+          iunfold apply.authChkErrIs at HsE'
+          iunfold apply.authCheckOut at HsE'
+          icases HsE' with ⟨-, (⟨#Ha, -⟩ | #Ha)⟩
+          · unfold txnRoErrIs; ileft; iexact Ha
+          · unfold txnRoErrIs; iright; ileft; iapply readErrIs_of_authStopped $$ Ha
+        ihave #HeW := txnWhy_of_serialWhy s E.authMode γa hM n nA HnA _ t tw Htw (GoInterface.ok sei)
           (by intro h; cases h) $$ HsW
-        ihave #HeW : txnWhyOut (GF := GF) s E.authMode n tok t (GoInterface.ok sei) $$ []
-        · unfold txnWhyOut; ileft; iexact HsW1
         icases Hg with (⟨⟨resp, err, Hsr, Hlr⟩, Hown0⟩ |
           ⟨%respv, %errv, %log, resp, err, Hsr, Hlr, -, -, -, -, Hres, Hown⟩)
         · wp_auto

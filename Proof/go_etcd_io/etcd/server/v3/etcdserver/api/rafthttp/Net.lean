@@ -90,6 +90,11 @@ structure NetPayload (GF : BundledGFunctors) [GooseExts] where
   the sender's certificate, kept with the saved file in the receiver's directory -/
   img : w64 → backend.Data → IProp GF
   img_pers : ∀ i D, Persistent (img i D)
+  /-- (2026-12-28) whether a member of the network may answer the lease handler's time-to-live path with a `200` or a
+  `404` (`raftLeaseAns`): the members' peer handlers are served only in a network where it holds (the mux itself answers
+  `404` where no lease handler is mounted). In a network where it does not, a forwarding member learns nothing from its
+  peers (the one-member deployments, which serve no peer handler; `leaseTTLRow`). -/
+  lans : Prop := True
 
 def streamRegN : Namespace := nroot.@"rafthttp_stream_reg"
 

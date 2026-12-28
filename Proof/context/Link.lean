@@ -8,9 +8,11 @@ hand.
 -/
 module
 
+public import Proof.context.AfterFunc
 public import Proof.context.Err
 public import Proof.context.ErrAny
 public import Proof.context.ErrDone
+public import Proof.context.afterFuncCtx__cancel
 
 @[expose] public section
 
@@ -38,6 +40,14 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.context.Assumptions]
+
+theorem context.afterFuncCtx.wp_cancel :
+    context.afterFuncCtx.cancel.spec (GF := GF) (hG := hG) :=
+  context.afterFuncCtx.cancel.wp_proof _root_.Perennial.sync.Once.wp_Do _root_.Perennial.context.cancelCtx.wp_cancel _root_.Perennial.context.wp_removeChild
+
+theorem context.wp_AfterFunc :
+    context.AfterFunc.spec (GF := GF) (hG := hG) :=
+  context.AfterFunc.wp_proof context.afterFuncCtx.wp_cancel _root_.Perennial.context.cancelCtx.wp_propagateCancel
 
 theorem context.wp_Err :
     context.Err.spec (GF := GF) (hG := hG) :=

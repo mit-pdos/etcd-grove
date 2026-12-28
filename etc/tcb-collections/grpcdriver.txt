@@ -21,15 +21,14 @@ axiom Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp_ini
 axiom Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp_initOk 6308255292063390230
 axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp_initOk 16196000088235491397
 axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 10988575341731611558
-axiom grpc.ClientConn.Invoke.wp_proof 18102300231351928517
-axiom grpc.ClientConn.NewStream.wp_proof 15306760010704067158
-axiom grpc.Server.Serve.wp_proof 6775327913272480799
+axiom grpc.ClientConn.Invoke.wp_proof 12876894914387759550
+axiom grpc.ClientConn.NewStream.wp_proof 16429376168793151265
+axiom grpc.Server.Serve.wp_proof 2255087829826068477
 axiom pbStringValueRT_repReg 14540562640815308740
 axiom pbStringValueST_repReg 2953156185523705157
 axiom pbStringValueST_reqReg 300267207319182426
 axiom pbStringValueT_reqReg 11464589301866510295
 axiom proto.EqualStatus.implOk 10522554373769022884
-axiom strings.ToLower.implOk 14179716517871294689
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
 opaque Perennial.google_golang_org.grpc.credentials.NewTLS.impl
@@ -68,4 +67,3 @@ opaque grpcSrvPI
 opaque streamRepModelOf
 opaque streamReqModelOf
 opaque trace.otelSpan
-opaque v3rpc.ctxCauseOkRaw

@@ -3,7 +3,7 @@
 the start's resources an abstract `R`, available once the deployment is well formed, and the `MainLogger` call a
 hypothesis at every configuration `cv`. `MainDeploymentLogger.wp_proof` and `MainDeployment.wp_proof` are their
 instances at the start's share; the member's crash boot (P4, `crash/MemberCrashBoot.lean`) their instances at a
-generation's resources, the call by `MainLogger.wp_proofRunC` at `K = true`. A defs module (no `wp_proof`), so that the
+generation's resources, the call by `MainLogger.wp_proofRunB` at `K = true`. A defs module (no `wp_proof`), so that the
 defs-tier crash boot can use them.
 -/
 module

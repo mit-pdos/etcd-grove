@@ -1,8 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalResponse__PbModelUnmarshal.lean`: the reset,
 then `PbModelDecode` at depth 10000 from the empty message; its content's unknown fields are valid
-(`leaseIntRespDecodeC_valid`), so the decoded message, its sub-messages frozen (`leaseIntRespDecSt_freeze`), is the
-owned one.
+(`leaseIntRespDecodeC_valid`): the decoded message (`leaseIntRespDecC`).
 -/
 module
 
@@ -68,7 +67,6 @@ theorem LeaseInternalResponse.PbModelUnmarshal.wp_proof
     rw [hd] at Hok
     obtain ⟨rfl, rfl⟩ := Hok
     have huf : leaseIntRespUfValid c' := leaseIntRespDecodeC_valid hd
-    imod (leaseIntRespDecSt_freeze l c' huf ⊤) $$ Hst with Hst
     wp_auto
     iapply HΦ
     rw [show leaseIntRespDecodeC bs = some c' from hd]
@@ -76,7 +74,9 @@ theorem LeaseInternalResponse.PbModelUnmarshal.wp_proof
     iframe Hb
     isplitr
     · ipureintro; first | rfl | trivial
-    iexact Hst
+    unfold leaseIntRespDecC
+    iframe Hst
+    ipureintro; exact huf
 
 end proof
 

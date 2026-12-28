@@ -32,13 +32,15 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- One round over the members' clients `clis` and health addresses `heps` (`maintMembers`: in the same order). -/
+/-- One round over the members' clients `clis` and health addresses `heps` (`maintMembers`: in the same order),
+`stops` saying which may stop gracefully. -/
 abbrev healthRound.spec : Prop :=
-  ∀ (clis heps : GoSlice) (tr cnt : Loc) (γk : KVNames),
+  ∀ (clis heps stops : GoSlice) (haddrs : List GoString) (sts : List Bool) (tr cnt : Loc) (γk : KVNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗ levelTok 0 ∗
-      healthRevUpd (Gg := hG.goose_globalGS) γk ∗ maintMembers (healthMember γk) clis heps ∗ healthTransport tr ∗
+      healthRevUpd (Gg := hG.goose_globalGS) γk ∗ maintMembers (healthMember γk) clis heps ∗ heps ↦*□ haddrs ∗ stops ↦*□ sts ∗
+      ([∗list] hep;st ∈ haddrs;sts, healthLocalAt (Gg := hG.goose_globalGS) hep st) ∗ healthTransport tr ∗
       isHealthCount cnt }}
-    (App (App (App (App (Val (@! client.healthRound)) (Val #clis)) (Val #heps)) (Val #tr)) (Val #cnt))
+    (App (App (App (App (App (Val (@! client.healthRound)) (Val #clis)) (Val #heps)) (Val #stops)) (Val #tr)) (Val #cnt))
   {{ RET #(); levelTok 0 }}
 
 end

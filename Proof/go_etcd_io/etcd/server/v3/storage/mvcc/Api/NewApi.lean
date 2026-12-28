@@ -192,6 +192,13 @@ theorem New.wp_proof
   imod watchReaders_split ws st γw _ $$ Hrds with ⟨Hrds, Htks⟩
   imod rdkPool_init γw.st (watchSlots ws st γw) _ $$ [Hrdk Htks Hrds] with ⟨#Hpool, Htks⟩
   · iframe Hrdk Htks Hrds
+  -- the `Rev` slots, in their pool
+  iunfold revStockW at HrevL
+  icases HrevL with ⟨Hrvk, HrvS, HrvW⟩
+  ihave HrvS := revStock_watchSlots ws st γw $$ [HrvS HrvW]
+  · iframe HrvS HrvW
+  imod revkPool_init γw.st (watchSlots ws st γw) _ $$ [Hrvk HrvS] with ⟨#HrvP, HrevL⟩
+  · iframe Hrvk HrvS
   have hrb' : receiptBound GF ≤ 2 ^ 63 - 2 := by omega
   imod watchTokPool_alloc γw ⊤ hrb' $$ Htw with #Htp
   -- the certificate map's free entry
@@ -212,7 +219,7 @@ theorem New.wp_proof
     iright
     iunfold isMvccWatchable
     iexists ws, st, γw
-    iframe Hws Htp Hpool Hloc Hcp Hfree'
+    iframe Hws Htp HrvP Hpool Hloc Hcp Hfree'
     ipureintro; exact ⟨rfl, rfl⟩
   imodintro
   iapply HΦ
@@ -275,7 +282,7 @@ theorem New.wp_proof
       omega
     rw [← hN]; iexact Htks
   isplitl [HrevL]
-  · iunfold mvccRevLent; iexact HrevL
+  · iunfold mvccRevSlots; rw [show mvccRevN = revPoolN from rfl]; iexact HrevL
   iframe HLo Hrc Hres
   iexists rd
   iframe Hro

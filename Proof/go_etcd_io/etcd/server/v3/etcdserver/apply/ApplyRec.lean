@@ -104,7 +104,7 @@ abbrev apply.Apply.specRec : Prop :=
       apply.bkToksO cc v3 E Ch x.chain rq x.log T (fun _ => True) rs Pre Q Post cl apply.bkRd ∗ Pre ∗
       apply.applyKV E Ch ua x ∗ apply.certPreV v3 E x.chain rq x.log ∗
       ⌜apply.irrDecodeLe m.data rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq ∧
-        apply.dispatchOk E.authOn rq ∧ (v3 = true → apply.cmpAdmit x.log rq) ∧
+        apply.dispatchOk E.authOn rq ∧ (v3 = true → apply.cmpAdmit x.log rq) ∧ apply.dispatchModeOk E.authMode cl rq v3 ∧
         apply.restReqOk v3 rq rs ∧ apply.restAlarmOk rq v3 rs⌝ ∗
       ⌜(E.lg = true → v3 = true → apply.winTgt E.win rq x.log T) ∧ (E.lg = false → E.win = none)⌝ ∗
       □ (⌜v3 = true⌝ → apply.cmpPermRq E rq) ∗ □ (⌜v3 = true⌝ → apply.grantPermRq E rq) ∗
@@ -226,7 +226,7 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
   intro lg e m ua w v3 cc E Ch Pre Q Post x rq id RD K G ot F rs T U cl
   wp_start_folded as ⟨#Hfor, #Hwok, HRD, HK, #Hlg, #He, Htoks, HPre, Hkv, #Hcp, %Hprem, %Hwin, #Hcpr,
     #Hgp, HLt, HEv, #HGf, Hrv, Htt, #HF, HFS, HSp, %Hcc, HRO, Hcl, Hlr, Hlw, Hle, Hge⟩
-  obtain ⟨Hdec, Hid, Hrq, Hdk, Hca, Hrr⟩ := Hprem
+  obtain ⟨Hdec, Hid, Hrq, Hdk, Hca, Hmd, Hrr⟩ := Hprem
   ihave #Hpk : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply $$ []
   · iPkgInit
   iunfold apply.applierFor at Hfor
@@ -271,7 +271,7 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
         $$ [Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw Hle Hge] as %ar HQ
     · iframe # Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw Hle Hge
       isplitr
-      · ipureintro; exact ⟨Hrq, Hdk, Hca⟩
+      · ipureintro; exact ⟨Hrq, Hdk, Hca, Hmd⟩
       isplitr
       · ipureintro; exact Hwin
       isplitr

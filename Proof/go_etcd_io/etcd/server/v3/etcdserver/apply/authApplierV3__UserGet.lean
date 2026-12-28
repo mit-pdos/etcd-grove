@@ -49,7 +49,9 @@ theorem apply.authApplierV3.UserGet.wp_proof :
   iunfold apply.applierTriples at Ht
   icases Ht with ⟨-, -, -, -, -, -, #HResp, -⟩
   wp_auto
-  wp_apply HAdmin $$ [$Hinfo $Hard] as %err ⟨Hinfo, Hard, #HeI, -, #Hadm⟩
+  wp_apply HAdmin $$ [$Hinfo $Hard] as %err ⟨Hinfo, Hard, -, #HC⟩
+  ihave ⟨#HeC, #Hadm, -⟩ := apply.authCheckOut_split _ _ _ $$ HC
+  ihave #HeI := apply.authChkErrIs_apply _ _ $$ HeC
   ihave Hkv := Hkv $$ Hard
   cases err with
   | nil =>
@@ -67,7 +69,7 @@ theorem apply.authApplierV3.UserGet.wp_proof :
       iexists _; iexact Hr
     ihave #Hug : iprop(∀ _ : err' = GoInterface.nil, ∃ n : GoString,
         apply.authUserGetIs r n ∗ apply.userGetClass E.authMode info n) $$ []
-    · iintro %_; iexists n; iframe Hr; iunfold apply.userGetClass; ileft; iexact Hadm
+    · iintro %_; iexists n; iframe Hr; iunfold apply.userGetClass; ileft; iapply Hadm $$ %rfl
     iapply HΦ
     iframe Htt
     iframe Hug

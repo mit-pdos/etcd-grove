@@ -450,25 +450,25 @@ def authRecoverOk (ast : Loc) : IProp GF :=
 instance authRecoverOk_persistent (ast : Loc) : Persistent (authRecoverOk (GF := GF) ast) := by
   unfold authRecoverOk; infer_instance
 
-/-- **A closer of the auth store `ast` at the resource `K`** (persistent; the restart plan's R2b-3d
-stage 5b, 2026-11-05): `ast.Close()` takes `K` and gives it back, returning `nil`. What
-`EtcdServer.Cleanup` takes, with `K`: with auth off, `authCloseOk`'s (`K` empty, the trust
-boundary's); with auth on it would be `authStore.Close`'s proof, at the token provider's admin share
-(`auth.tpAdmin`) under the store's invariant. -/
-def authCloser (ast : Loc) (K : IProp GF) : IProp GF :=
+/-- **A closer of the auth store `ast`, from `K` to `K'`** (persistent; the restart plan's R2b-3d stage 5b, 2026-11-05;
+#102 item 6, 2026-12-22: until then `K` given back, `Close` changing nothing the proof sees): `ast.Close()` takes `K`,
+returns `nil` and gives `K'`. With auth on, `authStore.Close`'s proof under the store's invariant
+(`authCloser_of_inv`): `K'` holds that the store is closed (no check reads the backend any more) and the backend's
+currency, with which the backend's readers come home. With auth off both are the token provider's admin share. -/
+def authCloser (ast : Loc) (K K' : IProp GF) : IProp GF :=
   iprop(□ {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ K }}
     (App (Val (ast @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.authStore.ty @!!
       go!"Close")) (Val #()))
-    {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ K }})
+    {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ K' }})
 
-instance authCloser_persistent (ast : Loc) (K : IProp GF) :
-    Persistent (authCloser (GF := GF) ast K) := by
+instance authCloser_persistent (ast : Loc) (K K' : IProp GF) :
+    Persistent (authCloser (GF := GF) ast K K') := by
   unfold authCloser; infer_instance
 
 /-- **The disabled auth store `ast`'s `Close`** (persistent; R2b-3d stage 5b, 2026-11-05, the user's
 decision; `auth.NewAuthStore.spec`'s, the trust boundary, until its deletion, 2026-12-10): a closer at no resource
-(`authCloser ast True`). -/
-def authCloseOk (ast : Loc) : IProp GF := authCloser ast iprop(True)
+(`authCloser ast True True`). -/
+def authCloseOk (ast : Loc) : IProp GF := authCloser ast iprop(True) iprop(True)
 
 instance authCloseOk_persistent (ast : Loc) : Persistent (authCloseOk (GF := GF) ast) := by
   unfold authCloseOk; infer_instance

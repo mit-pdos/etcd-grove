@@ -6,6 +6,8 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__checkMembershipOperationPermission
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthInfoFromCtx
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthStore
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthDerive
+
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -86,7 +88,9 @@ theorem EtcdServer.checkMembershipOperationPermission.wp_proof
       icases Ha with (%Han | ⟨%user, %rev, -, #Hau⟩)
       · subst Han
         (try wp_auto)
-        wp_apply HAdmNil $$ [$HRD] as %err2 ⟨HRD, #Herr2, %Hoff, #Hv⟩
+        wp_apply HAdmNil $$ [$HRD] as %err2 ⟨HRD, %Hoff, #Hck⟩
+        ihave ⟨#Herr0', #Hn, -⟩ := apply.authCheckOut_split _ _ _ $$ Hck
+        ihave #Herr2 := apply.authChkErrIs_apply _ _ $$ Herr0'
         (try wp_auto)
         ihave #Hvar2 : authErrVarIs err2 $$ []
         · rw [Hoff hon]; iunfold authErrVarIs; ileft; ipureintro; rfl
@@ -98,6 +102,7 @@ theorem EtcdServer.checkMembershipOperationPermission.wp_proof
           iframe #
           iintro %h
           subst h
+          ihave #Hv := Hn $$ %rfl
           iexists none
           isplitl
           · iapply (adminRes_of_adminVerdict _ _) $$ Hv
@@ -108,7 +113,9 @@ theorem EtcdServer.checkMembershipOperationPermission.wp_proof
         iunfold authInfoIs at Hau
         icases Hau with ⟨%Hann, -, -⟩
         (try wp_auto)
-        wp_apply HAdm $$ [$Hap $HRD] as %err2 ⟨-, HRD, #Herr2, %Hoff, #Hv⟩
+        wp_apply HAdm $$ [$Hap $HRD] as %err2 ⟨-, HRD, %Hoff, #Hck⟩
+        ihave ⟨#Herr0', #Hn, -⟩ := apply.authCheckOut_split _ _ _ $$ Hck
+        ihave #Herr2 := apply.authChkErrIs_apply _ _ $$ Herr0'
         (try wp_auto)
         ihave #Hvar2 : authErrVarIs err2 $$ []
         · rw [Hoff hon]; iunfold authErrVarIs; ileft; ipureintro; rfl
@@ -120,6 +127,7 @@ theorem EtcdServer.checkMembershipOperationPermission.wp_proof
           iframe #
           iintro %h
           subst h
+          ihave #Hv := Hn $$ %rfl
           iexists (some _)
           isplitl
           · iapply (adminRes_of_adminVerdict _ _) $$ Hv
@@ -135,11 +143,15 @@ theorem EtcdServer.checkMembershipOperationPermission.wp_proof
         (try wp_auto)
         ihave #HAdmN := HAdmLb $$ %n %null %(none : Option go_etcd_io.etcd.server.v3.auth.AuthInfo)
           %(DfracOwn 1)
-        wp_apply HAdmN $$ [$HRD] as %err2 ⟨HRD, -, #Herr2, #Hv⟩
+        wp_apply HAdmN $$ [$HRD] as %err2 ⟨HRD, -, #Hck⟩
         · iframe #; iunfold auth.authInfoAt; ipureintro; rfl
-        ihave #Herr2' := authApplyErrIs_apply _ $$ Herr2
-        ihave #Hvar2 : authErrVarIs err2 $$ []
-        · iunfold authApplyErrIs at Herr2; icases Herr2 with ⟨-, #H⟩; iexact H
+        ihave ⟨#Herr0', #Hn, #Hor⟩ := apply.authCheckOut_split _ _ _ $$ Hck
+        ihave #Herr2' := apply.authChkErrIs_apply _ _ $$ Herr0'
+        ihave #Hvar2 : (authErrVarIs err2 ∨ auth.authStopped E.authMode err2) $$ []
+        · iunfold apply.authChkErrIs at Herr0'; iunfold apply.authCheckOut at Herr0'
+          icases Herr0' with ⟨-, (⟨#H, -⟩ | #H)⟩
+          · ileft; iexact H
+          · iright; iexact H
         (try wp_auto)
         iapply HΦ
         iframe HRD Hvar2
@@ -149,13 +161,16 @@ theorem EtcdServer.checkMembershipOperationPermission.wp_proof
           iframe #
           iintro %h
           subst h
+          ihave #Hv := Hn $$ %rfl
           iexists none
           isplitl
           · iapply (adminRes_of_verdictFromO _ _ _) $$ Hv
           iintro !> -; iunfold principalBound; itrivial
         · iintro %hne
-          iapply (adminWhy_none s E.authMode n _ _ hne) $$ [] Hv
-          iapply Hz'; exact ⟨rfl, rfl⟩
+          icases Hor with (#Hv | #Hs)
+          · iapply (adminWhy_none s E.authMode n _ _ hne) $$ [] Hv
+            iapply Hz'; exact ⟨rfl, rfl⟩
+          · iapply (adminWhy_of_authStopped s E.authMode n _ _) $$ Hs
       · ihave #Hap := authInfoIs_pointsto a user rev $$ Hau
         ihave #Hpb := principalBound_of_ctxBoundOrTLS_gate s E.authMode tok a user rev $$ [$Hb $Hau]
         ihave #Hpb' := Hpb $$ %hon
@@ -164,11 +179,15 @@ theorem EtcdServer.checkMembershipOperationPermission.wp_proof
         (try wp_auto)
         ihave #HAdmS := HAdmLb $$ %n %a %(some ({ Username' := user, Revision' := rev } :
             go_etcd_io.etcd.server.v3.auth.AuthInfo)) %DfracDiscarded
-        wp_apply HAdmS $$ [$HRD] as %err2 ⟨HRD, -, #Herr2, #Hv⟩
+        wp_apply HAdmS $$ [$HRD] as %err2 ⟨HRD, -, #Hck⟩
         · iframe #; iunfold auth.authInfoAt; iexact Hap
-        ihave #Herr2' := authApplyErrIs_apply _ $$ Herr2
-        ihave #Hvar2 : authErrVarIs err2 $$ []
-        · iunfold authApplyErrIs at Herr2; icases Herr2 with ⟨-, #H⟩; iexact H
+        ihave ⟨#Herr0', #Hn, #Hor⟩ := apply.authCheckOut_split _ _ _ $$ Hck
+        ihave #Herr2' := apply.authChkErrIs_apply _ _ $$ Herr0'
+        ihave #Hvar2 : (authErrVarIs err2 ∨ auth.authStopped E.authMode err2) $$ []
+        · iunfold apply.authChkErrIs at Herr0'; iunfold apply.authCheckOut at Herr0'
+          icases Herr0' with ⟨-, (⟨#H, -⟩ | #H)⟩
+          · ileft; iexact H
+          · iright; iexact H
         (try wp_auto)
         iapply HΦ
         iframe HRD Hvar2
@@ -178,12 +197,15 @@ theorem EtcdServer.checkMembershipOperationPermission.wp_proof
           iframe #
           iintro %h
           subst h
+          ihave #Hv := Hn $$ %rfl
           iexists (some _)
           isplitl
           · iapply (adminRes_of_verdictFromO _ _ _) $$ Hv
           iexact Hpb
         · iintro %hne
-          iapply (adminWhy_some s E.authMode n _ _ _ hne) $$ Hpb' Hv
+          icases Hor with (#Hv | #Hs)
+          · iapply (adminWhy_some s E.authMode n _ _ _ hne) $$ Hpb' Hv
+          · iapply (adminWhy_of_authStopped s E.authMode n _ _) $$ Hs
 
 end proof
 

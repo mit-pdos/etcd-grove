@@ -41,11 +41,11 @@ theorem goAttach_lend0 (s : Loc) (γ : GoNames) :
   icases Hok with ⟨%ch, %c, -, -, -, #Hinv, -, -, -, -, -⟩
   iinv Hinv with Hi Hclose
   iunfold goAttachInv at Hi
-  icases Hi with ⟨%b, %ctr, %k, %pq, %dq, >Hbi, >Hwgo, >Hk, >Hq, >Hrun, >Hp, >%Hc, >%Hdq, Hw⟩
+  icases Hi with ⟨%b, %ctr, %k, %pq, %pa, %dq, >Hbi, >Hwgo, >Hk, >Hq, >Ha, >Hrun, >Hp, >Hat, >%Hc, >%Hdq, Hw⟩
   iunfold goRunning at Hrt
   icombine Hrun Hrt gives %Hle
   have Hdq1 : dq = DFrac.own 1 := by
-    rcases Hdq with h | ⟨-, h, -, -⟩
+    rcases Hdq with h | ⟨-, h, -, -, -⟩
     · exact h
     · omega
   subst Hdq1
@@ -55,10 +55,10 @@ theorem goAttach_lend0 (s : Loc) (γ : GoNames) :
   · iframe
   imod ownTokAuth_delete_S γ.run k' $$ Hrun Hrt with Hrun
   imod ownTokAuth_S γ.pend pq $$ Hp with ⟨Hp, Hptok⟩
-  imod Hclose $$ [Hbi Hwgo Hk Hq Hrun Hp Hw] with -
+  imod Hclose $$ [Hbi Hwgo Hk Hq Ha Hrun Hp Hat Hw] with -
   · inext
     iunfold goAttachInv
-    iexists b, ctr, k', pq + 1, DFrac.own 1
+    iexists b, ctr, k', pq + 1, pa, DFrac.own 1
     iframe
     ipureintro
     exact ⟨⟨Hc.1, by omega⟩, Or.inl rfl⟩
@@ -76,11 +76,11 @@ theorem goAttach_return0 (s : Loc) (γ : GoNames) :
   icases Hok with ⟨%ch, %c, -, -, -, #Hinv, -, -, -, -, -⟩
   iinv Hinv with Hi Hclose
   iunfold goAttachInv at Hi
-  icases Hi with ⟨%b, %ctr, %k, %pq, %dq, >Hbi, >Hwgo, >Hk, >Hq, >Hrun, >Hp, >%Hc, >%Hdq, Hw⟩
+  icases Hi with ⟨%b, %ctr, %k, %pq, %pa, %dq, >Hbi, >Hwgo, >Hk, >Hq, >Ha, >Hrun, >Hp, >Hat, >%Hc, >%Hdq, Hw⟩
   iunfold goPending at Hpt
   icombine Hp Hpt gives %Hle
   have Hdq1 : dq = DFrac.own 1 := by
-    rcases Hdq with h | ⟨-, -, h, -⟩
+    rcases Hdq with h | ⟨-, -, h, -, -⟩
     · exact h
     · omega
   subst Hdq1
@@ -90,10 +90,10 @@ theorem goAttach_return0 (s : Loc) (γ : GoNames) :
   · iframe
   imod ownTokAuth_delete_S γ.pend q' $$ Hp Hpt with Hp
   imod ownTokAuth_S γ.run k $$ Hrun with ⟨Hrun, Hrtok⟩
-  imod Hclose $$ [Hbi Hwgo Hk Hq Hrun Hp Hw] with -
+  imod Hclose $$ [Hbi Hwgo Hk Hq Ha Hrun Hp Hat Hw] with -
   · inext
     iunfold goAttachInv
-    iexists b, ctr, k + 1, q', DFrac.own 1
+    iexists b, ctr, k + 1, q', pa, DFrac.own 1
     iframe
     ipureintro
     exact ⟨⟨Hc.1, by omega⟩, Or.inl rfl⟩

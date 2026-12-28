@@ -2,7 +2,7 @@
 pool. The server supplies the current live backend and its wait pool. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPublishModeLinked
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintDefragPool
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintCallees
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Defragment
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Defragment
 
@@ -24,19 +24,15 @@ theorem maintDefrag_callee [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 4
     (hDef : EtcdServer.Defragment.spec (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ server.srvLiveDf s E ⊢
-      □ v3rpc.defragCallee s (defragCall s E) := by
+      □ v3rpc.defragCallee s iprop(mvcc.api.revRd E.γ true ∗ defragCall s E) := by
   haveI : ThreadBoundLe GF (2 ^ 30 - 1) :=
     ⟨Nat.le_trans (ThreadBoundLe.le (GF := GF) (2 ^ 28)) (by decide)⟩
   haveI : ReceiptBoundLe GF (2 ^ 63) :=
     ⟨Nat.le_trans (ReceiptBoundLe.le (GF := GF) (2 ^ 48)) (by decide)⟩
-  unfold server.srvLiveDf v3rpc.defragCallee defragCall defragLive
-  iintro ⟨#Hpkg, #Hready, %γp, #Hpool⟩ !> %Φ !> ⟨Hlt, Hrd, Hlv⟩ HΦ
-  iapply (hDef s E γp lvPoolShare) $$ [Hlt Hrd Hlv] [HΦ]
-  · iframe Hpkg Hrd Hlv Hlt Hready Hpool
-  inext
-  iintro %err ⟨Herr, Hrd, Hlv, Hlt⟩
-  iapply HΦ
-  iframe
+  unfold server.srvLiveDf
+  iintro ⟨#Hpkg, #Hready, %γp, #Hpool⟩
+  iapply defragCallee_of_spec hDef s E γp
+  iframe #
 
 end Perennial.EtcdGrove.etcd_dist
 end
