@@ -156,6 +156,18 @@ noncomputable def realClock.After.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.recvonly _root_.Perennial.time.Time.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly _root_.Perennial.time.Time.ty)))) (Var "$res0"))))))
 
+/-- go: clockwork.go:37:22 -/
+noncomputable def realClock.Sleep.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "rc"
+  (Lam "d"
+  (Seq (App (Val exceptionDo)
+  (Let "rc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType realClock.ty)))) (Var "rc"))
+  (Let "d" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "d"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "d"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Sleep []))) (Val #())) (Var "$a0")))))))
+  (Val #()))))
+
 /-- go: clockwork.go:41:22 -/
 noncomputable def realClock.Now.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "rc"
@@ -243,6 +255,7 @@ class realClock.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType realClock.ty) [(go!"After", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false [(go.GoType.ChannelType go.ChanDir.recvonly _root_.Perennial.time.Time.ty)]))), (go!"AfterFunc", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty, (go.GoType.FunctionType (go.signature.Signature [] false []))] false [Timer.ty]))), (go!"NewTicker", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false [Ticker.ty]))), (go!"NewTimer", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false [Timer.ty]))), (go!"Now", (some (go.signature.Signature [] false [_root_.Perennial.time.Time.ty]))), (go!"Since", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [_root_.Perennial.time.Duration.ty]))), (go!"Sleep", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"Until", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [_root_.Perennial.time.Duration.ty])))]
   ptr_After_unfold : MethodUnfold (go.GoType.PointerType realClock.ty) go!"After" realClock.After.impl
   ptr_Now_unfold : MethodUnfold (go.GoType.PointerType realClock.ty) go!"Now" realClock.Now.impl
+  ptr_Sleep_unfold : MethodUnfold (go.GoType.PointerType realClock.ty) go!"Sleep" realClock.Sleep.impl
 
 attribute [instance] realClock.TypeAssumptions.type_repr
   realClock.TypeAssumptions.underlying
@@ -250,6 +263,7 @@ attribute [instance] realClock.TypeAssumptions.type_repr
   realClock.TypeAssumptions.ptr_method_set
   realClock.TypeAssumptions.ptr_After_unfold
   realClock.TypeAssumptions.ptr_Now_unfold
+  realClock.TypeAssumptions.ptr_Sleep_unfold
 
 opaque FakeClock.nonempty_type : NonemptyType.{0}
 def FakeClock : Type := FakeClock.nonempty_type.type

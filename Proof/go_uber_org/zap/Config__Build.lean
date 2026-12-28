@@ -33,6 +33,18 @@ theorem zap.Config.Build.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG :=
   iapply HΦ
   iexact Hl
 
+theorem zap.Config.Build.wp_proofE (wp_NewNop : zap.NewNop.specE (GF := GF) (hG := hG)) :
+    zap.Config.Build.specE (GF := GF) (hG := hG) := by
+  intro cfg opts
+  iintro %Φ #Hpkg HΦ
+  wp_method_call
+  unfold go_uber_org.zap.Config.Build.impl
+  rw [show go!"go.uber.org/zap.NewNop" = go_uber_org.zap.NewNop from rfl]
+  wp_call
+  wp_apply wp_NewNop $$ Hpkg as %l Hl
+  iapply HΦ
+  iexact Hl
+
 end proof
 
 end EtcdGrove

@@ -29,6 +29,7 @@ mvcc's.
 module
 
 -- (claim #34 stage 2) `config` imports `fmt` (`VerifyBootstrap`)
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.PkgInit
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.PkgInit
 public import Proof.github_com.prometheus.client_golang.prometheus.VecOk
 public import Perennial.Proof.fmt.Base
@@ -1054,14 +1055,8 @@ end go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc
 -- `featuregate`'s instance: `Proof/go_etcd_io/etcd/pkg/v3/featuregate/PkgInit.lean` (featuregate-3,
 -- 2026-11-23: its fact, `featuregateInit`, is no longer `True`)
 
-namespace go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery
-
-instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery :=
-  define_is_pkg_init iprop(True)
-instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery :=
-  build_get_is_pkg_init_wf
-
-end go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery
+-- `v3discovery`'s instance: `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3discovery/PkgInit.lean`
+-- (its fact is no longer `True`; discovery, 2026-12-28)
 
 namespace go_etcd_io.etcd.server.v3.config
 

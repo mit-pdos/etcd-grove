@@ -49,6 +49,8 @@ theorem zap.NewNop.wp_proofEmpty :
   iapply HΦ
   iexact H
 
+theorem zap.NewNop.wp_proofE : zap.NewNop.specE (GF := GF) (hG := hG) := zap.NewNop.wp_proofEmpty
+
 theorem zap.NewNop.wp_proof : zap.NewNop.spec (GF := GF) (hG := hG) := by
   iintro %Φ #Hpkg HΦ
   wp_apply zap.NewNop.wp_proofEmpty $$ Hpkg as %l ⟨Hl, -⟩

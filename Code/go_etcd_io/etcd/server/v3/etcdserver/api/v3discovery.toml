@@ -1,16 +1,10 @@
-# Types and names only: function and method bodies are axiomatized.
-translate = ["!*",
-  # (prove-errinits, 2026-11-19) the error variables (`errors.New`) and the retry bounds translated
-  "ErrInvalidURL", "ErrBadSizeKey", "ErrSizeNotFound", "ErrFullCluster", "ErrTooManyRetries",
-  "nRetries", "maxExponentialRetries"]
-# (unit N4, 2026-10-17: clientv3, so that `DiscoveryConfig` is translated)
-imports = ["!*", "errors", "math", "go.etcd.io/etcd/client/v3"]
-
-# (etcd-grove#94 pinC boot, 2026-12-16) `JoinCluster` (discovery.go:130, `bootstrapNewClusterNoWAL`'s on its discovery
-# branch) trusted: an `opaque` body (TrustedCode/go_etcd_io/etcd/server/v3/etcdserver/api/v3discovery.lean), the same in
-# every semantics instance, to which the `Assumptions` pin the table entry; nothing is claimed about it. Not
-# translated: a `clientv3` network client of the discovery service. Until then names-only, a translate-closure row.
-trusted = ["JoinCluster"]
+# The v3 discovery protocol (discovery.go), with bodies: `JoinCluster`, which `bootstrapNewClusterNoWAL` calls on
+# its discovery branch, and everything it reaches (`GetCluster` too, the same code without a registration). Until
+# 2026-12-28 `JoinCluster` was trusted (an opaque body) and the rest names only.
+translate = ["*"]
+imports = ["!*", "context", "errors", "math", "path", "sort", "strconv", "strings", "time",
+  "github.com/jonboulle/clockwork", "go.uber.org/zap",
+  "go.etcd.io/etcd/client/pkg/v3/types", "go.etcd.io/etcd/client/v3"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
