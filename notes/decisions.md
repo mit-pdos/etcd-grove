@@ -46414,3 +46414,13 @@ generated `PbModelText` (`models/README.md`, "The text format").
 * **A type's own specs and proofs are generated** (`etc/gen-pbtext-proofs.py`, from the translation's field list): `M.textRo l`
   is every exported field, some value, read-only, and the unknown fields, well-formed (`WFields 10001`); it is persistent, so the methods give
   nothing back. The `String` specs keep their callers' predicates and derive `textRo` (`RangeRequest.textRo_of_roC`).
+
+## Peer probe times (2026-12-28, #102)
+
+Choosing the concrete Go bodies for both methods keeps the JSON quoting,
+error wrapping and assignment in the proof. The two methods only need two
+new entries in Perennial's time translation. Their strict RFC 3339 helpers
+still require separate proofs. The [private translation check](axiom-review/probe-response/README.md)
+parameterizes the helper specifications by the predicates the caller needs on
+bytes and errors so Perennial need not import the JSON scanner or the HTTP
+library. The separate consistency witnesses implement no part of the program.

@@ -82,3 +82,49 @@ to dial without a proxy. The protocol admits this request with a fixed body.
   are never installed as method implementations. The existing
   `probing.NewHandler.implOk` and `rafthttp.addPeerToProber.implOk`
   remain in the production proof.
+
+## Translating the real Go methods in Perennial
+
+On 2026-12-28 the following check passed in a private copy on the build VM.
+It takes the path to Perennial at `6f0616c0b` with its pinned Lake packages
+in sibling directories. It writes a temporary directory under `.lake` and
+leaves the supplied checkout untouched.
+
+```sh
+bash notes/axiom-review/probe-response/check_time.sh .lake/packages/perennial
+```
+
+The minimal change for the two method table entries is to add
+`"Time.MarshalJSON", "Time.UnmarshalText",` to `translate` in
+`Perennial/Code/time.toml`. Goose and proofgen run on Perennial's Go
+1.26.11. The generated `Time.TypeAssumptions` then pins the methods by
+`MarshalJSON_unfold` and `ptr_UnmarshalText_unfold`. No change to
+`TrustedCode` or to the package imports is needed for this step.
+`Perennial.Proof.time` and `Perennial.Proof.errors.Link` build. Both
+proofs in `TimeMethods.lean` print only the three standard Lean axioms.
+
+* `Time.UnmarshalText.of_parse` proves that the method writes the time
+  returned by `parseStrictRFC3339` even on failure. The parser premise
+  takes a predicate on the returned error. For the worker it would be
+  `http.errStrOk`.
+* `Time.MarshalJSON.of_append` proves allocation of the buffer, both
+  quote writes and wrapping of the helper's error by `errors.New`.
+  Its premise on `appendStrictRFC3339` returns the buffer and capacity on
+  both paths, plain bytes on success and an error whose `Error` method
+  returns on failure. The caller chooses the byte predicate. For the probe
+  encoder it would be `JsonScan.plainEnc`.
+
+**What remains.** The two helper specifications are explicit hypotheses.
+The root method entries alone cannot constrain calls to their helpers.
+An exploratory translation also selected `Time.appendStrictRFC3339`,
+`Time.appendFormatRFC3339`, `parseStrictRFC3339`, `parseRFC3339`,
+`Time.locabs`, `Location.get`, `Location.lookup`, `Parse`, `parse`,
+`initLocal`, `loadLocation`, `loadTzinfo`, `readFile`, `open`, `read`
+and `closefd`. To elaborate the generated code it needed imports of
+`internal/stringslite`, `sync`, `runtime` and `syscall`. With them
+`Perennial.GeneratedProof.time` built, but `Perennial.Proof.time.Base`
+failed at lines 946–952 on the new `pkg_id.sync` initialization
+obligations. The extra imports change time's initialization proof.
+A full proof also needs to handle the lazy initialization of Local, the
+zoneinfo file reads and the parser's fallback to Parse. This experiment
+does not pin or prove those dependencies. No production package was changed.

@@ -17,6 +17,18 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### Time's JSON encoder and text decoder (2026-12-28, #102 peer probes)
+
+The responder uses `Time.MarshalJSON` and the worker's proposed codec uses
+`(*Time).UnmarshalText`. Perennial `6f0616c0b` lists the methods but leaves their
+bodies unbound. In a private checkout, adding both to `translate` in
+`Perennial/Code/time.toml` sufficed for the generated pins and for proofs of
+both wrappers given contracts of `appendStrictRFC3339` and `parseStrictRFC3339`.
+The proof of local-zone lookup will need to cover time's package initialization
+and zoneinfo file reads. The methods and their generic specs belong in
+Perennial (#102 comment 8158854666). The [scratch check](axiom-review/probe-response/README.md)
+keeps both helpers as explicit hypotheses. No change to the current pin.
+
 ### `slices.Compact` is not translated (2026-12-24, real start-up)
 
 **Done (perennial#779, in the pin since `3fb1bba0f`; linked here 2026-12-28, p2-mainlibs: `slices.Compact.spec_holds`).** Was:
