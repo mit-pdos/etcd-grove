@@ -261,6 +261,9 @@ attribute [local instance 1100] v3rpc.errKeys in
 theorem v3rpc.safeMapKey_errKeys (k : GoInterface) (hk : errKeyOk k) :
     SafeMapKey (GF := GF) go.error k where
   key_ok := hk
+  wp_check_key s E Φ := by
+    rcases hk with rfl | ⟨t, l, rfl⟩ | rfl | ⟨c, rfl⟩ | rfl <;>
+      (iintro HΦ; wp_auto; iapply HΦ)
   wp_go_eq_map_key k' hk' s E Φ := v3rpc.wp_errKey_eq k k' hk hk' s E Φ
 
 omit ctx_sem bc_sem impl_sem in

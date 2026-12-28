@@ -144,7 +144,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.encoding.json.wp_initialize'_lb _ Hinit.2.2.2.1))
     $$ Hown as ⟨Hown, #Hd3⟩
   wp_apply (EtcdGrove.initResL_carry _ _ _ _ (EtcdGrove.initLb_of_spec pkg_id.crypto.sha256 _root_.Perennial.crypto.sha256.initialize'
-      EtcdGrove.ExternalInit.crypto_sha256 _root_.Perennial.crypto.sha256.wp_initialize' _ Hinit.2.2.1))
+      EtcdGrove.ExternalInit.crypto_sha256 (_root_.Perennial.crypto.sha256.wp_initialize' hfips) _ Hinit.2.2.1))
     $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (EtcdGrove.initResL_carry _ _ _ _ (EtcdGrove.initLb_of_spec pkg_id.context _root_.Perennial.context.initialize'
       EtcdGrove.ExternalInit.context _root_.Perennial.context.wp_initialize' _ Hinit.2.1))
