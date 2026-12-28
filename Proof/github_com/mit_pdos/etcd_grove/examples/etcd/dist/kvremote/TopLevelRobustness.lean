@@ -16,6 +16,7 @@ cluster's start, `kvremote/Start.lean`'s kv part) and each machine's boot WP: th
 -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DirectStatements
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.NoCrashOfMainLawsLinked
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
@@ -74,7 +75,7 @@ def EtcdKvBootNC : Prop :=
 /-- **`etcd_kv_safe_nocrash` from the boot WPs of M1's well-formed deployments** (see the file header):
 `etcd_safe_nocrash_of_boot`'s bridge, with the scope passed to `EtcdKvBootNC` and the malformed case from
 `etcdBootNCBad_holds`. -/
-theorem etcd_kv_safe_nocrash_of_boot (HS : EtcdKvBootNC) : etcd_kv_safe_nocrash.spec := by
+theorem etcd_kv_safe_nocrash_of_boot (HS : EtcdKvBootNC) (hhost : netutil.GetDefaultHost.law) : etcd_kv_safe_nocrash.spec := by
   intro _ _ _ _ _ d Hscope boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   refine etcdNetExts_robust_stall ?_
   have HI := etcdNetExts_initP g (machines d σs σc σn)
@@ -96,14 +97,14 @@ theorem etcd_kv_safe_nocrash_of_boot (HS : EtcdKvBootNC) : etcd_kv_safe_nocrash.
     iexists (fun _ => (iprop(True) : IProp etcdDistGF))
     isplitr
     · ipureintro
-      exact etcdBootNCBad_holds d Hd σs σc σn Hfips Hbinlog hb
+      exact etcdBootNCBad_holds hhost d Hd σs σc σn Hfips Hbinlog hb
     · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp etcdDistGF)) (fun _ _ _ => BI.true_intro))
       iempintro
 
 /-- **Member `i`'s machine's boot at M1's premises** (`EtcdKvBootNC`'s member part): N5's `member_boot_dist`
 from its share `∃ c, memberShareD c .none d (distPs d) (distCtxs d) boot i`, its start state `σs[i]` given by
 `Hσs`; at the lease mode `.none` the auth premise holds trivially (the scope's `d.cfg.auth = false` is unused). -/
-theorem kvMemberBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem kvMemberBoot (hhost : netutil.GetDefaultHost.law) (hEMnc : server.distEtcdMainNC.law) [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hd : d.WellFormed) (_Hscope : KvOnly d ∧ d.cfg.auth = false)
@@ -121,7 +122,7 @@ theorem kvMemberBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
     ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
   exact server.member_boot_none d Hd boot Hbf Henv Hfips Hmux i d.members[i]
     (List.getElem?_eq_getElem hl) σs[i] Hst (HEnv σs[i] (List.getElem_mem hiσ)) Hbl
-    (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, atCtx L⟩))
+    (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, atCtx L⟩)) hhost (fun L => hEMnc L)
 
 
 /-! ## `EtcdKvBootNC`, discharged (§21.1 step 5) -/
@@ -316,7 +317,7 @@ end shares
 - one `kv` workload: `kv_start_deployment` over `member_boot_dist_law`, the members' machines from their
   `memberShareD` (`kvMemberBoot`), the orchestrator's from `kvOrchPreNs` (`kvOrchBoot`), each client machine's from its
   `kvNodePreNs` (`kvNodeBoot`), the store at the namespaced `kvSysNs` (etcd-grove#100; its revision counter allocated after the boot, #101 item 8), built from the members' address facts and its address's `remoteAddr`. -/
-theorem etcdKvBootNC_holds : EtcdKvBootNC := by
+theorem etcdKvBootNC_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : server.distEtcdMainNC.law) : EtcdKvBootNC := by
   intro gctx lctx sem srvA clA d Hd Hscope σs σc σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
@@ -346,7 +347,7 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
       simp only [machines, clients, nodeMachines, List.mapIdx_nil, List.append_nil, servers,
         List.getElem?_mapIdx] at hm
       obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.1 hm
-      exact kvMemberBoot d Hd Hscope boot Hbf Henv Hfips Hmux σs Hσs HEnv i σ hσ hbl
+      exact kvMemberBoot hhost hEMnc d Hd Hscope boot Hbf Henv Hfips Hmux σs Hσs HEnv i σ hσ hbl
     · simp only [machines, clients, nodeMachines, List.mapIdx_nil, List.append_nil]
       iapply (bigSepL_idx' (fun i => iprop(∃ c : ClusterNames,
         memberShareD (GF := etcdDistGF) c .none d (distPs d) (distCtxs d) boot i)) d.members (servers d σs) hsl.symm)
@@ -410,7 +411,7 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
         rw [List.getElem?_mapIdx] at hm
         obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.1 hm
         rw [kvShares_member hi]
-        exact kvMemberBoot d Hd Hscope boot Hbf Henv Hfips Hmux σs Hσs HEnv i σ hσ hbl
+        exact kvMemberBoot hhost hEMnc d Hd Hscope boot Hbf Henv Hfips Hmux σs Hσs HEnv i σ hσ hbl
       · subst hi
         rw [List.getElem?_append_left (by omega), List.getElem?_append_right (by omega),
           hsl, Nat.sub_self] at hm
@@ -459,7 +460,9 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
 
 /-- **M1: `etcd_kv_safe_nocrash`** (`notes/etcd-dist-plan.md` §11.3, §21). -/
 theorem etcd_kv_safe_nocrash : etcd_kv_safe_nocrash.spec :=
-  etcd_kv_safe_nocrash_of_boot etcdKvBootNC_holds
+  -- mainarm (2026-12-28): waits for `netutil.GetDefaultHost.law_holds`, which does not exist yet (proving-3's proof of `GetDefaultHost`,
+  -- or the approved axiom of `p2-su-gdh/2026-12-26`); checked with it a `sorry` (VM build b21), the only one.
+  etcd_kv_safe_nocrash_of_hostLaw netutil.GetDefaultHost.law_holds
 
 end etcd_dist
 end EtcdGrove

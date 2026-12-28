@@ -12,6 +12,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.dist.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.BootLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.crash.Results
 
 @[expose] public section
 
@@ -23,7 +24,9 @@ namespace k8s_dist
 
 /-- **`k8s_safe_nocrash`** (see the file header). -/
 theorem k8s_safe_nocrash : k8s_robust_nocrash.spec :=
-  k8s_safe_nocrash_of_bootWF k8sBootNC_holds
+  -- mainarm (2026-12-28): waits for `netutil.GetDefaultHost.law_holds`, which does not exist yet (proving-3's proof of `GetDefaultHost`,
+  -- or the approved axiom of `p2-su-gdh/2026-12-26`); checked with it a `sorry` (VM build b21), the only one.
+  k8s_safe_nocrash_of_hostLaw netutil.GetDefaultHost.law_holds
 
 #print axioms k8s_safe_nocrash
 
