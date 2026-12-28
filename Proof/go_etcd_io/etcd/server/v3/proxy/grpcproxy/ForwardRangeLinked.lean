@@ -52,7 +52,7 @@ theorem rangeCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     rangeCalls p (GoInterface.ok ci) r
       (fun resp err => iprop(S ∗
         (⌜err = GoInterface.nil⌝ -∗ ∃ m, pbRangeResponse.send resp.get' m ∗ Φ m) ∗
-        handlerErrOut Ψe err ∗ srvErrOk err)) := by
+        handlerErrOut Ψe err ∗ srvOutOk (pbRangeResponse (GF := GF)).ty resp.get' err)) := by
   iintro ⟨#Hpkg, #Hcache, #Hkv, #Hg, #Hset, Hcalls, HS, #Hobj, #Hom, #Hctx, #Hce,
     #Hsort, %hsz, #Hrpc, #Hpre, #Herrors⟩
   iunfold rangeCacheCalls at Hcalls
@@ -108,7 +108,9 @@ theorem rangeCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       · iintro %h; exact absurd h he.1
       isplitr
       · iapply handlerErrOut_allS $$ Herrors Hse
-      · iapply srvErrOk_of_statusErrOk $$ Hse
+      · rw [he.2.2]
+        iapply srvOutOk_null
+        iapply srvErrOk_of_statusErrOk $$ Hse
   isplitr
   · iintro %q %resp !> %K ⟨⟨HP, Hs⟩, %hsize, Hq⟩ HK
     iunfold success at Hs
@@ -127,7 +129,8 @@ theorem rangeCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     iframe Hsend Hm
   · iintro %resp !> %K ⟨HI, Hs⟩ HK
     iunfold success at Hs
-    icases Hs with ⟨HS, Hm⟩
+    icases Hs with ⟨HS, %m, #Hsend, Hm⟩
+    ihave #Hlog := rangeRespSend_log _ m $$ Hsend
     icases hs $$ HS with ⟨Ht, Hback⟩
     iapply Hsize $$ [$HI $Ht]
     inext
@@ -139,10 +142,12 @@ theorem rangeCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     isplitl [Hm]
     · iintro -
       simp only [pbRangeResponse]
-      iexact Hm
+      iexists m
+      iframe Hsend Hm
     isplitr
     · iapply handlerErrOut_nil
-    · iapply srvErrOk_nil
+    · iapply srvOutOk_intro $$ [] Hlog
+      iapply srvErrOk_nil
 
 /-- A level-zero token suffices for the concrete client call. -/
 theorem rangeCalls_forward [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
@@ -163,7 +168,7 @@ theorem rangeCalls_forward [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     rangeCalls p (GoInterface.ok ci) r
       (fun resp err => iprop(levelTok 0 ∗
         (⌜err = GoInterface.nil⌝ -∗ ∃ m, pbRangeResponse.send resp.get' m ∗ Φ m) ∗
-        handlerErrOut Ψe err ∗ srvErrOk err)) := by
+        handlerErrOut Ψe err ∗ srvOutOk (pbRangeResponse (GF := GF)).ty resp.get' err)) := by
   apply rangeCalls_of_client p api conn addr ci cd om r c g Sr Φ Ψe (levelTok 0)
   iintro H
   iframe H

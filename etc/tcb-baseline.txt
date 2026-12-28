@@ -124,6 +124,7 @@ axiom grpc.ClientConn.Invoke.wp_proof 18102300231351928517
 axiom grpc.ClientConn.NewStream.wp_proof 15306760010704067158
 axiom grpc.Server.Serve.wp_proof 6775327913272480799
 axiom grpc.WithKeepaliveParams.wp_proof 7943424935732654615
+axiom grpcCliPI_first 4148858427936105911
 axiom grpcCliPI_preface 747264276926023165
 axiom grpc_prometheus.NewServerMetrics.implOk 12050547709691403761
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 17508387200972741502
@@ -146,6 +147,7 @@ axiom http.RespCloseAny_implOk 10313069379414574705
 axiom http.RespClose_implOk 13751300120191728613
 axiom http.RespHeader_implOk 16306887564452758287
 axiom http.ServerServe_implOk 11703554942693665604
+axiom http.ServerServe_noConn_implOk 898004310615784287
 axiom http.URLStringAny_ok 4510740752963955960
 axiom http.URLString_okP 15797792768305904545
 axiom http.WithContext_implOk 9324749912008458453
@@ -254,6 +256,7 @@ axiom prometheus.NewGaugeVec.implOk 10115046027342692927
 axiom prometheus.NewHistogram.implOk 6740106311528998850
 axiom prometheus.NewHistogramVec.implOk 831693133099350847
 axiom prometheus.histogram.Observe.implOk 11053790657033001837
+axiom promhttp.Handler.implOk 2539273498886295741
 axiom proto.CloneConfState.wp_proof 5079230418568117489
 axiom proto.CloneEntry.wp_proof 3230757213854152364
 axiom proto.CloneSnapshot.wp_proof 14614305231050326704
@@ -299,7 +302,7 @@ axiom txnRequestStringer.String.implOk 16397892069077227363
 axiom utilruntime.HandleCrashWithLogger.implOk 12288886137990176242
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 15140781448561635368
+axiom v3rpc.logUnaryRequestStats.implOk 17762523218519634149
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844

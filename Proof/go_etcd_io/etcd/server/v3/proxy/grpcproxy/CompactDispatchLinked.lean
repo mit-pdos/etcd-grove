@@ -29,7 +29,7 @@ def compactServiceCalls (p : Loc) (S : IProp GF)
     compactCalls p (GoInterface.ok ci) c
       (fun resp err => iprop(S ∗
         (⌜err = GoInterface.nil⌝ -∗ ∃ m', pbCompactionResponse.send resp m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err)))
+        handlerErrOut Ψe err ∗ srvOutOk (pbCompactionResponse (GF := GF)).ty resp err)))
 
 variable [go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions]
 
