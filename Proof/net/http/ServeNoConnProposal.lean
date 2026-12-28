@@ -1,5 +1,5 @@
 /-
-**PROPOSAL, NOT APPROVED: `(*http.Server).Serve` over a listener that never delivers a connection** (real start-up,
+**`(*http.Server).Serve` over a listener that never delivers a connection** (approved, #102, 2026-12-25, comment 8063459180; real start-up,
 2026-12-25; `/shared/tmp/ps2/p2-su-lisnone/request.md`). No module imports this file, no result rests on it, and it is in no
 baseline.
 
@@ -40,7 +40,7 @@ def ServerServe_noConnSpecOf (serve : val) : Prop :=
         (App (App (Val serve) (Val #s)) (Val #l))
       {{ (err : GoInterface), RET #err; True }}
 
-/-- **PROPOSAL, NOT APPROVED. `(*http.Server).Serve(l)`** (go1.27.3 `net/http/server.go:3529`) **of a listener that delivers
+/-- **`(*http.Server).Serve(l)`** (go1.27.3 `net/http/server.go:3529`) **of a listener that delivers
 no connection**: it does not panic. What the triple does not say: that it normally blocks until the listener is closed (the
 triple is of partial correctness), and that the error it then returns is not nil. `Accept` may also fail for
 good with no close (the mux stops); the postcondition holds then too. It says nothing of handlers.
@@ -54,8 +54,8 @@ a sleep; another is returned, after `l.Close()`. No line reads `Handler`: `serve
 goroutine. `BaseContext` and `ConnContext` are `nil`. `l.Addr()` is not called.
 
 `lisServe l (fun _ => False)` is what `cmux.cMux.Match.spec` gives for `cmux.HTTP1.spec`'s matcher, by `lisServe_mono`, for a port all of
-whose clients write the HTTP/2 preface first: `Match` asks for `cmux.sentOk la P cmux.prefaceOk`. Neither is proved today: that premise needs
-a law of the opaque `grpcCliPI`, and `cmux.HTTP1.spec` has no proof. Like `ServerServe_implOk`, this rests on the seal of `lisServe` (no
+whose clients write the HTTP/2 preface first: `Match` asks for `cmux.sentOk la P cmux.prefaceOk`. That premise follows from the
+axiom `grpcCliPI_first`, and `cmux.HTTP1.spec` is proved (`cmux/HTTP1Linked.lean`). Like `ServerServe_implOk`, this rests on the seal of `lisServe` (no
 other thread accepts from `l`: `etc/import-all-check.py`).
 
 Why the error log must be set: with none, `Serve` logs a temporary error through the standard logger, and panics if that logger's writer

@@ -37,7 +37,7 @@ until then false, of any `p` and `h`) Takes a prober `NewProber` returned (`prob
 `Observe` returns, which is all `monitorProbingStatus` does with it) and a valid UTF-8 `id`. (#94
 7754372658, 2026-12-15) And at least one URL (`ss ≠ []`): the prober's goroutine `GET`s
 `endpoints[pinned]` (`probing` `prober.go:59`), which panics on an empty list after the first tick.
-(PROPOSAL, not approved, 2026-12-25: `notes/specs-only/ledger.md`) And that each URL is `http://` and an address `a` set to an HTTP
+(2026-12-25, approved, #102 8068917929: `notes/specs-only/ledger.md`) And that each URL is `http://` and an address `a` set to an HTTP
 protocol, to which this process uses no HTTP proxy (`http.httpProtoAt a P`, which has `http.proxyOk a`): the prober's
 goroutine sends `GET http://a/raft/probing` with the transport's round tripper, whose `Proxy` is
 `http.ProxyFromEnvironment`. Without it, it writes on the proxy `HTTP_PROXY` names, or on an address that does not

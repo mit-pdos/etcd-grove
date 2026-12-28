@@ -205,6 +205,10 @@ theorem Run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   wp_auto
   icases etcdstart.srvGoRes_level0 srv $$ Hgo with ⟨Hlt, -⟩
   -- `NewClient(clientAddr, lg)`: the client with no user name
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the package's fact
+  ihave #Htracing : tracingOff (GF := GF) $$ []
+  · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.auth.tracingOff_of_init
+    iPkgInit
   wp_apply (wp_NewClient addr lg
       (akV R)
       Hpe.1 (by omega)) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩

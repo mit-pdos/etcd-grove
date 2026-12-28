@@ -194,11 +194,13 @@ class Config.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   method_set : go.MethodSetIs Config.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Config.ty) [(go!"AddFlags", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.flag.FlagSet.ty)] false []))), (go!"ClientSelfCert", (some (go.signature.Signature [] false [go.error]))), (go!"ElectionTicks", (some (go.signature.Signature [] false [go.int]))), (go!"GetDNSClusterNames", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string), go.error]))), (go!"GetLogger", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)]))), (go!"InferLocalAddr", (some (go.signature.Signature [] false [go.string]))), (go!"InitialClusterFromName", (some (go.signature.Signature [go.string] false [go.string]))), (go!"IsNewCluster", (some (go.signature.Signature [] false [go.bool]))), (go!"PeerSelfCert", (some (go.signature.Signature [] false [go.error]))), (go!"PeerURLsMapAndToken", (some (go.signature.Signature [go.string] false [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty, go.string, go.error]))), (go!"SetupGlobalLoggers", (some (go.signature.Signature [] false []))), (go!"UpdateDefaultClusterFromName", (some (go.signature.Signature [go.string] false [go.string, go.error]))), (go!"Validate", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/embed.defaultClientHost", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/embed.defaultPeerHost", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/embed.getAdvertiseClientURLs", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"go.etcd.io/etcd/server/v3/embed.getAdvertisePeerURLs", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"go.etcd.io/etcd/server/v3/embed.getListenClientURLs", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"go.etcd.io/etcd/server/v3/embed.getListenPeerURLs", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"go.etcd.io/etcd/server/v3/embed.getMetricsURLs", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"go.etcd.io/etcd/server/v3/embed.setupLogging", (some (go.signature.Signature [] false [go.error])))]
   ptr_AddFlags_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"AddFlags" Config.AddFlags.impl
+  ptr_ClientSelfCert_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"ClientSelfCert" Config.ClientSelfCert.impl
   ptr_ElectionTicks_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"ElectionTicks" Config.ElectionTicks.impl
   ptr_GetLogger_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"GetLogger" Config.GetLogger.impl
   ptr_InferLocalAddr_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"InferLocalAddr" Config.InferLocalAddr.impl
   ptr_InitialClusterFromName_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"InitialClusterFromName" Config.InitialClusterFromName.impl
   ptr_IsNewCluster_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"IsNewCluster" Config.IsNewCluster.impl
+  ptr_PeerSelfCert_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"PeerSelfCert" Config.PeerSelfCert.impl
   ptr_PeerURLsMapAndToken_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"PeerURLsMapAndToken" Config.PeerURLsMapAndToken.impl
   ptr_SetupGlobalLoggers_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"SetupGlobalLoggers" Config.SetupGlobalLoggers.impl
   ptr_UpdateDefaultClusterFromName_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"UpdateDefaultClusterFromName" Config.UpdateDefaultClusterFromName.impl
@@ -387,11 +389,13 @@ attribute [instance] Config.TypeAssumptions.type_repr
   Config.TypeAssumptions.method_set
   Config.TypeAssumptions.ptr_method_set
   Config.TypeAssumptions.ptr_AddFlags_unfold
+  Config.TypeAssumptions.ptr_ClientSelfCert_unfold
   Config.TypeAssumptions.ptr_ElectionTicks_unfold
   Config.TypeAssumptions.ptr_GetLogger_unfold
   Config.TypeAssumptions.ptr_InferLocalAddr_unfold
   Config.TypeAssumptions.ptr_InitialClusterFromName_unfold
   Config.TypeAssumptions.ptr_IsNewCluster_unfold
+  Config.TypeAssumptions.ptr_PeerSelfCert_unfold
   Config.TypeAssumptions.ptr_PeerURLsMapAndToken_unfold
   Config.TypeAssumptions.ptr_SetupGlobalLoggers_unfold
   Config.TypeAssumptions.ptr_UpdateDefaultClusterFromName_unfold
@@ -518,6 +522,8 @@ class configYAML.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType configYAML.ty) [(go!"AddFlags", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.flag.FlagSet.ty)] false []))), (go!"ClientSelfCert", (some (go.signature.Signature [] false [go.error]))), (go!"ElectionTicks", (some (go.signature.Signature [] false [go.int]))), (go!"GetDNSClusterNames", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string), go.error]))), (go!"GetLogger", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)]))), (go!"InferLocalAddr", (some (go.signature.Signature [] false [go.string]))), (go!"InitialClusterFromName", (some (go.signature.Signature [go.string] false [go.string]))), (go!"IsNewCluster", (some (go.signature.Signature [] false [go.bool]))), (go!"PeerSelfCert", (some (go.signature.Signature [] false [go.error]))), (go!"PeerURLsMapAndToken", (some (go.signature.Signature [go.string] false [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty, go.string, go.error]))), (go!"SetupGlobalLoggers", (some (go.signature.Signature [] false []))), (go!"UpdateDefaultClusterFromName", (some (go.signature.Signature [go.string] false [go.string, go.error]))), (go!"Validate", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/embed.configFromFile", (some (go.signature.Signature [go.string] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/embed.defaultClientHost", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/embed.defaultPeerHost", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/embed.getAdvertiseClientURLs", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"go.etcd.io/etcd/server/v3/embed.getAdvertisePeerURLs", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"go.etcd.io/etcd/server/v3/embed.getListenClientURLs", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"go.etcd.io/etcd/server/v3/embed.getListenPeerURLs", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"go.etcd.io/etcd/server/v3/embed.getMetricsURLs", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"go.etcd.io/etcd/server/v3/embed.setupLogging", (some (go.signature.Signature [] false [go.error])))]
   ptr_AddFlags_unfold : MethodUnfold (go.GoType.PointerType configYAML.ty) go!"AddFlags" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Config.ty) go!"AddFlags"))) (App (Val (GoInstruction (StructFieldRef configYAML.ty go!"Config"))) (Var "$r"))))
+  ptr_ClientSelfCert_unfold : MethodUnfold (go.GoType.PointerType configYAML.ty) go!"ClientSelfCert" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Config.ty) go!"ClientSelfCert"))) (App (Val (GoInstruction (StructFieldRef configYAML.ty go!"Config"))) (Var "$r"))))
   ptr_ElectionTicks_unfold : MethodUnfold (go.GoType.PointerType configYAML.ty) go!"ElectionTicks" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Config.ty) go!"ElectionTicks"))) (App (Val (GoInstruction (StructFieldRef configYAML.ty go!"Config"))) (Var "$r"))))
   ptr_GetLogger_unfold : MethodUnfold (go.GoType.PointerType configYAML.ty) go!"GetLogger" (LamV "$r"
@@ -528,6 +534,8 @@ class configYAML.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Config.ty) go!"InitialClusterFromName"))) (App (Val (GoInstruction (StructFieldRef configYAML.ty go!"Config"))) (Var "$r"))))
   ptr_IsNewCluster_unfold : MethodUnfold (go.GoType.PointerType configYAML.ty) go!"IsNewCluster" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Config.ty) go!"IsNewCluster"))) (App (Val (GoInstruction (StructFieldRef configYAML.ty go!"Config"))) (Var "$r"))))
+  ptr_PeerSelfCert_unfold : MethodUnfold (go.GoType.PointerType configYAML.ty) go!"PeerSelfCert" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Config.ty) go!"PeerSelfCert"))) (App (Val (GoInstruction (StructFieldRef configYAML.ty go!"Config"))) (Var "$r"))))
   ptr_PeerURLsMapAndToken_unfold : MethodUnfold (go.GoType.PointerType configYAML.ty) go!"PeerURLsMapAndToken" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Config.ty) go!"PeerURLsMapAndToken"))) (App (Val (GoInstruction (StructFieldRef configYAML.ty go!"Config"))) (Var "$r"))))
   ptr_SetupGlobalLoggers_unfold : MethodUnfold (go.GoType.PointerType configYAML.ty) go!"SetupGlobalLoggers" (LamV "$r"
@@ -562,11 +570,13 @@ attribute [instance] configYAML.TypeAssumptions.type_repr
   configYAML.TypeAssumptions.method_set
   configYAML.TypeAssumptions.ptr_method_set
   configYAML.TypeAssumptions.ptr_AddFlags_unfold
+  configYAML.TypeAssumptions.ptr_ClientSelfCert_unfold
   configYAML.TypeAssumptions.ptr_ElectionTicks_unfold
   configYAML.TypeAssumptions.ptr_GetLogger_unfold
   configYAML.TypeAssumptions.ptr_InferLocalAddr_unfold
   configYAML.TypeAssumptions.ptr_InitialClusterFromName_unfold
   configYAML.TypeAssumptions.ptr_IsNewCluster_unfold
+  configYAML.TypeAssumptions.ptr_PeerSelfCert_unfold
   configYAML.TypeAssumptions.ptr_PeerURLsMapAndToken_unfold
   configYAML.TypeAssumptions.ptr_SetupGlobalLoggers_unfold
   configYAML.TypeAssumptions.ptr_UpdateDefaultClusterFromName_unfold

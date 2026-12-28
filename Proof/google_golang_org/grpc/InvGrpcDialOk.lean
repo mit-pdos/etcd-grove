@@ -46,7 +46,7 @@ error) and the connection is closed, with no handler run; so `Server.Serve`'s ax
 model). -/
 axiom grpcCliPI_preface (Svc : GrpcSvc GF) (cn : Nat) : ⊢ grpcCliPI Svc cn clientPrefaceBytes
 
-/-- **Whatever is sent to a gRPC address starts with the client preface** (trust boundary, PROPOSAL, not approved: #102,
+/-- **Whatever is sent to a gRPC address starts with the client preface** (trust boundary, approved: #102 8069835182,
 2026-12-25; design (c)). The converse of `grpcCliPI_preface`: bytes `W` that `grpcCliPI Svc` admits on a connection are a
 prefix of HTTP/2's 24-byte client preface, or start with it. It is what lets a port that serves gRPC and HTTP/1 through
 `cmux` conclude that `Match(HTTP1())` gets no connection (`cmux.sentOk`, `cmux.prefaceOk`).

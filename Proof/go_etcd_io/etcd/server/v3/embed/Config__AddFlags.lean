@@ -163,16 +163,16 @@ theorem embed.Config.AddFlags.wp_proof
     (wp_uint32String : flags.uint32Value.String.spec (GF := GF) (hG := hG))
     (wp_AddFlag : featuregate.featureGate.AddFlag.spec (GF := GF) (hG := hG)) :
     embed.Config.AddFlags.spec (GF := GF) (hG := hG) := by
-  intro p fs r lvl
-  wp_start as ⟨#Hv, #Hlvl, #Hfmt, HF, Hc, Hdisc, HRT, Hgate⟩
+  intro p fs r lvl g σ0
+  wp_start as ⟨#Hv, #Hlvl, #Hfmt, HF, Hc, Hdisc, #HRT, Hown, Hgate⟩
   ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.flag $$ []
   · iframe #
   ihave #Hflags : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.flags $$ []
   · iframe #
   ihave ⟨#Hda, #Hdc⟩ := embed.varsInit_urls $$ Hv
-  unfold embed.ownDiscovery embed.ownRaftTimeouts
+  unfold embed.ownDiscovery embed.raftTimeouts
   icases Hdisc with ⟨Hsec, Hauth⟩
-  icases HRT with ⟨HR1, HR2⟩
+  icases HRT with ⟨#HC1, #HC2⟩
   let B (l : embed.FlagLocs) := embed.flagBindings p r.secure r.auth r.gate l
   have hB : ∀ l, flag.bindingsOk ((B l).map Prod.fst) := fun l => by
     rw [embed.flagBindings_names]; exact embed.flagNames_ok
@@ -318,11 +318,23 @@ theorem embed.Config.AddFlags.wp_proof
   iclear Hok Hstr
   try wp_auto
   -- raft-read-timeout
+  iapply fupd_wp
+  imod (startCell_borrow ⊤ CoPset.subseteq_top _ _ (ownInitLb g σ0) (ownInitLb_state g σ0)) $$ HC1 Hown with ⟨HR1, Hback⟩
+  imodintro
   wp_apply flag.wp_DurationVar_bound wp_DurationVar (B l5) (hB _) fs 24 [] (globalAddr _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.ConnReadTimeout) go!"raft-read-timeout" _ (W64 5000000000) (W64 5000000000) (globalAddr _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.ConnReadTimeout ↦ (W64 5000000000) : IProp GF) rfl rfl (idAcc _) $$ [HF HR1] as ⟨HF, HR1⟩
   · iframe HF HR1
+  iapply fupd_wp
+  imod Hback $$ HR1 with Hown
+  imodintro
   -- raft-write-timeout
+  iapply fupd_wp
+  imod (startCell_borrow ⊤ CoPset.subseteq_top _ _ (ownInitLb g σ0) (ownInitLb_state g σ0)) $$ HC2 Hown with ⟨HR2, Hback⟩
+  imodintro
   wp_apply flag.wp_DurationVar_bound wp_DurationVar (B l5) (hB _) fs 25 [] (globalAddr _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.ConnWriteTimeout) go!"raft-write-timeout" _ (W64 5000000000) (W64 5000000000) (globalAddr _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.ConnWriteTimeout ↦ (W64 5000000000) : IProp GF) rfl rfl (idAcc _) $$ [HF HR2] as ⟨HF, HR2⟩
   · iframe HF HR2
+  iapply fupd_wp
+  imod Hback $$ HR2 with Hown
+  imodintro
   -- initial-advertise-peer-urls
   wp_apply wp_slice_literal
   isplitr
@@ -687,7 +699,7 @@ theorem embed.Config.AddFlags.wp_proof
   · rw [show (B l15).take (106 + 1) = embed.flagBindings p r.secure r.auth r.gate l15 from rfl]
     unfold flag.flagsBound
     iexact HF
-  iframe Hc Hsec Hauth HR1 HR2 Hgate
+  iframe Hc Hsec Hauth Hown Hgate
   unfold embed.ownFlagVals named
   rw [hl]
   iframe

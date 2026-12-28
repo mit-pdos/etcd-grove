@@ -64,11 +64,11 @@ omit [ZeroVal E] [TypedPointsto (GF := GF) E] [IntoValTyped (GF := GF) E Et] [St
 caller's context: unfolded, its `▷` makes every symbolic execution step search
 for laters to strip in all hypotheses. -/
 theorem ins_wp_cmpOn (cmp_code : GoFunc) (x y : E) :
-    {{ cmpImplementsOn (GF := GF) P R cmp_code ∗ ⌜P x ∧ P y⌝ }}
+    {{ cmpImplementsP (GF := GF) P R cmp_code ∗ ⌜P x ∧ P y⌝ }}
       (App (App (Val #cmp_code) (Val #x)) (Val #y))
     {{ (r : w64), RET #r; ⌜sint.Z r < 0 ↔ R x y⌝ }} := by
   iintro %Φ ⟨#Hc, %hxy⟩ HΦ
-  unfold cmpImplementsOn
+  unfold cmpImplementsP
   iapply Hc $$ [] HΦ
   ipureintro; exact hxy
 
@@ -82,7 +82,7 @@ theorem ins_wp_insertion_innerOn (data : GoSlice) (a b i_val : w64) (cmp : GoFun
     (irange : sint.Z a + 1 ≤ sint.Z i_val ∧ sint.Z i_val ≤ max (sint.Z a + 1) (sint.Z b))
     (Hif : sint.Z i_val < sint.Z b)
     (HP : ∀ x ∈ xs, P x) :
-    ⊢ cmpImplementsOn P R cmp -∗ cmp_ptr ↦ cmp -∗ a_ptr ↦ a -∗ data_ptr ↦ data -∗
+    ⊢ cmpImplementsP P R cmp -∗ cmp_ptr ↦ cmp -∗ a_ptr ↦ a -∗ data_ptr ↦ data -∗
       (∃ (j_val : w64) (xs'' : List E),
         "j" ∷ j_ptr ↦ j_val ∗
         "Hxs" ∷ data ↦* xs'' ∗
@@ -188,7 +188,7 @@ theorem ins_wp_shift_leftOn (data : GoSlice) (a b i_val : w64) (cmp_code : GoFun
     (irange : sint.Z a + 1 ≤ sint.Z i_val ∧ sint.Z i_val ≤ sint.Z b)
     (Hib : sint.Z i_val < sint.Z b)
     (HP : ∀ x ∈ xs, P x) :
-    ⊢ cmpImplementsOn P R cmp_code -∗ cmp_ptr ↦ cmp_code -∗ a_ptr ↦ a -∗ data_ptr ↦ data -∗
+    ⊢ cmpImplementsP P R cmp_code -∗ cmp_ptr ↦ cmp_code -∗ a_ptr ↦ a -∗ data_ptr ↦ data -∗
       i_ptr ↦ i_val -∗
       (∃ (jl : w64) (xs3 : List E),
         "jl" ∷ j_ptr ↦ jl ∗
@@ -322,7 +322,7 @@ theorem ins_wp_shift_rightOn (data : GoSlice) (a b i_val : w64) (cmp_code : GoFu
     (Hlen : xs.length = sint.nat data.len ∧ 0 ≤ sint.Z data.len)
     (irange : sint.Z a + 1 ≤ sint.Z i_val ∧ sint.Z i_val ≤ sint.Z b)
     (HP : ∀ x ∈ xs, P x) :
-    ⊢ cmpImplementsOn P R cmp_code -∗ cmp_ptr ↦ cmp_code -∗ b_ptr ↦ b -∗ data_ptr ↦ data -∗
+    ⊢ cmpImplementsP P R cmp_code -∗ cmp_ptr ↦ cmp_code -∗ b_ptr ↦ b -∗ data_ptr ↦ data -∗
       (∃ (jr : w64) (xs4 : List E),
         "jr" ∷ j_ptr ↦ jr ∗
         "Hxs" ∷ data ↦* xs4 ∗
@@ -425,7 +425,7 @@ theorem wp_part_loop1On (data : GoSlice) (a b : w64) (xp : E) (xs : List E)
     (Hab_bound : 0 ≤ sint.Z a ∧ sint.Z a < sint.Z b ∧ sint.Z b ≤ xs.length ∧ xs.length ≤ 2 ^ 62)
     (Hlen : xs.length = sint.nat data.len ∧ 0 ≤ sint.Z data.len)
     (HP : ∀ x ∈ xs, P x) :
-    ⊢ isPkgInit (PROP := IProp GF) pkg_id.slices -∗ cmpImplementsOn P R cmp_code -∗
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.slices -∗ cmpImplementsP P R cmp_code -∗
       a_ptr ↦□ a -∗ data_ptr ↦□ data -∗ cmp_ptr ↦□ cmp_code -∗
       partInv R data a b xp xs i_ptr j_ptr false false -∗
       WP (App (App (App (Val doFor)
@@ -444,7 +444,7 @@ theorem wp_part_loop1On (data : GoSlice) (a b : w64) (xp : E) (xs : List E)
       {{ fun v => iprop(⌜v = executeVal⌝ ∗
         partInv R data a b xp xs i_ptr j_ptr true false) }} := by
   iintro #Hpkg #Hcmp #a #data #cmp HI
-  unfold cmpImplementsOn
+  unfold cmpImplementsP
   unfold partInv
   wp_for HI
   have Hlen2 := HPerm1.length_eq
@@ -495,7 +495,7 @@ theorem wp_part_loop2On (data : GoSlice) (a b : w64) (xp : E) (xs : List E)
     (Hab_bound : 0 ≤ sint.Z a ∧ sint.Z a < sint.Z b ∧ sint.Z b ≤ xs.length ∧ xs.length ≤ 2 ^ 62)
     (Hlen : xs.length = sint.nat data.len ∧ 0 ≤ sint.Z data.len)
     (HP : ∀ x ∈ xs, P x) :
-    ⊢ isPkgInit (PROP := IProp GF) pkg_id.slices -∗ cmpImplementsOn P R cmp_code -∗
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.slices -∗ cmpImplementsP P R cmp_code -∗
       a_ptr ↦□ a -∗ data_ptr ↦□ data -∗ cmp_ptr ↦□ cmp_code -∗
       partInv R data a b xp xs i_ptr j_ptr true false -∗
       WP (App (App (App (Val doFor)
@@ -515,7 +515,7 @@ theorem wp_part_loop2On (data : GoSlice) (a b : w64) (xp : E) (xs : List E)
       {{ fun v => iprop(⌜v = executeVal⌝ ∗
         partInv R data a b xp xs i_ptr j_ptr true true) }} := by
   iintro #Hpkg #Hcmp #a #data #cmp HI
-  unfold cmpImplementsOn
+  unfold cmpImplementsP
   unfold partInv
   wp_for HI
   have Hlen2 := HPerm1.length_eq
@@ -573,7 +573,7 @@ theorem wp_peq_loop1On (data : GoSlice) (a b : w64) (xp : E) (xs : List E)
     (Hab_bound : 0 ≤ sint.Z a ∧ sint.Z a < sint.Z b ∧ sint.Z b ≤ xs.length ∧ xs.length ≤ 2 ^ 62)
     (Hlen : xs.length = sint.nat data.len ∧ 0 ≤ sint.Z data.len)
     (HP : ∀ x ∈ xs, P x) :
-    ⊢ isPkgInit (PROP := IProp GF) pkg_id.slices -∗ cmpImplementsOn P R cmp_code -∗
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.slices -∗ cmpImplementsP P R cmp_code -∗
       a_ptr ↦□ a -∗ data_ptr ↦□ data -∗ cmp_ptr ↦□ cmp_code -∗
       peqInv R data a b xp xs i_ptr j_ptr false false -∗
       WP (App (App (App (Val doFor)
@@ -593,7 +593,7 @@ theorem wp_peq_loop1On (data : GoSlice) (a b : w64) (xp : E) (xs : List E)
       {{ fun v => iprop(⌜v = executeVal⌝ ∗
         peqInv R data a b xp xs i_ptr j_ptr true false) }} := by
   iintro #Hpkg #Hcmp #a #data #cmp HI
-  unfold cmpImplementsOn
+  unfold cmpImplementsP
   unfold peqInv
   wp_for HI
   have Hlen2 := HPerm1.length_eq
@@ -649,7 +649,7 @@ theorem wp_peq_loop2On (data : GoSlice) (a b : w64) (xp : E) (xs : List E)
     (Hab_bound : 0 ≤ sint.Z a ∧ sint.Z a < sint.Z b ∧ sint.Z b ≤ xs.length ∧ xs.length ≤ 2 ^ 62)
     (Hlen : xs.length = sint.nat data.len ∧ 0 ≤ sint.Z data.len)
     (HP : ∀ x ∈ xs, P x) :
-    ⊢ isPkgInit (PROP := IProp GF) pkg_id.slices -∗ cmpImplementsOn P R cmp_code -∗
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.slices -∗ cmpImplementsP P R cmp_code -∗
       a_ptr ↦□ a -∗ data_ptr ↦□ data -∗ cmp_ptr ↦□ cmp_code -∗
       peqInv R data a b xp xs i_ptr j_ptr true false -∗
       WP (App (App (App (Val doFor)
@@ -668,7 +668,7 @@ theorem wp_peq_loop2On (data : GoSlice) (a b : w64) (xp : E) (xs : List E)
       {{ fun v => iprop(⌜v = executeVal⌝ ∗
         peqInv R data a b xp xs i_ptr j_ptr true true) }} := by
   iintro #Hpkg #Hcmp #a #data #cmp HI
-  unfold cmpImplementsOn
+  unfold cmpImplementsP
   unfold peqInv
   wp_for HI
   have Hlen2 := HPerm1.length_eq

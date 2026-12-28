@@ -77,7 +77,7 @@ abbrev grpcCfgOk_of_startedM.law : Prop :=
         v3rpc.eofVar ∗
         cfg.TracerOptions' ↦*□ tos ∗ ([∗list] o ∈ tos, otelSrvOptOk o) ∗
         (⌜cfg.EnableDistributedTracing' = false⌝ ∨ ∃ o, ⌜o ∈ tos⌝ ∗ otelSrvProvOpt o) ⊢
-      |==> ∃ C : v3rpc.GrpcCfg GF, v3rpc.grpcCfgOk s C ∗ ⌜C.A = A ∧ C.E = E ∧ C.n = cfg.MaxTxnOps'⌝
+      |={⊤}=> ∃ C : v3rpc.GrpcCfg GF, v3rpc.grpcCfgOk s C ∗ ⌜C.A = A ∧ C.E = E ∧ C.n = cfg.MaxTxnOps'⌝
 
 end laws2
 

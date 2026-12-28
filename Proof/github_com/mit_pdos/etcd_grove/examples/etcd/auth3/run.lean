@@ -306,6 +306,10 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   wp_auto
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
   -- `NewClient(a1, lg)`: the client with no user name, at member 1
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the package's fact
+  ihave #Htracing : tracingOff (GF := GF) $$ []
+  · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.auth.tracingOff_of_init
+    iPkgInit
   wp_apply (wp_NewClient a₁ lg (akV a₁ ρ₁ R₁) Hpe₁.1 (by omega)) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
   icases Hcl with (⟨%Hcerr, #Hnc, #Hctk, -⟩ | %Hcfail)

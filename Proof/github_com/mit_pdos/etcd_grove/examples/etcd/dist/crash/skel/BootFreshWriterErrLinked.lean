@@ -143,13 +143,14 @@ theorem fresh_bhWriterRd [π : NetProtoGS] (lw γl gr : GName) (γs : srvApi.KVS
     iExactEq Hcert; rfl
   iexact HΦ
 
-/-- **`bootstrap` at a first start returns an error that can be read** (`fresh_walkWriter` at `errReadable`). -/
-theorem fresh_walkWriterRd [π : NetProtoGS] (lw γl gr : GName) (γs : srvApi.KVSNames) (L : GooseLocalGS etcdDistGF)
+/-- What the walk takes of the member's stores and callees, with readable errors. -/
+theorem fresh_walkHypsRd [π : NetProtoGS] (lw γl gr : GName) (γs : srvApi.KVSNames) (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hNTT : transport.NewTimeoutTransport.specReadable (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
-    bootstrap.specFreshErr (errReadable (hG := ⟨G, atCtx L⟩)) (memberFreshWriter c d bl i a lw γl gr γs) L := by
+    walkF.hypsErr (errReadable (hG := ⟨G, atCtx L⟩)) (errReadable (hG := ⟨G, atCtx L⟩))
+      (memberFreshWriter c d bl i a lw γl gr γs) L := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   let ℓ := memberWalLoc (memberNameD d i)
   let u := memberDataNU c d bl i
@@ -161,9 +162,6 @@ theorem fresh_walkWriterRd [π : NetProtoGS] (lw γl gr : GName) (γs : srvApi.K
     ⟨Sio, hi, h1, h2, fun p _ => hp p⟩
   have hT : ThreadBoundLe etcdDistGF (2 ^ 29) := ⟨by rw [ht]; unfold etcdThreads; omega⟩
   have hR : ReceiptBoundLe etcdDistGF (2 ^ 60) := ⟨by unfold etcdSteps at hb; omega⟩
-  suffices h : walkF.hypsErr errReadable errReadable (memberFreshWriter c d bl i a lw γl gr γs) L from by
-    intro _ _
-    exact bootstrap.specFreshErr_holds _ L errReadable errReadable errAny_errReadable h
   refine {
     callees := fresh_calleesRd L hNTT
     ex := fun cfg hc => WalU.walU_exist_spec ?_ ℓ L hL cfg hc.2
@@ -222,6 +220,18 @@ theorem fresh_walkWriterRd [π : NetProtoGS] (lw γl gr : GName) (γs : srvApi.K
     exact walfs.wal.wp_DiscardErr errReadable walSrvMr
   · intro _ _ _
     exact walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteableErr errReadable
+
+/-- **`bootstrap` at a first start returns an error that can be read** (`fresh_walkWriter` at `errReadable`). -/
+theorem fresh_walkWriterRd [π : NetProtoGS] (lw γl gr : GName) (γs : srvApi.KVSNames) (L : GooseLocalGS etcdDistGF)
+    (hL : L.goose_go_local_context = lctx)
+    (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
+    (hNTT : transport.NewTimeoutTransport.specReadable (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
+    bootstrap.specFreshErr (errReadable (hG := ⟨G, atCtx L⟩)) (memberFreshWriter c d bl i a lw γl gr γs) L := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro _ _
+  exact bootstrap.specFreshErr_holds _ L errReadable errReadable errAny_errReadable
+    (fresh_walkHypsRd c d bl i a lw γl gr γs L hL ht hb hNTT)
 
 /-- `fresh_callWriter` with readable errors: what the guarded `NewServer` takes. -/
 theorem fresh_callWriterRd [π : NetProtoGS] (lw γl : GName) (γkv : srvApi.KVSNames) (L : GooseLocalGS etcdDistGF)

@@ -336,28 +336,53 @@ theorem present_of_entry {st : OsState} (hw : FsTreeWf st) {j : Ino} {b : GoStri
     have := (htw.2.2.1 j b n he).1
     simp [present, this, he]
 
-/-- `wp_osDirReadNextGenS'`, the read's names after a name `b` being `Nf b`, some of `N` (#92: `os.RemoveAll`'s
-pass shrinks them by each name it reads, `.except rs`, so that its removals between the reads write none of
-them; no write to `N` since `r0` makes the read's state agree on all of `N` now, so on `Nf b` from then on).
-`wp_osDirReadNextGenS'` is its `Nf := fun _ => N`. -/
-theorem wp_osDirReadNextShrinkS (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0 : Nat)
-    (rs : List GoString) (fresh : Bool) (dq : DFrac) (h : NamesH) (P : IProp GF)
+/-- **What a caller knows of the names `N` of the directory `j`**, in the state `st`: nothing logged from `nx` on writes one, and
+`cur` is what each names now. A claim gives it (`namesView_of_namesOf`), and so do two claims, for the names of both
+(`NamesView.pair`): a directory's names may be claimed in parts. (p2-su-main, 2026-12-24) -/
+def NamesView (st : OsState) (j : Ino) (N : NameSet) (nx : Nat) (cur : GoString → Option Node) : Prop :=
+  (∀ x (e : LogEntry), nx ≤ x → st.fs.metaLog[x]? = some e → ∀ b, N.Mem b → ¬ e.op.Writes j b) ∧
+    (∀ b, N.Mem b → st.tree.entry j b = cur b) ∧ nx ≤ st.fs.metaLog.length
+
+theorem namesView_of_namesOf {st : OsState} {j : Ino} {N : NameSet} {h : NamesH}
+    (hh : h = namesOf (st.fs.treeDur, st.fs.metaLog) j N) : NamesView st j N h.next (fun b => h.cur !! b) :=
+  ⟨noWrite_of_next hh (Nat.le_refl _), fun _ hb => entry_of_namesOf hh hb, by
+    rw [hh]; exact namesOf_next_le _ _ _⟩
+
+/-- Two claims on names of `j` show what `b1`, a name of the first, and `b2`, a name of the second, are. -/
+theorem NamesView.pair {st : OsState} {j : Ino} {N1 N2 : NameSet} {n1 n2 : Nat} {c1 c2 : GoString → Option Node}
+    (h1 : NamesView st j N1 n1 c1) (h2 : NamesView st j N2 n2 c2) {b1 b2 : GoString} (hb1 : N1.Mem b1) (hb2 : N2.Mem b2) :
+    NamesView st j (.only [b1, b2]) (max n1 n2) (fun b => if b = b1 then c1 b else c2 b) := by
+  refine ⟨fun x e hx he b hb => ?_, fun b hb => ?_, Nat.max_le.2 ⟨h1.2.2, h2.2.2⟩⟩
+  · rcases List.mem_cons.1 hb with rfl | hb
+    · exact h1.1 x e (Nat.le_trans (Nat.le_max_left _ _) hx) he _ hb1
+    · rw [List.mem_singleton.1 hb]
+      exact h2.1 x e (Nat.le_trans (Nat.le_max_right _ _) hx) he _ hb2
+  · by_cases hbb : b = b1
+    · subst hbb; simp only [↓reduceIte]; exact h1.2.1 _ hb1
+    · simp only [hbb, ↓reduceIte]
+      rcases List.mem_cons.1 hb with h | hb
+      · exact absurd h hbb
+      · rw [List.mem_singleton.1 hb]; exact h2.2.1 _ hb2
+
+/-- `wp_osDirReadNextShrinkS` with any resource `F` of the caller which shows what the names `N` are (`NamesView`) and `QP` of the
+state, in place of one claim on `N` (a restarted member's data directory, whose name `member` and other names are claimed apart). -/
+theorem wp_osDirReadNextViewS (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0 : Nat)
+    (rs : List GoString) (fresh : Bool) (F : IProp GF) (nx : Nat) (cur : GoString → Option Node)
     (QP : OsState → Prop) (WGone : Prop)
-    (hP : ∀ st Γn, st.fs.roots = R → NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
-      ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗ P -∗ ⌜QP st⌝)
+    (hF : ∀ st Γn, st.fs.roots = R → NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
+      ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗ F -∗ ⌜NamesView st j N nx cur ∧ QP st⌝)
     (hgone : ∀ st, FsTreeWf st → QP st → ¬ Reach st.fs.roots st.tree j → WGone)
-    (hfr : fresh = true → rs = []) (hr0 : fresh = false → h.next ≤ r0)
+    (hfr : fresh = true → rs = []) (hr0 : fresh = false → nx ≤ r0)
     (Nf : GoString → NameSet) (hNf : ∀ b x, (Nf b).Mem x → N.Mem x)
     (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗
-      osDirFdS (L := L) fd j (if fresh then .idle else .reading N r0 rs) -∗
-      osNames (L := L) j N dq h -∗ P -∗
-      (∀ v, osNames (L := L) j N dq h -∗ P -∗
-        (∃ r0', ⌜fresh = false → r0' = r0⌝ ∗ ⌜fresh = true → h.next ≤ r0'⌝ ∗
-          ((∃ b, ⌜v = rdName b ∧ NameOk b ∧ (N.Mem b → (h.cur !! b).isSome ∧ b ∉ rs) ∧
+      osDirFdS (L := L) fd j (if fresh then .idle else .reading N r0 rs) -∗ F -∗
+      (∀ v, F -∗
+        (∃ r0', ⌜fresh = false → r0' = r0⌝ ∗ ⌜fresh = true → nx ≤ r0'⌝ ∗
+          ((∃ b, ⌜v = rdName b ∧ NameOk b ∧ (N.Mem b → (cur b).isSome ∧ b ∉ rs) ∧
               (N.Mem b → PathFits b)⌝ ∗
               osDirFdS (L := L) fd j (.reading (Nf b) r0' (b :: rs))) ∨
-           (⌜v = rdEnd ∧ ∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs⌝ ∗
+           (⌜v = rdEnd ∧ ∀ b, N.Mem b → (cur b).isSome → b ∈ rs⌝ ∗
               osDirFdS (L := L) fd j .done) ∨
            (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e ∧ (e = ENOENT → WGone) ∧ (FsNoErrIno → e = ENOENT)⌝ ∗
               osDirFdS (L := L) fd j (.reading N r0' rs)))) -∗
@@ -365,7 +390,7 @@ theorem wp_osDirReadNextShrinkS (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (
       WP (ExternalOp fsExt.name "DirReadNext" (Val (#fd))) @ s; E {{ Φ }} := by
   let ph : DirPhS := if fresh then .idle else .reading N r0 rs
   let r0F : Nat → Nat := fun n => if fresh then n else r0
-  let Q0 : OsState → Prop := fun st => h = namesOf (st.fs.treeDur, st.fs.metaLog) j N
+  let Q0 : OsState → Prop := fun st => NamesView st j N nx cur
   let Q : OsState → Prop := fun st => Q0 st ∧ QP st
   have hnd : ph ≠ .done := by cases fresh <;> simp [ph]
   -- the read as the step finds it: at `idle`, begun now; else as it was
@@ -393,7 +418,7 @@ theorem wp_osDirReadNextShrinkS (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (
         rw [hrd] at hcur hph
         simp only [OsDirRead.cur, Option.some.injEq, Prod.mk.injEq] at hcur
         obtain ⟨rfl, rfl, rfl⟩ := hcur
-        exact hph.2.2.2 (noWrite_of_next hQ.1 (hr0 hf))
+        exact hph.2.2.2 (fun x e hx => hQ.1.1 x e (Nat.le_trans (hr0 hf) hx))
       | _ => rw [hrd] at hph; simp [PhOkS] at hph
   have hok : ∀ st (u s r : GoString → Bool) (rs' : List GoString), FsTreeWf st → Q st →
       (∀ b, N.Mem b → u b = present st j b ∧ s b = present st j b ∧ r b = decide (b ∈ rs')) →
@@ -412,16 +437,12 @@ theorem wp_osDirReadNextShrinkS (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (
     simp only [ph, hf, Bool.false_eq_true, if_false] at hph
     cases rd <;> simp [PhOkS] at hph
     exact hph.1
-  iintro #Hinv #Hsi Hfd Hn HP HΦ
-  iapply wp_dirReadS R fd j ph iprop(osNames (L := L) j N dq h ∗ P) Q
+  iintro #Hinv #Hsi Hfd HF HΦ
+  iapply wp_dirReadS R fd j ph F Q
     (fun n b => .reading (Nf b) (r0F n) (b :: rs)) (fun n => .reading N (r0F n) rs)
-    (fun _ b => NameOk b ∧ (N.Mem b → (h.cur !! b).isSome ∧ b ∉ rs) ∧ (N.Mem b → PathFits b))
-    (∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs) (fun n => h.next ≤ n)
-    (fun st Γn hR hcoh => by
-      iintro HA ⟨Hn, HP⟩
-      icases osNames_auth L hcoh j N dq h $$ HA Hn with %h1
-      icases hP st Γn hR hcoh $$ HA HP with %h2
-      ipureintro; exact ⟨h1, h2⟩)
+    (fun _ b => NameOk b ∧ (N.Mem b → (cur b).isSome ∧ b ∉ rs) ∧ (N.Mem b → PathFits b))
+    (∀ b, N.Mem b → (cur b).isSome → b ∈ rs) (fun n => nx ≤ n)
+    hF
     (fun st df u s r b hw _ hph hQ hcur hsb hrb => by
       obtain ⟨hm, hs, hus⟩ := hstart st df u s r hw hph hQ hcur
       refine ⟨hok st u s _ (b :: rs) hw hQ (fun b' hb' => ?_) hs hus ?_ (Nf b) (hNf b), hs b hsb, fun hb => ?_,
@@ -432,7 +453,7 @@ theorem wp_osDirReadNextShrinkS (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (
       · exact hle st _ hph
       · obtain ⟨-, h2, h3⟩ := hm b hb
         rw [h2] at hsb
-        rw [← entry_of_namesOf hQ.1 hb]
+        rw [← hQ.1.2.1 b hb]
         refine ⟨?_, ?_⟩
         · simp only [present, Bool.and_eq_true] at hsb; exact hsb.2
         · rw [h3] at hrb; simpa using hrb
@@ -445,7 +466,7 @@ theorem wp_osDirReadNextShrinkS (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (
     (fun st df u s r hw _ hph hQ hcur hall => by
       obtain ⟨hm, -, -⟩ := hstart st df u s r hw hph hQ hcur
       intro b hb hsome
-      rw [← entry_of_namesOf hQ.1 hb] at hsome
+      rw [← hQ.1.2.1 b hb] at hsome
       obtain ⟨h1, -, h3⟩ := hm b hb
       have hp := present_of_entry hw hsome
       have := hall b (by rw [h1]; exact hp) hp
@@ -453,14 +474,11 @@ theorem wp_osDirReadNextShrinkS (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (
     (fun st df u s r hw _ hph hQ hcur => by
       obtain ⟨hm, hs, hus⟩ := hstart st df u s r hw hph hQ hcur
       exact hok st u s r rs hw hQ hm hs hus (hle st _ hph) N (fun _ h => h))
-    (fun st _ hQ => by rw [hQ.1]; exact namesOf_next_le _ _ _)
+    (fun st _ hQ => hQ.1.2.2)
     WGone (fun st hw hQ hr => hgone st hw hQ.2 hr)
-    hnd hE hE' Φ $$ Hinv Hsi Hfd [Hn HP]
-  · isplitl [Hn]
-    · iexact Hn
-    · iexact HP
-  iintro %v ⟨Hn, HP⟩ ⟨%n, %hn, Hv⟩
-  iapply HΦ $$ %v Hn HP
+    hnd hE hE' Φ $$ Hinv Hsi Hfd HF
+  iintro %v HF ⟨%n, %hn, Hv⟩
+  iapply HΦ $$ %v HF
   iexists r0F n
   isplitr
   · ipureintro; intro hf; simp [r0F, hf]
@@ -470,6 +488,47 @@ theorem wp_osDirReadNextShrinkS (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (
   · ileft; iexists b; iframe Hfd; ipureintro; exact ⟨hv, hb⟩
   · iright; ileft; iframe Hfd; ipureintro; exact ⟨hv, hd⟩
   · iright; iright; iexists e; iframe Hfd; ipureintro; exact he
+
+/-- `wp_osDirReadNextGenS'`, the read's names after a name `b` being `Nf b`, some of `N` (#92: `os.RemoveAll`'s
+pass shrinks them by each name it reads, `.except rs`, so that its removals between the reads write none of
+them; no write to `N` since `r0` makes the read's state agree on all of `N` now, so on `Nf b` from then on).
+`wp_osDirReadNextGenS'` is its `Nf := fun _ => N`. -/
+theorem wp_osDirReadNextShrinkS (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0 : Nat)
+    (rs : List GoString) (fresh : Bool) (dq : DFrac) (h : NamesH) (P : IProp GF)
+    (QP : OsState → Prop) (WGone : Prop)
+    (hP : ∀ st Γn, st.fs.roots = R → NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
+      ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗ P -∗ ⌜QP st⌝)
+    (hgone : ∀ st, FsTreeWf st → QP st → ¬ Reach st.fs.roots st.tree j → WGone)
+    (hfr : fresh = true → rs = []) (hr0 : fresh = false → h.next ≤ r0)
+    (Nf : GoString → NameSet) (hNf : ∀ b x, (Nf b).Mem x → N.Mem x)
+    (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗
+      osDirFdS (L := L) fd j (if fresh then .idle else .reading N r0 rs) -∗
+      osNames (L := L) j N dq h -∗ P -∗
+      (∀ v, osNames (L := L) j N dq h -∗ P -∗
+        (∃ r0', ⌜fresh = false → r0' = r0⌝ ∗ ⌜fresh = true → h.next ≤ r0'⌝ ∗
+          ((∃ b, ⌜v = rdName b ∧ NameOk b ∧ (N.Mem b → (h.cur !! b).isSome ∧ b ∉ rs) ∧
+              (N.Mem b → PathFits b)⌝ ∗
+              osDirFdS (L := L) fd j (.reading (Nf b) r0' (b :: rs))) ∨
+           (⌜v = rdEnd ∧ ∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs⌝ ∗
+              osDirFdS (L := L) fd j .done) ∨
+           (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e ∧ (e = ENOENT → WGone) ∧ (FsNoErrIno → e = ENOENT)⌝ ∗
+              osDirFdS (L := L) fd j (.reading N r0' rs)))) -∗
+        Φ v) -∗
+      WP (ExternalOp fsExt.name "DirReadNext" (Val (#fd))) @ s; E {{ Φ }} := by
+  iintro #Hinv #Hsi Hfd Hn HP HΦ
+  iapply wp_osDirReadNextViewS R fd j N r0 rs fresh iprop(osNames (L := L) j N dq h ∗ P) h.next (fun b => h.cur !! b) QP WGone
+    (fun st Γn hR hcoh => by
+      iintro HA ⟨Hn, HP⟩
+      icases osNames_auth L hcoh j N dq h $$ HA Hn with %h1
+      icases hP st Γn hR hcoh $$ HA HP with %h2
+      ipureintro; exact ⟨namesView_of_namesOf h1, h2⟩)
+    hgone hfr hr0 Nf hNf hE hE' Φ $$ Hinv Hsi Hfd [Hn HP]
+  · isplitl [Hn]
+    · iexact Hn
+    · iexact HP
+  iintro %v ⟨Hn, HP⟩ Hv
+  iapply HΦ $$ %v Hn HP Hv
 
 /-- `wp_osDirReadNextS'` with a further resource `P` of the caller, which shows `QP` of the state;
 an `ENOENT` gives `WGone`, which a state of `QP` where `j` is removed shows; a name of the claim it

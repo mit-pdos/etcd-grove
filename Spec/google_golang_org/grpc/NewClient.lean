@@ -65,11 +65,12 @@ scheme the options set (`withDefaultScheme(s)`, `.defaultScheme s`) is a lower-c
 `withDefaultScheme` passes `"passthrough"`. A target and options satisfying `dialTargetNoErr`
 also exclude failure at construction, without any promise that a later RPC succeeds. (#102, 2026-12-25) The dial
 uses no proxy (`grpcDialDirect`: `WithNoProxy()`, a loopback literal, or no proxy variable in the environment);
-until then the spec said nothing of it, and a proxied connection's `CONNECT` was not grpc's client protocol. -/
+until then the spec said nothing of it, and a proxied connection's `CONNECT` was not grpc's client protocol. (#102, 2026-12-25) grpc's `EnableTracing` is `false`
+for good (`tracingOff`). -/
 abbrev grpc.NewClient.spec : Prop :=
   ∀ (target : GoString) (sl : GoSlice) (ds : List GrpcDialOpt) (rb : GoInterface)
     (scheme : GoString) (addrs : List GoString) (Ok : IProp GF → Prop) (Q : GrpcMd → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ dialOptsAt sl ds ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ tracingOff ∗ dialOptsAt sl ds ∗
       ⌜dialCredsInsecure ds⌝ ∗ ⌜∀ s, GrpcDialOpt.defaultScheme s ∈ ds → grpcSchemeOk s⌝ ∗
       dialTargetOk ds target rb scheme addrs ∗
       ([∗list] pc ∈ credsOfDial ds, perRPCCredsOk pc Ok Q) ∗ grpcDialDirect ds target }}

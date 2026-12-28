@@ -1,0 +1,6 @@
+# (real start-up, p2-su-omit stage 2) in etcdmain's import closure for its package initializer: its variables; and
+# (etcdmain's package initializer, 2026-12-25) with bodies, the writer that pflag's `writeAsCSV` runs to print the default value of a
+# `[]string` flag (`Writer.Error`, `WriteAll` and the reader stay names only: nothing translated calls them).
+translate = ["!*", "ErrBareQuote", "ErrQuote", "ErrFieldCount", "ErrTrailingComma", "errInvalidDelim",
+  "Writer", "NewWriter", "Writer.Write", "Writer.Flush", "Writer.fieldNeedsQuotes", "validDelim"]
+imports = ["!*", "bufio", "errors", "io", "strings", "unicode", "unicode/utf8"]

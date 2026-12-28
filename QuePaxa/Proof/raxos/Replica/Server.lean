@@ -200,6 +200,8 @@ theorem Server.setupgRPC.wp_proof (γ : QNames) (c : QConf) (k : Nat) (s : Loc) 
     ihave #Hdirg : EtcdGrove.grpcDialDirect (GF := GF) [GrpcDialOpt.insecure] (recAddr (sint.nat i + 1)) $$ []
     · iunfold EtcdGrove.grpcDialDirect
       iright; iright; iexact Hnpx
+    ihave #Htracing : EtcdGrove.tracingOff (GF := GF) $$ []
+    · iapply raxos.replica.src.tracingOff_of_init; iPkgInit
     wp_apply gsp.Dial (recAddr (sint.nat i + 1)) (slice.mk ol (W64 1) (W64 1)) [GrpcDialOpt.insecure] anyRes
       as %cc %err ⟨%He, #Hcc0, -, -⟩
     · iframe #
