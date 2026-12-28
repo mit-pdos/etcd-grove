@@ -110,46 +110,72 @@ theorem apply.newApplierV3Backend.wp_proof
   iunfold apply.applierTriples
   isplitr
   · imodintro
-    iintro %r %rq %o %log %F %Pre %Q %Post %info
+    iintro %r %rq %o %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hPut E Ch p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
-    iframe Hpre Htt
-    iframe #
+    ihave ⟨Htt, Hbk⟩ := apply.applyTokC_lend _ _ $$ Htt
+    iapply (hPut E Ch p r rq o log F Pre Q Post info) $$ [Hpre Htt]
+    · iframe Hpre Htt
+      iframe #
+    inext
+    iintro %resp %trace %err ⟨H1, Htr, Htt⟩
+    iapply HΦ'
+    iframe H1 Htr
+    iapply Hbk $$ Htt
   isplitr
   · imodintro
-    iintro %r %rq %o %log %F %Pre %Q %Post %info
+    iintro %r %rq %o %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hDeleteRange E Ch p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
-    iframe Hpre Htt
-    iframe #
+    ihave ⟨Htt, Hbk⟩ := apply.applyTokC_lend _ _ $$ Htt
+    iapply (hDeleteRange E Ch p r rq o log F Pre Q Post info) $$ [Hpre Htt]
+    · iframe Hpre Htt
+      iframe #
+    inext
+    iintro %resp %trace %err ⟨H1, Htr, Htt⟩
+    iapply HΦ'
+    iframe H1 Htr
+    iapply Hbk $$ Htt
   isplitr
   · imodintro
-    iintro %r %rq %o %log %info
+    iintro %r %rq %o %log %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
-    iapply (hRange E Ch p r rq o log info) $$ [Hpre Htt] HΦ'
-    iframe Hpre Htt
-    iframe #
+    ihave ⟨Htt, Hbk⟩ := apply.applyTokC_lend _ _ $$ Htt
+    iapply (hRange E Ch p r rq o log info) $$ [Hpre Htt]
+    · iframe Hpre Htt
+      iframe #
+    inext
+    iintro %resp %trace %err ⟨H1, Htr, Htt⟩
+    iapply HΦ'
+    iframe H1 Htr
+    iapply Hbk $$ Htt
   isplitr
   · imodintro
-    iintro %r %skip %rq %t %log %F %Pre %Q %Post %info
+    iintro %r %skip %rq %t %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hTxn E Ch p r skip rq t log F Pre Q Post info) $$ [Hpre Htt] HΦ'
-    iframe Hpre Htt
-    iframe #
+    ihave ⟨Htt, Hbk⟩ := apply.applyTokC_lend _ _ $$ Htt
+    iapply (hTxn E Ch p r skip rq t log F Pre Q Post info) $$ [Hpre Htt]
+    · iframe Hpre Htt
+      iframe #
+    inext
+    iintro %resp %trace %err ⟨H1, Htr, Htt⟩
+    iapply HΦ'
+    iframe H1 Htr
+    iapply Hbk $$ Htt
   isplitr
   · imodintro
-    iintro %r %rq %id %log %T %rs %Pre %Q %Post %info
+    iintro %r %rq %id %log %T %rs %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
+    ihave ⟨Htt, Hbk⟩ := apply.applyTokC_lend _ _ $$ Htt
     iapply (hLeaseRevoke E Ch p r rq id log T rs Pre Q Post info) $$ [Hpre Htt]
     · iframe Hpre Htt
       iframe #
     inext
     iintro %resp %err ⟨Htt, H1⟩
+    ihave Htt := Hbk $$ Htt
     iapply HΦ'
     iframe
   isplitr

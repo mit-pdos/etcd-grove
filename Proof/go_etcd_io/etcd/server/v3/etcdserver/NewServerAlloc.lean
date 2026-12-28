@@ -224,7 +224,10 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
     (lt : LeaseTimeNames := {})
     -- (#90 pg77 (d), pg79) the promotion extension of the KV names' constants not negative (`kvInv`'s last
     -- conjunct; the deployments' `D = 10^9`, `lease.minTTLCfg_of`)
-    (hD : 0 ≤ lt.D := by decide) :
+    (hD : 0 ≤ lt.D := by decide)
+    -- (2026-12-28) whether a member may answer the peers' `/leases/internal` (`SrvRaft.lans`), the caller's choice:
+    -- `false` only for a cluster that serves no peer handler
+    (lans : Bool := true) :
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ |={⊤}=> ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         kvWlIs γk wl ∗
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
@@ -235,7 +238,7 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
           γk.au = false ∧ γk.clk = clk ∧ (γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt)⌝ ∗
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s;
         -- until then `¬ clusterNoSnap γ.cl`, the `ns = false` instance)
-        ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗ ⌜γ.cl.leaderIds = GMap.listToSet ps⌝ ∗
+        ⌜(clusterNoSnap γ.cl ↔ ns = true) ∧ γ.lans = lans⌝ ∗ ⌜γ.cl.leaderIds = GMap.listToSet ps⌝ ∗
         srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
         kvInv ⟨γ, [], W64 0⟩ γk ∗
         etcdKV γk (kvModelSt γk (bootEntries γ.boot)) ∗
@@ -322,11 +325,11 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
   · inext; iapply srvSnapsReg_nil; iexact Hsm
   -- the server's raft names over it, its log of requested entries at the bootstrap log
   imod (srvLogInv_alloc (GF := GF) cl ps (srvRule (W64 0) (LogEntry.toEntries boot 0))
-      (LogEntry.toEntries boot 0) reg sl false lt.mt (bootEntries (LogEntry.toEntries boot 0)) ⊤
+      (LogEntry.toEntries boot 0) reg sl false lt.mt lans (bootEntries (LogEntry.toEntries boot 0)) ⊤
       hidx hnf hnn hccL) $$ [Hops]
     with ⟨%γ, %Hγ, #Hli, HL, #Hlb0, Hfresh, Hrdf⟩
   · rw [bootEntries_toLE]; iexact Hops
-  obtain ⟨hcl, hvs, hrule, hbt, hreg, hsl, hao, hmtγ⟩ := Hγ
+  obtain ⟨hcl, hvs, hrule, hbt, hreg, hsl, hao, hmtγ, hlansγ⟩ := Hγ
   ihave #Hfits : iprop(readyFits (GF := GF) cl srvClusterN) $$ []
   · iapply readyFits_intro
     rw [Hbl]; exact Hrb2
@@ -423,7 +426,7 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
   · ipureintro
     exact ⟨hvs, hrule, hbt, hreg, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   isplitr
-  · ipureintro; rw [hcl]; exact Hns
+  · ipureintro; rw [hcl]; exact ⟨Hns, hlansγ⟩
   isplitr
   · ipureintro; rw [hcl]; exact Hleaders
   isplitl [Hps Hfs Hsd Hboots Hslots]
@@ -478,7 +481,9 @@ theorem srvClusterBoot_allocG (ps : List w64) (ctxs : List (List w8)) (boot : Li
     -- (auth-lease S4, D-k) raft's no-snapshot mode, the caller's choice (`cluster_alloc_ns`'s)
     (ns : Bool := false)
     -- (#90 pg25, S7a) the KV names' clock name, the caller's (its guarded mirror the premise)
-    (clk : GName := 0) :
+    (clk : GName := 0)
+    -- (2026-12-28) as `srvClusterBoot_allocGW`'s
+    (lans : Bool := true) :
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ |={⊤}=> ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
           γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
@@ -488,7 +493,7 @@ theorem srvClusterBoot_allocG (ps : List w64) (ctxs : List (List w8)) (boot : Li
           γk.au = false⌝ ∗
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s;
         -- until then `¬ clusterNoSnap γ.cl`, the `ns = false` instance)
-        ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
+        ⌜(clusterNoSnap γ.cl ↔ ns = true) ∧ γ.lans = lans⌝ ∗
         srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
         kvInv ⟨γ, [], W64 0⟩ γk ∗
         etcdKV γk (kvModelSt γk (bootEntries γ.boot)) ∗
@@ -508,7 +513,7 @@ theorem srvClusterBoot_allocG (ps : List w64) (ctxs : List (List w8)) (boot : Li
         [∗list] id ∈ ps, idPfxTok gen (idPfxOf (W16 (uint.Z id))) := by
   iintro #Htie
   imod (srvClusterBoot_allocGW (GF := GF) ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz cret lm gp gps
-      hgps ns none clk) $$ Htie with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, -, %Hγ, Hns, -, Hsrl, Hkv, Hetcd, Hcl, H0, Hpm, Hrc,
+      hgps ns none clk (lans := lans)) $$ Htie with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, -, %Hγ, Hns, -, Hsrl, Hkv, Hetcd, Hcl, H0, Hpm, Hrc,
       Hms, Hwns, Htoks, -⟩
   imodintro
   iexists γ, issued, cnt, wn, fs, gen, γk
@@ -561,7 +566,10 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
     (clk : GName := 0)
     -- (#90 pg77 (d), pg79) the promotion extension of the KV names' constants not negative (`kvInv`'s last
     -- conjunct; the deployments' `D = 10^9`, `lease.minTTLCfg_of`)
-    (hD : 0 ≤ lt.D := by decide) :
+    (hD : 0 ≤ lt.D := by decide)
+    -- (2026-12-28) whether a member may answer the peers' `/leases/internal` (`SrvRaft.lans`), the caller's choice:
+    -- `false` only for a cluster that serves no peer handler
+    (lans : Bool := true) :
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
@@ -572,7 +580,7 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
           γk.au = false ∧ (γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt)⌝ ∗
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s;
         -- until then `¬ clusterNoSnap γ.cl`, the `ns = false` instance)
-        ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
+        ⌜(clusterNoSnap γ.cl ↔ ns = true) ∧ γ.lans = lans⌝ ∗
         srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
         kvInv ⟨γ, [], W64 0⟩ γk ∗
         -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
@@ -598,7 +606,7 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
   letI := srvAnyStor (GF := GF)
   iintro #Htie #Hmarsh
   imod (srvClusterBoot_allocGW (GF := GF) ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz cret lm gp gps
-      hgps ns none clk lt hD) $$ Htie
+      hgps ns none clk lt hD lans) $$ Htie
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, #Hpin, %Hγ, %Hns, -, #Hsrl, #Hkv, Hetcd, #Hcl, #H0, #Hpm, #Hrc,
       Hms, Hwns, Htoks, Hspr, -⟩
   imod (idPfxInvs_alloc (GF := GF) gen (fun id : w64 => idPfxOf (W16 (uint.Z id))) ⊤ ps) $$ Htoks

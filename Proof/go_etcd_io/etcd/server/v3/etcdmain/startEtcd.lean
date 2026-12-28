@@ -205,7 +205,7 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     wp_apply wp_StopNotify srv dch $$ []
     · iexact Hdn
     try wp_auto
-    icases Hshared with ⟨-, -, -, -, ⟨%errc, #Hef, #Herrc⟩⟩
+    icases Hshared with ⟨-, -, -, -, -, ⟨%errc, #Hef, #Herrc⟩⟩
     wp_apply wp_Err e DFrac.discard errc $$ [] as -
     · iexact Hef
     try wp_auto
@@ -233,7 +233,7 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     wp_apply wp_StopNotify srv dch $$ []
     · iexact Hdn
     try wp_auto
-    icases Hshared with ⟨-, -, -, -, ⟨%errc, #Hef, #Herrc⟩⟩
+    icases Hshared with ⟨-, -, -, -, -, ⟨%errc, #Hef, #Herrc⟩⟩
     wp_apply wp_Err e DFrac.discard errc $$ [] as -
     · iexact Hef
     try wp_auto

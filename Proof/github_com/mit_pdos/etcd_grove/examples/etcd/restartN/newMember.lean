@@ -72,6 +72,8 @@ theorem newMember.wp_proof
     newMember.spec (GF := GF) (hG := hG) := by
   intro N s name peerAddr client peer ρ E₀ lg γn id RcB RcN Hmux Hown
   wp_start as ⟨Htok, Hmb, #Hpeer, Haddr, Hpown⟩
+  iunfold etcdstart.raftPeerAt at Hpown
+  icases Hpown with ⟨%Hlans, Hpown⟩
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   ihave #Ppkg : isPkgInit (PROP := IProp GF)
@@ -99,7 +101,7 @@ theorem newMember.wp_proof
   -- the listener serves the peer address with the raft protocol
   imod (http.httpListenerAt_of_listener lis peerAddr (raftProto (netRh γn))) $$ Hlis Hpown with Hlis
   -- `&raftSwap{mu: new(sync.Mutex), h: s.RaftHandler()}`
-  wp_apply (wp_RaftHandler Hmux s γn id τ peerAddr Hown) as %h ⟨%_, #Hh⟩
+  wp_apply (wp_RaftHandler Hmux s γn id τ peerAddr Hlans Hown) as %h ⟨%_, #Hh⟩
   · iframe #
   -- the swap's ghost state, from the member's serving copies, and its mutex
   imod sw_alloc γn τ http.httpProcSlots $$ HServeR with ⟨%γS, %c, %b', %Hn, #HG, Hcur, Htoks⟩
@@ -152,6 +154,7 @@ theorem newMember.wp_proof
   iexists _, peer
   iframe «$r0»
   iframe #
+  ipureintro; exact Hlans
 
 theorem restartMember.wp_proof
     (wp_build : build.specRestart (GF := GF) (hG := hG))
@@ -163,7 +166,7 @@ theorem restartMember.wp_proof
     ThB RcB RcN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hsrt Hpf Hcf HnL Hdbo Hmux
   wp_start as ⟨#Hzlg, Htok, Hrec, #Hcl, #Hsls, #Hboot, #Hcci, Hrr, #Hnet, #Hrfs, #Hvoff⟩
   iunfold memberRec at Hrec
-  icases Hrec with ⟨%sw, %peer, Hm, #Hpeer, #Hsw⟩
+  icases Hrec with ⟨%sw, %peer, Hm, #Hpeer, #Hsw, %Hlans⟩
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   (try wp_auto)
@@ -189,7 +192,7 @@ theorem restartMember.wp_proof
     rw [netRh_owner]
     exact netOwner_of_mem γn.dir (by rw [Hγn2]; exact Hdirok.2.1) id peerAddr
       (by rw [Hγn2]; exact Hdir)
-  wp_apply (wp_RaftHandler Hmux s γn id τ peerAddr Hown) as %h ⟨%_, #Hh⟩
+  wp_apply (wp_RaftHandler Hmux s γn id τ peerAddr Hlans Hown) as %h ⟨%_, #Hh⟩
   · iframe #
   wp_apply (wp_set sw γS γn peerAddr h τ) $$ [HServeR]
   · iframe; iframe #

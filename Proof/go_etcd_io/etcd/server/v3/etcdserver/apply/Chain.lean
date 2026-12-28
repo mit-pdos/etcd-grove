@@ -3546,6 +3546,64 @@ def alarmReplyIs (am : AlarmModel) (S : AlarmSet) (resp : Loc) : IProp GF :=
   iprop(∃ ms : List EtcdPb.AlarmMemC, ⌜ms.Perm ((alarmReplyOf am S).map alarmMemOf)⌝ ∗
     EtcdPb.alarmRespOwnC resp ⟨none, ms, []⟩)
 
+/-- **The KV methods' contract without the write token is not of the mode `on`** (#102 item 6). In the mode `on` the auth
+applier's checks can also find the store closed (`auth.authStopped`), which only a caller that holds the store's write
+token excludes (`applyTokC`): there `dispatch` sends a KV request through the triples at the latest state
+(`applierKVL`). -/
+def kvNotOn (M : auth.AuthMode) : Prop := ∀ γa, M ≠ .on γa
+
+/-- **What a KV method borrows from the apply thread** (#102 item 6): its token (`applyTok`) and its hold on the auth
+store, given back at the same `γc`: in the mode `on`, the store's write token on the backend named `γc`
+(`auth.authWHeldM`), otherwise nothing. The apply thread holds the write token between requests (it is part of
+`auth.latestResC`), and `authStore.Close` takes it, so a request applied with it never finds the store closed. -/
+def applyTokC (E : AEnv GF) (γc : auth.AuthBkNames) : IProp GF := iprop(applyTok E ∗ auth.authWHeldM E.authMode γc)
+
+/-- A method that needs only the thread's token. -/
+theorem applyTokC_lend (E : AEnv GF) (γc : auth.AuthBkNames) :
+    applyTokC E γc ⊢ applyTok E ∗ (applyTok E -∗ applyTokC E γc) := by
+  unfold applyTokC
+  iintro ⟨Ht, Hh⟩
+  iframe Ht
+  iintro Ht
+  iframe
+
+/-- Outside the mode `on`, the thread's token is all. -/
+theorem applyTokC_notOn (E : AEnv GF) (γc : auth.AuthBkNames) (h : kvNotOn E.authMode) :
+    applyTokC E γc ⊣⊢ applyTok E := by
+  have hh : auth.authWHeldM (GF := GF) E.authMode γc = iprop(True) := by
+    cases hM : E.authMode with
+    | on γa => exact absurd hM (h γa)
+    | offN _ => rfl
+    | any => rfl
+  unfold applyTokC
+  rw [hh]
+  constructor
+  · iintro ⟨H, -⟩; iexact H
+  · iintro H; iframe
+
+/-- **The apply thread's checks never find the store closed**: with the hold on the auth store, an answer of the auth
+applier's check is the auth package's own, with its verdict. -/
+theorem authCheckOut_held (E : AEnv GF) (γc : auth.AuthBkNames) (V : IProp GF) (err : GoInterface) :
+    applyTokC E γc ∗ authCheckOut E.authMode V err ={⊤}=∗
+      applyTokC E γc ∗ authApplyErrIs err ∗ V := by
+  unfold authCheckOut
+  iintro ⟨Htt, H1, (⟨H2, HV⟩ | #Hs)⟩
+  · imodintro
+    unfold authApplyErrIs
+    iframe
+  ihave %hs := authStopped_ne E.authMode err $$ Hs
+  iunfold auth.authStopped at Hs
+  icases Hs with ⟨-, #Hsh, -, #Hci⟩
+  unfold applyTokC
+  icases Htt with ⟨-, Hw⟩
+  imod (auth.authShut_wHeldM E.authMode γc hs.2) $$ Hci Hw Hsh with Hf
+  iexfalso; iexact Hf
+
+/-- **The resource family `L` lends the hold on the auth store** (`applyTokC`'s), at every history. -/
+def lendsHeld (E : AEnv GF) (L : List auth.AuthState → IProp GF) : Prop :=
+  ∀ hs : List auth.AuthState, L hs ⊢
+    ∃ γc : auth.AuthBkNames, auth.authWHeldM E.authMode γc ∗ (auth.authWHeldM E.authMode γc -∗ L hs)
+
 /-- **The alarm writers' close** at the rest model `rs` and the request `am` (as `clusterClV`): the backend's `rbCloseS` at
 the environment's `PrB`, from the alarm bucket at `rs` to its contents after `am`. -/
 def alarmCl (E : AEnv GF) (am : AlarmModel) (rs : RestM) (Q Post : IProp GF) : mvcc.KBReal → IProp GF :=
@@ -3579,40 +3637,40 @@ request's principal (`principalOf rq`), takes them back at any, and says its adm
 for it (`adminPass`); `Compaction` (`cmpTriple`, M2's apply side, 2026-10-31). -/
 def applierTriples (E : AEnv GF) (Ch : KChan GF) (c : Chain) (ai : GoInterfaceOk) : IProp GF :=
   iprop(
-    -- the KV methods
+    -- the KV methods (with the apply thread's hold on the auth store: `applyTokC`)
     □ (∀ (r : Loc) (rq : IRRModel) (o : OpFull) (log F : mvcc.Log) (Pre Q Post : IProp GF)
-        (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-      {{ applyTok E ∗ putPre E Ch c (.ok ai) info r rq o log Pre Q Post ∗ kvLogLb E.γs F }}
+        (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (γc : auth.AuthBkNames),
+      {{ applyTokC E γc ∗ putPre E Ch c (.ok ai) info r rq o log Pre Q Post ∗ kvLogLb E.γs F }}
         (App (Val #(methods ai.ty go!"Put" ai.v)) (Val #r))
       {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
-          kvPostF E c (.ok ai) info rq log F (putAnswerIs log o resp err) Pre Post ∗ traceRes trace ∗ applyTok E }}) ∗
+          kvPostF E c (.ok ai) info rq log F (putAnswerIs log o resp err) Pre Post ∗ traceRes trace ∗ applyTokC E γc }}) ∗
     □ (∀ (r : Loc) (rq : IRRModel) (o : OpFull) (log F : mvcc.Log) (Pre Q Post : IProp GF)
-        (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-      {{ applyTok E ∗ deletePre E Ch c (.ok ai) info r rq o log Pre Q Post ∗ kvLogLb E.γs F }}
+        (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (γc : auth.AuthBkNames),
+      {{ applyTokC E γc ∗ deletePre E Ch c (.ok ai) info r rq o log Pre Q Post ∗ kvLogLb E.γs F }}
         (App (Val #(methods ai.ty go!"DeleteRange" ai.v)) (Val #r))
       {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
-          kvPostF E c (.ok ai) info rq log F (deleteAnswerIs log o resp err) Pre Post ∗ traceRes trace ∗ applyTok E }}) ∗
+          kvPostF E c (.ok ai) info rq log F (deleteAnswerIs log o resp err) Pre Post ∗ traceRes trace ∗ applyTokC E γc }}) ∗
     □ (∀ (r : Loc) (rq : IRRModel) (o : OpFull) (log : mvcc.Log)
-        (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-      {{ applyTok E ∗ rangePre E c (.ok ai) info r rq o log }}
+        (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (γc : auth.AuthBkNames),
+      {{ applyTokC E γc ∗ rangePre E c (.ok ai) info r rq o log }}
         (App (Val #(methods ai.ty go!"Range" ai.v)) (Val #r))
       {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
-          rangePost E c (.ok ai) info rq o log resp err ∗ traceRes trace ∗ applyTok E }}) ∗
+          rangePost E c (.ok ai) info rq o log resp err ∗ traceRes trace ∗ applyTokC E γc }}) ∗
     □ (∀ (r : Loc) (skip : Bool) (rq : IRRModel) (t : TxnModel) (log F : mvcc.Log)
-        (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-      {{ applyTok E ∗ txnPre E Ch c (.ok ai) info r rq t log Pre Q Post ∗ kvLogLb E.γs F }}
+        (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (γc : auth.AuthBkNames),
+      {{ applyTokC E γc ∗ txnPre E Ch c (.ok ai) info r rq t log Pre Q Post ∗ kvLogLb E.γs F }}
         (App (App (Val #(methods ai.ty go!"Txn" ai.v)) (Val #r)) (Val #skip))
       {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
-          kvPostF E c (.ok ai) info rq log F (txnAnswerIs log t skip resp err) Pre Post ∗ traceRes trace ∗ applyTok E }}) ∗
+          kvPostF E c (.ok ai) info rq log F (txnAnswerIs log t skip resp err) Pre Post ∗ traceRes trace ∗ applyTokC E γc }}) ∗
     □ (∀ (r : Loc) (rq : IRRModel) (id : w64) (log : mvcc.Log) (T : List w64) (rs : RestM)
-        (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-      {{ applyTok E ∗ revokePre E Ch c (.ok ai) info r rq id log T rs Pre Q Post }}
+        (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (γc : auth.AuthBkNames),
+      {{ applyTokC E γc ∗ revokePre E Ch c (.ok ai) info r rq id log T rs Pre Q Post }}
         (App (Val #(methods ai.ty go!"LeaseRevoke" ai.v)) (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
           kvPost E c (.ok ai) info rq log
             (fun o => iprop(revokeOutcomeIs resp err o ∗ revokeResAfter E rq T rs resp err o)) Pre Post
             (revokeNoEff rq T rs) ∗
-            applyTok E }}) ∗
+            applyTokC E γc }}) ∗
     -- (the lease-grant stage, 2.11) `LeaseGrant`
     □ (∀ (r : Loc) (rq : IRRModel) (g : LeaseGrantModel) (log : mvcc.Log) (T : List w64)
         (rs : RestM) (U : List w64) (cl : w64) (Pre Q Post : IProp GF)

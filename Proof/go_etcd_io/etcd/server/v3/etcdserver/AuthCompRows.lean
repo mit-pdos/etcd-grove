@@ -297,7 +297,7 @@ def srvBuiltRC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI �
     "Htpp" ∷ srvTpPend s E.authMode ∗
     "Hdone" ∷ (∃ c : Loc, srvDoneAddr s ↦ c) ∗
     "Hstop" ∷ (∃ c : Loc, srvStopAddr s ↦ c) ∗
-    "Hstopping" ∷ (∃ c : Loc, srvStoppingAddr s ↦ c) ∗
+    "Hstopping" ∷ srvStoppingBuilt s ∗
     "Hctx" ∷ (∃ c : GoInterface, srvCtxAddr s ↦ c) ∗
     "Hcancel" ∷ (∃ c : GoFunc, srvCancelAddr s ↦ c) ∗
     "Hread" ∷ (∃ r : Loc, srvReadAddr s ↦ r) ∗

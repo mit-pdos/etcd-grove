@@ -1,6 +1,6 @@
 /- The Status RPC on the registered receiver (#101 items 4 and 10, d4-status-srv, 2026-12-21): the auth
 wrapper's user check, then the inner `maintenanceServer.Status`, whose server calls run under the same
-per-call loan as Defragment's (`defragCall`: level 0 and the live backend reader, which
+per-call loan as Defragment's (`defragCall`: a reader slot of `bemu` and its share of the live flag, which
 `GetStorageVersion` and `Backend` need). Status never fails once the check passes; a refusal goes to the
 wire's error continuation. -/
 module
@@ -32,10 +32,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **The server's calls of `Status`, for every version adapter over `s`** (persistent), under the
-per-call loan `defragCall s E`, at the facts `L` of the learner flag. -/
+per-call loan `revRd E.γ true ∗ defragCall s E` (the server's `A.revR`), at the facts `L` of the learner flag. -/
 def statusCalleeAt (s : Loc) (E : apply.AEnv GF) (L : Bool → Prop) : IProp GF :=
   iprop(□ ∀ va : Loc, structFieldRef serverVersionAdapter go!"EtcdServer" va ↦□ s -∗
-    v3rpc.statusCallee s va L (defragCall s E))
+    v3rpc.statusCallee s va L iprop(mvcc.api.revRd E.γ true ∗ defragCall s E))
 
 instance statusCalleeAt_persistent (s : Loc) (E : apply.AEnv GF) (L : Bool → Prop) :
     Persistent (statusCalleeAt (GF := GF) s E L) := by
@@ -70,7 +70,7 @@ theorem statusGuarded (hin : v3rpc.maintenanceServer.Status.spec (GF := GF))
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       v3rpc.maintStatusFields ms s va ∗
       v3rpc.hdrIs (structFieldRef v3rpc.maintenanceServer go!"hdr" ms) s A cid mid ∗
-      v3rpc.statusCallee s va L (defragCall s E) ⊢
+      v3rpc.statusCallee s va L (statusPin s A E) ⊢
     v3rpc.guardedOk2 (authedRes E.authMode) (statusPin s A E) E.RD
       (go.GoType.PointerType v3rpc.maintenanceServer.ty) go!"Status" ms (GoInterface.ok ci) r
       (statusResult s A E cid mid L) := by
@@ -87,7 +87,8 @@ theorem statusGuarded (hin : v3rpc.maintenanceServer.Status.spec (GF := GF))
 theorem statusHandler_of_registered [ErrorStringLeaf]
     (hin : v3rpc.maintenanceServer.Status.spec (GF := GF))
     (hauth : v3rpc.authMaintenanceServer.Status.spec (GF := GF))
-    (s p : Loc) (C : v3rpc.GrpcCfg GF) (ρ : ReqNames) (L : Bool → Prop) :
+    (s p : Loc) (C : v3rpc.GrpcCfg GF) (ρ : ReqNames) (L : Bool → Prop)
+    (hrev : C.A.revR = mvcc.api.revRd C.E.γ true) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isServerReqM ρ.kv.au s C.E ρ ∗ isServerReadM ρ.kv.au s C.E ρ.rd ∗
       □ statusCalleeAt s C.E L ∗ maintenanceAt s C p ⊢ statusHandler s C.A C.E p := by
@@ -103,7 +104,8 @@ theorem statusHandler_of_registered [ErrorStringLeaf]
   iunfold v3rpc.maintStatusFields at Hsf'
   icases Hsf' with ⟨-, -, -, -, -, -, #Hva⟩
   iunfold statusCalleeAt at Hcall
-  ihave #Hcallee := Hcall $$ %va Hva
+  ihave #Hcallee : v3rpc.statusCallee s va L (statusPin s C.A C.E) $$ []
+  · unfold statusPin; rw [hrev]; iapply Hcall $$ %va Hva
   unfold statusHandler grpcHandlerOkMd
   iintro %q %Φ %Ψ %ci %cd %r !> %R ⟨⟨Hpin, HD⟩, #Hctx, #Hrc, #Hq, Hpre⟩ HR
   iunfold grpcSpecAt at Hpre

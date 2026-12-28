@@ -34,14 +34,14 @@ theorem wp_NewMaintenanceServer_hash_handler [HasExt reflectExt]
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] [ErrorStringLeaf]
     (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames)
     (hm : v3rpc.memberOf γ γk γr) (A : v3rpc.KVAns GF) (E : apply.AEnv GF)
-    (hrev : A.revR = mvccReaders E.γ 1)
+    (hrev : A.revR = revRd E.γ true)
     (γs : srvApi.KVSNames) (s lg0 wsl : Loc) (hn : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.raftKV s A ∗ srvCfgFieldAddr s go!"Logger" ↦□ lg0 ∗
         srvKVAddr s ↦□ v3rpc.wsIface wsl ∗ srvAuthAt s E ∗ zapLoggerOrNil lg0 ∗
         hashStoreInv (v3rpc.wsIface wsl) E.γ γr γs }}
       (App (App (Val (@! v3rpc.NewMaintenanceServer)) (Val #s)) (Val #hn))
-    {{ (v : GoInterface), RET #v; ∃ p : Loc, ⌜v = hashReceiver p⌝ ∗ hashHandler γ γk A E p }} :=
+    {{ (v : GoInterface), RET #v; ∃ p : Loc, ⌜v = hashReceiver p⌝ ∗ hashHandler γ γk s A E p }} :=
   new_hash_handler v3rpc.wp_NewMaintenanceServer_hash v3rpc.maintenanceServer.wp_HashKV
     v3rpc.authMaintenanceServer.wp_HashKV persistent.law_holds γ γk γr hm A E hrev γs s lg0 wsl hn
 
@@ -49,12 +49,12 @@ theorem wp_NewMaintenanceServer_hash_handler [HasExt reflectExt]
 The log interceptor and metrics interceptor lend their resources to the
 same chain as the unary learner check. -/
 theorem hashKV_served (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames)
-    (A : v3rpc.KVAns GF) (E : apply.AEnv GF) (hrev : A.revR = mvccReaders E.γ 1)
+    (A : v3rpc.KVAns GF) (E : apply.AEnv GF) (hrev : A.revR = revRd E.γ true)
     (s p : Loc) (il im iu : GoFunc) (sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface)) (q pw ql pc pa : Loc)
     (hregs : v3rpc.serverRegsOk q pw ql pc pa p regs sregs) (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      hashHandler γ γk A E p ∗ srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
+      hashHandler γ γk s A E p ∗ srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
       srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢

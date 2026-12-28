@@ -31,7 +31,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`s.waitLeader(ctx)`** (the lease-renew plan's C4; proved since prove-srvloops), any goroutine, at a
 context, with the request side's and the read side's server facts: a member `m` (read-only) and
 its peer URLs `urls` (read-only) and `nil`; or `nil` and `ErrStopped` or `ErrNoLeader`
-(`applyErrIs`).
+(`applyErrIs`; neither is the lessor's `ErrLeaseNotFound`).
 
 **Why it is faithful.** `s.cluster.Member(s.Leader())` returns a clone of the cluster's member
 (`RaftCluster.Member`: `m.Clone()`, a fresh copy, its `PeerURLs` slice copied too) or `nil`; while
@@ -60,7 +60,7 @@ abbrev EtcdServer.waitLeader.spec : Prop :=
           -- (lease 7(b) Phase B, 2026-12-11) one member's entry of the server's raft network's directory, whose
           -- every listed host answers the raft protocol (`srvLeaderUrls`): what `LeaseRenew`'s `RenewHTTP` needs
           srvLeaderUrls ρ.raft.raft urls) ∨
-      (⌜m = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err) }}
+      (⌜m = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ errNotLeaseNotFound err) }}
 
 end spec
 

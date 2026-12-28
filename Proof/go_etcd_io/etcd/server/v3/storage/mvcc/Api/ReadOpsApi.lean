@@ -220,15 +220,18 @@ theorem kvOver_ReadBare (hRead : mvcc.store.Read.specBare (GF := GF) (hG := hG))
   iintro %Φ ⟨#Hpkg, #Hk, #Hs, Hsl, Hl0, %Ht, Hcb⟩ HΦ
   iapply kvOver_read_wp ty v s mode trace
   iframe Hk
-  iapply (hRead s γ mode trace F) $$ [Hsl Hl0 Hcb]
+  iapply (hRead s γ mode trace none F) $$ [Hsl Hl0 Hcb]
   · iframe Hpkg Hs Hsl Hl0 Hcb
     isplitl []
     · ipureintro; exact hm
-    ipureintro; exact Ht
+    isplitl []
+    · ipureintro; exact Ht
+    unfold mvcc.logLent; itrivial
   inext
-  iintro %mw Hr
+  iintro %mw ⟨%log, %rev, %crev, Htx, -, -, -, HF⟩
   iapply HΦ
-  iexact Hr
+  iexists log, rev, crev
+  iframe Htx HF
 
 /-- **A read view's `Rev()` with the `Rev` right, by the caller's update** (M6b-1, 2026-12-10): the
 read is lock-only (`kvOver_ReadBare`), the slots of the store's locks and the level-`0` token back. -/
@@ -320,50 +323,34 @@ theorem readView.FirstRev.wp_proofCbBare (hTODO : traceutil.TODO.spec (GF := GF)
   iframe HQ
   ipureintro; rfl
 
-/-- `revRd` at `true`: the `Rev` right with the thread token. -/
-theorem revRd_true_eq (γ : MvccName) : revRd (GF := GF) γ true = iprop(mvccRevTok γ ∗ threadTok) := rfl
-
-theorem revRd_true_iff (γ : MvccName) : revRd (GF := GF) γ true ⊣⊢ mvccRevTok γ ∗ threadTok := by
-  rw [revRd_true_eq]; exact .rfl
-
-theorem revRd_false_iff (γ : MvccName) : revRd (GF := GF) γ false ⊣⊢ mvccReaders γ 1 := by
-  rw [revRd_false]; exact .rfl
-
-/-- A thread token: its levels `0` and `1` and the rest. -/
-theorem threadTok_level01 :
-    threadTok (GF := GF) ⊣⊢ levelTok 0 ∗ levelTok 1 ∗ threadTokFrom 2 := by
-  refine (threadTok_level0 (GF := GF)).trans (sep_congr .rfl ?_)
-  exact threadTokFrom_succ (GF := GF) 1 (by have := ThreadGS.threadBound_gt (GF := GF); omega)
-
-/-- **The `Rev` right's slot, borrowed** (M6b-1): with the right at the store `s` (its location's
-fact) and a thread token, a later slot of the store's two locks, the level-`0` token, and a way back. -/
-private theorem revTok_borrow (γ : StoreNames) (s : Loc) :
-    mvccRevTok (GF := GF) γ ∗ api.locIs γ.api s ∗ threadTok ⊢ |={⊤}=>
+/-- **A `Rev` slot's lock slots, borrowed** (#102 item 6, 2026-12-22): from the handle's pool, whose copies
+hold a slot of the store's two locks (`R` is `storeSlots s γ` and the rest `F`), with a way back. -/
+private theorem revSlots_borrow (γ : StoreNames) (s : Loc) (R F : IProp GF)
+    (hR : R ⊣⊢ storeSlots s γ ∗ F) :
+    revkPool (GF := GF) γ R ∗ mvccRevSlots γ 1 ∗ levelTok 0 ⊢ |={⊤}=>
       ▷ revSlot s γ ∗ levelTok 0 ∗
-      (revSlot s γ -∗ levelTok 0 ={⊤}=∗ mvccRevTok γ ∗ threadTok) := by
-  iintro ⟨Hrtok, #Hloc, Htt⟩
-  iunfold mvccRevTok at Hrtok
-  iunfold revTokI at Hrtok
-  icases Hrtok with ⟨%s0, %γp, #Hloc0, #Hpl⟩
-  ihave %Heq : ⌜s0 = s⌝ $$ [Hloc0 Hloc]
-  · iapply api.locIs_agree γ.api s0 s
-    isplitl [Hloc0]
-    · iexact Hloc0
-    · iexact Hloc
-  subst Heq
-  icases (threadTok_level01 (GF := GF)).1 $$ Htt with ⟨Ht0, Hl1, Ht2⟩
-  imod threadPool.borrowL revPoolNs 1 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hpl $Hl1]
-    with ⟨Hsl, Hloan⟩
+      (revSlot s γ -∗ levelTok 0 ={⊤}=∗ mvccRevSlots γ 1 ∗ levelTok 0) := by
+  iintro ⟨#Hpl, Hrt, Ht0⟩
+  iunfold mvccRevSlots at Hrt
+  imod revkPool_borrow γ R $$ [Hrt] with HR
+  · iframe Hpl Hrt
+  ihave HR : ▷ (storeSlots s γ ∗ F) $$ [HR]
+  · inext; iapply hR.1 $$ HR
+  icases HR with ⟨Hsl, HF⟩
   imodintro
-  iframe Hsl Ht0
+  iframe Ht0
+  isplitl [Hsl]
+  · inext; iunfold storeSlots at Hsl; iunfold revSlot; iexact Hsl
   iintro Hsl Ht0
-  imod threadPool.giveBackL revPoolNs 1 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hpl $Hloan $Hsl]
-    with Hl1
+  imod revkPool_giveBack γ R $$ [Hsl HF] with Hrt
+  · iframe Hpl
+    inext
+    iapply hR.2
+    iframe HF
+    iunfold revSlot at Hsl; iunfold storeSlots; iexact Hsl
   imodintro
-  isplitr [Ht0 Hl1 Ht2]
-  · iunfold mvccRevTok; iunfold revTokI; iexists _, γp; iframe Hloc0 Hpl
-  iapply (threadTok_level01 (GF := GF)).2
-  iframe Ht0 Hl1 Ht2
+  iframe Ht0
+  iunfold mvccRevSlots; iexact Hrt
 
 /-- **A read view's `Range()`, by the caller's update** (see the header). -/
 theorem readView.Range.wp_proofCb (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
@@ -521,7 +508,7 @@ theorem watchableStore.Rev.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG :=
       rw [interface_mkOk_inj] at Hk
       exact absurd Hk.1 (by simp [watchableStore.ty, store.ty])
     iunfold isMvccWatchable at Hmv
-    icases Hmv with ⟨%s', %st, %γw, %Hk, #Hws, -, -, #Hloc, -⟩
+    icases Hmv with ⟨%s', %st, %γw, %Hk, #Hws, ⟨-, #Hrvp⟩, -, #Hloc, -⟩
     obtain ⟨Hk, hγ⟩ := Hk
     rw [interface_mkOk_inj] at Hk
     have hs : s = s' := go.intoVal_inj Hk.2
@@ -532,7 +519,7 @@ theorem watchableStore.Rev.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG :=
     ihave #HrvI := watchable_view s st γw $$ Hws %rv Hrv
     wp_auto_lc 1
     iapply fupd_wp
-    imod revTok_borrow γw.st st $$ [$Hrtok $Hloc $Htt] with ⟨Hsl, Ht0, Hback⟩
+    imod revSlots_borrow γw.st st (watchSlots s st γw) _ (by unfold watchSlots; exact .rfl) $$ [$Hrvp $Hrtok $Htt] with ⟨Hsl, Ht0, Hback⟩
     imodintro
     iunfold mvccState at Hau
     wp_method_call; wp_call
@@ -604,7 +591,7 @@ theorem watchableStore.FirstRev.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (
       rw [interface_mkOk_inj] at Hk
       exact absurd Hk.1 (by simp [watchableStore.ty, store.ty])
     iunfold isMvccWatchable at Hmv
-    icases Hmv with ⟨%s', %st, %γw, %Hk, #Hws, -, -, #Hloc, -⟩
+    icases Hmv with ⟨%s', %st, %γw, %Hk, #Hws, ⟨-, #Hrvp⟩, -, #Hloc, -⟩
     obtain ⟨Hk, hγ⟩ := Hk
     rw [interface_mkOk_inj] at Hk
     have hs : s = s' := go.intoVal_inj Hk.2
@@ -615,7 +602,7 @@ theorem watchableStore.FirstRev.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (
     ihave #HrvI := watchable_view s st γw $$ Hws %rv Hrv
     wp_auto_lc 1
     iapply fupd_wp
-    imod revTok_borrow γw.st st $$ [$Hrtok $Hloc $Htt] with ⟨Hsl, Ht0, Hback⟩
+    imod revSlots_borrow γw.st st (watchSlots s st γw) _ (by unfold watchSlots; exact .rfl) $$ [$Hrvp $Hrtok $Htt] with ⟨Hsl, Ht0, Hback⟩
     imodintro
     iunfold mvccState at Hau
     wp_method_call; wp_call
@@ -677,16 +664,16 @@ private theorem isMvcc_plain (s : Loc) (γ : MvccName) :
       ∃ rv : Loc, s.[store, go!"ReadView"] ↦□
           (interface.mkOk (go.GoType.PointerType readView.ty) #rv : GoInterface) ∗
         isReadView rv s (γ : StoreNames) ∗ rdSupply s (γ : StoreNames) ∗
-        api.locIs (γ : StoreNames).api s := by
+        revkPool (γ : StoreNames) (storeSlots s (γ : StoreNames)) := by
   iintro Hmv
   iunfold isMvcc at Hmv
   icases Hmv with #(⟨Hmv, -⟩ | Hmv)
   · iunfold isMvccPlain at Hmv
-    icases Hmv with ⟨%s', %Hk, -, #Hloc, -, #Hsup, -, -, ⟨%rv, %wv, #Hrv, #HrvI, -⟩⟩
+    icases Hmv with ⟨%s', %Hk, -, -, -, #Hsup, -, -, ⟨%rv, %wv, #Hrv, #HrvI, -, -, #Hrvp⟩⟩
     have hs : s = s' := mkOk_loc_inj _ Hk
     subst hs
     iexists rv
-    iframe Hrv HrvI Hsup Hloc
+    iframe Hrv HrvI Hsup Hrvp
   iunfold isMvccWatchable at Hmv
   icases Hmv with ⟨%s', %st, %γw, %Hk, -⟩
   exfalso
@@ -723,10 +710,10 @@ theorem store.Rev.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
     iunfold mvccReaders; iexact Hr1
   · wp_start as ⟨Hmv, Hrt, Hau⟩
     icases (revRd_true_iff (GF := GF) γ).1 $$ Hrt with ⟨Hrtok, Htt⟩
-    icases isMvcc_plain s γ $$ Hmv with ⟨%rv, #Hrv, #HrvI, -, #Hloc⟩
+    icases isMvcc_plain s γ $$ Hmv with ⟨%rv, #Hrv, #HrvI, -, #Hrvp⟩
     wp_auto_lc 1
     iapply fupd_wp
-    imod revTok_borrow γ s $$ [$Hrtok $Hloc $Htt] with ⟨Hsl, Ht0, Hback⟩
+    imod revSlots_borrow γ s (storeSlots s γ) iprop(emp) sep_emp.symm $$ [$Hrvp $Hrtok $Htt] with ⟨Hsl, Ht0, Hback⟩
     imodintro
     iunfold mvccState at Hau
     iapply wp_fupd
@@ -768,10 +755,10 @@ theorem store.FirstRev.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG)
     iunfold mvccReaders; iexact Hr1
   · wp_start as ⟨Hmv, Hrt, Hau⟩
     icases (revRd_true_iff (GF := GF) γ).1 $$ Hrt with ⟨Hrtok, Htt⟩
-    icases isMvcc_plain s γ $$ Hmv with ⟨%rv, #Hrv, #HrvI, -, #Hloc⟩
+    icases isMvcc_plain s γ $$ Hmv with ⟨%rv, #Hrv, #HrvI, -, #Hrvp⟩
     wp_auto_lc 1
     iapply fupd_wp
-    imod revTok_borrow γ s $$ [$Hrtok $Hloc $Htt] with ⟨Hsl, Ht0, Hback⟩
+    imod revSlots_borrow γ s (storeSlots s γ) iprop(emp) sep_emp.symm $$ [$Hrvp $Hrtok $Htt] with ⟨Hsl, Ht0, Hback⟩
     imodintro
     iunfold mvccState at Hau
     iapply wp_fupd

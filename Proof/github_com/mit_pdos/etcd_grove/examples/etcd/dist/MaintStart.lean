@@ -70,7 +70,7 @@ theorem maintClientsAt_start (kf : w64 → Option GName) (c : ClusterNames) (ns 
 theorem maintClientsAt_member (kf : w64 → Option GName) (c : ClusterNames) (d : Deployment) (i : Nat) (m : Member)
     (hi : d.members[i]? = some m) :
     ([∗list] n ∈ cmsD d, maintAddrAt (GF := GF) kf c n.client n.id) ⊢
-      maintAddrAt kf c ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client) (d.ids.getD i (W64 0)) := by
+      maintAddrAt kf c ((d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client) (d.ids.getD i (W64 0)) := by
   obtain ⟨hid, hcl⟩ := members_getD_ids d i m hi
   rw [hid, hcl, cmsD_eq, BigSepL.bigSepL_map]
   iintro H

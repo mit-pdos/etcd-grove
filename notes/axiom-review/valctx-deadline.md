@@ -58,7 +58,7 @@ Found with `grep '\.Deadline()'` over the whole modules, not only the packages t
 
 | axiom | premise | what reads `Deadline()` | when `ok` is false |
 |---|---|---|---|
-| `EtcdServer.leaseTimeToLive.implOk`, `.implOk_peerProto` | `isContext`, `ctxCauseOk` | `context.WithTimeout(ctx, ..)` (`v3_server.go:642`), so `context.go:637`; the forwarded request, as `ClientDo` | `ok &&` first |
+| `EtcdServer.leaseTimeToLive.implOk`, `.implOk_peerProto` | `isContext`, `ctxCauseOk` | `context.WithTimeout(ctx, ..)` (`v3_server.go:672`), so `context.go:637`; the forwarded request, as `ClientDo` | `ok &&` first |
 | `context.WithValue.wp_core` | `isContext` | none: `WithValue` does not call it, and the post gives the same descriptor back | - |
 | `grpc.ClientConn.Invoke.wp_proof`, `NewStream.wp_proof` | `isContext` (in `ctxOk`) | grpc `stream.go:520`, `:586`, `http2_client.go:573`, `:619`, `:1312`; `context.WithTimeout` of a method's timeout (`stream.go:411`) | in `if ok`, or `ok &&` first |
 | `grpc.Server.Serve.wp_proof` | `isContext`, `isContextX` (the context a stats handler returns) | grpc `server.go:1378`, `:1557`; `context.WithTimeout` (`http2_server.go:537`, `handler_server.go:396`) | in `if ok`; `ok &&` first |

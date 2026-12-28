@@ -22,7 +22,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Restar
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartRes
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.OneMember
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart1.Base
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopReaders
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
 
 @[expose] public section
@@ -96,27 +95,26 @@ theorem isServerReadM_applied (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : R
 /-- **A started member that is written in-process, then stopped** (see the file header; probe P1's
 `probe_P1_split`): from `memberUp`, at one apply environment `E` agreeing with the stand-in, in a
 deployment with auth off (`ρ.kv.au = false`; no-mode N3 m5a: the views at it): the request and read views, the revocation's built part, the `GoAttach` resources, the right to
-stop the server and its unused serving readers. -/
-theorem memberUp_splitStop (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (s : Loc) (ρ : ReqNames)
+stop the server. -/
+theorem memberUp_splitStop (s : Loc) (ρ : ReqNames)
     (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (id : w64) (m : lease.Mode) :
     etcdstart.memberUp (GF := GF) s ρ E₀ lg γn id m ⊢
-      ∃ (E : apply.AEnv GF) (γw : GName) (dd : GoString),
+      ∃ (E : apply.AEnv GF) (γw : GName) (γg : GoNames) (dd : GoString),
         ⌜envAgree E E₀ ∧ ρ.kv.au = false⌝ ∗
         isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvRevokeBuilt s E ∗
         srvGoRes s ∗
-        srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E := by
+        srvStopRight s γg E ρ.rd.raft.raft ρ id dd := by
   iintro Hup
   iunfold etcdstart.memberUp at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, #Hrd, -, Hgo, -, -, -, -, -, -, -, ⟨%dd, Hr⟩, -⟩
+  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, #Hrd, -, Hgo, -, -, -, -, -, -, -, ⟨%γg, %dd, -, Hr⟩, -⟩
   ihave #Hb : srvRevokeBuilt s E $$ [Hstk]
   · iunfold srvServeStock at Hstk
     icases Hstk with ⟨#Hb, -⟩
     iexact Hb
-  iexists E, γw, dd
+  iexists E, γw, γg, dd
   isplitr
   · ipureintro; exact ⟨HEc.1, HEc.2.1⟩
   iframe Hreq Hrd Hb Hgo Hr
-  iapply srvStopReaders_intro hRS s E $$ Hstk
 
 end defs
 

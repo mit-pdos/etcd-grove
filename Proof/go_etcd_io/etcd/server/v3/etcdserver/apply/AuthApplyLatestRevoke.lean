@@ -68,7 +68,7 @@ abbrev apply.authApplierV3.LeaseRevoke.specLAt (tracked : Bool) : Prop :=
   ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain) (inner : GoInterface) (p r : Loc) (rq : IRRModel) (id : w64)
     (log : mvcc.Log) (T : List w64) (rs : apply.RestM) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
-    (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState),
+    (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (_ : apply.lendsHeld E L),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.authIs E p inner ∗ apply.authIsL E p L ∗
       (if tracked then apply.revokeCall E Ch c inner else apply.applierSpec E Ch c inner) ∗ apply.applyTok E ∗
@@ -136,13 +136,14 @@ theorem apply.revokeCallAt_of (tracked : Bool) (E : apply.AEnv GF) (Ch : apply.K
     (if tracked then apply.revokeCall E Ch c a else apply.applierSpec E Ch c a) ⊢
     ∃ ai : GoInterfaceOk, ⌜a = GoInterface.ok ai⌝ ∗
       □ (∀ (r : Loc) (rq : IRRModel) (id : w64) (log : mvcc.Log) (T : List w64)
-          (rs : apply.RestM) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-        {{ apply.applyTok E ∗ (if tracked then
+          (rs : apply.RestM) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
+          (γc : auth.AuthBkNames),
+        {{ apply.applyTokC E γc ∗ (if tracked then
            apply.revokePreClose E Ch c (.ok ai) info r rq id log T rs Pre Q Post
            else apply.revokePre E Ch c (.ok ai) info r rq id log T rs Pre Q Post) }}
           (App (Val #(methods ai.ty go!"LeaseRevoke" ai.v)) (Val #r))
         {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-            apply.applyTok E ∗ apply.kvPost E c (.ok ai) info rq log
+            apply.applyTokC E γc ∗ apply.kvPost E c (.ok ai) info rq log
               (fun o => iprop(apply.revokeOutcomeIs resp err o ∗ apply.revokeResAfter E rq T rs resp err o))
               Pre Post (apply.revokeNoEff rq T rs) }}) := by
   cases tracked
@@ -155,19 +156,33 @@ theorem apply.revokeCallAt_of (tracked : Bool) (E : apply.AEnv GF) (Ch : apply.K
     iexists bi
     isplitr
     · ipureintro; exact Hbi
-    iintro !> %r %rq %id %log %T %rs %Pre %Q %Post %info !> %Φ ⟨Htt, Hpre⟩ HΦ
-    iapply HRevI $$ %r %rq %id %log %T %rs %Pre %Q %Post %info [$Htt $Hpre]
+    iintro !> %r %rq %id %log %T %rs %Pre %Q %Post %info %γh !> %Φ ⟨Htt, Hpre⟩ HΦ
+    iapply HRevI $$ %r %rq %id %log %T %rs %Pre %Q %Post %info %γh [$Htt $Hpre]
     inext
     iintro %resp %err ⟨Hpost, Htt⟩
     iapply HΦ
     iframe Htt Hpost
-  · exact .rfl
+  · simp only [↓reduceIte]
+    iintro #Hin
+    iunfold apply.revokeCall at Hin
+    icases Hin with ⟨%bi, %Hbi, #HRevI⟩
+    iexists bi
+    isplitr
+    · ipureintro; exact Hbi
+    iintro !> %r %rq %id %log %T %rs %Pre %Q %Post %info %γh !> %Φ ⟨Htt, Hpre⟩ HΦ
+    ihave ⟨Htt, Hbk⟩ := apply.applyTokC_lend _ _ $$ Htt
+    iapply HRevI $$ %r %rq %id %log %T %rs %Pre %Q %Post %info [$Htt $Hpre]
+    inext
+    iintro %resp %err ⟨Htt, Hpost⟩
+    iapply HΦ
+    iframe Hpost
+    iapply Hbk $$ Htt
 
 set_option maxHeartbeats 2500000 in
 theorem apply.authApplierV3.LeaseRevoke.wp_proofLatestAt (tracked : Bool)
     (hLP : apply.checkLeasePuts.specL (GF := GF) (hG := hG)) :
     apply.authApplierV3.LeaseRevoke.specLAt (GF := GF) (hG := hG) tracked := by
-  intro E Ch c inner p r rq id log T rs Pre Q Post info L hs
+  intro E Ch c inner p r rq id log T rs Pre Q Post info L hs hLh
   wp_start as ⟨#Hauth, #HauthL, #Hinner, Htt, Hpre, HL⟩
   iunfold apply.authIs at Hauth
   icases Hauth with ⟨#Happ, -, ⟨%le, #Hlef, #Hle⟩, -⟩
@@ -235,7 +250,10 @@ theorem apply.authApplierV3.LeaseRevoke.wp_proofLatestAt (tracked : Bool)
   icases Hres with ⟨%info', Hres⟩
   wp_auto
   have hpass := apply.pass_exists c rq log _ (apply.backendStep_exists_revoke rq log id Hk.1 Hk.2.1) Hpass
-  wp_apply HRevI $$ %r %rq %id %log %T %rs %Pre %Q %Post %info'
+  icases hLh hs $$ HL with ⟨%γh, Hh, HLb⟩
+  ihave Htt : apply.applyTokC E γh $$ [Htt Hh]
+  · iunfold apply.applyTokC; iframe
+  wp_apply HRevI $$ %r %rq %id %log %T %rs %Pre %Q %Post %info' %γh
     [Htt Hw Hll Hard Hres Hbk Htk Htie Hcs Hrdat HltT HRO] as %resp %err ⟨Htt, Hpost⟩
   · iframe Htt
     cases tracked
@@ -268,6 +286,9 @@ theorem apply.authApplierV3.LeaseRevoke.wp_proofLatestAt (tracked : Bool)
       iexists B
       iframe Hbk Htk Hhk Htie HPre Htr
       iapply Hupd $$ %hpass
+  iunfold apply.applyTokC at Htt
+  icases Htt with ⟨Htt, Hh⟩
+  ihave HL := HLb $$ Hh
   iapply HΦ
   iframe Htt HL
   ihave #Hrc : apply.reqClass (GF := GF) E.authMode info rq $$ []

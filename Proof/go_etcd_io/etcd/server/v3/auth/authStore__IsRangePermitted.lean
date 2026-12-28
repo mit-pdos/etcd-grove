@@ -35,7 +35,7 @@ theorem auth.authStore.IsRangePermitted.wp_proof
   iStructNamed Ha
   wp_auto
   wp_apply (h_isOpPermitted st R M info key re k e dk de
-      (W32 0)) $$ [$Hinv $Hrd $Hk $He] as %err ⟨Hrd, Hk, He, Herr, #Hv⟩
+      (W32 0)) $$ [$Hinv $Hrd $Hk $He] as %err ⟨Hrd, Hk, He, Hans⟩
   · ipureintro; exact ⟨by simp [permTypOk], Hlen⟩
   ihave Ha : a ↦{dq} info $$ [Username Revision]
   · iapply typedPointsto_combine a info dq Hann
@@ -43,7 +43,6 @@ theorem auth.authStore.IsRangePermitted.wp_proof
     iframe
   iapply HΦ
   iframe
-  iapply permVerdict_permOp_read M info k e err $$ Hv
 
 end proof
 

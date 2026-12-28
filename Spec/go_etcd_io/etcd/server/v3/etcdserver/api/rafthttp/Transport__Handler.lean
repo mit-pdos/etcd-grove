@@ -31,7 +31,7 @@ prober's (`/raft/probing`): a handler `Handle` accepts (`http.handlerRegOk`: the
 abbrev rafthttp.Transport.Handler.spec : Prop :=
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
   ∀ (γn : NetNames GF) (t : Loc) (c : TrN GF) (a : GoString),
-  (netRh γn).owner a = c.lid → (∀ f, (netRh γn).member f → f ≠ c.lid → f ∈ c.L) →
+  γn.N.lans → (netRh γn).owner a = c.lid → (∀ f, (netRh γn).member f → f ≠ c.lid → f ∈ c.L) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
       trState γn t c }}
     (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Handler")) (Val #()))

@@ -46,8 +46,9 @@ abbrev Stage1.peerHttp (L : GooseLocalGS etcdDistGF) : http.HttpNet etcdDistGF :
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   raftHttpNet (netRh (memberNet (hG := hG) c.net (dirD d) c.γ c.γk))
 
-/-- **`etcdhttp.NewPeerHandler` at member `i`, started** (see the file header). -/
-theorem Stage1.newPeerHandler_linked (Hd : d.WellFormed) (m : Member) (hm : d.members[i]? = some m) {lm : lease.Mode} (au : Bool)
+/-- **`etcdhttp.NewPeerHandler` at member `i`, started** (see the file header). `hla`: a member may answer the peers' `/leases/internal`, from the
+cluster's facts (`etcdstart.clusterFacts_lans`). -/
+theorem Stage1.newPeerHandler_linked (Hd : d.WellFormed) (m : Member) (hm : d.members[i]? = some m) (hla : c.γ.lans = true) {lm : lease.Mode} (au : Bool)
     (hs : Robust.MemberDiskI.StartOk c d bl au lm) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (withRaft : Bool) (df : Option (Loc → apply.AEnv etcdDistGF → IProp etcdDistGF)) (pub wt : Bool)
     (L : GooseLocalGS etcdDistGF) (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads) (high : List EntryModel) :
@@ -70,7 +71,7 @@ theorem Stage1.newPeerHandler_linked (Hd : d.WellFormed) (m : Member) (hm : d.me
   icases HU with ⟨%lg', %ρ, %E₀, %γl, %hc, #Hzl, Hup, Hrd, %τ, #Hnm, Hsl⟩
   icases server.memberUpAt_reqRd au true srv ρ E₀ lg' _ (memberIdD d i) lm γl high df pub wt $$ Hup with ⟨Hup, Hrl, %on, %E, %ρr, %hρ, #Hreq, #Hpso⟩
   ihave #Hsrc := hkvAnsSrc_member (mvcc.api.mvccApi_persistent_law_holds) ⟨c.γ, [], W64 0⟩ c.γk srv E ρr (by rw [hρ]; exact hc.2) hcc $$ Hpso
-  iapply (NewPeerHandler_dist.wp_proof HLv lg srv (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (memberIdD d i) τ on E ρr m.peer (dirD_ok Hd).2.1 Hdir Hmux
+  iapply (NewPeerHandler_dist.wp_proof HLv lg srv (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (memberIdD d i) τ on E ρr m.peer (dirD_ok Hd).2.1 Hdir hla Hmux
     (CorruptionCheck.hkvMemberAns ⟨c.γ, [], W64 0⟩ c.γk) (etcd_dist.memberNet_htie' c.net (dirD d) c.γ c.γk)) $$ [Hrl]
   · iframe Hpkg Hlg Hnm Hreq Hpso Hrl Hsrc
   inext

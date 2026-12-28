@@ -28,10 +28,11 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **`ls.leaseKeepAlive(stream)`** on the `*LeaseServer` `ls` over the server `s`
-(`leaseServerAt`), whose renewals meet the contract `raftLeaseRenew s E γl S'`, on a fresh server
+(`leaseServerAt`), whose renewals meet the contract `raftLeaseRenew` at `S' ∗ A.revR` (`A.revR` holds the thread's
+level 0, which a renewal needs, so `S'` cannot: #102 item 6, 2026-12-22), on a fresh server
 end of a keep-alive stream (`srvStreamIs`, both tokens at `[]`) whose responses' content is the
 keep-alive's (`kaStreamSpec` at the run's token) and whose requests' content gives their bounds
-(`kaUpOk`), with the renewals' per-call resources `S'` and the header's revision reader `A.revR`:
+(`kaUpOk`), with the renewals' other per-call resources `S'` and the header's revision reader `A.revR`:
 the loop of receive, fill, renew, send. It returns `S' ∗ A.revR` when the loop ends (the stream's
 tokens spent), with the stream specification. (k8s 7f-4, Addendum T-k) It takes and returns
 `levelTok v3rpc.ctxErrLvl`, lent to each renewal (the contract's weak context). (The keep-alive
@@ -44,7 +45,7 @@ abbrev v3rpc.LeaseServer.leaseKeepAlive.spec : Prop :=
     (ci : GoInterfaceOk) (tok : Option GoString) (au : Bool) (cd : context.ContextDesc (IProp GF))
     (Kt : w64 → w64 → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      v3rpc.leaseServerAt p s A cid mid ∗ v3rpc.raftLeaseRenew au s E γl S' Kt ∗
+      v3rpc.leaseServerAt p s A cid mid ∗ v3rpc.raftLeaseRenew au s E γl iprop(S' ∗ A.revR) Kt ∗
       srvStreamIs st γs pbLeaseKeepAliveRequest pbLeaseKeepAliveResponse Up Dn ci cd ∗
       □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗
       v3rpc.kaStreamSpec s E γl γs tok Dn Kt ∗

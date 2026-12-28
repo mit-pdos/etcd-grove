@@ -54,6 +54,7 @@ public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.go_uber_org.zap.Config__Build
 public import Proof.go_uber_org.zap.Error
 public import Proof.go_uber_org.zap.Logger__Error
+public import Proof.go_uber_org.zap.Logger__Info
 public import Proof.go_uber_org.zap.Logger__check
 public import Proof.go_uber_org.zap.NewNop
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
@@ -65,6 +66,7 @@ public import Perennial.Proof.sort.Link
 public import Perennial.Proof.strings.Link
 public import Perennial.Proof.sync.Link
 public import Proof.go_etcd_io.etcd.pkg.v3.flags.Link
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__StoppingNotify
 public import Proof.go_etcd_io.etcd.client.pkg.v3.Link
 
 @[expose] public section
@@ -123,6 +125,10 @@ theorem zapcore.CheckedEntry.wp_Write :
 theorem zap.Logger.wp_Error :
     EtcdGrove.zap.Logger.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Logger.Error.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+
+theorem zap.Logger.wp_Info :
+    EtcdGrove.zap.Logger.Info.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.Info.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
 
 theorem zap.wp_NewNop :
     EtcdGrove.zap.NewNop.spec (GF := GF) (hG := hG) :=
@@ -229,7 +235,7 @@ theorem embed.Etcd.wp_GetLogger :
 
 theorem embed.Etcd.wp_errHandler :
     EtcdGrove.embed.Etcd.errHandler.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.embed.Etcd.errHandler.wp_proof embed.Etcd.wp_GetLogger zap.wp_Error zap.Logger.wp_Error
+  EtcdGrove.embed.Etcd.errHandler.wp_proof embed.Etcd.wp_GetLogger zap.wp_Error zap.Logger.wp_Error EtcdGrove.EtcdServer.StoppingNotify.wp_proof zap.Logger.wp_Info
 
 theorem embed.Etcd.wp_grpcGatewayDial :
     EtcdGrove.embed.Etcd.grpcGatewayDial.spec (GF := GF) (hG := hG) :=

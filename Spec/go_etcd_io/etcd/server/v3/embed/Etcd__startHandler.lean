@@ -27,7 +27,8 @@ The handler runs once, with the thread's tokens above level `0` and a share of t
 for, which report through `errHandler` too), and returns both. -/
 abbrev embed.Etcd.startHandler.spec : Prop :=
   ∀ (e : Loc) (c : go_etcd_io.etcd.server.v3.embed.Config) (γ : embed.EtcdNames) (h : GoFunc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ isPkgInit pkg_id.go_uber_org.zap ∗ embed.etcdShared e c γ ∗ embed.ownHandlers e γ ∗ levelTok 1 ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ isPkgInit pkg_id.go_uber_org.zap ∗
+      isPkgInit pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ embed.etcdShared e c γ ∗ embed.ownHandlers e γ ∗ levelTok 1 ∗
       (∀ q : Qp, embed.errSend γ q -∗ threadTokFrom 1 -∗
         WP (App (Val #h) (Val #())) {{ v, ∃ err : GoInterface, ⌜v = #err⌝ ∗ embed.errSend γ q ∗ threadTokFrom 1 }}) }}
     (App (Val (e @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.embed.Etcd.ty @!! go!"startHandler")) (Val #h))

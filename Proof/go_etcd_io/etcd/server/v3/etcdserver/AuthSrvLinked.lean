@@ -127,7 +127,11 @@ theorem authSrvTPAtH_onErr (Er : GoInterface → IProp GF) [HasExt reflectExt] [
   · ipureintro; rfl
   iunfold authNamesFreshTP at Hfr
   icases Hfr with ⟨Htk, Hfr, Hboot⟩
-  iapply (h25 lg opts iw ttl γa.tok γa.fresh) $$ [Hpkg Htk]
+  have Hnj : (_root_.Perennial.strings.split opts go!",").head! ≠ go!"jwt" := by
+    have h : _root_.Perennial.strings.split go!"simple" go!"," = [go!"simple"] := by
+      simp [_root_.Perennial.strings.split, _root_.Perennial.strings.splitAux]
+    rw [hopts, h]; decide
+  iapply (h25 lg opts iw ttl γa.tok γa.fresh Hnj) $$ [Hpkg Htk]
   · iframe Hpkg Htk; iapply zapLoggerOk_orNil; iexact Hlg
   iintro !> %tp %err ⟨%Htp, Hres⟩
   icases Hres with (⟨%Hno, -⟩ | ⟨%p, %Hp, #Hiwf, #Hok, HA⟩)

@@ -170,8 +170,8 @@ describes): the real method's answer, as `isAuthStore`'s clause for a non-`nil` 
 def adminNilOk (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) : IProp GF :=
   iprop(∃ ai : GoInterfaceOk, ⌜st = GoInterface.ok ai⌝ ∗
     □ ({{ RD }} (App (Val #(methods ai.ty go!"IsAdminPermitted" ai.v)) (Val #(null : Loc)))
-      {{ (err : GoInterface), RET #err; RD ∗ applyErrIs err ∗
-          ⌜M.isOn = false → err = GoInterface.nil⌝ ∗ auth.adminVerdict M none err }}))
+      {{ (err : GoInterface), RET #err; RD ∗
+          ⌜M.isOn = false → err = GoInterface.nil⌝ ∗ apply.authCheckOut M (auth.adminVerdict M none err) err }}))
 
 instance adminNilOk_persistent (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) :
     Persistent (adminNilOk st RD M) := by

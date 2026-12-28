@@ -72,7 +72,8 @@ theorem v3rpc.maintenanceServer.MoveLeader.wp_proof
   wp_apply HLead $$ [] as %l2 -
   (try wp_auto)
   iunfold v3rpc.moveLeaderCallee at Hcall
-  wp_apply Hcall $$ %l2 %c.targetID [$HP] as %err ⟨HP, #He⟩
+  wp_apply Hcall $$ %l2 %c.targetID [HR HP] as %err ⟨⟨HR, HP⟩, #He⟩
+  · iframe
   (try wp_auto)
   icases He with (%Hnil | ⟨%hne, #Ha⟩)
   · subst Hnil

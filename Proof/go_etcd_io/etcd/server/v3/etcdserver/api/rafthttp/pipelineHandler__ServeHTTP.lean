@@ -62,9 +62,10 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
     (hMsg : PbCodecOk (pbMessageC (GF := GF))) :
     rafthttp.pipelineHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro Rh a γd Rs h wi r R γk rd Hhost Hpath
-  have Hnm : R.path ≠ membersPath ∧ R.path ≠ raftHkvPath ∧ R.path ≠ raftVersionPath :=
+  have Hnm : R.path ≠ membersPath ∧ R.path ≠ raftHkvPath ∧ R.path ≠ raftVersionPath ∧ R.path ≠ leaseInternalPath :=
     ⟨by rw [Hpath]; exact raft_ne_members, by rw [Hpath]; unfold raftHkvPath; decide,
-      by rw [Hpath]; exact raft_ne_version⟩
+      by rw [Hpath]; exact raft_ne_version,
+      by rw [Hpath]; unfold leaseInternalPath; decide⟩
   iintro #Hpkg #Hh #HR #Hreq Htk Hbody Hw Hhd %hfl HRs
   iunfold pipeHandlerOk at Hh
   icases Hh with ⟨%hv, #Hhv, #Hhvlg, %Hhvok, #Hraft, #Haddr⟩
