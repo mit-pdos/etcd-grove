@@ -1,14 +1,11 @@
 /-
-`timeoutConn.Read(b)` (`timeout_conn.go`) with no read timeout (`readTimeout ≤ 0`): the wrapped connection's `Read`, with its contract
-(`connReadOk`).
-
-With a read timeout it sets a new deadline before each `Read`, so a `Read` may return bytes after one that timed out, with no
-`SetReadDeadline` of the server between them: not what a server needs (`Proof/net/ListenerOk.lean`), and net/http then runs a handler on a
-request nobody sent. There is no spec for that case: etcd's peer listener (`embed`, 5 s) is not covered.
+`(*timeoutConn).Read(b)` (`timeout_conn.go`), as the contract of a connection asks (`connReadOk`), with the wrapper's own count
+and reader's state: after a `Read` that failed, no `Read` returns a byte until `SetReadDeadline` or `SetDeadline` is called.
+The error of `startRead`'s own `SetReadDeadline` is not kept: `connDeadlineFinal` (in `isTimeoutConn`) is what makes that harmless.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.ListenerBase
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.TimeoutDefs
 
 @[expose] public section
 
@@ -27,14 +24,15 @@ variable [π : NetProtoGS]
 
 /-- See the file header. -/
 abbrev transport.timeoutConn.Read.spec : Prop :=
-  ∀ (cii : GoInterfaceOk) (wt rt : w64) (S : Nat → IProp GF) (Rd : RdSt → List w8 → IProp GF) (k : Nat) (e : RdSt)
-    (R : List w8) (p : GoSlice) (xs : List w8), sint.Z rt ≤ 0 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ connReadOk cii S Rd ∗
-      ⌜0 < xs.length⌝ ∗ S k ∗ Rd e R ∗ p ↦* xs }}
-    (App (Val (({ Conn' := GoInterface.ok cii, writeTimeout' := wt, readTimeout' := rt } : transport.timeoutConn)
-      @!! transport.timeoutConn.ty @!! go!"Read")) (Val #p))
+  ∀ (γ : transport.TcNames) (c : Loc) (ii : GoInterfaceOk) (wt rt : w64) (cn : Nat) (P Q : Proto GF) (D S : Nat → IProp GF)
+    (Rd : RdSt → List w8 → IProp GF)
+    (k : Nat) (st : RdSt) (R : List w8) (p : GoSlice) (xs : List w8),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗
+      transport.isTimeoutConn γ c ii wt rt cn P Q D S Rd ∗ ⌜0 < xs.length⌝ ∗ transport.tcS γ rt S k ∗
+      transport.tcRd γ rt Rd st R ∗ p ↦* xs }}
+    (App (Val (c @!! go.GoType.PointerType transport.timeoutConn.ty @!! go!"Read")) (Val #p))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-      connReadPost S Rd k e R p xs n err }}
+      connReadPost (transport.tcS γ rt S) (transport.tcRd γ rt Rd) k st R p xs n err }}
 
 end spec
 

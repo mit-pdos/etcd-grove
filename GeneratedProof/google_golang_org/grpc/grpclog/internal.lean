@@ -3,6 +3,8 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import Perennial.GeneratedProof.fmt
+public import Perennial.GeneratedProof.io
+public import Perennial.GeneratedProof.log
 public import GeneratedProof.os
 public import Perennial.Golang.Theory
 public import Code.google_golang_org.grpc.grpclog.internal
@@ -67,12 +69,67 @@ variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.grpclog.internal.Assumptions]
 
 noncomputable instance loggerT_typed_pointsto :
-    TypedPointsto (GF := GF) google_golang_org.grpc.grpclog.internal.loggerT :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) google_golang_org.grpc.grpclog.internal.loggerT where
+  typedPointstoDef l v dq := iprop(
+    "m" ∷ typedPointsto (structFieldRef google_golang_org.grpc.grpclog.internal.loggerT go!"m" l) v.m' dq ∗
+    "v" ∷ typedPointsto (structFieldRef google_golang_org.grpc.grpclog.internal.loggerT go!"v" l) v.v' dq ∗
+    "jsonFormat" ∷ typedPointsto (structFieldRef google_golang_org.grpc.grpclog.internal.loggerT go!"jsonFormat" l) v.jsonFormat' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance loggerT_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.grpclog.internal.loggerT google_golang_org.grpc.grpclog.internal.loggerT.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) google_golang_org.grpc.grpclog.internal.loggerT google_golang_org.grpc.grpclog.internal.loggerT.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance loggerT_access_load_m (l : Loc) (v : google_golang_org.grpc.grpclog.internal.loggerT) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.grpclog.internal.loggerT go!"m" l) v.m' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.grpclog.internal.loggerT go!"m" l) v.m' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance loggerT_access_store_m (l : Loc) (v : google_golang_org.grpc.grpclog.internal.loggerT) (m' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.grpclog.internal.loggerT go!"m" l) v.m' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.grpclog.internal.loggerT go!"m" l) m' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with m' := m' } : google_golang_org.grpc.grpclog.internal.loggerT) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance loggerT_access_load_v (l : Loc) (v : google_golang_org.grpc.grpclog.internal.loggerT) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.grpclog.internal.loggerT go!"v" l) v.v' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.grpclog.internal.loggerT go!"v" l) v.v' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance loggerT_access_store_v (l : Loc) (v : google_golang_org.grpc.grpclog.internal.loggerT) (v' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.grpclog.internal.loggerT go!"v" l) v.v' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.grpclog.internal.loggerT go!"v" l) v' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with v' := v' } : google_golang_org.grpc.grpclog.internal.loggerT) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance loggerT_access_load_jsonFormat (l : Loc) (v : google_golang_org.grpc.grpclog.internal.loggerT) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.grpclog.internal.loggerT go!"jsonFormat" l) v.jsonFormat' dq)
+      (typedPointsto (structFieldRef google_golang_org.grpc.grpclog.internal.loggerT go!"jsonFormat" l) v.jsonFormat' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance loggerT_access_store_jsonFormat (l : Loc) (v : google_golang_org.grpc.grpclog.internal.loggerT) (jsonFormat' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef google_golang_org.grpc.grpclog.internal.loggerT go!"jsonFormat" l) v.jsonFormat' (DFrac.own 1))
+      (typedPointsto (structFieldRef google_golang_org.grpc.grpclog.internal.loggerT go!"jsonFormat" l) jsonFormat' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with jsonFormat' := jsonFormat' } : google_golang_org.grpc.grpclog.internal.loggerT) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end loggerT

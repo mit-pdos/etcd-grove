@@ -40,11 +40,16 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesResponse__Get
 public import Proof.go_etcd_io.etcd.client.v3.LeaseOp__applyOpts
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse__GetHeader
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.NewAuthClient
+public import Proof.go_etcd_io.etcd.client.v3.NewAuthFromAuthClient
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.NewClusterClient
+public import Proof.go_etcd_io.etcd.client.v3.NewClusterFromClusterClient
+public import Proof.go_etcd_io.etcd.client.v3.NewCtxClient
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.NewKVClient
+public import Proof.go_etcd_io.etcd.client.v3.NewKVFromKVClient
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.NewLeaseClient
 public import Proof.go_etcd_io.etcd.client.v3.NewLeaseFromLeaseClient
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.NewMaintenanceClient
+public import Proof.go_etcd_io.etcd.client.v3.NewMaintenanceFromMaintenanceClient
 public import Proof.go_etcd_io.etcd.client.v3.NewOp
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.NewWatchClient
 public import Proof.go_etcd_io.etcd.client.v3.NewWatchFromWatchClient
@@ -78,6 +83,7 @@ public import Proof.go_etcd_io.etcd.client.v3.WithFilterDelete
 public import Proof.go_etcd_io.etcd.client.v3.WithFilterPut
 public import Proof.go_etcd_io.etcd.client.v3.WithFragment
 public import Proof.go_etcd_io.etcd.client.v3.WithRequireLeader
+public import Proof.go_etcd_io.etcd.client.v3.WithZapLogger
 public import Proof.go_etcd_io.etcd.client.v3.authority
 public import Proof.go_etcd_io.etcd.client.v3.backoffLinearWithJitter
 public import Proof.go_etcd_io.etcd.client.v3.blockLogger__recordWait
@@ -312,6 +318,7 @@ public import Proof.go_uber_org.zap.Logger__Error
 public import Proof.go_uber_org.zap.Logger__Info
 public import Proof.go_uber_org.zap.Logger__Warn
 public import Proof.go_uber_org.zap.Logger__check
+public import Proof.go_uber_org.zap.NewNop
 public import Proof.go_uber_org.zap.String
 public import Proof.go_uber_org.zap.Uint
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
@@ -496,6 +503,10 @@ theorem v3.wp_IsOptsWithFromKey :
 theorem v3.wp_IsOptsWithPrefix :
     EtcdGrove.IsOptsWithPrefix.spec (GF := GF) (hG := hG) :=
   EtcdGrove.IsOptsWithPrefix.wp_proof v3.wp_NewOp
+
+theorem zap.wp_NewNop :
+    EtcdGrove.zap.NewNop.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.NewNop.wp_proof
 
 theorem v3.Op.wp_applyOpts :
     EtcdGrove.Op.applyOpts.spec (GF := GF) (hG := hG) :=
@@ -896,13 +907,29 @@ theorem wp_NewAuthClient :
     EtcdGrove.NewAuthClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.NewAuthClient.wp_proof
 
+theorem v3.wp_NewAuthFromAuthClient :
+    EtcdGrove.NewAuthFromAuthClient.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.NewAuthFromAuthClient.wp_proof
+
 theorem wp_NewClusterClient :
     EtcdGrove.NewClusterClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.NewClusterClient.wp_proof
 
+theorem v3.wp_NewClusterFromClusterClient :
+    EtcdGrove.NewClusterFromClusterClient.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.NewClusterFromClusterClient.wp_proof
+
+theorem v3.wp_NewCtxClient :
+    EtcdGrove.NewCtxClient.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.NewCtxClient.wp_proof zap.wp_NewNop
+
 theorem wp_NewKVClient :
     EtcdGrove.NewKVClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.NewKVClient.wp_proof
+
+theorem v3.wp_NewKVFromKVClient :
+    EtcdGrove.NewKVFromKVClient.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.NewKVFromKVClient.wp_proof
 
 theorem wp_NewLeaseClient :
     EtcdGrove.NewLeaseClient.spec (GF := GF) (hG := hG) :=
@@ -919,6 +946,10 @@ theorem v3.wp_NewLeaseFromLeaseClient [HasExt reflectExt] :
 theorem wp_NewMaintenanceClient :
     EtcdGrove.NewMaintenanceClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.NewMaintenanceClient.wp_proof
+
+theorem v3.wp_NewMaintenanceFromMaintenanceClient :
+    EtcdGrove.NewMaintenanceFromMaintenanceClient.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.NewMaintenanceFromMaintenanceClient.wp_proof v3.Client.wp_GetLogger
 
 theorem wp_NewWatchClient :
     EtcdGrove.NewWatchClient.spec (GF := GF) (hG := hG) :=
@@ -979,6 +1010,10 @@ theorem v3.wp_RetryLeaseClient :
 theorem v3.wp_RetryMaintenanceClient :
     EtcdGrove.RetryMaintenanceClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.RetryMaintenanceClient.wp_proof wp_NewMaintenanceClient
+
+theorem v3.wp_WithZapLogger :
+    EtcdGrove.WithZapLogger.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.WithZapLogger.wp_proof
 
 theorem v3.wp_backoffLinearWithJitter :
     EtcdGrove.backoffLinearWithJitter.spec (GF := GF) (hG := hG) :=

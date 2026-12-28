@@ -230,6 +230,24 @@ theorem Errno.Is.wp_proofExist [syscall.Assumptions] (e : w64) (xPe xEx xNE xUn 
     ipureintro
     simp_all
 
+/-- **`Errno(e).Is(oserror.ErrNotExist)`** (2026-12-24, `os.IsNotExist.spec`): `e == ENOENT` (2). -/
+theorem Errno.Is.wp_proofNotExist [syscall.Assumptions] (e : w64) (xPe xEx xNE xUn : Loc) :
+    errnoIsVars (GF := GF) xPe xEx xNE xUn ⊢
+    {{ True }}
+      (App (Val #(methods syscall.Errno.ty go!"Is" #e)) (Val #(esErr xNE)))
+    {{ (b : Bool), RET #b; ⌜b = decide (e = W64 2)⌝ }} := by
+  iintro #Hv
+  have ht : ErrnoIsTarget (esErr xNE) := by
+    intro tii h _
+    unfold esErr interface.mkOk at h
+    injection h with h
+    exact ⟨xNE, by rw [← h]⟩
+  iintro !> %Φ - HΦ
+  wp_apply Errno.Is.wp_proof e (esErr xNE) xPe xEx xNE xUn ht $$ Hv as %b %hb
+  iapply HΦ
+  ipureintro
+  exact hb.1 rfl
+
 end wps
 
 end EtcdGrove

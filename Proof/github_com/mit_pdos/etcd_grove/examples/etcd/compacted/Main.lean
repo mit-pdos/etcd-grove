@@ -173,6 +173,10 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     rfl $$ Hkv
   -- `NewClient(clientAddr, lg)`
   icases etcdstart.srvGoRes_level0 srv $$ Hgo with ⟨Hlt, -⟩
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the start is over
+  ihave #Pgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Pgrpc Hover with #Htracing
   wp_apply (wp_NewClient go!"127.0.0.1:23791" lg
       (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd go!"127.0.0.1:23791" [] null null [] null default)
       (by unfold plainEndpoint; decide) (by omega)) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩

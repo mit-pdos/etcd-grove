@@ -199,7 +199,7 @@ theorem rafthttp.Transport.Start_coreErr (Er : GoInterface → IProp GF) [hA : E
     ipureintro; rfl
 
 /-- **`t.Start()`** on the fields it reads (`TLSInfo`, with no certificate: `transport.tlsEmpty`;
-`DialTimeout`) and writes, for the network `H`: an error (the round trippers' fields written), or the two round trippers of `H`, the two maps
+`DialTimeout`) and writes, for the network `H`, once the program's start is over: an error (the round trippers' fields written), or the two round trippers of `H`, the two maps
 empty, the two probers and a dial-retry rate. -/
 theorem rafthttp.Transport.Start_core
     (hNSRT : rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG))

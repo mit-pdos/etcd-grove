@@ -81,7 +81,7 @@ Status: **R** reuse; **P** prove; **T** a trust-boundary spec, existing or asked
 | `pkg/v3/featuregate` | 82 | `New`, `Add`, `Enabled`, `features.NewDefaultServerFeatureGate`: R; `AddFlag`, `Set`, `SetFromMap`, `String`, `KnownFeatures`: P |
 | `net/url`, `client/pkg/v3/types` | | `Parse`, `URL.String`, `NewURLs`, `URLsMap.String`: R; `NewURLsMap`, `URLs.String`, the round trip of `http://addr`: P |
 | `time.ParseDuration`, `strconv` | | `Duration.String`, `ParseBool`, `ParseInt`, `ParseUint`, `Format…`: R; `ParseDuration` and `ParseDuration (d.String()) = d`: P |
-| `net.ParseIP` | about 150, body | P: over `netip.ParseAddr`, now a trusted opaque; the proof needs only that it returns |
+| `net.ParseIP` | about 150, body | P: over `netip.ParseAddr`, a trusted opaque until 2026-12-24, now translated over the model of `unique` |
 | `client/pkg/v3/logutil`, `tlsutil.GetTLSVersion` | 24 | P |
 | zap's constructors (`Config.Build`, `New`, `Open`, `ReplaceGlobals`), `zapcore`'s core and sampler | about 200 | P, with T1 for the write itself |
 | `client/pkg/v3/transport` listeners | about 90 | P; the transports they share with `rafthttp` are R |
@@ -91,6 +91,22 @@ Status: **R** reuse; **P** prove; **T** a trust-boundary spec, existing or asked
 | `osutil` | 9 | `RegisterInterruptHandler`, `HandleInterrupts`, `Exit`: P; `setDflSignal`: U or T6 |
 | `NewServer`, `Start`, `InitialCheck`, `v3rpc.Server` | | R, with finding 5's stronger error post |
 | `MustVerifyIfEnabled` | | P: returns at once, `ETCD_VERIFY` unset |
+
+### `etcdmain`'s initializer (2026-12-25, p2-su-start)
+
+`startEtcdOrProxyV2` takes `isPkgInit etcdmain`; no proof on this branch gives it. A **trial** in a scratch worktree proved `etcdmain.wp_initialize'` with
+one new hypothesis, `writeAsCSV`'s spec. Nothing of the trial is committed, because it needs a configuration change that a person has to approve:
+
+1. `Code/github_com/spf13/pflag.toml` has `translate = ["!*"]`. Add the types `FlagSet`, `Flag`, `Value`, `NormalizedName`, `ErrorHandling`, `ParseErrorsAllowlist`,
+   and with bodies the seven `...Var` methods, each value type with its constructor and `String`, `BoolVarP`, `VarP`, `VarPF`, `AddFlag`,
+   `normalizeFlagName`, `GetNormalizeFunc`, `SetOutput`, `Output`, `NewFlagSet`; imports `flag`, `fmt`, `io`, `os`, `strconv`, `time`.
+2. `Code/github_com/spf13/cobra.toml`: `Command.{Flags,AddCommand,CommandPath,DisplayName,Name,HasParent,Parent}` and `CommandDisplayNameAnnotation`.
+3. `etc/goose.py`: `"flag="` among project `k8s-apiserver`'s `lean_roots`, since `pflag` is translated there.
+
+`writeAsCSV` (`pflag/string_slice.go`) runs `encoding/csv`'s writer, which is not translated. `StringSliceVar` calls it to print a flag's default value; the
+hypothesis says only that it returns and leaves the slice alone. `flagsline` and the two `init` functions need nothing else.
+
+With `ParseErrorsAllowlist` as the only addition, `rootCmd` can be allocated, but cobra's and pflag's nine methods stay names, so their specs could only ever be axioms.
 
 ## 3. `Etcd.Close` and signals: two options, for a person to choose
 
@@ -366,3 +382,185 @@ for today's programs, where a call-graph check finds no load and there is no sto
 top-level theorem runs etcd's main over these axioms**, settle mechanically the load (`durationValue.String` through `fmt`) and the store
 (`durationValue.Set`): show that none of the six functions can format or set main's flag values, or give those values a `startCell` discipline of their own.
 The packet that first proves `etcdmain.Main` over the axioms (piece "etcdmain") carries it. Details: `notes/axiom-review/rafthttp-timeouts/`.
+
+## 15. The logger (decided 2026-12-24)
+
+By zeldovich's ruling on printing and logging, the logger etcd's `main` builds is a weak model: `zap.Config.Build` returns `zap.NewNop()`'s logger and no error
+(`TrustedCode/go_uber_org/zap.lean`; coordinator-E, #102 8046781140). What it hides: `notes/known-limitations.md`. `zapLoggerOk` and every logging spec stay as they are, so nothing is to
+prove at the `Fatal` call sites. **`Args` must keep `--log-level=error`:** at `debug` the model would be wrong about branches of the program. The earlier designs (a real
+logger at error or fatal level: branches `p2-su-zap`, `p2-su-zapfatal`) are dropped.
+
+Left: `logutil.CreateDefaultZapLogger`, `embed.Config.setupLogging` and `SetupGlobalLoggers` over this model. `logutil`'s functions but `ConvertToZapLevel` are names only today, so the first two
+need lines in `Code/go_etcd_io/etcd/client/pkg/v3/logutil.toml` (not proposed yet).
+
+## 16. Open obligation: the 153 unapproved omissions
+
+Frans approved the `new` lines of `etc/omitted-inits.txt` (#102, 8047631011). The 153 lines that are `OTHER` and `old` (packages whose initializers were already left
+out of the deployment's earlier main, `examples/etcd/dist/server`; most say "translation not tried") are **not approved**. **Before any top-level theorem runs etcd's main**, each must be
+revisited: its initializer translated, or its line given a reason of an accepted class (`goose`, `large`, `empty`) that was checked. This is a precondition of the final step, beside
+section 14's; `grep -c '^OTHER.*| old |' etc/omitted-inits.txt` counts what is left.
+
+A trusted change that enters the closure of `etcd_robust`, `etcd_robust_nocrash` or `k8s_robust` is shown to Frans before it lands. The logger's model (section 15) does, for all three:
+the statements reach zap's class, which holds its body, and so do 20, 20 and 21 of their axioms. The one call in their programs' code is `clientv3.New`'s, made only when `Logger` is nil and
+`LogConfig` is set; `newClient.spec` requires a `Logger` that is not nil (`clientCfgOk`), so the proofs never use the model.
+
+## The client port (tried in Lean, 2026-12-24)
+
+`StartEtcd` serves gRPC and HTTP on one client address, split by cmux. Tried in scratch with the statements of cmux's `Match`, `Serve` and `HTTP2`,
+`lisServe`, `grpcServeTokLis` and `http.ServerServe_specOfP` of `p2-su-serve-fix`:
+
+- **gRPC's side composes**: the listener of `Match(HTTP2())` gives `grpcServeTok` at the address's gRPC protocol, with no law about the clients.
+- **HTTP's side cannot have an empty protocol.** `ServerServe_specOfP` asks `P.namesOnlyOk`, which makes the protocol admit every plain request that only
+  names a resource, `GET /` among them. So the handlers of the client port do need a proof (`handlerOk`), even where no request can come.
+- **It composes at another address**: a listener that delivers no connection is a listener of any protocol. So the HTTP server can be served at the plain
+  protocol of an unused address, once its handlers are proved to answer every such request.
+- **Missing law**: a gRPC client's first bytes are the HTTP/2 preface, `∀ cn W, grpcCliPI Svc cn W ⊢ ⌜cmux.prefaceOk W⌝`. With it `Match(HTTP1())` gets no
+  connection. The existing `grpcCliPI_preface` is the converse. Also unproved: `cmux.HTTP1`'s spec.
+- An alternative is to change the axiom: a case for a listener that delivers no connection, with no protocol and no handler. It is then a trusted statement
+  about `(*http.Server).Serve` alone, and the handlers need no proof.
+
+## StartEtcd's open laws (2026-12-25)
+
+`embed.StartEtcd` and `etcdmain.startEtcd` are proved over the hypotheses of `etcdmain/StartEtcdLinked.lean`. The proof is for a configuration with no metrics URL
+(`startMore.metrics`; the piece P12 is absent). Each hypothesis, and what would prove it:
+
+| Hypothesis | What would prove it |
+|---|---|
+| `configurePeerListeners.law` | P3: a model of `ListenConfig.Listen` (`PeerSelfCert`'s body is translated) |
+| `Etcd.servePeers.law` | P8 |
+| `Etcd.serveClients.law` | P9 to P11 |
+| `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` | a trusted statement or a Go model in Perennial: some integer comes back |
+| `time.ParseDuration.spec` | Perennial has the name only |
+| `transport.NewTimeoutTransport.specReadable` (from the member's `NewServer`) | its body translated, or a sharper form of its axiom |
+
+`Etcd.Close.lawEarly` was in this table. It is proved, as `embed.Etcd.Close.specEarly` (2026-12-25, section "`Close` on a serving member").
+
+**`FDLimit` (branch `p2-su-batch`, approved: #102 8128867219, 8131024056).** `configureClientListeners` passes `limit - 150` to `netutil.LimitListener`, which makes a channel with
+that capacity. The proof needs a limit below 2^32 + 150. The trusted model of `FDLimit` now returns a limit below 2^31, so `runtime.FDLimit.lawBound` is proved. **The
+model has no run with a larger limit**, so a theorem about a program that calls `FDLimit` says nothing of one. That includes `etcd_robust`, `etcd_robust_nocrash` and
+`k8s_robust`: each member runs `monitorFileDescriptor`. On Linux the limit is at most 2147483584: `setrlimit` refuses a hard limit above `fs.nr_open` (`kernel/sys.c`,
+`do_prlimit`), whose greatest value is `INT_MAX` rounded down to a multiple of 64 (`fs/file.c`, `sysctl_nr_open_max`).
+
+**Also in that branch**: `GitSHA` is in the `version` package's fact, so `print` takes no law of it; and the configuration lines that P3, P5, P9 to P11 and P14 need.
+
+**`RegisterInterruptHandler`** is proved (`Proof/go_etcd_io/etcd/pkg/v3/osutil/Base.lean`). `osutil`'s package fact owns the list of handlers and both mutexes. For each
+handler it holds the right to call it once; whoever takes `interruptExitMu`, which is never unlocked, may take these rights (`handlers_take`). What a handler's right asks
+depends on `signalArrives`, which is `False` as long as `signal.Notify`'s axiom says that no signal comes. Under option A of section 3 it becomes `True`, and
+`startEtcd` then has to prove that `Etcd.Close` may run once.
+
+## The member that `StartEtcd` starts (2026-12-25)
+
+`memberStart.law`, `hStart`, `hEr` and `hW` are proved for a member of the crash theorems' deployment: `Stage1.memberStart_linked` and `Stage1.serverStart_linked`
+(`dist/crash/m1/MemberStartLinked.lean`), `embed.errReadable_ne_nil`, `etcdmain.serving_runs` and `etcdmain.serving_memberID` (`dist/crash/robust/MemberStart.lean`).
+`W` is chosen by whoever proves `servePeers` and `serveClients`; `serverRuns` is persistent, so both can keep it.
+
+**The data directory and a crash.** `startEtcd` lists the data directory before the ghost boot can run. `DataDirBridge`'s wand alone lends the directory's whole claim, and
+a crash meanwhile would leave the crash invariant without it. So half of the claim is lent, with the member's slot still in its state from before the boot
+(`crash/robust/DirLend.lean`, `crash/m1/DataDirLend.lean`, `crash/m1/MemberDirLendLinked.lean`):
+
+- `memberGenL_start`: the generation's start gives the slot and the lent directory;
+- `memberGenL_boot`: `memberStart.law` returns the directory at the first step of `NewServer`, and the boot runs there;
+- `memberGenL_crash`: a crash while it is lent gives the next generation its slot.
+
+**The facts the member needs** (`Robust.memberFm` and the theorem's hypotheses), and who gives them:
+
+| Fact | Given by |
+|---|---|
+| `configRepr`, `memberDistFacts`, `clusterFacts`, the lower bound on the log, `authExpiryCap`, the right to revoke | the crash theorem's allocation, as for today's program (`crash/robust/ThmA.lean`) |
+| `osSharedInv` and the lent directory | the generation's start, `memberGenL_start`, which `Stage1.etcdMain_linked` calls. `ThmA`, for today's program, still allocates the slot without lending |
+| `threadTok`, the bounds on threads and receipts | the boot and adequacy |
+| `EtcdVerifyOff` | the environment premise (`etcdVerifyOff_of_env`) |
+| ten later credits | `startEtcd`'s own steps before it calls `embed.StartEtcd` (`startEtcd.wp_proof`), through `memberStart.law`'s premise |
+| `http.noProxyEnv` | the wrapper that calls etcd's main: `server.EtcdMain` returns if `proxyEnvSet()`, as `MainLogger` does (branch p2-realmain, `etcdmain.go`, `func EtcdMain`), so no premise is needed. Until the Go change is here, a named row: `Stage1.wrapperGives` |
+| `isPkgInit dist.server`, no variable `ETCD_*` | the same wrapper, which is in that package and returns if `etcdEnvSet()`; in `Stage1.wrapperGives` too |
+| the cluster's text is not `Validate`'s default | proved from `WellFormed` (`clusterText_ne_default`) |
+
+## etcd's `main` at the deployment's member (2026-12-25)
+
+`Stage1.etcdMain_linked` (`dist/crash/m1/EtcdMainLinked.lean`) joins the pieces: from the member's crash invariant, `etcdmain.Main(args)` is safe and never returns, and a crash
+at any time leaves the next generation's crash invariant. `args` is the program's name and the text of `server.Args`, without a metrics address
+(`Stage1.memberFlags`). `Main`'s own body is proved (`etcdmain.Main.spec`): on amd64 `checkSupportArch` only makes a logger, and an argument `--name=value` is no subcommand, so
+cobra's `rootCmd` does not run. That the flags meet `startEtcd`'s conditions is proved from `WellFormed` (`memberArgs_startMore`, `dist/crash/robust/StartMore.lean`).
+
+**`MainLaws.storeTracing` has no proof** while grpc's package fact keeps
+`EnableTracing` read-only (`notes/specs-only/ledger.md`, "grpc, no change"). The other Go hypotheses are the fields of `etcdmain.MainLaws`.
+
+Not joined yet: the crash adequacy theorem. It takes a program that starts at `serverProg` and a state `Robust.memberPcViewAt`, which holds
+`memberGenR` with the package initialization, the thread's token and the clients' rows. That program is the wrapper's, so it waits for the Go change, and for `etcdmain`'s initializer.
+
+## What `serveCtx.serve` builds before it serves (2026-12-25, P9 to P11)
+
+Proved and linked (`v3client/Link.lean`, `embed/Link.lean`): `v3client.New` with all it calls, `RegisterElectionServer`, `RegisterLockServer`,
+`serveCtx.createMux` and `createAccessController`. `NewElectionServer` and `NewLockServer` take any client, so they apply to `New`'s.
+
+**The in-process client is described weakly.** `v3client.inProcClient` says what each API object is and what it is built over: the adapter, the server. It does not say what
+a call through it does, so it is not `lockClientOk`, which the lock and election handlers need. That is enough as long as no program of the deployment calls these services.
+
+**grpc's service table needs nothing for the lock and election services.** `grpcServes` asks for a handler's specification only at the names the table has. The deployment's
+table `etcdSvcW` has none of their seven methods, so the right to serve what `v3rpc.Server` registered gives the right to serve all
+(`grpcServes_lockElection`, `dist/LockElectionServices.lean`; in general `grpcServes_append`). `Cluster`, health and, with auth off, `Auth` are already registered with no
+entry. No program of the deployment can call a method that has no entry; the theorem says nothing of a client outside the deployment. The table's own entries are unchanged.
+
+**Missing for the HTTP server:**
+
+- `configureHTTPServer` and `&http.Server{...}`: `http.Server` is an opaque type here, because `Code/net/http.toml` does not import `log` (its field `ErrorLog`).
+  Branch `p2-su-serve-fix` has the line, not approved.
+- `httpSrvCfgOk` asks that the error log discards. Perennial's `log.New.spec` does not say so of `log.New(io.Discard, ...)`: its post hides `isDiscard`.
+
+`serve` has to give `createMux` an empty map of user handlers (`cfg.UserHandlers` empty, no profiler, no debug log level), no gateway, and a handler that is not a nil `HandlerFunc`.
+
+## `Close` on a serving member (2026-12-25, p2-su-close: a map, no proof started)
+
+**What is proved**: `embed.Etcd.Close.specEarly`, for the call by `StartEtcd`'s deferred function when there is no server yet. It is linked, so
+neither `StartEtcd` nor `etcdMain_linked` assumes anything about it. The states it covers:
+
+| What failed | `Peers` | `sctxs` | `Clients` | `Server`, `errc` |
+|---|---|---|---|---|
+| a peer listener | nil (`configurePeerListeners` returns nil) | nil | nil | nil |
+| the client listener | open, `close` a function or nil | nil | nil | nil |
+| `PeerURLsMapAndToken`, `parseCompactionRetention`, `NewServer` | the same | one, `serversC` closed by the deferred function | open | nil |
+
+Its premise is that `ETCD_VERIFY` is unset (`etcdVerifyUnset`). `Close` ends with `verify.MustVerifyIfEnabled`. With `ETCD_VERIFY=all` or `storage_wal`
+it opens the data directory's database, and it may exit or panic. `etcdMain_linked` takes the fact from the environment it already assumes.
+
+**Who would call the full form**: the deferred function when `serveMetrics` fails, and the signal handler. Under today's restrictions (no metrics address,
+no signal) nobody does.
+
+The steps, in Go's order (`server/embed/etcd.go`, `Close` and `stopServers`):
+
+| # | Step | Have | Missing | Waits for |
+|---|---|---|---|---|
+| 1 | the log fields, `GetLogger`, `Info` | proved in the early form. `GetLogger.spec` reads the logger once the `Etcd` is shared | nothing | |
+| 2 | `closeOnce`: close `stopc` | `embed.isStopc`; the `Once` rule, as in the early form | the right to close `stopc` is not kept: `etcdShared_init` puts the channel in `isStopc` and gives nothing back for it. The spec of `StartEtcd` must return it | |
+| 3 | `timeout = e.Server.Cfg.ReqTimeout()` | `srvCfgIs` | reading `Cfg` from a running server | |
+| 4 | for each `sctx`: receive from `serversC` until it is closed | `isNoServers`, for a channel nothing was sent on | a protocol for `serversC`: `serve` sends at most one `servers` for our one insecure address, with the right to stop both servers, then closes it | P11 (`serveCtx.serve`) |
+| 4a | `ss.http.Shutdown(ctx)` | nothing: the server is given up to the `Serve` axiom | a trusted spec of `(*http.Server).Shutdown`, and a `Serve` axiom that leaves the caller a right to shut down. It closes cmux's listener, so `m.Serve` and then `serve` can return | the `Serve` axioms (T2a) |
+| 4b | goroutine: `ss.grpc.GracefulStop()`; at the timeout `ss.grpc.Stop()`, then wait for the goroutine | a draft for `GracefulStop`, not asserted (`Spec/.../dist/GracefulStopDist.lean`), and the spec plan's two specs | trusted specs of both, sound when called together. `Stop` does not wait for the handlers, so after a timeout it cannot give back what they hold | T2b, a review |
+| 4c | `ss.secure && ss.http != nil`: `Stop` only | | not reached: no TLS in `Args` | |
+| 5 | `sctx.cancel()` | proved in the early form (`cancelOk`, any number of calls) | keeping it from `serveClients` to `Close` | |
+| 6 | `e.Clients[i].Close()` | `lisClosable`, any number of calls | the same | |
+| 7 | `metricsListeners[i].Close()` | `lisClosable`, once the listener is made; `http.Serve`'s axiom allows another thread to close it (`Proof/net/ListenerServe.lean`) | `createMetricsListener`, `serveMetrics` past its empty case | whether `Args` has a metrics address (P12) |
+| 8 | `tracingExporterShutdown` | nil: no tracing (`startCfgOk.noTracing`) | nothing | |
+| 9 | `e.Server.Stop()` | `EtcdServer.Stop.spec`, proved and linked, with authentication off. One call. It takes `srvStopRightG` and all the store's readers (`srvStopReq`) | the stop of a member **that served**: gRPC handlers, and the peer handlers, which still run at this step, hold readers. After it the backend is closed under a peer request that is still running (`issues/etcd-read-after-backend-close-panic.md`) | d4's stop work: branch `d4-stop-m2/2026-12-24` allows authentication on, but stops a member before it serves only; the etcd fork's fix (`683d2a83b`, waits for Upamanyu) |
+| 10 | for each peer: `close(ctx)`, which is `srv.Shutdown(ctx)`, then `m.Close()` | `cMux.Close` proved; nil and "returns" cases in the early form (`closeFnOk`) | `Shutdown`, as in 4a. `servePeers`' post must give `closeFnOk` of the new closure | P8, T2a |
+| 11 | `e.wg.Wait()` | `embed.ownHandlers_Wait`: gives the whole right to send on `errc` | `Close` must receive `ownHandlers`. `StartEtcd` keeps it to itself today | |
+| 12 | `close(e.errc)` | `embed.errc_close_au`. Used once: a second `Close` panics (`nonissues/etcd-embed-close-twice.md`) | nothing | |
+| 13 | deferred: `Info`, `MustVerifyIfEnabled`, `Sync` | proved in the early form | nothing | |
+
+**What only partial correctness hides**: steps 4 and 11 wait for goroutines. The proof does not show that they end. By reading, step 4 waits as long as the
+member is not ready, because `serve` waits for `ReadyNotify` or `StoppingNotify` before it sends, and the server is stopped only at step 9. etcd's main
+installs its signal handler after `startEtcd` has returned, so after that wait. A program that embeds etcd can meet it.
+
+**By caller**:
+
+- *`serveMetrics` fails*: the deferred function first calls `sctx.close()`, while `serve` may still send: the panic of
+  `issues/etcd-embed-metrics-listen-send-on-closed.md`. No spec of `Close` can hide it. The fork needs the fix (metrics before clients) first.
+- *a signal*: `StartEtcd` succeeded, so step 4 finds servers. Whether signals are modelled is open (section 3). If they are, `startEtcd` must hand the
+  right to one `Close` to `RegisterInterruptHandler`.
+
+**Shape of the statement**: `Close` takes one exclusive resource, `embed.ownEtcdServing`, that `StartEtcd` returns: the rights of steps 2, 5, 6, 9, 11, and,
+through the channel of step 4, those of 4a and 4b. Then `Close` is called at most once, which steps 9 and 12 need.
+
+**What could start now, without a decision**: steps 2 and 11 (`StartEtcd`'s post keeps `ownHandlers` and the right to close `stopc`) and the protocol of
+`serversC` over an abstract right to stop. The rest waits, in this order: the `Serve` axioms' form; the metrics and signal decisions; d4's stop of a
+member that served, with the fork fix.

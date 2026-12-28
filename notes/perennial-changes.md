@@ -17,6 +17,27 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `slices.Compact` is not translated (2026-12-24, real start-up)
+
+`logutil.mergePaths` (`client/pkg/logutil/zap.go`), so `MergeOutputPaths` and `embed.Config.setupLogging`, calls `slices.Compact`, which
+Perennial's `slices` configuration does not list. Goose refuses it as it stands (tried 2026-12-24, by adding it to the configuration):
+`copy of E between two memory places (s[k] = s2[k2]); the semantics copies by value, but gc does not when the two sides partially
+overlap (docs/design/unsafe-memory.md, R4)` at `slices.go:380`. That is the only refusal: the rest of the body is `==`/`!=` on elements, reslicing
+and the builtin `clear` on a slice, which Goose translates (`clear_slice`, `Perennial/Golang/Defn/Slice.lean`). Workaround: none; the
+proofs of `mergePaths` and of what calls it take its spec on `[]string` (`Spec/slices/Compact.lean`) as a hypothesis, which
+`etcdmain.config.parse.wp_linked` keeps. Proposed: translate `Compact`, either by Goose accepting a copy between two elements of slices of
+the same element type (two elements of one array coincide or are disjoint; only `unsafe` makes slices whose elements partially overlap) or by a source overlay that copies through a local
+variable, and prove its spec for any comparable element type.
+
+### fmt: `%q` of a `[]string` (2026-12-24, real start-up; proved here, upstreamable)
+
+`fmt.Sprintf(… "%q", valids)` with a `[]string` prints it through `printValue`'s slice case, by reflection, and Perennial's
+`Sprintf.spec` covers no such argument (`fmt.isArg`). `etcdmain.newConfig` formats two usage texts so. Nothing of the translated code is
+stuck on it: the slice case, `handleMethods` of a `string`, `printValue` at a depth above 0 and `reflect.Value.Interface` of a string
+only lacked specs. Proved here: `Proof/fmt/SprintfOne.lean` (`fmt.wp_Sprintf_one`: `Sprintf` of a text and one directive, from the
+triple of its one `printArg` call, any argument), `Proof/fmt/PrintStrs.lean`, `Proof/fmt/SprintfStrs.lean`. General fix: a slice
+case in `fmt.isArg` and in Perennial's `printValue` spec, from these proofs.
+
 ### `flag`'s and `pkg/v3/flags`' start-up path: `slices.SortFunc`, `ParseUint`/`ParseInt`, `ParseDuration`, `ToUpper`, `ReplaceAll` (2026-12-24, real start-up)
 
 - **`slices.SortFunc` over a comparison right only on the slice's elements.** Perennial's spec asks the comparison to be right on every value
@@ -26,7 +47,8 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **`strconv.ParseUint` in base 0.** Perennial's spec covers bases 2 to 36; `flag`'s integer values parse in base 0. Workaround:
   `ParseUint.specBase0`, on a number's decimal text (`{Spec,Proof}/{internal/strconv/ParseUintAtBase0,strconv/ParseUintBase0}.lean`).
   `ParseInt` in base 0 is missing the same way (`flag.intValue.Set`, `int64Value.Set`: not proved).
-- **`time.ParseDuration`, `strings.ToUpper`, `strings.ReplaceAll` are not translated.** `flag.durationValue.Set` and `flags.FlagToEnv` (so
+- **Done (pin `9d4e66fab`, 2026-12-25; perennial#772).** Perennial translates and proves the three; `specText`, `specAscii` and `specByte` are cases of its specs
+  (`Proof/time/ParseDuration.lean` for the first), still to be linked. Was: **`time.ParseDuration`, `strings.ToUpper`, `strings.ReplaceAll` are not translated.** `flag.durationValue.Set` and `flags.FlagToEnv` (so
   `setFlagFromEnv`, `SetFlagsFromEnv`) are proved from specs of them taken as hypotheses (`Spec/time/ParseDuration.lean`,
   `Spec/strings/{ToUpper,ReplaceAll}.lean`) and are not linked. General fix: translate and prove the three. `ToUpper`'s path for strings
   that are not ASCII calls `Map`, whose `Grow(len(s)+utf8.UTFMax)` can overflow (as `ToLower`'s).
@@ -64,8 +86,17 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Also** (2026-12-24, p2-su-gate): `Sprintf("feature gates: %v", f.enabled)`, the last log of featuregate's `SetFromMap`
   (`pkg/featuregate/feature_gate.go:246`). `f.enabled` is an `atomic.Value`, a struct holding the map: `printValue` is stuck one step earlier,
   at `reflect.Value.Field` (its model is `Stuck()` for a field in range, `goose/model/overlay/reflect/format_struct.go`), then at `fmtsort.Sort`.
-  No axiom: `SetFromMap.wp_proof` takes the call as a law (`featuregate.sprintfEnabled.law`), and is not linked. A change of etcd's log line to
+  No axiom: `SetFromMap.wp_proof` takes the call as a law (`featuregate.sprintfEnabled.law`), a hypothesis of
+  `etcdmain.startEtcdOrProxyV2.wp_linked`. A change of etcd's log line to `%s` of `f.String()` would avoid it. Same at Perennial cef3bd01c.
+  The printer tries no method of the argument first (`atomic.Value` has no `Error`, `String` or `Format` in its value method set), so nothing
+  short of the struct case is reached. Two general models are missing: (1) `reflect.Value.Field`, which needs in `reflectcore` a field's type,
+  offset and whether it is exported or embedded (the read-only flag); (2) `internal/fmtsort.Sort` on a map: its length and its iteration in some
+  order. The call cannot be left out by the choice of arguments: the deployment's command line always sets `--feature-gates` (`mainArgs`).
+  No axiom: `SetFromMap.wp_proof` took the call as a law (`featuregate.sprintfEnabled.law`), and was not linked. A change of etcd's log line to
   `%s` of `f.String()` would avoid it. Same at Perennial cef3bd01c.
+  **Provable since the pin `efe7be682`** (2026-12-27; perennial#775, #780): `Sprintf` of a map, of a struct of exported fields and of an
+  `atomic.Value` under `%v` has a spec (`fmt.wp_Sprintf_atomicValue`; map keys strings, booleans and integers, at most 2^62 entries), so etcd's
+  line stays as it is; it is proved (`featuregate.wp_sprintfEnabled`), and `SetFromMap` and `Set` are linked with no law. `Errorf` runs the model printer, so its gap above stays.
 - **How known.** Lean: `visitKind` of a map reaches `Panic "not modelled"`. Read: that `Errorf` under `%v` reaches `visitKind`.
 - **Workaround here.** The two axioms, kept as they are: their callers pass maps under `%v`, so a premise that excludes maps leaves them
   without a spec.
@@ -6376,10 +6407,36 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
 - **Workaround here.** None needed. Read from the translator's code and the generated `newListener`; no Go program was run.
 - **Proposed change.** `X: cond, Y: getCond(i)` in that loop. Every translated `case` with a list changes.
 
-## `bytes.Buffer.Cap` is not translated (2026-12-24, real start-up, cmux)
+## `bytes.Buffer.Cap` is not translated (2026-12-24, real start-up, cmux) -- DONE (perennial#772, pin `9d4e66fab`, 2026-12-25: `Spec/bytes/Buffer__Cap.lean` deleted, `cmux_links` without the hypothesis)
 
 - **Where.** cmux v0.1.5's `bufferedReader.Read` (`buffer.go`), which every connection of a cmux listener reads through:
   once sniffing is over it tests `s.buffer.Cap() != 0`. Perennial lists the methods of `bytes` it translates
   (`Perennial/Code/bytes.toml`), and `Cap` is not one, so the call is stuck.
 - **Proposed change.** Add `"Buffer.Cap"` to that list, with a spec: under `bytes.ownBuffer l bs`, it returns some
   `n` with `bs.length <= n`, and gives the buffer back. The body is `return cap(b.buf)`; nothing trusted.
+
+## `io.MultiWriter` is not translated (2026-12-24, real start-up)
+
+- **Where.** grpc's `grpclog.NewLoggerV2(io.Discard, os.Stderr, os.Stderr)`, which etcd's `Config.SetupGlobalLoggers` calls: `combineLoggers` hands two writers
+  that are not `io.Discard` to `io.MultiWriter`. `Perennial/Code/io.toml` translates its type `multiWriter` and not the function, so the call is stuck.
+- **Workaround here.** The spec `Spec/io/MultiWriter.lean` is a hypothesis of `embed.Config.SetupGlobalLoggers.wp_linked` and `etcdmain.startEtcdOrProxyV2.wp_linked`.
+- **Proposed change.** Add `"MultiWriter"` to that list, with the spec; nothing trusted. Tried on a copy of the pinned Perennial: goose translates the body, and the spec
+  was proved over it with no axiom of either repository.
+
+## `log.New(io.Discard, ...)` is not known to discard (2026-12-25, real start-up)
+
+- **Where.** etcd's `embed.serveCtx.serve` gives its HTTP server `log.New(io.Discard, "etcdhttp", 0)` as `ErrorLog`. `httpSrvCfgOk` (branch `p2-su-serve-fix`), what the
+  axiom of `(*http.Server).Serve` asks of the configuration, wants that logger's `isDiscard` to be true. `log.ownLogger`, the post of `log.New.spec`, only says that
+  `isDiscard` holds some boolean.
+- **Proposed change.** `ownLogger` takes the boolean, and `Logger.SetOutput` and `New` give `out = io.Discard` for it. Nothing trusted: both bodies are translated.
+## `time.Duration.String` is only known to return some string (2026-12-25, real start-up)
+
+- **Where.** `mainArgs` (`examples/etcd/dist/server/MainArgs.lean`), the command line for a member run by etcd's own `main`, has the text of a period (`--corrupt-check-time`), which etcd
+  reads back with `time.ParseDuration`. A Go program builds that text with `Duration.String`. Perennial translates `String`, `format`, `fmtInt` and `fmtFrac` with their bodies, but its
+  specs say how many bytes are written, not which.
+- **Workaround here (proved, no axiom).** `Spec/time/{fmtInt,fmtFrac,Duration__format,Duration__String}.lean`, with their proofs and `Proof/time/DurationLinked.lean`: `String` returns
+  `time.durationString`, the text of any duration, `-` included. `time.durationText` was here already (`Spec/time/ParseDuration.lean`).
+- **Proposed change.** These four specs in place of Perennial's, with the definitions of the text and `Proof/time/{DurationTextFacts,DurationFormat}.lean`. General facts of the standard
+  library: they belong there. A caller that names the result of `String` and drops the postcondition (`as %s -`) has to be adapted. Nothing trusted.
+- **Retired (2026-12-27).** Landed as mit-pdos/perennial#778, in the pin since `3fb1bba0f`: our copies are deleted, and `time.Duration.String.argOk`
+  (`Spec/time/Duration__String.lean`) is stated over Perennial's spec.

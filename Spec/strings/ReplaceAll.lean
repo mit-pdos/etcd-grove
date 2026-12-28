@@ -1,7 +1,7 @@
 /-
 `strings.ReplaceAll(s, old, new)` for two strings of one byte: each byte `old` becomes `new`. (The bound is
-`strings.Builder.Grow`'s in Perennial.) No proof: Perennial does not translate `ReplaceAll`
-(`notes/perennial-changes.md`); a proof that needs it takes this spec as a hypothesis.
+`strings.Builder.Grow`'s in Perennial.) A case of Perennial's `strings.ReplaceAll.spec`,
+proved there (`strings.wp_ReplaceAll`); a proof that needs it takes this spec as a hypothesis, and it is linked nowhere yet.
 Lean-first (real start-up, 2026-12-24; no Rocq counterpart).
 -/
 module

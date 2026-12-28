@@ -1,5 +1,5 @@
 /-
-**PROPOSAL, NOT APPROVED: `(*http.Server).Serve` over a listener that never delivers a connection** (real start-up,
+**`(*http.Server).Serve` over a listener that never delivers a connection** (approved, #102, 2026-12-25, comment 8063459180; real start-up,
 2026-12-25; `/shared/tmp/ps2/p2-su-lisnone/request.md`). No module imports this file, no result rests on it, and it is in no
 baseline.
 
@@ -40,7 +40,7 @@ def ServerServe_noConnSpecOf (serve : val) : Prop :=
         (App (App (Val serve) (Val #s)) (Val #l))
       {{ (err : GoInterface), RET #err; True }}
 
-/-- **PROPOSAL, NOT APPROVED. `(*http.Server).Serve(l)`** (go1.27.3 `net/http/server.go:3529`) **of a listener that delivers
+/-- **`(*http.Server).Serve(l)`** (go1.27.3 `net/http/server.go:3529`) **of a listener that delivers
 no connection**: it does not panic. What the triple does not say: that it normally blocks until the listener is closed (the
 triple is of partial correctness), and that the error it then returns is not nil. `Accept` may also fail for
 good with no close (the mux stops); the postcondition holds then too. It says nothing of handlers.

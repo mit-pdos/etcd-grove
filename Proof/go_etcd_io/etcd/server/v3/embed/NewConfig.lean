@@ -168,7 +168,12 @@ theorem embed.NewConfig.wp_proof
   · iexact «$v32»
   isplitr
   · ipureintro; exact hg
-  iexact Hgate
+  isplitl [Hgate]
+  · iexact Hgate
+  unfold embed.ownDiscovery
+  isplitl [«$v4»]
+  · iexact «$v4»
+  · iexact «$v5»
 
 end proof
 
