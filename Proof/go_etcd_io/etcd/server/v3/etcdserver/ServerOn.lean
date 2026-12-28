@@ -755,7 +755,7 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
         uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
         (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γs.raft.log ∧ kvLogSmall γk L ∧
         cmpLogOk γk L ∧ (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
-      kvWork γs.raft γk L ∗ kvGrantDepM γk L ∗ eoInvK γk L ∗ gsInvK γk L))
+      kvWork γs.raft γk L ∗ kvGrantDepM γk L ∗ eoInvK γk L ∗ gsInvK γk L ∗ disarmLogOk γk L))
     $$ [HL Hv1 Hh Hd1 Heo Hsp Hgs Hgo] with #Hinv
   · inext
     iexists bootEntries bootLog
@@ -781,7 +781,13 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
     rotate_left
     · isplitl [Heo Hsp]
       · iapply (eoInvK_init (GF := GF) γk _ S (claimsOf_noNormal γk _ hconf)) $$ Heo Hsp
+      isplitl [Hgs Hgo]
       · iapply (gsInvK_init (GF := GF) γk _ (logRevGrantIds_none _ _ hconf)) $$ Hgs Hgo
+      -- (#102 item 16) the bootstrap log's entries are conf changes: none disarms
+      · unfold disarmLogOk
+        ileft; ipureintro
+        intro m hm rq h0
+        exact absurd h0 (hconf m hm)
     · iunfold kvGrantDepM
       isplitr
       · iapply kvGrantIds_nil γk _ (logRevGrantIds_none _ _ hconf) hpo

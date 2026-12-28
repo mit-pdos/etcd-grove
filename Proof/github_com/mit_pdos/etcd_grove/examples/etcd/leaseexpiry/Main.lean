@@ -87,7 +87,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   have wp_Grant := lessor.Grant.specP_of wp_Grant
   have wp_TimeToLive := lessor.TimeToLive.specP_of wp_TimeToLive
   have wp_Leases := lessor.Leases.specP_of wp_Leases
-  intro N id ctxs boot Hbf Htb Hlev Hrb48 HrbN HwbN Hbuq Hrf Hdbo HlP Hms hAs
+  intro N id ctxs boot Hbf Htb Hlev Hrb48 HrbN HwbN Hrf Hdbo HlP Hms hAs
   wp_start as ⟨Hstart, Htok, #Hprem⟩
   -- (hub step 7) the client address's listen right, out of the member's start bundle (to `Serve`)
   icases etcdstart.memberStartRes_client _ _ _ rfl $$ Hstart with ⟨Haddr, Hstart⟩
@@ -148,7 +148,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   wp_apply (wp_StartServer N go!"leaseexpiry" go!"127.0.0.1:23986" go!"127.0.0.1:23976" lg
       (LogEntry.toEntries boot 0) ctxs (leaseexpiryDir id) id γ ρ E₀ Φs γn .revocable Htb Hrb48
       HrbN HwbN hvs hrule hboot hblen hγn1 hγn2 Hdirok
-      (by simp [leaseexpiryDir, dirOne]) (rafthttp.bootCfg_dirOne id _) (by decide) (by decide) (by decide) (by decide) Hbuq
+      (by simp [leaseexpiryDir, dirOne]) (rafthttp.bootCfg_dirOne id _) (by decide) (by decide) (by decide) (by decide)
       Hdbo) $$ [Htok Hmb Hfresh]
     as %srv %err Hr
   · iframe; iframe #
@@ -199,7 +199,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, HEany, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
     have h := etcdstart.kv_lease_served_go0 srv E { ρ with wait := γw } ρ.rd gs lis go!"127.0.0.1:23976"

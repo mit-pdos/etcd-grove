@@ -209,6 +209,7 @@ theorem kvViewRaw_law_of
   · -- Put
     iintro !> %ctx %cd %key %val %sl %opts %Q %Φ !> ⟨Hlt, #Hctx, #Hce, #Hopts, %Hpre, Hau⟩ HΦ
     obtain ⟨Hnp, Ht, -, Hl, Hw, Hsz⟩ := Hpre
+    ihave Hau := (intuitionisticallyIf_mono (writeAu_told γ _ Q)) $$ Hau
     wp_apply (wp_Put api γ wl dup ctx cd key val sl opts Q) $$ [$Hlt $Hau] as %resp %err ⟨Hlt, Hout⟩
     · iframe #
       isplitl []
@@ -352,6 +353,8 @@ theorem kvViewRaw_law_of
       iexact HB
     · iintro !> %b %Q %Ψ !> ⟨Hlt, HB, %Hp1, %Hp2, Hu, %Hsz⟩ HΨ
       dsimp only
+      ihave Hu := (or_mono_right (intuitionisticallyIf_mono (or_mono_right (or_mono_right (sep_mono_right
+        (writeAu_told γ (.txn (txnWireOf b.model)) Q)))))) $$ Hu
       iapply (wp_Commit tp addrs api γ wl dup ctx cd b Q) $$ [Hlt HB Hu] HΨ
       · iframe #
         iframe Hlt HB

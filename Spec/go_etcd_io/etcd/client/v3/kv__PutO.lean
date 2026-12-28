@@ -25,7 +25,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- `kv.Put.spec` with the reply's key-values' `Key` fields owned (see the file header). -/
+/-- `kv.Put.spec` with the reply's key-values' `Key` fields owned (see the file header), and the client's update told that no `NOSPACE`
+alarm was on when it fires (`kvOpAu1S`, `spaceOffAt`; #102 item 16). -/
 abbrev kv.Put.specO : Prop :=
   ∀ (kv : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool) (ctx : GoInterfaceOk)
     (ctx_desc : context.ContextDesc (IProp GF)) (key val : GoString) (opts_sl : GoSlice)
@@ -35,8 +36,7 @@ abbrev kv.Put.specO : Prop :=
       ⌜¬ (opPutModel key val opts).putPanics ∧ (opPutModel key val opts).t = W64 2 ∧
         (putWireOf (opPutModel key val opts)).leaseID = W64 0 ∧
         KVOp.inWO wl (.put (putWireOf (opPutModel key val opts)))⌝ ∗
-      □?dup (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-        <{ etcdKV γ (kvOpStep (.put (putWireOf (opPutModel key val opts))) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>) ∗
+      □?dup (kvOpAu1S γ (.put (putWireOf (opPutModel key val opts))) Q) ∗
       ⌜opSizeOk (opPutModel key val opts)⌝) }}
     (App (App (App (App (Val (kv @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
         go!"Put")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #val)) (Val #opts_sl))
@@ -54,12 +54,15 @@ abbrev kv.Put.specO : Prop :=
           (⌜d = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ -∗
             ∃ σ : KVState, Q σ ∗ ⌜putRefusedAt (putWireOf (opPutModel key val opts)) σ⌝)))) }}
 
-/-- **`kv.Put.spec` is a corollary**: the reply's message persisted (`client.putRespMsgK_persist`). -/
+/-- **`kv.Put.spec` is a corollary**: the reply's message persisted (`client.putRespMsgK_persist`), an update told less (`writeAu_told`). -/
 theorem kv.Put.spec_of_specO (h : kv.Put.specO (GF := GF) (hG := hG)) : kv.Put.spec (GF := GF) (hG := hG) := by
   intro api γ wl dup ci cd key val sl gs Q
-  iintro %Φ Hpre HΦ
+  iintro %Φ ⟨#Hp, Hlt, #Hkv, #Hctx, #Hce, #Hopts, %Hm, Hu, %Hsz⟩ HΦ
   iapply wp_fupd
-  iapply (h api γ wl dup ci cd key val sl gs Q) $$ Hpre
+  ihave Hu := (intuitionisticallyIf_mono (writeAu_told γ _ Q)) $$ Hu
+  iapply (h api γ wl dup ci cd key val sl gs Q) $$ [Hlt Hu]
+  · iframe Hp Hlt Hkv Hctx Hce Hopts Hu
+    ipureintro; exact ⟨Hm, Hsz⟩
   inext
   iintro %resp %err ⟨Hlt, Hout⟩
   icases Hout with (⟨%He, %m, %σ, Hm, Hr⟩ | Herr)

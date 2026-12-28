@@ -30,6 +30,7 @@ its thread token; it gets both back.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvAlarmRaise
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopChan
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 public import Perennial.Proof.sync
@@ -168,9 +169,10 @@ def srvGoResAt (s : Loc) (γ : GoNames) : IProp GF := iprop(srvWgReaderAt s γ �
 what the lease-primary applier borrows**: `srvGoRes` (its thread token), the apply thread's reader slot of `s.bemu`
 and the confirmation fields' invariant: with the claim invariant and the backend's quarter, `apply.lrOwn` (the
 server's `srvLR`), which `applyEntryNormal` lends `Apply` (`srvLrOwn_lend`). (#90 S7b, pg40) At the server's KV
-names `γk` (the lessor's, `srvLpFix s γk E`: the deployment's `ρ.kv`). -/
+names `γk` (the lessor's, `srvLpFix s γk E`: the deployment's `ρ.kv`). (#89 piece F, 2026-12-24) And what the goroutine
+that raises the `NOSPACE` alarm runs (`srvAlarmRaiseOk`, persistent). -/
 def srvGoResLp (s : Loc) (γk : KVNames) (E : apply.AEnv GF) : IProp GF :=
-  iprop(srvGoRes s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvLeaseConfInv γk s)
+  iprop(srvGoRes s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvLeaseConfInv γk s ∗ srvAlarmRaiseOk s)
 
 /-- A started goroutine's receipt (its `Done` takes a deposited thread token back). -/
 def goRunning (γ : GoNames) : IProp GF := ownToks γ.run 1

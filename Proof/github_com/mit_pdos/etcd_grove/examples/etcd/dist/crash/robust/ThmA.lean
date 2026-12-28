@@ -102,7 +102,7 @@ abbrev Serve_dist.specAtMode (au : Bool) (lm : lease.Mode) : Prop :=
   (Γ.auth = true → ∀ a b, Γ.au a = Γ.au b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
-      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+      ⌜v3rpc.ServerMethodSets ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         server.kvServeCongr au ρ Γ⌝ ∗
       server.memberUpAt au K s ρ E₀ lg γn mid Γ.kv.lm γl true [] (serveLink au none Γ mid) (wt := wt) ∗
       kvWlIsM Γ.auth Γ.kv none ∗
@@ -122,7 +122,7 @@ abbrev Serve_dist.specAtMember [π : NetProtoGS] (c : ClusterNames) (au : Bool) 
   (au = true → ∀ a b, (c.view au).au a = (c.view au).au b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
-      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+      ⌜v3rpc.ServerMethodSets ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         Robust.serveCongrAt c au df.isSome ρ⌝ ∗
       server.memberUpAt au true s ρ E₀ lg γn mid (c.view au).kv.lm γl true [] (serveLink au g (c.view au) mid) df
         (server.needPub (c.view au).kv.lm g) wt ∗
@@ -344,7 +344,7 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
         · isplitr
           · iexact Hz
           isplitr
-          · ipureintro; refine ⟨inferInstance, Henv.underQuota, Henv.repliesFit, HLv, ?_⟩
+          · ipureintro; refine ⟨inferInstance, Henv.repliesFit, HLv, ?_⟩
             simpa only [Option.isSome_map] using Hcg'
           isplitl [Hup]
           · rw [Hlm]
@@ -746,6 +746,7 @@ theorem clusterStartDCC_R_lx_at_input [HasExt reflectExt] [GoGlobalContext] [lct
             etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
             authHistView c.γk [srvAuthSt0])
         else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+        disarmPend c.γk ∗
         ([∗list] n ∈ cmsD d, Addr c n.client n.id) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := etcdDistGF) (c.ls id)) ∗
         ⌜∀ (i : Nat) (m : Member) (env : GoString → GoString), d.members[i]? = some m →
@@ -767,7 +768,7 @@ theorem clusterStartDCC_R_lx_at_input [HasExt reflectExt] [GoGlobalContext] [lct
       · exact absurd (hn.symm.trans h) (by decide)
       · exact lmOf_revocable_apart Hd (hlm.trans h)) (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)
   iintro #Hreg Hkvf Hs
-  imod hcs $$ Hreg Hs with ⟨%c, %Hids, -, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
+  imod hcs $$ Hreg Hs with ⟨%c, %Hids, -, %Hc, #Hcf, Hetcd, Hdar, #Hcs, #Hsl, Hms⟩
   ihave Hms := memberShares_ok c lm d (distPs d) (distCtxs d) boot d.members
     (fun i => (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0)))) $$ Hms
   icases Hms with ⟨Hms, %Hok⟩
@@ -789,6 +790,8 @@ theorem clusterStartDCC_R_lx_at_input [HasExt reflectExt] [GoGlobalContext] [lct
   · iexact Hcf
   isplitl [Hetcd]
   · iexact Hetcd
+  isplitl [Hdar]
+  · iexact Hdar
   isplitr
   · iexact Hcs
   isplitr
@@ -898,6 +901,7 @@ theorem clusterStartDCC_R_lx_at [HasExt reflectExt] [GoGlobalContext] [lctx : Go
             etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
             authHistView c.γk [srvAuthSt0])
         else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+        disarmPend c.γk ∗
         ([∗list] n ∈ cmsD d, Addr c n.client n.id) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := etcdDistGF) (c.ls id)) ∗
         ⌜∀ (i : Nat) (m : Member) (env : GoString → GoString), d.members[i]? = some m →
@@ -962,7 +966,7 @@ theorem clusterStartDCC_R_lx [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoc
     (withHealth_member d Hd.idsNodup.1 noFloor _) none hLaws ?_ hCL
   · unfold clientSvcFacts Robust.memberPcView
     iintro #Hreg Hs
-    imod h $$ Hreg [] Hs with ⟨%c, H1, Hf, Hkv, Hcs, H⟩
+    imod h $$ Hreg [] Hs with ⟨%c, H1, Hf, Hkv, -, Hcs, H⟩
     · iapply kvFloorsFresh_none d.members (memberIdD d)
     imodintro
     iexists c

@@ -1827,6 +1827,32 @@ translated initializers (`errors.New` calls, `mutex.go`, `election.go`; Perennia
            [f'iexists _; iexact H{_CCF[-1]}'],
 )
 
+# (2026-12-22) semver's error variables, translated: `StrictNewVersion` and its helpers return them
+_SV = ['ErrInvalidSemVer', 'ErrEmptyString', 'ErrInvalidCharacters', 'ErrSegmentStartsZero', 'ErrInvalidMetadata',
+       'ErrInvalidPrerelease', 'ErrVersionTooLong']
+SPECIAL['github_com.Masterminds.semver.v3'] = newvars_cfg(dict(
+    doc='''Its fact (`semverInit`, `PkgInit.lean`): the seven error variables that `StrictNewVersion` and its
+helpers return each hold a fixed non-nil error. Its initializer allocates them, initializes its imports, runs
+their translated initializers (`errors.New` calls and, for `ErrVersionTooLong`, `fmt.Errorf` with the constant
+`MaxVersionLen`, `version.go`) and its two trusted `init` functions, whose models do nothing.''',
+    imports=['Perennial.Proof.fmt.Results'],
+    alloc_types={'ErrVersionTooLong': 'GoInterface'},
+    before={'ErrVersionTooLong': [
+        'try wp_auto',
+        '-- `fmt.Errorf("... (max %d bytes)", MaxVersionLen)`: the arguments\' slice, then a non-nil error',
+        'wp_apply wp_slice_literal',
+        'isplitr',
+        '· ipureintro; rfl',
+        'iintro %svl ⟨Hsvl, -⟩',
+        'try wp_auto',
+        'wp_apply _root_.Perennial.fmt.wp_Errorf_argsWf _ _ _ ?wfvl $$ [$Hsvl] as %evl -',
+        'case wfvl => exact _root_.Perennial.fmt.ArgsWf.cons_int _ _ _ (.int _) _root_.Perennial.fmt.ArgsWf.nil']},
+    finish=[f'ipersist H{x}' for x in _SV] + FIN_PRE[:6] + ['imodintro', 'unfold semverInit'] +
+           [l for x in _SV[:-1] for l in ['isplitr', f'· iexists _; iexact H{x}']] +
+           [f'iexists _; iexact H{_SV[-1]}'],
+), _SV[:-1])
+
+
 _RECIPE_ERRORS = ['ErrKeyExists', 'ErrWaitMismatch', 'ErrTooManyClients', 'ErrNoWatcher', 'ErrWatchClosed']
 SPECIAL['go_etcd_io.etcd.client.v3.experimental.recipes'] = dict(
     doc='''The five translated `errors.New` calls establish `recipesInit` in `Base.lean`.
@@ -3017,8 +3043,8 @@ etcd-grove#32; until then the trust-boundary axiom `initFuncsOk` said it returns
                              # (lease timing S5 stage B, 2026-12-07) the lease-primary claim's key name, in the fact
                              + ['wp_apply wp_string_to_bytes go!"leasePrimaryClaim" as %slpc ⟨Hslpc, -⟩',
                                 'try wp_auto']
-                             + [l for n in ['']
-                                for l in (f'wp_apply wp_string_to_bytes go!"{n}" as %_ ⟨-, -⟩', 'try wp_auto')],
+                             # `emptyStorageVersion`, the value the first `schemaChanges` entry sets (`scSlice`)
+                             + ['wp_apply wp_string_to_bytes go!"" as %sesv ⟨Hsesv, -⟩', 'try wp_auto'],
         # (prove-initleft, 2026-11-21) `schemaChanges`, a map literal keyed by `version.V3_6`, `V3_7`,
         # `V3_8` (read-only by `version`'s fact; `semver.Version` a safe map key, `MapKey.lean`), whose
         # first value is a slice of one `addNewField(...)` (translated, its body stepped); until then
@@ -3026,11 +3052,11 @@ etcd-grove#32; until then the trust-boundary axiom `initFuncsOk` said it returns
         'schemaChanges': [
             'try wp_auto',
             'ihave #Hvv : iprop(globalAddr go_etcd_io.etcd.api.v3.version.Version ↦□ go!"3.8.0-alpha.0" ∗',
-            '    (∃ v : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ v) ∗',
+            '    (∃ o6 : GoString, globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 6) o6) ∗',
             '    globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗',
-            '    (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,',
-            '      globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗',
-            '    (∃ v5 : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5) ∗',
+            '    (∃ o7 o8 : GoString,',
+            '      globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 7) o7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 8) o8) ∗',
+            '    (∃ o5 : GoString, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 5) o5) ∗',
             '    (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av) ∗',
             '    (∃ gs : GoString, globalAddr go_etcd_io.etcd.api.v3.version.GitSHA ↦□ gs)) $$ []',
             '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.api.v3.version}',
@@ -3043,8 +3069,8 @@ etcd-grove#32; until then the trust-boundary axiom `initFuncsOk` said it returns
              'try wp_auto',
              f'wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %sc{i} ⟨Hsc{i}, -⟩',
              # (b1-schema, 2026-12-04) each value a `scSlice`, for the fact's `schemaChangesOk`
-             f'ipersist Hsc{i}',
-             f'first | ihave #Hss{i} := scSlice_single _ _ $$ Hsc{i} | ihave #Hss{i} := scSlice_empty _ $$ Hsc{i}',
+             # (the first, of the storage version's change, in `finish`: its `Meta` read-only)
+             f'ipersist Hsc{i}'] + ([] if i == 1 else [f'ihave #Hss{i} := scSlice_empty _ $$ Hsc{i}']) + [
              'try wp_auto',
              'wp_apply (wp_mapInsert (K := github_com.Masterminds.semver.v3.Version) (V := GoSlice) '
              'github_com.Masterminds.semver.v3.Version.ty) $$ Hmsc as Hmsc']] + ['try wp_auto'],
@@ -3078,9 +3104,18 @@ etcd-grove#32; until then the trust-boundary axiom `initFuncsOk` said it returns
             'ipersist Hsrtk', 'ipersist HMetaConsistentIndexRaftTermName',
             # (b1-schema, 2026-12-04) the storage version's key name and `schemaChanges`
             'ipersist Hssv', 'ipersist HMetaStorageVersionName', 'ipersist HschemaChanges', 'ipersist Hmsc',
+            # (#102 item 11 stage 2, 2026-12-22) the bytes of `emptyStorageVersion`
+            'ipersist Hsesv',
             'ihave #HSC : iprop(∃ (msc : Loc) (m : GMap github_com.Masterminds.semver.v3.Version GoSlice),',
             '    globalAddr schemaChanges ↦□ msc ∗ msc ↦$□ m ∗ (schemaChangesOk m : IProp GF)) $$ []',
-            '· iexists _, _; iframe HschemaChanges Hmsc; iapply schemaChangesOk_three; iframe Hss1 Hss2 Hss3',
+            '· iexists _, _; iframe HschemaChanges Hmsc',
+            '  iapply schemaChangesOk_three _ _ _ _ _ _ ⟨rfl, (by decide : (6 : Int) ≤ uint.Z (W64 6)), (by decide : uint.Z (W64 6) ≤ (8 : Int))⟩',
+            '    ⟨rfl, (by decide : (6 : Int) ≤ uint.Z (W64 7)), (by decide : uint.Z (W64 7) ≤ (8 : Int))⟩',
+            '    ⟨rfl, (by decide : (6 : Int) ≤ uint.Z (W64 8)), (by decide : uint.Z (W64 8) ≤ (8 : Int))⟩',
+            '  iframe Hss2 Hss3',
+            '  ihave #Hssvk : (ssv ↦*□ svKeyBytes : IProp GF) $$ []',
+            '  · unfold svKeyBytes; iexact Hssv',
+            '  iapply scSlice_single _ _ ssv sesv $$ [$Hsc1 $HMeta $Hssvk $Hsesv]',
             # (recover-b5 B10, 2026-12-04) the cluster version's and the downgrade record's key names
             'ipersist Hscv', 'ipersist HClusterClusterVersionKeyName', 'ipersist Hsdg',
             'ipersist HClusterDowngradeKeyName',
@@ -3267,6 +3302,8 @@ initializers (`error.go`, `metadatafields.go`) are untranslated: the trust-bound
             'ipersist HErrLeaseNotFound',
             # (#101 item 6, error reasons S13, 2026-12-22) `ErrPermissionDenied`, an `EtcdError` with its description
             'ipersist HErrPermissionDenied',
+            # (#89, 2026-12-24) `ErrNoSpace`, an `EtcdError` with its description
+            'ipersist HErrNoSpace',
             'ihave #HISO : iprop(∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,',
             '    globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrInvalidSortOption ↦□',
             '      interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗',
@@ -4226,6 +4263,8 @@ the counter `learnerPromoteSucceed` and the counter vector `learnerPromoteFailed
              'ipersist HfdUsed', 'ipersist HfdLimit'] +
             # (claim #34, 2026-11-23) `bootstrap`'s request-size warning reads the string
             ['ipersist HrecommendedMaxRequestBytesString'] +
+            # (#102 item 11, 2026-12-22) the version monitors read it
+            ['ipersist HmonitorVersionInterval'] +
             ['imod sync.init_Mutex (iprop(∃ f : GoFunc, globalAddr raftStatus ↦ f)) ⊤ (globalAddr raftStatusMu) $$ HraftStatusMu [HraftStatus] with #HRSM',
              '· inext', '  iexists _', '  iframe HraftStatus'] +
             sum([errLeafFrom('go_etcd_io.etcd.server.v3.etcdserver.errors', x, m,
@@ -4770,6 +4809,12 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
             _hau += '(fun _ => rfl) '
         else:
             _hau += f'(fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.{_d}; decide)) '
+    # (#89, 2026-12-24) the no-space text only at `errors.ErrNoSpace` (`util.go`)
+    if _g == f'{_ER}.ErrNoSpace':
+        assert _mv == 'etcdserver: mvcc: database space exceeded', _mv
+        _hau += '(fun _ => rfl) '
+    else:
+        _hau += '(fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.noSpaceDesc; decide)) '
     _st += [f'wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k{_ifr} k{_icp} k{_ian} {_i} {_xg} k{_i} v{_j}',
             f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv}',
             f'    ⟨by {_UNFD}, by {_UNFT}⟩ ⟨by {_UNFD}, by {_UNFT}⟩ ({_hkk}) ({_hkv}) {_hau}(by {_UNFA}) ({_hmvA}) {_hr})',

@@ -32,26 +32,35 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v
 
 /-! ### The messages of errors the map does not know -/
 
+/-- **The descriptions that tell one server error** (#89, 2026-12-24): the no-space one, of `errors.ErrNoSpace`, and a denial's and
+an empty user's (`authnNeverDescs`), of `auth.ErrPermissionDenied` and `auth.ErrUserEmpty` (`permDescOf`, `util.go`). -/
+def soloErrDescs : List GoString := go_etcd_io.etcd.cache.v3.noSpaceDesc :: authnNeverDescs
+
 /-- **A message a write's error can go out with** when `togRPCError` does not know it: no KV refusal's description
-(`kvRefusalDescs`), and no denial's or empty user's (`authnNeverDescs`). -/
+(`kvRefusalDescs`), and none that tells another error (`soloErrDescs`: no space, a denial, an empty user). -/
 def kvMsgOk (m : GoString) : Prop :=
-  m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧ m ∉ authnNeverDescs
+  m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧ m ∉ soloErrDescs
 
 instance kvMsgOk_decidable (m : GoString) : Decidable (kvMsgOk m) := by unfold kvMsgOk; infer_instance
 
 theorem kvMsgOk_of_prefix (pre s : GoString)
-    (h : ∀ d ∈ go_etcd_io.etcd.cache.v3.kvRefusalDescs ++ authnNeverDescs, ¬ pre <+: d) : kvMsgOk (pre ++ s) :=
+    (h : ∀ d ∈ go_etcd_io.etcd.cache.v3.kvRefusalDescs ++ soloErrDescs, ¬ pre <+: d) : kvMsgOk (pre ++ s) :=
   ⟨fun hm => h _ (List.mem_append_left _ hm) ⟨s, rfl⟩, fun hm => h _ (List.mem_append_right _ hm) ⟨s, rfl⟩⟩
 
-/-- **A message a range read's error can go out with** when `togRPCError` does not know it: `rangeErrMsgOk`, and no
-denial's or empty user's. -/
-def rangeMsgOk (m : GoString) : Prop := rangeErrMsgOk m ∧ m ∉ authnNeverDescs
+/-- **A message a range read's error can go out with** when `togRPCError` does not know it: `rangeErrMsgOk`, and none
+that tells another error (`soloErrDescs`). -/
+def rangeMsgOk (m : GoString) : Prop := rangeErrMsgOk m ∧ m ∉ soloErrDescs
 
-/-- `authnNeverDescs`, by its two strings. -/
-theorem notNever_of (m : GoString) (h1 : m ≠ go_etcd_io.etcd.cache.v3.permissionDeniedDesc)
-    (h2 : m ≠ go_etcd_io.etcd.cache.v3.userEmptyDesc) : m ∉ authnNeverDescs := by
-  simp only [authnNeverDescs, List.mem_cons, List.not_mem_nil, _root_.or_false]
-  exact fun h => h.elim h1 h2
+/-- `soloErrDescs`, by its three strings. -/
+theorem notSolo_of (m : GoString) (h1 : m ≠ go_etcd_io.etcd.cache.v3.permissionDeniedDesc)
+    (h2 : m ≠ go_etcd_io.etcd.cache.v3.userEmptyDesc) (h3 : m ≠ go_etcd_io.etcd.cache.v3.noSpaceDesc) :
+    m ∉ soloErrDescs := by
+  simp only [soloErrDescs, authnNeverDescs, List.mem_cons, List.not_mem_nil, _root_.or_false]
+  exact fun h => h.elim h3 (fun h => h.elim h1 h2)
+
+/-- A message that is `kvMsgOk` is not the no-space one. -/
+theorem kvMsgOk_notNoSpace {m : GoString} (h : kvMsgOk m) : m ≠ go_etcd_io.etcd.cache.v3.noSpaceDesc :=
+  fun hm => h.2 (by rw [hm]; exact List.Mem.head _)
 
 /-- A request check's error is neither a denial nor an empty user. -/
 theorem checkErr_descNever (e : CheckErr) : e.desc ∉ authnNeverDescs := by
@@ -206,39 +215,47 @@ theorem ctxDescP_of_init [_root_.Perennial.context.Assumptions] (P : GoString �
     · iapply go_etcd_io.etcd.cache.v3.descIs_deadlineZero
     · ipureintro; exact hP.2
 
-/-- **The description `m` of what `togRPCError` made of `e` tells `e`** (persistent), at the two texts: a denial's is
-`auth.ErrPermissionDenied`'s only, an empty user's `auth.ErrUserEmpty`'s (`util.go:78,85`). -/
+/-- **The description `m` of what `togRPCError` made of `e` tells `e`** (persistent), at the three texts: a denial's is
+`auth.ErrPermissionDenied`'s only, an empty user's `auth.ErrUserEmpty`'s (`util.go:78,85`), and the no-space one
+`errors.ErrNoSpace`'s (#89). -/
 def permDescOf (e : GoInterface) (m : GoString) : IProp GF :=
   iprop((⌜m = go_etcd_io.etcd.cache.v3.permissionDeniedDesc⌝ → auth.authErrOf .permissionDenied e) ∗
-    (⌜m = go_etcd_io.etcd.cache.v3.userEmptyDesc⌝ → auth.authErrOf .userEmpty e))
+    (⌜m = go_etcd_io.etcd.cache.v3.userEmptyDesc⌝ → auth.authErrOf .userEmpty e) ∗
+    (⌜m = go_etcd_io.etcd.cache.v3.noSpaceDesc⌝ → txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace e))
 
 instance permDescOf_persistent (e : GoInterface) (m : GoString) : Persistent (permDescOf (GF := GF) e m) := by
-  unfold permDescOf; infer_instance
+  unfold permDescOf txn.errVarIs; infer_instance
 
 /-- Another description says nothing. -/
-theorem permDescOf_other (e : GoInterface) (m : GoString) (h : m ∉ authnNeverDescs) :
+theorem permDescOf_other (e : GoInterface) (m : GoString) (h : m ∉ soloErrDescs) :
     ⊢ permDescOf (GF := GF) e m := by
   unfold permDescOf
   isplitr
-  · iintro %hm; subst hm; exact absurd (by simp [authnNeverDescs]) h
-  · iintro %hm; subst hm; exact absurd (by simp [authnNeverDescs]) h
+  · iintro %hm; subst hm; exact absurd (by simp [soloErrDescs, authnNeverDescs]) h
+  isplitr
+  · iintro %hm; subst hm; exact absurd (by simp [soloErrDescs, authnNeverDescs]) h
+  · iintro %hm; subst hm; exact absurd (by simp [soloErrDescs, authnNeverDescs]) h
 
-/-- The map's entry at the key `e` (`grpcErrMapAuthOk`'s two clauses). -/
+/-- The map's entry at the key `e` (`grpcErrMapAuthOk`'s three clauses). -/
 theorem permDescOf_of_key (e : GoInterface) (m : GoString) (hne : e ≠ GoInterface.nil) :
     (⌜m = go_etcd_io.etcd.cache.v3.permissionDeniedDesc⌝ →
         globalAddr go_etcd_io.etcd.server.v3.auth.ErrPermissionDenied ↦□ e : IProp GF) ⊢
       (⌜m = go_etcd_io.etcd.cache.v3.userEmptyDesc⌝ →
-        globalAddr go_etcd_io.etcd.server.v3.auth.ErrUserEmpty ↦□ e : IProp GF) -∗ permDescOf e m := by
+        globalAddr go_etcd_io.etcd.server.v3.auth.ErrUserEmpty ↦□ e : IProp GF) -∗
+      (⌜m = go_etcd_io.etcd.cache.v3.noSpaceDesc⌝ →
+        globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace ↦□ e : IProp GF) -∗ permDescOf e m := by
   obtain ⟨ei, rfl⟩ : ∃ ei, e = GoInterface.ok ei := by
     cases e with
     | nil => exact absurd rfl hne
     | ok ei => exact ⟨ei, rfl⟩
-  unfold permDescOf auth.authErrOf
+  unfold permDescOf auth.authErrOf txn.errVarIs
   simp only [auth.AuthErr.var]
-  iintro #H1 #H2
+  iintro #H1 #H2 #H3
   isplitl []
   · iintro %h; ihave #H := H1 $$ %h; iexists ei; iframe H; ipureintro; rfl
+  isplitl []
   · iintro %h; ihave #H := H2 $$ %h; iexists ei; iframe H; ipureintro; rfl
+  · iintro %h; ihave #H := H3 $$ %h; iexists ei; iframe H; ipureintro; rfl
 
 theorem permDenied_ne_userEmpty (e : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
@@ -279,7 +296,7 @@ theorem putRefusedD_of_why (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : 
     rw [reqPerms_withHeader]; unfold reqPerms; rw [irrPut_kind o]; rfl
   unfold putWhy permRejAt permDescOf putRefusedD
   simp only [hpr]
-  iintro #Pa #Hw ⟨#Hd, #Hu⟩
+  iintro #Pa #Hw ⟨#Hd, #Hu, -⟩
   isplitl []
   · iintro %hm
     ihave #He := Hd $$ %hm
@@ -316,7 +333,7 @@ theorem rangeRefusedD_of_why (s : Loc) (M : auth.AuthMode) (γr : ReadNames) (c 
   | any => unfold rangeRefusedD; iintro - - -; itrivial
   | on γa =>
   unfold rangeRefuseWhy permDescOf rangeRefusedD rangeWhy
-  iintro #Pa #Hw ⟨#Hd, #Hu⟩
+  iintro #Pa #Hw ⟨#Hd, #Hu, -⟩
   isplitl []
   · iintro %hm
     ihave #He := Hd $$ %hm

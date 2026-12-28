@@ -588,7 +588,7 @@ abbrev bootstrapBackend.specVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.S
       zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗
-      ⌜metaIs D m0⌝ ∗
+      ⌜metaIs D m0 ∧ mvcc.svKeyOk D⌝ ∗
       WPre ∗ Fx ∗
       (Fx -∗ £ 1 -∗ ∀ (γ0 : ApplyNames) (π0 : ApplyPhys),
         inv applyN (consInv γ0 TRow.triv Lk) -∗
@@ -659,7 +659,7 @@ abbrev bootstrapBackend.specVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.S
           □ (∀ S, G0 γ0 π0 γo S) ∗
           PostPair p ∗
           snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') p.1) c1R js FR (RecPost p.1 Dj) ∗
-          ⌜metaIs Dj (p.1, metaTermOf Dj)⌝ ∗ (⌜p.1 = W64 0⌝ ∨ □ srvCIPair cl p.1 (metaTermOf Dj)) ∗
+          ⌜metaIs Dj (p.1, metaTermOf Dj) ∧ mvcc.svKeyOk Dj⌝ ∗ (⌜p.1 = W64 0⌝ ∨ □ srvCIPair cl p.1 (metaTermOf Dj)) ∗
           (∀ γB : backend.BNames, Ir γB) ∗ (∀ γB : backend.BNames, Q γB p.1) ∗
           (∀ (πJ : ApplyPhys),
             ⌜πJ.m0 = (p.1, metaTermOf Dj) ∧ πJ.rk0 = metaRaftTermOf Dj ∧
@@ -813,7 +813,7 @@ abbrev bootstrapBackend.specVseSelTMGHErr (Er : GoInterface → IProp GF) (cfg :
       zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗
-      ⌜metaIs D m0⌝ ∗
+      ⌜metaIs D m0 ∧ mvcc.svKeyOk D⌝ ∗
       WPre ∗ Fx ∗
       (Fx -∗ £ 1 -∗ ∀ (γ0 : ApplyNames) (π0 : ApplyPhys),
         inv applyN (consInv γ0 TRow.triv Lk) -∗
@@ -884,7 +884,7 @@ abbrev bootstrapBackend.specVseSelTMGHErr (Er : GoInterface → IProp GF) (cfg :
           □ (∀ S, G0 γ0 π0 γo S) ∗
           PostPair p ∗
           snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') p.1) c1R js FR (RecPost p.1 Dj) ∗
-          ⌜metaIs Dj (p.1, metaTermOf Dj)⌝ ∗ (⌜p.1 = W64 0⌝ ∨ □ srvCIPair cl p.1 (metaTermOf Dj)) ∗
+          ⌜metaIs Dj (p.1, metaTermOf Dj) ∧ mvcc.svKeyOk Dj⌝ ∗ (⌜p.1 = W64 0⌝ ∨ □ srvCIPair cl p.1 (metaTermOf Dj)) ∗
           (∀ γB : backend.BNames, Ir γB) ∗ (∀ γB : backend.BNames, Q γB p.1) ∗
           (∀ (πJ : ApplyPhys),
             ⌜πJ.m0 = (p.1, metaTermOf Dj) ∧ πJ.rk0 = metaRaftTermOf Dj ∧
@@ -1926,7 +1926,8 @@ theorem bootstrapBackend.wp_proofVseSelTMGHErr (Er : GoInterface → IProp GF) [
   intro _ _ N cl lw R D m0 Rk Lk Ir Q G0 GJ TM0 TM0h TMJ TMJh ExOut0 ExOutJ Pr0 HkOk0 Fx md0
     Qu0 Qc0 QcS Qc0Out QcSOut Qs Kp xb c2 s2 bmJ QuJ QcJ QcJOut QrJ Pr1 HkOk1 RecPost ExIn0 ExInJ hOpen hOpenJ
     hdd hdne hcfg hN hdbo hfr hrel0 hrelJ hG0Cr hMetaTM0 hExH
-  wp_start as ⟨#Hzlg, #Hfg, #Hvoff, #Htp, %hm0, HWpre, Hfile, HnewF, HolL0, #Hcr0, Hlaw, #Hstop, #HstopS, #Hswap0, HKp, #Hpr0, HRk, Htw, HLB, HIr, HQ⟩
+  wp_start as ⟨#Hzlg, #Hfg, #Hvoff, #Htp, %hm0P, HWpre, Hfile, HnewF, HolL0, #Hcr0, Hlaw, #Hstop, #HstopS, #Hswap0, HKp, #Hpr0, HRk, Htw, HLB, HIr, HQ⟩
+  obtain ⟨hm0, hsv0⟩ := hm0P
   wp_auto
   wp_apply (lc := 2) wp_with_defer as %defer defer
   ipersist cfg
@@ -2027,7 +2028,7 @@ theorem bootstrapBackend.wp_proofVseSelTMGHErr (Er : GoInterface → IProp GF) [
     iunfold storage.openPreRGH
     iframe Hfg HhkR0 Hvoff Hzlg
     isplitr
-    · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
+    · ipureintro; exact ⟨hdbo, hcfg.1, bootP_WfAt hWf hm0 hsv0, rfl, hdd⟩
     iintro %i0 %γ ⟨Hhk, Hhc, Hbf⟩
     imod Hcert0 $$ %i0 %γ Hq0 with ⟨Hq0, Hic0, HG0, HEx0⟩
     ihave #HmSP := bootstrapBackend.metaSnap.rowsAtG_TM hMS TM0 γ0 hγrd Lk (Pr0 (γ0.withPh (futPhys π0 γ))) $$ [$Hinv $HesPkgV1]
@@ -2331,7 +2332,8 @@ theorem bootstrapBackend.wp_proofVseSelTMGHErr (Er : GoInterface → IProp GF) [
       ihave Hpath := selGH_openOutMH_stop $$ HstopB Hpath Hnc
       imod Hpath with ⟨Hnc, Hpath⟩
       ihave Htake := Htw $$ %p %io %γB %gx %γ0 %π0 %Hk0 %hltm' HinvA Htk Hpp HRk HKp HEx0 HnV HnFk HnCk Hpath Hlc Hnc
-      imod Htake with ⟨Hnc, %Dj, %c1R, %s1R, %js, %FR, %hfrR, #HG0Rel, Hpp, Hheld, %hmJ, #HprJ, HIrJ, HQJ, Hcont2⟩
+      imod Htake with ⟨Hnc, %Dj, %c1R, %s1R, %js, %FR, %hfrR, #HG0Rel, Hpp, Hheld, %hmJP, #HprJ, HIrJ, HQJ, Hcont2⟩
+      obtain ⟨hmJ, hsvJ⟩ := hmJP
       -- Release `G0` on the old backend so `RecoverSnapshotBackend.specPrInGH` can close `bo` unguarded!
       ihave #HnBS_u := backend.isBackendSG_release (G0 γ0 π0 γB) _ _ _ _ _ _ _ _ _ $$ HnBS HG0Rel
       ihave #HnSC_u := backend.isStopChansMG_release (G0 γ0 π0 γB) _ _ _ _ _ _ _ $$ HnSC HG0Rel
@@ -2434,7 +2436,7 @@ theorem bootstrapBackend.wp_proofVseSelTMGHErr (Er : GoInterface → IProp GF) [
         · ipureintro; exact hpassJ
         iunfold storage.openPreRGH
         iframe Hfg HhkRJ Hvoff Hzlg
-        isplitr; · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
+        isplitr; · ipureintro; exact ⟨hdbo, hcfg.1, bootP_WfAt hWf hmJ hsvJ, rfl, hdd⟩
         iintro %i0 %γ' ⟨Hhk, Hhc, Hbf⟩
         imod HcertJ $$ %is %i0 %γ' HqJ with ⟨HqJ, HicJ, HGJ, HExJ⟩
         ihave #HmSPJ := bootstrapBackend.metaSnap.rowsAtG_TM hMS (TMJ p.1) γA hγrd Lk (Pr1 (γA.withPh (futPhys πJ γ'))) $$ [$HinvA $HesPkgV3]

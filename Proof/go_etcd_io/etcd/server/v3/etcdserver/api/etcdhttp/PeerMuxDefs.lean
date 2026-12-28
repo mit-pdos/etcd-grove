@@ -50,11 +50,14 @@ and a `400` only off `/members` (2026-12-05, #85 7429462919: was at every reques
 clause refutes at `GET /members`), each at any body; a `200` only at a `GET` (the lead's review, #85 7429753828).
 (#99 mux, 2026-12-20) The `405` and `400` at a body shorter than `2^60` bytes (the handler's are `http.Error`'s of
 constant messages), since the handler's spec is of any request, `/members/hashkv` included, where raft's protocol bounds
-the answers' length under the narrowed mux law (`raftRespOk`). -/
+the answers' length under the narrowed mux law (`raftRespOk`). (#102 item 11, 2026-12-22) The `400` at a
+`version.versionsBodyOk` body (the handler's starts with `b`), since that request may be a `GET /version`, whose
+answers raft's protocol bounds so (`raftRespOk`). -/
 def peerMembersProtoOk (P : http.Proto GF) : Prop :=
   (∀ (R : http.HReq) (γk : GName) (w : List w8), R.meth ≠ go!"GET" → w.length < 2 ^ 60 →
     ⊢ P.resp R γk (W64 405) w) ∧
   (∀ (R : http.HReq) (γk : GName) (w : List w8), R.path ≠ membersPath → w.length < 2 ^ 60 →
+    version.versionsBodyOk w →
     ⊢ P.resp R γk (W64 400) w) ∧
   (∀ (R : http.HReq) (hs : List (GoString × GoString)),
     (∀ kv ∈ hs, kv.1 ∈ [go!"Allow", go!"X-Etcd-Cluster-Id", go!"Content-Type"]) → P.rhdr R hs) ∧

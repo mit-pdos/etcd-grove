@@ -42,7 +42,7 @@ theorem schema.trimToMinor.wp_proof
   (try wp_auto)
   wp_apply hNew as %v ⟨%Hv, %o, #Hx⟩
   (try wp_auto)
-  iapply HΦ; itrivial
+  iapply HΦ; ipureintro; exact ⟨o, rfl⟩
 
 end proof
 

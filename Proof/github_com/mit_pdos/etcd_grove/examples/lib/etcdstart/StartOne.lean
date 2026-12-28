@@ -67,7 +67,7 @@ theorem wp_StartServer1 (wp_StartServer : StartServer.spec (GF := GF) (hG := hG)
     (hpf : addrFits peer) (hcf : addrFits client)
     (Htb : threadBound GF ≤ 2 ^ 28) (Hrb48 : receiptBound GF ≤ 2 ^ 48)
     (HrbN : receiptBound GF ≤ N + 1) (HwbN : N + 7 + bootWB ≤ backend.wbInit)
-    (Hbuq : apply.backendUnderQuota) (Hdbo : storage.diskOk) :
+    (Hdbo : storage.diskOk) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
         zapLoggerOk lg ∗ threadTok ∗ premises (GF := GF) name peer client N id ctxs boot ∗
         context.isClosedchanInit ∗ memberStartRes (GF := GF) name ⟨some peer, none⟩ }}
@@ -109,7 +109,7 @@ theorem wp_StartServer1 (wp_StartServer : StartServer.spec (GF := GF) (hG := hG)
   imod (memberStartRes_fresh1 _ peer _ γn id (by rw [hγn2]; rfl)) $$ Hstart with Hfresh
   wp_apply (wp_StartServer N name peer client lg (LogEntry.toEntries boot 0) ctxs (dir1 peer id) id γ
       ρ E₀ Φs γn .none Htb Hrb48 HrbN HwbN hvs hrule hboot hblen hγn1 hγn2 Hdirok
-      (by simp [dir1, dirOne]) (rafthttp.bootCfg_dirOne id _) hu hn hpf hcf Hbuq Hdbo)
+      (by simp [dir1, dirOne]) (rafthttp.bootCfg_dirOne id _) hu hn hpf hcf Hdbo)
     $$ [Htok Hmb Hfresh] as %srv %err Hr
   · iframe; iframe #
   rw [kvModelSt_boot _ (fun _ _ => True) _ _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot)]

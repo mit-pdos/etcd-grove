@@ -175,14 +175,14 @@ theorem utf8Keys_insert (M : GMap GoString GoSlice) (n : GoString) (sl : GoSlice
   · exact hM k h'
 
 /-- **`bootstrap`'s configuration conditions at either start** (`bootCfgOk`; 2026-11-03, the
-whole-`bootOk` review, C) from the fields a configuration literal sets: the default quota,
-batch limit and bootstrap defragmentation (zero), raft's `10` ticks, peer TLS with no certificate
+whole-`bootOk` review, C) from the fields a configuration literal sets: a quota of at
+most 8 GiB (#102 item 16; `bootCfgOk_of`: the default), the default batch limit and bootstrap defragmentation (zero), raft's `10` ticks, peer TLS with no certificate
 (the literal leaves `PeerTLSInfo` zero; 2026-11-25) (2026-11-03, the boot premises:
 the clock no longer `bootCfgOk`'s; `raftNode.bootCfg_of` takes it; sweep repairs 1, R1-2: the logger
 no longer `bootCfgOk`'s, `zapLoggerOk` in `bootstrap`'s contract; claim #34's final stage, 2026-11-25:
 the WAL's fsync on, `UnsafeNoFsync` false, the literal's zero value). -/
-theorem bootCfgOk_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (hq : cfg.QuotaBackendBytes' = W64 0)
+theorem bootCfgOk_ofQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hq : sint.Z cfg.QuotaBackendBytes' ≤ 8 * 2 ^ 30)
     (hbl : cfg.BackendBatchLimit' = W64 0)
     (hdf : cfg.BootstrapDefragThresholdMegabytes' = W64 0)
     (het : cfg.ElectionTicks' = W64 10)
@@ -193,11 +193,25 @@ theorem bootCfgOk_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     -- (lease timing S5 stage B, 2026-12-06) the lessor's handover slack unset (the default, one second)
     (hlpe : cfg.LeasePromoteExtension' = W64 0) : bootCfgOk cfg := by
   have hl : storage.openLimit cfg = W64 10000 := by unfold storage.openLimit; rw [if_pos hbl]
-  refine ⟨storage.openMmapOk_of_quota_zero cfg hq hml, ?_, ?_, hdf, ?_, htls, hnf,
-    Or.inl (by rw [hlpe]; decide)⟩
+  refine ⟨⟨?_, hml⟩, ?_, ?_, hdf, ?_, htls, hnf, Or.inl (by rw [hlpe]; decide)⟩
+  · by_cases h0 : sint.Z cfg.QuotaBackendBytes' ≤ 0
+    · exact Or.inl h0
+    · exact Or.inr (Or.inr (by omega))
   · rw [hl]; decide
   · rw [hl]; decide
   · rw [het]; decide
+
+/-- `bootCfgOk_ofQ` at the default quota, `0`. -/
+theorem bootCfgOk_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hq : cfg.QuotaBackendBytes' = W64 0)
+    (hbl : cfg.BackendBatchLimit' = W64 0)
+    (hdf : cfg.BootstrapDefragThresholdMegabytes' = W64 0)
+    (het : cfg.ElectionTicks' = W64 10)
+    (htls : transport.tlsEmpty cfg.PeerTLSInfo')
+    (hnf : cfg.UnsafeNoFsync' = false)
+    (hml : cfg.MemoryMlock' = false)
+    (hlpe : cfg.LeasePromoteExtension' = W64 0) : bootCfgOk cfg :=
+  bootCfgOk_ofQ cfg (by rw [hq]; decide) hbl hdf het htls hnf hml hlpe
 
 /-- The zero discovery configuration has no endpoints (`ShouldDiscover` is false). -/
 theorem discoveryZero_len :
@@ -230,7 +244,7 @@ theorem kvLtOk_of_eq {γk : KVNames} {lt : LeaseTimeNames} (h : γk.lt.D = lt.D 
 /-- A member's names `kvCongr` to the cluster's `γk` are at the cluster's constants. -/
 theorem memberLtOk_of_kvCongr {ρ : ReqNames} {γk : KVNames} {lt : LeaseTimeNames} (h : kvCongr ρ.rd.kv γk)
     (hl : kvLtOk γk lt) : memberLtOk ρ lt := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ht⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ht, -⟩ := h
   exact ⟨by rw [ht]; exact hl.1, by rw [ht]; exact hl.2⟩
 
 end pure
@@ -556,7 +570,7 @@ raw share (`srvRunReadStock`) and the wait group's slots. -/
 theorem srvStartReaders_offM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvStartReaders (GF := GF) s E γr false ⊢
       srvReadSlots s γr memberReadN ∗ srvRunReadStock s γr ∗
-      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) := by
+      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 3 - srvRevokePoolN) := by
   unfold srvStartReaders memberReadN
   simp only [Bool.false_eq_true, ↓reduceIte]
   iintro H
@@ -569,7 +583,7 @@ theorem srvStartReaders_onM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvStartReaders (GF := GF) s E γr true ⊢
       srvReadSlots s γr memberReadN ∗
       (srvRunPool s E γr ∗ srvVerPool s E ∗ srvRevokeBuilt s E) ∗
-      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) := by
+      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 3 - srvRevokePoolN) := by
   unfold srvStartReaders memberReadN
   simp only [↓reduceIte]
   iintro H
@@ -753,7 +767,7 @@ theorem memberBootOn_lt_congr (γ : SrvRaft) (ctxs : List (List w8)) (ρ : ReqNa
 names it is the same (a member's from the cluster's, `memberBoot`'s carried right). -/
 theorem spRight_of_kvCongr {γk γk' : KVNames} (id : w64) (h : kvCongr γk γk') :
     spRight (GF := GF) γk id = spRight γk' id := by
-  unfold spRight; rw [h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2]
+  unfold spRight; rw [h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1]
 
 /-- (#90 pg13) **`memberBoot`'s carried right from the cluster's** (`memberBoot`'s, `memberBootOn`'s wand). -/
 theorem spWand_of_kvCongr {γk γk' : KVNames} (id : w64) (h : kvCongr γk γk') :

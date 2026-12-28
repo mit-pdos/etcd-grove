@@ -33,7 +33,7 @@ theorem kvModel_snoc_length_le (γk : KVNames) (L : List EntryModel) (e : EntryM
   rw [kvFold_snoc_mask]
   split
   · omega
-  · exact kvRaftOfOn_length_le γk.c0 γk.ch0 (kvFold γk L) [e]
+  · exact kvRaftOfOn_length_le γk.c0 γk.ch0 (kvFold γk L) [capEntry γk.c0 (kvAlarms γk.c0 L) e]
 
 /-- **Every length between the start's log and the log after `L` is that of the log after a prefix of `L`.** -/
 theorem kvModel_reach (γk : KVNames) (n : Nat) (h0 : γk.log0.length ≤ n) (L : List EntryModel)

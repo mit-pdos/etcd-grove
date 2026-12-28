@@ -35,7 +35,7 @@ theorem Serve_dist.specAtOffActive_holds [HasExt reflectExt] (lm : lease.Mode) (
       client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds
   intro hTB hRB π s a ρ E₀ lg γn mid Γ γl K wt hA hlmN hlp _
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
-  obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
+  obtain ⟨Hms, Hfit, HL, Hcg⟩ := Hp
   have Hcg := Hcg.basic
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   iunfold server.memberUpAt at Hm
@@ -67,7 +67,7 @@ theorem Serve_dist.specAtOffActive_holds [HasExt reflectExt] (lm : lease.Mode) (
   · iframe Hz Hwb Hlg Hbemu Hgo
     iframe #
     isplitr
-    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
+    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
     have leases := leaseEnts_active_at s E {ρ with wait := γw} Γ mid Hcg Hau hn hlp HL
     imod Serve_dist.servesOff_with Serve_dist.kvNRim_law_of Hms s a {ρ with wait := γw} E cfg mid Γ none γn

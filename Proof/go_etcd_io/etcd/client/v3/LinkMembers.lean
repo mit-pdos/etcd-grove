@@ -38,6 +38,10 @@ theorem v3.kv.wp_DeleteG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     EtcdGrove.kv.Delete.specG (GF := GF) (hG := hG) :=
   EtcdGrove.kv.Delete.wp_proofGeneric v3.wp_OpDelete v3.kv.wp_DoG v3.wp_ContextError
 
+theorem v3.kv.wp_DeleteGE [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.kv.Delete.specGE (GF := GF) (hG := hG) :=
+  EtcdGrove.kv.Delete.wp_proofGenericE v3.wp_OpDelete v3.kv.wp_DoG v3.wp_ContextError
+
 theorem v3.kv.wp_GetG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.kv.Get.specG (GF := GF) (hG := hG) :=
   EtcdGrove.kv.Get.wp_generic v3.wp_NewOp v3.kv.wp_DoG v3.wp_ContextError
@@ -53,6 +57,11 @@ theorem v3.txn.wp_CommitG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 theorem v3.kv.wp_CompactG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.kv.Compact.specG (GF := GF) (hG := hG) :=
   EtcdGrove.kv.Compact.wp_proofGeneric v3.wp_OpCompact v3.CompactOp.wp_toRequest
+    v3.retryKVClient.wp_Compact v3.wp_ContextError
+
+theorem v3.kv.wp_CompactGE [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.kv.Compact.specGEFor (GF := GF) (hG := hG) false :=
+  EtcdGrove.kv.Compact.wp_proofGenericEFor false v3.wp_OpCompact v3.CompactOp.wp_toRequest
     v3.retryKVClient.wp_Compact v3.wp_ContextError
 
 theorem v3.kv.wp_DoM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :

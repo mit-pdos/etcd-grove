@@ -269,7 +269,7 @@ theorem Run.wp_proof
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Run.spec (GF := GF) (hG := hG) := by
-  intro k lg N ids ps ctxs boot ThB RcB RcN hk Hlen Hbf HLv HwbN Hbuq Hdbo Hmux
+  intro k lg N ids ps ctxs boot ThB RcB RcN hk Hlen Hbf HLv HwbN Hdbo Hmux
   have Hrb48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   -- the loops' counters (stated here, in a small context)
   have L1 : ∀ (a b : Int) (j : w64), sint.Z (W64 a) = a → sint.Z (W64 b) = b → 0 ≤ a → a ≤ sint.Z j →
@@ -409,7 +409,7 @@ theorem Run.wp_proof
   -- `srvs, mems, cluster, err := startMembers(ms, lg)`
   wp_apply (wp_startMembers N msl lg ((members k).zip gs) ps (LogEntry.toEntries boot 0) ctxs
       (dirN (members k) ids) Φs γn HwbN (by simp [LogEntry.toEntries, hblen]; omega) hγn2 Hdok Hbc
-      hnd hutf hnlen haf hxok Hbuq Hdbo Hmux) $$ [Htok Hpres] as %ssl %msl2 %cl %serr Hsr
+      hnd hutf hnlen haf hxok Hdbo Hmux) $$ [Htok Hpres] as %ssl %msl2 %cl %serr Hsr
   · rw [hxs1]; iframe; iframe #
   icases Hsr with ⟨Htok, (%Hserr | ⟨%Hserr, %zs, %M, Hssl, Hmsl2, #Hcl, #Hsls, %Hdom, Hups⟩)⟩
   · cases serr with
@@ -669,7 +669,7 @@ theorem Run.wp_proof
       (fun _ => etcdstart.advOk_iuOf_mem _ (members_names_nodup k hk) x hxm
         (etcdstart.membersOf_addrFits _ _ _ _ x hxm).1)
       (etcdstart.membersOf_addrFits _ _ _ _ x hxm).1 (etcdstart.membersOf_addrFits _ _ _ _ x hxm).2 (members_names_len k x hxm)
-      Hbuq Hdbo Hmux) $$ [Htok Hrec Hrr] as %sR %err Hr
+      Hdbo Hmux) $$ [Htok Hrec Hrr] as %sR %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %ρ', %E₀', %Hρ', HupR⟩)
   · cases err with

@@ -401,12 +401,12 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Range_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdRangeSpecV (GF := GF) γk) ∗
+          (client.neverNoSpace (client.etcdRangeSpecV (GF := GF) γk)) ∗
         grpcRunNRMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse)
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_DeleteRange_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdDeleteSpecVW (GF := GF) γk wl) ∗
+          (client.neverNoSpace (client.etcdDeleteSpecVW (GF := GF) γk wl)) ∗
         grpcRunNRMd (Req := pbTxnRequestU) (Rep := pbTxnResponse)
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType
@@ -416,7 +416,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Compact_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdCompactSpecV (GF := GF) γk)) ⊢
+          (client.neverNoSpace (client.etcdCompactSpecV (GF := GF) γk))) ⊢
       grpcServesEnt [il, im, iu] sics regs sregs name ent := by
   unfold etcdKvSvcW at he
   split at he
@@ -438,7 +438,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ∈ regs :=
       Hkv _ (by simp [v3rpc.kvRegs])
     refine .trans ?_ (unaryNREnt_served [il, im, iu] sics regs sregs _ _ _ pbRangeRequestT pbRangeResponseT
-      pbRangeRequest pbRangeResponse (client.etcdRangeSpecV (GF := GF) γk) rfl rfl pbRangeRequestT_reg pbRangeResponseT_reg hm hnd)
+      pbRangeRequest pbRangeResponse (client.neverNoSpace (client.etcdRangeSpecV (GF := GF) γk)) rfl rfl pbRangeRequestT_reg pbRangeResponseT_reg hm hnd)
     iintro #⟨-, #H2, -, -, -⟩
     iexact H2
   split at he
@@ -449,7 +449,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ∈ regs :=
       Hkv _ (by simp [v3rpc.kvRegs])
     refine .trans ?_ (unaryNREnt_served [il, im, iu] sics regs sregs _ _ _ pbDeleteRangeRequestT pbDeleteRangeResponseT
-      pbDeleteRangeRequestU pbDeleteRangeResponse (client.etcdDeleteSpecVW (GF := GF) γk wl) rfl rfl pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg hm hnd)
+      pbDeleteRangeRequestU pbDeleteRangeResponse (client.neverNoSpace (client.etcdDeleteSpecVW (GF := GF) γk wl)) rfl rfl pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg hm hnd)
     iintro #⟨-, -, #H3, -, -⟩
     iexact H3
   split at he
@@ -471,7 +471,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ∈ regs :=
       Hkv _ (by simp [v3rpc.kvRegs])
     refine .trans ?_ (unaryNREnt_served [il, im, iu] sics regs sregs _ _ _ pbCompactionRequestT pbCompactionResponseT
-      pbCompactionRequestU pbCompactionResponse (client.etcdCompactSpecV (GF := GF) γk) rfl rfl pbCompactionRequestT_reg pbCompactionResponseT_reg hm hnd)
+      pbCompactionRequestU pbCompactionResponse (client.neverNoSpace (client.etcdCompactSpecV (GF := GF) γk)) rfl rfl pbCompactionRequestT_reg pbCompactionResponseT_reg hm hnd)
     iintro #⟨-, -, -, -, #H5⟩
     iexact H5
   cases he
@@ -965,6 +965,9 @@ theorem leaseEnts_servedP [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemO
     ihave #Hlms := client.etcd_leaseGrantMethodsOk pl ql s A lcid lmid E ρ γr il im iu
         hA hau hNx (congrArg ReadNames.kv hρ) $$ []
     · iframe #
+      iapply client.quotaRaiseOk_kvSlot s E ρ γr
+      iframe #
+      iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
     ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
         (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
         (client.etcdLeaseGrantMethods ql E γr) $$ []
@@ -1006,6 +1009,9 @@ theorem leaseEnts_servedP [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemO
     ihave #Hlms := client.etcd_leaseGrantLiveMethodsOk pl ql s A lcid lmid E ρ γr il im iu
         hA hau hNx (congrArg ReadNames.kv hρ) $$ []
     · iframe #
+      iapply client.quotaRaiseOk_kvSlot s E ρ γr
+      iframe #
+      iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
     ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
         (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
         (client.etcdLeaseGrantLiveMethods ql s E γr) $$ []
@@ -1049,6 +1055,9 @@ theorem leaseEnts_servedP [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemO
       ihave #Hlms := client.etcd_leaseGrantLiveMethodsOkAt G pl ql s A lcid lmid E ρ γr il im iu
           hA hau hNx (congrArg ReadNames.kv hρ) $$ []
       · iframe #
+        iapply client.quotaRaiseOk_kvSlot s E ρ γr
+        iframe #
+        iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
       ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
           (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
           (client.etcdLeaseGrantLiveMethodsAt G ql s E γr) $$ []
@@ -1288,7 +1297,7 @@ theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [Ha
     dsimp only
     have hsv : _ ⊢ grpcServesEnt [il, im, iu] [ims, is] regs sregs go!"/etcdserverpb.KV/Range"
         (rangeEntF (GF := GF) Γ.kv fl) := unaryNREnt_served [il, im, iu] [ims, is] regs sregs _ _ _ pbRangeRequestT pbRangeResponseT
-      pbRangeRequest pbRangeResponse (client.etcdRangeSpecVF (GF := GF) Γ.kv fl) rfl rfl pbRangeRequestT_reg
+      pbRangeRequest pbRangeResponse (client.neverNoSpace (client.etcdRangeSpecVF (GF := GF) Γ.kv fl)) rfl rfl pbRangeRequestT_reg
       pbRangeResponseT_reg hm hnd
     iapply hsv
     icases Hkvr with ⟨-, H2, -⟩
@@ -1316,8 +1325,8 @@ theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [Ha
     imodintro
     iframe H1 H3 H4 H5
     iapply (grpcRunNRMd_mono_upd (Req := pbRangeRequest) (Rep := pbRangeResponse) _ _ _
-      (client.etcdRangeSpecVF Γ.kv (fun _ => iprop(False))) (client.etcdRangeSpecV Γ.kv)
-      (fun md m Φ Ψe => (client.etcdRangeSpecV_VF Γ.kv (fun _ => iprop(False)) md m Φ Ψe).trans BIUpdate.intro))
+      (client.neverNoSpace (client.etcdRangeSpecVF Γ.kv (fun _ => iprop(False)))) (client.neverNoSpace (client.etcdRangeSpecV Γ.kv))
+      (fun md m Φ Ψe => (client.etcdRangeSpecV_VF_never Γ.kv (fun _ => iprop(False)) md m Φ Ψe).trans BIUpdate.intro))
     iapply H2
     iapply client.rangeFloorOk_none
   | none =>

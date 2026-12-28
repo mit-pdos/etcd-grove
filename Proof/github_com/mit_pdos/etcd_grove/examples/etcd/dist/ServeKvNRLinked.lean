@@ -60,7 +60,7 @@ theorem Serve_dist.kvNRim_law_of [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
       grpcRunNRMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
         (interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-        (client.etcdRangeSpecVF (GF := GF) γk fl)) $$ []
+        (client.neverNoSpace (client.etcdRangeSpecVF (GF := GF) γk fl))) $$ []
   · iintro !> %fl #Hfl
     ihave #H := client.etcd_rangeRunNRV p q s E ρ γr wl cid mid n il im iu γk fl hau (client.kvSame_of_kvCongr hk) hrb HL $$ []
     · iframe #; ipureintro; exact Hany

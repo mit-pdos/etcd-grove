@@ -55,10 +55,35 @@ def bootP (lim : w64) : backend.BParams :=
     RB := fun n => decide (n ∈ mvcc.restBuckets), hookMax := 4, limit := lim,
     FV := mvcc.metaRevVal, KV := mvcc.bucketKeyOk, HV := mvcc.kbHV,
     -- (claim tie step 4, G1(a) part 2) `KBReal.P`'s open-value key
-    OK := true }
+    OK := true,
+    -- (#102 item 11 stage 2, 2026-12-22) the stored storage version's value is checked (`kbHV`, `storageVersionOk`)
+    VK := true }
 
 theorem bootKB_P_eq (γB : backend.BNames) (be : Loc) (gx : GName) (lim : w64) :
     (bootKB γB be gx lim).P = bootP lim := rfl
+
+/-- (#102 item 11 stage 2, 2026-12-22) The boot backend's parameters fit data holding meta keys and an accepted stored
+storage version (`KBReal_WfAt`, for the parameters without a backend's names): what an open asks. -/
+theorem bootP_WfAt {lim : w64} {D : backend.Data} {m : MetaCI} (hWf : (bootP lim).Wf) (h : metaIs D m)
+    (hsv : mvcc.svKeyOk D) : (bootP lim).WfAt D := by
+  refine ⟨hWf, fun _ => ?_⟩
+  unfold backend.hvWfD backend.entWfD backend.hvEnt
+  intro n k v hv hk
+  by_cases hn : n = go_etcd_io.etcd.server.v3.storage.schema.metaName
+  · subst hn
+    exact kbHV_of_metaIs h hsv hv
+  · exfalso
+    have hn' : n ≠ go!"meta" := hn
+    unfold backend.BParams.hvk bootP backend.svKey at hk
+    simp [hn, hn'] at hk
+
+/-- (#102 item 11 stage 2, 2026-12-22) Well-formed values at the boot backend's parameters bound the stored storage
+version (`svKeyOk_of_hvWfD`, without a backend's names). -/
+theorem svKeyOk_of_bootP {lim : w64} {D : backend.Data} (h : backend.hvWfD (bootP lim) D) : mvcc.svKeyOk D := by
+  intro v hv
+  have hk : (bootP lim).hvk go_etcd_io.etcd.server.v3.storage.schema.metaName go!"storageVersion" = true := by
+    simp only [backend.BParams.hvk, bootP, backend.svKey]; decide
+  exact ((h _ _ _ hv hk : mvcc.kbHV _ v)).2 rfl
 
 theorem bootBT_lookup (n : GoString) (i : w64) (h : bootBT.lookup n = some i) :
     (n = mvcc.keyBI.name ∧ i = mvcc.keyBI.id) ∨ (n = mvcc.metaBI.name ∧ i = mvcc.metaBI.id) ∨

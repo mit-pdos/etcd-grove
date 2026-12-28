@@ -76,9 +76,9 @@ instance backendGrantIs_persistent (E : AEnv GF) (Ch : KChan GF) (p : Loc) :
   infer_instance
 
 /-- Only a fresh valid grant writes the lease record. -/
-def grantClV (E : AEnv GF) (g : LeaseGrantModel) (T : List w64) (rs : RestM)
+def grantClV (goes : Bool) (E : AEnv GF) (g : LeaseGrantModel) (T : List w64) (rs : RestM)
     (Q Post : IProp GF) (B : mvcc.KBReal) : IProp GF :=
-  domainPlan E T (grantIdsOk T g.id g.ttl) (T ++ [g.id]) (fun X =>
+  domainPlan E T (goes = true ∧ grantIdsOk T g.id g.ttl) (T ++ [g.id]) (fun X =>
     backend.rbCloseS B.γB (E.Pk B) Q X (E.PrB B) (· = mvcc.leaseName)
       rs.bk (restGrantT g.id (lease.grantTTL E.mt g.ttl) rs).bk) Post
 
@@ -87,10 +87,10 @@ def grantPreClose (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io
     (U : List w64) (cl : w64) (Pre Q Post : IProp GF) : IProp GF :=
   iprop(⌜E.lg = true ∧ rq.leaseGrant = some g ∧ dispatchKind rq = .leaseGrant⌝ ∗ leaseGrantIs r g ∗
     lease.leaseGranted (mvccLeases E.γ) g.id ∗ ltHalf E T ∗
-    E.RO rs ∗ mPreV (grantGoes c rq) E c a info log Pre Q Post (grantClV E g T rs Q Post) ∗ ciSplit E Pre ∗
+    E.RO rs ∗ mPreV (grantGoes c rq) E c a info log Pre Q Post (grantClV (grantGoes c rq) E g T rs Q Post) ∗ ciSplit E Pre ∗
     lease.leaseEver (mvccLeases E.γ) U ∗ (lease.lessorModeIs (mvccLeases E.γ) true ∨ ⌜g.id ∉ U⌝) ∗ E.LE cl ∗
     -- (#90 S8c, 5e text 3, ledger pg70 reading 1) the grant's evidence at the claim (`grantEv`'s)
-    (⌜grantIdsOk T g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl))
+    (⌜grantGoes c rq = true ∧ grantIdsOk T g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl))
 
 /-- A grant can be called through an applier with this capability. The caller
 supplies the linear close with the writer resources only if the chain forwards. -/

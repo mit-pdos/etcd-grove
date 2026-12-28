@@ -34,15 +34,14 @@ theorem storage.BackendQuota.Available.wp_proof
     (hCost : storage.BackendQuota.Cost.spec (GF := GF) (hG := hG))
     (hSize : backend.backend.Size.spec (GF := GF) (hG := hG)) :
     storage.BackendQuota.Available.spec (GF := GF) (hG := hG) := by
-  intro q be mx t r
-  wp_start as ⟨#Hbe, #Hmx, #Hqb, #Hr⟩
+  intro q be mx t r rm
+  wp_start as ⟨#Hbe, #Hmx, #Hqb, #Hrm⟩
   try wp_auto
-  ihave #⟨%rm, #Hrm⟩ := storage.quotaReqOk_M t r $$ Hr
-  wp_apply (hCost q t r rm) $$ [$Hrm] as %c -
+  wp_apply (hCost q t r rm) $$ [$Hrm] as %c %Hc
   try wp_auto
   wp_if_destruct
   · try wp_auto
-    iapply HΦ; itrivial
+    iapply HΦ; ipureintro; nofun
   iunfold apply.quotaBackend at Hqb
   icases Hqb with ⟨%b, %Hb, #Hm⟩
   subst Hb
@@ -51,7 +50,14 @@ theorem storage.BackendQuota.Available.wp_proof
   try wp_auto
   wp_apply (hSize b) $$ [$Hbpkg $Hm] as %n -
   try wp_auto
-  iapply HΦ; itrivial
+  iapply HΦ; ipureintro
+  intro _
+  rcases Nat.eq_zero_or_pos rm.cost with h0 | h0
+  · exfalso
+    have hc0 := Hc (by unfold storage.QuotaReq.fits; omega)
+    rw [h0] at hc0
+    word
+  · exact h0
 
 end proof
 

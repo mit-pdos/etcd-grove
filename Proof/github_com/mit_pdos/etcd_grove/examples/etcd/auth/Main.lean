@@ -54,7 +54,7 @@ theorem Main.wp_proof
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Main.spec (GF := GF) (hG := hG) := by
-  intro ES FS RS N id ctxs boot Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hms hAs
+  intro ES FS RS N id ctxs boot Hbf Htb HLv Hrb48 HrbN HwbN Hrf Hdbo Hms hAs
   wp_start as ⟨Hstart, Htok, #Hprem⟩
   -- (hub step 7) the client address's listen right, out of the member's start bundle (to `Serve`)
   icases etcdstart.memberStartRes_client _ _ _ rfl $$ Hstart with ⟨Haddr, Hstart⟩
@@ -91,7 +91,7 @@ theorem Main.wp_proof
   -- listened on: the start bundle is the fresh bundle at the network `γn`
   imod (etcdstart.memberStartRes_fresh1 _ go!"127.0.0.1:23926" _ γn id (by rw [hγn2]; rfl)) $$ Hstart with Hfresh
   wp_apply (wp_startServer N lg (LogEntry.toEntries boot 0) ctxs (akDir id) id γ ρ E₀ Φs γn Htb
-      Hrb48 HrbN HwbN hvs hrule hboot hblen hγn1 hγn2 Hdirok (by simp [akDir, dirOne]) (rafthttp.bootCfg_dirOne id _) Hbuq Hdbo)
+      Hrb48 HrbN HwbN hvs hrule hboot hblen hγn1 hγn2 Hdirok (by simp [akDir, dirOne]) (rafthttp.bootCfg_dirOne id _) Hdbo)
     $$ [Htok Hmb Hfresh] as %srv %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %γa, Hup⟩)
@@ -104,7 +104,7 @@ theorem Main.wp_proof
   wp_auto
   -- `return Run(s, clientAddr, lg)`: the rest of `Main` (`Run.lean`), on the started member
   wp_apply (wp_Run srv lg go!"127.0.0.1:23916" ρ E₀ γn id γa (by unfold plainEndpoint; decide) Htb HLv
-      Hrb48 Hbuq Hrf Hms hAs hc0 hlog) $$ [Haddr Hup Hview] as %r %Hr
+      Hrb48 Hrf Hms hAs hc0 hlog) $$ [Haddr Hup Hview] as %r %Hr
   · iframe; iframe #
   iapply HΦ; ipureintro; exact Hr
 

@@ -24,6 +24,8 @@ public import Spec.go_etcd_io.etcd.pkg.v3.wait.timeList__Wait
 public import Spec.go_etcd_io.etcd.pkg.v3.wait.timeList__Trigger
 public import Spec.go_etcd_io.etcd.pkg.v3.notify.NewNotifier
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.read.NewRead
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AlarmRaise
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.TimeListIfc
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadRaft
@@ -100,12 +102,12 @@ theorem srvSnapROM_leaseSite (lent : Option (SrvLent GF)) (s ci : Loc)
   ihave ⟨%Rm, #H⟩ := srvSnapROM_ex lent s ci E γr $$ Hro
   iunfold srvSnapROL at H
   icases H with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d,
-    %Hp, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hlpf, -, -, -, -, -, -, -, #Hcfg, #Hmt,
+    %Hp, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Half, -, #Hlpf, -, -, -, -, -, -, -, #Hcfg, #Hmt,
     -, -, -, -, #Hinv, -, -, -, -, #HregNew, -⟩
-  obtain ⟨htie, -, -, -, -, -, -, -, -, -, -, -, hlp, -, -, hRO, -⟩ := Hp
+  obtain ⟨htie, -, -, -, -, -, -, -, -, -, -, hlp, -, -, hRO, -⟩ := Hp
   iunfold srvLeaseSite
   iexists d, al, ast, lp, cl, (membership.memUrls (memBoot γr.raft.raft.boot))
-  iframe Hlpf Hcfg Hmt Hinv HregNew
+  iframe Half Hlpf Hcfg Hmt Hinv HregNew
   ipureintro; exact ⟨htie, hlp, hRO⟩
 
 set_option maxHeartbeats 0 in
@@ -155,6 +157,8 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     (hAI : EtcdServer.AppliedIndex.spec (GF := GF) (hG := hG))
     (hRSt : raftNode.ReadState.spec (GF := GF) (hG := hG))
     (hRI : raftNode.ReadIndex.spec (GF := GF) (hG := hG))
+    -- (#89 piece F, 2026-12-24) the alarm goroutine's request (`srvAlarmRaiseOk`)
+    (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
     (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG))
     (hMS : ∀ cl γ γn, MSt cl γ γn ⊢ (∀ tag : Option Nat, srvMetaSnap (GF := GF) cl γ (TMt cl tag)) ∗ MirS γ γn) :
@@ -404,14 +408,14 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
   · iPkgInit
   ihave #Hvi : iprop(globalAddr go_etcd_io.etcd.api.v3.version.Version ↦□ go!"3.8.0-alpha.0" ∗
-      (∃ v : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ v) ∗
+      (∃ o6 : GoString,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 6) o6) ∗
       globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗
-      (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
-      (∃ v5 : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5) ∗
+      (∃ o7 o8 : GoString,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 7) o7 ∗
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 8) o8) ∗
+      (∃ o5 : GoString,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 5) o5) ∗
         (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av) ∗
         (∃ gs : GoString, globalAddr go_etcd_io.etcd.api.v3.version.GitSHA ↦□ gs)) $$ []
   · iapply isPkgInit_access $$ Hpver
@@ -472,7 +476,7 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     inext
     iintro %cv1 Hcv1
     icases Hcv1 with ⟨Hcv1, Htok, %Hret1⟩
-    icases Hcv1 with (%Hcv1 | ⟨%Hcv1, ⟨%xv1, #Hxv1⟩⟩)
+    icases Hcv1 with (%Hcv1 | ⟨%Hcv1, ⟨%xv1, #Hxv1, -⟩⟩)
     · exact absurd ((Hret1 _ _ rfl).1 Hcv1) (by simp [hbv])
     (try wp_auto)
     wp_apply hVS
@@ -486,7 +490,7 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     inext
     iintro %cv2 Hcv2
     icases Hcv2 with ⟨Hcv2, Htok, %Hret2⟩
-    icases Hcv2 with (%Hcv2 | ⟨%Hcv2, ⟨%xv2, #Hxv2⟩⟩)
+    icases Hcv2 with (%Hcv2 | ⟨%Hcv2, ⟨%xv2, #Hxv2, -⟩⟩)
     · exact absurd ((Hret2 _ _ rfl).1 Hcv2) (by simp [hbv])
     (try wp_auto)
     wp_apply hVS
@@ -583,17 +587,6 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
       iframe G1 G2
     iframe G3 Hsite
     ipureintro; exact ⟨Hbound, by rw [hm]; rfl⟩
-  ihave #Hsa : isServerApplyAll s γr $$ []
-  · iunfold isServerApplyAll
-    iunfold srvApplyAllBuilt at Hsab
-    icases Hsab with ⟨%msc, #Hmsc, #Hmscb, #Hinfl, #Htrb, %Hkv0⟩
-    iexists _, msc, sc1
-    iframe #
-    isplitr
-    · iunfold stopChan
-      iexists γsg
-      iexact HsgU
-    ipureintro; exact ⟨Hscu1, Hkv0⟩
   icases Hrunb with ⟨%vr, #Hvr⟩
   iunfold srvRunBuilt at Hvr
   icases Hvr with ⟨#Herf, #Herb, #Hcpf, #Hcpo, #Hstf, #Hssi, #Hltg⟩
@@ -744,11 +737,29 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     isplitr
     · iexact Hstro
     ipureintro; exact ⟨rfl, γa, hm⟩
+  -- (#89 piece F) what the apply thread's alarm goroutine runs, from the request side's and the read side's views
+  ihave #Hraise : srvAlarmRaiseOk s $$ []
+  · iapply srvAlarmRaiseOk_intro hRR s E { ρ with wait := γw } γr _
+    subst Hρrd
+    iframe Hpkg Hreq Hrd Hrvkb HNR Hmidf
+  ihave #Hsa : isServerApplyAll s γr $$ []
+  · iunfold isServerApplyAll
+    iunfold srvApplyAllBuilt at Hsab
+    icases Hsab with ⟨%msc, #Hmsc, #Hmscb, #Hinfl, #Htrb, %Hkv0⟩
+    iexists _, msc, sc1
+    iframe #
+    isplitr
+    · iunfold stopChan
+      iexists γsg
+      iexact HsgU
+    ipureintro; exact ⟨Hscu1, Hkv0⟩
   -- `go s.run()`, with the write budget backed by time receipts (D19b; made by `NewServer` since
   -- M2's item 15, stage B3)
   iunfold srvWTBudget at HWB
   icases HWB with ⟨%γp, #HWB, #HWA0, HWreg⟩
   -- (H2, 2026-11-05) the budget's register set to `GoAttach`'s receipts' name, for good
+  iunfold srvWTReg at HWreg
+  icases HWreg with ⟨HWreg, HWmon⟩
   imod dghostVar_update (some γg.run) γp.reg none $$ HWreg with HWreg
   imod dghostVar_persist γp.reg 1 _ $$ HWreg with #HWreg
   -- `if s.compactor != nil { s.compactor.Run() }` (the fork's fix: `start()` runs the compactor,
@@ -883,10 +894,10 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     iapply isReadRaft_of_raftNode hRSt hRI Er γn (srvRAddr s) $$ [$Hpkg $Hrn]
   icases replicate_take1 _ _ (by have := sync.actualMaxReaders_ge_2; omega) $$ Hlcslots with ⟨Hlc1, Hlcslots⟩
   ihave HWBx : iprop(∃ (γp : WTNames) (γg : GoNames), srvWTPool (GF := GF) E γp ∗
-      dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWgReaderAt s γg ∗
+      dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWTMon γp ∗ srvWgReaderAt s γg ∗
       ∃ dd : GoString, srvStopRightG (GF := GF) s E ρ dd (srvStopImgL IL lent ρ γn dd)
-        (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop)) $$ [Hwg2 Hright]
-  · iexists γp, γg; iframe HWB HWreg Hwg2 Hright
+        (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop)) $$ [HWmon Hwg2 Hright]
+  · iexists γp, γg; iframe HWB HWreg HWmon Hwg2 Hright
   iapply HΦ
   iexists γw
   ihave #HauLb := acRead_lb C s E $$ HaR
@@ -956,13 +967,15 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     (hAI : EtcdServer.AppliedIndex.spec (GF := GF) (hG := hG))
     (hRSt : raftNode.ReadState.spec (GF := GF) (hG := hG))
     (hRI : raftNode.ReadIndex.spec (GF := GF) (hG := hG))
+    -- (#89 piece F, 2026-12-24) the alarm goroutine's request (`srvAlarmRaiseOk`)
+    (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
     (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG)) :
     EtcdServer.start.spec (GF := GF) (hG := hG) lent IL :=
   EtcdServer.start.wp_proofLinkF (lent := lent) (IL := IL) (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) none
     hLg hInfo hZS hZU hWN hTL hTLW hTLT hNR hNN
     hMID hCl hRCID hIDS hVS hVC hGW hRun hAW hDone
-    hStop hLC hFC hNRID hRT hAI hRSt hRI hSt startMSLaw_default
+    hStop hLC hFC hNRID hRT hAI hRSt hRI hRR hSt startMSLaw_default
 
 end proof
 

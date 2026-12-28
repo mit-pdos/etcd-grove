@@ -102,7 +102,7 @@ def etcdhttp.alarmReason (k : w32) : GoString :=
 /-- **The member's alarms satisfy `P`** (persistent): every call of `s.Alarms()`, by any goroutine and at any time, returns a
 slice of its own whose elements are the frozen alarms of a list `l` of pairs (member, type) with `P l`. `P` is what the
 owner of the alarm store keeps true of its set at all times (`isAlarmStore a PA`, `srvAlarmsP_of_store`): any list for a store whose
-alarms may be raised, the empty one for a deployment that raises none (`srvAlarmsP_none_of_read`). -/
+alarms may be raised, one without `CORRUPT` for a deployment of ours (`srvAlarmsP_clean_of_read`). -/
 def etcdhttp.srvAlarmsP (s : Loc) (P : AlarmSet → Prop) : IProp GF :=
   iprop(□ ({{ True }}
       (App (Val (s @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty @!! go!"Alarms")) (Val #()))

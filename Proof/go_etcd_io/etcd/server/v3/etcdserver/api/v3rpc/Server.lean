@@ -148,7 +148,7 @@ theorem v3rpc.Server.wp_proof
     (hInit : grpc_prometheus.ServerMetrics.InitializeMetrics.spec (GF := GF) (hG := hG)) :
     v3rpc.Server.withMaintenance P R := by
   intro _
-  intro s C d gsl gvs Hbuq Htb30
+  intro s C d gsl gvs Htb30
   wp_start as ⟨⟨HM, #Hc⟩, Hlr, Hbr, Hgo, #Hd, %Hdb, #Hgvs, #Hgn⟩
   iunfold v3rpc.grpcCfgOk at Hc
   icases Hc with ⟨#HKV, #Hws, #Hkv, #Hids, #Hlg0, #Hlg0n, #Hlg, #Hlgn, #Hqb, #Hmid, #Hn, %Hmx, #Hwd,
@@ -353,7 +353,7 @@ theorem v3rpc.Server.wp_proof
   ihave #HdC := v3rpc.pbDescIs_grpc _ _ _ _ _ $$ HdC
   ihave #HdA := v3rpc.pbDescIs_grpc _ _ _ _ _ $$ HdA
   ihave #HdM := v3rpc.pbDescIs_grpc _ _ _ _ _ $$ HdM
-  wp_apply (hNewKV s C.A C.n C.lg C.qb Hbuq Hmx) $$ []
+  wp_apply (hNewKV s C.A C.n C.lg C.qb Hmx) $$ []
     as %kv ⟨%q, %p, %cid, %mid', %Hkv, #Hq, #Hp⟩
   · iframe; iframe #
   subst Hkv
@@ -383,7 +383,7 @@ theorem v3rpc.Server.wp_proof
       rw [HwD.2] at h
       simpa using h
   (try wp_auto)
-  wp_apply (hNewL s C.A C.lg0 C.lg C.qb Hbuq) $$ [] as %lv ⟨%ql, %lp, %lcid, %lmid, %Hlv, #Hql, #Hlps⟩
+  wp_apply (hNewL s C.A C.lg0 C.lg C.qb) $$ [] as %lv ⟨%ql, %lp, %lcid, %lmid, %Hlv, #Hql, #Hlps⟩
   · iframe; iframe #
   subst Hlv
   (try wp_auto)
@@ -497,9 +497,9 @@ theorem v3rpc.Server.plain
     obtain ⟨pm, hpm⟩ := he
     iapply HΦ
     iexists pm; ipureintro; exact ⟨hpm, trivial⟩
-  intro hms s C d gsl gvs hq hb
+  intro hms s C d gsl gvs hb
   iintro %Φ ⟨#Hp, #Hcfg, Hpre⟩ HΦ
-  iapply (hserver hnew' hms s C d gsl gvs hq hb) $$ [$Hp $Hpre]
+  iapply (hserver hnew' hms s C d gsl gvs hb) $$ [$Hp $Hpre]
   · isplitr
     · itrivial
     iexact Hcfg

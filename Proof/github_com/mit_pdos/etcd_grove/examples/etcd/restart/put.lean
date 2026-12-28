@@ -173,7 +173,7 @@ theorem put.wp_proof
     isplitr; · ipureintro; exact KVOp.inWO_none _
     iunfold putPermit
     isplitr; · ipureintro; rfl
-    iexact Hau
+    iapply kvOpAu1S_of $$ Hau
   imod srvRevokeInnerLoan_giveBack s E ⊤ (fun _ _ => CoPset.mem_full) $$ [Hloan Hlt HRD] with H2
   · iframe
   ihave Htok := Hback $$ H2

@@ -152,8 +152,15 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
         iintro %hm
         iunfold reqPropOkOn
         ileft
-        ipureintro
-        exact ⟨Or.inr hprim, primaryPropOk_nonwrite _ hprim, Hshape .none, rfl⟩
+        isplitr
+        · ipureintro
+          exact ⟨Or.inr (Or.inl hprim), primaryPropOk_nonwrite _ hprim, Hshape .none, rfl⟩
+        · unfold disarmPropOk
+          ileft; ipureintro
+          intro hd
+          have h := hprim.1
+          rw [show apply.dispatchKind rq = .alarm from hd.1] at h
+          cases h
   (try wp_auto)
   by_cases he : err = GoInterface.nil
   · subst he

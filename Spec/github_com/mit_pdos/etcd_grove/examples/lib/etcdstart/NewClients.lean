@@ -90,6 +90,21 @@ abbrev NewClients.maintSpec : Prop :=
         isMaintenanceClient cl ep) ∨
       ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }}
 
+/-- `NewClients.spec` with the client's `Maintenance` too (#102 item 16), at any endpoints: the calls on its own connection
+(`AlarmList`, `AlarmDisarm`), and at a single endpoint `maintSpec`'s (`clientMaintenance`). -/
+abbrev NewClients.remoteSpec : Prop :=
+  ∀ (eps : GoSlice) (addrs : List GoString) (lg : Loc) (V : client.WEnv GF),
+  threadBound GF ≤ 2 ^ 30 → plainEndpoints addrs →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ tracingOff ∗ levelTok 0 ∗
+      (zapLoggerOk lg ∗ eps ↦*□ addrs) }}
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClients)) (Val #eps))
+      (Val #lg))
+  {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ isNewClient cl addrs V ∗
+        clientTokAt cl addrs (fun _ => iprop(False)) ∗ clientNoProxy cl ∗
+        ∃ cfg : go_etcd_io.etcd.client.v3.Config, clientF cl go!"cfg" ↦□ cfg ∗
+          ⌜cfg.Token' = [] ∧ cfg.Username' = go!"" ∧ cfg.Password' = go!""⌝ ∗ clientMaintenance cl addrs cfg) ∨
+      ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }}
+
 end spec
 
 end etcdstart

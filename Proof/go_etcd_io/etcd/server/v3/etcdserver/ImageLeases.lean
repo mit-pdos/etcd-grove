@@ -111,7 +111,7 @@ theorem chainTable_cases (c : apply.Chain) (rq : apply.IRRModel) (lt : LeaseTabl
   | quota c ih => exact ih
   | capped c ih =>
     unfold chainTable
-    by_cases h : apply.cappedRejects (apply.dispatchKind rq) = true
+    by_cases h : apply.cappedRefuses rq = true
     · left; simp only [h, ↓reduceIte]
     · simp only [h, Bool.false_eq_true, ↓reduceIte]; exact ih
   | corrupt c ih =>
@@ -269,11 +269,21 @@ theorem srvGrantLog_claimMask {c₀ c : w64} {B : List EntryModel} {u : w64}
   · exact List.mem_filterMap.2 ⟨m, List.mem_filter.2 ⟨hm', hm.2⟩, hx⟩
   · simp at hm
 
+/-- **The suffix as the fold sees it grants only what the suffix grants** (#89 step 3: both masks). -/
+theorem srvGrantLog_kvMaskFrom {c₀ : w64} {al : AlarmSet} {c : w64} {B : List EntryModel} {u : w64}
+    (h : u ∈ srvGrantLog (kvMaskFrom c₀ al c B)) : u ∈ srvGrantLog B := by
+  unfold srvGrantLog logRevGrantIds at *
+  obtain ⟨m, hm, hx⟩ := List.mem_filterMap.1 h
+  rw [List.mem_filter] at hm
+  rcases mem_capMaskFrom hm.1 with hm' | ⟨m', hm'', rfl⟩
+  · exact srvGrantLog_claimMask (List.mem_filterMap.2 ⟨m, List.mem_filter.2 ⟨hm', hm.2⟩, hx⟩)
+  · simp at hm
+
 theorem appliedTable_append (γr : ReadNames) (A B : List EntryModel) :
     appliedTable γr (A ++ B) = kvTableOf γr.kv.c0 γr.kv.ch0 (appliedTable γr A)
-      (claimMaskFrom γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) B) := by
-  unfold appliedTable kvTableOf kvClaim claimMask
-  rw [← List.append_assoc, claimMaskFrom_append, List.foldl_append]
+      (kvMaskFrom γr.kv.c0 (kvAlarms γr.kv.c0 (γr.raft.pre ++ A)) (kvClaim γr.kv (γr.raft.pre ++ A)) B) := by
+  unfold appliedTable kvTableOf kvClaim
+  rw [← List.append_assoc, kvMask_append, List.foldl_append]
 
 theorem appliedTable_nodup (γr : ReadNames) (A : List EntryModel) :
     (appliedTable γr A).ids.Nodup :=
@@ -316,13 +326,13 @@ theorem tableReq_of_mem {T : LeaseTable} (hn : T.ids.Nodup) {p : w64 × w64} (hp
 theorem appliedTable_ids_granted (γr : ReadNames) (hpre : γr.raft.pre = []) (A' : List EntryModel)
     (u : w64) (hu : u ∈ (appliedTable γr A').ids) : u ∈ srvGrantLog A' := by
   obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hu
-  have hq' : q ∈ kvTableOf γr.kv.c0 γr.kv.ch0 [] (claimMask γr.kv.c0 A') := by
-    have : appliedTable γr A' = kvTableOf γr.kv.c0 γr.kv.ch0 [] (claimMask γr.kv.c0 A') := by
+  have hq' : q ∈ kvTableOf γr.kv.c0 γr.kv.ch0 [] (kvMask γr.kv.c0 A') := by
+    have : appliedTable γr A' = kvTableOf γr.kv.c0 γr.kv.ch0 [] (kvMask γr.kv.c0 A') := by
       unfold appliedTable; rw [hpre, List.nil_append]
     rw [← this]; exact hq
   rcases kvTableOf_mem _ _ _ [] q hq' with h | h
   · cases h
-  · exact srvGrantLog_claimMask h
+  · exact srvGrantLog_kvMaskFrom h
 
 /-- **The image's lease bucket is `Recover`'s records** (`lease.lessor.Recover.spec`'s `recs`): its
 entries in key order are `leaseRecEnc` of some records whose ids are the snapshot's table's, as a
@@ -468,7 +478,7 @@ theorem appliedTable_mono_mem (γr : ReadNames) {A A' : List EntryModel}
     ∀ p ∈ appliedTable γr A, p ∈ appliedTable γr A' := by
   obtain ⟨B, rfl⟩ := hpre
   rw [appliedTable_append]
-  exact kvTableOf_mono _ _ _ _ (claimMaskFrom_forall (fun e he => hpl e (List.mem_append_right _ he))
+  exact kvTableOf_mono _ _ _ _ (kvMaskFrom_forall (fun e he => hpl e (List.mem_append_right _ he))
     (fun _ _ _ hd => absurd rfl hd))
 
 theorem appliedTable_mono_sub (γr : ReadNames) {A A' : List EntryModel}
@@ -491,7 +501,7 @@ theorem appliedTable_rev_mem (γr : ReadNames) {A A' : List EntryModel}
   rw [appliedTable_append] at hq
   rcases kvTableOf_mem _ _ _ _ q hq with h | h
   · exact h
-  · replace h := srvGrantLog_claimMask h
+  · replace h := srvGrantLog_kvMaskFrom h
     exfalso
     have he : srvGrantLog (A ++ B) = srvGrantLog A ++ srvGrantLog B := by
       unfold srvGrantLog logRevGrantIds; rw [List.filter_append, List.filterMap_append]

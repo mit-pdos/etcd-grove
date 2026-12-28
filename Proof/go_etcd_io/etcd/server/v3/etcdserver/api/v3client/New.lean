@@ -71,7 +71,7 @@ theorem v3client.New.wp_proof
     (wp_AuthServerToAuthClient : adapter.AuthServerToAuthClient.spec (GF := GF) (hG := hG))
     (wp_NewAuthFromAuthClient : NewAuthFromAuthClient.spec (GF := GF) (hG := hG)) :
     v3client.New.spec (GF := GF) (hG := hG) := by
-  intro s C d Hq
+  intro s C d
   wp_start as ⟨#Hcfg, #Hpi, %Hd, Hrd⟩
   iunfold v3rpc.grpcCfgOk at Hcfg
   icases Hcfg with ⟨#Hraft, #Hwok, #Hkv, #Hids, #Hlg0, #Hlg0k, #Hlg, #Hlgk, #Hqb, #Hmid, #Hn, %Hmax, -, -, #Hcl, -, -, -,
@@ -98,7 +98,7 @@ theorem v3client.New.wp_proof
   ihave #Hcore' := Hcore
   iunfold ctxClientCore at Hcore'
   icases Hcore' with ⟨%Hcnn, #Hclg, -, #Hco, -⟩
-  wp_apply wp_NewQuotaKVServer s C.A C.n C.lg C.qb Hq Hmax $$ [] as %kv ⟨%q1, %p1, %cid1, %mid1, %Hkv, #Hq1, #Hp1⟩
+  wp_apply wp_NewQuotaKVServer s C.A C.n C.lg C.qb Hmax $$ [] as %kv ⟨%q1, %p1, %cid1, %mid1, %Hkv, #Hq1, #Hp1⟩
   · iframe #
   subst Hkv
   wp_apply wp_KvServerToKvClient as %a1v ⟨%a1, %Ha1, #Ha1⟩
@@ -106,7 +106,7 @@ theorem v3client.New.wp_proof
   wp_apply wp_NewKVFromKVClient _ c _ $$ [] as %k1v ⟨%k1, %Hk1, #Hk1⟩
   · iframe #; ipureintro; exact Hcnn
   subst Hk1
-  wp_apply wp_NewQuotaLeaseServer s C.A C.lg0 C.lg C.qb Hq $$ [] as %lv ⟨%q2, %p2, %cid2, %mid2, %Hlv, #Hq2, #Hp2⟩
+  wp_apply wp_NewQuotaLeaseServer s C.A C.lg0 C.lg C.qb $$ [] as %lv ⟨%q2, %p2, %cid2, %mid2, %Hlv, #Hq2, #Hp2⟩
   · iframe #
   subst Hlv
   wp_apply wp_LeaseServerToLeaseClient as %a2v ⟨%a2, %Ha2, #Ha2⟩

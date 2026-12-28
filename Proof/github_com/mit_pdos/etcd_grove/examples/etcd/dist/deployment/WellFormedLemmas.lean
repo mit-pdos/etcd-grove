@@ -39,6 +39,8 @@ def goWellFormed (d : Deployment) : Prop :=
     (d.cfg.compactorMode = go!"periodic" ∧ 10 ≤ sint.Z d.cfg.retention)) ∧
   -- (#99 boot2) the corruption checks' periods
   (0 ≤ sint.Z d.cfg.corruptCheckTime ∧ 0 ≤ sint.Z d.cfg.compactHashCheckTime) ∧
+  -- (#102 item 16) the database's quota
+  (0 ≤ sint.Z d.cfg.quota ∧ sint.Z d.cfg.quota ≤ 8 * 2 ^ 30) ∧
   -- 5. compatible, the token provider, compact
   goCompatible d.workloads ∧
   (∀ w ∈ d.workloads, kindAlone w.kind = true → d.cfg.auth = true) ∧
@@ -50,7 +52,9 @@ def goWellFormed (d : Deployment) : Prop :=
   d.members.length ≤ typed.maxMembers ∧ (∀ m ∈ d.members, m.name.length ≤ typed.maxNameLen) ∧
   (∀ a ∈ d.addrs, a.length ≤ typed.maxLen) ∧ d.token.length ≤ typed.maxLen ∧
   -- (#102 item 9) the health workload asks every member
-  (∀ w ∈ d.workloads, w.kind = W64 17 → ∀ m ∈ d.members, m.health ≠ [])
+  (∀ w ∈ d.workloads, w.kind = W64 17 → ∀ m ∈ d.members, m.health ≠ []) ∧
+  -- (#102 item 16) a quota of its own exactly with the quota workload
+  ((∃ w ∈ d.workloads, w.kind = W64 23) ↔ d.cfg.quota ≠ W64 0)
 
 /-- The typed workload a Go workload of a known kind encodes. -/
 def typedW (w : Workload) : typed.Workload :=
@@ -77,7 +81,8 @@ def typedW (w : Workload) : typed.Workload :=
   else if w.kind = W64 19 then .recipes
   else if w.kind = W64 20 then .stm c o
   else if w.kind = W64 21 then .leasing c o
-  else .kube
+  else if w.kind = W64 22 then .kube
+  else .quota
 
 /-- The typed server configuration. -/
 def typedCfg (c : ServerCfg) : typed.ServerCfg where
@@ -88,6 +93,7 @@ def typedCfg (c : ServerCfg) : typed.ServerCfg where
   snapCount := uint.nat c.snapCount
   catchUp := uint.nat c.catchUp
   auth := c.auth
+  quota := uint.nat c.quota
 
 /-- The typed deployment. -/
 def typedOf (d : Deployment) : typed.Deployment where
@@ -101,7 +107,7 @@ def typedOf (d : Deployment) : typed.Deployment where
 theorem kindKnown_cases (k : w64) (h : kindKnown k) :
     k = W64 0 ∨ k = W64 1 ∨ k = W64 2 ∨ k = W64 3 ∨ k = W64 4 ∨ k = W64 5 ∨ k = W64 6 ∨
     k = W64 7 ∨ k = W64 8 ∨ k = W64 9 ∨ k = W64 10 ∨ k = W64 11 ∨ k = W64 12 ∨ k = W64 13 ∨
-    k = W64 14 ∨ k = W64 15 ∨ k = W64 16 ∨ k = W64 17 ∨ k = W64 19 ∨ k = W64 20 ∨ k = W64 21 ∨ k = W64 22 := by
+    k = W64 14 ∨ k = W64 15 ∨ k = W64 16 ∨ k = W64 17 ∨ k = W64 19 ∨ k = W64 20 ∨ k = W64 21 ∨ k = W64 22 ∨ k = W64 23 := by
   obtain ⟨h0, h20, hname⟩ := h
   have h18 : k ≠ W64 18 := by
     intro he
@@ -112,7 +118,7 @@ theorem kindKnown_cases (k : w64) (h : kindKnown k) :
 
 /-- The typed workload's kind is the Go kind's number. -/
 theorem typedW_kind (w : Workload) (h : kindKnown w.kind) : (typedW w).kind = uint.nat w.kind := by
-  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
+  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
     simp [typedW, e, typed.Workload.kind]
 
 /-- The typed workload's predicates are the Go kind's. -/
@@ -122,8 +128,9 @@ theorem typedW_preds (w : Workload) (h : kindKnown w.kind) :
     (typedW w).alone = kindAlone w.kind ∧ (typedW w).needsAuth = kindAlone w.kind ∧
     (typedW w).grantsLeases = kindGrantsLeases w.kind ∧
     ((typedW w = .compact) ↔ w.kind = W64 3) ∧
-    ((typedW w).needsHealth = true ↔ w.kind = W64 17) := by
-  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
+    ((typedW w).needsHealth = true ↔ w.kind = W64 17) ∧
+    ((typedW w = .quota) ↔ w.kind = W64 23) := by
+  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
     simp [typedW, e, typed.Workload.writesKeys, typed.Workload.needsSoleWriter,
       typed.Workload.alone, typed.Workload.needsAuth, typed.Workload.grantsLeases, typed.Workload.needsHealth,
       kindWritesKeys, kindNeedsSoleWriter, kindAlone, kindGrantsLeases]
@@ -154,7 +161,7 @@ bounds. -/
 theorem typedW_encodes (w : Workload) (h : kindKnown w.kind) (hb : w.goBoundsOk) :
     (typedW w).Encodes w ∧ (typedW w).BoundsOk := by
   unfold Workload.goBoundsOk at hb
-  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
+  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
     simp (config := { decide := true }) only [e, typedW, ↓reduceIte, true_or, or_true] at hb ⊢ <;>
     simp only [typed.Workload.Encodes, typed.Workload.BoundsOk, e, true_and, and_true]
   · obtain ⟨h1, h2, h3, h4⟩ := hb
@@ -181,15 +188,17 @@ theorem typedCfg_encodes (c : ServerCfg) (hs : 1 ≤ uint.Z c.snapCount) (hc : 1
     (hr : c.retention ≠ W64 0 →
       (c.compactorMode = go!"revision" ∧ 1 ≤ sint.Z c.retention) ∨
       (c.compactorMode = go!"periodic" ∧ 10 ≤ sint.Z c.retention))
-    (hp : 0 ≤ sint.Z c.corruptCheckTime ∧ 0 ≤ sint.Z c.compactHashCheckTime) :
+    (hp : 0 ≤ sint.Z c.corruptCheckTime ∧ 0 ≤ sint.Z c.compactHashCheckTime)
+    (hq : 0 ≤ sint.Z c.quota ∧ sint.Z c.quota ≤ 8 * 2 ^ 30) :
     (typedCfg c).Encodes c ∧ (typedCfg c).Supported := by
   have hsn : ((uint.nat c.snapCount : Nat) : Int) = uint.Z c.snapCount := by word
   have hcn : ((uint.nat c.catchUp : Nat) : Int) = uint.Z c.catchUp := by word
   have hsb : uint.nat c.snapCount < 2 ^ 64 := by word
   have hcb : uint.nat c.catchUp < 2 ^ 64 := by word
   have hrb : sint.Z c.retention < 2 ^ 63 := by word
-  refine ⟨⟨?_, hsn.symm, hcn.symm, rfl, hp⟩, ⟨?_, show 1 ≤ uint.nat c.snapCount by word, hsb,
-    show 1 ≤ uint.nat c.catchUp by word, hcb⟩⟩
+  have hqn : sint.Z c.quota = ((uint.nat c.quota : Nat) : Int) := by word
+  refine ⟨⟨?_, hsn.symm, hcn.symm, rfl, hp.1, hp.2, hqn⟩, ⟨?_, show 1 ≤ uint.nat c.snapCount by word, hsb,
+    show 1 ≤ uint.nat c.catchUp by word, hcb, show uint.nat c.quota ≤ 8 * 2 ^ 30 by omega⟩⟩
   · unfold typedCfg
     by_cases h0 : c.retention = W64 0
     · rw [if_pos h0, h0]; rfl
@@ -212,7 +221,7 @@ theorem typedW_nodeCount (w : Workload) (h : kindKnown w.kind) (hb : w.goBoundsO
     (hn : W64 n = w.goNodeCount) (hlt : n < 2 ^ 63) : (typedW w).nodeCount = n := by
   unfold Workload.goNodeCount at hn
   unfold Workload.goBoundsOk at hb
-  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
+  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
     simp (config := { decide := true }) only [e, typedW, typed.Workload.nodeCount, ↓reduceIte,
       true_or, or_true] at hn hb ⊢
   · obtain ⟨h1, -⟩ := hb
@@ -240,8 +249,8 @@ theorem forall₂_map_self {α β : Type} (l : List α) (f : α → β) (R : β 
 /-- **Soundness of Go's check**: a deployment that passes it is well formed. -/
 theorem goWellFormed_sound (d : Deployment) (h : goWellFormed d) : d.WellFormed := by
   obtain ⟨hmem, hnames, hnameOk, hkinds, hnl, haddrOk, haddrNd, hnodes, hids, htok, hsc, hcu, hret, hcp,
-    hcompat, hauth, hcompact, hneed, hsz⟩ := h
-  obtain ⟨hcE, hcS⟩ := typedCfg_encodes d.cfg hsc hcu hret hcp
+    hcq, hcompat, hauth, hcompact, hneed, hsz⟩ := h
+  obtain ⟨hcE, hcS⟩ := typedCfg_encodes d.cfg hsc hcu hret hcp hcq
   have hwE : ∀ w ∈ d.workloads, (typedW w).Encodes w ∧ (typedW w).BoundsOk :=
     fun w hw => typedW_encodes w (hkinds w hw).1 (hkinds w hw).2
   refine ⟨typedOf d, ⟨rfl, rfl, hcE, ?_, rfl⟩, ?_⟩
@@ -340,11 +349,23 @@ theorem goWellFormed_sound (d : Deployment) (h : goWellFormed d) : d.WellFormed 
         · exact hm hm'
         · exact hno ⟨h0, hm'⟩
   · rw [haddrs]
-    obtain ⟨h1, h2, h3, h4, h5⟩ := hsz
-    refine ⟨h1, h2, h3, h4, fun w hw hh => ?_⟩
-    simp only [typedOf, List.mem_map] at hw
-    obtain ⟨x, hx, rfl⟩ := hw
-    exact h5 x hx (((typedW_preds x (hkinds x hx).1).2.2.2.2.2.2).1 hh)
+    obtain ⟨h1, h2, h3, h4, h5, hquota⟩ := hsz
+    refine ⟨h1, h2, h3, h4, fun w hw hh => ?_, ?_⟩
+    · simp only [typedOf, List.mem_map] at hw
+      obtain ⟨x, hx, rfl⟩ := hw
+      exact h5 x hx (((typedW_preds x (hkinds x hx).1).2.2.2.2.2.2.1).1 hh)
+    · have h0 : (typedOf d).cfg.quota ≠ 0 ↔ d.cfg.quota ≠ W64 0 := by
+        show uint.nat d.cfg.quota ≠ 0 ↔ _
+        constructor
+        · intro h e; exact h (by rw [e]; rfl)
+        · intro h e; exact h (by word)
+      rw [h0, ← hquota]
+      simp only [typedOf, List.mem_map]
+      constructor
+      · rintro ⟨x, hx, e⟩
+        exact ⟨x, hx, ((typedW_preds x (hkinds x hx).1).2.2.2.2.2.2.2).1 e⟩
+      · rintro ⟨x, hx, e⟩
+        exact ⟨x, hx, ((typedW_preds x (hkinds x hx).1).2.2.2.2.2.2.2).2 e⟩
 
 end etcd_dist
 end EtcdGrove

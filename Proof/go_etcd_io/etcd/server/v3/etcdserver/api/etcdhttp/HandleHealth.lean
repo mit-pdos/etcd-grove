@@ -59,13 +59,19 @@ theorem etcdhttp.HandleHealth.wp_proof
     unfold etcdhttp.healthHfuncOk
     iintro !> %γk %ctx %ex %Φ' #Hctx Hex Hcall HΦ'
     wp_auto_lc 1
-    wp_apply hAlarms lg s ex ∅ (DFrac.own 1) (· = []) $$ [$Hex] as %h1 %l ⟨-, %hl⟩
+    wp_apply hAlarms lg s ex ∅ (DFrac.own 1) CorruptionCheck.clean $$ [$Hex] as %h1 %l ⟨-, %hl⟩
     · iframe #
-    obtain ⟨hl0, hl⟩ := hl
-    subst hl0
-    rcases hl with ⟨rfl, -⟩ | ⟨x, hx, -⟩
+    obtain ⟨-, hl⟩ := hl
+    rcases hl with ⟨rfl, -⟩ | ⟨x, -, rfl⟩
     rotate_left
-    · cases hx
+    · -- an alarm (`NOSPACE`): unhealthy, `503`
+      (try wp_auto)
+      iapply HΦ' $$ Hcall
+      iright
+      isplitr
+      · ipureintro; exact (by decide : go!"false" ≠ go!"true")
+      simp only [etcdhttp.healthLin, Bool.false_eq_true, ↓reduceIte]
+      imodintro; itrivial
     (try wp_auto)
     wp_apply hLeader lg s false $$ [] as %h2 %hh2
     · iframe #

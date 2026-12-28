@@ -51,15 +51,15 @@ private theorem batchMeta_nodata (γk : KVNames) (A : List EntryModel) (m : Entr
 
 private theorem batchMeta_cluster (γk : KVNames) (A : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
-    (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet) :
+    (hk : apply.restWrRq rq) :
     crevOf γk (A ++ [m]) = crevOf γk A ∧ kvClaim γk (A ++ [m]) = kvClaim γk A := by
   constructor
   · rw [crevOf_snoc]; unfold kvCrevEntry
     rw [ite_eq_left ht, ite_eq_right hd, hdec]
-    exact apply.dispatchCrev_nonCmp _ _ _ _ (by rcases hk with h | h <;> rw [h] <;> decide)
+    exact apply.dispatchCrev_nonCmp _ _ _ _ (by rcases hk with h | h | h <;> rw [h] <;> decide)
   · rw [kvClaim_snoc]; unfold claimStep
     split
-    · rcases hk with h | h <;> simp [hdec, h]
+    · rcases hk with h | h | h <;> simp [hdec, h]
     · rfl
 
 /-- I-L. An empty normal entry's skip at the installed writer: both models unchanged (`kvModel_snoc_nonwrite`,
@@ -223,7 +223,7 @@ theorem writerNormalOps (γil : GName) :
 the auth state are a cluster save's to keep (`cluster_nonwrite`), the buckets `hbk`'s. -/
 theorem ilModel_cluster_noEff (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
-    (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet)
+    (hk : apply.restWrRq rq)
     (hv : uint.Z γr.kv.c0 < uint.Z m.index)
     (hbk : (apply.restAfter rq true (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))).bk =
       (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk) :
@@ -238,7 +238,7 @@ theorem ilModel_cluster_noEff (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
     rintro ⟨-, -, q, hq, -, h, -⟩
     have eq := Option.some.inj (hq.symm.trans hdec)
     subst q
-    rcases hk with hkind | hkind <;> simp [hkind, adminDispatchKind] at h
+    rcases hk with hkind | hkind | hkind <;> simp [hkind, adminDispatchKind] at h
   have hlease : kvLeases γr.kv ((γr.raft.pre ++ A) ++ [m]) = kvLeases γr.kv (γr.raft.pre ++ A) :=
     kvLeases_snoc_nonwrite _ _ m (.inr (.inr hnon))
   unfold ilModel

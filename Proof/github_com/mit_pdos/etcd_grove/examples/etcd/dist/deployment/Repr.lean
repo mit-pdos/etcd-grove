@@ -38,7 +38,7 @@ def Workload.val (w : Workload) : deployment.Workload := ⟨w.kind, w.clients, w
 /-- The server configuration's Go value. -/
 def ServerCfg.val (c : ServerCfg) : deployment.ServerCfg :=
   ⟨c.compactorMode, c.retention, c.snapCount, c.catchUp, c.auth, c.corruptCheckTime,
-    c.compactHashCheckTime, c.initialCorruptCheck⟩
+    c.compactHashCheckTime, c.initialCorruptCheck, c.quota⟩
 
 end vals
 

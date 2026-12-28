@@ -35,10 +35,9 @@ premises concern the request and apply protocols. The backend contract
 has the live reader loan for precisely the span of the defrag call. -/
 theorem maintenance_served_at [HasExt reflectExt] [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
-    (γ : ServerRaftNames) (γk : KVNames) (ρ : ReqNames) (hm : v3rpc.memberOf γ γk ρ.rd)
+    (γ : ServerRaftNames) (γk : KVNames) (ρ : ReqNames) (hm : v3rpc.memberOf γ γk ρ.rd) (hs : kvSame ρ.rd.kv γk)
     (hc : apply.chainCompacts ρ.rd.kv.ch0 = true)
     (s pm : Loc) (C : v3rpc.GrpcCfg GF) (E : apply.AEnv GF) (wl : Option KVWl)
-    (hprop : alarmListProposable s E ρ) (happly : alarmListApplied E ρ)
     (hA : C.A = v3rpc.srvKVAnsM ρ.kv.au s E ρ ρ.rd wl (W64 0) [] .none 0 none)
     (hE : C.E = E) (il im iu : GoFunc) (sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface)) (q pw ql pc pa : Loc)
@@ -50,7 +49,7 @@ theorem maintenance_served_at [HasExt reflectExt] [ErrorStringLeaf] [ExtSemantic
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ∗ srvVerPool s E ⊢
-    grpcServes (etcdMaintSvc (hashAnswerOk γ γk)) [il, im, iu] sics regs sregs := by
+    grpcServes (etcdMaintSvc γk (hashAnswerOk γ γk)) [il, im, iu] sics regs sregs := by
   iintro ⟨#Hp, #Hreq, #Hread, #Hid, #Hcall, #Hm, #Hil, #Him, #Hiu, #Hb, #Hr, #Hv⟩
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
@@ -78,9 +77,10 @@ theorem maintenance_served_at [HasExt reflectExt] [ErrorStringLeaf] [ExtSemantic
   · next hn =>
       subst name
       cases h
-      ihave H := alarm_served_at ρ s pm C E wl hprop happly hA hE il im iu sics regs sregs
+      ihave H := alarm_served_at ρ s pm C E wl hA hE il im iu sics regs sregs
         q pw ql pc pa hregs HL $$ []
       · iframe #
+      rw [← etcdAlarmSpecT_same hs]
       iExactEq H; rfl
   split at h
   · next hn =>

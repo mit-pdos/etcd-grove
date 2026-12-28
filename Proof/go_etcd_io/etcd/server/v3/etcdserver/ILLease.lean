@@ -189,6 +189,7 @@ theorem ilModel_grant (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (m : En
     (hdec : apply.irrDecode m.data = some rq) (hk : apply.grantKindOk rq)
     (hg : rq.leaseGrant = some g) (hv : uint.Z γr.kv.c0 < uint.Z m.index)
     (hgo : apply.grantGoes γr.kv.ch0 rq = true)
+    (hcap : capEntry γr.kv.c0 (kvAlarms γr.kv.c0 (γr.raft.pre ++ A)) m = m)
     (hok : leaseGrantOk (ilModel γr k0 A).1 g.id g.ttl) :
     ilModel γr k0 (A ++ [m]) = ((ilModel γr k0 A).1 ++ [(g.id, g.ttl)], (ilModel γr k0 A).2) := by
   obtain ⟨hn, hm⟩ := dispatchKind_leaseGrant_noCluster rq hk.1
@@ -197,12 +198,12 @@ theorem ilModel_grant (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (m : En
   have hlease : kvLeases γr.kv ((γr.raft.pre ++ A) ++ [m]) =
       kvLeases γr.kv (γr.raft.pre ++ A) ++ [(g.id, g.ttl)] := by
     unfold kvLeases
-    rw [kvFold_snoc _ _ _ (not_revokeSkipped_of_dec hdec (by rw [hk.1]; decide)), hentry]
+    rw [kvFold_snoc _ _ _ (not_revokeSkipped_of_dec hdec (by rw [hk.1]; decide)) hcap, hentry]
     simp only [kvTable, ht, hd, hdec, ↓reduceIte, decide_eq_true hv, dispatchTable, hk.1,
       apply.preV3Kind, Bool.false_eq_true, Bool.true_eq_false, _root_.or_self]
     rw [chainTable_grant _ _ _ _ hk.1 hg, ite_eq_left ⟨hgo, hok⟩]
   simp only [ilModel, srvImgModelOn, ← List.append_assoc, hlease, restModelAt_append,
-    restEntry_normal _ m rq _ ht hd hdec, apply.restAfter_other rq _ _ hn hm, kvRaftOfOn_snoc, hentry]
+    restEntry_normal _ m rq _ ht hd hdec, apply.restAfter_other rq _ _ hn hm (by rw [hk.1]; decide), kvRaftOfOn_snoc, hentry]
 
 /-- A decoded revoke at the normal alarm chain, when its claim is current (or
 absent), authorization succeeds and the lease is live. A stale expiry cannot
@@ -221,7 +222,8 @@ theorem ilModel_revoke [GooseSemantics] [GooseInterp] [GoGlobalContext] (γr : R
   have hlease : kvLeases γr.kv ((γr.raft.pre ++ A) ++ [m]) =
       (kvLeases γr.kv (γr.raft.pre ++ A)).filter (·.1 != id) := by
     unfold kvLeases
-    rw [kvFold_snoc _ _ _ hs, kvEntryOn_of_granted _ _ _ m rq hdec hk.2.1 (fun _ => hgr)]
+    rw [kvFold_snoc _ _ _ hs (capEntry_of_dec _ _ hdec
+        (by simp [apply.cappedRefuses, apply.cappedRejectsRq, apply.cappedRejects, hk.1])), kvEntryOn_of_granted _ _ _ m rq hdec hk.2.1 (fun _ => hgr)]
     have hmem : id ∈ (kvFold γr.kv (γr.raft.pre ++ A)).2.2.ids := hlive
     simp only [kvTable, ht, hd, hdec, ↓reduceIte, decide_eq_true hv, dispatchTable, hk.1,
       apply.preV3Kind, Bool.false_eq_true, Bool.true_eq_false, _root_.or_self]
@@ -236,6 +238,6 @@ theorem ilModel_revoke [GooseSemantics] [GooseInterp] [GoGlobalContext] (γr : R
     rw [hk.1] at h
     cases h
   simp only [ilModel, srvImgModelOn, ← List.append_assoc, hlease, restModelAt_append,
-    restEntry_normal _ m rq _ ht hd hdec, apply.restAfter_other rq _ _ hn hm, kvRaftOfOn_snoc, hau]
+    restEntry_normal _ m rq _ ht hd hdec, apply.restAfter_other rq _ _ hn hm (by rw [hk.1]; decide), kvRaftOfOn_snoc, hau]
 
 end Perennial.EtcdGrove

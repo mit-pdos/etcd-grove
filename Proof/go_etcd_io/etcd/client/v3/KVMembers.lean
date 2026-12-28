@@ -188,14 +188,15 @@ def doRunGen (api conn : Loc) (addr : List GoString) (om : GrpcMd) (o : OpFull)
     (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) (Qr : RangeRespM → IProp GF)
     (Sd : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse)
     (Qd : DelRespM → IProp GF) (Ψr : GoString → IProp GF := fun _ => iprop(True))
-    (Ψp : GoString → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (Ψp : GoString → IProp GF := fun _ => iprop(True))
+    (Ψd : GoString → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop((⌜o.t = W64 1⌝ ∗ sortNamesIf o.base.sortSet ∗
       isGrpcRpcsMd addr go!"/etcdserverpb.KV/Range" Sr ∗
       □ ▷ attemptPre conn om Sr (rangeWireOf o) Qr Ψr) ∨
     (⌜o.t = W64 2⌝ ∗ isGrpcRpcsMd addr go!"/etcdserverpb.KV/Put" Sp ∗
       kvReqPre api addr (attemptPre conn om Sp (putWireOf o) Qp Ψp)) ∨
     (⌜o.t = W64 3⌝ ∗ isGrpcRpcsMd addr go!"/etcdserverpb.KV/DeleteRange" Sd ∗
-      kvReqPre api addr (attemptPre conn om Sd (deleteWireOf o) Qd)))
+      kvReqPre api addr (attemptPre conn om Sd (deleteWireOf o) Qd Ψd)))
 
 /-- **What `kv.Do` needs of a transaction, for a spec `St` registered for `Txn` at the connection** (#101
 item 8, 2026-12-21; `txn.Commit.specG`'s, the request `op.toTxnRequest()` of the `Op`'s transaction `W`,
@@ -229,11 +230,11 @@ abbrev kv.Do.specGFor (fwd : Bool) : Prop :=
       (Sd : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse)
       (Qd : DelRespM → IProp GF) (Ψr Ψp : GoString → IProp GF)
       (St : GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse) (Qt : TxnRespM → IProp GF)
-      (Ψt : GoString → IProp GF) (W : TxnModel),
+      (Ψt : GoString → IProp GF) (W : TxnModel) (Ψd : GoString → IProp GF),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn addr ∗
         metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ opFullAt opv o ∗
         (if o.t = W64 4 then opTxnIs opv o W ∗ doRunTxnGen api conn addr om W St Qt Ψt
-         else doRunGen api conn addr om o Sp Qp Sr Qr Sd Qd Ψr Ψp ∗ ⌜opSizeOk o⌝)) }}
+         else doRunGen api conn addr om o Sp Qp Sr Qr Sd Qd Ψr Ψp Ψd ∗ ⌜opSizeOk o⌝)) }}
       (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!! go!"Do"))
         (Val #(GoInterface.ok ci))) (Val #opv))
     {{ (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface), RET (PairV #r #err); levelTok 0 ∗ (if o.t = W64 4 then
@@ -244,7 +245,9 @@ abbrev kv.Do.specGFor (fwd : Bool) : Prop :=
       else ((go_etcd_io.etcd.cache.v3.ctxErrIs err ∨
           ((⌜o.t = W64 1 ∧ err ≠ GoInterface.nil ∧ sortValid o = true⌝ -∗
             ifcErrOutA go!"/etcdserverpb.KV/Range" addr Ψr err) ∗
-          (⌜o.t = W64 2 ∧ err ≠ GoInterface.nil⌝ -∗ ifcErrOutA go!"/etcdserverpb.KV/Put" addr Ψp err))) ∗
+          (⌜o.t = W64 2 ∧ err ≠ GoInterface.nil⌝ -∗ ifcErrOutA go!"/etcdserverpb.KV/Put" addr Ψp err) ∗
+          (⌜o.t = W64 3 ∧ err ≠ GoInterface.nil⌝ -∗
+            ifcErrOutA go!"/etcdserverpb.KV/DeleteRange" addr Ψd err))) ∗
         doOutFor fwd o Qp Qr Qd r err)) }}
 
 /-- **`kv.Do(ctx, op)` for any specs registered at the connection** (`doRunGen`, the transport's
@@ -264,11 +267,11 @@ abbrev kv.Do.specG : Prop :=
       (Sd : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse)
       (Qd : DelRespM → IProp GF) (Ψr Ψp : GoString → IProp GF)
       (St : GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse) (Qt : TxnRespM → IProp GF)
-      (Ψt : GoString → IProp GF) (W : TxnModel),
+      (Ψt : GoString → IProp GF) (W : TxnModel) (Ψd : GoString → IProp GF),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn addr ∗
         metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ opFullAt opv o ∗
         (if o.t = W64 4 then opTxnIs opv o W ∗ doRunTxnGen api conn addr om W St Qt Ψt
-         else doRunGen api conn addr om o Sp Qp Sr Qr Sd Qd Ψr Ψp ∗ ⌜opSizeOk o⌝)) }}
+         else doRunGen api conn addr om o Sp Qp Sr Qr Sd Qd Ψr Ψp Ψd ∗ ⌜opSizeOk o⌝)) }}
       (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!! go!"Do"))
         (Val #(GoInterface.ok ci))) (Val #opv))
     {{ (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface), RET (PairV #r #err); levelTok 0 ∗ (if o.t = W64 4 then
@@ -279,7 +282,9 @@ abbrev kv.Do.specG : Prop :=
       else ((go_etcd_io.etcd.cache.v3.ctxErrIs err ∨
           ((⌜o.t = W64 1 ∧ err ≠ GoInterface.nil ∧ sortValid o = true⌝ -∗
             ifcErrOutA go!"/etcdserverpb.KV/Range" addr Ψr err) ∗
-          (⌜o.t = W64 2 ∧ err ≠ GoInterface.nil⌝ -∗ ifcErrOutA go!"/etcdserverpb.KV/Put" addr Ψp err))) ∗
+          (⌜o.t = W64 2 ∧ err ≠ GoInterface.nil⌝ -∗ ifcErrOutA go!"/etcdserverpb.KV/Put" addr Ψp err) ∗
+          (⌜o.t = W64 3 ∧ err ≠ GoInterface.nil⌝ -∗
+            ifcErrOutA go!"/etcdserverpb.KV/DeleteRange" addr Ψd err))) ∗
         doOut o Qp Qr Qd r err)) }}
 
 /-- **`kv.Put(ctx, key, val, opts...)` for any spec registered for `Put` at the connection** (the
@@ -329,6 +334,27 @@ abbrev kv.Get.specG : Prop :=
           ⌜∃ e : GoInterfaceOk, err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrShape e⌝)) ∗
       R ∗ rangeCallOut Qr resp err) }}
 
+/-- Preserve the context error message for callers that must classify failed reads. -/
+abbrev kv.Get.specGC : Prop :=
+  ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
+    (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
+    (gs : List (OpFull → OpFull)) (R : IProp GF)
+    (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) (Qr : RangeRespM → IProp GF)
+    (Ψr : GoString → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn addr ∗
+      metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAtRes sl gs R ∗ R ∗
+      sortNamesIf (opGetModel key gs).base.sortSet ∗
+      ⌜¬ opGetPanics gs ∧ (opGetModel key gs).t = W64 1⌝ ∗
+      isGrpcRpcsMd addr go!"/etcdserverpb.KV/Range" Sr ∗
+      □ ▷ attemptPre conn om Sr (rangeWireOf (opGetModel key gs)) Qr Ψr ∗
+      ⌜opSizeOk (opGetModel key gs)⌝) }}
+    (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
+        go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err ≠ GoInterface.nil ∧ sortValid (opGetModel key gs) = true⌝ -∗
+        (ifcErrOutA go!"/etcdserverpb.KV/Range" addr Ψr err ∨
+          go_etcd_io.etcd.cache.v3.ctxErrIs err)) ∗
+      R ∗ rangeCallOut Qr resp err) }}
+
 /-- **`kv.Delete(ctx, key, opts...)` for any spec registered for `DeleteRange` at the connection**
 (the auth plan's E3zc; `kv.Delete.specM`'s, in the transport's terms): `deleteCallOut Qd`. The
 request fits a gRPC message (`opSizeOk`; 2026-10-30, `grpcInvokerOk`). -/
@@ -348,6 +374,39 @@ abbrev kv.Delete.specG : Prop :=
     (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
         go!"Delete")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (deleteCallOut Qd resp err) }}
+
+/-- **`kv.Delete.specG` with the caller's error outcome** (2026-12-24): an error carries `Ψd` at its description
+(`ifcErrOutA`, as `kv.Put.specG`'s), or is the context's (`ctxErrIs`). What a caller that must know which errors
+a delete does not give takes (`kv.Delete.specNS`: never out of space). -/
+abbrev kv.Delete.specGE : Prop :=
+  ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
+    (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
+    (gs : List (OpFull → OpFull))
+    (Sd : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse)
+    (Qd : DelRespM → IProp GF) (Ψd : GoString → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn addr ∗
+      metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl gs ∗
+      ⌜¬ opDeletePanics key gs ∧ (opDeleteModel key gs).t = W64 3⌝ ∗
+      isGrpcRpcsMd addr go!"/etcdserverpb.KV/DeleteRange" Sd ∗
+      kvReqPre api addr
+        (attemptPre conn om Sd (deleteWireOf (opDeleteModel key gs)) Qd Ψd) ∗
+      ⌜opSizeOk (opDeleteModel key gs)⌝) }}
+    (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
+        go!"Delete")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err ≠ GoInterface.nil⌝ -∗
+        (ifcErrOutA go!"/etcdserverpb.KV/DeleteRange" addr Ψd err ∨ go_etcd_io.etcd.cache.v3.ctxErrIs err)) ∗
+      deleteCallOut Qd resp err) }}
+
+/-- `kv.Delete.specGE` at no error outcome. -/
+theorem kv.Delete.specG_of (h : kv.Delete.specGE (GF := GF) (hG := hG)) :
+    kv.Delete.specG (GF := GF) (hG := hG) := by
+  intro api conn addr ci om cd key sl gs Sd Qd
+  iintro %Φ Hpre HΦ
+  iapply (h api conn addr ci om cd key sl gs Sd Qd (fun _ => iprop(True))) $$ Hpre
+  inext
+  iintro %resp %err ⟨Hlt, -, Hout⟩
+  iapply HΦ
+  iframe Hlt Hout
 
 /-- **`t.Commit()` for any spec registered for `Txn` at the connection** (the auth plan's E3zc;
 `txn.Commit.specM`'s, in the transport's terms: the builder's `*kv` `api` over `conn`, the caller's
@@ -391,6 +450,33 @@ abbrev kv.Compact.specGFor (fwd : Bool) : Prop :=
     (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
         go!"Compact")) (Val #(GoInterface.ok ci))) (Val #rev)) (Val #slice.nil))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ compactCallOutFor fwd Qc resp err }}
+
+/-- **`kv.Compact.specGFor` with the caller's error outcome** (2026-12-24): as `kv.Delete.specGE`. -/
+abbrev kv.Compact.specGEFor (fwd : Bool) : Prop :=
+  ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
+    (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (rev : w64)
+    (Sc : GrpcSpecMd (GF := GF) pbCompactionRequestU pbCompactionResponse)
+    (Qc : CompactRespM → IProp GF) (Ψc : GoString → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn addr ∗
+      metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗
+      isGrpcRpcsMd addr go!"/etcdserverpb.KV/Compact" Sc ∗
+      □ ▷ attemptPre conn om Sc (⟨rev, false⟩ : CompactReqM) Qc Ψc) }}
+    (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
+        go!"Compact")) (Val #(GoInterface.ok ci))) (Val #rev)) (Val #slice.nil))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (⌜err ≠ GoInterface.nil⌝ -∗
+        (ifcErrOutA go!"/etcdserverpb.KV/Compact" addr Ψc err ∨ go_etcd_io.etcd.cache.v3.ctxErrIs err)) ∗
+      compactCallOutFor fwd Qc resp err }}
+
+/-- `kv.Compact.specGEFor` at no error outcome. -/
+theorem kv.Compact.specGFor_of (fwd : Bool) (h : kv.Compact.specGEFor (GF := GF) (hG := hG) fwd) :
+    kv.Compact.specGFor (GF := GF) (hG := hG) fwd := by
+  intro api conn addr ci om cd rev Sc Qc
+  iintro %Φ Hpre HΦ
+  iapply (h api conn addr ci om cd rev Sc Qc (fun _ => iprop(True))) $$ Hpre
+  inext
+  iintro %resp %err ⟨Hlt, -, Hout⟩
+  iapply HΦ
+  iframe Hlt Hout
 
 /-- The ordinary client keeps its original reply predicate. -/
 abbrev kv.Compact.specG : Prop :=

@@ -110,6 +110,16 @@ theorem walkR.on_memBkt {γk : KVNames} {boot : List EntryM} {i : w64} {L A : Li
     rcases hn with rfl | rfl | rfl <;> decide
   rw [hf n hrest hau, restLeasesWith_lookup_other _ _ _ _ hl]
 
+theorem walkR.on_clusterVerIn {γk : KVNames} {boot : List EntryM} {i : w64} {L A : List EntryModel}
+    {D : backend.Data} (P : backend.BParams) (himg : imageRestAtOn γk boot i L A D)
+    (hRB : P.RB go!"cluster" = true) (k : Nat)
+    (hv : apply.clusterVerIn (schema.withMemBkts (backend.rbData P D))) :
+    apply.clusterVerIn (restModelAt γk.c0 boot k L).bk := by
+  have h : apply.clusterVerIn (restModel γk.c0 boot L).bk := by
+    unfold apply.clusterVerIn backend.bktOf at hv ⊢
+    rw [← walkR.on_memBkt P himg _ (by simp) hRB]; exact hv
+  exact (clusterVerIn_restModel _ _ L).2 ((clusterVerIn_restModel _ _ L).1 h)
+
 theorem walkR.on_clusterImageOk_mem {γk : KVNames} {boot : List EntryM} {i : w64} {L A : List EntryModel}
     {D : backend.Data} (P : backend.BParams) (himg : imageRestAtOn γk boot i L A D)
     (hRBm : P.RB go!"members" = true) (hRBr : P.RB go!"members_removed" = true)
@@ -1009,8 +1019,8 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
               imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
               (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                 ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-              claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A⌝ ∗
+              (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk D)⌝ ∗
             srvRLogLb ⟨γ, [], W64 0⟩ A ∗
             mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
             (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
@@ -1039,7 +1049,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
     · iPkgInit
     ihave Hsi : (srvInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hpkg
-    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩⟩
+    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩, -⟩
     wp_apply hC.hUint as %f0 -
     wp_apply hC.hBytes as %hs -
     wp_apply hC.hStr as %f1 -
@@ -1301,6 +1311,10 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
   subst Heq
+  -- (2026-12-22) the version field's tie at the rest model's buckets, as the image's
+  ihave Hdone := bootClusterDoneR_bk (bk' := (restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).bk) (fun hv => by
+    have h := walkR.on_clusterVerIn d.P HI (schema.kb_RB d _ (by decide)) (min (uint.nat (metaIdx Dn)) γ.boot.length) hv
+    rw [Hk0] at h; exact h) $$ Hdone
   try wp_auto
   -- (22-25) the snapshot's conf state from the backend's members
   icases snapCC_meta_open v.snapshot' _ $$ Hsnap with ⟨%pm, %Hsnn, Hsmeta, Hsm, Hsclose⟩
@@ -1472,8 +1486,8 @@ theorem bootstrap.wp_restartWalkQ [inj : go.BasicIntoValInj]
               imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
               (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                 ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-              claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A⌝ ∗
+              (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk D)⌝ ∗
             srvRLogLb ⟨γ, [], W64 0⟩ A ∗
             mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
             (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
@@ -1502,7 +1516,7 @@ theorem bootstrap.wp_restartWalkQ [inj : go.BasicIntoValInj]
     · iPkgInit
     ihave Hsi : (srvInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hpkg
-    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩⟩
+    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩, -⟩
     wp_apply hC.hUint as %f0 -
     wp_apply hC.hBytes as %hs -
     wp_apply hC.hStr as %f1 -
@@ -1766,6 +1780,10 @@ theorem bootstrap.wp_restartWalkQ [inj : go.BasicIntoValInj]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
   subst Heq
+  -- (2026-12-22) the version field's tie at the rest model's buckets, as the image's
+  ihave Hdone := bootClusterDoneR_bk (bk' := (restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).bk) (fun hv => by
+    have h := walkR.on_clusterVerIn d.P HI (schema.kb_RB d _ (by decide)) (min (uint.nat (metaIdx Dn)) γ.boot.length) hv
+    rw [Hk0] at h; exact h) $$ Hdone
   try wp_auto
   -- (22-25) conf state from backend members at `(Pr ρo γA, Hk)`
   icases snapCC_meta_open v.snapshot' _ $$ Hsnap with ⟨%pm, %Hsnn, Hsmeta, Hsm, Hsclose⟩
@@ -1938,8 +1956,8 @@ theorem bootstrap.wp_restartWalkQS [inj : go.BasicIntoValInj]
               imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
               (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                 ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-              claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A⌝ ∗
+              (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk D)⌝ ∗
             srvRLogLb ⟨γ, [], W64 0⟩ A ∗
             mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
             (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
@@ -1970,7 +1988,7 @@ theorem bootstrap.wp_restartWalkQS [inj : go.BasicIntoValInj]
     · iPkgInit
     ihave Hsi : (srvInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hpkg
-    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩⟩
+    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩, -⟩
     wp_apply hC.hUint as %f0 -
     wp_apply hC.hBytes as %hs -
     wp_apply hC.hStr as %f1 -
@@ -2236,6 +2254,10 @@ theorem bootstrap.wp_restartWalkQS [inj : go.BasicIntoValInj]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
   subst Heq
+  -- (2026-12-22) the version field's tie at the rest model's buckets, as the image's
+  ihave Hdone := bootClusterDoneR_bk (bk' := (restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).bk) (fun hv => by
+    have h := walkR.on_clusterVerIn d.P HI (schema.kb_RB d _ (by decide)) (min (uint.nat (metaIdx Dn)) γ.boot.length) hv
+    rw [Hk0] at h; exact h) $$ Hdone
   try wp_auto
   -- (22-25) conf state from backend members at `(TMs r, Pr ρo γA, Hk)`
   icases snapCC_meta_open v.snapshot' _ $$ Hsnap with ⟨%pm, %Hsnn, Hsmeta, Hsm, Hsclose⟩

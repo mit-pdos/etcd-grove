@@ -21,14 +21,14 @@ private theorem grant_prefix_table (γk : KVNames) (L : List EntryModel) (e : En
     (hc : uint.Z γk.c0 < uint.Z e.index) (hch : γk.ch0 = apply.alarmChain true false false)
     (ht : e.typ = W32 0) (hd : e.data ≠ [])
     (hdec : apply.irrDecode e.data = some (apply.withHeader (irrLeaseGrant id ttl) hm))
-    (hnd : γk.lm = .revocable → (srvGrantLog (L ++ [e])).Nodup) :
+    (hnd : γk.lm = .revocable → (srvGrantLog (L ++ [e])).Nodup) (hcap : capEntry γk.c0 (kvAlarms γk.c0 L) e = e) :
     id ∈ (kvLeases γk (L ++ [e])).ids ∧
       (γk.lm = .revocable → (id,ttl) ∈ kvLeases γk (L ++ [e])) := by
   let rq := apply.withHeader (irrLeaseGrant id ttl) hm
   have hk : apply.dispatchKind rq = .leaseGrant := rfl
   have hg : rq.leaseGrant = some ⟨id, ttl⟩ := rfl
   have hT : kvLeases γk (L ++ [e]) = backendTable rq (kvLeases γk L) := by
-    rw [kvLeasesOn_snoc _ _ _ (not_revokeSkipped_of_dec hdec (by change apply.dispatchKind rq ≠ _; rw [hk]; decide)),
+    rw [kvLeasesOn_snoc _ _ _ (not_revokeSkipped_of_dec hdec (by change apply.dispatchKind rq ≠ _; rw [hk]; decide)) hcap,
       kvEntryOn_of_granted _ _ _ e rq hdec rfl
         (fun h => by rw [hk] at h; cases h)]
     simp only
@@ -47,10 +47,10 @@ private theorem grant_prefix_table (γk : KVNames) (L : List EntryModel) (e : En
       rfl
     have hg' : id ∈ srvGrantLog L := by
       obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hin
-      unfold kvLeases kvFold claimMask at hq
+      unfold kvLeases kvFold at hq
       rcases kvRaftOfOn_table_mem _ _ _ _ q hq with h | h
       · cases h
-      exact srvGrantLog_claimMask h
+      exact srvGrantLog_kvMaskFrom h
     have hn : (srvGrantLog L ++ [id]).Nodup := by
       have h := hnd hr
       unfold srvGrantLog logRevGrantIds at h ⊢
@@ -77,7 +77,8 @@ instance grantReceipt_persistent (E : apply.AEnv GF) (ρ : ReqNames) (id ttl : w
 
 theorem grantReceipt_of_pub (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (on : Bool)
     (id ttl : w64) (hm : apply.HeaderModel) (L : List EntryModel)
-    (hid : id ≠ W64 0) (htt : sint.Z ttl ≤ maxLeaseTTL) :
+    (hid : id ≠ W64 0) (htt : sint.Z ttl ≤ maxLeaseTTL)
+    (hnc : ¬ cappedAt ρ.kv (apply.withHeader (irrLeaseGrant id ttl) hm) L) :
     isServerReqM on s E ρ ∗ pubAfterM on E ρ (apply.withHeader (irrLeaseGrant id ttl) hm) L ⊢
       |={⊤}=> grantReceipt E ρ id ttl := by
   iintro ⟨#Hreq, #Hpub⟩
@@ -118,7 +119,8 @@ theorem grantReceipt_of_pub (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (on : 
   iframe HB Hls
   ipureintro
   have hc := srvIdxOkW_above _ _ _ hidx Hok.2.2.2.1 e (by simp)
-  exact ⟨hp.1, hn, grant_prefix_table ρ.kv L e id ttl hm hid htt hc hp.2.2 he.1 he.2.1 he.2.2 hn⟩
+  exact ⟨hp.1, hn, grant_prefix_table ρ.kv L e id ttl hm hid htt hc hp.2.2 he.1 he.2.1 he.2.2 hn
+    (capEntry_of_not_cappedAt ρ.kv _ L e he.2.2 hnc)⟩
 
 /-- A caller may supply a log prefix before the grant id is chosen. The
 server compares its unused id with this prefix before proposing. The empty

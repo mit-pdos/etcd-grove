@@ -298,8 +298,8 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
     imod Hcred with Hc
     imod kvResTok_alloc (GF := GF) with ⟨%γg, Htokg⟩
     wp_apply hRR ctx1 _ tok «$a1_ptr» rq
-        (fun _ L => iprop(kvRes γc (Q i) (kvModelSt ρ.kv L) ∗
-          grantOutK ρ.kv rq ((oτ0.getD 0 : Nat) : Rat) γg L)) iprop(True) [] rfl
+        (fun _ L => iprop(⌜cappedAt ρ.kv rq L⌝ ∨ (kvRes γc (Q i) (kvModelSt ρ.kv L) ∗
+          grantOutK ρ.kv rq ((oτ0.getD 0 : Nat) : Rat) γg L))) iprop(True) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hlt Hrd Hc Hirr Hgo Hdo Hau] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
@@ -315,8 +315,8 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
         isplitl
         rotate_left
         · ipureintro; exact attrIdOk_of_kind _ rq (by rw [Hgk.1]; intro hk; cases hk)
-        iexists (fun L => iprop(kvRes γc (Q i) (kvModelSt ρ.kv L) ∗
-          grantOutK ρ.kv rq ((oτ0.getD 0 : Nat) : Rat) γg L))
+        iexists (fun L => iprop(⌜cappedAt ρ.kv rq L⌝ ∨ (kvRes γc (Q i) (kvModelSt ρ.kv L) ∗
+          grantOutK ρ.kv rq ((oτ0.getD 0 : Nat) : Rat) γg L)))
         isplitl
         · iunfold reqPropOk
           iright; iright; ileft
@@ -335,11 +335,15 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
       have Hrq : rq' = apply.withHeader rq hm := Hwire
       subst Hrq
       iunfold appliedOkM at Hok
-      icases Hok with ⟨%x, %x', %o, %skip, -, -, -, -, -, -, -, -, -, Hans, -⟩
+      icases Hok with ⟨%x, %x', %o, %skip, %Hst0, -, -, -, -, -, -, -, -, Hans, -⟩
       have Hk' : apply.dispatchKind (apply.withHeader rq hm) = .leaseGrant := by
         rw [← Hk]; rw [Hwire]; rfl
       iunfold grantAnsM at Hans
       rw [if_pos Hk']
+      icases Hans with ⟨%Hap, Hans⟩
+      -- (#89 piece E) a grant that succeeded was applied, so it was not capped at the commit
+      have Hnc : ¬ cappedAt ρ.kv (apply.withHeader rq hm) Lq :=
+        modelOutM_not_capped _ _ _ _ _ _ _ (fun h => by obtain ⟨_, _, h'⟩ := Hap; rw [h'] at h; cases h) Hst0.2.2.2.1
       have hlg' : (apply.withHeader rq hm).leaseGrant = some ⟨i, vr.TTL'⟩ := rfl
       iunfold apply.grantAnswer at Hans
       rw [hlg']
@@ -356,13 +360,14 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
       icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl, #Hhpb⟩
       wp_auto_lc 3
       -- (#90) the client's result, with its token
-      icases HQq with ⟨#HQq, #Hout⟩
+      icases HQq with (%Hcap | ⟨#HQq, #Hout⟩)
+      · exact absurd Hcap Hnc
       imod kvRes_take γc (Q i) _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
       -- (#90 S8c) the grant's promise
       imod (grantOut_mint ρ.raft ρ.kv rq i vr.TTL' t oτ0 γg Lq _
         (fun hrv => by unfold rqRevGrantId; rw [if_pos ⟨hrv, Hk⟩]; rfl) rfl Htt)
         $$ HkvI Hout Htokg Hlc2 Hlc3 Hid' Ht with Hgp
-      imod grantReceipt_of_pub s E ρ false i vr.TTL' hm Lq hid (Int.le_trans Htt.1 Htt.2.1)
+      imod grantReceipt_of_pub s E ρ false i vr.TTL' hm Lq hid (Int.le_trans Htt.1 Htt.2.1) Hnc
         $$ [$Hsrv $HpAf] with #Hreceipt
       iapply wp_notCrashed_acc _ _ rfl
       iintro Hnc
@@ -453,11 +458,15 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
       have Hrq : rq' = apply.withHeader rq hm := Hwire
       subst Hrq
       iunfold appliedOkM at Hok
-      icases Hok with ⟨%x, %x', %o, %skip, -, -, -, -, -, -, -, -, -, Hans, -⟩
+      icases Hok with ⟨%x, %x', %o, %skip, %Hst0, -, -, -, -, -, -, -, -, Hans, -⟩
       have Hk' : apply.dispatchKind (apply.withHeader rq hm) = .leaseGrant := by
         rw [← Hk]; rw [Hwire]; rfl
       iunfold grantAnsM at Hans
       rw [if_pos Hk']
+      icases Hans with ⟨%Hap, Hans⟩
+      -- (#89 piece E) a grant that succeeded was applied, so it was not capped at the commit
+      have Hnc : ¬ cappedAt ρ.kv (apply.withHeader rq hm) Lq :=
+        modelOutM_not_capped _ _ _ _ _ _ _ (fun h => by obtain ⟨_, _, h'⟩ := Hap; rw [h'] at h; cases h) Hst0.2.2.2.1
       have hlg' : (apply.withHeader rq hm).leaseGrant = some ⟨i, vr.TTL'⟩ := rfl
       iunfold apply.grantAnswer at Hans
       rw [hlg']
@@ -476,15 +485,20 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
       -- the client's result: a grant is always granted
       iunfold grantQhOn at HQq
       iunfold grantedRes at HQq
-      icases HQq with ⟨(⟨-, #HQr⟩ | ⟨%Hng, -⟩), #Hout⟩
+      iunfold grantOutCap at HQq
+      icases HQq with ⟨(⟨-, #HQr⟩ | ⟨%Hng, -⟩ | %Hcap), (%Hcap2 | #Hout)⟩
+      · exact absurd Hcap2 Hnc
       rotate_left
       · exact absurd (grantedAt_grant _ _ _ Hk') Hng
+      · exact absurd (grantedAt_grant _ _ _ Hk') Hng
+      · exact absurd Hcap Hnc
+      · exact absurd Hcap Hnc
       imod kvRes_take γc (Q i) _ ⊤ CoPset.subseteq_top $$ HQr Htok Hlc1 with HQ
       -- (#90 S8c) the grant's promise
       imod (grantOut_mint ρ.raft ρ.kv (apply.withHeader rq hm) i vr.TTL' t oτ0 γg Lq _
         (fun hrv => by unfold rqRevGrantId; rw [if_pos ⟨hrv, Hk'⟩]; rfl) hlg' Htt)
         $$ HkvI Hout Htokg Hlc2 Hlc3 Hid' Ht with Hgp
-      imod grantReceipt_of_pub s E ρ true i vr.TTL' hm Lq hid (Int.le_trans Htt.1 Htt.2.1)
+      imod grantReceipt_of_pub s E ρ true i vr.TTL' hm Lq hid (Int.le_trans Htt.1 Htt.2.1) Hnc
         $$ [$Hsrv $HpAf] with #Hreceipt
       iapply wp_notCrashed_acc _ _ rfl
       iintro Hnc

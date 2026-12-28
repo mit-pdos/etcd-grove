@@ -37,7 +37,7 @@ theorem freshView_empty (γB : BNames) (P : BParams) (hbp : mvcc.bridgeParams P)
     intro k
     rcases hk with h | h <;> simp [dget, h]
   unfold R obsInX viewAtD viewQ thinV fkdOwn
-  iintro ⟨⟨-,-,⟨%Lv,⟨Hv,%hthin,-⟩,-⟩,-,-,-,Hf⟩,Hvw,Hfk⟩
+  iintro ⟨⟨-,-,⟨%Lv,⟨Hv,%hthin,-⟩,-⟩,-,-,-,Hf,-⟩,Hvw,Hfk⟩
   ihave %he := ghostVar_agree γB.view _ _ _ _ $$ Hv Hvw
   ihave %heF := ghostVar_agree γB.fkd _ _ _ _ $$ Hf Hfk
   ipureintro
@@ -90,6 +90,8 @@ theorem freshHeld_beforeNew (hfresh : mvccImage_fresh.law (GF := GF))
     (γB : BNames) (hP : ciKeys P) (hc : P.hk go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true)
     (hp : ∀ b ∈ mvcc.restBuckets, P.RB b = true) (hbp : mvcc.bridgeParams P)
+    -- (#102 item 11 stage 2, 2026-12-22) the parameters check the stored storage version
+    (hV : P.VK = true) (hsvP : ∀ S, hvWfD P S → mvcc.svKeyOk S)
     (W : IProp GF) (D S : Data) (X : VData) (hD : preCreateB D) (q qv qf : Qp) :
     let Pkh := incomingHeld (freshRtMeta cl none lw) γ π P lw Ir Q γB
     let R := iprop(obsInX γB P W Pkh S X ∗ dghostVar lw (DFrac.own q) (none : Option SrvLate) ∗
@@ -101,6 +103,8 @@ theorem freshHeld_beforeNew (hfresh : mvccImage_fresh.law (GF := GF))
   iintro ⟨#HL,#Hhk,Ho,Hun,Hvw,Hfk⟩
   icases freshHeld_unpublished cl γ π P lw Ir Q γB hP hc W S X q $$ [$Ho $Hun] with
     ⟨%hzero,Ho,Hun⟩
+  ihave %hwf := backend.obsInX_hvWf γB P W Pkh S X hV $$ Ho
+  have hsv := hsvP S hwf
   icases freshView_empty γB P hbp W Pkh D S X hD qv qf $$ [$Ho $Hvw $Hfk] with
     ⟨%hkeys,Ho,Hvw,Hfk⟩
   obtain ⟨hk,hs,hf⟩ := hkeys
@@ -121,11 +125,11 @@ theorem freshHeld_beforeNew (hfresh : mvccImage_fresh.law (GF := GF))
       ipureintro
       refine ⟨by rw [hi]; rfl, fun _ => hI, ?_, ⟨MvccReachable.start, by decide⟩, ?_⟩
       · rw [hi,ht]; exact hzero.1
-      · rw [hzero.2]; rfl
+      · exact ⟨by rw [hzero.2]; rfl, hsv⟩
     · ileft; ipureintro; exact hi
   · imodintro; iframe Ho Hun Hvw Hfk
     iright; ipureintro
-    refine ⟨hi,hzero.2,hs,hf,hw,?_,hzero.1⟩
+    refine ⟨hi,hzero.2,hs,hf,hw,?_,hzero.1,hsv⟩
     cases he : S.lookup mvcc.keyName with
     | none => exact Or.inl rfl
     | some bk =>

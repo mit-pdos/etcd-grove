@@ -50,7 +50,7 @@ This file only states it (to audit); the proof is to be in
 `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/all/TopLevelRobustness.lean`.
 
 **The assumptions** are the union of the two drivers' theorems': each cluster's member ids and bootstrap
-log (`BootFacts`), the server's opaque workload and environment assumptions once (`Haf`, `Hbuq`, `Hdbo`),
+log (`BootFacts`), the server's opaque workload and environment assumptions once (`Haf`, `Hdbo`),
 the program's addresses and data directories (both clusters', concatenated), the
 file system's initial state and the members' WAL areas (`HWal`, both clusters'); two initial-state assumptions, plain conditions on the machine's initial state written in the statement (`HEnv`: `ETCD_VERIFY` unset or empty; `Hbinlog`: `GRPC_BINARY_LOG_FILTER` unset or empty, gRPC's binary logging off); and one
 assumption of the composition, `Hlow`: the 16 low bits of the ids of the process's every member (both
@@ -138,7 +138,7 @@ def etcd_restart_robust_single_process.spec : Prop :=
     -- the process's every member: their ids' 16 low bits distinct (idutil's trusted model)
     (Hlow : ((ids₅ ++ [rId]).map (fun id => uint.Z id % 2 ^ 16)).Nodup)
     -- the server's workload and environment
-    (Hbuq : apply.backendUnderQuota) (Hdbo : storage.diskOk)
+    (Hdbo : storage.diskOk)
     -- the program's addresses, data directories and environment
     (HAs : addrsUnclaimed (etcdProgram k₅) (etcdProgAddrs k₅))
     (HDs : dataDirsAbsent (etcdProgram k₅) (etcdProgDirs k₅))
