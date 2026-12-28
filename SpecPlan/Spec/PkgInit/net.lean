@@ -3,6 +3,7 @@ module
 
 public import Net.GeneratedProof.net
 public import SpecPlan.Spec.PkgInit.Base
+public import SpecPlan.Spec.PkgInit.net.netip
 public import Perennial.Proof.context.Base
 public import Perennial.Proof.errors.Base
 public import Perennial.Proof.internal.bytealg.Base

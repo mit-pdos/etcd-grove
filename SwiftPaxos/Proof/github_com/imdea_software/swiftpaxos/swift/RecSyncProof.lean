@@ -196,7 +196,7 @@ theorem swift.Replica.recoveredSync.wp_proof
         isplitr
         · ipureintro; exact List.mem_of_getElem? hq
         · iexact Hq
-      · iunfold slices.cmpImplementsOn
+      · iunfold slices.cmpImplementsP
         iintro %x %y
         imodintro
         iintro %Φc ⟨⟨%a, %ha, #Ha⟩, ⟨%b, %hb, #Hb⟩⟩ HΦc

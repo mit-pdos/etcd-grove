@@ -74,7 +74,7 @@ theorem Stage1.memberStart_linked (Addr : IProp etcdDistGF) [Persistent Addr]
     (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off)
     (L : GooseLocalGS etcdDistGF) (hNTT : transport.NewTimeoutTransport.specReadable (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hL : L.goose_go_local_context = lctx) (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
-    (cv : server.Config) (m : Member) (hm : d.members[i]? = some m) (hcv : cv = configOf d m cv.Cluster')
+    (cv : server.Config) (m : Member) (hm : d.members[i]? = some m) (hcv : cv = configOf d m cv.Cluster') (hh : GoString)
     (r0 : embed.CfgRefs) (lvl : GoString) (pk : etcdmain.StartPick) (hes : pk.es = clusterEntries (d.members.map peerOf))
     (hret : pk.ret = cv.Retention')
     (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (γb γm : GName) (ds : MemberDur) (high : List EntryModel) :
@@ -83,13 +83,13 @@ theorem Stage1.memberStart_linked (Addr : IProp etcdDistGF) [Persistent Addr]
     EtcdVerifyOff (GF := etcdDistGF) →
     etcdmain.memberStart.law (GF := etcdDistGF) (hG := hG)
       (Robust.memberFm (Stage1.dirLend c d bl i (Stage1.memberSpecs c d bl i Hd hcret hb Henv hlx hprefix hs Hfips) Hd) c d bl i lm d.cfg.auth Addr L cv R qc D γb γm ds high)
-      (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) (mainArgs cv (d.members.map peerOf))) pk R qc D (errReadable (hG := hG))
+      (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) (mainArgs { cv with Health' := hh } (d.members.map peerOf))) pk R qc D (errReadable (hG := hG))
       (Robust.memberBuiltRow (Stage1.memberI c d bl i) c d i lm d.cfg.auth true L γm ds high) :=
   Robust.MemberDiskI.memberStart_of_lawE (Stage1.memberI c d bl i) c d bl i lm d.cfg.auth Addr true L _ (Stage1.dirLend c d bl i (Stage1.memberSpecs c d bl i Hd hcret hb Henv hlx hprefix hs Hfips) Hd)
     (Stage1.liveLaws c d bl i Addr Hd hcret hb Henv hlx hprefix hs Hfips (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨G, atCtx L⟩))).boot
     (fun ds => X04.newServer_lawE_readable c d bl i (Stage1.inputs Stage1.seamsX π bl c d i) (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl) Hd hcret
       hb Henv hlx hprefix hs Hfips (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨G, atCtx L⟩)) Addr true L hNTT ds)
-    Hd hL ht cv m hm hcv r0 lvl pk hes hret R qc D γb γm ds high
+    Hd hL ht cv m hm hcv hh r0 lvl pk hes hret R qc D γb γm ds high
 
 /-- **`embed.StartEtcd`'s `hStart` holds of the deployment's member** (see the file header). -/
 theorem Stage1.serverStart_linked (Addr : IProp etcdDistGF)

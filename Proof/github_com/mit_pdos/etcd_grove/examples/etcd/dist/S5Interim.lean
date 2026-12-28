@@ -200,13 +200,13 @@ def proxyEnvKeys : List GoString :=
 /-- **This process's start is over, and it uses no HTTP proxy** (persistent). The start being over (`startOver`,
 2026-12-24): nothing writes the variables a program sets before its first goroutine (rafthttp's `ConnReadTimeout`)
 any more, which the member's transport reads. No proxy (net/http's `http.noProxyEnv`): each proxy variable is unset or
-empty in the process's environment (`Fs.fsEnv k = ""`, the Linux extension's, under every registration of it, `Fs.EnvAll`, #80; from the
+empty in the process's environment (`Fs.fsEnv k = ""`, the Linux extension's, which must be registered, `Fs.EnvIs`, #80, #102; from the
 program's own check through `os.Getenv`'s spec; env80, 2026-12-02: until then four `osEnvIs k ""`, over the opaque
 `osEnvRaw`). Go evidence:
 `examples/etcd/dist/server`'s `TestProxyEnvSet` (with the four empty, `httpproxy.FromEnvironment` proxies no peer
 URL; with each one set, it proxies the peer URL of its scheme). -/
 def noProxyEnv : IProp GF :=
-  iprop(⌜Fs.EnvAll (L := hG.goose_localGS) (fun e => ∀ k ∈ proxyEnvKeys, e k = go!"")⌝ ∗ startOver)
+  iprop(⌜Fs.EnvIs (L := hG.goose_localGS) (fun e => ∀ k ∈ proxyEnvKeys, e k = go!"")⌝ ∗ startOver)
 
 instance noProxyEnv_persistent : Persistent (noProxyEnv (hG := hG)) := by
   unfold noProxyEnv; infer_instance

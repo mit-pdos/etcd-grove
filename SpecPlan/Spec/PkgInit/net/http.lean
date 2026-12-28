@@ -6,6 +6,7 @@ public import SpecPlan.Spec.PkgInit.Base
 public import Perennial.Proof.context.Base
 public import SpecPlan.Spec.PkgInit.crypto.tls
 public import Perennial.Proof.io.Base
+public import Perennial.Proof.log.Base
 public import SpecPlan.Spec.PkgInit.net.url
 public import Perennial.Proof.sync.Base
 public import Perennial.Proof.sync.atomic.Base

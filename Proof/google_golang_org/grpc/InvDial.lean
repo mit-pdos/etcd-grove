@@ -906,7 +906,8 @@ at the parsed target with its state `S` (`connBuilderOk`); the state manager (`c
 default buffer sizes),
 the context with its cancel function (`connCtxOk`), and grpc's package initialization (`isPkgInit`, which
 `NewClient` takes: the connection's methods call the package's functions and `sync`'s; #81 group D stage 2,
-2026-12-03, ledger).
+2026-12-03, ledger), and that grpc's `EnableTracing` is `false` for good (`tracingOff`: every call attempt reads it, `stream.go:579`; #102, 2026-12-25,
+ledger).
 
 Known limits (#81 group D, 2026-12-03, r12's caveats 2 and 5, for group C's proofs): (2) a resolver
 wrapper's `resolver` field is held only by `cc.idleMu`'s invariant and only for the current wrapper
@@ -943,7 +944,7 @@ def grpcConnCore (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) (ics 
     connMuInv conn γ addrs ∗
     (∃ γm, sync.isMutex γm (structFieldRef ClientConn go!"lceMu" conn)
       iprop(∃ e : GoInterface, structFieldRef ClientConn go!"lastConnectionError" conn ↦ e)) ∗
-    connCtxOk ctx cancel ∗ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc)
+    connCtxOk ctx cancel ∗ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ tracingOff)
 
 instance grpcConnPin_persistent (conn : Loc) (γ : GrpcConnNames) :
     Persistent (grpcConnPin (GF := GF) conn γ) := by
@@ -970,7 +971,8 @@ instance grpcConnCore_persistent (conn : Loc) (γ : GrpcConnNames) (addrs : List
   unfold grpcConnCore
   constructor
   iintro ⟨%t, %pt, %au, %d, %rb, %ctx, %cancel, %csm, %kp, %pcs, %S, #H1, #H2, #H3, #H4, #H5, #H6,
-    #H7, #H8, #H9, %Hi, #H10, #H11, #H12, #H13, #H14, #H15, #H16, #H17, #H18, #H19, #H20⟩
+    #H7, #H8, #H9, %Hi, #H10, #H11, #H12, #H13, #H14, #H15, #H16, #H17, #H18, #H19, #H20,
+    #H21⟩
   imodintro
   iexists t, pt, au, d, rb, ctx, cancel, csm, kp, pcs, S
   iframe #

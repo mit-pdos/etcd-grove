@@ -157,6 +157,22 @@ theorem split_field_length (value s : GoString) (h : s ∈ _root_.Perennial.stri
 
 /-! ### `SetFromMap`'s loop -/
 
+/-- A map whose keys are among the names `ks` has at most `ks.length` entries. -/
+theorem size_le_of_keys (E : GMap GoString Bool) (ks : List GoString) (hks : ∀ k, (E !! k).isSome → k ∈ ks) :
+    GMap.size E ≤ ks.length := by
+  have h := (List.subperm_of_subset (GMap.toList_keys_nodup E) (l₂ := ks) fun k hk => by
+    obtain ⟨kv, h, rfl⟩ := List.mem_map.1 hk
+    exact hks kv.1 (by rw [(GMap.mem_toList _ _ _).1 (show (kv.1, kv.2) ∈ E.toList from h)]; rfl)).length_le
+  rw [← GMap.size_eq_length E (E.toList.map Prod.fst) (GMap.toList_keys_nodup E) (fun k => by
+    constructor
+    · intro hk
+      obtain ⟨kv, h, rfl⟩ := List.mem_map.1 hk
+      rw [(GMap.mem_toList _ _ _).1 (show (kv.1, kv.2) ∈ E.toList from h)]; rfl
+    · intro hk
+      obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 hk
+      exact List.mem_map.2 ⟨(k, v), (GMap.mem_toList _ _ _).2 hv, rfl⟩)] at h
+  exact h
+
 section maps
 variable [GooseExts]
 
@@ -194,6 +210,22 @@ theorem lookup_setGates (K : GMap GoString FeatureSpec) (E M : GMap GoString Boo
     · have h' : ¬ s.PreRelease' = go!"BETA" := by rw [h]; simp
       simp [h]
     · simp [h]
+
+/-- `SetFromMap` sets registered features only. -/
+theorem setGates_keys {K : GMap GoString FeatureSpec} {E M : GMap GoString Bool} (hok : setOk K M)
+    (hE : ∀ k, (E !! k).isSome → (K !! k).isSome) (k : GoString) (h : (setGates K E M !! k).isSome) : (K !! k).isSome := by
+  cases hK : K !! k with
+  | some s => rfl
+  | none =>
+    rw [lookup_setGates, hK] at h
+    cases hM : M !! k with
+    | some v =>
+      obtain ⟨s, hs, -⟩ := hok k v hM
+      rw [hK] at hs; cases hs
+    | none =>
+      cases hE' : E !! k with
+      | some v => have := hE k (by rw [hE']; rfl); rw [hK] at this; cases this
+      | none => rw [hM, hE'] at h; cases h
 
 theorem setGates_empty (K : GMap GoString FeatureSpec) (E : GMap GoString Bool) : setGates K E ∅ = E := by
   apply GMap.map_eq; intro f

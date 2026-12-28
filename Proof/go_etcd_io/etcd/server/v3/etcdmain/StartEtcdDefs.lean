@@ -7,8 +7,7 @@ that takes `embed.StartEtcd`'s spec to the shape `startEtcd.law` that `startEtcd
   address for metrics `serveMetrics` runs, which is not verified); the others say that a flag is left at its default, or name what its text means.
 * `startIn s r d`: `embed.StartEtcd`'s data for them.
 * `startRet`: `startEtcd`'s postcondition, which `afterStart` starts from.
-* The rules `….law`, of what it calls that is not proved: `osutil.RegisterInterruptHandler` (its
-  package's fact does not say who owns the list of handlers), and `memberStart.law`, the member's storage.
+* The rule `memberStart.law`, of the member's storage, which is not proved here.
 -/
 module
 
@@ -174,23 +173,15 @@ abbrev EtcdServer.StopNotify.law : Prop :=
     (App (Val (srv @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty @!! go!"StopNotify")) (Val #()))
   {{ RET #ch; True }}
 
-/-- **`osutil.RegisterInterruptHandler(h)`** only stores `h`. An open obligation (P14): `osutil`'s package fact must give the list of handlers to its
-mutex. Nothing is asked of `h`, so nothing is said of a run in which a signal arrives: `HandleInterrupts`' proof must account for calling it. -/
-abbrev osutil.RegisterInterruptHandler.law : Prop :=
-  ∀ h : GoFunc,
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.osutil }}
-    (App (Val (@! _root_.Perennial.go_etcd_io.etcd.pkg.v3.osutil.RegisterInterruptHandler)) (Val #h))
-  {{ RET #(); True }}
-
 /-- **The member's storage gives `embed.StartEtcd` its two contracts**, from its data directory, the package state and what the deployment has (`Fm`):
 for the deployment's member, `newServer.lawE` (`examples/etcd/dist/crash/robust/EmbedStartServerLaw.lean`), `Fm` with the way back from the data
-directory to the member's crash invariant. -/
+directory to the member's crash invariant. The ten later credits are from `startEtcd`'s first steps; the member's boot spends them. -/
 abbrev etcdmain.memberStart.law (Fm : IProp GF) (s : etcdmain.MainSt) (d : etcdmain.StartPick) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir)
     (Er : GoInterface → IProp GF) (G : Loc → IProp GF) : Prop :=
   ∀ (g : GoString → IProp GF) (σ0 : GMap GoString Bool) (r0 : embed.CfgRefs) (ws : List GoString) (r : embed.ParsedRefs) (c : Config),
     etcdmain.stateOk r0 s ws → etcdmain.keepsRefs r0 r → etcdmain.startCfg s r c →
     zapLoggerOk c.logger' ∗ embed.isCfgRefs c (etcdmain.startURLs s) ∗ isFeatureGate c.ServerFeatureGate' ∗
-      featuregate.isGate r.gate serverGateKnown s.gates ∗ etcdmain.gateLaw r.gate ∗ embed.ownRaftTimeouts ∗ D.own R c.Dir' qc ∗ ownInitLb g σ0 ∗ Fm ⊢
+      featuregate.isGate r.gate serverGateKnown s.gates ∗ etcdmain.gateLaw r.gate ∗ D.own R c.Dir' qc ∗ ownInitLb g σ0 ∗ £ 10 ∗ Fm ⊢
       |={⊤}=> embed.serverAsk (etcdmain.startIn s r.gate d) c Er G
 
 end laws

@@ -4,7 +4,7 @@ around them, at the linked results of what they call, for a deployment's logging
 
 * the functions translated by name only, both Perennial's: `io.MultiWriter` (`grpclog.NewLoggerV2`) and `strings.LastIndexByte`
   (`url.URL.Hostname` and `Port`);
-* `parse`'s six (`ParseLinked.lean`);
+* `parse`'s five (`ParseLinked.lean`);
 * `etcdmain.storeTracing.law`, and the pieces not proved here, `etcdmain.startEtcd.law` and `etcdmain.afterStart.law`.
 
 Its precondition takes `isPkgInit etcdmain`, which no proof gives yet: `etcdmain`'s initializer is not proved (`PkgInit.lean`).
@@ -13,6 +13,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.ParseLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2
+public import Proof.go_etcd_io.etcd.server.v3.etcdmain.Main
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.identifyDataDirOrDie
 public import Proof.go_etcd_io.etcd.server.v3.embed.Config__GetLogger
 public import Proof.go_etcd_io.etcd.server.v3.embed.Config__SetupGlobalLoggers
@@ -88,18 +89,24 @@ theorem etcdmain.startEtcdOrProxyV2.wp_linked [HasExt reflectExt] (F : IProp GF)
     (wp_LastIndexByte : strings.LastIndexByte.spec (GF := GF) (hG := hG))
     (wp_ToUpper : strings.ToUpper.specAscii (GF := GF) (hG := hG))
     (wp_ReplaceAll : strings.ReplaceAll.specByte (GF := GF) (hG := hG))
-    (wp_ParseDuration : time.ParseDuration.spec (GF := GF) (hG := hG))
-    (wp_ParseIP : _root_.Perennial.net.ParseIP.spec (GF := GF) (hG := hG))
-    (hlaw : featuregate.sprintfEnabled.law (GF := GF) (hG := hG))
+    (wp_ParseDuration : time.ParseDuration.specText (GF := GF) (hG := hG))
     (wp_Compact : slices.Compact.spec (GF := GF) (hG := hG)) :
     etcdmain.startEtcdOrProxyV2.spec (GF := GF) (hG := hG) embed.defaultLogging F lvl sets R qc D :=
   etcdmain.startEtcdOrProxyV2.wp_proof embed.defaultLogging F Q lvl sets R qc D wp_storeTracing wp_startEtcd wp_afterStart
     etcdmain.newConfig.wp_linked
-    (etcdmain.config.parse.wp_linked wp_ToUpper wp_ReplaceAll wp_ParseDuration wp_ParseIP hlaw wp_Compact)
+    (etcdmain.config.parse.wp_linked wp_ToUpper wp_ReplaceAll wp_ParseDuration wp_Compact)
     embed.Config.GetLogger.wp_proof (embed.Config.SetupGlobalLoggers.wp_linked wp_MultiWriter)
     (embed.Config.UpdateDefaultClusterFromName.wp_linked wp_LastIndexByte) etcdmain.identifyDataDirOrDie.wp_linked
     (zap.Logger.Info.wp_proof flags.zap.Logger.wp_check flags.zapcore.CheckedEntry.wp_Write) zap.Strings.wp_proof flags.zap.wp_String
     zap.Error.wp_proof
+
+/-- **`Main`**, over any proof of `startEtcdOrProxyV2`: the logger that `checkSupportArch` makes is proved. -/
+theorem etcdmain.Main.wp_linked (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF) (F : IProp GF)
+    (lvl : GoString) (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir)
+    (wp_start_ : etcdmain.startEtcdOrProxyV2.spec (GF := GF) (hG := hG) P F lvl sets R qc D) :
+    etcdmain.Main.spec (GF := GF) (hG := hG) P F lvl sets R qc D :=
+  etcdmain.Main.wp_proof P F lvl sets R qc D
+    (logutil.CreateDefaultZapLogger.wp_proof (zap.Config.Build.wp_proof zap.NewNop.wp_proof) _root_.Perennial.sync.atomic.Int32.wp_Store) wp_start_
 
 end linked
 

@@ -61,7 +61,7 @@ private theorem isArg_duration (hDur : _root_.Perennial.time.Duration.String.spe
   unfold stringMethodSpec
   imodintro
   iintro %Φ HΦ
-  wp_apply hDur x as %s -
+  wp_apply hDur x
   iapply HΦ
 
 /-- `fmt.Sprintf("%v", d)` of a duration: some string. -/
@@ -377,7 +377,7 @@ theorem embed.print.wp_proof
   try wp_auto
   wp_apply wp_Bool as %f36 -
   try wp_auto
-  wp_apply wp_DurString as %ds37 -
+  wp_apply wp_DurString
   try wp_auto
   wp_apply wp_String as %f37 -
   try wp_auto
@@ -387,7 +387,7 @@ theorem embed.print.wp_proof
   try wp_auto
   wp_apply wp_Duration as %f40 -
   try wp_auto
-  wp_apply wp_DurString as %ds41 -
+  wp_apply wp_DurString
   try wp_auto
   wp_apply wp_String as %f41 -
   try wp_auto
@@ -399,19 +399,19 @@ theorem embed.print.wp_proof
   try wp_auto
   wp_apply wp_String as %f43 -
   try wp_auto
-  wp_apply wp_DurString as %ds44 -
+  wp_apply wp_DurString
   try wp_auto
   wp_apply wp_String as %f44 -
   try wp_auto
-  wp_apply wp_DurString as %ds45 -
+  wp_apply wp_DurString
   try wp_auto
   wp_apply wp_String as %f45 -
   try wp_auto
-  wp_apply wp_DurString as %ds46 -
+  wp_apply wp_DurString
   try wp_auto
   wp_apply wp_String as %f46 -
   try wp_auto
-  wp_apply wp_DurString as %ds47 -
+  wp_apply wp_DurString
   try wp_auto
   wp_apply wp_String as %f47 -
   try wp_auto
@@ -427,7 +427,7 @@ theorem embed.print.wp_proof
   try wp_auto
   wp_apply wp_String as %f53 -
   try wp_auto
-  wp_apply wp_DurString as %ds54 -
+  wp_apply wp_DurString
   try wp_auto
   wp_apply wp_String as %f54 -
   try wp_auto

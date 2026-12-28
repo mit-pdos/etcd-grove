@@ -81,7 +81,7 @@ Status: **R** reuse; **P** prove; **T** a trust-boundary spec, existing or asked
 | `pkg/v3/featuregate` | 82 | `New`, `Add`, `Enabled`, `features.NewDefaultServerFeatureGate`: R; `AddFlag`, `Set`, `SetFromMap`, `String`, `KnownFeatures`: P |
 | `net/url`, `client/pkg/v3/types` | | `Parse`, `URL.String`, `NewURLs`, `URLsMap.String`: R; `NewURLsMap`, `URLs.String`, the round trip of `http://addr`: P |
 | `time.ParseDuration`, `strconv` | | `Duration.String`, `ParseBool`, `ParseInt`, `ParseUint`, `Format…`: R; `ParseDuration` and `ParseDuration (d.String()) = d`: P |
-| `net.ParseIP` | about 150, body | P: over `netip.ParseAddr`, now a trusted opaque; the proof needs only that it returns |
+| `net.ParseIP` | about 150, body | P: over `netip.ParseAddr`, a trusted opaque until 2026-12-24, now translated over the model of `unique` |
 | `client/pkg/v3/logutil`, `tlsutil.GetTLSVersion` | 24 | P |
 | zap's constructors (`Config.Build`, `New`, `Open`, `ReplaceGlobals`), `zapcore`'s core and sampler | about 200 | P, with T1 for the write itself |
 | `client/pkg/v3/transport` listeners | about 90 | P; the transports they share with `rafthttp` are R |
@@ -92,19 +92,21 @@ Status: **R** reuse; **P** prove; **T** a trust-boundary spec, existing or asked
 | `NewServer`, `Start`, `InitialCheck`, `v3rpc.Server` | | R, with finding 5's stronger error post |
 | `MustVerifyIfEnabled` | | P: returns at once, `ETCD_VERIFY` unset |
 
-### `etcdmain`'s initializer (2026-12-24, p2-su-rest)
+### `etcdmain`'s initializer (2026-12-25, p2-su-start)
 
-`startEtcdOrProxyV2` takes `isPkgInit etcdmain`; no proof gives it yet. What stops `etcdmain.wp_initialize'`:
+`startEtcdOrProxyV2` takes `isPkgInit etcdmain`; no proof on this branch gives it. A **trial** in a scratch worktree proved `etcdmain.wp_initialize'` with
+one new hypothesis, `writeAsCSV`'s spec. Nothing of the trial is committed, because it needs a configuration change that a person has to approve:
 
-1. `rootCmd = &cobra.Command{...}` (`gateway.go:41`) allocates a struct with the field `FParseErrWhitelist` of type `pflag.ParseErrorsAllowlist`.
-   `Code/github_com/spf13/pflag.toml` has `translate = ["!*"]` and no `translate_types`, so the type is axiomatized and its typed points-to is
-   `sorry -- axiomatized type`. Needed there: `translate_types = true` (with whatever imports pflag's types name). Not tried.
-2. The two `init` functions build the `gateway` and `grpc-proxy` commands with cobra's `Command.Flags` and `Command.AddCommand` and pflag's
-   `FlagSet.{StringVar,BoolVar,StringSliceVar,DurationVar,IntVar,UintVar,Uint32Var}`, all translated by name only. They need their bodies
-   (`translate` in `Code/github_com/spf13/{cobra,pflag}.toml`), or their specs as hypotheses of `wp_initialize'`.
-3. `flagsline` calls `features.NewDefaultServerFeatureGate("", nil).KnownFeatures()`, `strings.Join`, `fmt.Sprintf` and `strconv`. No configuration.
+1. `Code/github_com/spf13/pflag.toml` has `translate = ["!*"]`. Add the types `FlagSet`, `Flag`, `Value`, `NormalizedName`, `ErrorHandling`, `ParseErrorsAllowlist`,
+   and with bodies the seven `...Var` methods, each value type with its constructor and `String`, `BoolVarP`, `VarP`, `VarPF`, `AddFlag`,
+   `normalizeFlagName`, `GetNormalizeFunc`, `SetOutput`, `Output`, `NewFlagSet`; imports `flag`, `fmt`, `io`, `os`, `strconv`, `time`.
+2. `Code/github_com/spf13/cobra.toml`: `Command.{Flags,AddCommand,CommandPath,DisplayName,Name,HasParent,Parent}` and `CommandDisplayNameAnnotation`.
+3. `etc/goose.py`: `"flag="` among project `k8s-apiserver`'s `lean_roots`, since `pflag` is translated there.
 
-The rest is ordinary: the `varsInit`/`dirTypesInit` stores, and every import but `etcdmain` itself has its package fact.
+`writeAsCSV` (`pflag/string_slice.go`) runs `encoding/csv`'s writer, which is not translated. `StringSliceVar` calls it to print a flag's default value; the
+hypothesis says only that it returns and leaves the slice alone. `flagsline` and the two `init` functions need nothing else.
+
+With `ParseErrorsAllowlist` as the only addition, `rootCmd` can be allocated, but cobra's and pflag's nine methods stay names, so their specs could only ever be axioms.
 
 ## 3. `Etcd.Close` and signals: two options, for a person to choose
 
@@ -431,15 +433,19 @@ the statements reach zap's class, which holds its body, and so do 20, 20 and 21 
 | `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` | a trusted statement or a Go model in Perennial: some integer comes back |
 | `time.ParseDuration.spec` | Perennial has the name only |
 | `transport.NewTimeoutTransport.specReadable` (from the member's `NewServer`) | its body translated, or a sharper form of its axiom |
-| `RegisterInterruptHandler.law` | P14 |
 
-**`FDLimit` (branch `p2-su-batch`, a proposal until approved).** `configureClientListeners` passes `limit - 150` to `netutil.LimitListener`, which makes a channel with
+**`FDLimit` (branch `p2-su-batch`, approved: #102 8128867219, 8131024056).** `configureClientListeners` passes `limit - 150` to `netutil.LimitListener`, which makes a channel with
 that capacity. The proof needs a limit below 2^32 + 150. The trusted model of `FDLimit` now returns a limit below 2^31, so `runtime.FDLimit.lawBound` is proved. **The
 model has no run with a larger limit**, so a theorem about a program that calls `FDLimit` says nothing of one. That includes `etcd_robust`, `etcd_robust_nocrash` and
 `k8s_robust`: each member runs `monitorFileDescriptor`. On Linux the limit is at most 2147483584: `setrlimit` refuses a hard limit above `fs.nr_open` (`kernel/sys.c`,
 `do_prlimit`), whose greatest value is `INT_MAX` rounded down to a multiple of 64 (`fs/file.c`, `sysctl_nr_open_max`).
 
 **Also in that branch**: `GitSHA` is in the `version` package's fact, so `print` takes no law of it; and the configuration lines that P3, P5, P9 to P11 and P14 need.
+
+**`RegisterInterruptHandler`** is proved (`Proof/go_etcd_io/etcd/pkg/v3/osutil/Base.lean`). `osutil`'s package fact owns the list of handlers and both mutexes. For each
+handler it holds the right to call it once; whoever takes `interruptExitMu`, which is never unlocked, may take these rights (`handlers_take`). What a handler's right asks
+depends on `signalArrives`, which is `False` as long as `signal.Notify`'s axiom says that no signal comes. Under option A of section 3 it becomes `True`, and
+`startEtcd` then has to prove that `Etcd.Close` may run once.
 
 ## The member that `StartEtcd` starts (2026-12-25)
 
@@ -460,10 +466,23 @@ a crash meanwhile would leave the crash invariant without it. So half of the cla
 | Fact | Given by |
 |---|---|
 | `configRepr`, `memberDistFacts`, `clusterFacts`, the lower bound on the log, `authExpiryCap`, the right to revoke | the crash theorem's allocation, as for today's program (`crash/robust/ThmA.lean`) |
-| `osSharedInv` and the lent directory | the generation's start, `memberGenL_start`. No theorem calls it yet: `ThmA` allocates the slot without lending |
+| `osSharedInv` and the lent directory | the generation's start, `memberGenL_start`, which `Stage1.etcdMain_linked` calls. `ThmA`, for today's program, still allocates the slot without lending |
 | `threadTok`, the bounds on threads and receipts | the boot and adequacy |
 | `EtcdVerifyOff` | the environment premise (`etcdVerifyOff_of_env`) |
-| ten later credits | **nothing yet**: today's come from the steps of the deployment's literal, which etcd's main does not evaluate. Its own pure steps have to give them |
-| `http.noProxyEnv` | the wrapper that calls etcd's main: `server.EtcdMain` returns if `proxyEnvSet()`, as `MainLogger` does (branch p2-realmain, `etcdmain.go`, `func EtcdMain`), so no premise is needed. Not proved yet: the Go change is not on this branch |
-| `isPkgInit dist.server` | **nothing yet**: the same wrapper, which is in that package; it is not on this branch |
+| ten later credits | `startEtcd`'s own steps before it calls `embed.StartEtcd` (`startEtcd.wp_proof`), through `memberStart.law`'s premise |
+| `http.noProxyEnv` | the wrapper that calls etcd's main: `server.EtcdMain` returns if `proxyEnvSet()`, as `MainLogger` does (branch p2-realmain, `etcdmain.go`, `func EtcdMain`), so no premise is needed. Until the Go change is here, a named row: `Stage1.wrapperGives` |
+| `isPkgInit dist.server`, no variable `ETCD_*` | the same wrapper, which is in that package and returns if `etcdEnvSet()`; in `Stage1.wrapperGives` too |
 | the cluster's text is not `Validate`'s default | proved from `WellFormed` (`clusterText_ne_default`) |
+
+## etcd's `main` at the deployment's member (2026-12-25)
+
+`Stage1.etcdMain_linked` (`dist/crash/m1/EtcdMainLinked.lean`) joins the pieces: from the member's crash invariant, `etcdmain.Main(args)` is safe and never returns, and a crash
+at any time leaves the next generation's crash invariant. `args` is the program's name and the text of `server.Args`, without a metrics address
+(`Stage1.memberFlags`). `Main`'s own body is proved (`etcdmain.Main.spec`): on amd64 `checkSupportArch` only makes a logger, and an argument `--name=value` is no subcommand, so
+cobra's `rootCmd` does not run. That the flags meet `startEtcd`'s conditions is proved from `WellFormed` (`memberArgs_startMore`, `dist/crash/robust/StartMore.lean`).
+
+**It is vacuous today**: `MainLaws.fdLimit` is false of the trusted model of `FDLimit`. `MainLaws.storeTracing` has no proof either while grpc's package fact keeps
+`EnableTracing` read-only (`notes/specs-only/ledger.md`, "grpc, no change"). The other Go hypotheses are the fields of `etcdmain.MainLaws`.
+
+Not joined yet: the crash adequacy theorem. It takes a program that starts at `serverProg` and a state `Robust.memberPcViewAt`, which holds
+`memberGenR` with the package initialization, the thread's token and the clients' rows. That program is the wrapper's, so it waits for the Go change, and for `etcdmain`'s initializer.
