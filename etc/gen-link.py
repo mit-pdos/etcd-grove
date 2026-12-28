@@ -945,6 +945,8 @@ EXTRA_IMPORTS["--k8s-etcd3"] = EXTRA_IMPORTS.get("--k8s-etcd3", []) + [
 EXTRA_IMPORTS["--server"] += ["Proof.net.url.Results"]
 for _k in ["--server", "--embed", "--deployment"]:
     EXTRA_IMPORTS[_k] += ["Proof.net.http.URLStringPlainLinked"]
+# (2026-12-28) the protobuf model's text encoder, which the generated `PbModelText` methods call (`=` callees)
+EXTRA_IMPORTS["--server"] += ["Net.Proof.models_lab.pbtext.Linked"]
 # (axioms, 2026-12-28) `redactToken`'s `=` callee
 EXTRA_IMPORTS["--server"] += ["Proof.encoding.hex.Link"]
 # (2026-12-28) `netutil.normalizeHost`'s `strings.Trim`, `net.ParseIP`, `IP.To4` and `IP.String`
