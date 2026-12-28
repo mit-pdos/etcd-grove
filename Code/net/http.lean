@@ -174,6 +174,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_tls_Assumption : _root_.Perennial.crypto.tls.Assumptions
   import_io_Assumption : _root_.Perennial.io.Assumptions
+  import_log_Assumption : _root_.Perennial.log.Assumptions
   import_url_Assumption : _root_.Perennial.net.url.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
@@ -339,6 +340,7 @@ attribute [instance] Assumptions.Client_instance
   Assumptions.import_context_Assumption
   Assumptions.import_tls_Assumption
   Assumptions.import_io_Assumption
+  Assumptions.import_log_Assumption
   Assumptions.import_url_Assumption
   Assumptions.import_strings_Assumption
   Assumptions.import_sync_Assumption

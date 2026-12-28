@@ -1,6 +1,5 @@
 /-
-`HTTP1` with its callees' proofs linked, over the real bodies of `bufio` and `net/http`. `bytes.IndexByte`, which Perennial
-does not translate yet, is a hypothesis (`Spec/bytes/IndexByte.lean`).
+`HTTP1` with its callees' proofs linked, over the real bodies of `bufio` and `net/http`.
 -/
 module
 
@@ -27,9 +26,9 @@ variable [package_sem : github_com.soheilhy.cmux.Assumptions]
 
 variable [π : NetProtoGS]
 
-theorem cmux.wp_HTTP1 (h_IndexByte : bytes.IndexByte.spec (GF := GF) (hG := hG)) :
+theorem cmux.wp_HTTP1 :
     cmux.HTTP1.spec (GF := GF) (hG := hG) :=
-  cmux.HTTP1.wp_proof bufio.wp_NewReaderOk (bufio.Reader.wp_ReadLine h_IndexByte) cmux.wp_parseRequestLine
+  cmux.HTTP1.wp_proof bufio.wp_NewReaderOk bufio.Reader.wp_ReadLine cmux.wp_parseRequestLine
     http.wp_ParseHTTPVersion
 
 end links

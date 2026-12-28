@@ -27,13 +27,8 @@ variable [package_sem : _root_.Perennial.net.http.Assumptions]
 /-- `net/http` initialized `strings` and `strconv`. -/
 theorem http.strings_init :
     isPkgInit (PROP := IProp GF) pkg_id.net.http ⊢ isPkgInit pkg_id.strings ∗ isPkgInit pkg_id.strconv := by
-  refine (isPkgInit_unfold_deps (PROP := IProp GF) pkg_id.net.http).trans ?_
-  show iprop(isPkgInit pkg_id.context ∗ isPkgInit pkg_id.crypto.tls ∗ isPkgInit pkg_id.io ∗ isPkgInit pkg_id.net.url ∗
-    isPkgInit pkg_id.strings ∗ isPkgInit pkg_id.sync ∗ isPkgInit pkg_id.sync.atomic ∗ isPkgInit pkg_id.time ∗
-    isPkgInit pkg_id.net ∗ isPkgInit pkg_id.mime.multipart ∗ isPkgInit pkg_id.net.textproto ∗
-    isPkgInit pkg_id.strconv ∗ isPkgInit pkg_id.container.list ∗ True) ⊢ _
-  iintro ⟨-, -, -, -, H1, -, -, -, -, -, -, H2, -⟩
-  iframe
+  iintro #H
+  isplit <;> iPkgInit
 
 /-- `ParseUint` of one byte, in base 10: a digit. -/
 theorem http.parseUint_digit (c : w8) :

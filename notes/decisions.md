@@ -44915,7 +44915,8 @@ be added to core GooseLang. It's part of an OS-specific extension"; then: no new
   them take them as binders (`Verify`, the backend's `Validate*`, bbolt's `Verify`, the package initializers whose
   closure calls `os.Getenv`: `etc/gen-init.py`'s `vars`). Premises that only pass a fact about the environment along
   (`EtcdVerifyOff`, in 88 files) are over every registration (`Fs.EnvAll`; all registrations agree, `fsEnv_indep`), so
-  they take no binder.
+  they take no binder. (Superseded 2026-12-25, `p2-su-envis`, proposed: `Fs.EnvIs`, some registration. `EnvAll` holds for free where the
+  extension is registered at another interpretation, `Proof/net/http/EnvAllFree.lean`.)
 - **Not done here.** `crypto.fips140.godebugFips140` stays opaque (Go's runtime reads `GODEBUG` without `Getenv`; its
   docstring now says the environment lives in an OS extension). `OsFs` gets nothing (retired with #87).
 
@@ -46088,10 +46089,10 @@ a `cmux.New(l)`. `Match` and `Serve` run in one goroutine or two, the servers in
   `ownTokAuth γs`: no goroutine sends on a closed channel.
 
 **Proved.** Every function `embed` reaches (`cmux/Link.lean`, `etc/gen-link.py --cmux`; `HTTP1` in `cmux/HTTP1Linked.lean`). `cMux.Serve`, `cMux.serve`,
-`MuxConn.Read` and `bufferedReader.Read` have the spec of `bytes.Buffer.Cap` as a hypothesis: Perennial does not translate it.
+`MuxConn.Read` and `bufferedReader.Read` have the spec of `bytes.Buffer.Cap` as a hypothesis: Perennial does not translate it (until its pin `9d4e66fab`, 2026-12-25; proved since).
 **Open.** `HandleError` and `SetReadTimeout` have no spec; `embed` calls neither.
 **`HTTP1`** (2026-12-25, `p2-su-http1`). Its statement did not change. The proof is over the bodies of `ReadLine`, `ReadSlice`, `fill` and
-`ParseHTTPVersion`, with `bytes.IndexByte`'s spec as a hypothesis (not translated by Perennial). It needs a configuration change
+`ParseHTTPVersion`, with `bytes.IndexByte`'s spec as a hypothesis (not translated by Perennial until its pin `9d4e66fab`, 2026-12-25; proved since, so the hypothesis is gone). It needs a configuration change
 (`Code/bufio.toml`, `Code/net/http.toml`), and `bufio`'s package fact to say what `ErrBufferFull` holds: `ReadLine` compares with it always.
 No way was found to translate the two functions without moving axiom rows: a package has one `Assumptions` class, every translated
 function is a field of it, and every axiom that takes the class changes meaning. A part with its own translation of the package

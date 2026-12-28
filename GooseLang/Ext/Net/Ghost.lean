@@ -24,6 +24,8 @@ resources are the extension's state, piece by piece, and nothing else (no histor
   - `netWLock c s` (exclusive): the write lock of the end `s` is held (D25), which a `Write`'s first
     step takes from the network and its last gives back (the network holds the token while the lock
     is free); the proof of `net`'s `Write` keeps it between the two.
+  - `netExpired c s k` (persistent): a read at the end `s` timed out when its read deadline had been
+    set `k` times (D27); the network holds the counter it is a lower bound of (`expCtx`).
   A connection's ghost names are in a ghost map from connection numbers (persistent entries).
 
 **The node's resources** (local): `netLis l a o`, the listener `l` at `a`, open if `o`
@@ -41,6 +43,7 @@ public import Perennial.GooseLang.Lifting
 public import Perennial.Ghost.GhostMap
 public import Perennial.Ghost.GhostVar
 public import Perennial.Ghost.Token
+public import Perennial.Ghost.MonoNat
 public import GooseLang.Ext.Net.Deploy
 
 @[expose] public section
@@ -56,7 +59,7 @@ open Iris Iris.BI Iris.Std ProofMode
 
 /-- The ghost names of a connection, and its address. `v s`: the state of the end `s`; `q s`: the
 direction from the end `s`; `tk s`: the token of that direction; `wl s`: the token of the end's
-write lock (D25). -/
+write lock (D25); `e s`: the monotone counter of the end's read deadline (D27, `expCtx`). -/
 structure ConnNames where
   addr : GoString
   v0 : GName
@@ -67,16 +70,18 @@ structure ConnNames where
   tk1 : GName
   wl0 : GName
   wl1 : GName
+  e0 : GName
+  e1 : GName
 deriving DecidableEq
 
 def ConnNames.enc (γ : ConnNames) :=
-  (γ.addr, γ.v0, γ.v1, γ.q0, γ.q1, γ.tk0, γ.tk1, γ.wl0, γ.wl1)
+  (γ.addr, γ.v0, γ.v1, γ.q0, γ.q1, γ.tk0, γ.tk1, γ.wl0, γ.wl1, γ.e0, γ.e1)
 
 instance ConnNames.countable : Pos.Countable ConnNames :=
   .ofInjective (fun γ => Pos.Countable.encode γ.enc) (fun a b h => by
     have h' := Pos.encode_inj h
     cases a; cases b; simp only [ConnNames.enc, Prod.mk.injEq] at h'
-    obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h'; rfl)
+    obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h'; rfl)
 
 def ConnNames.v (γ : ConnNames) : Bool → GName
   | false => γ.v0
@@ -93,6 +98,10 @@ def ConnNames.tk (γ : ConnNames) : Bool → GName
 def ConnNames.wl (γ : ConnNames) : Bool → GName
   | false => γ.wl0
   | true => γ.wl1
+
+def ConnNames.e (γ : ConnNames) : Bool → GName
+  | false => γ.e0
+  | true => γ.e1
 
 def NetStatus.toNat : NetStatus → Nat
   | .open => 0
@@ -113,11 +122,11 @@ instance NetDir.countable : Pos.Countable NetDir :=
       obtain ⟨rfl, rfl⟩ := h'; rfl)
 
 instance NetEnd.countable : Pos.Countable NetEnd :=
-  .ofInjective (fun st : NetEnd => Pos.Countable.encode (st.closed, st.rdl, st.wdl))
+  .ofInjective (fun st : NetEnd => Pos.Countable.encode (st.closed, st.rdl, st.wdl, st.rseq))
     (fun a b h => by
       have h' := Pos.encode_inj h
       cases a; cases b; simp only [Prod.mk.injEq] at h'
-      obtain ⟨rfl, rfl, rfl⟩ := h'; rfl)
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := h'; rfl)
 
 /-- The global ghost state: the universal camera, the ghost maps of the connections' names and of
 the pending sets. -/
@@ -148,15 +157,26 @@ variable {GF : BundledGFunctors}
 def lockCtx [AllG GF] (γ : GName) (held : Bool) : IProp GF :=
   if held then iprop(True) else token γ
 
+/-- D27. The counter of an end's read deadline: twice the number of times it was set (`rseq`), and one
+more once it has expired since. So a `timeout` raises it to an odd number, and an even one above it needs
+the deadline set again. -/
+def expVal (st : NetEnd) (exp : Bool) : Nat := 2 * st.rseq + if exp then 1 else 0
+
+/-- The network's part of an end's read deadline (D27): its counter; only a deadline that is set
+expires. -/
+def expCtx [AllG GF] (γ : GName) (st : NetEnd) (exp : Bool) : IProp GF :=
+  iprop(monoNatAuthOwn γ 1 (expVal st exp) ∗ ⌜exp = true → st.rdl = true⌝)
+
 /-- The network's part of the connection `cn`, with names `γ`: the other halves of its ends' and
-directions' ghost variables, and the tokens of its free write locks. -/
+directions' ghost variables, the tokens of its free write locks, and its read deadlines' counters. -/
 def connCtx [AllG GF] (γ : ConnNames) (cn : NetConn) : IProp GF :=
   iprop(⌜γ.addr = cn.addr⌝ ∗
     ghostVar (γ.v false) (1 : Qp).half (cn.endSt false) ∗
     ghostVar (γ.v true) (1 : Qp).half (cn.endSt true) ∗
     ghostVar (γ.q false) (1 : Qp).half (cn.out false) ∗
     ghostVar (γ.q true) (1 : Qp).half (cn.out true) ∗
-    lockCtx (γ.wl false) (cn.lock false) ∗ lockCtx (γ.wl true) (cn.lock true))
+    lockCtx (γ.wl false) (cn.lock false) ∗ lockCtx (γ.wl true) (cn.lock true) ∗
+    expCtx (γ.e false) (cn.endSt false) (cn.exp false) ∗ expCtx (γ.e true) (cn.endSt true) (cn.exp true))
 
 /-- The pending sets agree with the network: `pm` has the valid addresses, each with the
 connections dialed to it and not yet accepted; and every connection was dialed to a valid address. -/
@@ -207,6 +227,13 @@ def netWLock (hG : NetGS GF) (c : Nat) (s : Bool) : IProp GF :=
   letI := hG.allG
   iprop(∃ γ, netNames hG c γ ∗ token (γ.wl s))
 
+/-- D27. A read at the end `s` of `c` timed out when the end's read deadline had been set `k` times
+(`NetEnd.rseq`; persistent). While it has not been set again, no read at `s` returns a byte
+(`wp_net_Read_exp`). -/
+def netExpired (hG : NetGS GF) (c : Nat) (s : Bool) (k : Nat) : IProp GF :=
+  letI := hG.allG
+  iprop(∃ γ, netNames hG c γ ∗ monoNatLbOwn (γ.e s) (2 * k + 1))
+
 /-- `c` was dialed to `a` (and its ends' ids are in range, and not `0`). -/
 def netConnAt (hG : NetGS GF) (c : Nat) (a : GoString) : IProp GF :=
   letI := hG.allG
@@ -246,6 +273,11 @@ instance netNames_persistent (hG : NetGS GF) c γ : Persistent (netNames hG c γ
   unfold netNames; letI := hG.allG; infer_instance
 instance netConnAt_persistent (hG : NetGS GF) c a : Persistent (netConnAt hG c a) := by
   unfold netConnAt; letI := hG.allG; infer_instance
+
+instance netExpired_persistent (hG : NetGS GF) c s k : Persistent (netExpired hG c s k) := by
+  unfold netExpired; letI := hG.allG; infer_instance
+instance netExpired_timeless (hG : NetGS GF) c s k : Timeless (netExpired hG c s k) := by
+  unfold netExpired netNames; letI := hG.allG; infer_instance
 
 instance netEnd_timeless (hG : NetGS GF) c s st : Timeless (netEnd hG c s st) := by
   unfold netEnd netNames; letI := hG.allG; infer_instance

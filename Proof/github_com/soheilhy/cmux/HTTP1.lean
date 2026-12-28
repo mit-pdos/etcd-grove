@@ -95,7 +95,11 @@ theorem cmux.HTTP1.wp_proof
   wp_auto
   iapply HΦ
   unfold cmux.matcherOk
-  iintro !> %r %S !> %Ψ ⟨#HR, #HV, HS⟩ HΨ
+  iintro !> %r %N %St !> %Ψ ⟨#HR, #HN, #HV, HS⟩ HΨ
+  -- the reader's state by the bytes read alone, whether or not it failed or ended: all that `io.Reader`'s contract keeps
+  let S : List w8 → IProp GF := fun R => iprop(∃ e, St e R)
+  ihave HS : S [] $$ [HS]
+  · iexists .live; iexact HS
   wp_auto
   ihave ⟨#Hio, #Hbufio, #Hhttp, -⟩ := cmux.deps_init $$ Hpkg
   ihave HEOF := _root_.Perennial.io.eof_of_init $$ Hio
@@ -103,7 +107,7 @@ theorem cmux.HTTP1.wp_proof
   icases HEOF with ⟨%xe, #Heof, -⟩
   wp_alloc lr as Hlr
   wp_auto
-  ihave #Hrd := connReadOk_readerOk r S $$ HR
+  ihave #Hrd := connReadOk_readerOk r N St $$ [$HR $HN]
   have hN : (W64 4096).toNat = 4096 := rfl
   ihave #Hlim := io.limReaderOkPre (fun _ m => 0 < m) lr r (W64 4096) S (fun _ e => netErrOk e) []
     (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xe) (by decide)
@@ -141,13 +145,15 @@ theorem cmux.HTTP1.wp_proof
     rcases err with ei | _
     · wp_auto
       iapply HΨ
-      iexists _
+      icases HS with ⟨%st, HS⟩
+      iexists st, _
       iframe HS
       ipureintro; simp
     · obtain rfl : part = true := by simpa using hbad
       wp_auto
       iapply HΨ
-      iexists _
+      icases HS with ⟨%st, HS⟩
+      iexists st, _
       iframe HS
       ipureintro; simp
   obtain ⟨rfl, rfl⟩ : err = interface.nil ∧ part = false := by
@@ -165,6 +171,7 @@ theorem cmux.HTTP1.wp_proof
   wp_apply wp_bytes_to_string line l _ $$ Hl as Hl
   ihave Hbr := Hback $$ Hl
   ihave ⟨%t2, HS⟩ := hout $$ Hbr
+  icases HS with ⟨%st, HS⟩
   ihave ⟨HS, HV2⟩ := HV $$ HS
   wp_apply wp_parse $$ Hpkg as %method %uri %proto %ok %hp
   icases HV2 with %hV
@@ -173,7 +180,7 @@ theorem cmux.HTTP1.wp_proof
   rotate_left
   · wp_auto
     iapply HΨ
-    iexists _
+    iexists st, _
     iframe HS
     ipureintro; simp
   wp_auto
@@ -182,12 +189,12 @@ theorem cmux.HTTP1.wp_proof
   · obtain rfl := cmux.preface_version l method uri proto hl hle hm hu x y hv
     wp_auto
     iapply HΨ
-    iexists _
+    iexists st, _
     iframe HS
     ipureintro; simp
   · wp_auto
     iapply HΨ
-    iexists _
+    iexists st, _
     iframe HS
     ipureintro; simp
 

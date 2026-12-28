@@ -38,8 +38,6 @@ opaque Perennial.net.http.godebugHttpmuxgo121
 opaque Perennial.net.http.parseContentLength.impl
 opaque Perennial.net.http.response.finishRequest.impl
 opaque Perennial.net.http.stripHostPort.impl
-opaque Perennial.net.netip.Addr.Is4.impl
-opaque Perennial.net.netip.ParseAddr.impl
 opaque Perennial.os.Getpagesize.impl
 opaque Perennial.os.Getwd.impl
 opaque Perennial.os.checkPidfd.impl

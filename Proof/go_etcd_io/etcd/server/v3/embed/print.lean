@@ -61,7 +61,7 @@ private theorem isArg_duration (hDur : _root_.Perennial.time.Duration.String.spe
   unfold stringMethodSpec
   imodintro
   iintro %Φ HΦ
-  wp_apply hDur x as %s -
+  wp_apply hDur x
   iapply HΦ
 
 /-- `fmt.Sprintf("%v", d)` of a duration: some string. -/
@@ -93,7 +93,6 @@ set_option maxRecDepth 20000 in
 theorem embed.print.wp_proof
     (wp_GOMAXPROCS : runtime.GOMAXPROCS.law (GF := GF) (hG := hG))
     (wp_NumCPU : runtime.NumCPU.law (GF := GF) (hG := hG))
-    (wp_GitSHA : version.GitSHA.law (GF := GF) (hG := hG))
     (wp_Version : _root_.Perennial.runtime.Version.spec (GF := GF) (hG := hG))
     (wp_DurString : _root_.Perennial.time.Duration.String.spec (GF := GF) (hG := hG))
     (wp_Sort : _root_.Perennial.sort.Strings.spec (GF := GF) (hG := hG))
@@ -225,17 +224,16 @@ theorem embed.print.wp_proof
   subst hw
   ihave #Hver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
   · iPkgInit
-  ihave #Hsha := wp_GitSHA $$ Hver
-  icases Hsha with ⟨%sha, #Hsha⟩
   ihave #Hvi : iprop(globalAddr go_etcd_io.etcd.api.v3.version.Version ↦□ go!"3.8.0-alpha.0" ∗
       (∃ v : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ v) ∗
       globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗
       (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,
         globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
       (∃ v5 : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5) ∗
-      (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av)) $$ []
+      (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av) ∗
+      (∃ gs : GoString, globalAddr go_etcd_io.etcd.api.v3.version.GitSHA ↦□ gs)) $$ []
   · iapply isPkgInit_access $$ Hver
-  icases Hvi with ⟨#Hv, -⟩
+  icases Hvi with ⟨#Hv, -, -, -, -, -, ⟨%sha, #Hsha⟩⟩
   wp_auto
   wp_apply wp_String as %f0 -
   try wp_auto
@@ -379,7 +377,7 @@ theorem embed.print.wp_proof
   try wp_auto
   wp_apply wp_Bool as %f36 -
   try wp_auto
-  wp_apply wp_DurString as %ds37 -
+  wp_apply wp_DurString
   try wp_auto
   wp_apply wp_String as %f37 -
   try wp_auto
@@ -389,7 +387,7 @@ theorem embed.print.wp_proof
   try wp_auto
   wp_apply wp_Duration as %f40 -
   try wp_auto
-  wp_apply wp_DurString as %ds41 -
+  wp_apply wp_DurString
   try wp_auto
   wp_apply wp_String as %f41 -
   try wp_auto
@@ -401,19 +399,19 @@ theorem embed.print.wp_proof
   try wp_auto
   wp_apply wp_String as %f43 -
   try wp_auto
-  wp_apply wp_DurString as %ds44 -
+  wp_apply wp_DurString
   try wp_auto
   wp_apply wp_String as %f44 -
   try wp_auto
-  wp_apply wp_DurString as %ds45 -
+  wp_apply wp_DurString
   try wp_auto
   wp_apply wp_String as %f45 -
   try wp_auto
-  wp_apply wp_DurString as %ds46 -
+  wp_apply wp_DurString
   try wp_auto
   wp_apply wp_String as %f46 -
   try wp_auto
-  wp_apply wp_DurString as %ds47 -
+  wp_apply wp_DurString
   try wp_auto
   wp_apply wp_String as %f47 -
   try wp_auto
@@ -429,7 +427,7 @@ theorem embed.print.wp_proof
   try wp_auto
   wp_apply wp_String as %f53 -
   try wp_auto
-  wp_apply wp_DurString as %ds54 -
+  wp_apply wp_DurString
   try wp_auto
   wp_apply wp_String as %f54 -
   try wp_auto

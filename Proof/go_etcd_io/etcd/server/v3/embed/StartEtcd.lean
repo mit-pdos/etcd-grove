@@ -1,6 +1,6 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/embed/StartEtcd.lean`, over the rules of its pieces: `configurePeerListeners`, `configureClientListeners`,
-`print`, the early `Close`, `servePeers` and `serveClients` are hypotheses. (p2-su-start, 2026-12-25) Lean-first.
+`print`, the deferred function, `servePeers` and `serveClients` are hypotheses. (p2-su-start, 2026-12-25) Lean-first.
 -/
 module
 
@@ -92,7 +92,7 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
     (wp_Strings : zap.Strings.spec (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG)) :
     embed.StartEtcd.spec (GF := GF) (hG := hG) Ap Ac Er G W := by
-  intro _ ec c I T D hvalid hready
+  intro _ ec c I T D hverify hvalid hready
   have Hb : threadBound GF ≤ 2 ^ 30 - 1 := ThreadBoundLe.threadBound_le
   wp_start as HI
   wp_auto
@@ -162,7 +162,7 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
     iapply fupd_wp
     imod embed.isStopc_init stopc γs $$ [$Hsch $Hso] with ⟨-, Hstopc⟩
     imodintro
-    have hfail := wp_deferFail e_ptr err_ptr serving_ptr e _ (embed.peerVersions c1 d.vn d.vx) d.us d.u hne hpn
+    have hfail := wp_deferFail e_ptr err_ptr serving_ptr e _ (embed.peerVersions c1 d.vn d.vx) d.us d.u hverify hne hpn
     unfold embed.startDefer at hfail
     wp_apply hfail $$ [e err serving Peers Clients sctxs metricsListeners tracingExporterShutdown Server cfg closeOnce stopc errc Hmu Hstopc] as ⟨e, err⟩
     · iframe e err serving
@@ -225,7 +225,7 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
     iapply fupd_wp
     imod embed.isStopc_init stopc γs $$ [$Hsch $Hso] with ⟨-, Hstopc⟩
     imodintro
-    have hfail := wp_deferFail e_ptr err_ptr serving_ptr e _ (embed.startedCfg d c1) d.us d.u hne hcn
+    have hfail := wp_deferFail e_ptr err_ptr serving_ptr e _ (embed.startedCfg d c1) d.us d.u hverify hne hcn
     unfold embed.startDefer at hfail
     wp_apply hfail $$ [e err serving Peers Hpl Clients sctxs metricsListeners tracingExporterShutdown Server cfg closeOnce stopc errc Hmu Hstopc] as ⟨e, err⟩
     · iframe e err serving
@@ -410,7 +410,7 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
       iapply fupd_wp
       imod embed.isStopc_init stopc γs $$ [$Hsch $Hso] with ⟨-, Hstopc⟩
       imodintro
-      have hfail := wp_deferFail e_ptr err_ptr serving_ptr e serr (embed.startedCfg d c1) d.us d.u hne hsn
+      have hfail := wp_deferFail e_ptr err_ptr serving_ptr e serr (embed.startedCfg d c1) d.us d.u hverify hne hsn
       unfold embed.startDefer at hfail
       wp_apply hfail $$ [e err serving Peers Hpl Clients Hcls sctxs Hsm Hsc metricsListeners tracingExporterShutdown Server cfg closeOnce stopc errc Hmu Hstopc]
         as ⟨e, err⟩

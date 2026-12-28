@@ -7,8 +7,7 @@ that takes `embed.StartEtcd`'s spec to the shape `startEtcd.law` that `startEtcd
   address for metrics `serveMetrics` runs, which is not verified); the others say that a flag is left at its default, or name what its text means.
 * `startIn s r d`: `embed.StartEtcd`'s data for them.
 * `startRet`: `startEtcd`'s postcondition, which `afterStart` starts from.
-* The rules `….law`, of what it calls that is not proved: `EtcdServer.StopNotify` (translated by name only), and `memberStart.law`, the
-  member's storage.
+* The rule `memberStart.law`, of the member's storage, which is not proved here.
 -/
 module
 
@@ -167,7 +166,7 @@ variable [sem : go.Semantics]
 variable [π : NetProtoGS]
 variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Assumptions]
 
-/-- **`s.StopNotify()`**, `return s.done`. An open obligation (P14): the method is translated by name only. -/
+/-- **`s.StopNotify()`**, `return s.done`. -/
 abbrev EtcdServer.StopNotify.law : Prop :=
   ∀ (srv ch : Loc),
   {{ (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"done" srv ↦□ ch : IProp GF) }}
@@ -182,7 +181,7 @@ abbrev etcdmain.memberStart.law (Fm : IProp GF) (s : etcdmain.MainSt) (d : etcdm
   ∀ (g : GoString → IProp GF) (σ0 : GMap GoString Bool) (r0 : embed.CfgRefs) (ws : List GoString) (r : embed.ParsedRefs) (c : Config),
     etcdmain.stateOk r0 s ws → etcdmain.keepsRefs r0 r → etcdmain.startCfg s r c →
     zapLoggerOk c.logger' ∗ embed.isCfgRefs c (etcdmain.startURLs s) ∗ isFeatureGate c.ServerFeatureGate' ∗
-      featuregate.isGate r.gate serverGateKnown s.gates ∗ etcdmain.gateLaw r.gate ∗ embed.ownRaftTimeouts ∗ D.own R c.Dir' qc ∗ ownInitLb g σ0 ∗ £ 10 ∗ Fm ⊢
+      featuregate.isGate r.gate serverGateKnown s.gates ∗ etcdmain.gateLaw r.gate ∗ D.own R c.Dir' qc ∗ ownInitLb g σ0 ∗ £ 10 ∗ Fm ⊢
       |={⊤}=> embed.serverAsk (etcdmain.startIn s r.gate d) c Er G
 
 end laws

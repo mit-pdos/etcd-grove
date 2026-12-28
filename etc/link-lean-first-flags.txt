@@ -3,8 +3,8 @@
 # (real start-up, 2026-12-24)
 #
 # Not linked: `FlagToEnv`, `setFlagFromEnv` and `SetFlagsFromEnv`: they rest on `strings.ToUpper` and
-# `strings.ReplaceAll`, which Perennial does not translate (`Spec/strings/{ToUpper,ReplaceAll}.lean`,
-# `notes/perennial-changes.md`).
+# `strings.ReplaceAll` (`Spec/strings/{ToUpper,ReplaceAll}.lean`, cases of Perennial's specs):
+# not linked yet.
 #
 IgnoredFlag__IsBoolFlag:
 IgnoredFlag__String:

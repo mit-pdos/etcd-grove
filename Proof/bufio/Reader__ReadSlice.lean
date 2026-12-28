@@ -6,7 +6,7 @@ module
 
 public import Spec.bufio.Reader__ReadSlice
 public import Spec.bufio.Reader__fillOk
-public import Spec.bytes.IndexByte
+public import Perennial.Spec.bytes.IndexByte
 
 @[expose] public section
 

@@ -24,10 +24,10 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Assumptions]
 
 /-- See `etcdmain.ownStart_Validate`. -/
-theorem etcdmain.ownStart_Validate_linked (wp_ParseIP : _root_.Perennial.net.ParseIP.spec (GF := GF) (hG := hG))
+theorem etcdmain.ownStart_Validate_linked
     (wp_Compact : slices.Compact.spec (GF := GF) (hG := hG)) :
     etcdmain.ownStart_Validate.law (GF := GF) (hG := hG) :=
-  etcdmain.ownStart_Validate (embed.Config.Validate.wp_linked wp_ParseIP wp_Compact)
+  etcdmain.ownStart_Validate (embed.Config.Validate.wp_linked wp_Compact)
 
 end linked
 

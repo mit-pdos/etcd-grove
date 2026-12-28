@@ -363,7 +363,7 @@ theorem embed.configureClientListeners.wp_proof
   have hso : (transport.optsOf us).socketOpts' = structFieldRef Config go!"SocketOpts" p := by rw [hus]; rfl
   have hti : (transport.optsOf us).tlsInfo' = null := by rw [hus]; rfl
   wp_apply wp_NewListener u.Scheme' _ _ [f1, f2] us
-    (DFrac.own 1) (DFrac.own 1) c1.SocketOpts' (zeroValDef) u.Host' P Q hs3 hs2 hs1 h8 (by rw [hus]; exact ⟨rfl, rfl⟩) $$ [Hap Hsl Hso] as %l %err ⟨-, Hso, -, Hl⟩
+    (DFrac.own 1) (DFrac.own 1) c1.SocketOpts' (zeroValDef) u.Host' P Q hs3 hs2 hs1 h8 (by rw [hus]; exact Or.inl ⟨rfl, rfl⟩) $$ [Hap Hsl Hso] as %l %err ⟨-, Hso, -, Hl⟩
   · iframe Hap Hsl
     isplitr
     · rw [hus]
