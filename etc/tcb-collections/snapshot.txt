@@ -30,8 +30,6 @@ axiom http.RespClose_implOk 8369644766554157186
 axiom http.WithContext_implOk 18008195852519849487
 axiom http.respRead_implOk 15831229284165871716
 axiom http.respWrite_implOk 15148722001228037999
-axiom io.Pipe.wp_proof 8625276813662358691
-axiom io.PipeWriter.CloseWithError.wp_proof 2597053053231332084
 axiom prometheus.CounterVec.WithLabelValues.implOk 13869767719801075279
 axiom prometheus.GaugeVec.With.implOk 1130636658283583011
 axiom prometheus.GaugeVec.WithLabelValues.implOk 11362236526692348489
@@ -45,10 +43,9 @@ axiom proto.SizeEntry.wp_proof 16310687437093627249
 axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom proto.UnmarshalConfChange.wp_proof 3301102742048221485
 axiom proto.UnmarshalConfChangeV2.wp_proof 943411155310911767
-axiom rafthttp.addPeerToProber.implOk 3922449010506142484
+axiom rafthttp.addPeerToProber.implOk 12320458984598075625
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 2158197406869011024
-axiom snap.NewMessage.implOk 4706937264945745839
 axiom zap.Stack.implOk 2905345365510728914
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
@@ -76,7 +73,6 @@ opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ReleaseSnapDBs.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.SaveDBFrom.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.JoinCluster.impl
@@ -146,7 +142,6 @@ opaque Perennial.syscall.Faccessat.impl
 opaque Perennial.syscall.Getpagesize.impl
 opaque Perennial.syscall.mmap.impl
 opaque Perennial.syscall.munmap.impl
-opaque backend.readerStreams
 opaque ccDecodeV1
 opaque ccDecodeV2
 opaque http.bodyFailedOpq
@@ -169,7 +164,6 @@ opaque http.srvHandedRaw
 opaque http.srvReqCtxRaw
 opaque http.transportErrRaw
 opaque http.transportOkRaw
-opaque io.pipeW
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque pbUnmarshalLeft
