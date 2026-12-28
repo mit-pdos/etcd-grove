@@ -48,14 +48,14 @@ axiom Perennial.gopkg_in.yaml_v2.init_0_implOk 7586914161508159571
 axiom Perennial.gopkg_in.yaml_v2.opaqueInitsOk 514133661526627991
 axiom Perennial.math.rand.Seed.implOk 2503930676610064553
 axiom Perennial.raxos.hyp.fmt.Println.implOk 7764335270726963595
-axiom Perennial.raxos.msg.pbDecideRequestT_reqReg 1477371305000729801
-axiom Perennial.raxos.msg.pbDecideResponseT_repReg 5327840623810581035
-axiom Perennial.raxos.msg.pbDecisionsT_reqReg 11619588081005707798
-axiom Perennial.raxos.msg.pbEmptyT_repReg 14873858381739181006
-axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 6697017016223165288
-axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 4938175839221070642
-axiom grpc.ClientConn.Invoke.wp_proof 7417477282192275897
-axiom grpc.Server.Serve.wp_proof 9482986432620887659
+axiom Perennial.raxos.msg.pbDecideRequestT_reqReg 17132745683548904395
+axiom Perennial.raxos.msg.pbDecideResponseT_repReg 5587117062847639689
+axiom Perennial.raxos.msg.pbDecisionsT_reqReg 4068048815520975728
+axiom Perennial.raxos.msg.pbEmptyT_repReg 6722428853866590496
+axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 12056636811005782486
+axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 1639089511081961636
+axiom grpc.ClientConn.Invoke.wp_proof 12777142209606417663
+axiom grpc.Server.Serve.wp_proof 14980668091393035089
 axiom grpcCliPI_preface 7777708742591909140
 axiom proto.EqualStatus.implOk 10522554373769022884
 opaque Perennial.compress.gzip.Reader.Close.impl
