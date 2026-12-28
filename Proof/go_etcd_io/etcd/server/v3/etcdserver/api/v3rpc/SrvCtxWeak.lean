@@ -15,6 +15,7 @@ the wrapper's promoted methods answer as its embedded `WithCancel` child does.
 module
 
 public import Perennial.Proof.context
+public import Perennial.Proof.context.Results
 public import GeneratedProof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
 public import Proof.go_etcd_io.etcd.server.v3.auth.CtxDone
 public import Proof.context.MadeCancelCtx
@@ -28,7 +29,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -58,46 +59,136 @@ def noLeaderErr (err : GoInterface) : IProp GF :=
 instance noLeaderErr_persistent (err : GoInterface) : Persistent (noLeaderErr (GF := GF) err) := by
   unfold noLeaderErr; infer_instance
 
-/-- `ctxCauseOk`'s fact, raw (opaque). -/
-opaque v3rpc.ctxCauseOkRaw (c : GoInterfaceOk) : IProp GF
+/-- **The errors of a context whose causes are its errors** (`CtxErrs`): `Canceled` and
+`DeadlineExceeded`, stored as the error and as the cause: a context made by `WithCancel`, `WithTimeout`,
+`WithDeadline` and `WithValue` over `Background()`, never by a cause variant. grpc's run context
+(`grpcRunCtx`). -/
+def v3rpc.ctxErrs : _root_.Perennial.context.CtxErrs GF where
+  err e := context.isCtxErr e
+  cause e := context.isCtxErr e
+  err_persistent _ := inferInstance
+  cause_persistent _ := inferInstance
 
-/-- **The causes of the context `c` are context errors or etcd's no-leader error** (persistent,
-opaque; TRUSTED; k8s 7f-4, Addendum T-k, decided by etcd-grove-81 with the user's approval,
-2026-11-13). Its meaning in Go (go1.27.3 `src/context/context.go`), "a cause error" being `nil`,
-`context.Canceled`'s value, `context.DeadlineExceeded`'s value or `rpctypes.ErrGRPCNoLeader`'s value:
-* (i) the `cause` field of the `*cancelCtx` that `c.Value(&cancelCtxKey)` returns, if it returns one
-  (the one `parentCancelCtx(c)` finds, then), holds only cause errors, at every time;
-* (ii) a non-nil error `c.Err()` returns while that field holds `nil`, or when `c.Value(&cancelCtxKey)`
-  returns no `*cancelCtx`, is a cause error;
-so (iii) every call of `context.Cause(c)` (`c.Err()`; `nil` if it is; else the found `*cancelCtx`'s
-`cause` if non-nil; else that error, `:289-307`) returns a cause error, and so does every cause a
-context `context` makes over `c` stores (`propagateCancel`'s arms: `Cause(c)` when `c` is done, the found
-`*cancelCtx`'s `cause` when it is cancelled, `:476-528, 550-575`); and a child made with a nil cause
-(`WithCancel`, `WithTimeout`, `WithDeadline`) stores, of its own, its error as its cause (`Canceled` from
-its cancel function, `DeadlineExceeded` from its timer). Not a child made by `WithCancelCause`,
-`WithDeadlineCause` or `WithTimeoutCause`, which stores the caller's cause (`:269-271, 633-660, 711`).
+/-- **The errors a context of etcd's server may store** (`CtxErrs`): `Canceled`, `DeadlineExceeded` or
+etcd's no-leader error (`rpctypes.ErrGRPCNoLeader`, which a child made over the require-leader wrapper
+once that is done gets from the wrapper's `Err()`); the cause is one of the first two (`propagateCancel`
+stores `Cause(parent)`, which for the done wrapper is its embedded `*cancelCtx`'s cause). -/
+def v3rpc.srvErrs : _root_.Perennial.context.CtxErrs GF where
+  err e := iprop(context.isCtxErr e ∨ noLeaderErr e)
+  cause e := context.isCtxErr e
+  err_persistent _ := inferInstance
+  cause_persistent _ := inferInstance
 
-It says nothing of whether those calls return (the context's own facts say that: `"#HErr"`,
-`"#HValue"` of `ctxDoneErr`), only of the errors that come out. What it excludes: a context made by
-`WithCancelCause`, `WithDeadlineCause` or `WithTimeoutCause` with another cause, or a context of the
-program's own whose `Err()` returns another error with no `*cancelCtx` under it: `net/http`'s transport
-returns `context.Cause` of its child of the request's context (go1.27.3 `net/http/transport.go:675, 698`),
-so over such a context `RenewHTTP` returned an error whose `Is` method panics
-(`notes/renewhttp-cause-refuted.md`, `TestRenewHTTPCausePanics`, `TestLeaseTimeToLiveFollowerCausePanics`).
-Perennial's model does not track causes (`cancelCtxLockInv`'s `cause`, no fact), so no proof can derive
-this; it is claimed where contexts are made and carried.
+theorem v3rpc.ctxErrs_sub_std :
+    ⊢ _root_.Perennial.context.CtxErrs.sub (v3rpc.ctxErrs (GF := GF))
+      (_root_.Perennial.context.CtxErrs.std (fun _ => True)) := by
+  unfold _root_.Perennial.context.CtxErrs.sub
+  simp only [_root_.Perennial.context.CtxErrs.std_err, _root_.Perennial.context.CtxErrs.std_cause,
+    v3rpc.ctxErrs]
+  isplitl []
+  · iintro !> %e #H
+    isplitl []
+    · iexact H
+    · ipureintro; trivial
+  · iintro !> %e -; itrivial
 
-Given by: grpc's run model (`grpcRunCtx`, so `srvRawStreamIs`: grpc v1.84.0 and net/http's server make
-their contexts with `WithCancel`, `WithTimeout` and `WithValue` only, never a cause variant), the law
-`v3rpc.ctxCauseOk_cancellable` (etcd's `*cancellableContext`), `traceutil.Tracer.Start.spec`'s post
-(`WithValue` links over `c`: one, or two with the SDK tracer and Go's execution tracer on; or `c`), and the local axiom `v3rpc.wp_WithTimeout_weak`'s post (the
-`*timerCtx` over `c`). No other spec may give it. Taken by `leasehttp.RenewHTTP.spec` and
+theorem v3rpc.ctxErrs_sub_srv :
+    ⊢ _root_.Perennial.context.CtxErrs.sub (v3rpc.ctxErrs (GF := GF)) v3rpc.srvErrs := by
+  unfold _root_.Perennial.context.CtxErrs.sub
+  simp only [v3rpc.ctxErrs, v3rpc.srvErrs]
+  isplitl []
+  · iintro !> %e #H; ileft; iexact H
+  · iintro !> %e #H; iexact H
+
+theorem v3rpc.ctxErrs_hasCanceled :
+    isPkgInit (PROP := IProp GF) pkg_id.context ⊢
+      _root_.Perennial.context.CtxErrs.hasCanceled (v3rpc.ctxErrs (GF := GF)) := by
+  iintro #Hpkg
+  unfold _root_.Perennial.context.CtxErrs.hasCanceled
+  simp only [v3rpc.ctxErrs]
+  iintro !> %e #He
+  ihave #H := _root_.Perennial.context.isCtxErr_of_Canceled e $$ Hpkg He
+  iframe #
+
+theorem v3rpc.srvErrs_hasCanceled :
+    isPkgInit (PROP := IProp GF) pkg_id.context ⊢
+      _root_.Perennial.context.CtxErrs.hasCanceled (v3rpc.srvErrs (GF := GF)) := by
+  iintro #Hpkg
+  unfold _root_.Perennial.context.CtxErrs.hasCanceled
+  simp only [v3rpc.srvErrs]
+  iintro !> %e #He
+  ihave #H := _root_.Perennial.context.isCtxErr_of_Canceled e $$ Hpkg He
+  isplitl []
+  · ileft; iexact H
+  · iexact H
+
+theorem v3rpc.srvErrs_hasDeadline :
+    isPkgInit (PROP := IProp GF) pkg_id.context ⊢
+      _root_.Perennial.context.CtxErrs.hasDeadline (v3rpc.srvErrs (GF := GF)) GoInterface.nil := by
+  iintro #Hpkg
+  unfold _root_.Perennial.context.CtxErrs.hasDeadline
+  simp only [v3rpc.srvErrs, _root_.Perennial.context.causeOf]
+  iintro !> %e #He
+  ihave #H := _root_.Perennial.context.isCtxErr_of_DeadlineExceeded e $$ Hpkg He
+  isplitl []
+  · ileft; iexact H
+  · iexact H
+
+/-- **`c` is a context whose errors and causes are context errors** (persistent): Perennial's
+`isContextX` at `v3rpc.ctxErrs`, for some description. What grpc's run context is (`grpcRunCtx`). -/
+def v3rpc.ctxStdCause (c : GoInterfaceOk) : IProp GF :=
+  iprop(∃ s : context.ContextDesc (IProp GF), _root_.Perennial.context.isContextX v3rpc.ctxErrs c s)
+
+instance v3rpc.ctxStdCause_persistent (c : GoInterfaceOk) :
+    Persistent (v3rpc.ctxStdCause (GF := GF) c) := by
+  unfold v3rpc.ctxStdCause; infer_instance
+
+/-- **The errors of the context `c` are context errors or etcd's no-leader error, and its causes context
+errors** (persistent; k8s 7f-4, Addendum T-k; an opaque until 2026-12-28): `c` may be a parent with the
+errors `v3rpc.srvErrs` (Perennial's `isParentX`: its innermost `*cancelCtx`, which `parentCancelCtx(c)`
+and `Cause(c)` find, stores no others), and its `Err()` returns, at any time, `nil` or one of them
+(`errSpecX`), the caller lending `levelTok v3rpc.ctxErrLvl`. So every call of `context.Cause(c)` returns
+`nil`, a context error or etcd's no-leader error (`_root_.Perennial.context.wp_CauseX`; the last only
+while etcd's wrapper has its reason but is not cancelled yet), and so does every cause a context made over
+`c` with a nil cause stores (`wp_WithCancelX`, `wp_WithTimeoutX`).
+
+What it excludes: a context made by `WithCancelCause`, `WithDeadlineCause` or `WithTimeoutCause` with
+another cause, or a context of the program's own whose `Err()` returns another error: `net/http`'s
+transport returns `context.Cause` of its child of the request's context (go1.27.3
+`net/http/transport.go:675, 698`), so over such a context `RenewHTTP` returned an error whose `Is` method
+panics (`notes/renewhttp-cause-refuted.md`, `TestRenewHTTPCausePanics`,
+`TestLeaseTimeToLiveFollowerCausePanics`).
+
+Given by: `v3rpc.ctxCauseOk_of_ctxX` (a context with such errors: grpc's run context, a `WithTimeout`
+child), `v3rpc.ctxCauseOk_cc` (etcd's `*cancellableContext`), and `traceutil.Tracer.Start.spec`'s post (a
+`WithValue` link over `c`, or `c`). Taken by `leasehttp.RenewHTTP.spec` and
 `EtcdServer.leaseTimeToLive.spec`. -/
-def v3rpc.ctxCauseOk (c : GoInterfaceOk) : IProp GF := iprop(□ v3rpc.ctxCauseOkRaw c)
+def v3rpc.ctxCauseOk (c : GoInterfaceOk) : IProp GF :=
+  iprop(∃ s : context.ContextDesc (IProp GF),
+    _root_.Perennial.context.isParentX v3rpc.srvErrs (levelTok v3rpc.ctxErrLvl) c s ∗
+    _root_.Perennial.context.errSpecX v3rpc.srvErrs (levelTok v3rpc.ctxErrLvl) c)
 
 instance v3rpc.ctxCauseOk_persistent (c : GoInterfaceOk) :
     Persistent (v3rpc.ctxCauseOk (GF := GF) c) := by
   unfold v3rpc.ctxCauseOk; infer_instance
+
+theorem v3rpc.ctxCauseOk_of_ctxX (c : GoInterfaceOk) (s : context.ContextDesc (IProp GF)) :
+    _root_.Perennial.context.isContextX v3rpc.srvErrs c s ⊢ v3rpc.ctxCauseOk (GF := GF) c := by
+  iintro #H
+  unfold v3rpc.ctxCauseOk
+  iexists s
+  isplitl []
+  · iapply _root_.Perennial.context.isContextX_isParentX $$ H
+  · iapply _root_.Perennial.context.isContextX_errSpecX $$ H
+
+theorem v3rpc.ctxCauseOk_of_std (c : GoInterfaceOk) :
+    v3rpc.ctxStdCause c ⊢ v3rpc.ctxCauseOk (GF := GF) c := by
+  unfold v3rpc.ctxStdCause
+  iintro ⟨%s, #H⟩
+  iapply v3rpc.ctxCauseOk_of_ctxX c { s with PDone := s.PDone }
+  iapply _root_.Perennial.context.isContextX_mono $$ [] [] H
+  · iapply v3rpc.ctxErrs_sub_srv
+  · iintro !> H; iexact H
 
 /-- **A stream handler's context** `c` described by `s` (persistent; k8s 7f-4, T-f): `isContext c s`
 (`Perennial/Proof/context/Base.lean`, `isContextDef`) with its `Err()` clauses weakened:
@@ -154,7 +245,7 @@ instance srvCtxWeak_persistent (c : GoInterfaceOk) (s : context.ContextDesc (IPr
 /-- **A context whose `Done()` callers may take its `Err()`, and that `context` may use as a parent**
 (persistent; k8s 7f-4, Addendum T-j; T-h2 with T-h5's option (A), decided by etcd-grove-81): what
 `waitLeader` and `RenewHTTP` take of their context (`srvCtxWeak` and the child
-`v3rpc.wp_WithTimeout_weak` makes both are one: `ctxDoneErr_of_srvCtxWeak`, `ctxDoneErr_of_child`).
+`v3rpc.wp_WithTimeout_srv` makes both are one: `ctxDoneErr_of_srvCtxWeak`, `ctxDoneErr_of_child`).
 `srvCtxWeak` with the two clauses that name Perennial's `isCancelCtx` stated over
 `context.madeCancelCtx` instead (a `*cancelCtx` `context` made, of whatever stored error, where
 `isCancelCtx`'s invariant has a context error, false of a child made over a done wrapper: T-h1):
@@ -207,7 +298,7 @@ instance v3rpc.ctxDoneErr_persistent (c : GoInterfaceOk) (s : context.ContextDes
     Persistent (v3rpc.ctxDoneErr c s) := by
   unfold v3rpc.ctxDoneErr; infer_instance
 
-/-- **The context `v3rpc.wp_WithTimeout_weak` makes** (persistent; k8s 7f-4, Addendum T-j; T-h2):
+/-- **The context `v3rpc.wp_WithTimeout_srv` makes** (persistent; k8s 7f-4, Addendum T-j; T-h2):
 `ctxDoneErr`'s clauses with a `*timerCtx`'s `Err()`, which takes no `RWMutex` reader slot, so no level
 token (an atomic load of its `err` cell, then `<-c.Done()`, which may briefly take its `mu`, a
 `sync.Mutex`, or wait for the concurrent `cancel` to close `done`): `"#HErr"`, at any time `nil` or a context error or etcd's no-leader error (the
@@ -308,11 +399,7 @@ theorem v3rpc.ctxDoneErr_of_srvCtxWeak (c : GoInterfaceOk) (s : context.ContextD
   · ipureintro; exact Hne
   iintro !> %p #Hp
   iapply HΦ
-  iunfold _root_.Perennial.context.isCancelCtx at Hp
-  icases Hp with ⟨%γ, %P, #Hp⟩
-  ihave ⟨%A, #HA⟩ := _root_.Perennial.context.isCancelCtxOf_A p γ P $$ Hp
-  iapply context.madeCancelCtx_of_isCancelCtx p γ P A
-  iexact HA
+  iapply context.madeCancelCtx_of_isCancelCtx $$ Hp
 
 /-- **A context is a `ctxDoneErr`.** -/
 theorem v3rpc.ctxDoneErr_of_isContext (c : GoInterfaceOk) (s : context.ContextDesc (IProp GF)) :
@@ -322,7 +409,70 @@ theorem v3rpc.ctxDoneErr_of_isContext (c : GoInterfaceOk) (s : context.ContextDe
   iapply srvCtxWeak_of_isContext
   iexact H
 
-/-- **The child `v3rpc.wp_WithTimeout_weak` makes is a `ctxDoneErr`** (its `Err` needs no token: the
+/-- **A context with the errors `srvErrs` is a `ctxChildErr`**: its clauses over the innermost
+`*cancelCtx` in WP form. -/
+theorem v3rpc.ctxChildErr_of_ctxX (c : GoInterfaceOk) (s : context.ContextDesc (IProp GF)) :
+    isPkgInit (PROP := IProp GF) pkg_id.context ∗
+      _root_.Perennial.context.isContextX v3rpc.srvErrs c s ⊢ v3rpc.ctxChildErr (GF := GF) c s := by
+  iintro ⟨#Hpkg, #H⟩
+  iunfold _root_.Perennial.context.isContextX at H
+  icases H with ⟨#HErr, #HPar⟩
+  iunfold _root_.Perennial.context.isParentX at HPar
+  icases HPar with ⟨#HDeadline, #HDone, #HErrDone, %Hstop, #HInner⟩
+  ihave #HI := HInner
+  iunfold _root_.Perennial.context.innerCancelCtxX at HI
+  icases HI with ⟨%pc, %Pp, %Xp, #Hpv, #Hc, -, -⟩
+  unfold v3rpc.ctxChildErr
+  isplitl []
+  · iunfold _root_.Perennial.context.deadlineSpec at HDeadline; iexact HDeadline
+  isplitl []
+  · iunfold _root_.Perennial.context.doneSpec at HDone; iexact HDone
+  isplitl []
+  · iintro !> %Φ - HΦ
+    iapply HErr
+    · itrivial
+    iintro !> %err He
+    iapply HΦ
+    by_cases he : err = GoInterface.nil
+    · ileft; ipureintro; exact he
+    · simp only [he, ↓reduceIte, v3rpc.srvErrs]
+      icases He with ⟨-, #He, -⟩
+      iright; iexact He
+  isplitl []
+  · iintro !> %Φ - HΦ
+    iapply _root_.Perennial.context.ctxValue_Value _ _ _ $$ [$Hpkg $Hpv]
+    iintro !> %w %hw
+    subst hw
+    iapply HΦ
+    simp only [context.madeCancelCtxAny, ↓reduceIte]
+    iexists pc
+    isplitl []
+    · ipureintro; rfl
+    · iapply context.madeCancelCtx_of_X $$ Hc
+  isplitl []
+  · iintro !> %Φ #Hcl HΦ
+    iapply HErrDone $$ Hcl []
+    · itrivial
+    iintro !> %err %ht #He -
+    simp only [v3rpc.srvErrs]
+    iapply HΦ $$ [] He
+    ipureintro; exact context.isTypedErr_ne_nil ht
+  isplitl []
+  · iintro !> %ch #Hd
+    iapply _root_.Perennial.context.cancelCtx_doneFresh $$ Hc Hd
+  isplitl []
+  · isplitl []
+    · ipureintro; exact Hstop
+    · iintro !> %ch %cch %Φ #Hd #Hcch %hne HΦ
+      iapply _root_.Perennial.context.wp_parentCancelCtx_innerX_of
+        _root_.Perennial.sync.atomic.Value.wp_Load v3rpc.srvErrs c s ch cch hne $$ []
+      · iframe #
+      iintro !> %p %Pp' %Xp' #Hp - -
+      iapply HΦ
+      iapply context.madeCancelCtx_of_X $$ Hp
+  · iapply _root_.Perennial.context.isClosedchanInit_of_init $$ Hpkg
+
+/-- **The child `v3rpc.wp_WithTimeout_srv` makes is a `ctxDoneErr`** (its `Err` needs no token: the
 caller's is passed through). -/
 theorem v3rpc.ctxDoneErr_of_child (c : GoInterfaceOk) (s : context.ContextDesc (IProp GF)) :
     v3rpc.ctxChildErr c s ⊢ v3rpc.ctxDoneErr c s := by

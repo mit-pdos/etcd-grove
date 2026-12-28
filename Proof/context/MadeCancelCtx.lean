@@ -6,7 +6,7 @@ context's `Value(&cancelCtxKey)` and `parentCancelCtx` find, in place of Perenni
 whose invariant (`cancelCtxInv`: a stored error is `Canceled`'s or `DeadlineExceeded`'s value) is false
 of a `*timerCtx` made over etcd's require-leader wrapper once it is done (Addendum T-h1). A definition
 since 2026-12-28 (until then an opaque, its law `context.madeCancelCtx_of_isCancelCtx` an axiom):
-Perennial's `isCancelCtxOfA` with the errors stored a parameter `E`, which the predicate hides. Lean-first.
+Perennial's `isCancelCtxOfX`, with the errors `c` stores hidden. Lean-first.
 -/
 module
 
@@ -27,63 +27,11 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- Perennial's `childCancelSpec P k` with the errors `k`'s `cancel` takes a parameter `E` (Perennial's:
-`isCtxErr`). -/
-def context.childCancelSpecE (E : GoInterface → IProp GF) (P : IProp GF) (k : GoInterface) : IProp GF :=
-  match k with
-  | .ok ki => iprop(⌜ki.ty = go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty ∨
-      ki.ty = go.GoType.PointerType _root_.Perennial.context.timerCtx.ty ∨
-      ki.ty = go.GoType.PointerType _root_.Perennial.context.afterFuncCtx.ty⌝ ∗
-    □ (∀ (err cause : GoInterface) (Φ : val → IProp GF),
-      ⌜_root_.Perennial.context.isTypedErr err⌝ -∗ E err -∗ □ P -∗ ▷ Φ #() -∗
-      WP (App (App (App (Val #(methods ki.ty go!"cancel" ki.v)) (Val #false)) (Val #err))
-        (Val #cause)) {{ Φ }}))
-  | .nil => iprop(False)
-
-/-- Perennial's `cancelCtxLockInv c γ P R` (what `c.mu` protects: `children`, `cause`, the other halves of
-the ghost cells) with the children's `cancel` taking the errors `E`. -/
-def context.cancelCtxLockInvE (E : GoInterface → IProp GF) (c : Loc)
-    (γ : _root_.Perennial.context.ContextNames) (P R : IProp GF) : IProp GF :=
-  iprop(∃ (children : GoMap) (cause : GoError) (od : Option GoChan) (closed : Bool),
-    "children" ∷ structFieldRef _root_.Perennial.context.cancelCtx go!"children" c ↦ children ∗
-    "cause" ∷ structFieldRef _root_.Perennial.context.cancelCtx go!"cause" c ↦ cause ∗
-    "Hcl" ∷ (if closed then
-        iprop(_root_.Perennial.context.ContextClosed γ ∗ ⌜children = map.nil⌝)
-      else iprop(dghostVar γ.closedGn (.own (1 : Qp).half) false ∗
-        (⌜children = map.nil⌝ ∨ ∃ M : GMap GoInterface Unit, ownMap children (DFrac.own 1) M ∗
-          □ (∀ (k : GoInterface) (u : Unit), ⌜M !! k = some u⌝ -∗ context.childCancelSpecE E P k)))) ∗
-    "Hod" ∷ (match od with
-      | none => iprop(dghostVar γ.doneGn (.own (1 : Qp).half) (none : Option GoChan) ∗
-          ⌜closed = false⌝)
-      | some ch => iprop(dghostVar γ.doneGn .discard (some ch) ∗
-          (if closed then iprop(True)
-           else ∃ γch, ownBroadcastChan ch γch
-             iprop(P ∗ _root_.Perennial.context.ContextClosed γ) .Pending))) ∗
-    "HR" ∷ R)
-
-/-- Perennial's `cancelCtxInv c γ P A` (the `atomic.Value` cells `done` and `err`) with the error `c`
-stores one of `E` (Perennial's: `isCtxErr`). -/
-def context.cancelCtxInvE (E : GoInterface → IProp GF) (c : Loc)
-    (γ : _root_.Perennial.context.ContextNames) (P : IProp GF) (A : GoInterface → Prop) : IProp GF :=
-  iprop(∃ (od : Option GoChan) (e : GoInterface),
-    "Hdone" ∷ sync.atomic.ownValue (structFieldRef _root_.Perennial.context.cancelCtx go!"done" c)
-      (DFrac.own 1) (_root_.Perennial.context.doneAny od) ∗
-    "Hdg" ∷ (match od with
-      | none => dghostVar γ.doneGn (.own (1 : Qp).half) (none : Option GoChan)
-      | some ch => ∃ γch, _root_.Perennial.context.isContextDone
-          (_root_.Perennial.context.cdesc γ P) ch γch ∗
-          _root_.Perennial.context.doneFresh γ P ch) ∗
-    "Herr" ∷ sync.atomic.ownValue (structFieldRef _root_.Perennial.context.cancelCtx go!"err" c)
-      (DFrac.own 1) e ∗
-    "Hcg" ∷ (if e = interface.nil then dghostVar γ.closedGn (.own (1 : Qp).half) false
-      else iprop(⌜_root_.Perennial.context.isTypedErr e⌝ ∗ E e ∗ □ P ∗
-        _root_.Perennial.context.ContextClosed γ ∗ ⌜A e⌝)))
-
 /-- **The `*cancelCtx` at `c` was made by `context`, or is a zero `cancelCtx` from `reflect.New`**
 (persistent; k8s 7f-4, Addendum T-j; widened 2026-11-26, `notes/axiom-review/madecancelctx-per-index.md`;
-a definition since 2026-12-28): Perennial's `isCancelCtxOfA c γ P A` (`c.mu`'s lock invariant and the
-invariant of the cells `done` and `err`) for some errors `E` that `c` stores and hands to its children's
-`cancel`, where Perennial fixes `E := isCtxErr`. What holds it, in Go. Either:
+a definition since 2026-12-28): Perennial's `isCancelCtxOfX c γ P X` (`c.mu`'s lock invariant and the
+invariant of the cells `done` and `err`) for some errors `X` that `c` stores and hands to its children's
+`cancel` (Perennial's `isCancelCtx`: context errors). What holds it, in Go. Either:
 * `c` was allocated by one of `context`'s allocations of a `cancelCtx` (go1.27.3
   `src/context/context.go`): `withCancel`'s `&cancelCtx{}` (`:278`; `WithCancel` `:241`,
   `WithCancelCause` `:269`, and `WithDeadlineCause`'s `WithCancel(parent)` when the parent's deadline is
@@ -123,10 +71,6 @@ in Perennial):
   the request context and down its own chain; a `reflect.New` zero `*cancelCtx` is never on that
   chain (each context of it needs the `"#HDeadline"` WP of `ctxDoneErr`/`isContext`, which the zero
   value's promoted `Deadline`, a call through its nil `Context`, does not have).
-* `v3rpc.wp_WithTimeout_weak` (TRUSTED axiom): a producer, not a consumer: its premise is
-  `srvCtxWeak parent pd` (Perennial's `isCancelCtx`, not `madeCancelCtx`); its post gives
-  `madeCancelCtx` (`v3rpc.ctxChildErr`) only of the `cancelCtx` embedded in the `*timerCtx` it
-  allocates (`:641`) or of `withCancel`'s (`:278`): made by `context`.
 * `EtcdServer.waitLeader.spec` (premise `v3rpc.ctxDoneErr ctx cd`; proved over the real code):
   its Go only selects on `ctx.Done()`; a verified program gets no points-to and no method spec of
   the found `*cancelCtx` from `madeCancelCtx` (only `context`'s own code opens its lock and invariant),
@@ -137,7 +81,7 @@ in Perennial):
   nothing of the found `*cancelCtx` for the same reason.
 A new consumer is added to this list with its reason.
 
-It says nothing of which errors `c` stores (`E` is hidden; unlike Perennial's `isCancelCtx`, whose
+It says nothing of which errors `c` stores (`X` is hidden; unlike Perennial's `isCancelCtx`, whose
 invariant has them be context errors): a `*timerCtx` made over a parent already done stores the parent's `Err()`,
 which for etcd's require-leader wrapper is `rpctypes.ErrGRPCNoLeader` (Addendum T-h1,
 `TestWithTimeoutWeak`).
@@ -147,17 +91,11 @@ with `reflect` (the type is unexported): a nil pointer (`parentCancelCtx` loads 
 `TestRenewHTTPNilCancelCtxPanics`), or a non-nil copy of a real one (its own `mu` over the real one's
 `children` map: a data race).
 
-Given by: `context.madeCancelCtx_of_isCancelCtx` (every `isCancelCtxOfA` is one, of `context`'s
-allocations or of a `reflect.New` zero value), and the local axiom `v3rpc.wp_WithTimeout_weak` (of
-the new `*timerCtx`'s embedded `cancelCtx`, through `v3rpc.ctxChildErr`'s `"#HValue"` and
-`"#HParentCC"`). No other spec may give it. -/
+Given by: `context.madeCancelCtx_of_X` (every `isCancelCtxOfX` is one, of `context`'s allocations or of a
+`reflect.New` zero value). -/
 def context.madeCancelCtx (c : Loc) : IProp GF :=
-  iprop(∃ (E : GoInterface → IProp GF) (γ : _root_.Perennial.context.ContextNames) (P R : IProp GF)
-      (A : GoInterface → Prop),
-    (∃ γm, sync.isMutex γm (structFieldRef _root_.Perennial.context.cancelCtx go!"mu" c)
-      (context.cancelCtxLockInvE E c γ P R)) ∗
-    inv _root_.Perennial.context.cancelCtxN (context.cancelCtxInvE E c γ P A) ∗
-    _root_.Perennial.context.isClosedchanInit)
+  iprop(∃ (X : _root_.Perennial.context.CtxErrs GF) (γ : _root_.Perennial.context.ContextNames)
+    (P : IProp GF), _root_.Perennial.context.isCancelCtxOfX c γ P X)
 
 instance context.madeCancelCtx_persistent (c : Loc) :
     Persistent (context.madeCancelCtx (GF := GF) c) := by
@@ -190,29 +128,24 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.context.Assumptions]
 
-/-- **Every `*cancelCtx` Perennial's model describes is a `madeCancelCtx`** (k8s 7f-4, Addendum T-j; an
-axiom until 2026-12-28): at `E := isCtxErr` the definition is Perennial's. That includes a `reflect.New`
-zero `cancelCtx` (`reflect.New.spec` with `reflNew_pointsto` gives its points-tos), the second case of
+/-- **Every `*cancelCtx` Perennial's model describes is a `madeCancelCtx`**, whatever errors it stores
+(k8s 7f-4, Addendum T-j; at context errors an axiom until 2026-12-28). That includes a `reflect.New` zero
+`cancelCtx` (`reflect.New.spec` with `reflNew_pointsto` gives its points-tos), the second case of
 `madeCancelCtx`'s docstring. -/
-theorem context.madeCancelCtx_of_isCancelCtx (c : Loc) (γ : _root_.Perennial.context.ContextNames)
-    (P : IProp GF) (A : GoInterface → Prop) :
-    (_root_.Perennial.context.isCancelCtxOfA c γ P A : IProp GF) ⊢ context.madeCancelCtx c := by
-  unfold _root_.Perennial.context.isCancelCtxOfA context.madeCancelCtx
-  iintro ⟨%R, #Hmu, #Hinv, #Hcci⟩
-  have hk : ∀ k : GoInterface, context.childCancelSpecE (GF := GF)
-      _root_.Perennial.context.isCtxErr P k = _root_.Perennial.context.childCancelSpec P k := by
-    intro k; cases k <;> rfl
-  have hl : context.cancelCtxLockInvE (GF := GF) _root_.Perennial.context.isCtxErr c γ P R =
-      _root_.Perennial.context.cancelCtxLockInv c γ P R := by
-    unfold context.cancelCtxLockInvE _root_.Perennial.context.cancelCtxLockInv
-      _root_.Perennial.context.childrenInv
-    simp only [hk]
-    rfl
-  have hi : context.cancelCtxInvE (GF := GF) _root_.Perennial.context.isCtxErr c γ P A =
-      _root_.Perennial.context.cancelCtxInv c γ P A := rfl
-  iexists _root_.Perennial.context.isCtxErr, γ, P, R, A
-  rw [hl, hi]
-  iframe #
+theorem context.madeCancelCtx_of_X (c : Loc) (γ : _root_.Perennial.context.ContextNames)
+    (P : IProp GF) (X : _root_.Perennial.context.CtxErrs GF) :
+    (_root_.Perennial.context.isCancelCtxOfX c γ P X : IProp GF) ⊢ context.madeCancelCtx c := by
+  unfold context.madeCancelCtx
+  iintro #H
+  iexists X, γ, P
+  iexact H
+
+/-- `madeCancelCtx_of_X` for a `*cancelCtx` with context errors. -/
+theorem context.madeCancelCtx_of_isCancelCtx (c : Loc) :
+    (_root_.Perennial.context.isCancelCtx c : IProp GF) ⊢ context.madeCancelCtx c := by
+  unfold _root_.Perennial.context.isCancelCtx _root_.Perennial.context.isCancelCtxOf
+  iintro ⟨%γ, %P, %X, #H, -⟩
+  iapply context.madeCancelCtx_of_X $$ H
 
 /-- `isCancelCtxAny ⊢ madeCancelCtxAny`, by `madeCancelCtx_of_isCancelCtx`. -/
 theorem context.madeCancelCtxAny_of_isCancelCtxAny (v : GoInterface) :
@@ -225,11 +158,7 @@ theorem context.madeCancelCtxAny_of_isCancelCtxAny (v : GoInterface) :
       iexists c
       isplitr
       · ipureintro; exact Hv
-      iunfold _root_.Perennial.context.isCancelCtx at Hc
-      icases Hc with ⟨%γ, %P, #Hc⟩
-      ihave ⟨%A, #HA⟩ := _root_.Perennial.context.isCancelCtxOf_A c γ P $$ Hc
-      iapply context.madeCancelCtx_of_isCancelCtx c γ P A
-      iexact HA
+      iapply context.madeCancelCtx_of_isCancelCtx $$ Hc
     · iintro -; itrivial
   · iintro -; itrivial
 
