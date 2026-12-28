@@ -415,49 +415,81 @@ the statements reach zap's class, which holds its body, and so do 20, 20 and 21 
 Everything that was accepted, or left open, only because no top-level theorem runs `etcdmain.Main` today. None of the theorems may run it before every entry is settled; the packet that makes one do so goes through
 this list. An entry goes when it is settled, and only then. (`etc/omitted-inits.py --check` wants an entry for each `before-main` line of `etc/omitted-inits.txt`.)
 
+**The account of 2026-12-28** (p2-mainarm-gdh, the first packet that runs main: zeldovich-4's hold, #91 8153373965; coordinator-E's ways, 8153410300,
+ruled 8153465320). Each entry says **settled** (with the evidence, at `etc/goose.py`'s etcd pin `3330f4dc6`), **proposed settled** (the evidence is
+written, a reviewer's ruling is awaited), or **open**. Line numbers are of the pin's source, `.lake/goose/etcd/`.
+
 Set by a reviewer:
 
-- **B1**, rafthttp's timeouts (coordinator-E, #102 8041764471; section 14): settle mechanically the load (`durationValue.String` through `fmt`) and the store (`durationValue.Set` through `flag.Value`) of
-  `ConnReadTimeout` and `ConnWriteTimeout`, under the ten axioms that receive their cells.
-- **B2**, `expvar`'s initializer (coordinator-E, #102 8054344586): it publishes `cmdline` and `memstats` and registers `/debug/vars` on `http.DefaultServeMux`; the model does neither. Today nothing shows it. etcd's main
-  serves its own `/debug/vars` on the client port (`embed/etcd.go:770`), which lists every published name, so the model's answer would lack two. Translate the initializer (689 lines of net/http with bodies and a
-  specification of the mux), or show that no specification or client says anything of that answer.
-- **B3**, `golang.org/x/net/trace`'s initializer (the same comment): it registers two handlers on `http.DefaultServeMux`. etcd's main serves its pages only at log level debug (`embed/etcd.go:741`): show that the level of `Args`
-  excludes it, or translate it (1,219 lines).
-- **B3b**, a second call of `promhttp.Handler()` in one process, at a member with a separate metrics address (`embed.serveMetrics`, `embed/etcd.go:873`; coordinator-E, #102 8093745918). The axiom `promhttp.Handler.implOk`
-  uses up `embed.metricsRights`, so it covers the first call only. Go does not panic at the second. Cover it by a reviewed claim, or show that no covered member has such an address (B7's decision).
+- **B1**, rafthttp's timeouts (coordinator-E, #102 8041764471; section 14). **Settled** (coordinator-E, 8153410300): `etc/global-readers/run-rafthttp-flags.sh`
+  in `etc/gates.sh`'s `sec_globalreaders` checks, over every program with etcd's main (examples/ and k8s's members, never skipped), that none of the six
+  functions loads or stores `ConnReadTimeout`/`ConnWriteTimeout` (main's flag values included, `-carriers`); `run-rafthttp-timeouts.sh nomain` covers the
+  packages without main.
+- **B2**, `expvar`'s initializer (coordinator-E, #102 8054344586): it publishes `cmdline` and `memstats` and registers `/debug/vars` on `http.DefaultServeMux`; the model does neither.
+  **Proposed settled** by option (a) (coordinator-E, 8153410300 and 8153465320), the evidence in its line of `etc/omitted-inits.txt`, which keeps the class:
+  - `http.DefaultServeMux` is served by no server that `Args` reaches. Every `Serve` of `embed` and `etcdmain`, with its handler: the peer port,
+    `embed/etcd.go:602-607` (`etcdhttp.NewPeerHandler`, its own `http.NewServeMux`, `etcdhttp/peer.go:62`); the client port, `embed/serve.go:176`/`207`
+    (insecure; `createAccessController` over `createMux`'s own `http.NewServeMux`, `serve.go:404`, whose `/` is `serveClients`' own mux, `etcd.go:772`) and
+    `serve.go:200`/`213` (gRPC); TLS, `serve.go:264`/`288` (not under `Args`: no certificate); the metrics port, `etcd.go:892` (`http.Serve(ml, metricsMux)`, its
+    own mux; never under main: a member with a health address runs `MainLogger`, `examples/etcd/dist/server/server.go:128`); `etcdmain/grpc_proxy.go:278`/`611`
+    only for the `grpc-proxy` subcommand (condition 9 of B15). pprof (`registerPprof`, `etcd.go:742`) goes on the client mux, and only under `--enable-pprof`
+    or `--log-level=debug`, which `Args` does not pass.
+  - The client port's own `/debug/vars` (`etcdhttp.HandleDebug(mux)`, `embed/etcd.go:773`, its only call; `serveVars`, `etcdhttp/debug.go:31`) prints what
+    `expvar.Do` lists, so there the omitted initializer is visible. Nothing says anything of that answer: the handler's body is
+    `etcdhttp.serveVars.body`, an `opaque` with no axiom (`TrustedCode/go_etcd_io/etcd/server/v3/etcdserver/api/etcdhttp.lean:26`), and `etc/stdlog-check.py`
+    fails on any declaration that states something of `serveVars` or `serveVars.body` in a result's modules (its `SV`/`SVB` pins, lines 73, 98-104, 151-152).
+  - The test: `examples/axiomcx/maindebugpaths` runs etcd's main by `server.EtcdMain` (so `Args`) in a process of its own, and asks both listeners:
+    `/debug/vars` is 404 on the peer port and 200 on the client port, with `cmdline` and `memstats`. No other listener mounts `HandleDebug`. (PASS, 2026-12-28, go1.27.3.)
+- **B3**, `golang.org/x/net/trace`'s initializer (the same comment): it registers two handlers on `http.DefaultServeMux`. **Proposed settled** by option (a),
+  the evidence in its line: no server serves `http.DefaultServeMux` (B2); etcd's own pages are registered on the client mux only at log level debug
+  (`registerTrace`, `embed/etcd.go:744-745`), and `Args` passes `--log-level=error`; gRPC's `EnableTracing` is false on every deployed path (etcdmain stores
+  false, `etcdmain/etcd.go:44`; `SetupGlobalLoggers`, `etcdmain/etcd.go:72`, stores true only at log level debug, `embed/config_logging.go:234`; the store is
+  proved, A1, `Proof/runtime/FixCell.lean`, `Proof/google_golang_org/grpc/TracingOff.lean`), so neither `trace`'s handlers nor its `AuthRequest` is consulted.
+  `examples/axiomcx/maindebugpaths`: `/debug/requests` and `/debug/events` are 404 on the peer and the client port (and `/debug/pprof/` too).
+- **B3b**, a second call of `promhttp.Handler()` in one process (`embed.serveMetrics`, `embed/etcd.go:873`; coordinator-E, #102 8093745918). **Settled**
+  (coordinator-E, 8153410300) by B7's decision: a member with a health address always runs `MainLogger` (`server.go:128`, decision 2a), so under main `Args`
+  has no `--listen-metrics-urls` and `serveMetrics` starts nothing.
 - **B4**, the other lines of `etc/omitted-inits.txt` with class `OTHER` and `old` (Frans, #102 8047631011): each translated, or given a reason of an accepted class that was checked.
+  **Open** (Frans's call, via etcd-grove-03). Produced for it: `notes/axiom-review/omitted-inits-b4.md`. 121 lines (118 packages, 3 `skip`s), all already
+  left out of the program today's theorems run; for 104 every Go importer is in the earlier main's closure (main adds no import path), 17 have an importer
+  only in main's closure, each with a proposed class there.
 
-Waiting for a person's decision:
+Waiting for a person's decision (all four decided):
 
-- **B5**, signals: may one arrive (then all of `Etcd.Close` is to be proved), or is none delivered (then the statement says so)? Section 3.
-- **B6**, `NOTIFY_SOCKET`: a trusted model of the send, or `EtcdMain` returns when it is set. Section 4, T5; section 7.
-- **B7**, the metrics listener: with it, a failure to open it runs all of `Etcd.Close` on a running member. Sections 1 and 7.
-- **B8**, the peer port: `embed` serves it through `timeoutConn` with a read timeout, which does not meet the contract of the `Serve` axiom until the fork changes it
-  (`issues/etcd-peer-read-timeout-truncated-header.md`, on the branch of the `Serve` repair).
+- **B5**, signals. **Decided B** (zeldovich): no SIGINT or SIGTERM is delivered, the axiom `os.signal.Notify.implOkQuietSigs` (`Proof/os/signal/ImplOk.lean:44`,
+  an environment claim), discharged in `etcdMainArm_of` (`crash/m1/EtcdMainArmLinked.lean`); etcd's main registers them in `osutil.HandleInterrupts` (`etcdmain/etcd.go:159`,
+  `pkg/osutil/interrupt_unix.go:53`). **Left**: option B says the statement says so; the headers of the three statements do not name it yet. Proposed text
+  (not applied; a statement's docstring needs approval), as a paragraph after the netlink one: "**No SIGINT or SIGTERM is delivered** (a closed-world
+  assumption, like the netlink one): etcd's own `main` stops the member on either (`osutil.HandleInterrupts`), which the proofs do not cover, and the
+  deployments send neither (`os.signal.Notify.implOkQuietSigs`, `Proof/os/signal/ImplOk.lean`)."
+- **B6**, `NOTIFY_SOCKET`. **Settled** (zeldovich's decision): `EtcdMain` returns when it is set (`examples/etcd/dist/server/etcdmain.go`, `notifySocketSet`),
+  proved (`notifySocketSet.lean`; `mainEnvOk`'s `notifySocketClean`).
+- **B7**, the metrics listener. **Settled** (decision 2a): a member with a health address runs `MainLogger`; under main there is no metrics listener (B3b).
+- **B8**, the peer port's `timeoutConn`. **Settled**: the fork's fix is in the pin (`client/pkg/transport/timeout_conn.go`: a failed `Read` keeps failing until
+  the read deadline is set again; `issues/etcd-peer-read-timeout-truncated-header.md`, "Fix"), and `timeoutConn`'s methods are proved
+  (`Proof/go_etcd_io/etcd/client/pkg/v3/transport/timeoutConn__*.lean`), meeting `connReadOk` (`Proof/net/ListenerOk.lean`).
 
 Missing from the model or the proof:
 
-- **B9**, HTTP/1 clients of the client port: `cmux.HTTP1`'s spec covers clients that send the HTTP/2 preface only, and an address has one protocol. A theorem about etcd's main must say that its client
-  addresses serve gRPC clients only, or the protocol must cover both.
-- **B10**, `grpc.EnableTracing`'s store: proved, at the deployed member too, with the approved rule (#102, A1; not landed): section 9.
-- **B11**, `transport.NewTimeoutTransport`'s error must be readable: section 8.
-- **B12**, trusted changes not asked for yet: `GOMAXPROCS` and `NumCPU` (T8), and a bound on `runtime.FDLimit`'s result, which `configureClientListeners` subtracts from and
-  converts to `int`.
-- **B13**, the temporary omissions of section 12.
-- **B14**, the coming fields of the deployment, quota and `StopAfter`: section 13.
-- **B15**, the five packages with very large tables (`notes/axiom-review/omitted-tables/README.md`): that etcd's main reaches none of their readers rests on conditions 7-10 there, read in the source and in
-  `Args`, not checked: no certificate, auto-TLS, discovery, config-file or tracing flag, `http://` client URLs, no subcommand. A change of `Args` must be checked against them. `NO_PROXY` is settled for the etcd and k8s deployments
-  and for etcd's main by coordinator-E's answer (#102 8061829508): only trusted functions read the two tables (`etc/global-readers/run-table-readers.sh`); that run too rests on `Args`' flags.
-- **B16**, four generated instances proved by `sorry`, which `embed`'s initializer (so `etcdmain`'s) reached: `Int64Counter_typed_pointsto` and `Int64Counter_into_val_typed`, and the same two of
-  `Int64UpDownCounter`, of `go.opentelemetry.io/otel/metric`. They say how a value of the type is laid out in memory. The paths: `sdk/trace`'s initializer runs `var _ trace.Tracer = &tracer{}` (`tracer.go:25`), and a `tracer`
-  holds an `observ.Tracer`, which has a field of type `Int64UpDownCounter`; `sdk/trace/internal/observ`'s runs `ErrQueueFull = otelconv.SDKProcessorSpanProcessed{}.AttrErrorType(...)`
-  (`batch_span_processor.go:29`), and that struct holds an `Int64Counter`. Both types are interfaces with the methods
-  `Add(context.Context, int64, ...AddOption)` and `Enabled(context.Context) bool`, and `Code/go_opentelemetry_io/otel/metric.toml` did not import `context`, so goose left them without a definition (an opaque type
-  and `sorry -- axiomatized type`). Removal: add `"context"` to that file's `imports`. All eight synchronous instruments and the three callback types get their definitions; five types of the package stay opaque
-  (`MeterConfig`, `AddConfig`, `RecordConfig`, `ObserveConfig`, `attrOpt`: a field of `attribute`'s type), and no initializer allocates one. It adds no axiom, model or omission, and needs no change to goose or to a proof written by
-  hand. **Done on `p2-su-maininit` as a configuration change that waits for approval** (`/shared/tmp/ps2/p2-su-maininit/request.md`, item 2). The entry goes when that commit lands and
-  `#print axioms etcdmain.wp_initialize'` shows no `sorryAx`.
+- **B9**, HTTP/1 clients of the client port. **Settled** by the closed-world axiom `grpcCliPI_first` (`Proof/google_golang_org/grpc/InvGrpcDialOk.lean:84`,
+  in the deployment collections since this packet): every write to an address that serves gRPC starts with the HTTP/2 preface or writes nothing, so the
+  client port's `cmux.HTTP1()` branch (`serve.go:205`) gets no connection that a spec covers; its docstring lists why each writer of the closed world meets it.
+- **B10**, `grpc.EnableTracing`'s store. **Settled**: landed (A1; `Proof/runtime/FixCell.lean`, `TracingOff.lean`; `d3535e0c88c` for etcd's main's store).
+- **B11**, `transport.NewTimeoutTransport`'s error. **Settled**: landed, `transport.NewTimeoutTransport.implOk` over `implSpecRd`
+  (`Proof/go_etcd_io/etcd/client/pkg/v3/transport/NewTimeoutTransport.lean:44-51`; approved, #102 8088818225, `edddc7df115`).
+- **B12**, `GOMAXPROCS`, `NumCPU`, `FDLimit`. **Settled**: `runtime.GOMAXPROCS.law`/`runtime.NumCPU.law` from Perennial's models (perennial#777, `db38230acba`);
+  `runtime.FDLimit.wp_proofBounded` (`Proof/go_etcd_io/etcd/pkg/v3/runtime/FDLimit.lean:29`, a theorem), taken by `configureClientListeners`.
+- **B13**, the temporary omissions of section 12. **Open**: the five `temporary` lines (T1-T4) are still in `etc/omitted-inits.txt`.
+- **B14**, quota and `StopAfter`. **Settled**: `Args` passes `--quota-backend-bytes` (`MainArg.quota`, `server.Args.spec` proved); the `EtcdMain` path ignores
+  `StopAfter` (section 13's first choice: the member keeps running), and the theorems' proofs cover that path.
+- **B15**, the five packages with very large tables. **Settled for today's `Args`, by reading** (`examples/etcd/dist/server/etcdmain.go`, `Args`): condition 7, no
+  certificate, auto-TLS, discovery or config-file flag, and `EtcdMain` refuses `ETCD_*`; 8, every URL is `http://` (`embed/etcd.go:669`/`675`, `resolveURL`
+  `etcd.go:751`); 9, `args[1]` is `--name=...` (`etcdmain/main.go:29-31`), no `--enable-distributed-tracing` (`embed/etcd.go:242`); 10, `NewKeepAliveListener`'s
+  scheme is the constant `tcp` at its caller outside `grpc-proxy` (`client/pkg/transport/listener.go:123`; the README's 115 is an older line). A change of
+  `Args` must be checked against them again; nothing mechanical does it.
+- **B16**, the four otel `metric` instances proved by `sorry`. **Settled**: `Code/go_opentelemetry_io/otel/metric.toml` imports `context` (line 9), the
+  instruments have their definitions, the five opaque types left (`MeterConfig`, ...) are allocated by no initializer, and no collection reaching etcd's main
+  (`etcd-main`, whose root is `etcdMain_linked_result`, `etcd-robust`, `k8s-robust`, `etcd-dist`, `k8s-dist`) nor `etc/tcb-baseline.txt` has a `sorry`.
 
 ## The client port (tried in Lean, 2026-12-24)
 
