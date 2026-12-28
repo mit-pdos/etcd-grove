@@ -24,11 +24,9 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
-axiom AlarmMember.String.implOk 14582425984862171043
-axiom InternalRaftStringer.String.implOk 12057797779287694235
-axiom RangeRequest.String.implOk 18310834448227895186
-axiom auth.authStore.AuthInfoFromTLS.implOk 17766407195073553442
-axiom auth.tokenSimple.genTokenPrefix.implOk 4655021725778785652
+axiom InternalRaftStringer.String.implOk 10391830893890235323
+axiom auth.authStore.AuthInfoFromTLS.implOk 6306640632702201894
+axiom auth.tokenSimple.genTokenPrefix.implOk 6002727340301893212
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom context.WithValue.wp_core 17828242031325267059
@@ -66,29 +64,28 @@ axiom io.Pipe.wp_proof 8625276813662358691
 axiom io.PipeWriter.CloseWithError.wp_proof 2597053053231332084
 axiom leasehttp.ClientDo.implOk 17527108951201017311
 axiom leasehttp.transportErr_notLeaseNotFoundP 8849939304015240732
-axiom membership.RaftCluster.String.implOk 4563649217660737476
+axiom membership.RaftCluster.String.implOk 16014978888306417793
 axiom probing.NewHandler.implOk 962503667654200790
-axiom prometheus.CounterVec.With.implOk 12836628973970343133
-axiom prometheus.CounterVec.WithLabelValues.implOk 13829217054615214557
-axiom prometheus.GaugeVec.With.implOk 14083388386727698045
-axiom prometheus.GaugeVec.WithLabelValues.implOk 5465725833408397411
-axiom prometheus.HistogramVec.WithLabelValues.implOk 3837808699195105966
-axiom prometheus.histogram.Observe.implOk 11053790657033001837
+axiom prometheus.CounterVec.With.implOk 11778472831453100167
+axiom prometheus.CounterVec.WithLabelValues.implOk 13869767719801075279
+axiom prometheus.GaugeVec.With.implOk 1130636658283583011
+axiom prometheus.GaugeVec.WithLabelValues.implOk 11362236526692348489
+axiom prometheus.HistogramVec.WithLabelValues.implOk 4884540708356933568
+axiom prometheus.histogram.Observe.implOk 8873696383730110657
 axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
-axiom rafthttp.addPeerToProber.implOk 10507642587581240164
+axiom rafthttp.addPeerToProber.implOk 3438768589893744245
 axiom rafthttp.netErrNotRemoved_okP 17360228900899356854
-axiom raftpb.ConfState.String.implOk 2227550398544993634
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 2158197406869011024
-axiom snap.NewMessage.implOk 8454810646266193308
-axiom snap.Snapshotter.ReleaseSnapDBs.implOk 1695664559414753116
-axiom snap.Snapshotter.SaveDBFrom.implOk 5339517854271047477
+axiom snap.NewMessage.implOk 4706937264945745839
+axiom snap.Snapshotter.ReleaseSnapDBs.implOk 4219550994138323129
+axiom snap.Snapshotter.SaveDBFrom.implOk 9202040134695502378
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 15407640525022069911
 axiom transportErrEtcdTree_okP 12996622198390268771
-axiom txnRequestStringer.String.implOk 3262855309402590283
+axiom txnRequestStringer.String.implOk 17183722847840100639
 axiom v3rpc.wp_WithTimeout_weak 18035356594131124206
 axiom zap.Stack.implOk 2905345365510728914
 opaque Perennial.compress.gzip.Reader.Close.impl
@@ -111,9 +108,7 @@ opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observ
 opaque Perennial.github_com.prometheus.client_golang.prometheus.promhttp.Handler.impl
 opaque Perennial.github_com.xiang90.probing.NewHandler.impl
 opaque Perennial.github_com.xiang90.probing.httpHealth.ServeHTTP.impl
-opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.String.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftStringer.String.impl
-opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
@@ -132,7 +127,6 @@ opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrapExistingClusterNo
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL.NewConfigChangeEntries.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.String.impl
-opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
 opaque Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.NewServerHandler.impl
 opaque Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.HandleRPC.impl
 opaque Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.TagRPC.impl

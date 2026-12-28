@@ -2,8 +2,9 @@
 Package initialization of `google_golang_org.protobuf.runtime.protoimpl`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact is `True`. Its initializer initializes its imports (it has no initialized
-variable).
+Its fact (`Proof/google_golang_org/protobuf/PkgInit.lean`): the address of `X` (an `impl.Export`, which
+has no field) is not `nil`. Its initializer allocates it (the allocation gives its points-to, hence the
+address) and initializes its imports.
 -/
 module
 
@@ -48,8 +49,15 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   iframe Hown
   iintro Hown
   wp_auto
+  iapply wp_fupd
+  wp_apply wp_GlobalAlloc (V := google_golang_org.protobuf.internal.impl.Export) X _ as HX
   wp_apply (_root_.Perennial.google_golang_org.protobuf.internal.impl.wp_initialize'_lb _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
+  ihave %Hnn := typedPointsto_not_null _ _ _ $$ HX
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/

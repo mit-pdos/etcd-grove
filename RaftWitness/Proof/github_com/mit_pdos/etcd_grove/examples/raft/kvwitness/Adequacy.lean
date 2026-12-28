@@ -159,6 +159,9 @@ def pkgInitTable : List (GoString × IProp GF) :=
       isPkgInit pkg_id.google_golang_org.protobuf.internal.impl),
    (pkg_id.google_golang_org.protobuf.internal.pragma,
       isPkgInit pkg_id.google_golang_org.protobuf.internal.pragma),
+   -- (2026-12-28) `impl`'s import (the generated `String()`s)
+   (pkg_id.google_golang_org.protobuf.encoding.prototext,
+      isPkgInit pkg_id.google_golang_org.protobuf.encoding.prototext),
    (pkg_id.fmt, isPkgInit pkg_id.fmt),
    (pkg_id.internal.fmtsort, isPkgInit pkg_id.internal.fmtsort),
    (pkg_id.math.rand, isPkgInit pkg_id.math.rand),

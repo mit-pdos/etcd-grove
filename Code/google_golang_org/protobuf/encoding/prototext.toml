@@ -1,0 +1,12 @@
+# protobuf-go's `prototext` from its model (models/protobuf-go/encoding/prototext, project etcd's module_models;
+# 2026-12-28): `MarshalOptions.Format`, the text of every generated message's `String()`, whose model calls
+# the message type's generated `PbModelText` (model.go: the one trusted step). The rest (Marshal, Unmarshal:
+# protobuf-go's reflection code) is not translated.
+translate = ["!*", "MarshalOptions", "MarshalOptions.Format", "MarshalOptions.modelFormat", "pbModelText"]
+imports = ["!*", "google.golang.org/protobuf/internal/pragma",
+  "google.golang.org/protobuf/reflect/protoreflect"]
+# Trusted (TrustedCode/google_golang_org/protobuf/encoding/prototext.lean):
+# - `stuck`, the model's not-modelled point (models/README.md, "Not modelled: stuck"):
+#   `internal.gomodel.Stuck.impl`, as `proto`'s;
+# - `errRecursionDepth`'s initializer, a no-op (its only reader, the decoder, is not translated), as `proto`'s.
+trusted = ["stuck", "errRecursionDepth"]

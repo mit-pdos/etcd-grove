@@ -109,6 +109,10 @@ jobs:
       # Reads the sources only.
       - name: Check RaftTla's generated copies
         run: ./etc/gen-raft-tla.py --check
+      # The specs and proofs of the protobuf model's text methods are what `etc/gen-pbtext-proofs.py`
+      # writes from the translation. Reads the sources only.
+      - name: Check the generated text methods' specs and proofs
+        run: ./etc/gen-pbtext-proofs.py --check
       # `RaftNoAx/` (raft without hand-written axioms, notes/raft-noax-part.md) copies the main
       # tree's modules its closed theorem reaches raft through, and `KvRaft/` (notes/kvraft-part.md)
       # RaftNoAx's, Net's, WalTester's and the main tree's modules kvraft's closure needs: their

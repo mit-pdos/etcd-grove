@@ -90,8 +90,11 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.google_golang_org.protobuf.runtime.protoimpl)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (Val _root_.Perennial.google_golang_org.protobuf.internal.impl.initialize') (Val #())))))))
+  (App (Val _root_.Perennial.google_golang_org.protobuf.internal.impl.initialize') (Val #())))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc X _root_.Perennial.google_golang_org.protobuf.internal.impl.Export.ty)) (Val #()))))))))
 
 opaque EnforceVersion.nonempty_type : NonemptyType.{0}
 def EnforceVersion : Type := EnforceVersion.nonempty_type.type
