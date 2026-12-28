@@ -41,6 +41,7 @@ func Args(c Config) []string {
 		"--initial-cluster-state=new",
 		"--snapshot-count=" + strconv.FormatUint(c.SnapCount, 10),
 		"--snapshot-catchup-entries=" + strconv.FormatUint(c.CatchUp, 10),
+		"--quota-backend-bytes=" + strconv.FormatInt(c.Quota, 10),
 		"--corrupt-check-time=" + time.Duration(c.CorruptCheckTime).String(),
 		"--feature-gates=" + gates,
 		"--max-wals=0",
@@ -75,11 +76,17 @@ func etcdEnvSet() bool {
 	return false
 }
 
+// notifySocketSet says whether NOTIFY_SOCKET is set: etcd's main notifies that socket (systemd's readiness
+// protocol, daemon.SdNotify) once the member is ready, which the proofs do not cover yet.
+func notifySocketSet() bool {
+	return os.Getenv("NOTIFY_SOCKET") != ""
+}
+
 // EtcdMain runs the member c by etcd's own main (etcdmain.Main) on the command line Args(c), after the
 // checks of the environment that MainLogger's callers rely on. etcd's main never returns: it exits the
 // process on an error.
 func EtcdMain(c Config) {
-	if proxyEnvSet() || etcdEnvSet() || !inCluster(c) {
+	if proxyEnvSet() || etcdEnvSet() || notifySocketSet() || !inCluster(c) {
 		return
 	}
 	etcdmain.Main(Args(c))

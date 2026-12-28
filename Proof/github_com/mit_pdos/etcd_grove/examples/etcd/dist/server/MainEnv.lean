@@ -33,8 +33,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 def etcdEnvClean : IProp GF :=
   iprop(⌜Fs.EnvIs (L := hG.goose_localGS) (fun e => ∀ n : GoString, go!"ETCD_" <+: n → e n = [])⌝)
 
+/-- **`NOTIFY_SOCKET` is not set** in the process's environment (it reads empty): etcd's `main` then notifies nobody of its readiness
+(`daemon.SdNotify`'s early return; `notifySocketSet`, decided 2026-12-28). -/
+def notifySocketClean : IProp GF :=
+  iprop(⌜Fs.EnvIs (L := hG.goose_localGS) (fun e => e go!"NOTIFY_SOCKET" = go!"")⌝)
+
 /-- **What `EtcdMain` has checked of the environment** when it calls etcd's `main`. One conjunct for each check of the wrapper. -/
-def mainEnvOk : IProp GF := iprop(http.noProxyEnv (hG := hG) ∗ etcdEnvClean (hG := hG))
+def mainEnvOk : IProp GF := iprop(http.noProxyEnv (hG := hG) ∗ etcdEnvClean (hG := hG) ∗ notifySocketClean (hG := hG))
 
 variable [sem : go.Semantics] [main_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Assumptions]
 

@@ -7,6 +7,7 @@ module
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.EtcdMain
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Args
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.etcdEnvSet
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.notifySocketSet
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.proxyEnvSet
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.inCluster
 
@@ -34,13 +35,15 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server
 theorem EtcdMain.wp_proof (Q : IProp GF) (c : server.Config) (ps : List server.Peer)
     (wp_proxyEnvSet : proxyEnvSet.spec (GF := GF) (hG := hG))
     (wp_etcdEnvSet : etcdEnvSet.spec (GF := GF) (hG := hG))
+    (wp_notifySocketSet : notifySocketSet.spec (GF := GF) (hG := hG))
     (wp_inCluster : inCluster.spec (GF := GF) (hG := hG))
     (wp_Args : Args.spec (GF := GF) (hG := hG))
     (hMain : mainRuns (hG := hG) Q c ps) :
     EtcdMain.spec (GF := GF) (hG := hG) Q c ps := by
-  intro _ _ _ hHealth hcorrupt hret
+  intro _ _ _ hcorrupt hret
   have hP := @wp_proxyEnvSet ‹_› ‹_› ‹_›
   have hE := @wp_etcdEnvSet ‹_› ‹_› ‹_›
+  have hN := @wp_notifySocketSet ‹_› ‹_› ‹_›
   wp_start as ⟨#Hcl, HQ⟩
   ihave #Htl : isPkgInit (PROP := IProp GF) pkg_id.internal.testlog $$ []
   · iPkgInit
@@ -55,16 +58,21 @@ theorem EtcdMain.wp_proof (Q : IProp GF) (c : server.Config) (ps : List server.P
   | true => wp_auto; iapply HΦ; itrivial
   | false =>
   wp_auto
+  wp_apply hN $$ Htl as %b4 Hns
+  cases b4 with
+  | true => wp_auto; iapply HΦ; itrivial
+  | false =>
+  wp_auto
   wp_apply wp_inCluster $$ Hcl as %b3 -
   cases b3 with
   | false => wp_auto; iapply HΦ; itrivial
   | true =>
   wp_auto
-  wp_apply wp_Args c ps hHealth hcorrupt hret $$ [] as %sl Hsl
+  wp_apply wp_Args c ps hcorrupt hret $$ [] as %sl Hsl
   · iframe #
   imod ownSlice_persist $$ Hsl with #Hsl
   simp only [Bool.false_eq_true, ↓reduceIte]
-  wp_apply hMain sl $$ [Hproxy Henv HQ] as %v Hf
+  wp_apply hMain sl $$ [Hproxy Henv Hns HQ] as %v Hf
   · iunfold mainEnvOk
     iframe
     iframe #

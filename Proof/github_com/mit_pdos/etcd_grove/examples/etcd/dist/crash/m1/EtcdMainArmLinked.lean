@@ -12,9 +12,12 @@ member `Stage1.memberI` (`Stage1.etcdMainArm_of`):
 
 What it takes, besides the premises `Stage1.etcdMain_linked` has (`Stage1.EtcdMainOpen`):
 * `laws`: `etcdmain.MainLaws` at the member's rows, and the right to listen on its two addresses from its start facts
-  (`Stage1.mainLaws.law`): the Go laws other agents prove;
-* `lvl`: the default log level's points-to from `logutil`'s package fact (on `p2-su-wrapper` `d87b1d5f220`, approved, not on this base);
-* `args`: `server.Args.spec`, **false of today's Go text** (`Args` passes no `--quota-backend-bytes`; `Spec/.../server/Args.lean`);
+  (`Stage1.mainLaws.law`): the Go laws other agents prove. They may assume (B5) that no SIGINT/SIGTERM is sent (`os.signal.NotifyQuiet.spec
+  quietSigs`, given here from the trust-boundary axiom `os.signal.Notify.implOkQuietSigs`) and (B6) that `NOTIFY_SOCKET` is unset (given here
+  from the wrapper's check `notifySocketSet`);
+* `lvl`: the default log level's points-to from `logutil`'s package fact (on `p2-su-wrapper` `d87b1d5f220`, approved, not on this base).
+
+`server.Args.spec` is proved (`Args.wp_linked`, with the quota since 2026-12-28).
 
 and the member has no health address (`hnh`: `etcdMain_linked` runs `main` without `--listen-metrics-urls`, which `Args` passes otherwise). A member with
 one is not covered: its arm stays a hypothesis whole (`Robust.EtcdMainArm`), in `etcd_safe_of_mainLaws`.
@@ -30,6 +33,13 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Etc
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.etcdEnvSet
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.proxyEnvSet
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.inCluster
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.notifySocketSet
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Args
+public import Proof.strconv.FormatBool
+public import Proof.strconv.FormatInt
+public import Proof.strconv.FormatUint
+public import Perennial.Proof.time.Link
+public import Proof.os.signal.Notify
 public import Proof.os.EnvironLinked
 public import Proof.os.GetenvLinked
 public import Perennial.Proof.strings.HasPrefix
@@ -61,11 +71,15 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server
 theorem etcdEnvSet.wp_linked : etcdEnvSet.spec (GF := GF) (hG := hG) :=
   etcdEnvSet.wp_proof os.Environ.wp_linked (_root_.Perennial.strings.HasPrefix.wp_proof _root_.Perennial.internal.stringslite.HasPrefix.wp_proof)
 
-/-- `EtcdMain(c)`, linked but for `Args` (`wp_Args`) and etcd's `main` (`hMain`). -/
-theorem EtcdMain.wp_linked (Q : IProp GF) (c : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (ps : List github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Peer) (wp_Args : Args.spec (GF := GF) (hG := hG))
+theorem Args.wp_linked : Args.spec (GF := GF) (hG := hG) :=
+  Args.wp_proof strconv.FormatBool.wp_proof strconv.FormatInt.wp_proof strconv.FormatUint.wp_proof _root_.Perennial.time.Duration.wp_String
+
+/-- `EtcdMain(c)`, linked but for etcd's `main` (`hMain`). -/
+theorem EtcdMain.wp_linked (Q : IProp GF) (c : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (ps : List github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Peer)
     (hMain : mainRuns (hG := hG) Q c ps) :
     EtcdMain.spec (GF := GF) (hG := hG) Q c ps :=
-  EtcdMain.wp_proof Q c ps (proxyEnvSet.wp_proof os.Getenv.wp_linked) etcdEnvSet.wp_linked inCluster.wp_proof wp_Args hMain
+  EtcdMain.wp_proof Q c ps (proxyEnvSet.wp_proof os.Getenv.wp_linked) etcdEnvSet.wp_linked (notifySocketSet.wp_proof os.Getenv.wp_linked)
+    inCluster.wp_proof Args.wp_linked hMain
 
 end linked
 end etcd_dist.server
@@ -91,16 +105,21 @@ variable [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEnt
 
 /-- **The Go laws of etcd's `main` at member `i`** (the hypothesis `Stage1.etcdMain_linked` takes, `hlaws`, for every generation, configuration, log level
 and floor), with the right to listen on the member's two addresses (`etcdMain_linked`'s rows `Ap [httpURL cv.Peer'] ∗ lisAddrProto cv.Client' P Q`) from its
-start facts. `Ap`, `P`, `Q`, `Lp`, `V`, `W0` are the provers' choice. -/
+start facts. `Ap`, `P`, `Q`, `Lp`, `V`, `W0` are the provers' choice. The laws may assume two facts of the environment, which `etcdMainArm_of` gives:
+nobody sends SIGINT or SIGTERM (B5, `NotifyQuiet.spec quietSigs`: an assumption for now, `os.signal.Notify.implOkQuietSigs`), and `NOTIFY_SOCKET` is
+unset (B6: `EtcdMain` checked it). After the rebase onto `p2-serveclients`, they are `etcdmain.MainLaws`' fields `notifyQuiet` and `notifySocketUnset`
+(whose definition is this second premise). -/
 abbrev Stage1.mainLaws.law (Addr : IProp etcdDistGF) (lm : lease.Mode) (pub : Bool) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (cv : server.Config) (lvl : GoString) (high : List EntryModel),
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     ∃ (Ap : List _root_.Perennial.net.url.URL → IProp etcdDistGF) (P Q : GoString → Proto etcdDistGF)
       (Lp : GoInterface → IProp etcdDistGF) (V W0 : Loc → IProp etcdDistGF),
+      (os.signal.NotifyQuiet.spec (GF := etcdDistGF) (hG := hG) os.signal.quietSigs →
+       Fs.fsEnv (L := hG.goose_localGS) go!"NOTIFY_SOCKET" = [] →
       etcdmain.MainLaws (GF := etcdDistGF) (hG := hG) Ap cv.Client' P Q Lp
         (Robust.memberStartedRow c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high) V (etcdmain.serving W0)
-        (Stage1.memberRet d L cv lvl W0) ∧
+        (Stage1.memberRet d L cv lvl W0)) ∧
       (configRepr cv d i ∗ memberDistFacts c d bl i Addr ⊢ |={⊤}=> Ap [httpURL cv.Peer'] ∗ lisAddrProto cv.Client' P Q)
 
 /-- **What the second arm takes that no proof gives yet** (see the file header). -/
@@ -109,7 +128,6 @@ structure Stage1.EtcdMainOpen (Addr : IProp etcdDistGF) (lm : lease.Mode) (pub :
   lvl : ∀ L : GooseLocalGS etcdDistGF, letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain -∗
       ∃ lvl : GoString, globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl
-  args : ∀ L : GooseLocalGS etcdDistGF, server.Args.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
 
 /-- **`etcdmain.Main(args)` from a started generation**: `Stage1.etcdMain_linked`'s call, from what `Robust.memberGenL_startE` leaves of the member's
 crash invariant (the cluster's facts, the machine's directories and the member's data directory lent, the run of the generation slot) instead of the
@@ -353,9 +371,16 @@ noncomputable def Stage1.etcdMainArm_of (actual : Deployment) (Addr : IProp etcd
       rw [hQd]
       iintro %Ψ ⟨Henvok, #Hargs, HQ⟩ HΨ
       iunfold server.mainEnvOk at Henvok
-      icases Henvok with ⟨#Hpx, Hclean⟩
+      icases Henvok with ⟨#Hpx, Hclean, Hns⟩
       iunfold server.etcdEnvClean at Hclean
       icases Hclean with %hclean
+      iunfold server.notifySocketClean at Hns
+      icases Hns with %hns
+      -- B6: `NOTIFY_SOCKET` is unset, as `EtcdMain` checked (`notifySocketSet`).
+      have hns' : Fs.fsEnv (L := (⟨fl, lctx, nh, gs, th, cr⟩ : GooseLocalGS etcdDistGF)) go!"NOTIFY_SOCKET" = [] := hns.get
+      -- B5: for now we assume no SIGINT/SIGTERM is sent (the trust-boundary axiom `os.signal.Notify.implOkQuietSigs`, through
+      -- `os.signal.Notify.wp_proofQuietSigs`); this should be generalized later to support the signals etcd expects to potentially receive.
+      have hlaws := hlaws os.signal.Notify.wp_proofQuietSigs hns'
       have henv : ∀ n : GoString, go!"ETCD_" <+: n → Fs.fsEnv (L := (⟨fl, lctx, nh, gs, th, cr⟩ : GooseLocalGS etcdDistGF)) n = [] := hclean.get
       icases HQ with ⟨#Hcf', #Hos', #Hsi', HD, Hrun, Hown, Htok, Hsp, Hap, #Hac', #Hpk', #Hmain', #Hlvl', #Hcfg', #Hdf', #Hhigh', #Hcap'⟩
       ihave Hwp := Stage1.etcdMain_started c d bl i Addr Hd hcret hb Henv hlx hprefix hs Hfips pub (⟨fl, lctx, nh, gs, th, cr⟩ : GooseLocalGS etcdDistGF) rfl ht core lvl go!"etcd" argsSl tbl σ0 high
@@ -372,8 +397,8 @@ noncomputable def Stage1.etcdMainArm_of (actual : Deployment) (Addr : IProp etcd
       iintro %v Hf
       iexfalso
       iexact Hf
-    have hEM := server.EtcdMain.wp_linked (hG := hG) Qd cv (d.members.map peerOf) (hO.args (⟨fl, lctx, nh, gs, th, cr⟩ : GooseLocalGS etcdDistGF)) hMR
-    iapply (hEM hHealth hcorr hretn) $$ [HD Hrun Hown Htok Hsp Hap] HΦ
+    have hEM := server.EtcdMain.wp_linked (hG := hG) Qd cv (d.members.map peerOf) hMR
+    iapply (hEM hcorr hretn) $$ [HD Hrun Hown Htok Hsp Hap] HΦ
     iframe Hpk Hcl
     rw [hQd]
     iframe Hcf Hos Hsi HD Hrun Hown Htok Hap Hac Hmain Hlvl Hcfg Hdf Hhigh Hcap Hpk
@@ -385,7 +410,7 @@ end member
 
 
 /-- **The second arm's open inputs, at every member** (mainarm, 2026-12-28; see the file header): a member with no health address
-gets `Stage1.EtcdMainOpen` (etcd's `main` laws at its rows, the log level's points-to, `Args`'s spec) at some `pub`; a member with one,
+gets `Stage1.EtcdMainOpen` (etcd's `main` laws at its rows, the log level's points-to) at some `pub`; a member with one,
 which `Stage1.etcdMain_linked` does not cover, its arm whole. The hypothesis `etcd_safe_of_mainLaws` takes for the members of a
 deployment without Maintenance clients. -/
 abbrev Stage1.distMainOpen.law : Prop :=
