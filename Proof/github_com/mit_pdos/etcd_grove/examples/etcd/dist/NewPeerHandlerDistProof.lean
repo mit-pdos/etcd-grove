@@ -143,7 +143,7 @@ theorem NewPeerHandler_dist.wp_proofG
     (hMem : etcdhttp.peerMembersHandler.ServeHTTP.spec (GF := GF) (hG := hG) etcdhttp.rcClusterOk)
     (hVerH : etcdhttp.versionHandler.spec (GF := GF) (hG := hG)) :
     NewPeerHandler_dist.specG (GF := GF) (hG := hG) := by
-  intro _ HL lg s γn id τ on E ρ pa hDd hdir hgo Hk Htie
+  intro _ HL lg s γn id τ on E ρ pa hDd hdir hlans hgo Hk Htie
   have hown : (netRh γn).owner pa = id := by
     rw [netRh_owner]; exact netOwner_of_mem γn.dir hDd id pa hdir
   have HT : 6 ≤ threadBound GF := by
@@ -181,7 +181,7 @@ theorem NewPeerHandler_dist.wp_proofG
     iexact HrcG
   -- `NewPeerHandler`'s body
   wp_auto
-  wp_apply (hRaft hgo s γn id τ pa hown) $$ [] as %hr ⟨%Hrreg, #Hrh⟩
+  wp_apply (hRaft hgo s γn id τ pa hlans hown) $$ [] as %hr ⟨%Hrreg, #Hrh⟩
   · iframe #
   (try wp_auto)
   -- (lease timing S5 stage B) the lease handler's views at the deployment's auth setting `ρ.kv.au`
@@ -227,7 +227,7 @@ theorem NewPeerHandler_dist.wp_proofG
     isplitr
     · ipureintro; exact Hlreg
     iintro !> %pats
-    iapply Hlh $$ %(raftHttpNet (netRh γn)) %pa %pats %(leasehttp.raftProto_leaseProtoOk (netRh γn))
+    iapply Hlh $$ %(raftHttpNet (netRh γn)) %pa %pats %(leasehttp.raftProto_leaseProtoOk (netRh γn) hlans)
   ihave #Hhkvr := etcdhttp.routeOk_one (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)
     iprop(▷ (levelTok 0 ∗ srvAttachRes s γg E.γ E.γlv nv)) hkvPath hh $$ [HLhkv Hhh]
   · iframe HLhkv
@@ -243,7 +243,7 @@ theorem NewPeerHandler_dist.wp_proofG
     iintro !> %pats
     iapply Hdh $$ %(raftHttpNet (netRh γn)) %pa %pats %(dgProtoOk_raft (netRh γn))
   wp_apply (hNPH hgo (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok) lg s v.cluster
-    hr hl hh hd (etcdhttp.peerMuxAnsOk_raft (netRh γn)) Hrreg) $$ [] as %h #Hh
+    hr hl hh hd (etcdhttp.peerMuxAnsOk_raft (netRh γn) hlans) Hrreg) $$ [] as %h #Hh
   · iframe #
   (try wp_auto)
   iapply HΦ

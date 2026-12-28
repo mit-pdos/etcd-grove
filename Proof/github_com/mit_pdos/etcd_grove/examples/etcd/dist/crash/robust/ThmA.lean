@@ -321,6 +321,12 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
           (memberClD c d boot).issued (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs
           (memberClD c d boot).gen false)
         iexact Hcf'
+      ihave %hla : ⌜(memberClD c d boot).γ.lans = true⌝ $$ []
+      · iunfold memberCrash.memberClusterFacts at Hcf'
+        iapply (etcdstart.clusterFacts_lans (memberClD c d boot).γ (memberClD c d boot).γk
+          (memberClD c d boot).issued (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs
+          (memberClD c d boot).gen false)
+        iexact Hcf'
       iunfold memberDistFacts at Hdf
       icases Hdf with ⟨#Hpaf, #Hat, #Hnbg⟩
       -- (#84 S4) the member's network names (`memberNet` at the cluster's stream registry `c.net`; `srvNet` reads no
@@ -328,6 +334,8 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
       obtain ⟨γn, hγn⟩ : ∃ γn : NetNames etcdDistGF, γn = memberNet (hG := hG) c.net (dirD d) c.γ c.γk := ⟨_, rfl⟩
       have Hγndir : γn.dir = dirD d := by rw [hγn]; rfl
       have HγnN0 : γn.N = srvNet c.γ := by rw [hγn]; rfl
+      -- (2026-12-28) the members' lease answers, the cluster's
+      have Hlans : c.γ.lans = true := hla
       ihave #Hown : http.httpProtoAtG (Gg := hG.goose_globalGS) m.peer (raftProto (netRh γn)) $$ []
       · rw [hγn]
         iapply (peerFactAt c.net c.γ c.γk d (memberIdD d i) m.peer Hdir)
@@ -494,7 +502,7 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
           (memberIdD d i) lm (c.view d.cfg.auth) high
           iprop(startBoth d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high ∗
             healthAddrAt (d.cfg.auth || m.mayStop) m.health g (c.view d.cfg.auth).kv)
-          (startClaimed d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high) HγnN0 Hγndir Hwf hm Hdir dfL (server.needPub lm g) Addr chk hStB
+          (startClaimed d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high) HγnN0 Hγndir Hlans Hwf hm Hdir dfL (server.needPub lm g) Addr chk hStB
           (fun h => by simpa [Member.mayStop] using h) (fun h => by rw [hw h]) hServeC
           -- (#102 item 9) the health endpoints, from the KV floor's claim
           (fun st hstM s ρ E₀ γl hc _ => memberHealth_floor EtcdServer.wp_Alarms d.cfg.auth true s ρ E₀ lg γn (memberIdD d i) lm γl g

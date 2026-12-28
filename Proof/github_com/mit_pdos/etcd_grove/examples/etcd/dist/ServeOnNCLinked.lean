@@ -404,9 +404,9 @@ theorem Serve_dist.specOnN_holds [HasExt reflectExt] [_root_.Perennial.net.Assum
 
 /-- **`etcdstart.Serve` on a member machine, proved** (#98 Serve_dist lead, 2026-12-19): `Serve_dist.specN` from its
 two halves `specOnNP_holds` and `specOffNP_holds`, at the linked TTL contract `EtcdServer.wp_leaseTimeToLivePeer`
-(`leaseTimeToLive.specPeer`, from the trust-boundary axiom `EtcdServer.leaseTimeToLive.implOk_peerProto`). A theorem
+(`leaseTimeToLive.specPeer`, a theorem since 2026-12-28, until then from the axiom `leaseTimeToLive.implOk_peerProto`). A theorem
 since 2026-12-19, under the deployment premise `leasePeersOk` until narrow R1 (2026-12-21), which replaced it by
-`implOk_peerProto` (the member's peer URLs answer raft's peer protocol, which `isServerReqM` already carries); until
+`specPeer` (the member's peer URLs answer raft's peer protocol, which `isServerReqM` already carries); until
 2026-12-19 the trust-boundary axiom of the same name (`Proof/.../etcd/dist/ServeDist.lean`, deleted; its docstring, in
 git history, says why each entry of the table is true of Go), whose text lacked `leasePeersOk` (coordinator-E #92
 7587499593: false of Go without it, a follower's `LeaseTimeToLive` forwarding to the leader's peer URLs,

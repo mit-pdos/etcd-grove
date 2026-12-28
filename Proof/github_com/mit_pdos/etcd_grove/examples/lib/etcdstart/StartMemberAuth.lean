@@ -52,6 +52,8 @@ theorem StartMemberAuth.wp_proof
   -- the peer address's listen right and raft protocol, out of the fresh bundle (to `net.Listen` and
   -- `http.Serve`); the rest to `NewServer`
   icases memberFreshRes_peer _ _ _ _ rfl $$ Hfresh with ⟨⟨Haddr, Hpown⟩, Hfresh⟩
+  iunfold raftPeerAt at Hpown
+  icases Hpown with ⟨%Hlans, Hpown⟩
   iunfold bootPremiseOn at Hboot
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   iunfold memberBootOn at Hmb
@@ -159,7 +161,7 @@ theorem StartMemberAuth.wp_proof
   have Hown : (netRh γn).owner peerAddr = id := by
     rw [netRh_owner]
     exact netOwner_of_mem γn.dir (by rw [Hγn2]; exact Hdirok.2.1) id peerAddr (by rw [Hγn2]; exact Hdir)
-  wp_apply (wp_RaftHandler Hmux srv γn id τ peerAddr Hown) as %h ⟨%_, Hh⟩
+  wp_apply (wp_RaftHandler Hmux srv γn id τ peerAddr Hlans Hown) as %h ⟨%_, Hh⟩
   · iframe #
   (try wp_auto)
   wp_apply wp_fork $$ [Hlis Hh HServeR]

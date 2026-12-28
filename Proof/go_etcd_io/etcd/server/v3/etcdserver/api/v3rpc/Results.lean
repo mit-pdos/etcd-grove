@@ -3092,7 +3092,7 @@ theorem leaseLeases_handler [HasExt reflectExt] :
   LeaseServer.wp_LeaseLeases
 
 /-- **The lease-read contract, discharged** (`raftLeaseRead_of_server` at the linked results), under
-the deployment premise `leasePeersOk` (the trust-boundary `leaseTimeToLive`'s). -/
+the deployment premise `leasePeersOk` (`leaseTimeToLive`'s). -/
 theorem raftLeaseRead_server [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γl : GName) (cs ms : w64) (hT : threadBound GF ≤ 2 ^ 30 - 1) (hR : receiptBound GF ≤ 2 ^ 62)
     (hP : leasePeersOk) :

@@ -226,7 +226,10 @@ def clusterFacts (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName) (
     srvPropMint ⟨γ, [], W64 0⟩ γk.ids ∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued ∗
     kvInv ⟨γ, [], W64 0⟩ γk ∗
     -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction (auth on: no pin)
-    kvWlIsM on γk none)
+    kvWlIsM on γk none ∗
+    -- (2026-12-28) a member may answer the peers' `/leases/internal` (every deployment's members serve etcd's peer
+    -- handler)
+    ⌜γ.lans = true⌝)
 
 instance clusterFacts_persistent (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName)
     (on : Bool) : Persistent (clusterFacts (GF := GF) γ γk issued cnt wn fs gen on) := by
@@ -235,7 +238,12 @@ instance clusterFacts_persistent (γ : SrvRaft) (γk : KVNames) (issued cnt wn f
 /-- The cluster's workload pin, out of its facts. -/
 theorem clusterFacts_pin (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName) (on : Bool) :
     clusterFacts (GF := GF) γ γk issued cnt wn fs gen on ⊢ kvWlIsM on γk none := by
-  iintro #H; iunfold clusterFacts at H; icases H with ⟨-, -, -, -, -, -, #Hp⟩; iexact Hp
+  iintro #H; iunfold clusterFacts at H; icases H with ⟨-, -, -, -, -, -, #Hp, -⟩; iexact Hp
+
+/-- A member of the cluster may answer the peers' `/leases/internal`, out of the cluster's facts. -/
+theorem clusterFacts_lans (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName) (on : Bool) :
+    clusterFacts (GF := GF) γ γk issued cnt wn fs gen on ⊢ ⌜γ.lans = true⌝ := by
+  iintro #H; iunfold clusterFacts at H; icases H with ⟨-, -, -, -, -, -, -, %Hp⟩; ipureintro; exact Hp
 
 /-- **Member `id`'s slice of the cluster's allocation** (D7: what the deployment's start gives member
 `id` alone; heap-free): its prefix's claims entry and key fact (at its store's index `x`), its node's
@@ -316,7 +324,8 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
       with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, #Hpin, %Hγ, %HnoSnap, %Hleaders, #Hsrl, #Hkv, Hetcd, #Hcl, #H0, #Hpm,
         #Hrc, Hms, Hwns, Htoks, Hspr, Hdar⟩
     obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hau, hclk, hlt⟩ := Hγ
-    have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1 h)
+    have hla : γ.lans = true := HnoSnap.2
+    have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1.1 h)
     have hpo : kvPfxOk γk := kvPfxOk_of_apart γk ids id0 hid0 hgp hgps (fun h => hap (hklg ▸ h))
     ihave Hms := (BigSepL.bigSepL_perm hperm).1 $$ Hms
     ihave Hwns := (BigSepL.bigSepL_perm hperm).1 $$ Hwns
@@ -340,6 +349,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     · iunfold clusterFacts
       rw [kvWlIsM_false]
       iframe #
+      ipureintro; exact hla
     iunfold memberSlice
     iapply BigSepL.bigSepL_sep_eqv.2
     isplitl [Hms]
@@ -362,7 +372,8 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
       with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %HnoSnap, %Hleaders, #Hsrl, #Hkv, -, Hetcd, Hah, #Hcl, #H0, #Hpm,
         #Hrc, Hms, Hwns, Htoks, Hspr, Hdar⟩
     obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hrl, hau, hclk, hlt⟩ := Hγ
-    have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1 h)
+    have hla : γ.lans = true := HnoSnap.2
+    have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1.1 h)
     have hpo : kvPfxOk γk := kvPfxOk_of_apart γk ids id0 hid0 hgp hgps (fun h => hap (hklg ▸ h))
     ihave Hms := (BigSepL.bigSepL_perm hperm).1 $$ Hms
     ihave Hwns := (BigSepL.bigSepL_perm hperm).1 $$ Hwns
@@ -387,7 +398,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     isplitr
     · iunfold clusterFacts
       iframe #
-      iunfold kvWlIsM; ipureintro; rfl
+      iunfold kvWlIsM; ipureintro; exact ⟨rfl, hla⟩
     iunfold memberSlice
     iapply BigSepL.bigSepL_sep_eqv.2
     isplitl [Hms]
@@ -668,12 +679,13 @@ theorem memberStartRes_split (n p : GoString) (c : Option GoString) :
     memberStartRes (GF := GF) n ⟨some p, c⟩ ⊢
       (netAddrFree p ∗ http.proxyOk p) ∗ (∀ γn : NetNames GF,
         (http.httpAddrFree p ∗ http.httpProtoAtG p (raftProto (netRh γn))) -∗
-          peerAddrsOk γn -∗ memberFreshRes n ⟨some p, c⟩ γn) := by
-  simp only [memberStartRes, memberFreshRes]
+          peerAddrsOk γn -∗ ⌜γn.N.lans⌝ -∗ memberFreshRes n ⟨some p, c⟩ γn) := by
+  simp only [memberStartRes, memberFreshRes, raftPeerAt]
   iintro ⟨#Hv, WaHw, Hf, Hc, -⟩
   iframe Hf
-  iintro %γn Ho #Hpao
+  iintro %γn ⟨Ho, #Hp⟩ #Hpao %Hla
   iframe; iframe #
+  try (ipureintro; exact Hla)
 
 /-- **The start is over, out of the start bundles of at least one member** (persistent). -/
 theorem memberStartRes_overs (ms : List (GoString × GoString × Option GoString)) (hms : ms ≠ []) :
@@ -739,6 +751,7 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
       (fun h => nomatch h) clk) $$ Htie
     with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, -, %hlt, %Hγ, #Hf, Hsl, Hspr, -, Hetcd⟩
   ihave #Hpin := clusterFacts_pin γ γk issued cnt wn fs gen false $$ Hf
+  ihave %hla := clusterFacts_lans γ γk issued cnt wn fs gen false $$ Hf
   obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, HnoSnap, hgps, hau⟩ := Hγ
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hetcd
   imod (memberBoots_of γ ps ctxs (LogEntry.toEntries boot 0) issued cnt wn fs gen γk (ΦsOf ids idx) γm idx
@@ -748,6 +761,7 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
     $$ Hmarsh Hf Hsl Hspr with ⟨%gs, %Hgs, Hbs⟩
   -- the raft network, each peer address reserved for the raft protocol
   imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #Hreg⟩
+  have Hlans : γn.N.lans := by rw [Hγn.1]; exact hla
   have Hd0' : γn.dir 0 = [] := by rw [Hγn.2]; exact Hd0
   ihave Hfs : [∗list] a ∈ ms.map (·.2.1), netAddrFree (GF := GF) a ∗ http.proxyOk (GF := GF) a $$ [Hfs]
   · rw [BigSepL.bigSepL_map]; iexact Hfs
@@ -760,8 +774,7 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
   ihave Hfr : [∗list] m ∈ ms, memberFreshRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩ γn $$ [Hfr]
   · iapply BigSepL.bigSepL_impl $$ Hfr
     iintro !> %k %x %_ Hw
-    iapply Hw
-    iexact Hpao
+    iapply Hw $$ Hpao %Hlans
   imodintro
   iexists γ, γk, ΦsOf ids idx, γn, gs
   iframe Hbs Hfr Hetcd

@@ -148,7 +148,7 @@ answers a POST to `/leases/internal` (`leasehttp.LeaseInternalPrefix`) with `200
 `LeaseInternalResponse` whose `LeaseTimeToLiveResponse` and its header are set (etcd's
 `leasehttp.NewHandler`, `http.go:116-156`), or not with `200` (`404` where nothing serves the path,
 as on the examples' members, whose peer listeners serve only the raft handler, or no answer). What
-the trust-boundary `EtcdServer.leaseTimeToLive.spec` takes: a follower's `TimeToLiveHTTP` reads the
+`EtcdServer.leaseTimeToLive.spec` takes: a follower's `TimeToLiveHTTP` reads the
 leader's `200` reply and dereferences its response (`http.go:274`).
 
 **False of** a program serving a peer address with another handler that answers that path `200`

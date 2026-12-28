@@ -79,6 +79,8 @@ abbrev NewPeerHandler_dist.spec : Prop :=
   ∀ (lg s : Loc) (γn : NetNames GF) (id : w64) (τ : SrvTr GF) (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames)
     (pa : GoString),
   dirHostsDistinct γn.dir → go!"http://" ++ pa ∈ γn.dir id →
+  -- (2026-12-28) the network's claims allow a member's `/leases/internal` answers, which this handler gives
+  γn.N.lans →
   -- the launch's `httpmuxgo121` GODEBUG setting not `1` (#85 S4, approved 7436961410)
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
   -- (#99) the hashKV route's answer contract `Hk`: the network's `hkv` claim of a `200` at `/members/hashkv` follows

@@ -68515,6 +68515,20 @@ The two production deployment statements are unchanged.
   that the store's checked pin (`walFreshPin`) says `ic.1 ≠ 0 ↔ o ≠ none`, where it had only the forward direction.
 - **Decision**: ours. No axiom, no trusted definition and no top-level statement changes.
 
+### 2026-12-28: `leaseTimeToLive` proved, and what its forwarding needs of the network (`zp3-ax-ttl/2026-12-28`)
+
+- **Specs**: `EtcdServer.leaseTimeToLive.spec`/`specPeer`, `leaseTimeToLiveAsPrimary.spec`, `waitAppliedIndex.spec`, `waitLeader.spec`, `LeaseTimeToLive.spec`, `checkLeaseTimeToLiveKeys.spec`,
+  `leasehttp.TimeToLiveHTTP.spec`; `raftProto`/`NetPayload`, `leaseTTLRow`, `NewPeerHandler_dist.spec`; trusted: `grpcRunCtx`, `http.NewRequest_spec` and `NewRequest_implOk`.
+- **Defects**, found by proving the body: (1) the specs named no level token for `ctx.Err()` (`v3rpc.ctxErrLvl`), which the weak context's `Err` needs; (2) a follower's `TimeToLiveHTTP` sends a request over a
+  child of the caller's context, which needs `http.netCtxOkC`, and `grpcRunCtx` had only the WP form; (3) `NewRequest_spec` did not admit the literal URL `"http://" ++ host ++ "/leases/internal"`; (4) the
+  row `leaseTTLRow` (a not-found reply is the lessor's, at an index after the grant) says that no reply was forwarded, which the peer protocol did not know.
+- **Change**: `leaseRdSlot` carries the level-4 token (method lists run at it with `client.srvRunOks_of_slot4`); the flag `lans` of `NetPayload`/`SrvRaft` says whether a member may answer `/leases/internal`, and the
+  row is `γ.lans = false`. A member that serves a peer handler shows it true (`NewPeerHandler_dist`'s premise, `etcdstart.raftPeerAt`, `clusterFacts`); `examples/etcd/leaseexpiry`'s one member allocates it false.
+- **Evidence for the trusted texts**: `grpcRunCtx`: grpc and net/http derive the run's context with `WithCancel`, `WithTimeout` and `WithValue` only (`TestRunCtxChain`), and `srvRawStreamIs` and `statsCtxOk` already
+  say the chain form. `NewRequest`: `examples/premisefix/httphost` checks the literal at `/leases/internal`, `GET` and `POST`.
+- **Trust base**: `EtcdServer.leaseTimeToLive.implOk` and `.implOk_peerProto` are deleted, with the opaque body and the witness. No axiom is added; `grpcRunCtx` and `NewRequest`'s texts change.
+- **Decision**: the two trusted texts and the `.toml` change (`leaseTimeToLive` from `trusted` to `translate`) wait for approval; the rest is ours. No top-level statement changes.
+
 ### 2026-12-28: the post-lock hook's lent read, with auth on (`zp3-bootdist/2026-12-28`)
 
 - **Specs**: `hookSpec`, `hookAt`, `savedHookQ` (the post-lock hook's contract), `cindex.consistentIndex.UnsafeConsistentIndex.spec`, `srvEnvOk`, `NewServer.specGAtA` and `NewServer.specG_dist`
