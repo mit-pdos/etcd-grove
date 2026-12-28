@@ -418,9 +418,12 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
       iframe Hosinv Hsh Hpp Hcp Hnm
       ipureintro; exact ⟨hdbp, hbnm, hip, hfit⟩
     ihave Hrs := renStep_plain (GF := GF) tdbp dbp { γ.db with ino := γi } J (fun i => onFs (bbolt.fileHoldsM i Dc))
+    ihave Hrs := renStep_give tdbp dbp _ 1 none none J _ _ _ $$ Hrs
     wp_apply (hRename tdbp dbp (fun i => onFs (bbolt.fileHoldsM i Dc)) { γ.db with ino := γi } 1 1 none none J
-      (fun i => onFs (bbolt.fileHoldsM i Dc)) hpar hsd rfl rfl) $$ [$Hfa $Hbp $Hrs] as %err ⟨%He, %is, Hfi, Hfree, Hren⟩
+      (fun i => iprop(onFs (bbolt.fileHoldsM i Dc) ∗ fileFreeQ tdbp 1)) hpar hsd rfl rfl) $$ [$Hfa $Hbp $Hrs]
+      as %err ⟨%He, %is, Hfi, Hren⟩
     subst He
+    icases fileAtI_sep _ _ _ _ _ _ $$ Hfi with ⟨Hfi, Hfree⟩
     icases fd_renamed tdbp dbp $$ Hren with ⟨%nlb, #Hlb⟩
     icases fd_fileAtI dbp is J Dc $$ Hfi with ⟨Hnp, Hfh⟩
     iunfold nameAtFQJ at Hnp
@@ -696,10 +699,13 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
       rw [onFs_eq]; iexact Hfh
     ihave Hrs := defragTmp_rename tdbp dbp γ.db { γ.db with ino := γi } J
       (fdMovF γ qn gd Dc ip i0') (fun i => iprop(fdMovQ γ gd Dc i ∗ Receipt i Dc gd qn)) γtmp td tn hb h2 hsrc hbnok $$ [$Hrs $Htmp]
+    ihave Hrs := renStep_give tdbp dbp _ (1 : Qp).half _ _ J _ _ _ $$ Hrs
     wp_apply (hRename tdbp dbp (fdMovF γ qn gd Dc ip i0') { γ.db with ino := γi } (1 : Qp).half (1 : Qp).half (some (1 : Qp).half)
-      (some (1 : Qp).half) J (fun i => iprop((fdMovQ γ gd Dc i ∗ Receipt i Dc gd qn) ∗ ∃ h, tmpRest (some γtmp) J tn h h2)) hpar hsd (Qp.half_add_half 1) (Qp.half_add_half 1)) $$ [$Hfa $Hbp $Hrs] as %err
-      ⟨%He, %is, Hfi, Hfree, -⟩
+      (some (1 : Qp).half) J (fun i => iprop(((fdMovQ γ gd Dc i ∗ Receipt i Dc gd qn) ∗ ∃ h, tmpRest (some γtmp) J tn h h2) ∗
+        fileFreeQ tdbp (1 : Qp).half)) hpar hsd (Qp.half_add_half 1) (Qp.half_add_half 1)) $$ [$Hfa $Hbp $Hrs] as %err
+      ⟨%He, %is, Hfi, -⟩
     subst He
+    icases fileAtI_sep _ _ _ _ _ _ $$ Hfi with ⟨Hfi, Hfree⟩
     icases fd_fileAtIQ dbp (1 : Qp).half is J _ $$ Hfi with ⟨Hnp, ⟨HQm, Hreceipt⟩, Htmp⟩
     iunfold fdMovQ at HQm
     icases HQm with ⟨Hsw, Hqp, Hqr⟩

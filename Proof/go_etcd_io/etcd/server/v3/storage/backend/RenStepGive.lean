@@ -123,6 +123,33 @@ theorem renStep_give (src dst : GoString) (γ : VDB) (c1 : Qp) (s1 s2 : Option Q
     refine ⟨hs, hbs, ?_, hfit⟩
     simp only [NamesH.log]; exact GMap.lookup_delete _ _
 
+/-- A caller that lets the emptied name go. -/
+theorem renStep_drop (src dst : GoString) (γ : VDB) (c1 : Qp) (s1 s2 : Option Qp) (J : Ino) (F Qr : Ino → IProp GF)
+    (M : CoPset) :
+    renStep (GF := GF) src dst γ s1 s2 J F Qr M ⊢ renStepG src dst γ c1 s1 s2 J F Qr M := by
+  rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+  · unfold renStepG
+    iintro -; ileft; ipureintro; exact hfs
+  · letI := S; letI := ok; letI := has
+    unfold renStep renStepG
+    simp only [onFs_some hfs]
+    iintro (%hn | H)
+    · rw [hfs] at hn; cases hn
+    iright
+    iintro %R %d %bs %bt %is %i0 %h %h' %l2 %qc %hp - - - - H1 H2 HF
+    obtain ⟨hs, ht, hbs, hbt, hi, hi', -⟩ := hp
+    ihave Hau := H $$ %R %d %bs %bt %is %i0 %h %h' %c1 %l2 [] H1 H2 HF
+    · ipureintro; exact ⟨hs, ht, hbs, hbt, hi, hi'⟩
+    iapply osAUnc_wand
+    iframe Hau
+    iintro %o ⟨Ho, HQ⟩ %hso
+    obtain ⟨⟨x, s⟩, rfl⟩ := Option.isSome_iff_exists.1 hso
+    isimp only [renFileOut, claimOut] at Ho
+    icases Ho with ⟨-, -, Ht⟩
+    simp only [claimOut]
+    iframe Ht
+    iapply HQ; ipureintro; rfl
+
 /-- What the update leaves, split off the renamed file. -/
 theorem fileAtI_sep (path : GoString) (q : Qp) (i J : Ino) (F : Ino → IProp GF) (P : IProp GF) :
     fileAtI (GF := GF) path q i J (fun i => iprop(F i ∗ P)) ⊢ fileAtI path q i J F ∗ P := by

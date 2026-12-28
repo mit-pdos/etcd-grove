@@ -62,7 +62,8 @@ theorem storage.OpenSnapshotBackend.spec_plain (hOSB : storage.OpenSnapshotBacke
   icases (snapHeldQ_one _ _ _).2 $$ Hhd with ⟨%js, Hhd⟩
   have h' := hOSB cfg ss sn mp hk dq dq' md o P D W Pk K γo R' 1 none js (fun i => onFs (bbolt.fileHoldsMDurS i D)) 1 none J
     (fun _ => .plain) (fun _ => iprop(True)) (fun _ => iprop(True))
-    (fun i => onFs (bbolt.fileHoldsMDurS i D)) (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) hdd hmo rfl rfl
+    (fun i => onFs (bbolt.fileHoldsMDurS i D)) (fun _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ _ => iprop(True))
+    hdd hmo rfl rfl
   simp only [newFileM, openOutM, BModeF.at, BMode.tagOf] at h'
   iapply h' $$ [$Hpkg $Hss $Hmdp $Hsm $Hhd $Hpo Hpre]
   · isplitl [Hpre]
@@ -71,8 +72,14 @@ theorem storage.OpenSnapshotBackend.spec_plain (hOSB : storage.OpenSnapshotBacke
       iexact Hpre
     isplitr
     · iintro %_
+      iapply renStep_drop
       iapply renStep_plain
-    · iintro %is Hf -
+    · iintro %is Hf - Hnc
+      imodintro
+      iframe Hnc
+      isplitl
+      rotate_left
+      · itrivial
       iapply fileAt_fileHolds
       iapply fileAtI_durS_fileAt
       iapply fileAtID_fileAtI $$ Hf
@@ -80,7 +87,7 @@ theorem storage.OpenSnapshotBackend.spec_plain (hOSB : storage.OpenSnapshotBacke
   iintro %be %err ⟨Hmdp, Hsm, Hr⟩
   iapply HΦ
   iframe Hmdp Hsm
-  icases Hr with (⟨%he, %is, %b, %γ, %i0, %hb, Hnew, #Hhka, ⟨Hpo, -⟩, HR', #Hbf, Hdur⟩ | Herr)
+  icases Hr with (⟨%he, %is, %b, %γ, %i0, %hb, Hnew, #Hhka, ⟨Hpo, -⟩, HR', -, #Hbf, Hdur⟩ | Herr)
   · ileft
     isplitr
     · ipureintro; exact he

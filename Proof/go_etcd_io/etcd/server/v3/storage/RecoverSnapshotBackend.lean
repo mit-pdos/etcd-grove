@@ -63,7 +63,7 @@ private theorem storage.RecoverSnapshotBackend.wp_proofPrAt
     (P : BParams) (D : Data) (W Pk : BNames → IProp GF) (γd : VDB) (R' Kr Rh : IProp GF)
     (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
-    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop)
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr Rp : Fs.Ino → IProp GF) (Tie : Data → Prop)
     (Pr0 : GMap GoString BktData → IProp GF)
     (OP : IProp GF) (NP : Fs.Ino → Loc → BNames → Fs.Ino → IProp GF)
     (OO : Fs.Ino → BNames → Fs.Ino → IProp GF)
@@ -73,11 +73,11 @@ private theorem storage.RecoverSnapshotBackend.wp_proofPrAt
           sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
           snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R' ∗ bPathQ γd (config.backendPathOf cfg.DataDir') c2 J ∗
           OP ∗
-          (⌜js = J⌝ -∗ renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd
-            s1 s2 J F Qr) ∗
+          (⌜js = J⌝ -∗ renStepG (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd
+            c1 s1 s2 J F Qr) ∗
           (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
             renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
-            newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk (bm is)) }}
+            |NC={⊤}=> (newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk (bm is) ∗ Rp is)) }}
         (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend)) (Val #cfg))
           (Val #ss)) (Val #sn)) (Val #hk))
       {{ (be err : GoInterface), RET (PairV #be #err);
@@ -86,7 +86,7 @@ private theorem storage.RecoverSnapshotBackend.wp_proofPrAt
               ⌜be = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b⌝ ∗
               NP is b γ i0 ∗
               hooksAt b (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) ∗
-              OO is γ i0 ∗ R' ∗
+              OO is γ i0 ∗ R' ∗ Rp is ∗
               bFile γ (config.backendPathOf cfg.DataDir') ∗
               renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
                 (config.backendPathOf cfg.DataDir')) ∨
@@ -108,11 +108,11 @@ private theorem storage.RecoverSnapshotBackend.wp_proofPrAt
             ∃ js : Fs.Ino, snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R' ∗
             ∃ J : Fs.Ino, bPathQ γd (config.backendPathOf cfg.DataDir') c2 J ∗
             (∀ D0 : Data, recClosedAtM γo t D0 -∗ ⌜Tie D0⌝ -∗ ⌜js = J⌝ -∗
-              renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd s1 s2 J
+              renStepG (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd c1 s1 s2 J
                 F Qr) ∗
             (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
               renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
-              newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk (bm is))) ∗ Kr) ∗
+              |NC={⊤}=> (newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk (bm is) ∗ Rp is))) ∗ Kr) ∗
         □ (∀ D0 : Data, ⌜uint.Z c < uint.Z md.Index'⌝ -∗ bStopView γo P0 W0 Pk0 D0 ∗ Kr ={⊤}=∗
             bStopView γo P0 W0 Pk0 D0 ∗ Kr ∗ ⌜Tie D0⌝) }}
       (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackend))
@@ -127,7 +127,7 @@ private theorem storage.RecoverSnapshotBackend.wp_proofPrAt
                 ⌜be = rsbBe b⌝ ∗ NP is b γ i0 ∗
                 hooksAt b (interface.mkOk (go.GoType.PointerType
                   go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) ∗
-                OO is γ i0 ∗ R' ∗
+                OO is γ i0 ∗ R' ∗ Rp is ∗
                 bFile γ (config.backendPathOf cfg.DataDir') ∗
                 renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
                   (config.backendPathOf cfg.DataDir')) ∨
@@ -298,16 +298,16 @@ theorem storage.RecoverSnapshotBackend.wp_proofPr
     (hOSB : storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG)) :
     storage.RecoverSnapshotBackend.specPr (GF := GF) (hG := hG) := by
   intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh
-    c1 s1 F c2 s2 bm Qc Qo Qr Tie Pr0 Pr Hk hdd hmo hc1 hc2
+    c1 s1 F c2 s2 bm Qc Qo Qr Rp Tie Pr0 Pr Hk hdd hmo hc1 hc2
   exact storage.RecoverSnapshotBackend.wp_proofPrAt hRCI hGetIndex hU64 hInfo hClose hSnapDir hNew
     cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk γd R' Kr Rh
-    c1 s1 F c2 s2 bm Qc Qo Qr Tie Pr0
+    c1 s1 F c2 s2 bm Qc Qo Qr Rp Tie Pr0
     iprop(∀ is : Fs.Ino, openPreR cfg (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) P D W Pk K (bm is) Pr Hk)
     (fun is b γ i0 => newPostKM γ P W Pk K b D ((bm is).at i0).tagOf Pr Hk)
     (fun is γ i0 => openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 (bm is) Pr Hk)
     hdd hmo (fun ss js J => hOSB cfg ss sn mp hk dq dq' md o P D W Pk K γd R' c1 s1 js F c2 s2 J
-      bm Qc Qo Qr Pr Hk hdd hmo hc1 hc2)
+      bm Qc Qo Qr Rp Pr Hk hdd hmo hc1 hc2)
 
 /-- Recovery preserving idle bucket ownership. -/
 theorem storage.RecoverSnapshotBackend.wp_proofPrIn
@@ -321,16 +321,16 @@ theorem storage.RecoverSnapshotBackend.wp_proofPrIn
     (hOSB : storage.OpenSnapshotBackend.specIn (GF := GF) (hG := hG)) :
     storage.RecoverSnapshotBackend.specPrIn (GF := GF) (hG := hG) := by
   intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh
-    c1 s1 F c2 s2 bm Qc Qo Qr Tie Pr0 Pr Hk hdd hmo hc1 hc2
+    c1 s1 F c2 s2 bm Qc Qo Qr Rp Tie Pr0 Pr Hk hdd hmo hc1 hc2
   exact storage.RecoverSnapshotBackend.wp_proofPrAt hRCI hGetIndex hU64 hInfo hClose hSnapDir hNew
     cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk γd R' Kr Rh
-    c1 s1 F c2 s2 bm Qc Qo Qr Tie Pr0
+    c1 s1 F c2 s2 bm Qc Qo Qr Rp Tie Pr0
     iprop(∀ is : Fs.Ino, openPreR cfg (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) P D W Pk K (bm is) Pr Hk)
     (fun is b γ i0 => newPostKMIn γ P W Pk K b D ((bm is).at i0).tagOf Pr Hk)
     (fun is γ i0 => openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 (bm is) Pr Hk)
     hdd hmo (fun ss js J => hOSB cfg ss sn mp hk dq dq' md o P D W Pk K γd R' c1 s1 js F c2 s2 J
-      bm Qc Qo Qr Pr Hk hdd hmo hc1 hc2)
+      bm Qc Qo Qr Rp Pr Hk hdd hmo hc1 hc2)
 
 /-- Recovery with a guarded replacement backend and a distinct post-hook resource. -/
 theorem storage.RecoverSnapshotBackend.wp_proofPrInGH
@@ -344,16 +344,16 @@ theorem storage.RecoverSnapshotBackend.wp_proofPrInGH
     (hOSB : storage.OpenSnapshotBackend.specInGH (GF := GF) (hG := hG)) :
     storage.RecoverSnapshotBackend.specPrInGH (GF := GF) (hG := hG) := by
   intro _ _ G cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk Pkh K γd R' Kr Rh
-    c1 s1 F c2 s2 bm Qc Qo Qr Tie Pr0 Pr Hk hrel hdd hmo hc1 hc2
+    c1 s1 F c2 s2 bm Qc Qo Qr Rp Tie Pr0 Pr Hk hrel hdd hmo hc1 hc2
   exact storage.RecoverSnapshotBackend.wp_proofPrAt hRCI hGetIndex hU64 hInfo hClose hSnapDir hNew
     cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk γd R' Kr Rh
-    c1 s1 F c2 s2 bm Qc Qo Qr Tie Pr0
+    c1 s1 F c2 s2 bm Qc Qo Qr Rp Tie Pr0
     iprop(∀ is : Fs.Ino, openPreRGH G cfg (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) P D W Pk Pkh K (bm is) Pr Hk)
     (fun is b γ i0 => newPostKMGInH G γ P W Pk Pkh K b D ((bm is).at i0).tagOf Pr Hk)
     (fun is γ i0 => openOutMH (config.backendPathOf cfg.DataDir') γ P W Pk Pkh cfg.UnsafeNoFsync' Qo i0 (bm is) Pr Hk)
     hdd hmo (fun ss js J => hOSB G cfg ss sn mp hk dq dq' md o P D W Pk Pkh K γd R' c1 s1 js F c2 s2 J
-      bm Qc Qo Qr Pr Hk hrel hdd hmo hc1 hc2)
+      bm Qc Qo Qr Rp Pr Hk hrel hdd hmo hc1 hc2)
 
 /-- Forward the inode-specific commit handoff on the replacement path. -/
 theorem storage.RecoverSnapshotBackend.wp_proofPrInGHWith
@@ -367,10 +367,10 @@ theorem storage.RecoverSnapshotBackend.wp_proofPrInGHWith
     (hOSB : storage.OpenSnapshotBackend.specInGHWith (GF := GF) (hG := hG)) :
     storage.RecoverSnapshotBackend.specPrInGHWith (GF := GF) (hG := hG) := by
   intro _ _ G cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk Pkh K γd R' Kr Rh
-    c1 s1 F c2 s2 bm Qc Qo Qr Tie Pr0 Pr Hk hrel hdd hmo hc1 hc2
+    c1 s1 F c2 s2 bm Qc Qo Qr Rp Tie Pr0 Pr Hk hrel hdd hmo hc1 hc2
   exact storage.RecoverSnapshotBackend.wp_proofPrAt hRCI hGetIndex hU64 hInfo hClose hSnapDir hNew
     cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk γd R' Kr Rh
-    c1 s1 F c2 s2 bm Qc Qo Qr Tie Pr0
+    c1 s1 F c2 s2 bm Qc Qo Qr Rp Tie Pr0
     iprop(∀ is : Fs.Ino, ∃ K0 : BNames → IProp GF,
       ⌜handsOffCommit P W Pk Pkh K0 K (bm is) D Pr Hk⌝ ∗
       openPreRGH G cfg (interface.mkOk (go.GoType.PointerType
@@ -378,7 +378,7 @@ theorem storage.RecoverSnapshotBackend.wp_proofPrInGHWith
     (fun is b γ i0 => newPostKMGInH G γ P W Pk Pkh K b D ((bm is).at i0).tagOf Pr Hk)
     (fun is γ i0 => openOutMH (config.backendPathOf cfg.DataDir') γ P W Pk Pkh cfg.UnsafeNoFsync' Qo i0 (bm is) Pr Hk)
     hdd hmo (fun ss js J => hOSB G cfg ss sn mp hk dq dq' md o P D W Pk Pkh K γd R' c1 s1 js F c2 s2 J
-      bm Qc Qo Qr Pr Hk hrel hdd hmo hc1 hc2)
+      bm Qc Qo Qr Rp Pr Hk hrel hdd hmo hc1 hc2)
 
 theorem storage.RecoverSnapshotBackend.wp_proof
     (hRCI : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG))
