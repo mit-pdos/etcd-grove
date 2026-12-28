@@ -68124,3 +68124,18 @@ The two production deployment statements are unchanged.
 - **Refusals in deployed programs**: none treats one as a panic. No deployed program calls the RPC; the only Go caller, `examples/etcd/dist/backup` (`backup.Run`, through etcdutl's `Save`), returns
   `false` when `Save` fails, and only its own test imports it.
 - **Decision**: made; no axiom, no premise.
+
+### 2026-12-28: `wal.Create.specSrv` was not provable (`zp3-walcreate/2026-12-28`)
+
+- **Spec**: `wal.Create.specSrv` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/CreateSrv.lean`), the server's form of `wal.Create`: an open hypothesis of the server's `Link`.
+- **Defects**, both in the precondition:
+  1. It promised success, but nothing in it excludes an I/O error on `dir.tmp` or on the area's root. The area (`WalA`) covers `dir` and what is below it. An error there is an error of `Create` (`wal.go:103-259`).
+  2. It took `walAreaRes`. The rename's update may start from a view in which `dir` holds an unnamed WAL (`wal.ExistFalseOk`), so nothing said that `Create`'s own `Exist(dir)` (`wal.go:104`) answers `false`.
+- **Evidence**: layer 1's proved form `wal.Create.specNE` takes both facts as premises.
+- **Change**: the premise `@Fs.FsNoErr a.ext`, and `walAreaFreshFree a dir` (`storage/WalAreaFree.lean`) in place of `walAreaFreshAK a dir`: the same rows with the WAL's name free. The client's updates and the
+  postcondition are unchanged. Proved: `wal.Create.wp_proofSrv`, from `wal.Create.specNE`. The end update is committed when `Create` returns, because `Q2` is about the handle's ghost names, which exist only then.
+- **Callers**: `bootFs.walPartK` has both facts, so `bootstrapNewWAL.spec` and `bootstrapStorage.spec` keep their texts and mean a stronger precondition when `wl = nil`. `bootstrapNewWAL.spec_plain`,
+  `bootstrapStorage.spec_fresh` and `bootstrap.wp_proof` take the instance `backend.FsNoErrAll` (the program's file system does not fail) and free the name from `walAbsent`; `bootstrap.spec` is unchanged.
+- **The crash-mode first start**: `walExistF_holds` takes `wal.Exist.specFree` (linked as `wal.wp_ExistFree`) in place of `wal.Exist.spec`; `walDiscardF_holds` frees the name after `Discard` (`walStoreF_free`). For
+  that the store's checked pin (`walFreshPin`) says `ic.1 ≠ 0 ↔ o ≠ none`, where it had only the forward direction.
+- **Decision**: ours. No axiom, no trusted definition and no top-level statement changes.

@@ -50,7 +50,8 @@ theorem NewServer_dist.wp_proof
     · iexact Hlslot
     iframe Hpkg Htok Hfg Hlcp
     isplitr
-    · iapply (bootstrapContractF_of iprop(emp) cfg U γ id ctxs N dir)
+    · iapply (bootstrapContractFAt_of _ iprop(emp) cfg U γ id ctxs N dir)
+      iapply (bootstrapContractF_of iprop(emp) cfg U γ id ctxs N dir)
       iexact Hboot
     isplitr
     · iempintro

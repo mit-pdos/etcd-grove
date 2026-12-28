@@ -68,11 +68,11 @@ theorem MainPartition.wp_proof
     (wp_writer : writer.spec (GF := GF) (hG := hG))
     (wp_apiserver : apiserver.spec (GF := GF) (hG := hG)) :
     MainPartition.spec (GF := GF) (hG := hG) := by
-  intro k N ids ps ctxs boot sched steps hk1 hk Hlen Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux Hms hAs
+  intro k N boot sched steps hk1 hk Hcb hfips Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux Hms hAs
   haveI : ThreadBoundLe GF (2 ^ 28) := ⟨Htb⟩
   haveI : ReceiptBoundLe GF (2 ^ 48) := ⟨Hrb48⟩
   haveI : ReceiptBoundLe GF (N + 1) := ⟨HrbN⟩
-  wp_start as ⟨Hstart, Hbrs, #Hsched, Htok, #Hprem, Hreg⟩
+  wp_start as ⟨Hstart, Hbrs, #Hsched, Htok, Hreg⟩
   icases etcdstart.memberStartRes_overs _ (fun h => by have h' := congrArg List.length h; simp [k8s_etcd3N.startOf, k8s_compactorN.members, etcdstart.membersOf_length] at h'; omega) $$ Hstart with ⟨#Hover, Hstart⟩
   -- (#102) nobody stores to grpc's `EnableTracing` any more: the start is over, by the start bundle
   ihave #Pgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
@@ -112,7 +112,7 @@ theorem MainPartition.wp_proof
   wp_apply wp_NewNop as %lg #Hlgz
   (try wp_auto)
   -- `startCluster(k, lg)`, in compaction mode
-  wp_apply (wp_startCluster k N ids ps ctxs boot lg hk1 hk Hlen Hbf HLv HwbN Hbuq Hrf Hdbo Hmux Hms)
+  wp_apply (wp_startCluster k N boot lg hk1 hk Hcb hfips HLv HwbN Hbuq Hrf Hdbo Hmux Hms)
     $$ [Hstart Hbrs Htok] as %srvs %brs %baddrs %ok Hup
   · iframe; iframe #
   icases Hup with (%Hok | ⟨%Hok, Htok, Hup⟩)
@@ -162,8 +162,8 @@ theorem MainPartition.wp_proof
   -- the example's invariant, at the cluster's start store (no key)
   have hboot0 : kvModelSt γk (bootEntries (LogEntry.toEntries boot 0)) = kvStateOf [[], []] := by
     rw [kvModelSt_boot _ (fun _ _ => True) _ (LogEntry.toEntries boot 0)
-      (srvBootLogOk_of_BootLog _ _ _ Hbf.boot),
-      etcdstart.kvModel_boot _ _ _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hlog₁]
+      (srvBootLogOk_of_BootLog _ _ _ Hcb.1.boot),
+      etcdstart.kvModel_boot _ _ _ (srvBootLogOk_of_BootLog _ _ _ Hcb.1.boot), hlog₁]
   rw [hboot0] at *
   ihave Hetcd : etcdKV (GF := GF) sv0.γr.kv (kvStateOf [[], []]) $$ [Hetcd]
   · rw [← etcdKV_congr γk sv0.γr.kv hs0.1.symm]; iexact Hetcd

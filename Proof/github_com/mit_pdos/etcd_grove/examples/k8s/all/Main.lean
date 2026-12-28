@@ -37,10 +37,10 @@ theorem Main.wp_proof
     (wp_store : k8s_etcd3.MainPartition.spec (GF := GF) (hG := hG))
     (wp_comp : k8s_compactor.MainPartition.spec (GF := GF) (hG := hG)) :
     Main.spec (GF := GF) (hG := hG) := by
-  intro SE RT SC ST SV k N ids ps ctxs boot k₂ ids' ps' ctxs' boot' clients ops
-    watchers wops sched₁ sched₂ steps₁ steps₂ TB RB48 RBN HLv hk1 hk hlen Hbf hk₂1 hk₂ hlen' Hbf' HwbN
+  intro SE RT SC ST SV k N boot k₂ boot' clients ops
+    watchers wops sched₁ sched₂ steps₁ steps₂ TB RB48 RBN HLv hk1 hk Hbf hk₂1 hk₂ Hbf' hfips HwbN
     Hbuq Hrf Hdbo Hmux Hms hAs Hse Hot Hc0 Hw0 Hc31 Hops Hwops Hmul
-  wp_start as ⟨Hms1, Hbs1, Hms2, Hbs2, #Hs1, #Hs2, Htok, #Hprem1, #Hprem2, Hreg⟩
+  wp_start as ⟨Hms1, Hbs1, Hms2, Hbs2, #Hs1, #Hs2, Htok, Hreg⟩
   ihave #Pst : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 $$ []
   · iPkgInit
@@ -71,8 +71,8 @@ theorem Main.wp_proof
   wp_apply wp_fork_tok_body $$ [Hdone Hms1 Hbs1 Htok₂ k1 clients ops watchers wops sched1]
   · iintro Htok₃
     (try wp_auto)
-    wp_apply (wp_store k N ids ps ctxs boot clients ops watchers wops sched₁ steps₁ HLv hk1 hk hlen
-      Hbf HwbN Hbuq Hrf Hdbo Hmux Hms hAs Hse Hot Hc0 Hw0 Hc31 Hops Hwops Hmul)
+    wp_apply (wp_store k N boot clients ops watchers wops sched₁ steps₁ HLv hk1 hk
+      Hbf hfips HwbN Hbuq Hrf Hdbo Hmux Hms hAs Hse Hot Hc0 Hw0 Hc31 Hops Hwops Hmul)
       $$ [Hms1 Hbs1 Htok₃] as %r %-
     · iframe; iframe #
     (try wp_auto)
@@ -82,7 +82,7 @@ theorem Main.wp_proof
     iframe
   (try wp_auto)
   -- `compactor.MainPartition(k2, sched2)`, with the main thread's token
-  wp_apply (wp_comp k₂ N ids' ps' ctxs' boot' sched₂ steps₂ hk₂1 hk₂ hlen' Hbf' TB.threadBound_le HLv
+  wp_apply (wp_comp k₂ N boot' sched₂ steps₂ hk₂1 hk₂ Hbf' hfips TB.threadBound_le HLv
     RB48.receiptBound_le RBN.receiptBound_le HwbN Hbuq Hrf Hdbo Hmux Hms hAs)
     $$ [Hms2 Hbs2 Htok Hreg]
   · iframe; iframe #

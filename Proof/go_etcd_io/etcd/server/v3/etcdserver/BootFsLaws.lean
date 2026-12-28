@@ -3,6 +3,7 @@
 `BootParts.lean`'s header). `wal.bootRes` is sealed (`WalApi.lean`); the laws open it through its
 API law `wal.bootRes_iff` (no `import all` of the slot's module): `bootFs.touchData.law` from
 `TouchDirAll.spec`'s `.dir` case (at every file-extension instance: the slot's data area names its own);
+`bootFs.touchMember.law` from its `.absent` case (2026-12-28);
 `bootFs.walExist.law` from `wal.Exist.spec` at the WAL area's instances (2026-11-23).
 Lean-first.
 -/
@@ -12,6 +13,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAllLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapCarve
+public import GooseLang.Ext.Fs.TreeShared
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
 
 @[expose] public section
@@ -90,6 +93,127 @@ theorem bootFs.touchData_law_holds
     by_cases hc : c = go!".touch"
     · subst hc; exact hTn'.1 rfl
     · rw [hTn'.2 c hc]; exact hemp c
+
+/-- **The member directory made in a fresh data directory `d`** (`TouchDirAll.spec`'s `.absent` case, at the
+program's file-extension instances): `d` a root of `R`, its spine, its root's call permission and its whole claim held,
+none of its names an entry. The claim on `member` is split off and `TouchDirAll` runs on half of it, lending itself
+the other half (`osNamesLendMk_own`); on success the new directory's halves joined are its whole claim, empty
+(`bootFs.dirFresh`: `d`'s spine and call permission extended to it), and the claim on `d`'s `.touch`, split off before
+the call, with a spine to the root `d` (`Fs.osPathS_root`), is `bootFs.dataLeft`. -/
+theorem bootFs.touchMember_core
+    [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [backend.FsNoErrAll]
+    (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+    (lg : Loc) (R : Fs.Roots) (d : GoString) (jd : Fs.Ino) (h : Fs.NamesH)
+    (hdR : (d, jd) ∈ R) (hcl : cleanAbsPath d) (hfits : Fs.DirFits d) (hemp : ∀ b, h.cur !! b = none) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗
+        Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R d (DFrac.own 1) jd ∗
+        Fs.osCallPerm (Fs.callKey R d) 1 ∗ Fs.osNames jd (.except []) (DFrac.own 1) h }}
+      (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #lg))
+        (Val #(path.joinModel [d, go!"member"])))
+    {{ (err : GoInterface), RET #err;
+        ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∨
+        ⌜err = interface.nil⌝ ∗ bootFs.dirFresh (path.joinModel [d, go!"member"]) ∗ bootFs.dataLeft d }} := by
+  have hnm : NameOk go!"member" := by unfold NameOk; decide
+  have hjoin := bootSnap.memberDir_child hcl
+  have hclM : cleanAbsPath (Fs.child d go!"member") := by
+    obtain ⟨cs, hne, hok, rfl⟩ := hcl
+    refine ⟨cs ++ [go!"member"], by simp, fun c hc => ?_, by simp [Fs.child, slashB]⟩
+    rcases List.mem_append.1 hc with hc | hc
+    · exact hok c hc
+    · rw [List.mem_singleton.1 hc]; unfold pathElemOk; decide
+  have hlM : (Fs.child d go!"member").length < 4096 := by
+    have h1 := hfits.1
+    have h6 : (go!"member" : GoString).length = 6 := by decide
+    simp only [Fs.child, List.length_append, List.length_cons, h6]
+    omega
+  simp only [bootFs.dirFresh, bootFs.dataLeft, backend.onFs_eq]
+  rw [hjoin]
+  iintro %Φ ⟨#Hpkg, #Hlg, #Hos, #Hsh, #Hab, Hp, Hperm, Hn⟩ HΦ
+  imod Fs.osNames_split R jd (.except []) [go!"member"] h CoPset.subseteq_top $$ Hsh Hn with ⟨Hm, Hn⟩
+  have hb1 : (Fs.NameSet.except []).inter [go!"member"] = .only [go!"member"] := by decide
+  rw [hb1]
+  imod Fs.osNames_split R jd ((Fs.NameSet.except []).diff [go!"member"]) [go!".touch"] _ CoPset.subseteq_top
+    $$ Hsh Hn with ⟨Ht, -⟩
+  have hb2 : ((Fs.NameSet.except []).diff [go!"member"]).inter [go!".touch"] = .only [go!".touch"] := by decide
+  rw [hb2]
+  imod Fs.osNames_restrictCur R jd (.only [go!"member"]) _ _ CoPset.subseteq_top $$ Hsh Hm with ⟨Hm, %hrc⟩
+  icases (Fs.osNames_join jd _ _ _ _ (Qp.half_add_half 1)).2 $$ Hm with ⟨Hq, Hr⟩
+  ihave #HL := osNamesLendMk_own (GF := GF) jd (.only [go!"member"]) (1 : Qp).half go!"member"
+    (by simp [Fs.NameSet.Mem])
+  imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
+  have hT1 := hT lg R (Fs.child d go!"member") (.absent jd d go!"member" 0) (DFrac.own 1) 1 (.only [go!"member"])
+    (1 : Qp).half (1 : Qp).half (h.restrict jd (.only [go!"member"]))
+    (fun h' => iprop(Fs.osNames jd (.only [go!"member"]) (DFrac.own (1 : Qp).half) h' ∗
+      ⌜Fs.restrictN (.only [go!"member"]) h'.cur = h'.cur⌝))
+    (fun J hJ => Fs.osNames J (.except []) (DFrac.own (1 : Qp).half) hJ) (by omega) (Qp.half_add_half 1)
+    ⟨rfl, hnm, rfl, bootSnap.restrictN_none _ _ hemp _, 1, rfl⟩
+  simp only [TouchAt.ino, TouchAt.base] at hT1
+  iapply wp_fupd
+  wp_apply hT1 $$ [Hp Hperm Hq Hr] as %err ⟨-, Hp, Hperm, %h', Hq, ⟨Hr, -⟩, Hpost⟩
+  · iframe Hp Hperm Hq Hr HL; iframe #
+    ipureintro; exact hrc
+  icases Hpost with (⟨%hne, Hfe, -, -⟩ | ⟨%heq, %hJ, %J, %n, %hJp, HJq, HJr, -⟩)
+  · imodintro
+    iapply HΦ
+    ileft
+    iframe Hfe
+    ipureintro; exact hne
+  ihave Hm := (Fs.osNames_join jd _ _ _ h' (Qp.half_add_half 1)).1 $$ [Hq Hr]
+  · iframe
+  ihave HJ := (Fs.osNames_join J _ _ _ hJ (Qp.half_add_half 1)).1 $$ [HJq HJr]
+  · iframe
+  icases Fs.osCallPerm_child R d go!"member" _ jd 1 $$ Hp Hperm with ⟨Hp, Hperm⟩
+  ihave HpJ := Fs.osPathS_child R d go!"member" (DFrac.own 1) jd J h' hnm hJp.1 $$ Hp Hm
+  imod Fs.osPathS_root R d jd (DFrac.own 1) hdR CoPset.subseteq_top $$ Hsh with Hpd
+  imodintro
+  iapply HΦ
+  iright
+  isplitr
+  · ipureintro; exact heq
+  isplitl [HpJ Hperm HJ]
+  · iexists R, J, hJ
+    iframe HpJ Hperm HJ; iframe #
+    ipureintro
+    exact ⟨hclM, hlM, fun b => by rw [hJp.2.2.2.2.1]; rfl⟩
+  · iexists R, jd, DFrac.own 1, _
+    iframe Hpd Ht; iframe #
+    ipureintro
+    exact ⟨hcl, by have := hfits.1; omega, bootSnap.restrictN_none _ _ (bootSnap.restrictN_none _ _ hemp) _⟩
+
+/-- **`bootFs.touchMember.law`** from `TouchDirAll.spec`'s `.absent` case at every file-extension instance: the slot
+opened, its instances are the program's (`HasExt.sem_eq`), so its steps do not fail either, and
+`bootFs.touchMember_core` runs at them; the WAL's area untouched, the data directory a root of its roots
+(`bootFs.walPart`). -/
+theorem bootFs.touchMember_law_holds
+    (hT : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG)) :
+    bootFs.touchMember.law (GF := GF) := by
+  intro S ok has ne cfg lg hfits
+  iintro %Φ ⟨#Hpkg, #Hlg, Hb⟩ HΦ
+  icases (wal.bootRes_iff cfg).1 $$ Hb with ⟨%hw, Hma⟩
+  iunfold memberAreasFresh at Hma
+  icases Hma with ⟨%a, Hw, %j, %h, %hp, #Hos, #Hsh, #Hab, Hp, Hperm, Hn⟩
+  obtain ⟨hdR, hdr, hcl, -, hemp⟩ := hp
+  have hS : S = a.ext := has.sem_eq.symm.trans a.has.sem_eq
+  have hne : @backend.FsNoErrAll a.ext := hS ▸ ne
+  wp_apply (@bootFs.touchMember_core _ _ _ _ _ GF hG sem package_sem a.ext a.semOk a.has hne
+      (@hT a.ext a.semOk a.has) lg a.R cfg.DataDir' j h hdR hcl hfits hemp) $$ [Hp Hperm Hn] as %err Hr
+  · iframe; iframe #
+  iapply HΦ
+  icases Hr with (Hr | ⟨%heq, Hdf, Hdl⟩)
+  · ileft; iexact Hr
+  iright
+  iframe Hdl
+  isplitr
+  · ipureintro; exact heq
+  iunfold bootFs.memberDir
+  iframe Hdf
+  iunfold bootFs.walPart
+  isplitr
+  · ipureintro; exact hw
+  iexists a
+  iframe Hw
+  ipureintro; exact ⟨j, hdR, hdr⟩
 
 /-- **An update over the WAL directory `dir`, from `dir`'s own claim of no WAL** (`walAbsent`),
 committed with the state unchanged: `wal.Exist`'s update on the fresh area. -/

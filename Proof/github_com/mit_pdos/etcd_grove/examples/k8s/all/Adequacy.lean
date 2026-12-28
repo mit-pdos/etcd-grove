@@ -123,13 +123,11 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     [k8s_io.apimachinery.pkg.runtime.schema.Assumptions] [k8s_io.apiserver.pkg.storage.Assumptions]
     [k8s_io.apiserver.pkg.storage.value.Assumptions]
     -- the store's cluster: `k₁` members
-    (k₁ : w64) (ids : List w64) (ps : List w64)
-    (ctxs : List (List w8)) (boot : List LogEntry) (Hlen : ids.length = uint.nat k₁)
-    (Hbf : k8s_etcd3N.BootFacts ids ps ctxs boot)
+    (k₁ : w64) (boot : List LogEntry)
+    (Hbf : etcdstart.ClusterBoot (k8s_etcd3N.members (uint.nat k₁)) k8s_etcd3N.token boot)
     -- the compactor's cluster: `k₂` members
-    (k₂ : w64) (ids' : List w64) (ps' : List w64)
-    (ctxs' : List (List w8)) (boot' : List LogEntry) (Hlen' : ids'.length = uint.nat k₂)
-    (Hbf' : k8s_compactorN.BootFacts ids' ps' ctxs' boot')
+    (k₂ : w64) (boot' : List LogEntry)
+    (Hbf' : etcdstart.ClusterBoot (k8s_compactorN.members (uint.nat k₂)) k8s_compactorN.token boot')
     (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     -- the store's workload and the two schedules' lengths (any values: `MainChecked` checks them)
@@ -141,11 +139,6 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (n : Nat)
-    (Hprem₁ : ∀ hG : HeapGS .hasLC k8sGF,
-      ⊢ k8s_etcd3N.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₁) n ids ps ctxs boot)
-    (Hprem₂ : ∀ hG : HeapGS .hasLC k8sGF,
-      ⊢ k8s_compactorN.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₂) n ids' ps'
-          ctxs' boot')
     (σ : state) (g : GlobalState) (Hg : extsInitGlobal g) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
     (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
@@ -201,8 +194,6 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.k8s.all.wp_initialize' hfips
       (show Fs.fsEnv (L := (k8sHeapAt hG lctx).goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
       github_com.mit_pdos.etcd_grove.examples.k8s.all.getIsPkgInit_wf, ?_⟩
-    ihave #Hp1 := Hprem₁ hG
-    ihave #Hp2 := Hprem₂ hG
     iintro #Hinit Htok - ⟨⟨Hms, Hbs⟩, Hreg⟩
     icases Hms with ⟨Hms1, Hms2⟩
     icases Hbs with ⟨Hbs1, Hbs2⟩
@@ -211,8 +202,7 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     haveI : ThreadBoundLe k8sGF (2 ^ 28) := ⟨by rw [HT]; word⟩
     haveI : ReceiptBoundLe k8sGF (2 ^ 48) := ⟨by rw [HN]; omega⟩
     haveI : ReceiptBoundLe k8sGF (n + 1) := ⟨by rw [HN]; omega⟩
-    have hM := k8s_all.wp_MainChecked (GF := k8sGF) k₁ n ids ps ctxs boot k₂ ids' ps'
-      ctxs' boot' clients ops watchers wops n₁ n₂ (srvLevels_of_max HT) Hlen Hbf Hlen' Hbf'
+    have hM := k8s_all.wp_MainChecked (GF := k8sGF) k₁ n boot k₂ boot' clients ops watchers wops n₁ n₂ (srvLevels_of_max HT) Hbf Hbf' hfips
       (by unfold bootWB backend.wbInit; omega) Hbuq Hrf Hdbo hmux inferInstance
       EtcdGrove.rpctypesEtcdError_asTarget k8s_etcd3.storageErrTyOk_holds k8s_etcd3.objTyOk_holds
     wp_apply hM $$ [Hms1 Hbs1 Hms2 Hbs2 Htok Hreg]
@@ -248,14 +238,11 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.k8s.all.wp_initialize' hfips
       (show Fs.fsEnv (L := (k8sHeapAt hG lctx).goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
       github_com.mit_pdos.etcd_grove.examples.k8s.all.getIsPkgInit_wf, ?_⟩
-    ihave #Hp1 := Hprem₁ hG
-    ihave #Hp2 := Hprem₂ hG
     iintro #Hinit Htok - ⟨-, Hreg⟩
     haveI : ThreadBoundLe k8sGF (2 ^ 28) := ⟨by rw [HT]; word⟩
     haveI : ReceiptBoundLe k8sGF (2 ^ 48) := ⟨by rw [HN]; omega⟩
     haveI : ReceiptBoundLe k8sGF (n + 1) := ⟨by rw [HN]; omega⟩
-    have hM := k8s_all.wp_MainChecked (GF := k8sGF) k₁ n ids ps ctxs boot k₂ ids' ps'
-      ctxs' boot' clients ops watchers wops n₁ n₂ (srvLevels_of_max HT) Hlen Hbf Hlen' Hbf'
+    have hM := k8s_all.wp_MainChecked (GF := k8sGF) k₁ n boot k₂ boot' clients ops watchers wops n₁ n₂ (srvLevels_of_max HT) Hbf Hbf' hfips
       (by unfold bootWB backend.wbInit; omega) Hbuq Hrf Hdbo hmux inferInstance
       EtcdGrove.rpctypesEtcdError_asTarget k8s_etcd3.storageErrTyOk_holds k8s_etcd3.objTyOk_holds
     wp_apply hM $$ [Htok Hreg]
@@ -275,13 +262,11 @@ theorem k8s_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     [k8s_io.apimachinery.pkg.runtime.schema.Assumptions] [k8s_io.apiserver.pkg.storage.Assumptions]
     [k8s_io.apiserver.pkg.storage.value.Assumptions]
     -- the store's cluster: `k₁` members
-    (k₁ : w64) (ids : List w64) (ps : List w64)
-    (ctxs : List (List w8)) (boot : List LogEntry) (Hlen : ids.length = uint.nat k₁)
-    (Hbf : k8s_etcd3N.BootFacts ids ps ctxs boot)
+    (k₁ : w64) (boot : List LogEntry)
+    (Hbf : etcdstart.ClusterBoot (k8s_etcd3N.members (uint.nat k₁)) k8s_etcd3N.token boot)
     -- the compactor's cluster: `k₂` members
-    (k₂ : w64) (ids' : List w64) (ps' : List w64)
-    (ctxs' : List (List w8)) (boot' : List LogEntry) (Hlen' : ids'.length = uint.nat k₂)
-    (Hbf' : k8s_compactorN.BootFacts ids' ps' ctxs' boot')
+    (k₂ : w64) (boot' : List LogEntry)
+    (Hbf' : etcdstart.ClusterBoot (k8s_compactorN.members (uint.nat k₂)) k8s_compactorN.token boot')
     (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     -- the store's workload and the two schedules' lengths (any values: `MainChecked` checks them)
@@ -293,11 +278,6 @@ theorem k8s_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (n : Nat)
-    (Hprem₁ : ∀ hG : HeapGS .hasLC k8sGF,
-      ⊢ k8s_etcd3N.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₁) n ids ps ctxs boot)
-    (Hprem₂ : ∀ hG : HeapGS .hasLC k8sGF,
-      ⊢ k8s_compactorN.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₂) n ids' ps'
-          ctxs' boot')
     (σ : state) (g : GlobalState) (Hg : extsInitGlobal g) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
     (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
@@ -311,8 +291,8 @@ theorem k8s_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ v t2', t2 = Val v :: t2' → v = #()) ∧
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
-  k8s_adequate_below k₁ ids ps ctxs boot Hlen Hbf k₂ ids' ps' ctxs' boot' Hlen' Hbf'
-    Hbuq Hrf Hdbo clients ops watchers wops n₁ n₂ HAs HDs hfips hmux n Hprem₁ Hprem₂ σ g Hg Hfs HEnv Hbinlog HWal
+  k8s_adequate_below k₁ boot Hbf k₂ boot' Hbf'
+    Hbuq Hrf Hdbo clients ops watchers wops n₁ n₂ HAs HDs hfips hmux n σ g Hg Hfs HEnv Hbinlog HWal
     Hlctx Hinit Hthreads κs t2 σ2 ((RealNstepsBelow.of_one Hsteps' Hthreads).mono (by omega)) (by omega)
 
 end adequacy

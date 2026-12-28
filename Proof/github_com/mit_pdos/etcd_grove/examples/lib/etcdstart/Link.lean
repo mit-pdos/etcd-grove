@@ -218,7 +218,7 @@ theorem net.wp_ListenHttp :
 
 theorem wp_NewMember [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.NewMember.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcdstart.NewMember.wp_proof wp_newServer net.wp_ListenHttp EtcdServer.wp_RaftHandler
+  EtcdGrove.etcdstart.NewMember.wp_proof wp_newServerF net.wp_ListenHttp EtcdServer.wp_RaftHandler
 
 theorem grpc.wp_KeepaliveEnforcementPolicy :
     EtcdGrove.grpc.KeepaliveEnforcementPolicy.spec (GF := GF) (hG := hG) :=
