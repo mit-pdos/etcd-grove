@@ -4,6 +4,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.memberchange.RestartRoles
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.memberchange.SpareURLs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCfgView
 public import Proof.go_etcd_io.raft.v3.MembershipChanges
 
 @[expose] public section
@@ -75,5 +76,37 @@ theorem MemberImage.remove_step (hi : MemberImage r removed) (hr : HasRoles r.me
     exact hr.erase cc.nodeId
   · rw [membership.ccRaftEff, ite_eq_left hok]
     exact Membership.applyChange_removeMember cc ht hn hremain hv
+
+/-- The committed remove entry at its actual log position. The same prefix
+    supplies validation and the Raft decision. Its successor supplies the
+    member list for the response and the roles for a possible restart. -/
+theorem remove_entry [GooseSemantics] [GooseInterp] [GoGlobalContext]
+    {d : Deployment} (hd : d.WellFormed) (c0 : w64) (boot : List EntryM)
+    (pre tail : List EntryModel) (e : EntryModel) (cc : ConfChangeM)
+    (hidx : srvIdxOkW (W64 0) pre) (hty : e.typ = W32 1)
+    (hdec : ccDecodeV1 e.data = some cc) (ha : uint.Z c0 < uint.Z e.index)
+    (ht : cc.type = W32 1) (hn : cc.nodeId ≠ W64 0)
+    {urls : List GoString} {learner : Bool}
+    (hs : Tracks (restModel c0 boot pre).mem
+      ((cc.nodeId, urls, learner) :: d.members.map (initialMemberView d)))
+    (hi : MemberImage (restModel c0 boot pre) removed)
+    (hr : HasRoles (restModel c0 boot pre).mem V L)
+    (hv : Membership.Valid ⟨V, ∅, L, ∅, false⟩) :
+    let post := restModel c0 boot (pre ++ [e])
+    MemberImage post (cc.nodeId :: removed) ∧
+    Tracks post.mem (d.members.map (initialMemberView d)) ∧
+    HasRoles post.mem (GMap.delete cc.nodeId V) (GMap.delete cc.nodeId L) ∧
+    (ConfDecision.ofRule (srvRule c0 boot (((pre ++ e :: tail).map EntryModel.toLE).take pre.length)
+      ⟨V, ∅, L, ∅, false⟩ e.toLE)).step ⟨V, ∅, L, ∅, false⟩ =
+      some ⟨GMap.delete cc.nodeId V, ∅, GMap.delete cc.nodeId L, ∅, false⟩ := by
+  obtain ⟨m, hm, _⟩ := hs.extra
+  change (restModel c0 boot pre).mem !! cc.nodeId = some m at hm
+  obtain ⟨hi', hr', hstep⟩ := hi.remove_step hr cc ht hn hm (hs.voter_remains hd hr) hv
+  have he : restModel c0 boot (pre ++ [e]) = ccRest true cc (restModel c0 boot pre) := by
+    rw [restModel_append, restEntry, ite_eq_right (show e.typ ≠ W32 0 by
+      rw [hty]; exact (by decide : (W32 1 : w32) ≠ W32 0)), hdec, decide_eq_true ha]
+  dsimp only
+  rw [he, srvRule_cc_at c0 boot pre e tail cc hty hdec (withIdx_toLE pre hidx)]
+  exact ⟨hi', hs.ccRemove cc rfl ht (hi.remove_valid cc ht hm), hr', hstep⟩
 
 end Perennial.EtcdGrove.etcd_dist.MembershipWriter
