@@ -629,11 +629,12 @@ sec_globalreaders() {
 fail=0
 # 7f. rafthttp's timeouts under the ten axioms that take their `startCell` (coordinator-E's hard condition, #102 8041764471;
 # notes/axiom-review/rafthttp-timeouts/flags.md): none of the six functions loads or stores ConnReadTimeout or ConnWriteTimeout,
-# directly, through their addresses, or through etcd's main's flag values (etc/global-readers, -carriers); and the same
-# without etcd's main for today's programs (run-rafthttp-timeouts.sh, the approval's premise). Then -carriers' self-test
+# directly, through their addresses, or through etcd's main's flag values (etc/global-readers, -carriers), over every program
+# with etcd's main (examples/ and k8s's members, never skipped: coordinator-E 8139342486, 8147457231); and the same without
+# main's flag values for the packages that do not import etcdmain (run-rafthttp-timeouts.sh nomain). Then -carriers' self-test
 # (-count=1: its toy packages are loaded by go list, which Go's test cache does not see). Reads the Go code only; about 2 min.
 gr=ok
-for r in "run-rafthttp-flags.sh" "run-rafthttp-timeouts.sh" "run-rafthttp-timeouts.sh k8s"; do
+for r in "run-rafthttp-flags.sh" "run-rafthttp-timeouts.sh nomain"; do
   if ! GOTOOLCHAIN=go1.27.3 etc/global-readers/$r > "$tmp/gr.log" 2>&1; then
     echo "global-readers $r: FAILED"; grep -v "^    note:" "$tmp/gr.log" | tail -30; gr=FAILED
   fi

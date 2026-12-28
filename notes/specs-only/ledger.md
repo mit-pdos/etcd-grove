@@ -68815,6 +68815,24 @@ The two production deployment statements are unchanged.
   image's buckets, and the restart's backend specs (`specVseSelTMGHErr`, `specRtWiredErr`, `bootContractRCQPreHErr`) and `specHardErr` the bounded storage version (`svKeyOk`).
 - **Change.** Each says what its original says, with `Er` of the error in the place of `err ≠ nil`; premises and posts are the originals'. No axiom changes.
 
+### 2026-12-28: the member's two arms (plan piece J, `p2-mainarm/2026-12-28`)
+
+- **Specs**: `MainDeployment.spec`, `MainDeploymentLogger.spec` (`Spec/.../examples/etcd/dist/server/`), and `server.Args.spec` (`Spec/.../server/Args.lean`).
+- **Defects**:
+  1. The two `MainDeployment` specs gave the member's start `startOver` (the package state consumed). The second arm, `EtcdMain`, runs etcd's own `main`, whose initializers read the
+     package state. So the state has to stay (`ownInitLb g σ0`).
+  2. `server.Args.spec` cannot be proved of today's Go text. `Args` (`examples/etcd/dist/server/server.go`) passes no `--quota-backend-bytes`, so etcd's `main` runs at the default quota. But
+     `MainLogger` runs at `c.Quota`, and the spec's `mainArgs` lists `.quota`.
+- **Evidence**: `MainDeploymentLogger.wp_proofRunR` (`server/MainDeploymentRun.lean`) proves the two arms with `ownInitLb`. It is built. `Args.spec` is stated and has no proof: it is a field of
+  `Stage1.EtcdMainOpen` (`crash/m1/EtcdMainArmLinked.lean`).
+- **Change**:
+  1. `ownInitLb g σ0` replaces `startOver` in both MainDeployment specs. Their callers (`member_crash_boot_R_any_at_input`, `member_boot_dist`, `member_store`) keep the state.
+  2. For `Args`, none in the specs. The proposed Go fix needs zeldovich: in `Args`, after the `--snapshot-catchup-entries` line, add `"--quota-backend-bytes=" + strconv.FormatInt(c.Quota, 10),`.
+- **Decision**: (1) made. (2) made (zeldovich, 2026-12-28): the quota line is in `Args`; `server.Args.spec` is proved (`Proof/.../server/Args.lean`, linked as
+  `server.Args.wp_linked`) and is no longer a field of `Stage1.EtcdMainOpen`. With the same decision `Args.spec` lost its premise `c.Health' = ""`: a member with a
+  health address passes `--listen-metrics-urls=http://<Health>`, which `mainArgs` lists. That branch is unreachable from the deployments: a member with a
+  health address always runs `MainLogger` (zeldovich, 2026-12-28, `MainDeploymentLogger`: etcd's `serveMetrics` would serve `/metrics` beside the health
+  endpoints, whose promhttp handler is not specified), and the arm's call (`Robust.EtcdMainArm.call.law`) takes `cv.Health' = ""`.
 ### 2026-12-28: `NewTimeoutTransport`'s error at the member's peer `TLSInfo` (p2-mainlibs/2026-12-28; plan section 8, finding 5)
 
 - **Spec**: the axiom `transport.NewTimeoutTransport.implOk` (`Proof/go_etcd_io/etcd/client/pkg/v3/transport/NewTimeoutTransport.lean`), `transport.NewTimeoutTransport.specReadable`

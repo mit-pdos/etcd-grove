@@ -31,6 +31,7 @@ axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_in
 axiom Perennial.google_golang_org.protobuf.types.known.timestamppb.init_0_implOk 2493260743425913504
 axiom Perennial.net.http.init_0_implOk 7895107505231742037
 axiom Perennial.net.http.init_1_implOk 1149701615966632341
+axiom Perennial.os.signal.Notify.implOkQuietSigs 15031936761476073901
 axiom Perennial.runtime.GOARCH_amd64 4174748864417189199
 axiom Perennial.runtime.GOOS_linux 7995385772255439103
 axiom Perennial.runtime.init_0_implOk 3768994200788232767
@@ -63,6 +64,7 @@ axiom grpc.ClientConn.Invoke.wp_proof 14175261207736506365
 axiom grpc.ClientConn.NewStream.wp_proof 18273457981949742730
 axiom grpc.Server.Serve.wp_proof 12270952221173633115
 axiom grpc.WithKeepaliveParams.wp_proof 12727590621379062162
+axiom grpcCliPI_first 4148858427936105911
 axiom grpc_prometheus.NewServerMetrics.implOk 17708830328999196720
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 13818630062009121032
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 13796981184387234953
@@ -84,6 +86,7 @@ axiom http.RespCloseAny_implOk 15123584224327367843
 axiom http.RespClose_implOk 17321544381367946223
 axiom http.RespHeader_implOk 15259064517801196605
 axiom http.ServerServe_implOk 7200150545699245266
+axiom http.ServerServe_noConn_implOk 13926655346338314805
 axiom http.URLStringAny_ok 14774301072420310627
 axiom http.URLString_okP 8108545701836682854
 axiom http.WithContext_implOk 14308608645365857222
@@ -101,6 +104,7 @@ axiom io.PipeWriter.CloseWithError.wp_proof 2597053053231332084
 axiom leasehttp.ClientDo.implOk 15568872658957092270
 axiom leasehttp.transportErr_notLeaseNotFoundP 11571586966731620609
 axiom membership.RaftCluster.String.implOk 6982479222219875120
+axiom netutil.GetDefaultHost.implOk 17624275456524619544
 axiom os.Getpagesize.implOk 5786832145342143509
 axiom pbAuthDisableRequestT_reg 11668424442619174046
 axiom pbAuthDisableResponseT_reg 12821773742141274376
@@ -170,6 +174,7 @@ axiom prometheus.NewGaugeVec.implOk 2599918004257281519
 axiom prometheus.NewHistogram.implOk 16765167558413535882
 axiom prometheus.NewHistogramVec.implOk 17157466214544234407
 axiom prometheus.histogram.Observe.implOk 8873696383730110657
+axiom promhttp.Handler.implOk 12506639807839077803
 axiom proto.EqualStatus.implOk 10522554373769022884
 axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
@@ -187,7 +192,7 @@ axiom transport.NewTimeoutTransport.implOk 15407640525022069911
 axiom transportErrEtcdTree_okP 4127664726076862578
 axiom txnRequestStringer.String.implOk 17183722847840100639
 axiom v3rpc.codec_proto 131079199783827209
-axiom v3rpc.logUnaryRequestStats.implOk 1146248158987540824
+axiom v3rpc.logUnaryRequestStats.implOk 14074860460748113294
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
@@ -222,6 +227,7 @@ opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.i
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
+opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
@@ -300,6 +306,7 @@ opaque Perennial.os.Getpagesize.impl
 opaque Perennial.os.Getwd.impl
 opaque Perennial.os.checkPidfd.impl
 opaque Perennial.os.setStickyBit.impl
+opaque Perennial.os.signal.Notify.impl
 opaque Perennial.syscall.Accept.impl
 opaque Perennial.syscall.Accept4.impl
 opaque Perennial.syscall.Close.impl
@@ -339,6 +346,7 @@ opaque http.urlOf
 opaque io.pipeW
 opaque leasePeersOk
 opaque mvcc.kvEncode
+opaque mvcc.viewFk
 opaque promSrvMetricsRaw
 opaque promUnaryIc
 opaque prometheus.metric.histogramOk
