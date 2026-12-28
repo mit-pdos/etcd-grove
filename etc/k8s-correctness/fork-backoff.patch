@@ -1,0 +1,29 @@
+--- a/pkg/storage/feature/feature_support_checker.go
++++ b/pkg/storage/feature/feature_support_checker.go
+@@ -131,12 +131,6 @@ func (f *defaultFeatureSupportChecker) MarkUnsupported(feature storage.Feature)
+ }
+ 
+ func (f *defaultFeatureSupportChecker) checkClient(ctx context.Context, c client) {
+-	// start with 10 ms, multiply by 2 each step, until 15 s and stays on 15 seconds.
+-	delayFunc := wait.Backoff{
+-		Duration: 10 * time.Millisecond,
+-		Cap:      15 * time.Second,
+-		Factor:   2.0,
+-		Steps:    11}.DelayFunc()
+ 	f.lock.Lock()
+ 	defer f.lock.Unlock()
+ 	for _, ep := range c.Endpoints() {
+@@ -146,6 +140,13 @@ func (f *defaultFeatureSupportChecker) checkClient(ctx context.Context, c client
+ 		f.checkingEndpoint[ep] = struct{}{}
+ 		go func(ep string) {
+ 			defer runtime.HandleCrashWithContext(ctx)
++			// One per endpoint: a DelayFunc keeps its state unsynchronized.
++			// start with 10 ms, multiply by 2 each step, until 15 s and stays on 15 seconds.
++			delayFunc := wait.Backoff{
++				Duration: 10 * time.Millisecond,
++				Cap:      15 * time.Second,
++				Factor:   2.0,
++				Steps:    11}.DelayFunc()
+ 			err := delayFunc.Until(ctx, true, true, func(ctx context.Context) (done bool, err error) {
+ 				internalErr := f.clientSupportsRequestWatchProgress(ctx, c, ep)
+ 				return internalErr == nil, nil
