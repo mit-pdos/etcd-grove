@@ -35,41 +35,62 @@ abbrev hashRun (γ : ServerRaftNames) (γk : KVNames) (p : Loc)
     (ics : List GoFunc) : IProp GF :=
   grpcRunOkMd (@! etcdserverpb._Maintenance_HashKV_Handler) (hashReceiver p) ics (hashWireSpec γ γk)
 
+/-- The run's `Rev` slot with what the interceptors lent (the level 0 among it) is the header's revision resource and
+the logger's reader: the handler's slot takes level 0 from the interceptor that held it. -/
+theorem maintRs_iff (s : Loc) (g : MvccName) :
+    iprop(mvccRevSlots g 1 ∗ [∗list] R ∈ [srvLgReader s, iprop(True), levelTok 0], R) ⊣⊢
+      iprop(revRd (GF := GF) g true ∗ srvLgReader s) := by
+  have h : ([∗list] R ∈ [srvLgReader (GF := GF) s, iprop(True), levelTok 0], R) ⊣⊢
+      iprop(srvLgReader s ∗ True ∗ levelTok 0 ∗ emp) := .rfl
+  constructor
+  · iintro ⟨Hs, Hrs⟩
+    icases h.1 $$ Hrs with ⟨Hl, -, Ht, -⟩
+    iframe Hl
+    iapply (revRd_true_iff g).2; iframe
+  · iintro ⟨Hr, Hl⟩
+    icases (revRd_true_iff g).1 $$ Hr with ⟨Hs, Ht⟩
+    iframe Hs
+    iapply h.2; iframe
+
 /-- The interceptors lend the level-0 token to the method. Keep the
 logging reader in the frame so both resources go back on either outcome. -/
 theorem hashRun_of_handler
     (hun : etcdserverpb._Maintenance_HashKV_Handler.spec (GF := GF))
     (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames) (A : v3rpc.KVAns GF)
-    (E : apply.AEnv GF) (hrev : A.revR = mvccReaders E.γ 1)
+    (E : apply.AEnv GF) (hrev : A.revR = revRd E.γ true)
     (s p : Loc) (il im iu : GoFunc) (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      hashHandler γ γk A E p ∗ srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
+      hashHandler γ γk s A E p ∗ srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
       srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢ hashRun γ γk p [il, im, iu] := by
   iintro ⟨#Ppb, #Hh, #Hil, #Him, #Hiu, #Hb, #Hr⟩
-  let S : IProp GF := iprop(A.revR ∗ E.RD)
+  let S : IProp GF := iprop(mvccRevSlots E.γ 1 ∗ mvccReaders E.γ 1 ∗ E.RD)
   let Rs : List (IProp GF) := [srvLgReader s, iprop(True), levelTok 0]
   ihave #Hics : srvInterceptorsOk (GF := GF) v3rpc.learnerReqOk [il, im, iu] Rs $$ []
   · unfold Rs srvInterceptorsOk srvInterceptorsOk srvInterceptorsOk srvInterceptorsOk
     iframe #
-  have equiv : iprop(S ∗ [∗list] R ∈ Rs, R) ⊣⊢ iprop(hashSlot A E ∗ srvLgReader s) := by
-    have h : ([∗list] R ∈ Rs, R) ⊣⊢ iprop(srvLgReader s ∗ True ∗ levelTok 0 ∗ emp) := .rfl
+  have hrs : ([∗list] R ∈ [srvLgReader (GF := GF) s, iprop(True), levelTok 0], R) ⊣⊢
+      iprop(srvLgReader s ∗ True ∗ levelTok 0 ∗ emp) := .rfl
+  have equiv : iprop(S ∗ [∗list] R ∈ Rs, R) ⊣⊢ iprop(hashSlot s A E ∗ srvLgReader s) := by
     unfold S hashSlot
+    rw [hrev]
     constructor
-    · iintro ⟨⟨Ha, Hd⟩, Hrs⟩
-      icases h.1 $$ Hrs with ⟨Hl, -, Ht, -⟩
+    · iintro ⟨⟨Hs, Hg, Hd⟩, Hrs⟩
+      icases (maintRs_iff s E.γ).1 $$ [$Hs $Hrs] with ⟨Hr, Hl⟩
       iframe
-    · iintro ⟨⟨Ht, Ha, Hd⟩, Hl⟩
-      iframe Ha Hd
-      iapply h.2; iframe
+    · iintro ⟨⟨Hr, Hg, Hd⟩, Hl⟩
+      icases (maintRs_iff s E.γ).2 $$ [$Hr $Hl] with ⟨Hs, Hrs⟩
+      iframe
   ihave #Hh' := grpcHandlerOkMd_slot _ _ _ _ _ equiv.1 equiv.2 $$ Hh
   iapply srvRunOk_of_pools s E γr _ _ _ _ HL $$ [$Hb $Hr]
   imodintro
   unfold grpcMethodOkMd
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨Hbundle, #Hctx, #Hrc, Hdec, #Hch, Hspec⟩ HΨ
   iunfold srvRunBundle at Hbundle
-  icases Hbundle with ⟨Ht, Hl, ⟨Hlead, Hd⟩, Ha, Hread, Hbe⟩
+  icases Hbundle with ⟨Ht, Hl, ⟨Hlead, Hd⟩, Hq, Hread, Hbe⟩
+  iunfold srvReqReader at Hq
+  icases Hq with ⟨Hg, Ha⟩
   ihave #Hblank : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.HashKVRequest) -∗
       (pbHashKVRequest (GF := GF)).blank l) $$ []
   · iintro !> %l H; simp only [pbHashKVRequest]; iexact H
@@ -80,18 +101,19 @@ theorem hashRun_of_handler
   iapply (hun pbHashKVRequest pbHashKVResponse (hashWireSpec γ γk)
     ⟨go.GoType.PointerType v3rpc.authMaintenanceServer.ty, #p⟩ S [il, im, iu] Rs
     v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.ServerMethodSets.maint_impl) $$
-    [$Ppb $Hblank $Hh' $Hics $HQ $Hctx $Hrc $Hdec $Hch $Hspec Ha Hd Hl Ht]
-  · iapply equiv.2
-    unfold hashSlot
-    rw [hrev]
-    iframe
+    [$Ppb $Hblank $Hh' $Hics $HQ $Hctx $Hrc $Hdec $Hch $Hspec Ha Hg Hd Hl Ht]
+  · unfold S; iframe Ha Hg Hd
+    unfold Rs
+    iapply hrs.2; iframe
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
-  ihave ⟨⟨Ht, Ha, Hd⟩, Hl⟩ := equiv.1 $$ [$HS $HRs]
+  unfold S
+  icases HS with ⟨Ha, Hg, Hd⟩
+  unfold Rs
+  icases hrs.1 $$ HRs with ⟨Hl, -, Ht, -⟩
   iapply HΨ
   iframe Hres Hed
-  unfold srvRunBundle
-  isimp only [hrev] at Ha
+  unfold srvRunBundle srvReqReader
   iframe
 
 /-- Use the exact registered tuple, including the receiver, to discharge

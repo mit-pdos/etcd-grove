@@ -33,7 +33,7 @@ in the server's `Link.lean`, but used by no closed theorem: S7/S8 link it throug
 earlier incarnation left at a graceful stop (`HardStop.spec`'s `srvDiskImage`, at its witnesses: the
 stopped incarnation's request names `ρo`, the durable raft state `S`, the WAL's records `σ`, the
 consistent index `i`, the applied log `A`, the backend file's data `D`, the membership `mb` at `i`,
-the storage registry `M`), in the stop's scope: auth off (`srvStop.scope`), at any compaction retention (M6b-1, 2026-12-10).
+the storage registry `M`), at auth off (`srvStopImage`), at any compaction retention (M6b-1, 2026-12-10).
 `NewServer.specG false false` with these changes:
 * binders: `ρo` and the image's witnesses; no `ctxs` (a restart has no peers, `RestartNode`) and no
   `γd` (the snapshot directory's invariant is the first start's, in the image);
@@ -77,7 +77,7 @@ abbrev NewServer.specR : Prop :=
   -- (auth-lease S4, 2026-11-16) a cluster outside raft's no-snapshot mode (`RestartNode`'s)
   ¬ clusterNoSnap γ.cl →
   -- (no-mode N3 m5a) every server runs the auth applier (`kvInv`'s chain); the restart in the stop's scope, a
-  -- deployment that never enables auth (`srvStop.scope`)
+  -- deployment that never enables auth
   ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false → ρ.rd.kv.au = false →
   ρ.rd.kv.lm ≠ .revocable →
   ρ.rd.kv.log0 = [[], []] →

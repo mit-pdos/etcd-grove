@@ -26,6 +26,7 @@ public import Code.google_golang_org.grpc.metadata
 public import Code.google_golang_org.grpc.peer
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb
 public import Code.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.errors
 public import Perennial.Golang.Defn
 public import TrustedCode.go_etcd_io.etcd.server.v3.auth
 
@@ -1530,7 +1531,7 @@ noncomputable def newTokenProviderSimple.impl [GooseExts] [GoGlobalContext] : va
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tokenSimple.ty)))) (Var "$res0")))))))
 
-/-- go: store.go:270:22 -/
+/-- go: store.go:273:22 -/
 noncomputable def authStore.AuthEnable.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -1644,7 +1645,7 @@ noncomputable def authStore.AuthEnable.impl [GooseExts] [GoGlobalContext] : val 
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"enabledMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: store.go:305:22 -/
+/-- go: store.go:308:22 -/
 noncomputable def authStore.AuthDisable.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -1707,7 +1708,7 @@ noncomputable def authStore.AuthDisable.impl [GooseExts] [GoGlobalContext] : val
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"enabledMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))) (Val #())))))))
   (Val #()))))
 
-/-- go: store.go:327:22 -/
+/-- go: store.go:330:22 -/
 noncomputable def authStore.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -1715,6 +1716,10 @@ noncomputable def authStore.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val wrapDefer)
   (Lam "$defer"
   (Let "as" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType authStore.ty)))) (Var "as"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1743,10 +1748,16 @@ noncomputable def authStore.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"enabledMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))) (Val #())))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"enabledMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))) (Val #()))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"beMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef authStore.ty go!"closed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"beMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: store.go:337:22 -/
+/-- go: store.go:344:22 -/
 noncomputable def authStore.Authenticate.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "ctx"
@@ -1876,7 +1887,7 @@ noncomputable def authStore.Authenticate.impl [GooseExts] [GoGlobalContext] : va
   (Val #())))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
 
-/-- go: store.go:365:22 -/
+/-- go: store.go:372:22 -/
 noncomputable def authStore.CheckPassword.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "username"
@@ -1894,8 +1905,15 @@ noncomputable def authStore.CheckPassword.impl [GooseExts] [GoGlobalContext] : v
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val wrapDefer)
   (Lam "$defer"
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType authStore.ty) go!"lockedReadTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as"))) (Val #()))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType authStore.ty) go!"lockedReadTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as"))) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Let "tx" (App (Val (GoInstruction (GoAlloc AuthReadTx.ty))) (App (Val (GoInstruction (GoZeroVal AuthReadTx.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "username"))
@@ -1947,8 +1965,23 @@ noncomputable def authStore.CheckPassword.impl [GooseExts] [GoGlobalContext] : v
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore AuthReadTx.ty))) (Pair (Var "tx") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore AuthReadTx.ty))) (Pair (Var "tx") (Var "$r0"))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))) (Val #()))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -2025,7 +2058,7 @@ noncomputable def authStore.CheckPassword.impl [GooseExts] [GoGlobalContext] : v
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: store.go:399:22 -/
+/-- go: store.go:409:22 -/
 noncomputable def authStore.Recover.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "be"
@@ -2083,7 +2116,7 @@ noncomputable def authStore.Recover.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"beMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))) (Val #())))))))
   (Val #()))))
 
-/-- go: store.go:420:22 -/
+/-- go: store.go:430:22 -/
 noncomputable def authStore.selectPassword.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "password"
@@ -2129,7 +2162,7 @@ noncomputable def authStore.selectPassword.impl [GooseExts] [GoGlobalContext] : 
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: store.go:428:22 -/
+/-- go: store.go:438:22 -/
 noncomputable def authStore.UserAdd.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -2274,7 +2307,7 @@ noncomputable def authStore.UserAdd.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:473:22 -/
+/-- go: store.go:483:22 -/
 noncomputable def authStore.UserDelete.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -2380,7 +2413,7 @@ noncomputable def authStore.UserDelete.impl [GooseExts] [GoGlobalContext] : val 
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:502:22 -/
+/-- go: store.go:512:22 -/
 noncomputable def authStore.UserChangePassword.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -2505,7 +2538,7 @@ noncomputable def authStore.UserChangePassword.impl [GooseExts] [GoGlobalContext
   (App (Val (GoInstruction (GoStore AuthBatchTx.ty))) (Pair (Var "tx") (Var "$r0")))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:544:22 -/
+/-- go: store.go:554:22 -/
 noncomputable def authStore.UserGrantRole.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -2658,7 +2691,7 @@ noncomputable def authStore.UserGrantRole.impl [GooseExts] [GoGlobalContext] : v
   (App (Val (GoInstruction (GoStore AuthBatchTx.ty))) (Pair (Var "tx") (Var "$r0")))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:589:22 -/
+/-- go: store.go:599:22 -/
 noncomputable def authStore.UserGet.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -2706,7 +2739,7 @@ noncomputable def authStore.UserGet.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.User.ty)))) (Pair (Var "user") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:601:22 -/
+/-- go: store.go:611:22 -/
 noncomputable def authStore.UserList.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -2751,7 +2784,7 @@ noncomputable def authStore.UserList.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.User.ty))))) (Pair (Var "users") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:611:22 -/
+/-- go: store.go:621:22 -/
 noncomputable def authStore.UserRevokeRole.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -2907,7 +2940,7 @@ noncomputable def authStore.UserRevokeRole.impl [GooseExts] [GoGlobalContext] : 
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:661:22 -/
+/-- go: store.go:671:22 -/
 noncomputable def authStore.RoleGet.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -2962,7 +2995,7 @@ noncomputable def authStore.RoleGet.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.Role.ty)))) (Pair (Var "role") (Var "$r0")))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:676:22 -/
+/-- go: store.go:686:22 -/
 noncomputable def authStore.RoleList.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -3007,7 +3040,7 @@ noncomputable def authStore.RoleList.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.Role.ty))))) (Pair (Var "roles") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:686:22 -/
+/-- go: store.go:696:22 -/
 noncomputable def authStore.RoleRevokePermission.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -3137,7 +3170,7 @@ noncomputable def authStore.RoleRevokePermission.impl [GooseExts] [GoGlobalConte
   (App (Val (GoInstruction (GoStore AuthBatchTx.ty))) (Pair (Var "tx") (Var "$r0")))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:724:22 -/
+/-- go: store.go:734:22 -/
 noncomputable def authStore.RoleDelete.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -3292,7 +3325,7 @@ noncomputable def authStore.RoleDelete.impl [GooseExts] [GoGlobalContext] : val 
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:769:22 -/
+/-- go: store.go:779:22 -/
 noncomputable def authStore.RoleAdd.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -3386,7 +3419,7 @@ noncomputable def authStore.RoleAdd.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:795:22 -/
+/-- go: store.go:805:22 -/
 noncomputable def authStore.authInfoFromToken.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "ctx"
@@ -3415,7 +3448,7 @@ noncomputable def authStore.authInfoFromToken.impl [GooseExts] [GoGlobalContext]
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType AuthInfo.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthInfo.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))))
 
-/-- go: store.go:801:24 -/
+/-- go: store.go:811:24 -/
 noncomputable def permSlice.Len.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "perms"
   (Lam BAnon
@@ -3435,7 +3468,7 @@ noncomputable def permSlice.Len.impl [GooseExts] [GoGlobalContext] : val :=
     ranges (RoleGrantPermission replaces the one on the granted range), so the sorted record is
     the same whatever order they were granted in.
 
-    go: store.go:808:24 -/
+    go: store.go:818:24 -/
 noncomputable def permSlice.Less.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "perms"
   (Lam "i"
@@ -3472,7 +3505,7 @@ noncomputable def permSlice.Less.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "c") (Var "$r0"))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: store.go:815:24 -/
+/-- go: store.go:825:24 -/
 noncomputable def permSlice.Swap.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "perms"
   (Lam "i"
@@ -3492,7 +3525,7 @@ noncomputable def permSlice.Swap.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.Permission.ty)))) (Pair (Var "$l0") (Var "$r0")))))))))))))
   (Val #())))))
 
-/-- go: store.go:819:22 -/
+/-- go: store.go:829:22 -/
 noncomputable def authStore.RoleGrantPermission.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -3653,7 +3686,7 @@ noncomputable def authStore.RoleGrantPermission.impl [GooseExts] [GoGlobalContex
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:868:22 -/
+/-- go: store.go:878:22 -/
 noncomputable def authStore.isOpPermitted.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "userName"
@@ -3676,8 +3709,15 @@ noncomputable def authStore.isOpPermitted.impl [GooseExts] [GoGlobalContext] : v
   (Let "rev" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType authStore.ty) go!"lockedReadTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as"))) (Val #()))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType authStore.ty) go!"lockedReadTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as"))) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Let "tx" (App (Val (GoInstruction (GoAlloc AuthReadTx.ty))) (App (Val (GoInstruction (GoZeroVal AuthReadTx.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "userName"))
@@ -3741,8 +3781,19 @@ noncomputable def authStore.isOpPermitted.impl [GooseExts] [GoGlobalContext] : v
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore AuthReadTx.ty))) (Pair (Var "tx") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore AuthReadTx.ty))) (Pair (Var "tx") (Var "$r0"))))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "revision")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "rev")))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrAuthOldRevision))) (Val #())))
@@ -3790,7 +3841,7 @@ noncomputable def authStore.isOpPermitted.impl [GooseExts] [GoGlobalContext] : v
   (Val #()))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))))))
 
-/-- go: store.go:909:22 -/
+/-- go: store.go:922:22 -/
 noncomputable def authStore.IsPutPermitted.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "authInfo"
@@ -3813,7 +3864,7 @@ noncomputable def authStore.IsPutPermitted.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: store.go:913:22 -/
+/-- go: store.go:926:22 -/
 noncomputable def authStore.IsRangePermitted.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "authInfo"
@@ -3838,7 +3889,7 @@ noncomputable def authStore.IsRangePermitted.impl [GooseExts] [GoGlobalContext] 
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))))
 
-/-- go: store.go:917:22 -/
+/-- go: store.go:930:22 -/
 noncomputable def authStore.IsDeleteRangePermitted.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "authInfo"
@@ -3863,7 +3914,7 @@ noncomputable def authStore.IsDeleteRangePermitted.impl [GooseExts] [GoGlobalCon
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))))
 
-/-- go: store.go:921:22 -/
+/-- go: store.go:934:22 -/
 noncomputable def authStore.IsAdminPermitted.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "authInfo"
@@ -3874,8 +3925,15 @@ noncomputable def authStore.IsAdminPermitted.impl [GooseExts] [GoGlobalContext] 
   (Let "authInfo" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType AuthInfo.ty)))) (Var "authInfo"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType authStore.ty) go!"lockedReadTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as"))) (Val #()))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType authStore.ty) go!"lockedReadTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as"))) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Let "tx" (App (Val (GoInstruction (GoAlloc AuthReadTx.ty))) (App (Val (GoInstruction (GoZeroVal AuthReadTx.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef AuthInfo.ty go!"Username"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthInfo.ty)))) (Var "authInfo"))))
@@ -3917,8 +3975,19 @@ noncomputable def authStore.IsAdminPermitted.impl [GooseExts] [GoGlobalContext] 
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore AuthReadTx.ty))) (Pair (Var "tx") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore AuthReadTx.ty))) (Pair (Var "tx") (Var "$r0"))))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType AuthInfo.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthInfo.ty)))) (Var "authInfo")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType AuthInfo.ty)))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef AuthInfo.ty go!"Username"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthInfo.ty)))) (Var "authInfo")))) (Val #(go!""))))))
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrUserEmpty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -3942,15 +4011,18 @@ noncomputable def authStore.IsAdminPermitted.impl [GooseExts] [GoGlobalContext] 
 /-- lockedReadTx returns a read transaction of the current backend, locked
     before Recover can replace that backend: the server closes a replaced
     backend only after Recover, and closing waits for read transactions to unlock.
+    After Close it fails with ErrStopped: the server closes the backend next.
 
-    go: store.go:947:22 -/
+    go: store.go:964:22 -/
 noncomputable def authStore.lockedReadTx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc AuthReadTx.ty))) (App (Val (GoInstruction (GoZeroVal AuthReadTx.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val wrapDefer)
   (Lam "$defer"
   (Let "as" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType authStore.ty)))) (Var "as"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve AuthBackend.ty go!"ReadTx"))) (App (Val (GoInstruction (GoLoad AuthBackend.ty))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"be"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as"))))) (Val #()))
@@ -3958,15 +4030,32 @@ noncomputable def authStore.lockedReadTx.impl [GooseExts] [GoGlobalContext] : va
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad AuthReadTx.ty))) (Var "tx"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore AuthReadTx.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore AuthReadTx.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve AuthReadTx.ty go!"RLock"))) (App (Val (GoInstruction (GoLoad AuthReadTx.ty))) (Var "tx"))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore AuthReadTx.ty))) (Pair (Var "tx") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"closed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as"))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil AuthReadTx.ty))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore AuthReadTx.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
   (App (Val doExecute)
   (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"beMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
@@ -3975,9 +4064,9 @@ noncomputable def authStore.lockedReadTx.impl [GooseExts] [GoGlobalContext] : va
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"beMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))) (Val #())))))))
-  (App (Val (GoInstruction (GoLoad AuthReadTx.ty))) (Var "$res0"))))))
+  (Pair (App (Val (GoInstruction (GoLoad AuthReadTx.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:955:22 -/
+/-- go: store.go:975:22 -/
 noncomputable def authStore.IsAuthEnabled.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -4005,7 +4094,7 @@ noncomputable def authStore.IsAuthEnabled.impl [GooseExts] [GoGlobalContext] : v
 
 /-- NewAuthStore creates a new AuthStore.
 
-    go: store.go:962:6 -/
+    go: store.go:982:6 -/
 noncomputable def NewAuthStore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "be"
@@ -4110,7 +4199,7 @@ noncomputable def NewAuthStore.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))))
   (App (Val (GoInstruction (GoLoad AuthStore.ty))) (Var "$res0"))))))))
 
-/-- go: store.go:1012:6 -/
+/-- go: store.go:1032:6 -/
 noncomputable def hasRootRole.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "u"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -4132,7 +4221,7 @@ noncomputable def hasRootRole.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "idx") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: store.go:1018:22 -/
+/-- go: store.go:1038:22 -/
 noncomputable def authStore.commitRevision.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "tx"
@@ -4149,7 +4238,7 @@ noncomputable def authStore.commitRevision.impl [GooseExts] [GoGlobalContext] : 
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.AddUint64 []))) (Val #())) (Var "$a0")) (Var "$a1")))))))))
   (Val #()))))
 
-/-- go: store.go:1023:22 -/
+/-- go: store.go:1043:22 -/
 noncomputable def authStore.setRevision.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "rev"
@@ -4162,7 +4251,7 @@ noncomputable def authStore.setRevision.impl [GooseExts] [GoGlobalContext] : val
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.StoreUint64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
   (Val #()))))
 
-/-- go: store.go:1027:22 -/
+/-- go: store.go:1047:22 -/
 noncomputable def authStore.Revision.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -4178,7 +4267,7 @@ noncomputable def authStore.Revision.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0"))))))
 
-/-- go: store.go:1031:22 -/
+/-- go: store.go:1051:22 -/
 noncomputable def authStore.AuthInfoFromTLS.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "ctx"
@@ -4334,7 +4423,7 @@ noncomputable def authStore.AuthInfoFromTLS.impl [GooseExts] [GoGlobalContext] :
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.peer.Peer.ty)))) (Pair (Var "peer") (Var "$r0")))))))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthInfo.ty)))) (Var "$res0")))))))
 
-/-- go: store.go:1078:22 -/
+/-- go: store.go:1098:22 -/
 noncomputable def authStore.AuthInfoFromCtx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "ctx"
@@ -4487,7 +4576,7 @@ noncomputable def authStore.AuthInfoFromCtx.impl [GooseExts] [GoGlobalContext] :
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthInfo.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:1108:22 -/
+/-- go: store.go:1128:22 -/
 noncomputable def authStore.GenTokenPrefix.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -4510,7 +4599,7 @@ noncomputable def authStore.GenTokenPrefix.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:1112:6 -/
+/-- go: store.go:1132:6 -/
 noncomputable def decomposeOpts.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "optstr"
@@ -4651,7 +4740,7 @@ noncomputable def decomposeOpts.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- NewTokenProvider creates a new token provider.
 
-    go: store.go:1145:6 -/
+    go: store.go:1165:6 -/
 noncomputable def NewTokenProvider.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "tokenOpts"
@@ -4777,7 +4866,7 @@ noncomputable def NewTokenProvider.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "tokenType") (Var "$r0"))))))))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad TokenProvider.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
 
-/-- go: store.go:1181:22 -/
+/-- go: store.go:1201:22 -/
 noncomputable def authStore.WithRoot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "ctx"
@@ -4914,7 +5003,7 @@ noncomputable def authStore.WithRoot.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "$res0"))))))
 
-/-- go: store.go:1221:22 -/
+/-- go: store.go:1241:22 -/
 noncomputable def authStore.HasRole.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "user"
@@ -4991,7 +5080,7 @@ noncomputable def authStore.HasRole.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore AuthBatchTx.ty))) (Pair (Var "tx") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: store.go:1244:22 -/
+/-- go: store.go:1264:22 -/
 noncomputable def authStore.BcryptCost.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -5006,7 +5095,7 @@ noncomputable def authStore.BcryptCost.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: store.go:1248:22 -/
+/-- go: store.go:1268:22 -/
 noncomputable def authStore.setupMetricsReporter.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -5032,7 +5121,7 @@ noncomputable def authStore.setupMetricsReporter.impl [GooseExts] [GoGlobalConte
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (GlobalVarAddr reportCurrentAuthRevMu))) (Val #()))) (Val #()))))))
   (Val #()))))
 
-/-- go: store.go:1256:6 -/
+/-- go: store.go:1276:6 -/
 noncomputable def redactToken.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "token"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -5056,12 +5145,13 @@ noncomputable def redactToken.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.server.v3.auth where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.errors, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.sync, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.fmt, pkg_id.go_etcd_io.etcd.api.v3.authpb, pkg_id.go_etcd_io.etcd.pkg.v3.adt, pkg_id.crypto.rand, pkg_id.math.big, pkg_id.strconv, pkg_id.strings, pkg_id.bytes, pkg_id.crypto.sha256, pkg_id.encoding.base64, pkg_id.encoding.hex, pkg_id.sort, pkg_id.sync.atomic, pkg_id.golang_org.x.crypto.bcrypt, pkg_id.google_golang_org.grpc.credentials, pkg_id.google_golang_org.grpc.metadata, pkg_id.google_golang_org.grpc.peer, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.errors, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.sync, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.fmt, pkg_id.go_etcd_io.etcd.api.v3.authpb, pkg_id.go_etcd_io.etcd.pkg.v3.adt, pkg_id.crypto.rand, pkg_id.math.big, pkg_id.strconv, pkg_id.strings, pkg_id.bytes, pkg_id.crypto.sha256, pkg_id.encoding.base64, pkg_id.encoding.hex, pkg_id.sort, pkg_id.sync.atomic, pkg_id.golang_org.x.crypto.bcrypt, pkg_id.google_golang_org.grpc.credentials, pkg_id.google_golang_org.grpc.metadata, pkg_id.google_golang_org.grpc.peer, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.server.v3.auth)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5361,6 +5451,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.errors.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc currentAuthRevision _root_.Perennial.github_com.prometheus.client_golang.prometheus.GaugeFunc.ty)) (Val #()))))))
   (App (Val doExecute)
@@ -5922,13 +6014,14 @@ structure authStore [GooseExts] where
   enabled' : Bool
   enabledMu' : _root_.Perennial.sync.RWMutex
   beMu' : _root_.Perennial.sync.RWMutex
+  closed' : Bool
   rangePermCache' : GoMap
   rangePermCacheMu' : _root_.Perennial.sync.RWMutex
   tokenProvider' : TokenProvider
   bcryptCost' : w64
 
 noncomputable instance authStore.zero_val [GooseExts] : ZeroVal authStore :=
-  ⟨authStore.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨authStore.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def authStore.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"revision" go.uint64),
@@ -5937,6 +6030,7 @@ noncomputable instance authStore.zero_val [GooseExts] : ZeroVal authStore :=
 (go.field_decl.FieldDecl go!"enabled" go.bool),
 (go.field_decl.FieldDecl go!"enabledMu" _root_.Perennial.sync.RWMutex.ty),
 (go.field_decl.FieldDecl go!"beMu" _root_.Perennial.sync.RWMutex.ty),
+(go.field_decl.FieldDecl go!"closed" go.bool),
 (go.field_decl.FieldDecl go!"rangePermCache" (go.GoType.MapType go.string (go.GoType.PointerType unifiedRangePermissions.ty))),
 (go.field_decl.FieldDecl go!"rangePermCacheMu" _root_.Perennial.sync.RWMutex.ty),
 (go.field_decl.FieldDecl go!"tokenProvider" TokenProvider.ty),
@@ -5967,6 +6061,8 @@ class authStore.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   set_enabledMu : ∀ (x : authStore) (y : _root_.Perennial.sync.RWMutex), go.IsGoStepPureDetTagged under (StructFieldSet authStore.underlying go!"enabledMu") (PairV #x #y) (Val #(({ x with enabledMu' := y } : authStore)))
   get_beMu : ∀ (x : authStore), go.IsGoStepPureDetTagged under (StructFieldGet authStore.underlying go!"beMu") #x (Val #(x.beMu'))
   set_beMu : ∀ (x : authStore) (y : _root_.Perennial.sync.RWMutex), go.IsGoStepPureDetTagged under (StructFieldSet authStore.underlying go!"beMu") (PairV #x #y) (Val #(({ x with beMu' := y } : authStore)))
+  get_closed : ∀ (x : authStore), go.IsGoStepPureDetTagged under (StructFieldGet authStore.underlying go!"closed") #x (Val #(x.closed'))
+  set_closed : ∀ (x : authStore) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet authStore.underlying go!"closed") (PairV #x #y) (Val #(({ x with closed' := y } : authStore)))
   get_rangePermCache : ∀ (x : authStore), go.IsGoStepPureDetTagged under (StructFieldGet authStore.underlying go!"rangePermCache") #x (Val #(x.rangePermCache'))
   set_rangePermCache : ∀ (x : authStore) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet authStore.underlying go!"rangePermCache") (PairV #x #y) (Val #(({ x with rangePermCache' := y } : authStore)))
   get_rangePermCacheMu : ∀ (x : authStore), go.IsGoStepPureDetTagged under (StructFieldGet authStore.underlying go!"rangePermCacheMu") #x (Val #(x.rangePermCacheMu'))
@@ -5976,7 +6072,7 @@ class authStore.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   get_bcryptCost : ∀ (x : authStore), go.IsGoStepPureDetTagged under (StructFieldGet authStore.underlying go!"bcryptCost") #x (Val #(x.bcryptCost'))
   set_bcryptCost : ∀ (x : authStore) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet authStore.underlying go!"bcryptCost") (PairV #x #y) (Val #(({ x with bcryptCost' := y } : authStore)))
   method_set : go.MethodSetIs authStore.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType authStore.ty) [(go!"AuthDisable", (some (go.signature.Signature [] false []))), (go!"AuthEnable", (some (go.signature.Signature [] false [go.error]))), (go!"AuthInfoFromCtx", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType AuthInfo.ty), go.error]))), (go!"AuthInfoFromTLS", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType AuthInfo.ty)]))), (go!"Authenticate", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty), go.error]))), (go!"BcryptCost", (some (go.signature.Signature [] false [go.int]))), (go!"CheckPassword", (some (go.signature.Signature [go.string, go.string] false [go.uint64, go.error]))), (go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"GenTokenPrefix", (some (go.signature.Signature [] false [go.string, go.error]))), (go!"HasRole", (some (go.signature.Signature [go.string, go.string] false [go.bool]))), (go!"IsAdminPermitted", (some (go.signature.Signature [(go.GoType.PointerType AuthInfo.ty)] false [go.error]))), (go!"IsAuthEnabled", (some (go.signature.Signature [] false [go.bool]))), (go!"IsDeleteRangePermitted", (some (go.signature.Signature [(go.GoType.PointerType AuthInfo.ty), (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.error]))), (go!"IsPutPermitted", (some (go.signature.Signature [(go.GoType.PointerType AuthInfo.ty), (go.GoType.SliceType go.byte)] false [go.error]))), (go!"IsRangePermitted", (some (go.signature.Signature [(go.GoType.PointerType AuthInfo.ty), (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.error]))), (go!"Recover", (some (go.signature.Signature [AuthBackend.ty] false []))), (go!"Revision", (some (go.signature.Signature [] false [go.uint64]))), (go!"RoleAdd", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty), go.error]))), (go!"RoleDelete", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse.ty), go.error]))), (go!"RoleGet", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetResponse.ty), go.error]))), (go!"RoleGrantPermission", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty), go.error]))), (go!"RoleList", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListResponse.ty), go.error]))), (go!"RoleRevokePermission", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionResponse.ty), go.error]))), (go!"UserAdd", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty), go.error]))), (go!"UserChangePassword", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordResponse.ty), go.error]))), (go!"UserDelete", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteResponse.ty), go.error]))), (go!"UserGet", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse.ty), go.error]))), (go!"UserGrantRole", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty), go.error]))), (go!"UserList", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListResponse.ty), go.error]))), (go!"UserRevokeRole", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleResponse.ty), go.error]))), (go!"WithRoot", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [_root_.Perennial.context.Context.ty]))), (go!"go.etcd.io/etcd/server/v3/auth.authInfoFromToken", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string] false [(go.GoType.PointerType AuthInfo.ty), go.bool]))), (go!"go.etcd.io/etcd/server/v3/auth.commitRevision", (some (go.signature.Signature [UnsafeAuthWriter.ty] false []))), (go!"go.etcd.io/etcd/server/v3/auth.isOpPermitted", (some (go.signature.Signature [go.string, go.uint64, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.Permission_Type.ty] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/auth.isRangeOpPermitted", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.Permission_Type.ty] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/auth.lockedReadTx", (some (go.signature.Signature [] false [AuthReadTx.ty]))), (go!"go.etcd.io/etcd/server/v3/auth.refreshRangePermCache", (some (go.signature.Signature [UnsafeAuthReader.ty] false []))), (go!"go.etcd.io/etcd/server/v3/auth.selectPassword", (some (go.signature.Signature [go.string, go.string] false [(go.GoType.SliceType go.byte), go.error]))), (go!"go.etcd.io/etcd/server/v3/auth.setRevision", (some (go.signature.Signature [go.uint64] false []))), (go!"go.etcd.io/etcd/server/v3/auth.setupMetricsReporter", (some (go.signature.Signature [] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType authStore.ty) [(go!"AuthDisable", (some (go.signature.Signature [] false []))), (go!"AuthEnable", (some (go.signature.Signature [] false [go.error]))), (go!"AuthInfoFromCtx", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType AuthInfo.ty), go.error]))), (go!"AuthInfoFromTLS", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType AuthInfo.ty)]))), (go!"Authenticate", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty), go.error]))), (go!"BcryptCost", (some (go.signature.Signature [] false [go.int]))), (go!"CheckPassword", (some (go.signature.Signature [go.string, go.string] false [go.uint64, go.error]))), (go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"GenTokenPrefix", (some (go.signature.Signature [] false [go.string, go.error]))), (go!"HasRole", (some (go.signature.Signature [go.string, go.string] false [go.bool]))), (go!"IsAdminPermitted", (some (go.signature.Signature [(go.GoType.PointerType AuthInfo.ty)] false [go.error]))), (go!"IsAuthEnabled", (some (go.signature.Signature [] false [go.bool]))), (go!"IsDeleteRangePermitted", (some (go.signature.Signature [(go.GoType.PointerType AuthInfo.ty), (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.error]))), (go!"IsPutPermitted", (some (go.signature.Signature [(go.GoType.PointerType AuthInfo.ty), (go.GoType.SliceType go.byte)] false [go.error]))), (go!"IsRangePermitted", (some (go.signature.Signature [(go.GoType.PointerType AuthInfo.ty), (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.error]))), (go!"Recover", (some (go.signature.Signature [AuthBackend.ty] false []))), (go!"Revision", (some (go.signature.Signature [] false [go.uint64]))), (go!"RoleAdd", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty), go.error]))), (go!"RoleDelete", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse.ty), go.error]))), (go!"RoleGet", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetResponse.ty), go.error]))), (go!"RoleGrantPermission", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty), go.error]))), (go!"RoleList", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListResponse.ty), go.error]))), (go!"RoleRevokePermission", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionResponse.ty), go.error]))), (go!"UserAdd", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty), go.error]))), (go!"UserChangePassword", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordResponse.ty), go.error]))), (go!"UserDelete", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteResponse.ty), go.error]))), (go!"UserGet", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse.ty), go.error]))), (go!"UserGrantRole", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty), go.error]))), (go!"UserList", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListResponse.ty), go.error]))), (go!"UserRevokeRole", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleResponse.ty), go.error]))), (go!"WithRoot", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [_root_.Perennial.context.Context.ty]))), (go!"go.etcd.io/etcd/server/v3/auth.authInfoFromToken", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string] false [(go.GoType.PointerType AuthInfo.ty), go.bool]))), (go!"go.etcd.io/etcd/server/v3/auth.commitRevision", (some (go.signature.Signature [UnsafeAuthWriter.ty] false []))), (go!"go.etcd.io/etcd/server/v3/auth.isOpPermitted", (some (go.signature.Signature [go.string, go.uint64, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.Permission_Type.ty] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/auth.isRangeOpPermitted", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.Permission_Type.ty] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/auth.lockedReadTx", (some (go.signature.Signature [] false [AuthReadTx.ty, go.error]))), (go!"go.etcd.io/etcd/server/v3/auth.refreshRangePermCache", (some (go.signature.Signature [UnsafeAuthReader.ty] false []))), (go!"go.etcd.io/etcd/server/v3/auth.selectPassword", (some (go.signature.Signature [go.string, go.string] false [(go.GoType.SliceType go.byte), go.error]))), (go!"go.etcd.io/etcd/server/v3/auth.setRevision", (some (go.signature.Signature [go.uint64] false []))), (go!"go.etcd.io/etcd/server/v3/auth.setupMetricsReporter", (some (go.signature.Signature [] false [])))]
   ptr_AuthDisable_unfold : MethodUnfold (go.GoType.PointerType authStore.ty) go!"AuthDisable" authStore.AuthDisable.impl
   ptr_AuthEnable_unfold : MethodUnfold (go.GoType.PointerType authStore.ty) go!"AuthEnable" authStore.AuthEnable.impl
   ptr_AuthInfoFromCtx_unfold : MethodUnfold (go.GoType.PointerType authStore.ty) go!"AuthInfoFromCtx" authStore.AuthInfoFromCtx.impl
@@ -6032,6 +6128,8 @@ attribute [instance] authStore.TypeAssumptions.type_repr
   authStore.TypeAssumptions.set_enabledMu
   authStore.TypeAssumptions.get_beMu
   authStore.TypeAssumptions.set_beMu
+  authStore.TypeAssumptions.get_closed
+  authStore.TypeAssumptions.set_closed
   authStore.TypeAssumptions.get_rangePermCache
   authStore.TypeAssumptions.set_rangePermCache
   authStore.TypeAssumptions.get_rangePermCacheMu
@@ -6171,6 +6269,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_peer_Assumption : _root_.Perennial.google_golang_org.grpc.peer.Assumptions
   import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
   import_rpctypes_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions
+  import_etcdserver_errors_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.errors.Assumptions
 
 attribute [instance] Assumptions.tokenJWT_instance
   Assumptions.tokenNop_instance
@@ -6230,6 +6329,7 @@ attribute [instance] Assumptions.tokenJWT_instance
   Assumptions.import_peer_Assumption
   Assumptions.import_etcdserverpb_Assumption
   Assumptions.import_rpctypes_Assumption
+  Assumptions.import_etcdserver_errors_Assumption
 
 end go_etcd_io.etcd.server.v3.auth
 

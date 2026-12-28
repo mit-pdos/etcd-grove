@@ -38,7 +38,7 @@ with auth on at `γa`, from the server token `grpcServerAt` of the address (whos
 theorem lease_served_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (A : v3rpc.KVAns GF) (il im iu : GoFunc) (regs : List (GoString × GoFunc × GoInterface))
     (sms : List (GrpcStreamMethod GF)) (γa : auth.AuthNames) (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable)
-    (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
+    (hA : A.revR = mvcc.api.revRd E.γ true)
     (HT : threadBound GF ≤ 2 ^ 30 - 1) (Hrb : receiptBound GF ≤ 2 ^ 62) (hP : leasePeersOk)
     (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗

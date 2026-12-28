@@ -54,7 +54,7 @@ theorem etcd_restart1.wp_Main [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics 
       (etcd_restart1.stop.wp_proof EtcdServer.wp_AppliedIndex EtcdServer.wp_HardStop)
       (etcd_restart1.check.wp_proof EtcdServer.wp_Range EtcdServer.wp_Leader context.wp_Background
         context.WithTimeoutBackground.wp_proof)
-      mvcc.api.mvccApi_names_nonempty_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange)
+      mvcc.api.mvccApi_names_nonempty_law_holds _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange)
 
 end results
 

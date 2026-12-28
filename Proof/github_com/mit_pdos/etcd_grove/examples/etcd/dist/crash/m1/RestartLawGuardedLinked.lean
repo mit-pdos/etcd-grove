@@ -83,10 +83,10 @@ theorem start_guarded (a : Inputs) (lm : lease.Mode)
     -- (#99 walx, 2026-12-19) the #99 premises, bundled (`Start` with the pool takes `CompactHashCheck`'s spec)
     (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) (enabled : Bool := false)
-    (pub : Bool := decide (lm ≠ .none)) (backup : Bool := false) :
+    (pub : Bool := decide (lm ≠ .none)) (backup : Bool := false) (stop : Bool := false) :
     Robust.MemberDiskI.start.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i d.cfg.auth lm
-      (df := if enabled then some (if backup then backupAt c else etcd_dist.server.liveDfAt) else none) (pub := pub) (wt := false) := by
-  intro L γm ds lg _ _ _ hrb high
+      (df := if enabled then some (if backup then backupAt c else etcd_dist.server.liveDfAt) else none) (pub := pub) (wt := false) (stop := stop) := by
+  intro L γm ds lg _ _ _ hrb high st _
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   have hmode : (if enabled then some (if backup then backupAt c else etcd_dist.server.liveDfAt) else none).map (fun f => f L) =
@@ -101,12 +101,12 @@ theorem start_guarded (a : Inputs) (lm : lease.Mode)
   iunfold builtPinned at Hb
   icases Hb with (Hb | Hb)
   · iapply (startB_builtRFFreshPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ c.γk)
-      (memberIdD d i) lm ((hCK L).2) hrb high enabled pub (enabled && backup) srv ρ E₀ γl) $$ [Hb Htok] HΦ
+      (memberIdD d i) lm ((hCK L).2) hrb high enabled pub (enabled && backup) st srv ρ E₀ γl) $$ [Hb Htok] HΦ
     iframe Hpkg Htok; isplitl [Hb]
     · iexact Hb
     iframe Hhigh Hcap
   have hStart := (startB_builtRFRestartPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ c.γk)
-    (memberIdD d i) lm ((hCK L).2) hrb high enabled pub (enabled && backup) srv ρ E₀ γl)
+    (memberIdD d i) lm ((hCK L).2) hrb high enabled pub (enabled && backup) st srv ρ E₀ γl)
   iapply hStart $$ [Hb Htok] HΦ
   iframe Hpkg Htok; isplitl [Hb]
   · iexact Hb
@@ -357,9 +357,9 @@ theorem restart_callE (a : Inputs) (Er : GoInterface → IProp etcdDistGF)
     ileft
     iframe He Htok
     ipureintro; exact Hn
-  -- (#99 walx, 2026-12-19) the corruption checks' resources, from the post's raw materials and serving stock
+  -- (#99 walx, 2026-12-19) the corruption checks' resources, from the post's raw materials and the stop's keep
   -- (`srvCorruptRes_initCheck`): the running monitors' for the row, and the initial check, which borrows a store
-  -- token from the stock and gives it back before the row is built
+  -- token from the keep and gives it back before the row is built
   have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd := by
     refine ⟨?_, hcg.2.1, hcg.2.2.1, hcg.2.2.2.1⟩
     rw [hraft]
@@ -378,8 +378,10 @@ theorem restart_callE (a : Inputs) (Er : GoInterface → IProp etcdDistGF)
     iapply (CorruptionCheck.peerDirOk_of_addrs _ (dirD d) rfl Hdok)
     iexact Hpao
   icases CorruptionCheck.srvCorruptRes_initCheck (hCK ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
-      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf (1 : Qp).half.half $$ [Hraw Hstk] with ⟨Hcres, Hic⟩
-  · iframe Hcf Hraw Hstk
+      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf
+      (srvStop.keepL_borrow (hCK ⟨fl, lctx, nh, gs, th, cr⟩).1.2.2.2.2.2.2 _ _ _ _ _ _)
+      $$ [Hraw] Hkeep with ⟨Hcres, Hic⟩
+  · iframe Hcf Hraw
   have hLv : srvLevels (GF := etcdDistGF) := by
     unfold srvLevels; rw [h3]; unfold srvLevelK srvRevokeK etcdThreads; omega
   iapply HΦ'
@@ -398,13 +400,13 @@ theorem restart_callE (a : Inputs) (Er : GoInterface → IProp etcdDistGF)
   -- from `NewServer`'s post once the restart's spec posts `srvCorruptRaw` (WIP marker, never lands)
   iright
   iapply Hic
-  iintro Hstk
+  iintro Hkeep
   iunfold builtPinned
   iright
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
   ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hcres Hstk]
-  · iapply (CorruptionCheck.srvMonitorsRun_of_res_pooled srv E ρ.rd
+  · iapply (CorruptionCheck.srvMonitorsRun_of_res srv E ρ.rd
       (memberCfgAt (configOf d m cl) lg o cluster token pu cu (server.gateI fgp))
       (server.gateI fgp) bch
       rfl rfl (by exact Hct) rfl hLv)
@@ -423,7 +425,7 @@ theorem restart_callE (a : Inputs) (Er : GoInterface → IProp etcdDistGF)
     γa, gBoot, tag, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', i0, h, k0, γil, ρw, p, key
   isplitr
   · ipureintro
-    refine ⟨⟨⟨rfl, rfl⟩, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau'⟩⟩
+    refine ⟨⟨⟨rfl, rfl⟩, rfl, rfl, rfl, hwd⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau', hwd⟩⟩
     rw [HE.2.2.2.2.1]
     exact hmem srv ρ.rd γrn.commit0 (by rw [hraft])
   iframe Hil Hauth HtokReg Hroot HmonR

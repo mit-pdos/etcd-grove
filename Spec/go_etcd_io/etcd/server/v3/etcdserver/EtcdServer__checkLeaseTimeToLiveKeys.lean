@@ -48,7 +48,7 @@ abbrev EtcdServer.checkLeaseTimeToLiveKeys.spec : Prop :=
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"checkLeaseTimeToLiveKeys"))
       (Val #(GoInterface.ok ctx))) (Val #keys))
   {{ (err : GoInterface), RET #err; E.RD ∗ keys ↦* kbs ∗
-      ∃ ks : List (List w8), ([∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗ authApplyErrIs err ∗
+      ∃ ks : List (List w8), ([∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗ apply.authChkErrIs E.authMode err ∗
         (∀ _ : err = GoInterface.nil, leaseCheckFrom (srvTLSId s) E tok n
           (fun info => [∗list] k ∈ ks, auth.permVerdictFrom E.authMode n info k [] .read GoInterface.nil)) }}
 

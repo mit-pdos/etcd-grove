@@ -28,8 +28,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.LeaseLeases(ctx, r)`**, any goroutine, at a context, with the server's read-side facts and
-its header's (`srvHeaderFacts` and a reader token of the store: `newHeader.spec`'s; R6, 2026-11-07:
-until then a thread token alone), the key check's
+its header's (`srvHeaderFacts` and the store's `Rev` right: `newHeader.spec`'s; #102 item 6,
+2026-12-22: until then a reader token of the store), the key check's
 resources (`checkLeaseLeases.spec`'s: the auth store and lessor at lower bounds `n`, `m`, their
 readers; an execution of at most `2^62` steps, for `Leases()`' sort), and the level-0 token of the lessor's and the leases' leveled pools
 (`levelTok lease.lessorLvl`: `Leases()` and the check borrow from them one after the other): on `nil`, the ids `ids` of the leases of the lease map at a lessor index `i`
@@ -47,14 +47,14 @@ abbrev EtcdServer.LeaseLeases.spec : Prop :=
     (cd : context.ContextDesc (IProp GF))
     (tok : Option GoString) (r : Loc) (mid cid : w64) (n m : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReadM γr.kv.au s E γr ∗ srvHeaderFacts s cid mid ∗ levelTok lease.lessorLvl ∗ mvcc.api.mvccReaders E.γ 1 ∗
+      isServerReadM γr.kv.au s E γr ∗ srvHeaderFacts s cid mid ∗ levelTok lease.lessorLvl ∗ mvcc.api.mvccRevSlots E.γ 1 ∗
       srvAuthAt s E ∗ srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ auth.authPubLbM E.authMode n ∗
       lease.lessorLb γl m ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜γr.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ E.RD ∗ lease.lessorRdPool γl ∗
       ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ ⌜receiptBound GF ≤ 2 ^ 62⌝ }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseLeases"))
       (Val #(GoInterface.ok ctx))) (Val #r))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok lease.lessorLvl ∗ mvcc.api.mvccReaders E.γ 1 ∗ E.RD ∗
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok lease.lessorLvl ∗ mvcc.api.mvccRevSlots E.γ 1 ∗ E.RD ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (i : Nat) (ids : List w64), ⌜m ≤ i⌝ ∗
           lease.leaseIdsAt γl i ids ∗ leasesRespIs E resp cid mid ids ∗
           leaseCheckFrom (srvTLSId s) E tok n (fun info => iprop([∗list] id ∈ ids,

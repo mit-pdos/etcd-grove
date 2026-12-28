@@ -198,7 +198,8 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
     have hStartEtcd := embed.StartEtcd.wp_linked (GF := etcdDistGF) (hG := hG) Ap cv.Client' P Q Lp (errReadable (hG := hG))
       (Robust.memberBuiltRow (Stage1.memberI c d bl i) c d i lm d.cfg.auth true L γm ds high)
       (Robust.memberStartedRow c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high) V (etcdmain.serving W0)
-      errReadable_ne_nil (etcdmain.serving_memberID W0) (hStart γm ds) hlaws.peerListeners
+      errReadable_ne_nil (etcdmain.serving_memberID W0)
+      (Robust.memberStartedRow_stopping c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high) (hStart γm ds) hlaws.peerListeners
       hlaws.servePeers hlaws.serveClients hlaws.gomaxprocs hlaws.numCPU hlaws.parseDuration
     have hstart := etcdmain.startEtcd.wp_atArgs (GF := etcdDistGF) (hG := hG) Ap _ _ _ _
       (etcdmain.startEtcd.wp_linked Ap _ _ _ _ (etcdmain.serving_runs W0) hStartEtcd hlaws.compact)

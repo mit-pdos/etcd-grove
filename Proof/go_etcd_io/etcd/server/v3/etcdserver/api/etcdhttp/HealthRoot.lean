@@ -33,8 +33,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assump
 theorem etcdhttp.healthReadSrv_withRoot
     (hOff : auth.authStore.WithRoot.spec (GF := GF) (hG := hG))
     (hOn : auth.authStore.WithRoot.specOn (GF := GF) (hG := hG))
-    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ etcdhttp.healthReadSrv s E ρ γr ⊢
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (fl : Bool) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ etcdhttp.healthReadSrv s E ρ γr fl ⊢
       ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
         □ ∀ ctx : GoInterfaceOk, {{ E.RD ∗ etcdhttp.healthCtx ctx }}
           (App (Val (stl @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.authStore.ty @!! go!"WithRoot"))
@@ -42,7 +42,7 @@ theorem etcdhttp.healthReadSrv_withRoot
           {{ (ctx' : GoInterfaceOk), RET #(GoInterface.ok ctx'); E.RD ∗ etcdhttp.healthCtx ctx' }} := by
   iintro ⟨#Hpkg, #Hs⟩
   iunfold etcdhttp.healthReadSrv at Hs
-  icases Hs with ⟨#Hreq, #Hrd, -, -, ⟨%stl, #Hast⟩, #Hroot⟩
+  icases Hs with ⟨#Hreq, #Hrd, -, -, ⟨%stl, #Hast⟩, #Hroot, -⟩
   iexists stl
   iframe Hast
   cases hau : ρ.kv.au with

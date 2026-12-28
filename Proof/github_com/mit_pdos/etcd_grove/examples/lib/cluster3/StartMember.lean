@@ -168,7 +168,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   (try wp_auto)
   -- (#92) the member's TLS fallback off, for the flagged start (`kv_lease_served_watch`)
   icases etcdstart.memberUp_cca _ _ _ _ _ _ _ $$ Hup with ⟨Hup, #Hcca⟩
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
+  imod etcdstart.memberUp_served HLv _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hsvs, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, Hctl, #HLR⟩
   obtain ⟨HEa, hau, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
   -- (no-mode N3 m5a) the store runs (`.on γa`), kept disabled at `au = false`
@@ -209,6 +209,8 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       Hgsn, %Hregs, -, #Hql, #Hlat, #Hq, #Hkvs, #Hws, %HR, #Hil, #Him, #Hiu, #HiuNR, #HilNR, #HimNR, #Hims, #His, Hlg4,
       Hbemu2, Hgo2, #Hics, -⟩
   · iframe; iframe #
+    isplitr
+    · rw [HC.2.1]; iexact Hsvs
     ipureintro; rw [HEw]; simp
   -- the registrations' old form (`serverRegsOk`, exact since auth-mediation M1)
   replace Hregs := v3rpc.serverRegsOk_sub Hregs

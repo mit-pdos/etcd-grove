@@ -92,46 +92,46 @@ theorem apply.newAuthApplierV3.wp_proof
   isplitr
   · -- Put: the auth applier's
     imodintro
-    iintro %r %rq %o %log %F %Pre %Q %Post %info
+    iintro %r %rq %o %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hPut E Ch c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hPut E Ch c (.ok bi) p r rq o log F Pre Q Post info γh) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
   · -- DeleteRange: the auth applier's
     imodintro
-    iintro %r %rq %o %log %F %Pre %Q %Post %info
+    iintro %r %rq %o %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hDel E Ch c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hDel E Ch c (.ok bi) p r rq o log F Pre Q Post info γh) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
   · -- Range: the auth applier's
     imodintro
-    iintro %r %rq %o %log %info
+    iintro %r %rq %o %log %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
-    iapply (hRange E Ch c (.ok bi) p r rq o log info) $$ [Hpre Htt] HΦ'
+    iapply (hRange E Ch c (.ok bi) p r rq o log info γh) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
   · -- Txn: the auth applier's
     imodintro
-    iintro %r %skip %rq %t %log %F %Pre %Q %Post %info
+    iintro %r %skip %rq %t %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hTxn E Ch c (.ok bi) p r skip rq t log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hTxn E Ch c (.ok bi) p r skip rq t log F Pre Q Post info γh) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
   · -- LeaseRevoke: the auth applier's
     imodintro
-    iintro %r %rq %id %log %T %rs %Pre %Q %Post %info
+    iintro %r %rq %id %log %T %rs %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
-    iapply (hRev E Ch c (.ok bi) p r rq id log T rs Pre Q Post info) $$ [Hpre Htt]
+    iapply (hRev E Ch c (.ok bi) p r rq id log T rs Pre Q Post info γh) $$ [Hpre Htt]
     · iframe Hpre Htt
       iframe #
     inext

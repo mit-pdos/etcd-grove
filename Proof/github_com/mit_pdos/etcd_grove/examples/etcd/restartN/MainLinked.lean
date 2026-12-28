@@ -71,7 +71,7 @@ theorem etcd_restartN.wp_Main [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics 
         EtcdServer.wp_Start)
       (etcd_restartN.check.wp_proof EtcdServer.wp_Range EtcdServer.wp_Leader context.wp_Background
         context.WithTimeoutBackground.wp_proof)
-      mvcc.api.mvccApi_names_nonempty_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds
+      mvcc.api.mvccApi_names_nonempty_law_holds
       (fun dir ps h hl => rafthttp.bootCfg_of_le dir ps h (by unfold peersMax; omega)) _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange)
 
 end results

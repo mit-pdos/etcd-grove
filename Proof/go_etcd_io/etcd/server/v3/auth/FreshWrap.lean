@@ -71,8 +71,8 @@ abbrev auth.authStore.IsPutPermitted.specLb : Prop :=
       authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗ ⌜sint.Z key.len < 2 ^ 63 - 1⌝ ∗
       authPubLbM M n }}
     (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsPutPermitted")) (Val #a)) (Val #key))
-  {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗ authErrIs err ∗
-      permVerdictFrom M n info k [] .write err }}
+  {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗ authAnswer M
+      (permVerdictFrom M n info k [] .write err) err }}
 
 /-- `as.IsRangePermitted(authInfo, key, rangeEnd)` read by a reader with the lower bound `n` (the
 read path's check): the verdict on the read at states no older than `n`. -/
@@ -84,7 +84,7 @@ abbrev auth.authStore.IsRangePermitted.specLb : Prop :=
       authPubLbM M n }}
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsRangePermitted")) (Val #a)) (Val #key)) (Val #re))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗
-      re ↦*{de} e ∗ authErrIs err ∗ permVerdictFrom M n info k e .read err }}
+      re ↦*{de} e ∗ authAnswer M (permVerdictFrom M n info k e .read err) err }}
 
 /-- `IsRangePermitted.specLb` with the refusal half, each error tied to its case (`permRefusalM`;
 auth-guard-completeness, `isWatchPermitted`). -/
@@ -96,8 +96,7 @@ abbrev auth.authStore.IsRangePermitted.specLbR : Prop :=
       authPubLbM M n }}
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsRangePermitted")) (Val #a)) (Val #key)) (Val #re))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗
-      re ↦*{de} e ∗ authErrIs err ∗ permVerdictFrom M n info k e .read err ∗
-      permRefusalM M n info k e .read err }}
+      re ↦*{de} e ∗ authAnswer M iprop(permVerdictFrom M n info k e .read err ∗ permRefusalM M n info k e .read err) err }}
 
 /-- `as.IsDeleteRangePermitted(authInfo, key, rangeEnd)` read by a reader with the lower bound `n`:
 the verdict on the write at states no older than `n`. -/
@@ -109,7 +108,7 @@ abbrev auth.authStore.IsDeleteRangePermitted.specLb : Prop :=
       authPubLbM M n }}
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsDeleteRangePermitted")) (Val #a)) (Val #key)) (Val #re))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗
-      re ↦*{de} e ∗ authErrIs err ∗ permVerdictFrom M n info k e .write err }}
+      re ↦*{de} e ∗ authAnswer M (permVerdictFrom M n info k e .write err) err }}
 
 end spec
 
@@ -131,7 +130,7 @@ theorem auth.authStore.IsPutPermitted.wp_proofLb
   iStructNamed Ha
   wp_auto
   wp_apply (h_isOpPermitted st R M n info key slice.nil k [] dk (DFrac.own 1)
-      (W32 1)) $$ [$Hinv $Hrd $Hk $Hlb] as %err ⟨Hrd, Hk, -, Herr, #Hv⟩
+      (W32 1)) $$ [$Hinv $Hrd $Hk $Hlb] as %err ⟨Hrd, Hk, -, Hans⟩
   · isplitl
     · iapply ownSlice_nil (V := w8) (DFrac.own 1)
     ipureintro; exact ⟨by simp [permTypOk], Hlen⟩
@@ -140,7 +139,10 @@ theorem auth.authStore.IsPutPermitted.wp_proofLb
     simp only [TypedPointsto.typedPointstoDef]
     iframe
   iapply HΦ
-  iframe
+  iframe Hrd Ha Hk
+  (try iframe He)
+  iapply authAnswer_mono $$ Hans
+  iintro Hv
   iExactEq Hv
   all_goals simp [permOp]
 
@@ -153,14 +155,17 @@ theorem auth.authStore.IsRangePermitted.wp_proofLb
   iStructNamed Ha
   wp_auto
   wp_apply (h_isOpPermitted st R M n info key re k e dk de
-      (W32 0)) $$ [$Hinv $Hrd $Hk $He $Hlb] as %err ⟨Hrd, Hk, He, Herr, #Hv⟩
+      (W32 0)) $$ [$Hinv $Hrd $Hk $He $Hlb] as %err ⟨Hrd, Hk, He, Hans⟩
   · ipureintro; exact ⟨by simp [permTypOk], Hlen⟩
   ihave Ha : a ↦{dq} info $$ [Username Revision]
   · iapply typedPointsto_combine a info dq Hann
     simp only [TypedPointsto.typedPointstoDef]
     iframe
   iapply HΦ
-  iframe
+  iframe Hrd Ha Hk
+  (try iframe He)
+  iapply authAnswer_mono $$ Hans
+  iintro Hv
   iExactEq Hv
   all_goals simp [permOp]
 
@@ -173,14 +178,16 @@ theorem auth.authStore.IsRangePermitted.wp_proofLbR
   iStructNamed Ha
   wp_auto
   wp_apply (h_isOpPermitted st R M n info key re k e dk de
-      (W32 0)) $$ [$Hinv $Hrd $Hk $He $Hlb] as %err ⟨Hrd, Hk, He, Herr, #Hv, #Hr⟩
+      (W32 0)) $$ [$Hinv $Hrd $Hk $He $Hlb] as %err ⟨Hrd, Hk, He, Hans⟩
   · ipureintro; exact ⟨by simp [permTypOk], Hlen⟩
   ihave Ha : a ↦{dq} info $$ [Username Revision]
   · iapply typedPointsto_combine a info dq Hann
     simp only [TypedPointsto.typedPointstoDef]
     iframe
   iapply HΦ
-  iframe
+  iframe Hrd Ha Hk He
+  iapply authAnswer_mono $$ Hans
+  iintro ⟨#Hv, #Hr⟩
   isplitl []
   · iExactEq Hv
     all_goals simp [permOp]
@@ -196,14 +203,17 @@ theorem auth.authStore.IsDeleteRangePermitted.wp_proofLb
   iStructNamed Ha
   wp_auto
   wp_apply (h_isOpPermitted st R M n info key re k e dk de
-      (W32 1)) $$ [$Hinv $Hrd $Hk $He $Hlb] as %err ⟨Hrd, Hk, He, Herr, #Hv⟩
+      (W32 1)) $$ [$Hinv $Hrd $Hk $He $Hlb] as %err ⟨Hrd, Hk, He, Hans⟩
   · ipureintro; exact ⟨by simp [permTypOk], Hlen⟩
   ihave Ha : a ↦{dq} info $$ [Username Revision]
   · iapply typedPointsto_combine a info dq Hann
     simp only [TypedPointsto.typedPointstoDef]
     iframe
   iapply HΦ
-  iframe
+  iframe Hrd Ha Hk
+  (try iframe He)
+  iapply authAnswer_mono $$ Hans
+  iintro Hv
   iExactEq Hv
   all_goals simp [permOp]
 

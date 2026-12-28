@@ -27,7 +27,6 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.txnReadWrite__End
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.readView__Range
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.readView__Rev
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.readView__FirstRev
-public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore__rev
 
 @[expose] public section
 
@@ -486,34 +485,6 @@ theorem mvcc.readView.FirstRev.spec_R (h : mvcc.readView.FirstRev.spec (GF := GF
   iexists crev
   iframe Hlb'
   ipureintro; exact ⟨Hp.1, Hp.2.2⟩
-
-/-! ### `watchableStore__rev` -/
-
-/-- The readers' statement (the frozen one: it does not mention the compaction revision). -/
-abbrev mvcc.watchableStore.rev.specR : Prop :=
-  ∀ (s st : Loc) (γ : mvcc.WsNames) (oa : Option (Qp × mvcc.Log)) (F : mvcc.Log → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      mvcc.isWatchableStore s st γ ∗ mvcc.storeReader st γ.st ∗ mvcc.logLent γ.st.idx oa ∗
-      mvcc.readCb γ.st F }}
-    (App (Val (s @!! go.GoType.PointerType watchableStore.ty @!! go!"rev")) (Val #()))
-  {{ (r : w64), RET #r; mvcc.storeReader st γ.st ∗ mvcc.logLent γ.st.idx oa ∗
-      ∃ log : mvcc.Log, mvcc.idxCert γ.st.idx log ∗ ⌜log ≠ [] ∧ r = W64 ((log.length : Int) - 1) ∧
-        2 ≤ log.length ∧ log.length < 2 ^ 63 ∧ ∀ q L, oa = some (q, L) → log = L⌝ ∗ F log }}
-
-open Iris.ProofMode in
-/-- **The readers' statement is a corollary.** -/
-theorem mvcc.watchableStore.rev.spec_R (h : mvcc.watchableStore.rev.spec (GF := GF) (hG := hG)) :
-    mvcc.watchableStore.rev.specR (GF := GF) (hG := hG) := by
-  intro s st γ oa F
-  iintro %Φ ⟨#Hpkg, #Hws, Hrd, HoA, Hcb⟩ HΦ
-  ihave Hrd := mvcc.storeReader_toC st γ.st $$ Hrd
-  iapply (h s st γ oa F) $$ %Φ [Hrd HoA Hcb]
-  · iframe Hrd HoA Hcb; iframe #
-  inext
-  iintro %v ⟨Hrd, Hpost⟩
-  iapply HΦ
-  iframe Hpost
-  iapply mvcc.storeReader_of $$ Hrd
 
 end spec
 

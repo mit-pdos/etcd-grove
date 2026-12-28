@@ -33,7 +33,7 @@ abbrev alarmRun (γ : KVNames) (p : Loc)
 theorem alarmRun_of_handler
     (hun : etcdserverpb._Maintenance_Alarm_Handler.spec (GF := GF))
     (γ : KVNames) (γr : ReadNames) (A : v3rpc.KVAns GF)
-    (E : apply.AEnv GF) (hrev : A.revR = mvccReaders E.γ 1)
+    (E : apply.AEnv GF) (hrev : A.revR = revRd E.γ true)
     (s p : Loc) (il im iu : GoFunc) (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       alarmHandler γ s A E p ∗ srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -41,19 +41,32 @@ theorem alarmRun_of_handler
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢ alarmRun γ p [il, im, iu] := by
   iintro ⟨#Ppb, #Hh, #Hil, #Him, #Hiu, #Hb, #Hr⟩
-  let S : IProp GF := alarmSlot s A E
+  let S : IProp GF := iprop(mvccRevSlots E.γ 1 ∗ srvLeadTimeReader s ∗ E.RD)
   let Rs : List (IProp GF) := [srvLgReader s, iprop(True), levelTok 0]
   ihave #Hics : srvInterceptorsOk (GF := GF) v3rpc.learnerReqOk [il, im, iu] Rs $$ []
   · unfold Rs srvInterceptorsOk srvInterceptorsOk srvInterceptorsOk srvInterceptorsOk
     iframe #
-  ihave #Hh' := grpcHandlerOkMd_slot _ S iprop(S ∗ [∗list] R ∈ Rs, R)
-    iprop([∗list] R ∈ Rs, R) _ .rfl .rfl $$ Hh
+  have hrs : ([∗list] R ∈ [srvLgReader (GF := GF) s, iprop(True), levelTok 0], R) ⊣⊢
+      iprop(srvLgReader s ∗ True ∗ levelTok 0 ∗ emp) := .rfl
+  have equiv : iprop(S ∗ [∗list] R ∈ Rs, R) ⊣⊢ iprop(alarmSlot s A E ∗ srvLgReader s) := by
+    unfold S alarmSlot alarmPin
+    rw [hrev]
+    constructor
+    · iintro ⟨⟨Hs, Hq, Hd⟩, Hrs⟩
+      icases (maintRs_iff s E.γ).1 $$ [$Hs $Hrs] with ⟨Hr, Hl⟩
+      iframe
+    · iintro ⟨⟨⟨Hq, Hr⟩, Hd⟩, Hl⟩
+      icases (maintRs_iff s E.γ).2 $$ [$Hr $Hl] with ⟨Hs, Hrs⟩
+      iframe
+  ihave #Hh' := grpcHandlerOkMd_slot _ _ _ _ _ equiv.1 equiv.2 $$ Hh
   iapply srvRunOk_of_pools s E γr _ _ _ _ HL $$ [$Hb $Hr]
   imodintro
   unfold grpcMethodOkMd
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨Hbundle, #Hctx, #Hrc, Hdec, #Hch, Hspec⟩ HΨ
   iunfold srvRunBundle at Hbundle
-  icases Hbundle with ⟨Ht, Hl, ⟨Hlead, Hd⟩, Ha, Hread, Hbe⟩
+  icases Hbundle with ⟨Ht, Hl, ⟨Hlead, Hd⟩, Hq, Hread, Hbe⟩
+  iunfold srvReqReader at Hq
+  icases Hq with ⟨Hg, Ha⟩
   ihave #Hblank : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AlarmRequest) -∗
       (pbAlarmRequest (GF := GF)).blank l) $$ []
   · iintro !> %l H; simp only [pbAlarmRequest]; iexact H
@@ -65,17 +78,16 @@ theorem alarmRun_of_handler
     ⟨go.GoType.PointerType v3rpc.authMaintenanceServer.ty, #p⟩ S [il, im, iu] Rs
     v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.ServerMethodSets.maint_impl) $$
     [$Ppb $Hblank $Hh' $Hics $HQ $Hctx $Hrc $Hdec $Hch $Hspec Ha Hd Hl Ht Hlead]
-  · unfold S alarmSlot alarmPin Rs
-    rw [hrev]
-    iframe
+  · unfold S; iframe Ha Hlead Hd
+    unfold Rs
+    iapply hrs.2; iframe
   inext
-  iintro %resp %err ⟨⟨⟨Hlead, Ha⟩, Hd⟩, HRs, Hres, Hed⟩
-  have h : ([∗list] R ∈ Rs, R) ⊣⊢ iprop(srvLgReader s ∗ True ∗ levelTok 0 ∗ emp) := .rfl
-  icases h.1 $$ HRs with ⟨Hl, -, Ht, -⟩
+  iintro %resp %err ⟨⟨Ha, Hlead, Hd⟩, HRs, Hres, Hed⟩
+  unfold Rs
+  icases hrs.1 $$ HRs with ⟨Hl, -, Ht, -⟩
   iapply HΨ
   iframe Hres Hed
-  unfold srvRunBundle
-  isimp only [hrev] at Ha
+  unfold srvRunBundle srvReqReader
   iframe
 
 /-- Use the exact registered tuple, including the receiver, to discharge
@@ -130,7 +142,7 @@ theorem alarm_served_at [HasExt reflectExt] [ErrorStringLeaf] [ExtSemantics cloc
     grpcServesEnt [il, im, iu] sics regs sregs go!"/etcdserverpb.Maintenance/Alarm"
       (.unary ⟨alarmReqWire, alarmRespWire, alarmWireSpec ρ.kv, false⟩) := by
   subst E
-  have hrev : C.A.revR = mvccReaders C.E.γ 1 := by rw [hA]; rfl
+  have hrev : C.A.revR = revRd C.E.γ true := by rw [hA]; exact v3rpc.srvKVAnsM_revR ..
   iintro ⟨#Hp, #Hreq, #Hread, #Hid, #Hm, #Hil, #Him, #Hiu, #Hb, #Hr⟩
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit

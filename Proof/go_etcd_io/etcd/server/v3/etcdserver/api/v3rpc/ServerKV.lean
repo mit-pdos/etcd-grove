@@ -10,7 +10,7 @@ rows at `false`) and the permit laws. Lean-first (no
 Rocq counterpart); plan: `notes/decisions.md`, "The request path".
 
 **`srvKVAns s E ρ γr c`**: what a call needs (`srvCall`: the request's context, one id credit, a
-reader slot of `s.leadTimeMu`; `srvRdCall`: the store's reader slots, the logger's, the committed
+reader slot of `s.leadTimeMu`; `srvRdCall`: a reader token of the store, the logger's, the committed
 index `c` the caller knew of), what a request must satisfy beyond its check (`pre`; a read-only
 transaction's gets may name revisions, 2026-12-24), what a successful answer is
 (`putAppliedOk`, `deleteAppliedOk`: applied by the apply thread at the log the entry met;
@@ -18,7 +18,7 @@ transaction's gets may name revisions, 2026-12-24), what a successful answer is
 serializable; `txnReadAns`/`txnAppliedAns`: a read-only transaction run at a certified log, or a
 writing one applied by the apply thread), what an error is (the apply's or the proposal's for
 the writes, any for the reads), every resource of the call back with each answer but the id
-credit a write consumed; `KV().Rev()` needs a reader token of the store (`revR`), which `fill`
+credit a write consumed; `KV().Rev()` needs a `Rev` slot of the store and the level-0 token (`revR`), which `fill`
 never uses on these answers since their revision is not `0`.
 
 **What the server's answers give the handler** (`kvAnswer`): the response header's four id
@@ -338,7 +338,7 @@ def srvKVAns (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl
     | .range _ => iprop(idCred ρ.ids 1 ∗ srvLeadTimeReader s)
     | .txn cs ts es => iprop(srvLeadTimeReader s ∗ ∃ t, ⌜txnModelOf cs ts es = some t⌝ ∗
         if txn.txnReadonly t then idCred ρ.ids 1 else txnErrOk E ρ F t e))
-  revR := mvcc.api.mvccReaders E.γ 1
+  revR := mvcc.api.revRd E.γ true
 
 /-- **The empty floor** (strict M1: a call's floor `srvApi.kvLogLb E.γs F` at `F = []`, minted
 from nothing, in place of mvcc's `idxCert_nil`). -/

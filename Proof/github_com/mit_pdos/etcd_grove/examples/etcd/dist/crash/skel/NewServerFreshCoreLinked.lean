@@ -69,8 +69,7 @@ theorem NewServer.wp_specFreshK [HasExt (sha256Ext sha256NoFilter)] [ExtSemantic
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
     mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds
     mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds
-    mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccRevTok_of_law_holds
-    mvcc.api.mvccApi_mvccRevTok_persistent_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
+    mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccRevSlots_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
     mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker
     (fun _ => mvcc.api.watchableStore.HashStorage.wp_linked_answerH) schema.wp_NewAuthBackend v3compactor.wp_New
     EtcdServer.wp_restoreAlarmsObs EtcdServer.wp_NewUberApplier
@@ -165,8 +164,7 @@ theorem NewServer.wp_specFreshKSaved [HasExt (sha256Ext sha256NoFilter)] [ExtSem
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
     mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds
     mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds
-    mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccRevTok_of_law_holds
-    mvcc.api.mvccApi_mvccRevTok_persistent_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
+    mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccRevSlots_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
     mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker
     (fun _ => mvcc.api.watchableStore.HashStorage.wp_linked_answerH) schema.wp_NewAuthBackend v3compactor.wp_New
     EtcdServer.wp_restoreAlarmsObs EtcdServer.wp_NewUberApplier
@@ -261,8 +259,7 @@ theorem NewServer.wp_specFreshKSavedGuarded [HasExt (sha256Ext sha256NoFilter)] 
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
     mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds
     mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds
-    mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccRevTok_of_law_holds
-    mvcc.api.mvccApi_mvccRevTok_persistent_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
+    mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccRevSlots_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
     mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker
     (fun _ => mvcc.api.watchableStore.HashStorage.wp_linked_answerH) schema.wp_NewAuthBackend v3compactor.wp_New
     EtcdServer.wp_restoreAlarmsObs EtcdServer.wp_NewUberApplier

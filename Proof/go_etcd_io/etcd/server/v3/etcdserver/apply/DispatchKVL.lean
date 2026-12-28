@@ -391,7 +391,7 @@ theorem apply.applierKVL_auth
     (hTxn : apply.authApplierV3.Txn.specL (GF := GF) (hG := hG))
     (hRev : apply.authApplierV3.LeaseRevoke.specL (GF := GF) (hG := hG))
     (E : apply.AEnv GF) {Ch : apply.KChan GF} (ci : apply.Chain) (inner : GoInterface) (p : Loc)
-    (L : List auth.AuthState → IProp GF) :
+    (L : List auth.AuthState → IProp GF) (hLh : apply.lendsHeld E L) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.authIs E p inner ∗ apply.authIsL E p L ∗ apply.applierSpec E Ch ci inner ⊢
       apply.applierKVL E Ch (.auth E.authOn ci) ci
@@ -407,7 +407,7 @@ theorem apply.applierKVL_auth
     iintro %r %rq %o %log %F %Pre %Q %Post %info %hs
     imodintro
     iintro %Φ' ⟨Hpre, #HF, HL, Htt⟩ HΦ'
-    iapply (hPut E Ch ci inner p r rq o log F Pre Q Post info L hs) $$ [Hpre HL Htt] HΦ'
+    iapply (hPut E Ch ci inner p r rq o log F Pre Q Post info L hs hLh) $$ [Hpre HL Htt] HΦ'
     iframe Hpre HL Htt
     iframe #
   isplitr
@@ -416,7 +416,7 @@ theorem apply.applierKVL_auth
     iintro %r %rq %o %log %F %Pre %Q %Post %info %hs
     imodintro
     iintro %Φ' ⟨Hpre, #HF, HL, Htt⟩ HΦ'
-    iapply (hDel E Ch ci inner p r rq o log F Pre Q Post info L hs) $$ [Hpre HL Htt] HΦ'
+    iapply (hDel E Ch ci inner p r rq o log F Pre Q Post info L hs hLh) $$ [Hpre HL Htt] HΦ'
     iframe Hpre HL Htt
     iframe #
   isplitr
@@ -425,7 +425,7 @@ theorem apply.applierKVL_auth
     iintro %r %rq %o %log %info %hs
     imodintro
     iintro %Φ' ⟨Hpre, HL, Htt⟩ HΦ'
-    iapply (hRange E Ch ci inner p r rq o log info L hs) $$ [Hpre HL Htt] HΦ'
+    iapply (hRange E Ch ci inner p r rq o log info L hs hLh) $$ [Hpre HL Htt] HΦ'
     iframe Hpre HL Htt
     iframe #
   isplitr
@@ -434,7 +434,7 @@ theorem apply.applierKVL_auth
     iintro %r %skip %rq %t %tw %log %F %Pre %Q %Post %info %hs
     imodintro
     iintro %Φ' ⟨Hpre, #HRW, %Htw, #HF, HL, Htt⟩ HΦ'
-    iapply (hTxn E Ch ci inner p r skip rq t tw log F Pre Q Post info L hs) $$ [Hpre HL Htt] HΦ'
+    iapply (hTxn E Ch ci inner p r skip rq t tw log F Pre Q Post info L hs hLh) $$ [Hpre HL Htt] HΦ'
     iframe Hpre HL Htt
     iframe #
     ipureintro; exact Htw
@@ -443,7 +443,7 @@ theorem apply.applierKVL_auth
     iintro %r %rq %id %log %T %rs %Pre %Q %Post %info %hs
     imodintro
     iintro %Φ' ⟨Hpre, HL, Htt⟩ HΦ'
-    iapply (hRev E Ch ci inner p r rq id log T rs Pre Q Post info L hs) $$ [Hpre HL Htt] HΦ'
+    iapply (hRev E Ch ci inner p r rq id log T rs Pre Q Post info L hs hLh) $$ [Hpre HL Htt] HΦ'
     iframe Hpre HL Htt
     iframe #
     simp only [Bool.false_eq_true, ↓reduceIte]

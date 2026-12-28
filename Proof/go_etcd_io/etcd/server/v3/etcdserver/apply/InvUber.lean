@@ -113,6 +113,24 @@ theorem not_claimSkips_claim0 {cl : w64} {rq : IRRModel} {v3 : Bool} (h : rq.lea
 theorem not_claimSkips_false {cl : w64} {rq : IRRModel} : ¬ claimSkips cl rq false := fun h => by
   cases h.1
 
+/-- **The mode in which `dispatch` runs a request through the chain `c`'s triples** (#102 item 6): a KV request or a
+revocation that reaches the chain (with `v3`, not skipped at the claim `cl`) only outside the mode `on` (`kvNotOn`); in
+the mode `on` it goes through the triples at the latest state (`uberApplier.dispatch.kvSpecL`). -/
+def dispatchModeOk (M : auth.AuthMode) (cl : w64) (rq : IRRModel) (v3 : Bool) : Prop :=
+  v3 = true → ¬ claimSkips cl rq v3 → (isKVKind (dispatchKind rq) = true ∨ dispatchKind rq = .leaseRevoke) →
+    kvNotOn M
+
+theorem dispatchModeOk_false {M : auth.AuthMode} {cl : w64} {rq : IRRModel} :
+    dispatchModeOk M cl rq false := fun h => by cases h
+
+/-- A request that is neither a KV request nor a revocation: every mode. -/
+theorem dispatchModeOk_nonKV {M : auth.AuthMode} {cl : w64} {rq : IRRModel} {v3 : Bool}
+    (h1 : isKVKind (dispatchKind rq) = false) (h2 : dispatchKind rq ≠ .leaseRevoke) : dispatchModeOk M cl rq v3 :=
+  fun _ _ h => by
+    rcases h with h | h
+    · rw [h1] at h; cases h
+    · exact absurd h h2
+
 /-- An admitted request (`rqOk`) needing the admin permission is no revocation (`revokeKindOk`). -/
 theorem not_claimSkips_admin [GooseExts] {cl : w64} {rq : IRRModel} {v3 : Bool} {lm : lease.Mode}
     {log : mvcc.Log} (hok : rqOk lm log rq) (hna : needAdminPermission rq = true) :

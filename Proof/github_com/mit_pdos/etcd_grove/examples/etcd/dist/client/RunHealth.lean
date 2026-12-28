@@ -99,11 +99,17 @@ theorem RunHealth.wp_proof [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG)) :
     RunHealth.spec (GF := GF) (hG := hG) := by
-  intro eps heps addrs haddrs loops rounds hV Htb hne
-  wp_start as ⟨Hlt, #Heps, #Hheps, #Hshare⟩
+  intro eps heps stops addrs haddrs sts loops rounds hV Htb hne
+  wp_start as ⟨Hlt, #Heps, #Hheps, #Hstops, #Hshare⟩
   ihave %Hlen := ownSlice_len $$ Heps
+  ihave %Hhlen := ownSlice_len $$ Hheps
+  ihave %Hslen := ownSlice_len $$ Hstops
   iunfold healthShare at Hshare
-  icases Hshare with ⟨%γk, #Hupd, #Hpeers⟩
+  icases Hshare with ⟨%γk, #Hupd, #Hpeers, #Hloc⟩
+  ihave %Hpl := BigSepL2.bigSepL2_length $$ Hpeers
+  ihave %Hll := BigSepL2.bigSepL2_length $$ Hloc
+  have hl1 : heps.len = eps.len := by word
+  have hl2 : stops.len = eps.len := by word
   ihave %Hok := healthPeer_addrOk γk addrs haddrs $$ Hpeers
   ihave #Ptl : isPkgInit (PROP := IProp GF) pkg_id.internal.testlog $$ []
   · iPkgInit
@@ -112,12 +118,9 @@ theorem RunHealth.wp_proof [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_if_destruct
-  rotate_left
-  · (try wp_auto)
-    wp_apply wp_ended as %r -
-    (try wp_auto)
-    iapply HΦ; iframe Hlt
+  simp only [hl1, hl2, ne_eq, not_true_eq_false, _root_.decide_true, _root_.decide_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  (try wp_auto)
+  (try simp only [hl1, hl2, _root_.decide_true, _root_.decide_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte])
   (try wp_auto)
   wp_apply wp_proxyEnvSet as %px Hpx
   cases px
@@ -274,6 +277,7 @@ theorem RunHealth.wp_proof [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt
   imod maintJoin.init wg_ptr Htb $$ wg with Hwg
   ipersist clis
   ipersist heps
+  ipersist stops
   ipersist tr
   ipersist cnt
   ipersist rounds
@@ -293,7 +297,7 @@ theorem RunHealth.wp_proof [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt
       · iexists _; iframe
       wp_for IR
       wp_if_destruct
-      · wp_apply wp_round clsl heps tr «$r0_ptr» γk $$ [$Hpkg $Hlt $Hupd $Hops $Htr $Hcnt] as Hlt
+      · wp_apply wp_round clsl heps stops haddrs sts tr «$r0_ptr» γk $$ [$Hpkg $Hlt $Hupd $Hops $Hheps $Hstops $Hloc $Htr $Hcnt] as Hlt
         wp_for_post
         iframe
         iexists _

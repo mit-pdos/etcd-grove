@@ -3930,12 +3930,13 @@ noncomputable def Main.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "eps"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "nodes"))
   (Let "$a3" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.string)))) (Val UntypedNil))
-  (Let "$a4" (Lam BAnon
+  (Let "$a4" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.bool)))) (Val UntypedNil))
+  (Let "$a5" (Lam BAnon
   (Seq (App (Val exceptionDo)
   (App (Val doExecute)
   (Val #())))
   (Val #())))
-  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve MainReady []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
+  (App (App (App (App (App (App (App (Val (GoInstruction (FuncResolve MainReady []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5"))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -3963,8 +3964,8 @@ noncomputable def hasSetUp.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- MainReady runs w against the members' client endpoints eps (in the members' order: the workloads
     that pick a member use eps[i mod len(eps)]), with its client machines nodes (deployment.NodeCount(w) of
-    them: nodes.go) and the members' health addresses heps (in the members' order; read by the health
-    workload only). A failed check is a panic inside the workload.
+    them: nodes.go) and the members' health addresses heps and whether
+    each may stop gracefully, stops (in the members' order; read by the health workload only). A failed check is a panic inside the workload.
 
     ready is called once the workload's set-up is done (at once for a workload with none), or not at
     all if the workload ends before: the test may hold its faults until then (examples/etcd/dist (its
@@ -3981,10 +3982,12 @@ noncomputable def MainReady.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam "eps"
   (Lam "nodes"
   (Lam "heps"
+  (Lam "stops"
   (Lam "ready"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Result.ty))) (App (Val (GoInstruction (GoZeroVal Result.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "ready" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "ready"))
+  (Let "stops" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.bool)))) (Var "stops"))
   (Let "heps" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "heps"))
   (Let "nodes" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "nodes"))
   (Let "eps" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "eps"))
@@ -4168,9 +4171,10 @@ noncomputable def MainReady.impl [GooseExts] [GoGlobalContext] : val :=
   (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Kind.ty))) (Pair (Var "$sw") (Val #(W64 17))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "eps"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "heps"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload.ty go!"Clients"))) (Var "w")))
-  (Let "$a3" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload.ty go!"Ops"))) (Var "w")))
-  (App (App (App (App (App (Val (GoInstruction (FuncResolve RunHealth []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.bool)))) (Var "stops"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload.ty go!"Clients"))) (Var "w")))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload.ty go!"Ops"))) (Var "w")))
+  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve RunHealth []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -4242,8 +4246,8 @@ noncomputable def MainReady.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))
   (App (Val doExecute)
-  (Val #()))))))))))
-  (App (Val (GoInstruction (GoLoad Result.ty))) (Var "$res0")))))))))
+  (Val #())))))))))))
+  (App (Val (GoInstruction (GoLoad Result.ty))) (Var "$res0"))))))))))
 
 /-- MainDeployment is workload j's orchestrator machine of the deployment d (Lean: clientProg d j):
     if d is well formed (deployment.WellFormed) and has a workload j, MainReady of that workload, the
@@ -4265,8 +4269,9 @@ noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty go!"Endpoints"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty))) (Var "d"))) (Val #()))
   (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.SliceType go.string))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.string))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty go!"Nodes"))) (Var "d"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))))
   (Let "$a3" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty go!"HealthEndpoints"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty))) (Var "d"))) (Val #()))
-  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "ready"))
-  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve MainReady []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
+  (Let "$a4" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty go!"Stops"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty))) (Var "d"))) (Val #()))
+  (Let "$a5" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "ready"))
+  (App (App (App (App (App (App (App (Val (GoInstruction (FuncResolve MainReady []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5"))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -5456,7 +5461,7 @@ noncomputable def RunDurable.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- healthPath is the k-th endpoint asked.
 
-    go: health.go:46:6 -/
+    go: health.go:49:6 -/
 noncomputable def healthPath.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -5526,7 +5531,7 @@ noncomputable def healthPath.impl [GooseExts] [GoGlobalContext] : val :=
 /-- proxyEnvSet says whether the environment names an HTTP proxy (server.proxyEnvSet's code): net/http would
     send the requests to it.
 
-    go: health.go:76:6 -/
+    go: health.go:79:6 -/
 noncomputable def proxyEnvSet.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -5544,12 +5549,13 @@ noncomputable def proxyEnvSet.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
 /-- RunHealth is the health workload: loops concurrent loops of rounds rounds each against the members' client
-    endpoints eps and health addresses heps (in the same order).
+    endpoints eps and health addresses heps; stops says which members may stop gracefully (all in the same order).
 
-    go: health.go:83:6 -/
+    go: health.go:86:6 -/
 noncomputable def RunHealth.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Lam "heps"
+  (Lam "stops"
   (Lam "loops"
   (Lam "rounds"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Result.ty))) (App (Val (GoInstruction (GoZeroVal Result.ty))) (Val #())))
@@ -5557,6 +5563,7 @@ noncomputable def RunHealth.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam "$defer"
   (Let "rounds" (App (Val (GoInstruction (GoAlloc go.int))) (Var "rounds"))
   (Let "loops" (App (Val (GoInstruction (GoAlloc go.int))) (Var "loops"))
+  (Let "stops" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.bool)))) (Var "stops"))
   (Let "heps" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "heps"))
   (Let "eps" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "eps"))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5628,9 +5635,10 @@ noncomputable def RunHealth.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty))))) (Var "clis"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "heps"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
-  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt"))
-  (App (App (App (App (App (Val (GoInstruction (FuncResolve healthRound []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")))))))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.bool)))) (Var "stops"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt"))
+  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve healthRound []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4"))))))))))
   (Lam BAnon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "r") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "r")) (Val #(W64 1)))))))))))
@@ -5724,10 +5732,12 @@ noncomputable def RunHealth.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))
   (App (Val doExecute)
   (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "heps"))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "heps"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "eps"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")))))))
-  (Let "$r0" (Let "$a0" (Val #(go!"health: not one health address per member"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.bool)))) (Var "stops"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.bool)]))) (Val #())) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "eps"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))))))))
+  (Let "$r0" (Let "$a0" (Val #(go!"health: not one health address and stop flag per member"))
   (App (App (Val (GoInstruction (FuncResolve ended []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -5735,20 +5745,22 @@ noncomputable def RunHealth.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))
   (App (Val doExecute)
-  (Val #()))))))))))
-  (App (Val (GoInstruction (GoLoad Result.ty))) (Var "$res0"))))))))
+  (Val #())))))))))))
+  (App (Val (GoInstruction (GoLoad Result.ty))) (Var "$res0")))))))))
 
 /-- healthRound is one round: a random endpoint of a random member.
 
-    go: health.go:122:6 -/
+    go: health.go:125:6 -/
 noncomputable def healthRound.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "clis"
   (Lam "heps"
+  (Lam "stops"
   (Lam "tr"
   (Lam "cnt"
   (Seq (App (Val exceptionDo)
   (Let "cnt" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType healthCount.ty)))) (Var "cnt"))
   (Let "tr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
+  (Let "stops" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.bool)))) (Var "stops"))
   (Let "heps" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "heps"))
   (Let "clis" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty))))) (Var "clis"))
   (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty))))) (Var "clis"))
@@ -5776,20 +5788,21 @@ noncomputable def healthRound.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "heps")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
   (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "k"))
   (App (App (Val (GoInstruction (FuncResolve healthPath []))) (Val #())) (Var "$a0")))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
-  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt"))
-  (App (App (App (App (App (Val (GoInstruction (FuncResolve localCheck []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))
+  (Let "$a2" (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.bool)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.bool)))) (Var "stops")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "k")) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val healthReadPaths)))) (Val #false))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt"))
+  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve localCheck []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "k") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))))
-  (Val #()))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0")))))))))))))
+  (Val #())))))))
 
 /-- freshCheck: a member whose quorum check (path at its health address hep) is healthy has caught up. The
     store's revision is read through reader, any member's client (linearizable), then the member is asked; if it is
     healthy, a serializable read through its own client is at least at that revision.
 
-    go: health.go:135:6 -/
+    go: health.go:138:6 -/
 noncomputable def freshCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "reader"
   (Lam "member"
@@ -5885,17 +5898,20 @@ noncomputable def freshCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "before") (Var "$r0")))))))))))))))))))
   (Val #()))))))))
 
-/-- localCheck: a check of the member's own state (path at its health address hep) is never unhealthy.
+/-- localCheck: a check of the member's own state (path at its health address hep) is never unhealthy,
+    unless it may fail because the member has stopped (mayStop).
 
-    go: health.go:157:6 -/
+    go: health.go:161:6 -/
 noncomputable def localCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "hep"
   (Lam "path"
+  (Lam "mayStop"
   (Lam "tr"
   (Lam "cnt"
   (Seq (App (Val exceptionDo)
   (Let "cnt" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType healthCount.ty)))) (Var "cnt"))
   (Let "tr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
+  (Let "mayStop" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "mayStop"))
   (Let "path" (App (Val (GoInstruction (GoAlloc go.string))) (Var "path"))
   (Let "hep" (App (Val (GoInstruction (GoAlloc go.string))) (Var "hep"))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
@@ -5921,7 +5937,7 @@ noncomputable def localCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef healthCount.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt")))) (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "st")) (Val #(W64 503)))))
+  (If (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "st")) (Val #(W64 503)))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "mayStop"))) (Val #false))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"dist health: a running member answered unhealthy to a check of its own state")))
   (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
@@ -5935,13 +5951,13 @@ noncomputable def localCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "st") (Var "$r0")))))))))))))))))
-  (Val #()))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "st") (Var "$r0"))))))))))))))))))
+  (Val #())))))))
 
 /-- revision is the store's revision that a read of an unused key through cli with the options opts reports;
     ok is false if the read failed.
 
-    go: health.go:172:6 -/
+    go: health.go:176:6 -/
 noncomputable def revision.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "opts"
@@ -6015,7 +6031,7 @@ noncomputable def revision.impl [GooseExts] [GoGlobalContext] : val :=
 /-- healthGet asks the endpoint path at the address hep, in one round trip (a redirect is not followed), and
     returns the answer's status; ok is false if there was no answer.
 
-    go: health.go:184:6 -/
+    go: health.go:188:6 -/
 noncomputable def healthGet.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tr"
   (Lam "hep"

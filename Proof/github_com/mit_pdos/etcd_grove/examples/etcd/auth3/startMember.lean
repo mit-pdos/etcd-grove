@@ -213,18 +213,28 @@ theorem startMember.wp_proof
   ihave #HexReady := srvExpiryReady_off srv E ρ (fun hm => by
     have h : lease.Mode.none = .revocable := (lease.runCfg_lm hslg).symm.trans hm
     exact nomatch h)
-  have h' := wp_Start false srv γA ci TM γa E ρ ρ.rd ρ.rd.raft.raft.boot.length Er γrn b (W64 0) (W64 0) (W64 0) x₀ N
+  have h' := wp_Start false false srv γA ci TM γa E ρ ρ.rd ρ.rd.raft.raft.boot.length Er γrn b (W64 0) (W64 0) (W64 0) x₀ N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
   simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
-  simp only [Option.isNone_none, Bool.true_and, srvStopReqK, rnWalTokLM, cond_false, hau] at h'
+  simp only [Option.isNone_none, Bool.true_and, srvStopReqK, rnWalTokLM, cond_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte, hau] at h'
   -- (#99 boot2) the hash monitors off: `Start`'s run configuration
   ihave HoffR := srvMonitorsRun_of_off srv E ρ.rd $$ Hoff
-  wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, ⟨#Hlb, -⟩, Hgo, Hlg3, Hsr, -⟩
+  -- (#102 item 6) an update after `Start` returns, to give the stop right up
+  iapply wp_fupd
+  wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, ⟨#Hlb, -⟩, Hgo, Hlg3, Hsr, -, ⟨%γg, %ddR, Hkit, Hright⟩⟩
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
   subst hEr hx₀
   icases etcdstart.srvStartReaders_offM srv E ρ.rd $$ Hsr with ⟨Hrslots, Hrun, -⟩
-  (try wp_auto)
+  -- (#102 item 6, 2026-12-27) this member is never stopped: its right given up
+  imod srvStopRight_giveUp srv γg E _ _ _ _ _ $$ Hright with #Hnv
+  ihave Hopen : srvServeOpen srv E $$ [Hkit]
+  · iunfold srvServeOpen
+    iexists γg
+    isplitr
+    · iexact Hnv
+    · iexact Hkit
+  imodintro
   iapply HΦ
   iright
   isplitr; · ipureintro; rfl

@@ -63,7 +63,7 @@ theorem range_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
         | none =>
           (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
               structFieldRef etcdserverpb.RangeResponse go!"Header" resp ↦□ h ∗
-              hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗
+              hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.revRd E.γ true) h rv rv' ∗
               srvRdCall s E γr c ∗ idCred ρ.ids 1 ∗ srvLeadTimeReader s ∗
               rangeAnsOkM ρ.kv.au E γr c F o resp rv (rangeDepQM ρ.kv.au γr.kv d) ∗
               (⌜ρ.kv.au = true⌝ → rangeAuthed (srvTLSId s) E γr c na tok o)) ∨
@@ -193,8 +193,8 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       exact ⟨(fun Q' h => by cases h; exact Hser), Or.inr rfl⟩
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none)
     (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl c F d na (auth.mdTokenOf md)) cid mid n rfl]
-  iunfold etcdRunSlot at Hslot
-  icases Hslot with ⟨Hlt, Hsr, Hlg, Hrd, Hard⟩
+  iunfold etcdRunSlot, srvReqReader at Hslot
+  icases Hslot with ⟨Hlt, ⟨Hsr, Hrvs⟩, Hlg, Hrd, Hard⟩
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
@@ -242,7 +242,7 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iapply HΨa $$ %_ %(v3rpc.checkErr_descNever e) %(v3rpc.checkErr_desc_ne_noSpace e)
     iapply HΨ
     iframe Hed HSe Hnr
-    isplitl [Hlt Hcr]
+    isplitl [Hlt Hcr Hrvs]
     · iapply etcdRunSlot_back s E γr c
       iframe
     iintro %Hnil
@@ -280,7 +280,7 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       ihave Hed := handlerErrOut_nil (GF := GF) Ψe
       iapply HΨ
       iframe Hed HSe Hnr
-      isplitl [Hlt Hcr]
+      isplitl [Hlt Hcr Hrvs]
       · iapply etcdRunSlot_back s E γr c
         iframe
       iintro -
@@ -349,7 +349,7 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           iapply HΨp $$ Hcp %(by decide)
       iapply HΨ
       iframe Hed HSe Hnr
-      isplitl [Hlt Hcr]
+      isplitl [Hlt Hcr Hrvs]
       · iapply etcdRunSlot_back s E γr c
         iframe
       iintro %Hnil

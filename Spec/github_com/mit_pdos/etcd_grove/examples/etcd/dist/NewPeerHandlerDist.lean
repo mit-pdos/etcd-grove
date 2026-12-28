@@ -42,7 +42,7 @@ thread token of the goroutine `http.Serve` runs it on (#85 S2, 2026-12-05, coord
 `http.Serve_spec` pass it; the lease and hashKV routes need a `levelTok 0` of it). Its precondition also takes what
 the routes' constructors read once, at `NewPeerHandler` time (`notes/newpeerhandler-assembly.md` §2): `etcdhttp`'s
 package initialization (which gives `etcdserver`'s and `leasehttp`'s), the server's persistent footprint
-`srvPeerServeOk s E ρ` (the gRPC run pool used by hashKV and downgrade, the version pool, the
+`srvPeerServeOk s E ρ` (the member's request pools, `srvReqPools`, the
 lessor `leasehttp.NewHandler` takes, the read view `ApplyWaitCommit` takes, the cluster and KV fields of the hashKV and
 downgrade handlers, and, #85 h36, the `/version` handler's cluster field and its `Version()` contract,
 `etcdhttp.verSrvOk`), and a reader slot of `s.lgMu` (`srvLgReader s`, which `HashKVHandler` and
@@ -66,8 +66,8 @@ and h36's `verSrvOk`):
 * `[ThreadBoundLe GF (2 ^ 29)]`: the lease route (`EtcdServer.LeaseHandler.spec`) needs `ThreadBoundLe GF (2 ^ 29)`,
   the hashKV route (`EtcdServer.HashKVHandler.spec`) `2 ^ 30`; `2 ^ 29` implies `2 ^ 30` (`ThreadBoundLe.pow_succ`),
   and the dist line's `2 ^ 28` (`Serve_dist.spec`'s) implies both;
-* `srvLevels`: a request borrows at level 3 of its goroutine token, from the gRPC run pool for hashKV or
-  downgrade and from `srvVerPool` for `/version`;
+* `srvLevels`: a request borrows at levels 3 and 4 of its goroutine token from the member's request pools, and attaches
+  with level 5 (`hashByRev`, `StorageVersion`);
 * (#99, helper "http", 2026-12-19) an answer contract `Hk` with `hkvBodyOk Hk ⊢ γn.hkv` and `hkvAnsSrc E.γ Hk`: the
   hashKV route (`EtcdServer.HashKVHandler.spec`, strengthened to `hkvProtoOkC`) answers a `200` with `Hk`'s content,
   which `raftProto`'s `hkv` clause then admits (`hkvProtoOkC_raft`);

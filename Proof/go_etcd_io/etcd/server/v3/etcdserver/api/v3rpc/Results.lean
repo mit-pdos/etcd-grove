@@ -51,6 +51,7 @@ public import Proof.go_etcd_io.etcd.client.v3.GrpcTys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PerTypeWatch
 public import Proof.context.ReqKeys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Link
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.KeepAliveLoan
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ClientPortTable
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.CheckPure
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.CheckNodup
@@ -144,7 +145,7 @@ generator, the auth store's request side, ...), its read side's (`isServerRead`:
 loop's contract, the bare store, the lessor and auth store's contracts, the store stays small),
 and the handler's `*kvServer` (`kvServerAt`: what `NewKVServer(s)` built). A call needs the
 request's context, one id credit, a reader slot of `s.leadTimeMu` (`srvCall`), and the read
-call's resources (`srvRdCall`: the store's reader slots, the logger's, the committed index `c`
+call's resources (`srvRdCall`: a reader token of the store, the logger's, the committed index `c`
 the caller knew of); every resource but a write's id credit comes back with any answer. The
 answer: the check's error; or `(resp, nil)` with the response header filled with the cluster's
 and member's ids (`hdrFilled`) and its revision kept (`hdrRevOut`: not `0`), and the server's
@@ -199,7 +200,7 @@ theorem put_end_to_endML [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         | none =>
           (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
               structFieldRef etcdserverpb.PutResponse go!"Header" resp ↦□ h ∗ hdrFilled h cid mid ∗
-              hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗ srvRdCall s E γr c ∗
+              hdrRevOut (mvcc.api.revRd E.γ true) h rv rv' ∗ srvRdCall s E γr c ∗
               putAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
               (⌜ρ.kv.au = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
@@ -268,7 +269,7 @@ theorem put_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
         | none =>
           (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
               structFieldRef etcdserverpb.PutResponse go!"Header" resp ↦□ h ∗ hdrFilled h cid mid ∗
-              hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗ srvRdCall s E γr c ∗
+              hdrRevOut (mvcc.api.revRd E.γ true) h rv rv' ∗ srvRdCall s E γr c ∗
               putAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
               (⌜ρ.kv.au = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
@@ -302,7 +303,7 @@ theorem deleteRange_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         | none =>
           (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
               structFieldRef etcdserverpb.DeleteRangeResponse go!"Header" resp ↦□ h ∗
-              hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗
+              hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.revRd E.γ true) h rv rv' ∗
               srvRdCall s E γr c ∗ deleteAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
               (⌜ρ.kv.au = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrDeleteRange o))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
@@ -355,7 +356,7 @@ theorem range_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         | none =>
           (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
               structFieldRef etcdserverpb.RangeResponse go!"Header" resp ↦□ h ∗
-              hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗
+              hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.revRd E.γ true) h rv rv' ∗
               srvRdCall s E γr c ∗ idCred ρ.ids 1 ∗ srvLeadTimeReader s ∗
               rangeAnsOkM ρ.kv.au E γr c F o resp rv (rangeDepQM ρ.kv.au γr.kv d) ∗
               (⌜ρ.kv.au = true⌝ → rangeAuthed (srvTLSId s) E γr c na tok o)) ∨
@@ -428,7 +429,7 @@ theorem txn_end_to_endML [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         | none =>
           (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
               structFieldRef etcdserverpb.TxnResponse go!"Header" resp ↦□ h ∗
-              hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗
+              hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.revRd E.γ true) h rv rv' ∗
               srvRdCall s E γr c ∗ srvLeadTimeReader s ∗
               ∃ t, ⌜txnModelOf cs ts es = some t⌝ ∗
                 if txn.txnReadonly t then iprop(idCred ρ.ids 1 ∗
@@ -517,7 +518,7 @@ theorem txn_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
         | none =>
           (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
               structFieldRef etcdserverpb.TxnResponse go!"Header" resp ↦□ h ∗
-              hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗
+              hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.revRd E.γ true) h rv rv' ∗
               srvRdCall s E γr c ∗ srvLeadTimeReader s ∗
               ∃ t, ⌜txnModelOf cs ts es = some t⌝ ∗
                 if txn.txnReadonly t then iprop(idCred ρ.ids 1 ∗
@@ -2755,7 +2756,7 @@ theorem watch_streamHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isWatchServer p R ∗ srvWOk W R.wsl wsN ∗
       threadPool.isThreadPoolL N₂ 2 γ₂ iprop(F₂ ∗ R.E.RD) ∗
-      threadPool.isThreadPoolL N₃ 3 γ₃ iprop(mvcc.api.mvccReaders W.γm 1 ∗ F₃) ⊢
+      threadPool.isThreadPoolL N₃ 3 γ₃ iprop((mvcc.api.mvccReaders W.γm 1 ∗ mvcc.api.mvccRevSlots W.γm 1) ∗ F₃) ⊢
     grpcStreamHandlerOk (Req := pbWatchRequest)
       #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.watchServer.ty)
         go!"Watch" #p)
@@ -2805,7 +2806,7 @@ theorem etcd_watchMethodOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       isWatchServer p R ∗ srvWOk W R.wsl wsN ∗ srvStreamInterceptorsOk ics Rs ∗
       srvStreamInterceptorWOk icW RW ∗
       threadPool.isThreadPoolL N₂ 2 γ₂ iprop(F₂ ∗ R.E.RD) ∗
-      threadPool.isThreadPoolL N₃ 3 γ₃ iprop(mvcc.api.mvccReaders W.γm 1 ∗ F₃) ⊢
+      threadPool.isThreadPoolL N₃ 3 γ₃ iprop((mvcc.api.mvccReaders W.γm 1 ∗ mvcc.api.mvccRevSlots W.γm 1) ∗ F₃) ⊢
     grpcStreamMethodOk (Req := pbWatchRequest) (@! etcdserverpb._Watch_Watch_Handler)
       (interface.mkOk (go.GoType.PointerType
         go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.watchServer.ty) #p) (ics ++ [icW])
@@ -2921,8 +2922,8 @@ theorem etcd_watch_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   have HT : 5 ≤ threadBound GF := by
     have := HL; unfold srvLevels srvLevelK srvRevokeK at this; omega
   have hpool : srvRunPool (GF := GF) R.s R.E γr ⊢ ∃ γ₃ : GName, threadPool.isThreadPoolL srvRunN 3 γ₃
-      iprop(mvcc.api.mvccReaders W.γm 1 ∗ (srvReadReader R.s γr ∗ srvBemuReader R.s)) := by
-    rw [hγ]; unfold srvRunPool; exact .rfl
+      iprop((mvcc.api.mvccReaders W.γm 1 ∗ mvcc.api.mvccRevSlots W.γm 1) ∗ (srvReadReader R.s γr ∗ srvBemuReader R.s)) := by
+    rw [hγ]; unfold srvRunPool srvReqReader; exact .rfl
   iintro ⟨#Hpb, #Hinit, #Hws, #HW, #Hics, #HicW, #Hb, #Hrp⟩
   ihave ⟨%γ₁, %γ₂, -, #Hp2⟩ := srvRevokeBuilt_runPools R.s R.E $$ Hb
   ihave ⟨%γ₃, #Hp3⟩ := hpool $$ Hrp
@@ -2957,11 +2958,11 @@ theorem srvStreamBundle_watchSlot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
       iprop((mvcc.api.mvccReaders E.γ 1 ∗ levelTok v3rpc.ctxErrLvl) ∗
         [∗list] R' ∈ [iprop(True)] ++ [levelTok 0], R') ∗
       iprop(srvLgReader s ∗ (srvLeadTimeReader s ∗ E.RD) ∗
-        (srvReadReader s γr ∗ srvBemuReader s)) := by
-  unfold srvStreamBundle
+        (mvcc.api.mvccRevSlots E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s)) := by
+  unfold srvStreamBundle srvReqReader
   simp only [List.cons_append, List.nil_append]
   constructor
-  · iintro ⟨H0, H4, Hlg, Hlt, Hrd, Hrr, Hbe⟩
+  · iintro ⟨H0, H4, Hlg, Hlt, ⟨Hrd, Hrv⟩, Hrr, Hbe⟩
     isplitl [Hrd H4 H0]
     · iframe Hrd H4
       iapply BigSepL.bigSepL_cons.2
@@ -2972,7 +2973,7 @@ theorem srvStreamBundle_watchSlot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
       iapply BigSepL.bigSepL_nil.2
       itrivial
     iframe
-  · iintro ⟨⟨⟨Hrd, H4⟩, HRs⟩, Hlg, Hlt, Hrr, Hbe⟩
+  · iintro ⟨⟨⟨Hrd, H4⟩, HRs⟩, Hlg, Hlt, Hrv, Hrr, Hbe⟩
     icases BigSepL.bigSepL_cons.1 $$ HRs with ⟨-, HRs⟩
     icases BigSepL.bigSepL_cons.1 $$ HRs with ⟨H0, -⟩
     iframe
@@ -3067,7 +3068,7 @@ end watch_wire
 
 `LeaseServer.LeaseTimeToLive` and `LeaseServer.LeaseLeases` (linked, over the contract
 `raftLeaseRead`), and the contract discharged from the server's linked `EtcdServer.LeaseTimeToLive`
-and `EtcdServer.LeaseLeases` at `S := E.RD ∗ levelTok 0` and the store's reader;
+and `EtcdServer.LeaseLeases` at `S := E.RD` and the header's `Rev` right (`revRd E.γ true`);
 the two specs' bounds premises are the discharge's. Both handler proofs rest on a `sorry` (Go's
 second `errors.Is(err, ErrLeaseNotFound)` answering differently from the first), pending
 Perennial's change (`notes/perennial-changes.md`, "`errors.Is` answers the same twice"). -/
@@ -3098,8 +3099,7 @@ theorem raftLeaseRead_server [HasExt reflectExt] [ExtSemantics clockExt] [ClockS
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ⊢
-      raftLeaseRead ρ.kv.au s E γl iprop(E.RD ∗ levelTok 0)
-        (mvcc.api.mvccReaders E.γ 1) :=
+      raftLeaseRead ρ.kv.au s E γl E.RD (mvcc.api.revRd E.γ true) :=
   raftLeaseRead_of_server EtcdServer.wp_LeaseTimeToLive EtcdServer.wp_LeaseLeases
     s E ρ γr γl cs ms hT hR hP
 
@@ -3113,8 +3113,7 @@ theorem raftLeaseRead_serverP [HasExt reflectExt] [ExtSemantics clockExt] [Clock
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ⊢
-      raftLeaseRead ρ.kv.au s E γl iprop(E.RD ∗ levelTok 0)
-        (mvcc.api.mvccReaders E.γ 1) :=
+      raftLeaseRead ρ.kv.au s E γl E.RD (mvcc.api.revRd E.γ true) :=
   raftLeaseRead_of_serverP
     (EtcdServer.LeaseTimeToLive.wp_proofPeer EtcdServer.wp_requireAuthInfoC EtcdServer.wp_checkLeaseTimeToLive
       wp_ttl EtcdServer.wp_checkLeaseTimeToLiveKeys EtcdServer.wp_AuthStore)
@@ -3197,7 +3196,7 @@ theorem raftLeaseRenew_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvPeerRt s ⊢
       raftLeaseRenew ρ.kv.au s E γl
-        iprop(E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr) :=
+        iprop((E.RD ∗ srvLgReader s ∗ srvReadReader s γr) ∗ mvcc.api.revRd E.γ true) :=
   raftLeaseRenew_of_server EtcdServer.wp_LeaseRenew s E ρ γr γl hT
 
 end leaseKeepAlive
@@ -3242,72 +3241,8 @@ theorem streamSpecOk_kaSpec (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : O
   · iintro H; iexact H
   · iintro H; iexact H
 
-/-- **The server's pools lend the keep-alive loop its resources** (`forkLoan`): a goroutine's thread
-token splits into its levels; levels 1, 2 and 3 borrow `raftPool`'s `lgMu` reader, the inner pool's
-`leadTimeMu` reader and `E.RD`, and the run pool's store reader token, read-loop and `bemu` reader
-slots (as a gRPC run's adapter, `srvStreamRunOk_of_pools`); level 0 and level 4 (`ctxErrLvl`) are its
-own. The loop holds the renewals' `E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr`
-(`raftLeaseRenew_server`'s), the header's store reader and level 4, and gives them back for the
-token. -/
-theorem srvKaLoan (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (HL : srvLevels (GF := GF)) :
-    srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
-      forkLoan iprop((E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr) ∗
-        mvcc.api.mvccReaders E.γ 1 ∗ levelTok v3rpc.ctxErrLvl) := by
-  have HT : 5 ≤ threadBound GF := by
-    have := HL; unfold srvLevels srvLevelK srvRevokeK at this; omega
-  iintro ⟨#Hb, #Hrp⟩
-  ihave ⟨%γ₁, %γ₂, #Hp1, #Hp2⟩ := srvRevokeBuilt_runPools s E $$ Hb
-  iunfold srvRunPool at Hrp
-  icases Hrp with ⟨%γ₃, #Hp3⟩
-  unfold forkLoan
-  iintro !> Htt Hlc
-  icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨Ht0, Htt⟩
-  icases (threadTokFrom_succ (GF := GF) 1 (by omega)).1 $$ Htt with ⟨Ht1, Htt⟩
-  icases (threadTokFrom_succ (GF := GF) 2 (by omega)).1 $$ Htt with ⟨Ht2, Htt⟩
-  icases (threadTokFrom_succ (GF := GF) 3 (by omega)).1 $$ Htt with ⟨Ht3, Htt⟩
-  icases (threadTokFrom_succ (GF := GF) 4 (by omega)).1 $$ Htt with ⟨Ht4, Htt⟩
-  imod threadPool.borrowL raftPoolN 1 γ₁ (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full)
-    $$ [Hp1 Ht1] with ⟨HB1, Hl1⟩
-  · iframe; iframe #
-  imod threadPool.borrowL srvRevokeInnerN 2 γ₂ iprop(srvLeadTimeReader s ∗ E.RD) ⊤
-    (fun _ _ => CoPset.mem_full) $$ [Hp2 Ht2] with ⟨HB2, Hl2⟩
-  · iframe; iframe #
-  imod threadPool.borrowL srvRunN 3 γ₃
-    iprop(mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s) ⊤
-    (fun _ _ => CoPset.mem_full) $$ [Hp3 Ht3] with ⟨HB3, Hl3⟩
-  · iframe; iframe #
-  ihave HB : iprop(▷ (srvLgReader s ∗ (srvLeadTimeReader s ∗ E.RD) ∗
-      (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s))) $$ [HB1 HB2 HB3]
-  · inext; iframe
-  imod lc_fupd_elim_later (E := ⊤) $$ Hlc HB with ⟨Hlg, ⟨Hlt, HRD⟩, ⟨Hmv, Hrr, Hbe⟩⟩
-  imodintro
-  isplitl [HRD Ht0 Hlg Hrr Hmv Ht4]
-  · iframe
-  iintro ⟨⟨HRD, Ht0, Hlg, Hrr⟩, Hmv, Ht4⟩
-  imod threadPool.giveBackL raftPoolN 1 γ₁ (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full)
-    $$ [Hp1 Hl1 Hlg] with Ht1
-  · iframe; iframe #
-  imod threadPool.giveBackL srvRevokeInnerN 2 γ₂ iprop(srvLeadTimeReader s ∗ E.RD) ⊤
-    (fun _ _ => CoPset.mem_full) $$ [Hp2 Hl2 Hlt HRD] with Ht2
-  · iframe; iframe #
-  imod threadPool.giveBackL srvRunN 3 γ₃
-    iprop(mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s) ⊤
-    (fun _ _ => CoPset.mem_full) $$ [Hp3 Hl3 Hmv Hrr Hbe] with Ht3
-  · iframe; iframe #
-  imodintro
-  iapply (threadTok_level0 (GF := GF)).2
-  iframe Ht0
-  iapply (threadTokFrom_succ (GF := GF) 1 (by omega)).2
-  iframe Ht1
-  iapply (threadTokFrom_succ (GF := GF) 2 (by omega)).2
-  iframe Ht2
-  iapply (threadTokFrom_succ (GF := GF) 3 (by omega)).2
-  iframe Ht3
-  iapply (threadTokFrom_succ (GF := GF) 4 (by omega)).2
-  iframe
-
 /-- **The lease server's `LeaseKeepAlive` is a stream method** (`grpcStreamHandlerOk`): on the
-wrapped server end of the `*LeaseServer` `p` whose renewals meet `raftLeaseRenew au s E γl S'`, with
+wrapped server end of the `*LeaseServer` `p` whose renewals meet `raftLeaseRenew au s E γl iprop(S' ∗ A.revR)`, with
 the loop's resources lent per thread (`forkLoan`), at the slot `levelTok v3rpc.ctxErrLvl` alone (the
 weak context's `Err()` after `Done`, given back), the client's content `kaUp` and the stream
 specification `kaSpec` at the token of the stream's metadata (`auth.mdTokenOf`), from
@@ -3315,7 +3250,7 @@ specification `kaSpec` at the token of the stream's metadata (`auth.mdTokenOf`),
 theorem ka_streamHandlerOk [HasExt reflectExt] (p s : Loc) (A : KVAns GF) (cid mid : w64)
     (E : apply.AEnv GF) (γl : GName) (au : Bool) (S' : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      leaseServerAt p s A cid mid ∗ raftLeaseRenew au s E γl S' ∗
+      leaseServerAt p s A cid mid ∗ raftLeaseRenew au s E γl iprop(S' ∗ A.revR) ∗
       forkLoan iprop(S' ∗ A.revR ∗ levelTok v3rpc.ctxErrLvl) ⊢
     grpcStreamHandlerOk (Req := pbLeaseKeepAliveRequest)
       #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty)
@@ -3358,7 +3293,7 @@ theorem etcd_kaMethodOk [HasExt reflectExt] (q p s : Loc) (A : KVAns GF) (cid mi
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       quotaLeaseServerAt q
         ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #p⟩ s ∗
-      leaseServerAt p s A cid mid ∗ raftLeaseRenew au s E γl S' ∗
+      leaseServerAt p s A cid mid ∗ raftLeaseRenew au s E γl iprop(S' ∗ A.revR) ∗
       forkLoan iprop(S' ∗ A.revR ∗ levelTok v3rpc.ctxErrLvl) ∗
       srvStreamInterceptorsOk ics Rs ∗ srvStreamInterceptorWOk icW RW ⊢
     grpcStreamMethodOk (Req := pbLeaseKeepAliveRequest) (@! etcdserverpb._Lease_LeaseKeepAlive_Handler)
@@ -3454,7 +3389,7 @@ auth setting `ρ.kv.au`), meets grpc's stream run contract at `kaMethod q s E γ
 (`grpcStreamRunOk`), whose specification holds at its content `kaDn`: the `j`th response answers
 the `j`th request and, unless its TTL is `0`, carries the renewal's key check at the request's
 bounds for the stream's token. The lease server's header reads the store through `A.revR`, a
-store reader token (`hA`, as the server's KV answers'). -/
+`Rev` slot and the level-0 token (`hA`, as the server's KV answers'). -/
 theorem etcd_ka_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (q p s : Loc) (A : KVAns GF) (cid mid : w64) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (γl : GName) (ics : List GoFunc) (Rs : List (IProp GF)) (icW : GoFunc)
@@ -3463,7 +3398,7 @@ theorem etcd_ka_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
       iprop((levelTok v3rpc.ctxErrLvl ∗ [∗list] R' ∈ Rs ++ [RW], R') ∗ F))
     (h2 : iprop((levelTok v3rpc.ctxErrLvl ∗ [∗list] R' ∈ Rs ++ [RW], R') ∗ F) ⊢
       srvStreamBundle s E γr)
-    (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (hT : threadBound GF ≤ 2 ^ 30 - 1)
+    (hA : A.revR = mvcc.api.revRd E.γ true) (hT : threadBound GF ≤ 2 ^ 30 - 1)
     (HL : srvLevels (GF := GF))
     (hset : go.typeSetContains
       (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty)
@@ -3487,10 +3422,11 @@ theorem etcd_ka_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   ihave #HRn := raftLeaseRenew_server s E ρ γr γl hT $$ [Hie HreqM HreadM Hau Hlb Hlr Hlp Hpr]
   · iframe
     iframe #
+  rw [← hA]
   ihave #Hloan := hloan $$ [Hb Hrp]
   · iframe #
   ihave #Hok := etcd_kaMethodOk q p s A cid mid E γl ρ.kv.au
-    iprop(E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr) ics Rs icW RW
+    iprop(E.RD ∗ srvLgReader s ∗ srvReadReader s γr) ics Rs icW RW
     (srvStreamBundle s E γr) F h1 h2 hset $$ [Hpb Hinit Hq Hls HRn Hloan Hics HicW]
   · iframe #
   ihave #Hrun := srvStreamRunOk_of_pools (Req := pbLeaseKeepAliveRequest)
@@ -3518,7 +3454,7 @@ theorem srvStreamBundle_kaSlot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvStreamBundle s E γr ⊣⊢
       iprop((levelTok v3rpc.ctxErrLvl ∗ [∗list] R' ∈ [iprop(True)] ++ [levelTok 0], R') ∗
       iprop(srvLgReader s ∗ (srvLeadTimeReader s ∗ E.RD) ∗
-        (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s))) := by
+        (srvReqReader s E ∗ srvReadReader s γr ∗ srvBemuReader s))) := by
   unfold srvStreamBundle
   simp only [List.cons_append, List.nil_append]
   constructor
@@ -3545,7 +3481,7 @@ with a run resource. What the single-process start takes for the stream (`grpc.s
 theorem etcd_ka_served_chain [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (q p s : Loc) (A : KVAns GF) (cid mid : w64) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (γl : GName) (im is : GoFunc)
-    (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (hT : threadBound GF ≤ 2 ^ 30 - 1)
+    (hA : A.revR = mvcc.api.revRd E.γ true) (hT : threadBound GF ≤ 2 ^ 30 - 1)
     (HL : srvLevels (GF := GF))
     (hset : go.typeSetContains
       (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty)
@@ -3778,19 +3714,19 @@ theorem etcd_rs_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
 
 /-- **etcd's stream run bundle as the range stream's slot** under a chain of two interceptors, a
 resource-free one and one with the run's level-0 token (as `srvStreamBundle_kaSlot`): the range
-stream's slot, the interceptors' `True` and level 0, and the rest (the lead-time and `bemu` readers). -/
+stream's slot, the interceptors' `True` and level 0, and the rest (the lead-time and `bemu` readers, and the `Rev` slot). -/
 theorem srvStreamBundle_rsSlot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvStreamBundle s E γr ⊣⊢
       iprop((v3rpc.rsSlot s E γr ∗ [∗list] R' ∈ [iprop(True)] ++ [levelTok 0], R') ∗
-      iprop(srvLeadTimeReader s ∗ srvBemuReader s)) := by
-  unfold srvStreamBundle v3rpc.rsSlot
+      iprop(srvLeadTimeReader s ∗ srvBemuReader s ∗ mvcc.api.mvccRevSlots E.γ 1)) := by
+  unfold srvStreamBundle srvReqReader v3rpc.rsSlot
   simp only [List.cons_append, List.nil_append]
   constructor
-  · iintro ⟨H0, H4, Hlg, ⟨Hlt, HRD⟩, ⟨Hmv, Hrr, Hbe⟩⟩
+  · iintro ⟨H0, H4, Hlg, ⟨Hlt, HRD⟩, ⟨⟨Hmv, Hrs⟩, Hrr, Hbe⟩⟩
     isplitl [H4 H0 Hlg HRD Hmv Hrr]
     · iframe
     iframe
-  · iintro ⟨⟨⟨⟨Hmv, Hlg, Hrr, HRD⟩, H4⟩, HRs⟩, Hlt, Hbe⟩
+  · iintro ⟨⟨⟨⟨Hmv, Hlg, Hrr, HRD⟩, H4⟩, HRs⟩, Hlt, Hbe, Hrs⟩
     icases BigSepL.bigSepL_cons.1 $$ HRs with ⟨-, HRs⟩
     icases BigSepL.bigSepL_cons.1 $$ HRs with ⟨H0, -⟩
     iframe

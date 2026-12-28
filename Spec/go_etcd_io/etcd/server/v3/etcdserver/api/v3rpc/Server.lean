@@ -53,7 +53,8 @@ type checker's facts). The server's resources come back (J8a-3: the progress int
 `NewWatchServer` no longer writes it). (2026-11-24) The unary chain is etcd's by identity
 (`etcdUnaryIcs`: the three constructors' closures). (2026-12-25, real start-up P10) The services
 registered so far are the seven named (`serverSvcs`): `embed.serve` registers two more on the result, which grpc
-allows only under new names. -/
+allows only under new names. (#102 item 6, 2026-12-27) The server never stops
+(`srvServes`): the constructor gives `grpcServer.Stop` to the server's stop (`StopServing`), which then never runs it. -/
 abbrev v3rpc.Server.specCore
     (pre : Loc → v3rpc.GrpcCfg GF → IProp GF)
     (post : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF → IProp GF) : Prop :=
@@ -63,7 +64,7 @@ abbrev v3rpc.Server.specCore
   -- the interceptors' `IsCapabilityEnabled` (prove-ps2-cap, 2026-11-23)
   threadBound GF ≤ 2 ^ 30 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      pre s C ∗ srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
+      pre s C ∗ srvServes s C.E ∗ srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
       srvCfgFieldAddr s go!"WatchProgressNotifyInterval" ↦□ d ∗ ⌜sint.Z d ≤ 2 ^ 62⌝ ∗
       gsl ↦*□ gvs ∗ ([∗list] v ∈ gvs, grpcSrvOpt v .neutral) }}
     (App (App (App (App (Val (@! v3rpc.Server)) (Val #s)) (Val #(null : Loc)))

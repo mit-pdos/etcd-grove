@@ -45,6 +45,63 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
+/-- **What a stream's call of its store is lent, for the caller's right of either kind** (#102 item 6,
+2026-12-22): from the handle's pools, a reader of the watchable store for a reader token, or the slots of the
+three locks for a `Rev` slot; with the way back. -/
+theorem watchParams_lend (s st : Loc) (γw : WsNames) (γ : MvccName) (hγ : γw.st = (γ : StoreNames))
+    (rt : Bool) :
+    £ 1 ∗ rdkPool (GF := GF) γw.st (watchSlots s st γw) ∗ revkPool γw.st (watchSlots s st γw) ∗
+      revRd γ rt ⊢
+      |={⊤}=> ((storeWatchParams s st γw).R rt ∗
+        ((storeWatchParams s st γw).R rt ={⊤}=∗ revRd γ rt)) := by
+  have hR : ∀ b, (storeWatchParams (GF := GF) s st γw).R b = watchReaderB s st γw b := fun _ => rfl
+  have hr : γw.st.api = (γ : StoreNames).api := by rw [hγ]
+  rw [hR]
+  cases rt
+  · rw [watchReaderB_false, revRd_false]
+    iintro ⟨Hlc, #Hp, -, Hrt⟩
+    iunfold mvccReaders at Hrt
+    imod watchReader_lend s st γw $$ [Hlc Hrt] with ⟨HR, Hback⟩
+    · rw [hr]; iframe Hlc Hp Hrt
+    imodintro
+    iframe HR
+    iintro HR
+    imod Hback $$ HR with Hrt
+    imodintro
+    iunfold mvccReaders
+    rw [hr]; iexact Hrt
+  · rw [revRd_true_eq]
+    iintro ⟨Hlc, -, #Hp, Hrt, Hl0⟩
+    iunfold mvccRevSlots at Hrt
+    imod revkPool_borrow γw.st (watchSlots s st γw) $$ [Hrt] with HR
+    · rw [hr]; iframe Hp Hrt
+    imod (lc_fupd_elim_later (E := ⊤) (P := watchSlots s st γw)) $$ Hlc HR with HR
+    imodintro
+    iunfold watchSlots at HR
+    icases HR with ⟨Hs, Hw⟩
+    iunfold storeSlots at Hs
+    icases Hs with ⟨Hm1, Hm2⟩
+    isplitl
+    · iunfold watchReaderB
+      iunfold storeReaderB
+      simp only [named, readerTicket]
+      iframe Hm1 Hm2 Hl0 Hw
+    iintro HR
+    iunfold watchReaderB at HR
+    iunfold storeReaderB at HR
+    icases HR with ⟨⟨Hm1, Hm2, Hl0⟩, Hw⟩
+    simp only [readerTicket]
+    imod revkPool_giveBack γw.st (watchSlots s st γw) $$ [Hm1 Hm2 Hw] with Hrt
+    · iframe Hp
+      inext
+      iunfold watchSlots
+      iunfold storeSlots
+      iframe Hm1 Hm2 Hw
+    imodintro
+    iframe Hl0
+    iunfold mvccRevSlots
+    rw [← hr]; iexact Hrt
+
 /-- **What a stream's handle holds** (`isMvccWatchStream` unsealed). -/
 theorem isMvccWatchStream_open (w : Loc) (γ : MvccName) (ι : WsName) :
     isMvccWatchStream (GF := GF) (interface.mkOk (go.GoType.PointerType watchStream.ty) #w) γ ι ⊢
@@ -53,7 +110,7 @@ theorem isMvccWatchStream_open (w : Loc) (γ : MvccName) (ι : WsName) :
         inv watchN (watchChanInv γw (ι : WsAbs).ch γc) ∗
         isWatchStreamAt w (interface.mkOk (go.GoType.PointerType watchableStore.ty) #s)
           (storeWatchParams s st γw) γo (ι : WsAbs).ch γc ∗
-        watchTokPool γw ∗ rdkPool γw.st (watchSlots s st γw) ∗
+        (watchTokPool γw ∗ revkPool γw.st (watchSlots s st γw)) ∗ rdkPool γw.st (watchSlots s st γw) ∗
         progFact γc.prog := by
   unfold isMvccWatchStream isMvccWatchStreamRest
   iintro ⟨-, #⟨%γw, %γc, %w', %s, %st, %γo, %h, -, #Hinv, #Hws, #Ht, #Hp, #Hpf⟩⟩

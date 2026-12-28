@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.authApplierV3.Range.wp_proof :
     apply.authApplierV3.Range.spec (GF := GF) (hG := hG) := by
-  intro E Ch c inner p r rq o log info
+  intro E Ch c inner p r rq o log info γh
   wp_start as ⟨#Hauth, #Hinner, Htt, Hpre⟩
   iunfold apply.authIs at Hauth
   icases Hauth with ⟨#Happ, ⟨%st, #Hasf, #Hst⟩, -, -⟩
@@ -55,8 +55,9 @@ theorem apply.authApplierV3.Range.wp_proof :
   icases Ht with ⟨-, -, #HRangeI, -⟩
   wp_auto
   wp_apply HRange $$ %_ %info %(DFrac.own 1) %ksl %esl %k %e %DFrac.discard %DFrac.discard [Hinfo Hard]
-    as %err ⟨Hinfo, -, -, Hard, #HeI, %Hoff, #Hpv⟩
+    as %err ⟨Hinfo, -, -, Hard, %Hoff, #Hpv⟩
   · iframe; iframe #; try (ipureintro; exact Hkb)
+  imod apply.authCheckOut_held E γh _ _ $$ [$Htt $Hpv] with ⟨Htt, #HeI, #Hpv⟩
   ihave Hkv := Hkv $$ Hard
   cases err with
   | ok e' =>
@@ -89,7 +90,7 @@ theorem apply.authApplierV3.Range.wp_proof :
   ihave #Hrc := apply.reqClass_range E.authMode info rq o Hk.1 Hk.2.1 $$ Hrc'
   iunfold apply.chainResAny at Hres
   icases Hres with ⟨%info', Hres⟩
-  wp_apply HRangeI $$ %r %rq %o %log %info' [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
+  wp_apply HRangeI $$ %r %rq %o %log %info' %γh [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
   · iframe Htt
     iunfold apply.rangePre
     iframe

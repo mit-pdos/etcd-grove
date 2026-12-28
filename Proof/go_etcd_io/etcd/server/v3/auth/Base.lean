@@ -38,6 +38,7 @@ public import Perennial.Proof.context
 public import Perennial.Proof.errors
 public import Proof.errors.NewVarCell
 public import Proof.errors.NewVar
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.errors.Base
 public import Proof.github_com.prometheus.client_golang.prometheus.PkgInit
 
 @[expose] public section

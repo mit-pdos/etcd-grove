@@ -79,6 +79,8 @@ theorem auth.authStore.isOpPermitted.wp_proof
     iapply HΦ
     iunfold authRd
     iframe
+    iunfold authAnswer
+    ileft
     isplitl []
     · iunfold authErrIs; ileft; ipureintro; rfl
     · iapply permVerdict_of_disabled M info k e (permOp pt) $$ Hev
@@ -87,6 +89,8 @@ theorem auth.authStore.isOpPermitted.wp_proof
   · iapply HΦ
     iunfold authRd
     iframe
+    iunfold authAnswer
+    ileft
     isplitl []
     · iunfold authErrIs
       iright
@@ -116,6 +120,8 @@ theorem auth.authStore.isOpPermitted.wp_proof
     iapply HΦ
     iunfold authRd
     iframe
+    iunfold authAnswer
+    ileft
     isplitl []
     · iunfold authErrIs
       iright
@@ -125,7 +131,21 @@ theorem auth.authStore.isOpPermitted.wp_proof
     · iapply (permVerdict_oldRev M info k e (permOp pt) (GoInterface.ok eOR) cur
         (fun h => by cases h) (by word)) $$ Hev Hrv
   have hcur : uint.nat cur ≤ uint.nat info.Revision' := by word
-  wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR $Hev] as %tx ⟨Hbr, Htx⟩
+  wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR $Hev] as %tx %etx ⟨Hbr, Htx⟩
+  icases Htx with (⟨%Herr0, Htx⟩ | ⟨-, #Hstop, HR⟩)
+  rotate_left
+  · -- (#102 item 6) the store is closed: `ErrStopped`
+    ihave #Hstop' := Hstop
+    iunfold auth.authStopped at Hstop'
+    icases Hstop' with ⟨⟨%eS, -, %HeS⟩, -⟩
+    subst HeS
+    (try wp_auto)
+    iapply HΦ
+    iunfold authRd
+    iframe
+    iunfold authAnswer
+    iright; iexact Hstop
+  subst Herr0
   iunfold authReadTxLocked at Htx
   icases Htx with ⟨%ti, %Hti, Htx⟩
   subst Hti
@@ -161,6 +181,8 @@ theorem auth.authStore.isOpPermitted.wp_proof
     iapply HΦ
     iunfold authRd
     iframe
+    iunfold authAnswer
+    ileft
     isplitl []
     · iunfold authErrIs
       iright
@@ -189,6 +211,8 @@ theorem auth.authStore.isOpPermitted.wp_proof
       iapply HΦ
       iunfold authRd
       iframe
+      iunfold authAnswer
+      ileft
       isplitl []
       · iunfold authErrIs
         iright
@@ -206,6 +230,8 @@ theorem auth.authStore.isOpPermitted.wp_proof
       iapply HΦ
       iunfold authRd
       iframe
+      iunfold authAnswer
+      ileft
       isplitl []
       · iunfold authErrIs; ileft; ipureintro; rfl
       · iapply (permVerdict_cache_pass M info k e pt cur v.atUsers roles h0 hcur Hur.1) $$ Hrv Hsnap Hcv
@@ -219,6 +245,8 @@ theorem auth.authStore.isOpPermitted.wp_proof
     iapply HΦ
     iunfold authRd
     iframe
+    iunfold authAnswer
+    ileft
     isplitl []
     · iunfold authErrIs; ileft; ipureintro; rfl
     · iapply (permVerdict_root M info k e (permOp pt) cur v.atUsers roles h0 hcur Hur.1 hroot) $$ Hrv Hsnap

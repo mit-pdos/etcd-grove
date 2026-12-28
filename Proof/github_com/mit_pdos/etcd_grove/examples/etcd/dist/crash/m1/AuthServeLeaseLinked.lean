@@ -59,7 +59,7 @@ theorem localLeaseRuns_of_rdP [HasExt reflectExt]
     (wp_ttl : EtcdServer.leaseTimeToLive.specPeer (GF := GF) (hG := hG)) (ql pl s : Loc) (A : v3rpc.KVAns GF)
     (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (il im iu : GoFunc) (γa : auth.AuthNames)
     (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable) (HL : srvLevels (GF := GF))
-    (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
+    (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.revRd E.γ true)
     (HT : threadBound GF ≤ 2 ^ 30 - 1) (Hrb : receiptBound GF ≤ 2 ^ 62) :
     srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗ srvAuthLb s E ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -116,7 +116,7 @@ theorem localLeaseRuns_of_rdP [HasExt reflectExt]
 theorem localLeaseRuns_of_rd [HasExt reflectExt] (ql pl s : Loc) (A : v3rpc.KVAns GF)
     (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (il im iu : GoFunc) (γa : auth.AuthNames)
     (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable) (HL : srvLevels (GF := GF))
-    (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
+    (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.revRd E.γ true)
     (HT : threadBound GF ≤ 2 ^ 30 - 1) (Hrb : receiptBound GF ≤ 2 ^ 62) (hP : leasePeersOk) :
     srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗ srvAuthLb s E ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -135,7 +135,7 @@ theorem localLeaseRuns_of_rd [HasExt reflectExt] (ql pl s : Loc) (A : v3rpc.KVAn
 theorem localLeaseRuns_of_server [HasExt reflectExt] (ql pl s : Loc) (A : v3rpc.KVAns GF)
     (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (il im iu : GoFunc) (γa : auth.AuthNames)
     (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable) (HL : srvLevels (GF := GF))
-    (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
+    (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.revRd E.γ true)
     (HT : threadBound GF ≤ 2 ^ 30 - 1) (Hrb : receiptBound GF ≤ 2 ^ 62) (hP : leasePeersOk) :
     server.memberLeaseReady s E ρ.rd .revocable ∗ srvAuthLb s E ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -391,7 +391,7 @@ theorem authLeaseRuns_of_convP [HasExt reflectExt]
     (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (il im iu : GoFunc) (γa : auth.AuthNames)
     (Γ : DistView) (mid : w64) (hk : kvCongr ρ.kv Γ.kv)
     (hM : E.authMode = .on γa) (HL : srvLevels (GF := GF))
-    (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
+    (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.revRd E.γ true)
     (HT : threadBound GF ≤ 2 ^ 30 - 1) (Hrb : receiptBound GF ≤ 2 ^ 62)
     (P : IProp GF) [Persistent P]
     (hGr : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
@@ -446,7 +446,7 @@ theorem authLeaseRuns_of_conv [HasExt reflectExt] (ql pl s : Loc) (A : v3rpc.KVA
     (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (il im iu : GoFunc) (γa : auth.AuthNames)
     (Γ : DistView) (mid : w64) (hk : kvCongr ρ.kv Γ.kv)
     (hM : E.authMode = .on γa) (HL : srvLevels (GF := GF))
-    (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
+    (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.revRd E.γ true)
     (HT : threadBound GF ≤ 2 ^ 30 - 1) (Hrb : receiptBound GF ≤ 2 ^ 62) (hP : leasePeersOk)
     (P : IProp GF) [Persistent P]
     (hGr : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
@@ -491,7 +491,7 @@ theorem authLeaseRuns_of_server [HasExt reflectExt] (ql pl s : Loc) (A : v3rpc.K
     (Γ : DistView) (mid : w64) (hk : kvCongr ρ.kv Γ.kv)
     (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
     (hM : E.authMode = .on γa) (HL : srvLevels (GF := GF))
-    (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
+    (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.revRd E.γ true)
     (HT : threadBound GF ≤ 2 ^ 30 - 1) (Hrb : receiptBound GF ≤ 2 ^ 62) (hP : leasePeersOk) :
     readMember (srvTLSId s) s E ρ.rd Γ mid γa ∗
     server.memberLeaseReady s E ρ.rd Γ.kv.lm ∗ srvAuthLb s E ∗

@@ -327,7 +327,7 @@ the interceptors'). -/
 theorem etcdGrpcSlot_auth (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     etcdGrpcSlot (GF := GF) s E γr ⊣⊢
       iprop((v3rpc.authSlot s E ∗ [∗list] R ∈ etcdIcRs s, R) ∗
-        (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s)) := by
+        (srvReqReader s E ∗ srvReadReader s γr ∗ srvBemuReader s)) := by
   unfold etcdGrpcSlot etcdKVSlot v3rpc.authSlot
   constructor
   · iintro ⟨⟨⟨Hlt, Hsr, Hrd, Hard⟩, Hb⟩, Hics⟩
@@ -341,7 +341,7 @@ quota check's `bemu` reader. -/
 theorem etcdGrpcSlot_authn (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     etcdGrpcSlot (GF := GF) s E γr ⊣⊢
       iprop((iprop(srvLeadTimeReader s ∗ srvReadReader s γr ∗ E.RD) ∗ [∗list] R ∈ etcdIcRs s, R) ∗
-        (mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReader s)) := by
+        (srvReqReader s E ∗ srvBemuReader s)) := by
   unfold etcdGrpcSlot etcdKVSlot
   constructor
   · iintro ⟨⟨⟨Hlt, Hsr, Hrd, Hard⟩, Hb⟩, Hics⟩

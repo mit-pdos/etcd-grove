@@ -97,7 +97,7 @@ translate = ["!*",
   # (axioms, 2026-12-28) proved over their bodies: `redactToken` (Perennial's `sha256.Sum256`, hex's
   # `EncodeToString`) and `AuthInfoFromTLS` (grpc's `peer.FromContext`; no peer of ours is a `TLSInfo`)
   "redactToken", "authStore.AuthInfoFromTLS"]
-imports = ["!*", "bytes", "context", "crypto/rand", "crypto/sha256", "encoding/hex", "math/big", "encoding/base64", "errors", "fmt", "sort", "strconv", "strings", "time", "sync", "sync/atomic",
+imports = ["!*", "go.etcd.io/etcd/server/v3/etcdserver/errors", "bytes", "context", "crypto/rand", "crypto/sha256", "encoding/hex", "math/big", "encoding/base64", "errors", "fmt", "sort", "strconv", "strings", "time", "sync", "sync/atomic",
   "go.uber.org/zap", "google.golang.org/grpc/metadata", "google.golang.org/grpc/credentials", "google.golang.org/grpc/peer", "golang.org/x/crypto/bcrypt",
   "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/authpb",
   "go.etcd.io/etcd/api/v3/v3rpc/rpctypes", "go.etcd.io/etcd/pkg/v3/adt",

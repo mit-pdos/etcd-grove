@@ -36,7 +36,7 @@ abbrev apply.checkLeasePuts.spec : Prop :=
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.checkLeasePuts))
       (Val #st)) (Val #ai)) (Val #le)) (Val #id))
   {{ (err : GoInterface), RET #err; ai ↦{dq} info ∗ RD ∗ lease.lessorUserW (mvcc.api.mvccLeases γ) L I w ∗
-      authApplyErrIs err ∗ ⌜on.isOn = false → err = GoInterface.nil⌝ ∗
+      apply.authChkErrIs on err ∗ ⌜on.isOn = false → err = GoInterface.nil⌝ ∗
       (∀ _ : err = GoInterface.nil, apply.leaseKeysClass on info I id) }}
 
 end spec

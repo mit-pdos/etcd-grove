@@ -161,7 +161,7 @@ def apply.txnPermT (st le : GoInterface) (γ : mvcc.api.MvccName) (Pk : mvcc.KBR
       apply.isAuthStore st Pk f BT RD on RW ∗ apply.isApplyLessorAny le γ Pk f BT RW ∗ ai ↦{dq} info ∗ RD ∗
       apply.lessorView (mvcc.api.mvccLeases γ) U w ∗ ⌜U = none → txn.txnReadonly t = true⌝ ∗
       txn.txnRequestIs rt t -∗
-    (▷ ∀ err : GoInterface, ai ↦{dq} info ∗ RD ∗ apply.lessorView (mvcc.api.mvccLeases γ) U w ∗ authApplyErrIs err ∗
+    (▷ ∀ err : GoInterface, ai ↦{dq} info ∗ RD ∗ apply.lessorView (mvcc.api.mvccLeases γ) U w ∗ apply.authChkErrIs on err ∗
         ⌜on.isOn = false → err = GoInterface.nil⌝ ∗
         (∀ _ : err = GoInterface.nil, apply.txnClass on info t ∗
           apply.viewClass U (fun I => apply.txnLeaseClass on info I t)) -∗ Φ #err) -∗
@@ -189,7 +189,7 @@ theorem apply.checkTxnReqs_of
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.checkTxnReqsPermission))
       (Val #st)) (Val #ai)) (Val #le)) (Val #reqs))
   {{ (err : GoInterface), RET #err; ai ↦{dq} info ∗ RD ∗ apply.lessorView (mvcc.api.mvccLeases γ) U w ∗
-      authApplyErrIs err ∗ ⌜on.isOn = false → err = GoInterface.nil⌝ ∗
+      apply.authChkErrIs on err ∗ ⌜on.isOn = false → err = GoInterface.nil⌝ ∗
       (∀ _ : err = GoInterface.nil, apply.opsClass on info ops ∗
         apply.viewClass U (fun I => apply.opsLeaseClass on info I ops)) }} := by
   intro st le γ Pk f BT RD on RW ai info dq reqs ps ops U win
@@ -237,10 +237,12 @@ theorem apply.checkTxnReqs_of
       wp_auto
       simp only [Hrn, decide_false]
       wp_auto
-      wp_apply HRange $$ %ai %info %dq %ksl %esl %k %e %DFrac.discard %DFrac.discard [Hai Hrd] as %err ⟨Hai, -, -, Hrd, #HeI1, %Hof1, #Hv1⟩
+      wp_apply HRange $$ %ai %info %dq %ksl %esl %k %e %DFrac.discard %DFrac.discard [Hai Hrd] as %err ⟨Hai, -, -, Hrd, %Hof1, #Hck⟩
       · iframe; iframe #; try (ipureintro; exact Hkb)
+      ihave ⟨#HeI1, #Hvn, -⟩ := apply.authCheckOut_split _ _ _ $$ Hck
       cases err with
       | nil =>
+        ihave #Hv1 := Hvn $$ %rfl
         wp_auto
         wp_for_post
         iframe
@@ -272,7 +274,7 @@ theorem apply.checkTxnReqs_of
       | ok e' =>
         wp_auto
         wp_for_post
-        iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply authApplyErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
+        iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply apply.authChkErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
     · -- a put
       ihave #Hr' := Hr
       iunfold txn.putRequestIs at Hr'
@@ -320,7 +322,7 @@ theorem apply.checkTxnReqs_of
       | ok e' =>
         wp_auto
         wp_for_post
-        iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply authApplyErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
+        iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply apply.authChkErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
     · -- a delete
       iunfold txn.deleteRangeRequestIs at Hr
       icases Hr with ⟨%Hrn, %ksl, %esl, %k, %e, %pk, #HK, #Hk, #HE, #He, #HPK, %Ho, %Hkb, %Hend⟩
@@ -329,10 +331,12 @@ theorem apply.checkTxnReqs_of
       wp_auto
       cases pk
       · wp_auto
-        wp_apply HDel $$ %ai %info %dq %ksl %esl %k %e %DFrac.discard %DFrac.discard [Hai Hrd] as %err ⟨Hai, -, -, Hrd, #HeI3, %Hof3, #Hv3⟩
+        wp_apply HDel $$ %ai %info %dq %ksl %esl %k %e %DFrac.discard %DFrac.discard [Hai Hrd] as %err ⟨Hai, -, -, Hrd, %Hof3, #Hck⟩
         · iframe; iframe #; try (ipureintro; exact Hkb)
+        ihave ⟨#HeI3, #Hvn, -⟩ := apply.authCheckOut_split _ _ _ $$ Hck
         cases err with
         | nil =>
+          ihave #Hv3 := Hvn $$ %rfl
           wp_auto
           wp_for_post
           iframe
@@ -364,21 +368,25 @@ theorem apply.checkTxnReqs_of
         | ok e' =>
           wp_auto
           wp_for_post
-          iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply authApplyErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
+          iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply apply.authChkErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
       wp_auto
-      wp_apply HRange $$ %ai %info %dq %ksl %esl %k %e %DFrac.discard %DFrac.discard [Hai Hrd] as %err ⟨Hai, -, -, Hrd, #HeI4, %Hof4, #Hv4⟩
+      wp_apply HRange $$ %ai %info %dq %ksl %esl %k %e %DFrac.discard %DFrac.discard [Hai Hrd] as %err ⟨Hai, -, -, Hrd, %Hof4, #Hck⟩
       · iframe; iframe #; try (ipureintro; exact Hkb)
+      ihave ⟨#HeI4, #Hvn, -⟩ := apply.authCheckOut_split _ _ _ $$ Hck
       cases err with
       | ok e' =>
         wp_auto
         wp_for_post
-        iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply authApplyErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
+        iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply apply.authChkErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
       | nil =>
+      ihave #Hv4 := Hvn $$ %rfl
       wp_auto
-      wp_apply HDel $$ %ai %info %dq %ksl %esl %k %e %DFrac.discard %DFrac.discard [Hai Hrd] as %err ⟨Hai, -, -, Hrd, #HeI5, %Hof5, #Hv5⟩
+      wp_apply HDel $$ %ai %info %dq %ksl %esl %k %e %DFrac.discard %DFrac.discard [Hai Hrd] as %err ⟨Hai, -, -, Hrd, %Hof5, #Hck⟩
       · iframe; iframe #; try (ipureintro; exact Hkb)
+      ihave ⟨#HeI5, #Hvn, -⟩ := apply.authCheckOut_split _ _ _ $$ Hck
       cases err with
       | nil =>
+        ihave #Hv5 := Hvn $$ %rfl
         wp_auto
         wp_for_post
         iframe
@@ -413,7 +421,7 @@ theorem apply.checkTxnReqs_of
       | ok e' =>
         wp_auto
         wp_for_post
-        iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply authApplyErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
+        iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply apply.authChkErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
     · -- a nested transaction
       ihave #Hr' := Hr
       iunfold txn.txnRequestIs at Hr'
@@ -455,8 +463,8 @@ theorem apply.checkTxnReqs_of
       | ok e' =>
         wp_auto
         wp_for_post
-        iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply authApplyErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
-  iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply authApplyErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl))
+        iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply apply.authChkErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
+  iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply apply.authChkErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl))
   iintro %_
   ihave %Hpl := txn.requestOpsIs_length ps ops $$ Hops
   have hle : ops.length ≤ sint.nat n := by unfold sint.nat at *; word
@@ -517,10 +525,12 @@ theorem apply.checkTxnPermission_loeb
     iunfold txn.compareIs at Hp
     icases Hp with ⟨%Hpn, %ksl, %esl, %e, %u, -, -, #HK, #Hk, #HE, #He, %Hce, -, -, -, %Hkb, %Hend⟩
     wp_auto
-    wp_apply HRange $$ %ai %info %dq %ksl %esl %cm.key %e %DFrac.discard %DFrac.discard [Hai Hrd] as %err ⟨Hai, -, -, Hrd, #HeI7, %Hof7, #Hv7⟩
+    wp_apply HRange $$ %ai %info %dq %ksl %esl %cm.key %e %DFrac.discard %DFrac.discard [Hai Hrd] as %err ⟨Hai, -, -, Hrd, %Hof7, #Hck⟩
     · iframe; iframe #; try (ipureintro; exact Hkb)
+    ihave ⟨#HeI7, #Hvn, -⟩ := apply.authCheckOut_split _ _ _ $$ Hck
     cases err with
     | nil =>
+      ihave #Hv7 := Hvn $$ %rfl
       wp_auto
       wp_for_post
       iframe
@@ -537,7 +547,7 @@ theorem apply.checkTxnPermission_loeb
     | ok e' =>
       wp_auto
       wp_for_post
-      iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply authApplyErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
+      iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply apply.authChkErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
   have hro1 : U = none → t.thenOps.all txn.opIsGet = true := fun h => by
     have := Hro h; unfold txn.txnReadonly at this; rw [List.all_append] at this
     exact (Bool.and_eq_true _ _ ▸ this).1
@@ -549,12 +559,12 @@ theorem apply.checkTxnPermission_loeb
   cases err with
   | ok e' =>
     wp_auto
-    iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply authApplyErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
+    iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply apply.authChkErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
   | nil =>
   wp_auto
   wp_apply (apply.checkTxnReqs_of hPut _ le γ Pk f BT RD on RW ai info dq fsl fps t.elseOps U win) $$ [$Hst $Hle $Hai $Hrd $Hu $Hfsl $Hfs $IHT] as %err ⟨Hai, Hrd, Hu, #HeI9, %Hof9, #Hcls9⟩
   · ipureintro; exact hro2
-  iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply authApplyErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl))
+  iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply apply.authChkErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl))
   iintro %Herr
   try subst Herr
   have hle : t.cmps.length ≤ sint.nat n := by unfold sint.nat at *; word

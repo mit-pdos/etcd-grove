@@ -43,8 +43,8 @@ def v3rpc.moveLeaderCallee (s : Loc) (ctx : GoInterfaceOk) (P : IProp GF) : IPro
 
 /-- **`ms.MoveLeader(ctx, tr)`** (`maintenance.go:307-318`), with the handler's fields (`rg` and `lt` the
 server `s`, its member id `s.memberID`, the header `hdr` with its revision resource `A.revR`), the frozen
-request `r` (`tr.TargetID` read), and the server's `MoveLeader` as a callee under `P`
-(`v3rpc.moveLeaderCallee`): if this member is not the leader (`s.MemberID() != s.Leader()`, at one load),
+request `r` (`tr.TargetID` read), and the server's `MoveLeader` as a callee under `A.revR` and the
+caller's `P` together (`v3rpc.moveLeaderCallee`): if this member is not the leader (`s.MemberID() != s.Leader()`, at one load),
 `rpctypes.ErrGRPCNotLeader` (a `*status.Error`, `v3rpc.errVarSet`); else the server's `MoveLeader` from the
 leader read again to `TargetID`, whose error goes through `togRPCError`; else a fresh response with a filled
 header. Success (`nil` and a frozen `MoveLeaderResponse`, its `Header` filled) says only that the server's
@@ -62,7 +62,7 @@ abbrev v3rpc.maintenanceServer.MoveLeader.spec : Prop :=
         v3rpc.hdrIs (structFieldRef v3rpc.maintenanceServer go!"hdr" ms) s A cid mid ∗
         go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.errVarSet
           go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNotLeader ∗
-        moveLeaderReqRoC r c ∗ A.revR ∗ P ∗ v3rpc.moveLeaderCallee s ctx P }}
+        moveLeaderReqRoC r c ∗ A.revR ∗ P ∗ v3rpc.moveLeaderCallee s ctx iprop(A.revR ∗ P) }}
       (App (App (Val (ms @!! go.GoType.PointerType v3rpc.maintenanceServer.ty @!! go!"MoveLeader"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);

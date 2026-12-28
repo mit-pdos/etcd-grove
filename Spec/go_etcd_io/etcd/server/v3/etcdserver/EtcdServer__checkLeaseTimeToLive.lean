@@ -54,7 +54,7 @@ abbrev EtcdServer.checkLeaseTimeToLive.spec : Prop :=
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"checkLeaseTimeToLive"))
       (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (rev : w64) (err : GoInterface), RET (PairV #rev #err); E.RD ∗ levelTok lease.lessorLvl ∗
-      authApplyErrIs err ∗
+      apply.authChkErrIs E.authMode err ∗
       (∀ _ : err = GoInterface.nil, auth.revisionVerdictFrom E.authMode n rev ∗
         leaseCheckFrom (srvTLSId s) E tok n
           (fun info => leaseKeysVerdictFrom E.authMode n info γl m id .read)) }}

@@ -46,7 +46,7 @@ stock ^(Spec|Proof)/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__Close
 # (`RWMutexWLocked`'s `init_RWMutex_wlocked`, the lock's construction, as `sync.init_RWMutex`).
 stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/(NewStoreR|RWMutexWLocked)\.lean$
 # The store's `Rev` pool, by its owner (M6b-1, 2026-12-10): `NewStore` sets `revPoolN` of its locks' reader slots
-# aside (`revSlotsAll`), which `mvccRevTok_of` makes a level-1 thread pool (`revTokI`).
+# aside (`revSlotsAll`) for the counted `Rev` slots (`mvccRevSlots`; #102 item 6, 2026-12-22).
 stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/RevPool\.lean$
 # The store's late readers, by their owner, the readers' pool (the late-reader stage, 2026-12-05,
 # notes/late-reader-plan.md): `readerPool_detach` moves a slot and its open share into the current
@@ -64,7 +64,7 @@ stock ^Proof/go_etcd_io/etcd/server/v3/auth/InvAuth\.lean$
 # server's stop returns every reader for the backend's `Close` (`storeReaders_retire`,
 # `storeRTs_shares`), as `NewServer`'s error path does (R-D1). (Stage 5, 2026-11-05) The stop's slot
 # keeps them (`StopApi`), and the shutdown's census retires them all (`StopShutdown`).
-stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(InvRestart|StopApi|StopShutdown|StopReaders)\.lean$
+stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(InvRestart|StopApi|StopShutdown)\.lean$
 # The watchable store's readers `NewServer` hands out (`srvWatchReaders`, its count a parameter), by
 # their owner, the module that defines them, with their law into the store's readers (R2c review
 # round 2's N3, 2026-11-06).
@@ -393,7 +393,14 @@ stock ^Proof/net/http/Boundary\.lean$ decl=^Serve_sharedSpecOf$  # (#102 item 6,
 stock ^Proof/net/http/Preds\.lean$ decl=^ServerServe_specOfP$
 stock ^Proof/net/http/AxiomsCore\.lean$ decl=^ServerServe_ok$  # the same triple of the method's table entry, proved from the axiom
 
-# The two Snapshot pool constructors allocate a level-1 reader pool for
-# a fixed backend. Each slot consumes one rdTok and one bOpen. Both
-# leftover stocks are returned. RPCs borrow slots through the pool.
-stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/SnapshotSlotsLinked\.lean$ decl=^init_snapshot_(slots|stock)$
+# (#102 item 6, 2026-12-27) The readers of the store and the live flag that attached requests borrow, owner of their
+# count: `NewServer` puts them in escrow (`srvReqRdOwed`), hands out the tickets, and the drain returns every one.
+stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/InvReqRd\.lean$
+stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/InvServe\.lean$ decl=^(srvServeTickets|srvServeOpen_reader)$  # the raw stocks the run and version pools are built from (`srvServeOpen_pools`)
+stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServerStocks\.lean$ decl=^(srvServeStocks_new|mvccReaders_rep|mvccRevSlots_rep)$  # their constructor, once for the nine NewServer proofs
+stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/GoAttachInit\.lean$ decl=^goAttach_init$  # wgMu's reader slots, from its initialization (InvStart's until then)
+# The Snapshot slots, owner of the backend share the online Snapshot lends its calls: the constructor
+# splits the share over them, and the stop takes them back (`srvEpochOpen_stop`).
+stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/SnapshotSlotsLinked\.lean$ decl=^init_snapshot_slots$
+# (#102 item 6, 2026-12-24) The slots an online read borrows against its share of the live flag, all back at the stop.
+stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/InvEpochSlots\.lean$
