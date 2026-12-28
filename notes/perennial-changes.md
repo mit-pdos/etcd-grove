@@ -17,6 +17,19 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### What `go_humanize.Bytes` would need to be proved over its body (2026-12-28, #102 item 12)
+
+- **Where.** `go_humanize.Bytes.implOk` (`Proof/github_com/dustin/go_humanize/Bytes.lean`): `Bytes(s)` returns some string. An axiom about an opaque body, because
+  go-humanize v1.1.0's `humanateBytes` (`bytes.go:78`) cannot be proved panic-free with today's models. Checked by reading, no proof tried. Three things are missing:
+  1. **A bound on the index.** `sizes[int(math.Floor(math.Log(s)/math.Log(1000)))]` must stay in `0..6`. `math.Log`'s spec gives the exact bits of the portable algorithm, except
+     where the fraction equals the rounded `sqrt(2)/2` (`math.logDomain`): there the model of `archLog` returns any `float64`, because the amd64 assembly takes its other branch.
+     Twelve `uint64` values convert to that fraction, the smallest `6369051672525773`, so for them the index is not bounded. Needed: at that fraction too, `archLog`'s result is
+     close to the logarithm. Elsewhere the bound would still need an accuracy lemma for `portableLog`, which Perennial does not have (`LogBounds.lean` bounds intermediate values only).
+  2. **`math.Pow` and `math.Pow10`.** `Pow`'s spec says "some `float64`"; `Pow10` has none. No panic depends on their values (`countDigits` terminates on any `int64`), so `Pow10` needs only
+     the same weak spec.
+  3. **`fmt` for floats.** No spec covers `%f`, and the format is computed: `Sprintf("%%.%df %%s", digits)`.
+- **Proposed change.** Independent of this proof: `%f`/`%e`/`%g` in `fmt`'s model, and a model of `archLog` at that fraction that says what the assembly computes. Not started.
+
 ### `slices.Compact` is not translated (2026-12-24, real start-up)
 
 **Done (perennial#779, in the pin since `3fb1bba0f`; linked here 2026-12-28, p2-mainlibs: `slices.Compact.spec_holds`).** Was:
