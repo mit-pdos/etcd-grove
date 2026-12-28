@@ -68,18 +68,54 @@ theorem maintClientsAt_rotate (kf : w64 → Option GName) (c : ClusterNames) (d 
   iapply (callerMembersAt_sub c.view (fun _ h => mem_rotateL h))
   iapply maintClientsAt_callers kf c d $$ H
 
+/-- Client access to a member and its floor via the methods of the
+registered service. Members continue to own their exact table. -/
+abbrev maintClientAt (kf : w64 → Option GName) (c : ClusterNames) (a : GoString) (mid : w64) : IProp GF :=
+  maintCallerAt a c.view none mid (hashAnswerOk ⟨c.γ, [], W64 0⟩ c.γk) (kvFloorSeen (kf mid))
+
+theorem maintClientAt_of_start (d : Deployment) (kf : w64 → Option GName) (c : ClusterNames) :
+    ([∗list] n ∈ cmsD d, withHealth d kf (maintAddrAt (GF := GF) kf) c n.client n.id) ⊢
+      [∗list] n ∈ cmsD d, withHealth d kf (maintClientAt (GF := GF) kf) c n.client n.id := by
+  refine BigSepL.bigSepL_mono fun _ => ?_
+  unfold withHealth
+  iintro ⟨Ha, Hh⟩
+  iframe Hh
+  iapply maintCallerAt_of_exact $$ Ha
+
+theorem maintClientAt_eps (kf : w64 → Option GName) (c : ClusterNames) (d : Deployment) :
+    ([∗list] n ∈ cmsD d, maintClientAt (GF := GF) kf c n.client n.id) ⊢
+      [∗list] a ∈ d.members.map Member.client, ∃ (mid : w64) (fl : Nat → IProp GF),
+        maintCallerAt a c.view none mid (hashAnswerOk ⟨c.γ, [], W64 0⟩ c.γk) fl := by
+  rw [cmsD_eq, BigSepL.bigSepL_map, BigSepL.bigSepL_map]
+  iintro H
+  iapply (BigSepL.bigSepL_mono (fun {_ _} _ => ?_)) $$ H
+  iintro Ha
+  iexists _, _
+  iexact Ha
+
+theorem maintClientAt_callers (kf : w64 → Option GName) (c : ClusterNames) (d : Deployment) :
+    ([∗list] n ∈ cmsD d, maintClientAt (GF := GF) kf c n.client n.id) ⊢
+      callerMembersAt (d.members.map Member.client) c.view := by
+  unfold callerMembersAt
+  iintro Ha
+  ihave H := maintClientAt_eps kf c d $$ Ha
+  iapply (BigSepL.bigSepL_mono (fun {_ _} _ => ?_)) $$ H
+  iintro ⟨%mid, %fl, Ha⟩
+  iexists mid
+  iapply callerAddrAt_of_maintCaller $$ Ha
+
 /-- Each lease reader knows the actual member selected by the endpoint
 and the lessor slot for that same member, even in a rotated list. -/
 theorem maintClientsAt_lease [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions]
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions] (kf : w64 → Option GName) (c : ClusterNames) (d : Deployment) (Hd : d.WellFormed) :
-    ([∗list] n ∈ cmsD d, maintAddrAt (GF := GF) kf c n.client n.id) ∗
+    ([∗list] n ∈ cmsD d, maintClientAt (GF := GF) kf c n.client n.id) ∗
       ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ⊢
     [∗list] a ∈ d.members.map Member.client, leaseMember c.view a := by
   rw [cmsD_eq, BigSepL.bigSepL_map, BigSepL.bigSepL_map]
   iintro ⟨#Hreg, #Hsl⟩
   ihave #Hsl := slots_members (GF := GF) d c $$ Hsl
   ihave #H : [∗list] m ∈ d.members,
-      (maintAddrAt (GF := GF) kf c m.client (memberId (go!"http://" ++ m.peer) d.token) ∗
+      (maintClientAt (GF := GF) kf c m.client (memberId (go!"http://" ++ m.peer) d.token) ∗
         lease.lessorSlot (GF := GF) (c.ls (memberId (go!"http://" ++ m.peer) d.token))) $$ []
   · iapply BigSepL.bigSepL_sep_eqv.2
     isplitl []
@@ -96,7 +132,7 @@ theorem maintClientsAt_lease [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions
     exact List.mem_append_left _ (List.mem_flatMap.2 ⟨m, List.mem_of_getElem? hk, by simp⟩)
   iexists memberId (go!"http://" ++ m.peer) d.token
   isplitl []
-  · iapply callerAddrAt_of_maint _ c.view _ (viewHashAnswer c.view) (kvFloorSeen (kf (memberId (go!"http://" ++ m.peer) d.token)))
+  · iapply callerAddrAt_of_maintCaller _ c.view _ (viewHashAnswer c.view) (kvFloorSeen (kf (memberId (go!"http://" ++ m.peer) d.token)))
     iExactEq Ha; rfl
   · iExactEq Hs; rfl
 
@@ -105,7 +141,7 @@ one common relation at every server, including after a restart. -/
 theorem maintClientsAt_calls [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions]
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
     (kf : w64 → Option GName) (c : ClusterNames) (d : Deployment) (Hd : d.WellFormed) :
-    ([∗list] n ∈ cmsD d, maintAddrAt (GF := GF) kf c n.client n.id) ⊢
+    ([∗list] n ∈ cmsD d, maintClientAt (GF := GF) kf c n.client n.id) ⊢
       maintCalls (Gg := G) d := by
   iintro #Hreg
   iunfold maintCalls
@@ -122,13 +158,13 @@ theorem maintClientsAt_calls [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions
   isplitl []
   · iintro %L
     iapply (maintHashAgree_holds (hG := ⟨G, { L with goose_go_local_context := (inferInstance : GoLocalContext) }⟩) _ _)
-  · iapply maintClientsAt_eps kf c d $$ Hreg
+  · iapply maintClientAt_eps kf c d $$ Hreg
 
 /-- **The start's address facts and the right to disarm give the quota workload its part** (`quotaCalls`). -/
 theorem quotaCalls_of_start [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions]
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
     (kf : w64 → Option GName) (c : ClusterNames) (d : Deployment) (Hd : d.WellFormed) :
-    ([∗list] n ∈ cmsD d, maintAddrAt (GF := GF) kf c n.client n.id) ∗ disarmPend c.γk ⊢
+    ([∗list] n ∈ cmsD d, maintClientAt (GF := GF) kf c n.client n.id) ∗ disarmPend c.γk ⊢
       quotaCalls (Gg := G) d c.view := by
   iintro ⟨#Hreg, Hdar⟩
   iunfold quotaCalls
@@ -143,7 +179,7 @@ theorem quotaCalls_of_start [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions]
     obtain ⟨m, hm, rfl⟩ := List.mem_map.mp ha
     apply Hd.addrs.2
     exact List.mem_append_left _ (List.mem_flatMap.2 ⟨m, hm, by simp⟩)
-  ihave #H := maintClientsAt_eps kf c d $$ Hreg
+  ihave #H := maintClientAt_eps kf c d $$ Hreg
   iapply (BigSepL.bigSepL_mono (fun {_ _} _ => ?_)) $$ H
   iintro ⟨%mid, %fl, Ha⟩
   iexists mid, _, fl
@@ -155,7 +191,7 @@ theorem healthCalls_of_start [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
     (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (kf : w64 → Option GName)
     (hkf : ∀ id ∈ d.ids, ∃ γ, kf id = some γ) (c : ClusterNames) :
-    ([∗list] n ∈ cmsD d, withHealth d kf (maintAddrAt (GF := GF) kf) c n.client n.id) ⊢
+    ([∗list] n ∈ cmsD d, withHealth d kf (maintClientAt (GF := GF) kf) c n.client n.id) ⊢
       healthCalls (Gg := G) d c.γk := by
   rw [cmsD_eq, BigSepL.bigSepL_map]
   iintro #H
@@ -197,16 +233,17 @@ theorem healthCalls_of_start [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions
     exact List.mem_append_left _ (List.mem_flatMap.2 ⟨m, hm, by simp⟩)
   iexists some γ
   isplitl []
-  · iunfold maintAddrAt at Ha
-    iunfold etcdAddrAtMaintW at Ha
-    icases Ha with ⟨%σ, #Ha⟩
+  · iunfold maintClientAt at Ha
+    iunfold maintCallerAt at Ha
+    icases Ha with ⟨%σ, %Svc, #Ha, %hinc, -⟩
     iunfold healthRangeAt
     iexists σ, _
     isplitl []
     · iexact Ha
     ipureintro
-    rw [etcdSvcMaintW_range _ _ _ _ _ rfl, hγ]
-    rfl
+    have he := hinc _ _ (etcdSvcMaintW_range _ _ _ _ _ rfl)
+    rw [hγ] at he
+    exact he
   · isimp only [healthOf_member d Hd.idsNodup.1 m hm, healthFl_member d Hd.idsNodup.1 m hm, hγ, healthAddrAt, ha, Bool.false_or] at Hh
     ihave ⟨%γt, #Ht, #Hp⟩ := Hh $$ %(hs m hm)
     iunfold healthHttpAt

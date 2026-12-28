@@ -75,6 +75,7 @@ theorem clusterStartDCC_maint_snapshot [GoGlobalContext] [lctx : GoLocalContext]
             etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
             authHistView c.γk [srvAuthSt0])
         else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+        disarmPend c.γk ∗
         ([∗list] n ∈ cmsD d, withHealth d kf
           (fun c a mid => snapshotAddrAt (G := G) kf c a mid digest) c n.client n.id) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := etcdDistGF) (c.ls id)) ∗
@@ -110,7 +111,7 @@ theorem clusterStartDCC_maint_snapshot [GoGlobalContext] [lctx : GoLocalContext]
       (hEM input d boot c i lm kf digest hashState Hd ha hcret Hrb Henv hlx hprefix hs Hfips Hmux
         (snapshotEligible_of_start d Hd c.γ id hids hid) hNew hdigest))
   iintro #Hreg Hkvf Hs
-  imod hcs $$ Hreg Hkvf Hs with ⟨%c, %Hc, #Hcf, Hetcd, -, #Hcs, #Hsl, %Hwp, Hfirst⟩
+  imod hcs $$ Hreg Hkvf Hs with ⟨%c, %Hc, #Hcf, Hetcd, Hdar, #Hcs, #Hsl, %Hwp, Hfirst⟩
   imodintro
   iexists c, (fun i => Robust.memberPcViewAt (GF := etcdDistGF)
     (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i)) c d boot i (kf (memberIdD d i))
@@ -118,7 +119,7 @@ theorem clusterStartDCC_maint_snapshot [GoGlobalContext] [lctx : GoLocalContext]
       (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (d.ids.getD i (W64 0))))
   isplitr
   · ipureintro; exact Hc
-  iframe Hcf Hetcd Hcs Hsl
+  iframe Hcf Hetcd Hdar Hcs Hsl
   isplitr
   · ipureintro; exact Hwp
   iexact Hfirst

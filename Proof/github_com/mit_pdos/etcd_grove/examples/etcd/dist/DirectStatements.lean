@@ -13,7 +13,8 @@ open Robustness go_etcd_io.raft.v3
 attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
   etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExtsReal_hasClock
 
-def etcd_robust.direct : Prop :=
+/-- Additional startup resources for the selected service table. -/
+def etcd_robust.directWith (needsSnapshot : Deployment → Prop) : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     (d : Deployment)
@@ -22,6 +23,8 @@ def etcd_robust.direct : Prop :=
     (σs σc σn : List state) (g : GlobalState)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
+    (_ : needsSnapshot d → _root_.Perennial.crypto.internal.fips140.sha256.Assumptions ∧
+      BackupDiskStart d σc)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
     (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
@@ -30,6 +33,9 @@ def etcd_robust.direct : Prop :=
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
     RobustWithAssumption etcdEnvAssumption (servers d σs) (clients d σc ++ nodeMachines d σn) g
       (threads := etcdThreads) (bound := etcdSteps)
+
+abbrev etcd_robust.direct : Prop := etcd_robust.directWith (fun _ => False)
+
 def etcd_robust_nocrash.direct : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]

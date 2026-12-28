@@ -48,7 +48,7 @@ instance quMember_persistent (γ : KVNames) (ep : GoString) : Persistent (quMemb
 abbrev quotaReg.law : Prop :=
   ∀ [π : NetProtoGS] (Γ : DistView) (ep : GoString), Γ.auth = false →
     (∃ (mid : w64) (H : w64 → w64 → w32 → IProp GF) (fl : Nat → IProp GF),
-      etcdAddrAtMaintW (Gg := hG.goose_globalGS) ep Γ none mid H fl) ⊢ quMember (GF := GF) Γ.kv ep
+      maintCallerAt (Gg := hG.goose_globalGS) ep Γ none mid H fl) ⊢ quMember (GF := GF) Γ.kv ep
 
 open Iris.ProofMode in
 theorem quMembers_of_regs (hreg : quotaReg.law (GF := GF) (hG := hG)) [π : NetProtoGS] (Γ : DistView)

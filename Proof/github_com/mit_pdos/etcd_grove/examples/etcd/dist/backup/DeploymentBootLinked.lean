@@ -16,6 +16,24 @@ set_option synthInstance.maxSize 4096
 set_option synthInstance.maxHeartbeats 400000
 set_option maxHeartbeats 3200000
 
+/-- The checked deployment supplies the single voter required by the
+current Snapshot restart proof, even in a mixed workload list. -/
+theorem Deployment.WellFormed.backup_ids {d : Deployment} (hd : d.WellFormed)
+    (hb : ∃ w ∈ d.workloads, w.kind = W64 24) : ∃ id, d.ids = [id] := by
+  obtain ⟨t, he, ht⟩ := hd
+  obtain ⟨w, hw, hk⟩ := hb
+  obtain ⟨tw, htw, hen⟩ := wf_mem he hw
+  have htKind : tw = .backup := by
+    have e := hen.kind
+    rw [hk] at e
+    clear htw hen
+    cases tw <;> simp only [typed.Workload.kindW, typed.Workload.kind] at e ⊢ <;>
+      first | rfl | exact absurd e (by decide)
+  subst tw
+  have hlen : t.members.length = 1 := by grind [typed.Deployment.WellFormed]
+  apply List.length_eq_one_iff.mp
+  simpa only [Deployment.ids, List.length_map, he.1] using hlen
+
 variable [ExtSemantics clockExt] [ClockSemOk]
 attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
   etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet

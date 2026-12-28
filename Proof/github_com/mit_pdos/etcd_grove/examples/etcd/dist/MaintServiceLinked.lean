@@ -2,7 +2,7 @@
 extracting the three Maintenance calls (and, #101 item 10, MoveLeader) from this same address. -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintService
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintCallerAddr
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintServedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOffLinked
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MaintEndpoint
@@ -36,41 +36,53 @@ theorem kvSame_of_kvCongr {a b : KVNames} (h : kvCongr a b) : kvSame a b := by
 
 /-- The decoded endpoint at the combined protocol satisfies the exact
 client predicate required by RunMaint. No second socket is assumed. -/
-theorem maintService_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView)
+theorem maintService_of_caller [π : NetProtoGS] (a : GoString) (Γ : DistView)
     (wl : Option KVWl) (mid : w64) (H : w64 → w64 → w32 → IProp GF) (fl : Nat → IProp GF) (ha : Γ.auth = false) :
-    etcdAddrAtMaintW (π := π) (Gg := hG.goose_globalGS) a Γ wl mid H fl ⊢
+    maintCallerAt (π := π) (Gg := hG.goose_globalGS) a Γ wl mid H fl ⊢
       etcd_dist_client.maintService Γ.kv H a := by
   iintro #Haddr
-  iunfold etcdAddrAtMaintW at Haddr
-  icases Haddr with ⟨%σ, #Ha⟩
+  iunfold maintCallerAt at Haddr
+  icases Haddr with ⟨%σ, %Svc, #Ha, %hinc, -⟩
   iunfold etcd_dist_client.maintService
   simp only [isGrpcRpcsMd]
   isplitr
   · iapply (isGrpcRpcMd_of_addr (Req := pbDefragmentRequest) (Rep := pbDefragmentResponse)
-      a _ (etcdSvcMaintW Γ wl mid H fl) (maintSpecMd etcdDefragSpecV) false
-      (etcdSvcMaintW_entry Γ wl mid H fl ha go!"/etcdserverpb.Maintenance/Defragment" _ rfl)) $$ Ha
+      a _ Svc (maintSpecMd etcdDefragSpecV) false
+      (hinc _ _ (etcdSvcMaintW_entry Γ wl mid H fl ha go!"/etcdserverpb.Maintenance/Defragment" _ rfl))) $$ Ha
   isplitr
   · iapply (isGrpcRpcMd_of_addr (Req := pbHashKVRequest) (Rep := pbHashKVResponse)
-      a _ (etcdSvcMaintW Γ wl mid H fl) (maintSpecMd (etcdHashKVSpecV H)) false
-      (etcdSvcMaintW_entry Γ wl mid H fl ha go!"/etcdserverpb.Maintenance/HashKV" _ rfl)) $$ Ha
+      a _ Svc (maintSpecMd (etcdHashKVSpecV H)) false
+      (hinc _ _ (etcdSvcMaintW_entry Γ wl mid H fl ha go!"/etcdserverpb.Maintenance/HashKV" _ rfl))) $$ Ha
   iapply (isGrpcRpcMd_of_addr (Req := pbAlarmRequest) (Rep := pbAlarmResponse)
-    a _ (etcdSvcMaintW Γ wl mid H fl) (maintSpecMd (etcdAlarmSpecT Γ.kv)) false
-    (etcdSvcMaintW_entry Γ wl mid H fl ha go!"/etcdserverpb.Maintenance/Alarm" _ rfl)) $$ Ha
+    a _ Svc (maintSpecMd (etcdAlarmSpecT Γ.kv)) false
+    (hinc _ _ (etcdSvcMaintW_entry Γ wl mid H fl ha go!"/etcdserverpb.Maintenance/Alarm" _ rfl))) $$ Ha
+
+theorem maintService_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView)
+    (wl : Option KVWl) (mid : w64) (H : w64 → w64 → w32 → IProp GF) (fl : Nat → IProp GF) (ha : Γ.auth = false) :
+    etcdAddrAtMaintW (π := π) (Gg := hG.goose_globalGS) a Γ wl mid H fl ⊢
+      etcd_dist_client.maintService Γ.kv H a :=
+  (maintCallerAt_of_exact a Γ wl mid H fl).trans (maintService_of_caller a Γ wl mid H fl ha)
 
 /-- The same address protocol gives the client MoveLeader's RPC (#101 item 10), a predicate of its
 own so that `maintService`'s users keep their statement. -/
-theorem moveLeaderService_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView)
+theorem moveLeaderService_of_caller [π : NetProtoGS] (a : GoString) (Γ : DistView)
     (wl : Option KVWl) (mid : w64) (H : w64 → w64 → w32 → IProp GF) (fl : Nat → IProp GF) (ha : Γ.auth = false) :
-    etcdAddrAtMaintW (π := π) (Gg := hG.goose_globalGS) a Γ wl mid H fl ⊢
+    maintCallerAt (π := π) (Gg := hG.goose_globalGS) a Γ wl mid H fl ⊢
       etcd_dist_client.moveLeaderService a := by
   iintro #Haddr
-  iunfold etcdAddrAtMaintW at Haddr
-  icases Haddr with ⟨%σ, #Ha⟩
+  iunfold maintCallerAt at Haddr
+  icases Haddr with ⟨%σ, %Svc, #Ha, %hinc, -⟩
   iunfold etcd_dist_client.moveLeaderService
   simp only [isGrpcRpcsMd]
   iapply (isGrpcRpcMd_of_addr (Req := pbMoveLeaderRequest) (Rep := pbMoveLeaderResponse)
-    a _ (etcdSvcMaintW Γ wl mid H fl) (maintSpecMd etcdMoveLeaderSpecV) false
-    (etcdSvcMaintW_entry Γ wl mid H fl ha go!"/etcdserverpb.Maintenance/MoveLeader" _ rfl)) $$ Ha
+    a _ Svc (maintSpecMd etcdMoveLeaderSpecV) false
+    (hinc _ _ (etcdSvcMaintW_entry Γ wl mid H fl ha go!"/etcdserverpb.Maintenance/MoveLeader" _ rfl))) $$ Ha
+
+theorem moveLeaderService_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView)
+    (wl : Option KVWl) (mid : w64) (H : w64 → w64 → w32 → IProp GF) (fl : Nat → IProp GF) (ha : Γ.auth = false) :
+    etcdAddrAtMaintW (π := π) (Gg := hG.goose_globalGS) a Γ wl mid H fl ⊢
+      etcd_dist_client.moveLeaderService a :=
+  (maintCallerAt_of_exact a Γ wl mid H fl).trans (moveLeaderService_of_caller a Γ wl mid H fl ha)
 
 theorem serves_maint_of_both (Γ : DistView) (wl : Option KVWl) (mid : w64)
     (H : w64 → w64 → w32 → IProp GF) (fl : Nat → IProp GF) (ha : Γ.auth = false) (c : GrpcSrvCfg GF) :

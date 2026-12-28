@@ -113,7 +113,7 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           iapply (BigSepL.bigSepL_mono (fun {_ _} _ => ?_)) $$ Hmembers
           iintro ⟨#Hag, %mid, %fl, #Ha⟩
           iframe #
-          iapply (maintService_of_addr _ Γ none mid H fl ha) $$ Ha)
+          iapply (maintService_of_caller _ Γ none mid H fl ha) $$ Ha)
         (by
           intro π Γ H ha eps addrs loops rounds hV htb hne hok
           iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ
@@ -123,8 +123,8 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           iintro ⟨-, %mid, %fl, #Ha⟩
           iunfold moveLeaderMember
           isplitl []
-          · iapply (statusRpcs_of_addr ep Γ none mid H fl ha) $$ Ha
-          · iapply (moveLeaderService_of_addr _ Γ none mid H fl ha) $$ Ha)
+          · iapply (statusRpcs_of_caller ep Γ none mid H fl ha) $$ Ha
+          · iapply (moveLeaderService_of_caller _ Γ none mid H fl ha) $$ Ha)
         -- health (#102 item 9): `HealthLinked`
         wp_RunHealth))
 

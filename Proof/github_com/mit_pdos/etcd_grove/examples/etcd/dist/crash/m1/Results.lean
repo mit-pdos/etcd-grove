@@ -24,8 +24,8 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 /-- The same crash boot rule applies to every deployment mode. Malformed deployments
 stop during validation, before a member starts serving requests. -/
 private theorem directSafe (hhost : netutil.GetDefaultHost.law) (hEM : Skel.distMainArm.law) (hEMm : distMainArmMaint.law) :
-    etcd_robust.direct := by
-  intro _ _ _ _ _ d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+    etcd_robust.directWith (fun d => ¬ d.NoMaint) := by
+  intro _ _ _ _ _ d boot Hbf Henv σs σc σn g Hσs Hσc Hres Hσn HEnv Hbinlog Hfips Hmux
   refine etcdNetExts_robust_stall ?_
   have Hfs : ∀ m, m ∈ servers d σs ++ (clients d σc ++ nodeMachines d σn) →
       Fs.FsInit (extLocal Fs.fsExt m.2.world) := fun m hm =>
@@ -48,7 +48,9 @@ private theorem directSafe (hhost : netutil.GetDefaultHost.law) (hEM : Skel.dist
       ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩
     by_cases hm : d.NoMaint
     · exact hBoot d Hd ⟨hm, rfl, rfl⟩ σs σc σn hp Hfips Hmux hb
-    · exact etcdBootC_maint hhost hEMm d Hd hm σs σc σn hp Hfips Hmux hb
+    · obtain ⟨sha, hdisk⟩ := Hres hm
+      letI : _root_.Perennial.crypto.internal.fips140.sha256.Assumptions := sha
+      exact etcdBootC_maint hhost hEMm distMainArmSnap_law_holds d Hd hm σs σc σn hdisk hp Hfips Hmux hb
   · refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) []
       (servers d σs) (clients d σc ++ nodeMachines d σn) g etcdThreads etcdSteps 0 (Nat.zero_le _)
       List.nodup_nil (by simp) Hfs (fun _ hb => ?_)
@@ -75,7 +77,7 @@ private theorem directSafe (hhost : netutil.GetDefaultHost.law) (hEM : Skel.dist
 /-- **`etcd_robust.direct` over both of a member's arms** (mainarm): `directSafe` with both arms' laws proved, from the one open law
 `etcd_safe_of_hostLaw` takes, for the no-crash theorems of a deployment without a read proxy (kvremote's `etcd_kv_safe_nocrash`, through
 `RobustWithAssumption.all_stable`). -/
-theorem etcd_direct_of_hostLaw (hhost : netutil.GetDefaultHost.law) : etcd_robust.direct :=
+theorem etcd_direct_of_hostLaw (hhost : netutil.GetDefaultHost.law) : etcd_robust.directWith (fun d => ¬ d.NoMaint) :=
   directSafe hhost Skel.Stage1.distMainArm_law_holds distMainArmMaint_law_holds
 
 /-- Optional routing only changes the stable machines. Each selected
@@ -88,8 +90,8 @@ translated names-only). `etcd_safe` is this theorem at that law's proof. -/
 theorem etcd_safe_of_hostLaw (hhost : netutil.GetDefaultHost.law) : etcd_robust.spec := by
   have hEM : Skel.distMainArm.law := Skel.Stage1.distMainArm_law_holds
   have hEMm : distMainArmMaint.law := distMainArmMaint_law_holds
-  intro _ _ _ _ _ _ d boot Hbf Henv σs σc σn g plan Hplan Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
-  have hd := directSafe hhost hEM hEMm d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  intro _ _ _ sha _ _ _ d boot Hbf Henv σs σc σn g plan Hplan Hσs Hσc hdisk Hσn HEnv Hbinlog Hfips Hmux
+  have hd := directSafe hhost hEM hEMm d boot Hbf Henv σs σc σn g Hσs Hσc (fun _ => ⟨sha, hdisk⟩) Hσn HEnv Hbinlog Hfips Hmux
   cases plan with
   | none => exact hd
   | some r =>
@@ -120,7 +122,7 @@ theorem etcd_safe_of_hostLaw (hhost : netutil.GetDefaultHost.law) : etcd_robust.
           · exact hok
           · exact Hd.addrs.2 _ h
         exact bootWithReadProxy d Hd ha r.addr r.count (addrOk_plainEndpoint hok)
-          r.initial hbp σs σc σn ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux hhost hEMm hb
+          r.initial hbp σs σc σn ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ hdisk Hfips Hmux hhost hEMm distMainArmSnap_law_holds hb
       refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF)
         [] (servers d σs) (readlaunch.stable d r.addr r.count σc σn r.initial)
         g etcdThreads etcdSteps 0 (Nat.zero_le _) List.nodup_nil (by simp) hfs (fun _ hb => ?_)
