@@ -31,9 +31,8 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 theorem NewWatchFromWatchClient.wp_proof
     (wp_GetLogger : Client.GetLogger.spec (GF := GF) (hG := hG)) :
     NewWatchFromWatchClient.spec (GF := GF) (hG := hG) := by
-  intro _ V c callSl vs
-  wp_start as ⟨#Hf, %Hc, #Hco, #Hvs, #Hok, #Hlg⟩
-  have Hbd : threadBound GF ≤ 2 ^ 31 := ThreadBoundLe.le (GF := GF) _
+  intro remote0 c sl
+  wp_start as ⟨%Hc, #Hco, #Hlg⟩
   wp_auto
   wp_apply wp_map_make1 (K := GoString) (V := Loc) as %mS HS
   icases typedPointsto_not_null_dup _ _ _ $$ «$r0» with ⟨«$r0», %Hwnn⟩
@@ -46,30 +45,18 @@ theorem NewWatchFromWatchClient.wp_proof
   wp_apply wp_GetLogger c $$ [] as %lg #Hlg0
   · iframe #
   ipersist lg
-  imod sync.init_Mutex (watcherMu { V with lg := lg } «$r0_ptr» callSl) ⊤
-    (watcherF «$r0_ptr» go!"mu") $$ mu [streams HS] with #Hmu
-  · inext
-    unfold watcherMu
-    iexists mS
-    iframe streams
-    iright
-    iexists ∅
-    iframe HS
-    iapply BigSepM.bigSepM_empty.2
-    itrivial
   imodintro
   iapply HΦ
   iexists «$r0_ptr», lg
   isplitr
   · ipureintro; rfl
-  unfold isClientWatcherCore
-  iexists callSl, vs
+  unfold watcherOver
   iframe #
+  iframe mu
   isplitr
   · ipureintro; exact Hwnn
-  first
-    | (ipureintro; exact Hbd)
-    | (isplitr; iexact Hlg0; ipureintro; exact Hbd)
+  iexists mS
+  iframe
 
 end proof
 

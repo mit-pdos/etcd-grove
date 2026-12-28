@@ -1,0 +1,3 @@
+# `unique` from its model (models/unique, etc/goose.py's std_models): one mutex-protected map from a boxed value to
+# its canonical pointer. Everything has its body.
+imports = ["!*", "sync"]

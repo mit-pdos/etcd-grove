@@ -4,7 +4,7 @@
 # (W1, 2026-11-26) `NewEvent` with its body (`&Event{c: make(chan struct{})}`): what `grpc.NewServer` calls
 # (grpc-s0, 2026-12-03, #81 group S stage 0) `Event.HasFired` and `Event.Done` with their bodies (the server's `Serve`/`handleRawConn`).
 translate = ["!*", "NewEvent", "Event.HasFired", "Event.Done"]
-imports = ["!*", "sync/atomic"]
+imports = ["!*", "sync/atomic", "google.golang.org/grpc/internal/buffer"]
 translate_types = true
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---

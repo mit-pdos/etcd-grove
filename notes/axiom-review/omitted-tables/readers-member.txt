@@ -1,0 +1,849 @@
+no translation names idna or norm
+=== every path
+program: 47985 functions; func parameters: by caller
+whole program: the initializers reach 12555 functions, mention 2140 as values, make 3827 types; left running or registered:
+roots are not followed into vendor/golang.org/x/net/idna.init
+roots are not followed into vendor/golang.org/x/text/unicode/norm.init
+root github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.MainDeployment: reaches 20401 functions, 27 of them named or writing a field
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.MainDeployment: reaches 3990 functions with a body, 340 from a model, 200 trusted, 2843 declared, 9655 not in the translations; 0 of the first read
+  FRONTIER (*go.etcd.io/etcd/client/v3.Client).Sync (not translated), called by 1 with a body: (*go.etcd.io/etcd/client/v3.Client).autoSync
+    (*go.etcd.io/etcd/client/v3.Client).Sync
+    > (*go.etcd.io/etcd/client/v3.cluster).MemberList
+    > (*go.etcd.io/etcd/client/v3.retryClusterClient).MemberList
+    > (*go.etcd.io/etcd/api/v3/etcdserverpb.clusterClient).MemberList
+    > (*google.golang.org/grpc.ClientConn).Invoke
+    > google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).monitorClusterVersions (trusted), called by 1 with a body: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Start
+    (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).monitorClusterVersions
+    > (*go.etcd.io/etcd/server/v3/etcdserver/version.Monitor).UpdateClusterVersionIfNeeded
+    > (*go.etcd.io/etcd/server/v3/etcdserver/version.Monitor).decideClusterVersion
+    > (*go.etcd.io/etcd/server/v3/etcdserver/version.Monitor).membersMinimalServerVersion
+    > (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).GetMembersVersions
+    > go.etcd.io/etcd/server/v3/etcdserver.getMembersVersions
+    > go.etcd.io/etcd/server/v3/etcdserver.getVersion
+    > (*net/http.Client).Get
+    > (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER (*go.etcd.io/etcd/server/v3/etcdserver/version.Monitor).CancelDowngradeIfNeeded (not translated), called by 1 with a body: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).monitorDowngrade
+    (*go.etcd.io/etcd/server/v3/etcdserver/version.Monitor).CancelDowngradeIfNeeded
+    > (*go.etcd.io/etcd/server/v3/etcdserver/version.Monitor).versionsMatchTarget
+    > (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).GetMembersVersions
+    > go.etcd.io/etcd/server/v3/etcdserver.getMembersVersions
+    > go.etcd.io/etcd/server/v3/etcdserver.getVersion
+    > (*net/http.Client).Get
+    > (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER (*google.golang.org/grpc.ClientConn).Close (model), called by 2 with a body: (*go.etcd.io/etcd/client/v3.Client).Close
+    (*google.golang.org/grpc.ClientConn).Close
+    > (*google.golang.org/grpc.ClientConn).Close$2
+    > (*google.golang.org/grpc.addrConn).tearDown
+    > (*google.golang.org/grpc.addrConn).updateConnectivityState
+    > (*google.golang.org/grpc.acBalancerWrapper).updateState
+    > (*google.golang.org/grpc.acBalancerWrapper).updateState$1
+    > (*google.golang.org/grpc/balancer/pickfirst.pickfirstBalancer).newSCData$1
+    > (*google.golang.org/grpc/balancer/pickfirst.pickfirstBalancer).updateSubConnState
+    > (*google.golang.org/grpc.acBalancerWrapper).Connect
+    > (*google.golang.org/grpc.addrConn).connect
+    > (*google.golang.org/grpc.addrConn).resetTransportAndUnlock
+    > (*google.golang.org/grpc.addrConn).tryAllAddrs
+    > (*google.golang.org/grpc.addrConn).createTransport
+    > google.golang.org/grpc/internal/transport.NewHTTP2Client
+    > google.golang.org/grpc/internal/transport.dial
+    > google.golang.org/grpc/internal/transport.proxyDial
+    > google.golang.org/grpc/internal/transport.doHTTPConnectHandshake
+    > google.golang.org/grpc/internal/transport.sendHTTPRequest
+    > (*net/http.Request).Write
+    > (*net/http.Request).write
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER (*google.golang.org/grpc.ClientConn).Invoke (model), called by 6 with a body: (*go.etcd.io/etcd/api/v3/etcdserverpb.authClient).Authenticate
+    (*google.golang.org/grpc.ClientConn).Invoke
+    > google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*google.golang.org/grpc.ClientConn).NewStream (model), called by 1 with a body: (*go.etcd.io/etcd/api/v3/etcdserverpb.watchClient).Watch
+    (*google.golang.org/grpc.ClientConn).NewStream
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*google.golang.org/grpc/resolver/manual.Resolver).Build (model), called by 1 with a body: (*go.etcd.io/etcd/client/v3/internal/resolver.EtcdManualResolver).Build
+    (*google.golang.org/grpc/resolver/manual.Resolver).Build
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.wrappingClientConn).UpdateState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateProxyResolverState$bound
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateProxyResolverState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateClientConnStateLocked
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.skipProxy
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*google.golang.org/grpc/resolver/manual.Resolver).UpdateState (model), called by 1 with a body: (go.etcd.io/etcd/client/v3/internal/resolver.EtcdManualResolver).updateState
+    (*google.golang.org/grpc/resolver/manual.Resolver).UpdateState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.wrappingClientConn).UpdateState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateProxyResolverState$bound
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateProxyResolverState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateClientConnStateLocked
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.skipProxy
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*net/http.Client).Do (trusted), called by 3 with a body: go.etcd.io/etcd/server/v3/etcdserver.HashByRev
+    (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER (*net/http.Client).Get (trusted), called by 1 with a body: go.etcd.io/etcd/server/v3/etcdserver.getClusterFromRemotePeers
+    (*net/http.Client).Get
+    > (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER (*net/http.Transport).CloseIdleConnections (trusted), called by 1 with a body: (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.Transport).Stop
+    (*net/http.Transport).CloseIdleConnections
+    > (*net/http.persistConn).close
+    > (*net/http.persistConn).closeLocked
+    > (*net/http.Transport).decConnsPerHost
+    > (*net/http.Transport).startDialConnForLocked
+    > (*net/http.Transport).startDialConnForLocked$1
+    > (*net/http.Transport).dialConnFor
+    > (*net/http.Transport).dialConn
+    > (*net/http.Transport).http2AddConn
+    > (*net/http/internal/http2.Transport).AddConn
+    > net/http/internal/http2.authorityAddr
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER (*net/http.Transport).RoundTrip (trusted), called by 3 with a body: (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.pipeline).post
+    (*net/http.Transport).RoundTrip
+    > (*net/http.Transport).roundTrip
+    > (*net/http.Transport).connectMethodForRequest
+    > net/http.canonicalAddr
+    > net/http.idnaASCIIFromURL
+    > net/http.idnaASCII
+  FRONTIER go.etcd.io/etcd/server/v3/etcdserver.bootstrapExistingClusterNoWAL (trusted), called by 1 with a body: go.etcd.io/etcd/server/v3/etcdserver.bootstrapCluster
+    go.etcd.io/etcd/server/v3/etcdserver.bootstrapExistingClusterNoWAL
+    > go.etcd.io/etcd/server/v3/etcdserver.isCompatibleWithCluster
+    > go.etcd.io/etcd/server/v3/etcdserver.getDowngradeEnabledFromRemotePeers
+    > go.etcd.io/etcd/server/v3/etcdserver.getDowngradeEnabled
+    > (*net/http.Client).Get
+    > (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER go.etcd.io/etcd/server/v3/etcdserver.promoteMemberHTTP (names), called by 1 with a body: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).PromoteMember
+    go.etcd.io/etcd/server/v3/etcdserver.promoteMemberHTTP
+    > (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.addPeerToProber (trusted), called by 2 with a body: (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.Transport).AddPeer
+    go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.addPeerToProber
+    > (*github.com/xiang90/probing.prober).AddHTTP
+    > (*github.com/xiang90/probing.prober).AddHTTP$1
+    > (*net/http.Transport).RoundTrip
+    > (*net/http.Transport).roundTrip
+    > (*net/http.Transport).connectMethodForRequest
+    > net/http.canonicalAddr
+    > net/http.idnaASCIIFromURL
+    > net/http.idnaASCII
+  FRONTIER google.golang.org/grpc.invoke (model), called by 1 with a body: (*go.etcd.io/etcd/client/v3.Client).unaryClientInterceptor$1
+    google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER google.golang.org/grpc.newClientStream (model), called by 2 with a body: (*go.etcd.io/etcd/client/v3.Client).streamClientInterceptor$1
+    google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.MainDeployment: frontier: 17 functions; 554 more only by a call of more than 2 callees
+root github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.Orchestrator: reaches 16365 functions, 27 of them named or writing a field
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.Orchestrator: reaches 2390 functions with a body, 285 from a model, 121 trusted, 2499 declared, 8469 not in the translations; 0 of the first read
+  FRONTIER (*go.etcd.io/etcd/client/v3.Client).Sync (not translated), called by 1 with a body: (*go.etcd.io/etcd/client/v3.Client).autoSync
+    (*go.etcd.io/etcd/client/v3.Client).Sync
+    > (*go.etcd.io/etcd/client/v3.cluster).MemberList
+    > (*go.etcd.io/etcd/client/v3.retryClusterClient).MemberList
+    > (*go.etcd.io/etcd/api/v3/etcdserverpb.clusterClient).MemberList
+    > (*google.golang.org/grpc.ClientConn).Invoke
+    > google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*google.golang.org/grpc.ClientConn).Close (model), called by 2 with a body: (*go.etcd.io/etcd/client/v3.Client).Close
+    (*google.golang.org/grpc.ClientConn).Close
+    > (*google.golang.org/grpc.ClientConn).Close$2
+    > (*google.golang.org/grpc.addrConn).tearDown
+    > (*google.golang.org/grpc.addrConn).updateConnectivityState
+    > (*google.golang.org/grpc.acBalancerWrapper).updateState
+    > (*google.golang.org/grpc.acBalancerWrapper).updateState$1
+    > (*google.golang.org/grpc/balancer/pickfirst.pickfirstBalancer).newSCData$1
+    > (*google.golang.org/grpc/balancer/pickfirst.pickfirstBalancer).updateSubConnState
+    > (*google.golang.org/grpc.acBalancerWrapper).Connect
+    > (*google.golang.org/grpc.addrConn).connect
+    > (*google.golang.org/grpc.addrConn).resetTransportAndUnlock
+    > (*google.golang.org/grpc.addrConn).tryAllAddrs
+    > (*google.golang.org/grpc.addrConn).createTransport
+    > google.golang.org/grpc/internal/transport.NewHTTP2Client
+    > google.golang.org/grpc/internal/transport.dial
+    > google.golang.org/grpc/internal/transport.proxyDial
+    > google.golang.org/grpc/internal/transport.doHTTPConnectHandshake
+    > google.golang.org/grpc/internal/transport.sendHTTPRequest
+    > (*net/http.Request).Write
+    > (*net/http.Request).write
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER (*google.golang.org/grpc.ClientConn).Invoke (model), called by 31 with a body: (*go.etcd.io/etcd/api/v3/etcdserverpb.authClient).AuthDisable
+    (*google.golang.org/grpc.ClientConn).Invoke
+    > google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*google.golang.org/grpc.ClientConn).NewStream (model), called by 3 with a body: (*go.etcd.io/etcd/api/v3/etcdserverpb.kVClient).RangeStream
+    (*google.golang.org/grpc.ClientConn).NewStream
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*net/http.Transport).RoundTrip (trusted), called by 1 with a body: github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.healthGet
+    (*net/http.Transport).RoundTrip
+    > (*net/http.Transport).roundTrip
+    > (*net/http.Transport).connectMethodForRequest
+    > net/http.canonicalAddr
+    > net/http.idnaASCIIFromURL
+    > net/http.idnaASCII
+  FRONTIER google.golang.org/grpc.invoke (model), called by 1 with a body: (*go.etcd.io/etcd/client/v3.Client).unaryClientInterceptor$1
+    google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER google.golang.org/grpc.newClientStream (model), called by 2 with a body: (*go.etcd.io/etcd/client/v3.Client).streamClientInterceptor$1
+    google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.Orchestrator: frontier: 7 functions; 484 more only by a call of more than 2 callees
+root github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.NodeDeployment: reaches 14789 functions, 26 of them named or writing a field
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.NodeDeployment: reaches 1728 functions with a body, 280 from a model, 111 trusted, 2448 declared, 7956 not in the translations; 0 of the first read
+  FRONTIER (*go.etcd.io/etcd/client/v3.Client).Sync (not translated), called by 1 with a body: (*go.etcd.io/etcd/client/v3.Client).autoSync
+    (*go.etcd.io/etcd/client/v3.Client).Sync
+    > (*go.etcd.io/etcd/client/v3.cluster).MemberList
+    > (*go.etcd.io/etcd/client/v3.retryClusterClient).MemberList
+    > (*go.etcd.io/etcd/api/v3/etcdserverpb.clusterClient).MemberList
+    > (*google.golang.org/grpc.ClientConn).Invoke
+    > google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*google.golang.org/grpc.ClientConn).Close (model), called by 2 with a body: (*go.etcd.io/etcd/client/v3.Client).Close
+    (*google.golang.org/grpc.ClientConn).Close
+    > (*google.golang.org/grpc.ClientConn).Close$2
+    > (*google.golang.org/grpc.addrConn).tearDown
+    > (*google.golang.org/grpc.addrConn).updateConnectivityState
+    > (*google.golang.org/grpc.acBalancerWrapper).updateState
+    > (*google.golang.org/grpc.acBalancerWrapper).updateState$1
+    > (*google.golang.org/grpc/balancer/pickfirst.pickfirstBalancer).newSCData$1
+    > (*google.golang.org/grpc/balancer/pickfirst.pickfirstBalancer).updateSubConnState
+    > (*google.golang.org/grpc.acBalancerWrapper).Connect
+    > (*google.golang.org/grpc.addrConn).connect
+    > (*google.golang.org/grpc.addrConn).resetTransportAndUnlock
+    > (*google.golang.org/grpc.addrConn).tryAllAddrs
+    > (*google.golang.org/grpc.addrConn).createTransport
+    > google.golang.org/grpc/internal/transport.NewHTTP2Client
+    > google.golang.org/grpc/internal/transport.dial
+    > google.golang.org/grpc/internal/transport.proxyDial
+    > google.golang.org/grpc/internal/transport.doHTTPConnectHandshake
+    > google.golang.org/grpc/internal/transport.sendHTTPRequest
+    > (*net/http.Request).Write
+    > (*net/http.Request).write
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER (*google.golang.org/grpc.ClientConn).Invoke (model), called by 6 with a body: (*go.etcd.io/etcd/api/v3/etcdserverpb.authClient).Authenticate
+    (*google.golang.org/grpc.ClientConn).Invoke
+    > google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*google.golang.org/grpc.ClientConn).NewStream (model), called by 1 with a body: (*go.etcd.io/etcd/api/v3/etcdserverpb.watchClient).Watch
+    (*google.golang.org/grpc.ClientConn).NewStream
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*google.golang.org/grpc/resolver/manual.Resolver).Build (model), called by 1 with a body: (*go.etcd.io/etcd/client/v3/internal/resolver.EtcdManualResolver).Build
+    (*google.golang.org/grpc/resolver/manual.Resolver).Build
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.wrappingClientConn).UpdateState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateProxyResolverState$bound
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateProxyResolverState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateClientConnStateLocked
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.skipProxy
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*google.golang.org/grpc/resolver/manual.Resolver).UpdateState (model), called by 1 with a body: (go.etcd.io/etcd/client/v3/internal/resolver.EtcdManualResolver).updateState
+    (*google.golang.org/grpc/resolver/manual.Resolver).UpdateState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.wrappingClientConn).UpdateState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateProxyResolverState$bound
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateProxyResolverState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateClientConnStateLocked
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.skipProxy
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER google.golang.org/grpc.invoke (model), called by 1 with a body: (*go.etcd.io/etcd/client/v3.Client).unaryClientInterceptor$1
+    google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER google.golang.org/grpc.newClientStream (model), called by 2 with a body: (*go.etcd.io/etcd/client/v3.Client).streamClientInterceptor$1
+    google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.NodeDeployment: frontier: 8 functions; 412 more only by a call of more than 2 callees
+root github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Serve: reaches 15127 functions, 26 of them named or writing a field
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Serve: reaches 1698 functions with a body, 311 from a model, 109 trusted, 2493 declared, 8122 not in the translations; 0 of the first read
+  FRONTIER (*go.etcd.io/etcd/client/v3.Client).Sync (not translated), called by 1 with a body: (*go.etcd.io/etcd/client/v3.Client).autoSync
+    (*go.etcd.io/etcd/client/v3.Client).Sync
+    > (*go.etcd.io/etcd/client/v3.cluster).MemberList
+    > (*go.etcd.io/etcd/client/v3.retryClusterClient).MemberList
+    > (*go.etcd.io/etcd/api/v3/etcdserverpb.clusterClient).MemberList
+    > (*google.golang.org/grpc.ClientConn).Invoke
+    > google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*google.golang.org/grpc.ClientConn).Close (model), called by 2 with a body: (*go.etcd.io/etcd/client/v3.Client).Close
+    (*google.golang.org/grpc.ClientConn).Close
+    > (*google.golang.org/grpc.ClientConn).Close$2
+    > (*google.golang.org/grpc.addrConn).tearDown
+    > (*google.golang.org/grpc.addrConn).updateConnectivityState
+    > (*google.golang.org/grpc.acBalancerWrapper).updateState
+    > (*google.golang.org/grpc.acBalancerWrapper).updateState$1
+    > (*google.golang.org/grpc/balancer/pickfirst.pickfirstBalancer).newSCData$1
+    > (*google.golang.org/grpc/balancer/pickfirst.pickfirstBalancer).updateSubConnState
+    > (*google.golang.org/grpc.acBalancerWrapper).Connect
+    > (*google.golang.org/grpc.addrConn).connect
+    > (*google.golang.org/grpc.addrConn).resetTransportAndUnlock
+    > (*google.golang.org/grpc.addrConn).tryAllAddrs
+    > (*google.golang.org/grpc.addrConn).createTransport
+    > google.golang.org/grpc/internal/transport.NewHTTP2Client
+    > google.golang.org/grpc/internal/transport.dial
+    > google.golang.org/grpc/internal/transport.proxyDial
+    > google.golang.org/grpc/internal/transport.doHTTPConnectHandshake
+    > google.golang.org/grpc/internal/transport.sendHTTPRequest
+    > (*net/http.Request).Write
+    > (*net/http.Request).write
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER (*google.golang.org/grpc.ClientConn).Invoke (model), called by 7 with a body: (*go.etcd.io/etcd/api/v3/etcdserverpb.authClient).Authenticate
+    (*google.golang.org/grpc.ClientConn).Invoke
+    > google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*google.golang.org/grpc/resolver/manual.Resolver).Build (model), called by 1 with a body: (*go.etcd.io/etcd/client/v3/internal/resolver.EtcdManualResolver).Build
+    (*google.golang.org/grpc/resolver/manual.Resolver).Build
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.wrappingClientConn).UpdateState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateProxyResolverState$bound
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateProxyResolverState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateClientConnStateLocked
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.skipProxy
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*google.golang.org/grpc/resolver/manual.Resolver).UpdateState (model), called by 1 with a body: (go.etcd.io/etcd/client/v3/internal/resolver.EtcdManualResolver).updateState
+    (*google.golang.org/grpc/resolver/manual.Resolver).UpdateState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.wrappingClientConn).UpdateState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateProxyResolverState$bound
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateProxyResolverState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateClientConnStateLocked
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.skipProxy
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER google.golang.org/grpc.invoke (model), called by 1 with a body: (*go.etcd.io/etcd/client/v3.Client).unaryClientInterceptor$1
+    google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Serve: frontier: 6 functions; 456 more only by a call of more than 2 callees
+root github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Node: reaches 14713 functions, 26 of them named or writing a field
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Node: reaches 1674 functions with a body, 276 from a model, 110 trusted, 2448 declared, 7956 not in the translations; 0 of the first read
+  FRONTIER (*go.etcd.io/etcd/client/v3.Client).Sync (not translated), called by 1 with a body: (*go.etcd.io/etcd/client/v3.Client).autoSync
+    (*go.etcd.io/etcd/client/v3.Client).Sync
+    > (*go.etcd.io/etcd/client/v3.cluster).MemberList
+    > (*go.etcd.io/etcd/client/v3.retryClusterClient).MemberList
+    > (*go.etcd.io/etcd/api/v3/etcdserverpb.clusterClient).MemberList
+    > (*google.golang.org/grpc.ClientConn).Invoke
+    > google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*google.golang.org/grpc.ClientConn).Close (model), called by 2 with a body: (*go.etcd.io/etcd/client/v3.Client).Close
+    (*google.golang.org/grpc.ClientConn).Close
+    > (*google.golang.org/grpc.ClientConn).Close$2
+    > (*google.golang.org/grpc.addrConn).tearDown
+    > (*google.golang.org/grpc.addrConn).updateConnectivityState
+    > (*google.golang.org/grpc.acBalancerWrapper).updateState
+    > (*google.golang.org/grpc.acBalancerWrapper).updateState$1
+    > (*google.golang.org/grpc/balancer/pickfirst.pickfirstBalancer).newSCData$1
+    > (*google.golang.org/grpc/balancer/pickfirst.pickfirstBalancer).updateSubConnState
+    > (*google.golang.org/grpc.acBalancerWrapper).Connect
+    > (*google.golang.org/grpc.addrConn).connect
+    > (*google.golang.org/grpc.addrConn).resetTransportAndUnlock
+    > (*google.golang.org/grpc.addrConn).tryAllAddrs
+    > (*google.golang.org/grpc.addrConn).createTransport
+    > google.golang.org/grpc/internal/transport.NewHTTP2Client
+    > google.golang.org/grpc/internal/transport.dial
+    > google.golang.org/grpc/internal/transport.proxyDial
+    > google.golang.org/grpc/internal/transport.doHTTPConnectHandshake
+    > google.golang.org/grpc/internal/transport.sendHTTPRequest
+    > (*net/http.Request).Write
+    > (*net/http.Request).write
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER (*google.golang.org/grpc.ClientConn).Invoke (model), called by 6 with a body: (*go.etcd.io/etcd/api/v3/etcdserverpb.authClient).Authenticate
+    (*google.golang.org/grpc.ClientConn).Invoke
+    > google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*google.golang.org/grpc/resolver/manual.Resolver).Build (model), called by 1 with a body: (*go.etcd.io/etcd/client/v3/internal/resolver.EtcdManualResolver).Build
+    (*google.golang.org/grpc/resolver/manual.Resolver).Build
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.wrappingClientConn).UpdateState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateProxyResolverState$bound
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateProxyResolverState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateClientConnStateLocked
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.skipProxy
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER (*google.golang.org/grpc/resolver/manual.Resolver).UpdateState (model), called by 1 with a body: (go.etcd.io/etcd/client/v3/internal/resolver.EtcdManualResolver).updateState
+    (*google.golang.org/grpc/resolver/manual.Resolver).UpdateState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.wrappingClientConn).UpdateState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateProxyResolverState$bound
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateProxyResolverState
+    > (*google.golang.org/grpc/internal/resolver/delegatingresolver.delegatingResolver).updateClientConnStateLocked
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.skipProxy
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+  FRONTIER google.golang.org/grpc.invoke (model), called by 1 with a body: (*go.etcd.io/etcd/client/v3.Client).unaryClientInterceptor$1
+    google.golang.org/grpc.invoke
+    > google.golang.org/grpc.newClientStream
+    > (*google.golang.org/grpc/internal/idle.Manager).OnCallBegin
+    > (*google.golang.org/grpc/internal/idle.Manager).ExitIdleMode
+    > (*google.golang.org/grpc.idler).ExitIdleMode
+    > (*google.golang.org/grpc.ClientConn).exitIdleMode
+    > (*google.golang.org/grpc.ccResolverWrapper).start
+    > (*google.golang.org/grpc.ccResolverWrapper).start$1
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.New
+    > google.golang.org/grpc/internal/resolver/delegatingresolver.proxyURLForTarget
+    > net/http.ProxyFromEnvironment
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL$bound
+    > (*vendor/golang.org/x/net/http/httpproxy.config).proxyForURL
+    > vendor/golang.org/x/net/http/httpproxy.canonicalAddr
+    > vendor/golang.org/x/net/http/httpproxy.idnaASCII
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Node: frontier: 6 functions; 409 more only by a call of more than 2 callees
+root github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.init: reaches 12334 functions, 25 of them named or writing a field
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.init: reaches 1356 functions with a body, 98 from a model, 143 trusted, 2330 declared, 6200 not in the translations; 0 of the first read
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.init: frontier: 0 functions; 365 more only by a call of more than 2 callees
+control net/http.Get: reaches 13457 functions, 27 of them named or writing a field
+control golang.org/x/net/idna.ToASCII: reaches 10825 functions, 25 of them named or writing a field
+OK: no function with a translated body is one of them, whoever calls it; every control reaches one
+=== with grpc.WithNoProxy
+program: 47985 functions; func parameters: by caller
+whole program: the initializers reach 12555 functions, mention 2140 as values, make 3827 types; left running or registered:
+roots are not followed from (*google.golang.org/grpc.ccResolverWrapper).start$1 into google.golang.org/grpc/internal/resolver/delegatingresolver.New
+roots are not followed from google.golang.org/grpc/internal/transport.dial into google.golang.org/grpc/internal/transport.proxyDial
+roots are not followed from go.etcd.io/etcd/server/v3/etcdserver.bootstrapNewClusterNoWAL into go.etcd.io/etcd/server/v3/etcdserver/api/v3discovery.JoinCluster
+roots are not followed into vendor/golang.org/x/net/idna.init
+roots are not followed into vendor/golang.org/x/text/unicode/norm.init
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.MainDeployment: checked: go.etcd.io/etcd/client/v3.ConfigSpec.Endpoints==
+root github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.MainDeployment: reaches 19308 functions, 27 of them named or writing a field
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.MainDeployment: checked: every one made has go.etcd.io/etcd/client/v3.Config.DialOptions=google.golang.org/grpc.WithNoProxy, but the excepted: 0
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.MainDeployment: checked: only (*go.etcd.io/etcd/client/v3.Client).dial calls google.golang.org/grpc.NewClient (0)
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.MainDeployment: reaches 3787 functions with a body, 208 from a model, 193 trusted, 2789 declared, 9218 not in the translations; 0 of the first read
+  FRONTIER (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).monitorClusterVersions (trusted), called by 1 with a body: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Start
+    (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).monitorClusterVersions
+    > (*go.etcd.io/etcd/server/v3/etcdserver/version.Monitor).UpdateClusterVersionIfNeeded
+    > (*go.etcd.io/etcd/server/v3/etcdserver/version.Monitor).decideClusterVersion
+    > (*go.etcd.io/etcd/server/v3/etcdserver/version.Monitor).membersMinimalServerVersion
+    > (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).GetMembersVersions
+    > go.etcd.io/etcd/server/v3/etcdserver.getMembersVersions
+    > go.etcd.io/etcd/server/v3/etcdserver.getVersion
+    > (*net/http.Client).Get
+    > (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER (*go.etcd.io/etcd/server/v3/etcdserver/version.Monitor).CancelDowngradeIfNeeded (not translated), called by 1 with a body: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).monitorDowngrade
+    (*go.etcd.io/etcd/server/v3/etcdserver/version.Monitor).CancelDowngradeIfNeeded
+    > (*go.etcd.io/etcd/server/v3/etcdserver/version.Monitor).versionsMatchTarget
+    > (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).GetMembersVersions
+    > go.etcd.io/etcd/server/v3/etcdserver.getMembersVersions
+    > go.etcd.io/etcd/server/v3/etcdserver.getVersion
+    > (*net/http.Client).Get
+    > (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER (*net/http.Client).Do (trusted), called by 3 with a body: go.etcd.io/etcd/server/v3/etcdserver.HashByRev
+    (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER (*net/http.Client).Get (trusted), called by 1 with a body: go.etcd.io/etcd/server/v3/etcdserver.getClusterFromRemotePeers
+    (*net/http.Client).Get
+    > (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER (*net/http.Transport).CloseIdleConnections (trusted), called by 1 with a body: (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.Transport).Stop
+    (*net/http.Transport).CloseIdleConnections
+    > (*net/http.persistConn).close
+    > (*net/http.persistConn).closeLocked
+    > (*net/http.Transport).decConnsPerHost
+    > (*net/http.Transport).startDialConnForLocked
+    > (*net/http.Transport).startDialConnForLocked$1
+    > (*net/http.Transport).dialConnFor
+    > (*net/http.Transport).dialConn
+    > (*net/http.Transport).http2AddConn
+    > (*net/http/internal/http2.Transport).AddConn
+    > net/http/internal/http2.authorityAddr
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER (*net/http.Transport).RoundTrip (trusted), called by 3 with a body: (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.pipeline).post
+    (*net/http.Transport).RoundTrip
+    > (*net/http.Transport).roundTrip
+    > (*net/http.Transport).connectMethodForRequest
+    > net/http.canonicalAddr
+    > net/http.idnaASCIIFromURL
+    > net/http.idnaASCII
+  FRONTIER go.etcd.io/etcd/server/v3/etcdserver.bootstrapExistingClusterNoWAL (trusted), called by 1 with a body: go.etcd.io/etcd/server/v3/etcdserver.bootstrapCluster
+    go.etcd.io/etcd/server/v3/etcdserver.bootstrapExistingClusterNoWAL
+    > go.etcd.io/etcd/server/v3/etcdserver.isCompatibleWithCluster
+    > go.etcd.io/etcd/server/v3/etcdserver.getDowngradeEnabledFromRemotePeers
+    > go.etcd.io/etcd/server/v3/etcdserver.getDowngradeEnabled
+    > (*net/http.Client).Get
+    > (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER go.etcd.io/etcd/server/v3/etcdserver.promoteMemberHTTP (names), called by 1 with a body: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).PromoteMember
+    go.etcd.io/etcd/server/v3/etcdserver.promoteMemberHTTP
+    > (*net/http.Client).Do
+    > (*net/http.Client).do
+    > net/http.shouldCopyHeaderOnRedirect
+    > vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+    > vendor/golang.org/x/net/idna.ToASCII
+  FRONTIER go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.addPeerToProber (trusted), called by 2 with a body: (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.Transport).AddPeer
+    go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.addPeerToProber
+    > (*github.com/xiang90/probing.prober).AddHTTP
+    > (*github.com/xiang90/probing.prober).AddHTTP$1
+    > (*net/http.Transport).RoundTrip
+    > (*net/http.Transport).roundTrip
+    > (*net/http.Transport).connectMethodForRequest
+    > net/http.canonicalAddr
+    > net/http.idnaASCIIFromURL
+    > net/http.idnaASCII
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.MainDeployment: frontier: 9 functions; 510 more only by a call of more than 2 callees
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.Orchestrator: checked: go.etcd.io/etcd/client/v3.ConfigSpec.Endpoints==
+root github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.Orchestrator: reaches 16322 functions, 27 of them named or writing a field
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.Orchestrator: checked: every one made has go.etcd.io/etcd/client/v3.Config.DialOptions=google.golang.org/grpc.WithNoProxy, but the excepted: 4
+    EXCEPTED: made without it: go.etcd.io/etcd/client/v3.newClient (github.com/upamanyus/etcd/client/v3@v3.0.0-20261224063415-4fdcfabf5d6e/client.go:368:16)
+    github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunKube (examples/etcd/dist/client/kube.go:42:44)
+    github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.newUserClient (examples/etcd/dist/client/auth.go:29:37)
+    github.com/mit-pdos/etcd-grove/examples/lib/etcdstart.NewClients (examples/lib/etcdstart/common.go:245:37)
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.Orchestrator: checked: only (*go.etcd.io/etcd/client/v3.Client).dial calls google.golang.org/grpc.NewClient (1)
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.Orchestrator: reaches 2390 functions with a body, 285 from a model, 121 trusted, 2499 declared, 8443 not in the translations; 0 of the first read
+  FRONTIER (*net/http.Transport).RoundTrip (trusted), called by 1 with a body: github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.healthGet
+    (*net/http.Transport).RoundTrip
+    > (*net/http.Transport).roundTrip
+    > (*net/http.Transport).connectMethodForRequest
+    > net/http.canonicalAddr
+    > net/http.idnaASCIIFromURL
+    > net/http.idnaASCII
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.Orchestrator: frontier: 1 functions; 487 more only by a call of more than 2 callees
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.NodeDeployment: checked: go.etcd.io/etcd/client/v3.ConfigSpec.Endpoints==
+root github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.NodeDeployment: reaches 14593 functions, 25 of them named or writing a field
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.NodeDeployment: checked: every one made has go.etcd.io/etcd/client/v3.Config.DialOptions=google.golang.org/grpc.WithNoProxy, but the excepted: 3
+    EXCEPTED: made without it: go.etcd.io/etcd/client/v3.newClient (github.com/upamanyus/etcd/client/v3@v3.0.0-20261224063415-4fdcfabf5d6e/client.go:368:16)
+    github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.newUserClient (examples/etcd/dist/client/auth.go:29:37)
+    github.com/mit-pdos/etcd-grove/examples/lib/etcdstart.NewClients (examples/lib/etcdstart/common.go:245:37)
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.NodeDeployment: checked: only (*go.etcd.io/etcd/client/v3.Client).dial calls google.golang.org/grpc.NewClient (1)
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.NodeDeployment: reaches 1709 functions with a body, 280 from a model, 107 trusted, 2411 declared, 7857 not in the translations; 0 of the first read
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.NodeDeployment: frontier: 0 functions; 418 more only by a call of more than 2 callees
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Serve: checked: go.etcd.io/etcd/client/v3.ConfigSpec.Endpoints==
+root github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Serve: reaches 14931 functions, 25 of them named or writing a field
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Serve: checked: every one made has go.etcd.io/etcd/client/v3.Config.DialOptions=google.golang.org/grpc.WithNoProxy, but the excepted: 2
+    EXCEPTED: made without it: go.etcd.io/etcd/client/v3.newClient (github.com/upamanyus/etcd/client/v3@v3.0.0-20261224063415-4fdcfabf5d6e/client.go:368:16)
+    github.com/mit-pdos/etcd-grove/examples/lib/etcdstart.NewClients (examples/lib/etcdstart/common.go:245:37)
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Serve: checked: only (*go.etcd.io/etcd/client/v3.Client).dial calls google.golang.org/grpc.NewClient (1)
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Serve: reaches 1679 functions with a body, 311 from a model, 105 trusted, 2456 declared, 8023 not in the translations; 0 of the first read
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Serve: frontier: 0 functions; 458 more only by a call of more than 2 callees
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Node: checked: go.etcd.io/etcd/client/v3.ConfigSpec.Endpoints==
+root github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Node: reaches 14517 functions, 25 of them named or writing a field
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Node: checked: every one made has go.etcd.io/etcd/client/v3.Config.DialOptions=google.golang.org/grpc.WithNoProxy, but the excepted: 2
+    EXCEPTED: made without it: go.etcd.io/etcd/client/v3.newClient (github.com/upamanyus/etcd/client/v3@v3.0.0-20261224063415-4fdcfabf5d6e/client.go:368:16)
+    github.com/mit-pdos/etcd-grove/examples/lib/etcdstart.NewClients (examples/lib/etcdstart/common.go:245:37)
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Node: checked: only (*go.etcd.io/etcd/client/v3.Client).dial calls google.golang.org/grpc.NewClient (1)
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Node: reaches 1655 functions with a body, 276 from a model, 106 trusted, 2411 declared, 7857 not in the translations; 0 of the first read
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch.Node: frontier: 0 functions; 413 more only by a call of more than 2 callees
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.init: checked: go.etcd.io/etcd/client/v3.ConfigSpec.Endpoints==
+root github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.init: reaches 12334 functions, 25 of them named or writing a field
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.init: checked: every one made has go.etcd.io/etcd/client/v3.Config.DialOptions=google.golang.org/grpc.WithNoProxy, but the excepted: 0
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.init: checked: only (*go.etcd.io/etcd/client/v3.Client).dial calls google.golang.org/grpc.NewClient (0)
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.init: reaches 1356 functions with a body, 98 from a model, 143 trusted, 2330 declared, 6200 not in the translations; 0 of the first read
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.init: frontier: 0 functions; 365 more only by a call of more than 2 callees
+net/http.Get: checked: go.etcd.io/etcd/client/v3.ConfigSpec.Endpoints==
+control net/http.Get: reaches 13458 functions, 27 of them named or writing a field
+golang.org/x/net/idna.ToASCII: checked: go.etcd.io/etcd/client/v3.ConfigSpec.Endpoints==
+control golang.org/x/net/idna.ToASCII: reaches 10826 functions, 25 of them named or writing a field
+OK: no function with a translated body is one of them, whoever calls it; every control reaches one

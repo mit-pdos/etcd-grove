@@ -3,7 +3,7 @@
 
 Perennial's `slices.SortFunc.spec` takes `cmpImplements R cmp`: `cmp x y` returns for *all* `x y` of the
 element's type. A comparison of pointers by what they point to (Go's `sortFlags`: `[]*Flag` by `Name`) has no
-such spec: on a nil or foreign pointer it panics. `cmpImplementsOn P R cmp` asks it for elements that satisfy
+such spec: on a nil or foreign pointer it panics. `cmpImplementsP P R cmp` asks it for elements that satisfy
 `P` only, and `SortFunc.specOn` (`Spec/slices/SortFuncOn.lean`) sorts any slice whose elements satisfy `P`.
 
 The proofs (`Proof/slices/*CmpFuncOn.lean`) are Perennial's, with the elements compared shown to satisfy `P`.
@@ -46,22 +46,22 @@ variable {E : Type}
 variable (P : E → Prop) (R : E → E → Prop)
 
 /-- The comparison function implements `R` on the elements that satisfy `P`. -/
-def cmpImplementsOn (cmp_code : GoFunc) : IProp GF :=
+def cmpImplementsP (cmp_code : GoFunc) : IProp GF :=
   iprop(∀ (x y : E),
     {{ ⌜P x ∧ P y⌝ }}
       (App (App (Val #cmp_code) (Val #x)) (Val #y))
     {{ (r : w64), RET #r; ⌜sint.Z r < 0 ↔ R x y⌝ }})
 
-instance cmpImplementsOn_persistent (cmp_code : GoFunc) :
-    Persistent (cmpImplementsOn (GF := GF) P R cmp_code) := by
-  unfold cmpImplementsOn; infer_instance
+instance cmpImplementsP_persistent (cmp_code : GoFunc) :
+    Persistent (cmpImplementsP (GF := GF) P R cmp_code) := by
+  unfold cmpImplementsP; infer_instance
 
-theorem cmpImplementsOn_elim (cmp_code : GoFunc) :
-    cmpImplementsOn (GF := GF) P R cmp_code ⊢ iprop(∀ (x y : E),
+theorem cmpImplementsP_elim (cmp_code : GoFunc) :
+    cmpImplementsP (GF := GF) P R cmp_code ⊢ iprop(∀ (x y : E),
       {{ ⌜P x ∧ P y⌝ }}
         (App (App (Val #cmp_code) (Val #x)) (Val #y))
       {{ (r : w64), RET #r; ⌜sint.Z r < 0 ↔ R x y⌝ }}) := by
-  unfold cmpImplementsOn; exact .rfl
+  unfold cmpImplementsP; exact .rfl
 
 end proof
 

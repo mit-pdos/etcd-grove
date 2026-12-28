@@ -5,7 +5,8 @@ Package initialization of `go_uber_org.zap`
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
 Its fact: `_minTimeInt64` and `_maxTimeInt64` hold fixed times (prove-srvloops2, 2026-11-21: `zap.Time`
-compares with them; until then `True`). Its initializer initializes its imports, allocates its variables and runs
+compares with them; until then `True`), and `_globalMu` guards the global loggers `_globalL` and `_globalS`
+(`EtcdGrove.zap.globalsInv`; p2-su-cfg, 2026-12-24: `ReplaceGlobals`). Its initializer initializes its imports, allocates its variables and runs
 their translated initializers (prove-initleft, 2026-11-21; until then the trust-boundary axiom
 `opaqueInitsOk` covered them all): `errNoEncoderNameSpecified` (`errors.New`), the encoder constructors (a
 map literal of two func literals), `_errArrayElemPool` (`pool.New`, proved), `_globalL = NewNop()`
@@ -103,18 +104,33 @@ theorem EtcdGrove.zap_wp_NewNop_init :
   ipureintro
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, dc, rfl⟩
 
-/-- (prove-initleft) `l.Sugar()` on a `Logger`: a copy of it (`clone`), its caller skip plus 2. -/
-theorem EtcdGrove.zap_wp_Sugar_init (l : Loc) (v : _root_.Perennial.go_uber_org.zap.Logger) :
-    {{ (l ↦ v : IProp GF) }}
-      (App (Val (l @!! go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty @!! go!"Sugar")) (Val #()))
-    {{ (s : Loc), RET #s; l ↦ v }} := by
-  wp_start as Hl
-  wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
-  iapply HΦ
-  iframe
+/-- (p2-su-cfg, 2026-12-24) **A fresh logger with `NewNop`'s fields is a zap logger** once nothing writes it (`NewNop`'s proof, and
+`_globalL`'s initializer). -/
+theorem EtcdGrove.zap.nopLoggerVal_ok (l : Loc) (v : _root_.Perennial.go_uber_org.zap.Logger) (hv : EtcdGrove.zap.nopLoggerVal v) :
+    (l ↦ v : IProp GF) ⊢ |={⊤}=> EtcdGrove.zapLoggerOk l ∗ l.[_root_.Perennial.go_uber_org.zap.Logger, go!"name"] ↦□ go!"" := by
+  iintro Hl
+  ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hl
+  obtain ⟨hc, hd, ha, hp, hf, hn, c, hclk⟩ := hv
+  iStructNamed Hl
+  rw [hc, hd, ha, hp, hf, hn, hclk]
+  ipersist core
+  ipersist development
+  ipersist addCaller
+  ipersist onPanic
+  ipersist onFatal
+  ipersist name
+  ipersist clock
+  ipersist errorOutput
+  ipersist addStack
+  ipersist callerSkip
+  imodintro
+  iframe name
+  unfold EtcdGrove.zapLoggerOk EtcdGrove.zap.nopLogger EtcdGrove.zap.nopLoggerB
+  isplitr
+  · ipureintro; exact Hnn
+  imodintro
+  iframe #
+  ipureintro; exact ⟨by decide, c, trivial⟩
 
 /-- (prove-zap3) `normalizeScheme("file")` is `("file", nil)`: `strings.ToLower` of an ASCII word with
 no upper-case letter is the word itself (its spec, `strings.lowersTo`), whose first byte is a letter and

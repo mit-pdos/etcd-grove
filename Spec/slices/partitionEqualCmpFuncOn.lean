@@ -1,6 +1,6 @@
 /-
 `partitionEqualCmpFunc`'s spec over a comparison function that is right only on the elements that satisfy `P`
-(`Proof/slices/SortOnDefs.lean`): Perennial's `slices.partitionEqualCmpFunc.spec` with `cmpImplementsOn` for
+(`Proof/slices/SortOnDefs.lean`): Perennial's `slices.partitionEqualCmpFunc.spec` with `cmpImplementsP` for
 `cmpImplements`.
 -/
 module
@@ -35,7 +35,7 @@ abbrev slices.partitionEqualCmpFunc.specOn : Prop :=
         "Hxs" ∷ data ↦* xs ∗
         "%Hab_bound" ∷ ⌜0 ≤ sint.Z a ∧ sint.Z a < sint.Z b ∧ sint.Z b ≤ xs.length ∧
           xs.length ≤ 2 ^ 62⌝ ∗
-        "#Hcmp" ∷ cmpImplementsOn P R cmp_code ∗
+        "#Hcmp" ∷ cmpImplementsP P R cmp_code ∗
         "%pivot_range" ∷ ⌜sint.Z a ≤ sint.Z pivot ∧ sint.Z pivot < sint.Z b⌝ ∗
         "%Hmin" ∷ ⌜OneLeSeg R xs (sint.nat pivot) (sint.nat a) (sint.nat b)⌝ }}
       (App (App (App (App (App (Val #(functions partitionEqualCmpFunc [Et])) (Val #data))

@@ -28,6 +28,7 @@ public import Perennial.Proof.io.Base
 public import Perennial.Proof.time.Base
 public import Proof.os.PkgInit
 public import Proof.internal.poll.PkgInit
+public import Proof.net.netip.PkgInit
 public import Perennial.Proof.context.Base
 public import Perennial.Proof.errors.Base
 public import Perennial.Proof.fmt.Args

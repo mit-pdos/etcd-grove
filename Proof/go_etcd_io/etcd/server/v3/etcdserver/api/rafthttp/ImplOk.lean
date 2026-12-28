@@ -72,7 +72,7 @@ is removed, and possibly after (a request in flight goes on, and its `select` ma
 `GET http://a/raft/probing` by `RoundTrip` (no redirect is followed), which is why each address's protocol must admit it.
 Assumes the answer fits in memory: of a `200`, `json.Decoder` buffers the whole first value with no limit, and the model has no
 memory bound.
-(PROPOSAL, not approved, 2026-12-25) Each URL is `http://` and an address set to an HTTP protocol that this process reaches with
+(2026-12-25, approved, #102 8068917929) Each URL is `http://` and an address set to an HTTP protocol that this process reaches with
 no proxy (`http.httpProtoAt`): the goroutine's `GET`s go there, by etcd's transport, whose `Proxy` is
 `http.ProxyFromEnvironment` (`client/pkg/transport/transport.go:42`), and every HTTP protocol admits them (`http.namesOnlyReq`).
 Until then false: the `GET` could be written on an address whose protocol is not HTTP, or, with `HTTP_PROXY` set, on the proxy

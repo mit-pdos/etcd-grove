@@ -136,11 +136,11 @@ theorem transport.keepaliveListener.Accept.wp_proof
   icases H with (⟨%he, Hc⟩ | #He)
   · subst he
     wp_auto
-    iunfold tcpAccepted at Hc
+    iunfold tcpAcceptedFinal at Hc
     icases Hc with ⟨%a, %cn, %t, %x, %y, %ha, %hc, #Hat, Hc⟩
     subst hc
-    iunfold netConnOk at Hc
-    icases Hc with ⟨%ci, %D, %S, %Rd, %hci, #Hok, HD, HRd, Hs, Hfr⟩
+    iunfold netConnFinalOk at Hc
+    icases Hc with ⟨%ci, %D, %S, %Rd, %hci, #Hok, #Hfin, HD, HRd, Hs, Hfr⟩
     ihave #His := sendTok_connIs _ _ _ _ $$ Hs
     cases hci
     wp_apply hCreate t as %kc Hkc
@@ -162,18 +162,24 @@ theorem transport.keepaliveListener.Accept.wp_proof
         ileft
         isplit
         · ipureintro; rfl
-        unfold netAccepted
+        unfold netAcceptedFinal
         iexists a, cn
         isplit
         · ipureintro; exact ha
         isplit
         · iapply net.connAt_conn $$ Hat
-        unfold netConnOk
+        unfold netConnFinalOk
         iexists ⟨go.GoType.PointerType transport.keepAliveConn.ty, #kc⟩, D, S, Rd
         iframe HD HRd Hs Hfr
         isplit
         · ipureintro; rfl
-        iapply transport.keepAliveConn_connOk $$ [$Hkc $Hok]
+        isplit
+        · iapply transport.keepAliveConn_connOk $$ [$Hkc $Hok]
+        iapply connDeadlineFinal_fwd _ ⟨go.GoType.PointerType _root_.Perennial.net.TCPConn.ty, #t⟩
+        iframe Hfin
+        isplit
+        · method_fwd (go.GoType.PointerType transport.keepAliveConn.ty)
+        · method_fwd (go.GoType.PointerType transport.keepAliveConn.ty)
       · ihave ⟨%ei, %hei⟩ : ⌜∃ ei, e2 = GoInterface.ok ei⌝ $$ []
         · iunfold netErrOk at He2
           icases He2 with ⟨%ei, %h, -⟩

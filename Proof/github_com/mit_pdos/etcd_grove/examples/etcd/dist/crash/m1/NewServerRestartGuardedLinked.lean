@@ -236,7 +236,8 @@ abbrev NewServer.specRCoreGuarded [HasExt reflectExt] : Prop :=
           srvStop.keepL srv cfg E γrn γk K.RD) }}
 
 /-- **`NewServer` at a restart**, with `Er` of the returned error (`Spec/errors/ErrOf.lean`): `specRCoreGuarded` with the error
-arm and the bootstrap contract at `Er`; at `errNe` it is `specRCoreGuarded` (p2-su-err). -/
+arm and the bootstrap contract at `Er`; at `errNe` it gives `specRCoreGuarded` (p2-su-err).
+Of the configuration's URLs it takes the member's own only: the initial cluster and its token are free (p2-su-mlaw). -/
 abbrev NewServer.specRCoreGuardedErr (Er : GoInterface → IProp GF) [HasExt reflectExt] : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ρ ρo : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
@@ -302,14 +303,14 @@ abbrev NewServer.specRCoreGuardedErr (Er : GoInterface → IProp GF) [HasExt ref
       "Htok" ∷ threadTok ∗
       "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
-      "#Hboot" ∷ etcd_dist.Skel.bootContractRCQPreHErr Er K R cfg U γ id N dir ρo γ.boot.length
+      "#Hboot" ∷ etcd_dist.Skel.bootContractRCQPreHErr Er K R cfg γ id N dir ρo γ.boot.length
         (RestartSeam.withBootDf tickets df) ∗
       "HR" ∷ R ∗ "HPb" ∷ K.Pb ∗
       "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
       "Hfacts" ∷ (∀ γA : ApplyNames, ∀ ρw : GName, restartFactsLaw (K.withTickets (tickets γA ρw)) cfg γ id) ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
-      "#Hcfgro" ∷ bootCfgRO cfg U ∗
+      "#Hcfgro" ∷ (cfg.PeerURLs' ↦*□ U.peer ∗ cfg.ClientURLs' ↦*□ U.client) ∗
       "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
       "#Hidc" ∷ idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
       "#Hpfxi" ∷ idPfxInv ρ.ids.gen ρ.ids.pfx ∗
@@ -715,7 +716,7 @@ theorem NewServer.wp_proofRCoreGuardedErr (Er : GoInterface → IProp GF) [hA : 
   icases HclG with ⟨#HisC, -, -, -, -, -, -, -, %HbLenG, -⟩
   have HbLenA : γ.cl.bootLen = γ.boot.length := HbLenG
   wp_apply Hboot' $$ [HR HPb Htok Hrauth HlwB HilB HlwGate] as %b %err Hpost
-  · iframe HR HPb Htok Hrauth Hzlg Hcfgro HtpC
+  · iframe HR HPb Htok Hrauth Hzlg HtpC
     isplitr
     · iright; iexact Hfg
     isplitr
@@ -932,8 +933,7 @@ theorem NewServer.wp_proofRCoreGuardedErr (Er : GoInterface → IProp GF) [hA : 
   iStructNamed cfg
   -- (prove-ps2-misc, 2026-11-21) the field and the URLs, read-only (`bootCfgRO`)
   ihave #HcU : cfg.ClientURLs' ↦*□ U.client $$ []
-  · iunfold bootCfgRO at Hcfgro
-    icases Hcfgro with ⟨-, #H, -⟩
+  · icases Hcfgro with ⟨-, #H⟩
     iexact H
   wp_apply (h13 cfg.ClientURLs' U.client) as %cus ⟨%cuss, Hcus, %Hcuss⟩
   · iframe #
@@ -1927,8 +1927,7 @@ theorem NewServer.wp_proofRCoreGuardedErr (Er : GoInterface → IProp GF) [hA : 
   generalize htr : «$r0_ptr» = t
   -- (rafthttp stage 6d) the member's URLs, read-only; it is a member of the directory (raft's peer)
   ihave #HpU : cfg.PeerURLs' ↦*□ U.peer $$ []
-  · iunfold bootCfgRO at Hcfgro
-    icases Hcfgro with ⟨#H, -⟩
+  · icases Hcfgro with ⟨#H, -⟩
     iexact H
   have Hdid : γn.dir id ≠ [] := by
     rw [Hγn.2]; exact (Hdirps.1 id).2 (Hrid ▸ Hrmem)
@@ -3872,6 +3871,38 @@ theorem NewServer.wp_proofRCoreGuardedErr (Er : GoInterface → IProp GF) [hA : 
     iapply HWBp; ipureintro; rfl
   iexact Hwtok
 
+/-- `specRCoreGuarded` from `specRCoreGuardedErr` at `errNe`: the contract of `bootstrap` takes the URLs from the configuration's
+rows. -/
+theorem NewServer.specRCoreGuarded_of_err [HasExt reflectExt] (H : NewServer.specRCoreGuardedErr (GF := GF) (hG := hG) errNe) :
+    NewServer.specRCoreGuarded (GF := GF) (hG := hG) := by
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets pinned reg df slot hSeedPin hSpend hrow hpn hNZ Hidnz HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
+    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
+    Hdwd Hbwb Hbind Hcbw Hhnl hNS
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  have h := H
+    cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets pinned reg df slot hSeedPin hSpend hrow hpn hNZ Hidnz HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
+    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
+    Hdwd Hbwb Hbind Hcbw Hhnl hNS
+  iintro %Φ Hpre HΦ
+  iNamed Hpre
+  ihave #HbE := etcd_dist.Skel.bootContractRCQPreHErr_of $$ [$Hcfgro $Hboot]
+  ihave #HroN : iprop(cfg.PeerURLs' ↦*□ U.peer ∗ cfg.ClientURLs' ↦*□ U.client) $$ []
+  · iunfold bootCfgRO at Hcfgro
+    icases Hcfgro with ⟨#HroP, #HroC, -⟩
+    iframe HroP HroC
+  iapply h $$ [-HΦ]
+  · iframe HbE HroN
+    iframe
+    iframe #
+    ipureintro
+    exact ⟨Hγn, Hbuq, Hdisk, Hmmap⟩
+  iintro !> %srv %err ⟨HR, H⟩
+  iapply HΦ
+  iframe HR
+  icases H with (⟨%h1, %h2, Htok⟩ | H)
+  · ileft; iframe Htok; ipureintro; exact ⟨h1, h2⟩
+  · iright; iexact H
+
 /-- **Guarded `NewServer(cfg)` at restart** (`NewServer.specRCoreGuarded`). -/
 theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     (h0 : zap.Logger.Error.spec (GF := GF) (hG := hG))
@@ -4028,24 +4059,9 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     (hClR : clusterRestLaw.spec (GF := GF) (hG := hG))
     -- (2026-12-11) `Members()` of the apply thread's members (the AddPeer loop; `members_wp_dir`)
     (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
-    NewServer.specRCoreGuarded (GF := GF) (hG := hG) := by
-  intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets pinned reg df slot hSeedPin hSpend hrow hpn hNZ Hidnz HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
-    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
-    Hdwd Hbwb Hbind Hcbw Hhnl hNS
-  letI : MemStorReg GF := ⟨γ.reg⟩
-  have h := NewServer.wp_proofRCoreGuardedErr errNe h0 h1 h2 h3 h4 h5 h6 h7 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 (authSrvTPAtHErr_errNe true hTP) hKit h26 Hp Hr hsh hfresh hopenM hrestM hRS hRevOf hRevP hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSCM hCmpS hClR hMem
-    cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets pinned reg df slot hSeedPin hSpend hrow hpn hNZ Hidnz HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
-    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
-    Hdwd Hbwb Hbind Hcbw Hhnl hNS
-  rw [etcd_dist.Skel.bootContractRCQPreHErr_errNe] at h
-  iintro %Φ Hpre HΦ
-  iapply h $$ Hpre
-  iintro !> %srv %err ⟨HR, H⟩
-  iapply HΦ
-  iframe HR
-  icases H with (⟨%h1, %h2, Htok⟩ | H)
-  · ileft; iframe Htok; ipureintro; exact ⟨h1, h2⟩
-  · iright; iexact H
+    NewServer.specRCoreGuarded (GF := GF) (hG := hG) :=
+  NewServer.specRCoreGuarded_of_err (
+    NewServer.wp_proofRCoreGuardedErr errNe h0 h1 h2 h3 h4 h5 h6 h7 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 (authSrvTPAtHErr_errNe true hTP) hKit h26 Hp Hr hsh hfresh hopenM hrestM hRS hRevOf hRevP hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSCM hCmpS hClR hMem)
 
 end proof
 

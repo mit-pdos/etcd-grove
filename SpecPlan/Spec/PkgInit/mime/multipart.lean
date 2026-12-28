@@ -3,6 +3,7 @@ module
 
 public import GeneratedProof.mime.multipart
 public import SpecPlan.Spec.PkgInit.Base
+public import SpecPlan.Spec.PkgInit.mime.quotedprintable
 
 @[expose] public section
 noncomputable section

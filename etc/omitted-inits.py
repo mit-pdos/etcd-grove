@@ -30,7 +30,15 @@ Everything but `class` and `reason`, which are written by hand, is computed and 
   class   `goose`  Goose or the framework does not translate or model it
           `large`  it needs a large untranslated dependency (the reason says how large)
           `empty`  nothing is left out: the package has no initialized variable (but `var _`) and no `init`
-          `OTHER`  any other reason: not one of the two that were accepted for leaving code out
+          `model`  replaced by its model: the only code that imports the package is code our program does not contain, because a Go model
+                   of ours stands in for it. The reason ends in `model: models/<dir>`. Checked: the directory holds Go code, and every Go
+                   importer in the closure is the modelled package, a package below it, or itself on this list
+          `importer`  it goes with a package on this list: the reason ends in `importer: <package>`. Checked: that package is listed with
+                   class `large`, and every Go importer in the closure is on this list. When the importer's line goes, this one must too
+          `runtime`  its variables are copies of values that the Go runtime sets before any initializer runs, which the model has not
+          `before-main`  accepted for today's programs only: the reason ends in `before-main: B<n>`, an entry of the plan's section "Before
+                   a top-level theorem runs etcd's main"
+          `OTHER`  any other reason: not one of those that were accepted for leaving code out
           `temporary`  not accepted: to be translated. The reason says what is missing and ends in `tracked: T<n>`, an entry
                    of notes/real-startup-plan.md's section "Temporary omissions". Listed at the end, under a heading
 """
@@ -44,8 +52,9 @@ import goose  # noqa: E402
 LIST = "etc/omitted-inits.txt"
 MAIN = "go.etcd.io/etcd/server/v3/etcdmain"
 OLD_MAIN = "github.com/mit-pdos/etcd-grove/examples/etcd/dist/server"
-CLASSES = ("goose", "large", "empty", "OTHER", "temporary")
+CLASSES = ("goose", "large", "empty", "model", "importer", "runtime", "before-main", "OTHER", "temporary")
 PLAN = "notes/real-startup-plan.md"
+MODELS = {"grpc": "google.golang.org/grpc"}  # a directory of models/ whose name is not the import path
 # the main tree's translations, Perennial's, and `net`'s, which goose.py's `net=Net` puts in Net/ (the first that has a package)
 CODE = ["Code", ".lake/packages/perennial/Perennial/Code", "Net/Code"]
 
@@ -72,7 +81,7 @@ ENV = dict(os.environ, GOTOOLCHAIN=goose.GO_TOOLCHAIN, CGO_ENABLED="0", GOWORK="
 def go_deps(cwd, pkg):
     """import path -> `go list` entry, for the import closure of `pkg`."""
     r = subprocess.run(["go", "list", "-deps", "-tags", ",".join(goose.BUILD_TAGS),
-                        "-json=ImportPath,Dir,GoFiles", pkg], cwd=cwd, env=ENV, capture_output=True, text=True)
+                        "-json=ImportPath,Dir,GoFiles,Imports,ImportMap", pkg], cwd=cwd, env=ENV, capture_output=True, text=True)
     if r.returncode:
         sys.exit("omitted-inits: go list: " + r.stderr[-1500:])
     dec, s, i, res = json.JSONDecoder(), r.stdout, 0, {}
@@ -125,8 +134,12 @@ def runs(deps):
 
 
 def compute():
-    """(kind, package, item) -> (source, since)"""
+    """(kind, package, item) -> (source, since), and package -> the packages of the closure that import it"""
     deps = go_deps(os.path.join(etcd_source(), "server"), MAIN)
+    importers = {}
+    for p, x in deps.items():
+        for q in x.get("Imports") or []:
+            importers.setdefault((x.get("ImportMap") or {}).get(q, q), set()).add(p)
     old = go_deps("examples", OLD_MAIN)
     imp = model_imports()
     model, old_model = closure(imp, lean_name(MAIN)), closure(imp, lean_name(OLD_MAIN))
@@ -159,16 +172,18 @@ def compute():
                     continue
                 kind = "unaccounted"
             res[kind, p, n] = (f"{i['file']}:{i['line']}", since)
-    return res
+    return res, importers
 
 
 HEADER = """\
 # What etcd's `main` (go.etcd.io/etcd/server/v3/etcdmain, at etc/goose.py's pin) runs at package initialization and the
 # model does not. Trusted: the proofs say nothing about this code, and nothing checks that leaving it out is
 # unobservable. The columns, the classes and how each line is checked: etc/omitted-inits.py (`--check`).
-# `OTHER` marks a line whose reason is neither of the two accepted ones ("Goose cannot translate it", "it pulls in a large
-# untranslated dependency"); `old` a package already left out of the deployment's earlier main (examples/etcd/dist/server).
-# Being on this list is not an approval, of an `OTHER` or an `old` line least of all: nobody has approved those.
+# Accepted reasons: Goose cannot translate it (`goose`), it needs a large untranslated dependency (`large`), and, for the lines
+# that name what the reason rests on, `model`, `importer`, `runtime` and `before-main` (coordinator-E, #102 8054344586); the last for
+# today's programs only. `OTHER` marks a line with any other reason; `old` a package already left out of the deployment's
+# earlier main (examples/etcd/dist/server). Being on this list is not an approval, of an `OTHER` line least of all.
+# Coordinator-E approved the `temporary` lines and the two of github.com/spf13/cobra (#102, 8044798399).
 # "Can call N lines": the lines of the functions of packages on this list that the initializer reaches by static calls
 # (not through interfaces or stored function values), measured once at the pin, by hand, not checked by the script.
 # class | kind | package | item | source | since | reason
@@ -179,11 +194,35 @@ TEMPORARY = """
 """
 
 
-def tracked(why):
-    """Whether the reason of a `temporary` line ends in the number of an entry that the plan has."""
-    m = re.search(r"tracked: (T\d+)$", why)
-    plan = open(PLAN).read().partition("Temporary omissions\n")[2].partition("\n## ")[0]
+def tracked(why, tag=r"tracked: (T\d+)", section="Temporary omissions"):
+    """Whether the reason ends in the number of an entry that the section of the plan has."""
+    m = re.search(tag + "$", why)
+    plan = open(PLAN).read().partition(section + "\n")[2].partition("\n## ")[0]
     return bool(m) and re.search(rf"^- \*\*{m[1]}\*\*", plan, re.M) is not None
+
+
+def accepted(k, cl, why, have, importers):
+    """What is wrong with a line of class `model`, `importer` or `before-main`, or None."""
+    listed = {p for kind, p, _ in have if kind == "package"}
+    if cl == "before-main":
+        return None if tracked(why, r"before-main: (B\d+)", "Before a top-level theorem runs etcd's main") else \
+            f"no `before-main: B<n>`, an entry of {PLAN}"
+    if cl not in ("model", "importer"):
+        return None
+    m = re.search(cl + r": (\S+)$", why)
+    if k[0] != "package" or not m:
+        return f"a package's line whose reason ends in `{cl}: ...` expected"
+    if cl == "importer":
+        if have.get(("package", m[1], "*"), ("",) * 4)[2] != "large":
+            return f"its importer {m[1]} is not on the list with class `large`"
+        rest = importers.get(k[1], set()) - listed
+    else:
+        if not any(f.endswith(".go") for _, _, fs in os.walk(m[1]) for f in fs):
+            return f"no Go code in {m[1]}"
+        q = m[1].removeprefix("models/")
+        q = MODELS.get(q, q)
+        rest = {i for i in importers.get(k[1], set()) - listed if i != q and not i.startswith(q + "/")}
+    return f"also imported by {', '.join(sorted(rest))}" if rest else None
 
 
 def read_list():
@@ -202,7 +241,7 @@ def read_list():
 def main():
     if sys.argv[1:] not in ([], ["--check"], ["--update"]):
         sys.exit(__doc__)
-    want, have, bad = compute(), read_list(), []
+    (want, importers), have, bad = compute(), read_list(), []
     if sys.argv[1:] == ["--update"]:
         kinds = ["unaccounted", "names-only", "trusted", "skip", "package"]
         with open(LIST, "w") as f:
@@ -227,6 +266,8 @@ def main():
             bad.append(f"{' | '.join(k)}: no class or reason")
         elif cl == "temporary" and not tracked(why):
             bad.append(f"{' | '.join(k)}: `temporary` without `tracked: T<n>`, an entry of {PLAN}")
+        elif w := accepted(k, cl, why, have, importers):
+            bad.append(f"{' | '.join(k)}: `{cl}`: {w}")
         elif k[0] == "package" and (cl == "empty") != (want[k][0] == "-"):
             bad.append(f"{' | '.join(k)}: `empty` is for the packages that run nothing, and only for them")
     print("\n".join(sorted(bad) + [f"omitted-inits: {len(want)} items, {len(bad)} problem(s)"]))

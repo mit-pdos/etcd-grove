@@ -1634,7 +1634,7 @@ theorem swift.Replica.fillNewLeaderAckN.wp_proofN (rp : Loc) (γ : sp.Names) (γ
               obtain ⟨k', hk', rfl⟩ := hm
               have := Hs1l.1; have := Hs1l.2
               constructor <;> word
-            iunfold slices.cmpImplementsOn
+            iunfold slices.cmpImplementsP
             iintro %a %b
             imodintro
             iintro %Φc ⟨%Ha, %Hb⟩ HΦc

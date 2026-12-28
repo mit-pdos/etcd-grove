@@ -166,7 +166,7 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   ihave #Hnp : etcd_dist.noProxyEnv (hG := hG) $$ []
   · iapply etcd_dist.noProxyEnv_intro
     isplitr
-    · iunfold http.noProxyEnv; ipureintro; exact Fs.envAll_of (fun k hk => (congrFun hE k).trans (HProxy k hk))
+    · iunfold http.noProxyEnv; ipureintro; exact Fs.envIs_of (fun k hk => (congrFun hE k).trans (HProxy k hk))
     iexact Hover
   (try wp_auto)
   -- `putget.Member(peer, client)`
