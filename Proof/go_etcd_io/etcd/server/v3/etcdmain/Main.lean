@@ -25,7 +25,7 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Assumptions]
 
 /-- `checkSupportArch()` on amd64: it makes a logger and returns. -/
-private theorem wp_checkSupportArch (wp_CreateLogger : logutil.CreateDefaultZapLogger.spec (GF := GF) (hG := hG)) :
+private theorem checkSupportArch.wp_proof (wp_CreateLogger : logutil.CreateDefaultZapLogger.spec (GF := GF) (hG := hG)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil }}
       (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.checkSupportArch)) (Val #()))
     {{ RET #(); True }} := by
@@ -48,7 +48,7 @@ theorem etcdmain.Main.wp_proof (P : _root_.Perennial.go_etcd_io.etcd.server.v3.e
   ihave #Hlu : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil $$ []
   · iPkgInit
   try wp_auto
-  wp_apply wp_checkSupportArch wp_CreateLogger $$ Hlu
+  wp_apply checkSupportArch.wp_proof wp_CreateLogger $$ Hlu
   try wp_auto
   ihave %hlen := ownSlice_len _ _ _ $$ Hargs
   by_cases hs : sint.Z (W64 1) < sint.Z argsSl.len
