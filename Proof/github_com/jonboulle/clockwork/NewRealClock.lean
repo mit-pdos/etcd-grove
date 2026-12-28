@@ -9,6 +9,7 @@ module
 
 public import Spec.github_com.jonboulle.clockwork.NewRealClock
 public import Spec.github_com.jonboulle.clockwork.realClock__Now
+public import Spec.github_com.jonboulle.clockwork.realClock__Sleep
 public import Spec.github_com.jonboulle.clockwork.realClock__After
 
 @[expose] public section
@@ -29,7 +30,8 @@ variable [package_sem : github_com.jonboulle.clockwork.Assumptions]
 
 theorem clockwork.NewRealClock.wp_proof
     (wp_Now : clockwork.realClock.Now.spec (GF := GF) (hG := hG))
-    (wp_After : clockwork.realClock.After.spec (GF := GF) (hG := hG)) :
+    (wp_After : clockwork.realClock.After.spec (GF := GF) (hG := hG))
+    (wp_Sleep : clockwork.realClock.Sleep.spec (GF := GF) (hG := hG)) :
     clockwork.NewRealClock.spec (GF := GF) (hG := hG) := by
   wp_start
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
@@ -56,12 +58,18 @@ theorem clockwork.NewRealClock.wp_proof
     imodintro
     iintro _ HΦ'
     iapply wp_Now l $$ Hpkg HΦ'
+  isplitr
   · imodintro
     iintro %d %P %n #HP #Hn %Φ'
     imodintro
     iintro _ HΦ'
     iapply wp_After l d P n $$ [] HΦ'
     iframe #
+  · imodintro
+    iintro %d %Φ'
+    imodintro
+    iintro _ HΦ'
+    iapply wp_Sleep l d $$ Hpkg HΦ'
 
 end proof
 
