@@ -1,13 +1,13 @@
 /-
-**`PbCodecOk` and `PbOwnedOk` at `etcdserverpb.SnapshotResponse`** (#37 S4.3 batch I, 2026-12-04; `LeaseGrantResponse`'s with its `TTL` the bytes `Blob`): as `PutRequest`'s
-(`PbPutRequestCodecOk.lean`), as `CompactionResponse`'s, with the first proto3 string: a message **marshals**
-iff its `Version` is valid UTF-8 (`pbSnapshotRespC_marshals`), which the append contracts and the round trip
-take. The size-cache witness is `snapshotRespFresh` (the level's flag and its sub-message's witness); the
-owned message holds a frozen sub-message (s4-design amendment 1); the round trip `snapshotRespDecodeC_enc`,
-the decoded size bound `snapshotRespDecodeC_size` (`PbSnapshotResponseWire.lean`). Closed in `PbSnapshotResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
+The codec and ownership contracts for `etcdserverpb.SnapshotResponse` use a
+frozen optional header. The size cache witness includes the header cache.
+For `PbExactOk`, successful append determines the encoded bytes and ensures
+that `Version` is valid UTF-8 regardless of the cache. The linked proofs
+are in `PbSnapshotResponseCodecOkLinked.lean`.
 -/
 module
 
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotResponse__PbModelSize
@@ -382,6 +382,106 @@ theorem pbSnapshotRespC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- Successful marshaling encodes exactly the held fields at every size,
+including the header, and validates the version. -/
+theorem pbSnapshotRespC_exactOk
+    (wp_Size : SnapshotResponse.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : SnapshotResponse.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : SnapshotResponse.PbModelAppend.specExact (GF := GF) (hG := hG)) :
+    PbExactOk (pbSnapshotRespC (GF := GF)) pbSnapshotRespO
+      (fun c => (pbSnapshotRespC (GF := GF)).data.marshals ((pbSnapshotRespC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbSnapshotRespC_ty, pbSnapshotRespC_roC, pbSnapshotRespO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : SnapshotRespC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false (fun h => by cases h)) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : SnapshotRespC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold snapshotRespOwnC at Hown
+    icases Hown with ⟨%sc, %ph, Hown⟩
+    wp_apply (wp_SizeOwned l c sc ph false) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    iapply HΦ
+    unfold snapshotRespOwnC
+    iexists sc', ph
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : SnapshotRespC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold snapshotRespRoC at Hro
+    icases Hro with ⟨%Hl, #Hsubs, #Hpb, -⟩
+    iunfold snapshotRespSubs at Hsubs
+    icases Hsubs with ⟨%ph, %bl, #HH, #HI, #HT, #HB, #HE, #Hh⟩
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard ph DFrac.discard bl us c b bs true Hl)
+      $$ [$Hat $HH $HI $HT $HB $HE $Hh $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, -, -, -, -, Hr⟩
+    iapply HΦ
+    iintro %He
+    ihave ⟨Hb', Hcap', %hq⟩ := Hr $$ %He
+    rw [pbEncC_pbSnapshotRespC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact (pbSnapshotRespC_marshals c).2 hq
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : SnapshotRespC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold snapshotRespOwnC at Hown
+    icases Hown with ⟨%sc, %ph, Hown⟩
+    iunfold snapshotRespOwnP at Hown
+    icases Hown with ⟨%sv, Hl, %Hv, #Hh, ⟨%db, HBs⟩, ⟨%du, HUs⟩⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hph, hid, her, hsc, Huf⟩ := Hv
+    rcases sv with ⟨st, PH, IDv, BL, ERv, us, S⟩
+    simp only at hph hid her hsc ⊢
+    subst PH IDv ERv S
+    iStructNamed Hl
+    wp_apply (wp_Append l (DFrac.own 1) du ph db BL us c b bs true Hl0)
+      $$ [$Hat $Header $RemainingBytes $Blob $HBs $Version $Hh $unknownFields $HUs $Hb $Hcap]
+      as %b' %err ⟨Header, RemainingBytes, Blob, HBs, Version, HU, HUs, Hr⟩
+    iapply HΦ
+    isplitr [Hr]
+    · unfold snapshotRespOwnC snapshotRespOwnP
+      iexists _, ph
+      iexists (etcdserverpb.SnapshotResponse.mk st ph c.remainingBytes BL c.version us _)
+      isplitl [state Header RemainingBytes Blob Version HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitr
+      · ipureintro; exact ⟨rfl, rfl, rfl, rfl, Huf⟩
+      iframe Hh
+      isplitl [HBs]
+      · iexists db; iexact HBs
+      iexists du; iexact HUs
+    iintro %He
+    ihave ⟨Hb', Hcap', %hq⟩ := Hr $$ %He
+    rw [pbEncC_pbSnapshotRespC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact (pbSnapshotRespC_marshals c).2 hq
 
 end proof
 

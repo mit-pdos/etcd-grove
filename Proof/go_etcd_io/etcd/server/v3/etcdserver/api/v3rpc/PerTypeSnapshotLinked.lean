@@ -8,7 +8,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotStore
 noncomputable section
 namespace Perennial.EtcdGrove
 
-open Iris go_etcd_io.etcd.api.v3
+open Iris EtcdPb go_etcd_io.etcd.api.v3
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
@@ -22,19 +22,37 @@ theorem snapshotRegReqSat [etcdserverpb.Assumptions] : (pbSnapshotRequestT (GF :
 theorem snapshotRegRepSat [etcdserverpb.Assumptions] : (pbSnapshotResponseT (GF := GF)).RepSat :=
   pbSnapshotResponseT_repSat
 
-/-- The single request of a Snapshot stream uses the empty request model. -/
-axiom pbSnapshotRequestT_reg :
-    streamReqModelOf GF etcdserverpb.SnapshotRequest.ty = some (pbSnapshotRequestT (GF := GF))
+omit [go.Semantics] in
+/-- Snapshot models include their complete wire content. The identity
+projection therefore suffices for both directions of the stream. -/
+private theorem snapshotCodecWire {T : StreamMsg GF} {enc : T.M → List w8 → Prop}
+    {I : PbTypeC GF} {O : PbOwned I} {toM : I.data.C → T.M}
+    (h : T.CodecAtE enc I O toM) : T.CodecAtW id enc I O toM := by
+  obtain ⟨ht, he, hs, ho, hd⟩ := h
+  refine ⟨ht, he, hs, ho, ?_, ?_⟩
+  · intro l c hu hi hc m hm
+    change m = toM c at hm
+    subst m
+    exact hd l c hu hi hc
+  · intro m m' hm
+    change m = m' at hm
+    subst m'
+    exact ⟨rfl, rfl, fun _ => .rfl, fun _ => .rfl⟩
 
-/-- `pbSnapshotRequestT` may be used (registered). -/
-theorem pbSnapshotRequestT_ok : streamReqOk (pbSnapshotRequestT (GF := GF)) := .of_reg rfl pbSnapshotRequestT_reg
+variable [etcdserverpb.Assumptions] [models_lab.pbcodec.Assumptions]
 
-/-- Each Snapshot response carries a chunk or the final checksum. -/
-axiom pbSnapshotResponseT_reg :
-    streamRepModelOf GF etcdserverpb.SnapshotResponse.ty = some (pbSnapshotResponseT (GF := GF))
+theorem pbSnapshotRequestT_ok : streamReqOk (pbSnapshotRequestT (GF := GF)) :=
+  .of_exact pbSnapshotReqC pbSnapshotReqO
+    (pbgen_etcdserverpb_SnapshotRequest etcdserverpb.SnapshotRequest.ty.eq_1) snapshotRegReqSat.1
+    pbSnapshotReqC_codecOk_linked pbSnapshotReqC_ownedOk_linked pbSnapshotReqC_exactOk_linked
+    (snapshotCodecWire pbSnapshotRequestT_codecAt) rfl
 
-/-- `pbSnapshotResponseT` may be used (registered). -/
-theorem pbSnapshotResponseT_ok : streamRepOk (pbSnapshotResponseT (GF := GF)) := .of_reg rfl pbSnapshotResponseT_reg
+theorem pbSnapshotResponseT_ok [mvccpb.Assumptions] :
+    streamRepOk (pbSnapshotResponseT (GF := GF)) :=
+  .of_exact pbSnapshotRespC pbSnapshotRespO
+    (pbgen_etcdserverpb_SnapshotResponse etcdserverpb.SnapshotResponse.ty.eq_1) snapshotRegRepSat.1
+    pbSnapshotRespC_codecOk_linked pbSnapshotRespC_ownedOk_linked pbSnapshotRespC_exactOk_linked
+    (snapshotCodecWire pbSnapshotResponseT_codecAt) rfl
 
 end Perennial.EtcdGrove
 end

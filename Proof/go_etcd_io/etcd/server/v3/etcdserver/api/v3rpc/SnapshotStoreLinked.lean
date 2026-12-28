@@ -15,9 +15,6 @@ open Iris Iris.BI Iris.ProofMode EtcdPb go_etcd_io.etcd.api.v3
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 
-def snapshotRequestEnc (c : SnapshotReqC) (bs : List w8) : Prop :=
-  c.uf = [] ∧ bs = snapshotReqEnc c
-
 theorem pbSnapshotRequestT_codecAt :
     (pbSnapshotRequestT (GF := GF)).toStreamMsg.CodecAtE snapshotRequestEnc pbSnapshotReqC pbSnapshotReqO id := by
   refine ⟨rfl, ?_, ?_, fun _ => .rfl, ?_⟩

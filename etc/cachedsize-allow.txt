@@ -1330,6 +1330,7 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseLeasesResponse__PbModelAppend
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeResponse__PbModelAppend.lean LeaseRevokeResponse.PbModelAppend.specExact 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseTimeToLiveResponse__PbModelAppend.lean LeaseTimeToLiveResponse.PbModelAppend.specExact 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MoveLeaderResponse__PbModelAppend.lean MoveLeaderResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotResponse__PbModelAppend.lean SnapshotResponse.PbModelAppend.specExact 1
 # What CodecOk gives of the real method, read out of PbExactOk (theorems, used by the exclusion proofs only).
 spec Proof/google_golang_org/grpc/CodecOkBytes.lean ProtoMsg.CodecOk.size_keeps 1
 spec Proof/google_golang_org/grpc/CodecOkBytes.lean ProtoMsg.CodecOk.append_enc 1

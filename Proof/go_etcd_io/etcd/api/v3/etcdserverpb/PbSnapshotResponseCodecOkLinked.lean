@@ -1,11 +1,7 @@
 /-
-**`PbCodecOk` and `PbOwnedOk` at `etcdserverpb.SnapshotResponse`, closed** (#37 S4.3 batch I, 2026-12-04; `LeaseGrantResponse`'s with its `TTL` the bytes `Blob`):
-`pbSnapshotRespC_codecOk` and `pbSnapshotRespC_ownedOk` (`PbSnapshotResponseCodecOk.lean`) applied to the proofs of
-`SnapshotResponse`'s generated methods and of its sub-message's (`ResponseHeader`, linked in
-`PbPutResponseCodecOkLinked.lean`), over
-`models.lab`'s `pbcodec` (`Net/Proof/models_lab/Results.lean`) and `sync/atomic` (Perennial's `Link`).
-Neither rests on an axiom of this repository (`#print axioms`: Lean's only). A linking module; nothing
-imports it.
+The linked proofs of `PbCodecOk`, `PbOwnedOk` and `PbExactOk` for `etcdserverpb.SnapshotResponse`
+use the generated methods, the header proofs from `PbPutResponseCodecOkLinked.lean`,
+the shared `models.lab/pbcodec` results and Perennial's `sync/atomic` proofs.
 -/
 module
 
@@ -81,11 +77,23 @@ theorem pbSnapshotRespC_ownedOk_linked : PbOwnedOk (pbSnapshotRespC (GF := GF)) 
     SnapshotResponse.PbModelIsInit.wp_proof SnapshotResponse.PbModelIsNil.wp_proof SnapshotResponse.wp_PbModelUnmarshal
     SnapshotResponse.PbModelReset.wp_proof
 
+open models_lab.pbcodec in
+theorem SnapshotResponse.wp_PbModelAppendExact : SnapshotResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  SnapshotResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp AppendBytes.wp AppendString.wp ValidString.wp
+    ResponseHeader.wp_PbModelSize
+    ResponseHeader.wp_PbModelAppend
+
+/-- The generated snapshot reply marshaler satisfies the exact encoding contract. -/
+theorem pbSnapshotRespC_exactOk_linked : PbExactOk (pbSnapshotRespC (GF := GF)) pbSnapshotRespO
+    (fun c => (pbSnapshotRespC (GF := GF)).data.marshals ((pbSnapshotRespC (GF := GF)).data.modelOf c)) :=
+  pbSnapshotRespC_exactOk SnapshotResponse.wp_PbModelSize SnapshotResponse.wp_PbModelSizeOwned SnapshotResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbSnapshotRespC_codecOk_linked
 #print axioms pbSnapshotRespC_ownedOk_linked
+#print axioms pbSnapshotRespC_exactOk_linked
 
 end EtcdGrove
 end Perennial
