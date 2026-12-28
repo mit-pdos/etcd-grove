@@ -2,18 +2,15 @@
 **klog's names-only functions and methods over `opaque` bodies** (etcd-grove#94 N9a, 2026-12-15; coordinator-E
 7742304004, 7742572960). Each function the proofs call but goose does not translate, whose axiom named the table
 entry (`X.wp_proof`), is goose `trusted` (`Code/k8s_io/klog/v2.toml`): its body is an `opaque X.impl`
-(`TrustedCode/k8s_io/klog/v2.lean`), to which the package's `Assumptions` pin the entry (`FuncUnfold`,
-`MethodUnfold Verbose`). `X.implSpec impl` is `X.spec` with the body `impl` in place of the entry, the axiom
+(`TrustedCode/k8s_io/klog/v2.lean`), to which the package's `Assumptions` pin the entry (`FuncUnfold`). `X.implSpec impl` is `X.spec` with the body `impl` in place of the entry, the axiom
 `X.implOk` is `X.implSpec X.impl`, and `X.wp_proof : X.spec` (the files `<X>.lean`) is a theorem from it.
-Witnesses: `ImplOkWitness.lean` (all five).
+Witnesses: `ImplOkWitness.lean` (all three). `Verbose.Infof` and `Verbose.InfoS` left on 2026-12-28 (proved).
 -/
 module
 
 public import Spec.k8s_io.klog.v2.Background
 public import Spec.k8s_io.klog.v2.Errorf
 public import Spec.k8s_io.klog.v2.Warningf
-public import Spec.k8s_io.klog.v2.Verbose__InfoS
-public import Spec.k8s_io.klog.v2.Verbose__Infof
 
 @[expose] public section
 
@@ -53,23 +50,6 @@ abbrev klog.Warningf.implSpec (impl : val) : Prop :=
     (App (App (Val impl) (Val #f)) (Val #args))
   {{ RET #(); args ↦*{dq} xs ∗ klog.argsOk f xs }}
 
-/-- `klog.Verbose.InfoS.spec` of the body `impl` in place of the table entry. -/
-abbrev klog.Verbose.InfoS.implSpec (impl : val) : Prop :=
-  ∀ (v : k8s_io.klog.v2.Verbose) (msg : GoString) (args : GoSlice) (xs : List GoInterface)
-    (dq : DFrac),
-  (∀ x ∈ xs, klog.infoSArgOk x) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.klog.v2 ∗ args ↦*{dq} xs }}
-    (App (App (App (Val impl) (Val #v)) (Val #msg)) (Val #args))
-  {{ RET #(); args ↦*{dq} xs }}
-
-/-- `klog.Verbose.Infof.spec` of the body `impl` in place of the table entry. -/
-abbrev klog.Verbose.Infof.implSpec (impl : val) : Prop :=
-  ∀ (v : k8s_io.klog.v2.Verbose) (f : GoString) (args : GoSlice) (xs : List GoInterface)
-    (dq : DFrac),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.klog.v2 ∗ args ↦*{dq} xs ∗ klog.argsOk f xs }}
-    (App (App (App (Val impl) (Val #v)) (Val #f)) (Val #args))
-  {{ RET #(); args ↦*{dq} xs ∗ klog.argsOk f xs }}
-
 end stmts
 
 section axioms
@@ -93,16 +73,6 @@ include sem in
 /-- The trust boundary of `Warningf` (until etcd-grove#94 N9a the axiom `klog.Warningf.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/klog/v2/Warningf.lean`). -/
 axiom klog.Warningf.implOk [_root_.Perennial.k8s_io.klog.v2.Assumptions] : klog.Warningf.implSpec (GF := GF) (hG := hG) k8s_io.klog.v2.Warningf.impl
-
-include sem in
-/-- The trust boundary of `Verbose.InfoS` (until etcd-grove#94 N9a the axiom `klog.Verbose.InfoS.wp_proof`, over the table entry);
-see its spec (`Spec/k8s_io/klog/v2/Verbose__InfoS.lean`). -/
-axiom klog.Verbose.InfoS.implOk [_root_.Perennial.k8s_io.klog.v2.Assumptions] : klog.Verbose.InfoS.implSpec (GF := GF) (hG := hG) k8s_io.klog.v2.Verbose.InfoS.impl
-
-include sem in
-/-- The trust boundary of `Verbose.Infof` (until etcd-grove#94 N9a the axiom `klog.Verbose.Infof.wp_proof`, over the table entry);
-see its spec (`Spec/k8s_io/klog/v2/Verbose__Infof.lean`). -/
-axiom klog.Verbose.Infof.implOk [_root_.Perennial.k8s_io.klog.v2.Assumptions] : klog.Verbose.Infof.implSpec (GF := GF) (hG := hG) k8s_io.klog.v2.Verbose.Infof.impl
 
 end axioms
 

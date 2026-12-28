@@ -2,8 +2,8 @@
 Package initialization of `k8s_io.klog.v2`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact (`klogInit`, `storage/etcd3/Base.lean`): of the global `logging`, `verbosity` holds
-some level, `filterLength` is 0 and `logger` is `nil`, read-only for good. Its initializer
+Its fact (`klogInit`, `storage/etcd3/Base.lean`): of the global `logging`, `verbosity` and
+`filterLength` are 0 and `logger` is `nil`, read-only for good. Its initializer
 initializes its imports, allocates `logging` (zero: it has no initializer; the allocation gives its
 fields' points-tos) and runs its `init` functions (trusted no-ops, `TrustedCode/k8s_io/klog/v2.lean`:
 `init.1` writes 0 to `verbosity` and `filterLength`, as the zero value has them; klog-leaves,
@@ -93,7 +93,9 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   imodintro
   unfold k8s_io.apiserver.pkg.storage.etcd3.klogInit
   isplitl []
-  · iexists _; iexact verbosity
+  · have hz : (zero_val k8s_io.klog.v2.loggingT).settings'.verbosity' = W32 0 := rfl
+    rw [← hz]
+    iexact verbosity
   isplitl []
   · have hz : (zero_val k8s_io.klog.v2.loggingT).settings'.filterLength' = W32 0 := rfl
     rw [← hz]

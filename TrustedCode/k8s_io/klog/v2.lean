@@ -44,12 +44,6 @@ opaque Background.impl [GooseExts] [GoGlobalContext] : val
 /-- klog v2.140.0 `klog.go:1641-1643` `func Errorf(format string, args ...interface{})`: `logging.printf(severity.ErrorLog, logging.logger, logging.filter, format, args...)`. Claim: `Errorf.implOk`. -/
 opaque Errorf.impl [GooseExts] [GoGlobalContext] : val
 
-/-- klog v2.140.0 `klog.go:1496-1500` `func (v Verbose) InfoS(msg string, keysAndValues ...interface{})`: if `v.enabled`, `logging.infoS(v.logger, logging.filter, 0, msg, keysAndValues...)`. Claim: `Verbose.InfoS.implOk`. -/
-opaque Verbose.InfoS.impl [GooseExts] [GoGlobalContext] : val
-
-/-- klog v2.140.0 `klog.go:1480-1484` `func (v Verbose) Infof(format string, args ...interface{})`: if `v.enabled`, `logging.printf(severity.InfoLog, v.logger, logging.filter, format, args...)`. Claim: `Verbose.Infof.implOk`. -/
-opaque Verbose.Infof.impl [GooseExts] [GoGlobalContext] : val
-
 /-- klog v2.140.0 `klog.go:1605-1607` `func Warningf(format string, args ...interface{})`: `logging.printf(severity.WarningLog, logging.logger, logging.filter, format, args...)`. Claim: `Warningf.implOk`. -/
 opaque Warningf.impl [GooseExts] [GoGlobalContext] : val
 

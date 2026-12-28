@@ -50,22 +50,6 @@ theorem klog.Warningf.implOk_witness :
   iapply HΦ
   iexact Hpre
 
-/-- `Verbose.InfoS`'s model: it returns. -/
-theorem klog.Verbose.InfoS.implOk_witness :
-    klog.Verbose.InfoS.implSpec (GF := GF) (hG := hG) (λ: "v", λ: "msg", λ: "args", #() : val) := by
-  intro v msg args xs dq _
-  wp_start as Hpre
-  iapply HΦ
-  iexact Hpre
-
-/-- `Verbose.Infof`'s model: it returns. -/
-theorem klog.Verbose.Infof.implOk_witness :
-    klog.Verbose.Infof.implSpec (GF := GF) (hG := hG) (λ: "v", λ: "f", λ: "args", #() : val) := by
-  intro v f args xs dq
-  wp_start as Hpre
-  iapply HΦ
-  iexact Hpre
-
 end witnesses
 
 end EtcdGrove

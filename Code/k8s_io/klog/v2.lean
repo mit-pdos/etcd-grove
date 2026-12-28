@@ -636,6 +636,54 @@ noncomputable def VDepth.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad Verbose.ty))) (Var "$res0"))))))
 
+/-- Infof is equivalent to the global Infof function, guarded by the value of v.
+    See the documentation of V for usage.
+
+    go: klog.go:1480:18 -/
+noncomputable def Verbose.Infof.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "v"
+  (Lam "format"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "v" (App (Val (GoInstruction (GoAlloc Verbose.ty))) (Var "v"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (Let "format" (App (Val (GoInstruction (GoAlloc go.string))) (Var "format"))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Verbose.ty go!"enabled"))) (Var "v")))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(W32 0))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logWriter.ty)))) (App (Val (GoInstruction (StructFieldRef Verbose.ty go!"logger"))) (Var "v")))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad LogFilter.ty))) (App (Val (GoInstruction (StructFieldRef settings.ty go!"filter"))) (App (Val (GoInstruction (StructFieldRef loggingT.ty go!"settings"))) (App (Val (GoInstruction (GlobalVarAddr logging))) (Val #())))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad go.string))) (Var "format"))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (App (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType loggingT.ty) go!"printf"))) (App (Val (GoInstruction (GlobalVarAddr logging))) (Val #()))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4"))))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Val #())))))
+
+/-- InfoS is equivalent to the global InfoS function, guarded by the value of v.
+    See the documentation of V for usage.
+
+    go: klog.go:1496:18 -/
+noncomputable def Verbose.InfoS.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "v"
+  (Lam "msg"
+  (Lam "keysAndValues"
+  (Seq (App (Val exceptionDo)
+  (Let "v" (App (Val (GoInstruction (GoAlloc Verbose.ty))) (Var "v"))
+  (Let "keysAndValues" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "keysAndValues"))
+  (Let "msg" (App (Val (GoInstruction (GoAlloc go.string))) (Var "msg"))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Verbose.ty go!"enabled"))) (Var "v")))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logWriter.ty)))) (App (Val (GoInstruction (StructFieldRef Verbose.ty go!"logger"))) (Var "v")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad LogFilter.ty))) (App (Val (GoInstruction (StructFieldRef settings.ty go!"filter"))) (App (Val (GoInstruction (StructFieldRef loggingT.ty go!"settings"))) (App (Val (GoInstruction (GlobalVarAddr logging))) (Val #())))))
+  (Let "$a2" (Val #(W64 0))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad go.string))) (Var "msg"))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "keysAndValues"))
+  (App (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType loggingT.ty) go!"infoS"))) (App (Val (GoInstruction (GlobalVarAddr logging))) (Val #()))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4"))))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Val #())))))
+
 /-- The package variables goose does not translate (the `skip` entries of the package's
 goose config): no Lean name, allocation or initialization step, so no translated code names
 them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
