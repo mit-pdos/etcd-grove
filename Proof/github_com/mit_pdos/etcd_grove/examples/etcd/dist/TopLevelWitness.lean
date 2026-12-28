@@ -83,25 +83,109 @@ theorem witnessPlan_robustStart :
 
 end
 
+/-- PutGet has one orchestrator and no separate node. -/
+def backupDeployment : Deployment :=
+  { satD with workloads := [⟨W64 4, W64 0, W64 0⟩], nodes := [[]] }
+
+open etcd_putget_dist in
+theorem backupDeployment_eligible : backupEligible backupDeployment := by
+  let t : typed.Deployment := ⟨satD.members, satD.token, ⟨.off, 1, 1, false, 0⟩, [.putget], [[]]⟩
+  refine ⟨rfl, rfl, rfl, t, ⟨rfl, rfl, ?_, .cons rfl .nil, rfl⟩, ?_⟩
+  · unfold typed.ServerCfg.Encodes backupDeployment satD t
+    decide
+  have hi : t.ids = [etcd_putget_dist.pgId] := satD_ids
+  have ha : t.addrs = [peerA, clientA] := rfl
+  unfold typed.Deployment.WellFormed leaseIdsApart typed.maxMembers typed.maxLen typed.maxNameLen
+  rw [hi, ha]
+  refine ⟨by simp [t, satD], by simp [t, satD], ?_, ?_, ?_, rfl, ?_, by simp, ?_, ?_,
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by simp [t, satD], ?_, ?_, ?_, ?_, ?_⟩
+  · intro m hm
+    simp only [t, satD, List.mem_singleton] at hm
+    subst hm
+    decide +kernel
+  · intro a h
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+    rcases h with rfl | rfl <;> decide +kernel
+  · decide +kernel
+  · simp [t, typed.Workload.nodeCount]
+  · simp only [List.mem_singleton, forall_eq]
+    unfold pgId; decide +kernel
+  · simp only [List.mem_singleton, forall_eq]
+    unfold pgId; decide +kernel
+  · simp [t, typed.Workload.grantsLeases]
+  · show satD.token ≠ []
+    decide +kernel
+  · show typed.ServerCfg.Supported ⟨.off, 1, 1, false, 0⟩
+    decide
+  · show typed.Compatible [.putget]
+    decide
+  · simp [t, typed.Workload.BoundsOk]
+  · simp [t, typed.Workload.needsAuth]
+  · simp [t]
+  · simp [t]
+  · intro m hm
+    simp only [t, satD, List.mem_singleton] at hm
+    subst hm
+    decide +kernel
+  · intro a h
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+    rcases h with rfl | rfl <;> decide +kernel
+  · show satD.token.length ≤ 255
+    decide +kernel
+  · simp [t, typed.Workload.needsHealth]
+  · simp [t]
+
+/-- Witness the enabled launch, including both disks and the live server.
+The environment and Go table bindings remain separate. -/
+theorem backupDeployment_start [GoGlobalContext] [lctx : GoLocalContext] [GoSemanticsFunctions] :
+    BootFacts backupDeployment etcd_putget_dist.pgBoot ∧
+    stablePrograms backupDeployment [witnessClientσ] [] none true =
+      [(backupWriter backupDeployment, witnessClientσ), backupMachine witnessMember] ∧
+    RobustStart (servers backupDeployment [witnessMemberσ])
+      (stablePrograms backupDeployment [witnessClientσ] [] none true) initGlobal := by
+  rw [stablePrograms, ite_eq_left ⟨rfl, backupDeployment_eligible⟩]
+  refine ⟨bootFacts_witness _ rfl rfl, rfl, ?_⟩
+  have hm : Fresh lctx witnessMemberσ ∧ extsInitLocal witnessMemberσ initGlobal :=
+    start_state (Or.inl ⟨witnessMember.name, by decide, rfl⟩)
+  have hc : Fresh lctx witnessClientσ ∧ extsInitLocal witnessClientσ initGlobal :=
+    start_state (Or.inr rfl)
+  have hb : Fresh lctx snapshotClientState ∧ extsInitLocal snapshotClientState initGlobal :=
+    ⟨fresh_freshState _, trivial, snapshotClientState_start.1, rfl, trivial, rfl, trivial, trivial⟩
+  change RobustStart [(serverProg backupDeployment 0, witnessMemberσ)]
+    [(backupWriter backupDeployment, witnessClientσ), backupMachine witnessMember] initGlobal
+  refine ⟨?_, initGlobal_init, ?_⟩
+  · intro x hx
+    simp at hx
+    rcases hx with rfl | rfl | rfl
+    · exact hm.1
+    · exact hc.1
+    · exact hb.1
+  · intro x hx
+    simp at hx
+    rcases hx with rfl | rfl | rfl
+    · exact hm.2
+    · exact hc.2
+    · exact hb.2
+
 theorem etcd_robust_nocrash.premisesSat :
     assumption_sat% etcd_robust_nocrash.spec without [Henv, Hfips, Hmux] := by
   intros
   exact ⟨witnessDeployment, _, witnessDeployment_boot, serverStates witnessDeployment,
     clientStates witnessDeployment.workloads.length, clientStates witnessDeployment.nodeList.length,
-    initGlobal, some witnessPlan, witnessPlan_starts, serverStates_start _ witnessDeployment_names,
+    initGlobal, some witnessPlan, witnessPlan_starts, false, (by simp), serverStates_start _ witnessDeployment_names,
     clientStates_start _, clientStates_start _,
     serverStates_env _ _, witnessStates_env _ _ _ _,
-    witnessPlan_robustStart⟩
+    by simp only [stablePrograms, Bool.false_eq_true, false_and, ↓reduceIte]; exact witnessPlan_robustStart⟩
 
 theorem etcd_robust.premisesSat :
     assumption_sat% etcd_robust.spec without [Henv, Hfips, Hmux] := by
   intros
   exact ⟨witnessDeployment, _, witnessDeployment_boot, serverStates witnessDeployment,
     clientStates witnessDeployment.workloads.length, clientStates witnessDeployment.nodeList.length,
-    initGlobal, some witnessPlan, witnessPlan_starts, serverStates_start _ witnessDeployment_names,
+    initGlobal, some witnessPlan, witnessPlan_starts, false, (by simp), serverStates_start _ witnessDeployment_names,
     clientStates_start _, clientStates_start _,
     serverStates_env _ _, witnessStates_env _ _ _ _,
-    witnessPlan_robustStart⟩
+    by simp only [stablePrograms, Bool.false_eq_true, false_and, ↓reduceIte]; exact witnessPlan_robustStart⟩
 
 end etcd_dist
 end EtcdGrove

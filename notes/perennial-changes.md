@@ -17,6 +17,22 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### Streaming SHA-256 for snapshot restore (#102 item 2, 2026-12-28)
+
+The linked backup checker uses `sha256.New`, `Write` and `Sum(nil)`. Perennial
+pins `Sum256` and package init. For the non-BoringCrypto build the method
+receiver is `*crypto/internal/fips140/sha256.Digest`. The backup launch
+currently requires the three table entries and the absence of `ReadFrom`
+and `SyscallConn` on this pointer. Other launches have no such premise.
+
+A proposed Perennial change on `256d535ba4` pins opaque bodies in the two
+owning packages. The generated method set also suffices for both interface
+checks. This would let us drop those five explicit fields and refer to the
+generated assumptions and bodies. The behavior of the stream still needs
+a contract relating it to `sha256Hash` on the concatenated input. See
+`Proof/crypto/sha256/Streaming.lean` and `examples/axiomcx/sha256stream`.
+The proposal and the contract await separate reviews.
+
 ### `slices.Compact` is not translated (2026-12-24, real start-up)
 
 **Done (perennial#779, in the pin since `3fb1bba0f`; linked here 2026-12-28, p2-mainlibs: `slices.Compact.spec_holds`).** Was:
