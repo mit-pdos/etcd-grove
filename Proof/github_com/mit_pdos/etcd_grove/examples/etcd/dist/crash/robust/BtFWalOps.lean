@@ -64,10 +64,11 @@ theorem compLeftAK_fresh (a : WalA GF) (dd : GoString) :
   · icases walAreaTornAK_lend _ _ $$ Hak with ⟨Hak, -⟩
     iexact Hak
 
-/-- **`walExistF.law`** at a WAL side whose `Wt` is `walWt`, from `wal.Exist.spec` (through `walFreshExist`). -/
+/-- **`walExistF.law`** at a WAL side whose `Wt` is `walWt`, from `wal.Exist.specFree` (through
+`walFreshExist`). -/
 theorem walExistF_holds
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
-      wal.Exist.spec (GF := GF) walCodec walSrvMr)
+      wal.Exist.specFree (GF := GF) walCodec walSrvMr)
     [go.BasicIntoValInj] (T : BtFWal GF)
     (hT : ∀ cfg a X γw γk γhw γnm γds γtw, T.Wt cfg a X γw γk γhw γnm γds γtw = walWt cfg a X γw γk γhw γnm γds γtw) :
     walExistF.law T := by
@@ -85,20 +86,25 @@ theorem walExistF_holds
   iapply HΦ
   iunfold walExistOut at Hout
   icases Hout with ⟨%hw, %i, %ic, (⟨%hb, %h0c, Hr⟩ | ⟨%hb, Hr⟩)⟩
-  · ileft
+  · icases Hak with (⟨%hb', -⟩ | ⟨-, Hak⟩)
+    · rw [hb] at hb'; cases hb'
+    ileft
     isplitr
     · ipureintro; exact hb
     isplitl [Hak]
     · iunfold bootFs.walPartK
       iframe Hak
-      ipureintro; exact ⟨hdd, hgap⟩
+      ipureintro; exact ⟨hdd, hgap, hne⟩
     iexists w, i, ic
     isplitr
     · ipureintro; exact hw
     isplitr
     · ipureintro; exact h0c
     iexact Hr
-  · iright
+  · icases Hak with (⟨-, Hak⟩ | ⟨%hb', -⟩)
+    rotate_left
+    · rw [hb] at hb'; cases hb'
+    iright
     isplitr
     · ipureintro; exact hb
     rw [hT]
@@ -446,19 +452,29 @@ theorem walDiscardF_holds
         $$ Hs Hrm [Hg Hp Hk] HFd Hu
       iframe Hg Hp Hk
   icases Haus with ⟨%Q₁, Hau1, Hau2⟩
+  iapply wp_ncfupd_post _ _ rfl
   wp_apply (walFreshDiscardG hDis a γw γk γhw i Q₁ cfg.Logger' (srvWalDirOf cfg.DataDir') Fd hne)
     $$ [Hak Hau1 Hau2] as %err Hq
   · iframe Hak Hau1 Hau2
     try iexact Hlg
-  iapply HΦ
+  iintro Hnc
   icases Hq with (⟨%he, #Hf⟩ | ⟨%he, Hak, HFd, Hr⟩)
-  · ileft; iframe Hf; ipureintro; exact he
-  · iright
+  · imodintro
+    iframe Hnc
+    iapply HΦ
+    ileft; iframe Hf; ipureintro; exact he
+  · -- the WAL's name is free: no WAL at the pin `Discard` left
+    imod walStoreF_free a X (token γtw) γw γk γhw γnm γds .none (i + 2) (W64 0, W64 1) rfl _ $$ Hs Hr Hak Hnc
+      with ⟨Hnc, Hr, Hak⟩
+    imodintro
+    iframe Hnc
+    iapply HΦ
+    iright
     isplitr
     · ipureintro; exact he
     iframe HFd
     isplitl [Hak]
-    · iunfold bootFs.walPartK; iframe Hak; ipureintro; exact ⟨hdd', hgap⟩
+    · iunfold bootFs.walPartK; iframe Hak; ipureintro; exact ⟨hdd', hgap, hne⟩
     iexists i + 2, (W64 0, W64 1)
     iexact Hr
 
