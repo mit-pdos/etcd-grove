@@ -68,9 +68,7 @@ theorem Serve.wp_proofAtWith (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp
     rw [Htos.1]
     isplitr
     · iapply ownSlice_nil
-    isplitr
-    · iapply BigSepL.bigSepL_nil.2; itrivial
-    · ileft; ipureintro; exact Htos.2
+    · ipureintro; exact Htos.2
   wp_apply wp_KEP as %kv #Hkv
   wp_apply wp_slice_literal (V := GoInterface) [kv]
   try (isplitr; (ipureintro; rfl))

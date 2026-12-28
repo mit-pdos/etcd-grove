@@ -76,35 +76,32 @@ axiom grpc_prometheus.NewServerMetrics.implOk 17708830328999196720
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 9970999812572954871
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 15862607179133732347
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 9751482744129608752
-axiom http.ClientGet_implOk 13019303581912342704
-axiom http.CloseIdleConnections_implOk 17453861143787901199
-axiom http.Error_implOk 17296855488192981878
-axiom http.Flush_implOk 13056640683046348032
-axiom http.HandleFunc_implOk 13017882000619157970
-axiom http.Handle_implOk 5682953830867732476
-axiom http.NewRequest_implOk 2213228375669139779
-axiom http.NewServeMux_implOk 11513222021749350929
-axiom http.ReadAll_any_okP 15063274677847092295
+axiom http.ClientGet_implOk 18444156862348193596
+axiom http.CloseIdleConnections_implOk 2015631135285141055
+axiom http.Error_implOk 11035988458888731230
+axiom http.Flush_implOk 16718592034077652022
+axiom http.HandleFunc_implOk 8518469792051315638
+axiom http.Handle_implOk 1231906873054878051
+axiom http.NewRequest_implOk 13543338042255170324
+axiom http.NewServeMux_implOk 420665043484746872
+axiom http.ReadAll_any_okP 10464019912505275244
 axiom http.ReadAll_ok 9171777479919262253
-axiom http.ReadAll_resp_okP 8748709107946758293
-axiom http.ReqBodyClose_implOk 6583517604069905776
-axiom http.ReqContext_implOk 10807177815542188916
-axiom http.RespCloseAny_implOk 15123584224327367843
-axiom http.RespClose_implOk 17321544381367946223
-axiom http.RespHeader_implOk 15259064517801196605
-axiom http.ServerServe_implOk 7200150545699245266
+axiom http.ReadAll_resp_okP 4226819858330619769
+axiom http.ReqBodyClose_implOk 17003152256774028224
+axiom http.ReqContext_implOk 18370179343871840774
+axiom http.RespCloseAny_implOk 8563919775064103570
+axiom http.RespClose_implOk 8369644766554157186
+axiom http.RespHeader_implOk 14738790921822496634
+axiom http.ServerServe_implOk 15781117601697796773
 axiom http.ServerServe_noConn_implOk 13926655346338314805
-axiom http.URLStringAny_ok 14774301072420310627
-axiom http.URLString_okP 8108545701836682854
-axiom http.WithContext_implOk 14308608645365857222
-axiom http.bodyRead_implOk 6672757776656191659
-axiom http.bodyStreamRead_implOk 8748272548706710597
-axiom http.mux_handlerOk_okP 425526369510153519
-axiom http.reqURL_okP 4174706133474964463
-axiom http.requestTooLarge_implOk 1636357919546051557
-axiom http.respRead_implOk 7252138362147677132
-axiom http.respWriteHeader_implOk 3319315702315658094
-axiom http.respWrite_implOk 7494147628095201256
+axiom http.WithContext_implOk 18008195852519849487
+axiom http.bodyRead_implOk 11046699825507568132
+axiom http.bodyStreamRead_implOk 17307669132630274370
+axiom http.mux_handlerOk_okP 6597252028774100143
+axiom http.requestTooLarge_implOk 8434451397743325657
+axiom http.respRead_implOk 15831229284165871716
+axiom http.respWriteHeader_implOk 16632949322563662974
+axiom http.respWrite_implOk 15148722001228037999
 axiom otelgrpc.NewServerHandler.implOk 3313885118336456544
 axiom pbAuthDisableRequestT_reg 11668424442619174046
 axiom pbAuthDisableResponseT_reg 12821773742141274376
@@ -158,9 +155,9 @@ axiom pbPutRequestT_reg 3712289332428228597
 axiom pbPutResponseT_reg 5264055414405486900
 axiom pbRangeRequestT_reg 510104307286044570
 axiom pbRangeResponseT_reg 10098669835461710559
-axiom pbTxnRequestT_reg 7273316875496264430
+axiom pbTxnRequestT_reg 11395771984709907652
 axiom pbTxnResponseT_reg 17275162431380741825
-axiom probing.NewHandler.implOk 962503667654200790
+axiom probing.NewHandler.implOk 11296721131882998370
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
@@ -193,7 +190,6 @@ opaque http.srvHandedRaw
 opaque http.srvReqCtxRaw
 opaque http.transportErrRaw
 opaque http.transportOkRaw
-opaque http.urlOf
 opaque promSrvMetricsRaw
 opaque promUnaryIc
 opaque streamRepModelOf

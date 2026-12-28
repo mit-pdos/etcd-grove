@@ -511,7 +511,7 @@ theorem EtcdServer.LeaseRenew.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     EtcdServer.LeaseRenew.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr γl ctx cd tok id n m
-  wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, Hetok, #Hlib, #HtokC, #Hnet, #Hcause, HRD, #Hpool,
+  wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, Hetok, #Hlib, #Hspc, #HtokC, #Hnet, #Hcause, HRD, #Hpool,
     Htok, Hlgr, Hrrd, %Hbound, #Hprt⟩
   ihave #HpoolB := lease.lessorRdPoolB_intro γl Hbound $$ Hpool
   -- `errors.IsCtxErr` takes `context`'s initialization (errors-is-axioms, 2026-11-22)

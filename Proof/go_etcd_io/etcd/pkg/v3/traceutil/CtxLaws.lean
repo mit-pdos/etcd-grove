@@ -31,33 +31,20 @@ variable [sem : go.Semantics]
 variable [package_sem : context.Assumptions]
 
 /-- **A `*cancelCtx` child of `context.Background()` carries no trace** (M2's freeze repair,
-`notes/m2-plan.md`): its `Value(TraceKey{})` is not `&cancelCtxKey`, so `cancelCtx.Value` asks its
-parent (`value(c.Context, key)`), `Background()`, whose `Value` returns `nil`. From the parent field
-(`ctxField c ↦□ Background()`, which Perennial's `WithCancel` spec does not export: this lemma
-unfolds Perennial's context code, pending the law that a derived context's `Value` delegates to its
-parent, `notes/perennial-changes.md`). -/
+`notes/m2-plan.md`): `Background()`'s. -/
 theorem traceutil.ctxTraceIs_cancelCtx_background (c : Loc) :
-    isPkgInit (PROP := IProp GF) pkg_id.context ∗
-      _root_.Perennial.context.ctxField c ↦□ (interface.ok _root_.Perennial.context.backgroundCtxVal : GoInterface) ⊢
+    _root_.Perennial.context.ctxField c ↦□ (interface.ok _root_.Perennial.context.backgroundCtxVal : GoInterface) ⊢
       traceutil.ctxTraceIs (GF := GF)
         (interface.mk (go.GoType.PointerType context.cancelCtx.ty) #c) none := by
-  iintro ⟨#Hpkg, #Hf⟩
-  iunfold traceutil.ctxTraceIs
-  imodintro
-  iintro %Φ HΦ
-  wp_method_call
-  wp_auto
-  wp_func_call
-  wp_auto
-  ihave Hinv : iprop(c_ptr ↦ (GoInterface.ok _root_.Perennial.context.backgroundCtxVal) ∗
-      key_ptr ↦ traceutil.traceKeyVal) $$ [c key]
-  · iframe
-  wp_for Hinv
-  icases Hinv with ⟨c, key⟩
-  wp_auto
-  wp_for_post
-  iapply HΦ
-  ipureintro; left; rfl
+  iintro #Hf
+  iapply traceutil.ctxTraceIs_nil
+  iapply _root_.Perennial.context.ctxValue_cancel c _root_.Perennial.context.backgroundCtxVal _ _ (by
+    intro ki h
+    simp only [traceutil.traceKeyVal, interface.mkOk, GoInterface.ok.injEq] at h
+    subst h
+    unfold traceutil.TraceKey.ty; simp)
+  iframe #
+  iapply _root_.Perennial.context.ctxValue_background
 
 /-- **`WithCancel(Background())`, carrying no trace** (M2's freeze repair): `context.WithCancelBackground`'s
 statement (`Spec/context/WithCancelBackground.lean`) but for its `context.bgCancelChild` conjunct (k8s 7f-4,
