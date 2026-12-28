@@ -24,18 +24,6 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io
 section pure
 variable [GooseExts]
 
-/-- (I-R) The boot log's entries are conf entries (`srvBootLogOk`: `Type' = 1`), so a prefix of it is
-(`srvRestM_restartAt`'s second arm). -/
-theorem bootTake_typ (ps : List w64) (b : List EntryM) (hps : srvBootLogOk ps b) (n : Nat) :
-    ∀ m ∈ (b.take n).map EntryModel.ofM, m.typ ≠ W32 0 := by
-  intro m hm
-  obtain ⟨e, he, rfl⟩ := List.mem_map.1 hm
-  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem (List.mem_of_mem_take he)
-  obtain ⟨-, -, hkk⟩ := hps
-  obtain ⟨-, -, hty, -⟩ := hkk k _ (List.getElem?_eq_getElem hk)
-  change b[k].Type' ≠ W32 0
-  rw [hty]; first | word | simp | decide
-
 /-- (I-N) **The members' bounds at a restart from the recovered prefix** (`srvMemOk` at `k0 ≤ |A|`): the applied
 members' ids the first `|A|` boot voters (`restart_window`) are voters, and all of them once the log holds the
 boot log. -/
@@ -96,7 +84,8 @@ prefix. -/
 theorem restart_window (γ : SrvRaft) (A : List EntryModel) :
     srvRaftLogInv (GF := GF) ⟨γ, [], W64 0⟩ ∗ srvRLogLb ⟨γ, [], W64 0⟩ A ⊢
       |={⊤}=> ⌜srvMemIds (W64 0) γ.boot (min A.length γ.boot.length) A = GMap.listToSet (γ.vs.take A.length) ∧
-        (A.length < γ.boot.length → A = (γ.boot.take A.length).map EntryModel.ofM) ∧
+        (A.length < γ.boot.length → A = (γ.boot.take A.length).map EntryModel.ofM ∧
+          ∀ m ∈ A, restBootAdd m) ∧
         γ.cl.bootVoters = γ.vs ∧ γ.cl.bootLen = γ.boot.length ∧ srvBootLogOk γ.vs γ.boot ∧ γ.vs.Nodup⌝ := by
   letI := srvStor (GF := GF) γ
   iintro ⟨#Hinv, #HA⟩
@@ -107,7 +96,7 @@ theorem restart_window (γ : SrvRaft) (A : List EntryModel) :
   icases Hi with ⟨-, #Hcl, -, -, -, #Hb, %Hok⟩
   ihave %Hp := srvRLogLb_prefix ⟨γ, [], W64 0⟩ (γ.boot.map EntryModel.ofM) A $$ [$Hb $HA]
   iunfold srvClusterOk at Hcl
-  icases Hcl with ⟨-, -, -, -, -, -, -, -, %Hbl, -⟩
+  icases Hcl with ⟨-, -, -, -, -, -, -, -, %Hbl, -, -, -, %Hbcc⟩
   obtain ⟨-, -, Hbo, -⟩ := Hok
   imodintro; ipureintro
   simp only [List.nil_append] at hS
@@ -119,6 +108,7 @@ theorem restart_window (γ : SrvRaft) (A : List EntryModel) :
       rw [List.length_map] at this
       omega
     · exact hp
+  refine ⟨?_, fun m hm => srvBootLog_restAdd Hbo (fun e he cc hd => Hbcc e he cc hd) m (hp.subset hm)⟩
   obtain ⟨R, hR⟩ := hp
   rw [List.map_take, ← hR, List.take_left' rfl]
 
@@ -148,7 +138,7 @@ theorem restart_confView (γ : SrvRaft) (i : w64) (A : List EntryModel) (D : bac
     exact List.mem_of_mem_take hx
   by_cases hlt : A.length < γ.boot.length
   · -- inside the bootstrap batch: the boot prefix, boot-pending
-    have hA := hpfx hlt
+    have hA := (hpfx hlt).1
     have hi : uint.nat i < (⟨γ, [], W64 0⟩ : ServerRaftNames).raft.cl.bootLen := by
       show uint.nat i < γ.cl.bootLen
       rw [hiA, hbl]; exact hlt

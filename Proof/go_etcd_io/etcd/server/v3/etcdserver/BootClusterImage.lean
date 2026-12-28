@@ -139,14 +139,9 @@ theorem restart_clusterImageOk (γ : ServerRaftNames) (A : List EntryModel) (hpr
     have hAe : A = (γ.raft.boot.take A.length).map EntryModel.ofM := by
       have h1 := List.prefix_iff_eq_take.1 hA
       rw [List.map_take]; exact h1
-    have hall := srvBootLog_all γ.raft.vs γ.raft.boot hps hbcc
-    have hconf : ∀ m ∈ A, m.typ ≠ W32 0 := by
-      rw [hAe]
-      intro m hm
-      obtain ⟨e, he, rfl⟩ := List.mem_map.1 hm
-      have hty := (hall e (List.mem_of_mem_take he)).1
-      simp only [EntryModel.ofM, hty]; decide
-    rw [← restModelAt_bk_conf (W64 0) γ.raft.boot A.length A hconf, restModelAt_eq_take]
+    have hadd : ∀ m ∈ A, restBootAdd m :=
+      fun m hm => srvBootLog_restAdd hps hbcc m (hA.subset hm)
+    rw [← restModelAt_bk_boot (W64 0) γ.raft.boot A.length A hadd, restModelAt_eq_take]
     generalize A.length = k at hAe
     subst hAe
     have hbcc' : ∀ e ∈ γ.raft.boot.take k, ∀ cc, ccDecodeV1 e.Data' = some cc →

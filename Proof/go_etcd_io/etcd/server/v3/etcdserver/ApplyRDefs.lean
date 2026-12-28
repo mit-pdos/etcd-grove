@@ -316,7 +316,7 @@ theorem restReplay_memPeers (γr : ReadNames) {k0 : Nat} (rp : RestartPt) (G : L
   exact foldMem_peerURLs _ _ k
 
 /-- (k0, ledger 2026-12-12) **A committed log's rest buckets do not depend on the start index**: inside the boot log
-every entry is a conf change (`restModelAt_bk_conf`), past it the boot log's entries put back every boot member
+every entry is a fresh add (`restModelAt_bk_boot`), past it the boot log's entries put back every boot member
 (`restModelAt_catch`), so the buckets of `restModelAt … k0` are `restModel`'s. What the merged snapshot's image
 (`mergedImgM`, the model's buckets) takes of the apply thread's rest state. -/
 theorem restModelAt_bk_inv (γr : ReadNames) (k0 : Nat) (L : List EntryModel)
@@ -341,13 +341,8 @@ theorem restModelAt_bk_inv (γr : ReadNames) (k0 : Nat) (L : List EntryModel)
     obtain ⟨-, hnd, hbo, -⟩ := Hok
     rw [restModelAt_catch γr.raft.raft.vs γr.raft.raft.boot k0 R hbo hnd Hurl (fun e he cc hd => Hbcc0 e he cc hd)]
   · obtain ⟨-, -, hbo, -⟩ := Hok
-    apply restModelAt_bk_conf
-    intro m hm
-    have hm' : m ∈ γr.raft.raft.boot.map EntryModel.ofM := hpb.subset hm
-    obtain ⟨e, he, rfl⟩ := List.mem_map.1 hm'
-    obtain ⟨k, hk⟩ := List.getElem?_of_mem he
-    have hty1 := (hbo.2.2 k e hk).2.2.1
-    simp only [EntryModel.ofM, hty1]; decide
+    apply restModelAt_bk_boot
+    exact fun m hm => srvBootLog_restAdd hbo (fun e he cc hd => Hbcc0 e he cc hd) m (hpb.subset hm)
 
 /-- (k0, ledger 2026-12-12) **A committed log at least as long as the boot log has the model's rest state whatever the
 start index** (`restModelAt_catch`): what the received snapshot's recovered members take (`applySnapshot`'s `hcatch`). -/

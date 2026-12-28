@@ -3186,12 +3186,12 @@ theorem NewServer.wp_proofRCore
             iintro %hlm
             exact absurd hlm Hlmr
       -- (member-start lead 23a) at the recovered prefix (`srvRestM_restartAt`): past the bootstrap batch, or inside it
-      -- with the log the boot log's prefix (conf entries only, `bootTake_typ`)
+      -- with the log restricted to the initial voter adds
       iapply (srvRestM_restartAt (k0 := min (uint.nat i) γ.boot.length) _ ρ.rd A D d M bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot)))
         (W64 0) γ.boot rfl hpre Hc0 (by rw [HρRaft])
         (by
           by_cases hlt : A.length < γ.boot.length
-          · right; rw [HwPfx hlt]; exact bootTake_typ _ _ HwBo _
+          · exact Or.inr (HwPfx hlt).2
           · left; exact Nat.le_of_eq (Nat.min_eq_right (by rw [HiA]; omega)).symm)
         HbkR
         (fun h => Hng h))

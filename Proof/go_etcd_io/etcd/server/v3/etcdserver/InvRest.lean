@@ -443,27 +443,26 @@ theorem take_min_full {α : Type _} (l : List α) (n m : Nat) (hl : l.length = m
     l.take (min n m) = l := by
   rw [Nat.min_eq_right h]; exact List.take_of_length_le (by omega)
 
-/-- A conf change's effect on the buckets is a function of the buckets (`ccValidOn` reads only them). -/
-theorem ccRest_bk_congr [GooseExts] (v3 : Bool) (cc : ConfChangeM) (r1 r2 : apply.RestM)
-    (h : r1.bk = r2.bk) : (ccRest v3 cc r1).bk = (ccRest v3 cc r2).bk := by
-  unfold ccRest
-  by_cases hc : v3 = true ∧ membership.ccValidOn r2.bk cc = true
-  · have hc1 : v3 = true ∧ membership.ccValidOn r1.bk cc = true := by rw [h]; exact hc
-    rw [if_pos hc1, if_pos hc]
-    by_cases h0 : cc.type = W32 0
-    · rw [if_pos h0, if_pos h0]; simp only [apply.RestM.putIn_bk, h]
-    · rw [if_neg h0, if_neg h0]
-      by_cases h1 : cc.type = W32 1
-      · rw [if_pos h1, if_pos h1]; simp only [apply.RestM.putIn_bk, apply.RestM.delIn_bk, h]
-      · rw [if_neg h1, if_neg h1]; exact h
-  · have hc1 : ¬ (v3 = true ∧ membership.ccValidOn r1.bk cc = true) := by rw [h]; exact hc
-    rw [if_neg hc1, if_neg hc]; exact h
+/-- A bootstrap entry installs the member carried in the log. Promotion also
+    uses AddNode but has to preserve the existing member's other fields. -/
+def restBootAdd [GooseExts] (e : EntryModel) : Prop :=
+  e.typ = W32 1 ∧ ∃ cc, ccDecodeV1 e.data = some cc ∧ cc.type = W32 0 ∧
+    membership.ccIsPromote cc.context = false
 
-/-- **A log of conf entries changes the buckets as `restModel` does.** No unconditional form holds: a normal entry's
-attribute update (`apply.restUpdateAttrs`) reads the in-memory members, so a member absent from `restModelAt`'s writes
-no bucket. -/
-theorem restModelAt_bk_conf [GooseExts] (c0 : w64) (b : List EntryM) (k : Nat) (L : List EntryModel)
-    (h : ∀ m ∈ L, m.typ ≠ W32 0) : (restModelAt c0 b k L).bk = (restModel c0 b L).bk := by
+/-- At startup the members already in memory can differ. A bootstrap add
+    validates against the buckets and writes the member from its context. -/
+theorem restEntry_bk_congr_boot [GooseExts] (c0 : w64) (m : EntryModel) (hm : restBootAdd m)
+    (r1 r2 : apply.RestM) (h : r1.bk = r2.bk) :
+    (restEntry c0 m r1).bk = (restEntry c0 m r2).bk := by
+  obtain ⟨ht, cc, hd, hty, _⟩ := hm
+  have ht' : m.typ ≠ W32 0 := by rw [ht]; decide
+  simp only [restEntry, ht', ↓reduceIte, hd, ccRest, hty, h]
+  split <;> simp only [apply.RestM.putIn_bk, h]
+
+/-- The recovered prefix and a fresh start agree on the buckets throughout
+    bootstrap. Once bootstrap ends, use equality of the whole rest state. -/
+theorem restModelAt_bk_boot [GooseExts] (c0 : w64) (b : List EntryM) (k : Nat) (L : List EntryModel)
+    (h : ∀ m ∈ L, restBootAdd m) : (restModelAt c0 b k L).bk = (restModel c0 b L).bk := by
   unfold restModelAt restModel
   suffices H : ∀ (r1 r2 : apply.RestM), r1.bk = r2.bk →
       (L.foldl (fun r m => restEntry c0 m r) r1).bk = (L.foldl (fun r m => restEntry c0 m r) r2).bk from
@@ -473,12 +472,8 @@ theorem restModelAt_bk_conf [GooseExts] (c0 : w64) (b : List EntryM) (k : Nat) (
   | cons m L ih =>
     intro r1 r2 hb
     rw [List.foldl_cons, List.foldl_cons]
-    refine ih (fun m' hm' => h m' (List.mem_cons_of_mem _ hm')) _ _ ?_
-    unfold restEntry
-    rw [if_neg (h m List.mem_cons_self), if_neg (h m List.mem_cons_self)]
-    cases ccDecodeV1 m.data with
-    | none => exact hb
-    | some cc => exact ccRest_bk_congr _ cc r1 r2 hb
+    exact ih (fun m' hm' => h m' (List.mem_cons_of_mem _ hm')) _ _
+      (restEntry_bk_congr_boot c0 m (h m List.mem_cons_self) r1 r2 hb)
 
 /-- A put in another bucket leaves a bucket. -/
 theorem putIn_other (r : apply.RestM) (n k v n' : GoString) (h : n ≠ n') :

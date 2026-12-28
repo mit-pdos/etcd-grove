@@ -586,6 +586,15 @@ theorem srvBootLog_all (ps : List w64) (b : List EntryM) (hps : srvBootLogOk ps 
   obtain ⟨-, hix, hty, cc, hd, -, -⟩ := hkk k _ (List.getElem?_eq_getElem hk)
   exact ⟨hty, by rw [hix]; omega, cc, hd, hbcc _ he cc hd⟩
 
+/-- The shared bootstrap policy supplies the exact entry shape used for
+    bucket agreement, including the exclusion of promotion. -/
+theorem srvBootLog_restAdd {ps : List w64} {b : List EntryM} (hps : srvBootLogOk ps b)
+    (hbcc : ∀ e ∈ b, ∀ cc, ccDecodeV1 e.Data' = some cc → ccAddOk (GMap.listToSet ps) cc)
+    (m : EntryModel) (hm : m ∈ b.map EntryModel.ofM) : restBootAdd m := by
+  obtain ⟨e, he, rfl⟩ := List.mem_map.mp hm
+  obtain ⟨ht, _, cc, hd, h⟩ := srvBootLog_all ps b hps hbcc e he
+  exact ⟨ht, cc, hd, h.1, membership.ccIsPromote_of _ _ _ h.2.2.1⟩
+
 /-- The saved ids of a prefix of the boot log are distinct. -/
 theorem bootSaved_take_nodup (b : List EntryM) (j : Nat) (h : ((bootSaved b).map (·.id)).Nodup) :
     ((bootSaved (b.take j)).map (·.id)).Nodup := by

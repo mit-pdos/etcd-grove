@@ -117,15 +117,6 @@ variable [go_gctx : GoGlobalContext]
 
 /-! ### Finding 1: the boot log's first entry writes -/
 
-/-- A conf entry's step changes the buckets as a function of the buckets. -/
-theorem restEntry_bk_congr_conf (c0 : w64) (m : EntryModel) (hm : m.typ ≠ W32 0) (r1 r2 : apply.RestM)
-    (h : r1.bk = r2.bk) : (restEntry c0 m r1).bk = (restEntry c0 m r2).bk := by
-  unfold restEntry
-  simp only [hm, ↓reduceIte]
-  cases ccDecodeV1 m.data with
-  | none => exact h
-  | some cc => exact ccRest_bk_congr _ cc r1 r2 h
-
 /-- (I-L, finding 1) **The boot log's first entry writes the `members` bucket**, whatever the start window `k`: at a
 start with stored index `0` it is applied with `v3` (its index `1` is above `0`), and it is an `AddNode` that
 validates against the empty `members` bucket of the first start's buckets (`boot_step` from `bootInv_start`), so it
@@ -141,10 +132,11 @@ theorem restModelAt_first_bk_ne (ps : List w64) (b : List EntryM) (k : Nat) (e :
   have hok := hbcc e (List.mem_of_getElem? he) cc hd
   have hst := boot_step ps [] e ⟨restBootBk, ∅⟩ (bootInv_start ps) hty (by rw [hix]; omega) cc hd hok
     (by simp [bootSaved]) (by simp [bootSaved]) (by simp [bootSaved]) (by simp [bootSaved])
-  have htyne : (EntryModel.ofM e).typ ≠ W32 0 := by simp only [EntryModel.ofM, hty]; decide
+  have hadd : restBootAdd (EntryModel.ofM e) :=
+    ⟨hty, cc, hd, hok.1, membership.ccIsPromote_of _ _ _ hok.2.2.1⟩
   have h1 : (restModelAt (W64 0) b k [EntryModel.ofM e]).bk =
       (restEntry (W64 0) (EntryModel.ofM e) ⟨restBootBk, ∅⟩).bk :=
-    restEntry_bk_congr_conf _ _ htyne _ _ rfl
+    restEntry_bk_congr_boot _ _ hadd _ _ rfl
   have h2 : (restModelAt (W64 0) b k []).bk = restBootBk := rfl
   rw [h1, h2]
   intro heq

@@ -176,11 +176,10 @@ theorem srvRule_boot_next (ps : List w64) (b : List EntryM) (k : Nat) (e : Entry
   refine ⟨cm,hd,hct,hid,?_⟩
   have hb : (restModelAt (W64 0) b 0 ((b.take k).map EntryModel.ofM)).bk =
       (restModel (W64 0) b ((b.take k).map EntryModel.ofM)).bk := by
-    apply restModelAt_bk_conf
+    apply restModelAt_bk_boot
     intro m hm
-    obtain ⟨x,hx,rfl⟩ := List.mem_map.1 hm
-    have ht' := (srvBootLog_all ps b hps hbcc x (List.mem_of_mem_take hx)).1
-    simp [EntryModel.ofM, ht']
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hm
+    exact srvBootLog_restAdd hps hbcc _ (List.mem_map.mpr ⟨x, List.mem_of_mem_take hx, rfl⟩)
   have hs := srvMemIds_snoc_cc (W64 0) b 0 ((b.take k).map EntryModel.ofM) (EntryModel.ofM e)
     cm (by simp [EntryModel.ofM,ht]) hd (by simp [EntryModel.ofM,hidx]; word) hct
   rw [hb] at hs

@@ -26,14 +26,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- (I-R) **The buckets of the recovered prefix's model are the full boot's** when the start is past the boot log, or
-when the log holds conf entries only (a restart inside the bootstrap batch: the image's log is a prefix of the boot
-log, every entry a conf change, `srvBootLogOk`): `restModelAt_full`, `restModelAt_bk_conf`. -/
+/-- Inside the bootstrap batch only the initial voter adds have executed.
+    Past bootstrap both models start with all founders in memory. -/
 theorem restModelAt_bk_of (c0 : w64) (b : List EntryM) (k : Nat) (L : List EntryModel)
-    (h : b.length ≤ k ∨ ∀ m ∈ L, m.typ ≠ W32 0) : (restModelAt c0 b k L).bk = (restModel c0 b L).bk := by
+    (h : b.length ≤ k ∨ ∀ m ∈ L, restBootAdd m) : (restModelAt c0 b k L).bk = (restModel c0 b L).bk := by
   rcases h with h | h
   · rw [restModelAt_full _ _ _ _ h]
-  · exact restModelAt_bk_conf _ _ _ _ h
+  · exact restModelAt_bk_boot _ _ _ _ h
 
 open backend in
 def restartKit (secured : Bool) (M : auth.AuthMode) (γB : BNames) (r : Data) : IProp GF :=
@@ -53,13 +52,13 @@ open backend in
 /-- (I-R; `srvRestM_restart` at any `k0`) **The apply thread's rest buckets at a restart from the recovered prefix**:
 as `srvRestM_restart`, with the cluster's members at the recovered prefix's model (`restModelAt c0 boot k0 A`) and the
 image's buckets (`bkRestAtNAL`, stated at the full boot's model) carried over when the start is past the boot log or
-the log holds conf entries only (`restModelAt_bk_of`). -/
+the log holds only bootstrap adds (`restModelAt_bk_of`). -/
 theorem srvRestM_restartAtFor (secured : Bool) (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (D : Data)
     (d : mvcc.KBReal) (M : auth.AuthMode) (cl : Loc) (H : apply.RestM → IProp GF)
     (c0 : w64) (boot : List EntryM)
     (hRO : E.RO = srvRestOwnAtH secured M d.γB cl H) (hpre : γr.raft.pre = []) (hc0 : γr.kv.c0 = c0)
     (hboot : γr.raft.raft.boot = boot)
-    (hk : boot.length ≤ k0 ∨ ∀ m ∈ A, m.typ ≠ W32 0)
+    (hk : boot.length ≤ k0 ∨ ∀ m ∈ A, restBootAdd m)
     (HbkR : bkRestAtNAL E.mt (appliedTableM γr A) γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A) D)
     (hng : E.lg = false → (appliedTableM γr A).ids = []) :
     restartKit secured M d.γB
@@ -124,7 +123,7 @@ theorem srvRestM_restartAt (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A :
     (c0 : w64) (boot : List EntryM)
     (hRO : E.RO = srvRestOwnH M d.γB cl H) (hpre : γr.raft.pre = []) (hc0 : γr.kv.c0 = c0)
     (hboot : γr.raft.raft.boot = boot)
-    (hk : boot.length ≤ k0 ∨ ∀ m ∈ A, m.typ ≠ W32 0)
+    (hk : boot.length ≤ k0 ∨ ∀ m ∈ A, restBootAdd m)
     (HbkR : bkRestAtNAL E.mt (appliedTableM γr A) γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A) D)
     (hng : E.lg = false → (appliedTableM γr A).ids = []) :
     rbOwnIn d.γB (kitSet M)
