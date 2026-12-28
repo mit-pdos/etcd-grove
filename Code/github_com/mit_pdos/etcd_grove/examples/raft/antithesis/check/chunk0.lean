@@ -528,7 +528,7 @@ structure MemResult [GooseExts] where
   ElAt' : TermInts
   Chain' : GoSlice
   TermLen' : TermInts
-  Viol' : Set'
+  Viol' : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Set'
 
 noncomputable instance MemResult.zero_val [GooseExts] : ZeroVal MemResult :=
   ⟨MemResult.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
@@ -614,7 +614,7 @@ structure onDisk [GooseExts] where
   ll' : TermLogs
   ch' : GoSlice
   tl' : TermInts
-  vi' : Set'
+  vi' : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Set'
 
 noncomputable instance onDisk.zero_val [GooseExts] : ZeroVal onDisk :=
   ⟨onDisk.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
@@ -824,8 +824,8 @@ noncomputable instance equals_unfold_Event [GooseExts] [GoGlobalContext] :
 
 structure Config [GooseExts] where
   mk ::
-  Server' : Set'
-  InitVoters' : Set'
+  Server' : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Set'
+  InitVoters' : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Set'
   Bootstrapped' : Bool
 
 noncomputable instance Config.zero_val [GooseExts] : ZeroVal Config :=
@@ -959,7 +959,7 @@ structure State [GooseExts] where
   Reads' : GoSlice
   Chain' : GoSlice
   TermLen' : TermInts
-  Viol' : Set'
+  Viol' : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Set'
 
 noncomputable instance State.zero_val [GooseExts] : ZeroVal State :=
   ⟨State.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
@@ -1078,8 +1078,8 @@ noncomputable instance equals_unfold_Entry [GooseExts] [GoGlobalContext] :
 
 structure Conf [GooseExts] where
   mk ::
-  In' : Set'
-  Out' : Set'
+  In' : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Set'
+  Out' : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Set'
 
 noncomputable instance Conf.zero_val [GooseExts] : ZeroVal Conf :=
   ⟨Conf.mk zeroValDef zeroValDef⟩
