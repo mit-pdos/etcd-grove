@@ -281,6 +281,9 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
   iunfold Stage1.mainBooted at Hgen
   rw [← hl]
   icases Hgen with ⟨#Hcf, %R, %qc, %D, %γb, %γm, %ds, %hD, #Hos, #Hsi, HD, Hrun⟩
+  ihave %hla : ⌜(memberClD c d bl).γ.lans = true⌝ $$ []
+  · iapply etcdstart.clusterFacts_lans
+    iexact Hcf
   have hok : cfgArgsOk (memberArgCfg cv) := by rw [hcv]; exact (configOf_argsOk Hd hmem cv.Cluster').1
   obtain ⟨hargs, hst, hP⟩ := mainArgs_startPremises (GF := etcdDistGF) (hG := hG) (d.members.map peerOf) hok lvl
   have hdir : go!"/tmp/etcd-grove-data/" ++ cv.Name' ++ go!".etcd" = memberDataDir (memberNameD d i) := by
@@ -314,7 +317,7 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
     errReadable_ne_nil (etcdmain.serving_memberID _)
     (Robust.memberStartedRow_stopping c d i lm d.cfg.auth true (some (Stage1.memberDf c backup L)) (server.needPub lm g) false L high) (hStart γm ds) (Robust.memberStartedRow_level1 c d i lm _ true _ (server.needPub lm g) false L high)
     (Robust.memberServedRow_level1 c d i lm _ true _ (server.needPub lm g) false L high)
-    (Stage1.newPeerHandler_linked c d bl i Hd m hm d.cfg.auth hs Hmux true _ (server.needPub lm g) false L ht high)
+    (Stage1.newPeerHandler_linked c d bl i Hd m hm hla d.cfg.auth hs Hmux true _ (server.needPub lm g) false L ht high)
     (Stage1.serveClients_linkedKeepalive c d bl i Henv hs g backup false Svc L ht (by unfold etcdSteps at hb; omega) cv.Client' high hS Hmux (embed.ServeClientsLaws.holds Svc))
     runtime.GOMAXPROCS.law_holds runtime.NumCPU.law_holds
   have hstart := etcdmain.startEtcd.wp_atArgs (GF := etcdDistGF) (hG := hG) _ _ _ _ _
