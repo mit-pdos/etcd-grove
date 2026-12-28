@@ -136,7 +136,7 @@ theorem EtcdGrove.zap.nopLoggerVal_ok (l : Loc) (v : _root_.Perennial.go_uber_or
 no upper-case letter is the word itself (its spec, `strings.lowersTo`), whose first byte is a letter and
 whose other bytes are letters. -/
 theorem EtcdGrove.zap_wp_normalizeScheme_file (hTL : EtcdGrove.strings.ToLower.spec (GF := GF) (hG := hG)) :
-    {{ (True : IProp GF) }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.strings }}
       (App (Val (@! _root_.Perennial.go_uber_org.zap.normalizeScheme)) (Val #(go!"file")))
     {{ RET (PairV #(go!"file") #interface.nil); True }} := by
   wp_start
@@ -169,10 +169,10 @@ theorem EtcdGrove.zap_wp_normalizeScheme_file (hTL : EtcdGrove.strings.ToLower.s
 file sink registered by `RegisterSink`, under the registry's fresh mutex, `normalizeScheme("file")`
 succeeding and the map holding no factory yet). -/
 theorem EtcdGrove.zap_wp_newSinkRegistry_init (hTL : EtcdGrove.strings.ToLower.spec (GF := GF) (hG := hG)) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.sync }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ isPkgInit (PROP := IProp GF) pkg_id.strings }}
       (App (Val (@! _root_.Perennial.go_uber_org.zap.newSinkRegistry)) (Val #()))
     {{ (sr : Loc), RET #sr; True }} := by
-  wp_start as #Hsync
+  wp_start as ⟨#Hsync, #Hstrings⟩
   wp_auto
   wp_apply wp_map_make1 (K := GoString) (V := GoFunc) as %m Hm
   try wp_auto

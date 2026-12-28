@@ -6061,7 +6061,8 @@ SPECIAL[_Z]['alloc_types'].update({'_sinkRegistry': 'Loc'})
 SPECIAL[_Z]['before'].update({
     '_sinkRegistry': ['try wp_auto',
                       'wp_apply (EtcdGrove.zap_wp_newSinkRegistry_init EtcdGrove.strings.ToLower.wp_proof) $$ '
-                      '{Hd:sync} as %srl -',
+                      '[{Hd:sync} {Hd:strings}] as %srl -',
+                      '· iframe #',
                       'try wp_auto'],
 })
 # (prove-logutil, 2026-11-28) logutil's package variables, translated (until then `DefaultZapLoggerConfig`'s
@@ -6191,7 +6192,7 @@ SPECIAL[_Z]['pre'][_i:_i] = [
     'no upper-case letter is the word itself (its spec, `strings.lowersTo`), whose first byte is a letter and',
     'whose other bytes are letters. -/',
     'theorem EtcdGrove.zap_wp_normalizeScheme_file (hTL : EtcdGrove.strings.ToLower.spec (GF := GF) (hG := hG)) :',
-    '    {{ (True : IProp GF) }}',
+    '    {{ isPkgInit (PROP := IProp GF) pkg_id.strings }}',
     '      (App (Val (@! _root_.Perennial.go_uber_org.zap.normalizeScheme)) (Val #(go!"file")))',
     '    {{ RET (PairV #(go!"file") #interface.nil); True }} := by',
     '  wp_start',
@@ -6224,10 +6225,10 @@ SPECIAL[_Z]['pre'][_i:_i] = [
     'file sink registered by `RegisterSink`, under the registry\'s fresh mutex, `normalizeScheme("file")`',
     'succeeding and the map holding no factory yet). -/',
     'theorem EtcdGrove.zap_wp_newSinkRegistry_init (hTL : EtcdGrove.strings.ToLower.spec (GF := GF) (hG := hG)) :',
-    '    {{ isPkgInit (PROP := IProp GF) pkg_id.sync }}',
+    '    {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ isPkgInit (PROP := IProp GF) pkg_id.strings }}',
     '      (App (Val (@! _root_.Perennial.go_uber_org.zap.newSinkRegistry)) (Val #()))',
     '    {{ (sr : Loc), RET #sr; True }} := by',
-    '  wp_start as #Hsync',
+    '  wp_start as ⟨#Hsync, #Hstrings⟩',
     '  wp_auto',
     '  wp_apply wp_map_make1 (K := GoString) (V := GoFunc) as %m Hm',
     '  try wp_auto',
