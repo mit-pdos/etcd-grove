@@ -7,6 +7,8 @@
 // status 2 and Go's panic message. The argument and JSON parsing is not translated: a trusted gap
 // (review F15); the Lean statement's program is client.MainDeployment applied to the deployment's
 // Go value. The workload's client machines run cmd/node.
+// For Backup, provision client.BackupDir(member.Client) as a private root
+// containing only an empty subdirectory named out before starting the client.
 package main
 
 import (

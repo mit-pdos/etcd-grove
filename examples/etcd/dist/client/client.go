@@ -37,12 +37,14 @@ package client
 
 import (
 	"context"
+	"os"
 	"time"
 
 	"go.uber.org/zap"
 
 	clientv3 "go.etcd.io/etcd/client/v3"
 
+	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/backup"
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/deployment"
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
 )
@@ -206,8 +208,31 @@ func MainReady(w deployment.Workload, eps []string, nodes []string, heps []strin
 		return RunKube(eps)
 	case deployment.Quota:
 		return RunQuota(eps)
+	case deployment.Backup:
+		return RunBackup(eps[0])
 	}
 	return ended("unknown workload")
+}
+
+// BackupDir is a root of the stable orchestrator's private disk. The
+// launcher supplies only an empty out directory under it. Its suffix is
+// a checked IPv4:port endpoint, unique in the deployment.
+func BackupDir(addr string) string { return "/tmp/etcd-grove-backup-" + addr }
+
+// RunBackup compares the raw MVCC histories once Save succeeds. Like the
+// health client it only uses direct connections. Restore runs with
+// etcd's optional internal verification disabled.
+func RunBackup(addr string) Result {
+	if !deployment.AddrOk(addr) {
+		return ended("invalid backup address")
+	}
+	if proxyEnvSet() || os.Getenv("ETCD_VERIFY") != "" {
+		return ended("backup requires a direct connection and ETCD_VERIFY unset")
+	}
+	if !backup.Run(addr, BackupDir(addr)) {
+		return ended("Save failed")
+	}
+	return checked()
 }
 
 // MainDeployment is workload j's orchestrator machine of the deployment d (Lean: clientProg d j):

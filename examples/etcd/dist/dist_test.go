@@ -561,6 +561,7 @@ func TestWellFormedKube(t *testing.T) {
 		// they run alone, with auth on
 		{Workload{Kind: deployment.Auth}, false}, {Workload{Kind: deployment.AuthLease}, false},
 		{Workload{Kind: deployment.AuthAdmin}, false},
+		{Workload{Kind: deployment.Backup}, false}, // this test has three voters
 		{kube, false},
 	} {
 		n++
@@ -571,7 +572,7 @@ func TestWellFormedKube(t *testing.T) {
 		}
 	}
 	named := 0
-	for k := deployment.Kind(0); k <= deployment.Quota; k++ {
+	for k := deployment.Kind(0); k <= deployment.Backup; k++ {
 		if k.String() != "unknown" {
 			named++
 		}
@@ -579,11 +580,11 @@ func TestWellFormedKube(t *testing.T) {
 	if n != named {
 		t.Errorf("%d kinds tried beside kube, %d exist", n, named)
 	}
-	ws := []Workload{{Kind: deployment.Quota + 1}}
+	ws := []Workload{{Kind: deployment.Backup + 1}}
 	if _, err := RandomDeployment("wfk", 3, addr, ws, testNodes(ws)); err == nil {
-		t.Error("the kind after quota's passed")
+		t.Error("the kind after backup's passed")
 	}
-	if deployment.Kube.String() != "kube" || (deployment.Quota+1).String() != "unknown" {
+	if deployment.Kube.String() != "kube" || (deployment.Backup+1).String() != "unknown" {
 		t.Error("kube's name")
 	}
 }

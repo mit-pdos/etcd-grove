@@ -112,9 +112,10 @@ type Cluster struct {
 	nodes    [][]*robust.Machine // nodes[j][c] is at d.Nodes[j][c]
 	machines []*robust.Machine   // every machine of the deployment: the network faults'
 
-	proxy     *robust.Machine
-	proxyAddr string
-	readCount int
+	backupLink string
+	proxy      *robust.Machine
+	proxyAddr  string
+	readCount  int
 }
 
 // Result is a run's outcome: each workload's result line (in the workloads' order), and the first
@@ -191,6 +192,27 @@ func NodeMachines(n *robust.Network, ws []Workload) ([][]*robust.Machine, [][]st
 	return nms, addrs, nil
 }
 
+// The backup disk belongs to the stable client, independent of every
+// restartable member. Never replace an existing link or directory.
+func linkBackup(work, addr string) (string, error) {
+	base, err := filepath.Abs(work)
+	if err != nil {
+		return "", err
+	}
+	root, err := os.MkdirTemp(base, "backup-")
+	if err != nil {
+		return "", err
+	}
+	if err := os.Mkdir(filepath.Join(root, "out"), 0o700); err != nil {
+		return "", err
+	}
+	link := client.BackupDir(addr)
+	if err := os.Symlink(root, link); err != nil {
+		return "", err
+	}
+	return link, nil
+}
+
 // Start starts the deployment d in the run r on the network n, whose first len(d.Members)
 // machines ms are the members' and whose machines nodes are d's client machines (nodes[j][c] at
 // d.Nodes[j][c]: NodeMachines): it writes d to the run's work directory (the file every machine's
@@ -233,6 +255,14 @@ func Start(d Deployment, r *robust.Run, n *robust.Network, ms []*robust.Machine,
 			return nil, err
 		}
 		mb.Args = []string{RoleServer, c.file, strconv.Itoa(i)}
+	}
+	for _, w := range d.Workloads {
+		if w.Kind == deployment.Backup && WellFormed(d) == nil {
+			c.backupLink, err = linkBackup(r.Work(), d.Members[0].Client)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
 	if err := g.Start(); err != nil {
 		return nil, err
@@ -368,8 +398,12 @@ func (c *Cluster) await() error {
 	return nil
 }
 
-// Stop removes the members' links (the run's Stop kills the members and removes their disks).
+// Stop removes the backup and member links (the run's Stop kills the members and removes their disks).
 func (c *Cluster) Stop() {
+	if c.backupLink != "" {
+		os.Remove(c.backupLink)
+		c.backupLink = ""
+	}
 	for _, m := range c.d.Members {
 		name := m.Name + ".etcd"
 		os.Remove(filepath.Join(etcdstart.DataBase, name))
