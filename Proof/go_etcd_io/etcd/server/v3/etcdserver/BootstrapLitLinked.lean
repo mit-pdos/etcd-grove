@@ -37,9 +37,9 @@ variable [snap_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.s
 -- (net/http's, transport's and io's `Assumptions`, which the net/http axioms take, follow from the package's: its
 -- translation imports them, transitively)
 
-/-- `bootstrap.rtQ` at the literal record: `transport.NewTimeoutTransport.implOk`. -/
+/-- `bootstrap.rtQ` at the literal record: `transport.NewTimeoutTransport.implOkP`. -/
 theorem bootstrap.rtQ_lit : bootstrap.rtQ (GF := GF) (hG := hG) httpPredsLit :=
-  transport.NewTimeoutTransport.implOk
+  transport.NewTimeoutTransport.implOkP
 
 /-- `bootstrap.peerGetQ` at the literal record: `http.ClientGet_implOk`, `http.ReadAll_resp_okP`,
 `http.RespClose_implOk`. -/

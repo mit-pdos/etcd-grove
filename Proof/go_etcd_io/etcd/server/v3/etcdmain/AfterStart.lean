@@ -1,8 +1,6 @@
 /-
-**The statements after `startEtcd` never return** (`etcdmain.afterStart.law`), from what `startEtcd` returns (`etcdmain.startRet`), over the specs of what it
-calls, `NOTIFY_SOCKET` unset (`etcdmain.notifySocketUnset`, `AfterStartDefs.lean`) and the law `types.URLs.String.law` (translated by name only): an error
-is printed and the program exits, or a started server is waited for. (p2-su-after, 2026-12-25; p2-serveclients, 2026-12-28: `HandleInterrupts` and
-`notifySystemd` by their specs, in place of laws) Lean-first.
+**The statements after `startEtcd` never return** (`etcdmain.afterStart.law`), from what `startEtcd` returns (`etcdmain.startRet`), over the laws of
+`AfterStartDefs.lean`: an error is printed and the program exits, or a started server is waited for. (p2-su-after, 2026-12-25) Lean-first.
 -/
 module
 
@@ -39,9 +37,8 @@ variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Assu
 set_option maxHeartbeats 4000000 in
 theorem etcdmain.afterStart.law_holds (S : embed.CfgRefs → etcdmain.MainSt) (d : etcdmain.StartPick) (W : Loc → IProp GF)
     (hS : ∀ r0, etcdmain.startOk (S r0))
-    (hns : etcdmain.notifySocketUnset (GF := GF) (hG := hG))
-    (wp_HandleInterrupts : osutil.HandleInterrupts.spec (GF := GF) (hG := hG))
-    (wp_notifySystemd : etcdmain.notifySystemd.spec (GF := GF) (hG := hG))
+    (wp_HandleInterrupts : osutil.HandleInterrupts.law (GF := GF) (hG := hG))
+    (wp_notifySystemd : etcdmain.notifySystemd.law (GF := GF) (hG := hG))
     (wp_URLsString : types.URLs.String.law (GF := GF) (hG := hG))
     (wp_Exit : osutil.Exit.spec (GF := GF) (hG := hG))
     (wp_os_Exit : os.Exit.spec (GF := GF) (hG := hG))
@@ -69,13 +66,10 @@ theorem etcdmain.afterStart.law_holds (S : embed.CfgRefs → etcdmain.MainSt) (d
   icases HQ with (⟨%he, #Hdc, %e, %srv, %γ, #Herrc, -⟩ | ⟨%he, Her⟩)
   · subst he
     try wp_auto
-    ihave %hlg := zapLoggerOk_ne_null lg $$ Hlg
-    ihave #Hos : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.osutil $$ []
-    · iPkgInit
     wp_apply wp_HandleInterrupts lg $$ []
-    · iframe #; ipureintro; exact hlg
+    · iframe #
     try wp_auto
-    wp_apply wp_notifySystemd lg hns $$ []
+    wp_apply wp_notifySystemd lg $$ []
     · iframe #
     try wp_auto
     ihave #Hdc1 := Hdc
@@ -214,7 +208,7 @@ theorem etcdmain.afterStart.law_holds (S : embed.CfgRefs → etcdmain.MainSt) (d
           wp_apply wp_Warn lg _ _ $$ []
           · iframe #
           try wp_auto
-        wp_apply wp_URLsString _ _ hlen $$ [] as %us -
+        wp_apply wp_URLsString _ _ hlen hplain $$ [] as %us -
         · iframe #
         try wp_auto
         wp_if_destruct
