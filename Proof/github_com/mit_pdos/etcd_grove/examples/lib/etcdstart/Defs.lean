@@ -273,14 +273,15 @@ the storage registry they name), for its configuration and URLs meeting `Uok`, a
 contexts `ctxs`, the bound `N` and the directory `dir` (see the file header). (2026-11-03, the
 whole-`bootOk` review, C: the initial cluster's member names valid UTF-8, a conjunct here since
 2026-11-02, Q8, moved into the contract's precondition, `bootCfgFresh`, with the other
-configuration conditions `bootstrap` needs.) -/
+configuration conditions `bootstrap` needs.) (2026-12-28) At the read mode `true`, the one a member with auth off uses
+(`memberBoot`'s `au = false`), where `bootstrap` is proved (`wp_bootstrap`); until then at every mode. -/
 def bootPremise (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs : List (List w8))
     (dir : w64 → List GoString) (token name : GoString) (Uok : BootURLs → Prop) (id : w64) :
     IProp GF :=
   iprop(□ ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft),
       ⌜cfgOk token name cfg ∧ Uok U ∧
         γ.vs = ps ∧ γ.rule = srvRule (W64 0) bootLog ∧ γ.boot = bootLog⌝ -∗
-      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContract cfg U γ id ctxs N dir)
+      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractFAt true iprop(emp) cfg U γ id ctxs N dir)
 
 instance bootPremise_persistent (N : Nat) (ps : List w64) (bootLog : List EntryM)
     (ctxs : List (List w8)) (dir : w64 → List GoString) (token name : GoString)
@@ -306,7 +307,14 @@ instance bootPremiseF_persistent (R : IProp GF) (N : Nat) (ps : List w64) (bootL
     Persistent (bootPremiseF (GF := GF) R N ps bootLog ctxs dir token name Uok id) := by
   unfold bootPremiseF; infer_instance
 
-/-- `bootPremise` at any frame (`bootstrapContractF_of`). -/
+/-- `bootPremise` is `bootPremiseF` at no frame. -/
+theorem bootPremise_eq (N : Nat) (ps : List w64) (bootLog : List EntryM)
+    (ctxs : List (List w8)) (dir : w64 → List GoString) (token name : GoString)
+    (Uok : BootURLs → Prop) (id : w64) :
+    bootPremise (GF := GF) N ps bootLog ctxs dir token name Uok id =
+      bootPremiseF (GF := GF) iprop(emp) N ps bootLog ctxs dir token name Uok id := rfl
+
+/-- `bootPremise` at any frame (`bootstrapContractFAt_frame`). -/
 theorem bootPremiseF_of (R : IProp GF) (N : Nat) (ps : List w64) (bootLog : List EntryM)
     (ctxs : List (List w8)) (dir : w64 → List GoString) (token name : GoString)
     (Uok : BootURLs → Prop) (id : w64) :
@@ -318,8 +326,7 @@ theorem bootPremiseF_of (R : IProp GF) (N : Nat) (ps : List w64) (bootLog : List
   imodintro
   iintro %cfg %U %γ %Hp
   letI : MemStorReg GF := ⟨γ.reg⟩
-  iapply (bootstrapContractFAt_of (GF := GF) true R cfg U γ id ctxs N dir)
-  iapply (bootstrapContractF_of (GF := GF) R cfg U γ id ctxs N dir)
+  iapply (bootstrapContractFAt_frame (GF := GF) true R cfg U γ id ctxs N dir)
   iapply H
   ipureintro; exact Hp
 
@@ -332,7 +339,7 @@ theorem bootPremise_of (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs :
     (Hc : ∀ cfg, cfgOk token name cfg → cfgOk' cfg) (Hu : ∀ U, Uok U → Uok' U) :
     (□ ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft),
       ⌜cfgOk' cfg ∧ Uok' U ∧ γ.vs = ps ∧ γ.rule = srvRule (W64 0) bootLog ∧ γ.boot = bootLog⌝ -∗
-      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContract cfg U γ id ctxs N dir) ⊢
+      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractFAt true iprop(emp) cfg U γ id ctxs N dir) ⊢
       bootPremise (GF := GF) N ps bootLog ctxs dir token name Uok id := by
   iintro #H
   iunfold bootPremise

@@ -45,7 +45,6 @@ axiom auth.redactToken.implOk 8487582957784208541
 axiom auth.tokenSimple.genTokenPrefix.implOk 7753975802624874533
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
-axiom bootstrap.wp_proofOne 1976690353980132039
 axiom context.WithValue.wp_core 17828242031325267059
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom fmt.SscanfWalName.implOk 1721552954577139686
@@ -77,6 +76,7 @@ axiom io.PipeWriter.CloseWithError.wp_proof 2597053053231332084
 axiom leasehttp.ClientDo.implOk 7957212947905707661
 axiom leasehttp.transportErr_notLeaseNotFoundP 8849939304015240732
 axiom membership.RaftCluster.String.implOk 3573832818108184804
+axiom netutil.normalizeHost.implOk 18082904782890706408
 axiom os.Getpagesize.implOk 5786832145342143509
 axiom otelgrpc.NewServerHandler.implOk 9224760307686370645
 axiom pbAuthDisableRequestT_reg 11668424442619174046

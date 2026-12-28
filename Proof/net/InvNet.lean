@@ -47,12 +47,9 @@ open Iris Iris.BI Net
 
 /-- **The program's closed-world claim on the address `addr`** (exclusive; see the file header).
 
-Known limitation (W1, 2026-11-26, `notes/axiom-review/phase7-w1.md` §3.3): `bootstrap.wp_proofUnserved`
-rests on this predicate's opacity (inside `netListenerAt`) and its single producer, `goose_adequacy_start`
-(2026-11-28: its claims exclude every responder at the lent addresses only while `addrClaim` is held once
-per address; it takes the addresses' loopback form, which excludes a proxy, as its own premise
-`netAddrLit`). A change that gives `addrClaim` a definition, a law or another producer must re-review it
-(until 2026-12-17 also the members' no-refusal axioms). -/
+Known limitation (W1, 2026-11-26, `notes/axiom-review/phase7-w1.md` §3.3): until 2026-12-28 the axiom
+`bootstrap.wp_proofUnserved` rested on this predicate's opacity (inside `netListenerAt`) and its single producer,
+`goose_adequacy_start`; that axiom is gone (`bootstrap` is proved over the cluster's network, `bootNetOk`). -/
 axiom addrClaim {GF : BundledGFunctors} [GooseExts] (addr : GoString) : IProp GF
 
 -- (#84 S3, 2026-12-04) `httpProtoFree addr`, the axiomatized exclusive right to fix `addr`'s HTTP protocol (D39a,
