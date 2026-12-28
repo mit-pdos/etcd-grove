@@ -44,7 +44,7 @@ theorem mvccpb.KeyValue.PbModelDecodeField.wp_proof
   intro l c b dq bs num typ depth hnum htyp
   wp_start as ⟨Hst, Hb⟩
   iunfold kvDecSt at Hst
-  icases Hst with ⟨%sv, Hl, Hk, Hv, %Hs, Hu, Hucap⟩
+  icases Hst with ⟨%sv, Hl, Hk, Hv, %Hs, Hu, Hucap, Hkc⟩
   obtain ⟨N, hN⟩ : ∃ N, uint.nat num = N := ⟨_, rfl⟩
   obtain ⟨T, hT⟩ : ∃ T, uint.nat typ = T := ⟨_, rfl⟩
   rw [hN, hT]
@@ -86,7 +86,7 @@ theorem mvccpb.KeyValue.PbModelDecodeField.wp_proof
          icases Hr with ⟨%Hok, Hbody, Hw⟩
          obtain ⟨rfl, hn⟩ := Hok
          wp_auto
-         wp_apply wp_CopyBytesOrNil $$ [$Hbody] as %s2 ⟨Hs2, Hbody, -⟩
+         wp_apply wp_CopyBytesOrNil $$ [$Hbody] as %s2 ⟨Hs2, Hbody, -, Hs2c⟩
          ihave Hb := Hw $$ Hbody
          try wp_auto
          iapply HΦ

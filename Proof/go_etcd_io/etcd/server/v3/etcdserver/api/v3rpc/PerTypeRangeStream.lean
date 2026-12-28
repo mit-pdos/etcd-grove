@@ -369,7 +369,7 @@ theorem treeWp_kvD (k : KvC) (Φ : val → IProp GF) :
   iapply (treeWp_ptr_fupd (V := mvccpb.KeyValue))
   simp only [kvTreeD, treeWp, treeWpL]
   iapply treeWp_bytes
-  iintro %ksl %Hks Hks -
+  iintro %ksl %Hks Hks Hkc
   repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
   iapply treeWp_bytes
   iintro %vsl %Hvs Hvs -
@@ -387,7 +387,7 @@ theorem treeWp_kvD (k : KvC) (Φ : val → IProp GF) :
   iapply H
   unfold kvDecSt
   iexists _
-  iframe Hp Hks Hvs Hus Huc
+  iframe Hp Hks Hvs Hus Huc Hkc
   ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
 
 open Iris.ProofMode in

@@ -1,5 +1,5 @@
 /-
-`pbcodec.CopyBytesOrNil(v)`: a fresh copy of `v`'s bytes, owned (nil if `v` is empty: the real
+`pbcodec.CopyBytesOrNil(v)`: a fresh copy of `v`'s bytes, owned with its capacity (nil if `v` is empty: the real
 `Unmarshal`'s value of a proto3 `bytes` field, which has no presence: the post says so, `vs = [] → s = slice.nil`). `v` is only read. Lean-first
 (#37 S4.1).
 -/
@@ -30,7 +30,8 @@ abbrev CopyBytesOrNil.spec : Prop :=
   ∀ (v : GoSlice) (dq : DFrac) (vs : List w8),
   {{ (v ↦*{dq} vs : IProp GF) }}
     (App (Val (@! models_lab.pbcodec.CopyBytesOrNil)) (Val #v))
-  {{ (s : GoSlice), RET #s; s ↦* vs ∗ v ↦*{dq} vs ∗ ⌜vs = [] → s = slice.nil⌝ }}
+  {{ (s : GoSlice), RET #s; s ↦* vs ∗ v ↦*{dq} vs ∗ ⌜vs = [] → s = slice.nil⌝ ∗
+      ownSliceCap w8 s (DFrac.own 1) }}
 
 end spec
 

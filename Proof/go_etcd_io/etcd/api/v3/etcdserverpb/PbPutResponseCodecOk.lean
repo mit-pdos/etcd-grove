@@ -226,7 +226,7 @@ theorem pbPutRespC_ownedOk
   try dsimp only [pbPutRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   -- decC ⊢ |={E}=> ownC
-  · intro l (c : PutRespC) E; exact pbOwned_dec_of_ent .rfl E
+  · intro l (c : PutRespC) E; exact putRespDecC_own l c E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.PutResponse) : IProp GF) ⊢ putRespAny l
