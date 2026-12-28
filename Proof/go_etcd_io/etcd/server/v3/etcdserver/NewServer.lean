@@ -3695,7 +3695,7 @@ theorem NewServer.wp_proofGAt
       cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa iprop(emp) HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb) $$ [Ha Hpre]
   · isplitl [Ha]
     · iexact Ha
-    -- (2026-11-27) `bootstrap`'s contract at the empty frame (`bootstrapContractF_of`)
+    -- (2026-11-27) `bootstrap`'s contract at the empty frame
     icases Hpre with ⟨Hlslot', #Hpkg', Htok', #Hfg', #Hlcp', #Hboot', Htail⟩
     isplitl [Hlslot']; · iexact Hlslot'
     isplitr; · iexact Hpkg'
@@ -3703,9 +3703,7 @@ theorem NewServer.wp_proofGAt
     isplitr; · iexact Hfg'
     isplitr; · iexact Hlcp'
     isplitr
-    · iapply (bootstrapContractFAt_of (GF := GF) (!ρ.rd.kv.au) iprop(emp) cfg U γ id ctxs N dir)
-      iapply (bootstrapContractF_of (GF := GF) iprop(emp) cfg U γ id ctxs N dir)
-      iexact Hboot'
+    · iexact Hboot'
     isplitr; · iempintro
     iexact Htail
   iintro !> %srv %err ⟨-, Hpost⟩

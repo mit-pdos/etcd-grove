@@ -114,7 +114,8 @@ theorem startMember.wp_proof
   · iframe
     iframe #
     isplitr
-    · iapply Hboot
+    · iapply (bootstrapContractFAt_ofC (GF := GF) _ iprop(emp) _ _ γ id ctxs N dir)
+      iapply Hboot
       ipureintro
       refine ⟨?_, HU, hvs, hrule, hboot⟩
       unfold cfgOk; simp [memberDataDir]

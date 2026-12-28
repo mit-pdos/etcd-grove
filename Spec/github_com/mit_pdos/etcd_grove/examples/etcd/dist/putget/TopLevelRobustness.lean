@@ -31,8 +31,8 @@ setting is unset or `off` (`Hfips`, at the machines' start: Go reads it once, at
 `crypto/internal/fips140`'s `init`, which raft's `crypto/rand` import reaches; another value panics there
 or turns on FIPS 140-3 mode, which the models do not describe; and with `only`, `crypto/sha1.Sum`, which
 computes the member id, panics). No named Iris assumption: `bootstrap`'s contract (`Hprem`, `bootstrapContract` at every
-ghost-state instance, until 2026-11-24) is the interim axiom `bootstrap.wp_proofOne` (`bootstrap.spec`
-at a one-member initial cluster of one URL; retired when #34 proves `bootstrap`); `bootMarshal` and the
+ghost-state instance, until 2026-11-24) is proved since 2026-12-28 (`wp_bootstrap`; in between an interim
+axiom); `bootMarshal` and the
 raft wrapper's contracts are axioms since 2026-11-24, `NewRaftLoggerZap.wp_proof`,
 `contention.NewTimeoutDetector.wp_proof` (a theorem since contention-noax, 2026-12-04; and `bootMarshal`'s was `proto.MarshalBootConfChange.wp_proof`
 until 2026-12-03, a theorem since, `proto.wp_MarshalBootConfChange`, #37 S3d). (`context`'s two classes `Hctx`,

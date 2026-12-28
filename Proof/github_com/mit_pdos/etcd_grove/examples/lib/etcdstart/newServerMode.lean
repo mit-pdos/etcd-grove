@@ -114,7 +114,8 @@ theorem newServerMode.wp_proof
   · iframe
     iframe #
     isplitr
-    · iapply Hboot
+    · rw [hau, Bool.not_false]
+      iapply Hboot
       ipureintro
       refine ⟨?_, HU, hvs, hrule, hboot⟩
       unfold cfgOk; simp [memberDataDir]
@@ -254,7 +255,8 @@ theorem newServerMode.wp_proofAt
     iframe
     iframe #
     isplitr
-    · iapply Hboot
+    · rw [hau, Bool.not_false]
+      iapply Hboot
       ipureintro
       refine ⟨?_, HU, hvs, hrule, hboot⟩
       unfold cfgOk; simp [memberDataDir]

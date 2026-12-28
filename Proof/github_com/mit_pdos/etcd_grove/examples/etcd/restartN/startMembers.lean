@@ -67,7 +67,7 @@ private theorem pre_split (N : Nat) (ms : List GMember) (ps : List w64) (bootLog
 /-- `peersFree` of the members, member by member. -/
 private theorem peersFree_eq (xs : List (GMember × MemberG GF)) :
     peersFree (GF := GF) (hG := hG) (xs.map (·.1)) = iprop([∗list] x ∈ xs, http.httpAddrFree x.1.Peer') := by
-  unfold peersFree etcdstart.addrsFree
+  unfold peersFree
   rw [List.map_map, BigSepL.bigSepL_map]
   rfl
 

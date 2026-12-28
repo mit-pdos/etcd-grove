@@ -66,6 +66,36 @@ theorem bootstrapContractFAt_of (rd : Bool) (R : IProp GF) (cfg : go_etcd_io.etc
   iintro %Lk %Ir
   iapply H $$ %Lk %Ir %rd
 
+/-- `bootstrapContract` (every mode, no frame) gives it at each mode and any frame. -/
+theorem bootstrapContractFAt_ofC (rd : Bool) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
+    (dir : w64 → List GoString) :
+    bootstrapContract (GF := GF) cfg U γ id ctxs N dir ⊢
+      bootstrapContractFAt (GF := GF) rd R cfg U γ id ctxs N dir :=
+  (bootstrapContractF_of R cfg U γ id ctxs N dir).trans (bootstrapContractFAt_of rd R cfg U γ id ctxs N dir)
+
+/-- **The contract with no frame is the contract at any frame `R`**, framed around the call. -/
+theorem bootstrapContractFAt_frame (rd : Bool) (R : IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
+    (dir : w64 → List GoString) :
+    bootstrapContractFAt (GF := GF) rd iprop(emp) cfg U γ id ctxs N dir ⊢
+      bootstrapContractFAt (GF := GF) rd R cfg U γ id ctxs N dir := by
+  iintro #H
+  iunfold bootstrapContractFAt at H
+  iunfold bootstrapContractFAt
+  imodintro
+  iintro %Lk %Ir %Φ !> ⟨HR, Hpre⟩ HΦ
+  iapply H $$ %Lk %Ir [Hpre] [HR HΦ]
+  · isplitr
+    · iempintro
+    iexact Hpre
+  iintro !> %b %err ⟨-, Hpost⟩
+  iapply HΦ
+  isplitl [HR]
+  · iexact HR
+  iexact Hpost
+
 end defs
 
 end EtcdGrove

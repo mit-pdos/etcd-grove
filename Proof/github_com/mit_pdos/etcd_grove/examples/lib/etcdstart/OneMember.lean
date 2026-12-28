@@ -79,7 +79,7 @@ def premises (name peer client : GoString)
       ⌜cfgOk name name cfg ∧ urls1 name peer client U ∧ γ.vs = [id] ∧
         γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
         γ.boot = LogEntry.toEntries boot 0⌝ -∗
-      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContract cfg U γ id ctxs N (dir1 peer id)))
+      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractFAt true iprop(emp) cfg U γ id ctxs N (dir1 peer id)))
 
 instance premises_persistent (name peer client : GoString) (N : Nat) (id : w64)
     (ctxs : List (List w8)) (boot : List LogEntry) :

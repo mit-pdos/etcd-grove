@@ -25,6 +25,7 @@ Its premises are `etcd_restart_robust_single_process.spec`'s (`Spec/.../examples
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.AdequacyMembers
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.all.MainChecked
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.all.TopLevelRobustness
@@ -181,18 +182,17 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     haveI : ReceiptBoundLe etcdGF (2 ^ 60) := ⟨by rw [HN]; omega⟩
     haveI : ReceiptBoundLe etcdGF (n + 1) := ⟨by rw [HN]; omega⟩
     iintro #Hinit Htok - ⟨Hms, -⟩
-    -- (premises to axioms, 2026-11-27) restartN's and restart1's contracts from the interim bootstrap axioms
-    -- (until then in the premises `Hprem₅`, `HpremR`; restartN's first starts, `bootstrap.wp_proofUnserved`)
+    -- (premises to axioms, 2026-11-27) restartN's and restart1's contracts: the first starts' from the proved
+    -- `wp_bootstrap` (2026-12-28), the restarts' from the interim axiom `bootstrap.wp_proofRestart`
     ihave #Hsrvpkg : isPkgInit (PROP := IProp etcdGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
     · iPkgInit
-    -- (#85 fsCtx, 2026-12-10) the interim bootstrap axioms' premise `bootFs.fsCtx.law`, from the closed theorem's `etcdFsNoErr`
-    have hCe : bootFs.fsCtx.law (GF := etcdGF) := ⟨_, backend.theFs_eq etcdGF (ne := etcdFsNoErr)⟩
+    haveI : backend.FsNoErrAll := etcdFsNoErr
     ihave #Hp5 := etcd_restartN.premises_of_specs
-      (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_unservedLit) hCe
+      (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrap)
       (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_restartLit)
       (uint.nat k₅) n ids₅ ps₅ ctxs₅ boot₅ Hfips Hbf₅ Hbg₅
       (by rw [etcdstart.membersOf_length, Hlen₅]) $$ Hsrvpkg
-    ihave #HpR := etcd_restart1.premises_of_specs (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_oneLit) hCe
+    ihave #HpR := etcd_restart1.premises_of_specs (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrap)
       (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_restartLit) n rId ctxsR bootR Hfips HbgR $$ Hsrvpkg
     unfold etcd_all.etcdStarts
     icases Hms with ⟨Hms5, HmsR⟩
@@ -233,18 +233,17 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     haveI : ReceiptBoundLe etcdGF (2 ^ 60) := ⟨by rw [HN]; omega⟩
     haveI : ReceiptBoundLe etcdGF (n + 1) := ⟨by rw [HN]; omega⟩
     iintro #Hinit Htok - -
-    -- (premises to axioms, 2026-11-27) restartN's and restart1's contracts from the interim bootstrap axioms
-    -- (until then in the premises `Hprem₅`, `HpremR`; restartN's first starts, `bootstrap.wp_proofUnserved`)
+    -- (premises to axioms, 2026-11-27) restartN's and restart1's contracts: the first starts' from the proved
+    -- `wp_bootstrap` (2026-12-28), the restarts' from the interim axiom `bootstrap.wp_proofRestart`
     ihave #Hsrvpkg : isPkgInit (PROP := IProp etcdGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
     · iPkgInit
-    -- (#85 fsCtx, 2026-12-10) the interim bootstrap axioms' premise `bootFs.fsCtx.law`, from the closed theorem's `etcdFsNoErr`
-    have hCe : bootFs.fsCtx.law (GF := etcdGF) := ⟨_, backend.theFs_eq etcdGF (ne := etcdFsNoErr)⟩
+    haveI : backend.FsNoErrAll := etcdFsNoErr
     ihave #Hp5 := etcd_restartN.premises_of_specs
-      (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_unservedLit) hCe
+      (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrap)
       (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_restartLit)
       (uint.nat k₅) n ids₅ ps₅ ctxs₅ boot₅ Hfips Hbf₅ Hbg₅
       (by rw [etcdstart.membersOf_length, Hlen₅]) $$ Hsrvpkg
-    ihave #HpR := etcd_restart1.premises_of_specs (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_oneLit) hCe
+    ihave #HpR := etcd_restart1.premises_of_specs (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrap)
       (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_restartLit) n rId ctxsR bootR Hfips HbgR $$ Hsrvpkg
     have hM := hMain hG n k₅ ids₅ ps₅ ctxs₅ boot₅ rId ctxsR bootR (srvLevels_of_max HT)
       Hlen₅ Hbf₅ HbfR (by unfold bootWB backend.wbInit; omega) Hbuq Hdbo Hmux

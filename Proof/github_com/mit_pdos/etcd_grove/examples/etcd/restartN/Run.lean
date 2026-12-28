@@ -287,7 +287,6 @@ theorem Run.wp_proof
   wp_start as ⟨#Hzlg, Hss, Htok, #Hprem⟩
   iunfold premises at Hprem
   icases Hprem with ⟨#Hbps, #HbRs⟩
-  ihave #Hbps := Hbps $$ %hk
   -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s bytes at the
   -- bootstrap log's conf changes, from its trust-boundary spec and the log's bytes (`Hbf.wire`)
   ihave #Hpp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
@@ -359,6 +358,7 @@ theorem Run.wp_proof
   ihave Hfrs : [∗list] m ∈ members k, memberFreshRes m.Name' ⟨some m.Peer', none⟩ γn $$ [Hfr0 Hfrs]
   · rw [hms]; iapply BigSepL.bigSepL_cons.2; iframe
   -- each member with its ghost names and its premises; its restart facts
+  ihave #Hbps := Hbps $$ %γn %(⟨hk, hγn2, by rw [hγn2]; exact Hdok⟩) Hnet
   ihave Hpres := memberPres_of N (members k) ps (LogEntry.toEntries boot 0) ctxs
     (dirN (members k) ids) Φs γn (members k) gs ids hgids hglen $$ Hbps Hnet Hbs Hfrs
   icases pres_restartFacts N (members k) ps (LogEntry.toEntries boot 0) ctxs
