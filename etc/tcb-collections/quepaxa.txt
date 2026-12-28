@@ -5,7 +5,7 @@
 # proposer's results (QuePaxa/Proof/raxos/{Replica,Proxy,Proposer}/Results.lean), the driver's link
 # (examples/quepaxanet/Link.lean) and the top level (examples/quepaxanet/TopLevelRobustness.lean:
 # `quepaxa_robust`, every deployment, no premise but the fips140 GODEBUG condition). Its axioms (plan
-# §9): the message registrations (1-8), the main tree's gRPC and `sync.Map` trust boundary (9-17 and
+# §9; its message registrations, 1-8, are proved now): the main tree's gRPC and `sync.Map` trust boundary (9-17 and
 # the shared opaques), protobuf's MarshalPb/UnmarshalPb, grpc's initializer's (`grpclog.initFuncsOk`,
 # `proto.EqualStatus`), the kept library axioms (gob's and yaml.v2's initializers, `math/rand.Seed`,
 # `fmt.Println`) and go-redis's initializer under the fips140 condition (§7 Q8, rabia's decision).

@@ -17,9 +17,6 @@ The records exist at `HasLC.hasLC` (the instance every registration is stated at
 table is empty. Each table has exactly the binders of its opaque, so the pin gate reads the constant itself off
 each witness.
 
-QuePaxa's registrations (`QuePaxa/Proof/raxos/replica/src/PerTypeConsensus.lean`) have their own table of the
-same names in that tree, which never imports this module (one environment loads one or the other).
-
 The Go message types: the fork's `api/etcdserverpb/rpc.pb.go` at the pin of `etc/goose.py`'s project `etcd`.
 -/
 module
