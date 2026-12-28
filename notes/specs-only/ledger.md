@@ -68977,3 +68977,13 @@ The two production deployment statements are unchanged.
 - **Spec and question.** `reflect.Append.spec` (an axiom until today) has no premise on the slice's length, and Go's `Append` panics when `len + 1` overflows an `int`.
 - **Evidence.** The spec owns a `[]Obj` in full, which has fewer than `2^47` elements (`objSlice_length_lt`), so the panic is out of reach; Go reaches it only with elements of size zero (`examples/axiomcx/reflectappend`). The old axiom was true. `notes/axiom-review/reflect-append.md`.
 - **Decision.** Proved with the old precondition. The premise `os.length + 1 < 2 ^ 63`, added earlier the same day with bounds in `listContractOk'`, `store.processListItem.spec` and `store.appendChunk.spec`, is removed. A spec over any element type would need it.
+
+### 2026-12-28, `snap.Snapshotter.SaveDBFrom`: a second save of a taken index
+
+- **Spec**: the axiom `snap.Snapshotter.SaveDBFrom.implOk`, through `snapDirBody` (`Proof/.../rafthttp/Net.lean`).
+- **Defect**: for an index saved and gone, `snapDirBody` keeps only `□ Rm i`. The claim on the file's name went to the taker, who holds it as free after the
+  rename onto the backend's path. A second save of the index links a file there, and the axiom says nothing about it.
+- **Evidence**: `examples/axiomcx/savedbrelink`: the Go program panics, and `Contradiction.lean` proves from the axiom that it does not.
+  `notes/axiom-review/savedbfrom-relink.md`.
+- **Change**: under design. The directory's invariant keeps a claim for these indices, and the taker's share goes back in the atomic step of the rename.
+- **Decision**: open. coordinator-E finds the direction right (#102 8158725836); the text of the definitions needs a yes.
