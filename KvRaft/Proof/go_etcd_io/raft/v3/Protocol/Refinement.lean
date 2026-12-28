@@ -100,6 +100,7 @@ local macro "rd_mono" : tactic => `(tactic| (
 section ghost
 variable [GooseExts]
 variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
+variable [LagMode]
 variable {md : Bool}
 
 theorem rdCount_replOk (id : w64) (s : PState) (ms : List Msg) (h : ∀ m ∈ ms, ReplOk id s m) :
@@ -363,7 +364,7 @@ private theorem isMessage_appResp (γ : RaftNames) (src dst term idx : w64) :
   · iexact Hi
 
 private theorem isMessage_appResp_rej (γ : RaftNames) (src dst term idx a b c : w64)
-    (H : γ.reBoot ≠ [] → (γ.reBoot.length : Int) < uint.Z idx ∧ 1 ≤ uint.Z c ∧
+    (H : γ.reNoSnap = true → (γ.reBoot.length : Int) < uint.Z idx ∧ 1 ≤ uint.Z c ∧
       uint.Z c ≤ uint.Z idx) :
     ⊢ ackFrag (GF := GF) γ src term (W64 0) -∗
       isMessage (GF := GF) γ (Msg.mk .appResp src dst term true idx a b c []) := by
@@ -1596,10 +1597,11 @@ theorem ownRaftGhost_step_win_reg (γ : RaftNames) (c : CfgM) (id : w64) (s : PS
     · ipureintro; intro _; rfl
   ihave #Hrecs2' : logRecs γ s2.base s2.log $$ []
   · rw [Hs2base]; iexact Hrecs2
-  have Hboot' : γ.reBoot <+: fp ++ s2.log ∧
-      (γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z s2.commit) := by
+  icases bootIn_nonfol γ id s _ (by rw [Hrole]; decide) $$ Hboot with %Hboot0
+  ihave #Hboot' : bootIn (GF := GF) γ id s2 (fp ++ s2.log) $$ []
+  · unfold bootIn; ileft; ipureintro
     rw [Hs2log, Hs2commit, ← List.append_assoc]
-    exact ⟨Hboot.1.trans (List.prefix_append _ _), Hboot.2⟩
+    exact ⟨Hboot0.1.trans (List.prefix_append _ _), Hboot0.2⟩
   ihave #Hwfrags' : ([∗map] t ↦ q ∈ <[s.term := granted s.votes]> wins,
       t ↪[γw]□ q ∗ campKey γ id t) $$ []
   · iapply (BigSepM.bigSepM_insert (Φ := fun t (q : GSet w64) => iprop(t ↪[γw]□ q ∗ campKey γ id t))
@@ -2248,8 +2250,8 @@ theorem ownRaftGhost_step_app_stale (γ : RaftNames) (id : w64) (s : PState) (m 
 
 variable [CrashGS GF] in
 variable [CrashGS GF] in
-/-- (2026-10-19, D21 M3) A follower's rejection of a leader's append, in a cluster with a non-empty
-bootstrap log, is of an index past the bootstrap log (both logs hold it, the follower's full log
+/-- (2026-10-19, D21 M3) A follower's rejection of a leader's append, in the no-snapshot mode (2026-12-28; until then in every
+cluster with a non-empty bootstrap log, false of a lagging joiner), is of an index past the bootstrap log (both logs hold it, the follower's full log
 starting with it), with a hint at least `1` (the walk stops at the bootstrap log's
 first entry, of term `1`, at most the leader's term at the index) and at most the index. -/
 theorem ownLogGhost_reject_ok (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : DurMaps)
@@ -2258,7 +2260,7 @@ theorem ownLogGhost_reject_ok (γ : RaftNames) (id : w64) (s : PState) (kl : Opt
     (Hnm : ¬ PlogMatches s.base s.log (entryID.mk m.logterm m.index))
     (Hh : RejHintOk s.base s.log m.index m.logterm hint) :
     ⊢ isMessage (GF := GF) γ m -∗ ownLogGhost γ id s kl W -∗
-      ⌜γ.reBoot ≠ [] → (γ.reBoot.length : Int) < uint.Z m.index ∧ 1 ≤ uint.Z hint ∧
+      ⌜γ.reNoSnap = true → (γ.reBoot.length : Int) < uint.Z m.index ∧ 1 ≤ uint.Z hint ∧
         uint.Z hint ≤ uint.Z m.index⌝ ∗ ownLogGhost γ id s kl W := by
   iintro #Hm Hlg
   icases isMessage_app_inv γ m Hty $$ Hm with ⟨-, -, ⟨%bL, %l, %fpL, #HlpL, %HlL, #HlfL, -⟩, -⟩
@@ -2293,8 +2295,13 @@ theorem ownLogGhost_reject_ok (γ : RaftNames) (id : w64) (s : PState) (kl : Opt
       ipureintro; intro _; exact Hp
     · ipureintro; intro h; exact absurd h Hi
   isplitr
-  · ipureintro
-    intro Hne
+  · by_cases Hns : γ.reNoSnap = true
+    rotate_left
+    · ipureintro; intro h; exact absurd h Hns
+    icases bootIn_mode γ id s _ (.inr Hns) $$ Hboot with %Hboot
+    ipureintro
+    intro _
+    have Hne : γ.reBoot ≠ [] := γ.noSnap_boot Hns
     have Hbl : 1 ≤ (γ.reBoot.length : Int) := by
       have := List.length_pos_iff.mpr Hne; omega
     have Hlok2 := Hlog_ok.2.1
@@ -3786,10 +3793,11 @@ theorem ownRaftGhost_step_propose (γ : RaftNames) (id : w64) (s : PState)
       unfold plogLastIndexZ at Hcl
       rw [List.length_append]; push_cast; omega)]
     iexact Hcmt
-  have Hboot' : γ.reBoot <+: fp ++ (pappend s nw).log ∧
-      (γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z (pappend s nw).commit) := by
+  icases bootIn_nonfol γ id s _ (by rw [Hrole]; decide) $$ Hboot with %Hboot0
+  ihave #Hboot' : bootIn (GF := GF) γ id (pappend s nw) (fp ++ (pappend s nw).log) $$ []
+  · unfold bootIn; ileft; ipureintro
     rw [show (pappend s nw).log = s.log ++ nw from rfl, ← List.append_assoc]
-    exact ⟨Hboot.1.trans (List.prefix_append _ _), Hboot.2⟩
+    exact ⟨Hboot0.1.trans (List.prefix_append _ _), Hboot0.2⟩
   ihave Hlg : ownLogGhost γ id (pappend s nw) kl (virt V πc) $$ [Hterms Htlog' Hwins]
   · unfold ownLogGhost
     iexists γm, terms, fp, γw, wins
@@ -5757,7 +5765,7 @@ theorem ownRaftGhost_step_campaign (γ : RaftNames) (c : CfgM) (id : w64) (s : P
   iunfold ownRaftGhost at Hown
   icases Hown with ⟨%γs, %V, %πc, %kl, H⟩
   iNamed H
-  icases ownLogGhost_campaign γ id s kl (virt V πc) Hrole Hnw $$ Hlg with
+  icases ownLogGhost_campaign γ id s kl (virt V πc) Hrole Hnw c Hin $$ Henv Hlg with
     ⟨%F, %Hcf, Hlg, #Hjc, #HrF, %HF, #Hvh, %fp0, %HF0, #Hfr0, #Hcm0⟩
   obtain ⟨Hcfree, Hcne⟩ := Hcf
   have Ht' : uint.Z (s.term + W64 1) = uint.Z s.term + 1 := by word

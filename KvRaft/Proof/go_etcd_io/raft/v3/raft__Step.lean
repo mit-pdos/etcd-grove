@@ -318,7 +318,7 @@ private theorem dispatch_AppResp {nc : Bool} (P : raft.Step.Postulates (GF := GF
     (md : GMode) (Hdh : ∀ s', DynHypFor md c m s s') (Hwf : NStateWf s)
     (Hty : m.Type' = MsgAppResp)
     (Hm : m.To' = id ∧ m.Term' ≠ W64 0 ∧ m.From' ≠ W64 0 ∧ (m.Reject' = true → m.From' ≠ id))
-    (Hnsb : s.gh.ns = true → γ.reBoot ≠ [])
+    (Hnsb : s.gh.ns = true → γ.reNoSnap = true)
     -- (2026-11-12, trace-check implementation step 3) `raft.Step.spec`'s premise
     (Hltr : m.Type' = MsgAppResp → s.gh.tr ≠ none → s.lt = W64 0)
     -- (antithesis parity B1, option (b)) not an append response `Step` records first (`XtRec`)
@@ -371,8 +371,8 @@ private theorem dispatch_AppResp {nc : Bool} (P : raft.Step.Postulates (GF := GF
       · icases isMessage_appResp_rej_inv γ (absMsg .appResp m ents) rfl hrj $$ Hmsg with %Hc
         ipureintro
         intro _ hns
-        have Hne := Hnsb hns
-        obtain ⟨h1, h2, h3⟩ := Hc Hne
+        have Hne := RaftNames.noSnap_boot (Hnsb hns)
+        obtain ⟨h1, h2, h3⟩ := Hc (Hnsb hns)
         have Hbl := List.length_pos_iff.mpr Hne
         exact ⟨by simp only [absMsg, absMsgFrom] at h1; omega, h2, h3, Ht1 Hne⟩
       · ipureintro; intro h; exact absurd h hrj
@@ -476,7 +476,7 @@ private theorem dispatch_AppRespX {nc : Bool} (P : raft.Step.Postulates (GF := G
     (md : GMode) (Hdh : ∀ s', DynHypFor md c m s s') (Hwf : NStateWf s)
     (Hty : m.Type' = MsgAppResp)
     (Hm : m.To' = id ∧ m.Term' ≠ W64 0 ∧ m.From' ≠ W64 0 ∧ (m.Reject' = true → m.From' ≠ id))
-    (Hnsb : s.gh.ns = true → γ.reBoot ≠ [])
+    (Hnsb : s.gh.ns = true → γ.reNoSnap = true)
     -- (2026-11-12, trace-check implementation step 3) `raft.Step.spec`'s premise
     (Hltr : m.Type' = MsgAppResp → s.gh.tr ≠ none → s.lt = W64 0)
     (Hxr : XtRec id m s) (Y A : GSet (w64 × w64))
@@ -536,8 +536,8 @@ private theorem dispatch_AppRespX {nc : Bool} (P : raft.Step.Postulates (GF := G
       · icases isMessage_appResp_rej_inv γ (absMsg .appResp m ents) rfl hrj $$ Hmsg with %Hc
         ipureintro
         intro _ hns
-        have Hne := Hnsb hns
-        obtain ⟨h1, h2, h3⟩ := Hc Hne
+        have Hne := RaftNames.noSnap_boot (Hnsb hns)
+        obtain ⟨h1, h2, h3⟩ := Hc (Hnsb hns)
         have Hbl := List.length_pos_iff.mpr Hne
         exact ⟨by simp only [absMsg, absMsgFrom] at h1; omega, h2, h3, Ht1 Hne⟩
       · ipureintro; intro h; exact absurd h hrj
@@ -1993,7 +1993,7 @@ theorem raft.Step.wp_proof
           fun f hf => by rw [hg] at hf; exact .inl hf, hAk⟩,
         Htm', Hresp', fun h => absurd h Hns, ⟨fun h => absurd h HtyApp, fun _ _ => Hlg⟩⟩
     iapply dispatch_AppRespX P Q γ c r id s ml m ents sn ctx rs Φ R Gout md Hdh0 Hwf Hty (Happresp Hty)
-      Hnl.boot Hltr Hxr Y A HdhY HYa HAa _Hpe $$ Hinit Hphys Hghost Hrest Hrec2 Hmi Hm' HG Hgates Hclose HΦ
+      (fun h => Hnl.1 ▸ h) Hltr Hxr Y A HdhY HYa HAa _Hpe $$ Hinit Hphys Hghost Hrest Hrec2 Hmi Hm' HG Hgates Hclose HΦ
   have Hnx : ¬ XtRec id m s := HxR
   ihave HΦ : ▷ stepPost γ md c r id s m Gout Φ $$ [HΦ Hlc]
   · inext
@@ -2165,7 +2165,8 @@ theorem raft.Step.wp_proof
     ihave #Hm' := Hmsg $$ %MsgType.appResp %(by rw [Hty]; exact mtypeOf_MsgAppResp) %(And.intro (by decide) (by decide))
     icases ghostRest_nsLink γ md c id s $$ Hrest with ⟨%Hnl, Hrest⟩
     ihave Hmi := msgInC_msgIn _ _ _ _ $$ Hmi
-    iapply dispatch_AppResp P Q γ c r id s ml m ents sn ctx rs Φ R Gout md Hdh Hwf Hty (Happresp Hty) Hnl.boot Hltr Hnx _Hpe
+    iapply dispatch_AppResp P Q γ c r id s ml m ents sn ctx rs Φ R Gout md Hdh Hwf Hty (Happresp Hty)
+      (fun h => Hnl.1 ▸ h) Hltr Hnx _Hpe
       $$ Hinit Hphys Hghost Hrest Hmi Hm' HG Hgates Hclose HΦ
   by_cases Hty : m.Type' = MsgHeartbeat
   · -- MsgHeartbeat: `dispatch_Heartbeat`.

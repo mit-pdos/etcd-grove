@@ -133,12 +133,17 @@ instance nodeBootUG_persistent (γ : Cluster) (N : Namespace) (ps : List w64) (c
     (id : w64) : Persistent (nodeBootUG (GF := GF) γ N ps ctxs id) := by
   unfold nodeBootUG; infer_instance
 
-/-- (etcd-dist D7, 2026-11-23) **`cluster_alloc_boot_impl_tr` over the global ghost state**: without
+/-- (2026-12-28, joining a bootstrapped cluster) **`cluster_alloc_boot_implG_tr` with slots for later
+members**: the voters `vs` found the cluster (its bootstrap log, its initial configuration, their
+`nodeBootUG`), and each id of `js` (distinct, not `0`, no voter) gets what a node that has never run
+owns, its durable state at `RaftState.init` and its vacant slot, and nothing of the bootstrap: it is in
+no configuration until the log adds it. The ids that may ever campaign are the voters and `js`.
+(etcd-dist D7, 2026-11-23) **`cluster_alloc_boot_impl_tr` over the global ghost state**: without
 `proto.Marshal`'s contract, each voter's `nodeBootUG` (`nodeBootU` but `bootMarshal`, a WP at the holder's
 heap). **A new cluster of client decisions with a bootstrap log**, of the voters `vs` (`InvNodeRule`'s
 `cluster_alloc` at a non-empty `boot`), (2026-11-11, trace-check S7 part 2) of the trace mode `tr`
 (`cluster_alloc_traced`; `cluster_alloc_boot_impl` is this at `none`). -/
-theorem cluster_alloc_boot_implG_tr (N : Namespace) (vs : List w64) (ctxs : List (List w8))
+theorem cluster_alloc_boot_join_implG_tr (N : Namespace) (vs js : List w64) (ctxs : List (List w8))
     (boot : List LogEntry) (dup : Bool) (sl : w64 → Option GName) (tr : Option GName) (E : CoPset)
     -- (raft-entsize §2) the bound on proposed data (`RaftNames.maxData`): at most `2^31`, and met
     -- by the bootstrap log's entries
@@ -148,19 +153,22 @@ theorem cluster_alloc_boot_implG_tr (N : Namespace) (vs : List w64) (ctxs : List
     -- choice, only with a bootstrap log
     (ns : Bool) (Hns0 : ns = true → boot ≠ []) :
     receiptBound GF ≤ 2 ^ 64 - 2 → vs ≠ [] → vs.Nodup → W64 0 ∉ vs → (vs.length : Int) < 2 ^ 62 →
+    js.Nodup → (∀ j ∈ js, j ∉ vs ∧ j ≠ W64 0) →
     BootLog vs ctxs boot →
     ⊢ |={E}=> ∃ γ,
         ⌜γ.raft.dup = dup ∧ γ.raft.reSnapLoc = sl ∧ γ.raft.reBoot.length = boot.length ∧
           γ.raft.reTrace = tr ∧ γ.raft.maxData = mxd ∧ γ.raft.reNoSnap = ns ∧
           γ.raft.reBoot = LogEntry.toEntries boot 0 ∧
-          (GMap.domSet γ.raft.reWins ∪ GMap.domSet γ.raft.reCamp) = GMap.listToSet vs⌝ ∗
+          (GMap.domSet γ.raft.reWins ∪ GMap.domSet γ.raft.reCamp) = GMap.listToSet (vs ++ js) ∧
+          γ.raft.reCfg = GMap.listToSet vs⌝ ∗
           ownCommittedOps (GF := GF) γ boot ∗
         ownReadCtxs γ ∅ ∗ isClusterU γ N ∗ ownConfDecisionsU γ ∅ ∗
         confAtU γ 0 (Membership.simple (GMap.listToSet vs)) ∗ ownSnapsMadeU γ [] ∗
         isCommittedLogLb γ boot ∗
-        [∗list] id ∈ vs, nodeBootUG γ N vs ctxs id ∗ raftStateU γ id RaftState.init ∗
-          nodeVacantU γ id := by
-  intro Hrb Hne Hnd Hnz Hlen HB
+        ([∗list] id ∈ vs, nodeBootUG γ N vs ctxs id ∗ raftStateU γ id RaftState.init ∗
+          nodeVacantU γ id) ∗
+        [∗list] id ∈ js, raftStateU γ id RaftState.init ∗ nodeVacantU γ id := by
+  intro Hrb Hne Hnd Hnz Hlen Hjnd Hj HB
   imod budget_alloc_boot (GF := GF) Hrb E with ⟨%bud, #Hbinv, #Htlb⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Loc) (V := CfgNames) with ⟨%tab, Htab⟩
   imod mono_list_own_alloc (GF := GF) ([] : List (w64 × List w8)) with ⟨%g, Hreg, -⟩
@@ -169,6 +177,12 @@ theorem cluster_alloc_boot_implG_tr (N : Namespace) (vs : List w64) (ctxs : List
   have Hwf := Hok.wf Hnd
   have Hcne := listToSet_ne_empty vs Hne
   have Hnz' : W64 0 ∉ GMap.listToSet vs := fun h => Hnz ((GMap.elem_of_list_to_set _ _).1 h)
+  have Hnzj : W64 0 ∉ GMap.listToSet (vs ++ js) := fun h => by
+    rcases List.mem_append.1 ((GMap.elem_of_list_to_set _ _).1 h) with h | h
+    · exact Hnz h
+    · exact (Hj _ h).2 rfl
+  have Hndj : (vs ++ js).Nodup :=
+    List.nodup_append.2 ⟨Hnd, Hjnd, fun a ha b hb hab => (Hj b hb).1 (hab ▸ ha)⟩
   have Hsz : GMap.size (GMap.listToSet vs) < 2 ^ 62 := by
     rw [GMap.size_list_to_set vs Hnd]; omega
   have Hv := memValid_simple (GMap.listToSet vs) Hcne Hsz
@@ -177,7 +191,7 @@ theorem cluster_alloc_boot_implG_tr (N : Namespace) (vs : List w64) (ctxs : List
   let dc := DynCfg.ofFold noDec (stOf c0) Hv.1
   ihave Hcl := api_alloc_client (GF := GF) N E (GMap.listToSet vs) vs ctxs boot bud md tab
     (some (DynCfg.all dc)) HB
-  imod ownRaftGhost_alloc_core_reg_tr E (GMap.listToSet vs) (GMap.listToSet vs) (some (DynCfg.all dc))
+  imod ownRaftGhost_alloc_core_reg_tr E (GMap.listToSet vs) (GMap.listToSet (vs ++ js)) (some (DynCfg.all dc))
     (fun _ _ => True) (LogEntry.toEntries boot 0) (W64 1) (allocOut N boot bud md tab) none
     (fun _ h => by cases h)
     ns (fun h => by
@@ -191,7 +205,7 @@ theorem cluster_alloc_boot_implG_tr (N : Namespace) (vs : List w64) (ctxs : List
     (fun b hb e he => by
       obtain ⟨e0, he0, hd⟩ := toEntries_data_mem he
       rw [hd]; exact HmxdB b hb e0 he0)
-    Hcne Hnz' Hwf
+    Hcne Hnzj Hwf
     (fun _ => by rw [show uint.Z (W64 1) = 1 from rfl]; exact Int.le_refl _)
     $$ Hcl with ⟨%γr, %Hdom, %Hγ, #Hcinv, #Hc0, Hnodes, Hout, Hcr, -⟩
   obtain ⟨Hcfg, Hdyn, -, HbootL, -, Hns, Hnx, Hsok, Hsl, HNs, Hcert, Hrg, Hrd, Hdup, Htr0, Hmxd'⟩ := Hγ
@@ -241,11 +255,11 @@ theorem cluster_alloc_boot_implG_tr (N : Namespace) (vs : List w64) (ctxs : List
   iexists γ
   iframe Hops Hctx Hdc Hblb
   isplitr
-  · ipureintro; refine ⟨Hdup, Hsl, by rw [HbootL, toEntries_length], Htr0, Hmxd', Hns, HbootL, ?_⟩
+  · ipureintro; refine ⟨Hdup, Hsl, by rw [HbootL, toEntries_length], Htr0, Hmxd', Hns, HbootL, ?_, Hcfg⟩
     rw [Hdom.2.1, Hdom.2.2]
     apply GMap.ext; intro k
     rw [GMap.lookup_union]
-    cases GMap.listToSet vs !! k <;> rfl
+    cases GMap.listToSet (vs ++ js) !! k <;> rfl
   isplitl [Hdm]
   · unfold ownConfDecisionsU
     iexists c0, gd
@@ -272,20 +286,64 @@ theorem cluster_alloc_boot_implG_tr (N : Namespace) (vs : List w64) (ctxs : List
   -- each voter's part: its durable state at the initial state, its vacant slot
   ihave #Htlb0 : termLB (GF := GF) bud (W64 0) $$ []
   · iapply termLB_le bud (W64 1) (W64 0) (by decide) $$ Htlb
-  iapply bigSepM_listToSet _ vs Hnd
-  iapply BigSepM.bigSepM_impl $$ Hnodes
+  ihave Hall := bigSepM_listToSet (fun id => iprop(raftStateU (GF := GF) γ id RaftState.init ∗
+    nodeVacantU γ id)) (vs ++ js) Hndj $$ [Hnodes]
+  · iapply BigSepM.bigSepM_impl $$ Hnodes
+    imodintro
+    iintro %id %u %_ ⟨Hg, Ht⟩
+    unfold raftStateU nodeVacantU
+    rw [Hγb, show RaftState.init.term = W64 0 from rfl]
+    iframe Hg Hbinv Ht Htlb0
+  icases (BigSepL.bigSepL_append (Φ := fun _ id => iprop(raftStateU (GF := GF) γ id RaftState.init ∗
+    nodeVacantU γ id))).1 $$ Hall with ⟨Hvs, Hjs⟩
+  iframe Hjs
+  iapply BigSepL.bigSepL_impl $$ Hvs
   imodintro
-  iintro %id %u %Hid ⟨Hg, Ht⟩
-  have Hin : id ∈ vs := by
-    rw [← GMap.elem_of_list_to_set]
-    exact (GMap.elem_of_gset _ _).2 (by cases u; exact Hid)
-  unfold nodeBootUG raftStateU nodeVacantU
-  rw [HbootL, Hγb, show RaftState.init.term = W64 0 from rfl]
-  iframe Hdc Hg Hc0 Hbinv Htlb Ht Htlb0
+  iintro %k %id %Hid ⟨Hg, Ht⟩
+  have Hin : id ∈ vs := List.mem_of_getElem? Hid
+  unfold nodeBootUG
+  rw [HbootL, Hγb]
+  iframe Hdc Hg Hc0 Hbinv Htlb Ht
   ipureintro
   exact ⟨Hin, Hnd, Hnz, Hlen, Hcfg, ⟨gd, Hmr⟩, Hok⟩
 
-
+/-- (etcd-dist D7, 2026-11-23) **`cluster_alloc_boot_impl_tr` over the global ghost state**: without
+`proto.Marshal`'s contract, each voter's `nodeBootUG` (`nodeBootU` but `bootMarshal`, a WP at the holder's
+heap). **A new cluster of client decisions with a bootstrap log**, of the voters `vs` (`InvNodeRule`'s
+`cluster_alloc` at a non-empty `boot`), (2026-11-11, trace-check S7 part 2) of the trace mode `tr`
+(`cluster_alloc_traced`; `cluster_alloc_boot_impl` is this at `none`). -/
+theorem cluster_alloc_boot_implG_tr (N : Namespace) (vs : List w64) (ctxs : List (List w8))
+    (boot : List LogEntry) (dup : Bool) (sl : w64 → Option GName) (tr : Option GName) (E : CoPset)
+    -- (raft-entsize §2) the bound on proposed data (`RaftNames.maxData`): at most `2^31`, and met
+    -- by the bootstrap log's entries
+    (mxd : Option Nat) (Hmxd : ∀ b, mxd = some b → b ≤ 2 ^ 31)
+    (HmxdB : ∀ b, mxd = some b → ∀ e ∈ boot, e.data.length ≤ b)
+    -- (auth-lease S4, 2026-11-16, L-r6) the no-snapshot mode (`RaftNames.reNoSnap`), the caller's
+    -- choice, only with a bootstrap log
+    (ns : Bool) (Hns0 : ns = true → boot ≠ []) :
+    receiptBound GF ≤ 2 ^ 64 - 2 → vs ≠ [] → vs.Nodup → W64 0 ∉ vs → (vs.length : Int) < 2 ^ 62 →
+    BootLog vs ctxs boot →
+    ⊢ |={E}=> ∃ γ,
+        ⌜γ.raft.dup = dup ∧ γ.raft.reSnapLoc = sl ∧ γ.raft.reBoot.length = boot.length ∧
+          γ.raft.reTrace = tr ∧ γ.raft.maxData = mxd ∧ γ.raft.reNoSnap = ns ∧
+          γ.raft.reBoot = LogEntry.toEntries boot 0 ∧
+          (GMap.domSet γ.raft.reWins ∪ GMap.domSet γ.raft.reCamp) = GMap.listToSet vs⌝ ∗
+          ownCommittedOps (GF := GF) γ boot ∗
+        ownReadCtxs γ ∅ ∗ isClusterU γ N ∗ ownConfDecisionsU γ ∅ ∗
+        confAtU γ 0 (Membership.simple (GMap.listToSet vs)) ∗ ownSnapsMadeU γ [] ∗
+        isCommittedLogLb γ boot ∗
+        [∗list] id ∈ vs, nodeBootUG γ N vs ctxs id ∗ raftStateU γ id RaftState.init ∗
+          nodeVacantU γ id := by
+  intro Hrb Hne Hnd Hnz Hlen HB
+  imod cluster_alloc_boot_join_implG_tr (GF := GF) N vs [] ctxs boot dup sl tr E mxd Hmxd HmxdB ns Hns0
+    Hrb Hne Hnd Hnz Hlen List.nodup_nil (fun _ h => by cases h) HB
+    with ⟨%γ, %Hd, Hops, Hctx, #Hcl, Hdec, #Hca, Hsm, #Hlb, Hbs, -⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩ := Hd
+  imodintro
+  iexists γ
+  iframe Hops Hctx Hcl Hdec Hca Hsm Hlb Hbs
+  ipureintro
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, by rw [h8, List.append_nil]⟩
 
 end bootG
 

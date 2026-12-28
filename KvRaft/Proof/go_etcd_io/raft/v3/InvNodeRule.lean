@@ -284,6 +284,83 @@ private theorem strip_reBoot_of_lb (γ : Cluster) (N : Namespace) (E : CoPset)
       exact h4.eq_of_length (by rw [ApiImpl.strip_length]; omega)
 
 
+/-- (2026-12-28, joining a bootstrapped cluster) **`id` is a voter of no configuration inside the
+bootstrap log** (persistent, sealed), by the decisions recorded: what keeps a node added after bootstrap,
+whose log starts empty, from campaigning before it has the bootstrap log. A client may decide any change at
+a bootstrap entry (`confDecide`), so this is a fact of its decisions (`isJoiner_intro`), not of every
+cluster. -/
+@[no_expose] def isJoiner (γ : Cluster) (id : w64) : IProp GF := noBootVoter γ.raft id
+
+instance isJoiner_persistent (γ : Cluster) (id : w64) : Persistent (isJoiner (GF := GF) γ id) := by
+  unfold isJoiner; infer_instance
+
+/-- The decisions behind `isJoiner`, up to a position `n` of the bootstrap log. -/
+private theorem isJoiner_folds (γ : Cluster) (c0 : Membership) (g : GName) (hm : ApiImpl.ModeDec γ c0 g)
+    (m : Membership) (n : Nat) (hn : n ≤ γ.raft.reBoot.length) :
+    ApiImpl.isCommittedLogLb (GF := GF) γ (strip γ.raft.reBoot) ∗
+      □ (∀ k : Nat, ⌜k < γ.raft.reBoot.length⌝ -∗ ApiImpl.confAtU γ k m) ⊢
+      ∃ M : DecMap, decLb γ.raft M ∗ ⌜∀ k, k < n →
+        cfgFold (effDec ApiImpl.noDec M) (ApiImpl.stOf c0) (γ.raft.reBoot.take k) = some (ApiImpl.stOf m)⌝ := by
+  haveI := ApiImpl.isCommittedLogLb_persistent (GF := GF) γ (strip γ.raft.reBoot)
+  haveI := fun k => ApiImpl.confAtU_persistent (GF := GF) γ k m
+  induction n with
+  | zero =>
+    iintro -
+    iexists ∅
+    isplitr; · iapply decLb_empty
+    ipureintro; intro k hk; omega
+  | succ n ih =>
+    iintro ⟨#Hl, #Hc⟩
+    icases ih (by omega) $$ [Hl Hc] with ⟨%M1, #H1, %h1⟩
+    · iframe Hl Hc
+    ihave #Hn := Hc $$ %n %(by omega)
+    icases ApiImpl.confAt_fold_impl γ c0 g hm γ.raft.reBoot n m (by omega) $$ [Hl Hn] with ⟨%M2, #H2, %h2⟩
+    · iframe Hl Hn
+    icases decLb_compat γ.raft M1 M2 $$ [H1 H2] with %Hcp
+    · iframe H1 H2
+    ihave #HU := decLb_union γ.raft M1 M2 $$ [H1 H2]
+    · iframe H1 H2
+    iexists M1 ∪ M2
+    iframe HU
+    ipureintro
+    intro k hk
+    by_cases hkn : k = n
+    · subst hkn; exact cfgFold_mono (effDec_mono ApiImpl.noDec (DecCompat.sub_right Hcp)) h2
+    · exact cfgFold_mono (effDec_mono ApiImpl.noDec (DecCompat.sub_left M1 M2)) (h1 k (by omega))
+
+/-- **A joiner, from the client's decisions**: the membership is `m`, without `id`, at every position
+inside the bootstrap log (`boot`, committed). -/
+theorem isJoiner_intro (γ : Cluster) (N : Namespace) (E : CoPset) (id : w64) (m : Membership)
+    (boot : List LogEntry) (HE : ↑N ⊆ E) (hid : id ∉ m.ids) :
+    boot.length = γ.bootLen →
+    ⊢ isCluster (GF := GF) γ N -∗ isCommittedLogLb γ boot -∗
+      □ (∀ k : Nat, ⌜k < γ.bootLen⌝ -∗ confAt γ k m) ={E}=∗ isJoiner γ id := by
+  intro hlen
+  iintro #Hcl #Hlb #Hc
+  imod strip_reBoot_of_lb γ N E boot HE hlen $$ Hcl Hlb with %hs
+  imodintro
+  unfold isCluster ApiImpl.isClusterU isCommittedLogLb confAt Cluster.bootLen isJoiner
+  icases Hcl with ⟨%Hm, -⟩
+  obtain ⟨⟨c0, g, hm⟩, -, -⟩ := Hm
+  rw [← hs]
+  icases isJoiner_folds γ c0 g hm m γ.raft.reBoot.length (Nat.le_refl _) $$ [Hlb Hc] with ⟨%M, #HM, %hf⟩
+  · iframe Hlb Hc
+  have hm' := hm
+  obtain ⟨⟨h0, -, hd, -⟩, -⟩ := hm'
+  unfold noBootVoter
+  iexists _, M
+  iframe HM
+  ipureintro
+  refine ⟨hd, fun n hn => ⟨ApiImpl.cfgOf m, ?_, ?_⟩⟩
+  · simp only [DynCfg.ofFold, hf n hn, Option.map_some]; rfl
+  · intro hv
+    apply hid
+    simp only [CfgM.voters, ApiImpl.cfgOf, GMap.elem_of_union] at hv
+    simp only [Membership.ids, GMap.elem_of_union]
+    rcases hv with hv | hv
+    · exact .inl (.inl (.inl hv))
+    · exact .inl (.inl (.inr hv))
+
 /-- (2026-12-04, session bp9: `bootVoters_bootLog` over `BootIds`) **The cluster's bootstrap voters
 are the peers** a committed log of the bootstrap log's length adds. -/
 theorem bootVoters_ids (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w64)
@@ -648,6 +725,61 @@ theorem nodeBootG_cluster (γ : Cluster) (N : Namespace) (vs : List w64) (ctxs :
   iintro ⟨⟨Hcl, -⟩, -⟩
   iexact Hcl
 
+/-- (2026-12-28, joining a bootstrapped cluster) **The cluster's founders** (sealed): the voters it was
+allocated with, whose bootstrap log it has. A node of another id is a **joiner**: it starts with an
+empty log and is in no configuration until the log adds it. -/
+@[no_expose] def Cluster.founderIds (γ : Cluster) : GSet w64 := γ.raft.reCfg
+
+/-- (etcd-dist D7, 2026-11-23) **`cluster_alloc_ns` with a bootstrap log, over the global ghost
+state**, (2026-12-28) **with slots for later members** `js` (distinct, not `0`, no voter): each gets the state of a node that has never run
+(`raftState` at `RaftState.init`, `nodeVacant`) and nothing of the bootstrap. `γ.leaderIds` is the voters
+and `js`, the ids that may ever lead; `γ.founderIds` the voters. The configuration is the voters' until
+the log adds a member. `cluster_alloc_bootG` is this at `js = []`:
+the same cluster, without `bootMarshal` (a WP at the holder's heap), each voter's `nodeBootG` at the
+bootstrap log's entries in place of its `nodeBoot`. -/
+theorem cluster_alloc_bootG_join (N : Namespace) (vs js : List w64) (ctxs : List (List w8))
+    (boot : List LogEntry) (dup : Bool) (sl : w64 → Option GName) (md : Option Nat) (E : CoPset)
+    (ns : Bool) (Hns : ns = true → boot ≠ []) :
+    receiptBound GF ≤ 2 ^ 64 - 2 → vs ≠ [] → vs.Nodup → W64 0 ∉ vs → (vs.length : Int) < 2 ^ 62 →
+    js.Nodup → (∀ j ∈ js, j ∉ vs ∧ j ≠ W64 0) →
+    BootLog vs ctxs boot →
+    (∀ b, md = some b → b ≤ 2 ^ 31) →
+    (∀ b, md = some b → ∀ e ∈ boot, e.data.length ≤ b) →
+    ⊢ |={E}=> ∃ γ, ⌜γ.dup = dup ∧ γ.snapLoc = sl ∧ γ.bootLen = boot.length ∧ γ.maxData = md ∧
+          (clusterNoSnap γ ↔ ns = true)⌝ ∗
+        ⌜Cluster.trace γ = none⌝ ∗ ⌜γ.leaderIds = GMap.listToSet (vs ++ js) ∧ γ.founderIds = GMap.listToSet vs⌝ ∗
+        ownCommittedOps (GF := GF) γ boot ∗
+        ownReadCtxs γ ∅ ∗ isCluster γ N ∗ ownConfDecisions γ ∅ ∗
+        confAt γ 0 (Membership.simple (GMap.listToSet vs)) ∗ ownSnapsMade γ [] ∗
+        ([∗list] id ∈ vs, raftState γ id RaftState.init ∗ nodeVacant γ id) ∗
+        isCommittedLogLb γ boot ∗
+        ([∗list] id ∈ vs, nodeBootG γ N vs ctxs id (LogEntry.toEntries boot 0)) ∗
+        [∗list] id ∈ js, raftState γ id RaftState.init ∗ nodeVacant γ id := by
+  intro Hrb Hne Hnd Hnz Hlen Hjnd Hj HB Hmd HmdB
+  unfold ownCommittedOps ownReadCtxs isCluster ownConfDecisions confAt ownSnapsMade
+    nodeBootG Cluster.dup Cluster.snapLoc Cluster.bootLen Cluster.trace Cluster.maxData
+    isCommittedLogLb raftState nodeVacant clusterNoSnap Cluster.founderIds
+  imod ApiImpl.cluster_alloc_boot_join_implG_tr (GF := GF) N vs js ctxs boot dup sl none E md Hmd HmdB ns Hns
+    Hrb Hne Hnd Hnz Hlen Hjnd Hj HB with ⟨%γ, %Hd, Hops, Hctx, #Hcl, Hdec, #Hca, Hsm, #Hlb, Hbs, Hjs⟩
+  icases (BigSepL.bigSepL_sep_eqv (Φ := fun _ id => ApiImpl.nodeBootUG (GF := GF) γ N vs ctxs id)
+    (Ψ := fun _ id => iprop(ApiImpl.raftStateU (GF := GF) γ id RaftState.init ∗
+      ApiImpl.nodeVacantU γ id))).1 $$ Hbs with ⟨#Hbs, Hrs⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, hids, hcfg⟩ := Hd
+  imodintro
+  iexists γ
+  iframe Hops Hctx Hcl Hdec Hca Hsm Hlb Hrs Hjs
+  isplitr
+  · ipureintro; exact ⟨h1, h2, h3, h5, by rw [h6]⟩
+  isplitr
+  · ipureintro; exact h4
+  isplitr
+  · ipureintro; exact ⟨hids, hcfg⟩
+  iapply BigSepL.bigSepL_mono ?_ $$ Hbs
+  intro k id _
+  iintro #H
+  iframe H
+  ipureintro; exact h7
+
 /-- (etcd-dist D7, 2026-11-23) **`cluster_alloc_ns` with a bootstrap log, over the global ghost state**:
 the same cluster, without `bootMarshal` (a WP at the holder's heap), each voter's `nodeBootG` at the
 bootstrap log's entries in place of its `nodeBoot`. -/
@@ -667,29 +799,14 @@ theorem cluster_alloc_bootG (N : Namespace) (vs : List w64) (ctxs : List (List w
         isCommittedLogLb γ boot ∗
         [∗list] id ∈ vs, nodeBootG γ N vs ctxs id (LogEntry.toEntries boot 0) := by
   intro Hrb Hne Hnd Hnz Hlen HB Hmd HmdB
-  unfold ownCommittedOps ownReadCtxs isCluster ownConfDecisions confAt ownSnapsMade
-    nodeBootG Cluster.dup Cluster.snapLoc Cluster.bootLen Cluster.trace Cluster.maxData
-    isCommittedLogLb raftState nodeVacant clusterNoSnap
-  imod ApiImpl.cluster_alloc_boot_implG_tr (GF := GF) N vs ctxs boot dup sl none E md Hmd HmdB ns Hns
-    Hrb Hne Hnd Hnz Hlen HB with ⟨%γ, %Hd, Hops, Hctx, #Hcl, Hdec, #Hca, Hsm, #Hlb, Hbs⟩
-  icases (BigSepL.bigSepL_sep_eqv (Φ := fun _ id => ApiImpl.nodeBootUG (GF := GF) γ N vs ctxs id)
-    (Ψ := fun _ id => iprop(ApiImpl.raftStateU (GF := GF) γ id RaftState.init ∗
-      ApiImpl.nodeVacantU γ id))).1 $$ Hbs with ⟨#Hbs, Hrs⟩
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, hids⟩ := Hd
+  imod cluster_alloc_bootG_join (GF := GF) N vs [] ctxs boot dup sl md E ns Hns Hrb Hne Hnd Hnz Hlen
+    List.nodup_nil (fun _ h => by cases h) HB Hmd HmdB
+    with ⟨%γ, %Hd, %Htr, %Hids, Hops, Hctx, #Hcl, Hdec, #Hca, Hsm, Hrs, #Hlb, Hbs, -⟩
   imodintro
   iexists γ
-  iframe Hops Hctx Hcl Hdec Hca Hsm Hlb Hrs
-  isplitr
-  · ipureintro; exact ⟨h1, h2, h3, h5, by rw [h6]⟩
-  isplitr
-  · ipureintro; exact h4
-  isplitr
-  · ipureintro; exact hids
-  iapply BigSepL.bigSepL_mono ?_ $$ Hbs
-  intro k id _
-  iintro #H
-  iframe H
-  ipureintro; exact h7
+  iframe Hops Hctx Hcl Hdec Hca Hsm Hrs Hlb Hbs
+  ipureintro
+  exact ⟨Hd, Htr, by rw [Hids.1, List.append_nil]⟩
 
 end api
 
