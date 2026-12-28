@@ -457,6 +457,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpKey
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpType
 public import Proof.fmt.SprintfArgs
+public import Proof.fmt.SprintfLen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getClusterFromRemotePeers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getMembersVersions
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getRemotePeerURLs
@@ -2655,6 +2656,10 @@ theorem membership.RaftCluster.wp_MembersOwned :
 theorem zap.wp_Uint :
     zap.Uint.spec (GF := GF) (hG := hG) :=
   zap.Uint.wp_proof
+
+theorem fmt.wp_SprintfLen [HasExt reflectExt] :
+    fmt.SprintfLen.spec (GF := GF) (hG := hG) :=
+  fmt.SprintfLen.wp_proof
 
 theorem idutil.wp_NewGenerator :
     idutil.NewGenerator.spec (GF := GF) (hG := hG) :=
@@ -5226,7 +5231,7 @@ theorem membership.RaftCluster.wp_SetVersionChangedNotifier :
 
 theorem membership.RaftCluster.wp_String [HasExt reflectExt] :
     membership.RaftCluster.String.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.String.wp_proof types.ID.wp_String
+  membership.RaftCluster.String.wp_proof types.ID.wp_String fmt.wp_SprintfLen
 
 theorem mvcc.store.wp_HashStorage :
     mvcc.store.HashStorage.spec (GF := GF) (hG := hG) :=

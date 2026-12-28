@@ -6413,7 +6413,7 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
 - **Where.** `membership.RaftCluster.String` (`cluster.go:213`) joins the members' `%+v` texts with `strings.Join`, whose spec needs the total length.
 - **Limitation.** `fmt.Sprintf.spec` says what the text is (`Out`), not how long. The printer's buffer is a `[]byte` it owns, so the text is
   shorter than `maxAddr`.
-- **Workaround here.** `Proof/fmt/SprintfTreeLen.lean`: `Sprintf`'s proof again, with that bound in the post (`fmt.Sprintf.wp_proofLen`).
+- **Workaround here.** `Spec/fmt/SprintfLen.lean` and its proof: `Sprintf`'s proof again, with that bound in the post (`fmt.Sprintf.wp_proofLen`).
 - **Proposed change.** The bound in `fmt.Sprintf.spec`'s own post, and in `Sprint`'s and `Sprintln`'s. Not proposed yet.
 
 ## `strings.Join`'s spec stops at `2^61` bytes, not at Go's limit (2026-12-28, `RaftCluster.String`)

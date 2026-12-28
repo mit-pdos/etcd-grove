@@ -83,7 +83,7 @@ private theorem member_noMethod : NoMethodType (go.PointerType memTy) := by
 
 set_option maxHeartbeats 1600000 in
 theorem membership.RaftCluster.String.wp_proof [HasExt reflectExt]
-    (hID : types.ID.String.spec (GF := GF) (hG := hG)) :
+    (hID : types.ID.String.spec (GF := GF) (hG := hG)) (hSprintf : fmt.SprintfLen.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.String.spec (GF := GF) (hG := hG) := by
   intro c cid mem
   wp_start as ⟨#Hrc, #Hcid, Hcm, %Hsize⟩
@@ -166,7 +166,7 @@ theorem membership.RaftCluster.String.wp_proof [HasExt reflectExt]
     · ipureintro; rfl
     iintro %sb ⟨Hsb, -⟩
     (try wp_auto)
-    wp_apply (_root_.Perennial.fmt.wp_Sprintf_plusv_len (T := go.PointerType memTy) ⟨Loc, vv⟩ t R _
+    wp_apply (_root_.Perennial.fmt.wp_Sprintf_plusv_len hSprintf (T := go.PointerType memTy) ⟨Loc, vv⟩ t R _
       (DFrac.own 1) (member_noMethod (GF := GF)) (by rw [go.is_underlying (t := go.PointerType memTy)]; rfl) hat ht)
       $$ [Hsb Hm Hpus] as %txt ⟨%Htxt, -, HR⟩
     · iframe Hsb

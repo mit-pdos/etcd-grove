@@ -1,15 +1,12 @@
 /-
-**`fmt.Sprintf`'s result is shorter than the address space**: the printer builds it in one `[]byte` it owns
-(`p.buf`), whose cells are at distinct addresses below `maxAddr`. Perennial's `fmt.Sprintf.spec` does not say so;
-what joins several results with `strings.Join` needs it (`Join` panics on an overlong output): here
-`membership.RaftCluster.String`. The proof is Perennial's `fmt.Sprintf.wp_proof` with the buffer's bound read off
-before the conversion to a string (`notes/perennial-changes.md`: a general fact, to go to Perennial). Also a slice
-of strings as a value `fmt` prints. Lean-first (2026-12-28; no Rocq counterpart).
+**`Sprintf("%+v", x)` of a value printed by reflection**, its result shorter than the address space (from
+`fmt.SprintfLen.spec`, a hypothesis), and a slice of strings as a value `fmt` prints. For `membership.RaftCluster.String`,
+which joins its members' texts. Lean-first (2026-12-28; no Rocq counterpart).
 -/
 module
 
 public import Perennial.Proof.fmt.Results
-public import Perennial.Golang.Theory.SliceBounds
+public import Spec.fmt.SprintfLen
 public import Perennial.Golang.Theory.TypeSet
 
 @[expose] public section
@@ -28,47 +25,12 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- A fully owned slice of bytes has fewer than `maxAddr` elements. -/
-theorem ownSlice_bytes_length_lt_maxAddr (s : GoSlice) (bs : List w8) :
-    (s ↦* bs : IProp GF) ⊢ ⌜(bs.length : Int) < maxAddr⌝ :=
-  ownSlice_length_lt_maxAddr_of_cells (fun l v => typedPointsto_split l v _) s bs
-
 variable [fmt_sem : fmt.Assumptions]
-
-/-- `fmt.Sprintf` with the length of its result bounded. -/
-theorem Sprintf.wp_proofLen [HasExt reflectExt] (format : GoString) (ps : List Piece) (args_sl : GoSlice)
-    (xs : List GoInterface) (args : List Arg) (dq : DFrac) (hf : format = encode ps) (hfits : Fits ps args) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ args_sl ↦*{dq} xs ∗
-        [∗list] x;a ∈ xs;args, isArg x a }}
-      (App (App (Val (@! fmt.Sprintf)) (Val #format)) (Val #args_sl))
-    {{ (s : GoString), RET #s; args_sl ↦*{dq} xs ∗ ([∗list] x;a ∈ xs;args, isArg x a) ∗
-        ⌜Out ps args s ∧ (s.length : Int) < maxAddr⌝ }} := by
-  wp_start as ⟨Hsl, Hargs⟩
-  wp_auto
-  wp_apply fmt.wp_newPrinter as %p Hp
-  wp_apply fmt.pp.wp_doPrintf p [] format ps args_sl xs args dq hf hfits $$ [Hp Hsl Hargs]
-    as ⟨%out, %hout, Hp, Hsl, Hargs⟩
-  · iframe
-  unfold fmt.isPrinterAny fmt.isPrinter fmt.isPrinterA fmt.bufferOwn
-  icases Hp with ⟨%hnn, %F, %wid, %prec, %x', ⟨%sl, Hb, Hbs, Hcap⟩, Hrest⟩
-  wp_auto
-  ihave %hlen := ownSlice_bytes_length_lt_maxAddr sl ([] ++ out) $$ Hbs
-  wp_apply wp_bytes_to_string sl ([] ++ out) (DFrac.own 1) $$ Hbs as Hbs
-  wp_apply fmt.pp.wp_free p ([] ++ out) $$ [Hb Hbs Hcap Hrest]
-  · iframe
-    unfold fmt.isPrinterAny fmt.isPrinter fmt.isPrinterA fmt.bufferOwn
-    isplitr
-    · ipureintro; exact hnn
-    iexists F, wid, prec, x'
-    iframe
-  iapply HΦ
-  iframe
-  ipureintro
-  exact ⟨by simpa using hout, by simpa using hlen⟩
 
 /-- `Sprintf("%+v", x)` of a value of the type `T` that `fmt` prints by reflection as some tree: some string,
 shorter than `maxAddr`. `R` is what the printing reads. -/
-theorem wp_Sprintf_plusv_len [HasExt reflectExt] {T : go.GoType} (X : GoVal (GF := GF) T) (t : Tree)
+theorem wp_Sprintf_plusv_len
+    (hSprintf : EtcdGrove.fmt.SprintfLen.spec (GF := GF) (hG := hG)) {T : go.GoType} (X : GoVal (GF := GF) T) (t : Tree)
     (R : IProp GF) (sl : GoSlice) (dq : DFrac) (hT : NoMethodType T)
     (hi : go.isInterfaceType (_root_.Perennial.underlying T) = false) (hat : t.At 0)
     (h : HoldsTree (W64 0) T X t R) :
@@ -76,7 +38,7 @@ theorem wp_Sprintf_plusv_len [HasExt reflectExt] {T : go.GoType} (X : GoVal (GF 
       (App (App (Val (@! fmt.Sprintf)) (Val #(go!"%+v"))) (Val #sl))
     {{ (s : GoString), RET #s; ⌜(s.length : Int) < maxAddr⌝ ∗ sl ↦*{dq} [interface.mkOk T #X.x] ∗ R }} := by
   iintro %Φ ⟨#Hpkg, Hsl, HR⟩ HΦ
-  iapply (Sprintf.wp_proofLen (go!"%+v") [.plusv] sl [interface.mkOk T #X.x] [.tree t ⟨GF, R⟩] dq (by rfl)
+  iapply (hSprintf (go!"%+v") [.plusv] sl [interface.mkOk T #X.x] [.tree t ⟨GF, R⟩] dq (by rfl)
     (.plusv _ _ _ rfl .nil)) $$ [Hsl HR]
   · iframe Hsl
     isplitr
