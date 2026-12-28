@@ -59,7 +59,6 @@ abbrev v3rpc.Server.specCore
     (post : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF → IProp GF) : Prop :=
   v3rpc.ServerMethodSets → ∀ (s : Loc) (C : v3rpc.GrpcCfg GF) (d : w64) (gsl : GoSlice) (gvs : List GoInterface),
   -- the backend stays under its quota (audit phase B3, D19h)
-  apply.backendUnderQuota →
   -- the thread bound etcd's stream interceptor's cancellable contexts need (k8s 7f-4 item 7), and
   -- the interceptors' `IsCapabilityEnabled` (prove-ps2-cap, 2026-11-23)
   threadBound GF ≤ 2 ^ 30 →

@@ -501,6 +501,142 @@ One entry per defect, newest first, in this format:
   is unchanged. Discharged by the only caller, `EtcdServer.createMergedSnapshotMessage`, whose proof already derives it.
 - **Decision.** Lead's; the axiom's text changes (it claims less), so coordinator-E's approval comes before landing.
 
+## 2026-12-22: `bootstrap`'s contract returns a cluster version of 3.0 or this build's and no enabled record -- `k8s_robust_single_process` assumes more (a top-level change, PENDING Upamanyu's answer, #102 7970390786, 7970745938; #102 items 10 and 11; zeldovich-proving-2, branch `p2-dgver/2026-12-22`)
+
+- **Spec.** `bootOkK` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvBoot.lean`), through `membership.rcVerSlot` and `membership.rcDgSlot`, and so
+  `bootstrapContract`, `etcdstart.bootPremise` and the hypotheses `Hprem₁`/`Hprem₂` of `k8s_robust_single_process.spec` and of the closed
+  theorem behind it, `k8s_safe_single_process` (`⊢ k8s_etcd3N.premises …`, `⊢ k8s_compactorN.premises …`).
+- **Defect.** Too weak: the cluster that `bootstrap` returns could hold any version that parses and an enabled downgrade record, so no
+  invariant of a running member could exclude them (the two entries below), nor could a set version be kept set (item 11's entries).
+- **Evidence.** The hypotheses are about first starts: the new cluster's version is nil, and `membership.NewCluster` makes
+  `DowngradeInfo{Enabled: false}`. `wp_bootstrap` (#34) proves the first start with the stronger `bootOk` over its callees, five facts
+  still assumed there, none about the version or the record. The Go test `examples/axiomcx/clusterversion` checks real members.
+- **Change (before → after).** The text of the statement does not change; these definitions do.
+
+      rcVerSlot c γcv
+        before: ∃ vp b, rcVersionAddr c ↦ vp ∗ ghostVar γcv ½ b ∗
+                  (⌜vp = null ∧ b = false⌝ ∨ ⌜b = true⌝ ∗ ∃ x, vp ↦□ x ∗ ⌜semverValid (render x)⌝)
+        after:  the field at half permission, `rcVerSh γcv b` for the ghost variable (true: persistent), and ⌜clusterStrOk (render x)⌝
+      rcDgSlot c
+        before: ∃ dp, rcDowngradeInfoAddr c ↦ dp ∗ (⌜dp = null⌝ ∨ ∃ d, dp ↦□ d)
+        after:  the same, and ⌜version.dgRecOk d.Enabled' d.TargetVersion'⌝ (dgRecOk en _ := en = false)
+      bootOkK gains `clusterVerTie bc.cl' restBootBk`: the other half of the field, and vp ≠ null → apply.clusterVerIn bk
+
+- **Who loses what.** `k8s_robust_single_process` gets weaker: its two hypotheses are stronger, and they are not discharged from the
+  `bootstrap` axioms. No other top-level statement assumes more: a signed walk over the 24 main-tree statement files, and the
+  definitions the statements use compared with lean's. (Every etcd and k8s statement also takes the translation's `Assumptions`
+  classes, which gain entries for the newly translated functions, as with any translation change.)
+- **Trust.** The four `bootstrap.wp_proof*` axioms claim more (the last also asks for more); approved by coordinator-E, #102 7965454310,
+  7965789417 and 7970447859. `EtcdServer.monitorClusterVersions.implOk` leaves the trust base.
+- **Alternatives.** The old contract does not suffice: the facts sit in a lock invariant `bootstrap` returns closed. Restating the theorem
+  onto the axioms is #76's; `bootstrap.wp_proofUnserved` does not fit, since `etcdstart.StartMembers` starts each member before it builds the
+  next. Finishing `bootstrap`'s proof (#34, #85) would remove the hypotheses.
+- **Decision.** PENDING: Upamanyu's answer (#102 7970390786, 7970745938). Precedent: the same two hypotheses got stronger on 2026-12-06,
+  accepted by Upamanyu, relayed by coordinator-E (#50 7454979599). This branch does not land without the answer.
+
+## 2026-12-22: no downgrade record is enabled, and `Status` says so (#102 item 10, piece VER; zeldovich-proving-2, branch `p2-dgrec/2026-12-22`)
+
+- **Spec.** `RaftCluster.DowngradeInfo.spec`, `EtcdServer.DowngradeInfo.spec`, `serverVersionAdapter.GetDowngradeInfo.spec`,
+  `RaftCluster.SetDowngradeInfo.spec`, `applierV3backend.DowngradeInfoSet.spec`, `v3rpc.maintenanceServer.Status.spec`.
+  Vocabulary: `membership.rcDgSlot`, `version.monitorServerOk`, `statusCallee`, the applier's contracts.
+- **Defect.** Too weak: a record could be enabled, with a target the monitor may take (`version.targetOk`), and `Status` said nothing of
+  its `DowngradeInfo`. The downgrade workload needs `Cancel` to find none enabled, and checks `Status`.
+- **Evidence.** `NewCluster` makes `{Enabled: false}`; `Recover` loads nil, the image holding no record (`clusterImageOk`,
+  `membershipBackend.DowngradeInfoFromBackend.spec`); `SetDowngradeInfo` runs only for a committed `DowngradeInfoSet`, and none is
+  proposed: `rqOk` is `False` of one, and each proposer proves `rqOk` of its own request.
+- **Change.** `version.dgRecOk en tv := en = false` in place of `en = true → version.targetOk tv`, at each of these places.
+  `Status`'s response has `downgradeInfo` absent or with `enabled = false`.
+- **Asks for more.** `SetDowngradeInfo` and `applierV3backend.DowngradeInfoSet` now cover only a record that is not enabled, and say
+  nothing of one that is. No caller loses anything: `dispatch` never gets there, by `rqOk`.
+- **To admit downgrades.** Widen `dgRecOk` (to `en = true →` the target's rule) and `apply.clusterMMOk` (the version becomes the
+  target), and drop `rqOk`'s clause. `EtcdServer.downgradeEnable` proposes a request only for a target one minor below the cluster's
+  version; its spec has to take as a premise that the target is not that one, which its caller proves of the workload's requests.
+- **Trust.** No axiom's text changes. The four `bootstrap.wp_proof*` axioms return the cluster's lock, so they claim more; the axioms
+  that take the lock claim less. One top-level statement assumes more: the entry above.
+- **Decision.** The task's lead, 2026-12-22; coordinator-E approved it in principle (#102 7963972447) and its rows (#102 7965789417).
+## 2026-12-23: semver's package facts, for `StrictNewVersion` (#102 item 11; zeldovich-proving-2, branch `p2-dgver-port-semver/2026-12-23`)
+
+- **Spec.** `semver.StrictNewVersion.spec`: its text is unchanged, and it is a theorem over the translated body. Until then the axiom
+  `semver.StrictNewVersion.implOk` over an opaque body, which was only ever on the branch `p2-dgver/2026-12-22`, never on `lean`.
+- **Change.** semver's `isPkgInit` was `True`. It now holds the seven error variables `StrictNewVersion` and its helpers return, each a
+  fixed non-nil error (`semverInit`), proved by the package's initializer. semver's `Assumptions` covers the four new bodies.
+- **Trust.** No axiom is added and none changes in its own text; fingerprints move with the two definitions. In the axioms that
+  mention them they are premises, and what the `bootstrap` axioms return of `isPkgInit` (the WAL handle's) their own premise has.
+- **Top level.** `bootstrapContract`, which `k8s_robust_single_process.spec` assumes (`Hprem₁`, `Hprem₂`), returned `isPkgInit` facts without
+  asking for them. See "`bootstrapContract` asks for the package's initialization" (2026-12-22) below.
+- **Decision.** Pending coordinator-E.
+
+## 2026-12-22: a set cluster version is 3.0 or this server's (#102 item 10, piece VER; zeldovich-proving-2, branch `p2-dgver/2026-12-22`)
+
+- **Spec.** `RaftCluster.Version.spec`, `EtcdServer.ClusterVersion.spec`, `serverVersionAdapter.GetClusterVersion.spec`,
+  `RaftCluster.Recover.specFolded` (its owned case). Vocabulary: `apply.semverAtMostServer`, `version.mmAtMost` (and through it
+  `serverStrOk`, `targetOk`), `membership.rcVerSlot`, `clusterVersionMono`, `clusterVersionOk`, `version.monitorServerOk`.
+- **Defect.** Too weak: the cluster version was only bounded from above, so 3.7 was possible, and then a downgrade request for
+  3.6 would be accepted. The downgrade workload (#102 item 10) needs that it is not.
+- **Evidence.** `version.Monitor.UpdateClusterVersionIfNeeded` proposes `MinClusterVersion` (3.0.0) or the minimum of the members'
+  versions; every member runs this binary (`version.serverStrOk_of_decoded`). `SetVersion` and `Recover` are the only other writers.
+- **Change.** `apply.clusterMMOk x`: `major.minor` is 3.0 or `serverVersionStr`'s. It is one more conjunct of
+  `semverAtMostServer` and `mmAtMost`, not a second predicate: `semverAtMostServer` already runs from the proposal (`monitorReq`)
+  through `rqOk`, `clusterVerEntryOk`, `memBucketsOk`, `clusterImageOk` and the applier's contract to `SetVersion` and `Recover`.
+  The slot holds `clusterStrOk (render x)` (the rendering parses to such a version), and the three posts give `clusterMMOk x`.
+- **Consequence.** `targetOk` excludes 3.7 too, the only target of a 3.8 cluster. A change that admits downgrades must widen
+  `clusterMMOk` as well as the downgrade slot's condition.
+- **Trust.** No axiom's text changes; eight rows move, by `rcVerSlot`, `mmAtMost` and (where reached) `semverAtMostServer`. By a
+  signed walk of the statements: the four `bootstrap.wp_proof*` axioms return the cluster's lock, so they claim more
+  (`wp_proofRestart` also asks for more); `monitorStorageVersion.implOk` and `RaftCluster.String.implOk` claim less. The two
+  `leaseTimeToLive` axioms claim less by the lock and the log's invariant, and more in one place: the server's applier contract in their
+  precondition (`apply.uberKVC`) now covers only requests with the bound. Go's `leaseTimeToLive` never calls the applier. One
+  top-level statement assumes more: the entry on `bootstrap`'s contract above.
+- **`bootstrap.wp_proofRestart`'s stronger premise is proved on every restart arm.** `clusterVerLogOk` comes from the stopped
+  incarnation's KV invariant (`restart_clusterVerLogOk`, over `kv_log_verOkOn`), and `clusterImageOk` from it and the raft log
+  invariant (`restart_clusterImageOk`, over `restModel_clusterImageOk`), for any committed log: one that never set a version
+  (`imgInv_boot`: the bucket is empty) and a prefix of the boot log too. `NewServerR.lean` uses both on its two arms (the backend's
+  image as it is, and a newer snapshot file); `dist/crash/m1/DataBornRestartBackend.lean` on the crash arms. A snapshot from
+  another member: `SnapRecvOn.lean` and `ApplyAllSnapLemmas.lean`, from the same `kv_log_verOkOn`.
+- **Go.** `examples/axiomcx/clusterversion`: fresh and restarted members, one and three, report no version, 3.0 or the binary's, and
+  no enabled downgrade.
+- **Version bump.** The bound names `serverVersionStr`: a bump of etcd's version needs it reviewed again, with the downgrade
+  workload's `dgSame`.
+- **Decision.** The task's lead, 2026-12-22; coordinator-E approved it in principle (#102 7963972447) and its rows (#102 7965454310, 7965789417).
+## 2026-12-22: the cluster version's monitor holds what its body reads (#102 item 11; zeldovich-proving-2, branch `p2-vermon/2026-12-22`)
+
+- **Spec.** `EtcdServer.monitorClusterVersions.spec`, until now that of an axiom (`monitorClusterVersions.implOk`); `srvMonitorRes`,
+  `srvStartReaders` (`Start.spec`'s pre and post), `srvRevokeInnerPool`.
+- **Defect.** The precondition lacked what the body uses, so the axiom could not have been proved: `raftRequest`'s reader slots,
+  auth resource and id credit, the server's read view (`stopping`, its context, the log floor), the reader slot of `wgMu` that
+  `s.GoAttach` takes for each proposal, the first-commit notifier's slot, and the peers' round tripper. It named a plain-URL
+  fact (`srvPlainPeerUrls`) that `isServerReqM` already gives.
+- **Evidence.** The body: `server.go` `monitorClusterVersions`, `updateClusterVersionV3`; `adapters.go`; `cluster_util.go`.
+- **Change.** The spec takes `isServerReadM`, `srvRevokeBuilt`, `□ |==> idCred`, `srvVersionMonitorRes` (the round tripper and
+  the notifier's slot, which `NewServer` puts in `srvMonitorRes`) and `srvWgReaderAt`, and drops `srvPlainPeerUrls`. `Start`
+  gives the monitor one `wgMu` slot, so its post hands back one fewer. At a thread bound of at most 2 the proposing goroutine has
+  only level 1 to borrow with, so `srvRevokeInnerPool` is also a level-1 pool then.
+- **Trust.** The axiom is gone. New: `semver.StrictNewVersion.implOk`, a names-only parser over the opaque
+  `StrictNewVersion.impl` (what a member's `/version` answer is parsed with).
+- **Decision.** The task's lead, 2026-12-22; coordinator-E's review of the new axiom is pending.
+## 2026-12-22: a set cluster version is never nil again, and an enabled downgrade's target is one the monitor may take (#102 item 11; zeldovich-proving-2, branch `p2-vermon-ver/2026-12-22`)
+
+- **Spec.** `RaftCluster.Version.spec`, `RaftCluster.SetVersion.spec`, `RaftCluster.Recover.spec`, `Recover.specFolded`;
+  `RaftCluster.DowngradeInfo.spec`, `serverVersionAdapter.GetDowngradeInfo.spec`, `EtcdServer.DowngradeInfo.spec`,
+  `RaftCluster.SetDowngradeInfo.spec`. Their vocabulary: `rcVerSlot`, `rcVerAppAt`, `rcDgSlot`, `clusterBeOnU`, `srvRestOwn`.
+  On the way to `Recover`: `EtcdServer.applySnapshot.spec`, `applyAll.spec`, `applyEntryNormal.spec`; for the boot,
+  `bootClusterDone`, `bootClusterDoneR`, `bootOkK`, `bootOkRK` (their `Hmem` row).
+- **Defect.** Too weak. `Version` said nothing of a second call, and since AR-8 `Recover` could load nil over a set version. But
+  `getMembersVersions` (`cluster_util.go`) and `updateClusterVersionV3` (`server.go`) read `cl.Version()` twice: `if
+  cl.Version() != nil { cv = cl.Version().String() }`. `DowngradeInfo` said nothing of an enabled record's target, which
+  the monitor parses with `semver.Must`.
+- **Evidence.** `c.version` is written by `NewCluster` (nil), `SetVersion` (not nil) and `UnsafeLoad` (the image's
+  `clusterVersion` key). A snapshot applied to a running server is of a committed log that extends the applied one, and no
+  request deletes that key: `clusterVerIn_restModelAt`.
+- **Change.** The version slot's ghost shares are `rcVerSh`: persistent once the version is set, so `Version` gives `verKept`.
+  The apply thread owns half of the field `c.version`, with the fact that a set version has its key in the tracked buckets
+  (`clusterVerTie c bk`), next to `clusterMem` in `srvRestOwn`. `SetVersion` borrows the half; `Recover` takes the tie at the
+  image's buckets and returns it. `applySnapshot` takes `clusterVerIn r0.bk → clusterVerIn (image)`, which `applyAll`'s caller
+  proves from the two logs. `applyEntryNormal` takes `clusterVerReplay`: an entry the backend already holds has its version
+  key there. `rcDgSlot`'s record satisfies `Enabled → version.targetOk TargetVersion`; `DowngradeInfo` returns that and
+  `SetDowngradeInfo` requires it (`DowngradeInfoSet`'s caller has it: no committed request sets a downgrade today).
+- **Trust.** No axiom, trusted code or top-level statement changes.
+- **Decision.** Design by the session's lead, 2026-12-22. AR-8's false claim is not back: `Recover` now has the premise it lacked.
 ## 2026-12-22: the endpoint watch's read update learns the past after the read (#102 item 7; zeldovich-proving-3, branch `p3-naming-ep/2026-12-22`)
 
 - **Spec.** `epWatchAU` (`client/v3/naming/EpDefs.lean`), the premise of `endpointManager.NewWatchChannel.spec`, `endpointManager.watch.spec`
@@ -66586,6 +66722,18 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   `status` accepts (from `status.Error`'s post, in grpc's proved initializer).
 - **Discharged.** All callers of `Client.Close` (`newClient`; `examples/etcd/dist/client`'s and `examples/k8s/dist`'s
   programs) hold `isNewClient`; none holds less. No caller or theorem statement of a program changes.
+### 2026-12-22, `/version` answers in raft's peer protocol (#102 item 11)
+
+- **Spec.** `raftRespOk` (`api/rafthttp/Stream.lean`), `etcdhttp.verProtoOk` (`VersionDefs.lean`),
+  `etcdhttp.peerMembersProtoOk` (`PeerMuxDefs.lean`).
+- **Defect.** `raftProto` admitted any body as the answer to a `GET /version`, so `getVersion`'s proof learnt
+  nothing of what it decodes. The two handler premises asked the protocol to admit any body there.
+- **Evidence.** `getVersion` decodes a body whose status it does not read. The answers are `serveVersion`'s JSON,
+  `http.Error` texts, the mux's `404` and `307`, and the server's own.
+- **Change.** `raftRespOk` gains `GET ∧ /version → version.versionsBodyOk w` (client's law `raftProto_resp_version`).
+  `verProtoOk` asks for `405` and `200` only at `versionsBodyOk` bodies. `peerMembersProtoOk` asks for `400` only at
+  `versionsBodyOk` bodies, since its `400` covers every path but `/members`. Both ask less of the protocol, so the
+  handlers' specs are stronger; no axiom's text changes.
 ### 2026-12-22, #101 item 6 (error reasons), the `Range` entries' error outcome at the other handler descriptions
 
 - **Spec.** `client.etcdRangeSpecEW` and `etcdRangeSpecMW` (`KVService.lean`, `KVServiceOn.lean`).
@@ -67655,6 +67803,125 @@ The review and tests are in notes/axiom-review/grpc-snapshot-end.md.
 E approved the rule and amendment in #102 comments 7995416821 and
 7995957369. Frans deferred this review to E in 7998074953. No
 workload or Go model changed.
+### 2026-12-22, #102 item 11, `bootstrapContract` asks for the package's initialization (RECORD; branch `p2-dgver-port-semver/2026-12-23`)
+
+- **Defect.** `bootstrapContract` and `bootstrapContractF` (`InvBoot.lean`) have no `isPkgInit` in their precondition, while their
+  post `bootOk` holds the WAL package's `isPkgInit`, which has those of the packages it imports. So the contract gives facts it did
+  not ask for, and each fact a package's `isPkgInit` gains (semver's error variables, for `StrictNewVersion`) makes the contract
+  stronger where a statement assumes it: `k8s_robust_single_process.spec`'s `Hprem₁` and `Hprem₂`.
+- **Change.** `isPkgInit` of `etcdserver` joins both preconditions, as in `bootstrap.spec*`. A contract with more in its
+  precondition is weaker, so a statement that assumes it gets stronger. The facts are persistent and `etcdserver`'s `isPkgInit`
+  has the WAL's, so what the post gives of them is what the precondition had.
+- **Callers.** `NewServer` holds `etcdserver`'s `isPkgInit` where it uses the contract; the derivations from `bootstrap.spec`,
+  `specOne`, `specDist` and `specUnserved` have it already. No axiom's text changes.
+- **Checked** (full build; a scratch module, axioms `propext`, `Classical.choice`, `Quot.sound` only): the contract without the premise
+  entails the new one, and the new one entails itself with semver's and the WAL's `isPkgInit` added to its post. So `Hprem₁` and
+  `Hprem₂` don't get stronger by semver's facts. No axiom reaches the contract: every axiom fingerprint is as before this change.
+### 2026-12-22, #102 item 11 stage 2, the stored storage version's bound (backend part)
+
+- **Spec and defect.** Nothing bounds the value stored at `meta/storageVersion`: `batchTxBuffered.UnsafePut.spec` lets any
+  writer put any bytes there, and no image certificate mentions it. With a stored `3.8.1` `schema.UnsafeMigrate` calls
+  `MinimalEtcdVersion`, which can panic (`issues/etcd-wal-minversion-unknown-enum-panic.md`), so `monitorStorageVersion` cannot
+  be proved over its body.
+- **Evidence.** `notes/axiom-review/monitorstorageversion.md`, "What remains after it" (read, not run).
+- **Change.** `backend.BParams` gains `VK : Bool` (default false): whether puts at `svKey` (`meta/storageVersion`, one fixed
+  key, as `fkKey` and `okKey`) are value-checked; `BParams.hvk` is `hk` or, when `VK`, `svKey`, in a hook's bucket. `hvEnt`, so the persistent bit `hvV`, and the value premise of
+  `batchTxBuffered.UnsafePut.spec` (and `specCell`) range over `hvk` in place of `hk`; `batchTxBuffered.UnsafeSeqPut.spec`'s premise "not a
+  hook's own key" becomes "not a value-checked key" (`hvk` false), its caller writing the `Key` bucket only. With `VK` false nothing changes. Next, a
+  separate step: `mvcc.KBReal.P` sets `VK`, and its `HV` the bound at that key (tied to `apply.serverVersionStr`), and the
+  image certificates get its row beside `claimNum`. `batchTx.UnsafePut.spec` (the unbuffered writer's) has no value premise and
+  does not change.
+- **Decision.** Placement approved by the coordinator; no objection from coordinator E (#102 7965047814).
+
+### 2026-12-22, #102 item 11 stage 2, `storageVersionOk` bounds every stored version
+
+- **Spec and defect.** `storageVersionOk` bounded only a stored version of the server's own `major.minor` (3.8). A cluster version may
+  also be `3.0.x` with any patch (`apply.clusterMMOk`, `semverAtMostServer`), and `UpdateStorageVersionIfNeeded` returns early only at
+  exactly `3.0.0` (`cv.String() == version.MinClusterVersion`). At a cluster version `3.0.1` the target is `3.0.0`; a stored `3.0.5`, brought in
+  by `applySnapshot` between the monitor's read and `UnsafeMigrate`'s, gives an empty plan and reaches `MinimalEtcdVersion`.
+- **Evidence.** `examples/axiomcx/storagedowngrade`, `TestStoredPatchReachesWAL`: `UnsafeMigrate` called with target `3.0.0` on a backend with
+  a raw `3.0.5` and a WAL with an unknown alarm type panics in `MinimalEtcdVersion`; with `3.0.0` stored it does not. The monitor's route to that
+  call (the snapshot between its two reads) is read, not run.
+- **Writers.** `schema.UnsafeSetStorageVersion` is the only function of etcd that puts the key, and it writes `major.minor.0` whatever version it
+  is given; its callers are `migrationStep.unsafeExecute` (`migration.go:101`) and `etcdutl migrate --force` (`migrate_command.go:167`, in no deployment).
+- **Change.** `storageVersionOk v`: if `v` parses, its patch is `0`, whatever its `major.minor`. It implies the old one, so
+  `storageVersionOk.svAccepts` (the link to `apply.serverVersionStr`) stands. Every value etcd writes there satisfies it.
+- **Rejected.** `clusterMMOk`'s first case at exactly `3.0.0`: it changes `semverAtMostServer` and what the membership specs admit.
+- **Decision.** Stronger than what was first approved ("tied to `serverVersionStr`"): confirmed by the coordinator 2026-12-22; E's review pending.
+
+### 2026-12-22, #102 item 11 stage 2, the stored storage version's bound (certificates and opens)
+
+- **Spec and defect.** As the entry above: no certificate of a backend's data says anything of `meta/storageVersion`.
+- **Change.** `mvcc.KBReal.P` and `bootP` set `VK`; `mvcc.kbHV` also asks `storageVersionOk` at that key. `mvcc.svKeyOk D` (every stored
+  storage version of `D` is `storageVersionOk`) is conjoined to the `claimNum` equation in every certificate row that has one (the image
+  certificates, `hkSavedRows`, the restart and received-snapshot premises, `applySnapshot`'s contracts, `mvccImage_snapshot.law`,
+  `TimerSlot.snapshotLive`).
+  - *Opening.* `backend.New`/`newBackend` and the storage opens (`openPre`, `openPreR`, the guarded forms) ask `P.WfAt D` in place of
+    `P.Wf`: `P` sane and, where `VK`, `D` well formed at the value-checked keys (`hvWfD`). `VK` false: nothing new. The
+    `bootstrapBackend` specs ask `svKeyOk` beside each opened data's `metaIs` (the kept file, a recovered snapshot).
+  - *Committing.* `fkOkG` records that where `VK` the bit is `true`, so `obsInX` (the batch lock's inputs at a commit point) holds
+    `⌜P.VK = true → hvWfD P S⌝`; `obsIn_eq` is now one direction (`obsIn_of_X`), the only one used. A hook's certificate of `S` takes its row
+    from there (`obsInX_svKeyOk`). `senderImage.law` and `StopImage.stop_obs` take the persistent bit `hvV γB true`.
+- **Rejected.** The bound in `metaIs` (128 files, four bootstrap axioms) or in `mvccImage` (its congruence at the `Key` bucket fails); the bit in
+  the batch lock's data resource `metaTMR` (every place that builds one would need the bit from the fresh-names step).
+- **Decision.** Placement approved by the coordinator; the axioms whose fingerprints move are listed for coordinator E before landing.
+
+### 2026-12-22, #102 item 11 stage 2, the storage schema's migration
+
+- **Strengthened posts** (`Spec/.../storage/schema/`; no premise added): `trimToMinor`, `schemaChangesForVersion`,
+  `newMigrationStep` and `newPlan` said only that they return. `newPlan` now gives the plan's steps (`migStepOk`) and, without
+  an error, `planAccepts current target`; `UnsafeReadStorageVersion` and `UnsafeDetectSchemaVersion` say which version is
+  read (`svDetects SV`, over a read whose value is in `SV`, `svRangeSpecIn`). `UnsafeMigrate` needs all of it.
+- **Package facts**: `version`'s `V3_5` to `V3_8` are the versions `3.5.0` to `3.8.0` (`verOf`), not some versions; `schema`'s
+  `schemaChanges` has keys `3.6` to `3.8` and the actions of `MetaStorageVersionName` only (`svAct`, `scKey`). Both are proved
+  by the packages' initializers.
+- **`UnsafeMigrate.spec`** has a pure premise: a version detected and accepted by `newPlan` is not above the target. The code
+  does not check it: below the stored version it calls `wal.Version`'s `MinimalEtcdVersion`, which panics on some WALs
+  (`issues/etcd-wal-minversion-unknown-enum-panic.md`). A caller that can downgrade cannot use this spec.
+
+### 2026-12-22, #102 item 11 stage 2, `planAccepts` bounds a downgrade's target
+
+- **Spec and defect.** `newPlan`'s post (`schema.planAccepts cur tgt`) allowed a downgrade to any lower minor version. The caller's target
+  can be `3.0.0` (a cluster version `3.0.x`), and from it `UnsafeMigrate`'s premise (what is detected is not above the target)
+  does not follow: a stored `3.8.0` is above `3.0.0`.
+- **Evidence.** The code refuses it: each step down asks `schemaChanges` for the current minor, which has `3.6` to `3.8` only, so no plan
+  goes below `3.5`. Proved.
+- **Change.** `planAccepts`: if the target's minor is lower, `cur` is an `scKey` and the target's minor is at least `5`. Stronger post, no caller weakened.
+
+### 2026-12-22, #102 item 11 stage 2, the storage monitor's specs, and a receipt per migration write
+
+- **Spec and defect.** `schema.svPutSpec`/`svDeleteSpec` (what `UnsafeMigrate` asks of its caller's batch transaction) are persistent
+  triples from `Tok` to `Tok`, so any number of writes; the backend's `UnsafePut` and `UnsafeDelete` count the session's operations in an
+  `int` and need room for one more, which such a triple cannot give.
+- **Change.** Each write takes a time receipt `⧗ 1` too (a step of the calling function's own), so the caller's `Tok` can hold the count
+  below `receiptBound`. A weaker obligation on the caller; `UnsafeMigrate.spec`'s text is unchanged.
+- **New.** `Monitor.UpdateStorageVersionIfNeeded.spec`, over the four `Server` methods it calls (`version.storageServerOk`):
+  `UpdateStorageVersion` is asked only for the `major.minor.0` of a cluster version, `3.0` or this server's (`apply.clusterMMOk`). The code
+  returns early at exactly `3.0.0`, so a target `3.0.0` is reachable from `3.0.x`, and the adapter must accept it.
+- **New.** `serverVersionAdapter.UpdateStorageVersion.spec`, and `EtcdServer.StorageVersion.specLend`/`serverVersionAdapter.GetStorageVersion.specLend`
+  beside the existing specs. The latter need a share of the live flag `γlv`, which the monitor's goroutine does not have; the variants
+  take what the caller lends instead (`srvBkLend`: for the time of `s.bemu`'s read lock, a reader's token and the shared contract of the
+  current backend). `UpdateStorageVersion` rests on the real backend's check of the value at
+  `meta/storageVersion` (`VK` in `mvcc.KBReal.P`, `kbHV`: `svKey_hvk`, `svKey_HV`).
+
+### 2026-12-22, #102 item 11 stage 2, the storage monitor's exclusive token (option B), and the monitor over its body
+
+- **Spec and defect.** `EtcdServer.monitorStorageVersion.spec`, an axiom's until now, does not give what the body reads: the stop
+  channel, `s.clusterVersionChanged` with a reader slot of the notifier, and `s.r.storage`. And the write budget's pool cannot be given
+  its reader token back: `srvWTPool`'s right side is `bkRT d ∨ (a part of γbe, the monitor's receipt)`, so a monitor that checked the token
+  out finds at its return either case, and in the first (the token in) it has no way to get its receipt and its part of `γbe` back.
+- **Change, the pool.** `WTNames` gets `mon`, a ghost variable of `Option Qp` in two halves. The token-in case holds a half at `none`; the
+  checked-out case with the receipt holds a half at `some q`, `q` the part of `γbe` in it; the stop's case holds none. The other half is the
+  monitor's: `none` between sessions. The pool also holds `srvWTBk d`, persistent: the backend's contract (`isBackend`) at the parameters
+  the token is of, and that `Meta` is in its table. (The lock's `d` and the pool's agree on names and location only, `bkKey`.) Weaker than
+  the `srvBeRO d` first planned, which some allocation sites do not have yet (`rbNoClaim`); each has this, and the swap has `srvBeRO d'`.
+- **Change, who holds the half.** `srvWTReg γp`: the budget's register, unset, with the monitor's half (in place of the register alone in
+  `srvWTBudget` and the boots' posts). `start` sets the register and gives the half (`srvWTMon γp`) in its post, to `Start`, which hands it to the monitor.
+- **Change, `srvSVRes`** (`NewServer`'s post, handed on whole to `Start`): also `s.clusterVersionChanged` with a reader slot of its notifier, and
+  `s.r.storage`, read-only.
+- **Change, the monitor.** `monitorStorageVersion.spec` takes also `isServerReadM` (the stop channel), `srvWTMon γp` and,
+  as an instance (`notes/bounds-plan.md`, B1), `ReceiptBoundLe GF (2 ^ 48)`, from `Start`'s premise; so does `UpdateStorageVersion.spec`. It is a theorem, its axiom `implOk` and the opaque body gone, in the same commit.
+- **No premise above `NewServer`.** The posts of `NewServer` and `start` gain only; `Start`'s precondition keeps its text (`srvSVRes` says more).
 
 ### 2026-12-23, grpc's three axioms take the extensions their bodies run on
 
@@ -67772,6 +68039,81 @@ and sort facts from the proxy package initialization and error target.
 The five unary registrations exclude RangeStream. The test and proofs
 leave the distributed workload unchanged.
 
+### 2026-12-24 A NOSPACE alarm may be in the log (#89 pieces D and E)
+
+Not landed; the texts in an axiom's reach go to coordinator-E first. `apply.backendUnderQuota` is still a premise: nothing in the
+deployment raises the alarm yet (pieces F, G and H). Go: `apply/capped.go`, `apply/uber_applier.go` (`restoreAlarms`, `Alarm`),
+`v3alarm/alarms.go`, `server.go` `applyEntryNormal`, `applySnapshot`.
+
+- **The log's alarm set.** `kvAlarms c0 L` is the set the alarm requests of `L` leave; `kvChainAt` the applier chain at it (capped while a
+  NOSPACE alarm is raised). `kvFold` refuses what the capped applier refuses; `chainStep`'s capped arm is exact for a transaction (refused
+  iff it costs); `rqOk .txn` has `txnCostFits`, derived from the size of the decoded entry.
+- **What may be proposed.** `rqOk .alarm` admits `alarmKindOk`: GET, ACTIVATE of NOSPACE, DEACTIVATE of any type. So the set never holds
+  CORRUPT. This is an obligation of the proposers of the deployment verified. `Maintenance.Alarm` is a public method
+  (`v3rpc/maintenance.go`) and a client's ACTIVATE of CORRUPT is not covered.
+- **The recovered state.** The rest state's alarm bucket is the image of the log's set. `restoreAlarms`, `NewUberApplier` and
+  `applySnapshot` take any NOSPACE set in place of the empty one, and rebuild the log's chain (`kvChainAt_restored`).
+  `v3alarm.AlarmStore.Get` needs the set without duplicates. An alarm write moves the bucket and the consistent index in one close,
+  as a cluster write does (`NormalClusterOps` over `apply.restWrRq`).
+- **The refused write.** The KV triples (`dispatch`, `Apply`, `UberApplier`) take the base or the capped chain, with the verdict `capOut`.
+  With auth on, the capped applier refuses before any permission check, so the verdict has its own case. The admin and auth-query triples
+  take either chain.
+- **Grants.** The evidence and the close of a grant (`grantEv`, `grantPayload`, `grantClV`, `grantToks`) are asked only where the chain lets the
+  grant through (`grantGoes`): the capped applier answers before the lessor. `NormalGrantOps.skip` covers the refused one.
+- **What a proposer learns.** `resultIsWOn` has `noSpaceTie`: if the log's set at the entry has NOSPACE and the capped applier refuses
+  the request's kind (a put, a grant, a transaction with a put), then a dispatched outcome is `ErrNoSpace`. `appliedOkM` has `alarmAnsM`: an alarm request's owned reply. `v3rpc.maintenanceServer.Alarm` answers alarms that
+  are all NOSPACE, where it answered none; the client's contract (no CORRUPT) is unchanged.
+- **The waiter.** `applyEntryNormal` still triggers the waiter in every case: `ErrNoSpace` comes only while the store holds a NOSPACE alarm
+  (`wp_noSpace_cond`), so the branch that proposes one is not reached. Piece F changes that.
+
+### 2026-12-24 The apply thread raises the NOSPACE alarm (#89 piece F)
+
+Not landed; the changed texts in an axiom's reach go to coordinator-E first. `apply.backendUnderQuota` is still a premise (piece H), and the
+API's own check still never raises the alarm (piece G). Go: `server.go` `applyEntryNormal` (2048-2071), `apply/quota.go`.
+
+- **The quota applier answers "no space" and applies.** `chainStep`'s `.quota` arm has a second case: the inner applier applied the write
+  and the answer is `ErrNoSpace` (`.applied l true`). Until then the arm was the inner applier's step alone, which held only under
+  `backendUnderQuota`. The case is limited to a request that may cost (`quotaMay`: a put, a grant, a transaction with a put, or one whose
+  cost overflows `int`), as `storage/quota.go`'s `Available` answers true at cost 0. The capped applier's refusal stays `.rejected .noSpace`.
+- **The raise.** `applyEntryNormal`'s last branch is proved: with `ErrNoSpace` answered and no alarm in the store, it starts a goroutine that
+  proposes `{Alarm: ACTIVATE NOSPACE}` for its member (`srvAlarmRaiseOk`, `raiseReqC`). In that case
+  the goroutine triggers the waiter, after its proposal returns, whatever it returned; what the trigger needs moves into it (`trigPre`).
+- **What may be proposed with auth on.** `reqPropOkOn` admits an alarm request (`alarmPropOk`), and `reqPropOkM_alarm` proves it for both modes.
+- **What an answered `ErrNoSpace` says.** `NoSpaceErr.lean`: at the error arms of `EtcdServer.{Put,DeleteRange,Txn,Compact}`, `ErrNoSpace` means an
+  outcome with `Outcome.isNoSpace` of a request with `quotaMay`. A delete and a compaction never answer it, nor does the proposal path itself.
+  Either way it does not say whether the write was applied: the capped applier refused it, the quota applier applied it.
+
+### 2026-12-24 The API's quota check raises the alarm (#89 piece G)
+
+Not landed. `apply.backendUnderQuota` was still a premise here; piece H drops it. Go: `v3rpc/quota.go`, `quotaAlarmer.check`.
+
+- **`v3rpc.quotaAlarmer.check`** returned `nil`, always; now `quotaErr`: `nil`, or `ErrGRPCNoSpace` after proposing `{Alarm: ACTIVATE NOSPACE}` for its
+  member. The proof covers both answers of `Available` and no longer uses `isQuota`'s claim that it is true. The proposal's own answer is dropped,
+  as in Go, so an `ErrGRPCNoSpace` does not say that the alarm is in the log.
+- **`quotaKVServer.{Put,Txn}`, `quotaLeaseServer.LeaseGrant`** take `quotaRaiseOk s S`: `raftRequest` of that request at any gRPC run's context, over the run's
+  reader slots `S`. `quotaRaiseOk_of_req` proves it from the server's request view; every served deployment gives it at `etcdKVSlot`.
+- **What the client learns.** `ErrGRPCNoSpace` has the description `etcdserver: mvcc: database space exceeded`, which is not yet one of
+  `handlerDescs`, so the handlers' error outcome says nothing of it. That is the axiom change drafted in `d4-nospace-desc/2026-12-24`.
+- **Results restated**: `etcd_lease_served`, `client_lessor_isEtcdLease_served`, `client_new_isEtcdLeaseClient_served` (generic in the slots `S`, used by no deployment)
+  take `quotaRaiseOk s S` as a premise. It is not a premise on the environment: `quotaRaiseOk` is a resource (the proposal's triple over the slots),
+  proved at etcd's own slots (`client.quotaRaiseOk_kvSlot`). No deployment's theorem goes through these three, so none has a new premise.
+
+### 2026-12-24 `backendUnderQuota` is gone (#89 piece H)
+
+Not landed. Go: `storage/quota.go`.
+
+- **`apply.isQuota`'s `Available`** answered `true`, always, which held only under the premise. Now it answers any `b`, and `false` only for a request
+  that costs something (`b = false → 0 < rm.cost`: `Available` returns true at cost 0 before it reads the size). Nothing is said of the size itself.
+- **`storage.NewBackendQuota.wp_proof`** was an axiom taking the premise; now a theorem over the translated code, in all its branches (disabled, default,
+  above the default, above the maximum). It adds no axiom: it uses the existing `go_humanize.Bytes.implOk`.
+- **The premise is dropped, with nothing in its place**: `opaque apply.backendUnderQuota` is deleted, with `EtcdEnv.underQuota` and every `Hbuq`. The
+  top-level statements ask for less and conclude the same.
+- **`v3rpc.maintenanceServer.Alarm`** (Go: `v3rpc/maintenance.go`, `apply/backend.go:109-136`) was the GET of every alarm, and said of its reply only
+  that its alarms are all `NOSPACE`. Now any admitted request (`apply.alarmActOk`: GET, ACTIVATE of `NOSPACE`, DEACTIVATE), and on success the reply holds
+  exactly `apply.alarmReplyOf` of the log's alarm set at the request, up to order (`alarmMemsOk`; Go ranges over a map). A DEACTIVATE answers its own
+  pair if it was raised, else nothing. The premises `alarmListProposable` and `alarmListApplied` of its deployment lemmas are gone: both are proved inside.
+- **`etcdAlarmSpecV`**, the gRPC contract a client uses, follows: the same requests, the same exact members, at some set of `NOSPACE` alarms. It does not say
+  which set: the tie to the cluster's log is known at the server (`CorruptionCheck.alarmAt`) and is not yet in the contract. No axiom's statement reaches it.
 ### 2026-12-23, #91, `bootstrapContract` asks for the package's initialization, for the Perennial pin `1d74e75ce` (APPROVED, #91 8013795732; branch `p2-perennial-767/2026-12-23`)
 
 - **Defect.** `bootstrapContract` and `bootstrapContractF` (`InvBoot.lean`) have no `isPkgInit` in their precondition, while their
@@ -68139,3 +68481,9 @@ The two production deployment statements are unchanged.
 - **The crash-mode first start**: `walExistF_holds` takes `wal.Exist.specFree` (linked as `wal.wp_ExistFree`) in place of `wal.Exist.spec`; `walDiscardF_holds` frees the name after `Discard` (`walStoreF_free`). For
   that the store's checked pin (`walFreshPin`) says `ic.1 ≠ 0 ↔ o ≠ none`, where it had only the forward direction.
 - **Decision**: ours. No axiom, no trusted definition and no top-level statement changes.
+### 2026-12-24, the readable-error specs of the storage schema and the restart, joined with the storage version
+
+- **Spec and defect.** The `...Err` variants (p2-su-err2) were copied from statements that two other branches strengthened: `newPlan.specErr` and
+  `schemaChangesForVersion.specErr` lacked the plan facts (`planAccepts`, `migStepOk`), `bootstrappedCluster.Finalize.specPrErr` the version's tie at the
+  image's buckets, and the restart's backend specs (`specVseSelTMGHErr`, `specRtWiredErr`, `bootContractRCQPreHErr`) and `specHardErr` the bounded storage version (`svKeyOk`).
+- **Change.** Each says what its original says, with `Er` of the error in the place of `err ≠ nil`; premises and posts are the originals'. No axiom changes.

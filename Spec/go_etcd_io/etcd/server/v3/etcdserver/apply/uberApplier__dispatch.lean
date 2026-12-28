@@ -70,13 +70,14 @@ abbrev apply.uberApplier.dispatch.spec : Prop :=
       apply.ltHalf E T ∗ apply.everOwn E U ∗ □ (⌜v3 = true⌝ → apply.grantFresh E rq U) ∗
       apply.revokeOwn E rq ∗
       ⌜c.authOn = E.authOn⌝ ∗ srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
-      E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ ⌜apply.restReqOk rq rs⌝ ∗ ⌜apply.ccOk cc v3 E rq⌝ ∗ E.RO rs ∗
-      apply.cmpOwn E crev Ch.loan ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 Post ∗ apply.grantEv E rq cl T v3 }}
+      E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ ⌜apply.restReqOk v3 rq rs ∧ apply.restAlarmOk rq v3 rs⌝ ∗ ⌜apply.ccOk cc v3 E rq⌝ ∗ E.RO rs ∗
+      apply.cmpOwn E crev Ch.loan ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 Post ∗ apply.grantEv E c rq cl T v3 }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c a ∗ E.FS ∗
       apply.cmpOwn E (apply.dispatchCrev c rq v3 crev) Ch.loan ∗
       ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
+        (⌜a' = a ∧ c' = c⌝ ∨ (apply.applierSpecW E Ch c' a' ∗ apply.uberShape E p c' a')) ∗
         apply.kvOwn E (o.logAfter log) ∗
         apply.ltHalf E (apply.revokeIds rq v3 o (apply.grantIds rq v3 o T)) ∗
         apply.everOwn E (apply.grantIds rq v3 o U) ∗ apply.revokeOwn E rq ∗
@@ -84,10 +85,10 @@ abbrev apply.uberApplier.dispatch.spec : Prop :=
           (apply.grantRest t rq v3 o (apply.restAfter rq v3 rs)))) ∗
         ⌜apply.grantOutOk c rq v3 T o⌝ ∗
         apply.cPost v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq v3 log crev T rs o) ∗
-        ⌜apply.dispatchStepCl cl c rq v3 log o ∧ apply.chainAfter rq v3 c c' ∧
-          apply.kvFloorOk rq v3 F log o ∧ a' = a ∧ c' = c⌝ ∗
+        ⌜apply.dispatchStepCl cl c rq v3 log o ∧ apply.chainAfterAt rq v3 rs c c' ∧
+          apply.kvFloorOk rq v3 F log o⌝ ∗
         (∀ _ : v3 = true, apply.chainClass E.authMode info c rq o) ∗ apply.grantRes E rq o ar ∗
-        apply.revokeAnsR E rq T ar ∗ apply.resTrace ar ∗ apply.dispatchResult rq v3 log skip ar o }}
+        apply.opAnsR E rq T rs ar ∗ apply.resTrace ar ∗ apply.dispatchResult rq v3 log skip ar o }}
 
 end spec
 

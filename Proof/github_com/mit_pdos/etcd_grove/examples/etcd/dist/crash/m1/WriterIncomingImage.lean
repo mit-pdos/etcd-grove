@@ -37,6 +37,6 @@ theorem incomingRead_image (γr : ReadNames) (π : ApplyPhys) (d : mvcc.KBReal) 
   ipureintro
   have hi : uint.Z (metaIdx D) = A.length := by rw [metaIdx_of_metaIs hm]; exact hlen
   rw [claimOfP_KB d D]
-  exact ⟨by have := uint_nat_eq (metaIdx D); omega, hst, hc⟩
+  exact ⟨by have := uint_nat_eq (metaIdx D); omega, hst, hc.1⟩
 
 end Perennial.EtcdGrove.etcd_dist.Skel

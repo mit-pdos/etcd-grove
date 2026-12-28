@@ -158,7 +158,7 @@ theorem Main.wp_proof
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Main.spec (GF := GF) (hG := hG) := by
-  intro k N ids ps ctxs boot hk1 hk Hlen Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux
+  intro k N ids ps ctxs boot hk1 hk Hlen Hbf Htb HLv Hrb48 HrbN HwbN Hrf Hdbo Hmux
     Hlp Hms hAs
   wp_start as ⟨Hss, Htok, #Hprem⟩
   iunfold premises at Hprem
@@ -263,7 +263,7 @@ theorem Main.wp_proof
       (LogEntry.toEntries boot 0) ctxs
       (etcd_putgetN.dirN (members k) ids) Φs γn .none Htb Hrb48 HrbN HwbN
       (by simp [LogEntry.toEntries, hblen]; omega)
-      hγn2 Hdok Hbc hnd hutf hnlen haf hxok Hbuq Hdbo Hmux) $$ [Htok Hpres] as %ssl %serr Hsr
+      hγn2 Hdok Hbc hnd hutf hnlen haf hxok Hdbo Hmux) $$ [Htok Hpres] as %ssl %serr Hsr
   · rw [hxs1]
     iframe; iframe #
   icases Hsr with ⟨Htok, (%Hserr | ⟨%Hserr, %ss, Hss, Hups⟩)⟩
@@ -295,7 +295,7 @@ theorem Main.wp_proof
   wp_apply (wp_run ssl msl lg ss ((members k).zip gs) γn
       (fun x hx => members_client_plain k _ (List.of_mem_zip hx).1)
       (fun x hx => Hlmg x.2 (List.of_mem_zip hx).2)
-      Htb HLv Hrb48 Hbuq Hrf Hlp Hms hAs) $$ [Hss Htok Hcfree Hups] as %r -
+      Htb HLv Hrb48 Hrf Hlp Hms hAs) $$ [Hss Htok Hcfree Hups] as %r -
   · rw [hxs1]; iframe; iframe #
   (try wp_auto)
   iapply HΦ; itrivial

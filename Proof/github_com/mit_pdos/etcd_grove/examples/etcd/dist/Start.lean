@@ -760,6 +760,12 @@ def healthCalls (d : Deployment) (γk : KVNames) : IProp GF :=
 instance healthCalls_persistent (d : Deployment) (γk : KVNames) : Persistent (healthCalls (Gg := Gg) d γk) := by
   unfold healthCalls; infer_instance
 
+/-- **What the quota workload (kind 23) alone gets of the start**: the right to disarm the cluster's alarms, and every
+member's Maintenance table at the cluster's names. Vacuous without it, so no other workload may disarm. -/
+def quotaCalls (d : Deployment) (Γ : DistView) : IProp GF :=
+  iprop(⌜∃ w ∈ d.workloads, w.kind = W64 23⌝ -∗
+    disarmPend Γ.kv ∗ quotaRegs (Gg := Gg) Γ (d.members.map Member.client))
+
 /-- Keep the registration of each KV node tied to the cluster's names for
     clients that also contact a forwarding service. All slots share one
     revision counter. Other workload kinds require no such registration. -/
@@ -792,6 +798,7 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
       ([∗list] ep ∈ d.members.map Member.client, leaseMember (Gg := Gg) c.view ep) -∗
       maintCalls (Gg := Gg) d -∗
       healthCalls (Gg := Gg) d c.γk -∗
+      quotaCalls (Gg := Gg) d c.view -∗
       ([∗list] a ∈ d.nodes.flatten, addrUnset (Gg := Gg) a) ={⊤}=∗
       ∃ ρ : RemoteGS, kvNodeRegs (Gg := Gg) (ρ := ρ) d c.γk ∗
         ([∗list] j ↦ _w ∈ d.workloads, startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + j)) ∗
@@ -805,7 +812,7 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
   have hfnd : d.nodes.flatten.Nodup := (List.nodup_append.1 hnd).2.1
   let eps := d.members.map Member.client
   let ρ0 : RemoteGS := ⟨0, fun _ => none, fun _ _ => 0⟩
-  iintro #Hreg #Hcf Hetcd #Hmem #Hlm #Hmaint #Hhealth Hn
+  iintro #Hreg #Hcf Hetcd #Hmem #Hlm #Hmaint #Hhealth Hqc Hn
   obtain ⟨hlog, hlm, hcret, hinj⟩ := Hc
   obtain ⟨hkvs, hch, hrev⟩ := bootSt_facts c.γk hlog (distPs d) _ hbl
   have hnm := bootSt_nmStart c.γk hlog (distPs d) _ hbl
@@ -875,7 +882,7 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
     · exact hhealth j w hj hk
   rcases class_authOff Hd ha with ⟨hw0, hn0⟩ | ⟨-, hls, hn0⟩ |
       ⟨j, s, ns, hj, hns, hsk, hoth, hnoth, hsb, hlmn⟩ | ⟨-, hpk, hn0, hlmn⟩ |
-      ⟨writer, hwriter, -, hlocks, hn0, hlmr⟩
+      ⟨writer, hwriter, -, hlocks, hn0, hlmr⟩ | ⟨hq23, hqoth, hn0, hlmq⟩
   · -- E: the members only
     have hnl : d.nodeList = [] := nodeList_nil (by rw [hn0]; simp)
     imodintro
@@ -1203,6 +1210,49 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
       iframe Hmem Hstep
       iExactEq Hhalf; rfl
     · iapply BigSepL.bigSepL_nil.2; iempintro
+  · -- Quota steps the KV half, and alone has the right to disarm. Health observes its revision from the same invariant.
+    imod (kvHalfAt_alloc c.γk _ ⊤) $$ Hetcd with ⟨%γs, #Hhalf, Hstep⟩
+    ihave #Hru := healthRevUpd_of_half c.γk γs $$ Hhalf
+    iunfold quotaCalls at Hqc
+    ihave ⟨Hdar, #Hregs⟩ := Hqc $$ %hq23
+    have hL1 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [W64 23] →
+        quotaShare (Gg := Gg) eps ⊢
+          startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
+      intro k x hx hk
+      obtain ⟨ns', -, he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ0) Hd (boot := boot) hx
+      have h := List.mem_singleton.mp hk
+      rw [he, wlShareH_ne (by rw [h]; decide), wlShare_quota h]
+    have hL2 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∉ [W64 23] →
+        reads ⊢ startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
+      intro k x hx hk
+      rcases hqoth x (List.mem_of_getElem? hx) with h | h
+      · exact absurd (List.mem_singleton.mpr h) hk
+      exact hread (ρ := ρ0) k x hx h
+    imodintro
+    iexists ρ0
+    isplitl []
+    · iapply kvNodeRegs_empty c.γk
+      intro n w i a hx
+      simp [nodeList_nil hn0] at hx
+    rw [nodeList_nil hn0]
+    isplitl [Hstep Hdar]
+    · iapply (distribute (·.kind) (fun _ => quotaShare (Gg := Gg) eps)
+        reads d.workloads [W64 23] _ (by simp) hknd hL1 hL2)
+      isplitl []
+      · iapply Hreads; iexact Hru
+      iapply BigSepL.bigSepL_singleton.2
+      unfold quotaShare
+      iexists c.view, ⟨c.γ, [], W64 0⟩, γs, (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))
+      isplitr
+      · ipureintro
+        refine ⟨rfl, hcret.trans (cretOf_quota (fun w hw h3 => ?_) hq23), ⟨hnm.1, hnm.2.1, by rw [hrev]; exact Nat.le_refl 1⟩, hkvs, hch,
+          bootSt_kmOk c.γk hlog (distPs d) _ hbl⟩
+        rcases hqoth w hw with h | h | h | h | h <;> (rw [h] at h3; exact absurd h3 (by decide))
+      iframe Hmem Hregs Hstep Hdar
+      isplitl []
+      · iExactEq Hkvi; rfl
+      iExactEq Hhalf; rfl
+    · iapply BigSepL.bigSepL_nil.2; iempintro
 
 theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
@@ -1214,23 +1264,25 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       ([∗list] ep ∈ d.members.map Member.client, leaseMember (Gg := Gg) c.view ep) -∗
       maintCalls (Gg := Gg) d -∗
       healthCalls (Gg := Gg) d c.γk -∗
+      quotaCalls (Gg := Gg) d c.view -∗
       ([∗list] a ∈ d.nodes.flatten, addrUnset (Gg := Gg) a) ={⊤}=∗
       ∃ ρ : RemoteGS,
         ([∗list] j ↦ _w ∈ d.workloads, startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + j)) ∗
         [∗list] n ↦ _x ∈ d.nodeList,
           startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + d.workloads.length + n) := by
-  iintro #Hreg #Hcf Hetcd #Hmem #Hlm #Hmaint #Hhealth Hn
+  iintro #Hreg #Hcf Hetcd #Hmem #Hlm #Hmaint #Hhealth Hqc Hn
   imod (etcd_start_stable_regs d Hd ha boot Hbf Hrb hV hAs c Hc)
-    $$ Hreg Hcf Hetcd Hmem Hlm Hmaint Hhealth Hn with ⟨%ρ, -, Ho, Hnodes⟩
+    $$ Hreg Hcf Hetcd Hmem Hlm Hmaint Hhealth Hqc Hn with ⟨%ρ, -, Ho, Hnodes⟩
   imodintro
   iexists ρ
   iframe Ho Hnodes
 
 /-- The original service table suffices when no orchestrator invokes Maintenance (nor moves the leader: #101
 item 10's `moveLeader` calls the Maintenance table's `Status` and `MoveLeader`), nor asks the members' health endpoints
-(#102 item 9: kind 17 needs every member's `Range` at its floor, the Maintenance start's). -/
+(#102 item 9: kind 17 needs every member's `Range` at its floor, the Maintenance start's), nor lists the alarms
+(#102 item 16: kind 23). -/
 def Deployment.NoMaint (d : Deployment) : Prop :=
-  ¬ ∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17
+  ¬ ∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 23
 
 theorem etcd_start_stable_legacy (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
@@ -1263,8 +1315,13 @@ theorem etcd_start_stable_legacy (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.
   · iunfold healthCalls
     iintro !> %hw
     obtain ⟨w, hm, hk⟩ := hw
-    exact absurd ⟨w, hm, Or.inr (Or.inr hk)⟩ hlegacy
-  iapply (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hmem Hlm Hm0 Hh0 Hn
+    exact absurd ⟨w, hm, Or.inr (Or.inr (Or.inl hk))⟩ hlegacy
+  ihave Hq0 : quotaCalls (Gg := Gg) d c.view $$ []
+  · iunfold quotaCalls
+    iintro %hw
+    obtain ⟨w, hm, hk⟩ := hw
+    exact absurd ⟨w, hm, Or.inr (Or.inr (Or.inr hk))⟩ hlegacy
+  iapply (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hmem Hlm Hm0 Hh0 Hq0 Hn
 
 -- (#90 pg26, S7a) the start allocates the clock tie's mirror (`clusterStartDC_tie`: the lease mode is revocable)
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
@@ -1287,7 +1344,7 @@ theorem etcd_start_legacy (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.WellFor
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   imod (EtcdGrove.leasetiming.clusterStartDC_tie (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd)
       (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)) $$ Hreg Hm
-    with ⟨%c, -, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
+    with ⟨%c, -, %Hc, #Hcf, Hetcd, -, #Hcs, #Hsl, Hms⟩
   isimp only [ha] at Hcs
   isimp only [ha] at Hcf
   isimp only [ha, Bool.false_eq_true, ↓reduceIte] at Hetcd

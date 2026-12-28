@@ -25,7 +25,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- `txn.Commit.spec` with the reply's key-values' `Key` fields owned (see the file header). -/
+/-- `txn.Commit.spec` with the reply's key-values' `Key` fields owned (see the file header), and a writing transaction's update told that no
+`NOSPACE` alarm was on when it fires, if the transaction holds a put (`kvOpAu1S`, `spaceOffAt`; #102 item 16). A leased transaction's update is
+not told so: the members' contract for it (`txnUpdKVL`) says nothing of space, and no caller needs it. -/
 abbrev txn.Commit.specO : Prop :=
   ∀ (txn_ptr : Loc) (addr : List GoString) (kv : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool)
     (ctx : GoInterfaceOk) (ctx_desc : context.ContextDesc (IProp GF)) (b : TxnBuild)
@@ -39,8 +41,7 @@ abbrev txn.Commit.specO : Prop :=
           □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
         (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlainK (txnWireOf b.model)⌝ ∗
-          AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-            <{ etcdKV γ (kvOpStep (.txn (txnWireOf b.model)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>) ∨
+          kvOpAu1S γ (.txn (txnWireOf b.model)) Q) ∨
         -- (#90, ledger 2026-12-08) a leased writing transaction, at the revocable lease mode, over endpoints that
         -- serve `Txn` at the wide view spec (`isKvL`: the dist view's members)
         (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ γ.lm = .revocable ∧ txnPlainL (txnWireOf b.model)⌝ ∗
@@ -75,12 +76,16 @@ abbrev txn.Commit.specO : Prop :=
               ∃ e : v3rpc.CheckErr,
                 txnRefusal (txnWireOf b.model) = some e ∧ e.desc = d⌝)))) }}
 
-/-- **`txn.Commit.spec` is a corollary**: the reply's message persisted (`client.txnRespMsgK_persist`). -/
+/-- **`txn.Commit.spec` is a corollary**: the reply's message persisted (`client.txnRespMsgK_persist`), an update told less (`writeAu_told`). -/
 theorem txn.Commit.spec_of_specO (h : txn.Commit.specO (GF := GF) (hG := hG)) : txn.Commit.spec (GF := GF) (hG := hG) := by
   intro tp addr api γ wl dup ci cd b Q
-  iintro %Φ Hpre HΦ
+  iintro %Φ ⟨#Hp, Hlt, Hobj, #Hkt, #Hkv, %Hd, %Hw, Hu, %Hsz⟩ HΦ
   iapply wp_fupd
-  iapply (h tp addr api γ wl dup ci cd b Q) $$ Hpre
+  ihave Hu := (or_mono_right (intuitionisticallyIf_mono (or_mono_right (or_mono_right (or_mono_left (sep_mono_right
+    (writeAu_told γ (.txn (txnWireOf b.model)) Q))))))) $$ Hu
+  iapply (h tp addr api γ wl dup ci cd b Q) $$ [Hlt Hobj Hu]
+  · iframe Hp Hlt Hobj Hkt Hkv Hu
+    ipureintro; exact ⟨Hd, Hw, Hsz⟩
   inext
   iintro %resp %err ⟨Hlt, Hout⟩
   icases Hout with (⟨%He, %m, %σ, Hm, Hr⟩ | Herr)

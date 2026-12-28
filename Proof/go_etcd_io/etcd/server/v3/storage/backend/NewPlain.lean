@@ -32,7 +32,7 @@ theorem backend.New.spec_plain (h : backend.New.spec (GF := GF) (hG := hG))
     (D : Data) (W Pk K : BNames → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       zapLoggerOrNil cfg.Logger' ∗ fileHolds cfg.Path' D ∗
-      ⌜P.Wf ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
+      ⌜P.WfAt D ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
         sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
       hooksOk P W Pk cfg.Hooks' ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ∗ threadTok }}

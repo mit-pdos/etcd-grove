@@ -30,6 +30,7 @@ public import Proof.flag.boolValue__IsBoolFlag
 public import Proof.flag.boolValue__Set
 public import Proof.flag.boolValue__String
 public import Proof.flag.durationValue__String
+public import Proof.flag.int64Value__Set
 public import Proof.flag.int64Value__String
 public import Proof.flag.intValue__String
 public import Proof.flag.newBoolValue
@@ -54,6 +55,8 @@ public import Proof.slices.pdqsortCmpFuncOn
 public import Proof.slices.reverseRangeCmpFuncOn
 public import Proof.slices.siftDownCmpFuncOn
 public import Proof.flag.sortFlags
+public import Proof.internal.strconv.ParseIntAtBase0
+public import Proof.strconv.ParseIntBase0
 public import Proof.internal.strconv.ParseUintAtBase0
 public import Proof.strconv.ParseUintBase0
 public import Proof.flag.stringValue__Set
@@ -287,6 +290,18 @@ theorem boolValue.wp_Set :
 theorem internal.strconv.wp_ParseUintAtBase0 :
     _root_.Perennial.internal.strconv.ParseUint.specAtBase0 (GF := GF) (hG := hG) :=
   _root_.Perennial.internal.strconv.ParseUint.wp_proofAtBase0
+
+theorem internal.strconv.wp_ParseIntAtBase0 :
+    _root_.Perennial.internal.strconv.ParseInt.specAtBase0 (GF := GF) (hG := hG) :=
+  _root_.Perennial.internal.strconv.ParseInt.wp_proofAtBase0 internal.strconv.wp_ParseUintAtBase0
+
+theorem strconv.wp_ParseIntBase0 :
+    _root_.Perennial.strconv.ParseInt.specBase0 (GF := GF) (hG := hG) :=
+  _root_.Perennial.strconv.ParseInt.wp_proofBase0 internal.strconv.wp_ParseIntAtBase0
+
+theorem int64Value.wp_Set :
+    EtcdGrove.flag.int64Value.Set.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.flag.int64Value.Set.wp_proof strconv.wp_ParseIntBase0
 
 theorem strconv.wp_ParseUintBase0 :
     _root_.Perennial.strconv.ParseUint.specBase0 (GF := GF) (hG := hG) :=

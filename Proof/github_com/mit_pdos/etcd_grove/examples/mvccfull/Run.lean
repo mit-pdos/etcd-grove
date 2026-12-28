@@ -681,7 +681,7 @@ theorem Run.wp_proof
     iunfold lessorW at Hles
     icases Hles with ⟨%rd, %r, -, -, -, -, -, -, -, -, -, -, -, -, -, -, Hrb, %Hrecs, Hstop, -⟩
     iunfold bkKeep at Hbk
-    icases Hbk with ⟨%HbkP, #Hbk1, #Hbk2, Hbk3, Hbk4, Hbk5, Hbk6, Hbk7⟩
+    icases Hbk with ⟨%HbkP, #Hbk1, #Hbk2, #HbkV, Hbk3, Hbk4, Hbk5, Hbk6, Hbk7⟩
     ihave #Hmv : isMvcc v.kv v.ι.kv $$ []
     · iunfold isInc at Hisinc; icases Hisinc with ⟨-, #H, -⟩; iexact H
     -- `x.shut(m)`
@@ -729,7 +729,7 @@ theorem Run.wp_proof
     iunfold lessorW at Hles'
     icases Hles' with ⟨%rd', %r', -, -, -, -, -, -, -, -, -, -, -, -, -, -, Hrb', %Hrecs', Hstop', -⟩
     iunfold bkKeep at Hbk'
-    icases Hbk' with ⟨%HbkP', #Hbk1', #Hbk2', Hbk3', Hbk4', Hbk5', Hbk6', Hbk7'⟩
+    icases Hbk' with ⟨%HbkP', #Hbk1', #Hbk2', #HbkV', Hbk3', Hbk4', Hbk5', Hbk6', Hbk7'⟩
     ihave #Hmv' : isMvcc v'.kv v'.ι.kv $$ []
     · iunfold isInc at Hisinc'; icases Hisinc' with ⟨-, #H, -⟩; iexact H
     wp_apply (wp_shut x ks cfgN wr h γ.h mp v'.path v'.bk v'.lp v'.kv v'.ι.kv (σOf ks ops v'.ops)

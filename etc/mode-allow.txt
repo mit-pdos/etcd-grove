@@ -26,6 +26,7 @@ match-mode flag ::(hdrBoundM|infoBoundM|infoBoundTM|authnArM|authnAnsM|pubAfterM
 lit-mode flag ::(hdrBoundM|infoBoundM|pubAfterM|kvTieM)(\s*\(\w+\s*:=\s*\w+\))* (true|false)$
 
 match-mode model ::(srvImgRowM|kvAppliedM|entryOkM|kvNameTiesM|kvRunM|srvImageM|kvInvM|kvStM|srvKVCoreM|logShapeM|kvModelM|kvCertInvM|resultΨM|modelOutM|adminTieM|adminDoneM|reqPropOkM|putPermitM|deletePermitM|authHistTie|kvLogsPubM|kvNxM|leaseGrantPermitM|leaseRevokePermitM|leaseGrantResM|leaseRevokeResM|kvWlIsM)::
+match-mode model ::kvToldM::  # (#102 item 16, 2026-12-24) what a write's atomic update is told when it fires: with auth on its grant (`writeGrantG`), with auth off that no `NOSPACE` alarm was on (`spaceOffAt`); a `match`, so that each mode's updates stay, by definition, the ones its clients hold
 match-mode model ::authnErrM::  # 2 (#84 part 2 (a5), 2026-12-06): the apply's verdict on a refused `Authenticate` (`appliedErrM`'s last conjunct), a model row as `adminTieM`: `True` off and at an auth mode other than `.on`, `auth.notEnabled` at `.on γa`; interim (coordinator-E, #84 7464830741): both fold back when m7 makes the views mode-free
 
 # the resource rows and the mode-level vocabulary still over `on`/`M` (stage 3: over the slot,

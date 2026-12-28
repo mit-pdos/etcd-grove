@@ -25,7 +25,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem maintenance.HashKV.wp_proof (Member : GoString → IProp GF)
     [∀ ep, Persistent (Member ep)] (H : w64 → w64 → w32 → IProp GF)
-    (svc : ∀ ep, Member ep ⊢ maintService H ep)
+    (γ : KVNames) (svc : ∀ ep, Member ep ⊢ maintService γ H ep)
     (wp_retry : retryMaintenanceClient.HashKV.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG))
     (wp_Close : grpc.ClientConn.Close.spec (GF := GF) (hG := hG)) :

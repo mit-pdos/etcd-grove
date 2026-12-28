@@ -41,7 +41,7 @@ local macro "mem_tac" : tactic =>
 variable's message nor refusal's description starts with `pre`. -/
 theorem nrErr_ctxErrorfAt (pre : GoString) (err : GoInterface)
     (h1 : ∀ d ∈ authRefusalMsgs, ¬ pre <+: d)
-    (h2 : ∀ d ∈ go_etcd_io.etcd.cache.v3.refusalDescs, ¬ pre <+: d) :
+    (h2 : ∀ d ∈ nrDescs, ¬ pre <+: d) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
       mvcc.ctxErrorfAt pre err -∗ nrErr err := by
   iintro #Pa #H
@@ -113,13 +113,13 @@ theorem nrErr_checkErrIs (err : GoInterface) :
     · iapply isPkgInit_access $$ Pl
     icases Hli with ⟨-, -, -, -, -, -, -, #HLC, -⟩
     iapply nrErr_of_errVarCell _ _ _ (by unfold authRefusalMsgs; decide)
-      (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide) $$ Pa HLC Hx
+      (by unfold nrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc go_etcd_io.etcd.cache.v3.refusalDescs; decide) $$ Pa HLC Hx
   · iunfold txn.errVarIs at Hk
     icases Hk with ⟨%e, #Hx, %He⟩
     subst He
     iapply nrErr_errorsVar _ go!"etcdserver: key not found" _
       (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
-      (by unfold authRefusalMsgs; decide) (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide)
+      (by unfold authRefusalMsgs; decide) (by unfold nrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc go_etcd_io.etcd.cache.v3.refusalDescs; decide)
       $$ Pa Pe Hx
   · subst He
     iapply nrErr_mvccVar _ $$ Pm Pa [Hf]
@@ -153,7 +153,7 @@ theorem nrErr_txnWhyOut_off [_root_.Perennial.context.Assumptions] (s : Loc) (E 
     iapply nrErr_checkErrIs err $$ Pl Pm Pa Pe Hk
   · imodintro
     iapply nrErr_ctxErrorfAt _ err
-      (by unfold authRefusalMsgs; decide) (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide)
+      (by unfold authRefusalMsgs; decide) (by unfold nrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc go_etcd_io.etcd.cache.v3.refusalDescs; decide)
       $$ Pa Hx
 
 end proofs

@@ -32,7 +32,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 `j` with its stored term, and the stored pair committed (or `j = 0`). -/
 theorem srvImageM_meta (γ : SrvRaft) (j : w64) (D : backend.Data) :
     srvImageM (GF := GF) γ j D ⊢
-      ⌜metaIs D (j, metaTermOf D)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf D)) := by
+      ⌜metaIs D (j, metaTermOf D) ∧ mvcc.svKeyOk D⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf D)) := by
   simp only [srvImageM]
   unfold srvImageOn dbImageOn
   iintro ⟨⟨%γk, -, %A, %u, -, %hp, -⟩, #Hp⟩
@@ -43,7 +43,7 @@ theorem srvImageM_meta (γ : SrvRaft) (j : w64) (D : backend.Data) :
   isplitr
   · ipureintro
     rw [metaTermOf_of_metaIs hm]
-    exact hm
+    exact ⟨hm, hp.2.2.2.2⟩
   icases Hp with (%h | #h)
   · ileft; ipureintro; exact h
   · iright; imodintro; iexact h
@@ -58,7 +58,7 @@ theorem srvSnapTake (sd : GoString) (γ : SrvRaft) (γd γm : GName) (c : Nat) (
       monoNatAuthOwn γm 1 c -∗
       ∀ j : w64, ⌜uint.Z k < uint.Z j ∧ uint.Z b < uint.Z j⌝ -∗ snapSaved γd j -∗ £ 1 -∗
         |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF), storage.snapHeld (snap.snapDBPath sd j) Dj Rj ∗
-          ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf Dj)) := by
+          ⌜metaIs Dj (j, metaTermOf Dj) ∧ mvcc.svKeyOk Dj⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf Dj)) := by
   iintro #Hsd Hγm %j %hj Hsv Hlc Hnc
   have hcp : c ≤ uint.nat j := by
     have h1 := hj.1

@@ -37,7 +37,7 @@ Draft §7.4, 2026-11-15: metadata-indexed, as `quotaKVServer.Put.spec`, with its
 spec `Spec` at the run's incoming metadata, `grpcHandlerOwnOkMd`; the plain form is its instance at
 `GrpcSpec.md`, `quotaLease_grantHandlerOk_of`.) -/
 abbrev v3rpc.quotaLeaseServer.LeaseGrant.spec : Prop :=
-  ∀ (Req Rep : ProtoMsg GF) (Spec : GrpcSpecMd Req Rep) (q s : Loc) (ls : GoInterfaceOk)
+  ∀ (Req Rep : ProtoMsg GF) (Spec : GrpcSpecMd Req Rep) (_ : v3rpc.noSpaceOk Spec) (q s : Loc) (ls : GoInterfaceOk)
     (S : IProp GF) (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -45,6 +45,8 @@ abbrev v3rpc.quotaLeaseServer.LeaseGrant.spec : Prop :=
       v3rpc.quotaLeaseServerAt q ls s ∗
       grpcHandlerOwnOkMd #(methods ls.ty go!"LeaseGrant" ls.v) iprop(S ∗ srvLgReader s) Spec ∗
       S ∗ v3rpc.quotaRd s ∗
+      -- (#89 piece G) what a check that finds no room raises the alarm with
+      v3rpc.quotaRaiseOk s S ∗
       context.isContext ci cd ∗ grpcRunCtx ci ∗ Req.recv r m ∗ Req.recvOwn r m ∗
       grpcSpecAt Spec ci m Φ Ψe }}
     (App (App (Val (q @!! go.GoType.PointerType v3rpc.quotaLeaseServer.ty @!! go!"LeaseGrant"))

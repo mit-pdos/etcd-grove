@@ -373,7 +373,7 @@ theorem active_usable (s s' : Loc) (γ : StoreNames) (p : PhysNames) (o : StoreO
   refine ⟨by unfold active; infer_instance, ?_⟩
   intro σ Pk S X E h1 h2 O
   unfold O backend.obsInX
-  iintro ⟨#Hh, ⟨Ht, Hcur⟩, Hs, HW, HPk, Hva, Hdl, Hhk, Hrb, Hfk⟩
+  iintro ⟨#Hh, ⟨Ht, Hcur⟩, Hs, HW, HPk, Hva, Hdl, Hhk, Hrb, Hfk, %hwf⟩
   iunfold handles at Hh
   icases Hh with ⟨#Hwi, #Hrg⟩
   imod commitAt E h1 h2 s s' γ p o d hk hc σ quarter S X $$
@@ -382,6 +382,7 @@ theorem active_usable (s s' : Loc) (γ : StoreNames) (p : PhysNames) (o : StoreO
   imodintro
   iunfold active
   iframe Himg Ht Hcur Hs HW HPk Hva Hdl Hhk Hrb Hfk
+  ipureintro; exact hwf
 
 end TimerSlot
 end Perennial.EtcdGrove.mvcc.api

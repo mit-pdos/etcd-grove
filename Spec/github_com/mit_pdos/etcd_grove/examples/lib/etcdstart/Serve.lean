@@ -55,7 +55,7 @@ abbrev Serve.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk cfg.Logger' ∗
       ⌜(cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧ cfg.WatchProgressNotifyInterval' = 0 ∧
-        v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ E.authMode ≠ .any ∧
+        v3rpc.ServerMethodSets ∧ E.authMode ≠ .any ∧
         threadBound GF ≤ 2 ^ 28 ∧
         cfg.MaxTxnOps' = W64 128⌝ ∗
       netAddrFree (GF := GF) addr ∗

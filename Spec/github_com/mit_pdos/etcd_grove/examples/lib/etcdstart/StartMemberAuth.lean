@@ -56,7 +56,7 @@ abbrev StartMemberAuth.spec : Prop :=
   -- (wal-fsfix, 2026-11-20, the user's decision) the member's name at most 200 bytes, so that its data
   -- directory fits (`bootCfgFresh`'s `Fs.DirFits`, from `dirFits_memberDataDir`)
   name.length ≤ 200 →
-  apply.backendUnderQuota → storage.diskOk →
+  storage.diskOk →
   -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
   -- (auth-lease S4, 2026-11-16) in raft's no-snapshot mode, the catch-up at least `2^48` (the

@@ -68,7 +68,18 @@ end checker
 
 section log
 
+/-- No `CORRUPT` alarm is in the set. -/
 def clean (al : AlarmSet) : Prop := ∀ p ∈ al, p.2 ≠ alarmTyCorrupt
+
+theorem clean_nil : clean [] := by intro p hp; cases hp
+
+theorem noSpaceOnly.clean {al : AlarmSet} (h : noSpaceOnly al) : clean al := by
+  intro p hp
+  rw [h p hp]; decide
+
+theorem clean_perm {l al : AlarmSet} (hp : l.Perm al) (h : clean al) : clean l :=
+  fun p hm => h p (hp.mem_iff.1 hm)
+
 
 theorem clean_apply (al : AlarmSet) (a : apply.AlarmModel)
     (ha : noCorruptProp a) (hs : clean al) : clean (alarmReqApply al a) := by

@@ -238,7 +238,6 @@ abbrev NewServer.specRCore : Prop :=
       "#Hnet" ∷ netHttpOk γn id ∗
       -- (Phase B, merge of lean 2026-12-12; ledger `f2734fea3d`) every listed peer URL answering the raft protocol
       "#Hpao" ∷ peerAddrsOk γn ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
-      "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
       "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
       "#Hcci" ∷ context.isClosedchanInit }}
@@ -360,7 +359,6 @@ abbrev NewServer.specRCoreSel : Prop :=
       "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
       "#Hnet" ∷ netHttpOk γn id ∗
       "#Hpao" ∷ peerAddrsOk γn ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
-      "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
       "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
       "#Hcci" ∷ context.isClosedchanInit }}

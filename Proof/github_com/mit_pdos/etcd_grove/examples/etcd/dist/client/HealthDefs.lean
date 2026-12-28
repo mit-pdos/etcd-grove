@@ -162,8 +162,10 @@ theorem healthClient_of_new [π : NetProtoGS] (γk : KVNames) (fl : Nat → IPro
   iunfold healthClient
   iexists api, [ep]
   iframe Hkvf Hobj
+  iapply (isGrpcRpcMd_mono (Req := pbRangeRequest) (Rep := pbRangeResponse) ep go!"/etcdserverpb.KV/Range"
+    (neverNoSpace (etcdRangeSpecVF γk fl)) (etcdRangeSpecVF γk fl) (etcdRangeSpecVF_never γk fl))
   iapply (isGrpcRpcMd_of_addr (Req := pbRangeRequest) (Rep := pbRangeResponse) (σ := σ) ep
-    go!"/etcdserverpb.KV/Range" Svc (etcdRangeSpecVF γk fl) true h) $$ Ha
+    go!"/etcdserverpb.KV/Range" Svc (neverNoSpace (etcdRangeSpecVF γk fl)) true h) $$ Ha
 
 /-- **The client `cl` and the health address `hep` are of one member** (persistent). -/
 def healthMember (γk : KVNames) (cl : Loc) (hep : GoString) : IProp GF :=

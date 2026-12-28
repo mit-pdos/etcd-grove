@@ -188,13 +188,15 @@ def bkCensus (bk : mvcc.KBReal) : IProp GF :=
 
 /-- **What the writer keeps of a member's opened backend `bk`** (the tester's parameters at the
 batch limit `lim`, `mvccfull.rcP`, at the store's write invariant `mvccW bk.gx`, the batch lock's
-invariant `True`): its contract and stop channels, its file `path`, half of the open token, the
+invariant `True`): its contract and stop channels, its value bit, its file `path`, half of the open token, the
 lessor's write right (a reader slot with its open share, `apply.bkRT`), `k` write-back tokens (one
 per lease grant), the census. -/
 def bkKeep (bk : mvcc.KBReal) (path : GoString) (k : Nat) : IProp GF :=
   iprop(⌜bk.P = mvccfull.rcP bk.limit ∧ bk.cm = true⌝ ∗
     □ backend.isBackend bk.γB bk.P (mvccW bk.gx) iprop(True) bk.be ∗
     □ backend.isStopChans bk.γB bk.P (mvccW bk.gx) iprop(True) bk.be ∗
+    -- (#102 item 11 stage 2, 2026-12-22) the backend's value bit: its data at `Close` is well formed (`openBackend`'s premise)
+    □ backend.hvV bk.γB true ∗
     backend.bFile bk.γB path ∗
     -- (S5, 2026-11-18) the claim on its file's name, which `Close`'s `bClosed` joins back
     backend.bPath bk.γB.db path ∗
@@ -489,11 +491,11 @@ theorem inc_census (hCR : mvcc.api.mvccClosed_rest.law (GF := GF)) (γk : MvccNa
       mvccBackend γk 1 (etcdStorage bk) iprop(True) ∗ bkKeep bk path k ={⊤}=∗
     mvccBackend γk 1 (etcdStorage bk) iprop(True) ∗ backend.bOpen bk.γB 1 ∗
       □ backend.isBackend bk.γB bk.P (mvccW bk.gx) iprop(True) bk.be ∗
-      □ backend.isStopChans bk.γB bk.P (mvccW bk.gx) iprop(True) bk.be ∗ backend.bFile bk.γB path ∗
+      □ backend.isStopChans bk.γB bk.P (mvccW bk.gx) iprop(True) bk.be ∗ □ backend.hvV bk.γB true ∗ backend.bFile bk.γB path ∗
       backend.bPath bk.γB.db path := by
   iintro ⟨Hcl, Hrd, Hmb, Hbk⟩
   iunfold bkKeep at Hbk
-  icases Hbk with ⟨%HP, #Hisb, #Hsc, Hbf, Hbp, Hoh, HRT, -, Hcen⟩
+  icases Hbk with ⟨%HP, #Hisb, #Hsc, #Hbit, Hbf, Hbp, Hoh, HRT, -, Hcen⟩
   imod hCR γk 1 _ _ $$ [Hcl Hrd Hmb] with ⟨Hrest, Hmb⟩
   · iframe
   icases (apply.bkRT_eq bk).1 $$ HRT with ⟨-, Hor⟩
@@ -513,9 +515,15 @@ theorem inc_stop_image (hstop : mvccImage_stop.law (GF := GF)) (kv : GoInterface
     (L : List w64) (hσ : σ.pending = none) (hr : leaseRecsOk r L) :
     isMvcc (GF := GF) kv γk ∗ mvccBackend γk 1 (etcdStorage bk) iprop(True) ∗
       backend.bStopView bk.γB bk.P (mvccW bk.gx) iprop(True) D ∗ mvccState γk σ ∗
-      backend.rbPart bk.γB (· = leaseName) r ={⊤}=∗
-    ∃ u : Bool, mvccImage D σ.log σ.crev u ∗ ⌜leaseRecsOk (backend.rbData bk.P D) L⌝ := by
-  iintro ⟨Hkv, Hmb, Hsv, Hσ, Hrb⟩
+      backend.rbPart bk.γB (· = leaseName) r ∗ backend.hvV bk.γB true ={⊤}=∗
+    ∃ u : Bool, mvccImage D σ.log σ.crev u ∗ ⌜leaseRecsOk (backend.rbData bk.P D) L ∧ backend.hvWfD bk.P D⌝ := by
+  iintro ⟨Hkv, Hmb, Hsv, Hσ, Hrb, #Hbit⟩
+  -- the well-formed values, from the value bit and the stopped lock's reader bound
+  iunfold backend.bStopView at Hsv
+  icases Hsv with ⟨Hs1, Hs2, Hs3, Hs4, Hs5, Hs6, %RD, #HfkD⟩
+  ihave %Hwf := backend.hvRd_wf bk.γB bk.P (D, RD) $$ [$Hbit $HfkD]
+  ihave Hsv : backend.bStopView bk.γB bk.P (mvccW bk.gx) iprop(True) D $$ [Hs1 Hs2 Hs3 Hs4 Hs5 Hs6]
+  · iunfold backend.bStopView; iframe Hs1 Hs2 Hs3 Hs4 Hs5 Hs6; iexists RD; iexact HfkD
   -- the lease bucket: the writer's part against the stopped lock's `rbOwn`
   icases backend.bStopView_rbPart_agree bk.γB bk.P (mvccW bk.gx) iprop(True) D (· = leaseName) r
     $$ [$Hsv $Hrb] with ⟨Hsv, -, %Ha⟩
@@ -541,7 +549,7 @@ theorem inc_stop_image (hstop : mvccImage_stop.law (GF := GF)) (kv : GoInterface
   iframe Himg
   ipureintro
   obtain ⟨recs, h1, h2, h3, h4⟩ := hr
-  exact ⟨recs, by rw [← Hag]; exact h1, h2, h3, h4⟩
+  exact ⟨⟨recs, by rw [← Hag]; exact h1, h2, h3, h4⟩, backend.hvWfRv_data Hwf⟩
 
 /-- The write-back stock's namespace (`wbStock`). -/
 def wbStockN : Namespace := (nroot .@ "mvccfull") .@ "wbstock"
@@ -591,7 +599,8 @@ open share and token `NewLessor` and `SetTxPostLockInsideApplyHook` take. (Proof
 theorem inc_open_backend [ThreadBoundLe GF (2 ^ 28)] (hopen : etcdStorage_open.law (GF := GF))
     (hrest : backendRest_open.law (GF := GF)) (hCR : mvcc.api.mvccClosed_rest.law (GF := GF))
     (γB : backend.BNames) (be : Loc) (gx : GName) (lim : w64) (path : GoString) (D : backend.Data)
-    (L : Log) (c : Int) (u : Bool) (k : Nat) (hk : receiptBound GF + k + 5 ≤ backend.wbInit) :
+    (L : Log) (c : Int) (u : Bool) (k : Nat) (hk : receiptBound GF + k + 5 ≤ backend.wbInit)
+    (hwf : backend.hvWfD (mvccfull.rcP lim) D) :
     let bk := mvccfull.rcKB γB be gx lim
     mvccWReg gx ∗ mvccImage D L c u ∗ backend.bFile γB path ∗ backend.bPath γB.db path ∗
       backend.newPostK γB (mvccfull.rcP lim) (fun _ => mvccW gx) (fun _ => iprop(True))
@@ -604,6 +613,10 @@ theorem inc_open_backend [ThreadBoundLe GF (2 ^ 28)] (hopen : etcdStorage_open.l
     ThreadBoundLe.le_of (2 ^ 28) (Nat.le_of_eq backend.rdPoolN_val.symm)
   iintro ⟨Hreg, Himg, Hbf, Hbp, Hnew⟩
   ihave #Hks := mvcc.keySized_all (GF := GF)
+  icases backend.newPostK_hvV γB (mvccfull.rcP lim) (fun _ => mvccW gx) (fun _ => iprop(True))
+    backend.bFresh be D $$ Hnew with ⟨Hnew, #Hbit0⟩
+  ihave #Hbit : backend.hvV (GF := GF) γB true $$ []
+  · rw [← backend.hvWInit_of_wf hwf]; iexact Hbit0
   icases backend.newPostK_named γB (mvccfull.rcP lim) (fun _ => mvccW gx) (fun _ => iprop(True))
     backend.bFresh be D $$ Hnew with ⟨#Hb, #Hsc, Hk, Hv, Hh, Hrb, Hrd, Hdl, Hfk, Hsr, -⟩
   ihave #HbI := backend.isBackendS_isBackend _ _ _ _ _ _ be $$ Hb

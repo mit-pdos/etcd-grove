@@ -165,7 +165,7 @@ theorem appliedErrM_kvApplyErrAt (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ :
   obtain ⟨st, lt, hf, htie⟩ := Hs.2.2.2
   have hst : st.enabled = false := by rw [hf] at hen; exact hen
   have hnauth : ∀ o skip, out = .dispatched o skip → o ≠ .rejected .auth := fun o skip ho hrej =>
-    ((htie hak h0 o skip ho).1.1 hrej) (kvGrantedL_of_disabled st _ _ hst)
+    ((htie.1 hak h0 o skip ho).1 hrej) (kvGrantedL_of_disabled st _ _ hst)
   ihave ⟨⟨-, Hres⟩, #Hk⟩ := persistent_entails_left
     (kvApplyErrIs_of_res (GF := GF) rq hm hrq y y' out Hstep hnauth ar v err He Hnn hne) $$ [Hres]
   · iframe Hv Hres

@@ -422,7 +422,7 @@ theorem openCertB_openSeed_finalize_narrow_client
     (bh ci lgh : Loc) (γr : ReadNames) (k0 : Nat) (D : backend.Data)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (u : Nat) (rp : GName × Ino × Option Nat × GName) (R : IProp GF)
-    (hcfg : storage.dbOpensOk ∧ storage.openMmapOk cfg ∧ P.Wf ∧ P.limit = storage.openLimit cfg ∧
+    (hcfg : storage.dbOpensOk ∧ storage.openMmapOk cfg ∧ P.WfAt D ∧ P.limit = storage.openLimit cfg ∧
       cfg.DataDir'.length < 2 ^ 60)
     (hopen : ciKeys P ∧ storage.hooksParams P ∧ metaIs D π0.m0 ∧ bkImage.bkPreImage D ∧
       γr.raft.raft = c.γ ∧ γr.raft.pre = [] ∧ γr.raft.ai0 = W64 0 ∧ γr.kv.c0 = W64 0)
@@ -491,7 +491,7 @@ theorem openCertB_openSeed_finalize_narrow_client
   ihave Hc1 := Hcert $$ %γf %g %cfg %P %W %γA %π0 %Lk %Ir %Q %bh %ci %lgh %γr %k0 %D
     Hpin [] [] Hp1 Hp2 Hp3 Hp4 Hbh Hci Htp Hainv Hrlog Hrlb HQm Hlk
   · ipureintro; exact hg
-  · ipureintro; exact ⟨hP, hH, hcfg.2.2.1, hcfg.2.2.2.1, hm, hpreD, hraft, hpre, hai0, hc0⟩
+  · ipureintro; exact ⟨hP, hH, hcfg.2.2.1.1, hcfg.2.2.2.1, hm, hpreD, hraft, hpre, hai0, hc0⟩
   imod Hc1 with ⟨%Hk, #Hhk, #Hlive⟩
   imodintro
   ihave Hfm := Hfile $$ %γf %g Hpin []

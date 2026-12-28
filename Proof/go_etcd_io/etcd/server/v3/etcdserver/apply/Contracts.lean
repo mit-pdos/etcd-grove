@@ -51,12 +51,15 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RestModel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RestLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Wait
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.MonitorDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvTxn
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvStore
 public import Proof.go_etcd_io.etcd.server.v3.auth.Model
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmMember
+import Perennial.Std.Word.Automation
 
 @[expose] public section
 
@@ -603,96 +606,118 @@ def alarmMemberIs (m : Loc) : IProp GF :=
 instance alarmMemberIs_persistent (m : Loc) : Persistent (alarmMemberIs (GF := GF) m) := by
   unfold alarmMemberIs; infer_instance
 
-/-- **The `*v3alarm.AlarmStore` `st`** (trust boundary: `v3alarm` is names-only): `Get` returns
-a slice (its own: a loop over its map, under its mutex); `Activate` and `Deactivate` write the
-alarm bucket under the batch lock (or not: an alarm already set, or not set). `Activate` takes an alarm type other than `NONE` (`0`): the
-member `{0, NONE}` encodes to an empty bbolt key, fatal (`nonissues/etcd-alarm-activate-none-zero-fatal.md`;
-unit N4, 2026-10-17); its one caller, `applierV3backend.Alarm`, skips `NONE`. (D22,
-2026-10-23) The writes take and give back the alarm bucket's write right `RW` (as the auth
-store's). (#98 Alarm GET, 2026-12-19) Under the environment's rest resource `RO` (at any rest state `rs`, given
-back), `Get` returns an empty slice, owned: the server's rest resource holds the store's user's half at no alarm
-(`alarmEmpty`, `srvObjsOn`), as no alarm request but `GET` is admitted (`rqOk`'s alarm arm). At the default
-`RO := False` the clause is vacuous. -/
-def isAlarmStore (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RW : IProp GF)
-    (RO : RestM → IProp GF := fun _ => iprop(False)) :
-    IProp GF :=
+/-- **The `*v3alarm.AlarmStore` `st`**: `Get` returns a slice of its own with the frozen alarms of the type asked, in
+some order, of the set `S` whose image the rest state's alarm bucket holds (`alarmGetOf S at`); `Activate` and `Deactivate` write the
+alarm bucket under the batch lock (or not: an alarm already set, or not set, the `Pre` side's fact; #89 7602673257). `Activate` takes only `NOSPACE` (piece E, 2026-12-24), the one alarm a request the
+apply thread admits raises (`alarmActOk`): so the store's set holds nothing else, and never `CORRUPT`. (`NONE` must be
+excluded in any case: the member `{0, NONE}` encodes to an empty bbolt key, fatal,
+`nonissues/etcd-alarm-activate-none-zero-fatal.md`; `applierV3backend.Alarm` skips it.) (#89 step 3 P2, a2, coordinator-E #89 7601834417 item 1; exact answers, piece E, 2026-12-24: until then
+`Get` answered some slice under `True` and the writes took and gave back the write right `RW`.) The three
+take the environment's rest resource `RO rs` at a rest state whose alarm bucket is the image of `S`
+(`alarmBk S`), and the writes give it back at the bucket of the set raised or cleared (`restAlarmSet`):
+the server's `RO` holds the store's set tied to that bucket (`srvRestOwnH`). A write spends one close, `rbCloseS` at
+the backend contract's `Pr`, as `isCluster`'s savers do. -/
+def isAlarmStore (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
+    (RO : RestM → IProp GF)
+    (Pr : mvcc.KBReal → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(⌜st ≠ null⌝ ∗
-    □ (∀ at' : w32,
-      {{ True }}
+    □ (∀ (at' : w32) (rs : RestM) (S : AlarmSet),
+      {{ RO rs ∗ ⌜S.Nodup ∧ rs.bk.lookup go!"alarm" = some (alarmBk S)⌝ }}
         (App (Val (st @!! go.GoType.PointerType etcdserver.api.v3alarm.AlarmStore.ty @!! go!"Get"))
           (Val #at'))
-      {{ (sl : GoSlice), RET #sl; True }}) ∗
-    □ (∀ (id : w64) (at' : w32) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-      {{ ⌜at' ≠ W32 0⌝ ∗ csContractA (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗
-          BT B ∗ RW }}
+      {{ (sl : GoSlice), RET #sl; RO rs ∗ ∃ (ps : List Loc) (ks : List EtcdPb.AlarmMemC), sl ↦* ps ∗
+          ([∗list] p;k ∈ ps;ks, EtcdPb.alarmMemRoC p k) ∗ ⌜ks.Perm ((alarmGetOf S at').map alarmMemOf)⌝ }}) ∗
+    □ (∀ (id : w64) (at' : w32) (B : mvcc.KBReal) (Pre Q Post : IProp GF) (rs : RestM) (S : AlarmSet),
+      {{ ⌜at' = alarmTyNoSpace⌝ ∗ Pre ∗ mvcc.api.hookRun (Pk B) f Pre Q (backend.rtHeldBL B.γB B.P B.be) ∗
+          backend.rbCloseS B.γB (Pk B) Q Post (Pr B) (· = go!"alarm") rs.bk (restAlarmSet rs (alarmRaise S (id, at'))).bk ∗ bkWT B ∗ bkRT B ∗ BT B ∗ RO rs ∗
+          ⌜rs.bk.lookup go!"alarm" = some (alarmBk S)⌝ }}
         (App (App (Val (st @!! go.GoType.PointerType etcdserver.api.v3alarm.AlarmStore.ty @!!
           go!"Activate")) (Val #id)) (Val #at'))
-      {{ (m : Loc), RET #m; (Post ∨ Pre) ∗ bkRT B ∗ BT B ∗ (⌜m = null⌝ ∨ alarmMemberIs m) ∗ RW }}) ∗
-    □ (∀ (id : w64) (at' : w32) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-      {{ csContractA (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ RW }}
+      {{ (m : Loc), RET #m; (Post ∨ (Pre ∗ ⌜(id, at') ∈ S⌝)) ∗ bkRT B ∗ BT B ∗ alarmMemberIs m ∗
+          EtcdPb.alarmMemRoC m (alarmMemOf (id, at')) ∗ RO (restAlarmSet rs (alarmRaise S (id, at'))) }}) ∗
+    □ (∀ (id : w64) (at' : w32) (B : mvcc.KBReal) (Pre Q Post : IProp GF) (rs : RestM) (S : AlarmSet),
+      {{ Pre ∗ mvcc.api.hookRun (Pk B) f Pre Q (backend.rtHeldBL B.γB B.P B.be) ∗
+          backend.rbCloseS B.γB (Pk B) Q Post (Pr B) (· = go!"alarm") rs.bk (restAlarmSet rs (alarmClear S (id, at'))).bk ∗ bkWT B ∗ bkRT B ∗ BT B ∗ RO rs ∗
+          ⌜rs.bk.lookup go!"alarm" = some (alarmBk S)⌝ }}
         (App (App (Val (st @!! go.GoType.PointerType etcdserver.api.v3alarm.AlarmStore.ty @!!
           go!"Deactivate")) (Val #id)) (Val #at'))
-      {{ (m : Loc), RET #m; (Post ∨ Pre) ∗ bkRT B ∗ BT B ∗ (⌜m = null⌝ ∨ alarmMemberIs m) ∗ RW }}) ∗
-    □ (∀ (at' : w32) (rs : RestM),
-      {{ RO rs }}
-        (App (Val (st @!! go.GoType.PointerType etcdserver.api.v3alarm.AlarmStore.ty @!! go!"Get"))
-          (Val #at'))
-      {{ (sl : GoSlice), RET #sl; RO rs ∗ sl ↦* ([] : List Loc) }}))
+      {{ (m : Loc), RET #m; (Post ∨ (Pre ∗ ⌜(id, at') ∉ S⌝)) ∗ bkRT B ∗ BT B ∗
+          (⌜m = null ∧ (id, at') ∉ S⌝ ∨
+            (⌜(id, at') ∈ S⌝ ∗ alarmMemberIs m ∗ EtcdPb.alarmMemRoC m (alarmMemOf (id, at')))) ∗
+          RO (restAlarmSet rs (alarmClear S (id, at'))) }}))
 
 instance isAlarmStore_persistent (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
-    (RW : IProp GF) (RO : RestM → IProp GF) : Persistent (isAlarmStore st Pk f BT RW RO) := by
+    (RO : RestM → IProp GF) (Pr : mvcc.KBReal → GMap GoString backend.BktData → IProp GF) :
+    Persistent (isAlarmStore st Pk f BT RO Pr) := by
   unfold isAlarmStore; infer_instance
 
-/-- **The alarm store's `Get`** (persistent; `isAlarmStore`'s first clause, which names no
-environment: the uber-applier's construction calls it before the environment's hook exists;
-unit N4, 2026-10-17). -/
-def alarmGetOk (st : Loc) : IProp GF :=
-  iprop(□ (∀ at' : w32,
-      {{ True }}
-        (App (Val (st @!! go.GoType.PointerType etcdserver.api.v3alarm.AlarmStore.ty @!! go!"Get"))
-          (Val #at'))
-      {{ (sl : GoSlice), RET #sl; True }}))
-
-instance alarmGetOk_persistent (st : Loc) : Persistent (alarmGetOk (GF := GF) st) := by
-  unfold alarmGetOk; infer_instance
-
-/-- **The alarm store's `Get` under a resource `T`**, returning no alarm if `z` (D14i,
-2026-10-17: a fresh alarm store's, during the uber-applier's construction, since 2026-11-01 the
-user's half at no alarm, `alarmEmpty`, `AlarmGet.lean`;
-`alarmGetOk` is `T = True`, `z = false`). -/
-def alarmGetIs (st : Loc) (T : IProp GF) (z : Bool) : IProp GF :=
+/-- **The alarm store's `Get` under a resource `T`, answering exactly of the set `S`** (D14i,
+2026-10-17: a fresh alarm store's, during the uber-applier's construction; #89 step 3 P2, a5/a6: until then
+"no alarm if `z`", now the exact answer, `len(Get(at)) = 0` iff `alarmGetOf S at = []`). -/
+def alarmGetIs (st : Loc) (T : IProp GF) (S : AlarmSet) : IProp GF :=
   iprop(□ (∀ at' : w32,
       {{ T }}
         (App (Val (st @!! go.GoType.PointerType etcdserver.api.v3alarm.AlarmStore.ty @!! go!"Get"))
           (Val #at'))
-      {{ (sl : GoSlice), RET #sl; T ∗ ⌜z = true → sl.len = W64 0⌝ }}))
+      {{ (sl : GoSlice), RET #sl; T ∗ ⌜0 ≤ sint.Z sl.len ∧ (sl.len = W64 0 ↔ alarmGetOf S at' = [])⌝ }}))
 
-instance alarmGetIs_persistent (st : Loc) (T : IProp GF) (z : Bool) :
-    Persistent (alarmGetIs (GF := GF) st T z) := by
+instance alarmGetIs_persistent (st : Loc) (T : IProp GF) (S : AlarmSet) :
+    Persistent (alarmGetIs (GF := GF) st T S) := by
   unfold alarmGetIs; infer_instance
 
-theorem alarmGetIs_of_ok (st : Loc) : alarmGetOk (GF := GF) st ⊢ alarmGetIs st iprop(True) false := by
-  iintro #H
-  iunfold alarmGetOk at H
-  iunfold alarmGetIs
-  iintro !> %at' %Φ !> - HΦ
-  iapply H $$ [] [HΦ]
-  · itrivial
-  inext
-  iintro %sl -
-  iapply HΦ
-  isplitr
-  · itrivial
-  ipureintro; intro h; cases h
+/-- An exact answer with a non-empty slice: the type is raised. -/
+theorem alarmHas_of_get (S : AlarmSet) (at' : w32) (h0 : at' ≠ W32 0) (sl : GoSlice)
+    (h : 0 ≤ sint.Z sl.len ∧ (sl.len = W64 0 ↔ alarmGetOf S at' = [])) :
+    alarmHas S at' = decide (0 < sint.Z sl.len) := by
+  have hn := alarmGetOf_nil_iff S at' h0
+  by_cases hl : sl.len = W64 0
+  · have : alarmHas S at' = false := hn.1 (h.2.1 hl)
+    rw [this, hl]; decide
+  · have h1 : alarmHas S at' ≠ false := fun e => hl (h.2.2 (hn.2 e))
+    have h2 : 0 < sint.Z sl.len := by
+      rcases Int.lt_or_eq_of_le h.1 with h3 | h3
+      · exact h3
+      · exfalso; apply hl; word
+    rw [decide_eq_true h2]
+    cases e : alarmHas S at'
+    · exact absurd e h1
+    · rfl
 
-theorem alarmGetOk_of (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RW : IProp GF)
-    (RO : RestM → IProp GF) :
-    isAlarmStore (GF := GF) st Pk f BT RW RO ⊢ alarmGetOk st := by
+/-- The length of an exact answer. -/
+theorem alarmGet_len (S : AlarmSet) (at' : w32) (sl : GoSlice) (ps : List Loc) (ks : List EtcdPb.AlarmMemC)
+    (hl : ps.length = ks.length) (hp : ks.Perm ((alarmGetOf S at').map alarmMemOf))
+    (hs : ps.length = sint.nat sl.len ∧ 0 ≤ sint.Z sl.len) :
+    0 ≤ sint.Z sl.len ∧ (sl.len = W64 0 ↔ alarmGetOf S at' = []) := by
+  have h1 := hp.length_eq
+  rw [List.length_map] at h1
+  refine ⟨hs.2, ?_⟩
+  rw [← List.length_eq_zero_iff, ← h1, ← hl]
+  obtain ⟨h2, h3⟩ := hs
+  constructor
+  · intro h; rw [h] at h2; rw [h2]; rfl
+  · intro h; rw [h] at h2; word
+
+/-- **The alarm store's `Get` under the rest resource** at a rest state whose alarm bucket is the image of
+`S` (`isAlarmStore`'s first clause). -/
+theorem alarmGetIs_of_store (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
+    (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF)
+    {Pr : mvcc.KBReal → GMap GoString backend.BktData → IProp GF} (rs : RestM) (S : AlarmSet)
+    (hN : S.Nodup) (h : rs.bk.lookup go!"alarm" = some (alarmBk S)) :
+    isAlarmStore (GF := GF) st Pk f BT RO Pr ⊢ alarmGetIs st (RO rs) S := by
   iintro #H
   iunfold isAlarmStore at H
   icases H with ⟨-, #HG, -⟩
-  iunfold alarmGetOk
-  iexact HG
+  iunfold alarmGetIs
+  iintro !> %at' %Φ !> HRO HΦ
+  iapply HG $$ %at' %rs %S [HRO] [HΦ]
+  · iframe HRO; ipureintro; exact ⟨hN, h⟩
+  inext
+  iintro %sl ⟨HRO, %ps, %ks, Hsl, Hps, %hs⟩
+  iapply HΦ
+  icases BigSepL2.bigSepL2_length $$ Hps with %Hl
+  icases ownSlice_len sl _ _ $$ Hsl with %Hsl'
+  iframe HRO
+  ipureintro; exact alarmGet_len S at' sl ps ks Hl hs Hsl'
 
 /-- **The `*membership.RaftCluster` `c`** (until prove-ps2-bootstage1, 2026-11-23, wholly a trust
 boundary; since then the `Version` and `ID` rows are proved, `isCluster_of`, and the rest,
@@ -723,7 +748,10 @@ present in `RW`'s (`srvRestRW`). Claimed, and false, as before this stage: a sav
 bbolt's `MaxValueSize` (a member's attributes, or a version string with a huge prerelease tag,
 which sorts below the bound) is fatal in `unsafePut` (`batch_tx.go:183-188`); no caller makes one
 (the monitor proposes `Major.Minor.0`, the attributes come from the configuration;
-`issues/etcd-backend-put-value-too-large-fatal.md`).) -/
+`issues/etcd-backend-put-value-too-large-fatal.md`).) (#102 item 11, 2026-12-22) `SetVersion` that saves nothing
+(`b = false`: an entry the backend already has, replayed) is of a backend that holds a version
+(`clusterVerIn r.bk`), so a set version is always one the backend has (`membership.clusterVerTie`, in `RO`);
+`SetDowngradeInfo`'s record is not enabled (`version.dgRecOk`, #102 item 10). -/
 def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF)
     (RW : IProp GF)
     (Pr : mvcc.KBReal → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
@@ -743,7 +771,7 @@ def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.
           cPreC b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be)
             (backend.rbCloseS B.γB (Pk B) Q Post (Pr B) membership.clusterBkts r.bk (restSetVersion b s r).bk) ∗
           bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
-          ⌜semver.parse s = some x⌝ ∗ ⌜semverAtMostServer s⌝ ∗ RO r }}
+          ⌜semver.parse s = some x⌝ ∗ ⌜semverAtMostServer s⌝ ∗ ⌜b = false → clusterVerIn r.bk⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"SetVersion")) (Val #v))
           (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability))) (Val #b))
@@ -759,7 +787,8 @@ def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.
       {{ RET #(); cPost b Pre Post (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r = r) ∗ bkRT B ∗ BT B ∗
           RO (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r) }}) ∗
     □ (∀ (d : Loc) (di : etcdserver.version.DowngradeInfo) (b : Bool) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗ RW }}
+      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗
+          ⌜version.dgRecOk di.Enabled' di.TargetVersion'⌝ ∗ RW }}
         (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty @!!
           go!"SetDowngradeInfo")) (Val #d)) (Val #b))
       {{ RET #(); cPost b Pre Post True ∗ bkRT B ∗ BT B ∗ RW }}))
@@ -785,7 +814,7 @@ def isClusterRest (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : m
           cPreC b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be)
             (backend.rbCloseS B.γB (Pk B) Q Post (Pr B) membership.clusterBkts r.bk (restSetVersion b s r).bk) ∗
           bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
-          ⌜semver.parse s = some x⌝ ∗ ⌜semverAtMostServer s⌝ ∗ RO r }}
+          ⌜semver.parse s = some x⌝ ∗ ⌜semverAtMostServer s⌝ ∗ ⌜b = false → clusterVerIn r.bk⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"SetVersion")) (Val #v))
           (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability))) (Val #b))
@@ -801,7 +830,8 @@ def isClusterRest (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : m
       {{ RET #(); cPost b Pre Post (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r = r) ∗ bkRT B ∗ BT B ∗
           RO (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r) }}) ∗
     □ (∀ (d : Loc) (di : etcdserver.version.DowngradeInfo) (b : Bool) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗ RW }}
+      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗
+          ⌜version.dgRecOk di.Enabled' di.TargetVersion'⌝ ∗ RW }}
         (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty @!!
           go!"SetDowngradeInfo")) (Val #d)) (Val #b))
       {{ RET #(); cPost b Pre Post True ∗ bkRT B ∗ BT B ∗ RW }}))
@@ -899,36 +929,6 @@ theorem quotaBackend_of_isBackend (γ : backend.BNames) (P : backend.BParams)
   iexists b
   iframe Hm
   ipureintro; rfl
-
-/-- **The backend stays under its quota** (opaque, a named workload premise, D19a's first kind;
-audit phase B3, D19h, 2026-10-18, adopted by the user): every `Available` of the run's quotas
-answers true, i.e. the backend's size plus a request's cost stays below the configured quota
-(`BackendQuota.Available`, `storage/quota.go`: 2 GiB by default). True of putget (one small key);
-false of a workload that fills the quota, which the closed theorem then does not cover: the
-NOSPACE path (the quota's `ErrNoSpace`, the NOSPACE alarm, the capped applier) stays outside the
-model. A premise of `storage.NewBackendQuota`'s axiom, so of the constructions above it
-(`newQuotaApplierV3` ... `NewServer.spec`; v3rpc's `newBackendQuota` ... `v3rpc.Server`). The
-model of the alarm instead (D19h's option (A)) is the later route for a theorem covering a full
-disk. Every backend of the run: after a snapshot's install a quota may still read the replaced,
-closed backend, whose `Size()` is its last value (D22 S-k, `storage.NewBackendQuota.spec`). -/
-opaque backendUnderQuota : Prop
-
-/-- **The `storage.Quota` `q`** (trust boundary: `storage` is names-only): `Available` and `Cost`
-return, on the three request types. **`Available` returns `true`** (2026-10-14, unit T1): under
-the named premise `backendUnderQuota` (audit phase B3, 2026-10-18; until then an unstated
-construction premise), which `storage.NewBackendQuota` takes; so no applier sets `ErrNoSpace` and
-`quotaAlarmer.check` never proposes the NOSPACE `Alarm`. -/
-def isQuota (q : GoInterface) : IProp GF :=
-  iprop(∃ qi : GoInterfaceOk, ⌜q = GoInterface.ok qi⌝ ∗
-    □ (∀ (t : go.GoType) (p : Loc), quotaReqOk t p -∗
-      {{ True }} (App (Val #(methods qi.ty go!"Available" qi.v)) (Val #(interface.mkOk t #p)))
-      {{ (b : Bool), RET #b; ⌜b = true⌝ }}) ∗
-    □ (∀ (t : go.GoType) (p : Loc), quotaReqOk t p -∗
-      {{ True }} (App (Val #(methods qi.ty go!"Cost" qi.v)) (Val #(interface.mkOk t #p)))
-      {{ (c : w64), RET #c; True }}))
-
-instance isQuota_persistent (q : GoInterface) : Persistent (isQuota (GF := GF) q) := by
-  unfold isQuota; infer_instance
 
 end defs
 

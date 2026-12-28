@@ -164,7 +164,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLinkTicket (borrow : Bool)
   ihave #Hsa' := Hsa
   iunfold isServerApplyAll at Hsa'
   icases Hsa' with ⟨%wt, %msc, %sc, #Hwtf, #Hwt, #Hmscf, ⟨%γb, %Hγb, #Hmidm, -, #Hrnf, #Hrnsi⟩, #Hsc,
-    ⟨%stg, #Hstgf, #Hstgc⟩, -, #Hinf, -, ⟨%tr, %γN, %lid, %SN, %TSN, #Htrf, #Htr, %HγN⟩, %Hkv0⟩
+    ⟨%stg, #Hstgf, #Hstgc⟩, -, #Hinf, -, ⟨%tr, %γN, %lid, %SN, %TSN, #Htrf, #Htr, %HγN⟩, #HraL, %Hkv0⟩
   ihave #HstgS := Hstgc
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -247,7 +247,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLinkTicket (borrow : Bool)
     simp only [srvRunH_applyEntries_spec] at hAE1
     -- (the claim tie's ghost) the apply thread's resources for the lease-primary applier (`srvGoResLp`)
     ihave Hgr : srvGoResLp s ρ.kv E $$ [Hgr Hbr]
-    · iunfold srvGoResLp; iframe Hgr Hbr Hlci
+    · iunfold srvGoResLp; iframe Hgr Hbr Hlci HraL
     -- (I-L; option (b) layers B2, C1) the entries' triple supply from the kit, and the load row at the new mirror
     ihave #HtS := ciTripKit_sup (Tripc γr.raft.raft.cl) γr.raft.raft.cl γn rtm rt n ai f0 ms A Hms hAL hnA hrtE
       $$ [Hkit Hrt]

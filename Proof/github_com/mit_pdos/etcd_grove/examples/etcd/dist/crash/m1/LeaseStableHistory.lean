@@ -29,33 +29,33 @@ theorem validLog.prefix {k : KVNames} {L M : List EntryModel} (hv : validLog k M
 theorem granted (k : KVNames) (L : List EntryModel) (id : w64) (hi : id ∈ (kvLeases k L).ids) :
     id ∈ srvGrantLog L := by
   obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hi
-  unfold kvLeases kvFold claimMask at hq
+  unfold kvLeases kvFold at hq
   rcases kvRaftOfOn_table_mem _ _ _ _ q hq with h | h
   · cases h
-  exact srvGrantLog_claimMask h
+  exact srvGrantLog_kvMaskFrom h
 
 theorem mono_mem (k : KVNames) {L M : List EntryModel} (h : L <+: M)
     (hm : k.lm = .mono) (hv : validLog k M) (p : w64 × w64)
     (hp : p ∈ kvLeases k L) : p ∈ kvLeases k M := by
   obtain ⟨B, rfl⟩ := h
-  unfold kvLeases kvFold claimMask
-  rw [claimMaskFrom_append, kvRaftOfOn_append]
-  exact kvRaftOfOn_table_mono _ _ _ _ (claimMaskFrom_forall
+  unfold kvLeases kvFold
+  rw [kvMask_append, kvRaftOfOn_append]
+  exact kvRaftOfOn_table_mono _ _ _ _ (kvMaskFrom_forall
     (fun e he => hv.1 hm e (List.mem_append_right _ he)) (fun _ _ _ hd => absurd rfl hd)) p hp
 
 theorem rev_mem (k : KVNames) {L M : List EntryModel} (h : L <+: M)
     (hr : k.lm = .revocable) (hv : validLog k M) (p : w64 × w64)
     (hg : p.1 ∈ srvGrantLog L) (hp : p ∈ kvLeases k M) : p ∈ kvLeases k L := by
   obtain ⟨B, rfl⟩ := h
-  unfold kvLeases kvFold claimMask at hp
-  rw [claimMaskFrom_append, kvRaftOfOn_append] at hp
+  unfold kvLeases kvFold at hp
+  rw [kvMask_append, kvRaftOfOn_append] at hp
   rcases kvRaftOfOn_table_mem _ _ _ _ p hp with h | h
   · exact h
   have hn := hv.2 hr
   have he : srvGrantLog (L ++ B) = srvGrantLog L ++ srvGrantLog B := by
     unfold srvGrantLog logRevGrantIds; rw [List.filter_append, List.filterMap_append]
   rw [he] at hn
-  exact absurd rfl ((List.nodup_append.1 hn).2.2 _ hg _ (srvGrantLog_claimMask h))
+  exact absurd rfl ((List.nodup_append.1 hn).2.2 _ hg _ (srvGrantLog_kvMaskFrom h))
 
 /-- If an id is live at both ends of an interval it is live throughout. -/
 theorem live_between (k : KVNames) {L M N : List EntryModel} (h : L <+: M) (h' : M <+: N)

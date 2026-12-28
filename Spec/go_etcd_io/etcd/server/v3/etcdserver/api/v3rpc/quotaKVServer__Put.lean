@@ -34,13 +34,15 @@ backend, `quotaAlarmer.check`), then `kv.Put(ctx, r)`: `S` and the check's reade
 `leadTimeMu` slot and `E.RD`) come back, and on success the response is `kv.Put`'s (at some `m'`
 with `Φ m'`). -/
 abbrev v3rpc.quotaKVServer.Put.spec : Prop :=
-  ∀ (Req Rep : ProtoMsg GF) (Spec : GrpcSpecMd Req Rep) (q s : Loc) (kv : GoInterfaceOk)
+  ∀ (Req Rep : ProtoMsg GF) (Spec : GrpcSpecMd Req Rep) (_ : v3rpc.noSpaceOk Spec) (q s : Loc) (kv : GoInterfaceOk)
     (S : IProp GF) (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       v3rpc.quotaKVServerAt q kv s ∗ grpcHandlerOkMd #(methods kv.ty go!"Put" kv.v) iprop(S ∗ srvLgReader s) Spec ∗
       S ∗ v3rpc.quotaRd s ∗
+      -- (#89 piece G) what a check that finds no room raises the alarm with
+      v3rpc.quotaRaiseOk s S ∗
       context.isContext ci cd ∗ grpcRunCtx ci ∗ Req.recv r m ∗
       apply.quotaReqOk (go.GoType.PointerType etcdserverpb.PutRequest.ty) r ∗ grpcSpecAt Spec ci m Φ Ψe }}
     (App (App (Val (q @!! go.GoType.PointerType v3rpc.quotaKVServer.ty @!! go!"Put"))

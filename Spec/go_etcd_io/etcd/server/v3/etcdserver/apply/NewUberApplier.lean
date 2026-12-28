@@ -34,17 +34,17 @@ until then its mutex took one). The options' logger a zap logger (`newApplierV3`
 S5 stage B, the claim tie's ghost, ledger 2026-12-07) In an environment where the options' `LeasePrimaryApplier`
 meets its contract (`lpOk`), which `uberIs` keeps with the `leasePrimary` field. -/
 abbrev apply.NewUberApplier.spec : Prop :=
-  ∀ (opts : ApplierOptions) (T : IProp GF) (z : Bool),
+  ∀ (opts : ApplierOptions) (T : IProp GF) (S : AlarmSet),
   -- the backend stays under its quota (audit phase B3, D19h)
-  apply.backendUnderQuota →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      apply.alarmGetIs opts.AlarmStore' T z ∗ T ∗ zapLoggerOk opts.Logger' ∗ apply.quotaBackend opts.Backend' }}
+      apply.alarmGetIs opts.AlarmStore' T S ∗ T ∗ zapLoggerOk opts.Logger' ∗ apply.quotaBackend opts.Backend' }}
     (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.NewUberApplier)) (Val #opts))
   {{ (ua : GoInterface), RET #ua; T ∗ ∃ p : Loc,
       ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗
       ∀ (E : AEnv GF) (Ch : apply.KChan GF), apply.backendOptsOk E Ch opts -∗ apply.lpOk E opts.LeasePrimary' -∗
-        apply.uberIs E Ch p opts ∗ ∃ ns cr : Bool, ⌜z = true → ns = false ∧ cr = false⌝ ∗
-          apply.uberOwn E Ch p (apply.alarmChain E.authOn ns cr) }}
+        apply.uberIs E Ch p opts ∗
+          apply.uberOwn E Ch p (apply.alarmChain E.authOn (alarmHas S alarmTyNoSpace)
+            (alarmHas S alarmTyCorrupt)) }}
 
 end spec
 

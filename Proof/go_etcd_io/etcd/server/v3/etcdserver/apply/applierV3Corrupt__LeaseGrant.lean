@@ -54,16 +54,16 @@ theorem apply.applierV3Corrupt.LeaseGrant.wp_proof :
     iright
     iframe HPre; ipureintro; exact ⟨_, rfl⟩
   isplitr
-  · iintro %h; cases h
+  · iapply apply.grantSide_rejected; iintro %h; cases h
   isplitr
   · ipureintro
     refine ⟨?_, ?_, ?_⟩
     · simp [apply.chainStep, Hk, apply.corruptRejects]
     · constructor
-      · rintro ⟨_, _, h⟩; cases h
+      · rintro ⟨_, h⟩; cases h
       · intro h; cases h
     · constructor
-      · intro h; cases h
+      · rintro ⟨_, _, h⟩; cases h
       · rintro ⟨h, -⟩; cases h
   rw [apply.grantIds_rejected, apply.grantIds_rejected]
   iframe HltT HU HLE

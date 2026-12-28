@@ -291,6 +291,8 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
         (xsOf ids idx (idPfxOf (W16 (uint.Z id)))) (idx id) (cok id) (rev id) (reg id) id) ∗
       -- (#90, the promise ghost's S6-b (1), pg11) each member's registration right as the claims' spender
       ([∗list] id ∈ ids, spRight γk id) ∗
+      -- (#102 item 16) the right to disarm, unspent
+      disarmPend γk ∗
       (if on then
         -- (F7 S13) with the KV names' raft log raft's (what the auth client's `RunAuth` needs)
         iprop(⌜γk.rlog = γ.log⌝ ∗
@@ -312,7 +314,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
         Hpsne Hnz cret lm (idPfxOf (W16 (uint.Z id0))) (idPfxsOf ids)
         (gpsOk_of_apart lm ids id0 hid0 hap) false none clk lt hD) $$ Htie
       with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, #Hpin, %Hγ, %HnoSnap, %Hleaders, #Hsrl, #Hkv, Hetcd, #Hcl, #H0, #Hpm,
-        #Hrc, Hms, Hwns, Htoks, Hspr⟩
+        #Hrc, Hms, Hwns, Htoks, Hspr, Hdar⟩
     obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hau, hclk, hlt⟩ := Hγ
     have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1 h)
     have hpo : kvPfxOk γk := kvPfxOk_of_apart γk ids id0 hid0 hgp hgps (fun h => hap (hklg ▸ h))
@@ -329,6 +331,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     simp only [Bool.false_eq_true, ↓reduceIte]
     iframe Hetcd
     iframe Hspr
+    iframe Hdar
     isplitr
     · ipureintro
       exact ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, HnoSnap,
@@ -357,7 +360,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
         Hpsne Hnz lm (idPfxOf (W16 (uint.Z id0))) (idPfxsOf ids)
         (gpsOk_of_apart lm ids id0 hid0 hap) (au := true) (hwlau := fun _ => rfl) (clk := clk) (lt := lt) (hD := hD)) $$ Htie
       with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %HnoSnap, %Hleaders, #Hsrl, #Hkv, -, Hetcd, Hah, #Hcl, #H0, #Hpm,
-        #Hrc, Hms, Hwns, Htoks, Hspr⟩
+        #Hrc, Hms, Hwns, Htoks, Hspr, Hdar⟩
     obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hrl, hau, hclk, hlt⟩ := Hγ
     have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1 h)
     have hpo : kvPfxOk γk := kvPfxOk_of_apart γk ids id0 hid0 hgp hgps (fun h => hap (hklg ▸ h))
@@ -376,6 +379,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     iframe Hah
     iframe %hrl
     iframe Hspr
+    iframe Hdar
     isplitr
     · ipureintro
       exact ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, HnoSnap,
@@ -426,7 +430,7 @@ theorem clusterAllocN (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hid
   istart
   iintro #Htie
   imod (clusterAllocNC (GF := GF) ids ps hperm id0 hid0 ctxs boot Hbc Hrb Hrb2 lm hap cret on Hon 0) $$ Htie
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, -, -, Hp, Hf, Hsl, -, He⟩
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, -, -, Hp, Hf, Hsl, -, -, He⟩
   imodintro
   iexists γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg
   iframe Hp
@@ -733,7 +737,7 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
   -- (D7) the cluster's part, then each member's
   imod (clusterAllocNC (GF := GF) ids ps hperm id0 hid0 ctxs boot Hbc Hrb Hrb2 lm hap cret false
       (fun h => nomatch h) clk) $$ Htie
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, -, %hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, -, %hlt, %Hγ, #Hf, Hsl, Hspr, -, Hetcd⟩
   ihave #Hpin := clusterFacts_pin γ γk issued cnt wn fs gen false $$ Hf
   obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, HnoSnap, hgps, hau⟩ := Hγ
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hetcd

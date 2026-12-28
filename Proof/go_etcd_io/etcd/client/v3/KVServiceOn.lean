@@ -20,6 +20,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.KVService
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerKVOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvQuota
 
 @[expose] public section
 
@@ -687,6 +688,20 @@ theorem kvOpAuM_of_au1 (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AEnv
   unfold kvOpAu1
   iapply kvAu1_G $$ H
 
+/-- With auth off, an update told `spaceOffAt` is one in the mode (`v3rpc.kvDepOwnM_of_dep` at a write). -/
+theorem kvOpAuM_of_S {on : Bool} (hoff : on = false) (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+    (tok : Option GoString) (op : KVOp) (Q : KVState → IProp GF) :
+    kvOpAu1S (GF := GF) ρ.rd.kv op Q ⊢ |==> v3rpc.kvOpAuM on T E ρ tok op Q := by
+  subst hoff
+  iintro H
+  imod srvReqLogLb_nil (GF := GF) ρ.raft with #H0
+  imodintro
+  iapply v3rpc.kvOpAuM_intro
+  iexists []
+  iframe H0
+  unfold kvOpAu1S
+  iexact H
+
 /-- With auth on, an update told the grant is one in the mode (`v3rpc.kvDepOwnM_true` at a write). -/
 theorem kvOpAuM_of_on (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (tok : Option GoString) (op : KVOp) (Q : KVState → IProp GF) :
@@ -697,7 +712,7 @@ theorem kvOpAuM_of_on (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : Re
   iframe Hconv
   iexists L₀
   iframe HL₀
-  iapply (kvAu1G_mono ρ.kv _ _ _ Q (fun σ => by iintro H; iapply H; ipureintro; first | rfl | trivial)) $$ Hau
+  iexact Hau
 
 theorem etcdPutSpecM_ofWhy (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) :
@@ -727,6 +742,35 @@ theorem etcdPutSpecM_ofWhy (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ
   · iintro -; iapply HΨe
     iintro -
     iapply v3rpc.putRefusedD_other (GF := GF) T E.authMode ρ (auth.mdTokenOf md) o L₁ _ (show go_etcd_io.etcd.cache.v3.keyNotFoundDesc ∉ authnNeverDescs by decide)
+
+/-- `etcdPutSpecMWl`'s caller owes the outcome at the no-space description (#89). -/
+theorem etcdPutSpecMWl_noSpace (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+    (wl : Option KVWl) (cid mid : w64) : v3rpc.noSpaceOk (etcdPutSpecMWl (GF := GF) on T E ρ wl cid mid) := by
+  intro md o Φ Ψe
+  unfold etcdPutSpecMWl etcdPutSpecM etcdPutSpecMW
+  iintro ⟨-, %L₁, -, #HΨe, -⟩
+  iapply HΨe
+  · ipureintro; right; decide
+  iintro -
+  iapply v3rpc.putRefusedD_other (GF := GF) T E.authMode ρ (auth.mdTokenOf md) o L₁ _ (show go_etcd_io.etcd.cache.v3.noSpaceDesc ∉ authnNeverDescs by decide)
+
+/-- `etcdTxnSpecMWl`'s caller owes the outcome at the no-space description (#89). -/
+theorem etcdTxnSpecMWl_noSpace (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (wl : Option KVWl) (cid mid : w64) : v3rpc.noSpaceOk (etcdTxnSpecMWl (GF := GF) on T E ρ γr wl cid mid) := by
+  intro md t Φ Ψe
+  unfold etcdTxnSpecMWl etcdTxnSpecM etcdTxnSpecMW
+  iintro ⟨-, H⟩
+  cases txnRefusalM on t with
+  | some e =>
+    simp only []
+    icases H with ⟨#HΨe, -⟩
+    iapply HΨe
+    ipureintro; right; decide
+  | none =>
+    simp only []
+    icases H with ⟨#HΨe, -⟩
+    iapply HΨe
+    ipureintro; right; decide
 
 theorem etcdPutSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) :
@@ -879,7 +923,7 @@ theorem etcdPutSpecE_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   intro md o Φ Ψe
   unfold etcdPutSpecE etcdPutSpecEW etcdPutSpecM etcdPutSpecMW
   iintro ⟨#HΨe, %F, #HF, %Q, %Hl, Hau, Hk⟩
-  imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.put o) Q) $$ Hau with Hau
+  imod (kvOpAuM_of_S rfl T E ρ (auth.mdTokenOf md) (.put o) Q) $$ Hau with Hau
   imodintro
   iexists []
   isplitr
@@ -1081,7 +1125,7 @@ theorem etcdTxnSpecE_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     · imodintro; iright; ileft; isplitr
       · ipureintro; exact H
       iexact Ha
-    · imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.txn t) Q) $$ Ha with Ha
+    · imod (kvOpAuM_of_S rfl T E ρ (auth.mdTokenOf md) (.txn t) Q) $$ Ha with Ha
       imodintro; iright; iright; isplitr
       · ipureintro; exact ⟨H.1, Or.inr (H.2.imp (fun h => ⟨trivial, h⟩) id)⟩
       iexact Ha

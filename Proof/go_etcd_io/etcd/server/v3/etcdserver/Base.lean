@@ -27,6 +27,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Base
 public import Proof.go_etcd_io.etcd.server.v3.auth.Base
 -- (prove-initleft, 2026-11-21) schema imports semver and version (`schemaChanges`)
 public import Proof.go_etcd_io.etcd.api.v3.version.PkgInit
+-- schema imports the WAL (#102 item 11 stage 2, 2026-12-22: `UnsafeMigrate`'s `wal.Version`)
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
 -- (b1-schema, 2026-12-04) `schemaChanges`' map type in the fact (its keys' `DecidableEq`)
 public import Proof.github_com.Masterminds.semver.v3.DecEq
 public import Perennial.Proof.sync.RWMutexGuard
@@ -108,27 +110,52 @@ instance bucketIs_persistent (b : GoInterface) (id : w64) (name : GoString) (saf
 storage version (`version.go`'s `UnsafeReadStorageVersion`). -/
 def svKeyBytes : GoString := go!"storageVersion"
 
+/-- (#102 item 11 stage 2, 2026-12-22) `a` is one of the two `action`s `schemaChanges`' entries hold (`actions.go`,
+`changes.go`'s `addNewField(Meta, MetaStorageVersionName, emptyStorageVersion)`): it sets the storage version's key of
+`Meta` to the empty string, or it deletes that key. -/
+def svAct (a : GoInterface) : IProp GF :=
+  iprop(∃ (b : GoInterface) (k : GoSlice), globalAddr Meta ↦□ b ∗ k ↦*□ svKeyBytes ∗
+    ((∃ e : GoSlice, e ↦*□ ([] : List w8) ∗ ⌜a = interface.mkOk setKeyAction.ty #(setKeyAction.mk b k e)⌝) ∨
+      ⌜a = interface.mkOk deleteKeyAction.ty #(deleteKeyAction.mk b k)⌝))
+
+instance svAct_persistent (a : GoInterface) : Persistent (svAct (GF := GF) a) := by
+  unfold svAct; infer_instance
+
 /-- (b1-schema, 2026-12-04) `s` is one of `schemaChanges`' values (a `[]schemaChange`, `schema.go`), read-only,
 each element a `simpleSchemaChange` (what `addNewField` makes, `changes.go`): the `upgradeAction`/
-`downgradeAction` `newMigrationStep` calls on it dispatch to that type's methods. -/
+`downgradeAction` `newMigrationStep` calls on it dispatch to that type's methods; (#102 item 11 stage 2, 2026-12-22)
+both its actions are `svAct`s. -/
 def scSlice (s : GoSlice) : IProp GF :=
   iprop(∃ cs : List GoInterface, s ↦*□ cs ∗
-    ⌜∀ c ∈ cs, ∃ x : simpleSchemaChange, c = interface.mkOk simpleSchemaChange.ty #x⌝)
+    □ ∀ c : GoInterface, ⌜c ∈ cs⌝ -∗ ∃ x : simpleSchemaChange, ⌜c = interface.mkOk simpleSchemaChange.ty #x⌝ ∗
+      svAct x.upgrade' ∗ svAct x.downgrade')
 
 instance scSlice_persistent (s : GoSlice) : Persistent (scSlice (GF := GF) s) := by
   unfold scSlice; infer_instance
 
-/-- A slice of one `simpleSchemaChange` is a `scSlice`. -/
-theorem scSlice_single (s : GoSlice) (x : simpleSchemaChange) :
-    (s ↦*□ [interface.mkOk simpleSchemaChange.ty #x] : IProp GF) ⊢ scSlice s := by
-  iintro #Hs
+/-- A slice of the one change `addNewField(Meta, MetaStorageVersionName, emptyStorageVersion)` is a `scSlice`. -/
+theorem scSlice_single (s : GoSlice) (b : GoInterface) (k e : GoSlice) :
+    (s ↦*□ [interface.mkOk simpleSchemaChange.ty
+        #(simpleSchemaChange.mk (interface.mkOk setKeyAction.ty #(setKeyAction.mk b k e))
+          (interface.mkOk deleteKeyAction.ty #(deleteKeyAction.mk b k)))] : IProp GF) ∗
+      globalAddr Meta ↦□ b ∗ k ↦*□ svKeyBytes ∗ e ↦*□ ([] : List w8) ⊢ scSlice s := by
+  iintro ⟨#Hs, #Hb, #Hk, #He⟩
   unfold scSlice
   iexists _
   iframe Hs
-  ipureintro
-  intro c hc
+  iintro !> %c %hc
   simp only [List.mem_singleton] at hc
-  exact ⟨x, hc⟩
+  iexists _
+  isplitr
+  · ipureintro; exact hc
+  unfold svAct
+  isplitl []
+  · iexists b, k
+    iframe Hb Hk
+    ileft; iexists e; iframe He; ipureintro; rfl
+  · iexists b, k
+    iframe Hb Hk
+    iright; ipureintro; rfl
 
 /-- An empty slice literal is a `scSlice`. -/
 theorem scSlice_empty (s : GoSlice) :
@@ -138,20 +165,26 @@ theorem scSlice_empty (s : GoSlice) :
   unfold scSlice
   iexists _
   iframe Hs
-  ipureintro
-  intro c hc
+  iintro !> %c %hc
+  exfalso
   simp [go.arrayLiteralSize] at hc
 
-/-- (b1-schema, 2026-12-04) Every value of the map `m` (`schemaChanges`') is a `scSlice`. -/
+/-- The versions `schemaChanges` has an entry for: `3.6`, `3.7` and `3.8` (`schema.go`). -/
+def scKey (k : github_com.Masterminds.semver.v3.Version) : Prop :=
+  k.major' = W64 3 ∧ 6 ≤ uint.Z k.minor' ∧ uint.Z k.minor' ≤ 8
+
+/-- (b1-schema, 2026-12-04) Every value of the map `m` (`schemaChanges`') is a `scSlice`; (#102 item 11 stage 2,
+2026-12-22) its keys are `scKey`s. -/
 def schemaChangesOk (m : GMap github_com.Masterminds.semver.v3.Version GoSlice) : IProp GF :=
-  iprop(□ ∀ (k : github_com.Masterminds.semver.v3.Version) (s : GoSlice), ⌜m !! k = some s⌝ -∗ scSlice s)
+  iprop(□ ∀ (k : github_com.Masterminds.semver.v3.Version) (s : GoSlice), ⌜m !! k = some s⌝ -∗ scSlice s ∗ ⌜scKey k⌝)
 
 instance schemaChangesOk_persistent (m : GMap github_com.Masterminds.semver.v3.Version GoSlice) :
     Persistent (schemaChangesOk (GF := GF) m) := by
   unfold schemaChangesOk; infer_instance
 
 /-- The map literal of `schemaChanges` (three entries) is `schemaChangesOk`. -/
-theorem schemaChangesOk_three (k1 k2 k3 : github_com.Masterminds.semver.v3.Version) (s1 s2 s3 : GoSlice) :
+theorem schemaChangesOk_three (k1 k2 k3 : github_com.Masterminds.semver.v3.Version) (s1 s2 s3 : GoSlice)
+    (h1 : scKey k1) (h2 : scKey k2) (h3 : scKey k3) :
     scSlice (GF := GF) s1 ∗ scSlice s2 ∗ scSlice s3 ⊢
       schemaChangesOk (<[k3 := s3]> (<[k2 := s2]>
         (<[k1 := s1]> (∅ : GMap github_com.Masterminds.semver.v3.Version GoSlice)))) := by
@@ -161,15 +194,15 @@ theorem schemaChangesOk_three (k1 k2 k3 : github_com.Masterminds.semver.v3.Versi
   simp only [GMap.lookup_insert_eq_iff, GMap.lookup_empty] at h
   by_cases e3 : k3 = k
   · simp only [e3, ↓reduceIte, Option.some.injEq] at h
-    subst h; iexact H3
+    subst h e3; iframe H3; ipureintro; exact h3
   · simp only [e3, ↓reduceIte] at h
     by_cases e2 : k2 = k
     · simp only [e2, ↓reduceIte, Option.some.injEq] at h
-      subst h; iexact H2
+      subst h e2; iframe H2; ipureintro; exact h2
     · simp only [e2, ↓reduceIte] at h
       by_cases e1 : k1 = k
       · simp only [e1, ↓reduceIte, Option.some.injEq] at h
-        subst h; iexact H1
+        subst h e1; iframe H1; ipureintro; exact h1
       · simp [e1] at h
 
 /-- `schema`'s package facts: the `Meta` bucket and the two key names of `cindex.go`, and the

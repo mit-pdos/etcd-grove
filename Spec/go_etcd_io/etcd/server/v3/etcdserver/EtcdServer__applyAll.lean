@@ -287,6 +287,9 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
       -- passes to `RaftCluster.Recover.spec`
       (∀ k, (r0.mem !! k).map apply.MemberM.peerURLs =
         ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem !! k).map apply.MemberM.peerURLs) →
+      -- (#102 item 11, 2026-12-22) and the image's buckets the model's (`restReplay_bk`), for `applySnapshot`'s
+      -- cluster version (`clusterVerIn`)
+      r0.bk = (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk →
       -- a fresh cluster's start (`snapRecv_image`'s), in either compaction mode (review R1's F7: a
       -- mode-on committed log has no compaction, `plainLogOn`, so its records are at `-1` in both)
       γr.raft = ⟨γr.raft.raft, [], W64 0⟩ → γr.kv.c0 = W64 0 →
@@ -415,6 +418,9 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
       -- passes to `RaftCluster.Recover.spec`
       (∀ k, (r0.mem !! k).map apply.MemberM.peerURLs =
         ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem !! k).map apply.MemberM.peerURLs) →
+      -- (#102 item 11, 2026-12-22) and the image's buckets the model's (`restReplay_bk`), for `applySnapshot`'s
+      -- cluster version (`clusterVerIn`)
+      r0.bk = (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk →
       -- a fresh cluster's start (`snapRecv_image`'s), in either compaction mode (review R1's F7: a
       -- mode-on committed log has no compaction, `plainLogOn`, so its records are at `-1` in both)
       γr.raft = ⟨γr.raft.raft, [], W64 0⟩ → γr.kv.c0 = W64 0 →

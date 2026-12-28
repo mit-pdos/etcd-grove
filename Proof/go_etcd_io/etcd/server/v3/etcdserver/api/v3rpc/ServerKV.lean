@@ -266,12 +266,12 @@ inductive KVDep (GF : BundledGFunctors) where
   | op1 (o : KVOp) (Q : KVState → IProp GF)
 
 /-- The deposit's update: a write's at the request path's KV names, a read's at the read names'
-(both persistent). -/
+(both persistent; #102 item 16: a write fired at most once told `spaceOffAt`). -/
 def kvDepOwn (ρ : ReqNames) (γr : ReadNames) : KVDep GF → IProp GF
   | .none => iprop(True)
   | .op o Q => kvOpAu ρ.kv o Q
   | .read Q => kvReadAu γr.kv Q
-  | .op1 o Q => kvOpAu1 ρ.kv o Q
+  | .op1 o Q => kvOpAu1S ρ.kv o Q
 
 /-- A write's result under the deposit. -/
 def opDepQ : KVDep GF → KVState → IProp GF
@@ -370,7 +370,7 @@ theorem deletePermit_of_dep (ρ : ReqNames) (γr : ReadNames) (d : KVDep GF) (o 
   obtain ⟨Q, rfl⟩ := hd
   isimp only [kvDepOwn] at H
   simp only [opDepQ]
-  iexact H
+  iapply (kvOpAu1_of_S ρ.kv (.deleteRange o) Q rfl) $$ H
 
 /-- **The `*kvServer` `p`, but for the server's contract** (`kvServerIs` without `raftKV`): its
 header, `kv` the server `s`, the transaction budget `n` (within `maxTxnOpsOk`). What `NewKVServer(s)` builds, apart

@@ -205,7 +205,8 @@ theorem runner.newMember.wp_proof
       · iapply (ownSliceCap_nil (V := w64) (GF := GF))
     isplitr
     · ipureintro
-      refine ⟨[], ?_, rfl, fun _ h => (by cases h), fun _ h => (by cases h)⟩
+      refine ⟨⟨[], ?_, rfl, fun _ h => (by cases h), fun _ h => (by cases h)⟩,
+        fun _ _ _ h => by simp [backend.dget] at h⟩
       have hLe : ((backend.rbData (mvccfull.rcP (limOf cfg)) ∅).lookup go!"lease").getD ∅ = ∅ := rfl
       show backend.bktEnts (((backend.rbData (mvccfull.rcP (limOf cfg)) ∅).lookup go!"lease").getD ∅) = _
       rw [hLe]; simp [backend.bktEnts]

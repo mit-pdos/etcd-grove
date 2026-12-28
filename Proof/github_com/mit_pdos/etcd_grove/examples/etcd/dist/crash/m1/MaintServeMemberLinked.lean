@@ -62,15 +62,12 @@ theorem Serve_dist.specAtMember_maint [ExtSemantics netExt] [_root_.Perennial.ne
     (D : Loc → apply.AEnv GF → IProp GF)
     (hdef : ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] (s : Loc) (E : apply.AEnv GF),
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ D s E ⊢
-        □ v3rpc.defragCallee s (defragCall s E))
-    (hget : ∀ s (E : apply.AEnv GF) (ρ : ReqNames), ρ.kv.au = false → E.authMode ≠ .any →
-      ρ.kv.ch0 = apply.alarmChain true false false →
-      alarmListProposable s E ρ ∧ alarmListApplied E ρ) :
+        □ v3rpc.defragCallee s (defragCall s E)) :
     Serve_dist.specAtMember (GF := GF) (hG := hG) c false lm a mid (kf mid)
       (maintAddrAt (G := hG.goose_globalGS) kf c a mid) (some D) := by
   intro hTB hRB s ρ E₀ lg γn γl wt _ hlp _
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
-  obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
+  obtain ⟨Hms, Hfit, HL, Hcg⟩ := Hp
   have hk : kvCongr ρ.rd.kv c.γk := Hcg.basic.basic
   have hm : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
     ⟨Hcg.2, hk.2.1, hk.2.2.1, hk.2.2.2.1⟩
@@ -99,11 +96,10 @@ theorem Serve_dist.specAtMember_maint [ExtSemantics netExt] [_root_.Perennial.ne
     iframe Hlb Hlink Hk
   ihave #Hfl := rangeFloorOk_of_live (kf mid) c.view E $$ Hkvl
   subst Hlg'
-  obtain ⟨hp, hap⟩ := hget s E {ρ with wait := γw} Hau Hany hchain
   have leases := leaseEntriesAtMember s E {ρ with wait := γw} c.view mid hk Hau hlp HL
   wp_apply (Serve_dist.wp_Serve_maintenance s a {ρ with wait := γw} E cfg mid c.view none γn rfl
-    Hau hk HL Hms Hbuq Hfit _ leases
-    (kaReadyAt_memberLeaseReady s E {ρ with wait := γw} c.view mid) ⟨c.γ, [], W64 0⟩ hm hc hp hap (kvFloorSeen (kf mid)))
+    Hau hk HL Hms Hfit _ leases
+    (kaReadyAt_memberLeaseReady s E {ρ with wait := γw} c.view mid) ⟨c.γ, [], W64 0⟩ hm hc (kvFloorSeen (kf mid)))
     $$ [Hz Hwb Hlg Hbemu Hgo Hrr Hpc] as %err -
   · iframe Hz Hwb Hlg Hbemu Hgo Hrr Hpc
     iframe #

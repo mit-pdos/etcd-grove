@@ -37,43 +37,13 @@ namespace EtcdGrove
 
 open go_etcd_io.etcd.server.v3.etcdserver
 
-/-! ## What the capped applier refuses (step 3 moves these into `apply/Chain.lean`) -/
-
-namespace apply
-
-/-- **What the capped applier refuses** (`capped.go`): a put, a grant, a transaction with a put (SpecPlan
-`IrrOp.cappedRefused`). Step 3: replaces `cappedRejects (dispatchKind rq)` and the nondeterministic txn arm in
-`chainStep`/`chainLog`/`chainTable`, once `Cost.spec`'s post is exact (step 2, G3). -/
-def cappedRejectsRq (rq : IRRModel) : Bool :=
-  cappedRejects (dispatchKind rq) ||
-    (decide (dispatchKind rq = .txn) && (rq.txn.map txnHasPut).getD false)
-
-theorem cappedRejectsRq_of_kind {rq : IRRModel} (h : cappedRejects (dispatchKind rq) = true) :
-    cappedRejectsRq rq = true := by
-  unfold cappedRejectsRq; rw [h]
-
-end apply
+/-! `apply.txnOpHasPut`/`txnHasPut` are in `storage/QuotaCost.lean`, `apply.cappedRejectsRq` in `apply/Chain.lean`
+(step 3 moved it there). -/
 
 section pure
 variable [GooseExts]
 
 /-! ## The alarm set's fold over the log -/
-
-/-- `pb.AlarmRequest_ACTIVATE`, `pb.AlarmRequest_DEACTIVATE`. -/
-def alarmActActivate : w32 := W32 1
-def alarmActDeactivate : w32 := W32 2
-/-- `pb.AlarmType_NOSPACE`, `pb.AlarmType_CORRUPT`. -/
-def alarmTyNoSpace : w32 := W32 1
-def alarmTyCorrupt : w32 := W32 2
-
-/-- **An alarm request's effect on the set** (`applierV3backend.Alarm`): `ACTIVATE` of a type other than
-`NONE` raises the pair (`alarmRaise`); `DEACTIVATE` clears it (`alarmClear`); `GET` and any other action
-nothing. -/
-def alarmReqApply (al : AlarmSet) (a : apply.AlarmModel) : AlarmSet :=
-  if a.action = alarmActActivate then
-    (if a.alarm = W32 0 then al else alarmRaise al (a.memberID, a.alarm))
-  else if a.action = alarmActDeactivate then alarmClear al (a.memberID, a.alarm)
-  else al
 
 /-- **An entry's effect on the alarm set**: a normal entry with data above `c₀` (`shouldApplyV3`) that
 decodes to a request `dispatch` sends to `Alarm` (`apply.dispatchKind`: the request's first set field in
@@ -154,6 +124,14 @@ theorem alarmEntryStep_of_not_alarm (c₀ : w64) (al : AlarmSet) (m : EntryModel
     · rfl
   · rfl
 
+/-- `alarmEntryStep_of_not_alarm` of a normal entry with data only: a conf change or an empty entry leaves the set. -/
+theorem alarmEntryStep_noAlarm (c₀ : w64) (al : AlarmSet) (m : EntryModel)
+    (h : m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq → apply.dispatchKind rq ≠ .alarm) :
+    alarmEntryStep c₀ al m = al := by
+  by_cases hc : m.typ = W32 0 ∧ m.data ≠ [] ∧ uint.Z c₀ < uint.Z m.index
+  · exact alarmEntryStep_of_not_alarm c₀ al m (h hc.1 hc.2.1)
+  · unfold alarmEntryStep; rw [if_neg hc]
+
 /-- An entry without data leaves the set (a masked entry, either mask). -/
 theorem alarmEntryStep_noData (c₀ : w64) (al : AlarmSet) (m : EntryModel) :
     alarmEntryStep c₀ al { m with data := [] } = al := by
@@ -165,11 +143,11 @@ theorem alarmEntryStep_noData (c₀ : w64) (al : AlarmSet) (m : EntryModel) :
 open Classical in
 /-- **The entry the fold sees for `m` at the alarm set `al`**: `m` without its data if a `NOSPACE` alarm is
 raised and `m` is a normal entry with data above `c₀` decoding to a request the capped applier refuses
-(`cappedRejectsRq`); else `m`. (A refused entry changes neither the auth state, nor the log, nor the lease
+(`cappedRefuses`, `chainLog`'s test); else `m`. (A refused entry changes neither the auth state, nor the log, nor the lease
 table: as an entry without data.) -/
 def capEntry (c₀ : w64) (al : AlarmSet) (m : EntryModel) : EntryModel :=
   if alarmHas al alarmTyNoSpace = true ∧ m.typ = W32 0 ∧ m.data ≠ [] ∧ uint.Z c₀ < uint.Z m.index ∧
-      ∃ rq, apply.irrDecode m.data = some rq ∧ apply.cappedRejectsRq rq = true then
+      ∃ rq, apply.irrDecode m.data = some rq ∧ apply.cappedRefuses rq = true then
     { m with data := [] }
   else m
 
@@ -242,10 +220,11 @@ theorem capEntry_of_not_rejected (c₀ : w64) (al : AlarmSet) (m : EntryModel)
   unfold capEntry
   rw [if_neg]
   rintro ⟨-, -, -, -, rq, hd, hr⟩
-  rw [h rq hd] at hr
-  cases hr
+  have := h rq hd
+  rw [apply.cappedRejectsRq_of_refuses hr] at this
+  cases this
 
-/-- **No `NOSPACE` alarm along the log: the mask is the identity** (today's logs: no alarm entry at all,
+/-- **No `NOSPACE` alarm along the log: the mask is the identity** (e.g. no alarm entry at all,
 `kvAlarms` empty, `capMask_noAlarmEntry`). -/
 theorem capMaskFrom_noAlarm (c₀ : w64) (al : AlarmSet) (L : List EntryModel)
     (h : ∀ A B, L = A ++ B → alarmHas (alarmsAfter c₀ al A) alarmTyNoSpace = false) :
@@ -276,8 +255,8 @@ theorem alarmsAfter_noAlarmEntry (c₀ : w64) (al : AlarmSet) (L : List EntryMod
 
 theorem alarmHas_nil (at' : w32) : alarmHas [] at' = false := rfl
 
-/-- **On a log without alarm requests the fold sees the log itself** (every log the invariant admits today:
-`rqOk .alarm` is `False`), and its alarm set is empty. -/
+/-- **On a log without alarm requests the fold sees the log itself**, and its alarm set is empty. (Not every log the
+invariant admits: since #89 piece E it admits alarm requests, `apply.alarmKindOk`.) -/
 theorem capMask_noAlarmEntry (c₀ : w64) (L : List EntryModel) (h : noAlarmEntry L) :
     capMask c₀ L = L ∧ kvAlarms c₀ L = [] := by
   refine ⟨capMaskFrom_noAlarm c₀ [] L (fun A B hL => ?_), alarmsAfter_noAlarmEntry c₀ [] L h⟩
@@ -305,11 +284,11 @@ theorem kvRaftOfOnCap_noAlarmEntry (c₀ : w64) (ch : apply.Chain) (s₀ : OnSta
     (h : noAlarmEntry L) : kvRaftOfOnCap c₀ ch s₀ L = kvRaftOfOn c₀ ch s₀ L := by
   unfold kvRaftOfOnCap; rw [(capMask_noAlarmEntry c₀ L h).1]
 
-/-! ## The proposers' side (step 3's `rqOk .alarm`) -/
+/-! ## The proposers' side: an `ACTIVATE` of `NOSPACE` -/
 
-/-- **The alarm requests the server proposes** (step 3's `rqOk .alarm`, today `False`): `ACTIVATE` of
-`NOSPACE` only (the quota alarmer's and `applyEntryNormal`'s, `v3rpc/quota.go:43-49`,
-`server.go:2017-2038`; no verified proposer deactivates). -/
+/-- **The alarm requests the server itself proposes**: `ACTIVATE` of `NOSPACE` (the quota alarmer's and
+`applyEntryNormal`'s, `v3rpc/quota.go:43-49`, `server.go:2017-2038`). A client's may also be a `GET` or a
+`DEACTIVATE`: what the log may hold is `rqOk`'s alarm arm, `apply.alarmKindOk`. -/
 def alarmRqOk (rq : apply.IRRModel) : Prop :=
   ∃ a, rq.alarm = some a ∧ a.action = alarmActActivate ∧ a.alarm = alarmTyNoSpace
 

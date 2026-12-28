@@ -60,6 +60,8 @@ def embedCfg [GoGlobalContext] (c : server.Config) (ps : List server.Peer) (r : 
       InitialClusterToken' := c.Token'
       SnapshotCount' := c.SnapCount'
       SnapshotCatchUpEntries' := c.CatchUp'
+      -- (#102 item 16) `Args`' `--quota-backend-bytes`
+      QuotaBackendBytes' := c.Quota'
       CorruptCheckTime' := c.CorruptCheckTime'
       CompactHashCheckTime' := if 0 < sint.Z c.CompactHashCheckTime' then c.CompactHashCheckTime' else W64 60000000000
       AutoCompactionMode' := if c.Retention' = W64 0 then go!"periodic" else c.CompactorMode'
