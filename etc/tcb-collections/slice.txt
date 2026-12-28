@@ -15,17 +15,7 @@ roots \bv3rpc\.(etcd_model_of_server|etcdReached_of_hdr|etcdState_of_range|etcdS
 roots \bclient\.(client_(put|get|delete|txn)_end_to_end|client_get_after_put|etcd_kv_served)$
 roots \brecipes\.(recipes_kv_of_km|recipes_client_of_km|queue_vertical)$
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 14175261207736506365
-axiom pbCompactionRequestT_reg 17645828155526647308
-axiom pbCompactionResponseT_reg 10539889424649278677
-axiom pbDeleteRangeRequestT_reg 3385837090526552138
-axiom pbDeleteRangeResponseT_reg 16559877429602189109
-axiom pbPutRequestT_reg 3712289332428228597
-axiom pbPutResponseT_reg 5264055414405486900
-axiom pbRangeRequestT_reg 510104307286044570
-axiom pbRangeResponseT_reg 10098669835461710559
-axiom pbTxnRequestT_reg 11395771984709907652
-axiom pbTxnResponseT_reg 17275162431380741825
+axiom grpc.ClientConn.Invoke.wp_proof 3586142193776389282
 axiom prometheus.HistogramVec.WithLabelValues.implOk 4884540708356933568
 axiom prometheus.histogram.Observe.implOk 8873696383730110657
 axiom proto.EqualStatus.implOk 10522554373769022884
