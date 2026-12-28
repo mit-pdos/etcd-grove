@@ -119,6 +119,7 @@ abbrev bootstrappedCluster.Finalize.spec : Prop :=
        else backend.rbClaimToks d.γB d.P membership.memberBkts) ∗
       (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         if bw.haveWAL' then bootClusterDoneR bc.cl' d.be cid mem' Ur
+          (schema.withMemBkts (backend.rbData d.P D))
         else bootClusterDone U cfg bc.cl' d.be) }}
 
 /-- **`bootstrappedCluster.Finalize.spec` at the batch lock's client resource `Pr` and the hook's certificate `Hk`**
@@ -169,6 +170,7 @@ abbrev bootstrappedCluster.Finalize.specPr : Prop :=
        else backend.rbClaimToks d.γB d.P membership.memberBkts) ∗
       (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         if bw.haveWAL' then bootClusterDoneR bc.cl' d.be cid mem' Ur
+          (schema.withMemBkts (backend.rbData d.P D))
         else bootClusterDone U cfg bc.cl' d.be) }}
 
 /-- `spec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`; p2-su-err): at `errNe` it is
@@ -215,6 +217,7 @@ abbrev bootstrappedCluster.Finalize.specPrErr (Er : GoInterface → IProp GF) : 
        else backend.rbClaimToks d.γB d.P membership.memberBkts) ∗
       (Er err ∨ ⌜err = GoInterface.nil⌝ ∗
         if bw.haveWAL' then bootClusterDoneR bc.cl' d.be cid mem' Ur
+          (schema.withMemBkts (backend.rbData d.P D))
         else bootClusterDone U cfg bc.cl' d.be) }}
 
 /-- `bootstrappedCluster.Finalize.spec` is `specPr` at `Pr := True`, `Hk := True` (`rbUpdS_true`). -/

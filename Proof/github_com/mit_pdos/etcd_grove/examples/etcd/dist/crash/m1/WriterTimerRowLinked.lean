@@ -60,8 +60,8 @@ abbrev SnapshotRow.installed (p : GName) (hSnap : backend.backend.Snapshot.spec 
     icases Hown with ⟨%ρ, %g, Hp, Hobs, Hret⟩
     iapply TimerSlot.snapshotLive g hSnap kv γ d P qo R Q Φ $$ [Hm Hobs HB Ho Hwb Htok Hrd HR HAU]
     · iframe Hpkg Hm Hobs HB Ho Hwb Htok Hrd HR HQ HAU
-    iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, ⟨Hobs, HB⟩, HQD, Himg⟩
-    iapply HΨ; iframe Hsn Ho Hrd HR HB HQD Himg
+    iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, ⟨Hobs, HB⟩, HQD, Hwf, Himg⟩
+    iapply HΨ; iframe Hsn Ho Hrd HR HB HQD Hwf Himg
     iunfold SnapshotRow.timerOwn; iexists ρ, g; iframe Hp Hobs Hret
 
 /-- Shutdown can observe the stopped writer without retiring its timer. -/

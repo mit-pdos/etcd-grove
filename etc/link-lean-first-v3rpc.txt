@@ -69,8 +69,7 @@ kvServer__RangeStream: checkRangeStreamRequest togRPCError headerFillingRangeStr
 # their contracts are premises, `InvGrpc.lean`); the quota wrapper (quota.go); the unary
 # interceptors (interceptor.go, util.go's `isRPCSupportedForLearner`). The server's getters are
 # linked in the server's Link (`@`; since 2026-10-26 also `IsMemberExist`, `IsLearner`, over the
-# cluster's). Trust boundary (axioms): the apply package's
-# `storage.NewBackendQuota` (under `apply.backendUnderQuota`; since audit B3 no `EtcdServer.Alarm`),
+# cluster's). `storage.NewBackendQuota` is linked in the apply package's Link. Trust boundary (axioms):
 # prometheus's `CounterVec.WithLabelValues`, and
 # `logUnaryRequestStats` (zap, peer, proto.Size). `utf8.ValidString` is proved (2026-10-26; until
 # then an axiom), over `utf8.word`; `metadata.MD.Get` (2026-11-18; until then an axiom), over
@@ -123,7 +122,6 @@ EtcdServer__Backend: @
 EtcdServer__MemberID: @
 EtcdServer__Leader: @
 metadata_FromIncomingContext: strings_ToLower
-storage_NewBackendQuota:
 EtcdServer__IsMemberExist: @
 EtcdServer__IsLearner: @
 api_IsCapabilityEnabled:
@@ -134,9 +132,9 @@ utf8_ValidString: utf8_word
 prometheus_CounterVec__WithLabelValues:
 logUnaryRequestStats:
 isRPCSupportedForLearner:
-newBackendQuota: EtcdServer__Logger EtcdServer__Backend storage_NewBackendQuota
+newBackendQuota: EtcdServer__Logger EtcdServer__Backend =_root_.Perennial.EtcdGrove.apply.storage.wp_NewBackendQuota
 NewQuotaKVServer: NewKVServer
-quotaAlarmer__check: newBackendQuota
+quotaAlarmer__check: newBackendQuota EtcdServer__MemberID EtcdServer__Alarm
 quotaKVServer__Put: quotaAlarmer__check
 quotaKVServer__Txn: quotaAlarmer__check
 newLogUnaryInterceptor: EtcdServer__Logger logUnaryRequestStats

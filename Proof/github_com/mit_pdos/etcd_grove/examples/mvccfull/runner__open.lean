@@ -79,7 +79,7 @@ theorem runner.open.wp_proof
     unfold rnCtx runnerKeys runnerH ctrInv; infer_instance
   haveI : Persistent (runnerKeys (GF := GF) x ks) := by unfold runnerKeys; infer_instance
   wp_start as ⟨#Hctx, #Hvoff, Htok, Hrd, #Hlb, #Hid, #Hhook, HhookOk, Hpath, Hbe, Hle, Hkv,
-    Hrev, Hcmp, Hleases, Hfile, Himg, %Hrec, Hcarry, Hσw, Hbw⟩
+    Hrev, Hcmp, Hleases, Hfile, Himg, %HrecP, Hcarry, Hσw, Hbw⟩
   ihave #HctxK : writerCtx x ks cfg wr h γh $$ []
   · iexact Hctx
   iunfold writerCtx at Hctx
@@ -90,7 +90,7 @@ theorem runner.open.wp_proof
   wp_auto
   imod halloc with ⟨%gx, Hreg, HW⟩
   wp_apply (wp_openBackend x ks cfg wr h γh path D (fun _ => mvccW gx) (fun _ => iprop(True))
-      backend.bFresh hdbo hlim) $$ [Hfile Htok HW] as %rnb ⟨Htok, %bnb, %γB, %Hrnb, Hnew, Hbfn, Hbpn⟩
+      backend.bFresh hdbo hlim HrecP.2) $$ [Hfile Htok HW] as %rnb ⟨Htok, %bnb, %γB, %Hrnb, Hnew, Hbfn, Hbpn⟩
   · iframe #; iframe
     iintro %γ ⟨-, Hf⟩
     imodintro
@@ -101,7 +101,7 @@ theorem runner.open.wp_proof
   have hk : receiptBound GF + (sint.Z cfg.Ops').toNat + 5 ≤ backend.wbInit := by
     rw [backend.wbInit_val]; omega
   imod inc_open_backend hopen hrest hCR γB bnb gx (limOf cfg) path D σ.log σ.crev u
-      (sint.Z cfg.Ops').toNat hk
+      (sint.Z cfg.Ops').toNat hk HrecP.2
     $$ [Hreg Himg Hbfn Hbpn Hnew] with ⟨Hsf, Hbkn, Hplh, Hrbn, Hwb1, Hwb2⟩
   · iframe #; iframe
   -- `m.le = lease.NewLessor(x.lg, m.be, noCluster{}, lease.LessorConfig{MinLeaseTTL: 1})`
@@ -114,9 +114,9 @@ theorem runner.open.wp_proof
     wp_apply wp_Version as %v %Hv
     iapply HΦ'
     ileft; ipureintro; exact Hv
-  obtain ⟨recs, hrecs1, hrecs2, hrecs3, hrecs4⟩ := Hrec
+  obtain ⟨recs, hrecs1, hrecs2, hrecs3, hrecs4⟩ := HrecP.1
   iunfold bkKeep at Hbkn
-  icases Hbkn with ⟨%HnP, #Hnisb, #Hnsc, Hnbf, Hnbp, Hnoh, HnRT, Hntoks, Hncen⟩
+  icases Hbkn with ⟨%HnP, #Hnisb, #Hnsc, #Hnbit, Hnbf, Hnbp, Hnoh, HnRT, Hntoks, Hncen⟩
   simp only [mvccfull.rcKB_P]
   have hreq : ∀ x ∈ recs, sint.Z ((fun _ : w64 => W64 3600) x.1) ≤ sint.Z x.2.1 := by
     intro x hx; have := (hrecs3 x hx).1

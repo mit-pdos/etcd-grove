@@ -44,8 +44,9 @@ theorem v3alarm.AlarmStore.Activate.wp_proof
     (hAdd : v3alarm.AlarmStore.addToMap.spec (GF := GF) (hG := hG))
     (hPut : schema.alarmBackend.MustPutAlarm.spec (GF := GF) (hG := hG)) :
     v3alarm.AlarmStore.Activate.spec (GF := GF) (hG := hG) := by
-  intro a id at' d W Pk f Pre Q Post S bk PA hat hbk hhas hPA
-  wp_start as ⟨#Ha, Hon, #HB, #Hhk, %Hf, Hcs, Hwt, Hrt, Hrb⟩
+  intro a id at' d W Pk f Pre Q Post S bk bk' PA Pr hat hbkS hbk' hhas hPA
+  wp_start as ⟨#Ha, Hon, #HB, #Hhk, %Hf, Hpre, Hrun, Hcl, Hwt, Hrt, Hrb⟩
+  have hbk : (bk.lookup go!"alarm").isSome := by rw [hbkS]; rfl
   iunfold isAlarmStore at Ha
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -88,11 +89,12 @@ theorem v3alarm.AlarmStore.Activate.wp_proof
     subst heq
     try rw [_root_.decide_eq_true rfl]
     (try wp_auto)
-    wp_apply (hPut abl d Pk f Pre Q Post bk W m' _ (fun _ => iprop(True)) hbk hhas (by exact hat) rfl)
-      $$ [$Hspkg $Hb0 $Hhk $Hcs $Hwt $Hrt $HB $Hrb $Hro] as ⟨HPost, Hrt, Hrb⟩
+    wp_apply (hPut abl d Pk f Pre Q Post bk W m' _ Pr hbk hhas (by exact hat) rfl)
+      $$ [$Hspkg $Hb0 $Hhk $Hpre $Hrun $Hwt $Hrt $HB $Hrb $Hro Hcl] as ⟨HPost, Hrt, Hrb⟩
     · isplit
       · ipureintro; exact Hf
-      iapply backend.rbUpdS_true
+      iapply rbCloseS_congr d.γB Pk Q Post Pr _ bk _ _ (fun n hn => by
+          rw [hn, hbk']; exact (alarm_bkPut_raise bk S (id, at') hbkS).symm) $$ Hcl
     ihave Hrb := backend.rbOwnIn_part d.γB _ _ $$ Hrb
     (try wp_auto)
     wp_apply sync.Mutex.wp_Unlock $$ [$Ha $Hlocked Htypes Hm Hbe]
@@ -112,12 +114,8 @@ theorem v3alarm.AlarmStore.Activate.wp_proof
       iexists abl, lg, tm
       iframe Hbe' Hb0 Hl0 Htypes' Hm'
       ipureintro; exact Hlg
-    iexists _
-    iframe Hrb
-    ipureintro
-    refine ⟨?_, fun h => alarm_bkPut_raise bk S (id, at') h⟩
-    unfold apply.bkPut
-    rw [GMap.lookup_insert]; rfl
+    iapply (backend.rbPart_congr d.γB _ _ _ (fun n hn => by
+        rw [hn, hbk']; exact alarm_bkPut_raise bk S (id, at') hbkS)).1 $$ Hrb
   · -- an alarm already there: returned, no write
     have hin : (id, at') ∈ S := Classical.byContradiction fun h => heq (Hfresh h)
     try rw [_root_.decide_eq_false heq]
@@ -130,22 +128,17 @@ theorem v3alarm.AlarmStore.Activate.wp_proof
       ipureintro
       exact hPA
     (try wp_auto)
-    iunfold srvApi.csContractA at Hcs
-    icases Hcs with ⟨Hpre, -, -⟩
     iapply HΦ
     iframe Hrt Hmi Hat'
     isplitl [Hpre]
-    · iright; iexact Hpre
+    · iright; iframe Hpre; ipureintro; exact hin
     isplitl [Hbe' Htypes' Hm']
     · iunfold alarmSt
       iexists abl, lg, tm
       iframe Hbe' Hb0 Hl0 Htypes' Hm'
       ipureintro; exact Hlg
-    iexists _
-    iframe Hrb
-    ipureintro
-    rw [alarmRaise_of_mem _ _ hin]
-    exact ⟨hbk, fun h => h⟩
+    iapply (backend.rbPart_congr d.γB _ _ _ (fun n hn => by
+        rw [hn, hbk', alarmRaise_of_mem _ _ hin, hbkS])).1 $$ Hrb
 
 end proof
 

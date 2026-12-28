@@ -130,7 +130,7 @@ thread bound it needs as an instance, B1's form, at J8a's `2 ^ 28`). -/
 abbrev BksDraft.backend.New.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 28)] (cfg : BackendConfig) (P : BParams) (D : Data) (W Pk K : BNames → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      fileHolds cfg.Path' D ∗ ⌜P.Wf ∧ P.limit = cfg.BatchLimit'⌝ ∗
+      fileHolds cfg.Path' D ∗ ⌜P.WfAt D ∧ P.limit = cfg.BatchLimit'⌝ ∗
       hooksOk P W Pk cfg.Hooks' ∗
       (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) }}
     (App (Val (@! New)) (Val #cfg))

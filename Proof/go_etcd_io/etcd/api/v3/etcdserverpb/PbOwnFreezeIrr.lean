@@ -1,7 +1,7 @@
 /-
 **A server's requests frozen from their struct** (2026-12-23, #91; as `PbOwnFreezeReq.lean`): the sub-messages of
 an `InternalRaftRequest` the server's methods build or write before they propose them
-(`EtcdServer.{LeaseGrant, Compact, UserAdd, UserChangePassword, Authenticate, publishV3, ...}`): from the struct's
+(`EtcdServer.{LeaseGrant, Compact, UserAdd, UserChangePassword, Authenticate, publishV3, updateClusterVersionV3, ...}`): from the struct's
 points-to and its slices at some fraction to the codec's frozen message, which `proto.MarshalIRR` takes. A literal's
 unknown fields are nil (`_lit`).
 -/
@@ -165,6 +165,28 @@ theorem clusterMemberAttrSetReq_freeze_lit (l : Loc) (v : membershippb.ClusterMe
   · iexists v.MemberAttributes'
     simp only [optAttributes]
     iframe H1 H2 Hh
+  isplitr
+  · iexact Hpb
+  ipureintro; exact ufWire_nil _
+
+theorem clusterVersionSetReq_freeze_lit (l : Loc) (v : membershippb.ClusterVersionSetRequest) (E : CoPset) :
+    l ↦ v ∗ ⌜v.unknownFields' = slice.nil⌝ ⊢ |={E}=> clusterVersionSetReqRoC (GF := GF) l ⟨v.Ver', []⟩ := by
+  unfold clusterVersionSetReqRoC clusterVersionSetReqCells clusterVersionSetReqFields
+  iintro ⟨Hl, %hn⟩
+  ihave HUs := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  rw [← hn]
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  iStructNamed Hl
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Ver with #H1
+  imod pbMsg_alloc_frac membershippb.ClusterVersionSetRequest l _ _ _ [] _ E (ufWire_nil _)
+    $$ [state sizeCache unknownFields HUs] with #Hpb
+  · iframe
+    iexact HUs
+  imodintro
+  isplitr
+  · ipureintro; exact Hl0
+  isplitr
+  · iexact H1
   isplitr
   · iexact Hpb
   ipureintro; exact ufWire_nil _

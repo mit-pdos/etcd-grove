@@ -81,6 +81,13 @@ theorem newClient.wp_proofMaint
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Htb⟩
   exact newClient.wp_proofAt wp_NewNop eps [ep] _ (fun lg => wp_NewClients eps ep lg V Hpl Hp)
 
+theorem newClient.wp_proofRemote
+    (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
+    (wp_NewClients : etcdstart.NewClients.remoteSpec (GF := GF) (hG := hG)) :
+    newClient.remoteSpec (GF := GF) (hG := hG) := by
+  intro eps addrs V Htb Hpl
+  exact newClient.wp_proofAt wp_NewNop eps addrs _ (fun lg => wp_NewClients eps addrs lg V Htb Hpl)
+
 end proof
 
 end etcd_dist_client

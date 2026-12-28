@@ -143,6 +143,12 @@ def kvRefusalDescs : List GoString := [keyNotFoundDesc, dupKeyDesc, tooManyOpsDe
 a success with no token (`client.go:299`; #84 part 2, (A)). -/
 def authNotEnabledDesc : GoString := go!"etcdserver: authentication is not enabled"
 
+/-- **`rpctypes.ErrGRPCNoSpace`'s description** (`rpctypes/error.go`; #89, 2026-12-24), which only a member of the server
+makes: `togRPCError` maps `errors.ErrNoSpace` to it (`v3rpc/util.go`: the apply's answer to a put, to a transaction with a
+put and to a lease grant while the NOSPACE alarm is on, `apply/uber_apply.go`), and the quota check of the same three
+requests returns it (`v3rpc/quota.go`). No refusal: the client does not send the call again. -/
+def noSpaceDesc : GoString := go!"etcdserver: mvcc: database space exceeded"
+
 /-- **A context error's shape** (incomingof Part B, approved by the user 2026-11-17 via etcd-grove-03):
 not an `rpctypes.EtcdError` and without an `Is(error) bool` method, as Go's `context.Canceled` (a
 `*errors.errorString`) and `context.DeadlineExceeded` (a `deadlineExceededError`) are
@@ -1958,7 +1964,13 @@ abbrev rpctypesInit : IProp GF :=
     (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
       globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrPermissionDenied ↦□
         interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
-      ⌜x.desc' = go!"etcdserver: permission denied"⌝))
+      ⌜x.desc' = go!"etcdserver: permission denied"⌝) ∗
+    -- (#89, 2026-12-24) `ErrNoSpace` (`Error(ErrGRPCNoSpace)`), an `EtcdError` with its description: what a client
+    -- compares a write's error with once the backend is out of space (the dist quota workload)
+    (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+      globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrNoSpace ↦□
+        interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
+      ⌜x.desc' = go!"etcdserver: mvcc: database space exceeded"⌝))
 
 instance rpctypes_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes :=

@@ -23,16 +23,16 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-def maintService (H : w64 → w64 → w32 → IProp GF) (ep : GoString) : IProp GF :=
+def maintService (γ : KVNames) (H : w64 → w64 → w32 → IProp GF) (ep : GoString) : IProp GF :=
   iprop(isGrpcRpcsMd (Req := pbDefragmentRequest) (Rep := pbDefragmentResponse)
       [ep] go!"/etcdserverpb.Maintenance/Defragment" (maintSpecMd etcdDefragSpecV) ∗
     isGrpcRpcsMd (Req := pbHashKVRequest) (Rep := pbHashKVResponse)
       [ep] go!"/etcdserverpb.Maintenance/HashKV" (maintSpecMd (etcdHashKVSpecV H)) ∗
     isGrpcRpcsMd (Req := pbAlarmRequest) (Rep := pbAlarmResponse)
-      [ep] go!"/etcdserverpb.Maintenance/Alarm" (maintSpecMd etcdAlarmSpecV))
+      [ep] go!"/etcdserverpb.Maintenance/Alarm" (maintSpecMd (etcdAlarmSpecT γ)))
 
-instance maintService_persistent (H : w64 → w64 → w32 → IProp GF) (ep : GoString) :
-    Persistent (maintService H ep) := by
+instance maintService_persistent (γ : KVNames) (H : w64 → w64 → w32 → IProp GF) (ep : GoString) :
+    Persistent (maintService γ H ep) := by
   unfold maintService; infer_instance
 
 def maintenanceReceiver (Member : GoString → IProp GF) (mp : Loc) (ep : GoString) : IProp GF :=

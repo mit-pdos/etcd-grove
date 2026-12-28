@@ -82,7 +82,7 @@ noncomputable def MainLogger [GooseExts] [GoGlobalContext] : GoString :=
 
 /-- holdForever keeps the process alive: a member runs until its machine crashes.
 
-    go: server.go:77:6 -/
+    go: server.go:78:6 -/
 noncomputable def holdForever.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Seq (App (Val exceptionDo)
@@ -97,7 +97,7 @@ noncomputable def holdForever.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- ConfigOf is member i's configuration in the deployment d (0 <= i < len(d.Members)).
 
-    go: server.go:84:6 -/
+    go: server.go:85:6 -/
 noncomputable def ConfigOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "i"
@@ -124,8 +124,9 @@ noncomputable def ConfigOf.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v11" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg.ty go!"CorruptCheckTime"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty go!"Cfg"))) (Var "d"))))
   (Let "$v12" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg.ty go!"CompactHashCheckTime"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty go!"Cfg"))) (Var "d"))))
   (Let "$v13" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg.ty go!"InitialCorruptCheck"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty go!"Cfg"))) (Var "d"))))
-  (Let "$v14" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member.ty go!"BlockingDefrag"))) (Var "m")))
-  (App (Val (GoInstruction (CompositeLiteral Config.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Name")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Peer")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"Client")) (ElementExpression go.string (Var "$v2"))), (KeyedElement (some (KeyField go!"Health")) (ElementExpression go.string (Var "$v3"))), (KeyedElement (some (KeyField go!"Cluster")) (ElementExpression (go.GoType.SliceType Peer.ty) (Var "$v4"))), (KeyedElement (some (KeyField go!"Token")) (ElementExpression go.string (Var "$v5"))), (KeyedElement (some (KeyField go!"CompactorMode")) (ElementExpression go.string (Var "$v6"))), (KeyedElement (some (KeyField go!"Retention")) (ElementExpression go.int64 (Var "$v7"))), (KeyedElement (some (KeyField go!"SnapCount")) (ElementExpression go.uint64 (Var "$v8"))), (KeyedElement (some (KeyField go!"CatchUp")) (ElementExpression go.uint64 (Var "$v9"))), (KeyedElement (some (KeyField go!"Auth")) (ElementExpression go.bool (Var "$v10"))), (KeyedElement (some (KeyField go!"CorruptCheckTime")) (ElementExpression go.int64 (Var "$v11"))), (KeyedElement (some (KeyField go!"CompactHashCheckTime")) (ElementExpression go.int64 (Var "$v12"))), (KeyedElement (some (KeyField go!"InitialCorruptCheck")) (ElementExpression go.bool (Var "$v13"))), (KeyedElement (some (KeyField go!"BlockingDefrag")) (ElementExpression go.bool (Var "$v14")))])))))))))))))))))
+  (Let "$v14" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg.ty go!"Quota"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty go!"Cfg"))) (Var "d"))))
+  (Let "$v15" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member.ty go!"BlockingDefrag"))) (Var "m")))
+  (App (Val (GoInstruction (CompositeLiteral Config.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Name")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Peer")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"Client")) (ElementExpression go.string (Var "$v2"))), (KeyedElement (some (KeyField go!"Health")) (ElementExpression go.string (Var "$v3"))), (KeyedElement (some (KeyField go!"Cluster")) (ElementExpression (go.GoType.SliceType Peer.ty) (Var "$v4"))), (KeyedElement (some (KeyField go!"Token")) (ElementExpression go.string (Var "$v5"))), (KeyedElement (some (KeyField go!"CompactorMode")) (ElementExpression go.string (Var "$v6"))), (KeyedElement (some (KeyField go!"Retention")) (ElementExpression go.int64 (Var "$v7"))), (KeyedElement (some (KeyField go!"SnapCount")) (ElementExpression go.uint64 (Var "$v8"))), (KeyedElement (some (KeyField go!"CatchUp")) (ElementExpression go.uint64 (Var "$v9"))), (KeyedElement (some (KeyField go!"Auth")) (ElementExpression go.bool (Var "$v10"))), (KeyedElement (some (KeyField go!"CorruptCheckTime")) (ElementExpression go.int64 (Var "$v11"))), (KeyedElement (some (KeyField go!"CompactHashCheckTime")) (ElementExpression go.int64 (Var "$v12"))), (KeyedElement (some (KeyField go!"InitialCorruptCheck")) (ElementExpression go.bool (Var "$v13"))), (KeyedElement (some (KeyField go!"Quota")) (ElementExpression go.int64 (Var "$v14"))), (KeyedElement (some (KeyField go!"BlockingDefrag")) (ElementExpression go.bool (Var "$v15")))]))))))))))))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -157,7 +158,7 @@ noncomputable def ConfigOf.impl [GooseExts] [GoGlobalContext] : val :=
 /-- MainDeployment is member i's machine of the deployment d (Lean: serverProg d i), with no logging
     (MainDeploymentLogger).
 
-    go: server.go:99:6 -/
+    go: server.go:100:6 -/
 noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "i"
@@ -175,7 +176,7 @@ noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
     formed (deployment.WellFormed) and has a member i, MainLogger of member i's configuration
     (ConfigOf); otherwise it returns at once.
 
-    go: server.go:106:6 -/
+    go: server.go:107:6 -/
 noncomputable def MainDeploymentLogger.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "i"
@@ -208,7 +209,7 @@ noncomputable def MainDeploymentLogger.impl [GooseExts] [GoGlobalContext] : val 
     the Lean statement needs no premise about the deployment. On a crash the machine reruns it from its
     files: a first start, or a restart from the WAL. The server is not started and nothing is served.
 
-    go: server.go:120:6 -/
+    go: server.go:121:6 -/
 noncomputable def MainBootOnly.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "i"
@@ -282,7 +283,7 @@ noncomputable def MainBootOnly.impl [GooseExts] [GoGlobalContext] : val :=
     auto-compactor (Retention 0), and no workload whose cluster grants leases (authLease, leaseCatchup,
     leaseExpiry, locks, recipes, leasing: Lean's lmOf d = .none).
 
-    go: server.go:145:6 -/
+    go: server.go:146:6 -/
 noncomputable def bootOnlyClass.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -330,7 +331,7 @@ noncomputable def bootOnlyClass.impl [GooseExts] [GoGlobalContext] : val :=
 /-- serverConfig is the member's etcd configuration: c's, with the examples' fixed values for the
     rest (etcdstart's newServerMode and StartMemberAuth).
 
-    go: server.go:159:6 -/
+    go: server.go:160:6 -/
 noncomputable def serverConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "lg"
@@ -364,18 +365,19 @@ noncomputable def serverConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v11" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"CatchUp"))) (Var "c")))
   (Let "$v12" (Val #(W64 128))
   (Let "$v13" (Val #(W64 1572864))
-  (Let "$v14" (App (Val (GoInstruction (GoLoad go.string))) (Var "mode"))
-  (Let "$v15" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"Retention"))) (Var "c")))
-  (Let "$v16" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
-  (Let "$v17" (Let "$a0" (App (Val (GoInstruction (GoLoad Config.ty))) (Var "c"))
+  (Let "$v14" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"Quota"))) (Var "c")))
+  (Let "$v15" (App (Val (GoInstruction (GoLoad go.string))) (Var "mode"))
+  (Let "$v16" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"Retention"))) (Var "c")))
+  (Let "$v17" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$v18" (Let "$a0" (App (Val (GoInstruction (GoLoad Config.ty))) (Var "c"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (App (App (App (Val (GoInstruction (FuncResolve featureGate []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "$v18" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"InitialCorruptCheck"))) (Var "c")))
-  (Let "$v19" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"CorruptCheckTime"))) (Var "c")))
-  (Let "$v20" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"CompactHashCheckTime"))) (Var "c")))
-  (Let "$v21" (Val #(go!"simple"))
-  (Let "$v22" (Val #(W64 300))
-  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Name")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"DataDir")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"DedicatedWALDir")) (ElementExpression go.string (Var "$v2"))), (KeyedElement (some (KeyField go!"InitialPeerURLsMap")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty (Var "$v3"))), (KeyedElement (some (KeyField go!"PeerURLs")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLs.ty (Var "$v4"))), (KeyedElement (some (KeyField go!"ClientURLs")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLs.ty (Var "$v5"))), (KeyedElement (some (KeyField go!"InitialClusterToken")) (ElementExpression go.string (Var "$v6"))), (KeyedElement (some (KeyField go!"NewCluster")) (ElementExpression go.bool (Var "$v7"))), (KeyedElement (some (KeyField go!"TickMs")) (ElementExpression go.uint (Var "$v8"))), (KeyedElement (some (KeyField go!"ElectionTicks")) (ElementExpression go.int (Var "$v9"))), (KeyedElement (some (KeyField go!"SnapshotCount")) (ElementExpression go.uint64 (Var "$v10"))), (KeyedElement (some (KeyField go!"SnapshotCatchUpEntries")) (ElementExpression go.uint64 (Var "$v11"))), (KeyedElement (some (KeyField go!"MaxTxnOps")) (ElementExpression go.uint (Var "$v12"))), (KeyedElement (some (KeyField go!"MaxRequestBytes")) (ElementExpression go.uint (Var "$v13"))), (KeyedElement (some (KeyField go!"AutoCompactionMode")) (ElementExpression go.string (Var "$v14"))), (KeyedElement (some (KeyField go!"AutoCompactionRetention")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v15"))), (KeyedElement (some (KeyField go!"Logger")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v16"))), (KeyedElement (some (KeyField go!"ServerFeatureGate")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureGate.ty (Var "$v17"))), (KeyedElement (some (KeyField go!"InitialCorruptCheck")) (ElementExpression go.bool (Var "$v18"))), (KeyedElement (some (KeyField go!"CorruptCheckTime")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v19"))), (KeyedElement (some (KeyField go!"CompactHashCheckTime")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v20"))), (KeyedElement (some (KeyField go!"AuthToken")) (ElementExpression go.string (Var "$v21"))), (KeyedElement (some (KeyField go!"TokenTTL")) (ElementExpression go.uint (Var "$v22")))])))))))))))))))))))))))))
+  (Let "$v19" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"InitialCorruptCheck"))) (Var "c")))
+  (Let "$v20" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"CorruptCheckTime"))) (Var "c")))
+  (Let "$v21" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"CompactHashCheckTime"))) (Var "c")))
+  (Let "$v22" (Val #(go!"simple"))
+  (Let "$v23" (Val #(W64 300))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Name")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"DataDir")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"DedicatedWALDir")) (ElementExpression go.string (Var "$v2"))), (KeyedElement (some (KeyField go!"InitialPeerURLsMap")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty (Var "$v3"))), (KeyedElement (some (KeyField go!"PeerURLs")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLs.ty (Var "$v4"))), (KeyedElement (some (KeyField go!"ClientURLs")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLs.ty (Var "$v5"))), (KeyedElement (some (KeyField go!"InitialClusterToken")) (ElementExpression go.string (Var "$v6"))), (KeyedElement (some (KeyField go!"NewCluster")) (ElementExpression go.bool (Var "$v7"))), (KeyedElement (some (KeyField go!"TickMs")) (ElementExpression go.uint (Var "$v8"))), (KeyedElement (some (KeyField go!"ElectionTicks")) (ElementExpression go.int (Var "$v9"))), (KeyedElement (some (KeyField go!"SnapshotCount")) (ElementExpression go.uint64 (Var "$v10"))), (KeyedElement (some (KeyField go!"SnapshotCatchUpEntries")) (ElementExpression go.uint64 (Var "$v11"))), (KeyedElement (some (KeyField go!"MaxTxnOps")) (ElementExpression go.uint (Var "$v12"))), (KeyedElement (some (KeyField go!"MaxRequestBytes")) (ElementExpression go.uint (Var "$v13"))), (KeyedElement (some (KeyField go!"QuotaBackendBytes")) (ElementExpression go.int64 (Var "$v14"))), (KeyedElement (some (KeyField go!"AutoCompactionMode")) (ElementExpression go.string (Var "$v15"))), (KeyedElement (some (KeyField go!"AutoCompactionRetention")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v16"))), (KeyedElement (some (KeyField go!"Logger")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v17"))), (KeyedElement (some (KeyField go!"ServerFeatureGate")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureGate.ty (Var "$v18"))), (KeyedElement (some (KeyField go!"InitialCorruptCheck")) (ElementExpression go.bool (Var "$v19"))), (KeyedElement (some (KeyField go!"CorruptCheckTime")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v20"))), (KeyedElement (some (KeyField go!"CompactHashCheckTime")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v21"))), (KeyedElement (some (KeyField go!"AuthToken")) (ElementExpression go.string (Var "$v22"))), (KeyedElement (some (KeyField go!"TokenTTL")) (ElementExpression go.uint (Var "$v23")))]))))))))))))))))))))))))))
   (Let "cfg" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty))) (Var "cfg"))
@@ -421,7 +423,7 @@ noncomputable def serverConfig.impl [GooseExts] [GoGlobalContext] : val :=
     answers as etcd's embed's --feature-gates (SetFromMap) would; SetFromMap's own log line formats
     an atomic.Value with %v, which the verified fmt model does not cover (#99).
 
-    go: server.go:205:6 -/
+    go: server.go:207:6 -/
 noncomputable def featureGate.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "lg"
@@ -480,7 +482,7 @@ noncomputable def featureGate.impl [GooseExts] [GoGlobalContext] : val :=
     HTTP_PROXY or http_proxy for http URLs, HTTPS_PROXY or https_proxy for https URLs) nonempty.
     NO_PROXY and REQUEST_METHOD only ever turn a proxy off, so they are not read.
 
-    go: server.go:219:6 -/
+    go: server.go:221:6 -/
 noncomputable def proxyEnvSet.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -499,7 +501,7 @@ noncomputable def proxyEnvSet.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- inCluster says whether c's own name and peer address are an entry of its initial cluster.
 
-    go: server.go:225:6 -/
+    go: server.go:227:6 -/
 noncomputable def inCluster.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -536,7 +538,7 @@ noncomputable def inCluster.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Main runs one member with no logging (MainLogger).
 
-    go: server.go:235:6 -/
+    go: server.go:237:6 -/
 noncomputable def Main.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Seq (App (Val exceptionDo)
@@ -551,7 +553,7 @@ noncomputable def Main.impl [GooseExts] [GoGlobalContext] : val :=
     (and the process) without a panic: the theorem then has nothing to say about this member's
     later behavior, and its peers see it as a member that never answers.
 
-    go: server.go:242:6 -/
+    go: server.go:244:6 -/
 noncomputable def MainLogger.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "lg"
@@ -819,10 +821,11 @@ structure Config [GooseExts] where
   CorruptCheckTime' : w64
   CompactHashCheckTime' : w64
   InitialCorruptCheck' : Bool
+  Quota' : w64
   BlockingDefrag' : Bool
 
 noncomputable instance Config.zero_val [GooseExts] : ZeroVal Config :=
-  ⟨Config.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨Config.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Config.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"Name" go.string),
@@ -839,6 +842,7 @@ noncomputable instance Config.zero_val [GooseExts] : ZeroVal Config :=
 (go.field_decl.FieldDecl go!"CorruptCheckTime" go.int64),
 (go.field_decl.FieldDecl go!"CompactHashCheckTime" go.int64),
 (go.field_decl.FieldDecl go!"InitialCorruptCheck" go.bool),
+(go.field_decl.FieldDecl go!"Quota" go.int64),
 (go.field_decl.FieldDecl go!"BlockingDefrag" go.bool)]
 
 @[irreducible] noncomputable def Config.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
@@ -882,6 +886,8 @@ class Config.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   set_CompactHashCheckTime : ∀ (x : Config) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"CompactHashCheckTime") (PairV #x #y) (Val #(({ x with CompactHashCheckTime' := y } : Config)))
   get_InitialCorruptCheck : ∀ (x : Config), go.IsGoStepPureDetTagged under (StructFieldGet Config.underlying go!"InitialCorruptCheck") #x (Val #(x.InitialCorruptCheck'))
   set_InitialCorruptCheck : ∀ (x : Config) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"InitialCorruptCheck") (PairV #x #y) (Val #(({ x with InitialCorruptCheck' := y } : Config)))
+  get_Quota : ∀ (x : Config), go.IsGoStepPureDetTagged under (StructFieldGet Config.underlying go!"Quota") #x (Val #(x.Quota'))
+  set_Quota : ∀ (x : Config) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"Quota") (PairV #x #y) (Val #(({ x with Quota' := y } : Config)))
   get_BlockingDefrag : ∀ (x : Config), go.IsGoStepPureDetTagged under (StructFieldGet Config.underlying go!"BlockingDefrag") #x (Val #(x.BlockingDefrag'))
   set_BlockingDefrag : ∀ (x : Config) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"BlockingDefrag") (PairV #x #y) (Val #(({ x with BlockingDefrag' := y } : Config)))
   method_set : go.MethodSetIs Config.ty []
@@ -917,6 +923,8 @@ attribute [instance] Config.TypeAssumptions.type_repr
   Config.TypeAssumptions.set_CompactHashCheckTime
   Config.TypeAssumptions.get_InitialCorruptCheck
   Config.TypeAssumptions.set_InitialCorruptCheck
+  Config.TypeAssumptions.get_Quota
+  Config.TypeAssumptions.set_Quota
   Config.TypeAssumptions.get_BlockingDefrag
   Config.TypeAssumptions.set_BlockingDefrag
   Config.TypeAssumptions.method_set

@@ -29,10 +29,10 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem wp_RunMaint_committed [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [HasExt reflectExt] (γ : ServerRaftNames) (γk : KVNames) :
-    RunMaint.spec (maintService (hashAnswerOk (GF := GF) γ γk)) := by
+    RunMaint.spec (maintService γk (hashAnswerOk (GF := GF) γ γk)) := by
   intro eps addrs loops rounds hV Htb hne Hok
   iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ
-  iapply (wp_RunMaint (hashAnswerOk γ γk) eps addrs loops rounds hV Htb hne Hok)
+  iapply (wp_RunMaint γk (hashAnswerOk γ γk) eps addrs loops rounds hV Htb hne Hok)
     $$ [$Hpkg $Hlt $Heps] HΦ
   iapply (BigSepL.bigSepL_mono (fun {_ _} _ => ?_)) $$ Hmembers
   iintro H

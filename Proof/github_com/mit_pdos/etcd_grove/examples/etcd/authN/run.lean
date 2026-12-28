@@ -186,7 +186,7 @@ theorem serve_member [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     (s lg : Loc) (addr : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF)
     (id : w64) (γa : auth.AuthNames) (m : lease.Mode)
     (Htb : threadBound GF ≤ 2 ^ 28) (HLv : srvLevels (GF := GF)) (Hrb48 : receiptBound GF ≤ 2 ^ 48)
-    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit) (Hms : v3rpc.ServerMethodSets)
+    (Hrf : grpcRepliesFit) (Hms : v3rpc.ServerMethodSets)
     (hlog : ρ.rd.kv.log0 = [[], []]) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -236,7 +236,7 @@ theorem serve_member [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, by rw [HEo]; simp, Htb, HEmto⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, by rw [HEo]; simp, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
     rw [hau', hon]
     ihave Hg := etcdstart.grpcUpM_true _ _ _ _ _ _ _ _ _ _ $$ Hg
@@ -345,7 +345,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     (hP : mvcc.api.persistent.law (GF := GF))
     (hR : mvcc.api.mvccState_reachable.law (GF := GF)) :
     run.spec (GF := GF) (hG := hG) := by
-  intro ES FS RS srvsl msl lg ss xs x0 γn hx0 hxl Hpe Htb HLv Hrb48 Hbuq Hrf Hms hAs hc0
+  intro ES FS RS srvsl msl lg ss xs x0 γn hx0 hxl Hpe Htb HLv Hrb48 Hrf Hms hAs hc0
     hlog hsc
   have Htb31 : threadBound GF ≤ 2 ^ 31 := by omega
   have hk1 : 1 ≤ xs.length := by
@@ -445,7 +445,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     ihave #Honcej := akHist_onceAu xj.2.ρ.rd.kv $$ []
     · iapply akHistInv_same x0.2.ρ xj.2.ρ (hsc xj hxj); iexact Hhist
     wp_apply (serve_member wp_Serve wp_BcryptCost hP hR sj lg xj.1.Client' xj.2.ρ xj.2.E γn xj.2.id γa
-        .none Htb HLv Hrb48 Hbuq Hrf Hms (hlogx xj hxj)) $$ [Hcj Hupj] as %serr Hs
+        .none Htb HLv Hrb48 Hrf Hms (hlogx xj hxj)) $$ [Hcj Hupj] as %serr Hs
     · iframe; iframe #
     icases Hs with (%Hserr | ⟨%Hserr, Htok, %E, %γw, %cid, %mid, %R, %HR, #Hrd, #Htls,
       #HKV, #HSA, #HAu, #HWF, #Htag, -⟩)

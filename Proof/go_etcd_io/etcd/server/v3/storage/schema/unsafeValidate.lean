@@ -39,7 +39,10 @@ theorem schema.unsafeValidate.wp_proofErr (Er : GoInterface → IProp GF)
   ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   wp_auto
-  wp_apply hDetect $$ [$HT] as %cur %err HT
+  ihave #Hsv' : □ schema.svRangeSpecIn r (fun _ => True) Tok $$ []
+  · iintro !>
+    iapply schema.svRangeSpecIn_of $$ Hsv
+  wp_apply (hDetect lg r E View (fun _ => True) Tok) $$ [$HT] as %cur %err ⟨HT, -⟩
   · iframe #
   (try wp_auto)
   cases err with
@@ -52,7 +55,7 @@ theorem schema.unsafeValidate.wp_proofErr (Er : GoInterface → IProp GF)
   | nil =>
     (try wp_auto)
     wp_apply hLBV as %bv -
-    wp_apply hNewPlan $$ [] as %p %e2 He2
+    wp_apply hNewPlan $$ [] as %p %e2 ⟨-, He2, -⟩
     · iframe #
     (try wp_auto)
     iapply HΦ; iframe HT He2

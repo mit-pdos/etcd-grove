@@ -35,7 +35,7 @@ def storage.openPreRG (G : BNames → Data → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
     (D : Data) (W Pk K : BNames → IProp GF) (md : BModeF HasLC.hasLC GF)
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF) : IProp GF :=
-  iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.Wf ∧ P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60⌝ ∗
+  iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.WfAt D ∧ P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60⌝ ∗
     zapLoggerOk cfg.Logger' ∗
     (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
     hooksOkG G P W Pk h Pr Hk ∗
@@ -87,7 +87,7 @@ def storage.openPreRGH (G : BNames → Data → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
     (D : Data) (W Pk Pkh K : BNames → IProp GF) (md : BModeF HasLC.hasLC GF)
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF) : IProp GF :=
-  iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.Wf ∧ P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60⌝ ∗
+  iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.WfAt D ∧ P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60⌝ ∗
     zapLoggerOk cfg.Logger' ∗
     (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
     hooksOkGH G P W Pk Pkh h Pr Hk ∗

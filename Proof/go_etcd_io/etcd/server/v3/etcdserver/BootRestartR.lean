@@ -329,7 +329,7 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
       bootRaftBuiltR cfg id σ cs bv ∗ memStorRegAuth M ∗
       -- (F12 (A3), 2026-12-10) the members of the applied boot prefix (`restModelAt`), and `Members()` their ids
       bootClusterDoneR bc.cl' d.be cid (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem
-        U ∗
+        U (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).bk ∗
       -- (2026-12-11, ledger "`bootClusterRows.spec` …": until then the persistent `srvMembersDir`) the recovered
       -- members the directory's (the cluster not nil: `bootClusterDoneR`'s)
       ⌜membersDirOk (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem

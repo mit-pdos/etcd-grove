@@ -69,7 +69,7 @@ theorem srvSnapApplied_of_incoming [HasExt reflectExt] (fresh : Bool) [bkSem : g
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) {k0 : Nat} (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hk : Loc) (d : mvcc.KBReal) (D : backend.Data)
     (hP : ciKeys d.P ∧ storage.hooksParams d.P) (hmbd : d.P.has mvcc.membersBI)
-    (hclb : d.P.has mvcc.clusterBI)
+    (hclb : d.P.has mvcc.clusterBI) (halb : d.P.has mvcc.alarmBI)
     (al ast lp cl : Loc) (x : apply.ApplyKV) (A : List EntryModel)
     (hlp : mvcc.leaseParams d.P)
     (γp : WTNames) (S : SrvStore GF)
@@ -84,8 +84,8 @@ theorem srvSnapApplied_of_incoming [HasExt reflectExt] (fresh : Bool) [bkSem : g
     (hcatch : restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A') =
       restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))
     (hany : E.authMode ≠ .any) (hon : E.authMode.isOn = true)
-    (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
+    (hcl : (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A' ∧ mvcc.svKeyOk D))
     (Lr : List w64) (recs : List (w64 × w64 × w64)) (U : List w64) (reqOf : w64 → w64)
     (f : w64 → w64)
     (hLr : Lr = srvIds E (appliedTableM γr A').ids)
@@ -93,8 +93,8 @@ theorem srvSnapApplied_of_incoming [HasExt reflectExt] (fresh : Bool) [bkSem : g
     (hbkG : ∀ n, membership.clusterBkts n ∨ restSet E.authMode n →
       (apply.restLeasesWith f (srvIds E (appliedTableM γr A').ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))).bk.lookup n =
-      (<[go!"alarm" := ∅]> (<[go!"lease" := ((backend.rbData d.P D).lookup go!"lease").getD ∅]>
-        (backend.rbData d.P D))).lookup n)
+      (<[go!"lease" := ((backend.rbData d.P D).lookup go!"lease").getD ∅]>
+        (backend.rbData d.P D)).lookup n)
     (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f ∧ leaseTTLsMt E.mt (appliedTableM γr A') f)
     (hreqT : E.lg = true → ∀ p ∈ appliedTableM γr A', ∃ x ∈ recs, x.1 = p.1 ∧ reqOf x.1 = p.2)
     (p γil gBoot : GName) (TMo : TMFam GF) (TMoh : ApplyNames → TMFam GF)
@@ -110,12 +110,12 @@ theorem srvSnapApplied_of_incoming [HasExt reflectExt] (fresh : Bool) [bkSem : g
     let Chan := fun (α : ApplyNames) (lw : GName) => {srvApi.srvChan (GF := GF) α lw with loan := true}
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := srvPrI γr γr.raft.raft.boot.length γ.ph.ls) (CIP := CIP) (HkS := HkS) (TMs := TMo) (TMh := TMoh) ∗
-      alarmApplyOk al (· = []) ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
+      alarmApplyOk al CorruptionCheck.noSpaceOnly ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
       lease.lessorCfg lp ∗
       lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
       (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
       lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗ srvLessorAddr s ↦□ lease.lessorIface lp ∗
-      srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al (· = []) ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
+      srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al CorruptionCheck.noSpaceOnly ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
       srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl ∗ srvKVAddr s ↦□ E.kv ∗
       srvWTPool E γp ∗ srvGrantIf E ∗
       incomingWalkPost s ep sv γ ci E ρ γr d D A' x cfg.DataDir' hk S γn t c idm lp al ast cl memI
@@ -173,7 +173,7 @@ theorem srvSnapApplied_of_incoming [HasExt reflectExt] (fresh : Bool) [bkSem : g
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hbP hgnn
     (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hlp hk Lk (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) PrNew CIP HkS TMo TMn TMoh TMnh
     (iff_of_false hNew hOld) true (fun h => (hNew h).elim) $$ []
-  · iframe Hsrv Hclf HCI' HhkS HhkAt' HbhF' Hlpf Hlinv Hlcfg Hmtc Hrr
+  · iframe Hsrv Hclf HCI' HhkS HhkAt' HbhF' Hlpf Half Hlinv Hlcfg Hmtc Hrr
     iExactEq Hlock; rfl
   ihave #HsrvA := Hsrv
   iunfold isServerM at HsrvA
@@ -189,10 +189,6 @@ theorem srvSnapApplied_of_incoming [HasExt reflectExt] (fresh : Bool) [bkSem : g
   iunfold srvFieldsAtM at Hf5
   icases Hf5 with ⟨-, -, -, -, -, %Henv5, -⟩
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix5⟩ := Henv5
-  iunfold alarmApplyOk at HalA
-  icases HalA with ⟨%hann, -⟩
-  ihave #HalPkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm $$ []
-  · iPkgInit
   ihave #Hbo' := snap_backendOptsOk (γL := γL) (secured := true) (Ch := Chan α ρ.lw) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
     s γ ci TM E ρ γr π0 d'.γB d.P d' (mvcc.api.mvccW d'.gx) g opts' lg al ast lp cl rfl hgnn
     (by rw [hP']; exact hlp) (by rw [hP']; exact ⟨hmbd, hclb⟩)
@@ -200,7 +196,8 @@ theorem srvSnapApplied_of_incoming [HasExt reflectExt] (fresh : Bool) [bkSem : g
     Lk (crMoveK α ρ.lw γr γr.raft.raft.boot.length γil) (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) CIP HkS TMo TMoh
     (fun h => (hNew h).elim) $$ []
   · iframe #
-    iapply snap_isAlarmStoreNoRW hAG al hann $$ [$HalPkg $HisAl]
+    iapply snap_isAlarmStore true E.authMode al ast lp cl d' (mvcc.api.mvccW d'.gx) _ g hgnn (by rw [hP']; exact halb) PrNew
+    iframe #
   ihave #Hlp' : srvLpCtx s ρ.kv (snapγ γ π0 d'.γB) ci γr.raft.raft.cl
       (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew true) $$ []
   · ihave #Hs4 := Hsrv'
@@ -252,7 +249,7 @@ theorem srvSnapApplied_of_incoming [HasExt reflectExt] (fresh : Bool) [bkSem : g
     $$ [Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HEv]
   · iframe Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HGI HRqT HEv
   have hA3 : claimOfP d.P D = srvClaimM γr A' := by
-    rw [claimOfP_KB d D]; exact hcl
+    rw [claimOfP_KB d D]; exact hcl.1
   ihave HckN : dghostVar (GF := GF) π0.ck (DFrac.own apply.claimFrac38) (srvClaimM γr A') $$ [HckN]
   · rw [← hA3]; iexact HckN
   ihave HRest : srvRestM (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))
@@ -346,8 +343,8 @@ theorem applySnapshot_snapPinned [HasExt reflectExt] (fresh : Bool) [mvccSem : g
     hClose hCRec hRAP hAP hMID hMem hNUA hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hLead hTerm hFS hAG hRec
     hTODO hrbw TMo TMoh Own Cb Hn s ep ap sn sv γ ci TM E ρ γr ai at0 dsi nc cfg ss hk hi hcsz d D lgh hkb
     hdbo hsop hP hmmap hdd tI hmeta st b hle hp al ast lp cl x A r0 hRO A' u hxA hst hnl hbr hlp γp stp
-    i0 J hSdd hCb hHn hnf halarm halbi hmbP hmemb memI himg hurl hmsz hvoters γn t c rs dir ps idm
-    hdir hdok hps hlid msi cs0 fg quota wad hbuq hAA' hiA hcl hA' hcatch hleaseI hpre0 hstart hlmk hany
+    i0 J hSdd hCb hHn hnf halarm halbi hmbP hmemb memI himg hurl hmsz hvoters hverk γn t c rs dir ps idm
+    hdir hdok hps hlid msi cs0 fg quota wad hAA' hiA hcl hA' hcatch hleaseI hpre0 hstart hlmk hany
     hauthI γnc γw q hns rt hrt hc0 hch hlog0 reg hr hγ S Lk CIP HkS IrIn QIn TMn TMnh Chan be
   iintro %Φ Hpre HΦ
   icases Hpre with ⟨#Hpkg, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, Htk, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, HSH, #Hsdinv, Hpath, #HdfOff, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, #HAlb, #Hlinv, #Hlpf, #Hlrev, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, Hboot, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HauR, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn⟩
@@ -534,10 +531,10 @@ theorem applySnapshot_snapPinned [HasExt reflectExt] (fresh : Bool) [mvccSem : g
     (decide (E.lm = .mono)) recs U (tableReq (appliedTableM γr A'))
     (srvIds E (appliedTableM γr A').ids) (srvIds E (appliedTableM γr A).ids)
     hbe hrmono hrUL hmlg hreq hperm hrem0 hrecB hlgf
-    (apply.restLeasesWith f0 (srvIds E (appliedTableM γr A).ids) r0) u hxA hbr hstart hSTP hCIg γp hrbw stp i0 J hSdd hnf hNAB halarm
-    halbi hmbP hlp hNAuB A' hauthI hAA' ht hiA hst hlive hNMB hmemb hClose hCRec memI himg hA'.2 hurl
-    hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad
-    hbuq γnc γw q Own Cb Hn hAG hTODO hns rt hrt _ hcl rfl (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) TMo TMoh
+    (apply.restLeasesWith f0 (srvIds E (appliedTableM γr A).ids) r0) u hxA hbr hstart hSTP hCIg γp hrbw stp i0 J hSdd hnf hNAB
+    halbi hmbP hlp hNAuB A' halarm hauthI hAA' ht hiA hst hlive hNMB hmemb hClose hCRec memI himg hA'.2 hurl
+    hmsz hvoters (fun h => hverk ((apply.clusterVerIn_restLeasesWith f0 _ _).1 h)) hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad
+    γnc γw q Own Cb Hn hAG hTODO hns rt hrt _ hcl rfl (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) TMo TMoh
     hc0 hch hlog0 hgate reg hr hγ hCb hHn)
     $$ [Hclh Htag Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
   · iframe #
@@ -559,7 +556,7 @@ theorem applySnapshot_snapPinned [HasExt reflectExt] (fresh : Bool) [mvccSem : g
   ihave %hmtE := isServerM_mt s γ ci TM E ρ γr Lk (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) CIP HkS TMo TMoh $$ Hsrv
   ihave Hpost := (srvSnapApplied_of_incoming (k0 := k0) fresh hAG hGL hAt hDt hSRD hLk hGrant hCk hTTL
       hRv hMID hLead hTerm hFS hCIg Hp hSnap s ep sv hcsz γ ci TM E ρ γr cfg hk d D ⟨hP.2.2.1, hP.2.2.2⟩
-      hmbP.1 hmbP.2.2 al ast lp cl x A hlp γp S memI γn t c idm quota wad A' hxA.1 hAA'
+      hmbP.1 hmbP.2.2 halbi.1 al ast lp cl x A hlp γp S memI γn t c idm quota wad A' hxA.1 hAA'
       hlive hA'.2 hcatch hany hon hcl (srvIds E (appliedTableM γr A').ids) recs U
       (tableReq (appliedTableM γr A')) f rfl hUok' hbkG (fun _ => by rw [hmtE]; exact hfT) hreqT
       p γil gBoot TMo TMoh IrIn QIn

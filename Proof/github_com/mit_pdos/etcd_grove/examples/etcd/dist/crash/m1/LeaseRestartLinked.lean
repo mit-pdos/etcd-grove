@@ -29,7 +29,7 @@ theorem spLive_rebind (γ : SrvRaft) (r : GName) {k k' : KVNames} (id : w64) (a 
     (h : kvCongr k k') :
     spLive (GF := GF) ⟨γ, [], W64 0⟩ k id a reg f =
       spLive ⟨{ γ with reg := r }, [], W64 0⟩ k' id a reg f := by
-  obtain ⟨-, hc, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ht⟩ := h
+  obtain ⟨-, hc, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ht, -⟩ := h
   unfold spLive spBody spSaved spRow kvClaim; rw [hc, ht]; rfl
 
 theorem floorInvB_lb (reg dir data cur old : GName) (j : Nat) (hj : 0 < j) :

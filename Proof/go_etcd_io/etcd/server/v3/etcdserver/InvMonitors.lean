@@ -1,10 +1,11 @@
 /-
-**What the names-only proposers propose** (D19c, option (a), 2026-10-18; `notes/decisions.md`,
+**What the proposing monitors propose** (D19c, option (a), 2026-10-18; `notes/decisions.md`,
 D19c). Lean-first (no Rocq counterpart).
 
 Besides the request path (`EtcdServer.Put`/`DeleteRange`/`Txn`, whose proposals carry their
-shapes, `reqPropOk`), two goroutines `Start` attaches propose through `s.raftRequest`, and their
-specs are trust-boundary contracts (names-only, `server.go`):
+shapes, `reqPropOk`), two goroutines `Start` attaches propose through `s.raftRequest`, both proved over
+their bodies (`publishV3` since 2026-11-24, `monitorClusterVersions` since 2026-12-22, #102 item 11; until then
+trust-boundary contracts):
 
 * `publishV3(timeout)` proposes `InternalRaftRequest{ClusterMemberAttrSet: …}` (the member's name
   and client URLs), retrying until it succeeds or the server stops;
@@ -38,6 +39,8 @@ rdslot, `adjustTicks`'s transport slot: `srvMonitorRes`), and the callers turn t
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.URLBounds
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRead
+public import Proof.go_etcd_io.etcd.pkg.v3.notify.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
 
@@ -88,14 +91,22 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- **What the cluster version's monitor takes besides its permission and the server's views** (#102 item 11, 2026-12-22):
+the server's peer round tripper (persistent), with which it asks the members for their versions, and a reader slot of the
+first-commit-in-term notifier (its loop's `s.firstCommitInTerm.Receive()`). `NewServer` hands them to `Start` with
+`srvMonitorRes`. -/
+def srvVersionMonitorRes (s : Loc) : IProp GF :=
+  iprop(srvPeerRt s ∗ ∃ n : Loc, srvFirstCommitAddr s ↦□ n ∗ notifyReader n)
+
 /-- **What two goroutines `Start` attaches take besides the server's views** (rdslot, 2026-11-22):
 `monitorDowngrade`'s `lgMu` reader slot (its `Logger()`), and `adjustTicks`'s reader slot of the
 transport (`srvTrReader`: its wait loop's `ActivePeers` read-locks the peer table) with the initial
 election tick advance's switch (read-only, at any value). Counted slots of one-off goroutines
-(bounds plan D2 (a)), handed by `NewServer` (`srvMonitorCfg`) to `Start`. -/
+(bounds plan D2 (a)), handed by `NewServer` (`srvMonitorCfg`) to `Start`; (#102 item 11, 2026-12-22) and
+`monitorClusterVersions`'s (`srvVersionMonitorRes`). -/
 def srvMonitorRes (s : Loc) : IProp GF :=
   iprop(srvLgReader s ∗ srvTrReader s ∗
-    ∃ b : Bool, srvCfgFieldAddr s go!"InitialElectionTickAdvance" ↦□ b)
+    (∃ b : Bool, srvCfgFieldAddr s go!"InitialElectionTickAdvance" ↦□ b) ∗ srvVersionMonitorRes s)
 
 /-- **The monitors' configuration, as `NewServer` leaves it** (audit B4a; see the file header):
 the corruption check's and the downgrade check's intervals and the feature gate at `cfg`'s values

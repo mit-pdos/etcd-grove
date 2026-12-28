@@ -148,6 +148,8 @@ local macro "finishO" : tactic => `(tactic| (
       | (ileft; ipureintro; rfl)
       | (ileft; ipureintro; exact Hvn)
       | (iright; iexists x; iframe Hx; ipureintro; exact Hxp.2.2)
+  isplitr
+  · ipureintro; exact Hvk.1
   iexact Hdgf))
 
 set_option maxHeartbeats 4000000 in
@@ -174,11 +176,11 @@ theorem membership.RaftCluster.Recover.wp_proofFolded
   · -- shared: `Recover.spec`, `clusterBeOn` folded
     simp only [↓reduceIte] at Hcond ⊢
     obtain ⟨Hurl, Hsz', Hv⟩ := Hcond
-    iintro %Φ ⟨#Hm, #Ha, #Hsch, HclBe, #HB, HRB, HTok, #Hnc, #Hrc, Hva, #Hlg, #Hcid, Hpool, Htt, Hmem⟩ HΦ
-    iapply (hRec c d W Pk Pr r mem mem' U Himg Hurl Hsz' Hv Hcl Hm1 Hm2) $$ [HclBe Hva Hpool Htt HRB HTok Hmem]
-    · iframe Hpool Htt HRB HTok Hmem; iframe #
+    iintro %Φ ⟨#Hm, #Ha, #Hsch, HclBe, #HB, HRB, HTok, #Hnc, #Hrc, Hva, #Hlg, #Hcid, Hpool, Htt, Hmem, Hvt⟩ HΦ
+    iapply (hRec c d W Pk Pr r mem mem' U Himg Hurl Hsz' Hv Hcl Hm1 Hm2) $$ [HclBe Hva Hpool Htt HRB HTok Hmem Hvt]
+    · iframe Hpool Htt HRB HTok Hmem Hvt; iframe #
       iunfold clusterBeOnU; iframe
-    iintro !> ⟨HclBe, Hpool, Htt, HRB, HTok, Hmem⟩
+    iintro !> ⟨HclBe, Hpool, Htt, HRB, HTok, Hmem, Hvt⟩
     iapply HΦ
     iunfold clusterBeOnU at HclBe
     icases HclBe with ⟨HclBe, Hva⟩
@@ -207,11 +209,11 @@ theorem membership.RaftCluster.Recover.wp_proofFolded
       pkg_id.github_com.prometheus.client_golang.prometheus $$ []
   · iPkgInit
   ihave #Hvi : iprop(globalAddr go_etcd_io.etcd.api.v3.version.Version ↦□ go!"3.8.0-alpha.0" ∗
-      (∃ v : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ v) ∗
+      (∃ o6 : GoString, globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 6) o6) ∗
       globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗
-      (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
-      (∃ v5 : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5) ∗
+      (∃ o7 o8 : GoString,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 7) o7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 8) o8) ∗
+      (∃ o5 : GoString, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 5) o5) ∗
       (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av) ∗
       (∃ gs : GoString, globalAddr go_etcd_io.etcd.api.v3.version.GitSHA ↦□ gs)) $$ []
   · iapply isPkgInit_access $$ Hpver
@@ -231,6 +233,7 @@ theorem membership.RaftCluster.Recover.wp_proofFolded
     $$ [HclBe Hrd Ho HRB HTok Hmf Hrf Hvp Hdgf]
     as ⟨HclBe, Hrd, Ho, HRB, HTok, ⟨%ms', Hmem'⟩, ⟨%rp', Hrf, Hrm'⟩, ⟨%v, Hvf, Hv⟩, Hdgf⟩
   · iframe #; iframe
+  ihave %Hvk := membership.clusterVersion_loaded_iff r v $$ Hv
   ihave #Hv := membership.clusterVersion_loaded r mem' Himg v $$ Hv
   iunfold membership.memAt at Hmem'
   icases Hmem' with ⟨%mp, Hmf, Hmap, %Hdom', Hmems⟩

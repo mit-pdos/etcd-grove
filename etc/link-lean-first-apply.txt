@@ -43,7 +43,6 @@ txn_WarnOfExpensiveRequest:
 txn_WarnOfFailedRequest:
 prometheus_GaugeVec__WithLabelValues:
 context_WithValue:
-storage_NewBackendQuota:
 etcdserverpb_RequestOp__GetRequestPut:
 etcdserverpb_RequestOp__GetRequestTxn:
 storage_BackendQuota__Cost: etcdserverpb_RequestOp__GetRequestPut etcdserverpb_RequestOp__GetRequestTxn
@@ -53,6 +52,11 @@ backend__Size: @
 storage_BackendQuota__Available: storage_BackendQuota__Cost backend__Size
 storage_passthroughQuota__Available:
 storage_passthroughQuota__Cost:
+# (#89 piece H, 2026-12-24) `NewBackendQuota`, over its body
+zap_Logger__Warn: zap_Logger__check zapcore_CheckedEntry__Write
+zap_Int64:
+go_humanize_Bytes:
+storage_NewBackendQuota: storage_BackendQuota__Available storage_BackendQuota__Cost storage_passthroughQuota__Available storage_passthroughQuota__Cost =_root_.Perennial.sync.Once.wp_Do zap_Logger__Info zap_Logger__Warn zap_String zap_Int64 go_humanize_Bytes
 context_TODO:
 # `errors.Is` (`dispatch`'s deferred metrics, on any error): the server's axiom, stated under the
 # errors package's assumptions since unit 2 (Spec/errors/Is.lean).

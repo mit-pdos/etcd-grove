@@ -305,7 +305,7 @@ theorem dataR.bootstrapBackend_holdsB_Pr [HasExt reflectExt]
   iapply wp_ncfupd_post _ _ rfl
   wp_apply hS $$ [Hfg HFx HnewF Hcw HsdAt HLB Hlc1 Hlc2 Hlc3 Ho' Hcap' Hlc4] as %bkl %err Hr
   · iframe Hfg HFx HnewF Hcw HsdAt HLB Hz Hvoff Htp Hsync
-    isplitr; · ipureintro; exact hm0
+    isplitr; · ipureintro; exact ⟨hm0, hClm0.2⟩
     isplitr; · rw [← hγcl]; iexact Hlaw0
     isplitr
     · iintro !> %y Hy Hnc; imodintro; iframe Hnc Hy
@@ -359,7 +359,7 @@ theorem dataR.bootstrapBackend_holdsB_Pr [HasExt reflectExt]
       imod srvImageOn_confRowW γ p.1 Dj $$ [$Hsrl $HonJγ] with #HconfJγ
       ihave #HconfJ : iprop(∃ m : Membership, confAt c.γ.cl (uint.nat p.1) m ∗ confRowW c.γ.cl p.1 Dj m) $$ []
       · rw [hγcl]; iexact HconfJγ
-      have hmiJ : metaIdx Dj = p.1 := metaIdx_of_metaIs hmJ
+      have hmiJ : metaIdx Dj = p.1 := metaIdx_of_metaIs hmJ.1
       have hidxJ : uint.nat p.1 = uint.nat (metaIdx Dj) := by rw [hmiJ]
       ihave #HcertJ := bornInstall_certificate c p.1 Dj hidxJ $$ [$HsrvJ $HconfJ]
       ihave #HwlJ : □ WLb L γf (uint.nat p.1) $$ []

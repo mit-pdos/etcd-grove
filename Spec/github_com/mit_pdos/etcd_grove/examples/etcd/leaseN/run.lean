@@ -41,7 +41,7 @@ abbrev run.spec : Prop :=
   (∀ x ∈ xs, plainEndpoint x.1.Client') → (∀ x ∈ xs, x.2.ρ.rd.kv.lm = .none) →
   threadBound GF ≤ 2 ^ 28 →
   srvLevels (GF := GF) → receiptBound GF ≤ 2 ^ 48 →
-  apply.backendUnderQuota → grpcRepliesFit → leasePeersOk → v3rpc.ServerMethodSets →
+  grpcRepliesFit → leasePeersOk → v3rpc.ServerMethodSets →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.leaseN ∗
       zapLoggerOk lg ∗ srvsl ↦* ss ∗ msl ↦*□ xs.map (·.1) ∗ threadTok ∗

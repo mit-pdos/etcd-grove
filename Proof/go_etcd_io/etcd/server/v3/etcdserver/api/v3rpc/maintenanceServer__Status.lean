@@ -54,11 +54,11 @@ theorem v3rpc.maintenanceServer.Status.wp_proof
   ihave #Pver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
   · iPkgInit
   ihave #Hvi : iprop(globalAddr go_etcd_io.etcd.api.v3.version.Version ↦□ go!"3.8.0-alpha.0" ∗
-      (∃ v : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ v) ∗
+      (∃ o6 : GoString, globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 6) o6) ∗
       globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗
-      (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
-      (∃ v5 : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5) ∗
+      (∃ o7 o8 : GoString,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 7) o7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 8) o8) ∗
+      (∃ o5 : GoString, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 5) o5) ∗
       (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av) ∗
       (∃ gs : GoString, globalAddr go_etcd_io.etcd.api.v3.version.GitSHA ↦□ gs)) $$ []
   · iapply isPkgInit_access $$ Pver
@@ -188,7 +188,7 @@ theorem v3rpc.maintenanceServer.Status.wp_proof
   all_goals wp_apply Hdg $$ [$HP] as %d ⟨HP, Hdr⟩
   all_goals (try wp_auto)
   all_goals wp_if_destruct
-  all_goals icases Hdr with (%Hdnl | ⟨%tv, %en, Hd⟩)
+  all_goals icases Hdr with (%Hdnl | ⟨%tv, %en, Hd, %Hen⟩)
   all_goals (try (exfalso; exact Hif Hdnl))
   all_goals (try (ihave %Hdnn := typedPointsto_not_null _ _ _ $$ Hd; exact (Hdnn rfl).elim))
   all_goals (try iStructNamed Hd)
@@ -283,12 +283,14 @@ theorem v3rpc.maintenanceServer.Status.wp_proof
     ihave ⟨%q', DbSizeQuota⟩ : iprop(∃ q : w64,
         rp.[etcdserverpb.StatusResponse, go!"DbSizeQuota"] ↦ q) $$ [DbSizeQuota]
     · iexists _; iexact DbSizeQuota
-    ihave ⟨%pd, %dc, DowngradeInfo, #Hdc⟩ : iprop(∃ (pd : Loc) (dc : DowngradeInfoC),
+    ihave ⟨%pd, %dc, DowngradeInfo, #Hdc, %Hdis⟩ : iprop(∃ (pd : Loc) (dc : DowngradeInfoC),
         rp.[etcdserverpb.StatusResponse, go!"DowngradeInfo"] ↦ pd ∗
-        EtcdPb.optDowngradeInfo pd (some dc)) $$ [DowngradeInfo]
+        EtcdPb.optDowngradeInfo pd (some dc) ∗ ⌜dc.enabled = false⌝) $$ [DowngradeInfo]
     · iexists _, _
       iframe DowngradeInfo
-      first | iexact Hd0 | iexact Hd1
+      first
+        | (iframe Hd0; ipureintro; rfl)
+        | (iframe Hd1; ipureintro; exact Hen)
     imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Errors with #Errors
     ipersist StorageVersion
     ipersist DowngradeInfo
@@ -314,7 +316,7 @@ theorem v3rpc.maintenanceServer.Status.wp_proof
       iframe Hpb
       ipureintro; exact ufWire_nil _
     ipureintro
-    exact ⟨⟨_, rfl, rfl, rfl⟩, HL⟩)
+    exact ⟨⟨_, rfl, rfl, rfl⟩, HL, fun di h => by cases h; exact Hdis⟩)
 
 end proof
 end EtcdGrove

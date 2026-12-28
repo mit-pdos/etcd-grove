@@ -92,16 +92,30 @@ theorem chainStep_plain (lt : LeaseTable) : ∀ (c : apply.Chain) (rq : apply.IR
     simp only [apply.chainStep] at h
     simp only [chainLog, apply.Chain.kvExact, apply.Chain.authOn, apply.Chain.capFree]
     split at h
-    · rename_i hk; rw [if_pos hk, h]; left; rfl
     · rename_i hk
-      rw [if_neg hk]
+      rw [if_pos (by simp [apply.cappedRefuses, hk]), h]; left; rfl
+    · rename_i hk
       split at h
-      · rcases h with h | h
-        · right; rw [h]; exact ⟨rfl, by simp⟩
-        · rcases chainStep_plain lt c rq log o hp h with h | ⟨h, -⟩
-          · left; exact h
-          · right; exact ⟨h, by simp⟩
-      · rcases chainStep_plain lt c rq log o hp h with h | ⟨h, -⟩
+      · -- (#89 step 3) a transaction: refused when it fits and has a put (`cappedRefuses`), else either
+        by_cases hr : apply.cappedRefuses rq = true
+        · rw [if_pos hr]
+          have hr' : apply.cappedRejectsRq rq = true ∧ apply.rqTxnFitsB rq = true := by
+            simpa [apply.cappedRefuses, hk] using hr
+          have hf : apply.rqTxnFits rq := (apply.rqTxnFitsB_iff rq).1 hr'.2
+          have hc : apply.cappedRejectsRq rq = true := hr'.1
+          have h2 := h.2 hf; rw [if_pos hc] at h2
+          left; rw [h2]; rfl
+        · rw [if_neg hr]
+          rcases h.1 with h | h
+          · right; rw [h]; exact ⟨rfl, by simp⟩
+          · rcases chainStep_plain lt c rq log o hp h with h | ⟨h, -⟩
+            · left; exact h
+            · right; exact ⟨h, by simp⟩
+      · rename_i ht
+        have hr : apply.cappedRefuses rq = false := by
+          simp [apply.cappedRefuses, hk, apply.cappedRejectsRq_of_ne_txn (by simpa using hk) ht]
+        rw [if_neg (by rw [hr]; decide)]
+        rcases chainStep_plain lt c rq log o hp h with h | ⟨h, -⟩
         · left; exact h
         · right; exact ⟨h, by simp⟩
   | .auth on c, rq, log, o, hp, h => by
@@ -139,9 +153,10 @@ theorem chainStep_plain (lt : LeaseTable) : ∀ (c : apply.Chain) (rq : apply.IR
       · left; exact h
       · right; exact ⟨h1, hlift h2⟩
   | .quota c, rq, log, o, hp, h => by
-    simp only [apply.chainStep] at h
     simp only [chainLog, apply.Chain.kvExact, apply.Chain.authOn, apply.Chain.capFree]
-    exact chainStep_plain lt c rq log o hp h
+    rcases h with h | ⟨-, l, h, rfl⟩
+    · exact chainStep_plain lt c rq log o hp h
+    · exact chainStep_plain lt c rq log (.applied l false) hp h
 
 /-- **`dispatch`'s relation on a plain request is the function**, unless the chain is not
 `kvExact` and the log is unchanged. -/

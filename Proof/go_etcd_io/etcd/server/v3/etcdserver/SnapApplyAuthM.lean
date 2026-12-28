@@ -67,24 +67,23 @@ def snapAuthImgR (M : auth.AuthMode) (γr : ReadNames) (r : GMap GoString backen
 
 theorem snapAuthImgR_of (M : auth.AuthMode) (γr : ReadNames) (P : backend.BParams)
     (D : backend.Data) (A A' : List EntryModel) (h : snapAuthImgM M γr P D A A') :
-    snapAuthImgR M γr (((backend.rbData P D).insert go!"lease" ∅).insert go!"alarm" ∅) A A' := by
+    snapAuthImgR M γr ((backend.rbData P D).insert go!"lease" ∅) A A' := by
   cases M with
   | offN _ =>
     simp only [snapAuthImgM, snapAuthImgR] at h ⊢
     refine ⟨?_, ?_, ?_⟩ <;>
-      rw [GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide)]
+      rw [GMap.lookup_insert_ne _ _ (by decide)]
     · exact h.1
     · exact h.2.1
     · exact h.2.2
   | on γa =>
     simp only [snapAuthImgM, snapAuthImgR] at h ⊢
     refine ⟨?_, h.2.2⟩
-    have e : authDataOf (((backend.rbData P D).insert go!"lease" ∅).insert go!"alarm" ∅) =
+    have e : authDataOf ((backend.rbData P D).insert go!"lease" ∅) =
         authDataOf (backend.rbData P D) := by
       unfold authDataOf
       rw [GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide),
-        GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide),
-        GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide)]
+        GMap.lookup_insert_ne _ _ (by decide)]
     unfold authBucketsAt at h ⊢
     rw [e]; exact h.2.1
   | any => trivial
@@ -96,7 +95,7 @@ theorem snapRestImgM_bk (M : auth.AuthMode) (γr : ReadNames) (P : backend.BPara
     (h : snapRestImgM γr P D A') :
     ∀ n, membership.clusterBkts n ∨ restSet M n →
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).bk.lookup n =
-      (<[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData P D))).lookup n := by
+      (<[go!"lease" := ∅]> (backend.rbData P D)).lookup n := by
   intro n hn
   cases M with
   | offN _ => simp [auth.AuthMode.isOn] at hon

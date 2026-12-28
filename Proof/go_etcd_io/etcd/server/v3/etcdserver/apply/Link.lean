@@ -83,6 +83,7 @@ public import Proof.errors.Is
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType__String
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp__GetRequestPut
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp__GetRequestTxn
+public import Proof.github_com.dustin.go_humanize.Bytes
 public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__Keys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.needAdminPermission
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.newApplierV3
@@ -120,9 +121,11 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier__Alar
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier__Apply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier__dispatch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier__restoreAlarms
+public import Proof.go_uber_org.zap.Int64
 public import Proof.go_uber_org.zap.Logger__Debug
 public import Proof.go_uber_org.zap.Logger__Info
 public import Proof.go_uber_org.zap.Logger__Panic
+public import Proof.go_uber_org.zap.Logger__Warn
 public import Proof.go_uber_org.zap.Logger__check
 public import Proof.go_uber_org.zap.String
 public import Proof.go_uber_org.zap.Stringer
@@ -287,14 +290,6 @@ theorem storage.BackendQuota.wp_Cost :
     EtcdGrove.storage.BackendQuota.Cost.spec (GF := GF) (hG := hG) :=
   EtcdGrove.storage.BackendQuota.Cost.wp_proof RequestOp.wp_GetRequestPut RequestOp.wp_GetRequestTxn
 
-theorem errors.wp_Is :
-    EtcdGrove.errors.Is.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.errors.Is.wp_proof
-
-theorem zap.internal.pool.Pool.wp_Get :
-    EtcdGrove.zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.internal.pool.Pool.Get.wp_proof
-
 theorem storage.passthroughQuota.wp_Available :
     EtcdGrove.storage.passthroughQuota.Available.spec (GF := GF) (hG := hG) :=
   EtcdGrove.storage.passthroughQuota.Available.wp_proof
@@ -302,6 +297,26 @@ theorem storage.passthroughQuota.wp_Available :
 theorem storage.passthroughQuota.wp_Cost :
     EtcdGrove.storage.passthroughQuota.Cost.spec (GF := GF) (hG := hG) :=
   EtcdGrove.storage.passthroughQuota.Cost.wp_proof
+
+theorem zap.Logger.wp_Warn :
+    EtcdGrove.zap.Logger.Warn.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.Warn.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+
+theorem zap.wp_Int64 :
+    EtcdGrove.zap.Int64.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Int64.wp_proof
+
+theorem go_humanize.wp_Bytes :
+    EtcdGrove.go_humanize.Bytes.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.go_humanize.Bytes.wp_proof
+
+theorem errors.wp_Is :
+    EtcdGrove.errors.Is.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.errors.Is.wp_proof
+
+theorem zap.internal.pool.Pool.wp_Get :
+    EtcdGrove.zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.internal.pool.Pool.Get.wp_proof
 
 theorem txn.wp_WarnOfExpensiveRequest :
     EtcdGrove.txn.WarnOfExpensiveRequest.spec (GF := GF) (hG := hG) :=
@@ -503,9 +518,13 @@ theorem wp_newApplierV3Backend [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     EtcdGrove.apply.newApplierV3Backend.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.newApplierV3Backend.wp_proof applierV3backend.wp_Apply applierV3backend.wp_Put applierV3backend.wp_DeleteRange applierV3backend.wp_Range applierV3backend.wp_Txn applierV3backend.wp_LeaseRevoke applierV3backend.wp_LeaseGrant applierV3backend.wp_LeaseCheckpoint applierV3backend.wp_Alarm applierV3backend.wp_Authenticate applierV3backend.wp_UserAdd applierV3backend.wp_UserDelete applierV3backend.wp_UserChangePassword applierV3backend.wp_UserGrantRole applierV3backend.wp_UserGet applierV3backend.wp_UserRevokeRole applierV3backend.wp_RoleAdd applierV3backend.wp_RoleGrantPermission applierV3backend.wp_RoleGet applierV3backend.wp_RoleRevokePermission applierV3backend.wp_RoleDelete applierV3backend.wp_UserList applierV3backend.wp_RoleList applierV3backend.wp_AuthEnable applierV3backend.wp_AuthDisable applierV3backend.wp_AuthStatus applierV3backend.wp_ClusterVersionSet applierV3backend.wp_ClusterMemberAttrSet applierV3backend.wp_DowngradeInfoSet (fun loan => applierV3backend.wp_CompactionAt loan)
 
+theorem storage.BackendQuota.wp_Available :
+    EtcdGrove.storage.BackendQuota.Available.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.storage.BackendQuota.Available.wp_proof storage.BackendQuota.wp_Cost backend.backend.wp_Size
+
 theorem storage.wp_NewBackendQuota :
     EtcdGrove.storage.NewBackendQuota.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.storage.NewBackendQuota.wp_proof
+  EtcdGrove.storage.NewBackendQuota.wp_proof storage.BackendQuota.wp_Available storage.BackendQuota.wp_Cost storage.passthroughQuota.wp_Available storage.passthroughQuota.wp_Cost _root_.Perennial.sync.Once.wp_Do zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Int64 go_humanize.wp_Bytes
 
 theorem quotaApplierV3.wp_Put :
     EtcdGrove.apply.quotaApplierV3.Put.spec (GF := GF) (hG := hG) :=
@@ -629,10 +648,6 @@ theorem wp_NewUberApplier [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 theorem wp_checkTxnReqsPermission :
     EtcdGrove.apply.checkTxnReqsPermission.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.checkTxnReqsPermission.wp_proof wp_checkPutAuth wp_checkTxnPermission
-
-theorem storage.BackendQuota.wp_Available :
-    EtcdGrove.storage.BackendQuota.Available.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.storage.BackendQuota.Available.wp_proof storage.BackendQuota.wp_Cost backend.backend.wp_Size
 
 theorem uberApplier.wp_Alarm :
     EtcdGrove.apply.uberApplier.Alarm.spec (GF := GF) (hG := hG) :=

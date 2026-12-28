@@ -419,12 +419,13 @@ theorem rafthttp.Transport.Handler_core
     · iintro %hw
       subst hw
       iapply raftProto_resp_of' <;> first | decide |
-        exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩ | exact fun _ => http.notFoundBody_len
+        exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩ | exact fun _ => http.notFoundBody_len |
+        exact fun _ => versionsBodyOk_notFound
     · iintro %hw
       obtain ⟨hrd, hw⟩ := hw
       -- (#99 mux) the mux redirects only where Go does (the axiom's narrowed `307`): not at `/members/hashkv`
       iapply raftProto_resp_of' <;> first | decide |
-        exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩ |
+        exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩ | exact fun _ => versionsBodyOk_redir w hw |
         exact fun hp => absurd hrd (by rw [http.muxRedirects_hkv _ _ hp (by simp only [List.map_append, List.map_cons, List.map_nil, List.nil_append, List.cons_append, List.singleton_append, List.mem_cons, List.not_mem_nil]; decide)]; decide)
   · ipureintro
     intro R' loc _

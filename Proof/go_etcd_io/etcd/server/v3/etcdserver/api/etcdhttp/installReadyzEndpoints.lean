@@ -52,7 +52,7 @@ theorem etcdhttp.installReadyzEndpoints.wp_proof
   wp_apply (wp_map_make1 (K := GoString) (V := GoFunc)) as %mp Hm
   (try wp_auto)
   iStructNamed reg
-  wp_apply hAlarm s (W32 2) (· = []) $$ [] as %f1 ⟨-, #Hf1⟩
+  wp_apply hAlarm s (W32 2) CorruptionCheck.clean $$ [] as %f1 ⟨-, #Hf1⟩
   · iframe #
   (try wp_auto)
   wp_apply hReg reg_ptr mp _ go!"data_corruption" f1 (DFrac.own 1) $$ [$checks $Hm] as ⟨checks, Hm⟩
@@ -134,7 +134,7 @@ theorem etcdhttp.installReadyzEndpoints.wp_proof
       iintro !> %ctx %Φ' HΦ'
       iapply Hf1 $$ %ctx %Φ'
       iintro %err %l %h
-      have he : err = interface.nil := h.2.2 (by intro x hx; rw [h.1] at hx; cases hx)
+      have he : err = interface.nil := h.2.2 (fun x hx => h.1 x hx)
       subst he
       iexact HΦ'
     ihave #H2 := etcdhttp.healthChecksOk_insert _ _ _ go!"serializable_read" f2 $$ [$H1]

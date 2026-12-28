@@ -127,16 +127,6 @@ Each is goose `trusted`: an `opaque` body, the same in every semantics instance,
 claim made about each is its trust-boundary axiom `X.implOk`
 (`Proof/go_etcd_io/etcd/server/v3/etcdserver/ImplOk.lean`). -/
 
-/-- `server.go:2273-2293` `func (s *EtcdServer) monitorClusterVersions()`: until `s.stopping`, on each
-first commit of a term or `monitorVersionInterval`, the leader runs `serverversion.NewMonitor(lg,
-NewServerVersionAdapter(s)).UpdateClusterVersionIfNeeded()`. Claim: `EtcdServer.monitorClusterVersions.implOk`. -/
-opaque EtcdServer.monitorClusterVersions.impl [GooseExts] [GoGlobalContext] : val
-
-/-- `server.go:2296-2309` `func (s *EtcdServer) monitorStorageVersion()`: until `s.stopping`, on each
-`monitorVersionInterval` or cluster version change, `monitor.UpdateStorageVersionIfNeeded()`. Claim:
-`EtcdServer.monitorStorageVersion.implOk`. -/
-opaque EtcdServer.monitorStorageVersion.impl [GooseExts] [GoGlobalContext] : val
-
 /-- `v3_server.go:637-667` `func (s *EtcdServer) leaseTimeToLive(ctx context.Context, r
 *pb.LeaseTimeToLiveRequest) (*pb.LeaseTimeToLiveResponse, error)`: the leader's lessor answers; a follower
 forwards to the leader over HTTP (`leasehttp.TimeToLiveHTTP`). Claims: `EtcdServer.leaseTimeToLive.implOk`,

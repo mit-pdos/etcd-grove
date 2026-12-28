@@ -33,11 +33,11 @@ theorem apply.newApplierV3.wp_proof
     (hQ : apply.newQuotaApplierV3.specWithQuota (GF := GF) (hG := hG))
     (hA : apply.newAuthApplierV3.spec (GF := GF) (hG := hG)) :
     apply.newApplierV3.spec (GF := GF) (hG := hG) := by
-  intro opts Hbuq
+  intro opts
   wp_start as ⟨#Hlg, #HB⟩
   wp_auto
   wp_apply (hB opts) $$ [] as %b ⟨⟨%pb, %Hpb, #Hpbo⟩, #Hb⟩
-  wp_apply (hQ opts.Logger' opts.QuotaBackendBytesCfg' opts.Backend' b Hbuq) $$ [$Hlg $HB]
+  wp_apply (hQ opts.Logger' opts.QuotaBackendBytesCfg' opts.Backend' b) $$ [$Hlg $HB]
     as %q ⟨⟨%pq, %Hpq, #Hpqf⟩, #Hq⟩
   wp_apply (hA opts.AuthStore' q opts.Lessor') $$ [] as %p ⟨#Hpaf, #Hpas, #Hple, #HpA, #Hp⟩
   iapply HΦ
