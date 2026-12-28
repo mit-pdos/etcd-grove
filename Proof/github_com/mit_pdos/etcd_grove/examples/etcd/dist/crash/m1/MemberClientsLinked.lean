@@ -100,7 +100,7 @@ theorem Stage1.servedAs_maint (ha : d.cfg.auth = false) (kf : w64 → Option GNa
   rw [ha]
   exact Serve_dist.servedAs_maint (GF := etcdDistGF) (hG := hG) true _ c _ _ server.srvLiveDf Henv.leasePeers
     (by unfold srvLevels; rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads srvLevelK srvRevokeK; omega) inferInstance
-    hs.1.2.2.2.2.2.1 (fun s E => maintDefrag_callee EtcdServer.wp_Defragment s E) (fun s E ρ hau _ _ => CorruptionCheck.alarmListGet reqPropOk_alarmGet0 s E ρ hau)
+    hs.1.2.2.2.2.2.1 (fun s E => maintDefrag_callee EtcdServer.wp_Defragment s E)
 
 include hs in
 /-- A deployment with one voter and a backup client (`clusterStartDCC_maint_snapshot`; the table of `snapshotAddrAt`). -/
@@ -118,7 +118,6 @@ theorem Stage1.servedAs_snapshot (ha : d.cfg.auth = false) (kf : w64 → Option 
   exact Serve_dist.servedAs_snapshot (GF := etcdDistGF) (hG := hG) true _ c _ _ Henv.leasePeers
     (by unfold srvLevels; rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads srvLevelK srvRevokeK; omega) inferInstance
     hs.1.2.2.2.2.2.1 h digest hashState hNew hdigest (fun s E => maintDefrag_callee EtcdServer.wp_Defragment s E)
-    (fun s E ρ hau _ _ => CorruptionCheck.alarmListGet reqPropOk_alarmGet0 s E ρ hau)
 
 end tables
 
@@ -237,8 +236,8 @@ theorem Stage1.serveClients_linked (Henv : EtcdEnv d) {lm : lease.Mode} (hs : Ro
   have hlm : (c.view d.cfg.auth).kv.lm = lm := hs.1.2.2.2.2.2.2.2.2.1
   refine embed.Etcd.serveClients.wp_linked (GF := etcdDistGF) (hG := hG) la Svc
     (Serve_dist.clientRes d.cfg.auth true g c (memberIdD d i) (memberNet c.net (dirD d) c.γ c.γk) (some (Stage1.memberDf c backup L))) (Stage1.healthOk L)
-    (Stage1.clientFrom c d i g Svc la L high) _ _ Henv.underQuota Henv.repliesFit ?_
-    (clientServer_law_holds d.cfg.auth true g c (memberIdD d i) _ _ Svc hS Henv.underQuota inferInstance law_Server)
+    (Stage1.clientFrom c d i g Svc la L high) _ _ Henv.repliesFit ?_
+    (clientServer_law_holds d.cfg.auth true g c (memberIdD d i) _ _ Svc hS inferInstance law_Server)
     (Stage1.clientHealth_linked L) hmux laws
   intro srv
   iintro ⟨#Hpk, HV, HX⟩

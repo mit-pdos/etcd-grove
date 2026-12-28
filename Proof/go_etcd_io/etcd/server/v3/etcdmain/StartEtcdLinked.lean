@@ -18,13 +18,21 @@ The hypotheses left:
   `transport.NewTimeoutTransport.specReadable` (from an axiom: approved, #102 8088818225), and the facts of `Robust.memberFm`;
 * `slices.Compact`, which Perennial does not translate;
 * for `startEtcdOrProxyV2`, those of `StartLinked.lean` but `startEtcd.law` and `afterStart.law`, which rests on `osutil.HandleInterrupts.law`
-  and `etcdmain.notifySystemd.law`.
+  and `etcdmain.notifySystemd.law`; `afterStart.wp_linkedQuiet` proves both, from `os.signal.NotifyQuiet.spec os.signal.quietSigs` (no signal
+  is sent, B5) and `etcdmain.notifySocketUnset` (B6).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.pkg.v3.osutil.RegisterInterruptHandler
 public import Proof.go_etcd_io.etcd.pkg.v3.osutil.Exit
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.AfterStart
+public import Proof.go_etcd_io.etcd.server.v3.etcdmain.AfterStartLaws
+public import Proof.go_etcd_io.etcd.pkg.v3.osutil.HandleInterrupts
+public import Proof.go_etcd_io.etcd.server.v3.etcdmain.notifySystemd
+public import Proof.github_com.coreos.go_systemd.v22.daemon.SdNotify
+public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Assert
+public import Proof.os.GetenvLinked
+public import Proof.go_uber_org.zap.Logger__Info
 public import Proof.strings.Contains
 public import Perennial.Proof.sync.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.startEtcd
@@ -288,6 +296,20 @@ theorem etcdmain.afterStart.wp_linked [ExtSemantics clockExt] [ClockSemOk] [HasE
     (osutil.Exit.wp_proof _root_.Perennial.sync.Mutex.wp_Lock flags.os.wp_Exit) flags.os.wp_Exit strings.Contains.wp_proof
     embed_config.embed.Config.wp_InitialClusterFromName flags.zap.Logger.wp_Warn flags.zap.Logger.wp_Fatal flags.zap.wp_String zap.Strings.wp_proof
     zap.Error.wp_proof
+
+/-- **`afterStart.wp_linked` with its two laws proved** (`AfterStartLaws.lean`): `HandleInterrupts` over `signal.Notify` with no signal sent
+(`wp_Notify`, B5) and `notifySystemd` over `daemon.SdNotify`'s early return, for a process launched with `NOTIFY_SOCKET` unset (`hns`, B6). -/
+theorem etcdmain.afterStart.wp_linkedQuiet [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (W : Loc → IProp GF) (lvl : GoString)
+    (sets : List etcdmain.MainArg) (d : etcdmain.StartPick)
+    (hstart : ∀ r0 : embed.CfgRefs, etcdmain.startOk (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets))
+    (wp_Notify : os.signal.NotifyQuiet.spec (GF := GF) (hG := hG) os.signal.quietSigs)
+    (hns : etcdmain.notifySocketUnset (GF := GF) (hG := hG)) :
+    etcdmain.afterStart.law (GF := GF) (hG := hG) (fun ec stopped errc err => iprop(∃ r0 : embed.CfgRefs,
+      etcdmain.startRet (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) d (errReadable (hG := hG)) W ec stopped errc err)) :=
+  etcdmain.afterStart.wp_linked W lvl sets d hstart
+    (osutil.HandleInterrupts.law_of_spec (osutil.HandleInterrupts.wp_proof verify.Assert.wp_proof wp_Notify))
+    (etcdmain.notifySystemd.law_of_spec hns (etcdmain.notifySystemd.wp_proof (daemon.SdNotify.wp_proof os.Getenv.wp_linked)
+      (zap.Logger.Info.wp_proof flags.zap.Logger.wp_check flags.zapcore.CheckedEntry.wp_Write)))
 
 end linked
 

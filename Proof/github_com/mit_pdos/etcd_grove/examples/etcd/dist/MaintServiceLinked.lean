@@ -180,7 +180,7 @@ theorem Serve_dist.servesOff_maintenance [ExtSemantics clockExt] [ClockSemOk] [H
     (kaReady : KaReadyAt s E Γ L)
     (γ : ServerRaftNames) (hm : v3rpc.memberOf γ Γ.kv ρ.rd)
     (hc : apply.chainCompacts ρ.rd.kv.ch0 = true)
-    (hprop : alarmListProposable s E ρ) (happly : alarmListApplied E ρ) (fl : Nat → IProp GF) :
+    (fl : Nat → IProp GF) :
   (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ kvWlIs ρ.kv wl ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
@@ -194,7 +194,7 @@ theorem Serve_dist.servesOff_maintenance [ExtSemantics clockExt] [ClockSemOk] [H
       registrationAt maintenanceAt s E ρ wl c ∗
       grpcServes (etcdSvcMaintW Γ wl mid (hashAnswerOk γ Γ.kv) fl) c.ics c.sics c.regs c.sregs) :=
   Serve_dist.servesOff_maintenanceOn h_kvNR Hms s ρ E cfg mid Γ wl γn gs (fun _ => netListenerOpen lis a) cid mid' R hauth hau hk HL
-    L leaseEntries kaReady γ hm hc hprop happly fl
+    L leaseEntries kaReady γ hm hc fl
 
 end Perennial.EtcdGrove.etcd_dist
 end

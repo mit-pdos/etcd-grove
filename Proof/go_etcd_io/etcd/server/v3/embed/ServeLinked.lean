@@ -6,9 +6,9 @@ The hypotheses left, none of them proved here:
 * `law_Server` (`embed.clientServer.law`): `v3rpc.Server(s, nil, nil, gopts...)` of the member serves its table, with etcd's keepalive options. It
   comes from `v3rpc.Server`'s spec (`ServerOptsLinked.lean`) and from the member (`crash/m1/ClientServerLinked.lean`).
 * `law_httpServe` (`http.ServerServe_noConnSpecOf` of `(*http.Server).Serve`): `Serve` over a listener that never delivers a connection. It is the
-  statement of the proposed axiom `http.ServerServe_noConn_implOk`, which is not used.
-* `law_preface` (`embed.grpcPreface.law`): grpc's clients write the HTTP/2 preface first. It is the statement of the axiom `grpcCliPI_first`, which
-  is not used.
+  statement of the approved axiom `http.ServerServe_noConn_implOk`, passed by `embed.ServeClientsLaws.holds` (`ServeClientsLinked.lean`).
+* `law_preface` (`embed.grpcPreface.law`): grpc's clients write the HTTP/2 preface first. It is the statement of the axiom `grpcCliPI_first`, passed
+  by `embed.ServeClientsLaws.holds`.
 
 `embed.grpcServeStop.law`, grpc's `Serve` and one `Stop` after it, is the axiom `grpc.Server.Serve.wp_proof` in its form with `Stop`
 (approved, #102 8088818225).

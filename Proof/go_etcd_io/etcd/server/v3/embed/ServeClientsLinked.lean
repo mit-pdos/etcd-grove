@@ -26,6 +26,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleVers
 public import Proof.github_com.prometheus.client_golang.prometheus.promhttp.Handler
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.versionHandlerReg
 public import Proof.net.http.Axioms
+public import Proof.net.http.ServeNoConnProposal
+public import Proof.google_golang_org.grpc.InvGrpcDialOk
 
 @[expose] public section
 
@@ -68,6 +70,12 @@ theorem embed.Etcd.serveClients.wp_linked [ThreadBoundLe GF (2 ^ 30)] (la : GoSt
     embed_config.embed.Etcd.wp_startHandler embed_config.embed.Etcd.wp_errHandler embed.Etcd.grpcGatewayDial.wp_proof transport.TLSInfo.wp_Empty
     http.NewServeMux_ok embed_config.grpc.wp_KeepaliveEnforcementPolicy grpc.KeepaliveParams.lawDefaults_holds (etcdhttp.HandleDebug.wp_proof http.HandleFunc_ok hmux)
     (etcdhttp.HandleVersion.wp_proof http.HandleFunc_ok hmux etcdhttp.versionHandler.wp_proofReg) (etcdhttp.HandleMetrics.wp_proof http.Handle_ok promhttp.Handler.wp_proof) hHealth
+
+/-- **`ServeClientsLaws` from the two approved axioms**: `grpcCliPI_first` (the client's preface, `InvGrpcDialOk.lean`) and
+`http.ServerServe_noConn_implOk` (`Serve` on a listener that delivers no connection, `Proof/net/http/ServeNoConnProposal.lean`). -/
+theorem embed.ServeClientsLaws.holds [_root_.Perennial.net.http.Assumptions] (Svc : GrpcSvc GF) :
+    embed.ServeClientsLaws (GF := GF) (hG := hG) Svc :=
+  ⟨fun cn W => grpcCliPI_first Svc cn W, http.ServerServe_noConn_implOk⟩
 
 end linked
 
