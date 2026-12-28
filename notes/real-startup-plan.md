@@ -381,6 +381,11 @@ top-level theorem runs etcd's main over these axioms**, settle mechanically the 
 (`durationValue.Set`): show that none of the six functions can format or set main's flag values, or give those values a `startCell` discipline of their own.
 The packet that first proves `etcdmain.Main` over the axioms (piece "etcdmain") carries it. Details: `notes/axiom-review/rafthttp-timeouts/`.
 
+**Settled mechanically (2026-12-28, p2-rafttimeouts; awaiting coordinator-E's review):** `notes/axiom-review/rafthttp-timeouts/flags.md`.
+`etc/global-readers/run-rafthttp-flags.sh` (in `etc/gates.sh`, section `globalreaders`) shows that none of the six functions holds a value
+of main's flag set (so cannot call `String` or `Set` on one), nor loads or stores either variable; one assumption (`reflect.TypeOf`) and
+one cut (cobra's `rootCmd`, excluded by `etcdmain.Main.wp_proof`).
+
 ## 15. The logger (decided 2026-12-24)
 
 By zeldovich's ruling on printing and logging, the logger etcd's `main` builds is a weak model: `zap.Config.Build` returns `zap.NewNop()`'s logger and no error
