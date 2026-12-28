@@ -111,7 +111,7 @@ theorem txnServiceCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt c
       (txnWire t).elseOps resp.txn' a
       (iprop(S ∗ (⌜GoInterface.nil = GoInterface.nil⌝ -∗
         ∃ m', pbTxnResponse.send resp.txn' m' ∗ Φ m') ∗
-        handlerErrOut Ψe GoInterface.nil ∗ srvErrOk GoInterface.nil)) hal (by
+        handlerErrOut Ψe GoInterface.nil ∗ srvOutOk (pbTxnResponse (GF := GF)).ty resp.txn' GoInterface.nil)) hal (by
           iintro ⟨HS, Hrest⟩
           icases hs $$ HS with ⟨Ht, Hback⟩
           iframe Ht
@@ -129,7 +129,9 @@ theorem txnServiceCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt c
       iframe Hsend HΦ
     isplitr
     · iapply handlerErrOut_nil
-    iapply srvErrOk_nil
+    iapply srvOutOk_intro $$ [] []
+    · iapply srvErrOk_nil
+    iapply txnRespSend_log $$ Hsend
   ileft
   iframe HS
   isplitr
@@ -138,6 +140,8 @@ theorem txnServiceCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt c
   · iintro %hn; exact absurd hn he'.1
   isplitr
   · iapply handlerErrOut_allS $$ He Hse
+  rw [he'.2.2]
+  iapply srvOutOk_null
   iapply srvErrOk_of_statusErrOk $$ Hse
 
 end Perennial.EtcdGrove.grpcproxy
