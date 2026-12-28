@@ -137,15 +137,17 @@ abbrev bootstrap.specFresh (R : ImgR GF) (L : GooseLocalGS GF) : Prop :=
           (.made (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken')) [] 0) ∗
         snapAvailR γa 0) }}
 
-/-- `spec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is `spec` (p2-su-err). -/
-abbrev bootstrap.specFreshErr (Er : GoInterface → IProp GF) (R : ImgR GF) (L : GooseLocalGS GF) : Prop :=
+/-- `spec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`; p2-su-err), for a peer `TLSInfo` of
+which `T` holds (p2-mainlibs, 2026-12-28; `rafthttp.NewRoundTripper.specErrT`'s premise): at `fun _ => True` and `errNe` it
+is `spec`. -/
+abbrev bootstrap.specFreshErr (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (Er : GoInterface → IProp GF) (R : ImgR GF) (L : GooseLocalGS GF) : Prop :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   -- the generation's local state for the triple is `atCtx L` (`L` itself is a local instance: shadowed here)
   letI : GooseLocalGS GF := atCtx L
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF) (γw γd γc γt γa γp γs : GName) (d0 : DA),
-  R.cfgOk cfg → (R.FD L).cl = γ.cl → bootFreshOk cfg U γ →
+  R.cfgOk cfg → (R.FD L).cl = γ.cl → bootFreshOk cfg U γ → T cfg.PeerTLSInfo' →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
       ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
@@ -169,6 +171,12 @@ abbrev bootstrap.specFreshErr (Er : GoInterface → IProp GF) (R : ImgR GF) (L :
         walAbsU γw (1 : Qp).half
           (.made (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken')) [] 0) ∗
         snapAvailR γa 0) }}
+
+/-- `spec` gives `specErr` at `errNe` and any premise `T` (which it does not use). -/
+theorem bootstrap.specFreshErr_of_spec {R : ImgR GF} {L : GooseLocalGS GF} (h : bootstrap.specFresh R L)
+    (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) : bootstrap.specFreshErr T errNe R L := by
+  intro _ _ cfg U γ N Lk γr k0 Ir γw γd γc γt γa γp γs d0 hcfg hcl hok _
+  exact h cfg U γ N Lk γr k0 Ir γw γd γc γt γa γp γs d0 hcfg hcl hok
 
 end spec
 

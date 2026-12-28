@@ -36,6 +36,10 @@ The model (the note's points 1-6):
   `httpProtoFree a` program start gave, D39a) gave `httpProtoAt a P` (opaque) and the right to serve
   `httpProtoOwn a P`, and `http.register` turned that and the listener with its claim `addrClaim a`
   into the opaque `httpListenerAt l a P`: a registry no member of a distributed run could get.
+* **A new spec that sends a request** (2026-12-25) takes `httpProtoAt` of the address it sends to, and must not follow a redirect
+  (`redirLastOk`, or `RoundTrip` called directly) unless it has `httpProtoAt` of every target it follows. A followed `Location` can name
+  a gRPC address, and `GET /…` there makes the axiom `grpcCliPI_first` false (`Proof/google_golang_org/grpc/InvGrpcDialOk.lean`); it can also
+  carry a query (`reqAt`). Add the sender to the list in `notes/axiom-review/http-reqat-no-query.md`.
 * (2026-10-23, D38b, the user's choice) **A request is handled at most once**: `RoundTrip` takes a
   fresh exclusive ghost ticket (`reqTicket γk`) and the handler of the request receives it; the
   protocols are indexed by the ticket's name. Go's client never replays a `POST` without an

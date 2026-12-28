@@ -25,7 +25,7 @@ variable [π : NetProtoGS]
 variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 
 /-- **`StartEtcd(inCfg)`**, of a configuration that is valid again (`hvalid`: `I c` is what its owner holds) and ready (`hready`), whose owner keeps
-`T c` through the call, and with `ETCD_VERIFY` unset (`hverify`: at an error, `Close` would check the data directory): it returns the running `Etcd`, or no `Etcd` and an error, of a listener (`netErrOk`) or of `NewServer` (`Er`). -/
+`T c` through the call, and with `ETCD_VERIFY` unset (`hverify`: at an error, `Close` would check the data directory): it returns the running `Etcd`, or no `Etcd` and an error, of a listener (`errReadable`) or of `NewServer` (`Er`). -/
 abbrev embed.StartEtcd.spec (Ap : List _root_.Perennial.net.url.URL → IProp GF) (Ac : _root_.Perennial.net.url.URL → IProp GF)
     (Er : GoInterface → IProp GF) (G W : Loc → IProp GF) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 30 - 1)] (ec : Loc) (c : Config) (I T : Config → IProp GF) (D : Config → embed.StartIn),
@@ -39,7 +39,7 @@ abbrev embed.StartEtcd.spec (Ap : List _root_.Perennial.net.url.URL → IProp GF
     (App (Val (@! go_etcd_io.etcd.server.v3.embed.StartEtcd)) (Val #ec))
   {{ (e : Loc) (err : GoInterface) (c' : Config), RET (PairV #e #err); ec ↦ c' ∗ T c' ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ srv : Loc, embed.etcdStarted (D c') c' e srv ∗ W srv) ∨
-        (⌜e = null ∧ err ≠ GoInterface.nil⌝ ∗ (netErrOk err ∨ Er err))) }}
+        (⌜e = null ∧ err ≠ GoInterface.nil⌝ ∗ (errReadable err ∨ Er err))) }}
 
 end spec
 

@@ -8,6 +8,7 @@ module
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.PkgInit
 public import Proof.net.ListenerFwd
 public import Proof.net.ListenerDeadline
+public import Spec.errors.ErrReadable
 
 @[expose] public section
 
@@ -30,6 +31,11 @@ abbrev resErr_netErrOrNil.law : Prop :=
   ∀ (res : Option NetErr) (op : GoString) (src addr : GoInterface) (ed : Option GoInterface)
     (nm : GoString → Prop) (err : GoInterface), net.edTyped ed →
     (syscall.errnoOk (GF := GF) ∗ net.resErr res op src addr ed nm err ⊢ netErrOrNil (GF := GF) err)
+
+/-- The error of a failed operation that has no deadline (`net.Listen`) can be read (`resErr_errReadable`, `Proof/net/ListenErrLinked.lean`). -/
+abbrev resErr_errReadable.law : Prop :=
+  ∀ (k : NetErr) (op : GoString) (src addr : GoInterface) (nm : GoString → Prop) (err : GoInterface),
+    (syscall.errnoOk (GF := GF) ∗ net.resErr (some k) op src addr none nm err ⊢ errReadable (GF := GF) err)
 
 variable [π : NetProtoGS]
 

@@ -1,0 +1,34 @@
+targets: go_etcd_io.etcd.cache.v3.grpcInit
+AlarmMember.String.implOk: -
+EtcdServer.leaseTimeToLive.implOk: -
+EtcdServer.leaseTimeToLive.implOk_peerProto: -
+EtcdServer.monitorClusterVersions.implOk: -
+EtcdServer.monitorStorageVersion.implOk: -
+RangeRequest.String.implOk: -
+auth.authStore.AuthInfoFromTLS.implOk: -
+auth.newTokenProviderJWT.implOk: -
+auth.redactToken.implOk: -
+auth.tokenSimple.genTokenPrefix.implOk: -
+bootstrap.wp_proofOne: -
+bootstrap.wp_proofRestart: -
+bootstrap.wp_proofUnserved: -
+bootstrap.wp_proof_dist: -
+context.WithCancelValCtx.wp_core: -
+grpc.ClientConn.Invoke.wp_proof: -
+grpc.ClientConn.NewStream.wp_proof: -
+grpc.Server.Serve.wp_proof: -
+grpc.WithKeepaliveParams.wp_proof: -
+storage.NewBackendQuota.wp_proof: -
+txn.WarnOfExpensiveRequest.implOk: -
+txn.WarnOfFailedRequest.implOk: -
+txnRequestStringer.String.implOk: -
+v3rpc.logUnaryRequestStats.implOk: -
+raxos.msg.pbDecideRequestT_reqReg: +  -
+raxos.msg.pbDecideResponseT_repReg: +  -
+raxos.msg.pbDecisionsT_reqReg: +  -
+raxos.msg.pbEmptyT_repReg: +  -
+raxos.msg.pbProposerMessageT_reqReg: +  -
+raxos.msg.pbRecorderResponseT_repReg: +  -
+± inside an invariant (does the axiom restore it?): 0 axiom(s)
+polwalk: 324 axioms walked, 30 reach a target: RC 0
+real	1m30.528s: user	0m3.889s
