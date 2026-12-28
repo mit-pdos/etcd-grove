@@ -1,8 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelUnmarshal.lean`: the reset,
 then `PbModelDecode` at depth 10000 from the empty message; its content's unknown fields are valid
-(`delRangeRespDecodeC_valid`), so the decoded message, its sub-messages frozen (`delRangeRespDecSt_freeze`), is the
-owned one.
+(`delRangeRespDecodeC_valid`), so the decoded message is `delRangeRespDecC`.
 -/
 module
 
@@ -78,7 +77,6 @@ theorem DeleteRangeResponse.PbModelUnmarshal.wp_proof
     rw [hd] at Hok
     obtain ⟨rfl, rfl⟩ := Hok
     have huf : delRangeRespUfValid c' := delRangeRespDecodeC_valid hd
-    imod (delRangeRespDecSt_freeze l c' huf ⊤) $$ Hst with Hst
     wp_auto
     iapply HΦ
     rw [show delRangeRespDecodeC bs = some c' from hd]
@@ -86,7 +84,9 @@ theorem DeleteRangeResponse.PbModelUnmarshal.wp_proof
     iframe Hb
     isplitr
     · ipureintro; first | rfl | trivial
-    iexact Hst
+    unfold delRangeRespDecC
+    iframe Hst
+    ipureintro; exact huf
 
 end proof
 

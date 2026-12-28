@@ -13,6 +13,7 @@ public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodecOkLinked
 public import Proof.go_etcd_io.etcd.client.v3.KVRespCodecOkLinked
 public import Proof.go_etcd_io.etcd.client.v3.TxnRespRecv
+public import Proof.go_etcd_io.etcd.client.v3.KVRespRecv
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PerTypeLeaseKeepAlive
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveReqCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PerTypeRangeStream
@@ -109,6 +110,18 @@ theorem pbPutResponseT_ok : grpcRepOk (pbPutResponseT (GF := GF)) :=
   .of_exact pbPutRespC pbPutRespO (pbgen_etcdserverpb_PutResponse go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1) pbPutResponseT_repSat.1
     pbPutRespC_codecOk_linked pbPutRespC_ownedOk_linked pbPutRespC_exactOk_linked
     (ProtoMsg.codecAtW_of_codecAtE pbPutResponse_codecAt)
+
+/-- **grpc may use `pbRangeResponseT` for a `RangeResponse`**: it is protobuf's codec. -/
+theorem pbRangeResponseT_ok : grpcRepOk (pbRangeResponseT (GF := GF)) :=
+  .of_exact pbRangeRespC pbRangeRespO (pbgen_etcdserverpb_RangeResponse go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1) pbRangeResponseT_repSat.1
+    pbRangeRespC_codecOk_linked pbRangeRespC_ownedOk_linked pbRangeRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbRangeResponse_codecAt)
+
+/-- **grpc may use `pbDeleteRangeResponseT` for a `DeleteRangeResponse`**: it is protobuf's codec. -/
+theorem pbDeleteRangeResponseT_ok : grpcRepOk (pbDeleteRangeResponseT (GF := GF)) :=
+  .of_exact pbDelRangeRespC pbDelRangeRespO (pbgen_etcdserverpb_DeleteRangeResponse go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1)
+    pbDeleteRangeResponseT_repSat.1 pbDelRangeRespC_codecOk_linked pbDelRangeRespC_ownedOk_linked pbDelRangeRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbDeleteRangeResponse_codecAt)
 
 /-- **grpc may use `pbTxnResponseT` for a `TxnResponse`**: it is protobuf's codec (its responses are sub-messages with
 sub-messages: `PbExactSeqOk`; what a sender holds marshals: `pbTxnResponse_sendMarshals`). -/
@@ -560,6 +573,8 @@ end linked
 #print axioms pbTxnRequestT_ok
 #print axioms pbPutResponseT_ok
 #print axioms pbTxnResponseT_ok
+#print axioms pbRangeResponseT_ok
+#print axioms pbDeleteRangeResponseT_ok
 #print axioms pbDeleteRangeRequestT_ok
 #print axioms pbCompactionRequestT_ok
 #print axioms pbLeaseGrantRequestT_ok

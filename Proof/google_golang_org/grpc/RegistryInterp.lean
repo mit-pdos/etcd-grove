@@ -79,10 +79,6 @@ open Classical in
 /-- **The main tree's `grpcRepModelOf`**: the one model of each Go type registered as
 a unary method's reply (convention G-6; one registration per type, `etc/ModelParamCheck.lean`'s rule 3),
 `none` for every other type:
-- `etcdserverpb.RangeResponse` (`api/etcdserverpb/rpc.pb.go:692`)
-  to `pbRangeResponseT` (`PerTypeKV.lean`, `pbRangeResponseT_reg`);
-- `etcdserverpb.DeleteRangeResponse` (`api/etcdserverpb/rpc.pb.go:981`)
-  to `pbDeleteRangeResponseT` (`PerTypeKVRest.lean`, `pbDeleteRangeResponseT_reg`);
 - `wrapperspb.StringValue` (google.golang.org/protobuf v1.36.12 `types/known/wrapperspb/wrappers.pb.go:459`)
   to `pbStringValueRT` (`PerTypeStringValue.lean`, `pbStringValueRT_repReg`).
 - Maintenance's Status and Downgrade responses use `etcd_dist.pbStatusResponseT` (`InvStatusMsg.lean`) and
@@ -92,11 +88,7 @@ def grpcRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [Goo
     [GoGlobalContext] [hG : HeapGS hlc GF] [sem : go.Semantics] : go.GoType → Option (ProtoMsgT GF) :=
   match hlc, hG, sem with
   | .hasLC, h, s => fun T =>
-    if T = go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty then
-      some (pbRangeResponseT (GF := GF) (hG := h) (sem := s))
-    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty then
-      some (pbDeleteRangeResponseT (GF := GF) (hG := h) (sem := s))
-    else if T = google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty then
+    if T = google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty then
       some (pbStringValueRT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty then
       some (etcd_dist.pbStatusResponseT (GF := GF) (hG := h) (sem := s))
@@ -168,30 +160,11 @@ theorem pbStringValueT_reqReg_witness :
     google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
-/-- `pbRangeResponseT_reg` with the registry read as `grpcRepModelOf.interp`. -/
-theorem pbRangeResponseT_reg_witness :
-    grpcRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty =
-      some (pbRangeResponseT (GF := GF)) := by
-  simp (config := { decide := true }) only [grpcRepModelOf.interp,
-    go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go.GoType.Named.injEq, ↓reduceIte]
-
-/-- `pbDeleteRangeResponseT_reg` with the registry read as `grpcRepModelOf.interp`. -/
-theorem pbDeleteRangeResponseT_reg_witness :
-    grpcRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty =
-      some (pbDeleteRangeResponseT (GF := GF)) := by
-  simp (config := { decide := true }) only [grpcRepModelOf.interp,
-    go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
-    go.GoType.Named.injEq, ↓reduceIte]
-
 /-- `pbStringValueRT_repReg` with the registry read as `grpcRepModelOf.interp`. -/
 theorem pbStringValueRT_repReg_witness :
     grpcRepModelOf.interp GF google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty =
       some (pbStringValueRT (GF := GF)) := by
   simp (config := { decide := true }) only [grpcRepModelOf.interp,
-    go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
@@ -263,8 +236,6 @@ theorem etcd_dist.pbStatusResponseT_reg_witness :
     grpcRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty =
       some (etcd_dist.pbStatusResponseT (GF := GF)) := by
   simp (config := { decide := true }) only [grpcRepModelOf.interp,
-    go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
@@ -273,8 +244,6 @@ theorem etcd_dist.pbDowngradeResponseT_reg_witness :
     grpcRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeResponse.ty =
       some (etcd_dist.pbDowngradeResponseT (GF := GF)) := by
   simp (config := { decide := true }) only [grpcRepModelOf.interp,
-    go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeResponse.ty.eq_1,
