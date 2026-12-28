@@ -1238,7 +1238,12 @@ noncomputable def IdsOk.impl [GooseExts] [GoGlobalContext] : val :=
     int(w.Kind) under %d: fmt calls no method of a basic-typed argument, which the proof's model of fmt
     needs.)
 
-    go: deployment.go:391:6 -/
+    Backup temporarily requires one initial voter. The source membership proofs
+    in MaintSnapshotClusterLinked and MaintSnapshotRestartLinked cover only a
+    singleton, including after restart. Widen this check when those proofs
+    cover multiple voters.
+
+    go: deployment.go:396:6 -/
 noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))

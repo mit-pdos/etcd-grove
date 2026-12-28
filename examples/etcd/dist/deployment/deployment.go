@@ -388,6 +388,11 @@ func IdsOk(d Deployment) bool {
 // nil if d is well formed, otherwise the first clause it fails. (Its messages format a kind as
 // int(w.Kind) under %d: fmt calls no method of a basic-typed argument, which the proof's model of fmt
 // needs.)
+//
+// Backup temporarily requires one initial voter. The source membership proofs
+// in MaintSnapshotClusterLinked and MaintSnapshotRestartLinked cover only a
+// singleton, including after restart. Widen this check when those proofs
+// cover multiple voters.
 func WellFormed(d Deployment) error {
 	// 1. a member, at most MaxMembers; the names valid, distinct, of at most MaxNameLen bytes
 	if len(d.Members) == 0 || len(d.Members) > MaxMembers {

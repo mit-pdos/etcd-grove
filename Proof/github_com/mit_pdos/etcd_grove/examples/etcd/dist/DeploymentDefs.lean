@@ -325,7 +325,9 @@ def nameOk (n : GoString) : Bool :=
 7. (#102 item 9) with the health workload, every member serves its health endpoints;
 8. (#102 item 16) a database quota of its own exactly with the quota workload, which fills it: the others run with
    etcd's default.
-9. The backup workload uses one source voter, as required by the snapshot restart proof. -/
+9. Backup temporarily requires one initial voter. Widen this check when
+   `MaintSnapshotClusterLinked` and `MaintSnapshotRestartLinked` prove source membership
+   for multiple voters. -/
 def Deployment.WellFormed (d : Deployment) : Prop :=
   d.members ≠ [] ∧ (d.members.map Member.name).Nodup ∧ (∀ m ∈ d.members, nameOk m.name = true) ∧
   (∀ a ∈ d.addrs, Net.addrOk a = true) ∧ d.addrs.Nodup ∧
