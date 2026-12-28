@@ -15,11 +15,11 @@ also requires the copy's directory to hold no other non-test Go file (a file add
 would be checker text that is not upstream's). Test files (`*_test.go`) are the driver's own.
 
 `go.mod` may replace `k8s.io/apiserver` only by the one fork pinned in `FORK` (module path and
-version, exactly: `upamanyus/kubernetes` branch `goose-lean-fmt1`, `ef23adaea`, real `fmt` stage 1,
-mit-pdos/etcd-grove#9). The copy's provenance stays the required upstream version, and the fork is
+version, exactly: `upamanyus/kubernetes` branch `goose-lean-fmt1` (real `fmt` stage 1, mit-pdos/etcd-grove#9) with the fix of
+`issues/k8s-featurechecker-shared-backoff-race.md`, `8d8e32e17ee4`). The copy's provenance stays the required upstream version, and the fork is
 checked against it file by file over the whole module: every file is upstream's byte for byte, but the
 files of `FORK_PATCHES`, which must be upstream's with that patch applied (`Preconditions.Check`'s UIDs
-converted to `string` before `%v`: byte-identical output), and the test files `FORK_ADDED`, which
+converted to `string` before `%v`: byte-identical output; the feature check's backoff made per endpoint), and the test files `FORK_ADDED`, which
 upstream lacks. Any other difference (a file changed, added or removed) fails.
 
 Needs `go` (with network or the module cache) and `patch`. Prints one line on success; exits 1 on a
@@ -39,9 +39,10 @@ FILES = ["types.go", "model.go", "replay.go", "watch.go", "consistency.go"]
 # the one replacement of MODULE allowed: (module path, version) of the pinned fork, and how it differs
 # from the required upstream version: files patched (path in the module -> patch) and test files added
 FORK = ("github.com/upamanyus/kubernetes/staging/src/k8s.io/apiserver",
-        "v0.0.0-20261124053658-ef23adaea1b3")
-FORK_PATCHES = {"pkg/storage/interfaces.go": ROOT / "etc/k8s-correctness/fork-fmt1.patch"}
-FORK_ADDED = ["pkg/storage/interfaces_fmt_test.go"]
+        "v0.0.0-20261228202331-8d8e32e17ee4")
+FORK_PATCHES = {"pkg/storage/interfaces.go": ROOT / "etc/k8s-correctness/fork-fmt1.patch",
+                "pkg/storage/feature/feature_support_checker.go": ROOT / "etc/k8s-correctness/fork-backoff.patch"}
+FORK_ADDED = ["pkg/storage/interfaces_fmt_test.go", "pkg/storage/feature/feature_support_checker_race_test.go"]
 
 
 def fail(msg):

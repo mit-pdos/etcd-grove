@@ -29,6 +29,17 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
      the same weak spec.
   3. **`fmt` for floats.** No spec covers `%f`, and the format is computed: `Sprintf("%%.%df %%s", digits)`.
 - **Proposed change.** Independent of this proof: `%f`/`%e`/`%g` in `fmt`'s model, and a model of `archLog` at that fraction that says what the assembly computes. Not started.
+### `crypto/x509`'s package initializer has no configuration (2026-12-28, etcd's `AuthInfoFromTLS`)
+
+- **Where.** `Code/crypto/tls.toml` does not import `crypto/x509`, which Go's `crypto/tls` does, so every program here that initializes
+  `crypto/tls` leaves out x509's initializer, and nothing says so. For the same reason `tls.ConnectionState` (its fields name `*x509.Certificate`),
+  and grpc's `credentials.TLSInfo` over it, are axiomatized types, whose generated points-to is a `sorry`.
+- **Who needs it.** etcd's `authStore.AuthInfoFromTLS` declares a `TLSInfo` variable before its checked assertion, even for a peer with no TLS, so
+  a proof of its body would rest on that `sorry`. It stays trusted (`authStore.AuthInfoFromTLS.implOk`).
+- **What it takes.** `crypto/x509` in the `imports` of `tls.toml`; about 90 `[[skip]]` entries with reasons for x509's variables (literals, `errors.New`,
+  `godebug.New`, and `mustNewOIDFromInts`, which panics in general, of a constant); its two `init` functions translated and proved (`constraints.go`
+  fills `dnsCompareTable`; `root_linux.go` does nothing unless on Android). Not done: too much trusted configuration for one simple axiom
+  (2026-12-28). A draft that does not build: branch `zp3-authtls/2026-12-28` (local).
 
 ### `slices.Compact` is not translated (2026-12-24, real start-up)
 
