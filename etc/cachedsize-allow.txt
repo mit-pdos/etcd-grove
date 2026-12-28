@@ -1331,11 +1331,49 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeResponse__PbModelAppend
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseTimeToLiveResponse__PbModelAppend.lean LeaseTimeToLiveResponse.PbModelAppend.specExact 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MoveLeaderResponse__PbModelAppend.lean MoveLeaderResponse.PbModelAppend.specExact 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotResponse__PbModelAppend.lean SnapshotResponse.PbModelAppend.specExact 1
-# What CodecOk gives of the real method, read out of PbExactOk (theorems, used by the exclusion proofs only).
-spec Proof/google_golang_org/grpc/CodecOkBytes.lean ProtoMsg.CodecOk.size_keeps 1
-spec Proof/google_golang_org/grpc/CodecOkBytes.lean ProtoMsg.CodecOk.append_enc 1
-spec Proof/google_golang_org/grpc/CodecOkBytes.lean StreamMsg.CodecOk.size_keeps 1
-spec Proof/google_golang_org/grpc/CodecOkBytes.lean StreamMsg.CodecOk.append_enc 1
 # The lying model's marshal, proved never to return nil (axiomcx: the counterexample CodecOk excludes).
-spec Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/LieExcluded.lean lieMsg_never_marshals 1
-spec Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/LieExcluded.lean s_lieMsg_never_marshals 1
+spec Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/LieExcluded.lean lieMsg_never_marshals 2
+spec Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/LieExcluded.lean s_lieMsg_never_marshals 2
+# Types nested two messages deep (PbExactSeqOk): the appends on the caches the marshal's own size pass left, and what CodecOk gives of
+# the real method (#102 8158544264).
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelAppend.lean reqOpAppendRoX 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelAppend.lean reqOpAppendX 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelAppend.lean txnReqAppendRoX 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelAppend.lean txnReqAppendX 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean delRangeRespAppendRoX 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean putRespAppendRoX 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean rangeRespAppendRoX 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean respOpAppendRoX 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean respOpAppendX 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean txnRespAppendRoX 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean txnRespAppendX 1
+spec Proof/google_golang_org/grpc/CodecOkBytes.lean PbExactOkF 2
+spec Proof/google_golang_org/grpc/CodecOkBytes.lean ProtoMsg.CodecOk.marshal_enc 2
+spec Proof/google_golang_org/grpc/CodecOkBytes.lean StreamMsg.CodecOk.marshal_enc 2
+spec Proof/google_golang_org/protobuf/proto/PbExactSeqOk.lean PbExactSeqOk 3
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelAppend.lean DeleteRangeResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelAppend.lean RequestOp.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean ResponseOp.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnRequest__PbModelAppend.lean TxnRequest.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnResponse__PbModelAppend.lean TxnResponse.PbModelAppend.specExact 1
+# StatusResponse, RangeStreamResponse and WatchResponse, the same kind (#102 8160808684).
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelAppend.lean rangeStreamResp_rrAppendRoX 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean watchRespEventAppendRoX 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeInfo__PbModelAppend.lean DowngradeInfo.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelAppend.lean RangeStreamResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusResponse__PbModelAppend.lean StatusResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean WatchResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelAppend.lean mvccpb.Event.PbModelAppend.specExact 1
+# DowngradeRequest and DowngradeResponse, the same kind (#102 8161148914).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeRequest__PbModelAppend.lean DowngradeRequest.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeResponse__PbModelAppend.lean DowngradeResponse.PbModelAppend.specExact 1
+# An owned KeyValue's size: cached, its own cache holds its content's stored size (#102 8160808684).
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/KeyValue__PbModelSize.lean mvccpb.KeyValue.PbModelSize.specOwned 1
+# QuePaxa's RecorderResponse, Decisions, DecideResponse and ProposerMessage and their sub-messages, the same kind.
+spec QuePaxa/Spec/raxos/replica/src/DecideResponse_ClientBatch__PbModelAppend.lean QpxDecideResponse_ClientBatch.PbModelAppend.specExact 1
+spec QuePaxa/Spec/raxos/replica/src/DecideResponse__PbModelAppend.lean QpxDecideResponse.PbModelAppend.specExact 1
+spec QuePaxa/Spec/raxos/replica/src/Decisions__PbModelAppend.lean QpxDecisions.PbModelAppend.specExact 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_ClientBatch__PbModelAppend.lean QpxProposerMessage_ClientBatch.PbModelAppend.specExact 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_Proposal__PbModelAppend.lean QpxProposerMessage_Proposal.PbModelAppend.specExact 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage__PbModelAppend.lean QpxProposerMessage.PbModelAppend.specExact 1
+spec QuePaxa/Spec/raxos/replica/src/RecorderResponse__PbModelAppend.lean QpxRecorderResponse.PbModelAppend.specExact 1

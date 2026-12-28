@@ -52,7 +52,7 @@ abbrev rangeReqWire : ProtoWire :=
 
 /-- A `RangeResponse`'s wire part (`pbRangeResponse.wire`). -/
 abbrev rangeRespWire : ProtoWire :=
-  ⟨etcdserverpb.RangeResponse.ty, RangeRespM, rangeRespTree, inferInstance, none⟩
+  ⟨etcdserverpb.RangeResponse.ty, RangeRespM, rangeRespTree, inferInstance, some rangeRespRepEnc⟩
 
 /-- A `DeleteRangeRequest`'s wire part (`pbDeleteRangeRequestU.wire`). -/
 abbrev delReqWire : ProtoWire :=
@@ -60,15 +60,15 @@ abbrev delReqWire : ProtoWire :=
 
 /-- A `DeleteRangeResponse`'s wire part (`pbDeleteRangeResponse.wire`). -/
 abbrev delRespWire : ProtoWire :=
-  ⟨etcdserverpb.DeleteRangeResponse.ty, DelRespM, delRespTree, inferInstance, none⟩
+  ⟨etcdserverpb.DeleteRangeResponse.ty, DelRespM, delRespTree, inferInstance, some delRespRepEnc⟩
 
 /-- A `TxnRequest`'s wire part (`pbTxnRequestU.wire`). -/
 abbrev txnReqWire : ProtoWire :=
-  ⟨etcdserverpb.TxnRequest.ty, TxnModel, txnReqTree, inferInstance, none⟩
+  ⟨etcdserverpb.TxnRequest.ty, TxnModel, txnReqTree, inferInstance, some txnReqEncU⟩
 
 /-- A `TxnResponse`'s wire part (`pbTxnResponse.wire`). -/
 abbrev txnRespWire : ProtoWire :=
-  ⟨etcdserverpb.TxnResponse.ty, TxnRespM, txnRespTree, inferInstance, none⟩
+  ⟨etcdserverpb.TxnResponse.ty, TxnRespM, txnRespTree, inferInstance, some txnRespRepEnc⟩
 
 /-- A `CompactionRequest`'s wire part (`pbCompactionRequestU.wire`). -/
 abbrev compactReqWire : ProtoWire :=

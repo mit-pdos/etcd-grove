@@ -11,7 +11,8 @@
 //     messages (QuePaxa/Proof/raxos/replica/src/PbConsensusSchema.lean, #37 S4) against the descriptors;
 //   - consensus_test.go: the six messages of the Consensus gRPC service, against the Lean enc* of
 //     QuePaxa/Proof/raxos/Msg.lean (each instance's wireLen in
-//     QuePaxa/Proof/raxos/replica/src/PerTypeConsensus.lean; axioms pb*T_reqReg/pb*T_repReg).
+//     QuePaxa/Proof/raxos/replica/src/*Codec.lean; until 2026-12-28 the axioms pb*T_reqReg and
+//     pb*T_repReg, now proved: a cross-check).
 //
 // Nothing here is translated (goose's package list for the project does not name it).
 package raxospb

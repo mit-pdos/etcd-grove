@@ -1,6 +1,6 @@
 /-
 **An owned `*WatchResponse` at a known struct value** (2026-12-21, for `v3rpc.sendFragments`, which sizes an owned
-response it later hands to the watch reply model's producer law, `v3rpc.pbWatchResponse_send_intro`, whose premise
+response it later hands to the watch reply model's producer law, `v3rpc.pbWatchResponseU_send_intro`, whose premise
 names the struct's `unknownFields`): `watchRespOwnV l v c ps`, `watchRespOwnP` (`PbWatchResponse.lean`) with the
 struct value `v` a parameter instead of hidden, so that `WatchResponse.PbModelSize.specOwnedV` can say the call
 changes the struct's size cache only. `watchRespOwnP_iff_V` relates the two.

@@ -262,6 +262,224 @@ theorem mvccpb.KeyValue.PbModelSize.wp_proof
       iapply Hrf
       ipureintro; exact Hc.2
 
+set_option maxHeartbeats 40000000 in
+theorem mvccpb.KeyValue.PbModelSize.wp_proofOwned
+    (wp_SizeVarint : models_lab.pbcodec.SizeVarint.spec (GF := GF) (hG := hG))
+    (wp_LoadInt32 : sync.atomic.LoadInt32.spec (GF := GF) (hG := hG))
+    (wp_StoreInt32 : sync.atomic.StoreInt32.spec (GF := GF) (hG := hG)) :
+    mvccpb.KeyValue.PbModelSize.specOwned (GF := GF) (hG := hG) := by
+  intro l q c sc cached hcached
+  wp_start as Hown
+  iunfold kvOwnAt at Hown
+  icases Hown with ⟨Hl, HB1, HB5, HUs, %Huf⟩
+  rcases q with ⟨st, ks, vs, us, dk, dv, du⟩
+  simp only
+  ihave %Hkl := ownSlice_len _ _ _ $$ HB1
+  ihave %Hvl := ownSlice_len _ _ _ $$ HB5
+  ihave %Hul := ownSlice_len _ _ _ $$ HUs
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  iStructNamed Hl
+  cases cached
+  all_goals (wp_auto; simp only [decide_eq_false Hl0]; wp_auto)
+  rotate_left
+  -- cached: the size cache (the size: the caller's premise)
+  wp_apply (wp_LoadInt32 _ (DFrac.own 1))
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ from Std.LawfulSet.empty_subset)
+  iintro Hclose
+  inext
+  iexists sc
+  iframe sizeCache
+  iintro sizeCache
+  imod Hclose with -
+  imodintro
+  wp_auto
+  wp_if_destruct
+  · have hsc := hcached rfl
+    iapply HΦ
+    iexists sc
+    isplitl
+    · unfold kvOwnAt
+      isplitl [state Key CreateRevision ModRevision Version Value Lease unknownFields sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      iframe HB1 HB5 HUs
+      ipureintro; exact Huf
+    ipureintro
+    intro hsz
+    refine ⟨?_, hsc⟩
+    subst hsc
+    unfold cacheStore at Hif ⊢
+    split
+    · rename_i hgt
+      simp only [hgt, ↓reduceIte] at Hif
+      exact absurd Hif (by simp)
+    · rename_i hle
+      simp only [hle, ↓reduceIte] at Hif
+      word
+  -- the size, field by field, as in the frozen proof (each field's points-to through its join)
+  all_goals try wp_auto
+  all_goals
+    ihave HN : (∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn0" ∷ ⌜EtcdPb.kvSize c < 2 ^ 63 → sint.Z nv = ((0 : Nat) : Int)⌝ : IProp GF) $$ [n]
+    · iexists _
+      iframe
+      ipureintro
+      intro _; rfl
+    icases HN with ⟨%nv0, n, %Hn0⟩
+  all_goals imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ m with #m
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗ "Key" ∷ l.[mvccpb.KeyValue, go!"Key"] ↦ ks ∗
+        "%Hn" ∷ ⌜EtcdPb.kvSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key : Nat) : Int)⌝) at next with [n Key] as ⟨%nv1, n, Key, %Hn1⟩
+    · wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_lenX _ _ c.key ks.len _ Hkl (by assumption) (by unfold EtcdPb.kvSize; omega) Hn0)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_len0 _ _ c.key ks.len _ Hkl (by assumption) Hn0)
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗ "CreateRevision" ∷ l.[mvccpb.KeyValue, go!"CreateRevision"] ↦ c.createRevision ∗
+        "%Hn" ∷ ⌜EtcdPb.kvSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.varSize c.createRevision : Nat) : Int)⌝) at next with [n CreateRevision] as ⟨%nv2, n, CreateRevision, %Hn2⟩
+    · wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_varX _ _ c.createRevision _ (by assumption) (by unfold EtcdPb.kvSize; omega) Hn1)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_var0 _ _ c.createRevision _ (by first | rfl | assumption | simp_all) Hn1)
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗ "ModRevision" ∷ l.[mvccpb.KeyValue, go!"ModRevision"] ↦ c.modRevision ∗
+        "%Hn" ∷ ⌜EtcdPb.kvSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.varSize c.createRevision + EtcdPb.varSize c.modRevision : Nat) : Int)⌝) at next with [n ModRevision] as ⟨%nv3, n, ModRevision, %Hn3⟩
+    · wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_varX _ _ c.modRevision _ (by assumption) (by unfold EtcdPb.kvSize; omega) Hn2)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_var0 _ _ c.modRevision _ (by first | rfl | assumption | simp_all) Hn2)
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗ "Version" ∷ l.[mvccpb.KeyValue, go!"Version"] ↦ c.version ∗
+        "%Hn" ∷ ⌜EtcdPb.kvSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.varSize c.createRevision + EtcdPb.varSize c.modRevision + EtcdPb.varSize c.version : Nat) : Int)⌝) at next with [n Version] as ⟨%nv4, n, Version, %Hn4⟩
+    · wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_varX _ _ c.version _ (by assumption) (by unfold EtcdPb.kvSize; omega) Hn3)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_var0 _ _ c.version _ (by first | rfl | assumption | simp_all) Hn3)
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗ "Value" ∷ l.[mvccpb.KeyValue, go!"Value"] ↦ vs ∗
+        "%Hn" ∷ ⌜EtcdPb.kvSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.varSize c.createRevision + EtcdPb.varSize c.modRevision + EtcdPb.varSize c.version + EtcdPb.lenSize c.value : Nat) : Int)⌝) at next with [n Value] as ⟨%nv5, n, Value, %Hn5⟩
+    · wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_lenX _ _ c.value vs.len _ Hvl (by assumption) (by unfold EtcdPb.kvSize; omega) Hn4)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_len0 _ _ c.value vs.len _ Hvl (by assumption) Hn4)
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗ "Lease" ∷ l.[mvccpb.KeyValue, go!"Lease"] ↦ c.lease ∗
+        "%Hn" ∷ ⌜EtcdPb.kvSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.varSize c.createRevision + EtcdPb.varSize c.modRevision + EtcdPb.varSize c.version + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease : Nat) : Int)⌝) at next with [n Lease] as ⟨%nv6, n, Lease, %Hn6⟩
+    · wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_varX _ _ c.lease _ (by assumption) (by unfold EtcdPb.kvSize; omega) Hn5)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_var0 _ _ c.lease _ (by first | rfl | assumption | simp_all) Hn5)
+  -- the unknown fields, then the cache
+  all_goals try wp_auto
+  all_goals
+    have hul : uint.nat us.len = c.uf.length := models_lab.pbcodec.uintOfSint _ _ Hul
+  all_goals wp_if_destruct
+  all_goals
+    first
+      | obtain ⟨M, hM⟩ := w64_name_lt Hif
+      | obtain ⟨M, hM⟩ := w64_name_nlt Hif
+    have key : kvSize c < 2 ^ 63 → sint.Z M = kvSize c := by
+      rw [hM]
+      exact pbSz_end _ _ c.uf _ us.len hul (by unfold EtcdPb.kvSize; omega) Hn6
+    rw [← hM] at Hif ⊢
+    wp_apply (wp_StoreInt32 _ _)
+    iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ from Std.LawfulSet.empty_subset)
+    iintro Hclose
+    inext
+    iexists _
+    iframe sizeCache
+    iintro sizeCache
+    imod Hclose with -
+    imodintro
+    wp_auto
+    iapply HΦ
+    iexists _
+    isplitl
+    · unfold kvOwnAt
+      isplitl [state Key CreateRevision ModRevision Version Value Lease unknownFields sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      iframe HB1 HB5 HUs
+      ipureintro; exact Huf
+    ipureintro
+    intro hsz
+    exact ⟨key hsz, cacheStore_of_sum M _ _
+      (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩) (key hsz)⟩
+
 end proof
 
 end EtcdGrove

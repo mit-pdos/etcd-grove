@@ -1,11 +1,12 @@
 /-
-**`StringValue`'s grpc request model restated over the instance, is protobuf's codec, closed but for the instance's freeze law** (#81 K-a2,
-step S5, 2026-12-04): `pbStringValueU_codecAt` (`StringValueCodec.lean`) with the instance's linked
-contracts (`PbStringValueCodecOkLinked.lean`). A linking module; nothing imports it.
+**grpc may use `StringValue`'s models** (K-a2, 2026-12-28): each is protobuf's codec, over the instance's linked
+contracts (`PbStringValueCodecOkLinked.lean`) and the models' bridges. Until then four registration axioms. A
+linking module: gRPC's robustness driver's `Link` passes `pbStringValueUnaryOk_holds` and
+`pbStringValueStreamOk_holds` to its proofs.
 -/
 module
 
-public import Proof.google_golang_org.protobuf.types.known.wrapperspb.PbOwnFreeze
+public import Proof.google_golang_org.grpc.PbgenTys
 public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueCodec
 public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueReplyCodec
 public import Proof.google_golang_org.protobuf.types.known.wrapperspb.PbStringValueCodecOkLinked
@@ -28,29 +29,41 @@ variable [package_sem : google_golang_org.protobuf.types.known.wrapperspb.Assump
 variable [proto_sem : google_golang_org.protobuf.proto.Assumptions]
 variable [models_lab.pbcodec.Assumptions]
 
-/-- **The unary `StringValue` request model, restated, is protobuf's codec** (given the instance's freeze
-law, #37's, to come). -/
-theorem pbStringValueU_codecOkE :
-    (pbStringValueU (GF := GF)).CodecOkE stringValueReqEnc :=
-  ProtoMsg.codecOkE_of pbStrValC_codecOk_linked pbStrValC_ownedOk_linked (pbStringValueU_codecAt (fun l c => strValOwnC_freeze l c ⊤))
+/-- **grpc may use `pbStringValueT` for a `StringValue`** request: it is protobuf's codec. -/
+theorem pbStringValueT_reqOk : grpcReqOk (pbStringValueT (GF := GF)) :=
+  .of_exact pbStrValC pbStrValO (pbgen_wrapperspb_StringValue wrapperspb.StringValue.ty.eq_1) pbStringValueT_reqSat.1
+    pbStrValC_codecOk_linked pbStrValC_ownedOk_linked pbStrValC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbStringValue_codecAt)
 
-/-- **The unary `StringValue` reply model, restated, is protobuf's codec** (S6; given the instance's freeze
-law). -/
-theorem pbStringValueRU_codecOkE :
-    (pbStringValueRU (GF := GF)).CodecOkE stringValueRepEnc :=
-  ProtoMsg.codecOkE_of pbStrValC_codecOk_linked pbStrValC_ownedOk_linked (pbStringValueRU_codecAt (fun l c => strValOwnC_freeze l c ⊤))
+/-- **grpc may use `pbStringValueRT` for a `StringValue`** reply: it is protobuf's codec. -/
+theorem pbStringValueRT_repOk : grpcRepOk (pbStringValueRT (GF := GF)) :=
+  .of_exact pbStrValC pbStrValO (pbgen_wrapperspb_StringValue wrapperspb.StringValue.ty.eq_1) pbStringValueRT_repSat.1
+    pbStrValC_codecOk_linked pbStrValC_ownedOk_linked pbStrValC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbStringValueR_codecAt)
 
-/-- **The `StringValue` stream model, restated, is protobuf's codec** (S6; no freeze law: its received
-message is owned). -/
-theorem pbStringValueSU_codecOkE : (pbStringValueSU (GF := GF)).CodecOkE stringValueRepEnc :=
-  StreamMsg.codecOkE_of pbStrValC_codecOk_linked pbStrValC_ownedOk_linked pbStringValueSU_codecAt
+/-- **grpc may use `pbStringValueST` for a `StringValue`** a stream carries to the server: it is protobuf's codec. -/
+theorem pbStringValueST_reqOk : streamReqOk (pbStringValueST (GF := GF)) :=
+  .of_exact pbStrValC pbStrValO (pbgen_wrapperspb_StringValue wrapperspb.StringValue.ty.eq_1) pbStringValueST_reqSat.1
+    pbStrValC_codecOk_linked pbStrValC_ownedOk_linked pbStrValC_exactOk_linked
+    (StreamMsg.codecAtW_of_codecAtE pbStringValueS_codecAt)
+
+/-- **grpc may use `pbStringValueST` for a `StringValue`** a stream carries to the client: it is protobuf's codec. -/
+theorem pbStringValueST_repOk : streamRepOk (pbStringValueST (GF := GF)) :=
+  .of_exact pbStrValC pbStrValO (pbgen_wrapperspb_StringValue wrapperspb.StringValue.ty.eq_1) pbStringValueST_repSat.1
+    pbStrValC_codecOk_linked pbStrValC_ownedOk_linked pbStrValC_exactOk_linked
+    (StreamMsg.codecAtW_of_codecAtE pbStringValueS_codecAt)
+
+theorem pbStringValueUnaryOk_holds : pbStringValueUnaryOk (GF := GF) :=
+  ⟨pbStringValueT_reqOk, pbStringValueRT_repOk⟩
+
+theorem pbStringValueStreamOk_holds : pbStringValueStreamOk (GF := GF) :=
+  ⟨pbStringValueST_reqOk, pbStringValueST_repOk⟩
 
 end linked
 
--- the axioms of the check: Lean's only
-#print axioms pbStringValueU_codecOkE
-#print axioms pbStringValueRU_codecOkE
-#print axioms pbStringValueSU_codecOkE
+-- the axioms of the checks: Lean's only
+#print axioms pbStringValueUnaryOk_holds
+#print axioms pbStringValueStreamOk_holds
 
 end EtcdGrove
 end Perennial

@@ -1,7 +1,7 @@
 /-
-**The switch-invariant vocabulary of the grpc message models' interface laws** (#81 step S-B;
+**The vocabulary of the grpc message models' interface laws** (#81 step S-B;
 `ConsensusIface.lean`): the literal premise `pbLit`, lists and options of sub-messages in a sender form
-(`repListS`, `optS`), and two lemmas on `repList`. Neither the switch nor the restated models change it.
+(`repListS`, `optS`), and two lemmas on `repList`.
 -/
 module
 

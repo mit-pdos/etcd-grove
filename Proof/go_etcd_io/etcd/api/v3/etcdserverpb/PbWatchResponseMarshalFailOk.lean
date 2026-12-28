@@ -54,7 +54,7 @@ theorem pbWatchRespC_marshalFailOk
     · ipureintro; exact Hn
     · iintro %h
       iapply Hfr
-      ipureintro; first | exact ⟨rfl, h⟩ | exact h
+      ipureintro; first | rfl | exact fun _ => trivial | trivial
   -- PbModelSize(true), fresh: the size
   · intro l (c : WatchRespC) hsz
     wp_start_folded as ⟨#Hro, #Hfr⟩

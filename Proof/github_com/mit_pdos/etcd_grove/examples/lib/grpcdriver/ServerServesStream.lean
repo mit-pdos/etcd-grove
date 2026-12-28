@@ -224,7 +224,8 @@ theorem drv_streamBound : (pbStringValueST (GF := GF)).SendBounded := by
 
 /-- **The server's registrations serve the table's `ServerStream` entry** (`grpcServesEnt`): for
 registrations that put under `serverStreamName` the generated handler on `s` and no unary method. -/
-theorem serverStream_servesEnt (wp_M : server.ServerStream.spec (GF := GF) (hG := hG))
+theorem serverStream_servesEnt (hsok : pbStringValueStreamOk (GF := GF))
+    (wp_M : server.ServerStream.spec (GF := GF) (hG := hG))
     (wp_H : svc._Driver_ServerStream_Handler.spec (GF := GF) (hG := hG)) (s : Loc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (hr : serverStreamName ∉ regs.map Prod.fst)
@@ -246,7 +247,7 @@ theorem serverStream_servesEnt (wp_M : server.ServerStream.spec (GF := GF) (hG :
     drvStrmSpec ssDn, ssDn
   isplitr
   · ipureintro
-    exact ⟨pbStringValueST_reqOk, pbStringValueST_repOk, rfl, fun _ => drv_streamBound⟩
+    exact ⟨hsok.1, hsok.2, rfl, fun _ => drv_streamBound⟩
   isplitr
   · iintro !> %i %m H
     iexact H
@@ -266,7 +267,8 @@ theorem serverStream_servesEnt (wp_M : server.ServerStream.spec (GF := GF) (hG :
 
 /-- **The server's registrations serve the table's `ClientStream` entry** (`grpcServesEnt`): for
 registrations that put under `clientStreamName` the generated handler on `s` and no unary method. -/
-theorem clientStream_servesEnt (wp_M : server.ClientStream.spec (GF := GF) (hG := hG))
+theorem clientStream_servesEnt (hsok : pbStringValueStreamOk (GF := GF))
+    (wp_M : server.ClientStream.spec (GF := GF) (hG := hG))
     (wp_H : svc._Driver_ClientStream_Handler.spec (GF := GF) (hG := hG)) (s : Loc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (hr : clientStreamName ∉ regs.map Prod.fst)
@@ -288,7 +290,7 @@ theorem clientStream_servesEnt (wp_M : server.ClientStream.spec (GF := GF) (hG :
     drvStrmSpec csDn, csDn
   isplitr
   · ipureintro
-    exact ⟨pbStringValueST_reqOk, pbStringValueST_repOk, rfl, fun _ => drv_streamBound⟩
+    exact ⟨hsok.1, hsok.2, rfl, fun _ => drv_streamBound⟩
   isplitr
   · iintro !> %i %m H
     iexact H
@@ -308,7 +310,8 @@ theorem clientStream_servesEnt (wp_M : server.ClientStream.spec (GF := GF) (hG :
 
 /-- **The server's registrations serve the table's `Bidi` entry** (`grpcServesEnt`): for
 registrations that put under `bidiName` the generated handler on `s` and no unary method. -/
-theorem bidi_servesEnt (wp_M : server.Bidi.spec (GF := GF) (hG := hG))
+theorem bidi_servesEnt (hsok : pbStringValueStreamOk (GF := GF))
+    (wp_M : server.Bidi.spec (GF := GF) (hG := hG))
     (wp_H : svc._Driver_Bidi_Handler.spec (GF := GF) (hG := hG)) (s : Loc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (hr : bidiName ∉ regs.map Prod.fst)
@@ -330,7 +333,7 @@ theorem bidi_servesEnt (wp_M : server.Bidi.spec (GF := GF) (hG := hG))
     drvStrmSpec biDn, biDn
   isplitr
   · ipureintro
-    exact ⟨pbStringValueST_reqOk, pbStringValueST_repOk, rfl, fun _ => drv_streamBound⟩
+    exact ⟨hsok.1, hsok.2, rfl, fun _ => drv_streamBound⟩
   isplitr
   · iintro !> %i %m H
     iexact H

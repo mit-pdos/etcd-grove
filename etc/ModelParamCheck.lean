@@ -37,7 +37,10 @@ user supplies what is negative and receives what is positive; `→`, `-∗`, `�
   `∃` at positive polarity, a `∀` at negative polarity), except the exact-shape registrations
   themselves. The same for theorems whose proof reaches `sorryAx`.
 - **Registrations** (rules 3, 4): an axiom whose statement, under its binders, is a registry atom
-  is a registration. It must have the exact shape `R <binders> <key> = some <value>`: the
+  is a registration. Registration axioms are permanently retired. New message types must
+  prove `CodecOk`. Even a single well-shaped registration with a valid `Sat` proof fails.
+  Keep checking the old rules separately for diagnostics and regression tests.
+  The old shape is `R <binders> <key> = some <value>`: the
   registry applied to distinct bound variables, the key and the value constants applied to bound
   variables only; its non-`Prop` binders are exactly the registry's arguments (rule 4). One per
   (registry, key's constant) (rule 3).
@@ -48,6 +51,11 @@ user supplies what is negative and receives what is positive; `→`, `-∗`, `�
   their axioms are printed (`{"t":"satax",...}`), for the driver's allowlist: Lean's three and
   the generated type-declaration axioms of `Code/` (checked there by module, file line and shape:
   `[v6a]` 4).
+
+- **The marshal laws** (2026-12-28, the review of `CodecOk`'s third alternative, #102 8155457022): no trusted statement (an
+  axiom, a theorem proved with `sorry`, a `TopLevelRobustness` statement) reaches `PbExactOk`, `PbExactSeqOk` or the proofs'
+  common form `PbExactOkF` through this repository's definitions but inside `ProtoMsg.CodecOk`/`StreamMsg.CodecOk`: what
+  they say of the generated methods is assumed there only, and proved of each type (`{"t":"exact",...}`).
 
 **What `Sat` is.** Rule 7's `Sat` theorems prove that each registered model is *satisfiable* (some
 loop-free store from the zero struct reaches it), not that it is *faithful* to Go's decoder: the
@@ -686,6 +694,35 @@ def allowedAx (parts : List Name) (env : Environment) (a : Name) : Bool :=
       (av.type.consumeMData matches .sort (.succ .zero)))
   | _, _ => false
 
+/-- The laws on what the generated marshal writes: a premise of a model's use (`CODEC_OKS`), never trusted elsewhere. -/
+def EXACTS : List Name :=
+  [`Perennial.EtcdGrove.PbExactOk, `Perennial.EtcdGrove.PbExactSeqOk, `Perennial.EtcdGrove.PbExactOkF]
+
+/-- Where a trusted statement may read them. -/
+def CODEC_OKS : List Name := [`Perennial.EtcdGrove.ProtoMsg.CodecOk, `Perennial.EtcdGrove.StreamMsg.CodecOk]
+
+/-- The first of `EXACTS` the expression `t` reaches through this repository's definitions (types and bodies; a theorem's
+type), not looking inside `CODEC_OKS`; and the constants seen, unchanged if there is one (so the next statement that
+reaches it is reported too). -/
+def exactReach (env : Environment) (parts : List Name) (t : Expr) (seen₀ : NameSet) : Option Name × NameSet := Id.run do
+  let mut seen := seen₀
+  let mut todo := t.getUsedConstants
+  while !todo.isEmpty do
+    let c := todo.back!
+    todo := todo.pop
+    if EXACTS.contains c then return (some c, seen₀)
+    if seen.contains c then continue
+    seen := seen.insert c
+    if CODEC_OKS.contains c || !isProject parts env c then continue
+    match env.find? c with
+    | some (.thmInfo tv) => todo := todo ++ tv.type.getUsedConstants
+    | some (.inductInfo iv) => todo := todo ++ iv.type.getUsedConstants ++ iv.ctors.toArray
+    | some ci =>
+      todo := todo ++ ci.type.getUsedConstants
+      if let some v := ci.value? then todo := todo ++ v.getUsedConstants
+    | none => pure ()
+  return (none, seen)
+
 structure Report where
   lines : Array String := #[]
   bad : Nat := 0
@@ -696,6 +733,8 @@ def check (env : Environment) (parts : List Name) (emit : String → IO Unit) (o
     IO Nat := do
   let mut bad := 0
   let mut st : St := {}
+  let mut exSeen : NameSet := {}
+  let mut nExact := 0
   let mut regs : Array (Name × Name × Name × Name × Name) := #[]  -- axiom, registry, key, value, module
   -- (`map₁` by a fold, the order `toList` gave: Lean v4.37's `map₁` is a trie without `toList`)
   let consts := (env.constants.map₁.fold (fun acc n ci => (n, ci) :: acc) []).reverse ++
@@ -712,6 +751,15 @@ def check (env : Environment) (parts : List Name) (emit : String → IO Unit) (o
     -- registration is still collected, for rule 3
     if onlyNew && (env.getModuleIdxFor? n).isSome && !isAx then continue
     let isThm := ci matches .thmInfo _
+    -- the marshal laws, in a top-level statement's body
+    if let .defnInfo dv := ci then
+      if modOf env n matches .str _ "TopLevelRobustness" then
+        nExact := nExact + 1
+        let (hit, seen') := exactReach env parts dv.value exSeen
+        exSeen := seen'
+        if let some c := hit then
+          bad := bad + 1
+          emit s!"\{\"t\":\"exact\",\"name\":{jstr n.toString},\"bad\":{jstr s!"reaches {c} outside CodecOk"}}"
     if !isAx && !isThm then continue
     -- theorems: every one whose own proof contains `sorryAx` (a theorem resting on another
     -- through it is checked at that one)
@@ -724,6 +772,14 @@ def check (env : Environment) (parts : List Name) (emit : String → IO Unit) (o
         else if (env.getModuleIdxFor? n).isNone then pure ((← collectAx env n).contains ``sorryAx)
         else pure false
       if !sorried then continue
+    -- the marshal laws, in every axiom's and `sorry` theorem's statement
+    if !(onlyNew && (env.getModuleIdxFor? n).isSome) then
+      nExact := nExact + 1
+      let (hit, seen') := exactReach env parts ci.type exSeen
+      exSeen := seen'
+      if let some c := hit then
+        bad := bad + 1
+        emit s!"\{\"t\":\"exact\",\"name\":{jstr n.toString},\"bad\":{jstr s!"reaches {c} outside CodecOk"}}"
     if !(← isPropType env ci.type) then continue
     let (bs, body) := stripBinders ci.type
     let _ := bs
@@ -757,6 +813,7 @@ def check (env : Environment) (parts : List Name) (emit : String → IO Unit) (o
     for w in recv do
       bad := bad + 1
       emit s!"\{\"t\":\"atom\",\"axiom\":{jstr n.toString},\"where\":{jstr w},\"other\":{occs.other}}"
+  emit s!"\{\"t\":\"exactwalk\",\"n\":{nExact}}"
   -- rule 3: one registration per (registry, key)
   let mut seen : Std.HashMap (Name × String) Name := {}
   for (n, r, kc, _, _) in regs do
@@ -857,6 +914,11 @@ def check (env : Environment) (parts : List Name) (emit : String → IO Unit) (o
             emit s!"\{\"t\":\"sat\",\"reg\":{jstr n.toString},\"bad\":{jstr s!"{t} rests on {a} ({modOf env a}), not allowed"}}"
           else
             emit s!"\{\"t\":\"satax\",\"theorem\":{jstr t.toString},\"axiom\":{jstr a.toString},\"module\":{jstr (modOf env a).toString}}"
+  -- Keep this after the independent shape, uniqueness, and Sat checks so that
+  -- their negative tests must still produce the original diagnostics.
+  for (n, _, _, _, _) in regs do
+    bad := bad + 1
+    emit s!"\{\"t\":\"reg\",\"name\":{jstr n.toString},\"bad\":\"registration axioms are retired; prove CodecOk\"}"
   return bad
 
 /-! ## Rule 6: the negative tests -/
@@ -869,7 +931,9 @@ variable [go_etcd_io.etcd.client.v3.Assumptions]
 "
 
 /-- (name, declarations, whether the check must refuse them). The scratch declarations are
-elaborated over the imported environment (which holds the registered instances). -/
+elaborated over the imported environment: the registered instances, and the two sample models the tests are
+written over, `pbPutRequestT` and `pbRangeResponseT` (`etc/model-param-check.py`'s `SELFTEST_MODULES` imports
+their modules, registered or not). -/
 def SELFTESTS : List (String × String × Bool) := [
   ("bare model: an axiom over an unregistered ProtoMsgT",
    "axiom st_bare : ∀ (T : ProtoMsgT GF) (l : Loc) (m : T.M), T.recv l m ⊢ False", true),
@@ -891,8 +955,12 @@ def SELFTESTS : List (String × String × Bool) := [
    "axiom st_eq : grpcReqModelOf GF go.bool = grpcReqModelOf GF go.int64", true),
   ("a theorem proved with sorry stating a registration",
    "theorem st_sorry : ∀ (T : ProtoMsgT GF), grpcReqModelOf GF T.ty = some T := sorry", true),
+  ("a single fresh registration with a valid Sat proof",
+   "axiom st_fresh_reg : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))
+theorem st_fresh_sat : (pbRangeResponseT (GF := GF)).RepSat := pbRangeResponseT_repSat", true),
   ("a second registration of a type",
-   "axiom st_dup : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))", true),
+   "axiom st_dup1 : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))
+axiom st_dup2 : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))", true),
   ("a registration with an extra binder",
    "noncomputable def stT (n : Nat) : ProtoMsgT GF := { pbRangeResponseT (GF := GF) with wireLen := fun _ => n }
 axiom st_binder (n : Nat) : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.HashResponse.ty = some (stT (GF := GF) n)", true),
@@ -940,7 +1008,12 @@ axiom st_sub : grpcReqModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.MemberListR
 theorem stW_reqSat : (stW (GF := GF)).ReqSat := by
   refine ⟨(pbPutRequestT_reqSat (GF := GF)).1, (pbPutRequestT_reqSat (GF := GF)).2.1, (pbPutRequestT_reqSat (GF := GF)).2.2.1, ?_⟩
   intro ls l m; iintro ⟨_, %h, _⟩; exact absurd h (by simp [stW])
-axiom st_wl : grpcReqModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest.ty = some (stW (GF := GF))", true)
+axiom st_wl : grpcReqModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest.ty = some (stW (GF := GF))", true),
+  ("a marshal law outside CodecOk: an axiom giving it of an instance",
+   "axiom st_exact : ∀ (I : PbTypeC GF) (O : PbOwned I), PbExactSeqOk I O (fun _ => True)", true),
+  ("a marshal law outside CodecOk: an axiom reading it through a definition",
+   "def stLaw : Prop := ∃ (I : PbTypeC GF) (O : PbOwned I), PbExactOk I O (fun _ => True)
+axiom st_exactdef : stLaw (GF := GF)", true)
 ]
 
 /-- The pair entries' tests (`etc/model-param-check.py`, `PAIR_SELFTESTS`): declarations elaborated

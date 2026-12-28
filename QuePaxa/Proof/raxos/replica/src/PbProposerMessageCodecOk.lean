@@ -11,6 +11,7 @@ module
 
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
+public import Proof.google_golang_org.protobuf.proto.PbExactSeqOk
 public import QuePaxa.Spec.raxos.replica.src.ProposerMessage__PbModelSize
 public import QuePaxa.Spec.raxos.replica.src.ProposerMessage__PbModelAppend
 public import QuePaxa.Spec.raxos.replica.src.ProposerMessage__PbModelIsInit
@@ -125,7 +126,7 @@ theorem pbQpPmC_codecOk
     · ipureintro; exact Hn
     · iintro %h
       iapply Hfr
-      ipureintro; first | exact ⟨rfl, h⟩ | exact h
+      ipureintro; first | rfl | trivial
   -- PbModelIsInit()
   · intro l (c : QpPmC)
     wp_start_folded as #Hro
@@ -264,7 +265,7 @@ theorem pbQpPmC_ownedOk
     unfold qpPmOwnFresh
     iexists pk, ss, ps
     iframe Hown
-    iapply Hsf; ipureintro; exact hsz
+    iexact Hsf
   -- PbModelSize(true) on a fresh owned message
   · intro l (c : QpPmC) hsz
     wp_start_folded as Hown
@@ -273,7 +274,7 @@ theorem pbQpPmC_ownedOk
     iunfold qpPmOwnFresh at Hown
     icases Hown with ⟨%pk, %ss, %ps, Hown, #Hsf⟩
     wp_apply (wp_SizeOwned l c _ pk ss ps true) $$ [$Hat $Hown] as %n ⟨%sc', Hown, %Hn, -⟩
-    · simp only [↓reduceIte]; iframe Hsf; try (ipureintro; rfl)
+    · simp only [↓reduceIte]; iframe Hsf; try (ipureintro; intro _; first | rfl | trivial)
     obtain ⟨Hn', Hsc⟩ := Hn hsz
     subst Hsc
     iapply HΦ
@@ -386,6 +387,142 @@ theorem pbQpPmC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+/-- An owned `*ProposerMessage` as its uncached `PbModelSize` leaves it, at every size: the cache `cacheStore` of the size
+when it fits an `int`, its sub-messages' witnesses guarded (`qpPmSubFresh`). -/
+def qpPmOwnSized (l : Loc) (c : QpPmC) : IProp GF :=
+  iprop(∃ (sc : w32) (pk : Loc) (ss : GoSlice) (ps : List Loc), qpPmOwnP l c sc pk ss ps ∗
+    ⌜qpPmSize c < 2 ^ 63 → sc = cacheStore (qpPmSize c)⌝ ∗ qpPmSubFresh pk ps c)
+
+/-- A held `*ProposerMessage` as `PbModelSize(false)` leaves it (`PbExactSeqOk`'s state). -/
+def qpPmSized : PbHold → Loc → QpPmC → IProp GF
+  | .own, l, c => qpPmOwnSized l c
+  | .frozen, l, c => iprop(qpPmRoC l c ∗ qpPmFresh l c)
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`raxos.replica.src.ProposerMessage`'s generated marshal writes the content's encoding at every size**
+(`PbExactSeqOk`). -/
+theorem pbQpPmC_exactSeqOk
+    (wp_Size : QpxProposerMessage.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : QpxProposerMessage.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : QpxProposerMessage.PbModelAppend.specExact (GF := GF) (hG := hG)) :
+    PbExactSeqOk (pbQpPmC (GF := GF)) pbQpPmO (fun _ => True) := by
+  refine ⟨qpPmSized, ?_, ?_, ?_, ?_⟩ <;> rintro (_ | _) l (c : QpPmC) <;>
+    simp only [pbHeld, qpPmSized, pbQpPmC_ty, pbQpPmC_roC, pbQpPmO_ownC,
+      pbEncC_pbQpPmC]
+  -- it is the message
+  · unfold qpPmOwnSized qpPmOwnC
+    iintro ⟨%sc, %pk, %ss, %ps, H, -⟩
+    iexists sc, pk, ss, ps; iexact H
+  · iintro ⟨H, -⟩; iexact H
+  -- PbModelSize(false), owned
+  · wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold qpPmOwnC at Hown
+    icases Hown with ⟨%sc, %pk, %ss, %ps, Hown⟩
+    wp_apply (wp_SizeOwned l c sc pk ss ps false) $$ [$Hat $Hown] as %n ⟨%sc', Hown, %Hn, Hsf⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    iapply HΦ
+    unfold qpPmOwnSized
+    iexists sc', pk, ss, ps
+    iframe Hown Hsf
+    ipureintro; exact fun h => (Hn h).2
+  -- PbModelSize(false), frozen
+  · wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false (fun h => by cases h)) $$ [$Hat $Hro] as %n ⟨-, Hfr⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    iapply HΦ
+    iframe Hro
+    iapply Hfr
+    ipureintro; first | rfl | trivial
+  -- PbModelSize(true), owned
+  · wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold qpPmOwnSized at Hown
+    icases Hown with ⟨%sc, %pk, %ss, %ps, Hown, %Hsc, #Hsf⟩
+    wp_apply (wp_SizeOwned l c sc pk ss ps true) $$ [$Hat $Hown] as %n ⟨%sc', Hown, %Hn, -⟩
+    · simp only [↓reduceIte]; iframe Hsf; try (ipureintro; exact Hsc)
+    iapply HΦ
+    unfold qpPmOwnSized
+    iexists sc', pk, ss, ps
+    iframe Hown Hsf
+    ipureintro; exact fun h => (Hn h).2
+  -- PbModelSize(true), frozen
+  · wp_start_folded as ⟨#Hro, #Hfr⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    ihave Hfr' : (if true = true then qpPmFresh (GF := GF) l c else True) $$ []
+    · simp only [↓reduceIte]; iexact Hfr
+    wp_apply (wp_Size l c true true (fun _ => rfl)) $$ [$Hat $Hro $Hfr'] as %n -
+    iapply HΦ
+    iframe Hro Hfr
+  -- PbModelAppend(b, true), owned
+  · intro b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold qpPmOwnSized at Hown
+    icases Hown with ⟨%sc, %pk, %ss, %ps, Hown, -, #Hsf⟩
+    iunfold qpPmOwnP at Hown
+    icases Hown with ⟨%sv, Hl, %Hv, #Hh, ⟨%ds, HS⟩, #Hks, ⟨%du, HUs⟩⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hX1, hX2, hpk, hX3, hss, hsc, Huf⟩ := Hv
+    rcases sv with ⟨st, SC, us, X1, X2, PK, X3, SS⟩
+    simp only at hX1 hX2 hpk hX3 hss hsc
+    subst X1 X2 PK X3 SS SC
+    iStructNamed Hl
+    wp_apply (wp_Append l (DFrac.own 1) ds du pk ss ps us c b bs true Hl0)
+      $$ [$Hat $Sender $Index $P $S $DecidedSlots $HS $Hh $Hks $unknownFields $HUs $Hb $Hcap]
+      as %b' %err ⟨Sender, Index, P, S, DecidedSlots, HS, HU, HUs, Hr⟩
+    · simp only [↓reduceIte]; iexact Hsf
+    iapply HΦ
+    isplitr [Hr]
+    · unfold qpPmOwnC qpPmOwnP
+      iexists sc, pk, ss, ps
+      iexists (raxos.replica.src.ProposerMessage.mk st sc us c.sender c.index pk c.s ss)
+      isplitl [state Sender Index P S DecidedSlots HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitr
+      · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, Huf⟩
+      iframe Hh Hks
+      isplitl [HS]
+      · iexists ds; iexact HS
+      iexists du; iexact HUs
+    iintro %He
+    ihave ⟨Hb, Hcap, -⟩ := Hr $$ %He
+    iframe
+    try (ipureintro; trivial)
+  -- PbModelAppend(b, true), frozen
+  · intro b bs
+    wp_start_folded as ⟨⟨#Hro, #Hfr⟩, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    ihave #Hro' := Hro
+    iunfold qpPmRoC at Hro
+    icases Hro with ⟨%Hl, #Hsubs, #Hpb, -⟩
+    iunfold qpPmSubs at Hsubs
+    icases Hsubs with ⟨%pk, %ss, %ps, #HT, #HI, #HH, #HS0, #HP, #HS, #Hh, #Hks⟩
+    ihave #Hsf := qpPmFresh_sub l c pk ss ps $$ HH HP HS Hfr
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard DFrac.discard pk ss ps us c b bs true Hl)
+      $$ [$Hat $HT $HI $HH $HS0 $HP $HS $Hh $Hks $HU $HUs $Hb $Hcap]
+      as %b' %err ⟨-, -, -, -, -, -, -, -, Hr⟩
+    · simp only [↓reduceIte]; iexact Hsf
+    iapply HΦ
+    iframe Hro'
+    iintro %He
+    ihave ⟨Hb, Hcap, -⟩ := Hr $$ %He
+    iframe
+    try (ipureintro; trivial)
 
 end proof
 

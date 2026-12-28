@@ -34,10 +34,15 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
 def idTokG (γid : GName) (id : w64) : IProp GF :=
   ghostMapElem (K := w64) (V := Unit) γid id (DFrac.own 1) ()
 
-/-- A `StringValue`'s wire part (`pbStringValue`'s, `pbStringValueS`'s). -/
-abbrev strWireG : ProtoWire :=
+/-- A `StringValue` request's wire part (`pbStringValue`'s). -/
+abbrev strReqWireG : ProtoWire :=
   ⟨google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty, GoString, stringValueTree,
-    inferInstance, none⟩
+    inferInstance, some stringValueReqEnc⟩
+
+/-- A `StringValue` reply's or stream message's wire part (`pbStringValueR`'s, `pbStringValueS`'s). -/
+abbrev strRepWireG : ProtoWire :=
+  ⟨google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty, GoString, stringValueTree,
+    inferInstance, some stringValueRepEnc⟩
 
 /-- `upAt` at a `StringValue` stream, over the global ghost state. -/
 def upAtG (γ : StreamNames) (i : Nat) (m : GoString) : IProp GF := monoListIdxOwn γ.up i m
@@ -81,15 +86,15 @@ def strmSpecG (dn : GrpcMd → StreamNames → Nat → GoString → IProp GF) :
 
 /-- **The service's table over the global ghost state** (`drvSvc`'s). -/
 def drvSvcG (γid : GName) : GrpcSvc GF := fun name =>
-  if name = echoName then some (.unary ⟨strWireG, strWireG, echoSpecG γid, false⟩)
-  else if name = failName then some (.unary ⟨strWireG, strWireG, failSpecG, false⟩)
-  else if name = metaName then some (.unary ⟨strWireG, strWireG, metaSpecG, false⟩)
+  if name = echoName then some (.unary ⟨strReqWireG, strRepWireG, echoSpecG γid, false⟩)
+  else if name = failName then some (.unary ⟨strReqWireG, strRepWireG, failSpecG, false⟩)
+  else if name = metaName then some (.unary ⟨strReqWireG, strRepWireG, metaSpecG, false⟩)
   else if name = serverStreamName then
-    some (.stream ⟨strWireG, strWireG, ssUpG, ssDnG, strmSpecG ssDnG⟩)
+    some (.stream ⟨strRepWireG, strRepWireG, ssUpG, ssDnG, strmSpecG ssDnG⟩)
   else if name = clientStreamName then
-    some (.stream ⟨strWireG, strWireG, csUpG, csDnG, strmSpecG csDnG⟩)
+    some (.stream ⟨strRepWireG, strRepWireG, csUpG, csDnG, strmSpecG csDnG⟩)
   else if name = bidiName then
-    some (.stream ⟨strWireG, strWireG, biUpG, biDnG, strmSpecG biDnG⟩)
+    some (.stream ⟨strRepWireG, strRepWireG, biUpG, biDnG, strmSpecG biDnG⟩)
   else none
 
 end global

@@ -39,6 +39,23 @@ abbrev DowngradeInfo.PbModelAppend.spec : Prop :=
       l.[etcdserverpb.DowngradeInfo, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ downgradeInfoEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
 
+/-- **At any content and any size-cache state**: if the method returns `nil`, exactly the content's encoding was appended, and the
+content marshals. -/
+abbrev DowngradeInfo.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (us : GoSlice) (c : DowngradeInfoC) (b : GoSlice) (bs : List w8)
+    (cached : Bool),
+  l ≠ null →
+  {{ downgradeInfoFields (GF := GF) l dq c ∗
+      l.[etcdserverpb.DowngradeInfo, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.DowngradeInfo.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      downgradeInfoFields l dq c ∗
+      l.[etcdserverpb.DowngradeInfo, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗
+        b' ↦* (bs ++ downgradeInfoEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ ⌜downgradeInfoStrOk c⌝) }}
+
 end spec
 
 end EtcdGrove

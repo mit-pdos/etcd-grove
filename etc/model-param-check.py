@@ -4,7 +4,7 @@
 Runs `etc/ModelParamCheck.lean` (see its header for the rules) on the root modules of
 `etc/tcb-report.py` (every `Link`/`MainLinked`/`Results` module, in the groups
 `etc/proof_roots.py` imports together), with the modules declaring a registration added to the
-main group, and its selftests (rule 6's negative tests) on the registration modules alone. Then:
+main group, and its selftests (rule 6's negative tests) on the registration modules and `SELFTEST_MODULES`. Then:
 
 - every `hit` not covered (rule 1), `atom` (rule 2), bad `reg` (rules 3, 4) or bad `sat` (rule 7)
   is a failure, but for the pair entries of `etc/model-param-allow.txt` (`judge_pairs`: a returned
@@ -17,7 +17,8 @@ main group, and its selftests (rule 6's negative tests) on the registration modu
   files are the translations `etc/goose.py --check` checks);
 - every selftest must behave as declared (refused, or the one that must pass), and the pair
   entries' selftests too (`PAIR_SELFTESTS`, on the `PAIRTESTS` declarations' lines);
-- exactly `MIN_REGS` registrations, each with its `Sat` theorem.
+- registration axioms are permanently retired. New message types must prove `CodecOk`;
+- the marshal laws (`PbExactOk`, `PbExactSeqOk`) in no trusted statement but through `CodecOk` (`exact`, `exactwalk` lines).
 
     etc/model-param-check.py [--json FILE] [--reuse] [--no-cache] [--cache-dir DIR] [-v]
 
@@ -51,7 +52,7 @@ File hashes are memoized per worktree (`.lake/model-param-hashes.json`) by path,
 mtime and ctime. An entry is written to a temporary file and renamed into place (concurrent runs
 are safe: the last rename wins, with the same content), carries the SHA-256 of its body, and is
 used only if that matches; a failed run is never cached. The judging below (rules, `satax`
-against the `Code/` files, the selftests' reasons, `MIN_REGS`) takes seconds and always runs.
+against the `Code/` files, the selftests' reasons, the absence of registrations) takes seconds and always runs.
 
 `etc/gates.sh` (and so `etc/land.sh`) uses the cache. `--no-cache` runs every Lean run afresh
 (neither reads nor writes the cache): for a suspicious result, and for CI if it ever runs this
@@ -74,21 +75,6 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(ROOT, "etc"))
 import proof_roots  # noqa: E402
 
-MIN_REGS = 19  # - 2 (#102): both Snapshot streams use their verified codecs
-# 21: - 27 (2026-12-28): twenty-seven replies, whose models are proved to be protobuf's codec (MsgCodecLinked.lean, MaintRepCodec.lean)
-# 48: - 34 (K-a2, 2026-12-28): `Put`'s two and thirty-two more requests, whose models are proved to be protobuf's codec (MsgCodecLinked.lean)
-# 82: + 2 Snapshot stream registrations (#102 item 2)
-# 80: + 2 Downgrade (request and response, #102 item 10); 78: + 10 auth queries (UserGet, UserList, RoleGet, RoleList, AuthStatus request and response, #102 item 5); 68: + 2 Status (request and response, #101 items 4/10); 66: + the RangeStream stream registrations (pbRangeRequestST_reg, pbRangeStreamResponseT_reg, #101 item 7)
-# 64: + 12 Auth admin registrations (AuthDisable, UserDelete, UserChangePassword, UserRevokeRole,
-# RoleRevokePermission, RoleDelete request and response, #101 item 6); + 6 gRPC Maintenance registrations
-# (Defragment, HashKV, Alarm request and response, #98); + 2 MoveLeader (request and response, #101 item 10)
-# (#37 S5, 2026-12-03) - pbRecordC_reg, pbSnapC_reg, pbHsC_reg, pbEntryC_reg, pbMessageC_reg,
-# raxos.msg.pbClientBatchC_reg (deleted: the specs take PbCodecOk, proved;
-# rule 7 at pbModelOf goes with its registrations, notes/decisions.md "The protobuf registry retired")
-# + the WAL pbRecordC_reg, pbSnapC_reg (2026-11-15); + pbHsC_reg (wal-item3, 2026-11-21); + the gRPC driver's
-# StringValue pbStringValueT_reqReg, pbStringValueRT_repReg, pbStringValueST_reqReg, pbStringValueST_repReg (2026-11-25);
-# + QuePaxa's ClientBatch pbClientBatchC_reg (quepaxa-port, 2026-12-02); + QuePaxa's six Consensus
-# messages pb*T_reqReg/pb*T_repReg (quepaxa-port's switch, plan §9 axioms 3-8, 2026-12-02)
 ALLOW = os.path.join(ROOT, "etc", "model-param-allow.txt")
 # a registry's model types (an R1 hit's `type`): the families a pair entry's registry accepts. A unary
 # registry also accepts `ProtoWire` (phase 7 S2's interface, 2026-11-24): a service table's entry holds
@@ -128,6 +114,12 @@ CACHE_TAG = "model-param"
 from lean_cache import NoCache, KeyContext, cache_get, cache_put  # noqa: E402
 
 
+# The modules of the two models the selftests are written over (etc/ModelParamCheck.lean's `SELFTESTS`): the
+# selftests' run imports them whether or not they still hold a registration.
+SELFTEST_MODULES = ("Proof.go_etcd_io.etcd.client.v3.PerTypeKV",
+                    "Proof.go_etcd_io.etcd.client.v3.PerTypeKVReplies")
+
+
 def run(json_path, cache_dir=None):
     """Run etc/ModelParamCheck.lean on every group (from the cache when `cache_dir` is given);
     returns (runs from the cache, runs)."""
@@ -141,7 +133,7 @@ def run(json_path, cache_dir=None):
         runs.append([])
         main = runs[-1]
     main.extend(m for m in regs if m not in main)
-    jobs = [(mods, False) for mods in runs] + [(regs, True)]
+    jobs = [(mods, False) for mods in runs] + [(sorted({*regs, *SELFTEST_MODULES}), True)]
     ctx = None
     if cache_dir is not None:
         try:
@@ -404,6 +396,7 @@ def main():
     fails.update(allow_bad)
     regs, sats = {}, collections.defaultdict(set)
     axioms = set()
+    exact_walked = 0
     selftests = []
     for o in objs:
         t = o["t"]
@@ -424,6 +417,10 @@ def main():
                     not code_line_ok(o["module"], o["axiom"]):
                 fails.add(f"rule 7: {o['theorem']} rests on {o['axiom']}, not an axiom line of "
                           f"{o['module']}")
+        elif t == "exact":
+            fails.add(f"marshal law: {o['name']}: {o['bad']}")
+        elif t == "exactwalk":
+            exact_walked += o["n"]
         elif t == "selftest":
             selftests.append(o)
     # each refusal must be for its intended reason (a substring of the refusing line)
@@ -438,13 +435,22 @@ def main():
            "an unbounded membership binder": '"t":"atom"',
            "a Sat theorem over an Empty binder": "no theorem of type",
            "a Sat theorem over a hand-written False Assumptions": "no theorem of type",
-           "a wireLen witness of wireLen m - wireLen m": "wireLen"}
+           "a wireLen witness of wireLen m - wireLen m": "wireLen",
+           "a marshal law outside": '"t":"exact"'}
+    # This registration must satisfy all the former rules. Rejecting it for
+    # malformed syntax or a missing Sat proof would not test retirement.
+    fresh = [st for st in selftests if st["name"] == "a single fresh registration with a valid Sat proof"]
+    if len(fresh) != 1 or not fresh[0].get("refused") or " | " in fresh[0].get("by", "") or \
+            "registration axioms are retired" not in fresh[0].get("by", ""):
+        fails.add("selftest: expected just the retirement error for a single valid registration")
     for st in selftests:
         for k, w in why.items():
             if st["name"].startswith(k) and st.get("refused") and w not in st.get("by", ""):
                 fails.add(f"selftest refused for another reason: {st['name']} ({st.get('by', '')[:200]})")
         if not st["ok"]:
             fails.add(f"selftest failed: {st['name']} ({st.get('why', st.get('by', ''))})")
+    if exact_walked == 0:
+        fails.add("marshal law: no trusted statement was walked")
     if len(selftests) == 0:
         fails.add("no selftest ran")
     if not any(o["t"] == "pairtests" and o.get("ok") for o in objs):
@@ -454,9 +460,8 @@ def main():
     for name, ok, why in pair_st:
         if not ok:
             fails.add(f"selftest failed: {name} ({why})")
-    if len(regs) != MIN_REGS:
-        fails.add(f"count: {len(regs)} registrations, {MIN_REGS} expected (update MIN_REGS with a new instance)")
-    for r in regs:
+    for r in sorted(regs):
+        fails.add(f"registration axiom {r} is forbidden (prove the codec instead)")
         if not sats.get(r):
             fails.add(f"rule 7: {r} has no Sat theorem")
     if a.v:
@@ -469,8 +474,8 @@ def main():
         for f in sorted(fails):
             print("  " + f)
         sys.exit(1)
-    print(f"model-param: ok ({len(axioms)} trusted statements walked, {len(regs)} registrations "
-          f"each with its Sat theorem, {n_paired} finding(s) accepted by {len(pairs)} pair entries, "
+    print(f"model-param: ok ({len(axioms)} trusted statements walked, {len(regs)} registration axioms, "
+          f"{n_paired} finding(s) accepted by {len(pairs)} pair entries, "
           f"{len(selftests) + len(pair_st)} selftests{cached})")
 
 

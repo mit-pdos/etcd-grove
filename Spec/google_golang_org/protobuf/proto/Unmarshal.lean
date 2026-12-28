@@ -1,6 +1,6 @@
 /-
-`proto.Unmarshal` on an `mvccpb.KeyValue`: the trust boundary (`google.golang.org/protobuf` is
-names-only; the encoding `kvEncode` is opaque, `Model.lean`). Lean-first.
+`proto.Unmarshal` of a stored `mvccpb.KeyValue` (`Model.lean`'s `kvEncode`), as mvcc's reads decode it: proved over the
+protobuf model's code and the type's generated codec (an axiom until 2026-12-28). Lean-first.
 -/
 module
 

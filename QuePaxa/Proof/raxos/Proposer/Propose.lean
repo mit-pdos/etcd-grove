@@ -581,9 +581,6 @@ theorem Proposer.handleProposeRequest.wp_proof [ExtSemantics clockExt] [ClockSem
             show Pv.ThreadId' = x.ThreadId' by rw [Hxeq, hPc]]
           iexact Hpr1r
         ihave #Hpr1o := optS_some (pmPropS (GF := GF)) _ _ $$ Hpr1
-        imod pbProposerMessageT_send_intro «$a1_ptr» _ _ sps ds' ?litq1 $$ [$Hpkg $«$a1» $Hpr1o $Hsps $Hspsr]
-          with #Hreq1
-        case litq1 => exact ⟨rfl, rfl⟩
         ihave #Hb0 : ([∗list] b ∈ ([] : List Batch), batchReg γ b.id b) $$ []
         · iapply BigSepL.bigSepL_nil.2; iempintro
         imod prop_pm_wire γ (sint.Z pv.name') (sint.Z msg.instance') (sint.Z Sw) k
@@ -593,6 +590,9 @@ theorem Proposer.handleProposeRequest.wp_proof [ExtSemantics clockExt] [ClockSem
           (sint.Z x.Priority') Pval.pid Pval.tid Pval.ids [] ds' (i64Ok_sintC _) (i64Ok_sintC _)
           (i64Ok_sintC _) (i64Ok_sintC _) (by rw [← HPf.2.1]; exact i64Ok_sintC _)
           (by rw [← HPf.2.2]; exact i64Ok_sintC _) Hwire.2 (by simp) Hdsl.2
+        imod pbProposerMessageT_send_intro «$a1_ptr» _ _ sps ds' ?litq1 Hpmok $$ [$Hpkg $«$a1» $Hpr1o $Hsps $Hspsr]
+          with #Hreq1
+        case litq1 => exact ⟨rfl, rfl⟩
         rw [Hprc]
         wp_auto
         wp_apply consensusClient.ESP.wp_proof γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» ⟨sint.Z pv.name',
@@ -650,9 +650,6 @@ theorem Proposer.handleProposeRequest.wp_proof [ExtSemantics clockExt] [ClockSem
             ihave #Hnil := ownSlice_nil (V := Loc) (GF := GF) DFrac.discard
             ihave #Hnil2 : repListS (pmSlotS (GF := GF)) [] [] $$ []
             · iapply repList_nil
-            imod pbProposerMessageT_send_intro «$a1_ptr» _ _ [] [] ?litq2
-              $$ [$Hpkg $«$a1» $Hpr2o $Hnil $Hnil2] with #Hreq2
-            case litq2 => exact ⟨rfl, rfl⟩
             ihave #Hd0 : ([∗list] d ∈ ([] : List DSlot), decided γ d.index d.ids) $$ []
             · iapply BigSepL.bigSepL_nil.2; iempintro
             imod prop_pm_wire γ (sint.Z pv.name') (sint.Z msg.instance') (sint.Z Sw) k
@@ -662,6 +659,9 @@ theorem Proposer.handleProposeRequest.wp_proof [ExtSemantics clockExt] [ClockSem
               (sint.Z x.Priority') Pval.pid Pval.tid Pval.ids bsP [] (i64Ok_sintC _) (i64Ok_sintC _)
               (i64Ok_sintC _) (i64Ok_sintC _) (by rw [← HPf.2.1]; exact i64Ok_sintC _)
               (by rw [← HPf.2.2]; exact i64Ok_sintC _) Hwire.2 HPfit (by simp)
+            imod pbProposerMessageT_send_intro «$a1_ptr» _ _ [] [] ?litq2 Hpmok
+              $$ [$Hpkg $«$a1» $Hpr2o $Hnil $Hnil2] with #Hreq2
+            case litq2 => exact ⟨rfl, rfl⟩
             rw [Hprc]
             wp_auto
             wp_apply consensusClient.ESP.wp_proof γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» ⟨sint.Z pv.name',
@@ -723,9 +723,6 @@ theorem Proposer.handleProposeRequest.wp_proof [ExtSemantics clockExt] [ClockSem
           show Pv.ThreadId' = x.ThreadId' by rw [Hxeq, hPc]]
         iexact Hprr
       ihave #Hpro := optS_some (pmPropS (GF := GF)) _ _ $$ Hpr
-      imod pbProposerMessageT_send_intro «$a1_ptr» _ _ sps ds' ?litq3 $$ [$Hpkg $«$a1» $Hpro $Hsps $Hspsr]
-        with #Hreq
-      case litq3 => exact ⟨rfl, rfl⟩
       imod prop_pm_wire γ (sint.Z pv.name') (sint.Z msg.instance') (sint.Z Sw) k
         (sint.Z x.Priority') Pval.pid Pval.tid Pval.ids bsP ds' HPlen Hdsl.1
         $$ Hinv Hsend HPreg Hdec with %Hwire
@@ -733,6 +730,9 @@ theorem Proposer.handleProposeRequest.wp_proof [ExtSemantics clockExt] [ClockSem
         (sint.Z x.Priority') Pval.pid Pval.tid Pval.ids bsP ds' (i64Ok_sintC _) (i64Ok_sintC _)
         (i64Ok_sintC _) (i64Ok_sintC _) (by rw [← HPf.2.1]; exact i64Ok_sintC _)
         (by rw [← HPf.2.2]; exact i64Ok_sintC _) Hwire.2 HPfit Hdsl.2
+      imod pbProposerMessageT_send_intro «$a1_ptr» _ _ sps ds' ?litq3 Hpmok $$ [$Hpkg $«$a1» $Hpro $Hsps $Hspsr]
+        with #Hreq
+      case litq3 => exact ⟨rfl, rfl⟩
       rw [Hprc]
       wp_auto
       wp_apply consensusClient.ESP.wp_proof γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» ⟨sint.Z pv.name',

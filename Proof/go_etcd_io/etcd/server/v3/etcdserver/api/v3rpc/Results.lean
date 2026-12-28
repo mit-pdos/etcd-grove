@@ -2862,7 +2862,7 @@ theorem etcd_watchMethodOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       iexists md
       ihave #Hmd' := Heq $$ %md Hmd
       iframe Hmd' HSpec
-    iapply (watch_handler pbWatchRequestU pbWatchResponse (watchUp R)
+    iapply (watch_handler pbWatchRequestU pbWatchResponseU (watchUp R)
       (fun md => watchSpec R W (auth.mdTokenOf md))
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.watchServer.ty, #p⟩
       iprop(mvcc.api.mvccReaders W.γm 1 ∗ levelTok v3rpc.ctxErrLvl) γs Dn ci' cd' st' rfl rfl hset)
@@ -2954,7 +2954,7 @@ theorem etcd_watch_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     srvRunN γ₂ γ₃ (srvLeadTimeReader R.s) iprop(srvReadReader R.s γr ∗ srvBemuReader R.s) h1 h2 Htb HT
     hset $$ [Hpb Hinit Hws HW Hics HicW Hp2 Hp3]
   · iframe #
-  ihave #Hrun := srvStreamRunOk_of_pools (Req := pbWatchRequestU) (Rep := pbWatchResponse)
+  ihave #Hrun := srvStreamRunOk_of_pools (Req := pbWatchRequestU) (Rep := pbWatchResponseU)
     R.s R.E γr (@! etcdserverpb._Watch_Watch_Handler)
     (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.watchServer.ty) #p) (ics ++ [icW])

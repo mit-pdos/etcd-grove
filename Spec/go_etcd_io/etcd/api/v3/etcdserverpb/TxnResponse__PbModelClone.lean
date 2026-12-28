@@ -1,6 +1,6 @@
 /-
 `(*etcdserverpb.TxnResponse).PbModelClone()` (#37 S4.3 batch E): a frozen `TxnResponse` (or nil) cloned: a new
-owned one holding its content (`txnRespOwnC`), its sub-messages frozen. Lean-first.
+one holding its content, owned whole (`txnRespDecC`). Lean-first.
 -/
 module
 
@@ -29,7 +29,7 @@ abbrev TxnResponse.PbModelClone.spec : Prop :=
   {{ (i : GoInterface), RET #i;
       if l = null then ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.TxnResponse.ty) #l⌝
       else ∃ l' : Loc, ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.TxnResponse.ty) #l'⌝ ∗
-        txnRespOwnC l' t }}
+        txnRespDecC l' t }}
 
 end spec
 

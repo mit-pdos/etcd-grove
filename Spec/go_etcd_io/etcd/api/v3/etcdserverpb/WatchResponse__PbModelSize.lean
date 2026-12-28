@@ -41,31 +41,31 @@ abbrev WatchResponse.PbModelSize.spec : Prop :=
     (App (Val (l @!! go.GoType.PointerType etcdserverpb.WatchResponse.ty @!! go!"PbModelSize"))
       (Val #cached))
   {{ (n : w64), RET #n; ⌜watchRespSize c < 2 ^ 63 → sint.Z n = watchRespSize c⌝ ∗
-      (⌜cached = false ∧ watchRespSize c < 2 ^ 63⌝ -∗ watchRespFresh l c) }}
+      (⌜cached = false⌝ -∗ watchRespFresh l c) }}
 
 /-- See the file header. -/
 abbrev WatchResponse.PbModelSize.specOwned : Prop :=
   ∀ (l : Loc) (c : WatchRespC) (sc : w32) (ph : Loc) (ss : GoSlice) (ps : List Loc)
     (cached : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ watchRespOwnP (GF := GF) l c sc ph ss ps ∗
-      (if cached then ⌜sc = cacheStore (watchRespSize c)⌝ ∗ watchRespSubFresh ph ps c else True) }}
+      (if cached then ⌜watchRespSize c < 2 ^ 63 → sc = cacheStore (watchRespSize c)⌝ ∗ watchRespSubFresh ph ps c else True) }}
     (App (Val (l @!! go.GoType.PointerType etcdserverpb.WatchResponse.ty @!! go!"PbModelSize"))
       (Val #cached))
   {{ (n : w64), RET #n; ∃ sc' : w32, watchRespOwnP l c sc' ph ss ps ∗
       ⌜watchRespSize c < 2 ^ 63 → sint.Z n = watchRespSize c ∧ sc' = cacheStore (watchRespSize c)⌝ ∗
-      (⌜watchRespSize c < 2 ^ 63⌝ -∗ watchRespSubFresh ph ps c) }}
+      watchRespSubFresh ph ps c }}
 
 /-- See the file header. -/
 abbrev WatchResponse.PbModelSize.specOwnedV : Prop :=
   ∀ (l : Loc) (v : etcdserverpb.WatchResponse) (c : WatchRespC) (ps : List Loc) (cached : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ watchRespOwnV (GF := GF) l v c ps ∗
-      (if cached then ⌜v.sizeCache' = cacheStore (watchRespSize c)⌝ ∗ watchRespSubFresh v.Header' ps c
+      (if cached then ⌜watchRespSize c < 2 ^ 63 → v.sizeCache' = cacheStore (watchRespSize c)⌝ ∗ watchRespSubFresh v.Header' ps c
        else True) }}
     (App (Val (l @!! go.GoType.PointerType etcdserverpb.WatchResponse.ty @!! go!"PbModelSize"))
       (Val #cached))
   {{ (n : w64), RET #n; ∃ sc' : w32, watchRespOwnV l { v with sizeCache' := sc' } c ps ∗
       ⌜watchRespSize c < 2 ^ 63 → sint.Z n = watchRespSize c ∧ sc' = cacheStore (watchRespSize c)⌝ ∗
-      (⌜watchRespSize c < 2 ^ 63⌝ -∗ watchRespSubFresh v.Header' ps c) }}
+      watchRespSubFresh v.Header' ps c }}
 
 end spec
 

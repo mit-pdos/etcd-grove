@@ -79,6 +79,30 @@ abbrev QpxDecideResponse_ClientBatch.PbModelAppend.specFail : Prop :=
       ⌜err = GoInterface.nil →
         (models_lab.pbcodec.utf8Valid c.id = true ∧ ∀ k ∈ c.msgs, models_lab.pbcodec.utf8Valid k.name = true)⌝ }}
 
+/-- `specExact`: at every size and content, with no freshness: if the method returns `nil`, `b'` is `b` with exactly
+`qpDrBatchEnc c` appended (its size check compares what a sub-message appended with the size it wrote) and `c` marshals. -/
+abbrev QpxDecideResponse_ClientBatch.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq ds du : DFrac) (ss : GoSlice) (ps : List Loc) (us : GoSlice) (c : QpDrBatchC)
+    (b : GoSlice) (bs : List w8) (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[raxos.replica.src.DecideResponse_ClientBatch, go!"Sender"] ↦{dq} c.sender ∗
+      l.[raxos.replica.src.DecideResponse_ClientBatch, go!"Id"] ↦{dq} c.id ∗
+      l.[raxos.replica.src.DecideResponse_ClientBatch, go!"Messages"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      ([∗list] p;k ∈ ps;c.msgs, qpDrSingleRoC p k) ∗
+      l.[raxos.replica.src.DecideResponse_ClientBatch, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType raxos.replica.src.DecideResponse_ClientBatch.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[raxos.replica.src.DecideResponse_ClientBatch, go!"Sender"] ↦{dq} c.sender ∗
+      l.[raxos.replica.src.DecideResponse_ClientBatch, go!"Id"] ↦{dq} c.id ∗
+      l.[raxos.replica.src.DecideResponse_ClientBatch, go!"Messages"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      l.[raxos.replica.src.DecideResponse_ClientBatch, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗
+        b' ↦* (bs ++ qpDrBatchEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
+        ⌜(models_lab.pbcodec.utf8Valid c.id = true ∧ ∀ k ∈ c.msgs, models_lab.pbcodec.utf8Valid k.name = true)⌝) }}
+
 end spec
 
 end EtcdGrove

@@ -564,7 +564,7 @@ def curRes (c : Loc) (M : v3rpc.WatchRespM) : IProp GF :=
     structFieldRef etcdserverpb.WatchResponse go!"Fragment" c ↦ M.fragment ∗
     structFieldRef etcdserverpb.WatchResponse go!"Events" c ↦ sl ∗ sl ↦*□ ps ∗
     ownSliceCap Loc sl (DFrac.own 1) ∗
-    ⌜ps.length = M.evs.length⌝ ∗ [∗list] x ∈ ps.zip M.evs, mvcc.evIs x.1 x.2)
+    ⌜ps.length = M.evs.length⌝ ∗ [∗list] x ∈ ps.zip M.evs, v3rpc.watchEvRd x.1 x.2)
 
 /-- A received response, its fields `run` never writes made read-only. -/
 theorem recv_cur (p : Loc) (m : v3rpc.WatchRespM) :
@@ -620,9 +620,7 @@ theorem curRes_rd (c : Loc) (M : v3rpc.WatchRespM) :
   iexists h, sl, ps
   iframe Hho
   iframe #
-  isplitr
-  · ipureintro; exact Hlen
-  iapply (BigSepL.bigSepL_mono (fun _ => v3rpc.evIs_watchEvRd_old _ _)) $$ Hevs
+  ipureintro; exact Hlen
 
 /-- **What `cur` holds, purely** (I-W), over the responses received `Dm`: the response being reassembled, the
 first fragment `f` (at `j0`, after a complete message) of the run of fragments with more to come that ends `Dm`, with

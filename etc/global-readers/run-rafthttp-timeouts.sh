@@ -21,9 +21,11 @@ if [ -n "$more" ]; then controls="$controls,$R.NewListener,$S/embed.StartEtcd,$S
 # clients, and the client machines of examples/etcd/dist.
 if [ -n "$nomain" ]; then
   [ -n "$more" ] && { echo "run-rafthttp-timeouts.sh: nomain and etcdmain exclude each other" >&2; exit 2; }
-  sel=
-  for p in $(cd $dir && go list -tags netgo,osusergo $pk); do
-    if ! (cd $dir && go list -tags netgo,osusergo -deps $p | grep -qx "$S/etcdmain"); then sel="$sel $p"; fi
+  sel=  # a failing `go list` stops the check: it must not count as "does not import etcdmain"
+  pkgs=$(cd $dir && go list -tags netgo,osusergo $pk) || { echo "run-rafthttp-timeouts.sh: go list $pk failed" >&2; exit 2; }
+  for p in $pkgs; do
+    deps=$(cd $dir && go list -tags netgo,osusergo -deps $p) || { echo "run-rafthttp-timeouts.sh: go list -deps $p failed" >&2; exit 2; }
+    grep -qx "$S/etcdmain" <<< "$deps" || sel="$sel $p"
   done
   [ -n "$sel" ] || { echo "== no package without etcd's main: nothing to check here (run-rafthttp-flags.sh checks the rest)"; exit 0; }
   pk=$sel

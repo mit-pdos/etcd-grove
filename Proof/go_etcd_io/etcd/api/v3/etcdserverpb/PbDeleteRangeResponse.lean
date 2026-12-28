@@ -320,6 +320,21 @@ theorem delRangeRespDecSt_freeze (l : Loc) (c : DelRangeRespC) (hu : delRangeRes
   · iexists (DFrac.own 1); iexact Hps
   iexists (DFrac.own 1); iexact HUs
 
+/-- **The decoded `*DeleteRangeResponse` holding `c`** (`PbModelC`'s `decC`): the struct and its sub-messages owned whole
+(`delRangeRespDecSt`: the decoder's and `Clone`'s own allocations), every level's unknown fields valid. The receiver may
+keep its key-values' cells (`client.delRespMsgK`). -/
+def delRangeRespDecC (l : Loc) (c : DelRangeRespC) : IProp GF :=
+  iprop(delRangeRespDecSt l c ∗ ⌜delRangeRespUfValid c⌝)
+
+open Iris.ProofMode in
+/-- **The decoded object, its sub-messages frozen, is an owned one** (`PbOwnedOk`'s first law). -/
+theorem delRangeRespDecC_own (l : Loc) (c : DelRangeRespC) (E : CoPset) :
+    delRangeRespDecC (GF := GF) l c ⊢ |={E}=> delRangeRespOwnC l c := by
+  unfold delRangeRespDecC
+  iintro ⟨H, %Hu⟩
+  iapply (delRangeRespDecSt_freeze l c Hu E)
+  iexact H
+
 open Iris.ProofMode in
 theorem delRangeRespDecSt_any (l : Loc) (c : DelRangeRespC) :
     delRangeRespDecSt (GF := GF) l c ⊢ delRangeRespAny l := by
@@ -389,7 +404,7 @@ def pbDelRangeRespM : PbModelC GF where
   wire m bs := delRangeRespDecodeC bs = some m
   eqv m m' := m = m'
   blank l := iprop(l ↦ (zero_val etcdserverpb.DeleteRangeResponse))
-  dec l m := iprop(∃ c, delRangeRespOwnC l c ∗ ⌜id c = m⌝)
+  dec l m := iprop(∃ c, delRangeRespDecC l c ∗ ⌜id c = m⌝)
   C := DelRangeRespC
   roC := delRangeRespRoC
   roC_persistent _ _ := inferInstance
@@ -404,7 +419,7 @@ def pbDelRangeRespM : PbModelC GF where
     ihave %Hu := delRangeRespRoC_valid l c $$ H
     ipureintro
     exact (delRangeRespLevels_valid c).2 Hu
-  decC := delRangeRespOwnC
+  decC := delRangeRespDecC
   decC_dec l c _ := by
     iintro H
     iexists c
@@ -431,7 +446,7 @@ def pbDelRangeRespO : PbOwned (pbDelRangeRespC (GF := GF)) where
 @[simp] theorem pbDelRangeRespC_roC : (pbDelRangeRespC (GF := GF)).data.roC = delRangeRespRoC := rfl
 @[simp] theorem pbDelRangeRespC_size : (pbDelRangeRespC (GF := GF)).data.size = delRangeRespSize := rfl
 @[simp] theorem pbDelRangeRespC_decC (l : Loc) (c : DelRangeRespC) :
-    (pbDelRangeRespC (GF := GF)).data.decC l c = delRangeRespOwnC l c := rfl
+    (pbDelRangeRespC (GF := GF)).data.decC l c = delRangeRespDecC l c := rfl
 @[simp] theorem pbDelRangeRespC_blank (l : Loc) :
     (pbDelRangeRespC (GF := GF)).data.blank l = iprop(l ↦ (zero_val etcdserverpb.DeleteRangeResponse)) := rfl
 theorem pbDelRangeRespC_ufValid (c : DelRangeRespC) :

@@ -74,7 +74,7 @@ theorem kvDecSt_keep (p : Loc) (k : KvC) (hu : ufWire kvSchema k.uf) :
   iintro ⟨%v, Hl, Hk, Hv, %Hvs, HUs, -, Hkc⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
   rcases v with ⟨st, ks, a2, a3, a4, vs, a6, us, sc⟩
-  obtain ⟨h2, h3, h4, h6⟩ := Hvs
+  obtain ⟨h2, h3, h4, h6, -⟩ := Hvs
   simp only at h2 h3 h4 h6 ⊢
   subst h2 h3 h4 h6
   iStructNamed Hl
@@ -248,10 +248,6 @@ end defs
 
 /-! ### `DeleteRangeResponse` (its header, `Deleted` and `PrevKvs`) -/
 
-/-- **The encodings of a `*pb.DeleteRangeResponse` holding `m`** (heap-free). -/
-def delRespRepEnc : DelRespM → List w8 → Prop :=
-  wireEncRel delRespToM (fun c => delRangeRespUfValid c ∧ c.header.isSome = true) delRangeRespEnc
-
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -373,8 +369,9 @@ theorem pbDeleteRangeResponseU_codecAt (hfz : delRangeRespFreezeLaw (GF := GF)) 
     have hcc : c' = c := huniq c' trivial ((pbDelRangeRespC_ufValid c').2 hu') heq.symm
     have hs : c.header.isSome = true := by rw [← hcc]; exact hs'
     have hfz' : delRangeRespOwnC l c ⊢ |={⊤}=> delRangeRespRoC (GF := GF) l c := hfz l c
-    change delRangeRespOwnC l c ⊢ |={⊤}=> iprop(delRespMsgU l (delRespToM c) ∗ True)
+    change delRangeRespDecC l c ⊢ |={⊤}=> iprop(delRespMsgU l (delRespToM c) ∗ True)
     iintro H
+    imod (delRangeRespDecC_own l c ⊤) $$ H with H
     ihave Hr := hfz' $$ H
     imod Hr with Hr
     imodintro

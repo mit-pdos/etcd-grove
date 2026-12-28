@@ -50,6 +50,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc._
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.cmd.server.Main
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.cmd.client.Main
 public import Proof.google_golang_org.protobuf.types.known.wrapperspb.String
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueCodecOkLinked
 public import Proof.context.WithCancelBackgroundCanceled
 public import Proof.google_golang_org.grpc.StaticMethod
 public import Proof.google_golang_org.grpc.ClientConn__Invoke
@@ -133,6 +134,7 @@ theorem wp_checkErr [HasExt reflectExt] : checkErr.spec (GF := GF) (hG := hG) :=
 
 theorem wp_unary [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : svc.driverClient.unary.spec (GF := GF) (hG := hG) :=
   svc.driverClient.unary.wp_proof grpc.StaticMethod.wp_proof grpc.ClientConn.Invoke.wp_proof
+    pbStringValueUnaryOk_holds
 
 theorem wp_unary_done [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : svc.driverClient.unary.spec_done (GF := GF) (hG := hG) :=
   svc.driverClient.unary.wp_proof_done grpc.StaticMethod.wp_proof grpc.ClientConn.Invoke.wp_proof
@@ -153,16 +155,19 @@ theorem wp_ServerStreamStub [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   svc.driverClient.ServerStream.wp_proof grpc.StaticMethod.wp_proof grpc.ClientConn.NewStream.wp_proof
     grpc.GenericClientStream.Send.wp_proof grpc.GenericClientStream.Recv.wp_proof
     grpc.GenericClientStream.CloseSend.wp_proof grpc.GenericClientStream.Context.wp_proof
+    pbStringValueStreamOk_holds
 
 theorem wp_ClientStreamStub [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : svc.driverClient.ClientStream.spec (GF := GF) (hG := hG) :=
   svc.driverClient.ClientStream.wp_proof grpc.StaticMethod.wp_proof grpc.ClientConn.NewStream.wp_proof
     grpc.GenericClientStream.Send.wp_proof grpc.GenericClientStream.Recv.wp_proof
     grpc.GenericClientStream.CloseSend.wp_proof grpc.GenericClientStream.Context.wp_proof
+    pbStringValueStreamOk_holds
 
 theorem wp_BidiStub [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : svc.driverClient.Bidi.spec (GF := GF) (hG := hG) :=
   svc.driverClient.Bidi.wp_proof grpc.StaticMethod.wp_proof grpc.ClientConn.NewStream.wp_proof
     grpc.GenericClientStream.Send.wp_proof grpc.GenericClientStream.Recv.wp_proof
     grpc.GenericClientStream.CloseSend.wp_proof grpc.GenericClientStream.Context.wp_proof
+    pbStringValueStreamOk_holds
 
 theorem wp_echo [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : echo.spec (GF := GF) (hG := hG) :=
   echo.wp_proof wp_freshValue wp_checkErr wp_EchoStub wp_String _root_.Perennial.context.wp_Background
@@ -242,6 +247,7 @@ theorem wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt
       grpc.GenericServerStream.Send.wp_proof grpc.GenericServerStream.Context.wp_proof)
     (svc._Driver_Bidi_Handler.wp_proof grpc.GenericServerStream.Recv.wp_proof
       grpc.GenericServerStream.Send.wp_proof grpc.GenericServerStream.Context.wp_proof)
+    pbStringValueUnaryOk_holds pbStringValueStreamOk_holds
 
 end link
 

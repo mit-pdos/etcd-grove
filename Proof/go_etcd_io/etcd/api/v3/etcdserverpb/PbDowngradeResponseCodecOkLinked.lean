@@ -80,11 +80,24 @@ theorem pbDowngradeRespC_ownedOk_linked : PbOwnedOk (pbDowngradeRespC (GF := GF)
     DowngradeResponse.PbModelIsInit.wp_proof DowngradeResponse.PbModelIsNil.wp_proof DowngradeResponse.wp_PbModelUnmarshal
     DowngradeResponse.PbModelReset.wp_proof
 
+open models_lab.pbcodec in
+theorem DowngradeResponse.wp_PbModelAppendExact : DowngradeResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  DowngradeResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp AppendString.wp ValidString.wp
+    ResponseHeader.wp_PbModelSize
+    ResponseHeader.wp_PbModelAppend
+
+/-- **`etcdserverpb.DowngradeResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbDowngradeRespC_exactOk_linked : PbExactOk (pbDowngradeRespC (GF := GF)) pbDowngradeRespO
+    (fun c => (pbDowngradeRespC (GF := GF)).data.marshals ((pbDowngradeRespC (GF := GF)).data.modelOf c)) :=
+  pbDowngradeRespC_exactOk DowngradeResponse.wp_PbModelSize DowngradeResponse.wp_PbModelSizeOwned DowngradeResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbDowngradeRespC_codecOk_linked
 #print axioms pbDowngradeRespC_ownedOk_linked
+#print axioms pbDowngradeRespC_exactOk_linked
 
 end EtcdGrove
 end Perennial

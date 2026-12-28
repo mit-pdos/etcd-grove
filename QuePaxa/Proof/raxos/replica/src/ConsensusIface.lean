@@ -1,28 +1,31 @@
 /-
-**The interface of QuePaxa's six grpc message models** (#81 step S-B, `notes/` of the helper: LAWS.md): what
-the replica and the proposer use of `pbProposerMessageT`, `pbDecideRequestT`, `pbDecisionsT`,
-`pbRecorderResponseT`, `pbDecideResponseT` and `pbEmptyT` (`PerTypeConsensus.lean`), so that no consumer
-unfolds a model's `send`/`recv`/`recvOwn` or the `rep*` of a message that crosses gRPC.
+**The interface of QuePaxa's six grpc message models** (#81 step S-B): what the replica and the proposer use of
+`pbProposerMessageT`, `pbDecideRequestT`, `pbDecisionsT`, `pbRecorderResponseT`, `pbDecideResponseT` and `pbEmptyT`
+(`*Codec.lean`), so that no consumer unfolds a model's `send`/`recv`/`recvOwn`.
 
-- **Producer laws** (`pb*T_send_intro`): a Go composite literal (`pbLit`: `state` and unknown fields zero),
-  its sub-messages in their sender form, is the model's `send`.
-- **Reader laws** (`pb*T_recv_view`): the model's `recv` (and `recvOwn`) gives the consumer's view, the
-  message's program fields (`rep*F`, `rrCopyF`: `ConsensusCodecRep.lean`).
+- **Producer laws** (`pb*T_send_intro`): a Go composite literal (`pbLit`: `state` and unknown fields zero), its
+  sub-messages in their sender form, is the model's `send`. A `ProposerMessage` and a `DecideResponse` are sent
+  well formed (`pmOk`, `batchOk`: their strings valid UTF-8, so that they marshal).
+- **Reader laws** (`pb*T_recv_view`): the model's `recv` (and `recvOwn`) gives the consumer's view, the message's
+  program fields (`rep*F`, `rrCopyF`: `ConsensusCodecRep.lean`).
 - **Sub-message sender predicates** (`pmSingleS`, `pmBatchS`, `pmSlotS`, `pmPropS`, `rrPropS`, `drSingleS`,
-  `drBatchS`, `decSlotS`), each with its producer law (`*_intro`) and view (`*_view`).
+  `drBatchS`, `decSlotS`: the instance's frozen sub-message `qp*RoC` at a content holding the value, no unknown
+  fields at any level), each with its producer law (`*_intro`) and view (`*_view`).
 
-Every statement here names only the models' fields, points-to of literals, pure values, the views and the
-sender predicates, and is proved again for the models restated over protobuf's instances
-(`ConsensusIfaceU.lean`, the `pb*TU` of the `*Codec.lean` files). At the switch, the models' texts and the
-sender predicates' bodies are replaced by those, with these proofs; the consumers do not change.
-
-The proofs here are over the old texts (`rep*` at `.discard`): a producer allocates each message's runtime
-invariant (`pt*_share`), a reader forgets it.
+The producer laws are the instances' intro laws (`*OwnC_intro`, the unknown fields `nil`: `ownSlice_nil`) with
+their freeze laws (`PbOwnFreeze*.lean`); the reader laws are the codec files' `*_fields` and `rrOwnU_copy`.
 -/
 module
 
-public import QuePaxa.Proof.raxos.replica.src.PerTypeConsensus
 public import QuePaxa.Proof.raxos.replica.src.ConsensusIfaceBase
+public import QuePaxa.Proof.raxos.replica.src.ProposerMessageCodec
+public import QuePaxa.Proof.raxos.replica.src.DecideRequestCodec
+public import QuePaxa.Proof.raxos.replica.src.DecisionsCodec
+public import QuePaxa.Proof.raxos.replica.src.RecorderResponseCodec
+public import QuePaxa.Proof.raxos.replica.src.DecideResponseCodec
+public import QuePaxa.Proof.raxos.replica.src.EmptyCodec
+public import QuePaxa.Proof.raxos.replica.src.PbOwnFreeze
+public import QuePaxa.Proof.raxos.replica.src.PbOwnFreezeSub
 
 @[expose] public section
 
@@ -34,7 +37,7 @@ noncomputable section
 
 namespace Perennial.raxos.msg
 
-open Iris Iris.BI Iris.ProofMode Perennial.EtcdGrove
+open Iris Iris.BI Iris.ProofMode Perennial.EtcdGrove Perennial.EtcdGrove.QpxPb
 open Perennial.raxos.pure (Batch)
 open raxos.replica.src
 
@@ -44,24 +47,52 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-! ## The sub-messages' sender predicates (old bodies: shared `rep*`) -/
+/-- An optional existentially packed sub-message, unpacked. -/
+theorem optS_ex {A C : Type} (R : Loc → C → IProp GF) (f : C → A) (P : C → Prop) (l : Loc)
+    (o : Option A) :
+    optS (fun p x => iprop(∃ k, R p k ∗ ⌜f k = x ∧ P k⌝)) l o ⊢
+      ∃ ok : Option C, ⌜ok.map f = o ∧ ∀ k, ok = some k → P k⌝ ∗
+        (match ok with
+         | none => iprop(⌜l = null⌝)
+         | some k => R l k) := by
+  cases o with
+  | none =>
+    unfold optS
+    iintro H
+    iexists none
+    isplitr
+    · ipureintro; exact ⟨rfl, fun _ h => by cases h⟩
+    · iexact H
+  | some a =>
+    unfold optS
+    iintro ⟨%k, H, %Hk⟩
+    iexists (some k)
+    isplitr
+    · ipureintro; exact ⟨by simp [Hk.1], fun k' h => by cases h; exact Hk.2⟩
+    · iexact H
 
-/-- A sender's `*ProposerMessage_ClientBatch_SingleMessage` holding `s`. -/
-def pmSingleS (l : Loc) (s : GoString) : IProp GF := repPMSingle l .discard s
-/-- A sender's `*ProposerMessage_ClientBatch` holding `b`. -/
-def pmBatchS (l : Loc) (b : Batch) : IProp GF := repPMBatch l .discard b
-/-- A sender's `*ProposerMessage_DecidedSlot` holding `d`. -/
-def pmSlotS (l : Loc) (d : DSlot) : IProp GF := repPMSlot l .discard d
-/-- A sender's `*ProposerMessage_Proposal` holding `p`. -/
-def pmPropS (l : Loc) (p : Prop') : IProp GF := repProp l .discard p
-/-- A sender's `*RecorderResponse_Proposal` holding `p`. -/
-def rrPropS (l : Loc) (p : RRProp) : IProp GF := repRRProp l .discard p
-/-- A sender's `*DecideResponse_ClientBatch_SingleMessage` holding `s`. -/
-def drSingleS (l : Loc) (s : GoString) : IProp GF := repDRSingle l .discard s
-/-- A sender's `*DecideResponse_ClientBatch` holding `b`. -/
-def drBatchS (l : Loc) (b : Batch) : IProp GF := repDRBatch l .discard b
-/-- A sender's `*Decisions_DecidedSlot` holding `d`. -/
-def decSlotS (l : Loc) (d : DSlot) : IProp GF := repDecSlot l .discard d
+/-- The unknown fields of a literal: `nil`, no bytes. -/
+theorem lit_uf (uf : GoSlice) (h : uf = slice.nil) : ⊢ (uf ↦*□ ([] : List w8) : IProp GF) := by
+  subst h; exact ownSlice_nil _
+
+/-! ## The sub-messages' sender predicates -/
+
+def pmSingleS (l : Loc) (s : GoString) : IProp GF :=
+  iprop(∃ k : QpPmSingleC, qpPmSingleRoC l k ∗ ⌜k.name = s ∧ k.uf = []⌝)
+def pmBatchS (l : Loc) (b : Batch) : IProp GF :=
+  iprop(∃ k : QpPmBatchC, qpPmBatchRoC l k ∗ ⌜qpPmBatchToM k = b ∧ qpPmBatchNoUf k⌝)
+def pmSlotS (l : Loc) (d : DSlot) : IProp GF :=
+  iprop(∃ k : QpPmSlotC, qpPmSlotRoC l k ∗ ⌜qpPmSlotToM k = d ∧ k.uf = []⌝)
+def pmPropS (l : Loc) (p : Prop') : IProp GF :=
+  iprop(∃ k : QpPmPropC, qpPmPropRoC l k ∗ ⌜qpPmPropToM k = p ∧ qpPmPropNoUf k⌝)
+def rrPropS (l : Loc) (p : RRProp) : IProp GF :=
+  iprop(∃ k : QpRrPropC, qpRrPropRoC l k ∗ ⌜qpRrPropToM k = p ∧ k.uf = []⌝)
+def drSingleS (l : Loc) (s : GoString) : IProp GF :=
+  iprop(∃ k : QpDrSingleC, qpDrSingleRoC l k ∗ ⌜k.name = s ∧ k.uf = []⌝)
+def drBatchS (l : Loc) (b : Batch) : IProp GF :=
+  iprop(∃ k : QpDrBatchC, qpDrBatchRoC l k ∗ ⌜qpDrBatchToM k = b ∧ qpDrBatchNoUf k⌝)
+def decSlotS (l : Loc) (d : DSlot) : IProp GF :=
+  iprop(∃ k : QpDecSlotC, qpDecSlotRoC l k ∗ ⌜qpDecSlotToM k = d ∧ k.uf = []⌝)
 
 instance pmSingleS_persistent (l : Loc) (s : GoString) : Persistent (pmSingleS (GF := GF) l s) := by
   unfold pmSingleS; infer_instance
@@ -86,93 +117,116 @@ theorem pmSingleS_intro (l : Loc) (v : ProposerMessage_ClientBatch_SingleMessage
     (h : pbLit v.state' v.unknownFields') :
     l ↦ v ⊢ |={⊤}=> pmSingleS (GF := GF) l v.Message' := by
   iintro Hv
-  imod ptPMSingle_share ⊤ l v (by rw [h.1]; exact stateOk_zero _) $$ Hv with #Hv
+  ihave Hu := lit_uf (GF := GF) _ h.2
+  ihave Ho := qpPmSingleOwnC_intro l v .discard [] (ufWire_nil _) $$ [$Hv $Hu]
+  have hf : qpPmSingleOwnC (GF := GF) l ⟨v.Message', []⟩ ⊢ |={⊤}=> qpPmSingleRoC l ⟨v.Message', []⟩ :=
+    qpPmSingleOwnC_freeze l _ ⊤
+  imod hf $$ Ho with Hr
   imodintro
-  unfold pmSingleS repPMSingle
-  iexists v
-  iframe #
-  ipureintro; exact ⟨by rw [h.2]; rfl, rfl⟩
+  unfold pmSingleS
+  iexists _
+  iframe Hr
+  ipureintro; exact ⟨rfl, rfl⟩
 
 theorem drSingleS_intro (l : Loc) (v : DecideResponse_ClientBatch_SingleMessage)
     (h : pbLit v.state' v.unknownFields') :
     l ↦ v ⊢ |={⊤}=> drSingleS (GF := GF) l v.Message' := by
   iintro Hv
-  imod ptDRSingle_share ⊤ l v (by rw [h.1]; exact stateOk_zero _) $$ Hv with #Hv
+  ihave Hu := lit_uf (GF := GF) _ h.2
+  ihave Ho := qpDrSingleOwnC_intro l v .discard [] (ufWire_nil _) $$ [$Hv $Hu]
+  have hf : qpDrSingleOwnC (GF := GF) l ⟨v.Message', []⟩ ⊢ |={⊤}=> qpDrSingleRoC l ⟨v.Message', []⟩ :=
+    qpDrSingleOwnC_freeze l _ ⊤
+  imod hf $$ Ho with Hr
   imodintro
-  unfold drSingleS repDRSingle
-  iexists v
-  iframe #
-  ipureintro; exact ⟨by rw [h.2]; rfl, rfl⟩
+  unfold drSingleS
+  iexists _
+  iframe Hr
+  ipureintro; exact ⟨rfl, rfl⟩
 
 theorem pmBatchS_intro (l : Loc) (v : ProposerMessage_ClientBatch) (ps : List Loc) (ss : List GoString)
     (h : pbLit v.state' v.unknownFields') :
     l ↦ v ∗ v.Messages' ↦*□ ps ∗ repListS pmSingleS ps ss ⊢
       |={⊤}=> pmBatchS (GF := GF) l ⟨v.Id', sint.Z v.Sender', ss⟩ := by
   iintro ⟨Hv, #Hps, #Hss⟩
-  imod ptPMBatch_share ⊤ l v (by rw [h.1]; exact stateOk_zero _) $$ Hv with #Hv
+  ihave ⟨%ks, %Hks, Hks⟩ := (show repListS (pmSingleS (GF := GF)) ps ss ⊢ _ from
+    repList_ex qpPmSingleRoC (·.name) (·.uf = []) ps ss) $$ Hss
+  ihave Hu := lit_uf (GF := GF) _ h.2
+  ihave Ho := qpPmBatchOwnC_intro l v ps ks .discard .discard [] (ufWire_nil _) $$ [$Hv $Hps $Hks $Hu]
+  have hf : qpPmBatchOwnC (GF := GF) l ⟨v.Sender', ks, v.Id', []⟩ ⊢
+      |={⊤}=> qpPmBatchRoC l ⟨v.Sender', ks, v.Id', []⟩ := qpPmBatchOwnC_freeze l _ ⊤
+  imod hf $$ Ho with Hr
   imodintro
-  unfold pmBatchS repPMBatch
-  iexists v, ps
-  iframe #
-  isplitr
-  · ipureintro; rw [h.2]; rfl
-  isplitr
-  · ipureintro; exact ⟨rfl, rfl⟩
-  ihave Hss' := repList_mono (fun p _ x => pmSingleS p x) repPMSingle .discard .discard
-    (fun _ _ => .rfl) _ _ $$ Hss
-  iexact Hss'
+  unfold pmBatchS
+  iexists _
+  iframe Hr
+  ipureintro
+  exact ⟨by simp only [qpPmBatchToM, Hks.1], rfl, Hks.2⟩
 
 theorem drBatchS_intro (l : Loc) (v : DecideResponse_ClientBatch) (ps : List Loc) (ss : List GoString)
     (h : pbLit v.state' v.unknownFields') :
     l ↦ v ∗ v.Messages' ↦*□ ps ∗ repListS drSingleS ps ss ⊢
       |={⊤}=> drBatchS (GF := GF) l ⟨v.Id', sint.Z v.Sender', ss⟩ := by
   iintro ⟨Hv, #Hps, #Hss⟩
-  imod ptDRBatch_share ⊤ l v (by rw [h.1]; exact stateOk_zero _) $$ Hv with #Hv
+  ihave ⟨%ks, %Hks, Hks⟩ := (show repListS (drSingleS (GF := GF)) ps ss ⊢ _ from
+    repList_ex qpDrSingleRoC (·.name) (·.uf = []) ps ss) $$ Hss
+  ihave Hu := lit_uf (GF := GF) _ h.2
+  ihave Ho := qpDrBatchOwnC_intro l v ps ks .discard .discard [] (ufWire_nil _) $$ [$Hv $Hps $Hks $Hu]
+  have hf : qpDrBatchOwnC (GF := GF) l ⟨v.Sender', ks, v.Id', []⟩ ⊢
+      |={⊤}=> qpDrBatchRoC l ⟨v.Sender', ks, v.Id', []⟩ := qpDrBatchOwnC_freeze l _ ⊤
+  imod hf $$ Ho with Hr
   imodintro
-  unfold drBatchS repDRBatch
-  iexists v, ps
-  iframe #
-  isplitr
-  · ipureintro; rw [h.2]; rfl
-  isplitr
-  · ipureintro; exact ⟨rfl, rfl⟩
-  ihave Hss' := repList_mono (fun p _ x => drSingleS p x) repDRSingle .discard .discard
-    (fun _ _ => .rfl) _ _ $$ Hss
-  iexact Hss'
+  unfold drBatchS
+  iexists _
+  iframe Hr
+  ipureintro
+  exact ⟨by simp only [qpDrBatchToM, Hks.1], rfl, Hks.2⟩
 
 theorem pmSlotS_intro (l : Loc) (v : ProposerMessage_DecidedSlot) (ids : List GoString)
     (h : pbLit v.state' v.unknownFields') :
     l ↦ v ∗ v.Ids' ↦*□ ids ⊢ |={⊤}=> pmSlotS (GF := GF) l ⟨sint.Z v.Index', ids, sint.Z v.Proposer'⟩ := by
   iintro ⟨Hv, #Hids⟩
-  imod ptPMSlot_share ⊤ l v (by rw [h.1]; exact stateOk_zero _) $$ Hv with #Hv
+  ihave Hu := lit_uf (GF := GF) _ h.2
+  ihave Ho := qpPmSlotOwnC_intro l v .discard .discard ids [] (ufWire_nil _) $$ [$Hv $Hids $Hu]
+  have hf : qpPmSlotOwnC (GF := GF) l ⟨v.Index', ids, v.Proposer', []⟩ ⊢
+      |={⊤}=> qpPmSlotRoC l ⟨v.Index', ids, v.Proposer', []⟩ := qpPmSlotOwnC_freeze l _ ⊤
+  imod hf $$ Ho with Hr
   imodintro
-  unfold pmSlotS repPMSlot
-  iexists v
-  iframe #
-  ipureintro; exact ⟨by rw [h.2]; rfl, rfl, rfl⟩
+  unfold pmSlotS
+  iexists _
+  iframe Hr
+  ipureintro; exact ⟨rfl, rfl⟩
 
 theorem decSlotS_intro (l : Loc) (v : Decisions_DecidedSlot) (ids : List GoString)
     (h : pbLit v.state' v.unknownFields') :
     l ↦ v ∗ v.Ids' ↦*□ ids ⊢ |={⊤}=> decSlotS (GF := GF) l ⟨sint.Z v.Index', ids, sint.Z v.Proposer'⟩ := by
   iintro ⟨Hv, #Hids⟩
-  imod ptDecSlot_share ⊤ l v (by rw [h.1]; exact stateOk_zero _) $$ Hv with #Hv
+  ihave Hu := lit_uf (GF := GF) _ h.2
+  ihave Ho := qpDecSlotOwnC_intro l v .discard .discard ids [] (ufWire_nil _) $$ [$Hv $Hids $Hu]
+  have hf : qpDecSlotOwnC (GF := GF) l ⟨v.Index', ids, v.Proposer', []⟩ ⊢
+      |={⊤}=> qpDecSlotRoC l ⟨v.Index', ids, v.Proposer', []⟩ := qpDecSlotOwnC_freeze l _ ⊤
+  imod hf $$ Ho with Hr
   imodintro
-  unfold decSlotS repDecSlot
-  iexists v
-  iframe #
-  ipureintro; exact ⟨by rw [h.2]; rfl, rfl, rfl⟩
+  unfold decSlotS
+  iexists _
+  iframe Hr
+  ipureintro; exact ⟨rfl, rfl⟩
 
 theorem rrPropS_intro (l : Loc) (v : RecorderResponse_Proposal) (ids : List GoString)
     (h : pbLit v.state' v.unknownFields') :
     l ↦ v ∗ v.Ids' ↦*□ ids ⊢
       |={⊤}=> rrPropS (GF := GF) l ⟨sint.Z v.Priority', sint.Z v.ProposerId', sint.Z v.ThreadId', ids⟩ := by
   iintro ⟨Hv, #Hids⟩
-  imod ptRRProp_share ⊤ l v (by rw [h.1]; exact stateOk_zero _) $$ Hv with #Hv
+  ihave Hu := lit_uf (GF := GF) _ h.2
+  ihave Ho := qpRrPropOwnC_intro l v .discard .discard ids [] (ufWire_nil _) $$ [$Hv $Hids $Hu]
+  have hf : qpRrPropOwnC (GF := GF) l ⟨v.Priority', v.ProposerId', v.ThreadId', ids, []⟩ ⊢
+      |={⊤}=> qpRrPropRoC l ⟨v.Priority', v.ProposerId', v.ThreadId', ids, []⟩ :=
+    qpRrPropOwnC_freeze l _ ⊤
+  imod hf $$ Ho with Hr
   imodintro
-  unfold rrPropS repRRProp
-  iexists v
-  iframe #
-  ipureintro; exact ⟨by rw [h.2]; rfl, rfl, rfl, rfl⟩
+  unfold rrPropS
+  iexists _
+  iframe Hr
+  ipureintro; exact ⟨rfl, rfl⟩
 
 theorem pmPropS_intro (l : Loc) (v : ProposerMessage_Proposal) (ids : List GoString) (ps : List Loc)
     (bs : List Batch) (h : pbLit v.state' v.unknownFields') :
@@ -180,131 +234,81 @@ theorem pmPropS_intro (l : Loc) (v : ProposerMessage_Proposal) (ids : List GoStr
       |={⊤}=> pmPropS (GF := GF) l
         ⟨sint.Z v.Priority', sint.Z v.ProposerId', sint.Z v.ThreadId', ids, bs⟩ := by
   iintro ⟨Hv, #Hids, #Hps, #Hbs⟩
-  imod ptProp_share ⊤ l v (by rw [h.1]; exact stateOk_zero _) $$ Hv with #Hv
+  ihave ⟨%ks, %Hks, Hks⟩ := (show repListS (pmBatchS (GF := GF)) ps bs ⊢ _ from
+    repList_ex qpPmBatchRoC qpPmBatchToM qpPmBatchNoUf ps bs) $$ Hbs
+  ihave Hu := lit_uf (GF := GF) _ h.2
+  ihave Ho := qpPmPropOwnC_intro l v ids ps ks .discard .discard .discard [] (ufWire_nil _)
+    $$ [$Hv $Hids $Hps $Hks $Hu]
+  have hf : qpPmPropOwnC (GF := GF) l ⟨v.Priority', v.ProposerId', v.ThreadId', ids, ks, []⟩ ⊢
+      |={⊤}=> qpPmPropRoC l ⟨v.Priority', v.ProposerId', v.ThreadId', ids, ks, []⟩ :=
+    qpPmPropOwnC_freeze l _ ⊤
+  imod hf $$ Ho with Hr
   imodintro
-  unfold pmPropS repProp
-  iexists v, ps
-  iframe #
-  isplitr
-  · ipureintro; rw [h.2]; rfl
-  isplitr
-  · ipureintro; exact ⟨rfl, rfl, rfl⟩
-  ihave Hbs' := repList_mono (fun p _ x => pmBatchS p x) repPMBatch .discard .discard
-    (fun _ _ => .rfl) _ _ $$ Hbs
-  iexact Hbs'
+  unfold pmPropS
+  iexists _
+  iframe Hr
+  ipureintro
+  exact ⟨by simp only [qpPmPropToM, Hks.1], rfl, Hks.2⟩
 
-/-! ### Views (a sender form's program fields) -/
+/-! ### Views -/
 
 theorem pmSingleS_view (l : Loc) (s : GoString) :
     pmSingleS (GF := GF) l s ⊢ repPMSingleF l .discard s := by
-  unfold pmSingleS repPMSingle repPMSingleF
-  iintro ⟨%x, Hx, %Hu, %Hm⟩
-  ihave Hf := ptPMSingle_fields _ _ $$ Hx
-  iexists x; iframe Hf; ipureintro; exact ⟨Hu, Hm⟩
+  unfold pmSingleS
+  iintro ⟨%k, Hk, %Hk⟩
+  obtain ⟨rfl, hu⟩ := Hk
+  iapply qpPmSingleRoC_F l k hu; iexact Hk
 
 theorem drSingleS_view (l : Loc) (s : GoString) :
     drSingleS (GF := GF) l s ⊢ repDRSingleF l .discard s := by
-  unfold drSingleS repDRSingle repDRSingleF
-  iintro ⟨%x, Hx, %Hu, %Hm⟩
-  ihave Hf := ptDRSingle_fields _ _ $$ Hx
-  iexists x; iframe Hf; ipureintro; exact ⟨Hu, Hm⟩
+  unfold drSingleS
+  iintro ⟨%k, Hk, %Hk⟩
+  obtain ⟨rfl, hu⟩ := Hk
+  iapply qpDrSingleRoC_F l k hu; iexact Hk
 
 theorem pmSlotS_view (l : Loc) (d : DSlot) :
     pmSlotS (GF := GF) l d ⊢ repPMSlotF l .discard d := by
-  unfold pmSlotS repPMSlot repPMSlotF
-  iintro ⟨%x, Hx, %Hu, %Hm, Hids⟩
-  ihave Hf := ptPMSlot_fields _ _ $$ Hx
-  iexists x; iframe Hf Hids; ipureintro; exact ⟨Hu, Hm⟩
+  unfold pmSlotS
+  iintro ⟨%k, Hk, %Hk⟩
+  obtain ⟨rfl, hu⟩ := Hk
+  iapply qpPmSlotRoC_F l k hu; iexact Hk
 
 theorem decSlotS_view (l : Loc) (d : DSlot) :
     decSlotS (GF := GF) l d ⊢ repDecSlotF l .discard d := by
-  unfold decSlotS repDecSlot repDecSlotF
-  iintro ⟨%x, Hx, %Hu, %Hm, Hids⟩
-  ihave Hf := ptDecSlot_fields _ _ $$ Hx
-  iexists x; iframe Hf Hids; ipureintro; exact ⟨Hu, Hm⟩
+  unfold decSlotS
+  iintro ⟨%k, Hk, %Hk⟩
+  obtain ⟨rfl, hu⟩ := Hk
+  iapply qpDecSlotRoC_F l k hu; iexact Hk
 
 theorem rrPropS_view (l : Loc) (p : RRProp) :
     rrPropS (GF := GF) l p ⊢ repRRPropF l .discard p := by
-  unfold rrPropS repRRProp repRRPropF
-  iintro ⟨%x, Hx, %Hu, %Hm, Hids⟩
-  ihave Hf := ptRRProp_fields _ _ $$ Hx
-  iexists x; iframe Hf Hids; ipureintro; exact ⟨Hu, Hm⟩
+  unfold rrPropS
+  iintro ⟨%k, Hk, %Hk⟩
+  obtain ⟨rfl, hu⟩ := Hk
+  iapply (show qpRrPropRoC (GF := GF) l k ⊢ repRRPropF l .discard (qpRrPropToM k) from
+    optQpRrProp_fields l (some k) (fun k' h => by cases h; exact hu))
+  iexact Hk
 
 theorem pmBatchS_view (l : Loc) (b : Batch) :
     pmBatchS (GF := GF) l b ⊢ repPMBatchF l .discard b := by
-  unfold pmBatchS repPMBatch repPMBatchF
-  iintro ⟨%x, %ps, Hx, %Hu, %Hm, Hps, Hl⟩
-  ihave Hf := ptPMBatch_fields _ _ $$ Hx
-  ihave Hl := repList_mono repPMSingle repPMSingleF .discard .discard
-    (fun p s => pmSingleS_view p s) _ _ $$ Hl
-  iexists x, ps; iframe Hf Hps Hl; ipureintro; exact ⟨Hu, Hm⟩
+  unfold pmBatchS
+  iintro ⟨%k, Hk, %Hk⟩
+  obtain ⟨rfl, hu⟩ := Hk
+  iapply qpPmBatchRoC_F l k hu; iexact Hk
 
 theorem drBatchS_view (l : Loc) (b : Batch) :
     drBatchS (GF := GF) l b ⊢ repDRBatchF l .discard b := by
-  unfold drBatchS repDRBatch repDRBatchF
-  iintro ⟨%x, %ps, Hx, %Hu, %Hm, Hps, Hl⟩
-  ihave Hf := ptDRBatch_fields _ _ $$ Hx
-  ihave Hl := repList_mono repDRSingle repDRSingleF .discard .discard
-    (fun p s => drSingleS_view p s) _ _ $$ Hl
-  iexists x, ps; iframe Hf Hps Hl; ipureintro; exact ⟨Hu, Hm⟩
+  unfold drBatchS
+  iintro ⟨%k, Hk, %Hk⟩
+  obtain ⟨rfl, hu⟩ := Hk
+  iapply qpDrBatchRoC_F l k hu; iexact Hk
 
 theorem pmPropS_view (l : Loc) (p : Prop') :
     pmPropS (GF := GF) l p ⊢ repPropF l .discard p := by
-  unfold pmPropS repProp repPropF
-  iintro ⟨%x, %ps, Hx, %Hu, %Hm, Hids, Hps, Hl⟩
-  ihave Hf := ptProp_fields _ _ $$ Hx
-  ihave Hl := repList_mono repPMBatch repPMBatchF .discard .discard
-    (fun p b => pmBatchS_view p b) _ _ $$ Hl
-  iexists x, ps; iframe Hf Hids Hps Hl; ipureintro; exact ⟨Hu, Hm⟩
-
-/-! ### Ranges (the old sends' `*In` conjuncts; internal to the old proofs) -/
-
-theorem pmBatchS_in (l : Loc) (b : Batch) : pmBatchS (GF := GF) l b ⊢ ⌜batchIn b⌝ := by
-  unfold pmBatchS repPMBatch
-  iintro ⟨%x, %ps, -, -, %Hm, -, -⟩
-  ipureintro; unfold batchIn; rw [← Hm.1]; exact i64Ok_sintZ _
-
-theorem drBatchS_in (l : Loc) (b : Batch) : drBatchS (GF := GF) l b ⊢ ⌜batchIn b⌝ := by
-  unfold drBatchS repDRBatch
-  iintro ⟨%x, %ps, -, -, %Hm, -, -⟩
-  ipureintro; unfold batchIn; rw [← Hm.1]; exact i64Ok_sintZ _
-
-theorem pmSlotS_in (l : Loc) (d : DSlot) : pmSlotS (GF := GF) l d ⊢ ⌜dslotIn d⌝ := by
-  unfold pmSlotS repPMSlot
-  iintro ⟨%x, -, -, %Hm, -⟩
-  ipureintro; unfold dslotIn; rw [← Hm.1, ← Hm.2]; exact ⟨i64Ok_sintZ _, i64Ok_sintZ _⟩
-
-theorem decSlotS_in (l : Loc) (d : DSlot) : decSlotS (GF := GF) l d ⊢ ⌜dslotIn d⌝ := by
-  unfold decSlotS repDecSlot
-  iintro ⟨%x, -, -, %Hm, -⟩
-  ipureintro; unfold dslotIn; rw [← Hm.1, ← Hm.2]; exact ⟨i64Ok_sintZ _, i64Ok_sintZ _⟩
-
-theorem rrPropS_in (l : Loc) (p : RRProp) : rrPropS (GF := GF) l p ⊢ ⌜rrPropIn p⌝ := by
-  unfold rrPropS repRRProp
-  iintro ⟨%x, -, -, %Hm, -⟩
-  ipureintro; unfold rrPropIn; rw [← Hm.1, ← Hm.2.1, ← Hm.2.2]
-  exact ⟨i64Ok_sintZ _, i64Ok_sintZ _, i64Ok_sintZ _⟩
-
-theorem pmPropS_in (l : Loc) (p : Prop') : pmPropS (GF := GF) l p ⊢ ⌜propIn p⌝ := by
-  unfold pmPropS repProp
-  iintro ⟨%x, %ps, -, -, %Hm, -, -, Hl⟩
-  ihave %Hb := repList_pure repPMBatch .discard batchIn (fun p b => pmBatchS_in p b) _ _ $$ Hl
-  ipureintro; unfold propIn; rw [← Hm.1, ← Hm.2.1, ← Hm.2.2]
-  exact ⟨i64Ok_sintZ _, i64Ok_sintZ _, i64Ok_sintZ _, Hb⟩
-
-theorem optS_rrPropS_in (l : Loc) (o : Option RRProp) :
-    optS (rrPropS (GF := GF)) l o ⊢ ⌜∀ p, o = some p → rrPropIn p⌝ := by
-  cases o with
-  | none => iintro -; ipureintro; intro p hp; cases hp
-  | some q =>
-    unfold optS
-    iintro H
-    ihave %Hq := rrPropS_in _ _ $$ H
-    ipureintro; intro p hp; cases hp; exact Hq
-
-theorem optS_rrPropS_rep (l : Loc) (o : Option RRProp) :
-    optS (rrPropS (GF := GF)) l o ⊢ repOpt repRRProp l .discard o := by
-  cases o <;> (unfold optS repOpt; try unfold rrPropS) <;> iintro H <;> iexact H
+  unfold pmPropS
+  iintro ⟨%k, Hk, %Hk⟩
+  obtain ⟨rfl, hu⟩ := Hk
+  iapply qpPmPropRoC_F l k hu; iexact Hk
 
 end defs
 
@@ -319,82 +323,58 @@ variable [sem : go.Semantics]
 /-! ### Every `send` is persistent (a sender's message is frozen) -/
 
 instance pbProposerMessageT_send_persistent (l : Loc) (m : PM) :
-    Persistent ((pbProposerMessageT (GF := GF)).send l m) := pmSend_persistent l m
+    Persistent ((pbProposerMessageT (GF := GF)).send l m) := by
+  rw [pbProposerMessageT_send]; infer_instance
 instance pbDecideRequestT_send_persistent (l : Loc) (ids : List GoString) :
-    Persistent ((pbDecideRequestT (GF := GF)).send l ids) := dReqSend_persistent l ids
+    Persistent ((pbDecideRequestT (GF := GF)).send l ids) := by
+  rw [pbDecideRequestT_send]; infer_instance
 instance pbDecisionsT_send_persistent (l : Loc) (ds : List DSlot) :
-    Persistent ((pbDecisionsT (GF := GF)).send l ds) := decsSend_persistent l ds
+    Persistent ((pbDecisionsT (GF := GF)).send l ds) := by
+  rw [pbDecisionsT_send]; infer_instance
 instance pbRecorderResponseT_send_persistent (l : Loc) (r : RR) :
-    Persistent ((pbRecorderResponseT (GF := GF)).send l r) := rrSend_persistent l r
+    Persistent ((pbRecorderResponseT (GF := GF)).send l r) := by
+  rw [pbRecorderResponseT_send]; unfold rrSendU; rw [pbQpRrC_roC]; infer_instance
 instance pbDecideResponseT_send_persistent (l : Loc) (bs : List Batch) :
-    Persistent ((pbDecideResponseT (GF := GF)).send l bs) := dRespSend_persistent l bs
+    Persistent ((pbDecideResponseT (GF := GF)).send l bs) := by
+  rw [pbDecideResponseT_send]; unfold dRespSendU; rw [pbQpDecRespC_roC]; infer_instance
 instance pbEmptyT_send_persistent (l : Loc) (u : Unit) :
-    Persistent ((pbEmptyT (GF := GF)).send l u) := emptySend_persistent l
+    Persistent ((pbEmptyT (GF := GF)).send l u) := by
+  rw [pbEmptyT_send]; infer_instance
 
-/-! ### `ProposerMessage` (`ESP`'s request) -/
+/-! ### `ProposerMessage` -/
 
 theorem pbProposerMessageT_wireLen (m : PM) :
     (pbProposerMessageT (GF := GF)).wireLen m = (encPM m).length := rfl
 
-/-- **The producer's law**: a literal with its proposal (or `nil`) and its decided slots in sender form. -/
 theorem pbProposerMessageT_send_intro (l : Loc) (v : ProposerMessage) (op : Option Prop')
-    (sps : List Loc) (ds : List DSlot) (h : pbLit v.state' v.unknownFields') :
+    (sps : List Loc) (ds : List DSlot) (h : pbLit v.state' v.unknownFields')
+    (hm : pmOk ⟨sint.Z v.Sender', sint.Z v.Index', op, sint.Z v.S', ds⟩) :
     isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ l ↦ v ∗ optS pmPropS v.P' op ∗
       v.DecidedSlots' ↦*□ sps ∗ repListS pmSlotS sps ds ⊢
       |={⊤}=> (pbProposerMessageT (GF := GF)).send l
         ⟨sint.Z v.Sender', sint.Z v.Index', op, sint.Z v.S', ds⟩ := by
-  iintro ⟨#Hpkg, Hv, #Hp, #Hsps, #Hds⟩
-  ihave %Hdin := repList_pure (fun p _ x => pmSlotS p x) .discard dslotIn (fun p d => pmSlotS_in p d) _ _ $$ Hds
-  ihave %Hpin : ⌜∀ p, op = some p → propIn p⌝ $$ [Hp]
-  · cases op with
-    | none => ipureintro; intro p hp; cases hp
-    | some q =>
-      unfold optS
-      ihave %Hq := pmPropS_in _ _ $$ Hp
-      ipureintro; intro p hp; cases hp; exact Hq
-  imod ptPM_share ⊤ l v (by rw [h.1]; exact stateOk_zero _) $$ Hv with #Hv
-  imodintro
-  simp only [pbProposerMessageT]
-  unfold pmSend repPM
-  isplitr
-  · ipureintro
-    exact ⟨i64Ok_sintZ _, i64Ok_sintZ _, i64Ok_sintZ _, Hpin, Hdin⟩
-  isplitr
-  · iexact Hpkg
-  iexists v, sps
-  iframe #
-  isplitr
-  · ipureintro; rw [h.2]; rfl
-  isplitr
-  · ipureintro; exact ⟨rfl, rfl, rfl⟩
-  isplitr
-  · cases op with
-    | none => unfold optS; dsimp only; iexact Hp
-    | some q => unfold optS pmPropS; dsimp only; iexact Hp
-  ihave Hds' := repList_mono (fun p _ x => pmSlotS p x) repPMSlot .discard .discard
-    (fun _ _ => .rfl) _ _ $$ Hds
-  iexact Hds'
+  iintro ⟨-, Hv, #Hp, #Hsps, #Hds⟩
+  ihave ⟨%ok, %Hok, Hok⟩ := (show optS (pmPropS (GF := GF)) v.P' op ⊢ _ from
+    optS_ex qpPmPropRoC qpPmPropToM qpPmPropNoUf v.P' op) $$ Hp
+  ihave ⟨%ks, %Hks, Hks⟩ := (show repListS (pmSlotS (GF := GF)) sps ds ⊢ _ from
+    repList_ex qpPmSlotRoC qpPmSlotToM (·.uf = []) sps ds) $$ Hds
+  ihave Hu := lit_uf (GF := GF) _ h.2
+  ihave Hok' : optQpPmProp (GF := GF) v.P' ok $$ [Hok]
+  · cases ok <;> (unfold optQpPmProp; iexact Hok)
+  rw [← Hok.1, ← Hks.1] at hm ⊢
+  rw [pbProposerMessageT_send]
+  rw [show (⟨sint.Z v.Sender', sint.Z v.Index', ok.map qpPmPropToM, sint.Z v.S', ks.map qpPmSlotToM⟩ : PM) =
+    qpPmToM ⟨v.Sender', v.Index', ok, v.S', ks, []⟩ from rfl] at hm ⊢
+  iapply (pmSendU_of_lit (fun l c => qpPmOwnC_freeze l c ⊤) l v ok sps ks .discard .discard Hok.2 Hks.2 hm)
+  iframe
+  try iframe #
 
-/-- **The reader's law**: a decoded request's view. -/
 theorem pbProposerMessageT_recv_view (l : Loc) (m : PM) :
     (pbProposerMessageT (GF := GF)).recv l m ⊢ repPMF l .discard m := by
-  show repPM l .discard m ⊢ _
-  unfold repPM repPMF
-  iintro ⟨%x, %sps, Hx, %Hu, %Hm, HP, Hsps, Hl⟩
-  ihave Hf := ptPM_fields _ _ $$ Hx
-  ihave Hl := repList_mono repPMSlot repPMSlotF .discard .discard
-    (fun p d => pmSlotS_view p d) _ _ $$ Hl
-  iexists x, sps
-  iframe Hf Hsps Hl
-  isplitr
-  · ipureintro; exact Hu
-  isplitr
-  · ipureintro; exact Hm
-  cases m.p with
-  | none => dsimp only; iexact HP
-  | some q => dsimp only; iapply pmPropS_view; unfold pmPropS; iexact HP
+  unfold repPMF
+  exact pmMsgU_fields l m
 
-/-! ### `DecideRequest` (`FetchBatches`' request) -/
+/-! ### `DecideRequest` -/
 
 theorem pbDecideRequestT_wireLen (ids : List GoString) :
     (pbDecideRequestT (GF := GF)).wireLen ids = (encDReq ids).length := rfl
@@ -403,26 +383,19 @@ theorem pbDecideRequestT_send_intro (l : Loc) (v : DecideRequest) (ids : List Go
     (h : pbLit v.state' v.unknownFields') :
     isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ l ↦ v ∗ v.Ids' ↦*□ ids ⊢
       |={⊤}=> (pbDecideRequestT (GF := GF)).send l ids := by
-  iintro ⟨#Hpkg, Hv, #Hids⟩
-  imod ptDReq_share ⊤ l v (by rw [h.1]; exact stateOk_zero _) $$ Hv with #Hv
-  imodintro
-  simp only [pbDecideRequestT]
-  unfold dReqSend repDReq
-  isplitr
-  · iexact Hpkg
-  iexists v
-  iframe #
-  ipureintro; rw [h.2]; rfl
+  iintro ⟨-, Hv, #Hids⟩
+  ihave Hu := lit_uf (GF := GF) _ h.2
+  rw [pbDecideRequestT_send]
+  iapply (dReqMsgU_of_lit (fun l c => qpDecReqOwnC_freeze l c ⊤) l v .discard .discard ids)
+  iframe
+  try iframe #
 
 theorem pbDecideRequestT_recv_view (l : Loc) (ids : List GoString) :
     (pbDecideRequestT (GF := GF)).recv l ids ⊢ repDReqF l .discard ids := by
-  show repDReq l .discard ids ⊢ _
-  unfold repDReq repDReqF
-  iintro ⟨%x, Hx, %Hu, Hids⟩
-  ihave Hf := ptDReq_fields _ _ $$ Hx
-  iexists x; iframe Hf Hids; ipureintro; exact Hu
+  unfold repDReqF
+  exact dReqMsgU_fields l ids
 
-/-! ### `Decisions` (`InformDecision`'s request) -/
+/-! ### `Decisions` -/
 
 theorem pbDecisionsT_wireLen (ds : List DSlot) :
     (pbDecisionsT (GF := GF)).wireLen ds = (encDecs ds).length := rfl
@@ -431,35 +404,21 @@ theorem pbDecisionsT_send_intro (l : Loc) (v : Decisions) (ps : List Loc) (ds : 
     (h : pbLit v.state' v.unknownFields') :
     isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ l ↦ v ∗ v.DecidedSlots' ↦*□ ps ∗
       repListS decSlotS ps ds ⊢ |={⊤}=> (pbDecisionsT (GF := GF)).send l ds := by
-  iintro ⟨#Hpkg, Hv, #Hps, #Hds⟩
-  ihave %Hdin := repList_pure (fun p _ x => decSlotS p x) .discard dslotIn (fun p d => decSlotS_in p d) _ _ $$ Hds
-  imod ptDecs_share ⊤ l v (by rw [h.1]; exact stateOk_zero _) $$ Hv with #Hv
-  imodintro
-  simp only [pbDecisionsT]
-  unfold decsSend repDecs
-  isplitr
-  · ipureintro; exact Hdin
-  isplitr
-  · iexact Hpkg
-  iexists v, ps
-  iframe #
-  isplitr
-  · ipureintro; rw [h.2]; rfl
-  ihave Hds' := repList_mono (fun p _ x => decSlotS p x) repDecSlot .discard .discard
-    (fun _ _ => .rfl) _ _ $$ Hds
-  iexact Hds'
+  iintro ⟨-, Hv, #Hps, #Hds⟩
+  ihave ⟨%ks, %Hks, Hks⟩ := (show repListS (decSlotS (GF := GF)) ps ds ⊢ _ from
+    repList_ex qpDecSlotRoC qpDecSlotToM (·.uf = []) ps ds) $$ Hds
+  ihave Hu := lit_uf (GF := GF) _ h.2
+  rw [pbDecisionsT_send, ← Hks.1]
+  iapply (decsMsgU_of_lit (fun l c => qpDecsOwnC_freeze l c ⊤) l v ps ks .discard .discard Hks.2)
+  iframe
+  try iframe #
 
 theorem pbDecisionsT_recv_view (l : Loc) (ds : List DSlot) :
     (pbDecisionsT (GF := GF)).recv l ds ⊢ repDecsF l .discard ds := by
-  show repDecs l .discard ds ⊢ _
-  unfold repDecs repDecsF
-  iintro ⟨%x, %ps, Hx, %Hu, Hps, Hl⟩
-  ihave Hf := ptDecs_fields _ _ $$ Hx
-  ihave Hl := repList_mono repDecSlot repDecSlotF .discard .discard
-    (fun p d => decSlotS_view p d) _ _ $$ Hl
-  iexists x, ps; iframe Hf Hps Hl; ipureintro; exact Hu
+  unfold repDecsF
+  exact decsMsgU_fields l ds
 
-/-! ### `RecorderResponse` (`ESP`'s reply) -/
+/-! ### `RecorderResponse` -/
 
 theorem pbRecorderResponseT_wireLen (r : RR) :
     (pbRecorderResponseT (GF := GF)).wireLen r = (encRR r).length := rfl
@@ -470,93 +429,72 @@ theorem pbRecorderResponseT_send_intro (l : Loc) (v : RecorderResponse) (f m : O
     isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ l ↦ v ∗ optS rrPropS v.F' f ∗
       optS rrPropS v.M' m ⊢
       |={⊤}=> (pbRecorderResponseT (GF := GF)).send l ⟨sint.Z v.S', f, m, v.ClientBatchesNotFound'⟩ := by
-  iintro ⟨#Hpkg, Hv, #HF, #HM⟩
-  ihave %HFi := optS_rrPropS_in _ _ $$ HF
-  ihave %HMi := optS_rrPropS_in _ _ $$ HM
-  ihave #HF' := optS_rrPropS_rep _ _ $$ HF
-  ihave #HM' := optS_rrPropS_rep _ _ $$ HM
-  imod ptRR_share ⊤ l v (by rw [h.1]; exact stateOk_zero _) $$ Hv with #Hv
-  imodintro
-  simp only [pbRecorderResponseT]
-  unfold rrSend repRR
-  isplitr
-  · ipureintro; exact ⟨⟨i64Ok_sintZ _, HFi, HMi⟩, hb⟩
-  isplitr
-  · iexact Hpkg
-  iexists v
-  iframe #
-  ipureintro; exact ⟨by rw [h.2]; rfl, rfl, rfl⟩
+  iintro ⟨-, Hv, #HF, #HM⟩
+  ihave ⟨%ok, %Hok, Hok⟩ := (show optS (rrPropS (GF := GF)) v.F' f ⊢ _ from
+    optS_ex qpRrPropRoC qpRrPropToM (·.uf = []) v.F' f) $$ HF
+  ihave ⟨%om, %Hom, Hom⟩ := (show optS (rrPropS (GF := GF)) v.M' m ⊢ _ from
+    optS_ex qpRrPropRoC qpRrPropToM (·.uf = []) v.M' m) $$ HM
+  ihave Hu := lit_uf (GF := GF) _ h.2
+  ihave Hok' : optQpRrProp (GF := GF) v.F' ok $$ [Hok]
+  · cases ok <;> (unfold optQpRrProp; iexact Hok)
+  ihave Hom' : optQpRrProp (GF := GF) v.M' om $$ [Hom]
+  · cases om <;> (unfold optQpRrProp; iexact Hom)
+  rw [pbRecorderResponseT_send]
+  rw [← Hok.1, ← Hom.1] at hb ⊢
+  rw [show (⟨sint.Z v.S', ok.map qpRrPropToM, om.map qpRrPropToM, v.ClientBatchesNotFound'⟩ : RR) =
+    qpRrToM ⟨v.S', ok, om, v.ClientBatchesNotFound', []⟩ from rfl] at hb ⊢
+  iapply (rrSendU_of_lit l v ok om .discard Hok.2 Hom.2 hb)
+  iframe
+  try iframe #
 
 theorem pbRecorderResponseT_send_wire (l : Loc) (r : RR) :
-    (pbRecorderResponseT (GF := GF)).send l r ⊢ ⌜(encRR r).length < 2 ^ 32⌝ :=
-  rrSend_wire l r
+    (pbRecorderResponseT (GF := GF)).send l r ⊢ ⌜(encRR r).length < 2 ^ 32⌝ := by
+  rw [pbRecorderResponseT_send]
+  unfold rrSendU
+  iintro ⟨%c, -, %Hc⟩
+  ipureintro; exact Hc.2.2
 
-theorem repOpt_rrProp_view (l : Loc) (o : Option RRProp) :
-    repOpt (GF := GF) repRRProp l .discard o ⊢ repOpt repRRPropF l .discard o := by
-  cases o with
-  | none => unfold repOpt; iintro H; iexact H
-  | some p => unfold repOpt; exact rrPropS_view l p
-
-/-- **The reader's law**: the decoded reply, whose runtime fields the caller owns, is the proposer's copy. -/
 theorem pbRecorderResponseT_recv_view (l : Loc) (r : RR) :
     (pbRecorderResponseT (GF := GF)).recv l r ∗ (pbRecorderResponseT (GF := GF)).recvOwn l r ⊢
       |==> rrCopyF l r := by
-  iintro ⟨Hr, Ho⟩
-  ihave Hr' := (show (pbRecorderResponseT (GF := GF)).recv l r ⊢ rrRecv l r from .rfl) $$ Hr
-  ihave Ho' := (show (pbRecorderResponseT (GF := GF)).recvOwn l r ⊢ rrRtOwn l from .rfl) $$ Ho
-  imod rrRecv_copy l r $$ [$Hr' $Ho'] with Hc
-  unfold repRRc
-  icases Hc with ⟨%x, #Hx, %Hu, %Hs, #HF, #HM⟩
-  ihave #HF' := repOpt_rrProp_view _ _ $$ HF
-  ihave #HM' := repOpt_rrProp_view _ _ $$ HM
-  imodintro
+  iintro ⟨-, Ho⟩
+  ihave Ho' := (show (pbRecorderResponseT (GF := GF)).recvOwn l r ⊢ rrOwnU l r from .rfl) $$ Ho
   unfold rrCopyF
-  iexists x
-  iframe #
-  ipureintro; exact ⟨Hu, Hs⟩
+  iapply rrOwnU_copy
+  iexact Ho'
 
-/-! ### `DecideResponse` (`FetchBatches`' reply) -/
+/-! ### `DecideResponse` -/
 
 theorem pbDecideResponseT_wireLen (bs : List Batch) :
     (pbDecideResponseT (GF := GF)).wireLen bs = (encDResp bs).length := rfl
 
 theorem pbDecideResponseT_send_intro (l : Loc) (v : DecideResponse) (ps : List Loc) (bs : List Batch)
-    (h : pbLit v.state' v.unknownFields') (hb : (encDResp bs).length < 2 ^ 32) :
+    (h : pbLit v.state' v.unknownFields') (hb : (encDResp bs).length < 2 ^ 32) (hm : ∀ b ∈ bs, batchOk b) :
     isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ l ↦ v ∗ v.ClientBatches' ↦*□ ps ∗
       repListS drBatchS ps bs ⊢ |={⊤}=> (pbDecideResponseT (GF := GF)).send l bs := by
-  iintro ⟨#Hpkg, Hv, #Hps, #Hbs⟩
-  ihave %Hbin := repList_pure (fun p _ x => drBatchS p x) .discard batchIn (fun p b => drBatchS_in p b) _ _ $$ Hbs
-  imod ptDResp_share ⊤ l v (by rw [h.1]; exact stateOk_zero _) $$ Hv with #Hv
-  imodintro
-  simp only [pbDecideResponseT]
-  unfold dRespSend repDResp
-  isplitr
-  · ipureintro; exact ⟨Hbin, hb⟩
-  isplitr
-  · iexact Hpkg
-  iexists v, ps
-  iframe #
-  isplitr
-  · ipureintro; rw [h.2]; rfl
-  ihave Hbs' := repList_mono (fun p _ x => drBatchS p x) repDRBatch .discard .discard
-    (fun _ _ => .rfl) _ _ $$ Hbs
-  iexact Hbs'
+  iintro ⟨-, Hv, #Hps, #Hbs⟩
+  ihave ⟨%ks, %Hks, Hks⟩ := (show repListS (drBatchS (GF := GF)) ps bs ⊢ _ from
+    repList_ex qpDrBatchRoC qpDrBatchToM qpDrBatchNoUf ps bs) $$ Hbs
+  ihave Hu := lit_uf (GF := GF) _ h.2
+  rw [pbDecideResponseT_send, ← Hks.1]
+  rw [← Hks.1] at hb hm
+  iapply (dRespSendU_of_lit l v ps ks .discard .discard Hks.2 hb hm)
+  iframe
+  try iframe #
 
 theorem pbDecideResponseT_send_wire (l : Loc) (bs : List Batch) :
-    (pbDecideResponseT (GF := GF)).send l bs ⊢ ⌜(encDResp bs).length < 2 ^ 32⌝ :=
-  dRespSend_wire l bs
+    (pbDecideResponseT (GF := GF)).send l bs ⊢ ⌜(encDResp bs).length < 2 ^ 32⌝ := by
+  rw [pbDecideResponseT_send]
+  unfold dRespSendU
+  iintro ⟨%c, -, %Hc⟩
+  ipureintro; exact Hc.2.2.1
 
 theorem pbDecideResponseT_recv_view (l : Loc) (bs : List Batch) :
     (pbDecideResponseT (GF := GF)).recv l bs ⊢ repDRespF l .discard bs := by
-  show repDResp l .discard bs ⊢ _
-  unfold repDResp repDRespF
-  iintro ⟨%x, %ps, Hx, %Hu, Hps, Hl⟩
-  ihave Hf := ptDResp_fields _ _ $$ Hx
-  ihave Hl := repList_mono repDRBatch repDRBatchF .discard .discard
-    (fun p b => drBatchS_view p b) _ _ $$ Hl
-  iexists x, ps; iframe Hf Hps Hl; ipureintro; exact Hu
+  unfold repDRespF
+  exact dRespRecvU_fields l bs
 
-/-! ### `Empty` (`InformDecision`'s reply) -/
+/-! ### `Empty` -/
 
 theorem pbEmptyT_wireLen (u : Unit) :
     (pbEmptyT (GF := GF)).wireLen u = encEmpty.length := rfl
@@ -565,16 +503,12 @@ theorem pbEmptyT_send_intro (l : Loc) (v : raxos.replica.src.Empty)
     (h : pbLit v.state' v.unknownFields') :
     isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ l ↦ v ⊢
       |={⊤}=> (pbEmptyT (GF := GF)).send l () := by
-  iintro ⟨#Hpkg, Hv⟩
-  imod ptEmpty_share ⊤ l v (by rw [h.1]; exact stateOk_zero _) $$ Hv with #Hv
-  imodintro
-  simp only [pbEmptyT]
-  unfold emptySend repEmpty
-  isplitr
-  · iexact Hpkg
-  iexists v
-  iframe #
-  ipureintro; rw [h.2]; rfl
+  iintro ⟨-, Hv⟩
+  ihave Hu := lit_uf (GF := GF) _ h.2
+  rw [pbEmptyT_send]
+  iapply (emptyMsgU_of_lit l v .discard)
+  iframe
+  try iframe #
 
 end laws
 

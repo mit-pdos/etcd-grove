@@ -2,7 +2,7 @@
 **A watch response cut into fragments** (2026-12-21, `sendFragments`; SpecPlan's `fragmentsOf`/`fragPrefix`,
 `SpecPlan/Spec/.../v3rpc/ApiWatch.lean`, over the real tree's `WatchRespM`): how `sendFragments` sends a response
 (`fragmentsOf`, `fragPrefix`, pure), the response literal it is given (`watchRespLit`, owned: the premise of the reply
-model's producer law W1, `pbWatchResponse_send_intro`), and the pure lemmas its proof uses.
+model's producer law W1, `pbWatchResponseU_send_intro`), and the pure lemmas its proof uses.
 -/
 module
 
@@ -113,24 +113,25 @@ variable [sem : go.Semantics]
 
 /-- **A watch response literal at `l` holding `m`, owned** (I-W: what the send loop builds before it sends or
 fragments it): the struct at `1`, its header frozen at a content reading as `m`'s with no unknown fields, its events'
-slice at some fraction holding mvcc's events `m.evs`, no unknown fields: the premise of the reply model's producer law
-(`watchRespLit_send`, by W1 `pbWatchResponse_send_intro`). -/
+slice at some fraction holding mvcc's events `m.evs`, no unknown fields, its reason valid UTF-8: the premise of the reply model's producer law
+(`watchRespLit_send`, by W1 `pbWatchResponseU_send_intro`). -/
 def watchRespLit (l : Loc) (m : WatchRespM) : IProp GF :=
   iprop(∃ (v : etcdserverpb.WatchResponse) (hc : EtcdPb.HdrC) (ps : List Loc) (ds : DFrac),
     l ↦ v ∗ EtcdPb.hdrRoC v.Header' hc ∗ v.Events' ↦*{ds} ps ∗
     ([∗list] x ∈ ps.zip m.evs, mvcc.evIs x.1 x.2) ∗
     ⌜v.unknownFields' = slice.nil ∧ watchHdrToM hc = m.hdr ∧ hc.uf = [] ∧ v.WatchId' = m.watchId ∧
       v.Created' = m.created ∧ v.Canceled' = m.canceled ∧ v.CompactRevision' = m.compactRev ∧
-      v.CancelReason' = m.cancelReason ∧ v.Fragment' = m.fragment ∧ ps.length = m.evs.length⌝)
+      v.CancelReason' = m.cancelReason ∧ v.Fragment' = m.fragment ∧ ps.length = m.evs.length ∧
+      models_lab.pbcodec.utf8Valid m.cancelReason = true⌝)
 
 open Iris.ProofMode in
 /-- **A literal is the reply model's message** (W1). -/
 theorem watchRespLit_send (l : Loc) (m : WatchRespM) :
-    watchRespLit (GF := GF) l m ⊢ |={⊤}=> (pbWatchResponse (GF := GF)).send l m := by
+    watchRespLit (GF := GF) l m ⊢ |={⊤}=> (pbWatchResponseU (GF := GF)).send l m := by
   unfold watchRespLit
   iintro ⟨%v, %hc, %ps, %ds, Hl, Hh, Hs, Hevs, %Hp⟩
-  obtain ⟨hu, hh, hhu, h1, h2, h3, h4, h5, h6, hlen⟩ := Hp
-  iapply (pbWatchResponse_send_intro l v hc ps ds m hu hh hhu h1 h2 h3 h4 h5 h6 hlen)
+  obtain ⟨hu, hh, hhu, h1, h2, h3, h4, h5, h6, hlen, hu8⟩ := Hp
+  iapply (pbWatchResponseU_send_intro l v hc ps ds m hu hh hhu h1 h2 h3 h4 h5 h6 hlen hu8)
   iframe Hl Hh Hs Hevs
 
 open Iris.ProofMode in

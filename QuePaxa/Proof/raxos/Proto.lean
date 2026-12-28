@@ -138,7 +138,7 @@ end protos
 **The recorders' gRPC service over the main tree's gRPC specs** (step 5 of
 `notes/quepaxa-plain-plan.md` §8, "the port": `Proto.lean`'s `consensusSvc`): service `Consensus` as a
 service table (`GrpcSvc`, `Proof/google_golang_org/grpc/InvGrpcWire.lean`) whose entries are over the
-registered message models of `replica/src/PerTypeConsensus.lean` (until the switch, a byte-level
+message models of `replica/src/PerTypeConsensus.lean` (until the switch, a byte-level
 `consensusMS` over the gRPC hypotheses' `UnarySpec`):
 
 * `/Consensus/ESP` (`espSpecT γ r`): a well-formed `ProposerMessage` whose proposal was sent at its
@@ -151,7 +151,7 @@ registered message models of `replica/src/PerTypeConsensus.lean` (until the swit
 
 No handler of `Consensus` returns an error with one of `handlerDescs`' descriptions (etcd's), so the
 specs give the error continuation nothing. The table is heap-free (the wire parts are literals,
-`*Wire`; `pb*T_wire` relate them to the registered models' `.wire`), as gRPC's tables are (the same
+`*Wire`; `pb*T_wire` relate them to the models' `.wire`), as gRPC's tables are (the same
 term on both ends of a connection).
 -/
 
@@ -164,17 +164,17 @@ section wires
 variable [GooseExts] [go_gctx : GoGlobalContext]
 
 /-- `ProposerMessage`'s wire part. -/
-def pmWire : ProtoWire := ⟨ProposerMessage.ty, PM, pmTree, inferInstance, none⟩
+def pmWire : ProtoWire := ⟨ProposerMessage.ty, PM, pmTree, inferInstance, some pmReqEnc⟩
 /-- `DecideRequest`'s wire part. -/
-def dReqWire : ProtoWire := ⟨DecideRequest.ty, List GoString, dReqTree, inferInstance, none⟩
+def dReqWire : ProtoWire := ⟨DecideRequest.ty, List GoString, dReqTree, inferInstance, some dReqReqEnc⟩
 /-- `Decisions`' wire part. -/
-def decsWire : ProtoWire := ⟨Decisions.ty, List DSlot, decsTree, inferInstance, none⟩
+def decsWire : ProtoWire := ⟨Decisions.ty, List DSlot, decsTree, inferInstance, some decsReqEnc⟩
 /-- `RecorderResponse`'s wire part. -/
-def rrWire : ProtoWire := ⟨RecorderResponse.ty, RR, rrTree, inferInstance, none⟩
+def rrWire : ProtoWire := ⟨RecorderResponse.ty, RR, rrTree, inferInstance, some rrRepEnc⟩
 /-- `DecideResponse`'s wire part. -/
-def dRespWire : ProtoWire := ⟨DecideResponse.ty, List Batch, dRespTree, inferInstance, none⟩
+def dRespWire : ProtoWire := ⟨DecideResponse.ty, List Batch, dRespTree, inferInstance, some dRespRepEnc⟩
 /-- `Empty`'s wire part. -/
-def emptyWire : ProtoWire := ⟨Empty.ty, Unit, emptyTree, inferInstance, none⟩
+def emptyWire : ProtoWire := ⟨Empty.ty, Unit, emptyTree, inferInstance, some emptyRepEnc⟩
 
 end wires
 

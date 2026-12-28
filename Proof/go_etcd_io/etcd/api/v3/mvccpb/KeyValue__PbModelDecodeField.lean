@@ -197,7 +197,7 @@ theorem mvccpb.KeyValue.PbModelDecodeField.wp_proof
          rw [hks]
          simp only
          iframe
-         ipureintro; exact Hs)
+         ipureintro; exact ⟨Hs.1, Hs.2.1, Hs.2.2.1, Hs.2.2.2.1, fun h => absurd h (kvUfApp_ne_nil _ _ _ _)⟩)
 
 end proof
 
