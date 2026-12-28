@@ -46414,3 +46414,21 @@ generated `PbModelText` (`models/README.md`, "The text format").
 * **A type's own specs and proofs are generated** (`etc/gen-pbtext-proofs.py`, from the translation's field list): `M.textRo l`
   is every exported field, some value, read-only, and the unknown fields, well-formed (`WFields 10001`); it is persistent, so the methods give
   nothing back. The `String` specs keep their callers' predicates and derive `textRo` (`RangeRequest.textRo_of_roC`).
+
+## Comparing peer URLs on join (2026-12-28, #102 item 3)
+
+`membership.ValidateClusterAndAssignIDs` scans the new cluster for a peer
+matching each existing member. Even if both clusters have the same peer
+addresses, this can compare **different** peers before finding the match.
+The bootstrap proof of `URLStringsEqual` for identical lists skips this
+case. `PeerCompareLinked.lean` proves the exact comparison of the parsed
+URLs, and `PeerURLsLinked.lean` proves the two passes, the second sort
+and the formatting of the mismatch error. It returns both input slices
+and preserves the resource supplied to the resolver.
+
+Only on a mismatch, the caller has to show that `resolveTCPAddrs`
+returns an error with a callable `Error` method or returns the two
+unchanged peer addresses. This needs the actual deployment's canonical
+ports. The predicate `ipv4HostPort` alone allows a leading zero on the
+port, which resolution may discard. `resolveURL` is opaque in this
+translation. No premise about it was added to the verification.
