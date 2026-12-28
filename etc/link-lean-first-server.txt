@@ -1624,7 +1624,7 @@ rafthttp_Transport__Start: rafthttp_newStreamRoundTripper rafthttp_NewRoundTripp
 rafthttp_addPeerToProber:
 rafthttp_addRemoteFromRequest: =http.Header.Get.wp_proof types_IDFromString =_root_.Perennial.strings.wp_Split
 rafthttp_checkClusterCompatibilityFromHeader: =http.Header.Get.wp_proof rafthttp_serverVersion rafthttp_minClusterVersion rafthttp_checkVersionCompatibility Version__String types_ID__String zap_Logger__Warn zap_String zap_Error
-rafthttp_checkPostResponse: strings_TrimSuffix fmt_ErrorfPlain zap_Logger__Error zap_String types_ID__String =http.Header.Get.wp_proof =http.Header.Get.wp_proofOwn =http.StatusText.wp_proof =http.URLStringAny_ok =http.reqURL_ok
+rafthttp_checkPostResponse: strings_TrimSuffix fmt_ErrorfPlain zap_Logger__Error zap_String types_ID__String =http.Header.Get.wp_proof =http.Header.Get.wp_proofOwn =http.StatusText.wp_proof =_root_.Perennial.net.url.URL.String.wp =http.reqURL_ok
 rafthttp_checkStreamSupport: semver_v3_New v3_Version__Major v3_Version__Minor Version__String
 rafthttp_checkVersionCompatibility: v3_MustParse rafthttp_compareMajorMinorVersion Version__String fmt_Errorf
 rafthttp_closeNotifier__Close:

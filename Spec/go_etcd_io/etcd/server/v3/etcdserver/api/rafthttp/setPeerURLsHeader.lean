@@ -1,6 +1,6 @@
 /-
 `setPeerURLsHeader(req, urls)` (`util.go`; rafthttp stage 5e-3). Lean-first. (Proved in stage 6e,
-2026-10-24, over `url.URL.String` of any URL, `URLStringAny_spec`; its post since then says the
+2026-10-24, over `url.URL.String`; its post since then says the
 other headers are kept, what `createPostRequest`'s `X-Server-From` needs; since D22 J-T,
 2026-10-27, the header's value, what the protocol's `X-PeerURLs` needs, W8.)
 -/

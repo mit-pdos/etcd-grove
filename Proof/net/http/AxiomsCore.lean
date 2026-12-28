@@ -517,11 +517,6 @@ def RespCloseAny_implSpecP (nImpl bImpl eImpl gImpl cImpl : val) (Q : HttpPreds 
     RespCloseAny_implSpec1P gImpl (go.GoType.PointerType _root_.Perennial.net.http.gzipReader.ty) Q ∧
     RespCloseAny_implSpec1P cImpl (go.GoType.PointerType _root_.Perennial.net.http.cancelTimerBody.ty) Q
 
-def reqURL_specP (Q : HttpPreds GF) : Prop :=
-  ∀ (r : Loc) (R : HReq),
-    reqRestP Q r R ⊢ reqRestP Q r R ∗
-      ∃ (up : Loc) (u : _root_.Perennial.net.url.URL), reqF go!"URL" r ↦□ up ∗ up ↦□ u
-
 def mux_handlerOk_specP (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
   _root_.Perennial.net.http.godebugHttpmuxgo121 ≠ go!"1" →
   ∀ (m : Loc) (regs : List (GoString × GoInterface)) (a : GoString) (Rs : IProp GF),
@@ -857,19 +852,19 @@ theorem `ClientGet_implOk_lit`. -/
 axiom ClientGet_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
     ClientGet_implSpecP _root_.Perennial.net.http.Client.Get.impl (httpPredsLit : HttpPreds GF) H
 
-/-- (rafthttp stage 6e) a request's `URL` field, read-only (`reqURL_spec`).
-(etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
-the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
-theorem `reqURL_ok`. -/
-axiom reqURL_okP : reqURL_specP (httpPredsLit : HttpPreds GF)
-
-/-- `reqURL_okP` at its old statement, `reqURL_spec` (`rfl` of the predicates). -/
-theorem reqURL_ok : reqURL_spec (GF := GF) :=
-  reqURL_okP
-
-/-- (rafthttp stage 6e) `url.URL.String` of any URL (`URLStringAny_spec`; restated 2026-10-27, D22
-J-T: a URL of only `http` and a plain host renders as `http://` and the host). -/
-axiom URLStringAny_ok [_root_.Perennial.net.url.Assumptions] : URLStringAny_spec (GF := GF)
+/-- (rafthttp stage 6e) A request's `URL` field, read-only (`reqURL_spec`): it is part of `reqRest`. -/
+theorem reqURL_ok : reqURL_spec (GF := GF) := by
+  intro r R
+  unfold reqRest
+  iintro ⟨Hr, %up, %u, #Hf, #Hu, %h⟩
+  isplitl [Hr]
+  · iframe Hr
+    iexists up, u
+    iframe #
+    ipureintro; exact h
+  · iexists up, u
+    iframe #
+    ipureintro; exact h
 
 /-- (2026-10-23, stage 5f: the stream writer's) `ResponseWriter.Write` (`respWrite_spec`): writes a
 prefix of its bytes, all unless it fails (`io.Writer`'s contract).  (etcd-grove#94 batch S http2, 2026-12-16)

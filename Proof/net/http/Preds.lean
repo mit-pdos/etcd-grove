@@ -122,7 +122,9 @@ def respHdrsP (Q : HttpPreds GF) (wr : GoInterface) (hs : List (GoString × GoSt
   iprop(Q.respHdrsOpq wr hs ∗ ⌜srvWriterTy wr⌝)
 
 /-- `reqRest` over `Q`. -/
-def reqRestP (Q : HttpPreds GF) (r : Loc) (R : HReq) : IProp GF := Q.reqRestRaw r R.meth R.host R.path R.body
+def reqRestP (Q : HttpPreds GF) (r : Loc) (R : HReq) : IProp GF :=
+  iprop(Q.reqRestRaw r R.meth R.host R.path R.body ∗
+    ∃ (up : Loc) (u : _root_.Perennial.net.url.URL), reqF go!"URL" r ↦□ up ∗ up ↦□ u ∗ ⌜urlRenders u⌝)
 
 /-- `reqOwn` over `Q`. -/
 def reqOwnP (Q : HttpPreds GF) (r : Loc) (R : HReq) : IProp GF :=
