@@ -274,6 +274,11 @@ func readProxyAddrOK(d Deployment, addr string) bool {
 			return false
 		}
 	}
+	for _, w := range d.Workloads {
+		if w.Kind == deployment.Membership && (addr == d.Joining.Peer || addr == d.Joining.Next || addr == d.Joining.Client) {
+			return false
+		}
+	}
 	for _, ns := range d.Nodes {
 		if slices.Contains(ns, addr) {
 			return false

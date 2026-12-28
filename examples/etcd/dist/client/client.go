@@ -44,6 +44,7 @@ import (
 	clientv3 "go.etcd.io/etcd/client/v3"
 
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/deployment"
+	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/memberchange"
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
 )
 
@@ -219,6 +220,15 @@ func MainDeployment(d deployment.Deployment, j int, ready func()) Result {
 	}
 	if j < 0 || j >= len(d.Workloads) {
 		return ended("no such workload")
+	}
+	if d.Workloads[j].Kind == deployment.Membership {
+		ready()
+		p := d.Joining
+		why := memberchange.Run(d, p.Peer, p.Next, p.Client, p.Dir, d.Workloads[j].Ops)
+		if why == "checked" {
+			return checked()
+		}
+		return ended(why)
 	}
 	return MainReady(d.Workloads[j], d.Endpoints(), d.Nodes[j], d.HealthEndpoints(), d.Stops(), ready)
 }

@@ -42,13 +42,14 @@ const (
 	Leasing      Kind = 21   // client/v3/leasing: a client's cached Gets of the keys it holds, compared with the store (#102 item 14; 18, 19 and 22 are reserved, 20 is STM's, item 13)
 	Kube         Kind = 22   // client/v3/kubernetes: concurrent optimistic puts and deletes, lists, pages and counts (#102 item 15)
 	Quota        Kind = 23   // a small backend quota filled: writes refused while the NOSPACE alarm is on, then space freed and the alarm disarmed (#102 item 16)
+	Membership   Kind = 25   // change the cluster membership (24 reserved for backup)
 )
 
 // kindNames are the kinds' names, in the kinds' order (a function, not a package variable: the
 // package has no state to initialize).
 func kindNames() []string {
 	return []string{"kv", "watch", "cache", "compact", "putget", "auth", "authLease",
-		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "authAdmin", Locks: "locks", MoveLeader: "moveLeader", Naming: "naming", Mirror: "mirror", Health: "health", Recipes: "recipes", STM: "stm", Leasing: "leasing", Kube: "kube", Quota: "quota"}
+		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "authAdmin", Locks: "locks", MoveLeader: "moveLeader", Naming: "naming", Mirror: "mirror", Health: "health", Recipes: "recipes", STM: "stm", Leasing: "leasing", Kube: "kube", Quota: "quota", Membership: "membership"}
 }
 
 // String is the kind's name (the Lean constructor's).
@@ -64,7 +65,7 @@ func (k Kind) String() string {
 type Workload struct {
 	Kind    Kind
 	Clients int // KV: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable); Maint, MoveLeader, Health, STM, Leasing: concurrent loops
-	Ops     int // KV: operations per client; Watch, Cache: Puts per writer; Maint, MoveLeader, Health, STM, Leasing: rounds per loop
+	Ops     int // KV: operations per client; Watch, Cache: Puts per writer; Maint, MoveLeader, Health, STM, Leasing: rounds per loop; Membership: steps
 }
 
 // MaxQuota is the largest quota etcd suggests (storage.MaxQuotaBytes).
@@ -145,6 +146,12 @@ type ServerCfg struct {
 	Quota                int64 // the bytes a member's database may take (etcd's --quota-backend-bytes); 0: etcd's default, 2 GiB
 }
 
+// Joining supplies the two peer listeners and client listener of a member
+// hosted by the membership orchestrator. Dir is the parent of fresh data directories.
+type Joining struct {
+	Peer, Next, Client, Dir string
+}
+
 // Deployment is a cluster and its workloads (Lean: Deployment): the members, in the initial
 // cluster's order, the token, the server configuration, the workloads (each run by an orchestrator
 // machine), and, per workload, its client machines' addresses (Nodes[j], NodeCount(Workloads[j])
@@ -155,6 +162,7 @@ type Deployment struct {
 	Cfg       ServerCfg
 	Workloads []Workload
 	Nodes     [][]string
+	Joining   Joining
 }
 
 // String describes d for the logs.
@@ -162,7 +170,9 @@ func (d Deployment) String() string {
 	var ws []string
 	for _, w := range d.Workloads {
 		s := w.Kind.String()
-		if w.Clients != 0 {
+		if w.Kind == Membership {
+			s += fmt.Sprintf("(%d)", w.Ops)
+		} else if w.Clients != 0 {
 			s += fmt.Sprintf("(%d,%d)", w.Clients, w.Ops)
 		}
 		ws = append(ws, s)
@@ -223,7 +233,7 @@ func (d Deployment) Node(n int) (j int, c int, ok bool) {
 // The workload predicates (Lean: Workload.writesKeys, needsSoleWriter, alone, needsAuth,
 // grantsLeases).
 func writesKeys(k Kind) bool {
-	return k != LeaseRead && k != LeaseCatchup && k != LeaseExpiry && k != Maint && k != MoveLeader && k != Health
+	return k != LeaseRead && k != LeaseCatchup && k != LeaseExpiry && k != Maint && k != MoveLeader && k != Health && k != Membership
 }
 func needsSoleWriter(k Kind) bool {
 	return k == KV || k == Watch || k == Cache || k == Auth || k == AuthLease || k == Quota
@@ -274,6 +284,8 @@ func boundsOk(w Workload) bool {
 		return 0 <= c && c < 1<<31 && 0 <= o && (c == 0 || o <= (1<<60-1)/c)
 	case Watch, Cache:
 		return 0 <= c && c < 1<<31 && 0 <= o && (c == 0 || o <= (1<<62-1)/c)
+	case Membership:
+		return o > 0
 	case Durable:
 		return 0 <= c && c <= MaxDurable
 	case Maint, MoveLeader, Health, STM, Leasing:
@@ -441,6 +453,23 @@ func WellFormed(d Deployment) error {
 		for _, a := range d.Nodes[j] {
 			if err := addr(a); err != nil {
 				return err
+			}
+		}
+	}
+	for _, w := range d.Workloads {
+		if w.Kind == Membership {
+			if len(d.Members) >= MaxMembers || d.Joining.Dir != "/tmp" {
+				return fmt.Errorf("no room for joining member or invalid temporary directory")
+			}
+			for _, m := range d.Members {
+				if m.Name == "joining" {
+					return fmt.Errorf("joining member name in use")
+				}
+			}
+			for _, a := range []string{d.Joining.Peer, d.Joining.Next, d.Joining.Client} {
+				if err := addr(a); err != nil {
+					return err
+				}
 			}
 		}
 	}

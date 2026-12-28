@@ -196,6 +196,7 @@ func serverConfig(c Config, lg *zap.Logger) config.ServerConfig {
 		ClientURLs:              types.URLs{{Scheme: "http", Host: c.Client}},
 		InitialClusterToken:     c.Token,
 		NewCluster:              true,
+		MaxLearners:             1,
 		TickMs:                  100,
 		ElectionTicks:           10,
 		SnapshotCount:           c.SnapCount,
