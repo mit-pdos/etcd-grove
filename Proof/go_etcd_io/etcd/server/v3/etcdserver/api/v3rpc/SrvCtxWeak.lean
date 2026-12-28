@@ -199,7 +199,7 @@ theorem v3rpc.ctxCauseOk_of_std (c : GoInterfaceOk) :
 * `"#HErrDone"`: once `Done` is closed (`ContextClosed s.Done_gn`), a non-nil error that is
   `Canceled`'s or `DeadlineExceeded`'s value (`isCtxErr`) or etcd's no-leader error
   (`noLeaderErr`), with the same level token lent and returned;
-* the other clauses as `isContext`'s: `Deadline()` returns the descriptor's deadline, `Done()` the
+* the other clauses as `isContext`'s: `Deadline()` returns the descriptor's deadline (some time and `false` if there is none), `Done()` the
   context's Done channel (`isContextDone`), `Value(&cancelCtxKey)` nothing or a valid `*cancelCtx`,
   the Done channel fresh (`"#HDoneFresh"`), `parentCancelCtx(c)` a valid `*cancelCtx`
   (`"#HParentCC"`), and `context`'s `isClosedchanInit`. -/
@@ -207,8 +207,8 @@ def srvCtxWeak (c : GoInterfaceOk) (s : context.ContextDesc (IProp GF)) : IProp 
   iprop(
   "#HDeadline" ∷
     □ (∀ Φ : val → IProp GF, True -∗
-      ▷ (True -∗ Φ (PairV #(s.Deadline.getD (zero_val time.Time))
-                          #(match s.Deadline with | none => false | some _ => true))) -∗
+      ▷ (∀ t : _root_.Perennial.time.Time, ⌜_root_.Perennial.context.deadlineTime s.Deadline t⌝ -∗
+          Φ (PairV #t #(match s.Deadline with | none => false | some _ => true))) -∗
       WP (App (Val #(methods c.ty go!"Deadline" c.v)) (Val #())) {{ Φ }}) ∗
   "#HDone" ∷
     □ (∀ Φ : val → IProp GF, True -∗
@@ -263,8 +263,8 @@ def v3rpc.ctxDoneErr (c : GoInterfaceOk) (s : context.ContextDesc (IProp GF)) : 
   iprop(
   "#HDeadline" ∷
     □ (∀ Φ : val → IProp GF, True -∗
-      ▷ (True -∗ Φ (PairV #(s.Deadline.getD (zero_val time.Time))
-                          #(match s.Deadline with | none => false | some _ => true))) -∗
+      ▷ (∀ t : _root_.Perennial.time.Time, ⌜_root_.Perennial.context.deadlineTime s.Deadline t⌝ -∗
+          Φ (PairV #t #(match s.Deadline with | none => false | some _ => true))) -∗
       WP (App (Val #(methods c.ty go!"Deadline" c.v)) (Val #())) {{ Φ }}) ∗
   "#HDone" ∷
     □ (∀ Φ : val → IProp GF, True -∗
@@ -309,8 +309,8 @@ def v3rpc.ctxChildErr (c : GoInterfaceOk) (s : context.ContextDesc (IProp GF)) :
   iprop(
   "#HDeadline" ∷
     □ (∀ Φ : val → IProp GF, True -∗
-      ▷ (True -∗ Φ (PairV #(s.Deadline.getD (zero_val time.Time))
-                          #(match s.Deadline with | none => false | some _ => true))) -∗
+      ▷ (∀ t : _root_.Perennial.time.Time, ⌜_root_.Perennial.context.deadlineTime s.Deadline t⌝ -∗
+          Φ (PairV #t #(match s.Deadline with | none => false | some _ => true))) -∗
       WP (App (Val #(methods c.ty go!"Deadline" c.v)) (Val #())) {{ Φ }}) ∗
   "#HDone" ∷
     □ (∀ Φ : val → IProp GF, True -∗
