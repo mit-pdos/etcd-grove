@@ -10,7 +10,7 @@
   leaves the model's `recv`. So a model whose `recv` is false is one whose encodings Go never decodes.
 - `ProtoMsg.CodecOk.bounded` (and the streams'): beside every converted model there is one with the same wire part that
   bounds every message it sends by `n < grpcMsgMax`, and it sends every message the first one sends whose content's size
-  is at most `n`. So `grpcRepliesBounded` can be met by a table with converted replies, with replies sent under it.
+  is at most `n`. So `SendBounded` can be met by a table with converted replies, with replies sent under it.
 -/
 module
 
@@ -39,7 +39,7 @@ theorem ProtoMsg.CodecOk.size_keeps {T : ProtoMsg GF} (h : T.CodecOk) (l : Loc) 
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ T.send l m }}
       (App (Val (l @!! go.GoType.PointerType T.ty @!! go!"PbModelSize")) (Val #false))
     {{ (n : w64), RET #n; T.send l m }} := by
-  obtain ⟨W, wire, enc, I, O, toW, -, -, -, hx, hty, -, hsend, -⟩ := h
+  obtain ⟨W, wire, enc, I, O, toW, -, -, -, -, -, hx, hty, -, hsend, -⟩ := h
   have hx1 : ∃ Q, PbExactOk I O Q := by
     rcases hx with hx | ⟨hx, -⟩
     · exact ⟨_, hx⟩
@@ -63,7 +63,7 @@ theorem ProtoMsg.CodecOk.append_enc {T : ProtoMsg GF} (h : T.CodecOk) (l : Loc) 
     {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
         T.send l m ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ bs' : List w8, b' ↦* (bs ++ bs') ∗
           ⌜∃ e, T.enc = some e ∧ e m bs'⌝) }} := by
-  obtain ⟨W, wire, enc, I, O, toW, he, -, -, hx, hty, -, hsend, -⟩ := h
+  obtain ⟨W, wire, enc, I, O, toW, he, -, -, -, -, hx, hty, -, hsend, -⟩ := h
   rw [← hty]
   rcases hx with ⟨-, ha⟩ | ⟨⟨-, ha⟩, hsm⟩
   · iintro %Φ ⟨Hi, Hm, Hb, Hc⟩ HΦ
@@ -106,7 +106,7 @@ theorem ProtoMsg.CodecOk.unmarshal_recv {T : ProtoMsg GF} (h : T.CodecOk) {e : T
     {{ T.own l ∗ b ↦*{dq} bs }}
       (App (Val (l @!! go.GoType.PointerType T.ty @!! go!"PbModelUnmarshal")) (Val #b))
     {{ RET #(GoInterface.nil); b ↦*{dq} bs ∗ |={⊤}=> (T.recv l m ∗ T.recvOwn l m) }} := by
-  obtain ⟨W, wire, enc, I, O, toW, he', -, ho, -, hty, hsnd, -, -, hown, hrecv, -⟩ := h
+  obtain ⟨W, wire, enc, I, O, toW, he', -, -, -, ho, -, hty, hsnd, -, -, hown, hrecv, -⟩ := h
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hu, -⟩ := ho
   have hee : e = fun m => enc (wire m) := Option.some.inj (he.symm.trans he')
   subst hee
@@ -136,7 +136,7 @@ theorem ProtoMsgT.CodecOk.bounded {T : ProtoMsgT GF} (h : T.toProtoMsg.CodecOk) 
         (∀ (l : Loc) (m : T.M), T.send l m ⊢ ∃ (hd : PbHold) (c : I.data.C), pbHeld I O hd l c) ∧
         ∀ (hd : PbHold) (l : Loc) (c : I.data.C) (m : T'.M), toW c = w m → I.data.marshals (I.data.modelOf c) →
           (∃ e, T'.enc = some e ∧ e m (pbEncC I c)) → I.data.size c ≤ n → pbHeld I O hd l c ⊢ T'.send l m := by
-  obtain ⟨W, wire, enc, I, O, toW, he, hc, ho, hx, h1, h2, h3, h4, h5, h6, hwo⟩ := h
+  obtain ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, hx, h1, h2, h3, h4, h5, h6, hwo⟩ := h
   have hx1 : PbExactOk I O (fun _ => True) := by
     rcases hx with hx | ⟨hx, -⟩
     · exact hx.mono fun _ _ => trivial
@@ -159,7 +159,7 @@ theorem ProtoMsgT.CodecOk.bounded {T : ProtoMsgT GF} (h : T.toProtoMsg.CodecOk) 
     isplitr
     · ipureintro; exact hp
     iexact Hh
-  refine ⟨T', ⟨W, wire, enc, I, O, toW, he, hc, ho, .inr ⟨hx1, hs⟩, ?_⟩, rfl, ?_, I, O, W, toW, wire, ?_, ?_⟩
+  refine ⟨T', ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inr ⟨hx1, hs⟩, ?_⟩, rfl, ?_, I, O, W, toW, wire, ?_, ?_⟩
   · refine ⟨h1, h2, ProtoMsg.sendMarshalsW_send hs, h4, h5, h6, ?_⟩
     intro m m' hw
     obtain ⟨g1, -, -, g4, g5⟩ := hwo m m' hw
@@ -189,7 +189,7 @@ theorem StreamMsg.CodecOk.size_keeps {T : StreamMsg GF} (h : T.CodecOk) (l : Loc
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ T.send l m }}
       (App (Val (l @!! go.GoType.PointerType T.ty @!! go!"PbModelSize")) (Val #false))
     {{ (n : w64), RET #n; T.send l m }} := by
-  obtain ⟨W, wire, enc, I, O, toW, -, -, -, hx, hty, -, hsend, -⟩ := h
+  obtain ⟨W, wire, enc, I, O, toW, -, -, -, -, -, hx, hty, -, hsend, -⟩ := h
   have hx1 : ∃ Q, PbExactOk I O Q := by
     rcases hx with hx | ⟨hx, -⟩
     · exact ⟨_, hx⟩
@@ -213,7 +213,7 @@ theorem StreamMsg.CodecOk.append_enc {T : StreamMsg GF} (h : T.CodecOk) (l : Loc
     {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
         T.send l m ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ bs' : List w8, b' ↦* (bs ++ bs') ∗
           ⌜∃ e, T.enc = some e ∧ e m bs'⌝) }} := by
-  obtain ⟨W, wire, enc, I, O, toW, he, -, -, hx, hty, -, hsend, -⟩ := h
+  obtain ⟨W, wire, enc, I, O, toW, he, -, -, -, -, hx, hty, -, hsend, -⟩ := h
   rw [← hty]
   rcases hx with ⟨-, ha⟩ | ⟨⟨-, ha⟩, hsm⟩
   · iintro %Φ ⟨Hi, Hm, Hb, Hc⟩ HΦ
@@ -256,7 +256,7 @@ theorem StreamMsg.CodecOk.unmarshal_recv {T : StreamMsg GF} (h : T.CodecOk) {e :
     {{ T.own l ∗ b ↦*{dq} bs }}
       (App (Val (l @!! go.GoType.PointerType T.ty @!! go!"PbModelUnmarshal")) (Val #b))
     {{ RET #(GoInterface.nil); b ↦*{dq} bs ∗ |={⊤}=> (T.recv l m) }} := by
-  obtain ⟨W, wire, enc, I, O, toW, he', -, ho, -, hty, hsnd, -, hown, hrecv, -⟩ := h
+  obtain ⟨W, wire, enc, I, O, toW, he', -, -, -, ho, -, hty, hsnd, -, hown, hrecv, -⟩ := h
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hu, -⟩ := ho
   have hee : e = fun m => enc (wire m) := Option.some.inj (he.symm.trans he')
   subst hee
@@ -286,7 +286,7 @@ theorem StreamMsgT.CodecOk.bounded {T : StreamMsgT GF} (h : T.toStreamMsg.CodecO
         (∀ (l : Loc) (m : T.M), T.send l m ⊢ ∃ (hd : PbHold) (c : I.data.C), pbHeld I O hd l c) ∧
         ∀ (hd : PbHold) (l : Loc) (c : I.data.C) (m : T'.M), toW c = w m → I.data.marshals (I.data.modelOf c) →
           (∃ e, T'.enc = some e ∧ e m (pbEncC I c)) → I.data.size c ≤ n → pbHeld I O hd l c ⊢ T'.send l m := by
-  obtain ⟨W, wire, enc, I, O, toW, he, hc, ho, hx, h1, h2, h3, h5, h6, hwo⟩ := h
+  obtain ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, hx, h1, h2, h3, h5, h6, hwo⟩ := h
   have hx1 : PbExactOk I O (fun _ => True) := by
     rcases hx with hx | ⟨hx, -⟩
     · exact hx.mono fun _ _ => trivial
@@ -309,7 +309,7 @@ theorem StreamMsgT.CodecOk.bounded {T : StreamMsgT GF} (h : T.toStreamMsg.CodecO
     isplitr
     · ipureintro; exact hp
     iexact Hh
-  refine ⟨T', ⟨W, wire, enc, I, O, toW, he, hc, ho, .inr ⟨hx1, hs⟩, ?_⟩, rfl, ?_, I, O, W, toW, wire, ?_, ?_⟩
+  refine ⟨T', ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inr ⟨hx1, hs⟩, ?_⟩, rfl, ?_, I, O, W, toW, wire, ?_, ?_⟩
   · refine ⟨h1, h2, ?_, h5, h6, ?_⟩
     · intro l m
       iintro H

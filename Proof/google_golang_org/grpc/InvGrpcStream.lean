@@ -236,11 +236,15 @@ back; what a decode of such bytes leaves is what a receiver gets; the size bound
 append clauses of `PbCodecOk` and `PbOwnedOk` hold only below the declared `size`'s bounds, so the encoding is tied to
 the methods without one too (`PbExactOk`, 2026-12-28: until then an instance could declare a content's `size` as
 `2 ^ 63` and its encoding freely): whatever the size, a `nil` from the marshal means that the bytes are the content's
-encoding. It means that the content marshals too, or no sender holds one that does not (`SendMarshalsW`). -/
+encoding. It means that the content marshals too, or no sender holds one that does not (`SendMarshalsW`).
+
+That the `PbModel*` methods are protobuf-go's codec is trusted of the ones `models/protobuf/pbgen.py` generates, so `T` is of
+a type it generates them for (`pbgenTys`; `etc/gen-pbgen-tys.py`): Go's type may also have hand-written ones. What it
+decodes into is any struct of the type (`OwnAny`), so the clauses on what a receiver holds are not vacuous -/
 def StreamMsg.CodecOk (T : StreamMsg GF) : Prop :=
   ∃ (W : Type) (wire : T.M → W) (enc : W → List w8 → Prop) (I : PbTypeC GF) (O : PbOwned I)
     (toW : I.data.C → W),
-    T.enc = some (fun m => enc (wire m)) ∧ PbCodecOk I ∧ PbOwnedOk I O ∧
+    T.enc = some (fun m => enc (wire m)) ∧ T.ty ∈ pbgenTys ∧ OwnAny T.ty T.own ∧ PbCodecOk I ∧ PbOwnedOk I O ∧
     (PbExactOk I O (fun c => I.data.marshals (I.data.modelOf c)) ∨
       (PbExactOk I O (fun _ => True) ∧ T.SendMarshalsW wire enc I O toW)) ∧
     T.CodecAtW wire enc I O toW

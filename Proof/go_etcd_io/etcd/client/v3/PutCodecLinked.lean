@@ -28,12 +28,14 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **grpc may use `pbPutRequestT` for a `PutRequest`**: it is protobuf's codec. -/
 theorem pbPutRequestT_ok : grpcReqOk (pbPutRequestT (GF := GF)) :=
-  .of_exact pbPutReqC pbPutReqO pbPutReqC_codecOk_linked pbPutReqC_ownedOk_linked pbPutReqC_exactOk_linked
+  .of_exact pbPutReqC pbPutReqO (pbgen_etcdserverpb_PutRequest go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1) pbPutRequestT_reqSat.1
+    pbPutReqC_codecOk_linked pbPutReqC_ownedOk_linked pbPutReqC_exactOk_linked
     (ProtoMsg.codecAtW_of_codecAtE (pbPutRequestU_codecAt (fun l c => putReqOwnC_freeze l c ⊤)))
 
 /-- **grpc may use `pbPutResponseT` for a `PutResponse`**: it is protobuf's codec. -/
 theorem pbPutResponseT_ok : grpcRepOk (pbPutResponseT (GF := GF)) :=
-  .of_exact pbPutRespC pbPutRespO pbPutRespC_codecOk_linked pbPutRespC_ownedOk_linked pbPutRespC_exactOk_linked
+  .of_exact pbPutRespC pbPutRespO (pbgen_etcdserverpb_PutResponse go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1) pbPutResponseT_repSat.1
+    pbPutRespC_codecOk_linked pbPutRespC_ownedOk_linked pbPutRespC_exactOk_linked
     (ProtoMsg.codecAtW_of_codecAtE pbPutResponse_codecAt)
 
 /-- `Put`'s entry of etcd's table. -/

@@ -327,9 +327,9 @@ else
   echo "pbtree-check: FAILED"; tail -30 "$tmp/pbtree.log"; fail=1
 fi
 # a message model accepted as protobuf's codec (`CodecOk`) is of a Go type whose methods pbgen generates (goose.py --check
-# above regenerates them), through a named instance
-python3 etc/codec-ok-check.py --selftest > /dev/null || { echo "codec-ok selftest: FAILED"; fail=1; }
-python3 etc/codec-ok-check.py || fail=1
+# above regenerates them): the statement's list of them (`pbgenTys`) is the projects' roots, and no such method is hand-written
+python3 etc/gen-pbgen-tys.py --selftest > "$tmp/pbgentys.log" || { echo "gen-pbgen-tys selftest: FAILED"; fail=1; }
+python3 etc/gen-pbgen-tys.py --check || fail=1
 # every axiom returning holding an RWMutex reader slot charges a token (begin-tok; reads the sources,
 # and the Go sources in .lake/goose that goose.py above clones: so after it, in this section)
 python3 etc/reader-slot-check.py || fail=1

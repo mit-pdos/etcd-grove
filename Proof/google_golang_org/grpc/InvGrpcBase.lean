@@ -81,6 +81,7 @@ public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.grpc.ThreadTokTop
 public import Proof.unicode.utf8.Valid
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LogResp
+public import Proof.google_golang_org.grpc.PbgenTys
 
 @[expose] public section
 
@@ -1387,11 +1388,15 @@ back; what a decode of such bytes leaves is what a receiver gets; the size bound
 append clauses of `PbCodecOk` and `PbOwnedOk` hold only below the declared `size`'s bounds, so the encoding is tied to
 the methods without one too (`PbExactOk`, 2026-12-28: until then an instance could declare a content's `size` as
 `2 ^ 63` and its encoding freely): whatever the size, a `nil` from the marshal means that the bytes are the content's
-encoding. It means that the content marshals too, or no sender holds one that does not (`SendMarshalsW`). -/
+encoding. It means that the content marshals too, or no sender holds one that does not (`SendMarshalsW`).
+
+That the `PbModel*` methods are protobuf-go's codec is trusted of the ones `models/protobuf/pbgen.py` generates, so `T` is of
+a type it generates them for (`pbgenTys`; `etc/gen-pbgen-tys.py`): Go's type may also have hand-written ones. A blank
+message is the type's zero struct (`BlankZero`), so the clauses on what a receiver holds are not vacuous -/
 def ProtoMsg.CodecOk (T : ProtoMsg GF) : Prop :=
   ∃ (W : Type) (wire : T.M → W) (enc : W → List w8 → Prop) (I : PbTypeC GF) (O : PbOwned I)
     (toW : I.data.C → W),
-    T.enc = some (fun m => enc (wire m)) ∧ PbCodecOk I ∧ PbOwnedOk I O ∧
+    T.enc = some (fun m => enc (wire m)) ∧ T.ty ∈ pbgenTys ∧ BlankZero T.ty T.blank ∧ PbCodecOk I ∧ PbOwnedOk I O ∧
     (PbExactOk I O (fun c => I.data.marshals (I.data.modelOf c)) ∨
       (PbExactOk I O (fun _ => True) ∧ T.SendMarshalsW wire enc I O toW)) ∧
     T.CodecAtW wire enc I O toW
