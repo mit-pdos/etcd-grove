@@ -923,7 +923,9 @@ variable [go_etcd_io.etcd.client.v3.Assumptions]
 "
 
 /-- (name, declarations, whether the check must refuse them). The scratch declarations are
-elaborated over the imported environment (which holds the registered instances). -/
+elaborated over the imported environment: the registered instances, and the two sample models the tests are
+written over, `pbPutRequestT` and `pbRangeResponseT` (`etc/model-param-check.py`'s `SELFTEST_MODULES` imports
+their modules, registered or not). -/
 def SELFTESTS : List (String × String × Bool) := [
   ("bare model: an axiom over an unregistered ProtoMsgT",
    "axiom st_bare : ∀ (T : ProtoMsgT GF) (l : Loc) (m : T.M), T.recv l m ⊢ False", true),
@@ -946,7 +948,8 @@ def SELFTESTS : List (String × String × Bool) := [
   ("a theorem proved with sorry stating a registration",
    "theorem st_sorry : ∀ (T : ProtoMsgT GF), grpcReqModelOf GF T.ty = some T := sorry", true),
   ("a second registration of a type",
-   "axiom st_dup : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))", true),
+   "axiom st_dup1 : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))
+axiom st_dup2 : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))", true),
   ("a registration with an extra binder",
    "noncomputable def stT (n : Nat) : ProtoMsgT GF := { pbRangeResponseT (GF := GF) with wireLen := fun _ => n }
 axiom st_binder (n : Nat) : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.HashResponse.ty = some (stT (GF := GF) n)", true),
