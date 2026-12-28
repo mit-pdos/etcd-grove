@@ -49,7 +49,6 @@ axiom auth.redactToken.implOk 8487582957784208541
 axiom auth.tokenSimple.genTokenPrefix.implOk 7753975802624874533
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
-axiom bootstrap.wp_proof_dist 7477899107951362569
 axiom context.WithCancelValCtx.wp_core 17957778977437215911
 axiom context.WithValue.wp_core 17828242031325267059
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
@@ -109,6 +108,7 @@ axiom metrics.RecordEtcdEvent.implOk 8649382736350594013
 axiom metrics.RecordEtcdRequest.implOk 11749861891346456797
 axiom metrics.RecordListLatency.implOk 8919698494237301275
 axiom metrics.RecordStorageListMetrics.implOk 829147270448694441
+axiom netutil.normalizeHost.implOk 18082904782890706408
 axiom os.Getpagesize.implOk 5786832145342143509
 axiom otelgrpc.NewServerHandler.implOk 9224760307686370645
 axiom pbAuthDisableRequestT_reg 11668424442619174046

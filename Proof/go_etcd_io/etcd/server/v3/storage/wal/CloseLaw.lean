@@ -156,6 +156,55 @@ theorem walTailsRes_close (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (L
     · exact HTi k d' lay' (GMap.lookup_insert_ne _ _ e) hd' hl'
   · iapply BigSepM.bigSepM_empty.2; iempintro
 
+/-- (2026-12-28) **A registered tail whose key is held is not lent, so its layout is zeroed** (`cleanZ`). -/
+theorem walTailsRes_keyClean (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoString WalLay)
+    (F : GMap Ino SegFl) (dir : GoString) (γ : GName) :
+    walTailsRes (W := W) C Mr s Ls F ∗ walTailKey (W := W) dir γ ⊢ ⌜cleanZ Ls dir⌝ := by
+  letI := walAllG (W := W)
+  unfold walTailsRes
+  iintro ⟨⟨%T, HTa, -, -, HTm, HL⟩, Hk⟩
+  icases walTailKey_lookup _ dir γ $$ HTa Hk with %HT
+  ihave ⟨Hent, -⟩ := (BigSepM.bigSepM_delete (Φ := fun (dir : GoString) (γ : GName) =>
+    iprop(∃ (d : WalDur) (lay : WalLay) (g : SegG),
+      ⌜s.wal !! dir = some d ∧ Ls !! dir = some lay ∧ lay.segs.getLast? = some g ∧ TailZ0 lay ∧
+        TailBound C Mr d lay⌝ ∗
+      ghostVar γ (1 : Qp).half (tailG d lay g.ino (F !! g.ino)))) HT).1 $$ HTm
+  icases Hent with ⟨%d, %lay, %g, %hp, -⟩
+  icases walLentRes_notLent (W := W) T Ls dir γ $$ Hk HL with ⟨%M, %hM, -⟩
+  ipureintro
+  exact ⟨lay, hp.2.1, hM.2.1.zeros (by rw [HT]; simp) hp.2.1 hM.1⟩
+
+/-- (2026-12-28) **The open handle's incarnation recorded clean** at the body, before the tail is unregistered: what
+`Close` leaves for a restart (`walFilesR`: the files not torn). -/
+theorem walInvBody_keyClean (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (s : AbsDiskState)
+    (dir : GoString) (γ : GName) (I : GMap GoString Nat) :
+    ⊢ walInvBody (L := L) (W := W) walCodec Mr R jr r s -∗ walTailKey (W := W) dir γ -∗ walIncQ (W := W) I ==∗
+      walInvBody (L := L) (W := W) walCodec Mr R jr r s ∗ walTailKey (W := W) dir γ ∗
+        walCleanI (W := W) dir (incOf I dir) ∗ walIncQ (W := W) I := by
+  iintro Hb Hk HI
+  unfold walInvBody
+  icases Hb with ⟨%Ls, %cl, %n, %F, Hg, %Har, Hcl, Hcm, Hlays, %HW, %HWC, HCR, Htl, %Hab, %HNm, Hpk,
+    HK, %HAt, Hnms, %Hbd⟩
+  icases persistent_entails_left (walTailsRes_keyClean (W := W) walCodec Mr s Ls F dir γ) $$ [Htl Hk]
+    with ⟨⟨Htl, Hk⟩, %hc⟩
+  · iframe Htl Hk
+  imod walTailsRes_mintClean (W := W) walCodec Mr s Ls F dir I hc $$ Htl HI with ⟨Htl, Hcln, HI⟩
+  imodintro
+  iframe Hk Hcln HI
+  iexists Ls, cl, n, F
+  iframe Hg Hcl Hcm HCR Htl Hpk Hlays HK Hnms
+  isplitr
+  · ipureintro; exact Har
+  isplitr
+  · ipureintro; exact HW
+  isplitr
+  · ipureintro; exact HWC
+  isplitr
+  · ipureintro; exact Hab
+  isplitr
+  · ipureintro; exact HNm
+  ipureintro; exact ⟨HAt, Hbd⟩
+
 /-- **The open handle's tail unregistered** at the body (see the file header): its tail record (all
 written, nothing in flight), the program's synced halves of its `OsMeta` and bytes (`TailMetaS`); the
 WAL's history is the record's. -/
@@ -250,6 +299,8 @@ theorem walCloseLaw (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) :
     rw [hM0] at h1
     obtain ⟨ds, hds, hle1⟩ := (walOptLe_some_iff _ _).1 h1
     exact ⟨ds, hds, walDurLe_trans hle0 hle1⟩
+  imod walInvBody_keyClean Mr R jr r s dir γ I $$ Hb Hk HI with ⟨Hb, Hk, #Hcln, HI⟩
+  rw [hiI]
   imod Hcommit $$ [HM HI] with ⟨Hnc, HQ⟩
   · iexists M, I
     iframe HM HI
@@ -279,7 +330,7 @@ theorem walCloseLaw (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) :
   imodintro
   iframe Hnc
   iexists dc
-  iframe HQ Hu
+  iframe HQ Hu Hcln
   rw [hdH]; iexact Hsy
 
 end iris

@@ -230,7 +230,6 @@ instance bootstrapContractK_persistent (R : IProp GF) (cfg : go_etcd_io.etcd.ser
 `bootOk` is generalized in place (`bootOk := bootOkK … none`): its meaning in the posts of the axioms that state it is
 unchanged, by `rfl` at each one's instance. -/
 
-/-- At `bootstrap.wp_proof_dist`'s post (`bootstrap.specDist`, `Spec/.../bootstrapDist.lean`). -/
 example (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat) (b : Loc)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF) :
     bootOk (GF := GF) cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
@@ -238,8 +237,7 @@ example (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ
       bootOkK cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
         (bootGo.dir U cfg.InitialClusterToken') b none (Lk := Lk) (Ir := Ir) := rfl
 
-/-- At `bootstrapContract`'s and `bootstrapContractF`'s posts (generic; `BootDist`'s `bootPremiseDist` derives the
-former from `bootstrap.wp_proof_dist`). -/
+/-- At `bootstrapContract`'s and `bootstrapContractF`'s posts (generic). -/
 example (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64) (ctxs : List (List w8))
     (N : Nat) (dir : w64 → List GoString) (b : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) :
     bootOk (GF := GF) cfg γ id ctxs N dir b (Lk := Lk) (Ir := Ir) =

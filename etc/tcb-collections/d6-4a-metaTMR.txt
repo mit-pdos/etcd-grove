@@ -18,5 +18,3 @@ nomention bootOkRK
 # names fails the check):
 mention bootstrap.wp_proofRestart bootOkRK
 mention bootstrap.wp_proofRestart metaTMR
-mention bootstrap.wp_proof_dist bootOkK
-mention bootstrap.wp_proof_dist metaTMR

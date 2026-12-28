@@ -111,7 +111,8 @@ both of `walTmps`), the record of what is out, the lock holder's halves (the tai
 this tail, no registration pending), the ghost handle with the lock token (`walOpenW`), the purge right
 and the history synced; the client's update, crash-aware (handed this step's `notCrashed`, which its
 commit gives back; 2026-12-12, `notes/specs-only/ledger.md`). Gives the update's `Q d` (committed unchanged), the
-history synced in `d`'s terms, and the free lock token. The unregistration must establish the WAL's
+history synced in `d`'s terms, the free lock token and the incarnation recorded clean (`walCleanI`: the tail,
+registered and not lent, has a zeroed layout, `walInvBody_keyClean`; 2026-12-28). The unregistration must establish the WAL's
 `TailIdle` (`walTailsRes`'s `WalTailIdle`, `Inv.lean`): the record's `wr` is the tail stream's end (all
 written) and `TailMetaS m bs` (synced: `lo = size = hi`, every byte durable) gives the layout's
 `TailExact` and `TailSynced` by agreement of the halves. -/
@@ -132,7 +133,7 @@ def WalCloseLaw (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoS
     (notCrashed (hC := L.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir i d }> @ walAuMask, ∅
       <{ walDiskAtI (W := W) dir i d, COMM notCrashed (hC := L.goose_crashGS) ∗ Q d }>) ={⊤}=∗
     notCrashed (hC := L.goose_crashGS) ∗
-      ∃ d, Q d ∗ walSyncedLb (W := W) dir i d.H.length ∗ walUnlockedTok (W := W)
+      ∃ d, Q d ∗ walSyncedLb (W := W) dir i d.H.length ∗ walUnlockedTok (W := W) ∗ walCleanI (W := W) dir i
 
 end law
 

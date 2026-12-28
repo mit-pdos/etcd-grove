@@ -387,7 +387,7 @@ theorem NewServer.wp_proofGAtA_keeps
         "Htok" ∷ threadTok ∗
         "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
         "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
-        "#Hboot" ∷ bootstrapContractFAt (!ρ.rd.kv.au) R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗
+        "#Hboot" ∷ bootstrapContractFAt true R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗
         "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
         "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
@@ -2681,7 +2681,7 @@ theorem NewServer.wp_proofGAtA_keeps
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
     ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl,
-      ⟨⟨fun _ => ⟨rfl, fun ha => ⟨by simpa [ha] using HγB.2.2.2.2, ha⟩⟩, fun _ => rfl⟩, fun _ => rfl⟩⟩, d.γB, _, ⟨false, rfl, fun _ => rfl⟩, rfl,
+      ⟨⟨fun _ => ⟨rfl, fun ha => ha⟩, fun _ => rfl⟩, fun _ => rfl⟩⟩, d.γB, _, ⟨false, rfl, fun _ => rfl⟩, rfl,
       ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
   isplitr
   · -- `#Hreqb`

@@ -9,8 +9,8 @@ member `i` (its raft handler served on its peer address, the server started), `e
 
 **The triple**, for any configuration (`peers`, `clients`) and any `i`: from the slices of the two lists,
 what `bootstrap` computes at each member's URLs (`BootGoK`; 2026-11-25: until then the named premises
-`premises`, `bootstrap`'s contract per member, which the proof now derives from the interim axiom
-`bootstrap.wp_proof_dist`), `bootstrap`'s log facts, its machine's start (`ETCD_VERIFY` off, member
+`premises`, `bootstrap`'s contract per member, which the proof now derives from
+`bootstrap.spec`), `bootstrap`'s log facts, its machine's start (`ETCD_VERIFY` off, member
 `i`'s WAL area and data directory fresh) and, **if the configuration is `cfgOk` and `i` a member**, its share
 of the cluster's start (`memberShareK`: `etcdClusterStart`'s `memberStartShare` at S5's names `S5` and some
 cluster names `c`, its client address set at the cluster's view `c.view`; `c` exists only when the start ran the

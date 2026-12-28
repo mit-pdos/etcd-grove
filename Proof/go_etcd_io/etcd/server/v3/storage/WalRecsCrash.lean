@@ -101,12 +101,13 @@ instance walFilesC_timeless (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs
 
 /-- **A closed WAL's files at the history `Hs`** (internal): `walFiles` with its history named, what
 `Close` leaves from the history it closed at (`walHistH_closeAU`). (AR-10 graceful rows, 2026-12-03) Nothing
-purged (`d.cut = 0`, `walHistH`'s), so that the graceful image's files are `walFilesRT` (`walFilesAt_walFilesRT`). -/
+purged (`d.cut = 0`, `walHistH`'s), so that the graceful image's files are `walFilesRT` (`walFilesAt_walFilesRT`). (2026-12-28)
+Its incarnation recorded clean (`walCleanI`, `WAL.Close.specClean`), so that they are `walFilesR` (`walFilesAt_walFilesR`). -/
 @[no_expose] def walFilesAt (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
     (sized : Bool := false) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walSyncedLb a.dir i d.H.length ∗
-    WalFs.walNamed a.dir i ∗
+    WalFs.walNamed a.dir i ∗ WalFs.walCleanI a.dir i ∗
     WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
     ⌜walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧
       (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walLive Hs) ∧ d.cut = 0 ∧ d.pur = 0⌝)
@@ -117,10 +118,10 @@ theorem walFilesAt_readShape (a : WalA GF) (id cid : w64) (σ : StorContents) (H
       ⌜walEntsWf σ ∧ ((σ.snap = none ∧ σ.base = entryID.mk (W64 0) (W64 0)) ∨
         ∃ m, σ.snap = some (SnapshotM.mk [] m) ∧ σ.base = entryID.mk m.Term' m.Index')⌝ := by
   unfold walFilesAt
-  iintro ⟨%inc, %d, H1, H2, H3, H4, H5, %hp⟩
-  isplitl [H1 H2 H3 H4 H5]
+  iintro ⟨%inc, %d, H1, H2, H3, H6, H4, H5, %hp⟩
+  isplitl [H1 H2 H3 H4 H5 H6]
   · iexists inc, d
-    iframe H1 H2 H3 H4 H5
+    iframe H1 H2 H3 H4 H5 H6
     ipureintro; exact hp
   · ipureintro; exact walRead_readShape hp.2.1
 
@@ -130,7 +131,7 @@ theorem walFilesAt_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (H
     (hidx : walIdxLe (2 ^ 61 - 1) Hs) (hcl : walCommitLe Hs) (hmono : walCommitMono Hs) :
     walFilesAt (GF := GF) a id cid σ Hs sized ⊢ walFilesC a id cid σ Hs sized := by
   unfold walFilesAt walFilesC
-  iintro ⟨%i, %d, Hd, -, Hn, Hu, Hc, %hf⟩
+  iintro ⟨%i, %d, Hd, -, Hn, -, Hu, Hc, %hf⟩
   iexists i, d
   iframe Hd Hn Hu Hc
   ipureintro

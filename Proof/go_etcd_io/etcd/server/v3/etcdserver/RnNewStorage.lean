@@ -401,12 +401,12 @@ theorem walClose_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (sized : B
   ihave HAU := go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.au_nc (W := h.W) h.dir h.γ.inc _ $$ HAU
   wp_apply (hClose p ss h.R h.jr h.r h.w h.dir h.γ _) $$ [Hws Hpr HAU] as %err Hpost
   · iframe Hover Harea Hws Hpr HAU
-  icases Hpost with (⟨%he, %d, Hf, #Hsy, Hu, Hp⟩ | %Hbad)
+  icases Hpost with (⟨%he, %d, Hf, #Hsy, Hu, Hp, #Hcln⟩ | %Hbad)
   · iapply HΦ
     isplitr
     · ipureintro; exact he h.cov
     · iapply Hf
-      iframe Hsy Hu Hp
+      iframe Hsy Hu Hp Hcln
   · exact absurd h.cov Hbad.2
 
 /-- (etcd_safe P5, 2026-11-26) **The crash-aware `Close`'s law** from the storage's `Close`: the caller's identity
@@ -436,7 +436,7 @@ theorem walCloseK_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (Q : IPro
     iapply HAU $$ Hnc
   wp_apply (hClose p ss h.R h.jr h.r h.w h.dir h.γ (fun _ => Q)) $$ [Hws Hpr HAU] as %err Hpost
   · iframe Hover Harea Hws Hpr HAU
-  icases Hpost with (⟨%he, %d, HQ, -, -, -⟩ | %Hbad)
+  icases Hpost with (⟨%he, %d, HQ, -, -, -, -⟩ | %Hbad)
   · iapply HΦ
     iframe HQ
     ipureintro; exact he h.cov

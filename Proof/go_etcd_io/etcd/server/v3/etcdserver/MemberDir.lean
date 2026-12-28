@@ -40,6 +40,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.UberOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestartGraceful
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.BootCfg
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuiltRestart
@@ -270,7 +271,7 @@ def cfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (
 
 /-- **`bootstrap`'s contract by the directory's state** (M0 decision 5: until M2, when the proof takes `bootstrap`'s
 specs as callees and the `bootGo` ties move into `cfgOk`): a first start's `bootstrapContractF` at the boot
-contexts and the frame `R`; a stop's image `bootstrapRestartContract`; a crash image the crash contract `bootstrapCrashContract`
+contexts and the frame `R`; a stop's image `bootstrapGracefulContract`; a crash image the crash contract `bootstrapCrashContract`
 (M3 decision: a crashed directory restarts under it, not the graceful one) with the deployment's names as `bootstrap.specCrashContract` takes them.
 By the custody `κ` too (hNS H1, 2026-12-07: ledger "hNS H1"); (hNS H3, 2026-12-07: ledger "hNS H3") `(gen, fresh)` is the
 first-start crash-mode contract over the keep slot's lent rows, `bootstrapContractK` (`gen`'s directory holds a first
@@ -283,7 +284,7 @@ def bootContract (κ : SrvCustody GF) (R : IProp GF) (cfg : go_etcd_io.etcd.serv
   | .solo, .fresh ctxs => bootstrapContractF R cfg U γ id ctxs N dir
   -- (hNS H3, 2026-12-07) a first start over the generation's keep slot: the crash-mode contract over the slot's rows
   | .gen X L γph γt kr KbL KbcL, .fresh ctxs => bootstrapContractK R cfg U γ id ctxs N dir X L γph γt kr KbL KbcL
-  | _, .stopped _ => iprop(bootstrapRestartContract cfg U γ id N dir ∗ ⌜cfg.AutoCompactionRetention' = W64 0⌝)
+  | _, .stopped _ => iprop(bootstrapGracefulContract cfg U γ id N dir ∗ ⌜cfg.AutoCompactionRetention' = W64 0⌝)
   | _, .crashed _ => iprop(bootstrapCrashContract cfg U γ id N dir ∗
       ⌜γ.vs = bootGo.ps U cfg.InitialClusterToken' ∧ γ.vs ≠ [] ∧ γ.vs.Nodup ∧ W64 0 ∉ γ.vs ∧ id ∈ γ.vs ∧
         srvBootLogOk γ.vs γ.boot ∧ id = bootGo.id cfg U ∧ bootGo.idRaftOk cfg U ∧

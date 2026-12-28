@@ -6,6 +6,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RootAuth
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServer
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestartGraceful
 
 @[expose] public section
 
@@ -40,7 +41,7 @@ the storage registry `M`), in the stop's scope: auth off (`srvStop.scope`), at a
   sees them: raft's names, the KV invariant's fields, the claims); `bootCfgFresh` dropped (not a new
   cluster), `cfg.ForceNewCluster' = false` and `cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'` (what the
   restart contract covers; a first start's `wal.bootRes` holds the latter; wal-link P2, until then `""`); the modes' premises at `on = false`;
-* the boot rows: `bootstrap`'s restart contract (`bootstrapRestartContract`) in place of the first
+* the boot rows: `bootstrap`'s graceful restart contract (`bootstrapGracefulContract`) in place of the first
   start's; the image (`srvDiskImageAt`) in place of the fresh data directory (`wal.bootRes`), the node's
   boot token, durable state and vacant id (`Hnboot`: the image holds `raftState γ.cl id S` and
   `nodeVacant`), the storage registry's empty authority (the image holds it at `M`) and the snapshot
@@ -114,7 +115,7 @@ abbrev NewServer.specR : Prop :=
       "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
       -- `bootstrap`'s contract on the stopped member's data directory
-      "#HbootR" ∷ bootstrapRestartContract cfg U γ id N dir ∗
+      "#HbootR" ∷ bootstrapGracefulContract cfg U γ id N dir ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗

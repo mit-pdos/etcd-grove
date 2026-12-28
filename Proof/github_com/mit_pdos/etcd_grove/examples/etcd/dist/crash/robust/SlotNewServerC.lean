@@ -242,7 +242,7 @@ theorem slotNS_crashed
           (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
   -- (M-1, S5) `bootstrap`'s crash contract from `bootstrap.specCrashContract` at the member's configuration and
   -- URLs, with `bootContract`'s ties: the deployment's facts as for the first start
-  -- (`bootPremiseDist_of_specDist`: `BootGoD.go`) and the compactor off (retention 0)
+  -- (`bootPremiseDist_of_spec`: `BootGoD.go`) and the compactor off (retention 0)
   have hCCi : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
       MemberDir.bootContract (GF := etcdDistGF)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ ⟨fl, lctx, nh, gs, th, cr⟩ γph γt kr

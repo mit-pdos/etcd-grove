@@ -200,17 +200,6 @@ entry Perennial.EtcdGrove.http.ReadAll_ok 3:Fail:produced1/consumed0,3:Src:produ
 # (hNS H3, 2026-12-07) `bootstrap.wp_proofOne`: `7:Φ:GoString×GoString→IPropGF` dropped, as `wp_proofRestart`'s on 2026-11-30: the
 # binder is unchanged, but `bootOk` is now `bootOkK … none` (one definition deeper), which puts `dlIs`'s `∃ Φ` past
 # `--depth=14` (cut, the `trunc` line below); at `--depth=15` the walk reports it again, the same `dlReg` `∃ Φ` (checked on the VM).
-# `bootstrap.wp_proof_dist` (Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapDist.lean; interim, retired when
-# #34 proves `bootstrap`; review notes/axiom-review/bootstrap-dist.md): `bootstrap.spec` with `etcd_safe`'s shape
-# premises and the persistent `bootRTOk` in its pre, the same post `bootOk` (checked token by token:
-# etc/dist-axiom-diff.py; until the B4 widening of 2026-12-04, which put `wal.bootResLeftD` in place of
-# `wal.bootRes`, machine-checked too by `bootstrap.specDist_of_spec`).
-# Its walk (M1, 2026-11-26) has exactly `wp_proofOne`'s findings, keys and truncation notes (the bbolt
-# definitions); `bootRTOk` (`httpAddrAt`'s address invariant, `noProxyEnv`; since #84 S4 `httpProtoAtG` at `raftProto`) adds none.
-# (hNS H3, 2026-12-07) `bootstrap.wp_proof_dist`: `7:Φ:GoString×GoString→IPropGF` dropped, as `wp_proofRestart`'s on 2026-11-30: the
-# binder is unchanged, but `bootOk` is now `bootOkK … none` (one definition deeper), which puts `dlIs`'s `∃ Φ` past
-# `--depth=14` (cut, the `trunc` line below); at `--depth=15` the walk reports it again, the same `dlReg` `∃ Φ` (checked on the VM).
-entry Perennial.EtcdGrove.bootstrap.wp_proof_dist 7:Tok:IPropGF  as `bootstrap.wp_proofOne`'s (the same post `bootOk`): `Pre` on one of two exclusive paths, `Φ` `dlIs`'s; `7:Tok` (the meta-read fix, 2026-11-29): the read token of `metaReadTx` (`InvCindex.lean`), bound by `RLock`'s post together with the only handles that use it, the reads (`metaReader … Tok`, which lend and return it) and `RUnlock` (which consumes it for the reader's slot `RT`): rule 7's neutral case, an abstract family bound with its handles, mvcc's `metaReadTx` form; no mint (the slot `metaSlot` it stands for is paid by `HmetaB`/`#HmetaSnap`'s caller)
 # `bootstrap.wp_proofRestart` (Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapRestart.lean; interim, retired when
 # #34 proves `bootstrap`'s restart branch; review notes/axiom-review/bootstrap-restart-walreadfacts.md): `isPkgInit ⊢
 # bootstrapRestartContract …` at Go's values; until 2026-11-27 the same content was the Iris premise `bootPremiseR`, which this
@@ -278,8 +267,7 @@ entry Perennial.EtcdGrove.bootstrap.wp_proofRestart 7:Tok:IPropGF  as `bootstrap
 # callee of #34's link adds bbolt resources was not confirmed).
 # (M1, 2026-11-26) `Client_{Put,Get}_dist` are theorems since N2: their two lines become N2's four client axioms'
 # (the same truncation notes: `isNewClient`'s contexts, `cd.4`, the models' projections, `isCancelCtxOf`,
-# `isMutex`, `named`, `dghostVar`); the S5 interim axioms' and `bootstrap.wp_proof_dist`'s are above.
-trunc Perennial.EtcdGrove.bootstrap.wp_proof_dist
+# `isMutex`, `named`, `dghostVar`); the S5 interim axioms' are above.
 trunc Perennial.EtcdGrove.bootstrap.wp_proofRestart
 # (etcd-safe-full, 2026-11-26) the nine client axioms above: their 27 truncation notes are exactly those of
 # KV_Put/Get_dist's and Txn_Commit_dist's walks (`isNewClient`'s contexts, `cd.4`, the models' projections,
@@ -422,7 +410,6 @@ entry Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.implOk 3:R:produced2/consum
 entry Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.implOk_peerProto 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF,7:Φ:GoString×GoString→IPropGF  the section header above: `R` is `backend.hkcLaw`'s frame (one `R` in, one out; the second production is a refutation's antecedent), `Last` bound with `cmtLastLawR`, `Φ` with `dlReg`'s saved predicate
 entry Perennial.EtcdGrove.bootstrap.wp_proofRestart 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF,7:Φ:GoString×GoString→IPropGF  as `bootstrap.wp_proofOne`'s entry above (`bootOkR` holds `bootOk`'s backend rows)
 entry Perennial.EtcdGrove.bootstrap.wp_proofRestart 3:C:produced1/consumed0  row 6b-2 (2026-12-19, coordinator-E #98 7857031620): `C` is the caller's own capability, not a mint. On the crash arm (`g = false`) the pre's `snapDirPre … C` holds the caller's linear one-shot publication `snapDirPublish sd J γl C` (api/rafthttp/Net.lean:391-395), whose update consumes the unopened half marker and the `db.tmp.*` names and returns `snapDirOpen ∗ C` (:356-359; proved transfer `snapDirPre_open`, :513). The post returns that `C` once. On the graceful arm (`g = true`) pre and post carry `snap.defragTmpOwn` and the caller takes `C = emp`. `C` is universally quantified by the caller, so the axiom produces only what the caller's own update supplies.
-entry Perennial.EtcdGrove.bootstrap.wp_proof_dist 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF,7:Φ:GoString×GoString→IPropGF  as `bootstrap.wp_proofOne`'s entry above (the same post `bootOk`)
 # (#94 pinH interp-reach, 2026-12-16; ledger of that date, "bootstrap axioms over `Q`"; pending coordinator-E) The two
 # bootstrap axioms whose clusters have other members are stated for every reading `Q : http.HttpPreds GF` of net/http's
 # sealed predicates (until then at the literal record `httpPredsLit`, whose `http.respReaderOpq` is an opaque constant:
@@ -443,7 +430,6 @@ entry Perennial.EtcdGrove.bootstrap.wp_proof_dist 3:R:produced2/consumed1,7:Last
 # receives comes only from a triple the user proves (their `Client.Get`'s and `RoundTrip`'s posts), so no `Q.respReaderOpq`
 # is minted; at `Q := httpPredsLit` these are the statements the old axiom took through the net/http axioms
 # (`BootstrapLitLinked.lean`).
-entry Perennial.EtcdGrove.bootstrap.wp_proof_dist 3:Q.respReaderOpq:produced7/consumed6  `Q.respReaderOpq` (user-chosen `Q`) only inside the callee triples of `bootstrap.peerGetQ`/`bootstrap.rtQ` and the post's persistent `transport.peerRtOkP Q`: the walk counts the reader handed to `io.ReadAll` and to the five exclusive `Close` cases (one per dynamic body type) without pairing them with the one `Client.Get` post; Go does one Get, one ReadAll, one Close per peer URL (cluster_util.go:82,89,90); see the header above
 
 # --- (robust-int r16-r40 landing, 2026-12-14; approved by coordinator-E, #91 7708177814) the four server-view rows whose
 # statements reach the mvcc store's backend handle at the batch lock's installed bucket predicate (D67 lead 14/15, G1,
