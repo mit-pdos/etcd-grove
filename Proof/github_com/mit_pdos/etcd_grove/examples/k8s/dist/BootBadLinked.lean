@@ -30,7 +30,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.storeClient
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.NodeCount
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.ended
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Link
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelRobustness
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MembersBootNCLinked
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.RegistryDefs
 public import Proof.fmt.ErrorfStrs
 
@@ -241,7 +241,7 @@ theorem bigSepL_true {PROP : Type _} [BI PROP] [BIAffine PROP] {A : Type _} (l :
 /-- **`K8sBootNCBad`** (see the file header): the k8s machines by `orchBootBad`/`nodeBootBad`; the members by
 the members-only boot at `.none` at `d.cluster` when it is well-formed (`etcdMembersBootNC_none`), by
 `etcdBootNCBad_holds` otherwise. -/
-theorem k8sBootNCBad_holds : K8sBootNCBad := by
+theorem k8sBootNCBad_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : etcd_dist.server.distEtcdMainNC.law) : K8sBootNCBad := by
   intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv, Hbinlog⟩ := Hp
   have Hk : ∀ m : Expr × state, (extLocal Fs.fsExt m.2.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
@@ -254,7 +254,7 @@ theorem k8sBootNCBad_holds : K8sBootNCBad := by
   by_cases Hc : d.cluster.WellFormed
   · have hba : badAddrs d = d.cluster.addrs := by simp [badAddrs, Hc]
     rw [hba]
-    have HE := etcd_dist.etcdMembersBootNC_none d.cluster Hc boot Hbf Henv σs Hσs HEnv
+    have HE := etcd_dist.etcdMembersBootNC_none_of hhost hEMnc d.cluster Hc boot Hbf Henv σs Hσs HEnv
       (fun σ hσ => Hbinlog σ (List.mem_append_left _ (List.mem_append_left _ hσ))) Hfips Hmux hb
     have e2 : machines d σs σo σn = etcd_dist.servers d.cluster σs ++
         (σo.mapIdx (fun j σ => (orchProg d j, σ)) ++ σn.mapIdx (fun n σ => (nodeProg d n, σ))) := by
@@ -290,16 +290,19 @@ theorem k8sBootNCBad_holds : K8sBootNCBad := by
       intro i m hm
       have hbl := Hbinlog m.2 (machines_env (List.mem_of_getElem? hm))
       rcases machines_split (σc := []) (σn' := []) hm with ⟨_, hm'⟩ | ⟨_, hk⟩
-      · exact etcd_dist.etcdBootNCBad_holds d.cluster Hc σs [] [] Hfips
+      · exact etcd_dist.etcdBootNCBad_holds hhost d.cluster Hc σs [] [] Hfips
           (fun σ hσ => Hbinlog σ (List.mem_append_left _ (List.mem_append_left _ (by simpa using hσ)))) hb i m hm'
       · exact Hk m hbl hk
     · iapply bigSepL_true
 
 /-- **`k8s_safe_nocrash` from the well-formed deployment's boot WPs alone**: the skeleton
 `k8s_safe_nocrash_of_boot` with its malformed-deployment hypothesis discharged by `k8sBootNCBad_holds`.
-Left: `K8sBootNC`. -/
-theorem k8s_safe_nocrash_of_bootWF (HS : K8sBootNC) : k8s_robust_nocrash.spec :=
-  k8s_safe_nocrash_of_boot HS k8sBootNCBad_holds
+Left: `K8sBootNC`. (mainarm) Over `embed`'s initializer, which the server's runs (`netutil.GetDefaultHost.law`), and the members' second arm with no
+crash (`server.distEtcdMainNC.law`), which the members-alone boot of a malformed deployment's well-formed cluster takes. -/
+theorem k8s_safe_nocrash_of_bootWF (hhost : netutil.GetDefaultHost.law) (hEMnc : etcd_dist.server.distEtcdMainNC.law) (HS : K8sBootNC) :
+    k8s_robust_nocrash.spec :=
+  k8s_safe_nocrash_of_boot HS (k8sBootNCBad_holds hhost hEMnc)
+
 
 end k8s_dist
 end EtcdGrove

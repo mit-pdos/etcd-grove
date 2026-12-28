@@ -130,12 +130,12 @@ theorem embed.Etcd.Close.wp_proofEarly (Lp : GoInterface → IProp GF)
   try wp_auto
   wp_apply wp_String _ _ $$ [] as %f2 -
   try wp_auto
-  wp_apply wp_advertisePeer _ _ DFrac.discard c us.advertisePeer $$ [Ecfg] as %o1 %s1 ⟨Ecfg, -, -, -⟩
+  wp_apply wp_advertisePeer _ _ DFrac.discard c us.advertisePeer Rplain.advertisePeer $$ [Ecfg] as %o1 ⟨Ecfg, -, -⟩
   · iframe Ecfg; iexact RadvertisePeer
   try wp_auto
   wp_apply wp_Strings _ _ $$ [] as %f3 -
   try wp_auto
-  wp_apply wp_advertiseClient _ _ DFrac.discard c us.advertiseClient $$ [Ecfg] as %o2 %s2 ⟨Ecfg, -, -, -⟩
+  wp_apply wp_advertiseClient _ _ DFrac.discard c us.advertiseClient Rplain.advertiseClient $$ [Ecfg] as %o2 ⟨Ecfg, -, -⟩
   · iframe Ecfg; iexact RadvertiseClient
   try wp_auto
   wp_apply wp_Strings _ _ $$ [] as %f4 -

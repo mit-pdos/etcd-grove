@@ -25,6 +25,21 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
 
 open CorruptionCheck go_etcd_io.etcd.server.v3.etcdserver.api
 
+/-- **The second arm of a member of a deployment with snapshot clients** (mainarm, 2026-12-28): `distMainArmMaint.law` at the snapshot
+clients' address (`clusterStartDCC_maint_snapshot`), at the member's KV floor. Open: `Stage1.etcdMain_snapshot` gives the call, but its
+`ServedAs` needs the cluster's snapshot eligibility and the hash binding, which this law's premises do not have; no top-level theorem takes
+this path. -/
+abbrev distMainArmSnap.law : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions],
+      letI := etcdNetExtsCrashInterpD4b
+      ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (input d : Deployment) (bl : List LogEntry) (c : ClusterNames) (i : Nat)
+        (lm : lease.Mode) (kf : w64 → Option GName) (digest : List w8 → List w8), d.WellFormed → c.γk.cret = cretOf d → receiptBound etcdDistGF ≤ etcdSteps → EtcdEnv d → leaseModeOk d lm →
+        (c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps) →
+        Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm → crypto.fips140.GodebugFips140Off →
+        Nonempty (Robust.EtcdMainArm (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π bl c i)) c d (d.withClientPlan input) bl i (kf (memberIdD d i))
+          (withHealth d kf (fun c a mid => snapshotAddrAt (G := G) kf c a mid digest) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (d.ids.getD i (W64 0))))
+
 /-- In an auth-off deployment with one voter, the election domain returned by
 startup pins the serving backend. The explicit hash binding supplies the same
 digest across generations and a constructor per local heap. This step
@@ -44,7 +59,9 @@ theorem clusterStartDCC_maint_snapshot [GoGlobalContext] [lctx : GoLocalContext]
       backend.SnapshotPipe.hashFactory (hashState L) digest)
     (hdigest : ∀ bs, (digest bs).length = 32)
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
+    -- (mainarm) `embed`'s initializer, now part of the server's, and every member's second arm
+    (hhost : netutil.GetDefaultHost.law) (hEM : distMainArmSnap.law) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] i ↦ _m ∈ d.members, kvFloorFresh (GF := etcdDistGF) (kf (memberIdD d i))) -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ (c : ClusterNames) (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF),
         ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
@@ -84,7 +101,8 @@ theorem clusterStartDCC_maint_snapshot [GoGlobalContext] [lctx : GoLocalContext]
       intro th rb
       exact Serve_dist.specAtMember_snapshot (hG := ⟨G, atCtx L⟩) kf c lm m.client (memberIdD d i)
         hs.1.2.2.2.2.2.1 (snapshotEligible_of_start d Hd c.γ id hids hid)
-        digest (hashState L) (hNew L) hdigest) hCL
+        digest (hashState L) (hNew L) hdigest) hCL hhost
+    (fun c i hcret hprefix hs => Classical.choice (hEM input d boot c i lm kf digest Hd hcret Hrb Henv hlx hprefix hs Hfips))
   iintro #Hreg Hkvf Hs
   imod hcs $$ Hreg Hkvf Hs with ⟨%c, %Hc, #Hcf, Hetcd, -, #Hcs, #Hsl, %Hwp, Hfirst⟩
   imodintro

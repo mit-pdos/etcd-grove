@@ -14,6 +14,6 @@ namespace Perennial.EtcdGrove.http
 No reader capability is produced or consumed by either law. -/
 scoped notation "httpTransportErrLit" => HttpPreds.mk respWriterOpq respHdrsOpq bodyReaderOpq bodyFailedOpq bodyStreamOpq
   respReaderOpq respCloserRaw netErrRaw readErrOfRaw respReadAnyRaw reqRestRaw reqCtxRaw reqStreamRaw srvHandedRaw
-  srvReqCtxRaw muxOwn transportErrRaw httpCliP httpSrvP urlOf transportOkRaw
+  srvReqCtxRaw muxOwn transportErrRaw httpCliP httpSrvP transportOkRaw
 
 end Perennial.EtcdGrove.http

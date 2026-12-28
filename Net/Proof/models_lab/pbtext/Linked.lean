@@ -5,6 +5,7 @@ methods call (`models/README.md`, "The text format"), over `models.lab/pbcodec`'
 -/
 module
 
+public import Net.Proof.models_lab.pbtext.AppendCompactString
 public import Net.Proof.models_lab.pbtext.Choose
 public import Net.Proof.models_lab.pbtext.Encoder__String
 public import Net.Proof.models_lab.pbtext.Encoder__prepareNext
@@ -157,6 +158,10 @@ theorem pbtext.Encoder.WriteUnknown.wp [pbtext.Assumptions] :
     pbtext.Encoder.WriteString.wp
     pbtext.Encoder.StartMessage.wp
     pbtext.Encoder.EndMessage.wp
+
+theorem pbtext.AppendCompactString.wp [pbtext.Assumptions] :
+    pbtext.AppendCompactString.spec (GF := GF) (hG := hG) :=
+  pbtext.AppendCompactString.wp_proof
 
 end results
 

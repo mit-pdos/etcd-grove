@@ -7,7 +7,7 @@ module
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember__PbModelText
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember__PbModelTextFields
 public import Net.Spec.models_lab.pbtext.NewEncoder
-public import Net.Spec.models_lab.pbtext.Encoder__String
+public import Net.Proof.models_lab.pbtext.AnySpecs
 
 @[expose] public section
 
@@ -44,10 +44,11 @@ theorem AlarmMember.PbModelText.wp_proof
   simp only [decide_eq_false Hl]
   wp_auto
   wp_apply wp_NewEncoder as %e He
+  ihave He := models_lab.pbtext.ownEncoder_intro e 0 $$ He
   try wp_auto
   wp_apply wp_PbModelTextFields $$ [$Hpkg $Hro $He] as He
   try wp_auto
-  wp_apply wp_String $$ [$He] as %s -
+  wp_apply (models_lab.pbtext.Encoder.String.any wp_String) $$ [$He] as %s -
   try wp_auto
   iapply HΦ
   itrivial

@@ -4,7 +4,7 @@
 
 `wp_RunHealth : RunHealth.spec`: `RunHealth` and its rounds with their callees' proofs: the members' clients of the
 other workloads (`wp_newMaintenanceClientDist`), the client's `Get` over any endpoint's table (`v3.kv.wp_GetG`), and
-`net/http`'s request and transport at the trust boundary (`URLString_ok`, `NewRequest_ok`, `WithContext_ok`,
+`net/http`'s request and transport at the trust boundary (`NewRequest_ok`, `WithContext_ok`,
 `RespCloseAny_ok`, `transport.NewTimeoutTransport.wp_proof`), which the members' own code already rests on.
 -/
 module
@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.client.v3.LinkMembers
 public import Proof.go_etcd_io.etcd.client.v3.WithSerializable
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport
 public import Proof.net.http.AxiomsCore
+public import Proof.net.http.URLStringPlainLinked
 public import Proof.context.WithCancelBackground
 public import Proof.os.GetenvLinked
 
@@ -52,7 +53,7 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem wp_healthGet : healthGet.spec (GF := GF) (hG := hG) :=
-  healthGet.wp_proof http.URLString_ok http.NewRequest_ok http.WithContext_ok http.RespCloseAny_ok
+  healthGet.wp_proof http.wp_URLString http.NewRequest_ok http.WithContext_ok http.RespCloseAny_ok
     context.wp_Background context.WithCancelBackground.wp_proof
 
 theorem wp_revision [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :

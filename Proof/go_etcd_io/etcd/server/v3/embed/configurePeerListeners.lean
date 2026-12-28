@@ -51,11 +51,10 @@ theorem embed.configurePeerListeners.wp_proof
     (wp_WithTimeout : transport.WithTimeout.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (wp_LoggerError : zap.Logger.Error.spec (GF := GF) (hG := hG))
-    (wp_URLString : http.URLStringAny_spec (GF := GF) (hG := hG))
+    (wp_URLString : http.URLStringPlain_spec (GF := GF) (hG := hG))
     (wp_zapError : zap.Error.spec (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG)) :
     embed.configurePeerListeners.spec (GF := GF) (hG := hG) := by
-  unfold http.URLStringAny_spec at wp_URLString
   intro pa Pp p c vn vx lus hvn hvx hcs hauto htls hso0 hbind
   wp_start as ⟨#Hover, Hc, #Hlg, #Hus, #Hap⟩
   iunfold embed.peerAp at Hap
@@ -120,9 +119,9 @@ theorem embed.configurePeerListeners.wp_proof
     have h1 := hsl.1; have h2 := hsl.2; simp only [List.length_singleton] at h1; word
   try wp_auto
   -- the loop: one URL
-  have hs1 : ¬ u.Scheme' = go!"https" := by rw [hu.1]; decide
-  have hs2 : ¬ u.Scheme' = go!"unixs" := by rw [hu.1]; decide
-  have hs3 : ¬ u.Scheme' = go!"unix" := by rw [hu.1]; decide
+  have hs1 : ¬ u.Scheme' = go!"https" := by rw [hu.1.1]; decide
+  have hs2 : ¬ u.Scheme' = go!"unixs" := by rw [hu.1.1]; decide
+  have hs3 : ¬ u.Scheme' = go!"unix" := by rw [hu.1.1]; decide
   ihave HF : (∃ (k : w64), "ik" ∷ i_ptr ↦ k ∗ "Hc" ∷ p ↦ c1 ∗ "cfg" ∷ cfg_ptr ↦ p ∗ "err" ∷ err_ptr ↦ GoInterface.nil ∗ "peers" ∷ peers_ptr ↦ sl ∗
       "Hm" ∷ ((⌜k = W64 0⌝ ∗ sl ↦* [null]) ∨
         (⌜k = W64 1⌝ ∗ ∃ (pl ip : Loc) (l : GoInterface) (f : GoFunc), sl ↦* [pl] ∗ ip ↦ W64 0 ∗ (structFieldRef peerListener go!"Listener" pl) ↦ l ∗
@@ -142,7 +141,7 @@ theorem embed.configurePeerListeners.wp_proof
     simp only [show 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z c1.ListenPeerUrls'.len from ⟨by decide, by rw [hul1]; decide⟩, _root_.and_self, ↓reduceIte]
     wp_apply (wp_load_slice_index c1.ListenPeerUrls' (sint.Z (W64 0)) [u] _ u (by decide)) $$ [] as -
     · iframe Hus; ipureintro; rfl
-    rw [decide_eq_true hu.1]
+    rw [decide_eq_true hu.1.1]
     wp_auto
     wp_apply wp_Empty as %b2 %hb2
     obtain rfl : b2 = true := hb2.2 h2
@@ -153,7 +152,8 @@ theorem embed.configurePeerListeners.wp_proof
       · wp_auto
         iframe; ipureintro; rfl
       · wp_auto
-        wp_apply wp_URLString $$ u as %us ⟨u, -⟩
+        wp_apply (wp_URLString _ _ _ hu.1) $$ [u] as u
+        · first | iexact u | (iframe; iPkgInit)
         wp_apply wp_String as %f -
         wp_apply wp_slice_literal
         isplitr

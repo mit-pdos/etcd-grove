@@ -12,6 +12,7 @@ four), an unset one nil.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
 public import Proof.go_etcd_io.etcd.server.v3.auth.Requests
@@ -863,12 +864,18 @@ decoder gives it (`apply.irrDecSt_is`, `irrDecodeC_valid`). Also (#81 F7 follow-
 bound on the transaction (`irrWTxn.marshals`: its nesting at most protobuf-go's recursion limit less one, as
 `Unmarshal` checks; `irrDecodeC_valid`'s `irrStrOk`): formatting recurses once per nested transaction level
 (`txnRequestStringer.String` ↔ `requestOpStringer.String`), and an unbounded nesting overflows Go's goroutine stack
-(≈ 1.9 M levels at the 1 GB default), which Perennial's semantics does not model. -/
+(≈ 1.9 M levels at the 1 GB default), which Perennial's semantics does not model. Also (2026-12-28) its transaction
+frozen (`EtcdPb.txnReqRoC`), which the redacting stringer reads, and the request's size (`auth.reqFieldMax`), which bounds
+the length of the text. -/
 def irrUfIs (p : Loc) (rq : IRRModel) : IProp GF :=
   iprop(∃ c : EtcdPb.IrrC, EtcdPb.irrUfRo p c ∗
-    ⌜EtcdPb.irrUfValid c ∧ (∀ x, c.txn = some x → EtcdPb.irrWTxn.marshals x) ∧ irrOfC c = rq⌝)
+    EtcdPb.irrUfField p go!"Txn" (fun q => EtcdPb.optUfRo (fun q (x : EtcdPb.irrWTxn.C) => EtcdPb.txnReqRoC q x) q c.txn) ∗
+    ⌜EtcdPb.irrUfValid c ∧ (∀ x, c.txn = some x → EtcdPb.irrWTxn.marshals x) ∧ irrOfC c = rq ∧
+      EtcdPb.irrSize c ≤ auth.reqFieldMax⌝)
 
 instance irrUfIs_persistent (p : Loc) (rq : IRRModel) : Persistent (irrUfIs (GF := GF) p rq) := by
+  haveI := fun (c : EtcdPb.IrrC) q => EtcdPb.optUfRo_pers (GF := GF) (fun q (x : EtcdPb.irrWTxn.C) => EtcdPb.txnReqRoC q x)
+    (fun p x => EtcdPb.txnReqRoC_persistent p x) q c.txn
   unfold irrUfIs; infer_instance
 
 /-- **The `*InternalRaftRequestWrapper` `r`** (not nil; `apply.Apply` builds it): its request

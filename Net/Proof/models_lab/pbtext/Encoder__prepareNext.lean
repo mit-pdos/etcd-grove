@@ -30,10 +30,10 @@ set_option goose.wp.extras true
 theorem Encoder.prepareNext.wp_proof
     (wp_Choose : Choose.spec (GF := GF) (hG := hG)) :
     Encoder.prepareNext.spec (GF := GF) (hG := hG) := by
-  intro e next
+  intro e n next
   wp_start as He
-  iunfold ownEncoder at He
-  icases He with ⟨%enc, %bs, He, Hbs, Hcap⟩
+  iunfold ownEncoderN at He
+  icases He with ⟨%enc, %bs, He, Hbs, Hcap, %Hn⟩
   wp_auto
   by_cases h2 : enc.last' = W64 2 <;> by_cases h4 : enc.last' = W64 4 <;>
     by_cases h1 : next = W64 1 <;>
@@ -41,9 +41,12 @@ theorem Encoder.prepareNext.wp_proof
   all_goals first
     | exact absurd (h2.symm.trans h4) (by decide)
     | (iapply HΦ
-       unfold ownEncoder
+       unfold ownEncoderN
        iexists _, _
        iframe
+       ipureintro
+       try simp only [List.length_append, List.length_cons, List.length_nil]
+       omega
        done)
     | (wp_apply wp_slice_literal
        isplitr
@@ -55,9 +58,12 @@ theorem Encoder.prepareNext.wp_proof
        wp_apply wp_Choose as %b -
        wp_if_destruct
        · iapply HΦ
-         unfold ownEncoder
+         unfold ownEncoderN
          iexists _, _
          iframe
+         ipureintro
+         try simp only [List.length_append, List.length_cons, List.length_nil]
+         omega
        · wp_apply wp_slice_literal
          isplitr
          · ipureintro; rfl
@@ -66,9 +72,12 @@ theorem Encoder.prepareNext.wp_proof
          wp_apply wp_slice_append $$ [$Hbs $Hcap $Hs2] as %o2 ⟨Hbs, Hcap, -⟩
          try wp_auto
          iapply HΦ
-         unfold ownEncoder
+         unfold ownEncoderN
          iexists _, _
-         iframe)
+         iframe
+         ipureintro
+         try simp only [List.length_append, List.length_cons, List.length_nil]
+         omega)
 
 end proof
 

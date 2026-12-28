@@ -12,6 +12,7 @@ public import Proof.strings.TrimSuffixAny
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.checkPostResponse
 public import Spec.strings.TrimSuffix
 public import Spec.fmt.ErrorfPlain
+public import Spec.net.url.URL__String
 public import Spec.go_uber_org.zap.Logger__Error
 public import Spec.go_uber_org.zap.String
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
@@ -89,7 +90,7 @@ theorem rafthttp.checkPostResponse.wp_proof
     (hHeaderGet : http.HeaderGet_spec (GF := GF))
     (hHeaderGetOwn : http.HeaderGetOwn_spec (GF := GF))
     (hStatusText : http.StatusText_spec (GF := GF))
-    (hURLString : http.URLStringAny_spec (GF := GF))
+    (hURLString : _root_.Perennial.net.url.URL.String.spec (GF := GF) (hG := hG))
     (hReqURL : http.reqURL_spec (GF := GF)) :
     rafthttp.checkPostResponse.spec (GF := GF) (hG := hG) := by
   intro lg resp st rd b bs req R to Hd
@@ -210,10 +211,13 @@ theorem rafthttp.checkPostResponse.wp_proof
   -- another status: its text and the request's URL
   wp_apply (hStatusText _) as %stt -
   (try wp_auto)
-  ihave ⟨Hqrest, %up, %u, #Hupf, #Hu⟩ := hReqURL req _ $$ Hqrest
+  ihave ⟨Hqrest, %up, %u, #Hupf, #Hu, %Hren⟩ := hReqURL req _ $$ Hqrest
   (try wp_auto)
-  wp_apply (hURLString up DFrac.discard u) $$ [] as %us -
-  · iexact Hu
+  obtain ⟨hu1, hu2, hu3, hu4, hu5⟩ := Hren
+  ihave #Hurlp : isPkgInit (PROP := IProp GF) pkg_id.net.url $$ []
+  · iPkgInit
+  wp_apply (hURLString up DFrac.discard u hu1 hu2 hu3 hu4 hu5) $$ [] as -
+  · iframe #
   (try wp_auto)
   wp_apply wp_slice_literal (V := GoInterface)
   isplitr

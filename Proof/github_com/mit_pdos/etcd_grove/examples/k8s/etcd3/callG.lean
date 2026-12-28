@@ -768,6 +768,8 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
       exact (show regP <+: go!"/registry" ++ go!"/objs" from ⟨go!"objs", rfl⟩).trans h
     ihave #Hk8bg : k8sctx.k8sCtxOk (GF := GF) _root_.Perennial.context.backgroundCtxVal $$ []
     · iapply k8sctx.k8sCtxOk_background; iPkgInit
+    ihave #Haud : audit.auditOff (GF := GF) _root_.Perennial.context.backgroundCtxVal $$ []
+    · iapply audit.auditOff_background; iPkgInit
     wp_apply (wp_GetList DObj sp c driverListSpec context.backgroundCtxVal cd x.ListKey' (listOptsV x)
         _ 0 [] none k n (selD x) (predEmptyL x) QL PL
         (fun R σ => (hQL R σ).trans (by
@@ -884,6 +886,8 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
     · rw [← hz]; iexact Hr0
     ihave #Hk8bg : k8sctx.k8sCtxOk (GF := GF) _root_.Perennial.context.backgroundCtxVal $$ []
     · iapply k8sctx.k8sCtxOk_background; iPkgInit
+    ihave #Haud : audit.auditOff (GF := GF) _root_.Perennial.context.backgroundCtxVal $$ []
+    · iapply audit.auditOff_background; iPkgInit
     icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨Hlt, Htt⟩
     wp_apply (wp_Create DObj sp c context.backgroundCtxVal cd (storeKeyL x.Key')
         (interface.mkOk (go.GoType.PointerType objTyD) #p1) (mkObj x) (rvStr 0)
@@ -1115,6 +1119,8 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
       · cases h
     ihave #Hk8bg : k8sctx.k8sCtxOk (GF := GF) _root_.Perennial.context.backgroundCtxVal $$ []
     · iapply k8sctx.k8sCtxOk_background; iPkgInit
+    ihave #Haud : audit.auditOff (GF := GF) _root_.Perennial.context.backgroundCtxVal $$ []
+    · iapply audit.auditOff_background; iPkgInit
     icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨Hlt, Htt⟩
     wp_apply (wp_Update DObj GoInterface sp c context.backgroundCtxVal cd (storeKeyL x.Key')
         (interface.mkOk (go.GoType.PointerType objTyD) #«$r0_ptr») dzero (rvStr 0)
@@ -1196,6 +1202,8 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
       unfold minOf; rw [hn]; rfl
     ihave #Hk8bg : k8sctx.k8sCtxOk (GF := GF) _root_.Perennial.context.backgroundCtxVal $$ []
     · iapply k8sctx.k8sCtxOk_background; iPkgInit
+    ihave #Haud : audit.auditOff (GF := GF) _root_.Perennial.context.backgroundCtxVal $$ []
+    · iapply audit.auditOff_background; iPkgInit
     icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨Hlt, Htt⟩
     wp_apply (wp_Get DObj sp c context.backgroundCtxVal cd (storeKeyL x.Key')
         ⟨x.IgnoreNotFound', x.MinRV'⟩ (interface.mkOk (go.GoType.PointerType objTyD) #«$r0_ptr»)

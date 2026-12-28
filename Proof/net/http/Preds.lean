@@ -52,7 +52,6 @@ structure HttpPreds [GooseExts] (GF : BundledGFunctors) where
   transportErrRaw : GoInterfaceOk → GoInterface → IProp GF
   httpCliP : Proto GF → Net.Proto GF
   httpSrvP : Proto GF → Net.Proto GF
-  urlOf : GoString → GoString → GoString
   transportOkRaw : Loc → IProp GF
 
 /-- **The literal record of the real opaques** (etcd-grove#94 pinH H0): a notation, so that a statement written
@@ -62,7 +61,7 @@ scoped notation "httpPredsLit" => HttpPreds.mk respWriterOpq respHdrsOpq bodyRea
     _root_.Perennial.net.http.body.Read.impl _root_.Perennial.net.http.bodyEOFSignal.Read.impl
     _root_.Perennial.net.http.gzipReader.Read.impl _root_.Perennial.net.http.cancelTimerBody.Read.impl)
   respCloserRaw netErrRaw readErrOfRaw respReadAnyRaw reqRestRaw reqCtxRaw reqStreamRaw srvHandedRaw
-  srvReqCtxRaw muxOwn transportErrRaw httpCliP httpSrvP urlOf transportOkRaw
+  srvReqCtxRaw muxOwn transportErrRaw httpCliP httpSrvP transportOkRaw
 
 section global
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -123,7 +122,9 @@ def respHdrsP (Q : HttpPreds GF) (wr : GoInterface) (hs : List (GoString × GoSt
   iprop(Q.respHdrsOpq wr hs ∗ ⌜srvWriterTy wr⌝)
 
 /-- `reqRest` over `Q`. -/
-def reqRestP (Q : HttpPreds GF) (r : Loc) (R : HReq) : IProp GF := Q.reqRestRaw r R.meth R.host R.path R.body
+def reqRestP (Q : HttpPreds GF) (r : Loc) (R : HReq) : IProp GF :=
+  iprop(Q.reqRestRaw r R.meth R.host R.path R.body ∗
+    ∃ (up : Loc) (u : _root_.Perennial.net.url.URL), reqF go!"URL" r ↦□ up ∗ up ↦□ u ∗ ⌜urlRenders u⌝)
 
 /-- `reqOwn` over `Q`. -/
 def reqOwnP (Q : HttpPreds GF) (r : Loc) (R : HReq) : IProp GF :=

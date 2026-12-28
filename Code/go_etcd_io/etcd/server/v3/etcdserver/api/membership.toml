@@ -70,7 +70,10 @@ translate = ["!*",
   # (cluster-writers, 2026-12-08, coordinator-E #84 7525570448) the cluster's remaining writers, which
   # the apply thread calls (`apply.isClusterRest`'s rows): the version, a member's attributes, the
   # downgrade info, with their bodies, proved (until then names only, the rows trusted)
-  "RaftCluster.SetVersion", "RaftCluster.UpdateAttributes", "RaftCluster.SetDowngradeInfo"]
+  "RaftCluster.SetVersion", "RaftCluster.UpdateAttributes", "RaftCluster.SetDowngradeInfo",
+  # (2026-12-28, coordinator-E #102 8147780207) `String` with its body (`%+v` of the members, over
+  # Perennial's `fmt`); until then goose `trusted`, an `opaque` body with the axiom `RaftCluster.String.implOk`
+  "RaftCluster.String"]
 imports = ["!*", "models.lab/jsoncodec", "errors", "path", "sort", "sync", "go.uber.org/zap", "go.etcd.io/raft/v3/raftpb", "encoding/json", "go.etcd.io/etcd/client/pkg/v3/types", "github.com/Masterminds/semver/v3", "go.etcd.io/etcd/pkg/v3/notify", "go.etcd.io/etcd/server/v3/etcdserver/version",
   # (metric-vecs, 2026-11-19) `ClusterVersionMetrics`' translated initializer
   "github.com/prometheus/client_golang/prometheus",
@@ -79,10 +82,5 @@ imports = ["!*", "models.lab/jsoncodec", "errors", "path", "sort", "sync", "go.u
   # (bootstrap restart S4-A) `Recover`'s server version (`version.Version`, `version.Cluster`)
   "go.etcd.io/etcd/api/v3/version"]
 
-# (etcd-grove#94 N8, 2026-12-15) `RaftCluster.String` trusted: an `opaque` body (TrustedCode/go_etcd_io/etcd/server/v3/etcdserver/api/membership.lean), the same
-# in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about
-# it is its trust-boundary axiom `<X>.implOk`, with a model witness `<X>.implOk_witness`
-# (notes/axiom-review/pinN8-small.md). Until then names-only, the axiom over the table entry.
-trusted = ["RaftCluster.String"]
 # translate the definitions of all type declarations goose supports
 translate_types = true

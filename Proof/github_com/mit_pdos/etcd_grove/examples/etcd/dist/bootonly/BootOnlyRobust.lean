@@ -30,6 +30,7 @@ Listed in `etc/tier-linking.txt` (it applies `ThmA`'s and `SlotRealize`'s linkin
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.featureGate
+public import Proof.go_etcd_io.etcd.pkg.v3.netutil.HostLaw
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__OverrideDefault
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
@@ -75,7 +76,8 @@ theorem MainBootOnly.wp_proofR [GoGlobalContext] [lctx : GoLocalContext] [sem : 
     (c : ClusterNames) (i : Nat) (m : Member) (hm : d.members[i]? = some m)
     (Hcok : memberClOk (memberClD c d boot))
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
-    (I : Robust.MemberDiskI etcdDistGF) (hLaws : Robust.MemberDiskI.LawsB0 I c d boot i) :
+    (I : Robust.MemberDiskI etcdDistGF) (hLaws : Robust.MemberDiskI.LawsB0 I c d boot i)
+    (hhost : netutil.GetDefaultHost.law) :
     letI := etcdNetExtsCrashInterpD4b
     Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps (bootOnlyProg d i)
       env (Robust.memberPcRD (GF := etcdDistGF) I c d boot i) := by
@@ -115,7 +117,7 @@ theorem MainBootOnly.wp_proofR [GoGlobalContext] [lctx : GoLocalContext] [sem : 
     ihave Hns := prometheus.idToks_regsFree (GF := etcdDistGF) server.regQs $$ Hregs
     ihave Hown := ownInitializing_of_empty (server.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
     unfold bootOnlyProg
-    wp_apply (server.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨Hown, #Hpkg⟩
+    wp_apply (server.wp_initialize' Hfips ((congrFun hE _).trans Hbl) hhost _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨Hown, #Hpkg⟩
     · iframe
     -- the package state given up: the program's start is over (`startOver`)
     ihave Hown := (ownInitializing_lb server.getIsPkgInit) $$ Hown
@@ -436,7 +438,7 @@ theorem clusterStartBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : 
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
     (I : ClusterNames → Nat → Robust.MemberDiskI etcdDistGF)
     (hLaws : ∀ (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
-      Robust.MemberDiskI.LawsB0 (I c i) c d boot i) :
+      Robust.MemberDiskI.LawsB0 (I c i) c d boot i) (hhost : netutil.GetDefaultHost.law) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := etcdDistGF) c false ∗
@@ -492,7 +494,7 @@ theorem clusterStartBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : 
   · ipureintro
     intro i m env hm hE hB
     exact MainBootOnly.wp_proofR d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv env hE hB Hfips c i m hm Hcok (I c i)
-      (hLaws c i ⟨Hcok, Hγb, Hbf⟩)
+      (hLaws c i ⟨Hcok, Hγb, Hbf⟩) hhost
   iapply (BigSepL.bigSepL_mono (fun {i m} hm => ?_)) $$ Hms
   iintro Hsh %L %σ %hL %hth %hS Hfs Hgs
   iapply ((hLaws c i ⟨Hcok, Hγb, Hbf⟩).first L m σ hL hm hS) $$ Hsh Hfs Hgs
@@ -513,7 +515,7 @@ theorem etcdBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Seman
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (Hbinlog : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    (Hfips : crypto.fips140.GodebugFips140Off) :
+    (Hfips : crypto.fips140.GodebugFips140Off) (hhost : netutil.GetDefaultHost.law) :
     letI := etcdNetExtsCrashInterpD4b
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
     ∀ (I : NetProtoGS → ClusterNames → Nat → Robust.MemberDiskI etcdDistGF),
@@ -539,7 +541,7 @@ theorem etcdBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Seman
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, -⟩
   have hcs := clusterStartBootOnly_R d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv Hfips hb (I π)
-    (fun c i => hLaws c i)
+    (fun c i => hLaws c i) hhost
   imod hcs $$ Hreg Hm with ⟨%c, %Hc, -, -, -, -, %Hwp, Hfirst⟩
   have hsl : (bootServers d σs).length = d.members.length := by simp [bootServers, Hσs.1]
   -- each member's start state: the member's `ServerStart`
@@ -602,7 +604,7 @@ theorem bootOnlyBadWp [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semant
     (Hfips : crypto.fips140.GodebugFips140Off) (k : Nat)
     [G : GooseGlobalGS .hasLC etcdDistGF] (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
-    (hE : Fs.fsEnv (L := L) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
+    (hE : Fs.fsEnv (L := L) go!"GRPC_BINARY_LOG_FILTER" = go!"") (hhost : netutil.GetDefaultHost.law) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
     (⊢ ownGoState (hG := L.goose_go_stateGS) ∅ -∗ threadTok ={⊤}=∗
       WP (bootOnlyProg d k) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }}) := by
@@ -617,7 +619,7 @@ theorem bootOnlyBadWp [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semant
   ihave Hown := ownInitializing_of_empty (server.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
   imodintro
   unfold bootOnlyProg
-  wp_apply (server.wp_initialize' Hfips hE _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (server.wp_initialize' Hfips hE hhost _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -725,7 +727,7 @@ theorem etcdBootOnly_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (Hbinlog : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    (Hfips : crypto.fips140.GodebugFips140Off) :
+    (Hfips : crypto.fips140.GodebugFips140Off) (hhost : netutil.GetDefaultHost.law) :
     letI := etcdNetExtsCrashInterpD4b
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
@@ -760,7 +762,7 @@ theorem etcdBootOnly_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go
           bkImage.memberBackendF_law_KeepB)) (hR boot c i)
     memberCrash.memberGenS_crash_law_holds _ _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) hS.1 hS.2
       (bkImage.memberBackend_law_KeepB _ _) (bkImage.memberBackend_law_KeepBc _ _)
-  exact etcdBootOnly_R d Hd Hcls boot Hbf Henv σs Hσs HEnv Hbinlog Hfips hb
+  exact etcdBootOnly_R d Hd Hcls boot Hbf Henv σs Hσs HEnv Hbinlog Hfips hhost hb
     (fun _ c i => I_slotD c d boot i (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
     (fun c i hok => I_slot_lawsB0 c d boot i _ _ hok Hd Hcls Henv Hfips hb
       (memberFirst_of_share_law_holds Hd Hcls.1 hb c boot i) (hcrash boot c i)
@@ -790,7 +792,8 @@ every receipt bound up to `etcdSteps`, no stable machine), then `etcdNetExts_rob
   `crashBootBad_of_wp`).
 Renamed to `TopLevelRobustness.lean` (`theorem etcd_bootonly_robust`) once its hypothesis is discharged
 (`SCAFFOLD.md`). -/
-theorem etcd_bootonly_robust_of_laws (hL : Robust.BootOnlyOpenLaws) : etcd_bootonly_robust.spec := by
+theorem etcd_bootonly_robust_of_laws (hL : Robust.BootOnlyOpenLaws) (hhost : netutil.GetDefaultHost.law) :
+    etcd_bootonly_robust.spec := by
   intro _ _ _ _ _ d boot Hbf Henv σs g Hσs HEnv Hbinlog Hfips
   refine etcdNetExts_robust_stall ?_
   have Hfs : ∀ m, m ∈ bootServers d σs ++ ([] : List (Expr × state)) →
@@ -804,7 +807,7 @@ theorem etcd_bootonly_robust_of_laws (hL : Robust.BootOnlyOpenLaws) : etcd_booto
   by_cases Hgood : d.WellFormed ∧ (d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
   · exact robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) d.addrs
       (bootServers d σs) [] g etcdThreads etcdSteps 0 (Nat.zero_le _) Hgood.1.addrs.1 Hgood.1.addrs.2 Hfs
-      (fun _ hb => Robust.etcdBootOnly_viaSlot hL d Hgood.1 Hgood.2 boot Hbf Henv σs Hσs HEnv Hbinlog Hfips hb)
+      (fun _ hb => Robust.etcdBootOnly_viaSlot hL d Hgood.1 Hgood.2 boot Hbf Henv σs Hσs HEnv Hbinlog Hfips hhost hb)
   · refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) []
       (bootServers d σs) [] g etcdThreads etcdSteps 0 (Nat.zero_le _) List.nodup_nil (by simp) Hfs
       (fun _ hb => ?_)
@@ -819,7 +822,7 @@ theorem etcd_bootonly_robust_of_laws (hL : Robust.BootOnlyOpenLaws) : etcd_booto
       obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.mp hm
       have hbl := Hbinlog σ (List.mem_of_getElem? hσ)
       exact crashBootBad_of_wp _ _
-        (fun L hL hE => bootOnlyBadWp d Hgood Hfips i L hL ((congrFun hE _).trans hbl))
+        (fun L hL hE => bootOnlyBadWp d Hgood Hfips i L hL ((congrFun hE _).trans hbl) hhost)
     isplitr
     · ipureintro
       intro j m hm

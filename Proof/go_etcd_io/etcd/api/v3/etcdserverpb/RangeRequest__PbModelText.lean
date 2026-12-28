@@ -7,7 +7,8 @@ module
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__PbModelText
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__PbModelTextFields
 public import Net.Spec.models_lab.pbtext.NewEncoder
-public import Net.Spec.models_lab.pbtext.Encoder__String
+public import Net.Proof.models_lab.pbtext.AnySpecs
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbText.RangeRequestAny
 
 @[expose] public section
 
@@ -34,20 +35,24 @@ theorem RangeRequest.PbModelText.wp_proof
     (wp_String : models_lab.pbtext.Encoder.String.spec (GF := GF) (hG := hG))
     (wp_PbModelTextFields : RangeRequest.PbModelTextFields.spec (GF := GF) (hG := hG)) :
     RangeRequest.PbModelText.spec (GF := GF) (hG := hG) := by
+  have wp_PbModelTextFields := RangeRequest.PbModelTextFields.any wp_PbModelTextFields
   intro l
   wp_start as #Hro
   ihave %Hl : ⌜l ≠ null⌝ $$ []
   · iunfold RangeRequest.textRo at Hro
+    icases Hro with ⟨%k, Hro⟩
+    iunfold RangeRequest.textRoK at Hro
     icases Hro with ⟨%h, -⟩
     ipureintro; exact h
   wp_auto
   simp only [decide_eq_false Hl]
   wp_auto
   wp_apply wp_NewEncoder as %e He
+  ihave He := models_lab.pbtext.ownEncoder_intro e 0 $$ He
   try wp_auto
   wp_apply wp_PbModelTextFields $$ [$Hpkg $Hro $He] as He
   try wp_auto
-  wp_apply wp_String $$ [$He] as %s -
+  wp_apply (models_lab.pbtext.Encoder.String.any wp_String) $$ [$He] as %s -
   try wp_auto
   iapply HΦ
   itrivial
