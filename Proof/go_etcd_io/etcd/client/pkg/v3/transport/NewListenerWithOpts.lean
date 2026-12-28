@@ -25,10 +25,10 @@ variable [π : NetProtoGS]
 theorem transport.NewListenerWithOpts.wp_proof
     (hNew : transport.newListener.spec (GF := GF) (hG := hG)) :
     transport.NewListenerWithOpts.spec (GF := GF) (hG := hG) := by
-  intro scheme sl dq fs us ds dt so ti la P Q h1 h2 h3 hso hto
+  intro scheme sl dq fs us ds dt so ti la P Q h1 h2 h3 hso hlc
   wp_start as ⟨#Ha, Hsl, #Hopts, Hso, Hti⟩
   wp_auto
-  wp_apply hNew scheme sl dq fs us ds dt so ti la P Q h1 h2 h3 hso hto $$ [Hsl Hso Hti] as %l %err H
+  wp_apply hNew scheme sl dq fs us ds dt so ti la P Q h1 h2 h3 hso hlc $$ [Hsl Hso Hti] as %l %err H
   · iframe Ha Hsl Hopts Hso Hti
   iapply HΦ $$ H
 

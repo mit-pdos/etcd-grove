@@ -62,6 +62,7 @@ theorem cmux.cMux.MatchWithWriters.wp_proof
   · subst hv
     iapply lisSharedOk_fwd _ ii
     · method_set cmux.muxListener.ty go!"ServeConnFunc"
+    · method_set cmux.muxListener.ty go!"SyscallConn"
     iframe Hsh
     isplit
     · method_fwd cmux.muxListener.ty

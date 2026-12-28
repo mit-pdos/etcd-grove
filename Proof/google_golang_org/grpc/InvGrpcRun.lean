@@ -49,6 +49,7 @@ dispatch), `grpcSrvChainAll c.ics`, `grpcSrvStreamChainAll c.sics`, `grpcDecOk`,
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcServer
+public import Proof.net.ListenerOk
 public import Perennial.Proof.ThreadPool
 
 @[expose] public section
@@ -299,12 +300,28 @@ def grpcServeTokOn (gs : Loc) (lis : GoInterface) (la : GoString) (Svc : GrpcSvc
       grpcLisAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) la Svc) ∗
     grpcServes Svc c.ics c.sics c.regs c.sregs)
 
+/-- **The right to serve `gs` on any listener `lis` at `a`, for the table `Svc`** (the contract form of `grpcServeTok`; real
+start-up, T2b, 2026-12-24): `lis` need not be a `*net.TCPListener`. `lisServe` (`Proof/net/ListenerOk.lean`, whose header
+lists what `Serve` calls on it and on its connections, by the source) says that `Accept` gives connections dialed to an address
+that `a` takes, by grpc's protocols for `Svc`, over the same ghost names as the address's fact; any thread may close it
+(`lisClosable`). The rest is as in the other two forms: at a valid address (`grpcAddrAt`) under either size premise, or at a
+valid address or a wildcard (`grpcLisAt`) with the replies bounded. -/
+def grpcServeTokLis (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF) : IProp GF :=
+  iprop(∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
+    grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ ⌜grpcSrvNodup c⌝ ∗
+    (∃ (_ : HasExt netExt) (π : NetProtoGS) (σ : NetSlotGS),
+      lisServe lis (netAccepted (π := π) a (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc)) ∗
+      (((⌜grpcRepliesFit⌝ ∨ grpcRepliesBounded Svc) ∗
+          grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a Svc) ∨
+        (grpcRepliesBounded Svc ∗ grpcLisAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a Svc))) ∗
+    grpcServes Svc c.ics c.sics c.regs c.sregs)
+
 /-- **The right to serve `gs` on `lis` at `a`, for the table `Svc`** (what `gs.Serve(lis)` takes): at
 a valid address (`grpcServeTokAt`, which every server until 2026-12-01 makes: `grpcServeTok_at`), or at
 a valid address or a wildcard with every address it takes serving `Svc` (`grpcServeTokOn`; D21,
-quepaxa-plain plan §9 axiom 10). -/
+quepaxa-plain plan §9 axiom 10); or on a listener of any type that meets the contract `lisServe` (`grpcServeTokLis`). -/
 def grpcServeTok (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF) : IProp GF :=
-  iprop(grpcServeTokAt gs lis a Svc ∨ grpcServeTokOn gs lis a Svc)
+  iprop(grpcServeTokAt gs lis a Svc ∨ grpcServeTokOn gs lis a Svc ∨ grpcServeTokLis gs lis a Svc)
 
 /-- The specific-address form is the right to serve. -/
 theorem grpcServeTok_at (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF) :
@@ -319,6 +336,16 @@ theorem grpcServeTok_on (gs : Loc) (lis : GoInterface) (la : GoString) (Svc : Gr
     grpcServeTokOn gs lis la Svc ⊢ grpcServeTok gs lis la Svc := by
   unfold grpcServeTok
   iintro H
+  iright
+  ileft
+  iexact H
+
+/-- The contract form is the right to serve. -/
+theorem grpcServeTok_lis (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF) :
+    grpcServeTokLis gs lis a Svc ⊢ grpcServeTok gs lis a Svc := by
+  unfold grpcServeTok
+  iintro H
+  iright
   iright
   iexact H
 

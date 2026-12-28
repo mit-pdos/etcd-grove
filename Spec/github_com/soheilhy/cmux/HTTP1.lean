@@ -3,7 +3,9 @@
 first line, `PRI * HTTP/2.0`, is of version 2, and none of its prefixes parses as version 1. So the listener of
 `Match(HTTP1())` delivers no connection (`cmux.muxAccepted` with `False`). Of other clients it says nothing: `V` is fixed.
 
-No proof yet: it needs `bufio.(*Reader).ReadLine` and `http.ParseHTTPVersion`, which are names only.
+A client may stop anywhere, by closing or a reset (while it is silent the matcher waits): `ReadLine` returns a line cut by an
+error like a whole one, and the matcher answers from it (`"PRI * HTTP/2.0"` without the end of the line too). A line that, with its end, is longer than the
+4096 bytes read never matches.
 -/
 module
 

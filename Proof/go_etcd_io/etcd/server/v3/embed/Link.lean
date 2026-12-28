@@ -8,6 +8,7 @@ hand.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.embed.Config__AddFlags
 public import Proof.go_etcd_io.etcd.server.v3.embed.Config__ElectionTicks
 public import Proof.go_etcd_io.etcd.server.v3.embed.Config__GetLogger
 public import Proof.go_etcd_io.etcd.server.v3.embed.Config__InferLocalAddr
@@ -21,22 +22,44 @@ public import Proof.go_etcd_io.etcd.server.v3.embed.Config__getAdvertisePeerURLs
 public import Proof.go_etcd_io.etcd.server.v3.embed.Config__getListenClientURLs
 public import Proof.go_etcd_io.etcd.server.v3.embed.Config__getListenPeerURLs
 public import Proof.go_etcd_io.etcd.server.v3.embed.Config__getMetricsURLs
+public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__Err
+public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__GetLogger
+public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__errHandler
+public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__startHandler
 public import Proof.go_etcd_io.etcd.server.v3.embed.NewConfig
 public import Proof.go_etcd_io.etcd.server.v3.embed.checkHostURLs
+public import Proof.go_etcd_io.etcd.server.v3.embed.createAccessController
+public import Proof.go_etcd_io.etcd.server.v3.embed.isMemberInitialized
 public import Proof.go_etcd_io.etcd.server.v3.embed.parseBackendFreelistType
 public import Proof.go_etcd_io.etcd.server.v3.embed.resolveURL
+public import Proof.go_etcd_io.etcd.server.v3.embed.serveCtx__createMux
+public import Proof.go_etcd_io.etcd.server.v3.embed.serveCtx__startHandler
 public import Proof.go_etcd_io.etcd.server.v3.embed.updateCipherSuites
 public import Proof.go_etcd_io.etcd.server.v3.embed.updateMinMaxVersions
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__Add
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__AddFlag
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__Enabled
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__GetAll
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__KnownFeatures
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__String
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.New
 public import Proof.go_etcd_io.etcd.server.v3.features.NewDefaultServerFeatureGate
 public import Proof.maps.Copy
+public import Proof.go_uber_org.zap.internal.pool.Pool__Put
+public import Proof.go_uber_org.zap.Config__Build
+public import Proof.go_uber_org.zap.Error
+public import Proof.go_uber_org.zap.Logger__Error
+public import Proof.go_uber_org.zap.Logger__check
 public import Proof.go_uber_org.zap.NewNop
+public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Proof.net.http.Axioms
 public import Proof.net.url.Results
 public import Net.Proof.net.SplitHostPortLinked
+public import Perennial.Proof.fmt.Link
+public import Perennial.Proof.sort.Link
+public import Perennial.Proof.strings.Link
+public import Perennial.Proof.sync.Link
+public import Proof.go_etcd_io.etcd.pkg.v3.flags.Link
 public import Proof.go_etcd_io.etcd.client.pkg.v3.Link
 
 @[expose] public section
@@ -76,6 +99,26 @@ theorem embed.Config.wp_IsNewCluster :
     EtcdGrove.embed.Config.IsNewCluster.spec (GF := GF) (hG := hG) :=
   EtcdGrove.embed.Config.IsNewCluster.wp_proof
 
+theorem zap.wp_Error :
+    EtcdGrove.zap.Error.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Error.wp_proof
+
+theorem zap.Logger.wp_check :
+    EtcdGrove.zap.Logger.check.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.check.wp_proof
+
+theorem zap.internal.pool.Pool.wp_Put :
+    EtcdGrove.zap.internal.pool.Pool.Put.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.internal.pool.Pool.Put.wp_proof
+
+theorem zapcore.CheckedEntry.wp_Write :
+    EtcdGrove.zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zapcore.CheckedEntry.Write.wp_proof zap.internal.pool.Pool.wp_Put
+
+theorem zap.Logger.wp_Error :
+    EtcdGrove.zap.Logger.Error.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.Error.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+
 theorem zap.wp_NewNop :
     EtcdGrove.zap.NewNop.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.NewNop.wp_proof
@@ -104,6 +147,10 @@ theorem embed.wp_updateMinMaxVersions :
     EtcdGrove.embed.updateMinMaxVersions.spec (GF := GF) (hG := hG) :=
   EtcdGrove.embed.updateMinMaxVersions.wp_proof clientpkg.tlsutil.wp_GetTLSVersion
 
+theorem zap.Config.wp_Build :
+    EtcdGrove.zap.Config.Build.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Config.Build.wp_proof zap.wp_NewNop
+
 end links
 
 /-! The specs stated at `HeapGS HasLC.hasLC GF`: those using channels, `sync.Once` or
@@ -114,6 +161,22 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
+
+theorem featuregate.featureGate.wp_KnownFeatures [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.KnownFeatures.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.KnownFeatures.wp_proof _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings
+
+theorem featuregate.featureGate.wp_String [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.String.wp_proof _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join
+
+theorem featuregate.featureGate.wp_AddFlag [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.AddFlag.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.AddFlag.wp_proof featuregate.featureGate.wp_KnownFeatures featuregate.featureGate.wp_String _root_.Perennial.strings.wp_Join EtcdGrove.flag.FlagSet.wp_Var
+
+theorem embed.Config.wp_AddFlags [HasExt reflectExt] :
+    EtcdGrove.embed.Config.AddFlags.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.embed.Config.AddFlags.wp_proof EtcdGrove.flag.FlagSet.wp_StringVar EtcdGrove.flag.FlagSet.wp_BoolVar EtcdGrove.flag.FlagSet.wp_IntVar EtcdGrove.flag.FlagSet.wp_Int64Var EtcdGrove.flag.FlagSet.wp_UintVar EtcdGrove.flag.FlagSet.wp_Uint64Var EtcdGrove.flag.FlagSet.wp_DurationVar EtcdGrove.flag.FlagSet.wp_Var EtcdGrove.flags.wp_NewUniqueURLsWithExceptions EtcdGrove.flags.wp_NewUniqueStringsValue EtcdGrove.flags.wp_NewStringsValue EtcdGrove.flags.wp_NewUint32Value EtcdGrove.flags.UniqueURLs.wp_String EtcdGrove.flags.UniqueStringsValue.wp_String EtcdGrove.flags.StringsValue.wp_String EtcdGrove.flags.uint32Value.wp_String featuregate.featureGate.wp_AddFlag
 
 theorem embed.Config.wp_InitialClusterFromName :
     EtcdGrove.embed.Config.InitialClusterFromName.spec (GF := GF) (hG := hG) :=
@@ -151,6 +214,22 @@ theorem embed.Config.wp_getMetricsURLs :
     EtcdGrove.embed.Config.getMetricsURLs.spec (GF := GF) (hG := hG) :=
   EtcdGrove.embed.Config.getMetricsURLs.wp_proof http.URLStringAny_ok
 
+theorem embed.Etcd.wp_Err :
+    EtcdGrove.embed.Etcd.Err.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.embed.Etcd.Err.wp_proof
+
+theorem embed.Etcd.wp_GetLogger :
+    EtcdGrove.embed.Etcd.GetLogger.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.embed.Etcd.GetLogger.wp_proof
+
+theorem embed.Etcd.wp_errHandler :
+    EtcdGrove.embed.Etcd.errHandler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.embed.Etcd.errHandler.wp_proof embed.Etcd.wp_GetLogger zap.wp_Error zap.Logger.wp_Error
+
+theorem embed.Etcd.wp_startHandler :
+    EtcdGrove.embed.Etcd.startHandler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.embed.Etcd.startHandler.wp_proof embed.Etcd.wp_errHandler _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Done
+
 theorem featuregate.wp_New :
     EtcdGrove.featuregate.New.spec (GF := GF) (hG := hG) :=
   EtcdGrove.featuregate.New.wp_proof zap.wp_NewNop
@@ -170,6 +249,22 @@ theorem features.wp_NewDefaultServerFeatureGate [HasExt reflectExt] :
 theorem embed.wp_NewConfig [HasExt reflectExt] :
     EtcdGrove.embed.NewConfig.spec (GF := GF) (hG := hG) :=
   EtcdGrove.embed.NewConfig.wp_proof _root_.Perennial.net.url.Parse.wp features.wp_NewDefaultServerFeatureGate embed.Config.wp_InitialClusterFromName
+
+theorem embed.wp_createAccessController :
+    EtcdGrove.embed.createAccessController.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.embed.createAccessController.wp_proof zap.wp_NewNop
+
+theorem embed.wp_isMemberInitialized :
+    EtcdGrove.embed.isMemberInitialized.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.embed.isMemberInitialized.wp_proof embed.Config.wp_GetLogger
+
+theorem embed.serveCtx.wp_createMux :
+    EtcdGrove.embed.serveCtx.createMux.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.embed.serveCtx.createMux.wp_proof http.NewServeMux_ok http.Handle_ok
+
+theorem embed.serveCtx.wp_startHandler :
+    EtcdGrove.embed.serveCtx.startHandler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.embed.serveCtx.startHandler.wp_proof _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Done
 
 end links_hasLC
 

@@ -57,7 +57,7 @@ private theorem isArg_duration (x : time.Duration) :
   unfold stringMethodSpec
   imodintro
   iintro %Φ HΦ
-  wp_apply _root_.Perennial.time.Duration.wp_String x as %s -
+  wp_apply _root_.Perennial.time.Duration.wp_String x
   iapply HΦ
 
 end args

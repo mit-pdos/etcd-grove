@@ -1,8 +1,13 @@
-/- The package-initialization instance of `encoding/csv` (fact `True`: five errors: nothing translated reads them;
-real start-up, p2-su-omit stage 2). Its initializer's proof is `Init.lean` (`etc/gen-init.py`). -/
+/- The package-initialization instance of `encoding/csv` (fact `True`: five errors; the only one translated code reads is
+`errInvalidDelim`, for a delimiter that `NewWriter` never sets; real start-up, p2-su-omit stage 2). Its initializer's proof is `Init.lean` (`etc/gen-init.py`). -/
 module
 public import GeneratedProof.encoding.csv
+public import Proof.bufio.PkgInit
 public import Perennial.Proof.errors.Base
+public import Perennial.Proof.io.Base
+public import Perennial.Proof.strings.Base
+public import Perennial.Proof.unicode.Base
+public import Perennial.Proof.unicode.utf8.Base
 
 @[expose] public section
 set_option linter.unusedSectionVars false

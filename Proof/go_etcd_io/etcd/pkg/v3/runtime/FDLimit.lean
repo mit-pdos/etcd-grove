@@ -25,7 +25,12 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.pkg.v3.runtime.Assumptions]
 
-theorem runtime.FDLimit.wp_proof : runtime.FDLimit.spec (GF := GF) (hG := hG) := by
+/-- What the model gives: the spec's outcomes, the limit below `2 ^ 31`. -/
+theorem runtime.FDLimit.wp_proofBounded :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.runtime }}
+      (App (Val (@! go_etcd_io.etcd.pkg.v3.runtime.FDLimit)) (Val #()))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+        ⌜(err = GoInterface.nil ∨ n = W64 0) ∧ uint.Z n < 2 ^ 31⌝ ∗ fmtErrorOkOrNil err }} := by
   wp_start
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
@@ -38,19 +43,38 @@ theorem runtime.FDLimit.wp_proof : runtime.FDLimit.spec (GF := GF) (hG := hG) :=
     (try wp_auto)
     wp_apply wp_ArbitraryInt as %n -
     (try wp_auto)
-    iapply HΦ
-    isplitr
-    · ipureintro; left; rfl
-    iapply fmtErrorOkOrNil_nil
+    by_cases hn : uint.Z n < uint.Z (W64 (2 ^ 31))
+    · rw [decide_eq_true hn]
+      (try wp_auto)
+      iapply HΦ
+      isplitr
+      · ipureintro; exact ⟨.inl rfl, by word⟩
+      iapply fmtErrorOkOrNil_nil
+    · rw [decide_eq_false hn]
+      (try wp_auto)
+      iapply HΦ
+      isplitr
+      · ipureintro; exact ⟨.inl rfl, by word⟩
+      iapply fmtErrorOkOrNil_nil
   · rw [decide_eq_false he]
     (try wp_auto)
     wp_apply wp_errno
     (try wp_auto)
     iapply HΦ
     isplitr
-    · ipureintro; right; rfl
+    · ipureintro; exact ⟨.inr rfl, by word⟩
     iapply fmtErrorOkOrNil_of
     iapply (errnoErr_fmtErrorOk e he) $$ Hsys
+
+theorem runtime.FDLimit.wp_proof : runtime.FDLimit.spec (GF := GF) (hG := hG) := by
+  iintro %Φ #Hp HΦ
+  iapply runtime.FDLimit.wp_proofBounded $$ Hp
+  inext
+  iintro %n %err ⟨%h, #He⟩
+  iapply HΦ
+  isplitr
+  · ipureintro; exact h.1
+  iexact He
 
 end proof
 

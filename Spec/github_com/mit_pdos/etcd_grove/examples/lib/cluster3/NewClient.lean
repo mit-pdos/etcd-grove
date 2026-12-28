@@ -14,6 +14,7 @@ dials lazily.
 -/
 module
 
+public import Proof.google_golang_org.grpc.TracingOff
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Defs
 
 @[expose] public section
@@ -38,7 +39,7 @@ abbrev NewClient.spec : Prop :=
   ∀ (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config) (lg : Loc)
     (V : client.WEnv GF),
   cfgOk cfg → threadBound GF ≤ 2 ^ 30 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.cluster3 ∗ levelTok 0 ∗ (-- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.cluster3 ∗ tracingOff ∗ levelTok 0 ∗ (-- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
       zapLoggerOk lg) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.cluster3.NewClient)) (Val #cfg))
       (Val #lg))

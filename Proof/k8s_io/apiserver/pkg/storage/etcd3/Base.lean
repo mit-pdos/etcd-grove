@@ -275,7 +275,7 @@ instance k8s_io_apimachinery_pkg_util_version_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.version :=
   build_get_is_pkg_init_wf
 
--- (pflag: names only, what featuregate's interfaces name)
+-- (pflag: what featuregate's interfaces name, and what etcdmain's initializer runs)
 instance github_com_spf13_pflag_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.github_com.spf13.pflag :=
   define_is_pkg_init iprop(True)

@@ -2,7 +2,12 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import GeneratedProof.bufio
 public import Perennial.GeneratedProof.errors
+public import Perennial.GeneratedProof.io
+public import Perennial.GeneratedProof.strings
+public import Perennial.GeneratedProof.unicode
+public import Perennial.GeneratedProof.unicode.utf8
 public import Perennial.Golang.Theory
 public import Code.encoding.csv
 
@@ -83,12 +88,67 @@ variable [sem : go.Semantics]
 variable [package_sem' : encoding.csv.Assumptions]
 
 noncomputable instance Writer_typed_pointsto :
-    TypedPointsto (GF := GF) encoding.csv.Writer :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) encoding.csv.Writer where
+  typedPointstoDef l v dq := iprop(
+    "Comma" ∷ typedPointsto (structFieldRef encoding.csv.Writer go!"Comma" l) v.Comma' dq ∗
+    "UseCRLF" ∷ typedPointsto (structFieldRef encoding.csv.Writer go!"UseCRLF" l) v.UseCRLF' dq ∗
+    "w" ∷ typedPointsto (structFieldRef encoding.csv.Writer go!"w" l) v.w' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance Writer_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) encoding.csv.Writer encoding.csv.Writer.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) encoding.csv.Writer encoding.csv.Writer.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Writer_access_load_Comma (l : Loc) (v : encoding.csv.Writer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.csv.Writer go!"Comma" l) v.Comma' dq)
+      (typedPointsto (structFieldRef encoding.csv.Writer go!"Comma" l) v.Comma' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Writer_access_store_Comma (l : Loc) (v : encoding.csv.Writer) (Comma' : w32) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.csv.Writer go!"Comma" l) v.Comma' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.csv.Writer go!"Comma" l) Comma' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Comma' := Comma' } : encoding.csv.Writer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Writer_access_load_UseCRLF (l : Loc) (v : encoding.csv.Writer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.csv.Writer go!"UseCRLF" l) v.UseCRLF' dq)
+      (typedPointsto (structFieldRef encoding.csv.Writer go!"UseCRLF" l) v.UseCRLF' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Writer_access_store_UseCRLF (l : Loc) (v : encoding.csv.Writer) (UseCRLF' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.csv.Writer go!"UseCRLF" l) v.UseCRLF' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.csv.Writer go!"UseCRLF" l) UseCRLF' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with UseCRLF' := UseCRLF' } : encoding.csv.Writer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Writer_access_load_w (l : Loc) (v : encoding.csv.Writer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.csv.Writer go!"w" l) v.w' dq)
+      (typedPointsto (structFieldRef encoding.csv.Writer go!"w" l) v.w' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Writer_access_store_w (l : Loc) (v : encoding.csv.Writer) (w' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.csv.Writer go!"w" l) v.w' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.csv.Writer go!"w" l) w' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with w' := w' } : encoding.csv.Writer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end Writer

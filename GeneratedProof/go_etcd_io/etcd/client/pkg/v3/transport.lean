@@ -1065,6 +1065,8 @@ noncomputable instance timeoutConn_typed_pointsto :
     "Conn" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"Conn" l) v.Conn' dq ∗
     "writeTimeout" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"writeTimeout" l) v.writeTimeout' dq ∗
     "readTimeout" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"readTimeout" l) v.readTimeout' dq ∗
+    "mu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"mu" l) v.mu' dq ∗
+    "readErr" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"readErr" l) v.readErr' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -1119,6 +1121,38 @@ noncomputable instance timeoutConn_access_store_readTimeout (l : Loc) (v : go_et
       (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"readTimeout" l) v.readTimeout' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"readTimeout" l) readTimeout' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with readTimeout' := readTimeout' } : go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance timeoutConn_access_load_mu (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance timeoutConn_access_store_mu (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance timeoutConn_access_load_readErr (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"readErr" l) v.readErr' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"readErr" l) v.readErr' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance timeoutConn_access_store_readErr (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn) (readErr' : GoError) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"readErr" l) v.readErr' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"readErr" l) readErr' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with readErr' := readErr' } : go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

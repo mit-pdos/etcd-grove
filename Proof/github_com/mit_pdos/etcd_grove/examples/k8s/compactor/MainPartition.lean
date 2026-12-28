@@ -73,6 +73,11 @@ theorem MainPartition.wp_proof
   haveI : ReceiptBoundLe GF (2 ^ 48) := ⟨Hrb48⟩
   haveI : ReceiptBoundLe GF (N + 1) := ⟨HrbN⟩
   wp_start as ⟨Hstart, Hbrs, #Hsched, Htok, #Hprem, Hreg⟩
+  icases etcdstart.memberStartRes_overs _ (fun h => by have h' := congrArg List.length h; simp [k8s_etcd3N.startOf, k8s_compactorN.members, etcdstart.membersOf_length] at h'; omega) $$ Hstart with ⟨#Hover, Hstart⟩
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the start is over, by the start bundle
+  ihave #Pgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Pgrpc Hover with #Htracing
   -- `k == 0` is false
   have hk0 : decide ((W64 (k : Int)) = W64 0) = false := by
     rw [decide_eq_false_iff_not]; intro h

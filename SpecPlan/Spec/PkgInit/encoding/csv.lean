@@ -3,7 +3,12 @@ module
 
 public import GeneratedProof.encoding.csv
 public import SpecPlan.Spec.PkgInit.Base
+public import SpecPlan.Spec.PkgInit.bufio
 public import Perennial.Proof.errors.Base
+public import Perennial.Proof.io.Base
+public import Perennial.Proof.unicode.Base
+public import Perennial.Proof.unicode.utf8.Base
+public import Perennial.Proof.strings.Base
 
 @[expose] public section
 noncomputable section

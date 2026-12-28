@@ -9,7 +9,7 @@ translate = ["*",
   "!file_v3lock_proto*", "!File_v3lock_proto", "!init.*",
   "!*Client", "!*Client.*", "!New*Client", "!_*_Handler", "!Register*",
   "!Unimplemented*", "!Unimplemented*.*", "!*_*Server", "!*_*Server.*", "!*_*Client",
-  "!*_*Client.*", "!*_FullMethodName"]
+  "!*_*Client.*", "!*_FullMethodName", "RegisterLockServer"]
 
 imports = ["google.golang.org/grpc", "google.golang.org/protobuf/runtime/protoimpl",
   "google.golang.org/protobuf/reflect/protoreflect", "go.etcd.io/etcd/api/v3/etcdserverpb",

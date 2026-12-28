@@ -4,8 +4,9 @@ Package initialization of `go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v
 `InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact is `True`. Its initializer allocates and sets `Election_ServiceDesc` (a
-translated `grpc.ServiceDesc` literal) and runs its existing file descriptor registration model.
+Its fact (`electionDescs`, `v3election/Base.lean`): its service descriptor `Election_ServiceDesc`,
+read-only, with its methods and streams exactly. Its initializer allocates and sets the descriptor (a translated
+`grpc.ServiceDesc` literal) and runs its existing file descriptor registration model.
 -/
 module
 

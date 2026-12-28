@@ -9,6 +9,11 @@ module
 
 public import Proof.encoding.csv.Base
 public import Perennial.Proof.errors.Link
+public import Perennial.Proof.io.Link
+public import Perennial.Proof.strings.Link
+public import Perennial.Proof.unicode.Link
+public import Perennial.Proof.unicode.utf8.Link
+public import Proof.bufio.Init
 public import Perennial.Proof.errors.NewVar
 public import Proof.runtime.PkgInitExt
 
@@ -54,8 +59,17 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrFieldCount _ as HErrFieldCount
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrQuote _ as HErrQuote
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrBareQuote _ as HErrBareQuote
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.strings _root_.Perennial.strings.initialize'
+      EtcdGrove.ExternalInit.strings _root_.Perennial.strings.wp_initialize' _ Hinit.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd6⟩
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.unicode.utf8 _root_.Perennial.unicode.utf8.initialize'
+      EtcdGrove.ExternalInit.unicode_utf8 _root_.Perennial.unicode.utf8.wp_initialize' _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.unicode _root_.Perennial.unicode.initialize'
+      EtcdGrove.ExternalInit.unicode _root_.Perennial.unicode.wp_initialize' _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.io _root_.Perennial.io.initialize'
+      EtcdGrove.ExternalInit.io _root_.Perennial.io.wp_initialize' _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.errors _root_.Perennial.errors.initialize'
-      EtcdGrove.ExternalInit.errors _root_.Perennial.errors.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
+      EtcdGrove.ExternalInit.errors _root_.Perennial.errors.wp_initialize' _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
+  wp_apply (_root_.Perennial.bufio.wp_initialize'_lb _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of ErrBareQuote))
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrBareQuote ⟨#_, #MErrBareQuote⟩

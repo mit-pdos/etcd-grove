@@ -1,5 +1,6 @@
 """A literal transcription of the net extension's semantics, `GooseLang/Ext/Net/Impl.lean` (v3,
-D1-D25, v3.4: no plan and no hosts, valid addresses `addrOk`, D20, and wildcards `wildOk`, D21).
+D1-D27, v3.6: no plan and no hosts, valid addresses `addrOk`, D20, and wildcards `wildOk`, D21; an
+expired read deadline, D27).
 NOT PROVED to agree with the Lean: each
 definition names the Lean definition it transcribes (`[Lean: Name]`), keeps its case order and its
 conjuncts, and says where it departs from a word-for-word reading. Read it side by side with
@@ -38,10 +39,12 @@ DIR_FRESH = NetDir(b"", OPEN)  # [Lean: NetDir.fresh]
 
 
 class NetEnd(NamedTuple):
-    """[Lean: NetEnd] closed, read deadline set, write deadline set."""
+    """[Lean: NetEnd] closed, read deadline set, write deadline set, and (v3.6, D27) how many times
+    the read deadline was set or cleared (no step looks at it)."""
     closed: bool
     rdl: bool
     wdl: bool
+    rseq: int = 0
 
 
 END_FRESH = NetEnd(False, False, False)  # [Lean: NetEnd.fresh]
@@ -51,7 +54,7 @@ class NetConn(NamedTuple):
     """[Lean: NetConn] addr, accepted, dEnd (side False = 0, the dialer's), aEnd (side True = 1),
     up (from the dialer to the acceptor), down (from the acceptor to the dialer), and (v3.3, D25)
     each end's write lock (dLock, aLock: held by a Write of that end between its first step and
-    its last)."""
+    its last), and (v3.6, D27) whether each end's read deadline has expired (dExp, aExp)."""
     addr: bytes
     accepted: bool
     dEnd: NetEnd
@@ -60,6 +63,8 @@ class NetConn(NamedTuple):
     down: NetDir
     dLock: bool = False
     aLock: bool = False
+    dExp: bool = False
+    aExp: bool = False
 
 
 def conn_fresh(a):
@@ -101,6 +106,16 @@ def lock(c, s):
 def set_lock(c, s, b):
     """[Lean: NetConn.setLock] D25."""
     return c._replace(aLock=b) if s else c._replace(dLock=b)
+
+
+def exp(c, s):
+    """[Lean: NetConn.exp] D27."""
+    return c.aExp if s else c.dExp
+
+
+def set_exp(c, s, b):
+    """[Lean: NetConn.setExp] D27."""
+    return c._replace(aExp=b) if s else c._replace(dExp=b)
 
 
 class NetGlobal(NamedTuple):
@@ -221,6 +236,11 @@ def read_outcome(st, d, n, r, d2, keep=None):
         return any(k <= len(d.bytes) and read_avail(st, NetDir(d.bytes[:k], CUT), n, r, d2) for k in ks)
 
 
+def expired_ok(st, ex, n, r):
+    """[Lean: ExpiredOk st exp n r] D27: once the end's read deadline has expired, only `timeout`."""
+    return not (ex and not st.closed and st.rdl and n != 0) or r == R_ERR(TIMEOUT)
+
+
 def write_outcome(st, d, rs, k, res, d2):
     """[Lean: WriteOutcome st d rs k res d'] D2, D15: ONE STEP of a Write, of the bytes `rs` it has
     not written yet; `k` the count it adds, `res` None (the Write goes on unless it has written
@@ -272,7 +292,8 @@ def deadline_outcome(st, kind, set_, res, st2):
     if st.closed:
         return res == CLOSED and st2 == st
     return res is None and st2 == st._replace(rdl=st.rdl if kind == 2 else set_,
-                                              wdl=st.wdl if kind == 1 else set_)
+                                              wdl=st.wdl if kind == 1 else set_,
+                                              rseq=st.rseq if kind == 2 else st.rseq + 1)
 
 
 def keep_idle_valid(d):
@@ -441,13 +462,14 @@ def read_step(c, s, n, g, r, g2, keep=None):
     cn = g.conns.get(c)
     if cn is None:
         return False
-    # ∃ d': the only candidate is g2's direction (g' = g.setConn c (cn.setOut (!s) d'))
+    # ∃ d': the only candidate is g2's direction (g' = g.setConn c ((cn.setOut (!s) d').setExp ..))
     cn2 = g2.conns.get(c)
     if cn2 is None:
         return False
     d2 = out(cn2, not s)
     return (read_outcome(end_st(cn, s), out(cn, not s), n, r, d2, keep) and
-            g2 == g.set_conn(c, set_out(cn, not s, d2)))
+            expired_ok(end_st(cn, s), exp(cn, s), n, r) and
+            g2 == g.set_conn(c, set_exp(set_out(cn, not s, d2), s, exp(cn, s) or r == R_ERR(TIMEOUT))))
 
 
 def write_last(rs, k, res):
@@ -500,7 +522,8 @@ def set_deadline_step(c, s, kind, set_, g, res, g2):
         return False
     st2 = end_st(cn2, s)
     return (deadline_outcome(end_st(cn, s), kind, set_, res, st2) and
-            g2 == g.set_conn(c, set_end(cn, s, st2)))
+            g2 == g.set_conn(c, set_exp(set_end(cn, s, st2), s,
+                                        False if res is None and kind != 2 else exp(cn, s))))
 
 
 def fail_v(e):

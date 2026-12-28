@@ -1,6 +1,6 @@
 /-
 `heapSortCmpFunc`'s spec over a comparison function that is right only on the elements that satisfy `P`
-(`Proof/slices/SortOnDefs.lean`): Perennial's `slices.heapSortCmpFunc.spec` with `cmpImplementsOn` for
+(`Proof/slices/SortOnDefs.lean`): Perennial's `slices.heapSortCmpFunc.spec` with `cmpImplementsP` for
 `cmpImplements`.
 -/
 module
@@ -32,7 +32,7 @@ abbrev slices.heapSortCmpFunc.specOn : Prop :=
       (_HP : ∀ x ∈ xs, P x),
     {{ isPkgInit (PROP := IProp GF) pkg_id.slices ∗
         "Hxs" ∷ data ↦* xs ∗
-        "#Hcmp" ∷ cmpImplementsOn P R cmp_code ∗
+        "#Hcmp" ∷ cmpImplementsP P R cmp_code ∗
         "%Hab_bound" ∷ ⌜0 ≤ sint.Z a ∧ sint.Z a < sint.Z b ∧ sint.Z b ≤ xs.length ∧
           xs.length ≤ 2 ^ 62⌝ }}
       (App (App (App (App (Val #(functions heapSortCmpFunc [Et])) (Val #data)) (Val #a))

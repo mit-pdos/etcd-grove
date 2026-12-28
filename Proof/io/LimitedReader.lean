@@ -5,10 +5,11 @@ of the `*LimitedReader` it returns, proved over Perennial's translation of Go's 
 
 * `io.LimitReader.wp_proof`: a fresh `*LimitedReader{R: r, N: n}` (here since 2026-12-05, from
   `Proof/io/CopyN.lean`, which reads it over a `*SectionReader`).
-* `io.limReaderOk`: over a reader `ri` keeping a contract `S`, `E` (`io.readerOk`, no condition on its
-  calls), from `S r0`, the limited reader keeps the contract `io.limS`, `io.limE`: it has delivered `r`
-  with `len(r) ≤ n` (what a reader of it, `io.ReadAll`, needs as a bound), `ri` at `S (r0 ++ r)`, and
-  its errors are `ri`'s, with their evidence, or its own `io.EOF` once `n` bytes are read.
+* `io.limReaderOkPre`: over a reader `ri` keeping a contract `Pre`, `S`, `E` (`io.readerOk`), from `S r0`, the
+  limited reader keeps the contract `io.limPre`, `io.limS`, `io.limE`: it has delivered `r` with `len(r) ≤ n` (what a
+  reader of it, `io.ReadAll`, needs as a bound), `ri` at `S (r0 ++ r)`, and its errors are `ri`'s, with their
+  evidence, or its own `io.EOF` once `n` bytes are read. Its calls need what the call of `ri` they make needs
+  (`io.limPre`; none once `n` bytes are read). `io.limReaderOk`: over an `ri` without a condition on its calls.
 -/
 module
 
@@ -56,12 +57,17 @@ def io.limE (eof : GoInterface) (n : w64) (E : List w8 → GoInterface → IProp
     (err : GoInterface) : IProp GF :=
   iprop(⌜err = eof ∧ r.length = n.toNat⌝ ∨ E (r0 ++ r) err)
 
+/-- What a call `Read(p)`, `m = len(p)`, of the limited reader needs after `r`: `Pre` for the call of the underlying
+reader it makes, with at most the bytes left, if any are. -/
+def io.limPre (Pre : List w8 → Nat → Prop) (n : w64) (r0 r : List w8) (m : Nat) : Prop :=
+  r.length < n.toNat → Pre (r0 ++ r) (min m (n.toNat - r.length))
+
 /-- `l.Read(p)` of the limited reader (see the file header), from `limS … r`. -/
-theorem io.wp_limitedReader_Read (l : Loc) (ri : GoInterfaceOk) (n : w64) (S : List w8 → IProp GF)
+theorem io.wp_limitedReader_Read (Pre : List w8 → Nat → Prop) (l : Loc) (ri : GoInterfaceOk) (n : w64) (S : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (r0 : List w8) (eof : GoInterface)
     (hn : n.toNat < 2 ^ 63) (heof : _root_.Perennial.io.ptrTyped eof)
-    (r : List w8) (p : GoSlice) (xs : List w8) :
-    {{ _root_.Perennial.io.readerOk ri (fun _ _ => True) S E ∗
+    (r : List w8) (p : GoSlice) (xs : List w8) (hPre : io.limPre Pre n r0 r xs.length) :
+    {{ _root_.Perennial.io.readerOk ri Pre S E ∗
         globalAddr _root_.Perennial.io.EOF ↦□ eof ∗ io.limS l ri n S r0 r ∗ p ↦* xs }}
       (App (Val #(methods (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty) go!"Read"
         #l)) (Val #p))
@@ -135,13 +141,15 @@ theorem io.wp_limitedReader_Read (l : Loc) (ri : GoInterfaceOk) (n : w64) (S : L
       have : sint.nat (n - W64 (r.length : Int)) = (sint.Z (n - W64 (r.length : Int))).toNat := rfl
       rw [this, hN]; simp
     rw [hsn]
-    wp_apply _root_.Perennial.io.wp_reader_Read ri (fun _ _ => True) S E (r0 ++ r) _
-        (xs.take (n.toNat - r.length)) trivial $$ [HS Hp1] as %k %err
+    have htl : (xs.take (n.toNat - r.length)).length = n.toNat - r.length := by
+      simp only [List.length_take]; omega
+    have hP : Pre (r0 ++ r) (xs.take (n.toNat - r.length)).length := by
+      have := hPre (by omega); rwa [Nat.min_eq_right (by omega), ← htl] at this
+    wp_apply _root_.Perennial.io.wp_reader_Read ri Pre S E (r0 ++ r) _
+        (xs.take (n.toNat - r.length)) hP $$ [HS Hp1] as %k %err
         ⟨%ys, %Hk, Hp1, HS, #HE, %Hty⟩
     · iframe Hr HS Hp1
     try wp_auto
-    have htl : (xs.take (n.toNat - r.length)).length = n.toNat - r.length := by
-      simp only [List.length_take]; omega
     have hys : ys.length ≤ n.toNat - r.length := by rw [← htl]; exact Hk.2
     have hk : k = W64 (ys.length : Int) := hkw k ys Hk.1 (by omega)
     subst hk
@@ -180,7 +188,9 @@ theorem io.wp_limitedReader_Read (l : Loc) (ri : GoInterfaceOk) (n : w64) (S : L
       · iright; imodintro; unfold io.limE; iright; rw [List.append_assoc]; iexact h
     · ipureintro; exact Hty
   · rw [hN, hpl] at Hif
-    wp_apply _root_.Perennial.io.wp_reader_Read ri (fun _ _ => True) S E (r0 ++ r) p xs trivial
+    have hP : Pre (r0 ++ r) xs.length := by
+      have := hPre (by omega); rwa [Nat.min_eq_left (by omega)] at this
+    wp_apply _root_.Perennial.io.wp_reader_Read ri Pre S E (r0 ++ r) p xs hP
         $$ [HS Hp] as %k %err ⟨%ys, %Hk, Hp, HS, #HE, %Hty⟩
     · iframe Hr HS Hp
     try wp_auto
@@ -206,7 +216,28 @@ theorem io.wp_limitedReader_Read (l : Loc) (ri : GoInterfaceOk) (n : w64) (S : L
     · ipureintro; exact Hty
 
 
-/-- **The limited reader keeps the contract `limS`, `limE`** (see the file header). -/
+/-- **The limited reader keeps the contract `limPre`, `limS`, `limE`** (see the file header). -/
+theorem io.limReaderOkPre (Pre : List w8 → Nat → Prop) (l : Loc) (ri : GoInterfaceOk) (n : w64) (S : List w8 → IProp GF)
+    (E : List w8 → GoInterface → IProp GF) (r0 : List w8) (eof : GoInterface)
+    (hn : n.toNat < 2 ^ 63) (heof : _root_.Perennial.io.ptrTyped eof) :
+    _root_.Perennial.io.readerOk ri Pre S E ∗
+      globalAddr _root_.Perennial.io.EOF ↦□ eof ⊢
+    _root_.Perennial.io.readerOk
+      ⟨go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty, #l⟩ (io.limPre Pre n r0)
+      (io.limS l ri n S r0) (io.limE eof n E r0) := by
+  iintro ⟨#Hr, #Heof⟩
+  unfold _root_.Perennial.io.readerOk
+  imodintro
+  iintro %r %p %xs %Φ
+  imodintro
+  iintro ⟨%hP, HS, Hp⟩ HΦ
+  iapply (io.wp_limitedReader_Read Pre l ri n S E r0 eof hn heof r p xs hP) $$ [HS Hp] HΦ
+  iframe HS Hp
+  isplitl
+  · unfold _root_.Perennial.io.readerOk; iexact Hr
+  · iexact Heof
+
+/-- The same over a reader without a condition on its calls. -/
 theorem io.limReaderOk (l : Loc) (ri : GoInterfaceOk) (n : w64) (S : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (r0 : List w8) (eof : GoInterface)
     (hn : n.toNat < 2 ^ 63) (heof : _root_.Perennial.io.ptrTyped eof) :
@@ -215,17 +246,16 @@ theorem io.limReaderOk (l : Loc) (ri : GoInterfaceOk) (n : w64) (S : List w8 →
     _root_.Perennial.io.readerOk
       ⟨go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty, #l⟩ (fun _ _ => True)
       (io.limS l ri n S r0) (io.limE eof n E r0) := by
-  iintro ⟨#Hr, #Heof⟩
+  iintro H
+  ihave #Hr := io.limReaderOkPre (fun _ _ => True) l ri n S E r0 eof hn heof $$ H
   unfold _root_.Perennial.io.readerOk
   imodintro
   iintro %r %p %xs %Φ
   imodintro
   iintro ⟨-, HS, Hp⟩ HΦ
-  iapply (io.wp_limitedReader_Read l ri n S E r0 eof hn heof r p xs) $$ [HS Hp] HΦ
+  iapply Hr $$ %r %p %xs [HS Hp] HΦ
   iframe HS Hp
-  isplitl
-  · unfold _root_.Perennial.io.readerOk; iexact Hr
-  · iexact Heof
+  ipureintro; intro _; trivial
 
 end proof
 

@@ -4,7 +4,7 @@ Proved in `Proof/go_etcd_io/etcd/client/pkg/v3/tlsutil/GetTLSVersion.lean`. Lean
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.pkg.v3.tlsutil.PkgInit
+public import Proof.go_etcd_io.etcd.client.pkg.v3.tlsutil.Base
 
 @[expose] public section
 
