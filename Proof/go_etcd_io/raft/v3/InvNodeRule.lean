@@ -283,8 +283,8 @@ private theorem strip_reBoot_of_lb (γ : Cluster) (N : Namespace) (E : CoPset)
       exact h4.eq_of_length (by rw [ApiImpl.strip_length]; omega)
 
 
-/-- (2026-12-28, joining a bootstrapped cluster) **`id` is a voter of no configuration inside the
-bootstrap log** (persistent, sealed), by the decisions recorded: what keeps a node added after bootstrap,
+/-- (2026-12-28, joining a bootstrapped cluster) **`id` is a member of no configuration up to the
+bootstrap log's end** (persistent, sealed), by the decisions recorded: what keeps a node added after bootstrap,
 whose log starts empty, from campaigning before it has the bootstrap log. A client may decide any change at
 a bootstrap entry (`confDecide`), so this is a fact of its decisions (`isJoiner_intro`), not of every
 cluster. -/
@@ -295,9 +295,9 @@ instance isJoiner_persistent (γ : Cluster) (id : w64) : Persistent (isJoiner (G
 
 /-- The decisions behind `isJoiner`, up to a position `n` of the bootstrap log. -/
 private theorem isJoiner_folds (γ : Cluster) (c0 : Membership) (g : GName) (hm : ApiImpl.ModeDec γ c0 g)
-    (m : Membership) (n : Nat) (hn : n ≤ γ.raft.reBoot.length) :
+    (m : Membership) (n : Nat) (hn : n ≤ γ.raft.reBoot.length + 1) :
     ApiImpl.isCommittedLogLb (GF := GF) γ (strip γ.raft.reBoot) ∗
-      □ (∀ k : Nat, ⌜k < γ.raft.reBoot.length⌝ -∗ ApiImpl.confAtU γ k m) ⊢
+      □ (∀ k : Nat, ⌜k ≤ γ.raft.reBoot.length⌝ -∗ ApiImpl.confAtU γ k m) ⊢
       ∃ M : DecMap, decLb γ.raft M ∗ ⌜∀ k, k < n →
         cfgFold (effDec ApiImpl.noDec M) (ApiImpl.stOf c0) (γ.raft.reBoot.take k) = some (ApiImpl.stOf m)⌝ := by
   haveI := ApiImpl.isCommittedLogLb_persistent (GF := GF) γ (strip γ.raft.reBoot)
@@ -328,12 +328,12 @@ private theorem isJoiner_folds (γ : Cluster) (c0 : Membership) (g : GName) (hm 
     · exact cfgFold_mono (effDec_mono ApiImpl.noDec (DecCompat.sub_left M1 M2)) (h1 k (by omega))
 
 /-- **A joiner, from the client's decisions**: the membership is `m`, without `id`, at every position
-inside the bootstrap log (`boot`, committed). -/
+up to the bootstrap log's end (`boot`, committed). -/
 theorem isJoiner_intro (γ : Cluster) (N : Namespace) (E : CoPset) (id : w64) (m : Membership)
     (boot : List LogEntry) (HE : ↑N ⊆ E) (hid : id ∉ m.ids) :
     boot.length = γ.bootLen →
     ⊢ isCluster (GF := GF) γ N -∗ isCommittedLogLb γ boot -∗
-      □ (∀ k : Nat, ⌜k < γ.bootLen⌝ -∗ confAt γ k m) ={E}=∗ isJoiner γ id := by
+      □ (∀ k : Nat, ⌜k ≤ γ.bootLen⌝ -∗ confAt γ k m) ={E}=∗ isJoiner γ id := by
   intro hlen
   iintro #Hcl #Hlb #Hc
   imod strip_reBoot_of_lb γ N E boot HE hlen $$ Hcl Hlb with %hs
@@ -342,7 +342,7 @@ theorem isJoiner_intro (γ : Cluster) (N : Namespace) (E : CoPset) (id : w64) (m
   icases Hcl with ⟨%Hm, -⟩
   obtain ⟨⟨c0, g, hm⟩, -, -⟩ := Hm
   rw [← hs]
-  icases isJoiner_folds γ c0 g hm m γ.raft.reBoot.length (Nat.le_refl _) $$ [Hlb Hc] with ⟨%M, #HM, %hf⟩
+  icases isJoiner_folds γ c0 g hm m (γ.raft.reBoot.length + 1) (Nat.le_refl _) $$ [Hlb Hc] with ⟨%M, #HM, %hf⟩
   · iframe Hlb Hc
   have hm' := hm
   obtain ⟨⟨h0, -, hd, -⟩, -⟩ := hm'
@@ -351,14 +351,15 @@ theorem isJoiner_intro (γ : Cluster) (N : Namespace) (E : CoPset) (id : w64) (m
   iframe HM
   ipureintro
   refine ⟨hd, fun n hn => ⟨ApiImpl.cfgOf m, ?_, ?_⟩⟩
-  · simp only [DynCfg.ofFold, hf n hn, Option.map_some]; rfl
+  · simp only [DynCfg.ofFold, hf n (by omega), Option.map_some]; rfl
   · intro hv
     apply hid
-    simp only [CfgM.voters, ApiImpl.cfgOf, GMap.elem_of_union] at hv
+    simp only [CfgM.ids, CfgM.voters, ApiImpl.cfgOf, GMap.elem_of_union] at hv
     simp only [Membership.ids, GMap.elem_of_union]
-    rcases hv with hv | hv
+    rcases hv with (hv | hv) | hv
     · exact .inl (.inl (.inl hv))
     · exact .inl (.inl (.inr hv))
+    · exact .inl (.inr hv)
 
 /-- (2026-12-04, session bp9: `bootVoters_bootLog` over `BootIds`) **The cluster's bootstrap voters
 are the peers** a committed log of the bootstrap log's length adds. -/

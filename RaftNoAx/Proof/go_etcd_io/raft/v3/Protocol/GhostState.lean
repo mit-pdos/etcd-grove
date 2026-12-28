@@ -4019,14 +4019,14 @@ instance lagWit_persistent (γ : RaftNames) (id : w64) (D : RaftState) (snap : O
     (es : List EntryM) : Persistent (lagWit (GF := GF) γ id D snap es) := by
   unfold lagWit; infer_instance
 
-/-- (2026-12-28, joining a bootstrapped cluster) **The node is no voter inside the bootstrap log**
-(persistent, dynamic mode): by recorded decisions `Ms`, the configuration after every prefix of the
-bootstrap log short of the whole does not have `id` as a voter. What keeps a joiner that has not caught up
+/-- (2026-12-28, joining a bootstrapped cluster) **The node is no member up to the bootstrap log's
+end** (persistent, dynamic mode): by recorded decisions `Ms`, the configuration after every prefix of the
+bootstrap log, the whole included, does not have `id` as a voter or a learner. What keeps a joiner that has not caught up
 with the bootstrap log from campaigning. Not true of every cluster (a client may decide any change at a
 bootstrap entry): the joiner's start takes it from the decisions already recorded. -/
 def noBootVoter (γ : RaftNames) (id : w64) : IProp GF :=
   iprop(∃ (D : DynCfg) (Ms : DecMap), ⌜γ.dyn = some D ∧
-      ∀ n, n < γ.reBoot.length → ∃ c, D.fold Ms (γ.reBoot.take n) = some c ∧ id ∉ c.voters⌝ ∗
+      ∀ n, n ≤ γ.reBoot.length → ∃ c, D.fold Ms (γ.reBoot.take n) = some c ∧ id ∉ c.ids⌝ ∗
     decLb γ Ms)
 
 instance noBootVoter_persistent (γ : RaftNames) (id : w64) :

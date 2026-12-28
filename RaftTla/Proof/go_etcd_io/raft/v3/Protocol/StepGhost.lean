@@ -966,11 +966,11 @@ theorem joinLag_not_voter (γ : RaftNames) (id : w64) (c : CfgM) (s : PState) (f
   have Hlt := Hj.2.2.2.2
   unfold CfgAt at Hat
   rw [Hs.1, Htk _ (by omega) Han] at Hat
-  obtain ⟨c', Hc', Hni⟩ := Hs.2 _ (by omega : (uint.Z a).toNat < γ.reBoot.length)
+  obtain ⟨c', Hc', Hni⟩ := Hs.2 _ (by omega : (uint.Z a).toNat ≤ γ.reBoot.length)
   have h1 := D.mono M (M ∪ Ms) _ _ (DecCompat.sub_left M Ms) Hat
   have h2 := D.mono Ms (M ∪ Ms) _ _ (DecCompat.sub_right Hcp) Hc'
   rw [h1] at h2
-  exact Hni (Option.some.inj h2 ▸ Hin)
+  exact Hni (Option.some.inj h2 ▸ GMap.elem_of_union_l _ Hin)
 
 variable [CrashGS GF] in
 variable [CrashGS GF] in
