@@ -92,3 +92,19 @@ and then cancels its embedded `*cancelCtx` with `(Canceled, nil)` (`:292`).
 `cause := isCtxErr`.
 
 Go evidence: `madecancelctx-definition/` (`GOTOOLCHAIN=go1.27.3 go test ./...`).
+
+## grpc's run context: errors and causes are `Canceled` or `DeadlineExceeded`, whatever ended the call
+
+`grpcRunCtx`'s conjunct `v3rpc.ctxStdCause` (2026-12-28) says that every error and cause the run context
+stores is one of context's two. **Do not narrow it by how the call ended**: a request that passed its
+deadline may store `Canceled`. grpc v1.84.0 starts two timers for a `grpc-timeout`: the context's own
+(`internal/transport/http2_server.go:537`, `context.WithTimeout`), which stores `DeadlineExceeded`, and the
+transport's (`:607`, `internal.TimeAfterFunc`), which closes the stream and so calls `s.cancel`, which
+stores `Canceled`. Whichever fires first decides. Measured: `Canceled` in 2 of 10 runs of
+`TestRunCtxServerDeadline` over grpc's HTTP/2 (go1.27.3, `-race`), `DeadlineExceeded` in 10 of 10 through
+`ServeHTTP`, whose transport has no second timer.
+
+`GracefulStop` also differs between the two transports (`TestRunCtxEnds`). Over `Serve` it lets the handler
+finish: its context is not cancelled until the handler returns. Through `ServeHTTP`, etcd's shared listener
+(`grpcHandlerFunc`), `serverHandlerTransport.Drain` is `ht.Close` (`handler_server.go:482-484`), so the
+context of a running handler is cancelled at once, with `Canceled` as error and cause. It does not panic.
