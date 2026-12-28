@@ -34,6 +34,8 @@ TYPES = {
 TEXT = {"AlarmMember", "RangeRequest", "RequestHeader", "InternalRaftRequest", "Compare", "RequestOp"}
 # and its String()'s, over the same predicate (the others' String specs are by hand, over their callers' predicates)
 STRING = {"RequestHeader", "InternalRaftRequest", "Compare", "RequestOp"}
+# those whose text methods a caller may call on nil (`"<nil>"`): the raft request's header
+NIL = {"RequestHeader"}
 # the types whose `textRo` and `PbModelTextFields` are by hand (oneofs, recursion)
 HAND = {f"{API}.etcdserverpb": ["Compare", "RequestOp"]}
 # the types whose text's length a caller needs (the operations of a transaction, whose strings
@@ -281,6 +283,10 @@ def text_files(pkg, path, opens, m):
         ret = "ipureintro; intro c hc; have := Hn c hc; omega"
         extra = "\n    (wp_TxnRequest : TxnRequest.PbModelTextFields.spec (GF := GF) (hG := hG))"
         imp[0], eximp = f"Proof.{pkg}.PbText.TxnRequest", [f"Spec.{pkg}.TxnRequest__PbModelTextFields"]
+    own, msg, isnil = f"{pred} l{arg}", "non-nil message", ""
+    if m in NIL:
+        own, msg = f"(⌜l = null⌝ ∨ {pred} l{arg})", "message, or of nil"
+        isnil = ("  icases Hro with (%Hn | #Hro)\n  · subst Hn\n    wp_auto\n    iapply HΦ\n    itrivial\n")
     popen = " Iris.ProgramLogic Iris.Std Iris.ProofMode" + opens
     asm = f"variable [package_sem : {pkg}.Assumptions]\n\nset_option goose.wp.extras true\n"
     opt = "set_option linter.iris.style.nameCheck false\n\n"
@@ -289,12 +295,12 @@ def text_files(pkg, path, opens, m):
         kinds.append(("String", "(generated: `protoimpl.X.MessageStringOf(x)`, over the protobuf model)"))
     for meth, what in kinds:
         out[f"Spec/{path}/{m}__{meth}.lean"] = module(
-            f"`(*{ty}).{meth}()` {what} of a non-nil message: some\nstring{"" if post == "True" else ", with a bound on its length"}.", imp, f"""section spec
+            f"`(*{ty}).{meth}()` {what} of a {msg}: some\nstring{"" if post == "True" else ", with a bound on its length"}.", imp, f"""section spec
 {VARS}
 /-- See the file header. -/
 abbrev {m}.{meth}.spec : Prop :=
   ∀ (l : Loc){var},
-  {{{{ isPkgInit (PROP := IProp GF) pkg_id.{pkg} ∗ {pred} l{arg} }}}}
+  {{{{ isPkgInit (PROP := IProp GF) pkg_id.{pkg} ∗ {own} }}}}
     (App (Val (l @!! go.GoType.PointerType {ty}.ty @!! go!"{meth}")) (Val #()))
   {{{{ (s : GoString), RET #s; {post} }}}}
 
@@ -313,7 +319,7 @@ theorem {m}.PbModelText.wp_proof
     {m}.PbModelText.spec (GF := GF) (hG := hG) := by
 {f"  have wp_PbModelTextFields := {m}.PbModelTextFields.any wp_PbModelTextFields" + chr(10) if m in SIZED else ""}  intro l{arg}
   wp_start as #Hro
-  ihave %Hl : ⌜l ≠ null⌝ $$ []
+{isnil}  ihave %Hl : ⌜l ≠ null⌝ $$ []
   · iunfold {pred.split()[0]} at Hro
 {"    icases Hro with ⟨%k, Hro⟩" + chr(10) + f"    iunfold {m}.textRoK at Hro" + chr(10) if m in SIZED else ""}    icases Hro with ⟨%h, -⟩
     ipureintro; exact h

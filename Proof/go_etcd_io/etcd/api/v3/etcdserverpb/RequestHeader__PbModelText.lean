@@ -36,6 +36,11 @@ theorem RequestHeader.PbModelText.wp_proof
     RequestHeader.PbModelText.spec (GF := GF) (hG := hG) := by
   intro l
   wp_start as #Hro
+  icases Hro with (%Hn | #Hro)
+  · subst Hn
+    wp_auto
+    iapply HΦ
+    itrivial
   ihave %Hl : ⌜l ≠ null⌝ $$ []
   · iunfold RequestHeader.textRo at Hro
     icases Hro with ⟨%h, -⟩
