@@ -3,11 +3,11 @@
 with the build, used by no proof.
 
 A deployed member will choose between etcd's own `main`, which stores `false` in `grpc.EnableTracing`, and today's `MainLogger`, which stores nothing. grpc needs `tracingOff` in both.
-`member_both`: from the empty package state, `etcdmain`'s initializer and `examples/etcd/dist/server`'s run, then either branch, and at the end the start is over (`startOver`) and `tracingOff` holds.
+`member_both`: from the empty package state, `examples/etcd/dist/server`'s initializer (which runs `etcdmain`'s) runs, then either branch, and at the end the start is over (`startOver`) and `tracingOff` holds.
 A package that both import and that makes the variable read-only when it is initialized (a wrong entry in `grpcFixers`) breaks this file.
 
 **What it does not say.** The choice is a Lean `Bool`, not the program's random draw; of etcd's `main` only the first statement is run (`Stage1.deployedRun`, `EtcdMainStartLinked.lean`, has all of
-it); and the two initializers run one after the other, because `examples/etcd/dist/server` does not import `etcdmain` in this tree. When it does, there is one initializer.
+it). Since the member's choice (mainarm, plan piece J) `examples/etcd/dist/server` imports `etcdmain`, so there is one initializer, `dist/server`'s, which runs `etcdmain`'s.
 
 Linking tier.
 -/
@@ -48,12 +48,11 @@ theorem server_off (g : GoString → IProp GF) (H : GetIsPkgInitProp pkg_id.gith
     GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server (pkgInitOff grpcFixers g) := by
   unfold grpcFixers; solve_pkg_init_off H
 
-/-- `etcdmain`'s initializer, `dist/server`'s, then a branch of the choice. -/
+/-- `dist/server`'s initializer (which runs `etcdmain`'s), then a branch of the choice. -/
 def bootThen (e : Expr) : Expr :=
-  App (Rec BAnon BAnon (App (Rec BAnon BAnon e) (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.initialize') (Val #()))))
-    (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize') (Val #()))
+  App (Rec BAnon BAnon e) (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.initialize') (Val #()))
 
-/-- what holds after both initializers, at the table where no package of `grpcFixers` is initialized -/
+/-- what holds after the initializer, at the table where no package of `grpcFixers` is initialized -/
 def booted : IProp GF :=
   iprop(ownInitLb (pkgInitOff grpcFixers (getIsPkgInit (GF := GF))) ∅ ∗ isPkgInit (PROP := IProp GF) serverPkg ∗ isPkgInit (PROP := IProp GF) mainPkg)
 
@@ -87,33 +86,25 @@ theorem ofResL (g : GoString → IProp GF) (L : List (GoString × IProp GF)) :
   · imodintro; iexact Hi
   · ipureintro; exact initLe_empty σ
 
-/-- The two initializers, from the machine's empty package state. -/
+/-- The initializer, from the machine's empty package state. -/
 theorem boot_ok [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (hhost : netutil.GetDefaultHost.spec (GF := GF) (hG := hG)) (e : Expr) (Φ : val → IProp GF) :
-    ownGoState (∅ : GMap GoString Bool) ∗ prometheus.regsFree (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs ∗
+    ownGoState (∅ : GMap GoString Bool) ∗ prometheus.regsFree (GF := GF) _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.regQs ∗
       (booted -∗ WP e {{ Φ }}) ⊢ WP (bootThen e) {{ Φ }} := by
-  have Hm := etcdmain.pkgInit_off _ (getIsPkgInit_wf (GF := GF)).2
   have Hs := server_off _ (getIsPkgInit_wf (GF := GF)).1
   iintro ⟨Hgs, Hreg, Hk⟩
   ihave Hown := ownInitializing_of_empty (pkgInitOff grpcFixers (getIsPkgInit (GF := GF))) $$ Hgs
   ihave Hown := toResL _ _ $$ [$Hown $Hreg]
   unfold bootThen
-  wp_bind (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize') _)
-  iapply (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.wp_initialize'_res hfips hbinlog hhost _ Hm) $$ Hown
-  inext
-  iintro ⟨Hown, #Hpm⟩
-  wp_pures
   wp_bind (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.initialize') _)
-  -- the registration rights that `dist/server`'s initializer takes are among `etcdmain`'s
-  iapply (initResL_sub _ (regResL (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs)
-    (regResL (GF := GF) _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.regQs)
-    (List.Sublist.map _ (List.Sublist.cons_cons _ (List.Sublist.cons_cons _ (List.Sublist.cons_cons _ (List.Sublist.cons_cons _ (List.Sublist.cons_cons _ (List.Sublist.cons_cons _ (List.Sublist.cons_cons _ (List.Sublist.cons_cons _ (List.Sublist.cons_cons _ (List.Sublist.cons_cons _ (List.Sublist.cons_cons _ (List.Sublist.cons _ (List.Sublist.cons_cons _ (List.Sublist.cons_cons _ (List.Sublist.cons_cons _ (List.Sublist.cons_cons _ List.Sublist.slnil))))))))))))))))) _ _
-    (_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.wp_initialize'_res hfips hbinlog _ Hs)) $$ Hown
+  iapply (_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.wp_initialize'_res hfips hbinlog hhost _ Hs) $$ Hown
   inext
   iintro ⟨Hown, #Hps⟩
   wp_pures
+  ihave #Hpm : isPkgInit (PROP := IProp GF) mainPkg $$ []
+  · iPkgInit
   iapply Hk
   unfold booted
   iframe #
@@ -155,7 +146,7 @@ theorem member_both [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasE
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (hhost : netutil.GetDefaultHost.spec (GF := GF) (hG := hG)) (logger : Bool) :
-    ownGoState (∅ : GMap GoString Bool) ∗ prometheus.regsFree (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs ⊢
+    ownGoState (∅ : GMap GoString Bool) ∗ prometheus.regsFree (GF := GF) _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.regQs ⊢
       WP (bootThen (if logger then Val #() else
         App (Val (GoInstruction (GoStore go.bool))) (Val (PairV #(globalAddr _root_.Perennial.google_golang_org.grpc.EnableTracing) #false))))
         {{ v, ⌜v = #()⌝ ∗ startOver ∗ tracingOff ∗ isPkgInit (PROP := IProp GF) serverPkg }} := by
