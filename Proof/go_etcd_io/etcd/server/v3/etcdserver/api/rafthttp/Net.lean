@@ -299,24 +299,63 @@ theorem snapTouchOwn_none (ne : (backend.theFs GF).isSome) (h : Fs.NamesH)
 directory `J` and history `h`. -/
 abbrev SnapPinSt : Type := Option (Fs.Ino × Fs.NamesH)
 
-/-- **A share of the open snapshot directory** (2026-12-28; exclusive in its fraction): what a call that writes the
-directory holds for its whole run and gives back. The shares outside the invariant add up to `1/2`; the invariant's open
-arm holds the other half. A share excludes a pinned claim (`none ≠ some _`), so while any is out no restart's prefix
-cleans the directory; whoever collects them all pins it (`snapDirG_pin`). -/
-def snapDirShare (γh : GName) (q : Qp) : IProp GF := ghostVar γh q (none : SnapPinSt)
+/-- **A tracked share of the open snapshot directory** (2026-12-28; exclusive in its fraction): a part of the pin's half
+outside the invariant, at the open value. -/
+def snapDirTrk (γh : GName) (q : Qp) : IProp GF := ghostVar γh q (none : SnapPinSt)
 
-instance snapDirShare_timeless (γh : GName) (q : Qp) : Timeless (snapDirShare (GF := GF) γh q) := by
-  unfold snapDirShare; infer_instance
+instance snapDirTrk_timeless (γh : GName) (q : Qp) : Timeless (snapDirTrk (GF := GF) γh q) := by
+  unfold snapDirTrk; infer_instance
+
+/-- The namespace of `snapDirKept`. -/
+def snapKeptN : Namespace := nroot .@ "snap_dir_kept"
+
+/-- **The directory stays open for this process's life** (persistent; 2026-12-28): the pin's outside half put away in an
+invariant for good, so that nobody pins the directory again. A server started after a crash has it: its stop gives no
+image to restart from in process (the next start is another crash's). -/
+def snapDirKept (γh : GName) : IProp GF := inv snapKeptN (snapDirTrk γh (1 : Qp).half)
+
+instance snapDirKept_persistent (γh : GName) : Persistent (snapDirKept (GF := GF) γh) := by
+  unfold snapDirKept; infer_instance
+
+/-- **A share of the open snapshot directory** (2026-12-28): what a call that writes the directory holds for its whole
+run and gives back: a part of the pin's outside half (`snapDirTrk`, exclusive in its fraction), or the knowledge that the
+directory is never pinned again (`snapDirKept`). The outside parts add up to `1/2`; the invariant's open arm holds the
+other half. Either way the claim is not pinned (`none ≠ some _`) while the call runs, so no restart's prefix cleans the
+directory; whoever collects the parts, one of them tracked, pins it (`snapDirG_pin`). -/
+def snapDirShare (γh : GName) (q : Qp) : IProp GF := iprop(snapDirTrk γh q ∨ snapDirKept γh)
+
+theorem snapDirTrk_share (γh : GName) (q : Qp) : snapDirTrk (GF := GF) γh q ⊢ snapDirShare γh q := by
+  unfold snapDirShare; iintro H; ileft; iexact H
+
+theorem snapDirKept_share (γh : GName) (q : Qp) : snapDirKept (GF := GF) γh ⊢ snapDirShare γh q := by
+  unfold snapDirShare; iintro H; iright; iexact H
 
 /-- Shares split and join. -/
 theorem snapDirShare_split (γh : GName) (q1 q2 : Qp) :
     snapDirShare (GF := GF) γh (q1 + q2) ⊣⊢ snapDirShare γh q1 ∗ snapDirShare γh q2 := by
-  unfold snapDirShare; exact (ghostVar_fractional γh (none : SnapPinSt)).fractional q1 q2
+  have hf := (ghostVar_fractional (GF := GF) γh (none : SnapPinSt)).fractional q1 q2
+  unfold snapDirShare snapDirTrk
+  constructor
+  · iintro (H | #H)
+    · icases hf.1 $$ H with ⟨H1, H2⟩
+      isplitl [H1]
+      · ileft; iexact H1
+      · ileft; iexact H2
+    · isplitr
+      · iright; iexact H
+      · iright; iexact H
+  · iintro ⟨(H1 | #H1), (H2 | #H2)⟩
+    · ileft; iapply hf.2; iframe H1 H2
+    · iright; iexact H2
+    · iright; iexact H1
+    · iright; iexact H1
 
 /-- A share in two halves. -/
 theorem snapDirShare_half (γh : GName) (q : Qp) :
     snapDirShare (GF := GF) γh q ⊣⊢ snapDirShare γh q.half ∗ snapDirShare γh q.half := by
-  unfold snapDirShare; exact ghostVar_split_half γh q (none : SnapPinSt)
+  have h := snapDirShare_split (GF := GF) γh q.half q.half
+  rw [Qp.half_add_half] at h
+  exact h
 
 /-- **The snapshot directory `sd`'s invariant, its crash token `γk`** (see the file header): the
 directory's right (`snap.snapDirOwnAt` at its claim's directory `J` and history `h`) and its contents
@@ -599,7 +638,7 @@ theorem snapDirPre_openG (sd : GoString) (γd : GName) (img : w64 → backend.Da
     (C : IProp GF) (E : CoPset) (hE : ↑snapDirN ⊆ E) (hT : ↑snapTmpN ⊆ E \ ↑snapDirN)
     (hS : ↑Fs.osShN ⊆ E \ ↑snapDirN) :
     snapDirPre (GF := GF) sd γd img Rm C ⊢ |={E}=>
-      (∃ γh : GName, snapDirInvG sd γd γh img Rm ∗ snapDirShare γh (1 : Qp).half) ∗ C := by
+      (∃ γh : GName, snapDirInvG sd γd γh img Rm ∗ snapDirTrk γh (1 : Qp).half) ∗ C := by
   unfold snapDirPre
   iintro ⟨%γk, %γl, %γh, %J, %h, #Hinv, Hpin, Hl, Hto, Hpub⟩
   imod snapDirInv_acc γh hE $$ Hinv with ⟨Hi, Hclose⟩
@@ -649,7 +688,7 @@ theorem snapDirPre_openG (sd : GoString) (γd : GName) (img : w64 → backend.Da
   imodintro
   iframe HC
   iexists γh
-  iunfold snapDirShare
+  iunfold snapDirTrk
   iframe Hpin
   iunfold snapDirInvG
   iexists γk, γl
@@ -753,11 +792,134 @@ theorem snapDirShr_join (γd : GName) (q1 q2 : Qp) (E : CoPset) (hE : (↑snapDi
   iapply (snapDirShare_split γh q1 q2).2
   iframe H H'
 
-/-- `snapDirPre_openG` with the share at the directory's pin (`snapDirShr`): the prefix's end gives every share. -/
-theorem snapDirPre_openShr (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+/-- Two halves of a share, joined. -/
+theorem snapDirShr_halves (γd : GName) (q : Qp) (E : CoPset) (hE : (↑snapDirN : CoPset) ⊆ E) :
+    ⊢ snapDirShr (GF := GF) γd q.half -∗ snapDirShr γd q.half -∗ |NC={E}=> snapDirShr γd q := by
+  have h := snapDirShr_join (GF := GF) γd q.half q.half E hE
+  rw [Qp.half_add_half] at h
+  exact h
+
+/-- **A tracked share of the directory `γd`'s open snapshot directory** (`snapDirTrk`; exclusive): what a server that may
+be restarted in its process keeps for its stop. -/
+def snapDirTrkD (γd : GName) (q : Qp) : IProp GF :=
+  iprop(∃ (γh : GName) (sd : GoString) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+    snapDirInvG sd γd γh img Rm ∗ snapDirTrk γh q)
+
+/-- **Every share of the directory `γd`'s open snapshot directory** (exclusive; 2026-12-28), half of them tracked
+(`snapDirTrk`), so that their holder may pin the directory again (`snapDirReopen_pin`, `SnapDirRepin.lean`): what a first
+start's directory and a restart prefix's end come with, and what a graceful stop leaves for the next start in the
+process. -/
+def snapDirAll (γd : GName) : IProp GF :=
+  iprop(∃ (γh : GName) (sd : GoString) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+    snapDirInvG sd γd γh img Rm ∗ snapDirTrk γh (1 : Qp).half.half ∗ snapDirShare γh (1 : Qp).half.half)
+
+/-- The pin's whole outside half is every share. -/
+theorem snapDirAll_intro (sd : GoString) (γd γh : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : w64 → IProp GF) :
+    snapDirInvG sd γd γh img Rm ∗ snapDirTrk γh (1 : Qp).half ⊢ snapDirAll (GF := GF) γd := by
+  unfold snapDirAll
+  iintro ⟨#Hi, H⟩
+  iexists γh, sd, img, Rm
+  iunfold snapDirTrk at H
+  icases (ghostVar_split_half γh (1 : Qp).half (none : SnapPinSt)).1 $$ H with ⟨H1, H2⟩
+  iframe Hi
+  isplitl [H1]
+  · iunfold snapDirTrk; iexact H1
+  iapply snapDirTrk_share
+  iunfold snapDirTrk; iexact H2
+
+/-- **What a running server's parts hold**: the tracked half for its stop, a quarter for the apply thread
+(`ReleaseSnapDBs`), a quarter for the transport's snapshot receives (`SaveDBFrom`). -/
+theorem snapDirAll_split (γd : GName) :
+    snapDirAll (GF := GF) γd ⊢ snapDirTrkD γd (1 : Qp).half.half ∗
+      snapDirShr γd (1 : Qp).half.half.half ∗ snapDirShr γd (1 : Qp).half.half.half := by
+  unfold snapDirAll snapDirTrkD snapDirShr
+  iintro ⟨%γh, %sd, %img, %Rm, #Hi, Ht, Hs⟩
+  icases (snapDirShare_half γh (1 : Qp).half.half).1 $$ Hs with ⟨H1, H2⟩
+  isplitl [Ht]
+  · iexists γh, sd, img, Rm; iframe Hi Ht
+  isplitl [H1]
+  · iexists γh, sd, img, Rm; iframe Hi H1
+  · iexists γh, sd, img, Rm; iframe Hi H2
+
+/-- **The stopped server's parts, together again.** -/
+theorem snapDirAll_join (γd : GName) (E : CoPset) (hE : (↑snapDirN : CoPset) ⊆ E) :
+    ⊢ snapDirTrkD (GF := GF) γd (1 : Qp).half.half -∗ snapDirShr γd (1 : Qp).half.half.half -∗
+      snapDirShr γd (1 : Qp).half.half.half -∗ |NC={E}=> snapDirAll γd := by
+  iintro Ht H1 H2 Hnc
+  imod snapDirShr_halves γd (1 : Qp).half.half E hE $$ H1 H2 Hnc with ⟨Hnc, Hs⟩
+  iunfold snapDirTrkD at Ht
+  iunfold snapDirShr at Hs
+  icases Ht with ⟨%γh, %sd, %img, %Rm, #Hi, Ht⟩
+  icases Hs with ⟨%γh', %sd', %img', %Rm', #Hi', Hs⟩
+  imod snapDirInvG_agree sd sd' γd γh γh' img img' Rm Rm' E hE $$ Hi Hi' Hnc with ⟨Hnc, %he⟩
+  subst he
+  imodintro
+  iframe Hnc
+  iunfold snapDirAll
+  iexists γh, sd, img, Rm
+  iframe Hi Ht Hs
+
+/-- **The directory `γd` stays open for this process's life** (`snapDirKept`; persistent). -/
+def snapDirKeptD (γd : GName) : IProp GF :=
+  iprop(∃ (γh : GName) (sd : GoString) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+    snapDirInvG sd γd γh img Rm ∗ snapDirKept γh)
+
+instance snapDirKeptD_persistent (γd : GName) : Persistent (snapDirKeptD (GF := GF) γd) := by
+  unfold snapDirKeptD; infer_instance
+
+/-- It is a share of any fraction. -/
+theorem snapDirKeptD_shr (γd : GName) (q : Qp) : snapDirKeptD (GF := GF) γd ⊢ snapDirShr γd q := by
+  unfold snapDirKeptD snapDirShr
+  iintro ⟨%γh, %sd, %img, %Rm, #Hi, #H⟩
+  iexists γh, sd, img, Rm
+  iframe Hi
+  iapply snapDirKept_share $$ H
+
+/-- **Every share given up**, for a server whose stop leaves nothing to restart from in its process. -/
+theorem snapDirAll_kept (γd : GName) (E : CoPset) : snapDirAll (GF := GF) γd ⊢ |={E}=> snapDirKeptD γd := by
+  unfold snapDirAll
+  iintro ⟨%γh, %sd, %img, %Rm, #Hi, Ht, Hs⟩
+  iunfold snapDirShare at Hs
+  icases Hs with (Hs | #Hk)
+  rotate_left
+  · imodintro
+    iunfold snapDirKeptD
+    iexists γh, sd, img, Rm; iframe Hi Hk
+  imod inv_alloc snapKeptN E (snapDirTrk (GF := GF) γh (1 : Qp).half) $$ [Ht Hs] with #Hk
+  · inext
+    iunfold snapDirTrk at Ht Hs
+    iunfold snapDirTrk
+    iapply (ghostVar_split_half γh (1 : Qp).half (none : SnapPinSt)).2
+    iframe Ht Hs
+  imodintro
+  iunfold snapDirKeptD
+  iexists γh, sd, img, Rm
+  iframe Hi
+  iunfold snapDirKept
+  iexact Hk
+
+/-- **The open handle of a server started after a crash** (persistent): the handle, and a share for whoever writes. -/
+def snapDirInvL (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) : IProp GF :=
+  iprop(snapDirInvH sd γd img Rm ∗ snapDirKeptD γd)
+
+instance snapDirInvL_persistent (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : w64 → IProp GF) : Persistent (snapDirInvL (GF := GF) sd γd img Rm) := by
+  unfold snapDirInvL; infer_instance
+
+theorem snapDirInvL_H (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+    snapDirInvL (GF := GF) sd γd img Rm ⊢ snapDirInvH sd γd img Rm := by
+  unfold snapDirInvL; iintro ⟨H, -⟩; iexact H
+
+theorem snapDirInvL_shr (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+    (q : Qp) : snapDirInvL (GF := GF) sd γd img Rm ⊢ snapDirShr γd q := by
+  unfold snapDirInvL; iintro ⟨-, H⟩; iapply snapDirKeptD_shr $$ H
+
+/-- `snapDirPre_openG` with every share: the prefix's end. -/
+theorem snapDirPre_openA (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
     (C : IProp GF) (E : CoPset) (hE : ↑snapDirN ⊆ E) (hT : ↑snapTmpN ⊆ E \ ↑snapDirN)
     (hS : ↑Fs.osShN ⊆ E \ ↑snapDirN) :
-    snapDirPre (GF := GF) sd γd img Rm C ⊢ |={E}=> snapDirInvH sd γd img Rm ∗ snapDirShr γd (1 : Qp).half ∗ C := by
+    snapDirPre (GF := GF) sd γd img Rm C ⊢ |={E}=> snapDirInvH sd γd img Rm ∗ snapDirAll γd ∗ C := by
   iintro H
   imod snapDirPre_openG sd γd img Rm C E hE hT hS $$ H with ⟨⟨%γh, #Hi, Hs⟩, HC⟩
   imodintro
@@ -765,20 +927,27 @@ theorem snapDirPre_openShr (sd : GoString) (γd : GName) (img : w64 → backend.
   isplitr
   · iunfold snapDirInvH
     iexists γh; iexact Hi
-  iapply snapDirShr_intro sd γd γh img Rm
+  iapply snapDirAll_intro sd γd γh img Rm
   iframe Hi Hs
 
-/-- `snapDirPre_openG` with the shares dropped: for a caller that has no writer of the directory. -/
+/-- The prefix's end for a server started after a crash (`snapDirInvL`). -/
 theorem snapDirPre_open (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
     (C : IProp GF) (E : CoPset) (hE : ↑snapDirN ⊆ E) (hT : ↑snapTmpN ⊆ E \ ↑snapDirN)
     (hS : ↑Fs.osShN ⊆ E \ ↑snapDirN) :
-    snapDirPre (GF := GF) sd γd img Rm C ⊢ |={E}=> snapDirInvH sd γd img Rm ∗ C := by
+    snapDirPre (GF := GF) sd γd img Rm C ⊢ |={E}=> snapDirInvL sd γd img Rm ∗ C := by
   iintro H
-  imod snapDirPre_openG sd γd img Rm C E hE hT hS $$ H with ⟨⟨%γh, #Hi, -⟩, HC⟩
+  imod snapDirPre_openA sd γd img Rm C E hE hT hS $$ H with ⟨#Hi, Ha, HC⟩
+  imod snapDirAll_kept γd E $$ Ha with #Hk
   imodintro
   iframe HC
-  iunfold snapDirInvH
-  iexists γh; iexact Hi
+  iunfold snapDirInvL
+  iframe Hi Hk
+
+/-- **The open directory lent to a graceful restart's prefix** (exclusive; 2026-12-28): the handle, every share, and the
+defragmentation's temporary names (`snap.defragTmpOwn`), which the prefix may remove; with the names back, `C`. -/
+def snapDirReopen (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+    (C : IProp GF) : IProp GF :=
+  iprop(snapDirInvH sd γd img Rm ∗ snapDirAll γd ∗ snap.defragTmpOwn sd ∗ (snap.defragTmpOwn sd -∗ C))
 
 /-- **A snapshot at index `j` or above was opened** (persistent; D22 receiver epochs, S8d,
 2026-10-24; the orchestrator's decision on W1, `notes/decisions.md`): a lower bound of the
@@ -1127,7 +1296,7 @@ theorem snapDir_initG (sd : GoString)
     ⊢ (∃ (J : Fs.Ino) (h : Fs.NamesH), snap.snapDirOwnAtC (snap.snapDBPath sd) J h ∗ snapTouchOwn h) -∗
       snapFreeAll (snap.snapDBPath sd) -∗
       ghostMapAuth γd 1 (∅ : GMap w64 Unit) ={E}=∗
-      snapDirKeep sd γd img Rm ∗ ∃ γh : GName, snapDirInvG sd γd γh img Rm ∗ snapDirShare γh (1 : Qp).half := by
+      snapDirKeep sd γd img Rm ∗ ∃ γh : GName, snapDirInvG sd γd γh img Rm ∗ snapDirTrk γh (1 : Qp).half := by
   iintro Ho Hfree Ha
   icases Ho with ⟨%J, %h, Ho, Hto⟩
   imod token_alloc (GF := GF) with ⟨%γk, Ht⟩
@@ -1170,16 +1339,16 @@ theorem snapDir_initG (sd : GoString)
     iframe Hi
     iunfold snapDirOpen
     iexact Hop
-  iunfold snapDirShare
+  iunfold snapDirTrk
   iexact Hs
 
-/-- `snapDir_initG` with the share at the directory's pin (`snapDirShr`): a first start has every share. -/
+/-- `snapDir_initG` with every share (`snapDirAll`). -/
 theorem snapDir_init (sd : GoString)
     (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (E : CoPset) :
     ⊢ (∃ (J : Fs.Ino) (h : Fs.NamesH), snap.snapDirOwnAtC (snap.snapDBPath sd) J h ∗ snapTouchOwn h) -∗
       snapFreeAll (snap.snapDBPath sd) -∗
       ghostMapAuth γd 1 (∅ : GMap w64 Unit) ={E}=∗
-      snapDirKeep sd γd img Rm ∗ snapDirInvH sd γd img Rm ∗ snapDirShr γd (1 : Qp).half := by
+      snapDirKeep sd γd img Rm ∗ snapDirInvH sd γd img Rm ∗ snapDirAll γd := by
   iintro Ho Hfree Ha
   imod snapDir_initG sd γd img Rm E $$ Ho Hfree Ha with ⟨Hk, %γh, #Hi, Hs⟩
   imodintro
@@ -1187,7 +1356,7 @@ theorem snapDir_init (sd : GoString)
   isplitr
   · iunfold snapDirInvH
     iexists γh; iexact Hi
-  iapply snapDirShr_intro sd γd γh img Rm
+  iapply snapDirAll_intro sd γd γh img Rm
   iframe Hi Hs
 
 /-- **The snapshot's file taken from the directory, sealed** (wal-link L2, T1, decided by

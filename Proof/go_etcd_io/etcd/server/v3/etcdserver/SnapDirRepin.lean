@@ -147,12 +147,12 @@ theorem snapPinG_openLaw (sd : GoString) (γd γh : GName) (img : w64 → backen
 defragmentation's names, and pinned at its history. -/
 theorem snapDirG_pin (sd : GoString) (γd γh : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
     (E : CoPset) (hE : ↑snapDirN ⊆ E) (hS : ↑osShN ⊆ E \ ↑snapDirN) :
-    ⊢ £ 1 -∗ snapDirInvG (GF := GF) sd γd γh img Rm -∗ snapDirShare γh (1 : Qp).half -∗ snap.defragTmpOwn sd ={E}=∗
+    ⊢ £ 1 -∗ snapDirInvG (GF := GF) sd γd γh img Rm -∗ snapDirTrk γh (1 : Qp).half -∗ snap.defragTmpOwn sd ={E}=∗
       ∃ (J : Ino) (h : NamesH), snapPinG sd γd γh img Rm J h ∗ snapTouchOwn h := by
   iintro Hlc #Hg Hh Ht
   iunfold snapDirInvG at Hg
   icases Hg with ⟨%γk, %γl, #Hinv, #Ho⟩
-  iunfold snapDirShare at Hh
+  iunfold snapDirTrk at Hh
   imod snapDirInv_acc γh hE $$ Hinv with ⟨Hi, Hclose⟩
   imod lc_fupd_elim_later (E := E \ ↑snapDirN) $$ Hlc Hi with Hi
   iunfold snapDirInvK at Hi
@@ -180,7 +180,7 @@ theorem snapDirG_pin (sd : GoString) (γd γh : GName) (img : w64 → backend.Da
 theorem snapPinG_unpin (sd : GoString) (γd γh : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
     (J : Ino) (h : NamesH) (E : CoPset) (hE : ↑snapDirN ⊆ E) (hS : ↑osShN ⊆ E \ ↑snapDirN) :
     ⊢ £ 1 -∗ snapPinG (GF := GF) sd γd γh img Rm J h -∗ snapTouchOwn h ={E}=∗
-      snapDirInvG sd γd γh img Rm ∗ snapDirShare γh (1 : Qp).half ∗ snap.defragTmpOwn sd := by
+      snapDirInvG sd γd γh img Rm ∗ snapDirTrk γh (1 : Qp).half ∗ snap.defragTmpOwn sd := by
   unfold snapPinG
   iintro Hlc ⟨%γk, %γl, #Hinv, #Ho, Hh⟩ Hto
   imod snapDirInv_acc γh hE $$ Hinv with ⟨Hi, Hclose⟩
@@ -205,11 +205,95 @@ theorem snapPinG_unpin (sd : GoString) (γd γh : GName) (img : w64 → backend.
     iapply snapTouchOwn_congr h _ (restrict_touch h J) $$ Hto
   imodintro
   iframe Ht
-  iunfold snapDirShare
+  iunfold snapDirTrk
   iframe Hh
   iunfold snapDirInvG
   iexists γk, γl
   iframe Hinv Ho
+
+/-- **Half of the outside shares tracked, the others are too** (2026-12-28): the directory is not kept open for good
+(`snapDirKept`), because that would put more than the whole pin outside a tracked quarter. -/
+theorem snapDirTrk_all (sd : GoString) (γd γh : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+    (E : CoPset) (hE : ↑snapDirN ⊆ E) (hK : ↑snapKeptN ⊆ E \ ↑snapDirN) :
+    ⊢ £ 1 -∗ snapDirInvG (GF := GF) sd γd γh img Rm -∗ snapDirTrk γh (1 : Qp).half.half -∗
+      snapDirShare γh (1 : Qp).half.half ={E}=∗ snapDirTrk γh (1 : Qp).half := by
+  iintro Hlc #Hg Ht Hs
+  iunfold snapDirShare at Hs
+  icases Hs with (Hs | #Hk)
+  · imodintro
+    iunfold snapDirTrk at Ht Hs
+    iunfold snapDirTrk
+    iapply (ghostVar_split_half γh (1 : Qp).half (none : SnapPinSt)).2
+    iframe Ht Hs
+  iunfold snapDirInvG at Hg
+  icases Hg with ⟨%γk, %γl, #Hinv, -⟩
+  imod snapDirInv_acc γh hE $$ Hinv with ⟨Hi, -⟩
+  imod lc_fupd_elim_later (E := E \ ↑snapDirN) $$ Hlc Hi with Hi
+  iunfold snapDirKept at Hk
+  imod inv_acc hK $$ Hk with ⟨>Ho, -⟩
+  iunfold snapDirTrk at Ht Ho
+  iunfold snapDirInvK at Hi
+  icases Hi with ⟨⟨%J, %h, Harm⟩, -⟩
+  icases Harm with (⟨-, Hh0⟩ | ⟨-, -, Hh0, -⟩)
+  · ihave %Heq := ghostVar_agree _ _ _ _ _ $$ Ht Hh0
+    cases Heq
+  ihave Hw := (ghostVar_split_half γh 1 (none : SnapPinSt)).2 $$ [$Ho $Hh0]
+  ihave %hv := ghostVar_valid_2 _ _ _ _ _ $$ Hw Ht
+  exfalso
+  have h1 := hv.1
+  exact absurd h1 (by
+    intro h
+    have h' : ((1 : Qp) + (1 : Qp).half.half).val ≤ 1 := h
+    have hp := ((1 : Qp).half.half).property
+    simp at h'
+    grind)
+
+/-- **A graceful restart's prefix** (exclusive): the directory pinned, at some directory and history, with the leftover
+probe file: the handle its two calls are proved over (`bootstrapSnapDirCleanOpen.spec`). -/
+def snapDirPinG (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) : IProp GF :=
+  iprop(∃ (γh : GName) (J : Ino) (h : NamesH), snapPinG sd γd γh img Rm J h ∗ snapTouchOwn h)
+
+/-- **The open directory, lent whole, pinned** (`snapDirG_pin`). -/
+theorem snapDirReopen_pin (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+    (C : IProp GF) :
+    ⊢ £ 1 -∗ £ 1 -∗ snapDirReopen (GF := GF) sd γd img Rm C -∗ |NC={⊤}=>
+      snapDirPinG sd γd img Rm ∗ (snap.defragTmpOwn sd -∗ C) := by
+  have hS : (↑osShN : CoPset) ⊆ ⊤ \ ↑snapDirN := osShN_snapDirN_top
+  have hK : (↑snapKeptN : CoPset) ⊆ ⊤ \ ↑snapDirN := by
+    unfold snapKeptN snapDirN
+    intro p hp
+    exact Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full,
+      fun h => ndot_ne_disjoint nroot (by decide : "snap_dir_kept" ≠ "rafthttp_snap_dir") p ⟨hp, h⟩⟩
+  unfold snapDirReopen
+  iintro Hlc1 Hlc2 ⟨#Hi, Ha, Ht, HC⟩ Hnc
+  iunfold snapDirInvH at Hi
+  icases Hi with ⟨%γh, #Hi⟩
+  iunfold snapDirAll at Ha
+  icases Ha with ⟨%γh', %sd', %img', %Rm', #Hi', Htr, Hs⟩
+  imod snapDirInvG_agree sd sd' γd γh γh' img img' Rm Rm' ⊤ CoPset.subseteq_top $$ Hi Hi' Hnc with ⟨Hnc, %he⟩
+  subst he
+  imod snapDirTrk_all sd γd γh img Rm ⊤ CoPset.subseteq_top hK $$ Hlc1 Hi Htr Hs with Htr
+  imod snapDirG_pin sd γd γh img Rm ⊤ CoPset.subseteq_top hS $$ Hlc2 Hi Htr Ht with ⟨%J, %h, Hp, Hto⟩
+  imodintro
+  iframe Hnc HC
+  iunfold snapDirPinG
+  iexists γh, J, h
+  iframe Hp Hto
+
+/-- **The graceful prefix's end**: the open handle, every share and the defragmentation's names back. -/
+theorem snapDirPinG_open (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+    ⊢ £ 1 -∗ snapDirPinG (GF := GF) sd γd img Rm ={⊤}=∗
+      snapDirInvH sd γd img Rm ∗ snapDirAll γd ∗ snap.defragTmpOwn sd := by
+  unfold snapDirPinG
+  iintro Hlc ⟨%γh, %J, %h, Hp, Hto⟩
+  imod snapPinG_unpin sd γd γh img Rm J h ⊤ CoPset.subseteq_top osShN_snapDirN_top $$ Hlc Hp Hto
+    with ⟨#Hi, Htr, Ht⟩
+  imodintro
+  iframe Ht
+  isplitr
+  · iunfold snapDirInvH; iexists γh; iexact Hi
+  iapply snapDirAll_intro sd γd γh img Rm
+  iframe Hi Htr
 
 end pin
 
