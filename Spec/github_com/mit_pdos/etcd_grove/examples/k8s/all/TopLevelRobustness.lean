@@ -28,7 +28,8 @@ is in `Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/TopLevelRobustness.
 `k8s_compactor_partition_safe`'s, now retired): each cluster's bootstrap log
 (`etcdstart.ClusterBoot`, of the cluster's members and token: `boot` is the node API's bootstrap log of the peers and contexts
 Go's `bootstrap` computes, `etcd_robust_nocrash`'s `BootFacts`; the ids' 16 low bits distinct and not `0`, and no id one of raft's
-two local message targets), the server's four opaque workload and environment assumptions once, the program's addresses and data directories (both
+two local message targets, at which `bootstrap` panics: `examples/k8s/all`'s Go test `TestMemberIDs` checks these facts of the ids
+for every member in range; they are not proved), the server's four opaque workload and environment assumptions once, the program's addresses and data directories (both
 clusters', concatenated), the file system's initial state and the members' WAL areas; two initial-state assumptions, plain conditions on the machine's initial state written in the statement (`HEnv`: `ETCD_VERIFY` unset or empty; `Hbinlog`: `GRPC_BINARY_LOG_FILTER` unset or empty, gRPC's binary logging off); and one new assumption, `Hlow`:
 the 16 low bits of the ids of the process's every member (both clusters') are distinct, the precondition of the trusted model of etcd's request-id generator
 (`TrustedCode/go_etcd_io/etcd/pkg/v3/idutil.lean`: no two generators of the process issue one id),
