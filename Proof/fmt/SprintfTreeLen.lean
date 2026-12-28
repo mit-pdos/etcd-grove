@@ -36,7 +36,7 @@ theorem ownSlice_bytes_length_lt_maxAddr (s : GoSlice) (bs : List w8) :
 variable [fmt_sem : fmt.Assumptions]
 
 /-- `fmt.Sprintf` with the length of its result bounded. -/
-theorem wp_Sprintf_len [HasExt reflectExt] (format : GoString) (ps : List Piece) (args_sl : GoSlice)
+theorem Sprintf.wp_proofLen [HasExt reflectExt] (format : GoString) (ps : List Piece) (args_sl : GoSlice)
     (xs : List GoInterface) (args : List Arg) (dq : DFrac) (hf : format = encode ps) (hfits : Fits ps args) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ args_sl ↦*{dq} xs ∗
         [∗list] x;a ∈ xs;args, isArg x a }}
@@ -76,7 +76,7 @@ theorem wp_Sprintf_plusv_len [HasExt reflectExt] {T : go.GoType} (X : GoVal (GF 
       (App (App (Val (@! fmt.Sprintf)) (Val #(go!"%+v"))) (Val #sl))
     {{ (s : GoString), RET #s; ⌜(s.length : Int) < maxAddr⌝ ∗ sl ↦*{dq} [interface.mkOk T #X.x] ∗ R }} := by
   iintro %Φ ⟨#Hpkg, Hsl, HR⟩ HΦ
-  iapply (wp_Sprintf_len (go!"%+v") [.plusv] sl [interface.mkOk T #X.x] [.tree t ⟨GF, R⟩] dq (by rfl)
+  iapply (Sprintf.wp_proofLen (go!"%+v") [.plusv] sl [interface.mkOk T #X.x] [.tree t ⟨GF, R⟩] dq (by rfl)
     (.plusv _ _ _ rfl .nil)) $$ [Hsl HR]
   · iframe Hsl
     isplitr
