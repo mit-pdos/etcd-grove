@@ -108,7 +108,7 @@ abbrev traceutil.Tracer.Start.spec : Prop :=
   ∀ (t : go_opentelemetry_io.otel.trace.noop.Tracer) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (name : GoString)
     (opts : GoSlice),
   {{ globalAddr go_etcd_io.etcd.pkg.v3.traceutil.Tracer ↦□ GoInterface.ok (interface.mk go_opentelemetry_io.otel.trace.noop.Tracer.ty #t) ∗
-      (mvcc.txnCtx ctx cd ∨ srvCtxWeak ctx cd) ∗ trace.spanValOk ctx }}
+      (mvcc.txnCtx ctx cd ∨ srvCtxWeak ctx cd) ∗ trace.spanValOk ctx ∗ trace.spanCtxOk ctx }}
     (App (App (App (Val #(methods go_opentelemetry_io.otel.trace.noop.Tracer.ty go!"Start" #t)) (Val #(GoInterface.ok ctx))) (Val #name))
       (Val #opts))
   {{ (ctx' : GoInterfaceOk) (sp : GoInterface), RET (PairV #(GoInterface.ok ctx') #sp);
@@ -118,7 +118,7 @@ abbrev traceutil.Tracer.Start.spec : Prop :=
       □ (srvCtxWeak ctx cd -∗ srvCtxWeak ctx' cd) ∗
       □ (∀ o : Option Loc, traceutil.ctxTraceIs ctx o -∗ traceutil.ctxTraceIs ctx' o) ∗
       □ (∀ md, metadata.ctxInMD ctx md -∗ metadata.ctxInMD ctx' md) ∗
-      trace.isSpan sp ∗ □ (trace.spanCtxOk ctx -∗ trace.spanCtxOk ctx') ∗
+      ⌜trace.isSpan sp⌝ ∗ □ (trace.spanCtxOk ctx -∗ trace.spanCtxOk ctx') ∗
       □ (context.startTimeOk ctx -∗ context.startTimeOk ctx') ∗
       □ (context.libCtxOk ctx -∗ context.libCtxOk ctx') ∗
       □ (http.netCtxOkC ctx -∗ http.netCtxOkC ctx') ∗

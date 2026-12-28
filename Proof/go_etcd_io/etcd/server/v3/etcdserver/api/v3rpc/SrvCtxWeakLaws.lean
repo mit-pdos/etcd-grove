@@ -208,9 +208,6 @@ theorem v3rpc.spanCtxOk_cc (l : Loc) (c : GoInterfaceOk) :
       trace.spanCtxOk (v3rpc.ccCtx l) := by
   iintro ⟨#Hpkg, #Hf, #H⟩
   unfold trace.spanCtxOk
-  icases H with ⟨%R, #HR, #Hv⟩
-  iexists R
-  iframe HR
   iapply v3rpc.ctxValue_cc; iframe #
 
 /-- **The wrapper has its embedded context's library values** (`libCtxOk`). -/

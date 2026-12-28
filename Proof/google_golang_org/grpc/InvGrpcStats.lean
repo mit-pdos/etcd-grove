@@ -1,12 +1,13 @@
 /-
 **A server stats handler** (split out of `InvGrpcServer.lean`, 2026-11-25,
 `notes/phase7-endstate.md` §4): `grpcStatsHandlerOk h`, the property of the `stats.Handler` `h` which
-`otelgrpc.NewServerHandler`'s spec gives and `grpc.StatsHandler`'s takes (the option's kind `.stats h`,
+`grpc.StatsHandler`'s spec takes (the option's kind `.stats h`,
 `InvGrpcServer.lean`). Since 2026-12-04 (#81 D2 §1, ledger) a persistent definition, four triples on
 the handler's methods, in place of an opaque `Prop` axiom: what the server's `serveStreams`,
 `handleStream`, `processRPC` and its stream's `writeHeaderLocked`/`WriteStatus` call (the model's
-`models/grpc/server.go`, `model_transport.go`, `stream.go`), and what otelgrpc's handler is claimed
-to do (the trust-boundary axiom `otelgrpc.NewServerHandler.wp_proof`).
+`models/grpc/server.go`, `model_transport.go`, `stream.go`), and what otelgrpc's handler
+does with a tracer whose spans are `trace.isSpan` (no spec claims it: etcd installs that handler only with
+distributed tracing on, which `v3rpc.grpcCfgOk` excludes; its axiom was removed 2026-12-28).
 -/
 module
 
@@ -187,8 +188,8 @@ does nothing; `TagRPC` extracts the propagated span context and baggage, starts 
 tracer (etcd's provider) and stores it and its `*gRPCContext` with `WithValue` at otel's and
 otelgrpc's keys; `HandleRPC` reads the event and the context and records span attributes, status and
 end (`IsRecording`, `SetAttributes`, `SetStatus`, `AddEvent`, `End` on the context's span: `statsCtxOk`'s
-`trace.spanCtxOk`, whose span is a `trace.isSpan`, which gives them all since 2026-12-04), and the call duration (the trust-boundary axiom `otelgrpc.NewServerHandler.wp_proof` claims
-this). -/
+`trace.spanCtxOk`, whose span is a `trace.isSpan`, which gives them all since 2026-12-04), and the call duration. (2026-12-28) No spec claims this of
+it any more: with an SDK tracer its contexts hold SDK spans, which are not `trace.isSpan`. -/
 def grpcStatsHandlerOk (h : GoInterface) : IProp GF :=
   iprop(∃ hi : GoInterfaceOk, ⌜h = GoInterface.ok hi⌝ ∗ □ (
     (∀ (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (info : Loc),

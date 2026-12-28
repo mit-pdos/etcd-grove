@@ -35,11 +35,7 @@ theorem trace.spanCtxOk_of_nil (ctx : GoInterfaceOk) :
       trace.spanCtxOk ctx := by
   iintro #H
   iunfold trace.spanCtxOk
-  iexists (· = GoInterface.nil)
-  isplitr
-  · imodintro
-    iintro %v %hv
-    ileft; ipureintro; exact hv
+  iapply _root_.Perennial.context.ctxValue_mono _ _ (· = GoInterface.nil) _ (fun v hv => Or.inl hv)
   iexact H
 
 /-- **`context.Background()` has no span**: its `Value` (promoted from `emptyCtx`) returns `nil`. -/
@@ -72,11 +68,7 @@ theorem trace.spanCtxOk_valueCtx (parent key c' : GoInterfaceOk) (v : GoInterfac
       trace.spanCtxOk (GF := GF) parent ⊢ trace.spanCtxOk (GF := GF) c' := by
   iintro ⟨#Hd, #Hp⟩
   iunfold trace.spanCtxOk at Hp
-  icases Hp with ⟨%R, #HR, #Hv⟩
   iunfold trace.spanCtxOk
-  iexists R
-  isplitr
-  · iexact HR
   iapply context.valueFromParent_ne parent c' key v _ _ (by
     intro k' hk'
     simp only [trace.spanKeyVal, interface.mkOk, GoInterface.ok.injEq] at hk'

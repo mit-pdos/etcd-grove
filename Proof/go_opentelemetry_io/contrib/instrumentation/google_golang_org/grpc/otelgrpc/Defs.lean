@@ -1,6 +1,6 @@
 /-
 **otelgrpc's options** (grpc-otelopt, 2026-12-04, #81; `notes/axiom-review/otelgrpc-newserverhandler-options.md`):
-`otelSrvOptOk o`, what `otelgrpc.NewServerHandler`'s spec (a trust-boundary axiom) takes of each of its
+`otelSrvOptOk o`, what `otelgrpc.NewServerHandler`'s spec (a trust-boundary axiom, removed 2026-12-28) took of each of its
 options, a definition over the options' structure. otelgrpc v0.71.0's `config.go`: an `Option` is an
 interface with the unexported method `apply(*config)`; every constructor returns an `optionFunc` (a
 `func(*config)` whose `apply` calls it), and `newConfig` runs `o.apply(c)` on each option over a

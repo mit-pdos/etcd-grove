@@ -337,10 +337,10 @@ such a key. What the server's handlers rely on: a request's context carries no t
 `trace.SpanFromContext`'s axiom, `notes/axiom-review/otel-spanfromcontext-todo.md`) its span is a
 span (`trace.spanCtxOk`): grpc's own contexts store none under otel's `currentSpanKey` (an
 unexported key of otel's `trace` package, set only by `trace.ContextWithSpan`), nor do etcd's
-interceptors; otelgrpc's stats handler (`otelgrpc.NewServerHandler`, `TagRPC`) stores the span
-its tracer's `Start` returns (an SDK span, or the no-op tracer's `Span`, over the remote parent
-`ContextWithRemoteSpanContext` stores, a `nonRecordingSpan`), each a span whose `End`,
-`AddEvent`, `RecordError`, `IsRecording`, `SetAttributes` and `SetStatus` return (`trace.isSpan`). And (premise-fixes-7, 2026-11-11) its library values are
+interceptors; otelgrpc's stats handler would store its tracer's span there, but etcd installs it only
+with distributed tracing on, which `v3rpc.grpcCfgOk` excludes (`C.tr = false`, 2026-12-28), and it is the
+only stats handler etcd installs (`v3rpc/grpc.go:68`; `TestRunCtxNoSpan`, `examples/premisefix/streamctx`:
+the run's context holds no span, in eight server configurations). And (premise-fixes-7, 2026-11-11) its library values are
 well formed (`context.libCtxOk`, `Proof/context/LibKeys.lean`): grpc's server stores under
 `mdIncomingKey{}` the `MD` its transport read from the stream's headers (`metadata.transportMDRaw`, through
 `metadata.ctxInMD`; perheap step 0), under

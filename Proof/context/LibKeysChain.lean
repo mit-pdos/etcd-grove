@@ -392,13 +392,10 @@ theorem trace.spanCtxOk_from (parent child : GoInterfaceOk) :
       trace.spanCtxOk child := by
   iintro ⟨#Hf, #H⟩
   unfold trace.spanCtxOk
-  icases H with ⟨%R, #HR, #Hv⟩
-  iexists R
-  iframe #
   unfold _root_.Perennial.context.ctxValueFrom
   iapply Hf
   · ipureintro; exact context.libKeys_notIntPtr _ (by simp)
-  iexact Hv
+  iexact H
 
 end laws
 
@@ -437,9 +434,7 @@ theorem spanCtxOk_bgFrom' {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [
   iapply trace.spanCtxOk_from _root_.Perennial.context.backgroundCtxVal ctx
   iframe Hf
   unfold trace.spanCtxOk
-  iexists (· = interface.nil)
-  isplitl []
-  · iintro !> %v %hv; ileft; ipureintro; exact hv
+  iapply _root_.Perennial.context.ctxValue_mono _ _ (· = GoInterface.nil) _ (fun v hv => Or.inl hv)
   iapply _root_.Perennial.context.ctxValue_background
 
 end bgFrom
