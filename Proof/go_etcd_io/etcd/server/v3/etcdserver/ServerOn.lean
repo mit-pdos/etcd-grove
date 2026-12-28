@@ -77,7 +77,7 @@ whether the crash side keeps raft's records at the stop (`RNEnv.keep`), chosen b
 def srvErM (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV)
     (id : w64) (S ST : IProp GF) (keep : Bool := false) : RNEnv GF :=
   ⟨srvCM ρ E ai₀ c₀ x₀, fun m => iprop(srvMsgNet ρ.raft.raft id m ∗ srvMsgNoSnap m),
-    iprop(True), ρ.rd, srvRQ ρ.rd.raft, S, ST, keep⟩
+    iprop(True), ρ.rd, srvRQ ρ.rd.raft, S, ST, keep, rnSnapShrOf ρ.raft.raft id⟩
 
 /-- **The cluster's workload in the auth mode `on`** (`clusterWorkloadOk` with the mode's
 shapes). -/
@@ -515,7 +515,7 @@ theorem rnEnvOk_of_clusterOn (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w
   unfold rnEnvOk srvErM
   simp only
   isplitr
-  · ipureintro; trivial
+  · ipureintro; exact ⟨trivial, by rw [hraft, hid]⟩
   isplitr
   · ipureintro; exact ⟨hraft.symm, hpre.symm, hai⟩
   isplitr

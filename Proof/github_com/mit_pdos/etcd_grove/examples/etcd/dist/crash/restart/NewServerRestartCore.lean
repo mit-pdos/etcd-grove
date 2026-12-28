@@ -1425,7 +1425,16 @@ theorem NewServer.wp_proofRCore
   -- (I-W; WAL lead 84) the floor raise's witness from a non-empty handed log: the seam's `hn.law`
   icases Hhnl i0 hw γrn $$ [HQs HQo] with ⟨HQs, HQo, #Hhnw⟩
   · iframe HQs HQo
-  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half KL.Sd KL.Cb KL.Hn $$ [Hwth Hwapp Hrd2]
+  -- (2026-12-28) a crash-mode member's directory is kept open for good (`snapDirInvL`)
+  ihave #Hkpt := snapDirInvL_kept _ _ _ _ $$ Hsdir
+  -- (2026-12-28) the member's snapshot directory, by raft's names for the wrapper
+  have HslN : γrn.node.snapLoc γrn.id = some γd := by
+    have h : γrn.id = id := by first | rw [Hrn5, Hrid] | rw [Hrn5, Hrid, Hid]
+    rw [h, Hrn1]; first | exact Hsloc | (rw [Hid]; exact Hsloc) | (rw [← Hid]; exact Hsloc)
+  -- a crash-mode member's directory is kept open for good: its shares are free
+  ihave HshA := rnSnapShrOf_kept γrn.node γrn.id γd HslN $$ Hkpt
+  ihave HshT := snapDirKeptD_shr γd (1 : Qp).half.half.half $$ Hkpt
+  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half KL.Sd KL.Cb KL.Hn $$ [Hwth Hwapp Hrd2 HshA]
   · iunfold rnWalTok at Hwth
     icases Hwth with ⟨%st0, #Hst0, Hwo⟩
     iunfold rnWalTokA
@@ -1437,7 +1446,7 @@ theorem NewServer.wp_proofRCore
     have Hsteq' : st0 = rvr.raftNodeConfig'.storage' := by
       first | exact Hsteq.symm | exact Hsteq.2.symm
     rw [Hsteq']
-    iframe Hrd2 Hsws
+    iframe Hrd2 HshA Hsws
     iframe Hwapp Hdur Hbcw Hhnw
     -- (d6 (3b) step 2; member-start lead 22) the own snapshot's evidence is the WAL's hook, both the seam's `KL.Sd`
     isplitr
@@ -1464,8 +1473,9 @@ theorem NewServer.wp_proofRCore
   -- invariant over the directory string, which the snapshotter's `isSnapshotter` names; until then
   -- reused through the paths, `snapDirInv_ss_congr` and `Hssp`), and the member's removal counter, at
   -- most one past the image's index (in place of `snapDir_init` and a fresh counter at `0`)
+  ihave #HsdirH := snapDirInvL_H _ _ _ _ $$ Hsdir
   ihave #Hsdir : snapDirInvH (config.snapDirOf cfg.DataDir') γd γn.N.img KL.Rm $$ []
-  · rw [Hγn.1]; iExactEq Hsdir; rfl
+  · rw [Hγn.1]; iExactEq HsdirH; rfl
   ihave #Hprocok : srvProcOk γn s id γd $$ []
   · iunfold srvProcOk
     iexists cfg.Logger', bc.cl', sstats, γrn
@@ -2006,7 +2016,8 @@ theorem NewServer.wp_proofRCore
   · -- (D21 M2) the raft wrapper's messages carry their bundle into the network
     ihave #Htrall' : netTransport γn id (transportIface t)
         (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk) true).S
-        (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk) true).ST $$ []
+        (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk) true).ST
+        (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk) true).SB $$ []
     · rw [show (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk) true).S = srvTrKey γn γk
         from rfl,
         show (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk) true).ST = srvTrStopK γk
@@ -2016,6 +2027,13 @@ theorem NewServer.wp_proofRCore
       iapply (netTransport_srvTrStop hPeerStop hRemoteStop γn id γk (s, t, c.lid, c.γd, c.γs, c.γr, c.γv) s t
         rfl rfl)
       iframe Hrhpkg Hkx Htrf Htrall
+      -- (2026-12-28) giving back the directory's share
+      iintro !> Hsh
+      simp only [srvErM]
+      iunfold rnSnapShrOf
+      iexists c.γd
+      iframe Hsh
+      ipureintro; simp only [ReqNames.raft, HρRaft]; rw [Hcd]; first | exact Hsloc | (rw [Hid]; exact Hsloc) | (rw [← Hid]; exact Hsloc)
     iapply isRNTransport_of_net γn id $$ [] Htrall'
     iintro !> %m HM
     simp only [srvErM]
@@ -2452,7 +2470,7 @@ theorem NewServer.wp_proofRCore
   · iunfold srvStop.keepL
     iframe Hrsc
     isplitr
-    · iunfold srvTrKeyOf; iexists _; iframe Hkx; ipureintro; rfl
+    · iunfold srvTrKeyOf; iexists _; iframe Hkx; ipureintro; exact ⟨rfl, by simp only [Hcd]; exact HslN⟩
     isplitl [Hlstop]
     · iexists lp
       iframe lessor Hlstop
@@ -3241,12 +3259,14 @@ theorem NewServer.wp_proofRCore
       unfold ccMembRes srvDynLog
       rw [hργ]
       iframe Hrc
-      isplitl [Htlive]
+      isplitl [Htlive HshT]
       · iexists γn, c, ps.take (min (uint.nat i) γ.boot.length)
         rw [Hγn.2]
+        ihave Htlive : iprop(trLive γn t c L ∗ srvTrBack c) $$ [Htlive HshT]
+        · iframe Htlive; iunfold srvTrBack; rw [Hcd]; iexact HshT
         iframe Htlive
         isplitr
-        · ipureintro; rw [Hcl, Hid]
+        · ipureintro; refine ⟨by rw [Hcl, Hid], ?_⟩; rw [Hcd]; first | exact Hsloc | (rw [Hid]; exact Hsloc) | (rw [HρRaft]; exact Hsloc) | (rw [HρRaft, Hid]; exact Hsloc)
         isplitr
         · -- (2026-12-11) the apply thread's members at the start: the recovered ones (member-start lead 23a: the
           -- first `min i bootLen` boot members')

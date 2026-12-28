@@ -295,7 +295,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
           (kbStageB c x.2.2.2 g.γb x.2.2.1) (kbStageIC c g.γb)
           (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout γt Hk (srvPr γr k0 γA.ph.ls) ∗
         dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗ dataHalfKA cfg.DataDir' ∗
-        □ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)) ∗
+        □ snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)) ∗
         isDataStoreOB c img eqD L γd WLb ∗ bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
         dataStoreB c img eqD L g γd γf (WLb γf) ∗
         ghostVar g.γv (1 : Qp).half (BornPh.run 0 x) ∗ Robust.dataPinK g.γK (runOpenKeyB x) ∗

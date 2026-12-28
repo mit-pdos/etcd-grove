@@ -324,6 +324,18 @@ other half. Either way the claim is not pinned (`none ≠ some _`) while the cal
 directory; whoever collects the parts, one of them tracked, pins it (`snapDirG_pin`). -/
 def snapDirShare (γh : GName) (q : Qp) : IProp GF := iprop(snapDirTrk γh q ∨ snapDirKept γh)
 
+/-- **A directory kept open for good is never pinned** (2026-12-28): the invariant's pinned arm (`snapDirInvK`'s first)
+holds the pin's half `some (J, h)`, which no outside half at `none` agrees with. So whoever opens the invariant beside
+`snapDirKept γh` finds the open arm. -/
+theorem snapDirKept_not_pinned (γh : GName) (p : Fs.Ino × Fs.NamesH) (E : CoPset) (hE : (↑snapKeptN : CoPset) ⊆ E) :
+    snapDirKept (GF := GF) γh ∗ ghostVar γh (1 : Qp).half (some p : SnapPinSt) ⊢ |={E}=> False := by
+  unfold snapDirKept
+  iintro ⟨#Hk, Hp⟩
+  imod inv_acc hE $$ Hk with ⟨>Ho, -⟩
+  iunfold snapDirTrk at Ho
+  ihave %Heq := ghostVar_agree _ _ _ _ _ $$ Hp Ho
+  cases Heq
+
 theorem snapDirTrk_share (γh : GName) (q : Qp) : snapDirTrk (GF := GF) γh q ⊢ snapDirShare γh q := by
   unfold snapDirShare; iintro H; ileft; iexact H
 
@@ -911,6 +923,14 @@ theorem snapDirInvL_H (sd : GoString) (γd : GName) (img : w64 → backend.Data 
     snapDirInvL (GF := GF) sd γd img Rm ⊢ snapDirInvH sd γd img Rm := by
   unfold snapDirInvL; iintro ⟨H, -⟩; iexact H
 
+theorem snapDirInvL_kept (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+    snapDirInvL (GF := GF) sd γd img Rm ⊢ snapDirKeptD γd := by
+  unfold snapDirInvL; iintro ⟨-, H⟩; iexact H
+
+theorem snapDirInvL_bare (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+    snapDirInvL (GF := GF) sd γd img Rm ⊢ snapDirInvB sd γd img Rm := by
+  iintro H; iapply snapDirInvH_bare; iapply snapDirInvL_H $$ H
+
 theorem snapDirInvL_shr (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
     (q : Qp) : snapDirInvL (GF := GF) sd γd img Rm ⊢ snapDirShr γd q := by
   unfold snapDirInvL; iintro ⟨-, H⟩; iapply snapDirKeptD_shr $$ H
@@ -1020,20 +1040,21 @@ transport's read lock needs one of the mutex's reader tokens (the server's raft 
 the user's (A)) `Stop` consumes `TS`, its caller's right to stop the transport: a transport whose
 owner may still add peers is stopped only by that owner (Go's `AddPeer` panics on a stopped
 transport); a frozen one's `TS` is `True`. -/
-def netTransport (γn : NetNames GF) (lid : w64) (tr : GoInterface) (T TS : IProp GF) : IProp GF :=
+def netTransport (γn : NetNames GF) (lid : w64) (tr : GoInterface) (T TS : IProp GF)
+    (TB : IProp GF := iprop(True)) : IProp GF :=
   iprop(∃ ti : GoInterfaceOk, ⌜tr = GoInterface.ok ti⌝ ∗
     □ (∀ (sl : GoSlice) (msL : List Loc),
       {{ sl ↦* msL ∗ ([∗list] m ∈ msL, netBundle γn.N lid m) ∗ T }}
         (App (Val #(methods ti.ty go!"Send" ti.v)) (Val #sl))
       {{ RET #(); T }}) ∗
-    □ ({{ TS }} (App (Val #(methods ti.ty go!"Stop" ti.v)) (Val #())) {{ RET #(); True }}) ∗
+    □ ({{ TS }} (App (Val #(methods ti.ty go!"Stop" ti.v)) (Val #())) {{ RET #(); TB }}) ∗
     □ (∀ (m ml : Loc) (rc : GoInterface),
       {{ snap.msgIs m ml rc ∗ netSnapBundle γn.N ml rc }}
         (App (Val #(methods ti.ty go!"SendSnapshot" ti.v)) (Val #m))
       {{ RET #(); True }}))
 
 instance netTransport_persistent (γn : NetNames GF) (lid : w64) (tr : GoInterface)
-    (T TS : IProp GF) : Persistent (netTransport γn lid tr T TS) := by
+    (T TS TB : IProp GF) : Persistent (netTransport γn lid tr T TS TB) := by
   unfold netTransport; infer_instance
 
 /-- **The transport's concurrency bound** (D21 M2, the user's (A)): at most `2 ^ 29` calls

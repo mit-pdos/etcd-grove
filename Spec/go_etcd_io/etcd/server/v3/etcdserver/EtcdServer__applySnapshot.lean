@@ -313,7 +313,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- (2026-11-01, J8a-1, item 8) the directory's removal fact `srvSnapRm`, as the server's
            -- bundle (`srvSnapRO`) has it (until then `snapTakenLb γt`, its first disjunct); (restart
            -- S6a) the member's removal counter `γt` (`snapRmM`), its authority at most the index plus one
-           snapDirInvH (config.snapDirOf cfg.DataDir') γd img (snapRmM γt) ∗
+           rnSnapInv γw.node γw.id (config.snapDirOf cfg.DataDir') γd img (snapRmM γt) ∗
            srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al CorruptionCheck.noSpaceOnly ∗
            srvAuthStoreAddr s ↦□ auth.authIface ast ∗ srvClusterAddr s ↦□ cl ∗
            membership.isRaftCluster cl ∗
@@ -534,7 +534,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            S.Tkn i0 J sv.Metadata'.Index' D ∗
            (∃ (js isrc : Fs.Ino), storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') sv.Metadata'.Index')
              (1 : Qp).half js (fun i' => iprop(⌜i' = isrc⌝)) iprop(True)) ∗
-           □ snapDirInvH (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm ∗
+           □ rnSnapInv γw.node γw.id (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm ∗
            backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J ∗ srvDfOff E.γbe ∗
            (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
            -- (sweep repairs 1, B4) `ETCD_VERIFY` off (`OpenSnapshotBackend`'s `openPre`)

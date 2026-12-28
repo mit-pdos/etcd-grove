@@ -978,26 +978,33 @@ raft environment's `ST`, as `srvTrKey` is its `S`, for the same reason: the envi
 before the server): the transport of the server the key `γk` names, live (`srvTrStop`). The apply
 thread hands it over at the shutdown, with the key's server (`srvTrKeyOf`, `srvTrStopK_of`). -/
 def srvTrStopK (γk : GName) : IProp GF :=
-  iprop(∃ x : SrvKey, ghostMapElem γk () DFrac.discard x ∗ srvTrStop x.1)
+  iprop(∃ x : SrvKey, ghostMapElem γk () DFrac.discard x ∗ srvTrStopAt x.1 x.2.2.2.1)
 
-/-- (R2b-3d stage 5c) **The key `γk` names the server `s`** (persistent; `NewServer` posts it). -/
-def srvTrKeyOf (s : Loc) (γk : GName) : IProp GF :=
-  iprop(∃ x : SrvKey, ghostMapElem γk () DFrac.discard x ∗ ⌜x.1 = s⌝)
+/-- (R2b-3d stage 5c) **The key `γk` names the server `s`** (persistent; `NewServer` posts it), (2026-12-28) member `id`
+of the cluster `γ`, with its snapshot directory. -/
+def srvTrKeyOf (γ : SrvRaft) (id : w64) (s : Loc) (γk : GName) : IProp GF :=
+  iprop(∃ x : SrvKey, ghostMapElem γk () DFrac.discard x ∗ ⌜x.1 = s ∧ γ.snapLoc id = some x.2.2.2.1⌝)
 
-instance srvTrKeyOf_persistent (s : Loc) (γk : GName) :
-    Persistent (srvTrKeyOf (GF := GF) s γk) := by
+instance srvTrKeyOf_persistent (γ : SrvRaft) (id : w64) (s : Loc) (γk : GName) :
+    Persistent (srvTrKeyOf (GF := GF) γ id s γk) := by
   unfold srvTrKeyOf; infer_instance
 
 /-- The stop right of the keyed server's transport, from the server's (the shutdown's). -/
-theorem srvTrStopK_of (s : Loc) (γk : GName) :
-    srvTrKeyOf (GF := GF) s γk ∗ srvTrStop s ⊢ srvTrStopK γk := by
-  iintro ⟨#Hk, Hs⟩
+theorem srvTrStopK_of (γ : SrvRaft) (id : w64) (s : Loc) (γk : GName) :
+    srvTrKeyOf (GF := GF) γ id s γk ∗ srvMemberIDAddr s ↦□ id ∗ srvTrStop γ s ⊢ srvTrStopK γk := by
+  iintro ⟨#Hk, #Hid, Hs⟩
   iunfold srvTrKeyOf at Hk
   icases Hk with ⟨%x, #Hx, %Hxs⟩
   iunfold srvTrStopK
   iexists x
   iframe Hx
-  rw [Hxs]
+  iunfold srvTrStop at Hs
+  icases Hs with ⟨%lid, %γd, #Hid', %hγd, Hs⟩
+  icombine Hid Hid' gives %hid
+  obtain ⟨h1, h2⟩ := Hxs
+  have h3 : x.2.2.2.1 = γd := by
+    first | (rw [← hid, h2] at hγd; exact Option.some.inj hγd) | (rw [← hid.2, h2] at hγd; exact Option.some.inj hγd)
+  rw [h1, h3]
   iexact Hs
 
 /-- The key's name, allocated, the transport's names not yet fixed. -/
@@ -1089,7 +1096,7 @@ theorem netTransport_noStop (γn : NetNames GF) (lid : w64) (tr : GoInterface) (
 /-- **The raft wrapper's transport from the network's** (D21 M2): an environment whose messages
 carry their bundle from the member `lid` (`E.M m` gives `netBundle`) can send them through it. -/
 theorem isRNTransport_of_net (γn : NetNames GF) (lid : w64) (E : RNEnv GF) (tr : GoInterface) :
-    ⊢ □ (∀ m : Loc, E.M m -∗ netBundle γn.N lid m) -∗ netTransport γn lid tr E.S E.ST -∗
+    ⊢ □ (∀ m : Loc, E.M m -∗ netBundle γn.N lid m) -∗ netTransport γn lid tr E.S E.ST E.SB -∗
       isRNTransport E tr := by
   iintro #HM #Htr
   iunfold netTransport at Htr
@@ -1122,7 +1129,7 @@ The static server freezes instead (`E.ST = True`, `trFrozen_net`). -/
 theorem isRNTransport_of_live (γn : NetNames GF) (lid : w64) (E : RNEnv GF) (tr : GoInterface)
     (t : Loc) (c : TrN GF) (hST : E.ST = iprop(∃ rs : trIds, trLive γn t c rs)) :
     ⊢ □ (∀ m : Loc, E.M m -∗ netBundle γn.N lid m) -∗
-      netTransport γn lid tr E.S iprop(∃ rs : trIds, trLive γn t c rs) -∗ isRNTransport E tr := by
+      netTransport γn lid tr E.S iprop(∃ rs : trIds, trLive γn t c rs) E.SB -∗ isRNTransport E tr := by
   iintro #HM #Htr
   rw [← hST] at *
   iapply isRNTransport_of_net γn lid E tr $$ HM Htr
@@ -1144,12 +1151,13 @@ theorem netTransport_srvTrStop
     (hPeerStop : rafthttp.peer.stop.spec (GF := GF) (hG := hG))
     (hRemoteStop : rafthttp.remote.stop.spec (GF := GF) (hG := hG))
     (γn : NetNames GF) (lid : w64) (γk : GName) (x : SrvKey) (s t : Loc) (hs : x.1 = s)
-    (ht : x.2.1 = t) (T TS : IProp GF) :
+    (ht : x.2.1 = t) (T TS TB : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
         ghostMapElem γk () DFrac.discard x ∗
-        srvTransportAddr s ↦□ srvTrIface t ∗ netTransport γn lid (transportIface t) T TS ⊢
-      netTransport γn lid (transportIface t) T (srvTrStopK γk) := by
-  iintro ⟨#Hpkg, #Hkx, #Ht, #Htr⟩
+        srvTransportAddr s ↦□ srvTrIface t ∗ netTransport γn lid (transportIface t) T TS ∗
+        □ (snapDirShr x.2.2.2.1 (1 : Qp).half.half.half -∗ TB) ⊢
+      netTransport γn lid (transportIface t) T (srvTrStopK γk) TB := by
+  iintro ⟨#Hpkg, #Hkx, #Ht, #Htr, #HTB⟩
   iunfold netTransport at Htr
   icases Htr with ⟨%ti, %Hti, #Hsend, -, #Hsnap⟩
   iunfold netTransport
@@ -1165,8 +1173,8 @@ theorem netTransport_srvTrStop
   ihave %Hxx := ghostMapElem_agree () γk DFrac.discard DFrac.discard _ _ $$ Hkx Hx'
   subst Hxx
   rw [hs]
-  iunfold srvTrStop at HS
-  icases HS with ⟨%t', %γn', %c, %rs, #Ht', Hl⟩
+  iunfold srvTrStopAt at HS
+  icases HS with ⟨%t', %γn', %c, %rs, #Ht', ⟨Hl, Hback⟩, %hcγ⟩
   icombine Ht Ht' gives %Heq
   have Heq' : t = t' := by
     unfold srvTrIface interface.mkOk at Heq
@@ -1176,7 +1184,11 @@ theorem netTransport_srvTrStop
   wp_apply (rafthttp.Transport.Stop_live hPeerStop hRemoteStop γn' t c rs) $$ [Hl]
   · iexact Hl
   iintro -
-  iapply HΦ; itrivial
+  iapply HΦ
+  iapply HTB
+  rw [← hcγ]
+  iunfold srvTrBack at Hback
+  iexact Hback
 
 end transportStop
 

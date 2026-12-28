@@ -430,7 +430,9 @@ abbrev stopCleanupImage.spec (lent : Option (SrvLent GF) := none) (IL : SrvLent 
         (∃ x, nodeVacantA C.rn.node.cl C.rn.id x) ∗
         -- (#102 item 6, 2026-12-22) at a lent start nothing of raft's state or records: `raftNode.stop` left them in the
         -- durability invariant (`RNEnv.keep`)
-        (bif lent.isSome then emp else iprop(∃ (S : RaftState) (σ : StorContents), raftState C.rn.node.cl C.rn.id S ∗
+        -- (2026-12-28) the shares of the snapshot directory of the apply thread and the transport, back from the stop
+        (bif lent.isSome then emp else iprop((rnSnapShrOf C.rn.node C.rn.id ∗ rnSnapShrOf C.rn.node C.rn.id) ∗
+          ∃ (S : RaftState) (σ : StorContents), raftState C.rn.node.cl C.rn.id S ∗
           rnWalClosed C.rn (srvRAddr C.s) σ ∗
           ⌜StorageHoldsHF S σ ∧ (C.rn.pre ++ ghostOf rp A).length ≤ σ.commit⌝ ∗
           -- (R3-37, 2026-11-29) the records' base within the handed log, or its `.snap.db` saved
@@ -576,7 +578,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   rw [srvStop.restL_none, srvStopImgL_none]
   simp only [Option.isSome_none, cond_false]
   iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, ⟨Hclp, Hcsp, Himp⟩, #Hdd, Hrds, #Hba, Hvac,
-    ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
+    ⟨⟨Hsh1, Hsh2⟩, %S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
   -- (no-mode N3 m5a) every server's auth applier is on (`isServerC`'s), so the component is `on`
   ihave %hon : ⌜C.E.authMode.isOn = true⌝ $$ [Hsrv0]
   · iunfold isServerC at Hsrv0
@@ -607,6 +609,8 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold isServerC at Hsrv'
   icases Hsrv' with ⟨%hρ, #HCI, -, ⟨%vf, #Hf⟩, -⟩
   have hau : C.γr.kv.au = false := by rw [← hρ]; exact hoff
+  -- (2026-12-28) the return's step takes a crash token (`srvSnapSlot_join`)
+  iapply wp_ncfupd_post _ _ rfl
   -- (R2d'a swap batch 4) the ghost log `G` (`ghostOf rp A`, the ghost index `ai` at it): inside the
   -- window the backend's `A₀` (both committed, of one length), past it Go's; the rest buckets at an
   -- image `rG` with the model's buckets either way (inside, the replay's, `restReplay_bk`)
@@ -981,8 +985,16 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     (∃ qp, walAreaHeld a qp) ∗ walDanglingValid C.rn.node.cl (C.rn.node.snapLoc C.rn.id) Hs)
     $$ [Hw Hfh Hwarea]
   · iexists Hsw, C.rn.wal.h.toWalA; iframe Hdang Hwarea; iunfold srvFilesRA; iframe Hw Hfh
-  -- the image
+  -- the image, (2026-12-28) the snapshot directory's shares all back: a restart can pin the directory again
   imodintro
+  unfold ncfupd
+  iintro Hnc
+  rw [hγ] at hloc
+  imod srvSnapSlot_join C.rn.node C.rn.id (config.snapDirOf dd) γdo hloc ⊤ (fun _ _ => CoPset.mem_full)
+    $$ Hdf Hsh1 Hsh2 Hnc with ⟨Hnc, Hdf, Hall⟩
+  rw [← hγ] at hloc
+  imodintro
+  iframe Hnc
   iapply HΦ
   iunfold srvDiskImage
   iexists S, σ, ai, G, D, Membership.simple C.γr.raft.raft.cfg, M
@@ -1046,7 +1058,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     rw [show (fun j : w64 => monoNatLbOwn (GF := GF) γm (uint.nat j + 1)) = snapRmM γm from rfl]
     first | (rw [hddo]; iexact Hsdinv) | (rw [← hddo]; iexact Hsdinv)
   -- (row 6b-2) with the defragmentation names, the stop slot's
-  iframe Hdf Hγm
+  iframe Hdf Hall Hγm
 
 end proof
 

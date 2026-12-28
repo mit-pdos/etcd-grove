@@ -75,7 +75,7 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch
       srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗
       -- (restart S6a; d4-hSC lentstart) `snapshot`'s `Release`'s directory at the removal facts `Rm`, supplied
       -- after the commit (`srvRmSup`), the supply's resource `Rt` given back
-      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt Own Cb Hn ∗
+      srvSnapDirR γn.node γn.id s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt Own Cb Hn ∗
       (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗ srvSnapStor ms γs γr nk ai at' ∗
       isServerApplyAll s γr ∗ srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗ srvSnapState s ep ms γs ai (W64 0) ∗
       srvSnapFrozen γs (uint.nat ai) ∗

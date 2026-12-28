@@ -28,14 +28,14 @@ the tracker of its snapshot receives, `addRemoteFromRequest` of the transport re
 any `T`, at the trust boundary). -/
 abbrev rafthttp.newSnapshotHandler.spec : Prop :=
   ∀ (Rh : RaftHttp GF) (a : GoString) (γd : GName) (Rs : IProp GF) (γv γf : GName)
-    (Sh : Qp → IProp GF) (q0 : Qp) (t : Loc) (r : GoInterface)
+    (q0 : Qp) (t : Loc) (r : GoInterface)
     (ss : Loc) (sd : GoString) (cid : go_etcd_io.etcd.client.pkg.v3.types.ID) (lg : Loc) (lid : w64)
     (Rm : w64 → IProp GF),
   Rh.owner a = lid →
   {{ t.[rafthttp.Transport, go!"Logger"] ↦□ lg ∗ zapLoggerOk lg ∗ t.[rafthttp.Transport, go!"ID"] ↦□ lid ∗
       □ netRaftOk Rh.γn lid γd Rs r ∗
       snap.isSnapshotter ss sd ∗ snapDirInvH sd γd Rh.γn.N.img Rm ∗
-      snapRecvOk (t.[rafthttp.Transport, go!"snapReceives"]) γv γf Sh q0 ∗
+      snapRecvOk (t.[rafthttp.Transport, go!"snapReceives"]) γv γf (snapDirShr γd) q0 ∗
       □ (∀ (r' : Loc) (R' : http.HReq) (rd : GoInterface),
         {{ http.reqAt r' R' rd ∗ ⌜fromOkAt Rh lid R'.hdr⌝ }}
           (App (App (Val (@! rafthttp.addRemoteFromRequest))
@@ -45,7 +45,7 @@ abbrev rafthttp.newSnapshotHandler.spec : Prop :=
       (Val #cid))
   {{ (h : GoInterface), RET #h; ∃ hl : Loc,
       ⌜h = interface.mkOk (go.GoType.PointerType rafthttp.snapshotHandler.ty) #hl⌝ ∗
-      snapHandlerOk Rh a γd Rs γv γf Sh q0 hl }}
+      snapHandlerOk Rh a γd Rs γv γf q0 hl }}
 
 end spec
 

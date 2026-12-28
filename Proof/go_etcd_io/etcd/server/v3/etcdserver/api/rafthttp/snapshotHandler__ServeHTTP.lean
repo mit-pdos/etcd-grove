@@ -272,7 +272,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
     (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hAsT : errors.AsTarget rafthttp.writerToResponse.ty) :
     rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
-  intro Rh a γd Rs γv γf Sh q0 h wi r R γk rd Hhost Hpath
+  intro Rh a γd Rs γv γf q0 h wi r R γk rd Hhost Hpath
   have Hnm : R.path ≠ membersPath ∧ R.path ≠ raftHkvPath ∧ R.path ≠ raftVersionPath :=
     ⟨by rw [Hpath]; exact snapPath_ne_members, by rw [Hpath]; unfold snapPath raftHkvPath; decide,
       by rw [Hpath]; exact snapPath_ne_version⟩
@@ -314,7 +314,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
       · -- `nil`: `addRemoteFromRequest(h.tr, r)`
         wp_auto
         -- `end, ok := h.receives.begin()`
-        wp_apply hBegin hv.receives' γv γf Sh q0 $$ [$Htick] as %fend %bok Hb
+        wp_apply hBegin hv.receives' γv γf (snapDirShr γd) q0 $$ [$Htick] as %fend %bok Hb
         · iframe #
         cases bok with
         | false =>
@@ -361,7 +361,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
             «$r0_ptr».[rafthttp.messageDecoder, go!"r"] ↦□ recvBodyIface bl $$ [body]
         · iexists _; iframe body #
         (try wp_auto)
-        ihave #Hrf := recvBody_readFullAt hRBRead bl hv.receives' γv γf Sh q0 rd Pre Φ $$ Hpkg Hbr Hbs' Hrcv
+        ihave #Hrf := recvBody_readFullAt hRBRead bl hv.receives' γv γf (snapDirShr γd) q0 rd Pre Φ $$ Hpkg Hbr Hbs' Hrcv
         wp_apply hDecode _ (recvBodyIface bl) (http.bodyStream rd Pre Φ) (fun rs => iprop(⌜Pre rs⌝)) []
             (W64 67108864) (by decide) $$ [$Hbs] as %ml %err ⟨#Herr, %Hml, %rs', Hbs, Hok⟩
         · iframe #
@@ -448,20 +448,28 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
           ihave #Heof0 := io.eof_of_init $$ Hio
           iunfold errors.newVar at Heof0
           icases Heof0 with ⟨%xe, #Heof, -⟩
-          ihave #Hsro := recvBody_streamReaderOk hRBRead bl hv.receives' γv γf Sh q0 rd Pre Φ
+          ihave #Hsro := recvBody_streamReaderOk hRBRead bl hv.receives' γv γf (snapDirShr γd) q0 rd Pre Φ
             (interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe) $$ Hpkg Hbr Hbs' Hrcv
           -- (#88 F1) `io.Copy` only `Read`s the receive's body, which has no other method
           have Hnw := recvBody_copyReadsOnly (GF := GF) bl
+          -- the receive's share of the snapshot directory, lent to the call at the directory's pin
+          iapply wp_ncfupd _ _ (by rfl)
+          iintro Hnc
+          imod snapDirShr_open sd γd Rh.γn.N.img Rm qsh ⊤ (fun _ _ => CoPset.mem_full) $$ Hdir Hsh Hnc
+            with ⟨Hnc, %γh, #HdirG, Hsh⟩
+          imodintro
+          iframe Hnc
           wp_apply hSave hv.snapshotter' sd (recvBodyIface bl) (http.bodyStream rd Pre Φ) Pre Φ _ (msgFrame bs)
-              sn.Metadata'.Index' D γd Rh.γn.N.img Rm Tb
+              sn.Metadata'.Index' D γd γh qsh Rh.γn.N.img Rm Tb
               (fun t ht => by
                 obtain ⟨t', he, hi⟩ := HPhi _ ht
-                rw [List.append_cancel_left he]; exact hi) $$ [$Hbs]
-            as %n %serr ⟨#He, %t, Hbs, Hsok⟩
+                rw [List.append_cancel_left he]; exact hi) $$ [$Hbs $Hsh]
+            as %n %serr ⟨#He, Hsh, %t, Hbs, Hsok⟩
           · iframe #
             isplitl
             · unfold http.ioEOF; iexact Heof
             · ipureintro; exact Hnw
+          ihave Hsh := snapDirShr_intro sd γd γh Rh.γn.N.img Rm qsh $$ [$HdirG $Hsh]
           cases serr with
           | ok ei =>
             -- not saved: `500`

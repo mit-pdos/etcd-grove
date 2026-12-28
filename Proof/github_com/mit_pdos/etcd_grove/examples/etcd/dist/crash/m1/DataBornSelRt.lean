@@ -974,7 +974,7 @@ theorem bornRestartRec_bundle_selRt [HasExt idIssueExt]
         ghostVar γA.cur (1 : Qp).half.half γA.ph ∗
         monoNatLbOwn γf (uint.nat j) ∗
         srvRetired ρ0 ∗
-        snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+        snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
         □ WLb (uint.nat j) ∗
         (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J')));
     let Qr : Fs.Ino → IProp GF := fun _ =>
@@ -993,7 +993,7 @@ theorem bornRestartRec_bundle_selRt [HasExt idIssueExt]
       bPathQ γoB.db (config.backendPathOf cfg.DataDir') srvRowShare js -∗
       imgPinB g j Dj -∗ ghostMapElem g.γT j DFrac.discard Dj -∗ □ img L j Dj -∗
       snapSaved c.γsd j -∗ dbCertS c.γ (some (uint.nat j)) Dj -∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
       □ WLb (uint.nat j) -∗
       floorNz γf -∗
       tokQ γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
@@ -1064,7 +1064,7 @@ theorem bornRestartRec_bundle_selRt [HasExt idIssueExt]
     let Z := fun i : Ino => iprop(ghostVar γA.cur (1 : Qp).half.half.half γA.ph ∗
       ghostVar γA.cur (1 : Qp).half.half γA.ph ∗ monoNatLbOwn γf (uint.nat j) ∗
       srvRetired ρ0 ∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗ □ WLb (uint.nat j) ∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗ □ WLb (uint.nat j) ∗
       ∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i J'))
     isimp only [← hdd] at Hfid
     simp only [Qc, ← hdd, hnf]

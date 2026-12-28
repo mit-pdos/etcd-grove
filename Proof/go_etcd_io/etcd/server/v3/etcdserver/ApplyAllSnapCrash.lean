@@ -174,6 +174,14 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   icases HlpM with ⟨%Hmo, #HlpM, #HgrantGuard⟩
   icombine Hnid Hidm gives %Hidn
   subst Hidn
+  -- (2026-12-28) the member's snapshot directory, by raft's names (`rnSnapInv`)
+  have hslw : γn.node.snapLoc nid = some γd := by rw [hγn]; exact hsl
+  ihave %hnidw : ⌜nid = γn.id⌝ $$ []
+  · iunfold srvMergeAttachment at Hmerge
+    icases Hmerge with ⟨#Hmidn, -⟩
+    icombine Hnid Hmidn gives %h
+    ipureintro; exact h
+  rw [hnidw] at hslw
   -- the snapshot saved in the member's directory
   ihave #Hcok := Hrli
   iunfold srvRaftLogInv at Hcok
@@ -209,8 +217,11 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   have hag' : uint.nat ag < uint.nat sv.Metadata'.Index' := by word
   have hc0' : γn.commit0 < uint.nat sv.Metadata'.Index' := by omega
   -- the snapshot directory at the store's fields (`SrvLentAtEq`: the image certificate the server's)
-  ihave #Hsdinv : snapDirInvH (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm $$ []
-  · rw [show S.img = srvImageM γr.raft.raft from funext fun j => funext fun Dj => hImgEq j Dj]; iexact Hdinv
+  ihave #Hsdinv : rnSnapInv γn.node γn.id (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm $$ []
+  · iunfold rnSnapInv
+    isplitr
+    · ipureintro; exact hslw
+    rw [show S.img = srvImageM γr.raft.raft from funext fun j => funext fun Dj => hImgEq j Dj]; iexact Hdinv
   -- the image's file out of the store's directory, lent (`SrvStore.take.law`: the ticket in flight, the image's
   -- certificate, code's half of the source's claim)
   wp_auto_lc 2
@@ -267,7 +278,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   icombine Hidm Hmidf gives %Hlide
   subst Hlide
   iunfold ccMembRes at Hmr
-  icases Hmr with ⟨#Hrc', %γN, %c, %ps0, %Hcl, Htlive, -, %Hdk0⟩
+  icases Hmr with ⟨#Hrc', %γN, %c, %ps0, %Hcl, ⟨Htlive, Hback⟩, -, %Hdk0⟩
   -- (k0, ledger 2026-12-12, (a′)) the apply thread's members (at `k0`) are boot members at the boot members' peer URLs,
   -- the boot members raft's configuration (`restModelAt_bootUrls_inv`); the image's members' peer URLs are the boot
   -- members' (`Hpeer`)
@@ -314,7 +325,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
       al ast lp cl x A r0 hRO A' u HxA Hif.hst
       (by first | exact Hif.nolease | (unfold snapImageLeasesOk; rw [hon]; exact Hif.nolease)) hbr hlp γp stp S
       i0 J hIM HddS' hCb hic hinst hnf ⟨Hif.halarm, Hnso⟩
-      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot (snapImage_clusterVerIn Hif hcatch hr0bk) γN tl c prs γN.dir ps' _ rfl Hdk0.net hiffI Hcl sm0 cs
+      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot (snapImage_clusterVerIn Hif hcatch hr0bk) γN tl c prs γN.dir ps' _ rfl Hdk0.net hiffI Hcl.1 sm0 cs
       cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration'
       Hif.pre (by
         have h0 : γr.raft.ai0 = W64 0 := by rw [hraft]
@@ -470,17 +481,17 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     rw [hks]; exact Hdk0.boot k (Hdk0.cfg k hk)
   have hcov : srvPeersCover γr.raft γr.kv.c0 nid k0 A' Lp := srvPeersCover_of_cfg _ _ _ _ _ _ hmo fun f hf hne =>
     hL f ((netRh_member γN f).2 (Hdk0.cfg f hf)) hne
-  ihave HAR' : srvApRes s γr k0 A' $$ [Htlive]
+  ihave HAR' : srvApRes s γr k0 A' $$ [Htlive Hback]
   · iunfold srvApRes
     iexists bh, ix, lgh', tl, nid, cl, lgc, cid, Lp
     iframe Hbhf Hbh Htrf Hmidf Hclf' Hlgcf Hcidf Hdl
     isplitr
     · iexact Hlgcnn
-    isplitl [Htlive]
+    isplitl [Htlive Hback]
     · iunfold ccMembRes
       iframe Hrc'
       iexists γN, c, ps'
-      iframe Htlive
+      iframe Htlive Hback
       ipureintro; rw [hcatch]; exact ⟨Hcl, hmdI, hdkI k0 A'⟩
     ipureintro; exact ⟨hcov, hmo⟩
   ihave #HsaSite := Hsrv1
@@ -601,7 +612,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   have hF : loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' := ⟨hlo', hci'⟩
   have hlenZ : uint.Z sv.Metadata'.Index' = (A'.length : Int) := Hif.len
   iunfold srvMergeAttachment at Hmerge
-  icases Hmerge with ⟨%srcChan, %pin, #Hcf, #Hmscb, #Hlocpin, #Htagpin⟩
+  icases Hmerge with ⟨-, %srcChan, %pin, #Hcf, #Hmscb, #Hlocpin, #Htagpin⟩
   icombine Hmscf Hcf gives %hchan
   subst srcChan
   iunfold isRNMsgSnapC at Hmscb

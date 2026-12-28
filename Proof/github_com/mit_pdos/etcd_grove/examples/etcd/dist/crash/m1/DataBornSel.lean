@@ -870,7 +870,7 @@ private theorem sel_sync_register [FsNoErrAll] (c : DataNU) (img : GooseLocalGS 
       snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) (rmLiveB γf WLb) M E
         ={⊤ \ ↑dataBN}=∗
       tmpCell (atCtxD L) (config.snapDirOf c.dd) ∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
       ∃ γk γl γh : GName, Robust.dataPinK g.γS (γk, γl, γh) ∗ token γk := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hhand #HpR #Hpins Hlc Hraw
@@ -981,7 +981,7 @@ theorem bornROpen_run_closed_sel (c : DataNU) (img : GooseLocalGS GF → w64 →
       (nameCrash (hG := ⟨G, atCtxD L⟩) hs js go!"db" (durNamed i) ∨ ⌜odb ≠ none⌝) -∗ |NC={⊤}=>
       tmpCell (atCtxD L) (config.snapDirOf c.dd) ∗
       (osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
-       monoNatLbOwn γf (uint.nat (metaIdx D)) ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+       monoNatLbOwn γf (uint.nat (metaIdx D)) ∗ snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
        ghostVar g.γv (1 : Qp).half (BornPh.running none none (uint.nat (metaIdx D)) (γo, i, p, γc) false (some ρ))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hs #Hcl Hv Hpv Hlc HpinLc Hcode Hdur Hnc
@@ -1076,7 +1076,7 @@ theorem bornROpen_runName_closed_sel_ticket (c : DataNU) (img : GooseLocalGS GF 
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (child sd go!"db") srvRowShare i js))) -∗ |NC={⊤}=>
       tmpCell (atCtxD L) (config.snapDirOf c.dd) ∗
       (onFs (nameAtFQJ (child sd go!"db") srvRowShare i js) ∗
-       monoNatLbOwn γf (uint.nat (metaIdx D)) ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+       monoNatLbOwn γf (uint.nat (metaIdx D)) ∗ snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
        ghostVar g.γv (1 : Qp).half (BornPh.running none none (uint.nat (metaIdx D)) (γo, i, p, γc) false (some ρ))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hs #Hcl Hv Hpv Hlc HpinLc Hname Hnc
@@ -1108,7 +1108,7 @@ theorem bornROpen_runName_closed_sel (c : DataNU) (img : GooseLocalGS GF → w64
       (onFs (nameAtFQJD (child sd go!"db") srvRowShare i js) ∨
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (child sd go!"db") srvRowShare i js))) -∗ |NC={⊤}=>
       (onFs (nameAtFQJ (child sd go!"db") srvRowShare i js) ∗
-       monoNatLbOwn γf (uint.nat (metaIdx D)) ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+       monoNatLbOwn γf (uint.nat (metaIdx D)) ∗ snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
        ghostVar g.γv (1 : Qp).half (BornPh.running none none (uint.nat (metaIdx D)) (γo, i, p, γc) false (some ρ))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro Hs Hcl Hv Hpv Hlc HpinLc Hname Hnc
@@ -1173,7 +1173,7 @@ theorem bornRestartTake_sel (c : DataNU) (img : GooseLocalGS GF → w64 → back
       |NC={⊤}=>
         onFs (nameAtFQJ (child sd go!"db") srvRowShare i0 js) ∗
         monoNatLbOwn γf (uint.nat (metaIdx D0)) ∗
-        snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+        snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
         ∃ (Dj : Data) (js' isrc : Ino),
           ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none (uint.nat (metaIdx D0)) (γo, i0, r, γc) false (some ρ)) ∗
           imgPinB g j Dj ∗ ghostMapElem g.γT j DFrac.discard Dj ∗ □ img L j Dj ∗ snapSaved c.γsd j ∗
@@ -1624,7 +1624,7 @@ theorem bornRestartRec_bundle_sel [HasExt idIssueExt]
         ghostVar γA.cur (1 : Qp).half.half.half γA.ph ∗
         ghostVar γA.cur (1 : Qp).half.half γA.ph ∗
         monoNatLbOwn γf (uint.nat j) ∗
-        snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+        snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
         □ WLb (uint.nat j) ∗
         (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J')));
     let Qr : Fs.Ino → IProp GF := fun _ =>
@@ -1640,7 +1640,7 @@ theorem bornRestartRec_bundle_sel [HasExt idIssueExt]
       bPathQ γoB.db (config.backendPathOf cfg.DataDir') srvRowShare js -∗
       imgPinB g j Dj -∗ ghostMapElem g.γT j DFrac.discard Dj -∗ □ img L j Dj -∗
       snapSaved c.γsd j -∗ dbCertS c.γ (some (uint.nat j)) Dj -∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
       □ WLb (uint.nat j) -∗
       floorNz γf -∗
       tokQ γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
@@ -1710,7 +1710,7 @@ theorem bornRestartRec_bundle_sel [HasExt idIssueExt]
       ghostVar γA.cur (1 : Qp).half.half γA.ph ∗ monoNatLbOwn γf (uint.nat j))
     let Z := fun i : Ino => iprop(ghostVar γA.cur (1 : Qp).half.half.half γA.ph ∗
       ghostVar γA.cur (1 : Qp).half.half γA.ph ∗ monoNatLbOwn γf (uint.nat j) ∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗ □ WLb (uint.nat j) ∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗ □ WLb (uint.nat j) ∗
       ∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i J'))
     isimp only [← hdd] at Hfid
     simp only [Qc, ← hdd, hnf]
@@ -1912,7 +1912,7 @@ def restartDMBSel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     (L : GooseLocalGS GF) : RestartDM GF where
   Qd γd γf γB i Dn := iprop((∃ owner : Option GName, bornRunCode c img eqD L γd γf (WLb L γf) γB i (metaIdx Dn) owner) ∗
     monoNatLbOwn γf (uint.nat (metaIdx Dn)) ∗
-    snapDirInvH (hG := ⟨G, Robust.atCtxD L⟩) (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)))
+    snapDirInvL (hG := ⟨G, Robust.atCtxD L⟩) (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)))
   RD _ _ := iprop(True)
   Tk γd γf γB i _ a := bornActive c img eqD L γd γf (WLb L γf) γB i a
   TkS γd γf s _ γB i _ a := iprop(bornActive c img eqD L γd γf (WLb L γf) γB i a ∗
@@ -1956,7 +1956,7 @@ theorem restartDMBSel_snapDir (c : DataNU) (img : GooseLocalGS GF → w64 → ba
       (restartDMBSel c img eqD WLb γ0 L).Qd γd γf γB i D ⊢
       (restartDMBSel c img eqD WLb γ0 L).Qd γd γf γB i D ∗
         ∃ γs : GName, ⌜P γs⌝ ∗
-          snapDirInvH (hG := ⟨G, Robust.atCtxD L⟩) sd' γs img' ((restartDMBSel c img eqD WLb γ0 L).Rm γd γf) := by
+          snapDirInvL (hG := ⟨G, Robust.atCtxD L⟩) sd' γs img' ((restartDMBSel c img eqD WLb γ0 L).Rm γd γf) := by
   intro γd γf γB i D
   subst hsd himg
   simp only [restartDMBSel]
@@ -2033,7 +2033,7 @@ def selectedQd (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF
   iprop(selectedActive c img eqD L γd γf (WLb L γf) γB i (metaIdx D) γ ∗
     ⌜γ.rd = rd⌝ ∗ floorNz γf ∗ (∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb) ∗
     monoNatLbOwn γf (uint.nat (metaIdx D)) ∗
-    snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)))
+    snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)))
 
 /-- I-S, I-L. The same outgoing writer stays pinned from take through rename.
 The phase changes to logged on success. Retirement waits for directory sync. -/

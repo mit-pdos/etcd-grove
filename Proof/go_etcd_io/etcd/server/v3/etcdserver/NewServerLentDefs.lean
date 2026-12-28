@@ -305,7 +305,7 @@ def srvBuiltGL (t : Option Fs.Ino) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : 
 gives `srvStop.keep` (`srvStop.keepL_plain`). -/
 def srvStop.keepL (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) (RD : IProp GF) : IProp GF :=
-  iprop(rnStopClaim γrn ∗ srvTrKeyOf s γk ∗
+  iprop(rnStopClaim γrn ∗ srvTrKeyOf γrn.node γrn.id s γk ∗
       (∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp) ∗
       srvCleanupOn s E ∗
       mvcc.api.mvccReaders E.γ (srvKeepRdN + 1) ∗
@@ -323,7 +323,7 @@ def srvStop.keepL (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
 theorem srvStop.keepL_plain (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) :
     srvStop.keepL (GF := GF) s cfg E γrn γk
-      iprop(srvRestartDirs cfg.DataDir' ∗ snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) ⊢
+      iprop(srvRestartDirs cfg.DataDir' ∗ srvSnapSlot γrn.node γrn.id (config.snapDirOf cfg.DataDir')) ⊢
       srvStop.keep s cfg E γrn γk := by
   unfold srvStop.keepL
   exact srvStop.keep_intro s cfg E γrn γk

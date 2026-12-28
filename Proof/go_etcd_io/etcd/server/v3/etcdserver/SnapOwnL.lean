@@ -356,16 +356,16 @@ theorem srvStop.keepML_split (lent : Option (SrvLent GF)) (s : Loc)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName)
     (γr : ReadNames) :
     srvStop.keepML (GF := GF) lent s cfg E γrn γk γr ⊢
-      (srvTrStop s -∗ rnStopClaim γrn ∗ srvTrStopK γk) ∗ srvStop.restL lent s cfg E γrn := by
+      (srvMemberIDAddr s ↦□ γrn.id -∗ srvTrStop γrn.node s -∗ rnStopClaim γrn ∗ srvTrStopK γk) ∗ srvStop.restL lent s cfg E γrn := by
   cases lent with
   | none =>
     rw [srvStop.keepML_none, srvStop.restL_none]
     iintro H
     icases (srvStop.keep_split s cfg E γrn γk) $$ H with ⟨Hrp, Hclp, Hcsp, Himp⟩
     isplitl [Hrp]
-    · iintro Ht
+    · iintro #Hm Ht
       iapply srvStop.raft_stop s γrn γk
-      iframe Hrp Ht
+      iframe Hrp Hm Ht
     iframe Hclp Hcsp Himp
   | some L =>
     rw [srvStop.keepML_some]
@@ -373,10 +373,10 @@ theorem srvStop.keepML_split (lent : Option (SrvLent GF)) (s : Loc)
     iintro ⟨H, -⟩
     icases H with ⟨Hc, #Hk, Hrest⟩
     isplitl [Hc]
-    · iintro Ht
+    · iintro #Hm Ht
       iframe Hc
-      iapply srvTrStopK_of s γk
-      iframe Hk Ht
+      iapply srvTrStopK_of γrn.node γrn.id s γk
+      iframe Hk Hm Ht
     iexact Hrest
 
 /-- **The configuration's data directory field** (persistent; `srvStop.dataDirField` at the mode). -/

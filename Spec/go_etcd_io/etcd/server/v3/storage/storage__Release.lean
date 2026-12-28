@@ -46,13 +46,13 @@ before (`server.go:2158/2162`; `raft.go:257` before `applySnapshot`'s `server.go
 `SaveSnap` synced meets layer 1's premise. -/
 abbrev storage.storage.Release.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
     ∀ (p ss : Loc) (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (γ : WalShN) (q : Qp)
-      (sn mp : Loc) (dq dq' : DFrac) (md : SnapshotMetadataM) (sd : GoString) (γd : GName)
+      (sn mp : Loc) (dq dq' : DFrac) (md : SnapshotMetadataM) (sd : GoString) (γd γh : GName) (qh : Qp)
       (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (t : w64) (i n : Nat) (cs : ConfStateM)
       (Q : WalDur → IProp GF),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
         storageOver p w ss ∗ storageRd p w ∗ isSnapshotter ss sd ∗
         sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗
-        snapDirInvH sd γd img Rm ∗
+        snapDirInvG sd γd γh img Rm ∗ snapDirShare γh qh ∗
         □ (∀ j : w64, ⌜uint.Z j < uint.Z md.Index'⌝ -∗ Rm j) ∗
         WalFs.walAreaOk walCodec Mr R jr r ∗ walOpenWS Sio P Mr w dir γ q ∗ WalFs.walSyncedLb dir γ.inc n ∗
         (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
@@ -63,7 +63,7 @@ abbrev storage.storage.Release.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
       (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty @!!
         go!"Release")) (Val #sn))
     {{ (err : GoInterface), RET #err; storageRd p w ∗
-        sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗
+        sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗ snapDirShare γh qh ∗
         walOpenWS Sio P Mr w dir γ q ∗ (∃ d : WalDur, Q d) ∗
         ⌜err = GoInterface.nil ∨ ¬ dirReadOk ss⌝ }}
 

@@ -58,16 +58,21 @@ def SrvLent.rmOpt (lent : Option (SrvLent GF)) : Prop :=
   SrvLent.rmOptT (@metaTMR _ _ _ _ _) lent
 
 /-- `Release`'s directory from the snapshot path's bundle at removal facts `Rm` (`srvSnapDir_of_RO` at `srvSnapROL`). -/
-theorem srvSnapDirR_of_ROL (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvSnapROL (GF := GF) Rm s ci E γr ⊢ srvSnapDirR s Rm := by
-  iintro #Hro
+theorem srvSnapDirR_of_ROL (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (id : w64) :
+    srvMemberIDAddr s ↦□ id ∗ srvSnapROL (GF := GF) Rm s ci E γr ⊢ srvSnapDirR γr.raft.raft id s Rm := by
+  iintro ⟨#Hmid, #Hro⟩
   iunfold srvSnapROL at Hro
   icases Hro with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d, %Hp,
     #HL, #Hzl, #HD, #HF, #HFg, #Hvo, #HQ, #HW, #HSs, #HSi, #HH, #HHi, #HSt, #HM, #Hinv,
     -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hsws⟩
+  icombine Hmid HM gives %hidm
+  subst hidm
+  obtain ⟨-, -, -, hsl, -⟩ := Hp
   iunfold srvSnapDirR
   iexists stp, ss, config.snapDirOf cfg.DataDir', γd, srvImageM γr.raft.raft
+  iunfold rnSnapInv
   iframe HSt HSi Hinv Hsws
+  ipureintro; exact hsl
 
 /-- **The snapshot trigger's resources past a batch** (see the file header): from the rows at the ghost index `g`, for
 the new ghost index `g' ≥ g` and the applied index `ai' ≤ g'`: `Release`'s directory at some removal facts `Rm`, a
@@ -78,20 +83,21 @@ theorem srvSnapOwnL_snap (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
     -- (ledger "Amendment D1 held family, layer 2") the stop channels' held family, carried
     {TMfh : Cluster → ApplyNames → TMFam GF} (hrm : SrvLent.rmOptTH TMf TMfh lent)
     (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (g g' ai' : w64) (h : uint.Z g ≤ uint.Z g')
-    (hag : uint.Z ai' ≤ uint.Z g') :
-    srvSnapOwnL (GF := GF) lent s ci E γr γA g (TMf γr.raft.raft.cl) (TMfh γr.raft.raft.cl) ⊢
+    (hag : uint.Z ai' ≤ uint.Z g') (id : w64) :
+    srvMemberIDAddr s ↦□ id ∗ srvSnapOwnL (GF := GF) lent s ci E γr γA g (TMf γr.raft.raft.cl) (TMfh γr.raft.raft.cl) ⊢
       |==> ∃ (Rm : w64 → IProp GF) (Rt : IProp GF),
-      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai' Rm Rt (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗
+      srvSnapDirR γr.raft.raft id s Rm ∗ Rt ∗ srvRmSup E ai' Rm Rt (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗
         (Rt -∗ srvSnapOwnL lent s ci E γr γA g' (TMf γr.raft.raft.cl) (TMfh γr.raft.raft.cl)) := by
-  iintro H
+  iintro ⟨#Hmid, H⟩
   ihave H := srvSnapOwnL_mono lent hmono s ci E γr γA g g' h (TMf γr.raft.raft.cl) (TMfh γr.raft.raft.cl) $$ H
   cases lent with
   | none =>
     dsimp only [srvSnapOwnL, SrvLent.ownOpt, SrvLent.cbOpt, SrvLent.hnOpt]
     icases H with ⟨%γm, %c, #Hsro, %Hc, Hγm, Hsres⟩
     imod snapRm_raise γm ai' g' c Hc (by word) $$ Hγm with ⟨%c', %Hc', Hγm, #Hrmlb⟩
-    ihave #Hsdir := srvSnapDir_of_RO s ci E γr γm $$ Hsro
-    ihave ⟨%Rm, #HsdR, #HrmS⟩ := srvSnapDir_sup s γm E ai' $$ [Hsdir Hrmlb]
+    ihave #Hsdir := srvSnapDir_of_RO s ci E γr γm id $$ [Hmid Hsro]
+    · iframe Hmid Hsro
+    ihave ⟨%Rm, #HsdR, #HrmS⟩ := srvSnapDir_sup γr.raft.raft id s γm E ai' $$ [Hsdir Hrmlb]
     · iframe Hsdir Hrmlb
     imodintro
     iexists Rm, iprop(True)
@@ -105,7 +111,8 @@ theorem srvSnapOwnL_snap (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
   | some L =>
     dsimp only [srvSnapOwnL, SrvLent.ownOpt, SrvLent.cbOpt, SrvLent.hnOpt]
     icases H with ⟨#Hro, #Hrow, Hres⟩
-    ihave #HsdR := srvSnapDirR_of_ROL L.Rm s ci E γr $$ Hro
+    ihave #HsdR := srvSnapDirR_of_ROL L.Rm s ci E γr id $$ [Hmid Hro]
+    · iframe Hmid Hro
     ihave #HrmS := hrm s E γA γr.raft.raft.cl g' ai' hag
     imodintro
     iexists L.Rm, srvSnapResL (some L) s E γA γr.raft.raft.cl g' (TMf γr.raft.raft.cl) (TMfh γr.raft.raft.cl)

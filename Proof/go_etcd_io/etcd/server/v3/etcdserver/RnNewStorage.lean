@@ -327,14 +327,14 @@ theorem walSaveSnap_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (sized 
 /-- **`Release`'s law** from the storage's `Release` (the records read, layer 1's lock update at the
 snapshot record the witness names, `walRecs_releaseAU`). -/
 theorem walRelease_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (q : Qp) (sn mp : Loc)
-    (dq dq' : DFrac) (md : SnapshotMetadataM) (sd : GoString) (γd : GName)
+    (dq dq' : DFrac) (md : SnapshotMetadataM) (sd : GoString) (γd γh : GName) (qh : Qp)
     (img : w64 → backend.Data → IProp GF)
     (Rm : w64 → IProp GF) (i : Nat) (m : SnapshotMetadataM) (Q : IProp GF) (hm : m.Index' = md.Index') :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ storage.storageOver p h.w ss ⊢
       {{ storage.walOpen h q ∗
           walStorRd (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty) #p) h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗
-          snap.isSnapshotter ss sd ∗ snapDirInvH sd γd img Rm ∗
+          snap.isSnapshotter ss sd ∗ snapDirInvG sd γd γh img Rm ∗ snapDirShare γh qh ∗
           □ (∀ j : w64, ⌜uint.Z j < uint.Z md.Index'⌝ -∗ Rm j) ∗
           walSnapRec h i m ∗
           (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
@@ -345,13 +345,13 @@ theorem walRelease_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (q : Qp)
       {{ (err : GoInterface), RET #err; storage.walOpen h q ∗
           walStorRd (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty) #p) h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗ Q ∗
-          ⌜err = GoInterface.nil ∨ ¬ snap.dirReadOk ss⌝ }} := by
+          snapDirShare γh qh ∗ ⌜err = GoInterface.nil ∨ ¬ snap.dirReadOk ss⌝ }} := by
   letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W; letI := h.inj; haveI := h.sat; haveI := h.satL
   obtain ⟨-, -, -, -, hRel⟩ := hS
   have hau := walHistH_releaseAU_nc h i m Q
   rw [hm] at hau
   iintro ⟨#Hpkg, #Hover⟩
-  iintro !> %Φ ⟨Ho, Hrd, Hsn, Hsm, #Hss, #Hinv, #HRm, #Hw, HAU⟩ HΦ
+  iintro !> %Φ ⟨Ho, Hrd, Hsn, Hsm, #Hss, #Hinv, Hsh, #HRm, #Hw, HAU⟩ HΦ
   iunfold storage.walOpen at Ho
   icases Ho with ⟨Hws, #Harea, #Hlen⟩
   iunfold walStorRd at Hrd
@@ -363,11 +363,11 @@ theorem walRelease_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (q : Qp)
   ihave #Hsy := walSnapRec_synced h i m $$ Hw
   ihave HAU := hau $$ [HAU]
   · iframe Hw HAU
-  wp_apply (hRel p' ss h.R h.jr h.r h.w h.dir h.γ q sn mp dq dq' md sd γd img Rm m.Term' i (i + 1)
-      m.ConfState' (fun _ => Q)) $$ [Hrd Hws HAU Hsn Hsm] as %err ⟨Hrd, Hsn, Hsm, Hws, ⟨%d, HQ⟩, %he⟩
-  · iframe Hover Hrd Hss Hsn Hsm Hinv HRm Harea Hws Hsy HAU
+  wp_apply (hRel p' ss h.R h.jr h.r h.w h.dir h.γ q sn mp dq dq' md sd γd γh qh img Rm m.Term' i (i + 1)
+      m.ConfState' (fun _ => Q)) $$ [Hrd Hws HAU Hsn Hsm Hsh] as %err ⟨Hrd, Hsn, Hsm, Hsh, Hws, ⟨%d, HQ⟩, %he⟩
+  · iframe Hover Hrd Hss Hsn Hsm Hinv Hsh HRm Harea Hws Hsy HAU
   iapply HΦ
-  iframe HQ Hsn Hsm
+  iframe HQ Hsn Hsm Hsh
   isplitl [Hws]
   · iunfold storage.walOpen
     iframe Hws Harea Hlen
@@ -472,9 +472,9 @@ theorem rnNewStorageOk_holds (wpNew : storage.NewStorage.spec (GF := GF) (hG := 
         iintro ⟨#H1, #H2, -⟩
         iapply (walSync_law h (hS h) p ss q n)
         iframe H1 H2)
-      (fun q sn mp dq dq' md sd' γd img Rm i m Q => by
+      (fun q sn mp dq dq' md sd' γd γh qh img Rm i m Q => by
         iintro ⟨#H1, #H2, -⟩ %hm
-        iapply (walRelease_law h (hS h) p ss q sn mp dq dq' md sd' γd img Rm i m Q hm)
+        iapply (walRelease_law h (hS h) p ss q sn mp dq dq' md sd' γd γh qh img Rm i m Q hm)
         iframe H1 H2)
       (fun sized σ id cid Hs => by
         iintro ⟨#H1, #H2, -⟩

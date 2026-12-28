@@ -299,7 +299,7 @@ theorem rafthttp.Transport.Handler_full
     (netRh γn) t c.lid c.γd c.R c.γs c.γr c.L Hcov $$ Hpkg Hfix Hstp Hgd
   ihave #HARR := trAddRemoteReq_of hARR (netRh γn) t c.lid $$ Hpkg HAR
   wp_apply (rafthttp.Transport.Handler_core hNPH hNSH hNSnH hNewHandler hGet hPServe hSServe hSnServe hmux
-      (netRh γn) t c.lid c.γd c.R c.γs c.γr c.γv c.γf (snapDirShr c.γd) c.q0 a sst ssd Rm Hown) $$ [] as %h ⟨%Hreg, Hh⟩
+      (netRh γn) t c.lid c.γd c.R c.γs c.γr c.γv c.γf c.q0 a sst ssd Rm Hown) $$ [] as %h ⟨%Hreg, Hh⟩
   · iunfold trRecvOk at Hrecv
     icases Hrecv with ⟨#Hrcv, -⟩
     iframe #

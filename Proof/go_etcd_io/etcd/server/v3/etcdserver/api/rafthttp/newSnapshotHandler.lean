@@ -23,7 +23,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assump
 
 theorem rafthttp.newSnapshotHandler.wp_proof :
     rafthttp.newSnapshotHandler.spec (GF := GF) (hG := hG) := by
-  intro Rh a γd Rs γv γf Sh q0 t r ss sd cid lg lid Rm Hown
+  intro Rh a γd Rs γv γf q0 t r ss sd cid lg lid Rm Hown
   wp_start as ⟨#Hlgf, #Hlgz, #Hid, #Hraft, #Hss, #Hdir, #Hrcv, #Harr⟩
   ihave %Hlg := zapLoggerOk_ne_null _ $$ Hlgz
   wp_auto

@@ -277,7 +277,7 @@ def restartFactsLaw (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config
       K.Pr h σ S ∗
       backend.bPathQ γB.db (config.backendPathOf cfg.DataDir') srvRowShare J ∗ K.Tk γB i0 J i ∗
       (∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗
-        snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ) K.Rm) ∗
+        snapDirInvL (config.snapDirOf cfg.DataDir') γd (srvImageM γ) K.Rm) ∗
       K.RD ∗ K.Qs i0 h)
 
 /-- **`newRaftNode` at a restart, raft's state input abstract** (I-R, I-W, I-CU; restart walk piece 5, 2026-12-11):
