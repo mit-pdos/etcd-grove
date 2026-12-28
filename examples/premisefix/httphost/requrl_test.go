@@ -9,6 +9,9 @@ package httphost
 // "http://" + host + "/leases" and "http://" + host + "/members/hashkv" (TestLiteralRequestURL).
 // Excluded: a request sent to a unix or unixs URL. etcd's client/pkg/transport unixTransport.RoundTrip
 // assigns req.URL; the transport calls it only for those schemes, and NewRequest_spec's URLs are http.
+// Excluded: a URL string with no scheme ("/x", "//a:1/x", ""), which NewRequest takes and whose URL has an empty
+// Scheme (TestRelativeURLHasNoScheme). NewRequest_spec's string is urlOf host path, which is
+// "http://" ++ host ++ escaped path (Lean's urlOf.interp_plain), or "http://" ++ host ++ one of two paths.
 // Evidence: measured (go test, Go 1.27.3 linux/amd64, GOTOOLCHAIN=go1.27.3): the tests below, the race
 // detector's view included with -race. Read (go1.27.3 net/http): the only assignments to a request's URL or
 // its fields are to copies (Request.Clone request.go:398, ServeMux and AllowQuerySemicolons server.go:2416,
@@ -103,6 +106,25 @@ func TestSendKeepsURL(t *testing.T) {
 						t.Errorf("%s %s %q %s: URL changed: %#v, was %#v", name, m, h, p, *r.URL, u)
 					}
 				}
+			}
+		}
+	}
+}
+
+func TestRelativeURLHasNoScheme(t *testing.T) {
+	for _, s := range []string{"/x", "//a:1/x", "x", ""} {
+		r, err := http.NewRequest("GET", s, nil)
+		if err != nil || r.URL.Scheme != "" || renders(r.URL) {
+			t.Errorf("%q: %v %#v", s, err, r)
+		}
+	}
+	// No string of NewRequest_spec's premise is one: each starts with "http://" and the host.
+	for _, h := range []string{"a:1", "127.0.0.1:2380", "Host-1.x:0080"} {
+		for _, p := range []string{"/", "/x", "//a:1/x", "/leases", "/?#%"} {
+			s := leanURLOf(h, p)
+			r, err := http.NewRequest("GET", s, nil)
+			if !strings.HasPrefix(s, "http://"+h+"/") || err != nil || r.URL.Scheme != "http" {
+				t.Errorf("%q %q: %q %v", h, p, s, err)
 			}
 		}
 	}

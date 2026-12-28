@@ -858,6 +858,9 @@ is a grammar since hNS H7 N5 (2026-12-08, #84 7507725931 C; `examples/premisefix
 one listener (`127.0.0.1:0PORT`, `LocalHost:PORT`); what rules out an alias answering for a protocol is the premise
 `httpProtoAt a`, whose only producer `addr_set_proto` spends `addrUnset a`, given only by `addrs_start` under the
 canonical `Net.addrOk`.
+**Do not reuse this round-tripper premise for a client that follows redirects** (`redirLastOk` is what makes it enough): a followed
+`Location` gives the round tripper a new request, whose URL can have a user and a fragment and whose host's protocol nobody
+gave (`examples/premisefix/httphost/redirect_test.go`, `notes/axiom-review/leasehttp-clientdo.md`).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
 the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
 theorem `ClientGet_implOk_lit`. -/
