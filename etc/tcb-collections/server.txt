@@ -63,7 +63,7 @@ axiom io.Pipe.wp_proof 8625276813662358691
 axiom io.PipeWriter.CloseWithError.wp_proof 2597053053231332084
 axiom leasehttp.ClientDo.implOk 15568872658957092270
 axiom leasehttp.transportErr_notLeaseNotFoundP 11571586966731620609
-axiom membership.RaftCluster.String.implOk 3616924120981410557
+axiom membership.RaftCluster.String.implOk 6982479222219875120
 axiom probing.NewHandler.implOk 962503667654200790
 axiom prometheus.CounterVec.With.implOk 11778472831453100167
 axiom prometheus.CounterVec.WithLabelValues.implOk 13869767719801075279
@@ -73,7 +73,7 @@ axiom prometheus.HistogramVec.WithLabelValues.implOk 4884540708356933568
 axiom prometheus.histogram.Observe.implOk 8873696383730110657
 axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
-axiom rafthttp.addPeerToProber.implOk 7438074944199182813
+axiom rafthttp.addPeerToProber.implOk 3995955918962600788
 axiom rafthttp.netErrNotRemoved_okP 17360228900899356854
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 2158197406869011024

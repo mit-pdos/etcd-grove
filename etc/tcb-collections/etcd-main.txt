@@ -18,12 +18,12 @@ axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom context.WithValue.wp_core 17828242031325267059
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.Server.Serve.wp_proof 2255087829826068477
+axiom grpc.Server.Serve.wp_proof 6181912476772491522
 axiom grpcCliPI_first 4148858427936105911
 axiom grpc_prometheus.NewServerMetrics.implOk 17708830328999196720
-axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 17652987087311489856
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 9338895889399753520
-axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 6643866397085332727
+axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 9970999812572954871
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 15862607179133732347
+axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 9751482744129608752
 axiom http.ClientGet_implOk 13019303581912342704
 axiom http.CloseIdleConnections_implOk 17453861143787901199
 axiom http.Error_implOk 17296855488192981878
@@ -57,7 +57,7 @@ axiom io.MultiReader.wp_proof 18409472140143122714
 axiom io.Pipe.wp_proof 8625276813662358691
 axiom io.PipeWriter.CloseWithError.wp_proof 2597053053231332084
 axiom leasehttp.ClientDo.implOk 15568872658957092270
-axiom membership.RaftCluster.String.implOk 3616924120981410557
+axiom membership.RaftCluster.String.implOk 6982479222219875120
 axiom otelgrpc.NewServerHandler.implOk 3313885118336456544
 axiom probing.NewHandler.implOk 962503667654200790
 axiom prometheus.CounterVec.With.implOk 11778472831453100167
@@ -69,7 +69,7 @@ axiom prometheus.histogram.Observe.implOk 8873696383730110657
 axiom promhttp.Handler.implOk 12506639807839077803
 axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
-axiom rafthttp.addPeerToProber.implOk 7438074944199182813
+axiom rafthttp.addPeerToProber.implOk 3995955918962600788
 axiom rafthttp.netErrNotRemoved_okP 17360228900899356854
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 2158197406869011024
@@ -81,7 +81,7 @@ axiom transport.NewTimeoutTransport.implOk 15407640525022069911
 axiom transportErrEtcdTree_okP 4127664726076862578
 axiom txnRequestStringer.String.implOk 17183722847840100639
 axiom v3rpc.codec_proto 131079199783827209
-axiom v3rpc.logUnaryRequestStats.implOk 5571614717275781878
+axiom v3rpc.logUnaryRequestStats.implOk 865551506694543989
 axiom zap.Stack.implOk 2905345365510728914
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
