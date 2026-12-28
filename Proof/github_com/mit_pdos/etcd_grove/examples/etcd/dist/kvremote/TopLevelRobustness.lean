@@ -3,8 +3,7 @@
 # `etcd/dist/kvremote`: M1, `etcd_kv_safe_nocrash` (`notes/etcd-dist-plan.md` §11.3 step 6, §21)
 
 - `etcd_kv_safe_nocrash_of_full`: the full statement `etcd_robust_nocrash.direct` implies M1's
-  `etcd_kv_safe_nocrash.spec`, both at the deployments without a discovery service (the other case is open:
-  `kvremote/DiscoveryCase.lean`). This checks that M1 is the full statement with one premise added.
+  `etcd_kv_safe_nocrash.spec`, whose machines run `d.withoutDiscovery` (`kvremote/Direct.lean`). This checks that M1 is the full statement with one premise added.
 - `EtcdKvBootNC`: `EtcdBootNC` (`dist/TopLevelRobustness.lean`) at the deployments of M1's scope.
 - `etcd_kv_safe_nocrash_of_boot`: M1 from `EtcdKvBootNC`, by the same all-stable bridge as
   `etcd_safe_nocrash_of_boot` (`Net.robust_of_distBootILT`). A malformed deployment is handled by
@@ -54,7 +53,8 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 /-- **M1 is the full statement with one more premise**: `etcd_safe_nocrash` implies
 `etcd_kv_safe_nocrash`. The proof applies the full statement to M1's arguments and drops the scope, so it
 fails to compile if the two statements differ in anything but `Hscope`. -/
-theorem etcd_kv_safe_nocrash_of_full (H : etcd_robust_nocrash.direct) : etcd_kv_safe_nocrash.specWhere (fun d => d.discovery = []) := by
+theorem etcd_kv_safe_nocrash_of_full (H : etcd_robust_nocrash.direct) : etcd_kv_safe_nocrash.spec := by
+  refine etcd_kv_safe_nocrash_of_direct ?_
   intro _ _ _ _ _ d _Hscope Hdisc boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   exact H d Hdisc boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
 
@@ -77,7 +77,8 @@ def EtcdKvBootNC : Prop :=
 `etcd_safe_nocrash_of_boot`'s bridge, with the scope passed to `EtcdKvBootNC` and the malformed case from
 `etcdBootNCBad_holds`. -/
 theorem etcd_kv_safe_nocrash_of_boot (HS : EtcdKvBootNC) (hhost : netutil.GetDefaultHost.law) :
-    etcd_kv_safe_nocrash.specWhere (fun d => d.discovery = []) := by
+    etcd_kv_safe_nocrash.spec := by
+  refine etcd_kv_safe_nocrash_of_direct ?_
   intro _ _ _ _ _ d Hscope Hdisc boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   refine etcdNetExts_robust_stall ?_
   have HI := etcdNetExts_initP g (machines d σs σc σn)
@@ -460,11 +461,10 @@ theorem etcdKvBootNC_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : server.
         · imodintro
           iexact Ha
 
-/-- **M1: `etcd_kv_safe_nocrash`** (`notes/etcd-dist-plan.md` §11.3, §21), from its open case `hdisc`: the deployments with a discovery
-service (`kvremote/DiscoveryCase.lean`). -/
-theorem etcd_kv_safe_nocrash (hdisc : etcd_kv_safe_nocrash.discoveryCase) : etcd_kv_safe_nocrash.spec :=
+/-- **M1: `etcd_kv_safe_nocrash`** (`notes/etcd-dist-plan.md` §11.3, §21). -/
+theorem etcd_kv_safe_nocrash : etcd_kv_safe_nocrash.spec :=
   -- mainarm (2026-12-28): over both of a member's arms; `netutil.GetDefaultHost.law_holds` from the approved axiom `netutil.GetDefaultHost.implOk`
-  etcd_kv_safe_nocrash_of_hostLaw netutil.GetDefaultHost.law_holds hdisc
+  etcd_kv_safe_nocrash_of_hostLaw netutil.GetDefaultHost.law_holds
 
 end etcd_dist
 end EtcdGrove

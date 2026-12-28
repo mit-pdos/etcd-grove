@@ -18,6 +18,9 @@ model retries).
 (`examples/etcd/dist/dist_test.go`) shows that well-formed deployments of the class pass both checks and reach
 `NewServer` at every member, and that the others return before it.
 
+**A discovery service of `d` is not run, and not used** (2026-12-28): the members run `d.withoutDiscovery`, given their cluster
+(`--initial-cluster`), as in k8s_dist.
+
 Its premises are `etcd_robust.spec`'s for the members: the deployment's bootstrap log `BootFacts`, `EtcdEnv`, the
 members' start states and the initial-state assumptions on their environment.
 
@@ -63,7 +66,7 @@ def etcd_bootonly_robust.spec : Prop :=
     -- the run's `fips140` GODEBUG setting unset or off
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
       crypto.fips140.godebugFips140 = go!"off"),
-    RobustWithAssumption etcdEnvAssumption (bootServers d σs) [] g
+    RobustWithAssumption etcdEnvAssumption (bootServers d.withoutDiscovery σs) [] g
       (threads := etcdThreads) (bound := etcdSteps)
 
 end etcd_dist

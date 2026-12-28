@@ -33,7 +33,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.fea
 public import Proof.go_etcd_io.etcd.pkg.v3.netutil.HostLaw
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__OverrideDefault
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.TopLevelRobustness
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.DiscoveryCase
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.Direct
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.bootOnlyClass
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotRealize
@@ -796,11 +796,9 @@ every receipt bound up to `etcdSteps`, no stable machine), then `etcdNetExts_rob
   `crashBootBad_of_wp`).
 Renamed to `TopLevelRobustness.lean` (`theorem etcd_bootonly_robust`) once its hypothesis is discharged
 (`SCAFFOLD.md`). -/
-theorem etcd_bootonly_robust_of_laws (hL : Robust.BootOnlyOpenLaws) (hhost : netutil.GetDefaultHost.law)
-    -- open (2026-12-28): the deployments with a discovery service, whose members boot with no such service running
-    (hdisc : etcd_bootonly_robust.specWhere (fun d => d.discovery ≠ [])) :
+theorem etcd_bootonly_robust_of_laws (hL : Robust.BootOnlyOpenLaws) (hhost : netutil.GetDefaultHost.law) :
     etcd_bootonly_robust.spec := by
-  refine etcd_bootonly_robust_of_cases ?_ hdisc
+  refine etcd_bootonly_robust_of_direct ?_
   intro _ _ _ _ _ d Hdisc boot Hbf Henv σs g Hσs HEnv Hbinlog Hfips
   refine etcdNetExts_robust_stall ?_
   have Hfs : ∀ m, m ∈ bootServers d σs ++ ([] : List (Expr × state)) →

@@ -49,6 +49,10 @@ def etcd_robust_nocrash.direct : Prop :=
     RobustWithAssumption etcdEnvAssumption [] (machines d σs σc σn) g (threads := etcdThreads)
       (bound := etcdSteps)
 
+/-- The environment premises do not depend on the deployment. -/
+theorem EtcdEnv.withoutDiscovery {d : Deployment} (h : EtcdEnv d) : EtcdEnv d.withoutDiscovery :=
+  ⟨h.repliesFit, h.disk, h.leasePeers, trivial⟩
+
 end etcd_dist
 end EtcdGrove
 end Perennial

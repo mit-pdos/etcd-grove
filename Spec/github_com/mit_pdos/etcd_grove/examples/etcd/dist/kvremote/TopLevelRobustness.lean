@@ -28,6 +28,9 @@ never fails.
 - `d.cfg.auth = false`: the members run with auth off (`deployment.ServerCfg.Auth`). The kv calls rest
   on etcd's table's KV entries (`etcdSvc`) and `Serve_dist`, which are for members with auth off.
 
+**A discovery service of `d` is not run, and not used** (2026-12-28): the machines run `d.withoutDiscovery`, whose members are given
+their cluster (`--initial-cluster`), as in k8s_dist. The deployments with a discovery service are the full statement's.
+
 No other assumption is added (the launch condition `Hmux`, `GODEBUG`'s `httpmuxgo121` not `1`, is the full
 statement's, #85 S4, as its other initial-state assumptions). The deployment is still checked by the programs, not by an assumption: a
 malformed deployment of the scope is covered too, with every machine returning after its check.
@@ -79,7 +82,7 @@ def etcd_kv_safe_nocrash.spec : Prop :=
     -- 1.21's rules and redirects with `301`, which the models of the members' peer mux do not describe;
     -- `net.http.godebugHttpmuxgo121`, the setting's opaque text)
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
-    RobustWithAssumption etcdEnvAssumption [] (machines d σs σc σn) g (threads := etcdThreads)
+    RobustWithAssumption etcdEnvAssumption [] (machines d.withoutDiscovery σs σc σn) g (threads := etcdThreads)
       (bound := etcdSteps)
 
 end etcd_dist

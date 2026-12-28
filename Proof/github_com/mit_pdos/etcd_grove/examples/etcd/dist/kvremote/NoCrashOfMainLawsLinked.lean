@@ -6,7 +6,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.Results
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NoCrashTransfer
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.DiscoveryCase
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Direct
 
 @[expose] public section
 
@@ -15,9 +15,9 @@ open Robustness
 attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
   etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExtsReal_hasClock
 
-theorem etcd_kv_safe_nocrash_of_hostLaw (hhost : netutil.GetDefaultHost.law) (hdisc : etcd_kv_safe_nocrash.discoveryCase) :
+theorem etcd_kv_safe_nocrash_of_hostLaw (hhost : netutil.GetDefaultHost.law) :
     etcd_kv_safe_nocrash.spec := by
-  refine etcd_kv_safe_nocrash_of_cases ?_ hdisc
+  refine etcd_kv_safe_nocrash_of_direct ?_
   intro _ _ _ _ _ d _ Hdisc boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   have h := (etcd_direct_of_hostLaw hhost d Hdisc boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux).all_stable
   simpa [machines, List.append_assoc] using h

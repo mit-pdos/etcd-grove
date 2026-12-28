@@ -23,8 +23,10 @@ Everything but `class` and `reason`, which are written by hand, is computed and 
           `names-only`  a variable or `init` function whose initializer the translation leaves unspecified (an `opaque`)
           `unaccounted` a variable or `init` function found in none of these and not in the translation
           The last four are listed for the packages that the start-up work added: those in the model's closure of
-          etcdmain and not in that of the deployment's earlier main (examples/etcd/dist/server's imports but etcdmain,
-          what it was before it imported etcdmain). What the earlier main's packages leave out is recorded in their
+          etcdmain and not in that of the deployment's earlier main (examples/etcd/dist/server's imports but etcdmain and
+          embed, what it was before it imported etcdmain). embed is excluded with etcdmain because it is etcdmain's
+          start-up library: the program reached it only through etcdmain until it imported it directly too, for its
+          default discovery timeouts (2026-12-28), and that import adds no package to what runs. What the earlier main's packages leave out is recorded in their
           Code/**/*.toml and in etc/tcb-baseline.txt.
   source  file:line at the pin; for a package, of the first thing it runs, with their number (`_` not counted)
   since   `new`: the package is not in the Go closure of the earlier main; `old`: it is, and was left out there too
@@ -53,6 +55,7 @@ import goose  # noqa: E402
 
 LIST = "etc/omitted-inits.txt"
 MAIN = "go.etcd.io/etcd/server/v3/etcdmain"
+START_UP = (MAIN, "go.etcd.io/etcd/server/v3/embed")  # the program's imports that the start-up work added (docstring, `kind`)
 OLD_MAIN = "github.com/mit-pdos/etcd-grove/examples/etcd/dist/server"
 CLASSES = ("goose", "large", "empty", "model", "importer", "runtime", "before-main", "OTHER", "temporary")
 PLAN = "notes/real-startup-plan.md"
@@ -128,17 +131,17 @@ def compute():
     """(kind, package, item) -> (source, since), and package -> the packages of the closure that import it"""
     # The deployed program (examples/etcd/dist/server) imports etcdmain since the member's choice between our start and etcd's
     # `main` (plan piece J, 2026-12-28): its Go closure, at examples/go.mod's pins, is what runs. The earlier main is that program
-    # without etcdmain: its other imports, in Go and in the model.
+    # without etcdmain and embed (START_UP): its other imports, in Go and in the model.
     deps = go_deps("examples", OLD_MAIN)
     importers = {}
     for p, x in deps.items():
         for q in x.get("Imports") or []:
             importers.setdefault((x.get("ImportMap") or {}).get(q, q), set()).add(p)
-    rest = [q for q in deps[OLD_MAIN].get("Imports") or [] if q != MAIN]
+    rest = [q for q in deps[OLD_MAIN].get("Imports") or [] if q not in START_UP]
     old = {OLD_MAIN} | set(go_deps_many("examples", rest))
     imp = model_imports()
     model = closure(imp, lean_name(OLD_MAIN))
-    old_model = {lean_name(OLD_MAIN)}.union(*(closure(imp, q) for q in imp[lean_name(OLD_MAIN)][1] if q != lean_name(MAIN)))
+    old_model = {lean_name(OLD_MAIN)}.union(*(closure(imp, q) for q in imp[lean_name(OLD_MAIN)][1] if q not in map(lean_name, START_UP)))
     items, res = runs(deps), {}
     for p in deps:
         its = [i for i in items[p] if i["name"] != "_"]
