@@ -11,7 +11,8 @@ returns it if non-nil, else `c1.Err()`. The only `Cancel` callers pass `nil` (th
 * `v3rpc.ccReasonP l e q`: the share `q` of `cancelReason`, holding `nil` or `e` (fractional, for
   `sync.init_RWMutex_threadPoolL`).
 * `v3rpc.ccHandle l c1 cd` (persistent): the fields read-only (`Context ↦□ c1`, `cancel ↦□`), `c1`
-  a `*cancelCtx` (`isContext c1 cd`, `isCancelCtxOf`, for `"#HParentCC"`), `cancel`'s
+  a `*cancelCtx` whose errors and causes are context errors (`isContext c1 cd`, `isContextX` at
+  `v3rpc.ctxErrs`), `cancel`'s
   `cancelSpec`, `e` the value of `ErrGRPCNoLeader`, the lock's writer guard and its reader tokens
   in a thread pool at `v3rpc.ctxErrLvl` (Addendum T-f').
 -/
@@ -87,7 +88,7 @@ def v3rpc.ccHandle (l : Loc) (c1 : GoInterfaceOk) (cd : context.ContextDesc (IPr
     ⌜c1 = interface.mk (go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty) #c⌝ ∗
     ⌜cd.Done_gn = γ⌝ ∗
     v3rpc.ccField l ↦□ (GoInterface.ok c1) ∗ v3rpc.ccCancelF l ↦□ cancel ∗
-    context.isContext c1 cd ∗ context.isCancelCtxOf c γ iprop(True) ∗
+    context.isContext c1 cd ∗ _root_.Perennial.context.isContextX v3rpc.ctxErrs c1 cd ∗
     context.cancelSpec cancel γ iprop(True) ∗ noLeaderErr (GoInterface.ok e) ∗
     sync.isRWMutexGuard (v3rpc.ccLockF l) (v3rpc.ccReasonP l (GoInterface.ok e)) ∗
     threadPool.isThreadPoolL v3rpc.ccPoolN v3rpc.ctxErrLvl γp
@@ -96,39 +97,6 @@ def v3rpc.ccHandle (l : Loc) (c1 : GoInterfaceOk) (cd : context.ContextDesc (IPr
 instance v3rpc.ccHandle_persistent (l : Loc) (c1 : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) : Persistent (v3rpc.ccHandle l c1 cd) := by
   unfold v3rpc.ccHandle; infer_instance
-
-/-- (TRUSTED; k8s 7f-4, Addendum T-k, producer (c), with (b) folded in) **etcd's `*cancellableContext`
-keeps its parent's causes**: the wrapper `l` (`ccHandle`) whose `Context` field holds the `*cancelCtx`
-`c` whose parent field holds `ci` (`ctxField c ↦□ ci`, `newCancellableContext.spec`'s post), with
-`ctxCauseOk ci`, has `ctxCauseOk`. Its soundness rests on `cancellableContext` being unexported and
-`newCancellableContext` (`interceptor.go:278-284`) being the only writer of its `Context` field: the
-field's type (`*cancelCtx`) alone does not exclude a `WithCancelCause` child, whose cause is the
-caller's.
-
-**Why it is faithful** (fork `673da07c8f` `server/etcdserver/api/v3rpc/interceptor.go:265-304`;
-go1.27.3 `src/context/context.go`). The wrapper's `Context` field is written once, by
-`newCancellableContext`, with `context.WithCancel(parent)`'s result (the type is unexported, and
-`ccHandle`'s `↦□` is read-only), so `c` is a `*cancelCtx` `withCancel` allocated, not one embedded in a
-`*timerCtx` or made by `WithCancelCause`. Its `cause` field is set only by its `cancel`: with `Canceled`
-by the wrapper's `cancel()` (`Cancel`), else, by `propagateCancel` over `ci`, with `Cause(ci)` (`ci`
-already done, or `ci`'s `AfterFunc` or the watching goroutine) or with the found `*cancelCtx`'s
-`cause` (its `children` entry), each a cause error by `ctxCauseOk ci` (i)/(iii). The wrapper's
-`Value(&cancelCtxKey)` is promoted from `c`'s and returns `c`, so (i) is `c`'s field. Its `Err()` is
-`cancelReason` if non-nil, else `c.Err()`; `cancelReason` is only ever `nil` or `ErrGRPCNoLeader`'s value
-(`ccHandle`'s lock guard: the field is owned by the lock's invariant, `v3rpc.ccReasonP`, `reasonOk`;
-`Cancel`'s callers pass `nil` or `rpctypes.ErrGRPCNoLeader`), and `c.Err()` returns a non-nil error
-only once `c.Done()` is closed (it loads `err` atomically, then waits on `<-c.Done()`, go1.27.3
-`:464-471`), which `cancel` does under `c.mu` after it assigned `cause` (`:446-457, 550-575`), and
-`Cause` reads `cause` under `c.mu` after that `Err()` returned; so (ii): `Err()` non-nil while `c.cause` is `nil` is `cancelReason`, `ErrGRPCNoLeader`
-(`Cancel` stores the reason before it calls `cancel()`). Go evidence: `examples/premisefix/streamctx`
-`TestCauseCancellable` (`Cause` of the wrapper, and of a `WithTimeout`/`WithCancelCause` child of it,
-after `Cancel(ErrGRPCNoLeader)`, after the run context's cancel, and in the window between the reason
-and the cancel). -/
-axiom v3rpc.ctxCauseOk_cancellable (l c : Loc) (ci : GoInterfaceOk)
-    (cd : context.ContextDesc (IProp GF)) :
-    v3rpc.ccHandle l (interface.mk (go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty) #c) cd ∗
-      _root_.Perennial.context.ctxField c ↦□ (interface.ok ci : GoInterface) ∗ v3rpc.ctxCauseOk ci ⊢
-      v3rpc.ctxCauseOk (v3rpc.ccCtx l)
 
 end defs
 

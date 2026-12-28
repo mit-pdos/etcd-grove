@@ -137,7 +137,8 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of _sinkRegistry))
   try wp_auto
-  wp_apply (EtcdGrove.zap_wp_newSinkRegistry_init EtcdGrove.strings.ToLower.wp_proof) $$ Hd5 as %srl -
+  wp_apply (EtcdGrove.zap_wp_newSinkRegistry_init EtcdGrove.strings.ToLower.wp_proof) $$ [Hd5 Hd13] as %srl -
+  · iframe #
   try wp_auto
   -- translated initializer of _globalL))
   imod EtcdGrove.zap.globalsInv_init $$ [H_globalMu H_globalL H_globalS] with #Hglobals

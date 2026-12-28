@@ -15,6 +15,7 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Env
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvGrpcStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
 public import Spec.go_uber_org.zap.Defs
+public import Proof.runtime.StartCell
 public import Perennial.TrustedCode.crypto.fips140
 
 @[expose] public section
@@ -44,7 +45,8 @@ abbrev MainDeployment.spec : Prop :=
   ∀ [go_etcd_io.etcd.cache.v3.Assumptions] [π : NetProtoGS]
     [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     (v : deployment.Deployment) (d : Deployment) (i : Nat) (m : Member)
-    (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry) (lm : lease.Mode),
+    (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry) (lm : lease.Mode)
+    (g : GoString → IProp GF) (σ0 : GMap GoString Bool),
   d.members[i]? = some m →
   crypto.fips140.GodebugFips140Off →
   -- the launch's `httpmuxgo121` GODEBUG setting not `1` (#85 S4, 7436961410; `NewPeerHandler_dist`'s mux)
@@ -58,8 +60,8 @@ abbrev MainDeployment.spec : Prop :=
   v3rpc.ServerMethodSets →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
       threadTok ∗ deploymentRepr (GF := GF) v d ∗
-      -- the machine's start, its package state given up (`startOver`, 2026-12-24)
-      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ startOver ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
+      -- the machine's start, not over: the program may run etcd's own main, which still writes package variables (proposal, 2026-12-25)
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ ownInitLb g σ0 ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
       -- its share of the cluster's start, if the deployment is well formed
       (⌜d.WellFormed⌝ -∗ ∃ c : ClusterNames,
         authExpiryCap d.cfg.auth c.γk ∗ memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i) }}

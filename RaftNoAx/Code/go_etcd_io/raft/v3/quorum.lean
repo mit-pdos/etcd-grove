@@ -981,7 +981,7 @@ attribute [instance] Index.TypeAssumptions.underlying
 structure tup [GooseExts] where
   mk ::
   id' : w64
-  idx' : Index'
+  idx' : _root_.Perennial.go_etcd_io.raft.v3.quorum.Index'
   ok' : Bool
   bar' : w64
 
@@ -1010,7 +1010,7 @@ class tup.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSema
   get_id : ∀ (x : tup), go.IsGoStepPureDetTagged under (StructFieldGet tup.underlying go!"id") #x (Val #(x.id'))
   set_id : ∀ (x : tup) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet tup.underlying go!"id") (PairV #x #y) (Val #(({ x with id' := y } : tup)))
   get_idx : ∀ (x : tup), go.IsGoStepPureDetTagged under (StructFieldGet tup.underlying go!"idx") #x (Val #(x.idx'))
-  set_idx : ∀ (x : tup) (y : Index'), go.IsGoStepPureDetTagged under (StructFieldSet tup.underlying go!"idx") (PairV #x #y) (Val #(({ x with idx' := y } : tup)))
+  set_idx : ∀ (x : tup) (y : _root_.Perennial.go_etcd_io.raft.v3.quorum.Index'), go.IsGoStepPureDetTagged under (StructFieldSet tup.underlying go!"idx") (PairV #x #y) (Val #(({ x with idx' := y } : tup)))
   get_ok : ∀ (x : tup), go.IsGoStepPureDetTagged under (StructFieldGet tup.underlying go!"ok") #x (Val #(x.ok'))
   set_ok : ∀ (x : tup) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet tup.underlying go!"ok") (PairV #x #y) (Val #(({ x with ok' := y } : tup)))
   get_bar : ∀ (x : tup), go.IsGoStepPureDetTagged under (StructFieldGet tup.underlying go!"bar") #x (Val #(x.bar'))
