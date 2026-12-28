@@ -7,6 +7,7 @@ public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.anishathalye.porcupine
 public import Perennial.GeneratedProof.github_com.goose_lang.primitive
+public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote

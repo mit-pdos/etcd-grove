@@ -466,6 +466,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Main_unfold : FuncUnfold Main [] Main.impl
   hasSetUp_unfold : FuncUnfold hasSetUp [] hasSetUp.impl
   MainReady_unfold : FuncUnfold MainReady [] MainReady.impl
+  BackupDir_unfold : FuncUnfold BackupDir [] BackupDir.impl
+  RunBackup_unfold : FuncUnfold RunBackup [] RunBackup.impl
   MainDeployment_unfold : FuncUnfold MainDeployment [] MainDeployment.impl
   Orchestrator_unfold : FuncUnfold Orchestrator [] Orchestrator.impl
   NodeDeployment_unfold : FuncUnfold NodeDeployment [] NodeDeployment.impl
@@ -590,11 +592,12 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_lease_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions
   import_net_Assumption : _root_.Perennial.net.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
+  import_os_Assumption : _root_.Perennial.os.Assumptions
+  import_backup_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup.Assumptions
   import_deployment_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Assumptions
   import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
   import_http_Assumption : _root_.Perennial.net.http.Assumptions
   import_url_Assumption : _root_.Perennial.net.url.Assumptions
-  import_os_Assumption : _root_.Perennial.os.Assumptions
   import_transport_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions
   import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
   import_kubernetes_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.kubernetes.Assumptions
@@ -671,6 +674,8 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.Main_unfold
   Assumptions.hasSetUp_unfold
   Assumptions.MainReady_unfold
+  Assumptions.BackupDir_unfold
+  Assumptions.RunBackup_unfold
   Assumptions.MainDeployment_unfold
   Assumptions.Orchestrator_unfold
   Assumptions.NodeDeployment_unfold
@@ -795,11 +800,12 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.import_lease_Assumption
   Assumptions.import_net_Assumption
   Assumptions.import_sync_Assumption
+  Assumptions.import_os_Assumption
+  Assumptions.import_backup_Assumption
   Assumptions.import_deployment_Assumption
   Assumptions.import_primitive_Assumption
   Assumptions.import_http_Assumption
   Assumptions.import_url_Assumption
-  Assumptions.import_os_Assumption
   Assumptions.import_transport_Assumption
   Assumptions.import_mvccpb_Assumption
   Assumptions.import_kubernetes_Assumption
