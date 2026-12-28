@@ -390,11 +390,11 @@ theorem reflect.Value.wp_Type :
     EtcdGrove.reflect.Value.Type.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Type.wp_proof
 
-theorem reflect.wp_Zero :
+theorem reflect.wp_Zero [HasExt reflectExt] :
     EtcdGrove.reflect.Zero.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Zero.wp_proof
 
-theorem reflect.Value.wp_Set :
+theorem reflect.Value.wp_Set [HasExt reflectExt] :
     EtcdGrove.reflect.Value.Set.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Set.wp_proof
 
@@ -446,15 +446,15 @@ theorem strconv.wp_FormatUint :
     EtcdGrove.strconv.FormatUint.spec (GF := GF) (hG := hG) :=
   EtcdGrove.strconv.FormatUint.wp_proof
 
-theorem reflect.wp_MakeSlice :
+theorem reflect.wp_MakeSlice [HasExt reflectExt] :
     EtcdGrove.reflect.MakeSlice.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.MakeSlice.wp_proof
 
-theorem reflect.wp_Copy :
+theorem reflect.wp_Copy [HasExt reflectExt] :
     EtcdGrove.reflect.Copy.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Copy.wp_proof
 
-theorem reflect.wp_Append :
+theorem reflect.wp_Append [HasExt reflectExt] :
     EtcdGrove.reflect.Append.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Append.wp_proof
 
@@ -1311,11 +1311,11 @@ theorem wp_Check [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt 
     EtcdGrove.k8s_etcd3.Check.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.Check.wp_proof lintest.wp_RunLin2Chk lintest.wp_CounterClock wp_Model wp_newWCache wp_Gen wp_Apply wp_failureFree wp_realCheck
 
-theorem wp_seedOne [HasExt reflectExt] :
+theorem wp_seedOne [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.k8s_etcd3.seedOne.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.seedOne.wp_proof wp_splitKey wp_storeKey wp_encodeV0 wp_setItem client.client_Put_st_law_holds
 
-theorem wp_seed [HasExt reflectExt] :
+theorem wp_seed [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.k8s_etcd3.seed.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.seed.wp_proof wp_seedOne
 
@@ -1323,7 +1323,7 @@ theorem wp_newStore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasE
     EtcdGrove.k8s_etcd3.newStore.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.newStore.wp_proof wp_seed wp_noStreaming wp_watchList k8s.wp_New k8s.wp_NewDefaultLeaseManagerConfig wp_newObj runtime.wp_Encode codec.wp_Encode versioner.wp_UpdateObject versioner.wp_PrepareObjectForStorage versioner.wp_ObjectResourceVersion versioner.wp_ParseResourceVersion identity.wp_TransformFromStorage identity.wp_TransformToStorage decoder.wp_Decode runtime.wp_SetZeroValue Obj.wp_GetUID Obj.wp_GetResourceVersion runtime.wp_Decode codec.wp_Decode storage.wp_AnnotateInitialEventsEndBookmark Obj.wp_GetAnnotations Obj.wp_SetAnnotations k8s.inProcEtcd_laws_law_holds
 
-theorem wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_Main [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.k8s_etcd3.Main.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.Main.wp_proof zap.wp_NewNop etcdstart.wp_StartServer etcdstart.wp_Serve kubernetes.wp_New wp_newStore context.wp_ErrAny client.v3.watcher.wp_Watch wp_Check mvcc.api.mvccApi_names_nonempty_law_holds mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
 

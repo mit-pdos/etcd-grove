@@ -25,6 +25,7 @@ Its premises are `etcd_restart_robust_single_process.spec`'s (`Spec/.../examples
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.AdequacyMembers
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.all.MainChecked
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.all.TopLevelRobustness
@@ -34,7 +35,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.all.TopLevelDef
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NetExts
 public import Proof.runtime.Start
 public import Proof.runtime.Threads
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootstrapLitLinked
 
 @[expose] public section
 
@@ -61,7 +61,7 @@ instance etcdGF_gooseGpreS : GooseGpreS etcdGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨etcdGF_allG⟩, ⟨etcdGF_allG⟩, ⟨etcdGF_allG⟩, (), etcdGF_allG, PUnit.unit)
+  goosePreGExts := (⟨etcdGF_allG⟩, ⟨etcdGF_allG⟩, ⟨etcdGF_allG⟩, (), etcdGF_allG, etcdGF_allG, PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := etcdGF_allG
 
@@ -127,7 +127,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     (Hbg₅ : etcd_restartN.BootGoN (uint.nat k₅) ids₅ ps₅ ctxs₅)
     (HbgR : etcd_restart1.BootGo rId ctxsR bootR)
     -- the server's workload and environment
-    (Hbuq : apply.backendUnderQuota) (Hdbo : storage.diskOk)
+    (Hdbo : storage.diskOk)
     -- the program's addresses, data directories and environment
     (HAs : addrsUnclaimed (etcdProgram k₅) (etcdProgAddrs k₅))
     (HDs : dataDirsAbsent (etcdProgram k₅) (etcdProgDirs k₅))
@@ -165,7 +165,8 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
       (etcdDirs (uint.nat k₅)) (etcd_all.etcdDirs_nodup _ hk₅)
       (etcd_all.etcdStarts (uint.nat k₅)) etcd_all.etcdBridges
       (etcd_all.etcdAddrs_perm _) (etcd_all.etcdDirs_perm _)
-      σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial, trivial⟩ ⟨trivial, Hfs, trivial, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads
+      σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial, Hg.2.2.2.2.2.1, trivial⟩
+        ⟨trivial, Hfs, trivial, trivial, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads
       github_com.mit_pdos.etcd_grove.examples.etcd.all.regQs etcd_regQsOk HAs HDs
       (2 ^ 28) n κs t2 σ2 Hsteps' fun hG HN HT HE => ?_
     intro _
@@ -179,27 +180,26 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     haveI : ReceiptBoundLe etcdGF (2 ^ 48) := ⟨by rw [HN]; omega⟩
     haveI : ReceiptBoundLe etcdGF (2 ^ 60) := ⟨by rw [HN]; omega⟩
     haveI : ReceiptBoundLe etcdGF (n + 1) := ⟨by rw [HN]; omega⟩
-    iintro #Hinit Htok ⟨Hms, -⟩
-    -- (premises to axioms, 2026-11-27) restartN's and restart1's contracts from the interim bootstrap axioms
-    -- (until then in the premises `Hprem₅`, `HpremR`; restartN's first starts, `bootstrap.wp_proofUnserved`)
+    iintro #Hinit Htok - ⟨Hms, -⟩
+    -- (premises to axioms, 2026-11-27) restartN's and restart1's contracts: the first starts' from the proved
+    -- `wp_bootstrap` (2026-12-28), the restarts' from `wp_bootstrapRestartGraceful`
     ihave #Hsrvpkg : isPkgInit (PROP := IProp etcdGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
     · iPkgInit
-    -- (#85 fsCtx, 2026-12-10) the interim bootstrap axioms' premise `bootFs.fsCtx.law`, from the closed theorem's `etcdFsNoErr`
-    have hCe : bootFs.fsCtx.law (GF := etcdGF) := ⟨_, backend.theFs_eq etcdGF (ne := etcdFsNoErr)⟩
+    haveI : backend.FsNoErrAll := etcdFsNoErr
     ihave #Hp5 := etcd_restartN.premises_of_specs
-      (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_unservedLit) hCe
-      (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_restartLit)
+      (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrap)
+      (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrapRestartGraceful)
       (uint.nat k₅) n ids₅ ps₅ ctxs₅ boot₅ Hfips Hbf₅ Hbg₅
       (by rw [etcdstart.membersOf_length, Hlen₅]) $$ Hsrvpkg
-    ihave #HpR := etcd_restart1.premises_of_specs (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_oneLit) hCe
-      (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_restartLit) n rId ctxsR bootR Hfips HbgR $$ Hsrvpkg
+    ihave #HpR := etcd_restart1.premises_of_specs (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrap)
+      (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrapRestartGraceful) n rId ctxsR bootR Hfips HbgR $$ Hsrvpkg
     unfold etcd_all.etcdStarts
     icases Hms with ⟨Hms5, HmsR⟩
     icases BigSepL.bigSepL_cons.1 $$ HmsR with ⟨HresR, -⟩
     unfold etcd_restartN.startAddrs
     simp only [BigSepL.bigSepL_map]
     have hM := hMain hG n k₅ ids₅ ps₅ ctxs₅ boot₅ rId ctxsR bootR (srvLevels_of_max HT)
-      Hlen₅ Hbf₅ HbfR (by unfold bootWB backend.wbInit; omega) Hbuq Hdbo Hmux
+      Hlen₅ Hbf₅ HbfR (by unfold bootWB backend.wbInit; omega) Hdbo Hmux
     wp_apply hM $$ [Hms5 HresR Htok]
     · iframe; (try iframe #)
       iintro -
@@ -215,7 +215,8 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
       (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.all.MainChecked)) (Val #k₅))
       (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm)
       [] List.nodup_nil [] List.nodup_nil [] [] (List.Perm.refl _) (List.Perm.refl _)
-      σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial, trivial⟩ ⟨trivial, Hfs, trivial, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads
+      σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial, Hg.2.2.2.2.2.1, trivial⟩
+        ⟨trivial, Hfs, trivial, trivial, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads
       github_com.mit_pdos.etcd_grove.examples.etcd.all.regQs etcd_regQsOk
       (fun a ha => by cases ha) ⟨fun d hd => (by cases hd), List.Pairwise.nil⟩
       (2 ^ 28) n κs t2 σ2 Hsteps' fun hG HN HT HE => ?_
@@ -230,22 +231,21 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     haveI : ReceiptBoundLe etcdGF (2 ^ 48) := ⟨by rw [HN]; omega⟩
     haveI : ReceiptBoundLe etcdGF (2 ^ 60) := ⟨by rw [HN]; omega⟩
     haveI : ReceiptBoundLe etcdGF (n + 1) := ⟨by rw [HN]; omega⟩
-    iintro #Hinit Htok -
-    -- (premises to axioms, 2026-11-27) restartN's and restart1's contracts from the interim bootstrap axioms
-    -- (until then in the premises `Hprem₅`, `HpremR`; restartN's first starts, `bootstrap.wp_proofUnserved`)
+    iintro #Hinit Htok - -
+    -- (premises to axioms, 2026-11-27) restartN's and restart1's contracts: the first starts' from the proved
+    -- `wp_bootstrap` (2026-12-28), the restarts' from `wp_bootstrapRestartGraceful`
     ihave #Hsrvpkg : isPkgInit (PROP := IProp etcdGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
     · iPkgInit
-    -- (#85 fsCtx, 2026-12-10) the interim bootstrap axioms' premise `bootFs.fsCtx.law`, from the closed theorem's `etcdFsNoErr`
-    have hCe : bootFs.fsCtx.law (GF := etcdGF) := ⟨_, backend.theFs_eq etcdGF (ne := etcdFsNoErr)⟩
+    haveI : backend.FsNoErrAll := etcdFsNoErr
     ihave #Hp5 := etcd_restartN.premises_of_specs
-      (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_unservedLit) hCe
-      (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_restartLit)
+      (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrap)
+      (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrapRestartGraceful)
       (uint.nat k₅) n ids₅ ps₅ ctxs₅ boot₅ Hfips Hbf₅ Hbg₅
       (by rw [etcdstart.membersOf_length, Hlen₅]) $$ Hsrvpkg
-    ihave #HpR := etcd_restart1.premises_of_specs (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_oneLit) hCe
-      (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_restartLit) n rId ctxsR bootR Hfips HbgR $$ Hsrvpkg
+    ihave #HpR := etcd_restart1.premises_of_specs (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrap)
+      (fun [_] => _root_.Perennial.EtcdGrove.wp_bootstrapRestartGraceful) n rId ctxsR bootR Hfips HbgR $$ Hsrvpkg
     have hM := hMain hG n k₅ ids₅ ps₅ ctxs₅ boot₅ rId ctxsR bootR (srvLevels_of_max HT)
-      Hlen₅ Hbf₅ HbfR (by unfold bootWB backend.wbInit; omega) Hbuq Hdbo Hmux
+      Hlen₅ Hbf₅ HbfR (by unfold bootWB backend.wbInit; omega) Hdbo Hmux
     wp_apply hM $$ [Htok]
     · iframe; (try iframe #)
       iintro %h

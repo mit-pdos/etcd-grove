@@ -3,7 +3,7 @@
 2026-11-02, `notes/restart-plan.md`; DRAFT). Lean-first (no Rocq counterpart).
 
 * `bootPremiseR`: `bootPremise`'s restart case, `bootstrap`'s contract on the stopped member's data
-  directory (`bootstrapRestartContract`, R2c), at the same cluster.
+  directory (`bootstrapGracefulContract`, R2c), at the same cluster.
 * `memberBuiltR`: a restarted member built (restart S7.2', 2026-11-14, `notes/restart-s7-probe.md`, P3):
   `memberBuilt`'s rows at `NewServer.specR`'s post: the restart's built part `srvBuiltR` at
   `ai₀ = c₀ = 0` and the apply state `restartKV` of the image's applied log (the restart point is the
@@ -15,6 +15,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestartGraceful
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuiltRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerAlloc
 
@@ -43,7 +44,7 @@ def bootPremiseR (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs : List 
     IProp GF :=
   iprop(□ ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft),
       ⌜cfgOk token name cfg ∧ Uok U ∧ γ.vs = ps ∧ γ.rule = srvRule (W64 0) bootLog ∧ γ.boot = bootLog⌝ -∗
-      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapRestartContract cfg U γ id N dir)
+      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapGracefulContract cfg U γ id N dir)
 
 instance bootPremiseR_persistent (N : Nat) (ps : List w64) (bootLog : List EntryM)
     (ctxs : List (List w8)) (dir : w64 → List GoString) (token name : GoString)
@@ -233,13 +234,13 @@ def restartReqNames (ρ : ReqNames) (lw cursor applied committed notifier logs p
   let ids : IdNames := ⟨ρ.ids.issued, ρ.ids.cnt, slot, ρ.ids.pfx, ρ.ids.wn, inc, ρ.ids.fs, ipend, ρ.ids.gen⟩
   let kv : KVNames := ⟨ρ.rd.kv.st, ρ.rd.kv.c0, ρ.rd.kv.ch0, ρ.rd.kv.log0, cok, hi, ids, ρ.rd.kv.hist,
     ρ.rd.kv.rlog, ρ.rd.kv.cret, ρ.rd.kv.lm, ρ.rd.kv.gps, ρ.rd.kv.wlg, ρ.rd.kv.au,
-    ρ.rd.kv.lp, ρ.rd.kv.rt, ρ.rd.kv.clk, ρ.rd.kv.dep, ρ.rd.kv.lt⟩
+    ρ.rd.kv.lp, ρ.rd.kv.rt, ρ.rd.kv.clk, ρ.rd.kv.dep, ρ.rd.kv.lt, ρ.rd.kv.dar⟩
   ⟨ρ.wait, ⟨cursor, applied, committed, notifier, logs, pend, ρ.rd.raft, kv⟩, lw⟩
 
 theorem restartReqNames_restartNames (ρ : ReqNames)
     (lw cursor applied committed notifier logs pend cok hi slot ipend : GName) (inc : Nat) :
     restartNames ρ (restartReqNames ρ lw cursor applied committed notifier logs pend cok hi slot ipend inc) :=
-  ⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Iff.rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩
+  ⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Iff.rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩
 
 open Iris.ProofMode in
 /-- **A restarted incarnation's names, allocated** (restart S7.4): from the cluster's persistent
@@ -284,8 +285,8 @@ theorem memberRestartFacts_alloc_hist (hne : mvcc.api.names_nonempty.law) (γ : 
   isplitr
   · ipureintro; exact ⟨hR, rfl, rfl⟩
   iunfold memberRestartBoot
-  obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17⟩ := hR.2.1.symm
-  rw [kvInvOn_congr _ _ _ ⟨c1, c2, c3, c4, c5, c6, rfl, c9, c10, c12, c8, c7, rfl, c11, c13, c14, c15, c16, c17⟩, hR.1,
+  obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18⟩ := hR.2.1.symm
+  rw [kvInvOn_congr _ _ _ ⟨c1, c2, c3, c4, c5, c6, rfl, c9, c10, c12, c8, c7, rfl, c11, c13, c14, c15, c16, c17, c18⟩, hR.1,
     srvPropMint_congr _ (restartReqNames ρ γlw cursor γa γc γn γl γp cok γhi γsl γpd inc).ids ρ.ids rfl]
   simp only [restartReqNames, env₀, ReqNames.ids, ReqNames.kv, IdNames.key]
   isplitr

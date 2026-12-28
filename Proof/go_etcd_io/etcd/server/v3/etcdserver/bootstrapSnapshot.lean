@@ -25,6 +25,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapCarve
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapNames
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapDirClean
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapDirCleanOpen
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRepin
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapPre
 public import Spec.strings.ToLower
 public import Perennial.Spec.strings.HasPrefix
@@ -147,12 +148,19 @@ theorem bootstrapSnapshot.wp_proofHeldArm
     (hC : bootstrapSnapDirClean.specAt (GF := GF) (hG := hG) H) (γd : GName) (img : w64 → backend.Data → IProp GF)
     (Rm : w64 → IProp GF) (Hlen0 : cfg.DataDir'.length < 2 ^ 60) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-        H (config.snapDirOf cfg.DataDir') γd img Rm ∗ backend.onFs Fs.osAboveInv }}
+        (£ 2 -∗ |NC={⊤}=> H (config.snapDirOf cfg.DataDir') γd img Rm) ∗ backend.onFs Fs.osAboveInv }}
       (App (Val (@! bootstrapSnapshot)) (Val #cfg))
     {{ (ss : Loc), RET #ss; snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
-        H (config.snapDirOf cfg.DataDir') γd img Rm }} := by
+        £ 1 ∗ H (config.snapDirOf cfg.DataDir') γd img Rm }} := by
   wp_start as ⟨#Hzlg, Hsd, Hab⟩
-  wp_auto
+  wp_auto_lc 3
+  iapply (wp_ncfupd _ _ rfl)
+  unfold ncfupd
+  iintro Hnc
+  imod Hsd $$ [Hlc1 Hlc2] Hnc with ⟨Hnc, Hsd⟩
+  · iapply (lc_split (n := 1) (m := 1)).2; iframe Hlc1 Hlc2
+  imodintro
+  iframe Hnc
   ipersist cfg
   ihave #Hcf := cfg
   iStructNamedSuffix Hcf "F"
@@ -168,7 +176,7 @@ theorem bootstrapSnapshot.wp_proofHeldArm
   -- `TouchDirAll(cfg.Logger, cfg.SnapDir())`
   wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
   · iframe DataDirF
-  wp_apply (hC.1 cfg.Logger' (config.snapDirOf cfg.DataDir') γd img Rm) $$ [Hab Hsd] as %terr Hsd
+  wp_apply (hC.1 cfg.Logger' (config.snapDirOf cfg.DataDir') γd img Rm) $$ [Hab Hsd] as %terr ⟨#Hrdt, Hsd⟩
   · iframe Hab Hsd; iframe #
   cases terr with
   | ok ti =>
@@ -312,7 +320,7 @@ theorem bootstrapSnapshot.wp_proofHeldArm
     iapply zapLoggerOk_orNil; iexact Hzlg
   (try wp_auto)
   iapply HΦ
-  iframe Hss Hsd
+  iframe Hss Hlc3 Hsd
 
 /-- **`bootstrapSnapshot(cfg)` at a restart** (`.restart`): `bootstrapSnapshot.specAt` at that mode. -/
 theorem bootSnap.restartArm
@@ -342,39 +350,70 @@ theorem bootSnap.restartArm
   -- (row 6b-2) the capability: the prefix's publication gives it at the prefix's end, the open handle's caller lends it
   ihave Hsd : iprop(∃ b : Bool, cond b (iprop(snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm C ∗
         ⌜(config.snapDirOf cfg.DataDir').length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝))
-      (snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗ cond b iprop(emp) C) $$ [Hsd0]
-  · icases Hsd0 with (Hsd0 | ⟨Hsd0, HC⟩)
+      (snapDirReopen (config.snapDirOf cfg.DataDir') γd img Rm C)) $$ [Hsd0]
+  · icases Hsd0 with (Hsd0 | Hsd0)
     · iexists true; simp only [cond_true]; iframe Hsd0; ipureintro; exact hsdl
-    · iexists false; simp only [cond_false]; iframe Hsd0 HC
-  icases Hsd with ⟨%b, Hsd, HCk⟩
+    · iexists false; simp only [cond_false]; iexact Hsd0
+  icases Hsd with ⟨%b, Hsd⟩
   have hC : bootstrapSnapDirClean.specAt (GF := GF) (hG := hG)
       (fun sd γd img Rm => cond b (iprop(snapDirPre sd γd img Rm C ∗
-        ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝)) (snapDirInvH sd γd img Rm)) := by
+        ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝)) (iprop((snapSteps.snapDirPinG sd γd img Rm ∗
+        ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝) ∗ (snap.defragTmpOwn sd -∗ C)))) := by
     cases b
-    · exact hCleanO
+    · refine ⟨fun lg sd γd img Rm => ?_, fun lg sd γd img Rm mf => ?_⟩
+      · simp only [cond_false]
+        iintro %Φ ⟨#Hp, #Hz, Hab, Hd, HF⟩ HΦ
+        wp_apply (hCleanO.1 lg sd γd img Rm) $$ [Hab Hd] as %err ⟨#He, Hd⟩
+        · iframe Hab Hd; iframe #
+        iapply HΦ
+        iframe He Hd HF
+      · simp only [cond_false]
+        iintro %Φ ⟨#Hp, #Hz, ⟨Hd, HF⟩, #Hmf⟩ HΦ
+        wp_apply (hCleanO.2 lg sd γd img Rm mf) $$ [Hd] as %err Hd
+        · iframe Hd; iframe #
+        iapply HΦ
+        iframe Hd HF
     · exact hClean C
   iapply wp_fupd
   wp_apply (bootstrapSnapshot.wp_proofHeldArm hSnapDir hNew hFatal hError hInfo hStr hErr hLower hPre hSuf cfg _ hC γd img Rm Hlen0)
-    $$ [Hsd Hab] as %ss ⟨#Hss, Hsd⟩
-  · iframe Hsd Hab; iframe #
-  -- (F1 option 2) the prefix's end (`snapDirPre_open`, row 6b-2: with its capability), or the open handle kept
-  ihave Hsdo : iprop(|={⊤}=> snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ C) $$ [Hsd HCk]
-  · irevert Hsd HCk
+    $$ [Hsd Hab] as %ss ⟨#Hss, Hlc, Hsd⟩
+  · iframe Hab; iframe #
+    -- (2026-12-28) a graceful stop's open directory, lent with every share of it, is pinned (`snapDirReopen_pinF`)
+    iintro Hlc Hnc
+    irevert Hsd
     cases b <;> simp only [cond_true, cond_false]
-    · iintro Hsd HC; imodintro; iframe Hsd HC
-    · iintro ⟨Hsd, -⟩ -
-      iapply (snapDirPre_open _ _ _ _ C ⊤ CoPset.subseteq_top snapTmpN_snapDirN osShN_snapDirN_top)
+    · iintro Hsd
+      icases (lc_split (n := 1) (m := 1)).1 $$ Hlc with ⟨Hlc1, Hlc2⟩
+      imod snapSteps.snapDirReopen_pinF (config.snapDirOf cfg.DataDir') γd img Rm C $$ Hlc1 Hlc2 Hsd Hnc with ⟨Hnc, Hp, HC⟩
+      imodintro
+      iframe Hnc Hp HC
+      ipureintro; exact hsdl
+    · iintro Hsd
+      imodintro
+      iframe Hnc Hsd
+  -- (F1 option 2) the prefix's end (`snapDirPre_openA`, row 6b-2: with its capability), or the pinned directory opened
+  -- again (`snapDirPinG_openF`)
+  ihave Hsdo : iprop(|={⊤}=> snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ snapDirAll γd ∗ C) $$ [Hsd Hlc]
+  · irevert Hsd
+    cases b <;> simp only [cond_true, cond_false]
+    · iintro ⟨⟨Hsd, -⟩, HC⟩
+      imod snapSteps.snapDirPinG_openF (config.snapDirOf cfg.DataDir') γd img Rm $$ Hlc Hsd with ⟨#Hi, Ha, Ht⟩
+      imodintro
+      iframe Hi Ha
+      iapply HC $$ Ht
+    · iintro ⟨Hsd, -⟩
+      iapply (snapDirPre_openA _ _ _ _ C ⊤ CoPset.subseteq_top snapTmpN_snapDirN osShN_snapDirN_top)
       iexact Hsd
-  imod Hsdo with ⟨#Hsdo, HC⟩
+  imod Hsdo with ⟨#Hsdo, Ha, HC⟩
   imodintro
   iapply HΦ
-  iframe Hss Hsdo HC
+  iframe Hss Hsdo Ha HC
 
 /-- **`bootstrapSnapshot(cfg)` at a first start** (`.lent`): `bootstrapSnapshot.specAt` at that mode. -/
 theorem bootSnap.lentArm
     (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.specErr errReadable (GF := GF) (hG := hG))
     (hRemove : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile.spec (GF := GF) (hG := hG))
     (hNew : snap.New.spec (GF := GF) (hG := hG))
@@ -429,7 +468,7 @@ theorem bootSnap.lentArm
       (.absent jm (path.joinModel [cfg.DataDir', go!"member"]) go!"snap" nl) (DFrac.own qm) 1 (.only [go!"snap"])
       q r hm Ld LdJ Hslen hqr ⟨hsd, bootSnap.nameOk_snap, rfl, hnone, qm, rfl⟩
     simp only [TouchAt.ino, TouchAt.base] at hT1
-    wp_apply hT1 $$ [Hp Hc Hm HLd] as %terr ⟨-, Hp, Hc, %h', Hm, HLd, Hr⟩
+    wp_apply hT1 $$ [Hp Hc Hm HLd] as %terr ⟨#Hrdt, Hp, Hc, %h', Hm, HLd, Hr⟩
     · iframe Hp Hc Hm HLd; iframe #
     icases Hr with (⟨%Hne, -⟩ | ⟨%Heq, %hJ, %J, %n, ⟨%hJ1, -, %hn', %hnl', %hJ3, %hJ4⟩, HJ, HLdJ, #Hcm⟩)
     · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
@@ -621,7 +660,7 @@ theorem bootSnap.lentArm
       (1 : Qp).half (1 : Qp).half hs0 (LdJ js0) (fun _ _ => iprop(True)) Hslen (Qp.half_add_half 1)
       (by simp [Fs.NameSet.Mem])
     simp only [TouchAt.ino, TouchAt.base] at hT1
-    wp_apply hT1 $$ [HpJ Hc HJ0 HLdJ0 Htmp] as %terr ⟨-, HpJ, Hc, %h', HJ, HLdJ, -, %hpost, Hcw⟩
+    wp_apply hT1 $$ [HpJ Hc HJ0 HLdJ0 Htmp] as %terr ⟨#Hrdt, HpJ, Hc, %h', HJ, HLdJ, -, %hpost, Hcw⟩
     · iframe HpJ Hc HJ0 HLdJ0 Htmp; iframe #
     obtain ⟨hok, hrest⟩ := hpost
     cases terr with
@@ -809,7 +848,7 @@ theorem bootSnap.lentArm
 theorem bootstrapSnapshot.wp_proof
     (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.specErr errReadable (GF := GF) (hG := hG))
     (hRemove : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile.spec (GF := GF) (hG := hG))
     (hNew : snap.New.spec (GF := GF) (hG := hG))
@@ -833,8 +872,9 @@ theorem bootstrapSnapshot.wp_proof
     try dsimp only
     iintro %Φ ⟨#Hpkg, #Hzlg, %hC, Hsd, Hab⟩ HΦ
     wp_apply (bootstrapSnapshot.wp_proofHeldArm hSnapDir hNew hFatal hError hInfo hStr hErr hLower hPre hSuf cfg H hC γd img Rm Hlen0)
-      $$ [Hsd Hab] as %ss ⟨#Hss, Hsd⟩
-    · iframe Hsd Hab; iframe #
+      $$ [Hsd Hab] as %ss ⟨#Hss, -, Hsd⟩
+    · iframe Hab; iframe #
+      iintro - Hnc; imodintro; iframe Hnc Hsd
     iapply HΦ
     iframe Hss Hsd
   | lent R jm qm hm sn nl q r Ld LdJ =>
@@ -865,7 +905,7 @@ theorem bootSnap.restartArmPre
       (App (Val (@! bootstrapSnapshot)) (Val #cfg))
     {{ (ss : Loc), RET #ss;
         snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
-        snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ C }} := by
+        snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ snapDirAll γd ∗ C }} := by
   intro Hlen0
   -- a restart: the snapshot directory's prefix by `bootstrapSnapDirClean.spec`, then `snap.New`
   try dsimp only
@@ -880,13 +920,13 @@ theorem bootSnap.restartArmPre
     simp [_root_.Perennial.strings.joinMax] at hl ⊢; omega
   ihave Hsd : iprop(∃ b : Bool, ⌜b = true⌝ ∗ cond b (iprop(snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm C ∗
         ⌜(config.snapDirOf cfg.DataDir').length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝))
-      (snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm)) $$ [Hsd0]
+      iprop(False)) $$ [Hsd0]
   · iexists true; simp only [cond_true]; isplitr; · ipureintro; trivial
     iframe Hsd0; ipureintro; exact hsdl
   icases Hsd with ⟨%b, %hb, Hsd⟩
   have hC : bootstrapSnapDirClean.specAt (GF := GF) (hG := hG)
       (fun sd γd img Rm => cond b (iprop(snapDirPre sd γd img Rm C ∗
-        ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝)) (snapDirInvH sd γd img Rm)) := by
+        ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝)) iprop(False)) := by
     subst hb; exact hClean C
   wp_auto
   ipersist cfg
@@ -904,7 +944,7 @@ theorem bootSnap.restartArmPre
   -- `TouchDirAll(cfg.Logger, cfg.SnapDir())`
   wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
   · iframe DataDirF
-  wp_apply (hC.1 cfg.Logger' (config.snapDirOf cfg.DataDir') γd img Rm) $$ [Hab Hsd] as %terr Hsd
+  wp_apply (hC.1 cfg.Logger' (config.snapDirOf cfg.DataDir') γd img Rm) $$ [Hab Hsd] as %terr ⟨#Hrdt, Hsd⟩
   · iframe Hab Hsd; iframe #
   cases terr with
   | ok ti =>
@@ -1044,19 +1084,19 @@ theorem bootSnap.restartArmPre
   wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDn
   · iframe DataDirF
   -- (F1 option 2) the prefix's end (`snapDirPre_open`), or the open handle kept
-  ihave Hsdo : iprop(|={⊤}=> snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ C) $$ [Hsd]
+  ihave Hsdo : iprop(|={⊤}=> snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ snapDirAll γd ∗ C) $$ [Hsd]
   · irevert Hsd
     subst hb; simp only [cond_true]
     iintro ⟨Hsd, -⟩
-    iapply (snapDirPre_open _ _ _ _ C ⊤ CoPset.subseteq_top snapTmpN_snapDirN osShN_snapDirN_top)
+    iapply (snapDirPre_openA _ _ _ _ C ⊤ CoPset.subseteq_top snapTmpN_snapDirN osShN_snapDirN_top)
     iexact Hsd
-  imod Hsdo with ⟨#Hsdo, HC⟩
+  imod Hsdo with ⟨#Hsdo, Ha, HC⟩
   wp_apply (hNew cfg.Logger' (config.snapDirOf cfg.DataDir') ⟨cfg.DataDir', rfl⟩) as %ss #Hss
   · iframe #
     iapply zapLoggerOk_orNil; iexact Hzlg
   (try wp_auto)
   iapply HΦ
-  iframe Hss Hsdo HC
+  iframe Hss Hsdo Ha HC
 
 /-- (bsnap, 2026-12-11) **`bootstrapSnapshot(cfg)` without the open handle's restart**
 (`bootstrapSnapshot.specPre`): the `.lent` arm (`bootSnap.lentArm`) and the prefix's restart
@@ -1064,7 +1104,7 @@ theorem bootSnap.restartArmPre
 theorem bootstrapSnapshot.wp_proofPre
     (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.specErr errReadable (GF := GF) (hG := hG))
     (hRemove : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile.spec (GF := GF) (hG := hG))
     (hNew : snap.New.spec (GF := GF) (hG := hG))

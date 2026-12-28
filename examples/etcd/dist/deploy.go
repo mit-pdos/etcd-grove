@@ -53,30 +53,37 @@ type Sizes struct {
 	MoveRounds         int // and rounds per loop
 	HealthLoops        int // the health workload's concurrent loops
 	HealthRounds       int // and rounds per loop
+	STMLoops           int // the stm workload's concurrent loops
+	STMRounds          int // and rounds per loop
+	LeasingLoops       int // the leasing workload's concurrent loops
+	LeasingRounds      int // and rounds per loop
 }
 
 // ShortSizes and FullSizes are the short mode's and the full test's.
 var (
 	ShortSizes = Sizes{KVClients: 3, KVOps: 25, Writers: 3, WriterOps: 15, CacheOps: 15, DurablePuts: 40,
-		MaintLoops: 2, MaintRounds: 30, MoveLoops: 1, MoveRounds: 20, HealthLoops: 2, HealthRounds: 60}
-	// The cache workload's 100 (not 200): its linearizability check (porcupine over txnwork.Model)
-	// grows with the Puts a cache Get blocked by a fault spans and with the store's size; at 200 a
-	// fault-heavy round took 6 minutes and 58 GB (2026-12-06, cacheoom), at 100 every round of 8
-	// checked in seconds under 400 MB, every one non-vacuous (found 33 to 122).
-	FullSizes = Sizes{KVClients: 4, KVOps: 200, Writers: 4, WriterOps: 200, CacheOps: 100, DurablePuts: 256,
-		MaintLoops: 3, MaintRounds: 200, MoveLoops: 2, MoveRounds: 100, HealthLoops: 3, HealthRounds: 400}
+		MaintLoops: 2, MaintRounds: 30, MoveLoops: 1, MoveRounds: 20, HealthLoops: 2, HealthRounds: 60, STMLoops: 3, STMRounds: 20,
+		LeasingLoops: 3, LeasingRounds: 20}
+	// 50 operations per client for kv and cache (200 and 100 until 2026-12-23): their linearizability
+	// checks grow fast with the calls a fault leaves without an outcome. At the old sizes about half of
+	// the fault rounds ran out of time or memory in porcupine; at 50, all 8 kv rounds and 7 of 8 cache
+	// rounds finished, the slowest in 4 s (#102 item 10).
+	FullSizes = Sizes{KVClients: 4, KVOps: 50, Writers: 4, WriterOps: 200, CacheOps: 50, DurablePuts: 256,
+		MaintLoops: 3, MaintRounds: 200, MoveLoops: 2, MoveRounds: 100, HealthLoops: 3, HealthRounds: 400, STMLoops: 4, STMRounds: 200,
+		LeasingLoops: 4, LeasingRounds: 40}
 )
 
 // pick is a random element of xs.
 func pick[T any](xs ...T) T { return xs[rand.IntN(len(xs))] }
 
 // RandomWorkloads is a random compatible mix of workloads of the sizes sz: one workload that reads revisions as its own (kv,
-// watch or cache) or some of compact, putget, durable, naming and mirror, each perhaps with leaseRead; or auth,
-// authLease or authAdmin alone; or any nonempty subset of leaseRead, leaseCatchup and leaseExpiry.
+// watch or cache), a locks or recipes workload, or some of compact, putget, durable, naming, mirror, stm and kube, each perhaps with leaseRead; or auth,
+// authLease or authAdmin alone; or quota, perhaps with leaseRead; or any nonempty subset of leaseRead, leaseCatchup and leaseExpiry; or leasing, perhaps
+// with leaseRead.
 // Any mix except auth, authLease or authAdmin may also run maint, moveLeader and health.
 func RandomWorkloads(sz Sizes) []Workload {
 	var ws []Workload
-	switch rand.IntN(10) {
+	switch rand.IntN(14) {
 	case 0, 1:
 		ws = append(ws, Workload{Kind: deployment.KV, Clients: sz.KVClients, Ops: sz.KVOps})
 	case 2:
@@ -100,11 +107,19 @@ func RandomWorkloads(sz Sizes) []Workload {
 			if rand.IntN(2) == 0 {
 				ws = append(ws, Workload{Kind: deployment.Mirror})
 			}
+			if rand.IntN(2) == 0 {
+				ws = append(ws, Workload{Kind: deployment.STM, Clients: sz.STMLoops, Ops: sz.STMRounds})
+			}
+			if rand.IntN(2) == 0 {
+				ws = append(ws, Workload{Kind: deployment.Kube})
+			}
 		}
 	case 6:
 		return []Workload{{Kind: deployment.Auth}}
 	case 7:
 		return []Workload{{Kind: deployment.AuthLease}}
+	case 13:
+		ws = append(ws, Workload{Kind: deployment.Quota})
 	case 9:
 		return []Workload{{Kind: deployment.AuthAdmin}}
 	case 8:
@@ -120,6 +135,12 @@ func RandomWorkloads(sz Sizes) []Workload {
 			}
 		}
 		return withMaint(ws, sz)
+	case 10:
+		ws = append(ws, Workload{Kind: deployment.Locks})
+	case 11:
+		ws = append(ws, Workload{Kind: deployment.Recipes})
+	case 12:
+		ws = append(ws, Workload{Kind: deployment.Leasing, Clients: sz.LeasingLoops, Ops: sz.LeasingRounds})
 	}
 	if rand.IntN(2) == 0 {
 		ws = append(ws, Workload{Kind: deployment.LeaseRead})
@@ -144,7 +165,7 @@ func withMaint(ws []Workload, sz Sizes) []Workload {
 
 // randomCfg is a random supported server configuration for the workloads ws: the token provider
 // exactly if a workload needs it; the compactor off, in revision mode or in periodic mode (not beside
-// compact); snapshots often or rarely.
+// compact); a small quota exactly for the quota workload; snapshots often or rarely.
 func randomCfg(ws []Workload) ServerCfg {
 	var c ServerCfg
 	auth, compact := false, false
@@ -159,6 +180,11 @@ func randomCfg(ws []Workload) ServerCfg {
 	case 2:
 		if !compact {
 			c.CompactorMode, c.Retention = deployment.CompactorPeriodic, pick(int64(10*time.Millisecond), int64(time.Second))
+		}
+	}
+	for _, w := range ws {
+		if w.Kind == deployment.Quota {
+			c.Quota = pick[int64](256<<10, 1<<20)
 		}
 	}
 	c.SnapCount = pick[uint64](1, 10, 100, 10000)

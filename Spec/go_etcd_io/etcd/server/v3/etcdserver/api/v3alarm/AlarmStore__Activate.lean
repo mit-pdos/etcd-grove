@@ -38,25 +38,28 @@ set's image (`alarmBk S`), the new set's: what `apply.isAlarmStore`'s `Activate`
 (`alarmApplyOk`) and what the bucket's image follows. (#89 step 4, 2026-12-10: until then the user's half at
 some map after the call, and nothing of the bucket's contents.) (I-B; D67 step 3b, ledger 4ca16693ab7/5b4bcc60623) The contract's hook
 is lent `d`'s batch-lock read (`rtHeldBL`), which `LockInsideApply` gives it and takes back.
+(#89 piece E, 2026-12-24) The bucket's part is the set's image, at the start and at the end (`bk'`: any contents whose
+alarm bucket is the new set's image), and the write is closed once at the backend contract's `Pr` (`rbCloseS`,
+`MustPutAlarm`'s).
 (#102 item 9, 2026-12-22) The new set satisfies what the store keeps of its set (`isAlarmStore a PA`). -/
 abbrev v3alarm.AlarmStore.Activate.spec : Prop :=
   ∀ (a : Loc) (id : w64) (at' : w32) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
-    (Pre Q Post : IProp GF) (S : AlarmSet) (bk : GMap GoString backend.BktData)
-    (PA : AlarmSet → Prop),
-  at' ≠ W32 0 → (bk.lookup go!"alarm").isSome → d.P.has mvcc.alarmBI →
+    (Pre Q Post : IProp GF) (S : AlarmSet) (bk bk' : GMap GoString backend.BktData)
+    (PA : AlarmSet → Prop) (Pr : GMap GoString backend.BktData → IProp GF),
+  at' ≠ W32 0 → bk.lookup go!"alarm" = some (alarmBk S) →
+  bk'.lookup go!"alarm" = some (alarmBk (alarmRaise S (id, at'))) → d.P.has mvcc.alarmBI →
   PA (alarmRaise S (id, at')) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
       isAlarmStore a PA ∗ alarmSt a d.be S ∗
-      backend.isBackend d.γB d.P W Pk d.be ∗ backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗
-      srvApi.csContractA Pk f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) ∗ apply.bkWT d ∗ apply.bkRT d ∗
+      backend.isBackend d.γB d.P W Pk d.be Pr ∗ backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗
+      Pre ∗ mvcc.api.hookRun Pk f Pre Q (backend.rtHeldBL d.γB d.P d.be) ∗
+      backend.rbCloseS d.γB Pk Q Post Pr (· = go!"alarm") bk bk' ∗ apply.bkWT d ∗ apply.bkRT d ∗
       backend.rbPart d.γB (· = go!"alarm") bk }}
     (App (App (Val (a @!! go.GoType.PointerType v3alarm.AlarmStore.ty @!! go!"Activate")) (Val #id))
       (Val #at'))
-  {{ (m : Loc), RET #m; (Post ∨ Pre) ∗ apply.bkRT d ∗ alarmSt a d.be (alarmRaise S (id, at')) ∗
+  {{ (m : Loc), RET #m; (Post ∨ (Pre ∗ ⌜(id, at') ∈ S⌝)) ∗ apply.bkRT d ∗ alarmSt a d.be (alarmRaise S (id, at')) ∗
       alarmMemAt m id at' ∗ apply.alarmMemberIs m ∗
-      ∃ bk' : GMap GoString backend.BktData, backend.rbPart d.γB (· = go!"alarm") bk' ∗
-        ⌜(bk'.lookup go!"alarm").isSome ∧ (bk.lookup go!"alarm" = some (alarmBk S) →
-          bk'.lookup go!"alarm" = some (alarmBk (alarmRaise S (id, at'))))⌝ }}
+      backend.rbPart d.γB (· = go!"alarm") bk' }}
 
 end spec
 

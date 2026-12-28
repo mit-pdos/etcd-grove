@@ -7,6 +7,7 @@ Lean-first; untrusted.
 -/
 module
 
+public import Proof.errors.OsErr
 public import Proof.os.PathKindS
 public import GooseLang.Ext.Fs.PathUnchild
 public import Proof.os.StatS
@@ -147,7 +148,7 @@ set_option hygiene false in
 /-- The end of `MkdirAll(p)` at a strict ancestor `p` of a root (`hp`), after its parent: `Mkdir`
 (`os.Mkdir.wp_proofNotTree`: an error), `Lstat`, `IsDir`. -/
 local macro "mkdirall_above_tail" : tactic => `(tactic| (
-  wp_apply (os.Mkdir.wp_proofNotTree R p perm (os.pathKind_above_notTree R p hp)) $$ [] as %e ⟨%he, #Hfe⟩
+  wp_apply (os.Mkdir.wp_proofNotTreeErr E R p perm (os.pathKind_above_notTree R p hp)) $$ [] as %e ⟨%he, #Hfe⟩
   · (repeat' isplitl []) <;> iassumption
   cases e with
   | nil => exact absurd rfl he
@@ -163,24 +164,23 @@ local macro "mkdirall_above_tail" : tactic => `(tactic| (
     all_goals
       try wp_auto
       iapply HΦ
-      first | iapply fmtErrorOkOrNil_nil | iapply (fmtErrorOkOrNil_of _) $$ Hfe
+      first | iapply errOrNil_nil E | iapply (errOrNil_of E _) $$ Hfe
   · cases err2 with
     | nil => exact absurd rfl herr2
     | ok ie4 =>
       try wp_auto
       iapply HΦ
-      iapply (fmtErrorOkOrNil_of _) $$ Hfe))
+      iapply (errOrNil_of E _) $$ Hfe))
 
-/-- **`os.MkdirAll` of a strict ancestor of a root**: some error or `nil`, nothing changes (the
-`Stat`s and `Lstat`s take no step, the `Mkdir`s fail); the error one `fmt` formats. -/
-theorem os.MkdirAll.wp_proofAboveS (p : GoString) (perm : w32) (R : Roots) (hp : RootsAbove R p) :
+/-- `wp_proofAboveS` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem os.MkdirAll.wp_proofAboveSErr (E : GoInterface → IProp GF) [OsErr E] (p : GoString) (perm : w32) (R : Roots) (hp : RootsAbove R p) :
     {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R }}
       (App (App (Val (@! os.MkdirAll)) (Val #p)) (Val #perm))
-    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err }} := by
+    {{ (err : GoInterface), RET #err; errOrNil E err }} := by
   suffices hsuf : ∀ (n : Nat) (p : GoString), p.length ≤ n → RootsAbove R p →
       {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R }}
         (App (App (Val (@! os.MkdirAll)) (Val #p)) (Val #perm))
-      {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err }} from hsuf _ p (Nat.le_refl _) hp
+      {{ (err : GoInterface), RET #err; errOrNil E err }} from hsuf _ p (Nat.le_refl _) hp
   intro n
   induction n with
   | zero =>
@@ -201,9 +201,9 @@ theorem os.MkdirAll.wp_proofAboveS (p : GoString) (perm : w32) (R : Roots) (hp :
     all_goals
       try wp_auto
       first
-        | (iapply HΦ; iapply fmtErrorOkOrNil_nil)
+        | (iapply HΦ; iapply errOrNil_nil E)
         | (wp_pathErrorAlloc_ok (show (W64 20 : w64) ≠ 0 by decide)
-           iapply HΦ; iapply (fmtErrorOkOrNil_of _) $$ Hok)
+           iapply HΦ; iapply (errOrNil_of E _) $$ Hok)
   cases err with
   | nil => exact absurd rfl herr
   | ok ie =>
@@ -238,11 +238,19 @@ theorem os.MkdirAll.wp_proofAboveS (p : GoString) (perm : w32) (R : Roots) (hp :
         try wp_auto
         mkdirall_above_tail)
 
+/-- **`os.MkdirAll` of a strict ancestor of a root**: some error or `nil`, nothing changes (the
+`Stat`s and `Lstat`s take no step, the `Mkdir`s fail); the error one `fmt` formats. -/
+theorem os.MkdirAll.wp_proofAboveS (p : GoString) (perm : w32) (R : Roots) (hp : RootsAbove R p) :
+    {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R }}
+      (App (App (Val (@! os.MkdirAll)) (Val #p)) (Val #perm))
+    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err }} :=
+  os.MkdirAll.wp_proofAboveSErr (fmtErrorOk (GF := GF) (hG := hG)) p perm R hp
+
 set_option hygiene false in
 /-- The end of `MkdirAll(r)` at the root `r` (a spine `Hp`, `hPS`), after its parent: `Mkdir`
 (`os.Mkdir.wp_proofNotTree`: an error), `Lstat`, `IsDir`. -/
 local macro "mkdirall_root_tail" : tactic => `(tactic| (
-  wp_apply (os.Mkdir.wp_proofNotTree R r perm (os.pathKind_root_notTree R r j0 hR hm)) $$ [] as %e ⟨%he, #Hfe⟩
+  wp_apply (os.Mkdir.wp_proofNotTreeErr E R r perm (os.pathKind_root_notTree R r j0 hR hm)) $$ [] as %e ⟨%he, #Hfe⟩
   · (repeat' isplitl []) <;> iassumption
   cases e with
   | nil => exact absurd rfl he
@@ -260,25 +268,24 @@ local macro "mkdirall_root_tail" : tactic => `(tactic| (
       try wp_auto
       iapply HΦ
       iframe
-      try (first | iapply fmtErrorOkOrNil_nil | iapply (fmtErrorOkOrNil_of _) $$ Hfe)
+      try (first | iapply errOrNil_nil E | iapply (errOrNil_of E _) $$ Hfe)
   · cases err2 with
     | nil => exact absurd rfl herr2
     | ok ie4 =>
       try wp_auto
       iapply HΦ
       iframe
-      try iapply (fmtErrorOkOrNil_of _) $$ Hfe))
+      try iapply (errOrNil_of E _) $$ Hfe))
 
-/-- **`os.MkdirAll` of an existing directory** (a root and a spine of components to it), with a
-fraction of the call permission: `nil` or an error (one `fmt` formats), nothing changes. -/
-theorem os.MkdirAll.wp_proofSpineS (r : GoString) (j0 : Ino) (perm : w32) (R : Roots) (dq : DFrac)
+/-- `wp_proofSpineS` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem os.MkdirAll.wp_proofSpineSErr (E : GoInterface → IProp GF) [OsErr E] (r : GoString) (j0 : Ino) (perm : w32) (R : Roots) (dq : DFrac)
     (qc : Qp) (hR : RootsOk R) (hm : (r, j0) ∈ R) (cs : List GoString) (J : Ino)
     (hcs : ∀ c ∈ cs, NameOk c) (hmo : perm &&& W32 0o700 = W32 0o700) :
     {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osSpine j0 cs dq J ∗
         osCallPerm (callKey R r) qc }}
       (App (App (Val (@! os.MkdirAll)) (Val #(joinPath r cs))) (Val #perm))
     {{ (err : GoInterface), RET #err; osSpine j0 cs dq J ∗ osCallPerm (callKey R r) qc ∗
-        fmtErrorOkOrNil err }} := by
+        errOrNil E err }} := by
   obtain ⟨rcs, rfl⟩ : ∃ rcs, cs = rcs.reverse := ⟨cs.reverse, by simp⟩
   induction rcs generalizing J with
   | nil =>
@@ -306,9 +313,9 @@ theorem os.MkdirAll.wp_proofSpineS (r : GoString) (j0 : Ino) (perm : w32) (R : R
       all_goals
         try wp_auto
         first
-          | (iapply HΦ; iframe; iapply fmtErrorOkOrNil_nil)
+          | (iapply HΦ; iframe; iapply errOrNil_nil E)
           | (wp_pathErrorAlloc_ok (show (W64 20 : w64) ≠ 0 by decide)
-             iapply HΦ; iframe; iapply (fmtErrorOkOrNil_of _) $$ Hok)
+             iapply HΦ; iframe; iapply (errOrNil_of E _) $$ Hok)
     cases err with
     | nil => exact absurd rfl herr
     | ok ie =>
@@ -331,7 +338,7 @@ theorem os.MkdirAll.wp_proofSpineS (r : GoString) (j0 : Ino) (perm : w32) (R : R
         rw [decide_eq_true (show sint.Z (W64 (([] : GoString).length : Int)) <
             sint.Z (W64 ((os.parentModel r).length : Int)) by simp only [List.length_nil]; word)]
         try wp_auto
-        wp_apply (os.MkdirAll.wp_proofAboveS (os.parentModel r) perm R
+        wp_apply (os.MkdirAll.wp_proofAboveSErr E (os.parentModel r) perm R
           (os.rootsAbove_parent (.inr ⟨(r, j0), hm, rfl⟩) hpe)) $$ [] as %e #He
         · (repeat' isplitl []) <;> iassumption
         cases e with
@@ -379,9 +386,9 @@ theorem os.MkdirAll.wp_proofSpineS (r : GoString) (j0 : Ino) (perm : w32) (R : R
       all_goals
         try wp_auto
         first
-          | (iapply HΦ; iframe; iapply fmtErrorOkOrNil_nil)
+          | (iapply HΦ; iframe; iapply errOrNil_nil E)
           | (wp_pathErrorAlloc_ok (show (W64 20 : w64) ≠ 0 by decide)
-             iapply HΦ; iframe; iapply (fmtErrorOkOrNil_of _) $$ Hok)
+             iapply HΦ; iframe; iapply (errOrNil_of E _) $$ Hok)
     cases err with
     | nil => exact absurd rfl herr
     | ok ie =>
@@ -417,7 +424,7 @@ theorem os.MkdirAll.wp_proofSpineS (r : GoString) (j0 : Ino) (perm : w32) (R : R
       rw [joinPath_snoc] at hPS ⊢
       ihave Hp := (os.osPathS_joinPath R r j0 _ dq j hR hm hcs').2 $$ Hs
       ihave Hperm := osCallPerm_congr _ (callKey_joinPath hR hm rcs.reverse).symm $$ Hperm
-      wp_apply os.Mkdir.wp_takenS (joinPath r rcs.reverse) c perm R j (.only [c]) dq dq h qc hc
+      wp_apply os.Mkdir.wp_takenSErr E (joinPath r rcs.reverse) c perm R j (.only [c]) dq dq h qc hc
         (by simp [NameSet.Mem]) (by rw [hJ]; rfl) hmo $$ [Hp Hn Hperm] as %e ⟨Hp, Hn, Hperm, %he, #Hfe⟩
       · iframe; iframe #
       cases e with
@@ -441,13 +448,25 @@ theorem os.MkdirAll.wp_proofSpineS (r : GoString) (j0 : Ino) (perm : w32) (R : R
           try wp_auto
           iapply HΦ
           iframe
-          try (first | iapply fmtErrorOkOrNil_nil | iapply (fmtErrorOkOrNil_of _) $$ Hfe)
+          try (first | iapply errOrNil_nil E | iapply (errOrNil_of E _) $$ Hfe)
       · cases err with
         | nil => exact absurd rfl herr
         | ok ie' =>
         try wp_auto
         iapply HΦ; iframe
-        try iapply (fmtErrorOkOrNil_of _) $$ Hfe)
+        try iapply (errOrNil_of E _) $$ Hfe)
+
+/-- **`os.MkdirAll` of an existing directory** (a root and a spine of components to it), with a
+fraction of the call permission: `nil` or an error (one `fmt` formats), nothing changes. -/
+theorem os.MkdirAll.wp_proofSpineS (r : GoString) (j0 : Ino) (perm : w32) (R : Roots) (dq : DFrac)
+    (qc : Qp) (hR : RootsOk R) (hm : (r, j0) ∈ R) (cs : List GoString) (J : Ino)
+    (hcs : ∀ c ∈ cs, NameOk c) (hmo : perm &&& W32 0o700 = W32 0o700) :
+    {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osSpine j0 cs dq J ∗
+        osCallPerm (callKey R r) qc }}
+      (App (App (Val (@! os.MkdirAll)) (Val #(joinPath r cs))) (Val #perm))
+    {{ (err : GoInterface), RET #err; osSpine j0 cs dq J ∗ osCallPerm (callKey R r) qc ∗
+        fmtErrorOkOrNil err }} :=
+  os.MkdirAll.wp_proofSpineSErr (fmtErrorOk (GF := GF) (hG := hG)) r j0 perm R dq qc hR hm cs J hcs hmo
 
 end proof
 

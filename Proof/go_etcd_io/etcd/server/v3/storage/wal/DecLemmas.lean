@@ -418,7 +418,7 @@ theorem ioUeof_io (IoE : GoInterface → Prop) (e : GoInterface) (h : IoE e) (hn
     ioUeof (GF := GF) IoE e ⊢ notUeof e := by
   iintro H
   iunfold ioUeof at H
-  icases H with (%h' | #H)
+  icases H with (%h' | ⟨#H, -⟩)
   · rcases h' with h' | h'
     · exact absurd h' hn
     · exact absurd h h'

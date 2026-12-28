@@ -59,13 +59,16 @@ its WAL area `/tmp/etcd-grove-wal/<name>.etcd`), its peer address (its one peer 
 by its peer handler), its client address (served by etcd's gRPC API) and its defragmentation path
 (`blockingDefrag`: etcd's `NonBlockingDefrag` feature gate off at this member; `false`, etcd's default,
 the non-blocking path), and the address of its health endpoints (`health`: `/health`, `/livez`, `/readyz`, as at
-etcd's `--listen-metrics-urls`; empty, etcd's default: not served). -/
+etcd's `--listen-metrics-urls`; empty, etcd's default: not served), and its graceful stop (`stopAfter`, an `int64`:
+if positive, the member calls `EtcdServer.Stop` that many nanoseconds after its first start is ready, before it serves
+clients; a restart never stops). -/
 structure Member where
   name : GoString
   peer : GoString
   client : GoString
   blockingDefrag : Bool
   health : GoString
+  stopAfter : w64
 
 /-- Go's `deployment.ServerCfg`: the auto-compactor's mode and retention (off when the retention is 0),
 the snapshot count, the catch-up entries, the simple token provider (in a well-formed deployment, on exactly when
@@ -73,7 +76,8 @@ an auth workload, `auth` or `authLease`, runs: `typed.Deployment.WellFormed`, §
 corruption checks: the period of the leader's periodic KV hash check (`--corrupt-check-time`, in
 nanoseconds; `0`: off), the period of its compaction hash check (`--compact-hash-check-time`, with the
 `CompactHashCheck` feature gate on exactly when it is positive; `0`: off), and the `InitialCorruptCheck`
-feature gate (a restarting member compares its hash with its peers' before it serves). -/
+feature gate (a restarting member compares its hash with its peers' before it serves), and the database's quota
+(`--quota-backend-bytes`; `0`: etcd's default). -/
 structure ServerCfg where
   compactorMode : GoString
   retention : w64
@@ -83,6 +87,7 @@ structure ServerCfg where
   corruptCheckTime : w64
   compactHashCheckTime : w64
   initialCorruptCheck : Bool
+  quota : w64
 
 /-- Go's `deployment.Workload`: its kind (`deployment.Kind`, an `int`: `KV` 0, `Watch` 1, `Cache` 2,
 `Compact` 3, `PutGet` 4, `Auth` 5, `AuthLease` 6, `LeaseRead` 7, `LeaseCatchup` 8, `LeaseExpiry` 9,
@@ -181,7 +186,7 @@ def deploymentLit (d : Deployment) : Expr :=
   let memberE (m : Member) := KeyedElement none (ElementExpression deployment.Member.ty
     (lit deployment.Member.ty [fld go!"Name" go.string (Val #m.name), fld go!"Peer" go.string (Val #m.peer),
       fld go!"Client" go.string (Val #m.client), fld go!"BlockingDefrag" go.bool (Val #m.blockingDefrag),
-      fld go!"Health" go.string (Val #m.health)]))
+      fld go!"Health" go.string (Val #m.health), fld go!"StopAfter" go.int64 (Val #m.stopAfter)]))
   let workloadE (w : Workload) := KeyedElement none (ElementExpression deployment.Workload.ty
     (lit deployment.Workload.ty [fld go!"Kind" deployment.Kind.ty (Val #w.kind),
       fld go!"Clients" go.int (Val #w.clients), fld go!"Ops" go.int (Val #w.ops)]))
@@ -197,7 +202,8 @@ def deploymentLit (d : Deployment) : Expr :=
          fld go!"CatchUp" go.uint64 (Val #d.cfg.catchUp), fld go!"Auth" go.bool (Val #d.cfg.auth),
          fld go!"CorruptCheckTime" go.int64 (Val #d.cfg.corruptCheckTime),
          fld go!"CompactHashCheckTime" go.int64 (Val #d.cfg.compactHashCheckTime),
-         fld go!"InitialCorruptCheck" go.bool (Val #d.cfg.initialCorruptCheck)]),
+         fld go!"InitialCorruptCheck" go.bool (Val #d.cfg.initialCorruptCheck),
+         fld go!"Quota" go.int64 (Val #d.cfg.quota)]),
      fld go!"Workloads" (go.GoType.SliceType deployment.Workload.ty)
        (lit (go.GoType.SliceType deployment.Workload.ty) (d.workloads.map workloadE)),
      fld go!"Nodes" (go.GoType.SliceType (go.GoType.SliceType go.string))
@@ -288,12 +294,10 @@ variable [GooseExts]
 
 /-- **The environment and workload premises `etcd_safe` takes that this draft keeps**, opaque,
 each to be discharged or turned into a decidable fact of `WellFormed` (the plan, "What is still not
-decidable"): every backend under its quota;
-every gRPC reply below the transport's maximum; the disk cooperates (bbolt's and the snapshots'
+decidable"): every gRPC reply below the transport's maximum; the disk cooperates (bbolt's and the snapshots'
 opens); the peers answer `/leases/internal` as etcd does or not with `200` (true by construction
 here: every peer address is a member's peer handler). -/
 structure EtcdEnv (d : Deployment) : Prop where
-  underQuota : apply.backendUnderQuota
   repliesFit : grpcRepliesFit
   disk : storage.diskOk
   leasePeers : leasePeersOk
@@ -362,7 +366,7 @@ instance etcdDistGF_gooseGpreS [ExtSemantics clockExt] : GooseGpreS etcdDistGF w
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨etcdDistGF_allG⟩, ⟨etcdDistGF_allG⟩, ⟨etcdDistGF_allG⟩, (), etcdDistGF_allG, PUnit.unit)
+  goosePreGExts := (⟨etcdDistGF_allG⟩, ⟨etcdDistGF_allG⟩, ⟨etcdDistGF_allG⟩, (), etcdDistGF_allG, etcdDistGF_allG, PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := etcdDistGF_allG
 

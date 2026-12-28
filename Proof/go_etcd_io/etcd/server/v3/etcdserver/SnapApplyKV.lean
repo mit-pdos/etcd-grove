@@ -44,7 +44,7 @@ theorem snap_applyKV_at (B : IProp GF) (C : apply.KChan GF) {γL : GName}
     let E' := snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True)))
       ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured;
     apply.uberIs E' C up' opts' ∗
-      apply.uberOwn E' C up' (apply.alarmChain E'.authOn false false) ∗
+      apply.uberOwn E' C up' (apply.alarmChain E'.authOn (alarmHas (kvAlarms γr.kv.c0 A') alarmTyNoSpace) false) ∗
       srvUberApplyAddr s ↦ (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) ∗
       srvApi.wStQ E.γs E.stq (kvModel γr.kv A') (crevOf γr.kv A') ∗ apply.cmpRight C.loan E (crevOf γr.kv A') ∗
       E.Wt none ∗
@@ -62,14 +62,14 @@ theorem snap_applyKV_at (B : IProp GF) (C : apply.KChan GF) {γL : GName}
       waitOk w0 RD0 (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ∗
       RD0 ⊢
     |={⊤}=> ∃ x' : apply.ApplyKV,
-      ⌜x'.log = kvModel γr.kv A' ∧ x'.chain = apply.alarmChain E.authOn false false ∧
+      ⌜x'.log = kvModel γr.kv A' ∧ x'.chain = apply.alarmChain E.authOn (alarmHas (kvAlarms γr.kv.c0 A') alarmTyNoSpace) false ∧
         x'.crev = crevOf γr.kv A'⌝ ∗
       srvApplyKVM s E' ρ.wait γA lw x' st B C := by
   dsimp only
   iintro ⟨#Hub, Huo, Hua, HwSt, HcrO, HWtn, HmO, HmB, HtkL, Hbe, #Hhk, Hlo, Hlr, Hrv, HLt, Hdom, Hrdat, HRD, Hra, Hauar, #Hw, #Hwok, HRD0⟩
   ihave #Hlk := leasesKnown_of_items (GF := GF) L _ hnl
   imodintro
-  iexists ⟨kvModel γr.kv A', apply.alarmChain E.authOn false false, crevOf γr.kv A'⟩
+  iexists ⟨kvModel γr.kv A', apply.alarmChain E.authOn (alarmHas (kvAlarms γr.kv.c0 A') alarmTyNoSpace) false, crevOf γr.kv A'⟩
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl⟩
   iapply (srvApplyKVM_open _ _ _ _ _ B C).2
@@ -170,7 +170,7 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
     -- (D1, 2026-12-14) the new generation's batch-lock data family (default `metaTMR`)
     (TMn : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
     apply.uberIs (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) (srvApi.srvChan γA lw) up' opts' ∗
-      apply.uberOwn (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) (srvApi.srvChan γA lw) up' (apply.alarmChain (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew).authOn false false) ∗
+      apply.uberOwn (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) (srvApi.srvChan γA lw) up' (apply.alarmChain (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew).authOn (alarmHas (kvAlarms γr.kv.c0 A') alarmTyNoSpace) false) ∗
       srvUberApplyAddr s ↦ (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) ∗
       srvApi.wStQ E.γs E.stq (kvModel γr.kv A') (crevOf γr.kv A') ∗ srvApi.crOwn E.γs (crevOf γr.kv A') ∗
       E.Wt none ∗
@@ -192,7 +192,7 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
       waitOk w0 RD0 (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ∗
       RD0 ⊢
     |={⊤}=> ∃ x' : apply.ApplyKV,
-      ⌜x'.log = kvModel γr.kv A' ∧ x'.chain = apply.alarmChain E.authOn false false ∧
+      ⌜x'.log = kvModel γr.kv A' ∧ x'.chain = apply.alarmChain E.authOn (alarmHas (kvAlarms γr.kv.c0 A') alarmTyNoSpace) false ∧
         x'.crev = crevOf γr.kv A'⌝ ∗
       srvApplyKVM s (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) ρ.wait γA lw x' st := by
   iintro ⟨#Hub, Huo, Hua, HwSt, HcrO, HWtn, HmO, HmB, HtkL, #HshL, HrQL, HlhK, HubK, #Hhk,

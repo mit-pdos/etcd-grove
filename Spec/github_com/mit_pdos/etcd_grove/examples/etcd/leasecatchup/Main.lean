@@ -36,7 +36,7 @@ abbrev Main.spec : Prop :=
       ⌜threadBound GF ≤ 2 ^ 28 ∧ srvLevels (GF := GF) ∧ receiptBound GF ≤ 2 ^ 48 ∧ receiptBound GF ≤ N + 1 ∧
         N + 7 + bootWB ≤ backend.wbInit⌝ ∗
       -- (#85) with the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
-      ⌜apply.backendUnderQuota ∧ grpcRepliesFit ∧ storage.diskOk ∧
+      ⌜grpcRepliesFit ∧ storage.diskOk ∧
         net.http.godebugHttpmuxgo121 ≠ go!"1"⌝ ∗
       ⌜leasePeersOk ∧ leaseIdsApart [id₁, id₂, id₃]⌝ ∗
       ⌜v3rpc.ServerMethodSets ∧ errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty⌝ }}

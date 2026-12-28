@@ -46,8 +46,17 @@ theorem schema.ReadStorageVersion.wp_proofPost (P : Loc → IProp GF)
 theorem schema.ReadStorageVersion.wp_proof
     (hRead : schema.UnsafeReadStorageVersion.spec (GF := GF) (hG := hG)) :
     schema.ReadStorageVersion.spec (GF := GF) (hG := hG) := by
-  exact schema.ReadStorageVersion.wp_proofPost
-    (fun v => iprop(⌜v = null⌝ ∨ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x)) hRead
+  refine schema.ReadStorageVersion.wp_proofPost
+    (fun v => iprop(⌜v = null⌝ ∨ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x)) ?_
+  intro r Tok
+  iintro %Φ ⟨#Hpkg, #Hsv, HT⟩ HΦ
+  ihave #Hsv' := schema.svRangeSpecIn_of r Tok $$ Hsv
+  wp_apply hRead r (fun _ => True) Tok $$ [HT] as %v ⟨HT, Hv⟩
+  · iframe #; iframe HT
+  iapply HΦ; iframe HT
+  icases Hv with (%h | ⟨%x, Hx, -⟩)
+  · ileft; ipureintro; exact h
+  · iright; iexists x; iexact Hx
 
 end proof
 

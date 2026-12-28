@@ -32,7 +32,8 @@ The rules:
 - **Premises** (`PREMISES`: the laws of the client's protobuf model `P`, the decoder's environment
   supply) are hypotheses: they are facts about the parameters, which the WAL's client discharges.
 - Instance binders (the packages' `Assumptions`) are section
-  variables, collected from the linked proofs' own and their modules' `variable` lines.
+  variables, collected from the linked proofs' own and their modules' `variable` lines; those on a
+  proof's error predicate (`(E : GoInterface → IProp GF) [OsErr E]`) are the result's own binders.
 
 A binder of a kind none of these covers makes the theorem a lemma, not a result; a root proof with
 one is reported on stderr. `--check` compares the output with the committed file.
@@ -84,7 +85,9 @@ NET_DIRS = ["models_lab/pbcodec"]
 # the proofs' module prefixes (the main tree's, the part WalTester's)
 PROOF_PFX = ("Proof.", "WalTester.Proof.", "Net.Proof.")
 # model parameters: binder types a spec is applied to
-PARAMS = [r"WalPbIn GF", r"WalMarshal", r"WalCodec", r"WalUnmarshal", r"Loc → HardStateM → IProp GF"]
+PARAMS = [r"WalPbIn GF", r"WalMarshal", r"WalCodec", r"WalUnmarshal", r"Loc → HardStateM → IProp GF",
+          # (p2-su-err) the predicate of the errors a `specErr` is stated for, with its class (`[OsErr E]`)
+          r"GoInterface → IProp GF"]
 # premises (type pattern -> hypothesis name stem): facts about the model parameters, hypotheses
 PREMISES = [
     (r"WalPbIn\.(\w+)(?: \((?:GF|hG) := \w+\))* P(?: \w+)*", lambda m: "WalPbIn_" + m.group(1)),
@@ -694,9 +697,15 @@ def main(root, perennial, argv0, check=False, cfg=None):
                 out.append(name)
         return f"omit {' '.join(out)} in\n" if out else ""
 
+    def param_insts(x):
+        """The proof's instance binders on its error predicate (`[OsErr E]`)."""
+        es = [p[1] for p in x["params"] if p[2] == "GoInterface → IProp GF"]
+        return [h for h in x["hyps"] if h.startswith("[")
+                and any(re.search(r"(?<![\w'])" + re.escape(e) + r"(?![\w'])", h) for e in es)]
+
     def emit(s):
         x = how[s][1]
-        binders = [f"({p[1]} : {p[2]})" for p in x["params"] + extras(s)] + \
+        binders = [f"({p[1]} : {p[2]})" for p in x["params"] + extras(s)] + param_insts(x) + \
             [f"({n} : {hyp_types[n]})" for n in hyps_of[s]]
         args = []
         for b in x["binders"]:
@@ -727,7 +736,7 @@ def main(root, perennial, argv0, check=False, cfg=None):
     exts = sorted(s for s, h in how.items() if h[0] == "result" and h[1]["ext"])
     for s in order + exts:
         x = how[s][1]
-        groups = [h for h in x["hyps"] if h.startswith("[")]
+        groups = [h for h in x["hyps"] if h.startswith("[") and h not in param_insts(x)]
         for line in varlines.get(x["mod"], []):
             groups += re.findall(r"\[[^\]]*\]", line)
             for g in re.findall(r"\{[^\}]*\}", line):

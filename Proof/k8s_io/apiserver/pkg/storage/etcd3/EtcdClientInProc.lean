@@ -93,7 +93,6 @@ theorem cas_commit [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
   iintro %Φ ⟨#Pc, Hlt, Hobj, #Hregs, #Hst, Hone, Hau⟩ HΦ
   have hw : txnWireOf b.model = casTxn ev rev := by rw [hb, txnWireOf_clientTxn]
   have hp : client.TxnModel.plain b.model := by rw [hb]; exact clientTxn_plain _ _ _
-  have hin : client.txnModelIn (txnWireOf b.model) := by rw [hw]; exact txnModelIn_txnOf _ _ _
   have hsz : txnSizeOk (txnWireOf b.model) := by rw [hb]; exact casTxn_size ev rev
   have hro : txn.txnReadonly (casTxn ev rev) = false := by
     rw [txnReadonly_txnOf]; rfl
@@ -119,7 +118,7 @@ theorem cas_commit [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     isplitl []
     · iunfold client.kvRegs; iframe #
     isplitl []
-    · ipureintro; exact client.txnNestPre_of_plain _ hp hin
+    · ipureintro; exact client.txnWireDepthOk_of_plain _ hp
     isplitl []
     · iunfold client.knownAt; iframe #
     isplitl [Hau' Hone]; rotate_left

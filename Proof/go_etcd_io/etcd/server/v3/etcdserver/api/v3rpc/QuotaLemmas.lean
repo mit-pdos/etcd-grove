@@ -36,20 +36,20 @@ reader slots (`quotaRd`, from its spec); the inner method is handed the check's 
 `S` (per-type stage B3). -/
 theorem v3rpc.quotaKV_putHandlerOkMd_of
     (wp_Put : v3rpc.quotaKVServer.Put.spec (GF := GF) (hG := hG))
-    {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (q s : Loc) (kv : GoInterfaceOk)
+    {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (hNS : v3rpc.noSpaceOk Spec) (q s : Loc) (kv : GoInterfaceOk)
     (S : IProp GF)
     (hreq : ∀ r m, Req.recv r m ⊢ apply.quotaReqOk (go.GoType.PointerType etcdserverpb.PutRequest.ty) r) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.quotaKVServerAt q kv s ∗
+        v3rpc.quotaKVServerAt q kv s ∗ v3rpc.quotaRaiseOk s S ∗
           grpcHandlerOkMd #(methods kv.ty go!"Put" kv.v) iprop(S ∗ srvLgReader s) Spec ⊢
       grpcHandlerOkMd (q @!! go.GoType.PointerType v3rpc.quotaKVServer.ty @!! go!"Put")
         iprop(S ∗ v3rpc.quotaRd s) Spec := by
-  iintro ⟨#Hp1, #Hp2, #Hq, #Hh⟩
+  iintro ⟨#Hp1, #Hp2, #Hq, #Hraise, #Hh⟩
   unfold grpcHandlerOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨⟨HS, Hqr⟩, #Hctx, #Hrc, #Hr, HSpec⟩ HΨ
   ihave #Hquota := hreq r m $$ Hr
-  iapply (wp_Put Req Rep Spec q s kv S m Φ Ψe ci cd r) $$ [HS Hqr HSpec]
+  iapply (wp_Put Req Rep Spec hNS q s kv S m Φ Ψe ci cd r) $$ [HS Hqr HSpec]
   · iframe; iframe #
     unfold grpcHandlerOkMd
     iexact Hh
@@ -68,13 +68,13 @@ theorem v3rpc.quotaKV_putHandlerOk_of
     (hreq : ∀ r m, Req.recv r m ⊢ apply.quotaReqOk (go.GoType.PointerType etcdserverpb.PutRequest.ty) r) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.quotaKVServerAt q kv s ∗
+        v3rpc.quotaKVServerAt q kv s ∗ v3rpc.quotaRaiseOk s S ∗
           grpcHandlerOk #(methods kv.ty go!"Put" kv.v) iprop(S ∗ srvLgReader s) Spec ⊢
       grpcHandlerOk (q @!! go.GoType.PointerType v3rpc.quotaKVServer.ty @!! go!"Put")
         iprop(S ∗ v3rpc.quotaRd s) Spec := by
-  iintro ⟨#Hp1, #Hp2, #Hq, #Hh⟩
+  iintro ⟨#Hp1, #Hp2, #Hq, #Hraise, #Hh⟩
   iapply (grpcHandlerOk_md _ _ Spec).2
-  iapply (v3rpc.quotaKV_putHandlerOkMd_of wp_Put (GrpcSpec.md Spec) q s kv S hreq)
+  iapply (v3rpc.quotaKV_putHandlerOkMd_of wp_Put (GrpcSpec.md Spec) (v3rpc.noSpaceOk_md Spec) q s kv S hreq)
   iframe #
   iapply (grpcHandlerOk_md _ _ Spec).1
   iexact Hh
@@ -84,20 +84,20 @@ spec** (metadata-indexed, E3zb), with the quota check's reader slots (`quotaRd`,
 `S` (per-type stage B3). -/
 theorem v3rpc.quotaKV_txnHandlerOkMd_of
     (wp_Txn : v3rpc.quotaKVServer.Txn.spec (GF := GF) (hG := hG))
-    {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (q s : Loc) (kv : GoInterfaceOk)
+    {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (hNS : v3rpc.noSpaceOk Spec) (q s : Loc) (kv : GoInterfaceOk)
     (S : IProp GF)
     (hreq : ∀ r m, Req.recv r m ⊢ apply.quotaReqOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) r) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.quotaKVServerAt q kv s ∗
+        v3rpc.quotaKVServerAt q kv s ∗ v3rpc.quotaRaiseOk s S ∗
           grpcHandlerOkMd #(methods kv.ty go!"Txn" kv.v) iprop(S ∗ srvLgReader s) Spec ⊢
       grpcHandlerOkMd (q @!! go.GoType.PointerType v3rpc.quotaKVServer.ty @!! go!"Txn")
         iprop(S ∗ v3rpc.quotaRd s) Spec := by
-  iintro ⟨#Hp1, #Hp2, #Hq, #Hh⟩
+  iintro ⟨#Hp1, #Hp2, #Hq, #Hraise, #Hh⟩
   unfold grpcHandlerOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨⟨HS, Hqr⟩, #Hctx, #Hrc, #Hr, HSpec⟩ HΨ
   ihave #Hquota := hreq r m $$ Hr
-  iapply (wp_Txn Req Rep Spec q s kv S m Φ Ψe ci cd r) $$ [HS Hqr HSpec]
+  iapply (wp_Txn Req Rep Spec hNS q s kv S m Φ Ψe ci cd r) $$ [HS Hqr HSpec]
   · iframe; iframe #
     unfold grpcHandlerOkMd
     iexact Hh
@@ -116,13 +116,13 @@ theorem v3rpc.quotaKV_txnHandlerOk_of
     (hreq : ∀ r m, Req.recv r m ⊢ apply.quotaReqOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) r) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.quotaKVServerAt q kv s ∗
+        v3rpc.quotaKVServerAt q kv s ∗ v3rpc.quotaRaiseOk s S ∗
           grpcHandlerOk #(methods kv.ty go!"Txn" kv.v) iprop(S ∗ srvLgReader s) Spec ⊢
       grpcHandlerOk (q @!! go.GoType.PointerType v3rpc.quotaKVServer.ty @!! go!"Txn")
         iprop(S ∗ v3rpc.quotaRd s) Spec := by
-  iintro ⟨#Hp1, #Hp2, #Hq, #Hh⟩
+  iintro ⟨#Hp1, #Hp2, #Hq, #Hraise, #Hh⟩
   iapply (grpcHandlerOk_md _ _ Spec).2
-  iapply (v3rpc.quotaKV_txnHandlerOkMd_of wp_Txn (GrpcSpec.md Spec) q s kv S hreq)
+  iapply (v3rpc.quotaKV_txnHandlerOkMd_of wp_Txn (GrpcSpec.md Spec) (v3rpc.noSpaceOk_md Spec) q s kv S hreq)
   iframe #
   iapply (grpcHandlerOk_md _ _ Spec).1
   iexact Hh
@@ -196,36 +196,47 @@ theorem v3rpc.quotaKV_promotedHandlerOkMd {Req Rep : ProtoMsg GF} (Spec : GrpcSp
   inext
   iexact HΨ
 
-/-- The learner check reads nothing of a non-range request held at a pointer. -/
-theorem v3rpc.learnerReqOk_ptr (T : go.GoType) (l : Loc)
-    (hT : T ≠ etcdserverpb.RangeRequest.ty) :
+/-- The interceptors read nothing of a request that is none of the four KV requests, held at a pointer. -/
+theorem v3rpc.learnerReqOk_ptr (T : go.GoType) (l : Loc) (hT : ¬ EtcdPb.loggedReq T) :
     ⊢ v3rpc.learnerReqOk (GF := GF) (interface.mkOk (go.GoType.PointerType T) #l) := by
   unfold v3rpc.learnerReqOk
   isplitr
   · ipureintro; right; exact ⟨_, l, rfl⟩
-  iintro %r %Hr
-  exfalso
-  simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq,
-    go.GoType.PointerType.injEq] at Hr
-  exact hT Hr.1
+  isplitr
+  · iintro %r %Hr
+    exact absurd (Or.inr (Or.inl (EtcdPb.mkOk_ptr_inj (sem := sem) Hr).1)) hT
+  · iapply (EtcdPb.reqLogOk_other T l hT)
 
-/-- What the learner check reads of a decoded range request: its `Serializable`. -/
-theorem v3rpc.learnerReqOk_range (l : Loc) (o : OpFull) :
-    txn.rangeRequestIs (GF := GF) l o ⊢
-      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l) := by
-  iintro #Hr
+/-- The learner check reads nothing of a non-range request; the log interceptor reads what `reqLogOk` says. -/
+theorem v3rpc.learnerReqOk_log (T : go.GoType) (l : Loc) (hT : T ≠ etcdserverpb.RangeRequest.ty) :
+    EtcdPb.reqLogOk (GF := GF) (interface.mkOk (go.GoType.PointerType T) #l) ⊢
+      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType T) #l) := by
+  iintro #H
   unfold v3rpc.learnerReqOk
   isplitr
   · ipureintro; right; exact ⟨_, l, rfl⟩
-  iintro %r %Heq
-  simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq, true_and] at Heq
-  have hl : l = r := Perennial.go.IntoValInj.intoVal_inj Heq
-  subst hl
-  iunfold txn.rangeRequestIs at Hr
-  icases Hr with ⟨-, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co, %minM,
-    %maxM, %minC, %maxC, -, -, -, -, -, -, -, -, #Hser, -⟩
-  iexists ser
-  iexact Hser
+  isplitr
+  · iintro %r %Hr
+    exact absurd (EtcdPb.mkOk_ptr_inj (sem := sem) Hr).1 hT
+  · iexact H
+
+/-- What the interceptors read of a decoded range request: its `Serializable`, and the frozen message. -/
+theorem v3rpc.learnerReqOk_range (l : Loc) (o : OpFull) :
+    txn.rangeRequestIs (GF := GF) l o ∗ (∃ c : EtcdPb.RangeReqC, EtcdPb.rangeReqRoC l c) ⊢
+      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l) := by
+  iintro ⟨#Hr, %c, #Hc⟩
+  unfold v3rpc.learnerReqOk
+  isplitr
+  · ipureintro; right; exact ⟨_, l, rfl⟩
+  isplitr
+  · iintro %r %Heq
+    obtain rfl := (EtcdPb.mkOk_ptr_inj (sem := sem) Heq).2
+    iunfold txn.rangeRequestIs at Hr
+    icases Hr with ⟨-, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co, %minM,
+      %maxM, %minC, %maxC, -, -, -, -, -, -, -, -, #Hser, -⟩
+    iexists ser
+    iexact Hser
+  · iapply EtcdPb.reqLogOk_range l c $$ Hc
 
 end lemmas
 

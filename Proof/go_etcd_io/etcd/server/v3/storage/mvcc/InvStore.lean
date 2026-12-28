@@ -53,6 +53,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Perennial.IrisLib.BI
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.StorageBound
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashByRevDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LeaseItems
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.Ghost
@@ -102,10 +103,20 @@ def metaRevVal (v : GoString) : Prop := ∃ x : w64, 0 ≤ sint.Z x ∧ v = revB
 stage, 2026-12-05): the consistent index's and term's 8 bytes big-endian
 (`UnsafeUpdateConsistentIndex`'s `PutUint64`; `UnsafeDetectSchemaVersion` decodes them), of a nonzero
 value (`unsafeUpdateConsistentIndex` never saves index `0` and saves the term only above `0`: a stored
-`0` would read as no value, `metaValsA`); the raft term's key unconstrained. -/
+`0` would read as no value, `metaValsA`); the raft term's key unconstrained. (#102 item 11 stage 2, 2026-12-22) And
+the value at `Meta`'s `storageVersion`, not a hook key but value-checked too (`VK`): a `major.minor.0`
+version if it is one at all (`storageVersionOk`). -/
 def kbHV (k v : GoString) : Prop :=
-  (k = go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes ∨
-    k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes) → ∃ x : w64, x ≠ W64 0 ∧ v = u64Be x
+  ((k = go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes ∨
+    k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes) → ∃ x : w64, x ≠ W64 0 ∧ v = u64Be x) ∧
+  (k = go!"storageVersion" → storageVersionOk v)
+
+/-- (#102 item 11 stage 2, 2026-12-22) **The stored storage version is bounded** in the data `D`: absent, or
+`storageVersionOk`. A row of every database image's certificate, beside the claim key's: what an opened backend's
+value bit asks of its data (`KBReal_hvWfD_of_metaIs`). -/
+def svKeyOk (D : backend.Data) : Prop :=
+  ∀ v, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go!"storageVersion" = some v →
+    storageVersionOk v
 
 /-- The backend's parameters of a real instance: the hook's buckets all but `Key`, `Key` the one
 safe-range bucket, the hook's own keys the consistent index's three in `Meta` (its index, its term and,
@@ -128,16 +139,19 @@ def KBReal.P (d : KBReal) : backend.BParams :=
     hookMax := d.hookMax, limit := d.limit, FV := metaRevVal, KV := mvcc.bucketKeyOk, HV := kbHV,
     -- (claim tie step 4, G1(a) part 2, ledger 2026-12-08) the claim key an open-value key (`okKey`): the backend
     -- tracks its value from the open (`okOpen`, `okRd_open`), and its put needs the client's flag (`okOwn`)
-    OK := true }
+    OK := true,
+    -- (#102 item 11 stage 2, 2026-12-22) the stored storage version's value is checked (`kbHV`, `storageVersionOk`)
+    VK := true }
 
 /-- Off `Meta`, a real instance has no hook key, so a put there meets `UnsafePut`'s hook premise (the
 backend-model predicate stage, 2026-12-05). -/
 theorem KBReal.P_hv_of_ne (d : KBReal) {n k v : GoString}
     (hn : n ≠ go_etcd_io.etcd.server.v3.storage.schema.metaName) :
-    (KBReal.P d).hk n k = true → (KBReal.P d).HV k v := by
+    (KBReal.P d).hvk n k = true → (KBReal.P d).HV k v := by
   intro h
-  unfold backend.BParams.hk KBReal.P at h
-  simp [hn] at h
+  have hn' : n ≠ go!"meta" := hn
+  unfold backend.BParams.hvk KBReal.P backend.svKey at h
+  simp [hn, hn'] at h
 
 /-- Off `Meta`, no key is a hook's own key (so a put needs no hook window: `UnsafePut`'s I-L premise). -/
 theorem KBReal.P_hw_of_ne (d : KBReal) {n k : GoString} {Q : Prop}
@@ -6062,6 +6076,22 @@ txn, apply, request path and watchable store hold it: `storeReaderC`. Until M2
 the packages above mvcc used the store's specs through frozen corollaries (`FrozenSpecs.lean`,
 removed); now they use the general specs, whose transactions observe the compaction revision. -/
 def storeReader (s : Loc) (γ : StoreNames) : IProp GF := storeReaderC s γ
+
+/-- What a caller of the store's own calls holds beside its locks' slots (#102 item 6, 2026-12-22): a ticket
+of the readers' pool (`false`: the storage may be read), or its thread's level-`0` token (`true`: a `Rev`
+slot's holder, whose calls only lock and unlock the backend's read transaction). -/
+def readerTicket (γ : StoreNames) : Bool → IProp GF
+  | false => ownToks γ.tk 1
+  | true => levelTok 0
+
+/-- **A caller of the store of either kind**: a reader (`false`: `storeReaderC`), or a `Rev` slot's holder. -/
+def storeReaderB (s : Loc) (γ : StoreNames) (rt : Bool) : IProp GF :=
+  iprop("Hmu" ∷ sync.ownRWMutex (muAddr s) (muInv s γ) ∗
+    "HrevMu" ∷ sync.ownRWMutex (revMuAddr s) (revMuInv s γ) ∗
+    "Htk" ∷ readerTicket γ rt)
+
+theorem storeReaderB_false (s : Loc) (γ : StoreNames) :
+    storeReaderB (GF := GF) s γ false = storeReaderC s γ := rfl
 
 theorem storeReaderC_withPhys (s : Loc) (γ : StoreNames) (p : PhysNames) :
     storeReaderC (GF := GF) s (γ.withPhys p) = storeReaderC s γ := rfl

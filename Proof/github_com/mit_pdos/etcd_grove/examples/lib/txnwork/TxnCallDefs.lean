@@ -101,6 +101,16 @@ def txnUpd (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :
 def txnResAt (t : TxnModel) (Q : KVState → IProp GF) (σ : KVState) : IProp GF :=
   if txn.txnReadonly t then (if txn.txnServedLocally t then iprop(True) else iprop(□ Q σ)) else Q σ
 
+/-- `txn.Commit.spec`'s result gives `txnResAt`, which leaves out what a serializable read-only transaction's
+reply says of its state (`client.kvPast`). -/
+theorem txnResAt_of_commit (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) (σ : KVState) :
+    (if txn.txnReadonly t then
+      (if txn.txnServedLocally t then iprop(client.kvPast γ σ) else iprop(□ Q σ)) else Q σ) ⊢
+      txnResAt t Q σ := by
+  unfold txnResAt
+  cases txn.txnReadonly t <;> cases txn.txnServedLocally t <;>
+    simp only [Bool.false_eq_true, ↓reduceIte] <;> iintro H <;> first | iexact H | itrivial
+
 end defs
 
 end etcd_txnlin

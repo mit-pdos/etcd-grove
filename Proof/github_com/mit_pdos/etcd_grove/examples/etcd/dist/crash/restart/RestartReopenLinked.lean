@@ -426,7 +426,7 @@ private theorem etcdserver.openWALFromSnapshot.wp_proofReopenBody [HasExt reflec
   wp_apply (hOpen cfg.Logger' a.R a.jr a.r a.dir go!"wal" walsnap_ptr s qp (fun _ => W) i hia hnm hca hpf)
     $$ [Hpath Hres Hcp Htok Hau] as %w %err ⟨Hpath, Hres, %x, Hw, Ho⟩
   · iframe; iframe #
-  icases Ho with (⟨%hne, Htok, Hcp⟩ | ⟨%heq, -, Hop, Hcp⟩)
+  icases Ho with (⟨%hne, #Hrd1, Htok, Hcp⟩ | ⟨%heq, -, Hop, Hcp⟩)
   · -- `Open` failed: `Fatal`
     obtain ⟨ti, rfl⟩ : ∃ ti, err = GoInterface.ok ti := by
       cases err with
@@ -456,7 +456,7 @@ private theorem etcdserver.openWALFromSnapshot.wp_proofReopenBody [HasExt reflec
     $$ [Hpath Hcp Hop Hau Hhd] as %mdp %hp %sl %err2 ⟨Hpath, Hcp, %d2, ⟨%hd2, Hw⟩, Hr⟩
   · iframe; iframe #
   try isimp only [Bool.false_eq_true, ↓reduceIte] at Hr
-  icases Hr with (⟨%hne2, Hfail, #Hterm⟩ | ⟨%heq2, %hPt, %σr, %esL, %hrd, Hhs, #Hsl, Hents, #Hmd, Hwfd, -, Hsy,
+  icases Hr with (⟨%hne2, Hfail, #Hterm, #Hrd2⟩ | ⟨%heq2, %hPt, %σr, %esL, %hrd, Hhs, #Hsl, Hents, #Hmd, Hwfd, -, Hsy,
     Hlen, Hpurge⟩)
   · -- `ReadAll` failed: `Close`, then `Repair` once
     obtain ⟨ti, rfl⟩ : ∃ ti, err2 = GoInterface.ok ti := by
@@ -571,7 +571,7 @@ private theorem etcdserver.openWALFromSnapshot.wp_proofReopenBody [HasExt reflec
   wp_apply (hDrop a.R a.jr a.r w a.dir i none true (fun _ => W))
     $$ [Hwfd Hau] as %err3 Hdr
   · iframe; iframe #
-  icases Hdr with (⟨%he3, Hwfi, %d3, Hw, -⟩ | ⟨%hne3, -⟩)
+  icases Hdr with (⟨%he3, Hwfi, %d3, Hw, -⟩ | ⟨%hne3, #Hrd3, -⟩)
   rotate_left
   · -- the drop record failed: `Fatal`
     obtain ⟨ti, rfl⟩ : ∃ ti, err3 = GoInterface.ok ti := by

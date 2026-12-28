@@ -28,6 +28,8 @@ import (
 //   - An endpoint that reads the member's own state only (/livez, and /readyz's serializable_read,
 //     data_corruption and non_learner) never answers unhealthy (503): a serializable read of a running member
 //     does not fail, no member raises a CORRUPT alarm (maint's property), and the deployment has no learner.
+//     Except that a member that may stop gracefully (deployment.Stops) may, once stopped, still answer 503 to
+//     the endpoints that read the store (/livez, and the two serializable_read).
 //
 // What an answer does not promise, and is not checked: that the member still has a leader or a quorum when the
 // answer arrives; that a write will succeed (no endpoint proposes one); anything about another member; and, of
@@ -35,10 +37,11 @@ import (
 // timeout, a NOSPACE alarm), and so is every status but 200 and 503 (net/http's server answers some requests
 // itself). The bodies are not read.
 
-// healthFreshPaths and healthPaths: the first healthFreshPaths of healthPath's healthPaths endpoints make a
-// linearizable read.
+// healthFreshPaths, healthReadPaths and healthPaths: the first healthFreshPaths of healthPath's healthPaths endpoints make a
+// linearizable read, the first healthReadPaths some read of the store, which fails once the member has stopped.
 const (
 	healthFreshPaths = 3
+	healthReadPaths  = 6
 	healthPaths      = 8
 )
 
@@ -79,10 +82,10 @@ func proxyEnvSet() bool {
 }
 
 // RunHealth is the health workload: loops concurrent loops of rounds rounds each against the members' client
-// endpoints eps and health addresses heps (in the same order).
-func RunHealth(eps []string, heps []string, loops int, rounds int) Result {
-	if len(heps) != len(eps) {
-		return ended("health: not one health address per member")
+// endpoints eps and health addresses heps; stops says which members may stop gracefully (all in the same order).
+func RunHealth(eps []string, heps []string, stops []bool, loops int, rounds int) Result {
+	if len(heps) != len(eps) || len(stops) != len(eps) {
+		return ended("health: not one health address and stop flag per member")
 	}
 	if proxyEnvSet() {
 		return ended("health: an HTTP proxy is set")
@@ -106,7 +109,7 @@ func RunHealth(eps []string, heps []string, loops int, rounds int) Result {
 		wg.Add(1)
 		go func() {
 			for r := 0; r < rounds; r++ {
-				healthRound(clis, heps, tr, cnt)
+				healthRound(clis, heps, stops, tr, cnt)
 			}
 			wg.Done()
 		}()
@@ -119,13 +122,13 @@ func RunHealth(eps []string, heps []string, loops int, rounds int) Result {
 }
 
 // healthRound is one round: a random endpoint of a random member.
-func healthRound(clis []*clientv3.Client, heps []string, tr *http.Transport, cnt *healthCount) {
+func healthRound(clis []*clientv3.Client, heps []string, stops []bool, tr *http.Transport, cnt *healthCount) {
 	i := pickInt(len(clis))
 	k := pickInt(healthPaths)
 	if k < healthFreshPaths {
 		freshCheck(clis[pickInt(len(clis))], clis[i], heps[i], healthPath(k), tr, cnt)
 	} else {
-		localCheck(heps[i], healthPath(k), tr, cnt)
+		localCheck(heps[i], healthPath(k), stops[i] && k < healthReadPaths, tr, cnt)
 	}
 }
 
@@ -153,13 +156,14 @@ func freshCheck(reader *clientv3.Client, member *clientv3.Client, hep string, pa
 	cnt.mu.Unlock()
 }
 
-// localCheck: a check of the member's own state (path at its health address hep) is never unhealthy.
-func localCheck(hep string, path string, tr *http.Transport, cnt *healthCount) {
+// localCheck: a check of the member's own state (path at its health address hep) is never unhealthy,
+// unless it may fail because the member has stopped (mayStop).
+func localCheck(hep string, path string, mayStop bool, tr *http.Transport, cnt *healthCount) {
 	st, ok := healthGet(tr, hep, path)
 	if !ok {
 		return
 	}
-	if st == http.StatusServiceUnavailable {
+	if st == http.StatusServiceUnavailable && !mayStop {
 		panic("dist health: a running member answered unhealthy to a check of its own state")
 	}
 	cnt.mu.Lock()

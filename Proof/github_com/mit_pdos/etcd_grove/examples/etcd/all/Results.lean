@@ -46,20 +46,20 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.all.Assumpt
 variable [NaInvG GF]
 
 /-- **`Main` does not panic** (`MainLinked.lean`'s `etcd_all.wp_Main`). -/
-theorem etcd_all_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem etcd_all_Main [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_all.Main.spec (GF := GF) (hG := hG) :=
   etcd_all.wp_Main
 
 /-- **`MainChecked`, the program's entry point, does not panic** (`MainLinked.lean`'s
 `etcd_all.wp_MainChecked`). -/
-theorem etcd_all_MainChecked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem etcd_all_MainChecked [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_all.MainChecked.spec (GF := GF) (hG := hG) :=
   etcd_all.wp_MainChecked
 
 end results
 
 section adequacy
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasSha256
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk
 variable [go_gctx : GoGlobalContext]
 
@@ -83,7 +83,7 @@ theorem etcd_restart_safe_single_process [HasExt reflectExt] [lctx : GoLocalCont
     -- the process's every member: their ids' 16 low bits distinct (idutil's trusted model)
     (_Hlow : ((ids₅ ++ [rId]).map (fun id => uint.Z id % 2 ^ 16)).Nodup)
     -- the server's workload and environment
-    (Hbuq : apply.backendUnderQuota) (Hdbo : storage.diskOk)
+    (Hdbo : storage.diskOk)
     -- the program's addresses, data directories and environment
     (HAs : addrsUnclaimed (etcdProgram k₅) (etcdProgAddrs k₅))
     (HDs : dataDirsAbsent (etcdProgram k₅) (etcdProgDirs k₅))
@@ -107,7 +107,7 @@ theorem etcd_restart_safe_single_process [HasExt reflectExt] [lctx : GoLocalCont
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
   etcd_adequate_of (fun hG => etcd_all.wp_MainChecked (GF := etcdGF) (hG := etcdHeapAt hG lctx))
-    k₅ ids₅ ps₅ ctxs₅ boot₅ Hlen₅ Hbf₅ rId ctxsR bootR HbfR Hbg₅ HbgR Hbuq Hdbo HAs HDs Hfips Hmux
+    k₅ ids₅ ps₅ ctxs₅ boot₅ Hlen₅ Hbf₅ rId ctxsR bootR HbfR Hbg₅ HbgR Hdbo HAs HDs Hfips Hmux
     n σ g Hg HEnv Hbinlog Hfs HWal Hlctx Hinit Hthreads κs t2 σ2 Hsteps' Hn
 
 end adequacy

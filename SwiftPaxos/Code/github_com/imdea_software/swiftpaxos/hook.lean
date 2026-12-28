@@ -328,6 +328,7 @@ noncomputable def OptCondF.Call.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "f" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "f"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef OptCondF.ty go!"funs_num"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType OptCondF.ty)))) (Var "cf")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -336,7 +337,7 @@ noncomputable def OptCondF.Call.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef OptCondF.ty go!"funs_num"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType OptCondF.ty)))) (Var "cf"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef OptCondF.ty go!"funs_num"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType OptCondF.ty)))) (Var "cf")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef OptCondF.ty go!"funs_num"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType OptCondF.ty)))) (Var "cf")))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.FunctionType (go.signature.Signature [] false [])))))) (App (Val (GoInstruction (StructFieldRef OptCondF.ty go!"funs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType OptCondF.ty)))) (Var "cf"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.FunctionType (go.signature.Signature [] false [])))]))) (Val #())) (Var "$a0"))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.FunctionType (go.signature.Signature [] false [])))))) (App (Val (GoInstruction (StructFieldRef OptCondF.ty go!"funs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType OptCondF.ty)))) (Var "cf"))))

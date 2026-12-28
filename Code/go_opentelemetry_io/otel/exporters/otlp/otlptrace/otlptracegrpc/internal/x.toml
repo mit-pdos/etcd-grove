@@ -1,0 +1,4 @@
+# (real start-up's initializers, 2026-12-24, notes/real-startup-plan.md section 10) The feature flag (`observ.go`), with `newFeature`.
+translate = ["!*", "newFeature", "Observability"]
+imports = ["!*", "os", "strings"]
+translate_types = true

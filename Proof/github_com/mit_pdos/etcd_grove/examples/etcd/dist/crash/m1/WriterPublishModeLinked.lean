@@ -63,12 +63,14 @@ attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable
 open Iris.Std Fs backend storage
 theorem memberPin_publishMode (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (γw γd γf : GName) (owner : Option GName) (δ : ApplyNames) (p : GName)
-    (s : Loc) (k : Nat) (b : mvcc.KBReal) (I J : Ino) (idx : w64) (γbe γlv : GName) :
+    (s : Loc) (k : Nat) (b : mvcc.KBReal) (I J : Ino) (idx : w64) (γbe γlv : GName)
+    (qd : Qp := (1 : Qp).half.half)
+    (hqd : (¬ ∃ id, c.γ.cl.leaderIds = GMap.listToSet [id]) → qd = (1 : Qp).half.half := by intro; rfl) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let dd := (memberDataNU c d bl i).dd
     let Tk := fun key => (memberPinSeamFor c d bl i π a L γw γd γf owner δ p key).TkS s k b.γB I J idx;
     ⊢ Tk none ∗ runPermitB γf ∗ pinTemp L c d bl i ∗
-        dghostVar γbe (.own (1 : Qp).half.half) (bkKey b) ∗ srvBeDf b (config.backendPathOf dd) true ∗
+        dghostVar γbe (.own qd) (bkKey b) ∗ srvBeDf b (config.backendPathOf dd) true ∗
         bPathQ b.γB.db (config.backendPathOf dd) srvRowShare J -∗
       |NC={⊤}=> ∃ key : GName, Tk (some key) ∗ srvDfReady s γbe γlv ∗
         pinSlot L c d bl i γd γf key s γbe γlv dd J := by
@@ -77,24 +79,31 @@ theorem memberPin_publishMode (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS e
   simp only [Tk, memberPinSeamFor, srvBeDf, ↓reduceIte]
   iintro ⟨⟨Ht, #Hcfg⟩, Hpermit, Htmp, Hg, ⟨%md, %hmd, #Hbe⟩, Hpath⟩ Hnc
   have h : ⊢ (memberPinStore c d bl i L γd γf owner δ (fun _ => True) p none).Tk b.γB I J idx ∗
-      runPermitB γf ∗ dghostVar γbe (.own (1 : Qp).half.half) (bkKey b) ∗
+      runPermitB γf ∗ dghostVar γbe (.own qd) (bkKey b) ∗
       srvBeDfAt b (config.backendPathOf dd) md ∗ bPathQ b.γB.db (config.backendPathOf dd) srvRowShare J ∗
       pinTemp L c d bl i -∗ |NC={⊤}=> ∃ key γs : GName,
         (memberPinStore c d bl i L γd γf owner δ (fun _ => True) p (some key)).Tk b.γB I J idx ∗
         □ SrvStore.snapDirPin dd J ∗ srvDfReady s γbe γlv ∗
-        srvDfCell s γbe γlv γs (config.backendPathOf dd) (pinTemp L c d bl i)
-          (pinPermit L c d bl i γd γf (some key)) true := by
+        srvDfCellQ s γbe γlv γs (config.backendPathOf dd) (pinTemp L c d bl i)
+          (pinPermit L c d bl i γd γf (some key)) true qd := by
     cases owner with
-    | none => exact memberPinned_publish c d bl i L γd γf δ p b I J idx s γbe γlv md hmd
-    | some ρ => exact memberRestartPinned_publish c d bl i L γd γf δ ρ p b I J idx s γbe γlv md hmd
+    | none => exact memberPinned_publish c d bl i L γd γf δ p b I J idx s γbe γlv md hmd qd
+    | some ρ => exact memberRestartPinned_publish c d bl i L γd γf δ ρ p b I J idx s γbe γlv md hmd qd
   imod h $$ [$Ht $Hpermit $Hg $Hbe $Hpath $Htmp] Hnc with ⟨Hnc, %key, %γs, Ht, #Hdir, #Hready, #Hcell⟩
   imodintro; iframe Hnc
   iexists key
   iframe Ht Hcfg Hready
   iunfold pinSlot
+  by_cases hs : ∃ id, c.γ.cl.leaderIds = GMap.listToSet [id]
+  · rw [if_pos hs]
+    iframe Hdir
+    iexists γs
+    iapply srvDfCellQ_forget s γbe γlv γs _ _ _ true qd $$ Hcell
+  rw [if_neg hs]
   iunfold liveSlot
   iframe Hdir
-  iexists γs; iexact Hcell
+  iexists γs
+  iExactEq Hcell; rw [hqd hs]
 
 end X04
 end member

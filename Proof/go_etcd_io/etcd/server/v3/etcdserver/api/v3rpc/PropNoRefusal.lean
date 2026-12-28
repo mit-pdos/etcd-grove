@@ -36,7 +36,7 @@ put's or writing transaction's hint `L`, are never passed through, and have no d
 there. -/
 def nrErrL (L : Prop) (err : GoInterface) : IProp GF :=
   iprop(notAuthKey err ∗ □ (ctxPassed err -∗ ⌜¬ L⌝ -∗ ∃ m : GoString,
-    go_etcd_io.etcd.cache.v3.descIs err m ∗ ⌜m ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝))
+    go_etcd_io.etcd.cache.v3.descIs err m ∗ ⌜m ∉ nrDescs⌝))
 
 instance nrErrL_persistent (L : Prop) (err : GoInterface) : Persistent (nrErrL (GF := GF) L err) := by
   unfold nrErrL; infer_instance
@@ -54,7 +54,7 @@ variable [v3_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 local macro "mem_tac" : tactic =>
   `(tactic| repeat (first | exact List.Mem.head _ | apply List.Mem.tail))
 
-local macro "p2_tac" : tactic => `(tactic| ((try unfold kvMsgOk authnNeverDescs go_etcd_io.etcd.cache.v3.permissionDeniedDesc go_etcd_io.etcd.cache.v3.userEmptyDesc); (try unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc); (try unfold go_etcd_io.etcd.cache.v3.refusalDescs); decide))
+local macro "p2_tac" : tactic => `(tactic| ((try unfold nrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc); (try unfold kvMsgOk soloErrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc authnNeverDescs go_etcd_io.etcd.cache.v3.permissionDeniedDesc go_etcd_io.etcd.cache.v3.userEmptyDesc); (try unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc); (try unfold go_etcd_io.etcd.cache.v3.refusalDescs); decide))
 
 /-- `nrErr` is `nrErrL` at every hint. -/
 theorem nrErrL_of_nrErr (L : Prop) (err : GoInterface) : nrErr (GF := GF) err ⊢ nrErrL L err := by
@@ -94,7 +94,10 @@ theorem grpcErrOut_nrL (P : GoString → Prop)
   · ipureintro; exact hne
   icases Hbr with (⟨%Hee, #Hcp, %HnL⟩ | %Hmap | ⟨-, %mfb, #Dfb, %Hfb⟩)
   · subst Hee
-    iapply Hct $$ Hcp %HnL
+    ihave ⟨%m, #Dm, %hm⟩ := Hct $$ Hcp %HnL
+    iexists m
+    iframe Dm
+    ipureintro; exact notRefusal_of_nr hm
   · ihave ⟨%mv, #Dv, Hr⟩ := go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapOk_refusal $$ HM %Hmap
     iexists mv
     iframe Dv
@@ -111,7 +114,7 @@ theorem grpcErrOut_nrL (P : GoString → Prop)
 and no KV refusal's, gives no refusal and has that message. -/
 theorem nrU_errVarIs (X m : GoString) (err : GoInterface)
     (hmem : (X, m) ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
-    (h1 : m ∉ authRefusalMsgs) (h2 : m ∉ go_etcd_io.etcd.cache.v3.refusalDescs)
+    (h1 : m ∉ authRefusalMsgs) (h2 : m ∉ nrDescs)
     (h3 : kvMsgOk m) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
@@ -132,7 +135,7 @@ theorem nrU_errVarIs (X m : GoString) (err : GoInterface)
     icases Hei with ⟨-, #Hev, -⟩
     ihave #Hnv := EtcdGrove.errorsNewVars_mem hmem $$ Hev
     iapply errMsgUnlisted_of_errMsgP
-    iapply errMsgP_of_newVar _ _ _ ⟨h3, h2⟩ $$ Hnv Hx
+    iapply errMsgP_of_newVar _ _ _ ⟨h3, notRefusal_of_nr h2⟩ $$ Hnv Hx
   iintro !> %h; exact absurd h hM
 
 /-- A protobuf marshal error is an interface value of another type than `*errors.errorString`. -/

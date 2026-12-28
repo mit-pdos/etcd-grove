@@ -12,6 +12,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.dist.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.BootLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.crash.Results
 
 @[expose] public section
 
@@ -23,7 +24,8 @@ namespace k8s_dist
 
 /-- **`k8s_safe_nocrash`** (see the file header). -/
 theorem k8s_safe_nocrash : k8s_robust_nocrash.spec :=
-  k8s_safe_nocrash_of_bootWF k8sBootNC_holds
+  -- mainarm (2026-12-28): over both of a member's arms; `netutil.GetDefaultHost.law_holds` from the approved axiom `netutil.GetDefaultHost.implOk`
+  k8s_safe_nocrash_of_hostLaw netutil.GetDefaultHost.law_holds
 
 #print axioms k8s_safe_nocrash
 

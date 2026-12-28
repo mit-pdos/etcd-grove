@@ -114,7 +114,9 @@ theorem rnApplyTok_recv (E : RNEnv GF) (γ : RNNames GF) (rcv : List toApply) (A
           -- (M6b-6, #92 7608759900) above the restart point's WAL commit (`rnApSnap`'s)
           γ.commit0 < (γ.pre ++ A').length ∧
           -- (auth-lease S4, 2026-11-16) outside the cluster's no-snapshot mode
-          ¬ clusterNoSnap γ.node.cl⌝ ∗
+          ¬ clusterNoSnap γ.node.cl ∧
+          -- A live installation requires an elected sender other than this node.
+          ∀ id, γ.node.cl.leaderIds ≠ GMap.listToSet [id]⌝ ∗
         ap.entries' ↦*□ ([] : List Loc) ∗ ownSnapM ap.snapshot' DFrac.discard sv ∗
         (letI := srvStor (GF := GF) γ.node
          snapshotCert γ.node.cl srvClusterN (snapTrip sv sv.Metadata'.ConfState'.lists)) ∗

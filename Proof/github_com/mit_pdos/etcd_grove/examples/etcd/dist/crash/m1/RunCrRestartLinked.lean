@@ -91,7 +91,7 @@ theorem EtcdServer.wp_runCrRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     (hmono : SrvLent.monoOpt (some L)) (hpri : PrimaryLaw L)
     (hrm : ∀ tag : Option Nat, SrvLent.rmOptT (fun cl => crRestartTMt lw IrB QB cl tag) (some L))
     (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
-    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (selCrLink γil)
+    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g)
       (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag RtC row.be crRestartChan)
     (hKit : runKitLaw MirK srvCITriple (ciSavedAt g)) (hNext : runNextLaw (GF := GF) MirK) (hRtC : runRtCLaw MirK RtC)
@@ -123,7 +123,7 @@ theorem EtcdServer.wp_startCrRestart [ExtSemantics clockExt] [ClockSemOk] [HasEx
     (hmono : SrvLent.monoOpt (some L)) (hpri : PrimaryLaw L)
     (hrm : ∀ tag : Option Nat, SrvLent.rmOptT (fun cl => crRestartTMt lw IrB QB cl tag) (some L))
     (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
-    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (selCrLink γil)
+    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g)
       (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag RtC row.be
       crRestartChan)
@@ -157,7 +157,7 @@ theorem EtcdServer.wp_runCrRestartH [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (hrm : ∀ tag : Option Nat, SrvLent.rmOptTH (fun cl => crRestartTMt lw IrB QB cl tag)
       (fun cl => crRestartTMht lw IrB QB cl tag) (some L))
     (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
-    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (selCrLink γil)
+    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g)
       (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag RtC
       (crRestartRow p lw hSnap).be crRestartChan (crRestartTMht lw IrB QB))
@@ -193,7 +193,7 @@ theorem EtcdServer.wp_startCrRestartH [ExtSemantics clockExt] [ClockSemOk] [HasE
     (hrm : ∀ tag : Option Nat, SrvLent.rmOptTH (fun cl => crRestartTMt lw IrB QB cl tag)
       (fun cl => crRestartTMht lw IrB QB cl tag) (some L))
     (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
-    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (selCrLink γil)
+    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g)
       (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag RtC
       (crRestartRow p lw hSnap).be crRestartChan (crRestartTMht lw IrB QB))

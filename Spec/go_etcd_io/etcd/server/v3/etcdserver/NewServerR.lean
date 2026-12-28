@@ -6,6 +6,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RootAuth
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServer
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestartGraceful
 
 @[expose] public section
 
@@ -32,7 +33,7 @@ in the server's `Link.lean`, but used by no closed theorem: S7/S8 link it throug
 earlier incarnation left at a graceful stop (`HardStop.spec`'s `srvDiskImage`, at its witnesses: the
 stopped incarnation's request names `ρo`, the durable raft state `S`, the WAL's records `σ`, the
 consistent index `i`, the applied log `A`, the backend file's data `D`, the membership `mb` at `i`,
-the storage registry `M`), in the stop's scope: auth off (`srvStop.scope`), at any compaction retention (M6b-1, 2026-12-10).
+the storage registry `M`), at auth off (`srvStopImage`), at any compaction retention (M6b-1, 2026-12-10).
 `NewServer.specG false false` with these changes:
 * binders: `ρo` and the image's witnesses; no `ctxs` (a restart has no peers, `RestartNode`) and no
   `γd` (the snapshot directory's invariant is the first start's, in the image);
@@ -40,7 +41,7 @@ the storage registry `M`), in the stop's scope: auth off (`srvStop.scope`), at a
   sees them: raft's names, the KV invariant's fields, the claims); `bootCfgFresh` dropped (not a new
   cluster), `cfg.ForceNewCluster' = false` and `cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'` (what the
   restart contract covers; a first start's `wal.bootRes` holds the latter; wal-link P2, until then `""`); the modes' premises at `on = false`;
-* the boot rows: `bootstrap`'s restart contract (`bootstrapRestartContract`) in place of the first
+* the boot rows: `bootstrap`'s graceful restart contract (`bootstrapGracefulContract`) in place of the first
   start's; the image (`srvDiskImageAt`) in place of the fresh data directory (`wal.bootRes`), the node's
   boot token, durable state and vacant id (`Hnboot`: the image holds `raftState γ.cl id S` and
   `nodeVacant`), the storage registry's empty authority (the image holds it at `M`) and the snapshot
@@ -76,7 +77,7 @@ abbrev NewServer.specR : Prop :=
   -- (auth-lease S4, 2026-11-16) a cluster outside raft's no-snapshot mode (`RestartNode`'s)
   ¬ clusterNoSnap γ.cl →
   -- (no-mode N3 m5a) every server runs the auth applier (`kvInv`'s chain); the restart in the stop's scope, a
-  -- deployment that never enables auth (`srvStop.scope`)
+  -- deployment that never enables auth
   ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false → ρ.rd.kv.au = false →
   ρ.rd.kv.lm ≠ .revocable →
   ρ.rd.kv.log0 = [[], []] →
@@ -114,7 +115,7 @@ abbrev NewServer.specR : Prop :=
       "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
       -- `bootstrap`'s contract on the stopped member's data directory
-      "#HbootR" ∷ bootstrapRestartContract cfg U γ id N dir ∗
+      "#HbootR" ∷ bootstrapGracefulContract cfg U γ id N dir ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗
@@ -139,7 +140,6 @@ abbrev NewServer.specR : Prop :=
       -- `rafthttp.memberNet`'s), for the request path's `srvPeersOk`
       "#Hpao" ∷ peerAddrsOk γn ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
-      "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
       "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
       -- (premises to axioms, 2026-11-24: `rnLoggerZapOk`, `rnTimeoutDetectorOk` gone, now `newRaftNode`'s callees' trust-boundary specs)

@@ -2,7 +2,7 @@
 # The checks a branch passes before it lands on `lean`, in one run (the ones CI runs, plus the
 # trust base's and every generator's): the full build, every generated Link.lean, the trust base
 # and every collection, the axiom-tok gate, the translations (and the examples' go.mod pins), the generated
-# initializers, the issues' front matter, the bounds, auth-mode and client-port mediation checks, the unknown-fields writers' check, the wire trees' fields, the packages' imports and the import tiers. Prints one line per check and exits 1 if any fails.
+# initializers, the issues' front matter, the bounds, auth-mode and client-port mediation checks, the unknown-fields writers' check, rafthttp's timeouts under their axioms (etc/global-readers), the wire trees' fields, the packages' imports and the import tiers. Prints one line per check and exits 1 if any fails.
 #
 #   etc/gates.sh                     in a checkout whose .lake/packages holds the pinned Perennial
 #   LAKE_PACKAGES=.lake/manifest-stdinit.json PERENNIAL_CHECKOUT=/shared/perennial-std-init \
@@ -83,13 +83,16 @@ sec_links() {
 fail=0
 # 2. every generated Link.lean
 links=ok
+# (no mode listed, or an empty Link.lean: the comparison below would pass on nothing, 2026-12-28)
+python3 etc/link-modes.py > "$tmp/modes" || links=FAILED
+python3 etc/link-modes.py --selftest > "$tmp/lms.log" 2>&1 || { cat "$tmp/lms.log"; links=FAILED; }
 while read -r mode file; do
   if ! python3 etc/gen-link.py "$mode" > "$tmp/l.lean" 2>"$tmp/l.err"; then
     echo "links: gen-link $mode failed"; links=FAILED
   elif ! cmp -s "$tmp/l.lean" "$file"; then
     echo "links: $file differs from gen-link $mode"; links=FAILED
   fi
-done < <(grep -o "etc/gen-link.py --[a-z0-9-]* > [^ ]*Link.lean" etc/gen-link.py | sort -u | awk '{print $2, $4}')
+done < "$tmp/modes"
 bfile=$(grep -o "> [^ ]*Link.lean" etc/gen-btree-link.py | head -1 | cut -c3-)
 if ! python3 etc/gen-btree-link.py > "$tmp/l.lean" 2>/dev/null || ! cmp -s "$tmp/l.lean" "$bfile"; then
   echo "links: $bfile differs from gen-btree-link"; links=FAILED
@@ -100,6 +103,12 @@ if python3 etc/gen-raft-tla.py --check > "$tmp/tla.log" 2>&1; then
   echo "$(tail -1 "$tmp/tla.log")"
 else
   echo "gen-raft-tla: FAILED"; tail -10 "$tmp/tla.log"; fail=1
+fi
+# 2c. The specs and proofs of the generated text methods
+if python3 etc/gen-pbtext-proofs.py --check > "$tmp/pt.log" 2>&1; then
+  echo "$(tail -1 "$tmp/pt.log")"
+else
+  echo "gen-pbtext-proofs: FAILED"; tail -10 "$tmp/pt.log"; fail=1
 fi
 # (the parts RaftNoAx/ and KvRaft/: one summary line each)
 if python3 etc/copy-part.py --check > "$tmp/cp.log" 2>&1; then
@@ -201,8 +210,21 @@ else
 fi
 # its selftests (etc/pin-tests/: the rows G-1/G-2 clear, and the negative cases that stay flagged)
 "${cap[@]}" python3 etc/pin-check.py --selftest > "$tmp/pins.log" 2>&1 && echo "pin selftest: $(tail -1 "$tmp/pins.log" | sed 's/^pin-check: selftest: //')" || { echo "pin selftest: FAILED"; grep "FAIL\|error\|exited" "$tmp/pins.log" | head -20; fail=1; }
+# 3d. nothing says what (*http.response).ReadFrom, EnableFullDuplex and SetReadDeadline do: the listener contract does not
+# cover a handler that reaches them (Proof/net/ListenerOk.lean). A walk over the elaborated entries, axioms and classes of every
+# environment, with its self-tests; reads the .lake/tcb.json above (its axioms must all be walked)
+"${pcap[@]}" python3 etc/response-readfrom-check.py || fail=1
+# 3e. nothing gives a proof the standard logger's writer or memory (`log.std`, `log.SetOutput`, ...): `ServerServe_implOk` with a nil
+# `ErrorLog` would then be refutable. The mentions in every environment's constants, and pinned texts, with its self-tests (about 20 s)
+"${pcap[@]}" python3 etc/stdlog-check.py || fail=1
+# 3f. no spec or model of an HTTP client that follows redirects without a check of the target (`redirLastOk`): a followed `Location` can name a
+# gRPC address, where `GET /..` makes `grpcCliPI_first` false. Every environment's constants, with its self-tests (about a minute)
+"${pcap[@]}" python3 etc/redirect-check.py || fail=1
 # its selftests, and the real axioms they name (`real-pass`) in the run above
 "${cap[@]}" python3 etc/axiom-tok-check.py --selftest --reuse-raw "$tmp/atok.jsonl" > "$tmp/atoks.log" 2>&1 || { echo "axiom-tok selftest: FAILED"; grep "FAIL\|error" "$tmp/atoks.log" | head -20; fail=1; }
+# the polarity walk of the axiom reviews (etc/polwalk.py): its self-test only (seconds), on toy axioms; the walk itself is run
+# by hand on a change's definitions
+"${cap[@]}" python3 etc/polwalk.py --selftest > "$tmp/polw.log" 2>&1 && echo "$(tail -1 "$tmp/polw.log")" || { echo "polwalk selftest: FAILED"; grep -v "^  ok" "$tmp/polw.log" | head -10; fail=1; }
 wait "$coll_pid"
 coll_ok=$(grep -c "^tcb: trust base matches" "$tmp/c.log")
 coll_bad=$((ncoll - coll_ok))
@@ -305,6 +327,9 @@ if python3 etc/gen-pbschema.py --check > "$tmp/pbschemagen.log" 2>&1; then
 else
   echo "gen-pbschema: FAILED"; tail -10 "$tmp/pbschemagen.log"; fail=1
 fi
+# the premises of `InternalRaftStringer.String.implOk` cover every message an `InternalRaftRequest` can hold,
+# by the same descriptors (etc/irr-levels-check.py, with its negative tests; seconds)
+python3 etc/irr-levels-check.py --selftest || fail=1
 # the hand-written wire trees (`VTree`s, proto/Store.lean) have the fields of the generated Go structs,
 # by name, order and type (etc/pbtree-check.py, about 5 s; it fails on a tree it cannot parse). The
 # trees listed in etc/pbtree-known.txt differ, leaving fields out (notes/axiom-review/wire-trees-trace.md); the list only shrinks
@@ -329,6 +354,9 @@ if python3 etc/auth-mediation-check.py --check > "$tmp/authmed.log" 2>&1; then
 else
   echo "auth-mediation: FAILED"; grep -v "^auth-mediation: ok" "$tmp/authmed.log" | head -20; fail=1
 fi
+# what etcd's main initializes and the model does not is what etc/omitted-inits.txt lists, and each line's class holds
+# (needs go and the Go sources in .lake/goose that goose.py above clones: so after it; about 10 s)
+python3 etc/omitted-inits.py --check | tail -20; [ ${PIPESTATUS[0]} = 0 ] || { echo "omitted-inits: FAILED"; fail=1; }
 return $fail
 }
 
@@ -346,6 +374,9 @@ python3 etc/send-check.py || fail=1
 # phase 7 S2 (O2): the specs a service table holds reach no HeapGS (etc/heapfree-check.py)
 python3 etc/heapfree-check.py || fail=1
 python3 etc/pbschema-check.py || fail=1
+# our models of real packages declare their structs as the packages do, or say why not: reflection and `%v`
+# read the model's fields (etc/model-fields-check.py; seconds)
+python3 etc/model-fields-check.py || fail=1
 # raft-entsize: etcd's bootstrapped raft configuration has MaxSizePerMsg = 2^20 (`rnStartCfg`'s
 # `maxMsg`, a field of the bootstrap contract; examples/entsize, about a second)
 if (cd examples && GOWORK=off gotest ./entsize/ > "$tmp/entsize.log" 2>&1); then
@@ -397,15 +428,16 @@ nm=0
 nmfail() { echo "models: FAILED step: $1" >> "$tmp/nmsteps.log"; nm=1; }
 : > "$tmp/nmsteps.log"
 : > "$tmp/nm.log"
-# (a third field --pbmodel: the same-package methods, written into the packages under the
+# (a third field --pbmodel or --pbtext: the same-package methods, written into the packages under the
 # second; pbdifftest's are committed, etcd's are made in a scratch copy of the forks, below)
 pbinputs="models/internal/pbdifftest/protobuf.toml:models/internal/pbdifftest/codec:codec
 models/internal/pbdifftest/protobuf.toml:models/internal/pbdifftest:--pbmodel
+models/internal/pbdifftest/protobuf.toml:models/internal/pbdifftest:--pbtext
 examples/models/pbetcd/protobuf.toml:examples/models/pbetcd:pbetcd"
 for x in $pbinputs; do
   IFS=: read -r t o p <<< "$x"
-  if [ "$p" = --pbmodel ]; then
-    python3 models/protobuf/pbgen.py "$t" "$o" --pbmodel --check >> "$tmp/nm.log" 2>&1 || nmfail 'python3 models/protobuf/pbgen.py t o --pbmodel --check'
+  if [ "$p" = --pbmodel ] || [ "$p" = --pbtext ]; then
+    python3 models/protobuf/pbgen.py "$t" "$o" "$p" --check >> "$tmp/nm.log" 2>&1 || nmfail "python3 models/protobuf/pbgen.py t o $p --check"
   else
     python3 models/protobuf/pbgen.py "$t" "$o" --pkg "$p" --check >> "$tmp/nm.log" 2>&1 || nmfail 'python3 models/protobuf/pbgen.py t o --pkg p --check'
   fi
@@ -414,7 +446,8 @@ done
 # their tests (#37, D1's condition 1: no other code may reach the methods); also not pbdesc (which
 # refuses a type that has the prefix), pbgenrand's tests of that refusal and of the methods, embedcheck
 # and the S1 vectors' test (which name it in comments)
-if git grep -n -E '\bPbModel\w*|\bpbmodel(codec|atomic)\b' -- '*.go' ':!*pbmodel_gen.go' ':!*pbmodel_gen_test.go' \
+if git grep -n -E '\bPbModel\w*|\bpbmodel(codec|atomic)\b' -- '*.go' ':!*pbmodel_gen.go' ':!*pbmodel_gen_test.go' ':!*pbtext_gen.go' ':!*pbtext_gen_test.go' \
+     ':!models/pbtexttest/pbtexttest.go' ':!models/pbtext/pbtext.go' \
      ':!models/protobuf-go/' ':!models/internal/pbmodeltest/' ':!models/internal/pbgenrand/cache_test.go' \
      ':!models/pbdesc/pbdesc.go' ':!models/internal/pbgenrand/orders_test.go' \
      ':!models/internal/pbgenrand/pbgenrand_test.go' ':!examples/models/pbetcd/embedcheck/main.go' \
@@ -431,6 +464,8 @@ if git grep -n -E '\b[Nn]otModelled\b' -- 'models/*.go' 'models/*.py' 'examples/
   echo "models: a not-modelled point is a NotModelled panic, not stuck (above)" >> "$tmp/nm.log"; nm=1
 fi
 python3 etc/models-stuck-check.py >> "$tmp/nm.log" 2>&1 || nmfail 'python3 etc/models-stuck-check.py'
+# pbtext's `Choose` (protobuf-go's second space) is a free boolean in every translation, never its Go body
+{ python3 etc/pbtext-choose-check.py && python3 etc/pbtext-choose-check.py --selftest; } >> "$tmp/nm.log" 2>&1 || nmfail 'python3 etc/pbtext-choose-check.py'
 for t in $(git ls-files '*protobuf.toml' ':!old/'); do  # old/: reference copies, not built
   grep -q "^$t:" <<< "$pbinputs" || { echo "models: $t is not checked by the gates (add it)" >> "$tmp/nm.log"; nm=1; }
 done
@@ -495,8 +530,13 @@ done
 # concurrent tests under -race; the proto model (models/protobuf-go) against protobuf-go, equal
 # transcripts; and the methods on etcd's and raft's message packages, in a scratch copy of the forks
 (cd models && export GOTOOLCHAIN=go1.27.3 && GOWORK=off gotest -tags pbmodel ./internal/pbdifftest/... &&
+  GOWORK=off gotest -tags pbmodel,pbtextchoose ./internal/pbdifftest/... &&
   GOWORK=off gotest -race -tags pbmodel -run 'TestCache|TestPbModelConcurrent' ./internal/pbgenrand/ \
     ./internal/pbdifftest/...) >> "$tmp/nm.log" 2>&1 || nmfail './internal/pbdifftest/...'
+# pbgen's text mode (models/protobuf/pbgen_text.py): its encoder against prototext, and its test library's
+# own tests (its random schemas run in pbgenrand above, etcd's types in pbmodel_forks.py below)
+(cd models && GOTOOLCHAIN=go1.27.3 GOWORK=off gotest -tags pbtextchoose ./pbtext ./pbtexttest) \
+  >> "$tmp/nm.log" 2>&1 || nmfail 'models pbtext, pbtexttest'
 GOTOOLCHAIN=go1.27.3 models/internal/pbmodeltest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'GOTOOLCHAIN=go1.27.3 models/internal/pbmodeltest/run.sh'
 GOTOOLCHAIN=go1.27.3 models/internal/pbv1test/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'GOTOOLCHAIN=go1.27.3 models/internal/pbv1test/run.sh'
 GOTOOLCHAIN=go1.27.3 python3 examples/models/pbetcd/pbmodel_forks.py >> "$tmp/nm.log" 2>&1 || nmfail 'GOTOOLCHAIN=go1.27.3 python3 examples/models/pbetcd/pbmodel_forks.py'
@@ -518,6 +558,8 @@ models/internal/tpdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'models/intern
 # the log/slog model (models/log/slog): the same tests against Go's log/slog and the model (an
 # overlay: goroot.py), with equal transcripts
 models/internal/slogdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'models/internal/slogdifftest/run.sh'
+# the unique model (models/unique): the same tests against Go's unique and the model (an overlay)
+models/internal/uniquedifftest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'models/internal/uniquedifftest/run.sh'
 # on a failure, also each failing Go test's own message (the indented lines after `--- FAIL`), which
 # the summary grep drops: the 2026-12-04 `jsongenrand` failures were a Go build-cache file deleted
 # mid-build ("cannot open file …-d"), visible only there (/shared/tmp/zeldovich-coordinator/jgr-flake)
@@ -583,6 +625,27 @@ python3 etc/cachedsize-check.py || fail=1
 return $fail
 }
 
+sec_globalreaders() {
+fail=0
+# 7f. rafthttp's timeouts under the ten axioms that take their `startCell` (coordinator-E's hard condition, #102 8041764471;
+# notes/axiom-review/rafthttp-timeouts/flags.md): none of the six functions loads or stores ConnReadTimeout or ConnWriteTimeout,
+# directly, through their addresses, or through etcd's main's flag values (etc/global-readers, -carriers), over every program
+# with etcd's main (examples/ and k8s's members, never skipped: coordinator-E 8139342486, 8147457231); and the same without
+# main's flag values for the packages that do not import etcdmain (run-rafthttp-timeouts.sh nomain). Then -carriers' self-test
+# (-count=1: its toy packages are loaded by go list, which Go's test cache does not see). Reads the Go code only; about 2 min.
+gr=ok
+for r in "run-rafthttp-flags.sh" "run-rafthttp-timeouts.sh nomain"; do
+  if ! GOTOOLCHAIN=go1.27.3 etc/global-readers/$r > "$tmp/gr.log" 2>&1; then
+    echo "global-readers $r: FAILED"; grep -v "^    note:" "$tmp/gr.log" | tail -30; gr=FAILED
+  fi
+done
+if ! (cd etc/global-readers && GOTOOLCHAIN=go1.27.3 GOWORK=off gotest -count=1 -run 'Carrier' . > "$tmp/grt.log" 2>&1); then
+  echo "global-readers selftest: FAILED"; grep -E "^(---|    main_test)" "$tmp/grt.log" | head -10; gr=FAILED
+fi
+echo "global-readers: $gr (rafthttp's timeouts: no load or store from the six functions, etcd's main's flag values included)"
+[ "$gr" = ok ] || fail=1
+return $fail
+}
 sec_ufwrite() {
 fail=0
 # 7e. no spec writes a protobuf message's unknownFields without owning the whole struct (#84; F1 of
@@ -596,6 +659,19 @@ else
   echo "ufwrite: FAILED"; head -20 "$tmp/ufw.log"; fail=1
 fi
 python3 etc/ufwrite-check.py --selftest > "$tmp/ufws.log" 2>&1 || { echo "ufwrite selftest: FAILED"; grep "FAIL" "$tmp/ufws.log" | head -10; fail=1; }
+return $fail
+}
+sec_grpcdesc() {
+fail=0
+# 7e'. no axiom mentions grpc's `SetTrailer` or a resolver's `ReportError` without stating what it excludes (the
+# `grpc-status-details-bin` trailer, the descriptions in `handlerDescs`; #102 8038321531): the reviewed ones are in
+# etc/grpcdesc-allow.txt (none today); and its selftest (made-up axioms must be refused). Reads the sources only.
+if python3 etc/grpcdesc-check.py --check > "$tmp/gdesc.log" 2>&1; then
+  echo "$(tail -1 "$tmp/gdesc.log")"
+else
+  echo "grpcdesc: FAILED"; head -20 "$tmp/gdesc.log"; fail=1
+fi
+python3 etc/grpcdesc-check.py --selftest > "$tmp/gdescs.log" 2>&1 || { echo "grpcdesc selftest: FAILED"; grep "FAIL" "$tmp/gdescs.log" | head -10; fail=1; }
 return $fail
 }
 
@@ -792,12 +868,12 @@ fi
 return $fail
 }
 
-secs=(links tcb goose models issues bounds mode ufwrite api premisefix k8s7e)
+secs=(links tcb goose models issues bounds mode ufwrite grpcdesc globalreaders api premisefix k8s7e)
 # sections that read the build: tcb (Lean runs, tcb.json), models (model-param's and pbschema's Lean
 # runs); the others read only the sources and the Go code.
 # With PERENNIAL_CHECKOUT, the translations need .lake/packages/perennial linked, which the build
 # must not see: then every section waits for the build, as before.
-early=(links goose issues bounds mode ufwrite api premisefix k8s7e)
+early=(links goose issues bounds mode ufwrite grpcdesc globalreaders api premisefix k8s7e)
 [ -n "${PERENNIAL_CHECKOUT:-}" ] && early=()
 declare -A spid
 run_sec() {

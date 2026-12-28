@@ -44,16 +44,16 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The disk snapshot's directory at the removal facts `Rm`** (persistent; see the file header): `srvSnapDir`'s rows
 with `Rm` exposed. -/
-def srvSnapDirR (s : Loc) (Rm : w64 → IProp GF) : IProp GF :=
+def srvSnapDirR (γ : SrvRaft) (id : w64) (s : Loc) (Rm : w64 → IProp GF) : IProp GF :=
   iprop(∃ (stp ss : Loc) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF),
     (∃ h : WalH GF, isWalStorage (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.storage.ty) #stp) h ss) ∗
     rnStorageAddr (srvRAddr s) ↦□ (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.storage.ty) #stp : GoInterface) ∗
-    snap.isSnapshotter ss sd ∗ snapDirInvH sd γd img Rm)
+    snap.isSnapshotter ss sd ∗ rnSnapInv γ id sd γd img Rm)
 
-instance srvSnapDirR_persistent (s : Loc) (Rm : w64 → IProp GF) :
-    Persistent (srvSnapDirR (GF := GF) s Rm) := by
+instance srvSnapDirR_persistent (γ : SrvRaft) (id : w64) (s : Loc) (Rm : w64 → IProp GF) :
+    Persistent (srvSnapDirR (GF := GF) γ id s Rm) := by
   unfold srvSnapDirR; infer_instance
 
 /-- **The snapshot's commit, synced at a consistent index at least `ai`** (persistent; see the file header). -/
@@ -79,9 +79,9 @@ instance srvRmSup_persistent (E : apply.AEnv GF) (ai : w64) (Rm : w64 → IProp 
 
 /-- **A plain start's supply**: the server's removal counter past `ai` gives the facts below `ai` at once (`Rt :=
 True`, the witness unused). -/
-theorem srvSnapDir_sup (s : Loc) (γm : GName) (E : apply.AEnv GF) (ai : w64) :
-    srvSnapDir (GF := GF) s γm ∗ monoNatLbOwn γm (uint.nat ai) ⊢
-      ∃ Rm : w64 → IProp GF, srvSnapDirR s Rm ∗ srvRmSup E ai Rm iprop(True) := by
+theorem srvSnapDir_sup (γ : SrvRaft) (id : w64) (s : Loc) (γm : GName) (E : apply.AEnv GF) (ai : w64) :
+    srvSnapDir (GF := GF) γ id s γm ∗ monoNatLbOwn γm (uint.nat ai) ⊢
+      ∃ Rm : w64 → IProp GF, srvSnapDirR γ id s Rm ∗ srvRmSup E ai Rm iprop(True) := by
   iintro ⟨#Hsd, #Hlb⟩
   iunfold srvSnapDir at Hsd
   icases Hsd with ⟨%stp, %ss, %sd, %γd, %img, %Rm, #Hws, #Hstf, #Hss, #Hinv, #Hrm⟩

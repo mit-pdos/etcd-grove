@@ -59,6 +59,7 @@ public import Perennial.Ghost.DGhostVar
 public import Perennial.Ghost.MonoNat
 public import Perennial.Ghost.Token
 public import Perennial.Proof.TokSet
+public import Perennial.Proof.ThreadPool
 public import Perennial.Proof.sync
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Env
 public import Spec.go_uber_org.zap.Defs
@@ -1131,7 +1132,7 @@ instance fkV_persistent (γ : BNames) (w : Bool) : Persistent (fkV (GF := GF) γ
 
 /-- **The hook values' well-formedness bit** (persistent; the backend-model predicate stage,
 2026-12-05): at `true`, every state of the backend holds only well-formed values (`P.HV`) at the
-hook's own keys. The constructor gives it (`hvWInit`); it never changes. A bit of its own, beside
+value-checked keys (`P.hvk`: the hook's own keys and, when `P.VK`, the storage version's). The constructor gives it (`hvWInit`); it never changes. A bit of its own, beside
 `fkV`'s: mvcc proves `fkV` from its image, which says nothing of the hook's keys; the server proves
 `hvV` from the consistent index's keys at the open (`metaIs`). -/
 def hvV (γ : BNames) (h : Bool) : IProp GF :=
@@ -3234,22 +3235,29 @@ instance kbSyncI_persistent (KB : Data → Data → IProp GF) (Out : Data → IP
   unfold kbSyncI; infer_instance
 
 /-- (B1, 2026-12-05, d6 §13.4) **The batch lock's inputs at `S` with the deleted entries' view `X` named**
-(`obsIn`'s existential opened, `obsIn_eq`). -/
+(`obsIn`'s existential opened, `obsIn_of_X`), and (#102 item 11 stage 2, 2026-12-22) `S` well formed at
+the value-checked keys where `P` checks the stored storage version (`obsInX_hvWf`): what a client's certificate of `S`
+says of the stored storage version comes from here. -/
 def obsInX (γ : BNames) (P : BParams) (W Pk : IProp GF) (S : Data) (X : VData) : IProp GF :=
   iprop(W ∗ Pk ∗ viewAtD γ P (sData P S) X ∗ dlsOwn γ X ∗
-    hkOwn γ (hkData P S) ∗ rbOwn γ (rbData P S) ∗ fkdOwn γ (fkVals S))
+    hkOwn γ (hkData P S) ∗ rbOwn γ (rbData P S) ∗ fkdOwn γ (fkVals S) ∗
+    ⌜P.VK = true → hvWfD P S⌝)
 
-theorem obsIn_eq (γ : BNames) (P : BParams) (W Pk : IProp GF) (S : Data) :
-    obsIn (GF := GF) γ P W Pk S ⊣⊢ ∃ X : VData, obsInX γ P W Pk S X := by
+/-- (#102 item 11 stage 2, 2026-12-22) **The committed data is well formed at the value-checked keys**, at a backend
+whose parameters check the stored storage version. -/
+theorem obsInX_hvWf (γ : BNames) (P : BParams) (W Pk : IProp GF) (S : Data) (X : VData) (hV : P.VK = true) :
+    obsInX (GF := GF) γ P W Pk S X ⊢ ⌜hvWfD P S⌝ := by
+  unfold obsInX
+  iintro ⟨-, -, -, -, -, -, -, %H⟩
+  ipureintro; exact H hV
+
+theorem obsIn_of_X (γ : BNames) (P : BParams) (W Pk : IProp GF) (S : Data) :
+    (∃ X : VData, obsInX (GF := GF) γ P W Pk S X) ⊢ obsIn γ P W Pk S := by
   unfold obsIn obsInX
-  constructor
-  · iintro ⟨HW, HPk, ⟨%X, Hv, Hd⟩, Hh, Hr, Hf⟩
-    iexists X
-    iframe
-  · iintro ⟨%X, HW, HPk, Hv, Hd, Hh, Hr, Hf⟩
-    iframe HW HPk Hh Hr Hf
-    iexists X
-    iframe
+  iintro ⟨%X, HW, HPk, Hv, Hd, Hh, Hr, Hf, -⟩
+  iframe HW HPk Hh Hr Hf
+  iexists X
+  iframe
 
 /-- (I-B; D67 step 2, ledger 02e20d94b30) **`hook_fresh_false` from the batch lock's parts** that a paid commit holds
 (the write-back tokens' authority, the write-back counter, the budget `bgOk` of any state `st`, not stopping): every
@@ -3468,7 +3476,7 @@ instance kbIcLawOld_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB
     Persistent (kbIcLawOld γ P W Pk KB IC) := by
   unfold kbIcLawOld; infer_instance
 
-/-- (B1) **The old law implies the new**: from `obsInX`, `obsIn` by `obsIn_eq`, the certificate by the old law, the
+/-- (B1) **The old law implies the new**: from `obsInX`, `obsIn` by `obsIn_of_X`, the certificate by the old law, the
 inputs kept since the certificate is persistent. -/
 theorem kbIcLaw_old_new (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) {Hk : Data → IProp GF} :
@@ -3477,7 +3485,7 @@ theorem kbIcLaw_old_new (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data
       kbIcLawOld (GF := GF) γ P W Pk KB IC ∗ (KB Dl Dn ∗ obsInX γ P W Pk S X) ⊢ □ IC Dn S := by
     intro Dl Dn S X
     iintro ⟨#Hl, HK, Ho⟩
-    ihave Ho := (obsIn_eq γ P W Pk S).2 $$ [Ho]
+    ihave Ho := obsIn_of_X γ P W Pk S $$ [Ho]
     · iexists X; iexact Ho
     iunfold kbIcLawOld at Hl
     icases Hl with #Hl
@@ -4518,15 +4526,29 @@ def crTok (γ : BNames) (b : Loc) : IProp GF :=
   iprop(∃ (rt tm : Loc), bF go!"readTx" b ↦□ rt ∗ rtmuOf (baseOf rt) ↦□ tm ∗
     sync.ownRWMutex tm (fun q => tmTok γ q) ∗ ownToks γ.rdt 1)
 
-/-- **A read slot of `b.mu`** over the backend's database (backend-snapshot B3, 2026-11-20): what
-`Snapshot` read-locks `b.mu` with, around bbolt's `Begin(false)`; every reader's token carries one
-(`rdTok`), so a snapshotter lends its own (`notes/backend-snapshot-plan.md`, "The reader slot of
-`b.mu`"). -/
-def bmSlot (γ : BNames) (b : Loc) : IProp GF :=
-  iprop(∃ db : Loc, bDB γ db ∗ sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b))
+/-- Both pools lend reader slots of the same backend mutex. -/
+def bmNs : Namespace := nroot .@ "backend_mu_readers"
 
-/-- A reader's token: a slot of `readTx.mu`, `crTok`, and (backend-snapshot B3) a read slot of
-`b.mu` (`bmSlot`). -/
+def bmPool (γ : BNames) (b : Loc) (k : Nat) : IProp GF :=
+  iprop(∃ g : GName, threadPool.isThreadPoolL bmNs k g
+    (sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b)))
+
+instance bmPool_persistent (γ : BNames) (b : Loc) (k : Nat) :
+    Persistent (bmPool (GF := GF) γ b k) := by
+  unfold bmPool; infer_instance
+
+/-- Defrag can return level zero before beginning its read transaction.
+Snapshot holds the lock through Begin and borrows at level one so that
+level zero is available for bbolt. Each pool owns disjoint physical slots. -/
+def bmSlot (γ : BNames) (b : Loc) : IProp GF :=
+  iprop(bmPool γ b 0 ∗ bmPool γ b 1)
+
+instance bmSlot_persistent (γ : BNames) (b : Loc) :
+    Persistent (bmSlot (GF := GF) γ b) := by
+  unfold bmSlot; infer_instance
+
+/-- A reader's token contains its slot of `readTx.mu`, `crTok` and the
+handles for borrowing a read slot of `b.mu`. -/
 def rdTok (γ : BNames) (P : BParams) (b : Loc) : IProp GF :=
   iprop(∃ rt : Loc, bF go!"readTx" b ↦□ rt ∗ sync.ownRWMutex (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
     crTok γ b ∗ bmSlot γ b)
@@ -4597,10 +4619,10 @@ theorem rtHeld_eq (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (rv : RView)
 
 end preds
 
-/-- **The number of reader's tokens the constructor makes** (backend-snapshot B3, 2026-11-20): one
-fewer than `readTx.mu`'s and `b.mu`'s `actualMaxReaders` slots, since each token carries a slot of
-both (`rdTok`) and the batch transaction keeps one of `b.mu`'s. (Irreducible, as `rdStockN`: a unifier
-unfolding it would materialize `List.replicate` of about `2 ^ 30` elements; `newBackend` took 61 GB.) -/
+/-- The constructor makes as many reader tokens as there are slots of
+`b.mu` past the batch transaction's slot. The tokens use this many slots
+of `readTx.mu` directly and share the two pools of `b.mu` slots.
+Irreducible to keep unification from expanding a billion-element list. -/
 @[irreducible] def rdSlotsN : Nat := Int.toNat sync.rwmutex.actualMaxReaders - 1
 
 theorem rdSlotsN_pos : 0 < rdSlotsN := by

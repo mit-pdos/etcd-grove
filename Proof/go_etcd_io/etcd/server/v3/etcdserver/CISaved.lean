@@ -689,18 +689,18 @@ theorem wp_ci_advance_savedOpt (g : GName) [go_etcd_io.etcd.server.v3.etcdserver
 /-- I-L. Quarter-share (`q`) twin of `savedHook` at `applyThreadQ γ q` and `srvCITriple`. -/
 def savedHookQ (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (γw : GName) (f : val) :
     IProp GF :=
-  iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (nm : backend.DBNames) (rv : backend.RView),
+  iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (nm : backend.DBNames) (rv : backend.RView)
+      (nz : Bool),
     {{ batchLockInv γ TM ∗ applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
         lendRead γw false ∗
         ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
           uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗
         □ srvCITriple cl i t rt ∗
-        ⌜γ.rd = true → b = interface.mkOk (go.GoType.PointerType
-          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx nm rv }}
+        ⌜hookRdOk γ st b bl nz⌝ ∗ hookRd γ nz bl rtx nm rv }}
       (App (Val f) (Val #()))
     {{ RET #(); hookDone γ TM ∗ applyThreadQ γ q { st with k := i, pending := true } ∗
         ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗
-        rdHeld γ γ.ph.bn γ.ph.bP bl rtx nm rv }})
+        hookRd γ nz bl rtx nm rv }})
 
 /-- I-L. Real `EtcdServer.getTxPostLockInsideApplyHook` proof at `ciSaved`, `applyThreadQ γ q`, and `srvCITriple`. -/
 theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proofPostlockSavedQ (g : GName) (q : Qp)
@@ -728,7 +728,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proofPostlockSavedQ (g : GNam
   isplitr
   · ipureintro; simp [func.nil]
   iunfold savedHookQ
-  iintro %st %i %t %rt %b %bl %rtx %nm %rv
+  iintro %st %i %t %rt %b %bl %rtx %nm %rv %nz
   wp_start as ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #HP, %Hb, Hrd⟩
   obtain ⟨hp, hi, hlt, hce, hld⟩ := Hpre
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
@@ -740,7 +740,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proofPostlockSavedQ (g : GNam
   (try wp_auto)
   iunfold batchLockInv at HL
   icases HL with ⟨%mm, Hmt, HTM, Htok, #Hreg⟩
-  wp_apply_core (wp_ci_unsafeGetQ (Rw := TRow.triv) hU (ciSaved g cl γ) q γ ci b rt st hp bl rtx nm rv Hb Lk hMove)
+  wp_apply_core (wp_ci_unsafeGetHook (Rw := TRow.triv) hU (ciSaved g cl γ) q γ ci b rt st hp bl rtx nm rv nz Hb Lk hMove)
       $$ [Hst Hbe Hrt Htok Hrd] [HΦ Hmt HTM Happ Hlh applyingIdx applyingTerm]
   · iframe Hcipkg Hci Hinv Hst Hbe Hrt Htok Hrd
     ileft; ipureintro; exact stLoaded_self_k0 γ st hld

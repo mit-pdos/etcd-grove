@@ -16,7 +16,7 @@ The replay repair landed at `2c47b4340a9b`. The VM built all 22,932 jobs.
 The global trust check matched 502 axioms and zero sorries. All 51
 collections matched, including the MVCC workload after sharing the metadata readers. [Snapshot proof and regression](snapguard-removal-plan.md).
 
-**Last updated:** 2026-12-23 (**#102 items 10 and 11 on the new Perennial** (`p2-dgver-port/2026-12-23`, `p2-dgver` at `693ee890932` merged with `62b9d9ca9a9`): `EtcdServer.monitorClusterVersions` proved over its body, a member's cluster version is 3.0 or this build's, no downgrade record is enabled (both described in `status-history.md`, 2026-12-22). Port: `semver.Version` and `types.ID` methods on the value; `updateClusterVersionV3` proposes its request by the codec's frozen message (`clusterVersionSetReq_freeze_lit`). `k8s_robust_single_process` assumes more of `bootstrap`, pending Upamanyu's answer (#102 7970390786). zeldovich-proving-2); 2026-12-23 (**Perennial pin at `bb63cbb4a`** (`p2-perennial-merge/2026-12-23`, from `9ee4e13407b`). A value method is called on the value and a promoted one on the embedded object (#759); `strings.SplitN` is proved (#760); the formatter's callees are pinned (#761); `==` of interfaces checks comparability (#764). Four axioms are gone: `reflect.Value.{Addr,Cap,Len}`, `strings.SplitN`; 118 changed: 113 through generated code only, 4 through `fmt.PureArgs`, and `reflect.Value.Set`, restated on the value. No top-level statement changes. Pin check: 0 new. Approved by coordinator-E, #91 7999314448. See `notes/decisions.md`, "A value method's spec is on the value"); 2026-12-23 (**axioms against #764's `==`** (`p2-perennial-764/2026-12-23`): no axiom about a translated body lets two interfaces of an equal, uncomparable type be compared; 12 comparisons excluded by the statement, 31 always comparable, 0 findings; read, not proved: `notes/axiom-review/translated-bodies.md`); 2026-12-23 (**The `authpb.User` and `authpb.Role` codecs are proved** (`p2-b2/2026-12-23`, #91 landing B2). Four axioms are gone: `proto.{MarshalUser,UnmarshalUser,MarshalRole,UnmarshalRole}.wp_proof`; `auth.userEncode` and `auth.roleEncode` are the real encoders. The two marshals take an encoding below 2^48 bytes, which the auth store proves: a stored record is within bbolt's entry limit, a committed entry within 2^27 bytes. Approved by coordinator-E, #91 7997187312, 7998329733. See `notes/axiom-review/user-role-codec/`); 2026-12-23 (**#102 item 2, Snapshot receipt**. The client pipe and SaveWithVersion now preserve an optional proof for the exact response list after the first receive. The ordinary stream uses none. The retry interceptor accepts the same opening proof on every attempt. This does not assume that EOF certifies the server result. zeldovich-codex-1); 2026-12-23 (**the grpc model follows grpc-go on two error paths** (`d4-resolverbuild-model/2026-12-22`; Go diff approved by Frans, #91 7992062779; rows by coordinator-E, #101 7965241831). A resolver's error before its first state is the RPC's own, with no prefix; a receive after a message over the limit reads on in its payload (`readUnread`). Tests on both sides: `TestResolverError*`, `TestRefused*`, `examples/axiomcx/resolverbuild` (`models/internal/grpcdifftest/run.sh`). Gaps: `models/README.md`. d4); 2026-12-23 (**The kv workload's exclusion is gone** (`d4-kvstage2-txnwork/2026-12-23`, no axiom). `examples/lib/txnwork` now also generates the requests that triggered three etcd bugs the fork has fixed: a range sorted by a non-key target with a limit and no order, a transaction without operations, and a nested put that a later sibling deletes. `liveBugShape` and its three helpers are gone, with their specs and proofs. The statements of `etcd_robust`, `etcd_robust_nocrash` and `etcd_kv_safe_nocrash` keep their text; the program they run changes. Approved by Frans, #91 7992062779. See [the ledger](specs-only/ledger.md), "the kv workload without its exclusion".); 2026-12-23 (**#102 item 2, outer Restore**. Proved the translated one-voter method through the directory check, database and WAL writes, index update and disabled storage verification. A nil return preserves exact Key history. zeldovich-codex-1); 2026-12-23 (**#102 item 2, Snapshot streams**. Added the two reviewed stream registrations and a local transport regression test. zeldovich-codex-1); 2026-12-23 (**#102 item 2, one-voter WAL**. Linked saveDB, saveWALAndSnap and updateCIndex with a fresh member directory, with exact history and WAL readback. zeldovich-codex-1)
+**Last updated:** 2026-12-28 (**A member runs our node start or etcd's own `main`, at random: linked, one law open** (`p2-mainarm/2026-12-28`; plan piece J, `notes/real-startup-plan.md` section 5). The workload's Go change (`p2-realmain` `3ea5e612447`, approved by zeldovich; a member with a health address always runs `MainLogger`) is merged and translated: `dist/server`'s initializer now runs `etcdmain`'s. Theorem A takes the second arm as `Robust.EtcdMainArm` (`crash/robust/EtcdMainArm.lean`, at the member's KV floor). `Stage1.etcdMainArm_of` (`crash/m1/EtcdMainArmLinked.lean`) builds it from `Stage1.etcdMain_run` (p2-mainfold), discharging `etcdmain.MainLaws` (`notifyQuiet` by `os.signal.Notify.wp_proofQuietSigs`, `notifySocketUnset` by the wrapper's check); the log level and rafthttp's timeouts come with `etcdMain_run`. `distMainArm_law_holds` and `distMainArmMaint_law_holds` are proved; `distMainArmSnap.law` stays open (no top-level theorem uses the snapshot path). The one open law of the top-level theorems is `netutil.GetDefaultHost.law` (`embed`'s initializer, names-only): `etcd_safe_of_hostLaw`, `etcd_kv_safe_nocrash_of_hostLaw`, `k8s_robust_of_hostLaw`, `k8s_safe_nocrash_of_hostLaw` (the no-crash ones from the crash ones, zeldovich #102 8144704332). The `TopLevelRobustness.lean` proofs of etcd, kvremote and k8s call them at `netutil.GetDefaultHost.law_holds`, which does not exist yet, so **those three files do not build** until it does (checked with it a `sorry`: the only one); `etcd_safe`/`k8s_robust` to be restored at the same proof. Gates with that `sorry`: the trust base gains `grpcCliPI_first`, `http.ServerServe_noConn_implOk`, `promhttp.Handler.implOk`, `os.signal.Notify.implOkQuietSigs`; `etc/omitted-inits.py` now reads the deployed program (`examples/etcd/dist/server`, the earlier main being its imports but `etcdmain`): the list is unchanged, 0 problems; global-readers' check is `run-rafthttp-flags.sh` (k8s's members included, never skipped), `run-rafthttp-timeouts.sh nomain` only for the packages without etcd's main (putget's, putgetk's) (coordinator-E 8147457231). With the approved axiom `netutil.GetDefaultHost.implOk` (trial branch `p2-mainarm-gdh/2026-12-28`) every top-level theorem builds. Also the etcd-main trust root and collection (`etc/tcb-collections/etcd-main.txt`, p2-etcdmain-tcb). Not landed); 2026-12-28 (**`WithTimeout` over the server's contexts and the causes of etcd's wrapper are proved** (`zp3-ax-ctx-p1/2026-12-28`, over Perennial #787-#790): the axioms `v3rpc.wp_WithTimeout_weak` and `v3rpc.ctxCauseOk_cancellable` are theorems (`v3rpc.wp_WithTimeout_srv`/`_background`, `v3rpc.ctxCauseOk_cc`) and the opaque `v3rpc.ctxCauseOk` is a definition, from Perennial's context model with the stored errors a parameter (`CtxErrs`). `grpcRunCtx`'s conjunct on causes is `v3rpc.ctxStdCause`. Also theorems: `context.WithCancelValCtx.wp_core`, from Perennial's spec of `WithCancel` over a foreign parent, and `strings.ToLower.implOk`, from Perennial's translated `strings.ToLower` (pin `6f0616c0b`). No axiom added); 2026-12-28 (**`context.madeCancelCtx` is a definition, its law a theorem** (`zp3-ax-ctx/2026-12-28`): one axiom and one opaque fewer (`context.madeCancelCtx_of_isCancelCtx`, `context.madeCancelCtxRaw`), none added. Three axioms that reach it change meaning (`leasehttp.ClientDo.implOk`, `leasehttp.transportErr_notLeaseNotFoundP`, `v3rpc.wp_WithTimeout_weak`), for review: `notes/axiom-review/madecancelctx-definition.md`. `context.WithValue` is proved over the real code with its `Value` in chain form (`Proof/context/WithValueChain.lean`), not used yet); 2026-12-28 (**`etcdserverpb.AlarmMember.String` and `RangeRequest.String` proved over their real bodies**, both axioms and `opaque` bodies deleted. The specs and proofs of a message type's text methods are generated (`etc/gen-pbtext-proofs.py`, checked by the gates and CI) for scalar, enum, bytes and string fields. The statements of the two `String` specs are unchanged. Next: messages holding messages, for `InternalRaftStringer`. zp3-textfmt-proofs/2026-12-28); 2026-12-28 (**`raftpb.ConfState.String` proved over its real body, its axiom and `opaque` body deleted**: `protoimpl.X.MessageStringOf` runs over the protobuf model's text format. `models.lab/pbtext`, the model of `prototext`'s `Format` and the generated `PbModelText` methods are translated and proved, the specs saying who owns what and not the text. `pbtext.Choose` is trusted as `internal.gomodel.Choose.impl`, which `etc/pbtext-choose-check.py` enforces. `notes/decisions.md`, "A message's `String()`". zp3-textfmt-proofs/2026-12-28); 2026-12-28 (**A generator of protobuf's text format: the models only, no proof and no axiom changed**: `pbgen.py --pbtext` (`models/protobuf/pbgen_text.py`, over `models/pbtext`) writes a message's `String()` as plain Go, equal to the real one on etcd's types and random schemas, both spacings and panics included. For review as trusted text; then it is translated and the `String` axioms proved: `models/README.md`, "The text format". zp3-textfmt/2026-12-28); 2026-12-28 (**The apply thread's two warnings are proved, over one narrower axiom** (`zp3-ax-strings/2026-12-28`; the axiom reviewed and approved by coordinator-E in #102; its opaque `InternalRaftStringer.String.impl` enters the closure of the top-level statements, for which the yes of Frans, Upamanyu or zeldovich is asked and not given yet). `txn.WarnOfExpensiveRequest` and `WarnOfFailedRequest` are translated and proved; their axioms go, and `InternalRaftStringer.String.implOk`, protobuf's text of the request they log, comes in (two axioms to one). `etc/irr-levels-check.py` (in the gates) checks from the protobuf descriptors that its premises cover the unknown fields of every message a request can hold); 2026-12-28 (**etcd's `netutil.normalizeHost` is proved over its body; its axiom is gone** (`zp3-ax-netutil/2026-12-28`, approved #102 8145279427): over `net.SplitHostPort`, `net.ParseIP`, `IP.To4` and `IP.String`, whose specs now say which bytes (`net.netip.V4`, `Proof/net/netip/V4Text.lean`), and `strings.Trim`, new in Perennial (perennial#782; pin `efe7be682` -> `0ebe4e17c`). One Go model added, of `netip.AddrFromSlice`, for a slice-to-array conversion Perennial has no rule for: `notes/perennial-changes.md`); 2026-12-28 (**`EtcdServer.leaseTimeToLive` proved over its body** (`zp3-ax-ttl/2026-12-28`): the axioms `leaseTimeToLive.implOk` and `.implOk_peerProto` are gone, with the opaque body. The leader's lookup and the follower's forwarding (`leasehttp.TimeToLiveHTTP`) go through the proved callees; the cluster's flag `lans` says whether a member may answer `/leases/internal`. Two trusted texts change and wait for approval (`grpcRunCtx` at `http.netCtxOkC`, `http.NewRequest`'s literal `/leases/internal`); ledger 2026-12-28.); 2026-12-28 (**`auth.redactToken` proved over its body** (branch `zp3-ax-auth/2026-12-28`): its axiom and opaque body gone, nothing assumed in their place; the linked results that reach it take Perennial's SHA-256 extension, which the deployments' bundle has. `NewTokenProvider`'s spec excludes the token type `"jwt"`, so `newTokenProviderJWT`'s axiom is gone too: scoping, not a proof. `notes/axiom-review/pinN7-auth.md`)
 This file is where the port is now: a summary checked against the repository, then the
 sections that still describe the current design or state, by area. Its history -- the
 sections of states since superseded, stage-by-stage logs of finished tracks, the full "Last
@@ -50,9 +50,9 @@ R1, 2026-12-21; `dist/ServeOnNCLinked.lean`), by `specN_of_split` from
 The theorem includes the stronger watch entry (d4-clientax, R2+G1b) and `opRespRel`'s tie of a put's and a delete's previous key-values
 to the request (#100 GAP 4). The axiom's text lacked `leasePeersOk` and was false of Go without it (coordinator-E #92 7587499593); until
 narrow R1 the theorem took it as a premise (and putget's and putgetk's top levels with it). Since R1 (2026-12-21) both halves are proved
-over `leaseTimeToLive.specPeer` (`specOffNP_holds`, `specOnNP_holds`), linked at `EtcdServer.wp_leaseTimeToLivePeer` from the new
-trust-boundary axiom `EtcdServer.leaseTimeToLive.implOk_peerProto` (`etcdserver/ImplOk.lean`: `implOk` without `leasePeersOk`, which
-`isServerReqM`'s peer URLs at `raftProto` make true); `implOk` stays for `etcd_safe`'s chain; putget's and putgetk's top-level statements
+over `leaseTimeToLive.specPeer` (`specOffNP_holds`, `specOnNP_holds`), linked at `EtcdServer.wp_leaseTimeToLivePeer` proved over
+its body since 2026-12-28 (an axiom until then; `leaseTimeToLive.spec` with `leasePeersOk`, `specPeer` without: `isServerReqM`'s peer
+URLs at `raftProto` make it true); putget's and putgetk's top-level statements
 are `lean`'s (no `leasePeersOk`). Survey and plan:
 `/shared/tmp/etcd-grove-d4/dec19/SERVE.md`; #98 7873617837, 7876692666.
 
@@ -98,10 +98,9 @@ The proofs package the returned WAL at the same area. The approval covers the ad
 (`PreZ`, cut and torn authority, pinned `TgtPre`, and lower bytes in `TornHandle`).
 The four trusted specifications still assume the following steps of the Go execution.
 
-1. **Create on first start.** Discharge `hCreate : wal.Create.specSrv` at the call in
-   `bootstrapNewWAL.lean:41` (also a parameter in `Link.lean:4777`). The proof uses
-   `h.toWalA = a` to bundle the result via `BootWalK.lean:134,148`. A parameter
-   remains open even when `#print axioms` lists only Lean's three standard axioms.
+1. **Create on first start.** Done 2026-12-28: `wal.Create.specSrv` is proved
+   (`Proof/go_etcd_io/etcd/server/v3/storage/wal/CreateSrv.lean`) and linked, so the server `Link.lean`'s
+   `wp_bootstrap` (the plain first start, where the file system does not fail) has no hypothesis left.
 2. **Distributed first start.** From `wal.bootResLeftD`, prove that each successful path
    reaches Create with its precondition. Cover blank backend removal and discard, both
    outcomes of the unnamed directory existence test, and a torn first Save. For paths
@@ -142,8 +141,8 @@ whole open token, and the auth store holds a quarter of it, which it returns onl
 - `curInv`'s deposits carry that verdict;
 - its closed-off branch holds `authHistOff`.
 
-So `authRd_abandon_off` releases the share without reader tickets. `srvStop.scope s ρ := ⌜ρ.rd.kv.au = false⌝ ∗
-retention`. The auth-store variant of the read-after-close bug is recorded in
+So `authRd_abandon_off` releases the share without reader tickets. (Since 2026-12-28, #102 item 6, a stop takes any auth
+setting: `srvStop.scope` is gone.) The auth-store variant of the read-after-close bug is recorded in
 `issues/etcd-read-after-backend-close-panic.md`.
 
 **The restart at `.on γa`.** It is ported with the premises `ρ.rd.kv.au = false` and `ρ.rd.kv.lm ≠ .revocable`; every
@@ -290,11 +289,9 @@ which take `mvcc.api.hashByRev.law`.
 handle `snapDirPre`, coordinator-E's option 2 of #50 7420468359) is **proved**: `bootstrapSnapDirClean.wp_proof`
 (`Proof/.../etcdserver/bootstrapSnapDirClean.lean`, branch `snapdir-pin/2026-12-04`), over the pinned steps
 (`SnapDirSteps.lean`: the invariant opened around one extension step at the pinned history) and the pinned `os.Remove`,
-`os.WriteFile`, `IsDirWriteable`, `ReadDir` and `RemoveMatchFile` (`SnapDir*.lean`, defs tier). It is not linked: its
-caller `bootstrapSnapshot` is `?` in `etc/link-lean-first-server.txt` (its `TouchDirAll`/`RemoveMatchFile` callees are
-linked in the WAL Link only), so it stays a hypothesis of `bootstrapSnapshot.wp_proof`, now with a proof beside it.
-The graceful route's law `bootstrapSnapDirCleanOpen.spec` stays a named `?` (#50 7420228192: the open handle is
-persistent, so another holder may log between a call's start and its step).
+`os.WriteFile`, `IsDirWriteable`, `ReadDir` and `RemoveMatchFile` (`SnapDir*.lean`, defs tier). It is linked
+(`wp_bootstrapSnapDirClean`), and since 2026-12-28 so is the graceful route's law `bootstrapSnapDirCleanOpen.spec`, over the
+directory pinned from every share of it.
 
 - **Trusted text (2026-12-04, coordinator-E #50 7426054433, ledger):** `snap.snapDirOwnAt` gains the name-length fact
   beside the no-directory fact, in its form (at the claim's committed bound, so the first start's carve establishes it
@@ -432,11 +429,8 @@ The WAL metadata is proved since 2026-12-02: etcd's fork encodes it with a codec
 
 **Hypotheses left** (`?` in the server's `Link.lean`; no axiom, no trust change: `bootstrap` is not linked to
 a top-level result), each with what it needs in its spec file:
-- `wal.Create.specSrv` (#15, the WAL plan's L5): `Create` from `walAreaFresh` succeeds and opens the WAL.
-  Found: no spec of `Create` excludes its error (its error arms carry no `¬ FsNoErrOn` witness); `Create.spec`
-  gives `walOpenWF` without the fresh room `walOpenWS_alloc` needs under `walCov`; and `walAreaFresh` covers by
-  path only `dir` and below, not `dir.tmp` or the area `r`, which `Create.spec`'s `FsNoErrOn` premise names
-  (the slot's body must grow).
+- `wal.Create.specSrv`: proved 2026-12-28, its precondition corrected (no I/O error, the WAL's name free;
+  `notes/specs-only/ledger.md`).
 - `zap.Logger.Named`, `NewRaftLoggerZap` (`isLogger` of zap's sugared logger): names-only (zap's `Named`,
   etcd's `zap_raft.go`, zap's `SugaredLogger`).
 - (`RaftCluster.MemberIDs.specMem`, `MemberByName.specMem` and `Member.specMem` are proved and linked,
@@ -4888,8 +4882,14 @@ state; the replies say their state is a well-formed small log's).
 - Open: the recipes' range watcher (`isEtcdRangeWatcher`, single-key watches) is a premise: the
   Watch spec covers prefix watches only; generalizing it is about half a day (`cplCond`,
   `covers_prefix`), then the header's ownership, `rev = 0` and the cursor on progress (one to two
-  days). STM's serializable reads cannot be connected through the adapter (a serializable read
-  fires no update). The server-model bridges that no result uses any more (`ServerKV*`'s server
+  days). STM's reads, the serializable ones too, are connected at a deployed client
+  (`etcd_dist.isEtcdSTMClient_of_new`, 2026-12-24), not over `kmInv`: a serializable read
+  fires no update, but `txn.Commit.spec` says its reply is of a state the KV has
+  been in (`client.kvPast`), as `kv.Get.spec` does since 2026-12-22, and that each get of a
+  read-only transaction reads the revision it names, one that state has (`client.txnRespsAt`,
+  `txnRunRes`; `srvRunTxn`, the state's own reads, where no get names one, `txnRespsAt.run`). That covers
+  `SerializableSnapshot`'s and `Serializable`'s later gets, at the first read's revision (`WithRev`).
+  The server-model bridges that no result uses any more (`ServerKV*`'s server
   theorems, `v3rpc.etcdModelOfServer`'s client-side uses, `InvServerKV`) are left for a clean-up.
 - Trust base: unchanged (`etc/tcb-report.py --check`, before the merge of `lean`).
 
@@ -6702,6 +6702,138 @@ Using the first run's module times for both import graphs gives a longest chain 
 25m33s before and 20m45s after. This estimate charges the old walk and apply times to
 their new cores, plus measured times for the new modules and final specializations.
 The proof fingerprint matched, including every root theorem, reachable definition and axiom.
+
+## Build performance (2026-12-28, branch `perf/2026-12-28`)
+
+The branch is off lean `8ef14dcf0f2` (Perennial `efe7be682`, which has #776). Base: a cold `etc/timed-build.py` on the VM (40 jobs, artifact cache off, a fresh sync dir), VM load 45-135: **32m11s wall, 17h46m CPU**, 43070 modules. 12-27 measured 29m38s and 16h13m with 557 fewer modules, on a quieter VM. Nothing landed: no proof change was measured faster. This entry records what the build looks like after #776, and what was tried.
+
+### Where the time goes
+
+- **The longest import chain is 14m57s** (16m19s on 12-27). After Perennial's prefix through `math.big`, it runs through mvcc, `apply.AuthStepsX` and `apply.DispatchKVL` (34s), then `NewServerR` (2m40s), the server's `Results`, the client, and the crash tail (`WriterIncomingWalkCoreLinked` 38s, `NewServerRestartGuardedLinked` 2m40s). `EtcdServer.applyEntryNormal` (2m23s) and `DispatchAdmin` (37s) are on chains within 10s of it.
+- **The wall time is throughput, not the chain.** The build takes 32 minutes against a 15-minute chain. The observed critical path is mostly waiting for a free slot, and the build ends in the crash `NewServer*` tail (starting at 25:38). Those files changed today, so they were left alone. Shortening a chain module that is not in the tail does not move the wall time.
+- **CPU: 42% is the per-module floor.** 37312 modules take under 2s each, 7.4h together. A one-definition Spec module takes 0.33s user and 0.28s sys, at 1.8 GB peak memory, almost all of it importing. System time is 2.56h (14%) of the build, 2.1h of it in those small modules: page faults on the imported `.olean`s. Only Lean or Perennial can change that.
+- **About 10-12% of a long proof's CPU is the IR interpreter** (`-Dprofiler`): 24s of `applyEntryNormal`'s 230s, 4.6s of `DispatchKVL`'s 37s, 5.0s of `DispatchAdmin`'s 40s, and 0.14s of the tiny Spec module's 0.6s. The interpreter runs the meta code of Iris and Perennial: tactics, linters, environment extensions' initializers. Neither package is precompiled. Lead, for Perennial and iris-lean: build their tactic modules with `precompileModules` and measure. It needs lakefile changes in the dependencies, so it was not tried here.
+
+### Tried and dropped
+
+- **`set_option abstractBullets 20` in `apply/DispatchKVL` and `apply/DispatchAdmin`**, the two 30-40s modules on the longest chains, neither under active development. Peak memory fell 3.75 -> 3.30 GB and 3.90 -> 3.30 GB. Time, in A/B pairs with the file swapped in place (`lean -j 8`, user seconds):
+  - `DispatchKVL`: 45.0/40.5, 37.4/35.0, 36.1/45.1, 48.6/52.8. No gain.
+  - `DispatchAdmin`: 57.3/45.7, 39.5/37.0, 88.1/45.8, 49.0/37.9. B is faster in every pair, but the spread comes from the VM's load (135, later 353 on 192 cores). A second series was stopped at load 353.
+
+  Not kept: neither module bounds the wall time, and the gain is a few seconds of CPU at best.
+- **Iris's 13 style linters and HeapLang's `freeVars` linter turned off** (`-D...=false`): no change. The tiny Spec module took 0.33s user either way; `DispatchKVL` took 36.0 vs 36.0s and 38.9 vs 38.8s. Their interpreted calls in the profile are not what costs.
+- **`applyEntryNormal` split into modules:** not needed. Its two long proofs, `wp_proofOn` (91s) and `wp_proofOnG` (79s), already elaborate in parallel (`Elab.async`): 127s wall, 230s CPU.
+
+## Build performance (2026-12-27, branch `perf/2026-12-27`)
+
+The branch is off lean `a1ea4c0e194`, whose Perennial pin `d185f43b9` brings #774 (the indexed lookup of `let:` runs). Every build here is a cold `etc/timed-build.py` on the VM: 40 jobs, artifact cache off, and the root and its four packages built from scratch.
+
+**Today's base: 29m38s wall, 16h13m CPU**, 42513 modules. On 12-25 it was 38m13s and 19h12m. Not all of that is #774: the VM was quieter (load 1-150 on 12-25), and lean moved by two days. `internal.strconv.initialize` took 4m23s (9m11s on 12-25). It is still the longest step of the critical path, followed by `unicode.Orbit` at 3m48s. The longest import chain, the bound with unlimited cores, is 16m19s.
+
+Target: those two Perennial modules. The fixes are in Perennial, as mit-pdos/perennial#776 (draft, branch `perf-complit-array`, `f96e1adc2`). Nothing in this repository changes: the gain arrives with the pin bump that brings #776.
+
+### The changes (Perennial)
+
+- **`wp_pures` takes an array literal of composite literals in one step.** `pow10Tab` is `[696]uint128{{hi, lo}, ...}`. The tactic stepped it through the literal's `ArraySet` chain, 8558 steps that each re-simplified the rest of the chain. Now `arrayLitLitsPureWp?` evaluates each element on its own (`PureEval`), once per shape of element, and the literal takes one `PureWp` step to the array (`pure_wp_array_lit_lits`, kernel-checked). Anything it cannot handle falls back to the old stepping. Regression test: `ArrayLitLitsTest`. `internal.strconv.initialize`: **263s -> 62s**.
+- **`unicode.Orbit`'s 28 `decide +kernel` checks of Go's case tables move to eight modules** (`OrbitCheck0`-`7`, grouped by measured time, 27-30s each) that Lake builds in parallel. The chain through `Orbit` goes from **228s to about 30s**. Names and statements are unchanged.
+
+### Measured: etcd-grove built against the PR (manifest pointed at `f96e1adc2`, not committed)
+
+| | base | with #776 |
+|---|---|---|
+| wall | 29m38s | **29m03s** (-35s) |
+| CPU | 16h13m | **16h09m** (-4m) |
+| longest import chain (the bound with unlimited cores) | 16m19s | **13m24s** (-2m55s) |
+| critical path: compiling / idle | 14m27s / 15m11s | 11m35s / 17m28s |
+| modules | 42513 | 42522 (the 9 new Orbit modules) |
+
+At 40 jobs the wall time barely moves. Nearly all 40 slots are busy for most of the build (28 compiles on average): the build is limited by throughput, and its tail is our crash `NewServer*` proofs (`NewServerFreshCore` 2m01s, `NewServerRestartGuardedLinked` 2m21s). Those are under active development, so I left them alone. The shorter chain pays off only with more jobs, or once that tail is shorter. Perennial's `etc/lean-ci.sh` passes on the branch (3882 modules).
+
+### Tried and dropped
+
+- One module per `Orbit` check (28 modules, 0.6-13s each). The chain was 13s instead of 30s, but there were 20 more modules to maintain. Grouping by time keeps the chain well under the critical path.
+
+### What is left
+
+- `internal.strconv.initialize` still takes 62s, not profiled. It is no longer on the critical path.
+- The critical path is now ours. After Perennial's prefix (about 8 minutes, through `math.big`), the chain runs through mvcc and `etcdserver.apply.DispatchKVL` to the crash `NewServer*` tail. That tail is the lever once those files settle (12-25's proposal: split the walk into lemmas that are elaborated in parallel).
+
+## Build performance (2026-12-26, branch `perf/2026-12-26`)
+
+Target: Perennial's `internal.strconv.initialize`. On 12-25 it took 9m11s and was the longest step on the critical path. The VM stays nearly idle in minutes 8-12 waiting for it, and 28146 of our modules import it through `fmt`. The fix is in Perennial's tactic, not its translator: mit-pdos/perennial#774 (draft, branch `perf-strconv-init`, `720c64a1f`). Nothing in this repository changes. The gain arrives with the pin bump that brings #774.
+
+### The cause, and the change
+
+`wp_auto` steps through a run of `let:`s of values with an environment and substitutes it into the body once (`iWpLetRun?`). Looking a variable up walked the environment binding by binding and proved a name disequality (`strNeProof`) for every newer binding. A body that uses all n variables of its run therefore needs n²/2 disequalities. `pow10Tab`'s run has 1392 `let:`s, which is about a million disequalities: the 599 MB `.olean.private`.
+
+In #774, a run of at least 64 `let:`s with increasing names (goose's `$v0`, `$v1`, ...) is written as `envRun P envNil`, which is definitionally the same environment. Its variables are looked up by position (`envRun_lookup`), from one kernel-checked proof per run that the names are distinct (`runNamesDesc`, as unicode's `namesSorted`). Nothing trusted changes: `Golang/Theory/{ProofMode,SubstEnv}.lean` and the docs.
+
+### Measured (VM, artifact cache off)
+
+| | before | after |
+|---|---|---|
+| `internal.strconv.initialize`, alone on a quiet VM: wall | 430s | 247s |
+| peak memory | 12.8 GB | 2.8 GB |
+| proof (`.olean.private`) | 599 MB | 37 MB |
+| Perennial's `etc/lean-ci.sh`, 3871 modules, rebuilt from `ProofMode` down, -j40: wall | 546s | 312s |
+| `internal.strconv.initialize` in that run | 535s | 239s |
+| `unicode.Orbit` | 259s | 204s |
+| `strconv.initialize` | 44s | 16s |
+| sum of module times | 3695s | 3284s |
+
+**Projected for our build** (12-25's numbers): the longest chain falls from 1328s to 1069s. With `initialize` at about 250s, the chain through it (about 1030s) is no longer the longest, so about 4.3 minutes come off the wall time. The new longest chain runs through `unicode.Orbit`, whose share of the saving was not simulated. CPU falls by about 6.5 minutes per build: `initialize` -300s, `Orbit` -55s, `strconv.initialize` -28s.
+
+### What is left, and what was tried
+
+- Of the 247s, `wp_auto` takes 222s on `pow10Tab`'s array literal of 696 `uint128` struct literals: 8558 pure steps through `go.composite_literal_array`'s `ArraySet` chain. `gooseExprSimp` over the remaining literal takes 125s and taking the steps 92s, both quadratic. This needs a Perennial follow-up: an `arrayLitPureWp?` for arrays of composite literals, as unicode's `wp_array_lit_lits` does by hand.
+- Kernel `rfl` for the lookups (no proof term per comparison): measured locally, the kernel decides `String` equality through UTF-8 at 0.26 ms per comparison (45k comparisons in 11.6s), about 250s for this run. Dropped.
+- No proof file of this repository changed. No etcd-grove build was run: the branch changes only this file.
+
+## Build performance (2026-12-25, branch `perf/2026-12-25`)
+
+The branch is off lean `c147d1be98b`. Base: a cold `etc/timed-build.py` on the VM (40 jobs, artifact cache off, a fresh sync dir), VM load 1-150: **38m13s wall, 19h12m CPU**, 42472 modules. Critical path 20m44s of compiles and 17m29s idle, bound 22m33s. Nothing landed: no proof change was measured faster. This run looked for levers other than `abstractBullets`; what it found is for Perennial.
+
+### Where the wall time goes
+
+Compiles running, averaged over two-minute windows: about 38 of 40 from minute 2 to 8, then **12.5 and 1.5 in minutes 8-12**, then 30-38 until minute 26, and **7, 2, 2, 0 in minutes 32-40**. There are two gaps:
+
+- **Minutes 8-12:** the build waits for Perennial's `internal.strconv.initialize` (3:14 -> 12:25, 9m11s). 28146 of this repository's 38163 modules import it transitively, through Perennial's `strconv.Link` -> `fmt.Link` (285 of our modules import `fmt.Link` directly) and `encoding.binary`, `reflect`, `math.big`. Our imports cannot avoid it. The fix belongs in Perennial (Proposals, below). Upper bound: with `initialize` at 0s, the simulated longest chain falls from 1328s to 1069s (12-24's times; the next step is Perennial's `unicode.Orbit`). About 3.5-4 minutes of wall time are idle cores while `initialize` compiles.
+- **Minutes 32-38:** the crash `NewServer*` tail (`NewServerFreshCore` 2m03s, `WriterIncomingWalkCoreLinked` 1m01s, `NewServerRestartGuardedLinked` 2m49s). Not touched: those files were changed on the start-up branches (`p2-su-*`) in the last two days.
+
+### Where the CPU goes
+
+- **The per-module floor.** 36269 of the 42472 modules compile in under 2s, and together they take 7.34h of the 19.2h. The floor is the import: 0.31-0.50s per module (`-Dprofiler`). An empty file that imports only `Perennial.Proof.ProofPrelude` already takes 0.38s of user+sys. A Spec module takes 0.50s, so this repository's own imports add about 0.1s. About 4.4h of the build is loading Perennial's prelude. That is a Perennial/Lean question (what the prelude's import rebuilds per module), not ours.
+- **Proof terms.** The `.olean.private` files total 49 GB (12-24's build; 293 modules over 20 MB hold 11.8 GB). Writing them is profiled as `.olean serialization`: 18s of `InternalRaftRequest.PbModelAppend`'s 194s (133 MB) and 85s of `strconv.initialize`'s 592s (599 MB). It is proportional to the size of the proof terms, and nothing in a proof file changes it cheaply.
+- **The slowest idle module of ours,** `InternalRaftRequest.PbModelAppend` (296s CPU): a trace at 300ms shows no hot tactic. Its three 1750-line theorems (`wp_proof`, `wp_proofRo`, `wp_proofErr`) each take 38-57s, spread over 32 fields of about 0.8s each. The rest is the kernel (43s), simp (16s) and serialization. Without `abstractBullets` the module is 3.5% slower (194 -> 201s user) and its proof terms 19% larger (144 -> 172 MB), so the option stays. `wp_proof` (owned) cannot be derived from `wp_proofRo` (read-only, persistent), and `wp_proofRo` could be derived from `wp_proofErr` only by changing its hypotheses and regenerating `Link`, so they were left alone.
+
+### Tried and dropped
+
+- `abstractBullets 20` on 23 raft modules (main tree, idle; their copies in `RaftTla/`, `RaftNoAx/`, `KvRaft/`, `RaftWitness/` would multiply a gain by 4-5): proof modules `stepLeader/Rest`, `RawNode__StepAbs`, `raft__Step/MsgRest`, `newRaft`, ..., and defs `InvRaftPhys`, `Protocol/Refinement`, `InvApi`, `InvRawnode`, .... One pair each: -3.4% to +16%. Only `InvRawnodeReady` reached -5% (12.7 -> 12.0s), and the others were within ±3%. Nothing kept. This confirms 12-24's finding that the option is used up.
+
+### Proposals
+
+- **Perennial, `internal.strconv.initialize`** (9m11s, the critical path's longest step). The translation of `pow10Tab`'s initializer (`Perennial/Code/internal/strconv.lean`, `initialize'`) binds the table's 1392 `uint64` constants with 1392 nested `Let "$vN" (Val #(W64 ...))` around one `CompositeLiteral (ArrayType 696 uint128)`, and `wp_auto` steps through them one at a time. Each step substitutes into the whole remaining literal, so both the work and the proof term are quadratic. Profile (VM, `-Dprofiler`): 592s user. One `wp_auto` takes 279s. The proof term is a 599 MB `.olean.private`: pre-definitions 77s, sharing 35s, kernel 72s, serialization 85s. There are two possible fixes, both general and in Perennial: (a) Goose emits a literal's constant elements in place, with no `Let` per element; (b) a WP lemma that discharges a run of `Let x (Val v)` in one step. Expected gain: about 3.5 minutes of wall time on the VM, and 9 minutes of CPU, in every build that imports `fmt`. `unicode.Orbit` (4m47s) is the next slowest Perennial module; it was not examined. To be filed in `notes/perennial-changes.md` by a non-perf branch (`check.py` keeps perf branches to proofs and STATUS).
+- **Perennial/Lean, the import floor:** about 0.38s of `ProofPrelude` per module, times about 42k modules, is about 4.4h, 23% of the build's CPU. Profiling what the import rebuilds (instance and simp discrimination trees, environment extensions) is the next step. It has to be done in Perennial.
+- **Ours, when the start-up branches have landed:** the crash `NewServer*` tail (about 6 minutes of a near-idle VM at the end of the build). Split the walk into separately stated lemmas, so that Lean elaborates them in parallel. Wall time only.
+
+## Build performance (2026-12-24, branch `perf/2026-12-24`)
+
+The branch is off lean `039db41bfe4`. Base: a cold `etc/timed-build.py` on the VM (40 jobs, artifact cache off, a fresh sync dir), VM load 80-220: 43m03s wall, 21h43m CPU, 41406 modules. Critical path 20m46s of compiles and 22m17s idle, bound 23m01s; Perennial's `strconv.initialize` 8m34s, then the bbolt `Read`/`Api` chain and the crash `NewServer*` tail (`NewServerFreshCore` 2m03s, `NewServerRestartGuardedLinked` 2m56s).
+
+### The change: `set_option abstractBullets 20` in 16 more proofs
+
+As 2026-12-21..23's. Measured: the 158 proof modules of 7s CPU or more in the base build that none of those sweeps measured (new since, or then busy on a branch), not generated, not linking, not `NewServer*`, under 20 GB, and idle (no change on lean or an origin branch in the last two days); each as built and with the option, one Lean process at a time (`lean -j4`, the module's `.setup.json`, user+sys, `ulimit -v` 64 GB). The 39 at -5% or better ran twice more; kept the 16 faster in all three pairs by -3% or more on average: summed means 142.3 -> 127.5s (**-14.8s, -10.4%**). Largest: `watchGRPCStream.serveSubstream` 22.0 -> 18.9s, mvccfull `stream.receive` 25.0 -> 22.3s, KvRaft `getMsg` 8.8 -> 6.9s, EpaxosStar `LbFlag` 9.7 -> 8.8s. RaftTla's copy of `SnapshotMetadata.PbModelDecodeField` regenerated.
+
+- **Cold branch build:** passed, but at VM load 100-360: the untouched modules took 28.33h against 21.67h (ratio 1.31), so its totals (1h00m wall, 28h23m CPU) do not compare with the base. The edited modules, corrected by that ratio, 170.8 -> 177.7s: `serveSubstream` ran at the load peak (20.4 -> 54.2s raw). Rerun against the built branch, three pairs each at load 140-240: `serveSubstream` -4.2%, `stream.receive` -9.5%, `LbFlag` -13.0%, `getMsg` -10.4%.
+- **Fingerprint:** identical (322 axioms, 145952 definitions, 9615 roots). `etc/tcb-report.py --check` and every collection pass; `check.py` 0 FAIL (one WARN: the regenerated RaftTla copy).
+
+### Tried and dropped
+
+- The other 23 of the 39: not faster in every pair (`storeTxnCommon.rangeKeys` -4.4% on average but slower once, `EtcdServer.PromoteMember` +2.5%, `MemberAddResponse.PbModelDecodeField` +8.6%, ...). The 119 others were under -5% in the first pair.
+
+### Proposals
+
+- The sweep has now covered every idle proof module of 7s or more. What is left of this lever is modules under 7s (a few tenths of a second each) and modules busy today. The critical path's levers are unchanged: Perennial's `strconv.initialize` (a Perennial proposal), and restructuring the crash `NewServer*` proofs (where the option makes things slower).
 
 ## Build performance (2026-12-23, branch `perf/2026-12-23`)
 

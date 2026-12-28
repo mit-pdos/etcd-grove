@@ -7,6 +7,7 @@ public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.checkTxn
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.checkRange
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.checkPut
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnLemmas
 
 @[expose] public section
 
@@ -98,6 +99,30 @@ theorem txn.opLeases_txn_ct (s0 : List EtcdKv) (cs : List CmpModel) (ts es : Lis
   simp only [txn.opLeases, TxnModel.branch, txn.txnOk]
   cases cs.all (cmpHolds s0) <;> rfl
 
+/-- A checked get names a revision the store has. -/
+theorem txn.getRev_of_check_ct (σ : mvcc.api.MvccState) (o : OpFull) (hreach : txn.Reach σ)
+    (h : o.base.rev = W64 0 ∨
+      (sint.Z o.base.rev ≤ sint.Z (W64 (σ.rev : Int)) ∧ σ.crev ≤ sint.Z o.base.rev)) :
+    sint.Z o.base.rev ≤ (σ.rev : Int) ∧ (0 < sint.Z o.base.rev → σ.crev ≤ sint.Z o.base.rev) := by
+  have h3 := hreach.2
+  have hrv : sint.Z (W64 (σ.rev : Int)) = (σ.rev : Int) := by unfold mvcc.api.MvccState.rev; word
+  have h00 : sint.Z (W64 0 : w64) = 0 := by decide
+  rcases h with h | h
+  · rw [h, h00]; omega
+  · exact ⟨by omega, fun _ => h.2⟩
+
+/-- One more checked operation keeps the gets' revisions in the store's range. -/
+theorem txn.getsRevIn_step_ct {crev n : Int} (ops : List TxnOp) (i : Nat) (op : TxnOp) (h : ops[i]? = some op)
+    (hi : txn.getsRevIn crev n (ops.take i))
+    (hop : ∀ o : OpFull, TxnOp.get o = op →
+      sint.Z o.base.rev ≤ n ∧ (0 < sint.Z o.base.rev → crev ≤ sint.Z o.base.rev)) :
+    txn.getsRevIn crev n (ops.take (i + 1)) := by
+  intro o ho
+  rw [List.take_add_one, h] at ho
+  rcases List.mem_append.1 ho with ho | ho
+  · exact hi o ho
+  · exact hop o (by simpa using ho)
+
 /-- `checkTxn`'s spec, with `0` returned on an error (as the Go code does; the recursive call's
 `txnPath[txns+1:]` needs it in bounds). -/
 theorem txn.checkTxn_strong
@@ -122,7 +147,8 @@ theorem txn.checkTxn_strong
       (⌜lu = false⌝ ∨ lease.lessorUserW γl Lv I w) ∗
       ((⌜err = GoInterface.nil ∧ n = W64 (txn.nestedCount (mvcc.stateAfter σ.log) t : Int) ∧
           txn.PathsIgnOk (mvcc.stateAfter σ.log)
-            (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t))⌝ ∗
+            (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t)) ∧
+          txn.getsRevIn σ.crev (σ.rev : Int) (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t))⌝ ∗
         txn.leasesOk Lv (txn.opsLeases (mvcc.stateAfter σ.log)
           (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t)))) ∨
        (⌜err ≠ GoInterface.nil ∧ n = W64 0 ∧
@@ -182,7 +208,8 @@ theorem txn.checkTxn_strong
       "i" ∷ i_ptr ↦ W64 (i : Int) ∗ "req" ∷ req_ptr ↦ q ∗
       "txnPath" ∷ txnPath_ptr ↦ pv ∗ "#Hpv" ∷ pv ↦*□ (x :: (txn.opsPath s0 (ops.drop i) ++ rest)) ∗
       "txnCount" ∷ txnCount_ptr ↦ W64 ((txn.opsPath s0 (ops.take i)).length : Int) ∗
-      "%Hi" ∷ ⌜i ≤ ops.length ∧ txn.PathsIgnOk s0 (ops.take i)⌝ ∗
+      "%Hi" ∷ ⌜i ≤ ops.length ∧ txn.PathsIgnOk s0 (ops.take i) ∧
+        txn.getsRevIn σ.crev (σ.rev : Int) (ops.take i)⌝ ∗
       "#Hls" ∷ txn.leasesOk Lv (txn.opsLeases s0 (ops.take i)) ∗
       "Hu" ∷ (⌜lu = false⌝ ∨ lease.lessorUserW γl Lv I wn)) $$ [i req txnPath txnCount Hu]
   · iexists 0, pl, txn.txnOk s0 t, zero_val Loc
@@ -190,7 +217,7 @@ theorem txn.checkTxn_strong
     iframe
     iframe Hpl
     isplitl []
-    · ipureintro; simp [txn.PathsIgnOk]
+    · ipureintro; simp [txn.PathsIgnOk, txn.getsRevIn]
     simp only [txn.opsLeases]
     iapply txn.leasesOk_nil
   wp_for HI
@@ -224,7 +251,8 @@ theorem txn.checkTxn_strong
       · ipureintro; exact Hreach
       iunfold txn.checkRangeErr at Herr
       icases Herr with (%He | ⟨%Hne, %ef, #Hef, %He⟩ | ⟨%Hne, %ec, #Hec, %He⟩)
-      · obtain ⟨rfl, -⟩ := He
+      · obtain ⟨rfl, Hrg⟩ := He
+        have Hrg' := txn.getRev_of_check_ct σ o Hreach Hrg
         wp_auto
         wp_for_post
         have hps := txn.path_step_ct s0 ops i _ hop (by simp [txn.opPath])
@@ -235,7 +263,8 @@ theorem txn.checkTxn_strong
         iframe Hpv
         isplitl []
         · ipureintro
-          exact ⟨hlt, txn.pathsIgnOk_step_ct s0 ops i _ hop Hi.2 (by simp [txn.PathIgnOk])⟩
+          exact ⟨hlt, txn.pathsIgnOk_step_ct s0 ops i _ hop Hi.2.1 (by simp [txn.PathIgnOk]),
+            txn.getsRevIn_step_ct ops i _ hop Hi.2.2 (fun o' h => by cases h; exact Hrg')⟩
         iapply txn.leases_step_ct Lv s0 ops i _ hop
         iframe Hls
         simp only [txn.opLeases]
@@ -320,7 +349,8 @@ theorem txn.checkTxn_strong
         iframe Hpv
         isplitl []
         · ipureintro
-          exact ⟨hlt, txn.pathsIgnOk_step_ct s0 ops i _ hop Hi.2 (txn.putTxnOp_ign_ct s0 o Hnp)⟩
+          exact ⟨hlt, txn.pathsIgnOk_step_ct s0 ops i _ hop Hi.2.1 (txn.putTxnOp_ign_ct s0 o Hnp),
+            txn.getsRevIn_step_ct ops i _ hop Hi.2.2 (fun o' h => absurd h (txn.putTxnOp_ne_get o o'))⟩
         isplitr [Hu]
         rotate_left
         · iright; iexact Hu
@@ -375,7 +405,8 @@ theorem txn.checkTxn_strong
       iframe Hpv
       isplitl []
       · ipureintro
-        exact ⟨hlt, txn.pathsIgnOk_step_ct s0 ops i _ hop Hi.2 (by simp [txn.PathIgnOk])⟩
+        exact ⟨hlt, txn.pathsIgnOk_step_ct s0 ops i _ hop Hi.2.1 (by simp [txn.PathIgnOk]),
+          txn.getsRevIn_step_ct ops i _ hop Hi.2.2 (fun o' h => by cases h)⟩
       iapply txn.leases_step_ct Lv s0 ops i _ hop
       iframe Hls
       simp only [txn.opLeases]
@@ -434,7 +465,7 @@ theorem txn.checkTxn_strong
       rw [hL]
       have hnc : (txn.nestedCount s0 tn : Int) + 1 ≤ sint.Z pv.len := by omega
       have hlen63 : sint.Z pv.len < 2 ^ 63 := by unfold sint.Z; have := BitVec.toInt_lt (x := pv.len); omega
-      icases Hres with (⟨⟨%He, %Hn, %Hig⟩, #Hls'⟩ | ⟨⟨%He, %Hn, %Hnp⟩, Herr⟩)
+      icases Hres with (⟨⟨%He, %Hn, %Hig, -⟩, #Hls'⟩ | ⟨⟨%He, %Hn, %Hnp⟩, Herr⟩)
       · subst He Hn
         have hsum : W64 (txn.nestedCount s0 tn : Int) + W64 1 = W64 (L.length : Int) := by
           rw [hLlen]; word
@@ -468,7 +499,8 @@ theorem txn.checkTxn_strong
           iexact txnCount
         isplitl []
         · ipureintro
-          refine ⟨hlt, txn.pathsIgnOk_step_ct s0 ops i _ hop Hi.2 ?_⟩
+          refine ⟨hlt, txn.pathsIgnOk_step_ct s0 ops i _ hop Hi.2.1 ?_,
+            txn.getsRevIn_step_ct ops i _ hop Hi.2.2 (fun o' h => by cases h)⟩
           rw [txn.pathIgnOk_txn_ct, htn]; exact Hig
         isplitr [Hu]
         rotate_left
@@ -533,7 +565,7 @@ theorem txn.checkTxn_strong
     ileft
     isplitl []
     · ipureintro
-      refine ⟨rfl, ?_, Hi.2⟩
+      refine ⟨rfl, ?_, Hi.2.1, Hi.2.2⟩
       unfold txn.nestedCount; rw [hops]
     iexact Hls
 

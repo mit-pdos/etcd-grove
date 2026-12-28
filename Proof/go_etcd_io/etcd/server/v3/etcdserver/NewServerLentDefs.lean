@@ -267,7 +267,7 @@ def srvBuiltGL (t : Option Fs.Ino) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : 
     "Htpp" ∷ srvTpPend s E.authMode ∗
     "Hdone" ∷ (∃ c : Loc, srvDoneAddr s ↦ c) ∗
     "Hstop" ∷ (∃ c : Loc, srvStopAddr s ↦ c) ∗
-    "Hstopping" ∷ (∃ c : Loc, srvStoppingAddr s ↦ c) ∗
+    "Hstopping" ∷ srvStoppingBuilt s ∗
     "Hctx" ∷ (∃ c : GoInterface, srvCtxAddr s ↦ c) ∗
     "Hcancel" ∷ (∃ c : GoFunc, srvCancelAddr s ↦ c) ∗
     "Hread" ∷ (∃ r : Loc, srvReadAddr s ↦ r) ∗
@@ -305,10 +305,11 @@ def srvBuiltGL (t : Option Fs.Ino) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : 
 gives `srvStop.keep` (`srvStop.keepL_plain`). -/
 def srvStop.keepL (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) (RD : IProp GF) : IProp GF :=
-  iprop(rnStopClaim γrn ∗ srvTrKeyOf s γk ∗
+  iprop(rnStopClaim γrn ∗ srvTrKeyOf γrn.node γrn.id s γk ∗
+      srvReqRdStock E.γ E.γlv ∗
       (∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp) ∗
       srvCleanupOn s E ∗
-      mvcc.api.mvccReaders E.γ (srvKeepRdN + 1) ∗
+      mvcc.api.mvccReaders E.γ srvKeepRdN ∗
       srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ cfg.AutoCompactionRetention' ∗
       (∃ cp : GoInterface, srvCompactorAddr s ↦□ cp) ∗
       (letI : MemStorReg GF := ⟨γrn.node.reg⟩; ∃ M : GMap Loc MemStorNamesRec, iprop(memStorRegAuth M ∗
@@ -320,10 +321,29 @@ def srvStop.keepL (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
       (∃ qp, walAreaHeld γrn.wal.h.toWalA qp) ∗
       RD)
 
+/-- (#102 item 6, C0, 2026-12-22) **One store reader token out of the lent start's keep, and the keep back from it** (`srvStop.keep_borrow`'s). -/
+theorem srvStop.keepL_borrow (hRdS : mvcc.api.mvccReaders_split.law (GF := GF)) (s : Loc)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName)
+    (RD : IProp GF) :
+    srvStop.keepL (GF := GF) s cfg E γrn γk RD ⊢ mvcc.api.mvccReaders E.γ 1 ∗
+      (mvcc.api.mvccReaders E.γ 1 -∗ srvStop.keepL s cfg E γrn γk RD) := by
+  obtain ⟨m, hm⟩ := srvKeepRdN_two
+  unfold srvStop.keepL
+  iintro ⟨Hc, Hk, Hg, Hl, Ha, H, Hrest⟩
+  rw [hm]
+  icases (hRdS E.γ (m + 1) 1).1 $$ H with ⟨H, H1⟩
+  iframe H1
+  iintro H1
+  iframe Hc Hk Hg Hl Ha
+  isplitl [H H1]
+  · iapply (hRdS E.γ (m + 1) 1).2
+    iframe H H1
+  iexact Hrest
+
 theorem srvStop.keepL_plain (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) :
     srvStop.keepL (GF := GF) s cfg E γrn γk
-      iprop(srvRestartDirs cfg.DataDir' ∗ snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) ⊢
+      iprop(srvRestartDirs cfg.DataDir' ∗ srvSnapSlot γrn.node γrn.id (config.snapDirOf cfg.DataDir')) ⊢
       srvStop.keep s cfg E γrn γk := by
   unfold srvStop.keepL
   exact srvStop.keep_intro s cfg E γrn γk
@@ -358,7 +378,7 @@ abbrev boot_storageM.law : Prop :=
       dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey bk) ⊢ |={⊤}=>
     ∃ γp : WTNames,
       □ (∀ E : apply.AEnv GF, ⌜E.γbe = γbe⌝ -∗ srvWTPool E γp) ∗ srvWTAt γp.cnt (W64 0) ∗
-      dghostVar γp.reg (DFrac.own 1) (none : Option GName) ∗ srvWTStockInv γp.cnt bk ∗
+      srvWTReg γp ∗ srvWTStockInv γp.cnt bk ∗
       mvcc.api.mvccStorageFor (mvcc.api.etcdStorage bk) (Pk bk.γB) mvcc.api.mvccStart.log
         mvcc.api.mvccStart.crev false ∗
       backend.isBackendS bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) (Pk bk.γB) iprop(True) bk.be (Pr bk.γB)

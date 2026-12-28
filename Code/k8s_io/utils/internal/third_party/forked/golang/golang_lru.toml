@@ -1,0 +1,4 @@
+# The map and linked list behind k8s.io/utils/lru.
+translate = ["!*", "New", "Cache.Add", "Cache.Get", "Cache.Len", "Cache.Remove",
+  "Cache.RemoveOldest", "Cache.removeElement"]
+translate_types = true

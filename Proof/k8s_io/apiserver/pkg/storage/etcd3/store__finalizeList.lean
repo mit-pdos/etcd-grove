@@ -49,7 +49,7 @@ theorem store.finalizeList.wp_proof
   iunfold listContractOk at Hlc
   icases Hlc with ⟨#Hlc', -, #HUpd, -⟩
   iunfold listContractOk' at Hlc'
-  icases Hlc' with ⟨-, #HM0, -, -⟩
+  icases Hlc' with ⟨%hid, -, #HM0, -, -⟩
   iunfold selPredOk at Hsel
   icases Hsel with ⟨%hsel, -⟩
   iunfold freshAggr at Hag
@@ -89,7 +89,8 @@ theorem store.finalizeList.wp_proof
     inext
     iintro %w %s' %hw %hnn Hit'
     (try wp_auto)
-    wp_apply (wp_Set v w (go.GoType.SliceType c.S.objTy) (L.itemsRef pl) GoSlice s s')
+    wp_apply (wp_Set v w (go.GoType.SliceType c.S.objTy) (L.itemsRef pl) GoSlice s s' rfl
+      (Or.inr ⟨c.S.objTy, rfl, hid⟩))
       $$ [$Hp] as Hp
     · ipureintro; exact ⟨hv, Or.inr ⟨c.S.objTy, s', rfl, hw, HEq.rfl⟩⟩
     (try wp_auto)

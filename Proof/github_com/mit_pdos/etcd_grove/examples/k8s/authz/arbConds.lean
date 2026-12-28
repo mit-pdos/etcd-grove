@@ -78,7 +78,9 @@ theorem arbConds.wp_proof
     wp_apply (wp_arbCondition_Evaluate c ctx data) as %r #Hr
     iapply HΨ; iexact Hr
   wp_auto
-  wp_apply wp_Int63n as %n %Hn
+  ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
+  · iPkgInit
+  wp_apply wp_Int63n $$ [$Hrand] as %n %Hn
   · ipureintro; decide
   (try wp_auto)
   ihave HI : (∃ (j : w64) (s : GoSlice) (cl : List GoInterface),

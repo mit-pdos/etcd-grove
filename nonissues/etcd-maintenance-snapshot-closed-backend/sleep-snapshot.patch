@@ -1,0 +1,15 @@
+diff --git a/server/etcdserver/api/v3rpc/maintenance.go b/server/etcdserver/api/v3rpc/maintenance.go
+index 647348e69..6f2c1454e 100644
+--- a/server/etcdserver/api/v3rpc/maintenance.go
++++ b/server/etcdserver/api/v3rpc/maintenance.go
+@@ -143,7 +143,9 @@ func (ms *maintenanceServer) Snapshot(sr *pb.SnapshotRequest, srv pb.Maintenance
+ 	if ver != nil {
+ 		storageVersion = ver.String()
+ 	}
+-	snap := ms.bg.Backend().Snapshot()
++	be := ms.bg.Backend()
++	time.Sleep(200 * time.Millisecond)
++	snap := be.Snapshot()
+ 	pr, pw := io.Pipe()
+ 
+ 	defer pr.Close()

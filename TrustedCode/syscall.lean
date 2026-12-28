@@ -5,7 +5,8 @@ Trusted code of `syscall` (namespace of the generated package; project bboltfs o
 one operation of the Linux file extension of `GooseLang.Ext.Fs.Impl` (`Fs.fsExt`), or one call's two
 steps; `runtime_envs`, a linkname into the runtime with no Go body, a primitive; and `Exit`, a
 body-less declaration the runtime provides (zap-z2, 2026-11-23); and `envGet`, the environment
-primitive `Getenv`'s model reads, the extension's `Getenv` (#80). linux/amd64.
+primitive `Getenv`'s model reads, the extension's `Getenv` (#80), and `envAt`, the one `Environ`'s
+model reads, its `EnvAt` (2026-12-24). linux/amd64.
 
 Until 2026-11-24 (Go-model overlays S5, perennial#692) this file held hand-written GooseLang models
 of `Fdatasync`, `Flock`, `Fallocate`, `FcntlFlock`, `Errno.Error` and `init.0`;
@@ -161,6 +162,13 @@ the extension's `Getenv` (`OsState.env key`: for a real process the value Go's `
 the core GooseLang step `GetEnv` (`state.env`, Perennial `3d7ac3016`). -/
 noncomputable def envGet.impl : val :=
   λ: "key", ExternalOp Fs.fsExt.name "Getenv" "key"
+
+/-- `envAt(i int) (string, bool)` (an addition of the Go model, `models/syscall/stubs.go`, whose Go
+body is for gc builds only): the `i`th entry of the environment the process was launched with, and
+whether it has one: the extension's `EnvAt` (`OsState.environ`, the list whose keys' values `envGet`
+returns, `GooseLang/Ext/Fs/Impl.lean`; `examples/osfs/semantics/env_environ.go`). -/
+noncomputable def envAt.impl : val :=
+  λ: "i", ExternalOp Fs.fsExt.name "EnvAt" "i"
 
 /-- `Accept(fd int) (nfd int, sa Sockaddr, err error)` (go1.27.3 `syscall/syscall_linux.go`): the `accept4` system call with no flags (`accept4(fd, &rsa, &len, 0)`) and the peer address decoded. Stored by internal/poll's initializer as `AcceptFunc`. **An `opaque` body, not a model**: nothing here says what it does. It is an uninterpreted constant of the language, the same in every `go.Semantics` instance (it takes only `[GooseExts] [GoGlobalContext]`), to which the generated `Assumptions` pin the function table (its `_unfold` field), so that no instance can bind the function to another body (pin gate, etcd-grove#94). Nothing is claimed about it: no initializer runs it (see the goose configuration's comment), and a client that calls it would state what it relies on as its own trust-boundary assumption. Until 2026-12-16 names-only (the entry free). -/
 opaque Accept.impl [GooseExts] [GoGlobalContext] : val

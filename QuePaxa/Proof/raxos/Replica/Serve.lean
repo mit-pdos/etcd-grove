@@ -52,7 +52,10 @@ set_option goose.wp.extras true
 theorem src_state :
     isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ⊢ srcState := by
   iintro #H
-  iapply isPkgInit_access $$ H
+  ihave Hi : iprop(srcState ∗ EtcdGrove.tracingOff : IProp GF) $$ []
+  · iapply isPkgInit_access $$ H
+  icases Hi with ⟨Hi, -⟩
+  iexact Hi
 
 end proof
 

@@ -17,8 +17,9 @@ S0's draft (`notes/etcd-dist-restart-axioms.md` §2) except:
 
 **What changes from `Serve_dist.spec`** (`ServeDist.lean`): the function (`server.serve`, not `etcdstart.Serve`) and the
 post. On success (`err = nil`) at auth off it gives back the right to stop the gRPC server it returns (`G gs E`) and
-the member's right to stop its etcd server (`srvStopRight s E ρ.rd.raft.raft ρ mid dd`), which `memberUpL` holds and
-`Serve_dist` consumes with it; at auth on it gives nothing (`memberUpOnL` holds no `srvStopRight`; review F3 of
+the member's right to stop its etcd server (`srvStopRight s γg E ρ.rd.raft.raft ρ mid dd`), which `memberUpL` held until
+#102 item 6 (2026-12-27; since then a served member has given it up, `srvServes`, so that this draft needs a member of
+another kind); at auth on it gives nothing (`memberUpOnL` holds no `srvStopRight`; review F3 of
 `notes/axiom-review/gracefulstop-dist.md`). The stop's scope (`ρ.rd.kv.au = false`) is
 `memberUp_stop`'s. `G gs E` is made from the gRPC run pool `memberUpL` holds (since #85 S3, 2026-12-05, built at
 `Start`; until then the raw stocks), which the peer server's routes borrow from too: the constraint on the stop this
@@ -65,7 +66,7 @@ abbrev serve_dist.spec (f : val) (G : Loc → apply.AEnv GF → IProp GF) : Prop
   (Γ.auth = true → ∀ a b : w64, Γ.au a = Γ.au b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
       zapLoggerOk lg ∗
-      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+      ⌜v3rpc.ServerMethodSets ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv ∧
           (Γ.auth = false ∨ (ρ.rd.kv.hist = Γ.kv.hist ∧ Γ.cl = some ρ.rd.raft.raft.cl))⌝ ∗
       (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid)
@@ -76,8 +77,8 @@ abbrev serve_dist.spec (f : val) (G : Loc → apply.AEnv GF → IProp GF) : Prop
     (App (App (Val f) (Val #s)) (Val #a))
   {{ (gs : Loc) (err : GoInterface), RET (PairV #gs #err);
       ⌜err ≠ GoInterface.nil⌝ ∨
-      ⌜err = GoInterface.nil⌝ ∗ (if Γ.auth then True else ∃ (E : apply.AEnv GF) (dd : GoString),
-        ⌜ρ.rd.kv.au = false⌝ ∗ G gs E ∗ srvStopRight s E ρ.rd.raft.raft ρ mid dd) }}
+      ⌜err = GoInterface.nil⌝ ∗ (if Γ.auth then True else ∃ (E : apply.AEnv GF) (γg : GoNames) (dd : GoString),
+        ⌜ρ.rd.kv.au = false⌝ ∗ G gs E ∗ srvStopRight s γg E ρ.rd.raft.raft ρ mid dd) }}
 
 end spec
 

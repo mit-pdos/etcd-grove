@@ -122,6 +122,9 @@ def irrLeaseGrant (id ttl : w64) : apply.IRRModel := { apply.irrEmpty with lease
 /-- `&pb.InternalRaftRequest{LeaseRevoke: r}` for `r` of id `id` (auth-lease S3b). -/
 def irrLeaseRevoke (id : w64) : apply.IRRModel := { apply.irrEmpty with leaseRevoke := some id }
 
+/-- `&pb.InternalRaftRequest{Alarm: r}` for `r` holding `am`. -/
+def irrAlarm (am : apply.AlarmModel) : apply.IRRModel := { apply.irrEmpty with alarm := some am }
+
 @[simp] theorem irrTxn_txn (tw : txn.TxnModelW) : (irrTxn tw).txn = some tw.toModel := rfl
 @[simp] theorem irrTxn_txnW (tw : txn.TxnModelW) : (irrTxn tw).txnW = some tw := rfl
 @[simp] theorem irrEmpty_txn : apply.irrEmpty.txn = none := rfl
@@ -199,7 +202,7 @@ whole state; 2026-10-19, D21 M6: its update fired at most once, its result left 
 theorem putPermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF) (γc : GName)
     (wl : Option KVWl) :
     kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.put op)⌝ ∗ putPermit γk op Q ⊢
-      reqPropOk γk (irrPut op) (fun L => kvRes γc Q (kvModelSt γk L)) := by
+      reqPropOk γk (irrPut op) (fun L => iprop(⌜cappedAt γk (irrPut op) L⌝ ∨ kvRes γc Q (kvModelSt γk L))) := by
   unfold putPermit
   iintro ⟨#Hpin, %Hwl, H⟩; iapply reqPropOk_of_W; iunfold reqPropOkW; irevert H
   iintro ⟨%Hl, Hau⟩
@@ -230,12 +233,13 @@ theorem putPermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp
 theorem deletePermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF)
     (γc : GName) (wl : Option KVWl) :
     kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.deleteRange op)⌝ ∗ deletePermit γk op Q ⊢
-      reqPropOk γk (irrDeleteRange op) (fun L => kvRes γc Q (kvModelSt γk L)) := by
+      reqPropOk γk (irrDeleteRange op) (fun L => iprop(⌜cappedAt γk (irrDeleteRange op) L⌝ ∨ kvRes γc Q (kvModelSt γk L))) := by
   unfold deletePermit
   have hk : apply.dispatchKind (irrDeleteRange op) = .deleteRange := by
     simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty]
   iintro ⟨#Hpin, %Hwl, H⟩; iapply reqPropOk_of_W; iunfold reqPropOkW; irevert H
   iintro Hau
+  ihave Hau := (kvOpAu1S_of γk (.deleteRange op) Q) $$ Hau
   iright; iright
   iexists .deleteRange op, Q, γc
   iframe Hau
@@ -258,7 +262,7 @@ transaction whose puts name the lease `0` under `IgnoreLease` (`hz`, kvscw P5: `
 theorem txnPermit_reqPropOk (γk : KVNames) (tw : txn.TxnModelW) (Q : KVState → IProp GF)
     (γc : GName) (wl : Option KVWl) (hz : tw.wireOk) :
     kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.txn tw.toModel)⌝ ∗ txnPermit γk tw.toModel Q ⊢
-      reqPropOk γk (irrTxn tw) (fun L => kvRes γc Q (kvModelSt γk L)) := by
+      reqPropOk γk (irrTxn tw) (fun L => iprop(⌜cappedAt γk (irrTxn tw) L⌝ ∨ kvRes γc Q (kvModelSt γk L))) := by
   unfold txnPermit
   have hk : apply.dispatchKind (irrTxn tw) = .txn := by
     simp [apply.dispatchKind, irrTxn, apply.irrEmpty]
@@ -924,7 +928,9 @@ theorem chainStep_noNotPrimary (c : apply.Chain) (rq : apply.IRRModel) (log : mv
       · exact ih h
     · exact ih
   | quota c ih =>
-    simp only [apply.chainStep]; exact ih
+    rintro (h | ⟨-, l, -, h⟩)
+    · exact ih h
+    · cases h
 
 /-- A rejection's error, other than the auth store's and the claim check's, over a backend error of
 `txn.checkErrIs`. -/

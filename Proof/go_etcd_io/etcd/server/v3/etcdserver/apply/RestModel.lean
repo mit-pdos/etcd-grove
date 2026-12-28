@@ -38,6 +38,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.MemberModel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.JsonMemberEnc
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDStr
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmSet
 
 @[expose] public section
 
@@ -45,6 +46,67 @@ noncomputable section
 
 namespace Perennial
 namespace EtcdGrove
+
+/-! ## An alarm request's effect on the alarm set (#89 step 3 P2: moved here from `AlarmMask.lean`) -/
+
+/-- `pb.AlarmRequest_ACTIVATE`, `pb.AlarmRequest_DEACTIVATE` (`api/etcdserverpb/rpc.pb.go`). -/
+def alarmActActivate : w32 := W32 1
+def alarmActDeactivate : w32 := W32 2
+/-- `pb.AlarmType_NOSPACE`, `pb.AlarmType_CORRUPT`. -/
+def alarmTyNoSpace : w32 := W32 1
+def alarmTyCorrupt : w32 := W32 2
+
+/-- **An alarm request's effect on the set** (`applierV3backend.Alarm`, `apply/backend.go:109-136`):
+`ACTIVATE` of a type other than `NONE` raises the pair (`alarmRaise`); `DEACTIVATE` clears it
+(`alarmClear`); `GET` and any other action nothing. -/
+def alarmReqApply (al : AlarmSet) (a : apply.AlarmModel) : AlarmSet :=
+  if a.action = alarmActActivate then
+    (if a.alarm = W32 0 then al else alarmRaise al (a.memberID, a.alarm))
+  else if a.action = alarmActDeactivate then alarmClear al (a.memberID, a.alarm)
+  else al
+
+theorem alarmReqApply_other (S : AlarmSet) (a : apply.AlarmModel) (h1 : a.action ≠ alarmActActivate)
+    (h2 : a.action ≠ alarmActDeactivate) : alarmReqApply S a = S := by
+  unfold alarmReqApply; rw [if_neg h1, if_neg h2]
+
+theorem alarmReqApply_none (S : AlarmSet) (a : apply.AlarmModel) (h1 : a.action = alarmActActivate)
+    (h0 : a.alarm = W32 0) : alarmReqApply S a = S := by
+  unfold alarmReqApply; rw [if_pos h1, if_pos h0]
+
+theorem alarmReqApply_act (S : AlarmSet) (a : apply.AlarmModel) (h1 : a.action = alarmActActivate)
+    (h0 : a.alarm ≠ W32 0) : alarmReqApply S a = alarmRaise S (a.memberID, a.alarm) := by
+  unfold alarmReqApply; rw [if_pos h1, if_neg h0]
+
+theorem alarmReqApply_deact (S : AlarmSet) (a : apply.AlarmModel) (h1 : a.action = alarmActDeactivate) :
+    alarmReqApply S a = alarmClear S (a.memberID, a.alarm) := by
+  unfold alarmReqApply; rw [if_neg (by rw [h1]; decide), if_pos h1]
+
+theorem alarmReqApply_nodup (S : AlarmSet) (a : apply.AlarmModel) (h : S.Nodup) : (alarmReqApply S a).Nodup := by
+  unfold alarmReqApply
+  split
+  · split
+    · exact h
+    · exact alarmRaise_nodup _ _ h
+  · split
+    · exact alarmClear_nodup _ _ h
+    · exact h
+
+/-- **Every alarm of the set is `NOSPACE`** (#89): the alarms a deployment of ours may raise. -/
+def CorruptionCheck.noSpaceOnly (al : AlarmSet) : Prop := ∀ p ∈ al, p.2 = alarmTyNoSpace
+
+theorem CorruptionCheck.noSpaceOnly_nil : CorruptionCheck.noSpaceOnly [] := by intro p hp; cases hp
+
+/-- A `NOSPACE` alarm raised, or any alarm cleared, keeps the set `NOSPACE` only. -/
+theorem CorruptionCheck.noSpaceOnly.raise {S : AlarmSet} (h : CorruptionCheck.noSpaceOnly S) (id : w64) :
+    CorruptionCheck.noSpaceOnly (alarmRaise S (id, alarmTyNoSpace)) := by
+  intro p hp
+  rcases (mem_alarmRaise _ _ _).1 hp with hp | rfl
+  · exact h p hp
+  · rfl
+
+theorem CorruptionCheck.noSpaceOnly.clear {S : AlarmSet} (h : CorruptionCheck.noSpaceOnly S) (q : w64 × w32) :
+    CorruptionCheck.noSpaceOnly (alarmClear S q) := fun p hp => h p ((mem_alarmClear _ _ _).1 hp).1
+
 namespace apply
 
 /-- **The rest buckets and the cluster's in-memory members** (see the file header): each rest
@@ -151,22 +213,164 @@ def restUpdateAttrs [GooseExts] (v3 : Bool) (a : MemberAttrModel) (r : RestM) : 
     let r1 : RestM := { r with mem := r.mem.insert a.memberID (m.withAttrs a) }
     if v3 then r1.putIn go!"members" (memberKey a.memberID) (memberEnc (m.withAttrs a)) else r1
 
+/-- **The alarm bucket after the alarm request `a`** (#89 step 3 P2, a1): `applierV3backend.Alarm`'s
+writes, `ACTIVATE` of a type other than `NONE` putting the pair's key with an empty value
+(`AlarmStore.Activate`'s `MustPutAlarm`, `schema/alarm.go`), `DEACTIVATE` deleting it (`Deactivate`'s
+`MustDeleteAlarm`), `GET` and any other action nothing. An `ACTIVATE` of a pair already raised and a
+`DEACTIVATE` of one not raised write nothing in Go; on the image `alarmBk S` the put and the delete are
+then the identity (`alarmBkStep_tie`). -/
+def alarmBkStep (a : AlarmModel) (b : backend.BktData) : backend.BktData :=
+  if a.action = alarmActActivate then
+    (if a.alarm = W32 0 then b else b.insert (alarmKey (a.memberID, a.alarm)) [])
+  else if a.action = alarmActDeactivate then b.delete (alarmKey (a.memberID, a.alarm))
+  else b
+
+/-- On the image of a set, the step is the image of the set's step. -/
+theorem alarmBkStep_tie (S : AlarmSet) (a : AlarmModel) :
+    alarmBkStep a (alarmBk S) = alarmBk (alarmReqApply S a) := by
+  unfold alarmBkStep alarmReqApply
+  split
+  · split
+    · rfl
+    · exact (alarmBk_raise S _).symm
+  · split
+    · exact (alarmBk_clear S _).symm
+    · rfl
+
+/-- **The rest state with the alarm bucket the image of `S`** (the alarm store's writes' effect,
+`isAlarmStore`). -/
+def restAlarmSet (r : RestM) (S : AlarmSet) : RestM :=
+  { r with bk := r.bk.insert go!"alarm" (alarmBk S) }
+
+/-- **`applierV3backend.Alarm(a)`'s effect on the rest state** (a1): the alarm bucket stepped. -/
+def restAlarm (a : AlarmModel) (r : RestM) : RestM :=
+  { r with bk := r.bk.insert go!"alarm" (alarmBkStep a ((r.bk.lookup go!"alarm").getD ∅)) }
+
+theorem restAlarmSet_lookup (r : RestM) (S : AlarmSet) :
+    (restAlarmSet r S).bk.lookup go!"alarm" = some (alarmBk S) := by
+  unfold restAlarmSet; exact GMap.lookup_insert _ _ _
+
+theorem restAlarmSet_lookup_ne (r : RestM) (S : AlarmSet) (n : GoString) (h : n ≠ go!"alarm") :
+    (restAlarmSet r S).bk.lookup n = r.bk.lookup n := by
+  unfold restAlarmSet; exact GMap.lookup_insert_ne _ _ (Ne.symm h)
+
+theorem restAlarmSet_mem (r : RestM) (S : AlarmSet) : (restAlarmSet r S).mem = r.mem := rfl
+
+theorem restAlarm_mem (a : AlarmModel) (r : RestM) : (restAlarm a r).mem = r.mem := rfl
+
+theorem restAlarm_lookup_ne (a : AlarmModel) (r : RestM) (n : GoString) (h : n ≠ go!"alarm") :
+    (restAlarm a r).bk.lookup n = r.bk.lookup n := by
+  unfold restAlarm; exact GMap.lookup_insert_ne _ _ (Ne.symm h)
+
+theorem restAlarm_isSome (a : AlarmModel) (r : RestM) (n : GoString)
+    (h : (r.bk.lookup n).isSome) : ((restAlarm a r).bk.lookup n).isSome := by
+  by_cases e : n = go!"alarm"
+  · subst e; unfold restAlarm; rw [GMap.lookup_insert]; rfl
+  · rw [restAlarm_lookup_ne a r n e]; exact h
+
+/-- At an alarm bucket that is the image of `S`, the request's step is the image of the set's step. -/
+theorem restAlarm_tie (a : AlarmModel) (r : RestM) (S : AlarmSet)
+    (h : r.bk.lookup go!"alarm" = some (alarmBk S)) :
+    restAlarm a r = restAlarmSet r (alarmReqApply S a) := by
+  unfold restAlarm restAlarmSet; rw [h, Option.getD_some, alarmBkStep_tie]
+
+/-- Putting back the image the alarm bucket already holds changes nothing. -/
+theorem restAlarmSet_self (r : RestM) (S : AlarmSet) (h : r.bk.lookup go!"alarm" = some (alarmBk S)) :
+    restAlarmSet r S = r := by
+  unfold restAlarmSet
+  congr 1
+  apply GMap.ext; intro n
+  by_cases e : n = go!"alarm"
+  · subst e; rw [GMap.lookup_insert, h]
+  · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)]
+
+/-- `dispatch`'s alarm arm on the rest state (a1): only with `v3` (`dispatch`'s `if !shouldApplyV3
+{ return nil }`, `uber_applier.go:130-132`, comes before its second `switch`), for a request
+`dispatch` sends to `Alarm` (`dispatchKind`).
+
+`Apply` skips a request that also has a field without side effect (`noSideEffect`: a range, a user or role get, the auth
+status) when nobody waits for it (`apply.go:51`), which this function does not model: it applies the alarm. No request in
+the log is so mixed: `rqOk`'s alarm arm (`alarmKindOk`) asks `noSideEffect rq = false`, and etcd's proposers send the alarm
+alone. (Found by the review of `bootstrap.wp_proofRestart`, 2026-12-24.) -/
+def restAlarmOf (rq : IRRModel) (v3 : Bool) (r : RestM) : RestM :=
+  if v3 = true ∧ dispatchKind rq = .alarm then
+    match rq.alarm with
+    | some a => restAlarm a r
+    | none => r
+  else r
+
+theorem restAlarmOf_mem (rq : IRRModel) (v3 : Bool) (r : RestM) : (restAlarmOf rq v3 r).mem = r.mem := by
+  unfold restAlarmOf; split
+  · split
+    · rfl
+    · rfl
+  · rfl
+
+theorem restAlarmOf_lookup_ne (rq : IRRModel) (v3 : Bool) (r : RestM) (n : GoString) (h : n ≠ go!"alarm") :
+    (restAlarmOf rq v3 r).bk.lookup n = r.bk.lookup n := by
+  unfold restAlarmOf; split
+  · split
+    · exact restAlarm_lookup_ne _ _ _ h
+    · rfl
+  · rfl
+
+theorem restAlarmOf_isSome (rq : IRRModel) (v3 : Bool) (r : RestM) (n : GoString)
+    (h : (r.bk.lookup n).isSome) : ((restAlarmOf rq v3 r).bk.lookup n).isSome := by
+  unfold restAlarmOf; split
+  · split
+    · exact restAlarm_isSome _ _ _ h
+    · exact h
+  · exact h
+
+theorem restAlarmOf_noV3 (rq : IRRModel) (r : RestM) : restAlarmOf rq false r = r := by
+  unfold restAlarmOf; simp
+
+theorem restAlarmOf_other (rq : IRRModel) (v3 : Bool) (r : RestM) (h : dispatchKind rq ≠ .alarm) :
+    restAlarmOf rq v3 r = r := by
+  unfold restAlarmOf; rw [if_neg (fun h' => h h'.2)]
+
 /-- **What `dispatch(rq, v3)` does to the rest buckets and the members** (see the file header):
 the cluster version's and the member attributes' requests (`dispatch`'s first two cases, in its
-order: `dispatchKind`); nothing else (the writers it does not reach take `AEnv.RW`). -/
+order: `dispatchKind`), and (#89 step 3 P2, a1) with `v3` an alarm request's write of the alarm
+bucket (`restAlarmOf`); nothing else (the writers it does not reach take `AEnv.RW`). -/
 def restAfter [GooseExts] (rq : IRRModel) (v3 : Bool) (r : RestM) : RestM :=
   match rq.clusterVersionSet with
   | some v => restSetVersion v3 v r
   | none =>
     match rq.clusterMemberAttrSet with
     | some a => restUpdateAttrs v3 a r
-    | none => r
+    | none => restAlarmOf rq v3 r
 
 /-- A request of another kind leaves them. -/
 theorem restAfter_other [GooseExts] (rq : IRRModel) (v3 : Bool) (r : RestM)
-    (h1 : rq.clusterVersionSet = none) (h2 : rq.clusterMemberAttrSet = none) :
+    (h1 : rq.clusterVersionSet = none) (h2 : rq.clusterMemberAttrSet = none)
+    (h3 : dispatchKind rq ≠ .alarm) :
     restAfter rq v3 r = r := by
-  unfold restAfter; rw [h1, h2]
+  unfold restAfter; rw [h1, h2]; exact restAlarmOf_other rq v3 r h3
+
+/-- Without `v3` only the cluster's requests write (`dispatch`'s first `switch`). -/
+theorem restAfter_noAlarm_noV3 [GooseExts] (rq : IRRModel) (r : RestM)
+    (h1 : rq.clusterVersionSet = none) (h2 : rq.clusterMemberAttrSet = none) :
+    restAfter rq false r = r := by
+  unfold restAfter; rw [h1, h2]; exact restAlarmOf_noV3 rq r
+
+theorem dispatchKind_alarm_cluster {rq : IRRModel} (h : dispatchKind rq = .alarm) :
+    rq.clusterVersionSet = none ∧ rq.clusterMemberAttrSet = none := by
+  constructor
+  · cases e : rq.clusterVersionSet
+    · rfl
+    · simp [dispatchKind, e] at h
+  · cases e : rq.clusterMemberAttrSet
+    · rfl
+    · cases e' : rq.clusterVersionSet <;> simp [dispatchKind, e, e'] at h
+
+/-- **An alarm request with `v3`** writes the alarm bucket (`restAlarm`). -/
+theorem restAfter_alarm [GooseExts] (rq : IRRModel) (a : AlarmModel) (r : RestM)
+    (h : dispatchKind rq = .alarm) (ha : rq.alarm = some a) :
+    restAfter rq true r = restAlarm a r := by
+  obtain ⟨h1, h2⟩ := dispatchKind_alarm_cluster h
+  unfold restAfter restAlarmOf; rw [h1, h2]; simp only
+  rw [if_pos (by simp [h]), ha]
 
 /-- **A cluster method's request** (`ClusterVersionSet`, `ClusterMemberAttrSet`,
 `DowngradeInfoSet`), as a value. -/

@@ -1,0 +1,20 @@
+# (real start-up, 2026-12-24) OTLP's common messages, types and names only but its package
+# initializer: the variables with initializers, but those skipped below.
+translate = ["!*", "_"]
+imports = ["!*", "google.golang.org/protobuf/reflect/protoreflect", "google.golang.org/protobuf/runtime/protoimpl"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true
+
+# The `init` function (common.pb.go:666-667, the file descriptor's registration) trusted: a model that does nothing
+# (TrustedCode/go_opentelemetry_io/proto/otlp/common/v1.lean), as wrapperspb's and etcdserverpb's (etcd-grove#32; the gap etcd-grove#57 records).
+trusted = ["init.0"]
+
+# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`, mit-pdos/etcd-grove#23).
+# goose refuses a reference to one from translated code, so no verified code reads them.
+[[skip]]
+names = ["file_opentelemetry_proto_common_v1_common_proto_msgTypes", "file_opentelemetry_proto_common_v1_common_proto_goTypes", "file_opentelemetry_proto_common_v1_common_proto_depIdxs"]
+reason = """
+Literals: composite literals and allocations of constants, with no call. Each terminates, cannot panic
+and has no effect beyond its variable. The package's `init`, whose model does nothing, writes each of them
+(it sets tables to nil or fills them), so a translated variable would hold a value Go's does not."""

@@ -19,7 +19,7 @@
 trusted = ["stuck"]
 translate = ["!*", "codecMu", "codec", "SetCodec", "getCodec", "marshalAny", "Marshal", "Unmarshal",
   "valid", "skipSpace", "isSpace", "scanDone", "scanMore", "NewEncoder", "Encoder.Encode",
-  "NewDecoder", "Decoder.Decode", "Decoder.readValue", "Decoder.badStart", "Decoder.fetch",
+  "NewDecoder", "decoderCodec", "Decoder.Decode", "Decoder.readValue", "Decoder.badStart", "Decoder.fetch",
   "endsInNumber", "SyntaxError.Error", "elemCodec", "ptrCodec", "validBy", "unmarshalElems",
   "isNull", "unmarshalPtr", "unmarshalSlice", "jsonKind", "marshalElems", "nesting", "maxNesting"]
 imports = ["!*", "sync", "io", "reflect"]

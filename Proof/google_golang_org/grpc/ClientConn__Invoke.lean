@@ -40,8 +40,11 @@ whose description is not a handler's. The deposit goes to at most one run, as be
 connection, dispatched once; transparent retry only of a refused, undispatched stream; no retry
 policy (`grpcResolverAt`); an error can return while the run is still pending or running (test T2).
 Reviewed in `notes/axiom-review/s2-interface.md` (until S2's interface: the deposit was the
-registration `isGrpcRpcAt` at the address's server, paired with the model `Serve`'s `acceptRun`). -/
-axiom grpc.ClientConn.Invoke.wp_proof [_root_.Perennial.errors.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)
+registration `isGrpcRpcAt` at the address's server, paired with the model `Serve`'s `acceptRun`).
+(2026-12-23, #91) It takes the reflection and clock extensions: the translated body's operations on them have
+no step without them (`notes/specs-only/ledger.md`). -/
+axiom grpc.ClientConn.Invoke.wp_proof [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)
 
 end proof
 

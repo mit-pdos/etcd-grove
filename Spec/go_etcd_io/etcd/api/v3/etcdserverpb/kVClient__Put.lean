@@ -6,6 +6,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
 public import Proof.go_etcd_io.etcd.client.v3.KVRequestCodec
+public import Proof.go_etcd_io.etcd.client.v3.Forward.Outcome
 
 @[expose] public section
 
@@ -28,11 +29,12 @@ for a metadata-indexed spec `Spec` the server registered for the method (since 2
 plan's E3zc; a plain one is `GrpcSpec.md`) and the caller's `Φ` at every metadata an attempt may
 deliver (`attemptPre`): `Invoke` of
 `"/etcdserverpb.KV/Put"` with `grpc.StaticMethod()` before the options, into a new
-`*PutResponse`: the call's answer (`putCallOut`, the run's `Φ`), at an error the caller's error
+`*PutResponse`: the call's answer (`putCallOutFor fwd`, the run's `Φ`), at an error the caller's error
 outcome `Ψe` (`ifcErrOutA`, whose direct part since 2026-12-22; as `kVClient.Range`'s since kvscw, #84, 2026-12-06); the request comes back. The
 request has no unknown fields (a struct literal) and its encoding is below `grpcMsgMax` (2026-10-30:
 grpc marshals before it checks a size, `grpcInvokerOk`). -/
-abbrev kVClient.Put.spec : Prop :=
+abbrev kVClient.Put.specWith
+    (post : (PutRespM → IProp GF) → Loc → GoInterface → IProp GF) : Prop :=
   ∀ (kc conn : Loc) (addr : List GoString) (Spec : GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse)
     (Φ : PutRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (inp : Loc) (req : etcdserverpb.PutRequest) (k v : GoString) (opts : GoSlice)
@@ -44,8 +46,12 @@ abbrev kVClient.Put.spec : Prop :=
       ⌜req.unknownFields' = slice.nil ∧ (pbPutRequestU (GF := GF)).wireLen (putReqOp req k v) < grpcMsgMax⌝) }}
     (App (App (App (Val (kc @!! go.GoType.PointerType etcdserverpb.kVClient.ty @!! go!"Put"))
       (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((∃ req' : etcdserverpb.PutRequest, inp ↦ req') ∗ putCallOut Φ resp err ∗
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((∃ req' : etcdserverpb.PutRequest, inp ↦ req') ∗ post Φ resp err ∗
       (⌜err ≠ GoInterface.nil⌝ -∗ ifcErrOutA go!"/etcdserverpb.KV/Put" addr Ψe err)) }}
+
+abbrev kVClient.Put.specFor (fwd : Bool) : Prop := kVClient.Put.specWith (GF := GF) (putCallOutFor fwd)
+
+abbrev kVClient.Put.spec : Prop := kVClient.Put.specWith (GF := GF) putCallOut
 
 end spec
 

@@ -6,12 +6,17 @@ appended; then `src`'s unknown fields appended; `memberPromoteRespMergeC`.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.MemberPromoteResponse__PbModelMergeFrom
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader__PbModelMergeFrom
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.Member__PbModelMergeFrom
 public import Proof.go_etcd_io.raft.v3.PbEncLoop
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -5.7% of this module's CPU (2026-12-24; notes/STATUS.md, "Build performance (2026-12-24)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

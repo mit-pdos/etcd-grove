@@ -20,6 +20,8 @@ no lens, slot, keep or overlay:
 Defs tier: every callee spec is a hypothesis. -/
 module
 
+public import Spec.fmt.ErrorfErr
+public import Spec.errors.ErrOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.Ops
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.C12ReadTxReal
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.BootRestartG
@@ -895,6 +897,71 @@ structure walkR.callees : Prop where
   hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)
   hBCSSlot : bcsSlotCallees (GF := GF) (hG := hG)
 
+/-- `walkR.callees` with predicates of the errors: `E` of those the walk wraps, `Er` of those it returns (p2-su-err), and the
+premise `T` of the peer `TLSInfo` of `NewRoundTripper`'s error (p2-mainlibs, 2026-12-28). -/
+structure walkR.calleesErr (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (E Er : GoInterface → IProp GF) : Prop where
+  hWith : ∀ cfg (Q : IProp GF), runProbeErr E cfg Q → clusterWithRunErr Er cfg Q
+  hClus : ∀ cfg (Q : IProp GF), clusterWithRunErr Er cfg Q → clusterRunErr Er cfg Q
+  hStor : walkR.storage (GF := GF) (hG := hG)
+  hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG)
+  hBCS : buildConfStateFromV3store.spec (GF := GF) (hG := hG)
+  hGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG)
+  hGT : raftpb.SnapshotMetadata.GetTerm.specCC (GF := GF) (hG := hG)
+  hCSS : raftpb.ConfState.String.spec (GF := GF) (hG := hG)
+  hRaft : bootstrapRaft.spec (GF := GF) (hG := hG)
+  hRows : bootClusterRowsR.spec (GF := GF) (hG := hG)
+  hClose : bootstrappedBackend.Close.spec (GF := GF) (hG := hG)
+  hMemberDir : config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG)
+  hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG)
+  hPDT : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG)
+  hNRT : rafthttp.NewRoundTripper.specErrT T Er (GF := GF) (hG := hG)
+  hBytes : go_humanize.Bytes.spec (GF := GF) (hG := hG)
+  hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)
+  hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG)
+  hUint : zap.Uint.spec (GF := GF) (hG := hG)
+  hUint64 : zap.Uint64.spec (GF := GF) (hG := hG)
+  hStr : zap.String.spec (GF := GF) (hG := hG)
+  hInt : zap.Int'.spec (GF := GF) (hG := hG)
+  hErr : zap.Error.spec (GF := GF) (hG := hG)
+  hWrap : fmt.ErrorfWrap.specErr E Er (GF := GF) (hG := hG)
+  hIDStrP : types.ID.String.spec (GF := GF) (hG := hG)
+  hGCh : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG)
+  hGTh : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG)
+  hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)
+  hBCSSlot : bcsSlotCallees (GF := GF) (hG := hG)
+
+theorem walkR.callees.toErr (h : walkR.callees (GF := GF) (hG := hG)) :
+    walkR.calleesErr (fun _ => True) fmtErrorOk errNe (GF := GF) (hG := hG) where
+  hWith := h.hWith
+  hClus := h.hClus
+  hStor := h.hStor
+  hFin := h.hFin
+  hBCS := h.hBCS
+  hGI := h.hGI
+  hGT := h.hGT
+  hCSS := h.hCSS
+  hRaft := h.hRaft
+  hRows := h.hRows
+  hClose := h.hClose
+  hMemberDir := h.hMemberDir
+  hWALDir := h.hWALDir
+  hPDT := h.hPDT
+  hNRT := fun tls dt htls _ => h.hNRT tls dt htls
+  hBytes := h.hBytes
+  hWarn := h.hWarn
+  hInfo := h.hInfo
+  hUint := h.hUint
+  hUint64 := h.hUint64
+  hStr := h.hStr
+  hInt := h.hInt
+  hErr := h.hErr
+  hWrap := fmt.ErrorfWrap.specErr_errNe h.hWrap
+  hIDStrP := h.hIDStrP
+  hGCh := h.hGCh
+  hGTh := h.hGTh
+  hSRT := h.hSRT
+  hBCSSlot := h.hBCSSlot
+
 
 /-- **`bootstrap(cfg)` at a restart over the restart walk's hypotheses** (I-W, I-B, I-R, I-S, I-CU; pieces 2-4; the
 port of `bootstrap.wp_restartKeptG` onto `RestartHyps`, see the file header). Premises: the walk's plain callees
@@ -953,8 +1020,8 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
               imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
               (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                 ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-              claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A⌝ ∗
+              (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk D)⌝ ∗
             srvRLogLb ⟨γ, [], W64 0⟩ A ∗
             mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
             (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
@@ -1420,8 +1487,8 @@ theorem bootstrap.wp_restartWalkQ [inj : go.BasicIntoValInj]
               imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
               (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                 ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-              claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A⌝ ∗
+              (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk D)⌝ ∗
             srvRLogLb ⟨γ, [], W64 0⟩ A ∗
             mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
             (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
@@ -1890,8 +1957,8 @@ theorem bootstrap.wp_restartWalkQS [inj : go.BasicIntoValInj]
               imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
               (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                 ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-              claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A⌝ ∗
+              (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk D)⌝ ∗
             srvRLogLb ⟨γ, [], W64 0⟩ A ∗
             mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
             (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗

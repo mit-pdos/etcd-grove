@@ -21,12 +21,13 @@ variable [go_etcd_io.bbolt.Assumptions]
 
 /-- Name the writer's transaction bound and image size before forking. Both halves
 carry the same measurement, even if the writer starts before Size. -/
-theorem snapOpenQ_measure (sp : Loc) (D : Data) (γ : GName) (q : Qp) :
-    snapOpenQ (GF := GF) sp D γ q ⊢ ∃ T size : Nat, ⧖ T ∗
+theorem snapOpenQ_measure (sp : Loc) (D : Data) (γ : GName) (q : Qp)
+    (F : IProp GF := threadTokFrom 1) :
+    snapOpenQ (GF := GF) sp D γ q F ⊢ ∃ T size : Nat, ⧖ T ∗
       ⌜0 < size ∧ size ≤ bbolt.boltMaxMapSize⌝ ∗
-      measuredShare sp D γ q.half T size ∗ measuredShare sp D γ q.half T size := by
+      measuredShare sp D γ q.half T size F ∗ measuredShare sp D γ q.half T size F := by
   iintro H
-  icases snapOpenQ_le sp D γ q $$ H with ⟨%T, #HT, Hs⟩
+  icases snapOpenQ_le sp D γ q F $$ H with ⟨%T, #HT, Hs⟩
   iunfold snapOpenLe at Hs
   icases Hs with ⟨%tx, %γd, #Ha, Hg, Hl, #Hle⟩
   icases (ghostVar_split_half (GF := GF) γ q (tx, γd)).1 $$ Hg with ⟨Hg1, Hg2⟩

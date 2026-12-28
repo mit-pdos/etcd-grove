@@ -317,8 +317,9 @@ noncomputable def InBucket.IncSequence.impl [GooseExts] [GoGlobalContext] : val 
   (Lam BAnon
   (Seq (App (Val exceptionDo)
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType InBucket.ty)))) (Var "b"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef InBucket.ty go!"sequence"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InBucket.ty)))) (Var "b")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef InBucket.ty go!"sequence"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InBucket.ty)))) (Var "b"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef InBucket.ty go!"sequence"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InBucket.ty)))) (Var "b")))) (Val #(W64 1)))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1))))))))))
   (Val #()))))
 
 /-- go: bucket.go:48:20 -/
@@ -1088,8 +1089,9 @@ noncomputable def Meta.IncTxid.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam BAnon
   (Seq (App (Val exceptionDo)
   (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Meta.ty)))) (Var "m"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Meta.ty go!"txid"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Meta.ty)))) (Var "m")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore Txid.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Meta.ty go!"txid"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Meta.ty)))) (Var "m"))) (App (Val (GoInstruction (GoOp GoPlus Txid.ty))) (Pair (App (Val (GoInstruction (GoLoad Txid.ty))) (App (Val (GoInstruction (StructFieldRef Meta.ty go!"txid"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Meta.ty)))) (Var "m")))) (Val #(W64 1)))))))))
+  (App (Val (GoInstruction (GoStore Txid.ty))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus Txid.ty))) (Pair (App (Val (GoInstruction (GoLoad Txid.ty))) (Var "$l0")) (Val #(W64 1))))))))))
   (Val #()))))
 
 /-- go: meta.go:142:16 -/
@@ -1098,8 +1100,9 @@ noncomputable def Meta.DecTxid.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam BAnon
   (Seq (App (Val exceptionDo)
   (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Meta.ty)))) (Var "m"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Meta.ty go!"txid"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Meta.ty)))) (Var "m")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore Txid.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Meta.ty go!"txid"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Meta.ty)))) (Var "m"))) (App (Val (GoInstruction (GoOp GoSub Txid.ty))) (Pair (App (Val (GoInstruction (GoLoad Txid.ty))) (App (Val (GoInstruction (StructFieldRef Meta.ty go!"txid"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Meta.ty)))) (Var "m")))) (Val #(W64 1)))))))))
+  (App (Val (GoInstruction (GoStore Txid.ty))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub Txid.ty))) (Pair (App (Val (GoInstruction (GoLoad Txid.ty))) (Var "$l0")) (Val #(W64 1))))))))))
   (Val #()))))
 
 /-- go: meta.go:146:16 -/

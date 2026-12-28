@@ -2196,6 +2196,7 @@ noncomputable def clientStream.bufferForRetryLocked.impl [GooseExts] [GoGlobalCo
   (Let "op" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType csAttempt.ty)] false [go.error]))))) (Var "op"))
   (Let "sz" (App (Val (GoInstruction (GoAlloc go.int))) (Var "sz"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef clientStream.ty go!"replayBufferSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType clientStream.ty)))) (Var "cs")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType replayOp.ty)))) (App (Val (GoInstruction (StructFieldRef clientStream.ty go!"replayBuffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType clientStream.ty)))) (Var "cs"))))
@@ -2218,7 +2219,7 @@ noncomputable def clientStream.bufferForRetryLocked.impl [GooseExts] [GoGlobalCo
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef clientStream.ty go!"replayBufferSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType clientStream.ty)))) (Var "cs"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef clientStream.ty go!"replayBufferSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType clientStream.ty)))) (Var "cs")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "sz"))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (Var "sz")))))))))))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef clientStream.ty go!"committed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType clientStream.ty)))) (Var "cs"))))
   (App (Val doReturn)
   (Val #()))

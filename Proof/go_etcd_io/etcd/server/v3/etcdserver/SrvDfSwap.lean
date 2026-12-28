@@ -32,7 +32,7 @@ variable (s : Loc) (E : apply.AEnv GF) (γs : GName) (path : GoString)
 /-- Take the backend path and permit before moving the snapshot into place.
 The cell keeps the entire field until publication, excluding readers. -/
 theorem srvDfCell_swapBegin :
-    srvDfCell s E.γbe E.γlv γs path Tn P true ∗ bemuP s E.γbe E.γlv 1 ∗ srvBeOwnLent s E lw ∗ £ 1 ⊢
+    srvDfCellQ s E.γbe E.γlv γs path Tn P true ∗ bemuP s E.γbe E.γlv 1 ∗ srvBeOwnLent s E lw ∗ £ 1 ⊢
       |={⊤}=> ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
         dghostVar γs (.own (1 : Qp).half) false ∗
         dghostVar E.γbe (.own (1 : Qp).half) (bkKey d) ∗
@@ -78,7 +78,7 @@ theorem srvDfCell_swapBegin :
 /-- Republish the writer and path together with the new backend stock.
 The two invariants must be open at once to exclude a checked-out monitor. -/
 theorem srvDfCell_swapEnd (γp : WTNames) (d d' : mvcc.KBReal) :
-    srvDfCell s E.γbe E.γlv γs path Tn P true ∗ srvWTPool E γp ∗
+    srvDfCellQ s E.γbe E.γlv γs path Tn P true ∗ srvWTPool E γp ∗
       dghostVar γs (.own (1 : Qp).half) false ∗
       dghostVar E.γbe (.own (1 : Qp).half) (bkKey d) ∗
       dghostVar E.γlv (.own (1 : Qp).half) false ∗
@@ -93,12 +93,12 @@ theorem srvDfCell_swapEnd (γp : WTNames) (d d' : mvcc.KBReal) :
 
   iintro ⟨#Hdf, #Hp, Hs, Hg, Hlv, #Hbe, Hpath, HT, HP, #Hro', #Hs', Hrt', HoN, Hlc, Hlc2⟩
   iunfold srvWTPool at Hp
-  iinv Hp with ⟨%a, %d2, >Ha, >Hg3, #Hs2, >Hc, Hrt⟩ Hclose
+  iinv Hp with ⟨%a, %d2, >Ha, >Hg3, -, >Hc, Hrt⟩ Hclose
   icombine Hg Hg3 gives %Hag2
   obtain ⟨-, Hk2⟩ := Hag2
   rw [← Hk2]
   icombine Hg3 Hg as Hg
-  iunfold srvDfCell at Hdf
+  iunfold srvDfCellQ at Hdf
   have Hdisj := srvDfN_srvWTN
   iinv Hdf with Hb Hclose4
   imod lc_fupd_elim_later (E := (⊤ ∖ ↑srvWTN) ∖ ↑srvDfN) $$ Hlc2 Hb with Hb
@@ -112,7 +112,7 @@ theorem srvDfCell_swapEnd (γp : WTNames) (d d' : mvcc.KBReal) :
     Subtype.ext (by simp only [Qp.val_add, Qp.val_half, Qp.val_one]; grind)
   rw [hq1]
   imod lc_fupd_elim_later (E := (⊤ \ ↑srvWTN) \ ↑srvDfN) $$ Hlc Hrt with Hrt
-  icases Hrt with (Hrt | ⟨%q, Hq, -⟩)
+  icases Hrt with (⟨Hrt, Hmo⟩ | ⟨%q, Hq, -⟩)
   rotate_left
   · iexfalso
     icombine Hg Hq gives %Hv
@@ -150,11 +150,13 @@ theorem srvDfCell_swapEnd (γp : WTNames) (d d' : mvcc.KBReal) :
   imod Hclose4 $$ [HgD Hs Hpath HT HP] with -
   · inext; iunfold srvDfBody; iexists d'; iframe HgD; ileft; iframe Hbe Hs HT HP
     iExactEq Hpath; rfl
-  imod Hclose $$ [Ha HgW Hc Hrt'] with -
+  imod Hclose $$ [Ha HgW Hc Hrt' Hmo] with -
   · inext
     iexists a, d'
     iframe Ha HgW Hs' Hc
-    ileft; iexact Hrt'
+    isplitr
+    · iapply srvWTBk_of_ro $$ Hro'
+    ileft; iframe Hrt' Hmo
   imodintro
 
   rw [← (bkKey_eq Hk4).2]

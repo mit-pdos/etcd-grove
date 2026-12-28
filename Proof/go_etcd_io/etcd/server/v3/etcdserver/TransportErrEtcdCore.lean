@@ -5,7 +5,7 @@ The trust boundary: net/http's errors hold no `rpctypes.EtcdError` (#99, 2026-12
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HashKVPeerDefs
-public import Proof.net.http.Preds
+public import Proof.net.http.TransportErrPreds
 
 @[expose] public section
 
@@ -57,11 +57,11 @@ and a cancel through `Request.Cancel`, a body cut mid-way or timed out, a bad ho
 by a general one once Perennial has per-allocation provenance for error values (`notes/perennial-changes.md`).
 Pinned to the type assumptions of `EtcdError` and its `codes.Code` field (`ComparableTarget`'s `==` and
 `CheckComparable` at `EtcdError.ty` are theirs). Stated over the literal record of the sealed predicates
-(`http.httpPredsLit`, pin gate G-6); the old statement is the theorem `transportErrEtcdTree_law_holds`. -/
+(`http.httpTransportErrLit`, pin gate G-6); the old statement is the theorem `transportErrEtcdTree_law_holds`. -/
 axiom transportErrEtcdTree_okP
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.TypeAssumptions]
     [_root_.Perennial.google_golang_org.grpc.codes.Code.TypeAssumptions] :
-    transportErrEtcdTree_specP (httpPredsLit : http.HttpPreds GF)
+    transportErrEtcdTree_specP (httpTransportErrLit : http.HttpPreds GF)
 
 /-- `transportErrEtcdTree_okP` at the law's statement, `transportErrEtcdTree.law` (`rfl` of the predicates). -/
 theorem transportErrEtcdTree_law_holds

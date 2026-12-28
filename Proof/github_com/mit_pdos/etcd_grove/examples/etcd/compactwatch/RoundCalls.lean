@@ -37,7 +37,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- **`cli.Get(ctx, k)` on the `*kv` `api` of `New`'s client, after round `i`'s put fired** (see the file
 header): `nil` and a reply whose first key-value's value is `val`, at a revision at least a lower
 bound `r` of the rounds' state's (the read-side law, 2026-11-02, `roundsInv_revLb`); or an error. -/
-theorem client_Get_round [HasExt reflectExt] (api : Loc) (ep : GoString) (E : apply.AEnv GF)
+theorem client_Get_round [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ep : GoString) (E : apply.AEnv GF)
     (γr : ReadNames) (γf γl γv : GName) (keys : List GoString) (val : GoString) (i : Nat)
     (k : GoString) (hk : keys[i]? = some k) (r : Nat) (c cid mid : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (sl : GoSlice) (F : mvcc.Log)
@@ -79,7 +79,7 @@ theorem client_Get_round [HasExt reflectExt] (api : Loc) (ep : GoString) (E : ap
 
 /-- **`cli.Get(ctx, k)` on the `*kv` `api` of `New`'s client, after a lower bound `r` of the rounds' state**
 (C3's watch side, 2026-11-02): `nil` and a reply at a revision at least `r`; or an error. -/
-theorem client_Get_rev [HasExt reflectExt] (api : Loc) (ep : GoString) (E : apply.AEnv GF)
+theorem client_Get_rev [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ep : GoString) (E : apply.AEnv GF)
     (γr : ReadNames) (γf γl γv : GName) (keys : List GoString) (val : GoString) (k : GoString)
     (r : Nat) (c cid mid : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (sl : GoSlice) (F : mvcc.Log)
@@ -116,7 +116,7 @@ theorem client_Get_rev [HasExt reflectExt] (api : Loc) (ep : GoString) (E : appl
   · iright
     ipureintro; exact Herr
 
-theorem client_Get_rev_law_holds [HasExt reflectExt] : client_Get_rev.law (GF := GF) (hG := hG) :=
+theorem client_Get_rev_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_Get_rev.law (GF := GF) (hG := hG) :=
   client_Get_rev
 
 end e2e

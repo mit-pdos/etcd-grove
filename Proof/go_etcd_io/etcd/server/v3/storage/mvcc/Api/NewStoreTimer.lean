@@ -1059,9 +1059,8 @@ theorem mvcc.NewStore.wp_proofT
   isplitl [Hret0]; · iexact Hret0
   isplitr [HmusR HrevsR HCrevl]
   rotate_left
-  · iunfold mvcc.revLentI
+  · iunfold mvcc.revStockI
     iexists «$r0_ptr»; rw [hγapi]; iframe HCl0 HCrevl
-    simp only [Bool.false_eq_true, ↓reduceIte]
     iunfold mvcc.revSlotsAll
     iapply mvcc.rep_revSlot; iframe HmusR HrevsR
   iunfold mvcc.api.newClientT

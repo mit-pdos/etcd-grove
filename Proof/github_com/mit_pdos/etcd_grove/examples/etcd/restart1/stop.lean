@@ -33,9 +33,9 @@ theorem stop.wp_proof
     (wp_AppliedIndex : EtcdServer.AppliedIndex.spec (GF := GF) (hG := hG))
     (wp_HardStop : EtcdServer.HardStop.spec (GF := GF) (hG := hG)) :
     stop.spec (GF := GF) (hG := hG) := by
-  intro s E Ea ρ id dd γn Hb1 Hsc
-  wp_start as ⟨#Hai, #Hdd, -, Hsr, Hrds, #Hpao⟩
-  icases srvStopRight_dd s E _ ρ id dd _ $$ [$Hsr $Hdd] with ⟨%Hdd', Hsr⟩
+  intro s γg E Ea ρ id dd γn Hb1 Hsc
+  wp_start as ⟨#Hai, #Hdd, -, Hsr, #Hpao⟩
+  icases srvStopRight_dd s γg E _ ρ id dd _ $$ [$Hsr $Hdd] with ⟨%Hdd', Hsr⟩
   subst Hdd'
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
@@ -57,14 +57,14 @@ theorem stop.wp_proof
   have Hba : ρ.rd.raft.raft.boot.length ≤ uint.nat v := by
     word
   -- `s.HardStop()`
-  wp_apply (wp_HardStop s E ρ.rd.raft.raft ρ id (memberDataDir name)) $$ [Hsr Hrds] as Himg
+  wp_apply (wp_HardStop s γg E ρ.rd.raft.raft ρ id (memberDataDir name)) $$ [Hsr] as Himg
   · iframe Hsr
-    iapply srvStopReq_intro s E ρ (memberDataDir name) Hsc
+    iapply srvStopReq_intro s E ρ (memberDataDir name)
     isplitr
     · iapply srvBootApplied_of_applied ρ v Hba $$ Hv
-    isplitr
-    · iexact Hdd
-    iexact Hrds
+    iexact Hdd
+  iunfold srvStopImage at Himg
+  ihave Himg := Himg $$ %Hsc
   iapply HΦ
   iapply etcdstart.memberRestartRes_intro0
   iframe Himg Hpao

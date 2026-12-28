@@ -94,7 +94,7 @@ abbrev EtcdServer.snapshot.spec
       srvSnapStor ms γs γr nk ai at' ∗ srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗
       -- (restart S6a; d4-hSC lentstart) `Release`'s directory at the removal facts `Rm`, the facts below `ai`
       -- supplied after the commit, the supply's resource `Rt`
-      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt Own Cb Hn ∗
+      srvSnapDirR γn.node γn.id s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt Own Cb Hn ∗
       -- (2026-10-31) `ep.confState` the applied members' at `ai` (C2, member-start lead 17: from the generation's
       -- `k0` recovered boot members; until then the voters'), the entry at `ai` frozen at `at'`
       epCsCfg γr k0 ai cs ∗ srvFrozenTerm γs ai at' ∗

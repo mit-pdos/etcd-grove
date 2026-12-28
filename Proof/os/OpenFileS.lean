@@ -8,6 +8,7 @@ the claim names the new file, and the retry opens it (`wp_osOpenFileS`).
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Proof.os.ErrorOk
 public import Spec.os.OpenFileS
 public import GooseLang.Ext.Fs.NoErrSpecsOpenFile
@@ -45,7 +46,7 @@ private theorem os.OpenFile.wp_proofNoneCreateSnc (d b : GoString) (flag : w64) 
         ((∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
-         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err) }} := by
+         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ errReadableOrNil err) }} := by
   obtain ⟨rfl, i0, hi0⟩ := hq
   dsimp only [osCrOwn]
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
@@ -101,7 +102,7 @@ private theorem os.OpenFile.wp_proofNoneCreateSnc (d b : GoString) (flag : w64) 
           try wp_auto
           wp_apply os.modelErrno.wp_proof
           try wp_auto
-          wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+          wp_apply modelPathError_osErr (errReadable (GF := GF) (hG := hG)) _ _ e he0 $$ Hsys as %pe #Hok
           try wp_auto
           wp_for_post
           iapply HΦ
@@ -113,7 +114,7 @@ private theorem os.OpenFile.wp_proofNoneCreateSnc (d b : GoString) (flag : w64) 
           iright
           isplitr
           · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-          iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+          iapply (errReadableOrNil_of _) $$ Hok
       · iright
         iexists none
         isplitl [Hw]
@@ -177,7 +178,7 @@ private theorem os.OpenFile.wp_proofNoneCreateSnc (d b : GoString) (flag : w64) 
         try wp_auto
         wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+        wp_apply modelPathError_osErr (errReadable (GF := GF) (hG := hG)) _ _ e he0 $$ Hsys as %pe #Hok
         try wp_auto
         wp_for_post
         iapply HΦ
@@ -189,7 +190,7 @@ private theorem os.OpenFile.wp_proofNoneCreateSnc (d b : GoString) (flag : w64) 
         iright
         isplitr
         · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-        iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+        iapply (errReadableOrNil_of _) $$ Hok
 
 /-- `os.OpenFile.specCreateSnc` without the error witness (session S6: a helper of the proof below; B4-R (C1′),
 2026-12-05: over `osAUnc`). -/
@@ -208,7 +209,7 @@ private abbrev os.OpenFile.tripleOldCreateSnc : Prop :=
         ((∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
-         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err) }}
+         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ errReadableOrNil err) }}
 
 private theorem os.OpenFile.wp_proofOldCreateSnc : os.OpenFile.tripleOldCreateSnc (GF := GF) (hG := hG) := by
   intro d b flag perm R j N dq h qo r qc Q hfl hcr htr hpm hb hN hnd hq
@@ -279,7 +280,7 @@ private theorem os.OpenFile.wp_proofOldCreateSnc : os.OpenFile.tripleOldCreateSn
           try wp_auto
           wp_apply os.modelErrno.wp_proof
           try wp_auto
-          wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+          wp_apply modelPathError_osErr (errReadable (GF := GF) (hG := hG)) _ _ e he0 $$ Hsys as %pe #Hok
           try wp_auto
           wp_for_post
           iapply HΦ
@@ -289,7 +290,7 @@ private theorem os.OpenFile.wp_proofOldCreateSnc : os.OpenFile.tripleOldCreateSn
           iright
           isplitr
           · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-          iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+          iapply (errReadableOrNil_of _) $$ Hok
       · iright
         iexists none
         isplitl [Hr']
@@ -356,7 +357,7 @@ private theorem os.OpenFile.wp_proofOldCreateSnc : os.OpenFile.tripleOldCreateSn
         try wp_auto
         wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+        wp_apply modelPathError_osErr (errReadable (GF := GF) (hG := hG)) _ _ e he0 $$ Hsys as %pe #Hok
         try wp_auto
         wp_for_post
         iapply HΦ
@@ -364,7 +365,7 @@ private theorem os.OpenFile.wp_proofOldCreateSnc : os.OpenFile.tripleOldCreateSn
         iright
         isplitr
         · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-        iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+        iapply (errReadableOrNil_of _) $$ Hok
       · obtain ⟨rfl, hfd0⟩ := he
         try wp_auto
         os_newfile
@@ -421,7 +422,7 @@ private theorem os.OpenFile.wp_proofOldCreateSnc : os.OpenFile.tripleOldCreateSn
         try wp_auto
         wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+        wp_apply modelPathError_osErr (errReadable (GF := GF) (hG := hG)) _ _ e he0 $$ Hsys as %pe #Hok
         try wp_auto
         wp_for_post
         iapply HΦ
@@ -431,7 +432,7 @@ private theorem os.OpenFile.wp_proofOldCreateSnc : os.OpenFile.tripleOldCreateSn
         iright
         isplitr
         · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-        iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+        iapply (errReadableOrNil_of _) $$ Hok
   · obtain ⟨x, sx, i⟩ := xs
     have hi : (h.log x (crEnt j b i sx) (<[b := .file i]> h.cur)).cur !! b = some (.file i) := by
       simp only [NamesH.log]; exact GMap.lookup_insert _ _ _
@@ -497,7 +498,7 @@ private theorem os.OpenFile.wp_proofOldCreateSnc : os.OpenFile.tripleOldCreateSn
       try wp_auto
       wp_apply os.modelErrno.wp_proof
       try wp_auto
-      wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+      wp_apply modelPathError_osErr (errReadable (GF := GF) (hG := hG)) _ _ e he0 $$ Hsys as %pe #Hok
       try wp_auto
       wp_for_post
       iapply HΦ
@@ -505,7 +506,7 @@ private theorem os.OpenFile.wp_proofOldCreateSnc : os.OpenFile.tripleOldCreateSn
       iright
       isplitr
       · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-      iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+      iapply (errReadableOrNil_of _) $$ Hok
 
 /-- `os.OpenFile.specCreateS` over a semantics with no errors (the former `os.OpenFile.specCreateSNoErr`). -/
 private abbrev os.OpenFile.tripleNECreateS : Prop :=

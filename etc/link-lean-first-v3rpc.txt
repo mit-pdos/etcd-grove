@@ -61,6 +61,7 @@ LeaseServer__LeaseLeases: =_root_.Perennial.errors.wp_Is togRPCError header__fil
 # auth-mediation M3 (2026-11-21): `kvServer.RangeStream`, over the server's `RangeStream` (linked
 # in the server's Link: `@`) with the stream wrapped (`headerFillingRangeStream.Send`).
 EtcdServer__RangeStream: @
+EtcdServer__StopServing: @
 kvServer__RangeStream: checkRangeStreamRequest togRPCError headerFillingRangeStream__Send EtcdServer__RangeStream
 #
 # Unit P3b: the server end of the gRPC boundary (notes/decisions.md, "The server end of the gRPC
@@ -69,12 +70,11 @@ kvServer__RangeStream: checkRangeStreamRequest togRPCError headerFillingRangeStr
 # their contracts are premises, `InvGrpc.lean`); the quota wrapper (quota.go); the unary
 # interceptors (interceptor.go, util.go's `isRPCSupportedForLearner`). The server's getters are
 # linked in the server's Link (`@`; since 2026-10-26 also `IsMemberExist`, `IsLearner`, over the
-# cluster's). Trust boundary (axioms): the apply package's
-# `storage.NewBackendQuota` (under `apply.backendUnderQuota`; since audit B3 no `EtcdServer.Alarm`),
+# cluster's). `storage.NewBackendQuota` is linked in the apply package's Link. Trust boundary (axioms):
 # prometheus's `CounterVec.WithLabelValues`, and
 # `logUnaryRequestStats` (zap, peer, proto.Size). `utf8.ValidString` is proved (2026-10-26; until
 # then an axiom), over `utf8.word`; `metadata.MD.Get` (2026-11-18; until then an axiom), over
-# `strings.ToLower`'s (an axiom); `metadata.FromIncomingContext` (2026-12-02, until then an axiom), likewise. otel's `trace.WithAttributes` and `attribute.{String,Int64,Bool}`
+# `strings.ToLower`'s; `metadata.FromIncomingContext` (2026-12-02, until then an axiom), likewise. otel's `trace.WithAttributes` and `attribute.{String,Int64,Bool}`
 # below are proved over their real bodies (2026-11-18); `api.IsCapabilityEnabled` (2026-11-23, until then
 # an axiom), over `api`'s pool of `enableMapMu`'s reader slots (`CapPool.lean`).
 _KV_Put_Handler:
@@ -123,7 +123,6 @@ EtcdServer__Backend: @
 EtcdServer__MemberID: @
 EtcdServer__Leader: @
 metadata_FromIncomingContext: strings_ToLower
-storage_NewBackendQuota:
 EtcdServer__IsMemberExist: @
 EtcdServer__IsLearner: @
 api_IsCapabilityEnabled:
@@ -134,9 +133,9 @@ utf8_ValidString: utf8_word
 prometheus_CounterVec__WithLabelValues:
 logUnaryRequestStats:
 isRPCSupportedForLearner:
-newBackendQuota: EtcdServer__Logger EtcdServer__Backend storage_NewBackendQuota
+newBackendQuota: EtcdServer__Logger EtcdServer__Backend =_root_.Perennial.EtcdGrove.apply.storage.wp_NewBackendQuota
 NewQuotaKVServer: NewKVServer
-quotaAlarmer__check: newBackendQuota
+quotaAlarmer__check: newBackendQuota EtcdServer__MemberID EtcdServer__Alarm
 quotaKVServer__Put: quotaAlarmer__check
 quotaKVServer__Txn: quotaAlarmer__check
 newLogUnaryInterceptor: EtcdServer__Logger logUnaryRequestStats
@@ -238,6 +237,7 @@ grpc_ChainStreamInterceptor:
 grpc_MaxRecvMsgSize:
 grpc_MaxSendMsgSize:
 grpc_MaxConcurrentStreams:
+grpc_WaitForHandlers:
 # (W1, 2026-11-26) `NewServer` and `RegisterService` proved over the model's bodies, with their
 # callees (grpc's internal stats and event, the chain builders, `register` and its helpers)
 stats_NewCombinedHandler:
@@ -356,7 +356,7 @@ maintenanceServer__Defragment: zap_Logger__Info zap_Logger__Warn zap_Error healt
 maintenanceServer__MoveLeader: EtcdServer__MemberID header__fill togRPCError
 newHealthNotifier: healthNotifier__startServe EtcdServer__Logger EtcdServer__FeatureEnabled
 getServerMetrics: prometheus_NewServerMetrics prometheus_WithServerHandlingTimeHistogram prometheus_Register zap_Logger__Warn zap_Error
-Server: grpc_CustomCodec grpc_StatsHandler otelgrpc_NewServerHandler grpc_ChainUnaryInterceptor grpc_ChainStreamInterceptor grpc_MaxRecvMsgSize grpc_MaxSendMsgSize grpc_MaxConcurrentStreams grpc_NewServer getServerMetrics newLogUnaryInterceptor prometheus_ServerMetrics__UnaryServerInterceptor newUnaryInterceptor prometheus_ServerMetrics__StreamServerInterceptor newStreamInterceptor config_ServerConfig__MaxRequestBytesWithOverhead NewQuotaKVServer RegisterKVServer NewWatchServer RegisterWatchServer NewQuotaLeaseServer RegisterLeaseServer NewClusterServer RegisterClusterServer NewAuthServer RegisterAuthServer health_NewServer newHealthNotifier grpc_health_v1_RegisterHealthServer NewMaintenanceServer RegisterMaintenanceServer prometheus_ServerMetrics__InitializeMetrics
+Server: grpc_CustomCodec grpc_StatsHandler otelgrpc_NewServerHandler grpc_ChainUnaryInterceptor grpc_ChainStreamInterceptor grpc_MaxRecvMsgSize grpc_MaxSendMsgSize grpc_MaxConcurrentStreams grpc_WaitForHandlers grpc_NewServer EtcdServer__StopServing getServerMetrics newLogUnaryInterceptor prometheus_ServerMetrics__UnaryServerInterceptor newUnaryInterceptor prometheus_ServerMetrics__StreamServerInterceptor newStreamInterceptor config_ServerConfig__MaxRequestBytesWithOverhead NewQuotaKVServer RegisterKVServer NewWatchServer RegisterWatchServer NewQuotaLeaseServer RegisterLeaseServer NewClusterServer RegisterClusterServer NewAuthServer RegisterAuthServer health_NewServer newHealthNotifier grpc_health_v1_RegisterHealthServer NewMaintenanceServer RegisterMaintenanceServer prometheus_ServerMetrics__InitializeMetrics
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
 pool_Pool__Put:

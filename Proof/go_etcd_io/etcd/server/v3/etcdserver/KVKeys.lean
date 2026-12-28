@@ -11,6 +11,7 @@ put. Lean-first (no Rocq counterpart); the structure of `KVModelRestore.lean`'s 
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVModelDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TxnCostBound
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LogLemmas
 
 @[expose] public section
@@ -66,6 +67,13 @@ theorem entryPutsOk_of_data [GooseExts] (e : EntryModel) (d : List w8) (rq : app
   rw [hd, hdec] at h
   cases h
   exact hk.2
+
+/-- **An admitted entry's request has short puts and a transaction that fits the quota's `int`** (#89 step 3: the
+second from the first's bound on the data, `irrDecode_rqTxnFits`). -/
+theorem entryPutsOk_fits [GooseExts] {m : EntryModel} (hm : entryPutsOk m) (ht : m.typ = W32 0) (hd : m.data ≠ [])
+    {rq : apply.IRRModel} (hdec : apply.irrDecode m.data = some rq) :
+    apply.irrPutsLe etcdKeyMax rq ∧ apply.rqTxnFits rq :=
+  ⟨(hm ht hd).2 rq hdec, irrDecode_rqTxnFits hdec (by have := (hm ht hd).1; omega)⟩
 
 /-- A conf change has short keys (it carries no request). -/
 theorem entryPutsOk_conf [GooseExts] (e : EntryModel) (h : e.typ ≠ W32 0) : entryPutsOk e :=

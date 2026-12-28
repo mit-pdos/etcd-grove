@@ -34,15 +34,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.leasehttp.Assumptions]
 
 /-- **`TimeToLiveHTTP(ctx, id, keys, url, rt)`**: asks the member at `url`'s host for lease `id`'s
 time to live. The result is one of:
-- `nil`, with the decoded reply: an owned `*LeaseInternalResponse` holding `c`, whose
-  `LeaseTimeToLiveResponse` and its `Header` are set, of lease `id`, unknown fields valid;
+- `nil`, with the decoded reply: an owned `*LeaseInternalResponse` holding `c`, its sub-messages owned too, whose
+  `LeaseTimeToLiveResponse` and its `Header` are set, of lease `id`, unknown fields valid, its encoding a byte slice's
+  (below `2 ^ 63`);
 - `nil` and the lessor's `ErrLeaseNotFound` (the member's `404`; `applyErrIs`);
 - `nil` and an error `errors.Is` does not find to be `ErrLeaseNotFound` (`notLeaseNotFound`).
 
-**The host's protocol.** `url` is `http://host/leases/internal` (`urlOf`, as `leaseTimeToLive` builds it
-from a member's peer URL), and the host's protocol `P` (`httpProtoAt`) answers the lease paths
-(`leaseProtoOk`). A `200` at this path is decodable (`ttlProtoOk`); `raftProto` meets both
-(`raftProto_leaseProtoOk`, `raftProto_ttlProtoOk`).
+**The host's protocol.** `url` is the literal `"http://" ++ host ++ "/leases/internal"`, as `leaseTimeToLive` builds it
+from a member's peer URL (`url + leasehttp.LeaseInternalPrefix`), and the host's protocol `P` (`httpProtoAt`) streams no request to the lease paths
+(`leaseNoStream`). A `200` at this path is decodable (`ttlProtoOk`); `raftProto` meets both
+(`raftProto_leaseNoStream`, `raftProto_ttlProtoOk`). A reply and `ErrLeaseNotFound` come with the fact that the host
+answered so (`ttlAnswered`).
 
 **The request.** The round tripper is the peers' (`transport.peerRtOk`: a `*http.Transport`, a round tripper
 of every network). The context is `ClientDo`'s, `doReq`'s facts (`ctxDoneErr`, `netCtxOk`,
@@ -63,18 +65,18 @@ gives a source for it (ledger). -/
 abbrev leasehttp.TimeToLiveHTTP.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (keys : Bool)
     (url host : GoString) (rt : GoInterface) (P : http.Proto GF),
-  url = http.urlOf host leaseInternalPath → http.urlHostOk host →
-  leasehttp.leaseProtoOk P → leasehttp.ttlProtoOk P →
+  url = go!"http://" ++ host ++ leaseInternalPath → http.urlHostOk host →
+  leasehttp.leaseNoStream P → leasehttp.ttlProtoOk P →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp ∗
       v3rpc.ctxDoneErr ctx cd ∗ http.netCtxOk ctx ∗ v3rpc.ctxCauseOk ctx ∗
       transport.peerRtOk rt ∗ http.httpProtoAt host P }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.lease.leasehttp.TimeToLiveHTTP))
       (Val #(GoInterface.ok ctx))) (Val #id)) (Val #keys)) (Val #url)) (Val #rt))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-      (⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.LeaseIntRespC, EtcdPb.leaseIntRespOwnC resp c ∗
-          ⌜EtcdPb.leaseIntRespUfValid c ∧
-            ∃ t h, c.ttlResp = some t ∧ t.header = some h ∧ t.id = id⌝) ∨
-      (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err) ∨
+      (⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.LeaseIntRespC, EtcdPb.leaseIntRespDecC resp c ∗
+          ⌜EtcdPb.leaseIntRespUfValid c ∧ EtcdPb.leaseIntRespSize c < 2 ^ 63 ∧
+            ∃ t h, c.ttlResp = some t ∧ t.header = some h ∧ t.id = id⌝ ∗ leasehttp.ttlAnswered P) ∨
+      (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ leasehttp.ttlAnswered P) ∨
       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ leasehttp.notLeaseNotFound err) }}
 
 end spec

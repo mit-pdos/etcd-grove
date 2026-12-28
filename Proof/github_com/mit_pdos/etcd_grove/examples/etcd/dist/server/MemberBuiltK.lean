@@ -10,12 +10,9 @@ member's rows at a mode `K`, with the built server already in `Start`'s form:
 
 * `memberBuiltLK K …`: `memberBuiltL`'s rows, the built row `∃ Er at₀ c₀ x₀ γa, isServerBuiltC (.on γa) …
   (rnWalTokLM K …)` with `E.authMode = .on γa` and `ρ.rd.kv.au = false`, and no stop keep (the slot is made before; at `K = false` by `memberBuiltL_K`);
-* `etcdstart.memberUpLK K …` (in `MemberLessor.lean` since P4-9, beside `memberUpL`, for `Serve_dist.specCanon`):
-  `memberUpL`'s rows, the stop right at `Start`'s request `srvStopReqK K … w` (some `w`); at `K = false` it is
-  `memberUpL` (`memberUpLK_false`, `memberUpL_K`). **At `K = true` it is not `memberUpL`**: the stop right's
-  channel carries `srvStopReq ∗ token w`, and nothing turns it into `memberUpL`'s (`srvStopReq` alone);
-* `memberBuiltLK_split`: `memberBuiltL_split` at `K` (`memberUpLK_req`, `memberUpL_req`'s, is in `MemberLessor.lean`);
-* `wp_Start_builtLK`: `Start` at `K`, from `memberBuiltLK K` to `memberUpLK K`.
+* `memberBuiltLK_split`: `memberBuiltL_split` at `K`;
+* `wp_Start_builtLK`: `Start` at `K`, from `memberBuiltLK K` to `memberUpL`, or to `stopUp` for a caller that will stop the
+  member (2026-12-27; until then to `memberUpLK K`, whose stop right was at the request `srvStopReqK K`).
 -/
 module
 
@@ -53,7 +50,7 @@ def memberBuiltLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (l
       (γrn : RNNames GF) (b : GoInterface) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       (τ : SrvTr GF) (Er : RNEnv GF) (at₀ c₀ : w64) (x₀ : apply.ApplyKV) (γa : auth.AuthNames) (k0 : Nat),
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ ρ.rd.kv.au = false ∧ cfg.Logger' = lg ∧
-      (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
+      (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false ∧ cfg.EnableGRPCGateway' = false) ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
     srvWatchBuilt s E ∗
     isServerBuiltC (.on γa) s γA ci TM E ρ ρ.rd k0 Er γrn b (W64 0) at₀ c₀ x₀ N (rnWalTokLM K γrn (srvRAddr s)) ∗
@@ -107,7 +104,7 @@ def memberBuiltLR (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (�
       (γrn : RNNames GF) (b : GoInterface) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       (γk : GName) (τ : SrvTr GF) (γa : auth.AuthNames),
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ ρ.rd.kv.au = false ∧ cfg.Logger' = lg ∧
-      (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
+      (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false ∧ cfg.EnableGRPCGateway' = false) ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
     srvWatchBuilt s E ∗
     isServerBuiltM s γA ci TM E ρ ρ.rd
@@ -204,16 +201,18 @@ theorem memberBuiltLK_split (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.A
     · iexact Hnm
     iexact Hps
 
-/-- **`wp_Start_builtL` at `K`**: `Start.spec` at `K`, from `memberBuiltLK K` to `memberUpLK K`. -/
+/-- **`wp_Start_builtL` at `K`**: `Start.spec` at `K`, from `memberBuiltLK K` to `memberUpL`. (#102 item 6, 2026-12-27)
+`st`: the caller will stop the member instead of serving it (`stopUp`), at `K = false`, with its data directory's record.
+(At `K = true` the plain start's stop request carries the WAL's stop claim, which this row does not have.) -/
 theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG) (pool := true)) (K : Bool)
     (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (id : w64)
     (N : Nat) (sv : Bool) (HrbN : receiptBound GF ≤ N + 1) (m : lease.Mode) (γl : GName)
-    (Hrb48 : receiptBound GF ≤ 2 ^ 48) :
+    (Hrb48 : receiptBound GF ≤ 2 ^ 48) (st : Bool := false) (hst : st = true → K = false := by intro h; cases h) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        memberBuiltLK K s ρ E₀ lg γn id N sv m γl ∗ threadTok }}
+        memberBuiltLK K s ρ E₀ lg γn id N sv m γl ∗ (⌜st = true⌝ → ∃ dd : GoString, srvDataDir s dd) ∗ threadTok }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
-    {{ RET #(); memberUpLK K s ρ E₀ lg γn id m γl true ∗ srvReadyBoot s ρ }} := by
-  iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
+    {{ RET #(); (bif st then stopUp s ρ else memberUpL s ρ E₀ lg γn id m γl) ∗ srvReadyBoot s ρ }} := by
+  iintro %Φ ⟨#Psrv, Hmb, Hdir, Htok⟩ HΦ
   iunfold memberBuiltLK at Hmb
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %k0, %HE, #Hwb, Hsb, Hserve,
     Hsv, Hoff, Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, #Hcca⟩
@@ -221,9 +220,9 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
   ihave #HexReady := srvExpiryReady_off s E ρ (fun _ => hau)
-  have h' := wp_Start K s γA ci TM γa E ρ ρ.rd k0 Er γrn b (W64 0) at₀ c₀ x₀ N
+  have h' := wp_Start K (!st) s γA ci TM γa E ρ ρ.rd k0 Er γrn b (W64 0) at₀ c₀ x₀ N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
-  simp only [isServerBuiltCL_none, srvStopImgL_none, Option.isNone_none, ← srvStopRight_eq_G] at h'
+  simp only [isServerBuiltCL_none, srvStopImgL_none, Option.isNone_none] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid (.on γa) s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
     (rnWalTokLM K γrn (srvRAddr s)) $$ Hsb with ⟨Hsb, #HmidS, -⟩
@@ -239,29 +238,31 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   subst Hideq
   -- (#85 S3: an update after `Start` returns, to build the run pool)
   iapply wp_fupd
-  wp_apply h' $$ [Hoff Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, ⟨#Hlb, #Hrboot⟩, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
+  wp_apply h' $$ [Hoff Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, ⟨#Hlb, #Hrboot⟩, Hgo, Hlg3, Hsr, -, Hright⟩
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
-  icases srvStartReaders_onM s E ρ.rd $$ Hsr with ⟨Hrslots, ⟨#Hrp, #Hvp, #Hrvb⟩, -⟩
-  ihave Hright : ∃ (dd : GoString) (w : GName),
-      bif K then iprop(∃ Img : IProp GF, srvStopRightG s E ρ dd Img (srvStopReqK (true && K) s E ρ dd w))
-      else srvStopRight s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK (true && K) s E ρ dd w) $$ [Hright]
-  · iexists dd, γrn.wal.stop
-    cases K
-    · simp only [Bool.cond_false]
-      iexact Hright
-    · simp only [Bool.cond_true]
-      iexists srvDiskImage ρ.rd.raft.raft ρ γrn.id dd
-      have hE : srvStopRight (GF := GF) s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK (true && true) s E ρ dd γrn.wal.stop) ⊢
-          srvStopRightG s E ρ dd (srvDiskImage ρ.rd.raft.raft ρ γrn.id dd) (srvStopReqK (true && true) s E ρ dd γrn.wal.stop) := by
-        rw [srvStopRight_eq_G s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK (true && true) s E ρ dd γrn.wal.stop)]
-        all_goals exact .rfl
-      iapply hE
-      iexact Hright
+  icases srvStartReaders_onM s E ρ.rd $$ Hsr with ⟨Hrslots, ⟨#Hpools, #Hrvb⟩, -⟩
   imodintro
   iapply HΦ
   iframe Hrboot
-  iunfold memberUpLK
+  cases st
+  rotate_left
+  · -- the caller will stop it
+    obtain rfl := hst rfl
+    simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, Bool.cond_true, srvStopReqK, Bool.and_false, Bool.cond_false]
+    icases Hright with ⟨%γg, %dd, -, Hright⟩
+    ihave ⟨%ddr, #Hdir⟩ := Hdir $$ %trivial
+    ihave #Hl := srvLeaseRd_lessorRd s E m $$ Hlr
+    icases Hl with ⟨#Hl1, #Hl2⟩
+    iapply stopUp_intro s ρ E γw γg dd ddr
+    rw [show ρ.kv.au = false from hau]
+    iframe Hreq Hrd Hlb Hrvb Hpools Hcvo Hl1 Hl2 Hcca Hgo Hlg3 Hdir
+    isplitr
+    · iintro !> %h; cases h
+    iexact Hright
+  simp only [Bool.not_false, Bool.cond_false]
+  ihave ⟨#Hrp, #Hvp⟩ := (srvReqPools_never s E ρ.rd).1 $$ Hpools
+  iunfold memberUpL
   iexists E, cfg, γw
   isplitr
   · ipureintro; exact ⟨hagree, hau, ⟨γa, hγa⟩, hcl, hct, hcw, hγl, hmto⟩

@@ -50,15 +50,15 @@ theorem bootstrapSnapDirClean.wp_proof
     (wp_ZError : zap.Error.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hSync : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.spec (GF := GF) (hG := hG))
+      go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specErr errReadable (GF := GF) (hG := hG))
     (hSyncAbove : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRoot (GF := GF) (hG := hG))
+      go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRootErr errReadable (GF := GF) (hG := hG))
     (hStatAbove : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       os.Stat.specAboveRoot (GF := GF) (hG := hG))
     (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
     (wp_Abs : filepath.Abs.spec (GF := GF) (hG := hG))
     (wp_Close : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      os.File.Close.spec (GF := GF) (hG := hG))
+      os.File.Close.specErr errReadable (GF := GF) (hG := hG))
     (wp_Strings : sort.Strings.spec (GF := GF) (hG := hG))
     (wp_Ext : filepath.Ext.spec (GF := GF) (hG := hG))
     (wp_Errorf : fmt.ErrorfStrs.spec (GF := GF) (hG := hG))

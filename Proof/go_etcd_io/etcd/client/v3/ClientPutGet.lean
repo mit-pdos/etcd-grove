@@ -62,7 +62,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **`cli.Put(ctx, key, val)` by the client's `*kv` `api`** (`client_put_end_to_end` at `putAu_of_putGetInv`):
 `nil`, the reply and the put's flag; or an error. -/
-theorem client_Put_own [HasExt reflectExt] (api : Loc) (ep : GoString) (E : apply.AEnv GF)
+theorem client_Put_own [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ep : GoString) (E : apply.AEnv GF)
     (γr : ReadNames) (γf : GName) (cid mid : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice) (F : mvcc.Log)
     (hsz : opSizeOk (opPutModel key val [])) :
@@ -107,7 +107,7 @@ theorem client_Put_own [HasExt reflectExt] (api : Loc) (ep : GoString) (E : appl
 /-- **`cli.Put(ctx, key', val')` of another key by the client's `*kv` `api`** (2026-11-02, the restart
 plan's R2: `client_put_end_to_end` at `putOtherAu_of_putGetInv`, `key' ≠ key`): `nil`, or an error;
 `putGetInv`'s `key` keeps its value. -/
-theorem client_Put_other [HasExt reflectExt] (api : Loc) (ep : GoString) (E : apply.AEnv GF)
+theorem client_Put_other [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ep : GoString) (E : apply.AEnv GF)
     (γr : ReadNames) (γf : GName) (cid mid : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val key' val' : GoString) (hne : key' ≠ key)
     (sl : GoSlice) (F : mvcc.Log) (hsz : opSizeOk (opPutModel key' val' [])) :
@@ -135,7 +135,7 @@ theorem client_Put_other [HasExt reflectExt] (api : Loc) (ep : GoString) (E : ap
 
 /-- **`cli.Get(ctx, key)` by the client's `*kv` `api`, after its put fired** (`client_get_end_to_end`
 at `getAu_of_putGetInv`, then `client_get_value`): `nil` and a reply whose first key-value's value is `val`; or an error. -/
-theorem client_Get_own [HasExt reflectExt] (api : Loc) (ep : GoString) (E : apply.AEnv GF)
+theorem client_Get_own [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ep : GoString) (E : apply.AEnv GF)
     (γr : ReadNames) (γf : GName) (c cid mid : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice) (F : mvcc.Log)
     (hsz : opSizeOk (opGetModel key [])) :
@@ -227,7 +227,7 @@ theorem rangeReply_state_bnd (E : apply.AEnv GF) (γr : ReadNames) (c cid mid : 
 
 /-- `cli.Get(ctx, key)` by the `*kv` `api` of `New`'s client of the members `ms`, with a read update or none (see
 the file header). -/
-theorem client_Get_st [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
+theorem client_Get_st [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opGetModel key [])) :
@@ -290,16 +290,16 @@ theorem client_Get_st [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci
     · ipureintro; exact Herr.1
     · iexact Hke
 
-theorem client_Get_st_law_holds [HasExt reflectExt] : client_Get_st.law (GF := GF) (hG := hG) :=
+theorem client_Get_st_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_Get_st.law (GF := GF) (hG := hG) :=
   client_Get_st
 
-theorem client_range_any_law_holds [HasExt reflectExt] : client_range_any.law (GF := GF) (hG := hG) :=
+theorem client_range_any_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_range_any.law (GF := GF) (hG := hG) :=
   client_range_any
 
 /-- `cli.Put(ctx, key, val)` by the `*kv` `api` of `New`'s client of the members `ms` that sends a write at most
 once, with an update fired at most once, one per member (see the file header): `nil`, the reply's
 message and some member's `putReplied`; or an error. -/
-theorem client_Put_rep [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
+theorem client_Put_rep [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opPutModel key val [])) :
@@ -339,7 +339,7 @@ per member (the auth plan's E2h): the put may be delivered several times, so nei
 write-once premise nor refusal-free members are needed (the persistent case of
 `client_put_any`, E2d); `nil`, the reply's message and some member's `putReplied`; or an
 error. -/
-theorem client_Put_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
+theorem client_Put_any [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opPutModel key val [])) :
@@ -374,7 +374,7 @@ theorem client_Put_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (c
 /-- `cli.Put(ctx, key, val)` by the `*kv` `api` of `New`'s client of the members `ms` that sends a write at most
 once, with an update fired at most once, one per member (see the file header): `nil`, `Q σ` and
 the reply's header revision, the put's at `σ`; or an error. -/
-theorem client_Put_st [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
+theorem client_Put_st [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opPutModel key val [])) :
@@ -413,12 +413,12 @@ theorem client_Put_st [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci
     · ipureintro; exact Herr
     · iexact Hke
 
-theorem client_Put_st_law_holds [HasExt reflectExt] : client_Put_st.law (GF := GF) (hG := hG) :=
+theorem client_Put_st_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_Put_st.law (GF := GF) (hG := hG) :=
   client_Put_st
 
 /-- `cli.Delete(ctx, key)` by the `*kv` `api` of `New`'s client of the members `ms` that sends a write at most once,
 with an update fired at most once, one per member (see the file header). -/
-theorem client_Delete_st [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
+theorem client_Delete_st [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opDeleteModel key [])) :
@@ -468,7 +468,7 @@ theorem client_Delete_st [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) 
     · ipureintro; exact Herr.1
     · iexact Hke
 
-theorem client_Delete_st_law_holds [HasExt reflectExt] : client_Delete_st.law (GF := GF) (hG := hG) :=
+theorem client_Delete_st_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_Delete_st.law (GF := GF) (hG := hG) :=
   client_Delete_st
 
 /-- `cli.Txn(ctx)` by the `*kv` `api` of `New`'s client of the members `ms`: the builder, empty, made from the
@@ -515,7 +515,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 (`isKv`): `kv.Put.spec` (linked, `v3.kv.wp_Put`) with no options: the
 caller's update of `γ`'s state by the put (persistent if `dup`), and the reply as the state the
 update fired at says. -/
-theorem client_Put_kv [HasExt reflectExt] (api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
+theorem client_Put_kv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opPutModel key val [])) :
@@ -559,7 +559,7 @@ theorem client_Put_kv [HasExt reflectExt] (api : Loc) (γ : KVNames) (dup : Bool
     · ipureintro; exact Herr.1
     · iexact Hke
 
-theorem client_Put_kv_law_holds [HasExt reflectExt] : client_Put_kv.law (GF := GF) (hG := hG) :=
+theorem client_Put_kv_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_Put_kv.law (GF := GF) (hG := hG) :=
   client_Put_kv
 
 /-- **`cli.Compact(ctx, rev)` by the client's `*kv` `api`** (the client's `kv.Compact`, 2026-11-01;
@@ -567,7 +567,7 @@ as `client_Put_kv`): on a compacting cluster, at a revision
 past `0` at least the cluster's retention behind a revision the KV has reached (`kvRevLbZ`; at
 retention `0` a `Put`'s reply's `kvRevLb`), no options: `nil` and the reply's
 message, or a client error. -/
-theorem client_Compact_kv [HasExt reflectExt] (api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
+theorem client_Compact_kv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (rev : w64) (hr : 1 ≤ sint.Z rev) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         isKv api γ dup ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ kvRevLbZ γ (sint.Z rev + γ.cret) }}
@@ -584,7 +584,7 @@ theorem client_Compact_kv [HasExt reflectExt] (api : Loc) (γ : KVNames) (dup : 
   iframe Hlt
   iexact Hout
 
-theorem client_Compact_kv_law_holds [HasExt reflectExt] : client_Compact_kv.law (GF := GF) (hG := hG) :=
+theorem client_Compact_kv_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_Compact_kv.law (GF := GF) (hG := hG) :=
   client_Compact_kv
 
 /-- **`cli.Get(ctx, key, WithRev(rev))` by a client's `*kv` `api` of etcd's KV `γ`**
@@ -592,7 +592,7 @@ theorem client_Compact_kv_law_holds [HasExt reflectExt] : client_Compact_kv.law 
 reply's message `m` with the state `σ` the update fired at, `rev` at most its revision, `m`'s
 key-values the key's in `σ`'s store at the revision read (`readRev`: `rev`, or the current if
 `rev ≤ 0`); or a client error (a compacted revision's `ErrCompacted` among them). -/
-theorem client_Get_kv [HasExt reflectExt] (api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
+theorem client_Get_kv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key : GoString) (rev : w64) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opGetModel key [withRevM rev])) :
@@ -646,7 +646,7 @@ theorem client_Get_kv [HasExt reflectExt] (api : Loc) (γ : KVNames) (dup : Bool
     iframe Hke
     ipureintro; exact Herr
 
-theorem client_Get_kv_law_holds [HasExt reflectExt] : client_Get_kv.law (GF := GF) (hG := hG) :=
+theorem client_Get_kv_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_Get_kv.law (GF := GF) (hG := hG) :=
   client_Get_kv
 
 end kv_api

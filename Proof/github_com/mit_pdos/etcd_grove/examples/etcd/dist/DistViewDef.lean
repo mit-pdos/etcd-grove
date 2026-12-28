@@ -68,7 +68,7 @@ structure DistView [GooseExts] where
 /-- **The auth-off view at the KV names `γk`**, its lessor names a constant until P-L1 and its auth names a
 constant until P-A1's start (no contract reads either yet): a start's view (`ClusterNames.view`). -/
 def DistView.ofKV [GooseExts] (γk : KVNames) : DistView :=
-  ⟨γk, fun _ => 0, false, fun _ => ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩, fun _ _ => 0, fun _ _ => 0, none⟩
+  ⟨γk, fun _ => 0, false, fun _ => ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩, fun _ _ => 0, fun _ _ => 0, none⟩
 
 
 end etcd_dist

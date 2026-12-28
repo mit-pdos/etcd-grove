@@ -52,7 +52,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (P : Wa
           (match pd with
            | some _ => WalFs.walSyncedLb dir i (d.H.length + 1) ∗ WalFs.walLenLb w dir i (d.H.length + 1)
            | none => True)) ∨
-      (⌜err ≠ GoInterface.nil⌝ ∗ ∃ d : WalDur, Q d) }}
+      (⌜err ≠ GoInterface.nil⌝ ∗ errReadable err ∗ ∃ d : WalDur, Q d) }}
 
 end spec
 

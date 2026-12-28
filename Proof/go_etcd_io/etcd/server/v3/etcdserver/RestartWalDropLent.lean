@@ -208,7 +208,7 @@ handle `ReadAll` left with the pending drop `pd`, which is `walPendDrop Hs` of t
 (`walPendDrop_srvHist`), and the witness at a phase `o` whose rows hold the WAL (`walRowDrop` to `o'`). The update
 commits in both outcomes, so the witness comes back at `o'` in both. *Success*: the handle with no drop pending, and
 the history `d` the drop was appended to (read by the server as `Hs`) with, for a drop written, the synced and
-length bounds at `|d.H| + 1`. *Error*: nothing more (the handle lost, as the plain spec's). -/
+length bounds at `|d.H| + 1`. *Error*: one a program can read, nothing more (the handle lost, as the plain spec's). -/
 theorem wal.WAL.RecordSnapshotDrop.wp_filesLent
     (hRd : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (GF := GF) walSrvP walSrvMr)
@@ -227,7 +227,7 @@ theorem wal.WAL.RecordSnapshotDrop.wp_filesLent
               (match pd with
                | some _ => WalFs.walSyncedLb a.dir iw (d.H.length + 1) ∗ WalFs.walLenLb w a.dir iw (d.H.length + 1)
                | none => True)) ∨
-          ⌜err ≠ GoInterface.nil⌝) }}) := by
+          (⌜err ≠ GoInterface.nil⌝ ∗ errReadable err)) }}) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   subst hpd
   iintro %Φ ⟨#Hao, Hwfd, Hw, #Hlent⟩ HΦ
@@ -236,7 +236,7 @@ theorem wal.WAL.RecordSnapshotDrop.wp_filesLent
       (fun d => iprop(⌜walSrvHist d.H = Hs⌝ ∗ Wt o'))) $$ [Hwfd Hau] as %err Hdr
   · iframe; iframe #
   iapply HΦ
-  icases Hdr with (⟨%he, Hwfi, %d, ⟨%hd, Hw⟩, Hlb⟩ | ⟨%hne, %d, ⟨-, Hw⟩⟩)
+  icases Hdr with (⟨%he, Hwfi, %d, ⟨%hd, Hw⟩, Hlb⟩ | ⟨%hne, #Hrde, %d, ⟨-, Hw⟩⟩)
   · iframe Hw
     ileft
     iframe Hwfi
@@ -247,6 +247,7 @@ theorem wal.WAL.RecordSnapshotDrop.wp_filesLent
     ipureintro; exact hd
   · iframe Hw
     iright
+    iframe Hrde
     ipureintro; exact hne
 
 end spec

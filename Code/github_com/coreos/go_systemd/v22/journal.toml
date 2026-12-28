@@ -1,0 +1,6 @@
+# (real start-up, 2026-12-24) in etcdmain's import closure for its package initializer only (notes/real-startup-plan.md):
+# its variables (the socket's path, the cached connection and its `Once`); the functions names only
+# (journal logging is off in the deployment).
+translate = ["!*", "journalSocket", "unixConnPtr", "onceConn"]
+imports = ["*"]
+translate_types = true

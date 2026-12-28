@@ -52,7 +52,7 @@ abbrev newMember.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restartN ∗
       threadTok ∗ etcdstart.memberBuilt s ρ E₀ lg γn id N false ∗
       peer ↦*□ [etcdstart.httpURL peerAddr] ∗
-      http.httpAddrFree peerAddr ∗ http.httpProtoAtG peerAddr (raftProto (netRh γn)) }}
+      http.httpAddrFree peerAddr ∗ etcdstart.raftPeerAt γn peerAddr }}
     (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restartN.newMember))
       (Val #s)) (Val #name)) (Val #peer)) (Val #peerAddr)) (Val #client))
   {{ (m : Loc) (err : GoInterface), RET (PairV #m #err);
@@ -80,7 +80,7 @@ abbrev restartMember.spec : Prop :=
   etcdstart.addrFits peerAddr → etcdstart.addrFits client →
   -- (landing B1, 2026-12-23) the member's name within `NewServer`'s bound, as at a first start
   name.length ≤ 200 →
-  apply.backendUnderQuota → storage.diskOk →
+  storage.diskOk →
   -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restartN ∗

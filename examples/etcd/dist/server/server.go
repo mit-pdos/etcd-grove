@@ -2,7 +2,8 @@
 // (notes/etcd-dist-plan.md, §2). One process runs one member: Main builds the member from its
 // configuration (etcdstart's newServerMode, with the server configuration a parameter), starts it,
 // serves etcd's peer handler on its peer address, waits until it is ready, serves etcd's gRPC
-// API on its client address, and runs until the machine crashes. The same Main is the machine's
+// API on its client address, and runs until the machine crashes (a first start may instead stop
+// gracefully before it serves clients: Config.StopAfter). The same Main is the machine's
 // boot program after a crash: etcd's NewServer finds the member's WAL in its WAL area and restarts
 // the member from it (bootstrap's haveWAL path); the initial cluster's map and token are then
 // ignored by etcd.
@@ -15,6 +16,9 @@
 // model takes only from phase 7 S1 (U2); and rafthttp's client side (pipeline, stream, snapshot:
 // http.Transport.RoundTrip, chunked bodies) is phase 7 S5.
 //
+// Since 2026-12-24 the machine's program (MainDeployment) picks at random, at every boot, between Main
+// and etcd's own main (EtcdMain, etcdmain.go); why both, for now: MainDeploymentLogger.
+//
 // Nothing here is a copy of a driver's code: etcdstart's newServerMode is unexported and fixes the
 // snapshot and token-provider settings, so the configuration is built here (the same fields, the
 // examples' fixed values for the others: plan Q9).
@@ -26,6 +30,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/goose-lang/primitive"
 	"go.uber.org/zap"
 
 	"go.etcd.io/etcd/client/pkg/v3/types"
@@ -69,8 +74,11 @@ type Config struct {
 	CorruptCheckTime     int64
 	CompactHashCheckTime int64
 	InitialCorruptCheck  bool
+	Quota                int64 // the database's quota in bytes (etcd's --quota-backend-bytes); 0: etcd's default
 	// Use the blocking defrag implementation on this member.
 	BlockingDefrag bool
+	// Stop a first start gracefully, this many nanoseconds after it is ready (0: never).
+	StopAfter int64
 }
 
 // holdForever keeps the process alive: a member runs until its machine crashes.
@@ -91,7 +99,7 @@ func ConfigOf(d deployment.Deployment, i int) Config {
 		CompactorMode: d.Cfg.CompactorMode, Retention: d.Cfg.Retention, SnapCount: d.Cfg.SnapCount,
 		CatchUp: d.Cfg.CatchUp, Auth: d.Cfg.Auth, CorruptCheckTime: d.Cfg.CorruptCheckTime,
 		CompactHashCheckTime: d.Cfg.CompactHashCheckTime, InitialCorruptCheck: d.Cfg.InitialCorruptCheck,
-		BlockingDefrag: m.BlockingDefrag}
+		Quota: d.Cfg.Quota, BlockingDefrag: m.BlockingDefrag, StopAfter: m.StopAfter}
 }
 
 // MainDeployment is member i's machine of the deployment d (Lean: serverProg d i), with no logging
@@ -101,13 +109,27 @@ func MainDeployment(d deployment.Deployment, i int) {
 }
 
 // MainDeploymentLogger is member i's machine of the deployment d, logging to lg: if d is well
-// formed (deployment.WellFormed) and has a member i, MainLogger of member i's configuration
-// (ConfigOf); otherwise it returns at once.
+// formed (deployment.WellFormed) and has a member i, member i's configuration (ConfigOf) run either by
+// MainLogger, our own start of etcd, or by etcd's own main (EtcdMain), which logs its errors to standard
+// error, not to lg; otherwise it returns at once. The choice is made at every boot, so a member can crash
+// under one and recover under the other.
 func MainDeploymentLogger(d deployment.Deployment, i int, lg *zap.Logger) {
 	if deployment.WellFormed(d) != nil || i < 0 || i >= len(d.Members) {
 		return
 	}
-	MainLogger(ConfigOf(d, i), lg)
+	c := ConfigOf(d, i)
+	// TODO: run etcd's own main only, and remove MainLogger. For now a random choice between the two,
+	// because MainLogger checks one thing etcd's main does not: it panics if the initial corruption
+	// check fails, so the theorem rules that failure out. etcd's main logs the error and exits, which
+	// the theorem allows, so running it alone would lose the check.
+	// A member with a health address always runs MainLogger: etcd's main would serve /health only together
+	// with /metrics (--listen-metrics-urls), whose promhttp handler is not specified. Revisit once it is
+	// translated and proved.
+	if c.Health != "" || primitive.RandomUint64()%2 == 0 {
+		MainLogger(c, lg)
+		return
+	}
+	EtcdMain(c)
 }
 
 // MainBootOnly is member i's machine of the deployment d up to etcd's NewServer, for the boot-only
@@ -141,13 +163,13 @@ func MainBootOnly(d deployment.Deployment, i int) {
 
 // bootOnlyClass says whether d is of the boot-only theorem's class (theorem A's): auth off, no
 // auto-compactor (Retention 0), and no workload whose cluster grants leases (authLease, leaseCatchup,
-// leaseExpiry: Lean's lmOf d = .none).
+// leaseExpiry, locks, recipes, leasing: Lean's lmOf d = .none).
 func bootOnlyClass(d deployment.Deployment) bool {
 	if d.Cfg.Auth || d.Cfg.Retention != 0 {
 		return false
 	}
 	for _, w := range d.Workloads {
-		if w.Kind == deployment.AuthLease || w.Kind == deployment.LeaseCatchup || w.Kind == deployment.LeaseExpiry {
+		if w.Kind == deployment.AuthLease || w.Kind == deployment.LeaseCatchup || w.Kind == deployment.LeaseExpiry || w.Kind == deployment.Locks || w.Kind == deployment.Recipes || w.Kind == deployment.Leasing {
 			return false
 		}
 	}
@@ -180,6 +202,7 @@ func serverConfig(c Config, lg *zap.Logger) config.ServerConfig {
 		SnapshotCatchUpEntries:  c.CatchUp,
 		MaxTxnOps:               128,
 		MaxRequestBytes:         1536 * 1024,
+		QuotaBackendBytes:       c.Quota,
 		AutoCompactionMode:      mode,
 		AutoCompactionRetention: time.Duration(c.Retention),
 		Logger:                  lg,
@@ -281,8 +304,9 @@ func MainLogger(c Config, lg *zap.Logger) {
 	// etcd's health endpoints (/health, /livez, /readyz) on an address of their own, as embed's serveMetrics
 	// serves them at --listen-metrics-urls: started once the server is, before it is ready (a liveness probe
 	// is answered while the member still catches up). Not embed's: /metrics, on the same mux there.
+	var hl net.Listener // nil: no health endpoints
 	if c.Health != "" {
-		hl, err := net.Listen("tcp", c.Health)
+		hl, err = net.Listen("tcp", c.Health)
 		if err != nil {
 			return
 		}
@@ -296,6 +320,17 @@ func MainLogger(c Config, lg *zap.Logger) {
 	// embed waits the same way before serving clients). TODO(proof): whether the server's specs can
 	// give ReadyNotify this meaning (plan D6).
 	<-s.ReadyNotify()
+	// A graceful stop of a first start, before it serves clients: Stop hands leadership over if this
+	// member leads, joins the server's goroutines and closes the WAL and the backend. The machine's
+	// next crash restarts the member from what Stop left.
+	if !restart && c.StopAfter > 0 {
+		time.Sleep(time.Duration(c.StopAfter))
+		if hl != nil {
+			hl.Close()
+		}
+		s.Stop()
+		return
+	}
 	// etcd's gRPC API on the client address (etcdstart.Serve: insecure gRPC, no extra interceptor,
 	// the clients' keepalive pings allowed every 5 s, served on a goroutine). TODO(model):
 	// v3rpc.Server installs otelgrpc.NewServerHandler (phase 7 S1).

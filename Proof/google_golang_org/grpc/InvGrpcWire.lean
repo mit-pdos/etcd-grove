@@ -28,8 +28,8 @@ key with no values. `grpcMsgDecode` is `decodeGrpcMessage` (the
 `grpc-message` field's percent-decoding, `model_http_util.go`).
 
 **Addresses.** `grpcAddrAt a Svc` (persistent): `a`'s protocols are grpc's for `Svc` as the S2
-interface states them, the **opaque** `grpcCliPI Svc`/`grpcSrvPI Svc` (trusted text with no law,
-`notes/audit.md`; their intended reading is `grpcCliP Svc`/`grpcSrvP Svc`, which take their place
+interface states them, the **opaque** `grpcCliPI Svc`/`grpcSrvPI Svc` (trusted text; `grpcCliPI` has two laws,
+`InvGrpcDialOk.lean`, `grpcSrvPI` none; `notes/audit.md`; their intended reading is `grpcCliP Svc`/`grpcSrvP Svc`, which take their place
 once S2 and S3 prove `ClientConn.Invoke`, `NewStream` and `Server.Serve` over the model: over the defined protocols,
 a raw Go program could dial or listen on a grpc address and write or read the model's frames, a
 head with no data frame or a reader expecting `settingsBytes` of real HTTP/2, so an axiom over
@@ -489,6 +489,9 @@ structure GrpcStreamEntry (GF : BundledGFunctors) [GooseExts] where
 inductive GrpcSvcEntry (GF : BundledGFunctors) [GooseExts] where
   | unary (e : GrpcEntry GF)
   | stream (e : GrpcStreamEntry GF)
+  /-- Opt-in server streaming. The whole intercepted run certifies the
+  response list when it commits to an OK status. -/
+  | streamEnd (e : GrpcStreamEntry GF) (finish : StreamNames → List e.Wp.M → IProp GF)
 
 /-- **A service table**: the methods by full name (`"/etcdserverpb.KV/Put"`), unary and streaming
 (since phase 7, SW1). -/
@@ -497,8 +500,9 @@ abbrev GrpcSvc (GF : BundledGFunctors) [GooseExts] := GoString → Option (GrpcS
 /-- **What a dialer writes on a connection to an address serving `Svc`, as the S2 interface states
 it** (opaque until S2 proves `ClientConn.Invoke` and `Server.Serve` over the model; then `grpcCliP
 Svc` takes its place): the bytes grpc's own transport writes. Opaque so that no program but grpc's
-transport writes or learns anything of such a connection. Trusted text, with no law
-(`notes/audit.md`, beside `grpcRepliesFit`). -/
+transport writes a call on such a connection. Trusted text, with two laws (`InvGrpcDialOk.lean`):
+`grpcCliPI_preface` (it admits HTTP/2's client preface, so any program may write a prefix of it) and
+`grpcCliPI_first` (all it admits is a prefix of the preface or starts with it) (`notes/audit.md`). -/
 opaque grpcCliPI (Svc : GrpcSvc GF) : Net.Proto GF := fun _ _ => iprop(True)
 
 /-- **What an acceptor writes** (opaque, as `grpcCliPI`; intended reading `grpcSrvP Svc`). Trusted
@@ -555,6 +559,18 @@ content a client of `Up` meets after an update, and whose specification gives `S
     (□ ∀ md γ, spec₀ md γ (dn₀ md γ)) ∗
     (□ ∀ i m, Up i m ==∗ up₀ i m) ∗ (□ ∀ md γ Dn, spec₀ md γ Dn -∗ Spec md γ Dn))
 
+/-- The completion is part of the table entry. Ordinary streams cannot
+satisfy this registration by weakening their message specification. -/
+@[no_expose] def grpcStreamEndSvcAt (a name : GoString) (Wq Wp : ProtoWire) (Up : Nat → Wq.M → IProp GF)
+    (Spec : GrpcMd → StreamNames → (Nat → Wp.M → IProp GF) → IProp GF)
+    (finish : StreamNames → List Wp.M → IProp GF) : IProp GF :=
+  iprop(∃ (Svc : GrpcSvc GF) (up₀ : Nat → Wq.M → IProp GF)
+      (dn₀ : GrpcMd → StreamNames → Nat → Wp.M → IProp GF)
+      (spec₀ : GrpcMd → StreamNames → (Nat → Wp.M → IProp GF) → IProp GF),
+    grpcAddrAt (Gg := Gg) a Svc ∗ ⌜Svc name = some (.streamEnd ⟨Wq, Wp, up₀, dn₀, spec₀⟩ finish)⌝ ∗
+    (□ ∀ md γ, spec₀ md γ (dn₀ md γ)) ∗
+    (□ ∀ i m, Up i m ==∗ up₀ i m) ∗ (□ ∀ md γ Dn, spec₀ md γ Dn -∗ Spec md γ Dn))
+
 /-- **Every address a listener at `la` takes serves `Svc`** (persistent; D21, the wildcard form of
 `grpcAddrAt`, quepaxa-plain plan §9 axiom 10, 2026-12-01): the protocols of every valid address `la`
 takes (`lisAccepts`: `la` itself if it is valid, every valid address with its port if it is a
@@ -577,6 +593,10 @@ instance grpcSvcNRAt_persistent a name : Persistent (grpcSvcNRAt (Gg := Gg) a na
 instance grpcStreamSvcAt_persistent a name Wq Wp Up Spec :
     Persistent (grpcStreamSvcAt (Gg := Gg) a name Wq Wp Up Spec) := by
   unfold grpcStreamSvcAt; infer_instance
+
+instance grpcStreamEndSvcAt_persistent a name Wq Wp Up Spec finish :
+    Persistent (grpcStreamEndSvcAt (Gg := Gg) a name Wq Wp Up Spec finish) := by
+  unfold grpcStreamEndSvcAt; infer_instance
 
 end protos
 
@@ -670,9 +690,8 @@ theorem grpcAddrAt_slots (a : GoString) (Svc : GrpcSvc GF) :
 
 /-- **An address serving a table has its net protocols set** (persistent), at protocols left unnamed: a
 server's own `net.Listen` at its address (`net.Listen.specProto`; `etcdstart.Serve.specAt`, #84 part 2 step C).
-Existential so that grpc's opaque `grpcCliPI`/`grpcSrvPI` stay unnamed outside this module: what a holder can do
-with the protocols is only what `addrProto` at unknown protocols allows (listen, with the token lent and
-returned). -/
+Existential: a server that listens by `net.Listen` needs no more. `grpcAddrAt_lisAddrProto` (`InvGrpcListenOk.lean`)
+names them. -/
 theorem grpcAddrAt_proto (a : GoString) (Svc : GrpcSvc GF) :
     grpcAddrAt (Gg := Gg) a Svc ⊢ ∃ P P' : Net.Proto GF, addrProto (Gg := Gg) a P P' := by
   unfold grpcAddrAt
@@ -740,6 +759,28 @@ theorem grpcStreamSvcAt_of_addr (a name : GoString) (Svc : GrpcSvc GF) (Wq Wp : 
       grpcStreamSvcAt (Gg := Gg) a name Wq Wp up spec := by
   iintro ⟨#Ha, #Hs⟩
   unfold grpcStreamSvcAt
+  iexists Svc, up, dn, spec
+  iframe Ha Hs
+  isplitl []
+  · ipureintro; exact h
+  isplitl []
+  · imodintro
+    iintro %i %m HU
+    imodintro
+    iexact HU
+  · imodintro
+    iintro %md %γ %Dn HS
+    iexact HS
+
+theorem grpcStreamEndSvcAt_of_addr (a name : GoString) (Svc : GrpcSvc GF) (Wq Wp : ProtoWire)
+    (up : Nat → Wq.M → IProp GF) (dn : GrpcMd → StreamNames → Nat → Wp.M → IProp GF)
+    (spec : GrpcMd → StreamNames → (Nat → Wp.M → IProp GF) → IProp GF)
+    (finish : StreamNames → List Wp.M → IProp GF)
+    (h : Svc name = some (.streamEnd ⟨Wq, Wp, up, dn, spec⟩ finish)) :
+    grpcAddrAt (Gg := Gg) a Svc ∗ (□ ∀ md γ, spec md γ (dn md γ)) ⊢
+      grpcStreamEndSvcAt (Gg := Gg) a name Wq Wp up spec finish := by
+  iintro ⟨#Ha, #Hs⟩
+  unfold grpcStreamEndSvcAt
   iexists Svc, up, dn, spec
   iframe Ha Hs
   isplitl []

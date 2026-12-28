@@ -60,7 +60,9 @@ theorem arbDecision.wp_proof
   have h4 : 1 ≤ 4 ^ uint.nat depth := Nat.one_le_pow _ _ (by decide)
   wp_start
   wp_auto
-  wp_apply wp_Int63n as %x %Hx
+  ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
+  · iPkgInit
+  wp_apply wp_Int63n $$ [$Hrand] as %x %Hx
   · ipureintro; decide
   rcases int63n_5_cases x Hx with rfl | rfl | rfl | rfl | rfl
   · wp_auto
@@ -154,7 +156,9 @@ theorem arbDecision.wp_proof
     · rw [decide_eq_false hd0]
       wp_auto
       ihave Hu := ownBuilder_zero u_ptr authzNameMax $$ u
-      wp_apply wp_Int63n as %n %Hn
+      ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
+      · iPkgInit
+      wp_apply wp_Int63n $$ [$Hrand] as %n %Hn
       · ipureintro; decide
       (try wp_auto)
       have hdm : uint.nat (depth - W64 1) + 1 = uint.nat depth := by word

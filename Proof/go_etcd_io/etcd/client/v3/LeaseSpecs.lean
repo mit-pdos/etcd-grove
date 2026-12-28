@@ -190,6 +190,14 @@ def etcdLeaseGrantSpecOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γl
     GrpcSpecMd (GF := GF) pbLeaseGrantRequestU pbLeaseGrantResponse :=
   etcdLeaseGrantSpecOnW T E ρ γl
 
+/-- `etcdLeaseGrantSpecOn`'s caller owes the outcome at the no-space description (#89). -/
+theorem etcdLeaseGrantSpecOn_noSpace (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γl : GName) :
+    v3rpc.noSpaceOk (etcdLeaseGrantSpecOn (GF := GF) T E ρ γl) := by
+  intro md m Φ Ψe
+  unfold etcdLeaseGrantSpecOn etcdLeaseGrantSpecOnW
+  iintro ⟨#H, -⟩
+  iapply H
+
 end specsOn
 
 section specsOnHF
@@ -278,7 +286,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-! ### O2: monotonicity in the TLS and lease-TTL row facts (2026-11-23)
 
 Each lease table spec is antitone in `T` and monotone in `R`: a registration at the server's
-(`srvTLSId s`, `leaseTTLRow s γl`) serves a caller at the table's (`⌜tls = true⌝`, `⌜row = true⌝`)
+(`srvTLSId s`, `leaseTTLRow γg`) serves a caller at the table's (`⌜tls = true⌝`, `⌜row = true⌝`)
 when `□ (T1 -∗ T2)` and `□ (R2 -∗ R1)`. -/
 
 open Iris.ProofMode in

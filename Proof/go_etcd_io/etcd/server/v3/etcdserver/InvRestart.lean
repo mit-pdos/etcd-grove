@@ -39,6 +39,7 @@ defined: the stop's in R2b-2 and R2c, the image in R2c).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvStart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvReqRd
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvImage
 public import Spec.go_etcd_io.raft.v3.Api
@@ -62,6 +63,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 
@@ -239,6 +241,24 @@ theorem srvFilesRTA_snapPos (dd : GoString) (id : w64) (σ : StorContents) (Hs :
     ipureintro; exact hf.1.2.2.2.2.2.2.2.2
   exact persistent_entails_left h1
 
+/-- (2026-12-28) **A pure fact of `srvFilesRTA`, of `srvFilesRA`** (kept): the not-torn files are an instance. -/
+theorem srvFilesRA_pureRTA {φ : Prop} (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist)
+    (D : backend.Data) (a : WalA GF)
+    (h : srvFilesRTA (GF := GF) dd id σ Hs D a ⊢ srvFilesRTA dd id σ Hs D a ∗ ⌜φ⌝) :
+    srvFilesRA (GF := GF) dd id σ Hs D a ⊢ srvFilesRA dd id σ Hs D a ∗ ⌜φ⌝ :=
+  persistent_entails_left ((srvFilesRA_RTA dd id σ Hs D a).trans (h.trans sep_elim_right))
+
+/-- (2026-12-28) `srvFilesRTA_pure` at the not-torn files. -/
+theorem srvFilesRA_pure {φ : Prop} (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist)
+    (D : backend.Data) (a : WalA GF) (h : srvFilesCH (GF := GF) dd id σ Hs D ⊢ ⌜φ⌝) :
+    srvFilesRA (GF := GF) dd id σ Hs D a ⊢ srvFilesRA dd id σ Hs D a ∗ ⌜φ⌝ :=
+  srvFilesRA_pureRTA dd id σ Hs D a (srvFilesRTA_pure dd id σ Hs D a h)
+
+/-- (2026-12-28) `srvFilesRTA_snapPos` at the not-torn files. -/
+theorem srvFilesRA_snapPos (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : srvFilesRA (GF := GF) dd id σ Hs D a ⊢ srvFilesRA dd id σ Hs D a ∗ ⌜SnapPos Hs⌝ :=
+  srvFilesRA_pureRTA dd id σ Hs D a (srvFilesRTA_snapPos dd id σ Hs D a)
+
 /-- **The files of a member's data directory hold `σ` and `D`, as a crash or a stop leaves them**
 (`srvFiles` with the WAL's files `walFilesC`: without the WAL's synced mark at its whole history,
 which a crash keeps at the old mark (`walCrash`'s `m`); nothing on the restart path reads the mark).
@@ -410,8 +430,8 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
       imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧
       imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧
       -- (claim tie A3 G2(a), 2026-12-08) the stored claim is its log's (beside `imageRestAt`)
-      claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρ.rd.kv (ρ.rd.raft.pre ++ A)⌝ ∗
+      (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρ.rd.kv (ρ.rd.raft.pre ++ A) ∧ mvcc.svKeyOk D)⌝ ∗
     (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
     -- (keepfix (c) step 1, (b), 2026-11-28) the stored pair is a committed entry, or the index 0: what the
     -- stopped backend's lock resource said of its meta keys (`metaTMR`'s S5 row), the restart contracts' premise
@@ -429,9 +449,10 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
     -- and its dangling snapshot records valid snapshots of the cluster (`walDanglingValid`)
     -- (AR-10 graceful rows, 2026-12-03; etcd-grove-03's form, coordinator-E #50 7392699907) at a named WAL
     -- area `a`, with the area's share (the stopped WAL's, `srvStop.imagePart`'s), which the restart lends `bootstrap`
-    -- (AR-10 graceful rows, step 4, 2026-12-03) nothing purged, maybe torn (`srvFilesRTA`: `d.cut = 0`, what the
-    -- restart contract's post claims of the reopened WAL; a stop's files, `walFilesAt_walFilesRT`)
-    (∃ (Hs : WalHist) (a : WalA GF), srvFilesRTA dd id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
+    -- (AR-10 graceful rows, step 4, 2026-12-03) nothing purged (`d.cut = 0`, what the restart contract's post claims
+    -- of the reopened WAL) and (2026-12-28) not torn (`srvFilesRA`: a stop's `Close` recorded the incarnation clean,
+    -- `walFilesAt_walFilesR`)
+    (∃ (Hs : WalHist) (a : WalA GF), srvFilesRA dd id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
       walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
     -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) the data and member directories as a restart's
     -- `TouchDirAll`s take them (the stop's slot's, `srvStop.imagePart`), which the restart hands `bootstrap`
@@ -451,6 +472,8 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
       -- image (names in their crash home) is never one of these
       snapDirInvH (config.snapDirOf dd) γd (srvImageM γ)
           (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snap.defragTmpOwn (config.snapDirOf dd) ∗
+      -- (2026-12-28) with every share of the open directory: no snapshot receive is left, so the restart may pin it
+      snapDirAll γd ∗
       monoNatAuthOwn γm 1 c))
 
 /-- **Member `id`'s data directory as its last stop left it** (`srvDiskImageAt`'s body, above, at
@@ -463,6 +486,7 @@ def srvDiskImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) : IPr
       (D : backend.Data) (m : Membership) (M : GMap Loc MemStorNamesRec),
     srvDiskImageAt γ ρ id dd S σ i A D m M)
 
+omit raftAsm in
 /-- The image records the raft names it is at (`ρ.rd.raft.raft = γ`). -/
 theorem srvDiskImage_raft (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) :
     srvDiskImage (GF := GF) γ ρ id dd ⊢ ⌜ρ.rd.raft.raft = γ⌝ ∗ srvDiskImage γ ρ id dd := by
@@ -523,62 +547,34 @@ theorem isServerRead_applied (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 /-- The namespace of the stopped server's escrowed image (R2b-2). -/
 def srvStopN : Namespace := nroot.@"srvStop"
 
-/-- **What `done`'s close announces** (DRAFT, R2b-2; `notes/restart-plan.md`, "R2b: the stop"):
-the image of member `id`'s data directory `dd` at the names `ρ` (`srvDiskImage`), escrowed for the
-holder of the claim `c` (the stop right's): `run`'s deferred shutdown puts the image in before it
+/-- **What a plain stop hands back** (stop with auth on, 2026-12-24): the image of member `id`'s data directory `dd` at the
+names `ρ` (`srvDiskImage`), if the deployment never enables auth (`ρ.rd.kv.au = false`). At auth on the member stops just the
+same, and nothing is said of its files here: `srvDiskImage`'s auth buckets are those of a store where auth was never
+enabled, and no program restarts a member from a plain stop with auth on. (Until 2026-12-24 the stop's scope
+`srvStop.scope`, a premise of the stop itself.) -/
+def srvStopImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) : IProp GF :=
+  iprop(⌜ρ.rd.kv.au = false⌝ -∗ srvDiskImage γ ρ id dd)
+
+/-- **What `done`'s close announces** (R2b-2; `notes/restart-plan.md`, "R2b: the stop"):
+what the stop hands back of member `id`'s data directory `dd` at the names `ρ` (`srvStopImage`), escrowed for the
+holder of the claim `c` (the stop right's): `run`'s deferred shutdown puts it in before it
 closes `done`; the claim's holder takes it out, once. -/
 def srvDoneInv (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (c : GName) : IProp GF :=
-  inv srvStopN iprop(srvDiskImage γ ρ id dd ∨ token c)
+  inv srvStopN iprop(srvStopImage γ ρ id dd ∨ token c)
 
 instance srvDoneInv_persistent (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString)
     (c : GName) : Persistent (srvDoneInv (GF := GF) γ ρ id dd c) := by
   unfold srvDoneInv; infer_instance
 
-/-- **The stop's scope** (2026-11-05, the restart plan's R2c-2; the user's Q2 (b)): the servers
-whose `run`'s deferred shutdown can stop with an image: auth off (with auth on, `Cleanup`'s auth closer
-is the apply thread's, not threaded; and a restart's image after `AuthEnable` is the open gap H), at
-any compaction retention (M6b-1, 2026-12-10, packet approved by coordinator-E, #84 7580368226: a
-running compactor holds the store's `Rev` right, `mvccRevTok`, persistent, and no reader token, so
-`Cleanup` can close the backend before it stops the compactor, whose `Stop` does not wait, and the
-compactor's later `Rev()` takes only the store's lock; until then also the auto-compactor off, the
-server's configured retention `AutoCompactionRetention` 0, a fact about the server that `NewServer`'s
-stop slot gave, `srvStop.retention`). Carried in the stop request (`srvStopReq`), not in `run`'s
-precondition, so that every started server's `run` has one spec. (The `cmp` removal's Stage A, 2026-12-06, #84
-7448388749: until then `E.authOn = false ∧ E.cmp = false`, no compaction mode, which also excluded a
-store whose clients compacted; the image needs no mode, `apply.cmpOwn` being mode-free. No-mode N3
-m5a, 2026-12-06, design (c), OK coordinator-E #84 7462969780: until then auth off, `E.authOn = false`;
-every server is now built with auth on, `E.authMode = .on γa`, and the scope is the deployment's auth
-setting `false`, `ρ.rd.kv.au = false`, under which the auth store never records an enabled state and
-`Cleanup` can close its backend share with no reader in: `auth.authRd_abandon_off`, `stop_authOpen`.) -/
-def srvStop.scope (s : Loc) (ρ : ReqNames) : IProp GF :=
-  iprop(⌜ρ.rd.kv.au = false⌝)
-
-instance srvStop.scope_persistent (s : Loc) (ρ : ReqNames) :
-    Persistent (srvStop.scope (GF := GF) s ρ) := by
-  unfold srvStop.scope; infer_instance
-
-/-- **The stop's serving readers** (R2c-4): the store's reader tokens a member's serving stocks
-hold (the gRPC run pool's raw stock, `srvRevokePoolN`, `srvServeStock`'s), which the stop request
-returns for the backend's `Close` (`mvccClosed_rest.law`); named here, by the stop's owner, so that a
-client of the stop request names no count (`etc/bounds-check.py`). (Until per-type stage B3,
-2026-11-11, also the API's and the watch server's `64 + 64`; the `lean` merge, 2026-11-06, the reader
-tokens: until then `64 + 64` of mvcc's `storeReader`s, retired by `storeReaders_retire`.) -/
-abbrev srvStopReaders (E : apply.AEnv GF) : IProp GF :=
-  iprop(mvcc.api.mvccReaders E.γ srvRevokePoolN ∗ dghostVar E.γlv (DFrac.own (1 : Qp).half) false)
-
 /-- **A stop request** (2026-11-05, R2c-2; what `HardStop` sends on `s.stop` and `run` receives):
 evidence that the server at the request names `ρ` applied the bootstrap log (`srvBootApplied`,
-R2b-2 review F2), the stop's scope at the server `s` and its apply environment `E` (`srvStop.scope`), and the
-server's data directory `dd` with no dedicated WAL directory (`srvDataDir`, which the image names:
-the scope's other half), and (R2c-4, F-e) the store's readers of the serving stocks the server no
-longer uses (per-type stage B2, `srvServeStock`'s raw stock, `srvStopReaders`; until stage B3
-also `srvServeBuilt`'s 64 request readers and `srvWatchReaders`' 64 watch readers): with the slot's and the apply thread's, every reader of the store,
-for the backend's `Close` (gap 4's census); the sender stopped serving first. Until R2c-2 the
-request carried only `srvBootApplied ρ`, and `run.specStop` took the scope as premises; until R2c-4
-the readers were `run.specStop`'s (`srvShutdownPre`), which a serving member cannot give at its
-start. -/
-def srvStopReq (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) : IProp GF :=
-  iprop(srvBootApplied ρ ∗ srvStop.scope s ρ ∗ srvDataDir s dd ∗ srvStopReaders E)
+R2b-2 review F2), and the server's data directory `dd` with no dedicated WAL directory (`srvDataDir`, which the image
+names). At any auth setting (until 2026-12-24 also `srvStop.scope`, auth off). (#102 item 6, C0, 2026-12-22) Until then it also carried the store's readers of the serving stocks
+(R2c-4), which a member that serves cannot give: `run` has them back after
+`wg.Wait()` (`srvReqRd_collect`), as the hash monitors' (`srvMonOwed`). Persistent. -/
+def srvStopReq (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) :
+    IProp GF :=
+  iprop(srvBootApplied ρ ∗ srvDataDir s dd)
 
 /-- The stop request names only the request names' read side (`ρ.rd`): the same at the wait
 registry `start` makes (R2c-4). -/
@@ -589,8 +585,7 @@ theorem srvStopReq_wait (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (w : GName
 the WAL stop's claim `token w` (`w = γn.wal.stop`), which `run` then does not keep from its loop share
 (`rnWalTokLM`); else `srvStopReq`. (#102 item 6, 2026-12-22) `Start`'s specs state it at `lent.isNone && K`: at a lent
 start the request is `srvStopReq` in keep mode too, the stop taking no claim (`RNEnv.keep`). -/
-def srvStopReqK (K : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) (w : GName) :
-    IProp GF :=
+def srvStopReqK (K : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) (w : GName) : IProp GF :=
   bif K then iprop(srvStopReq s E ρ dd ∗ token w) else srvStopReq s E ρ dd
 
 /-- A stop request at mode `K` and what `run` kept (`rnWalTokLM_split`): the request and the stop's claim. -/
@@ -606,15 +601,10 @@ theorem srvStopReqK_wait (K : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames
     (w : GName) :
     srvStopReqK (GF := GF) K s E { ρ with wait := w' } dd w = srvStopReqK K s E ρ dd w := rfl
 
-/-- **A stop request made** (R2c review F4): the boot evidence, the scope, the data directory and
-the serving readers. -/
-theorem srvStopReq_intro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString)
-    (hoff : ρ.rd.kv.au = false) :
-    srvBootApplied ρ ∗ srvDataDir s dd ∗ srvStopReaders E ⊢ srvStopReq (GF := GF) s E ρ dd := by
-  unfold srvStopReq srvStop.scope
-  iintro ⟨#Hb, #Hdd, Hr⟩
-  iframe Hb Hdd Hr
-  ipureintro; exact hoff
+/-- **A stop request made** (R2c review F4): the boot evidence and the data directory. -/
+theorem srvStopReq_intro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) :
+    srvBootApplied ρ ∗ srvDataDir s dd ⊢ srvStopReq (GF := GF) s E ρ dd := by
+  unfold srvStopReq; exact .rfl
 
 /-- The escrow names only the request names' read side (`ρ.rd`) (R2c-4). -/
 theorem srvDoneInv_wait (γ : SrvRaft) (ρ : ReqNames) (w : GName) (id : w64) (dd : GoString)
@@ -630,26 +620,27 @@ draft). The data directory `dd` is the configuration's `DataDir` (R2c review F2;
 records the field, so that a holder who knows the directory, `srvDataDir`, learns `dd`). Sealed (R2c
 review F5, 2026-11-06; round 2's N2): a client sees the name and its law `srvStopRight_dd`; the
 package's two proofs that make and open it, `start`'s and `HardStop`'s, `import all` this module
-(`etc/import-all.txt`). -/
-@[no_expose] def srvStopRight (s : Loc) (E : apply.AEnv GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64)
+(`etc/import-all.txt`). (#102 item 6, 2026-12-23) With the stop's hold (`goHold`, at the server's names `γg`), which goes to
+`run` with the request: a holder that will never stop the server can give it up instead (`srvStopRight_giveUp`). -/
+@[no_expose] def srvStopRight (s : Loc) (γg : GoNames) (E : apply.AEnv GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64)
     (dd : GoString) (SR : IProp GF := srvStopReq s E ρ dd) : IProp GF :=
   iprop(∃ (stc dnc : Loc) (γst γd : ChanNames) (c : GName),
-    srvStopAddr s ↦□ stc ∗ isChanBag γst stc (V := Unit) (fun _ => SR) ∗
+    goHold γg ∗ srvStopAddr s ↦□ stc ∗ isChanBag γst stc (V := Unit) (fun _ => iprop(goHold γg ∗ SR)) ∗
     srvDoneAddr s ↦□ dnc ∗ ownBroadcastChan dnc γd (srvDoneInv γ ρ id dd c) .Unknown ∗
     token c ∗ srvCfgFieldAddr s go!"DataDir" ↦□ dd)
 
 /-- The stop right's data directory is the server's (`srvDataDir`'s). -/
-theorem srvStopRight_dd (s : Loc) (E : apply.AEnv GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64)
+theorem srvStopRight_dd (s : Loc) (γg : GoNames) (E : apply.AEnv GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64)
     (dd dd' : GoString) (SR : IProp GF := srvStopReq s E ρ dd) :
-    srvStopRight (GF := GF) s E γ ρ id dd SR ∗ srvDataDir s dd' ⊢
-      ⌜dd = dd'⌝ ∗ srvStopRight s E γ ρ id dd SR := by
+    srvStopRight (GF := GF) s γg E γ ρ id dd SR ∗ srvDataDir s dd' ⊢
+      ⌜dd = dd'⌝ ∗ srvStopRight s γg E γ ρ id dd SR := by
   unfold srvStopRight srvDataDir
-  iintro ⟨⟨%stc, %dnc, %γst, %γd, %c, #Hs, #Hb, #Hd, Hdn, Hc, #Hdd⟩, #Hdd', -⟩
+  iintro ⟨⟨%stc, %dnc, %γst, %γd, %c, Hh, #Hs, #Hb, #Hd, Hdn, Hc, #Hdd⟩, #Hdd', -⟩
   icombine Hdd Hdd' gives %Heq
   isplitr
   · ipureintro; exact Heq
   iexists stc, dnc, γst, γd, c
-  iframe Hs Hb Hd Hdn Hc Hdd
+  iframe Hh Hs Hb Hd Hdn Hc Hdd
 
 /-- **What `done`'s close announces, generalized** (etcd_safe P5, 2026-11-26, `notes/etcd-dist-p5s.md` §2.1): the
 escrow `Img`, for the holder of the claim `c`. `srvDoneInv` is its instance at the stopped member's image
@@ -662,35 +653,51 @@ instance srvDoneInvG_persistent (Img : IProp GF) (c : GName) : Persistent (srvDo
   unfold srvDoneInvG; infer_instance
 
 theorem srvDoneInv_eq_G (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (c : GName) :
-    srvDoneInv (GF := GF) γ ρ id dd c = srvDoneInvG (srvDiskImage γ ρ id dd) c := rfl
+    srvDoneInv (GF := GF) γ ρ id dd c = srvDoneInvG (srvStopImage γ ρ id dd) c := rfl
 
 /-- **The right to stop the started server `s`, at the escrow `Img`** (etcd_safe P5, `notes/etcd-dist-p5s.md`
 §2.1): `srvStopRight`'s rows with `done` announcing `srvDoneInvG Img c`. `srvStopRight` is its instance at the
 stopped member's image (`srvStopRight_eq_G`). Sealed as `srvStopRight`. -/
-@[no_expose] def srvStopRightG (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) (Img : IProp GF)
+@[no_expose] def srvStopRightG (s : Loc) (γg : GoNames) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) (Img : IProp GF)
     (SR : IProp GF := srvStopReq s E ρ dd) : IProp GF :=
   iprop(∃ (stc dnc : Loc) (γst γd : ChanNames) (c : GName),
-    srvStopAddr s ↦□ stc ∗ isChanBag γst stc (V := Unit) (fun _ => SR) ∗
+    goHold γg ∗ srvStopAddr s ↦□ stc ∗ isChanBag γst stc (V := Unit) (fun _ => iprop(goHold γg ∗ SR)) ∗
     srvDoneAddr s ↦□ dnc ∗ ownBroadcastChan dnc γd (srvDoneInvG Img c) .Unknown ∗
     token c ∗ srvCfgFieldAddr s go!"DataDir" ↦□ dd)
 
 /-- The stop right's data directory is the server's, at any escrow and request (`srvStopRight_dd`'s, #102 item 6). -/
-theorem srvStopRightG_dd (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd dd' : GoString) (Img SR : IProp GF) :
-    srvStopRightG (GF := GF) s E ρ dd Img SR ∗ srvDataDir s dd' ⊢
-      ⌜dd = dd'⌝ ∗ srvStopRightG s E ρ dd Img SR := by
+theorem srvStopRightG_dd (s : Loc) (γg : GoNames) (E : apply.AEnv GF) (ρ : ReqNames) (dd dd' : GoString) (Img SR : IProp GF) :
+    srvStopRightG (GF := GF) s γg E ρ dd Img SR ∗ srvDataDir s dd' ⊢
+      ⌜dd = dd'⌝ ∗ srvStopRightG s γg E ρ dd Img SR := by
   unfold srvStopRightG srvDataDir
-  iintro ⟨⟨%stc, %dnc, %γst, %γd, %c, #Hs, #Hb, #Hd, Hdn, Hc, #Hdd⟩, #Hdd', -⟩
+  iintro ⟨⟨%stc, %dnc, %γst, %γd, %c, Hh, #Hs, #Hb, #Hd, Hdn, Hc, #Hdd⟩, #Hdd', -⟩
   icombine Hdd Hdd' gives %Heq
   isplitr
   · ipureintro; exact Heq
   iexists stc, dnc, γst, γd, c
-  iframe Hs Hb Hd Hdn Hc Hdd
+  iframe Hh Hs Hb Hd Hdn Hc Hdd
+
+/-- **The right to stop given up** (#102 item 6, 2026-12-23): its server is never stopped
+(`goNeverStops`), so `attach` never refuses a request (`goStopped_never`), and gRPC's handlers can borrow the requests'
+readers. A choice of the right's holder, member by member. That `run` does not stop the server for another reason, its `errorc` exit (the member removed from the
+cluster), is not this fact's: `run.spec` excludes that exit (D19m, `srvRunFieldsAt`). -/
+theorem srvStopRightG_giveUp (s : Loc) (γg : GoNames) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) (Img SR : IProp GF) :
+    srvStopRightG (GF := GF) s γg E ρ dd Img SR ⊢ |==> goNeverStops γg := by
+  unfold srvStopRightG
+  iintro ⟨%stc, %dnc, %γst, %γd, %c, Hh, -⟩
+  iapply goHold_giveUp γg $$ Hh
 
 /-- `srvStopRight` is `srvStopRightG` at the stopped member's image. -/
-theorem srvStopRight_eq_G (s : Loc) (E : apply.AEnv GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString)
+theorem srvStopRight_eq_G (s : Loc) (γg : GoNames) (E : apply.AEnv GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString)
     (SR : IProp GF := srvStopReq s E ρ dd) :
-    srvStopRight (GF := GF) s E γ ρ id dd SR = srvStopRightG s E ρ dd (srvDiskImage γ ρ id dd) SR := by
+    srvStopRight (GF := GF) s γg E γ ρ id dd SR = srvStopRightG s γg E ρ dd (srvStopImage γ ρ id dd) SR := by
   unfold srvStopRight srvStopRightG srvDoneInv srvDoneInvG; rfl
+
+/-- `srvStopRightG_giveUp` at the stopped member's image. -/
+theorem srvStopRight_giveUp (s : Loc) (γg : GoNames) (E : apply.AEnv GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString)
+    (SR : IProp GF := srvStopReq s E ρ dd) :
+    srvStopRight (GF := GF) s γg E γ ρ id dd SR ⊢ |==> goNeverStops γg := by
+  rw [srvStopRight_eq_G s γg E γ ρ id dd SR]; exact srvStopRightG_giveUp s γg E ρ dd _ SR
 
 /-- (R2b-2's draft; defined 2026-11-05, R2b-3d stage 5b) **What `Cleanup` closes besides the apply
 thread's resources**: the server's auth store with its `Close` (`authCloseOk`, `NewAuthStore`'s
@@ -724,13 +731,32 @@ storage's shares of its open token, as `NewServer`'s own error path does (R-D1).
 wsLoopN - 64 - 64 - 1 - 1 - 1 - 1`, the monitor's and the apply thread's backend readers retired
 among them; those are now the two counted slots `etcdStorage_open.law` hands the server.)
 (Per-type stage B2, 2026-11-11, r5 §3.2's row of the store's readers) Also less the gRPC run pool's
-raw stock, `srvRevokePoolN` (`srvServeStock`), which a stop of a member that never served gets back
-(`srvStopReaders`). (Until per-type stage B3, 2026-11-11, also less the request goroutines' and the
+raw stock, `srvRevokePoolN` (`srvServeStock`); #102 item 6, 2026-12-22: these and the token until then the compactor's (one
+`- 1`) are the requests' readers (`srvReqRdN`), which `run` collects at the stop. The other `- 1` is the apply thread's. (Until per-type stage B3, 2026-11-11, also less the request goroutines' and the
 watch service's run slots, 64 each: the gRPC runs now borrow the run pool.) Written
 over `backend.rdStockN - 7` (`mvcc.api.mvccReaderN_eq`), not the sealed `mvccReaderN`: a kernel
 `whnf` of `mvccReaderN - srvRevokePoolN` unfolds `Nat.sub` on the literal `srvRevokePoolN` step by
 step (deep recursion), while `rdStockN` evaluates. -/
 abbrev srvKeepRdN : Nat := backend.rdStockN - 7 - srvRevokePoolN - 1 - 1
+
+/-- (#102 item 6, C0, 2026-12-22) The keep has the two readers the hash monitors borrow. -/
+theorem srvKeepRdN_two : ∃ m, srvKeepRdN = m + 1 + 1 := by
+  refine ⟨srvKeepRdN - 2, ?_⟩
+  have hP : srvRevokePoolN = 268435455 := by unfold srvRevokePoolN backend.rdPoolN; omega
+  have := backend.rdStockN_val
+  unfold srvKeepRdN
+  omega
+
+/-- The store's reader tokens the stop counts make all of them: those `NewServer` kept (`srvKeepRdN`), the apply
+thread's, and the requests' (`srvReqRdN`). -/
+theorem srvKeepRdN_total :
+    srvKeepRdN + 1 + srvReqRdN = mvcc.api.mvccReaderN := by
+  -- (`srvRevokePoolN` an atom: no `Nat.sub` of a large literal is evaluated)
+  have hP : srvRevokePoolN = 268435455 := by unfold srvRevokePoolN backend.rdPoolN; omega
+  have := backend.rdStockN_val
+  rw [mvcc.api.mvccReaderN_eq]
+  unfold srvKeepRdN srvReqRdN
+  omega
 
 end defs
 
@@ -1133,7 +1159,7 @@ monitors propose `ClusterVersionSet`, with the minimum of the members' versions,
 `Recover`'s panic on a newer stored version; the CP2 package's §5 listed it as a world assumption.)
 
 **The WAL's read facts** (restart S6, CP2 review, minor (a), 2026-11-13; a premise since 2026-11-27, the
-review of `bootstrap.wp_proofRestart`, R2: `notes/axiom-review/bootstrap-restart-walreadfacts.md`). `bootOkR`'s WAL slot (`wal.restartOk`) includes
+review of the axiom `bootstrap.wp_proofRestart`, retired 2026-12-28, R2: `notes/axiom-review/bootstrap-restart-walreadfacts.md`). `bootOkR`'s WAL slot (`wal.restartOk`) includes
 `walReadFacts σ` (the WAL interface's I1-I4: entries consecutive from the base, the last index within raft's
 room `2^61 - 1`, base ≤ commit ≤ last, the snapshot record at the base). `bootstrap` neither establishes
 nor checks them, and Go's `ReadAll` does not enforce I3: files whose WAL got a later `Save` of a hard state
@@ -1185,7 +1211,17 @@ prefix's half marker, so the post claims nothing the caller did not supply (the 
 ticket for the next defragmentation's first `CreateTemp`). `bootstrap` touches none of these names after its cleaner:
 `snap.New` (`:284`), the backend's open of `db`, `recoverSnapshot`'s rename of a `.snap.db` onto `db`
 (`storage/backend.go:71`), and its defragmentation is off (`:343`, `BootstrapDefragThresholdMegabytes = 0` by
-`bootCfgOk`). -/
+`bootCfgOk`).
+
+**Alarms in the image** (#89 piece E, 2026-12-24; reviewed independently the same day, no counterexample). `D` is related
+to `L` by the models that follow an alarm request: its `alarm` bucket is the image of the log's alarm set (`kvAlarms`,
+through `imageRestAt`'s `restModel`; until then always empty), and its keys and leases are the fold of what the appliers
+let through (`kvMask`): a put, a grant or a transaction with a put logged while `NOSPACE` is raised is refused by the
+capped applier (`apply/capped.go`) and counts for nothing. So the contract now also covers a restart on a data directory
+that holds alarms, and says that `bootstrap` leaves them there: it reads the alarm bucket nowhere (`NewServer` loads it
+later, `NewAlarmStore`). The members and the cluster version it reports do not depend on alarms. Nothing here restricts
+the alarms of `L` to `NOSPACE`; the proposers' invariant does (`apply.alarmKindOk`). With `CORRUPT` raised the KV model is
+not claimed to be right (the corrupt applier refuses more than `kvMask` drops), so such an image need not match any `L`. -/
 def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString)
     (Prt : GoInterface → IProp GF := transport.peerRtOk) : IProp GF :=
@@ -1217,7 +1253,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       -- (B2, bootstrap restart S5, 2026-12-03) the thread bound within the backend's reader pool
       threadBound GF ≤ backend.rdPoolN⌝ -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
-      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
+      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A) ∧ mvcc.svKeyOk D⌝ ∗
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
     -- (keepfix-d) the stored term is the committed term of the stored index (T10's `bkTermRow`)
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
@@ -1242,7 +1278,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
           (⌜g = false⌝ ∗ snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
               (fun j => monoNatLbOwn γm (uint.nat j + 1)) C ∨
             ⌜g = true⌝ ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snapDirAll γd ∗
               snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) ∗
           monoNatAuthOwn γm 1 c) ∗
         -- (B2) the boot thread's token, lent and given back
@@ -1255,7 +1291,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (rd := rd) (Ir := Ir) (Prt := Prt) ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snapDirAll γd ∗
           -- (row 6b-2) the crash image's: what the caller's publication gave at the prefix's end; the graceful
           -- stop's: the defragmentation names it lent
           (⌜g = false⌝ ∗ C ∨ ⌜g = true⌝ ∗ snap.defragTmpOwn (config.snapDirOf cfg.DataDir'))) }}) ∗
@@ -1265,7 +1301,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       (γd γm : GName) (c : Nat) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool) (g : Bool) (C : IProp GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       -- (G14) the old backend's meta keys at its stored term: `bootstrapBackend` opens it before the recovery
-      metaIs D (i, metaTermOf D) ∧
+      (metaIs D (i, metaTermOf D) ∧ mvcc.svKeyOk D) ∧
       walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧ γ.cl.bootLen = γ.boot.length ∧
       -- (G12b) the bootstrap log inside the snapshot
       γ.cl.bootLen ≤ σ.b ∧
@@ -1287,7 +1323,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     -- (G14) the old backend's stored pair committed, or its index `0`
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
-      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
+      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A) ∧ mvcc.svKeyOk Ds⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
     -- (keepfix-d) the snapshot file's stored term is the committed term of its index
     (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
@@ -1308,7 +1344,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
           (⌜g = false⌝ ∗ snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
               (fun j => monoNatLbOwn γm (uint.nat j + 1)) C ∨
             ⌜g = true⌝ ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snapDirAll γd ∗
               snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) ∗
           monoNatAuthOwn γm 1 c) ∗
         threadTok ∗
@@ -1319,7 +1355,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Lk := Lk) (rd := rd) (Ir := Ir) (Prt := Prt) ∗ R' ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snapDirAll γd ∗
           -- (row 6b-2) the crash image's: what the caller's publication gave at the prefix's end; the graceful
           -- stop's: the defragmentation names it lent
           (⌜g = false⌝ ∗ C ∨ ⌜g = true⌝ ∗ snap.defragTmpOwn (config.snapDirOf cfg.DataDir'))) }}))
@@ -1328,11 +1364,13 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
 capability (`cond g T C`: the prefix's publication's `C`, or the lent names `T`), with the bare handle for the torn law
 and the take. -/
 theorem snapDirArm_split (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
-    (g : Bool) (C T : IProp GF) :
-    (⌜g = false⌝ ∗ snapDirPre sd γd img Rm C ∨ ⌜g = true⌝ ∗ snapDirInvH sd γd img Rm ∗ T) ⊢
+    (g : Bool) (C : IProp GF) :
+    (⌜g = false⌝ ∗ snapDirPre sd γd img Rm C ∨ ⌜g = true⌝ ∗ snapDirInvH sd γd img Rm ∗ snapDirAll γd ∗
+        snap.defragTmpOwn sd) ⊢
       snapDirInvB sd γd img Rm ∗
-        (snapDirPre sd γd img Rm (cond g T C) ∨ snapDirInvH sd γd img Rm ∗ cond g T C) := by
-  iintro (⟨%hg, H⟩ | ⟨%hg, #H, HT⟩)
+        (snapDirPre sd γd img Rm (cond g (snap.defragTmpOwn sd) C) ∨
+          snapDirReopen sd γd img Rm (cond g (snap.defragTmpOwn sd) C)) := by
+  iintro (⟨%hg, H⟩ | ⟨%hg, #H, Ha, HT⟩)
   · subst hg
     simp only [Bool.cond_false]
     icases snapDirPre_bare sd γd img Rm C $$ H with ⟨#Hb, H⟩
@@ -1342,13 +1380,14 @@ theorem snapDirArm_split (sd : GoString) (γd : GName) (img : w64 → backend.Da
     simp only [Bool.cond_true]
     ihave #Hb := snapDirInvH_bare sd γd img Rm $$ H
     iframe Hb
-    iright; iframe H HT
+    iright; iunfold snapDirReopen; iframe H Ha HT
+    iintro HT; iexact HT
 
 /-- (row 6b-2) **A graceful restart's handle as the contract's `g = true` arm.** -/
 theorem snapDirArm_grace (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
     (C T : IProp GF) :
-    snapDirInvH sd γd img Rm ∗ T ⊢ (⌜true = false⌝ ∗ snapDirPre sd γd img Rm C ∨ ⌜true = true⌝ ∗
-      snapDirInvH sd γd img Rm ∗ T) := by
+    snapDirInvH sd γd img Rm ∗ snapDirAll γd ∗ T ⊢ (⌜true = false⌝ ∗ snapDirPre sd γd img Rm C ∨ ⌜true = true⌝ ∗
+      snapDirInvH sd γd img Rm ∗ snapDirAll γd ∗ T) := by
   iintro H; iright; iframe H; ipureintro; rfl
 
 /-- (row 6b-2) **The core's capability back as the contract's arm.** -/
@@ -1414,9 +1453,9 @@ P3′); what the shutdown keeps for that crash is the crash-aware `run`'s (`note
 bag's predicate (`srvStopRightG`'s; `srvStopReqK true … γn.wal.stop` in keep mode at a start that is not lent):
 `HardStop` only sends it. -/
 abbrev EtcdServer.HardStop.specG : Prop :=
-  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) (Img SR : IProp GF),
+  ∀ (s : Loc) (γg : GoNames) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) (Img SR : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvStopRightG s E ρ dd Img SR ∗ SR }}
+      srvStopRightG s γg E ρ dd Img SR ∗ SR }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"HardStop")) (Val #()))
   {{ RET #(); Img }}
 

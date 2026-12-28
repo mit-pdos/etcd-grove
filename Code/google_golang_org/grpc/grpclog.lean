@@ -2,6 +2,7 @@
 module
 
 public import Code.google_golang_org.grpc.grpclog.internal
+public import Perennial.Code.io
 public import Perennial.Golang.Defn
 public import TrustedCode.google_golang_org.grpc.grpclog
 
@@ -366,8 +367,36 @@ noncomputable def SetLoggerV2.impl [GooseExts] [GoGlobalContext] : val :=
   (Var "$r0"))))))))))))
   (Val #())))
 
+/-- NewLoggerV2 creates a loggerV2 with the provided writers.
+    Fatal logs will be written to errorW, warningW, infoW, followed by exit(1).
+    Error logs will be written to errorW, warningW and infoW.
+    Warning logs will be written to warningW and infoW.
+    Info logs will be written to infoW.
+
+    go: loggerv2.go:48:6 -/
+noncomputable def NewLoggerV2.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "infoW"
+  (Lam "warningW"
+  (Lam "errorW"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc LoggerV2.ty))) (App (Val (GoInstruction (GoZeroVal LoggerV2.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "errorW" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Writer.ty))) (Var "errorW"))
+  (Let "warningW" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Writer.ty))) (Var "warningW"))
+  (Let "infoW" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Writer.ty))) (Var "infoW"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "infoW"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "warningW"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "errorW"))
+  (Let "$a3" (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.google_golang_org.grpc.grpclog.internal.LoggerV2Config.ty))) (LiteralValue []))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.grpc.grpclog.internal.NewLoggerV2 []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore LoggerV2.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad LoggerV2.ty))) (Var "$res0")))))))
+
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.grpc.grpclog where
-  pkgImportedPkgs := [pkg_id.google_golang_org.grpc.grpclog.internal]
+  pkgImportedPkgs := [pkg_id.google_golang_org.grpc.grpclog.internal, pkg_id.io]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -375,6 +404,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.google_golang_org.grpc.grpclog)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.MapType go.string (go.GoType.PointerType componentData.ty))))) (LiteralValue []))
@@ -385,6 +415,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string (go.GoType.PointerType componentData.ty))))) (Pair (App (Val (GoInstruction (GlobalVarAddr cache))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.grpclog.internal.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.io.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc cache (go.GoType.MapType go.string (go.GoType.PointerType componentData.ty)))) (Val #()))))))))
 
@@ -497,7 +529,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Component_unfold : FuncUnfold Component [] Component.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   SetLoggerV2_unfold : FuncUnfold SetLoggerV2 [] SetLoggerV2.impl
+  NewLoggerV2_unfold : FuncUnfold NewLoggerV2 [] NewLoggerV2.impl
   import_internal_Assumption : _root_.Perennial.google_golang_org.grpc.grpclog.internal.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
 
 attribute [instance] Assumptions.componentData_instance
   Assumptions.Logger_instance
@@ -506,7 +540,9 @@ attribute [instance] Assumptions.componentData_instance
   Assumptions.Component_unfold
   Assumptions.«init.0_unfold»
   Assumptions.SetLoggerV2_unfold
+  Assumptions.NewLoggerV2_unfold
   Assumptions.import_internal_Assumption
+  Assumptions.import_io_Assumption
 
 end google_golang_org.grpc.grpclog
 

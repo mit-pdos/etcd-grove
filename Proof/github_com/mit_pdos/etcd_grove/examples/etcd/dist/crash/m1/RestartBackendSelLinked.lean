@@ -387,13 +387,13 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
       ghostVar γA.cur (1 : Qp).half.half.half γA.ph ∗
       ghostVar γA.cur (1 : Qp).half.half γA.ph ∗
       monoNatLbOwn γf (uint.nat j) ∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
       □ WLb L γf (uint.nat j) ∗
       (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J')))
   let QcJOut : w64 → ApplyNames → ApplyPhys → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF := fun j _ _ y =>
     iprop(ghostVar g.γv (1 : Qp).half (BornPh.running none none (uint.nat j) (γo', y.2, some (uint.nat j), γc') false (some ρ1)) ∗
       monoNatLbOwn γf (uint.nat j) ∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
       □ WLb L γf (uint.nat j) ∗
       (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J')))
   let QrJ : w64 → Data → Fs.Ino → IProp GF := fun j _ _ =>
@@ -416,7 +416,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
   iapply wp_ncfupd_post _ _ rfl
   wp_apply hS $$ [Hfg HFx HnewF Hcw HsdAt HLB Hlc1 HlcPin Hlc2 Hlc3 Hl1 Hi0pin Ho' Hcap' Hlc4] as %bkl %err Hr
   · iframe Hfg HFx HnewF Hcw HsdAt HLB Hz Hvoff Htp
-    isplitr; · ipureintro; exact hm0
+    isplitr; · ipureintro; exact ⟨hm0, hClm0.2⟩
     isplitr; · rw [← hγcl]; iexact Hlaw0
     isplitr
     · -- `bootSyncLaw` for `md0 γ0 π0`
@@ -509,7 +509,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
       imod srvImageOn_confRowW γ p.1 Dj $$ [$Hsrl $HonJγ] with #HconfJγ
       ihave #HconfJ : iprop(∃ m : Membership, confAt c.γ.cl (uint.nat p.1) m ∗ confRowW c.γ.cl p.1 Dj m) $$ []
       · rw [hγcl]; iexact HconfJγ
-      have hmiJ : metaIdx Dj = p.1 := metaIdx_of_metaIs hmJ
+      have hmiJ : metaIdx Dj = p.1 := metaIdx_of_metaIs hmJ.1
       have hidxJ : uint.nat p.1 = uint.nat (metaIdx Dj) := by rw [hmiJ]
       ihave #HcertJ := bornInstall_certificate c p.1 Dj hidxJ $$ [$HsrvJ $HconfJ]
       ihave #HwlJ : □ WLb L γf (uint.nat p.1) $$ []
@@ -636,7 +636,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
             (metaTMR γ.cl (futPhys πJ γB') γB' (bootP (storage.openLimit cfg)) (Ir γB') (fun _ => iprop(True))))
           cfg.UnsafeNoFsync'
           (fun y => iprop(monoNatLbOwn γf (uint.nat p.1) ∗
-            snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
+            snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)) ∗
             □ WLb L γf (uint.nat p.1) ∗
             (∃ J' : Fs.Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare y.2 J'))))
           i1 (fun γB' => PrA (γA.withPh (futPhys πJ γB'))) HkJ $$ Hs HinvA Hout Hst8
@@ -1152,7 +1152,7 @@ theorem restartDMBSel_snapDir (a : Inputs) (L : GooseLocalGS etcdDistGF)
       memberSelectedQd c d bl i a L γA γd γf γB j D ⊢
         memberSelectedQd c d bl i a L γA γd γf γB j D ∗
         ∃ γs : GName, ⌜c.γ.snapLoc (memberIdD d i) = some γs⌝ ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM { c.γ with reg := r }) (DM.Rm γd γf) := by
+          snapDirInvL (config.snapDirOf cfg.DataDir') γs (srvImageM { c.γ with reg := r }) (DM.Rm γd γf) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro DM γA γd γf γB j D
@@ -1221,8 +1221,8 @@ theorem restart_boot_Sel [HasExt reflectExt] (a : Inputs) (L : GooseLocalGS etcd
               imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
               (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                 ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-              claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A⌝ ∗
+              (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk D)⌝ ∗
             srvRLogLb ⟨γ, [], W64 0⟩ A ∗
             mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
             (⌜idx = W64 0⌝ ∨ srvCIPair γ.cl idx (metaTermOf D)) ∗

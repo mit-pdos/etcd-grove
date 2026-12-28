@@ -76,23 +76,23 @@ theorem unprefixTxnResponse_wp_size
     cases m with
     | range rev kvs more count =>
       iunfold opRespMsgK at Hm
-      icases Hm with ⟨%Hpn, %w, %r, %h, %sl', %ps', #HR, #HW, %Hrn, #HH, %Hhn, #HV, #HK, #Hsl', Hkvs, #HM, #HC⟩
+      icases Hm with ⟨%Hpn, %w, %r, %h, %sl', %ps', #HR, #HW, %Hrn, HH, %Hhn, #HV, HK, Hsl', Hcap, Hkvs, HM, HC⟩
       wp_auto
       simp only [Hrn, decide_false, Bool.not_false]
       wp_auto
-      wp_apply (wp_G kv r q sl' ps' kvs) $$ [Hkvs] as Hkvs
+      wp_apply (kvPrefix.unprefixGetResponse.of_kvsIsO wp_G kv r q sl' ps' kvs) $$ [HK Hsl' Hkvs] as ⟨HK, Hsl', Hkvs⟩
       · iframe
         iframe #
         ipureintro; exact hkm
       try wp_auto
-      ihave Hnew : opRespMsgK (GF := GF) p (OpRespM.unpfx q.length (.range rev kvs more count)) $$ [Hkvs]
+      ihave Hnew : opRespMsgK (GF := GF) p (OpRespM.unpfx q.length (.range rev kvs more count)) $$ [HH HK Hsl' Hcap Hkvs HM HC]
       · simp only [OpRespM.unpfx]
         iunfold opRespMsgK
         isplitr
         · ipureintro; exact Hpn
         iexists w, r, h, sl', ps'
+        iframe HH HK Hsl' Hcap Hkvs HM HC
         iframe #
-        iframe
         ipureintro; exact ⟨Hrn, Hhn⟩
       ihave Hps := Hback $$ %p %_ Hnew
       rw [hset, mapUpTo_set _ _ _ _ hm]
@@ -101,7 +101,7 @@ theorem unprefixTxnResponse_wp_size
       iframe
     | put rev prev =>
       iunfold opRespMsgK at Hm
-      icases Hm with ⟨%Hpn, %w, %r, %h, %pk, #HR, #HW, %Hrn, #HH, %Hhn, #HV, #HP, Hprev⟩
+      icases Hm with ⟨%Hpn, %w, %r, %h, %pk, #HR, #HW, %Hrn, HH, %Hhn, #HV, #HP, Hprev⟩
       wp_auto
       simp only [Hrn, decide_false, Bool.not_false]
       wp_auto
@@ -112,7 +112,7 @@ theorem unprefixTxnResponse_wp_size
         iframe #
         ipureintro; exact hkm
       try wp_auto
-      ihave Hnew : opRespMsgK (GF := GF) p (OpRespM.unpfx q.length (.put rev prev)) $$ [Hpv]
+      ihave Hnew : opRespMsgK (GF := GF) p (OpRespM.unpfx q.length (.put rev prev)) $$ [HH Hpv]
       · simp only [OpRespM.unpfx]
         iunfold opRespMsgK
         isplitr

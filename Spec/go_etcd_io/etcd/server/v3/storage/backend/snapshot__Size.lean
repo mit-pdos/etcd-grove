@@ -40,12 +40,12 @@ abbrev backend.snapshot.Size.spec : Prop :=
   {{ (n : w64), RET #n; snapOpenQ sp D γ q ∗ ⌜0 ≤ sint.Z n ∧ sint.Z n < 2 ^ 62⌝ }}
 
 /-- The signed count equals the size reserved for the snapshot writer. -/
-abbrev backend.snapshot.Size.specExact : Prop :=
+abbrev backend.snapshot.Size.specExact (F : IProp GF := threadTokFrom 1) : Prop :=
   ∀ (sp : Loc) (D : Data) (γ : GName) (q : Qp) (T size : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      measuredShare sp D γ q T size }}
+      measuredShare sp D γ q T size F }}
     (App (Val (sp @!! go.GoType.PointerType snapshot.ty @!! go!"Size")) (Val #()))
-  {{ (n : w64), RET #n; snapOpenLe sp D γ q T ∗ ⌜sint.Z n = size ∧ sint.Z n < 2 ^ 62⌝ }}
+  {{ (n : w64), RET #n; snapOpenLe sp D γ q T F ∗ ⌜sint.Z n = size ∧ sint.Z n < 2 ^ 62⌝ }}
 
 end spec
 

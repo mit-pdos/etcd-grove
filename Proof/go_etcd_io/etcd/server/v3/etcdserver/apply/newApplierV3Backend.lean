@@ -110,46 +110,72 @@ theorem apply.newApplierV3Backend.wp_proof
   iunfold apply.applierTriples
   isplitr
   · imodintro
-    iintro %r %rq %o %log %F %Pre %Q %Post %info
+    iintro %r %rq %o %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hPut E Ch p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
-    iframe Hpre Htt
-    iframe #
+    ihave ⟨Htt, Hbk⟩ := apply.applyTokC_lend _ _ $$ Htt
+    iapply (hPut E Ch p r rq o log F Pre Q Post info) $$ [Hpre Htt]
+    · iframe Hpre Htt
+      iframe #
+    inext
+    iintro %resp %trace %err ⟨H1, Htr, Htt⟩
+    iapply HΦ'
+    iframe H1 Htr
+    iapply Hbk $$ Htt
   isplitr
   · imodintro
-    iintro %r %rq %o %log %F %Pre %Q %Post %info
+    iintro %r %rq %o %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hDeleteRange E Ch p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
-    iframe Hpre Htt
-    iframe #
+    ihave ⟨Htt, Hbk⟩ := apply.applyTokC_lend _ _ $$ Htt
+    iapply (hDeleteRange E Ch p r rq o log F Pre Q Post info) $$ [Hpre Htt]
+    · iframe Hpre Htt
+      iframe #
+    inext
+    iintro %resp %trace %err ⟨H1, Htr, Htt⟩
+    iapply HΦ'
+    iframe H1 Htr
+    iapply Hbk $$ Htt
   isplitr
   · imodintro
-    iintro %r %rq %o %log %info
+    iintro %r %rq %o %log %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
-    iapply (hRange E Ch p r rq o log info) $$ [Hpre Htt] HΦ'
-    iframe Hpre Htt
-    iframe #
+    ihave ⟨Htt, Hbk⟩ := apply.applyTokC_lend _ _ $$ Htt
+    iapply (hRange E Ch p r rq o log info) $$ [Hpre Htt]
+    · iframe Hpre Htt
+      iframe #
+    inext
+    iintro %resp %trace %err ⟨H1, Htr, Htt⟩
+    iapply HΦ'
+    iframe H1 Htr
+    iapply Hbk $$ Htt
   isplitr
   · imodintro
-    iintro %r %skip %rq %t %log %F %Pre %Q %Post %info
+    iintro %r %skip %rq %t %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hTxn E Ch p r skip rq t log F Pre Q Post info) $$ [Hpre Htt] HΦ'
-    iframe Hpre Htt
-    iframe #
+    ihave ⟨Htt, Hbk⟩ := apply.applyTokC_lend _ _ $$ Htt
+    iapply (hTxn E Ch p r skip rq t log F Pre Q Post info) $$ [Hpre Htt]
+    · iframe Hpre Htt
+      iframe #
+    inext
+    iintro %resp %trace %err ⟨H1, Htr, Htt⟩
+    iapply HΦ'
+    iframe H1 Htr
+    iapply Hbk $$ Htt
   isplitr
   · imodintro
-    iintro %r %rq %id %log %T %rs %Pre %Q %Post %info
+    iintro %r %rq %id %log %T %rs %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
+    ihave ⟨Htt, Hbk⟩ := apply.applyTokC_lend _ _ $$ Htt
     iapply (hLeaseRevoke E Ch p r rq id log T rs Pre Q Post info) $$ [Hpre Htt]
     · iframe Hpre Htt
       iframe #
     inext
     iintro %resp %err ⟨Htt, H1⟩
+    ihave Htt := Hbk $$ Htt
     iapply HΦ'
     iframe
   isplitr
@@ -168,7 +194,7 @@ theorem apply.newApplierV3Backend.wp_proof
     iintro %Φ' Hpre HΦ'
     simp only [apply.respMethods, List.mem_cons, List.not_mem_nil, _root_.or_false] at hm
     rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl
+      rfl | rfl
     -- (D67 step (B)) the method's lent read (`respBL m`) at the method
     all_goals try simp (config := {decide := true}) only [apply.respBL, ↓reduceIte]
     all_goals simp (config := {decide := true}) only [apply.reqFacts, ↓reduceIte]
@@ -176,16 +202,6 @@ theorem apply.newApplierV3Backend.wp_proof
       iapply (hLeaseCheckpoint E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
-    · icases Hpre with ⟨Htt, ⟨⟨%am, #Hr⟩, HRW⟩, Hm, #Hsp⟩
-      have hA := hAlarm E Ch p r am false ⟨∅, ∅⟩ log Pre Q Post info
-      simp only [Bool.false_eq_true, ↓reduceIte] at hA
-      iapply hA $$ [HRW Hm]
-      · iframe
-        iframe #
-      inext
-      iintro %resp %err ⟨H1, H2⟩
-      iapply HΦ'
-      iframe
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
       iapply (hAuthenticate E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
@@ -353,20 +369,20 @@ theorem apply.newApplierV3Backend.wp_proof
     iapply HΦ'
     simp only [apply.chainCompacts, ↓reduceIte, apply.chainRes]
     iframe Htt Hkv HPP Hc Hans Hch
-  · -- (#98 Alarm GET) `Alarm` on a `GET`: the backend's, under the rest resource
-    iunfold apply.alarmGetTriple
+  · -- `Alarm`: the backend's (#89 step 3 P2)
+    iunfold apply.alarmTriple
     imodintro
-    iintro %r %am %rs %Hget
+    iintro %r %am %rs %S %log %Pre %Q %Post %info
     imodintro
-    iintro %Φ' ⟨#Hr, HRO⟩ HΦ'
-    have hA := hAlarm E Ch p r am true rs [] iprop(True) iprop(True) iprop(True) (zero_val go_etcd_io.etcd.server.v3.auth.AuthInfo)
-    simp only [↓reduceIte] at hA
-    iapply hA $$ [HRO]
-    · iframe HRO; iframe #; ipureintro; exact Hget
+    iintro %Φ' ⟨Htt, Hr, HRO, %Hbk, Hm, #Hsp⟩ HΦ'
+    iapply (hAlarm E Ch p r am rs S log Pre Q Post info) $$ [Hr HRO Hm]
+    · iframe Hr HRO Hm
+      iframe #
+      ipureintro; exact Hbk
     inext
-    iintro %resp %err Hpost
+    iintro %resp %err ⟨H1, H2, H3, H4, H5⟩
     iapply HΦ'
-    iexact Hpost
+    iframe
 
 end proof
 

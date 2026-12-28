@@ -30,10 +30,15 @@ instance maintHashRecv_persistent (p : Loc) (m : HashKVRespC) :
   unfold maintHashRecv
   infer_instance
 
+/-- **An `AlarmList` reply as its client reads it**: the alarms sent, in order, each with its `MemberID` and `Alarm`. Nothing writes
+these fields after the decoding, so they are read-only. `MemberID` (#102 item 16): `AlarmDisarm` reads it of an alarm listed. Evidence:
+`examples/axiomcx/alarmmember` (`TestDecode`, 100 alarms of distinct ids over a real connection, read by several goroutines under
+`-race`; `TestThreeAlarms`, `TestMemberID`, real clusters). -/
 def maintAlarmRecv (p : Loc) (m : AlarmRespC) : IProp GF :=
   iprop(⌜p ≠ null⌝ ∗ ∃ (sl : GoSlice) (ps : List Loc),
     p.[etcdserverpb.AlarmResponse, go!"Alarms"] ↦□ sl ∗ sl ↦*□ ps ∗
-    [∗list] a;q ∈ m.alarms;ps, q.[etcdserverpb.AlarmMember, go!"Alarm"] ↦□ a.alarm)
+    [∗list] a;q ∈ m.alarms;ps, q.[etcdserverpb.AlarmMember, go!"MemberID"] ↦□ a.memberID ∗
+      q.[etcdserverpb.AlarmMember, go!"Alarm"] ↦□ a.alarm)
 
 instance maintAlarmRecv_persistent (p : Loc) (m : AlarmRespC) :
     Persistent (maintAlarmRecv (GF := GF) p m) := by

@@ -24,6 +24,7 @@ WAL package init, 2026-11-13.
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecDefs
 public import Spec.errors.ErrTree
 public import Proof.errors.NewVarCell
@@ -91,6 +92,22 @@ theorem wal.errVar_ok [_root_.Perennial.errors.Assumptions] (X : GoString) :
   · iapply errIsTerm_errorString x
     iexact Hi
   · iapply errTreeTerm_errorString x
+
+/-- A program can read the WAL's error variables (p2-su-err, 2026-12-24). -/
+theorem wal.errVar_readable [_root_.Perennial.errors.Assumptions] (X : GoString) (v : GoInterface) :
+    wal.errVar (GF := GF) X ∗ globalAddr X ↦□ v ⊢ errReadable v := by
+  iintro ⟨#H, #Hv⟩
+  iunfold wal.errVar at H
+  icases H with ⟨%msg, H⟩
+  iunfold errVarCell at H
+  icases H with ⟨%x, #Hx, #Hc⟩
+  icombine Hv Hx gives %h
+  subst h
+  iapply errReadable_errorString x
+  iapply (fmtErrorOk_of_errOk ⟨_, #x⟩)
+  iapply errorString_errOk x msg
+  iapply errStrCell_Error x msg
+  iexact Hc
 
 /-- `wal`'s fact: the CRC table, the metrics, the segment size and the error variables, read-only. -/
 abbrev wal.walInit : IProp GF :=

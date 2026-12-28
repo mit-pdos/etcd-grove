@@ -228,13 +228,13 @@ private theorem storage.OpenBackend.wp_proofGuarded
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (G : BNames → Data → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
-    (D : Data) (W Pk Pkh K : BNames → IProp GF) (md : BModeF HasLC.hasLC GF)
+    (D : Data) (W Pk Pkh K0 K : BNames → IProp GF) (md : BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
     (wp_newBackend :
         {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
             newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗
-            storage.openPreRGH G cfg h P D W Pk Pkh K md Pr Hk ∗ threadTok }}
+            storage.openPreRGH G cfg h P D W Pk Pkh K0 md Pr Hk ∗ threadTok }}
           (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.newBackend)) (Val #cfg)) (Val #h))
         {{ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
             RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b);
@@ -244,7 +244,7 @@ private theorem storage.OpenBackend.wp_proofGuarded
             threadTok }}) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
       newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗
-      storage.openPreRGH G cfg h P D W Pk Pkh K md Pr Hk }}
+      storage.openPreRGH G cfg h P D W Pk Pkh K0 md Pr Hk }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenBackend)) (Val #cfg)) (Val #h))
   {{ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
       RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b);
@@ -373,7 +373,7 @@ theorem storage.OpenBackend.wp_proofInG
     storage.OpenBackend.specInG (GF := GF) (hG := hG) := by
   intro _ _ G cfg h P D W Pk K md Qc Qo Pr Hk
   have openAt := storage.OpenBackend.wp_proofGuarded wp_BackendPath wp_Now wp_Since wp_After wp_String wp_Duration wp_Info
-    G cfg h P D W Pk Pk K md Qc Qo Pr Hk
+    G cfg h P D W Pk Pk K K md Qc Qo Pr Hk
   have ctor := wp_newBackend G cfg h P D W Pk K md Qc Qo Pr Hk
   cases md <;> exact openAt ctor
 
@@ -390,8 +390,24 @@ theorem storage.OpenBackend.wp_proofInGH
     storage.OpenBackend.specInGH (GF := GF) (hG := hG) := by
   intro _ _ G cfg h P D W Pk Pkh K md Qc Qo Pr Hk hrel
   exact storage.OpenBackend.wp_proofGuarded wp_BackendPath wp_Now wp_Since wp_After wp_String wp_Duration wp_Info
-    G cfg h P D W Pk Pkh K md Qc Qo Pr Hk
+    G cfg h P D W Pk Pkh K K md Qc Qo Pr Hk
     (wp_newBackend G cfg h P D W Pk Pkh K md Qc Qo Pr Hk hrel)
+
+/-- Preserve the constructor's commit handoff. -/
+theorem storage.OpenBackend.wp_proofInGHWith
+    (wp_BackendPath : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
+    (wp_Now : _root_.Perennial.time.Now.spec (GF := GF) (hG := hG))
+    (wp_Since : _root_.Perennial.time.Since.spec (GF := GF) (hG := hG))
+    (wp_After : _root_.Perennial.time.After.spec (GF := GF) (hG := hG))
+    (wp_String : zap.String.spec (GF := GF) (hG := hG))
+    (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
+    (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (wp_newBackend : storage.newBackend.specInGHWith (GF := GF) (hG := hG)) :
+    storage.OpenBackend.specInGHWith (GF := GF) (hG := hG) := by
+  intro _ _ G cfg h P D W Pk Pkh K md Qc Qo Pr Hk hrel K0 handoff
+  exact storage.OpenBackend.wp_proofGuarded wp_BackendPath wp_Now wp_Since wp_After wp_String wp_Duration wp_Info
+    G cfg h P D W Pk Pkh K0 K md Qc Qo Pr Hk
+    (wp_newBackend G cfg h P D W Pk Pkh K md Qc Qo Pr Hk hrel K0 handoff)
 
 end proof
 

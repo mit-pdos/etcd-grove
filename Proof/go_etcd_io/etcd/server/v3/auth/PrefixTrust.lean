@@ -18,7 +18,8 @@ variable [sem : go.Semantics]
 (52⁻¹⁶ ≈ 2⁻⁹¹ per pair). The history includes expired tokens. The model may
 report ErrAuthFailed instead of returning a prefix, including at exhaustion.
 Both Go callers already handle errors. The pinned implementation samples with
-replacement. See nonissues/etcd-auth-withroot-token-collision-panic.md and
+replacement. The axiom is about an `opaque` body (`TrustedCode/go_etcd_io/etcd/server/v3/auth.lean`), so it does
+not contradict Perennial's model of `crypto/rand`, which allows a repeat. See nonissues/etcd-auth-withroot-token-collision-panic.md and
 #89. The closed model theorem is `auth.prefix.implOk_witness`. -/
 axiom auth.tokenSimple.genTokenPrefix.implOk :
     auth.prefix.spec (GF := GF) (hG := hG) go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl

@@ -29,13 +29,15 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectE
 
 
 
-theorem dataU.Finalize_freshWalk [HasExt reflectExt] (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+/-- `dataU.Finalize_freshWalk` for any predicate of the error (p2-su-err). -/
+theorem dataU.Finalize_freshWalkErr (Er : GoInterface → IProp GF) [HasExt reflectExt] (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (lw γl gr : GName) (γs : srvApi.KVSNames) (WLb : GName → Nat → IProp GF)
     [∀ γf j, Timeless (WLb γf j)]
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hVMLC : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; membership.ValidateMaxLearnerConfig.specErr Er (GF := GF)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataU.Finalize.spec (freshWalkData c img eqD p L lw γl gr γs WLb) cfg := by
+    dataU.Finalize.specErr Er (freshWalkData c img eqD p L lw γl gr γs WLb) cfg := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   intro U c' s bc sto bw γd bkl Lk γr k0 Ir hsb hhw hmok hinit hid
@@ -76,9 +78,9 @@ theorem dataU.Finalize_freshWalk [HasExt reflectExt] (c : DataNU) (img : GooseLo
   ihave #HBG := backend.isBackendSG_isBackendG (openingGate 2 g.γb γA) d.γB d.P _ _ _ _ d.be Pr $$ HBS
   ihave #HB : backend.isBackend d.γB d.P (mvcc.api.mvccW d.gx) Pk d.be Pr $$ []
   · iapply backend.isBackendG_release (openingGate 2 g.γb γA) d.γB d.P _ Pk d.be Pr $$ HBG HGall
-  have h' := bootstrappedCluster.Finalize.wp_proofFreshWriter membership.RaftCluster.wp_IDO
+  have h' := bootstrappedCluster.Finalize.wp_proofFreshWriterErr Er membership.RaftCluster.wp_IDO
       membership.RaftCluster.wp_SetID schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackendFresh
-      membership.RaftCluster.wp_Members membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_IsIDRemoved
+      membership.RaftCluster.wp_Members hVMLC membership.RaftCluster.wp_IsIDRemoved
       wp_bootClusterRows cfg U c' s bc sto bk bw d (mvcc.api.mvccW d.gx) Pk D
       (DFrac.own 1) (DFrac.own 1) DFrac.discard (DFrac.own 1) Pr hhw hmok hinit hid hbe.1 hm hmr hcl
   wp_apply h' $$ [Hc Hs Hw Hcb Hopen Hrb Hwb] as %err ⟨Hc, Hs, -, Hw, Hopen, Hrb, Herr⟩
@@ -109,10 +111,10 @@ theorem dataU.Finalize_freshWalk [HasExt reflectExt] (c : DataNU) (img : GooseLo
     iframe HBS HSC Hleft Hreserve Hpl Hrb Hrd Hdl Hhv Hsr Hclaim Hok Hlb2
   iapply HΦ
   iframe Hc Hs Hw HO HS
-  icases Herr with (%Herr | ⟨%Herr, Hdone⟩)
+  icases Herr with (Herr | ⟨%Herr, Hdone⟩)
   · ileft
     iframe HbB
-    ipureintro; exact Herr
+    iexact Herr
   iright
   isplitr; · ipureintro; exact Herr
   iframe HbB
@@ -123,5 +125,14 @@ theorem dataU.Finalize_freshWalk [HasExt reflectExt] (c : DataNU) (img : GooseLo
   iexists bk
   iframe Hbk
   ipureintro; exact hbe.1
+
+theorem dataU.Finalize_freshWalk [HasExt reflectExt] (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (lw γl gr : GName) (γs : srvApi.KVSNames) (WLb : GName → Nat → IProp GF)
+    [∀ γf j, Timeless (WLb γf j)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    dataU.Finalize.spec (freshWalkData c img eqD p L lw γl gr γs WLb) cfg :=
+  dataU.Finalize_freshWalkErr errNe c img eqD p L lw γl gr γs WLb cfg (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; membership.ValidateMaxLearnerConfig.specErr_errNe membership.wp_ValidateMaxLearnerConfig)
 
 end Perennial.EtcdGrove.etcd_dist.Skel

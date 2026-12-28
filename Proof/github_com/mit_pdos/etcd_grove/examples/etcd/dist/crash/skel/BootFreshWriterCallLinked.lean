@@ -34,10 +34,10 @@ open _root_.Perennial.go_etcd_io.etcd.server.v3 _root_.Perennial.go_etcd_io.etcd
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (a : Inputs)
 
 
-theorem fresh_callWriter [π : NetProtoGS] (lw γl : GName) (γkv : srvApi.KVSNames) (L : GooseLocalGS etcdDistGF)
-    (hL : L.goose_go_local_context = lctx)
-    (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
-    (hb : receiptBound etcdDistGF ≤ etcdSteps) :
+/-- `fresh_callWriter`'s triple with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe`
+it is `fresh_callWriter`'s (p2-su-err). -/
+abbrev fresh_callWriter.specErr [π : NetProtoGS] (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (Er : GoInterface → IProp etcdDistGF) (lw γl : GName)
+    (γkv : srvApi.KVSNames) (L : GooseLocalGS etcdDistGF) : Prop :=
   let R := member c d bl i a
   letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
   -- the generation's local state for the triple is `atCtx L` (`L` itself is a local instance: shadowed here)
@@ -45,7 +45,7 @@ theorem fresh_callWriter [π : NetProtoGS] (lw γl : GName) (γkv : srvApi.KVSNa
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp etcdDistGF) (γw γd γc γt γa γp γs : GName) (d0 : DA),
   γr.raft = ⟨{ (memberDataNU c d bl i).γ with reg := γr.raft.raft.reg }, [], W64 0⟩ → kvPin (memberDataNU c d bl i).γ γr.kv →
-  R.cfgOk cfg → (R.FD L).cl = γ.cl → bootFreshOk cfg U γ →
+  R.cfgOk cfg → (R.FD L).cl = γ.cl → bootFreshOk cfg U γ → T cfg.PeerTLSInfo' →
   letI : MemStorReg etcdDistGF := ⟨γ.reg⟩
   {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
       ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
@@ -59,7 +59,7 @@ theorem fresh_callWriter [π : NetProtoGS] (lw γl : GName) (γkv : srvApi.KVSNa
       memberInvU R.K (RHf R L γw γp γs) (R.WH L γw) (R.U L γw) ((R.FD L).preFinU γd) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
     (App (Val (@! bootstrap)) (Val #cfg))
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
-      (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+      (Er err ∨ ⌜err = GoInterface.nil⌝ ∗
         ∃ gr : GName, freshRestCold gr ∗ dghostVar lw (DFrac.own (1 : Qp).half.half) (none : Option SrvLate) ∗
         ∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bw : bootstrappedWAL) (bc : bootstrappedCluster)
           (bv : bootstrappedRaft) (bkl h ss be : Loc),
@@ -72,12 +72,21 @@ theorem fresh_callWriter [π : NetProtoGS] (lw γl : GName) (γkv : srvApi.KVSNa
         (R.FW L).walHandleU γw h ∗
         walAbsU γw (1 : Qp).half
           (.made (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken')) [] 0) ∗
-        snapAvailR γa 0) }} := by
+        snapAvailR γa 0) }}
+
+/-- `fresh_callWriter.specErr` from the walk at every rest half `gr` (p2-su-err). -/
+theorem fresh_callWriter_ofWalk [π : NetProtoGS] (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (Er : GoInterface → IProp etcdDistGF) (lw γl : GName)
+    (γkv : srvApi.KVSNames) (L : GooseLocalGS etcdDistGF)
+    (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
+    (hWalk : ∀ gr : GName, bootstrap.specFreshErr T Er (memberFreshWriter c d bl i a lw γl gr γkv) L) :
+    fresh_callWriter.specErr c d bl i a T Er lw γl γkv L := by
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   letI : GooseLocalGS etcdDistGF := atCtx L
   haveI hT : ThreadBoundLe etcdDistGF (2 ^ 29) := ⟨by rw [ht]; unfold etcdThreads; omega⟩
   haveI hR : ReceiptBoundLe etcdDistGF (2 ^ 60) := ⟨by unfold etcdSteps at hb; omega⟩
-  intro R cfg U γ N γr k0 Ir γw γd γc γt γa γp γs d0 hra hkv hcfg hcl hok
+  delta fresh_callWriter.specErr
+  intro R cfg U γ N γr k0 Ir γw γd γc γt γa γp γs d0 hra hkv hcfg hcl hok HT
   letI : MemStorReg etcdDistGF := ⟨γ.reg⟩
   have hFD : R.FD L = FDB (memberDataNU c d bl i) (image c d bl) sameImage
       ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ L (seamLbStar c d i L) := rfl
@@ -94,8 +103,8 @@ theorem fresh_callWriter [π : NetProtoGS] (lw γl : GName) (γkv : srvApi.KVSNa
   rw [DFrac.op_own, Qp.half_add_half] at hsp
   icases hsp $$ Hlw with ⟨Hlw, HlwPub⟩
   imod (freshRestCold_alloc (GF := etcdDistGF)) with ⟨%gr, Hcold, HcoldPub⟩
-  have hW := fresh_walkWriter c d bl i a lw γl gr γkv L hL ht hb
-    cfg U γ N (freshWalkLink L lw γl gr γr k0) γr k0 Ir γw γd γc γt γa γp γs d0 hcfg hcl hok
+  have hW := hWalk gr
+    cfg U γ N (freshWalkLink L lw γl gr γr k0) γr k0 Ir γw γd γc γt γa γp γs d0 hcfg hcl hok HT
   simp only [memberFreshWriter, freshWalkData, freshWalkLink, FDB, RHf] at hW
   iapply hW $$ [Htok Hpure Hfg Hev Hrauth HLB Hcold Hlw HIr Hws Hds Hbp]
   · iframe Hpkg Htok Hpure Hzlg Hfg Hev Hro Hrauth Htp Hnet Hlog Hlb HLB Hcold Hlw HIr Hws Hds Hmi Hbp
@@ -104,13 +113,22 @@ theorem fresh_callWriter [π : NetProtoGS] (lw γl : GName) (γkv : srvApi.KVSNa
   iintro %b %err ⟨Htok, Hpost⟩
   iapply HΦ
   iframe Htok
-  icases Hpost with (%Herr | ⟨%Herr, Hpost⟩)
-  · ileft; ipureintro; exact Herr
+  icases Hpost with (Herr | ⟨%Herr, Hpost⟩)
+  · ileft; iexact Herr
   iright
   isplitr; · ipureintro; exact Herr
   iexists gr
   iframe HcoldPub HlwPub
   iExactEq Hpost; rfl
+
+/-- `fresh_callWriter.specErr` at `errNe` and no premise of the peer `TLSInfo`: `bootstrap`'s triple at a first start. -/
+theorem fresh_callWriter [π : NetProtoGS] (lw γl : GName) (γkv : srvApi.KVSNames) (L : GooseLocalGS etcdDistGF)
+    (hL : L.goose_go_local_context = lctx)
+    (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps) :
+    fresh_callWriter.specErr c d bl i a (fun _ => True) errNe lw γl γkv L :=
+  fresh_callWriter_ofWalk c d bl i a (fun _ => True) errNe lw γl γkv L ht hb
+    (fun gr => bootstrap.specFreshErr_of_spec (fresh_walkWriter c d bl i a lw γl gr γkv L hL ht hb) (fun _ => True))
 
 end X04
 end member

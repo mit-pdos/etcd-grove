@@ -129,8 +129,9 @@ noncomputable def lazybuf.append.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.byte))) (Var "c"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lazybuf.ty)))) (Var "b")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lazybuf.ty)))) (Var "b"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lazybuf.ty)))) (Var "b")))) (Val #(W64 1)))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.byte))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"buf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lazybuf.ty)))) (Var "b")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lazybuf.ty)))) (Var "b")))))) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"buf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lazybuf.ty)))) (Var "b")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil)))))
@@ -147,11 +148,12 @@ noncomputable def lazybuf.append.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"buf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lazybuf.ty)))) (Var "b"))) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lazybuf.ty)))) (Var "b")))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"path"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lazybuf.ty)))) (Var "b"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$a0"))))) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (Index go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"path"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lazybuf.ty)))) (Var "b")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lazybuf.ty)))) (Var "b")))))) (App (Val (GoInstruction (GoLoad go.byte))) (Var "c")))) (Val #false)))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lazybuf.ty)))) (Var "b")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lazybuf.ty)))) (Var "b"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lazybuf.ty)))) (Var "b")))) (Val #(W64 1))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))
   (App (Val doExecute)
   (Val #()))))
   (App (Val doExecute)
@@ -261,17 +263,19 @@ noncomputable def Clean.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$sw" (Val #true)
   (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (Var "out"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "dotdot"))))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (Var "out"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
   (If (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (Var "out"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "dotdot")))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (Var "out")))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType lazybuf.ty) go!"index"))) (Var "out")) (Var "$a0")))
   (App (App (Val (GoInstruction (FuncResolve IsPathSeparator []))) (Val #())) (Var "$a0")))) (Val #false)))) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (Var "out"))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (Var "out")) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (Var "out"))) (Val #(W64 1)))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1))))))))))
   (Lam BAnon
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (Var "out")) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef lazybuf.ty go!"w"))) (Var "out"))) (Val #(W64 1))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))
   (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "rooted")))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon

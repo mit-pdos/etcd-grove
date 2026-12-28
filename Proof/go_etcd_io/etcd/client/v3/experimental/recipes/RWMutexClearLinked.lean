@@ -103,7 +103,7 @@ theorem readerReadAfter_clear (γ : KMNames) (pfx : GoString) (h B : w64) (resp 
 variable [go_etcd_io.etcd.client.v3.Assumptions]
 variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-theorem wp_Get_after_writer [HasExt reflectExt]
+theorem wp_Get_after_writer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (api : Loc) (γ : KMNames) (hW : γ.W = recipeLog)
     (pfx rkey wkey : GoString) (rid wid h c A B : w64) (hle : sint.Z A ≤ sint.Z c)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (sl : GoSlice) :

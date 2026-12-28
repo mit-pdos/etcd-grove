@@ -119,6 +119,7 @@ theorem fs_start [hG : HeapGS .hasLC GF] (σ : state) (h : FsInit (extLocal fsEx
   icases Hl $$ Hs with Hs
   unfold osLocalStart
   icases Hs with ⟨%Henv, Hs⟩
+  replace Henv := congrArg envOf Henv
   unfold osStart osStartF treeStart bytesMap metaMap
   icases Hs with ⟨⟨Hb, Hm, Hv⟩, Hd⟩
   ihave Hfs := start_files (gooseOsGS (L := hG.goose_localGS)) hdisk $$ [Hb Hm]
@@ -231,7 +232,7 @@ theorem fs_crash_adequacy [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ : st
     imod Hcrash $$ %L' %V' Hcr Hinv Hr Hgs Hlc with HP
     imodintro
     iframe HP
-    ipureintro; rw [Henv']; exact Henv
+    ipureintro; exact (congrArg envOf Henv').trans Henv
 
 end adequacy
 
@@ -337,7 +338,7 @@ theorem fsQ_crash_adequacy (Q : OsState → OsState → Prop) [hPre : GooseGpreS
     imod Hcrash $$ %L' %V' Hcr Hinv Hr Hgs Hlc with HP
     imodintro
     iframe HP
-    ipureintro; rw [Henv']; exact Henv
+    ipureintro; exact (congrArg envOf Henv').trans Henv
 
 end adequacyQ
 

@@ -71,7 +71,7 @@ theorem pbTxnResponse_recv_view (l : Loc) (m : TxnRespM) :
     (pbTxnResponse (GF := GF)).recv l m ∗ (pbTxnResponse (GF := GF)).recvOwn l m ⊢
       |={⊤}=> client.txnRespMsgK l m := by
   simp only [pbTxnResponse]
-  iintro ⟨-, H⟩; imodintro; iexact H
+  iintro ⟨-, H⟩; imodintro; iapply (and_elim_l (PROP := IProp GF)) $$ H
 
 end defs
 

@@ -2,7 +2,7 @@
 `bootstrapBackend(cfg, haveWAL)` (`bootstrap.go:259-309` at the etcd pin `edc800c6f`). Lean-first; claim #34,
 stage 3 (2026-11-23), `notes/bootstrap-proof-plan.md` §7.3; (bootstrap restart S4-A, 2026-12-02) one spec for
 both of Go's cases, split on `haveWAL` (as `bootstrapCluster.spec` on `w`): the first start and the restart
-(`notes/bootstrap-restart-s4a.md`, "The canonical `bootstrapBackend`"). `bootstrapBackend.spec_fresh` is the
+(`notes/bootstrap-restart-s4a.md`, "The canonical `bootstrapBackend`"). `bootstrapBackend.specFresh` is the
 first start's case, in the shape `bootstrap`'s first start uses. Its vocabulary:
 `Proof/.../etcdserver/BootParts.lean`, `BootBackendR.lean`.
 
@@ -190,8 +190,8 @@ abbrev bootstrapBackend.spec : Prop :=
           bootSyncLaw mf Qo0 Qs0)
       | true, some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩ => iprop(
         ⌜a.dir = cfg.DedicatedWALDir' ∧ a.dir ≠ [] ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧
-          Fs.PathFits a.dir ∧ (uint.Z m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) ∧ metaIs D m0 ∧ ms.1 = σ.base.index' ∧
-          (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms)⌝ ∗
+          Fs.PathFits a.dir ∧ (uint.Z m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) ∧ (metaIs D m0 ∧ mvcc.svKeyOk D) ∧ ms.1 = σ.base.index' ∧
+          (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms ∧ mvcc.svKeyOk Ds)⌝ ∗
         backend.fileHolds (config.backendPathOf cfg.DataDir') D ∗
         (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
         walFilesR a id cid σ Hs ∗ walAreaHeld a qp ∗
@@ -277,8 +277,8 @@ abbrev bootstrapBackend.specT : Prop :=
           bootSyncLaw mf Qo0 Qs0)
       | true, some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩ => iprop(
         ⌜a.dir = cfg.DedicatedWALDir' ∧ a.dir ≠ [] ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧
-          Fs.PathFits a.dir ∧ (uint.Z m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) ∧ metaIs D m0 ∧ ms.1 = σ.base.index' ∧
-          (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms)⌝ ∗
+          Fs.PathFits a.dir ∧ (uint.Z m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) ∧ (metaIs D m0 ∧ mvcc.svKeyOk D) ∧ ms.1 = σ.base.index' ∧
+          (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms ∧ mvcc.svKeyOk Ds)⌝ ∗
         backend.fileHolds (config.backendPathOf cfg.DataDir') D ∗
         (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
         walFilesR a id cid σ Hs ∗ walAreaHeld a qp ∗
@@ -371,83 +371,32 @@ theorem bootstrapBackend.spec_T (h : bootstrapBackend.spec (GF := GF) (hG := hG)
     iapply HΦ
     iexact Hr
 
-open Iris.ProofMode in
-/-- **The first start's case of `bootstrapBackend.spec`** (`haveWAL = false`), in the shape `bootstrap`'s first
-start uses: (hNS H7, N4) the first-start arm's plain instance (`Fx := fileFree`, `mf := .plain`, `D0 := ∅`, the frames
-`True`, `xb := False`), `Exist` by `hExF` (`bootstrapBackend.existFree.law`),
-the post's path row `openOutM … .plain` with `dbOpts` dropped. -/
-theorem bootstrapBackend.spec_fresh (h : bootstrapBackend.spec (GF := GF) (hG := hG))
-    (hExF : bootstrapBackend.existFree.law (GF := GF) (hG := hG)) :
-    ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-      (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster)
-      (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool) (Q : backend.BNames → w64 → IProp GF),
-    cfg.DataDir'.length < 2 ^ 60 →
-    bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk → bootQMono Q →
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        zapLoggerOk cfg.Logger' ∗
-        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗
-        (backend.fileFree (config.backendPathOf cfg.DataDir') ∗ (∀ γB : backend.BNames, Q γB (W64 0))) ∗
-        Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
-      (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
-    {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
-        ⌜err = GoInterface.nil⌝ ∗
-        ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data),
-          bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
-          bootBackendRows cfg bk γA cil d cl (Lk := Lk) (rd := rd) ∗ bootBackendNew cl N γA d D (Ir := Ir) (Q := Q) ∗
-          backend.wbTok d.γB }} := by
-  intro _ _ cfg N cl Lk Ir rd Q h1 h2 h3 h4 h5
-  have hEx : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
-      backend.fileFree (config.backendPathOf cfg.DataDir') }}
-      (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
-      {{ (b : Bool), RET #b; backend.fileFree (config.backendPathOf cfg.DataDir') ∗
-        ⌜(b = false → (∅ : backend.Data) = ∅) ∧ (b = true → False)⌝ }} := by
-    iintro %Φ Hpre HΦ
-    wp_apply (hExF (config.backendPathOf cfg.DataDir')) $$ [Hpre] as Hf
-    · iexact Hpre
-    iapply HΦ
-    iframe Hf
-    ipureintro
-    exact ⟨fun _ => rfl, fun h => nomatch h⟩
-  iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, ⟨Hfree, HQ⟩, HLB, HIr⟩ HΦ
-  wp_apply (bootstrapBackend.spec_T h cfg false none N cl Lk Ir rd Q (backend.fileFree (config.backendPathOf cfg.DataDir')) .plain ∅
-      (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True)) False h1 h2 h3 h4 h5 (fun _ => hEx))
-    $$ [Hfg Hfree HLB HIr HQ] as %bkl %err Hr
-  · try dsimp only
-    iframe Hfg Hfree HLB HIr HQ
-    try iframe #
-    isplitr
-    · ipureintro; exact Or.inl rfl
-    isplitr
-    · iintro Hf %P %W %Pk
-      simp only [newFileM]
-      iapply fileHolds_of_fileFree $$ Hf
-    isplitr
-    · iintro !> %_
-      iunfold bootIcLaw
-      iintro !> %_ %_ %_ %_ %_
-      simp only [BModeF.at, kbIcM]
-      itrivial
-    simp only [bootSyncLaw]
-    iempintro
-  iapply HΦ
-  icases Hr with (%hx | ⟨%Herr, %bk, %γA, %cil, %d, %D, %i0, Hbk, %hpure, Hrows, Hnew, Hwb⟩)
-  · first | exact hx.elim | exact hx.2.elim
-  isplitr
-  · ipureintro; exact Herr
-  iexists bk, γA, cil, d, D
-  iframe Hbk Hwb
-  isplitr
-  · ipureintro; exact ⟨hpure.1, hpure.2.1⟩
-  isplitl [Hrows]
-  · iapply (bootBackendRows_mono _ _ _ _ _ _ _ _ _ rd)
-    iframe Hrows
-    simp only [storage.openOutM]
-    iintro ⟨Hp, -⟩
-    iexact Hp
-  rw [bootBackendNew_M]
-  iExactEq Hnew
-  simp [BModeF.at, BMode.tagOf]
+/-- **`bootstrapBackend(cfg, false)` at a first start on a free backend name**, in the shape `bootstrap` uses, at one
+read mode `rd` of the store's metadata: `specFirstExist`'s plain instance (`Fx := fileFree`, `mf := .plain`, `D0 := ∅`,
+the frames `True`, `xb := False`). (#34, 2026-12-28; until then the theorem `bootstrapBackend.specFresh`, over
+`bootstrapBackend.spec`, whose read modes and restart arm the first start does not use.) -/
+abbrev bootstrapBackend.specFreshRd (rd : Bool) : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF),
+  cfg.DataDir'.length < 2 ^ 60 →
+  bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk → bootQMono Q →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      zapLoggerOk cfg.Logger' ∗
+      (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗
+      (backend.fileFree (config.backendPathOf cfg.DataDir') ∗ (∀ γB : backend.BNames, Q γB (W64 0))) ∗
+      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+    (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
+  {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+      ⌜err = GoInterface.nil⌝ ∗
+      ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data),
+        bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
+        bootBackendRows cfg bk γA cil d cl (Lk := Lk) (rd := rd) ∗ bootBackendNew cl N γA d D (Ir := Ir) (Q := Q) ∗
+        backend.wbTok d.γB }}
+
+/-- `specFreshRd` at the read mode of a server with auth off, the one its reads are proved at. -/
+abbrev bootstrapBackend.specFresh : Prop := bootstrapBackend.specFreshRd (GF := GF) (hG := hG) true
 
 end spec
 

@@ -13,6 +13,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment__Endpoints
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment__HealthEndpoints
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment__Node
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment__Stops
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.IdsOk
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Kind__String
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.NeedsAuth
@@ -39,6 +40,7 @@ public import Perennial.Proof.sort.Link
 public import Perennial.Proof.crypto.sha1.Link
 public import Proof.net.http.Axioms
 public import Proof.fmt.ErrorfStrs
+public import Proof.io.fs.FileMode__String
 
 @[expose] public section
 
@@ -142,6 +144,10 @@ theorem Deployment.wp_Node :
     EtcdGrove.etcd_dist.Deployment.Node.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_dist.Deployment.Node.wp_proof
 
+theorem Deployment.wp_Stops :
+    EtcdGrove.etcd_dist.Deployment.Stops.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_dist.Deployment.Stops.wp_proof
+
 theorem types.URLs.wp_StringSlicePlain :
     EtcdGrove.types.URLs.StringSlicePlain.spec (GF := GF) (hG := hG) :=
   EtcdGrove.types.URLs.StringSlicePlain.wp_proof http.URLStringAny_ok
@@ -172,7 +178,7 @@ theorem wp_IdsOk :
 
 theorem wp_WellFormed :
     EtcdGrove.etcd_dist.WellFormed.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_dist.WellFormed.wp_proof wp_nameOk wp_kindNames wp_boundsOk wp_AddrOk wp_NodeCount wp_IdsOk wp_compatible wp_NeedsAuth _root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof
+  EtcdGrove.etcd_dist.WellFormed.wp_proof wp_nameOk wp_kindNames wp_boundsOk wp_AddrOk wp_NodeCount wp_IdsOk wp_compatible wp_NeedsAuth (_root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof _root_.Perennial.EtcdGrove.fs.FileMode.String.wp_proof)
 
 end links_hasLC
 

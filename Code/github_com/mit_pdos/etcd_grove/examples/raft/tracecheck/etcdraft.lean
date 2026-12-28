@@ -187,9 +187,9 @@ class Config.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   type_repr : go.TypeReprUnderlying Config.underlying Config
   underlying : go.UnderlyingDirectedEq Config.ty Config.underlying
   get_Joint : ∀ (x : Config), go.IsGoStepPureDetTagged under (StructFieldGet Config.underlying go!"Joint") #x (Val #(x.Joint'))
-  set_Joint : ∀ (x : Config) (y : (GoArray Set' 2)), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"Joint") (PairV #x #y) (Val #(({ x with Joint' := y } : Config)))
+  set_Joint : ∀ (x : Config) (y : (GoArray _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set' 2)), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"Joint") (PairV #x #y) (Val #(({ x with Joint' := y } : Config)))
   get_Learners : ∀ (x : Config), go.IsGoStepPureDetTagged under (StructFieldGet Config.underlying go!"Learners") #x (Val #(x.Learners'))
-  set_Learners : ∀ (x : Config) (y : Set'), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"Learners") (PairV #x #y) (Val #(({ x with Learners' := y } : Config)))
+  set_Learners : ∀ (x : Config) (y : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set'), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"Learners") (PairV #x #y) (Val #(({ x with Learners' := y } : Config)))
   method_set : go.MethodSetIs Config.ty [(go!"Equal", (some (go.signature.Signature [Config.ty] false [go.bool])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Config.ty) [(go!"Equal", (some (go.signature.Signature [Config.ty] false [go.bool])))]
   Equal_unfold : MethodUnfold Config.ty go!"Equal" Config.Equal.impl
@@ -273,9 +273,9 @@ class Server.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   get_CommitIndex : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"CommitIndex") #x (Val #(x.CommitIndex'))
   set_CommitIndex : ∀ (x : Server) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"CommitIndex") (PairV #x #y) (Val #(({ x with CommitIndex' := y } : Server)))
   get_VotesResponded : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"VotesResponded") #x (Val #(x.VotesResponded'))
-  set_VotesResponded : ∀ (x : Server) (y : Set'), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"VotesResponded") (PairV #x #y) (Val #(({ x with VotesResponded' := y } : Server)))
+  set_VotesResponded : ∀ (x : Server) (y : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set'), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"VotesResponded") (PairV #x #y) (Val #(({ x with VotesResponded' := y } : Server)))
   get_VotesGranted : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"VotesGranted") #x (Val #(x.VotesGranted'))
-  set_VotesGranted : ∀ (x : Server) (y : Set'), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"VotesGranted") (PairV #x #y) (Val #(({ x with VotesGranted' := y } : Server)))
+  set_VotesGranted : ∀ (x : Server) (y : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set'), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"VotesGranted") (PairV #x #y) (Val #(({ x with VotesGranted' := y } : Server)))
   get_MatchIndex : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"MatchIndex") #x (Val #(x.MatchIndex'))
   set_MatchIndex : ∀ (x : Server) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"MatchIndex") (PairV #x #y) (Val #(({ x with MatchIndex' := y } : Server)))
   get_PendingConfChangeIndex : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"PendingConfChangeIndex") #x (Val #(x.PendingConfChangeIndex'))
@@ -399,7 +399,7 @@ class State.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   type_repr : go.TypeReprUnderlying State.underlying State
   underlying : go.UnderlyingDirectedEq State.ty State.underlying
   get_Server : ∀ (x : State), go.IsGoStepPureDetTagged under (StructFieldGet State.underlying go!"Server") #x (Val #(x.Server'))
-  set_Server : ∀ (x : State) (y : Set'), go.IsGoStepPureDetTagged under (StructFieldSet State.underlying go!"Server") (PairV #x #y) (Val #(({ x with Server' := y } : State)))
+  set_Server : ∀ (x : State) (y : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set'), go.IsGoStepPureDetTagged under (StructFieldSet State.underlying go!"Server") (PairV #x #y) (Val #(({ x with Server' := y } : State)))
   get_S : ∀ (x : State), go.IsGoStepPureDetTagged under (StructFieldGet State.underlying go!"S") #x (Val #(x.S'))
   set_S : ∀ (x : State) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet State.underlying go!"S") (PairV #x #y) (Val #(({ x with S' := y } : State)))
   get_Messages : ∀ (x : State), go.IsGoStepPureDetTagged under (StructFieldGet State.underlying go!"Messages") #x (Val #(x.Messages'))
@@ -791,7 +791,7 @@ class line.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSem
   get_role : ∀ (x : line), go.IsGoStepPureDetTagged under (StructFieldGet line.underlying go!"role") #x (Val #(x.role'))
   set_role : ∀ (x : line) (y : Role), go.IsGoStepPureDetTagged under (StructFieldSet line.underlying go!"role") (PairV #x #y) (Val #(({ x with role' := y } : line)))
   get_conf : ∀ (x : line), go.IsGoStepPureDetTagged under (StructFieldGet line.underlying go!"conf") #x (Val #(x.conf'))
-  set_conf : ∀ (x : line) (y : (GoArray Set' 2)), go.IsGoStepPureDetTagged under (StructFieldSet line.underlying go!"conf") (PairV #x #y) (Val #(({ x with conf' := y } : line)))
+  set_conf : ∀ (x : line) (y : (GoArray _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set' 2)), go.IsGoStepPureDetTagged under (StructFieldSet line.underlying go!"conf") (PairV #x #y) (Val #(({ x with conf' := y } : line)))
   get_from : ∀ (x : line), go.IsGoStepPureDetTagged under (StructFieldGet line.underlying go!"from") #x (Val #(x.from'))
   set_from : ∀ (x : line) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet line.underlying go!"from") (PairV #x #y) (Val #(({ x with from' := y } : line)))
   get_to : ∀ (x : line), go.IsGoStepPureDetTagged under (StructFieldGet line.underlying go!"to") #x (Val #(x.to'))
@@ -838,9 +838,9 @@ class Trace.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   get_lines : ∀ (x : Trace), go.IsGoStepPureDetTagged under (StructFieldGet Trace.underlying go!"lines") #x (Val #(x.lines'))
   set_lines : ∀ (x : Trace) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Trace.underlying go!"lines") (PairV #x #y) (Val #(({ x with lines' := y } : Trace)))
   get_Server : ∀ (x : Trace), go.IsGoStepPureDetTagged under (StructFieldGet Trace.underlying go!"Server") #x (Val #(x.Server'))
-  set_Server : ∀ (x : Trace) (y : Set'), go.IsGoStepPureDetTagged under (StructFieldSet Trace.underlying go!"Server") (PairV #x #y) (Val #(({ x with Server' := y } : Trace)))
+  set_Server : ∀ (x : Trace) (y : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set'), go.IsGoStepPureDetTagged under (StructFieldSet Trace.underlying go!"Server") (PairV #x #y) (Val #(({ x with Server' := y } : Trace)))
   get_InitSrv : ∀ (x : Trace), go.IsGoStepPureDetTagged under (StructFieldGet Trace.underlying go!"InitSrv") #x (Val #(x.InitSrv'))
-  set_InitSrv : ∀ (x : Trace) (y : Set'), go.IsGoStepPureDetTagged under (StructFieldSet Trace.underlying go!"InitSrv") (PairV #x #y) (Val #(({ x with InitSrv' := y } : Trace)))
+  set_InitSrv : ∀ (x : Trace) (y : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set'), go.IsGoStepPureDetTagged under (StructFieldSet Trace.underlying go!"InitSrv") (PairV #x #y) (Val #(({ x with InitSrv' := y } : Trace)))
   get_bootstrap : ∀ (x : Trace), go.IsGoStepPureDetTagged under (StructFieldGet Trace.underlying go!"bootstrap") #x (Val #(x.bootstrap'))
   set_bootstrap : ∀ (x : Trace) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Trace.underlying go!"bootstrap") (PairV #x #y) (Val #(({ x with bootstrap' := y } : Trace)))
   get_init : ∀ (x : Trace), go.IsGoStepPureDetTagged under (StructFieldGet Trace.underlying go!"init") #x (Val #(x.init'))
@@ -1012,9 +1012,9 @@ class Value.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   get_Val : ∀ (x : Value), go.IsGoStepPureDetTagged under (StructFieldGet Value.underlying go!"Val") #x (Val #(x.Val'))
   set_Val : ∀ (x : Value) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Value.underlying go!"Val") (PairV #x #y) (Val #(({ x with Val' := y } : Value)))
   get_NewConf : ∀ (x : Value), go.IsGoStepPureDetTagged under (StructFieldGet Value.underlying go!"NewConf") #x (Val #(x.NewConf'))
-  set_NewConf : ∀ (x : Value) (y : Set'), go.IsGoStepPureDetTagged under (StructFieldSet Value.underlying go!"NewConf") (PairV #x #y) (Val #(({ x with NewConf' := y } : Value)))
+  set_NewConf : ∀ (x : Value) (y : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set'), go.IsGoStepPureDetTagged under (StructFieldSet Value.underlying go!"NewConf") (PairV #x #y) (Val #(({ x with NewConf' := y } : Value)))
   get_Learners : ∀ (x : Value), go.IsGoStepPureDetTagged under (StructFieldGet Value.underlying go!"Learners") #x (Val #(x.Learners'))
-  set_Learners : ∀ (x : Value) (y : Set'), go.IsGoStepPureDetTagged under (StructFieldSet Value.underlying go!"Learners") (PairV #x #y) (Val #(({ x with Learners' := y } : Value)))
+  set_Learners : ∀ (x : Value) (y : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set'), go.IsGoStepPureDetTagged under (StructFieldSet Value.underlying go!"Learners") (PairV #x #y) (Val #(({ x with Learners' := y } : Value)))
   method_set : go.MethodSetIs Value.ty [(go!"Equal", (some (go.signature.Signature [Value.ty] false [go.bool])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Value.ty) [(go!"Equal", (some (go.signature.Signature [Value.ty] false [go.bool])))]
   Equal_unfold : MethodUnfold Value.ty go!"Equal" Value.Equal.impl

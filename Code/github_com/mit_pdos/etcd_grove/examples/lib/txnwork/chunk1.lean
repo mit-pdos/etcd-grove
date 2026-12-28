@@ -5175,6 +5175,7 @@ noncomputable def gen.node.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType gen.ty) go!"upTo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g"))) (Var "$a0")))
   (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef gen.ty go!"budget"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType Cmp.ty)]))) (Val #())) (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n")))
   (Let "cmps" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Cmp.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType Cmp.ty)))) (Val #())))
@@ -5186,6 +5187,7 @@ noncomputable def gen.node.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType gen.ty) go!"upTo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g"))) (Var "$a0")))
   (Let "nt" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef gen.ty go!"budget"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "b"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "b"))
@@ -5193,6 +5195,7 @@ noncomputable def gen.node.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType gen.ty) go!"upTo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g"))) (Var "$a0")))
   (Let "ne" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef gen.ty go!"budget"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "b")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Cmp.ty)))) (Var "cmps"))
   (Let "$a1" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType TOp.ty)]))) (Val #())) (App (Val (GoInstruction (GoLoad go.int))) (Var "nt")))
@@ -5230,11 +5233,11 @@ noncomputable def gen.node.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "nb") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef gen.ty go!"budget"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g"))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef gen.ty go!"budget"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "ne"))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (Var "ne")))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "ne") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef gen.ty go!"budget"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g"))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef gen.ty go!"budget"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "nt"))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (Var "nt")))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "nt") (Var "$r0")))))))))
   (App (App (App (Val doFor) (Lam BAnon
@@ -5251,7 +5254,7 @@ noncomputable def gen.node.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType Cmp.ty)))) (Pair (Var "cmps") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef gen.ty go!"budget"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g"))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef gen.ty go!"budget"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (Var "n")))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))))))
   (App (Val doExecute)

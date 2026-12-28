@@ -295,7 +295,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
           (kbStageB c x.2.2.2 g.γb x.2.2.1) (kbStageIC c g.γb)
           (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout γt Hk (srvPr γr k0 γA.ph.ls) ∗
         dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗ dataHalfKA cfg.DataDir' ∗
-        □ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)) ∗
+        □ snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)) ∗
         isDataStoreOB c img eqD L γd WLb ∗ bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
         dataStoreB c img eqD L g γd γf (WLb γf) ∗
         ghostVar g.γv (1 : Qp).half (BornPh.run 0 x) ∗ Robust.dataPinK g.γK (runOpenKeyB x) ∗
@@ -422,7 +422,7 @@ theorem openCertB_openSeed_finalize_narrow_client
     (bh ci lgh : Loc) (γr : ReadNames) (k0 : Nat) (D : backend.Data)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (u : Nat) (rp : GName × Ino × Option Nat × GName) (R : IProp GF)
-    (hcfg : storage.dbOpensOk ∧ storage.openMmapOk cfg ∧ P.Wf ∧ P.limit = storage.openLimit cfg ∧
+    (hcfg : storage.dbOpensOk ∧ storage.openMmapOk cfg ∧ P.WfAt D ∧ P.limit = storage.openLimit cfg ∧
       cfg.DataDir'.length < 2 ^ 60)
     (hopen : ciKeys P ∧ storage.hooksParams P ∧ metaIs D π0.m0 ∧ bkImage.bkPreImage D ∧
       γr.raft.raft = c.γ ∧ γr.raft.pre = [] ∧ γr.raft.ai0 = W64 0 ∧ γr.kv.c0 = W64 0)
@@ -491,7 +491,7 @@ theorem openCertB_openSeed_finalize_narrow_client
   ihave Hc1 := Hcert $$ %γf %g %cfg %P %W %γA %π0 %Lk %Ir %Q %bh %ci %lgh %γr %k0 %D
     Hpin [] [] Hp1 Hp2 Hp3 Hp4 Hbh Hci Htp Hainv Hrlog Hrlb HQm Hlk
   · ipureintro; exact hg
-  · ipureintro; exact ⟨hP, hH, hcfg.2.2.1, hcfg.2.2.2.1, hm, hpreD, hraft, hpre, hai0, hc0⟩
+  · ipureintro; exact ⟨hP, hH, hcfg.2.2.1.1, hcfg.2.2.2.1, hm, hpreD, hraft, hpre, hai0, hc0⟩
   imod Hc1 with ⟨%Hk, #Hhk, #Hlive⟩
   imodintro
   ihave Hfm := Hfile $$ %γf %g Hpin []

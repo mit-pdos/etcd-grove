@@ -7,6 +7,7 @@ directory (W3/W5's gap 2, `notes/wal-fsext-plan.md`). Proved in
 -/
 module
 
+public import Spec.errors.ErrReadable
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.PkgInit
 public import Proof.os.NsAbsentS
 public import Spec.fmt.ErrorfErrsNot
@@ -40,6 +41,19 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.specAbsent : Prop :=
       (Val #slice.nil))
   {{ (r : GoSlice) (err : GoInterface), RET (PairV #r #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       osNames j N dqn h ∗ ⌜err ≠ interface.nil⌝ ∗ fmtErrorOkOrNil err ∗ errTreeTerm err }}
+
+/-- `specAbsent`, and a program can read the error (`errReadable`; p2-su-err, 2026-12-24). -/
+abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.specAbsentRd : Prop :=
+  ∀ (d b : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp) (N : NameSet) (dqn : DFrac)
+    (h : NamesH),
+  NameOk b → N.Mem b → h.cur !! b = none →
+  {{ osInv (GF := GF) ∗ osSharedInv (GF := GF) R ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
+      osPathS (GF := GF) R d dq j ∗ osCallPerm (GF := GF) (callKey R d) qc ∗ osNames (GF := GF) j N dqn h }}
+    (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir)) (Val #(child d b)))
+      (Val #slice.nil))
+  {{ (r : GoSlice) (err : GoInterface), RET (PairV #r #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
+      osNames j N dqn h ∗ ⌜err ≠ interface.nil⌝ ∗ fmtErrorOkOrNil err ∗ errTreeTerm err ∗ errReadable err }}
 
 end spec
 

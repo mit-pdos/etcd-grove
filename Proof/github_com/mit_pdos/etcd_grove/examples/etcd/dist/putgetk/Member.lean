@@ -225,14 +225,9 @@ theorem Member.wp_proof
     -- (etcd-safe-main, 2026-11-25: hprem-axioms' swap; until then the premise `bootMarshal`)
     -- `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG))
-    -- (2026-11-25; until then the members' premise `bootPremise`) the interim axiom on `bootstrap` at
-    -- `etcd_safe`'s shape
-    (wp_bootstrap_dist : ∀ [π : Net.NetProtoGS] [MemStorReg GF],
-      _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG))
-    -- (#85 fsCtx, 2026-12-10) the program's file-extension instances with `FsNoErrAll` (`bootstrap.specDist`'s premise)
-    (hFsCtx : bootFs.fsCtx.law (GF := GF)) :
+    (wp_bootstrap : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.spec (GF := GF) (hG := hG)) :
     Member.spec (GF := GF) (hG := hG) := by
-  intro π TB RB S5 peers clients ps ctxs boot i peersSl clientsSl Hfips Hblf Hbgo Hi64 HLv Hbuq Hrf Hdbo Hms
+  intro π TB RB S5 peers clients ps ctxs boot i peersSl clientsSl Hfips Hblf Hbgo Hi64 HLv Hrf Hdbo Hms
   have Htb : threadBound GF ≤ 2 ^ 28 := TB.threadBound_le
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := Nat.le_trans RB.receiptBound_le (by decide)
   have HrbN : receiptBound GF ≤ 2 ^ 28 + 1 := Nat.le_trans RB.receiptBound_le (by decide)
@@ -323,14 +318,14 @@ theorem Member.wp_proof
   ihave #Hpp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
   · iPkgInit
   ihave #Hmarsh := bootMarshal_of_spec wp_MarshalBoot _ _ _ Hblf.wire $$ Hpp
-  -- the member's bootstrap contract, given the round tripper's, from the interim axiom (`BootDist.lean`) and
+  -- the member's bootstrap contract, given the round tripper's (`BootDist.lean`), and
   -- what Go computes at its URLs (`Hbgo`)
   ihave #Pesrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨Nat.le_trans TB.threadBound_le (by decide)⟩
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Nat.le_trans RB.receiptBound_le (by decide)⟩
   obtain ⟨Hidr, HU⟩ := Hbgo ⟨nameOf i, pi, ci⟩ (memberIdOf pi) (zip_mem_of hmi hidi)
-  ihave #Hbp := etcd_dist.bootPremiseDist_of_specDist wp_bootstrap_dist hFsCtx (2 ^ 28) ps
+  ihave #Hbp := etcd_dist.bootPremiseDist_of_spec wp_bootstrap (2 ^ 28) ps
       (LogEntry.toEntries boot 0) ctxs (etcd_putgetN.dirN (membersOf peers clients) (idsOf peers)) token
       (nameOf i) (urlsN (membersOf peers clients) ⟨nameOf i, pi, ci⟩) (memberIdOf pi) Hfips Hidr HU
       ⟨boot, Hblf.boot, rfl⟩ $$ Pesrv
@@ -504,7 +499,7 @@ theorem Member.wp_proof
       (etcdstart.env₀ γm (c.idx (memberIdOf pi)) (c.rev (memberIdOf pi)) (srvApi.kvNx ρ.rd))
       (fun _ => srvFloorFacts (GF := GF) (c.idx (memberIdOf pi)).slog) .none (c.ls (memberIdOf pi))
       Htb Hrb48 HrbN HwbN hvs hrule hboot Hbl Hdok Hdir Hbc ⟨rfl, rfl, Hdom, rfl⟩ Hpf Hcf hutf (nameOf_len i)
-      Hbuq Hdbo) $$ [Htok Hmb Hvoff Hwa] as %s %err Hr
+      Hdbo) $$ [Htok Hmb Hvoff Hwa] as %s %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %γn, Hup⟩)
   · cases err with
@@ -535,7 +530,7 @@ theorem Member.wp_proof
       lg γn (memberIdOf pi) c.view none (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
   · unfold callerSupplied; iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inl rfl⟩
+    · ipureintro; exact ⟨Hms, Hrf, HLv, Hcg, Or.inl rfl⟩
     -- the auth-off branch at the view's lessor `c.ls` and mode `c.γk.lm = .none` (`ClusterOk`'s)
     simp only [etcd_dist.ClusterNames.view, Bool.false_eq_true, ↓reduceIte, hklg]
     iexact Hup

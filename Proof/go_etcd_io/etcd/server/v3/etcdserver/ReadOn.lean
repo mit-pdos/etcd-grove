@@ -70,7 +70,7 @@ whole configuration read-only (`Config()` returns `s.Cfg`, a load of the whole s
 store with its lock (`Alarms()`, `server.go:2494`), and the cluster (`IsLearner()`, `GetDowngradeInfo()`). -/
 def srvStatusRO (s : Loc) : IProp GF :=
   iprop((∃ cfg : go_etcd_io.etcd.server.v3.config.ServerConfig, srvCfgAddr s ↦□ cfg) ∗
-    (∃ al : Loc, srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al (· = [])) ∗
+    (∃ al : Loc, srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al CorruptionCheck.noSpaceOnly) ∗
     (∃ cl : Loc, srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl))
 
 instance srvStatusRO_persistent (s : Loc) : Persistent (srvStatusRO (GF := GF) s) := by
@@ -187,7 +187,7 @@ theorem srvAuthLb_rangeCheck (s : Loc) (E : apply.AEnv GF) (ai : GoInterfaceOk) 
       (App (App (App (Val #(methods ai.ty go!"IsRangePermitted" ai.v)) (Val #a)) (Val #key))
         (Val #re))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ E.RD ∗
-        authApplyErrIs err ∗
+        apply.authChkErrIs E.authMode err ∗
         (⌜err = GoInterface.nil⌝ → apply.classResFrom E.authMode n info [(k, e, .read)]) }}) := by
   iintro ⟨#Hf, #HLb, #Hpub, HP3⟩
   cases hM : E.authMode with
@@ -215,9 +215,9 @@ theorem srvAuthLb_rangeCheckR (s : Loc) (E : apply.AEnv GF) (ai : GoInterfaceOk)
       (App (App (App (Val #(methods ai.ty go!"IsRangePermitted" ai.v)) (Val #a)) (Val #key))
         (Val #re))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ E.RD ∗
-        authApplyErrIs err ∗
+        apply.authChkErrIs E.authMode err ∗
         (⌜err = GoInterface.nil⌝ → apply.classResFrom E.authMode n info [(k, e, .read)]) ∗
-        auth.permRefusalM E.authMode n info k e .read err }}) := by
+        (auth.permRefusalM E.authMode n info k e .read err ∨ auth.authStopped E.authMode err) }}) := by
   iintro ⟨#Hf, #HLb, #Hpub, HP3⟩
   cases hM : E.authMode with
   | on γa =>
@@ -374,13 +374,14 @@ ledger of that date: with the reply's runtime cells, `txn.txnRespRt`, as `txnRea
 def txnReadOkM (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (t : TxnModel) (Q : List EntryModel → IProp GF) (resp : Loc) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
-    ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log⌝ ∗
+    ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log ∧
+        txn.getsRevLe ((log.length : Int) - 1) (t.branch (txn.txnOk (mvcc.stateAfter log) t))⌝ ∗
     (if txn.txnServedLocally t then iprop(True) else readLogOk γr c log) ∗
     (if txn.txnServedLocally t then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) ∗
     txn.txnResponseIs false (W64 (log.length : Int)) (mvcc.stateAfter log) resp (W64 ((log.length : Int) - 1)) t
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
-      (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
+      (txn.logRes log t) ∗
     txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txn.txnRespRt resp)
 
 theorem txnReadOkM_false (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)

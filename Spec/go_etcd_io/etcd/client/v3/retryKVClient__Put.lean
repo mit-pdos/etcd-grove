@@ -5,6 +5,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
 public import Proof.go_etcd_io.etcd.client.v3.KVRequestCodec
+public import Proof.go_etcd_io.etcd.client.v3.Forward.Outcome
 
 @[expose] public section
 
@@ -23,9 +24,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `rkv.Put(ctx, in, opts...)` on a `*retryKVClient` over a stub on a connection to `addr`:
-`rkv.kc.Put(ctx, in, opts...)`: the call's answer (`putCallOut`), at an error the caller's error outcome
+`rkv.kc.Put(ctx, in, opts...)`: the call's answer (`putCallOutFor fwd`), at an error the caller's error outcome
 (`ifcErrOutA`, whose direct part since 2026-12-22; kvscw, #84, 2026-12-06). -/
-abbrev retryKVClient.Put.spec : Prop :=
+abbrev retryKVClient.Put.specWith
+    (post : (PutRespM → IProp GF) → Loc → GoInterface → IProp GF) : Prop :=
   ∀ (rkv conn : Loc) (addr : List GoString) (Spec : GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse)
     (Q : PutRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (inp : Loc) (req : etcdserverpb.PutRequest) (k v : GoString) (opts : GoSlice)
@@ -37,8 +39,12 @@ abbrev retryKVClient.Put.spec : Prop :=
       ⌜req.unknownFields' = slice.nil ∧ (pbPutRequestU (GF := GF)).wireLen (putReqOp req k v) < grpcMsgMax⌝) }}
     (App (App (App (Val (rkv @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryKVClient.ty @!!
         go!"Put")) (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((∃ req' : etcdserverpb.PutRequest, inp ↦ req') ∗ putCallOut Q resp err ∗
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((∃ req' : etcdserverpb.PutRequest, inp ↦ req') ∗ post Q resp err ∗
       (⌜err ≠ GoInterface.nil⌝ -∗ ifcErrOutA go!"/etcdserverpb.KV/Put" addr Ψe err)) }}
+
+abbrev retryKVClient.Put.specFor (fwd : Bool) : Prop := retryKVClient.Put.specWith (GF := GF) (putCallOutFor fwd)
+
+abbrev retryKVClient.Put.spec : Prop := retryKVClient.Put.specWith (GF := GF) putCallOut
 
 end spec
 

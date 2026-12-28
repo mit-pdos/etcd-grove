@@ -14,6 +14,9 @@ module
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.PkgInit
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.maps.Link
+public import Perennial.Proof.sort.Link
+public import Perennial.Proof.strconv.Link
+public import Perennial.Proof.strings.Link
 public import Perennial.Proof.sync.Link
 public import Perennial.Proof.sync.atomic.Link
 public import Proof.flag.Init

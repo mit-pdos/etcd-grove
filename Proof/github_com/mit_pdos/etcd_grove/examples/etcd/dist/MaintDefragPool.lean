@@ -72,15 +72,15 @@ private theorem grpcRunOkMd_of_four_pools {Req Rep : ProtoMsg GF} (mh : val) (sr
 
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-abbrev defragLive (s : Loc) (E : apply.AEnv GF) : IProp GF :=
-  iprop(srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false)
-
+/-- What `Defragment` and `Status` lend the server's calls besides the header's revision resource `A.revR` (which
+has the level 0 they need): a reader slot of `bemu` at the server's backend (the version pool's) and a share of the
+live flag. -/
 abbrev defragCall (s : Loc) (E : apply.AEnv GF) : IProp GF :=
-  iprop(levelTok 0 ∗ defragLive s E)
+  iprop(srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false)
 
 abbrev defragBundle (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(levelTok 0 ∗ srvLgReader s ∗ (srvLeadTimeReader s ∗ E.RD) ∗
-    (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s) ∗ defragLive s E)
+    (srvReqReader s E ∗ srvReadReader s γr ∗ srvBemuReader s) ∗ defragCall s E)
 
 theorem defragRunOk_of_pools {Req Rep : ProtoMsg GF} (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (mh : val) (srv : GoInterface) (ics : List GoFunc) (Spec : GrpcSpecMd Req Rep)
@@ -93,11 +93,23 @@ theorem defragRunOk_of_pools {Req Rep : ProtoMsg GF} (s : Loc) (E : apply.AEnv G
   iunfold srvRunPool at Hr
   icases Hr with ⟨%γ₃, #H3⟩
   iunfold srvVerPool at Hv
-  icases Hv with ⟨%γ₄, #H4⟩
+  icases Hv with ⟨%γ₄, %γg, -, #H4⟩
+  have hb1 : iprop(levelTok 0 ∗ srvLgReader (GF := GF) s ∗ (srvLeadTimeReader s ∗ E.RD) ∗
+      (srvReqReader s E ∗ srvReadReader s γr ∗ srvBemuReader s) ∗ (defragCall s E ∗ srvWgReaderAt s γg)) ⊢
+      iprop(defragBundle s E γr ∗ srvWgReaderAt s γg) := by
+    iintro ⟨H0, H1, H2, H3, H4, H5⟩
+    unfold defragBundle
+    iframe
+  have hb2 : iprop(defragBundle s E γr ∗ srvWgReaderAt s γg) ⊢
+      iprop(levelTok 0 ∗ srvLgReader (GF := GF) s ∗ (srvLeadTimeReader s ∗ E.RD) ∗
+      (srvReqReader s E ∗ srvReadReader s γr ∗ srvBemuReader s) ∗ (defragCall s E ∗ srvWgReaderAt s γg)) := by
+    unfold defragBundle
+    iintro ⟨⟨H0, H1, H2, H3, H4⟩, H5⟩
+    iframe
+  ihave #Hm' := grpcMethodOkMd_slot _ _ _ _ _ _ _ hb1 hb2 $$ Hm
   iapply (grpcRunOkMd_of_four_pools mh srv ics Spec _ _ _ _
     raftPoolN srvRevokeInnerN srvRunN srvVerN γ₁ γ₂ γ₃ γ₄
     (by have := HL; unfold srvLevels srvLevelK srvRevokeK at this; omega))
-  unfold defragBundle defragLive
   iframe #
 
 end Perennial.EtcdGrove.CorruptionCheck

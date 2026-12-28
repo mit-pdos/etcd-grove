@@ -58,21 +58,21 @@ theorem v3rpc.maintenanceServer.Alarm.wp_proof
     (hFill : v3rpc.header.fill.spec (GF := GF) (hG := hG))
     (hTog : v3rpc.togRPCError.spec (GF := GF) (hG := hG)) :
     v3rpc.maintenanceServer.Alarm.spec (GF := GF) := by
-  intro ms s A cid mid ctx r P
-  wp_start as ⟨#Ha, #Hhdr, #Hq, HP, HR, #Hcall⟩
+  intro ms s A cid mid ctx r q W P
+  wp_start as ⟨#Ha, #Hhdr, #Hq, %Hsz, HP, HR, #Hcall⟩
   (try wp_auto)
-  wp_apply (hAlarm s ctx r v3rpc.alarmListModel iprop(P ∗ A.revR)
-    (v3rpc.alarmGetResult iprop(P ∗ A.revR))) $$ [$HP $HR] as %resp %err ⟨#He, Hres⟩
+  wp_apply (hAlarm s ctx r (alarmModelOf q) iprop(P ∗ A.revR)
+    (v3rpc.alarmResult (alarmModelOf q) W iprop(P ∗ A.revR))) $$ [$HP $HR] as %resp %err ⟨#He, Hres⟩
   · iframe #
-    ipureintro; exact ⟨rfl, rfl, rfl, by decide⟩
+    ipureintro; exact ⟨rfl, rfl, rfl, Hsz⟩
   iunfold authEntryOut at Hres
   icases Hres with (⟨%he, Hres⟩ | ⟨%he, Hres⟩)
   · subst err
-    iunfold v3rpc.alarmGetResult at Hres
+    iunfold v3rpc.alarmResult at Hres
     icases Hres with ⟨⟨HP, HR⟩, Hget⟩
     ispecialize Hget $$ %rfl
-    iunfold v3rpc.alarmGetReply at Hget
-    icases Hget with ⟨%Hrn', Header, ⟨%sl, #Alarms, #Hsl⟩, #HpbResp⟩
+    iunfold v3rpc.alarmReplyAt at Hget
+    icases Hget with ⟨%Hrn', Header, ⟨%sl, %ps, %ms', %S, #Alarms, #Hsl, #Hms, %Hns, HW⟩, #HpbResp⟩
     wp_auto
     ihave %Hvn := typedPointsto_not_null _ _ _ $$ «$r0»
     iStructNamed «$r0»
@@ -111,22 +111,23 @@ theorem v3rpc.maintenanceServer.Alarm.wp_proof
     ileft
     isplitr
     · ipureintro; rfl
-    iexists ⟨some ⟨cid, mid, r', ht, hl, []⟩, [], []⟩
+    iexists ⟨some ⟨cid, mid, r', ht, hl, []⟩, ms', []⟩, S
+    iframe HW
     isplitl
     · iunfold alarmRespRoC
       isplitr
       · ipureintro; exact Hrn'
       isplitl
       · iunfold alarmRespSubs
-        iexists «$r0_ptr», sl, ([] : List Loc)
+        iexists «$r0_ptr», sl, ps
         iframe Header Alarms Hsl
         isplitr
         · simp only [optHdr]; iexact Hhdr
-        iapply BigSepL2.bigSepL2_nil.2; iempintro
+        iexact Hms
       iframe HpbResp
       ipureintro; exact ufWire_nil _
-    ipureintro; rfl
-  · iunfold v3rpc.alarmGetResult at Hres
+    ipureintro; exact Hns
+  · iunfold v3rpc.alarmResult at Hres
     icases Hres with ⟨⟨HP, HR⟩, -⟩
     rcases err with ei | _
     · wp_auto

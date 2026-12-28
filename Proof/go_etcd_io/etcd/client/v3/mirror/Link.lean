@@ -86,11 +86,11 @@ theorem wp_NewSyncer :
     EtcdGrove.NewSyncer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.NewSyncer.wp_proof
 
-theorem v3.kv.wp_GetO [HasExt reflectExt] :
+theorem v3.kv.wp_GetO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.kv.Get.specO (GF := GF) (hG := hG) :=
   EtcdGrove.kv.Get.wp_proofO client.v3.wp_NewOp client.v3.kv.wp_Do client.v3.wp_ContextError
 
-theorem syncer.wp_SyncBase [HasExt reflectExt] :
+theorem syncer.wp_SyncBase [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.syncer.SyncBase.spec (GF := GF) (hG := hG) :=
   EtcdGrove.syncer.SyncBase.wp_proof v3.kv.wp_GetO v3.wp_WithLimit v3.wp_WithRev v3.wp_WithSortRes v3.wp_WithFromKey v3.wp_WithRange v3.wp_GetPrefixRangeEnd
 

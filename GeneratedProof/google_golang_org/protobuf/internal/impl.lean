@@ -3,6 +3,7 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.google_golang_org.protobuf.internal.impl
+public import GeneratedProof.google_golang_org.protobuf.encoding.prototext
 public import GeneratedProof.google_golang_org.protobuf.internal.pragma
 public import Perennial.GeneratedProof.strconv
 public import Perennial.Golang.Theory
@@ -28,12 +29,16 @@ variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.protobuf.internal.impl.Assumptions]
 
 noncomputable instance Export_typed_pointsto :
-    TypedPointsto (GF := GF) google_golang_org.protobuf.internal.impl.Export :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) google_golang_org.protobuf.internal.impl.Export where
+  typedPointstoDef l v dq := iprop(
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance Export_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) google_golang_org.protobuf.internal.impl.Export google_golang_org.protobuf.internal.impl.Export.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) google_golang_org.protobuf.internal.impl.Export google_golang_org.protobuf.internal.impl.Export.underlying := by
+  solve_into_val_typed_struct
 
 end def_
 end Export

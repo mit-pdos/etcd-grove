@@ -13,12 +13,13 @@ cache's `ErrNotReady` (`fmt.Errorf` at init), `ErrUnsupportedRequest` and
 Perennial's own packages state their globals), and `ErrCompacted.Error()` returns some string
 (`errorStringSpec`: it is an `EtcdError`, whose `Error` returns its description), as do the
 cache's `ErrKeyRangeInvalid.Error()` and `ErrUnsupportedRequest.Error()`;
-grpc's `EnableTracing` holds `false` for good (`grpcInit`);
+grpc's `EnableTracing` holds `false`, set at the program's start only (`grpcInit`, `EtcdGrove.fixCell`);
 `clientv3`'s `noPrefixEnd` points for good to a slice holding the byte `0`. Everything here is an assumption about
 package initialization, as in `Proof/go_etcd_io/raft/v3/Base.lean`: nothing proves it from `initialize'`.
 -/
 module
 
+public import Proof.google_golang_org.grpc.internal.buffer.Base
 public import Code.go_etcd_io.etcd.cache.v3
 public import GeneratedProof.go_etcd_io.etcd.cache.v3
 public import Perennial.Proof.ProofPrelude
@@ -29,6 +30,7 @@ public import Perennial.Proof.fmt
 public import Perennial.Proof.sync
 public import Perennial.Proof.time
 public import Perennial.Proof.io
+public import Perennial.Proof.log.Base
 -- (phase 7 S2 core) grpc imports `encoding/binary` (the model's frame writers): its package fact
 public import Perennial.Proof.encoding.binary.Base
 public import Perennial.Proof.strings.Base
@@ -51,10 +53,13 @@ public import Net.Proof.models_lab.jsoncodec.Base
 -- (phase 7 S2 core) grpc imports `encoding/base64` (`encodeMetadataHeader`): its package fact
 public import Proof.encoding.base64.Base
 public import Proof.runtime.InitInv
+public import Proof.google_golang_org.grpc.TracingOff
 -- (#81 group D) `internal/endpoint` imports `path` (`translateEndpoint`'s unix branch)
 public import Proof.path.PkgInit
 -- (pinEb, 2026-12-16) `client/v3`'s `withVersion` reads `version.APIVersion`: its package is a dependency
 public import Proof.go_etcd_io.etcd.api.v3.version.PkgInit
+-- (real start-up, 2026-12-24) `logutil`'s package fact, `True` here until then
+public import Proof.go_etcd_io.etcd.client.pkg.v3.logutil.PkgInit
 
 @[expose] public section
 
@@ -137,6 +142,12 @@ def kvRefusalDescs : List GoString := [keyNotFoundDesc, dupKeyDesc, tooManyOpsDe
 `togRPCError` maps auth's `ErrAuthNotEnabled` to (`v3rpc/util.go:88`) and the client's `getToken` treats as
 a success with no token (`client.go:299`; #84 part 2, (A)). -/
 def authNotEnabledDesc : GoString := go!"etcdserver: authentication is not enabled"
+
+/-- **`rpctypes.ErrGRPCNoSpace`'s description** (`rpctypes/error.go`; #89, 2026-12-24), which only a member of the server
+makes: `togRPCError` maps `errors.ErrNoSpace` to it (`v3rpc/util.go`: the apply's answer to a put, to a transaction with a
+put and to a lease grant while the NOSPACE alarm is on, `apply/uber_apply.go`), and the quota check of the same three
+requests returns it (`v3rpc/quota.go`). No refusal: the client does not send the call again. -/
+def noSpaceDesc : GoString := go!"etcdserver: mvcc: database space exceeded"
 
 /-- **A context error's shape** (incomingof Part B, approved by the user 2026-11-17 via etcd-grove-03):
 not an `rpctypes.EtcdError` and without an `Is(error) bool` method, as Go's `context.Canceled` (a
@@ -356,11 +367,13 @@ stats/opentelemetry, orca and `experimental`, are outside the model;
 `Code/google_golang_org/grpc/internal.toml`), and `FromOutgoingContextRaw`'s, at some ghost names; and
 (#81 group D stage 3, 2026-12-03) `UserSetDefaultScheme` holds `false`, read-only for good (its initializer;
 its only writer is `resolver.SetDefaultScheme`, which no verified code calls: calling it would need the cell,
-persisted here), which `grpc.NewClient` reads when it falls back to the dial's default scheme. -/
+persisted here), which `grpc.NewClient` reads when it falls back to the dial's default scheme; and `KeepaliveMinServerPingTime`
+holds one second, read-only for good (its initializer; nothing outside grpc's own tests writes it), which `grpc.KeepaliveParams` reads. -/
 def internalInit : IProp GF :=
   iprop(hookCells GoInterface hooksAny ∗ hookCells GoFunc hooksFunc ∗
     (∃ γI γS : GName, inv fromOutRawN (fromOutRawInv γI γS)) ∗
-    globalAddr _root_.Perennial.google_golang_org.grpc.internal.UserSetDefaultScheme ↦□ false)
+    globalAddr _root_.Perennial.google_golang_org.grpc.internal.UserSetDefaultScheme ↦□ false ∗
+    globalAddr _root_.Perennial.google_golang_org.grpc.internal.KeepaliveMinServerPingTime ↦□ W64 1000000000)
 
 instance internalInit_persistent : Persistent (internalInit (GF := GF)) := by
   unfold internalInit; infer_instance
@@ -992,11 +1005,11 @@ instance statusErrOk_persistent (err : GoInterface) : Persistent (statusErrOk (G
   unfold statusErrOk; infer_instance
 
 /-- grpc's package fact (k8s 7e-1, 2026-11-10): `EnableTracing` (`var EnableTracing bool`, `trace.go:33`
-at v1.84.0, no initializer) holds `false` for good. Go allocates it zero-valued before grpc's first
-initializer runs; grpc's generated `Init.lean` takes the cell from the trust-boundary axiom
-`DefaultBackoffConfig_init` and persists it. No translated code writes it; a program that sets it
-(etcd's `embed` at log level debug) gets no proof. Read by the reply-ownership claim of
-`grpcInvokerOk`/`RepSat` (`InvGrpc.lean`): with tracing on, grpc keeps every reply.
+at v1.84.0, no initializer) holds `false`. Go allocates it zero-valued before grpc's first
+initializer runs. (#102, 2026-12-25; until then read-only for good) It is a variable set at the start (`EtcdGrove.fixCell`): the holder
+of the program's package state may store `false` in it, as etcd's `main` does, while no package of `EtcdGrove.grpcFixers` is initialized; it
+is read-only for good (`EtcdGrove.tracingOff`) once one of them is, or the start is over. No proof stores `true` (etcd's `embed` at log level
+debug). Whoever enters grpc shows `tracingOff`: with tracing on, grpc keeps every reply (`grpcInvokerOk`/`RepSat`, `InvGrpc.lean`).
 
 (W1, 2026-11-26, one batch, `notes/phase7-endstate.md` §4) Also, each for good, read-only: the cell
 `metadataFromOutgoingContextRaw` (`stream.go:53`, translated since phase 7 S2 core) holds
@@ -1036,7 +1049,7 @@ status (`status.Error(codes.Canceled, …)`), both translated initializers never
 `ClientConn.exitIdleMode` and `onCallBegin` return; (#102 item 12, 2026-12-22) one grpc's `status` accepts
 (`statusErrOk`), as `ClientConn.Close` returns it to clientv3's `ContextError`. -/
 abbrev grpcInit : IProp GF :=
-  iprop(globalAddr google_golang_org.grpc.EnableTracing ↦□ false ∗
+  iprop(EtcdGrove.fixCell EtcdGrove.grpcFixers (globalAddr google_golang_org.grpc.EnableTracing) false ∗
     globalAddr google_golang_org.grpc.metadataFromOutgoingContextRaw ↦□
       (functions google_golang_org.grpc.metadata.fromOutgoingContextRaw [] : GoFunc) ∗
     globalAddr google_golang_org.grpc.globalServerOptions ↦□ (zero_val GoSlice) ∗
@@ -1096,6 +1109,26 @@ instance grpc_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.g
 instance grpc_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc :=
   build_get_is_pkg_init_wf
+
+omit package_sem in
+/-- `EnableTracing`'s cell, from grpc's package fact. -/
+theorem _root_.Perennial.EtcdGrove.tracing_cell :
+    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ⊢
+      EtcdGrove.fixCell EtcdGrove.grpcFixers (globalAddr _root_.Perennial.google_golang_org.grpc.EnableTracing) false := by
+  iintro #Hp
+  ihave Hi : (grpcInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hp
+  icases Hi with ⟨Ht, -⟩
+  iexact Ht
+
+omit package_sem in
+/-- **When the program's start is over, `EnableTracing` is `false` for good.** -/
+theorem _root_.Perennial.EtcdGrove.tracingOff_of_startOver (E : CoPset) (hE : ↑EtcdGrove.startCellN ⊆ E) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc -∗ EtcdGrove.startOver ={E}=∗ EtcdGrove.tracingOff := by
+  iintro #Hp #Ho
+  ihave #Hc := EtcdGrove.tracing_cell $$ Hp
+  unfold EtcdGrove.tracingOff
+  iapply EtcdGrove.fixCell_over E hE $$ Ho Hc
 
 /-- **A generated `ServiceDesc`** at `sd` (persistent, read-only): its service name `sn`, its
 handler type `ht`, its methods `mds` and its streams `sds` (grpc's `grpcDescIs`, stated here below
@@ -1204,6 +1237,7 @@ abbrev etcdserverpbDescs : IProp GF :=
            (go!"Downgrade", @! go_etcd_io.etcd.api.v3.etcdserverpb._Maintenance_Downgrade_Handler)] ∧
         sds.map (fun sd => (sd.StreamName', (#sd.Handler' : val))) =
           [(go!"Snapshot", @! go_etcd_io.etcd.api.v3.etcdserverpb._Maintenance_Snapshot_Handler)] ∧
+        sds.map (·.ClientStreams') = [false] ∧
         ∀ sd ∈ sds, sd.ClientStreams' = true ∨ sd.ServerStreams' = true⌝) ∗
     -- (item 1, the client lease, 2026-10-18) the Lease service's one stream, `LeaseKeepAlive`, a
     -- client stream (what `grpc.ClientConn.NewStream`'s spec asks of its descriptor)
@@ -1653,7 +1687,8 @@ def rpctypesEtcdErrorTy : Prop :=
 2026-11-26): what `v3rpc`'s error map `toGRPCErrorMap` takes of each of its values. -/
 abbrev statusErrVar (X m : GoString) : IProp GF :=
   iprop(∃ e : GoInterfaceOk, globalAddr X ↦□ GoInterface.ok e ∗ statusErrOk (GoInterface.ok e) ∗
-    descIs (GoInterface.ok e) m)
+    descIs (GoInterface.ok e) m ∗
+    (∃ c : w32, ⌜c ≠ W32 0⌝ ∗ statusCodeIs (GoInterface.ok e) c))
 
 /-- **The values of `v3rpc`'s error map** (grpcerrmap, 2026-11-26; `v3rpc/util.go`'s
 `toGRPCErrorMap`, in the literal's order, each once): `rpctypes`' errors, each with its description
@@ -1931,7 +1966,13 @@ abbrev rpctypesInit : IProp GF :=
     (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
       globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrPermissionDenied ↦□
         interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
-      ⌜x.desc' = go!"etcdserver: permission denied"⌝))
+      ⌜x.desc' = go!"etcdserver: permission denied"⌝) ∗
+    -- (#89, 2026-12-24) `ErrNoSpace` (`Error(ErrGRPCNoSpace)`), an `EtcdError` with its description: what a client
+    -- compares a write's error with once the backend is out of space (the dist quota workload)
+    (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+      globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrNoSpace ↦□
+        interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
+      ⌜x.desc' = go!"etcdserver: mvcc: database space exceeded"⌝))
 
 instance rpctypes_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes :=
@@ -2028,11 +2069,7 @@ instance clientv3_resolver_get_is_pkg_init_wf_inst :
 -- `etcdserver/BaseApply.lean` (stage R8b), now that `clientv3` imports it. (`crypto/tls`'s:
 -- `Proof/crypto/tls/PkgInit.lean`, L1, 2026-11-24.)
 -- (grpc-insecure's instance: above, before grpc's, which imports it since grpc-model)
-instance logutil_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil :=
-  define_is_pkg_init iprop(True)
-instance logutil_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil :=
-  build_get_is_pkg_init_wf
+-- (logutil's instance: `Proof/go_etcd_io/etcd/client/pkg/v3/logutil/PkgInit.lean`, real start-up, 2026-12-24)
 
 
 
@@ -2073,8 +2110,9 @@ abbrev clientv3Init : IProp GF :=
     (∃ d : time.Duration, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffWaitBetween ↦□ d) ∗
     (∃ f : w64, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffJitterFraction ↦□ f) ∗
     -- (2026-10-18: `client/v3`'s `clientWatchVars`, which the watcher took as a premise)
-    -- `watch.go`'s `valCtxCh`, `zeroTime`, `maxBackoff`
+    -- `watch.go`'s `valCtxCh` (which nobody closes: `isNeverDoneCh`, 2026-12-28), `zeroTime`, `maxBackoff`
     (∃ (ch : GoChan) (t : time.Time) (d : time.Duration),
+      _root_.Perennial.context.isNeverDoneCh ch ∗
       globalAddr go_etcd_io.etcd.client.v3.valCtxCh ↦□ ch ∗
       globalAddr go_etcd_io.etcd.client.v3.zeroTime ↦□ t ∗
       globalAddr go_etcd_io.etcd.client.v3.maxBackoff ↦□ d) ∗

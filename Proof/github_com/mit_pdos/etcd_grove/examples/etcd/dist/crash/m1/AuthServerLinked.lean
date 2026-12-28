@@ -43,12 +43,15 @@ theorem Serve_dist.specAtOn_live [HasExt reflectExt] (lm : lease.Mode) :
       client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds
   intro hTB hRB π s a ρ E₀ lg γn mid Γ γl K wt hA hlmN hlp _
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
-  obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
+  obtain ⟨Hms, Hfit, HL, Hcg⟩ := Hp
   have ⟨hkv, hh, hai, hr, hc, hcl⟩ := Hcg
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   iunfold server.memberUpAt at Hm
-  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, -, #Hrev, -, #HreqM, #HrdM, Hauth, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
+  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpools, #Hrev, -, #HreqM, #HrdM, Hauth, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
     Hpc, #Hlr, -, #Hcca⟩
+  ihave ⟨#Hpool, #Hv⟩ := (srvReqPools_never s E ρ.rd).1 $$ []
+  · iExactEq Hpools; rfl
+  ihave #Hsvs := srvServes_intro s E HL $$ Hv
   simp only [Bool.cond_true, serveLink, serveAuthLink]
   icases Hauth with ⟨#Hlb, #Hstore, #Hreg, -, ⟨%γa, %HEa, #Hhist, #Hlive⟩, -, -⟩
   obtain ⟨-, Hau, -, Hlg', Htos, Hwpi, -, Hmto⟩ := Hpm
@@ -74,7 +77,7 @@ theorem Serve_dist.specAtOn_live [HasExt reflectExt] (lm : lease.Mode) :
   · iframe Hz Hwb Hlg Hbemu Hgo
     iframe #
     isplitr
-    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
+    · ipureintro; exact ⟨⟨Htos.1, Htos.2.1⟩, Hwpi, Hms, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
     imod Serve_dist.servesOnAt s a {ρ with wait := γw} E cfg mid Γ γn gs lis cid mid' R γa Hau HEa hkv hh hr.symm hc
         HL Hms hlp $$ [Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩

@@ -53,7 +53,9 @@ def rcP (lim : w64) : backend.BParams :=
     RB := fun n => decide (n ∈ restBuckets), hookMax := 0, limit := lim, FV := metaRevVal,
     KV := mvcc.bucketKeyOk, HV := kbHV,
     -- (claim tie step 4, G1(a) part 2) `KBReal.P`'s open-value key
-    OK := true }
+    OK := true,
+    -- (#102 item 11 stage 2, 2026-12-22) the stored storage version's value is checked (`kbHV`, `storageVersionOk`)
+    VK := true }
 
 theorem rcKB_P (γB : backend.BNames) (be : Loc) (gx : GName) (lim : w64) :
     (rcKB γB be gx lim).P = rcP lim := rfl

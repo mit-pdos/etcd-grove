@@ -76,7 +76,11 @@ theorem leaseCache.NotifyOps.wp_proof
     wp_if_destruct
     · wp_apply hKey $$ [$Hat] as %ksl #Hk
       wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -
-      wp_apply (hnotify lc γ pfx X (fun _ => iprop(True)) o.key) $$ [$Hrd $Hlc $Hpeek] as %li %wc ⟨Hrd, %st, -, Hres⟩
+      wp_apply (hnotify lc γ pfx X iprop(True) (fun _ => iprop(True)) o.key) $$ [$Hrd $Hlc]
+        as %li %wc ⟨Hrd, -, %st, -, Hres⟩
+      · isplitl []
+        · iapply lcPeek_R $$ Hpeek
+        · itrivial
       icases Hres with (⟨%Hnone, %Hli, %Hwc⟩ | ⟨%ent, %Hent, #Hw, -, -⟩)
       · subst Hwc
         wp_auto

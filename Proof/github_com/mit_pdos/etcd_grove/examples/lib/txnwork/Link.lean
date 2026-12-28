@@ -26,7 +26,6 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp__GetResponseD
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp__GetResponseRange
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp__GetResponseTxn
 public import Proof.go_etcd_io.etcd.client.v3.Value
-public import Proof.go_etcd_io.etcd.client.v3.Version
 public import Proof.go_etcd_io.etcd.client.v3.WithFromKey
 public import Proof.go_etcd_io.etcd.client.v3.WithIgnoreLease
 public import Proof.go_etcd_io.etcd.client.v3.WithIgnoreValue
@@ -136,6 +135,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Model
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Vals
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.union
 public import Proof.go_etcd_io.etcd.client.v3.Compare
+public import Proof.go_etcd_io.etcd.client.v3.Version
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.valName
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.vrEqual
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.vrOf
@@ -230,10 +230,6 @@ theorem ResponseOp.wp_GetResponseTxn :
 theorem v3.wp_Value :
     EtcdGrove.Value.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Value.wp_proof
-
-theorem v3.wp_Version :
-    EtcdGrove.Version.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Version.wp_proof
 
 theorem v3.wp_WithFromKey :
     EtcdGrove.WithFromKey.spec (GF := GF) (hG := hG) :=
@@ -382,6 +378,10 @@ theorem wp_topTx :
 theorem wp_resultOp :
     EtcdGrove.etcd_txnlin.resultOp.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.resultOp.wp_proof
+
+theorem v3.wp_Version :
+    EtcdGrove.Version.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Version.wp_proof
 
 theorem v3.wp_mustInt64 :
     EtcdGrove.mustInt64.spec (GF := GF) (hG := hG) :=

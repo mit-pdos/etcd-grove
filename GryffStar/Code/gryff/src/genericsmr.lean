@@ -1688,6 +1688,7 @@ noncomputable def Replica.RegisterRPC.impl [GooseExts] [GoGlobalContext] : val :
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint8))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"rpcCode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))
   (Let "code" (App (Val (GoInstruction (GoAlloc go.uint8))) (App (Val (GoInstruction (GoZeroVal go.uint8))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Replica.ty go!"rpcCode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoAlloc RPCPair.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.fastrpc.Serializable.ty))) (Var "msgObj"))
   (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv _root_.Perennial.gryff.src.fastrpc.Serializable.ty)))) (Var "notify"))
@@ -1702,7 +1703,7 @@ noncomputable def Replica.RegisterRPC.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val doExecute)
   (App (App (App (Val (map.insert go.uint8)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.uint8 (go.GoType.PointerType RPCPair.ty))))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"rpcTable"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (App (Val (GoInstruction (GoLoad go.uint8))) (Var "code"))) (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (App (Val (GoInstruction (StructFieldRef Replica.ty go!"rpcCode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (App (Val (GoInstruction (GoOp GoPlus go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"rpcCode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Val #(W8 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "$l0")) (Val #(W8 1)))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "code") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.uint8))) (Var "$res0")))))))

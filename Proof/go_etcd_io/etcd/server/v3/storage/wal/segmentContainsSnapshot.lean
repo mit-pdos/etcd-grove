@@ -111,7 +111,7 @@ theorem wal.segmentContainsSnapshot.wp_proof
     | succ m => simp [hzero] at hb
   · iframe; iframe #
   icases Hopened with (⟨%frs, %lfs, ⟨%he, %hfl, %hll⟩, Hrsl, -, -, -, Hfiles, Hcl⟩ |
-    ⟨%ei, %he, -, (%hw | ⟨#Hterm, -⟩)⟩)
+    ⟨%ei, %he, -, #Hrd0, (%hw | ⟨#Hterm, -⟩)⟩)
   rotate_left
   · cases hw
   · subst he
@@ -120,7 +120,7 @@ theorem wal.segmentContainsSnapshot.wp_proof
     isplitl
     · unfold wal.probeOwn
       iframe; iframe #
-    iright; iexact Hterm
+    iright; iframe Hterm; iexact Hrd0
   subst he
   iunfold wal.walCloser at Hcl
   icases Hcl with ⟨%hcl, #Hcl⟩
@@ -207,7 +207,12 @@ theorem wal.segmentContainsSnapshot.wp_proof
       · iframe; iframe #
       first
         | (ileft; ipureintro; rfl)
-        | (iright; iapply errIsTerm_of_decUe _ (by simp) $$ Hue)
+        | (iright
+           isplitl
+           · iapply errIsTerm_of_decUe _ (by simp) $$ Hue
+           · iunfold decUe at Hue
+             icases Hue with ⟨-, #Hrd⟩
+             iapply errReadableOrNil_ne _ (by simp); iexact Hrd)
   | nil =>
     (try wp_auto)
     iunfold decPost at Hpost

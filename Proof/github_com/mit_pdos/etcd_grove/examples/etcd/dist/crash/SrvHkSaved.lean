@@ -64,9 +64,9 @@ def hkSavedRows (γr : ReadNames) (k0 : Nat) (S : backend.Data) : IProp GF :=
       (A = [] → restImgI γr k0 A S) ∧
       metaIs S (metaIdx S, metaTermOf S) ∧
       imageStOk (kvModel γr.kv A) (crevOf γr.kv A) ∧
-      claimNum (backend.dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
+      (claimNum (backend.dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) =
-        kvClaim γr.kv A⌝ ∗
+        kvClaim γr.kv A ∧ mvcc.svKeyOk S)⌝ ∗
     mvcc.api.mvccImage S (kvModel γr.kv A) (crevOf γr.kv A) u) ∗
     (⌜metaIdx S = W64 0⌝ ∨ srvCIPair γr.raft.raft.cl (metaIdx S) (metaTermOf S)))
 

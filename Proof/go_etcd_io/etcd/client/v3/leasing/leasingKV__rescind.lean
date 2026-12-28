@@ -49,7 +49,8 @@ theorem leasingKV.rescind.wp_proof
   ihave #Hstep : □ (∀ (st' : LeaseCacheSt) (tt : time.Time), leasingX lkv γ st' 1 ={⊤}=∗
       leasingX lkv γ (st'.evict key tt) 1 ∗ (fun _ => iprop(True)) st') $$ []
   · iintro !> %st' %tt HX
-    imod leasingX_step (GF := GF) lkv γ st' (st'.evict key tt) $$ HX with ⟨HX, -⟩
+    imod leasingX_step (GF := GF) lkv γ st' (st'.evict key tt)
+      (keepKeys_evict key tt st') $$ HX with ⟨HX, -⟩
     imodintro
     iframe
   (try wp_auto)
@@ -75,7 +76,7 @@ theorem leasingKV.rescind.wp_proof
   have Hd : txnOpOf (opDeleteModel (pfx ++ key) []) =
       some (.delete (opDeleteModel (pfx ++ key) [])) := by
     simp [op_simps]
-  iunfold isEtcdTxnKVO at HTxn
+  iunfold isEtcdTxnKVOn at HTxn
   ihave #Hctx2 := Hctx
   iNamed Hctx2
   ihave #HErrU := HErr $$ %Broadcast.Unknown
@@ -104,7 +105,8 @@ theorem leasingKV.rescind.wp_proof
     ipersist HslC
     (try wp_auto)
     wp_apply HTxn $$ %ctx %cs [$Hctx $HctxC] as %t ⟨%B, HB, #HBs⟩
-    iunfold txnBuilderSpecO at HBs
+    iunfold txnBuilderSpecOn at HBs
+    iunfold txnBuilderSpecFor at HBs
     icases HBs with ⟨#HIf, #HThen, -, #HCommit⟩
     wp_apply_raw HIf $$ %TxnBuild.empty %_
         %([compareM (cmpKeyM .create (pfx ++ key)) .lt (.num rev)] : List CmpModel) [$HB]
@@ -147,7 +149,9 @@ theorem leasingKV.rescind.wp_proof
     wp_apply HCommit $$ %_ %(W64 0) [$Hlt $HB $Hlo] as %resp %err ⟨Hlt, Hres⟩
     · (try iframe Hlt)
       ipureintro
-      refine ⟨TxnModel.under_nil _, ?_⟩
+      refine ⟨TxnModel.under_nil _, ?_, by
+        have h := leasingTxn.rescind (pfx := pfx) (U := fun _ => False) key rev
+        rw [rescindTxn, leaseGuard_key] at h; exact h⟩
       simp [txnSizeOk, txnWireLen, cmpWireLen, TxnOp.wireLen, opWireLen, wireSlack, TxnBuild.empty,
         TxnModel.empty, compareM, cmpKeyM, op_simps]
       word

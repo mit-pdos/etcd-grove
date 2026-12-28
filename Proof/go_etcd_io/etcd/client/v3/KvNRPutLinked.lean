@@ -2,7 +2,7 @@
 **A `Put` through etcd's unary chain, with no refusal** (rpc-serve, 2026-12-12; for `Serve_dist.kvNR.law`,
 which took it as the gap `kvNR_put.gap` until then): as `KvNRTxnLinked.lean` for `Txn`:
 `v3rpc.put_end_to_endML`, `client.etcd_putHandlerM`, the quota wrapper (`quotaKVServer.Put`, whose
-check never fails at a put, reproved at `grpcHandlerNRMd`) and the run chain above them, at an
+check's own error is no refusal, reproved at `grpcHandlerNRMd`) and the run chain above them, at an
 auth-off member with its TLS fallback off, at `srvKVAnsNR` (a put's error is no refusal at its
 marshal hint, `kvPutOk_of_serverNR`, `kvOut_nrL`). The proofs are their originals', with
 `srvKVAnsNR` for `srvKVAnsM` and the extra conjunct carried. A linking module. Lean-first (no Rocq
@@ -63,7 +63,7 @@ theorem put_end_to_endNRL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         | none =>
           (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
               structFieldRef etcdserverpb.PutResponse go!"Header" resp ↦□ h ∗ hdrFilled h cid mid ∗
-              hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗ srvRdCall s E γr c ∗
+              hdrRevOut (mvcc.api.revRd E.γ true) h rv rv' ∗ srvRdCall s E γr c ∗
               putAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
               (⌜ρ.kv.au = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
@@ -84,7 +84,7 @@ theorem put_end_to_endNRL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   · iPkgInit
   iapply (kvServer.wp_Put p s (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
   · iframe #; simp only [srvKVAnsNR, srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin; ipureintro
-    first | exact ⟨trivial, Hpre⟩ | exact ⟨fun _ => rfl, trivial, Hpre⟩ | exact ⟨trivial, trivial, Hpre⟩ | exact ⟨fun _ => trivial, trivial, Hpre⟩
+    exact Hpre
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   cases hc : putCheck o with
@@ -204,8 +204,8 @@ theorem etcd_putHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     iexact Hk
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none)
     (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) F d 0 (auth.mdTokenOf md)) cid mid n rfl]
-  iunfold etcdRunSlot at Hslot
-  icases Hslot with ⟨Hlt, Hsr, Hlg, Hrd, Hard⟩
+  iunfold etcdRunSlot, srvReqReader at Hslot
+  icases Hslot with ⟨Hlt, ⟨Hsr, Hrvs⟩, Hlg, Hrd, Hard⟩
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
@@ -240,7 +240,7 @@ theorem etcd_putHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     unfold v3rpc.srvCall
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
-    icases Hco with ⟨-, #Hev⟩
+    icases Hco with ⟨%Hre, #Hev⟩
     -- (kvscw P4, #84) a put's check error has no KV refusal's description
     ihave #Prt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
     · iPkgInit
@@ -256,9 +256,11 @@ theorem etcd_putHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       iapply HΨe $$ %_ %(Or.inr (v3rpc.putCheck_desc hc))
       iintro %ha
       rw [hau] at ha; cases ha.1
+    ihave #HSo : srvOutOk (pbPutResponse (GF := GF)).ty resp err $$ []
+    · rw [Hre]; iapply srvOutOk_null $$ HSe
     iapply HΨ
-    iframe Hed HSe Hnr
-    isplitl [Hlt Hc0]
+    iframe Hed HSo Hnr
+    isplitl [Hlt Hc0 Hrvs]
     · iapply etcdRunSlot_back s E γr (W64 0)
       iframe
     iintro %Hnil
@@ -311,9 +313,12 @@ theorem etcd_putHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       imod Hrv with #Hrv
       imodintro
       ihave Hed := handlerErrOut_nil (GF := GF) Ψe
+      ihave #Hsend := putRespSend_of_server resp h _ _ cid mid t ld $$ Hpr0 Hrt Hh Hcid Hmid Ht Hl
+      ihave #Hlg := putRespSend_log resp _ $$ Hsend
+      ihave #HSo := srvOutOk_intro (pbPutResponse (GF := GF)).ty resp _ $$ HSe Hlg
       iapply HΨ
-      iframe Hed HSe Hnr
-      isplitl [Hlt Hc0]
+      iframe Hed HSo Hnr
+      isplitl [Hlt Hc0 Hrvs]
       · iapply etcdRunSlot_back s E γr (W64 0)
         iframe
       iintro -
@@ -321,7 +326,6 @@ theorem etcd_putHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         (if o.base.prevKV then mvcc.findKey o.key (mvcc.stateAfter x.log) else none))
       isplitl []
       · simp only [pbPutResponse]
-        ihave #Hsend := putRespSend_of_server resp h _ _ cid mid t ld $$ Hpr0 Hrt Hh Hcid Hmid Ht Hl
         iexact Hsend
       · icases Hk with ⟨Hk, -⟩
         iapply Hk $$ %(PutRespM.mk (HdrM.mk cid mid (W64 (x.log.length : Int)) t ld)
@@ -356,42 +360,61 @@ theorem etcd_putHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
             icases Hk with ⟨-, Hk⟩
             rw [Hm]
             iapply Hk $$ Hr
+      ihave #HSo : srvOutOk (pbPutResponse (GF := GF)).ty resp err $$ []
+      · rw [Herr.1]; iapply srvOutOk_null $$ HSe
       iapply HΨ
-      iframe Hed HSe Hnr
-      isplitl [Hlt Hc0]
+      iframe Hed HSo Hnr
+      isplitl [Hlt Hc0 Hrvs]
       · iapply etcdRunSlot_back s E γr (W64 0)
         iframe
       iintro %Hnil
       exact absurd Hnil Herr.2
 
 /-- **`quotaKVServer.Put` returns what its inner method returns** (`v3rpc.quotaKVServer.Put.wp_proof`,
-reproved at `grpcHandlerNRMd`: the quota check never fails at a put, `quotaReqOk`). -/
-theorem v3rpc.quotaKVServer.Put.wp_proofNR {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (q s : Loc)
+reproved at `grpcHandlerNRMd`; the check's own error is no refusal, `quotaErr_ok`). -/
+theorem v3rpc.quotaKVServer.Put.wp_proofNR {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (hNS : v3rpc.noSpaceOk Spec) (q s : Loc)
     (kv : GoInterfaceOk) (S : IProp GF) (m : Req.M) (Φr : Rep.M → IProp GF)
     (Ψe : GoString → IProp GF) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       v3rpc.quotaKVServerAt q kv s ∗ grpcHandlerNRMd #(methods kv.ty go!"Put" kv.v) iprop(S ∗ srvLgReader s) Spec ∗
-      S ∗ v3rpc.quotaRd s ∗
+      S ∗ v3rpc.quotaRd s ∗ v3rpc.quotaRaiseOk s S ∗
       context.isContext ci cd ∗ grpcRunCtx ci ∗ Req.recv r m ∗
       apply.quotaReqOk (go.GoType.PointerType etcdserverpb.PutRequest.ty) r ∗ grpcSpecAt Spec ci m Φr Ψe }}
     (App (App (Val (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"Put"))
       (Val #(GoInterface.ok ci))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); S ∗ v3rpc.quotaRd s ∗
       (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φr m') ∗
-      handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ errNR err }} := by
-  wp_start_folded as ⟨#Hq, #Hh, HS, Hqr, #Hctx, #Hrc, #Hr, #Hquota, HSpec⟩
+      handlerErrOut Ψe err ∗ srvOutOk Rep.ty resp err ∗ errNR err }} := by
+  wp_start_folded as ⟨#Hq, #Hh, HS, Hqr, #Hraise, #Hctx, #Hrc, #Hr, #Hquota, HSpec⟩
+  iunfold grpcSpecAt at HSpec
+  icases HSpec with ⟨%md, #Hmd, HSpec⟩
   rw [method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) (m := go!"Put")]
   wp_call
   iunfold v3rpc.quotaKVServerAt at Hq
   icases Hq with ⟨%Hqn, #Hkv, #Hqa⟩
   wp_auto
-  wp_apply v3rpc.quotaAlarmer.wp_check _ s ci r (go.GoType.PointerType etcdserverpb.PutRequest.ty)
-    $$ [Hqr] as %err ⟨%Herr, Hqr⟩
+  wp_apply v3rpc.quotaAlarmer.wp_check _ s ci cd md r (go.GoType.PointerType etcdserverpb.PutRequest.ty) S
+    $$ [Hqr HS] as %err ⟨#Hqe, Hqr, HS⟩
   · iframe; iframe #
   cases err with
-  | ok ei => cases Herr
+  | ok ei =>
+    -- no room: the check's error, and the service is not called
+    ihave ⟨#Hnh, #Hse, #Hnr⟩ := v3rpc.quotaErr_ok ei $$ [] Hqe
+    · iPkgInit
+    wp_auto
+    iapply HΦ
+    iframe HS Hqr
+    isplitl []
+    · iintro %h; cases h
+    isplitl [HSpec]
+    · iapply v3rpc.quotaErr_out Spec hNS ei md m Φr Ψe $$ Hnh HSpec
+    isplitl []
+    · iapply srvOutOk_null $$ Hse
+    iright; iexact Hnr
   | nil =>
+    ihave HSpec : grpcSpecAt Spec ci m Φr Ψe $$ [HSpec]
+    · iunfold grpcSpecAt; iexists md; iframe Hmd HSpec
     iunfold v3rpc.quotaRd at Hqr
     icases Hqr with ⟨Hlg, Hbm⟩
     wp_auto
@@ -404,20 +427,20 @@ theorem v3rpc.quotaKVServer.Put.wp_proofNR {Req Rep : ProtoMsg GF} (Spec : GrpcS
     iframe Hse Hnr
 
 /-- `v3rpc.quotaKV_putHandlerOkMd_of`'s, at `grpcHandlerNRMd`. -/
-theorem quotaKV_putHandlerNRMd {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (q s : Loc)
+theorem quotaKV_putHandlerNRMd {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (hNS : v3rpc.noSpaceOk Spec) (q s : Loc)
     (kv : GoInterfaceOk) (S : IProp GF)
     (hreq : ∀ r m, Req.recv r m ⊢ apply.quotaReqOk (go.GoType.PointerType etcdserverpb.PutRequest.ty) r) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.quotaKVServerAt q kv s ∗
+        v3rpc.quotaKVServerAt q kv s ∗ v3rpc.quotaRaiseOk s S ∗
           grpcHandlerNRMd #(methods kv.ty go!"Put" kv.v) iprop(S ∗ srvLgReader s) Spec ⊢
       grpcHandlerNRMd (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"Put")
         iprop(S ∗ v3rpc.quotaRd s) Spec := by
-  iintro ⟨#Hp1, #Hp2, #Hq, #Hh⟩
+  iintro ⟨#Hp1, #Hp2, #Hq, #Hraise, #Hh⟩
   unfold grpcHandlerNRMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨⟨HS, Hqr⟩, #Hctx, #Hrc, #Hr, HSpec⟩ HΨ
   ihave #Hquota := hreq r m $$ Hr
-  iapply (v3rpc.quotaKVServer.Put.wp_proofNR Spec q s kv S m Φ Ψe ci cd r) $$ [HS Hqr HSpec]
+  iapply (v3rpc.quotaKVServer.Put.wp_proofNR Spec hNS q s kv S m Φ Ψe ci cd r) $$ [HS Hqr HSpec]
   · iframe; iframe #
     unfold grpcHandlerNRMd
     iexact Hh
@@ -444,8 +467,9 @@ theorem etcd_putMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : Li
   · iintro !> %l Hl; simp only [pbPutRequestU, pbPutRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbPutRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.PutRequest.ty) #l)) $$ []
-  · iintro !> %l -
-    iapply putReq_learnerOk
+  · iintro !> %l #Hr
+    iapply (putReq_learnerOk l m)
+    iexact Hr
   iapply (wp_unaryHandlerNRMd (V := etcdserverpb.PutRequest)
     (pkg := pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb) etcdserverpb._KV_Put_Handler
     etcdserverpb.KVServer.ty etcdserverpb.PutRequest.ty etcdserverpb.PutResponse.ty go!"Put"
@@ -490,7 +514,7 @@ theorem etcd_putRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
         · iapply (etcdRunSlot_split s E γr).2; iexact H
         itrivial)
     (by iintro ⟨H, -⟩; iapply (etcdRunSlot_split s E γr).1; iexact H) $$ Hp
-  ihave #Hqp := quotaKV_putHandlerNRMd (etcdPutSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid) q s
+  ihave #Hqp := quotaKV_putHandlerNRMd (etcdPutSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid) (etcdPutSpecMWl_noSpace _ _ _ _ _ _ _) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
         change putReqRecvU (GF := GF) r m ⊢ _
@@ -503,6 +527,8 @@ theorem etcd_putRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
         · ipureintro; rfl
         iexists m; iexact Hr) $$ []
   · iframe #
+    iapply quotaRaiseOk_kvSlot s E ρ γr
+    iframe #
   ihave #Hqp' := etcd_quotaHandlerNR_lent _ (etcdKVSlot s E γr) s _ $$ Hqp
   ihave #Hics : srvInterceptorsNR (GF := GF) v3rpc.learnerReqOk [il, im, iu] (etcdIcRs s) $$ []
   · unfold etcdIcRs srvInterceptorsNR srvInterceptorsNR srvInterceptorsNR srvInterceptorsNR

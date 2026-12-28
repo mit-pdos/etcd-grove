@@ -6,6 +6,7 @@ one that landed, a further attempt is a resize to the size the file has (`rsPost
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Proof.os.ErrorOk
 public import Spec.os.File__Truncate
 public import Proof.os.ForLoeb
@@ -130,7 +131,7 @@ theorem os.File.Truncate.wp_proof : os.File.Truncate.spec (GF := GF) (hG := hG) 
         rw [show decide ((0 : w64) = W64 0) = true from decide_eq_true rfl]
         simp only [Bool.not_true]
         try wp_auto
-        ihave #Hokn := (EtcdGrove.fmtErrorOkOrNil_nil (GF := GF))
+        ihave #Hokn := (errReadableOrNil_nil (GF := GF))
         wp_for_post
         iapply HΦ
         iframe Hokn
@@ -143,8 +144,8 @@ theorem os.File.Truncate.wp_proof : os.File.Truncate.spec (GF := GF) (hG := hG) 
       · have he0' : ¬ e = W64 0 := he
         rw [decide_eq_false he0']
         try wp_auto
-        wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he0' $$ Hn Hsys as %pe #Hok
-        ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
+        wp_apply modelWrapErrno_osErr (errReadable (GF := GF) (hG := hG)) _ inner name e he0' $$ Hn Hsys as %pe #Hok
+        ihave #Hokn := errReadableOrNil_of _ $$ Hok
         wp_for_post
         iapply HΦ
         iframe Hokn
@@ -208,7 +209,7 @@ theorem os.File.Truncate.wp_proof : os.File.Truncate.spec (GF := GF) (hG := hG) 
       · rw [decide_eq_true he0]
         simp only [Bool.not_true]
         try wp_auto
-        ihave #Hokn := (EtcdGrove.fmtErrorOkOrNil_nil (GF := GF))
+        ihave #Hokn := (errReadableOrNil_nil (GF := GF))
         wp_for_post
         iapply HΦ
         iframe Hokn
@@ -220,8 +221,8 @@ theorem os.File.Truncate.wp_proof : os.File.Truncate.spec (GF := GF) (hG := hG) 
         ipureintro; rfl
       · rw [decide_eq_false he0]
         try wp_auto
-        wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he0 $$ Hn Hsys as %pe #Hok
-        ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
+        wp_apply modelWrapErrno_osErr (errReadable (GF := GF) (hG := hG)) _ inner name e he0 $$ Hn Hsys as %pe #Hok
+        ihave #Hokn := errReadableOrNil_of _ $$ Hok
         wp_for_post
         iapply HΦ
         iframe Hokn

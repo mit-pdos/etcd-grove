@@ -169,12 +169,14 @@ theorem Cursor.keyValue_r.wp_proof
   iexists ks, vs
   isplitr
   · ipureintro
-    refine ⟨?_, hks0, hvs0, by rw [hle]⟩
-    intro h
-    injection h with h1
-    have := congrArg Loc.addr h1
-    simp [Loc.add, null] at this
-    omega
+    -- Even a zero-length value points into the leaf, past its key.
+    refine ⟨?_, ?_, hks0, hvs0, by rw [hle]⟩
+    all_goals
+      intro h
+      injection h with h1
+      have := congrArg Loc.addr h1
+      simp [Loc.add, null] at this
+      omega
   isplitl
   · iexact Hks
   · iexact Hvs

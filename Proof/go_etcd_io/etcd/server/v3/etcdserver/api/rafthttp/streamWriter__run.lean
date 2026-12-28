@@ -522,7 +522,7 @@ theorem rafthttp.streamWriter.run.wp_proof
     (hMsg : PbCodecOk (pbMessageC (GF := GF))) :
     rafthttp.streamWriter.run.spec (GF := GF) (hG := hG) := by
   intro Rh ty lid pid Rr cw mc
-  wp_start as ⟨#Hf, Hrun, Hdone⟩
+  wp_start as ⟨#Hover, #Hf, Hrun, Hdone⟩
   ihave #Hf' := Hf
   iunfold swFixed at Hf'
   icases Hf' with ⟨%lg, %ps, %fs, %r, %γd, %cc, %sc, %dc, %γc, %γs, %γdn, #Hlg, #Hlgz, #Hlid,
@@ -534,6 +534,7 @@ theorem rafthttp.streamWriter.run.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   icases Hri with ⟨-, #Hhb, -, -, -, -, -, -, -, -, -, -, ⟨%vSB, #HSB, %HSBl⟩, ⟨%vSF, #HSF, %HSFl⟩, -, -,
     #HCRT, ⟨%nHB, #HHBS, %HnHB⟩, -⟩
+  imod (startCell_over ⊤ CoPset.subseteq_top _ _) $$ Hover HCRT with #HCRTr
   iunfold netRaftOk at Hraft
   icases Hraft with ⟨%ri, %Hri, -, -, #HRU, -⟩
   wp_apply wp_with_defer as %defer defer

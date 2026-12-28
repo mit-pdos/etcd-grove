@@ -200,8 +200,8 @@ theorem crevOf_applyStepOn (γk : KVNames) (A : List EntryModel) (m : EntryModel
     (hok : apply.dispatchKind rq = .compaction → compactPropOk rq)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hv : decide (uint.Z γk.c0 < uint.Z m.index) = v3) (h : apply.applyStep rq v3 x x' out)
-    (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) := by
-  rw [crevOf_snoc, ← hcr, ← hch]
+    (hch : x.chain = kvChainAt γk A) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) := by
+  rw [crevOf_snoc, ← hcr, ← kvCrevEntry_chainAt γk A, ← hch]
   unfold kvCrevEntry
   rw [if_pos ht, if_neg hd, hdec, hv]
   cases out with
@@ -220,8 +220,8 @@ theorem crevOf_applyStepOn (γk : KVNames) (A : List EntryModel) (m : EntryModel
 theorem crevOf_skipOn (γk : KVNames) (A : List EntryModel) (m : EntryModel) (rq : apply.IRRModel)
     (x : apply.ApplyKV) (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hv : decide (uint.Z γk.c0 < uint.Z m.index) = true) (hk : apply.dispatchKind rq = .leaseRevoke)
-    (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x.crev = crevOf γk (A ++ [m]) := by
-  rw [crevOf_snoc, ← hcr, ← hch]
+    (hch : x.chain = kvChainAt γk A) (hcr : x.crev = crevOf γk A) : x.crev = crevOf γk (A ++ [m]) := by
+  rw [crevOf_snoc, ← hcr, ← kvCrevEntry_chainAt γk A, ← hch]
   unfold kvCrevEntry
   rw [if_pos ht, if_neg hd, hdec, hv]
   exact (apply.dispatchCrev_nonCmp _ _ _ _ (by rw [hk]; decide)).symm
@@ -232,18 +232,18 @@ theorem crevOf_entryStepOn (γk : KVNames) (A : List EntryModel) (m : EntryModel
     (hok : m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
       apply.dispatchKind rq = .compaction → compactPropOk rq)
     (ht : m.typ = W32 0) (hv : uint.Z γk.c0 < uint.Z m.index) (h : entryStep cl m true x x' out)
-    (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) := by
+    (hch : x.chain = kvChainAt γk A) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) := by
   unfold entryStep at h
   by_cases hd : m.data = []
   · rw [if_pos hd] at h
-    rw [h.1, crevOf_snoc, ← hcr, ← hch]
+    rw [h.1, crevOf_snoc, ← hcr, ← kvCrevEntry_chainAt γk A, ← hch]
     unfold kvCrevEntry; rw [if_pos ht, if_pos hd]
   · rw [if_neg hd] at h
     obtain ⟨rq, -, hdec, -, hst⟩ := h
     -- (ledger 2026-12-07) a revocation the claim skips: no compaction, the state kept
     by_cases hsk : apply.claimSkips cl rq true
     · have hk : apply.dispatchKind rq ≠ .compaction := by rw [hsk.2.1]; decide
-      rw [(apply.applyStepCl_skip hsk hst).2, crevOf_snoc, ← hcr, ← hch]
+      rw [(apply.applyStepCl_skip hsk hst).2, crevOf_snoc, ← hcr, ← kvCrevEntry_chainAt γk A, ← hch]
       unfold kvCrevEntry
       rw [if_pos ht, if_neg hd, hdec, decide_eq_true hv]
       exact (apply.dispatchCrev_nonCmp _ _ _ _ hk).symm
@@ -265,7 +265,7 @@ theorem crevOf_snoc_nodata (γk : KVNames) (A : List EntryModel) (m : EntryModel
 theorem crevOf_entryStepOn_plain {lm : lease.Mode} (γk : KVNames) (A : List EntryModel)
     (m : EntryModel) (x x' : apply.ApplyKV) (out : apply.ApplyOut) {cl : w64} (hp : plainEntryOn lm m)
     (ht : m.typ = W32 0) (hv : uint.Z γk.c0 < uint.Z m.index) (h : entryStep cl m true x x' out)
-    (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) :=
+    (hch : x.chain = kvChainAt γk A) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) :=
   crevOf_entryStepOn γk A m x x' out (fun hd rq hrq hk => plainEntryOn_cmpOk hp ht hd rq hrq hk) ht hv h hch hcr
 
 /-- The auth layer does not change an entry's write (`chainLog`): the start's chain with auth on
@@ -285,6 +285,45 @@ theorem kvEntry_alarmChain_on (c₀ : w64) (lt : LeaseTable) (log : mvcc.Log) (e
       · rename_i rq _; rw [hc rq]
       · rfl
   · rfl
+
+/-! ### The capped chain is the base chain over the entries as the fold sees them (#89 step 3, 2d) -/
+
+/-- **The bridge** (#89 step 3, 2d): the step of an entry through the chain the alarm set `al` gives
+(`restoreAlarms`: capped while `NOSPACE` is raised) is the base chain's step of the entry as the fold sees it
+(`capEntry`: a refused request without its data). -/
+theorem kvEntryOn_alarmChain (c₀ : w64) (on : Bool) (al : AlarmSet) (s : OnState) (m : EntryModel) :
+    kvEntryOn c₀ (apply.alarmChain on (alarmHas al alarmTyNoSpace) false) s m =
+      kvEntryOn c₀ (apply.alarmChain on false false) s (capEntry c₀ al m) := by
+  cases ha : alarmHas al alarmTyNoSpace
+  · rw [capEntry_noAlarm _ _ _ ha]
+  · have hch : apply.alarmChain on true false = .capped (apply.alarmChain on false false) := by
+      simp [apply.alarmChain]
+    rw [hch]
+    unfold capEntry
+    rw [ha]
+    split
+    · rename_i hc
+      obtain ⟨-, ht, hd, -, rq, hdec, hr⟩ := hc
+      rw [kvEntryOn_noData _ _ _ { m with data := [] } rfl]
+      unfold kvEntryOn
+      rw [if_pos ⟨ht, hd⟩]
+      simp only [hdec]
+      rw [kvEntry_capped_refused hdec hr, kvTable_capped_refused hdec hr]
+      split
+      · rfl
+      · split
+        · rename_i hadm
+          exact absurd (apply.writeKind_of_cappedRefuses hr) (not_writeKind_of_admin hadm.2)
+        · split <;> rfl
+    · rename_i hc
+      have h : ∀ rq, m.typ = W32 0 → m.data ≠ [] → apply.irrDecode m.data = some rq →
+          uint.Z c₀ < uint.Z m.index → apply.cappedRefuses rq = false := by
+        intro rq ht hd hdec hi
+        cases hr : apply.cappedRefuses rq
+        · rfl
+        · exact absurd ⟨rfl, ht, hd, hi, rq, hdec, hr⟩ hc
+      unfold kvEntryOn
+      rw [kvEntry_capped_ok h, kvTable_capped_ok h]
 
 /-- The auth layer does not change an entry's table either (`chainTable`). -/
 theorem kvTable_alarmChain_on (c₀ : w64) (lt : LeaseTable) (e : EntryModel) :
@@ -342,10 +381,37 @@ theorem kvRaftOfOn_claimMaskFrom_fst (c₀ : w64) (ch : apply.Chain) :
       rw [kvEntryOn_fst_of_not_adm _ _ _ _ hna, h]
     · exact kvEntryOn_fst_congr c₀ ch s t m h
 
-/-- **The auth state after `L` is the unmasked fold's** (`kvRaftOfOn_claimMaskFrom_fst`). -/
+/-- **The capped-masked log's auth state is the log's** (#89 step 3: a refused request is no admin step). -/
+theorem kvRaftOfOn_capMaskFrom_fst (c₀ : w64) (ch : apply.Chain) :
+    ∀ (al : AlarmSet) (L : List EntryModel) (s t : OnState), s.1 = t.1 →
+      (kvRaftOfOn c₀ ch s (capMaskFrom c₀ al L)).1 = (kvRaftOfOn c₀ ch t L).1
+  | _, [], _, _, h => h
+  | al, m :: L, s, t, h => by
+    classical
+    show (kvRaftOfOn c₀ ch (kvEntryOn c₀ ch s (capEntry c₀ al m))
+        (capMaskFrom c₀ (alarmEntryStep c₀ al m) L)).1 = (kvRaftOfOn c₀ ch (kvEntryOn c₀ ch t m) L).1
+    apply kvRaftOfOn_capMaskFrom_fst c₀ ch
+    unfold capEntry
+    split
+    · rename_i hc
+      obtain ⟨-, -, -, -, rq, hdec, hr⟩ := hc
+      have hna : ¬ admEntry c₀ t.1 m := by
+        rintro ⟨-, -, rq', hdec', -, hka, -⟩
+        rw [hdec] at hdec'; cases hdec'
+        rcases apply.writeKind_of_cappedRefuses hr with k | k | k | k | k <;> rw [k] at hka <;>
+          simp [adminDispatchKind] at hka
+      rw [kvEntryOn_noData _ _ _ _ rfl, kvEntryOn_fst_of_not_adm _ _ _ _ hna, h]
+    · exact kvEntryOn_fst_congr c₀ ch s t m h
+
+/-- **The fold's auth state over the entries it sees is the log's** (both masks). -/
+theorem kvRaftOfOn_kvMask_fst (c₀ : w64) (ch : apply.Chain) (L : List EntryModel) (s t : OnState)
+    (h : s.1 = t.1) : (kvRaftOfOn c₀ ch s (kvMask c₀ L)).1 = (kvRaftOfOn c₀ ch t L).1 :=
+  (kvRaftOfOn_capMaskFrom_fst c₀ ch [] _ s s rfl).trans (kvRaftOfOn_claimMaskFrom_fst c₀ ch _ L s t h)
+
+/-- **The auth state after `L` is the unmasked fold's** (`kvRaftOfOn_kvMask_fst`). -/
 theorem kvAuth_unmasked (γk : KVNames) (L : List EntryModel) :
     kvAuth γk L = (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).1 := by
-  unfold kvAuth kvFold claimMask; exact kvRaftOfOn_claimMaskFrom_fst _ _ _ _ _ _ rfl
+  unfold kvAuth kvFold; exact kvRaftOfOn_kvMask_fst _ _ _ _ _ rfl
 
 /-- `entryDetOn` reads only the auth state. -/
 theorem entryDetOn_congr {c₀ : w64} {s t : OnState} {m : EntryModel} (h : s.1 = t.1) :
@@ -389,21 +455,21 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 theorem kvRoom_modelOn (γk : KVNames) (L : List EntryModel) {lt : LeaseTable}
     (h : kvLogSmall γk L) : kvRoom (kvStateOf (kvModel γk L) lt) := by
   apply kvRoom_stateOf
-  have := kvRaftOfOn_length_le γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)
-  unfold claimMask at this; rw [claimMaskFrom_length] at this
-  unfold kvModel kvFold claimMask; unfold kvLogSmall at h; simp only at this; omega
+  have := kvRaftOfOn_length_le γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (kvMask γk.c0 L)
+  rw [kvMask_length] at this
+  unfold kvModel kvFold; unfold kvLogSmall at h; simp only at this; omega
 
 /-- The mode-`on` model after `L ++ [e]` is the step of `e` from the model after `L`. -/
 theorem kvModelOn_snoc (γk : KVNames) (L : List EntryModel)
-    (e : EntryModel) (hs : ¬ revokeSkipped γk.c0 (kvClaim γk L) e) :
+    (e : EntryModel) (hs : ¬ revokeSkipped γk.c0 (kvClaim γk L) e) (hc : capEntry γk.c0 (kvAlarms γk.c0 L) e = e) :
     kvModel γk (L ++ [e]) = (kvEntryOn γk.c0 γk.ch0 (kvFold γk L) e).2.1 := by
-  unfold kvModel; rw [kvFold_snoc γk L e hs]
+  unfold kvModel; rw [kvFold_snoc γk L e hs hc]
 
 /-- The mode-`on` table after `L ++ [e]` is the step of `e` from the model after `L`. -/
 theorem kvLeasesOn_snoc (γk : KVNames) (L : List EntryModel)
-    (e : EntryModel) (hs : ¬ revokeSkipped γk.c0 (kvClaim γk L) e) :
+    (e : EntryModel) (hs : ¬ revokeSkipped γk.c0 (kvClaim γk L) e) (hc : capEntry γk.c0 (kvAlarms γk.c0 L) e = e) :
     kvLeases γk (L ++ [e]) = (kvEntryOn γk.c0 γk.ch0 (kvFold γk L) e).2.2 := by
-  unfold kvLeases; rw [kvFold_snoc γk L e hs]
+  unfold kvLeases; rw [kvFold_snoc γk L e hs hc]
 
 /-- **A granted entry steps the KV state by its request** (`kvModel_snoc_state`'s counterpart), at
 the start's chain with auth on, above the consistent index: the auth state after `L` lets it through
@@ -416,10 +482,10 @@ theorem kvModelOn_snoc_granted (γk : KVNames) (L : List EntryModel)
     (hna : apply.needAdminPermission rq = false)
     (hg : apply.authKVKind (apply.dispatchKind rq) = true →
       kvGrantedL (kvFold γk L).1 (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γk L))) rq)
-    (hs : ¬ revokeSkipped γk.c0 (kvClaim γk L) e) :
+    (hs : ¬ revokeSkipped γk.c0 (kvClaim γk L) e) (hc : capEntry γk.c0 (kvAlarms γk.c0 L) e = e) :
     kvStateOf (kvModel γk (L ++ [e])) (kvLeases γk (L ++ [e])) =
       kvReqStep rq (kvStateOf (kvModel γk L) (kvLeases γk L)) := by
-  rw [kvModelOn_snoc γk L e hs, kvLeasesOn_snoc γk L e hs, kvEntryOn_of_granted _ _ _ e rq hdec hna hg]
+  rw [kvModelOn_snoc γk L e hs hc, kvLeasesOn_snoc γk L e hs hc, kvEntryOn_of_granted _ _ _ e rq hdec hna hg]
   have hm : (kvFold γk L).2.1 = kvModel γk L := rfl
   have hl : (kvFold γk L).2.2 = kvLeases γk L := rfl
   simp only
@@ -428,7 +494,7 @@ theorem kvModelOn_snoc_granted (γk : KVNames) (L : List EntryModel)
   rw [kvStateOf_backendLog _ rq _ ?_]
   intro he
   apply h0
-  have hp := kvRaftOfOn_extends γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)
+  have hp := kvRaftOfOn_extends γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (kvMask γk.c0 L)
   unfold kvModel kvFold at he
   rw [he] at hp
   exact List.prefix_nil.1 hp
@@ -439,7 +505,8 @@ theorem kvModelOn_snoc_admin (γk : KVNames) (L : List EntryModel)
     (hdec : apply.irrDecode e.data = some rq) (hidx : uint.Z γk.c0 < uint.Z e.index)
     (ha : adminDispatchKind (apply.dispatchKind rq) = true) :
     kvModel γk (L ++ [e]) = kvModel γk L := by
-  rw [kvModelOn_snoc γk L e (not_revokeSkipped_of_dec hdec (fun h => by rw [h] at ha; cases ha)),
+  rw [kvModelOn_snoc γk L e (not_revokeSkipped_of_dec hdec (fun h => by rw [h] at ha; cases ha))
+      (capEntry_of_nonwrite _ _ hdec (not_writeKind_of_admin ha)),
     kvEntryOn_admin _ _ _ e rq ht hd hdec hidx ha]
   rfl
 
@@ -449,7 +516,8 @@ theorem kvLeasesOn_snoc_admin (γk : KVNames) (L : List EntryModel)
     (hdec : apply.irrDecode e.data = some rq) (hidx : uint.Z γk.c0 < uint.Z e.index)
     (ha : adminDispatchKind (apply.dispatchKind rq) = true) :
     kvLeases γk (L ++ [e]) = kvLeases γk L := by
-  rw [kvLeasesOn_snoc γk L e (not_revokeSkipped_of_dec hdec (fun h => by rw [h] at ha; cases ha)),
+  rw [kvLeasesOn_snoc γk L e (not_revokeSkipped_of_dec hdec (fun h => by rw [h] at ha; cases ha))
+      (capEntry_of_nonwrite _ _ hdec (not_writeKind_of_admin ha)),
     kvEntryOn_admin _ _ _ e rq ht hd hdec hidx ha]
   rfl
 
@@ -463,7 +531,10 @@ theorem kvRaftOfOn_snoc_refused (γk : KVNames) (L : List EntryModel)
   rw [kvFold_snoc_mask]
   split
   · rfl
-  · exact kvEntryOn_of_refused _ _ _ e rq ht hd hdec hna hk hr
+  · -- (#89 step 3) a capped request is seen without its data: no step either
+    unfold capEntry; split
+    · exact kvEntryOn_noData _ _ _ _ rfl
+    · exact kvEntryOn_of_refused _ _ _ e rq ht hd hdec hna hk hr
 
 /-- **A request the auth state after `L` refuses keeps the KV log.** -/
 theorem kvModelOn_snoc_refused (γk : KVNames) (L : List EntryModel)
@@ -518,12 +589,12 @@ def kvAppliedLOn (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
     ⌜s = kvFold γk A⌝)
 
 /-- `kvAppliedLOn` of the apply thread's state `x`, its latest auth state `st` and the model's lease
-table `lt` (auth-lease S3a), at the start's chain (`kvApplied`'s); (the no-mode plan's N3 m3a-ii,
+table `lt` (auth-lease S3a), at the chain the log's alarms give (`kvApplied`'s, `kvChainAt`); (the no-mode plan's N3 m3a-ii,
 2026-12-06) its compaction revision the committed log's (`crevOf`, as `kvApplied`'s): the snapshot's
 image and the store's permit read it there, not from a cluster that never compacts. -/
 def kvAppliedOn (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
     (x : apply.ApplyKV) (st : auth.AuthState) (lt : LeaseTable) : IProp GF :=
-  iprop(kvAppliedLOn γ γk A (st, x.log, lt) ∗ ⌜x.chain = γk.ch0 ∧ x.crev = crevOf γk A⌝)
+  iprop(kvAppliedLOn γ γk A (st, x.log, lt) ∗ ⌜x.chain = kvChainAt γk A ∧ x.crev = crevOf γk A⌝)
 
 /-- The namespace of the server's tie of the auth store's history to the log (H5). -/
 def authTieN : Namespace := nroot .@ "auth_tie"
@@ -676,8 +747,8 @@ theorem kv_applied_step_on (E : apply.AEnv GF) (γr : ReadNames)
     (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m).2.1.length < 2 ^ 63) :
     ⊢ srvKVInvs (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
-      ⌜plainEntryOn γr.kv.lm m ∧ entryDetOn γr.kv.c0 (st, x.log, lt) m ∧ x.chain = γr.kv.ch0 ∧
-        x.chain = apply.alarmChain true false false ∧ x.crev = crevOf γr.kv A⌝ ∗
+      ⌜plainEntryOn γr.kv.lm m ∧ entryDetOn γr.kv.c0 (st, x.log, lt) m ∧ x.chain = kvChainAt γr.kv A ∧
+        γr.kv.ch0 = apply.alarmChain true false false ∧ x.crev = crevOf γr.kv A⌝ ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m])
         (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) (maskEntry γr.kv.c0 (kvClaim γr.kv A) m)) := by
   iintro #Hinvs Ha #Hlb
@@ -692,7 +763,9 @@ theorem kv_applied_step_on (E : apply.AEnv GF) (γr : ReadNames)
   · iunfold kvAppliedLOn at Ha; icases Ha with ⟨-, -, -, %h⟩; ipureintro; exact h
   -- (lease timing S5 stage B, ledger 2026-12-07) the fold's step: the entry masked at the applied log's claim
   have hs' : kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) (maskEntry γr.kv.c0 (kvClaim γr.kv A) m) = kvFold γr.kv (A ++ [m]) := by
-    rw [kvEntryOn_maskEntry, kvFold_snoc_mask γr.kv A m, ← Hl, Hch]
+    -- (#89 step 3 P3) the chain after `A` is the start chain over the entry as the fold sees it
+    rw [Hch, kvChainAt_alarmChain _ _ Hch0, kvEntryOn_maskEntry, kvEntryOn_alarmChain, kvFold_snoc_mask γr.kv A m,
+      ← Hl, ← Hch0]
   have hlenM : (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) (maskEntry γr.kv.c0 (kvClaim γr.kv A) m)).2.1.length < 2 ^ 63 := by
     rw [kvEntryOn_maskEntry]
     split
@@ -704,13 +777,13 @@ theorem kv_applied_step_on (E : apply.AEnv GF) (γr : ReadNames)
     have h := Hdet A.length m (by simp)
     rw [List.take_left' rfl] at h
     refine (entryDetOn_congr ?_).2 h
-    rw [Hl]; unfold kvFold claimMask; exact kvRaftOfOn_claimMaskFrom_fst _ _ _ _ _ _ rfl
+    rw [Hl]; unfold kvFold; exact kvRaftOfOn_kvMask_fst _ _ _ _ _ rfl
   imod kv_cert_step_on γr.raft γr.kv ⊤ (fun _ _ => CoPset.mem_full) A m (st, x.log, lt) _ hs'
     (kvEntryOn_grow γr.kv.c0 x.chain (st, x.log, lt) _) hlenM $$ HcI Ha Hlb with Ha
   imodintro
   iframe Ha
   ipureintro
-  exact ⟨Hpl m (by simp), hd, Hch, Hch.trans Hch0, Hcr⟩
+  exact ⟨Hpl m (by simp), hd, Hch, Hch0, Hcr⟩
 
 /-- `kv_applied_step_on` at an entry the fold does not mask (no claimed revocation a later claim superseded:
 a conf change, a request of another kind, a revocation the latest claim admits): the entry's own step. -/
@@ -721,8 +794,8 @@ theorem kv_applied_step_on_ns (E : apply.AEnv GF) (γr : ReadNames)
     (hns : ¬ revokeSkipped γr.kv.c0 (kvClaim γr.kv A) m) :
     ⊢ srvKVInvs (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
-      ⌜plainEntryOn γr.kv.lm m ∧ entryDetOn γr.kv.c0 (st, x.log, lt) m ∧ x.chain = γr.kv.ch0 ∧
-        x.chain = apply.alarmChain true false false ∧ x.crev = crevOf γr.kv A⌝ ∗
+      ⌜plainEntryOn γr.kv.lm m ∧ entryDetOn γr.kv.c0 (st, x.log, lt) m ∧ x.chain = kvChainAt γr.kv A ∧
+        γr.kv.ch0 = apply.alarmChain true false false ∧ x.crev = crevOf γr.kv A⌝ ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m) := by
   iintro #Hinvs Ha #Hlb
   imod kv_applied_step_on E γr A m x st lt hlen $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩
@@ -745,11 +818,11 @@ theorem kv_applied_out_on (E : apply.AEnv GF) (γr : ReadNames)
     (hns : ¬ revokeSkipped γr.kv.c0 (kvClaim γr.kv A) m) :
     ⊢ srvKVInvs (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
-      ⌜plainEntryOn γr.kv.lm m ∧ x.chain = apply.alarmChain true false false⌝ ∗
+      ⌜plainEntryOn γr.kv.lm m ∧ x.chain = kvChainAt γr.kv A⌝ ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) o := by
   iintro #Hinvs Ha #Hlb
   imod kv_applied_step_on_ns E γr A m x st lt hlen hns $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩
-  obtain ⟨Hpl, hd, -, hch, -⟩ := Hp
+  obtain ⟨Hpl, hd, hch, -, -⟩ := Hp
   have ho := hout hd
   rw [outcomeOn_eq γr.kv.c0 x.chain (st, x.log, lt) o m hd ho]
   imodintro
@@ -782,7 +855,7 @@ theorem kvInv_keysA (γr : ReadNames) (A : List EntryModel) :
   obtain ⟨A', hA'L, hA'⟩ := srv_eqv_prefix γr.raft A Lf HAi Hp.1 Hp.2.1 Hp.2.2
   rw [(kvModel_eqv γr.raft γr.kv A A' hA' Hok'.2.2.1).1]
   rw [kvModel_offM _ A' (fun m hm => Hok'.1 m (hA'L.subset hm))]
-  exact kvRaftOf_keys _ _ _ _ (claimMaskFrom_forall (fun m hm => Hws.2.2.1 m (hA'L.subset hm))
+  exact kvRaftOf_keys _ _ _ _ (kvMask_forall (fun m hm => Hws.2.2.1 m (hA'L.subset hm))
     (fun _ _ _ hd => absurd rfl hd)) Hws.2.2.2.1
 
 /-- `kvInv_keysA` in the mode `on`, at the start's auth state `st₀`. -/
@@ -808,10 +881,10 @@ theorem kvInvOn_keysA (γr : ReadNames) (A : List EntryModel) :
   ipureintro
   obtain ⟨A', hA'L, hA'⟩ := srv_eqv_prefix γr.raft A Lf HAi Hp.1 Hp.2.1 Hp.2.2
   rw [(kvModel_eqv γr.raft γr.kv A A' hA' Hok'.2.2.2.1).1]
-  unfold kvModel kvFold claimMask
-  exact ⟨kvRaftOfOn_keys _ _ _ _ (claimMaskFrom_forall (fun m hm => Hws.2.2.1 m (hA'L.subset hm))
+  unfold kvModel kvFold
+  exact ⟨kvRaftOfOn_keys _ _ _ _ (kvMask_forall (fun m hm => Hws.2.2.1 m (hA'L.subset hm))
       (fun _ _ _ hd => absurd rfl hd)) Hws.2.2.2.1.1,
-    kvRaftOfOn_noDup _ _ _ _ (claimMaskFrom_forall
+    kvRaftOfOn_noDup _ _ _ _ (kvMask_forall
       (fun m hm => entryTxnNodup_of γr.kv.lm m (Hws.1 m (hA'L.subset hm)) (Hws.2.2.1 m (hA'L.subset hm)))
       (fun _ _ _ hd => absurd rfl hd)) Hws.2.2.2.1.2⟩
 

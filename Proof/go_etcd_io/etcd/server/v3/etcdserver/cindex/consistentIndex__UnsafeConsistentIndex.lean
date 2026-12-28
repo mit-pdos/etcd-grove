@@ -31,7 +31,7 @@ theorem consistentIndex.UnsafeConsistentIndex.wp_proof
     (hR : schema.UnsafeReadConsistentIndex.spec (GF := GF) (hG := hG)) :
     consistentIndex.UnsafeConsistentIndex.spec (GF := GF) (hG := hG) := by
   intro ci γ P b rtm E View RT BL
-  wp_start as ⟨#Hci, Hown, Hrtm, #Hbe, HBL⟩
+  wp_start as ⟨#Hci, Hown, Hrtm⟩
   ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit
   ihave #Hsch : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
@@ -40,7 +40,7 @@ theorem consistentIndex.UnsafeConsistentIndex.wp_proof
   icases Hci with ⟨#Hinv, #Hmu, #Hpmu⟩
   (try wp_auto)
   -- the fast read: the first linearization point
-  wp_apply_core sync.atomic.wp_LoadUint64 $$ [] [HΦ Hown Hrtm HBL ci «$res0»]
+  wp_apply_core sync.atomic.wp_LoadUint64 $$ [] [HΦ Hown Hrtm ci «$res0»]
   · iPkgInit
   iinv Hinv with Hi Hclose
   imod HΦ with ⟨%k, Hk, HΦ⟩
@@ -63,11 +63,12 @@ theorem consistentIndex.UnsafeConsistentIndex.wp_proof
     have hk : k ≠ W64 0 := by intro h; subst h; simp at Hif
     simp only [hk, ↓reduceIte]
     (try wp_auto)
-    iapply HΦ $$ Hown Hrtm HBL
+    iapply HΦ $$ Hown Hrtm
   -- k = 0: load the index from the backend, reading `be` with the owner's half
   have hk : k = W64 0 := by word
   subst hk
   simp only [↓reduceIte]
+  icases HΦ with ⟨#Hbe, HBL, HΦ⟩
   iunfold ciOwner at Hown
   (try wp_auto)
   iunfold isMetaBackend at Hbe

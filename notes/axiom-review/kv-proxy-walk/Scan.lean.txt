@@ -1,0 +1,41 @@
+import Lean
+
+/- Adapted from the logging-walk Uses.lean. Inspect compiled statements
+   and definition bodies only. Proof dependencies are a separate pass. -/
+open Lean
+
+def readConstants (f : System.FilePath) : IO (Array ConstantInfo) := do
+  let extra ← [".server", ".private"].filterMapM fun s => do
+    let p : System.FilePath := System.FilePath.mk (f.toString ++ s)
+    return if ← p.pathExists then some p else none
+  let parts ← readModuleDataParts (#[f] ++ extra.toArray)
+  let some (d, _) := parts.back? | throw (IO.userError s!"empty {f}")
+  return d.constants
+
+def refs (e : Expr) : String :=
+  " ".intercalate ((e.getUsedConstants.toList.filter fun n =>
+    (`Perennial.EtcdGrove).isPrefixOf n || (`_private).isPrefixOf n).map
+      fun n => n.toString (escape := false))
+
+def inspectModule (root : System.FilePath) (m : String) : IO String := do
+  let f := root / (m.replace "." "/" ++ ".olean")
+  unless ← f.pathExists do return s!"MISSING\t{m}\n"
+  let mut out := s!"MODULE\t{m}\n"
+  for c in ← readConstants f do
+    unless (`Perennial.EtcdGrove).isPrefixOf c.name || (`_private).isPrefixOf c.name do continue
+    let (kind, v) : String × Option Expr := match c with
+      | .defnInfo d => ("def", some d.value)
+      | .opaqueInfo d => ("opaque", some d.value)
+      | .thmInfo _ => (if c.name.isInternalDetail then "detail" else "thm", none)
+      | .axiomInfo _ => ("axiom", none)
+      | _ => ("other", none)
+    let nm := c.name.toString (escape := false)
+    out := out ++ s!"{m}\t{nm}\t{kind}\t{hash c.type}\t{v.map hash |>.getD 0}\t{refs c.type}\t{v.elim "" refs}\n"
+  return out
+
+def main (args : List String) : IO Unit := do
+  let [root, list] := args | throw (IO.userError "expected LIBDIR MODULES")
+  let ms ← IO.FS.lines list
+  for i in [0:(ms.size + 31) / 32] do
+    let ts ← (ms.extract (i*32) ((i+1)*32)).mapM fun m => IO.asTask (inspectModule (.mk root) m)
+    for t in ts do IO.print (← IO.ofExcept t.get)

@@ -663,16 +663,19 @@ structure OsGS (GF : BundledGFunctors) where
   /-- The exclusive locks (`LockKind × Ino ↦ w64`: the fd holding an exclusive lock of the kind on
   the file), each held whole by its owner (`osLock`; `lockCtx`). -/
   γlk : GName
-  /-- The environment the program was launched with (`OsState.env`, which no step changes and a
+  /-- The environment the program was launched with (`OsState.environ`, which no step changes and a
   crash keeps): the extension's interpretation says it is the state's (`osLocalCtx`), the start
   resources that it is the initial state's (`osLocalStart`), and a crash's that it is the previous
-  generation's (`osLocalCrashStart`). `fsEnv k` in a generation's terms (`World.lean`). -/
-  env : GoString → GoString
+  generation's (`osLocalCrashStart`). `fsEnviron` in a generation's terms, `fsEnv k` its keys' values (`World.lean`). -/
+  environ : List GoString
   /-- The tree's roots (`FsState.roots`, which no step changes and a crash keeps), as the generation started
   with them (`os_local_init`): the shared invariant and its start resources say they are theirs
   (`osSwitchKitG`, `osSharedInv`), so that a timeless, persistent fact names them (`osRoots`,
   `TreeSharedRes.lean`; #92 A4, 2026-12-10). Ghost only: the semantics (`Impl.lean`) does not see it. -/
   roots : Roots
+
+/-- The environment of a ghost state's generation as Go's `Getenv` reads it (`OsState.env`). -/
+def OsGS.env {GF : BundledGFunctors} (hL : OsGS GF) : GoString → GoString := envOf hL.environ
 
 /-! ### The ghost maps of a ghost state `hL`, with the `AllG` of `hL` -/
 
@@ -1613,7 +1616,7 @@ theorem fsInit_tree {st : OsState} (h : FsInit st) : FsTreeWf st ∧ TreeCohS st
   exact hρe j b J (by rw [htr]; exact he)
 
 theorem os_local_init {GF : BundledGFunctors} (hPre : OsGpreS GF) (st : OsState) (h : FsInit st) :
-    ⊢@{IProp GF} |==> ∃ hL : OsGS GF, ⌜hL.env = st.env⌝ ∗ osCtx hL st ∗ osStart hL st := by
+    ⊢@{IProp GF} |==> ∃ hL : OsGS GF, ⌜hL.environ = st.environ⌝ ∗ osCtx hL st ∗ osStart hL st := by
   letI := hPre.osPreAllG
   obtain ⟨hwf, hcoh⟩ := osInit_wf_coh h
   obtain ⟨htw, htc⟩ := fsInit_tree h
@@ -1639,13 +1642,13 @@ theorem os_local_init {GF : BundledGFunctors} (hPre : OsGpreS GF) (st : OsState)
   imod ghost_map_alloc (GF := GF) (∅ : GMap (LockKind × Ino) w64) with ⟨%γlk, Halk, -⟩
   let V : Hist := (st.fs.treeDur, [])
   ihave Han : gAuth (⟨hPre.osPreAllG, γb, γm, γf, γt, γv, γcm, γs, γdfS, γcS, γperm, γn, γlen,
-    γlog, γg, γo, γlk, st.env, st.fs.roots⟩ : OsGS GF) γn (∅ : GMap (Ino × NameSet) NamesH) $$ [Han]
+    γlog, γg, γo, γlk, st.environ, st.fs.roots⟩ : OsGS GF) γn (∅ : GMap (Ino × NameSet) NamesH) $$ [Han]
   · unfold gAuth; iexact Han
   imod claims_alloc (⟨hPre.osPreAllG, γb, γm, γf, γt, γv, γcm, γs, γdfS, γcS, γperm, γn, γlen,
-    γlog, γg, γo, γlk, st.env, st.fs.roots⟩ : OsGS GF) V (dirsOf V) (GMap.toList_keys_nodup _) $$ Han with ⟨Han, Hcl⟩
+    γlog, γg, γo, γlk, st.environ, st.fs.roots⟩ : OsGS GF) V (dirsOf V) (GMap.toList_keys_nodup _) $$ Han with ⟨Han, Hcl⟩
   imodintro
   iexists (⟨hPre.osPreAllG, γb, γm, γf, γt, γv, γcm, γs, γdfS, γcS, γperm, γn, γlen,
-    γlog, γg, γo, γlk, st.env, st.fs.roots⟩ : OsGS GF)
+    γlog, γg, γo, γlk, st.environ, st.fs.roots⟩ : OsGS GF)
   isplitl []
   · ipureintro; rfl
   isplitl [Hab Ham Haf Hat Hv1 Hcm Has Hadfs Hacs Hag Hao Halk]
@@ -1705,14 +1708,14 @@ theorem os_local_init {GF : BundledGFunctors} (hPre : OsGpreS GF) (st : OsState)
     iexact Halog
 
 /-- The extension's interpretation of the state `st`: the files' and the tree's (`osCtx`), and the
-environment, `hL`'s (`OsGS.env`; no step changes it, `isFsStep_env`). -/
+environment, `hL`'s (`OsGS.environ`; no step changes it, `isFsStep_env`). -/
 def osLocalCtx {GF : BundledGFunctors} (hL : OsGS GF) (st : OsState) : IProp GF :=
-  iprop(⌜hL.env = st.env⌝ ∗ osCtx hL st)
+  iprop(⌜hL.environ = st.environ⌝ ∗ osCtx hL st)
 
 /-- The start resources: the files' and the tree's (`osStart`), and the environment the program is
 launched with, `hL`'s. -/
 def osLocalStart {GF : BundledGFunctors} (hL : OsGS GF) (st : OsState) : IProp GF :=
-  iprop(⌜hL.env = st.env⌝ ∗ osStart hL st)
+  iprop(⌜hL.environ = st.environ⌝ ∗ osStart hL st)
 
 theorem os_local_init_env {GF : BundledGFunctors} (hPre : OsGpreS GF) (st : OsState)
     (h : FsInit st) :

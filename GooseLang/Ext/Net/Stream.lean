@@ -308,6 +308,32 @@ theorem deadlineOutcome_w_rdl {st st' : NetEnd} {set : Bool} {res : Option NetEr
   · rw [h.2]
   · rw [h.2]; simp
 
+/-- D27. The state of an end's read deadline: whether it is set, and how many times it was set or
+cleared. -/
+def NetEnd.rdlSt (st : NetEnd) : Bool × Nat := (st.rdl, st.rseq)
+
+/-- A close keeps the state of the end's read deadline. -/
+theorem closeOutcome_rdlSt {st st' : NetEnd} {d d' : NetDir} {res : Option NetErr}
+    (h : CloseOutcome st d res st' d') : st'.rdlSt = st.rdlSt := by
+  unfold CloseOutcome at h
+  split at h <;> (obtain ⟨-, rfl, -⟩ := h; rfl)
+
+/-- Setting the write deadline (kind `2`) keeps the state of the end's read deadline. -/
+theorem deadlineOutcome_w_rdlSt {st st' : NetEnd} {set : Bool} {res : Option NetErr}
+    (h : DeadlineOutcome st (W64 2) set res st') : st'.rdlSt = st.rdlSt := by
+  unfold DeadlineOutcome at h
+  split at h
+  · rw [h.2]
+  · rw [h.2]; simp [NetEnd.rdlSt]
+
+/-- D27. Setting the read deadline (kinds `0` and `1`) of an end that is not closed counts. -/
+theorem deadlineOutcome_rseq {st st' : NetEnd} {k : w64} {set : Bool} {res : Option NetErr}
+    (hk : k ≠ W64 2) (hc : st.closed = false) (h : DeadlineOutcome st k set res st') :
+    st'.rseq = st.rseq + 1 := by
+  unfold DeadlineOutcome at h
+  rw [ite_eq_right (by simp [hc])] at h
+  rw [h.2]; exact ite_eq_right hk
+
 /-- Setting deadlines keeps the end closed or not. -/
 theorem deadlineOutcome_closed {st st' : NetEnd} {k : w64} {set : Bool} {res : Option NetErr}
     (h : DeadlineOutcome st k set res st') : st'.closed = st.closed := by

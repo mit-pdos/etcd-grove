@@ -72,8 +72,9 @@ skipped or rejected request leave the members, as `restEntryV2` says); the backe
 (`apply.Apply`'s). With auth on, it **spends one time receipt (`⧗ 1`) per replayed entry**, not
 given back (Go runs the auth applier's `IsAdminPermitted` on an admin entry at `v3 = false` too), so
 each restart's replay of `A₀` consumes `|A₀|` receipts again against the fixed `receiptBound`; the
-bound itself, and the chain the start's (`x.chain = γr.kv.ch0`: an admin request runs `adminEntryOn`
-at `v3 = false`, which takes it). -/
+bound itself, and the chain the start's, capped or not (#89 piece E: the backend's log may have raised `NOSPACE`, and
+`restoreAlarms` puts the capped applier over the start's; an admin request runs `adminEntryOn`
+at `v3 = false`, which takes its auth mode, the same in both). -/
 abbrev EtcdServer.applyEntryNormal.spec (qo : Option Qp := none)
     (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
     (Tripc : Cluster → w64 → w64 → w64 → IProp GF := srvCITriple0)
@@ -123,7 +124,7 @@ abbrev EtcdServer.applyEntryNormal.spec (qo : Option Qp := none)
         committedAtLeast γr m.index ∗ srvRestRpM E γr A₀ r ∗ srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝ ∗
         ⌜st.pending = false ∧ entryOkM E.lm x m ∧ m.typ = W32 0 ∧
           uint.Z m.index ≤ uint.Z (ciEff γ st.k) ∧
-          (E.authOn = true → x.chain = γr.kv.ch0) ∧
+          (E.authOn = true → x.chain = γr.kv.ch0 ∨ x.chain = .capped γr.kv.ch0) ∧
           -- (#102 item 11, 2026-12-22) a version request replayed: the backend, ahead of it, holds a cluster version
           (∀ k, k ∈ γr.raft.raft.cfg → (r.mem !! k).isSome = true) ∧ clusterVerReplay m r⌝)) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyEntryNormal"))

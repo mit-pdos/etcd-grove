@@ -59,7 +59,9 @@ def freshWalkRows (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
     dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗ dataHalfKA cfg.DataDir' ∗
     ⌜Hk = fun S => iprop(openedHk 2 g.γb γr k0 γA γA.ph d.P d.γB S ∗ applyRegd γA)⌝ ∗
-    freshPhaseTicket γr γA.ph {d with cm := true} D γs lw gr ρ .installed ∗
+    (freshPhaseTicket γr γA.ph {d with cm := true} D γs lw gr ρ .installed ∗
+      freshSnapshot γr {d with cm := true}
+        (batchLockInv γA (TM γA.ph d.γB d.P (Ir d.γB) (BQ d.γB))) (freshRestPr γr k0 γA.ph.ls lw gr)) ∗
     isBackendSG (openingGate 2 g.γb γA) d.γB d.P (mvcc.api.mvccW d.gx)
       (batchLockInv γA (TM γA.ph d.γB d.P (Ir d.γB) (BQ d.γB)))
       (batchLockInv γA (TMh γA γA.ph d.γB d.P (Ir d.γB) (BQ d.γB)))
@@ -100,7 +102,8 @@ variable (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (lw γl gr : GName) (γs : srvApi.KVSNames) (WLb : GName → Nat → IProp GF)
 
-theorem dataU.bootstrapBackend_freshWalk [HasExt reflectExt]
+/-- `dataU.bootstrapBackend_freshWalk` for any predicate of the error (p2-su-err). -/
+theorem dataU.bootstrapBackend_freshWalkErr (Er : GoInterface → IProp GF) [HasExt reflectExt]
     [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
     [∀ γf j, Timeless (WLb γf j)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
@@ -108,9 +111,10 @@ theorem dataU.bootstrapBackend_freshWalk [HasExt reflectExt]
     (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C)
     (hwb : p.N + 7 + bootWB ≤ backend.wbInit) (hdbo : storage.dbOpensOk)
     (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ThreadBoundLe GF (2 ^ 29))
-    (hR : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ReceiptBoundLe GF (2 ^ 60)) :
+    (hR : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ReceiptBoundLe GF (2 ^ 60))
+    (hVal : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; schema.Validate.specErr Er (GF := GF)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataU.bootstrapBackend.spec (freshWalkData c img eqD p L lw γl gr γs WLb) cfg := by
+    dataU.bootstrapBackend.specErr Er (freshWalkData c img eqD p L lw γl gr γs WLb) cfg := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   intro γd ss Q Lk γr k0 Ir
@@ -125,7 +129,7 @@ theorem dataU.bootstrapBackend_freshWalk [HasExt reflectExt]
   have hSn : snapUB (G := G) C L γd ss = snapUB c L γd ss := rfl
   have hRows : ∀ bkl, freshOuterRows C img eqD p L γd bkl lw γl gr γr γs k0 Ir cfg WLb =
       freshOuterRows c img eqD p L γd bkl lw γl gr γr γs k0 Ir cfg WLb := fun _ => rfl
-  have h := dataU.bootstrapBackend_freshWriter C img eqD p L cfg hdd hcl htrans hwb hdbo hT hR WLb
+  have h := dataU.bootstrapBackend_freshWriterErr Er C img eqD p L cfg hdd hcl htrans hwb hdbo hT hR hVal WLb
     γd ss Q lw γl gr γr γs k0 Ir
   simp only [hUS, hO, hSn, hRows] at h
   iapply h $$ [Hpkg Hzap Hcfg Hfg Hev Hlc HUS Hsn HLB Hcold Hlw HIr HAU]
@@ -134,12 +138,26 @@ theorem dataU.bootstrapBackend_freshWalk [HasExt reflectExt]
   inext
   iintro %bkl %err Hpost
   iapply HΦ
-  icases Hpost with (⟨%He, HQ, HO, Hsn, HB⟩ | %He)
+  icases Hpost with (⟨%He, HQ, HO, Hsn, HB⟩ | He)
   · ileft
     iframe HQ HO Hsn
     isplitr; · ipureintro; exact He
     iExactEq HB; rfl
-  · iright; ipureintro; exact He
+  · iright; iexact He
+
+theorem dataU.bootstrapBackend_freshWalk [HasExt reflectExt]
+    [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
+    [∀ γf j, Timeless (WLb γf j)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hdd : c.dd = cfg.DataDir') (hcl : p.cl = c.cl)
+    (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C)
+    (hwb : p.N + 7 + bootWB ≤ backend.wbInit) (hdbo : storage.dbOpensOk)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ThreadBoundLe GF (2 ^ 29))
+    (hR : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ReceiptBoundLe GF (2 ^ 60)) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    dataU.bootstrapBackend.spec (freshWalkData c img eqD p L lw γl gr γs WLb) cfg :=
+  dataU.bootstrapBackend_freshWalkErr c img eqD p L lw γl gr γs WLb errNe cfg hdd hcl htrans hwb hdbo hT hR
+    (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; schema.Validate.specErr_errNe schema.wp_Validate)
 
 theorem dataU.backendClose_freshWalk [HasExt reflectExt] :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;

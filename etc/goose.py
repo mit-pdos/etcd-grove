@@ -9,7 +9,7 @@ usage: etc/goose.py [--check] [--project NAME]... [--src NAME=DIR]... [--perenni
                produces from the pinned Go source.  Also exit 1 if the examples'
                go.mod files replace etcd or raft by another revision than the
                projects' pins (GO_MOD_PINS; without --check, only a warning).
-  --project    only this project (raft, bbolt, etcd, kvreconf, durable, prophkv, specreq-reflect, bboltfs, crashlog, walfs, durablekv, putget, putget-dist, putgetk-dist, putgetc, putget3, putgetN, leaseN, txnlinfaultsN, restartN, authN, authlease, auth3, etcd-wal,
+  --project    only this project (raft, bbolt, etcd, kvreconf, durable, prophkv, specreq-reflect, bboltfs, crashlog, envagree, walfs, durablekv, putget, putget-dist, putgetk-dist, putgetc, putget3, putgetN, leaseN, txnlinfaultsN, restartN, authN, authlease, auth3, etcd-wal,
                linkvtxn, porcupine, bridge, lintest, raft-witness, kvwitness, raft-noax, kvraft, raft-tla, tracecheck, antithesis, k8s-apiserver,
                k8s-daemonset, k8s-compactor, k8s-all, k8s-dist, etcd-all, k8s-authz, k8s-authz-driver, bbolt-bank, bbolttest, bbolt-netscw, bbolt-etcdapi or remote; repeatable; default: all).
   --src        translate project NAME from the local checkout DIR instead of
@@ -83,7 +83,10 @@ GO_TOOLCHAIN = "go1.27.3"
 # same `net` files but `netgo_off.go` for `netgo_on.go`: the constant `netGoBuildTag`, read only by
 # the resolver's configuration (`conf.go`), which the model replaces. `netgo` changes no other
 # package's files.
-BUILD_TAGS = ["netgo"]
+# `osusergo` (real start-up, 2026-12-24): the pure-Go `os/user`, the files CGO_ENABLED=0 selects; its cgo variant
+# has no translation. No other package of the standard library has a file it selects, and no translation of
+# any project changed when it was added (`etc/goose.py --check`).
+BUILD_TAGS = ["netgo", "osusergo"]
 
 # Project raft's pin (projects raft and raft-tla translate two builds of it).
 RAFT_REV = "f3888e784685edc6dbafbe4c1b963f1fcb6c0cdf"
@@ -180,6 +183,11 @@ class Project:
     # -overlay`'s JSON), so the fork stays upstream's; `models.lab` (the generated code's `pbcodec`, models/) joins the workspace. The
     # Go side builds the same program with `-tags pbmodel` (examples/models/pbetcd/pbmodel_forks.py).
     pbmodel_roots: list = None
+    # (2026-12-28) message types whose text method (`PbModelText`, the generated String()'s text:
+    # models/protobuf/pbgen_text.py, `pbtext_gen.go`, over models.lab/pbtext) the project's translation
+    # sees, as pbmodel_roots' methods: with every type their fields reach. Their packages must be the
+    # project's own source.
+    pbtext_roots: list = None
     # (#37 stage S3b) where pbmodel_roots' descriptors come from when the project translates another
     # revision of a module than examples/'s (module path -> the directory of a go.mod whose `replace`
     # of it, with its go.sum, gives the project's revision): the descriptors are then dumped in a
@@ -297,6 +305,8 @@ PROJECTS = [
         pbmodel_roots=["go.etcd.io/raft/v3/raftpb." + t for t in (
             "Entry", "SnapshotMetadata", "Snapshot", "Message", "HardState", "ConfState", "ConfChange",
             "ConfChangeSingle", "ConfChangeV2")],
+        # (2026-12-28) `ConfState.String`'s text (etcd's `recoverSnapshot` logs it)
+        pbtext_roots=["go.etcd.io/raft/v3/raftpb.ConfState"],
         # (ax-codec item 3, 2026-12-03) `raftpb.ConfState` gets jsongen's same-package methods
         # (`JSONModel*`): etcd's `schema.MustUnsafeSaveConfStateToBackend` marshals a `*ConfState`
         # (encoded at its address, its exported fields only: jsongen_core.py, READS)
@@ -738,7 +748,29 @@ PROJECTS = [
         # 7231ab359): `visitEnumNumber` (server/storage/wal/version.go) looks an enum value up by its number and skips
         # an unknown one, which made `MinimalEtcdVersion` panic at a later downgrade
         # (issues/etcd-wal-minversion-unknown-enum-panic.md). No translated function changes.
-        rev="3a704941088113dcbdc130ea3df8e3058c868319",
+        # Then (2026-12-24, #102 item 2, approved by zeldovich at 8023858674) 4fdcfabf5, branch
+        # `codex1-restore-trailer/2026-12-24` (on 3a7049410). In etcdutl's `copyAndVerifyDB`,
+        # `io.ReadFull` reads all 32 checksum bytes even when the first file read is short.
+        # Then (2026-12-26, approved by zeldovich) d927d559c, branch
+        # `goose-lean-snaplimit-on-4fdcfabf/2026-12-26` (on 4fdcfabf5): `maintenanceServer.Snapshot` copies at most 64
+        # snapshots at once and refuses further requests with `ErrTooManyRequests`
+        # (issues/etcd-snapshot-rpc-thread-exhaustion.md; tests `TestSnapshotConcurrencyLimit` and
+        # `TestSnapshotManyConcurrentSlowDisk` in the same commit).
+        # Then (2026-12-25, #102, the fix approved by zeldovich at 8068864787; rebased 2026-12-27) 49160b19b, branch
+        # `goose-lean-timeoutconn-on-d927d559/2026-12-27` (one commit on d927d559c, the same patch as the approved
+        # 886590a69 of `goose-lean-timeoutconn/2026-12-25`): `transport.timeoutConn` keeps a read's error
+        # until the read deadline is set again (issues/etcd-peer-read-timeout-truncated-header.md).
+        # Then (2026-12-28, #102, https://github.com/upamanyus/etcd/pull/2) 3794a1f1f, branch
+        # `goose-lean-snapshot-receive-stop/2026-12-28` (on 49160b19b): `rafthttp.Transport.Stop` ends the running
+        # snapshot receives and waits for them, and `transport.newListener` applies `WithTimeout` to unix sockets
+        # (nonissues/etcd-snapdb-tmp-name-reuse-after-restart.md).
+        # Then (2026-12-28, #102 item 6, https://github.com/upamanyus/etcd/pull/1, approved by Upamanyu, #102 8141354487)
+        # 3330f4dc6, branch `goose-lean-drain-on-snapstop/2026-12-28`, three commits on 3794a1f1f. 4c08a95ee and
+        # df997fdea: stopping the server waits for the requests that read the store or the backend before it closes
+        # them (`EtcdServer.attach`, `Attach`, `StopServing`; issues/etcd-read-after-backend-close-panic.md); the
+        # auth store refuses permission checks once it is closed. 3330f4dc6: `hashKVHandler.ServeHTTP` answers
+        # `ErrStopped` with 503 (embed closes its TLS connections when the server stops).
+        rev="3330f4dc6f8b119d2fbd317f770c5aee6227a51b",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
@@ -774,6 +806,9 @@ PROJECTS = [
         # Lean side"). Their closure adds membershippb's, mvccpb's and anypb's types, and raftpb's
         # `ConfState` (walpb.Snapshot's field: project raft translates raftpb, with the same methods).
         pbmodel_roots=PBMODEL_ROOTS_ETCD,
+        # (2026-12-28) the text of the messages whose generated String() the server calls: v3rpc's `Status`
+        # (each alarm), and the warning of an expensive read-only range
+        pbtext_roots=["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("AlarmMember", "RangeRequest")],
         # (#24 J3, 2026-11-23) membership's records with the encoding/json model's same-package methods
         # (`JSONModel*`, over models.lab/jsoncodec: the part Net/'s translation, `models.lab=Net`):
         # the member records the backend, the v2 store and the conf-change contexts hold
@@ -795,7 +830,11 @@ PROJECTS = [
         + ["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("HashKVRequest", "HashKVResponse")],
         # go.etcd.io/raft/v3 (etcd's go.mod: v3.7.0) is the raft above (v3.7.0 plus the
         # read-index fix), translated by the raft project: not translated here.
-        lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=",
+        lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=", "os/signal=", "github.com/soheilhy/cmux=",
+                    # (real start-up, initializers) p2-su-initmisc's packages
+                    "github.com/google=", "github.com/gorilla=", "github.com/sirupsen=", "go.yaml.in=", "sigs.k8s.io=",
+                    "golang.org/x/net=", "runtime/trace=", "encoding/csv=", "mime/quotedprintable=", "internal/profile=", "os/user=", "io/ioutil=",
+                    "github.com/coreos/go-systemd=", "github.com/tmc=", "github.com/spf13=", "github.com/cenkalti=", "crypto/x509=", "gopkg.in=",
                     # (#101 item 7) github.com/golang/protobuf's proto, from its model
                     "github.com/golang/protobuf=",
                     "models.lab=Net",
@@ -804,8 +843,8 @@ PROJECTS = [
                     "github.com/prometheus/client_model=",
                     "github.com/jonboulle/clockwork=",
                     "net/http=", "net/url=", "net/textproto=", "net/http/httptrace=", "mime/multipart=", "net=Net", "hash/crc32=", "hash/fnv=", "path=", "internal/nettrace=",
-                    "internal/godebug=", "net/netip=",
-                    "encoding/hex=", "container/heap=",
+                    "internal/godebug=", "net/netip=", "unique=",
+                    "encoding/hex=", "container/heap=", "container/list=",
                     "github.com/Masterminds/semver=", "go.etcd.io/raft/v3=",
                     "golang.org/x/time=", "golang.org/x/crypto=", "github.com/xiang90/probing=",
                     "crypto/tls=",
@@ -834,7 +873,7 @@ PROJECTS = [
                     # (grpc-model, 2026-12-02, #81 G0) names only: the standard-library packages
                     # the grpc model's call path names, which Perennial does not translate (and,
                     # until #81's D3, `golang.org/x/net/trace`, which the model no longer imports)
-                    "compress/gzip=",
+                    "compress/gzip=", "compress/flate=",
                     # (env80, 2026-12-02, #80 + binarylog (d)) names only but its initializer:
                     # `regexp`, which binarylog's translated parser names (Code/regexp.toml)
                     "regexp="],
@@ -863,8 +902,12 @@ PROJECTS = [
             "go.etcd.io/etcd/client/v3/snapshot",
             "go.etcd.io/etcd/etcdutl/v3/snapshot",
             "go.etcd.io/etcd/server/v3/verify",
-            # #102 item 1. KV request conversions in the gRPC proxy.
+            # #102 item 1. KV request conversions and write forwarding in the gRPC proxy.
             "go.etcd.io/etcd/server/v3/proxy/grpcproxy",
+            "go.etcd.io/etcd/server/v3/proxy/grpcproxy/cache",
+            "k8s.io/utils/lru",
+            "k8s.io/utils/internal/third_party/forked/golang/golang-lru",
+            "container/list",
             # with bodies (client/v3/experimental/recipes.toml): barrier, double barrier, queue,
             # priority queue, RWMutex
             "go.etcd.io/etcd/client/v3/experimental/recipes",
@@ -970,7 +1013,7 @@ PROJECTS = [
             "hash/crc32", "bufio", "path/filepath", "internal/filepathlite",
             "go.etcd.io/etcd/client/pkg/v3/transport",
             "go.etcd.io/etcd/pkg/v3/featuregate",
-            # (featuregate-3) names only, but for its initializers and `init` (Code/flag.toml)
+            # (featuregate-3; with bodies since the real start-up, 2026-12-24: Code/flag.toml)
             "flag",
             "go.etcd.io/etcd/server/v3/etcdserver/api/v3discovery",
             # (go.etcd.io/bbolt, etcd's go.mod: v1.5.0, is the bbolt project's translation, from
@@ -1017,6 +1060,8 @@ PROJECTS = [
             "github.com/dustin/go-humanize",
             # names only: the metrics mvcc's transactions and key index update
             "github.com/prometheus/client_golang/prometheus",
+            # (real start-up, 2026-12-26) names only but for its `init`: `promhttp.Handler`, a trusted body, for `etcdhttp.HandleMetrics`
+            "github.com/prometheus/client_golang/prometheus/promhttp",
             # (prove-ps2-metrics, 2026-11-22) names only: the package of the type of prometheus's
             # `gauge`'s field `labelPairs` (`[]*dto.LabelPair`), so that the struct is translated (its
             # methods are, with their bodies). (`counter` also needs `timestamppb`, whose names-only
@@ -1109,6 +1154,8 @@ PROJECTS = [
             # the types of protobuf messages' fields (protoimpl.MessageState, ...)
             "google.golang.org/protobuf/runtime/protoimpl",
             "google.golang.org/protobuf/internal/impl",
+            # (2026-12-28) prototext's Format, from the protobuf model: the generated String()
+            "google.golang.org/protobuf/encoding/prototext",
             "google.golang.org/protobuf/internal/pragma",
             # (#37 stage S3b) the proto model's Unmarshal reads protowire.DefaultRecursionLimit
             "google.golang.org/protobuf/encoding/protowire",
@@ -1193,8 +1240,91 @@ PROJECTS = [
             # (`Code/net/url.toml`, `Code/internal/godebug.toml`, `Code/net/netip.toml`)
             "internal/godebug",
             "net/netip",
+            # `netip.Addr`'s zone handles, from its model (models/unique), for `netip.ParseAddr`'s body
+            "unique",
+            # (real start-up, 2026-12-24) notes/real-startup-plan.md
+            "go.etcd.io/etcd/pkg/v3/flags",
+            "go.etcd.io/etcd/pkg/v3/osutil",
+            "github.com/soheilhy/cmux",
+            "go.etcd.io/etcd/server/v3/etcdserver/api/v3client",
+            "go.etcd.io/etcd/server/v3/embed",
+            "go.etcd.io/etcd/server/v3/etcdmain",
+            "go.etcd.io/etcd/server/v3/proxy/grpcproxy/adapter",
+            "go.etcd.io/etcd/client/pkg/v3/tlsutil",
+            "go.etcd.io/etcd/client/pkg/v3/srv",
+            "go.etcd.io/etcd/pkg/v3/debugutil",
+            "go.uber.org/zap/zapgrpc",
+            "github.com/grpc-ecosystem/grpc-gateway/v2/runtime",
+            "github.com/tmc/grpc-websocket-proxy/wsproxy",
+            "github.com/coreos/go-systemd/v22/daemon",
+            "github.com/spf13/cobra",
+            "go.opentelemetry.io/otel/sdk/trace",
+            "crypto/x509", "crypto/x509/pkix", "gopkg.in/natefinch/lumberjack.v2",
+            "github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors",
+            # (real start-up's initializers, 2026-12-24) what embed's tracing imports: names only but for
+            # the package initializers and what they call
+            "go.opentelemetry.io/otel/sdk",
+            "go.opentelemetry.io/otel/sdk/instrumentation",
+            "go.opentelemetry.io/otel/sdk/internal/attrnorm",
+            "go.opentelemetry.io/otel/sdk/internal/x",
+            "go.opentelemetry.io/otel/sdk/resource",
+            "go.opentelemetry.io/otel/sdk/trace/internal/env",
+            "go.opentelemetry.io/otel/sdk/trace/internal/observ",
+            "go.opentelemetry.io/otel/semconv/v1.40.0",
+            "go.opentelemetry.io/otel/semconv/v1.43.0/otelconv",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/internal/tracetransform",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/counter",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/envconfig",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/observ",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/otlpconfig",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/retry",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/x",
+            "github.com/cenkalti/backoff/v5",
+            # (real start-up, 2026-12-24) names only but their initializers: generated protobuf packages, the grpc
+            # gateway and protobuf's v1 `jsonpb`, in etcdmain's import closure
+            "google.golang.org/protobuf/types/known/emptypb", "google.golang.org/protobuf/types/known/fieldmaskpb",
+            "google.golang.org/genproto/googleapis/api/httpbody", "google.golang.org/genproto/googleapis/rpc/errdetails",
+            "go.opentelemetry.io/proto/otlp/common/v1", "go.opentelemetry.io/proto/otlp/resource/v1",
+            "go.opentelemetry.io/proto/otlp/trace/v1", "go.opentelemetry.io/proto/otlp/collector/trace/v1",
+            "github.com/grpc-ecosystem/grpc-gateway/v2/utilities",
+            "github.com/grpc-ecosystem/grpc-gateway/v2/internal/httprule",
+            "go.etcd.io/etcd/api/v3/etcdserverpb/gw",
+            "go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb/gw",
+            "go.etcd.io/etcd/server/v3/etcdserver/api/v3lock/v3lockpb/gw",
+            "github.com/golang/protobuf/jsonpb",
+            # (real start-up, 2026-12-24) for their package initializers (each .toml): what etcdmain's import
+            # closure has and the model did not initialize (runtime/trace is project k8s-apiserver's)
+            "go.etcd.io/etcd/client/pkg/v3/systemd",
+            "go.etcd.io/etcd/server/v3/proxy/tcpproxy",
+            "github.com/coreos/go-systemd/v22/journal",
+            "github.com/google/uuid",
+            "github.com/gorilla/websocket",
+            # (real start-up, 2026-12-24) what websocket's `flateReaderPool` and grpc-gateway's `defaultMarshaler` name
+            "compress/flate", "google.golang.org/protobuf/encoding/protojson",
+            "google.golang.org/protobuf/reflect/protoregistry", "google.golang.org/protobuf/internal/errors",
+            "github.com/sirupsen/logrus",
+            "go.yaml.in/yaml/v2",
+            "sigs.k8s.io/yaml",
+            "golang.org/x/net/context",
+            "internal/profile",
+            "os/user",
+            # (p2-su-omit stage 2) cheap initializers of etc/omitted-inits.txt's old lines
+            "encoding/csv", "mime/quotedprintable", "google.golang.org/grpc/internal/buffer",
         ],
-        owned=[os.path.join("go_etcd_io", "etcd"),
+        owned=[os.path.join("encoding", "csv"), os.path.join("mime", "quotedprintable"),
+               os.path.join("go_etcd_io", "etcd"),
+               # (real start-up, 2026-12-24) the initializers' packages
+               os.path.join("github_com", "google", "uuid"), os.path.join("github_com", "gorilla"),
+               os.path.join("github_com", "sirupsen"), "go_yaml_in", "sigs_k8s_io",
+               os.path.join("golang_org", "x", "net"),
+               os.path.join("internal", "profile"), os.path.join("os", "user"),
+               # (real start-up, 2026-12-24)
+               os.path.join("github_com", "soheilhy"), os.path.join("github_com", "coreos"),
+               os.path.join("github_com", "tmc"), os.path.join("github_com", "cenkalti"), os.path.join("github_com", "spf13", "cobra"),
+               os.path.join("crypto", "x509"), "gopkg_in",
                os.path.join("github_com", "prometheus"),
                os.path.join("github_com", "Masterminds"),
                os.path.join("k8s_io", "utils", "third_party"), "google_golang_org", "go_uber_org",
@@ -1202,9 +1332,11 @@ PROJECTS = [
                os.path.join("net", "http"), os.path.join("net", "textproto"), os.path.join("net", "url"),
                os.path.join("hash", "crc32"), os.path.join("hash", "fnv"), "path",
                os.path.join("internal", "nettrace"), os.path.join("encoding", "hex"),
-               os.path.join("internal", "godebug"), os.path.join("net", "netip"),
+               os.path.join("internal", "godebug"), os.path.join("net", "netip"), "unique",
                os.path.join("crypto", "tls"), os.path.join("mime", "multipart"),
-               os.path.join("container", "heap"),
+               os.path.join("container", "heap"), os.path.join("container", "list"),
+               os.path.join("k8s_io", "utils", "lru"),
+               os.path.join("k8s_io", "utils", "internal", "third_party", "forked", "golang", "golang_lru"),
                os.path.join("github_com", "dustin"), os.path.join("github_com", "jonboulle"),
                os.path.join("golang_org", "x", "time"),
                os.path.join("golang_org", "x", "crypto"),
@@ -1213,7 +1345,7 @@ PROJECTS = [
                "bufio", os.path.join("path", "filepath"), os.path.join("internal", "filepathlite"),
                "flag",
                # (grpc-model, 2026-12-02) names only, what the grpc model's call path names
-               os.path.join("compress", "gzip"),
+               os.path.join("compress", "gzip"), os.path.join("compress", "flate"),
                # (env80, 2026-12-02) names only but its initializer
                "regexp",
                # (#101 item 7) github.com/golang/protobuf's proto, from its model
@@ -1248,7 +1380,7 @@ PROJECTS = [
         # (jsonlean, 2026-11-23, mit-pdos/etcd-grove#24) encoding/json from its model
         # (models/encoding/json): the names the main tree's `Code/encoding/json.lean` declares
         # (project k8s-apiserver's, names only) are the model's
-        std_models=["encoding/json"],
+        std_models=["encoding/json", "unique"],
     ),
     Project(
         name="kvreconf",
@@ -1395,6 +1527,20 @@ PROJECTS = [
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "osfs", "crashlog")],
     ),
     Project(
+        name="envagree",
+        # the minimal program that needs `os.Environ` and `os.Getenv` to read one environment
+        # (`examples/osfs/envagree`; proved in Proof/github_com/mit_pdos/etcd_grove/examples/osfs/envagree/).
+        # Its `os` and `syscall` are project bboltfs's translations, as for crashlog. A package of the
+        # examples' Go module (examples/go.mod).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "osfs", "envagree"),
+        lean_roots=["github.com/mit-pdos/etcd-grove=", "os=", "syscall=", "golang.org/x/sys=",
+                    "io/fs=", "internal/poll=", "internal/syscall="],
+        packages=["."],
+        owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "osfs", "envagree")],
+    ),
+    Project(
         name="walfs",
         # the WAL's file-system calls (`examples/osfs/walfs`, notes/walfs-ext-plan.md): a segment
         # committed by rename (segdir.go), a directory made to appear by rename (dirswap.go), a
@@ -1427,7 +1573,7 @@ PROJECTS = [
         # (2026-11-24, rpcdriver: net/rpc and net/http are the part's, from their models, as for the
         # dsverify kits; the main tree's names-only `bufio`, `net/url`, `path`, `crypto/tls`)
         lean_roots=["github.com/mit-pdos/etcd-grove=Net", "net=Net", "os=", "syscall=",
-                    "io/fs=", "internal/poll=", "internal/syscall=", "bufio=", "net/url=", "path=",
+                    "net/netip=", "unique=", "io/fs=", "internal/poll=", "internal/syscall=", "bufio=", "net/url=", "path=",
                     "crypto/tls=", "golang.org/x/net/http/httpguts=Net", "vendor=Net",
                     "go/token=Net", "mime/multipart=Net"],
         packages=["net", "./wire", "./echo", "./framed", "./acceptloop", "./duplex", "./halfclose",
@@ -1462,9 +1608,10 @@ PROJECTS = [
         # protocol are over the net extension
         parts=[Part(
             root="KvRaft",
-            lean_roots=["net=KvRaft", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
-            packages=["net"],
-            owned=["net"])],
+            # (`net/netip`, for `net.ParseIP`: copy-part takes every package below `net` to be the part's)
+            lean_roots=["net=KvRaft", "unique=", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
+            packages=["net", "net/netip"],
+            owned=["net", "net/netip"])],
     ),
     Project(
         name="models",
@@ -1474,13 +1621,14 @@ PROJECTS = [
         # this repository: notes/decisions.md, "Shared Go runtime under a neutral module path").
         # Now the codecs' helpers: `pbcodec` (protobuf's wire format) and `jsoncodec` (JSON's
         # syntax), which the codecs generated by models/protobuf/pbgen.py and models/json/jsongen.py call. Into the
-        # part `Net/`, with its bodies (no trusted function).
+        # part `Net/`, with its bodies (trusted: the stubs `Stuck` and, of `pbtext`, `Choose`). (2026-12-28)
+        # And `pbtext`, protobuf's text encoder, which pbgen's text methods call.
         repo=None,
         rev=None,
         local="models",
         root="Net",
         lean_roots=["models.lab=Net"],
-        packages=["./pbcodec", "./jsoncodec"],
+        packages=["./pbcodec", "./jsoncodec", "./pbtext"],
         owned=["models_lab"],
     ),
     Project(
@@ -2058,14 +2206,14 @@ PROJECTS = [
         rev=None,
         local=os.path.join("examples", "etcd", "dist"),
         lean_roots=["github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
-                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=", "go.etcd.io/etcd=", "go.etcd.io/raft/v3=",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=", "go.etcd.io/bbolt=", "go.etcd.io/etcd=", "go.etcd.io/raft/v3=",
                     "go.uber.org=", "google.golang.org=", "net/http=", "net/url=", "net/textproto=", "net/http/httptrace=", "mime/multipart=", "net=Net",
                     # (2026-11-24, notes/etcd-dist-plan.md "Interim transport") `server`'s proxy check reads the
                     # environment through this repository's `os` (its `Getenv` spec), as etcd's packages
                     "os=", "io/fs="],
         # (etcd-dist D2, 2026-11-24) etcd_safe's programs: the deployment and its check, the member
         # machine's server, the orchestrators' and client machines' client, kvremote, enc
-        packages=["./putget", "./deployment", "./enc", "./kvremote", "./server", "./client"],
+        packages=["./putget", "./deployment", "./enc", "./kvremote", "./server", "./client", "./releasecheck", "./recipecheck", "./backup", "./readproxy", "./readlaunch"],
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "etcd", "dist")],
     ),
     Project(
@@ -2632,7 +2780,7 @@ PROJECTS = [
                     "golang.org/x/time=", "container/heap=", "github.com/go-logr=",
                     # pflag, names only: `FlagSet`, which featuregate's `MutableFeatureGate.AddFlag`
                     # names (so that goose translates the interface: the driver's noStreaming)
-                    "github.com/spf13=",
+                    "encoding/csv=", "github.com/spf13=", "flag=",
                     # types only (the context sweep's fixes, 2026-11-13): runtime/trace's context
                     # key and `Task`, which `k8sctx.k8sCtxOk` names (Code/runtime/trace.toml)
                     "runtime/trace=",
@@ -3569,7 +3717,7 @@ MODEL_MODULE = ("models.lab", "models")
 
 def model_files_roots(proj):
     """Whether the project has model files over its real packages (`model_overlay`)."""
-    return bool(proj.jsonmodel_roots or proj.pbmodel_roots)
+    return bool(proj.jsonmodel_roots or proj.pbmodel_roots or proj.pbtext_roots)
 
 
 # Module models kept as the packages they change only (Project.module_models' values), assembled into a
@@ -3832,6 +3980,57 @@ def pbmodel_derive_module(proj, tmp):
     return d
 
 
+def pb_aliases(types):
+    """pbgen's input for the Go types "import/path.Type": ({alias: import path}, ["alias.Type"])."""
+    aliases, roots = {}, []
+    for r in types:
+        path, _, ty = r.rpartition(".")
+        alias = next((a for a, p in aliases.items() if p == path), None)
+        if alias is None:
+            alias = "p%d_%s" % (len(aliases), re.sub(r"\W", "_", path.rsplit("/", 1)[-1]))
+            aliases[alias] = path
+        roots.append(alias + "." + ty)
+    return aliases, roots
+
+
+def pbtext_entries(proj, src, env, tmp):
+    """Project.pbtext_roots: {path in `src`: generated file in `tmp`}, pbgen's `pbtext_gen.go` of each
+    package of the roots' closure."""
+    if not proj.pbtext_roots:
+        return {}
+    sys.path.insert(0, os.path.join(ROOT, "models", "protobuf"))
+    import pbgen
+    import pbgen_core
+    import pbgen_text
+    aliases, roots = pb_aliases(proj.pbtext_roots)
+    try:
+        dump = pbgen.derive(aliases, roots, pbmodel_derive_module(proj, tmp))
+        T = pbgen_text.TextSchema(pbgen_core.Schema(dump, aliases, pbmodel=True), dump)
+    except (pbgen.InputError, pbgen_core.PbRefused) as e:
+        sys.exit(f"goose.py: {proj.name}: pbgen --pbtext failed: {getattr(e, 'reasons', e)}")
+    paths = sorted({T.S.pkg[n] for n in T.S.names} | set(T.legacy))
+    r = subprocess.run(["go", "list", "-f", "{{.ImportPath}} {{.Dir}} {{.Name}}"] + paths, cwd=src,
+                       env=env, capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(f"goose.py: {proj.name}: go list of the pbtext packages failed:\n{r.stderr}")
+    header = (f"// Code generated by pbgen.py --pbtext (etc/goose.py, project {proj.name}). "
+              "DO NOT EDIT.\n\n")
+    replace = {}
+    for line in r.stdout.splitlines():
+        path, d, name = line.split(" ")
+        if os.path.commonpath([os.path.realpath(d), os.path.realpath(src)]) != os.path.realpath(src):
+            sys.exit(f"goose.py: {proj.name}: pbtext_roots reach {path}, not the project's source ({d})")
+        out = os.path.join(tmp, "pbtext", path.replace("/", "_"), "pbtext_gen.go")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(out, "w") as f:
+            f.write(pbgen_text.pbtext_go(T, path, header, name))
+        target = os.path.join(d, "pbtext_gen.go")
+        if os.path.exists(target):
+            sys.exit(f"goose.py: {proj.name}: {target} exists in the source (the text methods are the overlay's only)")
+        replace[target] = out
+    return replace
+
+
 def pbmodel_entries(proj, src, env, tmp):
     """Project.pbmodel_roots: {path in `src`: generated file in `tmp`}, pbgen's `pbmodel_gen.go` of
     each package of the roots' closure."""
@@ -3840,14 +4039,7 @@ def pbmodel_entries(proj, src, env, tmp):
     sys.path.insert(0, os.path.join(ROOT, "models", "protobuf"))
     import pbgen
     import pbgen_core
-    aliases, roots = {}, []
-    for r in proj.pbmodel_roots:
-        path, _, ty = r.rpartition(".")
-        alias = next((a for a, p in aliases.items() if p == path), None)
-        if alias is None:
-            alias = "p%d_%s" % (len(aliases), re.sub(r"\W", "_", path.rsplit("/", 1)[-1]))
-            aliases[alias] = path
-        roots.append(alias + "." + ty)
+    aliases, roots = pb_aliases(proj.pbmodel_roots)
     try:
         dump = pbgen.derive(aliases, roots, pbmodel_derive_module(proj, tmp))
         S = pbgen_core.Schema(dump, aliases, pbmodel=True)
@@ -3877,8 +4069,8 @@ def pbmodel_entries(proj, src, env, tmp):
 
 
 # The generators of model files over real packages, merged into the project's one -overlay
-# (`model_overlay`): jsongen's same-package methods here, #37's pbgen pbmodel methods beside them.
-MODEL_FILE_GENERATORS = [jsonmodel_entries, pbmodel_entries]
+# (`model_overlay`): jsongen's same-package methods, #37's pbgen pbmodel methods and pbgen's text methods.
+MODEL_FILE_GENERATORS = [jsonmodel_entries, pbmodel_entries, pbtext_entries]
 
 
 def model_overlay(proj, src, env, tmp):

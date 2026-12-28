@@ -25,8 +25,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 
 theorem leaseCache.Rev.wp_proof : leaseCache.Rev.spec (GF := GF) (hG := hG) := by
-  intro lc γ pfx X Qr key
-  wp_start as ⟨#Hlc, Hrd, #Hpeek⟩
+  intro lc γ pfx X P Qr key
+  wp_start as ⟨#Hlc, Hrd, #Hpeek, HPr⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -34,8 +34,8 @@ theorem leaseCache.Rev.wp_proof : leaseCache.Rev.spec (GF := GF) (hG := hG) := b
   unfold leaseCacheReader
   wp_apply sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hrl, HP⟩
   icases leaseCacheInv_open $$ HP with ⟨%st, Hown, HX, Hinst, #Hfacts, %Hwf, Hclose⟩
-  unfold lcPeek
-  icases Hpeek $$ %st %_ HX with ⟨HX, #HQr⟩
+  unfold lcPeekR
+  icases Hpeek $$ %st %_ HPr HX with ⟨HPr, HX, #HQr⟩
   unfold lcOwn
   icases Hown with ⟨Hentries, Hemap, Hrv, Hrmap, Hhdr, #HhdrOk, Hents, #Hfrozen⟩
   by_cases hnil : st.emap = map.nil

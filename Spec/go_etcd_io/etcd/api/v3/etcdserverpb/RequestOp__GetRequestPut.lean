@@ -51,6 +51,18 @@ abbrev RequestOp.GetRequestPut.specFrozen : Prop :=
       | some (.put q) => EtcdPb.putReqRoC r q
       | _ => ⌜r = null⌝ }}
 
+/-- `p.GetRequestPut()` of a non-nil `*RequestOp` whose `Request` oneof holds a
+`*RequestOp_RequestPut` `w`: `w.RequestPut` (read-only). -/
+abbrev RequestOp.GetRequestPut.specField : Prop :=
+  ∀ (p w rr : Loc),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ ⌜p ≠ null⌝ ∗
+      structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□
+        interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestPut.ty) #w ∗
+      structFieldRef etcdserverpb.RequestOp_RequestPut go!"RequestPut" w ↦□ rr }}
+    (App (Val (p @!! go.GoType.PointerType etcdserverpb.RequestOp.ty @!! go!"GetRequestPut"))
+      (Val #()))
+  {{ RET #rr; True }}
+
 end spec
 
 end EtcdGrove

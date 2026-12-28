@@ -1,5 +1,5 @@
 /-
-`semver.StrictNewVersion`: the trust boundary (as `NewVersion`). Lean-first (no Rocq counterpart).
+`semver.StrictNewVersion` (`version.go:98-170`). Lean-first (no Rocq counterpart).
 -/
 module
 

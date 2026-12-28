@@ -46,8 +46,8 @@ local macro "handler_tail" : tactic => `(tactic| (
   ispecialize Hk $$ HR;
   wp_bind (App (App (Val #h) _) _);
   iapply (wp_wand (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-    go_etcd_io.etcd.cache.v3.srvErrOk err ∗ levelTok 0 ∗ (levelTok 0 -∗ Ψ v)))) $$ Hk;
-  iintro %v ⟨%resp, %err, %Hv, -, HR, HΨ⟩;
+    go_etcd_io.etcd.cache.v3.srvErrOk err ∗ EtcdPb.respLogOk resp ∗ levelTok 0 ∗ (levelTok 0 -∗ Ψ v)))) $$ Hk;
+  iintro %v ⟨%resp, %err, %Hv, -, -, HR, HΨ⟩;
   subst Hv;
   wp_auto;
   iapply HΨ $$ HR))
@@ -168,7 +168,7 @@ theorem v3rpc.newUnaryInterceptor.wp_proof
       levelTok 0 ∗
       ((levelTok 0 -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
           {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ levelTok 0 ∗ (levelTok 0 -∗ Ψ v) }}) ∧
+            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ EtcdPb.respLogOk resp ∗ levelTok 0 ∗ (levelTok 0 -∗ Ψ v) }}) ∧
         (levelTok 0 -∗ ∀ err : GoInterface,
           notHandlerErr err -∗
           go_etcd_io.etcd.cache.v3.srvErrOk err -∗

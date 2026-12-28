@@ -36,7 +36,7 @@ theorem grpc.ClientConn.connectionError.wp_proof
   iunfold grpcConnCore at Hcore
   icases Hcore with ⟨%t, %pt, %au, %d, %rb, %ctx, %cancel, %csm, %kp, %pcs, %S, #Ht, #Hpt, #Hau, #Hd,
     #Hrb, #Hctx, #Hcancel, #Hcsm, #Hkp, %Hics, #Hdopts, #Hpcs, #Hcreds, #Hpin, #Hbld, #HcsmOk,
-    #HidleMu, #HmuInv, #Hlce, #HctxOk, #Hpkg⟩
+    #HidleMu, #HmuInv, #Hlce, #HctxOk, #Hpkg, -⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   (try wp_auto)

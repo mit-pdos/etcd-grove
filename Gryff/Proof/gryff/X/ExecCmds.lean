@@ -500,7 +500,6 @@ theorem EPaxosRMWHandler.executeCommands.wp_proof (L : ExecLaws (GF := GF) k ρ 
                 · -- the same instance as the last time: the timeout grows
                   rw [ite_eq_left hqt]
                   wp_auto
-                  rw [ite_eq_left hqt]
                   wp_apply wp_load_slice_index (t := go.uint64) tos (sint.Z qv) l2 _ tv1 hq0
                     $$ [$Htos] as Htos
                   · ipureintro; exact htv1

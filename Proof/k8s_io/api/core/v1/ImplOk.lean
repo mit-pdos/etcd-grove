@@ -71,11 +71,13 @@ see its spec (`Spec/k8s_io/api/core/v1/Resource.lean`) and its proof file. -/
 axiom Resource.implOk [_root_.Perennial.k8s_io.api.core.v1.Assumptions] : Resource.implSpec (GF := GF) (hG := hG) k8s_io.api.core.v1.Resource.impl
 
 /-- The trust boundary of `Node.DeepCopyObject` (until etcd-grove#94 N9b the axiom `Node.DeepCopyObject.wp_proof`, over the table entry);
-see its spec (`Spec/k8s_io/api/core/v1/Node__DeepCopyObject.lean`) and its proof file. -/
+see its spec (`Spec/k8s_io/api/core/v1/Node__DeepCopyObject.lean`) and its proof file. No witness (#102, 2026-12-23): the post gives
+a fresh object with the same deep value, so one is a deep copy of the whole `Node`, the function itself. (A body that loops forever satisfies the statement, which shows only that it is consistent; it is not counted as a witness.) -/
 axiom Node.DeepCopyObject.implOk [_root_.Perennial.k8s_io.api.core.v1.Assumptions] : Node.DeepCopyObject.implSpec (GF := GF) (hG := hG) k8s_io.api.core.v1.Node.DeepCopyObject.impl
 
 /-- The trust boundary of `Pod.DeepCopyObject` (until etcd-grove#94 N9b the axiom `Pod.DeepCopyObject.wp_proof`, over the table entry);
-see its spec (`Spec/k8s_io/api/core/v1/Pod__DeepCopyObject.lean`) and its proof file. -/
+see its spec (`Spec/k8s_io/api/core/v1/Pod__DeepCopyObject.lean`) and its proof file. No witness (#102, 2026-12-23): the post gives
+a fresh object with the same deep value, so one is a deep copy of the whole `Pod`, the function itself. (A body that loops forever satisfies the statement, which shows only that it is consistent; it is not counted as a witness.) -/
 axiom Pod.DeepCopyObject.implOk [_root_.Perennial.k8s_io.api.core.v1.Assumptions] : Pod.DeepCopyObject.implSpec (GF := GF) (hG := hG) k8s_io.api.core.v1.Pod.DeepCopyObject.impl
 
 end axioms

@@ -1,0 +1,41 @@
+module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Link
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.authz.Link
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.daemonset.apimodel.Link
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Link
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.BootBadLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
+
+/-! Each caller's package initialization gives the proposed premise's (by `iPkgInit`, as the callers' proofs do). -/
+@[expose] public section
+noncomputable section
+namespace Perennial
+namespace EtcdGrove
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+local macro "chk" a:term " ⇒ " b:term : command => `(example :
+  isPkgInit (PROP := IProp GF) $a ⊢ isPkgInit (PROP := IProp GF) $b := by iintro #Hpkg; iPkgInit)
+
+chk pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ⇒ pkg_id.math.rand
+chk pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.authz ⇒ pkg_id.math.rand
+chk pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.daemonset.apimodel ⇒ pkg_id.math.rand
+chk pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⇒ pkg_id.io
+chk pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ⇒ pkg_id.io
+chk pkg_id.net.http ⇒ pkg_id.io
+chk pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ⇒ pkg_id.encoding.binary
+chk pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ⇒ pkg_id.net.url
+chk pkg_id.go_etcd_io.etcd.client.pkg.v3.types ⇒ pkg_id.net.url
+chk pkg_id.go_etcd_io.etcd.server.v3.config ⇒ pkg_id.net.url
+chk pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ⇒ pkg_id.fmt
+chk pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⇒ pkg_id.fmt
+chk pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment ⇒ pkg_id.fmt
+chk pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ⇒ pkg_id.google_golang_org.grpc
+example [EtcdGrove.k8s.CompactorRegistry] : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.dist ⊢
+    isPkgInit (PROP := IProp GF) pkg_id.fmt := by iintro #Hpkg; iPkgInit
+end EtcdGrove
+end Perennial

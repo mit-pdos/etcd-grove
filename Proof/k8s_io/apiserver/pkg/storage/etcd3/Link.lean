@@ -73,7 +73,6 @@ public import Proof.reflect.TypeOf
 public import Proof.k8s_io.apiserver.pkg.storage.ValidateListOptions
 public import Proof.k8s_io.klog.v2.Verbose__InfoS
 public import Proof.k8s_io.klog.v2.Verbose__Infof
-public import Proof.go_etcd_io.etcd.client.v3.Version
 public import Proof.k8s_io.apiserver.pkg.util.flowcontrol.WatchInitialized
 public import Proof.go_etcd_io.etcd.client.v3.WatchResponse__IsProgressNotify
 public import Proof.go_etcd_io.etcd.client.v3.WithLimit
@@ -198,6 +197,7 @@ public import Proof.k8s_io.klog.v2.Errorf
 public import Proof.k8s_io.klog.v2.V
 public import Proof.k8s_io.klog.v2.Warningf
 public import Proof.go_etcd_io.etcd.client.v3.Compare
+public import Proof.go_etcd_io.etcd.client.v3.Version
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watchChan__ResultChan
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watchChan__Stop
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watchChan__acceptAll
@@ -384,7 +384,7 @@ theorem reflect.Type.wp_Elem [HasExt reflectExt] :
     EtcdGrove.reflect.Type.Elem.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Type.Elem.wp_proof
 
-theorem reflect.wp_New :
+theorem reflect.wp_New [HasExt reflectExt] :
     EtcdGrove.reflect.New.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.New.wp_proof
 
@@ -400,7 +400,7 @@ theorem reflect.Value.wp_Len [HasExt reflectExt] :
     EtcdGrove.reflect.Value.Len.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Len.wp_proof
 
-theorem reflect.Value.wp_Set :
+theorem reflect.Value.wp_Set [HasExt reflectExt] :
     EtcdGrove.reflect.Value.Set.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Set.wp_proof
 
@@ -464,7 +464,7 @@ theorem klog.Verbose.wp_Infof :
     EtcdGrove.klog.Verbose.Infof.spec (GF := GF) (hG := hG) :=
   EtcdGrove.klog.Verbose.Infof.wp_proof
 
-theorem wp_Compact [HasExt reflectExt] :
+theorem wp_Compact [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.k8s.Compact.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.Compact.wp_proof v3.wp_Version v3.wp_Compare v3.wp_OpPut v3.wp_OpGet strconv.wp_FormatInt strconv.wp_ParseInt ResponseOp.wp_GetResponseRange klog.wp_V klog.Verbose.wp_Infof client.client_Compact_kv_law_holds
 
@@ -538,7 +538,7 @@ theorem storage.wp_IsTooLargeResourceVersion [HasExt reflectExt] :
 
 theorem wait.wp_Jitter :
     EtcdGrove.wait.Jitter.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.wait.Jitter.wp_proof
+  EtcdGrove.wait.Jitter.wp_proof EtcdGrove.rand.Float64.wp_proof
 
 theorem wait.channelContext.wp_Done :
     EtcdGrove.wait.channelContext.Done.spec (GF := GF) (hG := hG) :=
@@ -572,7 +572,7 @@ theorem compactor.wp_runCompactLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt
     EtcdGrove.k8s.compactor.runCompactLoop.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.compactor.runCompactLoop.wp_proof wait.wp_ContextForChannel wait.channelContext.wp_Done wait.channelContext.wp_Err wait.channelContext.wp_Deadline wait.channelContext.wp_Value clock.RealClock.wp_After wp_Compact compactor.wp_UpdateCompactRevision klog.wp_Errorf
 
-theorem compactor.wp_getCompactRev [HasExt reflectExt] :
+theorem compactor.wp_getCompactRev [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.k8s.compactor.getCompactRev.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.compactor.getCompactRev.wp_proof strconv.wp_ParseInt fmt.wp_Errorf client.v3.kv.wp_Get
 

@@ -56,7 +56,7 @@ theorem v3rpc.cancellableContext.Err.wp_proof :
     icases Hctx' with ⟨-, -, #HErr, -, #HErrDone, -⟩
     cases b
     · ihave #HErrU := HErr $$ %Broadcast.Unknown
-      wp_apply HErrU $$ [] as %err - -
+      wp_apply HErrU $$ [] as %err - Hce
       wp_apply (sync.RWMutex.wp_RUnlock (v3rpc.ccLockF l) (v3rpc.ccReasonP l (GoInterface.ok e)))
         $$ [Hlk Hr] as Hslot
       · iframe #; iframe
@@ -73,7 +73,10 @@ theorem v3rpc.cancellableContext.Err.wp_proof :
       iapply HΦ
       iframe Htok
       (try simp only [Bool.false_eq_true, ↓reduceIte])
-      itrivial
+      by_cases he : err = GoInterface.nil
+      · ileft; ipureintro; exact he
+      · simp only [he, ↓reduceIte]
+        iright; ileft; iexact Hce
     · (try simp only [↓reduceIte])
       wp_apply HErrDone $$ [Hb] as %err %Hty #Hce -
       · iexact Hb
@@ -94,7 +97,7 @@ theorem v3rpc.cancellableContext.Err.wp_proof :
       iframe Htok
       (try simp only [↓reduceIte])
       isplitr
-      · ipureintro; exact context.isTypedErr_ne_nil Hty
+      · ipureintro; exact Hty
       ileft; iexact Hce
   · -- `ErrGRPCNoLeader` stored
     wp_auto
@@ -115,10 +118,10 @@ theorem v3rpc.cancellableContext.Err.wp_proof :
     iframe Htok
     cases b
     · (try simp only [Bool.false_eq_true, ↓reduceIte])
-      itrivial
+      iright; iright; iexact HnL
     · (try simp only [↓reduceIte])
-      isplitr
-      · ipureintro; simp
+      isplitl []
+      · iapply v3rpc.isTypedErr_of_noLeaderErr (GoInterface.ok e); iframe #
       iright; iexact HnL
 
 end proof

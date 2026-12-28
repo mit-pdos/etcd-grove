@@ -1079,7 +1079,7 @@ theorem mvcc.watchableStore.wp_watch :
 
 theorem mvcc.watchableStore.wp_rev :
     mvcc.watchableStore.rev.spec (GF := GF) (hG := hG) :=
-  mvcc.watchableStore.rev.wp_proof traceutil.wp_TODO mvcc.store.wp_Read mvcc.storeTxnCommon.wp_Rev mvcc.metricsTxnWrite.wp_End
+  mvcc.watchableStore.rev.wp_proof traceutil.wp_TODO mvcc.store.wp_Read mvcc.storeTxnCommon.wp_Rev mvcc.metricsTxnWrite.wp_End mvcc.store.wp_ReadBare mvcc.metricsTxnWrite.wp_RevBare mvcc.metricsTxnWrite.wp_EndBare
 
 theorem mvcc.watchableStore.wp_progressIfSync :
     mvcc.watchableStore.progressIfSync.spec (GF := GF) (hG := hG) :=

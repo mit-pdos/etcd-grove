@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-# The etcd examples' extensions over the network: `[idIssueExt, fsExt, netExt]` (2026-11-23)
+# The etcd examples' extensions over the network
 
 `etcdFsExts` (`FsExts.lean`: the request ids' issue record and the Linux file extension at `etcdFsSem`) with the
 net extension: the extensions of an etcd program on a machine of a distributed deployment (`putget_safe`,
@@ -20,6 +20,7 @@ module
 
 public import Perennial.GooseLang.Ext.Reflect.Specs
 public import Perennial.GooseLang.Ext.Clock.Specs
+public import Perennial.GooseLang.Ext.Sha256.Specs
 public import Robustness.Statement
 public import Perennial.GooseLang.InitAdequacy
 public import GooseLang.Ext.Net.Ghost
@@ -38,12 +39,10 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
-/-- **The etcd examples' extensions over the network**: the request ids' issue record (`idutil`'s generator: the member's),
-the Linux file extension (the member's WAL, backend and snapshots; every machine's `fileutil`
-initializer) and the net extension (the member's listener, the client's connection): the etcd
-examples' `etcdFsExts` with the net extension (`notes/etcd-dist-plan.md`, D2's `net` half, option (i)). Last, Go's reflection (`reflectExt`, stateless: it steps only on
-`internal/reflectcore`'s primitive calls), as for every Go program. -/
-@[reducible] def etcdNetExts : GooseExts := ⟨[idIssueExt, Fs.fsExt, Net.netExt, reflectExt, clockExt]⟩
+/-- The server and client programs share one deployment. Auth token logging
+and snapshot checksums can use Perennial's SHA-256 primitive. Its history starts
+empty. `sha256NoFilter` allows every call, including collisions. -/
+@[reducible] def etcdNetExts : GooseExts := ⟨[idIssueExt, Fs.fsExt, Net.netExt, reflectExt, clockExt, sha256Ext sha256NoFilter]⟩
 
 attribute [local instance] etcdNetExts
 
@@ -52,10 +51,10 @@ file extension's restricted by `etcdEnvAssumption`'s conditions with the proof-o
 (`etcdFsSemStall`: no file system call fails, none reaches `maxBytes`), the net extension's own (every
 fault it allows). Until 2026-12-06 `etcdNetExtsSemantics`, over `etcdFsSem` (no `NoFileMax`, no stall). -/
 @[reducible] def etcdNetExtsStall : GooseSemantics :=
-  ⟨(idIssue_semantics, etcdFsSemStall, Net.net_semantics, reflect_semantics, clock_semantics, ⟨⟩)⟩
+  ⟨(idIssue_semantics, etcdFsSemStall, Net.net_semantics, reflect_semantics, clock_semantics, sha256_semantics sha256NoFilter, ⟨⟩)⟩
 
 /-- Their ghost state: each extension's own. -/
-@[reducible] def etcdNetExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, Net.net_interp, reflect_interp, clock_interp, ⟨⟩)⟩
+@[reducible] def etcdNetExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, Net.net_interp, reflect_interp, clock_interp, sha256_interp sha256NoFilter, ⟨⟩)⟩
 
 /-- **The etcd deployments' semantics, as their statements take it**: each extension's own (the request
 ids' issue record's, the Linux file extension's, `Fs.fs_semantics`, the net extension's, reflection's),
@@ -63,7 +62,7 @@ no step removed; the statements cover the executions that satisfy `etcdEnvAssump
 `etcdNetExtsSemantics`, the file extension restricted by it, is the proofs' device,
 `etcdstart/EnvTransfer.lean`). -/
 @[reducible] def etcdNetExtsReal : GooseSemantics :=
-  ⟨(idIssue_semantics, Fs.fs_semantics, Net.net_semantics, reflect_semantics, clock_semantics, ⟨⟩)⟩
+  ⟨(idIssue_semantics, Fs.fs_semantics, Net.net_semantics, reflect_semantics, clock_semantics, sha256_semantics sha256NoFilter, ⟨⟩)⟩
 
 set_option linter.defProp false in
 /-- The statements' programs have the Linux file extension, at its own semantics (by computation). -/
@@ -87,6 +86,12 @@ set_option linter.defProp false in
 set_option linter.defProp false in
 /-- The statements' programs have the clock extension (by computation). -/
 @[reducible] def etcdNetExtsReal_hasClock : letI := etcdNetExtsReal; letI := etcdNetExtsInterp; HasExt clockExt :=
+  letI := etcdNetExtsReal; letI := etcdNetExtsInterp
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
+set_option linter.defProp false in
+/-- SHA-256 is available without a filter on hash results. -/
+@[reducible] def etcdNetExtsReal_hasSha256 : letI := etcdNetExtsReal; letI := etcdNetExtsInterp; HasExt (sha256Ext sha256NoFilter) :=
   letI := etcdNetExtsReal; letI := etcdNetExtsInterp
   { registered := rfl, sem_eq := rfl, interp_eq := rfl }
 
@@ -130,6 +135,13 @@ clocks, which `time.now` reads; by computation). -/
   sem_eq := rfl
   interp_eq := rfl
 
+set_option linter.defProp false in
+/-- SHA-256 is available without a filter on hash results. -/
+@[reducible] def etcdNetExts_hasSha256 : HasExt (sha256Ext sha256NoFilter) where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
 end stall
 
 /-! ## At any clock semantics (lease-timing S3, etcd-grove#90)
@@ -140,13 +152,13 @@ clock restricted (`ClockTransfer.lean`). The dist chain is proved at any `C` wit
 
 /-- **`etcdNetExtsStall` with the clock's semantics `C`**. -/
 @[reducible] def etcdNetExtsStallC [C : ExtSemantics clockExt] : GooseSemantics :=
-  ⟨(idIssue_semantics, etcdFsSemStall, Net.net_semantics, reflect_semantics, C, ⟨⟩)⟩
+  ⟨(idIssue_semantics, etcdFsSemStall, Net.net_semantics, reflect_semantics, C, sha256_semantics sha256NoFilter, ⟨⟩)⟩
 
 theorem etcdNetExtsStallC_clock : etcdNetExtsStallC (C := clock_semantics) = etcdNetExtsStall := rfl
 
 /-- Their ghost state: each extension's own, the clock's at `C` (`clock_interp` takes the clock's semantics). -/
 @[reducible] def etcdNetExtsInterpC [C : ExtSemantics clockExt] : GooseInterp :=
-  ⟨(idIssue_interp, Fs.fs_interp, Net.net_interp, reflect_interp, @clock_interp C, ⟨⟩)⟩
+  ⟨(idIssue_interp, Fs.fs_interp, Net.net_interp, reflect_interp, @clock_interp C, sha256_interp sha256NoFilter, ⟨⟩)⟩
 
 theorem etcdNetExtsInterpC_clock : etcdNetExtsInterpC (C := clock_semantics) = etcdNetExtsInterp := rfl
 
@@ -186,19 +198,25 @@ set_option linter.defProp false in
   letI := etcdNetExtsStallC (C := C); letI := etcdNetExtsInterpC (C := C)
   { registered := rfl, sem_eq := rfl, interp_eq := rfl }
 
+set_option linter.defProp false in
+/-- SHA-256 is available without a filter on hash results. -/
+@[reducible] def etcdNetExtsC_hasSha256 [C : ExtSemantics clockExt] :
+    letI := etcdNetExtsStallC (C := C); letI := etcdNetExtsInterpC (C := C); HasExt (sha256Ext sha256NoFilter) :=
+  letI := etcdNetExtsStallC (C := C); letI := etcdNetExtsInterpC (C := C)
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
 section clockC
 variable [ExtSemantics clockExt]
 attribute [local instance] etcdNetExtsStallC etcdNetExtsInterpC etcdFsSemStall etcdNetExtsC_hasIdIssue
   etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemOk etcdNetExtsC_hasReflect etcdNetExtsC_hasClock
 
 /-- **The interpretations' conditions on the machines' initial states**, for `etcdNetExts`: the network's
-from `Robust`'s `extsInitGlobal` (no connection), each machine's files from `FsInit` (the issue record's
-are `True`). -/
+and hash history from `Robust`'s `extsInitGlobal`, each machine's files from `FsInit`. -/
 theorem etcdNetExts_initP (g : GlobalState) (nodes : List (Expr × state))
     (Hfs : ∀ m, m ∈ nodes → Fs.FsInit (extLocal Fs.fsExt m.2.world)) :
     extsInitGlobal g → (∀ m, m ∈ nodes → extsInitLocal m.2 g) →
       extsInitgP g.globalWorld ∧ ∀ m, m ∈ nodes → extsInitP m.2.world g.globalWorld :=
-  fun hg _ => ⟨⟨trivial, trivial, hg.2.2.1, trivial, trivial, trivial⟩, fun m hm => ⟨trivial, Hfs m hm, trivial, trivial, trivial, trivial⟩⟩
+  fun hg _ => ⟨⟨trivial, trivial, hg.2.2.1, trivial, trivial, hg.2.2.2.2.2.1, trivial⟩, fun m hm => ⟨trivial, Hfs m hm, trivial, trivial, trivial, trivial, trivial⟩⟩
 
 /-- **The interpretations' conditions on the machines' initial states, from `Robust`'s alone** (etcd-dist
 D4a, 2026-11-24): `etcdFsSemStall`'s `initLocal` is `FsInit` (`Fs.fsSemStall`'s), so `extsInitLocal` gives each
@@ -207,8 +225,8 @@ with the premise it no longer needs). -/
 theorem etcdNetExts_initR (g : GlobalState) (nodes : List (Expr × state)) :
     extsInitGlobal g → (∀ m, m ∈ nodes → extsInitLocal m.2 g) →
       extsInitgP g.globalWorld ∧ ∀ m, m ∈ nodes → extsInitP m.2.world g.globalWorld :=
-  fun hg hl => ⟨⟨trivial, trivial, hg.2.2.1, trivial, trivial, trivial⟩,
-    fun m hm => ⟨trivial, (hl m hm).2.1, trivial, trivial, trivial, trivial⟩⟩
+  fun hg hl => ⟨⟨trivial, trivial, hg.2.2.1, trivial, trivial, hg.2.2.2.2.2.1, trivial⟩,
+    fun m hm => ⟨trivial, (hl m hm).2.1, trivial, trivial, trivial, trivial, trivial⟩⟩
 
 
 section start

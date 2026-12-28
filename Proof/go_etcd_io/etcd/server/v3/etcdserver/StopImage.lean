@@ -172,20 +172,23 @@ theorem stop_obs (secured : Bool) (cl : Cluster) (γA : ApplyNames) (E : apply.A
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
       backend.bStopView d.γB d.P W (batchLockInv γA (TMs γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) D ∗
       -- (claim tie step 4, A3) the apply thread's half of the backend's claim ghost
-      dghostVar γA.ph.ck (DFrac.own qc) c ⊢
+      dghostVar γA.ph.ck (DFrac.own qc) c ∗
+      -- (#102 item 11 stage 2, 2026-12-22) the backend's value bit: the data's stored storage version's row
+      backend.hvV d.γB true ⊢
     ⌜backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta ai ∧
       (∃ t : w64, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes = encMeta t) ∧
       bkRestAtM γr.kv.lt.mt E.authMode (if E.lg then appliedTableM γr A else []) γr.kv.c0
         γr.raft.raft.boot (γr.raft.pre ++ A) D ∧
-      claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = c⌝ ∗
+      (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = c ∧ mvcc.svKeyOk D)⌝ ∗
     -- (keepfix (c) step 1) the stored pair a committed entry, or the index 0 (`metaTMR`'s S5 row, `snapObsAR`)
     □ (⌜ai = W64 0⌝ ∨ srvCIPair cl ai (metaTermOf D)) := by
-  iintro ⟨HY, Hrc, Hrn, Hsv, Hck⟩
+  iintro ⟨HY, Hrc, Hrn, Hsv, Hck, #Hbit⟩
   iunfold backend.bStopView at Hsv
-  icases Hsv with ⟨-, HPk, -, Hhk, Hr, -, -⟩
+  icases Hsv with ⟨-, HPk, -, Hhk, Hr, -, %RD, HfkD⟩
+  ihave %Hwf := backend.hvRd_wf d.γB d.P (D, RD) $$ [$Hbit $HfkD]
   ihave HPk := batchLockInv_stopObs cl TMs hproj γA d.γB d.P $$ HPk
   ihave Hnone := backend.rbPart_none (GF := GF) d.γB (∅ : GMap GoString backend.BktData)
   icases srvRestPart_agree secured E.authMode d.γB _ (backend.rbData d.P D) $$ [$Hrn $Hr] with ⟨-, Hr, %Hrest⟩
@@ -212,7 +215,7 @@ theorem stop_obs (secured : Bool) (cl : Cluster) (γA : ApplyNames) (E : apply.A
   · ipureintro
     exact ⟨hci', ⟨t, htk'⟩, bkRestAtM_of_obs E γr A d f D hRB
       (fun n h => h.elim (fun hc => hrbD n (Or.inl hc)) (fun hr => (Hrest n hr).symm)) hfb hmtE, by
-      rw [← claimOfP_KB d D]; exact hclD⟩
+      rw [← claimOfP_KB d D]; exact hclD, svKeyOk_of_hvWfD d (backend.hvWfRv_data Hwf)⟩
   rw [hmt, ← hci]
   iexact Hpr
 

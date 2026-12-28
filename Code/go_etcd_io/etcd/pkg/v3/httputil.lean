@@ -4,7 +4,6 @@ module
 public import Perennial.Code.io
 public import Code.net.http
 public import Perennial.Golang.Defn
-public import TrustedCode.go_etcd_io.etcd.pkg.v3.httputil
 
 @[expose] public section
 
@@ -28,6 +27,25 @@ noncomputable def GracefulClose [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def GetHostname [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/pkg/v3/httputil.GetHostname"
+
+/-- GracefulClose drains http.Response.Body until it hits EOF
+    and closes it. This prevents TCP/TLS connections from closing,
+    therefore available for reuse.
+    Borrowed from golang/net/context/ctxhttp/cancelreq.go.
+
+    go: httputil.go:32:6 -/
+noncomputable def GracefulClose.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "resp"
+  (Seq (App (Val exceptionDo)
+  (Let "resp" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Response.ty)))) (Var "resp"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.ReadCloser.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Response.ty go!"Body"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Response.ty)))) (Var "resp"))))) (Val #())))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.io.Discard))) (Val #())))
+  (Let "$a1" (App (Val (GoInstruction (Convert _root_.Perennial.io.ReadCloser.ty _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Response.ty go!"Body"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Response.ty)))) (Var "resp")))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.io.Copy []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (Val #())))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.pkg.v3.httputil where
   pkgImportedPkgs := [pkg_id.io, pkg_id.net.http]

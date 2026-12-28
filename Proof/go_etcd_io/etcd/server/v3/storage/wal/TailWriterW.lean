@@ -457,7 +457,7 @@ theorem wp_tailWriteW (Mr : WalMarshal) (R : Roots) (jr : Ino)
               osBytes d.ino 0 (DFrac.own (1 : Qp).half) bs' ∗ ⌜TailMetaW m' bs' ∧
                 m'.size = max m.size (wr + data.length) ∧
                 wr + data.length ≤ max m.size maxBytes ∧ LoWr m' (wr + data.length)⌝) ∨
-         (⌜err ≠ interface.nil⌝ ∗ osFd fd dq d ∗ errOkOrNil err)) }} := by
+         (⌜err ≠ interface.nil⌝ ∗ osFd fd dq d ∗ errReadable err)) }} := by
   subst hwrn
   unfold os.ownOff
   wp_start as ⟨#Harea, Hf, ⟨%inner, #Hfi, Ho⟩, Hsl, Hosfd, Hk, Hv, Hm, Hb⟩
@@ -661,7 +661,7 @@ theorem wp_tailWriteW (Mr : WalMarshal) (R : Roots) (jr : Ino)
     · -- the attempt failed: the error, the handle's parts of the tail but its fd lost
       simp only [decide_eq_false he0, Bool.not_false]
       try wp_auto
-      wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he0 $$ Hn Hsys as %pe #Hpe
+      wp_apply modelWrapErrno_osErr (errReadable (GF := GF) (hG := hG)) _ inner name e he0 $$ Hn Hsys as %pe #Hpe
       try wp_auto
       wp_for_post
       iapply HΦ
@@ -672,7 +672,7 @@ theorem wp_tailWriteW (Mr : WalMarshal) (R : Roots) (jr : Ino)
       iframe Hosfd
       isplitr
       · ipureintro; intro h; cases h
-      iapply errOkOrNil_of_fmtErrorOk; iexact Hpe
+      iexact Hpe
     subst he0
     rw [show decide ((W64 0) = W64 0) = true from decide_eq_true rfl]
     simp only [Bool.not_true]
@@ -777,7 +777,7 @@ theorem wal.tailWriterW (Mr : WalMarshal) (R : Roots) (jr : Ino)
   · subst hx
     iunfold walAreaOk at Harea
     icases Harea with ⟨-, #Hinv, -⟩
-    wp_apply os.File.Write.wp_empty f fd name _ p dqp _ hfd0 $$ [Hf Ho Hp] as %n %err ⟨%hn, Hf, Ho, Hp, #Hek⟩
+    wp_apply os.File.Write.wp_emptyK f fd name _ p dqp _ hfd0 $$ [Hf Ho Hp] as %n %err ⟨%hn, Hf, Ho, Hp, -, #Hek⟩
     · iframe; try iframe #
     iapply HΦ
     iframe Hp
@@ -785,8 +785,9 @@ theorem wal.tailWriterW (Mr : WalMarshal) (R : Roots) (jr : Ino)
     · iright
       isplitr
       · ipureintro; intro h; cases h
+      icases os.ownFile_errnoOk f fd name _ $$ Hf with ⟨Hf, #Hsys⟩
       isplitr
-      · iapply errOkOrNil_of_fmtErrorOkOrNil; iexact Hek
+      · iapply (errReadable_osErrKnown (GoInterface.ok ei) (fun h => nomatch h)); iframe Hsys Hek
       unfold tailWB
       ihave Hlkt := fdLocksW_locks _ _ $$ Hlkt
       iexists rd, lo, lk

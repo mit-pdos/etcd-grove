@@ -1,0 +1,5 @@
+# (real start-up, 2026-12-24) the gateway's `httprule`: types and names only. The package has no variable and
+# no `init` function.
+translate = ["!*"]
+imports = ["!*", "errors", "fmt", "strings", "github.com/grpc-ecosystem/grpc-gateway/v2/utilities"]
+translate_types = true

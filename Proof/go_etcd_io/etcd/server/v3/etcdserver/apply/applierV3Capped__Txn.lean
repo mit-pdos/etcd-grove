@@ -32,7 +32,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem apply.applierV3Capped.Txn.wp_proof
     (hCost : storage.BackendQuota.Cost.spec (GF := GF) (hG := hG)) :
     apply.applierV3Capped.Txn.spec (GF := GF) (hG := hG) := by
-  intro E Ch c inner p r skip rq t log F Pre Q Post info
+  intro E Ch c inner p r skip rq t log F Pre Q Post info γh
   wp_start as ⟨Hc, #Hin, Hpre, #HF, Htt⟩
   iunfold apply.cappedIs at Hc
   ipersist Hc
@@ -47,19 +47,30 @@ theorem apply.applierV3Capped.Txn.wp_proof
   iunfold apply.applierTriples at Ht
   icases Ht with ⟨-, -, -, #HTxn, -⟩
   iunfold apply.txnPre at Hpre
-  icases Hpre with ⟨%Hk, #Hr, %T, %Hwt, #Hcp, Hm⟩
-  ihave #Hcp := apply.certPreT_capped E c rq log T (by rw [Hk.2.1]; rfl) $$ Hcp
+  icases Hpre with ⟨%Hk, #Hr, #⟨%tw, %Htw, #Hrw⟩, %T, %Hwt, #Hcp, Hm⟩
   icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
-  ihave #⟨%tw, -, #Hrw⟩ := txn.txnRequestIs_W r t $$ Hr
+  -- (#89 step 3) `Cost` at the request's wire transaction (`txnPre`'s): for a transaction that fits
+  -- (`rqTxnFits`), positive exactly when the capped applier refuses it (`cappedRejectsRq`)
   wp_apply (hCost _ _ r (.txn tw))
   · simp only [storage.quotaReqOkM]
     iframe Hrw
-  iintro %cost -
+  iintro %cost %Hcost
+  have hmod : rq.txn = some tw.toModel := by rw [← apply.IRRModel.txnW_map, Htw]; rfl
+  have hqi : apply.rqTxnFits rq → (0 < sint.Z cost ↔ apply.cappedRejectsRq rq = true) := fun hf => by
+    rw [storage.cost_answer_pos_iff (hf tw Htw) Hcost]
+    simp [apply.cappedRejectsRq, Hk.2.1, apply.cappedRejects, hmod]
   wp_auto
   wp_if_destruct
   · -- the request costs: `ErrNoSpace`
+    have hpos : 0 < sint.Z cost := by first | exact Hif | (simp at Hif; exact Hif) | word
+    have hc : apply.rqTxnFits rq → apply.cappedRejectsRq rq = true := fun hf => (hqi hf).1 hpos
+    have hst : apply.chainStep apply.backendStep (.capped c) rq log (.rejected .noSpace) := by
+      simp only [apply.chainStep, apply.cappedRejects, Hk.2.1, Bool.false_eq_true, ↓reduceIte]
+      refine ⟨Or.inl (by first | trivial | rfl), fun hf => ?_⟩
+      rw [if_pos (hc hf)]
+      try trivial
     ihave Hm := apply.mPreRest_of_at _ _ _ _ _ _ _ _ _ (apply.closeOk_rejected _ _ _ _ _ .noSpace (by decide)
-      (by simp [apply.chainStep, Hk.2.1, apply.cappedRejects])) $$ Hm
+      hst) $$ Hm
     icases apply.mPreRest_reject _ _ _ _ _ $$ Hm with ⟨Hkv, HPre⟩
     ihave Hkv := apply.kvOwn_rejected E log rq .noSpace (by decide) $$ Hkv
     iapply HΦ
@@ -75,9 +86,7 @@ theorem apply.applierV3Capped.Txn.wp_proof
     iexists (.rejected .noSpace)
     isplitr
     · ipureintro
-      refine ⟨?_, fun _ _ h => by cases h⟩
-      simp only [apply.chainStep, apply.cappedRejects, Hk.2.1, ↓reduceIte]
-      simp
+      exact ⟨hst, fun _ _ h => by cases h⟩
     simp only [apply.txnAnswerIs, apply.txnOutcomeIs, apply.rejErrIs, apply.Outcome.logAfter]
     iframe Hkv Hres Hcls Hlc
     isplitl []
@@ -90,15 +99,23 @@ theorem apply.applierV3Capped.Txn.wp_proof
     iright; iframe HPre; ipureintro
     (first | exact ⟨rfl, trivial⟩ | (simp only [apply.Outcome.logAfter]; exact ⟨rfl, trivial⟩) | simp_all [apply.Outcome.logAfter, apply.revokeIds_rejected, apply.grantRest_rejected, apply.revokeRest_rejected])
   · -- the inner applier's `Txn`
+    have hnpos : ¬ 0 < sint.Z cost := by first | exact Hif | (simp at Hif; exact Hif) | word
+    have hq : apply.rqTxnFits rq → apply.cappedRejectsRq rq = false := fun hf => by
+      cases h : apply.cappedRejectsRq rq
+      · rfl
+      · exact absurd ((hqi hf).2 h) hnpos
+    ihave #Hcp := apply.certPreT_capped E c rq log T (by rw [Hk.2.1]; rfl) hq $$ Hcp
     ihave Hres := apply.chainRes_capped_out c p (.ok bi) info $$ Hc Hres
-    ihave Hm := apply.mPreRestAt_capped _ _ _ _ _ _ _ _ _ (by rw [Hk.2.1]; rfl) $$ Hm
-    wp_apply HTxn $$ %r %skip %rq %t %log %F %Pre %Q %Post [Htt Hm Hres]
+    ihave Hm := apply.mPreRestAt_capped _ _ _ _ _ _ _ _ _ (by rw [Hk.2.1]; rfl) hq $$ Hm
+    wp_apply HTxn $$ %r %skip %rq %t %log %F %Pre %Q %Post %info %γh [Htt Hm Hres]
       as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
     · iframe Htt
       iunfold apply.txnPre
       iframe #
       isplitr
       · ipureintro; exact Hk
+      isplitr
+      · first | (ipureintro; exact Htw) | (iexists tw; iframe Hrw; ipureintro; exact Htw)
       isplitr
       · ipureintro; exact Hwt
       iapply apply.mPreAt_of_rest
@@ -118,10 +135,7 @@ theorem apply.applierV3Capped.Txn.wp_proof
     iframe HR Hkv HPP Hcls Hlc
     isplitr
     · ipureintro
-      refine ⟨?_, Hfl⟩
-      simp only [apply.chainStep, apply.cappedRejects, Hk.2.1, ↓reduceIte]
-      simp only [Bool.false_eq_true, ↓reduceIte]
-      exact Or.inr Hst
+      exact ⟨apply.chainStep_capped_inner c rq log oc (by rw [Hk.2.1]; rfl) hq Hst, Hfl⟩
     iapply apply.chainRes_capped_in c p (.ok bi) info $$ Hc Hres
 
 end proof

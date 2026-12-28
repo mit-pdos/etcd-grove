@@ -45,7 +45,7 @@ abbrev barrier.spec : Prop :=
     (addr : GoString) (lg : Loc) (V : WEnv GF) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) (γa : auth.AuthNames) (γz : GName) (hs : List auth.AuthState)
     (Lset Lc : List EntryModel) (r : Nat),
-  plainEndpoint addr → threadBound GF ≤ 2 ^ 30 → E.authMode = .on γa →
+  plainEndpoint addr ∧ netAddrLit addr = true → threadBound GF ≤ 2 ^ 30 → E.authMode = .on γa →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.authN ∗ levelTok 0 ∗ (zapLoggerOk lg ∗ isGrpcRpcMd addr authnMethod (etcdAuthenticateSpecMd γa) ∗
       akKVOn addr s E ρ cid mid ∗ isServerReadM true s E ρ.rd ∗

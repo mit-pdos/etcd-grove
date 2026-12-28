@@ -1,5 +1,6 @@
 /- Restore a one-member database into an existing empty data directory. -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.config.VerifyBootstrapLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreClusterLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreJoinLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreExistsLinked
@@ -8,7 +9,7 @@ public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreFreshBodyLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreEmptyLinked
 public import Proof.go_etcd_io.etcd.server.v3.verify.VerifyIfEnabledLinked
 public import Proof.go_etcd_io.etcd.pkg.v3.netutil.ParsePeerURL
-public import Proof.go_etcd_io.etcd.client.pkg.v3.types.NewURLs
+public import Proof.go_etcd_io.etcd.client.pkg.v3.types.NewURLsLinked
 @[expose] public section
 noncomputable section
 namespace Perennial.EtcdGrove.restore
@@ -59,8 +60,8 @@ theorem v3Manager.Restore.wp_proof
           ⌜go.typeSetContains h.ty _root_.Perennial.syscall.Conn.ty = false ∧
             go.typeSetContains h.ty _root_.Perennial.io.ReaderFrom.ty = false⌝ ∗
           hashState h [] ∗ hashWrite h hashState ∗ hashSum h hashState digest }})
-    (size id : w64) (v : GoString) (hsize : sint.Z size ≤ 0xFFFFFFFFFFFF)
-    (hmem : bktEnts (bktOf D mvcc.membersBI.name) = [(types.idStr id, v)])
+    (size : w64) (old : Option w64) (hsize : sint.Z size ≤ 0xFFFFFFFFFFFF)
+    (hmem : sourceMembers D old)
     (hrem : bktEnts (bktOf D mvcc.membersRemovedBI.name) = [])
     (name url token : GoString) (peers : GoSlice)
     (hcomma : W8 44 ∉ name) (heq : W8 61 ∉ name) (hurl : types.plainPeerURL url)
@@ -88,16 +89,16 @@ theorem v3Manager.Restore.wp_proof
      osPathS R root (.own qr) jr ∗ osNames jr (.except []) (.own 1) hr }}
     (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"Restore"))
       (Val #(singleConfig (child d b) root name url token peers size)))
-  {{ (err : GoInterface), RET #err;
-     ⌜err ≠ GoInterface.nil⌝ ∨ (∃ jp : Ino,
+  {{ RET #GoInterface.nil;
+     (∃ jp : Ino,
        restoreDone s lg (child (child root go!"member") go!"snap") (child (child root go!"member") go!"wal")
-         (child root go!"member") go!"wal" size R jp D id
+         (child root go!"member") go!"wal" size R jp D old
          (membership.clusterIdOf [(singleMember name url token).id]) (singleMember name url token)) }} := by
   wp_start as ⟨Hs, Hpeers, %hoff, Htok, #Hlg, #Hi, #Hsi, #Ha, HT, Hd, Hc, Hn, Hm, Hb, Hr, Hrn⟩
   ihave #Htypes : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
   · iPkgInit
   wp_auto
-  wp_apply types.NewURLs.wp_proof peers (.own 1) [url] (by simp) (by simpa using hurl)
+  wp_apply types.NewURLs.wp_linked peers (.own 1) [url] (by simp) (by simpa using hurl)
     $$ [$Htypes $Hpeers] as %ps %uvs ⟨-, Hps, %hps⟩
   try wp_auto
 
@@ -118,20 +119,12 @@ theorem v3Manager.Restore.wp_proof
   · iPkgInit
   let cv : go_etcd_io.etcd.server.v3.config.ServerConfig :=
     { (zero_val go_etcd_io.etcd.server.v3.config.ServerConfig) with Name' := name, PeerURLs' := ps, InitialPeerURLsMap' := mp, Logger' := lg, InitialClusterToken' := token }
-  wp_apply (config.ServerConfig.wp_VerifyBootstrap srv_ptr cv ((∅ : GMap GoString GoSlice).insert name sl)
-    (fun _ => [netutil.peerURLOf url]) [netutil.peerURLOf url]
-    (by rw [hdom]; simp) (by intro k _ u hu; simp only [List.mem_singleton] at hu; subst u; exact hplain)
-    hlenMap (fun _ => config.advOk_single _ hplain hip)) $$ [] as %err %herr
+  wp_apply (config.ServerConfig.VerifyBootstrap.wp_proofOne srv_ptr cv
+    ((∅ : GMap GoString GoSlice).insert name sl) (fun _ => [netutil.peerURLOf url]) [netutil.peerURLOf url]
+    (by change (((∅ : GMap GoString GoSlice).insert name sl) !! name).isSome = true
+        rw [GMap.lookup_insert]; rfl)
+    hdom hlenMap (config.advOk_single _ hplain hip) rfl) $$ []
   · iframe #
-  try wp_auto
-  rcases herr with hfail | ⟨rfl, _⟩
-  · cases err
-    rotate_left
-    · exact absurd rfl hfail
-    wp_auto
-    iapply HΦ
-    ileft
-    ipureintro; exact hfail
   try wp_auto
   ihave #HmemPkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
@@ -196,21 +189,14 @@ theorem v3Manager.Restore.wp_proof
     simp only [NamesH.restrict, hempty]; rfl
   wp_apply (v3Manager.saveDB.wp_withDirectory s lg d b (child root go!"member") go!"snap"
     R j i qd 1 ht m file hb hi hlen hne hdb hsnap htouch D T digest him hashState hcmp hNew
-    size id v hsize hmem hrem _ _ (createSameRoot lg R jr d root qr _ hsnap hfresh hne htouch hk))
+    size old hsize hmem hrem _ _ (createSameRoot lg R jr d root qr _ hsnap hfresh hne htouch hk))
     $$ [lgM srcDbPathM snapDirM skipHashCheckM initialMmapSizeM Htok HT Hd Hc Hn Hm Hb Hr Hrm]
     as %dbErr Hres
   · iunfold newMemberDir
     iframe; iframe #
     ipureintro; exact hoff
-  icases Hres with (%hbad | ⟨%he, %hclean, Hlog, Hsnap, Hsize, -, Hsrc, Htok,
-    %jp, Hfree, %a, Hp, Hpc, Hfile⟩)
-  · cases dbErr
-    rotate_left
-    · exact absurd rfl hbad
-    wp_auto
-    iapply HΦ
-    ileft
-    ipureintro; exact hbad
+  icases Hres with ⟨%he, %hclean, Hlog, Hsnap, Hsize, -, Hsrc, Htok,
+    %jp, Hfree, %a, Hp, Hpc, Hfile⟩
   subst dbErr
   try wp_auto
   iunfold walNamesFree at Hfree
@@ -220,7 +206,7 @@ theorem v3Manager.Restore.wp_proof
   let sd := child (child root go!"member") go!"snap"
   let parent := child root go!"member"
   wp_apply (v3Manager.saveWALAndSnap.wp_proof ms mm (by simp [mm, singleMember, membership.memberOfURLs])
-    cid (W64 0) s lg c sd (D.insert mvcc.membersBI.name ∅) size GoInterface.nil hclean hsnap hsize
+    cid (W64 0) s lg c sd (trimmedData D old) size GoInterface.nil hclean hsnap hsize
     R parent go!"wal" jp a hw (by decide) hwfree.1 hne hparent hwd hwt hx hwfree.2
     hshort htmp htt hts hpf hctxlen)
     $$ [Hlog Hsnap Hsize walDirM nameM clM Hbe Hmu Hmem Htok Hfile Hp Hpc Hw Hx]
@@ -245,7 +231,7 @@ theorem v3Manager.Restore.wp_proof
   icases split.1 $$ Hperm with ⟨Hperm, Hread⟩
   ihave Hdb := loanFile_fileHolds R parent _ _ (1 : Qp).half hne $$ [$Hdb $Hperm]
   wp_apply (v3Manager.updateCIndex.wp_proof s lg sd
-      (Restore.membership (D.insert mvcc.membersBI.name ∅) [] [] [mm]) size (W64 1) (W64 1)
+      (Restore.membership (trimmedData D old) [] [] [mm]) size (W64 1) (W64 1)
       hclean hsnap hsize (by decide) (by decide)) $$ [Hlog Hsnap Hsize Htok Hdb]
     as ⟨Hlog, Hsnap, Hsize, Htok, Hdb⟩
   · iframe; iframe #
@@ -273,20 +259,19 @@ theorem v3Manager.Restore.wp_proof
   wp_apply VerifyIfEnabled.wp_proof _ henv $$ [$Hverify]
   try wp_auto
   iapply HΦ
-  iright
   iexists jp
   iunfold restoreDone
-  have hout : indexed (Restore.membership (D.insert go!"members" ∅) [] [] [mm]) (W64 1) (W64 1) =
-      restoredData D id mm := by
-    change indexed (Restore.membership (D.insert mvcc.membersBI.name ∅) [] [] [mm])
+  have hout : indexed (Restore.membership (trimmedData D old) [] [] [mm]) (W64 1) (W64 1) =
+      restoredData D old mm := by
+    change indexed (Restore.membership (trimmedData D old) [] [] [mm])
       (W64 ([mm].length : Int)) (W64 1) = _
-    rw [indexed_membership _ _ _ _ (by simp), trimRewritten D id v hmem [mm]]
+    rw [indexed_membership _ _ _ _ (by simp), trimSource_rewritten D old hmem [mm]]
     rfl
   isimp only [hout] at Hdb
   iframe Hlog Hsnap Hsize Hwal Htok Hdb Hread
   isplit
   · ipureintro
-    exact ⟨Restore.history_eq _ _ _ _, Restore.index D [types.idStr id] [] [mm] (by simp) (by simp)⟩
+    exact ⟨Restore.history_eq _ _ _ _, Restore.index D (old.toList.map types.idStr) [] [mm] (by simp) (by simp)⟩
   iexists a
   iexact Hnamed
 

@@ -250,6 +250,49 @@ func TestBadDeployment(t *testing.T) {
 	}
 }
 
+// proxyVars are the variables proxyEnvSet reads.
+var proxyVars = []string{"HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy"}
+
+// TestServerProxyRefused: with any proxy variable set, proxyEnvSet is true and Server returns at once on
+// a well-formed deployment, before it listens at its configuration address; with none set (TestMain
+// unsets them) proxyEnvSet is false, and the same Server listens there (non-vacuity: the check is
+// what stops it).
+func TestServerProxyRefused(t *testing.T) {
+	if proxyEnvSet() {
+		t.Fatal("proxyEnvSet with no proxy variable set")
+	}
+	for _, k := range proxyVars {
+		t.Run(k, func(t *testing.T) {
+			t.Setenv(k, "http://10.9.9.9:3128")
+			if !proxyEnvSet() {
+				t.Fatalf("proxyEnvSet false with %s set", k)
+			}
+			d := randomDeployment(1, 1, true)
+			done := make(chan bool)
+			go func() { Server(d, 0); close(done) }()
+			select {
+			case <-done:
+			case <-time.After(5 * time.Second):
+				t.Fatalf("Server did not return with %s set", k)
+			}
+			if !canListen(d.Servers[0].Conf) {
+				t.Fatalf("Server listened at %s with %s set", d.Servers[0].Conf, k)
+			}
+		})
+	}
+	d := randomDeployment(1, 1, true)
+	go Server(d, 0) // waits for a configuration for the rest of the tests
+	for i := 0; i < 100; i++ {
+		c, err := net.Dial("tcp", d.Servers[0].Conf)
+		if err == nil {
+			c.Close()
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("Server does not listen at %s with no proxy variable set", d.Servers[0].Conf)
+}
+
 // encodeDep and decodeDep carry a deployment to a node's process (QPNET_DEP): the servers'
 // "proxy,recorder,conf" joined by ";", "|", the clients' "client,conf,serve" joined by ";".
 func encodeDep(d Deployment) string {
@@ -299,8 +342,12 @@ func TestMain(m *testing.M) {
 		panic("quepaxanet: a machine's program returned on a well-formed deployment")
 	}
 	// The machines inherit this process's environment: GRPC_BINARY_LOG_FILTER unset, as the
-	// theorem's initial-state assumption says (grpc's binary logging off).
+	// theorem's initial-state assumption says (grpc's binary logging off), and no proxy, with which a
+	// server returns at once (proxyEnvSet).
 	os.Unsetenv("GRPC_BINARY_LOG_FILTER")
+	for _, k := range proxyVars {
+		os.Unsetenv(k)
+	}
 	os.Exit(m.Run())
 }
 

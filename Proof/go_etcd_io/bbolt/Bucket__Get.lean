@@ -105,7 +105,7 @@ theorem Bucket.Get.wp_proofReader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] 
   unfold rKV keyR
   by_cases hic : pageSeekIdx pg2 kb < pageCount pg2
   · rw [if_pos hic]
-    icases Hkv with ⟨%ks', %vs', ⟨-, %hks', %hvs', %hfl'⟩, #Hks, #Hvs⟩
+    icases Hkv with ⟨%ks', %vs', ⟨-, -, %hks', %hvs', %hfl'⟩, #Hks, #Hvs⟩
     have hfb : leafFlags pg2 (pageSeekIdx pg2 kb) = fl.toNat := by unfold leafFlags; rw [hfl']
     have hplain := rd_top_plain v hvwf n bv hn pg2 hmem _ hic
     have hb : fl &&& W32 1 = W32 0 := (hand fl).2 (by rw [← hfb]; exact hplain)

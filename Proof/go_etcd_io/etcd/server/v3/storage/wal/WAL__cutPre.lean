@@ -50,8 +50,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPre_of_L
   · inext
     iintro %err ⟨Hp, He, Hr⟩
     iapply HΦ
-    iframe He Hr
-    iapply (walPreIn_L w lg dir mds md e lt f snapi enti).2 $$ Hp
+    iframe He
+    isplitl [Hp]
+    · iapply (walPreIn_L w lg dir mds md e lt f snapi enti).2 $$ Hp
+    icases Hr with (Hr | ⟨%herr, -, Hr⟩)
+    · ileft; iexact Hr
+    · iright; iframe Hr; ipureintro; exact herr
 
 /-- See the file header. -/
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.saveState.wp_proofPre (P : WalPbIn GF)

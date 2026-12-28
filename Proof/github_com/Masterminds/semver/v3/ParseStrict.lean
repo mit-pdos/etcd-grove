@@ -1,7 +1,7 @@
 /-
 **What `semver.StrictNewVersion` returns** (#102 item 11, 2026-12-22): `semver.parseStrict s`, a pure model of
-semver v3.5.0's `StrictNewVersion` (`version.go:98-170`), which `semver.StrictNewVersion`'s trust-boundary spec
-returns; trusted text. Lean-first.
+semver v3.5.0's `StrictNewVersion` (`version.go:98-170`), which `semver.StrictNewVersion.spec` returns; proved of the
+real code (`StrictNewVersion.lean`; until 2026-12-22 trusted text). Lean-first.
 
 `StrictNewVersion(s)` accepts what `NewVersion(s)` accepts (`semver.parse`, `Parse.lean`) in the strict form
 `X.Y.Z[-pre][+meta]`: no leading `v`, exactly three numbers, none with a leading zero; the fields are the same.
@@ -9,7 +9,7 @@ returns; trusted text. Lean-first.
 `parseFields` reads them; its metadata and prerelease checks, `validateMetadata` and `validatePrerelease`, are
 `identsOk` and `preZerosOk`.)
 
-Evidence: `examples/axiomcx/semverparse` (`TestStrictModelMatches`: this definition transliterated to Go, compared with
+Tested too: `examples/axiomcx/semverparse` (`TestStrictModelMatches`: this definition transliterated to Go, compared with
 the real `StrictNewVersion` on edge cases, every string up to length 6 over `0 1 9 . - + v a`, and random
 strings, all six fields).
 -/
@@ -33,8 +33,8 @@ def strictShape (s : GoString) : Bool :=
   decide (s.head? ≠ some (W8 118) ∧ (coreParts s).length = 3 ∧
     ∀ g ∈ coreParts s, g.length ≤ 1 ∨ g.head? ≠ some (W8 48))
 
-/-- **`semver.StrictNewVersion(s)`**: `some` of the version it returns, `none` if it returns an error. Trusted
-(`semver.StrictNewVersion.spec` returns it; see the file header). -/
+/-- **`semver.StrictNewVersion(s)`**: `some` of the version it returns, `none` if it returns an error
+(`semver.StrictNewVersion.wp_proof`). -/
 def parseStrict [GooseExts] (s : GoString) : Option github_com.Masterminds.semver.v3.Version :=
   if strictShape s then parse s else none
 

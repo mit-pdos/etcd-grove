@@ -13,6 +13,8 @@
 // messages comparing every level's size cache; the concurrent test again under -race). And
 // schemas outside the subset, one unsupported construct each, which the generator must refuse,
 // naming message and field (TestRefusals; TestRefusalsPbModel for the pbmodel mode's own).
+// The text mode (pbgen.py --pbtext) runs on the same schemas (the methods against the real String(),
+// models/pbtexttest; PBTEXT_RANDOM messages per type, default 1000 here); text_test.go has its fixed cases.
 // cache_test.go (tag pbmodel) keeps the size cache's named cases on pbdifftest's messages.
 //
 // Environment: PBGEN_RAND_SCHEMAS (schemas per run, default 24), PBGEN_RAND_SEED (default 1),
@@ -63,7 +65,7 @@ func newSetup(t *testing.T) setup {
 	gen := filepath.Join(modRoot, "protobuf")
 	pbgen := filepath.Join(gen, "pbgen.py")
 	// read the generator's files here, so that go test's cache sees them change
-	for _, f := range []string{"pbgen.py", "pbgen_core.py", "pbgen_testgen.py"} {
+	for _, f := range []string{"pbgen.py", "pbgen_core.py", "pbgen_testgen.py", "pbgen_text.py"} {
 		if _, err := os.ReadFile(filepath.Join(gen, f)); err != nil {
 			t.Skipf("no %s (the generator): %v", f, err)
 		}
@@ -530,6 +532,7 @@ func TestRandomSchemas(t *testing.T) {
 	var pmEncs, pmEncErrs, pmDecs, pmDecErrs, pmSizeClone, pmMergeReset int
 	pmOps := map[string]int{}
 	var cov coverage
+	var txt textCounts
 	for b0 := int64(0); b0 < n; b0 += batch {
 		dir := t.TempDir()
 		s.newModule(t, dir)
@@ -645,6 +648,20 @@ func TestRandomSchemas(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("seed %d, schemas %d..: the methods' concurrent test under -race:\n%s", seed, b0, tail(out3, 60))
 		}
+		// the text methods (text mode), beside them, against the real String()
+		out3, code = runCode(dir, nil, "python3", s.pbgen, tomlPath, dir, "--pbtext")
+		if code != 0 {
+			t.Fatalf("seed %d, schemas %d..: pbgen --pbtext refused or failed (exit %d) a schema of the subset:\n%s\n"+
+				"toml:\n%s\nschema:\n%s", seed, b0, code, out3, toml.String(), schema)
+		}
+		out3, code = runCode(dir, goEnv("PBTEXT_RANDOM="+strconv.FormatInt(envInt("PBTEXT_RANDOM", 1000), 10)), "go",
+			append([]string{"test", "-count=1", "-v", "-tags", "pbmodel pbtextchoose", "-run", "TestPbModelText",
+				"-timeout", "60m"}, pkgs...)...)
+		if code != 0 {
+			t.Fatalf("seed %d, schemas %d..: the text methods differ from protobuf-go's String():\n%s\ntoml:\n%s\nschema:\n%s",
+				seed, b0, failures(out3), toml.String(), schema)
+		}
+		txt.add(out3)
 		for _, m := range pbmLogRe.FindAllStringSubmatch(out2, -1) {
 			switch {
 			case m[1] != "":
@@ -688,6 +705,7 @@ func TestRandomSchemas(t *testing.T) {
 		"fields included); %d Size and Clone comparisons; %d Merge, Reset and CheckInitialized "+
 		"comparisons; interleaved operations and changes: %v",
 		seed, pmEncs, pmEncErrs, pmDecs, pmDecErrs, pmSizeClone, pmMergeReset, pmOps)
+	t.Logf("seed %d: the text methods: %s", seed, txt)
 	t.Logf("the schemas' constructs (all declared, reached by the roots or not): %s", cov)
 }
 

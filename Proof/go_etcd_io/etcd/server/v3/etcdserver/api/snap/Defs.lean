@@ -275,7 +275,9 @@ def snapDirNamesX (xs : List GoString) (J : Fs.Ino) (h : Fs.NamesH) : IProp GF :
 /-- **The program's right to the snapshot directory at the paths `p`** (`snapDirOwnAt`'s docstring): at some directory
 and history. -/
 def snapDirOwn (p : w64 → GoString) : IProp GF :=
-  iprop(∃ (J : Fs.Ino) (h : Fs.NamesH), snapDirOwnAt p J h)
+  iprop(∃ (J : Fs.Ino) (h : Fs.NamesH), snapDirOwnAt p J h ∗
+    -- (2026-12-28) no leftover probe file: a first start's `TouchDirAll` removed its own
+    ⌜∀ i : Fs.Ino, h.cur !! go!".touch" ≠ some (.file i)⌝)
 
 /-- (hNS H3, 2026-12-07) **`snapDirOwnAt` at the fraction `q0` of the claim on the directory's names**: a first start's
 crash-mode `bootstrap` gives code half of it (`bootOkK`'s crash-mode `Hsdo`), the keep slot's data row keeping the other
@@ -311,7 +313,8 @@ theorem snapDirOwnAtQ_X (p : w64 → GoString) (J : Fs.Ino) (h : Fs.NamesH) (q0 
 /-- (hNS H3) **`snapDirOwn` at the fraction `q0`** (`snapDirOwnAtQ`); `snapDirOwn` is `q0 = 1` (`snapDirOwn_Q`,
 `rfl`). -/
 def snapDirOwnQ (p : w64 → GoString) (q0 : Qp) : IProp GF :=
-  iprop(∃ (J : Fs.Ino) (h : Fs.NamesH), snapDirOwnAtQ p J h q0)
+  iprop(∃ (J : Fs.Ino) (h : Fs.NamesH), snapDirOwnAtQ p J h q0 ∗
+    ⌜∀ i : Fs.Ino, h.cur !! go!".touch" ≠ some (.file i)⌝)
 
 theorem snapDirOwn_Q (p : w64 → GoString) : snapDirOwn (GF := GF) p = snapDirOwnQ p 1 := rfl
 

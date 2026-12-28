@@ -153,7 +153,11 @@ local macro "grant_same" : tactic => `(tactic| (
       | rw [apply.grantRest_noV3, apply.revokeRest_noV3]
       | rw [apply.grantRest_nonGrant _ _ _ _ _ (by simp [hk]),
           apply.revokeRest_nonRevoke _ _ _ _ _ (by simp [hk])]
-    iexact HRO
+    first
+      | iexact HRO
+      | (rw [apply.restAfter_noAlarm_noV3 _ _ zClusterVersionSet zClusterMemberAttrSet]; iexact HRO)
+      | (rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]) (by simp [hk])]; iexact HRO)
+      | (rw [apply.restAfter_alarm _ _ _ hk hs]; iexact HRO)
   isplitr
   · ipureintro
     first
@@ -175,7 +179,8 @@ theorem apply.dispatchNoEff_rest (c : apply.Chain) (rq : IRRModel) (v3 : Bool) (
 
 /-- A request that is neither a cluster setter nor a compaction, grant or revoke leaves the rest state. -/
 theorem apply.restAfter_kind (rq : IRRModel) (v3 : Bool) (r : apply.RestM)
-    (h1 : dispatchKind rq ≠ .clusterVersionSet) (h2 : dispatchKind rq ≠ .clusterMemberAttrSet) :
+    (h1 : dispatchKind rq ≠ .clusterVersionSet) (h2 : dispatchKind rq ≠ .clusterMemberAttrSet)
+    (h3 : dispatchKind rq ≠ .alarm) :
     apply.restAfter rq v3 r = r := by
   have e1 : rq.clusterVersionSet = none := by
     cases h : rq.clusterVersionSet with
@@ -185,7 +190,7 @@ theorem apply.restAfter_kind (rq : IRRModel) (v3 : Bool) (r : apply.RestM)
     cases h : rq.clusterMemberAttrSet with
     | none => rfl
     | some _ => exact absurd (by simp [dispatchKind, e1, h]) h2
-  exact apply.restAfter_other rq v3 r e1 e2
+  exact apply.restAfter_other rq v3 r e1 e2 h3
 
 /-- (T10 step 2) `dispatchNoEff` of a request of a kind with no model effect but its log's, from
 the outcome's log fact. -/
@@ -194,13 +199,19 @@ theorem apply.dispatchNoEff_plain (c : apply.Chain) (rq : IRRModel) (v3 : Bool) 
     (hl : o.logAfter log = log)
     (h1 : dispatchKind rq ≠ .clusterVersionSet) (h2 : dispatchKind rq ≠ .clusterMemberAttrSet)
     (hc : dispatchKind rq ≠ .compaction) (hg : dispatchKind rq ≠ .leaseGrant)
-    (hr : dispatchKind rq ≠ .leaseRevoke) :
+    (hr : dispatchKind rq ≠ .leaseRevoke) (ha : dispatchKind rq ≠ .alarm) :
     apply.dispatchNoEff c rq v3 log crev T rs o :=
   ⟨hl, apply.dispatchCrev_nonCmp c rq v3 crev hc,
     by rw [apply.grantIds_nonGrant _ _ _ _ hg, apply.revokeIds_nonRevoke _ _ _ _ hr],
     fun t => by
-      rw [apply.restAfter_kind rq v3 rs h1 h2, apply.grantRest_nonGrant _ _ _ _ _ hg,
+      rw [apply.restAfter_kind rq v3 rs h1 h2 ha, apply.grantRest_nonGrant _ _ _ _ _ hg,
         apply.revokeRest_nonRevoke _ _ _ _ _ hr]⟩
+
+set_option hygiene false in
+/-- An arm of a request that is no rest-bucket write: the write resources are the ordinary ones (`ccOk`). -/
+local macro "ord_kv" : tactic => `(tactic| (
+  obtain rfl : cc = false := hccO (by rw [hk]; decide)
+  ihave Hkv := apply.kvOwnPreO_false _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv))
 
 set_option hygiene false in
 /-- (T10 step 2) The no-lock outcome changed none of the server's models (`dispatchNoEff`): for a
@@ -208,19 +219,19 @@ plain kind, from the outcome's log fact (`hN.1`, or `rfl` for the unchanged log)
 local macro "noeff" : tactic => `(tactic| (
   first
   | exact apply.dispatchNoEff_plain _ _ _ _ _ _ _ _ hN.1 (by simp [hk]) (by simp [hk])
-      (by simp [hk]) (by simp [hk]) (by simp [hk])
+      (by simp [hk]) (by simp [hk]) (by simp [hk]) (by simp [hk])
   | exact apply.dispatchNoEff_plain _ _ _ _ _ _ _ _ rfl (by simp [hk]) (by simp [hk])
-      (by simp [hk]) (by simp [hk]) (by simp [hk])
+      (by simp [hk]) (by simp [hk]) (by simp [hk]) (by simp [hk])
   | (obtain ⟨e, rfl⟩ := hN
      exact ⟨rfl, apply.dispatchCrev_nonCmp _ _ _ _ (by simp [hk]),
        by rw [apply.grantIds_rejected, apply.revokeIds_rejected],
        fun t => by
-         rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]), apply.grantRest_rejected,
+         rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]) (by simp [hk]), apply.grantRest_rejected,
            apply.revokeRest_rejected]⟩)
   | exact ⟨apply.cmpOutcome_logAfter c log, by rw [hcr]; exact hN,
       by rw [apply.grantIds_nonGrant _ _ _ _ (by simp [hk]), apply.revokeIds_nonRevoke _ _ _ _ (by simp [hk])],
       fun t => by
-        rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]),
+        rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]) (by simp [hk]),
           apply.grantRest_nonGrant _ _ _ _ _ (by simp [hk]), apply.revokeRest_nonRevoke _ _ _ _ _ (by simp [hk])]⟩))
 
 set_option hygiene false in
@@ -255,17 +266,18 @@ local macro "fin_same" : tactic => `(tactic| (
   iexists (GoInterface.ok ai), c, (Outcome.applied log false)
   simp only [apply.Outcome.logAfter]
   iframe Ha Hs Hkv
+  try (isplitr; (ileft; ipureintro; simp))
   grant_same
   isplitl [HPP]
   · cpost_fin
   isplitr
-  · ipureintro; simp [apply.kvFloorOk, apply.isFloorKind, apply.dispatchStepCl, apply.claimSkips, apply.dispatchStep, apply.chainAfter, hk, apply.preV3Kind, apply.storeKind, apply.Outcome.logAfter]
+  · ipureintro; simp [apply.kvFloorOk, apply.isFloorKind, apply.dispatchStepCl, apply.claimSkips, apply.dispatchStep, apply.chainAfterAt, hk, apply.preV3Kind, apply.storeKind, apply.Outcome.logAfter]
   isplitl []
   · iintro %_; iapply (apply.chainClass_nonKV _ _ _ _ _ (by rw [hk]; rfl))
   isplitl []
   · iapply (apply.grantRes_not_grant _ _ _ _ (by simp [hk]))
   isplitl []
-  · iapply (apply.revokeAnsR_not_revoke _ _ _ _ (by simp [hk]))
+  · iapply (apply.opAnsR_other _ _ _ _ _ (by simp [hk]) (by simp [hk]))
   first | isplitl [Htrc] | isplitl []
   · iapply apply.resTrace_of $$ H0
     first | iexact Htrc | iapply apply.traceRes_null
@@ -286,12 +298,13 @@ local macro "fin_kv" : tactic => `(tactic| (
   iframe Hco
   iexists (GoInterface.ok ai), c, oc
   iframe Ha Hs Hkv
+  try (isplitr; (ileft; ipureintro; simp))
   grant_same
   isplitl [HPP]
   · cpost_fin
   isplitr
   · ipureintro
-    refine ⟨?_, Or.inl rfl, ?_, rfl, rfl⟩
+    refine ⟨?_, apply.chainAfterAt_other (by simp [hk]), ?_⟩
     · refine apply.dispatchStepCl_of (apply.not_claimSkips_kind (by simp [hk])) ?_; simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind,
         Bool.false_eq_true, _root_.or_self, ↓reduceIte]
       first | exact Hst.1 | exact Hst
@@ -301,7 +314,7 @@ local macro "fin_kv" : tactic => `(tactic| (
   isplitl []
   · iapply (apply.grantRes_not_grant _ _ _ _ (by simp [hk]))
   isplitl []
-  · iapply (apply.revokeAnsR_not_revoke _ _ _ _ (by simp [hk]))
+  · iapply (apply.opAnsR_other _ _ _ _ _ (by simp [hk]) (by simp [hk]))
   first | isplitl [Htrc] | isplitl []
   · iapply apply.resTrace_of $$ H0
     first | iexact Htrc | iapply apply.traceRes_null
@@ -438,7 +451,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     have hk : dispatchKind rq = .clusterVersionSet := by simp [dispatchKind, hs]
     have hsv : semverValid x ∧ semverAtMostServer x ∧ (v3 = false → apply.clusterVerIn rs.bk) := by
       have := Hok.1; simp only [rqOk, hk] at this
-      exact ⟨(this x hs).1, (this x hs).2, fun hv => Hrr.2 hv hk⟩
+      exact ⟨(this x hs).1, (this x hs).2, fun hv => Hrr.1.2 hv hk⟩
     wp_apply HCluster $$ %go!"ClusterVersionSet" %lCV %v3 %log %Pre %Q %Post
         %(apply.ClusterReq.ver x) %rs %info [] [Hkv Hres HFS HRO] as ⟨Hpost, HFS, HRO⟩
     · ipureintro; simp [apply.clusterMethods]
@@ -450,17 +463,17 @@ theorem apply.uberApplier.dispatch.wp_proof
         ipureintro; exact hsv
       iframe HFS HRO
       -- (I-L; D67 lead 24) the installed writer's close (`cc`), or the ordinary one where `E.PrB` is trivial
-      have hcl : ∀ B, apply.clusterCl E rq rs Q Post B = apply.clusterClV true E (apply.ClusterReq.ver x) rs Q Post B := fun B => by
-        simp [apply.clusterCl, apply.clusterClV, apply.restAfter, apply.ClusterReq.eff, hs]
+      have hcl : ∀ B, apply.restWrCl E rq rs Q Post B = apply.clusterClV true E (apply.ClusterReq.ver x) rs Q Post B := fun B => by
+        simp [apply.restWrCl, apply.clusterClV, apply.restWrBkts_cluster (show dispatchKind rq ≠ .alarm by rw [hk]; decide), apply.restAfter, apply.ClusterReq.eff, hs]
       cases cc
       · ihave Hkv := apply.kvOwnPreO_false _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
         iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (fun B => iprop(Q ={⊤}=∗ E.Pk B ∗ Post)) _ (fun hv B => by
-          have hP := (Hcc.2 hv rfl (Or.inl (by unfold apply.clusterRq; rw [hk]; simp))).1
+          have hP := (Hcc.2 hv rfl (Or.inl (by unfold apply.restWrRq; rw [hk]; simp))).1
           simp only [apply.clusterClV]; rw [hP]; exact backend.rbCloseS_of_close _ _ _ _ _ _ _)
         iapply apply.kvOwnPre_mPreV (rq := rq) (T := T) (hnc := by rw [hk]; decide) (hnl := by rw [hk]; decide) (hkeep := fun _ => apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
         iframe Hkv Hres
       · ihave Hkv := apply.kvOwnPreO_true _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
-        iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (apply.clusterCl E rq rs Q Post) _ (fun hv B => by
+        iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (apply.restWrCl E rq rs Q Post) _ (fun hv B => by
           subst hv; rw [hcl B]; try exact .rfl)
         iapply apply.kvOwnPreC_mPreV
         iframe Hkv Hres
@@ -493,20 +506,20 @@ theorem apply.uberApplier.dispatch.wp_proof
       · isplitr
         · ipureintro; rfl
         iframe HR
-        ipureintro; exact apply.restReqOk_attr rq rs x Hrr hk hs
+        ipureintro; exact apply.restReqOk_attr rq rs x Hrr.1 hk hs
       iframe HFS HRO
       -- (I-L; D67 lead 24) the installed writer's close (`cc`), or the ordinary one where `E.PrB` is trivial
-      have hcl : ∀ B, apply.clusterCl E rq rs Q Post B = apply.clusterClV true E (apply.ClusterReq.attr x) rs Q Post B := fun B => by
-        simp [apply.clusterCl, apply.clusterClV, apply.restAfter, apply.ClusterReq.eff, zClusterVersionSet, hs]
+      have hcl : ∀ B, apply.restWrCl E rq rs Q Post B = apply.clusterClV true E (apply.ClusterReq.attr x) rs Q Post B := fun B => by
+        simp [apply.restWrCl, apply.clusterClV, apply.restWrBkts_cluster (show dispatchKind rq ≠ .alarm by rw [hk]; decide), apply.restAfter, apply.ClusterReq.eff, zClusterVersionSet, hs]
       cases cc
       · ihave Hkv := apply.kvOwnPreO_false _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
         iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (fun B => iprop(Q ={⊤}=∗ E.Pk B ∗ Post)) _ (fun hv B => by
-          have hP := (Hcc.2 hv rfl (Or.inl (by unfold apply.clusterRq; rw [hk]; simp))).1
+          have hP := (Hcc.2 hv rfl (Or.inl (by unfold apply.restWrRq; rw [hk]; simp))).1
           simp only [apply.clusterClV]; rw [hP]; exact backend.rbCloseS_of_close _ _ _ _ _ _ _)
         iapply apply.kvOwnPre_mPreV (rq := rq) (T := T) (hnc := by rw [hk]; decide) (hnl := by rw [hk]; decide) (hkeep := fun _ => apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
         iframe Hkv Hres
       · ihave Hkv := apply.kvOwnPreO_true _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
-        iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (apply.clusterCl E rq rs Q Post) _ (fun hv B => by
+        iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (apply.restWrCl E rq rs Q Post) _ (fun hv B => by
           subst hv; rw [hcl B]; try exact .rfl)
         iapply apply.kvOwnPreC_mPreV
         iframe Hkv Hres
@@ -526,15 +539,17 @@ theorem apply.uberApplier.dispatch.wp_proof
     ipureintro; exact ⟨rfl, rfl⟩
   have zClusterMemberAttrSet : rq.clusterMemberAttrSet = none := nCM.1 (by simpa using Hif)
   -- (I-L; D67 lead 24) no cluster save: the ordinary write resources (`ccOk`)
-  have hcc : cc = false := by
+  -- (#89 piece E) but for an alarm request, whose arm takes either form
+  have hccO : dispatchKind rq ≠ .alarm → cc = false := fun hna => by
     cases cc
     · rfl
-    · exact absurd (Hcc.1 rfl) (apply.not_clusterRq rq zClusterVersionSet zClusterMemberAttrSet)
-  subst hcc
-  ihave Hkv := apply.kvOwnPreO_false _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
+    · rcases Hcc.1 rfl with h | h | h
+      · exact absurd h (apply.dispatchKind_ne_ver zClusterVersionSet)
+      · exact absurd h (apply.dispatchKind_ne_attr zClusterMemberAttrSet)
+      · exact absurd h hna
   -- (D22, 2026-10-23) no other request changes the rest buckets
-  ihave HRO : iprop(E.RO (apply.restAfter rq v3 rs)) $$ [HRO]
-  · rw [apply.restAfter_other rq v3 rs zClusterVersionSet zClusterMemberAttrSet]; iexact HRO
+  -- (#89 step 3 P2) only the alarm requests, with `v3`, change them besides: each arm turns `HRO`'s
+  -- `rs` into `restAfter rq v3 rs` itself (`grant_same`; `restAfter_kind`, `restAfter_alarm`)
   wp_if_destruct
   · -- DowngradeInfoSet (D22, 2026-10-23: not admitted, `rqOk`)
     have hl : lDI ≠ null := by simpa using Hif
@@ -557,7 +572,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     iapply HΦ
     claim_fin
     iframe HFS
-    ihave ⟨Hkv, Hrt, HPP⟩ := apply.kvOwnPre_kvOwn v3 E _ _ _ log _ Pre Q Post $$ Hkv
+    ihave ⟨Hkv, Hrt, HPP⟩ := apply.kvOwnPreO_kvOwn _ v3 E _ _ _ log _ rs Pre Q Post $$ Hkv
     ihave HPP : iprop(cPost v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false))) $$ [HPP]
     · iapply (apply.cPost_of_pre v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false)) ⟨by simp [hk], by noeff⟩); iexact HPP
     fin_same
@@ -573,7 +588,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     rw [apply.claimNext_false]
     iframe Hcl Hlr
     iframe HFS
-    ihave ⟨Hkv, Hrt, Hc⟩ := apply.kvOwnPre_kvOwn false E _ _ _ log _ Pre Q Post $$ Hkv
+    ihave ⟨Hkv, Hrt, Hc⟩ := apply.kvOwnPreO_kvOwn _ false E _ _ _ log _ rs Pre Q Post $$ Hkv
     ihave Hres := apply.chainResAny_of _ _ _ $$ Hres
     iframe Htt Hrt Hres
     rw [apply.dispatchCrev_noV3]
@@ -581,17 +596,18 @@ theorem apply.uberApplier.dispatch.wp_proof
     iexists (GoInterface.ok ai), c, (Outcome.applied log false)
     simp only [apply.Outcome.logAfter]
     iframe Ha Hs Hkv
+    try (isplitr; (ileft; ipureintro; simp))
     grant_same
     isplitl [Hc]
     · simp only [apply.cPost, Bool.false_eq_true, ↓reduceIte]; iexact Hc
     isplitr
-    · ipureintro; simp [apply.kvFloorOk, apply.dispatchStepCl, apply.claimSkips, apply.dispatchStep, apply.chainAfter, hpre]
+    · ipureintro; simp [apply.kvFloorOk, apply.dispatchStepCl, apply.claimSkips, apply.dispatchStep, apply.chainAfterAt, hpre]
     isplitl []
     · iintro %h; cases h
     isplitl []
     · iapply apply.grantRes_null
     isplitl []
-    · iapply apply.revokeAnsR_null
+    · iapply apply.opAnsR_null
     isplitl []
     · iapply apply.resTrace_null
     simp only [apply.dispatchResult, hpre, Bool.false_eq_true, _root_.or_self, ↓reduceIte]
@@ -604,8 +620,9 @@ theorem apply.uberApplier.dispatch.wp_proof
   · simp only [↓reduceIte]; iexact HSp
   ihave #Hcp := apply.certPreV_true E c rq log $$ Hcp
   -- (R2d'a A3, 2026-11-06, DRAFT) the premises only the `v3` cases read, at `v3 = true`
+  have Hmd := Hok.2.2.2 rfl
   have Hok : apply.rqOk E.lm log rq ∧ apply.dispatchOk E.authOn rq ∧ apply.cmpAdmit log rq :=
-    ⟨Hok.1, Hok.2.1, Hok.2.2 rfl⟩
+    ⟨Hok.1, Hok.2.1, Hok.2.2.1 rfl⟩
   ihave #Hcpr := Hcpr $$ %rfl
   ihave #Hgp := Hgp $$ %rfl
   ihave #HGf := HGf $$ %rfl
@@ -620,6 +637,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         apply.chainResAny c (GoInterface.ok ai) ∗ apply.cmpOwn E (apply.dispatchCrev c rq true crev) Ch.loan ∗
         ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
           structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
+          (⌜a' = GoInterface.ok ai ∧ c' = c⌝ ∨ (apply.applierSpecW E Ch c' a' ∗ apply.uberShape E p c' a')) ∗
           apply.kvOwn E (o.logAfter log) ∗
           apply.ltHalf E (apply.revokeIds rq true o (apply.grantIds rq true o T)) ∗
           apply.everOwn E (apply.grantIds rq true o U) ∗ apply.revokeOwn E rq ∗
@@ -627,10 +645,10 @@ theorem apply.uberApplier.dispatch.wp_proof
             (apply.grantRest t rq true o (apply.restAfter rq true rs)))) ∗
           ⌜apply.grantOutOk c rq true T o⌝ ∗
           apply.cPost true Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq true log crev T rs o) ∗
-          ⌜apply.dispatchStepCl cl c rq true log o ∧ apply.chainAfter rq true c c' ∧
-            apply.kvFloorOk rq true F log o ∧ a' = GoInterface.ok ai ∧ c' = c⌝ ∗
+          ⌜apply.dispatchStepCl cl c rq true log o ∧ apply.chainAfterAt rq true rs c c' ∧
+            apply.kvFloorOk rq true F log o⌝ ∗
           (∀ _ : true = true, apply.chainClass E.authMode info c rq o) ∗
-          apply.grantRes E rq o «$r0_ptr» ∗ apply.revokeAnsR E rq T «$r0_ptr» ∗
+          apply.grantRes E rq o «$r0_ptr» ∗ apply.opAnsR E rq T rs «$r0_ptr» ∗
           apply.resTrace «$r0_ptr» ∗ apply.dispatchResult rq true log skip «$r0_ptr» o))
     with [a r ar op «$r0» Hres Ha Hkv Htt Hco HLt HEv HRO Hrv Hcl Hlr Hlw Hle Hge]
   · -- Range
@@ -640,14 +658,17 @@ theorem apply.uberApplier.dispatch.wp_proof
     have hk : dispatchKind rq = .range := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, hs]
     have hok := Hok.1
     simp only [rqOk, hk] at hok
-    ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn true E _ _ _ log _ Pre Q Post $$ Hkv
-    wp_apply HRange $$ %lRa %rq %x %log %info [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
+    ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPreO_kvOwn _ true E _ _ _ log _ rs Pre Q Post $$ Hkv
+    have Hno := Hmd (apply.not_claimSkips_kind (by rw [hk]; decide)) (Or.inl (by rw [hk]; rfl))
+    ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).2 $$ Htt
+    wp_apply HRange $$ %lRa %rq %x %log %info %(E.γlv, E.γlv, E.γlv) [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
     · iframe Htt
       iunfold apply.rangePre
       isplitr
       · ipureintro; exact ⟨hs, hk, hok x hs⟩
       iframe HR
       iframe
+    ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).1 $$ Htt
     iunfold apply.rangePost at Hpost
     icases Hpost with ⟨%oc, %Hst, Hans, Hkv, Hres, #Hcls⟩
     ihave ⟨Hans, #HeI⟩ := apply.keep_errIs (apply.rangeOutcomeIs_errIs _ _ _ _ _) $$ [$Hev $Hans]
@@ -665,13 +686,17 @@ theorem apply.uberApplier.dispatch.wp_proof
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nPu.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HPu
     have hk : dispatchKind rq = .put := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, hs]
+    ord_kv
     have hok := Hok.1
     simp only [rqOk, hk] at hok
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     ihave ⟨Hmp, HLt⟩ := apply.putPre_of_mPre E _ c _ info lPu rq x log Pre Q Post T Hwin.1 Hwin.2 ⟨hs, hk, hok.1, hok.2 _ hs⟩
       $$ [$HR $Hcp $Hmp $HLt]
-    wp_apply HPut $$ %lPu %rq %x %log %F %Pre %Q %Post %info [Htt Hmp] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
+    have Hno := Hmd (apply.not_claimSkips_kind (by rw [hk]; decide)) (Or.inl (by rw [hk]; rfl))
+    ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).2 $$ Htt
+    wp_apply HPut $$ %lPu %rq %x %log %F %Pre %Q %Post %info %(E.γlv, E.γlv, E.γlv) [Htt Hmp] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
     · iframe Htt HF Hmp
+    ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).1 $$ Htt
     iunfold apply.kvPostF at Hpost
     icases Hpost with ⟨%oc, %Hst, Hans, Hkv, Hres, HPP, #Hcls, -⟩
     ihave Hkv := apply.kvOwn_of_atP E _ _ $$ Hkv
@@ -686,11 +711,14 @@ theorem apply.uberApplier.dispatch.wp_proof
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nDe.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HDe
     have hk : dispatchKind rq = .deleteRange := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, hs]
+    ord_kv
     have hok := Hok.1
     simp only [rqOk, hk] at hok
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
-    wp_apply HDel $$ %lDe %rq %x %log %F %Pre %Q %Post %info [Htt Hmp] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
+    have Hno := Hmd (apply.not_claimSkips_kind (by rw [hk]; decide)) (Or.inl (by rw [hk]; rfl))
+    ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).2 $$ Htt
+    wp_apply HDel $$ %lDe %rq %x %log %F %Pre %Q %Post %info %(E.γlv, E.γlv, E.γlv) [Htt Hmp] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
     · iframe Htt HF
       iunfold apply.deletePre
       isplitr
@@ -701,6 +729,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       cases hlg : E.lg
       · rw [Hwin.2 hlg]; exact apply.winTgt_none _ _ _
       · exact Hwin.1 hlg
+    ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).1 $$ Htt
     iunfold apply.kvPostF at Hpost
     icases Hpost with ⟨%oc, %Hst, Hans, Hkv, Hres, HPP, #Hcls, -⟩
     ihave Hkv := apply.kvOwn_of_atP E _ _ $$ Hkv
@@ -714,16 +743,26 @@ theorem apply.uberApplier.dispatch.wp_proof
     have hl : lTx ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nTx.2 h))
     have hk : dispatchKind rq = .txn := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, hs]
+    ord_kv
     have hok := Hok.1
     simp only [rqOk, hk] at hok
     obtain ⟨hok, hz⟩ := hok
-    ihave #HTx := apply.optReqIs_txnW lTx rq hz $$ HTx
+    -- (#89 step 3) the wire transaction, for `txnPre`
+    obtain ⟨tw, hsw⟩ : ∃ tw, rq.txnW = some tw := by
+      cases h : rq.txnW with
+      | none => rw [← apply.IRRModel.txnW_map, h] at hs; cases hs
+      | some tw => exact ⟨tw, rfl⟩
+    ihave #HRw := apply.optReqIs_some _ _ _ _ hsw $$ HTx
+    ihave #HTx := apply.optReqIs_txnW lTx rq (fun tw h => (hz tw h).1) $$ HTx
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HTx
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     ihave ⟨Hmp, HLt⟩ := apply.txnPre_of_mPre E _ c _ info lTx rq x log Pre Q Post T Hwin.1 Hwin.2
-      (hok x hs).2.2.1 ⟨hs, hk, (hok x hs).1, (hok x hs).2.1, (hok x hs).2.2.2⟩ $$ [$HR $Hcp $Hmp $HLt]
-    wp_apply HTxn $$ %lTx %skip %rq %x %log %F %Pre %Q %Post %info [Htt Hmp] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
+      (hok x hs).2.2.1 ⟨hs, hk, (hok x hs).1, (hok x hs).2.1, (hok x hs).2.2.2⟩ tw hsw $$ [$HR $Hcp $HRw $Hmp $HLt]
+    have Hno := Hmd (apply.not_claimSkips_kind (by rw [hk]; decide)) (Or.inl (by rw [hk]; rfl))
+    ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).2 $$ Htt
+    wp_apply HTxn $$ %lTx %skip %rq %x %log %F %Pre %Q %Post %info %(E.γlv, E.γlv, E.γlv) [Htt Hmp] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
     · iframe Htt HF Hmp
+    ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).1 $$ Htt
     iunfold apply.kvPostF at Hpost
     icases Hpost with ⟨%oc, %Hst, Hans, Hkv, Hres, HPP, #Hcls, -⟩
     ihave Hkv := apply.kvOwn_of_atP E _ _ $$ Hkv
@@ -738,6 +777,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nCo.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HCo
     have hk : dispatchKind rq = .compaction := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, hs]
+    ord_kv
     have hadm : apply.cmpAdmitRev log x := Hok.2.2 hk x hs
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreCmp E _ c _ info _ log _ Pre Q Post x hk hs
       (apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
@@ -769,12 +809,13 @@ theorem apply.uberApplier.dispatch.wp_proof
     iexists (GoInterface.ok ai), c, (apply.cmpOutcome c log)
     rw [apply.cmpOutcome_logAfter]
     iframe Ha Hs Hkv
+    try (isplitr; (ileft; ipureintro; simp))
     grant_same
     isplitl [HPP]
     · cpost_fin
     isplitr
     · ipureintro
-      refine ⟨?_, Or.inl rfl, ?_, rfl, rfl⟩
+      refine ⟨?_, apply.chainAfterAt_other (by simp [hk]), ?_⟩
       · refine apply.dispatchStepCl_of (apply.not_claimSkips_kind (by simp [hk])) ?_; simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind, Bool.false_eq_true,
           _root_.or_self, ↓reduceIte]
         exact apply.chainStep_cmpOutcome rq hk log c
@@ -784,7 +825,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     isplitl []
     · iapply (apply.grantRes_not_grant _ _ _ _ (by simp [hk]))
     isplitl []
-    · iapply (apply.revokeAnsR_not_revoke _ _ _ _ (by simp [hk]))
+    · iapply (apply.opAnsR_other _ _ _ _ _ (by simp [hk]) (by simp [hk]))
     isplitl [Htrc]
     · iapply apply.resTrace_of $$ H0; iexact Htrc
     simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
@@ -805,6 +846,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nLG.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HLG
     have hk : dispatchKind rq = .leaseGrant := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, hs]
+    ord_kv
     -- (the lease-grant stage, 2.10) admitted where the cluster grants; the chain's grant triple
     have hok := (apply.rqOk_leaseGrant _ _ _ hk).1 Hok.1
     iunfold apply.grantPermRq at Hgp
@@ -825,6 +867,8 @@ theorem apply.uberApplier.dispatch.wp_proof
     ihave Htransfer := Htransfer $$ %x %hs
     iunfold apply.grantPayload at Hge
     ihave Hge := Hge $$ %x %hs
+    ihave HRO : iprop(E.RO (apply.restAfter rq true rs)) $$ [HRO]
+    · rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]) (by simp [hk])]; iexact HRO
     wp_apply HGrant $$ %lLG %rq %x %log %T %(apply.restAfter rq true rs) %U %cl %Pre %Q %Post %info
       [Htt HLt HRO Hmp HEv HLE Hge Htransfer] as %resp %err ⟨Htt, %o, Hpost⟩
     · iframe Htt
@@ -850,6 +894,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     iexists (GoInterface.ok ai), c, o
     rw [hlog, apply.revokeIds_nonRevoke _ _ _ _ (by simp [hk])]
     iframe Ha Hs Hkv HLt HEv Hrv
+    try (isplitr; (ileft; ipureintro; simp))
     icases HRO with ⟨%t, %Htt, HRO⟩
     isplitl [HRO]
     · iexists t
@@ -860,12 +905,12 @@ theorem apply.uberApplier.dispatch.wp_proof
     · ipureintro
       intro _ _ g hg
       rw [hs] at hg; cases hg
-      exact Hst.2.1.trans Hst.2.2
+      exact Hst.2.2
     isplitl [HPP]
     · cpost_fin
     isplitr
     · ipureintro
-      refine ⟨?_, Or.inl rfl, ?_, rfl, rfl⟩
+      refine ⟨?_, apply.chainAfterAt_other (by simp [hk]), ?_⟩
       · refine apply.dispatchStepCl_of (apply.not_claimSkips_kind (by simp [hk])) ?_; rw [apply.dispatchStep, if_neg (by simp [hk, apply.preV3Kind]), if_pos (Or.inr hk)]
         exact Hst.1
       · simp [apply.kvFloorOk, apply.isFloorKind, hk]
@@ -879,9 +924,9 @@ theorem apply.uberApplier.dispatch.wp_proof
       isplitl [Hans]
       · iexact Hans
       iframe HlE
-      ipureintro; exact Hst.2.1.mp
+      ipureintro; exact Hst.2.1
     isplitl []
-    · iapply (apply.revokeAnsR_not_revoke _ _ _ _ (by simp [hk]))
+    · iapply (apply.opAnsR_other _ _ _ _ _ (by simp [hk]) (by simp [hk]))
     isplitl []
     · iapply apply.resTrace_of $$ H0; iapply apply.traceRes_null
     simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
@@ -899,6 +944,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nLR.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HLR
     have hk : dispatchKind rq = .leaseRevoke := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, hs]
+    ord_kv
     -- (the lease-expiry plan's X7) admitted at the revocable mode: the chain's revocation triple,
     -- with the range deleter, the live set's half `T` and the rest buckets
     have hok : E.lm = .revocable ∧ putOk log ∧ (mvcc.stateAfter log).length ≤ 2 ^ 62 := by
@@ -938,6 +984,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         iexists (GoInterface.ok ai), c, (Outcome.rejected .notPrimary)
         simp only [apply.Outcome.logAfter]
         iframe Ha Hs Hkv
+        try (isplitr; (ileft; ipureintro; simp))
         isplitl [HLt]
         · rw [apply.grantIds_rejected, apply.revokeIds_rejected]; iexact HLt
         isplitl [HEv]
@@ -948,7 +995,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         · iexists (apply.grantTTLW rq)
           isplitr
           · ipureintro; exact ⟨apply.grantTTLOk_w rq, apply.grantTTLMt_rejected _ _ _ _ _⟩
-          rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]), apply.grantRest_rejected,
+          rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]) (by simp [hk]), apply.grantRest_rejected,
             apply.revokeRest_rejected]
           iexact HRO
         isplitr
@@ -960,18 +1007,18 @@ theorem apply.uberApplier.dispatch.wp_proof
           exact ⟨by first | rfl | trivial, apply.dispatchCrev_nonCmp _ _ _ _ (by simp [hk]),
             by rw [apply.grantIds_rejected, apply.revokeIds_rejected],
             fun t => by
-              rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]), apply.grantRest_rejected,
+              rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]) (by simp [hk]), apply.grantRest_rejected,
                 apply.revokeRest_rejected]⟩
         isplitr
         · ipureintro
-          refine ⟨?_, Or.inl rfl, by simp [apply.kvFloorOk, apply.isFloorKind, hk], by first | rfl | trivial, by first | rfl | trivial⟩
+          refine ⟨?_, apply.chainAfterAt_other (by simp [hk]), by simp [apply.kvFloorOk, apply.isFloorKind, hk]⟩
           unfold apply.dispatchStepCl; rw [if_pos hsk]
         isplitl []
         · iintro %_; iapply (apply.chainClass_nonKV _ _ _ _ _ (by rw [hk]; rfl))
         isplitl []
         · iapply (apply.grantRes_not_grant _ _ _ _ (by simp [hk]))
         isplitl []
-        · iunfold apply.revokeAnsR
+        · iunfold apply.opAnsR
           rw [if_pos ⟨hk, hn⟩]
           iexists _
           iframe H0
@@ -1009,7 +1056,11 @@ theorem apply.uberApplier.dispatch.wp_proof
       ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
       ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
       wp_auto
-      wp_apply HRev $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info
+      have Hno := Hmd hns (Or.inr hk)
+      ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).2 $$ Htt
+      ihave HRO : iprop(E.RO (apply.restAfter rq true rs)) $$ [HRO]
+      · rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]) (by simp [hk])]; iexact HRO
+      wp_apply HRev $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info %(E.γlv, E.γlv, E.γlv)
         [Htt Hmp Hrdat HLt HRO] as %resp %err ⟨Hpost, Htt⟩
       · iframe Htt
         iunfold apply.revokePre
@@ -1025,6 +1076,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         cases hlg : E.lg
         · rw [Hwin.2 hlg]; exact apply.winTgt_none _ _ _
         · exact Hwin.1 hlg
+      ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).1 $$ Htt
       iunfold apply.kvPost at Hpost
       icases Hpost with ⟨%oc, %Hst, ⟨Hans, HRa⟩, Hkv, Hres, HPP, #Hcls, -⟩
       iunfold apply.revokeResAfter at HRa
@@ -1037,6 +1089,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       iframe Hco
       iexists (GoInterface.ok ai), c, oc
       iframe Ha Hs Hkv
+      try (isplitr; (ileft; ipureintro; simp))
       isplitl [HLt]
       · rw [apply.grantIds_nonGrant _ _ _ _ (by simp [hk])]; iexact HLt
       isplitl [HEv]
@@ -1059,13 +1112,13 @@ theorem apply.uberApplier.dispatch.wp_proof
           refine ⟨hN.1, apply.dispatchCrev_nonCmp _ _ _ _ (by simp [hk]), ?_, fun t => ?_⟩
           · rw [apply.grantIds_nonGrant _ _ _ _ (by simp [hk])]; exact hN.2.1
           · have h2 := hN.2.2
-            rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk])] at h2
+            rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]) (by simp [hk])] at h2
             rw [apply.grantRest_nonGrant _ _ _ _ _ (by simp [hk]),
-              apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk])]
+              apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]) (by simp [hk])]
             exact h2
       isplitr
       · ipureintro
-        refine ⟨?_, Or.inl rfl, by simp [apply.kvFloorOk, apply.isFloorKind, hk], rfl, rfl⟩
+        refine ⟨?_, apply.chainAfterAt_other (by simp [hk]), by simp [apply.kvFloorOk, apply.isFloorKind, hk]⟩
         refine apply.dispatchStepCl_of hns ?_
         simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind,
           Bool.false_eq_true, _root_.or_self, ↓reduceIte]
@@ -1075,7 +1128,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       isplitl []
       · iapply (apply.grantRes_not_grant _ _ _ _ (by simp [hk]))
       isplitl [Hra]
-      · iunfold apply.revokeAnsR
+      · iunfold apply.opAnsR
         rw [if_pos ⟨hk, hn⟩]
         iexists _
         iframe H0
@@ -1099,6 +1152,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nLP.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HLP
     have hk : dispatchKind rq = .leasePrimary := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, hs]
+    ord_kv
     iunfold apply.leasePrimaryIs at HR
     icases HR with ⟨-, #HRm⟩
     iunfold apply.lpOk at Hlp
@@ -1156,31 +1210,94 @@ theorem apply.uberApplier.dispatch.wp_proof
     simp only [rqOk, hk] at hok
   have zLeaseCheckpoint : rq.leaseCheckpoint = none := nLC.1 (by simpa using Hif)
   wp_if_destruct
-  · -- Alarm: an alarm read (#98 Alarm GET, 2026-12-19: `rqOk` admits only `GET`; D22, 2026-10-23: a writer
-    -- would take `AEnv.RW`), the store read under the rest resource
+  · -- Alarm (#98 Alarm GET, 2026-12-19; #89 step 3 P2, coordinator-E #89 7601834417, and piece E): the uber-applier's
+    -- (`uberApplier.Alarm`), at the alarm bucket's set `S` (`restAlarmOk`); the chain it leaves (`chainAfterAt`), the
+    -- rest state `restAlarm` (`restAfter_alarm`), the reply `S`'s (`opAnsR`)
     have hl : lAl ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nAl.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HAl
     have hk : dispatchKind rq = .alarm := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, hs]
-    have hok := Hok.1
-    simp only [rqOk, hk] at hok
-    obtain ⟨-, -, -, x', hx', hget⟩ : alarmGetKindOk rq := hok
-    rw [hs] at hx'
-    cases hx'
-    ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn true E _ _ _ log _ Pre Q Post $$ Hkv
-    have hA := hAlarm E Ch p opts c (GoInterface.ok ai) lAl x true (apply.restAfter rq true rs) log Pre Q Post info
-    simp only [↓reduceIte] at hA
-    wp_apply hA $$ [$Ha $HRO] as %resp %err ⟨HRO, %Herr, Hresp, Ha⟩
-    · iframe #; ipureintro; exact hget
+    obtain ⟨S, hN, hS⟩ := Hrr.2 rfl hk
+    have hact : apply.alarmActOk x := by
+      have hok := Hok.1
+      simp only [rqOk, hk] at hok
+      obtain ⟨-, -, -, x', hx', hget⟩ : alarmKindOk rq := hok
+      rw [hs] at hx'; cases hx'
+      exact hget
+    ihave Hmp : apply.mPreV true E c (GoInterface.ok ai) info log Pre Q Post (apply.alarmCl E x rs Q Post) $$ [Hkv Hres]
+    · -- the installed writer's close (`cc`), or the ordinary one where `E.PrB` is trivial
+      cases cc
+      · ihave Hkv := apply.kvOwnPreO_false _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
+        iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (fun B => iprop(Q ={⊤}=∗ E.Pk B ∗ Post)) _ (fun _ B => by
+          have hP := (Hcc.2 rfl rfl (Or.inl (Or.inr (Or.inr hk)))).1
+          simp only [apply.alarmCl]; rw [hP]; exact backend.rbCloseS_of_close _ _ _ _ _ _ _)
+        iapply apply.kvOwnPre_mPreV (rq := rq) (T := T) (hnc := by rw [hk]; decide) (hnl := by rw [hk]; decide) (hkeep := fun _ => apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
+        iframe Hkv Hres
+      · ihave Hkv := apply.kvOwnPreO_true _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
+        iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (apply.restWrCl E rq rs Q Post) _ (fun _ B => by
+          simp only [apply.restWrCl, apply.alarmCl]
+          rw [apply.restWrBkts_alarm hk, apply.restAfter_alarm rq x rs hk hs]; try exact .rfl)
+        iapply apply.kvOwnPreC_mPreV
+        iframe Hkv Hres
+    wp_apply (hAlarm E Ch p opts c (GoInterface.ok ai) lAl x rs S log Pre Q Post info) $$ [Ha Htt Hmp HRO]
+      as %resp %err ⟨Htt, Hpost, Hrt, %Herr, Hrsp, %a', %c', Ha', #Hs', #Hdj, HRO, %Hch⟩
+    · iframe Ha Htt Hmp HRO
+      iframe #
+      ipureintro; exact ⟨hact, hN, hS⟩
     subst Herr
     ihave #HeI : (applyErrIs GoInterface.nil : IProp GF) $$ []
     · iapply applyErrIs_nil
     join_ar
-    ihave HPP : iprop(Post ∨ (Pre ∗ ⌜True⌝)) $$ [HPre]
-    · iright; iframe HPre
-    fin_same
-    iexists resp; iframe Hresp; ipureintro; simp
+    iunfold apply.mPostF at Hpost
+    icases Hpost with ⟨Hkv, Hres, HPP⟩
+    ihave HPP : apply.cPost true Pre Post
+        (dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq true log crev T rs (Outcome.applied log false)) $$ [HPP]
+    · iapply (apply.cPost_mono true Pre Post _ _ (fun h => ⟨by simp [hk], apply.dispatchNoEff_rest _ _ _ _ _ _ _ _ rfl
+        (by rw [apply.restAfter_alarm _ _ _ hk hs]; exact h) (by simp [hk]) (by simp [hk]) (by simp [hk])⟩))
+      simp only [apply.cPost, ↓reduceIte]
+      iexact HPP
+    iframe Htt Hrt Hres
+    rw [apply.dispatchCrev_nonCmp c rq _ crev (by simp [hk])]
+    iframe Hco
+    iexists a', c', (Outcome.applied log false)
+    simp only [apply.Outcome.logAfter]
+    iframe Ha' Hs' Hdj Hkv
+    grant_same
+    isplitl [HPP]
+    · iexact HPP
+    isplitr
+    · ipureintro
+      refine ⟨?_, ?_, by simp [apply.kvFloorOk, apply.isFloorKind, hk]⟩
+      · simp [apply.dispatchStepCl, apply.claimSkips, apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind, apply.Outcome.logAfter]
+      · unfold apply.chainAfterAt
+        rw [if_pos ⟨rfl, hk⟩]
+        refine ⟨x, S, hs, hS, ?_⟩
+        rcases Hch with ⟨h1, h2, h3, -⟩ | h
+        · exact Or.inl ⟨h1, h2, h3⟩
+        · exact Or.inr ⟨h.1, by rw [HcE]; exact h.2⟩
+    isplitl []
+    · iintro %_; iapply (apply.chainClass_nonKV _ _ _ _ _ (by rw [hk]; rfl))
+    isplitl []
+    · iapply (apply.grantRes_not_grant _ _ _ _ (by simp [hk]))
+    isplitl [Hrsp]
+    · iunfold apply.opAnsR
+      rw [if_neg (fun h => by rw [hk] at h; cases h.1), if_pos ⟨hk, hn⟩]
+      iexists _, x, S, resp
+      iframe H0 Hrsp
+      ipureintro; exact ⟨hs, hN, hS, rfl, rfl⟩
+    isplitl []
+    · iapply apply.resTrace_of $$ H0
+      iapply apply.traceRes_null
+    simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.true_or, _root_.or_true, ↓reduceIte]
+    iframe %hn
+    iexists _
+    iframe H0
+    isplitl; rotate_left
+    · iexact HeI
+    simp only [apply.dispatchAnswer, hk]
+    ipureintro; exact ⟨⟨resp, rfl⟩, by first | rfl | trivial⟩
   have zAlarm : rq.alarm = none := nAl.1 (by simpa using Hif)
+  obtain rfl : cc = false := hccO (apply.dispatchKind_ne_alarm zAlarm)
   wp_if_destruct
   · -- Authenticate (D22, 2026-10-23: not admitted, `rqOk`)
     have hl : lAu ≠ null := by simpa using Hif
@@ -1220,7 +1337,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       · exact absurd (nAS.2 h) hl
       · rfl
     have hk : dispatchKind rq = .authStatus := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, hs]
-    ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn true E _ _ _ log _ Pre Q Post $$ Hkv
+    ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPreO_kvOwn _ true E _ _ _ log _ rs Pre Q Post $$ Hkv
     wp_apply HStatus $$ %log %info [Htt Hkv Hres] as %resp %err ⟨Htt, Hkv, Hres, #HeI, %Hrn, #Hro⟩
     · iframe
     join_ar
@@ -1351,7 +1468,7 @@ theorem apply.uberApplier.dispatch.wp_proof
   iintro Hj
   imod Hj with ⟨%resp, %err, %physc, %trace, %opS, a, r, ar, op, %Hop, #H0, #HeI, Hpost⟩
   -- (#81 F1) the reply lent to the warnings (`apply.warnLend_uber`), and back
-  icases Hpost with ⟨Hqc, Hql, Hq1, Hq2, Hq3, Hq4, %a', %c', %o, Hq5, Hq6, Hq7, Hq8, Hq9, Hq10, Hq11, Hq12, Hq13,
+  icases Hpost with ⟨Hqc, Hql, Hq1, Hq2, Hq3, Hq4, %a', %c', %o, Hq5, Hq6, Hq6b, Hq7, Hq8, Hq9, Hq10, Hq11, Hq12, Hq13,
     Hq14, Hq15, Hgr, Hrv, Hq16, Hdr⟩
   icases apply.warnLend_uber (T := T) hWL E rq log skip «$r0_ptr» o _ E.lm Hok.1 Hok.2.1.1 $$ [$H0 $Hgr $Hrv $Hdr]
     with ⟨%Pw, HPw, #Hdw, Hbw⟩

@@ -10,6 +10,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiLemmas
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Range
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVRead
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__doSerialize
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthDerive
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__KV
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__GetKey
@@ -187,15 +188,20 @@ theorem rangeErrOut_of_result (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     ipureintro
     exact ⟨hl.1, hl.2.1, hl.2.2.1, hl.2.2.2.1, hl.2.2.2.2.1, hl.2.2.2.2.2, H.1, H.2.1⟩
 
-/-- An auth check's error identified (`rangeErrOut`'s auth case). -/
+/-- An auth check's error identified (`rangeErrOut`'s auth case; or `ErrStopped`, of a closed auth store). -/
 theorem rangeErrOut_auth (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (err : GoInterface) :
-    authApplyErrIs (GF := GF) err ⊢ rangeErrOut E γr c F o Q err := by
-  iunfold authApplyErrIs
-  iintro ⟨-, #H⟩
-  iunfold rangeErrOut
-  iright; iright; ileft
-  iexact H
+    apply.authChkErrIs (GF := GF) E.authMode err ⊢ rangeErrOut E γr c F o Q err := by
+  iunfold apply.authChkErrIs
+  iunfold apply.authCheckOut
+  iintro ⟨-, (⟨#H, -⟩ | #H)⟩
+  · iunfold rangeErrOut
+    iright; iright; ileft
+    iexact H
+  · ihave #H' := readErrIs_of_authStopped _ _ $$ H
+    iunfold rangeErrOut
+    iright; iright; iright; ileft
+    iexact H'
 
 /-- The read index's error identified (`rangeErrOut`'s read case). -/
 theorem rangeErrOut_read (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
@@ -291,7 +297,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
       txn.rangeResult respv errv log (W64 ((log.length : Int) - 1)) crev o true ∗
       txn.rangeHdr respv errv ∗ txn.rangeRtIf respv errv ∗ (∃ te, traceutil.ownTrace trc te))
     (fun info => apply.rangeClassFrom E.authMode nA info o)
-    (fun info err => auth.permRefusalM E.authMode nA info o.key e .read err) trc false nA)
+    (fun info err => iprop(auth.permRefusalM E.authMode nA info o.key e .read err ∨ auth.authStopped E.authMode err)) trc false nA)
       $$ [resp err Hsr Hlr Hown0 Hard] as %serr Hds
   · iframe #
     isplitr
@@ -303,13 +309,16 @@ local macro "range_tailOn" : tactic => `(tactic| (
       iapply HIRP $$ [Ha Hard]
       · iframe Ha Hks Hes Hard; ipureintro; exact Hkb
       inext
-      iintro %perr ⟨Ha, -, -, Hard, #HpE0, #Hpv, #Hpr⟩
-      ihave #HpE := authApplyErrIs_apply perr $$ HpE0
+      iintro %perr ⟨Ha, -, -, Hard, #HpC⟩
+      ihave ⟨#HpE0, #Hpv0, #Hpr0⟩ := apply.authCheckOut_split _ _ _ $$ HpC
       wp_auto
       iapply HΦ'
-      iframe Ha Hard HGc HpE0
+      iframe Ha Hard HGc
+      isplitr
+      · rw [hM]; iexact HpE0
       isplitr
       · iintro %Hpn
+        ihave ⟨#Hpv, -⟩ := Hpv0 $$ %Hpn
         subst Hpn
         ihave %Hel := ownSlice_len _ _ _ $$ Hes
         unfold apply.rangeClassFrom
@@ -321,7 +330,9 @@ local macro "range_tailOn" : tactic => `(tactic| (
           iexact Hpv
       · iintro %_
         rw [Ho, hM]; simp only [txn.rangeOpOf.proj_key]
-        iexact Hpr
+        icases Hpr0 with (⟨-, #Hpr⟩ | #Hs)
+        · ileft; iexact Hpr
+        · iright; iexact Hs
     isplitr
     · iintro !> %Φ' ⟨⟨Hresp, Herr, Hsr, Hlr⟩, Hown0, -⟩ HΦ'
       wp_auto
@@ -482,13 +493,25 @@ local macro "range_tailOn" : tactic => `(tactic| (
       ihave #HsWA := rangeWhy_of_serialWhy s E.authMode nA nA (Nat.le_refl _) _ o e he (GoInterface.ok sei)
         (by intro h; cases h) $$ HsW
       -- (error reasons, 2026-12-22) the refusal's reason at the check's own bound `nA`, past the read's floor
-      ihave #HsR := rangeRefuseWhy_intro s E.authMode γr c n nA HnA _ o (GoInterface.ok sei) $$ []
-      · iframe HpubA HsWA
-        rw [hM]; imodintro; iexact Hfl
-      ihave #HsW1 := rangeWhy_mono s E.authMode n nA HnA _ o _ $$ HsWA
+      -- (#102 item 6) `ErrStopped` is no permission error
+      ihave #HsR : rangeRefuseWhy (GF := GF) s E.authMode γr c n tok o (GoInterface.ok sei) $$ []
+      · icases HsWA with (#HsWA | #HsWA)
+        · iapply rangeRefuseWhy_intro s E.authMode γr c n nA HnA
+          iframe HpubA HsWA
+          rw [hM]; imodintro; iexact Hfl
+        · iapply rangeRefuseWhy_read s E.authMode γr c n tok o _ (by intro h; cases h) $$ []
+          · iframe #
+          iapply readErrIs_of_authStopped $$ HsWA
       ihave #HsW : rangeWhyOut (GF := GF) s E.authMode n tok o (GoInterface.ok sei) $$ []
-      · unfold rangeWhyOut; ileft; iexact HsW1
-      ihave #HsX := rangeIndexWhy_of_why s E.authMode n tok o _ $$ HsW1
+      · iapply rangeWhyOut_of_whyStopped
+        icases HsWA with (#HsWA | #HsWA)
+        · ileft; iapply rangeWhy_mono s E.authMode n nA HnA _ o _ $$ HsWA
+        · iright; iexact HsWA
+      ihave #HsX : rangeIndexWhy (GF := GF) s E.authMode n tok o (GoInterface.ok sei) $$ []
+      · icases HsWA with (#HsWA | #HsWA)
+        · iapply rangeIndexWhy_of_why
+          iapply rangeWhy_mono s E.authMode n nA HnA _ o _ $$ HsWA
+        · iapply rangeIndexWhy_of_authStopped $$ HsWA
       icases Hg with (⟨⟨resp, err, Hsr, Hlr⟩, Hown0⟩ |
         ⟨%respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, #Hrti, Hown⟩)
       · wp_auto
@@ -508,7 +531,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
         isplitl [Hsr Hlr Hrr Hard]
         · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
         iright
-        ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
+        ihave #HsE1 := apply.authChkErrIs_apply _ _ $$ HsE
         ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
         iframe HsE1 HsO HsW HsX HsR
         ipureintro; exact ⟨rfl, by intro h; cases h⟩
@@ -519,7 +542,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
         isplitl [Hsr Hlr Hrr Hard]
         · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
         iright
-        ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
+        ihave #HsE1 := apply.authChkErrIs_apply _ _ $$ HsE
         ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
         iframe HsE1 HsO HsW HsX HsR
         ipureintro; exact ⟨rfl, by intro h; cases h⟩))
@@ -556,7 +579,7 @@ theorem EtcdServer.Range.wp_proof
     EtcdServer.Range.spec (GF := GF) (hG := hG) := by
   have hRange := txn.Range.spec_ctx hRange
   intro s E ρ γr c ctx cd tok r o ot te Q F n hany
-  wp_start as ⟨#Hsrv, #Hrd, #HaLb, #Hpub, Hcall, #Hctx, #Hlib, #HtokC, #Hct, Hto, #Hr, %Hvst, #Hdep, #HF⟩
+  wp_start as ⟨#Hsrv, #Hrd, #HaLb, #Hpub, Hcall, #Hctx, #Hlib, #HtokC, #Hct, Hto, #Hr, #HrC, %Hvst, #Hdep, #HF⟩
   imod machineClockLb_min with #Hmclk
   wp_auto
   wp_apply wp_with_defer as %defer defer

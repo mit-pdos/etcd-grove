@@ -47,7 +47,7 @@ variable [go_etcd_io.etcd.client.v3.experimental.recipes.Assumptions]
 
 /-- The writer uses the floor passed from RLock. On nil, the KV field supports
 the check in recipeWrite and the writer retains its key for Unlock. -/
-theorem wp_Lock_reader_check [π : NetProtoGS]
+theorem wp_Lock_reader_check [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [π : NetProtoGS]
     (cl : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (hauth : Γ.auth = false)
     (γ : KMNames) (hγ : γ.kv = Γ.kv) (hW : γ.W = recipeLog)
     (pfx rkey : GoString) (m : Loc) (rid wid h A : w64)

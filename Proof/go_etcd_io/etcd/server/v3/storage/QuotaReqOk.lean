@@ -174,5 +174,29 @@ theorem storage.quotaReqOk_M (t : go.GoType) (p : Loc) :
 
 end lemmas
 
+section quota
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **The `storage.Quota` `q`**: `Available` and `Cost` return, on the three request types. **A refusal is of a request
+that costs** (`storage/quota.go:126-134`: at cost zero `Available` answers `true` before it reads the backend's size); which
+requests that cost are refused is not said (the backend's size against the configured quota). (#89 piece H, 2026-12-24; until
+then `Available` returned `true`, under the premise that the run stays below its quota.) -/
+def apply.isQuota (q : GoInterface) : IProp GF :=
+  iprop(∃ qi : GoInterfaceOk, ⌜q = GoInterface.ok qi⌝ ∗
+    □ (∀ (t : go.GoType) (p : Loc) (rm : storage.QuotaReq), storage.quotaReqOkM t p rm -∗
+      {{ True }} (App (Val #(methods qi.ty go!"Available" qi.v)) (Val #(interface.mkOk t #p)))
+      {{ (b : Bool), RET #b; ⌜b = false → 0 < rm.cost⌝ }}) ∗
+    □ (∀ (t : go.GoType) (p : Loc) (rm : storage.QuotaReq), storage.quotaReqOkM t p rm -∗
+      {{ True }} (App (Val #(methods qi.ty go!"Cost" qi.v)) (Val #(interface.mkOk t #p)))
+      {{ (c : w64), RET #c; True }}))
+
+instance apply.isQuota_persistent (q : GoInterface) : Persistent (apply.isQuota (GF := GF) q) := by
+  unfold apply.isQuota; infer_instance
+
+end quota
+
 end EtcdGrove
 end Perennial

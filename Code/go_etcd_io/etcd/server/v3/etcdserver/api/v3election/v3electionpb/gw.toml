@@ -1,0 +1,8 @@
+# (real start-up, 2026-12-24) the grpc gateway's generated handlers of `v3electionpb`: names only,
+# and the package's variables with their initializers (the routes' patterns, the forwarding functions).
+translate = ["!*", "pattern_*", "forward_*", "_"]
+imports = ["!*", "context", "errors", "io", "go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb",
+  "github.com/grpc-ecosystem/grpc-gateway/v2/runtime", "github.com/grpc-ecosystem/grpc-gateway/v2/utilities",
+  "google.golang.org/grpc", "google.golang.org/grpc/codes", "google.golang.org/grpc/grpclog",
+  "google.golang.org/grpc/metadata", "google.golang.org/grpc/status", "google.golang.org/protobuf/proto"]
+translate_types = true

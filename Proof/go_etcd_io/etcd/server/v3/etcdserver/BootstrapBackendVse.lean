@@ -18,6 +18,7 @@
 Proof tier: proves `recoverSnapshot.wp_proofVse` and `bootstrapBackend.wp_proofVse` over their callees' specs. -/
 module
 
+public import Spec.errors.ErrOf
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackendPlain
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.ValidSnapshotEntriesTorn
@@ -142,6 +143,55 @@ abbrev wal.ValidSnapshotEntries.specVse (cfg : go_etcd_io.etcd.server.v3.config.
           ((⌜snaps = []⌝ ∗ PostEmpty) ∨
            ∃ s : w64 × w64, ⌜snaps ≠ [] ∧ walNewestPair snaps = some s⌝ ∗ PostPair s ∗
              (Tk s.1 ∨ ⌜uint.Z s.1 ≤ uint.Z γA.m0.1⌝))) }}
+
+/-- `wal.ValidSnapshotEntries.specVse` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is that text, and `err = nil` said of the other outcome (p2-su-err). -/
+abbrev wal.ValidSnapshotEntries.specVseErr (Er : GoInterface → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (WPre : Bool → IProp GF) (WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF)
+    (Tk : w64 → IProp GF) : Prop :=
+  ∀ (beExist : Bool) (γA : ApplyNames) (γB : BNames) (P : BParams) (bl : Loc) (be : GoInterface),
+  (beExist = false → γA.m0.1 = W64 0) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
+      WPre beExist ∗ (if beExist then bootMetaAt γA γB P bl be else iprop(True)) }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
+      (Val #cfg.DedicatedWALDir'))
+  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+      WPost ∗
+      (Er err ∨
+        ⌜err = GoInterface.nil⌝ ∗ ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+          ((⌜snaps = []⌝ ∗ PostEmpty) ∨
+           ∃ s : w64 × w64, ⌜snaps ≠ [] ∧ walNewestPair snaps = some s⌝ ∗ PostPair s ∗
+             (Tk s.1 ∨ ⌜uint.Z s.1 ≤ uint.Z γA.m0.1⌝))) }}
+
+/-- At `errNe`: from `specVse` (p2-su-err). -/
+theorem wal.ValidSnapshotEntries.specVseErr_errNe {cfg : go_etcd_io.etcd.server.v3.config.ServerConfig}
+    {WPre : Bool → IProp GF} {WPost PostEmpty : IProp GF} {PostPair : w64 × w64 → IProp GF} {Tk : w64 → IProp GF}
+    (h : wal.ValidSnapshotEntries.specVse (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk) :
+    wal.ValidSnapshotEntries.specVseErr errNe (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk := by
+  intro b γA γB P bl be hb
+  iintro %Φ Hpre HΦ
+  wp_apply (h b γA γB P bl be hb) $$ Hpre as %sl %err ⟨H1, Hr⟩
+  iapply HΦ
+  iframe H1
+  cases err with
+  | ok ei => ileft; ipureintro; intro h; cases h
+  | nil =>
+    icases Hr with (%h | H)
+    · exact absurd rfl h
+    · iright; iframe H; ipureintro; rfl
+
+/-- From `errNe`, `specVse` (p2-su-err). -/
+theorem wal.ValidSnapshotEntries.specVse_of_err {cfg : go_etcd_io.etcd.server.v3.config.ServerConfig}
+    {WPre : Bool → IProp GF} {WPost PostEmpty : IProp GF} {PostPair : w64 × w64 → IProp GF} {Tk : w64 → IProp GF}
+    (h : wal.ValidSnapshotEntries.specVseErr errNe (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk) :
+    wal.ValidSnapshotEntries.specVse (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk := by
+  intro b γA γB P bl be hb
+  iintro %Φ Hpre HΦ
+  wp_apply (h b γA γB P bl be hb) $$ Hpre as %sl %err ⟨H1, Hr⟩
+  iapply HΦ
+  iframe H1
+  icases Hr with (H | ⟨-, H⟩)
+  · ileft; iexact H
+  · iright; iexact H
 
 /-- (I-W, I-B, I-S) **σ-free `recoverSnapshot` contract over `wal.ValidSnapshotEntries.specVse`**: single uniform
 recovery wand for any newest pair `p` with `uint.Z γA.m0.1 < uint.Z p.1` and `Tk p.1`, at caller `(Pr0, Pr1, Hk1)`
@@ -278,7 +328,7 @@ abbrev bootstrapBackend.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗
-      ⌜metaIs D m0⌝ ∗
+      ⌜metaIs D m0 ∧ mvcc.svKeyOk D⌝ ∗
       WPre ∗ Fx ∗
       (Fx -∗ £ 1 -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
         newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qu0 Qc0
@@ -296,7 +346,7 @@ abbrev bootstrapBackend.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
           ⌜fracRest c1R s1R ∧ storage.snapOpensOk⌝ ∗
           PostPair p ∗
           snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') p.1) c1R js FR (RecPost p.1 Dj) ∗
-          ⌜metaIs Dj (p.1, metaTermOf Dj)⌝ ∗ (⌜p.1 = W64 0⌝ ∨ □ srvCIPair cl p.1 (metaTermOf Dj)) ∗
+          ⌜metaIs Dj (p.1, metaTermOf Dj) ∧ mvcc.svKeyOk Dj⌝ ∗ (⌜p.1 = W64 0⌝ ∨ □ srvCIPair cl p.1 (metaTermOf Dj)) ∗
           bootOpenLawRF cl (bootP (storage.openLimit cfg)) (bmJ p.1 Dj) Dj Lk Ir Q Pr1 HkOk1 ∗
           (∀ γB : backend.BNames, Ir γB) ∗ (∀ γB : backend.BNames, Q γB p.1) ∗
           (∀ (P : BParams) (W Pk : BNames → IProp GF),
@@ -1204,7 +1254,8 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
     bootstrapBackend.specVse (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk XE rd := by
   intro _ _ N cl D m0 Rk Lk Ir Q Pr0 HkOk0 Fx md0 Qu0 Qc0 QcS Qs Kp xb c2 s2 bmJ QuJ QcJ QrJ Pr1 HkOk1 RecPost
     hdd hdne hcfg hN hdbo hfr hQm hExH
-  wp_start as ⟨#Hzlg, #Hfg, #Hvoff, #Htp, %hm0, HWpre, Hfile, HnewF, #HolL0, Hlaw, #Hstop, #HstopS, HKp, #Hpr0, HRk, Htw, HLB, HIr, HQ⟩
+  wp_start as ⟨#Hzlg, #Hfg, #Hvoff, #Htp, %hm0P, HWpre, Hfile, HnewF, #HolL0, Hlaw, #Hstop, #HstopS, HKp, #Hpr0, HRk, Htw, HLB, HIr, HQ⟩
+  obtain ⟨hm0, hsv0⟩ := hm0P
   wp_auto
   wp_apply (lc := 2) wp_with_defer as %defer defer
   ipersist cfg
@@ -1294,7 +1345,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
     iunfold storage.openPreR
     iframe Hfg HhkR0 Hvoff Hzlg
     isplitr
-    · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
+    · ipureintro; exact ⟨hdbo, hcfg.1, bootP_WfAt hWf hm0 hsv0, rfl, hdd⟩
     iintro %i0 %γ ⟨Hhk, Hhc, Hbf⟩
     imod Hcert0 $$ %i0 %γ Hq0 with ⟨Hq0, Hic0⟩
     imod Hcreate $$ Hq0 %γ [Hhk Hhc Hbf] with ⟨HW, HPk, HK, Hlaw⟩
@@ -1562,7 +1613,8 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
         %(fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
             (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
         %γ0 %π0 %Hk0 %hltm' Htk Hpp HRk HKp Hpath Hlc Hnc
-      imod Htake with ⟨Hnc, %Dj, %c1R, %s1R, %js, %FR, %hfrR, Hpp, Hheld, %hmJ, #HprJ, #HolLJ, HIrJ, HQJ, Hbw⟩
+      imod Htake with ⟨Hnc, %Dj, %c1R, %s1R, %js, %FR, %hfrR, Hpp, Hheld, %hmJP, #HprJ, #HolLJ, HIrJ, HQJ, Hbw⟩
+      obtain ⟨hmJ, hsvJ⟩ := hmJP
       imod (ghostVar_alloc (GF := GF) p.1) with ⟨%γmtJ, HmtJ⟩
       icases ghostVar_halves γmtJ _ $$ HmtJ with ⟨HmtJa, HmtJb⟩
       imod (dghostVar_alloc (GF := GF) false) with ⟨%γwrJ, HwrJ⟩
@@ -1650,7 +1702,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
       · iintro %is
         iunfold storage.openPreR
         iframe Hfg HhkRJ Hvoff Hzlg
-        isplitr; · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
+        isplitr; · ipureintro; exact ⟨hdbo, hcfg.1, bootP_WfAt hWf hmJ hsvJ, rfl, hdd⟩
         iintro %i0 %γ' ⟨Hhk, Hhc, Hbf⟩
         imod HcertJ $$ %is %i0 %γ' HqJ with ⟨HqJ, HicJ⟩
         imod HcreateJ $$ HqJ %γ' [Hhk Hhc Hbf] with ⟨HW, HPk, HK, Hlaw⟩

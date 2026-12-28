@@ -77,7 +77,7 @@ whether the crash side keeps raft's records at the stop (`RNEnv.keep`), chosen b
 def srvErM (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV)
     (id : w64) (S ST : IProp GF) (keep : Bool := false) : RNEnv GF :=
   ⟨srvCM ρ E ai₀ c₀ x₀, fun m => iprop(srvMsgNet ρ.raft.raft id m ∗ srvMsgNoSnap m),
-    iprop(True), ρ.rd, srvRQ ρ.rd.raft, S, ST, keep⟩
+    iprop(True), ρ.rd, srvRQ ρ.rd.raft, S, ST, keep, rnSnapShrOf ρ.raft.raft id⟩
 
 /-- **The cluster's workload in the auth mode `on`** (`clusterWorkloadOk` with the mode's
 shapes). -/
@@ -202,7 +202,7 @@ def srvBuiltG (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     "Htpp" ∷ srvTpPend s E.authMode ∗
     "Hdone" ∷ (∃ c : Loc, srvDoneAddr s ↦ c) ∗
     "Hstop" ∷ (∃ c : Loc, srvStopAddr s ↦ c) ∗
-    "Hstopping" ∷ (∃ c : Loc, srvStoppingAddr s ↦ c) ∗
+    "Hstopping" ∷ srvStoppingBuilt s ∗
     "Hctx" ∷ (∃ c : GoInterface, srvCtxAddr s ↦ c) ∗
     "Hcancel" ∷ (∃ c : GoFunc, srvCancelAddr s ↦ c) ∗
     "Hread" ∷ (∃ r : Loc, srvReadAddr s ↦ r) ∗
@@ -515,7 +515,7 @@ theorem rnEnvOk_of_clusterOn (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w
   unfold rnEnvOk srvErM
   simp only
   isplitr
-  · ipureintro; trivial
+  · ipureintro; exact ⟨trivial, by rw [hraft, hid]⟩
   isplitr
   · ipureintro; exact ⟨hraft.symm, hpre.symm, hai⟩
   isplitr
@@ -755,7 +755,7 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
         uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
         (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γs.raft.log ∧ kvLogSmall γk L ∧
         cmpLogOk γk L ∧ (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
-      kvWork γs.raft γk L ∗ kvGrantDepM γk L ∗ eoInvK γk L ∗ gsInvK γk L))
+      kvWork γs.raft γk L ∗ kvGrantDepM γk L ∗ eoInvK γk L ∗ gsInvK γk L ∗ disarmLogOk γk L))
     $$ [HL Hv1 Hh Hd1 Heo Hsp Hgs Hgo] with #Hinv
   · inext
     iexists bootEntries bootLog
@@ -781,7 +781,13 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
     rotate_left
     · isplitl [Heo Hsp]
       · iapply (eoInvK_init (GF := GF) γk _ S (claimsOf_noNormal γk _ hconf)) $$ Heo Hsp
+      isplitl [Hgs Hgo]
       · iapply (gsInvK_init (GF := GF) γk _ (logRevGrantIds_none _ _ hconf)) $$ Hgs Hgo
+      -- (#102 item 16) the bootstrap log's entries are conf changes: none disarms
+      · unfold disarmLogOk
+        ileft; ipureintro
+        intro m hm rq h0
+        exact absurd h0 (hconf m hm)
     · iunfold kvGrantDepM
       isplitr
       · iapply kvGrantIds_nil γk _ (logRevGrantIds_none _ _ hconf) hpo

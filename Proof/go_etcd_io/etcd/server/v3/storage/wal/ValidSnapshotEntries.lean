@@ -6,6 +6,7 @@ with no WAL); the put-back (`walInv_unpinAll`) at the step after the attempt tha
 -/
 module
 
+public import Spec.errors.ErrReadable
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries
 public import Spec.go_uber_org.zap.String
@@ -36,9 +37,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- **`ValidSnapshotEntries`' retry loop, generic in what each attempt holds** (`A`, given back by the
 attempt `hcall`, its success `Good`): the attempts' outcome is passed at a step to `Fin` (the put-back of
-the pin), at the attempt that returns. -/
+the pin), at the attempt that returns. `Er`: of each attempt's error (`errReadable`). -/
 theorem wal.ValidSnapshotEntries.wp_proofCore (lg : Loc) (dir : GoString) (A : IProp GF) (Good : GoSlice → IProp GF)
     (Ψ : GoSlice → GoInterface → IProp GF)
+    (Er : GoInterface → IProp GF) [hEr : ∀ e, Persistent (Er e)] (hEne : ∀ e, Er e ⊢ ⌜e ≠ GoInterface.nil⌝)
     (wp_String : zap.String.spec (GF := GF) (hG := hG))
     (wp_Int : zap.Int'.spec (GF := GF) (hG := hG))
     (wp_Error : zap.Error.spec (GF := GF) (hG := hG))
@@ -46,9 +48,9 @@ theorem wal.ValidSnapshotEntries.wp_proofCore (lg : Loc) (dir : GoString) (A : I
     (hcall : {{ A }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries)) (Val #lg)) (Val #dir))
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); A ∗
-          ((⌜err ≠ GoInterface.nil⌝ ∗ wal.vseErrIs err) ∨ (⌜err = GoInterface.nil⌝ ∗ Good sl)) }}) :
+          ((Er err ∗ wal.vseErrIs err) ∨ (⌜err = GoInterface.nil⌝ ∗ Good sl)) }}) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗ A ∗
-        (∀ (sl : GoSlice) (err : GoInterface), A -∗ (⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ Good sl)) -∗
+        (∀ (sl : GoSlice) (err : GoInterface), A -∗ (Er err ∨ (⌜err = GoInterface.nil⌝ ∗ Good sl)) -∗
           notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
           notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Ψ sl err) }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #dir))
@@ -59,7 +61,7 @@ theorem wal.ValidSnapshotEntries.wp_proofCore (lg : Loc) (dir : GoString) (A : I
       "lastErr" ∷ lastErr_ptr ↦ le ∗ "%hatt" ∷ ⌜1 ≤ sint.Z att ∧ sint.Z att ≤ 4⌝ ∗
       "Hst" ∷ ((⌜sint.Z att ≤ 3⌝ ∗ A ∗
         (∀ (sl : GoSlice) (err : GoInterface), A -∗
-          (⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ Good sl)) -∗
+          (Er err ∨ (⌜err = GoInterface.nil⌝ ∗ Good sl)) -∗
           notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
           notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Ψ sl err)) ∨
         (⌜sint.Z att = 4⌝ ∗ Ψ slice.nil le)) : IProp GF)
@@ -89,8 +91,9 @@ theorem wal.ValidSnapshotEntries.wp_proofCore (lg : Loc) (dir : GoString) (A : I
     try wp_auto
     wp_apply hcall $$ [$HA] as %sl %err ⟨HA, Hres⟩
     try wp_auto
-    icases Hres with (⟨%herr, #Hes⟩ | ⟨%herr, Hg⟩)
+    icases Hres with (⟨#HEr, #Hes⟩ | ⟨%herr, Hg⟩)
     · -- an error: `errors.Is(err, os.ErrNotExist)`
+      ihave %herr := hEne _ $$ HEr
       rcases err with ei | _
       rotate_left
       · exact absurd rfl herr
@@ -105,7 +108,7 @@ theorem wal.ValidSnapshotEntries.wp_proofCore (lg : Loc) (dir : GoString) (A : I
         iapply wp_notCrashed_acc _ _ rfl
         iintro Hnc
         imod Hfin $$ %slice.nil %(GoInterface.ok ei) HA [] Hnc with ⟨Hnc, HΨ⟩
-        · ileft; ipureintro; exact herr
+        · ileft; iexact HEr
         imodintro
         iframe Hnc
         try wp_auto
@@ -144,7 +147,7 @@ theorem wal.ValidSnapshotEntries.wp_proofCore (lg : Loc) (dir : GoString) (A : I
           iapply wp_notCrashed_acc _ _ rfl
           iintro Hnc
           imod Hfin $$ %slice.nil %(GoInterface.ok ei) HA [] Hnc with ⟨Hnc, HΨ⟩
-          · ileft; ipureintro; exact herr
+          · ileft; iexact HEr
           imodintro
           iframe Hnc
           try wp_auto
@@ -182,14 +185,15 @@ theorem wal.ValidSnapshotEntries.wp_proofCore (lg : Loc) (dir : GoString) (A : I
     try wp_auto
     iapply HΦ; iexact HΨ
 
-theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
-    (wp_pinned : go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specPinned (W := W) Mr)
-    (wp_absent : go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specAbsent (GF := GF) (hG := hG))
+/-- `spec`, and a program can read the error (`errReadable`; p2-su-err, 2026-12-24). -/
+theorem wal.ValidSnapshotEntries.wp_proofRd (Mr : WalMarshal)
+    (wp_pinned : go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specPinnedRd (W := W) Mr)
+    (wp_absent : go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specAbsentRd (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG))
     (wp_Int : zap.Int'.spec (GF := GF) (hG := hG))
     (wp_Error : zap.Error.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
-    wal.ValidSnapshotEntries.spec (W := W) Mr := by
+    wal.ValidSnapshotEntries.specRd (W := W) Mr := by
   intro lg R jr r dir nm qp Q ic hin hnmO hr hdl
   have hdl' : dir.length < 4096 := hdl.1
   iintro %Φ ⟨#Hpkg, #Hzap, #Hok, Hp, Hres, Hperm, Hu, Hau⟩ HΦ
@@ -219,26 +223,25 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
           (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
             osInv (GF := GF) ∗ osSharedInv (GF := GF) R ∗ zapLoggerOk lg ∗
             (osPathS R r (DFrac.own qp) jr ∗ osCallPerm (callKey R r) 1 ∗ osNames jr N (DFrac.own (1 : Qp).half) h)) ∗
-          ((⌜err ≠ GoInterface.nil⌝ ∗ wal.vseErrIs err) ∨ (⌜err = GoInterface.nil⌝ ∗ (BI.pure False : IProp GF))) }} := by
+          ((errReadable err ∗ wal.vseErrIs err) ∨ (⌜err = GoInterface.nil⌝ ∗ (BI.pure False : IProp GF))) }} := by
       iintro %Φ' ⟨#Hpk, #Hoi, #Hsi', #Hz, Hp', Hperm', HN'⟩ HΦ'
       rw [hdc]
       wp_apply wp_absent lg R r nm jr qp N h hnmO hNnm hcn $$ [Hp' Hperm' HN'] as %sl %err
-        ⟨Hp', Hperm', HN', %herr, #Hes⟩
+        ⟨Hp', Hperm', HN', #HEr, #Hes⟩
       · iframe; iframe #
       iapply HΦ'
       iframe; iframe #
-      ileft; iframe #; ipureintro; exact herr
     wp_apply (wal.ValidSnapshotEntries.wp_proofCore lg dir _ (fun _ => (BI.pure False : IProp GF))
       (fun sl err => iprop(osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗
         WalFs.walUnlockedTok ∗ ∃ o : Option WalDur, Q o ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
+        (errReadable err ∨ ⌜err = GoInterface.nil⌝ ∗ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
           (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
            WalFs.walTornI dir ic ∗ ∃ (H0 : List (WalOpG WalEnt)) (os : WalHist), WalFs.walPreH dir H0 ∗
              ⌜(os = [] ∨ walNzH d.H <+: walNzH H0) ∧
                ∀ o ∈ os, TornOp o ∧ ∃ q ∈ (walNzH H0).drop (walNzH d.H).length, ∃ A B, H0 = A ++ q :: B ∧
                  walNzH d.H <+: walNzH A ∧ walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM)⌝ ∗
              walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut)))))
-      wp_String wp_Int wp_Error wp_Warn hcall) $$ [Hp Hperm HN Hsf Hcl Hu HQ] as %sl %err HΨ
+      errReadable errReadable_ne wp_String wp_Int wp_Error wp_Warn hcall) $$ [Hp Hperm HN Hsf Hcl Hu HQ] as %sl %err HΨ
     · iframe; iframe #
       iintro %sl %err ⟨-, -, -, -, Hp, Hperm, HN⟩ Hout Hnc
       imodintro
@@ -248,8 +251,8 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
         ipureintro; exact ⟨hok.1, hok.2.1, hok.2.2.1, hok.2.2.2⟩
       iexists none
       iframe HQ
-      icases Hout with (%herr | ⟨-, %hF⟩)
-      · ileft; ipureintro; exact herr
+      icases Hout with (HEr | ⟨-, %hF⟩)
+      · ileft; iexact HEr
       · exact hF.elim
     iapply HΦ $$ HΨ
   · -- a WAL: every segment pinned
@@ -273,7 +276,7 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
             zapLoggerOk lg ∗ WalFs.walAreaOk walCodec Mr R jr r ∗
             (osPathS R dir (DFrac.own qd) lay.j ∗ osCallPerm (callKey R r) 1 ∗ ([∗list] g ∈ lay.segs, segRes g) ∗
               osNames lay.j (.except X) (DFrac.own (1 : Qp).half) hj)) ∗
-          ((⌜err ≠ GoInterface.nil⌝ ∗ wal.vseErrIs err) ∨
+          ((errReadable err ∗ wal.vseErrIs err) ∨
            (⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
               (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
                 ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ os : WalHist, ⌜∀ o ∈ os, TornOp o ∧ TornQ Mr d lay o⌝ ∗
@@ -292,14 +295,14 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
             walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut))))
       (fun sl err => iprop(osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗
         WalFs.walUnlockedTok ∗ ∃ o : Option WalDur, Q o ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
+        (errReadable err ∨ ⌜err = GoInterface.nil⌝ ∗ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
           (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
            WalFs.walTornI dir ic ∗ ∃ (H0 : List (WalOpG WalEnt)) (os : WalHist), WalFs.walPreH dir H0 ∗
              ⌜(os = [] ∨ walNzH d.H <+: walNzH H0) ∧
                ∀ o ∈ os, TornOp o ∧ ∃ q ∈ (walNzH H0).drop (walNzH d.H).length, ∃ A B, H0 = A ++ q :: B ∧
                  walNzH d.H <+: walNzH A ∧ walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM)⌝ ∗
              walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut)))))
-      wp_String wp_Int wp_Error wp_Warn hcall)
+      errReadable errReadable_ne wp_String wp_Int wp_Error wp_Warn hcall)
       $$ [Hpd Hperm HS Hj Hp HN Hsf Hcl HQ Hl Htf Hnf Ho Htorn] as %sl %err HΨ
     · iframe; iframe #
       iintro %sl %err ⟨-, -, -, Hpd, Hperm, HS, Hj⟩ Hout Hnc
@@ -314,9 +317,11 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
         ipureintro; exact ⟨hok.1, hok.2.1, hok.2.2.1, hok.2.2.2⟩
       iexists o
       iframe HQ
-      icases Hout with (%herr | ⟨-, %ps, Hsl, Hsn⟩)
-      · ileft; ipureintro; exact herr
+      icases Hout with (HEr | ⟨%hnil, %ps, Hsl, Hsn⟩)
+      · ileft; iexact HEr
       · iright
+        isplitr
+        · ipureintro; exact hnil
         obtain ⟨dc, rfl, hdc'⟩ : ∃ dc, o = some dc ∧ walDurLe dc d := by
           cases o with
           | none => exact absurd hle (by simp [walOptLe])
@@ -350,6 +355,26 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
               rw [e, walNzH_append, List.drop_left]
               simp [walNzH, hnz]
     iapply HΦ $$ HΨ
+
+theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
+    (wp_pinned : go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specPinnedRd (W := W) Mr)
+    (wp_absent : go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specAbsentRd (GF := GF) (hG := hG))
+    (wp_String : zap.String.spec (GF := GF) (hG := hG))
+    (wp_Int : zap.Int'.spec (GF := GF) (hG := hG))
+    (wp_Error : zap.Error.spec (GF := GF) (hG := hG))
+    (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
+    wal.ValidSnapshotEntries.spec (W := W) Mr := by
+  intro lg R jr r dir nm qp Q ic hin hnmO hr hdl
+  iintro %Φ Hpre HΦ
+  wp_apply (wal.ValidSnapshotEntries.wp_proofRd Mr wp_pinned wp_absent wp_String wp_Int wp_Error wp_Warn lg R jr r dir nm qp Q ic hin hnmO hr hdl) $$ Hpre as %sl %err
+    ⟨H1, H2, H3, H4, %o, HQ, Hr⟩
+  iapply HΦ
+  iframe H1 H2 H3 H4
+  iexists o
+  iframe HQ
+  icases Hr with (#H | ⟨-, H⟩)
+  · ileft; iapply errReadable_ne $$ H
+  · iright; iexact H
 
 
 end proof

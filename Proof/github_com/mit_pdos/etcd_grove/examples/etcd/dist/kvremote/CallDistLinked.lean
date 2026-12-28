@@ -238,7 +238,6 @@ theorem txn_Commit_dist_law_holds (hCommit : txn.Commit.spec (GF := GF) (hG := h
   iintro %Φ ⟨#Pc, Hlt, #Hkc, Hobj, #Hkt, Hau⟩ HΦ
   have hw : txnWireOf b.model = linkv.txnOf cs t e := by rw [hb, txnWireOf_clientTxn]
   have hp : TxnModel.plain b.model := by rw [hb]; exact clientTxn_plain cs t e
-  have hin : txnModelIn (txnWireOf b.model) := by rw [hw]; exact txnModelIn_txnOf cs t e
   have hro := txnReadonly_txnOf cs t e
   have hser := txnServedLocally_txnOf cs t e hne
   ihave #Hkv := isKv_of_kvClientAt cl api eps V Γ hauth $$ Hkc
@@ -248,7 +247,7 @@ theorem txn_Commit_dist_law_holds (hCommit : txn.Commit.spec (GF := GF) (hG := h
   · iframe Hlt Hobj
     iframe #
     isplitl []
-    · ipureintro; exact txnCommitPre_of_plain _ hp hin
+    · ipureintro; exact txnWireDepthOk_of_plain _ hp
     isplitl []
     · ipureintro; exact fun _ => KVOp.inWO_none _
     isplitl [Hau]; rotate_left
@@ -284,6 +283,7 @@ theorem txn_Commit_dist_law_holds (hCommit : txn.Commit.spec (GF := GF) (hG := h
     isplitl []
     · ipureintro; exact Herr
     obtain ⟨hok, hrel, hrev, hb', -, -⟩ := Hs
+    have hrel := hrel.run fun _ => txnModelIn_txnOf cs t e
     iexists m, σ
     iframe Hm
     unfold callRes

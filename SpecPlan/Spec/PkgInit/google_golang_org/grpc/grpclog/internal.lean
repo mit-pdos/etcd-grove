@@ -4,6 +4,8 @@ module
 public import GeneratedProof.google_golang_org.grpc.grpclog.internal
 public import SpecPlan.Spec.PkgInit.Base
 public import Perennial.Proof.fmt.Base
+public import Perennial.Proof.io.Base
+public import Perennial.Proof.log.Base
 public import SpecPlan.Spec.PkgInit.os
 
 @[expose] public section

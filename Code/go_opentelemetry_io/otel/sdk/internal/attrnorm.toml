@@ -1,0 +1,10 @@
+# (real start-up's initializers, 2026-12-24, notes/real-startup-plan.md section 10) Names and types only.
+translate = ["!*"]
+imports = ["!*", "go.opentelemetry.io/otel/attribute", "reflect", "strings", "unicode/utf8", "unsafe"]
+translate_types = true
+
+[[skip]]
+names = ["keyValueType", "valueType", "stringType"]
+reason = """
+Left out of the model (trusted): `reflect.TypeFor[T]()` (`dedup.go:18-19`, `truncate.go:327`), names only in
+Perennial's `reflect`. It reads a type's static descriptor, cannot panic and has no effect beyond its variable."""

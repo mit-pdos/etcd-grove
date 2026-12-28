@@ -61,19 +61,19 @@ variable [NaInvG GF]
 
 /-- **`MainChecked`, the program's entry point, does not panic** (`MainLinked.lean`'s
 `k8s_all.wp_MainChecked`). -/
-theorem k8s_all_MainChecked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem k8s_all_MainChecked [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [backend.FsNoErrAll] :
     k8s_all.MainChecked.spec (GF := GF) (hG := hG) :=
   k8s_all.wp_MainChecked
 
 /-- **`Main` does not panic** (`MainLinked.lean`'s `k8s_all.wp_Main`). -/
-theorem k8s_all_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem k8s_all_Main [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [backend.FsNoErrAll] :
     k8s_all.Main.spec (GF := GF) (hG := hG) :=
   k8s_all.wp_Main
 
 end results
 
 section adequacy
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasSha256
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk
 variable [go_gctx : GoGlobalContext]
 
@@ -86,16 +86,16 @@ stuck, none has ended in a panic, and the main thread's result, if any, is `#()`
 theorem k8s_safe_single_process [HasExt reflectExt] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.all.Assumptions]
     -- the store's cluster: `k₁` members
-    (k₁ : w64) (ids : List w64) (ps : List w64)
-    (ctxs : List (List w8)) (boot : List LogEntry) (Hlen : ids.length = uint.nat k₁)
-    (Hbf : k8s_etcd3N.BootFacts ids ps ctxs boot)
+    (k₁ : w64) (boot : List LogEntry)
+    (Hbf : etcdstart.ClusterBoot (k8s_etcd3N.members (uint.nat k₁)) k8s_etcd3N.token boot)
     -- the compactor's cluster: `k₂` members
-    (k₂ : w64) (ids' : List w64) (ps' : List w64)
-    (ctxs' : List (List w8)) (boot' : List LogEntry) (Hlen' : ids'.length = uint.nat k₂)
-    (Hbf' : k8s_compactorN.BootFacts ids' ps' ctxs' boot')
+    (k₂ : w64) (boot' : List LogEntry)
+    (Hbf' : etcdstart.ClusterBoot (k8s_compactorN.members (uint.nat k₂)) k8s_compactorN.token boot')
     -- the process's every member: their ids' 16 low bits distinct (idutil's trusted model)
-    (_Hlow : ((ids ++ ids').map (fun id => uint.Z id % 2 ^ 16)).Nodup)
-    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
+    (_Hlow : (((etcdstart.clusterD (k8s_etcd3N.members (uint.nat k₁)) k8s_etcd3N.token).ids ++
+        (etcdstart.clusterD (k8s_compactorN.members (uint.nat k₂)) k8s_compactorN.token).ids).map
+      (fun id => uint.Z id % 2 ^ 16)).Nodup)
+    (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     -- the store's workload and the two schedules' lengths (any values: `MainChecked` checks them)
     (clients ops watchers wops n₁ n₂ : w64)
@@ -110,11 +110,6 @@ theorem k8s_safe_single_process [HasExt reflectExt] [lctx : GoLocalContext] [sem
     -- setting's opaque text)
     (hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (n : Nat)
-    (Hprem₁ : ∀ hG : HeapGS .hasLC k8sGF,
-      ⊢ k8s_etcd3N.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₁) n ids ps ctxs boot)
-    (Hprem₂ : ∀ hG : HeapGS .hasLC k8sGF,
-      ⊢ k8s_compactorN.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₂) n ids' ps'
-          ctxs' boot')
     (σ : state) (g : GlobalState) (Hg : extsInitGlobal g) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
     (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
@@ -128,8 +123,8 @@ theorem k8s_safe_single_process [HasExt reflectExt] [lctx : GoLocalContext] [sem
     (∀ v t2', t2 = Val v :: t2' → v = #()) ∧
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
-  k8s_adequate k₁ ids ps ctxs boot Hlen Hbf k₂ ids' ps' ctxs' boot' Hlen' Hbf'
-    Hbuq Hrf Hdbo clients ops watchers wops n₁ n₂ HAs HDs hfips hmux n Hprem₁ Hprem₂ σ g Hg Hfs HEnv Hbinlog HWal
+  k8s_adequate k₁ boot Hbf k₂ boot' Hbf'
+    Hrf Hdbo clients ops watchers wops n₁ n₂ HAs HDs hfips hmux n σ g Hg Hfs HEnv Hbinlog HWal
     Hlctx Hinit Hthreads κs t2 σ2 Hsteps' Hn
 
 end adequacy

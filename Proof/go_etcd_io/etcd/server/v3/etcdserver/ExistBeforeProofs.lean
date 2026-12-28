@@ -175,8 +175,8 @@ theorem existBefore.dir_solo_fresh_of
   iapply HΦ
   iframe Hma Hrest
 
-/-- **`existBefore.dir.law`'s case `(solo, stopped w)`**: the stopped image's files nothing purged
-(`srvFilesRTA`, through `walFilesRT_opens`) and the WAL area's share it carries (`walAreaHeld`), by
+/-- **`existBefore.dir.law`'s case `(solo, stopped w)`**: the stopped image's files nothing purged and
+not torn (`srvFilesRA`, through `walFilesR_opens`) and the WAL area's share it carries (`walAreaHeld`), by
 `existBefore.filesFw_wp`; the rest of the image framed. -/
 theorem existBefore.dir_solo_stopped_of
     (hE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
@@ -192,10 +192,10 @@ theorem existBefore.dir_solo_stopped_of
   iunfold srvDiskImageAt at Himg
   icases Himg with ⟨H1, H2, %H3, H4, %H5, H6, H7, %H8, H9, %H10, H11, H12, H13,
     ⟨%Hs, %a, Hf, ⟨%qp, Harea⟩, H14⟩, H15, H16⟩
-  iunfold srvFilesRTA at Hf
+  iunfold srvFilesRA at Hf
   icases Hf with ⟨⟨%cid, %hadir, Hw⟩, Hbk⟩
   rw [← hadir]
-  wp_apply (existBefore.filesFw_wp hE walFilesRT walFilesRT_opens a id cid w.σ Hs qp) $$ [Hw Harea]
+  wp_apply (existBefore.filesFw_wp hE walFilesR walFilesR_opens a id cid w.σ Hs qp) $$ [Hw Harea]
     as %b ⟨Hw, Harea⟩
   · iframe; try iframe #
   iapply HΦ
@@ -214,7 +214,7 @@ theorem existBefore.dir_solo_stopped_of
   iexists Hs, a
   iframe H14
   isplitl [Hw Hbk]
-  · iunfold srvFilesRTA
+  · iunfold srvFilesRA
     iframe Hbk
     iexists cid
     iframe Hw
