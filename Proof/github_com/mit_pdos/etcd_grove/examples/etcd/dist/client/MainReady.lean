@@ -244,7 +244,7 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
-  rcases kindKnown_cases w.kind hkn with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk
+  rcases kindKnown_cases w.kind hkn with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk
   · exact absurd hk hk0
   · -- watch
     rw [wlShare_watch hk]
@@ -769,6 +769,24 @@ theorem MainReady.wp_proof
       icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
       wp_apply (hQu eps epsL hV htb hpl hAs) $$ [Hlt Hsh] as %r -
       · iframe #; iframe
+      iapply HΦ; ipureintro; trivial
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+  · -- MainDeployment runs membership directly. A bare MainReady returns "unknown workload".
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
+    obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    wp_auto
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+    wp_apply hNC
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      simp only [Workload.val, hk]
+      wp_auto
+      iunfold readySpec at Hready
+      wp_apply Hready
+      wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial

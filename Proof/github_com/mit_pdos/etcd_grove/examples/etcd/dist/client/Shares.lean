@@ -165,6 +165,12 @@ private theorem wellFormed_wlPure_counts {d : Deployment} (hw : d.WellFormed) {w
     refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
     · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
     · rw [hk] at h; exact absurd h (by decide)
+  | membership _ =>
+    have hk := henc.1
+    have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
+    refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
+    · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
+    · rw [hk] at h; exact absurd h (by decide)
   | durable c =>
     obtain ⟨hk, hc⟩ := henc
     have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]

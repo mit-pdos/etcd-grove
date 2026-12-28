@@ -79,6 +79,14 @@ theorem MainDeployment.wp_proofKv (OP : List GoString → List GoString → w64 
     ihave #Hs := BigSepL2.bigSepL2_lookup hs hns $$ Hns
     have hjl : sint.Z j < sint.Z v.Workloads'.len := by word
     simp only [h0, hjl, and_self, ↓reduceIte]
+    have hw' : (d.workloads.map Workload.val)[sint.nat j]? = some w.val := by
+      rw [List.getElem?_map, hw]; rfl
+    icases ownSlice_elem_acc (sint.Z j) w.val v.Workloads' DFrac.discard _ h0 hw' $$ Hw with ⟨#Hel, -⟩
+    iStructNamed Hel
+    have hk : w.kind = W64 0 := hkv w (List.mem_of_getElem? hw)
+    simp only [Workload.val, hk]
+    wp_auto
+    simp only [h0, hjl, and_self, ↓reduceIte]
     wp_apply (wp_load_slice_index v.Workloads' (sint.Z j) (d.workloads.map Workload.val) DFrac.discard w.val h0) $$ [] as -
     · iframe #; ipureintro; rw [List.getElem?_map, hw]; rfl
     wp_apply (hEp v d) as %eps Heps
@@ -101,7 +109,6 @@ theorem MainDeployment.wp_proofKv (OP : List GoString → List GoString → w64 
     iapply fupd_wp
     imod ownSlice_persist _ _ _ $$ Hstops with #Hstops
     imodintro
-    have hk : w.kind = W64 0 := hkv w (List.mem_of_getElem? hw)
     rw [orchShare_eq OP d j w ns h0 hw hns]
     wp_apply (hMR w eps s heps stops (d.members.map Member.client) ns (d.members.map Member.health) (d.members.map Member.mayStop) ready) $$ [Hsh] as %r -
     · iframe #
@@ -130,6 +137,18 @@ theorem MainDeployment.wp_proof
     (hEp : Deployment.Endpoints.spec (GF := GF) (hG := hG))
     (hHep : Deployment.HealthEndpoints.spec (GF := GF) (hG := hG))
     (hSt : Deployment.Stops.spec (GF := GF) (hG := hG))
+    -- Membership runs after the checked index and readiness callback. Its worker
+    -- proof must account for the machine token and this deployment share.
+    (hRun : ∀ [_π : NetProtoGS] [_ρ : RemoteGS] (v : deployment.Deployment) (d : Deployment)
+      (j : w64) (w : Workload), 0 ≤ sint.Z j → d.workloads[sint.nat j]? = some w →
+      w.kind = W64 25 → d.WellFormed →
+      {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
+          ⌜crypto.fips140.GodebugFips140Off ∧ orchMachinePure (GF := GF)⌝ ∗ threadTok ∗
+          deploymentRepr v d ∗ orchShareF (Gg := hG.goose_globalGS) d j }}
+        (App (App (App (App (App (App (Val (@! memberchange.Run)) (Val #v))
+          (Val #v.Joining'.Peer')) (Val #v.Joining'.Next')) (Val #v.Joining'.Client'))
+          (Val #v.Joining'.Dir')) (Val #w.ops))
+      {{ (why : GoString), RET #why; True }})
     (hMR : MainReady.spec (GF := GF) (hG := hG)) :
     MainDeployment.spec (GF := GF) (hG := hG) := by
   intro π ρ errA fmtA rpcA v d j ready
@@ -169,6 +188,25 @@ theorem MainDeployment.wp_proof
     obtain ⟨s, hs⟩ : ∃ s, ss[sint.nat j]? = some s := ⟨_, List.getElem?_eq_getElem (by omega)⟩
     ihave #Hs := BigSepL2.bigSepL2_lookup hs hns $$ Hns
     have hjl : sint.Z j < sint.Z v.Workloads'.len := by word
+    simp only [h0, hjl, and_self, ↓reduceIte]
+    have hw' : (d.workloads.map Workload.val)[sint.nat j]? = some w.val := by
+      rw [List.getElem?_map, hw]; rfl
+    icases ownSlice_elem_acc (sint.Z j) w.val v.Workloads' DFrac.discard _ h0 hw' $$ Hw with ⟨#Hel, -⟩
+    iStructNamed Hel
+    by_cases hk : w.kind = W64 25
+    · simp only [Workload.val, hk]
+      wp_auto
+      iunfold readySpec at Hready
+      wp_apply Hready
+      simp only [h0, hjl, and_self, ↓reduceIte]
+      wp_auto
+      wp_apply (hRun v d j w h0 hw hk hwf) $$ [Htok Hsh] as %why -
+      · iframe #; iframe; ipureintro; exact ⟨Hfips, Hm⟩
+      wp_if_destruct <;> wp_func_call <;> wp_call <;> wp_auto <;> iapply HΦ <;> ipureintro <;> trivial
+    simp only [Workload.val]
+    wp_auto
+    simp only [hk, decide_false]
+    wp_auto
     simp only [h0, hjl, and_self, ↓reduceIte]
     wp_apply (wp_load_slice_index v.Workloads' (sint.Z j) (d.workloads.map Workload.val) DFrac.discard w.val h0) $$ [] as -
     · iframe #; ipureintro; rw [List.getElem?_map, hw]; rfl
