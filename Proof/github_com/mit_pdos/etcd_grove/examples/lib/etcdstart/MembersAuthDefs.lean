@@ -72,7 +72,7 @@ theorem memberUpOn_tok (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
   iintro H
   iunfold memberUpOn at H
   icases H with ⟨%E, %cfg, %γw, %HE, H1, H2, #H3, #H4, #H5, Hgo, H7, H8, #H9, #H10, H11, H12,
-    #H13, #H14⟩
+    #H13, #H14, H15⟩
   iunfold srvGoRes at Hgo
   icases Hgo with ⟨Hwgr, Htok⟩
   iframe Htok

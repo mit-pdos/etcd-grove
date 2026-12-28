@@ -28,7 +28,7 @@ arbitrary string, over the net extension), and the auth info `nil` or `insecure`
 module
 
 public import Spec.google_golang_org.grpc.peer.Peer__String
-public import Perennial.Proof.fmt.Link
+public import Proof.fmt.FprintfBuilder
 public import Perennial.Proof.strings.Link
 public import Perennial.Proof.strings.BuilderBasics
 public import Net.Proof.net.Errors
@@ -52,37 +52,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [peer_sem : google_golang_org.grpc.peer.Assumptions]
 variable [insecure_sem : google_golang_org.grpc.credentials.insecure.Assumptions]
-
-/-- The `*strings.Builder` at `b`, as an `io.Writer`: `Write` appends what it is given. -/
-private theorem peer_builder_writeSpec (b : Loc) (s : GoString) :
-    ⊢ _root_.Perennial.fmt.writeSpec (GF := GF) ⟨go.GoType.PointerType strings.Builder.ty, #b⟩
-      (strings.ownBuilder b s) (fun bs _ _ => strings.ownBuilder b (s ++ bs)) := by
-  unfold _root_.Perennial.fmt.writeSpec
-  iintro %sl %bs %Φ Hb Hsl HΦ
-  wp_apply strings.Builder.wp_Write b s sl bs (DFrac.own 1) $$ [$Hb $Hsl] as ⟨Hb, Hsl⟩
-  iapply HΦ $$ Hsl Hb
-
-/-- `fmt.Fprintf` with the `*strings.Builder` at `b` as the writer: it appends some string. -/
-private theorem peer_wp_Fprintf_builder (b : Loc) (s format : GoString) (sl : GoSlice)
-    (xs : List GoInterface) (dq : DFrac) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ sl ↦*{dq} xs ∗
-        _root_.Perennial.fmt.argsOk _root_.Perennial.fmt.methodVerbs format xs ∗ strings.ownBuilder b s }}
-      (App (App (App (Val (@! _root_.Perennial.fmt.Fprintf))
-        (Val #(interface.mkOk (go.GoType.PointerType strings.Builder.ty) #b))) (Val #format)) (Val #sl))
-    {{ (n : w64) (err : GoInterface), RET (PairV #n #err); sl ↦*{dq} xs ∗
-        ∃ s' : GoString, strings.ownBuilder b (s ++ s') }} := by
-  iintro %Φ ⟨#Hfmt, Hsl, Hargs, Hb⟩ HΦ
-  wp_apply (_root_.Perennial.fmt.wp_Fprintf _ format sl xs dq (strings.ownBuilder b s)
-    (fun bs _ _ => strings.ownBuilder b (s ++ bs))) $$ [Hsl Hargs Hb] as %n %err ⟨Hsl, %s', -, Hb⟩
-  · iframe Hsl Hargs Hb
-    iexists ⟨go.GoType.PointerType strings.Builder.ty, #b⟩
-    isplitr
-    · ipureintro; rfl
-    iapply peer_builder_writeSpec
-  iapply HΦ
-  iframe Hsl
-  iexists s'
-  iexact Hb
 
 theorem peer.Peer.String.wp_proof : peer.Peer.String.spec (GF := GF) (hG := hG) := by
   intro p
@@ -129,7 +98,7 @@ theorem peer.Peer.String.wp_proof : peer.Peer.String.spec (GF := GF) (hG := hG) 
     · rw [hA]
       wp_auto
       ihave Hn := ownSlice_nil (V := GoInterface) (DFrac.own 1)
-      wp_apply (peer_wp_Fprintf_builder _ _ _ _ [] _) $$ [Hn Hb] as %n1 %e1 ⟨-, %s2, Hb⟩
+      wp_apply (fmt.wp_Fprintf_builder _ _ _ _ [] _) $$ [Hn Hb] as %n1 %e1 ⟨-, %s2, Hb⟩
       · iframe Hn Hb
         try iframe #
         iapply _root_.Perennial.fmt.argsOk_of_argsWf _root_.Perennial.fmt.ArgsWf.nil
@@ -148,7 +117,7 @@ theorem peer.Peer.String.wp_proof : peer.Peer.String.spec (GF := GF) (hG := hG) 
       isplitr
       · ipureintro; rfl
       iintro %lsl ⟨Hl, -⟩
-      wp_apply (peer_wp_Fprintf_builder _ _ _ _ [interface.mkOk go.string #sa] _) $$ [Hl Hb]
+      wp_apply (fmt.wp_Fprintf_builder _ _ _ _ [interface.mkOk go.string #sa] _) $$ [Hl Hb]
         as %n1 %e1 ⟨-, %s2, Hb⟩
       · iframe Hl Hb
         try iframe #
@@ -167,7 +136,7 @@ theorem peer.Peer.String.wp_proof : peer.Peer.String.spec (GF := GF) (hG := hG) 
     · rw [hL]
       wp_auto
       ihave Hn := ownSlice_nil (V := GoInterface) (DFrac.own 1)
-      wp_apply (peer_wp_Fprintf_builder _ _ _ _ [] _) $$ [Hn Hb] as %n1 %e1 ⟨-, %s2, Hb⟩
+      wp_apply (fmt.wp_Fprintf_builder _ _ _ _ [] _) $$ [Hn Hb] as %n1 %e1 ⟨-, %s2, Hb⟩
       · iframe Hn Hb
         try iframe #
         iapply _root_.Perennial.fmt.argsOk_of_argsWf _root_.Perennial.fmt.ArgsWf.nil
@@ -186,7 +155,7 @@ theorem peer.Peer.String.wp_proof : peer.Peer.String.spec (GF := GF) (hG := hG) 
       isplitr
       · ipureintro; rfl
       iintro %lsl ⟨Hl, -⟩
-      wp_apply (peer_wp_Fprintf_builder _ _ _ _ [interface.mkOk go.string #sa] _) $$ [Hl Hb]
+      wp_apply (fmt.wp_Fprintf_builder _ _ _ _ [interface.mkOk go.string #sa] _) $$ [Hl Hb]
         as %n1 %e1 ⟨-, %s2, Hb⟩
       · iframe Hl Hb
         try iframe #
@@ -205,7 +174,7 @@ theorem peer.Peer.String.wp_proof : peer.Peer.String.spec (GF := GF) (hG := hG) 
     · rw [hI]
       wp_auto
       ihave Hn := ownSlice_nil (V := GoInterface) (DFrac.own 1)
-      wp_apply (peer_wp_Fprintf_builder _ _ _ _ [] _) $$ [Hn Hb] as %n1 %e1 ⟨-, %s2, Hb⟩
+      wp_apply (fmt.wp_Fprintf_builder _ _ _ _ [] _) $$ [Hn Hb] as %n1 %e1 ⟨-, %s2, Hb⟩
       · iframe Hn Hb
         try iframe #
         iapply _root_.Perennial.fmt.argsOk_of_argsWf _root_.Perennial.fmt.ArgsWf.nil
@@ -223,7 +192,7 @@ theorem peer.Peer.String.wp_proof : peer.Peer.String.spec (GF := GF) (hG := hG) 
       isplitr
       · ipureintro; rfl
       iintro %lsl ⟨Hl, -⟩
-      wp_apply (peer_wp_Fprintf_builder _ _ _ _ [interface.mkOk go.string #sa] _) $$ [Hl Hb]
+      wp_apply (fmt.wp_Fprintf_builder _ _ _ _ [interface.mkOk go.string #sa] _) $$ [Hl Hb]
         as %n1 %e1 ⟨-, %s2, Hb⟩
       · iframe Hl Hb
         try iframe #

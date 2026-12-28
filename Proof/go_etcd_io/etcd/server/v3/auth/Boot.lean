@@ -67,7 +67,7 @@ theorem authBoot_alloc (γt γf γy : GName) :
   iintro
   imod (authHist_alloc (GF := GF) γt γf γy [bootState] bootState [bootState, bump bootState]
     (by intro st h; rw [List.mem_singleton] at h; subst h; exact bootState_permKeysOk))
-    with ⟨%γa, %Hγ, Hh, Hc1, Hc2, Hp, He, Hk, Hq, Hcap, #Hcl, Hbk, Hsucc, Hrt⟩
+    with ⟨%γa, %Hγ, Hh, Hc1, Hc2, Hp, He, Hk, Hq, Hcap, #Hcl, Hbk, Hsucc, Hrt, Hop⟩
   imodintro
   iexists γa
   isplitr
@@ -79,8 +79,8 @@ theorem authBoot_alloc (γt γf γy : GName) :
   icases authOwnF_lockI_split (.on γa) [bootState] bootState rfl $$ HF with ⟨Hown, HI⟩
   icases authPubAuth_halves γa 0 $$ Hp with ⟨Hp, Hp'⟩
   iframe Hown HI Hcap Hbk Hsucc Hp'
-  isplitl [Hc2 Hp He Hk Hq Hrt]
-  · iunfold authStoreInit; iframe Hc2 Hp Hq Hrt; isplitr
+  isplitl [Hc2 Hp He Hk Hq Hrt Hop]
+  · iunfold authStoreInit; iframe Hc2 Hp Hq Hrt Hop; isplitr
     · iapply (capLb_le γa [bootState] (by simp)) $$ Hcl
     isplitl [He]
     · iexists false; iframe He
@@ -98,7 +98,8 @@ def authBootFresh (γa : AuthNames) : IProp GF :=
   iprop(monoListAuthOwn γa.hist 1 [bootState] ∗ ghostVar γa.cur 1 bootState ∗ authPubAuth γa 0 ∗
     ghostVar γa.fen 1 false ∗ ghostVar γa.fca 1 ((null : Loc), 0) ∗
     capAuth γa [bootState, bump bootState] ∗
-    (∃ γ0 : GName × GName × GName, ghostVar γa.bk 1 γ0) ∗ token γa.succ ∗ ownTokAuth γa.rdt 0)
+    (∃ γ0 : GName × GName × GName, ghostVar γa.bk 1 γ0) ∗ token γa.succ ∗ ownTokAuth γa.rdt 0 ∗
+    dghostVar γa.cl (DFrac.own 1) false)
 
 /-- **`authBoot_alloc` at given names** (#50 F7 S2, P-A1): its conclusion, from `authBootFresh γa`. -/
 theorem authBoot_given (γa : AuthNames) :
@@ -109,7 +110,7 @@ theorem authBoot_given (γa : AuthNames) :
       (∃ γ0 : GName × GName × GName, ghostVar γa.bk 1 γ0) ∗ token γa.succ ∗
       authPubQ γa (1 : Qp).half 0) := by
   unfold authBootFresh
-  iintro ⟨Hh0, Hc, Hp, He, Hk, Hcap, Hbk, Hsucc, Hrt⟩
+  iintro ⟨Hh0, Hc, Hp, He, Hk, Hcap, Hbk, Hsucc, Hrt, Hop⟩
   icases (authHist_full γa [bootState]).1 $$ Hh0 with ⟨Hh0, Hq⟩
   icases (ghostVar_split_half γa.cur 1 bootState).1 $$ Hc with ⟨Hc1, Hc2⟩
   icases capAuth_lb γa _ $$ Hcap with ⟨Hcap, #Hcl⟩
@@ -128,8 +129,8 @@ theorem authBoot_given (γa : AuthNames) :
   icases authOwnF_lockI_split (.on γa) [bootState] bootState rfl $$ HF with ⟨Hown, HI⟩
   icases authPubAuth_halves γa 0 $$ Hp with ⟨Hp, Hp'⟩
   iframe Hown HI Hcap Hbk Hsucc Hp'
-  isplitl [Hc2 Hp He Hk Hq Hrt]
-  · iunfold authStoreInit; iframe Hc2 Hp Hq Hrt; isplitr
+  isplitl [Hc2 Hp He Hk Hq Hrt Hop]
+  · iunfold authStoreInit; iframe Hc2 Hp Hq Hrt Hop; isplitr
     · iapply (capLb_le γa [bootState] (by simp)) $$ Hcl
     isplitl [He]
     · iexists false; iframe He
@@ -149,7 +150,7 @@ theorem authBoot_givenR (γa : AuthNames) :
       (∃ γ0 : GName × GName × GName, ghostVar γa.bk 1 γ0) ∗ token γa.succ ∗
       authPubQ γa (1 : Qp).half 0) := by
   unfold authBootFresh
-  iintro ⟨Hh0, Hc, Hp, He, Hk, Hcap, Hbk, Hsucc, Hrt⟩
+  iintro ⟨Hh0, Hc, Hp, He, Hk, Hcap, Hbk, Hsucc, Hrt, Hop⟩
   imod (monoListAuthOwn_update (γ := γa.hist) (l := [bootState]) [bootState, bump bootState]
     (List.prefix_append [bootState] [bump bootState])) $$ Hh0 with ⟨Hh0, -⟩
   imod (ghostVar_update (bump bootState) γa.cur bootState) $$ Hc with Hc
@@ -176,7 +177,7 @@ theorem authBoot_givenR (γa : AuthNames) :
     with ⟨Hown, HI⟩
   icases authPubAuth_halves γa 0 $$ Hp with ⟨Hp, Hp'⟩
   iframe Hown HI Hcap Hbk Hsucc Hp'
-  iunfold authStoreInit; iframe Hc2 Hp Hq Hrt; isplitr
+  iunfold authStoreInit; iframe Hc2 Hp Hq Hrt Hop; isplitr
   · iapply (capLb_le γa [bootState, bump bootState] List.prefix_rfl) $$ Hcl
   isplitl [He]
   · iexists false; iframe He

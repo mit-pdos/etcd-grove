@@ -46,7 +46,7 @@ theorem Serve.wp_proof
     (h_raftKV_serverM : v3rpc.raftKV_serverM.law (GF := GF) (hG := hG)) :
     Serve.spec (GF := GF) (hG := hG) := by
   intro s addr E ρ γr wl cfg Q
-  wp_start as ⟨#Hzlg, %Hpure, Haddr, #Hreq, #Hpin, #Hrd, #Hlb, #Hsf, HWR, Hlg3, Hbemu, Hgo, HG⟩
+  wp_start as ⟨#Hzlg, %Hpure, Haddr, #Hreq, #Hpin, #Hrd, #Hlb, #Hsf, HWR, #Hsvs, Hlg3, Hbemu, Hgo, HG⟩
   obtain ⟨Htos, Hwpi, Hms, Hany, Htb, Hmto⟩ := Hpure
   -- `Serve`'s thread bound, from the member's
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Nat.le_trans Htb (by decide)⟩
@@ -89,6 +89,8 @@ theorem Serve.wp_proof
       Hgsn, %Hregs, #Has, #Hql, #Hlat, #Hq, #Hkvs, #Hws, %HR, #Hil, #Him, #Hiu, #HiuNR, #HilNR, #HimNR, #Hims, #His, Hlg4,
       Hbemu2, Hgo2, #Hics, -⟩
   · iframe; iframe #
+    isplitr
+    · rw [HC.2.1]; iexact Hsvs
     ipureintro; rw [Hwpi]; simp
   -- the registrations' old form (`serverRegsOk`, exact since auth-mediation M1)
   replace Hregs := v3rpc.serverRegsOk_sub Hregs

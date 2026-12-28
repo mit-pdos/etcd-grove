@@ -20,6 +20,39 @@ One entry per defect, newest first, in this format:
 - **Decision.** Approved (#102 8069835182, coordinator-E, 2026-12-25): the axiom claims less.
 
 ## 2026-12-24: a failed `NewServer` gives no server (`p2-su-start/2026-12-24`)
+## 2026-12-28: `RaftCluster.String` is lent the members, and `peersMax` is `2 ^ 13` for now (`zp3-ax-plusv/2026-12-28`)
+
+- **Specs.** `membership.RaftCluster.String.spec`; `peersMax` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Net.lean`), the bound in
+  `NewServer`'s premise `rafthttp.bootCfg`.
+- **Defect.** The spec was the axiom `RaftCluster.String.implOk`: from the cluster's lock alone, some string. It claimed no panic whatever the number
+  of members and the length of their names. The body joins the members' `%+v` texts with `strings.Join`, which panics
+  (`strings: Join output length overflow`) when the result is longer than an `int`. No program here gets there.
+- **Evidence.** `server/etcdserver/api/membership/cluster.go:213`; `strings/strings.go`, `Join`; the proof over the translated body.
+- **Change.** The precondition gains the cluster's id (`clusterCid`) and the caller's half of the members (`clusterMem`, given back), of at most
+  `2 ^ 13` members. Its nine callers (`NewServer`'s proofs) have both from the bootstrap contract. Proved; the axiom and its `opaque` body go.
+- **`peersMax`: interim.** `2 ^ 20` until now. It is not a limit of the code. Perennial's `strings.Join.spec` takes a result shorter than `2 ^ 61`
+  bytes, and a member's text is known only to be shorter than the address space, `2 ^ 47` (`fmt.Sprintf.wp_proofLen`). Way back up: a bound on the boot
+  members' names and client URLs in the bootstrap contract; with texts of at most `2 ^ 40` bytes, `2 ^ 20` members fit.
+  No axiom mentions `peersMax` (`etc/polwalk.py`) and no top-level statement reaches it. `putgetk`'s member proof had used the program's 16-bit id
+  check (at most `2 ^ 16 - 1` members); it now takes the bound of `BootGoK` (`typed.maxMembers`), which its statement has.
+- **Decision.** The translation (`membership.toml`) is approved by coordinator-E (#102, 8147780207), who asks that a bound lowered for a proof be
+  recorded here as interim.
+
+## 2026-12-28: `streamKeyFromCtx` is proved, with its package initialized (`zp3-ax-plusv/2026-12-28`)
+
+- **Spec.** `streamKeyFromCtx.spec` (`Spec/go_etcd_io/etcd/client/v3/streamKeyFromCtx.lean`), until now the axiom `streamKeyFromCtx.implOk`.
+- **Defect.** It lacked `isPkgInit` of `client/v3`. The body calls grpc's `metadata` and `fmt`, whose specs need their packages initialized.
+- **Change.** The precondition gains it; the three callers have it. Proved over the translated body: `streamKeyOf` is the text Perennial's `fmt`
+  prints for the map (`streamKeyOf_text`).
+- **Decision.** The translation (`client/v3.toml`) is approved by coordinator-E (#102, 8147780207).
+## 2026-12-28: a context with no deadline returns the zero time (`zp3-ax-ctx-dl/2026-12-28`)
+
+- **Spec.** Perennial's `context.isContext` (and `isContextX`, `isParentX`), here `srvCtxWeak`, `v3rpc.ctxDoneErr`, `v3rpc.ctxChildErr` (`SrvCtxWeak.lean`).
+- **Defect.** With no deadline, `Deadline()` was said to return exactly `(time.Time{}, false)`. Go promises only `false`.
+- **Evidence.** etcd's `valCtx` returns `time.Unix(0, 0)`, so the axiom `context.WithCancelValCtx.wp_core` was false (`examples/axiomcx/valctxdeadline`; `notes/axiom-review/valctx-deadline.md`).
+- **Change.** The time is unspecified when `ok` is false (`context.deadlineTime`).
+- **Decision.** Option (a), coordinator-E, #102 8149446815, 2026-12-28, with a review of every axiom that takes one of these in a premise.
+
 ## 2026-12-26: `promhttp.Handler()` is an axiom, and `serveVars` a trusted body of which nothing is claimed (`p2-su-bodies-land/2026-12-26`)
 
 - **Specs.** `etcdhttp.HandleVersion.law`, `HandleDebug.law` and `HandleMetrics.law`: until now hypotheses (`embed.ServeClientsLaws`), texts unchanged. Proved.
@@ -68295,6 +68328,17 @@ a stable client, explicit SHA-256 bindings and the no-error filesystem
 assumption. The checked histories are those of this downloaded image.
 The two production deployment statements are unchanged.
 
+## 2026-12-24: `HardStop`/`Stop` with auth on (#102 item 6, etcd-grove-d4)
+
+- **Specs.** `Spec/`: `EtcdServer.HardStop.spec`, `EtcdServer.Stop.spec`, `EtcdServer.run.spec` (`srvStopReq`, `srvStopImage`).
+  `SpecPlan/`: `EtcdServer.HardStop.spec`, `EtcdServer.Stop.spec`.
+- **Defect.** `Spec/`: the stop asked for auth off, though Go stops a member with auth on as well. `SpecPlan/`: its stop takes the whole
+  request gate `srvGate s 1`, so no request may be in flight; in the fork a stop waits for the requests in flight (`EtcdServer.attach`).
+- **Evidence.** `examples/etcd/dist/server/server.go`, `MainLogger`'s `StopAfter` branch, run with auth on;
+  `issues/etcd-read-after-backend-close-panic.md` for the requests in flight.
+- **Change.** `Spec/`: no auth premise; the disk image is given at auth off only. A divergence from the plan, whose `memberDisk` is
+  given at any auth setting: `srvDiskImage` describes the auth buckets of a store that never enabled auth.
+- **Decision.** `Spec/`: done. `SpecPlan/`: open (drop `srvGate s 1` once the fork change is approved; image with auth on stays the target).
 ### 2026-12-24, #102 item 14, a transaction reply's fields that leasing writes
 
 - **Spec and evidence.** The receive side of `pbTxnResponseT_reg` (`client.txnRespMsgK`, `client.opRespMsgK`) gave as
@@ -68740,6 +68784,20 @@ The two production deployment statements are unchanged.
   that the store's checked pin (`walFreshPin`) says `ic.1 ≠ 0 ↔ o ≠ none`, where it had only the forward direction.
 - **Decision**: ours. No axiom, no trusted definition and no top-level statement changes.
 
+### 2026-12-28: `leaseTimeToLive` proved, and what its forwarding needs of the network (`zp3-ax-ttl/2026-12-28`)
+
+- **Specs**: `EtcdServer.leaseTimeToLive.spec`/`specPeer`, `leaseTimeToLiveAsPrimary.spec`, `waitAppliedIndex.spec`, `waitLeader.spec`, `LeaseTimeToLive.spec`, `checkLeaseTimeToLiveKeys.spec`,
+  `leasehttp.TimeToLiveHTTP.spec`; `raftProto`/`NetPayload`, `leaseTTLRow`, `NewPeerHandler_dist.spec`; trusted: `grpcRunCtx`, `http.NewRequest_spec` and `NewRequest_implOk`.
+- **Defects**, found by proving the body: (1) the specs named no level token for `ctx.Err()` (`v3rpc.ctxErrLvl`), which the weak context's `Err` needs; (2) a follower's `TimeToLiveHTTP` sends a request over a
+  child of the caller's context, which needs `http.netCtxOkC`, and `grpcRunCtx` had only the WP form; (3) `NewRequest_spec` did not admit the literal URL `"http://" ++ host ++ "/leases/internal"`; (4) the
+  row `leaseTTLRow` (a not-found reply is the lessor's, at an index after the grant) says that no reply was forwarded, which the peer protocol did not know.
+- **Change**: `leaseRdSlot` carries the level-4 token (method lists run at it with `client.srvRunOks_of_slot4`); the flag `lans` of `NetPayload`/`SrvRaft` says whether a member may answer `/leases/internal`, and the
+  row is `γ.lans = false`. A member that serves a peer handler shows it true (`NewPeerHandler_dist`'s premise, `etcdstart.raftPeerAt`, `clusterFacts`); `examples/etcd/leaseexpiry`'s one member allocates it false.
+- **Evidence for the trusted texts**: `grpcRunCtx`: grpc and net/http derive the run's context with `WithCancel`, `WithTimeout` and `WithValue` only (`TestRunCtxChain`), and `srvRawStreamIs` and `statsCtxOk` already
+  say the chain form. `NewRequest`: `examples/premisefix/httphost` checks the literal at `/leases/internal`, `GET` and `POST`.
+- **Trust base**: `EtcdServer.leaseTimeToLive.implOk` and `.implOk_peerProto` are deleted, with the opaque body and the witness. No axiom is added; `grpcRunCtx` and `NewRequest`'s texts change.
+- **Decision**: the two trusted texts and the `.toml` change (`leaseTimeToLive` from `trusted` to `translate`) wait for approval; the rest is ours. No top-level statement changes.
+
 ### 2026-12-28: the post-lock hook's lent read, with auth on (`zp3-bootdist/2026-12-28`)
 
 - **Specs**: `hookSpec`, `hookAt`, `savedHookQ` (the post-lock hook's contract), `cindex.consistentIndex.UnsafeConsistentIndex.spec`, `srvEnvOk`, `NewServer.specGAtA` and `NewServer.specG_dist`
@@ -68775,6 +68833,7 @@ The two production deployment statements are unchanged.
   excludes. `examples/etcd/restart` waits for the old handlers first (`raftSwap.close`); `restartN` does not.
 - **Decision**: the contract is ours (no axiom, no trusted definition, no top-level statement changes). The snapshot directory's clean is left open.
 ### 2026-12-24, the readable-error specs of the storage schema and the restart, joined with the storage version
+### 2026-12-24, the readable-error specs of the storage schema and the restart, joined with the storage version and the stop
 
 - **Spec and defect.** The `...Err` variants (p2-su-err2) were copied from statements that two other branches strengthened: `newPlan.specErr` and
   `schemaChangesForVersion.specErr` lacked the plan facts (`planAccepts`, `migStepOk`), `bootstrappedCluster.Finalize.specPrErr` the version's tie at the
@@ -68853,3 +68912,24 @@ The two production deployment statements are unchanged.
   `os.signal.Notify.implOkQuietSigs`, not applied while the decision is open), `daemon.SdNotify.spec` (its body allocates a `net.UnixAddr`, an axiomatized
   type of the `Net/` part's translation, whose typed points-to is `sorry`), `types.URLs.String.law`; and the premise `etcdmain.notifySocketUnset` (B6).
 - **Decision**: proposed; no axiom.
+
+### 2026-12-28: a request's URL is stated, and `URL.String` is not assumed (`zp3-ax-url/2026-12-28`)
+
+- **Specs**: `http.urlOf`, `http.reqRest`; the axioms `http.URLStringAny_ok`, `http.URLString_okP`, `http.reqURL_okP`.
+- **Defect**: `net/url`'s `String` is proved, but `net/http`'s vocabulary had a second, assumed account of it: `urlOf` was opaque, tied to `String` by
+  `URLString_okP`; `URLStringAny_ok` allowed a URL on which the body is stuck (`User'` at unallocated memory: missing-premises F3); and `reqURL_okP`
+  gave a request's URL with nothing known of it, so `checkPostResponse` could not use the proved spec.
+- **Change**: `urlOf` is a definition (what `URL.String` returns for scheme `http`, a host and a path) and `URLString_okP` a theorem; callers of `String`
+  take its spec at a URL that renders (`urlRenders`: a scheme; no user, opaque part or fragment); `reqRest` says that the request's `URL` is
+  read-only and renders, so `reqURL_okP` is a theorem. Three axioms and one opaque go.
+- **What claims more**: `NewRequest_implOk` and `WithContext_implOk` give a request with such a URL. `ClientDo.implOk`, `ClientGet_implOk` and
+  `NewTimeoutTransport.implOk` ask the round tripper only for such requests: `notes/axiom-review/leasehttp-clientdo.md`, last section.
+- **Evidence**: `examples/premisefix/httphost` against go1.27.3 (`urlOf`, a request's URL, redirects).
+- **Decision**: both texts approved in substance by coordinator-E, #102 8149548777; the closures and changed rows wait for a yes.
+### 2026-12-28: `auth.NewTokenProvider` excludes the token type `"jwt"` (`zp3-ax-auth/2026-12-28`, proposed)
+
+- **Spec**: `auth.NewTokenProvider.spec` and `.specAt` (`Spec/`); `SpecPlan/`'s own is unchanged.
+- **Reason**: their JWT branch rested on the axiom `auth.newTokenProviderJWT.implOk` (`crypto/rsa`, `crypto/ecdsa`, `golang-jwt`: not translated), though every linked use is under `cfg.AuthToken = "simple"`.
+- **Change**: a premise, `(strings.split opts ",").head! ≠ "jwt"`. The axiom and its opaque body are deleted. This is a narrower claim, not a proof of the JWT provider: a server configured with JWT tokens is not covered.
+- **What fixes `"simple"`**: the deployment. Its Go code builds every member's configuration with `AuthToken: "simple"` (`examples/lib/etcdstart/common.go`), which `memberCfg` (`examples/etcd/dist/server/MemberDefs.lean`) mirrors as `AuthToken' := "simple"`; it is no premise of a top-level statement. If a deployment ever sets another token type, `NewServer`'s premise `cfg.AuthToken' = "simple"` fails first, and this exclusion must be revisited.
+- **Unchanged**: every top-level statement, and `NewServer`'s premises.

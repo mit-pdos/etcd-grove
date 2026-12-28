@@ -61,6 +61,8 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
     (hAp : ∀ lus, Ap lus ⊢ ⌜lus.length = 1⌝)
     (hEr : ∀ err, Er err ⊢ ⌜err ≠ GoInterface.nil⌝)
     (hW : ∀ srv, W srv ⊢ W srv ∗ ∃ id : w64, srvMemberIDAddr srv ↦□ id)
+    -- what the started server shows to `errHandler`: its `stopping` channel (#102 item 6)
+    (hU : ∀ srv, U srv ⊢ U srv ∗ embed.serverStopping srv)
     (hStart : ∀ srv : Loc,
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ G srv ∗ threadTok }}
         (App (Val (srv @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty @!! go!"Start")) (Val #()))
@@ -135,7 +137,7 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
   ihave #Hr1 := Hrefs
   iunfold embed.isCfgRefs at Hr1
   iNamed Hr1
-  wp_apply wp_listenPeer _ _ _ c1 _ $$ [cfg] as %o1 %s1 ⟨cfg, -, -, -⟩
+  wp_apply wp_listenPeer _ _ _ c1 _ Rplain.listenPeer $$ [cfg] as %o1 ⟨cfg, -, -⟩
   · iframe cfg; iframe #
   try wp_auto
   wp_apply wp_Strings _ _ $$ [] as %f1 -
@@ -195,7 +197,7 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
     ileft; iexact Hpe
   subst hn
   try wp_auto
-  wp_apply wp_listenClient _ _ DFrac.discard (embed.peerVersions c1 d.vn d.vx) d.us.listenClient $$ [cfg] as %o2 %s2 ⟨cfg, -, -, -⟩
+  wp_apply wp_listenClient _ _ DFrac.discard (embed.peerVersions c1 d.vn d.vx) d.us.listenClient Rplain.listenClient $$ [cfg] as %o2 ⟨cfg, -, -⟩
   · iframe cfg; simp only [embed.peerVersions]; iexact RlistenClient
   try wp_auto
   wp_apply wp_Strings _ _ $$ [] as %f2 -
@@ -449,7 +451,8 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
     ipersist Hsm
     iapply fupd_wp
     imod embed.isStopc_init stopc γs $$ [$Hsch $Hso] with ⟨#Hstopc, -⟩
-    imod embed.etcdShared_init e errc1 (embed.startedCfg d c1) γ (by omega) $$ [cfg stopc errc Hsend wg] with ⟨#Hshared, Hh⟩
+    ihave ⟨HU, #Hstg⟩ := hU srv $$ HU
+    imod embed.etcdShared_init e errc1 srv (embed.startedCfg d c1) γ (by omega) $$ [cfg stopc errc Hsend wg] with ⟨#Hshared, Hh⟩
     · rw [hγ]
       iframe cfg errc Hsend wg
       simp only [embed.startedCfg, embed.clientVersions, embed.peerVersions]
@@ -486,35 +489,35 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
     try wp_auto
     wp_apply wp_String _ _ $$ [] as %fg0 -
     try wp_auto
-    wp_apply wp_advertisePeer _ DFrac.discard _ (embed.startedCfg d c1) _ $$ [] as %og1 %sg1 -
+    wp_apply wp_advertisePeer _ DFrac.discard _ (embed.startedCfg d c1) _ Rplain.advertisePeer $$ [] as %og1 -
     · iframe Hcfg
       simp only [embed.startedCfg, embed.clientVersions, embed.peerVersions]
       iexact RadvertisePeer
     try wp_auto
     wp_apply wp_Strings _ _ $$ [] as %fg1 -
     try wp_auto
-    wp_apply wp_listenPeer _ DFrac.discard _ (embed.startedCfg d c1) _ $$ [] as %og2 %sg2 -
+    wp_apply wp_listenPeer _ DFrac.discard _ (embed.startedCfg d c1) _ Rplain.listenPeer $$ [] as %og2 -
     · iframe Hcfg
       simp only [embed.startedCfg, embed.clientVersions, embed.peerVersions]
       iexact RlistenPeer
     try wp_auto
     wp_apply wp_Strings _ _ $$ [] as %fg2 -
     try wp_auto
-    wp_apply wp_advertiseClient _ DFrac.discard _ (embed.startedCfg d c1) _ $$ [] as %og3 %sg3 -
+    wp_apply wp_advertiseClient _ DFrac.discard _ (embed.startedCfg d c1) _ Rplain.advertiseClient $$ [] as %og3 -
     · iframe Hcfg
       simp only [embed.startedCfg, embed.clientVersions, embed.peerVersions]
       iexact RadvertiseClient
     try wp_auto
     wp_apply wp_Strings _ _ $$ [] as %fg3 -
     try wp_auto
-    wp_apply wp_listenClient _ DFrac.discard _ (embed.startedCfg d c1) _ $$ [] as %og4 %sg4 -
+    wp_apply wp_listenClient _ DFrac.discard _ (embed.startedCfg d c1) _ Rplain.listenClient $$ [] as %og4 -
     · iframe Hcfg
       simp only [embed.startedCfg, embed.clientVersions, embed.peerVersions]
       iexact RlistenClient
     try wp_auto
     wp_apply wp_Strings _ _ $$ [] as %fg4 -
     try wp_auto
-    wp_apply wp_metrics _ DFrac.discard _ (embed.startedCfg d c1) _ $$ [] as %og5 %sg5 -
+    wp_apply wp_metrics _ DFrac.discard _ (embed.startedCfg d c1) _ Rplain.listenMetrics $$ [] as %og5 -
     · iframe Hcfg
       simp only [embed.startedCfg, embed.clientVersions, embed.peerVersions]
       iexact RlistenMetrics

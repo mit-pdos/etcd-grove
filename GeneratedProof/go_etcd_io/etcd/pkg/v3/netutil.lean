@@ -7,8 +7,10 @@ public import Perennial.GeneratedProof.context
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.types
 public import GeneratedProof.go_uber_org.zap
+public import Net.GeneratedProof.net
 public import GeneratedProof.net.url
 public import Perennial.GeneratedProof.sort
+public import Perennial.GeneratedProof.strings
 public import Perennial.Golang.Theory
 public import Code.go_etcd_io.etcd.pkg.v3.netutil
 

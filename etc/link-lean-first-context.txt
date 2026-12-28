@@ -7,3 +7,6 @@
 context_Err:
 context_ErrAny:
 context_ErrDone: context_ErrAny
+# (#102 item 6) `AfterFunc` and its context's `cancel`, over Perennial's `cancelCtx` (no trust boundary: proved).
+context_afterFuncCtx__cancel: =_root_.Perennial.sync.Once.wp_Do =_root_.Perennial.context.cancelCtx.wp_cancel =_root_.Perennial.context.wp_removeChild
+context_AfterFunc: context_afterFuncCtx__cancel =_root_.Perennial.context.cancelCtx.wp_propagateCancel

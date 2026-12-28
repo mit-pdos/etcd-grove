@@ -6,8 +6,9 @@
 # the member ids (membership.NewMember's chain, its one-URL variant `+One`; the server's list links the
 # general one)
 binary_bigEndian__Uint64:
-types_URLs__StringSlice: =http.URLStringAny_ok
-types_URLs__StringSlicePlain: =http.URLStringAny_ok
+types_URLs__StringSlice: =http.wp_URLStringPlain
+types_URLs__StringSlice+P: =http.wp_URLStringPlain
+types_URLs__StringSlicePlain: types_URLs__StringSlice+P
 membership_computeMemberID+One: types_URLs__StringSlicePlain =_root_.Perennial.sort.wp_Strings =_root_.Perennial.strings.wp_Join =_root_.Perennial.crypto.sha1.wp_Sum binary_bigEndian__Uint64
 membership_newMember+One: types_URLs__StringSlice
 membership_NewMember+One: membership_computeMemberID+One membership_newMember+One
@@ -33,4 +34,5 @@ deployment_WellFormed: deployment_nameOk deployment_kindNames deployment_boundsO
 # the dispatch's accessors (N7-kv)
 deployment_Deployment__Endpoints:
 deployment_Deployment__HealthEndpoints:
+deployment_Deployment__Stops:
 deployment_Deployment__Node:

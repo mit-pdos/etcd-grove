@@ -42,7 +42,7 @@ theorem embed.checkBindURLs.wp_proof
     list_elem us (sint.nat k) as u
     wp_apply (wp_load_slice_index sl (sint.Z k) us dqu u Hk) $$ [Hus] as Hus
     · iframe; ipureintro; exact Hu_lookup
-    obtain ⟨hs, h, pt, hh, hne, hfree⟩ := Hok u (List.mem_of_getElem? Hu_lookup)
+    obtain ⟨⟨hs, -⟩, h, pt, hh, hne, hfree⟩ := Hok u (List.mem_of_getElem? Hu_lookup)
     have hs1 : ¬ u.Scheme' = go!"unix" := by rw [hs]; decide
     have hs2 : ¬ u.Scheme' = go!"unixs" := by rw [hs]; decide
     rw [decide_eq_false hs1]
@@ -53,7 +53,7 @@ theorem embed.checkBindURLs.wp_proof
     wp_apply hSplit h pt hfree
     rw [decide_eq_false (embed.ipv4Host_ne_localhost hne)]
     wp_auto
-    wp_apply hParseIP h hne $$ [$Hpkg] as %ip %hip
+    wp_apply hParseIP h hne $$ [$Hpkg] as %ip %b ⟨-, %hip, -⟩
     rw [decide_eq_false hip]
     wp_auto
     wp_for_post

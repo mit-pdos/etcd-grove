@@ -21,15 +21,15 @@ embed_Config__IsNewCluster:
 embed_Config__ElectionTicks:
 embed_Config__GetLogger:
 embed_Config__InferLocalAddr: featureGate__Enabled
-embed_Config__InitialClusterFromName: =http.URLStringAny_ok
+embed_Config__InitialClusterFromName: =http.wp_URLStringPlain
 embed_Config__PeerURLsMapAndToken: types_NewURLsMap
-embed_Config__defaultPeerHost: =http.URLStringAny_ok
-embed_Config__defaultClientHost: =http.URLStringAny_ok
-embed_Config__getAdvertisePeerURLs: =http.URLStringAny_ok
-embed_Config__getAdvertiseClientURLs: =http.URLStringAny_ok
-embed_Config__getListenPeerURLs: =http.URLStringAny_ok
-embed_Config__getListenClientURLs: =http.URLStringAny_ok
-embed_Config__getMetricsURLs: =http.URLStringAny_ok
+embed_Config__defaultPeerHost: =http.wp_URLStringPlain
+embed_Config__defaultClientHost: =http.wp_URLStringPlain
+embed_Config__getAdvertisePeerURLs: =http.wp_URLStringPlain
+embed_Config__getAdvertiseClientURLs: =http.wp_URLStringPlain
+embed_Config__getListenPeerURLs: =http.wp_URLStringPlain
+embed_Config__getListenClientURLs: =http.wp_URLStringPlain
+embed_Config__getMetricsURLs: =http.wp_URLStringPlain
 embed_NewConfig: =_root_.Perennial.net.url.Parse.wp features_NewDefaultServerFeatureGate embed_Config__InitialClusterFromName
 embed_checkHostURLs: =_root_.Perennial.net.SplitHostPort.wp_linked
 embed_parseBackendFreelistType:
@@ -51,7 +51,8 @@ pool_Pool__Put:
 zap_Logger__Error: zap_Logger__check zapcore_CheckedEntry__Write
 embed_Etcd__Err:
 embed_Etcd__GetLogger:
-embed_Etcd__errHandler: embed_Etcd__GetLogger zap_Error zap_Logger__Error
+zap_Logger__Info: zap_Logger__check zapcore_CheckedEntry__Write
+embed_Etcd__errHandler: embed_Etcd__GetLogger zap_Error zap_Logger__Error =EtcdGrove.EtcdServer.StoppingNotify.wp_proof zap_Logger__Info
 embed_Etcd__startHandler: embed_Etcd__errHandler =_root_.Perennial.sync.WaitGroup.wp_Add =_root_.Perennial.sync.WaitGroup.wp_Done
 embed_serveCtx__startHandler: =_root_.Perennial.sync.WaitGroup.wp_Add =_root_.Perennial.sync.WaitGroup.wp_Done
 # (p2-su-start, 2026-12-24) `StartEtcd`'s question whether the member is initialized

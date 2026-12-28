@@ -44,7 +44,7 @@ theorem maintenance_served_at [HasExt reflectExt] [ErrorStringLeaf] [ExtSemantic
     (hregs : v3rpc.serverRegsOk q pw ql pc pa pm regs sregs) (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗
-      □ (|==> idCred ρ.ids 1) ∗ □ v3rpc.defragCallee s (defragCall s E) ∗ maintenanceAt s C pm ∗
+      □ (|==> idCred ρ.ids 1) ∗ □ v3rpc.defragCallee s iprop(mvcc.api.revRd E.γ true ∗ defragCall s E) ∗ maintenanceAt s C pm ∗
       srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗

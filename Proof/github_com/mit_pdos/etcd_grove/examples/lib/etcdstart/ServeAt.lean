@@ -44,7 +44,7 @@ theorem Serve.wp_proofAtWith (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp
     (h_raftKV_serverM : v3rpc.raftKV_serverM.law (GF := GF) (hG := hG)) :
     Serve.specAtWith extra := by
   intro hX π s addr P P' E ρ γr wl cfg Q
-  wp_start as ⟨#Hzlg, %Hpure, #Haddr, #Hreq, #Hpin, #Hrd, #Hlb, #Hsf, HWR, Hlg3, Hbemu, Hgo, HG⟩
+  wp_start as ⟨#Hzlg, %Hpure, #Haddr, #Hreq, #Hpin, #Hrd, #Hlb, #Hsf, HWR, #Hsvs, Hlg3, Hbemu, Hgo, HG⟩
   obtain ⟨Htos, Hwpi, Hms, Hany, Htb, Hmto⟩ := Hpure
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Nat.le_trans Htb (by decide)⟩
   ihave #Hwp := srvServeFacts_interval s E cfg $$ Hsf
@@ -85,6 +85,8 @@ theorem Serve.wp_proofAtWith (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp
       Hbemu2, Hgo2, #Hics, -⟩
   · dsimp only
     iframe; iframe #
+    isplitr
+    · rw [HC.2.1]; iexact Hsvs
     ipureintro; simp [Hwpi]
   have Hregs := v3rpc.serverRegsOk_sub HregsAll
   -- `net.Listen("tcp", addr)` at the set address

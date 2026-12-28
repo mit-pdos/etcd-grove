@@ -107,8 +107,11 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     ipersist Hsec
     ipersist Hauth
     ihave #Hrefs : embed.isCfgRefs c1 (etcdmain.startURLs s) $$ []
-    · unfold embed.isCfgRefs etcdmain.startURLs
+    · unfold embed.isCfgRefs
       simp only [named]
+      isplitr
+      · ipureintro; exact etcdmain.startURLs_plain hs hso
+      unfold etcdmain.startURLs
       rw [elp, elc, elm, eap, eac, eep, ecr, ehw, esc, eau]
       iframe #
       isplitr
@@ -205,7 +208,7 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     wp_apply wp_StopNotify srv dch $$ []
     · iexact Hdn
     try wp_auto
-    icases Hshared with ⟨-, -, -, -, ⟨%errc, #Hef, #Herrc⟩⟩
+    icases Hshared with ⟨-, -, -, -, -, ⟨%errc, #Hef, #Herrc⟩⟩
     wp_apply wp_Err e DFrac.discard errc $$ [] as -
     · iexact Hef
     try wp_auto
@@ -233,7 +236,7 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     wp_apply wp_StopNotify srv dch $$ []
     · iexact Hdn
     try wp_auto
-    icases Hshared with ⟨-, -, -, -, ⟨%errc, #Hef, #Herrc⟩⟩
+    icases Hshared with ⟨-, -, -, -, -, ⟨%errc, #Hef, #Herrc⟩⟩
     wp_apply wp_Err e DFrac.discard errc $$ [] as -
     · iexact Hef
     try wp_auto

@@ -2,7 +2,8 @@
 // (notes/etcd-dist-plan.md, §2). One process runs one member: Main builds the member from its
 // configuration (etcdstart's newServerMode, with the server configuration a parameter), starts it,
 // serves etcd's peer handler on its peer address, waits until it is ready, serves etcd's gRPC
-// API on its client address, and runs until the machine crashes. The same Main is the machine's
+// API on its client address, and runs until the machine crashes (a first start may instead stop
+// gracefully before it serves clients: Config.StopAfter). The same Main is the machine's
 // boot program after a crash: etcd's NewServer finds the member's WAL in its WAL area and restarts
 // the member from it (bootstrap's haveWAL path); the initial cluster's map and token are then
 // ignored by etcd.
@@ -72,6 +73,8 @@ type Config struct {
 	Quota                int64 // the database's quota in bytes (etcd's --quota-backend-bytes); 0: etcd's default
 	// Use the blocking defrag implementation on this member.
 	BlockingDefrag bool
+	// Stop a first start gracefully, this many nanoseconds after it is ready (0: never).
+	StopAfter int64
 }
 
 // holdForever keeps the process alive: a member runs until its machine crashes.
@@ -92,7 +95,7 @@ func ConfigOf(d deployment.Deployment, i int) Config {
 		CompactorMode: d.Cfg.CompactorMode, Retention: d.Cfg.Retention, SnapCount: d.Cfg.SnapCount,
 		CatchUp: d.Cfg.CatchUp, Auth: d.Cfg.Auth, CorruptCheckTime: d.Cfg.CorruptCheckTime,
 		CompactHashCheckTime: d.Cfg.CompactHashCheckTime, InitialCorruptCheck: d.Cfg.InitialCorruptCheck,
-		Quota: d.Cfg.Quota, BlockingDefrag: m.BlockingDefrag}
+		Quota: d.Cfg.Quota, BlockingDefrag: m.BlockingDefrag, StopAfter: m.StopAfter}
 }
 
 // MainDeployment is member i's machine of the deployment d (Lean: serverProg d i), with no logging
@@ -283,8 +286,9 @@ func MainLogger(c Config, lg *zap.Logger) {
 	// etcd's health endpoints (/health, /livez, /readyz) on an address of their own, as embed's serveMetrics
 	// serves them at --listen-metrics-urls: started once the server is, before it is ready (a liveness probe
 	// is answered while the member still catches up). Not embed's: /metrics, on the same mux there.
+	var hl net.Listener // nil: no health endpoints
 	if c.Health != "" {
-		hl, err := net.Listen("tcp", c.Health)
+		hl, err = net.Listen("tcp", c.Health)
 		if err != nil {
 			return
 		}
@@ -298,6 +302,17 @@ func MainLogger(c Config, lg *zap.Logger) {
 	// embed waits the same way before serving clients). TODO(proof): whether the server's specs can
 	// give ReadyNotify this meaning (plan D6).
 	<-s.ReadyNotify()
+	// A graceful stop of a first start, before it serves clients: Stop hands leadership over if this
+	// member leads, joins the server's goroutines and closes the WAL and the backend. The machine's
+	// next crash restarts the member from what Stop left.
+	if !restart && c.StopAfter > 0 {
+		time.Sleep(time.Duration(c.StopAfter))
+		if hl != nil {
+			hl.Close()
+		}
+		s.Stop()
+		return
+	}
 	// etcd's gRPC API on the client address (etcdstart.Serve: insecure gRPC, no extra interceptor,
 	// the clients' keepalive pings allowed every 5 s, served on a goroutine). TODO(model):
 	// v3rpc.Server installs otelgrpc.NewServerHandler (phase 7 S1).

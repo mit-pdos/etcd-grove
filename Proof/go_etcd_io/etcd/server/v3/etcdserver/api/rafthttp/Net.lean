@@ -63,9 +63,15 @@ namespace EtcdGrove
 
 /-- **The most peers a member's transport serves** (2026-11-03, named by the final whole-`bootOk`
 review's M2; the bound since rafthttp stage 6d, 2026-10-24): each peer's goroutines borrow eight of
-`lgMu`'s reader slots, so `peersMax` peers borrow `2 ^ 23`. `NewServer`'s premise
-(`rafthttp.bootCfg`). -/
-@[word_unfold] def peersMax : Nat := 2 ^ 20
+`lgMu`'s reader slots, so `peersMax` peers borrow `2 ^ 16`. `NewServer`'s premise
+(`rafthttp.bootCfg`).
+
+**Interim value** (2026-12-28; `2 ^ 20` until then, `notes/specs-only/ledger.md`): no limit of the code's. What caps
+it is the length proof of `strings.Join` in `membership.RaftCluster.String`, which joins the members' `%+v` texts:
+Perennial's `strings.Join.spec` takes a result shorter than `2 ^ 61` bytes, and a text is known only to be shorter
+than the address space (`2 ^ 47`). A bound on the boot members' names and URLs in the bootstrap contract would let it
+go back up (`2 ^ 20` members of texts up to `2 ^ 40` bytes fit). -/
+@[word_unfold] def peersMax : Nat := 2 ^ 13
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3
 
@@ -90,6 +96,11 @@ structure NetPayload (GF : BundledGFunctors) [GooseExts] where
   the sender's certificate, kept with the saved file in the receiver's directory -/
   img : w64 → backend.Data → IProp GF
   img_pers : ∀ i D, Persistent (img i D)
+  /-- (2026-12-28) whether a member of the network may answer the lease handler's time-to-live path with a `200` or a
+  `404` (`raftLeaseAns`): the members' peer handlers are served only in a network where it holds (the mux itself answers
+  `404` where no lease handler is mounted). In a network where it does not, a forwarding member learns nothing from its
+  peers (the one-member deployments, which serve no peer handler; `leaseTTLRow`). -/
+  lans : Prop := True
 
 def streamRegN : Namespace := nroot.@"rafthttp_stream_reg"
 

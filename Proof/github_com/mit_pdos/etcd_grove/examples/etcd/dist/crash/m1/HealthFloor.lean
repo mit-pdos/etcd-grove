@@ -128,20 +128,26 @@ variable [http_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptio
 variable [π : NetProtoGS]
 
 /-- **Before it is ready, the started member claims its floors and serves its health endpoints**, at its health address
-if it has one. -/
+if it has one. `fl`: whether its address's protocol has a `503` of a serializable check. With auth off, one without
+it needs a member that never stops (`stop = false`); a member that may be stopped takes one with it. -/
 theorem memberHealth_floor (hAlarms : EtcdServer.Alarms.spec (GF := GF) (hG := hG)) (au K : Bool) (s : Loc)
     (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (mid : w64) (lm : lease.Mode) (γl : GName)
     (g : Option GName) (Γ : DistView) (high : List EntryModel) (df : Option (Loc → apply.AEnv GF → IProp GF))
-    (a : GoString) (hcg : kvCongr ρ.rd.kv Γ.kv) {pub wt : Bool} :
+    (a : GoString) (hcg : kvCongr ρ.rd.kv Γ.kv) {pub wt : Bool} (fl : Bool) (hfl : au = true → fl = true) (stop : Bool)
+    (hst : stop = true → fl = true) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      server.memberUpAt au K s ρ E₀ lg γn mid lm γl false high (df := df) (pub := pub) (wt := wt) ∗
-      startBoth au g Γ mid high ∗ healthAddrAt (G := hG.goose_globalGS) au a g Γ.kv ⊢ |NC={⊤}=>
-        server.memberUpAt au K s ρ E₀ lg γn mid lm γl false high (df := df) (pub := pub) (wt := wt) ∗
+      server.memberUpAt au K s ρ E₀ lg γn mid lm γl false high (df := df) (pub := pub) (wt := wt) (stop := stop) ∗
+      startBoth au g Γ mid high ∗ healthAddrAt (G := hG.goose_globalGS) fl a g Γ.kv ⊢ |NC={⊤}=>
+        server.memberUpAt au K s ρ E₀ lg γn mid lm γl false high (df := df) (pub := pub) (wt := wt) (stop := stop) ∗
           startClaimed au g Γ mid high E₀ ∗ □ (⌜a ≠ []⌝ → etcdhttp.healthServeAt s a) := by
   iintro ⟨#Hpkg, Hup, Hst, #Ha⟩
-  ihave ⟨Hup, %E, %γw, %hE, #Hrd, #Hrv, #Hrp⟩ := server.memberUpAt_healthRead au K s ρ E₀ lg γn mid lm γl false high
-    _ df pub wt $$ Hup
   iintro Hnc
+  icases server.memberUpAt_healthRead au K s ρ E₀ lg γn mid lm γl false high _ df pub wt fl hfl $$ Hup
+    with ⟨Hup, %E, %γw, %hE, #Hrd, #Hrv, #Hrp⟩
+  have hnv : fl = false → (!stop) = true := by
+    intro h; cases stop
+    · rfl
+    · rw [hst rfl] at h; cases h
   imod startBoth_claim au g Γ mid high E₀ $$ [$Hst $Hnc] with ⟨Hnc, Hst, %H, #Hcl⟩
   ihave Hs : iprop(|={⊤}=> □ (⌜a ≠ []⌝ → etcdhttp.healthServeAt (GF := GF) s a)) $$ []
   · by_cases h : a = []
@@ -149,9 +155,8 @@ theorem memberHealth_floor (hAlarms : EtcdServer.Alarms.spec (GF := GF) (hG := h
     cases g with
     | none =>
       simp only [healthAddrAt]
-      imod healthServeAt_plain hAlarms s E { ρ with wait := γw } ρ.rd a h $$ [] with #Hs
-      · rw [show ({ ρ with wait := γw } : ReqNames).kv.au = au from hE.2]
-        iframe #
+      imod healthServeAt_plain hAlarms s E { ρ with wait := γw } ρ.rd fl (!stop) hnv a h $$ [] with #Hs
+      · iframe #
       imodintro; iintro !> -; iexact Hs
     | some γ =>
       simp only [healthAddrAt, claimKvLink]
@@ -163,9 +168,8 @@ theorem memberHealth_floor (hAlarms : EtcdServer.Alarms.spec (GF := GF) (hG := h
       ihave #Hfr := healthFreshAt_floor s E { ρ with wait := γw } Γ γ γt H (W64 0) hcg $$ []
       · rw [show E.γs = E₀.γs from hE.1.1]
         iframe Hrm Hcl Ht
-      imod healthServeAt_of hAlarms s E { ρ with wait := γw } ρ.rd a (healthFr γt (some γ)) $$ [] with #Hs
-      · rw [show ({ ρ with wait := γw } : ReqNames).kv.au = au from hE.2]
-        iframe #
+      imod healthServeAt_of hAlarms s E { ρ with wait := γw } ρ.rd fl (!stop) hnv a (healthFr γt (some γ)) $$ [] with #Hs
+      · iframe #
       imodintro; iintro !> -; iexact Hs
   imod Hs with #Hs
   imodintro

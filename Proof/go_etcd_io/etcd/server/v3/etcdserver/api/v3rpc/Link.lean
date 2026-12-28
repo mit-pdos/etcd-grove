@@ -134,6 +134,7 @@ public import Proof.google_golang_org.grpc.Server__printf
 public import Proof.google_golang_org.grpc.Server__register
 public import Proof.google_golang_org.grpc.Server__wrapUnaryHandler
 public import Proof.google_golang_org.grpc.StatsHandler
+public import Proof.google_golang_org.grpc.WaitForHandlers
 public import Proof.google_golang_org.grpc.chainStreamInterceptors
 public import Proof.google_golang_org.grpc.chainStreamServerInterceptors
 public import Proof.google_golang_org.grpc.chainUnaryInterceptors
@@ -728,6 +729,10 @@ theorem grpc.wp_MaxConcurrentStreams :
     EtcdGrove.grpc.MaxConcurrentStreams.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc.MaxConcurrentStreams.wp_proof
 
+theorem grpc.wp_WaitForHandlers :
+    EtcdGrove.grpc.WaitForHandlers.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.grpc.WaitForHandlers.wp_proof
+
 theorem istats.wp_NewCombinedHandler :
     EtcdGrove.istats.NewCombinedHandler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.istats.NewCombinedHandler.wp_proof
@@ -859,7 +864,7 @@ theorem wp_Server_withMaintenanceOpts [ExtSemantics clockExt] [ClockSemOk] [HasE
     (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
     (hNewM : v3rpc.Server.constructMaintenance P R) :
     v3rpc.Server.withMaintenanceOpts optOk P R :=
-  EtcdGrove.v3rpc.Server.wp_proof optOk hopt P R grpc.wp_CustomCodec grpc.wp_StatsHandler otelgrpc.wp_NewServerHandler grpc.wp_ChainUnaryInterceptor grpc.wp_ChainStreamInterceptor grpc.wp_MaxRecvMsgSize grpc.wp_MaxSendMsgSize grpc.wp_MaxConcurrentStreams grpc.wp_NewServer wp_getServerMetrics wp_newLogUnaryInterceptor grpc_prometheus.ServerMetrics.wp_UnaryServerInterceptor wp_newUnaryInterceptor grpc_prometheus.ServerMetrics.wp_StreamServerInterceptor wp_newStreamInterceptor config.ServerConfig.wp_MaxRequestBytesWithOverhead wp_NewQuotaKVServer etcdserverpb.wp_RegisterKVServer wp_NewWatchServer etcdserverpb.wp_RegisterWatchServer wp_NewQuotaLeaseServer etcdserverpb.wp_RegisterLeaseServer wp_NewClusterServer etcdserverpb.wp_RegisterClusterServer wp_NewAuthServer etcdserverpb.wp_RegisterAuthServer health.wp_NewServer wp_newHealthNotifier grpc_health_v1.wp_RegisterHealthServer hNewM etcdserverpb.wp_RegisterMaintenanceServer grpc_prometheus.ServerMetrics.wp_InitializeMetrics
+  EtcdGrove.v3rpc.Server.wp_proof optOk hopt P R grpc.wp_CustomCodec grpc.wp_StatsHandler otelgrpc.wp_NewServerHandler grpc.wp_ChainUnaryInterceptor grpc.wp_ChainStreamInterceptor grpc.wp_MaxRecvMsgSize grpc.wp_MaxSendMsgSize grpc.wp_MaxConcurrentStreams grpc.wp_WaitForHandlers grpc.wp_NewServer EtcdServer.wp_StopServing wp_getServerMetrics wp_newLogUnaryInterceptor grpc_prometheus.ServerMetrics.wp_UnaryServerInterceptor wp_newUnaryInterceptor grpc_prometheus.ServerMetrics.wp_StreamServerInterceptor wp_newStreamInterceptor config.ServerConfig.wp_MaxRequestBytesWithOverhead wp_NewQuotaKVServer etcdserverpb.wp_RegisterKVServer wp_NewWatchServer etcdserverpb.wp_RegisterWatchServer wp_NewQuotaLeaseServer etcdserverpb.wp_RegisterLeaseServer wp_NewClusterServer etcdserverpb.wp_RegisterClusterServer wp_NewAuthServer etcdserverpb.wp_RegisterAuthServer health.wp_NewServer wp_newHealthNotifier grpc_health_v1.wp_RegisterHealthServer hNewM etcdserverpb.wp_RegisterMaintenanceServer grpc_prometheus.ServerMetrics.wp_InitializeMetrics
 
 theorem wp_Server_withMaintenance [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (P : Loc → v3rpc.GrpcCfg GF → IProp GF)

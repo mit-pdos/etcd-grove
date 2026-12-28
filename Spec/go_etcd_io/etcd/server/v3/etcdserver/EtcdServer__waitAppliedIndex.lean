@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.waitAppliedIndex()`** (names-only, a contract; the lease-renew plan's C3), any goroutine,
 with the request side's and the read side's server facts: `nil`, or `ErrStopped` or
-`ErrTimeoutWaitAppliedIndex` (`applyErrIs`).
+`ErrTimeoutWaitAppliedIndex` (`applyErrIs`; neither is the lessor's `ErrLeaseNotFound`).
 
 **Why it is faithful.** A `select` over `s.ApplyWaitCommit()` (a channel of the applied-index wait
 registry), `s.stopping` and `time.After(applyTimeout)`: `nil`, `errors.ErrStopped` or
@@ -40,7 +40,7 @@ abbrev EtcdServer.waitAppliedIndex.spec : Prop :=
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"waitAppliedIndex")) (Val #()))
   {{ (err : GoInterface), RET #err;
-      ⌜err = GoInterface.nil⌝ ∨ (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err) }}
+      ⌜err = GoInterface.nil⌝ ∨ (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ errNotLeaseNotFound err) }}
 
 end spec
 

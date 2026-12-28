@@ -111,7 +111,7 @@ theorem Run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   · iapply (client.eofOk_of_init hAs)
     iPkgInit
   (try wp_auto)
-  icases etcdstart.memberUpOn_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HE, #Hreq, #Hrd0,
+  imod etcdstart.memberUpOn_served HLv _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HE, #Hsvs, #Hreq, #Hrd0,
     #Hlb, #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, #Htls, #HBF, -⟩
   obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HE
   -- `Serve(s, clientAddr)`, with the ghost steps `ak_served_kv` (the KV methods with auth on, the

@@ -27,7 +27,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assumptions]
 
 theorem rafthttp.setPeerURLsHeader.wp_proof
-    (hURLString : http.URLStringAny_spec (GF := GF))
+    (hURLString : http.URLStringPlain_spec (GF := GF))
     (hJoin : _root_.Perennial.strings.Join.spec (GF := GF) (hG := hG))
     (hSet : http.HeaderSet_spec (GF := GF)) :
     rafthttp.setPeerURLsHeader.spec (GF := GF) (hG := hG) := by
@@ -66,13 +66,13 @@ theorem rafthttp.setPeerURLsHeader.wp_proof
   ihave HF : (∃ (k iv : w64) (xs : List GoString),
       "i" ∷ i_ptr ↦ k ∗ "Hiu" ∷ iu_ptr ↦ iv ∗ "Hpu" ∷ pu ↦* xs ∗
       "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z urls.len ∧ xs.length = uvs.length ∧
-        ∀ (j : Nat) (u : net.url.URL), j < sint.nat k → uvs[j]? = some u → http.urlRootPlain u →
+        ∀ (j : Nat) (u : net.url.URL), j < sint.nat k → uvs[j]? = some u →
           xs[j]? = some (go!"http://" ++ u.Host')⌝ : IProp GF)
     $$ [i Hiu Hpu]
   · iexists W64 0, _, _
     iframe
     ipureintro
-    refine ⟨by decide, Hul.2, by rw [List.length_replicate, Hul.1], fun j u hj _ _ => ?_⟩
+    refine ⟨by decide, Hul.2, by rw [List.length_replicate, Hul.1], fun j u hj _ => ?_⟩
     exact absurd hj (by simp)
   wp_for HF
   obtain ⟨Hk1, Hk2, Hk3, Hk4⟩ := Hk
@@ -87,7 +87,7 @@ theorem rafthttp.setPeerURLsHeader.wp_proof
     (try wp_auto)
     (try simp only [Hb, _root_.and_self, ↓reduceIte])
     ihave ⟨Hu, -⟩ := (ownSlice_elem_acc (sint.Z k) u urls DFrac.discard uvs Hk1 Hu_lookup) $$ Hurls
-    wp_apply (hURLString _ DFrac.discard u) $$ [Hu] as %us ⟨-, %Hus⟩
+    wp_apply (hURLString _ DFrac.discard u (Hfit u (List.mem_of_getElem? Hu_lookup)).1) $$ [Hu] as -
     · iexact Hu
     (try wp_auto)
     ihave %Hpul := ownSlice_len $$ Hpu
@@ -104,7 +104,7 @@ theorem rafthttp.setPeerURLsHeader.wp_proof
     iexists k + W64 1, k, _
     iframe
     ipureintro
-    refine ⟨by word, by word, by simp [Hk3], fun j v hj hv hvr => ?_⟩
+    refine ⟨by word, by word, by simp [Hk3], fun j v hj hv => ?_⟩
     have hkn : sint.nat (k + W64 1) = sint.nat k + 1 := by unfold sint.nat; word
     rw [hkn] at hj
     rw [List.getElem?_set]
@@ -114,9 +114,9 @@ theorem rafthttp.setPeerURLsHeader.wp_proof
         ite_eq_left_of_eq_true _ _ (eq_true (by rw [Hk3]; exact (List.getElem?_eq_some_iff.1 hv).1))]
       have : v = u := by rw [hv] at Hu_lookup; exact Option.some.inj Hu_lookup
       subst this
-      rw [Hus hvr]
+      rfl
     · rw [ite_eq_right_of_eq_false _ _ (eq_false hjk)]
-      exact Hk4 j v (by omega) hv hvr
+      exact Hk4 j v (by omega) hv
   -- `req.Header.Set("X-PeerURLs", strings.Join(peerURLs, ","))`
   ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.strings $$ []
   · iPkgInit
@@ -131,7 +131,7 @@ theorem rafthttp.setPeerURLsHeader.wp_proof
       exact List.getElem?_eq_none_iff.2 (by omega)
     | some v =>
       have hjl : j < uvs.length := (List.getElem?_eq_some_iff.1 hj).1
-      exact Hk4 j v (by unfold sint.nat at *; word) hj (Hfit v (List.mem_of_getElem? hj)).1
+      exact Hk4 j v (by unfold sint.nat at *; word) hj
   have hxB : ∀ x ∈ xs, x.length ≤ etcdURLLenMax := by
     rw [hxs]; intro x hx
     obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hx

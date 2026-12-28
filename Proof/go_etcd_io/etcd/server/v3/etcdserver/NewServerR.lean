@@ -15,6 +15,7 @@ Follow-up: factor the shared tail of the two proofs.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVChainAt
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerStocks
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RootTok
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRawBoot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyThreadQ
@@ -98,22 +99,6 @@ private theorem rep_cons1 (P : IProp GF) (a : Nat) :
   iapply BigSepL.bigSepL_cons.2
   iframe H Ha
 
-/-- (R8) `n` of the store's reader tokens are `n` single ones (`mvccReaders_split.law`). -/
-private theorem mvccReaders_rep (hRS : mvcc.api.mvccReaders_split.law (GF := GF))
-    (γ : mvcc.api.MvccName) :
-    ∀ n, mvcc.api.mvccReaders (GF := GF) γ n ⊢
-      [∗list] _x ∈ List.replicate n (), mvcc.api.mvccReaders γ 1
-  | 0 => by
-    rw [List.replicate_zero]
-    iintro -
-    iapply BigSepL.bigSepL_nil.2
-    itrivial
-  | n + 1 => by
-    iintro H
-    icases (hRS γ n 1).1 $$ H with ⟨H, H1⟩
-    ihave Hs := mvccReaders_rep hRS γ n $$ H
-    iapply rep_cons1 _ _ $$ Hs H1
-
 /-- `a` copies of `P` are `b`, at `a = b` (the premise after the copies, so that `a` is known when
 it is proved). -/
 private theorem rep_cast (P : IProp GF) (a b : Nat) :
@@ -176,8 +161,7 @@ theorem NewServer.wp_proofRG
     (hrest : mvcc.api.backendRest_open.law (GF := GF))
     (hRS : mvcc.api.mvccReaders_split.law (GF := GF))
     -- (M6b-1 step 4, 2026-12-10) the store's persistent `Rev` right, which a compactor's calls borrow (`srvCompactR`)
-    (hRevOf : mvcc.api.mvccRevTok_of.law (GF := GF))
-    (hRevP : mvcc.api.mvccRevTok_persistent.law (GF := GF))
+    (hRvS : mvcc.api.mvccRevSlots_split.law (GF := GF))
     (hCR : mvcc.api.mvccClosed_rest.law (GF := GF))
     (hSR : mvcc.api.mvccStorageFor_rest.law (GF := GF))
     (h27 : newCorruptionChecker.spec (GF := GF) (hG := hG))
@@ -721,8 +705,24 @@ theorem NewServer.wp_proofRG
   · iPkgInit
   wp_apply h2
   · iexact Hzlg
-  wp_apply h5 as %cls -
-  · iexact Hrc
+  -- (2026-12-28) the cluster's members, for `String`: the directory's, at most `peersMax`
+  icases Hmem with ⟨Hmem, Hvt⟩
+  wp_apply h5 $$ [Hmem] as %cls Hmem
+  · isplitr
+    · iexact Hrc
+    isplitr
+    · iexact Hcid
+    isplitl [Hmem]
+    · iexact Hmem
+    icases Hmembers with %Hmd5
+    ipureintro
+    have hl5 := rafthttp.bootCfg_len Hdirs
+    rw [Hraft.2.2.2.2.2.2.2.2.1] at hl5
+    have hs5 := membersDirOk_size Hmd5
+    try rw [List.length_take] at hs5
+    unfold peersMax at hl5
+    omega
+  icombine Hmem Hvt as Hmem
   wp_apply h4 as %sstats ⟨%Hssnn, #HssI⟩
   (try wp_auto)
   wp_apply h7 as %ids -
@@ -730,6 +730,12 @@ theorem NewServer.wp_proofRG
   (try wp_auto)
   -- the server's literal: `readych`, `lgMu`, `errorc`, the raft wrapper
   wp_apply chan.wp_make1 (V := Unit) as %rdc %γrdc ⟨#Hrdc, %Hrdcap, Hrdo⟩
+  (try wp_auto)
+  -- `stopping` (#102 item 6, 2026-12-27: made here, no longer by `start`)
+  wp_apply chan.wp_make2 (V := Unit) (W64 1) as %sgc %γsg ⟨#Hsgc, %Hsgcap, Hsgo⟩
+  · ipureintro; word
+  ihave %Hsgn := isChan_not_null $$ Hsgc
+  imod alloc_stop_chan (E := ⊤) iprop(True) γsg sgc $$ Hsgc Hsgo with Hsg
   (try wp_auto)
   wp_apply chan.wp_make2 (V := GoInterface) (W64 1) as %errc %γec ⟨#Herrc, %Herrcap, Herro⟩
   · ipureintro; word
@@ -747,7 +753,7 @@ theorem NewServer.wp_proofRG
   · rw [Hrlg]; iexact Hzlg
   have Hdirps : (∀ f, dir f ≠ [] ↔ f ∈ ps) ∧ ps.length ≤ 2 ^ 20 :=
     ⟨fun f => by rw [← Hrvs]; exact rafthttp.bootCfg_mem Hdirs f,
-      by rw [← Hrvs]; exact rafthttp.bootCfg_len Hdirs⟩
+      by rw [← Hrvs]; exact Nat.le_trans (rafthttp.bootCfg_len Hdirs) (by decide)⟩
   have Hrpslen : (ps.length : Int) < 2 ^ 62 := by have := Hdirps.2; omega
   imod (srvSendKey_alloc (GF := GF)) with ⟨%γk, Hk⟩
   -- the backend's conf state the voters' (the image's, D4): the membership at `|A|` is the voters'
@@ -834,7 +840,7 @@ theorem NewServer.wp_proofRG
     icases Hcfgro with ⟨-, #H, -⟩
     iexact H
   (try wp_auto)
-  wp_apply h13 $$ [] as %cus ⟨%cuss, Hcus, %Hcuss⟩
+  wp_apply (h13 cfg.ClientURLs' U.client (fun u hu => ((‹etcdURLsFit U.client›).2 u hu).1)) $$ [] as %cus ⟨%cuss, Hcus, %Hcuss⟩
   · iframe #
   -- (prove-ps2-srvgoroutines, 2026-11-24) the attributes' URLs, read-only for good (`srvAttrsRO`)
   ipersist Hcus
@@ -907,9 +913,9 @@ theorem NewServer.wp_proofRG
   -- `lgMu`'s readers (`Logger()`)
   ipersist lg
   ipersist lgMu
-  imod sync.init_RWMutex (fun _ => iprop(True)) (E := ⊤) «$v2_ptr» $$ [] «$v2» with Hlgrs
+  imod sync.init_RWMutex (fun _ => iprop(True)) (E := ⊤) «$v3_ptr» $$ [] «$v3» with Hlgrs
   · inext; itrivial
-  ihave Hlgrs := replicate_map _ (srvLgReader s) (srvLgMuAddr s ↦□ «$v2_ptr») _
+  ihave Hlgrs := replicate_map _ (srvLgReader s) (srvLgMuAddr s ↦□ «$v3_ptr») _
     (by iintro ⟨#H, Hm⟩; iunfold srvLgReader; iexists _; iframe Hm; iexact H) $$ [$lgMu $Hlgrs]
   -- `srv.Cfg`, field by field
   ihave ⟨Cfg, %HCfgnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Cfg
@@ -1311,11 +1317,6 @@ theorem NewServer.wp_proofRG
       iExactEq Hh; rw [mvcc.api.etcdStorage_hook]
   rw [hpi]
   clear hNew hsv
-  -- (M6b-1 step 4, 2026-12-10) the store's `Rev` pool lent for good: the persistent `Rev` right, which the
-  -- compactor's calls borrow (`srvCompactR`), as a first start's
-  haveI : ThreadBoundLe GF mvcc.api.mvccRevN := ⟨Hbnd⟩
-  haveI := hRevP γm
-  imod (hRevOf γm) $$ HrevL with ⟨#HrevT, -⟩
   -- (B3, d6 §13.12.1 G1) the backend's lend token and its share invariant: half `mvcc.New`'s whole share in it, half
   -- `kvBk`'s (the invariant stays beside the backend, in `srvBeOwn`)
   imod (token_alloc (GF := GF)) with ⟨%γlk, Hlk⟩
@@ -2263,6 +2264,11 @@ theorem NewServer.wp_proofRG
   have hPv : srvRevokePoolN = 268435455 := by unfold srvRevokePoolN backend.rdPoolN; omega
   icases replicate_takeN _ srvRevokePoolN _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmP, Hbmslots⟩
   icases replicate_takeN _ srvRevokePoolN _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmV, Hbmslots⟩
+  -- (#102 item 6, 2026-12-27) the requests' readers, which `start` lends (the request goroutines' store readers, the one
+  -- that was the compactor's, the live flag's serving half); the serving stock's `Rev` and `bemu` slots, and the
+  -- compactor's `Rev` slot
+  ihave HrqS := srvReqRdStock_new hRS γm γlv $$ HrdP HrdC HlvS
+  icases srvServeStocks_new hRvS s γm γbe γlv $$ HrevL HbmP HbmV with ⟨HrevC, HstkV⟩
   -- (D19i part 2) the storage version monitor's
   icases replicate_take1 _ _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmSV, Hbmslots⟩
   -- (#99 boot5) `monitorKVHash`'s (`srvCorruptRaw`)
@@ -2581,24 +2587,6 @@ theorem NewServer.wp_proofRG
       · iframe MaxConcurrentStreamsS TracerOptionsS EnableDistributedTracingS MetricsS WarningUnaryRequestDurationS MaxTxnOpsS LoggerS QuotaBackendBytesS WatchProgressNotifyIntervalS EnableGRPCGatewayS
         try (ipureintro; exact Hmto)
     iframe Hbmr2 HlgS1 HlgS2
-  -- (per-type stage B2, r5 §3.2) the gRPC run pool's raw stock: `srvRevokePoolN` store tokens, each
-  -- with a `bemu` slot (at `srvBemuReader` first, then paired at those forms: no bare `iframe` over
-  -- these lists)
-  ihave HbmP := replicate_mono _ (srvBemuReader (GF := GF) s) srvRevokePoolN
-    (by iintro H; iunfold srvBemuReader; iexists γbe, γlv; iunfold srvBemuReaderAt; iexact H) $$ HbmP
-  ihave HrdP := mvccReaders_rep hRS γm srvRevokePoolN $$ HrdP
-  ihave HstkP := replicate_pair (mvcc.api.mvccReaders γm 1) (srvBemuReader (GF := GF) s)
-    srvRevokePoolN $$ [HrdP HbmP]
-  · isplitl [HrdP]
-    · iexact HrdP
-    · iexact HbmP
-  ihave HbmV := replicate_mono _ (srvBemuReaderAt (GF := GF) s γbe γlv) srvRevokePoolN
-    (by iintro H; iunfold srvBemuReaderAt; iexact H) $$ HbmV
-  ihave HstkV := replicate_pair iprop(mvcc.api.mvccReaders γm 1 ∗ srvBemuReader (GF := GF) s)
-    (srvBemuReaderAt s γbe γlv) srvRevokePoolN $$ [HstkP HbmV]
-  · isplitl [HstkP]
-    · iexact HstkP
-    · iexact HbmV
   -- (D19i part 2) the storage version monitor's read token, with an open share
   -- (D19i part 2) the storage version monitor's backend access
   -- (#99 boot5) what the corruption checks take: the checker, its hasher's storage, five `lgMu` slots,
@@ -2728,9 +2716,8 @@ theorem NewServer.wp_proofRG
   -- (2026-11-05, R2b-3d gap 4) the apply thread's reader of the store (`apply.kvOwn`'s, below), and
   -- the rest of the store's readers kept for the stop (until then dropped)
   -- the compactor's reader token, kept for the stop at any retention (M6b-1, 2026-12-10: a compactor
-  -- holds the store's `Rev` right instead, `mvccRevTok`; until then kept only when there was no compactor)
-  ihave HrdKeep : mvcc.api.mvccReaders γm (srvKeepRdN + 1) $$ [HrdKeep HrdC]
-  · iapply (hRS γm _ _).2; iframe HrdKeep HrdC
+  -- holds the store's `Rev` right instead, `mvccRevSlots`; until then kept only when there was no compactor)
+  -- (#102 item 6, 2026-12-27) that token is one of the requests' readers now (`srvReqRdStock_new`)
   -- (no-mode N3 m5a) the store's cost field and its `Authenticate` side, as a first start's
   ihave #HBF : iprop(□ srvAuthStoreOn s M RD) $$ []
   · iintro !>
@@ -2741,11 +2728,13 @@ theorem NewServer.wp_proofRG
     iframe authStore Hc Hau
   ihave HStopK : srvStop.keep (GF := GF) s cfg
       ({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpAt ρ.rd, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, rawTag := if ρ.rd.kv.lm = .revocable then some (δjournal,leaseTags.writer (GF := GF) (mvcc.api.mvccLeases γm) ρ.rd) else none } : apply.AEnv GF)
-      γrn γk $$ [Hrsc Hrauth HMc Hmsmeta Hlstop HrdKeep Hwarea HrDirs HdfT]
+      γrn γk $$ [Hrsc Hrauth HMc Hmsmeta Hlstop HrdKeep HrqS Hwarea HrDirs HdfT]
   · iapply srvStop.keep_intro
     iframe Hrsc
     isplitr
     · iunfold srvTrKeyOf; iexists _; iframe Hkx; ipureintro; exact ⟨rfl, by simp only [Hcd]; exact HslN⟩
+    isplitl [HrqS]
+    · iexact HrqS
     isplitl [Hlstop]
     · iexists lp
       iframe lessor Hlstop
@@ -2857,13 +2846,11 @@ theorem NewServer.wp_proofRG
     ipureintro; unfold backend.rdPoolN; omega
   -- (per-type stage B2, r5 §4.2) the raw serving stocks (`srvServeStock`): the revocation's built
   -- part, the run pool's store tokens with `bemu` slots (`HstkP`)
-  ihave HsvStk : srvServeStock s ({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpAt ρ.rd, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, rawTag := if ρ.rd.kv.lm = .revocable then some (δjournal,leaseTags.writer (GF := GF) (mvcc.api.mvccLeases γm) ρ.rd) else none } : apply.AEnv GF) $$ [HstkV HlvS]
+  ihave HsvStk : srvServeStock s ({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpAt ρ.rd, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, rawTag := if ρ.rd.kv.lm = .revocable then some (δjournal,leaseTags.writer (GF := GF) (mvcc.api.mvccLeases γm) ρ.rd) else none } : apply.AEnv GF) $$ [HstkV]
   · iunfold srvServeStock
     isplitr
     · iexact Hrvkb
-    isplitl [HstkV]
-    · iexact HstkV
-    iexact HlvS
+    iExactEq HstkV; rfl
   -- (auth-schema-fix S1 option A) `srv` read-only from here on (it holds `s`): the readiness's
   ipersist srv
   imodintro
@@ -2936,7 +2923,7 @@ theorem NewServer.wp_proofRG
   isplitr
   · -- `#Hfb`
     iexists ⟨cfg.Logger', GoInterface.nil, lease.lessorIface lp, #hook, fcn, alst, bc.cl',
-      cfg.QuotaBackendBytes', «$v2_ptr», bc.nodeID', cfg.ElectionTicks', cfg.TickMs'⟩
+      cfg.QuotaBackendBytes', «$v3_ptr», bc.nodeID', cfg.ElectionTicks', cfg.TickMs'⟩
     unfold srvFieldsBuilt
     try dsimp only [SrvLent.tmhOpt]
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
@@ -2997,7 +2984,7 @@ theorem NewServer.wp_proofRG
     iexists ⟨errc, null, null, func.nil, cpv, sstats, null⟩
     unfold srvRunBuilt
     iframe compactor errorc Hltg stats HssI Herrb Hcpok
-  isplitl [Hcpt HltC HtokC HlgC HRDC]
+  isplitl [Hcpt HltC HtokC HlgC HRDC HrevC]
   · -- `Hcrun` (M2, S4): the compactor off, nothing to run; on, its run token and the run's
     -- precondition from the views `start` builds (`compactorRun`)
     iexists cpv
@@ -3022,9 +3009,9 @@ theorem NewServer.wp_proofRG
           (sint.Z cfg.AutoCompactionRetention') γf Hcrm
         $$ [$Hpk' $Hreq' $Hrd' $Hcred']
       iExactEq Hcb; rfl
-    isplitl [HltC HtokC HlgC HRDC]
+    isplitl [HltC HtokC HlgC HRDC HrevC]
     · unfold srvCompactR srvLeadTimeReader
-      iframe HltC HlgC HRDC HrevT
+      iframe HltC HlgC HRDC HrevC
       -- (rdslot) the compactor's transport slot
       iapply srvTrReader_of s (interface.mkOk (go.GoType.PointerType api.rafthttp.Transport.ty) #t)
         (transportTok γn t c) $$ [HtokC]
@@ -3112,7 +3099,7 @@ theorem NewServer.wp_proofRG
     exact Hrmem
   isplitr
   · unfold srvMetaSnap; rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]; iexact HmetaSnap
-  isplitr [Hsend w applyWait done stop stopping ctx cancel read leaderChanged leasePrimaryKickC leaseConf SnapshotCountS SnapshotCatchUpEntriesS wg wgMu Hcmown Hnot Hlr3 Hlr4 Hfcr HWreg Hwtok]
+  isplitr [Hsend w applyWait done stop stopping Hsg ctx cancel read leaderChanged leasePrimaryKickC leaseConf SnapshotCountS SnapshotCatchUpEntriesS wg wgMu Hcmown Hnot Hlr3 Hlr4 Hfcr HWreg Hwtok]
   · -- `HBr`: the restart point (`srvBuiltRestartR .off` at `P := A.take σ.b`)
     iunfold srvBuiltRestartR
     iexists List.take σ.b A
@@ -3589,8 +3576,13 @@ theorem NewServer.wp_proofRG
   · iexists _; iexact done
   isplitl [stop]
   · iexists _; iexact stop
-  isplitl [stopping]
-  · iexists _; iexact stopping
+  isplitl [stopping Hsg]
+  · iunfold srvStoppingBuilt
+    iexists sgc, γsg
+    iframe Hsg
+    isplitr
+    · ipureintro; exact Hsgn
+    iexact stopping
   isplitl [ctx]
   · iexists _; iexact ctx
   isplitl [cancel]
@@ -3685,8 +3677,7 @@ theorem NewServer.wp_proofRAt
     (hrest : mvcc.api.backendRest_open.law (GF := GF))
     (hRS : mvcc.api.mvccReaders_split.law (GF := GF))
     -- (M6b-1 step 4, 2026-12-10) the store's persistent `Rev` right, which a compactor's calls borrow (`srvCompactR`)
-    (hRevOf : mvcc.api.mvccRevTok_of.law (GF := GF))
-    (hRevP : mvcc.api.mvccRevTok_persistent.law (GF := GF))
+    (hRvS : mvcc.api.mvccRevSlots_split.law (GF := GF))
     (hCR : mvcc.api.mvccClosed_rest.law (GF := GF))
     (hSR : mvcc.api.mvccStorageFor_rest.law (GF := GF))
     (h27 : newCorruptionChecker.spec (GF := GF) (hG := hG))
@@ -3785,7 +3776,7 @@ theorem NewServer.wp_proofRAt
     (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
     NewServer.specRAt (GF := GF) (hG := hG) :=
   NewServer.wp_proofRG h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19
-    h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hRevOf hRevP hCR
+    h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hRvS hCR
     hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48
     h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72
     h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90
@@ -3842,8 +3833,7 @@ theorem NewServer.wp_proofR
     (hrest : mvcc.api.backendRest_open.law (GF := GF))
     (hRS : mvcc.api.mvccReaders_split.law (GF := GF))
     -- (M6b-1 step 4, 2026-12-10) the store's persistent `Rev` right, which a compactor's calls borrow (`srvCompactR`)
-    (hRevOf : mvcc.api.mvccRevTok_of.law (GF := GF))
-    (hRevP : mvcc.api.mvccRevTok_persistent.law (GF := GF))
+    (hRvS : mvcc.api.mvccRevSlots_split.law (GF := GF))
     (hCR : mvcc.api.mvccClosed_rest.law (GF := GF))
     (hSR : mvcc.api.mvccStorageFor_rest.law (GF := GF))
     (h27 : newCorruptionChecker.spec (GF := GF) (hG := hG))
@@ -3942,7 +3932,7 @@ theorem NewServer.wp_proofR
     (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
     NewServer.specR (GF := GF) (hG := hG) :=
   NewServer.specR_of_RAt <| NewServer.wp_proofRG h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19
-    h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hRevOf hRevP hCR
+    h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hRvS hCR
     hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48
     h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72
     h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90

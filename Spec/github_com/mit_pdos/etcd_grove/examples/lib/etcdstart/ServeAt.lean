@@ -45,7 +45,7 @@ abbrev Serve.specAtWith (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF) 
       kvWlIsM ρ.kv.au ρ.kv wl ∗
       isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
       srvServeFacts s E cfg ∗ srvWatchBuilt s E ∗
-      srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
+      srvServes s E ∗ srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
       (∀ (gs : Loc) (lis : GoInterface) (cid mid : w64) (R : v3rpc.WSrv GF),
         grpcUpMAt ρ.kv.au s E ρ γr wl gs lis addr cid mid R extra ={⊤}=∗
           (∃ Svc, grpcServeTok gs lis addr Svc) ∗ Q cid mid R) }}

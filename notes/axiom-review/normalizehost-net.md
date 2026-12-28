@@ -1,5 +1,10 @@
 # `netutil.normalizeHost.implOk`: what retiring it would take (2026-12-23, #102 item 12, p2-assumed14)
 
+**Superseded (2026-12-28, branch `zp3-ax-netutil/2026-12-28`, for review): proved over the body, the axiom is gone.** The new reason:
+`unique` has a Go model since 2026-12-24 (`models/unique`), so `z4` and `ParseAddr` are translated with no trusted initializer and `net`
+imports `netip` already. What it added to the trust base: the Go model of `netip.AddrFromSlice` (`models/net/netip`), as Perennial has no rule for a
+slice-to-array conversion. It also needs `strings.Trim` in Perennial (`notes/perennial-changes.md`), which this note missed.
+
 **Decision (2026-12-23): it stays an axiom.** One narrow axiom (canonical dotted-IPv4 `host:port` only) with a witness, tested on
 5 million inputs, is not worth new trusted initializers and opaques plus a change to nearly every kit. Do not redo this
 without a new reason.

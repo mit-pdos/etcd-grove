@@ -57,6 +57,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvTxn
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvStore
 public import Proof.go_etcd_io.etcd.server.v3.auth.Model
+public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmMember
 import Perennial.Std.Word.Automation
@@ -245,6 +246,94 @@ def authReqContractN (ai : GoInterfaceOk) (m : GoString) (T : Type) (Pk : mvcc.K
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ bkRT B ∗ BT B ∗
         respHdrOk T resp ∗ applyErrIs err ∗ RW }}))
 
+/-- **What a request-side check of the auth store returns** (persistent where `V` is; #102 item 6,
+2026-12-22): an error the gRPC layer can take; one of the auth package's, with its verdict `V`, or, once
+the store is closed (the server has stopped), `errors.ErrStopped` and no verdict (`auth.authStopped`; not
+with auth off). -/
+def authCheckOut (M : auth.AuthMode) (V : IProp GF) (err : GoInterface) : IProp GF :=
+  iprop(applyErrIs err ∗ ((authErrVarIs err ∗ V) ∨ auth.authStopped M err))
+
+/-- `authCheckOut` with no verdict: the error only. -/
+abbrev authChkErrIs (M : auth.AuthMode) (err : GoInterface) : IProp GF :=
+  authCheckOut M iprop(True) err
+
+omit package_sem in
+theorem authChkErrIs_apply (M : auth.AuthMode) (err : GoInterface) :
+    authChkErrIs (GF := GF) M err ⊢ applyErrIs err := by
+  unfold authChkErrIs authCheckOut; iintro ⟨H, -⟩; iexact H
+
+omit package_sem in
+/-- The auth package's own error is one a check returns. -/
+theorem authChkErrIs_of (M : auth.AuthMode) (err : GoInterface) :
+    authApplyErrIs (GF := GF) err ⊢ authChkErrIs M err := by
+  unfold authApplyErrIs authChkErrIs authCheckOut
+  iintro ⟨H1, H2⟩; iframe H1; ileft; iframe H2
+
+omit package_sem in
+theorem authChkErrIs_nil (M : auth.AuthMode) : ⊢ authChkErrIs (GF := GF) M GoInterface.nil := by
+  ihave H := authApplyErrIs_nil (GF := GF)
+  unfold authApplyErrIs authChkErrIs authCheckOut
+  icases H with ⟨H1, H2⟩
+  iframe H1; ileft; iframe H2
+
+omit package_sem in
+theorem authCheckOut_mono (M : auth.AuthMode) (V V' : IProp GF) (err : GoInterface) :
+    authCheckOut M V err ⊢ (V -∗ V') -∗ authCheckOut M V' err := by
+  unfold authCheckOut
+  iintro ⟨H1, (⟨H2, HV⟩ | Hs)⟩ Hw
+  · iframe H1; ileft; iframe H2; iapply Hw $$ HV
+  · iframe H1; iright; iexact Hs
+
+omit package_sem in
+/-- A closed store's answer is not `nil`, and comes only with auth on. -/
+theorem authStopped_ne (M : auth.AuthMode) (err : GoInterface) :
+    auth.authStopped (GF := GF) M err ⊢ ⌜err ≠ GoInterface.nil ∧ M.isOn = true⌝ := by
+  unfold auth.authStopped
+  iintro ⟨⟨%e, -, %he⟩, #Hs, #Hen, -⟩
+  have hne : err ≠ GoInterface.nil := by rw [he]; intro h; cases h
+  cases M with
+  | on γa => ipureintro; exact ⟨hne, rfl⟩
+  | any => unfold auth.authShutM; iexfalso; iexact Hs
+  | offN γo => unfold auth.enabledVerdict; icases Hen with %hb; cases hb
+
+omit package_sem in
+/-- What a verdict says of auth off, the answer says. -/
+theorem authCheckOut_isOn (M : auth.AuthMode) (V : IProp GF) (err : GoInterface)
+    (h : V ⊢ ⌜M.isOn = false → err = GoInterface.nil⌝) :
+    authCheckOut M V err ⊢ ⌜M.isOn = false → err = GoInterface.nil⌝ := by
+  unfold authCheckOut
+  iintro ⟨-, (⟨-, HV⟩ | Hs)⟩
+  · iapply h $$ HV
+  · ihave %hs := authStopped_ne M err $$ Hs
+    ipureintro; intro hf; rw [hs.2] at hf; cases hf
+
+omit package_sem in
+/-- A check's answer taken apart: the error it can be, the verdict of a pass (a closed store's answer is not `nil`), and
+the verdict or the closed store. -/
+theorem authCheckOut_split (M : auth.AuthMode) (V : IProp GF) [Persistent V] (err : GoInterface) :
+    authCheckOut M V err ⊢ authChkErrIs M err ∗ (∀ _ : err = GoInterface.nil, V) ∗ (V ∨ auth.authStopped M err) := by
+  unfold authChkErrIs authCheckOut
+  iintro ⟨#H1, (⟨#H2, #HV⟩ | #Hs)⟩
+  · iframe H1
+    isplitl
+    · ileft; iframe H2
+    isplitl
+    · iintro %_; iexact HV
+    · ileft; iexact HV
+  · iframe H1
+    isplitl
+    · iright; iexact Hs
+    isplitl
+    · iintro %h
+      unfold auth.authStopped
+      icases Hs with ⟨⟨%e, -, %he⟩, -⟩
+      rw [h] at he; cases he
+    · iright; iexact Hs
+
+instance authCheckOut_persistent (M : auth.AuthMode) (V : IProp GF) [Persistent V] (err : GoInterface) :
+    Persistent (authCheckOut M V err) := by
+  unfold authCheckOut; infer_instance
+
 /-- A permission check `m(authInfo, key)` of the auth store (`IsPutPermitted`: a write of the
 point `key`), with the caller's reader resource `RD` (held and given back) and the key shorter
 than `2 ^ 63 - 1`: an error the gRPC layer can take and one of the auth package's
@@ -257,8 +346,8 @@ def permCheck2 (ai : GoInterfaceOk) (m : GoString) (RD : IProp GF) (M : auth.Aut
       (dk : DFrac),
     {{ a ↦{dq} info ∗ key ↦*{dk} k ∗ RD ∗ ⌜sint.Z key.len < 2 ^ 63 - 1⌝ }}
       (App (App (Val #(methods ai.ty m ai.v)) (Val #a)) (Val #key))
-    {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ RD ∗ authApplyErrIs err ∗
-        ⌜M.isOn = false → err = GoInterface.nil⌝ ∗ auth.permVerdict M info k [] .write err }}))
+    {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ RD ∗
+        ⌜M.isOn = false → err = GoInterface.nil⌝ ∗ authCheckOut M (auth.permVerdict M info k [] .write err) err }}))
 
 /-- A permission check `m(authInfo, key, rangeEnd)` of the auth store (as `permCheck2`;
 `IsRangePermitted` with `op = .read`, `IsDeleteRangePermitted` with `op = .write`). -/
@@ -269,8 +358,8 @@ def permCheck3 (ai : GoInterfaceOk) (m : GoString) (RD : IProp GF) (M : auth.Aut
     {{ a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗ ⌜sint.Z key.len < 2 ^ 63 - 1⌝ }}
       (App (App (App (Val #(methods ai.ty m ai.v)) (Val #a)) (Val #key)) (Val #re))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗
-        authApplyErrIs err ∗ ⌜M.isOn = false → err = GoInterface.nil⌝ ∗
-        auth.permVerdict M info k e op err }}))
+        ⌜M.isOn = false → err = GoInterface.nil⌝ ∗
+        authCheckOut M (auth.permVerdict M info k e op err) err }}))
 
 /-- **The `auth.AuthStore` `st`** as the apply package uses it, whose writes run under the batch
 lock with invariant `P` and hook `f`, and whose request side takes the caller's reader resource
@@ -331,8 +420,8 @@ def isAuthStore (st : GoInterface) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) 
     permCheck3 ai go!"IsDeleteRangePermitted" RD M .write ∗
     □ (∀ (a : Loc) (info : auth.AuthInfo) (dq : DFrac),
       {{ a ↦{dq} info ∗ RD }} (App (Val #(methods ai.ty go!"IsAdminPermitted" ai.v)) (Val #a))
-      {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ RD ∗ applyErrIs err ∗
-          ⌜M.isOn = false → err = GoInterface.nil⌝ ∗ auth.adminVerdict M (some info) err }}) ∗
+      {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ RD ∗
+          ⌜M.isOn = false → err = GoInterface.nil⌝ ∗ authCheckOut M (auth.adminVerdict M (some info) err) err }}) ∗
     □ ({{ RD }} (App (Val #(methods ai.ty go!"IsAuthEnabled" ai.v)) (Val #()))
       {{ (b : Bool), RET #b; RD ∗ auth.enabledVerdict M b }}) ∗
     □ ({{ True }} (App (Val #(methods ai.ty go!"Revision" ai.v)) (Val #()))
@@ -376,8 +465,8 @@ def isAuthStore (st : GoInterface) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) 
     authReqContract ai go!"UserList" etcdserverpb.AuthUserListResponse Pk f BT RW (fun _ => iprop(True)) M ∗
     authReqContract ai go!"RoleList" etcdserverpb.AuthRoleListResponse Pk f BT RW (fun _ => iprop(True)) M ∗
     □ ({{ RD }} (App (Val #(methods ai.ty go!"IsAdminPermitted" ai.v)) (Val #(null : Loc)))
-      {{ (err : GoInterface), RET #err; RD ∗ applyErrIs err ∗
-          ⌜M.isOn = false → err = GoInterface.nil⌝ ∗ auth.adminVerdict M none err }}))
+      {{ (err : GoInterface), RET #err; RD ∗
+          ⌜M.isOn = false → err = GoInterface.nil⌝ ∗ authCheckOut M (auth.adminVerdict M none err) err }}))
 
 instance isAuthStore_persistent (st : GoInterface) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
     (RD : IProp GF) (M : auth.AuthMode) (RW : IProp GF) : Persistent (isAuthStore st Pk f BT RD M RW) := by

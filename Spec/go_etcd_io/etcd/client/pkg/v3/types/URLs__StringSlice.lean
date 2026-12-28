@@ -34,6 +34,7 @@ plain host (`http.urlRootPlain`) gives `http://host` (`url.URL.String`'s spec): 
 strings' lengths from its URLs' (`etcdURLsFit`, for `publishV3`'s `strings.Join` of them). -/
 abbrev types.URLs.StringSlice.spec : Prop :=
   ∀ (sl : GoSlice) (us : List _root_.Perennial.net.url.URL),
+  (∀ u ∈ us, http.urlRootPlain u) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types ∗ sl ↦*□ us }}
     (App (Val (sl @!! go_etcd_io.etcd.client.pkg.v3.types.URLs.ty @!!
       go!"StringSlice")) (Val #()))

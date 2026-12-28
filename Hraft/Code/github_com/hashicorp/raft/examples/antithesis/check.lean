@@ -515,7 +515,7 @@ class Config.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   type_repr : go.TypeReprUnderlying Config.underlying Config
   underlying : go.UnderlyingDirectedEq Config.ty Config.underlying
   get_Server : ∀ (x : Config), go.IsGoStepPureDetTagged under (StructFieldGet Config.underlying go!"Server") #x (Val #(x.Server'))
-  set_Server : ∀ (x : Config) (y : Set'), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"Server") (PairV #x #y) (Val #(({ x with Server' := y } : Config)))
+  set_Server : ∀ (x : Config) (y : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Set'), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"Server") (PairV #x #y) (Val #(({ x with Server' := y } : Config)))
   get_Nil : ∀ (x : Config), go.IsGoStepPureDetTagged under (StructFieldGet Config.underlying go!"Nil") #x (Val #(x.Nil'))
   set_Nil : ∀ (x : Config) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"Nil") (PairV #x #y) (Val #(({ x with Nil' := y } : Config)))
   get_PreVote : ∀ (x : Config), go.IsGoStepPureDetTagged under (StructFieldGet Config.underlying go!"PreVote") #x (Val #(x.PreVote'))
@@ -694,7 +694,7 @@ class State.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   get_I : ∀ (x : State), go.IsGoStepPureDetTagged under (StructFieldGet State.underlying go!"I") #x (Val #(x.I'))
   set_I : ∀ (x : State) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet State.underlying go!"I") (PairV #x #y) (Val #(({ x with I' := y } : State)))
   get_Ready : ∀ (x : State), go.IsGoStepPureDetTagged under (StructFieldGet State.underlying go!"Ready") #x (Val #(x.Ready'))
-  set_Ready : ∀ (x : State) (y : Set'), go.IsGoStepPureDetTagged under (StructFieldSet State.underlying go!"Ready") (PairV #x #y) (Val #(({ x with Ready' := y } : State)))
+  set_Ready : ∀ (x : State) (y : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Set'), go.IsGoStepPureDetTagged under (StructFieldSet State.underlying go!"Ready") (PairV #x #y) (Val #(({ x with Ready' := y } : State)))
   get_Undo : ∀ (x : State), go.IsGoStepPureDetTagged under (StructFieldGet State.underlying go!"Undo") #x (Val #(x.Undo'))
   set_Undo : ∀ (x : State) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet State.underlying go!"Undo") (PairV #x #y) (Val #(({ x with Undo' := y } : State)))
   get_Done : ∀ (x : State), go.IsGoStepPureDetTagged under (StructFieldGet State.underlying go!"Done") #x (Val #(x.Done'))
@@ -708,9 +708,9 @@ class State.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   get_SrvLen : ∀ (x : State), go.IsGoStepPureDetTagged under (StructFieldGet State.underlying go!"SrvLen") #x (Val #(x.SrvLen'))
   set_SrvLen : ∀ (x : State) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet State.underlying go!"SrvLen") (PairV #x #y) (Val #(({ x with SrvLen' := y } : State)))
   get_Viol : ∀ (x : State), go.IsGoStepPureDetTagged under (StructFieldGet State.underlying go!"Viol") #x (Val #(x.Viol'))
-  set_Viol : ∀ (x : State) (y : Set'), go.IsGoStepPureDetTagged under (StructFieldSet State.underlying go!"Viol") (PairV #x #y) (Val #(({ x with Viol' := y } : State)))
+  set_Viol : ∀ (x : State) (y : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Set'), go.IsGoStepPureDetTagged under (StructFieldSet State.underlying go!"Viol") (PairV #x #y) (Val #(({ x with Viol' := y } : State)))
   get_Tn : ∀ (x : State), go.IsGoStepPureDetTagged under (StructFieldGet State.underlying go!"Tn") #x (Val #(x.Tn'))
-  set_Tn : ∀ (x : State) (y : Set'), go.IsGoStepPureDetTagged under (StructFieldSet State.underlying go!"Tn") (PairV #x #y) (Val #(({ x with Tn' := y } : State)))
+  set_Tn : ∀ (x : State) (y : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Set'), go.IsGoStepPureDetTagged under (StructFieldSet State.underlying go!"Tn") (PairV #x #y) (Val #(({ x with Tn' := y } : State)))
   get_Junk : ∀ (x : State), go.IsGoStepPureDetTagged under (StructFieldGet State.underlying go!"Junk") #x (Val #(x.Junk'))
   set_Junk : ∀ (x : State) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet State.underlying go!"Junk") (PairV #x #y) (Val #(({ x with Junk' := y } : State)))
   method_set : go.MethodSetIs State.ty []

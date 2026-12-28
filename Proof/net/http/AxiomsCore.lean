@@ -83,7 +83,7 @@ def Error_implSpec (impl : val) (H : HttpNet GF) : Prop :=
 
 def NewRequest_implSpec (impl : val) : Prop :=
   ∀ (meth u : GoString) (body : GoInterface) (K : Body) (host path : GoString),
-    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/members/hashkv"))) →
+    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/leases/internal" ∨ path = go!"/members/hashkv"))) →
     urlHostOk host → path.head? = some (W8 47) →
     (meth = go!"POST" ∨ meth = go!"GET") →
     ⊢ {{ bodyHas (GF := GF) body K }}
@@ -288,7 +288,7 @@ def Error_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
 
 def NewRequest_implSpecP (impl : val) (Q : HttpPreds GF) : Prop :=
   ∀ (meth u : GoString) (body : GoInterface) (K : Body) (host path : GoString),
-    (u = Q.urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/members/hashkv"))) →
+    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/leases/internal" ∨ path = go!"/members/hashkv"))) →
     urlHostOk host → path.head? = some (W8 47) →
     (meth = go!"POST" ∨ meth = go!"GET") →
     ⊢ {{ bodyHas (GF := GF) body K }}
@@ -516,21 +516,6 @@ def RespCloseAny_implSpecP (nImpl bImpl eImpl gImpl cImpl : val) (Q : HttpPreds 
     RespCloseAny_implSpec1P eImpl (go.GoType.PointerType _root_.Perennial.net.http.bodyEOFSignal.ty) Q ∧
     RespCloseAny_implSpec1P gImpl (go.GoType.PointerType _root_.Perennial.net.http.gzipReader.ty) Q ∧
     RespCloseAny_implSpec1P cImpl (go.GoType.PointerType _root_.Perennial.net.http.cancelTimerBody.ty) Q
-
-def URLString_specP (Q : HttpPreds GF) : Prop :=
-  ∀ (p : Loc) (dq : DFrac) (u : _root_.Perennial.net.url.URL),
-    u.Scheme' = go!"http" → u.Opaque' = "" → u.User' = null → u.Fragment' = "" →
-    u.RawQuery' = "" → u.RawPath' = "" → u.RawFragment' = "" → u.ForceQuery' = false →
-    u.OmitHost' = false →
-    ⊢ {{ (isPkgInit (PROP := IProp GF) pkg_id.net.url ∗ p ↦{dq} u : IProp GF) }}
-        (App (Val (p @!! go.GoType.PointerType _root_.Perennial.net.url.URL.ty @!! go!"String"))
-          (Val #()))
-      {{ RET #(Q.urlOf u.Host' u.Path'); p ↦{dq} u }}
-
-def reqURL_specP (Q : HttpPreds GF) : Prop :=
-  ∀ (r : Loc) (R : HReq),
-    reqRestP Q r R ⊢ reqRestP Q r R ∗
-      ∃ (up : Loc) (u : _root_.Perennial.net.url.URL), reqF go!"URL" r ↦□ up ∗ up ↦□ u
 
 def mux_handlerOk_specP (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
   _root_.Perennial.net.http.godebugHttpmuxgo121 ≠ go!"1" →
@@ -845,6 +830,8 @@ grammar host keeps `Host = host`; it claims nothing about which listener the hos
 (`NewRequest_spec`'s docstring; evidence `examples/premisefix/httphost`).
 (#99 gate, 2026-12-19, #99 7874298880) And of `"http://" ++ host ++ "/members/hashkv"` (`corrupt.go`'s `HashByRev`;
 same evidence).
+(2026-12-28) And of `"http://" ++ host ++ "/leases/internal"` (`v3_server.go`'s `leaseTimeToLive`,
+`url + leasehttp.LeaseInternalPrefix`; same evidence, whose `paths` list has it).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
 the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
 theorem `NewRequest_implOk_lit`. -/
@@ -858,35 +845,28 @@ is a grammar since hNS H7 N5 (2026-12-08, #84 7507725931 C; `examples/premisefix
 one listener (`127.0.0.1:0PORT`, `LocalHost:PORT`); what rules out an alias answering for a protocol is the premise
 `httpProtoAt a`, whose only producer `addr_set_proto` spends `addrUnset a`, given only by `addrs_start` under the
 canonical `Net.addrOk`.
+**Do not reuse this round-tripper premise for a client that follows redirects** (`redirLastOk` is what makes it enough): a followed
+`Location` gives the round tripper a new request, whose URL can have a user and a fragment and whose host's protocol nobody
+gave (`examples/premisefix/httphost/redirect_test.go`, `notes/axiom-review/leasehttp-clientdo.md`).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
 the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
 theorem `ClientGet_implOk_lit`. -/
 axiom ClientGet_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
     ClientGet_implSpecP _root_.Perennial.net.http.Client.Get.impl (httpPredsLit : HttpPreds GF) H
 
-/-- (stage 5e-3) `url.URL.String` of a plain URL (`URLString_spec`).
-(etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
-the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
-theorem `URLString_ok`. -/
-axiom URLString_okP [_root_.Perennial.net.url.Assumptions] : URLString_specP (httpPredsLit : HttpPreds GF)
-
-/-- `URLString_okP` at its old statement, `URLString_spec` (`rfl` of the predicates). -/
-theorem URLString_ok [_root_.Perennial.net.url.Assumptions] : URLString_spec (GF := GF) :=
-  URLString_okP
-
-/-- (rafthttp stage 6e) a request's `URL` field, read-only (`reqURL_spec`).
-(etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
-the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
-theorem `reqURL_ok`. -/
-axiom reqURL_okP : reqURL_specP (httpPredsLit : HttpPreds GF)
-
-/-- `reqURL_okP` at its old statement, `reqURL_spec` (`rfl` of the predicates). -/
-theorem reqURL_ok : reqURL_spec (GF := GF) :=
-  reqURL_okP
-
-/-- (rafthttp stage 6e) `url.URL.String` of any URL (`URLStringAny_spec`; restated 2026-10-27, D22
-J-T: a URL of only `http` and a plain host renders as `http://` and the host). -/
-axiom URLStringAny_ok [_root_.Perennial.net.url.Assumptions] : URLStringAny_spec (GF := GF)
+/-- (rafthttp stage 6e) A request's `URL` field, read-only (`reqURL_spec`): it is part of `reqRest`. -/
+theorem reqURL_ok : reqURL_spec (GF := GF) := by
+  intro r R
+  unfold reqRest
+  iintro ⟨Hr, %up, %u, #Hf, #Hu, %h⟩
+  isplitl [Hr]
+  · iframe Hr
+    iexists up, u
+    iframe #
+    ipureintro; exact h
+  · iexists up, u
+    iframe #
+    ipureintro; exact h
 
 /-- (2026-10-23, stage 5f: the stream writer's) `ResponseWriter.Write` (`respWrite_spec`): writes a
 prefix of its bytes, all unless it fails (`io.Writer`'s contract).  (etcd-grove#94 batch S http2, 2026-12-16)

@@ -123,7 +123,7 @@ theorem embed.print.wp_proof
   iunfold embed.isCfgRefs at Hrefs
   rw [← hdisc]
   simp only [named]
-  icases Hrefs with ⟨Hlp, Hlc, Hlm, Hap, Hac, Hep, ⟨%MC, Hcors, %hcors⟩, ⟨%MH, Hhosts, %hhosts⟩, ⟨%sec, Hsec⟩, ⟨%au, Hau⟩⟩
+  icases Hrefs with ⟨%Hplain, Hlp, Hlc, Hlm, Hap, Hac, Hep, ⟨%MC, Hcors, %hcors⟩, ⟨%MH, Hhosts, %hhosts⟩, ⟨%sec, Hsec⟩, ⟨%au, Hau⟩⟩
   wp_auto
   wp_apply wp_map_len $$ Hcors as -
   wp_apply wp_slice_make3 (V := GoString) (W64 0) (W64 (GMap.size MC)) (by have := hcors; exact ⟨by decide, by word⟩) as %cors0 ⟨Hsl, Hcap, -⟩
@@ -304,23 +304,23 @@ theorem embed.print.wp_proof
   try wp_auto
   wp_apply wp_Uint64 as %f19 -
   try wp_auto
-  wp_apply wp_advPeer ec_ptr (DFrac.own 1) DFrac.discard c _ $$ [$ec $Hap] as %o20 %ss20 ⟨ec, -, -, -⟩
+  wp_apply wp_advPeer ec_ptr (DFrac.own 1) DFrac.discard c _ Hplain.advertisePeer $$ [$ec $Hap] as %o20 ⟨ec, -, -⟩
   try wp_auto
   wp_apply wp_Strings as %f20 -
   try wp_auto
-  wp_apply wp_lisPeer ec_ptr (DFrac.own 1) DFrac.discard c _ $$ [$ec $Hlp] as %o21 %ss21 ⟨ec, -, -, -⟩
+  wp_apply wp_lisPeer ec_ptr (DFrac.own 1) DFrac.discard c _ Hplain.listenPeer $$ [$ec $Hlp] as %o21 ⟨ec, -, -⟩
   try wp_auto
   wp_apply wp_Strings as %f21 -
   try wp_auto
-  wp_apply wp_advClient ec_ptr (DFrac.own 1) DFrac.discard c _ $$ [$ec $Hac] as %o22 %ss22 ⟨ec, -, -, -⟩
+  wp_apply wp_advClient ec_ptr (DFrac.own 1) DFrac.discard c _ Hplain.advertiseClient $$ [$ec $Hac] as %o22 ⟨ec, -, -⟩
   try wp_auto
   wp_apply wp_Strings as %f22 -
   try wp_auto
-  wp_apply wp_lisClient ec_ptr (DFrac.own 1) DFrac.discard c _ $$ [$ec $Hlc] as %o23 %ss23 ⟨ec, -, -, -⟩
+  wp_apply wp_lisClient ec_ptr (DFrac.own 1) DFrac.discard c _ Hplain.listenClient $$ [$ec $Hlc] as %o23 ⟨ec, -, -⟩
   try wp_auto
   wp_apply wp_Strings as %f23 -
   try wp_auto
-  wp_apply wp_metrics ec_ptr (DFrac.own 1) DFrac.discard c _ $$ [$ec $Hlm] as %o24 %ss24 ⟨ec, -, -, -⟩
+  wp_apply wp_metrics ec_ptr (DFrac.own 1) DFrac.discard c _ Hplain.listenMetrics $$ [$ec $Hlm] as %o24 ⟨ec, -, -⟩
   try wp_auto
   wp_apply wp_Strings as %f24 -
   try wp_auto

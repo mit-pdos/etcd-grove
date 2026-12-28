@@ -163,6 +163,24 @@ theorem healthCalls_of_start [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions
   iintro !> %hw
   obtain ⟨w, hw, hk⟩ := hw
   have hs := health_served Hd hw hk
+  isplit
+  rotate_left
+  · iapply (bigSepL2_map_both (fun hep st => healthLocalAt (Gg := G) hep st) Member.health Member.mayStop d.members)
+    iapply (BigSepL.bigSepL_impl (Ψ := fun (_ : Nat) (m : Member) => healthLocalAt (Gg := G) m.health m.mayStop)) $$ H
+    imodintro
+    iintro %k %m %hk #Hw
+    iunfold withHealth at Hw
+    icases Hw with ⟨-, #Hh⟩
+    have hm := List.mem_of_getElem? hk
+    obtain ⟨γ, hγ⟩ := hkf (memberId (go!"http://" ++ m.peer) d.token) (List.mem_map.2 ⟨m, hm, rfl⟩)
+    isimp only [healthOf_member d Hd.idsNodup.1 m hm, healthFl_member d Hd.idsNodup.1 m hm, hγ, healthAddrAt, ha, Bool.false_or] at Hh
+    ihave ⟨%γt, -, #Hp⟩ := Hh $$ %(hs m hm)
+    iunfold healthLocalAt
+    isplitl []
+    · ipureintro
+      exact addrOk_plainHostPort (health_addrOk Hd hm (hs m hm))
+    iexists γt, some γ
+    iexact Hp
   iapply (bigSepL2_map_both (fun ep hep => healthPeer (Gg := G) c.γk ep hep) Member.client Member.health d.members)
   iapply (BigSepL.bigSepL_impl (Ψ := fun (_ : Nat) (m : Member) => healthPeer (Gg := G) c.γk m.client m.health)) $$ H
   imodintro
@@ -189,13 +207,13 @@ theorem healthCalls_of_start [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions
     ipureintro
     rw [etcdSvcMaintW_range _ _ _ _ _ rfl, hγ]
     rfl
-  · isimp only [healthOf_member d Hd.idsNodup.1 m hm, hγ, healthAddrAt, ha] at Hh
+  · isimp only [healthOf_member d Hd.idsNodup.1 m hm, healthFl_member d Hd.idsNodup.1 m hm, hγ, healthAddrAt, ha, Bool.false_or] at Hh
     ihave ⟨%γt, #Ht, #Hp⟩ := Hh $$ %(hs m hm)
     iunfold healthHttpAt
     isplitl []
     · ipureintro
       exact addrOk_plainHostPort (health_addrOk Hd hm (hs m hm))
-    iexists γt
+    iexists _, γt
     iframe Ht Hp
 
 theorem callerLeaseMember_addr (Γ : DistView) (eps : List GoString) :

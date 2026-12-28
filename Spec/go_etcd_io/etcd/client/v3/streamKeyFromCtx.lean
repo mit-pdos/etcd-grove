@@ -1,5 +1,5 @@
 /-
-`clientv3.streamKeyFromCtx(ctx)` (`client/v3/watch.go`; names only: grpc's `metadata.FromOutgoingContext` and `fmt.Sprintf` of a map; the watch slice's unit W-C). Lean-first (no Rocq counterpart).
+`clientv3.streamKeyFromCtx(ctx)` (`client/v3/watch.go`; the watch slice's unit W-C). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -40,7 +40,8 @@ then of the pure `metadata.outgoingOf ctx`. -/
 abbrev streamKeyFromCtx.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (md : Option (GoString → Option (List GoString))),
-  {{ EtcdGrove.context.watchCtx ctx cd ∗ metadata.outMD ctx md }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
+      EtcdGrove.context.watchCtx ctx cd ∗ metadata.outMD ctx md }}
     (App (Val (@! go_etcd_io.etcd.client.v3.streamKeyFromCtx)) (Val #(GoInterface.ok ctx)))
   {{ RET #(streamKeyOf md); True }}
 

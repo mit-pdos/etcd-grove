@@ -45,7 +45,7 @@ theorem flags.verifyEnv.wp_proof
   wp_start as ⟨#Hlg, Hu, Hs⟩
   ihave %hlg := zapLoggerOk_ne_null lg $$ Hlg
   wp_auto
-  wp_apply hE as %sl ⟨Hsl, -, %hshort⟩
+  wp_apply hE as %sl ⟨Hsl, -, -⟩
   ihave %Hsl := ownSlice_len _ _ _ $$ Hsl
   irename : (prefix_ptr ↦ pre : IProp GF) => Hpre
   ihave HI : ∃ (i : w64) (e0 : GoString),
@@ -69,10 +69,7 @@ theorem flags.verifyEnv.wp_proof
   wp_apply wp_load_slice_index sl (sint.Z i) env _ x (by omega) $$ [Hsl] as Hsl
   · iframe Hsl
     ipureintro; exact hx
-  wp_apply wp_SplitN x go!"=" (W64 2) (fun _ _ => by
-    have := hshort x (List.mem_of_getElem? hx)
-    simp only [maxAddr] at this
-    omega) as %kv ⟨Hkv, -, -⟩
+  wp_apply wp_SplitN x go!"=" (W64 2) as %kv ⟨Hkv, -, -⟩
   obtain ⟨k0, kr, hkv⟩ := flags.splitN_cons x
   rw [show sint.Z (W64 2) = 2 from by decide, hkv]
   ihave %Hkl := ownSlice_len _ _ _ $$ Hkv

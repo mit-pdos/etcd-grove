@@ -9,6 +9,7 @@
 -/
 module
 
+public import Spec.errors.Is
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheck
 
 @[expose] public section
@@ -81,6 +82,46 @@ theorem isWalk_leaf_not_true {I : GoInterfaceOk → Bool → Prop}
   | is _ hI' => exact absurd (hex.1 _ _ _ hI hI') (by decide)
   | hit _ _ hU' hcs => rw [hex.2 _ _ _ hU' hU] at hcs; cases hcs
   | miss _ _ _ _ hes => cases hes
+
+/-- **`errors.Is(err, target)` of an error that wraps no other** (`errLeaf`), at a leaf target: `true` only for the
+target itself. -/
+theorem v3rpc.wp_Is_leaf [_root_.Perennial.errors.Assumptions] (hIs : errors.Is.spec (GF := GF) (hG := hG)) (err : GoInterface)
+    (herr : ∀ ei : GoInterfaceOk, err = GoInterface.ok ei → errLeaf ei) (e : GoInterfaceOk) (he : errLeaf e) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.errors }}
+      (App (App (Val (@! _root_.Perennial.errors.Is)) (Val #err)) (Val #(GoInterface.ok e)))
+    {{ (b : Bool), RET #b; ⌜b = true → err = GoInterface.ok e⌝ }} := by
+  iintro %Φ #Hpkg HΦ
+  cases err with
+  | nil =>
+    iapply hIs (· = GoInterface.nil) (fun _ => False) GoInterface.nil (GoInterface.ok e)
+      (fun tii h => by cases h; exact he.1) (by intro ii tii h; cases h)
+    · iframe #
+      isplitl
+      · iintro !> %ii %h; cases h
+      · ipureintro; rfl
+    iintro !> %b ⟨%h1, -, -⟩
+    iapply HΦ
+    ipureintro
+    intro hb
+    have := h1 (Or.inl rfl)
+    rw [hb] at this
+    exact of_decide_eq_true this.symm
+  | ok ei =>
+    have hl := herr ei rfl
+    iapply hIs (· = GoInterface.ok ei) (fun _ => False) (GoInterface.ok ei) (GoInterface.ok e)
+      (fun tii h => by cases h; exact he.1) (_root_.Perennial.errors.treeTyped_pointer ei _ hl.1)
+    · iframe #
+      isplitl
+      · iapply _root_.Perennial.errors.errorIsTree_leaf ei _ _ hl.2.1 hl.2.2.1
+      · ipureintro; rfl
+    iintro !> %b ⟨-, -, %h3⟩
+    iapply HΦ
+    ipureintro
+    intro hb
+    obtain ⟨ii, hii, hor⟩ := h3 e rfl he.1 (by intro h; cases h) hb
+    rcases hor with h | h
+    · rw [← hii]; exact h
+    · exact h.elim
 
 /-- A leaf error's node of a walk tree: its `Is` answers `false`, its `Unwrap` nothing. -/
 theorem errorWalkNode_leaf (S : GoInterface → Prop) (I : GoInterfaceOk → Bool → Prop)
@@ -157,6 +198,54 @@ theorem authErrVarIs_leaseNotFound_absurd (err : GoInterface) (P : IProp GF) :
   iintro ⟨#Hap, #Hlp, #Hv⟩ !> %e #He Hi
   iexfalso
   iapply authErrVarIs_not_leaseNotFound err e $$ [$Hap $Hlp $Hv $He $Hi]
+
+/-- **The closed auth store's `ErrStopped` is not `lease.ErrLeaseNotFound`, as `errors.Is` sees it** (#102 item 6,
+2026-12-22): an `errors.New` error, a leaf, of another message. -/
+theorem authStopped_not_leaseNotFound [EtcdGrove.ErrorStringLeaf] (M : auth.AuthMode) (err : GoInterface) (e : GoInterfaceOk) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ auth.authStopped M err ∗
+      globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□ GoInterface.ok e ∗
+      errIsTrue err (GoInterface.ok e) ⊢ False := by
+  iintro ⟨#Hap, #Hlp, #Hv, #He, Hi⟩
+  iunfold auth.authStopped at Hv
+  icases Hv with ⟨⟨%e1, #Hge, %He1⟩, -⟩
+  subst He1
+  ihave #Hep : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
+  ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hep
+  icases Hei with ⟨-, -, #HEC⟩
+  ihave #HcS := EtcdGrove.errVarCells_mem (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped)
+    (m := go!"etcdserver: server stopped")
+    (by simp [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs]) $$ HEC
+  ihave Hli : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hlp
+  icases Hli with ⟨-, -, -, -, -, -, -, #CLNF, -⟩
+  ihave #Hap2 := EtcdGrove.errVarApart_of _ _ _ _ (by decide) $$ HcS CLNF
+  iunfold errVarApart at Hap2
+  icases Hap2 with ⟨%e2, %e3, #H2, #H3, %Hne⟩
+  icombine Hge H2 gives %h2
+  icombine He H3 gives %h3
+  cases h2; cases h3
+  iunfold EtcdGrove.errVarCell at HcS
+  icases HcS with ⟨%x, #Hx, -⟩
+  icombine Hge Hx gives %hx
+  cases hx
+  iapply errIsTrue_leaf_ne _ e (EtcdGrove.errorString_errLeaf x) Hne $$ Hi
+
+/-- `authErrVarIs_leaseNotFound_absurd` of a request-side check's error, the closed store's `ErrStopped` included. -/
+theorem authChkErrIs_leaseNotFound_absurd [EtcdGrove.ErrorStringLeaf] (M : auth.AuthMode) (err : GoInterface) (P : IProp GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ apply.authChkErrIs M err ⊢
+      □ (∀ e : GoInterfaceOk,
+        globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□ GoInterface.ok e -∗
+        errIsTrue err (GoInterface.ok e) -∗ P) := by
+  unfold apply.authChkErrIs apply.authCheckOut
+  iintro ⟨#Hap, #Hlp, -, (⟨#Hv, -⟩ | #Hs)⟩ !> %e #He Hi
+  · iexfalso
+    iapply authErrVarIs_not_leaseNotFound err e $$ [$Hap $Hlp $Hv $He $Hi]
+  · iexfalso
+    iapply authStopped_not_leaseNotFound M err e $$ [$Hap $Hlp $Hs $He $Hi]
 
 open Iris.ProofMode in
 /-- `IsAuthEnabled` answers `true` (from an index) only in a mode that may refuse (the lease-grant

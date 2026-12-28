@@ -30,7 +30,7 @@ section vals
 variable [GooseExts]
 
 /-- A member's Go value. -/
-def Member.val (m : Member) : deployment.Member := ⟨m.name, m.peer, m.client, m.blockingDefrag, m.health⟩
+def Member.val (m : Member) : deployment.Member := ⟨m.name, m.peer, m.client, m.blockingDefrag, m.health, m.stopAfter⟩
 
 /-- A workload's Go value. -/
 def Workload.val (w : Workload) : deployment.Workload := ⟨w.kind, w.clients, w.ops⟩

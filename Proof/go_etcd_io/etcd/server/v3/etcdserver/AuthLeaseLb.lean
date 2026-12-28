@@ -74,8 +74,8 @@ def permCheck2Lb (ai : GoInterfaceOk) (m : GoString) (RD : IProp GF) (M : auth.A
       (dk : DFrac),
     {{ a ↦{dq} info ∗ key ↦*{dk} k ∗ RD ∗ ⌜sint.Z key.len < 2 ^ 63 - 1⌝ }}
       (App (App (Val #(methods ai.ty m ai.v)) (Val #a)) (Val #key))
-    {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ RD ∗ authApplyErrIs err ∗
-        auth.permVerdictFrom M n info k [] op err }}))
+    {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ RD ∗
+        apply.authCheckOut M (auth.permVerdictFrom M n info k [] op err) err }}))
 
 /-- **The auth store's methods the lease checks call, no older than a reader's lower bound `n`**
 (persistent): `IsAuthEnabled`, `Revision` and `IsAdminPermitted` with their verdicts at states no
@@ -89,8 +89,8 @@ def isAuthStoreLeaseLb (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) (n
         {{ (x : w64), RET #x; auth.revisionVerdictFrom M n x }}) ∗
     □ (∀ (a : Loc) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (dq : DFrac),
       {{ a ↦{dq} info ∗ RD }} (App (Val #(methods ai.ty go!"IsAdminPermitted" ai.v)) (Val #a))
-      {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ RD ∗ authApplyErrIs err ∗
-          adminVerdictFrom M n info err }}) ∗
+      {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ RD ∗
+          apply.authCheckOut M (adminVerdictFrom M n info err) err }}) ∗
     permCheck2Lb ai go!"IsPutPermitted" RD M n .write ∗
     apply.permCheck3Lb ai go!"IsRangePermitted" RD M n .read)
 
@@ -147,22 +147,20 @@ theorem isAuthStoreLeaseLb_of_authInv
   · iintro !> %a %info %dq %Φ !> ⟨Ha, Hrd⟩ HΦ
     iapply (hAdmin st R M n a info dq) $$ [Ha Hrd]
     · iframe; iframe #
-    iintro !> %err ⟨Hrd, Ha, #Herr, #Hv⟩
+    iintro !> %err ⟨Hrd, Ha, Hans⟩
     iapply HΦ
     iframe
-    isplitl []
-    · iapply apply.authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
-    · iunfold adminVerdictFrom; iexact Hv
+    iunfold adminVerdictFrom
+    iapply apply.authAnswer_checkOut M _ err $$ Hpkg Hans
   isplitr
   · iunfold permCheck2Lb
     iintro !> %a %info %dq %key %k %dk %Φ !> ⟨Ha, Hk, Hrd, %Hlen⟩ HΦ
     iapply (hPut st R M n a info dq key k dk) $$ [Ha Hk Hrd]
     · iframe; iframe #; ipureintro; exact Hlen
-    iintro !> %err ⟨Hrd, Ha, Hk, #Herr, #Hv⟩
+    iintro !> %err ⟨Hrd, Ha, Hk, Hans⟩
     iapply HΦ
     iframe
-    iframe #
-    iapply apply.authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
+    iapply apply.authAnswer_checkOut M _ err $$ Hpkg Hans
   · ihave #H3 := apply.isAuthStoreRangeLb_of_authInv hRange st R M n $$ [$Hpkg $Hinv $Hlb]
     iunfold apply.isAuthStoreRangeLb at H3
     icases H3 with ⟨%ai, %Hai, #H3⟩

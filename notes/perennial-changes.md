@@ -26,6 +26,14 @@ Perennial's `slices` configuration does not list. Goose refuses it as it stands 
 overlap (docs/design/unsafe-memory.md, R4)` at `slices.go:380`. That is the only refusal: the rest of the body is `==`/`!=` on elements, reslicing
 and the builtin `clear` on a slice, which Goose translates (`clear_slice`, `Perennial/Golang/Defn/Slice.lean`). Workaround: none; the
 proofs of `mergePaths` and of what calls it take its spec on `[]string` (`Spec/slices/Compact.lean`) as a hypothesis, which
+`etcdmain.config.parse.wp_linked` keeps. Proposed: translate `Compact`, either by Goose accepting a copy between two elements of slices of
+the same element type (two elements of one array coincide or are disjoint; only `unsafe` makes slices whose elements partially overlap) or by a source overlay that copies through a local
+variable, and prove its spec for any comparable element type.
+### context: `AfterFunc` has no spec (2026-12-27, #102 item 6; proved here, upstreamable)
+
+`context.AfterFunc` and its context's `cancel` are translated, and had no spec. `EtcdServer.Attach` calls it. Proved here over
+Perennial's `cancelCtx`, on no axiom: `Spec/context/{AfterFunc,afterFuncCtx__cancel}.lean`, `Proof/context/`. General fix: move them
+to Perennial's `Proof/context/`.
 `etcdmain.config.parse.wp_linked` keeps. Proposed (2026-12-25), the smallest general fix, in goose's guard
 only (`goose/modelcheck`, `sameBase`; no change to the semantics): two element places have the same base also when one's slice is a local variable
 defined once as a reslice of the other's (`s2 := s[k:]`), neither being assigned again nor having its address taken in the function. Then both places are elements of one array at
@@ -130,20 +138,18 @@ Perennial translates `strings.ContainsRune` and has no spec of it. semver's `con
   `internal/sync`/`sync` Base; make `iFrame` see through `named` for existentials (a `Frame` instance for
   `named s (∃ x, Φ x)`). Status: not proposed yet.
 
-### `net` and `net/netip` with their bodies: retires `netutil.normalizeHost.wp_proof` (2026-12-12, m1-adv, coordinator-E #92)
+### `strings.Trim` is names only; a slice-to-array conversion has no rule (2026-12-28, `netutil.normalizeHost`)
 
-- **Gap.** Perennial translates neither `net` (`SplitHostPort`, `ParseIP`, `IP.To4`, `IP.String`) nor `net/netip`
-  (`ParseAddr`'s IPv4 path, `Addr.String`) with bodies, so etcd's `netutil.normalizeHost`
-  (`pkg/netutil/host_normalize.go:31-50`; no DNS) cannot be proved over the real code.
-- **Needed by.** `advertiseMatchesCluster` (`config.advOk`, I-B) through `URLStringsEqual`, `urlsEqual`,
-  `urlsHostNormalizedEqual`.
-- **Workaround here.** The trust-boundary axiom `netutil.normalizeHost.wp_proof`
-  (`Proof/go_etcd_io/etcd/pkg/v3/netutil/normalizeHost.lean`), narrowed to canonical dotted-IPv4 `host:port`
-  (`netutil.ipv4HostPort`, `HostDefs.lean`; ledger 2026-12-12 "adv: `netutil.normalizeHost`'s axiom narrowed");
-  evidence: go1.27.3, 3,000,023 hosts, no counterexample.
-- **Proposed change.** Translate those functions of `net` and `netip` with their bodies in Perennial (with their
-  helpers: `netip.parseIPv4Fields`, `IP.String`'s dotted-decimal path), give them specs on the IPv4 path, and prove
-  `normalizeHost` here over them; the axiom then goes. Status: not proposed yet.
+(Replaces the entry "`net` and `net/netip` with their bodies" of 2026-12-12: both are translated here since, and `netutil.normalizeHost` is proved over them.)
+
+- **`strings.Trim`.** `normalizeHost` calls `strings.Trim(host, "[]")`; `Perennial/Code/strings.toml` did not list `Trim`.
+  **Landed** (2026-12-28, perennial#782, Perennial `0ebe4e17c`; this repository's pin): `Trim`, `TrimRight`, `trimRightByte`, `trimRightASCII`,
+  `trimRightUnicode` with their bodies, and `strings.Trim.spec` (`Trim s cutset` is `strings.trim s cutset` for an ASCII
+  `cutset`; the same for `TrimRight`). Nothing trusted. `netutil.normalizeHost`'s proof takes the spec.
+- **`[N]T(s)`.** Perennial's semantics has no rule for the conversion of a slice to an array (Go 1.20), so `netip.AddrFromSlice`
+  (`net.IP.String`) is stuck. **Workaround here.** A Go model of `AddrFromSlice`, `models/net/netip/model.go`: the same code with the array
+  written as a literal of the slice's elements. **Proposed change.** A rule: panic if `len(s) < N`, else load the first `N` elements into an
+  array value; the model then goes. Not started.
 
 ### A sum over a duplicate-free sublist (2026-12-09, #90 C′ step 2)
 
@@ -1115,10 +1121,10 @@ trusted-model change, for the user). Proposed: `time.Until.spec` beside `Since`'
   - `errors.AsNoMatch`: Perennial's `errors.As.spec` returns some `b` and `v'`, too weak for
     `RET #false; l ↦ v` (needs a no-match triple in Perennial);
   - `context.WithCancelValCtx`: unchanged (`propagateCancel`'s goroutine branch);
-    `context.madeCancelCtx_of_isCancelCtx` is a trusted law of the local opaque `madeCancelCtx`, not a
-    missing Perennial spec: it goes only if Perennial exports a "made by `context`" fact of a `*cancelCtx`;
+    `context.madeCancelCtx_of_isCancelCtx` is a theorem since 2026-12-28 (`madeCancelCtx` defined:
+    Perennial's `isCancelCtxOfX` with the stored errors `X` hidden);
     known limitation (2026-11-26): a `reflect.New` zero `cancelCtx` counts as made by `context`
-    (`reflect.New.spec` with `reflNew_pointsto` gives its points-tos, hence `isCancelCtxOfA`); sound because
+    (`reflect.New.spec` with `reflNew_pointsto` gives its points-tos, hence `isCancelCtxOfX`); sound because
     no consumer reads its `Context` field (`madeCancelCtx`'s docstring lists them;
     `notes/axiom-review/madecancelctx-per-index.md`);
   - `fmt.SprintfSlice`, `fmt.ErrorfSlice` (`[]Decision`, a slice of structs: `printValue`, stuck by
@@ -1974,14 +1980,11 @@ every branch, `default` included); not yet reported upstream.
   `WithTimeout` over a parent at `E` giving a child at `E ∨ isCtxErr`, and a `Value` clause that
   speaks of the found `*cancelCtx` at `E`.
 - **Needed by.** `LeaseRenew`'s `WithTimeout` over the keep-alive stream's context (k8s 7f-4).
-- **Workaround here.** The trust-boundary axiom `v3rpc.wp_WithTimeout_weak` (Addendum T-h of
-  `notes/k8s-7f4-freeze.md`; written in Addendum T-j,
-  `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/WithTimeoutWeak.lean`), to delete when this
-  lands (its uses then follow from the general `WithTimeout` at `E := isCtxErr ∨ noLeaderErr`); with
-  it the opaque `context.madeCancelCtx` and its trusted law `madeCancelCtx_of_isCancelCtx`
-  (`Proof/context/MadeCancelCtx.lean`), which `v3rpc.ctxDoneErr`'s `Value`/parent-cancel clauses then
-  state as the general model's `*cancelCtx` at `E`.
-- **Status.** Proposed (decided by etcd-grove-81, 2026-11-13); not started.
+- **Here.** `v3rpc.wp_WithTimeout_srv` and `v3rpc.wp_WithTimeout_background` (`WithTimeoutWeak.lean`) and
+  `v3rpc.ctxCauseOk_cc` (`CancellableLaws.lean`) are theorems over it; until 2026-12-28 they were the axioms
+  `v3rpc.wp_WithTimeout_weak` and `v3rpc.ctxCauseOk_cancellable`, and `v3rpc.ctxCauseOk` an opaque.
+- **Status.** Written (2026-12-28), not landed: Perennial branch `ctx-errs/2026-12-28` (`4d42e7ae5`), with the
+  errors and the causes a parameter (`CtxErrs`, `isParentX`, `isContextX`).
 
 ### Fatal runtime errors are not in the model: `netpollinit` on file-descriptor exhaustion (2026-11-07, the review of `os-init-lean`)
 
@@ -2068,7 +2071,10 @@ every branch, `default` included); not yet reported upstream.
   `fix-semantics` skill) lands only with the user's sign-off and the trusted-base review. Once it
   lands: bump the pin and drop `PidSetDeleteUnfold`.
 
-### `strings.ToLower` has no spec (2026-11-04, bbolt's `internal/common`)
+### `strings.ToLower` has no spec (2026-11-04, bbolt's `internal/common`) -- DONE (pin `6f0616c0b`, 2026-12-28)
+
+- **Done.** Perennial #790 translates `strings.ToLower` (`strings.mapRunes unicode.toLower s`); the axiom here is a theorem
+  (`Proof/strings/ToLower.lean`, `LowerRunes.lean`).
 
 - **Limitation.** `strings.ToLower` is names-only in Perennial, with no spec.
 - **Needed by.** bbolt's `common.Verify` (`getEnvVerify` is `strings.ToLower(os.Getenv(...))`,
@@ -2081,7 +2087,7 @@ every branch, `default` included); not yet reported upstream.
 - **Proposal.** Perennial provides a translated or specified `strings.ToLower` (pure Go; its ASCII
   fast path and its `strings.Map(unicode.ToLower, s)` path), at least "returns some string"; then
   drop the local axiom.
-- **Status.** Not started in Perennial; local axiom in place.
+- **Status.** Landed, see above.
 
 ### `sort.SliceIsSorted` and `reflect.DeepEqual` have no spec (2026-11-05, bbolt's `internal/freelist`)
 
@@ -6405,6 +6411,31 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
   (`ownSlice_length_lt_maxAddr_of_cellsF`, same proof), and an instance-level lemma giving such a cell for every
   `TypedPointsto` of a nonzero-size type (a struct's first field, an integer's first byte). General: every
   `SortFunc` of a slice built elsewhere needs it.
+- **Partly done** (perennial#786, in the pin since `e02d097ba`, 2026-12-28): `ownSlice_length_lt_maxAddr_of_fields` bounds a slice of structs
+  through a field that is one heap cell. `KvHashSliceBound.lean` is not ported to it.
+
+## `fmt.Sprintf`'s result is not known to be shorter than the address space (2026-12-28, `RaftCluster.String`)
+
+- **Where.** `membership.RaftCluster.String` (`cluster.go:213`) joins the members' `%+v` texts with `strings.Join`, whose spec needs the total length.
+- **Limitation.** `fmt.Sprintf.spec` says what the text is (`Out`), not how long. The printer's buffer is a `[]byte` it owns, so the text is
+  shorter than `maxAddr`.
+- **Workaround here.** `Spec/fmt/SprintfLen.lean` and its proof: `Sprintf`'s proof again, with that bound in the post (`fmt.Sprintf.wp_proofLen`).
+- **Proposed change.** The bound in `fmt.Sprintf.spec`'s own post, and in `Sprint`'s and `Sprintln`'s. Not proposed yet.
+
+## `strings.Join`'s spec stops at `2^61` bytes, not at Go's limit (2026-12-28, `RaftCluster.String`)
+
+- **Where.** `peersMax` (`rafthttp/Net.lean`) is `2 ^ 13` for now, `2 ^ 20` until 2026-12-28: `RaftCluster.String` joins the members' texts, each
+  known only to be shorter than `2 ^ 47` bytes.
+- **Limitation.** Go's `Join` panics when the length overflows an `int`, at `2 ^ 63`. The spec's `2 ^ 61` is `Builder.Grow`'s: it allows for any
+  capacity the builder has, and `grow` doubles it. `Join`'s builder is new and has none.
+- **Proposed change.** `Grow`'s spec at the builder's capacity, and `Join`'s at Go's limit (with the check on `len(sep)`, which is a little stricter).
+  By count, `2 ^ 16 - 1` members then fit. Not started. `2 ^ 20` also needs a bound on the members' names and URLs in the bootstrap contract.
+
+## `fmt.Fprintf` to a `strings.Builder` has no spec (2026-12-28, `RaftCluster.String`, grpc's `Peer.String`)
+
+- **Limitation.** `fmt.Fprintf.spec` takes any writer with a spec of its `Write`; the instance for a `*strings.Builder` is each user's to prove.
+- **Workaround here.** `Proof/fmt/FprintfBuilder.lean` (`fmt.wp_Fprintf_builder`), shared by the two users.
+- **Proposed change.** The lemma in Perennial, beside `strings.Builder`'s specs. Not proposed yet.
 
 ## Goose evaluates a `case` list from right to left (2026-12-24, real start-up, a soundness gap)
 

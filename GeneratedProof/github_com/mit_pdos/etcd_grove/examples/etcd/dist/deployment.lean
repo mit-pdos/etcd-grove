@@ -111,6 +111,7 @@ noncomputable instance Member_typed_pointsto :
     "Client" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"Client" l) v.Client' dq ∗
     "BlockingDefrag" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"BlockingDefrag" l) v.BlockingDefrag' dq ∗
     "Health" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"Health" l) v.Health' dq ∗
+    "StopAfter" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"StopAfter" l) v.StopAfter' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -197,6 +198,22 @@ noncomputable instance Member_access_store_Health (l : Loc) (v : github_com.mit_
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"Health" l) v.Health' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"Health" l) Health' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Health' := Health' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Member_access_load_StopAfter (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"StopAfter" l) v.StopAfter' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"StopAfter" l) v.StopAfter' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Member_access_store_StopAfter (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member) (StopAfter' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"StopAfter" l) v.StopAfter' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"StopAfter" l) StopAfter' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with StopAfter' := StopAfter' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

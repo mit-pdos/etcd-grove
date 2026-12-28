@@ -83,11 +83,12 @@ def builtRF (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     □ srvAuthStoreOn srv E.authMode E.RD ∗
     srvStop.keepL srv cfg E γrn γk K.RD)
 
-/-- **The deployment's configuration facts the start law reads** (I-CU; `memberUpLK`'s, as `memberBuiltLK` carries
-them): no tracer, no watch progress notifications, the transaction bound, client certificates off. -/
+/-- **The deployment's configuration facts the start law reads** (I-CU; as `memberBuiltLK` carries
+them): no tracer, no watch progress notifications, the transaction bound, client certificates off,
+and (#102 item 6, 2026-12-24) the WAL directory its data directory's (a stop request's `srvDataDir`). -/
 def startCfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false ∧ cfg.EnableGRPCGateway' = false) ∧ cfg.WatchProgressNotifyInterval' = 0 ∧ cfg.MaxTxnOps' = W64 128 ∧
-    cfg.ClientCertAuthEnabled' = false
+    cfg.ClientCertAuthEnabled' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'
 
 end rows
 

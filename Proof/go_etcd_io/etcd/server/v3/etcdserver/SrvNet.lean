@@ -35,7 +35,8 @@ D22 S-i) A snapshot's database image carries `srvImage` (`dbImage` at the fresh 
 the server's clusters send no snapshot); (2026-11-03, the auth-on pair's F8) in the cluster's auth
 mode, `srvImageM` (`srvImageOn` when it runs auth on). (2026-10-31, S1: moved here from `InvBuild`, for
 `isServerApplyAll`'s transport.) (raft-entsize §4, 2026-11-10) Its messages are of bounded size when the
-cluster states a bound on proposed data (`Sz`). -/
+cluster states a bound on proposed data (`Sz`). (2026-12-28) Its members may answer the lease time-to-live path as
+the cluster's names say (`lans`). -/
 def srvNet (γ : SrvRaft) : NetPayload GF :=
   letI := srvStor (GF := GF) γ
   { P := fun st => iprop(∃ sid, sentMsg γ.cl srvClusterN sid st ∗
@@ -46,7 +47,8 @@ def srvNet (γ : SrvRaft) : NetPayload GF :=
     dup := fun st h => msgCredits_intro γ.cl srvClusterN st (fun e => h (Or.inr e))
     Sz := γ.cl.maxData ≠ none
     img := fun i D => srvImageM γ i D
-    img_pers := fun i D => by infer_instance }
+    img_pers := fun i D => by infer_instance
+    lans := γ.lans = true }
 
 end defs
 

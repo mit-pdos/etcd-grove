@@ -85,7 +85,7 @@ def configOf (d : Deployment) (m : Member) (cl : GoSlice) : server.Config :=
     -- (#99 boot, 2026-12-19) the corruption checks (f8b106da6e0)
     CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime,
     InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag,
-    Quota' := d.cfg.quota }
+    Quota' := d.cfg.quota, StopAfter' := m.stopAfter }
 
 /-- **The initial cluster's URLs by name, as `serverConfig` builds them** (from `server.Peer`s): a name to the
 one peer URL `http://Addr` of its first entry, any other name to none. -/

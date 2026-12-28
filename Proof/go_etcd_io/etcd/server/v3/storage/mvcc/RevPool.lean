@@ -1,28 +1,27 @@
 /-
-**The store's `Rev` pool** (M6b-1, 2026-12-10; `notes/specs-only/ledger.md`, "`KV.Rev`/`KV.FirstRev`
+**The store's `Rev` slots** (M6b-1, 2026-12-10; `notes/specs-only/ledger.md`, "`KV.Rev`/`KV.FirstRev`
 over `revRd γ rt`"; the owner of its counts, `notes/bounds-plan.md`). Lean-first (no Rocq
-counterpart). `Api.lean` imports it non-publicly: `mvccRevTok`, `mvccRevLent` are sealed over it.
+counterpart). `Api.lean` imports it non-publicly: `mvccRevSlots` is sealed over it.
 
-`Rev()` and `FirstRev()` (`kvstore.go`'s `readView`, through `store.Read` in `SharedBufReadTxMode`)
-read-lock `s.mu`, `s.revMu` and the shared read transaction, and read only the store's revision
-fields: no storage. A holder of the `Rev` right calls them with its thread token alone: at level `1`
-it borrows a reader slot of each of the store's two locks (`storeSlots`) from the store's `Rev` pool
-(`revTokI`, `revPoolN` slots), and at level `0` a reader slot of the backend's shared read
-transaction from the backend's own pool (`backend.rdPool`, through the store's contract,
-`bareRdC`).
+`Rev()`, `FirstRev()` and a stream's `Watch`, `Rev`, `RequestProgress`, `RequestProgressAll` read-lock the
+store's locks and the shared read transaction, and read only the store's in-memory fields: no storage. A
+holder of a `Rev` slot calls them with its thread's level `0`: the slot is a reader slot of each of the
+store's locks, and at level `0` it borrows a reader slot of the backend's shared read transaction from the
+backend's own pool (`backend.rdPool`, through the store's contract, `bareRdC`).
+
+(#102 item 6, 2026-12-22) The slots are counted tokens (`mvccRevSlots`). Until then a persistent level-`1`
+thread pool, lent once (`mvccRevTok`, `mvccRevLent`), for the compactor's goroutine: etcd's request
+handlers, whose level `1` is lent to `raftPool` for the whole run, could not borrow from it.
 
 * `revSlot s γ`: a slot, `storeSlots`'s body (`Api/RdSupply.lean`; this module is below it).
-* `revSlotsAll s γ`: the pool's slots, `revPoolN` readers of the store's locks, which `NewStore`
+* `revSlotsAll s γ`: the slots, `revPoolN` readers of the store's locks, which `NewStore`
   sets aside from the locks' readers (`NewStoreR.lean`).
-* `revLentI γ l`: whether the pool was lent (a ghost variable of the API's names, `revl`); unlent,
-  it holds the slots.
-* `revTokI γ`: the pool, a level-`1` thread pool of `storeSlots` (persistent).
-* `revLentI_excl`, `revTokI_of` (the pool built: `threadPool.initL`, the thread bound at most its
-  size).
+* `revStockI`, `revStockW`: what `NewStore` and `New` leave, before the tokens are made (`revkPool_init`).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvStore
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchStore
 public import Perennial.Proof.ThreadPool
 
 @[expose] public section
@@ -37,12 +36,8 @@ namespace mvcc
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage.mvcc
 
-/-- The `Rev` pool's size (`mvcc.api.mvccRevN`): a slot for every thread but one at
-`2 ^ 28` threads. -/
+/-- The `Rev` pool's size (`mvcc.api.mvccRevN`): one for each of the backend's pool's readers. -/
 def revPoolN : Nat := 2 ^ 28
-
-/-- The `Rev` pool's invariant namespace. -/
-def revPoolNs : Namespace := (nroot .@ "mvcc") .@ "revPool"
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -100,52 +95,16 @@ theorem rep_revSlot (s : Loc) (γ : StoreNames) : ∀ (n : Nat),
     · iapply rep_revSlot s γ n
       iframe Hm Hr
 
-/-- **Whether the `Rev` pool was lent** (exclusive): the store's location, the API's ghost variable
-`revl` (whole), and, unlent, the pool's slots. -/
-def revLentI (γ : StoreNames) (l : Bool) : IProp GF :=
-  iprop(∃ s : Loc, api.locIs γ.api s ∗ ghostVar γ.api.revl 1 l ∗
-    if l then iprop(True) else revSlotsAll s γ)
+/-- **A plain store's `Rev` slots, unallotted** (`NewStore`'s; #102 item 6, 2026-12-22): the slots and the
+tokens' authority, at none, at the store's location. -/
+def revStockI (γ : StoreNames) : IProp GF :=
+  iprop(∃ s : Loc, api.locIs γ.api s ∗ ownTokAuth γ.api.revl 0 ∗ revSlotsAll s γ)
 
-/-- **The `Rev` pool** (persistent): a level-`1` thread pool of the store's locks' slots. -/
-def revTokI (γ : StoreNames) : IProp GF :=
-  iprop(∃ (s : Loc) (γp : GName), api.locIs γ.api s ∗
-    threadPool.isThreadPoolL revPoolNs 1 γp (revSlot s γ))
-
-instance revTokI_persistent (γ : StoreNames) : Persistent (revTokI (GF := GF) γ) := by
-  unfold revTokI; infer_instance
-
-/-- The lent flag is exclusive. -/
-theorem revLentI_excl (γ : StoreNames) (l l' : Bool) :
-    revLentI (GF := GF) γ l ∗ revLentI γ l' ⊢ False := by
-  iintro ⟨H1, H2⟩
-  iunfold revLentI at H1 H2
-  icases H1 with ⟨%s, -, H1, -⟩
-  icases H2 with ⟨%s', -, H2, -⟩
-  ihave %h := ghostVar_valid_2 (GF := GF) γ.api.revl l 1 l' 1 $$ H1 H2
-  exfalso
-  have h1 := h.1
-  rw [Qp.le_iff, Qp.val_add, Qp.val_one] at h1
-  grind
-
-/-- **The pool built** (the `Rev` right made, for good): with the thread bound at most the pool's
-size, its slots make a level-`1` thread pool. -/
-theorem revTokI_of (hT : threadBound GF ≤ revPoolN) (γ : StoreNames) :
-    revLentI (GF := GF) γ false ={⊤}=∗ revTokI γ ∗ revLentI γ true := by
-  unfold revLentI
-  simp only [Bool.false_eq_true, ↓reduceIte]
-  iintro H
-  icases H with ⟨%s, #Hl, Hv, Hs⟩
-  iunfold revSlotsAll at Hs
-  imod threadPool.initL revPoolNs 1 (revSlot (GF := GF) s γ) ⊤ revPoolN (by omega) $$ Hs
-    with ⟨%γp, #Hp⟩
-  imod ghostVar_update (GF := GF) true γ.api.revl false $$ Hv with Hv
-  imodintro
-  isplitr [Hv]
-  · iunfold revTokI
-    iexists s, γp
-    iframe Hl Hp
-  iexists s
-  iframe Hl Hv
+/-- **A watchable store's `Rev` slots, unallotted** (`New`'s): with each, a reader slot of the watchable
+store's own lock, which its streams' calls read-lock. -/
+def revStockW (s st : Loc) (γ : WsNames) : IProp GF :=
+  iprop(ownTokAuth γ.st.api.revl 0 ∗ revSlotsAll st γ.st ∗
+    [∗list] _x ∈ List.replicate revPoolN (), sync.ownRWMutex (wsMuAddr s) (watchStoreInv s γ))
 
 end defs
 

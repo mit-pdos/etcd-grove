@@ -22,9 +22,9 @@ def eligible (γ : SrvRaft) : Prop :=
 open Classical in
 def snapshotReady (γ : SrvRaft) (E : apply.AEnv GF) : IProp GF :=
   if eligible γ then
-    iprop(∃ (d : mvcc.KBReal) (N : Namespace) (g : GName) (q : Qp),
+    iprop(∃ (d : mvcc.KBReal) (g : EpochNames) (q : Qp),
       srvBeRO d ∗ observedBackend d restore.bootImage ∗
-      threadPool.isThreadPoolL N 3 g
+      isEpochSlots E.γlv g
         (callResources E d (.own (epochShare (1 : Qp).half.half.half)) (epochShare q)))
   else iprop(True)
 
@@ -34,17 +34,17 @@ instance snapshotReady_persistent (γ : SrvRaft) (E : apply.AEnv GF) :
   split <;> infer_instance
 
 /-- Before publishing the defrag cell, split its key with the snapshot
-pool if recovery found a positive one-voter prefix. The retained live
-flag prevents a concurrent close from assembling the whole flag. -/
+slots if recovery found a positive one-voter prefix. The backend's open share stays the stop's: it takes the slots back
+once it has the whole live flag (`srvEpochOpen_stop`). -/
 theorem reserve (γ : SrvRaft) (E : apply.AEnv GF) (d : mvcc.KBReal)
-    (qo : Qp) (h : threadBound GF ≤ 2 ^ 28) :
+    (qo : Qp) :
     dghostVar E.γbe (.own (1 : Qp).half.half) (bkKey d) ∗ bOpen d.γB qo ∗
-    dghostVar E.γlv .discard false ∗ srvBeRO d ∗
+    srvBeRO d ∗
     (⌜∃ voter, γ.vs = [voter]⌝ -∗ observedBackend d restore.bootImage) ⊢
     |={⊤}=> ∃ qd : Qp, ⌜(¬ ∃ id, γ.cl.leaderIds = GMap.listToSet [id]) →
       qd = (1 : Qp).half.half⌝ ∗ dghostVar E.γbe (.own qd) (bkKey d) ∗
       srvEpochOpen true γ.cl E.γlv d.γB qo ∗ snapshotReady γ E := by
-  iintro ⟨Hkey, Ho, #Hlive, #Hro, Hobs⟩
+  iintro ⟨Hkey, Ho, #Hro, Hobs⟩
   unfold snapshotReady
   by_cases he : eligible γ
   · rw [if_pos he]
@@ -52,20 +52,21 @@ theorem reserve (γ : SrvRaft) (E : apply.AEnv GF) (d : mvcc.KBReal)
     icases (dghostVar_split (GF := GF) E.γbe (bkKey d)
         (.own (1 : Qp).half.half.half) (.own (1 : Qp).half.half.half)) $$ [Hkey] with ⟨Hd, Hk⟩
     · rw [DFrac.op_own, Qp.half_add_half]; iexact Hkey
-    have hn : 0 < srvRevokePoolN := by unfold srvRevokePoolN rdPoolN; omega
-    have ht : threadBound GF ≤ srvRevokePoolN + 1 := by unfold srvRevokePoolN rdPoolN; omega
-    imod init_snapshot_slots E d (1 : Qp).half.half.half qo (nroot .@ "srvBackup") ⊤
-      srvRevokePoolN hn ht $$ [$Ho $Hk] with ⟨%g, #Hpool⟩
+    imod init_snapshot_slots E d (1 : Qp).half.half.half qo ⊤ $$ [$Ho $Hk] with ⟨%g, #Hpool, Hback⟩
     imodintro
     iexists (1 : Qp).half.half.half
     iframe Hd
     isplitr; · ipureintro; exact fun hn => absurd he.2 hn
-    isplitr
+    isplitl [Hback]
     · simp only [srvEpochOpen, he.2, ↓reduceIte]
-      iright; iexact Hlive
-    iexists d, (nroot .@ "srvBackup"), g, qo
-    iframe Hro Hobs
-    iExactEq Hpool; rfl
+      iright
+      iunfold srvEpochLent
+      iexists g, dghostVar E.γbe (.own (epochShare (1 : Qp).half.half.half)) (bkKey d)
+      iframe Hback
+      isplitr; · ipureintro; infer_instance
+      iExactEq Hpool; rfl
+    iexists d, g, qo
+    iframe Hro Hobs Hpool
   rw [if_neg he]
   imodintro
   iexists (1 : Qp).half.half

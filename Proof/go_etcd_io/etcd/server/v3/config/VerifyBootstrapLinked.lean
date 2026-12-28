@@ -3,6 +3,7 @@
    URL is the first one visited, and the cluster string is nonempty. -/
 module
 
+public import Proof.net.http.URLStringPlainLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Build
 
@@ -46,7 +47,8 @@ attribute [-instance] pure_wp_slice_for_range
 
 theorem config.CheckDuplicateURL.wp_proofOne (mp : Loc) (m : GMap GoString GoSlice)
     (urls : GoString → List _root_.Perennial.net.url.URL)
-    (hsize : m.size = 1) (hone : ∀ k, (m.lookup k).isSome → (urls k).length = 1) :
+    (hsize : m.size = 1) (hone : ∀ k, (m.lookup k).isSome → (urls k).length = 1)
+    (hplain : ∀ k, (m.lookup k).isSome → ∀ u ∈ urls k, http.urlRootPlain u) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config ∗ mp ↦$□ m ∗
       [∗map] k ↦ sl ∈ m, sl ↦*□ urls k }}
     (App (Val (@! go_etcd_io.etcd.server.v3.config.CheckDuplicateURL)) (Val #mp))
@@ -95,8 +97,9 @@ theorem config.CheckDuplicateURL.wp_proofOne (mp : Loc) (m : GMap GoString GoSli
       rw [hj]
       simp only [↓reduceIte]
       try wp_auto
-      wp_apply (http.URLStringAny_ok url_ptr (DFrac.own 1) x) $$ [url] as %s ⟨url, -⟩
+      wp_apply (http.wp_URLStringPlain url_ptr (DFrac.own 1) x (hplain key (by rw [Hvv]; rfl) x (List.mem_of_getElem? hx))) $$ [url] as url
       · iexact url
+      generalize go!"http://" ++ x.Host' = s
       try wp_auto
       wp_apply (wp_map_lookup1 (K := GoString) (V := Bool) _ _ ump ∅ s (DFrac.own 1)) $$ [Hump] as Hump
       · iframe
@@ -173,22 +176,22 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proofOne
     netutil.wp_URLStringsEqual p cfg m urls peer Hin Hadv) $$ []
   · iframe #
   try wp_auto
-  have hsize : m.size = 1 := by rw [GMap.size_eq_dom_list_length, Hdom]; rfl
-  wp_apply (config.CheckDuplicateURL.wp_proofOne cfg.InitialPeerURLsMap' m urls hsize
-    (fun k hk => by rw [Honly k hk]; exact Hcount)) $$ []
-  · iframe #
-  try wp_auto
-  have Hsum : (m.domList.map (fun k => (urls k).length)).sum = 1 := by simp [Hdom, Hcount]
   have Hplain : ∀ k, (m.lookup k).isSome → ∀ u ∈ urls k, http.urlRootPlain u := by
     intro k hk u hu
     rw [Honly k hk, ← Hadv.1] at hu
     exact (Hadv.2.2 _ hu).1
+  have hsize : m.size = 1 := by rw [GMap.size_eq_dom_list_length, Hdom]; rfl
+  wp_apply (config.CheckDuplicateURL.wp_proofOne cfg.InitialPeerURLsMap' m urls hsize
+    (fun k hk => by rw [Honly k hk]; exact Hcount) Hplain) $$ []
+  · iframe #
+  try wp_auto
+  have Hsum : (m.domList.map (fun k => (urls k).length)).sum = 1 := by simp [Hdom, Hcount]
   have Hpos : 1 < types.urlsMapStrLen m urls := by
     obtain ⟨u, hu⟩ := List.length_eq_one_iff.1 Hcount
     simp only [types.urlsMapStrLen, Hdom, hu, List.map_cons, List.map_nil, List.sum_cons,
       List.sum_nil, types.urlPieceLen]
     omega
-  wp_apply (types.URLsMap.String.wp_proofOne http.URLStringAny_ok _root_.Perennial.fmt.wp_Sprintf
+  wp_apply (types.URLsMap.String.wp_proofOne http.wp_URLStringPlain _root_.Perennial.fmt.wp_Sprintf
     _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join
     cfg.InitialPeerURLsMap' m urls (by omega) Hplain Hbytes) $$ [] as %s %Hs
   try (· iframe #)
