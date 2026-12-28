@@ -1,9 +1,8 @@
-/- Contract for the standard non-BoringCrypto streaming API.
-The three bodies are opaque. A caller must bind the actual function
-and method tables to them. The pinned Perennial package currently only
-pins Sum256 and package init. -/
+/- Contract for the non-BoringCrypto streaming API. The implementation
+names below refer to the bodies pinned by the generated Go packages. -/
 module
 public import Perennial.Proof.crypto.sha256.Base
+public import Perennial.Code.crypto.internal.fips140.sha256
 public import Perennial.GooseLang.Ext.Sha256.Impl
 
 @[expose] public section
@@ -13,12 +12,12 @@ open Iris Iris.BI
 
 variable [GooseExts] [GoGlobalContext]
 
-def receiver : go.GoType := go.GoType.PointerType
-  (go.GoType.Named go!"crypto/internal/fips140/sha256.Digest" [])
+abbrev receiver : go.GoType :=
+  go.GoType.PointerType _root_.Perennial.crypto.internal.fips140.sha256.Digest.ty
 
-opaque newImpl [GooseExts] [GoGlobalContext] : val
-opaque writeImpl [GooseExts] [GoGlobalContext] : val
-opaque sumImpl [GooseExts] [GoGlobalContext] : val
+abbrev newImpl : val := _root_.Perennial.crypto.sha256.New.impl
+abbrev writeImpl : val := _root_.Perennial.crypto.internal.fips140.sha256.Digest.Write.impl
+abbrev sumImpl : val := _root_.Perennial.crypto.internal.fips140.sha256.Digest.Sum.impl
 
 def digest (xs : List w8) : List w8 := (sha256Hash xs).val
 
