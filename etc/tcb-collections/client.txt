@@ -76,7 +76,7 @@ axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom streamKeyFromCtx.implOk 8705574565978029577
+axiom streamKeyFromCtx.implOk 9153732085558801548
 axiom traceutil.Tracer.Start.implOk 10906019742704280378
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
