@@ -8,7 +8,7 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots (k8s\.wp_Compact$|k8s\.compactor\.wp_|k8s\.wp_NewCompactor$)
-axiom grpc.ClientConn.Invoke.wp_proof 3586142193776389282
+axiom grpc.ClientConn.Invoke.wp_proof 8920537336972617028
 axiom klog.Errorf.implOk 10174484596664770838
 axiom klog.Verbose.Infof.implOk 11980770231948295427
 axiom proto.EqualStatus.implOk 10522554373769022884
@@ -105,7 +105,6 @@ opaque Perennial.net.http.Error.impl
 opaque Perennial.net.http.NewRequest.impl
 opaque Perennial.net.http.NewServeMux.impl
 opaque Perennial.net.http.Request.Context.impl
-opaque Perennial.net.http.Request.WithContext.impl
 opaque Perennial.net.http.ServeMux.Handle.impl
 opaque Perennial.net.http.ServeMux.HandleFunc.impl
 opaque Perennial.net.http.ServeMux.ServeHTTP.impl

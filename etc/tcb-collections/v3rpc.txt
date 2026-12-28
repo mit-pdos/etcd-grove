@@ -26,15 +26,14 @@ axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc_prometheus.NewServerMetrics.implOk 5710072442529496390
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 15776741925262047298
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 2063599359992739359
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 17888554296007693957
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 12599084824417345207
-axiom http.NewRequest_implOk 13543338042255170324
-axiom http.RespCloseAny_implOk 8563919775064103570
-axiom http.RespClose_implOk 8369644766554157186
-axiom http.WithContext_implOk 18008195852519849487
-axiom http.respRead_implOk 15831229284165871716
-axiom leasehttp.ClientDo.implOk 2410505642189765617
-axiom leasehttp.transportErr_notLeaseNotFoundP 3861070483560639187
+axiom http.NewRequest_implOk 17088205124665674855
+axiom http.RespCloseAny_implOk 16800249121164309938
+axiom http.RespClose_implOk 3523137766996117753
+axiom http.respRead_implOk 5726419027692431446
+axiom leasehttp.ClientDo.implOk 1092365411416833286
+axiom leasehttp.transportErr_notLeaseNotFoundP 17824828845693270317
 axiom prometheus.CounterVec.WithLabelValues.implOk 13869767719801075279
 axiom prometheus.HistogramVec.WithLabelValues.implOk 4884540708356933568
 axiom prometheus.histogram.Observe.implOk 8873696383730110657
@@ -111,7 +110,6 @@ opaque Perennial.net.http.Error.impl
 opaque Perennial.net.http.NewRequest.impl
 opaque Perennial.net.http.NewServeMux.impl
 opaque Perennial.net.http.Request.Context.impl
-opaque Perennial.net.http.Request.WithContext.impl
 opaque Perennial.net.http.ServeMux.Handle.impl
 opaque Perennial.net.http.ServeMux.HandleFunc.impl
 opaque Perennial.net.http.ServeMux.ServeHTTP.impl
@@ -161,9 +159,8 @@ opaque http.httpSrvP
 opaque http.muxOwn
 opaque http.netErrRaw
 opaque http.readErrOfRaw
-opaque http.reqCtxRaw
-opaque http.reqRestRaw
-opaque http.reqStreamRaw
+opaque http.reqSaysRaw
+opaque http.reqSendRaw
 opaque http.respCloserRaw
 opaque http.respHdrsOpq
 opaque http.respReadAnyRaw
