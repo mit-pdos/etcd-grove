@@ -50,7 +50,7 @@ once; transparent retry only of a refused, undispatched first attempt; no retry 
 entry. Both protocols are opaque: no program but grpc's transport writes more on a connection to `a` than a prefix
 of the client preface, or learns more of what it reads than `grpcCliPI_first` says, which is the model's claim "both ends run the model" (`models/README.md`). Under
 `grpcRepliesFit`, or (grpc-trusted-T, T9, 2026-11-24; retired by decision B's W3) with every reply a
-handler of `Svc` can send bounded by the model it sends it through (`grpcRepliesBounded`: a reply a handler
+handler of `Svc` can send bounded by the model it sends it through (`SendBounded`: a reply a handler
 sends is one its reply model's `send` holds of, `grpcServes`, `grpcRunOkMd`, the stream run's `SendMsg`;
 below `grpcReplyMax` it marshals). On a machine of at most `2 ^ 30` threads (the spec's
 `ThreadBoundLe GF (2 ^ 30)`, 2026-12-03, review r14: the model's `serveWG`/`handlersWG` counters stay

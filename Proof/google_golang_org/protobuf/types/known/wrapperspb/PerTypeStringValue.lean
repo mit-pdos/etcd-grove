@@ -48,7 +48,7 @@ def stringValueWireLen (s : GoString) : Nat := s.length + 11
 
 /-- **The longest `Value` a sender's reply or stream message holds**, below `2 ^ 30` bytes: its
 encoding is then below `grpcMsgMax` (`2 ^ 32`), what lets a server that sends `StringValue`s meet
-the replies' size bound without the workload premise (`grpcRepliesBounded`). -/
+the replies' size bound without the workload premise (`SendBounded`). -/
 def stringValueMax : Nat := 2 ^ 30
 
 /-- **The longest `Value` a unary request holds**, below `2 ^ 29` bytes: a handler answering a request

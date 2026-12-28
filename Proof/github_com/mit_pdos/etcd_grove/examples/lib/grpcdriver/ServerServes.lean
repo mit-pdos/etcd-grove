@@ -258,11 +258,10 @@ theorem echo_servesEnt (wp_Echo : server.Echo.spec (GF := GF) (hG := hG))
         srv = interface.mkOk (go.GoType.PointerType server.ty) #s) :
     isDrvServer γid s ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
-      grpcServesEntOf (fun T => grpcRepOk T ∧ T.SendBounded) (fun T => streamRepOk T ∧ T.SendBounded)
-        [] sics regs sregs echoName
-        (.unary ⟨reqWire (GF := GF), repWire (GF := GF), echoSpec γid, false⟩) := by
+      grpcServesEnt [] sics regs sregs echoName
+        (.unary ⟨reqWire (GF := GF), repWire (GF := GF), echoSpec γid, false⟩) true := by
   iintro ⟨#Hs, #Hsvc⟩
-  simp only [grpcServesEntOf]
+  simp only [grpcServesEnt]
   isplitr
   · ipureintro; exact hsr
   iintro %mh %srv %hin
@@ -271,7 +270,7 @@ theorem echo_servesEnt (wp_Echo : server.Echo.spec (GF := GF) (hG := hG))
   iexists (pbStringValueT (GF := GF)), (pbStringValueRT (GF := GF)), echoSpec γid, false
   isplitr
   · ipureintro
-    exact ⟨pbStringValueT_reqOk, ⟨pbStringValueRT_repOk, drv_unaryBound⟩, rfl⟩
+    exact ⟨pbStringValueT_reqOk, pbStringValueRT_repOk, rfl, fun _ => drv_unaryBound⟩
   simp only [Bool.false_eq_true, ↓reduceIte]
   iapply echo_runOk wp_Echo wp_H γid s
   iframe #
@@ -287,11 +286,10 @@ theorem fail_servesEnt (wp_Fail : server.Fail.spec (GF := GF) (hG := hG))
         srv = interface.mkOk (go.GoType.PointerType server.ty) #s) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
-      grpcServesEntOf (fun T => grpcRepOk T ∧ T.SendBounded) (fun T => streamRepOk T ∧ T.SendBounded)
-        [] sics regs sregs failName
-        (.unary ⟨reqWire (GF := GF), repWire (GF := GF), failSpec, false⟩) := by
+      grpcServesEnt [] sics regs sregs failName
+        (.unary ⟨reqWire (GF := GF), repWire (GF := GF), failSpec, false⟩) true := by
   iintro ⟨#Hpkg, #Hsvc⟩
-  simp only [grpcServesEntOf]
+  simp only [grpcServesEnt]
   isplitr
   · ipureintro; exact hsr
   iintro %mh %srv %hin
@@ -300,7 +298,7 @@ theorem fail_servesEnt (wp_Fail : server.Fail.spec (GF := GF) (hG := hG))
   iexists (pbStringValueT (GF := GF)), (pbStringValueRT (GF := GF)), (failSpec (GF := GF)), false
   isplitr
   · ipureintro
-    exact ⟨pbStringValueT_reqOk, ⟨pbStringValueRT_repOk, drv_unaryBound⟩, rfl⟩
+    exact ⟨pbStringValueT_reqOk, pbStringValueRT_repOk, rfl, fun _ => drv_unaryBound⟩
   simp only [Bool.false_eq_true, ↓reduceIte]
   iapply fail_runOk wp_Fail wp_H s
   iframe #
@@ -361,11 +359,10 @@ theorem meta_servesEnt (wp_Meta : server.Meta.spec (GF := GF) (hG := hG))
         srv = interface.mkOk (go.GoType.PointerType server.ty) #s) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
-      grpcServesEntOf (fun T => grpcRepOk T ∧ T.SendBounded) (fun T => streamRepOk T ∧ T.SendBounded)
-        [] sics regs sregs metaName
-        (.unary ⟨reqWire (GF := GF), repWire (GF := GF), metaSpec, false⟩) := by
+      grpcServesEnt [] sics regs sregs metaName
+        (.unary ⟨reqWire (GF := GF), repWire (GF := GF), metaSpec, false⟩) true := by
   iintro ⟨#Hpkg, #Hsvc⟩
-  simp only [grpcServesEntOf]
+  simp only [grpcServesEnt]
   isplitr
   · ipureintro; exact hsr
   iintro %mh %srv %hin
@@ -374,7 +371,7 @@ theorem meta_servesEnt (wp_Meta : server.Meta.spec (GF := GF) (hG := hG))
   iexists (pbStringValueT (GF := GF)), (pbStringValueRT (GF := GF)), (metaSpec (GF := GF)), false
   isplitr
   · ipureintro
-    exact ⟨pbStringValueT_reqOk, ⟨pbStringValueRT_repOk, drv_unaryBound⟩, rfl⟩
+    exact ⟨pbStringValueT_reqOk, pbStringValueRT_repOk, rfl, fun _ => drv_unaryBound⟩
   simp only [Bool.false_eq_true, ↓reduceIte]
   iapply meta_runOk wp_Meta wp_H s
   iframe #

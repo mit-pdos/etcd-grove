@@ -147,9 +147,9 @@ theorem drv_serves
       sd.ClientStreams')) = drvStreams) :
     isDrvServer γid s ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
-      grpcRepliesBounded (drvSvc γid) [] []
+      grpcServes (drvSvc γid) [] []
         (descRegs drvSvcName mds (interface.mkOk (go.GoType.PointerType server.ty) #s))
-        (descSRegs drvSvcName sds (interface.mkOk (go.GoType.PointerType server.ty) #s)) := by
+        (descSRegs drvSvcName sds (interface.mkOk (go.GoType.PointerType server.ty) #s)) true := by
   iintro ⟨#Hs, #Hsvc⟩
   ihave #Hpkg : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver $$ []
@@ -158,7 +158,7 @@ theorem drv_serves
     iexact Hp
   have hrn := drv_regs_names (interface.mkOk (go.GoType.PointerType server.ty) #s) hm
   have hsn := drv_sregs_names (interface.mkOk (go.GoType.PointerType server.ty) #s) hs
-  unfold grpcRepliesBounded
+  unfold grpcServes
   iintro !> %name %ent %he
   by_cases h1 : name = echoName
   · subst h1; rw [drvSvc_echo] at he; cases he

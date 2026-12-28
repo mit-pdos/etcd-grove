@@ -132,7 +132,7 @@ theorem Server.wp_proof
     · iapply grpcServeTok_at
       unfold grpcServeTokAt
       iexists ⟨[], [], [] ++ descRegs drvSvcName mds (interface.mkOk (go.GoType.PointerType server.ty) #sptr),
-        [] ++ descSRegs drvSvcName sds (interface.mkOk (go.GoType.PointerType server.ty) #sptr)⟩, [] ++ [drvSvcName]
+        [] ++ descSRegs drvSvcName sds (interface.mkOk (go.GoType.PointerType server.ty) #sptr)⟩, [] ++ [drvSvcName], true
       isplitl [Hgs]
       · iexact Hgs
       isplitl [Hlo]
@@ -142,15 +142,10 @@ theorem Server.wp_proof
         simp only [grpcSrvNodup, List.nil_append]
         exact drv_nodup _ hm hs
       isplitr
-      · iright
-        simp only [List.nil_append]
-        iapply (drv_serves wp_Echo wp_Fail wp_Meta wp_SS wp_CS wp_Bi wp_HE wp_HF wp_HM wp_HSS wp_HCS
-          wp_HBi γid sptr hm hs)
-        iframe #
+      · ipureintro; exact Or.inr rfl
       isplitr
       · iexists hX, π, σ
         iexact Haddr
-      iapply grpcServes_of_bounded
       simp only [List.nil_append]
       iapply (drv_serves wp_Echo wp_Fail wp_Meta wp_SS wp_CS wp_Bi wp_HE wp_HF wp_HM wp_HSS wp_HCS
         wp_HBi γid sptr hm hs)

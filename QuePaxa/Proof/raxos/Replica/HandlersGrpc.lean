@@ -165,7 +165,7 @@ theorem inform_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   · iapply (srvOutOk_other (pbEmptyT (GF := GF)).toProtoMsg.ty (by not_logged raxos.replica.src.Empty.ty) _ _)
     iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
 
-/-! ### Every reply the handlers send fits (`grpcRepliesBounded`, what `Serve`'s token asks: plan §8 F8)
+/-! ### Every reply the handlers send fits (`SendBounded`, what `Serve`'s token asks: plan §8 F8)
 
 The reply models' `send` carry the size (the interface laws `pbRecorderResponseT_send_wire`,
 `pbDecideResponseT_send_wire`; `Empty` encodes to nothing). -/

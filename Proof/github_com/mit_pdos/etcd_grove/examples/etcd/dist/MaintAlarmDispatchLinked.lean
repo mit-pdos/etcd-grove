@@ -97,7 +97,7 @@ theorem alarmServed_of_run
     exact List.mem_cons_self ..
   obtain ⟨_, _, _, _, _, hnd⟩ := hregs
   iintro #Hrun
-  simp only [grpcServesEnt, grpcServesEntOf]
+  simp only [grpcServesEnt]
   isplitr
   · ipureintro
     intro hs
@@ -107,7 +107,7 @@ theorem alarmServed_of_run
   obtain ⟨rfl, rfl⟩ := grpc_regs_unique regs sregs _ _ mh _ srv hnd hmem hin
   iexists pbAlarmRequestT, pbAlarmResponseT, alarmWireSpec γ, false
   isplitr
-  · ipureintro; exact ⟨hReq, hRep, rfl⟩
+  · ipureintro; exact ⟨hReq, hRep, rfl, nofun⟩
   rw [ite_eq_right (by decide : ¬ false = true)]
   simp only [pbAlarmRequestT, pbAlarmResponseT]
   iunfold alarmRun at Hrun

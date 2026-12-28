@@ -80,7 +80,7 @@ theorem statusServed_of_run (spec : GrpcSpecMd (pbStatusRequest (GF := GF)) pbSt
     exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
   obtain ⟨_, _, _, _, _, hnd⟩ := hregs
   iintro #Hrun
-  simp only [grpcServesEnt, grpcServesEntOf]
+  simp only [grpcServesEnt]
   isplitr
   · ipureintro
     intro hs
@@ -90,7 +90,7 @@ theorem statusServed_of_run (spec : GrpcSpecMd (pbStatusRequest (GF := GF)) pbSt
   obtain ⟨rfl, rfl⟩ := grpc_regs_unique regs sregs _ _ mh _ srv hnd hmem hin
   iexists pbStatusRequestT, pbStatusResponseT, spec, false
   isplitr
-  · ipureintro; exact ⟨hReq, hRep, rfl⟩
+  · ipureintro; exact ⟨hReq, hRep, rfl, nofun⟩
   rw [ite_eq_right (by decide : ¬ false = true)]
   simp only [pbStatusRequestT, pbStatusResponseT]
   iexact Hrun

@@ -89,7 +89,7 @@ theorem watchEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
   · iframe #
   ihave #Hst := BigSepL.bigSepL_singleton.1 $$ Hwr
   icases Hst with ⟨#Hrun, #Hspec⟩
-  unfold grpcServesEnt grpcServesEntOf
+  unfold grpcServesEnt
   isplitr
   · ipureintro
     intro h
@@ -109,7 +109,7 @@ theorem watchEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
     (fun md γs => v3rpc.watchDn γs R (etcdstart.srvWOf R.E γr false) (auth.mdTokenOf md))
   isplitr
   · ipureintro
-    exact ⟨v3rpc.pbWatchRequestT_ok, v3rpc.pbWatchResponseT_ok, rfl⟩
+    exact ⟨v3rpc.pbWatchRequestT_ok, v3rpc.pbWatchResponseT_ok, rfl, nofun⟩
   isplitr
   · iintro !> %i %m Hu
     iapply (watchUp_zero R i m) $$ Hpub Hu
@@ -177,7 +177,7 @@ theorem kaEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   · iframe #
   ihave #Hst := BigSepL.bigSepL_singleton.1 $$ Hka
   icases Hst with ⟨#Hrun, #Hspec⟩
-  unfold grpcServesEnt grpcServesEntOf
+  unfold grpcServesEnt
   isplitr
   · ipureintro
     intro h
@@ -198,7 +198,7 @@ theorem kaEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     (fun md γs => v3rpc.kaDn s E (mvcc.api.mvccLeases E.γ) γs (auth.mdTokenOf md))
   isplitr
   · ipureintro
-    exact ⟨pbLeaseKeepAliveRequestT_ok, pbLeaseKeepAliveResponseT_ok, rfl⟩
+    exact ⟨pbLeaseKeepAliveRequestT_ok, pbLeaseKeepAliveResponseT_ok, rfl, nofun⟩
   isplitr
   · iintro !> %i %q Hu
     iunfold kaUpV at Hu
@@ -326,7 +326,7 @@ theorem rsEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hst := BigSepL.bigSepL_singleton.1 $$ Hrs
   icases Hst with ⟨#Hrun, #Hspec⟩
   ihave #Hkvi := isServerReadM_kvInvs ρ.kv.au s E ρ.rd $$ HrdM
-  unfold grpcServesEnt grpcServesEntOf
+  unfold grpcServesEnt
   isplitr
   · ipureintro
     intro h
@@ -348,7 +348,7 @@ theorem rsEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     (fun md γs => rangeDn ρ.kv.au s E γs (auth.mdTokenOf md))
   isplitr
   · ipureintro
-    exact ⟨v3rpc.pbRangeRequestST_ok, v3rpc.pbRangeStreamResponseT_ok, rfl⟩
+    exact ⟨v3rpc.pbRangeRequestST_ok, v3rpc.pbRangeStreamResponseT_ok, rfl, nofun⟩
   isplitr
   · iintro !> %i %o -
     itrivial
@@ -371,7 +371,7 @@ theorem unaryNREnt_served (ics sics : List GoFunc) (regs sregs : List (GoString 
       grpcServesEnt ics sics regs sregs name (.unary ⟨Rq.wire, Rp.wire, Spec, true⟩) := by
   subst hq hp
   iintro #H
-  simp only [grpcServesEnt, grpcServesEntOf]
+  simp only [grpcServesEnt]
   isplitr
   · ipureintro
     intro hs
@@ -382,7 +382,7 @@ theorem unaryNREnt_served (ics sics : List GoFunc) (regs sregs : List (GoString 
   iexists Req, Rep, Spec, true
   isplitr
   · ipureintro
-    exact ⟨hReq, hRep, rfl⟩
+    exact ⟨hReq, hRep, rfl, nofun⟩
   simp only [↓reduceIte]
   iexact H
 
@@ -527,7 +527,7 @@ theorem leaseEnt_served (ics sics : List GoFunc) (regs sregs : List (GoString ×
   subst hq hp
   iintro #H
   ihave #H := grpcRunOkMd_mono_with #mh srv ics P S S' h $$ H
-  simp only [grpcServesEnt, grpcServesEntOf]
+  simp only [grpcServesEnt]
   isplitr
   · ipureintro
     intro hs
@@ -538,7 +538,7 @@ theorem leaseEnt_served (ics sics : List GoFunc) (regs sregs : List (GoString ×
   iexists Req, Rep, S', false
   isplitr
   · ipureintro
-    exact ⟨hReq, hRep, rfl⟩
+    exact ⟨hReq, hRep, rfl, nofun⟩
   simp only [Bool.false_eq_true, ↓reduceIte]
   iexact H
 

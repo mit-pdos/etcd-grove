@@ -233,11 +233,10 @@ theorem serverStream_servesEnt (wp_M : server.ServerStream.spec (GF := GF) (hG :
         srv = interface.mkOk (go.GoType.PointerType server.ty) #s) (ics : List GoFunc) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
-      grpcServesEntOf (fun T => grpcRepOk T ∧ T.SendBounded) (fun T => streamRepOk T ∧ T.SendBounded)
-        ics [] regs sregs serverStreamName
-        (.stream ⟨strmWire (GF := GF), strmWire (GF := GF), ssUp, ssDn, strmSpec ssDn⟩) := by
+      grpcServesEnt ics [] regs sregs serverStreamName
+        (.stream ⟨strmWire (GF := GF), strmWire (GF := GF), ssUp, ssDn, strmSpec ssDn⟩) true := by
   iintro ⟨#Hpkg, #Hsvc⟩
-  simp only [grpcServesEntOf]
+  simp only [grpcServesEnt]
   isplitr
   · ipureintro; exact hr
   iintro %mh %srv %hin
@@ -247,7 +246,7 @@ theorem serverStream_servesEnt (wp_M : server.ServerStream.spec (GF := GF) (hG :
     drvStrmSpec ssDn, ssDn
   isplitr
   · ipureintro
-    exact ⟨pbStringValueST_reqOk, ⟨pbStringValueST_repOk, drv_streamBound⟩, rfl⟩
+    exact ⟨pbStringValueST_reqOk, pbStringValueST_repOk, rfl, fun _ => drv_streamBound⟩
   isplitr
   · iintro !> %i %m H
     iexact H
@@ -276,11 +275,10 @@ theorem clientStream_servesEnt (wp_M : server.ClientStream.spec (GF := GF) (hG :
         srv = interface.mkOk (go.GoType.PointerType server.ty) #s) (ics : List GoFunc) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
-      grpcServesEntOf (fun T => grpcRepOk T ∧ T.SendBounded) (fun T => streamRepOk T ∧ T.SendBounded)
-        ics [] regs sregs clientStreamName
-        (.stream ⟨strmWire (GF := GF), strmWire (GF := GF), csUp, csDn, strmSpec csDn⟩) := by
+      grpcServesEnt ics [] regs sregs clientStreamName
+        (.stream ⟨strmWire (GF := GF), strmWire (GF := GF), csUp, csDn, strmSpec csDn⟩) true := by
   iintro ⟨#Hpkg, #Hsvc⟩
-  simp only [grpcServesEntOf]
+  simp only [grpcServesEnt]
   isplitr
   · ipureintro; exact hr
   iintro %mh %srv %hin
@@ -290,7 +288,7 @@ theorem clientStream_servesEnt (wp_M : server.ClientStream.spec (GF := GF) (hG :
     drvStrmSpec csDn, csDn
   isplitr
   · ipureintro
-    exact ⟨pbStringValueST_reqOk, ⟨pbStringValueST_repOk, drv_streamBound⟩, rfl⟩
+    exact ⟨pbStringValueST_reqOk, pbStringValueST_repOk, rfl, fun _ => drv_streamBound⟩
   isplitr
   · iintro !> %i %m H
     iexact H
@@ -319,11 +317,10 @@ theorem bidi_servesEnt (wp_M : server.Bidi.spec (GF := GF) (hG := hG))
         srv = interface.mkOk (go.GoType.PointerType server.ty) #s) (ics : List GoFunc) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
-      grpcServesEntOf (fun T => grpcRepOk T ∧ T.SendBounded) (fun T => streamRepOk T ∧ T.SendBounded)
-        ics [] regs sregs bidiName
-        (.stream ⟨strmWire (GF := GF), strmWire (GF := GF), biUp, biDn, strmSpec biDn⟩) := by
+      grpcServesEnt ics [] regs sregs bidiName
+        (.stream ⟨strmWire (GF := GF), strmWire (GF := GF), biUp, biDn, strmSpec biDn⟩) true := by
   iintro ⟨#Hpkg, #Hsvc⟩
-  simp only [grpcServesEntOf]
+  simp only [grpcServesEnt]
   isplitr
   · ipureintro; exact hr
   iintro %mh %srv %hin
@@ -333,7 +330,7 @@ theorem bidi_servesEnt (wp_M : server.Bidi.spec (GF := GF) (hG := hG))
     drvStrmSpec biDn, biDn
   isplitr
   · ipureintro
-    exact ⟨pbStringValueST_reqOk, ⟨pbStringValueST_repOk, drv_streamBound⟩, rfl⟩
+    exact ⟨pbStringValueST_reqOk, pbStringValueST_repOk, rfl, fun _ => drv_streamBound⟩
   isplitr
   · iintro !> %i %m H
     iexact H

@@ -56,7 +56,7 @@ theorem embed.grpcServeTok_mux (gs : Loc) (l' : GoInterface) (la : GoString) (M 
   iintro ⟨Hl, Hn, Hf, Ha, Hs⟩
   iapply grpcServeTok_lis
   unfold grpcServeTokLis
-  iexists ⟨ics, sics, regs, sregs⟩, svcs
+  iexists ⟨ics, sics, regs, sregs⟩, svcs, false
   iframe Hn Hs
   isplitr
   · ipureintro; exact hn
@@ -67,7 +67,7 @@ theorem embed.grpcServeTok_mux (gs : Loc) (l' : GoInterface) (la : GoString) (M 
     iapply cmux.muxAccepted_netAccepted $$ Hx
   · ileft
     isplitl [Hf]
-    · ileft; iexact Hf
+    · icases Hf with %hf; ipureintro; exact Or.inl hf
     iexact Ha
 
 /-- **The listener of `Match(cmux.HTTP1())` on such a port delivers no connection** (`cmux.HTTP1.spec`: no client preface matches), so it

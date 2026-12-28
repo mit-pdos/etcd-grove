@@ -85,7 +85,7 @@ theorem proxyReadServes (p api : Loc) (members : List GoString) (γ : KVNames) (
   split at he
   · subst name
     cases he
-    simp only [grpcServesEnt, grpcServesEntOf]
+    simp only [grpcServesEnt]
     isplitr
     · ipureintro; simp [rangeStreamReg]
     iintro %mh %srv %hm
@@ -94,7 +94,7 @@ theorem proxyReadServes (p api : Loc) (members : List GoString) (γ : KVNames) (
     obtain ⟨rfl, rfl⟩ := hm
     iexists pbRangeRequestT, pbRangeResponseT, proxyReadSpec γ, false
     isplitr
-    · ipureintro; exact ⟨pbRangeRequestT_ok, pbRangeResponseT_ok, rfl⟩
+    · ipureintro; exact ⟨pbRangeRequestT_ok, pbRangeResponseT_ok, rfl, nofun⟩
     iExactEq Hrange; rfl
   · contradiction
 

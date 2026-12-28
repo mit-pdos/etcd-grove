@@ -65,7 +65,7 @@ theorem serves_snapshot (ics sics : List GoFunc)
     · have he := List.mem_singleton.mp hh
       cases he
       exact ⟨rfl, rfl⟩
-  unfold snapshotEntry grpcServesEnt grpcServesEntOf
+  unfold snapshotEntry grpcServesEnt
   iintro Hrun
   isplitr
   · ipureintro; exact hunary
@@ -78,7 +78,7 @@ theorem serves_snapshot (ics sics : List GoFunc)
     (fun _ sg => delivery sg accept digest), (fun _ => downloaded accept digest)
   iframe Hrun
   isplitr
-  · ipureintro; exact ⟨pbSnapshotRequestT_ok, pbSnapshotResponseT_ok, rfl⟩
+  · ipureintro; exact ⟨pbSnapshotRequestT_ok, pbSnapshotResponseT_ok, rfl, nofun⟩
   isplitr
   · iintro !> %i %m H; iexact H
   isplitr
