@@ -133,7 +133,7 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     (-- the member's crash invariant, and what the wrapper gives
      Robust.memberGenR (Stage1.memberI c d bl i) (memberClD c d bl) L ∗ Stage1.wrapperGives L ∗
-     -- the program's start: `etcdmain` initialized (no proof yet of its initializer), its package state, its thread, and a package variable
+     -- the program's start: `etcdmain` initialized (`etcdmain.wp_initialize'`), its package state, its thread, and a package variable
      isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb g σ0 ∗ threadTok ∗
      globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
      -- the arguments

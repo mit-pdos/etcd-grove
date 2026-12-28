@@ -3,6 +3,14 @@ module
 
 public import GeneratedProof.github_com.spf13.pflag
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.strconv.Base
+public import Perennial.Proof.io.Base
+public import Perennial.Proof.strings.Base
+public import Perennial.Proof.fmt.Base
+public import Perennial.Proof.time.Base
+public import Perennial.Proof.bytes.Base
+public import SpecPlan.Spec.PkgInit.flag
+public import SpecPlan.Spec.PkgInit.encoding.csv
 
 @[expose] public section
 noncomputable section

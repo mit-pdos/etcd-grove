@@ -1163,7 +1163,7 @@ LEAN_FIRST["--cmux"] = ("link-lean-first-cmux.txt", "github_com.soheilhy.cmux",
 NAMESPACED["--cmux"] = "cmux_links"
 EXTS["--cmux"] = "[HasExt Net.netExt]"
 PKG_ASMS["--cmux"] = "[π : Net.NetProtoGS]"
-EXTRA_IMPORTS["--cmux"] = ["Perennial.Proof.bytes.Link", "Perennial.Proof.sync.Link"]
+EXTRA_IMPORTS["--cmux"] = ["Perennial.Proof.bytes.Link", "Perennial.Proof.sync.Link", "Perennial.Proof.strings.Link"]
 # (real start-up, 2026-12-24) the grpc gateway's compiled patterns, which the generated `gw` packages'
 # initializers build
 LEAN_FIRST["--gateway"] = ("link-lean-first-gateway.txt", "github_com.grpc_ecosystem.grpc_gateway.v2.runtime",
@@ -1333,7 +1333,7 @@ for name in ambiguous:
 # An ambiguous bare `<fn>` in a mode's list (the apply package's `Apply`, which linkvtxn's `Apply`
 # shares) is the function of the mode's own packages (`LEAN_FIRST`'s opens) if exactly one
 # candidate is in one of them: the qualified names stay the only ones elsewhere.
-own_pkgs = set((mode[1] if cache else "").split())
+own_pkgs = {p.removeprefix("_root_.Perennial.") for p in (mode[1] if cache else "").split()}
 for name in ambiguous:
     own = [c for c in candidates.get(name, [])
            if ".".join(c[0].split(".")[:-1]) in own_pkgs]

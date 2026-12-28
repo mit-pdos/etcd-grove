@@ -3,10 +3,8 @@ The package fact of etcd's `server/v3/etcdmain` (`etcdmainInit`; p2-su-rest, 202
 the variables its functions read hold their initial values for good: the ignored flags' names and the two values of
 `--discovery-fallback` (`varsInit`), and the names of a data directory's types (`dirTypesInit`).
 
-Its initializer has no proof yet: `rootCmd = &cobra.Command{...}` (`gateway.go:40`) allocates a struct with a field of
-pflag's type `ParseErrorsAllowlist`, which the translation leaves without a definition (`Code/github_com/spf13/pflag.toml`
-translates no type), and the two `init` functions call cobra's and pflag's methods,
-translated by name only. Lean-first.
+Its initializer is proved in `InitLinked.lean` (`etcdmain.wp_initialize'`): `rootCmd` and the two `init` functions over cobra's and
+pflag's bodies (`CommandsLinked.lean`), the help text over `FlagsLine.lean`. Lean-first.
 -/
 module
 
