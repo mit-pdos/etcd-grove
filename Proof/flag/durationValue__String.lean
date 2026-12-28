@@ -32,7 +32,7 @@ theorem flag.durationValue.String.wp_proof
   intro p v
   wp_start as Hp
   wp_auto
-  wp_apply wp_String as %t -
+  wp_apply wp_String
   iapply HΦ
   iexact Hp
 

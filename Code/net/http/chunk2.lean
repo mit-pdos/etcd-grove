@@ -560,15 +560,139 @@ attribute [instance] redirectHandler.TypeAssumptions.type_repr
 class Server.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying Server.underlying Server
   underlying : go.UnderlyingDirectedEq Server.ty Server.underlying
-  isUnderlying : go.IsUnderlying Server.underlying Server.underlying
+  get_Addr : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"Addr") #x (Val #(x.Addr'))
+  set_Addr : ∀ (x : Server) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"Addr") (PairV #x #y) (Val #(({ x with Addr' := y } : Server)))
+  get_Handler : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"Handler") #x (Val #(x.Handler'))
+  set_Handler : ∀ (x : Server) (y : Handler), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"Handler") (PairV #x #y) (Val #(({ x with Handler' := y } : Server)))
+  get_DisableGeneralOptionsHandler : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"DisableGeneralOptionsHandler") #x (Val #(x.DisableGeneralOptionsHandler'))
+  set_DisableGeneralOptionsHandler : ∀ (x : Server) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"DisableGeneralOptionsHandler") (PairV #x #y) (Val #(({ x with DisableGeneralOptionsHandler' := y } : Server)))
+  get_TLSConfig : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"TLSConfig") #x (Val #(x.TLSConfig'))
+  set_TLSConfig : ∀ (x : Server) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"TLSConfig") (PairV #x #y) (Val #(({ x with TLSConfig' := y } : Server)))
+  get_ReadTimeout : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"ReadTimeout") #x (Val #(x.ReadTimeout'))
+  set_ReadTimeout : ∀ (x : Server) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"ReadTimeout") (PairV #x #y) (Val #(({ x with ReadTimeout' := y } : Server)))
+  get_ReadHeaderTimeout : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"ReadHeaderTimeout") #x (Val #(x.ReadHeaderTimeout'))
+  set_ReadHeaderTimeout : ∀ (x : Server) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"ReadHeaderTimeout") (PairV #x #y) (Val #(({ x with ReadHeaderTimeout' := y } : Server)))
+  get_WriteTimeout : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"WriteTimeout") #x (Val #(x.WriteTimeout'))
+  set_WriteTimeout : ∀ (x : Server) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"WriteTimeout") (PairV #x #y) (Val #(({ x with WriteTimeout' := y } : Server)))
+  get_IdleTimeout : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"IdleTimeout") #x (Val #(x.IdleTimeout'))
+  set_IdleTimeout : ∀ (x : Server) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"IdleTimeout") (PairV #x #y) (Val #(({ x with IdleTimeout' := y } : Server)))
+  get_MaxHeaderBytes : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"MaxHeaderBytes") #x (Val #(x.MaxHeaderBytes'))
+  set_MaxHeaderBytes : ∀ (x : Server) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"MaxHeaderBytes") (PairV #x #y) (Val #(({ x with MaxHeaderBytes' := y } : Server)))
+  get_MaxHeaderValueCount : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"MaxHeaderValueCount") #x (Val #(x.MaxHeaderValueCount'))
+  set_MaxHeaderValueCount : ∀ (x : Server) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"MaxHeaderValueCount") (PairV #x #y) (Val #(({ x with MaxHeaderValueCount' := y } : Server)))
+  get_TLSNextProto : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"TLSNextProto") #x (Val #(x.TLSNextProto'))
+  set_TLSNextProto : ∀ (x : Server) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"TLSNextProto") (PairV #x #y) (Val #(({ x with TLSNextProto' := y } : Server)))
+  get_ConnState : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"ConnState") #x (Val #(x.ConnState'))
+  set_ConnState : ∀ (x : Server) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"ConnState") (PairV #x #y) (Val #(({ x with ConnState' := y } : Server)))
+  get_ErrorLog : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"ErrorLog") #x (Val #(x.ErrorLog'))
+  set_ErrorLog : ∀ (x : Server) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"ErrorLog") (PairV #x #y) (Val #(({ x with ErrorLog' := y } : Server)))
+  get_BaseContext : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"BaseContext") #x (Val #(x.BaseContext'))
+  set_BaseContext : ∀ (x : Server) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"BaseContext") (PairV #x #y) (Val #(({ x with BaseContext' := y } : Server)))
+  get_ConnContext : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"ConnContext") #x (Val #(x.ConnContext'))
+  set_ConnContext : ∀ (x : Server) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"ConnContext") (PairV #x #y) (Val #(({ x with ConnContext' := y } : Server)))
+  get_HTTP2 : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"HTTP2") #x (Val #(x.HTTP2'))
+  set_HTTP2 : ∀ (x : Server) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"HTTP2") (PairV #x #y) (Val #(({ x with HTTP2' := y } : Server)))
+  get_Protocols : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"Protocols") #x (Val #(x.Protocols'))
+  set_Protocols : ∀ (x : Server) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"Protocols") (PairV #x #y) (Val #(({ x with Protocols' := y } : Server)))
+  get_DisableClientPriority : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"DisableClientPriority") #x (Val #(x.DisableClientPriority'))
+  set_DisableClientPriority : ∀ (x : Server) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"DisableClientPriority") (PairV #x #y) (Val #(({ x with DisableClientPriority' := y } : Server)))
+  get_inShutdown : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"inShutdown") #x (Val #(x.inShutdown'))
+  set_inShutdown : ∀ (x : Server) (y : _root_.Perennial.sync.atomic.Bool'), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"inShutdown") (PairV #x #y) (Val #(({ x with inShutdown' := y } : Server)))
+  get_disableKeepAlives : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"disableKeepAlives") #x (Val #(x.disableKeepAlives'))
+  set_disableKeepAlives : ∀ (x : Server) (y : _root_.Perennial.sync.atomic.Bool'), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"disableKeepAlives") (PairV #x #y) (Val #(({ x with disableKeepAlives' := y } : Server)))
+  get_nextProtoOnce : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"nextProtoOnce") #x (Val #(x.nextProtoOnce'))
+  set_nextProtoOnce : ∀ (x : Server) (y : _root_.Perennial.sync.Once), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"nextProtoOnce") (PairV #x #y) (Val #(({ x with nextProtoOnce' := y } : Server)))
+  get_nextProtoErr : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"nextProtoErr") #x (Val #(x.nextProtoErr'))
+  set_nextProtoErr : ∀ (x : Server) (y : GoError), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"nextProtoErr") (PairV #x #y) (Val #(({ x with nextProtoErr' := y } : Server)))
+  get_mu : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : Server) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : Server)))
+  get_listeners : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"listeners") #x (Val #(x.listeners'))
+  set_listeners : ∀ (x : Server) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"listeners") (PairV #x #y) (Val #(({ x with listeners' := y } : Server)))
+  get_activeConn : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"activeConn") #x (Val #(x.activeConn'))
+  set_activeConn : ∀ (x : Server) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"activeConn") (PairV #x #y) (Val #(({ x with activeConn' := y } : Server)))
+  get_onShutdown : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"onShutdown") #x (Val #(x.onShutdown'))
+  set_onShutdown : ∀ (x : Server) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"onShutdown") (PairV #x #y) (Val #(({ x with onShutdown' := y } : Server)))
+  get_h2 : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"h2") #x (Val #(x.h2'))
+  set_h2 : ∀ (x : Server) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"h2") (PairV #x #y) (Val #(({ x with h2' := y } : Server)))
+  get_h2Config : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"h2Config") #x (Val #(x.h2Config'))
+  set_h2Config : ∀ (x : Server) (y : http2ExternalServerConfig), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"h2Config") (PairV #x #y) (Val #(({ x with h2Config' := y } : Server)))
+  get_h2IdleTimeout : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"h2IdleTimeout") #x (Val #(x.h2IdleTimeout'))
+  set_h2IdleTimeout : ∀ (x : Server) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"h2IdleTimeout") (PairV #x #y) (Val #(({ x with h2IdleTimeout' := y } : Server)))
+  get_h3 : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"h3") #x (Val #(x.h3'))
+  set_h3 : ∀ (x : Server) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"h3") (PairV #x #y) (Val #(({ x with h3' := y } : Server)))
+  get_listenerGroup : ∀ (x : Server), go.IsGoStepPureDetTagged under (StructFieldGet Server.underlying go!"listenerGroup") #x (Val #(x.listenerGroup'))
+  set_listenerGroup : ∀ (x : Server) (y : _root_.Perennial.sync.WaitGroup), go.IsGoStepPureDetTagged under (StructFieldSet Server.underlying go!"listenerGroup") (PairV #x #y) (Val #(({ x with listenerGroup' := y } : Server)))
   method_set : go.MethodSetIs Server.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Server.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"ListenAndServe", (some (go.signature.Signature [] false [go.error]))), (go!"ListenAndServeTLS", (some (go.signature.Signature [go.string, go.string] false [go.error]))), (go!"RegisterOnShutdown", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false []))] false []))), (go!"Serve", (some (go.signature.Signature [_root_.Perennial.net.Listener.ty] false [go.error]))), (go!"ServeTLS", (some (go.signature.Signature [_root_.Perennial.net.Listener.ty, go.string, go.string] false [go.error]))), (go!"SetKeepAlivesEnabled", (some (go.signature.Signature [go.bool] false []))), (go!"Shutdown", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))), (go!"net/http.closeIdleConns", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.closeListenersLocked", (some (go.signature.Signature [] false [go.error]))), (go!"net/http.configureHTTP2", (some (go.signature.Signature [] false []))), (go!"net/http.doKeepAlives", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.idleTimeout", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"net/http.initialReadLimitSize", (some (go.signature.Signature [] false [go.int64]))), (go!"net/http.logf", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"net/http.maxHeaderBytes", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.maxHeaderValueCount", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.newConn", (some (go.signature.Signature [_root_.Perennial.net.Conn.ty] false [(go.GoType.PointerType conn.ty)]))), (go!"net/http.onceSetNextProtoDefaults", (some (go.signature.Signature [] false []))), (go!"net/http.onceSetNextProtoDefaults_Serve", (some (go.signature.Signature [] false []))), (go!"net/http.protocols", (some (go.signature.Signature [] false [Protocols.ty]))), (go!"net/http.readHeaderTimeout", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"net/http.serveHTTP2Conn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.net.Conn.ty, Handler.ty, go.bool, (go.GoType.PointerType Request.ty), (go.GoType.SliceType go.byte)] false []))), (go!"net/http.setHTTP2Config", (some (go.signature.Signature [http2ExternalServerConfig.ty] false []))), (go!"net/http.setupHTTP2_Serve", (some (go.signature.Signature [] false [go.error]))), (go!"net/http.setupHTTP2_ServeTLS", (some (go.signature.Signature [] false [go.error]))), (go!"net/http.setupTLSConfig", (some (go.signature.Signature [go.string, go.string, (go.GoType.SliceType go.string)] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"net/http.shouldConfigureHTTP2ForServe", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.shuttingDown", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.tlsHandshakeTimeout", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"net/http.trackConn", (some (go.signature.Signature [(go.GoType.PointerType conn.ty), go.bool] false []))), (go!"net/http.trackListener", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.net.Listener.ty), go.bool] false [go.bool])))]
+  ptr_Serve_unfold : MethodUnfold (go.GoType.PointerType Server.ty) go!"Serve" Server.Serve.impl
 
 attribute [instance] Server.TypeAssumptions.type_repr
   Server.TypeAssumptions.underlying
-  Server.TypeAssumptions.isUnderlying
+  Server.TypeAssumptions.get_Addr
+  Server.TypeAssumptions.set_Addr
+  Server.TypeAssumptions.get_Handler
+  Server.TypeAssumptions.set_Handler
+  Server.TypeAssumptions.get_DisableGeneralOptionsHandler
+  Server.TypeAssumptions.set_DisableGeneralOptionsHandler
+  Server.TypeAssumptions.get_TLSConfig
+  Server.TypeAssumptions.set_TLSConfig
+  Server.TypeAssumptions.get_ReadTimeout
+  Server.TypeAssumptions.set_ReadTimeout
+  Server.TypeAssumptions.get_ReadHeaderTimeout
+  Server.TypeAssumptions.set_ReadHeaderTimeout
+  Server.TypeAssumptions.get_WriteTimeout
+  Server.TypeAssumptions.set_WriteTimeout
+  Server.TypeAssumptions.get_IdleTimeout
+  Server.TypeAssumptions.set_IdleTimeout
+  Server.TypeAssumptions.get_MaxHeaderBytes
+  Server.TypeAssumptions.set_MaxHeaderBytes
+  Server.TypeAssumptions.get_MaxHeaderValueCount
+  Server.TypeAssumptions.set_MaxHeaderValueCount
+  Server.TypeAssumptions.get_TLSNextProto
+  Server.TypeAssumptions.set_TLSNextProto
+  Server.TypeAssumptions.get_ConnState
+  Server.TypeAssumptions.set_ConnState
+  Server.TypeAssumptions.get_ErrorLog
+  Server.TypeAssumptions.set_ErrorLog
+  Server.TypeAssumptions.get_BaseContext
+  Server.TypeAssumptions.set_BaseContext
+  Server.TypeAssumptions.get_ConnContext
+  Server.TypeAssumptions.set_ConnContext
+  Server.TypeAssumptions.get_HTTP2
+  Server.TypeAssumptions.set_HTTP2
+  Server.TypeAssumptions.get_Protocols
+  Server.TypeAssumptions.set_Protocols
+  Server.TypeAssumptions.get_DisableClientPriority
+  Server.TypeAssumptions.set_DisableClientPriority
+  Server.TypeAssumptions.get_inShutdown
+  Server.TypeAssumptions.set_inShutdown
+  Server.TypeAssumptions.get_disableKeepAlives
+  Server.TypeAssumptions.set_disableKeepAlives
+  Server.TypeAssumptions.get_nextProtoOnce
+  Server.TypeAssumptions.set_nextProtoOnce
+  Server.TypeAssumptions.get_nextProtoErr
+  Server.TypeAssumptions.set_nextProtoErr
+  Server.TypeAssumptions.get_mu
+  Server.TypeAssumptions.set_mu
+  Server.TypeAssumptions.get_listeners
+  Server.TypeAssumptions.set_listeners
+  Server.TypeAssumptions.get_activeConn
+  Server.TypeAssumptions.set_activeConn
+  Server.TypeAssumptions.get_onShutdown
+  Server.TypeAssumptions.set_onShutdown
+  Server.TypeAssumptions.get_h2
+  Server.TypeAssumptions.set_h2
+  Server.TypeAssumptions.get_h2Config
+  Server.TypeAssumptions.set_h2Config
+  Server.TypeAssumptions.get_h2IdleTimeout
+  Server.TypeAssumptions.set_h2IdleTimeout
+  Server.TypeAssumptions.get_h3
+  Server.TypeAssumptions.set_h3
+  Server.TypeAssumptions.get_listenerGroup
+  Server.TypeAssumptions.set_listenerGroup
   Server.TypeAssumptions.method_set
   Server.TypeAssumptions.ptr_method_set
+  Server.TypeAssumptions.ptr_Serve_unfold
 
 class ConnState.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq ConnState.ty ConnState.underlying
@@ -1043,302 +1167,6 @@ attribute [instance] body.TypeAssumptions.type_repr
   body.TypeAssumptions.ptr_method_set
   body.TypeAssumptions.ptr_Close_unfold
   body.TypeAssumptions.ptr_Read_unfold
-
-class bodyLocked.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying bodyLocked.underlying bodyLocked
-  underlying : go.UnderlyingDirectedEq bodyLocked.ty bodyLocked.underlying
-  get_b : ∀ (x : bodyLocked), go.IsGoStepPureDetTagged under (StructFieldGet bodyLocked.underlying go!"b") #x (Val #(x.b'))
-  set_b : ∀ (x : bodyLocked) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet bodyLocked.underlying go!"b") (PairV #x #y) (Val #(({ x with b' := y } : bodyLocked)))
-  method_set : go.MethodSetIs bodyLocked.ty [(go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType bodyLocked.ty) [(go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
-
-attribute [instance] bodyLocked.TypeAssumptions.type_repr
-  bodyLocked.TypeAssumptions.underlying
-  bodyLocked.TypeAssumptions.get_b
-  bodyLocked.TypeAssumptions.set_b
-  bodyLocked.TypeAssumptions.method_set
-  bodyLocked.TypeAssumptions.ptr_method_set
-
-class finishAsyncByteRead.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying finishAsyncByteRead.underlying finishAsyncByteRead
-  underlying : go.UnderlyingDirectedEq finishAsyncByteRead.ty finishAsyncByteRead.underlying
-  get_tw : ∀ (x : finishAsyncByteRead), go.IsGoStepPureDetTagged under (StructFieldGet finishAsyncByteRead.underlying go!"tw") #x (Val #(x.tw'))
-  set_tw : ∀ (x : finishAsyncByteRead) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet finishAsyncByteRead.underlying go!"tw") (PairV #x #y) (Val #(({ x with tw' := y } : finishAsyncByteRead)))
-  method_set : go.MethodSetIs finishAsyncByteRead.ty [(go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType finishAsyncByteRead.ty) [(go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
-
-attribute [instance] finishAsyncByteRead.TypeAssumptions.type_repr
-  finishAsyncByteRead.TypeAssumptions.underlying
-  finishAsyncByteRead.TypeAssumptions.get_tw
-  finishAsyncByteRead.TypeAssumptions.set_tw
-  finishAsyncByteRead.TypeAssumptions.method_set
-  finishAsyncByteRead.TypeAssumptions.ptr_method_set
-
-class bufioFlushWriter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying bufioFlushWriter.underlying bufioFlushWriter
-  underlying : go.UnderlyingDirectedEq bufioFlushWriter.ty bufioFlushWriter.underlying
-  get_w : ∀ (x : bufioFlushWriter), go.IsGoStepPureDetTagged under (StructFieldGet bufioFlushWriter.underlying go!"w") #x (Val #(x.w'))
-  set_w : ∀ (x : bufioFlushWriter) (y : _root_.Perennial.io.Writer), go.IsGoStepPureDetTagged under (StructFieldSet bufioFlushWriter.underlying go!"w") (PairV #x #y) (Val #(({ x with w' := y } : bufioFlushWriter)))
-  method_set : go.MethodSetIs bufioFlushWriter.ty [(go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType bufioFlushWriter.ty) [(go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
-
-attribute [instance] bufioFlushWriter.TypeAssumptions.type_repr
-  bufioFlushWriter.TypeAssumptions.underlying
-  bufioFlushWriter.TypeAssumptions.get_w
-  bufioFlushWriter.TypeAssumptions.set_w
-  bufioFlushWriter.TypeAssumptions.method_set
-  bufioFlushWriter.TypeAssumptions.ptr_method_set
-
-class connLRU.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying connLRU.underlying connLRU
-  underlying : go.UnderlyingDirectedEq connLRU.ty connLRU.underlying
-  get_ll : ∀ (x : connLRU), go.IsGoStepPureDetTagged under (StructFieldGet connLRU.underlying go!"ll") #x (Val #(x.ll'))
-  set_ll : ∀ (x : connLRU) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet connLRU.underlying go!"ll") (PairV #x #y) (Val #(({ x with ll' := y } : connLRU)))
-  get_m : ∀ (x : connLRU), go.IsGoStepPureDetTagged under (StructFieldGet connLRU.underlying go!"m") #x (Val #(x.m'))
-  set_m : ∀ (x : connLRU) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet connLRU.underlying go!"m") (PairV #x #y) (Val #(({ x with m' := y } : connLRU)))
-  method_set : go.MethodSetIs connLRU.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType connLRU.ty) [(go!"net/http.add", (some (go.signature.Signature [(go.GoType.PointerType persistConn.ty)] false []))), (go!"net/http.len", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.remove", (some (go.signature.Signature [(go.GoType.PointerType persistConn.ty)] false []))), (go!"net/http.removeOldest", (some (go.signature.Signature [] false [(go.GoType.PointerType persistConn.ty)])))]
-
-attribute [instance] connLRU.TypeAssumptions.type_repr
-  connLRU.TypeAssumptions.underlying
-  connLRU.TypeAssumptions.get_ll
-  connLRU.TypeAssumptions.set_ll
-  connLRU.TypeAssumptions.get_m
-  connLRU.TypeAssumptions.set_m
-  connLRU.TypeAssumptions.method_set
-  connLRU.TypeAssumptions.ptr_method_set
-
-class wantConnQueue.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying wantConnQueue.underlying wantConnQueue
-  underlying : go.UnderlyingDirectedEq wantConnQueue.ty wantConnQueue.underlying
-  get_head : ∀ (x : wantConnQueue), go.IsGoStepPureDetTagged under (StructFieldGet wantConnQueue.underlying go!"head") #x (Val #(x.head'))
-  set_head : ∀ (x : wantConnQueue) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet wantConnQueue.underlying go!"head") (PairV #x #y) (Val #(({ x with head' := y } : wantConnQueue)))
-  get_headPos : ∀ (x : wantConnQueue), go.IsGoStepPureDetTagged under (StructFieldGet wantConnQueue.underlying go!"headPos") #x (Val #(x.headPos'))
-  set_headPos : ∀ (x : wantConnQueue) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet wantConnQueue.underlying go!"headPos") (PairV #x #y) (Val #(({ x with headPos' := y } : wantConnQueue)))
-  get_tail : ∀ (x : wantConnQueue), go.IsGoStepPureDetTagged under (StructFieldGet wantConnQueue.underlying go!"tail") #x (Val #(x.tail'))
-  set_tail : ∀ (x : wantConnQueue) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet wantConnQueue.underlying go!"tail") (PairV #x #y) (Val #(({ x with tail' := y } : wantConnQueue)))
-  method_set : go.MethodSetIs wantConnQueue.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType wantConnQueue.ty) [(go!"net/http.all", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType wantConn.ty)] false []))] false []))), (go!"net/http.cleanFrontCanceled", (some (go.signature.Signature [] false []))), (go!"net/http.cleanFrontNotWaiting", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.len", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.peekFront", (some (go.signature.Signature [] false [(go.GoType.PointerType wantConn.ty)]))), (go!"net/http.popFront", (some (go.signature.Signature [] false [(go.GoType.PointerType wantConn.ty)]))), (go!"net/http.pushBack", (some (go.signature.Signature [(go.GoType.PointerType wantConn.ty)] false [])))]
-
-attribute [instance] wantConnQueue.TypeAssumptions.type_repr
-  wantConnQueue.TypeAssumptions.underlying
-  wantConnQueue.TypeAssumptions.get_head
-  wantConnQueue.TypeAssumptions.set_head
-  wantConnQueue.TypeAssumptions.get_headPos
-  wantConnQueue.TypeAssumptions.set_headPos
-  wantConnQueue.TypeAssumptions.get_tail
-  wantConnQueue.TypeAssumptions.set_tail
-  wantConnQueue.TypeAssumptions.method_set
-  wantConnQueue.TypeAssumptions.ptr_method_set
-
-class closeIdleConnectionser.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : go.UnderlyingDirectedEq closeIdleConnectionser.ty closeIdleConnectionser.underlying
-  method_set : go.MethodSetIs closeIdleConnectionser.ty [(go!"CloseIdleConnections", (some (go.signature.Signature [] false [])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType closeIdleConnectionser.ty) []
-
-attribute [instance] closeIdleConnectionser.TypeAssumptions.underlying
-  closeIdleConnectionser.TypeAssumptions.method_set
-  closeIdleConnectionser.TypeAssumptions.ptr_method_set
-
-class dialClientConner.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : go.UnderlyingDirectedEq dialClientConner.ty dialClientConner.underlying
-  method_set : go.MethodSetIs dialClientConner.ty [(go!"DialClientConn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.PointerType _root_.Perennial.net.url.URL.ty), (go.GoType.FunctionType (go.signature.Signature [] false []))] false [RoundTripper.ty, go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType dialClientConner.ty) []
-
-attribute [instance] dialClientConner.TypeAssumptions.underlying
-  dialClientConner.TypeAssumptions.method_set
-  dialClientConner.TypeAssumptions.ptr_method_set
-
-class Transport.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying Transport.underlying Transport
-  underlying : go.UnderlyingDirectedEq Transport.ty Transport.underlying
-  get_idleMu : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"idleMu") #x (Val #(x.idleMu'))
-  set_idleMu : ∀ (x : Transport) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"idleMu") (PairV #x #y) (Val #(({ x with idleMu' := y } : Transport)))
-  get_closeIdle : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"closeIdle") #x (Val #(x.closeIdle'))
-  set_closeIdle : ∀ (x : Transport) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"closeIdle") (PairV #x #y) (Val #(({ x with closeIdle' := y } : Transport)))
-  get_idleConn : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"idleConn") #x (Val #(x.idleConn'))
-  set_idleConn : ∀ (x : Transport) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"idleConn") (PairV #x #y) (Val #(({ x with idleConn' := y } : Transport)))
-  get_idleConnWait : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"idleConnWait") #x (Val #(x.idleConnWait'))
-  set_idleConnWait : ∀ (x : Transport) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"idleConnWait") (PairV #x #y) (Val #(({ x with idleConnWait' := y } : Transport)))
-  get_idleLRU : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"idleLRU") #x (Val #(x.idleLRU'))
-  set_idleLRU : ∀ (x : Transport) (y : connLRU), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"idleLRU") (PairV #x #y) (Val #(({ x with idleLRU' := y } : Transport)))
-  get_reqMu : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"reqMu") #x (Val #(x.reqMu'))
-  set_reqMu : ∀ (x : Transport) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"reqMu") (PairV #x #y) (Val #(({ x with reqMu' := y } : Transport)))
-  get_reqCanceler : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"reqCanceler") #x (Val #(x.reqCanceler'))
-  set_reqCanceler : ∀ (x : Transport) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"reqCanceler") (PairV #x #y) (Val #(({ x with reqCanceler' := y } : Transport)))
-  get_altMu : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"altMu") #x (Val #(x.altMu'))
-  set_altMu : ∀ (x : Transport) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"altMu") (PairV #x #y) (Val #(({ x with altMu' := y } : Transport)))
-  get_altProto : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"altProto") #x (Val #(x.altProto'))
-  set_altProto : ∀ (x : Transport) (y : _root_.Perennial.sync.atomic.Value), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"altProto") (PairV #x #y) (Val #(({ x with altProto' := y } : Transport)))
-  get_connsPerHostMu : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"connsPerHostMu") #x (Val #(x.connsPerHostMu'))
-  set_connsPerHostMu : ∀ (x : Transport) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"connsPerHostMu") (PairV #x #y) (Val #(({ x with connsPerHostMu' := y } : Transport)))
-  get_connsPerHost : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"connsPerHost") #x (Val #(x.connsPerHost'))
-  set_connsPerHost : ∀ (x : Transport) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"connsPerHost") (PairV #x #y) (Val #(({ x with connsPerHost' := y } : Transport)))
-  get_connsPerHostWait : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"connsPerHostWait") #x (Val #(x.connsPerHostWait'))
-  set_connsPerHostWait : ∀ (x : Transport) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"connsPerHostWait") (PairV #x #y) (Val #(({ x with connsPerHostWait' := y } : Transport)))
-  get_dialsInProgress : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"dialsInProgress") #x (Val #(x.dialsInProgress'))
-  set_dialsInProgress : ∀ (x : Transport) (y : wantConnQueue), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"dialsInProgress") (PairV #x #y) (Val #(({ x with dialsInProgress' := y } : Transport)))
-  get_Proxy : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"Proxy") #x (Val #(x.Proxy'))
-  set_Proxy : ∀ (x : Transport) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"Proxy") (PairV #x #y) (Val #(({ x with Proxy' := y } : Transport)))
-  get_OnProxyConnectResponse : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"OnProxyConnectResponse") #x (Val #(x.OnProxyConnectResponse'))
-  set_OnProxyConnectResponse : ∀ (x : Transport) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"OnProxyConnectResponse") (PairV #x #y) (Val #(({ x with OnProxyConnectResponse' := y } : Transport)))
-  get_DialContext : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"DialContext") #x (Val #(x.DialContext'))
-  set_DialContext : ∀ (x : Transport) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"DialContext") (PairV #x #y) (Val #(({ x with DialContext' := y } : Transport)))
-  get_Dial : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"Dial") #x (Val #(x.Dial'))
-  set_Dial : ∀ (x : Transport) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"Dial") (PairV #x #y) (Val #(({ x with Dial' := y } : Transport)))
-  get_DialTLSContext : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"DialTLSContext") #x (Val #(x.DialTLSContext'))
-  set_DialTLSContext : ∀ (x : Transport) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"DialTLSContext") (PairV #x #y) (Val #(({ x with DialTLSContext' := y } : Transport)))
-  get_DialTLS : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"DialTLS") #x (Val #(x.DialTLS'))
-  set_DialTLS : ∀ (x : Transport) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"DialTLS") (PairV #x #y) (Val #(({ x with DialTLS' := y } : Transport)))
-  get_TLSClientConfig : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"TLSClientConfig") #x (Val #(x.TLSClientConfig'))
-  set_TLSClientConfig : ∀ (x : Transport) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"TLSClientConfig") (PairV #x #y) (Val #(({ x with TLSClientConfig' := y } : Transport)))
-  get_TLSHandshakeTimeout : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"TLSHandshakeTimeout") #x (Val #(x.TLSHandshakeTimeout'))
-  set_TLSHandshakeTimeout : ∀ (x : Transport) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"TLSHandshakeTimeout") (PairV #x #y) (Val #(({ x with TLSHandshakeTimeout' := y } : Transport)))
-  get_DisableKeepAlives : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"DisableKeepAlives") #x (Val #(x.DisableKeepAlives'))
-  set_DisableKeepAlives : ∀ (x : Transport) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"DisableKeepAlives") (PairV #x #y) (Val #(({ x with DisableKeepAlives' := y } : Transport)))
-  get_DisableCompression : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"DisableCompression") #x (Val #(x.DisableCompression'))
-  set_DisableCompression : ∀ (x : Transport) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"DisableCompression") (PairV #x #y) (Val #(({ x with DisableCompression' := y } : Transport)))
-  get_MaxIdleConns : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"MaxIdleConns") #x (Val #(x.MaxIdleConns'))
-  set_MaxIdleConns : ∀ (x : Transport) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"MaxIdleConns") (PairV #x #y) (Val #(({ x with MaxIdleConns' := y } : Transport)))
-  get_MaxIdleConnsPerHost : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"MaxIdleConnsPerHost") #x (Val #(x.MaxIdleConnsPerHost'))
-  set_MaxIdleConnsPerHost : ∀ (x : Transport) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"MaxIdleConnsPerHost") (PairV #x #y) (Val #(({ x with MaxIdleConnsPerHost' := y } : Transport)))
-  get_MaxConnsPerHost : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"MaxConnsPerHost") #x (Val #(x.MaxConnsPerHost'))
-  set_MaxConnsPerHost : ∀ (x : Transport) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"MaxConnsPerHost") (PairV #x #y) (Val #(({ x with MaxConnsPerHost' := y } : Transport)))
-  get_IdleConnTimeout : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"IdleConnTimeout") #x (Val #(x.IdleConnTimeout'))
-  set_IdleConnTimeout : ∀ (x : Transport) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"IdleConnTimeout") (PairV #x #y) (Val #(({ x with IdleConnTimeout' := y } : Transport)))
-  get_ResponseHeaderTimeout : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"ResponseHeaderTimeout") #x (Val #(x.ResponseHeaderTimeout'))
-  set_ResponseHeaderTimeout : ∀ (x : Transport) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"ResponseHeaderTimeout") (PairV #x #y) (Val #(({ x with ResponseHeaderTimeout' := y } : Transport)))
-  get_ExpectContinueTimeout : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"ExpectContinueTimeout") #x (Val #(x.ExpectContinueTimeout'))
-  set_ExpectContinueTimeout : ∀ (x : Transport) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"ExpectContinueTimeout") (PairV #x #y) (Val #(({ x with ExpectContinueTimeout' := y } : Transport)))
-  get_TLSNextProto : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"TLSNextProto") #x (Val #(x.TLSNextProto'))
-  set_TLSNextProto : ∀ (x : Transport) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"TLSNextProto") (PairV #x #y) (Val #(({ x with TLSNextProto' := y } : Transport)))
-  get_ProxyConnectHeader : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"ProxyConnectHeader") #x (Val #(x.ProxyConnectHeader'))
-  set_ProxyConnectHeader : ∀ (x : Transport) (y : Header), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"ProxyConnectHeader") (PairV #x #y) (Val #(({ x with ProxyConnectHeader' := y } : Transport)))
-  get_GetProxyConnectHeader : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"GetProxyConnectHeader") #x (Val #(x.GetProxyConnectHeader'))
-  set_GetProxyConnectHeader : ∀ (x : Transport) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"GetProxyConnectHeader") (PairV #x #y) (Val #(({ x with GetProxyConnectHeader' := y } : Transport)))
-  get_MaxResponseHeaderBytes : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"MaxResponseHeaderBytes") #x (Val #(x.MaxResponseHeaderBytes'))
-  set_MaxResponseHeaderBytes : ∀ (x : Transport) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"MaxResponseHeaderBytes") (PairV #x #y) (Val #(({ x with MaxResponseHeaderBytes' := y } : Transport)))
-  get_WriteBufferSize : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"WriteBufferSize") #x (Val #(x.WriteBufferSize'))
-  set_WriteBufferSize : ∀ (x : Transport) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"WriteBufferSize") (PairV #x #y) (Val #(({ x with WriteBufferSize' := y } : Transport)))
-  get_ReadBufferSize : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"ReadBufferSize") #x (Val #(x.ReadBufferSize'))
-  set_ReadBufferSize : ∀ (x : Transport) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"ReadBufferSize") (PairV #x #y) (Val #(({ x with ReadBufferSize' := y } : Transport)))
-  get_nextProtoOnce : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"nextProtoOnce") #x (Val #(x.nextProtoOnce'))
-  set_nextProtoOnce : ∀ (x : Transport) (y : _root_.Perennial.sync.Once), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"nextProtoOnce") (PairV #x #y) (Val #(({ x with nextProtoOnce' := y } : Transport)))
-  get_closeIdleFunc : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"closeIdleFunc") #x (Val #(x.closeIdleFunc'))
-  set_closeIdleFunc : ∀ (x : Transport) (y : closeIdleConnectionser), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"closeIdleFunc") (PairV #x #y) (Val #(({ x with closeIdleFunc' := y } : Transport)))
-  get_h2Transport : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"h2Transport") #x (Val #(x.h2Transport'))
-  set_h2Transport : ∀ (x : Transport) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"h2Transport") (PairV #x #y) (Val #(({ x with h2Transport' := y } : Transport)))
-  get_h2Config : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"h2Config") #x (Val #(x.h2Config'))
-  set_h2Config : ∀ (x : Transport) (y : http2ExternalTransportConfig), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"h2Config") (PairV #x #y) (Val #(({ x with h2Config' := y } : Transport)))
-  get_h3Transport : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"h3Transport") #x (Val #(x.h3Transport'))
-  set_h3Transport : ∀ (x : Transport) (y : dialClientConner), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"h3Transport") (PairV #x #y) (Val #(({ x with h3Transport' := y } : Transport)))
-  get_tlsNextProtoWasNil : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"tlsNextProtoWasNil") #x (Val #(x.tlsNextProtoWasNil'))
-  set_tlsNextProtoWasNil : ∀ (x : Transport) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"tlsNextProtoWasNil") (PairV #x #y) (Val #(({ x with tlsNextProtoWasNil' := y } : Transport)))
-  get_ForceAttemptHTTP2 : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"ForceAttemptHTTP2") #x (Val #(x.ForceAttemptHTTP2'))
-  set_ForceAttemptHTTP2 : ∀ (x : Transport) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"ForceAttemptHTTP2") (PairV #x #y) (Val #(({ x with ForceAttemptHTTP2' := y } : Transport)))
-  get_HTTP2 : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"HTTP2") #x (Val #(x.HTTP2'))
-  set_HTTP2 : ∀ (x : Transport) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"HTTP2") (PairV #x #y) (Val #(({ x with HTTP2' := y } : Transport)))
-  get_Protocols : ∀ (x : Transport), go.IsGoStepPureDetTagged under (StructFieldGet Transport.underlying go!"Protocols") #x (Val #(x.Protocols'))
-  set_Protocols : ∀ (x : Transport) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Transport.underlying go!"Protocols") (PairV #x #y) (Val #(({ x with Protocols' := y } : Transport)))
-  method_set : go.MethodSetIs Transport.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Transport.ty) [(go!"CancelRequest", (some (go.signature.Signature [(go.GoType.PointerType Request.ty)] false []))), (go!"Clone", (some (go.signature.Signature [] false [(go.GoType.PointerType Transport.ty)]))), (go!"CloseIdleConnections", (some (go.signature.Signature [] false []))), (go!"NewClientConn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [(go.GoType.PointerType ClientConn.ty), go.error]))), (go!"RegisterProtocol", (some (go.signature.Signature [go.string, RoundTripper.ty] false []))), (go!"RoundTrip", (some (go.signature.Signature [(go.GoType.PointerType Request.ty)] false [(go.GoType.PointerType Response.ty), go.error]))), (go!"net/http.alternateRoundTripper", (some (go.signature.Signature [(go.GoType.PointerType Request.ty)] false [RoundTripper.ty]))), (go!"net/http.configureHTTP2", (some (go.signature.Signature [Protocols.ty] false []))), (go!"net/http.connectMethodForRequest", (some (go.signature.Signature [(go.GoType.PointerType transportRequest.ty)] false [connectMethod.ty, go.error]))), (go!"net/http.customDialTLS", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"net/http.decConnsPerHost", (some (go.signature.Signature [connectMethodKey.ty] false []))), (go!"net/http.dial", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"net/http.dialConn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, connectMethod.ty, go.bool, (go.GoType.FunctionType (go.signature.Signature [] false []))] false [(go.GoType.PointerType persistConn.ty), go.error]))), (go!"net/http.dialConnFor", (some (go.signature.Signature [(go.GoType.PointerType wantConn.ty)] false []))), (go!"net/http.getConn", (some (go.signature.Signature [(go.GoType.PointerType transportRequest.ty), connectMethod.ty] false [(go.GoType.PointerType persistConn.ty), go.error]))), (go!"net/http.hasCustomTLSDialer", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.http2AddConn", (some (go.signature.Signature [go.string, go.string, _root_.Perennial.net.Conn.ty] false [RoundTripper.ty, go.error]))), (go!"net/http.http2ExternalDial", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, connectMethod.ty] false [RoundTripper.ty, go.error]))), (go!"net/http.http2NewClientConn", (some (go.signature.Signature [_root_.Perennial.net.Conn.ty, (go.GoType.FunctionType (go.signature.Signature [] false []))] false [genericClientConn.ty, go.error]))), (go!"net/http.http2NewClientConnFromContext", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType ClientConn.ty), go.error]))), (go!"net/http.maxHeaderResponseSize", (some (go.signature.Signature [] false [go.int64]))), (go!"net/http.maxIdleConnsPerHost", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.onceSetNextProtoDefaults", (some (go.signature.Signature [] false []))), (go!"net/http.prepareTransportCancel", (some (go.signature.Signature [(go.GoType.PointerType Request.ty), _root_.Perennial.context.CancelCauseFunc.ty] false [_root_.Perennial.context.CancelCauseFunc.ty]))), (go!"net/http.protocols", (some (go.signature.Signature [] false [Protocols.ty]))), (go!"net/http.putOrCloseIdleConn", (some (go.signature.Signature [(go.GoType.PointerType persistConn.ty)] false []))), (go!"net/http.queueForDial", (some (go.signature.Signature [(go.GoType.PointerType wantConn.ty)] false []))), (go!"net/http.queueForIdleConn", (some (go.signature.Signature [(go.GoType.PointerType wantConn.ty)] false [go.bool]))), (go!"net/http.readBufferSize", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.registerProtocol", (some (go.signature.Signature [go.string, RoundTripper.ty] false [go.error]))), (go!"net/http.removeIdleConn", (some (go.signature.Signature [(go.GoType.PointerType persistConn.ty)] false [go.bool]))), (go!"net/http.removeIdleConnLocked", (some (go.signature.Signature [(go.GoType.PointerType persistConn.ty)] false [go.bool]))), (go!"net/http.roundTrip", (some (go.signature.Signature [(go.GoType.PointerType Request.ty)] false [(go.GoType.PointerType Response.ty), go.error]))), (go!"net/http.startDialConnForLocked", (some (go.signature.Signature [(go.GoType.PointerType wantConn.ty)] false []))), (go!"net/http.tryPutIdleConn", (some (go.signature.Signature [(go.GoType.PointerType persistConn.ty)] false [go.error]))), (go!"net/http.useRegisteredProtocol", (some (go.signature.Signature [(go.GoType.PointerType Request.ty)] false [go.bool]))), (go!"net/http.writeBufferSize", (some (go.signature.Signature [] false [go.int])))]
-  ptr_CloseIdleConnections_unfold : MethodUnfold (go.GoType.PointerType Transport.ty) go!"CloseIdleConnections" Transport.CloseIdleConnections.impl
-  ptr_RoundTrip_unfold : MethodUnfold (go.GoType.PointerType Transport.ty) go!"RoundTrip" Transport.RoundTrip.impl
-
-attribute [instance] Transport.TypeAssumptions.type_repr
-  Transport.TypeAssumptions.underlying
-  Transport.TypeAssumptions.get_idleMu
-  Transport.TypeAssumptions.set_idleMu
-  Transport.TypeAssumptions.get_closeIdle
-  Transport.TypeAssumptions.set_closeIdle
-  Transport.TypeAssumptions.get_idleConn
-  Transport.TypeAssumptions.set_idleConn
-  Transport.TypeAssumptions.get_idleConnWait
-  Transport.TypeAssumptions.set_idleConnWait
-  Transport.TypeAssumptions.get_idleLRU
-  Transport.TypeAssumptions.set_idleLRU
-  Transport.TypeAssumptions.get_reqMu
-  Transport.TypeAssumptions.set_reqMu
-  Transport.TypeAssumptions.get_reqCanceler
-  Transport.TypeAssumptions.set_reqCanceler
-  Transport.TypeAssumptions.get_altMu
-  Transport.TypeAssumptions.set_altMu
-  Transport.TypeAssumptions.get_altProto
-  Transport.TypeAssumptions.set_altProto
-  Transport.TypeAssumptions.get_connsPerHostMu
-  Transport.TypeAssumptions.set_connsPerHostMu
-  Transport.TypeAssumptions.get_connsPerHost
-  Transport.TypeAssumptions.set_connsPerHost
-  Transport.TypeAssumptions.get_connsPerHostWait
-  Transport.TypeAssumptions.set_connsPerHostWait
-  Transport.TypeAssumptions.get_dialsInProgress
-  Transport.TypeAssumptions.set_dialsInProgress
-  Transport.TypeAssumptions.get_Proxy
-  Transport.TypeAssumptions.set_Proxy
-  Transport.TypeAssumptions.get_OnProxyConnectResponse
-  Transport.TypeAssumptions.set_OnProxyConnectResponse
-  Transport.TypeAssumptions.get_DialContext
-  Transport.TypeAssumptions.set_DialContext
-  Transport.TypeAssumptions.get_Dial
-  Transport.TypeAssumptions.set_Dial
-  Transport.TypeAssumptions.get_DialTLSContext
-  Transport.TypeAssumptions.set_DialTLSContext
-  Transport.TypeAssumptions.get_DialTLS
-  Transport.TypeAssumptions.set_DialTLS
-  Transport.TypeAssumptions.get_TLSClientConfig
-  Transport.TypeAssumptions.set_TLSClientConfig
-  Transport.TypeAssumptions.get_TLSHandshakeTimeout
-  Transport.TypeAssumptions.set_TLSHandshakeTimeout
-  Transport.TypeAssumptions.get_DisableKeepAlives
-  Transport.TypeAssumptions.set_DisableKeepAlives
-  Transport.TypeAssumptions.get_DisableCompression
-  Transport.TypeAssumptions.set_DisableCompression
-  Transport.TypeAssumptions.get_MaxIdleConns
-  Transport.TypeAssumptions.set_MaxIdleConns
-  Transport.TypeAssumptions.get_MaxIdleConnsPerHost
-  Transport.TypeAssumptions.set_MaxIdleConnsPerHost
-  Transport.TypeAssumptions.get_MaxConnsPerHost
-  Transport.TypeAssumptions.set_MaxConnsPerHost
-  Transport.TypeAssumptions.get_IdleConnTimeout
-  Transport.TypeAssumptions.set_IdleConnTimeout
-  Transport.TypeAssumptions.get_ResponseHeaderTimeout
-  Transport.TypeAssumptions.set_ResponseHeaderTimeout
-  Transport.TypeAssumptions.get_ExpectContinueTimeout
-  Transport.TypeAssumptions.set_ExpectContinueTimeout
-  Transport.TypeAssumptions.get_TLSNextProto
-  Transport.TypeAssumptions.set_TLSNextProto
-  Transport.TypeAssumptions.get_ProxyConnectHeader
-  Transport.TypeAssumptions.set_ProxyConnectHeader
-  Transport.TypeAssumptions.get_GetProxyConnectHeader
-  Transport.TypeAssumptions.set_GetProxyConnectHeader
-  Transport.TypeAssumptions.get_MaxResponseHeaderBytes
-  Transport.TypeAssumptions.set_MaxResponseHeaderBytes
-  Transport.TypeAssumptions.get_WriteBufferSize
-  Transport.TypeAssumptions.set_WriteBufferSize
-  Transport.TypeAssumptions.get_ReadBufferSize
-  Transport.TypeAssumptions.set_ReadBufferSize
-  Transport.TypeAssumptions.get_nextProtoOnce
-  Transport.TypeAssumptions.set_nextProtoOnce
-  Transport.TypeAssumptions.get_closeIdleFunc
-  Transport.TypeAssumptions.set_closeIdleFunc
-  Transport.TypeAssumptions.get_h2Transport
-  Transport.TypeAssumptions.set_h2Transport
-  Transport.TypeAssumptions.get_h2Config
-  Transport.TypeAssumptions.set_h2Config
-  Transport.TypeAssumptions.get_h3Transport
-  Transport.TypeAssumptions.set_h3Transport
-  Transport.TypeAssumptions.get_tlsNextProtoWasNil
-  Transport.TypeAssumptions.set_tlsNextProtoWasNil
-  Transport.TypeAssumptions.get_ForceAttemptHTTP2
-  Transport.TypeAssumptions.set_ForceAttemptHTTP2
-  Transport.TypeAssumptions.get_HTTP2
-  Transport.TypeAssumptions.set_HTTP2
-  Transport.TypeAssumptions.get_Protocols
-  Transport.TypeAssumptions.set_Protocols
-  Transport.TypeAssumptions.method_set
-  Transport.TypeAssumptions.ptr_method_set
-  Transport.TypeAssumptions.ptr_CloseIdleConnections_unfold
-  Transport.TypeAssumptions.ptr_RoundTrip_unfold
 
 end net.http
 

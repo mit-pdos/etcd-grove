@@ -6,7 +6,7 @@ A sealed definition (`@[no_expose]`) and a `private` law are visible to any modu
 their file with `import all`; `etc/api-check.py` forbids that outside a package but not inside it.
 Some sealed facts are part of the trust base: the backend's pending flags (`rbSide`, sealed in
 `InvBackend.lean`; `rbSide_idle`, private to `TrackedLemmas.lean`) are cleared only by `Unlock`'s
-proof, which the trusted readers of the tracked buckets rely on; `http.Serve_implOk` is true of Go only
+proof, which the trusted readers of the tracked buckets rely on; `http.ServerServe_implOk` is true of Go only
 of a listener nobody else accepts from, which `Proof/net/ListenerServe.lean`'s seal gives. So this script
 is trusted, for those axioms. It pins who may see inside each such module. It cannot check that the
 allowed importers export no law that gives the sealed facts away (a public theorem of `TrackedLemmas`,

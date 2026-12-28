@@ -28,6 +28,8 @@ why. `choice` is what the witness needs of a step whose result the trace does no
 operation cut short by its process's end): the result chosen, as a dict.
 """
 
+from typing import NamedTuple
+
 import model as M
 
 OPEN, FIN, CUT = M.OPEN, M.FIN, M.CUT
@@ -116,14 +118,23 @@ def _after_read(d, segs, n):
 
 
 # ---------------------------------------------------------------------------------------------
-# A connection: (dEnd, aEnd, up, down, inflight), ends as model.NetEnd; side 0 the dialer, 1 the
-# acceptor. Impl: NetConn without `addr` and `accepted` (the address component's). `inflight`: the
+# A connection: (dEnd, aEnd, up, down, inflight), ends as LEnd; side 0 the dialer, 1 the acceptor. Impl: NetConn without `addr` and `accepted` (the address component's). `inflight`: the
 # Write calls that have taken steps and not finished, as (op index, progress so far, side): a Go
 # Write is a loop of the extension's steps (poll.FD.Write), each at its own point in the call's
 # interval; the search's record of where each call is in its loop, and (v3.3, D25) the model's
 # write locks: an end's lock is held exactly while a Write of that end is in flight.
 
-END_FRESH = M.END_FRESH
+
+class LEnd(NamedTuple):
+    """An end: the model's NetEnd without `rseq` (D27: no step looks at it, so states that differ only
+    there have the same outcomes), and whether its read deadline has expired (NetConn.exp, D27)."""
+    closed: bool
+    rdl: bool
+    wdl: bool
+    exp: bool = False
+
+
+END_FRESH = LEnd(False, False, False)
 CONN_FRESH = (END_FRESH, END_FRESH, DIR_FRESH, DIR_FRESH, frozenset())
 CONN_ABANDONED = (END_FRESH._replace(closed=True), END_FRESH, DIR_ABANDONED, DIR_FRESH, frozenset())
 
@@ -174,7 +185,8 @@ def read(c, s, n, r, W):
       - EOF: as it is if empty and FIN (or CUT); else a cut keeping nothing;
       - sys: a cut keeping nothing (v3.5: a sys error needs nothing unread; the cut direction
         as it is if it is empty);
-      - timeout: with the read deadline, as it is.
+      - timeout: with the read deadline, as it is; the end's read deadline has expired (D27).
+    Once it has, only the timeout (ExpiredOk).
     """
     st = c[s]
     d = c[2 + (1 - s)]
@@ -187,6 +199,9 @@ def read(c, s, n, r, W):
         if r == M.R_BYTES(b""):
             return [(c, None)], None
         return _none("a Read with an empty buffer returns nothing at once (ReadOutcome, n = 0)")
+    if st.exp and st.rdl and r != M.R_ERR(TIMEOUT):
+        return _none("a Read after a timeout, the read deadline not set again: only a timeout "
+                     "(ExpiredOk, D27)")
     segs, ln, stat, a = d
     kind = r[0]
     if kind == "bytes":
@@ -212,7 +227,8 @@ def read(c, s, n, r, W):
     if r == M.R_ERR(TIMEOUT):
         if not st.rdl:
             return _none("a read timeout with no read deadline set (ReadAvail: `st.rdl = true`)")
-        return [(set_dir(c, 1 - s, _after_read(d, segs, ln)), None)], None
+        c2 = set_end(c, s, st._replace(exp=True))
+        return [(set_dir(c2, 1 - s, _after_read(d, segs, ln)), None)], None
     if r == M.R_ERR(CLOSED):
         return _none("`closed` from a Read at an end not closed (ReadOutcome: only on a closed end)")
     return _none(f"no ReadOutcome gives {r}")
@@ -359,7 +375,8 @@ def deadline(c, s, kind, set_, res):
         return _none("SetDeadline of a closed end returns `closed` (DeadlineOutcome)")
     if res is not None:
         return _none(f"SetDeadline of an open end returned {res} (DeadlineOutcome: it succeeds)")
-    st2 = st._replace(rdl=st.rdl if kind == 2 else set_, wdl=st.wdl if kind == 1 else set_)
+    st2 = st._replace(rdl=st.rdl if kind == 2 else set_, wdl=st.wdl if kind == 1 else set_,
+                      exp=st.exp if kind == 2 else False)
     return [(set_end(c, s, st2), None)], None
 
 
@@ -370,7 +387,8 @@ def deadline(c, s, kind, set_, res):
 def read_pending(c, s, n, more_reads):
     """A Read that never returned. Successors: a sys error (a cut keeping nothing, v3.5); with the
     read deadline, a timeout; EOF of an empty FIN direction; and, if another Read of the same end
-    may still be linearized after it (`more_reads`), each count of bytes it could have taken."""
+    may still be linearized after it (`more_reads`), each count of bytes it could have taken. Once the
+    read deadline has expired, only the timeout (D27)."""
     st = c[s]
     if st.closed:
         return [(c, {"code": M.ERR_CODE[CLOSED]})], None
@@ -378,9 +396,13 @@ def read_pending(c, s, n, more_reads):
         return [(c, {"code": 0, "k": 0})], None
     d = c[2 + (1 - s)]
     segs, ln, stat, a = d
+    tmo = (set_dir(set_end(c, s, st._replace(exp=True)), 1 - s, _after_read(d, segs, ln)),
+           {"code": M.ERR_CODE[TIMEOUT]})
+    if st.exp and st.rdl:
+        return [tmo], None
     out = [(set_dir(c, 1 - s, ((), 0, CUT, None)), {"code": M.ERR_CODE[SYS]})]
     if st.rdl:
-        out.append((set_dir(c, 1 - s, _after_read(d, segs, ln)), {"code": M.ERR_CODE[TIMEOUT]}))
+        out.append(tmo)
     if ln == 0 and stat == FIN:
         out.append((set_dir(c, 1 - s, _after_read(d, (), 0)), {"code": M.EOF_CODE}))
     if more_reads:

@@ -6,7 +6,8 @@ functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
 Its fact (`srcState`, `Base.lean`): `Consensus_ServiceDesc` holds, read-only for good,
 the descriptor of service `Consensus` (its three methods with their generated handlers, no
-streams (an empty slice, read-only), its `HandlerType` the typed nil `(*ConsensusServer)(nil)`). Its initializer allocates
+streams (an empty slice, read-only), its `HandlerType` the typed nil `(*ConsensusServer)(nil)`), and grpc's `EnableTracing` is `false`
+for good (`tracingOff`; #102, 2026-12-25). Its initializer allocates
 and sets the translated gRPC service descriptor (a `grpc.ServiceDesc` literal), initializes its
 imports and runs the trusted initializers of protoc-gen-go's descriptor tables and `init` (models
 in `TrustedCode/` that do nothing).

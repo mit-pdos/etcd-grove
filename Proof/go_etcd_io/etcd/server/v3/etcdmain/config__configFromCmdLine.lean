@@ -61,8 +61,8 @@ theorem etcdmain.config.configFromCmdLine.wp_proof
     (wp_Visit : flag.FlagSet.Visit.spec (GF := GF) (hG := hG))
     (wp_validate : etcdmain.config.validate.spec (GF := GF) (hG := hG) P) :
     etcdmain.config.configFromCmdLine.spec (GF := GF) (hG := hG) P := by
-  intro _S _ok _hX p f l m r0 s ws hs hver henv hP
-  wp_start as ⟨#Hv, #Hmv, HRT, Hcmd⟩
+  intro _S _ok _hX p f l m r0 s ws g σ0 hs hver henv hP
+  wp_start as ⟨#Hv, #Hmv, #HRT, Hown, Hcmd⟩
   ihave #Hpflags : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.flags $$ []
   · iframe #
   iunfold etcdmain.ownCmd at Hcmd
@@ -75,8 +75,8 @@ theorem etcdmain.config.configFromCmdLine.wp_proof
   icases Hflags with ⟨%st, Hfs, %hst⟩
   iunfold embed.ownFlagVals at Hvals
   iNamed Hvals
-  iunfold embed.ownRaftTimeouts at HRT
-  icases HRT with ⟨HR1, HR2⟩
+  iunfold embed.raftTimeouts at HRT
+  icases HRT with ⟨#HC1, #HC2⟩
   have hnames : st.flags.map (·.Name') = etcdmain.mainNames := by
     rw [flag.flagsBound_names hst.1, etcdmain.mainBindings_names p r0 l m Hign]
   have hlen : st.flags.length ≤ 2 ^ 62 := by
@@ -95,6 +95,13 @@ theorem etcdmain.config.configFromCmdLine.wp_proof
     (fun fl hfl => etcdmain.mainNames_env _ (hnames ▸ List.mem_map_of_mem hfl))
     (fun fl hfl hn => henv _ (hnames ▸ List.mem_map_of_mem hfl) (hst.2.1 ▸ hn)) $$ [Hfs] as Hfs
   · iframe Hfs; iframe #
+  try wp_auto
+  -- `rafthttp`'s two timeouts, not less than their defaults
+  wp_apply (wp_startCell_load (V := w64) (t := time.Duration.ty) _ (W64 5000000000) g σ0) $$ [Hown] as Hown
+  · iframe Hown; iframe #
+  try wp_auto
+  wp_apply (wp_startCell_load (V := w64) (t := time.Duration.ty) _ (W64 5000000000) g σ0) $$ [Hown] as Hown
+  · iframe Hown; iframe #
   try wp_auto
   -- listen-peer-urls
   obtain ⟨fllistenPeer, hmlistenPeer, hnlistenPeer, hvlistenPeer⟩ := hreg 2 go!"listen-peer-urls" _ rfl
@@ -331,8 +338,7 @@ theorem etcdmain.config.configFromCmdLine.wp_proof
       rw [← hnames, List.mem_map] at h1
       obtain ⟨fl, hfl, rfl⟩ := h1
       exact ⟨fl, List.mem_filter.2 ⟨hfl, by simpa using hn⟩, rfl⟩
-  · unfold embed.ownRaftTimeouts
-    iframe
+  · iexact Hown
 
 end proof
 

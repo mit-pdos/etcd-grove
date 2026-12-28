@@ -44,7 +44,7 @@ theorem etcdmain.Main.wp_proof (P : _root_.Perennial.go_etcd_io.etcd.server.v3.e
     (wp_start_ : etcdmain.startEtcdOrProxyV2.spec (GF := GF) (hG := hG) P F lvl sets R qc D) :
     etcdmain.Main.spec (GF := GF) (hG := hG) P F lvl sets R qc D := by
   intro argsSl prog dir g σ0 hargs hst hver henv hP hproxy
-  wp_start as ⟨#Hlvl, #Hos, #HR, HD, Hraft, Hown, HF, #Hargs⟩
+  wp_start as ⟨#Hlvl, #Hos, #HR, HD, Hown, HF, #Hargs⟩
   ihave #Hlu : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil $$ []
   · iPkgInit
   try wp_auto
@@ -71,12 +71,12 @@ theorem etcdmain.Main.wp_proof (P : _root_.Perennial.go_etcd_io.etcd.server.v3.e
       try wp_auto
       rw [decide_eq_false h2]
       try wp_auto
-      wp_apply wp_start_ argsSl prog dir g σ0 hargs hst hver henv hP hproxy $$ [HD Hraft Hown HF] as %v Hf
+      wp_apply wp_start_ argsSl prog dir g σ0 hargs hst hver henv hP hproxy $$ [HD Hown HF] as %v Hf
       · iframe #; iframe
       iexfalso; iexact Hf
   · rw [decide_eq_false hs]
     try wp_auto
-    wp_apply wp_start_ argsSl prog dir g σ0 hargs hst hver henv hP hproxy $$ [HD Hraft Hown HF] as %v Hf
+    wp_apply wp_start_ argsSl prog dir g σ0 hargs hst hver henv hP hproxy $$ [HD Hown HF] as %v Hf
     · iframe #; iframe
     iexfalso; iexact Hf
 

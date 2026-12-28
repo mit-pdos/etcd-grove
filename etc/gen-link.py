@@ -128,7 +128,7 @@ timeout, `NewListenerWithOpts`) over the net extension, from etc/link-lean-first
 results are in the namespace `transport`.
 `--cmux` links the proofs of `github.com/soheilhy/cmux` (the port multiplexer of etcd's peer and client
 ports) over the net extension, from etc/link-lean-first-cmux.txt; its results are in the namespace
-`cmux_links`, those that reach `bytes.Buffer.Cap` over its spec as a hypothesis.
+`cmux_links`.
 `--mirror` links the proofs of `client/v3/mirror` (the prefix syncer, #102 item 8) from
 etc/link-lean-first-mirror.txt, as `--ordering`; its results are in the namespace `mirror`.
 
@@ -989,8 +989,9 @@ for _m in ["--apply", "--server"]:
 EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.NewClientLinked"]
 # (#102 item 12, 2026-12-22) `Client.Close` over grpc's `ClientConn.Close`, proved, and a context's `Err()`
 EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.CloseLinked", "Proof.context.Link"]
-# (perennial#759, 2026-12-23) `Duration.String` (`=` callee: the server's Link defines the linked name)
-EXTRA_IMPORTS.setdefault("--cache", []).append("Proof.time.Duration__String")
+# (perennial#759, 2026-12-23) `Duration.String` (`=` callee: Perennial's linked `time.Duration.wp_String`,
+# the duration's text since perennial#778)
+EXTRA_IMPORTS.setdefault("--cache", []).append("Perennial.Proof.time.Link")
 # (net-swap, etcd-dist D2, 2026-11-22) `net.Listen`'s proof takes the part `Net/`'s `Listen` spec, its
 # proof over the net extension
 for _m in ["--common", "--cluster3"]:
@@ -1125,7 +1126,7 @@ LEAN_FIRST["--flag"] = ("link-lean-first-flag.txt", "_root_.Perennial.flag", "_r
                         "The proofs of Go's `flag` package", [""])
 NAMESPACED["--flag"] = "flag"
 EXTRA_IMPORTS["--flag"] = ["Perennial.Proof.strings.Link", "Perennial.Proof.math.bits.Link",
-                           "Perennial.Proof.slices.Link", "Proof.time.Duration__String"]
+                           "Perennial.Proof.slices.Link", "Perennial.Proof.time.Link"]
 # etcd's `pkg/v3/flags` (real start-up, 2026-12-24), over `--flag`'s results and zap's logger
 LEAN_FIRST["--flags"] = ("link-lean-first-flags.txt", "go_etcd_io.etcd.pkg.v3.flags", "go_etcd_io.etcd.pkg.v3.flags.Assumptions",
                          "The proofs of etcd's flag values (`pkg/v3/flags`)", [""])
@@ -1140,7 +1141,7 @@ LEAN_FIRST["--transport"] = ("link-lean-first-transport.txt", "go_etcd_io.etcd.c
 NAMESPACED["--transport"] = "transport"
 EXTS["--transport"] = "[HasExt Net.netExt]"
 PKG_ASMS["--transport"] = "[π : Net.NetProtoGS]"
-EXTRA_IMPORTS["--transport"] = ["Net.Proof.net.Listen", "Net.Proof.net.TCPConn__SetKeepAlive",
+EXTRA_IMPORTS["--transport"] = ["Net.Proof.net.Listen", "Net.Proof.net.ListenConfig__Listen", "Net.Proof.net.TCPConn__SetKeepAlive",
                                 "Net.Proof.net.TCPConn__SetKeepAlivePeriod", "Perennial.Proof.time.Link",
                                 "Proof.fmt.ErrorfWraps", "Proof.net.ListenerTcpLinked", "Proof.time.NowLoc"]
 # (2026-12-24, the etcd program's startup) `github.com/soheilhy/cmux` over the net extension
@@ -1150,7 +1151,7 @@ LEAN_FIRST["--cmux"] = ("link-lean-first-cmux.txt", "github_com.soheilhy.cmux",
 NAMESPACED["--cmux"] = "cmux_links"
 EXTS["--cmux"] = "[HasExt Net.netExt]"
 PKG_ASMS["--cmux"] = "[π : Net.NetProtoGS]"
-EXTRA_IMPORTS["--cmux"] = ["Perennial.Proof.bytes.Link", "Perennial.Proof.sync.Link", "Spec.bytes.Buffer__Cap"]
+EXTRA_IMPORTS["--cmux"] = ["Perennial.Proof.bytes.Link", "Perennial.Proof.sync.Link"]
 # (real start-up, 2026-12-24) the grpc gateway's compiled patterns, which the generated `gw` packages'
 # initializers build
 LEAN_FIRST["--gateway"] = ("link-lean-first-gateway.txt", "github_com.grpc_ecosystem.grpc_gateway.v2.runtime",

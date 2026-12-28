@@ -62,3 +62,9 @@ cs otelgrpc.NewServerHandler.implOk .RecordError via trace.isSpan
 cs otelgrpc.NewServerHandler.implOk .SetAttributes via trace.isSpan
 cs otelgrpc.NewServerHandler.implOk .SetStatus via trace.isSpan
 cs otelgrpc.NewServerHandler.implOk .Value via context.foreignCtxValue
+unpinned grpc.Server.Serve.wp_proof *net.TCPConn.ReadFrom
+unpinned grpc.Server.Serve.wp_proof *net.TCPConn.SyscallConn
+unpinned grpc.Server.Serve.wp_proof *net.TCPConn.WriteTo
+unpinned http.ServerServe_implOk *net.TCPConn.ReadFrom
+unpinned http.ServerServe_implOk *net.TCPConn.SyscallConn
+unpinned http.ServerServe_implOk *net.TCPConn.WriteTo

@@ -65,8 +65,13 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   have Hrb48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   have HrbN := ReceiptBoundLe.le (GF := GF) (N + 1)
   wp_start as ⟨#Hlgz, Hss, Hbfree, Htok, #Hprem⟩
+  icases etcdstart.memberStartRes_overs _ (fun h => by have h' := congrArg List.length h; simp [k8s_etcd3N.startOf, members, membersOf_length] at h'; omega) $$ Hss with ⟨#Hover, Hss⟩
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the start is over, by the start bundle
+  ihave #Pgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Pgrpc Hover with #Htracing
   iunfold premises at Hprem
-  icases Hprem with #Hbps
+  ihave #Hbps := Hprem $$ Htracing
   -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s bytes at the
   -- bootstrap log's conf changes, from its trust-boundary spec and the log's bytes (`Hbf.wire`)
   ihave #Hpp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []

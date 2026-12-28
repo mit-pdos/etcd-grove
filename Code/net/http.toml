@@ -18,16 +18,20 @@
 translate = ["!*", "DefaultTransport", "defaultTransportDialContext", "Method*", "Status*",
   "Header.Set", "Header.Get", "NotFound", "HandlerFunc.ServeHTTP",
   "ErrUseLastResponse", "noBody.Close", "noBody.WriteTo", "MaxBytesReader", "maxBytesReader.Read", "maxBytesReader.Close",
-  "MaxBytesError.Error"]
+  "MaxBytesError.Error", "Serve"]
 # (etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396) `context`, `crypto/tls`, `io` and `mime/multipart`
 # imported, so that `Request`'s struct type is translated (its fields `ctx`, `TLS`, `Body`/`GetBody` and
 # `MultipartForm` name them; until then axiomatized, "needs import ...", its points-to a `sorry`): the witnesses of
 # `NewRequest_implOk`/`WithContext_implOk` allocate and copy a request. Also translates the other types whose
 # reasons were only these imports (`Response`, `cancelTimerBody`, `maxBytesReader`, `transferReader`, ...).
+# (real start-up, T2a, 2026-12-24) `Serve` with its body (`(&Server{Handler: handler}).Serve(l)`), and
+# `Server.Serve` trusted in its place, so that a server with etcd's configuration (timeouts, `ErrorLog`,
+# `HTTP2`) is under the one axiom (`ServerServe_implOk`). `log` imported, so that `Server`'s struct type is
+# translated (its `ErrorLog`).
 # DefaultTransport allocates both net.Dialer and Transport. Transport embeds mutexes,
 # atomic.Value and connLRU, whose concrete type needs container/list.
 imports = ["!*", "container/list", "net", "sync", "sync/atomic", "net/textproto", "time", "net/url",
-  "context", "crypto/tls", "io", "mime/multipart"]
+  "context", "crypto/tls", "io", "mime/multipart", "log"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
@@ -74,7 +78,7 @@ translate_types = true
 # theorem). What `Read` calls past the limit, `(*response).requestTooLarge` (`server.go:566-572`), stays trusted:
 # `response` cannot be translated, and the claim about it is the axiom `requestTooLarge_implOk`
 # (`notes/axiom-review/pinB-r1.md`). (`noBody.Read` above could now be translated too; not done here.)
-trusted = ["init.0", "init.1", "Error", "NewRequest", "NewServeMux", "Serve",
+trusted = ["init.0", "init.1", "Error", "NewRequest", "NewServeMux", "Server.Serve",
   "Transport.CloseIdleConnections", "ServeMux.Handle", "ServeMux.HandleFunc", "Request.Context",
   "Request.WithContext", "Client.Get", "Client.Do", "response.requestTooLarge", "Transport.RoundTrip",
   "ServeMux.ServeHTTP", "response.Write", "response.WriteHeader", "response.Header", "response.Flush",

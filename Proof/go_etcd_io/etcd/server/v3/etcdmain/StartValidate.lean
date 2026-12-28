@@ -64,7 +64,7 @@ theorem etcdmain.ownStart_Validate (wp_Validate : embed.Config.Validate.spec (GF
   intro s ws R qc D g σ0 ec r c
   iintro %Φ ⟨#H1, #H2, #H3, #H4, #H5, #Hvars, Hs⟩ HΦ
   unfold etcdmain.ownStart etcdmain.ownParsed
-  icases Hs with ⟨%Hok, %Hcfg, Hec, #Hlg, Hmu, #Hlgd, Hrefs, Hdisc, Hset, #Hgate, #HgateLaw, Hraft, Hdir, Hown⟩
+  icases Hs with ⟨%Hok, %Hcfg, Hec, #Hlg, Hmu, #Hlgd, Hrefs, Hdisc, Hset, #Hgate, #HgateLaw, Hdir, Hown⟩
   obtain ⟨hso, r0, hs, hkr⟩ := Hok
   icases Hrefs with ⟨Hlp, Hlc, Hlh, Hlm, Hap, Hac, Hep, Hcs, Hrefs⟩
   simp only [named]

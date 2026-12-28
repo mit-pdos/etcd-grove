@@ -47,7 +47,8 @@ case in `fmt.isArg` and in Perennial's `printValue` spec, from these proofs.
 - **`strconv.ParseUint` in base 0.** Perennial's spec covers bases 2 to 36; `flag`'s integer values parse in base 0. Workaround:
   `ParseUint.specBase0`, on a number's decimal text (`{Spec,Proof}/{internal/strconv/ParseUintAtBase0,strconv/ParseUintBase0}.lean`).
   `ParseInt` in base 0 is missing the same way (`flag.intValue.Set`, `int64Value.Set`: not proved).
-- **`time.ParseDuration`, `strings.ToUpper`, `strings.ReplaceAll` are not translated.** `flag.durationValue.Set` and `flags.FlagToEnv` (so
+- **Done (pin `9d4e66fab`, 2026-12-25; perennial#772).** Perennial translates and proves the three; `specText`, `specAscii` and `specByte` are cases of its specs
+  (`Proof/time/ParseDuration.lean` for the first), still to be linked. Was: **`time.ParseDuration`, `strings.ToUpper`, `strings.ReplaceAll` are not translated.** `flag.durationValue.Set` and `flags.FlagToEnv` (so
   `setFlagFromEnv`, `SetFlagsFromEnv`) are proved from specs of them taken as hypotheses (`Spec/time/ParseDuration.lean`,
   `Spec/strings/{ToUpper,ReplaceAll}.lean`) and are not linked. General fix: translate and prove the three. `ToUpper`'s path for strings
   that are not ASCII calls `Map`, whose `Grow(len(s)+utf8.UTFMax)` can overflow (as `ToLower`'s).
@@ -91,6 +92,11 @@ case in `fmt.isArg` and in Perennial's `printValue` spec, from these proofs.
   short of the struct case is reached. Two general models are missing: (1) `reflect.Value.Field`, which needs in `reflectcore` a field's type,
   offset and whether it is exported or embedded (the read-only flag); (2) `internal/fmtsort.Sort` on a map: its length and its iteration in some
   order. The call cannot be left out by the choice of arguments: the deployment's command line always sets `--feature-gates` (`mainArgs`).
+  No axiom: `SetFromMap.wp_proof` took the call as a law (`featuregate.sprintfEnabled.law`), and was not linked. A change of etcd's log line to
+  `%s` of `f.String()` would avoid it. Same at Perennial cef3bd01c.
+  **Provable since the pin `efe7be682`** (2026-12-27; perennial#775, #780): `Sprintf` of a map, of a struct of exported fields and of an
+  `atomic.Value` under `%v` has a spec (`fmt.wp_Sprintf_atomicValue`; map keys strings, booleans and integers, at most 2^62 entries), so etcd's
+  line stays as it is; it is proved (`featuregate.wp_sprintfEnabled`), and `SetFromMap` and `Set` are linked with no law. `Errorf` runs the model printer, so its gap above stays.
 - **How known.** Lean: `visitKind` of a map reaches `Panic "not modelled"`. Read: that `Errorf` under `%v` reaches `visitKind`.
 - **Workaround here.** The two axioms, kept as they are: their callers pass maps under `%v`, so a premise that excludes maps leaves them
   without a spec.
@@ -6401,7 +6407,7 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
 - **Workaround here.** None needed. Read from the translator's code and the generated `newListener`; no Go program was run.
 - **Proposed change.** `X: cond, Y: getCond(i)` in that loop. Every translated `case` with a list changes.
 
-## `bytes.Buffer.Cap` is not translated (2026-12-24, real start-up, cmux)
+## `bytes.Buffer.Cap` is not translated (2026-12-24, real start-up, cmux) -- DONE (perennial#772, pin `9d4e66fab`, 2026-12-25: `Spec/bytes/Buffer__Cap.lean` deleted, `cmux_links` without the hypothesis)
 
 - **Where.** cmux v0.1.5's `bufferedReader.Read` (`buffer.go`), which every connection of a cmux listener reads through:
   once sniffing is over it tests `s.buffer.Cap() != 0`. Perennial lists the methods of `bytes` it translates
@@ -6416,3 +6422,14 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
 - **Workaround here.** The spec `Spec/io/MultiWriter.lean` is a hypothesis of `embed.Config.SetupGlobalLoggers.wp_linked` and `etcdmain.startEtcdOrProxyV2.wp_linked`.
 - **Proposed change.** Add `"MultiWriter"` to that list, with the spec; nothing trusted. Tried on a copy of the pinned Perennial: goose translates the body, and the spec
   was proved over it with no axiom of either repository.
+## `time.Duration.String` is only known to return some string (2026-12-25, real start-up)
+
+- **Where.** `mainArgs` (`examples/etcd/dist/server/MainArgs.lean`), the command line for a member run by etcd's own `main`, has the text of a period (`--corrupt-check-time`), which etcd
+  reads back with `time.ParseDuration`. A Go program builds that text with `Duration.String`. Perennial translates `String`, `format`, `fmtInt` and `fmtFrac` with their bodies, but its
+  specs say how many bytes are written, not which.
+- **Workaround here (proved, no axiom).** `Spec/time/{fmtInt,fmtFrac,Duration__format,Duration__String}.lean`, with their proofs and `Proof/time/DurationLinked.lean`: `String` returns
+  `time.durationString`, the text of any duration, `-` included. `time.durationText` was here already (`Spec/time/ParseDuration.lean`).
+- **Proposed change.** These four specs in place of Perennial's, with the definitions of the text and `Proof/time/{DurationTextFacts,DurationFormat}.lean`. General facts of the standard
+  library: they belong there. A caller that names the result of `String` and drops the postcondition (`as %s -`) has to be adapted. Nothing trusted.
+- **Retired (2026-12-27).** Landed as mit-pdos/perennial#778, in the pin since `3fb1bba0f`: our copies are deleted, and `time.Duration.String.argOk`
+  (`Spec/time/Duration__String.lean`) is stated over Perennial's spec.

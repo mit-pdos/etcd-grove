@@ -33,7 +33,7 @@ theorem reflect.Value.Len.wp_proof [HasExt reflectExt] :
   rw [go.is_underlying] at hk
   cases hk
   have hk23 : (W64 ↑(23 : Nat) ||| W64 128 ||| W64 256) &&& W64 31 = W64 23 := by decide
-  wp_apply (_root_.Perennial.reflect.Value.wp_Len (S := go.SliceType T) (E := T) _ p dq s rfl rfl
+  wp_apply (_root_.Perennial.reflect.Value.wp_Len.1 (S := go.SliceType T) (E := T) _ p dq s rfl rfl
     hk23) $$ [$Hp]
   iintro Hp
   iapply HΦ

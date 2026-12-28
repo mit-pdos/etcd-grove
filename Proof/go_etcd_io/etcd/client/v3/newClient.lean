@@ -70,7 +70,7 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   ihave #Hvars : (clientNewVars : IProp GF) $$ []
   · iapply clientNewVars_of_init; iPkgInit
   iunfold clientCfgOk at Hcfg
-  icases Hcfg with ⟨#Heps, ⟨%nd, #Hdo⟩, %Hc, #Hzlg⟩
+  icases Hcfg with ⟨#Heps, ⟨%nd, #Hdo⟩, %Hc, #Hzlg, #Htracing⟩
   obtain ⟨Hplain, Htls, Htok, Hctx, Hms, Hmr, Hrej, Has⟩ := Hc
   ihave %Hlg := zapLoggerOk_ne_null _ $$ Hzlg
   ihave %Hpnn := typedPointsto_not_null _ _ _ $$ Hp
@@ -218,7 +218,7 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     · ipureintro; exact Hcnn
     iframe HcLg'
     iexists [], atb
-    iframe Token authTokenBundle
+    iframe Token authTokenBundle Htracing
     isplitr
     · ipureintro; intro h; exact absurd rfl h
     iunfold clientEpPool
@@ -242,7 +242,7 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     icases HconnG' with ⟨%ic, #Hgc, -, -⟩
     ihave #Hcore : clientCoreAt (GF := GF) «$r0_ptr» $$ []
     · iunfold clientCoreAt
-      iframe HcLg'
+      iframe HcLg' Htracing
       isplitr
       · ipureintro; exact Hcnn
       isplitr
