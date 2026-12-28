@@ -35,6 +35,7 @@ public import Proof.go_etcd_io.etcd.client.v3.AuthUserAddCodec
 public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveReqCodec
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchReqCodec
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchRespCodec
 
 @[expose] public section
 
@@ -395,9 +396,10 @@ open go_etcd_io.etcd.api.v3
 abbrev watchReqWire : ProtoWire :=
   ⟨etcdserverpb.WatchRequest.ty, v3rpc.WatchReqM, v3rpc.watchReqTree, inferInstance,
     some (fun m => v3rpc.watchReqEnc (v3rpc.watchReqWire m))⟩
-/-- A `WatchResponse`'s wire part (`v3rpc.pbWatchResponse.wire`). -/
+/-- A `WatchResponse`'s wire part (`v3rpc.pbWatchResponseU.wire`). -/
 abbrev watchRespWire : ProtoWire :=
-  ⟨etcdserverpb.WatchResponse.ty, v3rpc.WatchRespM, v3rpc.watchRespTree, inferInstance, none⟩
+  ⟨etcdserverpb.WatchResponse.ty, v3rpc.WatchRespM, v3rpc.watchRespTree, inferInstance,
+    some (fun m => v3rpc.watchRespEnc (v3rpc.watchRespWire m))⟩
 
 end watchwire
 
@@ -518,7 +520,7 @@ open go_etcd_io.etcd.api.v3 EtcdPb
 /-- A `RangeStreamResponse`'s wire part (`v3rpc.pbRangeStreamResponse.wire`; #101 item 7). -/
 abbrev rangeStreamRespWire : ProtoWire :=
   ⟨etcdserverpb.RangeStreamResponse.ty, RangeStreamRespC, v3rpc.rangeStreamRespTreeD,
-    v3rpc.RangeStreamRespC.msgCountable, none⟩
+    v3rpc.RangeStreamRespC.msgCountable, some v3rpc.rangeStreamRepEncM⟩
 
 /-- **The `j`th message `m` of a range stream `γs` at the view** (persistent; #101 item 7, 2026-12-22): for the
 stream's request `o` and the `j` messages `L` before `m`, `m` carries a chunk `c` (`rangeChunkMsgOk`, the header at

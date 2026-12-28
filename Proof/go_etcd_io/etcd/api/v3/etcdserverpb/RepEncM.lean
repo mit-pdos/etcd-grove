@@ -1,6 +1,6 @@
 /-
-**The encodings of fifteen replies whose model is the wire content** (K-a2, 2026-12-28; heap-free): Maintenance's
-(Defragment, HashKV, Alarm, MoveLeader) and Auth's admin and query replies. A model's `enc` names them: a content that
+**The encodings of sixteen replies whose model is the wire content** (K-a2, 2026-12-28; heap-free): Maintenance's
+(Defragment, HashKV, Alarm, MoveLeader, Status) and Auth's admin and query replies. A model's `enc` names them: a content that
 marshals (its strings valid UTF-8, its unknown fields well-formed), encoded as Go's generated marshal encodes it
 (`Pb…Response.lean`). A reply is bounded by its server's `grpcRepliesFit`, not here.
 -/
@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserListResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleGetResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleListResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthStatusResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbStatusResponse
 
 @[expose] public section
 
@@ -93,6 +94,10 @@ def authRoleListRepEncM : AuthRoleListRespC → List w8 → Prop :=
 /-- **The encodings of a `AuthStatusResponse`.** -/
 def authStatusRepEncM : AuthStatusRespC → List w8 → Prop :=
   wireEncRel (fun c => c) (fun c => authStatusRespUfValid c) authStatusRespEnc
+
+/-- **The encodings of a `StatusResponse`.** -/
+def statusRepEncM : StatusRespC → List w8 → Prop :=
+  wireEncRel (fun c => c) (fun c => statusRespStrValid c ∧ statusRespUfValid c) statusRespEnc
 
 end EtcdGrove
 end Perennial

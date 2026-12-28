@@ -50,7 +50,7 @@ abbrev watchGRPCStream.openWatchClient.spec : Prop :=
         -- (SW1, R2) at the member and the metadata each response tells
         v3rpc.cliWatchStreamIs ws γs (watchUpW V) (watchMdW V om) Dn cd' ∗
         cliSendTok (Req := v3rpc.pbWatchRequestU) γs [] ∗
-        cliRecvTok (Rep := v3rpc.pbWatchResponse) γs [] ∗
+        cliRecvTok (Rep := v3rpc.pbWatchResponseU) γs [] ∗
         □ (∀ a md, watchMdW V om a md -∗
           watchSpecW V a md γs (Dn a md))) ∨
       (⌜ws = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ closeErrOk err)) }}

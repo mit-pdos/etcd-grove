@@ -69,6 +69,8 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseLeasesResponseCod
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseRevokeResponseCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseTimeToLiveResponseCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeStreamResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbStatusResponseCodecOkLinked
 public import Proof.go_etcd_io.etcd.client.v3.AuthRepMCodec
 public import Proof.go_etcd_io.etcd.client.v3.ReplyCodec
 public import Proof.go_etcd_io.etcd.client.v3.TxnReqCodec
@@ -347,6 +349,12 @@ theorem etcd_dist.pbAlarmResponseT_ok : grpcRepOk (etcd_dist.pbAlarmResponseT (G
     pbAlarmRespC_codecOk_linked pbAlarmRespC_ownedOk_linked pbAlarmRespC_exactOk_linked
     (ProtoMsg.codecAtW_of_codecAtE etcd_dist.pbAlarmResponse_codecAt)
 
+/-- **grpc may use `etcd_dist.pbStatusResponseT` for a `StatusResponse`**: it is protobuf's codec. -/
+theorem etcd_dist.pbStatusResponseT_ok : grpcRepOk (etcd_dist.pbStatusResponseT (GF := GF)) :=
+  .of_exact pbStatusRespC pbStatusRespO (pbgen_etcdserverpb_StatusResponse go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty.eq_1) etcd_dist.pbStatusResponseT_repSat.1
+    pbStatusRespC_codecOk_linked pbStatusRespC_ownedOk_linked pbStatusRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE etcd_dist.pbStatusResponse_codecAt)
+
 /-- **grpc may use `etcd_dist.pbMoveLeaderResponseT` for a `MoveLeaderResponse`**: it is protobuf's codec. -/
 theorem etcd_dist.pbMoveLeaderResponseT_ok : grpcRepOk (etcd_dist.pbMoveLeaderResponseT (GF := GF)) :=
   .of_exact pbMoveLeaderRespC pbMoveLeaderRespO (pbgen_etcdserverpb_MoveLeaderResponse go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty.eq_1) etcd_dist.pbMoveLeaderResponseT_repSat.1
@@ -484,6 +492,21 @@ theorem pbLeaseLeasesResponseT_ok : grpcRepOk (pbLeaseLeasesResponseT (GF := GF)
   .of_exact pbLeaseLeasesRespC pbLeaseLeasesRespO (pbgen_etcdserverpb_LeaseLeasesResponse go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesResponse.ty.eq_1) pbLeaseLeasesResponseT_repSat.1
     pbLeaseLeasesRespC_codecOk_linked pbLeaseLeasesRespC_ownedOk_linked pbLeaseLeasesRespC_exactOk_linked
     (ProtoMsg.codecAtW_of_codecAtE pbLeaseLeasesResponse_codecAt)
+
+/-- **grpc may use `v3rpc.pbWatchResponseT` for a `WatchResponse`** on the watch stream: it is protobuf's codec (its
+events have sub-messages: `PbExactSeqOk`; every reason the server sends is valid UTF-8, so its responses marshal). -/
+theorem v3rpc.pbWatchResponseT_ok : streamRepOk (v3rpc.pbWatchResponseT (GF := GF)) :=
+  .of_seq pbWatchRespC pbWatchRespO (pbgen_etcdserverpb_WatchResponse go_etcd_io.etcd.api.v3.etcdserverpb.WatchResponse.ty.eq_1) v3rpc.pbWatchResponseT_repSat.1
+    pbWatchRespC_codecOk_linked pbWatchRespC_ownedOk_linked pbWatchRespC_exactSeqOk_linked
+    v3rpc.pbWatchResponseU_sendMarshals v3rpc.pbWatchResponseU_codecAtW
+
+/-- **grpc may use `v3rpc.pbRangeStreamResponseT` for a `RangeStreamResponse`** on the range stream: it is protobuf's codec
+(its `RangeResponse` has sub-messages: `PbExactSeqOk`; every content marshals). -/
+theorem v3rpc.pbRangeStreamResponseT_ok : streamRepOk (v3rpc.pbRangeStreamResponseT (GF := GF)) :=
+  .of_seq pbRangeStreamRespC pbRangeStreamRespO (pbgen_etcdserverpb_RangeStreamResponse go_etcd_io.etcd.api.v3.etcdserverpb.RangeStreamResponse.ty.eq_1) v3rpc.pbRangeStreamResponseT_repSat.1
+    pbRangeStreamRespC_codecOk_linked pbRangeStreamRespC_ownedOk_linked pbRangeStreamRespC_exactSeqOk_linked
+    v3rpc.pbRangeStreamResponse_sendMarshals
+    (StreamMsg.codecAtW_of_codecAtE v3rpc.pbRangeStreamResponse_codecAt)
 
 /-- **grpc may use `pbLeaseKeepAliveResponseT` for a `LeaseKeepAliveResponse`**: it is protobuf's codec. -/
 theorem pbLeaseKeepAliveResponseT_ok : streamRepOk (pbLeaseKeepAliveResponseT (GF := GF)) :=

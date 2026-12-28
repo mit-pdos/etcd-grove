@@ -48,7 +48,7 @@ connection's (`grpcConn`), which the dial gives, and the packages' (`watchDescOk
 context's (`ctxErrClientAllW`: `ctxErrClientAllW_of`, from Go's `Err` contract). -/
 def watchAddrFacts [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (V : WEnv GF) : IProp GF :=
-  iprop(isGrpcStreamMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) V.addr
+  iprop(isGrpcStreamMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) V.addr
       go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp V.R)
       (fun md => v3rpc.watchSpec V.R V.W (auth.mdTokenOf md)) ∗
     eofOk ∗ ⌜V.pfx ≠ []⌝ ∗
@@ -381,7 +381,7 @@ theorem watchConnFactsM_of_members [srv_sem : go_etcd_io.etcd.server.v3.etcdserv
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗
       etcdWatchConn (GF := GF) conn V.addrs ics ∗
-      isGrpcStreamsMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) V.addrs
+      isGrpcStreamsMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) V.addrs
         go!"/etcdserverpb.Watch/Watch" (fun a => v3rpc.watchUp (V.memOf a))
         (fun a md => v3rpc.watchSpec (V.memOf a) (V.memWOf a) (auth.mdTokenOf md)) ∗
       (□ ∀ i : Nat, ⌜i < V.nm⌝ -∗ watchMemberFactsM (V.atIdx i)) ∗ eofOk ∗
@@ -423,7 +423,7 @@ theorem watchConnFacts_of_members [srv_sem : go_etcd_io.etcd.server.v3.etcdserve
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗
       etcdWatchConn (GF := GF) conn V.addrs ics ∗
-      isGrpcStreamsMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) V.addrs
+      isGrpcStreamsMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) V.addrs
         go!"/etcdserverpb.Watch/Watch" (fun a => v3rpc.watchUp (V.memOf a))
         (fun a md => v3rpc.watchSpec (V.memOf a) (V.memWOf a) (auth.mdTokenOf md)) ∗
       (□ ∀ i : Nat, ⌜i < V.nm⌝ -∗ watchMemberFactsM (V.atIdx i)) ∗ eofOk ∗

@@ -72,6 +72,7 @@ def pbStatusResponse : ProtoMsg GF where
   ty := etcdserverpb.StatusResponse.ty
   M := StatusRespC
   tree := statusRespTree
+  enc := some statusRepEncM
   send := statusRespRoC
   recv := maintStatusRecv
   recv_persistent _ _ := inferInstance

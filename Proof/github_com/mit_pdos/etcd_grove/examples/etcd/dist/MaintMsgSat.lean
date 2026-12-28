@@ -738,18 +738,6 @@ theorem pbStatusResponseT_repSat : (pbStatusResponseT (GF := GF)).RepSat := by
   iexists h, di
   iframe Hh Hid Hlead Hlearn Hdi Hdg
 
-/-! ## Status's registration (#98, 7859090166 and 7859126737; #101 items 4/10)
-
-The equality fixes the model for the generated Go message type. The store law above and the witness in
-RegistryInterp check the choice. Maintenance's other models are proved to be protobuf's codec
-(`client/v3/MsgCodecLinked.lean`). -/
-
-axiom pbStatusResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.StatusResponse.ty = some (pbStatusResponseT (GF := GF))
-
-/-- `pbStatusResponseT` may be used (registered). -/
-theorem pbStatusResponseT_ok : grpcRepOk (pbStatusResponseT (GF := GF)) := .of_reg rfl pbStatusResponseT_reg
-
 end etcd_dist
 end EtcdGrove
 end Perennial

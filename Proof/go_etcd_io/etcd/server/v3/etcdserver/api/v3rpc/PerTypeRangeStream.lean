@@ -1,7 +1,7 @@
 /-
 **Per-type instances: the range stream's messages** (#101 item 7, stage 2b, 2026-12-21; invariant I-N):
 the stream models of `/etcdserverpb.KV/RangeStream` (server-streaming: one request, many replies),
-without their registrations (no `_reg` axiom here: their draft is outside the repository).
+without registrations: both are proved to be protobuf's codec (`MsgCodecLinked.lean`).
 
 - `pbRangeRequestS` (`StreamMsgT.ReqSat`, `wireLen_ok`): the unary `pbRangeRequest`'s Go type, model,
   store, `send` and `wireLen`, but the receiver's copy is `txn.rangeRequestAt l (DFrac.own 1) o`:
@@ -20,6 +20,7 @@ without their registrations (no `_reg` axiom here: their draft is outside the re
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcStream
+public import Proof.google_golang_org.grpc.InvGrpcCodec
 public import Proof.google_golang_org.protobuf.proto.PbMsgAllocFrac
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeTxn
 public import Proof.go_etcd_io.etcd.client.v3.ReqRecv
@@ -304,6 +305,11 @@ def rangeStreamRespTreeD (m : EtcdPb.RangeStreamRespC) : VTree :=
      (go!"unknownFields", google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty)]
     [optRangeRespTreeD m.resp, bytesTree go.byte m.uf]
 
+/-- **The encodings of a `RangeStreamResponse`** (heap-free): a content with its `RangeResponse` present and its unknown
+fields valid at every level, encoded as Go's generated marshal encodes it. -/
+def rangeStreamRepEncM : EtcdPb.RangeStreamRespC → List w8 → Prop :=
+  wireEncRel (fun c => c) (fun c => c.resp.isSome = true ∧ EtcdPb.rangeStreamRespUfValid c) EtcdPb.rangeStreamRespEnc
+
 end trees
 
 section rep
@@ -349,6 +355,7 @@ def pbRangeStreamResponse : StreamMsg GF where
   M := RangeStreamRespC
   cnt := RangeStreamRespC.msgCountable
   tree := rangeStreamRespTreeD
+  enc := some rangeStreamRepEncM
   send := rangeStreamRespSend
   recv := rangeStreamRespSend
   own l := iprop(∃ v : etcdserverpb.RangeStreamResponse, l ↦ v)
@@ -606,25 +613,67 @@ theorem rangeStreamRecv_inner (l : Loc) (c : RangeStreamRespC) :
     iframe Hf Hr
     ipureintro; rfl
 
+/-- **`pbRangeStreamResponse`'s sends marshal** (`SendMarshalsW`): every content does (no string in it). -/
+theorem pbRangeStreamResponse_sendMarshals :
+    (pbRangeStreamResponse (GF := GF)).SendMarshalsW (fun m => m) rangeStreamRepEncM pbRangeStreamRespC
+      pbRangeStreamRespO (fun c => c) := by
+  intro l (m : RangeStreamRespC)
+  change rangeStreamRespSend l m ⊢ _
+  iintro #Hs
+  ihave %Hv := rangeStreamRespSend_valid l m $$ Hs
+  iexists PbHold.frozen, m
+  simp only [pbHeld, pbRangeStreamRespC_roC]
+  isplitr
+  · ipureintro
+    exact ⟨rfl, trivial, ⟨m, rfl, ⟨Hv.2, Hv.1⟩, rfl⟩, fun h => absurd h (Nat.lt_irrefl _)⟩
+  isplitr
+  · iunfold rangeStreamRespSend at Hs
+    icases Hs with ⟨#H, -⟩
+    iexact H
+  · iintro -
+    iapply (show rangeStreamRespSend l m ⊢ (pbRangeStreamResponse (GF := GF)).send l m from .rfl)
+    iexact Hs
+
+/-- **`pbRangeStreamResponse` is protobuf's codec at `pbRangeStreamRespC`**: a received chunk is the decoder's, frozen. -/
+theorem pbRangeStreamResponse_codecAt :
+    (pbRangeStreamResponse (GF := GF)).CodecAtE rangeStreamRepEncM pbRangeStreamRespC pbRangeStreamRespO
+      (fun c => c) := by
+  refine ⟨rfl, ?_, ?_, ?_, ?_⟩
+  · -- soundness
+    rintro m bs ⟨c, rfl, ⟨-, hu⟩, rfl⟩
+    exact ⟨c, rfl, trivial, (pbRangeStreamRespC_ufValid c).2 hu, rfl⟩
+  · -- the sender's message: frozen, comes back
+    intro l (m : RangeStreamRespC)
+    change rangeStreamRespSend l m ⊢ _
+    iintro #Hs
+    ihave %Hv := rangeStreamRespSend_valid l m $$ Hs
+    iexists PbHold.frozen, m
+    simp only [pbHeld, pbRangeStreamRespC_roC]
+    isplitr
+    · ipureintro
+      exact ⟨rfl, fun _ => ⟨m, rfl, ⟨Hv.2, Hv.1⟩, rfl⟩, fun h => absurd h (Nat.lt_irrefl _)⟩
+    isplitr
+    · iunfold rangeStreamRespSend at Hs
+      icases Hs with ⟨#H, -⟩
+      iexact H
+    · iintro -
+      iapply (show rangeStreamRespSend l m ⊢ (pbRangeStreamResponse (GF := GF)).send l m from .rfl)
+      iexact Hs
+  · -- an owned message is any owned message
+    intro l
+    exact .rfl
+  · -- the decoded message, frozen
+    intro l c _ huniq henc
+    obtain ⟨c', rfl, ⟨hs, hu⟩, he⟩ := henc
+    change rangeStreamRespOwnC l c' ⊢ |={⊤}=> rangeStreamRespSend l c'
+    iintro H
+    imod (rangeStreamRespOwnC_freeze l c' ⊤) $$ H with #H
+    imodintro
+    unfold rangeStreamRespSend
+    iframe H
+    ipureintro; exact hs
+
 end rep
-
-/-! ## The registrations (#101 7906607877: approved by coordinator-E) -/
-
-section reg
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-
-/-- **`RangeStreamResponse`'s registration** (#101 item 7: the one model of the Go type
-`RangeStreamResponse` as a stream's reply; I-N). -/
-axiom pbRangeStreamResponseT_reg :
-    streamRepModelOf GF etcdserverpb.RangeStreamResponse.ty = some (pbRangeStreamResponseT (GF := GF))
-
-/-- `pbRangeStreamResponseT` may be used (registered). -/
-theorem pbRangeStreamResponseT_ok : streamRepOk (pbRangeStreamResponseT (GF := GF)) := .of_reg rfl pbRangeStreamResponseT_reg
-
-end reg
 
 section desc
 variable [GooseExts] [GooseSemantics] [GooseInterp]
