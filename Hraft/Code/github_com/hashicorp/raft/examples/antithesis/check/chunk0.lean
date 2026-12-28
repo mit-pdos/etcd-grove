@@ -765,7 +765,7 @@ abbrev Set' [GooseExts] : Type := GoSlice
 
 structure Config [GooseExts] where
   mk ::
-  Server' : Set'
+  Server' : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Set'
   Nil' : GoString
   PreVote' : Bool
   Snapshots' : Bool
@@ -878,15 +878,15 @@ structure State [GooseExts] where
   Leaders' : GoSlice
   LedLog' : TermLogs
   I' : w64
-  Ready' : Set'
+  Ready' : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Set'
   Undo' : GoSlice
   Done' : GoSlice
   Pending' : GoSlice
   Chain' : GoSlice
   TermLen' : TermInts
   SrvLen' : GoSlice
-  Viol' : Set'
-  Tn' : Set'
+  Viol' : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Set'
+  Tn' : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Set'
   Junk' : GoSlice
 
 noncomputable instance State.zero_val [GooseExts] : ZeroVal State :=
