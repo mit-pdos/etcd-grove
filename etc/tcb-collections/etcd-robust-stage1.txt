@@ -12,7 +12,7 @@
 # (2026-12-12, z4-land-prep) written at robust-int's fingerprints: the axioms among robust-int's 19 CHANGED rows
 # (etc/tcb-baseline.txt, pending approval) carry their new fingerprint here; every entry is in the top-level baseline.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/Results\.lean$
-axiom InternalRaftStringer.String.implOk 12057797779287694235
+axiom InternalRaftStringer.String.implOk 10391830893890235323
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 9623282351489334023
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811

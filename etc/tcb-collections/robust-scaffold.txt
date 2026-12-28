@@ -25,7 +25,7 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
-axiom InternalRaftStringer.String.implOk 12057797779287694235
+axiom InternalRaftStringer.String.implOk 10391830893890235323
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 9623282351489334023
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811

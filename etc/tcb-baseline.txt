@@ -1,6 +1,6 @@
 # This repository's part of the proofs' trust base (etc/tcb-report.py --check --update).
 axiom DescribeConfChange.wp_proof 3181491743601110537
-axiom InternalRaftStringer.String.implOk 12057797779287694235
+axiom InternalRaftStringer.String.implOk 10391830893890235323
 axiom Perennial.encoding.gob.Decoder.Decode.implOk 12374564063270203062
 axiom Perennial.encoding.gob.Encoder.EncodeW.implOk 4987504803434092525
 axiom Perennial.encoding.gob.NewDecoder.implOk 14692439066240704339

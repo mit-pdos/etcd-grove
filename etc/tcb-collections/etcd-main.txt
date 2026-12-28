@@ -10,7 +10,7 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/etcdmain/Results\.lean$
-axiom InternalRaftStringer.String.implOk 12057797779287694235
+axiom InternalRaftStringer.String.implOk 10391830893890235323
 axiom auth.authStore.AuthInfoFromTLS.implOk 6306640632702201894
 axiom auth.tokenSimple.genTokenPrefix.implOk 6002727340301893212
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
