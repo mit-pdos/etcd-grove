@@ -25,16 +25,16 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
   etcdFsSemOk
 
 -- (#99 boot6) `hCL`: the #99 premises (`distCorruptLinks.law`), on the #99 branches only: THE LANDING GATE
-theorem etcdBootCOff_mono (hCL : distCorruptLinks.law) :
+theorem etcdBootCOff_mono (hCL : distCorruptLinks.law) (hhost : netutil.GetDefaultHost.law) (hEM : distMainArm.law) :
     EtcdBootCAt (fun d => d.NoMaint ∧ d.cfg.auth = false ∧ lmOf d = .mono) := by
-  apply etcdBootCMode_of_serve false .mono hCL
+  apply etcdBootCMode_of_serve false .mono hCL hhost hEM
   intro _ _ _ _ _ _ _ _ _ G π L
   exact Serve_dist.specAtOffMono_holds (hG := ⟨G, atCtx L⟩)
 
 -- (#99 boot6) `hCL`: the #99 premises (`distCorruptLinks.law`), on the #99 branches only: THE LANDING GATE
-theorem etcdBootCOff_revocable (hCL : distCorruptLinks.law) :
+theorem etcdBootCOff_revocable (hCL : distCorruptLinks.law) (hhost : netutil.GetDefaultHost.law) (hEM : distMainArm.law) :
     EtcdBootCAt (fun d => d.NoMaint ∧ d.cfg.auth = false ∧ lmOf d = .revocable) := by
-  apply etcdBootCMode_of_serve false .revocable hCL
+  apply etcdBootCMode_of_serve false .revocable hCL hhost hEM
   intro _ _ _ _ _ _ _ _ _ G π L
   exact Serve_dist.specAtOffRevocable_holds (hG := ⟨G, atCtx L⟩)
 

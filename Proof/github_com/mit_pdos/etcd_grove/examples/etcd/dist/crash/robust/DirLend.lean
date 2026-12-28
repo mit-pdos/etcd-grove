@@ -124,6 +124,38 @@ theorem memberGenL_start (l : MemberDiskI.DirLend I C Q dd) (L : GooseLocalGS et
     iunfold memberGenSlotL; iexact Hslot
   iunfold memberGenSlotL; iexact Hslot
 
+/-- `memberGenL_start` at any mask (mainarm, 2026-12-28): its update only allocates, so a caller may run it inside an open invariant
+(the member's generation slot of theorem A, at the call of `server.EtcdMain`). -/
+theorem memberGenL_startE (l : MemberDiskI.DirLend I C Q dd) (L : GooseLocalGS etcdDistGF) (E : CoPset) :
+    letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
+    memberGenR I C L ⊢ |={E}=> etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen ∗
+      ∃ (γh γb γm : GName) (ds : MemberDur) (x : l.Win) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir),
+        ⌜D.hasProxy = false⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗ D.own R dd qc ∗ memberLentRun l L qc D γb γm ds ∗
+        memberGenSlotL l γh γb L x γm ds ∗ token (GF := etcdDistGF) γh := by
+  letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iintro H
+  iunfold memberGenR at H
+  icases H with ⟨#Hcf, %γm, %ds, Hd, Hp⟩
+  icases l.lend L γm ds $$ Hd with ⟨%R, %qc, %D, %x, %hD, #Hos, #Hsi, HD, Hside, Hl⟩
+  imod token_alloc (GF := etcdDistGF) with ⟨%γh, Htkh⟩
+  imod token_alloc (GF := etcdDistGF) with ⟨%γb, Htkb⟩
+  imod inv_alloc memberRobustN E (iprop((l.Lent x γm (atCtx L) ds ∗ I.proto γm (atCtx L) ds) ∨
+    (£ crashCredits ∗ token (GF := etcdDistGF) γb ∗ ∃ γm : GName, I.keep γm L) ∨
+    (crashed (hC := L.goose_crashGS) ∗ token (GF := etcdDistGF) γh))) $$ [Hl Hp] with #Hslot
+  · inext; ileft; iframe Hl Hp
+  imodintro
+  iframe Hcf
+  iexists γh, γb, γm, ds, x, R, qc, D
+  iframe Hos Hsi HD Htkh
+  isplitr
+  · ipureintro; exact hD
+  isplitl [Hside Htkb]
+  · iunfold memberLentRun
+    iexists γh, x
+    iframe Hside Htkb
+    iunfold memberGenSlotL; iexact Hslot
+  iunfold memberGenSlotL; iexact Hslot
+
 /-- **The member's boot, the directory given back** (see the file header), at a program step (`notCrashed`): ten later credits, as the dist program's
 step (`crashCredits_supply`). -/
 theorem memberGenL_boot (l : MemberDiskI.DirLend I C Q dd) (id : w64) (hboot : MemberDiskI.boot.law I C id)

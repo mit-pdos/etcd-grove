@@ -210,6 +210,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ipersist HmaxBackoff
   ipersist HLeaseResponseChSize
   ipersist Sco
+  imod _root_.Perennial.context.isNeverDoneCh_alloc ⊤ ch γ $$ His_ch Hch with #Hnever
   ihave Hcts : _root_.Perennial.sync.atomic.ownUint64 (GF := GF) (globalAddr go_etcd_io.etcd.client.v3.clientTargetSeq) (DFrac.own 1) (W64 0) $$ [HclientTargetSeq]
   · rw [_root_.Perennial.sync.atomic.ownUint64_unseal]
     unfold _root_.Perennial.sync.atomic.ownUint64Def

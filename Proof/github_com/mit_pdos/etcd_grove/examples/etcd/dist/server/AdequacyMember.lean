@@ -74,6 +74,15 @@ variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-t
 attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasSha256
   etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS
 
+/-- **etcd's own `main` as a member's second arm, with no crash** (mainarm, 2026-12-28; plan piece J): `EtcdMain.atShare.law` at every
+heap of the dist machines, the hypothesis `member_boot_dist`/`member_boot_none` take for it (`wp_EtcdMain`). Open: the no-crash
+counterpart of `Skel.Stage1.distMainOpen.law` (`crash/m1/EtcdMainArmLinked.lean`), from etcd's `main` laws at the share's rows. -/
+abbrev distEtcdMainNC.law : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [G : GooseGlobalGS .hasLC etcdDistGF] (L : GooseLocalGS etcdDistGF),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdMain.atShare.law (GF := etcdDistGF)
+
 set_option maxHeartbeats 3200000 in
 /-- **Member `i`'s machine's boot** (see the file header): the form `EtcdBootNC` asks of each member machine,
 from its share `∃ c, memberShareD c d (distPs d) (distCtxs d) boot i`. -/
@@ -91,7 +100,10 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     -- (#99 boot6, 2026-12-19; the lead's ruling) the #99 premises, bundled (`CorruptLaws.lean`): a hypothesis on the
     -- #99 branches until `corruptLinks_law_holds` discharges it (the landing gate)
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
+    -- (mainarm, 2026-12-28) `embed`'s `init()`, which `dist.server`'s initializer runs, and the program's other arm, etcd's own main, with no crash
+    (hhost : netutil.GetDefaultHost.law)
+    (wp_EtcdMain : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdMain.atShare.law (GF := etcdDistGF)) :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d i) σ
       (iprop(∃ c : ClusterNames, authExpiryCap d.cfg.auth c.γk ∗ memberShareD (GF := etcdDistGF) c lm d (distPs d) (distCtxs d) boot i)) := by
   intro hG hGG hL hlo hrb hT
@@ -140,13 +152,10 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   icases BigSepL.bigSepL_cons.1 $$ Hareas with ⟨Hwa, -⟩
   -- `server.initialize' #()`
   unfold serverProg
-  wp_apply (server.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨Hown, #Hpkg⟩
+  wp_apply (server.wp_initialize' Hfips ((congrFun hE _).trans Hbl) hhost _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨Hown, #Hpkg⟩
   · iframe
-  -- the package state given up: the program's start is over (`startOver`)
+  -- (mainarm) the package state kept for `MainDeploymentLogger` (its `MainLogger` arm ends the start)
   ihave Hown := (ownInitializing_lb server.getIsPkgInit) $$ Hown
-  iapply fupd_wp
-  imod (startOver_intro ⊤ server.getIsPkgInit ∅) $$ Hown with #Hover
-  imodintro
   -- the deployment's literal
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -165,10 +174,11 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
           (fun {_} => _root_.Perennial.EtcdGrove.wp_bootstrap)
           mvcc.api.mvccApi_names_nonempty_law_holds config.ServerConfig.wp_WALDir
-          EtcdServer.CorruptionChecker.wp_proof existBefore.fresh_law_holds (hCL hG.goose_localGS)))
-      v d i m (distPs d) (distCtxs d) boot lm hm Hfips Hmux Hbf (BootGoD.of_wf Hd) Hrun HLv
+          EtcdServer.CorruptionChecker.wp_proof existBefore.fresh_law_holds (hCL hG.goose_localGS))
+        (wp_EtcdMain ⟨fl, lc, nh, gs, th, cr⟩))
+      v d i m (distPs d) (distCtxs d) boot lm server.getIsPkgInit ∅ hm Hfips Hmux Hbf (BootGoD.of_wf Hd) Hrun HLv
       Henv.repliesFit Henv.disk inferInstance)
-    $$ [Htok Hwa Hshare]
+    $$ [Htok Hwa Hshare Hown]
   · iframe; iframe #
     iintro -
     itrivial
@@ -187,12 +197,15 @@ theorem member_boot_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"") (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
+    -- (mainarm, 2026-12-28) `embed`'s `init()`, which `dist.server`'s initializer runs, and the program's other arm, etcd's own main, with no crash
+    (hhost : netutil.GetDefaultHost.law)
+    (wp_EtcdMain : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdMain.atShare.law (GF := etcdDistGF)) :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d i) σ
       (iprop(∃ c : ClusterNames, memberShareD (GF := etcdDistGF) c .none d (distPs d) (distCtxs d) boot i)) := by
   intro hG hGG hL hlo hrb hT
   refine .trans ?_ (member_boot_dist d Hd boot Hbf Henv Hfips Hmux .none (by decide)
-    i m hm σ Hσ HEnv Hbl hCL hG hGG hL hlo hrb hT)
+    i m hm σ Hσ HEnv Hbl hCL hhost wp_EtcdMain hG hGG hL hlo hrb hT)
   iintro ⟨%c, Hshare⟩
   iunfold memberShareD at Hshare
   icases Hshare with ⟨%cret, %hs, Hrest⟩

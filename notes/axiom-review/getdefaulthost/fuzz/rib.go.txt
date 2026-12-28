@@ -1,0 +1,36 @@
+// Package fuzz runs GetDefaultHost over constructed replies. It needs a copy of the pinned
+// pkg/netutil/routes_linux.go beside it, `package netutil` changed to `package fuzz` and
+// `syscall.NetlinkRIB(` to `rib(`, and a go.mod for go.etcd.io/etcd/pkg/v3.
+package fuzz
+
+import "syscall"
+
+// rib stands for syscall.NetlinkRIB: the replies are the test's.
+var rib func(proto, family int) ([]byte, error)
+
+// recvLoop is NetlinkRIB's receive loop (go1.27.3 syscall/netlink_linux.go), over given datagrams
+// read into a buffer of size buf. ok is false if the kernel's datagrams ended without NLMSG_DONE
+// (Go would block).
+func recvLoop(dgrams [][]byte, buf int) (tab []byte, err error, ok bool) {
+	page := make([]byte, buf)
+	for _, d := range dgrams {
+		rb := page[:copy(page, d)]
+		if len(rb) < syscall.NLMSG_HDRLEN {
+			return nil, syscall.EINVAL, true
+		}
+		tab = append(tab, rb...)
+		msgs, err := syscall.ParseNetlinkMessage(rb)
+		if err != nil {
+			return nil, err, true
+		}
+		for _, m := range msgs {
+			if m.Header.Type == syscall.NLMSG_DONE {
+				return tab, nil, true
+			}
+			if m.Header.Type == syscall.NLMSG_ERROR {
+				return nil, syscall.EINVAL, true
+			}
+		}
+	}
+	return nil, nil, false
+}

@@ -74,7 +74,13 @@ the claim made about the `opaque` body of otel's no-op `Tracer.Start` (`go_opent
 the spec's docstring (`Spec/go_etcd_io/etcd/pkg/v3/traceutil/Tracer__Start.lean`) for why it is faithful.
 Go (otel v1.47.0 `trace/noop/noop.go:54-73`): it returns `ctx` and `ctx`'s own span (not recording, with a
 span context), or `trace.ContextWithSpan(ctx, s)` (`context.WithValue(ctx, currentSpanKey, s)`,
-`trace/context.go:13-15`) and `s`, a no-op `Span` (`Span{sc: sc}` or `noopSpanInstance`). Witness:
+`trace/context.go:13-15`) and `s`, a no-op `Span` (`Span{sc: sc}` or `noopSpanInstance`):
+`examples/premisefix/tracerctx`, `TestNoopStartLink`. That the tracer is the no-op one is etcd's
+`EnableDistributedTracing = false` (only `embed`'s `config_tracing.go:86` calls `traceutil.Init`, when it is set):
+the programs of `examples/lib/etcdstart` leave it at its zero value in their `config.ServerConfig` literals
+(`common.go:88`, `auth.go:24`), and for etcd's `main` it is a theorem from `Deployment.WellFormed`, whose
+`ServerCfg` has no tracing setting (`memberArgs_startMore`'s `noTracing`: no `--enable-distributed-tracing`
+among `mainArgs`). Witness:
 `traceutil.Tracer.Start.implOk_witness` (the model returns `ctx` and a no-op `Span{}`). -/
 axiom traceutil.Tracer.Start.implOk [_root_.Perennial.context.Assumptions]
     [_root_.Perennial.go_opentelemetry_io.otel.trace.noop.Assumptions] :
