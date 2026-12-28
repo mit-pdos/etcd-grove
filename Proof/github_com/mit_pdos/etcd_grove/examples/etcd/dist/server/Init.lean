@@ -10,6 +10,8 @@ variable).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Base
+public import Perennial.Proof.context.Link
+public import Perennial.Proof.errors.Link
 public import Perennial.Proof.github_com.goose_lang.primitive.Link
 public import Perennial.Proof.strconv.Link
 public import Perennial.Proof.strings.Link
@@ -22,9 +24,12 @@ public import Proof.go_etcd_io.etcd.server.v3.config.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Init
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Init
 public import Proof.go_etcd_io.etcd.server.v3.features.Init
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Init
 public import Proof.go_uber_org.zap.Init
+public import Proof.google_golang_org.grpc.Init
+public import Proof.google_golang_org.grpc.keepalive.Init
 public import Proof.net.Init
 public import Proof.net.http.Init
 public import Proof.os.Init

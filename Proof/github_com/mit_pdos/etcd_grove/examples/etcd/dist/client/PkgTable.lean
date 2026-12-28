@@ -35,6 +35,7 @@ def pkgInitTable : List (GoString × IProp GF) :=
   [(pkg_id.bufio, isPkgInit (PROP := IProp GF) pkg_id.bufio),
    (pkg_id.bytes, isPkgInit (PROP := IProp GF) pkg_id.bytes),
    (pkg_id.cmp, isPkgInit (PROP := IProp GF) pkg_id.cmp),
+   (pkg_id.compress.flate, isPkgInit (PROP := IProp GF) pkg_id.compress.flate),
    (pkg_id.compress.gzip, isPkgInit (PROP := IProp GF) pkg_id.compress.gzip),
    (pkg_id.container.heap, isPkgInit (PROP := IProp GF) pkg_id.container.heap),
    (pkg_id.container.list, isPkgInit (PROP := IProp GF) pkg_id.container.list),
@@ -54,6 +55,7 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.crypto.tls, isPkgInit (PROP := IProp GF) pkg_id.crypto.tls),
    (pkg_id.encoding.base64, isPkgInit (PROP := IProp GF) pkg_id.encoding.base64),
    (pkg_id.encoding.binary, isPkgInit (PROP := IProp GF) pkg_id.encoding.binary),
+   (pkg_id.encoding.csv, isPkgInit (PROP := IProp GF) pkg_id.encoding.csv),
    (pkg_id.encoding.hex, isPkgInit (PROP := IProp GF) pkg_id.encoding.hex),
    (pkg_id.encoding.json, isPkgInit (PROP := IProp GF) pkg_id.encoding.json),
    (pkg_id.errors, isPkgInit (PROP := IProp GF) pkg_id.errors),
@@ -61,17 +63,29 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.fmt, isPkgInit (PROP := IProp GF) pkg_id.fmt),
    (pkg_id.github_com.Masterminds.semver.v3, isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3),
    (pkg_id.github_com.anishathalye.porcupine, isPkgInit (PROP := IProp GF) pkg_id.github_com.anishathalye.porcupine),
+   (pkg_id.github_com.cenkalti.backoff.v5, isPkgInit (PROP := IProp GF) pkg_id.github_com.cenkalti.backoff.v5),
+   (pkg_id.github_com.coreos.go_systemd.v22.daemon, isPkgInit (PROP := IProp GF) pkg_id.github_com.coreos.go_systemd.v22.daemon),
+   (pkg_id.github_com.coreos.go_systemd.v22.journal, isPkgInit (PROP := IProp GF) pkg_id.github_com.coreos.go_systemd.v22.journal),
    (pkg_id.github_com.dustin.go_humanize, isPkgInit (PROP := IProp GF) pkg_id.github_com.dustin.go_humanize),
+   (pkg_id.github_com.golang.protobuf.jsonpb, isPkgInit (PROP := IProp GF) pkg_id.github_com.golang.protobuf.jsonpb),
    (pkg_id.github_com.golang.protobuf.proto, isPkgInit (PROP := IProp GF) pkg_id.github_com.golang.protobuf.proto),
+   (pkg_id.github_com.google.uuid, isPkgInit (PROP := IProp GF) pkg_id.github_com.google.uuid),
    (pkg_id.github_com.goose_lang.primitive, isPkgInit (PROP := IProp GF) pkg_id.github_com.goose_lang.primitive),
+   (pkg_id.github_com.gorilla.websocket, isPkgInit (PROP := IProp GF) pkg_id.github_com.gorilla.websocket),
    (pkg_id.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus, isPkgInit (PROP := IProp GF) pkg_id.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus),
+   (pkg_id.github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors, isPkgInit (PROP := IProp GF) pkg_id.github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors),
+   (pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.internal.httprule, isPkgInit (PROP := IProp GF) pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.internal.httprule),
+   (pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.runtime, isPkgInit (PROP := IProp GF) pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.runtime),
+   (pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.utilities, isPkgInit (PROP := IProp GF) pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.utilities),
    (pkg_id.github_com.jonboulle.clockwork, isPkgInit (PROP := IProp GF) pkg_id.github_com.jonboulle.clockwork),
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client),
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment),
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc),
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote),
+   (pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.memberchange, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.memberchange),
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipecheck, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipecheck),
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.releasecheck, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.releasecheck),
+   (pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server),
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.authwork, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.authwork),
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart),
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest),
@@ -79,7 +93,13 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote),
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork),
    (pkg_id.github_com.prometheus.client_golang.prometheus, isPkgInit (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus),
+   (pkg_id.github_com.prometheus.client_golang.prometheus.promhttp, isPkgInit (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus.promhttp),
    (pkg_id.github_com.prometheus.client_model.go, isPkgInit (PROP := IProp GF) pkg_id.github_com.prometheus.client_model.go),
+   (pkg_id.github_com.sirupsen.logrus, isPkgInit (PROP := IProp GF) pkg_id.github_com.sirupsen.logrus),
+   (pkg_id.github_com.soheilhy.cmux, isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux),
+   (pkg_id.github_com.spf13.cobra, isPkgInit (PROP := IProp GF) pkg_id.github_com.spf13.cobra),
+   (pkg_id.github_com.spf13.pflag, isPkgInit (PROP := IProp GF) pkg_id.github_com.spf13.pflag),
+   (pkg_id.github_com.tmc.grpc_websocket_proxy.wsproxy, isPkgInit (PROP := IProp GF) pkg_id.github_com.tmc.grpc_websocket_proxy.wsproxy),
    (pkg_id.github_com.xiang90.probing, isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing),
    (pkg_id.go_etcd_io.bbolt, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt),
    (pkg_id.go_etcd_io.bbolt.errors, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.errors),
@@ -87,6 +107,7 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.go_etcd_io.bbolt.internal.freelist, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.freelist),
    (pkg_id.go_etcd_io.etcd.api.v3.authpb, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.authpb),
    (pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb),
+   (pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb.gw, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb.gw),
    (pkg_id.go_etcd_io.etcd.api.v3.membershippb, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.membershippb),
    (pkg_id.go_etcd_io.etcd.api.v3.mvccpb, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.mvccpb),
    (pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes),
@@ -94,6 +115,9 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.go_etcd_io.etcd.cache.v3, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.cache.v3),
    (pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil),
    (pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil),
+   (pkg_id.go_etcd_io.etcd.client.pkg.v3.srv, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.srv),
+   (pkg_id.go_etcd_io.etcd.client.pkg.v3.systemd, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.systemd),
+   (pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil),
    (pkg_id.go_etcd_io.etcd.client.pkg.v3.transport, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport),
    (pkg_id.go_etcd_io.etcd.client.pkg.v3.types, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types),
    (pkg_id.go_etcd_io.etcd.client.pkg.v3.verify, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.verify),
@@ -114,12 +138,15 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.go_etcd_io.etcd.pkg.v3.adt, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.adt),
    (pkg_id.go_etcd_io.etcd.pkg.v3.contention, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.contention),
    (pkg_id.go_etcd_io.etcd.pkg.v3.crc, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.crc),
+   (pkg_id.go_etcd_io.etcd.pkg.v3.debugutil, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.debugutil),
    (pkg_id.go_etcd_io.etcd.pkg.v3.featuregate, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate),
+   (pkg_id.go_etcd_io.etcd.pkg.v3.flags, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.flags),
    (pkg_id.go_etcd_io.etcd.pkg.v3.httputil, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.httputil),
    (pkg_id.go_etcd_io.etcd.pkg.v3.idutil, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.idutil),
    (pkg_id.go_etcd_io.etcd.pkg.v3.ioutil, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.ioutil),
    (pkg_id.go_etcd_io.etcd.pkg.v3.netutil, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.netutil),
    (pkg_id.go_etcd_io.etcd.pkg.v3.notify, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.notify),
+   (pkg_id.go_etcd_io.etcd.pkg.v3.osutil, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.osutil),
    (pkg_id.go_etcd_io.etcd.pkg.v3.pbutil, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.pbutil),
    (pkg_id.go_etcd_io.etcd.pkg.v3.runtime, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.runtime),
    (pkg_id.go_etcd_io.etcd.pkg.v3.schedule, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.schedule),
@@ -127,20 +154,26 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.go_etcd_io.etcd.pkg.v3.wait, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.wait),
    (pkg_id.go_etcd_io.etcd.server.v3.auth, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth),
    (pkg_id.go_etcd_io.etcd.server.v3.config, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config),
+   (pkg_id.go_etcd_io.etcd.server.v3.embed, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed),
+   (pkg_id.go_etcd_io.etcd.server.v3.etcdmain, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api),
+   (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.types, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.types),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v2stats, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v2stats),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm),
+   (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3client, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3client),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb),
+   (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb.gw, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb.gw),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb),
+   (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.gw, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.gw),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply),
    (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex),
@@ -152,6 +185,10 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.go_etcd_io.etcd.server.v3.lease, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease),
    (pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp),
    (pkg_id.go_etcd_io.etcd.server.v3.lease.leasepb, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasepb),
+   (pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy),
+   (pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy.adapter, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy.adapter),
+   (pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache),
+   (pkg_id.go_etcd_io.etcd.server.v3.proxy.tcpproxy, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.tcpproxy),
    (pkg_id.go_etcd_io.etcd.server.v3.storage, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage),
    (pkg_id.go_etcd_io.etcd.server.v3.storage.backend, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend),
    (pkg_id.go_etcd_io.etcd.server.v3.storage.datadir, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.datadir),
@@ -160,6 +197,7 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta),
    (pkg_id.go_etcd_io.etcd.server.v3.storage.wal, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal),
    (pkg_id.go_etcd_io.etcd.server.v3.storage.wal.walpb, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal.walpb),
+   (pkg_id.go_etcd_io.etcd.server.v3.verify, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.verify),
    (pkg_id.go_etcd_io.raft.v3, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3),
    (pkg_id.go_etcd_io.raft.v3.confchange, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange),
    (pkg_id.go_etcd_io.raft.v3.quorum, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum),
@@ -167,13 +205,37 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.go_etcd_io.raft.v3.tracker, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.tracker),
    (pkg_id.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc),
    (pkg_id.go_opentelemetry_io.otel.codes, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.codes),
+   (pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace),
+   (pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.internal.tracetransform, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.internal.tracetransform),
+   (pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc),
+   (pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal),
+   (pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.counter, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.counter),
+   (pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.envconfig, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.envconfig),
+   (pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.observ, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.observ),
+   (pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.otlpconfig, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.otlpconfig),
+   (pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.retry, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.retry),
+   (pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.x, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.x),
    (pkg_id.go_opentelemetry_io.otel.metric, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.metric),
    (pkg_id.go_opentelemetry_io.otel.metric.embedded, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.metric.embedded),
    (pkg_id.go_opentelemetry_io.otel.propagation, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.propagation),
+   (pkg_id.go_opentelemetry_io.otel.sdk, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.sdk),
+   (pkg_id.go_opentelemetry_io.otel.sdk.instrumentation, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.sdk.instrumentation),
+   (pkg_id.go_opentelemetry_io.otel.sdk.internal.attrnorm, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.sdk.internal.attrnorm),
+   (pkg_id.go_opentelemetry_io.otel.sdk.internal.x, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.sdk.internal.x),
+   (pkg_id.go_opentelemetry_io.otel.sdk.resource, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.sdk.resource),
+   (pkg_id.go_opentelemetry_io.otel.sdk.trace, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.sdk.trace),
+   (pkg_id.go_opentelemetry_io.otel.sdk.trace.internal.env, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.sdk.trace.internal.env),
+   (pkg_id.go_opentelemetry_io.otel.sdk.trace.internal.observ, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.sdk.trace.internal.observ),
+   (pkg_id.go_opentelemetry_io.otel.semconv.v1_40_0, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.semconv.v1_40_0),
+   (pkg_id.go_opentelemetry_io.otel.semconv.v1_43_0.otelconv, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.semconv.v1_43_0.otelconv),
    (pkg_id.go_opentelemetry_io.otel.trace, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.trace),
    (pkg_id.go_opentelemetry_io.otel.trace.embedded, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.trace.embedded),
    (pkg_id.go_opentelemetry_io.otel.trace.noop, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.trace.noop),
    (pkg_id.go_opentelemetry_io.otel.«attribute», isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.«attribute»),
+   (pkg_id.go_opentelemetry_io.proto.otlp.collector.trace.v1, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.proto.otlp.collector.trace.v1),
+   (pkg_id.go_opentelemetry_io.proto.otlp.common.v1, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.proto.otlp.common.v1),
+   (pkg_id.go_opentelemetry_io.proto.otlp.resource.v1, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.proto.otlp.resource.v1),
+   (pkg_id.go_opentelemetry_io.proto.otlp.trace.v1, isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.proto.otlp.trace.v1),
    (pkg_id.go_uber_org.multierr, isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.multierr),
    (pkg_id.go_uber_org.zap, isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap),
    (pkg_id.go_uber_org.zap.buffer, isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.buffer),
@@ -184,9 +246,14 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.go_uber_org.zap.internal.pool, isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.internal.pool),
    (pkg_id.go_uber_org.zap.internal.stacktrace, isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.internal.stacktrace),
    (pkg_id.go_uber_org.zap.zapcore, isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.zapcore),
+   (pkg_id.go_uber_org.zap.zapgrpc, isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.zapgrpc),
+   (pkg_id.go_yaml_in.yaml.v2, isPkgInit (PROP := IProp GF) pkg_id.go_yaml_in.yaml.v2),
    (pkg_id.golang_org.x.crypto.bcrypt, isPkgInit (PROP := IProp GF) pkg_id.golang_org.x.crypto.bcrypt),
+   (pkg_id.golang_org.x.net.context, isPkgInit (PROP := IProp GF) pkg_id.golang_org.x.net.context),
    (pkg_id.golang_org.x.sys.unix, isPkgInit (PROP := IProp GF) pkg_id.golang_org.x.sys.unix),
    (pkg_id.golang_org.x.time.rate, isPkgInit (PROP := IProp GF) pkg_id.golang_org.x.time.rate),
+   (pkg_id.google_golang_org.genproto.googleapis.api.httpbody, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.genproto.googleapis.api.httpbody),
+   (pkg_id.google_golang_org.genproto.googleapis.rpc.errdetails, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.genproto.googleapis.rpc.errdetails),
    (pkg_id.google_golang_org.genproto.googleapis.rpc.status, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.genproto.googleapis.rpc.status),
    (pkg_id.google_golang_org.grpc, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc),
    (pkg_id.google_golang_org.grpc.attributes, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.attributes),
@@ -231,17 +298,24 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.google_golang_org.grpc.stats, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.stats),
    (pkg_id.google_golang_org.grpc.status, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.status),
    (pkg_id.google_golang_org.grpc.tap, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.tap),
+   (pkg_id.google_golang_org.protobuf.encoding.protojson, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.encoding.protojson),
    (pkg_id.google_golang_org.protobuf.encoding.prototext, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.encoding.prototext),
    (pkg_id.google_golang_org.protobuf.encoding.protowire, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.encoding.protowire),
+   (pkg_id.google_golang_org.protobuf.internal.errors, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.internal.errors),
    (pkg_id.google_golang_org.protobuf.internal.impl, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.internal.impl),
    (pkg_id.google_golang_org.protobuf.internal.pragma, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.internal.pragma),
    (pkg_id.google_golang_org.protobuf.proto, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto),
    (pkg_id.google_golang_org.protobuf.protoadapt, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.protoadapt),
    (pkg_id.google_golang_org.protobuf.reflect.protoreflect, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.reflect.protoreflect),
+   (pkg_id.google_golang_org.protobuf.reflect.protoregistry, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.reflect.protoregistry),
    (pkg_id.google_golang_org.protobuf.runtime.protoiface, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.runtime.protoiface),
    (pkg_id.google_golang_org.protobuf.runtime.protoimpl, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.runtime.protoimpl),
    (pkg_id.google_golang_org.protobuf.types.known.anypb, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.types.known.anypb),
+   (pkg_id.google_golang_org.protobuf.types.known.emptypb, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.types.known.emptypb),
+   (pkg_id.google_golang_org.protobuf.types.known.fieldmaskpb, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.types.known.fieldmaskpb),
    (pkg_id.google_golang_org.protobuf.types.known.timestamppb, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.types.known.timestamppb),
+   (pkg_id.google_golang_org.protobuf.types.known.wrapperspb, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.types.known.wrapperspb),
+   (pkg_id.gopkg_in.natefinch.lumberjack_v2, isPkgInit (PROP := IProp GF) pkg_id.gopkg_in.natefinch.lumberjack_v2),
    (pkg_id.hash, isPkgInit (PROP := IProp GF) pkg_id.hash),
    (pkg_id.hash.crc32, isPkgInit (PROP := IProp GF) pkg_id.hash.crc32),
    (pkg_id.hash.fnv, isPkgInit (PROP := IProp GF) pkg_id.hash.fnv),
@@ -267,7 +341,10 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.internal.testlog, isPkgInit (PROP := IProp GF) pkg_id.internal.testlog),
    (pkg_id.io, isPkgInit (PROP := IProp GF) pkg_id.io),
    (pkg_id.io.fs, isPkgInit (PROP := IProp GF) pkg_id.io.fs),
+   (pkg_id.io.ioutil, isPkgInit (PROP := IProp GF) pkg_id.io.ioutil),
    (pkg_id.iter, isPkgInit (PROP := IProp GF) pkg_id.iter),
+   (pkg_id.k8s_io.utils.internal.third_party.forked.golang.golang_lru, isPkgInit (PROP := IProp GF) pkg_id.k8s_io.utils.internal.third_party.forked.golang.golang_lru),
+   (pkg_id.k8s_io.utils.lru, isPkgInit (PROP := IProp GF) pkg_id.k8s_io.utils.lru),
    (pkg_id.k8s_io.utils.third_party.forked.golang.btree, isPkgInit (PROP := IProp GF) pkg_id.k8s_io.utils.third_party.forked.golang.btree),
    (pkg_id.log, isPkgInit (PROP := IProp GF) pkg_id.log),
    (pkg_id.maps, isPkgInit (PROP := IProp GF) pkg_id.maps),
@@ -282,15 +359,20 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.models_lab.pbtext, isPkgInit (PROP := IProp GF) pkg_id.models_lab.pbtext),
    (pkg_id.net, isPkgInit (PROP := IProp GF) pkg_id.net),
    (pkg_id.net.http, isPkgInit (PROP := IProp GF) pkg_id.net.http),
+   (pkg_id.net.http.httptrace, isPkgInit (PROP := IProp GF) pkg_id.net.http.httptrace),
    (pkg_id.net.netip, isPkgInit (PROP := IProp GF) pkg_id.net.netip),
    (pkg_id.net.textproto, isPkgInit (PROP := IProp GF) pkg_id.net.textproto),
    (pkg_id.net.url, isPkgInit (PROP := IProp GF) pkg_id.net.url),
    (pkg_id.os, isPkgInit (PROP := IProp GF) pkg_id.os),
+   (pkg_id.os.signal, isPkgInit (PROP := IProp GF) pkg_id.os.signal),
+   (pkg_id.os.user, isPkgInit (PROP := IProp GF) pkg_id.os.user),
    (pkg_id.path, isPkgInit (PROP := IProp GF) pkg_id.path),
    (pkg_id.path.filepath, isPkgInit (PROP := IProp GF) pkg_id.path.filepath),
    (pkg_id.reflect, isPkgInit (PROP := IProp GF) pkg_id.reflect),
    (pkg_id.regexp, isPkgInit (PROP := IProp GF) pkg_id.regexp),
    (pkg_id.runtime, isPkgInit (PROP := IProp GF) pkg_id.runtime),
+   (pkg_id.runtime.trace, isPkgInit (PROP := IProp GF) pkg_id.runtime.trace),
+   (pkg_id.sigs_k8s_io.yaml, isPkgInit (PROP := IProp GF) pkg_id.sigs_k8s_io.yaml),
    (pkg_id.slices, isPkgInit (PROP := IProp GF) pkg_id.slices),
    (pkg_id.sort, isPkgInit (PROP := IProp GF) pkg_id.sort),
    (pkg_id.strconv, isPkgInit (PROP := IProp GF) pkg_id.strconv),
@@ -1294,107 +1376,435 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h25, h18, h48, h138, h197, True.intro⟩
-  have h246 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.kubernetes (getIsPkgInit (GF := GF)) := by
+  have h246 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.pkg.v3.flags (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h25, h242, h118, h116, h131, True.intro⟩
-  have h247 : GetIsPkgInitProp pkg_id.github_com.anishathalye.porcupine (getIsPkgInit (GF := GF)) := by
+    exact ⟨h157, h25, h39, h18, h48, h55, h5, h137, h54, h138, True.intro⟩
+  have h247 : GetIsPkgInitProp pkg_id.go_yaml_in.yaml.v2 (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h137, h11, h25, h48, True.intro⟩
-  have h248 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.«namespace» (getIsPkgInit (GF := GF)) := by
+    exact ⟨h24, h102, h25, h43, h21, h18, h11, h26, h99, h137, h48, h17, h47, h5, h10, True.intro⟩
+  have h248 : GetIsPkgInitProp pkg_id.sigs_k8s_io.yaml (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h62, h74, h118, h119, h131, h10, True.intro⟩
-  have h249 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.ordering (getIsPkgInit (GF := GF)) := by
+    exact ⟨h26, h187, h21, h137, h48, h10, h47, h17, h25, h24, h18, h247, True.intro⟩
+  have h249 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.pkg.v3.srv (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h10, h62, h74, h131, h5, True.intro⟩
-  have h250 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc (getIsPkgInit (GF := GF)) := by
+    exact ⟨h25, h76, h54, h48, h138, True.intro⟩
+  have h250 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h123, h25, True.intro⟩
+  have h251 : GetIsPkgInitProp pkg_id.go_uber_org.zap.zapgrpc (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h25, h55, h42, True.intro⟩
+  have h252 : GetIsPkgInitProp pkg_id.gopkg_in.natefinch.lumberjack_v2 (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h39, h35, h5, h25, h24, h139, h137, h48, h10, h11, True.intro⟩
+  have h253 : GetIsPkgInitProp pkg_id.github_com.coreos.go_systemd.v22.journal (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h25, h26, h103, h5, h24, h76, h39, h18, h48, h10, h6, h35, h1, True.intro⟩
+  have h254 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.pkg.v3.systemd (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h76, True.intro⟩
+  have h255 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.proto.otlp.common.v1 (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h64, h67, True.intro⟩
+  have h256 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.proto.otlp.resource.v1 (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h255, h64, h67, True.intro⟩
+  have h257 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.proto.otlp.trace.v1 (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h255, h256, h64, h67, True.intro⟩
+  have h258 : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.internal.errors (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h5, h25, True.intro⟩
+  have h259 : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.reflect.protoregistry (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h25, h39, h48, h10, h258, h64, True.intro⟩
+  have h260 : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.encoding.protojson (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h25, h63, h64, h259, True.intro⟩
+  have h261 : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.types.known.wrapperspb (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h68, h6, h67, True.intro⟩
+  have h262 : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.types.known.fieldmaskpb (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h72, h64, h67, h137, h48, True.intro⟩
+  have h263 : GetIsPkgInitProp pkg_id.google_golang_org.genproto.googleapis.api.httpbody (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h64, h67, h69, True.intro⟩
+  have h264 : GetIsPkgInitProp pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.utilities (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h26, h24, h48, h137, True.intro⟩
+  have h265 : GetIsPkgInitProp pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.internal.httprule (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h264, h5, h25, h48, True.intro⟩
+  have h266 : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.types.known.emptypb (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h64, h67, True.intro⟩
+  have h267 : GetIsPkgInitProp pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.runtime (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h102, h25, h43, h136, h134, h18, h48, h10, h11, h62, h59, h80, h74, h260, h171, h261, h5, h24, h187, h137, h72, h64, h262, h263, h26, h21, h99, h265, h112, h238, h264, h54, h266, True.intro⟩
+  have h268 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.proto.otlp.collector.trace.v1 (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h257, h64, h67, h5, h267, h264, h112, h62, h80, h74, True.intro⟩
+  have h269 : GetIsPkgInitProp pkg_id.google_golang_org.genproto.googleapis.rpc.errdetails (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h64, h67, True.intro⟩
+  have h270 : GetIsPkgInitProp pkg_id.github_com.google.uuid (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h103, h25, h39, h190, h150, h10, h76, h26, h187, h11, h24, h183, h154, h5, h48, True.intro⟩
+  have h271 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.sdk (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact True.intro
-  have h251 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest (getIsPkgInit (GF := GF)) := by
+  have h272 : GetIsPkgInitProp pkg_id.os.user (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h10, h6, h11, h247, True.intro⟩
-  have h252 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient (getIsPkgInit (GF := GF)) := by
+    exact ⟨h167, h26, h5, h25, h24, h39, h18, h10, h31, h48, True.intro⟩
+  have h273 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.sdk.internal.attrnorm (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h10, h11, h247, h251, True.intro⟩
-  have h253 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote (getIsPkgInit (GF := GF)) := by
+    exact ⟨h21, h1, h140, h48, h17, True.intro⟩
+  have h274 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.sdk.internal.x (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h76, h11, h247, h242, h251, h252, True.intro⟩
-  have h254 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork (getIsPkgInit (GF := GF)) := by
+    exact ⟨h48, h39, True.intro⟩
+  have h275 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.sdk.resource (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h247, h242, h118, h116, h119, h131, h243, True.intro⟩
-  have h255 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote (getIsPkgInit (GF := GF)) := by
+    exact ⟨h12, h5, h25, h39, h139, h270, h140, h271, h24, h99, h54, h48, h148, h272, h31, h10, h273, h274, True.intro⟩
+  have h276 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.sdk.instrumentation (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h11, h247, h131, h248, h249, h55, h250, h243, h253, h254, True.intro⟩
-  have h256 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.concurrency (getIsPkgInit (GF := GF)) := by
+    exact ⟨h140, True.intro⟩
+  have h277 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.sdk.trace.internal.env (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h5, h25, h118, h116, h131, h48, h10, h11, h55, h43, True.intro⟩
-  have h257 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.leasing (getIsPkgInit (GF := GF)) := by
+    exact ⟨h39, h18, True.intro⟩
+  have h278 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.semconv.v1_43_0.otelconv (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h48, h10, h11, h118, h116, h131, h5, h62, h74, h119, h256, h26, True.intro⟩
-  have h258 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb (getIsPkgInit (GF := GF)) := by
+    exact ⟨h12, h140, h142, True.intro⟩
+  have h279 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.sdk.trace.internal.observ (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h5, h25, h140, h142, h271, h274, h278, h146, True.intro⟩
+  have h280 : GetIsPkgInitProp pkg_id.runtime.trace (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h25, h6, h1, h5, h24, h10, h11, h22, h31, True.intro⟩
+  have h281 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.sdk.trace (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h5, h25, h10, h6, h11, h277, h279, h146, h140, h276, h273, h275, h145, h217, h39, h18, h48, h21, h280, h144, True.intro⟩
+  have h282 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.internal.tracetransform (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h255, h140, h275, h276, h256, h43, h257, h144, h281, h146, True.intro⟩
+  have h283 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h257, h5, h25, h10, h282, h281, True.intro⟩
+  have h284 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h25, True.intro⟩
+  have h285 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.counter (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h6, True.intro⟩
+  have h286 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.x (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h48, h39, True.intro⟩
+  have h287 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.observ (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h5, h25, h10, h11, h62, h140, h284, h286, h142, h278, h76, h53, h18, h48, True.intro⟩
+  have h288 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.envconfig (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h123, h5, h25, h54, h18, h48, h11, h47, True.intro⟩
+  have h289 : GetIsPkgInitProp pkg_id.github_com.cenkalti.backoff.v5 (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h11, h25, h12, h5, h10, True.intro⟩
+  have h290 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.retry (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h25, h11, h289, True.intro⟩
+  have h291 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.otlpconfig (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h123, h54, h39, h125, h48, h11, h288, h25, h136, h112, h56, h79, h97, h283, h290, h5, True.intro⟩
+  have h292 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h5, h25, h10, h11, h268, h257, h269, h112, h62, h80, h74, h72, h283, h284, h285, h287, h291, h290, h79, True.intro⟩
+  have h293 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.semconv.v1_40_0 (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h140, h5, h25, h21, True.intro⟩
+  have h294 : GetIsPkgInitProp pkg_id.github_com.soheilhy.cmux (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h26, h24, h5, h25, h76, h10, h11, h167, h123, h136, h48, True.intro⟩
+  have h295 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.pkg.v3.debugutil (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact True.intro
+  have h296 : GetIsPkgInitProp pkg_id.github_com.prometheus.client_golang.prometheus.promhttp (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h24, h136, h10, h11, h170, h172, h12, True.intro⟩
+  have h297 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h25, h136, h26, h12, h187, h125, h48, h172, h55, h118, h138, h186, h162, h196, h114, h296, h235, h206, h212, h234, h121, True.intro⟩
+  have h298 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.verify (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h55, h168, True.intro⟩
+  have h299 : GetIsPkgInitProp pkg_id.io.ioutil (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h24, True.intro⟩
+  have h300 : GetIsPkgInitProp pkg_id.net.http.httptrace (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact True.intro
+  have h301 : GetIsPkgInitProp pkg_id.compress.flate (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h5, h25, h24, h43, h22, h15, h10, h167, h18, True.intro⟩
+  have h302 : GetIsPkgInitProp pkg_id.github_com.gorilla.websocket (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h26, h12, h123, h5, h25, h24, h299, h76, h136, h300, h54, h48, h11, h301, h10, h167, h103, h130, h18, h17, h187, h1, h102, h183, h190, h39, True.intro⟩
+  have h303 : GetIsPkgInitProp pkg_id.github_com.sirupsen.logrus (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h25, h39, h26, h10, h12, h77, h21, h31, h18, h48, h11, h24, h187, h6, h57, h148, h22, h167, True.intro⟩
+  have h304 : GetIsPkgInitProp pkg_id.golang_org.x.net.context (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h11, True.intro⟩
+  have h305 : GetIsPkgInitProp pkg_id.github_com.tmc.grpc_websocket_proxy.wsproxy (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h167, h25, h24, h136, h48, h11, h302, h303, h304, True.intro⟩
+  have h306 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb.gw (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h5, h118, h24, h267, h264, h112, h62, h59, h80, h74, h72, True.intro⟩
+  have h307 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h118, h116, h64, h67, h112, True.intro⟩
-  have h259 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election (getIsPkgInit (GF := GF)) := by
-    refine And.intro ?_ ?_
-    · rfl
-    exact ⟨h12, h5, h131, h256, h258, True.intro⟩
-  have h260 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb (getIsPkgInit (GF := GF)) := by
+  have h308 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h118, h64, h67, h112, True.intro⟩
-  have h261 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock (getIsPkgInit (GF := GF)) := by
+  have h309 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy.adapter (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h131, h256, h260, True.intro⟩
-  have h262 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.releasecheck (getIsPkgInit (GF := GF)) := by
+    exact ⟨h12, h112, h118, h24, h77, h62, h80, h74, h307, h308, h5, True.intro⟩
+  have h310 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3client (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h131, h259, h258, h261, h260, True.intro⟩
-  have h263 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.mirror (getIsPkgInit (GF := GF)) := by
+    exact ⟨h12, h11, h131, h235, h241, h309, True.intro⟩
+  have h311 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.concurrency (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h131, True.intro⟩
-  have h264 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.naming.endpoints.internal (getIsPkgInit (GF := GF)) := by
+    exact ⟨h12, h5, h25, h118, h116, h131, h48, h10, h11, h55, h43, True.intro⟩
+  have h312 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h5, h131, h311, h307, True.intro⟩
+  have h313 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb.gw (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h5, h307, h24, h267, h264, h112, h62, h59, h80, h74, h72, True.intro⟩
+  have h314 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h131, h311, h308, True.intro⟩
+  have h315 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.gw (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h5, h308, h24, h267, h264, h112, h62, h59, h80, h74, h72, True.intro⟩
+  have h316 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.embed (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h123, h5, h157, h25, h43, h76, h136, h53, h54, h39, h139, h48, h10, h11, h55, h185, h112, h248, h155, h122, h249, h250, h156, h138, h131, h158, h246, h159, h235, h197, h212, h230, h160, h214, h24, h42, h251, h59, h252, h26, h253, h254, h12, h147, h292, h143, h275, h281, h293, h218, h57, h31, h137, h18, h294, h97, h75, h121, h124, h295, h223, h162, h297, h215, h298, h267, h305, h306, h211, h310, h312, h307, h313, h314, h308, h315, h241, h204, True.intro⟩
+  have h317 : GetIsPkgInitProp pkg_id.os.signal (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h39, h10, True.intro⟩
+  have h318 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.pkg.v3.osutil (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h39, h317, h10, h35, h55, h168, True.intro⟩
+  have h319 : GetIsPkgInitProp pkg_id.encoding.csv (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h167, h5, h24, h47, h17, h48, True.intro⟩
+  have h320 : GetIsPkgInitProp pkg_id.github_com.spf13.pflag (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h18, h24, h48, h25, h11, h26, h157, h319, True.intro⟩
+  have h321 : GetIsPkgInitProp pkg_id.github_com.spf13.cobra (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h25, h39, h48, h26, h24, h137, h320, h21, h18, h11, h12, h5, h139, h99, h10, True.intro⟩
+  have h322 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.proxy.tcpproxy (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h25, h24, h130, h76, h10, h11, h55, True.intro⟩
+  have h323 : GetIsPkgInitProp pkg_id.github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h25, h112, h12, h11, h62, True.intro⟩
+  have h324 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.leasing (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h48, h10, h11, h118, h116, h131, h5, h62, h74, h119, h311, h26, True.intro⟩
+  have h325 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.«namespace» (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h62, h74, h118, h119, h131, h10, True.intro⟩
+  have h326 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.ordering (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h10, h62, h74, h131, h5, True.intro⟩
+  have h327 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.naming.endpoints.internal (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h114, True.intro⟩
-  have h265 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.naming.endpoints (getIsPkgInit (GF := GF)) := by
+  have h328 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.naming.endpoints (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h131, h187, h5, h48, h55, h62, h74, h264, True.intro⟩
-  have h266 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.naming.resolver (getIsPkgInit (GF := GF)) := by
+    exact ⟨h12, h131, h187, h5, h48, h55, h62, h74, h327, True.intro⟩
+  have h329 : GetIsPkgInitProp pkg_id.k8s_io.utils.internal.third_party.forked.golang.golang_lru (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h48, h10, h62, h84, h74, h131, h265, True.intro⟩
-  have h267 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.experimental.recipes (getIsPkgInit (GF := GF)) := by
+    exact ⟨h135, True.intro⟩
+  have h330 : GetIsPkgInitProp pkg_id.k8s_io.utils.lru (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h116, h131, h5, h256, h25, h48, h11, True.intro⟩
-  have h268 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipecheck (getIsPkgInit (GF := GF)) := by
+    exact ⟨h25, h10, h329, True.intro⟩
+  have h331 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h116, h131, h267, h256, True.intro⟩
-  have h269 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.cache.v3 (getIsPkgInit (GF := GF)) := by
+    exact ⟨h5, h10, h72, h330, h118, h119, h174, True.intro⟩
+  have h332 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h118, h131, h5, h10, h55, h328, h307, h72, h331, h308, h172, h222, True.intro⟩
+  have h333 : GetIsPkgInitProp pkg_id.github_com.golang.protobuf.jsonpb (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h5, h25, h24, h43, h21, h18, h48, h11, h129, h72, h64, h137, True.intro⟩
+  have h334 : GetIsPkgInitProp pkg_id.github_com.coreos.go_systemd.v22.daemon (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h76, h39, h18, h148, h5, h25, h11, True.intro⟩
+  have h335 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdmain (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h5, h157, h25, h39, h31, h11, h55, h121, h122, h246, h316, h212, h48, h112, h169, h138, h318, h163, h54, h321, h322, h24, h43, h323, h156, h131, h324, h325, h326, h332, h333, h18, h185, h214, h334, True.intro⟩
+  have h336 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h39, h18, h48, h11, h335, h245, h243, h12, h5, h76, h136, h235, h297, h241, h55, h112, h75, h242, h138, h158, h162, h214, h204, True.intro⟩
+  have h337 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.memberchange (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h11, h242, h118, h119, h138, h197, h55, h245, h336, h243, True.intro⟩
+  have h338 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.kubernetes (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h25, h242, h118, h116, h131, True.intro⟩
+  have h339 : GetIsPkgInitProp pkg_id.github_com.anishathalye.porcupine (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h137, h11, h25, h48, True.intro⟩
+  have h340 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact True.intro
+  have h341 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h10, h6, h11, h339, True.intro⟩
+  have h342 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h10, h11, h339, h341, True.intro⟩
+  have h343 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h76, h11, h339, h242, h341, h342, True.intro⟩
+  have h344 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h339, h242, h118, h116, h119, h131, h243, True.intro⟩
+  have h345 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h11, h339, h131, h325, h326, h55, h340, h243, h343, h344, True.intro⟩
+  have h346 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.releasecheck (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h131, h312, h307, h314, h308, True.intro⟩
+  have h347 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.mirror (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h131, True.intro⟩
+  have h348 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.naming.resolver (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h48, h10, h62, h84, h74, h131, h328, True.intro⟩
+  have h349 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.experimental.recipes (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h116, h131, h5, h311, h25, h48, h11, True.intro⟩
+  have h350 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipecheck (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h116, h131, h349, h311, True.intro⟩
+  have h351 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.cache.v3 (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h26, h12, h5, h25, h10, h11, h118, h119, h131, h116, h216, True.intro⟩
-  have h270 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client (getIsPkgInit (GF := GF)) := by
+  have h352 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h11, h55, h112, h131, h244, h243, h18, h119, h80, h220, h76, h10, h245, h242, h136, h54, h39, h156, h116, h246, h247, h255, h256, h257, h262, h118, h263, h265, h266, h84, h250, h253, h5, h268, h25, h269, h251, h252, h254, True.intro⟩
-  exact h270
+    exact ⟨h12, h11, h55, h112, h131, h244, h243, h18, h119, h80, h220, h76, h10, h245, h337, h242, h136, h54, h39, h156, h116, h338, h339, h345, h311, h324, h346, h118, h347, h328, h348, h84, h340, h343, h5, h350, h25, h351, h341, h342, h344, True.intro⟩
+  exact h352
 
 end table
 
