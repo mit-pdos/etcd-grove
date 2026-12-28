@@ -135,11 +135,18 @@ instance v3rpc.quotaKVServerAt_persistent (q : Loc) (kv : GoInterfaceOk) (s : Lo
     Persistent (v3rpc.quotaKVServerAt (GF := GF) q kv s) := by
   unfold v3rpc.quotaKVServerAt; infer_instance
 
-/-- **What the learner check reads of a request** (persistent; see the file header). -/
+/-- **What the interceptors read of a request** (persistent; see the file header): the learner check a
+range's `Serializable`, the log interceptor what `logUnaryRequestStats` formats (`EtcdPb.reqLogOk`;
+2026-12-28). -/
 def v3rpc.learnerReqOk (req : GoInterface) : IProp GF :=
   iprop(⌜req = GoInterface.nil ∨ ∃ (t : go.GoType) (l : Loc), req = interface.mkOk t #l⌝ ∗
-    ∀ r : Loc, ⌜req = interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #r⌝ →
-      ∃ b : Bool, structFieldRef etcdserverpb.RangeRequest go!"Serializable" r ↦□ b)
+    (∀ r : Loc, ⌜req = interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #r⌝ →
+      ∃ b : Bool, structFieldRef etcdserverpb.RangeRequest go!"Serializable" r ↦□ b) ∗
+    EtcdPb.reqLogOk req)
+
+instance v3rpc.learnerReqOk_persistent (req : GoInterface) :
+    Persistent (v3rpc.learnerReqOk (GF := GF) req) := by
+  unfold v3rpc.learnerReqOk; infer_instance
 
 end defs
 

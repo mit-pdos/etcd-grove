@@ -7,6 +7,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvQuota
 public import Spec.go_uber_org.zap.Defs
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LogResp
 
 @[expose] public section
 
@@ -34,10 +35,11 @@ interceptor's deferred call): with a non-nil logger (`lg.Core().Enabled`, `lg.De
 the call's `info` (`FullMethod`, read-only), it measures the call's duration, and if the logger
 is at debug level or the call was slow, logs the peer (`peer.FromContext`), the method and the
 request's and response's sizes and contents (`proto.Size`, the messages' stringers). It reads
-`req` and `resp` (a decoded request, the response the handler returned, as `any`), which the
-messages' predicates do not cover field by field (the protobuf runtime's reflection, the size
-cache): after the handler both are read-only, which the wire models trust (as the runtime's own
-marshaling of the response, `notes/decisions.md`, "A generic gRPC specification").
+`req` and `resp` (a decoded request, the response the handler returned, as `any`) only if they are
+one of the four KV messages its type switch names, and those must be frozen and well formed
+(`EtcdPb.reqLogOk`, `respLogOk`; 2026-12-28: until then any `req` and `resp`, which is false of Go:
+malformed unknown fields panic in `prototext`, a nil operation in the transaction stringer,
+`nonissues/etcd-log-unary-stats-malformed-message.md`).
 (premise-fixes-7) `peer.FromContext(ctx)` reads `ctx.Value(peerKey{})`, and the log calls
 `peerInfo.Addr.String()`: the context is not nil and its peer is the transport's
 (`peer.peerCtxOk`: a typed nil `*Peer`, or one with a nil `Addr`, would panic). -/
@@ -45,7 +47,8 @@ abbrev v3rpc.logUnaryRequestStats.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (lg : Loc) (warn : w64) (info : Loc) (start : time.Time)
     (req resp : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      zapLoggerOk lg ∗ srvInfoIs info ∗ peer.peerCtxOk ctx }}
+      zapLoggerOk lg ∗ srvInfoIs info ∗ peer.peerCtxOk ctx ∗
+      EtcdPb.reqLogOk req ∗ EtcdPb.respLogOk resp }}
     (App (App (App (App (App (App (App (Val (@! v3rpc.logUnaryRequestStats))
       (Val #(GoInterface.ok ctx)))
       (Val #lg)) (Val #warn)) (Val #info)) (Val #start)) (Val #req)) (Val #resp))

@@ -225,7 +225,7 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     unfold v3rpc.srvCall
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
-    icases Hco with ⟨-, #Hev⟩
+    icases Hco with ⟨%Hre, #Hev⟩
     ihave #Hev0 := Hev
     iunfold txn.errVarIs at Hev
     icases Hev with ⟨%e', -, %He'⟩
@@ -240,8 +240,10 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iframe Hdesc
       iintro -
       iapply HΨa $$ %_ %(v3rpc.checkErr_descNever e) %(v3rpc.checkErr_desc_ne_noSpace e)
+    ihave #HSo : srvOutOk (pbRangeResponse (GF := GF)).ty resp err $$ []
+    · rw [Hre]; iapply srvOutOk_null $$ HSe
     iapply HΨ
-    iframe Hed HSe Hnr
+    iframe Hed HSo Hnr
     isplitl [Hlt Hcr]
     · iapply etcdRunSlot_back s E γr c
       iframe
@@ -278,8 +280,11 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       ipersist Hl
       imodintro
       ihave Hed := handlerErrOut_nil (GF := GF) Ψe
+      ihave #Hsend := rangeRespSend_of_server resp h _ _ _ _ cid mid t ld $$ Hrr0 Hrt Hh Hcid Hmid Ht Hl
+      ihave #Hlg := rangeRespSend_log resp _ $$ Hsend
+      ihave #HSo := srvOutOk_intro (pbRangeResponse (GF := GF)).ty resp _ $$ HSe Hlg
       iapply HΨ
-      iframe Hed HSe Hnr
+      iframe Hed HSo Hnr
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr c
         iframe
@@ -289,7 +294,6 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           o.base.rev))) true))
       isplitl []
       · simp only [pbRangeResponse]
-        ihave #Hsend := rangeRespSend_of_server resp h _ _ _ _ cid mid t ld $$ Hrr0 Hrt Hh Hcid Hmid Ht Hl
         iexact Hsend
       · iapply Hk $$ [] Hau
         unfold rangeReplyOk
@@ -347,8 +351,10 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           icases HΨr with ⟨-, HΨp⟩
           rw [hm]
           iapply HΨp $$ Hcp %(by decide)
+      ihave #HSo : srvOutOk (pbRangeResponse (GF := GF)).ty resp err $$ []
+      · rw [Herr.1]; iapply srvOutOk_null $$ HSe
       iapply HΨ
-      iframe Hed HSe Hnr
+      iframe Hed HSo Hnr
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr c
         iframe
@@ -410,7 +416,6 @@ theorem etcd_rangeMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : 
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l)) $$ []
   · iintro !> %l #Hr
     simp only [pbRangeRequest]
-    icases Hr with ⟨#Hr, -⟩
     iapply (v3rpc.learnerReqOk_range l m)
     iexact Hr
   iapply (wp_unaryHandlerNRMd (V := etcdserverpb.RangeRequest)

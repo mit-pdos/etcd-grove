@@ -39,7 +39,7 @@ def writeReply (S : IProp GF) (Rep : ProtoMsg GF) (project : OpResponse → Loc)
     (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF)
     (resp : OpResponse) (err : GoInterface) : IProp GF :=
   iprop(S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m', Rep.send (project resp) m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err)
+        handlerErrOut Ψe err ∗ srvOutOk Rep.ty (project resp) err)
 
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
 
@@ -93,6 +93,8 @@ theorem forwardPut (p api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk
   iframe HS
   icases Hout with (⟨%hn, %m, Hsend, Hpost⟩ | ⟨%he, #Hs, -⟩)
   · subst err
+    ihave #Hlog := putRespSend_log _ m $$ Hsend
+    isimp only [pbPutResponse] at Hlog
     isplitl [Hsend Hpost]
     · iintro -
       iexists m
@@ -100,12 +102,15 @@ theorem forwardPut (p api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk
       iexact Hsend
     isplitr
     · iapply handlerErrOut_nil
+    iapply srvOutOk_intro $$ [] Hlog
     iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
   isplitr
   · iintro %hn
     exact absurd hn he.1
   isplitr
   · iapply handlerErrOut_allS $$ Hall Hs
+  rw [he.2.2]
+  iapply srvOutOk_null
   iapply go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk $$ Hs
 
 theorem forwardDeleteRange (p api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
@@ -159,6 +164,8 @@ theorem forwardDeleteRange (p api conn : Loc) (addr : List GoString) (ci : GoInt
   iframe HS
   icases Hout with (⟨%hn, %m, Hsend, Hpost⟩ | ⟨%he, #Hs, -⟩)
   · subst err
+    ihave #Hlog := deleteRespSend_log _ m $$ Hsend
+    isimp only [pbDeleteRangeResponse] at Hlog
     isplitl [Hsend Hpost]
     · iintro -
       iexists m
@@ -166,12 +173,15 @@ theorem forwardDeleteRange (p api conn : Loc) (addr : List GoString) (ci : GoInt
       iexact Hsend
     isplitr
     · iapply handlerErrOut_nil
+    iapply srvOutOk_intro $$ [] Hlog
     iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
   isplitr
   · iintro %hn
     exact absurd hn he.1
   isplitr
   · iapply handlerErrOut_allS $$ Hall Hs
+  rw [he.2.2]
+  iapply srvOutOk_null
   iapply go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk $$ Hs
 
 /-- An invalidation followed by a size observation. The caller supplies
