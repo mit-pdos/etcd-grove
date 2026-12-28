@@ -145,7 +145,7 @@ theorem strlen_le (n k : Nat) (hn : n < 2 ^ 63) (hk : k < 2 ^ 63)
 
 theorem kind_index_bounds (k : w64) (s : GoSlice) (h1 : ¬ sint.Z k < sint.Z (W64 0))
     (h2 : ¬ sint.Z s.len ≤ sint.Z k) (hl : kindNameList.length = sint.nat s.len) (h0 : 0 ≤ sint.Z s.len) :
-    0 ≤ sint.Z k ∧ sint.Z k < 24 := by
+    0 ≤ sint.Z k ∧ sint.Z k < 26 := by
   have hlen := kindNameList_length
   constructor <;> word
 
@@ -240,7 +240,7 @@ theorem WellFormed.wp_proof
   wp_start as #Hd
   wp_auto
   iunfold deploymentRepr at Hd
-  icases Hd with ⟨#Hm, %htok, %hcfg, #Hw, %ss, #Hn, #Hns⟩
+  icases Hd with ⟨#Hm, %htok, %hcfg, #Hw, %hjoin, %ss, #Hn, #Hns⟩
   ihave %Hlm := ownSlice_len _ _ _ $$ Hm
   rw [List.length_map] at Hlm
   wp_if_destruct
@@ -545,11 +545,155 @@ theorem WellFormed.wp_proof
           · have hjl := idx_end _ _ _ Hlw.1 Hlw.2 Hif Hn1
             subst hjl
             rw [← hnl', List.take_length] at Hok
+            -- A second occurrence of Membership has not yet been ruled out.
+            -- Track every listener checked so far, including earlier joining addresses.
+            ihave HJ : (∃ (j : Nat) (wv : deployment.Workload) (mpA : GMap GoString Bool) (seen : List GoString),
+                "i" ∷ i_ptr ↦ W64 j ∗ "w" ∷ w_ptr ↦ wv ∗ "Ham" ∷ am ↦$ mpA ∗
+                "%Hj" ∷ ⌜j ≤ d.workloads.length ∧ addrsOk mpA (d.addrs ++ seen) ∧
+                  (∀ w ∈ d.workloads.take j, w.kind = W64 25 →
+                    typed.joiningOk d.joining d.members d.addrs)⌝ : IProp GF) $$ [i w Ham]
+            · iexists 0, _, _, []
+              iframe
+              ipureintro
+              exact ⟨by omega, by simpa [Deployment.addrs] using Hok, by simp⟩
+            wp_for HJ
+            obtain ⟨Hj1, Hseen, Hjoined⟩ := Hj
+            wp_if_destruct
+            · obtain ⟨hj, h0, hsj, hw⟩ := idx_facts _ _ _ Hlw.1 Hlw.2 Hif Hj1
+              simp only [h0, Hif, _root_.and_self, ↓reduceIte]
+              obtain ⟨ww, hww⟩ : ∃ ww, d.workloads[j]? = some ww := ⟨_, List.getElem?_eq_getElem hj⟩
+              wp_apply (wp_load_slice_index v.Workloads' (sint.Z (W64 (j : Int)))
+                (d.workloads.map Workload.val) DFrac.discard ww.val h0) $$ [] as -
+              · iframe #; ipureintro; rw [hsj, List.getElem?_map, hww]; rfl
+              have htake : d.workloads.take (j + 1) = d.workloads.take j ++ [ww] := by
+                rw [List.take_add_one, hww]; rfl
+              by_cases hkind : ww.kind = W64 25
+              · simp only [Workload.val, hkind]
+                wp_auto
+                wp_if_destruct
+                · err_exit
+                have hroom : d.members.length < typed.maxMembers := by
+                  unfold typed.maxMembers
+                  word
+                rw [hjoin]
+                by_cases hdir : d.joining.dir ≠ go!"/tmp"
+                · simp only [Joining.val, hdir, decide_false, Bool.not_false]
+                  err_exit
+                have hdir := Classical.not_not.mp hdir
+                simp only [Joining.val, hdir]
+                wp_auto
+                -- No initial member may have the name reserved by the joining member.
+                ihave HM : (∃ (k : Nat) (mv : deployment.Member), "i" ∷ i_ptr ↦ W64 k ∗ "m" ∷ m_ptr ↦ mv ∗
+                    "%Hk" ∷ ⌜k ≤ d.members.length ∧ ∀ m ∈ d.members.take k, m.name ≠ go!"joining"⌝ :
+                    IProp GF) $$ [i m]
+                · iexists 0, _
+                  iframe
+                  ipureintro
+                  exact ⟨by omega, by simp⟩
+                wp_for HM
+                obtain ⟨Hk1, Hnames⟩ := Hk
+                wp_if_destruct
+                · obtain ⟨hk, h0k, hsk, hwk⟩ := idx_facts _ _ _ Hlm.1 Hlm.2 Hif Hk1
+                  simp only [h0k, Hif, _root_.and_self, ↓reduceIte]
+                  obtain ⟨mm, hmm⟩ : ∃ mm, d.members[k]? = some mm := ⟨_, List.getElem?_eq_getElem hk⟩
+                  wp_apply (wp_load_slice_index v.Members' (sint.Z (W64 (k : Int)))
+                    (d.members.map Member.val) DFrac.discard mm.val h0k) $$ [] as -
+                  · iframe #; ipureintro; rw [hsk, List.getElem?_map, hmm]; rfl
+                  wp_if_destruct
+                  · err_exit
+                  have hne : mm.name ≠ go!"joining" := Hif
+                  wp_for_post
+                  iframe
+                  iexists (k + 1), _
+                  rw [hwk]
+                  iframe
+                  ipureintro
+                  refine ⟨by omega, fun m hm => ?_⟩
+                  rw [List.take_add_one, hmm, Option.toList_some, List.mem_append, List.mem_singleton] at hm
+                  rcases hm with hm | rfl
+                  · exact Hnames m hm
+                  · exact hne
+                have hkl := idx_end _ _ _ Hlm.1 Hlm.2 Hif Hk1
+                subst hkl
+                rw [List.take_length] at Hnames
+                -- The address closure checks the same map used for members and clients.
+                (try rw [hjoin])
+                simp only [Joining.val]
+                wp_apply wp_slice_literal (V := GoString) d.joining.addrs
+                isplitr
+                · ipureintro; rfl
+                iintro %jsPtr ⟨Hjs, -⟩
+                imod (ownSlice_persist _ _ _) $$ Hjs with #Hjs
+                ihave %Hjl := ownSlice_len _ _ _ $$ Hjs
+                (try wp_auto)
+                ihave HK : (∃ (k : Nat) (av : GoString) (mp : GMap GoString Bool),
+                    "i" ∷ i_ptr ↦ W64 k ∗ "a" ∷ a_ptr ↦ av ∗ "Ham" ∷ am ↦$ mp ∗
+                    "%Hk" ∷ ⌜k ≤ d.joining.addrs.length ∧ addrsOk mp
+                      (d.addrs ++ seen ++ d.joining.addrs.take k)⌝ : IProp GF) $$ [i a Ham]
+                · iexists 0, _, _
+                  iframe
+                  ipureintro
+                  exact ⟨by omega, by simpa using Hseen⟩
+                wp_for HK
+                obtain ⟨Hk1, Hok⟩ := Hk
+                wp_if_destruct
+                · obtain ⟨hk, h0k, hsk, hwk⟩ := idx_facts _ _ _ Hjl.1 Hjl.2 Hif Hk1
+                  simp only [h0k, Hif, _root_.and_self, ↓reduceIte]
+                  obtain ⟨x, hx⟩ : ∃ x, d.joining.addrs[k]? = some x := ⟨_, List.getElem?_eq_getElem hk⟩
+                  wp_apply (wp_load_slice_index _ (sint.Z (W64 (k : Int))) d.joining.addrs
+                    DFrac.discard x h0k) $$ [] as -
+                  · isplitr
+                    · iexact Hjs
+                    ipureintro; rw [hsk]; exact hx
+                  addr_call x
+                  wp_for_post
+                  iframe
+                  iexists (k + 1), _, _
+                  rw [hwk]
+                  iframe
+                  ipureintro
+                  refine ⟨by omega, ?_⟩
+                  rw [List.take_add_one, hx]
+                  simpa [List.append_assoc] using Hok
+                have hkl := idx_end _ _ _ Hjl.1 Hjl.2 Hif Hk1
+                subst hkl
+                rw [List.take_length] at Hok
+                wp_for_post
+                iframe
+                iexists (j + 1), _, _, seen ++ d.joining.addrs
+                rw [hw]
+                iframe
+                ipureintro
+                refine ⟨by omega, by rw [← List.append_assoc]; exact Hok, fun w hw' hk => ?_⟩
+                rw [htake, List.mem_append, List.mem_singleton] at hw'
+                rcases hw' with hw' | rfl
+                · exact Hjoined w hw' hk
+                exact ⟨hroom, hdir, Hnames, fun a ha => Hok.2.2 a (List.mem_append_right _ ha),
+                  Hok.2.1.sublist ((List.sublist_append_left _ _).append (.refl _))⟩
+              · simp only [Workload.val, hkind, decide_false]
+                wp_auto
+                wp_for_post
+                iframe
+                iexists (j + 1), _, _, seen
+                rw [hw]
+                iframe
+                ipureintro
+                refine ⟨by omega, Hseen, fun w hw' hk => ?_⟩
+                rw [htake, List.mem_append, List.mem_singleton] at hw'
+                rcases hw' with hw' | rfl
+                · exact Hjoined w hw' hk
+                · exact absurd hk hkind
+            have hjl := idx_end _ _ _ Hlw.1 Hlw.2 Hif Hj1
+            subst hjl
+            rw [List.take_length] at Hjoined
+            have hjoining : d.hasMembership → typed.joiningOk d.joining d.members d.addrs := by
+              rintro ⟨w, hw, hk⟩
+              exact Hjoined w hw hk
             wp_apply (hIds v d hfips (fun m hm =>
                 Hok.2.2 m.peer (List.mem_append_left _ (List.mem_flatMap.2 ⟨m, hm, by simp⟩)))) $$ [] as %bid %hbid
             · iunfold deploymentRepr
               iframe #
-              ipureintro; exact ⟨htok, hcfg⟩
+              ipureintro; exact ⟨htok, hcfg, hjoin⟩
             cases bid
             · simp only [Bool.not_false]
               err_exit
@@ -753,7 +897,7 @@ theorem WellFormed.wp_proof
                 refine ⟨hmem, Hj3, fun m hm => (Hj4 m hm).1, Hk2, hnl', fun a ha => (Hok.2.2 a ha).1,
                   Hok.2.1, ?_, hbid hpeers rfl, htok0, hsnap, hcatch, hret, hcp, hcq, hbc rfl,
                   fun w hw => (Hf2 w hw).1, fun w hw => (Hf2 w hw).2.1,
-                  hneed, hmax, fun m hm => (Hj4 m hm).2, fun a ha => (Hok.2.2 a ha).2, ?_, fun w hw => (Hf2 w hw).2.2, hquota⟩
+                  hneed, hmax, fun m hm => (Hj4 m hm).2, fun a ha => (Hok.2.2 a ha).2, ?_, fun w hw => (Hf2 w hw).2.2, hquota, hjoining⟩
                 · intro j' w ns hw hns
                   exact Hn3 j' w ns (List.getElem?_eq_some_iff.1 hw).1 hw hns
                 · unfold etcd_dist.typed.maxLen; rw [← htok]; exact htokl))
