@@ -1,0 +1,31 @@
+package v3rpc
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"go.uber.org/zap"
+	"google.golang.org/grpc"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+)
+
+// logUnaryRequestStats formats the request it is given; malformed unknown fields panic in prototext.
+func TestStatsMalformedUnknown(t *testing.T) {
+	r := &pb.RangeRequest{Key: []byte("a")}
+	r.ProtoReflect().SetUnknown([]byte{0x80})
+	defer func() { t.Logf("recovered: %v", recover()) }()
+	logUnaryRequestStats(context.Background(), zap.NewNop(), 0, &grpc.UnaryServerInfo{FullMethod: "/x"},
+		time.Now().Add(-time.Hour), r, &pb.RangeResponse{})
+	t.Log("returned normally")
+}
+
+// a nil element of Success, for comparison
+func TestStatsTxnNilOp(t *testing.T) {
+	r := &pb.TxnRequest{Success: []*pb.RequestOp{nil}}
+	defer func() { t.Logf("recovered: %v", recover()) }()
+	logUnaryRequestStats(context.Background(), zap.NewNop(), 0, &grpc.UnaryServerInfo{FullMethod: "/x"},
+		time.Now().Add(-time.Hour), r, &pb.TxnResponse{Succeeded: true})
+	t.Log("returned normally")
+}

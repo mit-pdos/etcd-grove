@@ -64,3 +64,16 @@ theorems that state it:
 `CorruptionCheck.{wp_Server_maintenance, wp_ServeAt_maintenance}`. They were false of Go for the reason above, so no true axiom
 leaves them as they were. The served handler has it from the received request (`pbRangeRequest`'s `recv`, which gives the frozen message as the
 other KV requests' models do); `/health` and `/readyz` and the single-process examples prove it of the request they build.
+
+## A fourth axiom: `v3rpc.logUnaryRequestStats.implOk` (2026-12-28, open)
+
+**False**, and not only for this reason. Its spec takes any `req resp : GoInterface` with no premise on them, while Go
+(`server/etcdserver/api/v3rpc/interceptor.go:91`) formats and sizes both by type once the call was slow or the logger is at debug level.
+Tests at the etcd pin `3794a1f1f2c6` (`string-unknown-fields-gotest/stats_uf_test.go.txt`, to be put in the `v3rpc` package as a `_test.go`
+file; `zap.NewNop()`, a start time an hour ago, threshold 0), both panicking:
+- a `*RangeRequest` with unknown fields `[0x80]` and a `*RangeResponse`: `slice bounds out of range [-1:]` in prototext;
+- a `*TxnRequest` with a nil element in `Success` and a succeeded `*TxnResponse`: a nil dereference.
+
+It also claims to read messages nobody lent it. A request decoded by gRPC meets neither case, so no served program is known to reach it.
+The repair is a premise per method: for the types the switch names, the request frozen and well formed (`rangeReqRoC`, `txnReqRoC`, ...) and
+the reply lent with its `Size` triple (`txn.sizeOk`), which the interceptor's caller must then supply.
