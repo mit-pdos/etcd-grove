@@ -408,14 +408,11 @@ func WellFormed(d Deployment) error {
 	return DiscoveryOk(d)
 }
 
-// DiscoveryOk is WellFormed's condition on the discovery service: there is none (and no token for it),
-// or its cluster is well formed on its own, shares no address with d's machines, and d's token, which
+// DiscoveryOk is WellFormed's condition on the discovery service: there is none, or
+// its cluster is well formed on its own, shares no address with d's machines, and d's token, which
 // is part of the keys the members register under (path.Join), is a plain name.
 func DiscoveryOk(d Deployment) error {
 	if len(d.Discovery) == 0 {
-		if d.DiscoveryToken != "" {
-			return fmt.Errorf("a discovery token without a discovery service")
-		}
 		return nil
 	}
 	if err := clusterWellFormed(d.DiscoveryService()); err != nil {

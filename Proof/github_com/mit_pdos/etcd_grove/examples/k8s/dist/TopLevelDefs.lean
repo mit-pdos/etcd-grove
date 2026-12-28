@@ -110,8 +110,9 @@ def deploymentLit (d : Deployment) : Expr :=
 variable [GoSemanticsFunctions]
 
 /-- **Member `i`'s machine's boot program**: etcd-dist's member program on the cluster, unchanged
-(`server`'s initialization, then `server.MainDeployment(d.Cluster, i)`). -/
-def serverProg (d : Deployment) (i : Nat) : Expr := etcd_dist.serverProg d.cluster i
+(`server`'s initialization, then `server.MainDeployment(d.Cluster, i)`), its members given their cluster
+(`--initial-cluster`): a discovery service of `d.cluster` is not run, and not used. -/
+def serverProg (d : Deployment) (i : Nat) : Expr := etcd_dist.serverProg d.cluster.withoutDiscovery i
 
 open github_com.mit_pdos.etcd_grove.examples.k8s in
 /-- **Workload `j`'s orchestrator machine's boot program** (`0` the store, `1` the compactor): `dist`'s
@@ -163,7 +164,7 @@ theorem machines_eq_split (d : Deployment) (σs σo σn : List state) :
 
 /-- The members' machines are etcd-dist's at the cluster (`etcd_dist.servers`). -/
 theorem memberMachines_eq (d : Deployment) (σs : List state) :
-    memberMachines d σs = etcd_dist.servers d.cluster σs := rfl
+    memberMachines d σs = etcd_dist.servers d.cluster.withoutDiscovery σs := rfl
 
 /-- A machine's start state is one of the statement's (env80, 2026-12-02: for the per-machine
 environment premises). -/

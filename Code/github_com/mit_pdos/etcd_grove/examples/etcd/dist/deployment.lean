@@ -215,6 +215,12 @@ noncomputable def IdsOk [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def WellFormed [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/deployment.WellFormed"
 
+noncomputable def DiscoveryOk [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/deployment.DiscoveryOk"
+
+noncomputable def clusterWellFormed [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/deployment.clusterWellFormed"
+
 /-- kindNames are the kinds' names, in the kinds' order (a function, not a package variable: the
     package has no state to initialize).
 
@@ -319,7 +325,7 @@ noncomputable def NodeCount.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- String describes d for the logs.
 
-    go: deployment.go:161:21 -/
+    go: deployment.go:167:21 -/
 noncomputable def Deployment.String.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam BAnon
@@ -332,23 +338,41 @@ noncomputable def Deployment.String.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "comp" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (Val #(go!"%d members, compactor %s, snapshots %d/%d, auth %v; workloads %s"))
+  (Let "$r0" (Val #(go!""))
+  (Let "disc" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"%d members%s, compactor %s, snapshots %d/%d, auth %v; workloads %s"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int go.any))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Member.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Members"))) (Var "d")))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType Member.ty)]))) (Val #())) (Var "$a0"))))
-  (Let "$sl1" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "comp")))
-  (Let "$sl2" (App (Val (GoInstruction (Convert go.uint64 go.any))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef ServerCfg.ty go!"SnapCount"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cfg"))) (Var "d")))))
-  (Let "$sl3" (App (Val (GoInstruction (Convert go.uint64 go.any))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef ServerCfg.ty go!"CatchUp"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cfg"))) (Var "d")))))
-  (Let "$sl4" (App (Val (GoInstruction (Convert go.bool go.any))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef ServerCfg.ty go!"Auth"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cfg"))) (Var "d")))))
-  (Let "$sl5" (App (Val (GoInstruction (Convert go.string go.any))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "ws"))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "disc")))
+  (Let "$sl2" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "comp")))
+  (Let "$sl3" (App (Val (GoInstruction (Convert go.uint64 go.any))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef ServerCfg.ty go!"SnapCount"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cfg"))) (Var "d")))))
+  (Let "$sl4" (App (Val (GoInstruction (Convert go.uint64 go.any))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef ServerCfg.ty go!"CatchUp"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cfg"))) (Var "d")))))
+  (Let "$sl5" (App (Val (GoInstruction (Convert go.bool go.any))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef ServerCfg.ty go!"Auth"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cfg"))) (Var "d")))))
+  (Let "$sl6" (App (Val (GoInstruction (Convert go.string go.any))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "ws"))
   (Let "$a1" (Val #(go!" "))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.Join []))) (Val #())) (Var "$a0")) (Var "$a1")))))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2"))), (KeyedElement none (ElementExpression go.any (Var "$sl3"))), (KeyedElement none (ElementExpression go.any (Var "$sl4"))), (KeyedElement none (ElementExpression go.any (Var "$sl5")))]))))))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2"))), (KeyedElement none (ElementExpression go.any (Var "$sl3"))), (KeyedElement none (ElementExpression go.any (Var "$sl4"))), (KeyedElement none (ElementExpression go.any (Var "$sl5"))), (KeyedElement none (ElementExpression go.any (Var "$sl6")))])))))))))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Member.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Discovery"))) (Var "d")))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType Member.ty)]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (Let "$a0" (Val #(go!" found by discovery (%d members)"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int go.any))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Member.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Discovery"))) (Var "d")))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType Member.ty)]))) (Val #())) (Var "$a0"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "disc") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "disc") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef ServerCfg.ty go!"Retention"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cfg"))) (Var "d")))) (Val #(W64 0))))))
   (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef ServerCfg.ty go!"CompactorMode"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cfg"))) (Var "d")))) (Val #(go!" ")))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef ServerCfg.ty go!"Retention"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cfg"))) (Var "d"))))
   (Let "$a1" (Val #(W64 10))
@@ -395,7 +419,7 @@ noncomputable def Deployment.String.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Endpoints are the members' client addresses, in the members' order (the clients' eps).
 
-    go: deployment.go:179:21 -/
+    go: deployment.go:189:21 -/
 noncomputable def Deployment.Endpoints.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam BAnon
@@ -429,9 +453,32 @@ noncomputable def Deployment.Endpoints.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore Member.ty))) (Pair (Var "m") (Var "$value"))))))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0"))))))
 
+/-- DiscoveryService is the cluster of d's discovery service as a deployment of its own: no workload,
+    auth off, no compactor, etcd's default snapshot settings.
+
+    go: deployment.go:199:21 -/
+noncomputable def Deployment.DiscoveryService.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "d"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (App (Val (GoInstruction (GoZeroVal Deployment.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
+  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Member.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Discovery"))) (Var "d")))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"DiscoveryToken"))) (Var "d")))
+  (Let "$v2" (Let "$v0" (Val #(W64 10000))
+  (Let "$v1" (Val #(W64 5000))
+  (App (Val (GoInstruction (CompositeLiteral ServerCfg.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"SnapCount")) (ElementExpression go.uint64 (Var "$v0"))), (KeyedElement (some (KeyField go!"CatchUp")) (ElementExpression go.uint64 (Var "$v1")))]))))
+  (App (Val (GoInstruction (CompositeLiteral Deployment.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Members")) (ElementExpression (go.GoType.SliceType Member.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"Token")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"Cfg")) (ElementExpression ServerCfg.ty (Var "$v2")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Deployment.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "$res0"))))))
+
 /-- HealthEndpoints are the members' health addresses, in the members' order.
 
-    go: deployment.go:188:21 -/
+    go: deployment.go:205:21 -/
 noncomputable def Deployment.HealthEndpoints.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam BAnon
@@ -468,7 +515,7 @@ noncomputable def Deployment.HealthEndpoints.impl [GooseExts] [GoGlobalContext] 
 /-- Stops says of each member, in the members' order, whether its program may stop gracefully
     (server.MainLogger's condition).
 
-    go: deployment.go:198:21 -/
+    go: deployment.go:215:21 -/
 noncomputable def Deployment.Stops.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam BAnon
@@ -507,7 +554,7 @@ noncomputable def Deployment.Stops.impl [GooseExts] [GoGlobalContext] : val :=
     workload's client machines, and its address d.Nodes[j][c]; ok is false if d has no n-th client
     machine.
 
-    go: deployment.go:210:21 -/
+    go: deployment.go:227:21 -/
 noncomputable def Deployment.Node.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "n"
@@ -592,7 +639,7 @@ noncomputable def Deployment.Node.impl [GooseExts] [GoGlobalContext] : val :=
 /-- The workload predicates (Lean: Workload.writesKeys, needsSoleWriter, alone, needsAuth,
     grantsLeases).
 
-    go: deployment.go:225:6 -/
+    go: deployment.go:242:6 -/
 noncomputable def writesKeys.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -606,7 +653,7 @@ noncomputable def writesKeys.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: deployment.go:228:6 -/
+/-- go: deployment.go:245:6 -/
 noncomputable def needsSoleWriter.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -620,7 +667,7 @@ noncomputable def needsSoleWriter.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: deployment.go:231:6 -/
+/-- go: deployment.go:248:6 -/
 noncomputable def alone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -637,7 +684,7 @@ noncomputable def alone.impl [GooseExts] [GoGlobalContext] : val :=
 /-- NeedsAuth says whether a workload of kind k needs the simple token provider (Lean:
     Workload.needsAuth).
 
-    go: deployment.go:235:6 -/
+    go: deployment.go:252:6 -/
 noncomputable def NeedsAuth.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -652,7 +699,7 @@ noncomputable def NeedsAuth.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: deployment.go:236:6 -/
+/-- go: deployment.go:253:6 -/
 noncomputable def grantsLeases.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -672,7 +719,7 @@ noncomputable def grantsLeases.impl [GooseExts] [GoGlobalContext] : val :=
     store's ghost state whole, so no client holds a share of it to write with; the single-process
     etcd_safe ran every driver on a cluster of its own, so no lease grant met another's key writes).
 
-    go: deployment.go:245:6 -/
+    go: deployment.go:262:6 -/
 noncomputable def compatible.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ws"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -772,7 +819,7 @@ noncomputable def compatible.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- boundsOk is Lean's Workload.BoundsOk (Lean's parameters are naturals: none negative here).
 
-    go: deployment.go:270:6 -/
+    go: deployment.go:287:6 -/
 noncomputable def boundsOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -830,7 +877,7 @@ noncomputable def boundsOk.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- nameOk is Lean's nameOk: nonempty, ASCII letters, digits and '-'.
 
-    go: deployment.go:286:6 -/
+    go: deployment.go:303:6 -/
 noncomputable def nameOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -879,7 +926,7 @@ noncomputable def nameOk.impl [GooseExts] [GoGlobalContext] : val :=
     1-223, the port 1-65535 outside Linux's ephemeral range. kvnet.AddrOk's code, copied (kvnet is a
     module of its own), with its decimal helper, so that its proof is reused.
 
-    go: deployment.go:301:6 -/
+    go: deployment.go:318:6 -/
 noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -989,7 +1036,7 @@ noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
 /-- decimal is the value of s as a canonical decimal numeral (digits, at least one, no leading
     zero), at most max; false otherwise.
 
-    go: deployment.go:331:6 -/
+    go: deployment.go:348:6 -/
 noncomputable def decimal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "max"
@@ -1065,7 +1112,7 @@ noncomputable def decimal.impl [GooseExts] [GoGlobalContext] : val :=
     membership.NewMember's, from the member's one peer URL as server.Config builds it (http://Peer)
     and the token, as bootstrap does; in the members' order.
 
-    go: deployment.go:348:6 -/
+    go: deployment.go:365:6 -/
 noncomputable def memberIDs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.uint64)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.uint64)))) (Val #())))
@@ -1114,7 +1161,7 @@ noncomputable def memberIDs.impl [GooseExts] [GoGlobalContext] : val :=
     (math.MaxUint64-1), and StartNode panics on its error. (Exported for TestWellFormed: a deployment
     with such a member id would need a SHA-1 preimage.)
 
-    go: deployment.go:361:6 -/
+    go: deployment.go:378:6 -/
 noncomputable def RaftIdOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "id"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -1132,7 +1179,7 @@ noncomputable def RaftIdOk.impl [GooseExts] [GoGlobalContext] : val :=
     workload grants leases, their 15 low bits distinct (Lean: leaseIdsApart); every id one raft
     accepts (RaftIdOk).
 
-    go: deployment.go:368:6 -/
+    go: deployment.go:385:6 -/
 noncomputable def IdsOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -1227,14 +1274,191 @@ noncomputable def IdsOk.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.uint64)))) (Pair (Var "ids") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- WellFormed is Lean's Deployment.WellFormed (clause by clause, numbered as there), with the
+/-- WellFormed is Lean's Deployment.WellFormed: d's cluster is (clusterWellFormed), and so is its
+    discovery service (DiscoveryOk).
+
+    go: deployment.go:404:6 -/
+noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "d"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (App (App (Val (GoInstruction (FuncResolve DiscoveryOk []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (App (App (Val (GoInstruction (FuncResolve clusterWellFormed []))) (Val #())) (Var "$a0")))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+
+/-- DiscoveryOk is WellFormed's condition on the discovery service: there is none, or
+    its cluster is well formed on its own, shares no address with d's machines, and d's token, which
+    is part of the keys the members register under (path.Join), is a plain name.
+
+    go: deployment.go:414:6 -/
+noncomputable def DiscoveryOk.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "d"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.MapType go.string go.bool)))) (LiteralValue []))
+  (Let "used" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string go.bool)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType go.string go.bool)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Member.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Discovery"))) (Var "d")))
+  (Let "m" (App (Val (GoInstruction (GoAlloc Member.ty))) (App (Val (GoInstruction (GoZeroVal Member.ty))) (Val #())))
+  (App (App (Val (slice.forRange Member.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (If (If (App (App (Val (map.lookup1 go.string go.bool)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "used"))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Member.ty go!"Peer"))) (Var "m")))) (Val #true) (App (App (Val (map.lookup1 go.string go.bool)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "used"))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Member.ty go!"Client"))) (Var "m"))))) (Val #true) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Member.ty go!"Health"))) (Var "m"))) (Val #(go!""))))) (App (App (Val (map.lookup1 go.string go.bool)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "used"))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Member.ty go!"Health"))) (Var "m")))) (Val #false)))
+  (Let "$r0" (Let "$a0" (Val #(go!"discovery member %q: a repeated address"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Member.ty go!"Name"))) (Var "m"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Member.ty))) (Pair (Var "m") (Var "$value")))))))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.string))))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Nodes"))) (Var "d")))
+  (Let "ns" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.SliceType go.string))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "ns"))
+  (Let "a" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (slice.forRange go.string)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "used"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "a"))) (Var "$r0"))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "a") (Var "$value"))))))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "ns") (Var "$value")))))))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Member.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Members"))) (Var "d")))
+  (Let "m" (App (Val (GoInstruction (GoAlloc Member.ty))) (App (Val (GoInstruction (GoZeroVal Member.ty))) (Val #())))
+  (App (App (Val (slice.forRange Member.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$lm0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "used"))
+  (Let "$lk0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Member.ty go!"Peer"))) (Var "m")))
+  (Let "$lm1" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "used"))
+  (Let "$lk1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Member.ty go!"Client"))) (Var "m")))
+  (Let "$lm2" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "used"))
+  (Let "$lk2" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Member.ty go!"Health"))) (Var "m")))
+  (Let "$r0" (Val #true)
+  (Let "$r1" (Val #true)
+  (Let "$r2" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (Var "$lm2")) (Var "$lk2")) (Var "$r2")))))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (Var "$lm1")) (Var "$lk1")) (Var "$r1"))))))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (Var "$lm0")) (Var "$lk0")) (Var "$r0")))))))))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Member.ty))) (Pair (Var "m") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string go.bool)))) (Pair (Var "used") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Token"))) (Var "d")))
+  (App (App (Val (GoInstruction (FuncResolve nameOk []))) (Val #())) (Var "$a0"))))
+  (Let "$r0" (Let "$a0" (Val #(go!"discovery token %q"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Token"))) (Var "d"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve Deployment.ty go!"DiscoveryService"))) (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve clusterWellFormed []))) (Val #())) (Var "$a0")))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Member.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Discovery"))) (Var "d")))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType Member.ty)]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+
+/-- clusterWellFormed is the condition on one cluster and its workloads (clause by clause, numbered as in Lean), with the
     bounds of the workloads (Workload.BoundsOk) and of the server configuration (ServerCfg.Supported):
     nil if d is well formed, otherwise the first clause it fails. (Its messages format a kind as
     int(w.Kind) under %d: fmt calls no method of a basic-typed argument, which the proof's model of fmt
     needs.)
 
-    go: deployment.go:390:6 -/
-noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
+    go: deployment.go:446:6 -/
+noncomputable def clusterWellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
@@ -1957,16 +2181,20 @@ structure Deployment [GooseExts] where
   Cfg' : ServerCfg
   Workloads' : GoSlice
   Nodes' : GoSlice
+  Discovery' : GoSlice
+  DiscoveryToken' : GoString
 
 noncomputable instance Deployment.zero_val [GooseExts] : ZeroVal Deployment :=
-  ⟨Deployment.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨Deployment.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Deployment.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"Members" (go.GoType.SliceType Member.ty)),
 (go.field_decl.FieldDecl go!"Token" go.string),
 (go.field_decl.FieldDecl go!"Cfg" ServerCfg.ty),
 (go.field_decl.FieldDecl go!"Workloads" (go.GoType.SliceType Workload.ty)),
-(go.field_decl.FieldDecl go!"Nodes" (go.GoType.SliceType (go.GoType.SliceType go.string)))]
+(go.field_decl.FieldDecl go!"Nodes" (go.GoType.SliceType (go.GoType.SliceType go.string))),
+(go.field_decl.FieldDecl go!"Discovery" (go.GoType.SliceType Member.ty)),
+(go.field_decl.FieldDecl go!"DiscoveryToken" go.string)]
 
 @[irreducible] noncomputable def Deployment.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   Deployment.fieldsUnsealed
@@ -1991,13 +2219,20 @@ class Deployment.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   set_Workloads : ∀ (x : Deployment) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Deployment.underlying go!"Workloads") (PairV #x #y) (Val #(({ x with Workloads' := y } : Deployment)))
   get_Nodes : ∀ (x : Deployment), go.IsGoStepPureDetTagged under (StructFieldGet Deployment.underlying go!"Nodes") #x (Val #(x.Nodes'))
   set_Nodes : ∀ (x : Deployment) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Deployment.underlying go!"Nodes") (PairV #x #y) (Val #(({ x with Nodes' := y } : Deployment)))
-  method_set : go.MethodSetIs Deployment.ty [(go!"Endpoints", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"HealthEndpoints", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"Node", (some (go.signature.Signature [go.int] false [go.int, go.int, go.bool]))), (go!"Stops", (some (go.signature.Signature [] false [(go.GoType.SliceType go.bool)]))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Deployment.ty) [(go!"Endpoints", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"HealthEndpoints", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"Node", (some (go.signature.Signature [go.int] false [go.int, go.int, go.bool]))), (go!"Stops", (some (go.signature.Signature [] false [(go.GoType.SliceType go.bool)]))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  get_Discovery : ∀ (x : Deployment), go.IsGoStepPureDetTagged under (StructFieldGet Deployment.underlying go!"Discovery") #x (Val #(x.Discovery'))
+  set_Discovery : ∀ (x : Deployment) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Deployment.underlying go!"Discovery") (PairV #x #y) (Val #(({ x with Discovery' := y } : Deployment)))
+  get_DiscoveryToken : ∀ (x : Deployment), go.IsGoStepPureDetTagged under (StructFieldGet Deployment.underlying go!"DiscoveryToken") #x (Val #(x.DiscoveryToken'))
+  set_DiscoveryToken : ∀ (x : Deployment) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Deployment.underlying go!"DiscoveryToken") (PairV #x #y) (Val #(({ x with DiscoveryToken' := y } : Deployment)))
+  method_set : go.MethodSetIs Deployment.ty [(go!"DiscoveryService", (some (go.signature.Signature [] false [Deployment.ty]))), (go!"Endpoints", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"HealthEndpoints", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"Node", (some (go.signature.Signature [go.int] false [go.int, go.int, go.bool]))), (go!"Stops", (some (go.signature.Signature [] false [(go.GoType.SliceType go.bool)]))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Deployment.ty) [(go!"DiscoveryService", (some (go.signature.Signature [] false [Deployment.ty]))), (go!"Endpoints", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"HealthEndpoints", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"Node", (some (go.signature.Signature [go.int] false [go.int, go.int, go.bool]))), (go!"Stops", (some (go.signature.Signature [] false [(go.GoType.SliceType go.bool)]))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  DiscoveryService_unfold : MethodUnfold Deployment.ty go!"DiscoveryService" Deployment.DiscoveryService.impl
   Endpoints_unfold : MethodUnfold Deployment.ty go!"Endpoints" Deployment.Endpoints.impl
   HealthEndpoints_unfold : MethodUnfold Deployment.ty go!"HealthEndpoints" Deployment.HealthEndpoints.impl
   Node_unfold : MethodUnfold Deployment.ty go!"Node" Deployment.Node.impl
   Stops_unfold : MethodUnfold Deployment.ty go!"Stops" Deployment.Stops.impl
   String_unfold : MethodUnfold Deployment.ty go!"String" Deployment.String.impl
+  ptr_DiscoveryService_unfold : MethodUnfold (go.GoType.PointerType Deployment.ty) go!"DiscoveryService" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Deployment.ty go!"DiscoveryService"))) (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "$r"))))
   ptr_Endpoints_unfold : MethodUnfold (go.GoType.PointerType Deployment.ty) go!"Endpoints" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Deployment.ty go!"Endpoints"))) (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "$r"))))
   ptr_HealthEndpoints_unfold : MethodUnfold (go.GoType.PointerType Deployment.ty) go!"HealthEndpoints" (LamV "$r"
@@ -2021,13 +2256,19 @@ attribute [instance] Deployment.TypeAssumptions.type_repr
   Deployment.TypeAssumptions.set_Workloads
   Deployment.TypeAssumptions.get_Nodes
   Deployment.TypeAssumptions.set_Nodes
+  Deployment.TypeAssumptions.get_Discovery
+  Deployment.TypeAssumptions.set_Discovery
+  Deployment.TypeAssumptions.get_DiscoveryToken
+  Deployment.TypeAssumptions.set_DiscoveryToken
   Deployment.TypeAssumptions.method_set
   Deployment.TypeAssumptions.ptr_method_set
+  Deployment.TypeAssumptions.DiscoveryService_unfold
   Deployment.TypeAssumptions.Endpoints_unfold
   Deployment.TypeAssumptions.HealthEndpoints_unfold
   Deployment.TypeAssumptions.Node_unfold
   Deployment.TypeAssumptions.Stops_unfold
   Deployment.TypeAssumptions.String_unfold
+  Deployment.TypeAssumptions.ptr_DiscoveryService_unfold
   Deployment.TypeAssumptions.ptr_Endpoints_unfold
   Deployment.TypeAssumptions.ptr_HealthEndpoints_unfold
   Deployment.TypeAssumptions.ptr_Node_unfold
@@ -2056,6 +2297,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   RaftIdOk_unfold : FuncUnfold RaftIdOk [] RaftIdOk.impl
   IdsOk_unfold : FuncUnfold IdsOk [] IdsOk.impl
   WellFormed_unfold : FuncUnfold WellFormed [] WellFormed.impl
+  DiscoveryOk_unfold : FuncUnfold DiscoveryOk [] DiscoveryOk.impl
+  clusterWellFormed_unfold : FuncUnfold clusterWellFormed [] clusterWellFormed.impl
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
@@ -2084,6 +2327,8 @@ attribute [instance] Assumptions.Kind_instance
   Assumptions.RaftIdOk_unfold
   Assumptions.IdsOk_unfold
   Assumptions.WellFormed_unfold
+  Assumptions.DiscoveryOk_unfold
+  Assumptions.clusterWellFormed_unfold
   Assumptions.import_fmt_Assumption
   Assumptions.import_strconv_Assumption
   Assumptions.import_strings_Assumption

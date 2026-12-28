@@ -106,6 +106,25 @@ structure Deployment where
   cfg : ServerCfg
   workloads : List Workload
   nodes : List (List GoString)
+  /-- The members of a second etcd cluster, etcd's discovery service, with which `members` register and learn each
+  other (`--discovery-endpoints`), in place of `--initial-cluster`; empty: none. -/
+  discovery : List Member := []
+  /-- The discovery service's cluster's own token (`token` is the discovery token). -/
+  discoveryToken : GoString := []
+
+/-- **The discovery service's cluster as a deployment** (Go's `Deployment.DiscoveryService`): no workload, auth
+off, no compactor, etcd's default snapshot settings. -/
+def Deployment.discoveryService (d : Deployment) : Deployment where
+  members := d.discovery
+  token := d.discoveryToken
+  cfg := { compactorMode := [], retention := W64 0, snapCount := W64 10000, catchUp := W64 5000, auth := false,
+           corruptCheckTime := W64 0, compactHashCheckTime := W64 0, initialCorruptCheck := false, quota := W64 0 }
+  workloads := []
+  nodes := []
+
+/-- The deployment with its members given their cluster (`--initial-cluster`), not a discovery service. -/
+def Deployment.withoutDiscovery (d : Deployment) : Deployment :=
+  { d with discovery := [], discoveryToken := [] }
 
 /-- Every client machine of the deployment (Go's `Deployment.Node`): its workload, its index among the
 workload's client machines, its address (in the workloads' order, then the index's). -/
@@ -207,7 +226,10 @@ def deploymentLit (d : Deployment) : Expr :=
      fld go!"Workloads" (go.GoType.SliceType deployment.Workload.ty)
        (lit (go.GoType.SliceType deployment.Workload.ty) (d.workloads.map workloadE)),
      fld go!"Nodes" (go.GoType.SliceType (go.GoType.SliceType go.string))
-       (lit (go.GoType.SliceType (go.GoType.SliceType go.string)) (d.nodes.map nodesE))]
+       (lit (go.GoType.SliceType (go.GoType.SliceType go.string)) (d.nodes.map nodesE)),
+     fld go!"Discovery" (go.GoType.SliceType deployment.Member.ty)
+       (lit (go.GoType.SliceType deployment.Member.ty) (d.discovery.map memberE)),
+     fld go!"DiscoveryToken" go.string (Val #d.discoveryToken)]
 
 variable [GoSemanticsFunctions]
 
@@ -235,6 +257,32 @@ then `client.NodeDeployment(d, n)` (`deployment.WellFormed(d)`, then `client.Nod
 def nodeProg (d : Deployment) (n : Nat) : Expr :=
   client.initialize' #() ;;
   App (App (Val (@! client.NodeDeployment)) (deploymentLit d)) (Val #(W64 n))
+
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist in
+/-- **The discovery service's member `i`'s machine's boot program**: `server`'s initialization, then
+`server.MainDiscovery(d, i)` (`deployment.WellFormed(d)`, then `server.MainDeployment` of member `i` of the
+discovery service's cluster), at the first start and after every crash. -/
+def discoveryProg (d : Deployment) (i : Nat) : Expr :=
+  server.initialize' #() ;;
+  App (App (Val (@! server.MainDiscovery)) (deploymentLit d)) (Val #(W64 i))
+
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist in
+/-- **The machine that prepares the discovery service**: `client`'s initialization, then
+`client.MainDiscoverySize(d)` (`deployment.WellFormed(d)`, then it writes the cluster's size, until a write
+succeeds). -/
+def discoverySizeProg (d : Deployment) : Expr :=
+  client.initialize' #() ;;
+  App (Val (@! client.MainDiscoverySize)) (deploymentLit d)
+
+/-- The discovery service's members' machines, with their start states `σd`, in the members' order (none
+without a discovery service). -/
+def discoveryServers (d : Deployment) (σd : List state) : List (Expr × state) :=
+  σd.mapIdx (fun i σ => (discoveryProg d i, σ))
+
+/-- The machine that prepares the discovery service, with its start state `σz`: none without a discovery
+service. -/
+def discoverySize (d : Deployment) (σz : state) : List (Expr × state) :=
+  if d.discovery = [] then [] else [(discoverySizeProg d, σz)]
 
 /-- The members' machines, with their start states `σs`, in the members' order. -/
 def servers (d : Deployment) (σs : List state) : List (Expr × state) :=

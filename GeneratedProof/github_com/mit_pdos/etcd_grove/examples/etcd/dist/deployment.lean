@@ -412,6 +412,8 @@ noncomputable instance Deployment_typed_pointsto :
     "Cfg" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Cfg" l) v.Cfg' dq ∗
     "Workloads" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Workloads" l) v.Workloads' dq ∗
     "Nodes" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Nodes" l) v.Nodes' dq ∗
+    "Discovery" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Discovery" l) v.Discovery' dq ∗
+    "DiscoveryToken" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"DiscoveryToken" l) v.DiscoveryToken' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -498,6 +500,38 @@ noncomputable instance Deployment_access_store_Nodes (l : Loc) (v : github_com.m
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Nodes" l) v.Nodes' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Nodes" l) Nodes' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Nodes' := Nodes' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Deployment_access_load_Discovery (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Discovery" l) v.Discovery' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Discovery" l) v.Discovery' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Deployment_access_store_Discovery (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment) (Discovery' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Discovery" l) v.Discovery' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"Discovery" l) Discovery' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Discovery' := Discovery' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Deployment_access_load_DiscoveryToken (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"DiscoveryToken" l) v.DiscoveryToken' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"DiscoveryToken" l) v.DiscoveryToken' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Deployment_access_store_DiscoveryToken (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment) (DiscoveryToken' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"DiscoveryToken" l) v.DiscoveryToken' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment go!"DiscoveryToken" l) DiscoveryToken' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DiscoveryToken' := DiscoveryToken' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

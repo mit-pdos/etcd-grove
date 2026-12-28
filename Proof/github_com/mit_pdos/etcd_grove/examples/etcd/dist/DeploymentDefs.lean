@@ -400,10 +400,22 @@ def Deployment.Encodes (t : Deployment) (d : etcd_dist.Deployment) : Prop :=
 
 end typed
 
-/-- **A deployment's Go value is well formed**: it encodes a well-formed typed deployment (what Go's
-`deployment.WellFormed` returning `nil` is to mean). -/
-def Deployment.WellFormed (d : Deployment) : Prop :=
+/-- **A deployment's cluster and workloads are well formed** (Go's `clusterWellFormed`): it encodes a well-formed
+typed deployment. -/
+def Deployment.ClusterWellFormed (d : Deployment) : Prop :=
   ∃ t : typed.Deployment, t.Encodes d ∧ t.WellFormed
+
+/-- **The discovery service, if any** (Go's `deployment.DiscoveryOk`): its cluster is well formed on its own and
+shares no address with the deployment's machines; and the deployment's token, part of the keys the members register
+under, is a plain name. -/
+def Deployment.DiscoveryOk (d : Deployment) : Prop :=
+  d.discovery ≠ [] →
+    d.discoveryService.ClusterWellFormed ∧ typed.nameOk d.token = true ∧
+    ∀ a ∈ d.discovery.flatMap Member.addrs, a ∉ d.members.flatMap Member.addrs ++ d.nodes.flatten
+
+/-- **A deployment's Go value is well formed** (what Go's `deployment.WellFormed` returning `nil` is to mean). -/
+def Deployment.WellFormed (d : Deployment) : Prop :=
+  d.ClusterWellFormed ∧ d.DiscoveryOk
 
 /-- The addresses a deployment listens on: every member's (`Member.addrs`), then every client
 machine's (the orchestrators listen nowhere). -/
@@ -418,7 +430,7 @@ theorem typed.Deployment.addrs_encodes {t : typed.Deployment} {d : etcd_dist.Dep
 /-- A well-formed deployment's addresses are valid and distinct. -/
 theorem Deployment.WellFormed.addrs {d : Deployment} (h : d.WellFormed) :
     d.addrs.Nodup ∧ ∀ a ∈ d.addrs, Net.addrOk a = true := by
-  obtain ⟨t, he, hw⟩ := h
+  obtain ⟨⟨t, he, hw⟩, -⟩ := h
   have e := typed.Deployment.addrs_encodes he
   rw [← e]
   exact ⟨hw.2.2.2.2.1, hw.2.2.2.1⟩
@@ -426,12 +438,12 @@ theorem Deployment.WellFormed.addrs {d : Deployment} (h : d.WellFormed) :
 /-- **A well-formed deployment's corruption check periods are not negative** (#99 boot2; `ServerCfg.Encodes`'s). -/
 theorem Deployment.WellFormed.checkPeriods {d : Deployment} (h : d.WellFormed) :
     0 ≤ sint.Z d.cfg.corruptCheckTime ∧ 0 ≤ sint.Z d.cfg.compactHashCheckTime := by
-  obtain ⟨t, he, -⟩ := h
+  obtain ⟨⟨t, he, -⟩, -⟩ := h
   exact ⟨he.2.2.1.2.2.2.2.1, he.2.2.1.2.2.2.2.2.1⟩
 
 /-- **A well-formed deployment's quota is at most 8 GiB** (#102 item 16). -/
 theorem Deployment.WellFormed.quota_le {d : Deployment} (h : d.WellFormed) : sint.Z d.cfg.quota ≤ 8 * 2 ^ 30 := by
-  obtain ⟨t, he, hw⟩ := h
+  obtain ⟨⟨t, he, hw⟩, -⟩ := h
   have hs : t.cfg.Supported := hw.2.2.2.2.2.2.2.2.2.2.2.2.1
   rw [he.2.2.1.2.2.2.2.2.2]
   exact_mod_cast hs.2.2.2.2.2
@@ -441,7 +453,7 @@ valid (`nameOk`) and of at most `maxNameLen` bytes. -/
 theorem Deployment.WellFormed.members {d : Deployment} (h : d.WellFormed) :
     d.members ≠ [] ∧ (d.members.map Member.name).Nodup ∧ (∀ m ∈ d.members, typed.nameOk m.name = true) ∧
       d.members.length ≤ typed.maxMembers ∧ ∀ m ∈ d.members, m.name.length ≤ typed.maxNameLen := by
-  obtain ⟨t, he, hw⟩ := h
+  obtain ⟨⟨t, he, hw⟩, -⟩ := h
   have hm : t.members = d.members := he.1
   obtain ⟨h1, h2, h3, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h18, h19, -⟩ := hw
   rw [← hm]
@@ -451,7 +463,7 @@ theorem Deployment.WellFormed.members {d : Deployment} (h : d.WellFormed) :
 `math.MaxUint64 - 1`, which raft's `Config.validate` refuses). -/
 theorem Deployment.WellFormed.idsRaft {d : Deployment} (h : d.WellFormed) :
     ∀ id ∈ d.ids, id ≠ W64 18446744073709551615 ∧ id ≠ W64 18446744073709551614 := by
-  obtain ⟨t, he, hw⟩ := h
+  obtain ⟨⟨t, he, hw⟩, -⟩ := h
   have e : t.ids = d.ids := by
     simp only [typed.Deployment.ids, Deployment.ids, he.1, he.2.1]
   rw [← e]
@@ -466,7 +478,7 @@ theorem Deployment.WellFormed.urlBounds {d : Deployment} (h : d.WellFormed) :
       [go!"http://" ++ m.client].length ≤ etcdURLCountMax ∧
       (go!"http://" ++ m.peer).length ≤ etcdURLLenMax ∧
       (go!"http://" ++ m.client).length ≤ etcdURLLenMax := by
-  obtain ⟨t, he, hw⟩ := h
+  obtain ⟨⟨t, he, hw⟩, -⟩ := h
   have e := typed.Deployment.addrs_encodes he
   have hm : t.members = d.members := he.1
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, haddr, -⟩ := hw

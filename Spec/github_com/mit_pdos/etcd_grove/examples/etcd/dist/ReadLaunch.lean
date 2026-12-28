@@ -43,6 +43,7 @@ structure Plan [GooseExts] where
 
 def Plan.enabled [GooseExts] (r : Plan) (d : Deployment) : Prop :=
   d.cfg.auth = false ∧ Net.addrOk r.addr = true ∧ r.addr ∉ d.addrs ∧
+  r.addr ∉ d.discovery.flatMap Member.addrs ∧
   r.addr.length ≤ typed.maxLen ∧ 0 < r.count ∧
   ∃ w ∈ d.workloads, w.kind = W64 0 ∧ (r.count : Int) ≤ sint.Z w.clients
 

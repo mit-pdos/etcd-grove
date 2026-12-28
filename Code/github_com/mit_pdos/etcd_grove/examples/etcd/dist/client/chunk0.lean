@@ -468,6 +468,12 @@ noncomputable def checkCompactRev [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def RunPutGet [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunPutGet"
 
+noncomputable def discoverySizeKey [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.discoverySizeKey"
+
+noncomputable def MainDiscoverySize [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.MainDiscoverySize"
+
 noncomputable def durableKey [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.durableKey"
 

@@ -28,6 +28,13 @@ or has an unrecovered panic**. Each client panics if its check fails, so no chec
   Lz is absent in the state of that empty Get. The theorem makes no separate assertion
   about the disappearance of `z/lease` after expiry.
 
+**How the cluster starts**: each member is given the cluster (`--initial-cluster`), or, when the deployment has
+`discovery` members, only the addresses of a second etcd cluster on machines of its own, which may crash and
+restart too (`discoveryServers`): etcd's discovery service, where each member registers itself and learns the
+others. One more machine that never crashes writes the cluster's size there (`discoverySize`), as etcd's operator
+does; a member that starts before that ends with etcd's error. The discovery service has no check of its own: the
+workloads' checks are made on the cluster that results. Not covered: discovery through DNS (`--discovery-srv`).
+
 **The two bounds** (`Robust`'s; `TopLevelDefs.lean`, `notes/etcd-dist-plan.md` §14):
 - `etcdThreads = 2 ^ 28`, a bound on the execution (one where a machine reaches `2 ^ 28` live threads is
   covered up to the configuration before): the server's and clients' specs cap their thread pools by it;
@@ -160,17 +167,22 @@ def etcd_robust.spec : Prop :=
     (d : Deployment)
     -- bootstrap's log at Go's peers and contexts; the environment and workload assumptions not yet discharged
     (boot : List LogEntry) (Hbf : BootFacts d boot)
+    -- the same of the discovery service's cluster, if there is one
+    (dboot : List LogEntry) (Hdbf : d.discovery ≠ [] → BootFacts d.discoveryService dboot)
     (Henv : EtcdEnv d)
     -- the machines' start states: members, orchestrators, client machines
     (σs σc σn : List state) (g : GlobalState)
+    -- the discovery service's members and the machine that prepares it (unused without a discovery service)
+    (σd : List state) (σz : state)
+    (Hσd : σd.length = d.discovery.length ∧ ∀ p ∈ d.discovery.zip σd, ServerStart p.1 p.2) (Hσz : ClientStart σz)
     (plan : Option readlaunch.Plan) (Hplan : readlaunch.starts plan)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
     -- initial-state assumption: `ETCD_VERIFY` unset or empty on every member (its value enables no check)
-    (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
+    (HEnv : ∀ σ ∈ σs ++ σd, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
-    (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn ++ σd ++ [σz], (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, which
     -- the programs' check of the deployment computes the member ids with, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
@@ -180,7 +192,8 @@ def etcd_robust.spec : Prop :=
     -- 1.21's rules and redirects with `301`, which the models of the members' peer mux do not describe;
     -- `net.http.godebugHttpmuxgo121`, the setting's opaque text)
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
-    RobustWithAssumption etcdEnvAssumption (servers d σs) (readlaunch.programs d σc σn plan) g
+    RobustWithAssumption etcdEnvAssumption (servers d σs ++ discoveryServers d σd)
+      (readlaunch.programs d σc σn plan ++ discoverySize d σz) g
       (threads := etcdThreads) (bound := etcdSteps)
 
 /-- **`etcd_safe_nocrash`** (the interim milestone): `etcd_safe`'s deployment with no
@@ -192,16 +205,21 @@ def etcd_robust_nocrash.spec : Prop :=
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     (d : Deployment)
     (boot : List LogEntry) (Hbf : BootFacts d boot)
+    -- the same of the discovery service's cluster, if there is one
+    (dboot : List LogEntry) (Hdbf : d.discovery ≠ [] → BootFacts d.discoveryService dboot)
     (Henv : EtcdEnv d)
     (σs σc σn : List state) (g : GlobalState)
+    -- the discovery service's members and the machine that prepares it (unused without a discovery service)
+    (σd : List state) (σz : state)
+    (Hσd : σd.length = d.discovery.length ∧ ∀ p ∈ d.discovery.zip σd, ServerStart p.1 p.2) (Hσz : ClientStart σz)
     (plan : Option readlaunch.Plan) (Hplan : readlaunch.starts plan)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
     -- initial-state assumption: `ETCD_VERIFY` unset or empty on every member (its value enables no check)
-    (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
+    (HEnv : ∀ σ ∈ σs ++ σd, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
-    (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn ++ σd ++ [σz], (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, which
     -- the programs' check of the deployment computes the member ids with, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
@@ -211,7 +229,8 @@ def etcd_robust_nocrash.spec : Prop :=
     -- 1.21's rules and redirects with `301`, which the models of the members' peer mux do not describe;
     -- `net.http.godebugHttpmuxgo121`, the setting's opaque text)
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
-    RobustWithAssumption etcdEnvAssumption [] (servers d σs ++ readlaunch.programs d σc σn plan) g (threads := etcdThreads)
+    RobustWithAssumption etcdEnvAssumption []
+      (servers d σs ++ discoveryServers d σd ++ readlaunch.programs d σc σn plan ++ discoverySize d σz) g (threads := etcdThreads)
       (bound := etcdSteps)
 
 end etcd_dist
