@@ -12,6 +12,8 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateU
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalAreaFree
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
 
 @[expose] public section
@@ -33,10 +35,13 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The WAL part of a first start at the area `a`, without the area's disk fragment and crash token**
-(`bootFs.walPart` at `walAreaFreshAK a`): what a client of `wal.Create.specSrv` that keeps those hands on. -/
+(`bootFs.walPart` at `walAreaFreshFree a`): what a client of `wal.Create.specSrv` that keeps those hands on.
+(zp3-walcreate, 2026-12-28; ledger "`wal.Create.specSrv` was not provable") The area's WAL name free (`walAreaFreshAK`
+until then), as `Exist`'s `false` and `Discard`'s success leave it, and the file system does not fail: what `Create`
+succeeds from. -/
 def bootFs.walPartK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) : IProp GF :=
-  iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ walAreaFreshAK a (srvWalDirOf cfg.DataDir') ∗
-    ⌜∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r⌝)
+  iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ walAreaFreshFree a (srvWalDirOf cfg.DataDir') ∗
+    ⌜(∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r) ∧ @Fs.FsNoErr a.ext⌝)
 
 /-- **`wal.Create.specSrv`'s two client updates** at the area `a` and the metadata `walMetaEnc id cid`, verbatim: the
 rename's (`walCreateX`, #92 R1) and `pdir.Close`'s success (crash-aware). -/
@@ -63,16 +68,14 @@ def wal.plainQ1 (a : WalA GF) (md : List w8) (i : Nat) : IProp GF :=
 def wal.plainQ2 (a : WalA GF) (h : WalH GF) : IProp GF :=
   iprop(walHistH h [] true ∗ (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)))
 
-/-- **The plain client's updates from the fresh area** (until (S1) `createSrv_pre`, private to
-`bootstrapNewWAL.wp_proof`): the rename's from `walAbsent` (`walAreaFreshA_iffK`), the end update from `Q1 i` and the
-crash token. -/
-theorem wal.createUs_plain (a : WalA GF) (dir : GoString) (id cid : w64) :
-    walAreaFreshA a dir ⊢ walAreaFreshAK a dir ∗
+/-- **The plain client's updates** (until (S1) `createSrv_pre`, private to `bootstrapNewWAL.wp_proof`): the rename's
+from `walAbsent`, the end update from `Q1 i` and the crash token. -/
+theorem wal.createUs_plain (a : WalA GF) (id cid : w64) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+     iprop(WalFs.walCrashTok ∗ WalFs.walAbsent a.dir)) ⊢
       wal.createUs a id cid (wal.plainQ1 a (walMetaEnc id cid)) (wal.plainQ2 a) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iintro Ha
-  icases (walAreaFreshA_iffK a dir).1 $$ Ha with ⟨Hk, Hct, Hab⟩
-  iframe Hk
+  iintro ⟨Hct, Hab⟩
   iunfold wal.createUs
   isplitl [Hab]
   · iapply walCreateX_of_au
@@ -130,19 +133,36 @@ theorem wal.createUs_plain (a : WalA GF) (dir : GoString) (id cid : w64) :
       unfold wal.plainQ2
       iframe Hh Hct
 
-/-- **`bootFs.walPart` is `bootFs.walPartK` with the plain client's updates.** -/
-theorem bootFs.walPart_split (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64) :
-    bootFs.walPart (GF := GF) cfg ⊢ ∃ a : WalA GF, bootFs.walPartK cfg a ∗
-      wal.createUs a id cid (wal.plainQ1 a (walMetaEnc id cid)) (wal.plainQ2 a) := by
-  iintro Hwp
+/-- **The file system of a WAL area does not fail** when the program's does not: the area's instances are the program's
+(`HasExt.sem_eq`). -/
+theorem walA_fsNoErr [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [hne : backend.FsNoErrAll]
+    (a : WalA GF) : @Fs.FsNoErr a.ext := by
+  have hamb := (‹HasExt Fs.fsExt›).sem_eq
+  obtain ⟨ext, semOk, has, Wg, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩ := a
+  have hS := hamb.symm.trans has.sem_eq
+  subst hS
+  obtain ⟨S, hi, hp, h1, h2⟩ := hne.ok
+  exact ⟨S, hi, h1, h2, hp⟩
+
+/-- **`bootFs.walPart` is `bootFs.walPartK` with the plain client's updates**, at a program step (the WAL name is free
+as no WAL is in the directory, `walAreaFreshA_free`), where the file system does not fail. -/
+theorem bootFs.walPart_split [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [backend.FsNoErrAll]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64) :
+    ⊢ bootFs.walPart (GF := GF) cfg -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ∃ a : WalA GF, bootFs.walPartK cfg a ∗
+        wal.createUs a id cid (wal.plainQ1 a (walMetaEnc id cid)) (wal.plainQ2 a) := by
+  iintro Hwp Hnc
   iunfold bootFs.walPart at Hwp
   icases Hwp with ⟨%Hwd, %a, Hwa, %Hgeo⟩
-  icases wal.createUs_plain a _ id cid $$ Hwa with ⟨Hk, Hus⟩
+  imod walAreaFreshA_free a _ $$ Hwa Hnc with ⟨Hnc, Hk, Hct⟩
+  imodintro
+  iframe Hnc
   iexists a
-  iframe Hus
-  iunfold bootFs.walPartK
-  iframe Hk
-  ipureintro; exact ⟨Hwd, Hgeo⟩
+  isplitl [Hk]
+  · iunfold bootFs.walPartK
+    iframe Hk
+    ipureintro; exact ⟨Hwd, Hgeo, walA_fsNoErr a⟩
+  iapply wal.createUs_plain a id cid $$ Hct
 
 /-- **The plain client's opened WAL is `wal.bootOk`** (`wal.bootOkL_bundle`). -/
 theorem wal.bootOkQ_plain (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64) (w : Loc)

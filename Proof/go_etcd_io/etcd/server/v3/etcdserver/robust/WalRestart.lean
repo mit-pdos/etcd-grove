@@ -850,7 +850,8 @@ def walWinTag (ic : w64 × w64) (w : WalAbs) (o : Option WalDur) : Prop :=
   view the unnamed WAL of metadata `md`: the directory's fragment at `i` holds no WAL or `Exist`'s `false` view
   (`wal.ExistFalseOk`), nothing saved, clean if any: `Create`'s rename may run; at `ic.1 = 1` there is a WAL (`o ≠ none`:
   `Exist`'s update pins so when its view is a WAL, which `Exist` may still answer `true` on; #92 tornwin stage 2: at
-  every `ic.1 ≠ 0`, so that the window's tags `ic.1 = 2` hold a WAL);
+  every `ic.1 ≠ 0`, so that the window's tags `ic.1 = 2` hold a WAL), and (zp3-walcreate, 2026-12-28) at `ic.1 = 0` none
+  (`Exist`'s `(0, 0)`, `Discard`'s end `(0, 1)`: the WAL's name is then free, `walStoreF_free`);
 - `b = false`, **renamed**, at `w = .made (walMetaEnc ic.1 ic.2) [] 0`: `Create`'s rename committed, the fresh WAL
   `walDurFresh` at `i`, clean: `Create`'s end update may run.
 (H7-tornstore, 2026-12-09) At `b = true` the WAL may also be unnamed and not clean at the window's tag (`walWinTag`):
@@ -859,7 +860,7 @@ def walFreshPin (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   match b with
   | true => iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗
-      ⌜walCheckedW w o ∧ wal.ExistFalseOk o ∧ (∀ d, o = some d → walNoWriteD d) ∧ (ic.1 ≠ W64 0 → o ≠ none)⌝ ∗
+      ⌜walCheckedW w o ∧ wal.ExistFalseOk o ∧ (∀ d, o = some d → walNoWriteD d) ∧ (ic.1 ≠ W64 0 ↔ o ≠ none)⌝ ∗
       (⌜o = none⌝ ∨ (WalFs.walCleanI a.dir i ∗ ⌜∀ d, o = some d → walNoSaveD d⌝) ∨ ⌜walWinTag ic w o⌝))
   | false => iprop(⌜w = .made (walMetaEnc ic.1 ic.2) [] 0⌝ ∗
       WalFs.walDiskAtI a.dir i (walDurFresh (walMetaEnc ic.1 ic.2)) ∗ WalFs.walCleanI a.dir i)

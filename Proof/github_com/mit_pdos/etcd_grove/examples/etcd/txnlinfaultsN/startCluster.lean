@@ -108,6 +108,7 @@ theorem memberPres_of (N : Nat) (tok : GoString) (ms0 : List GMember) (ps : List
       iapply BigSepL.bigSepL_cons.2
       isplitl [Hbp1 Hb1 Hf1]
       · iunfold memberPre
+        ihave Hbp1 := etcdstart.bootPremiseF_of iprop(emp) $$ Hbp1
         iframe
         iapply Hnet
       iapply (ih gs (gs.map (·.id)) rfl (by simpa using hlen)) $$ Hbp Hnet Hb Hf

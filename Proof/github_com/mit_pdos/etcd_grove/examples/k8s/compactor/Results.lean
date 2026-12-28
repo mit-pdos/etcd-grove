@@ -50,7 +50,7 @@ theorem k8s_compactor_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   k8s_compactor.wp_Main
 
 /-- **`MainPartition` does not panic** (`MainLinked.lean`'s `k8s_compactor.wp_MainPartition`). -/
-theorem k8s_compactor_MainPartition [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem k8s_compactor_MainPartition [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [backend.FsNoErrAll] :
     k8s_compactor.MainPartition.spec (GF := GF) (hG := hG) :=
   k8s_compactor.wp_MainPartition
 

@@ -45,12 +45,12 @@ theorem bootstrapNewWAL.wp_proof
   intro cfg c bc dq dqc cid Hnf a Q1 Q2
   wp_start as ⟨#Hzlg, Hwp, Hus, Hc, Hcid⟩
   iunfold bootFs.walPartK at Hwp
-  icases Hwp with ⟨%Hwd, Hwa, %Hgeo⟩
+  icases Hwp with ⟨%Hwd, Hwa, %Hgeo, %Hne⟩
   -- the area's pure facts and (AR-10 graceful rows, 2026-12-03) its persistent part, for the share `Create` gives back
-  iunfold walAreaFreshAK at Hwa
+  iunfold walAreaFreshFree at Hwa
   icases Hwa with ⟨%Hfa, #Hao, Hwa⟩
-  ihave Hwa : walAreaFreshAK a (srvWalDirOf cfg.DataDir') $$ [Hwa]
-  · iunfold walAreaFreshAK
+  ihave Hwa : walAreaFreshFree a (srvWalDirOf cfg.DataDir') $$ [Hwa]
+  · iunfold walAreaFreshFree
     iframe Hwa Hao
     ipureintro; exact Hfa
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)
@@ -85,7 +85,7 @@ theorem bootstrapNewWAL.wp_proof
   rw [Hwd]
   -- (hNS H7, S1) the two updates, the caller's
   iunfold wal.createUs at Hus
-  wp_apply (hCreate cfg.Logger' (srvWalDirOf cfg.DataDir') md bc.nodeID' cid a Q1 Q2) $$ [Hwa Hus]
+  wp_apply (hCreate cfg.Logger' (srvWalDirOf cfg.DataDir') md bc.nodeID' cid a Q1 Q2 Hne) $$ [Hwa Hus]
     as %w %err ⟨%Herr, %h, ⟨%Hhw, %Hha, %Hhd⟩, Hwo, Hmi, Hpr, HQ2, Hpc⟩
   · iframe Hwa Hus; try iframe #
   subst Herr

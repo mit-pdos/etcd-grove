@@ -133,7 +133,7 @@ theorem walPhC_win (a : WalA GF) (j : Nat) (w : WalAbs) (d : WalDur)
   · iexact Hd
   isplitr
   · ipureintro
-    refine ⟨?_, Or.inr ⟨_, rfl, hd.1.1, rfl⟩, fun d' h' => by cases h'; exact hd.1, fun _ h => by cases h⟩
+    refine ⟨?_, Or.inr ⟨_, rfl, hd.1.1, rfl⟩, fun d' h' => by cases h'; exact hd.1, ⟨fun _ h => (by cases h), fun _ => (by decide)⟩⟩
     rcases hw with rfl | ⟨md, rfl⟩
     · exact Or.inl rfl
     · exact Or.inr ⟨md, _, rfl, rfl, hd.2 md rfl⟩
@@ -154,7 +154,7 @@ theorem walPhC_winView (a : WalA GF) (j : Nat) (w : WalAbs) :
   iintro ⟨%o, Hd, %ho, #Hcl⟩
   obtain ⟨hcw, hef, hns, hic⟩ := ho
   cases o with
-  | none => exact absurd rfl (hic (by decide))
+  | none => exact absurd rfl (hic.1 (by decide))
   | some d =>
     iexists d
     iunfold WalFs.walDiskAtI

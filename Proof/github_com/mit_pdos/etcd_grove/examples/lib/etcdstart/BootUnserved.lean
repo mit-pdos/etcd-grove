@@ -84,17 +84,17 @@ theorem bootstrapContractF_of_specUnserved [ThreadBoundLe GF (2 ^ 29)] [ReceiptB
       (bootGo.ctxs U cfg.InitialClusterToken') bl ∧ γ.boot = LogEntry.toEntries bl 0)
     (hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken') :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
-      bootstrapContractF (addrsFree addrs) cfg U γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
+      bootstrapContractFAt true (addrsFree addrs) cfg U γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
         (bootGo.dir U cfg.InitialClusterToken') := by
   iintro #Hpkg
-  iunfold bootstrapContractF
+  iunfold bootstrapContractFAt
   imodintro
-  iintro %Lk %Ir %rd %Φ !> ⟨HR, Hpre⟩ HΦ
+  iintro %Lk %Ir %Φ !> ⟨HR, Hpre⟩ HΦ
   icases Hpre with ⟨-, %Hpure, Hrest⟩
   have hnf : cfg.UnsafeNoFsync' = false := by
     obtain ⟨⟨-, -, -, -, -, -, h, -⟩, -⟩ := Hpure; exact h
   obtain ⟨h1, hpeer, hcl, hhosts⟩ := hsh
-  iapply (hb hC cfg U γ N Lk Ir rd addrs h1 hpeer hcl hhosts hlit hnf hidr hune hplain hfips hiok hvs hbl hmem) $$ [HR Hrest] HΦ
+  iapply (hb hC cfg U γ N Lk Ir true addrs h1 hpeer hcl hhosts hlit hnf hidr hune hplain hfips hiok hvs hbl hmem) $$ [HR Hrest] HΦ
   iunfold addrsFree at HR
   iframe HR
   isplitr
