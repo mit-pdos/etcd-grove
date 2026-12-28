@@ -330,7 +330,7 @@ theorem pbRangeResponseLocalT_repSat : (pbRangeResponseLocalT (GF := GF)).RepSat
   iframe HK Hsl Hkvs
 
 /-! `pbPutRequestT` needs no registration (K-a2, 2026-12-28; until then the axiom `pbPutRequestT_reg`): grpc may use it because it
-is proved to be protobuf's codec, `pbPutRequestT_ok` (`PutCodecLinked.lean`). -/
+is proved to be protobuf's codec, `pbPutRequestT_ok` (`MsgCodecLinked.lean`). -/
 
 end defs
 

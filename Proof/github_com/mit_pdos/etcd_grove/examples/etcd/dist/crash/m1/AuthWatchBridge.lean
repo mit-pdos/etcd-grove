@@ -202,9 +202,9 @@ theorem watchRun_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     (mh : val) (srv : GoInterface) (sics : List GoFunc) :
     readBridge γa (Γ.au mid) Γ.kv ∗ floorLive (Γ.au mid) Γ.kv γa ∗ R1Upd γa Γ.cl ∗
       □ (srvTLSId R.s -∗ False) ∗ watchSrvAtVOn (memberView Γ γa) mid R W ∗
-      grpcStreamRunOk (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) mh srv sics
+      grpcStreamRunOk (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) mh srv sics
         (v3rpc.watchUp R) (fun md => v3rpc.watchSpec R W (auth.mdTokenOf md)) ⊢
-      grpcStreamRunOk (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) mh srv sics
+      grpcStreamRunOk (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) mh srv sics
         (watchUpVOn Γ mid) (watchSendSpec Γ mid) := by
   unfold grpcStreamRunOk
   iintro ⟨#Hb, #Hl, #Ht, #Hm, #Hw, #Hrun⟩ !> %γ %Dn %ci %cd %st %info Hspec HT Hlc Hst Hraw
@@ -213,7 +213,7 @@ theorem watchRun_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
   icases Hspec with ⟨%md, #Hmd, #Hdn⟩
   iunfold watchSendSpec at Hdn
   let D := v3rpc.watchDn γ R W (auth.mdTokenOf md)
-  ihave #Hraw' := rawWatchStream_live (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse)
+  ihave #Hraw' := rawWatchStream_live (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse)
       st γ ci cd (watchUpVOn Γ mid) (v3rpc.watchUp R) Dn D $$ [Hraw]
   · iframe Hraw
     isplitr

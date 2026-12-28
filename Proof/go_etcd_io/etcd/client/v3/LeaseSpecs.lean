@@ -20,6 +20,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerKVOn
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseTimeToLive_Handler
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseLeases_Handler
+public import Proof.go_etcd_io.etcd.client.v3.LeaseSpecsPlain
 
 @[expose] public section
 
@@ -87,7 +88,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 spec is `etcdLeaseTTLSpecMdW`, over the models alone, what a service table holds; this is its form
 at the message types). -/
 def etcdLeaseTTLSpecMd (T R : IProp GF) (E : apply.AEnv GF) (γl : GName) :
-    GrpcSpecMd (GF := GF) pbLeaseTimeToLiveRequest pbLeaseTimeToLiveResponse :=
+    GrpcSpecMd (GF := GF) pbLeaseTimeToLiveRequestU pbLeaseTimeToLiveResponse :=
   etcdLeaseTTLSpecMdW T R E γl
 
 end specsMd
@@ -127,7 +128,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 spec is `etcdLeaseLeasesSpecMdW`, over the models alone, what a service table holds; this is its
 form at the message types). -/
 def etcdLeaseLeasesSpecMd (T : IProp GF) (E : apply.AEnv GF) (γl : GName) :
-    GrpcSpecMd (GF := GF) pbLeaseLeasesRequest pbLeaseLeasesResponse :=
+    GrpcSpecMd (GF := GF) pbLeaseLeasesRequestU pbLeaseLeasesResponse :=
   etcdLeaseLeasesSpecMdW T E γl
 
 end specsMd

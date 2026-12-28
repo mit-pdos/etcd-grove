@@ -20,6 +20,7 @@ public import Proof.go_etcd_io.etcd.client.v3.AuthUserAddCodec
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserAddRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleGrantPermissionRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreezeTxn
+public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 
 @[expose] public section
 

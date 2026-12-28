@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.watchClient__Watch
 public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__NewStream
 public import Proof.go_etcd_io.etcd.client.v3.EtcdNewStream
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchReqCodec
 
 @[expose] public section
 
@@ -32,7 +33,8 @@ theorem watchClient.Watch.wp_proof
     (wp_Send : grpc.GenericClientStream.Send.spec (GF := GF) (hG := hG))
     (wp_Recv : grpc.GenericClientStream.Recv.spec (GF := GF) (hG := hG))
     (wp_CloseSend : grpc.GenericClientStream.CloseSend.spec (GF := GF) (hG := hG))
-    (wp_Context : grpc.GenericClientStream.Context.spec (GF := GF) (hG := hG)) :
+    (wp_Context : grpc.GenericClientStream.Context.spec (GF := GF) (hG := hG))
+    (hReq : streamReqOk (v3rpc.pbWatchRequestT (GF := GF))) (hRep : streamRepOk (v3rpc.pbWatchResponseT (GF := GF))) :
     watchClient.Watch.spec (GF := GF) (hG := hG) := by
   intro wc conn addrs ics Up Spec ctx cd om opts vs
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hstr, #Hdesc, #Hctx, #Hom, #Hopts, #Hok⟩
@@ -70,7 +72,7 @@ theorem watchClient.Watch.wp_proof
   wp_bind (App (App (App (App (Val _) _) _) _) _)
   ihave #Hok3 := streamCallOptsOk_of ([sm] ++ vs) $$ Hok2
   have hNS := etcdNewStream_of wp_NewStream conn addrs ics go!"/etcdserverpb.Watch/Watch"
-    v3rpc.pbWatchRequestT v3rpc.pbWatchResponseT v3rpc.pbWatchRequestT_ok v3rpc.pbWatchResponseT_ok
+    v3rpc.pbWatchRequestT v3rpc.pbWatchResponseT hReq hRep
     Up Spec ctx cd om
   simp only [v3rpc.pbWatchRequestT, v3rpc.pbWatchResponseT] at hNS
   iapply (hNS _ copts ([sm] ++ vs) (levelTok 0)) $$ [Hlt]
@@ -96,7 +98,7 @@ theorem watchClient.Watch.wp_proof
     wp_auto
     iStructNamed «$r0»
     ipersist ClientStream
-    ihave #Hw := cliBidiStreamIs_of_raw (GF := GF) (Req := v3rpc.pbWatchRequest)
+    ihave #Hw := cliBidiStreamIs_of_raw (GF := GF) (Req := v3rpc.pbWatchRequestU)
       (Rep := v3rpc.pbWatchResponse) etcdserverpb.WatchRequest etcdserverpb.WatchResponse
       wp_Send wp_Recv wp_CloseSend wp_Context «$r0_ptr» cs γ Up
       (fun a md => iprop(⌜a ∈ addrs⌝ ∗ clientAttemptMd conn om md)) Dn cd' clientRes $$ [ClientStream]

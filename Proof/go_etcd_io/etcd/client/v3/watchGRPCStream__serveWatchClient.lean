@@ -7,6 +7,7 @@ module
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__serveWatchClient
 public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIface
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchStreamU
 
 @[expose] public section
 

@@ -428,11 +428,10 @@ theorem pbWatchRequestU_send_progress (l : Loc) :
     watchReqLit l .progress ⊢ |={⊤}=> (pbWatchRequestU (GF := GF)).send l .progress :=
   pbWatchRequestU_send_intro l .progress (by rw [pbWatchRequestU_wireLen_progress]; decide)
 
-/-- **(R2) Reader**: a received request is the server's view `watchReqRecv` (the restated `recv`, the
+/-- **(R2) Reader**: a decoded request is the server's view `watchReqRecv` (the restated `recv`, the
 decoded object as `watchReqSrv`, read by #37's E5/E6: a create member owned). -/
-theorem pbWatchRequestU_recv_view (l : Loc) (m : WatchReqM) :
-    (pbWatchRequestU (GF := GF)).recv l m ⊢ |={⊤}=> watchReqRecv l m := by
-  show watchReqRecvU l m ⊢ _
+theorem watchReqRecvU_view (l : Loc) (m : WatchReqM) :
+    watchReqRecvU (GF := GF) l m ⊢ |={⊤}=> watchReqRecv l m := by
   unfold watchReqRecvU
   iintro ⟨%c, Hs, %Hc⟩
   obtain ⟨hw, hb⟩ := Hc
@@ -527,6 +526,79 @@ theorem pbWatchRequestU_recv_view (l : Loc) (m : WatchReqM) :
     iexists w
     iframe HW
     ipureintro; exact Hiv.1
+
+/-- **(R2) Reader**: a received request is the server's view `watchReqRecv`. -/
+theorem pbWatchRequestU_recv_view (l : Loc) (m : WatchReqM) :
+    (pbWatchRequestU (GF := GF)).recv l m ⊢ |={⊤}=> watchReqRecv l m := by
+  show watchReqRecv l m ⊢ _
+  iintro H; imodintro; iexact H
+
+/-- The server's view reads only the wire part. -/
+theorem watchReqRecv_wire (l : Loc) (m : WatchReqM) :
+    watchReqRecv (GF := GF) l (watchReqWire m) = watchReqRecv l m := by
+  cases m <;> rfl
+
+open Iris.ProofMode in
+/-- **The restated watch request model is protobuf's codec at `pbWatchReqC` on its wire part** (no
+hypothesis: the sender's and the receiver's copies are owned). -/
+theorem pbWatchRequestU_codecAtW :
+    (pbWatchRequestU (GF := GF)).CodecAtW watchReqWire watchReqEnc EtcdPb.pbWatchReqC
+      EtcdPb.pbWatchReqO watchReqToW := by
+  refine ⟨rfl, ?_, ?_, ?_, ?_, ?_⟩
+  · -- soundness
+    rintro w bs ⟨c, rfl, ⟨hu, -⟩, rfl⟩
+    exact ⟨c, rfl, trivial, (EtcdPb.pbWatchReqC_ufValid c).2 (watchReqNoUf_ufOk hu), rfl⟩
+  · -- the sender's message: owned, comes back
+    intro l m
+    rw [pbWatchRequestU_send]
+    unfold watchReqSendU
+    simp only [pbWatchReqO_ownC_eq]
+    iintro ⟨%c, Hc, %Hv⟩
+    obtain ⟨hw, hu, hb⟩ := Hv
+    iexists PbHold.own, c
+    rw [pbHeld_watchReq_own]
+    isplitr
+    · ipureintro
+      refine ⟨hw, fun _ => ⟨c, hw, ⟨hu, by rw [hw]; exact hb⟩, rfl⟩, fun _ => ?_⟩
+      have hs := watchReqSize_le_wireLen c hu (by rw [hw]; exact hb)
+      show EtcdPb.watchReqSize c ≤ watchReqWireLen m
+      rw [← watchReqWireLen_wire m, ← hw]; exact hs
+    isplitl [Hc]
+    · iexact Hc
+    · iintro H
+      iexists c
+      iframe H
+      ipureintro; exact ⟨hw, hu, hb⟩
+  · -- an owned message is any owned message
+    intro l
+    exact .rfl
+  · -- the decoded message: the server's view of it, at every model of its wire part
+    intro l c _ huniq henc m hm
+    obtain ⟨c', hc', ⟨hu', hb'⟩, he⟩ := henc
+    have hcc : c' = c := huniq c' trivial
+      ((EtcdPb.pbWatchReqC_ufValid c').2 (watchReqNoUf_ufOk hu')) he.symm
+    subst hcc
+    change (EtcdPb.pbWatchReqC (GF := GF)).data.decC l c' ⊢ |={⊤}=> watchReqRecv l m
+    iintro H
+    imod (EtcdPb.watchReqDecC_elim l c' ⊤) $$ H with H
+    iapply (watchReqRecvU_view l m)
+    unfold watchReqRecvU
+    iexists c'
+    iframe H
+    ipureintro
+    have hw : watchReqToW c' = watchReqWire m := hm.symm
+    exact ⟨hw, by rw [← hw]; exact hb'⟩
+  · -- the model reads only its wire part
+    intro m m' hm
+    refine ⟨?_, ?_, fun l => ?_, fun l => ?_⟩
+    · show watchReqTree m = watchReqTree m'
+      rw [← watchReqTree_wire m, ← watchReqTree_wire m', hm]
+    · show watchReqWireLen m = watchReqWireLen m'
+      rw [← watchReqWireLen_wire m, ← watchReqWireLen_wire m', hm]
+    · show watchReqSendU l m ⊣⊢ watchReqSendU l m'
+      unfold watchReqSendU; rw [hm]; exact .rfl
+    · show watchReqRecv l m ⊣⊢ watchReqRecv l m'
+      rw [← watchReqRecv_wire l m, ← watchReqRecv_wire l m', hm]; exact .rfl
 
 end laws
 

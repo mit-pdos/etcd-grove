@@ -42,7 +42,7 @@ theorem Lease_LeasesGranted_dist.wp_proof (wp_Leases : lessor.Leases.spec (GF :=
     (view.etcdSvc_leaseLeases_mono Γ mid hauth hlm) $$ Hlc
   icases view.outMD_of_ctxOk ctx cd $$ Hctx with ⟨%om, #Hom⟩
   wp_apply (wp_Leases lp conn [ep]
-      (GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
+      (GrpcSpec.md (Req := pbLeaseLeasesRequestU) (Rep := pbLeaseLeasesResponse)
         (etcdLeaseLeasesSpecW (Γ.ls mid)))
       (fun (m : LeaseLeasesRespM) => (iprop(⌜m.ids.Nodup ∧ ∀ id ∈ G, id ∈ m.ids⌝) : IProp GF))
       ctx om cd) $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩

@@ -46,9 +46,9 @@ abbrev putReqWire : ProtoWire := ⟨etcdserverpb.PutRequest.ty, OpFull, putReqTr
 abbrev putRespWire : ProtoWire :=
   ⟨etcdserverpb.PutResponse.ty, PutRespM, putRespTree, inferInstance, some putRespRepEnc⟩
 
-/-- A `RangeRequest`'s wire part (`pbRangeRequest.wire`). -/
+/-- A `RangeRequest`'s wire part (`pbRangeRequestU.wire`). -/
 abbrev rangeReqWire : ProtoWire :=
-  ⟨etcdserverpb.RangeRequest.ty, OpFull, rangeReqTree, inferInstance, none⟩
+  ⟨etcdserverpb.RangeRequest.ty, OpFull, rangeReqTree, inferInstance, some rangeReqEncU⟩
 
 /-- A `RangeResponse`'s wire part (`pbRangeResponse.wire`). -/
 abbrev rangeRespWire : ProtoWire :=
@@ -56,7 +56,7 @@ abbrev rangeRespWire : ProtoWire :=
 
 /-- A `DeleteRangeRequest`'s wire part (`pbDeleteRangeRequestU.wire`). -/
 abbrev delReqWire : ProtoWire :=
-  ⟨etcdserverpb.DeleteRangeRequest.ty, OpFull, delReqTree, inferInstance, none⟩
+  ⟨etcdserverpb.DeleteRangeRequest.ty, OpFull, delReqTree, inferInstance, some delRangeReqEncU⟩
 
 /-- A `DeleteRangeResponse`'s wire part (`pbDeleteRangeResponse.wire`). -/
 abbrev delRespWire : ProtoWire :=
@@ -72,7 +72,7 @@ abbrev txnRespWire : ProtoWire :=
 
 /-- A `CompactionRequest`'s wire part (`pbCompactionRequestU.wire`). -/
 abbrev compactReqWire : ProtoWire :=
-  ⟨etcdserverpb.CompactionRequest.ty, CompactReqM, compactReqTree, inferInstance, none⟩
+  ⟨etcdserverpb.CompactionRequest.ty, CompactReqM, compactReqTree, inferInstance, some compactReqEncU⟩
 
 /-- A `CompactionResponse`'s wire part (`pbCompactionResponse.wire`). -/
 abbrev compactRespWire : ProtoWire :=
@@ -91,7 +91,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem pbPutRequest_wire : (pbPutRequestU (GF := GF)).wire = putReqWire := rfl
 theorem pbPutResponse_wire : (pbPutResponse (GF := GF)).wire = putRespWire := rfl
-theorem pbRangeRequest_wire : (pbRangeRequest (GF := GF)).wire = rangeReqWire := rfl
+theorem pbRangeRequest_wire : (pbRangeRequestU (GF := GF)).wire = rangeReqWire := rfl
 theorem pbRangeResponse_wire : (pbRangeResponse (GF := GF)).wire = rangeRespWire := rfl
 theorem pbDeleteRangeRequest_wire : (pbDeleteRangeRequestU (GF := GF)).wire = delReqWire := rfl
 theorem pbDeleteRangeResponse_wire : (pbDeleteRangeResponse (GF := GF)).wire = delRespWire := rfl

@@ -48,6 +48,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ReqSizeGrpc
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeAuth
 public import Proof.go_etcd_io.etcd.client.v3.GrpcTys
+public import Proof.go_etcd_io.etcd.client.v3.MsgCodecLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PerTypeWatch
 public import Proof.context.ReqKeys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Link
@@ -2778,7 +2779,7 @@ theorem watch_streamHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       isWatchServer p R ∗ srvWOk W R.wsl wsN ∗
       threadPool.isThreadPoolL N₂ 2 γ₂ iprop(F₂ ∗ R.E.RD) ∗
       threadPool.isThreadPoolL N₃ 3 γ₃ iprop(mvcc.api.mvccReaders W.γm 1 ∗ F₃) ⊢
-    grpcStreamHandlerOk (Req := pbWatchRequest)
+    grpcStreamHandlerOk (Req := pbWatchRequestU)
       #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.watchServer.ty)
         go!"Watch" #p)
       iprop(mvcc.api.mvccReaders W.γm 1 ∗ levelTok v3rpc.ctxErrLvl) (watchUp R) (fun md => watchSpec R W (auth.mdTokenOf md)) := by
@@ -2828,7 +2829,7 @@ theorem etcd_watchMethodOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       srvStreamInterceptorWOk icW RW ∗
       threadPool.isThreadPoolL N₂ 2 γ₂ iprop(F₂ ∗ R.E.RD) ∗
       threadPool.isThreadPoolL N₃ 3 γ₃ iprop(mvcc.api.mvccReaders W.γm 1 ∗ F₃) ⊢
-    grpcStreamMethodOk (Req := pbWatchRequest) (@! etcdserverpb._Watch_Watch_Handler)
+    grpcStreamMethodOk (Req := pbWatchRequestU) (@! etcdserverpb._Watch_Watch_Handler)
       (interface.mkOk (go.GoType.PointerType
         go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.watchServer.ty) #p) (ics ++ [icW])
       S (watchUp R) (fun md => watchSpec R W (auth.mdTokenOf md)) := by
@@ -2860,7 +2861,7 @@ theorem etcd_watchMethodOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       iexists md
       ihave #Hmd' := Heq $$ %md Hmd
       iframe Hmd' HSpec
-    iapply (watch_handler pbWatchRequest pbWatchResponse (watchUp R)
+    iapply (watch_handler pbWatchRequestU pbWatchResponse (watchUp R)
       (fun md => watchSpec R W (auth.mdTokenOf md))
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.watchServer.ty, #p⟩
       iprop(mvcc.api.mvccReaders W.γm 1 ∗ levelTok v3rpc.ctxErrLvl) γs Dn ci' cd' st' rfl rfl hset)
@@ -2952,7 +2953,7 @@ theorem etcd_watch_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     srvRunN γ₂ γ₃ (srvLeadTimeReader R.s) iprop(srvReadReader R.s γr ∗ srvBemuReader R.s) h1 h2 Htb HT
     hset $$ [Hpb Hinit Hws HW Hics HicW Hp2 Hp3]
   · iframe #
-  ihave #Hrun := srvStreamRunOk_of_pools (Req := pbWatchRequest) (Rep := pbWatchResponse)
+  ihave #Hrun := srvStreamRunOk_of_pools (Req := pbWatchRequestU) (Rep := pbWatchResponse)
     R.s R.E γr (@! etcdserverpb._Watch_Watch_Handler)
     (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.watchServer.ty) #p) (ics ++ [icW])
@@ -3339,7 +3340,7 @@ theorem ka_streamHandlerOk [HasExt reflectExt] (p s : Loc) (A : KVAns GF) (cid m
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       leaseServerAt p s A cid mid ∗ raftLeaseRenew au s E γl S' ∗
       forkLoan iprop(S' ∗ A.revR ∗ levelTok v3rpc.ctxErrLvl) ⊢
-    grpcStreamHandlerOk (Req := pbLeaseKeepAliveRequest)
+    grpcStreamHandlerOk (Req := pbLeaseKeepAliveRequestU)
       #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty)
         go!"LeaseKeepAlive" #p)
       (levelTok v3rpc.ctxErrLvl) (kaUp E γl) (fun md => kaSpec s E γl (auth.mdTokenOf md)) := by
@@ -3383,14 +3384,14 @@ theorem etcd_kaMethodOk [HasExt reflectExt] (q p s : Loc) (A : KVAns GF) (cid mi
       leaseServerAt p s A cid mid ∗ raftLeaseRenew au s E γl S' ∗
       forkLoan iprop(S' ∗ A.revR ∗ levelTok v3rpc.ctxErrLvl) ∗
       srvStreamInterceptorsOk ics Rs ∗ srvStreamInterceptorWOk icW RW ⊢
-    grpcStreamMethodOk (Req := pbLeaseKeepAliveRequest) (@! etcdserverpb._Lease_LeaseKeepAlive_Handler)
+    grpcStreamMethodOk (Req := pbLeaseKeepAliveRequestU) (@! etcdserverpb._Lease_LeaseKeepAlive_Handler)
       (interface.mkOk (go.GoType.PointerType
         go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q) (ics ++ [icW])
       S (kaUp E γl) (fun md => kaSpec s E γl (auth.mdTokenOf md)) := by
   iintro ⟨#Hpb, #Hinit, #Hq, #Hls, #HRn, #Hloan, #Hics, #HicW⟩
   ihave #Hh0 := ka_streamHandlerOk p s A cid mid E γl au S' $$ [Hinit Hls HRn Hloan]
   · iframe #
-  ihave #Hh := quotaLease_kaHandlerOk (Req := pbLeaseKeepAliveRequest) q s
+  ihave #Hh := quotaLease_kaHandlerOk (Req := pbLeaseKeepAliveRequestU) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #p⟩
     (levelTok v3rpc.ctxErrLvl) (kaUp E γl) (fun md => kaSpec s E γl (auth.mdTokenOf md)) $$ [Hq Hh0]
   · iframe #
@@ -3419,7 +3420,7 @@ theorem etcd_kaMethodOk [HasExt reflectExt] (q p s : Loc) (A : KVAns GF) (cid mi
       iexists md
       ihave #Hmd' := Heq $$ %md Hmd
       iframe Hmd' HSpec
-    iapply (etcdserverpb.wp__Lease_LeaseKeepAlive_Handler pbLeaseKeepAliveRequest
+    iapply (etcdserverpb.wp__Lease_LeaseKeepAlive_Handler pbLeaseKeepAliveRequestU
       pbLeaseKeepAliveResponse (kaUp E γl) (fun md => kaSpec s E γl (auth.mdTokenOf md))
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty, #q⟩
       (levelTok v3rpc.ctxErrLvl) γs Dn ci' cd' st' rfl rfl hset)
@@ -3515,7 +3516,7 @@ theorem etcd_ka_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
     iprop(E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr) ics Rs icW RW
     (srvStreamBundle s E γr) F h1 h2 hset $$ [Hpb Hinit Hq Hls HRn Hloan Hics HicW]
   · iframe #
-  ihave #Hrun := srvStreamRunOk_of_pools (Req := pbLeaseKeepAliveRequest)
+  ihave #Hrun := srvStreamRunOk_of_pools (Req := pbLeaseKeepAliveRequestU)
     (Rep := pbLeaseKeepAliveResponse) s E γr (@! etcdserverpb._Lease_LeaseKeepAlive_Handler)
     (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q) (ics ++ [icW])

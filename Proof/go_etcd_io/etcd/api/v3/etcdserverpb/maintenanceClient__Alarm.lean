@@ -7,6 +7,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.maintenanceClient__Alarm
 public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintReqCodec
 
 @[expose] public section
 
@@ -51,10 +52,7 @@ theorem maintenanceClient.Alarm.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hsend : (pbAlarmRequest (GF := GF)).send inp ⟨req.Action', req.MemberID', req.Alarm', []⟩ $$ [Hin]
-  · simp only [pbAlarmRequest]
-    iexists req
-    iframe Hin
-    ipureintro; simp [Hsz]
+  · iapply (pbAlarmRequest_send_intro inp req Hsz) $$ Hin
   ihave Hblank : (pbAlarmResponse (GF := GF)).blank «$r0_ptr» $$ [«$r0»]
   · iExactEq «$r0»; rfl
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Maintenance/Alarm"
@@ -69,8 +67,8 @@ theorem maintenanceClient.Alarm.wp_proof
     iframe
     ipureintro; exact pbAlarmRequestT_wireLen_lt (GF := GF) _ rfl
   iintro %err ⟨Hlt, Hin', Hres⟩
-  simp only [pbAlarmRequest] at *
-  icases Hin' with ⟨%req', Hin', -⟩
+  ihave ⟨%req', Hin'⟩ := (pbAlarmRequest_send_own inp _) $$ Hin'
+  try simp only [pbAlarmRequest] at *
   icases Hres with (⟨%Herr, %m', Hm, -, Hq⟩ | ⟨%Herr, #Hse, -⟩)
   · subst Herr
     wp_auto

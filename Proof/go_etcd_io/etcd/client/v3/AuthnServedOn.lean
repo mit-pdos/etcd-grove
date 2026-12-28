@@ -128,7 +128,7 @@ theorem etcd_authenticateHandlerOkMdP [HasExt reflectExt] [ExtSemantics clockExt
   icases Hspec with ⟨%md, -, Hspec⟩
   iunfold etcdAuthenticateSpecPMd, etcdAuthenticateSpecWPMd at Hspec
   imod Hspec with ⟨%c, #Hc, #HΨe, Hspec⟩
-  simp only [pbAuthenticateRequest]
+  simp only [pbAuthenticateRequestU, pbAuthenticateRequest]
   icases Hr with ⟨%Hrn, #HN, %Hsz⟩
   iunfold authnSlot at Hslot
   icases Hslot with ⟨Hlt, Hlg, Hrr, Hrd⟩
@@ -294,7 +294,7 @@ theorem etcd_authenticateHandlerOkMd [HasExt reflectExt] [ExtSemantics clockExt]
 generated `_Auth_Authenticate_Handler` on the `*AuthServer` `p` whose `Authenticate` meets etcd's
 spec, under a chain of transparent interceptors. -/
 theorem etcd_authenticateMethodOk (p : Loc)
-    (Spec : GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse)
+    (Spec : GrpcSpecMd (GF := GF) pbAuthenticateRequestU pbAuthenticateResponse)
     (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) :
     grpcHandlerOwnOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"Authenticate")
         iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗
@@ -307,14 +307,14 @@ theorem etcd_authenticateMethodOk (p : Loc)
   unfold grpcMethodOkMd
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthenticateRequest) -∗
-      (pbAuthenticateRequest (GF := GF)).blank l) $$ []
-  · iintro !> %l Hl; simp only [pbAuthenticateRequest]; iexact Hl
-  ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthenticateRequest (GF := GF)).recv l m -∗
+      (pbAuthenticateRequestU (GF := GF)).blank l) $$ []
+  · iintro !> %l Hl; simp only [pbAuthenticateRequestU, pbAuthenticateRequest]; iexact Hl
+  ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthenticateRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthenticateRequest.ty) #l)) $$ []
   · iintro !> %l -
     iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthenticateRequest.ty, EtcdPb.loggedReq, etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty, etcdserverpb.DeleteRangeRequest.ty,
       etcdserverpb.TxnRequest.ty]))
-  iapply (v3rpc.etcdserverpb.wp__Auth_Authenticate_Handler pbAuthenticateRequest pbAuthenticateResponse Spec
+  iapply (v3rpc.etcdserverpb.wp__Auth_Authenticate_Handler pbAuthenticateRequestU pbAuthenticateResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.authServer_isAuthServer)
     $$ [HS HRs HSpec Hdec]
@@ -528,7 +528,7 @@ theorem etcd_kv_auth_served_on [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
       iexact Hme'
     iapply bigSepL_cons_intro'
     isplitl []
-    · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbAuthenticateRequest)
+    · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbAuthenticateRequestU)
         (Rep := pbAuthenticateResponse) (@! etcdserverpb._Auth_Authenticate_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
         [il, im, iu] (etcdGrpcSlot s E γr) (etcdAuthenticateSpecMd γa))

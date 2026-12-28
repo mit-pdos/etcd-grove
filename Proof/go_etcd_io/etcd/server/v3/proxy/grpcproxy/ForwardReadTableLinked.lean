@@ -58,11 +58,11 @@ variable [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 
 theorem proxyAddr_range [HasExt netExt] [NetProtoGS] (addr : GoString) (γ : KVNames) :
     proxyAddrAt (GF := GF) addr γ ⊢
-      isGrpcRpcsMd (Req := pbRangeRequest) (Rep := pbRangeResponse) [addr]
+      isGrpcRpcsMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) [addr]
         go!"/etcdserverpb.KV/Range" (proxyReadSpec γ) := by
   unfold proxyAddrAt
   iintro ⟨%σ, #Ha⟩
-  ihave Hr := isGrpcRpcMd_of_addr (Req := pbRangeRequest) (Rep := pbRangeResponse) (σ := σ)
+  ihave Hr := isGrpcRpcMd_of_addr (Req := pbRangeRequestU) (Rep := pbRangeResponse) (σ := σ)
     addr go!"/etcdserverpb.KV/Range" (proxyReadSvc γ) (proxyReadSpec γ) false
     (by unfold proxyReadSvc; rw [ite_eq_left rfl]; rfl) $$ Ha
   iExactEq Hr; rfl

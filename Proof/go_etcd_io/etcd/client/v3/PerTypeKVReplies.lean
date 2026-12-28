@@ -51,7 +51,7 @@ axiom pbRangeResponseT_reg :
 theorem pbRangeResponseT_ok : grpcRepOk (pbRangeResponseT (GF := GF)) := .of_reg rfl pbRangeResponseT_reg
 
 /-! `pbPutResponseT` needs no registration (K-a2, 2026-12-28; until then the axiom `pbPutResponseT_reg`): grpc may use it because it
-is proved to be protobuf's codec, `pbPutResponseT_ok` (`PutCodecLinked.lean`). -/
+is proved to be protobuf's codec, `pbPutResponseT_ok` (`MsgCodecLinked.lean`). -/
 
 /-- One registration for `DeleteRangeResponse`. At receipt, choose client ownership or an update to a frozen reply.
 `pbDeleteRangeResponseT_repSat` establishes the receiver from the decoder store.

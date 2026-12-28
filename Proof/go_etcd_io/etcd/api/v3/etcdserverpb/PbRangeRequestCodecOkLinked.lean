@@ -87,11 +87,18 @@ theorem pbRangeReqC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbRangeReqC_codecOk_linked
     pbRangeReqC_ownedOk_linked (fun _ => trivial)
 
+/-- **`etcdserverpb.RangeRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbRangeReqC_exactOk_linked : PbExactOk (pbRangeReqC (GF := GF)) pbRangeReqO
+    (fun c => (pbRangeReqC (GF := GF)).data.marshals ((pbRangeReqC (GF := GF)).data.modelOf c)) :=
+  pbRangeReqC_exactOk RangeRequest.wp_PbModelSize RangeRequest.wp_PbModelSizeOwned RangeRequest.wp_PbModelAppend
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbRangeReqC_codecOk_linked
 #print axioms pbRangeReqC_ownedOk_linked
+#print axioms pbRangeReqC_exactOk_linked
 #print axioms pbRangeReqC_marshalFailOk_linked
 
 end EtcdGrove

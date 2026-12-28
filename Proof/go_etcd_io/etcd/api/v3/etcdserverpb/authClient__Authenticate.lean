@@ -30,7 +30,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem etcdserverpb.authClient.Authenticate.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hReq : grpcReqOk (pbAuthenticateRequestT (GF := GF))) (hRep : grpcRepOk (pbAuthenticateResponseT (GF := GF))) :
     etcdserverpb.authClient.Authenticate.spec (GF := GF) (hG := hG) := by
   intro ac conn addr Spec Q Ψe ctx cd inp m opts vs
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hpre, #Hctx, Hsend, #Hopts, #Hok, %Hsz⟩
@@ -52,10 +53,10 @@ theorem etcdserverpb.authClient.Authenticate.wp_proof
   ihave #HctxO := ctxOk_outgoingC ctx cd $$ Hctx
   iunfold metadata.outgoingCtxOkC at HctxO
   icases HctxO with ⟨%om, #Hom⟩
-  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.Auth/Authenticate" pbAuthenticateRequestT pbAuthenticateResponseT pbAuthenticateRequestT_ok pbAuthenticateResponseT_ok Spec m Q Ψe ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.Auth/Authenticate" pbAuthenticateRequestT pbAuthenticateResponseT hReq hRep Spec m Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthenticateRequestT, pbAuthenticateResponseT] at hI
-  rw [show (pbAuthenticateRequest (GF := GF)).ty = etcdserverpb.AuthenticateRequest.ty from rfl,
+  rw [show (pbAuthenticateRequestU (GF := GF)).ty = etcdserverpb.AuthenticateRequest.ty from rfl,
     show (pbAuthenticateResponse (GF := GF)).ty = etcdserverpb.AuthenticateResponse.ty from rfl] at hI
   ihave Hpre' : reqPre (GF := GF) conn go!"/etcdserverpb.Auth/Authenticate" addr ([sm] ++ vs)
       (attemptPre conn om Spec m Q Ψe) $$ []

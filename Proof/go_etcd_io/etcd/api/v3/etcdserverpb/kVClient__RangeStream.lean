@@ -31,7 +31,8 @@ theorem kVClient.RangeStream.wp_proof
     (wp_Send : grpc.GenericClientStream.Send.spec (GF := GF) (hG := hG))
     (wp_Recv : grpc.GenericClientStream.Recv.spec (GF := GF) (hG := hG))
     (wp_CloseSend : grpc.GenericClientStream.CloseSend.spec (GF := GF) (hG := hG))
-    (wp_Context : grpc.GenericClientStream.Context.spec (GF := GF) (hG := hG)) :
+    (wp_Context : grpc.GenericClientStream.Context.spec (GF := GF) (hG := hG))
+    (hReq : streamReqOk (v3rpc.pbRangeRequestST (GF := GF))) (hRep : streamRepOk (v3rpc.pbRangeStreamResponseT (GF := GF))) :
     kVClient.RangeStream.spec (GF := GF) (hG := hG) := by
   intro kc conn addrs ics Up Spec ctx cd om inp m opts vs
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hstr, #Hdesc, #Hctx, #Hom, #Hopts, #Hok, %Hsc, Hinp, HUp, %Hwl⟩
@@ -74,8 +75,8 @@ theorem kVClient.RangeStream.wp_proof
   wp_bind (App (App (App (App (Val _) _) _) _) _)
   ihave #Hok3 := streamCallOptsOk_of ([sm] ++ vs) $$ Hok2
   have hNS := etcdNewStream_of wp_NewStream conn addrs ics go!"/etcdserverpb.KV/RangeStream"
-    v3rpc.pbRangeRequestST v3rpc.pbRangeStreamResponseT v3rpc.pbRangeRequestST_ok
-    v3rpc.pbRangeStreamResponseT_ok Up Spec ctx cd om
+    v3rpc.pbRangeRequestST v3rpc.pbRangeStreamResponseT hReq
+    hRep Up Spec ctx cd om
   simp only [v3rpc.pbRangeRequestST, v3rpc.pbRangeStreamResponseT] at hNS
   iapply (hNS _ copts ([sm] ++ vs) (levelTok 0)) $$ [Hlt]
   · isplitr
@@ -99,19 +100,19 @@ theorem kVClient.RangeStream.wp_proof
     wp_auto
     iStructNamed «$r0»
     ipersist ClientStream
-    have hRep : (v3rpc.pbRangeStreamResponse (GF := GF)).ty = etcdserverpb.RangeStreamResponse.ty := rfl
-    have hReq : (v3rpc.pbRangeRequestS (GF := GF)).ty = etcdserverpb.RangeRequest.ty := rfl
+    have hRepT : (v3rpc.pbRangeStreamResponse (GF := GF)).ty = etcdserverpb.RangeStreamResponse.ty := rfl
+    have hReqT : (v3rpc.pbRangeRequestS (GF := GF)).ty = etcdserverpb.RangeRequest.ty := rfl
     haveI : IntoValTyped (GF := GF) etcdserverpb.RangeStreamResponse
-        (v3rpc.pbRangeStreamResponse (GF := GF)).ty := hRep ▸ inferInstance
+        (v3rpc.pbRangeStreamResponse (GF := GF)).ty := hRepT ▸ inferInstance
     haveI : TypeRepr (v3rpc.pbRangeStreamResponse (GF := GF)).ty etcdserverpb.RangeStreamResponse :=
-      hRep ▸ inferInstance
+      hRepT ▸ inferInstance
     haveI : TypeRepr (v3rpc.pbRangeRequestS (GF := GF)).ty etcdserverpb.RangeRequest :=
-      hReq ▸ inferInstance
+      hReqT ▸ inferInstance
     have hw := cliBidiStreamIs_of_raw (GF := GF) (Req := v3rpc.pbRangeRequestS)
       (Rep := v3rpc.pbRangeStreamResponse) etcdserverpb.RangeRequest etcdserverpb.RangeStreamResponse
       wp_Send wp_Recv wp_CloseSend wp_Context «$r0_ptr» cs γ Up
       (fun a md => iprop(⌜a ∈ addrs⌝ ∗ clientAttemptMd conn om md)) Dn cd' clientRes
-    rw [hReq, hRep] at hw
+    rw [hReqT, hRepT] at hw
     ihave #Hw := hw $$ [ClientStream]
     · iframe #
       iintro !> %l Hl

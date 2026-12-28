@@ -10,6 +10,7 @@ no registry since #37 S5), so the type adds no trust.
 -/
 module
 
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__PbModelSize
@@ -343,6 +344,108 @@ theorem pbRangeReqC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.RangeRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`);
+every content marshals. -/
+theorem pbRangeReqC_exactOk
+    (wp_Size : RangeRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : RangeRequest.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : RangeRequest.PbModelAppend.spec (GF := GF) (hG := hG)) :
+    PbExactOk (pbRangeReqC (GF := GF)) pbRangeReqO
+      (fun c => (pbRangeReqC (GF := GF)).data.marshals ((pbRangeReqC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbRangeReqC_ty, pbRangeReqC_roC, pbRangeReqO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : RangeReqC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : RangeReqC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold rangeReqOwnC at Hown
+    icases Hown with ⟨%sc, Hown⟩
+    wp_apply (wp_SizeOwned l c sc false (fun h => by cases h)) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    iapply HΦ
+    unfold rangeReqOwnC
+    iexists sc'
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : RangeReqC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    iunfold rangeReqRoC at Hro
+    icases Hro with ⟨%Hl, #Hc, #Hpb, -⟩
+    iunfold rangeReqCells at Hc
+    icases Hc with ⟨%s1, %s2, #Hf, #HB1, #HB2⟩
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard DFrac.discard DFrac.discard s1 s2 us c b bs true Hl)
+      $$ [$Hf $HB1 $HB2 $HU $HUs $Hb $Hcap] as %b' ⟨-, -, -, -, -, Hb', Hcap', -⟩
+    iapply HΦ
+    iintro -
+    rw [pbEncC_pbRangeReqC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : RangeReqC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    iunfold rangeReqOwnC at Hown
+    icases Hown with ⟨%sc, Hown⟩
+    iunfold rangeReqOwnAt at Hown
+    icases Hown with ⟨%sv, Hl, Hv, %Hsc⟩
+    iunfold rangeReqOwnV at Hv
+    icases Hv with ⟨⟨%d1, HB1⟩, ⟨%d2, HB2⟩, ⟨%du, HUs⟩, %Hvals⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hX3, hX4, hX5, hX6, hX7, hX8, hX9, hX10, hX11, hX12, hX13, Huf⟩ := Hvals
+    rcases sv with ⟨st, s1, s2, X3, X4, X5, X6, X7, X8, X9, X10, X11, X12, X13, us, S⟩
+    simp only at hX3 hX4 hX5 hX6 hX7 hX8 hX9 hX10 hX11 hX12 hX13 Hsc
+    subst hX3 hX4 hX5 hX6 hX7 hX8 hX9 hX10 hX11 hX12 hX13 Hsc
+    iStructNamed Hl
+    ihave Hf : rangeReqFields (GF := GF) l (DFrac.own 1) s1 s2 c $$ [Key RangeEnd Limit Revision SortOrder SortTarget Serializable KeysOnly CountOnly MinModRevision MaxModRevision MinCreateRevision MaxCreateRevision]
+    · unfold rangeReqFields; iframe
+    wp_apply (wp_Append l (DFrac.own 1) d1 d2 du s1 s2 us c b bs true Hl0)
+      $$ [$Hf $HB1 $HB2 $unknownFields $HUs $Hb $Hcap] as %b' ⟨Hf, HB1, HB2, HU, HUs, Hb', Hcap', -⟩
+    iapply HΦ
+    isplitr [Hb' Hcap']
+    · iunfold rangeReqFields at Hf
+      icases Hf with ⟨Key, RangeEnd, Limit, Revision, SortOrder, SortTarget, Serializable, KeysOnly, CountOnly, MinModRevision, MaxModRevision, MinCreateRevision, MaxCreateRevision⟩
+      unfold rangeReqOwnC rangeReqOwnAt rangeReqOwnV
+      iexists _
+      iexists (etcdserverpb.RangeRequest.mk st s1 s2 c.limit c.revision c.sortOrder c.sortTarget c.serializable c.keysOnly c.countOnly c.minModRevision c.maxModRevision c.minCreateRevision c.maxCreateRevision us
+        _)
+      isplitl [state Key RangeEnd Limit Revision SortOrder SortTarget Serializable KeysOnly CountOnly MinModRevision MaxModRevision MinCreateRevision MaxCreateRevision HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitl
+      · isplitl [HB1]
+        · iexists d1; iexact HB1
+        isplitl [HB2]
+        · iexists d2; iexact HB2
+        isplitl [HUs]
+        · iexists du; iexact HUs
+        ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Huf⟩
+      ipureintro; rfl
+    iintro -
+    rw [pbEncC_pbRangeReqC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
 
 end proof
 

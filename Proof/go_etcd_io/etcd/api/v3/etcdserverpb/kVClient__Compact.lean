@@ -32,7 +32,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem kVClient.Compact.wp_proofFor (fwd : Bool)
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hReq : grpcReqOk (pbCompactionRequestT (GF := GF))) (hRep : grpcRepOk (pbCompactionResponseT (GF := GF))) :
     kVClient.Compact.specFor (GF := GF) (hG := hG) fwd := by
   intro kc conn addr Spec Q ctx om cd inp req opts vs Ψe
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hin, #Hopts, #Hok, %Hsz⟩
@@ -52,7 +53,7 @@ theorem kVClient.Compact.wp_proofFor (fwd : Bool)
   · iframe #
   imod pbCompactionRequestU_send_intro (GF := GF) inp req Hsz $$ Hin with Hsend
   ihave Hblank := pbCompactionResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.KV/Compact" pbCompactionRequestT pbCompactionResponseT pbCompactionRequestT_ok pbCompactionResponseT_ok Spec ⟨req.Revision', req.Physical'⟩ Q Ψe ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.KV/Compact" pbCompactionRequestT pbCompactionResponseT hReq hRep Spec ⟨req.Revision', req.Physical'⟩ Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbCompactionRequestT, pbCompactionResponseT] at hI
   rw [show (pbCompactionRequestU (GF := GF)).ty = etcdserverpb.CompactionRequest.ty from rfl,
@@ -99,9 +100,10 @@ theorem kVClient.Compact.wp_proofFor (fwd : Bool)
 
 theorem kVClient.Compact.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hReq : grpcReqOk (pbCompactionRequestT (GF := GF))) (hRep : grpcRepOk (pbCompactionResponseT (GF := GF))) :
     kVClient.Compact.spec (GF := GF) (hG := hG) :=
-  kVClient.Compact.wp_proofFor false wp_StaticMethod wp_Invoke
+  kVClient.Compact.wp_proofFor false wp_StaticMethod wp_Invoke hReq hRep
 
 end proof
 

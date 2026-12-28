@@ -3,6 +3,7 @@ handler contract is independent of which facts the caller asks the
 server to establish about the response. -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.MsgCodecLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintHashDispatch
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.InvStatusMsg
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Maintenance_Status_Handler

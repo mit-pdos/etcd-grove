@@ -30,7 +30,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem etcdserverpb.authClient.UserGet.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hReq : grpcReqOk (pbAuthUserGetRequestT (GF := GF))) (hRep : grpcRepOk (pbAuthUserGetResponseT (GF := GF))) :
     etcdserverpb.authClient.UserGet.spec (GF := GF) (hG := hG) := by
   intro ac conn addr Spec Q ctx om cd inp m opts vs
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, #Hpre, #Hctx, Hsend, #Hopts, #Hok, %Hsz⟩
@@ -49,7 +50,7 @@ theorem etcdserverpb.authClient.UserGet.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hblank := pbAuthUserGetResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/UserGet" pbAuthUserGetRequestT pbAuthUserGetResponseT pbAuthUserGetRequestT_ok pbAuthUserGetResponseT_ok Spec m Q ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/UserGet" pbAuthUserGetRequestT pbAuthUserGetResponseT hReq hRep Spec m Q ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthUserGetRequestT, pbAuthUserGetResponseT] at hI
   rw [show (pbAuthUserGetRequest (GF := GF)).ty = etcdserverpb.AuthUserGetRequest.ty from rfl,

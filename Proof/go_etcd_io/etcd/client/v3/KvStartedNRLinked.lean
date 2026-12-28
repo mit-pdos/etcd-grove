@@ -10,7 +10,7 @@ linking module (it applies the `…RunNRM` linked results). Lean-first (no Rocq 
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.v3.PutCodecLinked
+public import Proof.go_etcd_io.etcd.client.v3.MsgCodecLinked
 public import Proof.go_etcd_io.etcd.client.v3.KvNRPutLinked
 public import Proof.go_etcd_io.etcd.client.v3.KvNRDeleteLinked
 public import Proof.go_etcd_io.etcd.client.v3.KvNRTxnLinked
@@ -147,8 +147,8 @@ theorem etcd_kv_served_withNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       iexact Hmp
     iapply bigSepL_cons_intro'
     isplitl []
-    · change Iris.ProofMode.Entails' _ (grpcRunNRMd (Req := pbRangeRequest) (Rep := pbRangeResponse) _ _ _ _)
-      iapply (grpcRunNRMd_mono_upd (Req := pbRangeRequest) (Rep := pbRangeResponse) _ _ _
+    · change Iris.ProofMode.Entails' _ (grpcRunNRMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) _ _ _ _)
+      iapply (grpcRunNRMd_mono_upd (Req := pbRangeRequestU) (Rep := pbRangeResponse) _ _ _
         (neverNoSpace (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid)) (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid)
         (fun md o Φ Ψe => (etcdRangeSpecM_never ρ.kv.au (srvTLSId s) E γr cid mid md o Φ Ψe).trans BIUpdate.intro))
       iexact Hmr

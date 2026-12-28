@@ -17,6 +17,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderResponse
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AlarmEntry
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MaintMoveLeader
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReqEncM
 
 @[expose] public section
 
@@ -113,32 +114,32 @@ section wire
 variable [GooseExts] [GoGlobalContext]
 
 abbrev defragReqWire : ProtoWire :=
-  ⟨etcdserverpb.DefragmentRequest.ty, DefragReqC, defragReqTree, inferInstance, none⟩
+  ⟨etcdserverpb.DefragmentRequest.ty, DefragReqC, defragReqTree, inferInstance, some defragReqEncM⟩
 
 abbrev defragRespWire : ProtoWire :=
   ⟨etcdserverpb.DefragmentResponse.ty, DefragRespC, defragRespTree, inferInstance, none⟩
 
 abbrev hashKVReqWire : ProtoWire :=
-  ⟨etcdserverpb.HashKVRequest.ty, HashKVReqC, hashKVReqTree, inferInstance, none⟩
+  ⟨etcdserverpb.HashKVRequest.ty, HashKVReqC, hashKVReqTree, inferInstance, some hashKVReqEncM⟩
 
 abbrev hashKVRespWire : ProtoWire :=
   ⟨etcdserverpb.HashKVResponse.ty, HashKVRespC, hashKVRespTree, inferInstance, none⟩
 
 abbrev alarmReqWire : ProtoWire :=
-  ⟨etcdserverpb.AlarmRequest.ty, AlarmReqC, alarmReqTree, inferInstance, none⟩
+  ⟨etcdserverpb.AlarmRequest.ty, AlarmReqC, alarmReqTree, inferInstance, some alarmReqEncM⟩
 
 abbrev alarmRespWire : ProtoWire :=
   ⟨etcdserverpb.AlarmResponse.ty, AlarmRespC, alarmRespTree, inferInstance, none⟩
 
 
 abbrev statusReqWire : ProtoWire :=
-  ⟨etcdserverpb.StatusRequest.ty, StatusReqC, statusReqTree, inferInstance, none⟩
+  ⟨etcdserverpb.StatusRequest.ty, StatusReqC, statusReqTree, inferInstance, some statusReqEncM⟩
 
 abbrev statusRespWire : ProtoWire :=
   ⟨etcdserverpb.StatusResponse.ty, StatusRespC, statusRespTree, inferInstance, none⟩
 
 abbrev moveLeaderReqWire : ProtoWire :=
-  ⟨etcdserverpb.MoveLeaderRequest.ty, MoveLeaderReqC, moveLeaderReqTree, inferInstance, none⟩
+  ⟨etcdserverpb.MoveLeaderRequest.ty, MoveLeaderReqC, moveLeaderReqTree, inferInstance, some moveLeaderReqEncM⟩
 
 abbrev moveLeaderRespWire : ProtoWire :=
   ⟨etcdserverpb.MoveLeaderResponse.ty, MoveLeaderRespC, moveLeaderRespTree, inferInstance, none⟩

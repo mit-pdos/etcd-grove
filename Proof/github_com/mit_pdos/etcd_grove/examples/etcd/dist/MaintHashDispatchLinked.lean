@@ -2,6 +2,7 @@
 to the pinned Maintenance implementation. -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.MsgCodecLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintHashDispatch
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMsgSat
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Link

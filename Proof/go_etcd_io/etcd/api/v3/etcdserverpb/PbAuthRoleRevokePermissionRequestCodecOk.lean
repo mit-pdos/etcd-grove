@@ -10,6 +10,7 @@ no registry since #37 S5), so the type adds no trust.
 -/
 module
 
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionRequest__PbModelSize
@@ -344,6 +345,141 @@ theorem pbAuthRoleRevokePermissionReqC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.AuthRoleRevokePermissionRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`);
+a nil error only for a content that marshals. -/
+theorem pbAuthRoleRevokePermissionReqC_exactOk
+    (wp_Size : AuthRoleRevokePermissionRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : AuthRoleRevokePermissionRequest.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : AuthRoleRevokePermissionRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AppendFail : AuthRoleRevokePermissionRequest.PbModelAppend.specFail (GF := GF) (hG := hG)) :
+    PbExactOk (pbAuthRoleRevokePermissionReqC (GF := GF)) pbAuthRoleRevokePermissionReqO
+      (fun c => (pbAuthRoleRevokePermissionReqC (GF := GF)).data.marshals ((pbAuthRoleRevokePermissionReqC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbAuthRoleRevokePermissionReqC_ty, pbAuthRoleRevokePermissionReqC_roC, pbAuthRoleRevokePermissionReqO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : AuthRoleRevokePermissionReqC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : AuthRoleRevokePermissionReqC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold authRoleRevokePermissionReqOwnC at Hown
+    icases Hown with ⟨%sc, Hown⟩
+    wp_apply (wp_SizeOwned l c sc false (fun h => by cases h)) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    iapply HΦ
+    unfold authRoleRevokePermissionReqOwnC
+    iexists sc'
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : AuthRoleRevokePermissionReqC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    iunfold authRoleRevokePermissionReqRoC at Hro
+    icases Hro with ⟨%Hl, #Hc, #Hpb, -⟩
+    iunfold authRoleRevokePermissionReqCells at Hc
+    icases Hc with ⟨%s2, %s3, #Hf, #HB2, #HB3⟩
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    by_cases hm : authRoleRevokePermissionReqStrOk c
+    · wp_apply (wp_Append l DFrac.discard DFrac.discard DFrac.discard DFrac.discard s2 s3 us c b bs true Hl hm)
+        $$ [$Hf $HB2 $HB3 $HU $HUs $Hb $Hcap] as %b' ⟨-, -, -, -, -, Hb', Hcap', -⟩
+      iapply HΦ
+      iintro -
+      rw [pbEncC_pbAuthRoleRevokePermissionReqC]
+      isplitl [Hb']
+      · iexact Hb'
+      isplitl [Hcap']
+      · iexact Hcap'
+      ipureintro; exact (pbAuthRoleRevokePermissionReqC_marshals c).2 hm
+    · wp_apply (wp_AppendFail l DFrac.discard DFrac.discard DFrac.discard DFrac.discard s2 s3 us c b bs true Hl)
+        $$ [$Hf $HB2 $HB3 $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, -, -, -, -, %Herr⟩
+      iapply HΦ
+      iintro %He
+      exact absurd (Herr He) hm
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : AuthRoleRevokePermissionReqC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    iunfold authRoleRevokePermissionReqOwnC at Hown
+    icases Hown with ⟨%sc, Hown⟩
+    iunfold authRoleRevokePermissionReqOwnAt at Hown
+    icases Hown with ⟨%sv, Hl, Hv, %Hsc⟩
+    iunfold authRoleRevokePermissionReqOwnV at Hv
+    icases Hv with ⟨⟨%d2, HB2⟩, ⟨%d3, HB3⟩, ⟨%du, HUs⟩, %Hvals⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hX1, Huf⟩ := Hvals
+    rcases sv with ⟨st, X1, s2, s3, us, S⟩
+    simp only at hX1 Hsc
+    subst hX1 Hsc
+    iStructNamed Hl
+    ihave Hf : authRoleRevokePermissionReqFields (GF := GF) l (DFrac.own 1) s2 s3 c $$ [Role Key RangeEnd]
+    · unfold authRoleRevokePermissionReqFields; iframe
+    by_cases hm : authRoleRevokePermissionReqStrOk c
+    · wp_apply (wp_Append l (DFrac.own 1) d2 d3 du s2 s3 us c b bs true Hl0 hm)
+        $$ [$Hf $HB2 $HB3 $unknownFields $HUs $Hb $Hcap] as %b' ⟨Hf, HB2, HB3, HU, HUs, Hb', Hcap', -⟩
+      iapply HΦ
+      isplitr [Hb' Hcap']
+      · iunfold authRoleRevokePermissionReqFields at Hf
+        icases Hf with ⟨Role, Key, RangeEnd⟩
+        unfold authRoleRevokePermissionReqOwnC authRoleRevokePermissionReqOwnAt authRoleRevokePermissionReqOwnV
+        iexists _
+        iexists (etcdserverpb.AuthRoleRevokePermissionRequest.mk st c.role s2 s3 us
+          _)
+        isplitl [state Role Key RangeEnd HU sizeCache]
+        · iapply typedPointsto_combine _ _ _ Hl0
+          simp only [TypedPointsto.typedPointstoDef]
+          iframe
+        isplitl
+        · isplitl [HB2]
+          · iexists d2; iexact HB2
+          isplitl [HB3]
+          · iexists d3; iexact HB3
+          isplitl [HUs]
+          · iexists du; iexact HUs
+          ipureintro; exact ⟨rfl, Huf⟩
+        ipureintro; rfl
+      iintro -
+      rw [pbEncC_pbAuthRoleRevokePermissionReqC]
+      isplitl [Hb']
+      · iexact Hb'
+      isplitl [Hcap']
+      · iexact Hcap'
+      ipureintro; exact (pbAuthRoleRevokePermissionReqC_marshals c).2 hm
+    · wp_apply (wp_AppendFail l (DFrac.own 1) d2 d3 du s2 s3 us c b bs true Hl0)
+        $$ [$Hf $HB2 $HB3 $unknownFields $HUs $Hb $Hcap] as %b' %err ⟨Hf, HB2, HB3, HU, HUs, -, -, %Herr⟩
+      iapply HΦ
+      isplitl
+      · iunfold authRoleRevokePermissionReqFields at Hf
+        icases Hf with ⟨Role, Key, RangeEnd⟩
+        unfold authRoleRevokePermissionReqOwnC authRoleRevokePermissionReqOwnAt authRoleRevokePermissionReqOwnV
+        iexists _
+        iexists (etcdserverpb.AuthRoleRevokePermissionRequest.mk st c.role s2 s3 us
+          _)
+        isplitl [state Role Key RangeEnd HU sizeCache]
+        · iapply typedPointsto_combine _ _ _ Hl0
+          simp only [TypedPointsto.typedPointstoDef]
+          iframe
+        isplitl
+        · isplitl [HB2]
+          · iexists d2; iexact HB2
+          isplitl [HB3]
+          · iexists d3; iexact HB3
+          isplitl [HUs]
+          · iexists du; iexact HUs
+          ipureintro; exact ⟨rfl, Huf⟩
+        ipureintro; rfl
+      iintro %He
+      exact absurd (Herr He) hm
 
 end proof
 

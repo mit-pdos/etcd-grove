@@ -78,7 +78,7 @@ The results:
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.v3.PutCodecLinked
+public import Proof.go_etcd_io.etcd.client.v3.MsgCodecLinked
 public import Proof.go_etcd_io.etcd.client.v3.ReqHidden
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeLease
@@ -103,6 +103,7 @@ public import Proof.go_etcd_io.etcd.client.v3.GrpcTys
 -- the main tree's interpretation of grpc's message registries and the registrations' witnesses (#94, G-6),
 -- loaded in the pin check's run of every registration axiom
 public import Proof.google_golang_org.grpc.RegistryInterp
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchStreamU
 
 @[expose] public section
 
@@ -1204,9 +1205,8 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   unfold grpcHandlerOkMd
   iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
-  rw [show (pbRangeRequest (GF := GF)).recv r o = iprop(txn.rangeRequestIs r o ∗
-    ∃ c : EtcdPb.RangeReqC, EtcdPb.rangeReqRoC r c) from rfl]
-  icases Hr with ⟨#Hr, #HrC⟩
+  rw [show (pbRangeRequestU (GF := GF)).recv r o = rangeReqRecvU r o from rfl]
+  ihave ⟨#Hr, #HrC⟩ := rangeReqRecvU_is r o $$ Hr
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
@@ -2326,7 +2326,7 @@ theorem etcd_putMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List
 
 /-- **`Range`, as grpc runs it, at a metadata-indexed spec** (`etcd_rangeMethodMd`'s). -/
 theorem etcd_rangeMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF))
-    (Spec : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) :
+    (Spec : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse) :
     grpcHandlerOkMd (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"Range")
         iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
         srvInterceptorsOk v3rpc.learnerReqOk ics Rs ⊢
@@ -2337,15 +2337,16 @@ theorem etcd_rangeMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : Li
   unfold grpcMethodOkMd
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.RangeRequest) -∗
-      (pbRangeRequest (GF := GF)).blank l) $$ []
-  · iintro !> %l Hl; simp only [pbRangeRequest]; iexact Hl
-  ihave #HQr : iprop(□ ∀ l : Loc, (pbRangeRequest (GF := GF)).recv l m -∗
+      (pbRangeRequestU (GF := GF)).blank l) $$ []
+  · iintro !> %l Hl; simp only [pbRangeRequestU, pbRangeRequest]; iexact Hl
+  ihave #HQr : iprop(□ ∀ l : Loc, (pbRangeRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l)) $$ []
   · iintro !> %l #Hr
-    simp only [pbRangeRequest]
+    rw [show (pbRangeRequestU (GF := GF)).recv l m = rangeReqRecvU l m from rfl]
     iapply (v3rpc.learnerReqOk_range l m)
+    iapply (rangeReqRecvU_is l m)
     iexact Hr
-  iapply (v3rpc.etcdserverpb.wp__KV_Range_Handler pbRangeRequest pbRangeResponse Spec
+  iapply (v3rpc.etcdserverpb.wp__KV_Range_Handler pbRangeRequestU pbRangeResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
     $$ [HS HRs HSpec Hdec]
@@ -2585,7 +2586,7 @@ theorem etcd_kvRunOksM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
         kvWlIsM ρ.kv.au ρ.kv wl ⊢
       □ (grpcRunOkMd (Req := pbPutRequestU) (Rep := pbPutResponse) (@! etcdserverpb._KV_Put_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu] (etcdPutSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid) ∗
-        grpcRunOkMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
+        grpcRunOkMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu] (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid) ∗
         grpcRunOkMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse)
           (@! etcdserverpb._KV_DeleteRange_Handler)
@@ -2735,7 +2736,7 @@ theorem etcd_kvRunOksV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
         kvWlIsM ρ.kv.au ρ.kv wl ⊢
       □ (grpcRunOkMd (Req := pbPutRequestU) (Rep := pbPutResponse) (@! etcdserverpb._KV_Put_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu] (etcdPutSpecVW (GF := GF) γk wl) ∗
-        grpcRunOkMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
+        grpcRunOkMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu] (etcdRangeSpecV (GF := GF) γk) ∗
         grpcRunOkMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse)
           (@! etcdserverpb._KV_DeleteRange_Handler)
@@ -2780,7 +2781,7 @@ theorem etcd_kvRunOksV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   · iapply (grpcRunOkMd_mono_upd (Req := pbPutRequestU) (Rep := pbPutResponse) _ _ _ _ _ hP)
     iexact H1
   isplitl []
-  · iapply (grpcRunOkMd_mono_upd (Req := pbRangeRequest) (Rep := pbRangeResponse) _ _ _ _ _ hR)
+  · iapply (grpcRunOkMd_mono_upd (Req := pbRangeRequestU) (Rep := pbRangeResponse) _ _ _ _ _ hR)
     iexact H2
   isplitl []
   · iapply (grpcRunOkMd_mono_upd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse)
@@ -2858,7 +2859,7 @@ theorem etcd_kv_servedM_with [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
         iexact Hmp'
       iapply bigSepL_cons_intro'
       isplitl []
-      · change Iris.ProofMode.Entails' _ (grpcRunOkMd (Req := pbRangeRequest) (Rep := pbRangeResponse) _ _ _ _)
+      · change Iris.ProofMode.Entails' _ (grpcRunOkMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) _ _ _ _)
         iexact Hmr'
       iapply bigSepL_cons_intro'
       isplitl []

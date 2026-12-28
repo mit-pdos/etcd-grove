@@ -7,6 +7,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.maintenanceClient__Defrag
 public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintReqCodec
 
 @[expose] public section
 
@@ -51,10 +52,7 @@ theorem maintenanceClient.Defragment.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hsend : (pbDefragmentRequest (GF := GF)).send inp ⟨[]⟩ $$ [Hin]
-  · simp only [pbDefragmentRequest]
-    iexists req
-    iframe Hin
-    ipureintro; simp [Hsz]
+  · iapply (pbDefragmentRequest_send_intro inp req Hsz) $$ Hin
   ihave Hblank : (pbDefragmentResponse (GF := GF)).blank «$r0_ptr» $$ [«$r0»]
   · iExactEq «$r0»; rfl
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Maintenance/Defragment"
@@ -69,8 +67,8 @@ theorem maintenanceClient.Defragment.wp_proof
     iframe
     ipureintro; exact pbDefragmentRequestT_wireLen_lt (GF := GF) _ rfl
   iintro %err ⟨Hlt, Hin', Hres⟩
-  simp only [pbDefragmentRequest] at *
-  icases Hin' with ⟨%req', Hin', -⟩
+  ihave ⟨%req', Hin'⟩ := (pbDefragmentRequest_send_own inp _) $$ Hin'
+  try simp only [pbDefragmentRequest] at *
   icases Hres with (⟨%Herr, %m', Hm, -, Hq⟩ | ⟨%Herr, #Hse, -⟩)
   · subst Herr
     wp_auto

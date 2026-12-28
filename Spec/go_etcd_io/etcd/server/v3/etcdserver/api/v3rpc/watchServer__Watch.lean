@@ -63,12 +63,12 @@ abbrev v3rpc.watchServer.Watch.spec : Prop :=
     (F₂ F₃ : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       v3rpc.isWatchServer p R ∗ v3rpc.srvWOk W R.wsl v3rpc.wsN ∗
-      v3rpc.srvStreamIs st γs v3rpc.pbWatchRequest v3rpc.pbWatchResponse Up Dn ci cd ∗
+      v3rpc.srvStreamIs st γs v3rpc.pbWatchRequestU v3rpc.pbWatchResponse Up Dn ci cd ∗
       □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗
       □ (⌜au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom R.E.authMode i true ={⊤}=∗ False) ∗
       v3rpc.watchStreamSpec γs R W tok Dn ∗
       v3rpc.upOk R.E.authMode Up ∗
-      v3rpc.srvRecvTok (Req := v3rpc.pbWatchRequest) γs [] ∗
+      v3rpc.srvRecvTok (Req := v3rpc.pbWatchRequestU) γs [] ∗
       v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponse) γs [] ∗
       v3rpc.streamAuxTok γs ∗
       ⌜threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders ∧ 5 ≤ threadBound GF⌝ ∗

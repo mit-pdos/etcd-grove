@@ -7,6 +7,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.maintenanceClient__Status
 public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintReqCodec
 
 @[expose] public section
 
@@ -51,10 +52,7 @@ theorem maintenanceClient.Status.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hsend : (pbStatusRequest (GF := GF)).send inp ⟨[]⟩ $$ [Hin]
-  · simp only [pbStatusRequest]
-    iexists req
-    iframe Hin
-    ipureintro; simp [Hsz]
+  · iapply (pbStatusRequest_send_intro inp req Hsz) $$ Hin
   ihave Hblank : (pbStatusResponse (GF := GF)).blank «$r0_ptr» $$ [«$r0»]
   · iExactEq «$r0»; rfl
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Maintenance/Status"
@@ -69,8 +67,8 @@ theorem maintenanceClient.Status.wp_proof
     iframe
     ipureintro; exact pbStatusRequestT_wireLen_lt (GF := GF) _ rfl
   iintro %err ⟨Hlt, Hin', Hres⟩
-  simp only [pbStatusRequest] at *
-  icases Hin' with ⟨%req', Hin', -⟩
+  ihave ⟨%req', Hin'⟩ := (pbStatusRequest_send_own inp _) $$ Hin'
+  try simp only [pbStatusRequest] at *
   icases Hres with (⟨%Herr, %m', Hm, -, Hq⟩ | ⟨%Herr, #Hse, -⟩)
   · subst Herr
     wp_auto

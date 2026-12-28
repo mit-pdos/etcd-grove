@@ -30,7 +30,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem etcdserverpb.authClient.RoleGet.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hReq : grpcReqOk (pbAuthRoleGetRequestT (GF := GF))) (hRep : grpcRepOk (pbAuthRoleGetResponseT (GF := GF))) :
     etcdserverpb.authClient.RoleGet.spec (GF := GF) (hG := hG) := by
   intro ac conn addr Spec Q ctx om cd inp m opts vs
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, #Hpre, #Hctx, Hsend, #Hopts, #Hok, %Hsz⟩
@@ -49,7 +50,7 @@ theorem etcdserverpb.authClient.RoleGet.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hblank := pbAuthRoleGetResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/RoleGet" pbAuthRoleGetRequestT pbAuthRoleGetResponseT pbAuthRoleGetRequestT_ok pbAuthRoleGetResponseT_ok Spec m Q ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/RoleGet" pbAuthRoleGetRequestT pbAuthRoleGetResponseT hReq hRep Spec m Q ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthRoleGetRequestT, pbAuthRoleGetResponseT] at hI
   rw [show (pbAuthRoleGetRequest (GF := GF)).ty = etcdserverpb.AuthRoleGetRequest.ty from rfl,

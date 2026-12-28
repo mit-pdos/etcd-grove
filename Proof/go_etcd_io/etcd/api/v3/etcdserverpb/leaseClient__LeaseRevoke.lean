@@ -34,7 +34,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem leaseClient.LeaseRevoke.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hReq : grpcReqOk (pbLeaseRevokeRequestT (GF := GF))) (hRep : grpcRepOk (pbLeaseRevokeResponseT (GF := GF))) :
     leaseClient.LeaseRevoke.spec (GF := GF) (hG := hG) := by
   intro lc conn addr Spec Q ctx om cd inp req opts vs
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, #Hpre, #Hctx, Hin, #Hopts, #Hok, %Hsz⟩
@@ -55,7 +56,7 @@ theorem leaseClient.LeaseRevoke.wp_proof
   imod pbLeaseRevokeRequestU_send_intro (GF := GF) inp req Hsz $$ Hin with Hsend
   ihave Hblank := pbLeaseRevokeResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Lease/LeaseRevoke" pbLeaseRevokeRequestT
-    pbLeaseRevokeResponseT pbLeaseRevokeRequestT_ok pbLeaseRevokeResponseT_ok Spec req.ID' Q ctx om cd inp «$r0_ptr» copts ([sm] ++ vs)
+    pbLeaseRevokeResponseT hReq hRep Spec req.ID' Q ctx om cd inp «$r0_ptr» copts ([sm] ++ vs)
   simp only [pbLeaseRevokeRequestT, pbLeaseRevokeResponseT] at hI
   rw [show (pbLeaseRevokeRequestU (GF := GF)).ty = etcdserverpb.LeaseRevokeRequest.ty from rfl,
     show (pbLeaseRevokeResponse (GF := GF)).ty = etcdserverpb.LeaseRevokeResponse.ty from rfl] at hI

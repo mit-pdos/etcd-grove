@@ -48,7 +48,7 @@ theorem rangeRun_NC (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Persisten
     (mh : val) (srv : GoInterface) (ics : List GoFunc) :
     iprop(memberWV T (memberView Γ (Γ.au mid)) mid' ∗ isServerReadM true s E r) ∗
       grpcRunOkMd mh srv ics (client.etcdRangeSpecOnWhy T E r cid mid') ⊢
-      grpcRunOkMd (Req := pbRangeRequest) (Rep := pbRangeResponse) mh srv ics (etcdRangeSpecVOn Γ mid) :=
+      grpcRunOkMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) mh srv ics (etcdRangeSpecVOn Γ mid) :=
   grpcRunOkMd_reply mh srv ics _ _ _ true fun md o Φ Ψe =>
     (show iprop(memberWV T (memberView Γ (Γ.au mid)) mid' ∗ isServerReadM true s E r) ∗
         etcdRangeSpecVOn Γ mid md o Φ Ψe ⊢
@@ -136,7 +136,7 @@ theorem leaseLeasesRun_NC (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γl
     (Γ : DistView) (mid : w64) (hM : E.authMode = .on (Γ.au mid))
     (mh : val) (srv : GoInterface) (ics : List GoFunc) :
     iprop(memberWV T Γ mid ∗ lease.lessorRdInv γl) ∗ grpcRunOkMd mh srv ics (client.etcdLeaseLeasesSpecMd T E γl) ⊢
-      grpcRunOkMd (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse) mh srv ics
+      grpcRunOkMd (Req := pbLeaseLeasesRequestU) (Rep := pbLeaseLeasesResponse) mh srv ics
         (etcdLeaseLeasesSpecVOn Γ mid) := by
   exact grpcRunOkMd_reply mh srv ics _ _ _ false fun md u Φ Ψe =>
     (show iprop(memberWV T Γ mid ∗ lease.lessorRdInv γl) ∗ etcdLeaseLeasesSpecVOn Γ mid md u Φ Ψe ⊢
@@ -153,7 +153,7 @@ theorem leaseTTLRun_NC (T R : IProp GF) [Persistent T] (E : apply.AEnv GF) (γl 
     (Γ : DistView) (mid : w64) (hM : E.authMode = .on (Γ.au mid))
     (mh : val) (srv : GoInterface) (ics : List GoFunc) :
     iprop(memberWV T Γ mid ∗ lease.lessorRdInv γl) ∗ grpcRunOkMd mh srv ics (client.etcdLeaseTTLSpecMd T R E γl) ⊢
-      grpcRunOkMd (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse) mh srv ics
+      grpcRunOkMd (Req := pbLeaseTimeToLiveRequestU) (Rep := pbLeaseTimeToLiveResponse) mh srv ics
         (etcdLeaseTTLSpecVOn Γ mid) := by
   exact grpcRunOkMd_reply mh srv ics _ _ _ false fun md req Φ Ψe =>
     (show iprop(memberWV T Γ mid ∗ lease.lessorRdInv γl) ∗ etcdLeaseTTLSpecVOn Γ mid md req Φ Ψe ⊢
@@ -171,7 +171,7 @@ theorem authnRun_NC (Γ : DistView) (mid : w64) (s : Loc) (E : apply.AEnv GF) (�
     (hrr : γr.raft.raft.log = Γ.kv.rlog) (mh : val) (srv : GoInterface) (ics : List GoFunc) :
     (R1Upd (Γ.au mid) Γ.cl ∗ isServerReadM true s E γr) ∗
         grpcRunOkMd mh srv ics (client.etcdAuthenticateSpecPMd (Γ.au mid) γr) ⊢
-      grpcRunOkMd (Req := pbAuthenticateRequest) (Rep := pbAuthenticateResponse)
+      grpcRunOkMd (Req := pbAuthenticateRequestU) (Rep := pbAuthenticateResponse)
         mh srv ics (etcdAuthenticateSpecV Γ mid) := by
   refine grpcRunOkMd_reply _ _ _ _ _ _ true ?_
   intro md m Φ Ψe

@@ -32,6 +32,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthReqDerive
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthBound
 public import Proof.net.http.NetCtx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveReqCodec
 
 @[expose] public section
 
@@ -80,7 +81,7 @@ token `tok`, and (the keep-alive TTL step, 2026-12-21) the renewal's content `Kt
 server's: in a revocable deployment the cluster's TTL of the lease, `ttlKNr`; default nothing). -/
 def kaDn (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamNames) (tok : Option GoString)
     (j : Nat) (r : w64 × w64) (Kt : w64 → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
-  iprop(∃ q : KaReqM, upAt (Req := pbLeaseKeepAliveRequest) γs j q ∗ ⌜r.1 = q.id⌝ ∗
+  iprop(∃ q : KaReqM, upAt (Req := pbLeaseKeepAliveRequestU) γs j q ∗ ⌜r.1 = q.id⌝ ∗
     (⌜r.2 = W64 0⌝ ∨ □ Kt r.1 r.2 ∗ leaseCheckFrom (srvTLSId s) E tok q.nb
       (fun info => leaseKeysVerdictFrom E.authMode q.nb info γl q.mb q.id .write)))
 
@@ -88,8 +89,8 @@ instance kaDn_persistent (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : Stre
     (tok : Option GoString) (j : Nat) (r : w64 × w64) (Kt : w64 → w64 → IProp GF) :
     Persistent (kaDn (GF := GF) s E γl γs tok j r Kt) := by
   unfold kaDn
-  haveI : ∀ q : KaReqM, Persistent (upAt (GF := GF) (Req := pbLeaseKeepAliveRequest) γs j q) :=
-    fun q => upAt_persistent (Req := pbLeaseKeepAliveRequest) γs j q
+  haveI : ∀ q : KaReqM, Persistent (upAt (GF := GF) (Req := pbLeaseKeepAliveRequestU) γs j q) :=
+    fun q => upAt_persistent (Req := pbLeaseKeepAliveRequestU) γs j q
   infer_instance
 
 /-- **The keep-alive stream's specification** (persistent): the handler's `Dn` is `kaDn` (at the renewals'

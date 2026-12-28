@@ -32,13 +32,18 @@ theorem pbDefragmentRequestT_reqSat : (pbDefragmentRequestT (GF := GF)).ReqSat :
     ?_, ?_⟩
   · intro m
     simp only [pbDefragmentRequestT, pbDefragmentRequest]
-    iintro ⟨%req, Hp, -⟩
+    iintro ⟨Hc, -⟩
+    ihave Ha := defragReqOwnC_any null m $$ Hc
+    unfold defragReqAny
+    icases Ha with ⟨%req, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
   simp only [pbDefragmentRequestT, pbDefragmentRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
-  obtain ⟨rfl, Hu⟩ := Hm
+  rcases m with ⟨u⟩
+  iintro ⟨⟨Hp, %Hm⟩, -, Hl⟩
+  have hu : u = [] := Hm.1
+  subst hu
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.DefragmentRequest)
     (ty := etcdserverpb.DefragmentRequest.ty) l (zero_val etcdserverpb.DefragmentRequest))
@@ -51,9 +56,9 @@ theorem pbDefragmentRequestT_reqSat : (pbDefragmentRequestT (GF := GF)).ReqSat :
   iframe Hl
   iintro Hl
   isplitl [Hp]
-  · iexists req
-    iframe Hp
-    ipureintro; simp [Hu]
+  · isplitl [Hp]
+    · iexact Hp
+    · ipureintro; first | exact Hm | exact Hm.2 | simpa using Hm
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
@@ -98,13 +103,18 @@ theorem pbHashKVRequestT_reqSat : (pbHashKVRequestT (GF := GF)).ReqSat := by
     ?_, ?_⟩
   · intro m
     simp only [pbHashKVRequestT, pbHashKVRequest]
-    iintro ⟨%req, Hp, -⟩
+    iintro ⟨Hc, -⟩
+    ihave Ha := hashKVReqOwnC_any null m $$ Hc
+    unfold hashKVReqAny
+    icases Ha with ⟨%req, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
   simp only [pbHashKVRequestT, pbHashKVRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
-  obtain ⟨rfl, Hu⟩ := Hm
+  rcases m with ⟨a0, u⟩
+  iintro ⟨⟨Hp, %Hm⟩, -, Hl⟩
+  have hu : u = [] := Hm.1
+  subst hu
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.HashKVRequest)
     (ty := etcdserverpb.HashKVRequest.ty) l (zero_val etcdserverpb.HashKVRequest))
@@ -118,9 +128,9 @@ theorem pbHashKVRequestT_reqSat : (pbHashKVRequestT (GF := GF)).ReqSat := by
   iframe Hl
   iintro Hl
   isplitl [Hp]
-  · iexists req
-    iframe Hp
-    ipureintro; simp [Hu]
+  · isplitl [Hp]
+    · iexact Hp
+    · ipureintro; first | exact Hm | exact Hm.2 | simpa using Hm
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
@@ -168,13 +178,18 @@ theorem pbAlarmRequestT_reqSat : (pbAlarmRequestT (GF := GF)).ReqSat := by
     ?_, ?_⟩
   · intro m
     simp only [pbAlarmRequestT, pbAlarmRequest]
-    iintro ⟨%req, Hp, -⟩
+    iintro ⟨Hc, -⟩
+    ihave Ha := alarmReqOwnC_any null m $$ Hc
+    unfold alarmReqAny
+    icases Ha with ⟨%req, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
   simp only [pbAlarmRequestT, pbAlarmRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, %Hw, Hl⟩
-  obtain ⟨rfl, Hu⟩ := Hm
+  rcases m with ⟨a0, a1, a2, u⟩
+  iintro ⟨⟨Hp, %Hm⟩, %Hw, Hl⟩
+  have hu : u = [] := Hm.1
+  subst hu
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AlarmRequest)
     (ty := etcdserverpb.AlarmRequest.ty) l (zero_val etcdserverpb.AlarmRequest))
@@ -188,9 +203,9 @@ theorem pbAlarmRequestT_reqSat : (pbAlarmRequestT (GF := GF)).ReqSat := by
   iframe Hl
   iintro Hl
   isplitl [Hp]
-  · iexists req
-    iframe Hp
-    ipureintro; simp [Hu]
+  · isplitl [Hp]
+    · iexact Hp
+    · ipureintro; first | exact Hm | exact Hm.2 | simpa using Hm
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
@@ -431,13 +446,18 @@ theorem pbMoveLeaderRequestT_reqSat : (pbMoveLeaderRequestT (GF := GF)).ReqSat :
     ?_, ?_⟩
   · intro m
     simp only [pbMoveLeaderRequestT, pbMoveLeaderRequest]
-    iintro ⟨%req, Hp, -⟩
+    iintro ⟨Hc, -⟩
+    ihave Ha := moveLeaderReqOwnC_any null m $$ Hc
+    unfold moveLeaderReqAny
+    icases Ha with ⟨%req, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
   simp only [pbMoveLeaderRequestT, pbMoveLeaderRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
-  obtain ⟨rfl, Hu⟩ := Hm
+  rcases m with ⟨a0, u⟩
+  iintro ⟨⟨Hp, %Hm⟩, -, Hl⟩
+  have hu : u = [] := Hm.1
+  subst hu
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.MoveLeaderRequest)
     (ty := etcdserverpb.MoveLeaderRequest.ty) l (zero_val etcdserverpb.MoveLeaderRequest))
@@ -451,9 +471,9 @@ theorem pbMoveLeaderRequestT_reqSat : (pbMoveLeaderRequestT (GF := GF)).ReqSat :
   iframe Hl
   iintro Hl
   isplitl [Hp]
-  · iexists req
-    iframe Hp
-    ipureintro; simp [Hu]
+  · isplitl [Hp]
+    · iexact Hp
+    · ipureintro; first | exact Hm | exact Hm.2 | simpa using Hm
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
@@ -542,13 +562,18 @@ theorem pbStatusRequestT_reqSat : (pbStatusRequestT (GF := GF)).ReqSat := by
     ?_, ?_⟩
   · intro m
     simp only [pbStatusRequestT, pbStatusRequest]
-    iintro ⟨%req, Hp, -⟩
+    iintro ⟨Hc, -⟩
+    ihave Ha := statusReqOwnC_any null m $$ Hc
+    unfold statusReqAny
+    icases Ha with ⟨%req, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
   simp only [pbStatusRequestT, pbStatusRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
-  obtain ⟨rfl, Hu⟩ := Hm
+  rcases m with ⟨u⟩
+  iintro ⟨⟨Hp, %Hm⟩, -, Hl⟩
+  have hu : u = [] := Hm.1
+  subst hu
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.StatusRequest)
     (ty := etcdserverpb.StatusRequest.ty) l (zero_val etcdserverpb.StatusRequest))
@@ -561,9 +586,9 @@ theorem pbStatusRequestT_reqSat : (pbStatusRequestT (GF := GF)).ReqSat := by
   iframe Hl
   iintro Hl
   isplitl [Hp]
-  · iexists req
-    iframe Hp
-    ipureintro; simp [Hu]
+  · isplitl [Hp]
+    · iexact Hp
+    · ipureintro; first | exact Hm | exact Hm.2 | simpa using Hm
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
@@ -718,28 +743,6 @@ theorem pbStatusResponseT_repSat : (pbStatusResponseT (GF := GF)).RepSat := by
 Each equality fixes the model for a generated Go message type. The store
 laws above and the witnesses in RegistryInterp check these choices. -/
 
-axiom pbDefragmentRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.DefragmentRequest.ty = some (pbDefragmentRequestT (GF := GF))
-
-/-- `pbDefragmentRequestT` may be used (registered). -/
-theorem pbDefragmentRequestT_ok : grpcReqOk (pbDefragmentRequestT (GF := GF)) := .of_reg rfl pbDefragmentRequestT_reg
-
-axiom pbHashKVRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.HashKVRequest.ty = some (pbHashKVRequestT (GF := GF))
-
-/-- `pbHashKVRequestT` may be used (registered). -/
-theorem pbHashKVRequestT_ok : grpcReqOk (pbHashKVRequestT (GF := GF)) := .of_reg rfl pbHashKVRequestT_reg
-
-/-- **`AlarmRequest`'s registration**.
-**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
-every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
-under `2 ^ 33`. -/
-axiom pbAlarmRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.AlarmRequest.ty = some (pbAlarmRequestT (GF := GF))
-
-/-- `pbAlarmRequestT` may be used (registered). -/
-theorem pbAlarmRequestT_ok : grpcReqOk (pbAlarmRequestT (GF := GF)) := .of_reg rfl pbAlarmRequestT_reg
-
 axiom pbDefragmentResponseT_reg :
     grpcRepModelOf GF etcdserverpb.DefragmentResponse.ty = some (pbDefragmentResponseT (GF := GF))
 
@@ -760,12 +763,6 @@ theorem pbAlarmResponseT_ok : grpcRepOk (pbAlarmResponseT (GF := GF)) := .of_reg
 
 /-! MoveLeader's registrations (#101 item 10), in the same form. -/
 
-axiom pbMoveLeaderRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.MoveLeaderRequest.ty = some (pbMoveLeaderRequestT (GF := GF))
-
-/-- `pbMoveLeaderRequestT` may be used (registered). -/
-theorem pbMoveLeaderRequestT_ok : grpcReqOk (pbMoveLeaderRequestT (GF := GF)) := .of_reg rfl pbMoveLeaderRequestT_reg
-
 axiom pbMoveLeaderResponseT_reg :
     grpcRepModelOf GF etcdserverpb.MoveLeaderResponse.ty = some (pbMoveLeaderResponseT (GF := GF))
 
@@ -773,12 +770,6 @@ axiom pbMoveLeaderResponseT_reg :
 theorem pbMoveLeaderResponseT_ok : grpcRepOk (pbMoveLeaderResponseT (GF := GF)) := .of_reg rfl pbMoveLeaderResponseT_reg
 
 /-! Status's registrations (#101 items 4/10), in the same form. -/
-
-axiom pbStatusRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.StatusRequest.ty = some (pbStatusRequestT (GF := GF))
-
-/-- `pbStatusRequestT` may be used (registered). -/
-theorem pbStatusRequestT_ok : grpcReqOk (pbStatusRequestT (GF := GF)) := .of_reg rfl pbStatusRequestT_reg
 
 axiom pbStatusResponseT_reg :
     grpcRepModelOf GF etcdserverpb.StatusResponse.ty = some (pbStatusResponseT (GF := GF))

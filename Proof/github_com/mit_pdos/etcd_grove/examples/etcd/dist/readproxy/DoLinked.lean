@@ -24,10 +24,10 @@ theorem readProxy.Do.wp_proof (p : Loc) (direct : GoInterfaceOk) (api : Loc) (ad
       p.[readProxy, go!"KV"] ↦□ GoInterface.ok direct ∗
       p.[readProxy, go!"reads"] ↦□ GoInterface.ok (kvIfaceOf api) ∗
       kvViewDo direct [] γ wl dup ∗ kvObjAt api [addr] ∗
-      isGrpcRpcsMd (Req := pbRangeRequest) (Rep := pbRangeResponse) [addr]
+      isGrpcRpcsMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) [addr]
         go!"/etcdserverpb.KV/Range" (grpcproxy.proxyReadSpec γ) ⊢
       kvViewDo ⟨go.GoType.PointerType readProxy.ty, #p⟩ [] γ wl dup := by
-  haveI := isGrpcRpcsMd_persistent (Req := pbRangeRequest (GF := GF)) (Rep := pbRangeResponse)
+  haveI := isGrpcRpcsMd_persistent (Req := pbRangeRequestU (GF := GF)) (Rep := pbRangeResponse)
     [addr] go!"/etcdserverpb.KV/Range" (grpcproxy.proxyReadSpec γ)
   iintro ⟨#Hpkg, #Hkv, #Hreads, #Hdo, #Hobj, #Hrpc⟩
   ihave #Hcl : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []

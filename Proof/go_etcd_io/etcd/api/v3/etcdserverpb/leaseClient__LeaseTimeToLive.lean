@@ -10,6 +10,7 @@ public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
 public import Proof.go_etcd_io.etcd.client.v3.LeaseIface
+public import Proof.go_etcd_io.etcd.client.v3.LeaseIfaceU
 
 @[expose] public section
 
@@ -33,7 +34,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem leaseClient.LeaseTimeToLive.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hReq : grpcReqOk (pbLeaseTimeToLiveRequestT (GF := GF))) (hRep : grpcRepOk (pbLeaseTimeToLiveResponseT (GF := GF))) :
     leaseClient.LeaseTimeToLive.spec (GF := GF) (hG := hG) := by
   intro lc conn addr Spec Q ctx om cd inp req opts vs
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, #Hpre, #Hctx, Hin, #Hopts, #Hok, %Hsz⟩
@@ -51,20 +53,20 @@ theorem leaseClient.LeaseTimeToLive.wp_proof
   ihave #Hs1 := callOptsOk_singleton sm $$ Hsm
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
-  imod pbLeaseTimeToLiveRequest_send_intro (GF := GF) inp req Hsz $$ Hin with Hsend
+  imod pbLeaseTimeToLiveRequestU_send_intro (GF := GF) inp req Hsz $$ Hin with Hsend
   ihave Hblank := pbLeaseTimeToLiveResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Lease/LeaseTimeToLive" pbLeaseTimeToLiveRequestT
-    pbLeaseTimeToLiveResponseT pbLeaseTimeToLiveRequestT_ok pbLeaseTimeToLiveResponseT_ok Spec (req.ID', req.Keys') Q ctx om cd inp «$r0_ptr» copts ([sm] ++ vs)
+    pbLeaseTimeToLiveResponseT hReq hRep Spec (req.ID', req.Keys') Q ctx om cd inp «$r0_ptr» copts ([sm] ++ vs)
   simp only [pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveResponseT] at hI
-  rw [show (pbLeaseTimeToLiveRequest (GF := GF)).ty = etcdserverpb.LeaseTimeToLiveRequest.ty from rfl,
+  rw [show (pbLeaseTimeToLiveRequestU (GF := GF)).ty = etcdserverpb.LeaseTimeToLiveRequest.ty from rfl,
     show (pbLeaseTimeToLiveResponse (GF := GF)).ty = etcdserverpb.LeaseTimeToLiveResponse.ty from rfl] at hI
   ihave Hpre' := reqPre_box conn _ addr ([sm] ++ vs) _ $$ Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe
-    ipureintro; exact (pbLeaseTimeToLiveRequest_wireLen (GF := GF) _) ▸ (by decide : wireSlack < grpcMsgMax)
+    ipureintro; exact (pbLeaseTimeToLiveRequestU_wireLen (GF := GF) _) ▸ (by decide : wireSlack < grpcMsgMax)
   iintro %err ⟨Hlt, Hin', Hres⟩
-  ihave Hin' := pbLeaseTimeToLiveRequest_send_own inp _ $$ Hin'
+  ihave Hin' := pbLeaseTimeToLiveRequestU_send_own inp _ $$ Hin'
   icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse, -⟩)
   · subst Herr
     imod pbLeaseTimeToLiveResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm

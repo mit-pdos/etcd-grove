@@ -5,6 +5,7 @@ C1, 2026-10-28). Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
 
 @[expose] public section
 
@@ -27,16 +28,16 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 (`authnCallOutE`). -/
 abbrev retryAuthClient.Authenticate.spec : Prop :=
   ∀ (rac conn : Loc) (addr : List GoString)
-    (Spec : GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse)
+    (Spec : GrpcSpecMd (GF := GF) pbAuthenticateRequestU pbAuthenticateResponse)
     (Φ Ψe : GoString → IProp GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
-    (inp : Loc) (m : (pbAuthenticateRequest (GF := GF)).M) (opts : GoSlice) (vs : List GoInterface),
+    (inp : Loc) (m : (pbAuthenticateRequestU (GF := GF)).M) (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (retryAuthAt rac conn ∗
       isEtcdConn conn addr ∗ isGrpcRpcsMd addr authnMethod Spec ∗ □ ▷ (∀ md, Spec md m Φ Ψe) ∗ ctxOk ctx cd ∗
-      (pbAuthenticateRequest (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs ∗
-      ⌜(pbAuthenticateRequest (GF := GF)).wireLen m < grpcMsgMax⌝) }}
+      (pbAuthenticateRequestU (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs ∗
+      ⌜(pbAuthenticateRequestU (GF := GF)).wireLen m < grpcMsgMax⌝) }}
     (App (App (App (Val (rac @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryAuthClient.ty @!!
         go!"Authenticate")) (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((pbAuthenticateRequest (GF := GF)).send inp m ∗ authnCallOutE Φ Ψe resp err) }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((pbAuthenticateRequestU (GF := GF)).send inp m ∗ authnCallOutE Φ Ψe resp err) }}
 
 end spec
 

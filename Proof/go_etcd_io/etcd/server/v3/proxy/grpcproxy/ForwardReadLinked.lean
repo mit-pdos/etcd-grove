@@ -23,7 +23,7 @@ variable [go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions]
 /-- The first unary method in the proxy's descriptor is Range. -/
 theorem rangeRpc (p : Loc) (addr : GoString) (C : Contracts (GF := GF)) :
     ([∗list] m ∈ kvMethods p C, isGrpcRpcMd addr m.name m.spec) ⊢
-      isGrpcRpcsMd (Req := pbRangeRequest) (Rep := pbRangeResponse) [addr]
+      isGrpcRpcsMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) [addr]
         go!"/etcdserverpb.KV/Range" C.range := by
   unfold kvMethods
   iintro H
@@ -39,7 +39,7 @@ theorem rangePre_routes (conn : Loc) (om : GrpcMd)
     (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF)
     (hser : (rangeWireOf o).base.serializable = false) (hsz : opSizeOk o) :
     rangeUpdK γ (rangeWireOf o) Q ⊢
-      □ ▷ attemptPre (Req := pbRangeRequest) (Rep := pbRangeResponse) conn om
+      □ ▷ attemptPre (Req := pbRangeRequestU) (Rep := pbRangeResponse) conn om
         (proxyReadSpec γ) (rangeWireOf o)
         (rangeStOk γ (rangeWireOf o) Q) := by
   obtain ⟨-, hrev, hserial, -, hok, hcount⟩ := rangeForward o
@@ -92,7 +92,7 @@ theorem wp_Get_routes (api : Loc) (addr : GoString)
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
        kvObjAt api [addr] ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗
        optsAtRes sl gs R ∗ R ∗ sortNamesIf (opGetModel key gs).base.sortSet ∗
-       isGrpcRpcsMd (Req := pbRangeRequest) (Rep := pbRangeResponse) [addr]
+       isGrpcRpcsMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) [addr]
          go!"/etcdserverpb.KV/Range" (proxyReadSpec γ) ∗
        rangeUpdK γ (rangeWireOf (opGetModel key gs)) Q }}
       (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
@@ -127,7 +127,7 @@ theorem wp_Get_routes_plain (api : Loc) (addr : GoString)
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
        kvObjAt api [addr] ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗
        optsAt sl [] ∗
-       isGrpcRpcsMd (Req := pbRangeRequest) (Rep := pbRangeResponse) [addr]
+       isGrpcRpcsMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) [addr]
          go!"/etcdserverpb.KV/Range" (proxyReadSpec γ) ∗
        □ (⌜Q = fun _ => iprop(True)⌝ ∨ kvReadAu γ Q) }}
       (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!

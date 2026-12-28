@@ -2,7 +2,7 @@
 registered handler. This part uses only the run contracts at the stable
 client view. The member-specific conversions stay with each handler. -/
 module
-public import Proof.go_etcd_io.etcd.client.v3.PutCodecLinked
+public import Proof.go_etcd_io.etcd.client.v3.MsgCodecLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOffLinked
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeAuth
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeAuthAdmin
@@ -50,7 +50,7 @@ abbrev authKVRuns (Γ : DistView) (mid : w64) (q : Loc) (ics : List GoFunc) : IP
       (@! etcdserverpb._KV_Put_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
       ics (etcdPutSpecVOn Γ) ∗
-    grpcRunOkMd (Req := pbRangeRequest) (Rep := pbRangeResponse)
+    grpcRunOkMd (Req := pbRangeRequestU) (Rep := pbRangeResponse)
       (@! etcdserverpb._KV_Range_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
       ics (etcdRangeSpecVOn Γ mid) ∗
@@ -72,17 +72,17 @@ abbrev authLeaseRuns (Γ : DistView) (mid : w64) (ql : Loc) (ics : List GoFunc) 
       (@! etcdserverpb._Lease_LeaseRevoke_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
       ics (etcdLeaseRevokeSpecVOn Γ mid) ∗
-    grpcRunOkMd (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
+    grpcRunOkMd (Req := pbLeaseLeasesRequestU) (Rep := pbLeaseLeasesResponse)
       (@! etcdserverpb._Lease_LeaseLeases_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
       ics (etcdLeaseLeasesSpecVOn Γ mid) ∗
-    grpcRunOkMd (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse)
+    grpcRunOkMd (Req := pbLeaseTimeToLiveRequestU) (Rep := pbLeaseTimeToLiveResponse)
       (@! etcdserverpb._Lease_LeaseTimeToLive_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
       ics (etcdLeaseTTLSpecVOn Γ mid))
 
 abbrev authAdminRuns (Γ : DistView) (mid : w64) (pa : Loc) (ics : List GoFunc) : IProp GF :=
-  iprop(grpcRunOkMd (Req := pbAuthenticateRequest) (Rep := pbAuthenticateResponse)
+  iprop(grpcRunOkMd (Req := pbAuthenticateRequestU) (Rep := pbAuthenticateResponse)
       (@! etcdserverpb._Auth_Authenticate_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
       ics (etcdAuthenticateSpecV Γ mid) ∗
@@ -183,7 +183,7 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
     subst name; cases he
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.KV/Range" (functions etcdserverpb._KV_Range_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
-      pbRangeRequestT pbRangeResponseT pbRangeRequest pbRangeResponse rfl rfl
+      pbRangeRequestT pbRangeResponseT pbRangeRequestU pbRangeResponse rfl rfl
       (etcdRangeSpecVOn Γ mid) pbRangeRequestT_ok pbRangeResponseT_ok
       (Hkv _ (by simp [v3rpc.kvRegs])) hnd) $$ HRange
     iExactEq Hent; rfl
@@ -245,7 +245,7 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
     ihave ⟨HLeaseGrant, HLeaseRevoke, HLeaseLeases, HLeaseTimeToLive⟩ := HleaseRuns $$ %hm
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Lease/LeaseLeases" (functions etcdserverpb._Lease_LeaseLeases_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
-      pbLeaseLeasesRequestT pbLeaseLeasesResponseT pbLeaseLeasesRequest pbLeaseLeasesResponse rfl rfl
+      pbLeaseLeasesRequestT pbLeaseLeasesResponseT pbLeaseLeasesRequestU pbLeaseLeasesResponse rfl rfl
       (etcdLeaseLeasesSpecVOn Γ mid) pbLeaseLeasesRequestT_ok pbLeaseLeasesResponseT_ok
       (Hlease _ (by simp [v3rpc.leaseRegs])) hnd) $$ HLeaseLeases
     iExactEq Hent; rfl
@@ -259,7 +259,7 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
     ihave ⟨HLeaseGrant, HLeaseRevoke, HLeaseLeases, HLeaseTimeToLive⟩ := HleaseRuns $$ %hm
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Lease/LeaseTimeToLive" (functions etcdserverpb._Lease_LeaseTimeToLive_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
-      pbLeaseTimeToLiveRequestT pbLeaseTimeToLiveResponseT pbLeaseTimeToLiveRequest pbLeaseTimeToLiveResponse rfl rfl
+      pbLeaseTimeToLiveRequestT pbLeaseTimeToLiveResponseT pbLeaseTimeToLiveRequestU pbLeaseTimeToLiveResponse rfl rfl
       (etcdLeaseTTLSpecVOn Γ mid) pbLeaseTimeToLiveRequestT_ok pbLeaseTimeToLiveResponseT_ok
       (Hlease _ (by simp [v3rpc.leaseRegs])) hnd) $$ HLeaseTimeToLive
     iExactEq Hent; rfl
@@ -275,7 +275,7 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
     subst name; cases he
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Auth/Authenticate" (functions etcdserverpb._Auth_Authenticate_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
-      pbAuthenticateRequestT pbAuthenticateResponseT pbAuthenticateRequest pbAuthenticateResponse rfl rfl
+      pbAuthenticateRequestT pbAuthenticateResponseT pbAuthenticateRequestU pbAuthenticateResponse rfl rfl
       (etcdAuthenticateSpecV Γ mid) pbAuthenticateRequestT_ok pbAuthenticateResponseT_ok
       (Hauth _ (by simp [v3rpc.authRegs])) hnd) $$ HAuthenticate
     iExactEq Hent; rfl

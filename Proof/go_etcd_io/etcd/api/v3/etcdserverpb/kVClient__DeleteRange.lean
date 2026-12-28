@@ -32,7 +32,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem kVClient.DeleteRange.wp_proofFor (fwd : Bool)
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hReq : grpcReqOk (pbDeleteRangeRequestT (GF := GF))) (hRep : grpcRepOk (pbDeleteRangeResponseT (GF := GF))) :
     kVClient.DeleteRange.specFor (GF := GF) (hG := hG) fwd := by
   intro kc conn addr Spec Q ctx om cd inp req k e opts vs Ψe
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hin, #Hk, #He, #Hopts, #Hok, %Hsz⟩
@@ -53,7 +54,7 @@ theorem kVClient.DeleteRange.wp_proofFor (fwd : Bool)
   imod pbDeleteRangeRequestU_send_intro (GF := GF) inp req k e Hsz.1 Hsz.2 $$ [Hin] with Hsend
   · iframe Hin Hk He
   ihave Hblank := pbDeleteRangeResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.KV/DeleteRange" pbDeleteRangeRequestT pbDeleteRangeResponseT pbDeleteRangeRequestT_ok pbDeleteRangeResponseT_ok Spec (deleteReqOp req k e) Q Ψe ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.KV/DeleteRange" pbDeleteRangeRequestT pbDeleteRangeResponseT hReq hRep Spec (deleteReqOp req k e) Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbDeleteRangeRequestT, pbDeleteRangeResponseT] at hI
   rw [show (pbDeleteRangeRequestU (GF := GF)).ty = etcdserverpb.DeleteRangeRequest.ty from rfl,
@@ -100,9 +101,10 @@ theorem kVClient.DeleteRange.wp_proofFor (fwd : Bool)
 
 theorem kVClient.DeleteRange.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hReq : grpcReqOk (pbDeleteRangeRequestT (GF := GF))) (hRep : grpcRepOk (pbDeleteRangeResponseT (GF := GF))) :
     kVClient.DeleteRange.spec (GF := GF) (hG := hG) :=
-  kVClient.DeleteRange.wp_proofFor false wp_StaticMethod wp_Invoke
+  kVClient.DeleteRange.wp_proofFor false wp_StaticMethod wp_Invoke hReq hRep
 
 end proof
 
