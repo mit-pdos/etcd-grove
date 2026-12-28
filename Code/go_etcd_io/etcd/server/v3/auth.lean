@@ -6230,7 +6230,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   UnsafeAuthWriter_instance : UnsafeAuthWriter.TypeAssumptions
   authStore_instance : authStore.TypeAssumptions
   permSlice_instance : permSlice.TypeAssumptions
-  newTokenProviderJWT_unfold : FuncUnfold newTokenProviderJWT [] newTokenProviderJWT.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   newTokenProviderNop_unfold : FuncUnfold newTokenProviderNop [] newTokenProviderNop.impl
   getMergedPerms_unfold : FuncUnfold getMergedPerms [] getMergedPerms.impl
@@ -6290,7 +6289,6 @@ attribute [instance] Assumptions.tokenJWT_instance
   Assumptions.UnsafeAuthWriter_instance
   Assumptions.authStore_instance
   Assumptions.permSlice_instance
-  Assumptions.newTokenProviderJWT_unfold
   Assumptions.«init.0_unfold»
   Assumptions.newTokenProviderNop_unfold
   Assumptions.getMergedPerms_unfold

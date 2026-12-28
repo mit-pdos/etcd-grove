@@ -1,15 +1,13 @@
 /-
 Trusted code for `go.etcd.io/etcd/server/v3/auth`, in namespace `go_etcd_io.etcd.server.v3.auth` like
-the generated package (`Code/go_etcd_io/etcd/server/v3/auth.toml`): the names-only functions and
-methods etcd's axioms speak of (etcd-grove#94 N7, 2026-12-15). `redactToken` and `AuthInfoFromTLS` were here until
-2026-12-28: translated with their bodies since.
+the generated package (`Code/go_etcd_io/etcd/server/v3/auth.toml`): `tokenSimple.genTokenPrefix`, the one body
+an axiom of ours speaks of (`Proof/go_etcd_io/etcd/server/v3/auth/PrefixTrust.lean`). Until 2026-12-28
+`redactToken` and `AuthInfoFromTLS` (translated with their bodies since) and `newTokenProviderJWT` (outside
+`NewTokenProvider`'s spec since) were here too.
 
-Each is goose `trusted`: an `opaque` body, the same in every semantics instance (it takes no
-`GoLocalContext` and no `GoSemanticsFunctions`), to which the package's `Assumptions` pin the table
-entry (`FuncUnfold`, `MethodUnfold (ptr tokenSimple)`). **Not models**: nothing here says what a body
-does; the one claim made about each is its trust-boundary axiom `X.implOk`
-(`Proof/go_etcd_io/etcd/server/v3/auth/ImplOk.lean`), whose model is `X.implOk_witness`
-(`ImplOkWitness.lean`, same directory).
+It is goose `trusted`: an `opaque` body, the same in every semantics instance (it takes no `GoLocalContext`
+and no `GoSemanticsFunctions`), to which the package's `Assumptions` pin the table entry
+(`MethodUnfold (ptr tokenSimple)`). **Not a model**: nothing here says what the body does.
 -/
 module
 
@@ -31,16 +29,6 @@ namespace go_etcd_io.etcd.server.v3.auth
 noncomputable section
 section code
 variable [GooseExts] [GoGlobalContext]
-
-/-- `jwt.go:127-177` (etcd fork `8b012706e4ed`) `func newTokenProviderJWT(lg *zap.Logger, optMap
-map[string]string) (*tokenJWT, error)`: a nil `lg` replaced by `zap.NewNop()`; the options parsed
-(`jwtOptions.ParseWithDefaults`: `strconv`, the signing method's lookup, `os.ReadFile` of the key
-files), an error returned as `ErrInvalidAuthOpts` after logging; the unknown option names warned
-about; the key loaded (`opts.Key()`: golang-jwt's PEM parsers), its error returned; then a fresh
-`*tokenJWT`, `verifyOnly` set when the key is a public key of the signing method's kind. Not
-translated (`crypto`, `golang-jwt`). **An `opaque` body, not a model**: the claim made about it is
-the trust-boundary axiom `newTokenProviderJWT.implOk`. -/
-opaque newTokenProviderJWT.impl [GooseExts] [GoGlobalContext] : val
 
 /-- Pinned by `tokenSimple.TypeAssumptions.ptr_genTokenPrefix_unfold`.
 The model for the single assumption about this body is

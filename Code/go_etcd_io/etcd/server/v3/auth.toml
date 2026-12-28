@@ -106,10 +106,7 @@ imports = ["!*", "go.etcd.io/etcd/server/v3/etcdserver/errors", "bytes", "contex
 # translate the definitions of all type declarations goose supports
 translate_types = true
 
-# (etcd-grove#94 N7, 2026-12-15) the names-only functions and methods whose axioms named the table
-# entries (`X.wp_proof`), trusted: each an `opaque X.impl` (TrustedCode/go_etcd_io/etcd/server/v3/auth.lean)
-# to which the `Assumptions` pin the entry, the axioms restated over the bodies (`X.implOk`,
-# Proof/go_etcd_io/etcd/server/v3/auth/ImplOk.lean):
-# `newTokenProviderJWT` (`crypto`, `golang-jwt`)
-# Under #89 tokenSimple.genTokenPrefix uses its own pinned implementation and contract.
-trusted = ["newTokenProviderJWT", "tokenSimple.genTokenPrefix"]
+# (#89) `tokenSimple.genTokenPrefix` uses its own pinned implementation and contract
+# (Proof/go_etcd_io/etcd/server/v3/auth/PrefixTrust.lean). `newTokenProviderJWT` (`crypto`, `golang-jwt`) is
+# names only: `NewTokenProvider`'s spec excludes the token type "jwt".
+trusted = ["tokenSimple.genTokenPrefix"]

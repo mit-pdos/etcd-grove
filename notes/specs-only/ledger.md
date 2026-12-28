@@ -68556,3 +68556,10 @@ The two production deployment statements are unchanged.
   `schemaChangesForVersion.specErr` lacked the plan facts (`planAccepts`, `migStepOk`), `bootstrappedCluster.Finalize.specPrErr` the version's tie at the
   image's buckets, and the restart's backend specs (`specVseSelTMGHErr`, `specRtWiredErr`, `bootContractRCQPreHErr`) and `specHardErr` the bounded storage version (`svKeyOk`).
 - **Change.** Each says what its original says, with `Er` of the error in the place of `err ≠ nil`; premises and posts are the originals'. No axiom changes.
+
+### 2026-12-28: `auth.NewTokenProvider` excludes the token type `"jwt"` (`zp3-ax-auth/2026-12-28`, proposed)
+
+- **Spec**: `auth.NewTokenProvider.spec` and `.specAt` (`Spec/`); `SpecPlan/`'s own is unchanged.
+- **Reason**: their JWT branch rested on the axiom `auth.newTokenProviderJWT.implOk` (`crypto/rsa`, `crypto/ecdsa`, `golang-jwt`: not translated), though every linked use is under `cfg.AuthToken = "simple"`.
+- **Change**: a premise, `(strings.split opts ",").head! ≠ "jwt"`. The axiom and its opaque body are deleted. This is a narrower claim, not a proof of the JWT provider: a server configured with JWT tokens is not covered.
+- **Unchanged**: every top-level statement, and `NewServer`'s premises.

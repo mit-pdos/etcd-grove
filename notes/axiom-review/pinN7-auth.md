@@ -58,3 +58,10 @@ assumed in their place.
   the shape `peer.peerCtxOk` gives). A peer's `AuthInfo` is nil or insecure's `info`, so the assertion to
   `credentials.TLSInfo` fails and the method returns nil. `credentials.TLSInfo` is now a translated struct
   (`Code/google_golang_org/grpc/credentials.toml` imports `crypto/tls` and `net/url`).
+
+## 2026-12-28: `newTokenProviderJWT` out of scope
+
+`auth.newTokenProviderJWT.implOk` and its opaque body are deleted, not proved. `NewTokenProvider`'s spec has the premise
+that the token type is not `"jwt"`, which every linked use meets (`NewServer`'s `cfg.AuthToken = "simple"`). Covering JWT
+tokens needs the constructor's body: `golang-jwt`'s PEM parsers and signing methods, `crypto/rsa`, `crypto/ecdsa`,
+`crypto/ed25519`, `os.ReadFile` of the key files.

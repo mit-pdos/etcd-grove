@@ -291,7 +291,6 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.getMergedPerms
 public import Proof.go_etcd_io.etcd.server.v3.auth.hasRootRole
 public import Proof.go_etcd_io.etcd.server.v3.auth.isOpenEnded
 public import Proof.go_etcd_io.etcd.server.v3.auth.isValidPermissionRange
-public import Proof.go_etcd_io.etcd.server.v3.auth.newTokenProviderJWT
 public import Proof.go_etcd_io.etcd.server.v3.auth.newTokenProviderNop
 public import Proof.go_etcd_io.etcd.server.v3.auth.newTokenProviderSimple
 public import Proof.go_etcd_io.etcd.server.v3.auth.redactToken
@@ -2374,10 +2373,6 @@ theorem version.Versions.wp_JSONModelMarshalPtr :
 theorem auth.wp_decomposeOpts [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.decomposeOpts.spec (GF := GF) (hG := hG) :=
   auth.decomposeOpts.wp_proof zap.Logger.wp_Error zap.wp_String
-
-theorem auth.wp_newTokenProviderJWT :
-    auth.newTokenProviderJWT.spec (GF := GF) (hG := hG) :=
-  auth.newTokenProviderJWT.wp_proof
 
 theorem auth.wp_newTokenProviderNop :
     auth.newTokenProviderNop.spec (GF := GF) (hG := hG) :=
@@ -4541,7 +4536,7 @@ theorem auth.wp_newTokenProviderSimple :
 
 theorem auth.wp_NewTokenProvider [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.NewTokenProvider.spec (GF := GF) (hG := hG) :=
-  auth.NewTokenProvider.wp_proof auth.wp_decomposeOpts auth.wp_newTokenProviderSimple auth.wp_newTokenProviderJWT auth.wp_newTokenProviderNop zap.Logger.wp_Warn zap.wp_String zap.wp_Error
+  auth.NewTokenProvider.wp_proof auth.wp_decomposeOpts auth.wp_newTokenProviderSimple auth.wp_newTokenProviderNop zap.Logger.wp_Warn zap.wp_String zap.wp_Error
 
 theorem auth.wp_newTokenProviderSimpleAt :
     auth.newTokenProviderSimple.specAt (GF := GF) (hG := hG) :=
@@ -4549,7 +4544,7 @@ theorem auth.wp_newTokenProviderSimpleAt :
 
 theorem auth.wp_NewTokenProviderAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.NewTokenProvider.specAt (GF := GF) (hG := hG) :=
-  auth.NewTokenProvider.wp_proofAt auth.wp_decomposeOpts auth.wp_newTokenProviderSimpleAt auth.wp_newTokenProviderJWT auth.wp_newTokenProviderNop zap.Logger.wp_Warn zap.wp_String zap.wp_Error
+  auth.NewTokenProvider.wp_proofAt auth.wp_decomposeOpts auth.wp_newTokenProviderSimpleAt auth.wp_newTokenProviderNop zap.Logger.wp_Warn zap.wp_String zap.wp_Error
 
 theorem auth.authStore.wp_commitRevision :
     auth.authStore.commitRevision.spec (GF := GF) (hG := hG) :=
