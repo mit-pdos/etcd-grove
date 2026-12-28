@@ -36,12 +36,12 @@ def kindNameList : List GoString :=
   [go!"kv", go!"watch", go!"cache", go!"compact", go!"putget", go!"auth", go!"authLease",
     go!"leaseRead", go!"leaseCatchup", go!"leaseExpiry", go!"durable", go!"maint",
     go!"authAdmin", go!"locks", go!"moveLeader", go!"naming", go!"mirror", go!"health",
-    go!"", go!"recipes", go!"stm", go!"leasing", go!"kube", go!"quota"]
+    go!"", go!"recipes", go!"stm", go!"leasing", go!"kube", go!"quota", go!"backup"]
 
-theorem kindNameList_length : kindNameList.length = 24 := rfl
+theorem kindNameList_length : kindNameList.length = 25 := rfl
 
 /-- A known kind has a nonempty name in the table. -/
-def kindKnown (k : w64) : Prop := 0 ≤ sint.Z k ∧ sint.Z k < 24 ∧
+def kindKnown (k : w64) : Prop := 0 ≤ sint.Z k ∧ sint.Z k < 25 ∧
   kindNameList.getD (sint.nat k) [] ≠ go!""
 
 instance (k : w64) : Decidable (kindKnown k) := by unfold kindKnown; infer_instance
@@ -52,7 +52,7 @@ def kindName (k : w64) : GoString :=
 
 /-- `writesKeys(k)`. -/
 def kindWritesKeys (k : w64) : Bool :=
-  decide (k ≠ W64 7 ∧ k ≠ W64 8 ∧ k ≠ W64 9 ∧ k ≠ W64 11 ∧ k ≠ W64 14 ∧ k ≠ W64 17)
+  decide (k ≠ W64 7 ∧ k ≠ W64 8 ∧ k ≠ W64 9 ∧ k ≠ W64 11 ∧ k ≠ W64 14 ∧ k ≠ W64 17 ∧ k ≠ W64 24)
 
 /-- `needsSoleWriter(k)`. -/
 def kindNeedsSoleWriter (k : w64) : Bool :=

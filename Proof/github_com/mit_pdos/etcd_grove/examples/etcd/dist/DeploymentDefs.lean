@@ -138,6 +138,8 @@ inductive Workload where
   (`RunQuota`): while the alarm is on no write succeeds and nothing but the workload's delete changes the store; no
   acknowledged put is lost; no `Get`, `Delete` or `Compact` is refused for lack of space. -/
   | quota
+  /-- Save a snapshot, restore it offline and compare the raw MVCC histories. -/
+  | backup
   deriving DecidableEq
 
 /-- The workload's kind (its constructor), for "at most one of each kind". -/
@@ -145,13 +147,13 @@ def Workload.kind : Workload → Nat
   | .kv .. => 0 | .watch .. => 1 | .cache .. => 2 | .compact => 3 | .putget => 4 | .auth => 5
   | .authLease => 6 | .leaseRead => 7 | .leaseCatchup => 8 | .leaseExpiry => 9 | .durable _ => 10
   | .maint .. => 11 | .authAdmin => 12 | .locks => 13 | .moveLeader .. => 14 | .naming => 15 | .mirror => 16
-  | .health .. => 17 | .recipes => 19 | .stm .. => 20 | .leasing .. => 21 | .kube => 22 | .quota => 23
+  | .health .. => 17 | .recipes => 19 | .stm .. => 20 | .leasing .. => 21 | .kube => 22 | .quota => 23 | .backup => 24
 
 /-- **A workload that writes keys** (each under its own prefix, `client.go`: no two workloads
 write one key). The lease workloads only grant and revoke leases with no keys attached, which
 leaves the store's revision unchanged. -/
 def Workload.writesKeys : Workload → Bool
-  | .leaseRead | .leaseCatchup | .leaseExpiry | .maint .. | .moveLeader .. | .health .. => false
+  | .leaseRead | .leaseCatchup | .leaseExpiry | .maint .. | .moveLeader .. | .health .. | .backup => false
   | _ => true
 
 /-- **A workload whose check reads the store's revisions as its own** (review F1): txnlin's model
@@ -322,7 +324,8 @@ def nameOk (n : GoString) : Bool :=
    URLs, or of all members', stays in bounds);
 7. (#102 item 9) with the health workload, every member serves its health endpoints;
 8. (#102 item 16) a database quota of its own exactly with the quota workload, which fills it: the others run with
-   etcd's default. -/
+   etcd's default.
+9. The backup workload uses one source voter, as required by the snapshot restart proof. -/
 def Deployment.WellFormed (d : Deployment) : Prop :=
   d.members ≠ [] ∧ (d.members.map Member.name).Nodup ∧ (∀ m ∈ d.members, nameOk m.name = true) ∧
   (∀ a ∈ d.addrs, Net.addrOk a = true) ∧ d.addrs.Nodup ∧
@@ -344,7 +347,8 @@ def Deployment.WellFormed (d : Deployment) : Prop :=
   -- 7. the health workload asks every member
   (∀ w ∈ d.workloads, w.needsHealth = true → ∀ m ∈ d.members, m.health ≠ []) ∧
   -- 8. a quota of its own exactly with the quota workload
-  (Workload.quota ∈ d.workloads ↔ d.cfg.quota ≠ 0)
+  (Workload.quota ∈ d.workloads ↔ d.cfg.quota ≠ 0) ∧
+  (Workload.backup ∈ d.workloads → d.members.length = 1)
 
 set_option synthInstance.maxSize 4096 in
 instance (d : Deployment) : Decidable d.WellFormed := by
@@ -388,6 +392,7 @@ def Workload.Encodes : Workload → etcd_dist.Workload → Prop
   | .mirror, w => w.kind = W64 16
   | .kube, w => w.kind = W64 22
   | .quota, w => w.kind = W64 23
+  | .backup, w => w.kind = W64 24
   | .health c o, w => w.kind = W64 17 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
   | .stm c o, w => w.kind = W64 20 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
   | .leasing c o, w => w.kind = W64 21 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o

@@ -22,6 +22,12 @@ dial refused; a partition is such an execution) of fewer than `etcdSteps` (`2 ^ 
 every machine keeps fewer than `etcdThreads` (`2 ^ 28`) live threads, **no thread of any machine is stuck
 or has an unrecovered panic**. Each client panics if its check fails, so no check fails.
 
+**Backup and offline restore** run on one ordinary stable client of a single-voter deployment.
+The workload reads the snapshot alongside any compatible writers. A failed Save ends the check.
+Once Save succeeds, a failed copy, offline restore or comparison of the two ordered raw MVCC
+histories panics. The comparison concerns only the downloaded image. It gives no guarantee
+of progress or freshness relative to concurrent writes.
+
 **Not covered by the executable checks**
 - In `authLease`, root checks the attachment of a present `z/lease` after u's refused revoke.
   Root accepts an empty Get without checking whether Lz expired. The proof establishes that
@@ -127,6 +133,7 @@ public import GooseLang.Ext.Fs.Ghost
 public import GooseLang.Ext.IdIssue.Specs
 public import Robustness.Statement
 public import Perennial.TrustedCode.crypto.fips140
+public import Perennial.Code.crypto.internal.fips140.sha256
 
 @[expose] public section
 
@@ -141,6 +148,17 @@ open Robustness go_etcd_io.raft.v3
 attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
   etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExtsReal_hasClock
 
+/-- The backup orchestrator starts on a private disk. Its root matches
+`client.BackupDir` on the checked endpoint and contains only an empty `out`.
+Other clients and malformed deployments require no such setup. -/
+def BackupDiskStart (d : Deployment) (σc : List state) : Prop :=
+  d.WellFormed → ∀ p ∈ d.workloads.zip σc, p.1.kind = W64 24 →
+    ∀ m ∈ d.members, let st := extLocal Fs.fsExt p.2.world
+    ∃ j jr, (go!"/tmp/etcd-grove-backup-" ++ m.client, j) ∈ st.fs.roots ∧
+      st.fs.treeDur.entry j go!"out" = some (.dir jr) ∧
+      (∀ x, x ≠ go!"out" → st.fs.treeDur.entry j x = none) ∧
+      ∀ x, st.fs.treeDur.entry jr x = none
+
 /-
 An optional stable read proxy routes standalone linearizable KV reads for
 a prefix of the KV clients. The ordinary checker covers the full history.
@@ -154,6 +172,7 @@ orchestrator machine and its client machines), is robust: no thread of any machi
 an unrecovered panic, in every execution etcd's environment assumptions cover (`etcdEnvAssumption`). -/
 def etcd_robust.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [sha_sem : _root_.Perennial.crypto.internal.fips140.sha256.Assumptions]
     [launch_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     -- the deployment (checked by the programs, not an assumption)
@@ -166,6 +185,7 @@ def etcd_robust.spec : Prop :=
     (plan : Option readlaunch.Plan) (Hplan : readlaunch.starts plan)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
+    (HbackupDisk : BackupDiskStart d σc)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
     -- initial-state assumption: `ETCD_VERIFY` unset or empty on every member (its value enables no check)
     (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
@@ -188,6 +208,7 @@ machine crashing (`RobustWithAssumption etcdEnvAssumption []` over every machine
 client machines). The crash theorem `etcd_safe` implies it. -/
 def etcd_robust_nocrash.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [sha_sem : _root_.Perennial.crypto.internal.fips140.sha256.Assumptions]
     [launch_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     (d : Deployment)
@@ -197,6 +218,7 @@ def etcd_robust_nocrash.spec : Prop :=
     (plan : Option readlaunch.Plan) (Hplan : readlaunch.starts plan)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
+    (HbackupDisk : BackupDiskStart d σc)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
     -- initial-state assumption: `ETCD_VERIFY` unset or empty on every member (its value enables no check)
     (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
