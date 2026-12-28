@@ -66,8 +66,8 @@ public import Perennial.Proof.sort.Link
 public import Perennial.Proof.strings.Link
 public import Perennial.Proof.sync.Link
 public import Proof.go_etcd_io.etcd.pkg.v3.flags.Link
-public import Proof.net.http.URLStringPlainLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__StoppingNotify
+public import Proof.net.http.URLStringPlainLinked
 public import Proof.go_etcd_io.etcd.client.pkg.v3.Link
 
 @[expose] public section
