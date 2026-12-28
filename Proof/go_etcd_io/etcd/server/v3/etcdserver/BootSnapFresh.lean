@@ -33,7 +33,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 `bootstrapSnapshot.spec`): the member directory fresh (`bootFs.dirFresh`) and the data directory's leftover lent
 (`bootFs.dataLeft`) give the snapshotter, every snapshot index's name free, the backend's name free, the snapshot
 directory's right and the two directories' restart rows. -/
-theorem bootstrapSnapshot.spec_fresh (hS : bootstrapSnapshot.spec (GF := GF) (hG := hG))
+theorem bootstrapSnapshot.spec_fresh (hS : bootstrapSnapshot.specLent (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Hfits : Fs.DirFits cfg.DataDir')
     (Hlen0 : cfg.DataDir'.length < 2 ^ 60) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -78,10 +78,10 @@ theorem bootstrapSnapshot.spec_fresh (hS : bootstrapSnapshot.spec (GF := GF) (hG
   ihave #HLm := osNamesLendMk_own (GF := GF) j (.only [go!"snap"]) (1 : Qp).half go!"snap"
     (by simp [Fs.NameSet.Mem])
   imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
-  have hS1 := hS cfg (.lent R j 1 (h.restrict j (.only [go!"snap"])) none 0 (1 : Qp).half (1 : Qp).half
+  have hS1 := hS cfg R j 1 (h.restrict j (.only [go!"snap"])) none 0 (1 : Qp).half (1 : Qp).half
       (fun h' => iprop(Fs.osNames j (.only [go!"snap"]) (DFrac.own (1 : Qp).half) h' ∗
         ⌜Fs.restrictN (.only [go!"snap"]) h'.cur = h'.cur⌝))
-      (fun J hJ => Fs.osNames J (.except []) (DFrac.own (1 : Qp).half) hJ)) Hlen0 Hfits
+      (fun J hJ => Fs.osNames J (.except []) (DFrac.own (1 : Qp).half) hJ) Hlen0 Hfits
   simp only [backend.onFs_some hfs] at hS1
   -- the rebuild below is an update: the call's post under one
   iapply wp_fupd

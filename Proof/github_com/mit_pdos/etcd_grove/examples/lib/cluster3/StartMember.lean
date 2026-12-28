@@ -128,6 +128,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   ihave #Heof : v3rpc.eofVar (GF := GF) $$ []
   · iapply v3rpc.eofVar_of_init
     iPkgInit
+  ihave #Hboot := etcdstart.bootPremiseF_of iprop(emp) $$ Hboot
   (try wp_auto)
   -- `etcdstart.NewMember(name, peer, peerAddr, client, cluster, token, snapCount, catchUp, lg)`,
   -- in the cluster's compaction mode

@@ -52,9 +52,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [MemStorReg GF]
 
 theorem bootstrap.wp_proof
-    (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
-    (hBack : bootstrapBackend.spec (GF := GF) (hG := hG))
-    (hExF : bootstrapBackend.existFree.law (GF := GF) (hG := hG))
+    (hSnap : bootstrapSnapshot.specPre (GF := GF) (hG := hG))
+    (hBack : bootstrapBackend.specFresh (GF := GF) (hG := hG))
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
     (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG))
@@ -80,7 +79,7 @@ theorem bootstrap.wp_proof
   have hStor := bootstrapStorage.spec_fresh hStor
   have hFin := bootstrappedCluster.Finalize.spec_fresh hFin
   have hRaft := bootstrapRaft.spec_fresh hRaft
-  intro _ _ cfg U γ N Lk Ir rd Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
+  intro _ _ cfg U γ N Lk Ir Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
   wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres, #Htp, HLB, HIr, #Hnet⟩
   icases Hnet with ⟨%Hn, #Hnet⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
@@ -173,7 +172,7 @@ theorem bootstrap.wp_proof
   icases Hmd with ⟨Hwp, Hdf⟩
   -- `bootstrapSnapshot(cfg)`
   -- (hNS H7 N2 B2-lent, 2026-12-09) the spec's `.lent` mode at the self-lend, rebuilt (`bootstrapSnapshot.spec_fresh`)
-  have hSnapT := bootstrapSnapshot.spec_fresh hSnap cfg Hfits Hlen
+  have hSnapT := bootstrapSnapshot.spec_fresh hSnap.1 cfg Hfits Hlen
   -- (AR-10 graceful rows, 2026-12-03) with the data directory's leftover (`bootFs.dataLeft`), lent: the two
   -- directories come back as a restart takes them (`srvRestartDirs`, `bootOk`'s `HrDirs`)
   wp_apply hSnapT $$ [Hdf Hdl] as %ss ⟨#Hss, Hsfree, Hff, Hsdo, HrDirs⟩
@@ -203,7 +202,7 @@ theorem bootstrap.wp_proof
   -- `bootstrapBackend(cfg, false)`
   ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
   · iintro %_; itrivial
-  wp_apply (bootstrapBackend.spec_fresh hBack hExF cfg N γ.cl Lk Ir rd (fun _ _ => iprop(True)) Hlen Hcok Hwb Hdb
+  wp_apply (hBack cfg N γ.cl Lk Ir (fun _ _ => iprop(True)) Hlen Hcok Hwb Hdb
       bootQMono_true) $$ [Hfg Hvoff Hff HLB HIr HQt]
     as %bkl %berr ⟨%Hberr, %bk, %γA, %cil, %d, %D, Hbk, %Hbk0, Hrows, Hnew, Hwbt⟩
   · iframe Hfg Hvoff Hff Htp HLB HIr HQt; iframe #

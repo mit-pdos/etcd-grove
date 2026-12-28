@@ -174,7 +174,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`bootstrapContract` at Go's values, from `bootstrap.spec`**: for raft names `γ` meeting the
+/-- **`bootstrap`'s contract at Go's values (`bootstrapContractFAt true`), from `bootstrap.spec`**: for raft names `γ` meeting the
 spec's conditions, the contract's triple is the spec's with `isPkgInit` framed from the context.
 (Claim #34's final stage, 2026-11-25) The spec's premise `cfg.UnsafeNoFsync' = false` comes from the
 contract's precondition (`bootCfgOk`'s last conjunct since that day). (hNS H7, N5, 2026-12-08) With the other members'
@@ -193,17 +193,17 @@ theorem bootstrapContract_of_spec [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF
     (hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken') :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         (∃ H : http.HttpNet GF, bootNetOk H cfg U) ⊢
-      bootstrapContract cfg U γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
+      bootstrapContractFAt true iprop(emp) cfg U γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
         (bootGo.dir U cfg.InitialClusterToken') := by
   iintro ⟨#Hpkg, #Hnet⟩
-  iunfold bootstrapContract
+  iunfold bootstrapContractFAt
   imodintro
-  iintro %Lk %Ir %rd %Φ !> Hpre HΦ
+  iintro %Lk %Ir %Φ !> ⟨-, Hpre⟩ HΦ
   icases Hpre with ⟨-, %Hpure, Hrest⟩
   have hnf : cfg.UnsafeNoFsync' = false := by
     obtain ⟨⟨-, -, -, -, -, -, h, -⟩, -⟩ := Hpure; exact h
-  iapply (hb cfg U γ N Lk Ir rd hnf hidr hune hplain hfips hiok hvs hbl hmem)
-    $$ [Hrest] HΦ
+  iapply (hb cfg U γ N Lk Ir hnf hidr hune hplain hfips hiok hvs hbl hmem)
+    $$ [Hrest] [HΦ]
   isplitr
   · iexact Hpkg
   · isplitr
@@ -211,8 +211,11 @@ theorem bootstrapContract_of_spec [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF
     · icases Hrest with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9⟩
       iframe H1 H2 H3 H4 H5 H6 H7 H8 H9
       iexact Hnet
+  iintro !> %b %err Hpost
+  iapply HΦ
+  iframe Hpost
 
-/-- **`bootPremise` from `bootstrap.spec`** (see the file header): for member `name` of the cluster
+/-- **`bootPremiseF` at no frame from `bootstrap.spec`** (see the file header): for member `name` of the cluster
 with token `token`, at the peers `ps`, bootstrap log `bootLog`, contexts `ctxs`, directory `dir` and
 id `id`, when, for every URLs `U` the example admits (`Uok`), these are Go's (`bootGo.*` at `token`
 and `name`), the initial cluster's URLs are plain, the bootstrap log is the node API's log of `ps`
@@ -222,7 +225,7 @@ stages 2 and 4, 2026-11-25, `bootstrap.spec`'s newer premises) the URLs' facts `
 not one of raft's local targets, and the `fips140` GODEBUG setting off. (Until 2026-11-25 also `UnsafeNoFsync` off at every
 configuration the example admits, `hnf`; now the contract's precondition says it, `bootCfgOk`.) (hNS H7, N5,
 2026-12-08) And, at every configuration and URLs the example admits, the other members' peer addresses set up on some
-network (`hnet`; `bootNetOk_lone` for one member). -/
+network (`bootNetOk_lone` for one member; the program's network, `bootNetOk_of_netHttpOk`, for several). -/
 theorem bootPremise_of_spec [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.spec (GF := GF) (hG := hG))
     (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs : List (List w8))
@@ -233,18 +236,18 @@ theorem bootPremise_of_spec [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 
       bootGo.bootURLsPlain U ∧ bootGo.ps U token = ps ∧ bootGo.ctxs U token = ctxs ∧
         bootGo.dir U token = dir ∧ (bootGo.memberOf U token name).id = id ∧
         (∃ bl : List LogEntry, BootLog ps ctxs bl ∧ bootLog = LogEntry.toEntries bl 0) ∧
-        bootNamesPlain U ∧ bootGo.urlsNe U ∧ bootGo.initMapOk U token)
-    (hnet : ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs), Uok U →
-      ⊢ ∃ H : http.HttpNet GF, bootNetOk H cfg U) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
-      bootPremise (GF := GF) N ps bootLog ctxs dir token name Uok id := by
-  iintro #Hpkg
-  iunfold bootPremise
+        bootNamesPlain U ∧ bootGo.urlsNe U ∧ bootGo.initMapOk U token) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        □ (∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs), ⌜cfgOk token name cfg ∧ Uok U⌝ -∗
+          ∃ H : http.HttpNet GF, bootNetOk H cfg U) ⊢
+      bootPremiseF (GF := GF) iprop(emp) N ps bootLog ctxs dir token name Uok id := by
+  iintro ⟨#Hpkg, #Hnets⟩
+  iunfold bootPremiseF
   imodintro
   iintro %cfg %U %γ %Hp
   obtain ⟨hc, hu, hvs, -, hboot⟩ := Hp
   obtain ⟨hplain, hps, hctxs, hdir, hid, ⟨bl, hbl, hbl0⟩, hnp, hune, hiok⟩ := hfacts U hu
-  ihave #Hnet := hnet cfg U hu
+  ihave #Hnet := Hnets $$ %cfg %U %⟨hc, hu⟩
   obtain ⟨hname, -, htok, -⟩ := hc
   have hid' : bootGo.id cfg U = id := by unfold bootGo.id; rw [htok, hname]; exact hid
   subst hps hctxs hdir hid' hboot htok

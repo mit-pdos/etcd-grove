@@ -1192,7 +1192,9 @@ LOCAL_INSTANCES = {}
 # The modes whose blocked results take only the pending hypotheses they reach (k8s 7e-2,
 # 2026-11-10: the etcd3 store's list path pends specs the compactor, linked into a closed
 # result, does not reach); the others take every pending hypothesis
-PER_FN_PENDING = {"--k8s-etcd3", "--antithesis"}
+# (#34, 2026-12-28) the server's: `bootstrap`'s first start reaches neither the restart path's
+# pending specs nor its torn-tail law
+PER_FN_PENDING = {"--k8s-etcd3", "--antithesis", "--server"}
 # (2026-11-26, the Antithesis harness, parity B1) the specs over the harness's storage registry
 # (`[AntStor GF]`, `AntStorage.lean`) take it as a binder, beside the storage model; a result whose
 # proof holds only at the registry's model (`attribute [local instance] antStorageModelNC`:
@@ -1716,7 +1718,7 @@ variable [sem : go.Semantics]
             # a result of `links_pending`: applied to the pending hypotheses (section variables
             # are not applied automatically)
             return "(" + result(c) + " " + " ".join(
-                [hyp(p) for p in sorted(reach[c])] + sorted(pending_laws)) + ")"
+                [hyp(p) for p in sorted(reach[c])] + sorted(law_reach[c])) + ")"
         # a callee's result named like the theorem's last component (`leaseCache.wp_evalCmp`
         # calling `wp_evalCmp`; `bootstrappedRaft.wp_newRaftNode` calling `wp_newRaftNode`,
         # 2026-10-16) would resolve to the theorem itself: qualify it
@@ -1969,8 +1971,18 @@ variable [sem : go.Semantics]
                                     # (parity B1) and those of the results an `=` term names
                                     *(reach.get(f, set()) for c in callees[fn]
                                       if c.startswith("=") for f in eq_refs(c)))
+    # and the pending laws (`?(h_law : …)`) it reaches
+    law_reach = {fn: set() for fn in pending}
+    for fn in order:
+        if fn in blocked and fn not in pending:
+            law_reach[fn] = set().union(*(law_reach.get(c, set()) for c in callees[fn]),
+                                        *((term_names(c) & set(pending_laws)) for c in callees[fn]
+                                          if c.startswith("=")),
+                                        *(law_reach.get(f, set()) for c in callees[fn]
+                                          if c.startswith("=") for f in eq_refs(c)))
     if sys.argv[1] not in PER_FN_PENDING:
         reach = {fn: set(pending) for fn in reach}
+        law_reach = {fn: set(pending_laws) for fn in law_reach}
     # the results stated at the harness registry's storage model (`ANT_NC`): a proof stated only
     # there, and every result linking one
     ant_nc = set()
@@ -2022,7 +2034,8 @@ variable [sem : go.Semantics]
         # one `include` of every pending hypothesis for the section; in a `PER_FN_PENDING` mode,
         # each result includes the hypotheses it reaches
         per_fn = (sys.argv[1] in PER_FN_PENDING
-                  and any(reach[fn] != set(pending) for fn in later))
+                  and any(reach[fn] != set(pending) or law_reach[fn] != set(pending_laws)
+                          for fn in later))
         include_line = "" if per_fn else f"include {names}"
         out.append(f"""/-! The results that reach a function specified but not proved yet (a later unit's):
 its spec is a hypothesis (`h_<fn>`) of each of them. -/
@@ -2035,7 +2048,8 @@ variable [sem : go.Semantics]
 {("variable " + PKG_ASMS[sys.argv[1]] + chr(10)) if sys.argv[1] in PKG_ASMS else ""}{em}{LC_EXTRA_VARS.get(sys.argv[1], "")}{hyps}
 {include_line}
 """)
-        out.extend((("include " + " ".join(hyp(p) for p in sorted(reach[fn])) + " in\n")
+        out.extend((("include " + " ".join([hyp(p) for p in sorted(reach[fn])]
+                                           + sorted(law_reach[fn])) + " in\n")
                     if per_fn else "") + emit_cache(fn) for fn in later)
         out.append("end links_pending\n")
     out.append((f"end {nsd}\n" if nsd else "") + "end EtcdGrove\nend Perennial")

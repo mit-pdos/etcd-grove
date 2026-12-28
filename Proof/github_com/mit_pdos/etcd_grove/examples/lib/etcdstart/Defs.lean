@@ -276,14 +276,15 @@ instance bootPremise_persistent (N : Nat) (ps : List w64) (bootLog : List EntryM
 
 /-- **`bootPremise` with a frame `R`** (2026-11-27, restartN's first boots): at every configuration and URLs the
 member's (`cfgOk`, `Uok`) and server raft names of the cluster, `bootstrap`'s contract borrowing `R` for the call
-(`bootstrapContractF`); `bootPremise` gives it at any `R` (`bootPremiseF_of`). -/
+(`bootstrapContractFAt`; #34, 2026-12-28: at the read mode `true`, the one a member with auth off uses, `memberBoot`'s
+`au = false`); `bootPremise` gives it at any `R` (`bootPremiseF_of`). -/
 def bootPremiseF (R : IProp GF) (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs : List (List w8))
     (dir : w64 → List GoString) (token name : GoString) (Uok : BootURLs → Prop) (id : w64) :
     IProp GF :=
   iprop(□ ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft),
       ⌜cfgOk token name cfg ∧ Uok U ∧
         γ.vs = ps ∧ γ.rule = srvRule (W64 0) bootLog ∧ γ.boot = bootLog⌝ -∗
-      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractF R cfg U γ id ctxs N dir)
+      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractFAt true R cfg U γ id ctxs N dir)
 
 instance bootPremiseF_persistent (R : IProp GF) (N : Nat) (ps : List w64) (bootLog : List EntryM)
     (ctxs : List (List w8)) (dir : w64 → List GoString) (token name : GoString)
@@ -303,6 +304,7 @@ theorem bootPremiseF_of (R : IProp GF) (N : Nat) (ps : List w64) (bootLog : List
   imodintro
   iintro %cfg %U %γ %Hp
   letI : MemStorReg GF := ⟨γ.reg⟩
+  iapply (bootstrapContractFAt_of (GF := GF) true R cfg U γ id ctxs N dir)
   iapply (bootstrapContractF_of (GF := GF) R cfg U γ id ctxs N dir)
   iapply H
   ipureintro; exact Hp
