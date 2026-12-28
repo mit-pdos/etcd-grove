@@ -36,8 +36,11 @@ it is, over grpc's streamer (`grpcStreamerOk`, the claim), as `ClientConn.Invoke
 (`grpcErrShape`) are stated with their dynamic types, a `*status.Error` or `io.EOF`'s
 `*errors.errorString`, and a stream error's tree is the error alone (`streamErr`): the same claim as
 before, the model's `*status.Error` being the only type with `GRPCStatus` and every stream error a
-leaf (`notes/axiom-review/pinE-grpcerr.md`). -/
-axiom grpc.ClientConn.NewStream.wp_proof [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.ClientConn.NewStream.spec (GF := GF) (hG := hG)
+leaf (`notes/axiom-review/pinE-grpcerr.md`).
+(2026-12-23, #91) It takes the reflection and clock extensions: the translated body's operations on them have
+no step without them (`notes/specs-only/ledger.md`). -/
+axiom grpc.ClientConn.NewStream.wp_proof [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.ClientConn.NewStream.spec (GF := GF) (hG := hG)
 
 end proof
 

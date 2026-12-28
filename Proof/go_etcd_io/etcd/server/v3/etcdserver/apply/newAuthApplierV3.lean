@@ -77,7 +77,7 @@ theorem apply.newAuthApplierV3.wp_proof
   subst Hbi
   iunfold apply.applierTriples at Ht
   icases Ht with ⟨#HPut, #HDel, #HRange, #HTxn, #HRev, #HGrant, #HResp, #HResp0, #HStatus, #HCluster,
-    #HApply, #HCmp, #HAlarmG⟩
+    #HApply, #HCmp, #HAl⟩
   ihave #Hauth : apply.authIs E p (.ok bi) $$ []
   · iunfold apply.authIs
     iframe applierV3 Hmu
@@ -92,46 +92,46 @@ theorem apply.newAuthApplierV3.wp_proof
   isplitr
   · -- Put: the auth applier's
     imodintro
-    iintro %r %rq %o %log %F %Pre %Q %Post %info
+    iintro %r %rq %o %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hPut E Ch c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hPut E Ch c (.ok bi) p r rq o log F Pre Q Post info γh) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
   · -- DeleteRange: the auth applier's
     imodintro
-    iintro %r %rq %o %log %F %Pre %Q %Post %info
+    iintro %r %rq %o %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hDel E Ch c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hDel E Ch c (.ok bi) p r rq o log F Pre Q Post info γh) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
   · -- Range: the auth applier's
     imodintro
-    iintro %r %rq %o %log %info
+    iintro %r %rq %o %log %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
-    iapply (hRange E Ch c (.ok bi) p r rq o log info) $$ [Hpre Htt] HΦ'
+    iapply (hRange E Ch c (.ok bi) p r rq o log info γh) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
   · -- Txn: the auth applier's
     imodintro
-    iintro %r %skip %rq %t %log %F %Pre %Q %Post %info
+    iintro %r %skip %rq %t %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hTxn E Ch c (.ok bi) p r skip rq t log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hTxn E Ch c (.ok bi) p r skip rq t log F Pre Q Post info γh) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr
   · -- LeaseRevoke: the auth applier's
     imodintro
-    iintro %r %rq %id %log %T %rs %Pre %Q %Post %info
+    iintro %r %rq %id %log %T %rs %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
-    iapply (hRev E Ch c (.ok bi) p r rq id log T rs Pre Q Post info) $$ [Hpre Htt]
+    iapply (hRev E Ch c (.ok bi) p r rq id log T rs Pre Q Post info γh) $$ [Hpre Htt]
     · iframe Hpre Htt
       iframe #
     inext
@@ -150,6 +150,7 @@ theorem apply.newAuthApplierV3.wp_proof
     wp_auto
     iunfold apply.grantPre at Hpre
     icases Hpre with ⟨%Hrq, #Hr, #Hgr, HltT, HRO, Hm, #Hsp, HU, HUf, HLE, Hgev⟩
+    ihave Hgev := apply.grantEvd_congr E (c := .auth E.authOn c) (c' := c) rq cl T g rfl $$ Hgev
     icases apply.mPreW_split_chain _ _ _ _ _ _ _ _ $$ Hm with ⟨Hkv, Hres⟩
     ihave ⟨Hi, Hres⟩ := apply.chainRes_auth_out c p (.ok bi) info $$ applierV3 Hres
     iunfold apply.chainResAny at Hres
@@ -196,10 +197,10 @@ theorem apply.newAuthApplierV3.wp_proof
     iintro %Φ' Hpre HΦ'
     simp only [apply.respMethods, List.mem_cons, List.not_mem_nil, _root_.or_false] at hm
     rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl
+      rfl | rfl
     -- (D67 step (B)) the method's lent read (`respBL m`) at the method
     all_goals try simp (config := {decide := true}) only [apply.respBL, ↓reduceIte]
-    case inr.inr.inr.inr.inr.inr.inr.inl =>
+    case inr.inr.inr.inr.inr.inr.inl =>
       icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
       simp [apply.reqFacts]
       iapply (hUG E Ch c (.ok bi) p r log Pre Q Post info) $$ [HR Hm Htt]
@@ -210,7 +211,7 @@ theorem apply.newAuthApplierV3.wp_proof
       iapply HΦ'
       iframe Htt
       iframe Hpost HeI
-    case inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inl =>
+    case inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inl =>
       icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
       simp [apply.reqFacts]
       iapply (hRG E Ch c (.ok bi) p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
@@ -373,22 +374,39 @@ theorem apply.newAuthApplierV3.wp_proof
       · iexact Hans
     ihave Hres := apply.chainResAny_of _ _ _ $$ Hres
     iapply apply.chainRes_auth_in c p (.ok bi) info $$ applierV3 Hi Hres
-  · -- (#98 Alarm GET) `Alarm` on a `GET`: the inner applier's (promoted)
-    iunfold apply.alarmGetTriple
+  · -- `Alarm`: the inner applier's (promoted; #89 step 3 P2)
+    iunfold apply.alarmTriple
+    iunfold apply.alarmTriple at HAl
     imodintro
-    iintro %r %am %rs %Hget
+    iintro %r %am %rs %S %log %Pre %Q %Post %info
     imodintro
     iintro %Φ' Hpre HΦ'
     rw [method_unfold (t := go.GoType.PointerType authApplierV3.ty) (m := go!"Alarm")]
     wp_call
     wp_auto
-    iunfold apply.alarmGetTriple at HAlarmG
-    iapply HAlarmG $$ %r %am %rs %Hget [Hpre]
-    · iexact Hpre
+    icases Hpre with ⟨Htt, Hr, HRO, %Hbk, Hm, #Hsp⟩
+    icases apply.mPreV_split_chain _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hkv, Hres⟩
+    ihave ⟨Hi, Hres⟩ := apply.chainRes_auth_out c p (.ok bi) info $$ applierV3 Hres
+    iunfold apply.chainResAny at Hres
+    icases Hres with ⟨%info', Hres⟩
+    iapply HAl $$ %r %am %rs %S %log %Pre %Q %Post %info' [Htt Hr HRO Hkv Hres]
+    · iframe Htt Hr HRO
+      iframe #
+      isplitr
+      · ipureintro; exact Hbk
+      iapply apply.mPreV_of_rest
+      iframe
     inext
-    iintro %resp %err Hpost
+    iintro %resp %err ⟨Htt, Hpost, Hrt, %HeI, Hrsp, HRO⟩
     iapply HΦ'
-    iexact Hpost
+    iframe Htt HRO Hrt Hrsp
+    isplitl; rotate_left
+    · ipureintro; exact HeI
+    iunfold apply.mPostF at Hpost
+    iunfold apply.mPostF
+    icases Hpost with ⟨Hkv, Hres, HPP⟩
+    iframe Hkv HPP
+    iapply apply.chainResAny_auth_in c p (.ok bi) info $$ applierV3 Hi Hres
 
 end proof
 

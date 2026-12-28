@@ -31,7 +31,7 @@ theorem leasingKV.Txn.wp_proof : leasingKV.Txn.spec (GF := GF) (hG := hG) := by
   iunfold isLeasingKV at Hlkv'
   icases Hlkv' with ⟨%cl, %kv, %c, %ccs, %cancel, %osl, -, -, #Hkv, -, -, -, -, -, -, #HTxn, -⟩
   wp_auto
-  iunfold isEtcdTxnKVO at HTxn
+  iunfold isEtcdTxnKVOn at HTxn
   wp_apply HTxn $$ %ctx %cs [$Hctx $HctxC] as %t ⟨%B, HB, #HBs⟩
   (try wp_auto)
   wp_alloc txn as Htxn

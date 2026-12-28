@@ -90,6 +90,7 @@ theorem memberPres_of (N : Nat) (tok : GoString) (ms0 : List GMember) (ps : List
       iapply BigSepL.bigSepL_cons.2
       isplitl [Hbp1 Hb1 Hf1]
       · iunfold memberPre
+        ihave Hbp1 := etcdstart.bootPremiseF_of iprop(emp) $$ Hbp1
         iframe
         iapply Hnet
       iapply (ih gs (gs.map (·.id)) rfl (by simpa using hlen)) $$ Hbp Hnet Hb Hf
@@ -110,9 +111,19 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Main.spec (GF := GF) (hG := hG) := by
-  intro k N ids ps ctxs boot hk1 hk Hlen Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux
+  intro k N ids ps ctxs boot hk1 hk Hlen Hbf Htb HLv Hrb48 HrbN HwbN Hrf Hdbo Hmux
     Hms hAs
   wp_start as ⟨Hss, Htok, #Hprem⟩
+  have hne0 : startOf (members k) ≠ [] := by
+    have hl : (members k).length = k := by rw [membersOf_length]
+    cases hm : members k with
+    | nil => rw [hm] at hl; simp at hl; omega
+    | cons m r => simp [startOf]
+  icases etcdstart.memberStartRes_overs _ hne0 $$ Hss with ⟨#Hover, Hss⟩
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the start is over, by the start bundle
+  ihave #Pgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Pgrpc Hover with #Htracing
   iunfold premises at Hprem
   icases Hprem with #Hbps
   -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s bytes at the
@@ -163,6 +174,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   imod (allocNW hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (dirN (members k) ids)
       (startOf (members k)) Hdok.1
       (fun i h hm => by rw [startOf_peers]; exact dirN_host _ ids i h hm)
+      (by have h := congrArg List.length (startOf_peers (members k)); rw [List.length_map, List.length_map] at h; exact h.trans Hmlen)
       (by omega) (by omega) .none lease.runCfg_none (fun h => nomatch h))
       $$ Htie Hmarsh Hss
     with ⟨%γ, %γk, %Φs, %γn, %gs, #Hpin, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
@@ -227,7 +239,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   wp_apply (wp_StartMembers N token (W64 10000) (W64 281474976710656) msl lg ((members k).zip gs) ps
       (LogEntry.toEntries boot 0) ctxs
       (dirN (members k) ids) Φs γn .none Htb Hrb48 HrbN HwbN (by simp [LogEntry.toEntries, hblen]; omega)
-      hγn2 Hdok Hbc hnd hutf hnlen haf hxok Hbuq Hdbo Hmux) $$ [Htok Hpres] as %ssl %serr Hsr
+      hγn2 Hdok Hbc hnd hutf hnlen haf hxok Hdbo Hmux) $$ [Htok Hpres] as %ssl %serr Hsr
   · rw [hxs1]
     iframe; iframe #
   icases Hsr with ⟨Htok, (%Hserr | ⟨%Hserr, %ss, Hss, Hups⟩)⟩
@@ -290,7 +302,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   obtain ⟨⟨r0, hr0⟩, hst0, hc00, hch0, hlog0, hs0, hwg0⟩ := hgok g0 (by simp)
   ihave #Hpin0 : kvWlIs g0.ρ.rd.kv none $$ []
   · rw [kvWlIs_congr hwg0]; iexact Hpin
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup0 with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
+  imod etcdstart.memberUp_served HLv _ _ _ _ _ _ _ $$ Hup0 with ⟨%E, %cfg, %γw, %HEc, #Hsvs, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
   obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
   have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
@@ -305,7 +317,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     $$ [Hac Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, HEany, Htb, HEmto⟩
     iintro %gs' %lis %cid %mid %R Hg
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
     iapply (etcdstart.kv_served_go0 s0 E { g0.ρ with wait := γw } g0.ρ.rd gs' lis m0.Client' cid mid R

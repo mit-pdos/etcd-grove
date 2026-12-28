@@ -14,6 +14,7 @@ Proved in `Proof/os/WriteFileTrunc.lean`. Lean-first.
 -/
 module
 
+public import Spec.errors.ErrPred
 public import Proof.os.PkgInit
 public import Spec.os.OpenFileTruncS
 
@@ -43,6 +44,18 @@ abbrev os.WriteFile.specTruncS : Prop :=
       trFile i False ∗ sl ↦*{dqs} ([] : List w8) }}
     (App (App (App (Val (@! os.WriteFile)) (Val #(child d b))) (Val #sl)) (Val #perm))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
+      osNames j N dqn h ∗ trFile i False ∗ sl ↦*{dqs} ([] : List w8) }}
+
+/-- `specTruncS` with any predicate `E` of the error in the place of `fmtErrorOk`: at `fmtErrorOk` it is `specTruncS`, at
+`errReadable` its error is one a program can read (`Spec/errors/ErrReadable.lean`; p2-su-err). -/
+abbrev os.WriteFile.specTruncSErr (E : GoInterface → IProp GF) : Prop :=
+  ∀ (d b : GoString) (sl : GoSlice) (dqs : DFrac) (perm : w32) (R : Roots) (j i : Ino) (N : NameSet)
+    (dq dqn : DFrac) (h : NamesH) (qc : Qp),
+  NameOk b → N.Mem b → h.cur !! b = some (.file i) → perm &&& W32 0o600 = W32 0o600 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j N dqn h ∗
+      trFile i False ∗ sl ↦*{dqs} ([] : List w8) }}
+    (App (App (App (Val (@! os.WriteFile)) (Val #(child d b))) (Val #sl)) (Val #perm))
+  {{ (err : GoInterface), RET #err; errOrNil E err ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       osNames j N dqn h ∗ trFile i False ∗ sl ↦*{dqs} ([] : List w8) }}
 
 end spec

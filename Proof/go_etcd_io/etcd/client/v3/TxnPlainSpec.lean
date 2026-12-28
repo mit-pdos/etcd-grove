@@ -49,6 +49,20 @@ abbrev txn.Else.specPlain : Prop :=
   {{ RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty) #tp : GoInterface);
       txnObjAt tp addr ci cd { b with model := { b.model with elseOps := b.model.elseOps ++ ops }, celse := true } }}
 
+/-- **`Then` of gets, at any revisions** (`WithRev`: a read transaction's; 2026-12-24), from its spec. -/
+theorem txn.Then.spec_gets (h : txn.Then.spec (GF := GF) (hG := hG)) (tp : Loc) (addr : List GoString)
+    (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild) (sl : GoSlice) (os : List OpFull) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ txnObjAt tp addr ci cd b ∗
+        opsAt sl os ∗ ⌜(∀ o ∈ os, o.t = W64 1) ∧ b.cthen = false ∧ b.celse = false⌝ }}
+      (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Then")) (Val #sl))
+    {{ RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty) #tp : GoInterface);
+        txnObjAt tp addr ci cd
+          { b with model := { b.model with thenOps := b.model.thenOps ++ os.map TxnOp.get }, cthen := true } }} := by
+  iintro %Φ ⟨#Hpkg, Htx, #Hos, %Hb⟩ HΦ
+  ihave #HosT := opsAt_leaves_of sl os (fun o ho => by rw [Hb.1 o ho]; decide) $$ Hos
+  iapply (h tp addr ci cd b sl (os.map OpT.leaf) (os.map TxnOp.get)) $$ [Htx] HΦ
+  iframe #; iframe; ipureintro; exact ⟨OpT.sends_gets os Hb.1, Hb.2⟩
+
 /-- `Then` at plain operations, from its spec (by `opsAt_leaves`, `txnOps_leaves`). -/
 theorem txn.Then.spec_plain (h : txn.Then.spec (GF := GF) (hG := hG)) :
     txn.Then.specPlain (GF := GF) (hG := hG) := by
@@ -56,7 +70,7 @@ theorem txn.Then.spec_plain (h : txn.Then.spec (GF := GF) (hG := hG)) :
   iintro %Φ ⟨#Hpkg, Htx, #Hos, %Hb⟩ HΦ
   ihave #HosT := opsAt_leaves sl os ops Hb.1 $$ Hos
   iapply (h tp addr ci cd b sl (os.map OpT.leaf) ops) $$ [Htx] HΦ
-  iframe #; iframe; ipureintro; exact ⟨txnOps_leaves os ops Hb.1, Hb.2.1, Hb.2.2⟩
+  iframe #; iframe; ipureintro; exact ⟨OpT.sends_of_txnOps (txnOps_leaves os ops Hb.1), Hb.2.1, Hb.2.2⟩
 
 /-- `Else` at plain operations, from its spec (by `opsAt_leaves`, `txnOps_leaves`). -/
 theorem txn.Else.spec_plain (h : txn.Else.spec (GF := GF) (hG := hG)) :
@@ -65,7 +79,7 @@ theorem txn.Else.spec_plain (h : txn.Else.spec (GF := GF) (hG := hG)) :
   iintro %Φ ⟨#Hpkg, Htx, #Hos, %Hb⟩ HΦ
   ihave #HosT := opsAt_leaves sl os ops Hb.1 $$ Hos
   iapply (h tp addr ci cd b sl (os.map OpT.leaf) ops) $$ [Htx] HΦ
-  iframe #; iframe; ipureintro; exact ⟨txnOps_leaves os ops Hb.1, Hb.2⟩
+  iframe #; iframe; ipureintro; exact ⟨OpT.sends_of_txnOps (txnOps_leaves os ops Hb.1), Hb.2⟩
 
 end spec
 

@@ -96,8 +96,13 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_strconv : G pkg_id.strconv = isPkgInit (PROP := IProp GF) pkg_id.strconv
   e_reflect : G pkg_id.reflect = isPkgInit (PROP := IProp GF) pkg_id.reflect
   e_encoding_json : G pkg_id.encoding.json = isPkgInit (PROP := IProp GF) pkg_id.encoding.json
+  e_cmp : G pkg_id.cmp = isPkgInit (PROP := IProp GF) pkg_id.cmp
+  e_slices : G pkg_id.slices = isPkgInit (PROP := IProp GF) pkg_id.slices
   e_internal_fmtsort : G pkg_id.internal.fmtsort = isPkgInit (PROP := IProp GF) pkg_id.internal.fmtsort
   e_fmt : G pkg_id.fmt = isPkgInit (PROP := IProp GF) pkg_id.fmt
+  e_internal_byteorder : G pkg_id.internal.byteorder = isPkgInit (PROP := IProp GF) pkg_id.internal.byteorder
+  e_unique : G pkg_id.unique = isPkgInit (PROP := IProp GF) pkg_id.unique
+  e_net_netip : G pkg_id.net.netip = isPkgInit (PROP := IProp GF) pkg_id.net.netip
   e_time : G pkg_id.time = isPkgInit (PROP := IProp GF) pkg_id.time
   e_context : G pkg_id.context = isPkgInit (PROP := IProp GF) pkg_id.context
   e_internal_filepathlite : G pkg_id.internal.filepathlite = isPkgInit (PROP := IProp GF) pkg_id.internal.filepathlite
@@ -114,8 +119,6 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_github_com_tangledbytes_go_vsr_pkg_events : G pkg_id.github_com.tangledbytes.go_vsr.pkg.events = isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.events
   e_log_slog : G pkg_id.log.slog = isPkgInit (PROP := IProp GF) pkg_id.log.slog
   e_math_rand : G pkg_id.math.rand = isPkgInit (PROP := IProp GF) pkg_id.math.rand
-  e_cmp : G pkg_id.cmp = isPkgInit (PROP := IProp GF) pkg_id.cmp
-  e_slices : G pkg_id.slices = isPkgInit (PROP := IProp GF) pkg_id.slices
   e_sort : G pkg_id.sort = isPkgInit (PROP := IProp GF) pkg_id.sort
   e_github_com_anishathalye_porcupine : G pkg_id.github_com.anishathalye.porcupine = isPkgInit (PROP := IProp GF) pkg_id.github_com.anishathalye.porcupine
   e_github_com_goose_lang_primitive : G pkg_id.github_com.goose_lang.primitive = isPkgInit (PROP := IProp GF) pkg_id.github_com.goose_lang.primitive
@@ -233,13 +236,33 @@ theorem wf_encoding_json {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.encoding.json G :=
   And.intro h.e_encoding_json ⟨wf_reflect h, wf_sync h, wf_io h, True.intro⟩
 
+theorem wf_cmp {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.cmp G :=
+  And.intro h.e_cmp True.intro
+
+theorem wf_slices {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.slices G :=
+  And.intro h.e_slices ⟨wf_cmp h, wf_iter h, wf_math_bits h, True.intro⟩
+
 theorem wf_internal_fmtsort {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.fmtsort G :=
-  And.intro h.e_internal_fmtsort ⟨wf_internal_gomodel h, wf_reflect h, True.intro⟩
+  And.intro h.e_internal_fmtsort ⟨wf_internal_gomodel h, wf_cmp h, wf_reflect h, wf_slices h, True.intro⟩
 
 theorem wf_fmt {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.fmt G :=
   And.intro h.e_fmt ⟨wf_errors h, wf_internal_stringslite h, wf_strconv h, wf_unicode_utf8 h, wf_internal_fmtsort h, wf_io h, wf_reflect h, wf_sync h, wf_internal_gomodel h, True.intro⟩
+
+theorem wf_internal_byteorder {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.internal.byteorder G :=
+  And.intro h.e_internal_byteorder True.intro
+
+theorem wf_unique {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.unique G :=
+  And.intro h.e_unique ⟨wf_sync h, True.intro⟩
+
+theorem wf_net_netip {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.net.netip G :=
+  And.intro h.e_net_netip ⟨wf_internal_bytealg h, wf_internal_byteorder h, wf_strconv h, wf_unique h, True.intro⟩
 
 theorem wf_time {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.time G :=
@@ -283,7 +306,7 @@ theorem wf_os {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_net {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net G :=
-  And.intro h.e_net ⟨wf_context h, wf_errors h, wf_os h, wf_internal_poll h, wf_syscall h, wf_time h, wf_io h, True.intro⟩
+  And.intro h.e_net ⟨wf_net_netip h, wf_context h, wf_errors h, wf_internal_bytealg h, wf_os h, wf_internal_poll h, wf_syscall h, wf_time h, wf_io h, True.intro⟩
 
 theorem wf_github_com_tangledbytes_go_vsr_pkg_ipv4port {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port G :=
@@ -304,14 +327,6 @@ theorem wf_log_slog {G : GoString → IProp GF} (h : BootG G) :
 theorem wf_math_rand {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.math.rand G :=
   And.intro h.e_math_rand ⟨wf_sync h, wf_sync_atomic h, True.intro⟩
-
-theorem wf_cmp {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.cmp G :=
-  And.intro h.e_cmp True.intro
-
-theorem wf_slices {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.slices G :=
-  And.intro h.e_slices ⟨wf_cmp h, wf_iter h, wf_math_bits h, True.intro⟩
 
 theorem wf_sort {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.sort G :=
@@ -497,15 +512,40 @@ theorem wfO_reflect {G : GoString → IProp GF} (h : BootG G) (S : List GoString
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.reflect ∉ ownedPkgs) (hS _ hm))).trans
     h.e_reflect) ⟨wfO_internal_gomodel h S hS, wfO_internal_reflectcore h S hS, wfO_unsafe h S hS, wfO_iter h S hS, wfO_strconv h S hS, True.intro⟩
 
+theorem wfO_cmp {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.cmp (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.cmp ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_cmp) True.intro
+
+theorem wfO_slices {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.slices (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.slices ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_slices) ⟨wfO_cmp h S hS, wfO_iter h S hS, wfO_math_bits h S hS, True.intro⟩
+
 theorem wfO_internal_fmtsort {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.fmtsort (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.fmtsort ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_fmtsort) ⟨wfO_internal_gomodel h S hS, wfO_reflect h S hS, True.intro⟩
+    h.e_internal_fmtsort) ⟨wfO_internal_gomodel h S hS, wfO_cmp h S hS, wfO_reflect h S hS, wfO_slices h S hS, True.intro⟩
 
 theorem wfO_fmt {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.fmt (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.fmt ∉ ownedPkgs) (hS _ hm))).trans
     h.e_fmt) ⟨wfO_errors h S hS, wfO_internal_stringslite h S hS, wfO_strconv h S hS, wfO_unicode_utf8 h S hS, wfO_internal_fmtsort h S hS, wfO_io h S hS, wfO_reflect h S hS, wfO_sync h S hS, wfO_internal_gomodel h S hS, True.intro⟩
+
+theorem wfO_internal_byteorder {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.byteorder (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.byteorder ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_internal_byteorder) True.intro
+
+theorem wfO_unique {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.unique (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.unique ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_unique) ⟨wfO_sync h S hS, True.intro⟩
+
+theorem wfO_net_netip {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.netip (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.netip ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_net_netip) ⟨wfO_internal_bytealg h S hS, wfO_internal_byteorder h S hS, wfO_strconv h S hS, wfO_unique h S hS, True.intro⟩
 
 theorem wfO_time {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.time (gOff S G) :=
@@ -560,7 +600,7 @@ theorem wfO_os {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
 theorem wfO_net {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_net) ⟨wfO_context h S hS, wfO_errors h S hS, wfO_os h S hS, wfO_internal_poll h S hS, wfO_syscall h S hS, wfO_time h S hS, wfO_io h S hS, True.intro⟩
+    h.e_net) ⟨wfO_net_netip h S hS, wfO_context h S hS, wfO_errors h S hS, wfO_internal_bytealg h S hS, wfO_os h S hS, wfO_internal_poll h S hS, wfO_syscall h S hS, wfO_time h S hS, wfO_io h S hS, True.intro⟩
 
 theorem wfO_github_com_tangledbytes_go_vsr_pkg_ipv4port {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port (gOff S G) :=
@@ -576,16 +616,6 @@ theorem wfO_math_rand {G : GoString → IProp GF} (h : BootG G) (S : List GoStri
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.math.rand (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.math.rand ∉ ownedPkgs) (hS _ hm))).trans
     h.e_math_rand) ⟨wfO_sync h S hS, wfO_sync_atomic h S hS, True.intro⟩
-
-theorem wfO_cmp {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.cmp (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.cmp ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_cmp) True.intro
-
-theorem wfO_slices {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.slices (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.slices ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_slices) ⟨wfO_cmp h S hS, wfO_iter h S hS, wfO_math_bits h S hS, True.intro⟩
 
 theorem wfO_sort {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.sort (gOff S G) :=

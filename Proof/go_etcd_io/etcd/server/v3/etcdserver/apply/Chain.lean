@@ -69,6 +69,9 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseGrantResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseRevokeResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthStatusResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmResponse
+-- (#89 step 3) `apply.txnHasPut`, `storage.txnCostFits`: the capped applier's transaction test
+public import Proof.go_etcd_io.etcd.server.v3.storage.QuotaCost
+public import Proof.go_etcd_io.etcd.server.v3.storage.QuotaReqOk
 
 @[expose] public section
 
@@ -162,6 +165,47 @@ def cappedRejects : ReqKind → Bool
   | .put | .leaseGrant => true
   | _ => false
 
+/-- **What the capped applier refuses** (`capped.go:30-45`; #89 step 3, coordinator-E's ruling on #89
+7594403037): a put, a grant (`cappedRejects`), and a transaction with a put anywhere (`Cost(r) > 0`,
+`storage.txnCost_pos_iff`, when the transaction fits: `rqTxnFits`). SpecPlan's `IrrOp.cappedRefused`. -/
+def cappedRejectsRq (rq : IRRModel) : Bool :=
+  cappedRejects (dispatchKind rq) ||
+    (decide (dispatchKind rq = .txn) && (rq.txn.map txnHasPut).getD false)
+
+theorem cappedRejectsRq_of_kind {rq : IRRModel} (h : cappedRejects (dispatchKind rq) = true) :
+    cappedRejectsRq rq = true := by
+  unfold cappedRejectsRq; rw [h]
+
+/-- **The request's wire transaction fits the quota's `int`** (`storage.txnCostFits`: its cost below
+`2 ^ 63`, so `Cost` computes it exactly; #89 step 3, `rqOk .txn`'s clause). -/
+def rqTxnFits (rq : IRRModel) : Prop := ∀ tw, rq.txnW = some tw → storage.txnCostFits tw
+
+/-- `rqTxnFits`, decided (`chainLog`'s capped arm). -/
+def rqTxnFitsB (rq : IRRModel) : Bool :=
+  match rq.txnW with
+  | some tw => decide (storage.txnCost tw < 2 ^ 63)
+  | none => true
+
+theorem rqTxnFitsB_iff (rq : IRRModel) : rqTxnFitsB rq = true ↔ rqTxnFits rq := by
+  unfold rqTxnFitsB rqTxnFits storage.txnCostFits
+  cases rq.txnW <;> simp
+
+/-- **What the capped applier refuses, as a function** (`chainLog`/`chainTable`'s capped arm, #89 step 3): a request
+`cappedRejectsRq` refuses whose `Cost` is exact (`rqTxnFitsB`; every committed transaction's, `rqOk .txn`). A
+transaction that does not fit is the inner chain's in the function and either in the relation (`chainStep`). -/
+def cappedRefuses (rq : IRRModel) : Bool := cappedRejects (dispatchKind rq) || (cappedRejectsRq rq && rqTxnFitsB rq)
+
+theorem cappedRejectsRq_of_refuses {rq : IRRModel} (h : cappedRefuses rq = true) : cappedRejectsRq rq = true := by
+  unfold cappedRefuses at h
+  cases hk : cappedRejects (dispatchKind rq)
+  · rw [hk] at h; simp at h; exact h.1
+  · exact cappedRejectsRq_of_kind hk
+
+/-- A request other than a transaction is refused by the capped applier iff its kind is (`cappedRejects`). -/
+theorem cappedRejectsRq_of_ne_txn {rq : IRRModel} (hk : cappedRejects (dispatchKind rq) = false)
+    (ht : dispatchKind rq ≠ .txn) : cappedRejectsRq rq = false := by
+  unfold cappedRejectsRq; rw [hk]; simp [ht]
+
 /-- The requests the auth applier checks in its methods (`auth.go`; the admin ones are checked
 in its `Apply`, `needAdminPermission`). -/
 def authChecks : ReqKind → Bool
@@ -172,6 +216,42 @@ def authChecks : ReqKind → Bool
 def quotaChecks : ReqKind → Bool
   | .put | .txn | .leaseGrant => true
   | _ => false
+
+/-- **The quota applier may answer `rq` `ErrNoSpace`** (`quota.go` of `apply/` and of `storage/`): a request it checks
+whose cost is not zero. `Available` returns `true` at cost zero before it reads the backend's size
+(`storage/quota.go`: "if there are no mutating requests, it's safe to pass through"), so a transaction with no put
+never is. The cost is positive exactly when the capped applier refuses (`cappedRejectsRq`), when the transaction fits
+the quota's `int` (`rqTxnFitsB`; every request in the log does, `rqOk`). -/
+def quotaMay (rq : IRRModel) : Bool :=
+  quotaChecks (dispatchKind rq) && (cappedRejectsRq rq || !rqTxnFitsB rq)
+
+theorem quotaMay_of_free {rq : IRRModel} (h : quotaChecks (dispatchKind rq) = false) : quotaMay rq = false := by
+  unfold quotaMay; rw [h, Bool.false_and]
+
+/-- A put or a grant costs. -/
+theorem quotaMay_of_kind {rq : IRRModel} (h : cappedRejects (dispatchKind rq) = true) : quotaMay rq = true := by
+  unfold quotaMay
+  rw [cappedRejectsRq_of_kind h]
+  revert h; cases dispatchKind rq <;> simp [cappedRejects, quotaChecks]
+
+/-- A transaction, by its cost. -/
+theorem quotaMay_of_txn {rq : IRRModel} (hk : dispatchKind rq = .txn)
+    (h : rqTxnFits rq → cappedRejectsRq rq = true) : quotaMay rq = true := by
+  unfold quotaMay
+  rw [hk]
+  cases hf : rqTxnFitsB rq
+  · simp [quotaChecks]
+  · simp [quotaChecks, h ((rqTxnFitsB_iff rq).1 hf)]
+
+/-- What `quotaMay` says of a request that fits: the capped applier refuses it. -/
+theorem cappedRefuses_of_quotaMay {rq : IRRModel} (hf : rqTxnFits rq) (h : quotaMay rq = true) :
+    cappedRefuses rq = true := by
+  unfold quotaMay at h
+  have hb := (rqTxnFitsB_iff rq).2 hf
+  rw [hb] at h
+  simp only [Bool.not_true, Bool.or_false, Bool.and_eq_true] at h
+  unfold cappedRefuses
+  rw [h.2, hb]; simp
 
 /-- **Whether the auth layer may reject `rq`** (2026-10-14, unit T1): always if auth is enabled
 (`on`); with auth disabled the store's checks pass (`IsPutPermitted`, `IsRangePermitted`,
@@ -193,17 +273,37 @@ def chainStep (B : IRRModel → mvcc.Log → Outcome → Prop) :
       else chainStep B c rq log o
   | .capped c, rq, log, o =>
       if cappedRejects (dispatchKind rq) then o = .rejected .noSpace
-      else if dispatchKind rq = .txn then o = .rejected .noSpace ∨ chainStep B c rq log o
+      -- (#89 step 3) a transaction: refused or the inner's, and, when it fits (`Cost` exact), refused
+      -- exactly when it has a put (`cappedRejectsRq`)
+      else if dispatchKind rq = .txn then (o = .rejected .noSpace ∨ chainStep B c rq log o) ∧
+        (rqTxnFits rq → if cappedRejectsRq rq then o = .rejected .noSpace else chainStep B c rq log o)
       else chainStep B c rq log o
   | .auth on c, rq, log, o =>
       if authChecks (dispatchKind rq) ∨ needAdminPermission rq = true then
         (authMayReject on rq ∧ o = .rejected .auth) ∨ chainStep B c rq log o
       else chainStep B c rq log o
-  -- the quota layer: the inner outcome. The backend never reaches its quota (the disk never
-  -- fills: `isQuota`'s `Available` returns `true`, a construction premise; 2026-10-14, unit T1),
-  -- so `quotaApplierV3` never sets `ErrNoSpace` (it would only have set it on the response of a
-  -- write already applied, `quota.go:36-42`).
-  | .quota c, rq, log, o => chainStep B c rq log o
+  -- the quota layer (`quota.go`): the inner outcome, or, for a put, a transaction with a put or a grant (`quotaMay`) that
+  -- the inner layer applied without error, the same outcome answered `ErrNoSpace`: the quota is read before the write
+  -- and the error set after it, so the write is applied (#89 piece F, 2026-12-24; until then the inner outcome only,
+  -- the backend never at its quota). Which of the two is this member's: its quota reads its own backend's size.
+  | .quota c, rq, log, o => chainStep B c rq log o ∨
+      (quotaMay rq = true ∧ ∃ l, chainStep B c rq log (.applied l false) ∧ o = .applied l true)
+
+/-- A request the quota layer does not check passes it unchanged. -/
+theorem chainStep_quota_free (B : IRRModel → mvcc.Log → Outcome → Prop) (c : Chain) {rq : IRRModel} {log : mvcc.Log}
+    {o : Outcome} (hq : quotaChecks (dispatchKind rq) = false) (h : chainStep B (.quota c) rq log o) :
+    chainStep B c rq log o := by
+  rcases h with h | ⟨h, -⟩
+  · exact h
+  · rw [quotaMay_of_free hq] at h; cases h
+
+/-- **A fact of every inner outcome that an applied outcome has whatever its `ErrNoSpace` holds past the quota layer.** -/
+theorem chainStep_quota_ind (B : IRRModel → mvcc.Log → Outcome → Prop) (c : Chain) {rq : IRRModel} {log : mvcc.Log}
+    {P : Outcome → Prop} (hP : ∀ l, P (.applied l false) → P (.applied l true))
+    (h : ∀ o, chainStep B c rq log o → P o) {o : Outcome} (hs : chainStep B (.quota c) rq log o) : P o := by
+  rcases hs with hs | ⟨-, l, hs, rfl⟩
+  · exact h o hs
+  · exact hP l (h _ hs)
 
 /-! ## The backend's relation -/
 
@@ -265,6 +365,17 @@ def leaseExactL (ids : List w64) (rq : IRRModel) (log : mvcc.Log) (oc : Outcome)
         (t.branch (txn.txnOk (mvcc.stateAfter log) t)) ∧
         txn.PathsLeaseOk (mvcc.stateAfter log) ids (t.branch (txn.txnOk (mvcc.stateAfter log) t))))
   | _ => True
+
+/-- `leaseExactL` does not read an applied outcome's `ErrNoSpace`. -/
+theorem leaseExactL_applied (L : List w64) (rq : IRRModel) (log l : mvcc.Log) (b b' : Bool)
+    (h : leaseExactL L rq log (.applied l b)) : leaseExactL L rq log (.applied l b') := by
+  unfold leaseExactL at h ⊢
+  split at h
+  · intro op hop
+    exact ⟨(h op hop).1, nofun⟩
+  · intro t ht
+    exact ⟨(h t ht).1, fun _ => nofun⟩
+  · trivial
 
 /-- A rejection by a layer above the backend is lease-exact (the log kept). -/
 theorem leaseExactL_rejected (ids : List w64) (rq : IRRModel) (log : mvcc.Log) (r : RejectKind)
@@ -331,7 +442,9 @@ theorem chainStep_noAuthRej (c : Chain) (rq : IRRModel) (log : mvcc.Log)
     · exact ih hc
   | quota c ih =>
     simp only [Chain.authOn] at hc
-    simp only [chainStep]; exact ih hc
+    rintro (h | ⟨-, l, -, h⟩)
+    · exact ih hc h
+    · cases h
 
 /-! ## The per-request premises -/
 
@@ -379,14 +492,49 @@ def leasePrimaryKindOk (rq : IRRModel) : Prop :=
 /-- `pb.AlarmRequest_GET` (`rpc.pb.go`: `AlarmRequest_GET AlarmRequest_AlarmAction = 0`). -/
 def alarmActGet : w32 := W32 0
 
-/-- **An alarm read the apply thread admits** (#98 Alarm GET, 2026-12-19): a request dispatched to `Alarm`, its
-action `GET` (any alarm type: `Get` filters by it, `NONE` for all), with no admin and no side-effect-free field set
-(`EtcdServer.Alarm` proposes `{Alarm: r}` alone). `applierV3backend.Alarm` answers it from the alarm store
-(`AlarmStore.Get`), writing nothing, and `uberApplier.Alarm` keeps the chain (no `restoreAlarms` for a `GET`). No
-other alarm action is admitted: `ACTIVATE`/`DEACTIVATE` write the alarm bucket (#89's step 3). -/
-def alarmGetKindOk (rq : IRRModel) : Prop :=
+/-- **The alarm requests the applier's `Alarm` is proved for** (#89 piece E): a `GET`, an `ACTIVATE` of `NOSPACE` (what
+the server's proposers send, `server.go:2058-2063` and `v3rpc/quota.go:43-49`), or a `DEACTIVATE` of any type (it only
+shrinks the set). So the set never holds another type (`alarmReqApply_noSpace`). An `ACTIVATE` of `CORRUPT` is the
+corruption checker's; an unknown action answers a nil reply with no error
+(`issues/etcd-alarm-unknown-action-nil-response-panic.md`). -/
+def alarmActOk (a : AlarmModel) : Prop :=
+  a.action = alarmActGet ∨ (a.action = alarmActActivate ∧ a.alarm = alarmTyNoSpace) ∨ a.action = alarmActDeactivate
+
+/-- **An alarm request the apply thread admits** (#89 piece E, 2026-12-24; until then a `GET` only, #98): a request
+dispatched to `Alarm`, with no admin and no side-effect-free field set (`EtcdServer.Alarm` proposes `{Alarm: r}` alone,
+as the quota's alarmers do, `server.go:2058-2063`, `v3rpc/quota.go:43-49`), its action one of `alarmActOk`: a `GET` of
+any type, an `ACTIVATE` of `NOSPACE`, or a `DEACTIVATE` of any type.
+
+**Whose requests**: this bounds what the log holds, and is an obligation of every proposer of the deployment verified,
+not a fact about etcd's clients. `Maintenance.Alarm` is a public gRPC method (`v3rpc/maintenance.go:268`,
+`v3_server.go:832`) which proposes any `AlarmRequest` it is given: a client that sends an `ACTIVATE` of `CORRUPT` (with
+auth on only `GET` is unrestricted) puts a request in the log that no proof here covers. -/
+def alarmKindOk (rq : IRRModel) : Prop :=
   dispatchKind rq = .alarm ∧ needAdminPermission rq = false ∧ noSideEffect rq = false ∧
-    ∃ a, rq.alarm = some a ∧ a.action = alarmActGet
+    ∃ a, rq.alarm = some a ∧ alarmActOk a
+
+theorem alarmActOk_get {a : AlarmModel} (h : a.action = alarmActGet) : alarmActOk a := Or.inl h
+
+/-- **Only `NOSPACE` is ever raised**: every admitted alarm request keeps a set whose alarms are all `NOSPACE`. -/
+theorem alarmReqApply_noSpace {S : AlarmSet} {a : AlarmModel} (ha : alarmActOk a) (h : ∀ p ∈ S, p.2 = alarmTyNoSpace) :
+    ∀ p ∈ alarmReqApply S a, p.2 = alarmTyNoSpace := by
+  intro p hp
+  rcases ha with h1 | ⟨h1, h2⟩ | h1
+  · rw [alarmReqApply_other S a (by rw [h1]; decide) (by rw [h1]; decide)] at hp; exact h p hp
+  · rw [alarmReqApply_act S a h1 (by rw [h2]; decide)] at hp
+    rcases (mem_alarmRaise _ _ _).1 hp with hp | rfl
+    · exact h p hp
+    · exact h2
+  · rw [alarmReqApply_deact S a h1] at hp
+    exact h p ((mem_alarmClear _ _ _).1 hp).1
+
+/-- **The alarms an admitted alarm request answers**, at the set `S` before it (`apply/backend.go:109-136`): a `GET` the
+alarms of the type asked; an `ACTIVATE` its pair (raised now or before: `AlarmStore.Activate` returns it either way); a
+`DEACTIVATE` its pair if it was raised. -/
+def alarmReplyOf (a : AlarmModel) (S : AlarmSet) : AlarmSet :=
+  if a.action = alarmActGet then alarmGetOf S a.alarm
+  else if a.action = alarmActActivate then [(a.memberID, a.alarm)]
+  else if (a.memberID, a.alarm) ∈ S then [(a.memberID, a.alarm)] else []
 
 /-- **The per-request premise** of `rq` at the sole writer's log `log`, by what `dispatch` does
 with it: the txn package's for a KV request (`TxnPre` for a transaction); a lease checkpoint
@@ -396,7 +544,7 @@ parses and is not above the server's (`semverAtMostServer`, the cluster-rows sta
 `isCluster`'s `SetVersion` row panics above it). **No lease request** (D14h, 2026-10-17, the user's decision): the workload has no
 `LeaseGrant`, `LeaseRevoke` or `LeaseCheckpoint` (with no lease granted none expires, so the
 lessor proposes no revocation and no checkpoint); `lessor.Revoke` is not specified (unit T3).
-**No alarm, auth or downgrade request** (D22, 2026-10-23: the backend over every bucket): their
+**No auth or downgrade request** (D22, 2026-10-23: the backend over every bucket): their
 writers take the environment's write right `AEnv.RW` (the server's is `False`: the apply thread
 holds the rest buckets at their model, `RestModel.lean`), so `dispatch` does not call them; no
 workload admits one (the server's `plainCover`). Until then their premise was `True` (the user's
@@ -414,14 +562,17 @@ arm also has the transaction's keys distinct (`txn.txnKeysNodup`, the gRPC layer
 applier turns into the lessor window's premise (`txn.winOps_txn_of_nodup`). (kvscw P5, #84, 2026-12-06) And its puts
 name the lease `0` under `IgnoreLease` (`txn.TxnModelW.wireOk` of the wire transaction: `checkPutRequest`'s, which the
 gRPC layer ran on every proposed request; the bytes of the entry do not say it, so the proposers' obligation carries
-it here), so the applied request denotes its model (`optReqIs_txnW`) and `checkTxn` skips a kept lease's lookup. -/
+it here), so the applied request denotes its model (`optReqIs_txnW`) and `checkTxn` skips a kept lease's lookup.
+(#89 piece E, 2026-12-24)
+An alarm request is admitted when it is a `GET`, an `ACTIVATE` of `NOSPACE` or a `DEACTIVATE` (`alarmKindOk`, which says
+whose requests that covers); until then a `GET` only. -/
 def rqOk [GooseExts] (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel) : Prop :=
   match dispatchKind rq with
   | .put => putOk log ∧ ∀ o, rq.put = some o → o.key.length ≤ etcdKeyMax ∧ o.val.length ≤ etcdKeyMax
   | .deleteRange => ∀ o, rq.deleteRange = some o → delOk log o
   | .range => ∀ o, rq.range = some o → rangeOk log o
   | .txn => (∀ t, rq.txn = some t → txn.TxnPreA log t ∧ putOk log ∧ txn.txnKeysNodup t ∧ t.putsLe etcdKeyMax) ∧
-      ∀ tw, rq.txnW = some tw → tw.wireOk
+      ∀ tw, rq.txnW = some tw → tw.wireOk ∧ storage.txnCostFits tw
   | .leaseGrant => match lm with
     | .none => False
     | _ => grantKindOk rq
@@ -432,7 +583,7 @@ def rqOk [GooseExts] (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel) : Prop :
   | .leaseCheckpoint => False
   | .clusterVersionSet => ∀ v, rq.clusterVersionSet = some v → semverValid v ∧ semverAtMostServer v
   | .downgradeInfoSet => False
-  | .alarm => alarmGetKindOk rq
+  | .alarm => alarmKindOk rq
   | .authenticate => False
   | .authEnable => False
   | .authDisable => False
@@ -469,6 +620,20 @@ theorem restReqOk_leases [GooseExts] (v3 : Bool) (rq : IRRModel) (f : w64 → w6
   unfold restReqOk
   rw [restLeasesWith_mem]
   exact ⟨h.1, fun hv hk => (clusterVerIn_restLeasesWith f ids rs).2 (h.2 hv hk)⟩
+
+/-- **What `dispatch`'s alarm arm needs of the rest state** (#89 step 3 P2): an alarm request dispatched with
+`v3` finds the alarm bucket the image of some set (`alarmBk S`; the server's rest resource ties it to the
+store's set, `srvRestOwnH`), of which the store answers (`isAlarmStore`). -/
+def restAlarmOk (rq : IRRModel) (v3 : Bool) (rs : RestM) : Prop :=
+  v3 = true → dispatchKind rq = .alarm → ∃ S : AlarmSet, S.Nodup ∧ rs.bk.lookup go!"alarm" = some (alarmBk S)
+
+theorem restAlarmOk_other (rq : IRRModel) (v3 : Bool) (rs : RestM) (h : dispatchKind rq ≠ .alarm) :
+    restAlarmOk rq v3 rs := fun _ hk => absurd hk h
+
+theorem restAlarmOk_noV3 (rq : IRRModel) (rs : RestM) : restAlarmOk rq false rs := fun h => by cases h
+
+theorem restAlarmOk_of (rq : IRRModel) (v3 : Bool) (rs : RestM) (S : AlarmSet)
+    (hN : S.Nodup) (h : rs.bk.lookup go!"alarm" = some (alarmBk S)) : restAlarmOk rq v3 rs := fun _ _ => ⟨S, hN, h⟩
 
 /-- **`dispatch`'s `ClusterMemberAttrSet` call site**. -/
 theorem restReqOk_attr [GooseExts] (rq : IRRModel) (rs : RestM) (a : MemberAttrModel) {v3 : Bool} (h : restReqOk v3 rq rs)
@@ -919,7 +1084,7 @@ structure AEnv (GF : BundledGFunctors) where
   adminGate : Prop := True
   /-- (I-L; D67 lead 24, ledger 2026-12-13) the batch lock's view resource the cluster's saves update (the backend
   contract's `Pr`): `True` by default; the fresh server's is `srvPr` (the installed writer's), whose cluster writes come
-  with `writerCluster_pre`'s one close (`clusterCl`). The apply package passes it to `isCluster` and nothing else -/
+  with `writerCluster_pre`'s one close (`restWrCl`). The apply package passes it to `isCluster` and nothing else -/
   PrB : mvcc.KBReal → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True)
   /-- (the lease-grant stage, 2.0, 2026-11-03) the ghost variable of the lessor's live set, whose
   halves the apply thread's image (`srvRest`) and its KV resources (`kvOwn`'s `leasesLive`) hold in
@@ -1103,6 +1268,17 @@ theorem cPreKL_lp {BL : Loc → backend.RView → IProp GF} (Ch : KChan GF) (c :
     cPreKL true Ch c rq log lg T X P f Pre Q Post BL B ck cl = cPreLP P f Pre Q Post BL B ck cl := by
   unfold cPreKL; rw [if_pos ⟨rfl, h⟩]
 
+/-- **An outcome of the capped layer's inner chain is one of the layer's**, for a request the layer does not
+always refuse and (#89 step 3), for a transaction that fits, the capped applier does not refuse it (`hq`: its `Cost` is
+not positive). -/
+theorem chainStep_capped_inner (c : Chain) (rq : IRRModel) (log : mvcc.Log) (oc : Outcome)
+    (hk : cappedRejects (dispatchKind rq) = false) (hq : rqTxnFits rq → cappedRejectsRq rq = false)
+    (h : chainStep backendStep c rq log oc) : chainStep backendStep (.capped c) rq log oc := by
+  simp only [chainStep, hk, Bool.false_eq_true, ↓reduceIte]
+  split
+  · exact ⟨Or.inr h, fun hf => by simp only [hq hf, Bool.false_eq_true, ↓reduceIte]; exact h⟩
+  · exact h
+
 /-- A layer's rejection gives the outcome fact at the log kept. -/
 theorem closeOk_rejected (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64) {X : Outcome → Prop}
     (r : RejectKind) (hr : r ≠ .backend) (h : chainStep backendStep c rq log (.rejected r))
@@ -1123,12 +1299,23 @@ theorem closeOk_of_backend (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : Lis
   | .capped c => by
       by_cases hk : cappedRejects (dispatchKind rq) = true
       · exact closeOk_rejected _ rq log lg T .noSpace (by decide) (by simp only [chainStep, hk, ↓reduceIte])
-      · obtain ⟨oc, h1, h2⟩ := closeOk_of_backend rq log lg T bo hb hl he c
-        refine ⟨oc, ?_, h2⟩
-        simp only [chainStep, hk, Bool.false_eq_true, ↓reduceIte]
-        split
-        · exact Or.inr h1
-        · exact h1
+      · have hk' : cappedRejects (dispatchKind rq) = false := by simpa using hk
+        by_cases hq : rqTxnFits rq → cappedRejectsRq rq = false
+        · obtain ⟨oc, h1, h2⟩ := closeOk_of_backend rq log lg T bo hb hl he c
+          exact ⟨oc, chainStep_capped_inner c rq log oc hk' hq h1, h2⟩
+        · -- (#89 step 3) a transaction that fits, with a put: refused
+          have hf : rqTxnFits rq ∧ cappedRejectsRq rq = true := by
+            by_cases hf : rqTxnFits rq
+            · refine ⟨hf, ?_⟩
+              cases h : cappedRejectsRq rq
+              · exact absurd (fun _ => h) hq
+              · rfl
+            · exact absurd (fun h => absurd h hf) hq
+          have ht : dispatchKind rq = .txn := by
+            by_cases hne : dispatchKind rq = .txn
+            · exact hne
+            · have := cappedRejectsRq_of_ne_txn hk' hne; rw [hf.2] at this; cases this
+          exact closeOk_rejected _ rq log lg T .noSpace (by decide) (by simp [chainStep, ht, hf.2, cappedRejects])
   | .auth on c => by
       obtain ⟨oc, h1, h2⟩ := closeOk_of_backend rq log lg T bo hb hl he c
       refine ⟨oc, ?_, h2⟩
@@ -1136,7 +1323,9 @@ theorem closeOk_of_backend (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : Lis
       split
       · exact Or.inr h1
       · exact h1
-  | .quota c => closeOk_of_backend rq log lg T bo hb hl he c
+  | .quota c => by
+      obtain ⟨oc, h1, h2⟩ := closeOk_of_backend rq log lg T bo hb hl he c
+      exact ⟨oc, Or.inl h1, h2⟩
 
 /-- A request neither a put, a transaction, a delete, a revocation nor an empty one: its backend outcome keeps the log
 (`backendStep`'s last arms), so the outcome fact at the log kept holds through any chain. -/
@@ -1279,13 +1468,13 @@ theorem csContractK_auth {BL : Loc → backend.RView → IProp GF} (Ch : KChan G
 theorem csContractK_quota {BL : Loc → backend.RView → IProp GF} (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
     {X : Outcome → Prop} (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) :
     csContractK Ch (.quota c) rq log lg T X P f Pre Q Post BL ⊢ csContractK Ch c rq log lg T X P f Pre Q Post BL :=
-  csContractK_mono Ch _ c rq log lg T P f Pre Q Post (fun oc h => by simp only [chainStep]; exact h)
+  csContractK_mono Ch _ c rq log lg T P f Pre Q Post (fun _ h => Or.inl h)
 
 theorem csContractK_capped {BL : Loc → backend.RView → IProp GF} (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
-    {X : Outcome → Prop} (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) (hk : cappedRejects (dispatchKind rq) = false) :
+    {X : Outcome → Prop} (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) (hk : cappedRejects (dispatchKind rq) = false)
+    (hq : rqTxnFits rq → cappedRejectsRq rq = false) :
     csContractK Ch (.capped c) rq log lg T X P f Pre Q Post BL ⊢ csContractK Ch c rq log lg T X P f Pre Q Post BL :=
-  csContractK_mono Ch _ c rq log lg T P f Pre Q Post (fun oc h => by
-    simp only [chainStep, hk, Bool.false_eq_true, ↓reduceIte]; split <;> simp [h])
+  csContractK_mono Ch _ c rq log lg T P f Pre Q Post (fun oc h => chainStep_capped_inner c rq log oc hk hq h)
 
 theorem csContractK_corrupt {BL : Loc → backend.RView → IProp GF} (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
     {X : Outcome → Prop} (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) (hk : corruptRejects (dispatchKind rq) = false) :
@@ -2307,13 +2496,12 @@ theorem certPre_auth (E : AEnv GF) (on : Bool) (c : Chain) (rq : IRRModel) (log 
 
 theorem certPre_quota (E : AEnv GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) :
     certPre E (.quota c) rq log ⊢ certPre E c rq log :=
-  certPre_mono E _ c rq log (fun oc h => by simp only [chainStep]; exact h)
+  certPre_mono E _ c rq log (fun _ h => Or.inl h)
 
 theorem certPre_capped (E : AEnv GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (hk : cappedRejects (dispatchKind rq) = false) :
+    (hk : cappedRejects (dispatchKind rq) = false) (hq : rqTxnFits rq → cappedRejectsRq rq = false) :
     certPre E (.capped c) rq log ⊢ certPre E c rq log :=
-  certPre_mono E _ c rq log (fun oc h => by
-    simp only [chainStep, hk, Bool.false_eq_true, ↓reduceIte]; split <;> simp [h])
+  certPre_mono E _ c rq log (fun oc h => chainStep_capped_inner c rq log oc hk hq h)
 
 /-- An outcome of the auth layer's inner chain is one of the layer's (the KV close's inclusion at a wrapper). -/
 theorem chainStep_auth_inner (on : Bool) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (oc : Outcome)
@@ -2321,13 +2509,8 @@ theorem chainStep_auth_inner (on : Bool) (c : Chain) (rq : IRRModel) (log : mvcc
   simp only [chainStep]; split <;> simp [h]
 
 theorem chainStep_quota_inner (c : Chain) (rq : IRRModel) (log : mvcc.Log) (oc : Outcome)
-    (h : chainStep backendStep c rq log oc) : chainStep backendStep (.quota c) rq log oc := by
-  simp only [chainStep]; exact h
+    (h : chainStep backendStep c rq log oc) : chainStep backendStep (.quota c) rq log oc := Or.inl h
 
-theorem chainStep_capped_inner (c : Chain) (rq : IRRModel) (log : mvcc.Log) (oc : Outcome)
-    (hk : cappedRejects (dispatchKind rq) = false)
-    (h : chainStep backendStep c rq log oc) : chainStep backendStep (.capped c) rq log oc := by
-  simp only [chainStep, hk, Bool.false_eq_true, ↓reduceIte]; split <;> simp [h]
 
 open Iris.ProofMode in
 open Iris.ProofMode in
@@ -2388,13 +2571,12 @@ theorem certPreT_auth (E : AEnv GF) (on : Bool) (c : Chain) (rq : IRRModel) (log
 
 theorem certPreT_quota (E : AEnv GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (T : List w64) :
     certPreT E (.quota c) rq log T ⊢ certPreT E c rq log T :=
-  certPreT_mono E _ c rq log T (fun oc h => by simp only [chainStep]; exact h)
+  certPreT_mono E _ c rq log T (fun _ h => Or.inl h)
 
 theorem certPreT_capped (E : AEnv GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (T : List w64)
-    (hk : cappedRejects (dispatchKind rq) = false) :
+    (hk : cappedRejects (dispatchKind rq) = false) (hq : rqTxnFits rq → cappedRejectsRq rq = false) :
     certPreT E (.capped c) rq log T ⊢ certPreT E c rq log T :=
-  certPreT_mono E _ c rq log T (fun oc h => by
-    simp only [chainStep, hk, Bool.false_eq_true, ↓reduceIte]; split <;> simp [h])
+  certPreT_mono E _ c rq log T (fun oc h => chainStep_capped_inner c rq log oc hk hq h)
 
 /-- **A backend the tie does not refute** (2026-11-06, the server track's sixth session): the
 tie at `B` is not inconsistent. For the server's tie (`srvBkTie d`, `B = d`) this is `B = d`
@@ -2666,35 +2848,47 @@ def kvOwnPre (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRMode
        | some rev => cmpCS true E (E.Pk B) Pre Q Post (BLf B) rev
        | none => cPreKL v3 Ch c rq log E.lg T X (E.Pk B) E.f Pre Q Post (BLf B) B E.γck cl))
 
-/-- I-L. (D67 lead 24, #92 7684477250) **A cluster save request** (`ClusterVersionSet`, `ClusterMemberAttrSet`): the
-kinds whose write the installed writer closes with `writerCluster_pre`'s one `rbCloseS`. -/
-def clusterRq (rq : IRRModel) : Prop :=
-  dispatchKind rq = .clusterVersionSet ∨ dispatchKind rq = .clusterMemberAttrSet
+/-- I-L. (D67 lead 24, #92 7684477250) **A request whose write is to its rest buckets alone**: a cluster save
+(`ClusterVersionSet`, `ClusterMemberAttrSet`), an alarm request (#89 piece E, 2026-12-24): the kinds whose write the
+installed writer closes with one `rbCloseS` (`writerCluster_pre`), the bucket write and the entry's consistent index in
+one batch. -/
+def restWrRq (rq : IRRModel) : Prop :=
+  dispatchKind rq = .clusterVersionSet ∨ dispatchKind rq = .clusterMemberAttrSet ∨ dispatchKind rq = .alarm
 
-/-- I-L. (D67 lead 24) **The installed writer's close of a cluster save** at the rest model `rs` (the `E.RO rs` of
-`Apply`): the backend's `rbCloseS` at `E.PrB`, from the cluster's buckets at `rs` to `restAfter rq true rs`. -/
-def clusterCl (E : AEnv GF) (rq : IRRModel) (rs : RestM) (Q Post : IProp GF) : mvcc.KBReal → IProp GF :=
-  fun B => backend.rbCloseS B.γB (E.Pk B) Q Post (E.PrB B) membership.clusterBkts rs.bk (restAfter rq true rs).bk
+/-- **The buckets a `restWrRq` request writes**: the alarm bucket for an alarm request, else the cluster's. -/
+def restWrBkts (rq : IRRModel) : GoString → Prop :=
+  if dispatchKind rq = .alarm then (· = go!"alarm") else membership.clusterBkts
+
+theorem restWrBkts_alarm {rq : IRRModel} (h : dispatchKind rq = .alarm) : restWrBkts rq = (· = go!"alarm") := by
+  unfold restWrBkts; rw [if_pos h]
+
+theorem restWrBkts_cluster {rq : IRRModel} (h : dispatchKind rq ≠ .alarm) : restWrBkts rq = membership.clusterBkts := by
+  unfold restWrBkts; rw [if_neg h]
+
+/-- I-L. (D67 lead 24) **The installed writer's close of a rest-bucket write** at the rest model `rs` (the `E.RO rs` of
+`Apply`): the backend's `rbCloseS` at `E.PrB`, from the request's buckets (`restWrBkts`) at `rs` to `restAfter rq true rs`. -/
+def restWrCl (E : AEnv GF) (rq : IRRModel) (rs : RestM) (Q Post : IProp GF) : mvcc.KBReal → IProp GF :=
+  fun B => backend.rbCloseS B.γB (E.Pk B) Q Post (E.PrB B) (restWrBkts rq) rs.bk (restAfter rq true rs).bk
 
 /-- I-L. (D67 lead 24) **`kvOwnPre` with the installed writer's cluster close** in place of the KV writer's
-(`csContractK`): with `v3`, the hook's `Pre` and run and `clusterCl` for the tied backend; without, `Pre`. -/
+(`csContractK`): with `v3`, the hook's `Pre` and run and `restWrCl` for the tied backend; without, `Pre`. -/
 def kvOwnPreC (v3 : Bool) (E : AEnv GF) (rq : IRRModel) (log : mvcc.Log) (rs : RestM) (Pre Q Post : IProp GF)
     (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF := noRd) : IProp GF :=
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
     ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
-      cPreC v3 (E.Pk B) E.f Pre Q Post (BLf B) (clusterCl E rq rs Q Post B))
+      cPreC v3 (E.Pk B) E.f Pre Q Post (BLf B) (restWrCl E rq rs Q Post B))
 
-/-- I-L. (D67 lead 24) **`Apply`'s and `dispatch`'s write resources**: the installed writer's (`cc`, a cluster save
-only) or the ordinary `kvOwnPre`. -/
+/-- I-L. (D67 lead 24) **`Apply`'s and `dispatch`'s write resources**: the installed writer's (`cc`, a
+rest-bucket write only) or the ordinary `kvOwnPre`. -/
 def kvOwnPreO (cc v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
     (T : List w64) (X : Outcome → Prop) (rs : RestM) (Pre Q Post : IProp GF) (cl : w64)
     (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF := noRd) : IProp GF :=
   if cc then kvOwnPreC v3 E rq log rs Pre Q Post BLf else kvOwnPre v3 E Ch c rq log T X Pre Q Post cl BLf
 
-/-- I-L. (D67 lead 24, codex-1 7684378427) **Which close a write brings**: the installed writer's only for a cluster
-save, and the ordinary one for a cluster save with `v3` only where `E.PrB` is trivial. -/
+/-- I-L. (D67 lead 24, codex-1 7684378427) **Which close a write brings**: the installed writer's only for a rest-bucket
+write (`restWrRq`), and the ordinary one for such a write with `v3` only where `E.PrB` is trivial. -/
 def ccOk (cc v3 : Bool) (E : AEnv GF) (rq : IRRModel) : Prop :=
-  (cc = true → clusterRq rq) ∧ (v3 = true → cc = false → (clusterRq rq ∨ dispatchKind rq = .leaseRevoke) →
+  (cc = true → restWrRq rq) ∧ (v3 = true → cc = false → (restWrRq rq ∨ dispatchKind rq = .leaseRevoke) →
     E.PrB = (fun _ _ => iprop(True)) ∧ (dispatchKind rq = .leaseRevoke → E.rawTag = none))
 
 /-- The postcondition of a KV method on `rq`: an outcome of the chain, its answer `R`, the log
@@ -2761,7 +2955,10 @@ def txnPre (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface) (info : g
     (r : Loc) (rq : IRRModel) (t : TxnModel) (log : mvcc.Log) (Pre Q Post : IProp GF) : IProp GF :=
   iprop(⌜rq.txn = some t ∧ dispatchKind rq = .txn ∧ txn.TxnPreA log t ∧ putOk log ∧
       t.putsLe etcdKeyMax⌝ ∗
-    txn.txnRequestIs r t ∗ ∃ T : List w64, ⌜winTgt E.win rq log T ∧ txn.txnKeysNodup t⌝ ∗ certPreT E c rq log T ∗
+    txn.txnRequestIs r t ∗
+    -- (#89 step 3) the request as the wire has it, the transaction `Cost` reads (the capped applier)
+    (∃ tw, ⌜rq.txnW = some tw⌝ ∗ txn.txnRequestIsW r tw) ∗
+    ∃ T : List w64, ⌜winTgt E.win rq log T ∧ txn.txnKeysNodup t⌝ ∗ certPreT E c rq log T ∗
       mPreAt E Ch c a info rq log T (fun _ => True) Pre Q Post)
 
 /-- On an ordinary journaled server each successful table change
@@ -2861,9 +3058,10 @@ theorem lpEv_v2 {Post : IProp GF} (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : 
   unfold lpEv; rw [if_neg (fun h' => Bool.false_ne_true h'.2)]
 
 /-- The grant's evidence at the claim and requested TTL. The ordinary
-and crash writers both consume this only at a successful grant. -/
-def grantPayload (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) : IProp GF :=
-  iprop(∀ g : LeaseGrantModel, ⌜rq.leaseGrant = some g⌝ -∗ ⌜grantIdsOk T g.id g.ttl⌝ -∗
+and crash writers both consume this only at a successful grant: one the chain `c` lets through (`grantGoes`: the capped
+applier refuses every grant, `apply/capped.go:43-45`) and the lessor accepts. -/
+def grantPayload (E : AEnv GF) (c : Chain) (rq : IRRModel) (cl : w64) (T : List w64) : IProp GF :=
+  iprop(∀ g : LeaseGrantModel, ⌜rq.leaseGrant = some g⌝ -∗ ⌜grantGoes c rq = true ∧ grantIdsOk T g.id g.ttl⌝ -∗
     E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl)
 
 /-- The ordinary grant caller supplies its actual tied backend. This
@@ -2875,22 +3073,32 @@ def grantBackendAt (E : AEnv GF) : IProp GF :=
 instance grantBackendAt_persistent (E : AEnv GF) : Persistent (grantBackendAt E) := by
   unfold grantBackendAt; infer_instance
 
-def grantTransfer (E : AEnv GF) (T : List w64) (g : LeaseGrantModel) : IProp GF :=
-  domainTransfer E T (T ++ [g.id]) (grantIdsOk T g.id g.ttl)
+def grantTransfer (E : AEnv GF) (c : Chain) (rq : IRRModel) (T : List w64) (g : LeaseGrantModel) : IProp GF :=
+  domainTransfer E T (T ++ [g.id]) (grantGoes c rq = true ∧ grantIdsOk T g.id g.ttl)
 
-def grantEv (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool) : IProp GF :=
+def grantEv (E : AEnv GF) (c : Chain) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool) : IProp GF :=
   if dispatchKind rq = .leaseGrant ∧ v3 = true then
-    iprop(grantBackendAt E ∗ grantPayload E rq cl T ∗
-      ∀ g : LeaseGrantModel, ⌜rq.leaseGrant = some g⌝ -∗ grantTransfer E T g)
+    iprop(grantBackendAt E ∗ grantPayload E c rq cl T ∗
+      ∀ g : LeaseGrantModel, ⌜rq.leaseGrant = some g⌝ -∗ grantTransfer E c rq T g)
   else iprop(True)
 
-theorem grantEv_nonGrant (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool)
-    (h : dispatchKind rq ≠ .leaseGrant) : grantEv (GF := GF) E rq cl T v3 = iprop(True) := by
+theorem grantEv_nonGrant (E : AEnv GF) (c : Chain) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool)
+    (h : dispatchKind rq ≠ .leaseGrant) : grantEv (GF := GF) E c rq cl T v3 = iprop(True) := by
   unfold grantEv; rw [if_neg (fun h' => h h'.1)]
 
-theorem grantEv_v2 (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) :
-    grantEv (GF := GF) E rq cl T false = iprop(True) := by
+theorem grantEv_v2 (E : AEnv GF) (c : Chain) (rq : IRRModel) (cl : w64) (T : List w64) :
+    grantEv (GF := GF) E c rq cl T false = iprop(True) := by
   unfold grantEv; rw [if_neg (fun h' => Bool.false_ne_true h'.2)]
+
+omit package_sem in
+/-- A grant's evidence asked at one layer of the chain is the inner layer's, when both let the same grants through. -/
+theorem grantEvd_congr (E : AEnv GF) {c c' : Chain} (rq : IRRModel) (cl : w64) (T : List w64) (g : LeaseGrantModel)
+    (h : grantGoes c rq = grantGoes c' rq) :
+    grantBackendAt E ∗ grantTransfer E c rq T g ∗
+        (⌜grantGoes c rq = true ∧ grantIdsOk T g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl) ⊢
+      grantBackendAt E ∗ grantTransfer E c' rq T g ∗
+        (⌜grantGoes c' rq = true ∧ grantIdsOk T g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl) := by
+  unfold grantTransfer; rw [h]
 
 omit package_sem in
 open Iris.ProofMode in
@@ -2995,7 +3203,6 @@ def reqFacts (E : AEnv GF) (m : GoString) (r : Loc) : IProp GF :=
   if m = go!"LeaseCheckpoint" then
     iprop((∃ cms : List CheckpointModel, leaseCheckpointIs r cms ∗
       ⌜cms.length ≤ 1 ∧ ∀ cm ∈ cms, cm.remainingTTL = W64 0⌝) ∗ E.RW)
-  else if m = go!"Alarm" then iprop((∃ am : AlarmModel, alarmRequestIs r am) ∗ E.RW)
   else if m = go!"Authenticate" then
     iprop(((∃ am : AuthenticateModel, authenticateIs r am) ∗ E.RW) ∗ ⌜adminAdmitted E.authMode⌝)
   else if m = go!"UserGet" then
@@ -3045,12 +3252,12 @@ def clusterFacts (v3 : Bool) (E : AEnv GF) (m : GoString) (cr : ClusterReq) (r :
   | .dg d => iprop(⌜m = go!"DowngradeInfoSet"⌝ ∗ downgradeInfoSetIs r d ∗
       ⌜version.dgRecOk d.enabled d.ver⌝ ∗ E.RW)
 
-/-- The methods `(resp, err) = m(r)` that leave the log as it is (the lease checkpoint, the
-alarm, and the auth store's requests; the grant has its own triple since the lease-grant stage,
+/-- The methods `(resp, err) = m(r)` that leave the log as it is (the lease checkpoint and the auth
+store's requests; the alarm has its own triple since #89 step 3 P2, `alarmTriple`; the grant has its own triple since the lease-grant stage,
 2.11): writers the workload does not reach,
 their facts with the write right `E.RW` (`reqFacts`, D22, 2026-10-23). -/
 def respMethods : List GoString :=
-  [go!"LeaseCheckpoint", go!"Alarm", go!"Authenticate", go!"UserAdd",
+  [go!"LeaseCheckpoint", go!"Authenticate", go!"UserAdd",
     go!"UserDelete", go!"UserChangePassword", go!"UserGrantRole", go!"UserGet",
     go!"UserRevokeRole", go!"RoleAdd", go!"RoleGrantPermission", go!"RoleGet",
     go!"RoleRevokePermission", go!"RoleDelete", go!"UserList", go!"RoleList"]
@@ -3244,8 +3451,53 @@ def grantPre (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd
     lease.leaseGranted (mvccLeases E.γ) g.id ∗ ltHalf E T ∗
     E.RO rs ∗ mPreW E c a info log Pre Q Post bkRd ∗ ciSplit E Pre ∗
     lease.leaseEver (mvccLeases E.γ) U ∗ (lease.lessorModeIs (mvccLeases E.γ) true ∨ ⌜g.id ∉ U⌝) ∗ E.LE cl ∗
-    grantBackendAt E ∗ grantTransfer E T g ∗
-    (⌜grantIdsOk T g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl))
+    grantBackendAt E ∗ grantTransfer E c rq T g ∗
+    (⌜grantGoes c rq = true ∧ grantIdsOk T g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl))
+
+/-- **What a grant's answer leaves unsaid** (#89 piece F, 2026-12-24): the backend's rejection is the lessor's error
+(amendment (E), 2026-11-03); and a grant applied, with `ErrNoSpace` or without (`quota.go:63`: the lease is granted, the
+error set after), issued the lease's request at the grant's TTL (`lease.leaseReqIs`), which `grantAnswer` says only of one
+without error. -/
+def grantSide (E : AEnv GF) (rq : IRRModel) (o : Outcome) (err : GoInterface) : IProp GF :=
+  iprop((⌜o = .rejected .backend⌝ -∗ lease.lessorErrIs err) ∗
+    □ ∀ (g : LeaseGrantModel) (l : mvcc.Log) (ns : Bool), ⌜rq.leaseGrant = some g ∧ o = .applied l ns⌝ -∗
+      lease.leaseReqIs (mvccLeases E.γ) g.id g.ttl)
+
+/-- A rejected grant issued nothing. -/
+theorem grantSide_rejected (E : AEnv GF) (rq : IRRModel) (e : RejectKind) (err : GoInterface) :
+    (⌜(Outcome.rejected e) = .rejected .backend⌝ -∗ lease.lessorErrIs err) ⊢ grantSide (GF := GF) E rq (.rejected e) err := by
+  iintro H
+  iunfold grantSide
+  iframe H
+  iintro !> %g %l %ns %h
+  exact absurd h.2 nofun
+
+/-- An applied grant's, from the lease's request. -/
+theorem grantSide_applied (E : AEnv GF) (rq : IRRModel) (g : LeaseGrantModel) (l : mvcc.Log) (ns : Bool)
+    (err : GoInterface) (hg : rq.leaseGrant = some g) :
+    lease.leaseReqIs (mvccLeases E.γ) g.id g.ttl ⊢ grantSide (GF := GF) E rq (.applied l ns) err := by
+  iintro #H
+  iunfold grantSide
+  isplitr
+  · iintro %h; cases h
+  iintro !> %g' %l' %ns' %h
+  have h' := h.1
+  rw [hg] at h'
+  cases h'
+  iexact H
+
+/-- Applied with `ErrNoSpace` as without. -/
+theorem grantSide_noSpace (E : AEnv GF) (rq : IRRModel) (l : mvcc.Log) (ns : Bool) (err err' : GoInterface) :
+    grantSide (GF := GF) E rq (.applied l ns) err ⊢ grantSide E rq (.applied l true) err' := by
+  iintro H
+  iunfold grantSide at H
+  icases H with ⟨-, #H⟩
+  iunfold grantSide
+  isplitr
+  · iintro %h; cases h
+  iintro !> %g' %l' %ns' %h
+  iapply H $$ %g' %l %ns
+  ipureintro; exact ⟨h.1, rfl⟩
 
 /-- **The grant triple's postcondition** (2.11) at the outcome `o`: the chain's step
 (`chainStep backendStep`), applied exactly without error, which is exactly when the chain lets the
@@ -3260,10 +3512,12 @@ def grantPost (E : AEnv GF) (c : Chain) (a : GoInterface) (rq : IRRModel) (g : L
     (log : mvcc.Log) (T : List w64) (rs : RestM) (U : List w64) (cl : w64) (Pre Post : IProp GF) (resp : Loc)
     (err : GoInterface) (o : Outcome) : IProp GF :=
   iprop(mPostW E c a log iprop(Pre ∗ ⌜∃ e, o = .rejected e⌝) Post ∗ applyErrIs err ∗
-    -- (amendment (E), 2026-11-03) the backend's rejection is the lessor's error
-    (⌜o = .rejected .backend⌝ -∗ lease.lessorErrIs err) ∗
-    ⌜chainStep backendStep c rq log o ∧ ((∃ l ns, o = .applied l ns) ↔ err = GoInterface.nil) ∧
-      (err = GoInterface.nil ↔ grantGoes c rq = true ∧ grantIdsOk T g.id g.ttl)⌝ ∗
+    -- the backend's rejection is the lessor's error, and an applied grant's request (`grantSide`)
+    grantSide E rq o err ∗
+    -- (#89 piece F, 2026-12-24) no error exactly when applied without `ErrNoSpace`; applied, with it or not
+    -- (`quota.go:63`: the lease is granted, the error set after), exactly when the lessor's condition holds
+    ⌜chainStep backendStep c rq log o ∧ ((∃ l, o = .applied l false) ↔ err = GoInterface.nil) ∧
+      ((∃ l ns, o = .applied l ns) ↔ grantGoes c rq = true ∧ grantIdsOk T g.id g.ttl)⌝ ∗
     ltHalf E (grantIds rq true o T) ∗
     (∃ t : w64, ⌜grantTTLOk rq t ∧ grantTTLMt E.mt rq true o t⌝ ∗ E.RO (grantRest t rq true o rs)) ∗
     lease.leaseEver (mvccLeases E.γ) (grantIds rq true o U) ∗
@@ -3285,27 +3539,96 @@ theorem exPure_imp {P Q : w64 → Prop} {Φ : w64 → IProp GF} (h : ∀ t, P t 
   iframe H
   ipureintro; exact h t ht
 
-/-- **An Alarm GET's reply** (#98 Alarm GET, 2026-12-19): an owned `*pb.AlarmResponse` with no header, no alarm and
-no unknown field (`alarmGetRespC`), what `applierV3backend.Alarm` builds (`&pb.AlarmResponse{}`, its `Alarms` the
-store's empty `Get`), its size cache whatever `dispatch`'s deferred `proto.Size` left. -/
-def alarmGetRespC : EtcdPb.AlarmRespC := ⟨none, [], []⟩
+/-- **The reply of an alarm request `am` applied at the set `S`**: an owned `*pb.AlarmResponse` with no header and no
+unknown field whose alarms are `alarmReplyOf am S`, in some order (`Get` ranges over a map), its size cache whatever
+`dispatch`'s deferred `proto.Size` left. -/
+def alarmReplyIs (am : AlarmModel) (S : AlarmSet) (resp : Loc) : IProp GF :=
+  iprop(∃ ms : List EtcdPb.AlarmMemC, ⌜ms.Perm ((alarmReplyOf am S).map alarmMemOf)⌝ ∗
+    EtcdPb.alarmRespOwnC resp ⟨none, ms, []⟩)
 
-def alarmGetResp (resp : Loc) : IProp GF := EtcdPb.alarmRespOwnC resp alarmGetRespC
+/-- **The KV methods' contract without the write token is not of the mode `on`** (#102 item 6). In the mode `on` the auth
+applier's checks can also find the store closed (`auth.authStopped`), which only a caller that holds the store's write
+token excludes (`applyTokC`): there `dispatch` sends a KV request through the triples at the latest state
+(`applierKVL`). -/
+def kvNotOn (M : auth.AuthMode) : Prop := ∀ γa, M ≠ .on γa
 
-/-- **The chain `c`'s `Alarm(r)` on a `GET`** (#98 Alarm GET, 2026-12-19; persistent): no layer overrides `Alarm`
-(the backend's, promoted), which for a `GET` reads the alarm store under the environment's rest resource `E.RO`
-(at the rest state `rs`, given back: `isAlarmStore`'s `Get` clause) and answers its reply (`alarmGetResp`), no
-error. -/
-def alarmGetTriple (E : AEnv GF) (ai : GoInterfaceOk) : IProp GF :=
-  iprop(□ (∀ (r : Loc) (am : AlarmModel) (rs : RestM), ⌜am.action = alarmActGet⌝ -∗
-      {{ alarmRequestIs r am ∗ E.RO rs }}
+/-- **What a KV method borrows from the apply thread** (#102 item 6): its token (`applyTok`) and its hold on the auth
+store, given back at the same `γc`: in the mode `on`, the store's write token on the backend named `γc`
+(`auth.authWHeldM`), otherwise nothing. The apply thread holds the write token between requests (it is part of
+`auth.latestResC`), and `authStore.Close` takes it, so a request applied with it never finds the store closed. -/
+def applyTokC (E : AEnv GF) (γc : auth.AuthBkNames) : IProp GF := iprop(applyTok E ∗ auth.authWHeldM E.authMode γc)
+
+/-- A method that needs only the thread's token. -/
+theorem applyTokC_lend (E : AEnv GF) (γc : auth.AuthBkNames) :
+    applyTokC E γc ⊢ applyTok E ∗ (applyTok E -∗ applyTokC E γc) := by
+  unfold applyTokC
+  iintro ⟨Ht, Hh⟩
+  iframe Ht
+  iintro Ht
+  iframe
+
+/-- Outside the mode `on`, the thread's token is all. -/
+theorem applyTokC_notOn (E : AEnv GF) (γc : auth.AuthBkNames) (h : kvNotOn E.authMode) :
+    applyTokC E γc ⊣⊢ applyTok E := by
+  have hh : auth.authWHeldM (GF := GF) E.authMode γc = iprop(True) := by
+    cases hM : E.authMode with
+    | on γa => exact absurd hM (h γa)
+    | offN _ => rfl
+    | any => rfl
+  unfold applyTokC
+  rw [hh]
+  constructor
+  · iintro ⟨H, -⟩; iexact H
+  · iintro H; iframe
+
+/-- **The apply thread's checks never find the store closed**: with the hold on the auth store, an answer of the auth
+applier's check is the auth package's own, with its verdict. -/
+theorem authCheckOut_held (E : AEnv GF) (γc : auth.AuthBkNames) (V : IProp GF) (err : GoInterface) :
+    applyTokC E γc ∗ authCheckOut E.authMode V err ={⊤}=∗
+      applyTokC E γc ∗ authApplyErrIs err ∗ V := by
+  unfold authCheckOut
+  iintro ⟨Htt, H1, (⟨H2, HV⟩ | #Hs)⟩
+  · imodintro
+    unfold authApplyErrIs
+    iframe
+  ihave %hs := authStopped_ne E.authMode err $$ Hs
+  iunfold auth.authStopped at Hs
+  icases Hs with ⟨-, #Hsh, -, #Hci⟩
+  unfold applyTokC
+  icases Htt with ⟨-, Hw⟩
+  imod (auth.authShut_wHeldM E.authMode γc hs.2) $$ Hci Hw Hsh with Hf
+  iexfalso; iexact Hf
+
+/-- **The resource family `L` lends the hold on the auth store** (`applyTokC`'s), at every history. -/
+def lendsHeld (E : AEnv GF) (L : List auth.AuthState → IProp GF) : Prop :=
+  ∀ hs : List auth.AuthState, L hs ⊢
+    ∃ γc : auth.AuthBkNames, auth.authWHeldM E.authMode γc ∗ (auth.authWHeldM E.authMode γc -∗ L hs)
+
+/-- **The alarm writers' close** at the rest model `rs` and the request `am` (as `clusterClV`): the backend's `rbCloseS` at
+the environment's `PrB`, from the alarm bucket at `rs` to its contents after `am`. -/
+def alarmCl (E : AEnv GF) (am : AlarmModel) (rs : RestM) (Q Post : IProp GF) : mvcc.KBReal → IProp GF :=
+  fun B => backend.rbCloseS B.γB (E.Pk B) Q Post (E.PrB B) (· = go!"alarm") rs.bk (restAlarm am rs).bk
+
+/-- **The chain `c`'s `Alarm` triple** (#89 step 3 P2, a3; until then a row of `respMethods` with the write right
+`E.RW`): every layer passes the request to the backend (no layer overrides `Alarm`; `needAdminPermission` does not name
+it), whose `Alarm`, on an admitted request (`alarmActOk`), reads or writes the alarm bucket through the store
+(`isAlarmStore`) at the rest resource `E.RO rs`, the bucket the image of some set `S` (without duplicates, as the store's): the resource back at the
+request's step (`restAlarm`), the reply that of `S` (`alarmReplyIs`), no error. The write is closed by the alarm
+bucket's one close (`alarmCl`). -/
+def alarmTriple (E : AEnv GF) (c : Chain) (ai : GoInterfaceOk) : IProp GF :=
+  iprop(□ (∀ (r : Loc) (am : AlarmModel) (rs : RestM) (S : AlarmSet) (log : mvcc.Log) (Pre Q Post : IProp GF)
+        (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
+      {{ applyTok E ∗ alarmRequestIs r am ∗ E.RO rs ∗
+          ⌜alarmActOk am ∧ S.Nodup ∧ rs.bk.lookup go!"alarm" = some (alarmBk S)⌝ ∗
+          mPreV true E c (.ok ai) info log Pre Q Post (alarmCl E am rs Q Post) ∗ ciSplit E Pre }}
         (App (Val #(methods ai.ty go!"Alarm" ai.v)) (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-          E.RO rs ∗ ⌜err = GoInterface.nil⌝ ∗ alarmGetResp resp }}))
+          applyTok E ∗ mPostF E c (.ok ai) log Pre Post (restAlarm am rs = rs) ∗ bkRTOf E ∗
+            ⌜err = GoInterface.nil⌝ ∗ alarmReplyIs am S resp ∗ E.RO (restAlarm am rs) }}))
 
-instance alarmGetTriple_persistent (E : AEnv GF) (ai : GoInterfaceOk) :
-    Persistent (alarmGetTriple E ai) := by
-  unfold alarmGetTriple; infer_instance
+instance alarmTriple_persistent (E : AEnv GF) (c : Chain) (ai : GoInterfaceOk) :
+    Persistent (alarmTriple E c ai) := by
+  unfold alarmTriple; infer_instance
 
 /-- **The method triples of the `applierV3` value `ai` of the chain `c`** in the environment
 `E` (each persistent: `dispatch` calls one per request). Each takes the principal `info` the
@@ -3314,40 +3637,40 @@ request's principal (`principalOf rq`), takes them back at any, and says its adm
 for it (`adminPass`); `Compaction` (`cmpTriple`, M2's apply side, 2026-10-31). -/
 def applierTriples (E : AEnv GF) (Ch : KChan GF) (c : Chain) (ai : GoInterfaceOk) : IProp GF :=
   iprop(
-    -- the KV methods
+    -- the KV methods (with the apply thread's hold on the auth store: `applyTokC`)
     □ (∀ (r : Loc) (rq : IRRModel) (o : OpFull) (log F : mvcc.Log) (Pre Q Post : IProp GF)
-        (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-      {{ applyTok E ∗ putPre E Ch c (.ok ai) info r rq o log Pre Q Post ∗ kvLogLb E.γs F }}
+        (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (γc : auth.AuthBkNames),
+      {{ applyTokC E γc ∗ putPre E Ch c (.ok ai) info r rq o log Pre Q Post ∗ kvLogLb E.γs F }}
         (App (Val #(methods ai.ty go!"Put" ai.v)) (Val #r))
       {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
-          kvPostF E c (.ok ai) info rq log F (putAnswerIs log o resp err) Pre Post ∗ traceRes trace ∗ applyTok E }}) ∗
+          kvPostF E c (.ok ai) info rq log F (putAnswerIs log o resp err) Pre Post ∗ traceRes trace ∗ applyTokC E γc }}) ∗
     □ (∀ (r : Loc) (rq : IRRModel) (o : OpFull) (log F : mvcc.Log) (Pre Q Post : IProp GF)
-        (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-      {{ applyTok E ∗ deletePre E Ch c (.ok ai) info r rq o log Pre Q Post ∗ kvLogLb E.γs F }}
+        (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (γc : auth.AuthBkNames),
+      {{ applyTokC E γc ∗ deletePre E Ch c (.ok ai) info r rq o log Pre Q Post ∗ kvLogLb E.γs F }}
         (App (Val #(methods ai.ty go!"DeleteRange" ai.v)) (Val #r))
       {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
-          kvPostF E c (.ok ai) info rq log F (deleteAnswerIs log o resp err) Pre Post ∗ traceRes trace ∗ applyTok E }}) ∗
+          kvPostF E c (.ok ai) info rq log F (deleteAnswerIs log o resp err) Pre Post ∗ traceRes trace ∗ applyTokC E γc }}) ∗
     □ (∀ (r : Loc) (rq : IRRModel) (o : OpFull) (log : mvcc.Log)
-        (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-      {{ applyTok E ∗ rangePre E c (.ok ai) info r rq o log }}
+        (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (γc : auth.AuthBkNames),
+      {{ applyTokC E γc ∗ rangePre E c (.ok ai) info r rq o log }}
         (App (Val #(methods ai.ty go!"Range" ai.v)) (Val #r))
       {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
-          rangePost E c (.ok ai) info rq o log resp err ∗ traceRes trace ∗ applyTok E }}) ∗
+          rangePost E c (.ok ai) info rq o log resp err ∗ traceRes trace ∗ applyTokC E γc }}) ∗
     □ (∀ (r : Loc) (skip : Bool) (rq : IRRModel) (t : TxnModel) (log F : mvcc.Log)
-        (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-      {{ applyTok E ∗ txnPre E Ch c (.ok ai) info r rq t log Pre Q Post ∗ kvLogLb E.γs F }}
+        (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (γc : auth.AuthBkNames),
+      {{ applyTokC E γc ∗ txnPre E Ch c (.ok ai) info r rq t log Pre Q Post ∗ kvLogLb E.γs F }}
         (App (App (Val #(methods ai.ty go!"Txn" ai.v)) (Val #r)) (Val #skip))
       {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
-          kvPostF E c (.ok ai) info rq log F (txnAnswerIs log t skip resp err) Pre Post ∗ traceRes trace ∗ applyTok E }}) ∗
+          kvPostF E c (.ok ai) info rq log F (txnAnswerIs log t skip resp err) Pre Post ∗ traceRes trace ∗ applyTokC E γc }}) ∗
     □ (∀ (r : Loc) (rq : IRRModel) (id : w64) (log : mvcc.Log) (T : List w64) (rs : RestM)
-        (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-      {{ applyTok E ∗ revokePre E Ch c (.ok ai) info r rq id log T rs Pre Q Post }}
+        (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (γc : auth.AuthBkNames),
+      {{ applyTokC E γc ∗ revokePre E Ch c (.ok ai) info r rq id log T rs Pre Q Post }}
         (App (Val #(methods ai.ty go!"LeaseRevoke" ai.v)) (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
           kvPost E c (.ok ai) info rq log
             (fun o => iprop(revokeOutcomeIs resp err o ∗ revokeResAfter E rq T rs resp err o)) Pre Post
             (revokeNoEff rq T rs) ∗
-            applyTok E }}) ∗
+            applyTokC E γc }}) ∗
     -- (the lease-grant stage, 2.11) `LeaseGrant`
     □ (∀ (r : Loc) (rq : IRRModel) (g : LeaseGrantModel) (log : mvcc.Log) (T : List w64)
         (rs : RestM) (U : List w64) (cl : w64) (Pre Q Post : IProp GF)
@@ -3398,8 +3721,8 @@ def applierTriples (E : AEnv GF) (Ch : KChan GF) (c : Chain) (ai : GoInterfaceOk
             (⌜needAdminPermission rq = true⌝ ∗ A ∗ rejectResultIs ar) }}) ∗
     -- (M2, the apply side, item 9) `Compaction`
     cmpTriple E c ai ∗
-    -- (#98 Alarm GET) `Alarm` on a `GET`
-    alarmGetTriple E ai)
+    -- (#89 step 3 P2) `Alarm`
+    alarmTriple E c ai)
 
 instance applierTriples_persistent (E : AEnv GF) (Ch : KChan GF) (c : Chain) (ai : GoInterfaceOk) :
     Persistent (applierTriples E Ch c ai) := by
@@ -3445,7 +3768,7 @@ def backendOptsOk (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) : IProp 
   iprop(zapLoggerOk opts.Logger' ∗ isApplyKV opts.KV' E.γ ∗ ⌜opts.KV' = E.kv⌝ ∗ envAus E Ch ∗
     isApplyLessor opts.Lessor' E.γ E.mt E.Pk E.f E.BkTie E.legacyRO E.RW ∗
     isAuthStore opts.AuthStore' E.Pk E.f E.BkTie E.RD E.authMode E.RW ∗
-    isAlarmStore opts.AlarmStore' E.Pk E.f E.BkTie E.RW E.RO ∗
+    isAlarmStore opts.AlarmStore' E.Pk E.f E.BkTie E.RO E.PrB ∗
     isCluster opts.Cluster' E.Pk E.f E.BkTie E.RO E.RW E.PrB ∗
     isRaftStatus opts.RaftStatus' ∗ isSnapshotServer opts.SnapshotServer' E.FS ∗
     isConsistentIndexer opts.ConsistentIndex' E.ciC ∗ leLend E)

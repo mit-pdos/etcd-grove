@@ -545,8 +545,10 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of monitorVersionInterval))
   ihave Hrhi : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hd24
-  icases Hrhi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCWT⟩
+  icases Hrhi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCWT, -⟩
+  imod (EtcdGrove.startCell_borrow ⊤ CoPset.subseteq_top _ _ _ (EtcdGrove.ownInitResL_state _ _)) $$ HCWT Hown with ⟨HCWTc, HCWTb⟩
   try wp_auto
+  imod HCWTb $$ HCWTc with Hown
   -- translated initializer of recommendedMaxRequestBytesString))
   try wp_auto
   wp_apply EtcdGrove.go_humanize.Bytes.wp_proof $$ Hd16 as %sRMR -

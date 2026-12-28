@@ -89,7 +89,7 @@ def ClusterNames.lsNone : w64 → GName := fun _ => 0
 def ClusterNames.frNone : w64 → GName := fun _ => 0
 
 /-- The constant auth names of the starts that allocate none (`DistView.ofKV`'s). -/
-def ClusterNames.auNone : w64 → EtcdGrove.auth.AuthNames := fun _ => ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩
+def ClusterNames.auNone : w64 → EtcdGrove.auth.AuthNames := fun _ => ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩
 
 /-- The cluster view records the KV names, each member's lessor and auth names,
 and the configured auth mode. Both modes carry the committed log name `some c.γ.cl`.
@@ -271,7 +271,7 @@ theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List 
   ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) lm hnr 0
   imod (clusterAllocNC (GF := GF) ((m0 :: ms').map (·.id)) ps hperm m0.id hid0 ctxs boot Hbc Hrb Hrb2
       lm hap cret false (fun h => nomatch h) 0 {}) $$ Htie
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, -, %Hlt, %Hγ, #Hf, Hsl, Hspr, -, Hetcd⟩
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hetcd
   ihave Hsl := memberSlices_of (GF := GF) (m0 :: ms') ps ctxs (LogEntry.toEntries boot 0) γ γk issued
     cnt wn fs gen idx cok rev reg $$ [Hsl Hspr]

@@ -27,8 +27,19 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
+/-- **The slots for `Snapshot`'s copies** (2026-12-26): the handler puts an element into the channel before it
+starts a copy, or refuses the request when the channel is full, and the copying goroutine takes one out at its
+end. The elements carry nothing: the channel's capacity alone is the limit, and nothing here relies on it. -/
+def v3rpc.snapSlots (ms : Loc) : IProp GF :=
+  iprop(∃ (ch : Loc) (γ : ChanNames),
+    structFieldRef v3rpc.maintenanceServer go!"snapshots" ms ↦□ ch ∗
+    isChanBag γ ch (fun _ : Unit => iprop(True)))
+
+instance v3rpc.snapSlots_persistent (ms : Loc) : Persistent (v3rpc.snapSlots (GF := GF) ms) := by
+  unfold v3rpc.snapSlots; infer_instance
+
 /-- The inner Maintenance receiver's logger and delegates (and, #101 item 10, the leader
-getter `rg` and transferrer `lt` `MoveLeader` reads, and, #102 item 10, the `d` `Downgrade` calls: the server). -/
+getter `rg` and transferrer `lt` `MoveLeader` reads, and, #102 item 10, the `d` `Downgrade` calls: the server; and `Snapshot`'s slots). -/
 def v3rpc.maintFields (ms s : Loc) (hn : GoInterface) : IProp GF :=
   iprop(∃ lg : Loc,
     structFieldRef v3rpc.maintenanceServer go!"lg" ms ↦□ lg ∗ zapLoggerOk lg ∗
@@ -42,7 +53,8 @@ def v3rpc.maintFields (ms s : Loc) (hn : GoInterface) : IProp GF :=
     structFieldRef v3rpc.maintenanceServer go!"lt" ms ↦□
       (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s : GoInterface) ∗
     structFieldRef v3rpc.maintenanceServer go!"d" ms ↦□
-      (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s : GoInterface))
+      (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s : GoInterface) ∗
+    v3rpc.snapSlots ms)
 
 instance v3rpc.maintFields_persistent (ms s : Loc) (hn : GoInterface) :
     Persistent (v3rpc.maintFields (GF := GF) ms s hn) := by

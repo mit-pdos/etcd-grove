@@ -909,12 +909,13 @@ noncomputable def Client.initMsgSets.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "depEq"))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "exists"))) (Val #false))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Client.ty go!"slowPaths"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.StructType [])))) (LiteralValue []))
   (App (Val doExecute)
   (App (App (App (Val (map.insert CommandId.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"alreadySlow"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))))) (App (Val (GoInstruction (GoLoad CommandId.ty))) (App (Val (GoInstruction (StructFieldRef MFastAck.ty go!"CmdId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MFastAck.ty)))) (Var "fastAck"))))) (Var "$r0"))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Client.ty go!"slowPaths"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"slowPaths"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))) (Val #(W64 1))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -1243,12 +1244,13 @@ noncomputable def Client.handleMsgs.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "exists")))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Client.ty go!"slowPaths"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.StructType [])))) (LiteralValue []))
   (App (Val doExecute)
   (App (App (App (Val (map.insert CommandId.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"alreadySlow"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))))) (App (Val (GoInstruction (GoLoad CommandId.ty))) (App (Val (GoInstruction (StructFieldRef MFastAck.ty go!"CmdId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MFastAck.ty)))) (Var "fastAck"))))) (Var "$r0"))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Client.ty go!"slowPaths"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"slowPaths"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))) (Val #(W64 1))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -1457,12 +1459,13 @@ noncomputable def Client.handleLightSlowAck.impl [GooseExts] [GoGlobalContext] :
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "exists")))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Client.ty go!"slowPaths"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.StructType [])))) (LiteralValue []))
   (App (Val doExecute)
   (App (App (App (Val (map.insert CommandId.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"alreadySlow"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))))) (App (Val (GoInstruction (GoLoad CommandId.ty))) (App (Val (GoInstruction (StructFieldRef MLightSlowAck.ty go!"CmdId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MLightSlowAck.ty)))) (Var "ls"))))) (Var "$r0"))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Client.ty go!"slowPaths"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"slowPaths"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))) (Val #(W64 1))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)

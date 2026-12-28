@@ -36,12 +36,13 @@ theorem electionServer.session.wp_proof
     (hOr : concurrency.Session.Orphan.spec (GF := GF) (hG := hG)) :
     electionServer.session.spec (GF := GF) (hG := hG) := by
   intro es c lease ctx cs
-  wp_start as ⟨Hlt, #Hes, #Hok, #Hctx, #HctxC, #Hcc⟩
+  wp_start as ⟨Hlt, #Hes, #Hok, #Hctx, #HctxC, -⟩
   iunfold isElectionServer at Hes
   ihave #Hok' : iprop(v3lock.lockClientOk c) $$ []
   · iexact Hok
   iunfold v3lock.lockClientOk at Hok'
   icases Hok' with ⟨%cctx, #Hsc, -⟩
+  ihave ⟨#Hss, #Hsr⟩ := concurrency.sessionClient_of_full c cctx $$ Hsc
   ihave #Hcpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency $$ []
   · iPkgInit
   wp_auto
@@ -70,7 +71,7 @@ theorem electionServer.session.wp_proof
     · simp at Hfi
   (try wp_auto)
   wp_apply hNS c cctx _ [withLeaseSM lease, withContextM (GoInterface.ok ctx)] ctx cs $$
-      [$Hcpkg $Hlt $Hsc $Hctx $HctxC $Hcc] as %s %err ⟨Hlt, Hs⟩
+      [$Hcpkg $Hlt $Hss $Hsr $Hctx $HctxC] as %s %err ⟨Hlt, Hs⟩
   · isplitr
     · iExactEq Hopts; rfl
     ipureintro; rfl

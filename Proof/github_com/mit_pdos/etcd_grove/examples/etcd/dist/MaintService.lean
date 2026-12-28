@@ -32,7 +32,7 @@ def etcdSvcMaintW (Γ : DistView) (wl : Option KVWl) (mid : w64)
     (H : w64 → w64 → w32 → IProp GF) (fl : Nat → IProp GF) : GrpcSvc GF := fun name =>
   if Γ.auth = false then
     if name = go!"/etcdserverpb.KV/Range" then some (rangeEntF Γ.kv fl)
-    else etcdSvcW Γ wl mid name <|> etcdMaintSvc H name
+    else etcdSvcW Γ wl mid name <|> etcdMaintSvc Γ.kv H name
   else etcdSvcW Γ wl mid name
 
 /-- `Range`'s entry. -/
@@ -65,7 +65,7 @@ theorem etcdSvcMaintW_authOn (Γ : DistView) (wl : Option KVWl) (mid : w64)
 /-- No legacy method occupies a Maintenance name. -/
 theorem etcdSvcMaintW_entry (Γ : DistView) (wl : Option KVWl) (mid : w64)
     (H : w64 → w64 → w32 → IProp GF) (fl : Nat → IProp GF) (ha : Γ.auth = false)
-    (name : GoString) (e : GrpcSvcEntry GF) (he : etcdMaintSvc H name = some e) :
+    (name : GoString) (e : GrpcSvcEntry GF) (he : etcdMaintSvc Γ.kv H name = some e) :
     etcdSvcMaintW Γ wl mid H fl name = some e := by
   have hr : name ≠ go!"/etcdserverpb.KV/Range" := by
     rintro rfl

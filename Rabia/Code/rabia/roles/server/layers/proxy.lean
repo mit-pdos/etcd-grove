@@ -427,16 +427,18 @@ noncomputable def Proxy.KVSExecutor.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"CurrSeq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "p")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint32))) (Pair (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"CurrSeq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "p"))) (App (Val (GoInstruction (GoOp GoPlus go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"CurrSeq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "p")))) (Val #(W32 1)))))))))
+  (App (Val (GoInstruction (GoStore go.uint32))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (Var "$l0")) (Val #(W32 1))))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"executeAndReplyFunc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "p")))) (Val #()))))))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.rabia.internal.message.ConsensusObj.ty go!"IsNull"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.rabia.internal.message.ConsensusObj.ty)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"CurrDec"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "p"))))))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"CurrSeq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "p")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doContinue) (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint32))) (Pair (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"CurrSeq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "p"))) (App (Val (GoInstruction (GoOp GoPlus go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"CurrSeq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "p")))) (Val #(W32 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint32))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (Var "$l0")) (Val #(W32 1)))))))))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!""))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.rs.zerolog.Event.ty) go!"Msg"))) (Let "$a0" (Val #(go!"IsNull"))

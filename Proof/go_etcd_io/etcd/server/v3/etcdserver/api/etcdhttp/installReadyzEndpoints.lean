@@ -40,7 +40,7 @@ theorem etcdhttp.installReadyzEndpoints.wp_proof
     (hReg : etcdhttp.CheckRegistry.Register.spec (GF := GF) (hG := hG))
     (hInst : etcdhttp.CheckRegistry.InstallHTTPEndpoints.spec (GF := GF) (hG := hG)) :
     etcdhttp.installReadyzEndpoints.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ H a lg mux s E ρ γr c Fr regs hnot hproto
+  intro _ _ _ H a lg mux s E ρ γr fl c γg nv Fr regs hnot hproto
   wp_start as ⟨#Hlg, #Hs, #Hfr, Hmux⟩
   iunfold etcdhttp.healthSrv at Hs
   icases Hs with ⟨#Hrd, #Hal, -, ⟨%cl, #Hcl, #Hrc⟩⟩
@@ -52,17 +52,17 @@ theorem etcdhttp.installReadyzEndpoints.wp_proof
   wp_apply (wp_map_make1 (K := GoString) (V := GoFunc)) as %mp Hm
   (try wp_auto)
   iStructNamed reg
-  wp_apply hAlarm s (W32 2) (· = []) $$ [] as %f1 ⟨-, #Hf1⟩
+  wp_apply hAlarm s (W32 2) CorruptionCheck.clean $$ [] as %f1 ⟨-, #Hf1⟩
   · iframe #
   (try wp_auto)
   wp_apply hReg reg_ptr mp _ go!"data_corruption" f1 (DFrac.own 1) $$ [$checks $Hm] as ⟨checks, Hm⟩
   (try wp_auto)
-  wp_apply hRead s E ρ γr true $$ [] as %f2 ⟨-, #Hf2⟩
+  wp_apply hRead s E ρ γr fl true $$ [] as %f2 ⟨-, #Hf2⟩
   · iframe #
   (try wp_auto)
   wp_apply hReg reg_ptr mp _ go!"serializable_read" f2 (DFrac.own 1) $$ [$checks $Hm] as ⟨checks, Hm⟩
   (try wp_auto)
-  wp_apply hRead s E ρ γr false $$ [] as %f3 ⟨-, #Hf3⟩
+  wp_apply hRead s E ρ γr fl false $$ [] as %f3 ⟨-, #Hf3⟩
   · iframe #
   (try wp_auto)
   wp_apply hReg reg_ptr mp _ go!"linearizable_read" f3 (DFrac.own 1) $$ [$checks $Hm] as ⟨checks, Hm⟩
@@ -101,11 +101,11 @@ theorem etcdhttp.installReadyzEndpoints.wp_proof
     have h := (hk k).1 h
     simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at h
     rcases h with rfl | rfl | rfl | rfl <;> decide
-  wp_apply hInst H a (srvRdCall s E γr c) (etcdhttp.readyzFacts ρ.kv.au Fr) reg_ptr mux lg go!"readyz" _ regs
+  wp_apply hInst H a (etcdhttp.healthCall s E γr c fl γg nv) (etcdhttp.readyzFacts fl Fr) reg_ptr mux lg go!"readyz" _ regs
       (hnot go!"/readyz" (by decide))
       (fun k h => hnot _ (hsub k h))
       (etcdhttp.healthProtoOk_mono _ _ _ _
-        (fun γk b => etcdhttp.healthAll_readyz ρ.kv.au Fr _ ((hk _).2 (by decide)) γk b) (hproto.lin go!"/readyz" (by decide)))
+        (fun γk b => etcdhttp.healthAll_readyz fl Fr _ ((hk _).2 (by decide)) γk b) (hproto.lin go!"/readyz" (by decide)))
       (by
         intro k h
         have h := (hk k).1 h
@@ -126,29 +126,29 @@ theorem etcdhttp.installReadyzEndpoints.wp_proof
       have h := (hk k).1 h
       simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at h
       rcases h with rfl | rfl | rfl | rfl <;> decide
-    ihave #H0 := etcdhttp.healthChecksOk_empty (GF := GF) (srvRdCall s E γr c) (etcdhttp.readyzFacts ρ.kv.au Fr)
+    ihave #H0 := etcdhttp.healthChecksOk_empty (GF := GF) (etcdhttp.healthCall s E γr c fl γg nv) (etcdhttp.readyzFacts fl Fr)
     ihave #H1 := etcdhttp.healthChecksOk_insert _ _ _ go!"data_corruption" f1 $$ [$H0]
-    · have e : (fun γk => etcdhttp.readyzFacts ρ.kv.au Fr γk go!"data_corruption") = etcdhttp.healthSure false := rfl
+    · have e : (fun γk => etcdhttp.readyzFacts fl Fr γk go!"data_corruption") = etcdhttp.healthSure false := rfl
       rw [e]
       iapply etcdhttp.healthCheckOk_nil
       iintro !> %ctx %Φ' HΦ'
       iapply Hf1 $$ %ctx %Φ'
       iintro %err %l %h
-      have he : err = interface.nil := h.2.2 (by intro x hx; rw [h.1] at hx; cases hx)
+      have he : err = interface.nil := h.2.2 (fun x hx => h.1 x hx)
       subst he
       iexact HΦ'
     ihave #H2 := etcdhttp.healthChecksOk_insert _ _ _ go!"serializable_read" f2 $$ [$H1]
-    · have e : (fun γk => etcdhttp.readyzFacts ρ.kv.au Fr γk go!"serializable_read") = etcdhttp.healthSure ρ.kv.au := rfl
+    · have e : (fun γk => etcdhttp.readyzFacts fl Fr γk go!"serializable_read") = etcdhttp.healthSure fl := rfl
       rw [e]
-      iapply etcdhttp.healthCheckOk_serializable ρ.kv.au s E γr c f2
+      iapply etcdhttp.healthCheckOk_serializable fl s E γr c γg nv f2
       iframe Perr Pauth Hf2
     ihave #H3 := etcdhttp.healthChecksOk_insert _ _ _ go!"linearizable_read" f3 $$ [$H2]
-    · have e : (fun γk => etcdhttp.readyzFacts ρ.kv.au Fr γk go!"linearizable_read") = etcdhttp.healthLin Fr := rfl
+    · have e : (fun γk => etcdhttp.readyzFacts fl Fr γk go!"linearizable_read") = etcdhttp.healthLin Fr := rfl
       rw [e]
-      iapply etcdhttp.healthCheckOk_linearizable ρ.kv.au s E γr c Fr f3
+      iapply etcdhttp.healthCheckOk_linearizable fl s E γr c γg nv Fr f3
       iframe Perr Pauth Hfr Hf3
     ihave #H4 := etcdhttp.healthChecksOk_insert _ _ _ go!"non_learner" f4 $$ [$H3]
-    · have e : (fun γk => etcdhttp.readyzFacts ρ.kv.au Fr γk go!"non_learner") = etcdhttp.healthSure false := rfl
+    · have e : (fun γk => etcdhttp.readyzFacts fl Fr γk go!"non_learner") = etcdhttp.healthSure false := rfl
       rw [e]
       iapply etcdhttp.healthCheckOk_nil
       iexact Hf4

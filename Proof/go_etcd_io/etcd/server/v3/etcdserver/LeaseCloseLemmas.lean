@@ -43,9 +43,9 @@ theorem kvLeases_ttl_agree (γk : KVNames) {P Q : List EntryModel} (hpq : P <+: 
     {id t1 t2 : w64} (h1 : (id, t1) ∈ kvLeases γk P) (h2 : (id, t2) ∈ kvLeases γk Q) : t1 = t2 := by
   obtain ⟨A, rfl⟩ := hpq
   have hQ : kvLeases γk (P ++ A) =
-      (kvRaftOfOn γk.c0 γk.ch0 (kvFold γk P) (claimMaskFrom γk.c0 (kvClaim γk P) A)).2.2 := by
-    unfold kvLeases kvFold kvClaim claimMask
-    rw [claimMaskFrom_append, kvRaftOfOn_append]
+      (kvRaftOfOn γk.c0 γk.ch0 (kvFold γk P) (kvMaskFrom γk.c0 (kvAlarms γk.c0 P) (kvClaim γk P) A)).2.2 := by
+    unfold kvLeases kvFold kvClaim
+    rw [kvMask_append, kvRaftOfOn_append]
   rw [hQ] at h2
   rcases kvRaftOfOn_table_mem _ _ _ _ _ h2 with h | h
   · have hn : (kvLeases γk P).ids.Nodup := by
@@ -56,7 +56,7 @@ theorem kvLeases_ttl_agree (γk : KVNames) {P Q : List EntryModel} (hpq : P <+: 
     have hA : id ∈ logRevGrantIds γk.lm A := by
       obtain ⟨e, he, -, hg⟩ := (mem_srvGrantLog _ _).1 h
       rw [hrv]
-      apply mem_logRevGrantIds_claimMask (c₀ := γk.c0) (c := kvClaim γk P)
+      apply mem_logRevGrantIds_kvMaskFrom (c₀ := γk.c0) (al := kvAlarms γk.c0 P) (c := kvClaim γk P)
       unfold logRevGrantIds; exact List.mem_filterMap.2 ⟨e, he, hg⟩
     have hP : id ∈ logRevGrantIds γk.lm P := by
       apply Classical.byContradiction
@@ -76,9 +76,9 @@ theorem kvLeases_regrant_false (γk : KVNames) {Pw Pc P : List EntryModel} (hwc 
     (hw : id ∈ (kvLeases γk Pw).ids) (hc : id ∉ (kvLeases γk Pc).ids) (hp : id ∈ (kvLeases γk P).ids) : False := by
   obtain ⟨A, rfl⟩ := hcp
   have hQ : kvLeases γk (Pc ++ A) =
-      (kvRaftOfOn γk.c0 γk.ch0 (kvFold γk Pc) (claimMaskFrom γk.c0 (kvClaim γk Pc) A)).2.2 := by
-    unfold kvLeases kvFold kvClaim claimMask
-    rw [claimMaskFrom_append, kvRaftOfOn_append]
+      (kvRaftOfOn γk.c0 γk.ch0 (kvFold γk Pc) (kvMaskFrom γk.c0 (kvAlarms γk.c0 Pc) (kvClaim γk Pc) A)).2.2 := by
+    unfold kvLeases kvFold kvClaim
+    rw [kvMask_append, kvRaftOfOn_append]
   unfold LeaseTable.ids at hp
   obtain ⟨⟨i, t⟩, hm, hi⟩ := List.mem_map.1 hp
   simp only at hi
@@ -89,7 +89,7 @@ theorem kvLeases_regrant_false (γk : KVNames) {Pw Pc P : List EntryModel} (hwc 
   · have hA : i ∈ logRevGrantIds γk.lm A := by
       obtain ⟨e, he, -, hg⟩ := (mem_srvGrantLog _ _).1 h
       rw [hrv]
-      apply mem_logRevGrantIds_claimMask (c₀ := γk.c0) (c := kvClaim γk Pc)
+      apply mem_logRevGrantIds_kvMaskFrom (c₀ := γk.c0) (al := kvAlarms γk.c0 Pc) (c := kvClaim γk Pc)
       unfold logRevGrantIds; exact List.mem_filterMap.2 ⟨e, he, hg⟩
     have hW : i ∈ logRevGrantIds γk.lm Pw := by
       apply Classical.byContradiction

@@ -29,8 +29,10 @@ are assumptions about package initialization only once an `Init.lean` proves a p
 -/
 module
 
+public import Proof.encoding.csv.Base
 public import GeneratedProof.k8s_io.apiserver.pkg.storage.etcd3
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Base
+public import Proof.go_etcd_io.etcd.client.v3.InvClientNew
 public import Perennial.Proof.strings.Base
 public import Proof.go_etcd_io.raft.v3.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseApply
@@ -109,6 +111,14 @@ def labelsInit : IProp GF :=
 instance labelsInit_persistent : Persistent (labelsInit (GF := GF)) := by
   unfold labelsInit; infer_instance
 
+/-- apimachinery's `util/wait`'s fact (#102, 2026-12-23): `jitterRand` holds `math/rand`'s `Float64`, read-only
+for good (Go never writes the unexported variable after its initializer, but in its own test): what `Jitter` calls. -/
+def waitInit : IProp GF :=
+  iprop(globalAddr k8s_io.apimachinery.pkg.util.wait.jitterRand ↦□ (functions _root_.Perennial.math.rand.Float64 [] : GoFunc))
+
+instance waitInit_persistent : Persistent (waitInit (GF := GF)) := by
+  unfold waitInit; infer_instance
+
 /-- `util/feature`'s fact: `DefaultMutableFeatureGate` and `DefaultFeatureGate` hold the same
 feature gate, a `*featureGate` (`featuregate.NewFeatureGate()`'s, `feature_gate.go:352-355`; the dynamic
 type since etcd-grove#94 dyn, 2026-12-15, so that `features`' registration axiom is about that type's
@@ -137,7 +147,9 @@ which the per-endpoint goroutines wait on), the embedded `Maintenance`, a non-ni
 Read-only (`↦□`): no party can write them afterwards, so a struct copy or an owner that later sets
 `Maintenance` to nil cannot meet the guard (the attack's `maintnil` and `copy` cases, whose
 `CheckClient` crashes). A nil client, a typed-nil one, or a zero `clientv3.Client` does not meet it
-either (`notes/axiom-review/k8s-featureinit.md`). Producer: `New`'s client (`isNewClient_ctxOk`). -/
+either (`notes/axiom-review/k8s-featureinit.md`). And (#102, 2026-12-25) `c'` dials with no proxy and no TLS (`clientDialsDirect`):
+each `Status` makes a new gRPC connection to its endpoint (`Client.Dial`), which behind a proxy starts with `CONNECT`, and
+with TLS with a ClientHello (`grpcCliPI_first`). Producer: `New`'s client (`isNewClient_ctxOk`). -/
 def checkClientOk (ctx cl : val) : IProp GF :=
   iprop(∃ (kc c' mp mu : Loc) (h cx : GoInterface),
     ⌜cl = #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty) #kc) ∧
@@ -146,7 +158,8 @@ def checkClientOk (ctx cl : val) : IProp GF :=
     structFieldRef go_etcd_io.etcd.client.v3.Client go!"ctx" c' ↦□ cx ∗
     structFieldRef go_etcd_io.etcd.client.v3.Client go!"Maintenance" c' ↦□
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.maintenance.ty) #mp : GoInterface) ∗
-    structFieldRef go_etcd_io.etcd.client.v3.Client go!"epMu" c' ↦□ mu)
+    structFieldRef go_etcd_io.etcd.client.v3.Client go!"epMu" c' ↦□ mu ∗
+    EtcdGrove.clientDialsDirect c')
 
 /-- `storage/feature`'s fact: `CheckClient` on `DefaultFeatureSupportChecker`'s checker returns,
 for a constructed client and its context (`checkClientOk`; see the file header) and any feature (a
@@ -245,7 +258,7 @@ instance k8s_io_utils_clock_get_is_pkg_init_wf_inst :
 
 instance k8s_io_apimachinery_pkg_util_wait_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.wait :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init waitInit
 instance k8s_io_apimachinery_pkg_util_wait_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.wait :=
   build_get_is_pkg_init_wf
@@ -266,7 +279,7 @@ instance k8s_io_apimachinery_pkg_util_version_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.version :=
   build_get_is_pkg_init_wf
 
--- (pflag: names only, what featuregate's interfaces name)
+-- (pflag: what featuregate's interfaces name, and what etcdmain's initializer runs)
 instance github_com_spf13_pflag_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.github_com.spf13.pflag :=
   define_is_pkg_init iprop(True)

@@ -18,7 +18,9 @@ carried after immediate Interval 1A release (`etcdStorage_openM.of_parts_pre` +
 Linking tier (`*Linked`). -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartStartBridgeLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SnapshotRestartLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartBootPoolLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterSnapshotName
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreezeHeld
@@ -157,6 +159,9 @@ def bootOkRKPreH (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : Srv
     "HpreW" ∷ mvccPreOpenWand { d with cm := true }
       (batchLockInv γA (TM γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))))
       D (kvModel γr.kv A) (crevOf γr.kv A) u (Pr γA) ∗
+    "Hsnapshot" ∷ (⌜∃ voter, γ.vs = [voter]⌝ -∗
+      □ mvccRegd {d with cm := true} -∗
+      SnapshotPipe.observedBackend {d with cm := true} restore.bootImage) ∗
     "HgateL" ∷ restartGateLive γr γA { d with cm := true } D A ρ lw γs ∗
     "%Hm0" ∷ ⌜metaIs D γA.m0 ∧ γA.m0.1 = i ∧ metaRaftTermOf D = γA.rk0⌝ ∗
     "Hlate" ∷ mvcc.api.mvccWReg d.gx ∗
@@ -214,6 +219,82 @@ instance bootContractRCQPreH_persistent (K : RestartSeam GF) (R : IProp GF)
     (k0 : Nat) (tickets : ApplyNames → GName → RestartSeam GF) :
     Persistent (bootContractRCQPreH (GF := GF) K R cfg U γ id N dir ρo k0 tickets) := by
   unfold bootContractRCQPreH; infer_instance
+
+/-- `bootContractRCQPreH` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is that text (p2-su-err),
+without the configuration's URLs and initial cluster: a restart's `bootstrap` reads none of them (it finds a WAL), so a start
+that passes a nil map and no token (`embed.StartEtcd`) has it too (p2-su-mlaw). -/
+def bootContractRCQPreHErr (Er : GoInterface → IProp GF) (K : RestartSeam GF) (R : IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames)
+    (k0 : Nat) (tickets : ApplyNames → GName → RestartSeam GF := fun _ _ => K) : IProp GF :=
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  iprop(□ ∀ (ρ : ReqNames) (γil : GName) (γs : KVSNames) (Ir : BNames → IProp GF),
+      ⌜restartNames ρo ρ ∧ ρ.rd.raft = ⟨γ, [], W64 0⟩⌝ -∗
+      ({{ R ∗ K.Pb ∗ threadTok ∗ zapLoggerOk cfg.Logger' ∗
+          (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+          ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+          memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗ srvTermPos γ.cl ∗
+          □ kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗
+          (crLink ρ.rd ρ.lw k0 γil).B ∗ dghostVar ρ.lw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
+          □ (∀ γB : BNames, Ir γB) }}
+        (App (Val (@! bootstrap)) (Val #cfg))
+      {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
+          R ∗ threadTok ∗ ((Er err ∗ K.Eb) ∨ ⌜err = GoInterface.nil⌝ ∗
+            ∃ (γB : BNames) (i0 : Fs.Ino) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (i : w64)
+              (A : List EntryModel) (D : Data) (mb : Membership) (u : Bool)
+              (Hk : Data → IProp GF) (γA : ApplyNames) (gBoot : GName) (tag : Option Nat) (ρw : GName),
+              ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+                γ.cl.bootLen ≤ σ.commit ∧ uint.nat i = A.length ∧ imageRestAtG ρo.rd.kv γ.boot i A D ∧
+                imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
+                (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
+                  ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+                (claimNum (dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk D) ∧
+                (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))⌝ ∗
+              srvRLogLb ⟨γ, [], W64 0⟩ A ∗
+              mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
+              (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
+              confAt γ.cl (uint.nat i) mb ∗ confRowW γ.cl i D mb ∗
+              bootSeal gBoot i ∗ monoNatLbOwn gBoot 0 ∗
+              bootOkRKPreH cfg γ ρ.rd id N dir σ Hs i A D u ∅ b i0 h γB gBoot tag ρw ρ.lw γs (crLink ρ.rd ρ.lw k0 γil) Ir
+                (fun γA => srvPrI ρ.rd k0 γA.ph.ls) Hk
+                (fun δ _ _ => δ = γA) (1 : Qp).half.half ∗
+              (∃ γpre : GName, ⌜srvHkRowPropIG γA.ph.bP ρ.rd k0 γA.m0.1 γpre Hk⌝ ∗
+                dghostVar γpre DFrac.discard true) ∗
+              (tickets γA ρw).Qb γB i0 h σ Hs i A D) }}))
+
+instance bootContractRCQPreHErr_persistent (Er : GoInterface → IProp GF) (K : RestartSeam GF) (R : IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames)
+    (k0 : Nat) (tickets : ApplyNames → GName → RestartSeam GF) :
+    Persistent (bootContractRCQPreHErr Er (GF := GF) K R cfg γ id N dir ρo k0 tickets) := by
+  unfold bootContractRCQPreHErr; infer_instance
+
+/-- `bootContractRCQPreH` from it, at `errNe`: the URLs are dropped. -/
+theorem bootContractRCQPreH_of_err (K : RestartSeam GF) (R : IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames)
+    (k0 : Nat) (tickets : ApplyNames → GName → RestartSeam GF) :
+    bootContractRCQPreHErr (GF := GF) errNe K R cfg γ id N dir ρo k0 tickets ⊢
+      bootContractRCQPreH K R cfg U γ id N dir ρo k0 tickets := by
+  unfold bootContractRCQPreHErr bootContractRCQPreH
+  iintro #H !> %ρ %γil %γs %Ir %h
+  iintro !> %Φ ⟨HR, HP, Ht, Hl, Hg, Hv, -, Hrest⟩ HΦ
+  iapply H $$ %ρ %γil %γs %Ir %h [HR HP Ht Hl Hg Hv Hrest] HΦ
+  iframe HR HP Ht Hl Hg Hv Hrest
+
+/-- And back, where the URLs are at hand. -/
+theorem bootContractRCQPreHErr_of (K : RestartSeam GF) (R : IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames)
+    (k0 : Nat) (tickets : ApplyNames → GName → RestartSeam GF) :
+    bootCfgRO cfg U ∗ bootContractRCQPreH K R cfg U γ id N dir ρo k0 tickets ⊢
+      bootContractRCQPreHErr (GF := GF) errNe K R cfg γ id N dir ρo k0 tickets := by
+  unfold bootContractRCQPreHErr bootContractRCQPreH
+  iintro ⟨#Hro, #H⟩ !> %ρ %γil %γs %Ir %h
+  iintro !> %Φ ⟨HR, HP, Ht, Hl, Hg, Hv, Hrest⟩ HΦ
+  iapply H $$ %ρ %γil %γs %Ir %h [HR HP Ht Hl Hg Hv Hrest] HΦ
+  iframe HR HP Ht Hl Hg Hv Hro Hrest
 
 /-! ### 3. Bridge lemmas for Part 2 (`boot_storageRMP_of_poolPreH`, `restartBootSeed_of_hit`, `ckHalf_of_quarter_and_lpQ`) -/
 
@@ -390,6 +471,9 @@ theorem bootRestartG.okRKPreH [HasExt reflectExt] [go_etcd_io.etcd.server.v3.sto
       mvccPreOpenWand { d with cm := true }
         (batchLockInv γA (TM γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))))
         D (kvModel γr.kv A) (crevOf γr.kv A) u (Pr γA) ∗
+      (⌜∃ voter, γ.vs = [voter]⌝ -∗
+        □ mvccRegd {d with cm := true} -∗
+        SnapshotPipe.observedBackend {d with cm := true} restore.bootImage) ∗
       restartGateLive γr γA { d with cm := true } D A ρ lw γsNew ∗
       ⌜cfg.DataDir'.length < 2 ^ 60⌝ ⊢
     |={⊤}=> bootSeal gBoot i ∗ monoNatLbOwn gBoot 0 ∗
@@ -400,7 +484,7 @@ theorem bootRestartG.okRKPreH [HasExt reflectExt] [go_etcd_io.etcd.server.v3.sto
   obtain ⟨hne, hnd, hnz, hin, hvs, hlog⟩ := hps
   obtain ⟨hm0, hrk0⟩ := hD
   iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, Harea, #Hss, Hr, Hrauth, Hcl, Hbe, #Hseal0,
-    Hpool, HpreW, HgateL, %Hdirs⟩
+    Hpool, HpreW, Hsnapshot, HgateL, %Hdirs⟩
   iunfold bootClusterDoneR at Hcl
   iNamed Hcl
   icases Hmem with ⟨Hmem, Hvt⟩
@@ -425,7 +509,7 @@ theorem bootRestartG.okRKPreH [HasExt reflectExt] [go_etcd_io.etcd.server.v3.sto
   iunfold bootPathRow at Hpath
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hss Hc Hlok Hreg Hrauth Hmlock Hpeers Hcl Hrc Hcid Hclg Hvcn
     Hrms Hmembers HclBe Hmem HisCI HbtEnd Hseal Hseal0 Hcons Hbh Hthr Happ Hown Hrt HmetaB HhkAt
-    HpreW HgateL Hlate Hpath Hbfile Hrcd
+    HpreW Hsnapshot HgateL Hlate Hpath Hbfile Hrcd
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr; · iexact Hprt
   isplitl [Hwal Harea]

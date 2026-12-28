@@ -98,8 +98,7 @@ the `*cancellableContext` `l`, a weak context (`v3rpc.srvCtxWeak_cc`) whose libr
 are well formed (`v3rpc.wrapperLibCtx`, from `ci`'s chain forms) and which holds nothing at
 net/http's keys (`v3rpc.wrapperNetCtx`) nor at etcd's `TraceKey{}` (`v3rpc.wrapperTrace`, #101 item 7)
 and whose causes are context errors or etcd's no-leader error
-(`v3rpc.ctxCauseOk_cancellable`, from `ci`'s, grpc's run context's, and `c`'s parent field, Addendum
-T-k). -/
+(`v3rpc.ctxCauseOk_cc`; Addendum T-k). -/
 theorem v3rpc.wrapper_rawW
     (wp_Err : v3rpc.cancellableContext.Err.spec (GF := GF) (hG := hG))
     {Req Rep : StreamMsg GF} (si : GoInterfaceOk) (γ : StreamNames) (Up : Nat → Req.M → IProp GF)
@@ -128,9 +127,8 @@ theorem v3rpc.wrapper_rawW
   cases Hsi''
   ihave #Hss := srvRawStreamIs_old _ γ Req Rep Up Dn ci cd $$ Hss
   icases Hss with ⟨%si', %Hsi, -, #HRecv, -, -, -, #Hrc, #HlibC, #HspC, #HnetC⟩
-  ihave #Hcause := v3rpc.ctxCauseOk_cancellable l c ci cd' $$ [Hcc Hcf]
+  ihave #Hcause := v3rpc.ctxCauseOk_cc wp_Err l _ cd' $$ [Hpkg Hcc]
   · iframe #
-    iapply ctxCauseOk_of_runCtx; iexact Hrc
   cases Hsi
   ihave ⟨#Hlib, #Hspan⟩ := v3rpc.wrapperLibCtx l _ ci $$ [Hfield Hvf HlibC HspC]
   · iframe #
@@ -371,7 +369,12 @@ theorem v3rpc.newStreamInterceptor.wp_proof
         · error_return eNoL with SeNoL
         obtain ⟨t', ls, Hsi⟩ := Hkey
         wp_apply HCtx
-        wp_apply (wp_newCC ci cd) $$ [] as %l %c %γ' ⟨#Hcc, #Hvf, #Hcf⟩
+        ihave #HssO := srvRawStreamIs_old _ γ _ _ Up Dn ci cd $$ Hss
+        icases HssO with ⟨%_, -, -, -, -, -, -, #HrcO, -⟩
+        ihave #HciX := ctxStdCause_of_runCtx ci $$ HrcO
+        iunfold v3rpc.ctxStdCause at HciX
+        icases HciX with ⟨%cdX, #HciX⟩
+        wp_apply (wp_newCC ci cdX) $$ [] as %l %c %γ' ⟨#Hcc, #Hvf, #Hcf⟩
         · iframe #; ipureintro; exact Htb
         ihave #HrawW := v3rpc.wrapper_rawW wp_Err si γ Up Dn ci cd _ l c $$ [Hss Hcc Hvf Hcf]
         · iframe #

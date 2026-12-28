@@ -1,0 +1,5 @@
+# (real start-up, 2026-12-24) the TLS version names, which `embed.Config.Validate` parses with TLS off;
+# the rest (certificate files, cipher suites) is names only: no configuration of the deployment has TLS
+translate = ["!*", "TLSVersion", "TLSVersionDefault", "TLSVersion12", "TLSVersion13", "GetTLSVersion"]
+imports = ["!*", "crypto/tls", "fmt"]
+translate_types = true

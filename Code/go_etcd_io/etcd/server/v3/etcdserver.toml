@@ -160,9 +160,9 @@ translate = ["!*",
   # (F7 fork, 2026-11-26, speculative) the check of the keys `LeaseTimeToLive` returns, the fork's fix
   # of issues/etcd-lease-timetolive-keys-toctou.md
   "EtcdServer.checkLeaseTimeToLiveKeys",
-  # the lease-read plan (2026-10-31): the two read rows' entry points; `leaseTimeToLive` (the
-  # leader's lookup, the forwarding to the leader) stays names only, a contract
-  "EtcdServer.LeaseTimeToLive", "EtcdServer.LeaseLeases",
+  # the lease-read plan (2026-10-31): the two read rows' entry points; (2026-12-28) `leaseTimeToLive` (the
+  # leader's lookup, the forwarding to the leader) with its body, until then a contract
+  "EtcdServer.LeaseTimeToLive", "EtcdServer.leaseTimeToLive", "EtcdServer.LeaseLeases",
   # the lease-renew plan (2026-11-01): the keep-alive row's entry point; the lessor's `Renew`,
   # `ensureLeadership`, `waitAppliedIndex`, `waitLeader` and the forwarding (`leasehttp.RenewHTTP`)
   # stay names only, contracts
@@ -207,7 +207,7 @@ translate = ["!*",
   "EtcdServer.RaftHandler",
   # (etcd-dist N5, 2026-11-25) `ReadyNotify` (`return s.readych`), which the member machine's program waits
   # on before serving clients (`examples/etcd/dist/server`)
-  "EtcdServer.ReadyNotify",
+  "EtcdServer.ReadyNotify", "EtcdServer.StopNotify",
   # (D22 S-h, 2026-10-20) the merged snapshot's sender (snapshot_merge.go, server.go): the merged
   # message, its reader goroutine over the backend snapshot and `io.Pipe`, and its send with the
   # in-flight count released by a `GoAttach` goroutine
@@ -305,6 +305,9 @@ translate = ["!*",
   # (#99, 2026-12-19) promoted from mvcc.HashStorage: the adapter's `HashByRev` and `Hashes` (goose emits
   # no MethodUnfold for a promoted method when both it and the declaring method are axiomatized)
   "hasherAdapter.HashByRev", "hasherAdapter.Hashes",
+  # (#102 item 6, 2026-12-27) the requests that the server waits for when it stops (`drain.go`), and what they read
+  "EtcdServer.attach", "EtcdServer.Attach", "EtcdServer.StopServing", "EtcdServer.storageVersion",
+  "hashKVHandler.hashByRev",
   # (#102 item 11, 2026-12-22) the cluster version's monitor (`server.go`) with its body (until then goose-trusted, the
   # axiom `EtcdServer.monitorClusterVersions.implOk`), `updateClusterVersionV3`, the version adapter's methods it
   # calls (adapters.go) and the members' versions over HTTP (cluster_util.go)
@@ -346,5 +349,4 @@ translate_types = true
 # `serverstorage.CreateConfigChangeEnts`/`GetEffectiveNodeIDsFromWALEntries` (server/storage/util.go), names only.
 # Until then names-only, translate-closure rows.
 trusted = ["init.0", "init.1", "init.2",
-  "EtcdServer.leaseTimeToLive",
   "bootstrapExistingClusterNoWAL", "bootstrappedWAL.NewConfigChangeEntries"]

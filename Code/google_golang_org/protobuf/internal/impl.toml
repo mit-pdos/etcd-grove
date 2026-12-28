@@ -3,12 +3,14 @@
 # types and a pointer to the (axiomatized) MessageInfo; and (nonleaf-status-errs, 2026-11-26) the
 # field-less struct `errInvalidUTF8` (`codec_field.go:19`), the error `proto.Marshal`'s fast path
 # returns for invalid UTF-8 (`proto.MarshalIRR`), whose `==` `togRPCError`'s map lookup needs (its
-# methods stay names-only).
-translate = ["!*", "MessageState", "errInvalidUTF8"]
+# methods stay names-only); and (2026-12-28) `Export` (no field) and its method `MessageStringOf`
+# (`api_export.go:175`), the body of every generated message's `String()`: prototext's `Format`.
+translate = ["!*", "MessageState", "errInvalidUTF8", "Export", "Export.MessageStringOf"]
 # (etcd-small-3, 2026-11-23) and `strconv`, which `EnumStringOf` (`api_export.go`) calls: the
 # generated enums' trusted `String` models (etcdserverpb's `AlarmType`, mvccpb's `Event_EventType`)
 # call `strconv.Itoa` in its place, so the enum packages' import closures initialize it, as Go's do
-imports = ["!*", "google.golang.org/protobuf/internal/pragma", "strconv"]
+imports = ["!*", "google.golang.org/protobuf/internal/pragma", "strconv",
+  "google.golang.org/protobuf/encoding/prototext"]
 
 # Every package variable with an initializer (and the `var _ I = ...` assertions, `_`) has a
 # trusted no-op initializer (TrustedCode/google_golang_org/protobuf/internal/impl.lean): their

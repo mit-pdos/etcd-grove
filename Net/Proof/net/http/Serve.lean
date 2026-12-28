@@ -74,7 +74,8 @@ The writer and body it hands the handler have their types fixed in `servePre` (`
 `bodyOps`: `*body`, `noBody` or `*expectContinueReader`, `ProtoDefs.lean`, with the Go evidence), so the
 methods it claims for them are net/http's translated ones, pinned by `net.http.Assumptions` (2026-12-15,
 #94 dyn, producer-pins-type). -/
-axiom Serve.wp_proof [_root_.Perennial.net.http.Assumptions] [hπ : HttpProtoGS] : Serve.spec (GF := GF) (hG := hG)
+axiom Serve.wp_proof [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [_root_.Perennial.net.http.Assumptions] [hπ : HttpProtoGS] : Serve.spec (GF := GF) (hG := hG)
 
 end proof
 

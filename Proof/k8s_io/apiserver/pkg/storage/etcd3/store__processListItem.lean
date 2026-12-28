@@ -48,7 +48,7 @@ theorem store.processListItem.wp_proof
   iunfold listContractOk at Hlc
   icases Hlc with ⟨#Hlc', #HDec, -, -⟩
   iunfold listContractOk' at Hlc'
-  icases Hlc' with ⟨-, -, -, #HApp⟩
+  icases Hlc' with ⟨%hid, -, -, -, #HApp⟩
   iunfold selPredOk at Hsel
   icases Hsel with ⟨%hsel, #HMatch, -⟩
   iunfold ctxNeverDone at Hctx
@@ -111,7 +111,8 @@ theorem store.processListItem.wp_proof
     inext
     iintro %w %s' %hw Hp Hit' Hesl Hobj
     (try wp_auto)
-    wp_apply (wp_Set v w (go.GoType.SliceType c.S.objTy) p GoSlice s s') $$ [$Hp]
+    wp_apply (wp_Set v w (go.GoType.SliceType c.S.objTy) p GoSlice s s' rfl
+      (Or.inr ⟨c.S.objTy, rfl, hid⟩)) $$ [$Hp]
       as Hp
     · ipureintro; exact ⟨hv, Or.inr ⟨c.S.objTy, s', rfl, hw, HEq.rfl⟩⟩
     (try wp_auto)

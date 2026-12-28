@@ -23,19 +23,18 @@ The states:
 - `wal.Exist(WALDir())` answers `false` on the WAL's part (`bootFs.walExist.law`), which
   `bootstrapStorage` takes.
 
-**Three laws, hypotheses of `bootstrap.wp_proof` until the data area's split law is proved** (plan
+**Three laws, hypotheses of `bootstrap.wp_proof`, all proved** (plan
 §7.3; "a proof takes a linked lemma as a law", CLAUDE.md). Each is true of Go:
 
 - `bootFs.touchData.law`: **proved** (2026-11-23), `bootFs.touchData_law_holds` (`BootFsLaws.lean`), from
   `TouchDirAll.spec` (`.dir`) (an existing directory; proved, `TouchDirAll.wp_proof`) and the slot's
   `dataAreaFresh`, which since then holds `Fs.osAboveInv` (the root's parent is synced above the roots) and
   the bound `d.length < 4096`;
-- `bootFs.touchMember.law`: `TouchDirAll.spec` covers it (`member` is absent in the data directory),
-  but `wal.bootRes` is sealed, and its `dataAreaFresh` quantifies the file extension's instances
-  existentially, where the file claims `bootOk` gives (`backend.fileFree`, `backend.bPath`) are at the
-  program's (`backend.onFs`): its body must say they are the program's. (Until 2026-11-23 the snapshot
-  directory's right `snap.snapDirOwn` was missing from it too; it is now `bootstrapSnapshot`'s, carved
-  from the snapshot directory that function makes.)
+- `bootFs.touchMember.law`: **proved** (2026-12-28), `bootFs.touchMember_law_holds` (`BootFsLaws.lean`), from
+  `TouchDirAll.spec` (`.absent`: `member` is absent in the data directory) at the slot's instances, which are the
+  program's (`HasExt.sem_eq`), under the program's `backend.FsNoErrAll`, which `backend.onFs` takes. (Until
+  2026-11-23 the snapshot directory's right `snap.snapDirOwn` was missing from it too; it is now
+  `bootstrapSnapshot`'s, carved from the snapshot directory that function makes.)
 - `bootFs.walExist.law`: **proved** (2026-11-23), `bootFs.walExist_law_holds` (`BootFsLaws.lean`), from
   `wal.Exist.spec` (whose post since then answers `false` with no WAL when the file system does not fail
   on the directory, `FsNoErrAt`): `ReadDir`'s `open` of the absent directory fails with `ENOENT`
@@ -422,9 +421,16 @@ coordinator-E #50 7394149881, a `?` law's post strengthened) And what is left of
 (`bootFs.dataLeft`): a fraction of its spine (the rest the member directory's, `osPathS_child`) and the claim on its
 `.touch`, which `TouchDirAll(cfg.DataDir)` left naming nothing and this call does not touch (it probes
 `member/.touch`), split off the data directory's names (`osNames_split`); the call permission stays whole with the
-member directory (`bootFs.dirFresh`), as `TouchDirAll.spec` and `bootstrapSnapshot` need it. -/
+member directory (`bootFs.dirFresh`), as `TouchDirAll.spec` and `bootstrapSnapshot` need it.
+(2026-12-28, proved: `bootFs.touchMember_law_holds`) With the program's file extension in scope, whose steps do not
+fail (`backend.FsNoErrAll`): the post's rows are at the program's instances (`backend.onFs`), which the slot's are
+too (`HasExt.sem_eq`), but the slot does not say that no step fails on every file, which `backend.theFs` asks; and
+with `Fs.DirFits cfg.DataDir'` (`bootCfgFresh`'s), from which the member directory's path is shorter than
+`PATH_MAX`. -/
 abbrev bootFs.touchMember.law : Prop :=
-  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (lg : Loc),
+  ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [backend.FsNoErrAll]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (lg : Loc),
+  Fs.DirFits cfg.DataDir' →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗
       wal.bootRes cfg }}
     (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #lg))

@@ -70,7 +70,7 @@ theorem apply.revokeCall_quota (E : apply.AEnv GF) (Ch : apply.KChan GF) (c : ap
   iframe HR Hkv HPP Hcls Hlc
   isplitr
   · ipureintro
-    simp only [apply.chainStep, apply.quotaChecks, Hk.2.1]
+    simp only [apply.chainStep, apply.quotaMay, apply.quotaChecks, Bool.false_and, Hk.2.1]
     simpa using Hst
   iapply apply.chainRes_quota_in c p (.ok bi) info $$ Hf Hres
 

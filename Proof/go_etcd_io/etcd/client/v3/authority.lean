@@ -42,7 +42,7 @@ theorem authority.wp_proof (wp_SplitN : _root_.Perennial.strings.SplitN.spec (GF
       Hsep (hj.isInfix.trans (List.drop_suffix j ep).isInfix)
     rw [show sint.Z (W64 2) = ((2 : Nat) : Int) from rfl,
       strings.splitN_pos ep go!"://" (by decide) 2 (by omega), hs, if_pos (by simp)]
-  wp_apply (wp_SplitN ep go!"://" (W64 2) (fun _ _ => Hbound)) $$ [$Hstr] as %sl ⟨Hsl, -, -⟩
+  wp_apply (wp_SplitN ep go!"://" (W64 2)) $$ [$Hstr] as %sl ⟨Hsl, -, -⟩
   rw [h1]
   ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
   have hx : ([ep] : List GoString).length = 1 := rfl

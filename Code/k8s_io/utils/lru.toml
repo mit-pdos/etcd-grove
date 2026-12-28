@@ -1,0 +1,3 @@
+# The synchronized LRU methods used by the gRPC proxy.
+translate = ["!*", "New", "Cache.Add", "Cache.Get", "Cache.Len", "Cache.Remove"]
+translate_types = true

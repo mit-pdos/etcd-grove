@@ -139,7 +139,7 @@ theorem adminOut_queryOut (γa : auth.AuthNames) (Own : auth.AuthNames → List 
     simp [auth.AuthQuery.isList]
 
 /-- **A query entry's outcome at the auth state `st` it met**: the authority as it was, the answer
-(`apply.authQueryAr`), the admin check's tie and an error that is not `ErrNoSpace`. -/
+(`apply.authQueryAr`) and the admin check's tie. -/
 theorem adminOut_query (γa : auth.AuthNames) (Own : auth.AuthNames → List auth.AuthState → IProp GF)
     (hs : List auth.AuthState) (st : auth.AuthState) (rq : apply.IRRModel) (log : mvcc.Log) (ar : Loc) (k : Prop)
     (out : apply.ApplyOut) (hl : hs.getLast? = some st) (hk : apply.authQueryOk rq)
@@ -150,9 +150,7 @@ theorem adminOut_query (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
       apply.applyResultIs rq true log ar out -∗ apply.adminOut Own γa (.on γa) hs rq true ar k out -∗
       apply.adminRejErr ar out -∗
       apply.applyResultIs rq true log ar out ∗ Own γa hs ∗ apply.authQueryAr ar rq st out ∗
-      adminTieAr ar rq st st out ∗
-      (⌜ar = null⌝ ∨ ∃ err : GoInterface,
-        structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗ notNoSpaceErr err) := by
+      adminTieAr ar rq st st out := by
   obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hk.1
   iintro ⟨#Hpkg, #Hv⟩ H Hout #Hrej
   icases Hv with ⟨-, -, -, -, -, -, -, -, -, -, #Hap, -⟩
@@ -166,9 +164,7 @@ theorem adminOut_query (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
     · ipureintro; exact h
     isplitr
     · unfold apply.authQueryAr; rw [hq]; ileft; ipureintro; intro o b h; cases h
-    isplitr
-    · iunfold adminTieAr; ileft; ipureintro; exact Or.inr rfl
-    ileft; ipureintro; exact h
+    iunfold adminTieAr; ileft; ipureintro; exact Or.inr rfl
   | rejected =>
     simp only [apply.adminRejErr, apply.adminOut]
     icases Hrej with ⟨%v, #Hvv, #HA⟩
@@ -176,15 +172,7 @@ theorem adminOut_query (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
     iframe H Ho
     isplitr
     · unfold apply.authQueryAr; rw [hq]; ileft; ipureintro; intro o b h; cases h
-    isplitr
-    · iunfold adminTieAr; iright; ileft; ipureintro; exact ⟨rfl, (hrej rfl).2 st hl⟩
-    iright
-    iexists v.Err'
-    iunfold authApplyErrIs at HA
-    icases HA with ⟨-, #HV⟩
-    isplitl []
-    · iapply apply.result_err_ro; iexact Hvv
-    iapply authErrVarIs_notNoSpace v.Err' $$ Hap HV
+    iunfold adminTieAr; iright; ileft; ipureintro; exact ⟨rfl, (hrej rfl).2 st hl⟩
   | dispatched o b =>
     ihave ⟨Ho, %v, %resp, %u, %hr, #Hvv, #Hans⟩ := adminOut_queryOut γa Own hs rq q ar k o b hq $$ Hout
     obtain ⟨hresp, hu⟩ := hr
@@ -216,24 +204,17 @@ theorem adminOut_query (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
             (hadm (authQueryOf_list_need rq q hq hli))
           cases q <;> first | exact hli.elim | exact h
         · exact hmay hli
-    isplitr
-    · iunfold adminTieAr
-      by_cases hn : apply.needAdminPermission rq = true
-      · iright; iright
-        isplitr
-        · ipureintro; exact ⟨o, b, rfl⟩
-        iexists v
-        iframe Hvv
-        ipureintro
-        exact ⟨fun _ => ⟨hadm hn, .same, (authQueryOk_list rq q hk hq hn).2 st, (fun e h => nomatch h), rfl⟩,
-          fun _ => rfl⟩
-      · ileft; ipureintro; exact Or.inl (by simpa using hn)
-    iright
-    iexists v.Err'
-    isplitl []
-    · iapply apply.result_err_ro; iexact Hvv
-    ihave #HA := apply.queryOut_errVar hs u q resp v.Err' $$ Hans
-    iapply authErrVarAnyIs_notNoSpace v.Err' $$ Hap HA
+    iunfold adminTieAr
+    by_cases hn : apply.needAdminPermission rq = true
+    · iright; iright
+      isplitr
+      · ipureintro; exact ⟨o, b, rfl⟩
+      iexists v
+      iframe Hvv
+      ipureintro
+      exact ⟨fun _ => ⟨hadm hn, .same, (authQueryOk_list rq q hk hq hn).2 st, (fun e h => nomatch h), rfl⟩,
+        fun _ => rfl⟩
+    · ileft; ipureintro; exact Or.inl (by simpa using hn)
 
 /-- **Give the borrowed share back and read the query's outcome** (as `adminEntryOn.finish`). -/
 theorem queryEntryOn.finish (ua : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
@@ -313,7 +294,7 @@ theorem queryEntryOn.finish (ua : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (
     have hrj := Hlat.1
     have hps := Hlat.2
     rw [hM] at hrj hps
-    ihave ⟨Hres, Hown, #HAr, #HtA, #Hnn⟩ := adminOut_query γa
+    ihave ⟨Hres, Hown, #HAr, #HtA⟩ := adminOut_query γa
       (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h)) hs st rq x.log ar k out Hl Hq hrj hps
       $$ [] Hres Hout HRE
     · iframe Pauth Hev
@@ -323,7 +304,7 @@ theorem queryEntryOn.finish (ua : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (
     isplitr
     · ipureintro; exact Hid'
     iexists x', out
-    iframe Hkv Hres Hwv HRE HRO HT Htp Hfu Htie Hnn HAr HtA
+    iframe Hkv Hres Hwv HRE HRO HT Htp Hfu Htie HAr HtA
     isplitr
     · ipureintro; exact ⟨Hst, hk⟩
     iapply (apply.cPost_mono _ _ _ _ _ (fun _ => trivial)) $$ HPP
@@ -351,7 +332,7 @@ abbrev queryEntryCall.spec : Prop :=
         ⌜apply.irrDecodeLe m.data rq ∧ apply.irrId rq = some id ∧ apply.authQueryOk rq ∧
           apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48 ∧
           (apply.needAdminPermission rq = true → AG)⌝ ∗
-        ⌜x.chain = apply.baseChain E.authOn⌝ ∗
+        ⌜x.chain = apply.baseChain E.authOn ∨ x.chain = .capped (apply.baseChain E.authOn)⌝ ∗
         (auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗ ⌜hs.getLast? = some st⌝) ∗
         auth.authWHeld γa T ∗ auth.tpAdmin stl (.on γa) ∗
         roLendsAuthBe E.RO stl bel ∗ E.RO rs ∗ ⧗ 1 ∗ apply.adminWTs E }}

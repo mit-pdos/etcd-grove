@@ -2120,6 +2120,7 @@ noncomputable def Bucket.Stats.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef DB.ty go!"pageSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DB.ty)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"db"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (App (Val (GoInstruction (StructFieldRef Bucket.ty go!"tx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Bucket.ty)))) (Var "b"))))))))
   (Let "pageSize" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BucketN"))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2127,6 +2128,7 @@ noncomputable def Bucket.Stats.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafPageN"))) (Var "s"))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafOverflowN"))) (Var "s"))))) (App (Val (GoInstruction (GoLoad go.int))) (Var "pageSize"))))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"Depth"))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad BucketStats.ty))) (Var "s"))
@@ -2139,7 +2141,7 @@ noncomputable def Bucket.Stats.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a0" (App (Val (GoInstruction (GoLoad BucketStats.ty))) (Var "subStats"))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BucketStats.ty) go!"Add"))) (Var "s")) (Var "$a0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"Depth"))) (Var "s")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"Depth"))) (Var "s"))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"Depth"))) (Var "subStats")))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"Depth"))) (Var "subStats"))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafAlloc"))) (Var "s")) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -2160,16 +2162,21 @@ noncomputable def Bucket.Stats.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #())))))
   (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty) go!"IsLeafPage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty)))) (Var "p"))) (Val #()))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"KeyN"))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #(W64 16))
   (Let "used" (App (Val (GoInstruction (GoAlloc go.uintptr))) (App (Val (GoInstruction (GoZeroVal go.uintptr))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.InBucket.ty) go!"RootPage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.InBucket.ty)))) (App (Val (GoInstruction (StructFieldRef Bucket.ty go!"InBucket"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Bucket.ty)))) (Var "b"))))) (Val #())) (Val #(W64 0)))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"InlineBucketInuse"))) (Var "s"))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"InlineBucketInuse"))) (Var "s")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"InlineBucketInuse"))) (Var "s"))) (App (Val (GoInstruction (Convert go.uintptr go.int))) (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "used"))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (Convert go.uintptr go.int))) (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "used")))))))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafPageN"))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafInuse"))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafOverflowN"))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #(W16 0))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.uint16))) (App (Val (GoInstruction (GoZeroVal go.uint16))) (Val #())))
@@ -2195,11 +2202,11 @@ noncomputable def Bucket.Stats.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint16))) (Pair (Var "i") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafOverflowN"))) (Var "s")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafOverflowN"))) (Var "s"))) (App (Val (GoInstruction (Convert go.uint32 go.int))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty) go!"Overflow"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty)))) (Var "p"))) (Val #())))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (Convert go.uint32 go.int))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty) go!"Overflow"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty)))) (Var "p"))) (Val #()))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafInuse"))) (Var "s")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafInuse"))) (Var "s"))) (App (Val (GoInstruction (Convert go.uintptr go.int))) (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "used")))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (Convert go.uintptr go.int))) (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "used"))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafPageN"))) (Var "s")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafPageN"))) (Var "s"))) (Val #(W64 1)))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint16))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty) go!"Count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty)))) (Var "p"))) (Val #())) (Val #(W16 0))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoOp GoSub go.uint16))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty) go!"Count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty)))) (Var "p"))) (Val #())) (Val #(W16 1))))
@@ -2217,18 +2224,21 @@ noncomputable def Bucket.Stats.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uintptr))) (Pair (Var "used") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"KeyN"))) (Var "s")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"KeyN"))) (Var "s"))) (App (Val (GoInstruction (Convert go.uint16 go.int))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty) go!"Count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty)))) (Var "p"))) (Val #())))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (Convert go.uint16 go.int))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty) go!"Count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty)))) (Var "p"))) (Val #()))))))))))
   (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty) go!"IsBranchPage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty)))) (Var "p"))) (Val #()))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchPageN"))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #(W64 16))
   (Let "used" (App (Val (GoInstruction (GoAlloc go.uintptr))) (App (Val (GoInstruction (GoZeroVal go.uintptr))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchInuse"))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchOverflowN"))) (Var "s"))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchOverflowN"))) (Var "s")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchOverflowN"))) (Var "s"))) (App (Val (GoInstruction (Convert go.uint32 go.int))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty) go!"Overflow"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty)))) (Var "p"))) (Val #()))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (Convert go.uint32 go.int))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty) go!"Overflow"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty)))) (Var "p"))) (Val #())))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchInuse"))) (Var "s")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchInuse"))) (Var "s"))) (App (Val (GoInstruction (Convert go.uintptr go.int))) (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "used")))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (Convert go.uintptr go.int))) (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "used"))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint16))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty) go!"Count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty)))) (Var "p"))) (Val #())) (Val #(W16 0))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoOp GoSub go.uint16))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty) go!"Count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty)))) (Var "p"))) (Val #())) (Val #(W16 1))))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty) go!"BranchPageElement"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty)))) (Var "p"))) (Var "$a0")))
@@ -2246,18 +2256,19 @@ noncomputable def Bucket.Stats.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uintptr))) (Pair (Var "used") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchPageN"))) (Var "s")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchPageN"))) (Var "s"))) (Val #(W64 1))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))
   (App (Val doExecute)
   (Val #())))))))))
   (Val #())))))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Bucket.ty) go!"forEachPage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Bucket.ty)))) (Var "b"))) (Var "$a0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.InBucket.ty) go!"RootPage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.InBucket.ty)))) (App (Val (GoInstruction (StructFieldRef Bucket.ty go!"InBucket"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Bucket.ty)))) (Var "b"))))) (Val #())) (Val #(W64 0)))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"InlineBucketN"))) (Var "s"))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"InlineBucketN"))) (Var "s")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"InlineBucketN"))) (Var "s"))) (Val #(W64 1)))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1))))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BucketN"))) (Var "s")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BucketN"))) (Var "s"))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "pageSize") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad BucketStats.ty))) (Var "$res0"))))))
@@ -2997,32 +3008,44 @@ noncomputable def BucketStats.Add.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType BucketStats.ty)))) (Var "s"))
   (Let "other" (App (Val (GoInstruction (GoAlloc BucketStats.ty))) (Var "other"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchPageN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchOverflowN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafPageN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafOverflowN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"KeyN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchAlloc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchInuse"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafAlloc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafInuse"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BucketN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"InlineBucketN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"InlineBucketInuse"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"InlineBucketInuse"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"InlineBucketInuse"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"InlineBucketInuse"))) (Var "other"))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"InlineBucketInuse"))) (Var "other")))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"InlineBucketN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"InlineBucketN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"InlineBucketN"))) (Var "other")))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"InlineBucketN"))) (Var "other"))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BucketN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BucketN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BucketN"))) (Var "other")))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BucketN"))) (Var "other"))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafInuse"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafInuse"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafInuse"))) (Var "other")))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafInuse"))) (Var "other"))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafAlloc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafAlloc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafAlloc"))) (Var "other")))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafAlloc"))) (Var "other"))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchInuse"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchInuse"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchInuse"))) (Var "other")))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchInuse"))) (Var "other"))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchAlloc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchAlloc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchAlloc"))) (Var "other")))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchAlloc"))) (Var "other"))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"Depth"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"Depth"))) (Var "other"))))))
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"Depth"))) (Var "other")))
   (App (Val doExecute)
@@ -3030,15 +3053,15 @@ noncomputable def BucketStats.Add.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"KeyN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"KeyN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"KeyN"))) (Var "other")))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"KeyN"))) (Var "other"))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafOverflowN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafOverflowN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafOverflowN"))) (Var "other")))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafOverflowN"))) (Var "other"))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafPageN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafPageN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafPageN"))) (Var "other")))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"LeafPageN"))) (Var "other"))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchOverflowN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchOverflowN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchOverflowN"))) (Var "other")))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchOverflowN"))) (Var "other"))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchPageN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchPageN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType BucketStats.ty)))) (Var "s")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchPageN"))) (Var "other"))))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef BucketStats.ty go!"BranchPageN"))) (Var "other")))))))))))))
   (Val #()))))
 
 /-- cloneBytes returns a copy of a given slice.
@@ -4379,10 +4402,11 @@ noncomputable def Cursor.next.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "elem" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType elemRef.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType elemRef.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef elemRef.ty go!"index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType elemRef.ty)))) (Var "elem")))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType elemRef.ty) go!"count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType elemRef.ty)))) (Var "elem"))) (Val #())) (Val #(W64 1)))))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef elemRef.ty go!"index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType elemRef.ty)))) (Var "elem")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doBreak) (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef elemRef.ty go!"index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType elemRef.ty)))) (Var "elem"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef elemRef.ty go!"index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType elemRef.ty)))) (Var "elem")))) (Val #(W64 1))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -4489,10 +4513,11 @@ noncomputable def Cursor.prev.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef elemRef.ty go!"index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType elemRef.ty)))) (Var "elem")))) (Val #(W64 0)))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef elemRef.ty go!"index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType elemRef.ty)))) (Var "elem")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doBreak) (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef elemRef.ty go!"index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType elemRef.ty)))) (Var "elem"))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef elemRef.ty go!"index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType elemRef.ty)))) (Var "elem")))) (Val #(W64 1))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)

@@ -70,13 +70,18 @@ theorem newKubeClient.wp_proof
   imod ownSlice_persist _ _ _ $$ Hdol with #Hdol
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Htb⟩
   wp_apply (wp_kNew _ epsL V (fun _ => iprop(False))) $$ [$Hlt] as %kc %cerr ⟨Hlt, Hcl⟩
-  · iframe #
+  · ihave #Htracing : tracingOff (GF := GF) $$ []
+    · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.tracingOff_of_init
+      iPkgInit
+    iframe #
     iunfold clientCfgOk
     simp only
     iframe #
     isplitr
     · isplitr
       · iexists 1
+        isplitl []; rotate_left
+        · iapply clientDirect_noProxy
         iunfold noProxyOptsAt, dialOptsAt
         iexists [o]
         iframe Hdol

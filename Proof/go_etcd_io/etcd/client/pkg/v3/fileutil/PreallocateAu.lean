@@ -56,7 +56,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Preallocate.wp_proofAu
   wp_auto
   cases ext
   · wp_auto
-    wp_apply wp_fixed f fd name dqf dq d sz hwr hpos $$ [Hf Hfd] as %err ⟨Hf, Hfd⟩
+    wp_apply wp_fixed f fd name dqf dq d sz hwr hpos $$ [Hf Hfd] as %err ⟨Hf, Hfd, -⟩
     · iframe; isplitl [] <;> iassumption
     iapply HΦ
     iframe Hf Ho Hfd HK

@@ -61,6 +61,10 @@ theorem v3rpc.NewMaintenanceServer.wp_proofHash
   iStructNamed Hadp
   ipersist EtcdServer
   (try wp_auto)
+  wp_apply chan.wp_make2 (V := Unit) (W64 64) as %snapc %γsnap ⟨#Hsnapc, %_, Hsnapo⟩
+  · ipureintro; decide
+  imod start_bag (V := Unit) (fun _ => iprop(True)) _ snapc γsnap trivial $$ Hsnapc Hsnapo with #Hsnapb
+  (try wp_auto)
   wp_if_destruct
   all_goals
     try wp_apply hNop as %l #Hlz
@@ -83,6 +87,7 @@ theorem v3rpc.NewMaintenanceServer.wp_proofHash
     ipersist rg
     ipersist lt
     ipersist d
+    ipersist snapshots
     iStructNamed hdr
     ipersist clusterID
     ipersist memberID
@@ -95,7 +100,11 @@ theorem v3rpc.NewMaintenanceServer.wp_proofHash
     iapply HΦ
     iexists q, «$r0_ptr», «$v1_ptr», h, cid, mid
     ihave #Hfields : v3rpc.maintFields «$r0_ptr» s hn $$ []
-    · iunfold v3rpc.maintFields
+    · ihave #Hslots : v3rpc.snapSlots «$r0_ptr» $$ []
+      · iunfold v3rpc.snapSlots
+        iexists snapc, γsnap
+        iframe #
+      iunfold v3rpc.maintFields
       iexists _
       iframe lg
       iframe #

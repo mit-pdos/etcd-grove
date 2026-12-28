@@ -1,8 +1,27 @@
 # Names only (project k8s-apiserver): `*pflag.FlagSet`, which featuregate's
 # `MutableFeatureGate.AddFlag` names, so that goose translates featuregate's interfaces (the
 # driver's noStreaming calls `MutableVersionedFeatureGate.Set`). Types stay axiomatized.
-translate = ["!*"]
-imports = ["!*"]
+translate = ["!*",
+  # (etcdmain's package initializer, 2026-12-25, notes/real-startup-plan.md; the rest stays names only) with bodies or
+  # definitions, what `etcdmain`'s two `init` functions run to declare the flags of `etcd gateway start` and `etcd grpc-proxy start`:
+  # * the types: a flag set, a flag and its value, and the type of a field of `cobra.Command`, which `rootCmd` allocates;
+  "FlagSet", "Flag", "Value", "NormalizedName", "ErrorHandling", "ParseErrorsAllowlist",
+  # * a new, empty set and its output (cobra's `Command.Flags`);
+  "NewFlagSet", "ContinueOnError", "FlagSet.SetOutput",
+  # * adding a flag to a set, which every method below calls;
+  "FlagSet.VarP", "FlagSet.VarPF", "FlagSet.AddFlag", "FlagSet.normalizeFlagName", "FlagSet.GetNormalizeFunc",
+  # * one group per type of flag the two commands declare: the value's type, the method, the constructor, and `String`, which prints
+  #   the default value;
+  "stringValue", "FlagSet.StringVar", "newStringValue", "stringValue.String",
+  "boolValue", "FlagSet.BoolVar", "FlagSet.BoolVarP", "newBoolValue", "boolValue.String",
+  "durationValue", "FlagSet.DurationVar", "newDurationValue", "durationValue.String",
+  "intValue", "FlagSet.IntVar", "newIntValue", "intValue.String",
+  "uintValue", "FlagSet.UintVar", "newUintValue", "uintValue.String",
+  "uint32Value", "FlagSet.Uint32Var", "newUint32Value", "uint32Value.String",
+  "stringSliceValue", "FlagSet.StringSliceVar", "newStringSliceValue", "stringSliceValue.String",
+  # * and what the last `String` runs (over encoding/csv's writer, Code/encoding/csv.toml).
+  "writeAsCSV"]
+imports = ["!*", "bytes", "encoding/csv", "flag", "fmt", "io", "strconv", "strings", "time"]
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22

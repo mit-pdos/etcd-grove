@@ -29,8 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`NewServer(cfg)` on a member machine** (the spec's file header says what differs from `NewServer.specGAtA`):
 `NewServer.specGAtA` (the hypothesis `hNS`, linked by `server/AdequacyMember.lean` with `wp_NewServerGAtA`) at the
-frame `emp`, its fresh auth names `authNamesFreshD` read as `srvAuthNamesFresh` (`authNamesFreshD_iff_srv`) and
-`bootstrap`'s contract with the empty frame (`bootstrapContractF_of`). (#84 S4, 2026-12-04: until then an axiom over
+frame `emp`, its fresh auth names `authNamesFreshD` read as `srvAuthNamesFresh` (`authNamesFreshD_iff_srv`). (#84 S4, 2026-12-04: until then an axiom over
 the opaque peer protocols `httpPeerSvc`; the network is now the in-process spec's, `netHttpOk γn id`, which a member
 builds from the start's peer address facts, `netHttpOk_of_facts`.) -/
 theorem NewServer_dist.wp_proof
@@ -50,15 +49,13 @@ theorem NewServer_dist.wp_proof
     · iexact Hlslot
     iframe Hpkg Htok Hfg Hlcp
     isplitr
-    · iapply (bootstrapContractF_of iprop(emp) cfg U γ id ctxs N dir)
-      iexact Hboot
+    · iexact Hboot
     isplitr
     · iempintro
     iframe Hzlg Hvoff Hcfgro Hrauth Hwdf Hnboot Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint Hrdctx Hids Hwtok Hsp Hkvs Hcok Hrev Hrd Hlw
     iframe Hkvinv Hnet Hpao Hsdir Hcci
     iframe %Hγn
     iframe %Hsloc
-    iframe %Hbuq
     iframe %Hdisk
     ipureintro; exact Hmmap
   iintro !> %srv %err ⟨-, Hpost⟩

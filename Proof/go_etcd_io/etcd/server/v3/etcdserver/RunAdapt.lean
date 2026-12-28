@@ -3,7 +3,7 @@
 
 Scope r5 §3.3-§3.4: a run of one of etcd's KV, lease or auth handlers, or of the watch loops, holds
 one loan per level of its thread token: `raftPool`'s `lgMu` reader at level 1, the inner pool `I`
-(`leadTimeMu` ∗ `E.RD`) at level 2, the run pool (a store reader token, a reader slot of the read
+(`leadTimeMu` ∗ `E.RD`) at level 2, the run pool (a request's reader, a reader slot of the read
 loop's lock and one of `bemu`) at level 3.
 
 * `srvRunBundle s E γr`: the run's level 0 (which the lease handlers' level-0 pools take) and the
@@ -42,13 +42,13 @@ variable [sem : go.Semantics]
 lease pools) and the loans of its levels 1, 2 and 3. -/
 def srvRunBundle (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(levelTok 0 ∗ srvLgReader s ∗ (srvLeadTimeReader s ∗ E.RD) ∗
-    (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s))
+    (srvReqReader s E ∗ srvReadReader s γr ∗ srvBemuReader s))
 
 /-- **A gRPC stream run's bundle** (see the file header): `srvRunBundle`'s parts and the run's
 level 4 (`v3rpc.ctxErrLvl`). -/
 def srvStreamBundle (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(levelTok 0 ∗ levelTok 4 ∗ srvLgReader s ∗ (srvLeadTimeReader s ∗ E.RD) ∗
-    (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s))
+    (srvReqReader s E ∗ srvReadReader s γr ∗ srvBemuReader s))
 
 end defs
 
@@ -160,6 +160,24 @@ theorem srvRunOk_of_pools {Req Rep : ProtoMsg GF} (s : Loc) (E : apply.AEnv GF) 
   iapply (grpcRunOkMd_of_pools mh srv ics Spec _ _ _ raftPoolN srvRevokeInnerN srvRunN γ₁ γ₂ γ₃
     (by have := HL; unfold srvLevels srvLevelK srvRevokeK at this; omega))
   unfold srvRunBundle
+  iframe #
+
+/-- **A unary handler proved at the streams' bundle meets grpc's run contract** (2026-12-28): `srvRunOk_of_pools`, with
+the run's level-4 token (`srvStreamBundle`: `srvRunBundle` with `levelTok 4`), for a handler that forwards its call
+under a `context.WithTimeout` child (`LeaseTimeToLive`). -/
+theorem srvRunOk_of_pools4 {Req Rep : ProtoMsg GF} (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (mh : val) (srv : GoInterface) (ics : List GoFunc) (Spec : GrpcSpecMd Req Rep)
+    (HL : srvLevels (GF := GF)) :
+    □ grpcMethodOkMd mh srv ics (srvStreamBundle s E γr) Spec ∗ srvRevokeBuilt s E ∗
+      srvRunPool s E γr ⊢
+    grpcRunOkMd mh srv ics Spec := by
+  iintro ⟨#Hm, #Hb, #Hr⟩
+  ihave ⟨%γ₁, %γ₂, #H1, #H2⟩ := srvRevokeBuilt_runPools s E $$ Hb
+  iunfold srvRunPool at Hr
+  icases Hr with ⟨%γ₃, #H3⟩
+  iapply (grpcRunOkMd_of_pools4 mh srv ics Spec _ _ _ raftPoolN srvRevokeInnerN srvRunN γ₁ γ₂ γ₃
+    (by have := HL; unfold srvLevels srvLevelK srvRevokeK at this; omega))
+  unfold srvStreamBundle
   iframe #
 
 /-- **A stream handler proved at the bundle meets grpc's stream run contract** (r5 §3.4), as

@@ -23,7 +23,7 @@ a failed write leaves the writer's own predicate `B`, not a prefix of the bytes.
 between the two (review on #24): a `writerStream` is not a `streamWriterOk` (after an error its state is
 `B out xs`, which need not be `J` of any prefix: a file whose offset a failed write lost), and a
 `streamWriterOk` is a `writerStream` only for the permission `Q` true and errors whose evidence gives
-`errOkOrNil`, which no client asks for (the WAL writes files through `writerStream`, the kits
+`errReadableOrNil`, which no client asks for (the WAL writes files through `writerStream`, the kits
 connections through `streamWriterOk`); it would be stated when one does.
 
 `io.writerOk w Wr` (`Proof/io/SectionReader.lean`, session S4: bbolt's `Tx.WriteTo` and `io.CopyN`) is a

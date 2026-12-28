@@ -2438,6 +2438,7 @@ noncomputable def op1.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint32))) (App (Val (GoInstruction (StructFieldRef Sys.ty go!"next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sys.ty)))) (Var "x"))))
   (Let "seq" (App (Val (GoInstruction (GoAlloc go.uint32))) (App (Val (GoInstruction (GoZeroVal go.uint32))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Sys.ty go!"next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sys.ty)))) (Var "x")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (Convert go.uint64 _root_.Perennial.time.Duration.ty))) (Val OpMs)) (Val #(W64 1000000))))
@@ -2527,7 +2528,7 @@ noncomputable def op1.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.rabia.internal.message.Command.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"CliId")) (ElementExpression go.uint32 (Var "$v0"))), (KeyedElement (some (KeyField go!"CliSeq")) (ElementExpression go.uint32 (Var "$v1"))), (KeyedElement (some (KeyField go!"Commands")) (ElementExpression (go.GoType.SliceType go.string) (Var "$v2")))])))))
   (App (App (Val (chan.send _root_.Perennial.rabia.internal.message.Command.ty)) (Var "$chan")) (Var "$v"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint32))) (Pair (App (Val (GoInstruction (StructFieldRef Sys.ty go!"next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sys.ty)))) (Var "x"))) (App (Val (GoInstruction (GoOp GoPlus go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (App (Val (GoInstruction (StructFieldRef Sys.ty go!"next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sys.ty)))) (Var "x")))) (Val #(W32 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint32))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (Var "$l0")) (Val #(W32 1)))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint32))) (Pair (Var "seq") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (App (Val (GoInstruction (StructFieldRef Sys.ty go!"next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sys.ty)))) (Var "x")))) (Val SeqBudget))))

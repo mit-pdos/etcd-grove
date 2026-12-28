@@ -61,14 +61,14 @@ theorem snap_bkG (M : auth.AuthMode) (γr : ReadNames) (P : backend.BParams) (D 
     ∀ n, membership.clusterBkts n ∨ restSet M n →
       (apply.restLeasesWith f ids
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))).bk.lookup n =
-      (<[go!"alarm" := ∅]> (<[go!"lease" := ((backend.rbData P D).lookup go!"lease").getD ∅]>
-        (backend.rbData P D))).lookup n := by
+      (<[go!"lease" := ((backend.rbData P D).lookup go!"lease").getD ∅]>
+        (backend.rbData P D)).lookup n := by
   intro n hn
   have h0 := snapRestImgM_bk M γr P D A' hany hon h n hn
   have e : mvcc.leaseName = go!"lease" := rfl
   by_cases hnl : n = go!"lease"
   · subst hnl
-    rw [GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert, hl]
+    rw [GMap.lookup_insert, hl]
     have hs := restLeasesWith_lease_isSome f ids
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))
       (by rw [restModel_lease]; rfl)
@@ -82,10 +82,7 @@ theorem snap_bkG (M : auth.AuthMode) (γr : ReadNames) (P : backend.BParams) (D 
     | some v => rfl
   · rw [restLeasesWith_lookup_other _ _ _ n (fun h => hnl (h.symm.trans e))]
     rw [h0]
-    by_cases hna : n = go!"alarm"
-    · subst hna; rw [GMap.lookup_insert, GMap.lookup_insert]
-    · rw [GMap.lookup_insert_ne _ _ (Ne.symm hna), GMap.lookup_insert_ne _ _ (Ne.symm hna),
-        GMap.lookup_insert_ne _ _ (Ne.symm hnl), GMap.lookup_insert_ne _ _ (Ne.symm hnl)]
+    rw [GMap.lookup_insert_ne _ _ (Ne.symm hnl), GMap.lookup_insert_ne _ _ (Ne.symm hnl)]
 
 end snapLeases
 
@@ -162,8 +159,8 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     (hbkG : ∀ n, membership.clusterBkts n ∨ restSet E.authMode n →
       (apply.restLeasesWith f (srvIds E (appliedTableM γr A').ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))).bk.lookup n =
-      (<[go!"alarm" := ∅]> (<[go!"lease" := ((backend.rbData d.P D).lookup go!"lease").getD ∅]>
-        (backend.rbData d.P D))).lookup n)
+      (<[go!"lease" := ((backend.rbData d.P D).lookup go!"lease").getD ∅]>
+        (backend.rbData d.P D)).lookup n)
     (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f ∧ leaseTTLsMt E.mt (appliedTableM γr A') f)
     (hreqT : E.lg = true → ∀ p ∈ appliedTableM γr A', ∃ x ∈ recs, x.1 = p.1 ∧ reqOf x.1 = p.2)
     -- (D1, 2026-12-14; ledger "Amendment D1 specSnapM") the server's CI pair predicate, hook predicate, the old and the
@@ -177,13 +174,13 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     (hTMc : tmClaimLaw (GF := GF) TMn := by exact metaTMR_claimLaw _) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr (CIP := CIP) (HkS := HkS) (TMs := TMo) ∗
-      alarmApplyOk al (· = []) ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
+      alarmApplyOk al CorruptionCheck.noSpaceOnly ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
       lease.lessorCfg lp ∗
       -- (#90 pg57 (3)) the lessor's minimum TTL, the cluster's (`snap_backendOptsOk`'s)
       lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
       (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
       lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗ srvLessorAddr s ↦□ lease.lessorIface lp ∗
-      srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al (· = []) ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
+      srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al CorruptionCheck.noSpaceOnly ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
       srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl ∗ srvKVAddr s ↦□ E.kv ∗
       srvWTPool E γp ∗ srvGrantIf E ∗
       snapWalkPost s ep sv γ ci E ρ γr d D A A' x ss (config.backendPathOf cfg.DataDir') hk γt γn t c rs idm lp al ast cl memI
@@ -255,17 +252,14 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   icases Hf5 with ⟨-, -, -, -, -, %Henv5, -⟩
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix5⟩ := Henv5
   ihave #HnewBe := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HB
-  iunfold alarmApplyOk at HalA
-  icases HalA with ⟨%hann, -⟩
-  ihave #HalPkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm $$ []
-  · iPkgInit
   ihave #Hbo' := snap_backendOptsOk (γL := γL) (Ch := srvApi.srvChan (snapγ γ π0 d'.γB) ρ.lw) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
     s γ ci TM E ρ γr π0 d'.γB d.P d' (mvcc.api.mvccW d'.gx) g opts' lg al ast lp cl rfl hgnn
     (by rw [hP']; exact hlp) (by rw [hP']; exact ⟨hmbd, hclb⟩)
     ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ (fun _ => iprop(True)) TMn hfix5
     (srvLink γr.raft.raft ρ.lw) (lkMoveK_srvLink (snapγ γ π0 d'.γB) γr.raft.raft ρ.lw) (CIP := CIP) (HkS := HkS) (TMs := TMo) $$ []
   · iframe #
-    iapply snap_isAlarmStoreNoRW hAG al hann $$ [$HalPkg $HisAl]
+    iapply snap_isAlarmStore false E.authMode al ast lp cl d' (mvcc.api.mvccW d'.gx) _ g hgnn (by rw [hP']; exact halb) (fun _ => iprop(True))
+    iframe #
   -- step 4: the applier state
   -- (P6.2) the new applier at `E'`, and the auth part of the row there, by the mode (`kvAuthM_snap`)
   -- (the claim tie's ghost) the lease-primary applier's context at the new environment, from the server's view

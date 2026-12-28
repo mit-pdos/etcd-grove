@@ -137,12 +137,12 @@ theorem snapImage_clusterVerIn {γr : ReadNames} {d : mvcc.KBReal} {D : backend.
   rw [hcatch] at h
   refine apply.clusterVerIn_congr ?_ h
   have e := H.hA'.1 go!"cluster" (by unfold auth.authBkts; decide)
-  rw [e, GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide)]
+  rw [e, GMap.lookup_insert_ne _ _ (by decide)]
 
 /-- **`snapRecv_imageOn` inside the window** (R2d'a task 4): at an image `r0` with the model's ids. -/
 theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i ai : w64)
     (D : backend.Data) (d : mvcc.KBReal) (A : List EntryModel) (x : apply.ApplyKV) (cl : Loc)
-    (H : IProp GF) (sa : auth.AuthState) (_hkb : E.BkTie = srvBkTie d)
+    (H : apply.RestM → IProp GF) (sa : auth.AuthState) (_hkb : E.BkTie = srvBkTie d)
     (hraft : γr.raft = ⟨γ, [], W64 0⟩) (hc0 : γr.kv.c0 = W64 0)
     (hch : γr.kv.ch0 = apply.alarmChain true false false) (hlog0 : γr.kv.log0 = [[], []])
     (hai : uint.Z ai = uint.Z γr.raft.ai0 + A.length) (hi : uint.Z ai < uint.Z i)
@@ -317,7 +317,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
       exact hlive k id hk
     hmetaI := by obtain ⟨t, ht⟩ := htm; exact ⟨t, hci, ht⟩
     hlease := imageLeasesAtT_of_NAL d hrest'
-    halarm := image_alarmNAL d hrest'
+    halarm := by have h := image_alarmNAL d hrest'; rwa [hpre0, List.nil_append] at h
     hauthI := authBucketsAt_rbData d D _ hauth
     hmemb := image_membBucketsNAL d hrest'
     himg := clusterImageOk_of_NAL d _ hrest' Himg
@@ -354,16 +354,22 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- (restart S6a, 2026-11-13) **The disk snapshot's directory, from the snapshot path's bundle**: the
 bundle's storage over its snapshotter, the member's directory invariant at the removal counter
 `γm` (`snapRmM`). -/
-theorem srvSnapDir_of_RO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) :
-    srvSnapRO (GF := GF) s ci E γr γm ⊢ srvSnapDir s γm := by
-  iintro #Hro
+theorem srvSnapDir_of_RO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) (id : w64) :
+    srvMemberIDAddr s ↦□ id ∗ srvSnapRO (GF := GF) s ci E γr γm ⊢ srvSnapDir γr.raft.raft id s γm := by
+  iintro ⟨#Hmid, #Hro⟩
   iunfold srvSnapRO at Hro
   icases Hro with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d, %Hp,
     #HL, #Hzl, #HD, #HF, #HFg, #Hvo, #HQ, #HW, #HSs, #HSi, #HH, #HHi, #HSt, #HM, #Hinv,
     -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hsws⟩
+  icombine Hmid HM gives %hidm
+  subst hidm
+  obtain ⟨-, -, -, hsl, -⟩ := Hp
   iunfold srvSnapDir
   iexists stp, ss, config.snapDirOf cfg.DataDir', γd, srvImageM γr.raft.raft, snapRmM γm
+  iunfold rnSnapInv
   iframe HSt HSi Hinv Hsws
+  isplitr
+  · ipureintro; exact hsl
   iintro !> %j #Hj
   iunfold snapRmM
   iexact Hj

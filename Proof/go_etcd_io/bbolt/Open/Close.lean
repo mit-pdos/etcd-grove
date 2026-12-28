@@ -6,12 +6,17 @@ mapped (`DB.munmap.spec_none`: `munmap(db)` returns at once, `invalidate` clears
 -/
 module
 
+public import Proof.AbstractBullets
 public import Proof.go_etcd_io.bbolt.Mmap.Munmap
 public import Spec.os.File__Close
 public import Spec.os.File__Fd
 public import Spec.syscall.Flock
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6.1% of this module's CPU (2026-12-24; notes/STATUS.md, "Build performance (2026-12-24)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 set_option linter.unusedSimpArgs false

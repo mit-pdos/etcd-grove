@@ -2541,6 +2541,9 @@ through `W`).
 
 ## Leasing: the protocol as a premise on the history
 
+**Superseded 2026-12-24** by "Leasing: the protocol is an invariant" (at the end): no deployment meets the premise `LeasingProtocol`, and
+it is removed. What is said below of the keyspace, `WithIgnoreLease` and the lease-expiry window still holds.
+
 **2026-10-10 · proposed** (units 1 and 2 of `client/v3/leasing`; the premise's form, the holder's
 writes and the cache's lock decided here, for review)
 
@@ -44885,6 +44888,7 @@ premise added. Schemas in `TYPES_ETCD` (`PbSchemaEtcd.lean` regenerated); each t
 
 ## The process environment is the Linux extension's state, not core GooseLang's (2026-12-04 · Upamanyu's ruling via coordinator-E on #80 · branch `issue80-env-fsext`)
 
+**Superseded in part (2026-12-24):** `OsState.env` is now defined from a list, `OsState.environ` ("One launch environment").
 **Supersedes** the core-state choice of env80 (2026-12-02, Perennial `3d7ac3016`: `state.env`, the step `GetEnv`,
 `Crash.env`, `goose_env`/`goEnv` and the adequacy theorems' `goose_env = σ.env`). Upamanyu: "I don't want GetEnvS to
 be added to core GooseLang. It's part of an OS-specific extension"; then: no new extension, the environment goes in
@@ -44911,7 +44915,8 @@ be added to core GooseLang. It's part of an OS-specific extension"; then: no new
   them take them as binders (`Verify`, the backend's `Validate*`, bbolt's `Verify`, the package initializers whose
   closure calls `os.Getenv`: `etc/gen-init.py`'s `vars`). Premises that only pass a fact about the environment along
   (`EtcdVerifyOff`, in 88 files) are over every registration (`Fs.EnvAll`; all registrations agree, `fsEnv_indep`), so
-  they take no binder.
+  they take no binder. (Superseded 2026-12-25, `p2-su-envis`, proposed: `Fs.EnvIs`, some registration. `EnvAll` holds for free where the
+  extension is registered at another interpretation, `Proof/net/http/EnvAllFree.lean`.)
 - **Not done here.** `crypto.fips140.godebugFips140` stays opaque (Go's runtime reads `GODEBUG` without `Getenv`; its
   docstring now says the environment lives in an OS extension). `OsFs` gets nothing (retired with #87).
 
@@ -46034,3 +46039,378 @@ The trust base is unchanged (no axiom, no `sorry`; the baselines match).
 **Landed with package E** (`d4-s102-bland/2026-12-22`, the packages of #102 item 6 that need no change of etcd). Both changed the
 start laws and `readyForServe` (`MainLoggerRunB.lean`): they take `wt` and return `srvReadyBoot`, so after `MainLogger`'s receive on
 `ReadyNotify()` a started member's row is at its `wt` and the caller has `srvBootApplied`.
+
+## The contract of a `net.Listener` value and its connections (2026-12-24, real start-up, `p2-su-lis`)
+
+**Context.** `embed` serves on wrapped listeners (cmux over a timeout listener over a keep-alive listener over the
+`*net.TCPListener`). The http and grpc servers' trusted `Serve` specs do not cover such a value, and a spec cannot name
+every wrapper.
+
+**Decision.** `Proof/net/ListenerOk.lean`: `lisServe l C`, the exclusive right to serve the listener value `l`, whose
+`Accept` gives connections meeting `C`; `netAccepted la P Q`, the `C` of a network listener; `connOk`, the methods of
+one connection. No premise names a type: an optional method is absent, or behaves as stated (`connOptOk`).
+* The reader's state `Rd` is an index of `connOk` with a law (what was read was sent by the protocol), not the
+  extension's own token, so a wrapper that has read ahead keeps the bytes in its own `Rd`.
+* `Read` returns bytes and `nil`, or no byte and an error. That is what the net extension gives, and what a replaying
+  reader needs.
+* Closing is persistent (`lisClosable`), apart from the right to serve, so any thread may close a listener that is
+  being served (as #102's `Serve` change needs).
+* `lisServe` is sealed, as `netListenerServe` is and for its reason (`Proof/net/ListenerServe.lean`): a server is claimed
+  safe only if no other thread accepts, and whoever sees the body can keep a way to accept. The TCP listener's `Accept`
+  takes an exclusive token. The files that build it (`etc/import-all.txt`): the TCP law and the wrappers' constructors.
+  Both rights start from the same `netListenerOpen` (`netListenerOpen_share`, `netListenerOpen_lisServe`); there is no
+  law from `netListenerServe` to `lisServe` yet.
+* The keep-alive listener needs its inner connections to be `*net.TCPConn`s (`tcpAccepted`), since it asserts the type.
+  Every other wrapper takes any `C` of the form `netAccepted`.
+
+**Proved.** The `*net.TCPListener` meets it (`netListenerOpenOn_lisServe`), and so do the keep-alive, limited and timeout
+listeners of `client/pkg/v3/transport` over a listener that does (`etc/gen-link.py --transport`).
+**Open.** `newListener.spec` covers no timeout and no socket option; the peer port's timeout goes through
+`(*net.ListenConfig).Listen`, which the net model does not have. The two `Serve` axioms are not restated yet. cmux's `HTTP1` needed `bufio`'s `Reader.ReadLine` and
+`http.ParseHTTPVersion` with bodies (`Code/bufio.toml`, `Code/net/http.toml`, with `strings` and `strconv` imported);
+done 2026-12-25, below.
+
+## cmux: a mux's phases, its matchers and the bytes they read (2026-12-24, real start-up, `p2-su-lis`)
+
+**Context.** `embed` serves its peer port on `Match(Any())` and its client port on `Match(HTTP1())` and `Match(HTTP2())` of
+a `cmux.New(l)`. `Match` and `Serve` run in one goroutine or two, the servers in others, and any of them closes `l`.
+
+**Decision** (`Proof/github_com/soheilhy/cmux/Defs.lean`).
+* Two phases: `muxOpen m l la P Q`, exclusive, which `Match` takes and returns; `muxOpen_start` turns it into the right to call
+  `Serve` once (`muxServe`) and `muxClosable`, persistent. `Match` writes `m.sls` without the mutex, so it cannot overlap `Serve`.
+* A matcher is specified over any reader (`connReadOk r S`), with `V`, what is known of the bytes a client sends, and `M`, what
+  a match shows of those it read. The listener `Match` returns meets the listener contract (`lisServe`, `lisClosable`) for
+  `muxAccepted la P Q M`, which implies `netAccepted`.
+* What clients send is `sentOk la P V`, a premise of `Match` on the protocol `P`; `Any` and `HTTP2` need none. For `HTTP1`,
+  `V` is `prefaceOk` (a prefix of the HTTP/2 preface, or starting with it) and `M` is `False`: its listener gives no connection.
+* The replaying reader `bufferedReader` is one more `Rd` of the connection contract (`sniffRd`): what it returned is a prefix of
+  what the source did, so the law of `connReadLaw` carries over.
+* The channel of a mux listener is closed only by who holds `entryClose`, after the wait group has given back every token of
+  `ownTokAuth γs`: no goroutine sends on a closed channel.
+
+**Proved.** Every function `embed` reaches (`cmux/Link.lean`, `etc/gen-link.py --cmux`; `HTTP1` in `cmux/HTTP1Linked.lean`). `cMux.Serve`, `cMux.serve`,
+`MuxConn.Read` and `bufferedReader.Read` have the spec of `bytes.Buffer.Cap` as a hypothesis: Perennial does not translate it (until its pin `9d4e66fab`, 2026-12-25; proved since).
+**Open.** `HandleError` and `SetReadTimeout` have no spec; `embed` calls neither.
+**`HTTP1`** (2026-12-25, `p2-su-http1`). Its statement did not change. The proof is over the bodies of `ReadLine`, `ReadSlice`, `fill` and
+`ParseHTTPVersion`, with `bytes.IndexByte`'s spec as a hypothesis (not translated by Perennial until its pin `9d4e66fab`, 2026-12-25; proved since, so the hypothesis is gone). It needs a configuration change
+(`Code/bufio.toml`, `Code/net/http.toml`), and `bufio`'s package fact to say what `ErrBufferFull` holds: `ReadLine` compares with it always.
+No way was found to translate the two functions without moving axiom rows: a package has one `Assumptions` class, every translated
+function is a field of it, and every axiom that takes the class changes meaning. A part with its own translation of the package
+declares the same Lean names, so the main tree's `cmux` could not import it.
+`ReadSlice` lends a piece of the reader's buffer (`bufio.ownBufReaderLent`, `Proof/bufio/Lent.lean`), which `ReadLine` gives as a wand.
+
+## The kube workload: the counters' sum is a log of numbered requests (2026-12-24 · #102 item 15, branch `d4-kube-proof/2026-12-24`)
+
+`RunKube` (`examples/etcd/dist/client/kube.go`, kind 22) lets four clients increment and delete shared counters with
+client/v3/kubernetes' `OptimisticPut` and `OptimisticDelete`, and checks what `List`, its pages, `Count` and `Get` at a
+revision return against a tally of what the requests did.
+
+* **The invariant is a log of requests, not a relation between the tally and the store.** Each request is numbered when it
+  is made, with the change it would make to the sum. The store logs the numbers of those that take effect; a client records
+  how each of its requests ended (applied, refused, failed). With none in flight, the log has every applied request, no
+  refused one and some of the failed ones, so `up - down - maybeDown <= sum <= up + maybeUp - down` (`Ledger.bounds`,
+  `client/KubeModel.lean`). A failed request that lands later, even during `kubeCheck`, needs no case of its own.
+* **What a read learns is persistent** (`kubeSnap`: lower bounds of the requests and of the log), because a read's callback
+  under the shared KV (`kvPfx_readAuH`) is persistent and cannot open another invariant.
+* **The tally between rounds.** `kubeCheck` reads the tally's fields without its mutex, after `wg.Wait`. Each round has an
+  invariant of its own (`isKubeRound`) with the fields or what was given for them; a step has a quarter of its share, given
+  back through the wait group (`client/KubeJoin.lean`, on `sync.tokJoinLS`), and all four take the fields out. The mutex
+  holds only a token, so no fact of `sync.Mutex`'s implementation is needed.
+* **`kubernetes.Client.Count` has a spec** (`specV`, at an abstract view of the KV, as `Get`'s and `List`'s), proved.
+* **`kvPfx_au1HL`** generalizes `kvPfx_au1H` by a lower bound of the changes that the write's state extends (as
+  `kvPfxP_au1HE`); `kvPfx_au1H` is its case `[]`, the statement unchanged.
+* **The deployment**: `Workload.kube` is of class P (it writes keys, needs no sole writer, grants no lease, has no client
+  machine); its share is mirror's shape at `op/`, with the start's store without key-values. Kind 18 has an empty name
+  in Go (`kindNames`), so `kindKnown` excludes it.
+## Leasing: the KV premise by transaction shape, and a right to send (2026-12-24 · #102 item 14 (C), branch `zp3-leaseC-right/2026-12-24`)
+
+**Problem.** Leasing's specs took a KV that commits any transaction (`isEtcdTxnKVO`). The deployed KV
+keeps an invariant of its history, so it commits only some transactions, some of them only for one
+client.
+
+**The KV.** `isEtcdTxnKVR kv pfx R` takes a resource per transaction: `R t Φ` (`TxnRight`) lets `t` be
+sent once and gives `Φ r s` if it is answered at `r` on the state `s`; an error gives nothing back,
+since the transaction may still commit. `isEtcdTxnKVOn kv pfx P` (the transactions satisfying `P`) is
+the case `shapeRight P`, and `isEtcdTxnKVO` is `P := True`, so its other users are unchanged. A shape
+alone is not enough: the guard `create(pfx k) < g` is legal for anyone at some `g`, so "one writer per
+leased key" is not a property of the transaction.
+
+**Leasing.** The shapes are in `InvLeasingShapes.lean`, a constructor of `leasingTxn` per place the Go
+code commits. `NewKV` takes `R` and asks that anyone have it for what leasing sends of its own
+(`leasingOwn`: `acquire`, `rescind`, `revoke` with a get). Every writing method takes its caller's
+right to what it sends:
+
+* `Put`, `Delete` (and `Do` of them): `lkvSends lkv T`, anyone may send the transactions `T`, with
+  `T` the method's own (`keyWrites`, `deleteWrites`). It is persistent: `put` sends its write twice if
+  the first reply is an error (`tryModifyOp`, then `revoke`; `issues/leasing-put-retried-after-error.md`,
+  branch `zp3-scw14/2026-12-24`), so a right that an error uses up cannot serve it.
+* `Commit` (and `serverTxn`, `Do` of a transaction): `commitRight lkv γ pfx K F b I Q`. `I` gives the
+  right to whatever `serverTxn` sends for `b`; if the guards hold, `Q r s` comes back, and if they do
+  not, or the cache answered, `I` does.
+
+**Token and right meet in the guard's revision** (`tokGuard γ K F k g`): the shapes hold only guards
+that the caller's tokens allow, `guardRev (F k) g`, so `g ≤ 1` on a key whose token says `none`. A
+client that caches nothing of a leased key then needs no right to it: its write commits only if there
+is no lease record. This serves every attempt of the loops, since an attempt leaves the entry or evicts
+it (`tokGuard_set`). The guard loops state this one fact for every operation (`guardsOp`), which gives
+what the guards say of the state (`toksNamed_of`).
+
+`LeasingWrites γ pfx U` (`InvLeasingWrites.lean`; as `ContenderWrites` for the lock and election recipes)
+says that every shape keeps `γ.W`, the user's writes being those `U` admits (`keyWrites.leasing`,
+`deleteWrites.leasing`, `isServerTxnOf.leasing` put a method's transactions in `leasingTxn pfx U`). It
+holds for a KV that accepts everything (`of_writable`), and for "each revision puts at most one key of
+`P`" if the user's transactions put at most one (`of_onePut`). `leasingTxn_commitMode` (`CommitModeLinked.lean`): if they name no
+lease, every shape is in a class the deployed `Commit` serves (`kmCommitMode`).
+
+**Rejected.** The admitted writes `adm` as a ghost name fixed by `NewKV` (the first version): two
+clients of one KV differ in what they may send, and a method's caller knows its own write. A separate
+premise per call site in `isLeasingKV`: the client would prove six triples about one method.
+
+**What is left.** The instance at the deployed KV: "Leasing: a deployed client", below.
+
+## Leasing: a token per key
+
+2026-12-24, `zp3-leaseAB/2026-12-24` (#102 item 14, steps A and B). The leasing KV's specs said what its cache *may* hold:
+`getCached` allowed any entry ever in the cache, and `commitToCache` said nothing of the cache. Now a caller owns the keys it uses.
+
+* **`leasingToks γ K F`** owns the tracked keys satisfying `K`; `F k` is the value of `k`'s cached entry (`LeaseVal`), or `none`. The
+  tracked keys are the `ks` that the caller gives `NewKV`; a key outside them needs no token and gets no promise, so `ks = []` is the old specs.
+  Every function that may change the entry of a tracked key takes its token and returns it at the new value. The monitors evict without
+  it, so the token says "if the key has an entry, it is this one" (`KeyOk`), and a function may return `none`.
+* **`entryExact`** speaks of the entry's own header revision, and only if the lease record is in etcd there. Rejected: exact "now", or
+  exact while the session lives. Both are false: `issues/leasing-expired-session-stale-get`, `leasing-stale-entry-after-reset`,
+  `leasing-rescind-after-reacquire` leave an entry whose record is gone.
+* **`leaseQuiet pfx k a b`** (no change of `k` in `(a, b]` while its lease record was there) is what the laws ask of the history, in place of
+  `LeasingProtocol`. That premise gives etcd's state at every later revision, and one writer per revision, so no deployment provides
+  it (step D's finding). The ledger gives `leaseQuiet` (`leaseHolder_quiet`).
+* **`Tracked`** excludes the puts whose record `Update` gets wrong (`issues/leasing-update-stale`), and is a premise of the law, not of `Commit`.
+* **Not strengthened**: `eval`. A transaction answered from the cache says what it read of some state of the cache, not of the caller's tokens.
+
+## Leasing: the KV state is built from its log, and a watch that tells its position (2026-12-24 · #102 item 14 E, F, branch `zp3-leaseEF/2026-12-24`)
+
+**The adapter's state** (`client.kmInv`) now also holds `KMStateOk σ`: the state is `kvStateOf` of its log and leases, and
+no lease has id `0`. Every operation keeps it and a deployment starts with it (`bootSt_kmOk`). Without it a proof about
+the changes said nothing about which records exist, and a revocation deletes records. `km_write_au_ok` and
+`kv_txn_commit_km_mode_ok` give it to the caller's obligation on `γ.W`; the earlier laws are corollaries.
+
+**Data keys carry no lease** (E) is a property of the changes, `LeasedUnder P` (`LogShape.lean`, any set `P` of keys),
+kept by every operation that names a lease only on keys of `P`; then revoking a lease leaves the other keys' records as
+they are (`revoke_other`). For leasing it is `leasingLog pfx` (`leasing/InvLeaseRecords.lean`). It is false if a user of
+the leasing KV puts a data key with a lease, which etcd accepts: a condition on the user's writes, not a fact.
+
+**The watch** (F): `isLeasingClient` took `isEtcdRangeWatcher w []`, which the real client does not meet: a watch of `""` is
+served as `"\x00"`, one from revision `0` starts at a revision the caller does not know. `client.isCursorWatcher` asks a
+non-empty key and `rev ≥ 1`, and promises what `waitRescind` and `monitorLease` use: each response carries the position
+before and after it, and its events are changes of etcd's state. The old contract implies it (`isCursorWatcher_of_range`),
+the client of `clientv3.New` meets it (`cursorWatcher_of_new`), and the recipes' `isQueueWatcher` follows from it.
+
+## The KV adapter with an application's resource (2026-12-24 · #102 item 14 D, branch `zp3-kmres/2026-12-24`)
+
+**Problem.** The adapter's invariant `client.kmInv γ` keeps a pure predicate `γ.W` of etcd's changes. "Only this client
+changes the key" is not pure: two clients can send the same transaction, and only ghost state tells them apart.
+
+**Decision.** `client.kmInvR γ R` (`KMRes.lean`): the same invariant holding also `R L`, a resource over the log `L`. A
+write takes an update from `R L` to `R` of the log after it (`kmR_write_au`), with the state and its laws (`KMStateOk`, `γ.W`)
+at hand. `R` does not know the KV's state beyond the log, so a revocation is told to it as any other change
+(`kvLeaseRight_of_kmR`). `kmInvR_alloc_half` allocates it from half of the log's ghost variable.
+
+**Reading does not depend on it.** `kmReads γ`, persistent, says that etcd's log can be looked at and its lower bounds taken;
+`kmInv` and `kmInvR` both give it. `Get`, the cursor watch and a `Commit` whose caller brings the update are proved over
+`kmReads` (`kv_get_reads`, `isCursorWatcher_of_reads`, `kv_txn_commit_reads`); the theorems over `kmInv` are corollaries with
+their old statements.
+
+**Rejected.** A separate invariant beside `kmInv` that holds `R`: a write would open both, and the second does not see that the
+log moved. `R` as a parameter of `kmInv` itself: every user of the adapter would change, for `R := True`.
+
+## STM: the commit's update runs when etcd runs it (2026-12-24, branch `zp3-stmspec/2026-12-24`)
+
+**The defect.** `NewSTM.spec` said what the committed attempt did only when `NewSTM` returned `nil`, and nothing on an error.
+But an attempt can commit and its reply be lost: a caller that keeps an invariant of etcd's current key-values could not keep it,
+and a client over such a KV had to be told that a transaction keeps the invariant from *every* state (`hkeep` of
+`kv_txn_commit_km_mode`), which is false of a transaction that relies on what it read.
+
+**The form.** The caller hands `NewSTM` (through `runSTM` and both `commit`s) an atomic update, run at the instant etcd commits:
+
+* `etcdUpdate V Pre step Post` (`concurrency/InvTxnUpdate.lean`): from `Pre`, open what the client lets its callers own of the
+  current state (`V.own x`), and either give it back for `Pre` or step it by `step` for `Post`. The abort side returns `Pre`, not
+  the update: a transaction whose comparisons fail runs and changes nothing, and the next attempt, with another update, needs
+  `Pre`. A caller with an `AU` takes the `AU` as `Pre`.
+* `stmUpdate`: one update per attempt `st` with `Q st`, whose step is `stmStep`: `STMCommitted`, so (all levels but
+  `ReadCommitted`) the state agrees with the attempt's reads. `Pre` is owned, so one attempt runs the update.
+* The result: `Post st` if the committed attempt wrote, `Pre` if it did not; an error gives neither.
+
+**The client's side.** `isEtcdTxnKVU V` is `isEtcdTxnKV` with `Commit()` taking an update of `txnStep`. At that instant the client
+has no reply yet, so it gives no `etcdState` of the state it runs on, only `etcdHist`: positive mod revisions, and agreement with every
+`etcdState` the caller holds on a key and mod revision. For `etcdModelOfKV` this should follow from the log and `kvRoom` (`stateAt_modrev_det`,
+`stateAt_revInv`, revision `0` without changes) without `kvLogOk`, which that client has only from a reply; the instance is not proved here.
+The gets of the transaction are restricted to those the KV answers exactly (`getExact` at the transaction's revision).
+
+**The view `V`** (`EtcdView`) is the client's, not the caller's: the model `EtcdModel` has only the history, and which predicate a
+caller owns depends on the client. `EtcdView.blind` owns nothing, and any `isEtcdTxnKV` is an `isEtcdTxnKVU` at it
+(`isEtcdTxnKVU_of_txnKV`), so the previous `NewSTM` contract is a corollary (`stm_NewSTM_blind`), not a second proof. A view
+that only says `own s` for the state `s` would not have that instance (a caller owning nothing cannot name `s`), hence `shows`.
+
+**`txnRespAt`** says that the response is not nil: `commit` returns nil for a failed attempt, so a nil response of a successful one would
+make `runSTM` commit again; the earlier spec allowed it (`resp = null` said nothing), the new one cannot (`Pre` is gone).
+
+`SpecPlan`'s `NewSTM` (`etcdLent`, `effIn`) has the same shape with `Post = Pre`; it differs in that the update is given of the
+whole state.
+
+
+## Leasing: the protocol is an invariant (2026-12-24 · #102 item 14 D, branch `zp3-leasemodel/2026-12-24`)
+
+**Problem.** Leasing's results took `LeasingProtocol pfx h`. It gives etcd's state at every revision to come, and names one
+writer lease per revision for all keys. No deployed etcd provides either, so the results said nothing of a running system.
+
+**The ledger** (`InvLeaseLedger.lean`). `leaseR ℓ`, a resource over the log kept by the KV (`client.kmInvR`), and per tracked
+key `k` an exclusive `leaseHolder ℓ k n`: the right to change `k` while its lease record `pfx ++ k` is there, and the
+knowledge that no revision after `n` did (`quietLog`). `leaseR_step` is one theorem for every operation: it keeps the ledger,
+given the holders of the tracked keys it isn't free for. `opFree pfx k op` is syntactic: `op` leaves `k` alone, or writes it
+under a guard that holds only if there is no lease record (`g ≤ 1`). The guard with a larger `g` is legal for anyone who
+guesses it, so no condition on the transaction can replace the holder. A holder is of a *key*, not of a session: the
+client that owns it may lose its lease and take the key again.
+
+**The right to commit** (`InvLeaseRight.lean`). `ledgerRight ℓ P` is a `TxnRight`: the holders that `t` needs go in, and come
+back at the revision of the answer with `leaseQuiet` since their own last change (`leaseHeld`). What the cache's laws ask of
+the history (`leaseQuiet`, `InvLeaseExact.lean`) is thus a result, not a premise. A transaction that is free needs nothing
+(`ledgerRight_free`). `leaseHolder_quiet` gives the same for a state read later.
+
+**The results.** `leasing_leased_value_stable` and `leasing_revoked_protects` are restated over the ledger;
+`leasing_protocol_step` is new. `LeasingProtocol` and `leasing_cached_get_stable` are deleted (the latter is
+`leasing_entryExact_stable` with the ledger's `leaseQuiet`).
+
+**Rejected.** The holder as a pure fact in the adapter's `γ.W`: who sent a transaction is not in the log. Keeping the old
+theorems beside the new: their premise is met by nobody.
+
+**What is left.** The proof that the deployed client's `Commit` takes `ledgerRight`: `ledgerRight_write_au` is the write's
+update and `leaseHeld_of` (with `commit_rev_wrote`) what comes back. Done: "Leasing: a deployed client", below.
+
+## Leasing takes any context (2026-12-24 · #102 item 14, branch `zp3-leasectx/2026-12-24`)
+
+**Problem.** Every leasing spec that may reach `waitRescind` asked for `context.isCancelCtxCtx ctx cs`: the context is a
+`*cancelCtx` made by `WithCancel`. A `context.WithTimeout`'s is a `*timerCtx`, so no caller with a request timeout, the usual
+one, could use `Put`, `Delete`, `Do` or `Commit`. The premise dates from when Perennial's `WithCancel` had only that triple.
+
+**Now** they ask for `context.isContext` alone. The one use, `waitRescind`'s `WithCancel(ctx)`, is by Perennial's proved
+`wp_WithCancel_ctx`, for any `isContext` parent: a `*timerCtx` is one (`isContext_timerCtx_of`), and a parent already done
+cancels the child at once (`propagateCancel`). `NewKV` drops it of the client's own context the same way. Every premise is
+weaker, so the callers stay.
+
+**Kept.** `Election.Observe`'s and `lockerMutex.Lock`'s could drop it the same way (`NewSession.spec` has since: "Leasing: a
+deployed client").
+
+## STM: a deployed client, over an owner's prefix of the shared KV (2026-12-24, branch `zp3-stmlib/2026-12-24`)
+
+`etcd_dist.isEtcdSTMClient_of_new` (`examples/etcd/dist/PfxSTMClientLinked.lean`): a client `New` returned for endpoints of an auth-off
+cluster meets `isEtcdSTMClient` on a prefix of the shared KV that its caller owns (`kvPfxH`).
+
+- **The view** (`kvPfxView γ lm`): `own` is the owner's half of the prefix's current key-values, so a workload keeps the other
+  half's facts in an invariant of its own. The updates run with the shared KV's invariant open: that invariant's name (`"share"`) is out of the mask
+  (`kvPfxView_mask`: every other `kvClientN.@s` is in).
+- **etcd's past** is the shared history of the KV's changes: `etcdModelOfKV (pfxNames γk γh)`, whose predicates read a lower bound of `γh` and
+  nothing else. No adapter invariant (`kmInv`) and no allocation: `γh` is already there, the same for every client. There is no token of a
+  revision, which `isEtcdTxnKVU` does not promise.
+- **The update** (`kvPfx_txnAu`): the caller's update runs inside the KV's, and only if the transaction makes a revision; otherwise its abort side gives
+  `Pre` back at that instant. At that instant nothing says that the state is a well-formed small log's (`kvLogOk`, known from the
+  reply only), so `etcdHist` comes from the history's lower bound and its length (`etcdHist_of_changes`).
+- **A serializable read** is of a state the KV has been in (`kvPast`), hence of the shared history (`kvPfx_past`, with `kvInv`), at a positive
+  revision since the cluster's first log has one (`1 < log0.length`).
+
+## Leasing: a deployed client (2026-12-24 · #102 item 14, branch `zp3-leasedeploy/2026-12-24`)
+
+`etcd_dist_client.isLeasingEtcdClient_of_new` (`examples/etcd/dist/client/LeasingClientLinked.lean`): a client that `New` returned
+for endpoints of an auth-off cluster meets `NewKV`'s premise, over a KV that keeps the ledger (`kmInvR γ (leaseR ℓ)`), with the
+right `ledgerRight ℓ (leasingTxn ℓ.pfx U)`.
+
+* **The client's contract was one no client meets.** `isEtcdKV kv []` returned `kvGetResult`, which has a cell for every key of
+  etcd's state, and took keys-only gets (whose leases etcd clears) and serializable ones. Leasing now asks `isEtcdGetKV` and
+  `isEtcdDoKV`: gets that are exact and linearizable (`OpFull.getServed`), answered with the selected records (`kvGetAnswer`). Its
+  proofs used nothing more. `isEtcdKV` is unchanged for its other users.
+* **Starting a session** needs `Grant` and `KeepAlive`, not a lease client (`sessionStartClient`; `sessionRevokeReady` goes to the
+  session, for `Close`). `NewSession.spec` says so, with no `isCancelCtxCtx`, and `wp_proofStartOps` is now its proof.
+* **`Commit` with a right** (`kmTxnRight γ pfx R`, `isEtcdTxnKVR_of_right`): for each `R t Φ`, the KV's one write update, which gives
+  `Φ` at the state met; or, for a `t` that only reads, a read update. `kmTxnRight_ledger` and `kmTxnRight_reads` are its instances.
+* **Nested transactions** (`TxnServed.lean`): etcd evaluates a nested transaction's comparisons before the whole run, our model at the
+  state it meets. They agree if the nested transaction is the first operation of its list (`opsServed`), which leasing's is.
+
+**What is left.** (1) `hr`: no user's transaction is a single delete of a range. `deleteRangeRPC` sends a keys-only get, and
+`txnRespOwn` says a get's records have their leases, which etcd clears (`issues/etcd-range-keys-only-lease.md`). A contract with
+keys-only results would lift it. (2) `leasingUserOk`: users' transactions name no lease, are not nested, and put no key twice.
+(3) Closing a session needs a revocation permit, which this model does not issue (`etcdRevokeOk`).
+
+## The leasing workload (2026-12-24 · #102 item 14, branch `zp3-leasework/2026-12-24`)
+
+`examples/etcd/dist/client/leasing.go` (`Workload.leasing loops rounds`, kind 21): one leasing KV per client, two clients, each round
+on a key of its own (`ld/<loop>/<round>`): writes through the first, reads through its cache, and a check
+(`leasingCheck`) that panics if a cached answer disagrees with etcd while the lease record is there.
+
+- **The start names no invariant.** The machine gets `locksShare` (the members and the update half of the KV's history), as
+  Locks and Recipes do; `RunLeasing`'s own proof allocates `kmInvR γ (leaseR ℓ)`, the ledger `ℓ` over the workload's keys, finite and
+  known then. So the deployment's class, share and start arm say nothing of leasing's protocol.
+- **One owner per key.** A round owns `lwItem`: the key's holder in the ledger, the first client's token for it, and the
+  second's. The keys of different rounds differ (`ldKey_inj`), so the items are dealt out before the loops fork (`lwItems_deal`).
+- **What the check rests on.** `leaseHolder_quiet`: from the holder's revision to the check's, with the lease record there, nobody else
+  changed the key. A failed write loses the exact token and ends the round.
+- **`loops < 2 ^ 31`** in `RunLeasing.spec`: the wait group's counter. The deployment's `WellFormed` gives it (`wlPure`).
+- **The deployed client is a law** (`leasingClientLaw`, proved in `RunLeasingLinked.lean` from `isLeasingEtcdClient_of_new` and
+  `readTxnKV_of_new`), so `RunLeasing`'s proof imports no linked result.
+
+## One launch environment: `OsState.environ`, a list; `os.Getenv` and `os.Environ` both read it (2026-12-24 · coordinator-E 8028614146 · branch `p2-su-env/2026-12-24`)
+
+**Supersedes** one choice of "The process environment is the Linux extension's state": `OsState.env : GoString → GoString`,
+a function, which `os.Environ` could not read. `Environ` was unmodelled, and a translation of Go's body reads the package
+variable `envs`, whose model (`runtime_envs`) is an arbitrary list: a program that checks one against the other
+(etcd's `flags.SetFlagsFromEnv` and `verifyEnv`; the minimal one is `examples/osfs/envagree`) had an execution that panics.
+
+- **Semantics (trusted, `GooseLang/Ext/Fs/Impl.lean`).** `OsState.environ : List GoString`, the entries as `execve` was given
+  them; `OsState.env` is a definition, `envOf st.environ`: the text after the first `=` of the first entry with that
+  non-empty key (Go's `copyenv`). `EnvAtStep` (`EnvAt(i)`: the entry and whether there is one; no change) is a disjunct of
+  `FsStep` beside `GetenvStep`. `MachineCrash` keeps `environ`, so `env`. `TrustedCode/syscall.lean`: `envAt.impl`.
+- **What `Environ` returns is proved, not trusted.** The Go model (`models/syscall/model.go`) is Go's `copyenv` and `Environ`
+  over a copy read through `envAt`; `envList` (`Proof/syscall/EnvList.lean`) is its result: no empty entry, no entry whose key
+  an earlier entry has. Two corners of Go's rule: the empty key is a key there (of `=a`, `=b` only the first is listed)
+  though `Getenv("")` finds neither; an entry without `=` has no key, so it is listed as often as it occurs.
+- **Why `Environ` reads entry by entry, with no length operation:** the copy grows by `append`, whose semantics already
+  excludes a length of 2^63, so no premise bounds the list.
+- **What statements mean now.** No statement's text changes. `σ.env` was any function; it is now one that a finite list
+  induces: "" on all but finitely many keys, on "" and on keys containing `=`. The excluded environments cannot exist in Linux.
+  A premise `σ.env K = v` is satisfiable for the same `v` for every `K` the statements name. The adequacy theorems still
+  give a node `env = env` only; `Net.localStart_fsEnviron` gives `environ` at the start resource, for a proof that needs
+  a premise on the whole list.
+- **Rejected:** a second, unrelated list for `Environ` with a law tying it to `env` (two states for one fact); `Environ` as one
+  operation returning the list (it would put Go's `copyenv` in the trusted step, and allocate).
+
+## The quota workload: the right to disarm is one ghost token of the cluster (2026-12-24 · #102 item 16, branch `d4-quota-client/2026-12-24`)
+
+`RunQuota` (`examples/etcd/dist/client/quota.go`, kind 23) panics if a write succeeds, or the store changes, between an `AlarmList` that
+shows `NOSPACE` and its own first disarm; if an acknowledged put is lost; or if a `Get`, `Delete` or `Compact` is refused for lack of space.
+
+* **The tie to the log.** `KVNames.dar` names a one-shot fact: `disarmPend` (not spent, owned by the workload) or `disarmSent` (persistent).
+  The KV invariant keeps `disarmLogOk`: a log with a disarm entry has `disarmSent`. So while the workload holds `disarmPend`, an alarm listed at some
+  log is on at every later one, and no write that costs space fires (`DisarmRight.lean`, `alarmListed_noWrite`). A request to disarm needs
+  `disarmSent`; the start hands `disarmPend` to the quota workload only, and no other workload disarms.
+* **Three phases** (`QuotaWorkDefs.lean`, `quInv`): filling, frozen (the state at the listing, with half of its variable), recovering. A put's receipt
+  carries the phase it began in: one begun while frozen cannot have succeeded.
+* **A deployment has a quota of its own exactly with this workload** (`WellFormed` rule 8), since every other workload's writes must not be
+  refused. A plan with its workloads dropped (`Deployment.directPlan`, the direct Maintenance runs) therefore keeps the quota workload when the
+  deployment has a quota; nothing runs it.
+* **The store is compacted at the current revision**, so the start gives `cret = 0` to a quota deployment.
+
+## A message's `String()`: specs of ownership, and the method as a hypothesis (2026-12-28 · branch `zp3-textfmt-proofs/2026-12-28`)
+
+A generated `String()` runs over the protobuf model: `MessageStringOf` calls `prototext`'s `Format`, which calls the message's own
+generated `PbModelText` (`models/README.md`, "The text format").
+
+* **The text is not in any spec.** Its callers only log it, and protobuf-go chooses its spaces at random (`pbtext.Choose`). The
+  encoder's specs say who owns the buffer (`ownEncoder`), and `String` returns some string.
+* **The dispatch is generic in the type.** `Format`'s and `MessageStringOf`'s specs take the type's method set
+  (`go.typeSetContains T pbModelText`) and the method's own triple, with any pre and post. So one proof serves every message, and
+  the model's stuck branch is excluded by the type, not by a premise on the caller.
+* **Unknown fields need `ufWire`.** The real `marshalUnknown` panics on malformed ones, so `WriteUnknown` requires `WFields 10001`
+  (`wfields_of_ufWire`, from what `pbMsg` already holds). Its proof is by induction on the length, a group's body being shorter.
+* **`protoimpl`'s package fact is `X`'s address, not `nil`.** `X` is an empty struct, whose points-to says nothing else.
+* **`Choose` is never translated**: its Go body returns `false`. `etc/pbtext-choose-check.py` (in the gates) refuses any binding but
+  `internal.gomodel.Choose.impl`.
+* **A type's own specs and proofs are generated** (`etc/gen-pbtext-proofs.py`, from the translation's field list): `M.textRo l`
+  is every exported field, some value, read-only, and the unknown fields, well-formed (`WFields 10001`); it is persistent, so the methods give
+  nothing back. The `String` specs keep their callers' predicates and derive `textRo` (`RangeRequest.textRo_of_roC`).

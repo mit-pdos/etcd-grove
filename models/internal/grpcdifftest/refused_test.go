@@ -59,6 +59,12 @@ func refusedService(unary func(dec func(any) error) (any, error), stream grpc.St
 // TestRefusedUnary: a unary handler that calls dec again. The third dec decodes the smuggled message;
 // then it reads on for the end of the stream, which races with the stream's end by the first failure
 // (Canceled), so either outcome is allowed. grpc-go must show the smuggled one in some run.
+//
+// With the model's choices random the server may refuse a stream, which the client retries once
+// (transparently): a second refusal ends the call with Unavailable, or with a bare io.EOF if it arrives
+// before the request is written again. That is grpc-go's behavior (retryLocked returns the replayed
+// SendMsg's io.EOF as it is: nonissues/grpc-transparent-retry-spurious-eof.md, grpc/grpc-go#9443), which
+// the model keeps; no handler ran. The real server of this test refuses no stream.
 func TestRefusedUnary(t *testing.T) {
 	decs := make(chan []string, 1)
 	srv := grpc.NewServer(grpc.MaxRecvMsgSize(10))
@@ -67,13 +73,17 @@ func TestRefusedUnary(t *testing.T) {
 		return nil, status.Error(codes.Aborted, "refused")
 	}, nil), struct{}{})
 	cc := refusedDial(t, srv)
-	seen := 0
+	random := model && os.Getenv("GRPC_MODEL_CHOOSE") == "random"
+	seen, eofs := 0, 0
 	for i := 0; i < 200; i++ {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		err := cc.Invoke(ctx, "/Refused/Unary", wrapperspb.String(refusedMsg), new(wrapperspb.StringValue))
 		cancel()
-		if model && os.Getenv("GRPC_MODEL_CHOOSE") == "random" && status.Code(err) == codes.Unavailable {
-			continue // the model may refuse a stream (random choices)
+		if random && (err == io.EOF || status.Code(err) == codes.Unavailable) {
+			if err == io.EOF {
+				eofs++
+			}
+			continue // refused twice: no handler ran (one that did would leave its decs to the next call)
 		}
 		// the first failure's status ends the call, before the handler returns
 		wantStatus(t, err, codes.ResourceExhausted, "grpc: received message larger than max (15 vs. 10)")
@@ -89,7 +99,7 @@ func TestRefusedUnary(t *testing.T) {
 			t.Fatalf("dec: %q", got)
 		}
 	}
-	t.Logf("%d of 200 calls decoded a message never sent", seen)
+	t.Logf("%d of 200 calls decoded a message never sent; %d ended with a bare io.EOF", seen, eofs)
 	if seen == 0 {
 		t.Fatal("the smuggled message was never decoded")
 	}
@@ -99,7 +109,10 @@ const canceledText = `Canceled "context canceled"`
 
 // TestRefusedServerStream: the server's stream receives again after the refused message. The two next
 // receives read what is left of it. The first failure ends the stream (serverStream.RecvMsg writes its
-// status), so the client's next message, and then its end, race with that (Canceled).
+// status), so the client's next message, and then its end, race with that (Canceled). If the client
+// learns of the stream's end first, its second SendMsg returns io.EOF (grpc.ClientStream) and sends
+// nothing: the server must then see neither the message nor the client's end, and the client's RecvMsg
+// returns the status.
 func TestRefusedServerStream(t *testing.T) {
 	done := make(chan []string, 1)
 	srv := grpc.NewServer(grpc.MaxRecvMsgSize(10))
@@ -108,11 +121,15 @@ func TestRefusedServerStream(t *testing.T) {
 		return nil
 	}), struct{}{})
 	cs := refusedStream(t, srv)
-	for _, m := range []string{refusedMsg, "ok"} {
-		if err := cs.SendMsg(wrapperspb.String(m)); err != nil {
-			t.Fatal(err)
-		}
+	if err := cs.SendMsg(wrapperspb.String(refusedMsg)); err != nil {
+		t.Fatal(err)
 	}
+	err := cs.SendMsg(wrapperspb.String("ok"))
+	if err != nil && err != io.EOF {
+		t.Fatal(err)
+	}
+	sent := err == nil
+	t.Logf("second message sent: %v", sent)
 	if err := cs.CloseSend(); err != nil {
 		t.Fatal(err)
 	}
@@ -121,8 +138,13 @@ func TestRefusedServerStream(t *testing.T) {
 		t.Fatalf("got  %q\nwant %q", got, want)
 	}
 	for i, want := range []string{`message "ok"`, "error EOF"} {
-		if g := got[3+i]; g != canceledText && g != want {
-			t.Fatalf("got  %q", got)
+		if g := got[3+i]; g != canceledText && (!sent || g != want) {
+			t.Fatalf("got  %q (second message sent: %v)", got, sent)
+		}
+	}
+	if !sent {
+		if got := receives(1, cs.RecvMsg); got[0] != tooLarge {
+			t.Fatalf("the client's status: %q", got)
 		}
 	}
 }

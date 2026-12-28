@@ -1,0 +1,4 @@
+# (real start-up, 2026-12-24) in etcdmain's import closure for its package initializer only (notes/real-startup-plan.md):
+# aliases of the standard library's `context` (`Canceled`, `DeadlineExceeded`: its variables' values).
+translate = ["*"]
+imports = ["*"]

@@ -234,10 +234,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- Install the history property on the initial KV state. -/
-theorem fenceInv_alloc (γk : KVNames) (σ : KVState) (h : σ.changes = [[]]) :
+theorem fenceInv_alloc (γk : KVNames) (σ : KVState) (h : σ.changes = [[]])
+    (hs : KMStateOk σ) :
     etcdKV (GF := GF) γk σ ⊢ |={⊤}=> ∃ γ : KMNames,
       ⌜γ.kv = γk ∧ γ.W = onePutLog P⌝ ∗ kmInv γ ∗ monoListLbOwn γ.ch σ.changes :=
-  kmInv_alloc γk σ (onePutLog P) (by rw [h]; exact onePutLog_init P)
+  kmInv_alloc γk σ (onePutLog P) (by rw [h]; exact onePutLog_init P) hs
 
 /-- The atomic update for each permitted writer. This uses the per-operation
 adapter because arbitrary transactions can put several keys at once. -/

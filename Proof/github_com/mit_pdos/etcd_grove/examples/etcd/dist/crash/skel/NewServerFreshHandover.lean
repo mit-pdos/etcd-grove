@@ -609,7 +609,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     iexists memberNet (hG := hG) c.net (dirD d) c.γ c.γk
     isplitr
     · iexact Hpeers
-    iexact Hnp
+    iapply noProxyEnv_http $$ Hnp
   -- (#90 pg13) at the mode `none` no registration right (as `CompFirst.compCodeRows_first`)
   ihave Hspn := spWand_vac (GF := etcdDistGF) (γk := ρ.rd.kv) (memberIdD d i) (ρ.rd.kv.lm = .revocable)
     (by rw [hlmρ]; exact fun h => nomatch h)
@@ -676,7 +676,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
         (etcdstart.memberLtOk_of_kvCongr hcg hlt).2) (by rw [hvsγ]; exact Hbc)
       (memberCfg_tokenOk _ _ _ _ _ _)
       (lease.bootCfg_of_run hslg)
-      (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩
+      (bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩
       HwbN hClId.1 hClId.2 hCfgOk (hDn _) HbFok hidG.symm (by rw [htok]; exact hctxs.symm)
       (by rw [htok]; exact hdir.symm) Hmem0)
     $$ [Hγa' Hlh Hls Htok Hws Hds Hbpre Hth Hts Hreg Hnboot Hsh Hwt Hspn Hkvs Hcok2 Hrev Hrdn Hlw HilFlag]
@@ -736,10 +736,8 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
       · iapply (hPinF ⟨fl, lctx, nh, gs, th, cr⟩ γds γf); iexact HPf
       iapply (hRecv ⟨fl, lctx, nh, gs, th, cr⟩ γr γw γds γc γmt γma γp γst γf hRows') $$ Hmi Hpf Hav HdsO
     isplitr
-    · ipureintro; exact Henv.underQuota
-    isplitr
     · ipureintro; exact Henv.disk
-    ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
+    ipureintro; exact (bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl).1
   -- On success package the common built row at the seam chosen by handover.
   iintro !> %srv %err Hres
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %i0, %h, %D, %HE, #HddSrv,
@@ -749,9 +747,9 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     ileft
     iframe Htok
     ipureintro; exact Hse.2
-  -- (#99 boot6) the corruption checks' resources, from the post's raw materials and serving stock
+  -- (#99 boot6) the corruption checks' resources, from the post's raw materials and the stop's keep
   -- (`srvCorruptRes_initCheck`, as the X04 arm): the running monitors' for the row, and the initial check, which
-  -- borrows a store token from the stock and gives it back before the row is built (valid at either `Exist` answer)
+  -- borrows a store token from the keep and gives it back before the row is built (valid at either `Exist` answer)
   have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
     ⟨by rw [hraft], by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog]⟩
   icases (BI.persistent_entails_left (lease.srvInv_peerRt srv E _)) $$ Hli with ⟨Hli, #Hprt⟩
@@ -771,8 +769,10 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     iapply (CorruptionCheck.peerDirOk_of_addrs _ (dirD d) rfl Hdok)
     iexact Hpao
   icases CorruptionCheck.srvCorruptRes_initCheck (hCL ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
-      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf $$ [Hraw Hstk] with ⟨Hcres, Hic⟩
-  · iframe Hcf Hraw Hstk
+      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf
+      (srvStop.keepL_borrow (hCL ⟨fl, lctx, nh, gs, th, cr⟩).1.2.2.2.2.2.2 _ _ _ _ _ _)
+      $$ [Hraw] Hkeep with ⟨Hcres, Hic⟩
+  · iframe Hcf Hraw
   have hLv : srvLevels (GF := etcdDistGF) := by
     unfold srvLevels; rw [h3]; unfold srvLevelK srvRevokeK etcdThreads; omega
   iunfold srvMonitorCfg at Hmon
@@ -787,7 +787,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   · ipureintro; exact ⟨⟨hcg, hmemOf⟩, trivial⟩
   iright
   iapply Hic
-  iintro Hstk
+  iintro Hkeep
   ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hcres Hstk]
   · iapply (CorruptionCheck.srvMonitorsRun_of_res srv E ρ.rd
       (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
@@ -830,7 +830,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     rw [hid, hγ]
     exact hRows'
   iunfold srvStop.keepL at Hkeep
-  icases Hkeep with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, Hdir⟩
+  icases Hkeep with ⟨H1, H2, Hgt, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, Hdir⟩
   iframe Hcw
   isplitr
   · obtain ⟨-, -, -, hrh, -⟩ := HE
@@ -854,7 +854,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
     _ _ _ _ _ _ _ _ (stageLink γil) stagePr qo)
   isplitr
-  · ipureintro; exact ⟨⟨⟨rfl, rfl⟩, rfl, rfl, rfl⟩, hk.1⟩
+  · ipureintro; exact ⟨⟨⟨rfl, rfl, rfl⟩, rfl, rfl, rfl, (by first | exact hwd | exact srvWalDirOf_lit _)⟩, hk.1⟩
   isplitr
   · ipureintro; exact hStart
 
@@ -878,7 +878,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   isplitl [Hlgm]
   · iunfold srvMonitorCfg; iframe Hmc Hmd Hmf Hlgm Hmw
   iunfold srvStop.keepL
-  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 HRD
+  iframe H1 H2 Hgt H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 HRD
 
 /-- I-W, I-R, I-S, I-B. **W27's own rows at a first start** (WAL lead 24, ledger "W02's `freshSeam.law` split by
 owner"): at the core's raft names (the member's up to the registry `r`, which `freshReturn` carries) and the started

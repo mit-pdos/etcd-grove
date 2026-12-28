@@ -56,7 +56,7 @@ theorem member.sync.wp_proof
   wp_apply (lc := 1) (wp_Sync W e.R e.jr (e.area) w (tWalDir e.area) γs 1 d.H.length) $$ [Hws]
     as %err Hr
   · iframe; iframe #; ipureintro; exact Or.inr rfl
-  icases Hr with (⟨%Herr, Hws, #Hsl⟩ | %Herr)
+  icases Hr with (⟨%Herr, Hws, #Hsl⟩ | ⟨%Herr, -⟩)
   · subst Herr
     iapply fupd_wp
     imod walOpenWS_reclaim (W := W) ioNone (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) γs $$ [Hws Hlc1]

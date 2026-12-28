@@ -5,6 +5,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.checkPutAuth
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.checkLeasePuts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthDerive
 
 @[expose] public section
 
@@ -40,13 +41,15 @@ theorem apply.checkPutAuth.wp_proof
   subst Ho
   wp_auto
   rw [Hsti]
-  wp_apply HPut $$ [$Hai $Hk $Hrd] as %err ⟨Hai, -, Hrd, #HeI1, %Hoff1, #Hv1⟩
+  wp_apply HPut $$ [$Hai $Hk $Hrd] as %err ⟨Hai, -, Hrd, %Hoff1, #Hck1⟩
   · ipureintro; exact Hkb
+  ihave ⟨#HeI1, #Hn1, -⟩ := apply.authCheckOut_split _ _ _ $$ Hck1
   cases err with
   | ok e =>
     wp_auto
-    iapply HΦ; iframe Hai Hrd Hu; isplitl []; (first | iexact HeI1 | iexact HeI2 | iexact HeI3 | iexact HeI4 | iapply applyErrIs_nil); isplitl []; (ipureintro; first | (intro _; rfl) | (intro h; exact Hoff3 h) | (intro h; exact Hoff2 h) | (intro h; exact Hoff1 h)); (iintro %h; cases h)
+    iapply HΦ; iframe Hai Hrd Hu; isplitl []; (first | iexact HeI1 | iexact HeI2 | iexact HeI3 | iexact HeI4 | iapply apply.authChkErrIs_nil); isplitl []; (ipureintro; first | (intro _; rfl) | (intro h; exact Hoff3 h) | (intro h; exact Hoff2 h) | (intro h; exact Hoff1 h)); (iintro %h; cases h)
   | nil =>
+  ihave #Hv1 := Hn1 $$ %rfl
   wp_auto
   rw [← Hsti]
   wp_apply (hLP st le γ Pk f BT RD on RW ai info dq lease L I w) $$ [$Hst $Hle $Hai $Hrd $Hu]
@@ -54,12 +57,12 @@ theorem apply.checkPutAuth.wp_proof
   cases err with
   | ok e =>
     wp_auto
-    iapply HΦ; iframe Hai Hrd Hu; isplitl []; (first | iexact HeI1 | iexact HeI2 | iexact HeI3 | iexact HeI4 | iapply applyErrIs_nil); isplitl []; (ipureintro; first | (intro _; rfl) | (intro h; exact Hoff3 h) | (intro h; exact Hoff2 h) | (intro h; exact Hoff1 h)); (iintro %h; cases h)
+    iapply HΦ; iframe Hai Hrd Hu; isplitl []; (first | iexact HeI1 | iexact HeI2 | iexact HeI3 | iexact HeI4 | iapply apply.authChkErrIs_nil); isplitl []; (ipureintro; first | (intro _; rfl) | (intro h; exact Hoff3 h) | (intro h; exact Hoff2 h) | (intro h; exact Hoff1 h)); (iintro %h; cases h)
   | nil =>
   wp_auto
   cases pk
   · wp_auto
-    iapply HΦ; iframe Hai Hrd Hu; isplitl []; (first | iexact HeI1 | iexact HeI2 | iexact HeI3 | iexact HeI4 | iapply applyErrIs_nil); isplitl []; (ipureintro; first | (intro _; rfl) | (intro h; exact Hoff3 h) | (intro h; exact Hoff2 h) | (intro h; exact Hoff1 h))
+    iapply HΦ; iframe Hai Hrd Hu; isplitl []; (first | iexact HeI1 | iexact HeI2 | iexact HeI3 | iexact HeI4 | iapply apply.authChkErrIs_nil); isplitl []; (ipureintro; first | (intro _; rfl) | (intro h; exact Hoff3 h) | (intro h; exact Hoff2 h) | (intro h; exact Hoff1 h))
     iintro %_
     isplitl []
     · simp only [apply.putClass, apply.putPerms, txn.putOpOf.proj_key, txn.putOpOf.proj_base, Bool.false_eq_true, ↓reduceIte]
@@ -69,15 +72,17 @@ theorem apply.checkPutAuth.wp_proof
   wp_auto
   ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
   rw [Hsti]
-  wp_apply HRange $$ %ai %info %dq %ksl %slice.nil %k %([] : List w8) %DFrac.discard %(DFrac.own 1) [Hai Hnil Hrd] as %err ⟨Hai, -, -, Hrd, #HeI3, %Hoff3, #Hv3⟩
+  wp_apply HRange $$ %ai %info %dq %ksl %slice.nil %k %([] : List w8) %DFrac.discard %(DFrac.own 1) [Hai Hnil Hrd] as %err ⟨Hai, -, -, Hrd, %Hoff3, #Hck3⟩
   · iframe; iframe #; try (ipureintro; exact Hkb)
+  ihave ⟨#HeI3, #Hn3, -⟩ := apply.authCheckOut_split _ _ _ $$ Hck3
   cases err with
   | ok e =>
     wp_auto
-    iapply HΦ; iframe Hai Hrd Hu; isplitl []; (first | iexact HeI1 | iexact HeI2 | iexact HeI3 | iexact HeI4 | iapply applyErrIs_nil); isplitl []; (ipureintro; first | (intro _; rfl) | (intro h; exact Hoff3 h) | (intro h; exact Hoff2 h) | (intro h; exact Hoff1 h)); (iintro %h; cases h)
+    iapply HΦ; iframe Hai Hrd Hu; isplitl []; (first | iexact HeI1 | iexact HeI2 | iexact HeI3 | iexact HeI4 | iapply apply.authChkErrIs_nil); isplitl []; (ipureintro; first | (intro _; rfl) | (intro h; exact Hoff3 h) | (intro h; exact Hoff2 h) | (intro h; exact Hoff1 h)); (iintro %h; cases h)
   | nil =>
+    ihave #Hv3 := Hn3 $$ %rfl
     wp_auto
-    iapply HΦ; iframe Hai Hrd Hu; isplitl []; (first | iexact HeI1 | iexact HeI2 | iexact HeI3 | iexact HeI4 | iapply applyErrIs_nil); isplitl []; (ipureintro; first | (intro _; rfl) | (intro h; exact Hoff3 h) | (intro h; exact Hoff2 h) | (intro h; exact Hoff1 h))
+    iapply HΦ; iframe Hai Hrd Hu; isplitl []; (first | iexact HeI1 | iexact HeI2 | iexact HeI3 | iexact HeI4 | iapply apply.authChkErrIs_nil); isplitl []; (ipureintro; first | (intro _; rfl) | (intro h; exact Hoff3 h) | (intro h; exact Hoff2 h) | (intro h; exact Hoff1 h))
     iintro %_
     isplitl []
     · simp only [apply.putClass, apply.putPerms, txn.putOpOf.proj_key, txn.putOpOf.proj_base, ↓reduceIte]

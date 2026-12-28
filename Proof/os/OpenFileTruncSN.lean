@@ -5,6 +5,8 @@ The proof of `Spec/os/OpenFileTruncSN.lean`: `Proof/os/OpenFileTruncS.lean`'s pr
 -/
 module
 
+public import Proof.errors.ErrReadable
+public import Proof.errors.OsErr
 public import Proof.os.OpenFileTruncLemmas
 public import Spec.os.OpenFileTruncSN
 public import GooseLang.Ext.Fs.TreeSharedCreateN
@@ -29,7 +31,8 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions]
 
-theorem os.OpenFile.wp_proofCreateTruncSncN : os.OpenFile.specCreateTruncSncN (GF := GF) (hG := hG) := by
+/-- `wp_proofCreateTruncSncN` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem os.OpenFile.wp_proofCreateTruncSncNErr (E : GoInterface → IProp GF) [OsErr E] : os.OpenFile.specCreateTruncSncNErr E (GF := GF) (hG := hG) := by
   intro d b flag perm R j N dq h q r qc Q hfl hcr htr hpm hb hN hn hq
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
   have hnd : ∀ J, h.cur !! b ≠ some (.dir J) := by intro J; rw [hn]; simp
@@ -100,7 +103,7 @@ theorem os.OpenFile.wp_proofCreateTruncSncN : os.OpenFile.specCreateTruncSncN (G
         try wp_auto
         wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+        wp_apply modelPathError_osErr E _ _ e he0 $$ Hsys as %pe #Hok
         try wp_auto
         wp_for_post
         iapply HΦ
@@ -111,7 +114,7 @@ theorem os.OpenFile.wp_proofCreateTruncSncN : os.OpenFile.specCreateTruncSncN (G
         iright
         isplitr
         · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-        iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+        iapply (errOrNil_of E _) $$ Hok
       · obtain ⟨rfl, hfd0⟩ := he
         try wp_auto
         os_newfile
@@ -171,7 +174,7 @@ theorem os.OpenFile.wp_proofCreateTruncSncN : os.OpenFile.specCreateTruncSncN (G
         try wp_auto
         wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+        wp_apply modelPathError_osErr E _ _ e he0 $$ Hsys as %pe #Hok
         try wp_auto
         wp_for_post
         iapply HΦ
@@ -183,7 +186,7 @@ theorem os.OpenFile.wp_proofCreateTruncSncN : os.OpenFile.specCreateTruncSncN (G
         iright
         isplitr
         · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-        iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+        iapply (errOrNil_of E _) $$ Hok
   · obtain ⟨x, sx, i⟩ := xs
     have hi : (h.log x (crEnt j b i sx) (<[b := .file i]> h.cur)).cur !! b = some (.file i) := by
       simp only [NamesH.log]; exact GMap.lookup_insert _ _ _
@@ -263,7 +266,7 @@ theorem os.OpenFile.wp_proofCreateTruncSncN : os.OpenFile.specCreateTruncSncN (G
       try wp_auto
       wp_apply os.modelErrno.wp_proof
       try wp_auto
-      wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+      wp_apply modelPathError_osErr E _ _ e he0 $$ Hsys as %pe #Hok
       try wp_auto
       wp_for_post
       iapply HΦ
@@ -274,7 +277,10 @@ theorem os.OpenFile.wp_proofCreateTruncSncN : os.OpenFile.specCreateTruncSncN (G
       iright
       isplitr
       · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-      iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+      iapply (errOrNil_of E _) $$ Hok
+
+theorem os.OpenFile.wp_proofCreateTruncSncN : os.OpenFile.specCreateTruncSncN (GF := GF) (hG := hG) :=
+  os.OpenFile.wp_proofCreateTruncSncNErr (errReadable (GF := GF) (hG := hG))
 
 end proof
 

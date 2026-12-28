@@ -1,0 +1,3 @@
+# (real start-up, 2026-12-24) names only: types that `embed` and `etcdmain` name (notes/real-startup-plan.md)
+translate = ["!*"]
+imports = ["!*"]

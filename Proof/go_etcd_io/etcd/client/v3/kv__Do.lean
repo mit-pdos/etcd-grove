@@ -30,18 +30,18 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- `kv.Do` for any specs registered at the connection (`doRunGen`): `doOut`. -/
-theorem kv.Do.wp_proofGeneric
+/-- `kv.Do` for any registered specs, retaining the reply view chosen for the retry calls. -/
+theorem kv.Do.wp_proofGenericFor (fwd : Bool)
     (wp_IsSortOptionValid : Op.IsSortOptionValid.spec (GF := GF) (hG := hG))
     (wp_toRangeRequest : Op.toRangeRequest.spec (GF := GF) (hG := hG))
-    (wp_retry_Range : retryKVClient.Range.spec (GF := GF) (hG := hG))
-    (wp_retry_Put : retryKVClient.Put.spec (GF := GF) (hG := hG))
-    (wp_retry_DeleteRange : retryKVClient.DeleteRange.spec (GF := GF) (hG := hG))
+    (wp_retry_Range : retryKVClient.Range.specFor (GF := GF) (hG := hG) fwd)
+    (wp_retry_Put : retryKVClient.Put.specFor (GF := GF) (hG := hG) fwd)
+    (wp_retry_DeleteRange : retryKVClient.DeleteRange.specFor (GF := GF) (hG := hG) fwd)
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG))
     (wp_toTxnRequest : Op.toTxnRequest.specO (GF := GF) (hG := hG))
-    (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (hG := hG)) :
-    kv.Do.specG (GF := GF) (hG := hG) := by
-  intro api conn addr ci om cd opv o Sp Qp Sr Qr Sd Qd Ψr Ψp St Qt Ψt W
+    (wp_retry_Txn : retryKVClient.Txn.specFor (GF := GF) (hG := hG) fwd) :
+    kv.Do.specGFor (GF := GF) (hG := hG) fwd := by
+  intro api conn addr ci om cd opv o Sp Qp Sr Qr Sd Qd Ψr Ψp St Qt Ψt W Ψd
   wp_start as ⟨Hlt, #Hkv, #Hom, #Hctx, #Hce, #Hat, Hrun⟩
   iunfold kvObjAtC at Hkv
   icases Hkv with ⟨%rkv, %sl, #Hremote, #Hrkv, #Hconn, #Hcopts, #Hco⟩
@@ -83,7 +83,7 @@ theorem kv.Do.wp_proofGeneric
     · iframe #
       iframe
       ipureintro; exact ⟨Huf, Hsz.1.wire_lt, Hsz.2⟩
-    iunfold txnCallOut at Hres
+    iunfold txnCallOutFor at Hres
     icases Hres with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
     · subst Herr
       wp_auto
@@ -93,7 +93,7 @@ theorem kv.Do.wp_proofGeneric
       · ipureintro; exact ⟨rfl, rfl, rfl⟩
       isplitl []
       · iintro %h; exact absurd rfl h
-      unfold txnCallOut
+      unfold txnCallOutFor
       ileft
       isplitl []
       · ipureintro; rfl
@@ -122,7 +122,7 @@ theorem kv.Do.wp_proofGeneric
             iapply (ifcErrOut_intro _ _ _ _ d) $$ Hd2 Heo1
           · iright
             iexact hctx
-        unfold txnCallOut
+        unfold txnCallOutFor
         iright
         iframe #
         ipureintro
@@ -156,15 +156,17 @@ theorem kv.Do.wp_proofGeneric
       isplitr
       · iright
         isplitl []
-        · iintro %h; exact absurd h.2.2 (by simp [hsv])
-        · iintro %h; first | exact absurd (h.1.symm.trans Ht) (by decide) | exact absurd h.1 (by decide)
-      unfold doOut
+        · iintro %h; exact absurd h.2.2 (by simp)
+        · isplitl []
+          · iintro %h; first | exact absurd (h.1.symm.trans Ht) (by decide) | exact absurd h.1 (by decide)
+          · iintro %h; first | exact absurd (h.1.symm.trans Ht) (by decide) | exact absurd h.1 (by decide)
+      unfold doOutFor
       simp only [Ht, ↓reduceIte]
       isplitl []
       · ipureintro
         refine ⟨rfl, ?_, ?_, ?_⟩ <;>
           (first | exact .inr rfl | (left; assumption))
-      unfold rangeCallOut
+      unfold rangeCallOutFor
       iright
       iframe #
       ipureintro
@@ -182,7 +184,7 @@ theorem kv.Do.wp_proofGeneric
       isplitl []
       · ipureintro; exact Hcap
       ipureintro; exact ⟨Hunk, Hsz.range_lt req⟩
-    iunfold rangeCallOut at Hres
+    iunfold rangeCallOutFor at Hres
     icases Hres with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
     · subst Herr
       wp_auto
@@ -192,14 +194,16 @@ theorem kv.Do.wp_proofGeneric
       · iright
         isplitl []
         · iintro %h; exact absurd rfl h.2.1
-        · iintro %h; exact absurd rfl h.2
-      unfold doOut
+        · isplitl []
+          · iintro %h; exact absurd rfl h.2
+          · iintro %h; exact absurd rfl h.2
+      unfold doOutFor
       simp only [Ht, ↓reduceIte]
       isplitl []
       · ipureintro
         refine ⟨rfl, ?_, ?_, ?_⟩ <;>
           (first | exact .inr rfl | (left; assumption))
-      unfold rangeCallOut
+      unfold rangeCallOutFor
       ileft
       iframe Hm
       ipureintro; rfl
@@ -224,15 +228,17 @@ theorem kv.Do.wp_proofGeneric
             isplitl [Heo1]
             · iintro -
               iapply (ifcErrOutA_intro _ _ _ _ d) $$ Hd2 Heo1
-            · iintro %h; first | exact absurd (h.1.symm.trans Ht) (by decide) | exact absurd h.1 (by decide)
+            · isplitl []
+              · iintro %h; first | exact absurd (h.1.symm.trans Ht) (by decide) | exact absurd h.1 (by decide)
+              · iintro %h; first | exact absurd (h.1.symm.trans Ht) (by decide) | exact absurd h.1 (by decide)
           · ileft; iexact hctx
-        unfold doOut
+        unfold doOutFor
         simp only [Ht, ↓reduceIte]
         isplitl []
         · ipureintro
           refine ⟨rfl, ?_, ?_, ?_⟩ <;>
           (first | exact .inr rfl | (left; assumption))
-        unfold rangeCallOut
+        unfold rangeCallOutFor
         iright
         iframe #
         ipureintro
@@ -262,7 +268,7 @@ theorem kv.Do.wp_proofGeneric
       iframe
       try (simp only []; iframe #)
       try (ipureintro; exact ⟨trivial, Hsz.put_lt _⟩)
-    iunfold putCallOut at Hres
+    iunfold putCallOutFor at Hres
     icases Hres with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
     · subst Herr
       wp_auto
@@ -273,14 +279,16 @@ theorem kv.Do.wp_proofGeneric
         isplitl []
         · iintro %h; exfalso
           first | exact absurd (h.1.symm.trans Hp) (by decide) | exact absurd (h.1.symm.trans Hp.1) (by decide) | exact absurd h.1 (by decide)
-        · iintro %h; exact absurd rfl h.2
-      unfold doOut
+        · isplitl []
+          · iintro %h; exact absurd rfl h.2
+          · iintro %h; first | exact absurd (h.1.symm.trans Hp) (by decide) | exact absurd h.1 (by decide)
+      unfold doOutFor
       rw [Hp]; simp only [show (W64 2 = W64 1) = False by decide, ↓reduceIte]
       isplitl []
       · ipureintro
         refine ⟨rfl, ?_, ?_, ?_⟩ <;>
           (first | exact .inr rfl | (left; assumption))
-      unfold putCallOut
+      unfold putCallOutFor
       ileft
       iframe Hm
       ipureintro; rfl
@@ -305,16 +313,18 @@ theorem kv.Do.wp_proofGeneric
             isplitl []
             · iintro %h; exfalso
               first | exact absurd (h.1.symm.trans Hp) (by decide) | exact absurd (h.1.symm.trans Hp.1) (by decide) | exact absurd h.1 (by decide)
-            · iintro -
-              iapply (ifcErrOutA_intro _ _ _ _ d) $$ Hd2 Heo1
+            · isplitl [Heo1]
+              · iintro -
+                iapply (ifcErrOutA_intro _ _ _ _ d) $$ Hd2 Heo1
+              · iintro %h; first | exact absurd (h.1.symm.trans Hp) (by decide) | exact absurd h.1 (by decide)
           · ileft; iexact hctx
-        unfold doOut
+        unfold doOutFor
         rw [Hp]; simp only [show (W64 2 = W64 1) = False by decide, ↓reduceIte]
         isplitl []
         · ipureintro
           refine ⟨rfl, ?_, ?_, ?_⟩ <;>
           (first | exact .inr rfl | (left; assumption))
-        unfold putCallOut
+        unfold putCallOutFor
         iright
         iframe #
         ipureintro
@@ -333,17 +343,17 @@ theorem kv.Do.wp_proofGeneric
     ihave Hrun' : reqPre conn go!"/etcdserverpb.KV/DeleteRange" addr vs (attemptPre conn om Sd (deleteReqOp
         { state' := zeroValDef, Key' := opv.key', RangeEnd' := opv.end', PrevKv' := opv.prevKV',
           unknownFields' := slice.nil, sizeCache' := 0 }
-        o.key o.base.rangeEnd) Qd) $$ [Hrun]
+        o.key o.base.rangeEnd) Qd Ψd) $$ [Hrun]
     · simp only [deleteReqOp, deleteWireOf, hpk]
       iapply kvReqPre_conn api rkv conn go!"/etcdserverpb.KV/DeleteRange" (.inr (.inl rfl)) addr vs _ Hsc $$ [Hrun]
       iframe Hremote Hrkv Hrun
-    wp_apply wp_retry_DeleteRange rkv conn addr Sd Qd ci om cd _ _ o.key o.base.rangeEnd sl vs
-      $$ [Hlt «$r0» Hrun'] as %resp %err ⟨Hlt, -, Hres⟩
+    wp_apply wp_retry_DeleteRange rkv conn addr Sd Qd ci om cd _ _ o.key o.base.rangeEnd sl vs Ψd
+      $$ [Hlt «$r0» Hrun'] as %resp %err ⟨Hlt, -, Hres, Heo⟩
     · iframe #
       iframe
       try (simp only []; iframe #)
       try (ipureintro; exact ⟨trivial, Hsz.delete_lt _⟩)
-    iunfold deleteCallOut at Hres
+    iunfold deleteCallOutFor at Hres
     icases Hres with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
     · subst Herr
       wp_auto
@@ -354,15 +364,17 @@ theorem kv.Do.wp_proofGeneric
         isplitl []
         · iintro %h; exfalso
           first | exact absurd (h.1.symm.trans Hd) (by decide) | exact absurd (h.1.symm.trans Hd.1) (by decide) | exact absurd h.1 (by decide)
-        · iintro %h; first | exact absurd (h.1.symm.trans Hd) (by decide) | exact absurd h.1 (by decide)
-      unfold doOut
+        · isplitl []
+          · iintro %h; first | exact absurd (h.1.symm.trans Hd) (by decide) | exact absurd h.1 (by decide)
+          · iintro %h; exact absurd rfl h.2
+      unfold doOutFor
       rw [Hd]; simp only [show (W64 3 = W64 1) = False by decide,
         show (W64 3 = W64 2) = False by decide, ↓reduceIte]
       isplitl []
       · ipureintro
         refine ⟨rfl, ?_, ?_, ?_⟩ <;>
           (first | exact .inr rfl | (left; exact ⟨fun h => absurd (h.symm.trans Hd) (by decide), fun h => absurd (h.symm.trans Hd) (by decide)⟩))
-      unfold deleteCallOut
+      unfold deleteCallOutFor
       ileft
       iframe Hm
       ipureintro; rfl
@@ -371,30 +383,52 @@ theorem kv.Do.wp_proofGeneric
       | nil => exact absurd rfl Hne
       | ok ei =>
         wp_auto
-        ihave ⟨%mC, #HmC⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_descIs _ $$ Hse
-        wp_apply wp_ContextError ci cd (GoInterface.ok ei) mC $$ [$Hse $HmC] as %err' ⟨%Herr', #Hse', #Hclw, -⟩
+        ihave Heo1 := Heo $$ %(by simp)
+        iunfold ifcErrOutA at Heo1
+        icases Heo1 with ⟨%d, #Hd2, Heo1⟩
+        wp_apply wp_ContextError ci cd (GoInterface.ok ei) d $$ [$Hse $Hd2] as %err' ⟨%Herr', #Hse', #Hclw, #Hd', -⟩
         · iframe #; ipureintro; exact fun _ => Hce'
         ihave #Hcl' := Hclw $$ Hcl
         iapply HΦ
         iframe Hlt
-        isplitr
-        · iright
-          isplitl []
-          · iintro %h; exfalso
-            first | exact absurd (h.1.symm.trans Hd) (by decide) | exact absurd (h.1.symm.trans Hd.1) (by decide) | exact absurd h.1 (by decide)
-          · iintro %h; first | exact absurd (h.1.symm.trans Hd) (by decide) | exact absurd h.1 (by decide)
-        unfold doOut
+        isplitl [Heo1]
+        · icases Hd' with (Hd' | #hctx)
+          · icases Hd' with (%hd | #Hd3)
+            · exact absurd hd (by simp)
+            iright
+            isplitl []
+            · iintro %h; first | exact absurd (h.1.symm.trans Hd) (by decide) | exact absurd h.1 (by decide)
+            isplitl []
+            · iintro %h; first | exact absurd (h.1.symm.trans Hd) (by decide) | exact absurd h.1 (by decide)
+            · iintro -
+              iapply (ifcErrOutA_intro _ _ _ _ d) $$ Hd3 Heo1
+          · ileft; iexact hctx
+        unfold doOutFor
         rw [Hd]; simp only [show (W64 3 = W64 1) = False by decide,
           show (W64 3 = W64 2) = False by decide, ↓reduceIte]
         isplitl []
         · ipureintro
           refine ⟨rfl, ?_, ?_, ?_⟩ <;>
           (first | exact .inr rfl | (left; exact ⟨fun h => absurd (h.symm.trans Hd) (by decide), fun h => absurd (h.symm.trans Hd) (by decide)⟩))
-        unfold deleteCallOut
+        unfold deleteCallOutFor
         iright
         iframe #
         ipureintro
         exact ⟨(Herr'.2 (by simp)).1, (Herr'.2 (by simp)).2, rfl⟩
+
+/-- `kv.Do` for any specs registered at the connection (`doRunGen`): `doOut`. -/
+theorem kv.Do.wp_proofGeneric
+    (wp_IsSortOptionValid : Op.IsSortOptionValid.spec (GF := GF) (hG := hG))
+    (wp_toRangeRequest : Op.toRangeRequest.spec (GF := GF) (hG := hG))
+    (wp_retry_Range : retryKVClient.Range.spec (GF := GF) (hG := hG))
+    (wp_retry_Put : retryKVClient.Put.spec (GF := GF) (hG := hG))
+    (wp_retry_DeleteRange : retryKVClient.DeleteRange.spec (GF := GF) (hG := hG))
+    (wp_ContextError : ContextError.spec (GF := GF) (hG := hG))
+    (wp_toTxnRequest : Op.toTxnRequest.specO (GF := GF) (hG := hG))
+    (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (hG := hG)) :
+    kv.Do.specG (GF := GF) (hG := hG) :=
+  kv.Do.wp_proofGenericFor false wp_IsSortOptionValid wp_toRangeRequest wp_retry_Range wp_retry_Put
+    wp_retry_DeleteRange wp_ContextError wp_toTxnRequest wp_retry_Txn
 
 /-- `kv.Do` on a `*kv` of the members (D44): `kv.Do.wp_proofGeneric` at the members' specs, registered
 by `isKV`'s registrations (`kvRegs_rpcRange`, ...) and met by the caller's side (`rangeSpec_of`,
@@ -431,7 +465,7 @@ theorem kv.Do.wp_members
     (GrpcSpec.md (kvRangeSpec ms)) (rangeAns ms c F (rangeWireOf o) Q)
     (GrpcSpec.md (kvDeleteSpec ms)) (delAns ms F (deleteWireOf o) Q) (fun _ => iprop(True))
     (fun _ => iprop(True)) (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) (fun _ => iprop(True))
-    TxnModel.empty) $$ [Hlt Hat Hrun]
+    TxnModel.empty (fun _ => iprop(True))) $$ [Hlt Hat Hrun]
   · simp only [h4, ↓reduceIte]
     iframe #
     iframe Hlt Hat
@@ -505,13 +539,16 @@ theorem kv.Do.wp_proof
     icases Hrun with ⟨#Hti, Hu⟩
     iunfold txnCommitPre at Hu
     icases Hu with ⟨%Hp, %Hw, Hu, %Hsz⟩
+    ihave Hu := (or_mono_right (intuitionisticallyIf_mono (or_mono_right (or_mono_right (sep_mono_right
+      (writeAu_told γ (.txn (txnWireOf W)) Q)))))) $$ Hu
     ihave Hu := txnAu_updR dup γ (txnWireOf W) Q $$ Hu
     iapply (kv.Do.wp_proofGeneric wp_IsSortOptionValid wp_toRangeRequest wp_retry_Range wp_retry_Put
       wp_retry_DeleteRange wp_ContextError wp_toTxnRequest wp_retry_Txn api conn addrs ci om cd opv o
       (fun _ _ _ _ => iprop(False)) (fun _ => iprop(False))
       (fun _ _ _ _ => iprop(False)) (fun _ => iprop(False))
       (fun _ _ _ _ => iprop(False)) (fun _ => iprop(False)) (fun _ => iprop(True)) (fun _ => iprop(True))
-      (etcdTxnSpecVW γ wl) (txnStOk γ (txnWireOf W) Q) (txnErrV (txnWireOf W) Q) W) $$ [Hlt Hat Hu]
+      (etcdTxnSpecVW γ wl) (txnStOk γ (txnWireOf W) Q) (txnErrV (txnWireOf W) Q) W
+      (fun _ => iprop(True))) $$ [Hlt Hat Hu]
     · simp only [h4, ↓reduceIte]
       iframe #
       iframe Hlt Hat
@@ -520,11 +557,11 @@ theorem kv.Do.wp_proof
       · iapply (kvRegsVW_rpcTxn addrs γ wl) $$ Hregs
       isplitl [Hu]
       · iapply (kvReqPre_of_upd api addrs dup _ _
-          (txnPre_VW conn om γ wl (txnWireOf W) Q (fun hr => ⟨Hp.1, Hp.2 hr⟩) Hw))
+          (txnPre_VW conn om γ wl (txnWireOf W) Q Hp Hw))
         isplitl []
         · iexact Hnr
         · iexact Hu
-      ipureintro; exact ⟨Hsz, Hp.1⟩
+      ipureintro; exact ⟨Hsz, Hp⟩
     inext
     simp only [h4, ↓reduceIte]
     iintro %r %err ⟨Hlt, %Hnil, Heo, Hout⟩
@@ -593,7 +630,7 @@ theorem kv.Do.wp_proof
     (etcdRangeSpecV γ) (rangeStOk γ (rangeWireOf o) Q)
     (etcdDeleteSpecVW γ wl) (delStOk (deleteWireOf o) Q) (fun _ => iprop(True))
     (putErrV (putWireOf o) Q) (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) (fun _ => iprop(True))
-    W) $$ [Hlt Hat Hrun]
+    W (fun _ => iprop(True))) $$ [Hlt Hat Hrun]
   · simp only [h4, ↓reduceIte]
     iframe #
     iframe Hlt Hat
@@ -618,7 +655,7 @@ theorem kv.Do.wp_proof
       · ipureintro; exact Hp.1
       isplitl []
       · iapply (kvRegsVW_rpcPut addrs γ wl) $$ Hregs
-      ihave Hu := writeAu_upd dup γ _ Q $$ Hu
+      ihave Hu := writeUpd_of_if dup _ _ .rfl $$ Hu
       iapply (kvReqPre_of_upd api addrs dup _ _
         (putPre_VW conn om γ wl (putWireOf o) Q Hp.2.1 Hp.2.2))
       isplitl []
@@ -642,7 +679,7 @@ theorem kv.Do.wp_proof
   iapply HΦ
   iframe Hlt Hout
   -- (kvscw, #84) a failed put's description, at key-not-found's the update fired at a refused state
-  icases Heo with (#Hc | ⟨-, Hp⟩)
+  icases Heo with (#Hc | ⟨-, Hp, -⟩)
   · ileft; iexact Hc
   iright
   iintro %h

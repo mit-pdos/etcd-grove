@@ -32,7 +32,7 @@ variable (s : Loc) (E : apply.AEnv GF) (γs : GName) (path : GoString)
 /-- Take the backend path and permit before moving the snapshot into place.
 The cell keeps the entire field until publication, excluding readers. -/
 theorem srvDfCell_swapBegin :
-    srvDfCell s E.γbe E.γlv γs path Tn P true ∗ bemuP s E.γbe E.γlv 1 ∗ srvBeOwnLent s E lw ∗ £ 1 ⊢
+    srvDfCellQ s E.γbe E.γlv γs path Tn P true ∗ bemuP s E.γbe E.γlv 1 ∗ srvBeOwnLent s E lw ∗ £ 1 ⊢
       |={⊤}=> ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
         dghostVar γs (.own (1 : Qp).half) false ∗
         dghostVar E.γbe (.own (1 : Qp).half) (bkKey d) ∗
@@ -78,7 +78,7 @@ theorem srvDfCell_swapBegin :
 /-- Republish the writer and path together with the new backend stock.
 The two invariants must be open at once to exclude a checked-out monitor. -/
 theorem srvDfCell_swapEnd (γp : WTNames) (d d' : mvcc.KBReal) :
-    srvDfCell s E.γbe E.γlv γs path Tn P true ∗ srvWTPool E γp ∗
+    srvDfCellQ s E.γbe E.γlv γs path Tn P true ∗ srvWTPool E γp ∗
       dghostVar γs (.own (1 : Qp).half) false ∗
       dghostVar E.γbe (.own (1 : Qp).half) (bkKey d) ∗
       dghostVar E.γlv (.own (1 : Qp).half) false ∗
@@ -98,7 +98,7 @@ theorem srvDfCell_swapEnd (γp : WTNames) (d d' : mvcc.KBReal) :
   obtain ⟨-, Hk2⟩ := Hag2
   rw [← Hk2]
   icombine Hg3 Hg as Hg
-  iunfold srvDfCell at Hdf
+  iunfold srvDfCellQ at Hdf
   have Hdisj := srvDfN_srvWTN
   iinv Hdf with Hb Hclose4
   imod lc_fupd_elim_later (E := (⊤ ∖ ↑srvWTN) ∖ ↑srvDfN) $$ Hlc2 Hb with Hb

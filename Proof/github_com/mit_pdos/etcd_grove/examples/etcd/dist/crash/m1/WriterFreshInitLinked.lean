@@ -4,6 +4,7 @@ caller until the initial rest buckets have been written. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreshCbLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SnapshotFreshLinked
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -56,6 +57,62 @@ def freshPhaseTicket (γr : ReadNames) (π : ApplyPhys) (d : mvcc.KBReal) (D : D
     (γs : KVSNames) (lw gr ρ : GName) (i : FreshPhase) : IProp GF :=
   iprop(∃ gp : GName, freshPhaseState incomingN gp (freshPhaseShares π d D γs lw)
     (freshPhasePermission γr d ρ γs lw gr) ∗ ghostVar gp (1 : Qp).half i)
+
+open Classical in
+/-- Only a single-voter deployment publishes a snapshot observer. The
+backend address can change from null to the actual result of OpenBackend
+because snapshotAtOpen quantifies over that address. -/
+def freshSnapshot (γr : ReadNames) (d : mvcc.KBReal) (Pk : IProp GF) (Pr : Data → IProp GF) : IProp GF :=
+  if ∃ id, γr.raft.raft.vs = [id] then snapshotAtOpen d Pk Pr else iprop(True)
+
+/-- Select the commit record before the opener seals its existential Last.
+For a multi-voter cluster the ordinary record and law are unchanged. -/
+theorem freshSnapshot_handoff (hcommit : mvccImage_commit.law (GF := GF))
+    (gx : GName) (lim : w64) (γr : ReadNames) (k0 : Nat) (ls lw g : GName)
+    (hc : γr.kv.c0 = W64 0) (Pk Pkh K : BNames → IProp GF)
+    (Hk : BNames → Data → IProp GF) (D : Data)
+    (KB IC : Data → Data → IProp GF) (Out : Data → IProp GF)
+    (gic gout γt gq : GName) (ht : ∀ Dl Dn, Timeless (KB Dl Dn)) :
+    let md : BModeF HasLC.hasLC GF := .crash KB IC Out gic gout γt gq rfl ht
+    let Pr := freshRestPr (GF := GF) γr k0 ls lw g
+    ∃ S : BNames → IProp GF,
+      (∀ γ, srvRaftLogInv γr.raft ∗ Pr (rbData (bootP lim) D) ⊢
+        |={⊤}=> Pr (rbData (bootP lim) D) ∗ S γ) ∧
+      handsOffCommit (bootP lim) (fun _ => mvccW gx) Pk Pkh
+        (fun γ => iprop(K γ ∗ S γ))
+        (fun γ => iprop(K γ ∗ freshSnapshot γr {bootKB γ null gx lim with cm := true} (Pk γ) Pr))
+        md D (fun _ => Pr) Hk := by
+  intro md Pr
+  by_cases he : ∃ id, γr.raft.raft.vs = [id]
+  · simp only [freshSnapshot, ite_eq_left he]
+    obtain ⟨id, hv⟩ := he
+    refine ⟨fun _ => iprop(srvRaftLogInv γr.raft ∗ ⌜snapshotMembers D⌝), ?_, ?_⟩
+    · intro γ
+      iintro ⟨#Hlog, Hpr⟩
+      imod snapshotMembers_fresh_reader (bootKB γ null gx lim) D id γr k0 ls lw g
+        hc hv ⊤ (by simp) $$ [Hpr] with ⟨Hpr, %hs⟩
+      · iframe Hlog; iExactEq Hpr; rfl
+      imodintro
+      isplitl [Hpr]; · iExactEq Hpr; rfl
+      isplitr; · iexact Hlog
+      ipureintro; exact hs
+    exact withMembers_fresh hcommit gx lim id γr k0 ls lw g hc hv Pk Pkh K Hk D KB IC Out
+      gic gout γt gq ht
+  simp only [freshSnapshot, ite_eq_right he]
+  refine ⟨fun _ => iprop(True), ?_, ?_⟩
+  · intro γ
+    iintro ⟨-, Hpr⟩; imodintro; isplitl [Hpr]; · iexact Hpr
+    itrivial
+  intro i0 γ path hn
+  simp only [md, BModeF.at, kbIcMRH, kbIcMR, commitHandoff]
+  iintro ⟨HK, %Last, %htL, HL, #Hlaw⟩
+  ihave #Hc := Hlaw $$ %(⟨path, hn⟩ : ∃ p : GoString, γ.db.ns = dbNs p)
+  iexists Last
+  iframe HL Hc
+  isplitr
+  · ipureintro; exact htL
+  iintro -
+  iexact HK
 
 /-- The linear initialization field of openPreRGH at the guarded writer
 rows. The lock takes the batch share. The last-write share for SetBackend

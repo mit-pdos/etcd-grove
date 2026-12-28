@@ -124,6 +124,31 @@ theorem maintClientsAt_calls [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions
     iapply (maintHashAgree_holds (hG := ⟨G, { L with goose_go_local_context := (inferInstance : GoLocalContext) }⟩) _ _)
   · iapply maintClientsAt_eps kf c d $$ Hreg
 
+/-- **The start's address facts and the right to disarm give the quota workload its part** (`quotaCalls`). -/
+theorem quotaCalls_of_start [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions]
+    [github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
+    (kf : w64 → Option GName) (c : ClusterNames) (d : Deployment) (Hd : d.WellFormed) :
+    ([∗list] n ∈ cmsD d, maintAddrAt (GF := GF) kf c n.client n.id) ∗ disarmPend c.γk ⊢
+      quotaCalls (Gg := G) d c.view := by
+  iintro ⟨#Hreg, Hdar⟩
+  iunfold quotaCalls
+  iintro -
+  isplitl [Hdar]
+  · iExactEq Hdar; rfl
+  iunfold quotaRegs
+  isplitr
+  · ipureintro
+    refine ⟨by simpa using Hd.members.1, ?_⟩
+    intro a ha
+    obtain ⟨m, hm, rfl⟩ := List.mem_map.mp ha
+    apply Hd.addrs.2
+    exact List.mem_append_left _ (List.mem_flatMap.2 ⟨m, hm, by simp⟩)
+  ihave #H := maintClientsAt_eps kf c d $$ Hreg
+  iapply (BigSepL.bigSepL_mono (fun {_ _} _ => ?_)) $$ H
+  iintro ⟨%mid, %fl, Ha⟩
+  iexists mid, _, fl
+  iexact Ha
+
 /-- **The start's address facts give the health workload its members** (`healthCalls`): with kind 17 every member
 serves its health endpoints (`health_served`), at the floor its `Range` is served at. -/
 theorem healthCalls_of_start [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions]
@@ -138,6 +163,24 @@ theorem healthCalls_of_start [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions
   iintro !> %hw
   obtain ⟨w, hw, hk⟩ := hw
   have hs := health_served Hd hw hk
+  isplit
+  rotate_left
+  · iapply (bigSepL2_map_both (fun hep st => healthLocalAt (Gg := G) hep st) Member.health Member.mayStop d.members)
+    iapply (BigSepL.bigSepL_impl (Ψ := fun (_ : Nat) (m : Member) => healthLocalAt (Gg := G) m.health m.mayStop)) $$ H
+    imodintro
+    iintro %k %m %hk #Hw
+    iunfold withHealth at Hw
+    icases Hw with ⟨-, #Hh⟩
+    have hm := List.mem_of_getElem? hk
+    obtain ⟨γ, hγ⟩ := hkf (memberId (go!"http://" ++ m.peer) d.token) (List.mem_map.2 ⟨m, hm, rfl⟩)
+    isimp only [healthOf_member d Hd.idsNodup.1 m hm, healthFl_member d Hd.idsNodup.1 m hm, hγ, healthAddrAt, ha, Bool.false_or] at Hh
+    ihave ⟨%γt, -, #Hp⟩ := Hh $$ %(hs m hm)
+    iunfold healthLocalAt
+    isplitl []
+    · ipureintro
+      exact addrOk_plainHostPort (health_addrOk Hd hm (hs m hm))
+    iexists γt, some γ
+    iexact Hp
   iapply (bigSepL2_map_both (fun ep hep => healthPeer (Gg := G) c.γk ep hep) Member.client Member.health d.members)
   iapply (BigSepL.bigSepL_impl (Ψ := fun (_ : Nat) (m : Member) => healthPeer (Gg := G) c.γk m.client m.health)) $$ H
   imodintro
@@ -164,13 +207,13 @@ theorem healthCalls_of_start [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions
     ipureintro
     rw [etcdSvcMaintW_range _ _ _ _ _ rfl, hγ]
     rfl
-  · isimp only [healthOf_member d Hd.idsNodup.1 m hm, hγ, healthAddrAt, ha] at Hh
+  · isimp only [healthOf_member d Hd.idsNodup.1 m hm, healthFl_member d Hd.idsNodup.1 m hm, hγ, healthAddrAt, ha, Bool.false_or] at Hh
     ihave ⟨%γt, #Ht, #Hp⟩ := Hh $$ %(hs m hm)
     iunfold healthHttpAt
     isplitl []
     · ipureintro
       exact addrOk_plainHostPort (health_addrOk Hd hm (hs m hm))
-    iexists γt
+    iexists _, γt
     iframe Ht Hp
 
 theorem callerLeaseMember_addr (Γ : DistView) (eps : List GoString) :
@@ -193,7 +236,7 @@ variable [HasExt idIssueExt] [hG : HeapGS .hasLC GF] [go.Semantics]
 used by the workloads. The lease reader keeps the very same member id. -/
 theorem maintAddrAt_calls (kf : w64 → Option GName) (c : ClusterNames) (a : GoString) (mid : w64) :
     maintAddrAt (G := hG.goose_globalGS) kf c a mid ⊢
-      maintService (viewHashAnswer c.view) a ∗ kvViewAt a c.γk ∗
+      maintService c.γk (viewHashAnswer c.view) a ∗ kvViewAt a c.γk ∗
       callerAddrAt (Gg := hG.goose_globalGS) a c.view mid ∗
       ∃ σ : NetSlotGS, grpcStreamSvcAt (Gg := hG.goose_globalGS) (π := π) (σ := σ)
         a go!"/etcdserverpb.Watch/Watch" watchReqWire watchRespWire watchUpV
@@ -202,7 +245,8 @@ theorem maintAddrAt_calls (kf : w64 → Option GName) (c : ClusterNames) (a : Go
   iintro #Ha
   ihave #Hcaller := callerAddrAt_of_maint a c.view mid (viewHashAnswer c.view) _ $$ Ha
   isplitl []
-  · iapply maintService_of_addr a c.view none mid (viewHashAnswer c.view) _ rfl $$ Ha
+  · ihave #Hms := maintService_of_addr a c.view none mid (viewHashAnswer c.view) _ rfl $$ Ha
+    iExactEq Hms; rfl
   isplitl []
   · ihave #Hkv := kvViewAt_of_callerAddr a c.view mid rfl $$ Hcaller
     iExactEq Hkv; rfl

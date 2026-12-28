@@ -43,7 +43,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 `A` at the restarted names `γk`, the start's chain, the log's compaction revision: what `kvApplied`
 asks of the state at `A` (`x.log = kvModel γk A`, `x.chain = γk.ch0`, `x.crev = crevOf γk A`). -/
 def restartKV (γk : KVNames) (A : List EntryModel) : apply.ApplyKV :=
-  ⟨kvModel γk A, γk.ch0, crevOf γk A⟩
+  ⟨kvModel γk A, kvChainAt γk A, crevOf γk A⟩
 
 /-- **The built part at a restart** (see the file header): `start`'s construction premise less the
 stop's slot (no-mode N3 m5a, 2026-12-06: at the mode `.on γa`, `srvBuiltRC (.on γa)`; until then at auth off,

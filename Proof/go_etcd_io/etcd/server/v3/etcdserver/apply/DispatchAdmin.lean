@@ -448,8 +448,10 @@ theorem apply.warnLend_admin (hW : apply.warnLend.law (GF := GF) (hG := hG)) (E 
     have hnr : apply.dispatchKind rq ≠ .leaseRevoke := by
       intro h; simp [apply.adminKindOk, h] at hadm
     iintro ⟨#Har, Hdr, Had⟩
-    ihave Hrv := apply.revokeAnsR_not_revoke E rq [] ar hnr
-    icases apply.warnLend_ans (T := []) hW E rq log skip ar o v (apply.warnKind_of_adminKindOk rq hadm ha)
+    have hna : apply.dispatchKind rq ≠ .alarm := by
+      intro h; simp [apply.adminKindOk, h] at hadm
+    ihave Hrv := apply.opAnsR_other E rq [] ⟨∅, ∅⟩ ar hnr hna
+    icases apply.warnLend_ans (T := []) (rs := ⟨∅, ∅⟩) hW E rq log skip ar o v (apply.warnKind_of_adminKindOk rq hadm ha)
       $$ [$Har $Hrv $Hdr] with ⟨%P, HP, #Hd, Hb⟩
     iexists P
     iframe HP Hd

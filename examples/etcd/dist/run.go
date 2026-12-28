@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client"
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/deployment"
+	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/readlaunch"
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/server"
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
 	"github.com/mit-pdos/etcd-grove/examples/lib/robust"
@@ -24,6 +26,9 @@ const (
 	RoleServer = "server" // a member: server.MainDeployment
 	RoleClient = "client" // a workload's orchestrator: client.MainDeployment
 	RoleNode   = "node"   // a workload's client machine: client.NodeDeployment
+
+	RoleReadProxy = "read-proxy" // readlaunch.Serve
+	RoleReadNode  = "read-node"  // readlaunch.Node
 )
 
 // ReadyFile is the file the orchestrator of workload j marks its set-up done with, beside the
@@ -38,10 +43,15 @@ func ReadyFile(file string, j int) string {
 // standard error); RoleClient client.MainDeployment, its result printed, its set-up done marked by
 // ReadyFile, for the test to hold its faults until then; RoleNode client.NodeDeployment, which never
 // returns on a well-formed deployment. What cmd/server and cmd/client do, for a binary that is both
-// (the test binary).
+// (the test binary). RoleReadProxy and RoleReadNode take one more argument, the proxy address.
+// They run readlaunch.Serve (index 0) and readlaunch.Node (the original node index).
 func RunProcess(args []string) error {
-	if len(args) != 3 {
-		return fmt.Errorf("usage: server|client|node DEPLOYMENT.json INDEX")
+	argc := 3
+	if len(args) > 0 && (args[0] == RoleReadProxy || args[0] == RoleReadNode) {
+		argc++
+	}
+	if len(args) != argc {
+		return fmt.Errorf("usage: ROLE DEPLOYMENT.json INDEX [PROXY]")
 	}
 	b, err := os.ReadFile(args[1])
 	if err != nil {
@@ -74,6 +84,12 @@ func RunProcess(args []string) error {
 			fmt.Printf("%v\n", r)
 		}
 		return nil
+	case RoleReadProxy:
+		readlaunch.Serve(d, args[3])
+		return fmt.Errorf("readlaunch.Serve returned")
+	case RoleReadNode:
+		readlaunch.Node(d, i, args[3])
+		return fmt.Errorf("readlaunch.Node returned")
 	case RoleNode:
 		client.NodeDeployment(d, i)
 		return fmt.Errorf("client.NodeDeployment returned")
@@ -95,6 +111,10 @@ type Cluster struct {
 	clients  []*robust.Machine
 	nodes    [][]*robust.Machine // nodes[j][c] is at d.Nodes[j][c]
 	machines []*robust.Machine   // every machine of the deployment: the network faults'
+
+	proxy     *robust.Machine
+	proxyAddr string
+	readCount int
 }
 
 // Result is a run's outcome: each workload's result line (in the workloads' order), and the first
@@ -232,8 +252,65 @@ func Start(d Deployment, r *robust.Run, n *robust.Network, ms []*robust.Machine,
 	return c, nil
 }
 
+// readProxyEligible checks that count selects a nonempty prefix of a KV workload.
+func readProxyEligible(d Deployment, count int) bool {
+	if count <= 0 || d.Cfg.Auth || WellFormed(d) != nil {
+		return false
+	}
+	for _, w := range d.Workloads {
+		if w.Kind == deployment.KV && count <= w.Clients {
+			return true
+		}
+	}
+	return false
+}
+
+func readProxyAddrOK(d Deployment, addr string) bool {
+	if len(addr) > deployment.MaxLen || !deployment.AddrOk(addr) {
+		return false
+	}
+	for _, m := range d.Members {
+		if addr == m.Client || addr == m.Peer || addr == m.Health {
+			return false
+		}
+	}
+	for _, ns := range d.Nodes {
+		if slices.Contains(ns, addr) {
+			return false
+		}
+	}
+	return true
+}
+
+// StartWithReadProxy routes the first count KV clients' linearizable reads
+// through a stable machine. An invalid plan leaves the ordinary run unchanged.
+func StartWithReadProxy(d Deployment, r *robust.Run, n *robust.Network, ms []*robust.Machine, nodes [][]*robust.Machine, count int) (*Cluster, error) {
+	if !readProxyEligible(d, count) {
+		return Start(d, r, n, ms, nodes)
+	}
+	m, err := n.AddMachine(RoleReadProxy)
+	if err != nil {
+		return nil, err
+	}
+	addr := m.IP + ":" + strconv.Itoa(NodePort)
+	c, err := Start(d, r, n, ms, nodes)
+	if err == nil && readProxyAddrOK(d, addr) {
+		c.proxy, c.proxyAddr, c.readCount = m, addr, count
+		c.machines = append(c.machines, m)
+	}
+	return c, err
+}
+
+func (c *Cluster) nodeArgs(kind deployment.Kind, i, k int) []string {
+	if kind == deployment.KV && i < c.readCount {
+		return []string{RoleReadNode, c.file, strconv.Itoa(k), c.proxyAddr}
+	}
+	return []string{RoleNode, c.file, strconv.Itoa(k)}
+}
+
 // Run runs the deployment's clients (robust.Run.RunClients: every client machine's process, role
-// RoleNode, in Deployment.Node's order, then every workload's orchestrator's, role RoleClient) while
+// RoleNode or RoleReadNode, in Deployment.Node's order, then the optional proxy, then every
+// workload's orchestrator, role RoleClient) while
 // members crash and the network fails over every machine of the deployment; once they are done, it
 // stops the faults. It returns the result; the caller stops the run and the cluster (Stop).
 func (c *Cluster) Run() Result {
@@ -242,11 +319,15 @@ func (c *Cluster) Run() Result {
 	for j, w := range c.d.Workloads {
 		for i, nm := range c.nodes[j] {
 			nodes = append(nodes, robust.Client{Name: fmt.Sprintf("client-%d-%s-node-%d", j, w.Kind, i),
-				Machine: nm, Args: []string{RoleNode, c.file, strconv.Itoa(k)}})
+				Machine: nm, Args: c.nodeArgs(w.Kind, i, k)})
 			k++
 		}
 		orchs = append(orchs, robust.Client{Name: fmt.Sprintf("client-%d-%s", j, w.Kind), Machine: c.clients[j],
 			Args: []string{RoleClient, c.file, strconv.Itoa(j)}, Ready: ReadyFile(c.file, j)})
+	}
+	if c.proxy != nil {
+		nodes = append(nodes, robust.Client{Name: RoleReadProxy, Machine: c.proxy,
+			Args: []string{RoleReadProxy, c.file, "0", c.proxyAddr}})
 	}
 	lines := c.run.RunClientsAwait(nodes, orchs, c.machines, c.await)
 	return Result{Lines: lines, Err: c.run.Err()}
@@ -261,11 +342,14 @@ const (
 // await is the harness's liveness wait before the orchestrators start (the programs do not retry,
 // client.MainReady): from each workload's orchestrator machine, every member's client address
 // (a member serves it only once it is ready, server.MainLogger) and the workload's client
-// machines' addresses accept a TCP connection, each within awaitFor.
+// machines' addresses, plus the KV proxy when used, accept TCP connections within awaitFor.
 func (c *Cluster) await() error {
 	for j := range c.d.Workloads {
 		m := c.clients[j]
 		addrs := append(c.d.Endpoints(), c.d.Nodes[j]...)
+		if c.proxy != nil && c.d.Workloads[j].Kind == deployment.KV {
+			addrs = append(addrs, c.proxyAddr)
+		}
 		for _, a := range addrs {
 			deadline := time.Now().Add(awaitFor)
 			for {

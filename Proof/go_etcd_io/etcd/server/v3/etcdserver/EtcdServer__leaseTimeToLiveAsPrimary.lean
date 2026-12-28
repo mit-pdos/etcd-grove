@@ -25,6 +25,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Init
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOpsB
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseNotFoundErr
 import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
@@ -65,14 +66,15 @@ local macro "ttl_ret_lc" : tactic => `(tactic| (
   iframe Hctx Hrrd Htok Hrq
   iright
   iframe HLCe
-  ipureintro; exact ⟨rfl, by intro h; cases h⟩))
+  isplitr
+  · ipureintro; exact ⟨rfl, by intro h; cases h⟩
+  iapply errNotLeaseNotFound_absurd $$ HnnLC))
 
 set_option hygiene false in
-/-- `l := s.lessor.Lookup(lease.LeaseID(r.ID))`: a reader of the lessor at a lower bound `m`, its slot
+/-- `l := s.lessor.Lookup(lease.LeaseID(r.ID))`: a reader of the lessor at the caller's lower bound `m`, its slot
 borrowed from the pool for the call, given back after it. -/
 local macro "ttl_borrow" : tactic => `(tactic| (
   iapply fupd_wp
-  imod lease.lessorLb_get γl ⊤ (fun _ _ => CoPset.mem_full) $$ Hrdi with ⟨%m, #Hmlb⟩
   imod lease.lessorRdPool_borrow γl ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool Htok]
     with ⟨Hrdo, Hback⟩
   · iframe #; iframe
@@ -97,7 +99,7 @@ local macro "ttl_lookup" : tactic => `(tactic| (
   imodintro))
 
 set_option hygiene false in
-/-- After the response is built (`Hres : ttlRespOk resp v.ID'`): `if le.Demoted() || claim == 0`,
+/-- After the response is built (`Hres : ttlRespOk resp v.ID' t`, `Hat`: `t` the lease's TTL at an index `≥ m`): `if le.Demoted() || claim == 0`,
 `if s.waitLeaseAckWindow(ctx, claim) != nil`, both `ErrLeaderChanged`; `return resp, nil`. -/
 local macro "ttl_tail" : tactic => `(tactic| (
   (try wp_auto)
@@ -125,7 +127,11 @@ local macro "ttl_tail" : tactic => `(tactic| (
     isplitr
     · ipureintro; rfl
     iunfold ttlRespOk at Hres
-    iexact Hres))
+    icases Hres with ⟨%x, Hx, %Hx1, %Hx2, Hx3, Hx4, Hx5⟩
+    iexists x
+    rw [Hx2.2]
+    iframe Hx Hx3 Hx4 Hx5 Hat
+    ipureintro; exact ⟨Hx1, Hx2.1⟩))
 
 set_option hygiene false in
 /-- The found lease `le` (`Hlo`, `Hlive` at `m`): the response, its keys, then `ttl_tail`. -/
@@ -152,6 +158,9 @@ local macro "ttl_found" : tactic => `(tactic| (
   imod leaseLiveFrom_ttlPts γl m v.ID' le ⊤ (fun _ _ => CoPset.mem_full) $$ [Hrdi Hlive]
     with ⟨%t, #Ht⟩
   · iframe #
+  imod lease.leaseLiveFrom_ttl γl m v.ID' le t ⊤ (fun _ _ => CoPset.mem_full) $$ [Hrdi Hlive Ht]
+    with #Hat
+  · iframe #
   imodintro
   wp_apply (hTTL le t _) $$ [Ht] as -
   · iframe #
@@ -160,7 +169,7 @@ local macro "ttl_found" : tactic => `(tactic| (
   cases hKeys : v.Keys' with
   | false =>
     (try wp_auto)
-    ihave Hres : ttlRespOk «$r0_ptr» v.ID' $$ [«$r0» «$v0»]
+    ihave Hres : ttlRespOk «$r0_ptr» v.ID' t $$ [«$r0» «$v0»]
     · iunfold ttlRespOk
       iexists _
       iframe «$r0»
@@ -168,7 +177,7 @@ local macro "ttl_found" : tactic => `(tactic| (
       isplitr
       · ipureintro; exact Hhn
       isplitr
-      · ipureintro; first | rfl | trivial
+      · ipureintro; first | exact ⟨rfl, rfl⟩ | trivial
       isplitl [«$v0»]
       · iexists _; iframe «$v0»; iapply ownSlice_nil
       isplitr
@@ -334,12 +343,14 @@ local macro "ttl_found" : tactic => `(tactic| (
         iframe Hctx Hrrd Htok Hrq
         iright
         iframe HRTLe
-        ipureintro; exact ⟨rfl, by intro h; cases h⟩
+        isplitr
+        · ipureintro; exact ⟨rfl, by intro h; cases h⟩
+        iapply errNotLeaseNotFound_absurd $$ HnnRTL
       iintro ⟨%pre, %pks, %y0, %nv, i, ks, kbs, n, Hp, %Hpre, %Hnv, %Hsm, Hkbl,
         ⟨%a0, «$res0»⟩, ⟨%e0, «$res1»⟩⟩ Hksl
       rw [Nat.sub_self, List.replicate_zero, List.append_nil]
       (try wp_auto)
-      ihave Hres : ttlRespOk «$r0_ptr» v.ID' $$ [«$r0» «$v0» Hp Hkbl]
+      ihave Hres : ttlRespOk «$r0_ptr» v.ID' t $$ [«$r0» «$v0» Hp Hkbl]
       · iunfold ttlRespOk
         iexists _
         iframe «$r0»
@@ -347,7 +358,7 @@ local macro "ttl_found" : tactic => `(tactic| (
         isplitr
         · ipureintro; exact Hhn
         isplitr
-        · ipureintro; first | rfl | trivial
+        · ipureintro; first | exact ⟨rfl, rfl⟩ | trivial
         isplitl [«$v0»]
         · iexists _; iframe «$v0»; iapply ownSlice_nil
         isplitr
@@ -371,8 +382,8 @@ theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof [ExtSemantics clockExt] [Cl
     (hDem : lease.Lease.Demoted.spec (GF := GF) (hG := hG))
     (hFit : leaseTTLKeyFits.spec (GF := GF) (hG := hG)) :
     EtcdServer.leaseTimeToLiveAsPrimary.spec (GF := GF) (hG := hG) := by
-  intro s E ρ γr γl et tm w ctx cd r dq v
-  wp_start as ⟨#Hreq, #Hr, #Het, #Htm, #Hlr, #HpoolB, Htok, Hctx, Hrrd, Hrq⟩
+  intro s E ρ γr γl et tm w ctx cd r dq v m
+  wp_start as ⟨#Hreq, #Hr, #Het, #Htm, #Hlr, #HpoolB, Htok, Hctx, #Hmlb, Hrrd, Hrq⟩
   icases lease.lessorRdPoolB_elim γl $$ HpoolB with ⟨#Hpool, %Hbound⟩
   ihave ⟨#Hci, -⟩ := isServerReadM_leasePrimary _ s E γr $$ Hr
   ihave #Hlp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
@@ -395,6 +406,10 @@ theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof [ExtSemantics clockExt] [Cl
     (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) $$ Hev
   ihave #LRTL := EtcdGrove.errVarLeaf_of_newVar _ _ $$ NRTL
   ihave ⟨%eRTL, #HRTL, #HRTLe⟩ := errVarLeaf_get _ $$ LRTL
+  ihave #HnnLC := errorsVar_notLeaseNotFound go_etcd_io.etcd.server.v3.etcdserver.errors.ErrLeaderChanged go!"etcdserver: leader changed" eLC
+    (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) (by decide) $$ Perr Hlp HLC
+  ihave #HnnRTL := errorsVar_notLeaseNotFound go_etcd_io.etcd.server.v3.etcdserver.errors.ErrRequestTooLarge go!"etcdserver: request is too large" eRTL
+    (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) (by decide) $$ Perr Hlp HRTL
   ihave #Hlr' := Hlr
   iunfold srvLessorRd at Hlr'
   icases Hlr' with ⟨%lp, #Hlf, #Hinv⟩
@@ -408,7 +423,7 @@ theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof [ExtSemantics clockExt] [Cl
   wp_apply (hWai s E ρ γr) as %werr Hw
   · iframe #
   rcases werr with wei | _
-  · icases Hw with (%Hwn | ⟨%Hwn, #Hwe⟩)
+  · icases Hw with (%Hwn | ⟨%Hwn, #Hwe, #Hwnn⟩)
     · cases Hwn
     (try wp_auto)
     ttl_req_back
@@ -416,7 +431,9 @@ theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof [ExtSemantics clockExt] [Cl
     iframe Hctx Hrrd Htok Hrq
     iright
     iframe Hwe
-    ipureintro; exact ⟨rfl, Hwn⟩
+    isplitr
+    · ipureintro; exact ⟨rfl, Hwn⟩
+    iapply errNotLeaseNotFound_absurd $$ Hwnn
   iclear Hw
   -- the lessor's reader slot, borrowed before the steps that strip its later
   ttl_borrow
@@ -437,7 +454,7 @@ theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof [ExtSemantics clockExt] [Cl
     ttl_borrow
     (try wp_auto)
     ttl_lookup
-    icases Hl with (⟨%Hnull, -⟩ | ⟨#Hlo, #Hlive⟩)
+    icases Hl with (⟨%Hnull, #Habs⟩ | ⟨#Hlo, #Hlive⟩)
     · -- `return nil, lease.ErrLeaseNotFound`
       subst Hnull
       (try wp_auto)
@@ -446,7 +463,10 @@ theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof [ExtSemantics clockExt] [Cl
       iframe Hctx Hrrd Htok Hrq
       iright
       iframe HNFe
-      ipureintro; exact ⟨rfl, by intro h; cases h⟩
+      isplitr
+      · ipureintro; exact ⟨rfl, by intro h; cases h⟩
+      iintro !> %e - -
+      iexact Habs
     ttl_found
   ttl_found
 

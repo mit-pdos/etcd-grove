@@ -18,7 +18,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- A range delete cannot introduce puts, so its update preserves the
 fencing invariant even when the service permits multi-key deletes. -/
-theorem isContenderDeleteKV_of_km_preserving [HasExt reflectExt] (api : Loc) (γ : KMNames)
+theorem isContenderDeleteKV_of_km_preserving [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (γ : KMNames)
     (hkeep : ContenderWrites γ) (pfx : GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isKv api γ.kv false ∗
       kmInv γ ∗ kmReachedAt γ (W64 1) ∗ ctxErrClientAll ⊢
@@ -70,7 +70,7 @@ theorem isContenderDeleteKV_of_km_preserving [HasExt reflectExt] (api : Loc) (γ
     ileft
     ipureintro; exact Herr.1
 
-theorem isContenderDeleteKV_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames)
+theorem isContenderDeleteKV_of_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (γ : KMNames)
     (P : GoString → Prop) (hW : γ.W = onePutLog P) (pfx : GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isKv api γ.kv false ∗
       kmInv γ ∗ kmReachedAt γ (W64 1) ∗ ctxErrClientAll ⊢

@@ -148,7 +148,7 @@ theorem closeId_writer (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw
 /-- I-L. Dispatch leaves the membership buckets, lease table and auth state alone. -/
 def keepsRest (k : apply.ReqKind) : Prop :=
   k ≠ .clusterVersionSet ∧ k ≠ .clusterMemberAttrSet ∧ k ≠ .leaseGrant ∧
-  k ≠ .leaseRevoke ∧ adminDispatchKind k ≠ true
+  k ≠ .leaseRevoke ∧ k ≠ .alarm ∧ adminDispatchKind k ≠ true
 
 theorem kv_keeps (k : apply.ReqKind) (h : apply.isKVKind k = true) : keepsRest k := by
   cases k <;> simp [apply.isKVKind, keepsRest, adminDispatchKind] at *
@@ -159,10 +159,10 @@ theorem noRestChangeE (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
     (m : EntryModel) (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq)
     (hk : apply.dispatchKind rq ≠ .clusterVersionSet ∧ apply.dispatchKind rq ≠ .clusterMemberAttrSet ∧
-      apply.dispatchKind rq ≠ .leaseGrant ∧ apply.dispatchKind rq ≠ .leaseRevoke ∧
+      apply.dispatchKind rq ≠ .leaseGrant ∧ apply.dispatchKind rq ≠ .leaseRevoke ∧ apply.dispatchKind rq ≠ .alarm ∧
       (adminDispatchKind (apply.dispatchKind rq) ≠ true ∨ apply.authQueryOk rq)) :
     ilModel γr k0 (A ++ [m]) = ilModel γr k0 A := by
-  obtain ⟨hv, ha, hg, hr, had⟩ := hk
+  obtain ⟨hv, ha, hg, hr, hal, had⟩ := hk
   have h1 : rq.clusterVersionSet = none := by
     cases h : rq.clusterVersionSet with
     | none => rfl
@@ -181,7 +181,9 @@ theorem noRestChangeE (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
     | quota c ih => exact ih
   have hlease (γk : KVNames) (L : List EntryModel) : kvLeases γk (L ++ [m]) = kvLeases γk L := by
     unfold kvLeases
-    rw [kvFold_snoc γk L m (not_revokeSkipped_of_dec hdec hr)]
+    rcases kvFold_snoc_or γk L m (not_revokeSkipped_of_dec hdec hr) with h | h
+    · rw [h]
+    rw [h]
     rcases kvEntryOn_table_eq_or γk.c0 γk.ch0 (kvFold γk L) m with h | h
     · exact h
     rw [h]
@@ -198,7 +200,7 @@ theorem noRestChangeE (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
     exact had h
   simp only [ilModel, srvImgModelOn, ← List.append_assoc, hlease,
     restModelAt_append, restEntry_normal _ m rq _ ht hd hdec,
-    apply.restAfter_other rq _ _ h1 h2, kvRaftOfOn_snoc, hau]
+    apply.restAfter_other rq _ _ h1 h2 hal, kvRaftOfOn_snoc, hau]
 
 /-- `noRestChangeE` by the dispatch kind alone. -/
 theorem noRestChange (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
@@ -206,8 +208,8 @@ theorem noRestChange (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
     (hdec : apply.irrDecode m.data = some rq)
     (hk : keepsRest (apply.dispatchKind rq)) :
     ilModel γr k0 (A ++ [m]) = ilModel γr k0 A := by
-  obtain ⟨hv, ha, hg, hr, had⟩ := hk
-  exact noRestChangeE γr k0 A m rq ht hd hdec ⟨hv, ha, hg, hr, Or.inl had⟩
+  obtain ⟨hv, ha, hg, hr, hal, had⟩ := hk
+  exact noRestChangeE γr k0 A m rq ht hd hdec ⟨hv, ha, hg, hr, hal, Or.inl had⟩
 
 /-- I-L. Advance the actual effect and processed indices. Keep the existing
 rest counter and extend its identity interval. If a writer already raised

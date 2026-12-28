@@ -19,6 +19,8 @@ from the offset on, and `io.EOF` comes only at the end.
 -/
 module
 
+public import Proof.errors.OsErr
+public import Proof.errors.ErrReadable
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadDefs
 public import Proof.os.ReadEof
 public import Spec.os.File__Stat
@@ -88,12 +90,18 @@ theorem walPathErr_ans (wp_IsEof : errors.IsPathErrnoEof.spec (GF := GF) (hG := 
   rfl
 
 /-- **`errors.Is(err, io.ErrUnexpectedEOF)` on the `os` models' `*PathError`s** answers `false`, and
-`errors.Is(err, _)` returns on every pointer target (`notUeof`). -/
+`errors.Is(err, _)` returns on every pointer target (`notUeof`); a program can read them. -/
 theorem walPathErr_ueof (wp_IsEof : errors.IsPathErrnoEof.spec (GF := GF) (hG := hG))
     (wp_Term : errors.IsPathErrnoTerm.spec (GF := GF) (hG := hG))
     (err : GoInterface) (e : w64) (he : e ≠ 0) :
-    isPkgInit (PROP := IProp GF) pkg_id.os ∗ os.errnoPathErr (GF := GF) err e ⊢ notUeof err := by
+    isPkgInit (PROP := IProp GF) pkg_id.os ∗ os.errnoPathErr (GF := GF) err e ⊢ notUeof err ∗ errReadable err := by
   iintro ⟨#Hos, #Hep⟩
+  ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
+  · iPkgInit
+  ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
+  isplitl
+  rotate_left
+  · iapply (errnoPathErr_osErr errReadable err e he) $$ Hsys Hep
   unfold notUeof
   isplitl []
   rotate_left

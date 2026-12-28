@@ -95,6 +95,12 @@ abbrev fsEnv [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [Ha
     {GF : BundledGFunctors} [L : GooseLocalGS GF] (k : GoString) : GoString :=
   (extLocalGS fsExt (L := L)).env k
 
+/-- The entries of the environment the program was launched with (`OsState.environ`, the extension's
+`EnvAt`, `wp_osEnvAt`), the generation's; `fsEnv k` is `envOf` of them. -/
+abbrev fsEnviron [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [HasExt fsExt]
+    {GF : BundledGFunctors} [L : GooseLocalGS GF] : List GoString :=
+  (extLocalGS fsExt (L := L)).environ
+
 /-- The environment does not depend on which instance registers the extension: a semantics registered
 for it is the registered one (`HasExt.sem_eq`), and the rest is proofs. -/
 theorem fsEnv_indep [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors}
@@ -108,7 +114,11 @@ theorem fsEnv_indep [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFun
 /-- **The environment of the generation `L` satisfies `P`**, under every registration of the Linux
 extension (all the same, `fsEnv_indep`): binder-free, so that a premise or a postcondition about the
 environment (`ETCD_VERIFY` off, no proxy variable set) can be stated in a context that does not fix
-the extension; a proof that runs `Getenv` reads it at its own instances (`EnvAll.get`). -/
+the extension; a proof that runs `Getenv` reads it at its own instances (`EnvAll.get`).
+
+**Not for a premise of a trusted statement**: it holds of any `P` when the extension is not registered at `fs_interp`,
+and which interpretation (`GooseInterp`) registers it is the proof's choice, not the program's. Use `EnvIs`
+(#102, 2026-12-25; `Proof/net/http/EnvAllFree.lean` shows it). -/
 def EnvAll [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors} [L : GooseLocalGS GF]
     (P : (GoString → GoString) → Prop) : Prop :=
   ∀ (S : ExtSemantics fsExt) (hX : @HasExt _ _ _ fsExt S fs_interp),
@@ -127,6 +137,32 @@ theorem EnvAll.get [GooseExts] [GooseSemantics] [GooseInterp] [S : ExtSemantics 
     {P : (GoString → GoString) → Prop} (h : EnvAll (L := L) P) : P (fun k => fsEnv (L := L) k) :=
   h S hX
 
+/-- **The environment of the generation `L` satisfies `P`, and the Linux extension is registered** (at its
+interpretation `fs_interp`): binder-free, as `EnvAll`, but never true for want of a registration. What a premise about the
+environment (`ETCD_VERIFY` off, no proxy variable set) says, above all in a trust-boundary axiom. From
+`envIs_of` where the extension is in scope; read with `EnvIs.get`. -/
+def EnvIs [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors} [L : GooseLocalGS GF]
+    (P : (GoString → GoString) → Prop) : Prop :=
+  ∃ (S : ExtSemantics fsExt) (hX : @HasExt _ _ _ fsExt S fs_interp),
+    P (fun k => @fsEnv _ _ _ S hX GF L k)
+
+theorem envIs_of [GooseExts] [GooseSemantics] [GooseInterp] [S : ExtSemantics fsExt]
+    [hX : HasExt fsExt] {GF : BundledGFunctors} [L : GooseLocalGS GF]
+    {P : (GoString → GoString) → Prop} (h : P (fun k => fsEnv (L := L) k)) : EnvIs (L := L) P :=
+  ⟨S, hX, h⟩
+
+/-- `EnvIs` is the stronger one. -/
+theorem EnvIs.all [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors}
+    [L : GooseLocalGS GF] {P : (GoString → GoString) → Prop} (h : EnvIs (L := L) P) :
+    EnvAll (L := L) P := by
+  obtain ⟨S, hX, h⟩ := h
+  exact envAll_of h
+
+theorem EnvIs.get [GooseExts] [GooseSemantics] [GooseInterp] [S : ExtSemantics fsExt]
+    [hX : HasExt fsExt] {GF : BundledGFunctors} [L : GooseLocalGS GF]
+    {P : (GoString → GoString) → Prop} (h : EnvIs (L := L) P) : P (fun k => fsEnv (L := L) k) :=
+  h.all.get
+
 /-! ## Resources -/
 
 section resources
@@ -138,7 +174,7 @@ abbrev gooseOsGS : OsGS GF := extLocalGS fsExt
 
 theorem os_local_ctx_eq (st : OsState) :
     ExtInterp.localCtx (E := fsExt) (extLocalGS fsExt) st ⊣⊢
-      iprop(⌜(gooseOsGS (L := L)).env = st.env⌝ ∗ osCtx (gooseOsGS (L := L)) st) :=
+      iprop(⌜(gooseOsGS (L := L)).environ = st.environ⌝ ∗ osCtx (gooseOsGS (L := L)) st) :=
   .rfl
 
 /-- Byte `b` of the file `i` is `x.1` in the page cache, and its crash candidates are `x.2`. -/
@@ -886,6 +922,7 @@ theorem wp_fs_stepMX (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
   inext
   iintro %e' %h' %σ' %g' %Hst -
   have Hst2 := And.intro (fsStepV_of_ne hM (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ Hst hn)
+    (by rintro rfl; obtain ⟨_, _, _, hx, -, -⟩ := Hex; simp [IsFsStep] at hx)
     (by rintro rfl; obtain ⟨_, _, _, hx, -, -⟩ := Hex; simp [IsFsStep] at hx)) Hst
   have Hst := Hst2.1
   imod Hcont $$ %e' %h' %σ' %Hst2 with ⟨%Γb', %Γm', %Γf', %Γt', Hw, Hn, Hwp⟩

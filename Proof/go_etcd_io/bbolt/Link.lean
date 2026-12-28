@@ -1206,7 +1206,11 @@ theorem Tx.wp_Rollback_r :
 
 theorem DB.wp_View [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.DB.View.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.View.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Rollback_r
+  _root_.Perennial.EtcdGrove.bbolt.DB.View.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_err _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Rollback_r
+
+theorem DB.wp_View_private [HasExt reflectExt] :
+    _root_.Perennial.EtcdGrove.bbolt.DB.View.spec_private (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.View.wp_proofPrivate _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_err _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Rollback_r
 
 theorem DB.wp_beginTx_s :
     _root_.Perennial.EtcdGrove.bbolt.DB.beginTx_s.spec (GF := GF) (hG := hG) :=
@@ -1540,9 +1544,13 @@ theorem fs.FileMode.wp_String :
     _root_.Perennial.EtcdGrove.fs.FileMode.String.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.fs.FileMode.String.wp_proof
 
+theorem wp_Open_private [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    _root_.Perennial.EtcdGrove.bbolt.Open.spec_private (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Open.wp_proofPrivate _root_.Perennial.EtcdGrove.bbolt.os.wp_OpenFileCreateSnc _root_.Perennial.EtcdGrove.bbolt.os.wp_OpenFileCreateDirS _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Name _root_.Perennial.EtcdGrove.bbolt.wp_flock _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Stat _root_.Perennial.EtcdGrove.bbolt.os.fileStat.wp_Size _root_.Perennial.EtcdGrove.bbolt.DB.wp_needsInit _root_.Perennial.EtcdGrove.bbolt.DB.wp_init _root_.Perennial.EtcdGrove.bbolt.DB.wp_getPageSize_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapUnlocked_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_loadFreelist_open _root_.Perennial.EtcdGrove.bbolt.DB.wp_hasSyncedFreelist _root_.Perennial.EtcdGrove.bbolt.wp_fdatasync _root_.Perennial.EtcdGrove.bbolt.DB.wp_poisonInvalidMeta _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_err _root_.Perennial.EtcdGrove.bbolt.DB.wp_Close _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_owned _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.Options.wp_String _root_.Perennial.EtcdGrove.bbolt.fs.FileMode.wp_String _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapUnlocked_ownB _root_.Perennial.EtcdGrove.bbolt.DB.wp_poisonInvalidMeta_ownC _root_.Perennial.EtcdGrove.bbolt.DB.wp_initC
+
 theorem wp_Open [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.Open.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Open.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.wp_OpenFileCreateSnc _root_.Perennial.EtcdGrove.bbolt.os.wp_OpenFileCreateDirS _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Name _root_.Perennial.EtcdGrove.bbolt.wp_flock _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Stat _root_.Perennial.EtcdGrove.bbolt.os.fileStat.wp_Size _root_.Perennial.EtcdGrove.bbolt.DB.wp_needsInit _root_.Perennial.EtcdGrove.bbolt.DB.wp_init _root_.Perennial.EtcdGrove.bbolt.DB.wp_getPageSize_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapUnlocked_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_loadFreelist_open _root_.Perennial.EtcdGrove.bbolt.DB.wp_hasSyncedFreelist _root_.Perennial.EtcdGrove.bbolt.wp_fdatasync _root_.Perennial.EtcdGrove.bbolt.DB.wp_poisonInvalidMeta _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_err _root_.Perennial.EtcdGrove.bbolt.DB.wp_Close _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_owned _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.Options.wp_String _root_.Perennial.EtcdGrove.bbolt.fs.FileMode.wp_String _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapUnlocked_ownB _root_.Perennial.EtcdGrove.bbolt.DB.wp_poisonInvalidMeta_ownC _root_.Perennial.EtcdGrove.bbolt.DB.wp_initC
+  _root_.Perennial.EtcdGrove.bbolt.Open.wp_proof _root_.Perennial.EtcdGrove.bbolt.wp_Open_private
 
 theorem Spill.Bucket.wp_spillC [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.Spill.Bucket.spill.specC (GF := GF) (hG := hG) :=

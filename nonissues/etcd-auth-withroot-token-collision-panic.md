@@ -30,7 +30,8 @@ union bound is `n(n−1)/(2·52¹⁶)`, capped at one.
 
 [The approved assumption](https://github.com/mit-pdos/etcd-grove/issues/89#issuecomment-7735246926)
 at `tokenSimple.genTokenPrefix` assumes crypto/rand never repeats a prefix this source has issued before
-(52⁻¹⁶ ≈ 2⁻⁹¹ per pair). Each successful call gives an exclusive right to its prefix. Keeping
+(52⁻¹⁶ ≈ 2⁻⁹¹ per pair). The method's body is `opaque`, not the translated Go, so the assumption
+does not contradict Perennial's model of `crypto/rand`, which allows a repeat. Each successful call gives an exclusive right to its prefix. Keeping
 the complete history also excludes collisions after expiry of earlier tokens.
 The model reports an error when a successful fresh choice is unavailable. The two Go callers
 already handle errors. `authStore.WithRoot` logs and returns its input context

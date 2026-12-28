@@ -24,6 +24,7 @@ takes, from the restart walk's WAL scan `walR.ValidSnapshotEntries.spec`, with t
 Linking tier (it takes `restart_wal_vse`, and the contract is declared beside agy-1's proofs). -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.BornRestartWalFwLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootstrapBackendVse
 
@@ -66,6 +67,23 @@ abbrev walR.ValidSnapshotEntries.specAt (R : ImgR GF) (W : RestartWI GF)
             (□ R.SD hG.goose_localGS γd γf (uint.nat s.1) ∨
              □ W.tornR γw ∗ (⌜uint.nat s.1 ≤ uint.nat m⌝ ∨ □ Sv s.1))) }}
 
+/-- `walR.ValidSnapshotEntries.specAt` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is that text (p2-su-err). -/
+abbrev walR.ValidSnapshotEntries.specAtErr (Er : GoInterface → IProp GF) (R : ImgR GF) (W : RestartWI GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Sv : w64 → IProp GF) (B : w64 → IProp GF) : Prop :=
+  ∀ (γw γd γf : GName) (m : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
+      W.sdAt γw γd γf ∗ R.CodeW hG.goose_localGS γw γf ∗ B m }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
+      (Val #cfg.DedicatedWALDir'))
+  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); R.CodeW hG.goose_localGS γw γf ∗
+      (Er err ∨
+        ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
+          ∃ l : List (w64 × w64), □ (W.snapsR γw l ∨ W.tornR γw) ∗
+          ([∗list] p; it ∈ ps; l, W.recR γw p it.1 it.2) ∗
+          ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
+            (□ R.SD hG.goose_localGS γd γf (uint.nat s.1) ∨
+             □ W.tornR γw ∗ (⌜uint.nat s.1 ≤ uint.nat m⌝ ∨ □ Sv s.1))) }}
+
 /-- (I-W, I-S) `walR.ValidSnapshotEntries.spec` is `specAt` at the opened backend's boot-window meta reads. -/
 theorem walR_spec_eq_specAt (R : ImgR GF) (W : RestartWI GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Sv : w64 → IProp GF) :
@@ -74,31 +92,30 @@ theorem walR_spec_eq_specAt (R : ImgR GF) (W : RestartWI GF)
         iprop(□ (∃ (γA : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl : Loc) (be : GoInterface),
           ⌜γA.m0.1 = m⌝ ∗ bootMetaAt γA γB P bl be))) := rfl
 
-/-- (I-W, I-S) **The scan's post, converted to `specVse`'s** at `PostEmpty := False` and a newest-pair bound
-`n ≤ γA.m0.1`: the records to `walSnapsAt` (`hrec`), the list never empty (the zero pair kept as the newest pair the
-scan returns: `recoveredSnapShape`'s `some`), the newest pair's `snapsR` to `newestR` (`newestR_of_snaps`), its `SD`
-to `Tk` (`hTk`), a torn saved fact `Sv` to `Tk` (`hSv`), and a torn bound by `n` to one by `γA.m0.1`. -/
-theorem vse_post_of_walR (R : ImgR GF) (W : RestartWI GF) (γw γd γf : GName) (Sv Tk : w64 → IProp GF)
+/-- `vse_post_of_walR` for any predicate of the error (p2-su-err). -/
+theorem vse_post_of_walRErr (Er : GoInterface → IProp GF) (R : ImgR GF) (W : RestartWI GF) (γw γd γf : GName) (Sv Tk : w64 → IProp GF)
     (hrec : ∀ (p : Loc) (j t : w64), W.recR γw p j t ⊢ walSnapIdTerm p (j, t))
     (hTk : ∀ j : w64, R.SD hG.goose_localGS γd γf (uint.nat j) ⊢ Tk j)
     (hSv : ∀ j : w64, Sv j ⊢ Tk j)
     (n : Nat) (γA : ApplyNames) (hm : n ≤ uint.nat γA.m0.1) (sl : GoSlice) (err : GoInterface) :
-    (⌜¬ err = GoInterface.nil⌝ ∨
+    (Er err ∨
         ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
           ∃ l : List (w64 × w64), □ (W.snapsR γw l ∨ W.tornR γw) ∗
           ([∗list] p; it ∈ ps; l, W.recR γw p it.1 it.2) ∗
           ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
             (□ R.SD hG.goose_localGS γd γf (uint.nat s.1) ∨
              □ W.tornR γw ∗ (⌜uint.nat s.1 ≤ n⌝ ∨ □ Sv s.1))) ⊢
-      (⌜err ≠ GoInterface.nil⌝ ∨
-        ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+      (Er err ∨
+        ⌜err = GoInterface.nil⌝ ∗ ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
           ((⌜snaps = []⌝ ∗ iprop(False)) ∨
            ∃ s : w64 × w64, ⌜snaps ≠ [] ∧ walNewestPair snaps = some s⌝ ∗
              iprop(□ (W.newestR γw s ∨ W.tornR γw)) ∗
              (Tk s.1 ∨ ⌜uint.Z s.1 ≤ uint.Z γA.m0.1⌝))) := by
-  iintro (%he | ⟨%he, %ps, Hsl, %l, #Hsn, Hrec, %s, %hs, Hc⟩)
-  · ileft; ipureintro; exact he
+  iintro (He | ⟨%he, %ps, Hsl, %l, #Hsn, Hrec, %s, %hs, Hc⟩)
+  · ileft; iexact He
   iright
+  isplitr
+  · ipureintro; exact he
   iexists ps, l
   iframe Hsl
   isplitl [Hrec]
@@ -123,18 +140,42 @@ theorem vse_post_of_walR (R : ImgR GF) (W : RestartWI GF) (γw γd γf : GName) 
     word
   · ileft; iapply (hSv s.1); iexact Hsv
 
-/-- (I-W, I-S) **The W06 VSE adapter** (W06 C1.1/C1.2/C3.5; see the module docstring): `specVse` at the scan's pre
-`(W.sdAt ∗ R.CodeW) ∗ XE b` and `PostEmpty := False`, from the restart walk's scan with a backend (`hP`, at the opened
-backend's index and its `bootMetaAt`) and without one (`hA`, at `m = 0` and the evidence `XE false` of the actual
-absence). -/
-theorem vse_of_walR (R : ImgR GF) (W : RestartWI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+/-- (I-W, I-S) **The scan's post, converted to `specVse`'s** at `PostEmpty := False` and a newest-pair bound
+`n ≤ γA.m0.1`: the records to `walSnapsAt` (`hrec`), the list never empty (the zero pair kept as the newest pair the
+scan returns: `recoveredSnapShape`'s `some`), the newest pair's `snapsR` to `newestR` (`newestR_of_snaps`), its `SD`
+to `Tk` (`hTk`), a torn saved fact `Sv` to `Tk` (`hSv`), and a torn bound by `n` to one by `γA.m0.1`. -/
+theorem vse_post_of_walR (R : ImgR GF) (W : RestartWI GF) (γw γd γf : GName) (Sv Tk : w64 → IProp GF)
+    (hrec : ∀ (p : Loc) (j t : w64), W.recR γw p j t ⊢ walSnapIdTerm p (j, t))
+    (hTk : ∀ j : w64, R.SD hG.goose_localGS γd γf (uint.nat j) ⊢ Tk j)
+    (hSv : ∀ j : w64, Sv j ⊢ Tk j)
+    (n : Nat) (γA : ApplyNames) (hm : n ≤ uint.nat γA.m0.1) (sl : GoSlice) (err : GoInterface) :
+    (⌜¬ err = GoInterface.nil⌝ ∨
+        ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
+          ∃ l : List (w64 × w64), □ (W.snapsR γw l ∨ W.tornR γw) ∗
+          ([∗list] p; it ∈ ps; l, W.recR γw p it.1 it.2) ∗
+          ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
+            (□ R.SD hG.goose_localGS γd γf (uint.nat s.1) ∨
+             □ W.tornR γw ∗ (⌜uint.nat s.1 ≤ n⌝ ∨ □ Sv s.1))) ⊢
+      (⌜err ≠ GoInterface.nil⌝ ∨
+        ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+          ((⌜snaps = []⌝ ∗ iprop(False)) ∨
+           ∃ s : w64 × w64, ⌜snaps ≠ [] ∧ walNewestPair snaps = some s⌝ ∗
+             iprop(□ (W.newestR γw s ∨ W.tornR γw)) ∗
+             (Tk s.1 ∨ ⌜uint.Z s.1 ≤ uint.Z γA.m0.1⌝))) :=
+  (vse_post_of_walRErr errNe R W γw γd γf Sv Tk hrec hTk hSv n γA hm sl err).trans (by
+    iintro (H | ⟨-, H⟩)
+    · ileft; iexact H
+    · iright; iexact H)
+
+/-- `vse_of_walR` for any predicate of the error (p2-su-err). -/
+theorem vse_of_walRErr (Er : GoInterface → IProp GF) (R : ImgR GF) (W : RestartWI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (Sv : w64 → IProp GF) (XE : Bool → IProp GF) (Tk : w64 → IProp GF) (γw γd γf : GName)
-    (hP : walR.ValidSnapshotEntries.spec R W cfg Sv)
-    (hA : walR.ValidSnapshotEntries.specAt R W cfg Sv (fun m => iprop(⌜m = W64 0⌝ ∗ XE false)))
+    (hP : walR.ValidSnapshotEntries.specErr Er R W cfg Sv)
+    (hA : walR.ValidSnapshotEntries.specAtErr Er R W cfg Sv (fun m => iprop(⌜m = W64 0⌝ ∗ XE false)))
     (hrec : ∀ (p : Loc) (j t : w64), W.recR γw p j t ⊢ walSnapIdTerm p (j, t))
     (hTk : ∀ j : w64, R.SD hG.goose_localGS γd γf (uint.nat j) ⊢ Tk j)
     (hSv : ∀ j : w64, Sv j ⊢ Tk j) :
-    Perennial.EtcdGrove.wal.ValidSnapshotEntries.specVse (GF := GF) (hG := hG) cfg
+    Perennial.EtcdGrove.wal.ValidSnapshotEntries.specVseErr Er (GF := GF) (hG := hG) cfg
       (fun b => iprop((W.sdAt γw γd γf ∗ R.CodeW hG.goose_localGS γw γf) ∗ XE b))
       (R.CodeW hG.goose_localGS γw γf) iprop(False)
       (fun s => iprop(□ (W.newestR γw s ∨ W.tornR γw))) Tk := by
@@ -150,7 +191,7 @@ theorem vse_of_walR (R : ImgR GF) (W : RestartWI GF) (cfg : go_etcd_io.etcd.serv
       try (ipureintro; rfl)
     iapply HΦ
     iframe Hc
-    iapply (vse_post_of_walR R W γw γd γf Sv Tk hrec hTk hSv 0 γA (Nat.zero_le _) sl err)
+    iapply (vse_post_of_walRErr Er R W γw γd γf Sv Tk hrec hTk hSv 0 γA (Nat.zero_le _) sl err)
     iexact Hr
   | true =>
     simp only [↓reduceIte]
@@ -162,17 +203,40 @@ theorem vse_of_walR (R : ImgR GF) (W : RestartWI GF) (cfg : go_etcd_io.etcd.serv
       try (ipureintro; rfl)
     iapply HΦ
     iframe Hc
-    iapply (vse_post_of_walR R W γw γd γf Sv Tk hrec hTk hSv (uint.nat γA.m0.1) γA (Nat.le_refl _) sl err)
+    iapply (vse_post_of_walRErr Er R W γw γd γf Sv Tk hrec hTk hSv (uint.nat γA.m0.1) γA (Nat.le_refl _) sl err)
     iexact Hr
+
+/-- (I-W, I-S) **The W06 VSE adapter** (W06 C1.1/C1.2/C3.5; see the module docstring): `specVse` at the scan's pre
+`(W.sdAt ∗ R.CodeW) ∗ XE b` and `PostEmpty := False`, from the restart walk's scan with a backend (`hP`, at the opened
+backend's index and its `bootMetaAt`) and without one (`hA`, at `m = 0` and the evidence `XE false` of the actual
+absence). -/
+theorem vse_of_walR (R : ImgR GF) (W : RestartWI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (Sv : w64 → IProp GF) (XE : Bool → IProp GF) (Tk : w64 → IProp GF) (γw γd γf : GName)
+    (hP : walR.ValidSnapshotEntries.spec R W cfg Sv)
+    (hA : walR.ValidSnapshotEntries.specAt R W cfg Sv (fun m => iprop(⌜m = W64 0⌝ ∗ XE false)))
+    (hrec : ∀ (p : Loc) (j t : w64), W.recR γw p j t ⊢ walSnapIdTerm p (j, t))
+    (hTk : ∀ j : w64, R.SD hG.goose_localGS γd γf (uint.nat j) ⊢ Tk j)
+    (hSv : ∀ j : w64, Sv j ⊢ Tk j) :
+    Perennial.EtcdGrove.wal.ValidSnapshotEntries.specVse (GF := GF) (hG := hG) cfg
+      (fun b => iprop((W.sdAt γw γd γf ∗ R.CodeW hG.goose_localGS γw γf) ∗ XE b))
+      (R.CodeW hG.goose_localGS γw γf) iprop(False)
+      (fun s => iprop(□ (W.newestR γw s ∨ W.tornR γw))) Tk :=
+  Perennial.EtcdGrove.wal.ValidSnapshotEntries.specVse_of_err (vse_of_walRErr errNe R W cfg Sv XE Tk γw γd γf hP hA hrec hTk hSv)
+
+/-- `vse_absent_none` for any predicate of the error (p2-su-err). -/
+theorem vse_absent_noneErr (Er : GoInterface → IProp GF) (R : ImgR GF) (W : RestartWI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (Sv : w64 → IProp GF) :
+    walR.ValidSnapshotEntries.specAtErr Er R W cfg Sv (fun m => iprop(⌜m = W64 0⌝ ∗ ⌜(false : Bool) = true⌝)) := by
+  intro γw γd γf m
+  iintro %Φ ⟨-, -, -, -, -, %hf⟩ -
+  exact absurd hf (by decide)
 
 /-- (I-W, I-S) The absent arm is vacuous when the `Exist` evidence at `false` is `False` (`XE b := ⌜b = true⌝`: the
 caller's store has its backend). -/
 theorem vse_absent_none (R : ImgR GF) (W : RestartWI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (Sv : w64 → IProp GF) :
-    walR.ValidSnapshotEntries.specAt R W cfg Sv (fun m => iprop(⌜m = W64 0⌝ ∗ ⌜(false : Bool) = true⌝)) := by
-  intro γw γd γf m
-  iintro %Φ ⟨-, -, -, -, -, %hf⟩ -
-  exact absurd hf (by decide)
+    walR.ValidSnapshotEntries.specAt R W cfg Sv (fun m => iprop(⌜m = W64 0⌝ ∗ ⌜(false : Bool) = true⌝)) :=
+  vse_absent_noneErr errNe R W cfg Sv
 
 end adapter
 
@@ -203,6 +267,27 @@ def w06Tk (L : GooseLocalGS etcdDistGF) (γf : GName) (j : w64) : IProp etcdDist
   iprop(SDK (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) (uint.nat j) ∨
     snapSaved (memberDataNU c d bl i).γsd j)
 
+/-- `w06_vse` for any predicate of the error (p2-su-err). -/
+theorem w06_vseErr (Er : GoInterface → IProp etcdDistGF) (a : Inputs) (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hc : (member c d bl i a).cfgOk cfg)
+    (hVSE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS etcdDistGF] [go.BasicIntoValInj],
+      wal.ValidSnapshotEntries.specErr Er (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) walSrvMr)
+    (γw γd γf : GName) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    Perennial.EtcdGrove.wal.ValidSnapshotEntries.specVseErr Er (GF := etcdDistGF) cfg
+      (fun b => iprop(((seamWI c d bl i L cfg).sdAt γw γd γf ∗ (member c d bl i a).CodeW (atCtx L) γw γf) ∗
+        ⌜b = true⌝))
+      ((member c d bl i a).CodeW (atCtx L) γw γf) iprop(False)
+      (fun s => iprop(□ ((seamWI c d bl i L cfg).newestR γw s ∨ (seamWI c d bl i L cfg).tornR γw)))
+      (w06Tk c d bl i L γf) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  exact vse_of_walRErr Er (member c d bl i a) (seamWI c d bl i L cfg) cfg (snapSaved (memberDataNU c d bl i).γsd)
+    (fun b => iprop(⌜b = true⌝)) (w06Tk c d bl i L γf) γw γd γf (restart_wal_vseFErr c d bl i Er a cfg L hc hVSE)
+    (vse_absent_noneErr Er (member c d bl i a) (seamWI c d bl i L cfg) cfg _)
+    (fun _ _ _ => .rfl)
+    (fun j => by unfold w06Tk; iintro H; ileft; iExactEq H; rfl)
+    (fun j => by unfold w06Tk; iintro H; iright; iexact H)
+
 /-- (I-W, I-S) **W06's VSE scan at the member's restart image** (C1.1/C1.2/C3.5): `specVse` at the scan's pre
 `(W.sdAt ∗ R.CodeW) ∗ ⌜b = true⌝` (`XE b := ⌜b = true⌝`, the restart store's `Exist` evidence, agy-1's; option (a)),
 `WPost := R.CodeW`, `PostEmpty := False` (the zero pair kept as the newest: `recoveredSnapShape`'s `some`), `PostPair`
@@ -216,14 +301,9 @@ theorem w06_vse (a : Inputs) (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etc
         ⌜b = true⌝))
       ((member c d bl i a).CodeW (atCtx L) γw γf) iprop(False)
       (fun s => iprop(□ ((seamWI c d bl i L cfg).newestR γw s ∨ (seamWI c d bl i L cfg).tornR γw)))
-      (w06Tk c d bl i L γf) := by
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  exact vse_of_walR (member c d bl i a) (seamWI c d bl i L cfg) cfg (snapSaved (memberDataNU c d bl i).γsd)
-    (fun b => iprop(⌜b = true⌝)) (w06Tk c d bl i L γf) γw γd γf (restart_wal_vseF c d bl i a cfg L hc)
-    (vse_absent_none (member c d bl i a) (seamWI c d bl i L cfg) cfg _)
-    (fun _ _ _ => .rfl)
-    (fun j => by unfold w06Tk; iintro H; ileft; iExactEq H; rfl)
-    (fun j => by unfold w06Tk; iintro H; iright; iexact H)
+      (w06Tk c d bl i L γf) :=
+  Perennial.EtcdGrove.wal.ValidSnapshotEntries.specVse_of_err (hG := ⟨G, atCtx L⟩) (w06_vseErr c d bl i errNe a L cfg hc
+    (by intros; exact wal.ValidSnapshotEntries.specErr_errNe (hG := ⟨G, atCtx L⟩) (srvWalVSE_linked (hG := ⟨G, atCtx L⟩))) γw γd γf)
 
 end X04
 end member

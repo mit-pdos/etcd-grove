@@ -141,7 +141,9 @@ theorem apply.authApplierV3.Apply.wp_proof
   ihave #Hlend' := Hlend
   iunfold apply.rdLend at Hlend'
   ihave ⟨Hard, HAb⟩ := Hlend' $$ HA
-  wp_apply HAdmin $$ [$Hinfo $Hard] as %err ⟨Hinfo, Hard, #HeI, -, #Hadm⟩
+  wp_apply HAdmin $$ [$Hinfo $Hard] as %err ⟨Hinfo, Hard, -, #HC⟩
+  ihave ⟨#HeC, #Hadm, -⟩ := apply.authCheckOut_split _ _ _ $$ HC
+  ihave #HeI := apply.authChkErrIs_apply _ _ $$ HeC
   ihave HA := HAb $$ Hard
   cases err with
   | nil =>
@@ -189,7 +191,7 @@ theorem apply.authApplierV3.Apply.wp_proof
       iframe HB
       iunfold apply.adminPass
       iintro %_
-      iexact Hadm
+      iapply Hadm $$ %rfl
     · iright; iframe; ipureintro; first | rfl | (rw [hna] at h; exact h)
   | ok e =>
     wp_auto

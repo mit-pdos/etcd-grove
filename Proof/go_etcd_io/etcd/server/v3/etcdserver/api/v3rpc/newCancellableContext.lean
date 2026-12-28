@@ -40,9 +40,12 @@ theorem v3rpc.newCancellableContext.wp_proof :
   icases HeNoL with ⟨%e, #He, -⟩
   wp_auto
   iapply wp_fupd
-  wp_apply v3rpc.wp_WithCancel_cancelCtx parent cd $$ [] as %c %γ' %cancel
+  wp_apply v3rpc.wp_WithCancel_cancelCtx v3rpc.ctxErrs parent cd $$ [] as %c %γ' %cancel
     ⟨#Hcancel, #Hc1, #Hfrom, #Hf, #Hcc⟩
   · iframe #
+    isplitl []
+    · iapply v3rpc.ctxErrs_sub_std
+    · iapply v3rpc.ctxErrs_hasCanceled $$ Pctx
   irename : («$r0_ptr» ↦ (_ : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.cancellableContext) :
     IProp GF) => Hcc0
   iStructNamed Hcc0

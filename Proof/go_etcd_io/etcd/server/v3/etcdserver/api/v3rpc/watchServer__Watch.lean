@@ -237,14 +237,14 @@ theorem v3rpc.watchServer.Watch.wp_proof
   imod threadPool.borrowL N₂ 2 γ₂ iprop(F₂ ∗ R.E.RD) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp2 Ht2]
     with ⟨HB2, Hl2⟩
   · iframe; iframe #
-  imod threadPool.borrowL N₃ 3 γ₃ iprop(mvcc.api.mvccReaders W.γm 1 ∗ F₃) ⊤
+  imod threadPool.borrowL N₃ 3 γ₃ iprop((mvcc.api.mvccReaders W.γm 1 ∗ mvcc.api.mvccRevSlots W.γm 1) ∗ F₃) ⊤
     (fun _ _ => CoPset.mem_full) $$ [Hp3 Ht3] with ⟨HB3, Hl3⟩
   · iframe; iframe #
-  ihave HB : iprop(▷ ((F₂ ∗ R.E.RD) ∗ (mvcc.api.mvccReaders W.γm 1 ∗ F₃))) $$ [HB2 HB3]
+  ihave HB : iprop(▷ ((F₂ ∗ R.E.RD) ∗ ((mvcc.api.mvccReaders W.γm 1 ∗ mvcc.api.mvccRevSlots W.γm 1) ∗ F₃))) $$ [HB2 HB3]
   · inext; iframe
-  imod lc_fupd_elim_later (E := ⊤) $$ Hlc1r HB with ⟨⟨HF2, HRD⟩, ⟨HrdR, HF3⟩⟩
+  imod lc_fupd_elim_later (E := ⊤) $$ Hlc1r HB with ⟨⟨HF2, HRD⟩, ⟨⟨HrdR, HrvR⟩, HF3⟩⟩
   imodintro
-  isplitl [Hrt Hprod HPool HprodE HF2 HRD HrdR HF3 Hl2 Hl3 Ht0 Ht1 Ht4]
+  isplitl [Hrt Hprod HPool HprodE HF2 HRD HrdR HrvR HF3 Hl2 Hl3 Ht0 Ht1 Ht4]
   · iapply wp_fupd
     wp_apply hRecv sws_ptr r Up Dn st ci tok cd [] [] $$ [$Hrt $Hprod $HPool $HRD $HrdR]
       as %rerr ⟨#Hrerr, HrdR, HRD, %sent', Hprod⟩
@@ -252,8 +252,8 @@ theorem v3rpc.watchServer.Watch.wp_proof
     imod threadPool.giveBackL N₂ 2 γ₂ iprop(F₂ ∗ R.E.RD) ⊤ (fun _ _ => CoPset.mem_full)
       $$ [Hp2 Hl2 HF2 HRD] with Ht2
     · iframe; iframe #
-    imod threadPool.giveBackL N₃ 3 γ₃ iprop(mvcc.api.mvccReaders W.γm 1 ∗ F₃) ⊤
-      (fun _ _ => CoPset.mem_full) $$ [Hp3 Hl3 HrdR HF3] with Ht3
+    imod threadPool.giveBackL N₃ 3 γ₃ iprop((mvcc.api.mvccReaders W.γm 1 ∗ mvcc.api.mvccRevSlots W.γm 1) ∗ F₃) ⊤
+      (fun _ _ => CoPset.mem_full) $$ [Hp3 Hl3 HrdR HrvR HF3] with Ht3
     · iframe; iframe #
     ihave Htt : iprop(threadTok) $$ [Ht0 Ht1 Ht2 Ht3 Ht4]
     · iapply (threadTok_level0 (GF := GF)).2

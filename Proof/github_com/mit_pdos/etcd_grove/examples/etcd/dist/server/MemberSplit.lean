@@ -70,7 +70,7 @@ theorem ids_getD (d : Deployment) (i : Nat) (m : Member) (h : d.members[i]? = so
   simp [List.getD_eq_getElem?_getD, ids_getElem? d i m h]
 
 theorem members_getD (d : Deployment) (i : Nat) (m : Member) (h : d.members[i]? = some m) :
-    d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩ = m := by
+    d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩ = m := by
   simp [List.getD_eq_getElem?_getD, h]
 
 theorem ids_length (d : Deployment) : d.ids.length = d.members.length := by
@@ -227,6 +227,9 @@ theorem netHttpOk_of_facts (gr : GName) (γ : SrvRaft) (γk : KVNames) (d : Depl
     icases Hpf with ⟨Hr, -⟩
     iunfold peerRegInv at Hr
     iExactEq Hr; rfl
+  isplitl []
+  rotate_left
+  · iapply noProxyEnv_over $$ Hnp
   imodintro
   iintro %id %h %hh
   iunfold http.httpProtoAt
@@ -477,22 +480,6 @@ theorem memberBuiltL_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg 
     · iexact Hnm
     iexact Hps
 
-/-- **`memberUp_req` with the lessor at `γl`** (F7 step 3's preparation): the request view split off
-`etcdstart.memberUpL`, which keeps its lessor name; at a mode (auth off's), as `NewPeerHandler_dist` takes it, with
-(#85 S2) the peer routes' footprint `srvPeerServeOk` at the same names and the reader slot of `s.lgMu` lent. -/
-theorem memberUpL_req (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (lm : lease.Mode) (γl : GName) :
-    etcdstart.memberUpL s ρ E₀ lg γn id lm γl ⊢
-      (srvLgReader s -∗ etcdstart.memberUpL s ρ E₀ lg γn id lm γl) ∗ srvLgReader s ∗
-      ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
-  iintro H
-  ihave H := etcdstart.memberUpL_K s ρ E₀ lg γn id lm γl $$ H
-  icases etcdstart.memberUpLK_req false s ρ E₀ lg γn id lm γl $$ H with ⟨Hk, Hlg, Hreq⟩
-  iframe Hlg Hreq
-  iintro Hlg
-  iapply etcdstart.memberUpLK_false s ρ E₀ lg γn id lm γl
-  iapply Hk $$ Hlg
-
 /-- **`memberBuiltL_split` with auth on** (#50 F7 S2 step 4): the same split of `etcdstart.memberBuiltOnL`. -/
 theorem memberBuiltOnL_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (N : Nat) (γa : auth.AuthNames) (lm : lease.Mode) (γl : GName) :
@@ -588,9 +575,7 @@ theorem memberUpOnL_req (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : L
   isplitr
   · iexact Hl2
   isplitr
-  · iexact Hpool
-  isplitr
-  · iexact Hvp
+  · iapply (srvReqPools_never s E ρ.rd).2; iframe Hpool Hvp
   iexact Hcvo
 
 /-- `memberUpOnL_req` with the request names' read names those of the row (#99 boot8). -/
@@ -629,9 +614,7 @@ theorem memberUpOnL_reqRd (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
   isplitr
   · iexact Hl2
   isplitr
-  · iexact Hpool
-  isplitr
-  · iexact Hvp
+  · iapply (srvReqPools_never s E ρ.rd).2; iframe Hpool Hvp
   iexact Hcvo
 
 end split

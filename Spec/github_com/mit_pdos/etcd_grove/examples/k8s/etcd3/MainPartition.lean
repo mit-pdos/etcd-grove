@@ -13,12 +13,12 @@ retries), the seed keys (`seed`), the Kubernetes etcd3 store over the client (`e
 
 **The triple:** from the package's `isPkgInit`, the members' start bundles (each member's WAL
 directory fresh, its peer and client addresses free, the peer's HTTP protocol unregistered), the
-bridges' addresses free, the schedule (`sched ↦*□ steps`), the main thread's token and the
-cluster's named premises (`k8s_etcd3N.premises`), `MainPartition(k, clients, ops, watchers, wops, sched)` does not
+bridges' addresses free, the schedule (`sched ↦*□ steps`) and the main thread's token,
+`MainPartition(k, clients, ops, watchers, wops, sched)` does not
 panic and returns `Ok` (the check
 ran: the history is linearizable) or `Unknown` (a step before the check failed). The pure premises
-are `Main`'s (`Main.spec`), with `1 ≤ k ≤ 1000`, the ids in the members' order and the cluster's
-boot facts (`k8s_etcd3N.BootFacts`, putgetN's) for the one member's. The bounds the adequacy theorem
+are `Main`'s (`Main.spec`), with `1 ≤ k ≤ 1000` and the cluster's
+boot facts (`etcdstart.ClusterBoot`) for the one member's. The bounds the adequacy theorem
 fixes (`threadBound`, `receiptBound`) are instance binders (`ThreadBoundLe`, `ReceiptBoundLe`).
 -/
 module
@@ -52,16 +52,18 @@ abbrev MainPartition.spec : Prop :=
   ∀ [k8s_io.apiserver.pkg.storage.etcd3.Assumptions]
     [k8s_io.apimachinery.pkg.runtime.Assumptions] [k8s_io.apimachinery.pkg.runtime.schema.Assumptions]
     [k8s_io.apiserver.pkg.storage.Assumptions] [k8s_io.apiserver.pkg.storage.value.Assumptions]
-    (k N : Nat) (ids : List w64) (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
+    (k N : Nat) (boot : List LogEntry)
     (clients ops watchers wops : w64) (sched : GoSlice)
     (steps : List github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Step)
     [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] [ReceiptBoundLe GF (N + 1)],
   -- (per-type stage B3) the levels of a thread token the members' gRPC runs use
   srvLevels (GF := GF) →
-  1 ≤ k → k ≤ 1000 → ids.length = k →
-  k8s_etcd3N.BootFacts ids ps ctxs boot →
+  1 ≤ k → k ≤ 1000 →
+  etcdstart.ClusterBoot (k8s_etcd3N.members k) k8s_etcd3N.token boot →
+  -- (#34, 2026-12-28) `fips140`'s GODEBUG setting off: `bootstrap`'s SHA-1 member ids
+  crypto.fips140.GodebugFips140Off →
   N + 7 + bootWB ≤ backend.wbInit →
-  apply.backendUnderQuota → grpcRepliesFit →
+  grpcRepliesFit →
   storage.diskOk →
   -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
   net.http.godebugHttpmuxgo121 ≠ go!"1" → v3rpc.ServerMethodSets →
@@ -74,7 +76,7 @@ abbrev MainPartition.spec : Prop :=
       ([∗list] m ∈ k8s_etcd3N.startOf (k8s_etcd3N.members k),
         etcdstart.memberStartRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩) ∗
       ([∗list] b ∈ k8s_etcd3N.bridges k, netAddrFree (GF := GF) b) ∗
-      sched ↦*□ steps ∗ threadTok ∗ k8s_etcd3N.premises k N ids ps ctxs boot }}
+      sched ↦*□ steps ∗ threadTok }}
     (App (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.MainPartition))
       (Val #(W64 k))) (Val #clients)) (Val #ops)) (Val #watchers)) (Val #wops)) (Val #sched))
   {{ (r : GoString), RET #r; ⌜r = go!"Ok" ∨ r = go!"Unknown"⌝ }}

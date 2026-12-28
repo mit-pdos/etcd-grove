@@ -12,7 +12,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem isEtcdDeleteKVTodo_of_keep [HasExt reflectExt] (api : Loc) (γ : KMNames) (pfx : GoString)
+theorem isEtcdDeleteKVTodo_of_keep [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (γ : KMNames) (pfx : GoString)
     (hkeep : ∀ (o : OpFull) (σ : KVState), γ.W σ.changes →
       γ.W (kvOpStep (.deleteRange (deleteWireOf o)) σ).changes)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :

@@ -134,6 +134,7 @@ public import Proof.google_golang_org.grpc.Server__printf
 public import Proof.google_golang_org.grpc.Server__register
 public import Proof.google_golang_org.grpc.Server__wrapUnaryHandler
 public import Proof.google_golang_org.grpc.StatsHandler
+public import Proof.google_golang_org.grpc.WaitForHandlers
 public import Proof.google_golang_org.grpc.chainStreamInterceptors
 public import Proof.google_golang_org.grpc.chainStreamServerInterceptors
 public import Proof.google_golang_org.grpc.chainUnaryInterceptors
@@ -206,7 +207,6 @@ public import Proof.google_golang_org.grpc.internal.stats.NewCombinedHandler
 public import Proof.google_golang_org.grpc.status.Error
 public import Proof.google_golang_org.grpc.status.Errorf
 public import Proof.google_golang_org.grpc.status.FromError
-public import Proof.go_etcd_io.etcd.server.v3.storage.NewBackendQuota
 public import Proof.strconv.Itoa
 public import Proof.strings.HasSuffix
 public import Proof.strings.ToLower
@@ -235,6 +235,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NewMaintenanc
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashByRevLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchResponseCodecOkLinked
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry__Register
+public import Proof.go_etcd_io.etcd.client.pkg.v3.Link
 public import Proof.go_etcd_io.etcd.pkg.v3.adt.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Link
@@ -729,6 +730,10 @@ theorem grpc.wp_MaxConcurrentStreams :
     EtcdGrove.grpc.MaxConcurrentStreams.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc.MaxConcurrentStreams.wp_proof
 
+theorem grpc.wp_WaitForHandlers :
+    EtcdGrove.grpc.WaitForHandlers.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.grpc.WaitForHandlers.wp_proof
+
 theorem istats.wp_NewCombinedHandler :
     EtcdGrove.istats.NewCombinedHandler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.istats.NewCombinedHandler.wp_proof
@@ -853,12 +858,21 @@ theorem grpc_prometheus.ServerMetrics.wp_InitializeMetrics :
     EtcdGrove.grpc_prometheus.ServerMetrics.InitializeMetrics.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof
 
+theorem wp_Server_withMaintenanceOpts [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    (optOk : GoInterface → IProp GF)
+    (hopt : ∀ v, optOk v ⊢ ∃ k : SrvOptKind, ⌜k.unary = [] ∧ k.stream = []⌝ ∗ grpcSrvOpt v k)
+    (P : Loc → v3rpc.GrpcCfg GF → IProp GF)
+    (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
+    (hNewM : v3rpc.Server.constructMaintenance P R) :
+    v3rpc.Server.withMaintenanceOpts optOk P R :=
+  EtcdGrove.v3rpc.Server.wp_proof optOk hopt P R grpc.wp_CustomCodec grpc.wp_StatsHandler otelgrpc.wp_NewServerHandler grpc.wp_ChainUnaryInterceptor grpc.wp_ChainStreamInterceptor grpc.wp_MaxRecvMsgSize grpc.wp_MaxSendMsgSize grpc.wp_MaxConcurrentStreams grpc.wp_WaitForHandlers grpc.wp_NewServer EtcdServer.wp_StopServing wp_getServerMetrics wp_newLogUnaryInterceptor grpc_prometheus.ServerMetrics.wp_UnaryServerInterceptor wp_newUnaryInterceptor grpc_prometheus.ServerMetrics.wp_StreamServerInterceptor wp_newStreamInterceptor config.ServerConfig.wp_MaxRequestBytesWithOverhead wp_NewQuotaKVServer etcdserverpb.wp_RegisterKVServer wp_NewWatchServer etcdserverpb.wp_RegisterWatchServer wp_NewQuotaLeaseServer etcdserverpb.wp_RegisterLeaseServer wp_NewClusterServer etcdserverpb.wp_RegisterClusterServer wp_NewAuthServer etcdserverpb.wp_RegisterAuthServer health.wp_NewServer wp_newHealthNotifier grpc_health_v1.wp_RegisterHealthServer hNewM etcdserverpb.wp_RegisterMaintenanceServer grpc_prometheus.ServerMetrics.wp_InitializeMetrics
+
 theorem wp_Server_withMaintenance [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (P : Loc → v3rpc.GrpcCfg GF → IProp GF)
     (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
     (hNewM : v3rpc.Server.constructMaintenance P R) :
     v3rpc.Server.withMaintenance P R :=
-  EtcdGrove.v3rpc.Server.wp_proof P R grpc.wp_CustomCodec grpc.wp_StatsHandler otelgrpc.wp_NewServerHandler grpc.wp_ChainUnaryInterceptor grpc.wp_ChainStreamInterceptor grpc.wp_MaxRecvMsgSize grpc.wp_MaxSendMsgSize grpc.wp_MaxConcurrentStreams grpc.wp_NewServer wp_getServerMetrics wp_newLogUnaryInterceptor grpc_prometheus.ServerMetrics.wp_UnaryServerInterceptor wp_newUnaryInterceptor grpc_prometheus.ServerMetrics.wp_StreamServerInterceptor wp_newStreamInterceptor config.ServerConfig.wp_MaxRequestBytesWithOverhead wp_NewQuotaKVServer etcdserverpb.wp_RegisterKVServer wp_NewWatchServer etcdserverpb.wp_RegisterWatchServer wp_NewQuotaLeaseServer etcdserverpb.wp_RegisterLeaseServer wp_NewClusterServer etcdserverpb.wp_RegisterClusterServer wp_NewAuthServer etcdserverpb.wp_RegisterAuthServer health.wp_NewServer wp_newHealthNotifier grpc_health_v1.wp_RegisterHealthServer hNewM etcdserverpb.wp_RegisterMaintenanceServer grpc_prometheus.ServerMetrics.wp_InitializeMetrics
+  wp_Server_withMaintenanceOpts _ EtcdGrove.v3rpc.srvOpt_neutral P R hNewM
 
 theorem wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.v3rpc.Server.spec (GF := GF) (hG := hG) :=
@@ -1092,13 +1106,9 @@ theorem maintenanceServer.wp_Status :
     EtcdGrove.v3rpc.maintenanceServer.Status.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.maintenanceServer.Status.wp_proof header.wp_fill semver.Version.wp_String
 
-theorem storage.wp_NewBackendQuota :
-    EtcdGrove.storage.NewBackendQuota.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.storage.NewBackendQuota.wp_proof
-
 theorem wp_newBackendQuota :
     EtcdGrove.v3rpc.newBackendQuota.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.newBackendQuota.wp_proof EtcdServer.wp_Logger EtcdServer.wp_Backend storage.wp_NewBackendQuota
+  EtcdGrove.v3rpc.newBackendQuota.wp_proof EtcdServer.wp_Logger EtcdServer.wp_Backend _root_.Perennial.EtcdGrove.apply.storage.wp_NewBackendQuota
 
 theorem otelgrpc.wp_WithPropagators :
     EtcdGrove.otelgrpc.WithPropagators.spec (GF := GF) (hG := hG) :=
@@ -1114,7 +1124,7 @@ theorem proto.wp_SizeWatchRespOwned :
 
 theorem quotaAlarmer.wp_check :
     EtcdGrove.v3rpc.quotaAlarmer.check.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.quotaAlarmer.check.wp_proof wp_newBackendQuota
+  EtcdGrove.v3rpc.quotaAlarmer.check.wp_proof wp_newBackendQuota EtcdServer.wp_MemberID EtcdServer.wp_Alarm
 
 theorem quotaKVServer.wp_Put :
     EtcdGrove.v3rpc.quotaKVServer.Put.spec (GF := GF) (hG := hG) :=

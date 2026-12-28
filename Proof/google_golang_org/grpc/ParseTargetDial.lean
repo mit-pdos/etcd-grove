@@ -729,6 +729,189 @@ theorem parseURL_hostTarget (scheme target : GoString) (hs : grpcSchemeOk scheme
           simp only [URes.bind]
           exact fragBind_err _ r0 r1 herr
 
+/-! ### Loopback targets (#102, 2026-12-25: `dialLoopback`, `grpcConnDirect`) -/
+
+theorem mem_bytesSplit (c : w8) :
+    ∀ (s : List w8) (b : w8), b ∈ s → b = c ∨ ∃ p ∈ bytesSplit c s, b ∈ p
+  | [], b, h => by cases h
+  | x :: s, b, h => by
+    unfold bytesSplit
+    have ih := mem_bytesSplit c s
+    cases hs : bytesSplit c s with
+    | nil =>
+      rcases List.mem_cons.1 h with rfl | h
+      · right; exact ⟨[b], by simp, by simp⟩
+      · rcases ih b h with h | ⟨p, hp, -⟩
+        · left; exact h
+        · rw [hs] at hp; cases hp
+    | cons p ps =>
+      dsimp only
+      rcases List.mem_cons.1 h with rfl | h
+      · by_cases hbc : b = c
+        · left; exact hbc
+        · right; rw [if_neg hbc]; exact ⟨b :: p, by simp, by simp⟩
+      · rcases ih b h with h | ⟨q, hq, hbq⟩
+        · left; exact h
+        · right; rw [hs] at hq
+          split
+          · exact ⟨q, List.mem_cons_of_mem _ hq, hbq⟩
+          · rcases List.mem_cons.1 hq with rfl | hq
+            · exact ⟨x :: q, by simp, by simp [hbq]⟩
+            · exact ⟨q, List.mem_cons_of_mem _ hq, hbq⟩
+
+private theorem decFold_digits (s : List w8) : ∀ acc : Option Nat,
+    (s.foldl (fun acc c => acc.bind fun n =>
+      if 48 ≤ c.toNat ∧ c.toNat ≤ 57 then some (10 * n + (c.toNat - 48)) else none) acc).isSome = true →
+    acc.isSome = true ∧ ∀ b ∈ s, 48 ≤ b.toNat ∧ b.toNat ≤ 57 := by
+  induction s with
+  | nil => intro acc h; exact ⟨h, by simp⟩
+  | cons c s ih =>
+    intro acc h
+    obtain ⟨h1, h2⟩ := ih _ h
+    cases acc with
+    | none => simp at h1
+    | some n =>
+      by_cases hc : 48 ≤ c.toNat ∧ c.toNat ≤ 57
+      · refine ⟨rfl, ?_⟩
+        intro b hb
+        rcases List.mem_cons.1 hb with rfl | hb
+        · exact hc
+        · exact h2 b hb
+      · simp only [Option.bind_some, if_neg hc] at h1; cases h1
+
+private theorem decNumeral_digits (s : List w8) (p : Nat → Bool) (h : (decNumeral? s).any p = true) :
+    ∀ b ∈ s, passthroughByteOk b := by
+  have hs : (decNumeral? s).isSome = true := by
+    cases hd : decNumeral? s with
+    | none => rw [hd] at h; cases h
+    | some n => rfl
+  unfold decNumeral? at hs
+  split at hs
+  · cases hs
+  · intro b hb
+    have := (decFold_digits s _ hs).2 b hb
+    unfold passthroughByteOk; omega
+
+/-- A numeric loopback literal's bytes are digits, `.` and `:`. -/
+theorem netAddrLit_bytes (a : List w8) (h : netAddrLit a = true) : ∀ b ∈ a, passthroughByteOk b := by
+  unfold netAddrLit at h
+  split at h
+  next host port hs =>
+    split at h
+    next o₁ o₂ o₃ o₄ ho =>
+      simp only [List.map_cons, List.map_nil, List.all_cons, List.all_nil, Bool.and_true,
+        Bool.and_eq_true] at h
+      obtain ⟨⟨⟨h1, h2, h3, h4⟩, -⟩, hp⟩ := h
+      intro b hb
+      rcases mem_bytesSplit (W8 58) a b hb with rfl | ⟨p, hpm, hbp⟩
+      · unfold passthroughByteOk; decide
+      rw [hs] at hpm
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hpm
+      rcases hpm with rfl | rfl
+      · rcases mem_bytesSplit (W8 46) _ b hbp with rfl | ⟨q, hqm, hbq⟩
+        · unfold passthroughByteOk; decide
+        rw [ho] at hqm
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hqm
+        rcases hqm with rfl | rfl | rfl | rfl
+        · exact decNumeral_digits _ _ h1 b hbq
+        · exact decNumeral_digits _ _ h2 b hbq
+        · exact decNumeral_digits _ _ h3 b hbq
+        · exact decNumeral_digits _ _ h4 b hbq
+      · exact decNumeral_digits _ _ hp b hbp
+    next => cases h
+  next => cases h
+
+theorem passthrough_noSlash (a : GoString) (h : ∀ b ∈ a, passthroughByteOk b) : (47#8 : w8) ∉ a := by
+  intro hm
+  have := h _ hm
+  unfold passthroughByteOk at this
+  revert this; decide
+
+/-- What follows the last `/` is the same in two splits of one string. -/
+theorem lastSlash_inj (x y a b : GoString) (ha : (47#8 : w8) ∉ a) (hb : (47#8 : w8) ∉ b)
+    (h : x ++ 47#8 :: a = y ++ 47#8 :: b) : a = b := by
+  rcases List.append_eq_append_iff.1 h with ⟨z, hz, h2⟩ | ⟨z, hz, h2⟩
+  · cases z with
+    | nil => simpa using h2
+    | cons c z =>
+      simp only [List.cons_append, List.cons.injEq] at h2
+      exact absurd (by rw [h2.2]; simp) ha
+  · cases z with
+    | nil => simpa using h2.symm
+    | cons c z =>
+      simp only [List.cons_append, List.cons.injEq] at h2
+      exact absurd (by rw [h2.2]; simp) hb
+
+/-- A target with no `/` is a loopback one only as the literal itself. -/
+theorem dialLoopback_noSlash (t : GoString) (h : dialLoopback t) (ht : ∀ b ∈ t, passthroughByteOk b) :
+    netAddrLit t = true := by
+  obtain ⟨a, ha, rfl | ⟨s, g, -, -, rfl⟩⟩ := h
+  · exact ha
+  · exact absurd (by simp) (passthrough_noSlash _ ht)
+
+/-- A target `x/a'`, with no `/` in `a'`, is a loopback one only if `a'` is the literal. -/
+theorem dialLoopback_slash (x a' : GoString) (h : dialLoopback (x ++ go!"/" ++ a'))
+    (ha' : ∀ b ∈ a', passthroughByteOk b) : netAddrLit a' = true := by
+  have e : ∀ u v : GoString, u ++ go!"/" ++ v = u ++ 47#8 :: v := fun u v => by simp
+  obtain ⟨a, ha, h | ⟨s, g, -, -, h⟩⟩ := h
+  · have := passthrough_noSlash _ (netAddrLit_bytes _ ha)
+    rw [← h] at this
+    exact absurd (by simp) this
+  · rw [e, e] at h
+    rw [lastSlash_inj _ _ _ _ (passthrough_noSlash _ ha') (passthrough_noSlash _ (netAddrLit_bytes _ ha)) h]
+    exact ha
+
+/-- **`scheme://h/a`, `a` of `passthroughByteOk` bytes, parses, if it does, to the path `/a`** (also with an
+empty host). -/
+theorem parseURL_slash_path (s h a : GoString) (hs : grpcSchemeOk s) (hh : ∀ b ∈ h, grpcHostByteOk b)
+    (ha : ∀ b ∈ a, passthroughByteOk b) (r : URLRec)
+    (hr : parseURL (s ++ go!"://" ++ h ++ go!"/" ++ a) = .ok r) : r.path = W8 47 :: a := by
+  have hf := fun b (h : b ∈ a) => passthroughByteOk_facts b (ha b h)
+  have hfrag : W8 35 ∉ s ++ go!"://" ++ h ++ go!"/" ++ a := by
+    intro hm
+    simp only [List.mem_append] at hm
+    rcases hm with (((hm | hm) | hm) | hm) | hm
+    · exact (schemeByte_not _ hs _ hm).1 rfl
+    · revert hm; decide
+    · exact (hostByte_not _ (hh _ hm)).1 rfl
+    · revert hm; decide
+    · exact (hf _ hm).1 rfl
+  have hq : queryOf a = (a, [], false) := by
+    have := queryOf_append a [] (fun hm => (hf _ hm).2.1 rfl)
+    rw [List.append_nil] at this
+    rw [this, queryOf_nil, List.append_nil]
+  have hF : ∃ (c : Bool) (q : URLRec), parseF (s ++ go!"://" ++ h ++ go!"/" ++ a) =
+      if c = true then .err else withPath q (W8 47 :: a) := by
+    by_cases hne : h = []
+    · subst hne
+      have e : s ++ go!"://" ++ [] ++ go!"/" ++ a = s ++ go!":///" ++ a := by simp
+      rw [e, parseF_schemeRoot s a hs, hq]
+      exact ⟨_, _, rfl⟩
+    · rw [parseF_hostTarget s h a hs hne hh, hq]
+      exact ⟨_, _, rfl⟩
+  obtain ⟨c, q, hF⟩ := hF
+  have hnp : ∀ c ∈ W8 47 :: a, c ≠ W8 37 := by
+    intro c hc
+    rcases List.mem_cons.1 hc with rfl | hc
+    · decide
+    · exact (hf c hc).2.2.1
+  unfold parseURL internal.stringslite.cut at hr
+  rw [show go!"#" = [W8 35] from rfl, index_single_neg _ _ hfrag, ite_eq_right (by decide)] at hr
+  dsimp only at hr
+  rw [hF] at hr
+  cases c with
+  | true => simp [URes.bind] at hr
+  | false =>
+    simp only [Bool.false_eq_true, ↓reduceIte] at hr
+    cases hw : withPath q (W8 47 :: a) with
+    | ok r' =>
+      rw [hw] at hr
+      simp only [URes.bind, ↓reduceIte, URes.ok.injEq] at hr
+      subst hr
+      exact (withPath_path q r' _ hw hnp).1
+    | err => rw [hw] at hr; simp [URes.bind] at hr
+    | excluded => rw [hw] at hr; simp [URes.bind] at hr
+
 section endpoint
 variable [GooseExts]
 
@@ -739,6 +922,15 @@ theorem targetEndpoint_slash (r : URLRec) (ul : Loc) (a : GoString) (h : r.path 
   have e : (W8 47 : w8) = 47#8 := rfl
   simp only [URLRec.val, h, e]
   simp
+
+/-- **The endpoint of a loopback target that holds a `/` is the literal**, once it parses. -/
+theorem dialLoopback_endpoint (t : GoString) (h : dialLoopback t) (hsl : (47#8 : w8) ∈ t) (r : URLRec)
+    (ul : Loc) (hr : parseURL t = .ok r) :
+    netAddrLit (targetEndpoint (google_golang_org.grpc.resolver.Target.mk (r.val ul))) = true := by
+  obtain ⟨a, ha, rfl | ⟨s, g, hs, hg, rfl⟩⟩ := h
+  · exact absurd hsl (passthrough_noSlash _ (netAddrLit_bytes _ ha))
+  · rw [targetEndpoint_slash r ul a (parseURL_slash_path s g a hs hg (netAddrLit_bytes _ ha) r hr)]
+    exact ha
 
 end endpoint
 

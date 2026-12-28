@@ -104,6 +104,23 @@ axiom st_refuse_wide : ∀ (R1 R2 R3 R4 R5 R6 R7 R8 R9 : IProp GF) (f : val),
     ((R4 -∗ R4) ∨ True) ∗ ((R5 -∗ R5) ∨ True) ∗ ((R6 -∗ R6) ∨ True) ∗ ((R7 -∗ R7) ∨ True) ∗
     ((R8 -∗ R8) ∨ True) ∗ (R9 ∨ True) }}
 
+/-- An `if` on a variable: both branches count, and one of them does not take `Q` (rule 3). -/
+axiom st_refuse_ite_var : ∀ (b : Bool) (Q : IProp GF) (f : val),
+  {{ if b then Q else iprop(True) }} (App (Val f) (Val #())) {{ RET #(); Q }}
+
+/-- An `if` at the literal `true` whose real branch does not take `Q` (rule 3). -/
+axiom st_refuse_ite_true : ∀ (Q : IProp GF) (f : val),
+  {{ if true then iprop(True) else Q }} (App (Val f) (Val #())) {{ RET #(); Q }}
+
+/-- An `if` at the literal `false` whose real branch does not take `Q` (rule 3). -/
+axiom st_refuse_ite_false : ∀ (Q : IProp GF) (f : val),
+  {{ if false then Q else iprop(True) }} (App (Val f) (Val #())) {{ RET #(); Q }}
+
+/-- A condition that only unfolds to the literal is not evaluated: both branches count (rule 3). -/
+def stTrue : Bool := true
+axiom st_refuse_ite_def : ∀ (Q : IProp GF) (f : val),
+  {{ if stTrue then Q else iprop(True) }} (App (Val f) (Val #())) {{ RET #(); Q }}
+
 /-! Passed -/
 
 /-- Many branches, each balanced (2^8 scenarios, pairwise incomparable as walked): decided, not
@@ -203,6 +220,14 @@ axiom st_pass_sym : ∀ (n : Nat) (f : val),
 axiom st_pass_ite : ∀ (w : Bool) (f : val),
   {{ if w then iprop(True) else threadTok (GF := GF) }} (App (Val f) (Val #()))
   {{ RET #(); if w then iprop(True) else threadTok }}
+
+/-- An `if` at the literal `true`: only the first branch can happen (as `apply.cPreC true`). -/
+axiom st_pass_ite_true : ∀ (Q : IProp GF) (f : val),
+  {{ if true then Q else iprop(True) }} (App (Val f) (Val #())) {{ RET #(); Q }}
+
+/-- An `if` at the literal `false`: only the second branch can happen. -/
+axiom st_pass_ite_false : ∀ (Q : IProp GF) (f : val),
+  {{ if false then iprop(True) else Q }} (App (Val f) (Val #())) {{ RET #(); Q }}
 
 /-- A rule-3 finding accepted by an entry naming its key (`allow.txt`). -/
 axiom st_pass_entry : ∀ (R : IProp GF) (f : val),

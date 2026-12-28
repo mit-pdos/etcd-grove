@@ -75,9 +75,9 @@ opaque NewRequest.impl [GooseExts] [GoGlobalContext] : val
 made about it is the trust-boundary axiom `NewServeMux_implOk`. -/
 opaque NewServeMux.impl [GooseExts] [GoGlobalContext] : val
 
-/-- `server.go` `func Serve(l net.Listener, handler Handler) error`: `(&Server{Handler: handler}).Serve(l)`. **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim
-made about it is the trust-boundary axiom `Serve_implOk`. -/
-opaque Serve.impl [GooseExts] [GoGlobalContext] : val
+/-- `server.go:3529` (go1.27.3) `func (s *Server) Serve(l net.Listener) error`: the accept loop, a goroutine for each connection. **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim
+made about it is the trust-boundary axiom `ServerServe_implOk`. (Until 2026-12-24 the pinned function was `http.Serve`, which is translated since.) -/
+opaque Server.Serve.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `transport.go` `func (t *Transport) CloseIdleConnections()`: closes the idle connections under `t.idleMu`. **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim
 made about it is the trust-boundary axiom `CloseIdleConnections_implOk`. -/

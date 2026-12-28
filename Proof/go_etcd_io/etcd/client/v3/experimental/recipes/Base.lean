@@ -6,9 +6,8 @@ standard-library imports (`context`, `errors`, `fmt`, `strings`, `time`) are Per
 
 The package's facts (`recipesInit`): its five errors `ErrKeyExists`, `ErrWaitMismatch`,
 `ErrTooManyClients`, `ErrNoWatcher`, `ErrWatchClosed` hold fixed non-nil errors (`errors.New`), `ErrKeyExists` one
-as `errors.Is` sees it (`errNewLeaf`: a pointer error, a leaf without an `Is` method). As in the
-cache's `Base.lean`, this is an assumption about package initialization, not proved from
-`initialize'`.
+as `errors.Is` sees it (`errNewLeaf`: a pointer error, a leaf without an `Is` method). `InitLinked.lean`
+proves these facts from the translated package initializer.
 -/
 module
 
@@ -35,8 +34,8 @@ variable [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions]
 
 /-- **An `errors.New` error, as `errors.Is` sees it**: a pointer error (an `*errorString`,
 `errors.IsPointerError`: Go's `==` on it is Lean's equality), a leaf of an error tree without an
-`Is` method (`*errorString` has only `Error`; the model's method sets are uninterpreted, so this
-is stated, not derived). -/
+`Is` method (`*errorString` has only `Error`, as proved from its generated method set in
+`Proof/errors/NewVar.lean`). -/
 def errNewLeaf (e : GoInterfaceOk) : Prop :=
   errors.IsPointerError e ∧ errors.isLeafError e ∧
     methodSet e.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool])

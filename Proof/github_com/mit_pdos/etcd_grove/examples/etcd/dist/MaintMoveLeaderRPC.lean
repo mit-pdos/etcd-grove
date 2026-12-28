@@ -34,22 +34,22 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 /-- **The server's `MoveLeader` as `maintenanceServer.MoveLeader`'s callee** (the glue): from the
 server's request and read views and a context the request path passes, at the caller's logger
 reader slot (`srvLgReader s`, which `EtcdServer.MoveLeader.spec` lends to `s.Logger()` and gives
-back). Its sentinels are forgotten. -/
+back), whatever else (`F`) the handler keeps meanwhile. Its sentinels are forgotten. -/
 theorem moveLeaderCallee_of_server (hML : EtcdServer.MoveLeader.spec (GF := GF))
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
+    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (F : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ mvcc.txnCtx ctx cd ⊢
-      □ v3rpc.moveLeaderCallee s ctx (srvLgReader s) := by
+      □ v3rpc.moveLeaderCallee s ctx iprop(F ∗ srvLgReader s) := by
   iintro ⟨#Hp, #Hreq, #Hread, #Hctx⟩
   unfold v3rpc.moveLeaderCallee
-  iintro !> %lead %tr %Φ !> Hl HΦ
-  iapply (hML s E ρ γr ctx cd lead tr) $$ [Hl] [HΦ]
+  iintro !> %lead %tr %Φ !> ⟨HF, Hl⟩ HΦ
+  iapply (hML s E ρ γr ctx cd lead tr) $$ [Hl] [HΦ HF]
   · iframe Hl; iframe #
   inext
   iintro %err ⟨Hl, Hout⟩
   iapply HΦ
-  iframe Hl
+  iframe HF Hl
   icases Hout with (%h | ⟨%h, #Ha, -⟩)
   · ileft; ipureintro; exact h
   · iright; iframe Ha; ipureintro; exact h
@@ -100,7 +100,7 @@ theorem mlGuarded (hin : v3rpc.maintenanceServer.MoveLeader.spec (GF := GF))
         (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s : GoInterface) ∗
       structFieldRef EtcdServer go!"memberID" s ↦□ sid ∗
       v3rpc.hdrIs (structFieldRef v3rpc.maintenanceServer go!"hdr" ms) s A cid mid ∗
-      moveLeaderReqRoC r c ∗ □ v3rpc.moveLeaderCallee s ci (srvLgReader s) ⊢
+      moveLeaderReqRoC r c ∗ □ v3rpc.moveLeaderCallee s ci (mlPin s A) ⊢
     v3rpc.guardedOk2 (adminRes E.authMode) (mlPin s A) E.RD
       (go.GoType.PointerType v3rpc.maintenanceServer.ty) go!"MoveLeader" ms (GoInterface.ok ci) r
       (mlResult s A) := by
@@ -147,7 +147,7 @@ theorem moveLeaderHandler_of_registered [ErrorStringLeaf]
   isimp only [pbMoveLeaderRequest] at Hq
   ihave #Htxn : mvcc.txnCtx ci cd $$ []
   · iunfold mvcc.txnCtx; iright; iexact Hctx
-  ihave #Hcall := moveLeaderCallee_of_server hML s C.E ρ ρ.rd ci cd $$ [$Psrv $Hreq $Hread $Htxn]
+  ihave #Hcall := moveLeaderCallee_of_server hML s C.E ρ ρ.rd ci cd C.A.revR $$ [$Psrv $Hreq $Hread $Htxn]
   ihave #Hlib := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Htok := auth.ctxToken_of_ctxInMD ci md $$ Hmd
   imod (authPubLbM_zero (GF := GF) C.E.authMode) with #Hlb
@@ -171,23 +171,29 @@ theorem moveLeaderHandler_of_registered [ErrorStringLeaf]
     · subst err
       ihave #Hsafe := go_etcd_io.etcd.cache.v3.srvErrOk_nil (GF := GF)
       ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
+      ihave #HSo := srvOutOk_other (pbMoveLeaderResponse (GF := GF)).ty
+        (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty) resp _ $$ Hsafe
       iapply HR
       unfold mlSlot mlPin
-      iframe HRd Hl HD Herr Hsafe
+      iframe HRd Hl HD Herr HSo
       iintro -; simp only [pbMoveLeaderResponse]
       iexists c
       iframe Hc
       have hel : (∀ a : MoveLeaderRespC, Φ a) ⊢ Φ c := forall_elim c
       iapply hel $$ Hpost
     · ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
+      ihave #HSo := srvOutOk_other (pbMoveLeaderResponse (GF := GF)).ty
+        (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty) resp _ $$ Hsafe
       iapply HR
       unfold mlSlot mlPin
-      iframe HRd Hl HD Herr Hsafe
+      iframe HRd Hl HD Herr HSo
       iintro %h; exact (he.2 h).elim
   · ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
+    ihave #HSo := srvOutOk_other (pbMoveLeaderResponse (GF := GF)).ty
+      (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty) resp _ $$ Hsafe
     iapply HR
     unfold mlSlot
-    iframe Hpin HD Herr Hsafe
+    iframe Hpin HD Herr HSo
     iintro %h; exact (he.2 h).elim
 
 end Perennial.EtcdGrove.CorruptionCheck

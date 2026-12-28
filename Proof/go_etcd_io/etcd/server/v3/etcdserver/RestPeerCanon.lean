@@ -136,7 +136,11 @@ theorem restAfter_peerCanon [GooseExts] (rq : apply.IRRModel) (v3 : Bool) (r : a
         have hi : memPeerCanon (r.mem.insert a.memberID (m.withAttrs a)) :=
           memPeerCanon_insert _ _ _ h (h _ m hl)
         cases v3 <;> simpa [apply.RestM.putIn_mem] using hi
-    next => exact h
+    next => first
+      | simpa [apply.restAlarmOf_mem] using h
+      | simpa [apply.restAlarmOf_mem, apply.restAlarmOf_lookup_ne _ _ _ go!"members" (by decide),
+          apply.restAlarmOf_lookup_ne _ _ _ go!"members_removed" (by decide),
+          apply.restAlarmOf_lookup_ne _ _ _ go!"cluster" (by decide)] using h
 
 theorem ccRest_peerCanon [GooseExts] (v3 : Bool) (m : ConfChangeM) (r : apply.RestM)
     (h : memPeerCanon r.mem) : memPeerCanon (ccRest v3 m r).mem := by

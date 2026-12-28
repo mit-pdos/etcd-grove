@@ -30,8 +30,9 @@ fields are never written again; the field facts are what Perennial proves of `Wi
 (`Perennial.context.WithValue.wp_proof`). The transfer is then a theorem (`metadata.ctxInMD_valueCtx`,
 below): the old statement claimed it of the root of `parent`'s chain (a context of a type nothing
 fixes, `ctxChain`'s last case), which it only passes on. The rest is the old axiom's (see the spec's
-docstring for why it is faithful). -/
-axiom context.WithValue.wp_core [_root_.Perennial.context.Assumptions] :
+docstring for why it is faithful). (2026-12-23, #91) `[HasExt reflectExt]`: the body asks `reflectlite` whether the key's
+type is comparable. -/
+axiom context.WithValue.wp_core [HasExt reflectExt] [_root_.Perennial.context.Assumptions] :
   ∀ (parent key : GoInterfaceOk) (v : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗
       ⌜key.ty = go_etcd_io.etcd.server.v3.auth.AuthenticateParamIndex.ty ∨
@@ -102,7 +103,7 @@ theorem context.WithValue.key_ne_mdIncoming (key : GoInterfaceOk)
 
 /-- `context.WithValue.spec` from the core axiom: the incoming-metadata transfer from the new
 `*valueCtx`'s fields (`metadata.ctxInMD_valueCtx`, proved over Perennial's chain). -/
-theorem context.WithValue.wp_proof [_root_.Perennial.context.Assumptions] :
+theorem context.WithValue.wp_proof [HasExt reflectExt] [_root_.Perennial.context.Assumptions] :
     context.WithValue.spec (GF := GF) (hG := hG) := by
   intro parent key v
   iintro %Φ Hpre HΦ

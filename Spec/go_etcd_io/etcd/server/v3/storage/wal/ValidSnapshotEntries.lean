@@ -8,6 +8,8 @@ patches. Proved in `Proof/go_etcd_io/etcd/server/v3/storage/wal/ValidSnapshotEnt
 -/
 module
 
+public import Spec.errors.ErrOf
+public import Spec.errors.ErrReadable
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.VseTorn
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
@@ -73,6 +75,49 @@ abbrev wal.ValidSnapshotEntries.spec (Mr : WalMarshal) : Prop :=
              ∀ o ∈ os, TornOp o ∧ ∃ q ∈ (walNzH H0).drop (walNzH d.H).length, ∃ A B, H0 = A ++ q :: B ∧
                walNzH d.H <+: walNzH A ∧ walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM)⌝ ∗
            walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut))) }}
+
+/-- `spec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`), and `err = nil` said of the other
+outcome (p2-su-err, 2026-12-24). -/
+abbrev wal.ValidSnapshotEntries.specErr (Er : GoInterface → IProp GF) (Mr : WalMarshal) : Prop :=
+  ∀ (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (qp : Qp) (Q : Option WalDur → IProp GF) (ic : Nat),
+  InArea r dir nm → NameOk nm → cleanAbsPath r → PathFits dir →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+      WalFs.walAreaOk walCodec Mr R jr r ∗ osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗
+      osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir ic o }> @ walAuMask, ∅
+        <{ WalFs.walDirIsI dir ic o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q o }>) }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #dir))
+  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+      osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
+      ∃ o : Option WalDur, Q o ∗
+      (Er err ∨ ⌜err = GoInterface.nil⌝ ∗ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
+        (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
+         WalFs.walTornI dir ic ∗ ∃ (H0 : List (WalOpG WalEnt)) (os : WalHist), WalFs.walPreH dir H0 ∗
+           ⌜(os = [] ∨ walNzH d.H <+: walNzH H0) ∧
+             ∀ o ∈ os, TornOp o ∧ ∃ q ∈ (walNzH H0).drop (walNzH d.H).length, ∃ A B, H0 = A ++ q :: B ∧
+               walNzH d.H <+: walNzH A ∧ walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM)⌝ ∗
+           walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut))) }}
+
+/-- **A program can read `ValidSnapshotEntries`' error** (`errReadable`). -/
+abbrev wal.ValidSnapshotEntries.specRd (Mr : WalMarshal) : Prop :=
+  wal.ValidSnapshotEntries.specErr errReadable (W := W) Mr
+
+/-- At `errNe`: from `spec`. -/
+theorem wal.ValidSnapshotEntries.specErr_errNe {Mr : WalMarshal} (h : wal.ValidSnapshotEntries.spec (W := W) Mr) :
+    wal.ValidSnapshotEntries.specErr errNe (W := W) Mr := by
+  intro lg R jr r dir nm qp Q ic h1 h2 h3 h4
+  iintro %Φ Hpre HΦ
+  wp_apply (h lg R jr r dir nm qp Q ic h1 h2 h3 h4) $$ Hpre as %sl %err ⟨H1, H2, H3, H4, %o, HQ, Hr⟩
+  iapply HΦ
+  iframe H1 H2 H3 H4
+  iexists o
+  iframe HQ
+  cases err with
+  | ok ei => ileft; ipureintro; intro h; cases h
+  | nil =>
+    icases Hr with (%h | H)
+    · exact absurd rfl h
+    · iright; iframe H; ipureintro; rfl
 
 end spec
 

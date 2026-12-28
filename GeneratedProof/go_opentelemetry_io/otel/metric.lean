@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.context
 public import GeneratedProof.go_opentelemetry_io.otel.metric.embedded
 public import Perennial.Golang.Theory
 public import Code.go_opentelemetry_io.otel.metric
@@ -238,25 +239,6 @@ noncomputable instance Float64ObservableGaugeConfig_access_store_callbacks (l : 
 
 end def_
 end Float64ObservableGaugeConfig
-
-namespace Float64Callback
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_opentelemetry_io.otel.metric.Assumptions]
-
-noncomputable instance Float64Callback_typed_pointsto :
-    TypedPointsto (GF := GF) go_opentelemetry_io.otel.metric.Float64Callback :=
-  sorry -- axiomatized type
-
-noncomputable instance Float64Callback_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.otel.metric.Float64Callback go_opentelemetry_io.otel.metric.Float64Callback.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Float64Callback
 
 namespace float64CallbackOpt
 section def_
@@ -520,25 +502,6 @@ noncomputable instance Int64ObservableGaugeConfig_access_store_callbacks (l : Lo
 end def_
 end Int64ObservableGaugeConfig
 
-namespace Int64Callback
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_opentelemetry_io.otel.metric.Assumptions]
-
-noncomputable instance Int64Callback_typed_pointsto :
-    TypedPointsto (GF := GF) go_opentelemetry_io.otel.metric.Int64Callback :=
-  sorry -- axiomatized type
-
-noncomputable instance Int64Callback_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.otel.metric.Int64Callback go_opentelemetry_io.otel.metric.Int64Callback.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Int64Callback
-
 namespace int64CallbackOpt
 section def_
 
@@ -674,44 +637,6 @@ noncomputable instance attrOpt_into_val_typed :
 end def_
 end attrOpt
 
-namespace Callback
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_opentelemetry_io.otel.metric.Assumptions]
-
-noncomputable instance Callback_typed_pointsto :
-    TypedPointsto (GF := GF) go_opentelemetry_io.otel.metric.Callback :=
-  sorry -- axiomatized type
-
-noncomputable instance Callback_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.otel.metric.Callback go_opentelemetry_io.otel.metric.Callback.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Callback
-
-namespace Float64Counter
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_opentelemetry_io.otel.metric.Assumptions]
-
-noncomputable instance Float64Counter_typed_pointsto :
-    TypedPointsto (GF := GF) go_opentelemetry_io.otel.metric.Float64Counter :=
-  sorry -- axiomatized type
-
-noncomputable instance Float64Counter_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.otel.metric.Float64Counter go_opentelemetry_io.otel.metric.Float64Counter.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Float64Counter
-
 namespace Float64CounterConfig
 section def_
 
@@ -769,25 +694,6 @@ noncomputable instance Float64CounterConfig_access_store_unit (l : Loc) (v : go_
 end def_
 end Float64CounterConfig
 
-namespace Float64UpDownCounter
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_opentelemetry_io.otel.metric.Assumptions]
-
-noncomputable instance Float64UpDownCounter_typed_pointsto :
-    TypedPointsto (GF := GF) go_opentelemetry_io.otel.metric.Float64UpDownCounter :=
-  sorry -- axiomatized type
-
-noncomputable instance Float64UpDownCounter_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.otel.metric.Float64UpDownCounter go_opentelemetry_io.otel.metric.Float64UpDownCounter.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Float64UpDownCounter
-
 namespace Float64UpDownCounterConfig
 section def_
 
@@ -844,25 +750,6 @@ noncomputable instance Float64UpDownCounterConfig_access_store_unit (l : Loc) (v
 
 end def_
 end Float64UpDownCounterConfig
-
-namespace Float64Histogram
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_opentelemetry_io.otel.metric.Assumptions]
-
-noncomputable instance Float64Histogram_typed_pointsto :
-    TypedPointsto (GF := GF) go_opentelemetry_io.otel.metric.Float64Histogram :=
-  sorry -- axiomatized type
-
-noncomputable instance Float64Histogram_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.otel.metric.Float64Histogram go_opentelemetry_io.otel.metric.Float64Histogram.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Float64Histogram
 
 namespace Float64HistogramConfig
 section def_
@@ -938,25 +825,6 @@ noncomputable instance Float64HistogramConfig_access_store_explicitBucketBoundar
 end def_
 end Float64HistogramConfig
 
-namespace Float64Gauge
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_opentelemetry_io.otel.metric.Assumptions]
-
-noncomputable instance Float64Gauge_typed_pointsto :
-    TypedPointsto (GF := GF) go_opentelemetry_io.otel.metric.Float64Gauge :=
-  sorry -- axiomatized type
-
-noncomputable instance Float64Gauge_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.otel.metric.Float64Gauge go_opentelemetry_io.otel.metric.Float64Gauge.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Float64Gauge
-
 namespace Float64GaugeConfig
 section def_
 
@@ -1013,25 +881,6 @@ noncomputable instance Float64GaugeConfig_access_store_unit (l : Loc) (v : go_op
 
 end def_
 end Float64GaugeConfig
-
-namespace Int64Counter
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_opentelemetry_io.otel.metric.Assumptions]
-
-noncomputable instance Int64Counter_typed_pointsto :
-    TypedPointsto (GF := GF) go_opentelemetry_io.otel.metric.Int64Counter :=
-  sorry -- axiomatized type
-
-noncomputable instance Int64Counter_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.otel.metric.Int64Counter go_opentelemetry_io.otel.metric.Int64Counter.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Int64Counter
 
 namespace Int64CounterConfig
 section def_
@@ -1090,25 +939,6 @@ noncomputable instance Int64CounterConfig_access_store_unit (l : Loc) (v : go_op
 end def_
 end Int64CounterConfig
 
-namespace Int64UpDownCounter
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_opentelemetry_io.otel.metric.Assumptions]
-
-noncomputable instance Int64UpDownCounter_typed_pointsto :
-    TypedPointsto (GF := GF) go_opentelemetry_io.otel.metric.Int64UpDownCounter :=
-  sorry -- axiomatized type
-
-noncomputable instance Int64UpDownCounter_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.otel.metric.Int64UpDownCounter go_opentelemetry_io.otel.metric.Int64UpDownCounter.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Int64UpDownCounter
-
 namespace Int64UpDownCounterConfig
 section def_
 
@@ -1165,25 +995,6 @@ noncomputable instance Int64UpDownCounterConfig_access_store_unit (l : Loc) (v :
 
 end def_
 end Int64UpDownCounterConfig
-
-namespace Int64Histogram
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_opentelemetry_io.otel.metric.Assumptions]
-
-noncomputable instance Int64Histogram_typed_pointsto :
-    TypedPointsto (GF := GF) go_opentelemetry_io.otel.metric.Int64Histogram :=
-  sorry -- axiomatized type
-
-noncomputable instance Int64Histogram_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.otel.metric.Int64Histogram go_opentelemetry_io.otel.metric.Int64Histogram.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Int64Histogram
 
 namespace Int64HistogramConfig
 section def_
@@ -1258,25 +1069,6 @@ noncomputable instance Int64HistogramConfig_access_store_explicitBucketBoundarie
 
 end def_
 end Int64HistogramConfig
-
-namespace Int64Gauge
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_opentelemetry_io.otel.metric.Assumptions]
-
-noncomputable instance Int64Gauge_typed_pointsto :
-    TypedPointsto (GF := GF) go_opentelemetry_io.otel.metric.Int64Gauge :=
-  sorry -- axiomatized type
-
-noncomputable instance Int64Gauge_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.otel.metric.Int64Gauge go_opentelemetry_io.otel.metric.Int64Gauge.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Int64Gauge
 
 namespace Int64GaugeConfig
 section def_

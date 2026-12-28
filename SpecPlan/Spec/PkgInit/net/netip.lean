@@ -3,6 +3,10 @@ module
 
 public import GeneratedProof.net.netip
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.internal.bytealg.Base
+public import Perennial.Proof.internal.byteorder.Base
+public import Perennial.Proof.strconv.Base
+public import SpecPlan.Spec.PkgInit.unique
 
 @[expose] public section
 noncomputable section

@@ -12,6 +12,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapROL
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvEpochSlots
 
 @[expose] public section
 
@@ -154,6 +155,72 @@ instance SrvLent.offAt_persistent (L : SrvLent GF) (γbe : GName) :
   unfold SrvLent.offAt
   cases L.dfSlot <;> infer_instance
 
+/-- Backend share `B q` lent out in slots, each with a companion `K`, to the requests, against shares of the live flag, with the right
+to take the slots back (#102 item 6, 2026-12-24). -/
+def srvEpochLent (γlv : GName) (B : backend.BNames) (q : Qp) : IProp GF :=
+  iprop(∃ (γ : EpochNames) (K : IProp GF), ⌜Timeless K⌝ ∗
+    isEpochSlots γlv γ iprop(backend.bOpen B (q.divide_even epochSlotN epochSlotN_pos) ∗ K) ∗ epochRight γ)
+
+open Classical in
+/-- A live single-voter server can lend its open share to the Snapshot handlers, against
+shares of the live flag; the stop, which has the whole flag, takes it back (`srvEpochOpen_stop`). A remote install needs a second voter. -/
+def srvEpochOpen (live : Bool) (cl : Cluster) (γlv : GName) (B : backend.BNames) (q : Qp) :
+    IProp GF :=
+  if live then
+    if ∃ id, cl.leaderIds = GMap.listToSet [id] then
+      iprop(backend.bOpen B q ∨ srvEpochLent γlv B q)
+    else backend.bOpen B q
+  else backend.bOpen B q
+
+theorem srvEpochOpen_multi {cl : Cluster}
+    (h : ¬ ∃ id, cl.leaderIds = GMap.listToSet [id]) (live : Bool) (γlv : GName)
+    (B : backend.BNames) (q : Qp) :
+    srvEpochOpen (GF := GF) live cl γlv B q = backend.bOpen B q := by
+  simp [srvEpochOpen, h]
+
+open Iris.ProofMode in
+theorem srvEpochOpen_of_open (live : Bool) (cl : Cluster) (γlv : GName)
+    (B : backend.BNames) (q : Qp) :
+    backend.bOpen (GF := GF) B q ⊢ srvEpochOpen live cl γlv B q := by
+  unfold srvEpochOpen
+  split
+  · split
+    · iintro H; ileft; iexact H
+    · exact .rfl
+  · exact .rfl
+
+open Iris.ProofMode in
+/-- The lent share whole again, the live flag `true` for good. -/
+theorem srvEpochLent_stop (γlv : GName) (B : backend.BNames) (q : Qp) :
+    dghostVar (GF := GF) γlv DFrac.discard true ∗ srvEpochLent γlv B q ⊢ |={⊤}=> backend.bOpen B q := by
+  letI : Fractional (backend.bOpen (GF := GF) B) := ⟨backend.bOpen_add B⟩
+  haveI hT : ∀ a, Timeless (backend.bOpen (GF := GF) B a) := fun a => by
+    unfold backend.bOpen; infer_instance
+  iintro ⟨#Hlv, Hs⟩
+  iunfold srvEpochLent at Hs
+  icases Hs with ⟨%γ, %K, %hK, #Hs, Hr⟩
+  haveI := hK
+  imod epochSlots_close γlv γ iprop(backend.bOpen B (q.divide_even epochSlotN epochSlotN_pos) ∗ K) $$ [Hr] with Hall
+  · iframe Hs Hr Hlv
+  icases BigSepL.bigSepL_sep_eqv.1 $$ Hall with ⟨Ho, -⟩
+  imodintro
+  iapply replicate_fractional_join (backend.bOpen (GF := GF) B) q epochSlotN epochSlotN_pos $$ Ho
+
+open Iris.ProofMode in
+/-- At the stop, the live flag `true` for good, the share is back. -/
+theorem srvEpochOpen_stop (live : Bool) (cl : Cluster) (γlv : GName)
+    (B : backend.BNames) (q : Qp) :
+    dghostVar (GF := GF) γlv DFrac.discard true ∗ srvEpochOpen live cl γlv B q ⊢ |={⊤}=> backend.bOpen B q := by
+  unfold srvEpochOpen
+  split
+  · split
+    · iintro ⟨#Hlv, (Ho | Hs)⟩
+      · imodintro; iexact Ho
+      iapply srvEpochLent_stop γlv B q
+      iframe Hlv Hs
+    · iintro ⟨-, Ho⟩; imodintro; iexact Ho
+  · iintro ⟨-, Ho⟩; imodintro; iexact Ho
+
 /-- **`srvSnapRes` at the start mode and the applied index `ai`**: today's at `none` (`srvSnapResL_none`, `ai` unused);
 at a lent start `srvSnapResM (some i)`'s rows at the current backend's inode `i`, the directory `J` of code's share of
 the path exposed, and the ticket `L.Tk d.γB i J ai` at its names. -/
@@ -169,7 +236,8 @@ def srvSnapResL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γA 
   | none => srvSnapRes s E γA cl TMs
   | some L => iprop(∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
       ⌜E.BkTie = srvBkTie d⌝ ∗
-      srvStopChansM (some i) cl γA d TMs TMh ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
+      srvStopChansM (some i) cl γA d TMs TMh ∗
+      srvEpochOpen L.dfSlot.isSome cl E.γlv d.γB (srvOpenQ E.authMode) ∗
       srvAlarmStoreAddr s ↦□ al ∗
       srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ L.pathAt s E.γbe E.γlv d.γB dd J ∗
       L.offAt E.γbe ∗ backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk d.γB i J ai)

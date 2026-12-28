@@ -1,8 +1,8 @@
 /-
-The package fact of `flag` (this repository's translation, project etcd's: `Code/flag.toml`, names
-only but for its initializers, `init` and `NewFlagSet`): no fact (featuregate-3, 2026-11-23:
-featuregate imports `flag` only for `MutableFeatureGate.AddFlag`'s `*flag.FlagSet`, which nothing
-verified calls).
+The package fact of `flag` (this repository's translation, project etcd's: `Code/flag.toml`): no fact.
+Its variables are the errors `ErrHelp`, `errParse` and `errRange`, which only failing paths read, and
+`Usage` and `CommandLine`, which nothing verified uses (`Defs.lean`: the specs are about a caller's own
+`FlagSet`).
 -/
 module
 
@@ -10,6 +10,11 @@ public import GeneratedProof.flag
 public import Perennial.Proof.ProofPrelude
 public import Perennial.Proof.fmt.Base
 public import Proof.os.PkgInit
+public import Perennial.Proof.runtime.Base
+public import Perennial.Proof.slices.Base
+public import Perennial.Proof.strconv.Base
+public import Perennial.Proof.strings.Base
+public import Perennial.Proof.time.Base
 
 @[expose] public section
 

@@ -92,6 +92,25 @@ abbrev Conn.Read.specLc : Prop :=
       ∃ (r : ReadRes) (bs' : List w8), Q r ∗ b ↦* bs' ∗ ⌜ReadOutZ bs0 r k bs'⌝ ∗
         ReadErr r eof la ra ed err ∗ £ 1 ∗ £ 1 }}
 
+/-- `Conn.Read.specLc` for a caller that may know that a `Read` of this end timed out when its read
+deadline had been set `k` times (`x = some k`, `netExpired`; D27): a `Read` that returns a byte finds it
+set more often, and one that times out says so of the present count. `Conn.Read.specLc` follows. -/
+abbrev Conn.Read.specLcExp : Prop :=
+  ∀ (t : Loc) (cn : Nat) (s : Bool) (a : GoString) (la ra : GoInterface) (b : GoSlice)
+    (bs0 : List w8) (eof ed : GoInterface) (x : Option Nat) (Q : ReadRes → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ isPkgInit (PROP := IProp GF) pkg_id.internal.poll ∗
+      connAt (GF := GF) t cn s a la ra ∗ b ↦* bs0 ∗ globalAddr io.EOF ↦□ eof ∗
+      globalAddr internal.poll.ErrDeadlineExceeded ↦□ ed ∗
+      (∀ k, ⌜x = some k⌝ -∗ netExpired (extGlobalGS netExt (G := hG.goose_globalGS)) cn s k) ∗
+      (|={⊤,∅}=> ∃ st d, netEnd (extGlobalGS netExt (G := hG.goose_globalGS)) cn s st ∗ netDir (extGlobalGS netExt (G := hG.goose_globalGS)) cn (!s) d ∗
+        ∀ r d', ⌜ReadOutcome st d b.len.toNat r d' ∧ (∀ k, x = some k → r.got ≠ [] → k < st.rseq)⌝ -∗
+          netEnd (extGlobalGS netExt (G := hG.goose_globalGS)) cn s st -∗ netDir (extGlobalGS netExt (G := hG.goose_globalGS)) cn (!s) d' -∗
+          (⌜r = .err .timeout⌝ → netExpired (extGlobalGS netExt (G := hG.goose_globalGS)) cn s st.rseq) ={∅,⊤}=∗ Q r) }}
+    (App (Val #(methods (go.GoType.PointerType TCPConn.ty) go!"Read" #t)) (Val #b))
+  {{ (k : w64) (err : GoInterface), RET (PairV #k #err);
+      ∃ (r : ReadRes) (bs' : List w8), Q r ∗ b ↦* bs' ∗ ⌜ReadOutZ bs0 r k bs'⌝ ∗
+        ReadErr r eof la ra ed err ∗ £ 1 ∗ £ 1 }}
+
 end spec
 
 end net

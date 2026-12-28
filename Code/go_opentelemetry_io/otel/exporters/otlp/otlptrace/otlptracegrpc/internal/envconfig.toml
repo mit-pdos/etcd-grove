@@ -1,0 +1,5 @@
+# (real start-up's initializers, 2026-12-24, notes/real-startup-plan.md section 10) Names and types only: no variable, no `init`.
+translate = ["!*"]
+imports = ["!*", "crypto/tls", "errors", "fmt", "net/url", "strconv", "strings", "time", "unicode"]
+translate_types = true
+# (crypto/x509 is not imported: its translation has names only, so its initializer is not proved)

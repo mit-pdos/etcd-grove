@@ -179,8 +179,8 @@ theorem srvPr_recv (γr : ReadNames) (k0 : Nat) (d : mvcc.KBReal) (D : Data) (j 
   · have hae : kvAuth k A = (srvImgModelOn γr A).2.2.2.2 := by
       unfold kvAuth
       rw [hf]
-      unfold kvFold claimMask
-      exact kvRaftOfOn_claimMaskFrom_fst _ _ _ _ _ _ rfl
+      unfold kvFold
+      exact kvRaftOfOn_kvMask_fst _ _ _ _ _ rfl
     rw [hae] at ha
     exact authBucketsAt_rbData d D _ ha
 

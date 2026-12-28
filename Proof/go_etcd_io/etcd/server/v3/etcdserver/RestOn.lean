@@ -10,7 +10,9 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyCmpArm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageLeasesOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyNormalOn
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NoSpaceDeadOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVModel
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.UberLemmas
+public import Spec.errors.Is
 
 @[expose] public section
 
@@ -23,6 +25,31 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
+/-- **A dispatch at the start's chain with auth on is the auth layer's refusal or the auth-off
+chain's.** -/
+theorem dispatchStep_on_off (rq : apply.IRRModel) (log : mvcc.Log) (o : apply.Outcome)
+    (h : apply.dispatchStep (apply.alarmChain true false false) rq true log o) :
+    o = .rejected .auth ∨ apply.dispatchStep (apply.alarmChain false false false) rq true log o := by
+  unfold apply.dispatchStep at h ⊢
+  split at h
+  · rename_i hc; simp only [hc, ↓reduceIte]; exact Or.inr h
+  rename_i hc
+  simp only [hc, ↓reduceIte]
+  split at h
+  · rename_i hs
+    simp only [hs, ↓reduceIte]
+    simp only [apply.alarmChain, apply.baseChain, Bool.false_eq_true, ↓reduceIte,
+      apply.chainStep] at h ⊢
+    by_cases ha : (apply.authChecks (apply.dispatchKind rq) = true ∨
+      apply.needAdminPermission rq = true)
+    · simp only [ha, ↓reduceIte] at h ⊢
+      rcases h with ⟨-, rfl⟩ | h
+      · exact Or.inl rfl
+      · exact Or.inr (Or.inr h)
+    · simp only [ha, ↓reduceIte] at h ⊢
+      exact Or.inr h
+  · rename_i hs; simp only [hs, ↓reduceIte]; exact Or.inr h
+
 section pure
 variable [GooseExts]
 
@@ -30,9 +57,10 @@ variable [GooseExts]
 theorem appliedTableM_true_snoc (γr : ReadNames) (A : List EntryModel) (m : EntryModel) :
     appliedTableM γr (A ++ [m]) =
       (kvEntryOn γr.kv.c0 γr.kv.ch0 (kvFold γr.kv (γr.raft.pre ++ A))
-        (maskEntry γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m)).2.2 := by
-  rw [appliedTableM_true]; unfold kvLeases kvFold kvClaim claimMask
-  rw [← List.append_assoc, claimMaskFrom_snoc, kvRaftOfOn_snoc]
+        (capEntry γr.kv.c0 (kvAlarms γr.kv.c0 (γr.raft.pre ++ A))
+          (maskEntry γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m))).2.2 := by
+  rw [appliedTableM_true]; unfold kvLeases kvFold kvClaim
+  rw [← List.append_assoc, kvMask_snoc, kvRaftOfOn_snoc]
 
 theorem appliedTableM_true_eq (γr : ReadNames) (A : List EntryModel) :
     appliedTableM γr A = (kvFold γr.kv (γr.raft.pre ++ A)).2.2 := by
@@ -46,6 +74,9 @@ theorem appliedTableM_true_nonLease (γr : ReadNames) (A : List EntryModel) (m :
     appliedTableM γr (A ++ [m]) = appliedTableM γr A := by
   rw [appliedTableM_true_snoc, appliedTableM_true_eq, maskEntry_of_not (not_revokeSkipped_of_dec hdec hr)]
   generalize kvFold γr.kv (γr.raft.pre ++ A) = S
+  -- (#89 step 3) a capped request is seen without its data
+  unfold capEntry; split
+  · rw [kvEntryOn_noData _ _ _ _ rfl]
   rcases kvEntryOn_table_eq_or γr.kv.c0 γr.kv.ch0 S m with h | h
   · exact h
   · rw [h]; unfold kvTable; rw [if_pos ht, if_neg hd]
@@ -59,7 +90,7 @@ theorem appliedTableM_true_nodata (γr : ReadNames) (A : List EntryModel) (m : E
     (ht : m.typ = W32 0) (hd : m.data = []) :
     appliedTableM γr (A ++ [m]) = appliedTableM γr A := by
   rw [appliedTableM_true_snoc, appliedTableM_true_eq,
-    maskEntry_of_not (not_revokeSkipped_of_nonwrite (Or.inl hd))]
+    maskEntry_of_not (not_revokeSkipped_of_nonwrite (Or.inl hd)), capEntry_dataNil _ _ _ hd]
   generalize kvFold γr.kv (γr.raft.pre ++ A) = S
   rcases kvEntryOn_table_eq_or γr.kv.c0 γr.kv.ch0 S m with h | h
   · exact h
@@ -136,7 +167,8 @@ theorem srvRestM_admin (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : Lis
   ihave ⟨H, HU⟩ := (srvRestMB_eq_at E γr A).1 $$ H
   iapply srvRestMB_snoc E γr A m (appliedTableM_nonLease γr A m rq ht hd hdec
     (adminKindOk_nonGrant rq hk) (adminKindOk_nonRevoke rq hk))
-  rw [restEntry_normal _ _ rq _ ht hd hdec, apply.restAfter_other rq _ _ h1 h2]
+  rw [restEntry_normal _ _ rq _ ht hd hdec, apply.restAfter_other rq _ _ h1 h2
+    (fun h => by unfold apply.adminKindOk at hk; rw [h] at hk; exact hk)]
   iframe H HU
 
 open Iris.ProofMode in
@@ -239,28 +271,13 @@ theorem kvEntryOn_primary (c₀ : w64) (ch : apply.Chain) (s : OnState) (m : Ent
 /-- **An alarm read's step of the mode-`on` model** (#98 Alarm GET): nothing changes, the table as `kvTable` says
 (the identity). -/
 theorem kvEntryOn_alarmGet (c₀ : w64) (ch : apply.Chain) (s : OnState) (m : EntryModel)
-    (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq) (hl : alarmGetPropOk rq) :
+    (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq) (hl : alarmPropOk rq) :
     kvEntryOn c₀ ch s m = (s.1, s.2.1, kvTable c₀ ch s.2.2 m) := by
   have hw : m.data = [] ∨ m.typ ≠ W32 0 ∨ ∀ rq', apply.irrDecode m.data = some rq' →
       ¬ writeKind (apply.dispatchKind rq') :=
-    Or.inr (Or.inr fun rq' h => by rw [hdec] at h; cases h; exact alarmGetPropOk_nonwrite rq hl)
-  rw [kvEntryOn_nonwrite c₀ ch s m rq hdec hl.2.1 (alarmGetPropOk_nonwrite rq hl),
+    Or.inr (Or.inr fun rq' h => by rw [hdec] at h; cases h; exact alarmPropOk_nonwrite rq hl)
+  rw [kvEntryOn_nonwrite c₀ ch s m rq hdec hl.2.1 (alarmPropOk_nonwrite rq hl),
     kvTable_nonwrite _ _ _ _ hw]
-
-/-- **A grant dispatched at the start's chain in either auth mode** (`dispatchStep_start_grant` at
-`on`: the auth layer checks no grant): applied, or the backend's rejection. -/
-theorem dispatchStep_start_grantB (on : Bool) (rq : apply.IRRModel) (hg : apply.grantKindOk rq)
-    (log : mvcc.Log) (o : apply.Outcome)
-    (h : apply.dispatchStep (apply.alarmChain on false false) rq true log o) :
-    (∃ l ns, o = .applied l ns) ∨ o = .rejected .backend := by
-  obtain ⟨hk, hna, -, -⟩ := hg
-  unfold apply.dispatchStep at h
-  rw [if_neg (by simp [hk, apply.preV3Kind]), if_pos (Or.inr hk)] at h
-  simp only [apply.alarmChain, apply.baseChain, apply.chainStep, apply.authChecks, hk, hna,
-    Bool.false_eq_true, ↓reduceIte, _root_.or_self, apply.backendStep] at h
-  rcases h with h | h
-  · exact Or.inl ⟨_, _, h⟩
-  · exact Or.inr h
 
 /-- A revocation's backend table is a sub-table. -/
 theorem backendTable_sub_revoke (rq : apply.IRRModel) (lt : LeaseTable)
@@ -437,7 +454,7 @@ theorem kv_certPre_primaryOn (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : K
 `chainStep_alarmGet_logAfter`). -/
 theorem kv_certPre_alarmGetOn (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     (hNx : E.Nx = kvNxOn γ γk)
-    (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log) (hl : alarmGetPropOk rq) :
+    (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log) (hl : alarmPropOk rq) :
     kvNxOn (GF := GF) γ γk log ∗ □ E.NxT (log) ⊢ apply.certPre E c rq log := by
   iintro ⟨#Hc, #HcT⟩
   unfold apply.certPre
@@ -569,6 +586,7 @@ theorem srvRestT_applyR (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : Li
   have hlg : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [hr.1]; decide)
   have hnc := dispatchKind_leaseRevoke_noCluster rq hk
   have hra : ∀ r, apply.restAfter rq true r = r := fun r => apply.restAfter_other rq true r hnc.1 hnc.2
+    (by rw [hk]; decide)
   have hre : restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m])) =
       restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A) := by
     rw [← List.append_assoc, restModelAt_append, restEntry_normal _ _ rq _ ht hd hdec, ← hv3, hra]
@@ -615,6 +633,7 @@ theorem srvRestT_applySkip (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A :
   have hlg : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [hr.1]; decide)
   have hnc := dispatchKind_leaseRevoke_noCluster rq hk
   have hra : ∀ r, apply.restAfter rq true r = r := fun r => apply.restAfter_other rq true r hnc.1 hnc.2
+    (by rw [hk]; decide)
   have hre : restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m])) =
       restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A) := by
     rw [← List.append_assoc, restModelAt_append, restEntry_normal _ _ rq _ ht hd hdec, ← hv3, hra]
@@ -639,133 +658,6 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 variable [errors_sem : _root_.Perennial.errors.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
-
-open Iris.ProofMode in
-/-- **`apply.Apply`'s result for a grant with auth on** (`applyResultIs_notNoSpace_grant` at the
-auth-on start chain, which passes a grant through). -/
-theorem applyResultIs_notNoSpace_grantOn (E : apply.AEnv GF) (rq : apply.IRRModel)
-    (x x' : apply.ApplyKV) (ar : Loc) (out : apply.ApplyOut) (hg : apply.grantKindOk rq)
-    (hch : x.chain = apply.alarmChain true false false)
-    (hs : apply.applyStep rq true x x' out) :
-    go_etcd_io.etcd.server.v3.etcdserver.apply.applyErrVars (GF := GF) ⊢
-      go_etcd_io.etcd.server.v3.lease.leaseInit -∗
-      apply.grantResA E rq out ar -∗ apply.applyResultIs rq true x.log ar out -∗
-      apply.grantResA E rq out ar ∗ apply.applyResultIs rq true x.log ar out ∗
-      (⌜ar = null⌝ ∨ ∃ err : GoInterface,
-        structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
-        notNoSpaceErr err) := by
-  have hg' := hg
-  obtain ⟨hk, hna, hns, -⟩ := hg
-  iintro #Hv #Hli Hg H
-  cases out with
-  | skipped => exact absurd hs.1 (by rw [hns]; decide)
-  | rejected => exact absurd hs.1 (by rw [hna]; decide)
-  | dispatched o skip =>
-    have hoo := dispatchStep_start_grantB true rq hg' x.log o (hch ▸ hs.2.1)
-    simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
-    icases H with ⟨%hnn, %v, #Hvv, Hans, #HeI⟩
-    simp only [apply.grantResA]
-    unfold apply.grantRes
-    rw [if_pos ⟨hk, hnn⟩]
-    icases Hg with ⟨%v', #Hvv', Hga, Hwb, %Hap⟩
-    icombine Hvv Hvv' gives %Hvv''
-    subst Hvv''
-    ihave ⟨Hwb, #Hn⟩ : iprop((⌜o = .rejected .backend⌝ -∗ lease.lessorErrIs v.Err') ∗
-        notNoSpaceErr v.Err') $$ [Hwb]
-    · rcases hoo with ha | hb
-      · iframe Hwb; rw [Hap ha]; iunfold notNoSpaceErr; ileft; ipureintro; rfl
-      · ihave #HL := Hwb $$ %hb
-        isplitl []
-        · iintro -; iexact HL
-        iapply lessorErrIs_notNoSpace $$ Hv Hli HL
-    isplitl [Hga Hwb]
-    · iexists v; iframe Hvv Hga Hwb; ipureintro; exact Hap
-    isplitl [Hans]
-    · isplitr
-      · ipureintro; exact hnn
-      iexists v; iframe Hvv Hans HeI
-    iright; iexists v.Err'; iframe Hn; iapply apply.result_err_ro; iexact Hvv
-
-open Iris.ProofMode in
-/-- **`apply.Apply`'s result for a revocation with auth on** (`applyResultIs_notNoSpace_revoke` at the
-auth-on start chain): the auth layer's refusal (an auth error), or applied (`nil` or
-`ErrLeaseNotFound`); not `ErrNoSpace`'s. -/
-theorem applyResultIs_notNoSpace_revokeOn (rq : apply.IRRModel) (x x' : apply.ApplyKV) (ar : Loc)
-    (out : apply.ApplyOut) (hr : apply.revokeKindOk rq)
-    (hch : x.chain = apply.alarmChain true false false)
-    (hs : apply.applyStep rq true x x' out) :
-    go_etcd_io.etcd.server.v3.etcdserver.apply.applyErrVars (GF := GF) ⊢
-      go_etcd_io.etcd.server.v3.lease.leaseInit -∗
-      apply.applyResultIs rq true x.log ar out -∗
-      apply.applyResultIs rq true x.log ar out ∗
-      (⌜ar = null⌝ ∨ ∃ err : GoInterface,
-        structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
-        notNoSpaceErr err) := by
-  have hr' := hr
-  obtain ⟨hk, hna, hns⟩ := hr
-  iintro #Hv #Hli H
-  cases out with
-  | skipped => exact absurd hs.1 (by rw [hns]; decide)
-  | rejected => exact absurd hs.1 (by rw [hna]; decide)
-  | dispatched o skip =>
-    have hd := hs.2.1
-    rw [hch] at hd
-    rcases dispatchStep_on_off rq x.log o hd with hrej | hoff
-    · subst hrej
-      simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
-      icases H with ⟨%hnn, %v, #Hvv, Hans, #HeI⟩
-      ihave #Hn : notNoSpaceErr v.Err' $$ [Hans]
-      · unfold apply.dispatchAnswer
-        rw [hk]
-        dsimp only
-        icases Hans with (⟨%hcon, -⟩ | ⟨%r, %hresp, Hrv⟩)
-        · cases hcon.1
-        simp only [apply.revokeOutcomeIs, apply.rejErrIs]
-        icases Hrv with ⟨-, -, #HA⟩
-        iunfold authApplyErrIs at HA
-        icases HA with ⟨-, #HV⟩
-        icases Hv with ⟨-, -, -, -, -, -, -, -, -, -, #Hap, -⟩
-        iapply authErrVarIs_notNoSpace v.Err' $$ Hap HV
-      isplitl [Hans]
-      · isplitr
-        · ipureintro; exact hnn
-        iexists v
-        iframe Hvv Hans HeI
-      iright; iexists v.Err'; iframe Hn; iapply apply.result_err_ro; iexact Hvv
-    obtain ⟨l, ns, ho⟩ := dispatchStep_start_revoke rq hr' x.log o hoff
-    subst ho
-    simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
-    icases H with ⟨%hnn, %v, #Hvv, Hans, #HeI⟩
-    unfold apply.dispatchAnswer
-    rw [hk]
-    dsimp only
-    -- (lease timing S5 stage B) the skip disjunct: `ErrNotPrimary`'s rejection, not an applied revocation
-    icases Hans with (⟨%hcon, -⟩ | ⟨%r, %hresp, Hrv⟩)
-    · cases hcon.1
-    simp only [apply.revokeOutcomeIs]
-    icases Hrv with ⟨%hrn, #HaE, #HrE⟩
-    ihave #Hn : notNoSpaceErr v.Err' $$ []
-    · iunfold apply.revokeErrIs at HrE
-      icases HrE with (%he | ⟨%e, #He, %heq⟩)
-      · iunfold notNoSpaceErr; ileft; ipureintro; exact he
-      · iapply lessorErrIs_notNoSpace $$ Hv Hli
-        iunfold lease.lessorErrIs
-        iexists _, e
-        iframe He
-        ipureintro; exact ⟨Or.inl rfl, heq⟩
-    isplitl []
-    · isplitr
-      · ipureintro; exact hnn
-      iexists v
-      iframe Hvv HeI
-      iright
-      iexists r
-      isplitr
-      · ipureintro; exact hresp
-      (try iframe HaE)
-      (try iframe HrE)
-      ipureintro; exact hrn
-    iright; iexists v.Err'; iframe Hn; iapply apply.result_err_ro; iexact Hvv
 
 end leaseNoSpace
 

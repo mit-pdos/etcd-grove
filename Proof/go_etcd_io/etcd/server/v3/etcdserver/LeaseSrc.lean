@@ -12,6 +12,7 @@ every check passing; the request side, `isServerReqM`, has only `AuthInfoFromCtx
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheck
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthDerive
 
 @[expose] public section
 
@@ -67,13 +68,13 @@ theorem isAuthStoreLeaseLb_off (st : GoInterface) (Pk : mvcc.KBReal → IProp GF
   · iintro !> %a %info %dq %Φ !> ⟨Ha, Hrd⟩ HΦ
     iapply HAdm $$ [Ha Hrd]
     · iframe
-    iintro !> %err ⟨Ha, Hrd, -, %Hoff, -⟩
+    iintro !> %err ⟨Ha, Hrd, %Hoff, Hck⟩
     have he : err = GoInterface.nil := Hoff rfl
     subst he
     iapply HΦ
     iframe Ha Hrd
-    isplitl []
-    · iapply authApplyErrIs_nil
+    iapply apply.authCheckOut_mono $$ Hck
+    iintro -
     unfold adminVerdictFrom auth.adminVerdictFrom
     ipureintro; rfl
   isplitr
@@ -82,9 +83,11 @@ theorem isAuthStoreLeaseLb_off (st : GoInterface) (Pk : mvcc.KBReal → IProp GF
     iintro !> %a %info %dq %key %k %dk %Φ !> ⟨Ha, Hk, Hrd, %Hlen⟩ HΦ
     iapply HPut $$ [Ha Hk Hrd]
     · iframe; ipureintro; exact Hlen
-    iintro !> %err ⟨Ha, Hk, Hrd, #Herr, %Hoff, -⟩
+    iintro !> %err ⟨Ha, Hk, Hrd, %Hoff, Hck⟩
     iapply HΦ
-    iframe Ha Hk Hrd Herr
+    iframe Ha Hk Hrd
+    iapply apply.authCheckOut_mono $$ Hck
+    iintro -
     iunfold auth.permVerdictFrom
     ipureintro; exact Hoff rfl
   · iunfold apply.permCheck3 at HRng
@@ -92,9 +95,11 @@ theorem isAuthStoreLeaseLb_off (st : GoInterface) (Pk : mvcc.KBReal → IProp GF
     iintro !> %a %info %dq %key %re %k %e %dk %de %Φ !> ⟨Ha, Hk, He, Hrd, %Hlen⟩ HΦ
     iapply HRng $$ [Ha Hk He Hrd]
     · iframe; ipureintro; exact Hlen
-    iintro !> %err ⟨Ha, Hk, He, Hrd, #Herr, %Hoff, -⟩
+    iintro !> %err ⟨Ha, Hk, He, Hrd, %Hoff, Hck⟩
     iapply HΦ
-    iframe Ha Hk He Hrd Herr
+    iframe Ha Hk He Hrd
+    iapply apply.authCheckOut_mono $$ Hck
+    iintro -
     iunfold auth.permVerdictFrom
     ipureintro; exact Hoff rfl
 

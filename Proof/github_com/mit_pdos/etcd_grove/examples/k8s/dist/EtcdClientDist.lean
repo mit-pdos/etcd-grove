@@ -266,8 +266,6 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
     iintro %Φ ⟨#Pc, Hlt, ⟨%addrs, %api, Hobj, #Hkt, #Hkv⟩, Hau⟩ HΦ
     have hw : txnWireOf b.model = casTxn ev rev := by rw [hb, etcd_txnlin.txnWireOf_clientTxn]
     have hp : client.TxnModel.plain b.model := by rw [hb]; exact etcd_txnlin.clientTxn_plain _ _ _
-    have hin : client.txnModelIn (txnWireOf b.model) := by
-      rw [hw]; exact etcd_txnlin.txnModelIn_txnOf _ _ _
     have hsz : txnSizeOk (txnWireOf b.model) := by rw [hb]; exact casTxn_size ev rev
     have hro : txn.txnReadonly (casTxn ev rev) = false := by
       rw [etcd_txnlin.txnReadonly_txnOf]; rfl
@@ -278,7 +276,7 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
     · iframe Hobj
       iframe #
       isplitr
-      · ipureintro; exact client.txnCommitPre_of_plain _ hp hin
+      · ipureintro; exact client.txnWireDepthOk_of_plain _ hp
       isplitr
       · ipureintro; exact fun _ => KVOp.inWO_none _
       isplitl [Hau1]
@@ -308,6 +306,7 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
       iframe Hrv'
       ipureintro
       obtain ⟨hok, hrel, hrev, -, -, hlog⟩ := Hσ
+      have hrel := hrel.run fun _ => etcd_txnlin.txnModelIn_txnOf _ _ _
       have hl := (hlog.1 trivial).2.2.1
       refine ⟨hok, hrel, ?_⟩
       rw [hrev]

@@ -28,27 +28,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- Preserve the context error message for callers that must classify failed reads. -/
-abbrev kv.Get.specGC : Prop :=
-  ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
-    (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
-    (gs : List (OpFull → OpFull)) (R : IProp GF)
-    (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) (Qr : RangeRespM → IProp GF)
-    (Ψr : GoString → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn addr ∗
-      metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAtRes sl gs R ∗ R ∗
-      sortNamesIf (opGetModel key gs).base.sortSet ∗
-      ⌜¬ opGetPanics gs ∧ (opGetModel key gs).t = W64 1⌝ ∗
-      isGrpcRpcsMd addr go!"/etcdserverpb.KV/Range" Sr ∗
-      □ ▷ attemptPre conn om Sr (rangeWireOf (opGetModel key gs)) Qr Ψr ∗
-      ⌜opSizeOk (opGetModel key gs)⌝) }}
-    (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
-        go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err ≠ GoInterface.nil ∧ sortValid (opGetModel key gs) = true⌝ -∗
-        (ifcErrOutA go!"/etcdserverpb.KV/Range" addr Ψr err ∨
-          go_etcd_io.etcd.cache.v3.ctxErrIs err)) ∗
-      R ∗ rangeCallOut Qr resp err) }}
-
 /-- `kv.Get` for any spec registered for `Range` (`kv.Get.specGC`): `OpGet`, then `kv.Do` at the
 spec, the other two methods' specs unused (`doRunGen`'s range case). -/
 theorem kv.Get.wp_proofGenericCtx
@@ -65,7 +44,7 @@ theorem kv.Get.wp_proofGenericCtx
   · iframe #; ipureintro; exact Hnp
   wp_apply wp_Do api conn addr ci om cd opv (opGetModel key gs) (fun _ _ _ _ => iprop(False))
       (fun _ => iprop(True)) Sr Qr (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) Ψr
-      (fun _ => iprop(True)) $$ [Hlt]
+      (fun _ => iprop(True)) (fun _ => iprop(True)) $$ [Hlt]
     as %r %err ⟨Hlt, Heo, Hout⟩
   · iframe #
     iframe Hlt

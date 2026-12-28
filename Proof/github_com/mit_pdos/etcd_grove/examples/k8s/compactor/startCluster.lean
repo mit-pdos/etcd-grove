@@ -17,6 +17,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartMe
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.StartBridge
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.AllocN
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ClusterBoot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Served
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WatchServed
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
@@ -53,6 +54,8 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     (wp_StartBridge : cluster3.StartBridge.spec (GF := GF) (hG := hG))
     (wp_bridgeAddr : bridgeAddr.spec (GF := GF) (hG := hG))
     (wp_holdToken : holdToken.spec (GF := GF) (hG := hG))
+    -- (#34, 2026-12-28) `bootstrap`'s first start (proved: the server's `Link`), until then its contract a premise
+    (hBoot : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.spec (GF := GF) (hG := hG))
     (hne : mvcc.api.names_nonempty.law)
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (hbcfg : ∀ (dir : w64 → List GoString) (ps : List w64), (∀ f, dir f ≠ [] ↔ f ∈ ps) →
@@ -60,13 +63,28 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     startCluster.spec (GF := GF) (hG := hG) := by
-  intro k N ids ps ctxs boot lg ThB RcB RcN hk1 hk Hlen Hbf HLv HwbN Hbuq Hrf Hdbo Hmux Hms
+  intro k N boot lg ThB RcB RcN hk1 hk Hcb hfips HLv HwbN Hrf Hdbo Hmux Hms
   have Htb := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   have Hrb48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   have HrbN := ReceiptBoundLe.le (GF := GF) (N + 1)
-  wp_start as ⟨#Hlgz, Hss, Hbfree, Htok, #Hprem⟩
-  iunfold premises at Hprem
-  icases Hprem with #Hbps
+  -- the cluster as a deployment: Go's ids, peers and contexts (`ClusterBoot`)
+  have Hd : (etcdstart.clusterD (k8s_compactorN.members k) k8s_compactorN.token).WellFormed :=
+    etcdstart.membersOf_wf go!"k8scompactorN" k 23000 24000 k8s_compactorN.token boot hk1 hk (by decide +kernel) (by decide)
+      (by omega) (by omega) (by omega) (by decide) Hcb
+  obtain ⟨ids, hids⟩ : ∃ ids, ids = (etcdstart.clusterD (k8s_compactorN.members k) k8s_compactorN.token).ids := ⟨_, rfl⟩
+  obtain ⟨ps, hps⟩ : ∃ ps, ps = etcd_dist.distPs (etcdstart.clusterD (k8s_compactorN.members k) k8s_compactorN.token) := ⟨_, rfl⟩
+  obtain ⟨ctxs, hctxs⟩ : ∃ ctxs, ctxs = etcd_dist.distCtxs (etcdstart.clusterD (k8s_compactorN.members k) k8s_compactorN.token) := ⟨_, rfl⟩
+  have Hbf : etcd_putgetN.BootFacts ids ps ctxs boot := by
+    rw [hids, hps, hctxs]
+    exact { toBootCore := Hcb.1, perm := etcd_dist.BootGoD.distPs_perm Hd }
+  have Hlen : ids.length = k := by
+    rw [hids]; simp [etcd_dist.Deployment.ids, etcdstart.clusterD, membersOf_length]
+  wp_start as ⟨#Hlgz, Hss, Hbfree, Htok⟩
+  icases etcdstart.memberStartRes_overs _ (fun h => by have h' := congrArg List.length h; simp [k8s_etcd3N.startOf, members, membersOf_length] at h'; omega) $$ Hss with ⟨#Hover, Hss⟩
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the start is over, by the start bundle
+  ihave #Pgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Pgrpc Hover with #Htracing
   -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s bytes at the
   -- bootstrap log's conf changes, from its trust-boundary spec and the log's bytes (`Hbf.wire`)
   ihave #Hpp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
@@ -110,6 +128,7 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   imod (allocNW hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (etcd_putgetN.dirN (members k) ids)
       (k8s_etcd3N.startOf (members k)) Hdok.1
       (fun i h hm => by rw [k8s_etcd3N.startOf_peers]; exact etcd_putgetN.dirN_host _ ids i h hm)
+      (by have h := congrArg List.length (k8s_etcd3N.startOf_peers (members k)); rw [List.length_map, List.length_map] at h; exact h.trans Hmlen)
       (by omega) (by omega) .none lease.runCfg_none (fun h => nomatch h) 0)
       $$ Htie Hmarsh Hss
     with ⟨%γ, %γk, %Φs, %γn, %gs, #Hpin, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
@@ -121,9 +140,15 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   -- each member's raft read names its boot names' (for `memberOf`)
   ihave ⟨%Hraft, Hbs⟩ := k8s_etcd3N.memberBoots_raft ctxs Φs .none gs $$ Hbs
   -- each member with its ghost names and its premises
-  ihave Hbps' : [∗list] m; id ∈ members k; ids, etcdstart.bootPremise N ps (LogEntry.toEntries boot 0)
+  haveI : ThreadBoundLe GF (2 ^ 29) := ⟨Nat.le_trans Htb (by decide)⟩
+  haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Nat.le_trans Hrb48 (by decide)⟩
+  ihave Hbps' : [∗list] m; id ∈ members k; ids, etcdstart.bootPremiseF iprop(emp) N ps (LogEntry.toEntries boot 0)
       ctxs (etcd_putgetN.dirN (members k) ids) k8s_compactorN.token m.Name' (urlsN (members k) m) id $$ []
-  · iexact Hbps
+  · rw [hids, hps, hctxs]
+    iapply (etcdstart.bootPremisesF_of_spec hBoot hfips N (k8s_compactorN.members k) k8s_compactorN.token boot γn Hd Hcb.1.boot (by rw [hγn2, hids]))
+    isplitr
+    · iexact Psrv
+    · iexact Hnet
   ihave Hpres := k8s_etcd3N.memberPres_of N k8s_compactorN.token (members k) ps (LogEntry.toEntries boot 0) ctxs
     (etcd_putgetN.dirN (members k) ids) Φs γn .none (members k) gs ids hgids hglen $$ Hbps' Hnet Hbs Hfrs
   have hxs1 : ((members k).zip gs).map (·.1) = members k := List.map_fst_zip (by omega)
@@ -168,7 +193,7 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       (LogEntry.toEntries boot 0) ctxs
       (etcd_putgetN.dirN (members k) ids) Φs γn .none Htb Hrb48 HrbN HwbN
       (by simp [LogEntry.toEntries, hblen]; omega)
-      hγn2 Hdok Hbc hnd hutf hnlen haf hxok Hbuq Hdbo Hmux) $$ [Htok Hpres] as %ssl %serr Hsr
+      hγn2 Hdok Hbc hnd hutf hnlen haf hxok Hdbo Hmux) $$ [Htok Hpres] as %ssl %serr Hsr
   · rw [hxs1]
     iframe; iframe #
   icases Hsr with ⟨Htok, (%Hserr | ⟨%Hserr, %ss, Hss, Hups⟩)⟩
@@ -266,7 +291,7 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     icases Hcfree with ⟨Hcj, Hcfree⟩
     obtain ⟨⟨r, hr⟩, -, -, -, -, hstj, -⟩ := hgok xj.2 (List.mem_of_getElem? hgj)
     icases etcdstart.memberUp_cca _ _ _ _ _ _ _ $$ Hupj with ⟨Hupj, #Hcca⟩
-    icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
+    imod etcdstart.memberUp_served HLv _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hsvs, #Hreq, #Hrd, #Hlb,
       #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, Hctlj, -⟩
     obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
     have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
@@ -307,7 +332,7 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       $$ [Hcj Hlg3 Hbemu Hgo Hstk] as %serr Hsv
     · iframe; iframe #
       isplitr
-      · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
+      · ipureintro; exact ⟨HEtr, HEw, Hms, HEany, Htb, HEmto⟩
       iintro %gs' %lis %cid %mid %R Hg
       ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
       imod (etcdstart.kvWatch_served_tblNR0 Hp Hr sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd cfg gs' lis

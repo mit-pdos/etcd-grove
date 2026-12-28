@@ -2,7 +2,7 @@
 # `http.Request`'s field `MultipartForm` (`*multipart.Form`), which net/http must import for goose to translate
 # `Request`'s struct type (Code/net/http.toml). Nothing calls into it.
 translate = ["!*"]
-imports = ["!*"]
+imports = ["!*", "mime/quotedprintable"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

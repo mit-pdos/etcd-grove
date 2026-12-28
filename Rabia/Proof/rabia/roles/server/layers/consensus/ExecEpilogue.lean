@@ -373,8 +373,6 @@ theorem Consensus.epilogue.wp_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Na
   wp_auto
   obtain ⟨y, hy⟩ : ∃ y, hxs[(sint.Z (W64 (uint.Z n2))).toNat]? = some y :=
     ⟨_, List.getElem?_eq_getElem hidx⟩
-  rw [if_pos (show 0 ≤ sint.Z (W64 (uint.Z n2)) ∧ sint.Z (W64 (uint.Z n2)) < sint.Z hsl.len by
-    constructor <;> word)]
   wp_apply wp_load_slice_index hsl (sint.Z (W64 (uint.Z n2))) hxs (DFrac.own 1) y (by word)
     $$ [Hhxs]
   · iframe Hhxs; ipureintro; exact hy

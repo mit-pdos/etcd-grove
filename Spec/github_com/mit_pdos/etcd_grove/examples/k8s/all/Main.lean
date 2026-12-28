@@ -12,8 +12,7 @@ the store's goroutine exits with (both drivers' triples consume the token they a
 cluster's start bundles (each member's data directory and WAL area fresh, its peer and client
 addresses free, the peer's HTTP protocol unregistered) and its bridges' addresses free, the
 compactor cluster's start bundles and its bridges' addresses free (at `k8s_compactorN.members k₂`), the two
-schedules read-only (for *every* two lists of steps), the main thread's token, both clusters' named
-premises at one bound `N` and the compactor registry's claims' authority with no endpoint claimed,
+schedules read-only (for *every* two lists of steps), the main thread's token and the compactor registry's claims' authority with no endpoint claimed,
 `Main` does not panic and returns. The pure premises are the union of the two triples'
 (`k8s_etcd3.MainPartition.spec`, `k8s_compactor.MainPartition.spec`): each cluster's boot facts, the
 thread and receipt bounds, the server's workload and effect premises, gRPC's method sets,
@@ -48,18 +47,20 @@ abbrev Main.spec : Prop :=
   ∀ [k8s_io.apiserver.pkg.storage.etcd3.Assumptions]
     [k8s_io.apimachinery.pkg.runtime.Assumptions] [k8s_io.apimachinery.pkg.runtime.schema.Assumptions]
     [k8s_io.apiserver.pkg.storage.Assumptions] [k8s_io.apiserver.pkg.storage.value.Assumptions]
-    (k N : Nat) (ids : List w64) (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
-    (k₂ : Nat) (ids' : List w64) (ps' : List w64) (ctxs' : List (List w8)) (boot' : List LogEntry)
+    (k N : Nat) (boot : List LogEntry)
+    (k₂ : Nat) (boot' : List LogEntry)
     (clients ops watchers wops : w64) (sched₁ sched₂ : GoSlice)
     (steps₁ steps₂ : List github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Step)
     [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] [ReceiptBoundLe GF (N + 1)],
   srvLevels (GF := GF) →
-  1 ≤ k → k ≤ 1000 → ids.length = k →
-  k8s_etcd3N.BootFacts ids ps ctxs boot →
-  1 ≤ k₂ → k₂ ≤ 1000 → ids'.length = k₂ →
-  k8s_compactorN.BootFacts ids' ps' ctxs' boot' →
+  1 ≤ k → k ≤ 1000 →
+  etcdstart.ClusterBoot (k8s_etcd3N.members k) k8s_etcd3N.token boot →
+  1 ≤ k₂ → k₂ ≤ 1000 →
+  etcdstart.ClusterBoot (k8s_compactorN.members k₂) k8s_compactorN.token boot' →
+  -- (#34, 2026-12-28) `fips140`'s GODEBUG setting off: `bootstrap`'s SHA-1 member ids
+  crypto.fips140.GodebugFips140Off →
   N + 7 + bootWB ≤ backend.wbInit →
-  apply.backendUnderQuota → grpcRepliesFit →
+  grpcRepliesFit →
   storage.diskOk →
   -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
   net.http.godebugHttpmuxgo121 ≠ go!"1" → v3rpc.ServerMethodSets →
@@ -76,8 +77,6 @@ abbrev Main.spec : Prop :=
         etcdstart.memberStartRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩) ∗
       ([∗list] b ∈ k8s_compactorN.bridges k₂, netAddrFree (GF := GF) b) ∗
       sched₁ ↦*□ steps₁ ∗ sched₂ ↦*□ steps₂ ∗ threadTok ∗
-      k8s_etcd3N.premises k N ids ps ctxs boot ∗
-      k8s_compactorN.premises k₂ N ids' ps' ctxs' boot' ∗
       k8s.regAuth (∅ : GMap GoString GName) }}
     (App (App (App (App (App (App (App (App
       (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.all.Main))

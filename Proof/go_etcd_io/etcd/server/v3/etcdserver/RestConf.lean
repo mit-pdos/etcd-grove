@@ -224,7 +224,11 @@ theorem restAfter_memVoters (ps : List w64) {cov : List w64} (rq : apply.IRRMode
         · have := memVoters_putMember ps _ (m.withAttrs a) h1 (hid ▸ hin) hl
           simpa [apply.MemberM.withAttrs, hid] using this
         · exact h1
-    · exact h
+    · have hm := apply.restAlarmOf_mem rq v3 r
+      have h1 := apply.restAlarmOf_lookup_ne rq v3 r go!"members" (by decide)
+      have h2 := apply.restAlarmOf_lookup_ne rq v3 r go!"members_removed" (by decide)
+      unfold memVoters memBktOf at h ⊢
+      rw [hm, h1, h2]; exact h
 
 theorem ccRest_memVoters (ps : List w64) {cov : List w64} (v3 : Bool) (cc : ConfChangeM) (r : apply.RestM)
     (h : memVoters ps cov r) (hok : ccApplyOk (GMap.listToSet ps) cc) :

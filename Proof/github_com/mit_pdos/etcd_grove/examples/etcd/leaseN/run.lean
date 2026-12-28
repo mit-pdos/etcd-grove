@@ -47,7 +47,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
     (wp_check : check.spec (GF := GF) (hG := hG)) :
     run.spec (GF := GF) (hG := hG) := by
-  intro srvsl msl lg ss xs γn Hpe Hlm Htb HLv Hrb48 Hbuq Hrf Hlp Hms hAs
+  intro srvsl msl lg ss xs γn Hpe Hlm Htb HLv Hrb48 Hrf Hlp Hms hAs
   wp_start as ⟨#Hlgz, Hss, #Hmsl, Htok, Hcfree, Hups, #Hpins⟩
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
@@ -106,7 +106,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     ihave Hcfree := BigSepL.bigSepL_cons.1 $$ Hcfree
     icases Hcfree with ⟨Hcj, Hcfree⟩
     have hxj : xj ∈ xs := List.mem_of_getElem? Hxj_lookup
-    icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
+    imod etcdstart.memberUp_served HLv _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hsvs, #Hreq, #Hrd, #Hlb,
       #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, #HLR⟩
     obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
     have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
@@ -125,7 +125,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
       $$ [Hcj Hlg3 Hbemu Hgo Hstk] as %serr Hs
     · iframe; iframe #
       isplitr
-      · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
+      · ipureintro; exact ⟨HEtr, HEw, Hms, HEany, Htb, HEmto⟩
       iintro %gs' %lis %cid %mid %R Hg
       ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
       imod (etcdstart.kv_lease_served_go0 sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd gs' lis

@@ -31,7 +31,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`s.waitLeader(ctx)`** (the lease-renew plan's C4; proved since prove-srvloops), any goroutine, at a
 context, with the request side's and the read side's server facts: a member `m` (read-only) and
 its peer URLs `urls` (read-only) and `nil`; or `nil` and `ErrStopped` or `ErrNoLeader`
-(`applyErrIs`).
+(`applyErrIs`; neither is the lessor's `ErrLeaseNotFound`).
 
 **Why it is faithful.** `s.cluster.Member(s.Leader())` returns a clone of the cluster's member
 (`RaftCluster.Member`: `m.Clone()`, a fresh copy, its `PeerURLs` slice copied too) or `nil`; while
@@ -43,7 +43,7 @@ handler's weak one: it only selects on `ctx.Done()` (fork `673da07c8f` `server/e
 calls `Err()`. (k8s 7f-4, T-f') `ctxDoneErr`'s (before T-j `srvCtxWeak`'s) `Err` clauses take a level token
 (`levelTok v3rpc.ctxErrLvl`), which this call never needs, since it never calls `Err()`. (k8s 7f-4, Addendum T-j) The premise is
 `v3rpc.ctxDoneErr ctx cd` (weaker than `srvCtxWeak`: `v3rpc.ctxDoneErr_of_srvCtxWeak`), which
-`LeaseRenew`'s `context.WithTimeout` child also is (`v3rpc.wp_WithTimeout_weak`,
+`LeaseRenew`'s `context.WithTimeout` child also is (`v3rpc.wp_WithTimeout_srv`,
 `v3rpc.ctxDoneErr_of_child`): the call only selects on `ctx.Done()`. -/
 abbrev EtcdServer.waitLeader.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ctx : GoInterfaceOk)
@@ -60,7 +60,7 @@ abbrev EtcdServer.waitLeader.spec : Prop :=
           -- (lease 7(b) Phase B, 2026-12-11) one member's entry of the server's raft network's directory, whose
           -- every listed host answers the raft protocol (`srvLeaderUrls`): what `LeaseRenew`'s `RenewHTTP` needs
           srvLeaderUrls ρ.raft.raft urls) ∨
-      (⌜m = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err) }}
+      (⌜m = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ errNotLeaseNotFound err) }}
 
 end spec
 

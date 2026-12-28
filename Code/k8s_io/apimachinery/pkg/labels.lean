@@ -771,7 +771,7 @@ attribute [instance] ParserContext.TypeAssumptions.underlying
   ParserContext.TypeAssumptions.method_set
   ParserContext.TypeAssumptions.ptr_method_set
 
-abbrev ValidatedSetSelector [GooseExts] : Type := Set'
+abbrev ValidatedSetSelector [GooseExts] : Type := _root_.Perennial.k8s_io.apimachinery.pkg.labels.Set'
 
 @[reducible] noncomputable def ValidatedSetSelector.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   Set'.ty

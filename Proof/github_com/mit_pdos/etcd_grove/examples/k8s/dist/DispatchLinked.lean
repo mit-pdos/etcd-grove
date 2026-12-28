@@ -11,6 +11,7 @@ the shares `cO`, `sN`, `cN` that `k8s_startG` produces. No hypothesis.
 -/
 module
 
+public import Proof.io.fs.FileMode__String
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.NodeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.RunStoreLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.MainReady
@@ -70,7 +71,7 @@ variable [perclient_sem : github_com.mit_pdos.etcd_grove.examples.lib.lintest.pe
 theorem wp_WellFormedK : WellFormed.spec (GF := GF) (hG := hG) :=
   WellFormed.wp_proof etcd_dist.wp_WellFormed etcd_dist.wp_AddrOk
     (AddrCount.wp_proof storeClients.wp_proof NodeCount.wp_proof)
-    _root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof
+    (_root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof fs.FileMode.String.wp_proof)
 
 /-- etcd-dist's `AwaitCluster`, linked. -/
 theorem wp_AwaitCluster [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : etcd_dist_client.AwaitCluster.spec (GF := GF) (hG := hG) :=

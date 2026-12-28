@@ -5,8 +5,6 @@ the composed `etcdhttp.newPeerHandler.spec` would consume the two routes the mux
 `/members`; the promote route's is `etcdhttp.promoteRouteOk`, `PeerAssembly.lean`). No trusted text: definitions.
 Lean-first (no Rocq counterpart).
 
-* `etcdhttp.verStoreOk sp γ`: the server `sp`'s KV field holds an mvcc store of names `γ` (read-only). What ties a
-  request's store reader token (`mvccReaders γ 1`) to the store `sp.Cleanup()` closes.
 * `etcdhttp.verRouteOk H a Rs sp`: the call `versionHandler(sp, serveVersion)` returns a function handling, lending
   `Rs`, what the mux routes to `/version` (the `/version` route's obligation).
 * `etcdhttp.membersRouteOk H a Rs lg cl`: every members handler `newPeerHandler` builds handles, lending `Rs`, what the
@@ -40,20 +38,9 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **The server `sp`'s store** (persistent): its `kv` field holds `kv` (read-only), an mvcc store of names `γ`
-(`mvcc.api.isMvcc`, boxed as `hkvSrvOk` boxes it). `s.Cleanup()`'s precondition names the store by the same field
-(`EtcdServer.Cleanup.spec`: `srvKVAddr s ↦□ kv ∗ isMvcc kv γ ∗ mvccReaders γ mvccReaderN`). -/
-def etcdhttp.verStoreOk (sp : Loc) (γ : mvcc.api.MvccName) : IProp GF :=
-  iprop(∃ kv : GoInterface, srvKVAddr sp ↦□ kv ∗ □ mvcc.api.isMvcc kv γ)
-
-instance etcdhttp.verStoreOk_persistent (sp : Loc) (γ : mvcc.api.MvccName) :
-    Persistent (etcdhttp.verStoreOk (GF := GF) sp γ) := by
-  unfold etcdhttp.verStoreOk; infer_instance
-
 /-- **The `/version` route's obligation** (persistent): `versionHandler(sp, serveVersion)` (`peer.go:78`) returns a
 non-nil function that handles, lending `Rs`, what the mux routes to `/version`. Met by `versionHandler.spec` (with
-`verSrvOk`, `verProtoOk` and `Rs` lending `▷ srvBemuReader sp`: `etcdhttp.verRouteOk_of_spec`), or, at the raft
-network's protocol, by the interim axiom `versionHandler.specRaft` (`etcdhttp.verRouteOk_of_specRaft`). -/
+`verSrvOk`, `verProtoOk` and `Rs` lending `verReqRes`: `etcdhttp.verRouteOk_of_spec`). -/
 def etcdhttp.verRouteOk (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (sp : Loc) : IProp GF :=
   iprop(□ {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.versionHandler))

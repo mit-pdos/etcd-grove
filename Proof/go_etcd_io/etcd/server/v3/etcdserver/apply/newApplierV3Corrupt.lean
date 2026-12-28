@@ -62,7 +62,7 @@ theorem apply.newApplierV3Corrupt.wp_proof
   subst Hbi
   iunfold apply.applierTriples at Ht
   icases Ht with ⟨#HPut, #HDel, #HRange, #HTxn, #HRev, #HGrant, #HResp, #HResp0, #HStatus, #HCluster,
-    #HApply, -, #HAlarmG⟩
+    #HApply, -, #HAl⟩
   iunfold apply.applierSpec
   iexists ⟨go.GoType.PointerType applierV3Corrupt.ty, #p⟩
   isplitr
@@ -71,55 +71,81 @@ theorem apply.newApplierV3Corrupt.wp_proof
   isplitr
   · -- Put: the corrupt applier's
     imodintro
-    iintro %r %rq %o %log %F %Pre %Q %Post %info
+    iintro %r %rq %o %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hPut E Ch c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
-    iframe Hpre Htt
-    iunfold apply.corruptIs
-    iframe #
+    ihave ⟨Htt, Hbk⟩ := apply.applyTokC_lend _ _ $$ Htt
+    iapply (hPut E Ch c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt]
+    · iframe Hpre Htt
+      iunfold apply.corruptIs
+      iframe #
+    inext
+    iintro %resp %trace %err ⟨H1, Htr, Htt⟩
+    iapply HΦ'
+    iframe H1 Htr
+    iapply Hbk $$ Htt
   isplitr
   · -- DeleteRange: the corrupt applier's
     imodintro
-    iintro %r %rq %o %log %F %Pre %Q %Post %info
+    iintro %r %rq %o %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hDel E Ch c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
-    iframe Hpre Htt
-    iunfold apply.corruptIs
-    iframe #
+    ihave ⟨Htt, Hbk⟩ := apply.applyTokC_lend _ _ $$ Htt
+    iapply (hDel E Ch c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt]
+    · iframe Hpre Htt
+      iunfold apply.corruptIs
+      iframe #
+    inext
+    iintro %resp %trace %err ⟨H1, Htr, Htt⟩
+    iapply HΦ'
+    iframe H1 Htr
+    iapply Hbk $$ Htt
   isplitr
   · -- Range: the corrupt applier's
     imodintro
-    iintro %r %rq %o %log %info
+    iintro %r %rq %o %log %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
-    iapply (hRange E c (.ok bi) p r rq o log info) $$ [Hpre Htt] HΦ'
-    iframe Hpre Htt
-    iunfold apply.corruptIs
-    iframe #
+    ihave ⟨Htt, Hbk⟩ := apply.applyTokC_lend _ _ $$ Htt
+    iapply (hRange E c (.ok bi) p r rq o log info) $$ [Hpre Htt]
+    · iframe Hpre Htt
+      iunfold apply.corruptIs
+      iframe #
+    inext
+    iintro %resp %trace %err ⟨H1, Htr, Htt⟩
+    iapply HΦ'
+    iframe H1 Htr
+    iapply Hbk $$ Htt
   isplitr
   · -- Txn: the corrupt applier's
     imodintro
-    iintro %r %skip %rq %t %log %F %Pre %Q %Post %info
+    iintro %r %skip %rq %t %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hTxn E Ch c (.ok bi) p r skip rq t log F Pre Q Post info) $$ [Hpre Htt] HΦ'
-    iframe Hpre Htt
-    iunfold apply.corruptIs
-    iframe #
+    ihave ⟨Htt, Hbk⟩ := apply.applyTokC_lend _ _ $$ Htt
+    iapply (hTxn E Ch c (.ok bi) p r skip rq t log F Pre Q Post info) $$ [Hpre Htt]
+    · iframe Hpre Htt
+      iunfold apply.corruptIs
+      iframe #
+    inext
+    iintro %resp %trace %err ⟨H1, Htr, Htt⟩
+    iapply HΦ'
+    iframe H1 Htr
+    iapply Hbk $$ Htt
   isplitr
   · -- LeaseRevoke: the corrupt applier's
     imodintro
-    iintro %r %rq %id %log %T %rs %Pre %Q %Post %info
+    iintro %r %rq %id %log %T %rs %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
+    ihave ⟨Htt, Hbk⟩ := apply.applyTokC_lend _ _ $$ Htt
     iapply (hRev E Ch c (.ok bi) p r rq id log T rs Pre Q Post info) $$ [Hpre Htt]
     · iframe Hpre Htt
       iunfold apply.corruptIs
       iframe #
     inext
     iintro %resp %err ⟨Htt, H1⟩
+    ihave Htt := Hbk $$ Htt
     iapply HΦ'
     iframe
   isplitr
@@ -140,7 +166,7 @@ theorem apply.newApplierV3Corrupt.wp_proof
     iintro %Φ' Hpre HΦ'
     simp only [apply.respMethods, List.mem_cons, List.not_mem_nil, _root_.or_false] at hm
     rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl
+      rfl | rfl
     -- (D67 step (B)) the method's lent read (`respBL m`) at the method
     all_goals try simp (config := {decide := true}) only [apply.respBL, ↓reduceIte]
     all_goals
@@ -311,22 +337,37 @@ theorem apply.newApplierV3Corrupt.wp_proof
     simp only [apply.chainCompacts, Bool.false_eq_true, ↓reduceIte, apply.cmpAnswerIs]
     iframe Hc He
     ipureintro; exact Hn
-  · -- (#98 Alarm GET) `Alarm` on a `GET`: the inner applier's (promoted)
-    iunfold apply.alarmGetTriple
+  · -- `Alarm`: the inner applier's (promoted; #89 step 3 P2)
+    iunfold apply.alarmTriple
+    iunfold apply.alarmTriple at HAl
     imodintro
-    iintro %r %am %rs %Hget
+    iintro %r %am %rs %S %log %Pre %Q %Post %info
     imodintro
     iintro %Φ' Hpre HΦ'
     rw [method_unfold (t := go.GoType.PointerType applierV3Corrupt.ty) (m := go!"Alarm")]
     wp_call
     wp_auto
-    iunfold apply.alarmGetTriple at HAlarmG
-    iapply HAlarmG $$ %r %am %rs %Hget [Hpre]
-    · iexact Hpre
+    icases Hpre with ⟨Htt, Hr, HRO, %Hbk, Hm, #Hsp⟩
+    icases apply.mPreV_split_chain _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hkv, Hres⟩
+    ihave Hres := apply.chainRes_corrupt_out c p (.ok bi) info $$ applierV3 Hres
+    iapply HAl $$ %r %am %rs %S %log %Pre %Q %Post %info [Htt Hr HRO Hkv Hres]
+    · iframe Htt Hr HRO
+      iframe #
+      isplitr
+      · ipureintro; exact Hbk
+      iapply apply.mPreV_of_rest
+      iframe
     inext
-    iintro %resp %err Hpost
+    iintro %resp %err ⟨Htt, Hpost, Hrt, %HeI, Hrsp, HRO⟩
     iapply HΦ'
-    iexact Hpost
+    iframe Htt HRO Hrt Hrsp
+    isplitl; rotate_left
+    · ipureintro; exact HeI
+    iunfold apply.mPostF at Hpost
+    iunfold apply.mPostF
+    icases Hpost with ⟨Hkv, Hres, HPP⟩
+    iframe Hkv HPP
+    iapply apply.chainResAny_corrupt_in c p (.ok bi) $$ applierV3 Hres
 
 end proof
 

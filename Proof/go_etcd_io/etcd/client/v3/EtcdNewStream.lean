@@ -83,7 +83,7 @@ theorem etcdNewStream_of (wp_NewStream : grpc.ClientConn.NewStream.spec (GF := G
   icases Hcst with ⟨%d, %si, #Hco, %Hsi, #Hic⟩
   iapply (wp_NewStream conn addrs ics clientRes d (GoInterface.ok ctx) desc method opts)
   iframe Hpkg Hconn Hco
-  iintro %str #Hstr
+  iintro %str #Hstr -
   simp only [Hsi]
   iunfold etcdStreamIcOk at Hic
   iunfold streamIcOk at Hic

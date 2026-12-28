@@ -87,7 +87,7 @@ theorem srvGrantClose_of_server [HasExt reflectExt] (s : Loc) (γ : ApplyNames) 
   iunfold isServerM at Hs
   icases Hs with ⟨-, -, -, ⟨%fv, #Hf⟩, -, -, -, -, -, #Hsite⟩
   iunfold srvLeaseSite at Hsite
-  icases Hsite with ⟨%d, %al, %ast, %lp, %cl, %u, %hsite, #Hl, #Hinv, #Hcfg, #Hmt, -⟩
+  icases Hsite with ⟨%d, %al, %ast, %lp, %cl, %u, %hsite, -, #Hl, #Hinv, #Hcfg, #Hmt, -⟩
   obtain ⟨htie, hlp, secured, hro, -⟩ := hsite
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, %hp, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh, -⟩
@@ -134,7 +134,8 @@ theorem EtcdServer.wp_applyEntryGrantCrBootOpt [HasExt reflectExt] (γil : GName
     consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex mvcc.api.mvccApi_shapes_law
     (apply.Apply.wp_grant apply.errors.wp_Is txn.wp_ApplySecObserve apply.txn.wp_WarnOfExpensiveRequest
       apply.txn.wp_WarnOfFailedRequest apply.warnLend_law_holds apply.wp_Apply)
-    errors.wp_Is mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
+    errors.wp_Is v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes
+    zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
     nops (writerGrantOpsCrBootOpt γil qo W)
     CIPc Tripc (crHookAt Tripc (qo.getD (1 : Qp).half)) TMsc (crHookAt_kit _ CIPc Tripc hci)
     (by

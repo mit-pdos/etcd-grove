@@ -11,6 +11,8 @@ public import Proof.net.url.PkgInit
 public import Perennial.Proof.context.Base
 public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.sort.Base
+public import Perennial.Proof.strings.Base
+public import Net.Proof.net.Base
 public import Proof.go_uber_org.zap.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.PkgInit
 

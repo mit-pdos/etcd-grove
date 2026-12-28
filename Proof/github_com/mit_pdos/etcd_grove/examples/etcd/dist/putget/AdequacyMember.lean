@@ -60,7 +60,7 @@ namespace etcd_putget_dist
 
 open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic go_etcd_io.raft.v3 Net
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasSha256
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS
 
 /-- The IDs `putget`'s packages register (their metric names' label-free descriptor IDs and `v3rpc`'s
@@ -107,7 +107,7 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
     [_root_.Perennial.errors.Assumptions]
     (peer client : GoString) (hlp : peer.length + 1 < 2 ^ 63) (hlc : client.length + 1 < 2 ^ 63)
     (id : w64) (ctxs : List (List w8)) (boot : List LogEntry) (Hbf : etcdstart.BootFacts id ctxs boot)
-    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
+    (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     (Hbg : etcdstart.BootGo1 name peer client id ctxs boot) (Hfips : crypto.fips140.GodebugFips140Off)
     (σm : state) (Hm : MemberFiles σm)
@@ -140,9 +140,6 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
     (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.getIsPkgInit (GF := putgetGF)) $$ Hgs
   ihave #Hvoff : ⌜EtcdVerifyOff (GF := putgetGF)⌝ $$ []
   · ipureintro; exact etcdVerifyOff_of_env ((congrFun hE _).trans HEnv)
-  -- no HTTP proxy variable set (`noProxyEnv`): the statement's `HProxy`
-  ihave #Hnp : etcd_dist.noProxyEnv (hG := hG) $$ []
-  · iunfold etcd_dist.noProxyEnv; ipureintro; exact Fs.envAll_of (fun k hk => (congrFun hE k).trans (HProxy k hk))
   imod etcdNetFs_start σm Hm.1 $$ Hls with ⟨#Hos, -, Htree⟩
   imodintro
   -- the member's WAL area, from its machine's files
@@ -158,23 +155,33 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   unfold bootMember
   wp_apply (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _
     github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.getIsPkgInit_wf) $$ [Hown Hns]
-    as ⟨-, #Hpkg⟩
+    as ⟨Hown, #Hpkg⟩
   · iframe
+  -- the package state given up: the program's start is over (`startOver`)
+  ihave Hown := (ownInitializing_lb github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.getIsPkgInit) $$ Hown
+  iapply fupd_wp
+  imod (startOver_intro ⊤ github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.getIsPkgInit ∅) $$ Hown with #Hover
+  imodintro
+  -- no HTTP proxy variable set (`http.noProxyEnv`): the statement's `HProxy`; with the start over, `noProxyEnv`
+  ihave #Hnp : etcd_dist.noProxyEnv (hG := hG) $$ []
+  · iapply etcd_dist.noProxyEnv_intro
+    isplitr
+    · iunfold http.noProxyEnv; ipureintro; exact Fs.envIs_of (fun k hk => (congrFun hE k).trans (HProxy k hk))
+    iexact Hover
   (try wp_auto)
   -- `putget.Member(peer, client)`
-  -- (2026-11-24) `bootstrap`'s contract from the interim bootstrap axiom at Go's values (until then the
+  -- (2026-11-24) `bootstrap`'s contract at Go's values, proved (`wp_bootstrap`, 2026-12-28) (until then the
   -- statement's named Iris premise `Hprem`)
   ihave #Hsrvpkg : isPkgInit (PROP := IProp putgetGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
-  -- (#85 fsCtx, 2026-12-10) the interim bootstrap axioms' premise `bootFs.fsCtx.law`, from the closed theorem's `etcdFsNoErr`
-  have hCd : bootFs.fsCtx.law (GF := putgetGF) := ⟨_, backend.theFs_eq putgetGF (ne := etcdFsNoErr)⟩
-  ihave #Hpr := etcdstart.premises_holds name peer client (2 ^ 48 - 1) id ctxs boot (by decide) hCd Hfips Hbg $$ Hsrvpkg
+  haveI : backend.FsNoErrAll := etcdFsNoErr
+  ihave #Hpr := etcdstart.premises_holds name peer client (2 ^ 48 - 1) id ctxs boot (by decide) Hfips Hbg $$ Hsrvpkg
   wp_apply (Member.wp_proof zap.NewNop.wp_proof etcdstart.wp_StartServerAt
       (holdForever.wp_proof time.Sleep.wp_proof) etcd_dist.Serve_dist.wp_proof_lit
       (AddrOk.wp_proof decimal.wp_proof) mvcc.api.mvccApi_names_nonempty_law_holds
       _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
       peer client id ctxs boot c Hbf hlp hlc
-      (by unfold srvLevels srvLevelK srvRevokeK; rw [hT]; decide) Hbuq Hrf Hdbo inferInstance)
+      (by unfold srvLevels srvLevelK srvRevokeK; rw [hT]; decide) Hrf Hdbo inferInstance)
     $$ [Htok Hwa Hshare]
   · iframe Htok
     iintro %hg

@@ -19,7 +19,7 @@ variable [go_etcd_io.etcd.client.v3.experimental.recipes.Assumptions]
 variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [HasExt idIssueExt] [HasExt netExt] [HasExt reflectExt]
 
-theorem recipeKV_of_new [π : NetProtoGS] (cl : Loc) (eps : List GoString) (V : WEnv GF)
+theorem recipeKV_of_new [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [π : NetProtoGS] (cl : Loc) (eps : List GoString) (V : WEnv GF)
     (Γ : DistView) (hauth : Γ.auth = false) (γ : KMNames) (hγ : γ.kv = Γ.kv)
     (hW : γ.W = recipeLog) (lease : w64) (hl : lease ≠ W64 0 → γ.kv.lm = .revocable)
     (pfx : GoString) (hp : pfx ≠ []) :

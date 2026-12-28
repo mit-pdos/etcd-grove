@@ -125,7 +125,7 @@ theorem EtcdServer.DeleteRange.wp_proof
     have hRR := hRR s E ρ
     rw [hon] at hRR
     wp_apply hRR ctx1 _ tok «$a1_ptr» (irrDeleteRange op)
-        (fun _ L => kvRes γc Q (kvModelSt ρ.kv L)) iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl)
+        (fun _ L => iprop(⌜cappedAt ρ.kv (irrDeleteRange op) L⌝ ∨ kvRes γc Q (kvModelSt ρ.kv L))) iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hrd Hard Hcred Hirr Hnp] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hirr]
@@ -161,6 +161,12 @@ theorem EtcdServer.DeleteRange.wp_proof
       icases Hpo with ⟨Hpo, Hhdr, #Hrt⟩
       wp_auto_lc 1
       -- the delete's result, with its token
+      -- (#89 step 3 P3, b1/b4) an applied write was not capped (`modelOutM`'s capped conjunct)
+      icases HQq with (%Hcap | #HQq)
+      · exfalso
+        obtain ⟨-, -, -, -, hcap⟩ := HLmo
+        have := hcap (by first | exact Hcap | (subst Hwire; exact Hcap) | (rw [Hwire]; exact Hcap)) _ _ rfl
+        cases this
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
       -- (#90) the result's table is empty at the lease mode `none`
       imod isServerReqM_leases_none _ s E ρ Lq $$ Hsrv HLq with %Hlt

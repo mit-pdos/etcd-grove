@@ -37,11 +37,11 @@ theorem Deployment.authOff_of_maint {d : Deployment} (Hd : d.WellFormed)
     rintro ⟨w, hw, he⟩
     have h : w.kind ∈ d.workloads.map (·.kind) := List.mem_map.mpr ⟨w, hw, rfl⟩
     rcases auth_class Hd ha with h5 | h6 | h12
-    · rw [h5] at h; rcases he with he | he | he | he <;> (rw [he] at h; exact absurd h (by decide))
-    · rw [h6] at h; rcases he with he | he | he | he <;> (rw [he] at h; exact absurd h (by decide))
-    · rw [h12] at h; rcases he with he | he | he | he <;> (rw [he] at h; exact absurd h (by decide))
+    · rw [h5] at h; rcases he with he | he | he | he | he <;> (rw [he] at h; exact absurd h (by decide))
+    · rw [h6] at h; rcases he with he | he | he | he | he <;> (rw [he] at h; exact absurd h (by decide))
+    · rw [h12] at h; rcases he with he | he | he | he | he <;> (rw [he] at h; exact absurd h (by decide))
 
-theorem etcdBootC_maint :
+theorem etcdBootC_maint (hhost : netutil.GetDefaultHost.law) (hEM : distMainArmMaint.law) :
     EtcdBootCAt (fun d => ¬ d.NoMaint) := by
   intro _ _ _ _ _ _ _ _ _ d Hd hm σs σc σn Hp Hfips Hmux G hb
   have ha := Deployment.authOff_of_maint Hd hm
@@ -53,8 +53,8 @@ theorem etcdBootC_maint :
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   imod kvFloorsFresh_alloc (GF := etcdDistGF) d.ids Hd.idsNodup.1 with ⟨%kf, %hkf, Hkf⟩
-  imod (clusterStartDCC_maint d d Hd ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb kf (fun L => Skel.distCorruptLinks_law_holds L))
-    $$ Hreg [Hkf] Hm with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
+  imod (clusterStartDCC_maint d d Hd ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb kf (fun L => Skel.distCorruptLinks_law_holds L) hhost hEM)
+    $$ Hreg [Hkf] Hm with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, Hdar, #Hcs, #Hsl, %Hwp, Hfirst⟩
   · iapply kvFloorsFresh_idx d.members d.ids (by simp [Deployment.ids]) kf
     iexact Hkf
   ihave #Hhc := healthCalls_of_start d Hd ha kf hkf c $$ Hcs
@@ -66,8 +66,9 @@ theorem etcdBootC_maint :
   · iExactEq Hmem; rfl
   ihave #Hlm := maintClientsAt_lease kf c d Hd $$ [$Hcs $Hsl]
   ihave #Hma := maintClientsAt_calls kf c d Hd $$ Hcs
+  ihave Hqc := quotaCalls_of_start kf c d Hd $$ [$Hcs $Hdar]
   imod (etcd_start_stable (GF := etcdDistGF) d Hd ha boot Hbf hrb hV EtcdGrove.rpctypesEtcdError_asTarget c Hc)
-    $$ Hreg Hcf Hetcd Hmem Hlm Hma Hhc Hn with ⟨%ρ, HO, HN⟩
+    $$ Hreg Hcf Hetcd Hmem Hlm Hma Hhc Hqc Hn with ⟨%ρ, HO, HN⟩
   ihave #Hcap : authExpiryCap d.cfg.auth c.γk $$ []
   · iunfold authExpiryCap
     iintro !> %hf

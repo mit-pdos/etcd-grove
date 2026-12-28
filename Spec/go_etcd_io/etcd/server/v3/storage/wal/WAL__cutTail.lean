@@ -59,7 +59,7 @@ abbrev os.File.Truncate.specWalTail (Mr : WalMarshal) : Prop :=
   {{ (err : GoInterface), RET #err;
       (⌜err = GoInterface.nil⌝ ∗ walTailW f fd name dir γ i H md cuts o0 (o0 + out.length) out
           TailMetaT) ∨
-      ⌜err ≠ GoInterface.nil ∧ (¬ FsNoErrIno ∨ maxBytes < o0 + out.length)⌝ }}
+      ⌜err ≠ GoInterface.nil ∧ (¬ FsNoErrIno ∨ maxBytes < o0 + out.length)⌝ ∗ errReadable err }}
 
 /-- **`w.sync()` after `cut`'s truncate** (see the file header). -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specCut (P : WalPbIn GF) (Mr : WalMarshal) :
@@ -73,7 +73,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specCut (P : WalPbIn GF) (
       (⌜err = GoInterface.nil⌝ ∗
           walHandleIn P Mr w dir (cutSynced h) ∗
           WalFs.walSyncedLb dir h.inc h.H.length) ∨
-      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }}
+      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ errReadable err }}
 
 end spec
 

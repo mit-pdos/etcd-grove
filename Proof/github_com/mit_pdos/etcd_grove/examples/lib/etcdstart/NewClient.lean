@@ -34,7 +34,7 @@ theorem NewClient.wp_proof
     (wp_NewClients : NewClients.spec (GF := GF) (hG := hG)) :
     NewClient.spec (GF := GF) (hG := hG) := by
   intro addr lg V Hpl Htb
-  wp_start as ⟨Hlt, #Hzlg⟩
+  wp_start as ⟨#Htracing, Hlt, #Hzlg⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   (try wp_auto)
   wp_apply wp_slice_literal

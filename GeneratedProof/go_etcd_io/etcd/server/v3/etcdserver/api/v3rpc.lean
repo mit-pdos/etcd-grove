@@ -4,6 +4,7 @@ module
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc
 public import Perennial.GeneratedProof.context
+public import Perennial.GeneratedProof.crypto.sha256
 public import GeneratedProof.crypto.tls
 public import Perennial.GeneratedProof.errors
 public import GeneratedProof.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus
@@ -925,6 +926,7 @@ noncomputable instance maintenanceServer_typed_pointsto :
     "vs" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer go!"vs" l) v.vs' dq ∗
     "cg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer go!"cg" l) v.cg' dq ∗
     "healthNotifier" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer go!"healthNotifier" l) v.healthNotifier' dq ∗
+    "snapshots" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer go!"snapshots" l) v.snapshots' dq ∗
     "UnsafeMaintenanceServer" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer go!"UnsafeMaintenanceServer" l) v.UnsafeMaintenanceServer' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
@@ -1140,6 +1142,22 @@ noncomputable instance maintenanceServer_access_store_healthNotifier (l : Loc) (
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer go!"healthNotifier" l) v.healthNotifier' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer go!"healthNotifier" l) healthNotifier' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with healthNotifier' := healthNotifier' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance maintenanceServer_access_load_snapshots (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer go!"snapshots" l) v.snapshots' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer go!"snapshots" l) v.snapshots' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance maintenanceServer_access_store_snapshots (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer) (snapshots' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer go!"snapshots" l) v.snapshots' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer go!"snapshots" l) snapshots' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with snapshots' := snapshots' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

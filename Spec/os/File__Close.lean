@@ -11,6 +11,7 @@ any error, which witnesses that **the file system can fail** (`⌜¬ FsNoErr⌝`
 -/
 module
 
+public import Spec.errors.ErrPred
 public import Proof.os.Base
 public import Spec.fmt.ErrorOk
 public import GooseLang.Ext.Fs.FsNoErr
@@ -41,6 +42,17 @@ abbrev os.File.Close.spec : Prop :=
   {{ (err : GoInterface), RET #err;
       os.ownFile f (-1 : w64) name (DFrac.own 1) ∗ ⌜err = interface.nil ∨ ¬ FsNoErr⌝ ∗
       fmtErrorOkOrNil err }}
+
+/-- `spec` with any predicate `E` of the error in the place of `fmtErrorOk`: at `fmtErrorOk` it is `spec`, at
+`errReadable` its error is one a program can read (`Spec/errors/ErrReadable.lean`; p2-su-err). -/
+abbrev os.File.Close.specErr (E : GoInterface → IProp GF) : Prop :=
+  ∀ (f : Loc) (fd : w64) (name : GoString) (d : OsFd),
+  {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name (DFrac.own 1) ∗
+      osFd (GF := GF) fd (DFrac.own 1) d ∗ lockToks (GF := GF) fd d }}
+    (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #()))
+  {{ (err : GoInterface), RET #err;
+      os.ownFile f (-1 : w64) name (DFrac.own 1) ∗ ⌜err = interface.nil ∨ ¬ FsNoErr⌝ ∗
+      errOrNil E err }}
 
 end spec
 

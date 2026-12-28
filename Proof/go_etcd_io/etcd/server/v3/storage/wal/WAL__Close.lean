@@ -64,8 +64,8 @@ theorem osCallPerm_join' (k : GoString) :
 theorem pipeTmp_mem (n : Nat) : pipeTmp n ∈ walTmps := by
   unfold pipeTmp walTmps; split <;> simp
 
-/-- **`Close` of the whole share** (see the file header). -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofShared
+/-- **`Close` of the whole share, its incarnation recorded clean** (see the file header). -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofClean
     [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
     (P : WalPbIn GF) (Mr : WalMarshal)
     (wp_syncC : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specC (W := W) P Mr)
@@ -74,18 +74,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofShared
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
     (wp_Error : zap.Error.spec (GF := GF) (hG := hG))
-    (wp_LError : zap.Logger.Error.spec (GF := GF) (hG := hG))
-    (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (γ : WalShN) (Q : WalDur → IProp GF) :
-  {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walOpenWS Sio P Mr w dir γ 1 ∗ WalFs.walPurgeW w dir ∗
-      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
-        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d }> @ walAuMask, ∅
-          <{ WalFs.walDiskAtI dir γ.inc d, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) }}
-    (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"Close"))
-      (Val #()))
-  {{ (err : GoInterface), RET #err;
-      (⌜walCov Sio → err = GoInterface.nil⌝ ∗ ∃ d : WalDur, Q d ∗
-          WalFs.walSyncedLb dir γ.inc d.H.length ∗ WalFs.walUnlockedTok ∗ osCallPerm (callKey R dir) (1 : Qp).half) ∨
-        ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }} := by
+    (wp_LError : zap.Logger.Error.spec (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.specClean (Sio := Sio) (W := W) P Mr := by
+  intro R jr r w dir γ Q
   wp_start as ⟨#Harea, Hw, Hpw, Hau⟩
   icases walOpenWS_pers Sio P Mr w dir γ 1 $$ Hw with ⟨Hw, #Hpers⟩
   icases walShPers_facts Sio P Mr w dir γ $$ Hpers with ⟨#Hmu, #Hsync, -⟩
@@ -136,7 +127,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofShared
     iframe Hlg Hzap Hdir Hdf Hdff Hmd Hmds Hsp Hst Hdec Hrc Hns Hmu Henti Hsnapi He Henc Htw Hdh
       Hlocks Hls Hcap Hlks Hltf Hfp Henv Hcrc Hwpk Hopen
     ipureintro; exact ⟨Hen, Hlt, Hpure⟩
-  icases Hpost with (⟨%Herr, Hh, #Hsy⟩ | %Herr)
+  icases Hpost with (⟨%Herr, Hh, #Hsy⟩ | ⟨%Herr, -⟩)
   ihave #Hsy' : WalFs.walSyncedLb (W := W) dir γ.inc h.H.length $$ [Hsy]
   · rw [← hinc]; iexact Hsy
   rotate_left
@@ -353,7 +344,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofShared
   imod walInv_lksDrop (L := hG.goose_localGS) (W := W) walCodec Mr R jr r _ _ $$ Hinv Hnc Htf with ⟨Hnc, Htf⟩
   imod walCloseLaw (L := hG.goose_localGS) (W := W) Mr R jr r w dir h.γ γt h.ino j X hj h.H h.md h.cuts (h.o0 + (h.out ++ h.pend).length) m2 bs2
     b (pipeTmp (np + 1)) Q γ.inc hp2.2.1 hwr hb (pipeTmp_mem _) $$ Hinv Hnc Hk2 [Hv2] Hm2 Hb2 [Hdk] Hpkey Hcl Htb Hpc
-    Hout Htf Hnf [Hopen] Hpw Hsy' Hau with ⟨Hnc, %d, HQ, #Hsd, Hunl⟩
+    Hout Htf Hnf [Hopen] Hpw Hsy' Hau with ⟨Hnc, %d, HQ, #Hsd, Hunl, #Hcln⟩
   · unfold tailVar; iexact Hv2
   · rw [← hinc]; iexact Hdk
   · rw [← hinc]; iexact Hopen
@@ -376,7 +367,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofShared
     isplitr
     · ipureintro; intro; rfl
     iexists d
-    iframe HQ Hsd Hunl
+    iframe HQ Hsd Hunl Hcln
     iapply walPerm_ofW hWR dir
     iapply osCallPerm_join' _
     iframe
@@ -394,7 +385,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofShared
     isplitr
     · ipureintro; intro h; exact absurd h hc
     iexists d
-    iframe HQ Hsd Hunl
+    iframe HQ Hsd Hunl Hcln
     iapply walPerm_ofW hWR dir
     iapply osCallPerm_join' _
     iframe
@@ -419,8 +410,18 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proof
   intro R jr r w dir m Q
   cases m with
   | shared γ =>
-    exact go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofShared P Mr wp_syncC wp_syncCNE wp_fpClose
-      wp_tail wp_Close wp_Error wp_LError R jr r w dir γ Q
+    iintro %Φ H HΦ
+    iapply (go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofClean P Mr wp_syncC wp_syncCNE wp_fpClose
+      wp_tail wp_Close wp_Error wp_LError R jr r w dir γ Q) $$ H
+    inext
+    iintro %err H
+    iapply HΦ
+    icases H with (⟨%he, %d, HQ, Hsd, Hu, Hp, -⟩ | %he)
+    · ileft
+      isplitr
+      · ipureintro; exact he
+      iexists d; iframe HQ Hsd Hu Hp
+    · iright; ipureintro; exact he
   | failed =>
     iintro %Φ ⟨#Harea, Hpk, Hrf⟩ HΦ
     iapply (go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofFailed Mr wp_syncIdleF wp_syncLent

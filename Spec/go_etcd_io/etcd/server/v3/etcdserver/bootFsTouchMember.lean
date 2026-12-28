@@ -1,7 +1,7 @@
 /-
 **`TouchDirAll(lg, cfg.MemberDir())` on the start (`bootFs.touchMember.law`, `BootParts.lean`), as a spec the server's link can name** (claim #34 step 4, 2026-11-25): a law
-`bootstrap.wp_proof` takes, a hypothesis of the results that reach it (`?` in the server's link). Not a
-Go function. Why it is open in the server Link: not proved yet (`TouchDirAll.spec` making the absent `member` directory). Lean-first.
+`bootstrap.wp_proof` takes. Not a Go function. Proved (2026-12-28): `Proof/.../etcdserver/bootFsTouchMember.lean`.
+Lean-first.
 -/
 module
 

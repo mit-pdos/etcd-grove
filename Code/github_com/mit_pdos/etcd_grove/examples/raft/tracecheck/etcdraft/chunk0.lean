@@ -567,8 +567,8 @@ abbrev Set' [GooseExts] : Type := GoSlice
 
 structure Config [GooseExts] where
   mk ::
-  Joint' : (GoArray Set' 2)
-  Learners' : Set'
+  Joint' : (GoArray _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set' 2)
+  Learners' : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set'
 
 noncomputable instance Config.zero_val [GooseExts] : ZeroVal Config :=
   ⟨Config.mk zeroValDef zeroValDef⟩
@@ -628,8 +628,8 @@ structure Server [GooseExts] where
   Lead' : w64
   Log' : GoSlice
   CommitIndex' : w64
-  VotesResponded' : Set'
-  VotesGranted' : Set'
+  VotesResponded' : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set'
+  VotesGranted' : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set'
   MatchIndex' : GoMap
   PendingConfChangeIndex' : w64
   Config' : Config
@@ -684,7 +684,7 @@ noncomputable instance equals_unfold_Bag [GooseExts] [GoGlobalContext] :
 
 structure State [GooseExts] where
   mk ::
-  Server' : Set'
+  Server' : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set'
   S' : GoMap
   Messages' : Bag
   PendingMessages' : Bag
@@ -906,7 +906,7 @@ structure line [GooseExts] where
   nid' : w64
   vote' : w64
   role' : Role
-  conf' : (GoArray Set' 2)
+  conf' : (GoArray _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set' 2)
   from' : w64
   to' : w64
 
@@ -935,8 +935,8 @@ noncomputable instance equals_unfold_line [GooseExts] [GoGlobalContext] :
 structure Trace [GooseExts] where
   mk ::
   lines' : GoSlice
-  Server' : Set'
-  InitSrv' : Set'
+  Server' : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set'
+  InitSrv' : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set'
   bootstrap' : GoSlice
   init' : Loc
   PreVote' : Bool
@@ -1026,8 +1026,8 @@ structure Value [GooseExts] where
   mk ::
   Kind' : ValueKind
   Val' : w64
-  NewConf' : Set'
-  Learners' : Set'
+  NewConf' : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set'
+  Learners' : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set'
 
 noncomputable instance Value.zero_val [GooseExts] : ZeroVal Value :=
   ⟨Value.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩

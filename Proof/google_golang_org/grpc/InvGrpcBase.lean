@@ -77,6 +77,7 @@ public import GooseLang.Ext.Net.Ghost
 public import Proof.google_golang_org.protobuf.proto.Store
 public import Proof.google_golang_org.grpc.ThreadTokTop
 public import Proof.unicode.utf8.Valid
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LogResp
 
 @[expose] public section
 
@@ -175,26 +176,35 @@ duplicate-key and too-many-operations checks), and (#84 part 2 (a3), F1, 2026-12
 enabled flag; `notes/axiom-review/p2-authn-a3.md`), and (#101 item 6, error reasons, 2026-12-22) the auth store's
 denial's (`permissionDeniedDesc`) and the refusals' after which the client's interceptor sends a call again
 (`refusalDescs`: the auth store's invalid token, old revision and empty user, etcd's learner refusal, and grpc's old
-balancer's two, which grpc v1.84.0 never makes: neither string is in its sources). An interceptor of the server that
+balancer's two, which grpc v1.84.0 never makes: neither string is in its sources), and (#89, 2026-12-24) `ErrNoSpace`'s
+(`noSpaceDesc`: `togRPCError`'s of the apply's `errors.ErrNoSpace` and the quota check's own `ErrGRPCNoSpace`,
+`v3rpc/quota.go`, both inside the registered service; `notes/axiom-review/nospace-desc.md`). An interceptor of the server that
 fails without the handler must not make one either (`notHandlerErr`, `srvInterceptorOk`): etcd's learner refusal is
-unreachable on a voter (`newUnaryInterceptor.wp_proof`). -/
+unreachable on a voter (`newUnaryInterceptor.wp_proof`).
+
+Two functions without a spec here could give a client one of these descriptions that no handler's error has. **Whoever writes their specs
+must exclude it**: a spec for grpc's `SetTrailer` must exclude the `grpc-status-details-bin` trailer, whose status replaces the one sent; and a
+spec for a resolver's `ReportError` (`grpcResolverCCOk`) must exclude an error with one of these strings, since the calls before the first
+resolver state fail with it. -/
 def handlerDescs : List GoString :=
   [go_etcd_io.etcd.cache.v3.futureRevDesc, go_etcd_io.etcd.cache.v3.compactedDesc,
     go_etcd_io.etcd.cache.v3.keyNotFoundDesc,   -- "etcdserver: key not found"
     go_etcd_io.etcd.cache.v3.dupKeyDesc,        -- "etcdserver: duplicate key given in txn request"
     go_etcd_io.etcd.cache.v3.tooManyOpsDesc,    -- "etcdserver: too many operations in txn request"
     go_etcd_io.etcd.cache.v3.authNotEnabledDesc, -- "etcdserver: authentication is not enabled"
+    go_etcd_io.etcd.cache.v3.noSpaceDesc,        -- "etcdserver: mvcc: database space exceeded"
     go_etcd_io.etcd.cache.v3.permissionDeniedDesc] ++ -- "etcdserver: permission denied"
   go_etcd_io.etcd.cache.v3.refusalDescs
 
-/-- A handler's description that is neither the denial's nor a refusal's is one of the first six (#101 item 6). -/
+/-- A handler's description that is neither the no-space one, the denial's nor a refusal's is one of the first six (#101 item 6). -/
 theorem handlerDescs_cases {d : GoString} (h : d ∈ handlerDescs)
-    (hn : d ∉ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs) :
+    (hn : d ∉ go_etcd_io.etcd.cache.v3.noSpaceDesc :: go_etcd_io.etcd.cache.v3.permissionDeniedDesc ::
+      go_etcd_io.etcd.cache.v3.refusalDescs) :
     d = go_etcd_io.etcd.cache.v3.futureRevDesc ∨ d = go_etcd_io.etcd.cache.v3.compactedDesc ∨
       d = go_etcd_io.etcd.cache.v3.keyNotFoundDesc ∨ d = go_etcd_io.etcd.cache.v3.dupKeyDesc ∨
       d = go_etcd_io.etcd.cache.v3.tooManyOpsDesc ∨ d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc := by
   simp only [handlerDescs, List.mem_append, List.mem_cons, List.not_mem_nil, _root_.or_false, not_or] at h hn
-  rcases h with (h | h | h | h | h | h | h) | h <;> simp_all
+  rcases h with (h | h | h | h | h | h | h | h) | h <;> simp_all
 
 /-- Go's two context messages are no handler's description (incomingof Part B, T2'). -/
 theorem ctxErrMsg_not_handler {m : GoString} (h : go_etcd_io.etcd.cache.v3.ctxErrMsg m) :
@@ -342,13 +352,14 @@ tracer is etcd's provider, the only `otelgrpc.WithTracerProvider` etcd passes,
 7f-4, Revision 1, m1) Of etcd's configuration: no `GRPCAdditionalServerOptions`
 (`server/embed/etcd.go:789`) adds interceptors or stats handlers that store values at these keys, as
 in the etcd binary (`etcdmain` never sets it). (k8s 7f-4, Addendum T-h6) It holds nothing at the keys
-net/http's client reads (`http.netCtxOk`: `nil` at `httptrace`'s `clientEventContextKey{}`,
+net/http's client reads (`http.netCtxOkC`, along the whole parent chain, which `WithTimeout` carries to a child; the WP
+form `http.netCtxOk` until 2026-12-28: `nil` at `httptrace`'s `clientEventContextKey{}`,
 `nettrace.TraceKey{}`, `nettrace.LookupIPAltResolverKey{}`): unexported standard-library types, stored only
 by `httptrace.WithClientTrace`, `net`'s tests, and `net`'s `Dialer.DialContext` on a context it derives
 internally (go1.27.3 `net/dial.go:539`, never the caller's), which neither grpc's server, otelgrpc's stats
 handler nor etcd's interceptors call (the run context's chain: `TestRunCtxChain`,
 `examples/premisefix/streamctx`). (k8s 7f-4, Addendum T-k) Its causes are context errors
-(`v3rpc.ctxCauseOk`): grpc v1.84.0 makes the run's contexts with `WithCancel`, `WithTimeout` and
+(`v3rpc.ctxStdCause`): grpc v1.84.0 makes the run's contexts with `WithCancel`, `WithTimeout` and
 `WithValue` only (e.g. `internal/transport/http2_server.go:537-539`, `handler_server.go:396-398`,
 `server.go:1637, 1787`; no `WithCancelCause`, `WithDeadlineCause`, `WithTimeoutCause` or
 `context.Cause` in its non-test sources), over `Background()` or, through `ServeHTTP`, the request context of net/http's HTTP/2 server
@@ -358,14 +369,21 @@ etcd's unary interceptors add `WithValue` links only. Each such context's `cause
 (`cancel` stores `err` when the cause is nil), `Canceled` or `DeadlineExceeded`, and every `Err()` is
 one of them (`TestRunCtxChain`, `TestRunCtxChainUnary`: `context.Cause` of the handler's context once
 the call ends is `context.Canceled`). And (#94 batch S, 2026-12-16, ledger) it is a `*valueCtx`,
-`*cancelCtx` or `*timerCtx` (`grpcSrvCtxTy`, whose docstring has the evidence). -/
+`*cancelCtx` or `*timerCtx` (`grpcSrvCtxTy`, whose docstring has the evidence).
+For forwarding (#102), `metadata.outgoingCtxOkC` records the outgoing-key lookup along
+the whole parent chain. The transports install incoming metadata at a distinct key.
+The pinned server layers do not install outgoing metadata. This holds for the context
+`Serve` hands to the chain. Values an interceptor installs in its own derived context
+are governed by that interceptor’s contract. See `TestRunCtxChainUnary`
+in `examples/premisefix/streamctx` and `notes/axiom-review/pinS-srvctx.md` for both
+transports, the supported context constructors, and the scope of the check. -/
 def grpcRunCtx (ci : GoInterfaceOk) : IProp GF :=
   iprop((□ ∀ (n : GoString) (x : val) (Φ : val → IProp GF), ⌜etcdPkgPrefix <+: n⌝ →
     ▷ Φ #GoInterface.nil -∗
     WP (App (Val #(methods ci.ty go!"Value" ci.v))
       (Val #(interface.mkOk (go.GoType.Named n []) x : GoInterface))) {{ Φ }}) ∗
-    trace.spanCtxOk ci ∗ context.libCtxOk ci ∗ http.netCtxOk ci ∗ v3rpc.ctxCauseOk ci ∗
-    ⌜grpcSrvCtxTy ci⌝)
+    trace.spanCtxOk ci ∗ context.libCtxOk ci ∗ http.netCtxOkC ci ∗ v3rpc.ctxStdCause ci ∗
+    metadata.outgoingCtxOkC ci ∗ ⌜grpcSrvCtxTy ci⌝)
 
 instance grpcRunCtx_persistent (ci : GoInterfaceOk) : Persistent (grpcRunCtx (GF := GF) ci) := by
   unfold grpcRunCtx; infer_instance
@@ -444,17 +462,26 @@ theorem grpcSpecAt_md_elim {Req Rep : ProtoMsg GF} (Spec : GrpcSpec Req Rep) (ci
   icases H with ⟨%md, -, H⟩
   iexact H
 
-/-- **A run's context holds nothing at net/http's keys** (`grpcRunCtx`'s fourth part; T-h6). -/
-theorem netCtxOk_of_runCtx (ci : GoInterfaceOk) :
-    grpcRunCtx (GF := GF) ci ⊢ http.netCtxOk ci := by
+/-- **A run's context holds nothing at net/http's keys** (`grpcRunCtx`'s fourth part; T-h6), in the
+chain form. -/
+theorem netCtxOkC_of_runCtx (ci : GoInterfaceOk) :
+    grpcRunCtx (GF := GF) ci ⊢ http.netCtxOkC ci := by
   iintro #H
   iunfold grpcRunCtx at H
   icases H with ⟨-, -, -, #H, -⟩
   iexact H
 
 /-- **A run's context's causes are context errors** (`grpcRunCtx`'s fifth part; Addendum T-k). -/
-theorem ctxCauseOk_of_runCtx (ci : GoInterfaceOk) :
+theorem ctxCauseOk_of_runCtx [_root_.Perennial.context.Assumptions] (ci : GoInterfaceOk) :
     grpcRunCtx (GF := GF) ci ⊢ v3rpc.ctxCauseOk ci := by
+  iintro #H
+  iunfold grpcRunCtx at H
+  icases H with ⟨-, -, -, -, #H, -⟩
+  iapply v3rpc.ctxCauseOk_of_std $$ H
+
+/-- **A run's context's errors and causes are context errors** (`grpcRunCtx`'s fifth part, whole). -/
+theorem ctxStdCause_of_runCtx (ci : GoInterfaceOk) :
+    grpcRunCtx (GF := GF) ci ⊢ v3rpc.ctxStdCause ci := by
   iintro #H
   iunfold grpcRunCtx at H
   icases H with ⟨-, -, -, -, #H, -⟩
@@ -465,9 +492,58 @@ theorem grpcSrvCtxTy_of_runCtx (ci : GoInterfaceOk) :
     grpcRunCtx (GF := GF) ci ⊢ ⌜grpcSrvCtxTy ci⌝ := by
   iintro #H
   iunfold grpcRunCtx at H
-  icases H with ⟨-, -, -, -, -, %h⟩
+  icases H with ⟨-, -, -, -, -, -, %h⟩
   ipureintro
   exact h
+
+/-- A handler may pass its context to an outbound client. Its outgoing
+metadata is stable through wrappers that traverse the context chain. -/
+theorem outgoingCtxOkC_of_runCtx (ci : GoInterfaceOk) :
+    grpcRunCtx (GF := GF) ci ⊢ metadata.outgoingCtxOkC ci := by
+  iintro #H
+  iunfold grpcRunCtx at H
+  icases H with ⟨-, -, -, -, -, #Hmd, -⟩
+  iexact Hmd
+
+/-- **What a service method's result `(resp, err)` gives its generated handler besides the outcome**
+(persistent): the error is one grpc's server handles (`srvErrOk`), and the response, a `*T` of Go type `t`,
+can be read by the server's log interceptor (`EtcdPb.respLogOk`: on an error too, which logs the response
+whenever it is not `nil`; nothing for a type it does not read, `srvOutOk_other`). -/
+def srvOutOk (t : go.GoType) (resp : Loc) (err : GoInterface) : IProp GF :=
+  iprop(go_etcd_io.etcd.cache.v3.srvErrOk err ∗
+    EtcdPb.respLogOk (interface.mkOk (go.GoType.PointerType t) #resp))
+
+instance srvOutOk_persistent (t : go.GoType) (resp : Loc) (err : GoInterface) :
+    Persistent (srvOutOk (GF := GF) t resp err) := by
+  unfold srvOutOk; infer_instance
+
+theorem srvOutOk_err (t : go.GoType) (resp : Loc) (err : GoInterface) :
+    srvOutOk (GF := GF) t resp err ⊢ go_etcd_io.etcd.cache.v3.srvErrOk err := by
+  unfold srvOutOk; iintro ⟨H, -⟩; iexact H
+
+theorem srvOutOk_resp (t : go.GoType) (resp : Loc) (err : GoInterface) :
+    srvOutOk (GF := GF) t resp err ⊢
+      EtcdPb.respLogOk (interface.mkOk (go.GoType.PointerType t) #resp) := by
+  unfold srvOutOk; iintro ⟨-, H⟩; iexact H
+
+theorem srvOutOk_intro (t : go.GoType) (resp : Loc) (err : GoInterface) :
+    go_etcd_io.etcd.cache.v3.srvErrOk err ⊢
+      EtcdPb.respLogOk (interface.mkOk (go.GoType.PointerType t) #resp) -∗ srvOutOk (GF := GF) t resp err := by
+  unfold srvOutOk; iintro H1 H2; iframe
+
+/-- A response the log interceptor does not read. -/
+theorem srvOutOk_other (t : go.GoType) (ht : ¬ EtcdPb.loggedResp t) (resp : Loc) (err : GoInterface) :
+    go_etcd_io.etcd.cache.v3.srvErrOk err ⊢ srvOutOk (GF := GF) t resp err := by
+  iintro H
+  iapply srvOutOk_intro $$ H
+  iapply (EtcdPb.respLogOk_other t resp ht)
+
+/-- A handler's `nil, err`. -/
+theorem srvOutOk_null (t : go.GoType) (err : GoInterface) :
+    go_etcd_io.etcd.cache.v3.srvErrOk err ⊢ srvOutOk (GF := GF) t null err := by
+  iintro H
+  iapply srvOutOk_intro $$ H
+  iapply (EtcdPb.respLogOk_null t)
 
 /-- **A service method `h` meets `Spec` with the per-run resource `S`** (persistent; see the file
 header; unit P3b: the registered service's method, which the generated handler calls below the
@@ -484,7 +560,7 @@ def grpcHandlerOk {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF) (Spec : GrpcS
       (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
-        go_etcd_io.etcd.cache.v3.srvErrOk err }})
+        srvOutOk Rep.ty resp err }})
 
 instance grpcHandlerOk_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
     (Spec : GrpcSpec Req Rep) : Persistent (grpcHandlerOk h S Spec) := by
@@ -502,7 +578,7 @@ def grpcHandlerOkMd {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF) (Spec : Grp
       (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }})
+        handlerErrOut Ψe err ∗ srvOutOk Rep.ty resp err }})
 
 instance grpcHandlerOkMd_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
     (Spec : GrpcSpecMd Req Rep) : Persistent (grpcHandlerOkMd h S Spec) := by
@@ -523,7 +599,8 @@ theorem grpcHandlerOk_md [EtcdGrove.ErrorStringLeaf] {Req Rep : ProtoMsg GF} (h 
     iapply HΨ
     iframe
     isplitl
-    · iapply (handlerErrOut_allSrv _ err) $$ Hall Hse
+    · iapply (handlerErrOut_allSrv _ err) $$ Hall
+      iapply srvOutOk_err $$ Hse
     · iexact Hse
   · iintro #Hh
     unfold grpcHandlerOk
@@ -555,7 +632,7 @@ def grpcHandlerOwnOk {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF) (Spec : Gr
       (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
-        go_etcd_io.etcd.cache.v3.srvErrOk err }})
+        srvOutOk Rep.ty resp err }})
 
 instance grpcHandlerOwnOk_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
     (Spec : GrpcSpec Req Rep) : Persistent (grpcHandlerOwnOk h S Spec) := by
@@ -572,7 +649,7 @@ def grpcHandlerOwnOkMd {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
       (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }})
+        handlerErrOut Ψe err ∗ srvOutOk Rep.ty resp err }})
 
 instance grpcHandlerOwnOkMd_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
     (Spec : GrpcSpecMd Req Rep) : Persistent (grpcHandlerOwnOkMd h S Spec) := by
@@ -618,7 +695,8 @@ theorem grpcHandlerOwnOk_md [EtcdGrove.ErrorStringLeaf] {Req Rep : ProtoMsg GF} 
     iapply HΨ
     iframe
     isplitl
-    · iapply (handlerErrOut_allSrv _ err) $$ Hall Hse
+    · iapply (handlerErrOut_allSrv _ err) $$ Hall
+      iapply srvOutOk_err $$ Hse
     · iexact Hse
   · iintro #Hh
     unfold grpcHandlerOwnOk
@@ -986,7 +1064,7 @@ def srvInterceptorOk (ic : GoFunc) (R : IProp GF) (Q : GoInterface → IProp GF)
     R -∗ context.isContext ci cd -∗ grpcRunCtx ci -∗ srvInfoIs info -∗ srvInfoUtf8 info -∗ □ Q req -∗
     ((R -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
         {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-          go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R ∗ (R -∗ Ψ v) }}) ∧
+          go_etcd_io.etcd.cache.v3.srvErrOk err ∗ EtcdPb.respLogOk resp ∗ R ∗ (R -∗ Ψ v) }}) ∧
       (R -∗ ∀ err : GoInterface,
         notHandlerErr err -∗
         go_etcd_io.etcd.cache.v3.srvErrOk err -∗ Ψ (PairV #GoInterface.nil #err))) -∗
@@ -1006,7 +1084,7 @@ def srvInterceptorNR (ic : GoFunc) (R : IProp GF) (Q : GoInterface → IProp GF)
     R -∗ context.isContext ci cd -∗ grpcRunCtx ci -∗ srvInfoIs info -∗ srvInfoUtf8 info -∗ □ Q req -∗
     ((R -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
         {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-          go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R ∗ (R -∗ Ψ v) }}) ∧
+          go_etcd_io.etcd.cache.v3.srvErrOk err ∗ EtcdPb.respLogOk resp ∗ R ∗ (R -∗ Ψ v) }}) ∧
       (R -∗ ∀ err : GoInterface,
         notHandlerErr err -∗
         go_etcd_io.etcd.cache.v3.srvErrOk err -∗
@@ -1070,7 +1148,7 @@ theorem srvChainWP_of_ok (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
     srvInterceptorsOk Q ics Rs ∗ ([∗list] R ∈ Rs, R) ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗
       srvInfoIs info ∗ srvInfoUtf8 info ∗ □ Q req ∗
       ((([∗list] R ∈ Rs, R) -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
-          {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
+          {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ EtcdPb.respLogOk resp ∗
             ([∗list] R ∈ Rs, R) ∗ (([∗list] R ∈ Rs, R) -∗ Ψ v) }}) ∧
         (([∗list] R ∈ Rs, R) -∗ ∀ err : GoInterface,
           notHandlerErr err -∗
@@ -1091,7 +1169,7 @@ theorem srvChainWP_of_ok (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
       iapply wp_wand_r
       isplitl [H]
       · iexact H
-      iintro %v ⟨%resp, %err, -, -, HRs, HΨ⟩
+      iintro %v ⟨%resp, %err, -, -, -, HRs, HΨ⟩
       iframe HR
       iapply HΨ $$ HRs
   | cons ic ics ih =>
@@ -1114,9 +1192,9 @@ theorem srvChainWP_of_ok (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
         iapply wp_wand_r
         isplitl [H HRs HR0' HR]
         · iapply Hh' $$ %_ %_ %(fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R0 ∗ (R0 -∗ Ψ v))) [H HRs HR0'] HR
+            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ EtcdPb.respLogOk resp ∗ R0 ∗ (R0 -∗ Ψ v))) [H HRs HR0'] HR
           iapply (ih Rs (fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R0 ∗ (R0 -∗ Ψ v))))
+            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ EtcdPb.respLogOk resp ∗ R0 ∗ (R0 -∗ Ψ v))))
           iframe #
           iframe HRs
           isplit
@@ -1127,21 +1205,21 @@ theorem srvChainWP_of_ok (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
             · iframe
             ispecialize H $$ HRR
             iapply (wp_mono (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-              go_etcd_io.etcd.cache.v3.srvErrOk err ∗ ([∗list] R ∈ R0 :: Rs, R) ∗
+              go_etcd_io.etcd.cache.v3.srvErrOk err ∗ EtcdPb.respLogOk resp ∗ ([∗list] R ∈ R0 :: Rs, R) ∗
               (([∗list] R ∈ R0 :: Rs, R) -∗ Ψ v)))) $$ H
-            iintro %v ⟨%resp, %err, %Hv, #Hse, HRR, HΨ⟩
+            iintro %v ⟨%resp, %err, %Hv, #Hse, #Hlr, HRR, HΨ⟩
             ihave ⟨HR2, HRs2⟩ := (BigSepL.bigSepL_cons (PROP := IProp GF) (Φ := fun _ R => R) (x := R0)
               (xs := Rs)).1 $$ HRR
             iexists resp, err
             isplitr
             · ipureintro; exact Hv
-            iframe Hse
+            iframe Hse Hlr
             iframe HRs2
             iintro HRs3
             iexists resp, err
             isplitr
             · ipureintro; exact Hv
-            iframe Hse
+            iframe Hse Hlr
             iframe HR2
             iintro HR3
             iapply HΨ
@@ -1153,16 +1231,18 @@ theorem srvChainWP_of_ok (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
             isplitr
             · ipureintro; rfl
             iframe Hse
+            isplitr
+            · iapply EtcdPb.respLogOk_none
             iframe HR0'
             iintro HR3
             iapply H $$ [HR3 HRs'] %err Herr Hse
             iapply (BigSepL.bigSepL_cons (PROP := IProp GF) (Φ := fun _ R => R) (x := R0) (xs := Rs)).2
             iframe
-        iintro %v ⟨HR, %resp, %err, %Hv, #Hse, HR0, HΨ⟩
+        iintro %v ⟨HR, %resp, %err, %Hv, #Hse, #Hlr, HR0, HΨ⟩
         iexists resp, err
         isplitr
         · ipureintro; exact Hv
-        iframe Hse
+        iframe Hse Hlr
         iframe HR0
         iintro HR0
         iframe HR

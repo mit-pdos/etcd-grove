@@ -32,7 +32,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 variable [github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
 
-private theorem leaseEntriesAtMember (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem leaseEntriesAtMember (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (Γ : DistView) (mid : w64) (hk : kvCongr ρ.rd.kv Γ.kv) (hau : ρ.kv.au = false)
     (hp : leasePeersOk) (hl : srvLevels (GF := GF)) :
     ServesLeaseAt s E ρ Γ mid iprop(server.memberLeaseReady s E ρ.rd Γ.kv.lm ∗ serveLeaseLink Γ mid E) := by
@@ -62,23 +62,22 @@ theorem Serve_dist.specAtMember_maint [ExtSemantics netExt] [_root_.Perennial.ne
     (D : Loc → apply.AEnv GF → IProp GF)
     (hdef : ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] (s : Loc) (E : apply.AEnv GF),
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ D s E ⊢
-        □ v3rpc.defragCallee s (defragCall s E))
-    (hget : ∀ s (E : apply.AEnv GF) (ρ : ReqNames), ρ.kv.au = false → E.authMode ≠ .any →
-      ρ.kv.ch0 = apply.alarmChain true false false →
-      alarmListProposable s E ρ ∧ alarmListApplied E ρ) :
+        □ v3rpc.defragCallee s iprop(mvcc.api.revRd E.γ true ∗ defragCall s E)) :
     Serve_dist.specAtMember (GF := GF) (hG := hG) c false lm a mid (kf mid)
       (maintAddrAt (G := hG.goose_globalGS) kf c a mid) (some D) := by
   intro hTB hRB s ρ E₀ lg γn γl wt _ hlp _
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
-  obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
+  obtain ⟨Hms, Hfit, HL, Hcg⟩ := Hp
   have hk : kvCongr ρ.rd.kv c.γk := Hcg.basic.basic
   have hm : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
     ⟨Hcg.2, hk.2.1, hk.2.2.1, hk.2.2.2.1⟩
   have hchain : ρ.rd.kv.ch0 = apply.alarmChain true false false := hk.2.2.1.trans hch
   have hc : apply.chainCompacts ρ.rd.kv.ch0 = true := by rw [hchain]; rfl
   iunfold server.memberUpAt at Hm
-  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hv, #Hrev, #Hcv, #HreqM, #HrdM, Hauth, Hgo, Hlg,
+  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpools, #Hrev, #Hcv, #HreqM, #HrdM, Hauth, Hgo, Hlg,
     Hrr, Hwb, #Hsf, Hbemu, Hpc, #Hlr, -, Hdf, #Hcca⟩
+  ihave ⟨#Hpool, #Hv⟩ := (srvReqPools_never s E ρ.rd).1 $$ []
+  · iExactEq Hpools; rfl
   obtain ⟨-, Hau, ⟨γa, HEa⟩, Hlg', Htos, Hwpi, -, Hmto⟩ := Hpm
   have Hany : E.authMode ≠ .any := by rw [HEa]; intro h; cases h
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -105,16 +104,15 @@ theorem Serve_dist.specAtMember_maint [ExtSemantics netExt] [_root_.Perennial.ne
     iframe Hlb Hlink Hk
   ihave #Hfl := rangeFloorOk_of_live (kf mid) c.view E $$ Hkvl
   subst Hlg'
-  obtain ⟨hp, hap⟩ := hget s E {ρ with wait := γw} Hau Hany hchain
   have leases := leaseEntriesAtMember s E {ρ with wait := γw} c.view mid hk Hau hlp HL
   wp_apply (Serve_dist.wp_Serve_maintenance s a {ρ with wait := γw} E cfg mid c.view none γn rfl
-    Hau hk HL Hms Hbuq Hfit _ leases
-    (kaReadyAt_memberLeaseReady s E {ρ with wait := γw} c.view mid) ⟨c.γ, [], W64 0⟩ hm hc hp hap (kvFloorSeen (kf mid)))
+    Hau hk HL Hms Hfit _ leases
+    (kaReadyAt_memberLeaseReady s E {ρ with wait := γw} c.view mid) ⟨c.γ, [], W64 0⟩ hm hc (kvFloorSeen (kf mid)))
     $$ [Hz Hwb Hlg Hbemu Hgo Hrr Hpc] as %err -
   · iframe Hz Hwb Hlg Hbemu Hgo Hrr Hpc
     iframe #
     isplitr
-    · ipureintro; exact ⟨Htos, Hwpi, Hany, Hmto⟩
+    · ipureintro; exact ⟨⟨Htos.1, Htos.2.1⟩, Hwpi, Hany, Hmto⟩
     iExactEq Ha; rfl
   iapply HΦ; itrivial
 

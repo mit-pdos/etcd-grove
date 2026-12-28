@@ -1,0 +1,19 @@
+# The copy for the part `KvRaft/` of `Code/net/netip.toml` (etc/copy-part.py; rerun it, do not edit).
+# `ParseAddr` and what it calls, and what `net.parseIP` calls on its result, with their bodies (real start-up,
+# 2026-12-24: `net.ParseIP`, which `embed.checkBindURLs` and `Config.Validate` call). `Addr.z` is a
+# `unique.Handle`: `unique` is translated from its model (models/unique). `net/url`'s `parseHost` calls
+# `ParseAddr` and `Addr.Is4`. The rest names only.
+translate = ["!*", "Addr", "addrDetail", "uint128", "z0", "z4", "z6noz",
+  "ParseAddr", "parseIPv4", "parseIPv4Fields", "parseIPv6", "parseAddrError", "parseAddrError.Error",
+  "AddrFrom4", "AddrFrom16", "IPv6Unspecified",
+  "Addr.Is4", "Addr.Is6", "Addr.Zone", "Addr.WithZone", "Addr.As16",
+  # what `net.IP.String` calls (`net.IP.appendTo`), for etcd's `netutil.normalizeHost`
+  "AddrFromSlice", "Addr.AppendTo", "Addr.appendTo4", "Addr.appendTo4In6", "Addr.appendTo6",
+  "digits", "appendDecimal", "appendHex", "Addr.v4", "Addr.v6u16", "uint128.halves", "Addr.Is4In6", "Addr.Unmap"]
+imports = ["!*", "internal/bytealg", "internal/byteorder", "strconv", "unique"]
+
+# The Go model of `AddrFromSlice` (models/net/netip/model.go): Go's code with its two slice-to-array conversions,
+# which Perennial's semantics has no rule for, written as array literals.
+[model]
+dir = "models/net/netip"
+replaces = ["AddrFromSlice"]

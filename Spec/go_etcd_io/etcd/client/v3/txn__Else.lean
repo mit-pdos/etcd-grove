@@ -22,14 +22,14 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `t.Else(ops...)` (before nothing: once; else it panics) with operations `ts`, each a plain
-operation or a nested transaction (`OpTxn`), whose transaction operations are `ops` (`OpT.txnOps`:
-every get at revision `0`, every put one etcd accepts): their requests (`Op.toRequestOp`, nested
+operation or a nested transaction (`OpTxn`), sent as the transaction operations `ops` (`OpT.Sends`: since 2026-12-24 a
+get may name a revision, `WithRev`, as a read transaction's; `OpT.sends_of_txnOps`: those they stand for): their requests (`Op.toRequestOp`, nested
 ones recursively) appended, `celse` set; returns the builder as a `Txn`. -/
 abbrev txn.Else.spec : Prop :=
   ∀ (tp : Loc) (addr : List GoString) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (b : TxnBuild) (sl : GoSlice) (ts : List OpT) (ops : List TxnOp),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ txnObjAt tp addr ci cd b ∗
-      opsTAt sl ts ∗ ⌜OpT.txnOps ts = some ops ∧ b.celse = false⌝ }}
+      opsTAt sl ts ∗ ⌜OpT.Sends ts ops ∧ b.celse = false⌝ }}
     (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Else")) (Val #sl))
   {{ RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty) #tp : GoInterface);
       txnObjAt tp addr ci cd { b with model := { b.model with elseOps := b.model.elseOps ++ ops }, celse := true } }}

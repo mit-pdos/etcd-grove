@@ -4,6 +4,7 @@ Lean-first (no Rocq counterpart); the request path's unit 3b (2026-10-12).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthClass
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
@@ -30,7 +31,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.Range(ctx, r)`**, any goroutine, **in the environment's auth mode** (`E.authOn`, at a mode
 other than `.any`; the auth-mode merge's step 5, 2026-10-29), at a context, for a range request `r`
-holding `o` with a valid sort target, with a read call's resources (`srvRdCall`: the store's reader
+holding `o` with a valid sort target, frozen, its unknown fields well-formed (`rangeReqRoC`: a slow call logs its `String()`), with a read call's resources (`srvRdCall`: the store's reader
 slots, the logger's, the committed index `c` the caller knew of), the server's range check at a
 lower bound `n` of the auth store's published index the reader holds (`srvAuthLb`,
 `auth.authPubLbM`: nothing with auth off), and a read deposit `kvDep γr.kv Q` at the mode's model
@@ -70,7 +71,8 @@ abbrev EtcdServer.Range.spec : Prop :=
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
       auth.authPubLbM E.authMode n ∗ srvRdCall s E γr c ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
-      traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗ txn.rangeRequestIs r o ∗ ⌜txn.validSortTarget o⌝ ∗
+      traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗ txn.rangeRequestIs r o ∗
+      (∃ rc : EtcdPb.RangeReqC, EtcdPb.rangeReqRoC r rc) ∗ ⌜txn.validSortTarget o⌝ ∗
       kvDep γr.kv Q (kvStM ρ.kv.au γr.kv) ∗ srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Range"))
       (Val #(GoInterface.ok ctx))) (Val #r))

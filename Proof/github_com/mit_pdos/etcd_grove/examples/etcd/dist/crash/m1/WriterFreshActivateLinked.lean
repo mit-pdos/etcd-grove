@@ -94,7 +94,7 @@ theorem freshRestPr_rbUpdS_bootWin (γr : ReadNames) (k0 : Nat) (γls lw gr : GN
     cases h3) $$ Hg
 
 theorem freshRestPr_rbUpdS_alarm (γr : ReadNames) (k0 : Nat) (γls lw gr : GName) (S : GoString → Prop)
-    (r : GMap GoString backend.BktData) (hS : S go!"alarm") (hr : (r.lookup go!"alarm").getD ∅ = ∅) :
+    (r : GMap GoString backend.BktData) (hS : S go!"alarm") :
     ⊢ backend.rbUpdS (GF := GF) (freshRestPr γr k0 γls lw gr) S r (r.insert go!"alarm" ((r.lookup go!"alarm").getD ∅)) := by
   have HU := srvPr_rbUpdS_alarm (GF := GF) γr k0 γls S r hS
   unfold backend.rbUpdS at HU ⊢
@@ -104,8 +104,8 @@ theorem freshRestPr_rbUpdS_alarm (γr : ReadNames) (k0 : Nat) (γls lw gr : GNam
   imodintro; iframe HP
   iapply freshProtect_map γr k0 γls lw gr v0 v1 (by
     intro hI
-    have hv1 : v1.lookup go!"alarm" = some ∅ := by
-      rw [h1 _ hS, GMap.lookup_insert, hr]
+    have hv1 : v1.lookup go!"alarm" = some ((v0.lookup go!"alarm").getD ∅) := by
+      rw [h1 _ hS, GMap.lookup_insert, h0 _ hS]
     have hsame : ∀ n, v1.lookup n = v0.lookup n ∨ n = go!"alarm" := by
       intro n
       by_cases hn : n = go!"alarm"
@@ -113,13 +113,17 @@ theorem freshRestPr_rbUpdS_alarm (γr : ReadNames) (k0 : Nat) (γls lw gr : GNam
       · by_cases hs : S n
         · left; rw [h1 n hs, h0 n hs, GMap.lookup_insert_ne _ _ (Ne.symm hn)]
         · exact Or.inl (hoff n hs)
-    have hv0 : v0.lookup go!"alarm" = some ∅ := bkRestAtNALk_alarm hI.1
+    have hv0 : v1.lookup go!"alarm" = v0.lookup go!"alarm" := by
+      have h := bkRestAtNALk_alarm hI.1
+      rw [hv1]; cases e : v0.lookup go!"alarm" with
+      | none => rw [e] at h; cases h
+      | some b => rfl
     have heq : v1 = v0 := by
       apply GMap.ext
       intro n
       rcases hsame n with h|h
       · exact h
-      · subst n; rw [hv1, hv0]
+      · subst n; exact hv0
     rw [heq]; exact hI) $$ Hg
 
 private theorem fresh_crAuth [HasExt reflectExt] {γr : ReadNames} {k0 : Nat} {A : List EntryModel} {v : GMap GoString backend.BktData}

@@ -235,8 +235,8 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
     (hZError : zap.Error.spec (GF := GF) (hG := hG)) :
     rafthttp.streamHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro Rh a γd Rs h wi r R γk rd Hhost Hpfx
-  have Hnm : R.path ≠ membersPath ∧ R.path ≠ raftHkvPath ∧ R.path ≠ raftVersionPath :=
-    ⟨streamPfx_ne_members _ Hpfx, streamPfx_ne_hkv _ Hpfx, streamPfx_ne_version _ Hpfx⟩
+  have Hnm : R.path ≠ membersPath ∧ R.path ≠ raftHkvPath ∧ R.path ≠ raftVersionPath ∧ R.path ≠ leaseInternalPath :=
+    ⟨streamPfx_ne_members _ Hpfx, streamPfx_ne_hkv _ Hpfx, streamPfx_ne_version _ Hpfx, streamPfx_ne_lease _ Hpfx⟩
   have Hnk : R.path ≠ raftHkvPath := streamPfx_ne_hkv _ Hpfx
   have Hnp : R.path ≠ probingPath := streamPfx_ne_probing _ Hpfx
   iintro #Hpkg #Hh #HR #Hreq Htk Hbody Hw Hhd %hfl HRs
@@ -288,7 +288,8 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
         globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 8) o8) ∗
       (∃ o5 : GoString,
         globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 5) o5) ∗
-        (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av)) $$ []
+        (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av) ∗
+        (∃ gs : GoString, globalAddr go_etcd_io.etcd.api.v3.version.GitSHA ↦□ gs)) $$ []
   · iapply isPkgInit_access $$ Hpver
   icases Hvi with ⟨#HVer, -⟩
   (try wp_auto)

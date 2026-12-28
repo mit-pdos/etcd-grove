@@ -100,16 +100,16 @@ theorem mixedClientBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
     iintro %sl Hsl
     imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
   · rename_i loops rounds
-    wp_apply (hmnt sl _ loops rounds hm.1 hm.2.1 hpl.1 hok) $$ [Hlt Hshare] as %r -
+    wp_apply (hmnt sl _ loops rounds hm.1 (Nat.le_trans hm.2.1 (by decide)) hpl.1 hok) $$ [Hlt Hshare] as %r -
     · iframe Hlt Hsl
       iExactEq Hshare; rfl
     ipureintro; rfl
-  · wp_apply (hpg sl _ hm.1 hm.2.1 hpl hm.2.2.2) $$ [Hlt Hshare] as %r -
+  · wp_apply (hpg sl _ hm.1 (Nat.le_trans hm.2.1 (by decide)) hpl hm.2.2.2) $$ [Hlt Hshare] as %r -
     · iframe Hlt Hsl
       iExactEq Hshare; rfl
     ipureintro; rfl
   · rename_i n
-    wp_apply (hdur sl _ n (hn n rfl) hm.1 hm.2.1 hpl hm.2.2.2) $$ [Hlt Hshare] as %r -
+    wp_apply (hdur sl _ n (hn n rfl) hm.1 (Nat.le_trans hm.2.1 (by decide)) hpl hm.2.2.2) $$ [Hlt Hshare] as %r -
     · iframe Hlt Hsl
       iExactEq Hshare; rfl
     ipureintro; rfl

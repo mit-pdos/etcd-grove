@@ -500,10 +500,12 @@ noncomputable def Protocols.setBit.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "ok"))
   (Let "bit" (App (Val (GoInstruction (GoAlloc go.uint8))) (Var "bit"))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Protocols.ty go!"bits"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Protocols.ty)))) (Var "p")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (App (Val (GoInstruction (StructFieldRef Protocols.ty go!"bits"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Protocols.ty)))) (Var "p"))) (App (Val (GoInstruction (GoOp GoOr go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (App (Val (GoInstruction (StructFieldRef Protocols.ty go!"bits"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Protocols.ty)))) (Var "p")))) (App (Val (GoInstruction (GoLoad go.uint8))) (Var "bit")))))))
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoOr go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.uint8))) (Var "bit"))))))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Protocols.ty go!"bits"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Protocols.ty)))) (Var "p")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (App (Val (GoInstruction (StructFieldRef Protocols.ty go!"bits"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Protocols.ty)))) (Var "p"))) (App (Val (GoInstruction (GoOp GoBitClear go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (App (Val (GoInstruction (StructFieldRef Protocols.ty go!"bits"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Protocols.ty)))) (Var "p")))) (App (Val (GoInstruction (GoLoad go.uint8))) (Var "bit"))))))))))))
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoBitClear go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.uint8))) (Var "bit")))))))))))))
   (Val #())))))
 
 /-- empty returns true if p has no protocol set at all.
@@ -5227,6 +5229,7 @@ noncomputable def connReader.Read.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef connReader.ty go!"remain"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType connReader.ty)))) (Var "cr")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5245,7 +5248,7 @@ noncomputable def connReader.Read.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType connReader.ty) go!"unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType connReader.ty)))) (Var "cr"))) (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef connReader.ty go!"remain"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType connReader.ty)))) (Var "cr"))) (App (Val (GoInstruction (GoOp GoSub go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef connReader.ty go!"remain"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType connReader.ty)))) (Var "cr")))) (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n")))))))))))
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$l0")) (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
@@ -6499,6 +6502,7 @@ noncomputable def response.write.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef response.ty go!"written"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "dataB")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))))))
@@ -6544,7 +6548,7 @@ noncomputable def response.write.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef response.ty go!"written"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w"))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef response.ty go!"written"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w")))) (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "lenData")))))))))))
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$l0")) (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "lenData"))))))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType response.ty) go!"bodyAllowed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w"))) (Val #())))
   (Let "$r0" (Val #(W64 0))
   (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrBodyNotAllowed))) (Val #())))
@@ -6840,6 +6844,26 @@ noncomputable def conn.setState.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Server.ty)))) (Pair (Var "srv") (Var "$r0"))))))))))))
   (Val #()))))))
+
+/-- badRequestError is a literal string (used by in the server in HTML,
+    unescaped) to tell the user why their request was bad. It should
+    be plain text without user info or other embedded errors.
+
+    go: server.go:1914:6 -/
+noncomputable def badRequestError.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "e"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "e" (App (Val (GoInstruction (GoAlloc go.string))) (Var "e"))
+  (Let "$r0" (App (Val (GoInstruction (Convert statusError.ty go.error))) (Let "$v0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val StatusBadRequest))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "e"))
+  (App (Val (GoInstruction (CompositeLiteral statusError.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.int (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
 
 end net.http
 

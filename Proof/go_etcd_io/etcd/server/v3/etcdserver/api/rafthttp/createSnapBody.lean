@@ -90,6 +90,8 @@ theorem rafthttp.createSnapBody.wp_proof
   isplitr
   · ipureintro; rfl
   iintro %slp ⟨Hsl, -⟩
+  ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
+  · iPkgInit
   wp_apply hMulti _ _ bp (msgFrame bs) rd Φs $$ [$Hsl $Hbuf $Hrs'] as %mr Hmr
   (try wp_auto)
   wp_alloc rac as Hrac

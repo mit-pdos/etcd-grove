@@ -22,6 +22,7 @@ public import GooseLang.Ext.Fs.TreeSharedTrunc
 public import Proof.os.ErrorOk
 public import Proof.os.ForLoeb
 public import Spec.os.File__Close
+public import Proof.errors.ErrReadable
 public import Proof.os.OffLong
 
 @[expose] public section
@@ -81,7 +82,7 @@ theorem os.OpenFile.wp_proofSnapTouch (sd : GoString) (flag : w64) (perm : w32) 
             hc.cur !! go!".touch" = some (.file i)⌝ ∗
             os.ownFile f fd (child sd go!".touch") (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
-         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err) }} := by
+         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ errReadableOrNil err) }} := by
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, Hpin, #Hlb, Hto⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
@@ -161,7 +162,7 @@ theorem os.OpenFile.wp_proofSnapTouch (sd : GoString) (flag : w64) (perm : w32) 
         try wp_auto
         wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+        wp_apply modelPathError_osErr (errReadable (GF := GF) (hG := hG)) _ _ e he0 $$ Hsys as %pe #Hok
         try wp_auto
         wp_for_post
         iapply HΦ
@@ -176,7 +177,7 @@ theorem os.OpenFile.wp_proofSnapTouch (sd : GoString) (flag : w64) (perm : w32) 
         iright
         isplitr
         · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-        iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+        iapply (EtcdGrove.errReadableOrNil_of _) $$ Hok
       · obtain ⟨rfl, hfd0⟩ := he
         try wp_auto
         os_newfile
@@ -242,7 +243,7 @@ theorem os.OpenFile.wp_proofSnapTouch (sd : GoString) (flag : w64) (perm : w32) 
       try wp_auto
       wp_apply os.modelErrno.wp_proof
       try wp_auto
-      wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+      wp_apply modelPathError_osErr (errReadable (GF := GF) (hG := hG)) _ _ e he0 $$ Hsys as %pe #Hok
       try wp_auto
       wp_for_post
       iapply HΦ
@@ -257,7 +258,7 @@ theorem os.OpenFile.wp_proofSnapTouch (sd : GoString) (flag : w64) (perm : w32) 
       iright
       isplitr
       · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-      iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+      iapply (EtcdGrove.errReadableOrNil_of _) $$ Hok
   rcases nd with i | J'
   · ---------------- a file at `.touch`, held whole: a truncation
     iunfold touchOwn at Hto
@@ -364,7 +365,7 @@ theorem os.OpenFile.wp_proofSnapTouch (sd : GoString) (flag : w64) (perm : w32) 
       try wp_auto
       wp_apply os.modelErrno.wp_proof
       try wp_auto
-      wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+      wp_apply modelPathError_osErr (errReadable (GF := GF) (hG := hG)) _ _ e he0 $$ Hsys as %pe #Hok
       try wp_auto
       wp_for_post
       iapply HΦ
@@ -379,7 +380,7 @@ theorem os.OpenFile.wp_proofSnapTouch (sd : GoString) (flag : w64) (perm : w32) 
       iright
       isplitr
       · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-      iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+      iapply (EtcdGrove.errReadableOrNil_of _) $$ Hok
   · ---------------- a directory at `.touch`: the open fails
     iunfold touchOwn at Hto
     icases Hto with (%hnf | ⟨%i', %hi', -⟩)
@@ -419,7 +420,7 @@ theorem os.OpenFile.wp_proofSnapTouch (sd : GoString) (flag : w64) (perm : w32) 
     try wp_auto
     wp_apply os.modelErrno.wp_proof
     try wp_auto
-    wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+    wp_apply modelPathError_osErr (errReadable (GF := GF) (hG := hG)) _ _ e he0 $$ Hsys as %pe #Hok
     try wp_auto
     wp_for_post
     iapply HΦ
@@ -434,10 +435,10 @@ theorem os.OpenFile.wp_proofSnapTouch (sd : GoString) (flag : w64) (perm : w32) 
     iright
     isplitr
     · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-    iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+    iapply (EtcdGrove.errReadableOrNil_of _) $$ Hok
 
 /-- See the file header: `os.WriteFile(sd/.touch, "", perm)`. -/
-theorem os.WriteFile.wp_proofSnapTouch (wp_Close : os.File.Close.spec (GF := GF) (hG := hG)) (sd : GoString)
+theorem os.WriteFile.wp_proofSnapTouch (wp_Close : os.File.Close.specErr errReadable (GF := GF) (hG := hG)) (sd : GoString)
     (sl : GoSlice) (dqs : DFrac) (perm : w32) (N : Namespace) (P : Ino → NamesH → IProp GF)
     (hP : PinOpenLaw N sd P) (J : Ino) (h : NamesH) (R : Roots) (dq : DFrac) (qc : Qp)
     (hpm : perm &&& W32 0o600 = W32 0o600) :
@@ -445,10 +446,13 @@ theorem os.WriteFile.wp_proofSnapTouch (wp_Close : os.File.Close.spec (GF := GF)
         osCallPerm (callKey R sd) qc ∗ P J h ∗ osLogLb h.next ∗ touchOwn h ∗
         sl ↦*{dqs} ([] : List w8) }}
       (App (App (App (Val (@! os.WriteFile)) (Val #(child sd go!".touch"))) (Val #sl)) (Val #perm))
-    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗
+    {{ (err : GoInterface), RET #err; errReadableOrNil err ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗
         ∃ hc, P J hc ∗ osLogLb hc.next ∗ touchOwn hc ∗
           ⌜err = interface.nil → ∃ i, hc.cur !! go!".touch" = some (.file i)⌝ }} := by
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm, Hpin, #Hlb, Hto, Hsl⟩
+  ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
+  · iPkgInit
+  ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   wp_auto
   wp_apply os.OpenFile.wp_proofSnapTouch sd (W64 1 ||| W64 64 ||| W64 512) perm N P hP J h R dq qc
       (by simp only [OpenFlagsOk, O_CREAT, O_TRUNC, O_CLOEXEC]; decide) (by decide) (by decide) hpm
@@ -457,13 +461,16 @@ theorem os.WriteFile.wp_proofSnapTouch (wp_Close : os.File.Close.spec (GF := GF)
   icases Hr with (⟨%fd, %i, ⟨%herr, %hfd, %hci⟩, Hf, Ho, Hfd⟩ | ⟨%herr, #Hfe⟩)
   · subst herr
     wp_auto
-    wp_apply os.File.Write.wp_empty f fd (child sd go!".touch") (DFrac.own 1) sl dqs (W64 0) hfd
-      $$ [Hf Ho Hsl] as %n %e ⟨-, Hf, Ho, Hsl, #He⟩
+    wp_apply os.File.Write.wp_emptyK f fd (child sd go!".touch") (DFrac.own 1) sl dqs (W64 0) hfd
+      $$ [Hf Ho Hsl] as %n %e ⟨-, Hf, Ho, Hsl, -, #Hek⟩
     · iframe; try iframe #
-    wp_apply wp_Close f fd (child sd go!".touch") _ $$ [Hf Hfd] as %e1 ⟨-, -, #He1⟩
+    ihave #He := errReadableOrNil_osErrKnown e $$ [Hsys Hek]
+    · iframe #
+    wp_apply wp_Close f fd (child sd go!".touch") _ $$ [Hf Hfd] as %e1 ⟨-, -, #He1'⟩
     · iframe; isplitr; iassumption; iapply lockToks_unlocked <;> rfl
+    ihave #He1 := errReadableOrNil_errOrNil e1 $$ He1'
     cases e1 <;> cases e <;> wp_auto <;>
-      (iapply HΦ; isplitr; (· first | iexact He | iexact He1 | iapply fmtErrorOkOrNil_nil);
+      (iapply HΦ; isplitr; (· first | iexact He | iexact He1 | iapply errReadableOrNil_nil);
        iframe Hp Hperm; iexists hc; isplitl [Hpin]; (· iexact Hpin); isplitl []; (· iexact Hlbc);
        isplitl [Hto]; (· iexact Hto); ipureintro; intro _; exact ⟨i, hci⟩)
   · obtain ⟨herr, rfl⟩ := herr

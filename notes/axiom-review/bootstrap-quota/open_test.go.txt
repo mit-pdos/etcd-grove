@@ -1,0 +1,102 @@
+package client
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	clientv3 "go.etcd.io/etcd/client/v3"
+
+	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/deployment"
+	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/server"
+	"github.com/mit-pdos/etcd-grove/examples/lib/walarea"
+)
+
+func q8dep(name string, base int, quota int64) deployment.Deployment {
+	d := deployment.Deployment{Cfg: deployment.ServerCfg{SnapCount: 100, CatchUp: 5, Quota: quota},
+		Workloads: []deployment.Workload{{Kind: deployment.Quota}}, Nodes: [][]string{{}},
+		Members: []deployment.Member{{Name: name, Peer: fmt.Sprintf("127.0.0.1:%d", base), Client: fmt.Sprintf("127.0.0.1:%d", base+1)}}}
+	for n := 0; d.Token == "" || !deployment.IdsOk(d); n++ {
+		d.Token = fmt.Sprintf("q8-%d", n)
+	}
+	return d
+}
+
+func TestZZQuotaOpen(t *testing.T) {
+	if n := os.Getenv("Q8NAME"); n != "" {
+		b, _ := strconv.Atoi(os.Getenv("Q8BASE"))
+		q, _ := strconv.ParseInt(os.Getenv("Q8QUOTA"), 10, 64)
+		d := q8dep(n, b, q)
+		if err := deployment.WellFormed(d); err != nil {
+			t.Fatal(err)
+		}
+		server.MainDeployment(d, 0)
+		return
+	}
+	for _, quota := range []int64{256 << 10, 1 << 20, 8 << 30} {
+		name := fmt.Sprintf("q8%d-%d", os.Getpid(), quota)
+		defer os.RemoveAll(walarea.Area(name))
+		defer os.RemoveAll(walarea.DataDir(name))
+		base := 24000 + 10*rand.IntN(700)
+		d := q8dep(name, base, quota)
+		for run := 0; run < 2; run++ {
+			c := exec.Command(os.Args[0], "-test.run=TestZZQuotaOpen$")
+			c.Env = append(os.Environ(), "Q8NAME="+name, fmt.Sprintf("Q8BASE=%d", base), fmt.Sprintf("Q8QUOTA=%d", quota))
+			var out bytes.Buffer
+			c.Stdout, c.Stderr = &out, &out
+			if err := c.Start(); err != nil {
+				t.Fatal(err)
+			}
+			if !AwaitAccept(d.Endpoints()) || !AwaitCluster(d.Endpoints()) {
+				t.Fatalf("not serving: %s", out.String())
+			}
+			cl, err := clientv3.New(clientv3.Config{Endpoints: d.Endpoints(), DialTimeout: 5 * time.Second})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			if run == 0 {
+				if _, err := cl.Put(ctx, "a", "b"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			r, err := cl.Get(ctx, "a")
+			if err != nil || len(r.Kvs) != 1 || string(r.Kvs[0].Value) != "b" {
+				t.Fatalf("get: %v %v", r, err)
+			}
+			st, err := cl.Status(ctx, d.Endpoints()[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			maps, _ := os.ReadFile(fmt.Sprintf("/proc/%d/maps", c.Process.Pid))
+			var ms string
+			for _, l := range strings.Split(string(maps), "\n") {
+				if strings.HasSuffix(l, "/db") {
+					var a, b uint64
+					fmt.Sscanf(l, "%x-%x", &a, &b)
+					ms += fmt.Sprintf(" map %d", b-a)
+				}
+			}
+			filepath.Walk(walarea.DataDir(name), func(p string, fi os.FileInfo, err error) error {
+				if err == nil && fi.Name() == "db" {
+					ms += fmt.Sprintf(" file %d blocks %d", fi.Size(), fi.Sys().(*syscall.Stat_t).Blocks*512)
+				}
+				return nil
+			})
+			t.Logf("quota %d run %d: status quota %d size %d;%s", quota, run, st.DbSizeQuota, st.DbSize, ms)
+			cancel()
+			cl.Close()
+			c.Process.Signal(syscall.SIGKILL)
+			c.Wait()
+		}
+	}
+}

@@ -7,6 +7,7 @@ otherwise, which the model retries). Proved in `Proof/os/OpenFileTruncSNW.lean`.
 -/
 module
 
+public import Spec.errors.ErrReadable
 public import Spec.os.OpenFileTruncSN
 public import GooseLang.Ext.Fs.NoErrRemoveSteps
 
@@ -43,7 +44,7 @@ abbrev os.OpenFile.specCreateTruncSncNW : Prop :=
         ((∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
-         ⌜err ≠ interface.nil ∧ f = null ∧ ¬ FsNoErrAt (child d b)⌝ ∗ fmtErrorOkOrNil err) }}
+         ⌜err ≠ interface.nil ∧ f = null ∧ ¬ FsNoErrAt (child d b)⌝ ∗ errReadableOrNil err) }}
 
 end spec
 

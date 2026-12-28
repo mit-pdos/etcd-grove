@@ -34,7 +34,7 @@ theorem leasingX_sessionc (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt) (q
       structFieldRef leasingKV go!"sessionc" lkv ↦{DFrac.own q.half} sc ∗ □ sessioncOk γ sc ∗
       (structFieldRef leasingKV go!"sessionc" lkv ↦{DFrac.own q.half} sc -∗ leasingX lkv γ st q) := by
   unfold leasingX leasingXBody
-  iintro ⟨%x, Hs, Hsc, Hl, %Hlast, Hn, #Hso, #Hsco⟩
+  iintro ⟨%x, Hs, Hsc, Hl, %Hlast, Hn, #Hso, #Hsco, Hm, %Hmok⟩
   iexists x.2.1
   iframe Hsc
   iframe #
@@ -42,7 +42,7 @@ theorem leasingX_sessionc (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt) (q
   iexists x
   iframe
   iframe #
-  ipureintro; exact Hlast
+  ipureintro; exact ⟨Hlast, Hmok⟩
 
 theorem leasingKV.waitSession.wp_proof : leasingKV.waitSession.spec (GF := GF) (hG := hG) := by
   intro lkv γ pfx ctx cs

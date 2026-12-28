@@ -49,14 +49,14 @@ theorem bootContract_stopped (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.con
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (w : DirImage) :
     MemberDir.bootContract (GF := GF) .solo R cfg U γ id N dir (.stopped w) ⊢
       (letI : MemStorReg GF := ⟨γ.reg⟩
-       iprop(bootstrapRestartContract cfg U γ id N dir ∗ ⌜cfg.AutoCompactionRetention' = W64 0⌝)) := by
+       iprop(bootstrapGracefulContract cfg U γ id N dir ∗ ⌜cfg.AutoCompactionRetention' = W64 0⌝)) := by
   unfold MemberDir.bootContract; exact .rfl
 
 theorem envOk_elim :
     MemberDir.envOk (GF := GF) ⊢
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ context.isClosedchanInit ∗
       ⌜EtcdVerifyOff (GF := GF) ∧ threadBound GF ≤ backend.rdPoolN ∧ receiptBound GF ≤ 2 ^ 48 ∧
-        apply.backendUnderQuota ∧ storage.diskOk⌝ := by
+        storage.diskOk⌝ := by
   unfold MemberDir.envOk; exact .rfl
 
 theorem kvMember_elim (ρ : ReqNames) (E₀ : apply.AEnv GF) :
@@ -131,7 +131,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro %Φ ⟨Henv, Hcfg, Hboot, Htok, Hdir, #Hsrl, Hids, Hkv, Hlease, Hauth, Hnet, HR⟩ HΦ
   icases envOk_elim $$ Henv with ⟨#Hpkg, #Hcci, %henv⟩
-  obtain ⟨Hvoff, Hbnd, Hrb, Hbuq, Hdisk⟩ := henv
+  obtain ⟨Hvoff, Hbnd, Hrb, Hdisk⟩ := henv
   iunfold MemberDir.cfgOk at Hcfg
   icases Hcfg with ⟨%hc1, %hc2, %hc3, %hc4, #Hfg, #Hlcp, #Hzlg, #Hcfgro⟩
   obtain ⟨Hbco, -, Hcbl, Hmrb, Hmto, Hrnc, Hmtc, Hmmap, Hfnc, Hdwd, -, Hfgp⟩ := hc1
@@ -140,7 +140,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   obtain ⟨HρRaft, Hrule, Hblen, HpU, HfU, HfC, HnmF⟩ := hc3
   obtain ⟨HrbN, Hbwb⟩ := hc4
   icases bootContract_stopped R cfg U γ id N dir w $$ Hboot with ⟨#Hboot, %Hret0⟩
-  ihave #HbootR := bootstrapAtR_of_restart cfg U γ id N dir w.σ w.i w.A w.D w.M $$ Hboot
+  ihave #HbootR := bootstrapAtR_of_graceful cfg U γ id N dir w.σ w.i w.A w.D w.M $$ Hboot
   icases srvMemberDir_solo_stopped γ ρ id cfg.DataDir' w $$ Hdir with ⟨%hd, Himg⟩
   obtain ⟨HrN, Hnsm⟩ := hd
   icases srvReqIds_elim ρ E₀ id $$ Hids with
@@ -167,7 +167,6 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
     iframe
     iframe %Hγn
     iframe %Hvoff
-    iframe %Hbuq
     iframe %Hdisk
     iframe %Hmmap
     iframe #
@@ -304,7 +303,7 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro %Φ ⟨Henv, Hcfg, Hboot, Htok, Hdir, #Hsrl, Hids, Hkv, Hlease, Hauth, Hnet, HR⟩ HΦ
   icases envOk_elim $$ Henv with ⟨#Hpkg, #Hcci, %henv⟩
-  obtain ⟨Hvoff, Hbnd, Hrb, Hbuq, Hdisk⟩ := henv
+  obtain ⟨Hvoff, Hbnd, Hrb, Hdisk⟩ := henv
   iunfold MemberDir.cfgOk at Hcfg
   icases Hcfg with ⟨%hc1, %hc2, %hc3, %hc4, #Hfg, #Hlcp, #Hzlg, #Hcfgro⟩
   obtain ⟨Hbco, Hbcf, Hcbl, Hmrb, Hmto, Hrnc, Hmtc, Hmmap, -, Hdwd, Hnsc, Hfgp⟩ := hc1
@@ -312,6 +311,7 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
   obtain ⟨HρRaft, Hrule, Hblen, HpU, HfU, HfC, HnmF⟩ := hc3
   obtain ⟨HrbN, Hbwb⟩ := hc4
   ihave #Hboot := bootContract_fresh R cfg U γ id N dir ctxs $$ Hboot
+  ihave #Hboot := bootstrapContractFAt_of true R cfg U γ id ctxs N dir $$ Hboot
   icases srvMemberDir_solo_fresh γ ρ id cfg.DataDir' ctxs $$ Hdir with ⟨Hareas, Hns, Hsd, Hrauth⟩
   ihave Hwdf := wal.bootRes_intro cfg cfg.DataDir' rfl Hdwd $$ Hareas
   ihave Hnboot := (raft.nodeStartAt_boot_iff γ.cl srvClusterN γ.vs id ctxs).1 $$ Hns
@@ -337,7 +337,6 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
     iframe %Hγn
     iframe %Hsloc
     iframe %Hvoff
-    iframe %Hbuq
     iframe %Hdisk
     iframe %Hmmap
     iframe #

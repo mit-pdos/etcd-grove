@@ -42,7 +42,7 @@ def hkvPath : GoString := go!"/members/hashkv"
 /-- **What the hashKV handler writes** (`hashKVHandler.ServeHTTP`) at its path, and its body there
 not streamed (see the file header). -/
 def hkvProtoOk (P : http.Proto GF) : Prop :=
-  protoAdmitsAt P hkvPath [W64 405, W64 400, W64 412, W64 200]
+  protoAdmitsAt P hkvPath [W64 405, W64 400, W64 412, W64 503, W64 200]
     [go!"Allow", go!"X-Etcd-Cluster-ID", go!"Content-Type"] ∧
   ∀ R : http.HReq, R.path = hkvPath → ¬ P.streamed R
 
@@ -85,14 +85,15 @@ theorem raftProto_resp_hkvAt (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (s
     (hp : R.path = hkvPath) (h403 : st ≠ W64 403) (h410 : st ≠ W64 410)
     (hl : w.length < 2 ^ 60) :
     (⌜st = W64 200⌝ → □ Rh.γn.hkv R w) ⊢ (raftProto Rh).resp R γk st w := by
-  show iprop(⌜st = W64 200⌝ → □ Rh.γn.hkv R w) ⊢ iprop(⌜raftRespOk R st w⌝ ∗
+  show iprop(⌜st = W64 200⌝ → □ Rh.γn.hkv R w) ⊢ iprop(⌜raftRespOk R st w ∧ raftLeaseAns Rh R st⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
     (⌜R.path = raftHkvPath ∧ st = W64 200⌝ → □ Rh.γn.hkv R w))
   iintro #Hk
   isplitr
   · ipureintro
-    refine ⟨fun _ => h403, h410, fun hm => ?_, fun hm => ?_, fun _ => hl,
-      fun h => absurd (hp.symm.trans h.2) (by unfold raftVersionPath hkvPath; decide)⟩
+    refine ⟨⟨fun _ => h403, h410, fun hm => ?_, fun hm => ?_, fun _ => hl,
+      fun h => absurd (hp.symm.trans h.2) (by unfold raftVersionPath hkvPath; decide)⟩,
+      fun h => absurd (hp.symm.trans h.2) (by unfold leaseInternalPath hkvPath; decide)⟩
     · exfalso
       have h2 := hm.2
       rw [hp] at h2

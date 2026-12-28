@@ -101,7 +101,9 @@ theorem EtcdServer.LeaseHandler.wp_proof
   ihave ⟨%et, %tm, #Het, #Htm⟩ := isServerReqM_cfgTicks ρ.kv.au s E ρ $$ Hreq
   ihave #Hlr0 := Hlr
   iunfold srvLessorRd at Hlr0
-  icases Hlr0 with ⟨%lp, #Hla, -⟩
+  icases Hlr0 with ⟨%lp, #Hla, #Hlri⟩
+  iunfold lease.lessorInv at Hlri
+  icases Hlri with ⟨-, -, -, #Hlrd⟩
   wp_auto
   -- `s.ApplyWaitCommit`
   ihave #Hwc : leasehttp.waitchOk (GF := GF)
@@ -143,10 +145,14 @@ theorem EtcdServer.LeaseHandler.wp_proof
     ihave Hlc : leaseCtx (GF := GF) false ctx cd $$ []
     · rw [leaseCtx_false]; iexact Hcx
     iapply wp_fupd
-    wp_apply (hTAP s E ρ γr γl et tm false ctx cd req (DFrac.own 1) v) $$ [Htk Hrd Hrq Hlc]
+    -- some lower bound of the lessor's history: the handler uses nothing of what the answer says at it
+    iapply fupd_wp
+    imod lease.lessorLb_get γl ⊤ (fun _ _ => CoPset.mem_full) $$ Hlrd with ⟨%m, #Hmlb⟩
+    imodintro
+    wp_apply (hTAP s E ρ γr γl et tm false ctx cd req (DFrac.own 1) v m) $$ [Htk Hrd Hrq Hlc]
       as %resp %err ⟨-, Hrd, Htk, Hrq, Hres⟩
     · iframe #; iframe Htk Hrd Hrq Hlc
-    icases Hres with (⟨%Herr, %x, Hx, %Hhn, %Hid, Hh, Hu, Hk⟩ | ⟨%Hn, #He⟩)
+    icases Hres with (⟨%Herr, %x, Hx, %Hhn, %Hid, Hh, Hu, Hk, -⟩ | ⟨%Hn, #He, -⟩)
     · imod leasehttp.ttlPrimaryResp_freeze resp x ⊤ $$ [Hx Hh Hu Hk] with ⟨%c, #Hro, %Hhd⟩
       · iframe
       imodintro

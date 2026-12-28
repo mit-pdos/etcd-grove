@@ -59,7 +59,8 @@ theorem v3rpc.maintenanceServer.Status.wp_proof
       (∃ o7 o8 : GoString,
         globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 7) o7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 8) o8) ∗
       (∃ o5 : GoString, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 5) o5) ∗
-      (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av)) $$ []
+      (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av) ∗
+      (∃ gs : GoString, globalAddr go_etcd_io.etcd.api.v3.version.GitSHA ↦□ gs)) $$ []
   · iapply isPkgInit_access $$ Pver
   icases Hvi with ⟨#HVer, -⟩
   ihave #Perr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
@@ -106,31 +107,34 @@ theorem v3rpc.maintenanceServer.Status.wp_proof
     unfold EtcdPb.hdrFields
     iframe #
   (try wp_auto)
+  -- the callees take the header's revision resource with `P`
+  ihave HP : iprop(A.revR ∗ P) $$ [HR HP]
+  · iframe
   wp_apply HLead $$ [] as %ld -
   (try wp_auto)
-  wp_apply Hci $$ [$HP] as %ci HP
+  wp_apply Hci $$ HP as %ci HP
   (try wp_auto)
-  wp_apply Hai $$ [$HP] as %ai HP
+  wp_apply Hai $$ HP as %ai HP
   (try wp_auto)
   wp_apply HTerm $$ [] as %tm -
   (try wp_auto)
-  wp_apply Hbe $$ [$HP] as %b1 ⟨HP, %be1, %Hb1, #Hsz1⟩
+  wp_apply Hbe $$ HP as %b1 ⟨HP, %be1, %Hb1, #Hsz1⟩
   subst b1
   iunfold v3rpc.beSizesOk at Hsz1
   icases Hsz1 with ⟨#HSize1, -⟩
   (try wp_auto)
   wp_apply HSize1 $$ [] as %dbs -
   (try wp_auto)
-  wp_apply Hbe $$ [$HP] as %b2 ⟨HP, %be2, %Hb2, #Hsz2⟩
+  wp_apply Hbe $$ HP as %b2 ⟨HP, %be2, %Hb2, #Hsz2⟩
   subst b2
   iunfold v3rpc.beSizesOk at Hsz2
   icases Hsz2 with ⟨-, #HSizeU⟩
   (try wp_auto)
   wp_apply HSizeU $$ [] as %dbu -
   (try wp_auto)
-  wp_apply Hlrn $$ [$HP] as %lrn ⟨HP, %HL⟩
+  wp_apply Hlrn $$ HP as %lrn ⟨HP, %HL⟩
   (try wp_auto)
-  wp_apply Hcfg $$ [$HP] as %cfg HP
+  wp_apply Hcfg $$ HP as %cfg HP
   (try wp_auto)
   -- the header's location, shadowed by the response's allocation
   rename_i hp
@@ -174,7 +178,7 @@ theorem v3rpc.maintenanceServer.Status.wp_proof
   wp_if_destruct
   all_goals (try wp_auto)
   -- `ms.vs.GetStorageVersion()`, its `String()` if not nil
-  all_goals wp_apply Hsv $$ [$HP] as %sv ⟨HP, Hsvr⟩
+  all_goals wp_apply Hsv $$ HP as %sv ⟨HP, Hsvr⟩
   all_goals (try wp_auto)
   all_goals wp_if_destruct
   all_goals icases Hsvr with (%Hsn | ⟨%Hsnn, %x, #Hx⟩)
@@ -184,7 +188,7 @@ theorem v3rpc.maintenanceServer.Status.wp_proof
   all_goals (try (wp_apply hVerStr))
   all_goals (try wp_auto)
   -- `ms.vs.GetDowngradeInfo()`, copied into a fresh `pb.DowngradeInfo` if not nil
-  all_goals wp_apply Hdg $$ [$HP] as %d ⟨HP, Hdr⟩
+  all_goals wp_apply Hdg $$ HP as %d ⟨HP, Hdr⟩
   all_goals (try wp_auto)
   all_goals wp_if_destruct
   all_goals icases Hdr with (%Hdnl | ⟨%tv, %en, Hd, %Hen⟩)
@@ -226,7 +230,7 @@ theorem v3rpc.maintenanceServer.Status.wp_proof
     wp_apply wp_slice_append $$ [$Hes $Hcap $Hsl1] as %es1 ⟨Hes, Hcap, -⟩
     (try wp_auto)))
   -- `for _, a := range ms.a.Alarms() { resp.Errors = append(resp.Errors, a.String()) }`
-  all_goals wp_apply Hal $$ [$HP] as %asl ⟨HP, %ps, %dqa, Hasl, #Hstr⟩
+  all_goals wp_apply Hal $$ HP as %asl ⟨HP, %ps, %dqa, Hasl, #Hstr⟩
   all_goals (try wp_auto)
   all_goals ihave %Hsll := ownSlice_len $$ Hasl
   all_goals (repeat (irename : ("_" ∷ True : IProp GF) => Htriv; iclear Htriv))
@@ -297,6 +301,7 @@ theorem v3rpc.maintenanceServer.Status.wp_proof
     imod ownSlice_persist es _ errs $$ Hes with #Hes
     imodintro
     iapply HΦ
+    icases HP with ⟨HR, HP⟩
     iframe HR HP
     isplitr
     · ipureintro; rfl

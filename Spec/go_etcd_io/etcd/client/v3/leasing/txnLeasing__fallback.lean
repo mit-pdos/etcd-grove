@@ -24,7 +24,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 
 /-- **`txn.fallback(ops)`**: for each operation that is not a get, a get of its lease keys
-(`OpGet(pfx ++ key, WithRange(pfx ++ end))`): gets a transaction can run. -/
+(`OpGet(pfx ++ key, WithRange(pfx ++ end))`): gets a transaction can run. Each is a get of lease keys
+(`leaseKeysGet`). -/
 abbrev txnLeasing.fallback.spec : Prop :=
   ∀ (txn lkv : Loc) (γ : LeasingNames) (pfx : GoString) (dq : DFrac) (sl : GoSlice)
     (os : List OpFull),
@@ -32,7 +33,8 @@ abbrev txnLeasing.fallback.spec : Prop :=
     (App (Val (txn @!! go.GoType.PointerType txnLeasing.ty @!! go!"fallback")) (Val #sl))
   {{ (fb : GoSlice), RET #fb; structFieldRef txnLeasing go!"lkv" txn ↦{dq} lkv ∗
       ∃ fos : List OpFull, opsAt fb fos ∗ ⌜(∀ o ∈ fos, txnOpOf o = some (.get o)) ∧
-        fos.length ≤ os.length ∧ ∀ f ∈ fos, guardOf pfx os f.key f.base.rangeEnd f.val⌝ }}
+        fos.length ≤ os.length ∧ (∀ f ∈ fos, guardOf pfx os f.key f.base.rangeEnd f.val) ∧
+        ∀ f ∈ fos, ∃ k e, f = leaseKeysGet pfx k e⌝ }}
 
 end spec
 

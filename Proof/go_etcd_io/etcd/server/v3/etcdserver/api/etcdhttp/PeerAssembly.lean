@@ -203,15 +203,15 @@ theorem http.exactPat_of_muxRoute (pats : List GoString) (R : http.HReq) (pat : 
 /-- **The raft member's protocol admits what the peer mux itself writes**: Go's `404` and redirect bodies are
 not JSON arrays (`membersBodyOk_notFound`, `membersElemsOk_redir`, ...), so even at `GET /members` they meet
 raft's `/members` clause (nor JSON objects, so they meet its `/version` clause); neither status is `200`, `403` or `410`; no header but `Location`. -/
-theorem etcdhttp.peerMuxAnsOk_raft (Rh : RaftHttp GF) : etcdhttp.peerMuxAnsOk (raftProto Rh) := by
+theorem etcdhttp.peerMuxAnsOk_raft (Rh : RaftHttp GF) (hlans : Rh.γn.N.lans) : etcdhttp.peerMuxAnsOk (raftProto Rh) := by
   refine ⟨fun R γk => ?_, fun R γk w hw hn => ?_, fun _ => verHdrOk_nil,
     fun _ loc => verHdrOk_set _ _ _ (by decide) verHdrOk_nil⟩
   · iapply raftProto_resp_of' <;> first | decide |
       exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩ | exact fun _ => http.notFoundBody_len |
-      exact fun _ => versionsBodyOk_notFound
+      exact fun _ => versionsBodyOk_notFound | exact fun _ _ => hlans
   · iapply raftProto_resp_of' <;> first | decide |
       exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩ | exact fun hp => absurd hp hn |
-      exact fun _ => versionsBodyOk_redir w hw
+      exact fun _ => versionsBodyOk_redir w hw | exact raftLeaseAns_of_ne _ _ _ (by decide) (by decide)
 
 /-- **The raft member's protocol admits the `/version` handler's answers** (as `dgProtoOk_raft`): at `verPath`
 (neither `/raft`, the snapshot path, `/members`, `/leases/internal` nor under the stream prefix) every status but
@@ -222,7 +222,9 @@ theorem etcdhttp.verProtoOk_raft (Rh : RaftHttp GF) : etcdhttp.verProtoOk (raftP
       intro h; subst h; simp at hst
     have h410 : st ≠ W64 410 := by
       intro h; subst h; simp at hst
-    refine raftProto_resp_intro' Rh R γk st w ?_ (fun h => absurd (hp.symm.trans h) (by unfold raftHkvPath etcdhttp.verPath; decide)) ?_
+    refine raftProto_resp_intro' Rh R γk st w ?_
+      (fun h => absurd (hp.symm.trans h.2) (by unfold leaseInternalPath etcdhttp.verPath; decide))
+      (fun h => absurd (hp.symm.trans h) (by unfold raftHkvPath etcdhttp.verPath; decide)) ?_
     · skip
       refine ⟨fun _ => h403, h410, fun hm => ?_, fun hm => ?_,
         fun h => absurd (hp.symm.trans h) (by unfold raftHkvPath etcdhttp.verPath; decide), fun _ => hw⟩

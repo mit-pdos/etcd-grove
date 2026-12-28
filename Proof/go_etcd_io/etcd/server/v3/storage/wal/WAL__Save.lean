@@ -198,8 +198,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       iright
       iright
       iframe Hw
-      ipureintro
-      exact ⟨by simp, hbig⟩
+      isplitr
+      · ipureintro
+        exact ⟨by simp, hbig⟩
+      iapply (wal.errVar_readable _ (GoInterface.ok eb)); iframe Hbl Heb
     · wp_for_post
       iframe
       iexists j + W64 1, _, _
@@ -427,7 +429,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       (hsz e (List.mem_of_getElem? he)) hlast hrec hsat) $$ [Hh]
       as %err Hres
     · iframe Harea Hh Hel
-    icases Hres with (⟨%herr, %out', %pend', %sz', Hh, %hlen'⟩ | %herr)
+    icases Hres with (⟨%herr, %out', %pend', %sz', Hh, %hlen'⟩ | ⟨%herr, #Hrd⟩)
     · subst herr
       (try wp_auto)
       wp_for_post
@@ -476,7 +478,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       ∃ hc2 : WalHS, walHandleIn P Mr w dir hc2 TailMetaW ∗
         ⌜SaveFin h hs es hc2⌝) ∨
       (⌜v = returnVal #()⌝ ∗ w_ptr ↦ w ∗ ∃ err : GoInterface, «$res0_ptr» ↦ err ∗
-        ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝))) at next
+        ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ errReadable err))) at next
     with [Hh st w «$res0»]
   · (try wp_auto)
     wp_if_destruct
@@ -530,7 +532,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       wp_apply (walCov_encodeState P Mr wp_encodeState wp_encodeStateNE R jr r w dir hc hp2 _
           hpre.1 hpre.2.1 hpre.2.2 hsat) $$ [Hh] as %err Hres
       · iframe Harea Hh Hst2; ipureintro; exact hp2n
-      icases Hres with (⟨%herr, %out', %pend', %sz', Hh, %hlen'⟩ | %herr)
+      icases Hres with (⟨%herr, %out', %pend', %sz', Hh, %hlen'⟩ | ⟨%herr, #Hrd⟩)
       · subst herr
         (try wp_auto)
         ileft
@@ -549,7 +551,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
         isplitr
         · ipureintro; rfl
         iframe w
-        iexists _; iframe «$res0»; ipureintro; exact herr
+        iexists _; iframe «$res0» Hrd; ipureintro; exact herr
     · -- no entries: `saveState(st)`, `st` not empty
       have hes : es = [] := by
         have h1 : sl.len = W64 0 := by word
@@ -562,7 +564,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       wp_apply (walCov_saveState P Mr wp_saveState wp_saveStateNE R jr r w dir hc hp' hs
         (fun _ => hpre) hsat) $$ [Hh] as %err Hres
       · iframe Harea Hh Hhs'; ipureintro; exact hp'n
-      icases Hres with (⟨⟨%herr, %hse'⟩, Hh⟩ | ⟨⟨%herr, %-⟩, %out', %pend', %sz', Hh, %hlen'⟩ | %herr)
+      icases Hres with (⟨⟨%herr, %hse'⟩, Hh⟩ | ⟨⟨%herr, %-⟩, %out', %pend', %sz', Hh, %hlen'⟩ | ⟨%herr, #Hrd⟩)
       · exact absurd hse' hse
       · subst herr
         (try wp_auto)
@@ -584,8 +586,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
         isplitr
         · ipureintro; rfl
         iframe w
-        iexists _; iframe «$res0»; ipureintro; exact herr
-  iintro (⟨%Hv, w, ⟨%e0, «$res0»⟩, %hc2, Hh, %hf2⟩ | ⟨%Hv, w, %err, «$res0», %herr⟩)
+        iexists _; iframe «$res0» Hrd; ipureintro; exact herr
+  iintro (⟨%Hv, w, ⟨%e0, «$res0»⟩, %hc2, Hh, %hf2⟩ | ⟨%Hv, w, %err, «$res0», %herr, #Hrd⟩)
   rotate_left
   · subst Hv
     have hq1 : q = 1 := hq.resolve_left (herr).2
@@ -662,7 +664,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       iframe Hw Hpost
     · wp_apply (walCov_sync P Mr wp_sync wp_syncNE R jr r w dir hc2 hf.rest hsat) $$ [Hh] as %err Hres
       · iframe Harea Hh
-      icases Hres with (⟨%herr, Hh, #Hsyn⟩ | %herr)
+      icases Hres with (⟨%herr, Hh, #Hsyn⟩ | ⟨%herr, #Hrd⟩)
       · subst herr
         ihave Hh := walHandleIn_win P Mr w dir _ $$ Hh
         ihave ⟨Hhdl, Hpost⟩ := save_post (Sio := Sio) P Mr w dir γ hs es Q h

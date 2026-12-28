@@ -216,7 +216,7 @@ theorem wal.Create.wp_proofOffline [HasExt reflectExt] (Mr : WalMarshal) (lg : L
       OsFile.ofDisk]) (by simp)
     (by simp) (by decide) (by decide)
     (fun _ => by simp [Fs.newMeta, initMeta, newFile, OsFile.ofBytes, OsFile.ofDisk])
-    $$ [$Hf $Hoff $Hfd $Hm] as %perr ⟨Hf, Hoff, Hfd, Hpa⟩
+    $$ [$Hf $Hoff $Hfd $Hm] as %perr ⟨Hf, Hoff, Hfd, -, Hpa⟩
   · iframe #
   simp only [preallocPost, ite_true]
   icases Hpa with ⟨%wsz, %hwsz, Hpa⟩
@@ -295,7 +295,7 @@ theorem wal.Create.wp_proofOffline [HasExt reflectExt] (Mr : WalMarshal) (lg : L
     $$ [HwsP] [encoder Henc HW0'] as %serr1 ⟨%pend1, Hencf, Henc, Hr1⟩
   · iexact HwsP
   · iframe; iframe #
-  icases Hr1 with (⟨%ys1, ⟨%he1, %hys1⟩, HW1⟩ | ⟨%a1, %b1, ⟨%he1, -, -⟩, -, %hw1⟩)
+  icases Hr1 with (⟨%ys1, ⟨%he1, %hys1⟩, HW1⟩ | ⟨%a1, %b1, ⟨%he1, -, -⟩, -, -, %hw1⟩)
   rotate_left
   · exact absurd hNI hw1
   subst he1
@@ -332,7 +332,7 @@ theorem wal.Create.wp_proofOffline [HasExt reflectExt] (Mr : WalMarshal) (lg : L
       · ipureintro; exact hmp
       iexact Hmd
     · ipureintro; trivial
-  icases Hr2 with (⟨%ys2, ⟨%he2, %hys2⟩, HW2⟩ | ⟨%a2, %b2, ⟨%he2, -, -⟩, -, %hw2⟩)
+  icases Hr2 with (⟨%ys2, ⟨%he2, %hys2⟩, HW2⟩ | ⟨%a2, %b2, ⟨%he2, -, -⟩, -, -, %hw2⟩)
   rotate_left
   · exact absurd hNI hw2
   subst he2

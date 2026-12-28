@@ -873,6 +873,7 @@ noncomputable def Coordinator.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Coordinator.ty go!"version"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Coordinator.ty)))) (Var "cdr")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Coordinator.ty go!"version"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Coordinator.ty)))) (Var "cdr"))))
   (Let "version" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -913,7 +914,7 @@ noncomputable def Coordinator.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "version") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef Coordinator.ty go!"version"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Coordinator.ty)))) (Var "cdr"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Coordinator.ty go!"version"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Coordinator.ty)))) (Var "cdr")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1)))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Coordinator.ty go!"version"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Coordinator.ty)))) (Var "cdr")))) (App (Val (GoInstruction (GoUnOp GoComplement go.uint64))) (Val #(W64 0))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrVersions))) (Val #())))

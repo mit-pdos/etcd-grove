@@ -5,6 +5,7 @@ on), the empty `Write` (`os.File.Write.wp_empty`) and `Close`: `Proof/os/WriteFi
 -/
 module
 
+public import Proof.errors.OsErr
 public import Spec.os.WriteFileN
 public import Spec.os.File__Close
 public import Proof.os.OffLong
@@ -27,11 +28,15 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions]
 
-theorem os.WriteFile.wp_proofEmptySncN (wp_Open : os.OpenFile.specCreateTruncSncN (GF := GF) (hG := hG))
-    (wp_Close : os.File.Close.spec (GF := GF) (hG := hG)) :
-    os.WriteFile.specEmptySncN (GF := GF) (hG := hG) := by
+/-- `wp_proofEmptySncN` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem os.WriteFile.wp_proofEmptySncNErr (E : GoInterface → IProp GF) [OsErr E] (wp_Open : os.OpenFile.specCreateTruncSncNErr E (GF := GF) (hG := hG))
+    (wp_Close : os.File.Close.specErr E (GF := GF) (hG := hG)) :
+    os.WriteFile.specEmptySncNErr E (GF := GF) (hG := hG) := by
   intro d b sl dqs perm R j N dq h q r qc Q hb hbN hnone hqr hpm
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm, Hn, Hau, Hsl⟩
+  ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
+  · iPkgInit
+  ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   wp_auto
   wp_apply wp_Open d b (W64 1 ||| W64 64 ||| W64 512) perm R j N dq h q r qc Q
       (by simp only [OpenFlagsOk, O_CREAT, O_TRUNC, O_CLOEXEC]; decide) (by decide) (by decide)
@@ -42,7 +47,7 @@ theorem os.WriteFile.wp_proofEmptySncN (wp_Open : os.OpenFile.specCreateTruncSnc
   icases Hr with (⟨%fd, %i, ⟨%herr, %hfd, %hio⟩, Hf, Ho, Hfd⟩ | ⟨%herr, #Hfe⟩)
   · subst herr
     wp_auto
-    wp_apply os.File.Write.wp_empty f fd (child d b) (DFrac.own 1) sl dqs (W64 0) hfd
+    wp_apply os.File.Write.wp_emptyErr E f fd (child d b) (DFrac.own 1) sl dqs (W64 0) hfd
       $$ [Hf Ho Hsl] as %n %e ⟨-, Hf, Ho, Hsl, #He⟩
     · iframe; try iframe #
     have hsome : o.isSome = true := by
@@ -52,7 +57,7 @@ theorem os.WriteFile.wp_proofEmptySncN (wp_Open : os.OpenFile.specCreateTruncSnc
     wp_apply wp_Close f fd (child d b) _ $$ [Hf Hfd] as %e1 ⟨-, -, #He1⟩
     · iframe; isplitr; iassumption; iapply lockToks_unlocked <;> rfl
     cases e1 <;> cases e <;> wp_auto <;>
-      (iapply HΦ; isplitr; (· first | iexact He | iexact He1 | iapply fmtErrorOkOrNil_nil);
+      (iapply HΦ; isplitr; (· first | iexact He | iexact He1 | iapply errOrNil_nil E);
         iframe; ipureintro; intro _; exact hsome)
   · obtain ⟨herr, rfl⟩ := herr
     cases err with
@@ -64,6 +69,12 @@ theorem os.WriteFile.wp_proofEmptySncN (wp_Open : os.OpenFile.specCreateTruncSnc
       · iexact Hfe
       iframe
       ipureintro; intro hc; cases hc
+
+theorem os.WriteFile.wp_proofEmptySncN
+    (wp_Open : os.OpenFile.specCreateTruncSncNErr (fmtErrorOk (GF := GF) (hG := hG)) (GF := GF) (hG := hG))
+    (wp_Close : os.File.Close.spec (GF := GF) (hG := hG)) :
+    os.WriteFile.specEmptySncN (GF := GF) (hG := hG) :=
+  os.WriteFile.wp_proofEmptySncNErr (fmtErrorOk (GF := GF) (hG := hG)) wp_Open wp_Close
 
 end proof
 

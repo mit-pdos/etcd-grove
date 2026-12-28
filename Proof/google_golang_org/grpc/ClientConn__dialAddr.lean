@@ -59,7 +59,7 @@ theorem grpc.ClientConn.dialAddr.wp_proof
   iunfold grpcConnCore at Hc2
   icases Hc2 with ⟨%t, %pt, %au, %d, %rb, %ctx, %cancel, %csm, %kp, %pcs, %S, #Ht, #Hpt, #Hau, #Hd,
     #Hrb, #Hctx, #Hcancel, #Hcsm, #Hkp, %Hics, #Hdopts, #Hpcs, #Hcreds, #Hpin, #Hbld, #HcsmOk,
-    #HidleMu, #HmuInv, #Hlce, #HctxOk, #Hpkg⟩
+    #HidleMu, #HmuInv, #Hlce, #HctxOk, #Hpkg, -⟩
   obtain ⟨-, -, hcreds, hbundle, hdialer, -⟩ := Hics
   ihave #Hgi : (_root_.Perennial.go_etcd_io.etcd.cache.v3.grpcInit (hG := hG) : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -188,7 +188,7 @@ theorem grpc.ClientConn.dialAddr.wp_proof
       iunfold context.isContext at Hcctx
       iunfold context.isContextDef at Hcctx
       icases Hcctx with ⟨#HDeadline, -⟩
-      wp_apply HDeadline
+      wp_apply HDeadline as %tdl -
       (try wp_auto)
       wp_apply wp_SetReadDeadline tc cn false addr.Addr' la ra _
           (fun _ => iprop(∃ b, rdlTok (Gg := hG.goose_globalGS) cn false b)) $$ [Hrdl]

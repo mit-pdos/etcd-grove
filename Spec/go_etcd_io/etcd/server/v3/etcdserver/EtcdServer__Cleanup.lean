@@ -7,6 +7,7 @@ the compactor. Lean-first (no Rocq counterpart); `notes/restart-plan.md`, "R2b-3
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRun
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRO
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
@@ -58,36 +59,42 @@ close each of what it closes (`server.go`'s `Cleanup`; each field's `nil` check 
   `backend.Close`, whose post `Cleanup`
   passes on (the data `D` the stop's commit left, what the
   stopped batch lock held at it, `bStopView`, and the file holding `D`, or bbolt's close error);
-* (2026-12-05, `/version`'s item 1, option B, coordinator-E #85 7434609142) the server's whole live flag `γlv` at
+* (2026-12-05, `/version`'s item 1, option B, coordinator-E #85 7434609142) the server's live flag `γlv` at
   `false`: under `bemu`'s write side `Cleanup` takes `bemuP`'s open share of `d` (refuting its closed case by the
   flag), which the census update takes too (a pool share of `d`'s open token, `bkRPool_intro`'s freed one), and,
   once `d` is closed, flips the flag to `true` for good and leaves `bemuP`'s closed case, which no reader holding a
   part of the flag at `false` can meet; the flag is not given back;
+* (#102 item 6, 2026-12-27) every reader token of the store (`mvccReaderN`) and the whole live flag: the caller's, which
+  has collected the requests' (`srvReqRd_collect`, after `s.wg.Wait()`; before `Start` nothing was lent). And the
+  auth store's closer turns `K` into `K'`, which the census update takes (with auth on, the currency of the auth store's
+  backend, with which the readers it keeps come home) and turns into the caller's `Z`;
 * the compactor (`s.compactor`), nil or with its contract (`compactorOk`, whose `Stop` needs
   nothing). -/
 abbrev EtcdServer.Cleanup.spec : Prop :=
   ∀ (s lp : Loc) (kv : GoInterface) (γ : mvcc.api.MvccName) (q : Qp) (Pkm : IProp GF) (stl : Loc)
-    (K : IProp GF) (γbe γlv : GName) (d : mvcc.KBReal) (dq : DFrac) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (Hk : backend.Data → IProp GF) (Pkh Sv : IProp GF) (cp : GoInterface)
+    (K K' Z : IProp GF) (γbe γlv : GName) (d : mvcc.KBReal) (dq : DFrac) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (Hk : backend.Data → IProp GF) (Pkh Sv : IProp GF) (cp : GoInterface)
     (X Y : IProp GF) (tg : Option Fs.Ino),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp ∗
       srvKVAddr s ↦□ kv ∗ mvcc.api.isMvcc kv γ ∗ mvcc.api.mvccOpen γ ∗
       mvcc.api.mvccReaders γ mvcc.api.mvccReaderN ∗
       mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm ∗
-      srvAuthStoreAddr s ↦□ auth.authIface stl ∗ authCloser stl K ∗ K ∗
+      srvAuthStoreAddr s ↦□ auth.authIface stl ∗ authCloser stl K K' ∗ K ∗
       srvBemuReaderAt s γbe γlv ∗ srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
       dghostVar γbe dq (bkKey d) ∗ dghostVar γlv (DFrac.own 1) false ∗
       -- (D11 (b) layer 2, ledger 2026-12-11 "the backend's commit chain") at the stop request's held resources
       -- `Pkh Sv` (`backend.Close.spec`'s)
       backend.isBackendS d.γB d.P W Pk Pkh Sv d.be Pr Hk ∗ backend.isStopChansM d.γB d.P W Pk d.be tg Pr ∗
-      (mvcc.api.mvccClosed γ ∗ mvcc.api.mvccReaders γ mvcc.api.mvccReaderN ∗
+      -- (#102 item 6, 2026-12-24) the census runs with the live flag `true` for good, set under `bemu`: what was lent to
+      -- the requests' reads is back (`srvEpochOpen_stop`)
+      (K' ∗ dghostVar γlv DFrac.discard true ∗ mvcc.api.mvccClosed γ ∗ mvcc.api.mvccReaders γ mvcc.api.mvccReaderN ∗
         mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm ∗ backend.bOpen d.γB backend.rdOpen ={⊤}=∗
-        backend.bOpen d.γB 1 ∗ mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm) ∗
+        backend.bOpen d.γB 1 ∗ mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm ∗ Z) ∗
       -- (2026-11-04, R2b-3d stage 3) a request `X ⇒ Y` of the backend's stop commit
       X ∗ backend.commitReq d.γB d.P Pk Pkh Sv d.be X Y Pr Hk ∗
       srvCompactorAddr s ↦□ cp ∗ compactorOk cp }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Cleanup")) (Val #()))
-  {{ RET #(); K ∗ mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm ∗
+  {{ RET #(); Z ∗ mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm ∗
       srvBemuReaderAt s γbe γlv ∗ srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
       dghostVar γbe dq (bkKey d) ∗ Y ∗
       ∃ D : backend.Data, backend.bStopView d.γB d.P W Pk D ∗

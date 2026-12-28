@@ -5,6 +5,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Base
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MigrateDefs
 public import Spec.fmt.ErrorOk
@@ -35,6 +36,24 @@ abbrev schema.schemaChangesForVersion.spec : Prop :=
     (App (App (Val (@! schemaChangesForVersion)) (Val #v)) (Val #isUpgrade))
   {{ (cs : GoSlice) (err : GoInterface), RET (PairV #cs #err); scSlice cs ∗ fmtErrorOkOrNil err ∗
       ⌜err = GoInterface.nil → scKey (go_etcd_io.etcd.api.v3.version.verOf v.major' (if isUpgrade then v.minor' + W64 1 else v.minor') go!"")⌝ }}
+
+/-- `spec` with the error `nil` or one `Er` holds of (`Spec/errors/ErrOf.lean`) (p2-su-err). -/
+abbrev schema.schemaChangesForVersion.specErr (Er : GoInterface → IProp GF) : Prop :=
+  ∀ (v : github_com.Masterminds.semver.v3.Version) (isUpgrade : Bool),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema }}
+    (App (App (Val (@! schemaChangesForVersion)) (Val #v)) (Val #isUpgrade))
+  {{ (cs : GoSlice) (err : GoInterface), RET (PairV #cs #err); scSlice cs ∗ errOrNil Er err ∗
+      ⌜err = GoInterface.nil → scKey (go_etcd_io.etcd.api.v3.version.verOf v.major' (if isUpgrade then v.minor' + W64 1 else v.minor') go!"")⌝ }}
+
+/-- At `errNe`, the variant says no more than `spec`. -/
+theorem schema.schemaChangesForVersion.specErr_errNe (h : schema.schemaChangesForVersion.spec (GF := GF) (hG := hG)) :
+    schema.schemaChangesForVersion.specErr errNe (GF := GF) (hG := hG) := by
+  intro v isUpgrade
+  iintro %Φ Hpre HΦ
+  wp_apply (h v isUpgrade) $$ Hpre as %cs %err ⟨H, -, Hk⟩
+  iapply HΦ
+  iframe H Hk
+  iapply errOrNil_errNe
 
 end spec
 

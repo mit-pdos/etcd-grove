@@ -1,6 +1,7 @@
 /-
-**`bootstrap(cfg)` at a restart: a data directory that holds a stopped member's image** (the interim
-axiom `bootstrap.wp_proofRestart`'s statement, 2026-11-27). Lean-first.
+**`bootstrap(cfg)` at a restart: a data directory that holds a stopped member's image** (2026-11-27; until 2026-12-28
+the statement of the interim axiom `bootstrap.wp_proofRestart`, retired: the restarts of the closed theorems are graceful
+stops', `bootstrap.specRestartGraceful`, proved). Lean-first.
 
 Until 2026-11-27 the closed single-process theorem took this contract as an Iris premise
 (`etcdstart.bootPremiseR`, `bootstrapRestartContract` at every configuration of the stopped member, in
@@ -27,7 +28,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootHttpQ
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestartGraceful
 
 @[expose] public section
 
@@ -67,20 +68,26 @@ abbrev bootstrap.specRestart (Prt : GoInterface → IProp GF := transport.peerRt
 
 /-- (AR-10 graceful, 2026-12-04) **`bootstrap.specRestart` as the server's link proves it** (`wp_bootstrapRestartContract`,
 from the core's two cases at the files maybe torn, `bootstrapRestartContract_of_core`): the same statement, under a name
-of its own so that the linked theorem and the axiom `bootstrap.wp_proofRestart` do not clash. -/
+of its own (from when the axiom `bootstrap.wp_proofRestart`, retired 2026-12-28, stated `bootstrap.specRestart`). -/
 abbrev bootstrap.specRestartContract : Prop := bootstrap.specRestart (GF := GF) (hG := hG)
 
-/-- **`bootstrap.specRestart` for every reading of the HTTP boundary's predicates** (etcd-grove#94 pinH, interp-reach,
-2026-12-16; ledger of that date, "bootstrap axioms over `Q`"; `bootstrap.specOneQ`'s docstring): at every `Q` with
-`bootstrap.rtQ Q`, the restart contract with the round tripper's `transport.peerRtOkP Q`. The interim axiom
-`bootstrap.wp_proofRestart`'s statement; at `Q := httpPredsLit` it is `bootstrap.specRestart`
-(`bootstrap.wp_restartLit`). True of Go for every such `Q`: a restart (a WAL present) bootstraps the cluster from
-the WAL (`bootstrapClusterWithWAL`), sending nothing on its round tripper, which it only stores.
-(#94 pin32 G3, 2026-12-17) The `Prt` slot is marked `callerSupplied`, as in `bootstrap.specOneQ`: the hypothesis
-`bootstrap.rtQ Q`'s round-tripper fact, passed through unchanged. -/
-abbrev bootstrap.specRestartQ : Prop :=
-  ∀ Q : http.HttpPreds GF, bootstrap.rtQ (GF := GF) (hG := hG) Q →
-    bootstrap.specRestart (GF := GF) (hG := hG) (Prt := fun rt => callerSupplied (transport.peerRtOkP Q rt))
+/-- (2026-12-28) **`bootstrap(cfg)` at a graceful restart**: `bootstrap.specRestart`'s premises give
+`bootstrapGracefulContract` (`InvRestartGraceful.lean`: the files not torn, the read mode `true`), what `NewServer.specR`
+takes. Linked as `wp_bootstrapRestartGraceful`, nothing pending: the snapshot directory's clean at its open handle
+(`bootstrapSnapDirCleanOpen.spec`) pins the directory again from every share of it (`snapDirAll`), which the stop gave back. -/
+abbrev bootstrap.specRestartGraceful : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat),
+  cfg.UnsafeNoFsync' = false → bootGo.idRaftOk cfg U → bootGo.urlsNe U →
+  bootGo.bootURLsPlain U →
+  crypto.fips140.GodebugFips140Off → bootGo.initMapOk U cfg.InitialClusterToken' →
+  γ.vs = bootGo.ps U cfg.InitialClusterToken' →
+  (∃ bl : List LogEntry, BootLog (bootGo.ps U cfg.InitialClusterToken')
+    (bootGo.ctxs U cfg.InitialClusterToken') bl ∧ γ.boot = LogEntry.toEntries bl 0) →
+  memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
+  bootGo.id cfg U ∈ bootGo.ps U cfg.InitialClusterToken' →
+  isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
+    bootstrapGracefulContract cfg U γ (bootGo.id cfg U) N (bootGo.dir U cfg.InitialClusterToken')
 
 end spec
 

@@ -189,7 +189,7 @@ txnReadWrite__DeleteRange:
 # The watchable store (watchable_store.go, watchable_store_txn.go), unit 3a: the write path
 # (the wrapper's End seals the revision, notifies under the store's lock, then commits), the
 # registration and cancellation, the progress calls, see InvWatchStore.lean, InvWatchFrac.lean,
-# WatchClose.lean; `verify.Verify` is proved over `os.Getenv`'s and `strings.ToLower`'s trust-boundary specs.
+# WatchClose.lean; `verify.Verify` is proved over `os.Getenv`'s and `strings.ToLower`'s specs.
 os_Getenv: syscall_Getenv
 syscall_Getenv: syscall_envGet =_root_.Perennial.internal.gomodel.wp_Choose
 syscall_envGet:
@@ -203,7 +203,7 @@ watchableStore__addVictim:
 watcher__send: verify_Verify
 watchableStore__watch: watcherGroup__add watchableStore__cancelWatcher
 watchableStore__cancelWatcher: watcherGroup__delete
-watchableStore__rev: traceutil_TODO store__Read storeTxnCommon__Rev metricsTxnWrite__End
+watchableStore__rev: traceutil_TODO store__Read storeTxnCommon__Rev metricsTxnWrite__End store__Read+Bare metricsTxnWrite__Rev+Bare metricsTxnWrite__End+Bare
 watchableStore__progressIfSync: watchableStore__rev watcher__send
 watchableStore__progress: watchableStore__progressIfSync
 watchableStore__progressAll: watchableStore__progressIfSync

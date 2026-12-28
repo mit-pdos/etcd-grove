@@ -89,10 +89,6 @@ theorem srvRevokeLevels_of_max {m : Nat} (h : threadBound GF = max m srvLevelK) 
     srvRevokeLevels (GF := GF) :=
   srvRevokeLevels_of_srvLevels (srvLevels_of_max h)
 
-/-- The copies in each of the revocation's pools: one fewer than the server's thread bound's limit
-(`threadBound GF ≤ backend.rdPoolN`, `isServerBuilt`'s `%Hbound`), what `threadPool.initL` needs. -/
-@[word_unfold] def srvRevokePoolN : Nat := backend.rdPoolN - 1
-
 /-- The outer pool's namespace. -/
 def srvRevokeOuterN : Namespace := nroot .@ "srvRevokeOuter"
 /-- The inner pool's namespace. -/

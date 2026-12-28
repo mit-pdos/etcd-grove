@@ -7,6 +7,11 @@ public import Perennial.Proof.errors.Base
 public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.io.Base
 public import SpecPlan.Spec.PkgInit.os
+public import Perennial.Proof.runtime.Base
+public import Perennial.Proof.slices.Base
+public import Perennial.Proof.strconv.Base
+public import Perennial.Proof.strings.Base
+public import Perennial.Proof.time.Base
 
 @[expose] public section
 noncomputable section

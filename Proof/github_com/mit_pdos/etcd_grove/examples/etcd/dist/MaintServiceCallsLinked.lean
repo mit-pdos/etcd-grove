@@ -46,7 +46,7 @@ theorem etcd_dist_client.wp_RunMaint_at
 /-- The registration callback is proved from the running member. The
 caller supplies the lease contracts appropriate to this deployment,
 the GET protocol facts, and the backend's call contract. -/
-theorem etcd_dist.Serve_dist.wp_Serve_maintenance
+theorem etcd_dist.Serve_dist.wp_Serve_maintenance_with
     [ExtSemantics netExt] [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [_root_.Perennial.net.Assumptions] [ErrorStringLeaf]
     [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] [π : NetProtoGS]
@@ -55,27 +55,30 @@ theorem etcd_dist.Serve_dist.wp_Serve_maintenance
     (Γ : DistView) (wl : Option KVWl) (γn : NetNames GF)
     (hauth : Γ.auth = false) (hau : ρ.kv.au = false)
     (hk : kvCongr ρ.rd.kv Γ.kv) (HL : srvLevels (GF := GF))
-    (Hms : v3rpc.ServerMethodSets) (Hbuq : apply.backendUnderQuota) (Hfit : grpcRepliesFit)
+    (Hms : v3rpc.ServerMethodSets) (Hfit : grpcRepliesFit)
     (L : IProp GF) [Persistent L] (leaseEntries : ServesLeaseAt s E ρ Γ mid L)
     (kaReady : KaReadyAt s E Γ L)
     (γ : ServerRaftNames) (hm : v3rpc.memberOf γ Γ.kv ρ.rd)
     (hc : apply.chainCompacts ρ.rd.kv.ch0 = true)
-    (hprop : alarmListProposable s E ρ) (happly : alarmListApplied E ρ) (fl : Nat → IProp GF) :
+    (fl : Nat → IProp GF) (Svc : GrpcSvc GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk cfg.Logger' ∗
       ⌜(cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
         cfg.WatchProgressNotifyInterval' = 0 ∧ E.authMode ≠ .any ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
-      etcdAddrAtMaintW (Gg := hG.goose_globalGS) (π := π) a Γ wl mid (hashAnswerOk γ Γ.kv) fl ∗
+      (∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a Svc) ∗
+      (∀ c : GrpcSrvCfg GF, registrationAt maintenanceAt s E ρ wl c -∗
+        grpcServes (etcdSvcMaintW Γ wl mid (hashAnswerOk γ Γ.kv) fl) c.ics c.sics c.regs c.sregs ={⊤}=∗
+        grpcServes Svc c.ics c.sics c.regs c.sregs) ∗
       kvWlIs ρ.kv wl ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
       srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗ L ∗
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
       etcdstart.memberReadSlots s ρ.rd ∗ etcdstart.srvPeerCtl γn s mid ∗
       srvWatchBuilt s E ∗ srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
-      srvVerPool s E ∗ □ v3rpc.defragCallee s (defragCall s E) ∗ client.rangeFloorOk E fl ∗ etcdhttp.verSrvOk s }}
+      srvVerPool s E ∗ □ v3rpc.defragCallee s iprop(mvcc.api.revRd E.γ true ∗ defragCall s E) ∗ client.rangeFloorOk E fl ∗ etcdhttp.verSrvOk s }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve))
       (Val #s)) (Val #a))
   {{ (err : GoInterface), RET #err; True }} := by
-  iintro %Φ ⟨#Hpkg, Hz, ⟨%Htos, %Hwpi, %Hany, %Hmto⟩, #Ha, #Hpin, #Hreq, #Hread, #Hlb,
+  iintro %Φ ⟨#Hpkg, Hz, ⟨%Htos, %Hwpi, %Hany, %Hmto⟩, Ha, Hext, #Hpin, #Hreq, #Hread, #Hlb,
     #Hpool, #Hrev, #Hsf, #Hlr, #Hcca, Hrr, Hpc, Hwb, Hlg, Hbemu, Hgo, #Hv, #Hdef, #Hfl, #Hver⟩ HΦ
   ihave #Hpv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc $$ []
   · iPkgInit
@@ -83,22 +86,22 @@ theorem etcd_dist.Serve_dist.wp_Serve_maintenance
   · iPkgInit
   ihave #HpinM : kvWlIsM ρ.kv.au ρ.kv wl $$ []
   · rw [hau, kvWlIsM_false]; iexact Hpin
-  iunfold etcdAddrAtMaintW at Ha
   icases Ha with ⟨%σ, #Hga⟩
-  let Svc := etcdSvcMaintW Γ wl mid (hashAnswerOk (GF := GF) γ Γ.kv) fl
   ihave ⟨%P, %P', #Hap⟩ := grpcAddrAt_proto a Svc $$ Hga
+  ihave #Hsvs := srvServes_intro s E HL $$ Hv
   iapply (wp_ServeAt_maintenance s a P P' E ρ ρ.rd wl cfg (fun _ _ _ => iprop(True)))
-    $$ [Hz Hwb Hlg Hbemu Hgo Hrr Hpc]
+    $$ [Hz Hwb Hlg Hbemu Hgo Hrr Hpc Hext]
   · iframe Hz Hwb Hlg Hbemu Hgo
     iframe #
     isplitr
     · ipureintro
-      exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, ThreadBoundLe.le (GF := GF) (2 ^ 28), Hmto⟩
+      exact ⟨Htos, Hwpi, Hms, Hany, ThreadBoundLe.le (GF := GF) (2 ^ 28), Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
     imod Serve_dist.servesOff_maintenance Serve_dist.kvNRim_law_of Hms s a ρ E cfg mid Γ wl γn
-        gs lis cid mid' R hauth hau hk HL L leaseEntries kaReady γ hm hc hprop happly fl $$ [Hrr Hpc Hup]
-      with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
+        gs lis cid mid' R hauth hau hk HL L leaseEntries kaReady γ hm hc fl $$ [Hrr Hpc Hup]
+      with ⟨%c, %svcs, Hnew, Hlis, -, %Hnd, Hreg, Hsv⟩
     · iframe Hrr Hpc Hup; iframe #
+    imod Hext $$ %c Hreg Hsv with Hsv
     imodintro
     isplitl [Hnew Hlis Hsv]
     · iexists Svc
@@ -118,6 +121,48 @@ theorem etcd_dist.Serve_dist.wp_Serve_maintenance
   iintro %err -
   iapply HΦ
   itrivial
+
+/-- The registration callback is proved from the running member. The
+caller supplies the lease contracts appropriate to this deployment,
+the GET protocol facts, and the backend's call contract. -/
+theorem etcd_dist.Serve_dist.wp_Serve_maintenance
+    [ExtSemantics netExt] [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+    [_root_.Perennial.net.Assumptions] [ErrorStringLeaf]
+    [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] [π : NetProtoGS]
+    (s : Loc) (a : GoString) (ρ : ReqNames) (E : apply.AEnv GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64)
+    (Γ : DistView) (wl : Option KVWl) (γn : NetNames GF)
+    (hauth : Γ.auth = false) (hau : ρ.kv.au = false)
+    (hk : kvCongr ρ.rd.kv Γ.kv) (HL : srvLevels (GF := GF))
+    (Hms : v3rpc.ServerMethodSets) (Hfit : grpcRepliesFit)
+    (L : IProp GF) [Persistent L] (leaseEntries : ServesLeaseAt s E ρ Γ mid L)
+    (kaReady : KaReadyAt s E Γ L)
+    (γ : ServerRaftNames) (hm : v3rpc.memberOf γ Γ.kv ρ.rd)
+    (hc : apply.chainCompacts ρ.rd.kv.ch0 = true)
+    (fl : Nat → IProp GF) :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
+      zapLoggerOk cfg.Logger' ∗
+      ⌜(cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
+        cfg.WatchProgressNotifyInterval' = 0 ∧ E.authMode ≠ .any ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
+      etcdAddrAtMaintW (Gg := hG.goose_globalGS) (π := π) a Γ wl mid (hashAnswerOk γ Γ.kv) fl ∗
+      kvWlIs ρ.kv wl ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
+      srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗ L ∗
+      srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
+      etcdstart.memberReadSlots s ρ.rd ∗ etcdstart.srvPeerCtl γn s mid ∗
+      srvWatchBuilt s E ∗ srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
+      srvVerPool s E ∗ □ v3rpc.defragCallee s iprop(mvcc.api.revRd E.γ true ∗ defragCall s E) ∗ client.rangeFloorOk E fl ∗ etcdhttp.verSrvOk s }}
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve))
+      (Val #s)) (Val #a))
+  {{ (err : GoInterface), RET #err; True }} := by
+  iintro %Φ ⟨#Hpkg, Hz, Hcfg, Ha, Hrest⟩ HΦ
+  iunfold etcdAddrAtMaintW at Ha
+  iapply etcd_dist.Serve_dist.wp_Serve_maintenance_with s a ρ E cfg mid Γ wl γn hauth hau hk HL
+    Hms Hfit L leaseEntries kaReady γ hm hc fl (etcdSvcMaintW Γ wl mid (hashAnswerOk γ Γ.kv) fl)
+    $$ [Hz Hcfg Ha Hrest] HΦ
+  iframe Hpkg Hz Hcfg Ha Hrest
+  iintro %c - Htable
+  imodintro
+  iexact Htable
 
 end Perennial.EtcdGrove
 end

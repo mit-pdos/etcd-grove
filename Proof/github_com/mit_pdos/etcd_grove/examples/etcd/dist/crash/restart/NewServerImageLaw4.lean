@@ -41,9 +41,9 @@ open Perennial.EtcdGrove.Robust (MemberDur)
 
 /-- `kvCongr` is symmetric. -/
 theorem kvCongr_symmR {a b : KVNames} (h : kvCongr a b) : kvCongr b a := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, hw, h12, hd, hl, hr, hc, ht⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, hw, h12, hd, hl, hr, hc, ht, ha⟩ := h
   exact ⟨h1.symm, h2.symm, h3.symm, h4.symm, h5.symm, h6.symm, h7.symm, h8.symm, h9.symm, h10.symm, hw.symm,
-    h12.symm, hd.symm, hl.symm, hr.symm, hc.symm, ht.symm⟩
+    h12.symm, hd.symm, hl.symm, hr.symm, hc.symm, ht.symm, ha.symm⟩
 
 section law4
 
@@ -237,7 +237,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
       (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ := by
-    refine ⟨?_, hid.symm, ?_, bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl, rfl, rfl, hwd, ?_⟩
+    refine ⟨?_, hid.symm, ?_, bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl, rfl, rfl, hwd, ?_⟩
     · exact hvs.trans hps.symm
     · have hId : memberIdD d i = bootGo.id
           (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
@@ -352,7 +352,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
         (etcdstart.memberLtOk_of_kvCongr hcg hlt).2) (by rw [hvsγ]; exact Hbc)
       (memberCfg_tokenOk _ _ _ _ _ _)
       (lease.bootCfg_of_run hslg)
-      (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl hwd HwbN hbind hcbl hhnl
+      (bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl hwd HwbN hbind hcbl hhnl
       (hNS ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf r))
     $$ [Hγa' Hlh Hls Htok HRf HPb Hrauth Hfacts Hsh Hwt Hkvs Hcok' Hrev Hrdn Hlw]
   · -- (D67 lead 12) the contract's mode `true` is the core's `!au` (`hau'`)
@@ -377,10 +377,8 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     isplitr
     · ipureintro; exact ⟨rfl, rfl⟩
     isplitr
-    · ipureintro; exact Henv.underQuota
-    isplitr
     · ipureintro; exact Henv.disk
-    ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
+    ipureintro; exact (bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl).1
   -- the post: the error arm as is; on success, `builtI`'s `.image` row (`R.BuiltR` by `builtR.law`)
   iintro !> %srv %err ⟨-, Hres⟩
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h,
@@ -389,9 +387,9 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     ileft
     iframe Htok
     ipureintro; exact Hse.2
-  -- (#99 walx, 2026-12-19) the corruption checks' resources, from the post's raw materials and serving stock
+  -- (#99 walx, 2026-12-19) the corruption checks' resources, from the post's raw materials and the stop's keep
   -- (`srvCorruptRes_initCheck`): the running monitors' for the row, and the initial check, which borrows a store
-  -- token from the stock and gives it back before the row is built
+  -- token from the keep and gives it back before the row is built
   have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd := by
     refine ⟨?_, hcg.2.1, hcg.2.2.1, hcg.2.2.2.1⟩
     rw [hraft]
@@ -410,8 +408,10 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     iapply (CorruptionCheck.peerDirOk_of_addrs _ (dirD d) rfl Hdok)
     iexact Hpao
   icases CorruptionCheck.srvCorruptRes_initCheck (hCK ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
-      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf $$ [Hraw Hstk] with ⟨Hcres, Hic⟩
-  · iframe Hcf Hraw Hstk
+      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf
+      (srvStop.keepL_borrow (hCK ⟨fl, lctx, nh, gs, th, cr⟩).1.2.2.2.2.2.2 _ _ _ _ _ _)
+      $$ [Hraw] Hkeep with ⟨Hcres, Hic⟩
+  · iframe Hcf Hraw
   have hLv : srvLevels (GF := etcdDistGF) := by
     unfold srvLevels; rw [h3]; unfold srvLevelK srvRevokeK etcdThreads; omega
   iapply HΦ'
@@ -424,11 +424,11 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
   · ipureintro; exact ⟨⟨hcg, ⟨by rw [hraft]; try rfl, hcg.2.1, hcg.2.2.1, hcg.2.2.2.1⟩⟩, trivial⟩
   iright
   iapply Hic
-  iintro Hstk
+  iintro Hkeep
   simp only [Robust.MemberDiskI.built, builtI]
   iapply (hBuilt ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)))
   isplitr
-  · ipureintro; exact ⟨⟨⟨rfl, rfl⟩, rfl, rfl, rfl⟩, hok⟩
+  · ipureintro; exact ⟨⟨⟨rfl, rfl, rfl⟩, rfl, rfl, rfl, (by first | exact hwd | exact srvWalDirOf_lit _)⟩, hok⟩
   -- (G2) the monitors off, from the deployment's configuration (as `MainLogger`'s first start)
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩

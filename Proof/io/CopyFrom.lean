@@ -98,7 +98,8 @@ theorem os.File.ReadFrom.wp_proofCp (wp_WriteAt : os.File.WriteAt.specLong (GF :
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
         os.ownFile bf fdd nd (DFrac.own 1) ∗ osFd fdd (DFrac.own 1) dd ∗
         os.ownFile f fds ns (DFrac.own 1) ∗ osFd fds (DFrac.own 1) ds ∗
-        osMeta ds.ino qm m ∗ osBytes ds.ino 0 qb bs ∗ io.cpFin bf f dd.ino o bs err }} := by
+        osMeta ds.ino qm m ∗ osBytes ds.ino 0 qb bs ∗
+        ⌜FsNoErrIno → o + j < bs.length → err = interface.nil⌝ ∗ io.cpFin bf f dd.ino o bs err }} := by
   wp_start as ⟨#Hinv, #Hos, Hbf, Hfdd, Hf, Hfds, Hm, Hbs, HS⟩
   iunfold os.ownFile at Hbf Hf
   icases Hbf with ⟨%ind, #Hbfp, Hdfd, #Hdn, #Hdnb, #Hdap, #Hdsys⟩
@@ -141,13 +142,13 @@ theorem os.File.ReadFrom.wp_proofCp (wp_WriteAt : os.File.WriteAt.specLong (GF :
   ihave #Hf2 := Hfp
   iStructNamed Hf2
   try wp_auto
-  wp_apply (os.wp_pollCFR ind ins fdd fds (DFrac.own 1) (DFrac.own 1) (DFrac.own 1) (DFrac.own 1) dd ds m
-    qm qb bs o j hfdd hfds hwr hrd hbs hm) $$ [Hdfd Hsfd Hfdd Hfds Hm Hbs HG]
+  wp_apply (os.wp_pollCFR (o + j < bs.length) ind ins fdd fds (DFrac.own 1) (DFrac.own 1) (DFrac.own 1) (DFrac.own 1) dd ds m
+    qm qb bs o j hfdd hfds hwr hrd hbs hm id) $$ [Hdfd Hsfd Hfdd Hfds Hm Hbs HG]
     as %wr %h %e ⟨Hdfd, Hsfd, Hfdd, Hfds, Hm, Hbs, %j', HG, %hpost⟩
   · iframe; iframe #
   ihave HS := io.cpG_cpS bf f ind ins dd.ino o bs j' $$ [HG]
   · iframe; iframe #
-  obtain ⟨hend, e0, rfl⟩ := hpost
+  obtain ⟨hend, hok, e0, rfl⟩ := hpost
   cases h
   · -- not handled: `spliceToFile`, then `genericReadFrom`
     try wp_auto
@@ -204,6 +205,7 @@ theorem os.File.ReadFrom.wp_proofCp (wp_WriteAt : os.File.WriteAt.specLong (GF :
       iframe; iframe #
     iapply HΦ
     iframe
+    ipureintro; intro hne hread; cases (hok hne hread).1
   · -- handled: `wrapSyscallError`, then `wrapErr`
     try wp_auto
     wp_apply os.wrapSyscallError.wp_proofErrno as %err0 %hw
@@ -217,6 +219,8 @@ theorem os.File.ReadFrom.wp_proofCp (wp_WriteAt : os.File.WriteAt.specLong (GF :
       iapply HΦ
       iunfold os.ownFile
       iframe; iframe #
+      isplitr
+      · ipureintro; exact fun _ _ => rfl
       iapply (io.cpS_fin_end bf f dd.ino o bs j' _
         (hend rfl (by subst he0; simp [errnoErr]))) $$ HS
     · -- a `*SyscallError`: wrapped in a `*PathError`
@@ -242,6 +246,12 @@ theorem os.File.ReadFrom.wp_proofCp (wp_WriteAt : os.File.WriteAt.specLong (GF :
       iapply HΦ
       iunfold os.ownFile
       iframe; iframe #
+      isplitr
+      · ipureintro
+        intro hne hread
+        have h := (hok hne hread).2
+        rw [show errnoErr e0 = interface.mkOk syscall.Errno.ty #e0 by unfold errnoErr; exact if_neg he0] at h
+        cases h
       iapply (io.cpS_fin_err bf f dd.ino o bs j' _ (by intro h; cases h)) $$ HS
 
 end proof

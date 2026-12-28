@@ -92,7 +92,7 @@ theorem Run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     (hP : mvcc.api.persistent.law (GF := GF))
     (hR : mvcc.api.mvccState_reachable.law (GF := GF)) :
     Run.spec (GF := GF) (hG := hG) := by
-  intro ES FS RS srv lg addr ρ E₀ γn id γa Hpe Htb HLv Hrb48 Hbuq Hrf Hms hAs hc0 hlog
+  intro ES FS RS srv lg addr ρ E₀ γn id γa Hpe Htb HLv Hrb48 Hrf Hms hAs hc0 hlog
   have Htb31 : threadBound GF ≤ 2 ^ 31 := by omega
   wp_start as ⟨#Hlgz, Haddr, Hup, #Hhist, Hview⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hlgz
@@ -111,7 +111,7 @@ theorem Run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   · iapply (client.eofOk_of_init hAs)
     iPkgInit
   (try wp_auto)
-  icases etcdstart.memberUpOn_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HE, #Hreq, #Hrd0,
+  imod etcdstart.memberUpOn_served HLv _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HE, #Hsvs, #Hreq, #Hrd0,
     #Hlb, #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, #Htls, #HBF, -⟩
   obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HE
   -- `Serve(s, clientAddr)`, with the ghost steps `ak_served_kv` (the KV methods with auth on, the
@@ -148,7 +148,7 @@ theorem Run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, by rw [HEo]; simp, Htb, HEmto⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, by rw [HEo]; simp, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
     rw [hau', hon]
     ihave Hg := etcdstart.grpcUpM_true _ _ _ _ _ _ _ _ _ _ $$ Hg
@@ -205,9 +205,13 @@ theorem Run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   wp_auto
   icases etcdstart.srvGoRes_level0 srv $$ Hgo with ⟨Hlt, -⟩
   -- `NewClient(clientAddr, lg)`: the client with no user name
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the package's fact
+  ihave #Htracing : tracingOff (GF := GF) $$ []
+  · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.auth.tracingOff_of_init
+    iPkgInit
   wp_apply (wp_NewClient addr lg
       (akV R)
-      Hpe (by omega)) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
+      Hpe.1 (by omega)) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
   icases Hcl with (⟨%Hcerr, #Hnc, #Hctk, -⟩ | %Hcfail)
   rotate_left

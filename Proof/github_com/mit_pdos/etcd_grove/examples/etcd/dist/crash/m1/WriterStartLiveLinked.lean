@@ -65,7 +65,7 @@ theorem wp_startFreshPinnedLive [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     let Mpin := memberPinModeFor cn dep bl i π a L γw γd γf none δ p s c0 key slot
     let IrB : Option Nat → backend.BNames → IProp etcdDistGF := fun _ _ => iprop(True)
     let QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF := fun _ _ _ => iprop(True)
-    (∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin) (selCrLink γil)
+    (∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) (some (1 : Qp).half.half) (ciSavedFreshAt gBoot ρ.lw)
       (hookWithNames δ (crHookAt (freshCITriple ρ.lw) (1 : Qp).half.half)) (crFreshTMt ρ.lw IrB QB) tag srvRtCert
       (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be crRestartChan (crFreshTMht ρ.lw IrB QB)) →
@@ -106,7 +106,7 @@ theorem wp_StartFreshPinnedLive [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     let Mpin := memberPinModeFor cn dep bl i π a L γw γd γf none δ p s c0 key slot
     let IrB : Option Nat → backend.BNames → IProp etcdDistGF := fun _ _ => iprop(True)
     let QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF := fun _ _ _ => iprop(True)
-    (∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin) (selCrLink γil)
+    (∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) (some (1 : Qp).half.half) (ciSavedFreshAt gBoot ρ.lw)
       (hookWithNames δ (crHookAt (freshCITriple ρ.lw) (1 : Qp).half.half)) (crFreshTMt ρ.lw IrB QB) tag srvRtCert
       (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be crRestartChan (crFreshTMht ρ.lw IrB QB)) →
@@ -133,7 +133,7 @@ theorem wp_startRestartPinnedLive [mvccSem : go_etcd_io.etcd.server.v3.storage.m
     let Mpin := memberPinModeFor cn dep bl i π a L γw γd γf (some ρw) δ p s c0 key slot
     let IrB : Option Nat → backend.BNames → IProp etcdDistGF := fun _ _ => iprop(True)
     let QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF := fun _ _ _ => iprop(True)
-    (∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin) (selCrLink γil)
+    (∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) (some (1 : Qp).half.half) (ciSavedAt gBoot)
       (hookWithNames δ (crHookAt srvCITriple (1 : Qp).half.half)) (crRestartTMt ρ.lw IrB QB) tag srvRtCert
       (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be crRestartChan (crRestartTMht ρ.lw IrB QB)) →
@@ -174,7 +174,7 @@ theorem wp_StartRestartPinnedLive [mvccSem : go_etcd_io.etcd.server.v3.storage.m
     let Mpin := memberPinModeFor cn dep bl i π a L γw γd γf (some ρw) δ p s c0 key slot
     let IrB : Option Nat → backend.BNames → IProp etcdDistGF := fun _ _ => iprop(True)
     let QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF := fun _ _ _ => iprop(True)
-    (∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin) (selCrLink γil)
+    (∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) (some (1 : Qp).half.half) (ciSavedAt gBoot)
       (hookWithNames δ (crHookAt srvCITriple (1 : Qp).half.half)) (crRestartTMt ρ.lw IrB QB) tag srvRtCert
       (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be crRestartChan (crRestartTMht ρ.lw IrB QB)) →

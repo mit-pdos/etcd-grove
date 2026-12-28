@@ -32,7 +32,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 theorem v3rpc.NewQuotaLeaseServer.wp_proof
     (wp_NewLeaseServer : v3rpc.NewLeaseServer.spec (GF := GF) (hG := hG)) :
     v3rpc.NewQuotaLeaseServer.spec (GF := GF) (hG := hG) := by
-  intro s A lg0 lg qb Hbuq
+  intro s A lg0 lg qb
   wp_start as ⟨#HKV, #Hlg0, #Hlg0z, #Hlg, #Hlgn, #Hqb⟩
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
@@ -61,7 +61,6 @@ theorem v3rpc.NewQuotaLeaseServer.wp_proof
   iunfold v3rpc.quotaAlarmerAt
   iexists go!"lease", lg, qb
   iframe #
-  ipureintro; exact Hbuq
 
 end proof
 

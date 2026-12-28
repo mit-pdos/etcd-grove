@@ -43,7 +43,7 @@ theorem growSlice.wp_proof
   ihave #Pr : isPkgInit (PROP := IProp GF) pkg_id.reflect $$ []
   · iPkgInit
   unfold listContractOk'
-  icases Hlc with ⟨-, #HM0, #HMn, -⟩
+  icases Hlc with ⟨%hid, -, #HM0, #HMn, -⟩
   icases persistent_entails_left (L.itemsAt_wf s os) $$ Hit with ⟨Hit, %Hwf⟩
   icases persistent_entails_left (L.itemsAt_len s os) $$ Hit with ⟨Hit, %Hlen⟩
   wp_auto
@@ -120,7 +120,8 @@ theorem growSlice.wp_proof
           inext
           iintro %r Hp Hit'
           (try wp_auto)
-          wp_apply (wp_Set v w (go.GoType.SliceType S.objTy) p GoSlice s s') $$ [$Hp]
+          wp_apply (wp_Set v w (go.GoType.SliceType S.objTy) p GoSlice s s' rfl
+            (Or.inr ⟨S.objTy, rfl, hid⟩)) $$ [$Hp]
             as Hp
           · ipureintro; exact ⟨hv, Or.inr ⟨S.objTy, s', rfl, hw, HEq.rfl⟩⟩
           iapply HΦ
@@ -140,7 +141,8 @@ theorem growSlice.wp_proof
           inext
           iintro %w %s' %hw %_ Hit'
           (try wp_auto)
-          wp_apply (wp_Set v w (go.GoType.SliceType S.objTy) p GoSlice s s') $$ [$Hp]
+          wp_apply (wp_Set v w (go.GoType.SliceType S.objTy) p GoSlice s s' rfl
+            (Or.inr ⟨S.objTy, rfl, hid⟩)) $$ [$Hp]
             as Hp
           · ipureintro; exact ⟨hv, Or.inr ⟨S.objTy, s', rfl, hw, HEq.rfl⟩⟩
           iapply HΦ

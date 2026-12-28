@@ -513,7 +513,7 @@ theorem purgeRound.wp_proof
     iframe
   iunfold fileutil.lockPost at Hpost
   icases Hpost with ⟨%x, (⟨%he, ⟨Hp, Hn, Hc⟩, %f, %fd, %i', %lk0, %hc, #Hlf, Hf, Hoff, Hfd, Hlk0, #Hkind⟩ |
-    ⟨⟨%he, %hlf⟩, %b', ⟨Hp, Hn, Hc⟩⟩)⟩
+    ⟨⟨%he, %hlf⟩, -, %b', ⟨Hp, Hn, Hc⟩⟩)⟩
   rotate_left
   · cases err with
     | nil => exact absurd rfl he

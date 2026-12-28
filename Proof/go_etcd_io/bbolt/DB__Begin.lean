@@ -32,13 +32,20 @@ theorem DB.Begin_storage.wp_proof
     DB.Begin_storage.spec (GF := GF) (hG := hG) := by
   intro _ _ _ nc db γ w Q q s m cl
   wp_start_folded as Hpre
-  wp_apply wp_Begin_err nc db γ w Q q s m cl $$ [Hpre] as %tx %err Hpost
-  · iexact Hpre
+  wp_apply wp_Begin_err false nc db γ w Q q s m cl $$ [Hpre] as %tx %err Hpost
+  · cases w
+    · isimp only [readGuard, Bool.false_eq_true, ↓reduceIte]
+      isimp only [Bool.false_eq_true, ↓reduceIte] at Hpre
+      icases Hpre with ⟨#Hb, Ht, Hau⟩
+      iframe Hb Ht Hau
+    · isimp only [↓reduceIte] at Hpre
+      isimp only [↓reduceIte]
+      iexact Hpre
   iapply HΦ
   cases w
   · isimp only [Bool.false_eq_true, ↓reduceIte] at Hpost
     isimp only [Bool.false_eq_true, ↓reduceIte]
-    icases Hpost with (⟨%He, #Htd, %D, Ht, %ν, HQ, #Hsy⟩ | Herr)
+    icases Hpost with (⟨%He, #Htd, %D, Ht, -, %ν, HQ, #Hsy⟩ | ⟨%he, #Hst, -, Herr⟩)
     · ileft
       isplitr
       · ipureintro; exact He
@@ -48,7 +55,7 @@ theorem DB.Begin_storage.wp_proof
       iexists ν
       iframe HQ
       unfold boltSynced; iexact Hsy
-    · iright; iexact Herr
+    · iright; iframe %he Hst Herr
   · isimp only [↓reduceIte] at Hpost
     isimp only [↓reduceIte]
     iexact Hpost

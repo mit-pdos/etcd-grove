@@ -29,8 +29,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem bootstrapCluster.wp_proofRun (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF)
-    (hWW : clusterWithRun cfg Q) : clusterRun cfg Q := by
+/-- `bootstrapCluster.wp_proofRun` for any predicate of the error (p2-su-err). -/
+theorem bootstrapCluster.wp_proofRunErr (Er : GoInterface → IProp GF) [hA : ErrAny Er] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF)
+    (hWW : clusterWithRunErr Er cfg Q) : clusterRunErr Er cfg Q := by
     intro w prt dq bw dqm mt hw Hhw
     wp_start as ⟨#Hzlg, %Hcfg, Hpr, Hw, Hm⟩
     icases typedPointsto_not_null_dup _ _ _ $$ Hw with ⟨Hw, %Hwnn⟩
@@ -51,15 +52,16 @@ theorem bootstrapCluster.wp_proofRun (cfg : go_etcd_io.etcd.server.v3.config.Ser
       simp only [TypedPointsto.typedPointstoDef, Hhw]
       iframe
     try wp_auto
-    icases Hres with (%Hne | ⟨%Heq, Hok⟩)
-    · obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
+    icases Hres with (He | ⟨%Heq, Hok⟩)
+    · ihave %Hne := hA.ne _ $$ He
+      obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
         cases err with
         | nil => exact absurd rfl Hne
         | ok ei => exact ⟨ei, rfl⟩
       try wp_auto
       iapply HΦ
       iframe Hw Hm
-      ileft; ipureintro; exact Hne
+      ileft; iexact He
     subst Heq
     try wp_auto
     iapply HΦ
@@ -68,6 +70,10 @@ theorem bootstrapCluster.wp_proofRun (cfg : go_etcd_io.etcd.server.v3.config.Ser
     isplitr
     · ipureintro; rfl
     iexact Hok
+
+theorem bootstrapCluster.wp_proofRun (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF)
+    (hWW : clusterWithRun cfg Q) : clusterRun cfg Q :=
+  bootstrapCluster.wp_proofRunErr errNe cfg Q hWW
 
 theorem bootstrapCluster.wp_proof
     (hNew : bootstrapNewClusterNoWAL.spec (GF := GF) (hG := hG))
@@ -108,6 +114,38 @@ theorem bootstrapCluster.wp_proof
     have Hhw := Hr hw
     simp only [hw, ↓reduceIte]
     exact bootstrapCluster.wp_proofRun cfg _ (hWW cfg) w prt dq bw dqm mt hw Hhw
+
+/-- The first start of `wp_proof` for any `Er` (`ErrAny`): the error is `bootstrapNewClusterNoWAL`'s. -/
+theorem bootstrapCluster.wp_proofFreshErr (Er : GoInterface → IProp GF) [hA : ErrAny Er]
+    (hNew : bootstrapNewClusterNoWAL.specErr Er (GF := GF) (hG := hG)) :
+    bootstrapCluster.specFreshErr Er (GF := GF) (hG := hG) := by
+  intro cfg U H prt Hfresh HU Hfips HiOk
+  have hnc : cfg.NewCluster' = true := Hfresh.1
+  wp_start as ⟨#Hzlg, #Hro, #Hrt, #Hnet⟩
+  wp_auto
+  rw [show decide (true = !cfg.NewCluster') = false by simp [hnc]]
+  try wp_auto
+  rw [show decide (true = cfg.NewCluster') = true by simp [hnc]]
+  try wp_auto
+  wp_apply (hNew cfg U H prt Hfresh HU Hfips HiOk) $$ [] as %c %err Hres
+  · iframe #
+  try wp_auto
+  icases Hres with (He | ⟨%Heq, Hok⟩)
+  · ihave %Hne := hA.ne _ $$ He
+    obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
+      cases err with
+      | nil => exact absurd rfl Hne
+      | ok ei => exact ⟨ei, rfl⟩
+    try wp_auto
+    iapply HΦ
+    ileft; iexact He
+  subst Heq
+  try wp_auto
+  iapply HΦ
+  iright
+  isplitr
+  · ipureintro; rfl
+  iexact Hok
 
 end proof
 

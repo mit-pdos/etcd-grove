@@ -15,6 +15,8 @@ grpc-streamer-wrapper.md`). This module states:
   metadata (`grpcAttemptMd`), its errors grpc's own shape (`grpcErrShape`). `Opts` is the call-option
   predicate the streamer accepts (the axiom fixes it at etcd's client's, `streamCallOptsOk`; a
   parameter here so that the client's own modules below `InvRetry` can name the contract);
+* `grpcStreamerEndOk` adds an opt-in contract for server streaming. After a first response,
+  EOF certifies the complete list of responses under the method's registered `finish` predicate.
 * `streamIcOk Opts Ok F si`: a stream interceptor's contract over such a streamer (a definition: no
   trusted text): for a client-streaming descriptor it returns what grpc's streamer would, its attempt
   metadata `F`-related to the caller's (`streamAttemptMd`), its stream's errors anything, and its own
@@ -253,6 +255,92 @@ instance grpcStreamerOk_persistent (Opts : List GoInterface → IProp GF) (conn 
     (addrs : List GoString) (Ok : IProp GF → Prop) (str : GoFunc) :
     Persistent (grpcStreamerOk Opts conn addrs Ok str) := by
   unfold grpcStreamerOk; infer_instance
+
+/-- Every possible dispatch of this method has the same completion predicate. The
+per-message specification can still depend on the address and attempt metadata. -/
+def isGrpcStreamsEndMd (Req Rep : StreamMsg GF) (addrs : List GoString) (name : GoString)
+    (Up : Nat → Req.M → IProp GF) (Spec : GoString → GrpcMd → StreamSpec Rep)
+    (finish : StreamNames → List Rep.M → IProp GF) : IProp GF :=
+  iprop(□ ∀ a : GoString, ⌜a ∈ addrs⌝ -∗
+    ∃ (_ : HasExt Net.netExt) (π : Net.NetProtoGS) (σ : Net.NetSlotGS),
+      grpcStreamEndSvcAt (Gg := hG.goose_globalGS) (π := π) (σ := σ)
+        a name Req.wire Rep.wire Up (Spec a) finish)
+
+instance isGrpcStreamsEndMd_persistent (Req Rep : StreamMsg GF) (addrs : List GoString) (name : GoString)
+    (Up : Nat → Req.M → IProp GF) (Spec : GoString → GrpcMd → StreamSpec Rep)
+    (finish : StreamNames → List Rep.M → IProp GF) :
+    Persistent (isGrpcStreamsEndMd Req Rep addrs name Up Spec finish) := by
+  unfold isGrpcStreamsEndMd; infer_instance
+
+/-- The additional receive rule applies after a successful receive. The ordinary
+`cliStreamIs` rule handles the first receive, including a failed replay that reports
+bare EOF (grpc/grpc-go#9443). Here `srvNotEof` expresses inequality with every value
+of `io.EOF`, so an EOF comparison rules out the last arm. -/
+def cliRecvEndIs (cs : GoInterface) (γ : StreamNames) (Rep : StreamMsg GF)
+    (Md : GoString → GrpcMd → IProp GF) (Dn : GoString → GrpcMd → Nat → Rep.M → IProp GF)
+    (Ok : IProp GF → Prop) (E : GoInterface → IProp GF)
+    (finish : StreamNames → List Rep.M → IProp GF) : IProp GF :=
+  iprop(∃ ci : GoInterfaceOk, ⌜cs = GoInterface.ok ci⌝ ∗
+    □ (∀ (L : List Rep.M) (out : Loc) (R : IProp GF),
+      {{ ⌜L ≠ []⌝ ∗ ⌜Ok R⌝ ∗ R ∗ cliRecvTok (Rep := Rep) γ L ∗ Rep.own out }}
+        (App (Val #(methods ci.ty go!"RecvMsg" ci.v)) (Val #(msgAny Rep.ty out)))
+      {{ (err : GoInterface), RET #err; R ∗
+          ((⌜err = GoInterface.nil⌝ ∗ ∃ (a : GoString) (md : GrpcMd) (m : Rep.M), Md a md ∗
+            streamDispIs γ a md ∗ Rep.recv out m ∗ Dn a md L.length m ∗
+            cliRecvTok (Rep := Rep) γ (L ++ [m])) ∨
+          (eofIs err ∗ ⌜err ≠ GoInterface.nil⌝ ∗ cliRecvTok (Rep := Rep) γ L ∗
+            downClosed (Rep := Rep) γ L ∗ Rep.own out ∗ □ finish γ L) ∨
+          (cliStreamErr err E ∗ Rep.own out ∗ srvNotEof err)) }}))
+
+instance cliRecvEndIs_persistent (cs : GoInterface) (γ : StreamNames) (Rep : StreamMsg GF)
+    (Md : GoString → GrpcMd → IProp GF) (Dn : GoString → GrpcMd → Nat → Rep.M → IProp GF)
+    (Ok : IProp GF → Prop) (E : GoInterface → IProp GF)
+    (finish : StreamNames → List Rep.M → IProp GF) :
+    Persistent (cliRecvEndIs cs γ Rep Md Dn Ok E finish) := by
+  unfold cliRecvEndIs; infer_instance
+
+/-- **Completion of a server-streaming RPC** (#102, trusted CSL spec). The wrapper
+passes each receive through (`models/grpc/stream.go:206-213`). A successful receive
+commits the attempt (`:827-836`), so the next receive goes straight to that attempt
+(`:659-669`). Its `recvMsg` translates EOF with a failing status to the status error
+(`:925-936`). The client transport queues EOF at the trailers
+(`models/grpc/model_transport.go:637`). With OK status the registered synchronous
+run supplies `finish` for the list sent before the trailers, exactly the list received.
+The client and server share the stream names and the same per-response content. -/
+def grpcStreamerEndOk (Opts : List GoInterface → IProp GF) (conn : Loc) (addrs : List GoString)
+    (Ok : IProp GF → Prop) (str : GoFunc) : IProp GF :=
+  iprop(□ ∀ (method : GoString) (Req Rep : StreamMsgT GF)
+      (_ : streamReqModelOf GF Req.ty = some Req) (_ : streamRepModelOf GF Rep.ty = some Rep)
+      (Up : Nat → Req.M → IProp GF) (Spec : GoString → GrpcMd → StreamSpec Rep.toStreamMsg)
+      (finish : StreamNames → List Rep.M → IProp GF)
+      (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (desc : Loc)
+      (opts : GoSlice) (vs : List GoInterface) (R : IProp GF),
+    {{ ⌜Ok R⌝ ∗ R ∗ isGrpcStreamsEndMd Req.toStreamMsg Rep.toStreamMsg addrs method Up Spec finish ∗
+        ctxOk ctx cd ∗
+        metadata.outMD ctx om ∗
+        (∃ sd : google_golang_org.grpc.StreamDesc, desc ↦□ sd ∗
+          ⌜sd.ClientStreams' = false ∧ sd.ServerStreams' = true⌝) ∗
+        opts ↦*□ vs ∗ Opts vs }}
+      (streamerCall str #(GoInterface.ok ctx) #desc #conn #method #opts)
+    {{ (cs err : GoInterface), RET (PairV #cs #err); R ∗
+        ((⌜err = GoInterface.nil⌝ ∗ ∃ (l : Loc) (γ : StreamNames)
+            (Dn : GoString → GrpcMd → Nat → Rep.M → IProp GF) (cd' : context.ContextDesc (IProp GF)),
+          ⌜cs = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.clientStreamWrapper.ty) #l⌝ ∗
+          cliStreamIs (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.clientStreamWrapper.ty) #l)
+            γ Req.toStreamMsg Rep.toStreamMsg Up
+            (fun a md => iprop(⌜a ∈ addrs⌝ ∗ grpcAttemptMd conn om md)) Dn cd' Ok grpcErrShape
+            cliStreamCtxTy ∗
+          cliRecvEndIs (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.clientStreamWrapper.ty) #l)
+            γ Rep.toStreamMsg (fun a md => iprop(⌜a ∈ addrs⌝ ∗ grpcAttemptMd conn om md))
+            Dn Ok grpcErrShape finish ∗
+          cliSendTok (Req := Req.toStreamMsg) γ [] ∗ cliRecvTok (Rep := Rep.toStreamMsg) γ [] ∗
+          □ (∀ a md, ⌜a ∈ addrs⌝ -∗ Spec a md γ (Dn a md))) ∨
+        (⌜cs = GoInterface.nil⌝ ∗ cliStreamErr err grpcErrShape)) }})
+
+instance grpcStreamerEndOk_persistent (Opts : List GoInterface → IProp GF) (conn : Loc)
+    (addrs : List GoString) (Ok : IProp GF → Prop) (str : GoFunc) :
+    Persistent (grpcStreamerEndOk Opts conn addrs Ok str) := by
+  unfold grpcStreamerEndOk; infer_instance
 
 /-- **The stream interceptor `si`'s contract, at the metadata relation `F`** (persistent; a
 definition, phase7-s3-interceptor, 2026-11-26): called on a connection `conn` to `addrs` with grpc's

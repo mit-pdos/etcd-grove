@@ -11,6 +11,7 @@ parse. An error is one `fmt.Errorf` may wrap (`errOk`), on which `errors.Is` ret
 -/
 module
 
+public import Spec.errors.ErrReadable
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.checkWALNames
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir
 public import Spec.fmt.ErrorfErrsNot
@@ -57,6 +58,22 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.readWALNames.spec : Prop :=
       osNames j N dqn h ∗
       ((∃ ws : List GoString, ⌜err = interface.nil ∧ WalNamesOut N h ws⌝ ∗ r ↦* ws) ∨
        ∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ errOk e ∗ errIsTerm (GoInterface.ok e) ∗
+        -- (hNS H7 N1-c) why: `ReadDir` failed on `d` (its witness), or no name of the directory parses
+        ⌜¬ (FsNoErrOn (· = d) ∧ PathFits d ∧ FsNoErrIno) ∨
+          ∀ b, N.Mem b → (h.cur !! b).isSome → ¬ walNameParses b⌝) }}
+
+/-- `spec`, and a program can read the error (`errReadable`; p2-su-err, 2026-12-24). -/
+abbrev go_etcd_io.etcd.server.v3.storage.wal.readWALNames.specRd : Prop :=
+  ∀ (lg : Loc) (d : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp) (N : NameSet)
+    (dqn : DFrac) (h : NamesH),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+      osInv (GF := GF) ∗ osSharedInv (GF := GF) R ∗ osPathS (GF := GF) R d dq j ∗
+      osCallPerm (GF := GF) (callKey R d) qc ∗ osNames (GF := GF) j N dqn h }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.readWALNames)) (Val #lg)) (Val #d))
+  {{ (r : GoSlice) (err : GoInterface), RET (PairV #r #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
+      osNames j N dqn h ∗
+      ((∃ ws : List GoString, ⌜err = interface.nil ∧ WalNamesOut N h ws⌝ ∗ r ↦* ws) ∨
+       ∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ errOk e ∗ errIsTerm (GoInterface.ok e) ∗ errReadable (GoInterface.ok e) ∗
         -- (hNS H7 N1-c) why: `ReadDir` failed on `d` (its witness), or no name of the directory parses
         ⌜¬ (FsNoErrOn (· = d) ∧ PathFits d ∧ FsNoErrIno) ∨
           ∀ b, N.Mem b → (h.cur !! b).isSome → ¬ walNameParses b⌝) }}

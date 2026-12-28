@@ -83,15 +83,7 @@ theorem etcd_start_stable_modes (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.W
       isplitr
       · iunfold authExpiryCap
         iintro !> - %hr
-        have hno : ∀ k : w64, k ≠ W64 12 → d.hasKind k = false := by
-          intro k hk
-          apply d.hasKind_false
-          intro w hw e
-          have hm : k ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hw, e⟩
-          rw [h12] at hm
-          simp at hm
-          exact hk hm
-        rw [hlm, lmOf, hno _ (by decide), hno _ (by decide), hno _ (by decide)] at hr
+        rw [hlm, lmOf_auth_no_leases (d := d) (Or.inr h12)] at hr
         contradiction
       rw [hnl]
       isplitl [Hetcd Hview]
@@ -209,15 +201,7 @@ theorem etcd_start_stable_modes (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.W
     isplitr
     · iunfold authExpiryCap
       iintro !> - %hr
-      have hno : ∀ k : w64, k ≠ W64 5 → d.hasKind k = false := by
-        intro k hk
-        apply d.hasKind_false
-        intro w hw e
-        have hm : k ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hw, e⟩
-        rw [h5] at hm
-        simp at hm
-        exact hk hm
-      rw [hlm, lmOf, hno _ (by decide), hno _ (by decide), hno _ (by decide)] at hr
+      rw [hlm, lmOf_auth_no_leases (d := d) (Or.inl h5)] at hr
       contradiction
     isplitl [Hetcd Hview Hu]
     · obtain ⟨ns', hns', he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ) Hd (boot := boot) hj

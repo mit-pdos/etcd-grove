@@ -76,7 +76,7 @@ theorem rafthttp.Transport.AddPeer_core
   iunfold trFixed at Htr'
   icases Htr' with ⟨%lg, %ls, %ss0, %turls, %tuvs, %cid, %r, %ec, %srt, %prt, %drf, %ppr, %spr,
     #Hlg, #Hlgz, #Hlid, #HtURLs, #Htuvs, #Hcid, #Hr, #Hraft, #Hec, #Hsrt, #Hsrtok, #Hprt, #Hprtok,
-    #Hdrf, #Hls, %Hlsnn, #Hss, %Hssnn, #HssI, #Hppr, #Hspr, #Hreg, #Hpreg, #HPfx, %HmemU, #HrPool⟩
+    #Hdrf, #Hls, %Hlsnn, #Hss, %Hssnn, #HssI, #Hppr, #Hspr, #Hreg, #Hpreg, #HPfx, %HmemU, #HrPool, -⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgz
   ihave #Hlgo := zapLoggerOk_orNil _ $$ Hlgz
   obtain ⟨Hmem, Hturls⟩ := HmemU
@@ -163,6 +163,20 @@ theorem rafthttp.Transport.AddPeer_core
   imod trStop_add_peer Rh R γs L pm rm PM RM T id pp hp $$ Hst Hg Hpstop with Hg
   (try wp_auto)
   -- the probers, the log
+  ihave #Hprobe : (□ ∀ s, ⌜s ∈ ss⌝ -∗ ∃ (a : GoString) (P : http.Proto GF),
+      ⌜s = go!"http://" ++ a⌝ ∗ http.httpProtoAt a P : IProp GF) $$ []
+  · imodintro
+    iintro %s %hs
+    obtain ⟨a, rfl⟩ : ∃ a, s = go!"http://" ++ a := by
+      obtain ⟨a, ha⟩ := List.isPrefixOf_iff_prefix.1 (Hpl s hs).1
+      exact ⟨a, ha.symm⟩
+    iexists a, raftProto Rh
+    isplitr
+    · ipureintro; rfl
+    ihave #Hrg := Hpreg $$ %id %(And.intro Hpm (Ne.symm Hself))
+    iunfold pipeReg at Hrg
+    iapply Hrg $$ %a
+    ipureintro; exact Hown a hs
   ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%vrtt, #Hrtt, %Hrttl⟩, -⟩
@@ -247,7 +261,7 @@ theorem rafthttp.Transport.AddRemote_core
   iunfold trFixed at Htr'
   icases Htr' with ⟨%lg, %ls, %ss0, %turls, %tuvs, %cid, %r, %ec, %srt, %prt, %drf, %ppr, %spr,
     #Hlg, #Hlgz, #Hlid, #HtURLs, #Htuvs, #Hcid, #Hr, #Hraft, #Hec, #Hsrt, #Hsrtok, #Hprt, #Hprtok,
-    #Hdrf, #Hls, %Hlsnn, #Hss, %Hssnn, #HssI, #Hppr, #Hspr, #Hreg, #Hpreg, #HPfx, %HmemU, #HrPool⟩
+    #Hdrf, #Hls, %Hlsnn, #Hss, %Hssnn, #HssI, #Hppr, #Hspr, #Hreg, #Hpreg, #HPfx, %HmemU, #HrPool, -⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgz
   ihave #Hlgo := zapLoggerOk_orNil _ $$ Hlgz
   obtain ⟨Hmem, Hturls⟩ := HmemU

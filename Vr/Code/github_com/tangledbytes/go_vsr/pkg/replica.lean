@@ -425,6 +425,7 @@ noncomputable def Replica.onRequest.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef VSRState.ty go!"OpNum"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"state"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -502,7 +503,7 @@ noncomputable def Replica.onRequest.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.log.Log.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Data")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"ClientID")) (ElementExpression go.uint64 (Var "$v1"))), (KeyedElement (some (KeyField go!"RequestID")) (ElementExpression go.uint64 (Var "$v2")))])))))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.log.Logs.ty) go!"Add"))) (App (Val (GoInstruction (StructFieldRef VSRState.ty go!"Logs"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"state"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef VSRState.ty go!"OpNum"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"state"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef VSRState.ty go!"OpNum"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"state"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1)))))))))))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -623,6 +624,7 @@ noncomputable def Replica.onPrepare.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef VSRState.ty go!"OpNum"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"state"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -675,7 +677,7 @@ noncomputable def Replica.onPrepare.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.log.Log.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Data")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"ClientID")) (ElementExpression go.uint64 (Var "$v1"))), (KeyedElement (some (KeyField go!"RequestID")) (ElementExpression go.uint64 (Var "$v2")))])))))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.log.Logs.ty) go!"Add"))) (App (Val (GoInstruction (StructFieldRef VSRState.ty go!"Logs"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"state"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef VSRState.ty go!"OpNum"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"state"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef VSRState.ty go!"OpNum"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"state"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1)))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef VSRState.ty go!"OpNum"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"state"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Val #(W64 1)))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.events.Prepare.ty go!"OpNum"))) (Var "ev")))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon

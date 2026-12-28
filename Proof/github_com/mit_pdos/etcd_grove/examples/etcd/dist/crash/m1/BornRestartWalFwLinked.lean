@@ -49,13 +49,12 @@ namespace X04
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 open WalKeepR
 
-/-- (I-W, I-S) **W06's scan** (WAL lead 72; formerly at `restartScanRec.law` and `restartFloorBound.law`):
-`walR.ValidSnapshotEntries.spec` at the member, with `Sv := snapSaved γsd`. The torn arm's certificate is converted
-at the walk's floor `γf` by the data store's registry (`sdAt`'s `floorInvB`), so it is `SD` or `Sv`, never the
-`≤ m` arm. -/
-theorem restart_wal_vseF (a : Inputs) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (L : GooseLocalGS etcdDistGF) (hc : (member c d bl i a).cfgOk cfg) :
-    walR.ValidSnapshotEntries.spec (hG := ⟨G, atCtx L⟩) (member c d bl i a) (seamWI c d bl i L cfg) cfg
+/-- `restart_wal_vseF` for any predicate of the error (p2-su-err). -/
+theorem restart_wal_vseFErr (Er : GoInterface → IProp etcdDistGF) (a : Inputs) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (L : GooseLocalGS etcdDistGF) (hc : (member c d bl i a).cfgOk cfg)
+    (hVSE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS etcdDistGF] [go.BasicIntoValInj],
+      wal.ValidSnapshotEntries.specErr Er (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) walSrvMr) :
+    walR.ValidSnapshotEntries.specErr Er (hG := ⟨G, atCtx L⟩) (member c d bl i a) (seamWI c d bl i L cfg) cfg
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; snapSaved (memberDataNU c d bl i).γsd) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -72,7 +71,7 @@ theorem restart_wal_vseF (a : Inputs) (cfg : go_etcd_io.etcd.server.v3.config.Se
   icases Hc with ⟨⟨%n, Hc⟩, Hrest⟩
   rw [hdir]
   iapply wp_ncfupd_post _ _ rfl
-  wp_apply (walKeepR_vse_linked (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i)) (QF := qfM c d bl i (atCtx L))
+  wp_apply (walKeepR_vseErr Er hVSE (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i)) (QF := qfM c d bl i (atCtx L))
       (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i) sd cfg.Logger' γw) $$ [Hc]
       as %sl %err ⟨Hc, Hr⟩
   · try iframe Hpkg
@@ -87,13 +86,13 @@ theorem restart_wal_vseF (a : Inputs) (cfg : go_etcd_io.etcd.server.v3.config.Se
     iunfold walCodeR at Hc
     try isimp only [memberClD, memberClOf] at Hc
     iexact Hc
-  iunfold scanResultR at Hr
-  icases Hr with (%he | ⟨%he, %ps, Hps, %l, #Hsn, Hrec, Hnw⟩)
+  iunfold scanResultRErr at Hr
+  icases Hr with (He | ⟨%he, %ps, Hps, %l, #Hsn, Hrec, Hnw⟩)
   · iapply ncfupd_ret
     iapply HΦ
     isplitl [Hcw]
     · iexact Hcw
-    ileft; ipureintro; exact he
+    ileft; iexact He
   icases Hnw with ⟨%s, %hs, Hsd⟩
   icases Hsd with (#Hsd | Ht)
   · iapply ncfupd_ret
@@ -166,6 +165,17 @@ theorem restart_wal_vseF (a : Inputs) (cfg : go_etcd_io.etcd.server.v3.config.Se
   iright
   imodintro
   iexact Hsv
+
+/-- (I-W, I-S) **W06's scan** (WAL lead 72; formerly at `restartScanRec.law` and `restartFloorBound.law`):
+`walR.ValidSnapshotEntries.spec` at the member, with `Sv := snapSaved γsd`. The torn arm's certificate is converted
+at the walk's floor `γf` by the data store's registry (`sdAt`'s `floorInvB`), so it is `SD` or `Sv`, never the
+`≤ m` arm. -/
+theorem restart_wal_vseF (a : Inputs) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (L : GooseLocalGS etcdDistGF) (hc : (member c d bl i a).cfgOk cfg) :
+    walR.ValidSnapshotEntries.spec (hG := ⟨G, atCtx L⟩) (member c d bl i a) (seamWI c d bl i L cfg) cfg
+      (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; snapSaved (memberDataNU c d bl i).γsd) :=
+  restart_wal_vseFErr c d bl i errNe a cfg L hc
+    (by intros; exact wal.ValidSnapshotEntries.specErr_errNe (hG := ⟨G, atCtx L⟩) (srvWalVSE_linked (hG := ⟨G, atCtx L⟩)))
 
 end X04
 end member

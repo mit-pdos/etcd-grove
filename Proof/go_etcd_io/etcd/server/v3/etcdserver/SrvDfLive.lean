@@ -27,18 +27,19 @@ theorem srvBeDfAt_mode (d : mvcc.KBReal) (path : GoString) (md : BMode .hasLC GF
 /-- Fresh and restarted servers install the same free state. The path
 comes from the open, the permit identifies the current writer. -/
 theorem srvDfCell_alloc (s : Loc) (γbe γlv : GName) (path : GoString) (Tn : IProp GF)
-    (P : BNames → IProp GF) (d : mvcc.KBReal) (md : BMode .hasLC GF) (J : Ino) (E : CoPset) :
-    dghostVar γbe (.own (1 : Qp).half.half) (bkKey d) ∗ srvBeDfAt d path md ∗
+    (P : BNames → IProp GF) (d : mvcc.KBReal) (md : BMode .hasLC GF) (J : Ino) (E : CoPset)
+    (qd : Qp := (1 : Qp).half.half) :
+    dghostVar γbe (.own qd) (bkKey d) ∗ srvBeDfAt d path md ∗
       bPathQ d.γB.db path (srvDfPathQ md.tagOf.isSome) J ∗ Tn ∗ P d.γB ⊢ |={E}=>
-      ∃ γs : GName, srvDfCell s γbe γlv γs path Tn P md.tagOf.isSome := by
+      ∃ γs : GName, srvDfCellQ s γbe γlv γs path Tn P md.tagOf.isSome qd := by
   iintro ⟨Hg, #Hdf, Hp, HT, HP⟩
   ihave #Hbe := srvBeDfAt_mode d path md $$ Hdf
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γs, Hs⟩
-  imod inv_alloc srvDfN E (srvDfBody s γbe γlv γs path Tn P md.tagOf.isSome)
+  imod inv_alloc srvDfN E (srvDfBody s γbe γlv γs path Tn P md.tagOf.isSome qd)
     $$ [Hg Hs Hp HT HP] with #Hi
   · inext; iunfold srvDfBody; iexists d; iframe Hg; ileft; iframe Hbe Hs HT HP
     iexists J; iexact Hp
-  imodintro; iexists γs; iunfold srvDfCell; iexact Hi
+  imodintro; iexists γs; iunfold srvDfCellQ; iexact Hi
 
 /-- Holding the server's backend read lock rules out the writing state.
 The live flag excludes the closed state even when Cleanup has begun. -/
@@ -52,6 +53,8 @@ theorem srvDfCell_read (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn :
       ∃ d' : mvcc.KBReal, ⌜bkKey d = bkKey d'⌝ ∗ srvBeDf d' path crash := by
   iintro ⟨#Hc, Hbe, Hg, Hlv, Hlc⟩
   iunfold srvDfCell at Hc
+  icases Hc with ⟨%qd, #Hc⟩
+  iunfold srvDfCellQ at Hc
   iinv Hc with Hb Hclose
   imod lc_fupd_elim_later (E := ⊤ \ ↑srvDfN) $$ Hlc Hb with Hb
   iunfold srvDfBody at Hb

@@ -6,7 +6,8 @@ Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/MainRead
   (`threadTok_level0`; `RunCache` takes it whole), and the pure facts; `auth` is `MainReadyAuth.spec`'s arm (F7 S14), `authLease` calls
   `RunAuthLease` at `authLeaseShare` (F7 fork), `authAdmin` calls `RunAuthAdmin` at `authAdminShare` (#101 item 6;
   `RunAuthAdmin.spec` a callee hypothesis). Maintenance dispatch uses the same hash
-  agreement law for every member. An unknown kind returns `ended`.
+  agreement law for every member. MoveLeader uses the Maintenance share.
+  Locks uses the single writer share. An unknown kind returns `ended`.
 -/
 module
 
@@ -18,6 +19,9 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunA
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.NodeCount
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunCompact
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunMirror
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunSTM
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunKube
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunQuota
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunNaming
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunWatch
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunCache
@@ -29,6 +33,9 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunH
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunDowngrade
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseRead
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseCatchup
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLocks
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunRecipes
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeasing
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseExpiry
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.WellFormedLemmas
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.NsOrch
@@ -57,8 +64,8 @@ theorem MainReady.wp_proofKv (OP : List GoString → List GoString → w64 → I
     (hNC : NodeCount.spec (GF := GF) (hG := hG))
     (hRun : RunKV.spec (GF := GF) (hG := hG) OP) :
     MainReady.specKv (GF := GF) (hG := hG) OP := by
-  intro w eps nodes heps epsL ns hepsL ready
-  wp_start as ⟨%Hk, #Heps, #Hnodes, -, #Hready, HOP⟩
+  intro w eps nodes heps stops epsL ns hepsL stsL ready
+  wp_start as ⟨%Hk, #Heps, #Hnodes, -, -, #Hready, HOP⟩
   wp_auto
   wp_if_destruct
   · wp_func_call; wp_call; wp_auto
@@ -104,11 +111,17 @@ theorem MainReady.wp_proof
     (hRC : RunCache.spec (GF := GF) (hG := hG))
     (hCo : RunCompact.spec (GF := GF) (hG := hG))
     (hMi : RunMirror.spec (GF := GF) (hG := hG))
+    (hKu : RunKube.spec (GF := GF) (hG := hG))
+    (hQu : RunQuota.spec (GF := GF) (hG := hG))
     (hNa : RunNaming.spec (GF := GF) (hG := hG))
+    (hST : RunSTM.spec (GF := GF) (hG := hG))
     (hPG : RunPutGet.spec (GF := GF) (hG := hG))
     (hDu : RunDurable.spec (GF := GF) (hG := hG))
     (hLR : RunLeaseRead.spec (GF := GF) (hG := hG))
     (hLC : RunLeaseCatchup.spec (GF := GF) (hG := hG))
+    (hLocks : RunLocks.spec (GF := GF) (hG := hG))
+    (hRecipes : RunRecipes.spec (GF := GF) (hG := hG))
+    (hLeasing : RunLeasing.spec (GF := GF) (hG := hG))
     (hLE : RunLeaseExpiry.spec (GF := GF) (hG := hG))
     (hA : MainReadyAuth.spec (GF := GF) (hG := hG))
     (hAL : RunAuthLease.spec (GF := GF) (hG := hG))
@@ -127,12 +140,13 @@ theorem MainReady.wp_proof
       Γ.auth = false → RunDowngrade.spec (GF := GF) (hG := hG) (fun ep =>
         iprop(maintHashAgree H ∗ ∃ (mid : w64) (fl : Nat → IProp GF), etcdAddrAtMaintW ep Γ none mid H fl))) :
     MainReady.spec (GF := GF) (hG := hG) := by
-  intro π ρ errA fmtA rpcA w eps nodes heps epsL ns hepsL ready
+  intro π ρ errA fmtA rpcA w eps nodes heps stops epsL ns hepsL stsL ready
   by_cases hk17 : w.kind = W64 17
   · -- health (#102 item 9)
     rw [wlShareH_health hk17]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, #Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, #Hsh⟩
     obtain ⟨-, hpl, hV, htb, -, -⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     wp_auto
     wp_if_destruct
@@ -148,7 +162,7 @@ theorem MainReady.wp_proof
       iunfold readySpec at Hready
       wp_apply Hready
       icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
-      wp_apply (hHe eps heps epsL hepsL w.clients w.ops hV htb hne) $$ [Hlt] as %r -
+      wp_apply (hHe eps heps stops epsL hepsL stsL w.clients w.ops hV htb hne) $$ [Hlt] as %r -
       · iframe #; iframe
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
@@ -157,10 +171,11 @@ theorem MainReady.wp_proof
   by_cases hk0 : w.kind = W64 0
   · -- kv: M1's arm
     rw [wlShare_kv hk0]
-    wp_start_folded as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start_folded as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
     obtain ⟨-, hpl, hV, htb, -, hAs⟩ := Hp
-    wp_apply (hKv w eps nodes heps epsL ns hepsL ready) $$ [Hsh Hlt] as %r -
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
+    wp_apply (hKv w eps nodes heps stops epsL ns hepsL stsL ready) $$ [Hsh Hlt] as %r -
     · iframe #
       isplitr [Hsh Hlt]
       · ipureintro; exact hk0
@@ -199,16 +214,28 @@ theorem MainReady.wp_proof
       decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd12 : decide (w.kind = W64 12) = false :=
       decide_eq_false (fun he => hkn (by rw [he]; decide))
+    have hd13 : decide (w.kind = W64 13) = false :=
+      decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd14 : decide (w.kind = W64 14) = false :=
       decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd15 : decide (w.kind = W64 15) = false :=
       decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd16 : decide (w.kind = W64 16) = false :=
       decide_eq_false (fun he => hkn (by rw [he]; decide))
+    have hd19 : decide (w.kind = W64 19) = false :=
+      decide_eq_false (fun he => hkn (by rw [he]; decide))
+    have hd21 : decide (w.kind = W64 21) = false :=
+      decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd18 : decide (w.kind = W64 18) = false :=
       decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd17 : decide (w.kind = W64 17) = false := decide_eq_false hk17
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    have hd20 : decide (w.kind = W64 20) = false :=
+      decide_eq_false (fun he => hkn (by rw [he]; decide))
+    have hd22 : decide (w.kind = W64 22) = false :=
+      decide_eq_false (fun he => hkn (by rw [he]; decide))
+    have hd23 : decide (w.kind = W64 23) = false :=
+      decide_eq_false (fun he => hkn (by rw [he]; decide))
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     wp_auto
     wp_if_destruct
     · wp_func_call; wp_call; wp_auto
@@ -219,17 +246,18 @@ theorem MainReady.wp_proof
       iterate 8 ((try simp only [hd1, hd2, hd5, hd6, hd8, hd12, hd15]); (try wp_auto))
       iunfold readySpec at Hready
       wp_apply Hready
-      iterate 19 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11, hd12, hd14, hd15, hd16, hd17, hd18]); (try wp_auto))
+      iterate 25 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11, hd12, hd13, hd14, hd15, hd16, hd17, hd18, hd19, hd20, hd21, hd22, hd23]); (try wp_auto))
       wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
-  rcases kindKnown_cases w.kind hkn with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk
+  rcases kindKnown_cases w.kind hkn with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk
   · exact absurd hk hk0
   · -- watch
     rw [wlShare_watch hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -255,8 +283,9 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- cache
     rw [wlShare_cache hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -282,8 +311,9 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- compact
     rw [wlShare_compact hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     wp_auto
     wp_if_destruct
     · wp_func_call; wp_call; wp_auto
@@ -303,8 +333,9 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- putget
     rw [wlShare_putget hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -327,17 +358,18 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- auth: `MainReadyAuth`'s arm (F7 S14), at `authShare`
     rw [wlShare_auth hk]
-    wp_start_folded as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start_folded as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     obtain ⟨-, -, hm⟩ := Hp
-    wp_apply (hA w eps nodes heps epsL ns hepsL ready) $$ [Htok Hsh] as %r -
+    wp_apply (hA w eps nodes heps stops epsL ns hepsL stsL ready) $$ [Htok Hsh] as %r -
     · iframe #
       iframe
       ipureintro; exact ⟨hk, hm⟩
     iapply HΦ; ipureintro; trivial
   · -- authLease: `RunAuthLease` at `authLeaseShare` (F7 fork): the guards as `MainReadyAuth`'s
     rw [wlShare_authLease hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     wp_auto
     wp_if_destruct
@@ -363,8 +395,9 @@ theorem MainReady.wp_proof
   · -- leaseRead
     rw [wlShare_leaseRead hk]
     unfold leaseShare
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -389,8 +422,9 @@ theorem MainReady.wp_proof
   · -- leaseCatchup
     rw [wlShare_leaseCatchup hk]
     unfold leaseGrantShare
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -417,8 +451,9 @@ theorem MainReady.wp_proof
   · -- leaseExpiry
     rw [wlShare_leaseExpiry hk]
     unfold leaseGrantShare
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -442,8 +477,9 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- durable
     rw [wlShare_durable hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -459,7 +495,7 @@ theorem MainReady.wp_proof
       iunfold readySpec at Hready
       wp_apply Hready
       icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
-      have hcl : 0 ≤ sint.Z w.clients := hpure.2.2.2 hk
+      have hcl : 0 ≤ sint.Z w.clients := hpure.2.2.2.1 hk
       wp_apply (hDu eps epsL w.clients hcl hV htb hpl hAs) $$ [Hlt Hsh] as %r -
       · iframe #; iframe
       iapply HΦ; ipureintro; trivial
@@ -467,8 +503,9 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- maint
     rw [wlShare_maint (Or.inl hk)]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -499,8 +536,9 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- authAdmin: `RunAuthAdmin` at `authAdminShare` (#101 item 6): the guards as authLease's, no early `ready()`
     rw [wlShare_authAdmin hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     wp_auto
     wp_if_destruct
@@ -523,11 +561,36 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
+  · -- locks
+    rw [wlShare_locks hk]
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
+    obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
+    ihave %Hel := ownSlice_len _ _ _ $$ Heps
+    ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
+    wp_auto
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+    wp_apply hNC
+    wp_if_destruct
+    · have hlen : (ns.length : Int) = sint.Z w.goNodeCount := by word
+      wp_func_call; wp_call; wp_auto
+      simp only [Workload.val, hk]
+      wp_auto
+      iunfold readySpec at Hready
+      wp_apply Hready
+      icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
+      wp_apply (hLocks eps epsL hV htb hpl hAs) $$ [$Hlt $Heps $Hsh] as %r -
+      iapply HΦ; ipureintro; trivial
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
 
   · -- moveLeader (#101 item 10)
     rw [wlShare_maint (Or.inr (Or.inl hk))]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -558,8 +621,9 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- naming (#102 item 7)
     rw [wlShare_naming hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     wp_auto
     wp_if_destruct
     · wp_func_call; wp_call; wp_auto
@@ -581,8 +645,9 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- mirror (#102 item 8)
     rw [wlShare_mirror hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     wp_auto
     wp_if_destruct
     · wp_func_call; wp_call; wp_auto
@@ -603,8 +668,9 @@ theorem MainReady.wp_proof
   · exact absurd hk hk17
   · -- downgrade (#102 item 10)
     rw [wlShare_maint (Or.inr (Or.inr hk))]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -630,6 +696,119 @@ theorem MainReady.wp_proof
         imodintro
         iintro %k %ep %he Hm
         iframe # Hm
+      iapply HΦ; ipureintro; trivial
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+  · -- recipes
+    rw [wlShare_recipes hk]
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
+    obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
+    ihave %Hel := ownSlice_len _ _ _ $$ Heps
+    ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
+    wp_auto
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+    wp_apply hNC
+    wp_if_destruct
+    · have hlen : (ns.length : Int) = sint.Z w.goNodeCount := by word
+      wp_func_call; wp_call; wp_auto
+      simp only [Workload.val, hk]
+      wp_auto
+      iunfold readySpec at Hready
+      wp_apply Hready
+      icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
+      wp_apply (hRecipes eps epsL hV htb hpl hAs) $$ [$Hlt $Heps $Hsh] as %r -
+      iapply HΦ; ipureintro; trivial
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+  · -- stm (#102 item 13)
+    rw [wlShare_stm hk]
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
+    obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
+    wp_auto
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+    wp_apply hNC
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      simp only [Workload.val, hk]
+      wp_auto
+      iunfold readySpec at Hready
+      wp_apply Hready
+      icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
+      wp_apply (hST eps epsL w.clients w.ops hV htb hrb hpl hAs) $$ [Hlt Hsh] as %r -
+      · iframe #; iframe
+      iapply HΦ; ipureintro; trivial
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+  · -- leasing (#102 item 14)
+    rw [wlShare_leasing hk]
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
+    obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    ihave %Hel := ownSlice_len _ _ _ $$ Heps
+    ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
+    wp_auto
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+    wp_apply hNC
+    wp_if_destruct
+    · have hlen : (ns.length : Int) = sint.Z w.goNodeCount := by word
+      wp_func_call; wp_call; wp_auto
+      simp only [Workload.val, hk]
+      wp_auto
+      iunfold readySpec at Hready
+      wp_apply Hready
+      icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
+      wp_apply (hLeasing eps epsL w.clients w.ops hV htb hpl hAs (hpure.2.2.2.2 hk)) $$ [$Hlt $Heps $Hsh] as %r -
+      iapply HΦ; ipureintro; trivial
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+  · -- kube (#102 item 15)
+    rw [wlShare_kube hk]
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
+    obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
+    wp_auto
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+    wp_apply hNC
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      simp only [Workload.val, hk]
+      wp_auto
+      iunfold readySpec at Hready
+      wp_apply Hready
+      icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
+      wp_apply (hKu eps epsL hV htb hpl hAs) $$ [Hlt Hsh] as %r -
+      · iframe #; iframe
+      iapply HΦ; ipureintro; trivial
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+  · -- quota (#102 item 16)
+    rw [wlShare_quota hk]
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hstops, #Hready, Hsh⟩
+    obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
+    wp_auto
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+    wp_apply hNC
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      simp only [Workload.val, hk]
+      wp_auto
+      iunfold readySpec at Hready
+      wp_apply Hready
+      icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
+      wp_apply (hQu eps epsL hV htb hpl hAs) $$ [Hlt Hsh] as %r -
+      · iframe #; iframe
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial

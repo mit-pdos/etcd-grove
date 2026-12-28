@@ -140,12 +140,20 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     %Hp, #Hcflg, #Hcfzl, #Hcfdd, #Hcffg, #Hfg, #Hvoff, #Hcfq, #Hcfw, #Hssf, #Hssi, #Hhkf, #Hhk, #Hstp, #Hidm,
     #Hdinv, #Half, #Hauf, #Hlpf, #Hclf, #Hal, #HalOk, #HauOk, #HauR, #HauSK, #HlpOk, #HlpCfg, #HlpMt, #Hrc,
     #HclOk, #Hvc, #Hks, #HlpI, #HlpM, ⟨#Hkvaddr, #Hkvm⟩, #Hcfg, #Hclgz, -, #Hsws⟩
-  obtain ⟨hkb, hdbo, hmm, hbuq, hsl, hdirps, hsop, hbr, hci, hhk, hwf, hlim, hlp,
+  obtain ⟨hkb, hdbo, hmm, hsl, hdirps, hsop, hbr, hci, hhk, hwf, hlim, hlp,
     halbi, hmbP, hRO, hrb, hdd, -⟩ := Hp
   -- (auth-lease S3a §5) the lessor's mode the KV names' (`Hmo`), any lease mode
   icases HlpM with ⟨%Hmo, #HlpM, -⟩
   icombine Hnid Hidm gives %Hidn
   subst Hidn
+  -- (2026-12-28) the member's snapshot directory, by raft's names (`rnSnapInv`)
+  have hslw : γn.node.snapLoc nid = some γd := by rw [hγn]; exact hsl
+  ihave %hnidw : ⌜nid = γn.id⌝ $$ []
+  · iunfold srvMergeAttachment at Hmerge
+    icases Hmerge with ⟨#Hmidn, -⟩
+    icombine Hnid Hmidn gives %h
+    ipureintro; exact h
+  rw [hnidw] at hslw
   -- the snapshot saved in the member's directory
   ihave #Hcok := Hrli
   iunfold srvRaftLogInv at Hcok
@@ -165,8 +173,11 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   wp_auto_lc 1
   ihave #Hdinv' : snapDirInvB (config.snapDirOf cfg.DataDir') γd (srvImageOn γr.raft.raft) (snapRmM γt) $$ []
   · iapply snapDirInvH_bare; rw [← srvImageM_on]; iexact Hdinv
-  ihave #Hdinvo : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageOn γr.raft.raft) (snapRmM γt) $$ []
-  · rw [← srvImageM_on]; iexact Hdinv
+  ihave #Hdinvo : rnSnapInv γn.node γn.id (config.snapDirOf cfg.DataDir') γd (srvImageOn γr.raft.raft) (snapRmM γt) $$ []
+  · iunfold rnSnapInv
+    isplitr
+    · ipureintro; exact hslw
+    rw [← srvImageM_on]; iexact Hdinv
   ihave Htake := snapRmM_take (GF := GF) γt sv.Metadata'.Index' nt hnt'
   icases Htake with ⟨Hno, Hup⟩
   -- (D6-T6) a crash-token update: the directory's invariant has a crash side
@@ -197,7 +208,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     unfold kvModel; rw [← He0]
   -- the KV's ghost state jumps to the image's log
   imod snapRecv_kv_jumpOn E γr A A' x _ Hif.pre (by have := Hif.hst.2; omega) $$ Hkvi Hka HA'
-    with ⟨%Hxch, HkaL⟩
+    with ⟨%Hnso, HkaL⟩
   obtain ⟨tI, hmeta⟩ := Hif.hmetaI
   -- (keepfix (c) step 1, #50) the image's stored pair committed (its certificate's term row)
   ihave #HcpI : srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI $$ []
@@ -227,7 +238,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   icombine Hidm Hmidf gives %Hlide
   subst Hlide
   iunfold ccMembRes at Hmr
-  icases Hmr with ⟨#Hrc', %γN, %c, %ps0, %Hcl, Htlive, -, %Hdk0⟩
+  icases Hmr with ⟨#Hrc', %γN, %c, %ps0, %Hcl, ⟨Htlive, Hback⟩, -, %Hdk0⟩
   -- (k0, ledger 2026-12-12, (a′)) the apply thread's members (at `k0`) are boot members at the boot members' peer URLs,
   -- the boot members raft's configuration (`restModelAt_bootUrls_inv`); the image's members' peer URLs are the boot
   -- members' (`Hpeer`)
@@ -261,7 +272,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   iunfold isServerApplyAll at Hsa'
   icases Hsa' with ⟨%wt, %msc, %sc, #Hwtf, #Hwt, #Hmscf, ⟨%γm, %Hγm, #Hmidm, -, #Hrnf, #Hrnsi⟩, #Hscf,
     ⟨%stg, #Hstgf, #Hstgc⟩, ⟨%scu, #Hscuf, -⟩, #Hinf, -,
-    ⟨%tr, %γNt, %lidt, %SN, %TSN, #Htrf2, #Htr, %HγNt⟩, %Hkv0⟩
+    ⟨%tr, %γNt, %lidt, %SN, %TSN, #Htrf2, #Htr, %HγNt⟩, -, %Hkv0⟩
   ihave #Hcfg' := Hcfg $$ %sc %scu Hscf Hscuf
   -- `s.applySnapshot(ep, apply)`, in the mode `on`
   iunfold srvGoRes at Hgr
@@ -273,9 +284,9 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega) (by omega)
       al ast lp cl x A r0 hRO A' u HxA Hif.hst
       (by first | exact Hif.nolease | (unfold snapImageLeasesOk; rw [hon]; exact Hif.nolease)) hbr hlp γp stp γd γt
-      (srvImageOn γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) Hif.halarm
-      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot (snapImage_clusterVerIn Hif hcatch hr0bk) γN tl c prs γN.dir ps' _ rfl Hdk0.net hiffI Hcl sm0 cs
-      cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq
+      (srvImageOn γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) ⟨Hif.halarm, Hnso⟩
+      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot (snapImage_clusterVerIn Hif hcatch hr0bk) γN tl c prs γN.dir ps' _ rfl Hdk0.net hiffI Hcl.1 sm0 cs
+      cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration'
       Hif.pre (by
         have h0 : γr.raft.ai0 = W64 0 := by rw [hraft]
         have := Hif.len; rw [h0, show uint.Z (W64 0) = 0 from rfl]; omega)
@@ -383,7 +394,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   · iunfold kvAppliedOn
     isplitl
     · rw [hxm]; iexact HkaL
-    ipureintro; exact ⟨by first | (rw [hxch, hon, hch]; done) | (rw [hxch, hch]; done) | (rw [hxch, hon]; done) | simp only [hxch, hon, hch], hxcr⟩
+    ipureintro; exact ⟨by first | exact hxch.trans (kvChainAt_alarmChain γr.kv A' hch).symm | (rw [hxch, hon, kvChainAt_alarmChain γr.kv A' hch]; done) | rw [hxch, kvChainAt_alarmChain γr.kv A' hch], hxcr⟩
   imod srvApplyKVOn_appliedPub hPers s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL $$ Hkvi1 HKV Hka
     with ⟨HKV, Hka, #Hpub⟩
   -- (#90 S7b, pg35) T3′'s floor at the image's index: the apply thread's `¼` of `γcl` lent by `srvRestM_floor`
@@ -431,17 +442,17 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     rw [hks]; exact Hdk0.boot k (Hdk0.cfg k hk)
   have hcov : srvPeersCover γr.raft γr.kv.c0 nid k0 A' L := srvPeersCover_of_cfg _ _ _ _ _ _ hmo fun f hf hne =>
     hL f ((netRh_member γN f).2 (Hdk0.cfg f hf)) hne
-  ihave HAR' : srvApRes s γr k0 A' $$ [Htlive]
+  ihave HAR' : srvApRes s γr k0 A' $$ [Htlive Hback]
   · iunfold srvApRes
     iexists bh, ix, lgh', tl, nid, cl, lgc, cid, L
     iframe Hbhf Hbh Htrf Hmidf Hclf' Hlgcf Hcidf Hdl
     isplitr
     · iexact Hlgcnn
-    isplitl [Htlive]
+    isplitl [Htlive Hback]
     · iunfold ccMembRes
       iframe Hrc'
       iexists γN, c, ps'
-      iframe Htlive
+      iframe Htlive Hback
       ipureintro; rw [hcatch]; exact ⟨Hcl, hmdI, hdkI k0 A'⟩
     ipureintro; exact ⟨hcov, hmo⟩
   ihave #HsaSite := Hsrv1
@@ -554,7 +565,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   have hF : loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' := ⟨hlo', hci'⟩
   have hlenZ : uint.Z sv.Metadata'.Index' = (A'.length : Int) := Hif.len
   iunfold srvMergeAttachment at Hmerge
-  icases Hmerge with ⟨%srcChan, %pin, #Hcf, #Hmscb, #Hlocpin, #Htagpin⟩
+  icases Hmerge with ⟨-, %srcChan, %pin, #Hcf, #Hmscb, #Hlocpin, #Htagpin⟩
   icombine Hmscf Hcf gives %hchan
   subst srcChan
   iunfold isRNMsgSnapC at Hmscb

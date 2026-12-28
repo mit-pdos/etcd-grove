@@ -191,7 +191,7 @@ theorem clusterApplyRest_of
     iunfold srvBkTie at HBT
     icases HBT with %HBd
     subst B
-    iunfold roLens at HRO
+    iunfold roLensA at HRO
     ihave ⟨⟨Hown, Hcb⟩, Hback⟩ := HRO $$ %r HROr
     iunfold srvRestOwnAt at Hown
     icases Hown with ⟨HrbC, HrbO, ⟨Hmem, Hvt⟩, %Hok⟩
@@ -232,6 +232,7 @@ theorem clusterApplyRest_of
       iframe Hcs Hrt
       isplitr
       · iunfold srvBkTie; ipureintro; rfl
+      ihave Hback := Hback $$ %(apply.restSetVersion false s r) %(restSetVersion_alarm false s r)
       iapply Hback
       simp only [apply.restSetVersion, Bool.false_eq_true, ↓reduceIte]
       iunfold srvRestOwnAt
@@ -286,6 +287,7 @@ theorem clusterApplyRest_of
       iframe Hrt
       isplitr
       · iunfold srvBkTie; ipureintro; rfl
+      ihave Hback := Hback $$ %(apply.restSetVersion true s r) %(restSetVersion_alarm true s r)
       iapply Hback
       iunfold clusterBeOnU
       isplitl [HrbC HrbO Hmem Hvf]
@@ -313,7 +315,7 @@ theorem clusterApplyRest_of
     iunfold srvBkTie at HBT
     icases HBT with %HBd
     subst B
-    iunfold roLens at HRO
+    iunfold roLensA at HRO
     ihave ⟨⟨Hown, Hcb⟩, Hback⟩ := HRO $$ %r HROr
     iunfold srvRestOwnAt at Hown
     icases Hown with ⟨HrbC, HrbO, ⟨Hmem, Hvt⟩, %Hok⟩
@@ -356,6 +358,7 @@ theorem clusterApplyRest_of
       iframe Hcs Hrt
       isplitr
       · iunfold srvBkTie; ipureintro; rfl
+      ihave Hback := Hback $$ %(apply.restUpdateAttrs false ⟨id, attr.Name', cus⟩ r) %(restUpdateAttrs_alarm false ⟨id, attr.Name', cus⟩ r)
       iapply Hback
       rw [hra]
       iunfold clusterBeOnU
@@ -407,6 +410,7 @@ theorem clusterApplyRest_of
       iframe Hrt
       isplitr
       · iunfold srvBkTie; ipureintro; rfl
+      ihave Hback := Hback $$ %(apply.restUpdateAttrs true ⟨id, attr.Name', cus⟩ r) %(restUpdateAttrs_alarm true ⟨id, attr.Name', cus⟩ r)
       iapply Hback
       rw [hra]
       iunfold clusterBeOnU

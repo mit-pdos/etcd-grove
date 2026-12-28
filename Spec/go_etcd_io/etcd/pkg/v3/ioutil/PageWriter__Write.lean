@@ -44,7 +44,7 @@ abbrev go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.Write.spec : Prop :=
         ∃ pend' : List w8, ioutil.ownPageWriter pw wi pend' ∗ p ↦*{dq} xs ∗
         ((∃ ys : List w8, ⌜err = GoInterface.nil ∧ ys ++ pend' = pend ++ xs ∧ sint.Z n = xs.length⌝ ∗
             W (out ++ ys)) ∨
-         (∃ a b : List w8, ⌜err ≠ GoInterface.nil ∧ pend' = [] ∧ a ++ b <+: pend ++ xs⌝ ∗
+         (∃ a b : List w8, ⌜err ≠ GoInterface.nil ∧ pend' = [] ∧ a ++ b <+: pend ++ xs⌝ ∗ errReadable err ∗
             B (out ++ a) b)) }}
 
 /-- `spec` over a writer called only with bytes (`io.writerStreamPNE`): the page writer hands its writer only a non-empty buffer and whole pages (unit `noioerr`). -/
@@ -60,7 +60,7 @@ abbrev go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.Write.specNE : Prop :=
         ∃ pend' : List w8, ioutil.ownPageWriter pw wi pend' ∗ p ↦*{dq} xs ∗
         ((∃ ys : List w8, ⌜err = GoInterface.nil ∧ ys ++ pend' = pend ++ xs ∧ sint.Z n = xs.length⌝ ∗
             W (out ++ ys)) ∨
-         (∃ a b : List w8, ⌜err ≠ GoInterface.nil ∧ pend' = [] ∧ a ++ b <+: pend ++ xs⌝ ∗
+         (∃ a b : List w8, ⌜err ≠ GoInterface.nil ∧ pend' = [] ∧ a ++ b <+: pend ++ xs⌝ ∗ errReadable err ∗
             B (out ++ a) b)) }}
 
 end spec

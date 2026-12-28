@@ -55,7 +55,7 @@ abbrev Serve.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk cfg.Logger' ∗
       ⌜(cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧ cfg.WatchProgressNotifyInterval' = 0 ∧
-        v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ E.authMode ≠ .any ∧
+        v3rpc.ServerMethodSets ∧ E.authMode ≠ .any ∧
         threadBound GF ≤ 2 ^ 28 ∧
         cfg.MaxTxnOps' = W64 128⌝ ∗
       netAddrFree (GF := GF) addr ∗
@@ -64,7 +64,7 @@ abbrev Serve.spec : Prop :=
       kvWlIsM ρ.kv.au ρ.kv wl ∗
       isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
       srvServeFacts s E cfg ∗ srvWatchBuilt s E ∗
-      srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
+      srvServes s E ∗ srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
       (∀ (gs : Loc) (lis : GoInterface) (cid mid : w64) (R : v3rpc.WSrv GF),
         grpcUpM ρ.kv.au s E ρ γr wl gs lis addr cid mid R ={⊤}=∗
           (∃ Svc, grpcServeTok gs lis addr Svc) ∗ Q cid mid R) }}

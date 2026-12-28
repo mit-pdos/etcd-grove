@@ -236,7 +236,7 @@ theorem Server.remove.wp_proof
   iNamed Hs
   iNamed Hcfg
   wp_auto
-  wp_apply wp_chance $$ [$Hsrv] as %b %Hb
+  wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b %Hb
   cases b
   · (try wp_auto)
     cases hnsr : r.namespaced
@@ -377,7 +377,7 @@ theorem Server.remove.wp_proof
                   exact hw.1.uids_lt
                 ipureintro; exact Hok'
               (try wp_auto)
-              wp_apply wp_chance $$ [$Hsrv] as %b2 %Hb2
+              wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b2 %Hb2
               cases b2
               · (try wp_auto)
                 iapply HΦ
@@ -463,7 +463,7 @@ theorem Server.remove.wp_proof
                     exact hw.1.uids_lt
                   ipureintro; exact Hok'
                 (try wp_auto)
-                wp_apply wp_chance $$ [$Hsrv] as %b2 %Hb2
+                wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b2 %Hb2
                 cases b2
                 · (try wp_auto)
                   iapply HΦ
@@ -538,7 +538,7 @@ theorem Server.remove.wp_proof
                     exact hw.1.uids_lt
                   ipureintro; exact Hok'
                 (try wp_auto)
-                wp_apply wp_chance $$ [$Hsrv] as %b2 %Hb2
+                wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b2 %Hb2
                 cases b2
                 · (try wp_auto)
                   iapply HΦ
@@ -813,7 +813,7 @@ theorem Server.remove.wp_proof
                     exact hw.1.uids_lt
                   ipureintro; exact Hok'
                 (try wp_auto)
-                wp_apply wp_chance $$ [$Hsrv] as %b2 %Hb2
+                wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b2 %Hb2
                 cases b2
                 · (try wp_auto)
                   iapply HΦ
@@ -899,7 +899,7 @@ theorem Server.remove.wp_proof
                       exact hw.1.uids_lt
                     ipureintro; exact Hok'
                   (try wp_auto)
-                  wp_apply wp_chance $$ [$Hsrv] as %b2 %Hb2
+                  wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b2 %Hb2
                   cases b2
                   · (try wp_auto)
                     iapply HΦ
@@ -974,7 +974,7 @@ theorem Server.remove.wp_proof
                       exact hw.1.uids_lt
                     ipureintro; exact Hok'
                   (try wp_auto)
-                  wp_apply wp_chance $$ [$Hsrv] as %b2 %Hb2
+                  wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b2 %Hb2
                   cases b2
                   · (try wp_auto)
                     iapply HΦ
@@ -1163,7 +1163,7 @@ theorem Server.remove.wp_proof
                   exact hw.1.uids_lt
                 ipureintro; exact Hok'
               (try wp_auto)
-              wp_apply wp_chance $$ [$Hsrv] as %b2 %Hb2
+              wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b2 %Hb2
               cases b2
               · (try wp_auto)
                 iapply HΦ
@@ -1249,7 +1249,7 @@ theorem Server.remove.wp_proof
                     exact hw.1.uids_lt
                   ipureintro; exact Hok'
                 (try wp_auto)
-                wp_apply wp_chance $$ [$Hsrv] as %b2 %Hb2
+                wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b2 %Hb2
                 cases b2
                 · (try wp_auto)
                   iapply HΦ
@@ -1324,7 +1324,7 @@ theorem Server.remove.wp_proof
                     exact hw.1.uids_lt
                   ipureintro; exact Hok'
                 (try wp_auto)
-                wp_apply wp_chance $$ [$Hsrv] as %b2 %Hb2
+                wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b2 %Hb2
                 cases b2
                 · (try wp_auto)
                   iapply HΦ
@@ -1599,7 +1599,7 @@ theorem Server.remove.wp_proof
                     exact hw.1.uids_lt
                   ipureintro; exact Hok'
                 (try wp_auto)
-                wp_apply wp_chance $$ [$Hsrv] as %b2 %Hb2
+                wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b2 %Hb2
                 cases b2
                 · (try wp_auto)
                   iapply HΦ
@@ -1685,7 +1685,7 @@ theorem Server.remove.wp_proof
                       exact hw.1.uids_lt
                     ipureintro; exact Hok'
                   (try wp_auto)
-                  wp_apply wp_chance $$ [$Hsrv] as %b2 %Hb2
+                  wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b2 %Hb2
                   cases b2
                   · (try wp_auto)
                     iapply HΦ
@@ -1760,7 +1760,7 @@ theorem Server.remove.wp_proof
                       exact hw.1.uids_lt
                     ipureintro; exact Hok'
                   (try wp_auto)
-                  wp_apply wp_chance $$ [$Hsrv] as %b2 %Hb2
+                  wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b2 %Hb2
                   cases b2
                   · (try wp_auto)
                     iapply HΦ

@@ -10,13 +10,13 @@ files (`MemberFiles i`), the package's initialization (its registration rights a
 `2 ^ 63` strings or more exits angelically), then `Member.wp_proof` at its callees' linked results
 (`Valid`, `AddrOK`, `decimal`, `MemberID` over Perennial's `crypto.sha1.wp_Sum`, `Name` over `FormatUint`,
 `holdForever` over `time.Sleep`, `zap.NewNop`, `etcd_dist.Serve_dist.wp_proof_lit` (a theorem since
-2026-12-19), the interim axiom `bootstrap.wp_proof_dist`) and the
+2026-12-19), `wp_bootstrap`) and the
 named hypothesis `StartMember_dist` (S5's member side, `HSM`).
 -/
 module
 
 public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootstrapLitLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Member
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Valid
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.AddrOK
@@ -148,7 +148,7 @@ theorem member_bootK [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContex
       etcd_dist.StartMember_dist.spec (GF := putgetGF) (hG := putgetHeapAt hG lctx) S5)
     (peers clients : List GoString) (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (Hblf : BootLogFacts (idsOf peers) ps ctxs boot)
-    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
+    (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     (Hbgo : BootGoK peers clients ps ctxs)
     (Hfips : crypto.fips140.GodebugFips140Off)
@@ -207,17 +207,16 @@ theorem member_bootK [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContex
   iintro %hpl %psl Hpsl
   (try wp_auto)
   -- `putgetk.Member(i, peers, clients)`
-  -- (#85 fsCtx, 2026-12-10) the interim bootstrap axioms' premise `bootFs.fsCtx.law`, from the closed theorem's `etcdFsNoErr`
-  have hCd : bootFs.fsCtx.law (GF := putgetGF) := ⟨_, backend.theFs_eq putgetGF (ne := etcdFsNoErr)⟩
+  haveI : backend.FsNoErrAll := etcdFsNoErr
   wp_apply (Member.wp_proof
       (Valid.wp_proof (AddrOK.wp_proof decimal.wp_proof) (MemberID.wp_proof crypto.sha1.wp_Sum))
       (Name.wp_proof etcdstart.strconv.wp_FormatUint) zap.NewNop.wp_proof
       (holdForever.wp_proof time.Sleep.wp_proof) etcd_dist.Serve_dist.wp_proof_lit
       (fun S5' => HSM hG S5') mvcc.api.mvccApi_names_nonempty_law_holds
       _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
-      (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_distLit) hCd
+      (fun {_} => _root_.Perennial.EtcdGrove.wp_bootstrap)
       S5 peers clients ps ctxs boot i psl csl Hfips Hblf Hbgo
-      (by omega) (by unfold srvLevels; rw [hT]; omega) Hbuq Hrf Hdbo inferInstance)
+      (by omega) (by unfold srvLevels; rw [hT]; omega) Hrf Hdbo inferInstance)
     $$ [Htok Hpsl Hcsl Hwa Hshare]
   · iframe; iframe #
   ipureintro

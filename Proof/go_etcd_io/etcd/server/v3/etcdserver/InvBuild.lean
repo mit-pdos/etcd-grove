@@ -127,8 +127,8 @@ theorem kvFold_boot (γk : KVNames) (ps : List w64) (bootLog : List EntryM)
     have ht : (bootLog[k]).Type' = W32 1 := (he k _ (List.getElem?_eq_getElem hk)).2.2.1
     show (bootLog[k]).Type' ≠ W32 0
     rw [ht]; exact w32_one_ne_zero_boot
-  unfold kvFold claimMask
-  exact kvRaftOfOn_conf _ _ _ _ (claimMaskFrom_forall hP (fun m hm => hP m hm))
+  unfold kvFold
+  exact kvRaftOfOn_conf _ _ _ _ (kvMask_forall hP (fun m hm => hP m hm))
 
 omit [GooseSemantics] [GooseInterp] go_gctx hG sem package_sem in
 /-- **A bootstrap log's KV model is the start log.** -/
@@ -245,7 +245,7 @@ shutdown), until then `False`. -/
 def srvEr (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV)
     (id : w64) (S ST : IProp GF) : RNEnv GF :=
   ⟨srvC ρ E ai₀ c₀ x₀, fun m => iprop(srvMsgNet ρ.raft.raft id m ∗ srvMsgNoSnap m),
-    iprop(True), ρ.rd, srvRQ ρ.rd.raft, S, ST, false⟩
+    iprop(True), ρ.rd, srvRQ ρ.rd.raft, S, ST, false, rnSnapShrOf ρ.raft.raft id⟩
 
 /- (2026-10-30, the repair: snapshots allowed) `rnSnapMsg_false` is gone: `msgSnapC` delivers raft's
 `MsgSnap`s (`rnSnapMsg`). -/
@@ -306,7 +306,7 @@ def srvFieldsBuiltNA (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM :
       srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ leadCell (srvLeadAddr s) cl v.memberID ∗
       cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
-      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore (· = []) ∗ srvBeHooked s γ ci cl E (PrW := PrW) (TMs := TMs) (TMh := TMh) ∗
+      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore CorruptionCheck.noSpaceOnly ∗ srvBeHooked s γ ci cl E (PrW := PrW) (TMs := TMs) (TMh := TMh) ∗
       -- (lease timing S5 stage B, 2026-12-06) the claim fields (`NewServer`'s)
       srvLeaseClaimInv s E.γcl γk)
 
@@ -408,7 +408,7 @@ def srvBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     "Htpp" ∷ srvTpPend s E.authMode ∗
     "Hdone" ∷ (∃ c : Loc, srvDoneAddr s ↦ c) ∗
     "Hstop" ∷ (∃ c : Loc, srvStopAddr s ↦ c) ∗
-    "Hstopping" ∷ (∃ c : Loc, srvStoppingAddr s ↦ c) ∗
+    "Hstopping" ∷ srvStoppingBuilt s ∗
     "Hctx" ∷ (∃ c : GoInterface, srvCtxAddr s ↦ c) ∗
     "Hcancel" ∷ (∃ c : GoFunc, srvCancelAddr s ↦ c) ∗
     "Hread" ∷ (∃ r : Loc, srvReadAddr s ↦ r) ∗

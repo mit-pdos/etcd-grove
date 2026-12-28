@@ -5,6 +5,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.quotaApplierV3__LeaseGrant
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WriteLemmas
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WrapLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Packaging
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 
@@ -35,6 +36,7 @@ theorem apply.quotaApplierV3.LeaseGrant.wp_proof :
   wp_start as ⟨#Hq, #Hin, Htt, Hgp⟩
   iunfold apply.grantPre at Hgp
   icases Hgp with ⟨%Hrq, #Hr, #Hgr, HltT, HRO, Hpre, #Hsp, HU, HUf, HLE, Hgev⟩
+  ihave Hgev := apply.grantEvd_congr E (c := .quota c) (c' := c) rq cl T g rfl $$ Hgev
   iunfold apply.quotaIs at Hq
   icases Hq with ⟨#Hf, %q, #Hqf, #Hqc⟩
   iunfold apply.isQuota at Hqc
@@ -46,11 +48,14 @@ theorem apply.quotaApplierV3.LeaseGrant.wp_proof :
   iunfold apply.applierTriples at Ht
   icases Ht with ⟨-, -, -, -, -, #HGrant, -⟩
   icases apply.mPreW_split_chain _ _ _ _ _ _ _ _ $$ Hpre with ⟨Hm, Hres⟩
+  ihave Hai : (go_etcd_io.etcd.server.v3.etcdserver.apply.applyInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hai with ⟨-, -, #Hev⟩
+  icases applyErrVars_noSpace $$ Hev with ⟨%eN, #HeN, #HeI⟩
   wp_auto
-  wp_apply HAvail $$ %_ %r [] as %ok %Hok
-  · iunfold apply.quotaReqOk
-    iright; iright; ipureintro; rfl
-  subst Hok
+  wp_apply HAvail $$ %_ %r %.leaseGrant [] as %ok %_
+  · iunfold storage.quotaReqOkM
+    ipureintro; rfl
   ihave Hres := apply.chainRes_quota_out c p (.ok bi) info $$ Hf Hres
   wp_apply HGrant $$ %r %rq %g %log %T %rs %U %cl %Pre %Q %Post %info [Htt HltT HRO Hm Hres HU HUf HLE Hgev]
     as %resp %err ⟨Htt, %o, Hpost⟩
@@ -61,25 +66,25 @@ theorem apply.quotaApplierV3.LeaseGrant.wp_proof :
     · ipureintro; exact Hrq
     iapply apply.mPreW_of_rest
     iframe
-  iunfold apply.grantPost at Hpost
-  icases Hpost with ⟨Hpm, #HeI, HlE, %Hst, Hlt, HRO, HU, Hans, HLE⟩
-  iunfold apply.mPostW at Hpm
-  icases Hpm with ⟨Hpm, Hrt⟩
-  iunfold apply.mPost at Hpm
-  icases Hpm with ⟨Hkv, Hres, HPP⟩
-  ihave Hres := apply.chainResAny_quota_in c p (.ok bi) $$ Hf Hres
-  rcases err with e | _ <;> wp_auto <;>
-  · iapply HΦ
+  have hq : apply.quotaMay rq = true := apply.quotaMay_of_kind (by rw [Hrq.2.2]; rfl)
+  rcases err with e | _
+  · -- an error: passed on
+    wp_auto
+    iapply HΦ
     iframe Htt
     iexists o
-    iunfold apply.grantPost
-    iframe HeI HlE Hlt HRO HU Hans HLE
-    isplitl [Hkv Hres HPP Hrt]
-    · iunfold apply.mPostW
-      iframe Hrt
-      iunfold apply.mPost
-      iframe
-    ipureintro; exact Hst
+    iapply apply.grantPost_quota E c p (.ok bi) rq g log T rs U cl Pre Post resp _ o $$ Hf Hpost
+  · cases ok
+    · -- applied, the quota's verdict before it no: `ErrNoSpace` after it
+      wp_auto
+      iapply HΦ
+      iframe Htt
+      iapply apply.grantPost_quota_noSpace E c p (.ok bi) rq g log T rs U cl Pre Post resp _ o hq (by nofun) $$ Hf HeI Hpost
+    · wp_auto
+      iapply HΦ
+      iframe Htt
+      iexists o
+      iapply apply.grantPost_quota E c p (.ok bi) rq g log T rs U cl Pre Post resp _ o $$ Hf Hpost
 
 end proof
 

@@ -110,7 +110,7 @@ theorem downgradeHandler_of_registered [ErrorStringLeaf]
     iframe #
     ipureintro; exact haa
   iunfold v3rpc.maintFields at Hfields
-  icases Hfields with ⟨%lg, -, -, -, -, -, -, -, #Hdf⟩
+  icases Hfields with ⟨%lg, -, -, -, -, -, -, -, #Hdf, -⟩
   unfold downgradeHandler grpcHandlerOkMd
   iintro %q %Φ %Ψ %ci %cd %r !> %R ⟨⟨Hpin, HD⟩, #Hctx, #Hrc, #Hq, Hpre⟩ HR
   iunfold grpcSpecAt at Hpre
@@ -144,9 +144,11 @@ theorem downgradeHandler_of_registered [ErrorStringLeaf]
     · obtain ⟨rfl, hok⟩ := he
       ihave #Hsafe := go_etcd_io.etcd.cache.v3.srvErrOk_nil (GF := GF)
       ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
+      ihave #HSo := srvOutOk_other (pbDowngradeResponse (GF := GF)).ty
+        (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeResponse.ty) resp _ $$ Hsafe
       iapply HR
       unfold dgSlot dgPin
-      iframe HRd Hl HD Herr Hsafe
+      iframe HRd Hl HD Herr HSo
       iintro -; simp only [pbDowngradeResponse]
       iexists c
       isplitr
@@ -154,14 +156,18 @@ theorem downgradeHandler_of_registered [ErrorStringLeaf]
       iapply Hpost
       ipureintro; exact hok
     · ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
+      ihave #HSo := srvOutOk_other (pbDowngradeResponse (GF := GF)).ty
+        (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeResponse.ty) resp _ $$ Hsafe
       iapply HR
       unfold dgSlot dgPin
-      iframe HRd Hl HD Herr Hsafe
+      iframe HRd Hl HD Herr HSo
       iintro %h; exact (he.2 h).elim
   · ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
+    ihave #HSo := srvOutOk_other (pbDowngradeResponse (GF := GF)).ty
+      (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeResponse.ty) resp _ $$ Hsafe
     iapply HR
     unfold dgSlot
-    iframe Hpin HD Herr Hsafe
+    iframe Hpin HD Herr HSo
     iintro %h; exact (he.2 h).elim
 
 end Perennial.EtcdGrove.CorruptionCheck

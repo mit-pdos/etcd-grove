@@ -2,7 +2,7 @@
 The resulting map owns one slice containing the parsed peer URL. -/
 module
 
-public import Proof.go_etcd_io.etcd.client.pkg.v3.types.NewURLs
+public import Proof.go_etcd_io.etcd.client.pkg.v3.types.NewURLsLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreParseLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Build
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.URLsMap__String
@@ -67,7 +67,7 @@ theorem types.NewURLsMap.wp_proofOne (name url : GoString)
     obtain ⟨rfl, rfl⟩ : name = key ∧ sl = v := by
       simpa using (GMap.lookup_insert_Some _ _ _ _ _).1 hv
     try wp_auto
-    wp_apply types.NewURLs.wp_proof sl (DFrac.own 1) [url] (by simp) (by simpa using hurl)
+    wp_apply types.NewURLs.wp_linked sl (DFrac.own 1) [url] (by simp) (by simpa using hurl)
       $$ [$Hpkg $Hs] as %us %uvs ⟨-, Hu, %hu⟩
     obtain ⟨u, rfl⟩ := List.length_eq_one_iff.1 hu.1
     have hparsed : types.parsedPeerURL url u := by simpa using hu.2

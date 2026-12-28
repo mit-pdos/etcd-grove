@@ -1,0 +1,3 @@
+# The axioms that mention grpc's `SetTrailer` or a resolver's `ReportError` (etc/grpcdesc-check.py says why each
+# must exclude something), one line each:
+#   <axiom> | <SetTrailer or ReportError> | <how the statement excludes `grpc-status-details-bin` or `handlerDescs`>

@@ -188,12 +188,6 @@ theorem Consensus.phaseNRound1AfterWait.wp_proof (D : ExDeps (GF := GF)) (γ : N
     ihave ⟨HPh, HRd, ⟨%mv2, HMp, #Hmr2⟩, %rest2, Hrest, Hcl⟩ :=
       (slotPriv_fields e.loc _).1 $$ Hpriv
     try wp_auto
-    slice_index_if
-    wp_apply wp_load_slice_index ledger (sint.Z (W64 (uint.Z (W32 σ.t)))) _ _ e.loc (by
-      word) $$ [Hsl] with Hsl2
-    · iframe Hsl; ipureintro
-      rw [show (sint.Z (W64 (uint.Z (W32 σ.t)))).toNat = σ.t by word]
-      simp [he]
     try wp_auto
     ihave Hpriv := Hcl $$ %_ %_ %mv2 [HPh HRd HMp Hrest]
     · iframe; iexact Hmr2
@@ -288,12 +282,6 @@ theorem Consensus.phaseNRound1AfterWait.wp_proof (D : ExDeps (GF := GF)) (γ : N
       ihave ⟨HPh, HRd, ⟨%mv2, HMp, #Hmr2⟩, %rest2, Hrest, Hcl⟩ :=
         (slotPriv_fields e.loc _).1 $$ Hpriv
       wp_auto
-      slice_index_if
-      wp_apply wp_load_slice_index ledger (sint.Z (W64 (uint.Z (W32 σ.t)))) _ _ e.loc (by
-        word) $$ [Hsl] with Hsl2
-      · iframe Hsl; ipureintro
-        rw [show (sint.Z (W64 (uint.Z (W32 σ.t)))).toNat = σ.t by word]
-        simp [he]
       try wp_auto
       have hr2 : x.pv.round + W32 1 = (2 : w32) := by rw [hr1]; rfl
       ihave Hpriv := Hcl $$ %_ %(2 : w32) %mv2 [HPh HRd HMp Hrest]
@@ -335,12 +323,6 @@ theorem Consensus.phaseNRound1AfterWait.wp_proof (D : ExDeps (GF := GF)) (γ : N
       ihave ⟨HPh, HRd, ⟨%mv2, HMp, #Hmr2⟩, %rest2, Hrest, Hcl⟩ :=
         (slotPriv_fields e.loc _).1 $$ Hpriv
       wp_auto
-      slice_index_if
-      wp_apply wp_load_slice_index ledger (sint.Z (W64 (uint.Z (W32 σ.t)))) _ _ e.loc (by
-        word) $$ [Hsl] with Hsl2
-      · iframe Hsl; ipureintro
-        rw [show (sint.Z (W64 (uint.Z (W32 σ.t)))).toNat = σ.t by word]
-        simp [he]
       try wp_auto
       have hr2 : x.pv.round + W32 1 = (2 : w32) := by rw [hr1]; rfl
       ihave Hpriv := Hcl $$ %_ %(2 : w32) %mv2 [HPh HRd HMp Hrest]
@@ -512,12 +494,6 @@ theorem Consensus.phase0Round1AfterWait.wp_proof (D : ExDeps (GF := GF)) (γ : N
     try wp_auto
     ihave Hpriv := Hcl $$ %_ %_ %mv2 [HPh HRd HMp Hrest]
     · iframe; iexact Hmr2
-    slice_index_if
-    wp_apply wp_load_slice_index ledger (sint.Z (W64 (uint.Z (W32 σ.t)))) _ _ e.loc (by
-      word) $$ [Hsl] with Hsl2
-    · iframe Hsl; ipureintro
-      rw [show (sint.Z (W64 (uint.Z (W32 σ.t)))).toNat = σ.t by word]
-      simp [he]
     wp_apply_core wp_propMajV_frozen D.majV γ k γl γc σ.t e he ents0 h0 hne $$ Hpl Hse Hsi Hlb
     rw [hhead]
     simp only [Option.map_some, Option.get!_some]
@@ -598,12 +574,6 @@ theorem Consensus.phase0Round1AfterWait.wp_proof (D : ExDeps (GF := GF)) (γ : N
       ihave ⟨HPh, HRd, ⟨%mv2, HMp, #Hmr2⟩, %rest2, Hrest, Hcl⟩ :=
         (slotPriv_fields e.loc _).1 $$ Hpriv
       wp_auto
-      slice_index_if
-      wp_apply wp_load_slice_index ledger (sint.Z (W64 (uint.Z (W32 σ.t)))) _ _ e.loc (by
-        word) $$ [Hsl] with Hsl2
-      · iframe Hsl; ipureintro
-        rw [show (sint.Z (W64 (uint.Z (W32 σ.t)))).toNat = σ.t by word]
-        simp [he]
       try wp_auto
       have hr2 : x.pv.round + W32 1 = (2 : w32) := by rw [hr1]; rfl
       ihave Hpriv := Hcl $$ %_ %(2 : w32) %mv2 [HPh HRd HMp Hrest]
@@ -644,12 +614,6 @@ theorem Consensus.phase0Round1AfterWait.wp_proof (D : ExDeps (GF := GF)) (γ : N
       ihave ⟨HPh, HRd, ⟨%mv2, HMp, #Hmr2⟩, %rest2, Hrest, Hcl⟩ :=
         (slotPriv_fields e.loc _).1 $$ Hpriv
       wp_auto
-      slice_index_if
-      wp_apply wp_load_slice_index ledger (sint.Z (W64 (uint.Z (W32 σ.t)))) _ _ e.loc (by
-        word) $$ [Hsl] with Hsl2
-      · iframe Hsl; ipureintro
-        rw [show (sint.Z (W64 (uint.Z (W32 σ.t)))).toNat = σ.t by word]
-        simp [he]
       try wp_auto
       have hr2 : x.pv.round + W32 1 = (2 : w32) := by rw [hr1]; rfl
       ihave Hpriv := Hcl $$ %_ %(2 : w32) %mv2 [HPh HRd HMp Hrest]
@@ -777,12 +741,6 @@ theorem Consensus.phase0Round2AfterWait.wp_proof (D : ExDeps (GF := GF)) (γ : N
     ihave ⟨HPh, HRd, ⟨%mv2, HMp, #Hmr2⟩, %rest2, Hrest, Hcl⟩ :=
       (slotPriv_fields e.loc _).1 $$ Hpriv
     try wp_auto
-    slice_index_if
-    wp_apply wp_load_slice_index ledger (sint.Z (W64 (uint.Z (W32 σ.t)))) _ _ e.loc (by
-      word) $$ [Hsl] with Hsl2
-    · iframe Hsl; ipureintro
-      rw [show (sint.Z (W64 (uint.Z (W32 σ.t)))).toNat = σ.t by word]
-      simp [he]
     try wp_auto
     ihave Hpriv := Hcl $$ %_ %_ %mv2 [HPh HRd HMp Hrest]
     · iframe; iexact Hmr2
@@ -1092,12 +1050,6 @@ theorem Consensus.phaseNRound2AfterWait.wp_proof (D : ExDeps (GF := GF)) (γ : N
     ihave ⟨HPh, HRd, ⟨%mv2, HMp, #Hmr2⟩, %rest2, Hrest, Hcl⟩ :=
       (slotPriv_fields e.loc _).1 $$ Hpriv
     try wp_auto
-    slice_index_if
-    wp_apply wp_load_slice_index ledger (sint.Z (W64 (uint.Z (W32 σ.t)))) _ _ e.loc (by
-      word) $$ [Hsl] with Hsl2
-    · iframe Hsl; ipureintro
-      rw [show (sint.Z (W64 (uint.Z (W32 σ.t)))).toNat = σ.t by word]
-      simp [he]
     try wp_auto
     ihave Hpriv := Hcl $$ %_ %_ %mv2 [HPh HRd HMp Hrest]
     · iframe; iexact Hmr2

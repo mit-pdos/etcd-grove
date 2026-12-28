@@ -30,7 +30,7 @@ theorem recv_dir_later (sd : GoString) (γd : GName) (img : w64 → backend.Data
   iintro #Hh #Hsv Hnc
   iunfold snapDirInvB at Hh
   icases Hh with ⟨%γk, %γl, %γh, #Hinv⟩
-  imod inv_acc recv_snap_mask $$ Hinv with ⟨Hi, Hclose⟩
+  imod snapDirInv_acc γh recv_snap_mask $$ Hinv with ⟨Hi, Hclose⟩
   iunfold snapDirInvK at Hi
   icases Hi with ⟨Hdi, Hb⟩
   icases Hb with (Hb | ⟨>Hc, -⟩)
@@ -77,7 +77,7 @@ theorem recv_dir_excl (sd : GoString) (γd : GName) (img : w64 → backend.Data 
   iintro #Hh Hraw Hnc
   iunfold snapDirInvB at Hh
   icases Hh with ⟨%γk, %γl, %γh, #Hinv⟩
-  imod inv_acc recv_snap_mask $$ Hinv with ⟨Hi, -⟩
+  imod snapDirInv_acc γh recv_snap_mask $$ Hinv with ⟨Hi, -⟩
   iunfold snapDirInvK at Hi
   icases Hi with ⟨-, Hb⟩
   icases Hb with (Hb | ⟨>Hc, -⟩)

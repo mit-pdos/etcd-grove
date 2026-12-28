@@ -1,25 +1,24 @@
 # (m1-adv, 2026-12-11) `URLStringsEqual` (`advertiseMatchesCluster`'s, `server/config/config.go:267`) with its
 # body and the bodies of what it calls on two lists of equal URLs: `stringsToURLs` (`url.Parse` of each),
 # `urlsEqual` (the length check, `sort.Sort` of both, the comparison) and `urlsHostNormalizedEqual`. The
-# rest names only: `normalizeHost` (over `net.SplitHostPort`, `net.ParseIP`, `IP.String`, which no project
-# translates with bodies: a trust-boundary axiom, `Proof/go_etcd_io/etcd/pkg/v3/netutil/normalizeHost.lean`)
-# and the resolution path `urlsEqual` takes only on unequal URLs (`resolveTCPAddrs`, `resolveURL`, DNS).
+# rest names only: the resolution path `urlsEqual` takes only on unequal URLs (`resolveTCPAddrs`, `resolveURL`, DNS).
 # (etcd-grove#94 pinC boot, 2026-12-16) `resolveTCPAddrs` (netutil.go:66, what `urlsEqual` calls on unequal
 # URLs: each URL re-parsed with `url.Parse`, its host replaced by `resolveURL`'s answer), with its body; until
 # then names-only, a translate-closure row. `resolveURL` (netutil.go:91: `net.SplitHostPort`, then the package
 # variable `resolveTCPAddr`, `[[skip]]`ped below, i.e. `net.Resolver.LookupIPAddr`, DNS) is trusted below.
 translate = ["!*", "URLStringsEqual", "stringsToURLs", "urlsEqual", "urlsHostNormalizedEqual",
-  "urlsToStrings", "resolveTCPAddrs"]
-imports = ["!*", "context", "fmt", "net/url", "sort", "go.uber.org/zap", "go.etcd.io/etcd/client/pkg/v3/types"]
+  "normalizeHost", "normalizePort", "urlsToStrings", "resolveTCPAddrs"]
+imports = ["!*", "context", "fmt", "net", "net/url", "sort", "strings", "go.uber.org/zap", "go.etcd.io/etcd/client/pkg/v3/types"]
 
-# (etcd-grove#94 N8, 2026-12-15) `normalizeHost` trusted: an `opaque` body (TrustedCode/go_etcd_io/etcd/pkg/v3/netutil.lean), the same
-# in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about
-# it is its trust-boundary axiom `<X>.implOk`, with a model witness `<X>.implOk_witness`
-# (notes/axiom-review/pinN8-small.md). Until then names-only, the axiom over the table entry.
-# (etcd-grove#94 pinC boot, 2026-12-16) `resolveURL` trusted the same way, with no axiom of its own: nothing is
-# claimed about it (no proof passes `urlsEqual`'s unequal-URL branch); its body reads the `[[skip]]`ped
+# `normalizeHost` (host_normalize.go:31) with its body, over `net.SplitHostPort`, `strings.Trim`, `net.ParseIP`,
+# `IP.To4` and `IP.String`, each with its body (2026-12-28; until then trusted, with an axiom).
+# (etcd-grove#94 pinC boot, 2026-12-16) `resolveURL` trusted: an `opaque` body
+# (TrustedCode/go_etcd_io/etcd/pkg/v3/netutil.lean), the same in every semantics instance, to which the
+# `Assumptions` pin the table entry, with no axiom: nothing is claimed about it (no proof passes `urlsEqual`'s unequal-URL branch); its body reads the `[[skip]]`ped
 # `resolveTCPAddr` (a DNS lookup), so it cannot be translated.
-trusted = ["normalizeHost", "resolveURL"]
+# `GetDefaultHost` (routes_linux.go:38), called once by `embed`'s `init()`: it reads the kernel's routes over a netlink socket, which nothing
+# models. Trusted the same way; the one claim about it is `netutil.GetDefaultHost.implOk`: it returns some string and some error.
+trusted = ["resolveURL", "GetDefaultHost"]
 # translate the definitions of all type declarations goose supports
 translate_types = true
 
@@ -30,5 +29,5 @@ translate_types = true
 names = ["resolveTCPAddr", "errNoDefaultRoute", "errNoDefaultHost", "errNoDefaultInterface"]
 reason = """
 `resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the
-`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names
-only, never called by the translated functions."""
+`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: `GetDefaultHost`
+(trusted) and others that are names only."""

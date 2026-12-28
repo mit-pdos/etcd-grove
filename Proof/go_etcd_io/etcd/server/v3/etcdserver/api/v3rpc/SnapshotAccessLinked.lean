@@ -111,22 +111,22 @@ theorem access_pay (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal)
   imodintro
   iframe Hwb Hbr Hkey HA
 
-/-- The metadata read at the first lookup and the subsequent forced commit
-use the same backend and the same read slot. No fixed version is assumed. -/
+/-- The metadata read borrows a slot from this backend's pool.
+The handler returns that slot before the forced commit. -/
 theorem access_meta [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
     (d : mvcc.KBReal) (qo : Qp) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗ srvBeRO d ⊢
     ∃ (gx : GName) (Pk : IProp GF) (Pr : Data → IProp GF),
-      isBackend d.γB d.P (mvcc.api.mvccW gx) Pk d.be Pr ∗
+      isBackend d.γB d.P (mvcc.api.mvccW gx) Pk d.be Pr ∗ rdPool d.γB d.P d.be ∗
       □ (∀ rt : Loc, bF go!"readTx" d.be ↦□ rt -∗
         metaReadTxAny ⟨go.GoType.PointerType backend.readTx.ty, #rt⟩
           (mvcc.bkRT d.γB d.P d.be qo)) := by
   iintro ⟨#Hbe, #Hsch, #Hro⟩
   iunfold srvBeRO at Hro
-  icases Hro with ⟨%gx, %Pk, %Pr, #HB, #Hhv, -, -, -, %Hci⟩
+  icases Hro with ⟨%gx, %Pk, %Pr, #HB, #Hhv, #Hrdp, -, -, %Hci⟩
   iexists gx, Pk, Pr
-  iframe HB
+  iframe HB Hrdp
   iintro !> %rt #Hrt
   iapply (bk_metaReadTxAny readTx.wp_RLock readTx.wp_RUnlock readTx.wp_UnsafeRange
     schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket

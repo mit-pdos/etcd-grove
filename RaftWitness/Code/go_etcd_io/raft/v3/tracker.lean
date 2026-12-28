@@ -182,11 +182,13 @@ noncomputable def Inflights.Add.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "bytes"))
   (App (Val (GoInstruction (CompositeLiteral inflight.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"index")) (ElementExpression go.uint64 (Var "$v0"))), (KeyedElement (some (KeyField go!"bytes")) (ElementExpression go.uint64 (Var "$v1")))]))))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Inflights.ty go!"count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Inflights.ty)))) (Var "in")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Inflights.ty go!"bytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Inflights.ty)))) (Var "in")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef Inflights.ty go!"bytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Inflights.ty)))) (Var "in"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Inflights.ty go!"bytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Inflights.ty)))) (Var "in")))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "bytes")))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "bytes"))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Inflights.ty go!"count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Inflights.ty)))) (Var "in"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Inflights.ty go!"count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Inflights.ty)))) (Var "in")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore inflight.ty))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType inflight.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType inflight.ty)))) (App (Val (GoInstruction (StructFieldRef Inflights.ty go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Inflights.ty)))) (Var "in")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "next")))) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "next")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType inflight.ty)))) (App (Val (GoInstruction (StructFieldRef Inflights.ty go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Inflights.ty)))) (Var "in"))))
@@ -270,7 +272,9 @@ noncomputable def Inflights.FreeLE.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (Let "bytes" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Inflights.ty go!"count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Inflights.ty)))) (Var "in")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Inflights.ty go!"bytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Inflights.ty)))) (Var "in")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "idx"))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -283,9 +287,9 @@ noncomputable def Inflights.FreeLE.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Inflights.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Inflights.ty)))) (Var "in"))) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef Inflights.ty go!"bytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Inflights.ty)))) (Var "in"))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Inflights.ty go!"bytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Inflights.ty)))) (Var "in")))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "bytes"))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "bytes")))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Inflights.ty go!"count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Inflights.ty)))) (Var "in"))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Inflights.ty go!"count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Inflights.ty)))) (Var "in")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))))))))
   (Let "$r0" (Val #(W64 0))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
@@ -511,13 +515,14 @@ noncomputable def Progress.SentEntries.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef Progress.ty go!"MsgAppFlowPaused"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Progress.ty)))) (Var "pr"))) (Var "$r0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "entries")) (Val #(W64 0)))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Progress.ty go!"Next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Progress.ty)))) (Var "pr")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Progress.ty go!"Next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Progress.ty)))) (Var "pr")))) (Val #(W64 1))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "bytes"))
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Inflights.ty) go!"Add"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Inflights.ty)))) (App (Val (GoInstruction (StructFieldRef Progress.ty go!"Inflights"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Progress.ty)))) (Var "pr"))))) (Var "$a0")) (Var "$a1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef Progress.ty go!"Next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Progress.ty)))) (Var "pr"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Progress.ty go!"Next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Progress.ty)))) (Var "pr")))) (App (Val (GoInstruction (Convert go.int go.uint64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "entries")))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (App (Val (GoInstruction (Convert go.int go.uint64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "entries"))))))))))
   (App (Val doExecute)
   (Val #()))))
   (If (App (Val (GoInstruction (GoOp GoEquals StateType.ty))) (Pair (Var "$sw") (Val StateProbe)))

@@ -58,21 +58,20 @@ theorem hashKV_served_at [HasExt reflectExt] [ErrorStringLeaf]
     (hregs : v3rpc.serverRegsOk q pw ql pc pa pm regs sregs) (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ maintenanceAt s C pm ∗
-      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+      srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ⊢
     grpcServesEnt [il, im, iu] sics regs sregs go!"/etcdserverpb.Maintenance/HashKV"
       (.unary ⟨hashKVReqWire, hashKVRespWire, hashWireSpec γ γk, false⟩) := by
   subst E
-  have hrev : C.A.revR = mvccReaders C.E.γ 1 := by rw [hA]; rfl
+  have hrev : C.A.revR = revRd C.E.γ true := by rw [hA]; exact v3rpc.srvKVAnsM_revR ..
   iintro ⟨#Hp, #Hreq, #Hread, #Hm, #Hil, #Him, #Hiu, #Hb, #Hr⟩
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
   ihave #Hh := hashHandler_of_registered v3rpc.maintenanceServer.wp_HashKV
     v3rpc.authMaintenanceServer.wp_HashKV persistent.law_holds γ γk ρ hm hc s pm C hrev $$
     [$Hp $Hreq $Hread $Hm]
-  ispecialize Hil $$ %v3rpc.learnerReqOk
   ispecialize Him $$ %v3rpc.learnerReqOk
   iapply hashKV_served γ γk ρ.rd C.A C.E hrev s pm il im iu sics regs sregs q pw ql pc pa hregs HL
   iframe #

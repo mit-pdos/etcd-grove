@@ -67,8 +67,9 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **The storage-version monitor's resources but its write budget** (see the file header): a
-reader slot of `s.bemu` at the current backend's ghost variable `E.γbe`, and one of `s.lgMu`; (#102 item 11 stage 2, 2026-12-22)
-`s.clusterVersionChanged` with a reader slot of the notifier (its loop's `Receive()`), and `s.r.storage`, both read-only. -/
+reader slot of `s.bemu` at the current backend's ghost variable `E.γbe`, and one of `s.lgMu`; (#102 item 11 stage 2,
+2026-12-22) `s.clusterVersionChanged` with a reader slot of the notifier (its loop's `Receive()`), and `s.r.storage`, both
+read-only. -/
 def srvSVRes (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(srvBemuReaderAt s E.γbe E.γlv ∗ srvLgReader s ∗
     (∃ n : Loc, structFieldRef EtcdServer go!"clusterVersionChanged" s ↦□ n ∗ notifyReader n) ∗

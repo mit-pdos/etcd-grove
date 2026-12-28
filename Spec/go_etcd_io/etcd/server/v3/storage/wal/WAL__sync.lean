@@ -38,7 +38,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.spec (P : WalPbIn GF) (Mr 
       (⌜err = GoInterface.nil⌝ ∗ walHandleIn P Mr w dir
           { h with out := h.out ++ h.pend, pend := [], sz := max h.sz (h.o0 + h.out.length + h.pend.length) } ∗
           WalFs.walSyncedLb dir h.inc h.H.length) ∨
-      ⌜err ≠ GoInterface.nil⌝ }}
+      ⌜err ≠ GoInterface.nil⌝ ∗ errReadable err }}
 
 /-- **`sync.spec` while the pending bytes fit the tail's size** (`o0 + |out ++ pend| ≤ sz`): what
 the tail's writer accepts (`tailOk`) until writes past the preallocated size are covered (W6, after
@@ -51,7 +51,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specIn (P : WalPbIn GF) (M
   {{ (err : GoInterface), RET #err;
       (⌜err = GoInterface.nil⌝ ∗ walHandleIn P Mr w dir { h with out := h.out ++ h.pend, pend := [] } ∗
           WalFs.walSyncedLb dir h.inc h.H.length) ∨
-      ⌜err ≠ GoInterface.nil⌝ }}
+      ⌜err ≠ GoInterface.nil⌝ ∗ errReadable err }}
 
 end spec
 

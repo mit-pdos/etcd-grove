@@ -62,7 +62,8 @@ instance trProbers_persistent (t : Loc) : Persistent (trProbers (GF := GF) t) :=
 
 /-- **The transport `t`'s fixed fields** (persistent) of the member `lid`, whose `Raft` calls
 borrow an `R`: see the file header; (J8a-6, 2026-11-01) the pool of `R`s its peers' receiving
-goroutines borrow from (`raftPool`). -/
+goroutines borrow from (`raftPool`); (2026-12-24) the program's start is over (`startOver`), so
+that the timeouts its streams read, which `main` may set at its start, are read-only. -/
 def trFixed (Rh : RaftHttp GF) (t : Loc) (lid : w64) (γd : GName) (R : IProp GF) : IProp GF :=
   iprop(∃ (lg ls ss : Loc) (urls : GoSlice) (uvs : List net.url.URL)
       (cid : go_etcd_io.etcd.client.pkg.v3.types.ID) (r : GoInterface) (ec : GoChan)
@@ -82,7 +83,7 @@ def trFixed (Rh : RaftHttp GF) (t : Loc) (lid : w64) (γd : GName) (R : IProp GF
     t.[rafthttp.Transport, go!"streamProber"] ↦□ sp ∗
     streamRegInv Rh ∗ (□ ∀ pid : w64, ⌜Rh.member pid ∧ pid ≠ lid⌝ -∗ pipeReg Rh pid) ∗
     globalAddr rafthttp.RaftStreamPrefix ↦□ go!"/raft/stream" ∗
-    ⌜Rh.member lid ∧ trURLsOk Rh lid uvs⌝ ∗ raftPool R)
+    ⌜Rh.member lid ∧ trURLsOk Rh lid uvs⌝ ∗ raftPool R ∗ startOver)
 
 set_option synthInstance.maxHeartbeats 16000000 in
 set_option synthInstance.maxSize 131072 in

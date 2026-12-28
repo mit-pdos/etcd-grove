@@ -559,7 +559,11 @@ theorem outcomeOn_of_kvOutLL (lm : lease.Mode) (c₀ : w64) (s : OnState) (m : E
     rfl
   · rw [if_neg (fun h => h.2 hg)]
     have hlog : oc.logAfter s.2.1 = backendLog s.2.2 rq s.2.1 :=
-      backendLog_of_step lm s.2.2 rq s.2.1 oc hk hp hex hc
+      apply.chainStep_quota_ind apply.backendStep .backend
+        (P := fun o => (plainCover rq ∨ apply.leaseExactL s.2.2.ids rq s.2.1 o) →
+          o.logAfter s.2.1 = backendLog s.2.2 rq s.2.1)
+        (fun l h h' => h (h'.imp id (apply.leaseExactL_applied _ rq s.2.1 l true false)))
+        (fun o ho he => backendLog_of_step lm s.2.2 rq s.2.1 o hk hp he ho) hc hex
     have hkv : kvEntry c₀ (apply.alarmChain true false false) s.2.2 s.2.1 m =
         backendLog s.2.2 rq s.2.1 := by
       unfold kvEntry
@@ -632,7 +636,7 @@ theorem outcomeOn_of_kvOutL_revoke (c₀ : w64) (s : OnState) (m : EntryModel)
   · rw [if_pos ⟨hak, hng⟩, if_pos rfl]
     rfl
   · rw [if_neg (fun h => h.2 hg)]
-    have hc' : apply.backendStep rq s.2.1 oc := hc
+    have hc' : apply.backendStep rq s.2.1 oc := apply.chainStep_quota_free _ .backend (by rw [hk]; rfl) hc
     unfold apply.backendStep at hc'
     rw [hk] at hc'
     obtain ⟨id, hid, rfl⟩ := hc'
