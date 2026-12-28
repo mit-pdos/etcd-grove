@@ -69,7 +69,7 @@ theorem embed.configurePeerListeners.wp_proof
   · ihave #Hrpk : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp $$ []
     · iPkgInit
     iapply isPkgInit_access $$ Hrpk
-  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCRT, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCWT⟩
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCRT, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCWT, -⟩
   iapply fupd_wp
   imod (startCell_over ⊤ CoPset.subseteq_top _ _) $$ Hover HCRT with #HCRTr
   imod (startCell_over ⊤ CoPset.subseteq_top _ _) $$ Hover HCWT with #HCWTr
