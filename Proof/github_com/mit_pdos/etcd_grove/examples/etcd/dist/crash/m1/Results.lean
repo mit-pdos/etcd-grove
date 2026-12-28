@@ -9,6 +9,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.D
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberCrashBoot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.EtcdMainArmLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MainArmMaintLinked
 
 @[expose] public section
 
@@ -70,17 +71,24 @@ private theorem directSafe (hhost : netutil.GetDefaultHost.law) (hEM : Skel.dist
     · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp etcdDistGF)) (fun _ _ _ => BI.true_intro))
       iempintro
 
+/-- **`etcd_robust.direct` over both of a member's arms** (mainarm): `directSafe` from the open laws `etcd_safe_of_mainLaws` takes, for
+the no-crash theorems of a deployment without a read proxy (kvremote's `etcd_kv_safe_nocrash`, through `RobustWithAssumption.all_stable`). -/
+theorem etcd_direct_of_mainLaws (hhost : netutil.GetDefaultHost.law) (hMO : Skel.Stage1.distMainOpen.law)
+    (hMOm : distMainOpenMaint.law) : etcd_robust.direct :=
+  directSafe hhost (Skel.Stage1.distMainArm_law_of_open hMO) (distMainArmMaint_law_of_open hMOm)
+
 /-- Optional routing only changes the stable machines. Each selected
     client still serves its slot in the same checked KV history.
 
 (mainarm, 2026-12-28; plan piece J) Over both of a member's arms (`server.MainDeploymentLogger`: `MainLogger` or etcd's own
 `main`, at random), from three open laws: `netutil.GetDefaultHost.law` (`embed`'s initializer, now the server's; names-only),
 `Skel.Stage1.distMainOpen.law` (etcd's `main` at the members of a deployment without Maintenance clients: `etcdmain.MainLaws` and
-the rest, `EtcdMainArmLinked.lean`) and `distMainArmMaint.law` (the arm of a member of one with them, whole). `etcd_safe` is this
-theorem once they are proved (`notes/real-startup-plan.md` section 5, piece J). -/
+the rest, `EtcdMainArmLinked.lean`) and `distMainOpenMaint.law` (the same at the members of one with them, `MainArmMaintLinked.lean`).
+`etcd_safe` is this theorem once they are proved (`notes/real-startup-plan.md` section 5, piece J). -/
 theorem etcd_safe_of_mainLaws (hhost : netutil.GetDefaultHost.law) (hMO : Skel.Stage1.distMainOpen.law)
-    (hEMm : distMainArmMaint.law) : etcd_robust.spec := by
+    (hMOm : distMainOpenMaint.law) : etcd_robust.spec := by
   have hEM : Skel.distMainArm.law := Skel.Stage1.distMainArm_law_of_open hMO
+  have hEMm : distMainArmMaint.law := distMainArmMaint_law_of_open hMOm
   intro _ _ _ _ _ _ d boot Hbf Henv σs σc σn g plan Hplan Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   have hd := directSafe hhost hEM hEMm d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   cases plan with
@@ -142,5 +150,6 @@ theorem etcd_safe_of_mainLaws (hhost : netutil.GetDefaultHost.law) (hMO : Skel.S
     exact hd
 
 #print axioms etcd_safe_of_mainLaws
+#print axioms etcd_direct_of_mainLaws
 
 end Perennial.EtcdGrove.etcd_dist

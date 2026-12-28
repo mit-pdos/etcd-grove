@@ -276,14 +276,6 @@ theorem k8sBootNC_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : etcd_dist.
           else NS (k + (m + orchCount) - m - orchCount))
         rw [ite_eq_right (by omega), ite_eq_right (by omega), show k + (m + orchCount) - m - orchCount = k by omega])) $$ HN
 
-
-
-/-- **`k8s_safe_nocrash` over both of a member's arms** (mainarm, 2026-12-28; plan piece J): `k8s_safe_nocrash` is this theorem
-once its two open laws are proved: `k8s_safe_nocrash := k8s_safe_nocrash_of_mainLaws <host law> <no-crash main law>`. -/
-theorem k8s_safe_nocrash_of_mainLaws (hhost : netutil.GetDefaultHost.law) (hEMnc : etcd_dist.server.distEtcdMainNC.law) :
-    k8s_robust_nocrash.spec :=
-  k8s_safe_nocrash_of_bootWF hhost hEMnc (k8sBootNC_holds hhost hEMnc)
-
 end k8s_dist
 end EtcdGrove
 end Perennial

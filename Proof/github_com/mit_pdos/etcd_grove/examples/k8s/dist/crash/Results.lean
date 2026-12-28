@@ -15,6 +15,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.CrashBootLi
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.ClusterStartNoneLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DistCorruptLinksLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.EtcdMainArmLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NoCrashTransfer
 
 @[expose] public section
 
@@ -36,6 +37,29 @@ theorem k8s_robust_of_mainLaws (hhost : netutil.GetDefaultHost.law) (hMO : etcd_
       (etcd_dist.Skel.Stage1.distMainArm_law_of_open hMO))
 
 #print axioms k8s_robust_of_mainLaws
+
+section nocrash
+open Robustness
+attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExtsReal_hasClock
+
+/-- **The no-crash theorem from the crash one** (mainarm, 2026-12-28): a run with every machine stable is a run of `k8s_robust.spec`'s
+crashing members (`RobustWithAssumption.all_stable`); `machines` is the members', the orchestrators' and the client machines'
+(`machines_eq_split`). -/
+theorem k8s_safe_nocrash_of_crash (h : k8s_robust.spec) : k8s_robust_nocrash.spec := by
+  intro _ _ _ _ _ d boot Hbf Henv σs σo σn g Hσs Hσo Hσn HEnv Hbinlog Hfips Hmux
+  rw [machines_eq_split]
+  exact (h d boot Hbf Henv σs σo σn g Hσs Hσo Hσn HEnv Hbinlog Hfips Hmux).all_stable
+
+/-- **`k8s_safe_nocrash` over both of a member's arms**: from `k8s_robust_of_mainLaws`, with no no-crash proof of etcd's own `main`
+(`etcd_dist.server.distEtcdMainNC.law`). `k8s_safe_nocrash` is this theorem once the laws are proved. -/
+theorem k8s_safe_nocrash_of_mainLaws (hhost : netutil.GetDefaultHost.law) (hMO : etcd_dist.Skel.Stage1.distMainOpen.law) :
+    k8s_robust_nocrash.spec :=
+  k8s_safe_nocrash_of_crash (k8s_robust_of_mainLaws hhost hMO)
+
+#print axioms k8s_safe_nocrash_of_mainLaws
+
+end nocrash
 
 end k8s_dist
 end EtcdGrove
