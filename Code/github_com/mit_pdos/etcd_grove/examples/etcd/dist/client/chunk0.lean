@@ -237,6 +237,9 @@ attribute [irreducible] stmCount.ty
 @[reducible] noncomputable def healthFreshPaths [GooseExts] [GoGlobalContext] : val :=
   #(3 : Int)
 
+@[reducible] noncomputable def healthReadPaths [GooseExts] [GoGlobalContext] : val :=
+  #(6 : Int)
+
 @[reducible] noncomputable def healthPaths [GooseExts] [GoGlobalContext] : val :=
   #(8 : Int)
 

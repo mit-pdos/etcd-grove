@@ -175,11 +175,11 @@ theorem Stage1.regKeys_allocPromhttp (qs : List (GoString × List GoString × Li
   iframe H1
   iapply BigSepL.bigSepL_singleton.1 $$ H2
 
-/-- **A server whose health endpoints can answer.** -/
+/-- **A server whose health endpoints can answer** (`γg`: the names of its wait group, which each request attaches to). -/
 def Stage1.healthOk (L : GooseLocalGS etcdDistGF) (srv : Loc) : IProp etcdDistGF :=
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop(∃ (E : apply.AEnv etcdDistGF) (ρ : ReqNames) (γr : ReadNames), etcdhttp.healthReadSrv (hG := hG) srv E ρ γr)
+  iprop(∃ (E : apply.AEnv etcdDistGF) (ρ : ReqNames) (γr : ReadNames) (_γg : GoNames), etcdhttp.healthReadSrv (hG := hG) srv E ρ γr true)
 
 /-- `embed.clientHealth.law` of such a server. -/
 theorem Stage1.clientHealth_linked (L : GooseLocalGS etcdDistGF) :
@@ -191,22 +191,22 @@ theorem Stage1.clientHealth_linked (L : GooseLocalGS etcdDistGF) :
   intro lg mux s regs hregs
   iintro %Φ ⟨#Hpkg, #Hlg, H, Hmux⟩ HΦ
   iunfold Stage1.healthOk at H
-  icases H with ⟨%E, %ρ, %γr, #Hr⟩
-  ihave #Hs : etcdhttp.healthSrv (hG := hG) s E ρ γr $$ []
-  · iapply etcdhttp.healthSrv_of_read EtcdServer.wp_Alarms s E ρ γr
+  icases H with ⟨%E, %ρ, %γr, %γg, #Hr⟩
+  ihave #Hs : etcdhttp.healthSrv (hG := hG) s E ρ γr true $$ []
+  · iapply etcdhttp.healthSrv_of_read EtcdServer.wp_Alarms s E ρ γr true
     ihave #Hr' := Hr
     iunfold etcdhttp.healthReadSrv at Hr'
     icases Hr' with ⟨#Hq, #Hrd, -⟩
     iframe Hq Hrd Hr
     iPkgInit
-  iapply etcdhttp.wp_HandleHealth ⟨fun _ => healthProtoOf ρ.kv.au (fun _ => iprop(True))⟩ go!"" lg mux s E ρ γr (W64 0) (fun _ => iprop(True)) regs
+  iapply etcdhttp.wp_HandleHealth ⟨fun _ => healthProtoOf true (fun _ => iprop(True))⟩ go!"" lg mux s E ρ γr true (W64 0) γg true (fun _ => iprop(True)) regs
     (by
       intro p hp hr
       have h := hregs p hr
       revert hp
       simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at h
       rcases h with rfl | rfl | rfl <;> decide)
-    (healthProto_addrOk ρ.kv.au (fun _ => iprop(True))) $$ [Hmux]
+    (healthProto_addrOk true (fun _ => iprop(True))) $$ [Hmux]
   · iframe Hpkg Hlg Hs Hmux
     iapply etcdhttp.healthFreshAt_true
   inext
@@ -237,7 +237,8 @@ theorem Stage1.serveClients_linked (Henv : EtcdEnv d) {lm : lease.Mode} (hs : Ro
   refine embed.Etcd.serveClients.wp_linked (GF := etcdDistGF) (hG := hG) la Svc
     (Serve_dist.clientRes d.cfg.auth true g c (memberIdD d i) (memberNet c.net (dirD d) c.γ c.γk) (some (Stage1.memberDf c backup L))) (Stage1.healthOk L)
     (Stage1.clientFrom c d i g Svc la L high) _ _ Henv.repliesFit ?_
-    (clientServer_law_holds d.cfg.auth true g c (memberIdD d i) _ _ Svc hS inferInstance law_Server)
+    (clientServer_law_holds d.cfg.auth true g c (memberIdD d i) _ _ Svc hS inferInstance
+      (by unfold srvLevels; rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads srvLevelK srvRevokeK; omega) law_Server)
     (Stage1.clientHealth_linked L) hmux laws
   intro srv
   iintro ⟨#Hpk, HV, HX⟩
@@ -245,7 +246,11 @@ theorem Stage1.serveClients_linked (Henv : EtcdEnv d) {lm : lease.Mode} (hs : Ro
   icases HV with ⟨%lg, %ρ, %E₀, %γl, %hc, #Hzl, Hup, ⟨#Hrr, #Hrb⟩, -⟩
   iunfold Stage1.clientFrom at HX
   icases HX with ⟨#Ha, Hstart, #Hpin, Hm⟩
-  icases server.memberUpAt_healthRead _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ $$ Hup with ⟨Hup, %E, %γw, %hE, #Hhr, -, -⟩
+  icases server.memberUpAt_healthRead _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ true (fun _ => rfl) $$ Hup with ⟨Hup, %E, %γw, %hE, #Hhr, -, #Hpools⟩
+  ihave ⟨-, #Hvp⟩ := (srvReqPools_never srv E ρ.rd).1 $$ []
+  · iExactEq Hpools; rfl
+  iunfold srvVerPool at Hvp
+  icases Hvp with ⟨%_, %γg, -⟩
   ihave #Hruns : etcdmain.serverRuns (hG := hG) srv $$ []
   · ihave #Hq := Hhr
     iunfold etcdhttp.healthReadSrv at Hq
@@ -279,7 +284,7 @@ theorem Stage1.serveClients_linked (Henv : EtcdEnv d) {lm : lease.Mode} (hs : Ro
   iframe Ht Hm Hmem
   isplitr
   · iunfold Stage1.healthOk
-    iexists E, _, _
+    iexists E, _, _, γg
     iexact Hhr
   iunfold etcdmain.serving
   iframe Hruns

@@ -90,7 +90,9 @@ theorem clientMember_of_memberUp (au wr K : Bool) (g : Option GName) (c : Cluste
     intro s E ρ; cases au <;> simp only [Bool.cond_true, Bool.cond_false] <;> infer_instance
   iintro ⟨#Pv3, #Psrv, #Heof, #Hzlg, Hup, #Hboot, Hstart, #Hpin⟩
   iunfold server.memberUpAt at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, -, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu, Hpc, #Hlrd, -, Hcca⟩
+  icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpools, #Hrs, -, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu, Hpc, #Hlrd, -, Hcca⟩
+  ihave ⟨#Hpool, #Hvp⟩ := (srvReqPools_never s E ρ.rd).1 $$ []
+  · iExactEq Hpools; rfl
   obtain ⟨-, hau, ⟨γa, hM⟩, hlg, hto, hwpi, -, hmto⟩ := HE
   subst hlg
   have hany : E.authMode ≠ .any := by rw [hM]; intro h; cases h
@@ -200,7 +202,7 @@ theorem clientMember_of_memberUp (au wr K : Bool) (g : Option GName) (c : Cluste
 beside its own. -/
 theorem clientServer_law_holds [ThreadBoundLe GF (2 ^ 28)] (au wr : Bool) (g : Option GName) (c : ClusterNames) (mid : w64) (γn : NetNames GF)
     (df : Option (Loc → apply.AEnv GF → IProp GF)) (Svc : GrpcSvc GF) (hS : Serve_dist.ServedAs au wr g c mid γn df Svc)
-    (Hms : v3rpc.ServerMethodSets)
+    (Hms : v3rpc.ServerMethodSets) (HL : srvLevels (GF := GF))
     (law_Server : v3rpc.Server.withMaintenanceOpts (GF := GF) (hG := hG) embed.clientOptOk (fun _ _ => iprop(True)) maintenanceAt) :
     embed.clientServer.law (GF := GF) (hG := hG) Svc (Serve_dist.clientRes au wr g c mid γn df) := by
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
@@ -211,6 +213,15 @@ theorem clientServer_law_holds [ThreadBoundLe GF (2 ^ 28)] (au wr : Bool) (g : O
   iunfold Serve_dist.clientRes at HU
   icases HU with ⟨%E, %ρ, %cfg, %γa, %hp, Hrow, Hbemu, Hwg, Ht0⟩
   obtain ⟨hcg, hau, hM, hCA, hCE, hCn⟩ := hp
+  -- the server never stops: its constructor's `StopServing` registers a stop that never runs
+  ihave ⟨#Hsvs, Hrow⟩ : iprop(srvServes s C.E ∗ Serve_dist.readyRow au g c mid γn df s E ρ cfg) $$ [Hrow]
+  · iunfold Serve_dist.readyRow at Hrow
+    icases Hrow with ⟨Hrun, #Hvp, Hrow⟩
+    rw [hCE]
+    isplitr
+    · iapply srvServes_intro s E HL $$ Hvp
+    iunfold Serve_dist.readyRow
+    iframe Hrun Hvp Hrow
   iapply wp_fupd
   wp_apply (law_Server Hms s C d gsl gvs (by omega)) $$ [Hlg Hbemu Hwg Ht Ht0]
     as %gs ⟨%q, %p, %pw, %pa, %ql, %pl, %pc, %pm, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %cid, %mid', %lcid, %lmid, %R,

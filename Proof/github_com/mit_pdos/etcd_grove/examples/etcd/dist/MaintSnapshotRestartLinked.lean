@@ -83,7 +83,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot_restart
       (Val #s)) (Val #a))
   {{ (err : GoInterface), RET #err; True }} := by
   simp only [snapshotReady, h, ↓reduceIte]
-  iintro %Φ ⟨#Hpkg, Hz, Hcfg, Ha, #Hlive, ⟨%d, %N, %γslot, %q, #Hro, #Hreg, #Hslots⟩,
+  iintro %Φ ⟨#Hpkg, Hz, Hcfg, Ha, #Hlive, ⟨%d, %γslot, %q, #Hro, #Hreg, #Hslots⟩,
     #Hpin, #Hreq, #Hread, #Hlb, #Hpool, #Hrev, #Hsf, #Hlr, #Hcca,
     Hrr, Hpc, Hwb, Hlg, Hbemu, Hgo, #Hv, #Hfl⟩ HΦ
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -93,7 +93,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot_restart
   icases Hlive with ⟨-, %γp, #Hwt⟩
   iapply etcd_dist.Serve_dist.wp_Serve_snapshot s a ρ E cfg mid Γ wl γn hauth hau hk HL
     Hms Hfit L leaseEntries kaReady γ hm hc d (.own (epochShare (1 : Qp).half.half.half))
-    γp (epochShare q) restore.bootImage digest hashState hNew hdigest N γslot fl
+    γp (epochShare q) restore.bootImage digest hashState hNew hdigest γslot fl
     $$ [Hz Hcfg Ha Hrr Hpc Hwb Hlg Hbemu Hgo] HΦ
   iframe Hpkg Hz Hcfg Ha Hro Hwt Hreg Hslots Hpin Hreq Hread Hlb Hpool Hrev Hsf Hlr Hcca
     Hrr Hpc Hwb Hlg Hbemu Hgo Hv Hdef Hfl

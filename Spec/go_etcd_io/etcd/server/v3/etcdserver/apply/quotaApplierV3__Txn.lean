@@ -30,13 +30,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 abbrev apply.quotaApplierV3.Txn.spec : Prop :=
   ∀ (E : AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain) (inner : GoInterface) (p r : Loc) (skip : Bool) (rq : IRRModel) (t : TxnModel)
     (log F : mvcc.Log) (Pre Q Post : IProp GF)
-    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (γc : auth.AuthBkNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.quotaIs p inner ∗ apply.applierSpec E Ch c inner ∗
-      apply.txnPre E Ch (.quota c) (interface.mkOk (go.GoType.PointerType quotaApplierV3.ty) #p) info r rq t log Pre Q Post ∗ srvApi.kvLogLb E.γs F ∗ apply.applyTok E }}
+      apply.txnPre E Ch (.quota c) (interface.mkOk (go.GoType.PointerType quotaApplierV3.ty) #p) info r rq t log Pre Q Post ∗ srvApi.kvLogLb E.γs F ∗ apply.applyTokC E γc }}
     (App (App (Val (p @!! go.GoType.PointerType quotaApplierV3.ty @!! go!"Txn")) (Val #r)) (Val #skip))
   {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
       apply.kvPostF E (.quota c) (interface.mkOk (go.GoType.PointerType quotaApplierV3.ty) #p) info rq log F (apply.txnAnswerIs log t skip resp err) Pre Post ∗
-      apply.traceRes trace ∗ apply.applyTok E }}
+      apply.traceRes trace ∗ apply.applyTokC E γc }}
 
 end spec
 

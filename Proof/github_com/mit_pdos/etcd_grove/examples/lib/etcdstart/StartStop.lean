@@ -63,12 +63,12 @@ theorem wp_Start_builtR (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
       (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))
       rfl) $$ Hkeep
   ihave #HexReady := srvExpiryReady_off s E ρ (fun _ => hau)
-  have h' := wp_Start false s γA ci TM γa E ρ ρ.rd k0
+  have h' := wp_Start false false s γA ci TM γa E ρ ρ.rd k0
     (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A) N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
   simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
-  simp only [Option.isNone_none, Bool.true_and, srvStopReqK, rnWalTokLM, cond_false] at h'
+  simp only [Option.isNone_none, Bool.true_and, srvStopReqK, rnWalTokLM, cond_false, Bool.false_eq_true, ↓reduceIte] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid (.on γa) s γA ci TM E ρ ρ.rd
     (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))

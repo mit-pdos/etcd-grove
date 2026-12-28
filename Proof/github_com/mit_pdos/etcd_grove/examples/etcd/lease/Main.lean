@@ -113,7 +113,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   imod (etcdstart.alloc1W hne id ctxs boot Hbf (leasekvDir id) (dirOne_member id _)
       (by omega) (by omega) 0 .none .none lease.runCfg_none) $$ Hover Htie Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, -⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlg0⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlg0, -⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
   -- `StartServer("leasekv", peerAddr, clientAddr, lg)`
@@ -136,7 +136,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iapply HΦ; itrivial
   subst Herr
   wp_auto
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
+  imod etcdstart.memberUp_served HLv _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hsvs, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, HLR⟩
   obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
   have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun

@@ -40,13 +40,14 @@ principal bound to the request that `IsAdminPermitted` refused with the flag `tr
 older than `n`: `ErrUserEmpty` for an unnamed one, `ErrUserNotFound` for a user absent at such a
 state, `ErrPermissionDenied` for one present there without the root role. With the history frozen
 from `n` on, auth enabled, a token in the context and every principal bound to it root, only
-`ErrInvalidAuthToken` remains (`admin_served_of_frozen`). With auth off, it says nothing of an error
+`ErrInvalidAuthToken` remains, or `ErrStopped` of a stopped server (`admin_served_of_frozen`). With auth off, it says nothing of an error
 from `AuthInfoFromCtx`: the off store's request side (`isReqAuth`, of `NewAuthStore`'s axiom) does
 not say there is none (a follow-up of D22: discharging `NewAuthStore`'s axiom by proof would give "no
 error with auth off" without new trust; decided by etcd-grove-81, 2026-11-14). `IsAdminPermitted(nil)`'s clause (`srvAdminNilOk`) is not a premise:
-`srvAuthAt` gives it (`srvAdminNilOk_of_srvAuthAt`). The error is `nil` or one of the auth package's
+`srvAuthAt` gives it (`srvAdminNilOk_of_srvAuthAt`). The error is `nil`, one of the auth package's
 error variables (`authErrVarIs`: `AuthInfoFromCtx`'s or `IsAdminPermitted`'s; with auth off
-`IsAdminPermitted`'s is `nil`), so its message is one of `auth.authErrMsgs` (auth-mediation M2,
+`IsAdminPermitted`'s is `nil`), or `ErrStopped` with the auth store closed (`auth.authStopped`, #102 item 6), so its
+message is one of `auth.authErrMsgs` or `ErrStopped`'s (auth-mediation M2,
 2026-11-20, decided by etcd-grove-03: `PromoteMember`'s metric label needs it valid UTF-8). -/
 abbrev EtcdServer.checkMembershipOperationPermission.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
@@ -59,7 +60,7 @@ abbrev EtcdServer.checkMembershipOperationPermission.spec : Prop :=
       E.RD }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!!
       go!"checkMembershipOperationPermission")) (Val #(GoInterface.ok ctx)))
-  {{ (err : GoInterface), RET #err; E.RD ∗ adminOutC s E.authMode n tok err ∗ authErrVarIs err }}
+  {{ (err : GoInterface), RET #err; E.RD ∗ adminOutC s E.authMode n tok err ∗ (authErrVarIs err ∨ auth.authStopped E.authMode err) }}
 
 end spec
 

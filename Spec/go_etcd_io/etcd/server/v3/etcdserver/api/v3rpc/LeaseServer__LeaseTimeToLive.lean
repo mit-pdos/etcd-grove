@@ -33,7 +33,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`ls.LeaseTimeToLive(ctx, r)`** on the `*LeaseServer` `ls` over the server `s`
-(`leaseServerAt`), whose lease reads meet the contract `raftLeaseRead s E γl S A.revR`, with the
+(`leaseServerAt`), whose lease reads meet the contract `raftLeaseRead s E γl γg S A.revR`, with the
 contract's per-call resources `S` and the header's revision reader `A.revR`, at a context and the
 lower bounds `n`, `m`, on the request `r`: `s.LeaseTimeToLive(ctx, r)`, `ErrLeaseNotFound`
 (`errors.Is`) turned into a fresh response with `TTL` `-1`, another error through `togRPCError`,
@@ -46,19 +46,19 @@ handler to the gRPC server reconciles them. (k8s 7f-4, T-h6) The context holds n
 keys (`http.netCtxOk`, which grpc's run context gives: `netCtxOk_of_runCtx`). (k8s 7f-4, Addendum T-k)
 Its causes are context errors or etcd's no-leader error (`v3rpc.ctxCauseOk`: `ctxCauseOk_of_runCtx`). -/
 abbrev v3rpc.LeaseServer.LeaseTimeToLive.spec : Prop :=
-  ∀ (p s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64) (E : apply.AEnv GF) (γl : GName)
+  ∀ (p s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64) (E : apply.AEnv GF) (γl : GName) (γg : SrvRaft)
     (S : IProp GF) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (tok : Option GoString) (au : Bool) (r : Loc)
     (dq : DFrac) (v : etcdserverpb.LeaseTimeToLiveRequest) (n m : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      v3rpc.leaseServerAt p s A cid mid ∗ v3rpc.raftLeaseRead au s E γl S A.revR ∗ S ∗ A.revR ∗
+      v3rpc.leaseServerAt p s A cid mid ∗ v3rpc.raftLeaseRead au s E γl γg S A.revR ∗ S ∗ A.revR ∗
       context.isContext ci cd ∗ context.libCtxOk ci ∗
-      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ http.netCtxOk ci ∗ v3rpc.ctxCauseOk ci ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ∗
+      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ http.netCtxOkC ci ∗ v3rpc.ctxCauseOk ci ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ∗
       r ↦{dq} v }}
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.LeaseServer.ty @!! go!"LeaseTimeToLive"))
       (Val #(GoInterface.ok ci))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); S ∗ A.revR ∗ r ↦{dq} v ∗
-      v3rpc.leaseTTLOut s E γl tok n m v cid mid resp err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }}
+      v3rpc.leaseTTLOut s E γl γg tok n m v cid mid resp err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }}
 
 end spec
 

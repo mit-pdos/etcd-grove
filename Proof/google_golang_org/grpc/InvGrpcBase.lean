@@ -360,7 +360,8 @@ tracer is etcd's provider, the only `otelgrpc.WithTracerProvider` etcd passes,
 7f-4, Revision 1, m1) Of etcd's configuration: no `GRPCAdditionalServerOptions`
 (`server/embed/etcd.go:789`) adds interceptors or stats handlers that store values at these keys, as
 in the etcd binary (`etcdmain` never sets it). (k8s 7f-4, Addendum T-h6) It holds nothing at the keys
-net/http's client reads (`http.netCtxOk`: `nil` at `httptrace`'s `clientEventContextKey{}`,
+net/http's client reads (`http.netCtxOkC`, along the whole parent chain, which `WithTimeout` carries to a child; the WP
+form `http.netCtxOk` until 2026-12-28: `nil` at `httptrace`'s `clientEventContextKey{}`,
 `nettrace.TraceKey{}`, `nettrace.LookupIPAltResolverKey{}`): unexported standard-library types, stored only
 by `httptrace.WithClientTrace`, `net`'s tests, and `net`'s `Dialer.DialContext` on a context it derives
 internally (go1.27.3 `net/dial.go:539`, never the caller's), which neither grpc's server, otelgrpc's stats
@@ -389,7 +390,7 @@ def grpcRunCtx (ci : GoInterfaceOk) : IProp GF :=
     ▷ Φ #GoInterface.nil -∗
     WP (App (Val #(methods ci.ty go!"Value" ci.v))
       (Val #(interface.mkOk (go.GoType.Named n []) x : GoInterface))) {{ Φ }}) ∗
-    trace.spanCtxOk ci ∗ context.libCtxOk ci ∗ http.netCtxOk ci ∗ v3rpc.ctxCauseOk ci ∗
+    trace.spanCtxOk ci ∗ context.libCtxOk ci ∗ http.netCtxOkC ci ∗ v3rpc.ctxCauseOk ci ∗
     metadata.outgoingCtxOkC ci ∗ ⌜grpcSrvCtxTy ci⌝)
 
 instance grpcRunCtx_persistent (ci : GoInterfaceOk) : Persistent (grpcRunCtx (GF := GF) ci) := by
@@ -469,9 +470,10 @@ theorem grpcSpecAt_md_elim {Req Rep : ProtoMsg GF} (Spec : GrpcSpec Req Rep) (ci
   icases H with ⟨%md, -, H⟩
   iexact H
 
-/-- **A run's context holds nothing at net/http's keys** (`grpcRunCtx`'s fourth part; T-h6). -/
-theorem netCtxOk_of_runCtx (ci : GoInterfaceOk) :
-    grpcRunCtx (GF := GF) ci ⊢ http.netCtxOk ci := by
+/-- **A run's context holds nothing at net/http's keys** (`grpcRunCtx`'s fourth part; T-h6), in the
+chain form. -/
+theorem netCtxOkC_of_runCtx (ci : GoInterfaceOk) :
+    grpcRunCtx (GF := GF) ci ⊢ http.netCtxOkC ci := by
   iintro #H
   iunfold grpcRunCtx at H
   icases H with ⟨-, -, -, #H, -⟩

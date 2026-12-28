@@ -286,6 +286,11 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
   iunfold v3rpc.wsInv at Hinv
   ihave %Hsh := hShapes.2.2.2 r.ws r.W.γm r.ι $$ Hwstream
   obtain ⟨wsty, wsv, hws, hWatch, -, -, hRPA, hCancel, -, hRev⟩ := Hsh
+  -- the stream's calls at a reader token of the store (`revRd_false`)
+  replace hWatch := fun γ' ι' => hWatch γ' ι' false
+  replace hRPA := fun γ' ι' => hRPA γ' ι' false
+  replace hRev := fun γ' ι' => hRev γ' ι' false
+  simp only [mvcc.api.revRd_false] at hWatch hRPA hRev
   rw [hws]
   ihave #Hstream' := Hstream
   iunfold v3rpc.srvStreamIs at Hstream'

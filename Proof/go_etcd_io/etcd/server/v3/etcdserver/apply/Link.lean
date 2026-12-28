@@ -81,6 +81,7 @@ public import Proof.context.TODO
 public import Proof.context.WithValue
 public import Proof.errors.Is
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType__String
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftStringer__String
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp__GetRequestPut
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp__GetRequestTxn
 public import Proof.github_com.dustin.go_humanize.Bytes
@@ -314,17 +315,21 @@ theorem errors.wp_Is :
     EtcdGrove.errors.Is.spec (GF := GF) (hG := hG) :=
   EtcdGrove.errors.Is.wp_proof
 
+theorem InternalRaftStringer.wp_String :
+    EtcdGrove.InternalRaftStringer.String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.InternalRaftStringer.String.wp_proof
+
 theorem zap.internal.pool.Pool.wp_Get :
     EtcdGrove.zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.internal.pool.Pool.Get.wp_proof
 
-theorem txn.wp_WarnOfExpensiveRequest :
+theorem txn.wp_WarnOfExpensiveRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.txn.WarnOfExpensiveRequest.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.txn.WarnOfExpensiveRequest.wp_proof
+  EtcdGrove.txn.WarnOfExpensiveRequest.wp_proof txn.wp_isNil InternalRaftStringer.wp_String txn.wp_warnOfExpensiveGenericRequest
 
-theorem txn.wp_WarnOfFailedRequest :
+theorem txn.wp_WarnOfFailedRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.txn.WarnOfFailedRequest.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.txn.WarnOfFailedRequest.wp_proof
+  EtcdGrove.txn.WarnOfFailedRequest.wp_proof txn.wp_isNil InternalRaftStringer.wp_String zap.wp_Duration zap.wp_String zap.wp_Error zap.Logger.wp_Warn
 
 theorem zap.Logger.wp_Panic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.zap.Logger.Panic.spec (GF := GF) (hG := hG) :=
@@ -653,11 +658,11 @@ theorem uberApplier.wp_Alarm :
     EtcdGrove.apply.uberApplier.Alarm.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.Alarm.wp_proof uberApplier.wp_restoreAlarms
 
-theorem uberApplier.wp_dispatch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem uberApplier.wp_dispatch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.apply.uberApplier.dispatch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.dispatch.wp_proof errors.wp_Is txn.wp_ApplySecObserve txn.wp_WarnOfExpensiveRequest txn.wp_WarnOfFailedRequest uberApplier.wp_Alarm apply.warnLend_law_holds
 
-theorem uberApplier.wp_Apply [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem uberApplier.wp_Apply [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.apply.uberApplier.Apply.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.Apply.wp_proof uberApplier.wp_dispatch
 

@@ -841,6 +841,48 @@ theorem grpcRunOkMd_of_pools {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterfa
   iapply (threadTokBelowTop_levels0123 (GF := GF) HT).2
   iframe
 
+/-- **The unary adapter with the run's level 4** (2026-12-28): `grpcRunOkMd_of_pools`, whose handler's bundle holds
+the run's level-4 token too, as the stream adapter's does (`grpcStreamRunOk_of_pools`): what a handler's
+`context.WithTimeout` child takes (`v3rpc.wp_WithTimeout_weak`), at `6 ≤ T`. -/
+theorem grpcRunOkMd_of_pools4 {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
+    (ics : List GoFunc) (Spec : GrpcSpecMd Req Rep) (R₁ R₂ R₃ : IProp GF)
+    (N₁ N₂ N₃ : Namespace) (γ₁ γ₂ γ₃ : GName) (HT : 6 ≤ threadBound GF) :
+    □ grpcMethodOkMd mh srv ics iprop(levelTok 0 ∗ levelTok 4 ∗ R₁ ∗ R₂ ∗ R₃) Spec ∗
+      threadPool.isThreadPoolL N₁ 1 γ₁ R₁ ∗ threadPool.isThreadPoolL N₂ 2 γ₂ R₂ ∗
+      threadPool.isThreadPoolL N₃ 3 γ₃ R₃ ⊢
+    grpcRunOkMd mh srv ics Spec := by
+  iintro ⟨#Hm, #Hp1, #Hp2, #Hp3⟩
+  iunfold grpcMethodOkMd at Hm
+  unfold grpcRunOkMd
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨Htok, Hlc, Hctx, Hrc, Hd, Hch, HSpec⟩ HΨ
+  icases (threadTokBelowTop_levels01234 (GF := GF) HT).1 $$ Htok with ⟨H0, H1, H2, H3, H4, H5⟩
+  imod threadPool.borrowL N₁ 1 γ₁ R₁ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp1 H1] with ⟨HR1, Hl1⟩
+  · iframe; iframe #
+  imod threadPool.borrowL N₂ 2 γ₂ R₂ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp2 H2] with ⟨HR2, Hl2⟩
+  · iframe; iframe #
+  imod threadPool.borrowL N₃ 3 γ₃ R₃ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp3 H3] with ⟨HR3, Hl3⟩
+  · iframe; iframe #
+  ihave HR : iprop(▷ (R₁ ∗ R₂ ∗ R₃)) $$ [HR1 HR2 HR3]
+  · inext; iframe
+  imod lc_fupd_elim_later (E := ⊤) $$ Hlc HR with HR
+  iapply wp_fupd
+  iapply Hm $$ %m %Φ %Ψe %ci %cd %dec %ui [H0 H4 HR Hctx Hrc Hd Hch HSpec]
+  · iframe
+  inext
+  iintro %resp %err ⟨⟨H0, H4, HB1, HB2, HB3⟩, Hok, Herr, Hsrv⟩
+  imod threadPool.giveBackL N₁ 1 γ₁ R₁ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp1 Hl1 HB1] with H1
+  · iframe; iframe #
+  imod threadPool.giveBackL N₂ 2 γ₂ R₂ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp2 Hl2 HB2] with H2
+  · iframe; iframe #
+  imod threadPool.giveBackL N₃ 3 γ₃ R₃ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp3 Hl3 HB3] with H3
+  · iframe; iframe #
+  imodintro
+  iapply HΨ
+  unfold callerSupplied
+  iframe
+  iapply (threadTokBelowTop_levels01234 (GF := GF) HT).2
+  iframe
+
 /-- An update before a stream chain's call is absorbed (`fupd_wp` at the chain's first call). -/
 theorem srvStreamChainWP_fupd (R : IProp GF) (info : val) (ics : List GoFunc) (h srv st : val)
     (Ψ : val → IProp GF) :

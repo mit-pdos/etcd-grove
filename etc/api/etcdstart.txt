@@ -130,6 +130,8 @@ importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLea
 importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Start
 importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartOne
 importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartStop
+# (#102 item 6, 2026-12-24) what a started member needs to stop its server (`stopKit`, `stopOr`)
+importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StopKit
 importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WatchBase
 importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WritesF
 importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WritesKM

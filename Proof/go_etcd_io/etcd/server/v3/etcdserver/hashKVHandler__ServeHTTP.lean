@@ -6,7 +6,8 @@ answer `HashByRev` samples, `hkvBodyOk_of_sample`). Lean-first (no Rocq counterp
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.hashKVHandler__ServeHTTP
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__KV
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.hashKVHandler__hashByRev
+public import Spec.errors.Is
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Cluster
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__ID
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
@@ -16,7 +17,7 @@ public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Int64
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashErrMsg
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashStorageAny
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheckLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HashKVJsonRT
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Pipe
 
@@ -38,6 +39,86 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- `errors.ErrStopped`: a leaf error of a short message. -/
+private theorem hashKV_stopped :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
+      ∃ eS : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped ↦□ GoInterface.ok eS ∗
+        ⌜errLeaf eS⌝ ∗ □ ∀ Φ : val → IProp GF, ▷ (∀ m : GoString, ⌜m.length < 1000⌝ -∗ Φ #m) -∗
+          WP (App (Val #(methods eS.ty go!"Error" eS.v)) (Val #())) {{ Φ }} := by
+  iintro #Hpkg
+  ihave #Hp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
+  ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hp
+  icases Hei with ⟨-, #HNV, -⟩
+  ihave #HvS := errorsNewVars_mem (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped)
+    (m := go!"etcdserver: server stopped")
+    (by simp [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs]) $$ HNV
+  ihave #HL := EtcdGrove.errVarLeaf_of_newVar _ _ $$ HvS
+  iunfold errVarLeaf at HL
+  icases HL with ⟨%eS, #HgS, %hl, -⟩
+  iunfold EtcdGrove.errorsNewVar at HvS
+  icases HvS with ⟨%x, #Hx, #HE⟩
+  icombine HgS Hx gives %Heq
+  cases Heq
+  iexists _
+  iframe HgS
+  isplitr
+  · ipureintro; exact hl
+  iintro !> %Φ HΦ
+  iapply HE
+  inext
+  iapply HΦ
+  ipureintro; decide
+
+/-- What `h.hashByRev` answered, by its error: none, with the store's answer `Q`; or a leaf error of a short
+message (`ErrCompacted`, `ErrFutureRev`, or `ErrStopped`: the server has stopped). -/
+private theorem hashKV_out (err : GoInterface) (T Q : IProp GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
+      ((T ∗ mvcc.hashErrOk err ∗ Q) ∨
+        txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped err ∗ T) -∗
+      T ∗ ((⌜err = GoInterface.nil⌝ ∗ Q) ∨ ∃ ei : GoInterfaceOk, ⌜err = GoInterface.ok ei⌝ ∗ ⌜errLeaf ei⌝ ∗
+        □ ∀ Φ : val → IProp GF, ▷ (∀ m : GoString, ⌜m.length < 1000⌝ -∗ Φ #m) -∗
+          WP (App (Val #(methods ei.ty go!"Error" ei.v)) (Val #())) {{ Φ }}) := by
+  iintro #Hpkg H
+  icases H with (⟨HT, #He, HQ⟩ | ⟨#HeS, HT⟩)
+  · iframe HT
+    cases err with
+    | nil => ileft; iframe HQ; ipureintro; rfl
+    | ok ei =>
+      iright
+      ihave #Pmv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
+      · iPkgInit
+      ihave ⟨%ei', %Heq, #HEm⟩ := mvcc.hashErrOk_errorShort (GoInterface.ok ei) (by simp) $$ Pmv He
+      cases Heq
+      iexists ei
+      iframe HEm
+      isplitr
+      · ipureintro; rfl
+      ihave #Papply : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply $$ []
+      · iPkgInit
+      ihave #HaInit : (go_etcd_io.etcd.server.v3.etcdserver.apply.applyInit : IProp GF) $$ []
+      · iapply isPkgInit_access $$ Papply
+      icases HaInit with ⟨-, -, ⟨-, -, -, -, #HFut, #HCmp, -⟩⟩
+      iunfold errVarLeaf at HFut HCmp
+      icases HFut with ⟨%ef, #Hgf, %hlf, -⟩
+      icases HCmp with ⟨%ec, #Hgc, %hlc, -⟩
+      iunfold mvcc.hashErrOk at He
+      icases He with (%h | #He | #He)
+      · cases h
+      · icombine Hgc He gives %h; cases h; ipureintro; exact hlc
+      · icombine Hgf He gives %h; cases h; ipureintro; exact hlf
+  · iframe HT
+    iright
+    ihave ⟨%eS, #HgS, %hl, #HE⟩ := hashKV_stopped $$ Hpkg
+    iunfold txn.errVarIs at HeS
+    icases HeS with ⟨%e, #Hg, %he⟩
+    icombine HgS Hg gives %h
+    cases h
+    iexists _
+    iframe HE
+    ipureintro; exact ⟨he, hl⟩
+
 set_option maxHeartbeats 8000000 in
 theorem hashKVHandler.ServeHTTP.wp_proof
     (hRespHeader : http.RespHeader_spec (GF := GF))
@@ -51,32 +132,31 @@ theorem hashKVHandler.ServeHTTP.wp_proof
     (hID : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
     (hCluster : EtcdServer.Cluster.spec (GF := GF) (hG := hG))
-    (hKV : EtcdServer.KV.spec (GF := GF) (hG := hG))
+    (hHR : hashKVHandler.hashByRev.spec (GF := GF) (hG := hG))
+    (hIs : errors.Is.spec (GF := GF) (hG := hG))
     (hUnm : encoding.json.UnmarshalHashKVRequestPtr.spec (GF := GF) (hG := hG))
     (hMarB : encoding.json.MarshalHashKVResponsePtr.specBytes (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZError : zap.Error.spec (GF := GF) (hG := hG))
-    (hZInt64 : zap.Int64.spec (GF := GF) (hG := hG))
-    (hsh : mvcc.api.shapes.law (GF := GF))
-    (hHSs : ∀ [ThreadBoundLe GF (2 ^ 30)], mvcc.api.store.HashStorage.answer (GF := GF) (hG := hG))
-    (hHSw : ∀ [ThreadBoundLe GF (2 ^ 30)], mvcc.api.watchableStore.HashStorage.answer (GF := GF) (hG := hG)) :
+    (hZInt64 : zap.Int64.spec (GF := GF) (hG := hG)) :
     hashKVHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
-  intro _ H a s γ h wi r R γk rd Hk Hproto Hpath
-  iintro #Hpkg #Hh #Hsrc #HR Hbody Hw Hhd Htk0 Hrt
+  intro _ H a s γ γlv γg nv h wi r R γk rd Hk Hproto Hpath
+  iintro #Hpkg #Hh #Hsrc #HR Hbody Hw Hhd HL
   iunfold hkvAnsSrc at Hsrc
-  have Hadm : ∀ (st : w64) (w : List w8), st ∈ [W64 405, W64 400, W64 412] →
+  have Hadm : ∀ (st : w64) (w : List w8), st ∈ [W64 405, W64 400, W64 412, W64 503] →
       ⊢ iprop(⌜w.length < 2 ^ 60⌝ -∗ (H.proto a).resp R γk st w) := by
     intro st w hst
     iintro %hl
     iapply (Hproto.1 R γk st w Hpath hst hl)
-  iunfold hkvHandlerOk at Hh
-  icases Hh with ⟨%hv, #Hhv, %Hhs, #Hlgz, #Hsrv⟩
+  ihave #Hh' := Hh
+  iunfold hkvHandlerOk at Hh'
+  icases Hh' with ⟨%hv, #Hhv, %Hhs, #Hlgz, #Hsrv⟩
   iunfold hkvSrvOk at Hsrv
-  icases Hsrv with ⟨%cl, %cid, %kv, #Hclf, #Hcid, #Hkvf, #Hkv⟩
-  ihave %Hshp := hsh.1 kv γ $$ Hkv
-  obtain ⟨kty, kvv, Hkveq, -⟩ := Hshp
-  ihave %Hans := mvcc.api.KV.HashStorage.answer_of_isMvcc hHSs hHSw kv γ $$ Hkv
-  have hA := Hans kty kvv Hkveq
+  icases Hsrv with ⟨%cl, %cid, %kv, #Hclf, #Hcid, -, -⟩
+  ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  ihave #Perr : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
+  · iPkgInit
   ihave #Pmem : isPkgInit (PROP := IProp GF)
     pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
@@ -111,6 +191,7 @@ theorem hashKVHandler.ServeHTTP.wp_proof
     (interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe) Hrdnn
   iStructNamed Hhv
   wp_auto
+  icases HL with ⟨Htk0, Hrt⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   wp_if_destruct
@@ -186,56 +267,75 @@ theorem hashKVHandler.ServeHTTP.wp_proof
       icases Hdec with (⟨%Hc, -⟩ | ⟨-, Hreq⟩)
       · exact absurd rfl Hc.2
       wp_auto
-      -- `h.server.KV().HashStorage().HashByRev(req.Revision)`
-      try rw [Hhs]
-      wp_apply hKV s kv $$ []
-      · iframe #
-      rw [Hkveq]
-      wp_auto
-      wp_apply (hA γ) $$ [] as %hsI HhsA
-      · iframe #
-      iunfold mvcc.api.hashStoreAnswer at HhsA
-      icases HhsA with ⟨%hty, %hvv, %Hhseq, #HHBR⟩
-      rw [Hhseq]
-      wp_auto
+      -- `h.hashByRev(req.Revision)`
       ihave #Hau := Hsrc $$ %(hkvReqRev R)
-      iunfold srvApi.auRead at Hau
-      ispecialize HHBR $$ %(hkvReqRev R) %(hkvSample Hk (hkvReqRev R))
       rw [show (etcdserverpb.hkvDecode 0 R.body).rev = hkvReqRev R from rfl]
-      wp_apply HHBR $$ [$Htk0 $Hrt $Hau] as %kh %cur %herr ⟨Htk0, Hrt, #Herr, Hpost⟩
-      cases herr with
-      | ok ei =>
-        -- `ErrCompacted`, `ErrFutureRev`: logged, `400` of its message
-        ihave ⟨%ei', %Heq, #HEm⟩ := mvcc.hashErrOk_errorShort (GoInterface.ok ei) (by simp) $$ Pmv Herr
-        cases Heq
-        wp_auto
-        wp_apply hZInt64 as %f1 -
-        wp_apply hZError as %f2 -
-        wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2]
-        isplitr
-        · ipureintro; rfl
-        iintro %fsl ⟨-, -⟩
+      wp_apply (hHR h s γg γ γlv nv (hkvReqRev R) (hkvSample Hk (hkvReqRev R))) $$ [$Hau $Hrt $Htk0]
+        as %kh %cur %herr ⟨Hrt, Hgout⟩
+      · iframe #
+      ihave ⟨Htk0, Hgout⟩ := hashKV_out herr _ _ $$ Psrv Hgout
+      ihave ⟨%eS, #HgS, %hlS, -⟩ := hashKV_stopped $$ Psrv
+      (try wp_auto)
+      icases Hgout with (⟨%hn, Hpost⟩ | ⟨%ei, %hei, %hlf, #HEm⟩)
+      rotate_left
+      · -- `ErrStopped` (the server has stopped): `503`; `ErrCompacted`, `ErrFutureRev`: logged, `400`; of its message
+        subst hei
+        wp_apply (v3rpc.wp_Is_leaf hIs (GoInterface.ok ei) (by intro e' h; cases h; exact hlf) eS hlS) $$ [] as %b -
         (try wp_auto)
-        wp_apply hWarn hv.lg' _ _ $$ []
-        · iframe #
-        (try wp_auto)
-        wp_apply HEm as %m %Hm
-        (try wp_auto)
-        wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
-        · isplitr
-          · imodintro; iapply (Hadm _ _ (by decide)); ipureintro; simp; omega
+        wp_if_destruct
+        rotate_left
+        · (try wp_auto)
+          wp_apply HEm as %m %Hm
+          (try wp_auto)
+          wp_apply hError H _ a R γk _ (W64 503) $$ [$Hw Hhd] as Hw
+          · isplitr
+            · imodintro; iapply (Hadm _ _ (by decide)); ipureintro; simp; omega
+            isplitr
+            · ipureintro; decide
+            simp only [http.hdrsReady]
+            iexists _; iframe
+            ipureintro
+            exact ⟨Hproto.2.1 R [] Hpath (by simp), http.respHdrsOk_nil⟩
+          (try wp_auto)
+          wp_apply hClose (GoInterface.ok ri) ri R _ rfl $$ [Hbody] as %cerr -
+          · ileft; iexact Hbody
+          (try wp_auto)
+          iframe Htk0 Hrt; unfold http.handlerDone; ileft; iexists _, _; iexact Hw
+        · (try wp_auto)
+          (try wp_auto)
+          wp_apply hZInt64 as %f1 -
+          wp_apply hZError as %f2 -
+          wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2]
           isplitr
-          · ipureintro; decide
-          simp only [http.hdrsReady]
-          iexists _; iframe
-          ipureintro
-          exact ⟨Hproto.2.1 R [] Hpath (by simp), http.respHdrsOk_nil⟩
-        (try wp_auto)
-        wp_apply hClose (GoInterface.ok ri) ri R _ rfl $$ [Hbody] as %cerr -
-        · ileft; iexact Hbody
-        (try wp_auto)
-        iframe Htk0 Hrt; unfold http.handlerDone; ileft; iexists _, _; iexact Hw
-      | nil =>
+          · ipureintro; rfl
+          iintro %fsl ⟨-, -⟩
+          (try wp_auto)
+          wp_apply hWarn hv.lg' _ _ $$ []
+          · iframe #
+          (try wp_auto)
+          wp_apply HEm as %m %Hm
+          (try wp_auto)
+          wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
+          · isplitr
+            · imodintro; iapply (Hadm _ _ (by decide)); ipureintro; simp; omega
+            isplitr
+            · ipureintro; decide
+            simp only [http.hdrsReady]
+            iexists _; iframe
+            ipureintro
+            exact ⟨Hproto.2.1 R [] Hpath (by simp), http.respHdrsOk_nil⟩
+          (try wp_auto)
+          wp_apply hClose (GoInterface.ok ri) ri R _ rfl $$ [Hbody] as %cerr -
+          · ileft; iexact Hbody
+          (try wp_auto)
+          iframe Htk0 Hrt; unfold http.handlerDone; ileft; iexists _, _; iexact Hw
+      subst hn
+      wp_apply (v3rpc.wp_Is_leaf hIs GoInterface.nil (by intro e' h; cases h) eS hlS) $$ [] as %b %hb
+      have hb' : b = false := by
+        cases b with
+        | false => rfl
+        | true => exact absurd (hb rfl) (by intro h; cases h)
+      subst hb'
       -- the response; `json.Marshal(resp)` (no error)
       wp_auto
       irename «$r0» => Hresp
@@ -354,56 +454,75 @@ theorem hashKVHandler.ServeHTTP.wp_proof
         icases Hdec with (⟨%Hc, -⟩ | ⟨-, Hreq⟩)
         · exact absurd rfl Hc.2
         wp_auto
-        -- `h.server.KV().HashStorage().HashByRev(req.Revision)`
-        try rw [Hhs]
-        wp_apply hKV s kv $$ []
-        · iframe #
-        rw [Hkveq]
-        wp_auto
-        wp_apply (hA γ) $$ [] as %hsI HhsA
-        · iframe #
-        iunfold mvcc.api.hashStoreAnswer at HhsA
-        icases HhsA with ⟨%hty, %hvv, %Hhseq, #HHBR⟩
-        rw [Hhseq]
-        wp_auto
+        -- `h.hashByRev(req.Revision)`
         ihave #Hau := Hsrc $$ %(hkvReqRev R)
-        iunfold srvApi.auRead at Hau
-        ispecialize HHBR $$ %(hkvReqRev R) %(hkvSample Hk (hkvReqRev R))
         rw [show (etcdserverpb.hkvDecode 0 R.body).rev = hkvReqRev R from rfl]
-        wp_apply HHBR $$ [$Htk0 $Hrt $Hau] as %kh %cur %herr ⟨Htk0, Hrt, #Herr, Hpost⟩
-        cases herr with
-        | ok ei =>
-          -- `ErrCompacted`, `ErrFutureRev`: logged, `400` of its message
-          ihave ⟨%ei', %Heq, #HEm⟩ := mvcc.hashErrOk_errorShort (GoInterface.ok ei) (by simp) $$ Pmv Herr
-          cases Heq
-          wp_auto
-          wp_apply hZInt64 as %f1 -
-          wp_apply hZError as %f2 -
-          wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2]
-          isplitr
-          · ipureintro; rfl
-          iintro %fsl ⟨-, -⟩
+        wp_apply (hHR h s γg γ γlv nv (hkvReqRev R) (hkvSample Hk (hkvReqRev R))) $$ [$Hau $Hrt $Htk0]
+          as %kh %cur %herr ⟨Hrt, Hgout⟩
+        · iframe #
+        ihave ⟨Htk0, Hgout⟩ := hashKV_out herr _ _ $$ Psrv Hgout
+        ihave ⟨%eS, #HgS, %hlS, -⟩ := hashKV_stopped $$ Psrv
+        (try wp_auto)
+        icases Hgout with (⟨%hn, Hpost⟩ | ⟨%ei, %hei, %hlf, #HEm⟩)
+        rotate_left
+        · -- `ErrStopped` (the server has stopped): `503`; `ErrCompacted`, `ErrFutureRev`: logged, `400`; of its message
+          subst hei
+          wp_apply (v3rpc.wp_Is_leaf hIs (GoInterface.ok ei) (by intro e' h; cases h; exact hlf) eS hlS) $$ [] as %b -
           (try wp_auto)
-          wp_apply hWarn hv.lg' _ _ $$ []
-          · iframe #
-          (try wp_auto)
-          wp_apply HEm as %m %Hm
-          (try wp_auto)
-          wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
-          · isplitr
-            · imodintro; iapply (Hadm _ _ (by decide)); ipureintro; simp; omega
+          wp_if_destruct
+          rotate_left
+          · (try wp_auto)
+            wp_apply HEm as %m %Hm
+            (try wp_auto)
+            wp_apply hError H _ a R γk _ (W64 503) $$ [$Hw Hhd] as Hw
+            · isplitr
+              · imodintro; iapply (Hadm _ _ (by decide)); ipureintro; simp; omega
+              isplitr
+              · ipureintro; decide
+              simp only [http.hdrsReady]
+              iexists _; iframe
+              ipureintro
+              exact ⟨Hproto.2.1 R [] Hpath (by simp), http.respHdrsOk_nil⟩
+            (try wp_auto)
+            wp_apply hClose (GoInterface.ok ri) ri R _ rfl $$ [Hbody] as %cerr -
+            · ileft; iexact Hbody
+            (try wp_auto)
+            iframe Htk0 Hrt; unfold http.handlerDone; ileft; iexists _, _; iexact Hw
+          · (try wp_auto)
+            (try wp_auto)
+            wp_apply hZInt64 as %f1 -
+            wp_apply hZError as %f2 -
+            wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2]
             isplitr
-            · ipureintro; decide
-            simp only [http.hdrsReady]
-            iexists _; iframe
-            ipureintro
-            exact ⟨Hproto.2.1 R [] Hpath (by simp), http.respHdrsOk_nil⟩
-          (try wp_auto)
-          wp_apply hClose (GoInterface.ok ri) ri R _ rfl $$ [Hbody] as %cerr -
-          · ileft; iexact Hbody
-          (try wp_auto)
-          iframe Htk0 Hrt; unfold http.handlerDone; ileft; iexists _, _; iexact Hw
-        | nil =>
+            · ipureintro; rfl
+            iintro %fsl ⟨-, -⟩
+            (try wp_auto)
+            wp_apply hWarn hv.lg' _ _ $$ []
+            · iframe #
+            (try wp_auto)
+            wp_apply HEm as %m %Hm
+            (try wp_auto)
+            wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
+            · isplitr
+              · imodintro; iapply (Hadm _ _ (by decide)); ipureintro; simp; omega
+              isplitr
+              · ipureintro; decide
+              simp only [http.hdrsReady]
+              iexists _; iframe
+              ipureintro
+              exact ⟨Hproto.2.1 R [] Hpath (by simp), http.respHdrsOk_nil⟩
+            (try wp_auto)
+            wp_apply hClose (GoInterface.ok ri) ri R _ rfl $$ [Hbody] as %cerr -
+            · ileft; iexact Hbody
+            (try wp_auto)
+            iframe Htk0 Hrt; unfold http.handlerDone; ileft; iexists _, _; iexact Hw
+        subst hn
+        wp_apply (v3rpc.wp_Is_leaf hIs GoInterface.nil (by intro e' h; cases h) eS hlS) $$ [] as %b %hb
+        have hb' : b = false := by
+          cases b with
+          | false => rfl
+          | true => exact absurd (hb rfl) (by intro h; cases h)
+        subst hb'
         -- the response; `json.Marshal(resp)` (no error)
         wp_auto
         irename «$r0» => Hresp

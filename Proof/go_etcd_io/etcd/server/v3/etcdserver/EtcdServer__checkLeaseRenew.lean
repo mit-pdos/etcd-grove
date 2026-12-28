@@ -109,7 +109,8 @@ theorem EtcdServer.checkLeaseRenew.wp_proof
   wp_apply (hAS s _) as -
   · iframe #
   (try wp_auto)
-  wp_apply HAdm $$ [$Hp $HRD] as %err2 ⟨-, HRD, #Herr2, #Hv⟩
+  wp_apply HAdm $$ [$Hp $HRD] as %err2 ⟨-, HRD, #HC2⟩
+  ihave ⟨#Herr2, #Hv, -⟩ := apply.authCheckOut_split _ _ _ $$ HC2
   (try wp_auto)
   rcases err2 with e2 | _
   rotate_left
@@ -123,7 +124,7 @@ theorem EtcdServer.checkLeaseRenew.wp_proof
     iright
     iexists _
     iframe Hib
-    ileft; iexact Hv
+    ileft; iapply Hv $$ %rfl
   -- `l := s.lessor.Lookup(leaseID)`, a reader of the lessor at the lower bound `m`, its slot
   -- borrowed from the pool for the call (the lease-src plan), its later stripped by the next steps
   iapply fupd_wp
@@ -219,13 +220,14 @@ theorem EtcdServer.checkLeaseRenew.wp_proof
     wp_apply (hAS s _) as -
     · iframe #
     (try wp_auto)
-    wp_apply HPut $$ [$Hp $Hb $HRD] as %err3 ⟨-, -, HRD, #Herr3, #Hv3⟩
+    wp_apply HPut $$ [$Hp $Hb $HRD] as %err3 ⟨-, -, HRD, #HC3⟩
     · ipureintro
       have h1 := Hshort kx (List.mem_of_getElem? Hkx)
       rw [Hbl.1] at h1
       have h3 := Hbl.2
       unfold sint.nat at h1
       word
+    ihave ⟨#Herr3, #Hv3, -⟩ := apply.authCheckOut_split _ _ _ $$ HC3
     cases err3 with
     | nil =>
       (try wp_auto)
@@ -239,15 +241,14 @@ theorem EtcdServer.checkLeaseRenew.wp_proof
         rw [hsn, List.take_add_one, show ks[sint.nat j]? = some kx from Hkx, Option.toList_some]
         iapply BigSepL.bigSepL_snoc.2
         iframe Hcls
-        iexact Hv3
+        iapply Hv3 $$ %rfl
     | ok e3 =>
       (try wp_auto)
       wp_for_post
       iapply HΦ
       iframe HRD Htok
-      iunfold authApplyErrIs at Herr3
-      icases Herr3 with ⟨#Herr3, -⟩
-      iframe Herr3
+      ihave #Herr3' := apply.authChkErrIs_apply _ _ $$ Herr3
+      iframe Herr3'
       iintro %h; cases h
   have hall : ks.take (sint.nat j) = ks := by
     apply List.take_of_length_le; unfold sint.nat at *; word

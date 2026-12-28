@@ -68295,6 +68295,17 @@ a stable client, explicit SHA-256 bindings and the no-error filesystem
 assumption. The checked histories are those of this downloaded image.
 The two production deployment statements are unchanged.
 
+## 2026-12-24: `HardStop`/`Stop` with auth on (#102 item 6, etcd-grove-d4)
+
+- **Specs.** `Spec/`: `EtcdServer.HardStop.spec`, `EtcdServer.Stop.spec`, `EtcdServer.run.spec` (`srvStopReq`, `srvStopImage`).
+  `SpecPlan/`: `EtcdServer.HardStop.spec`, `EtcdServer.Stop.spec`.
+- **Defect.** `Spec/`: the stop asked for auth off, though Go stops a member with auth on as well. `SpecPlan/`: its stop takes the whole
+  request gate `srvGate s 1`, so no request may be in flight; in the fork a stop waits for the requests in flight (`EtcdServer.attach`).
+- **Evidence.** `examples/etcd/dist/server/server.go`, `MainLogger`'s `StopAfter` branch, run with auth on;
+  `issues/etcd-read-after-backend-close-panic.md` for the requests in flight.
+- **Change.** `Spec/`: no auth premise; the disk image is given at auth off only. A divergence from the plan, whose `memberDisk` is
+  given at any auth setting: `srvDiskImage` describes the auth buckets of a store that never enabled auth.
+- **Decision.** `Spec/`: done. `SpecPlan/`: open (drop `srvGate s 1` once the fork change is approved; image with auth on stays the target).
 ### 2026-12-24, #102 item 14, a transaction reply's fields that leasing writes
 
 - **Spec and evidence.** The receive side of `pbTxnResponseT_reg` (`client.txnRespMsgK`, `client.opRespMsgK`) gave as
@@ -68740,6 +68751,20 @@ The two production deployment statements are unchanged.
   that the store's checked pin (`walFreshPin`) says `ic.1 ≠ 0 ↔ o ≠ none`, where it had only the forward direction.
 - **Decision**: ours. No axiom, no trusted definition and no top-level statement changes.
 
+### 2026-12-28: `leaseTimeToLive` proved, and what its forwarding needs of the network (`zp3-ax-ttl/2026-12-28`)
+
+- **Specs**: `EtcdServer.leaseTimeToLive.spec`/`specPeer`, `leaseTimeToLiveAsPrimary.spec`, `waitAppliedIndex.spec`, `waitLeader.spec`, `LeaseTimeToLive.spec`, `checkLeaseTimeToLiveKeys.spec`,
+  `leasehttp.TimeToLiveHTTP.spec`; `raftProto`/`NetPayload`, `leaseTTLRow`, `NewPeerHandler_dist.spec`; trusted: `grpcRunCtx`, `http.NewRequest_spec` and `NewRequest_implOk`.
+- **Defects**, found by proving the body: (1) the specs named no level token for `ctx.Err()` (`v3rpc.ctxErrLvl`), which the weak context's `Err` needs; (2) a follower's `TimeToLiveHTTP` sends a request over a
+  child of the caller's context, which needs `http.netCtxOkC`, and `grpcRunCtx` had only the WP form; (3) `NewRequest_spec` did not admit the literal URL `"http://" ++ host ++ "/leases/internal"`; (4) the
+  row `leaseTTLRow` (a not-found reply is the lessor's, at an index after the grant) says that no reply was forwarded, which the peer protocol did not know.
+- **Change**: `leaseRdSlot` carries the level-4 token (method lists run at it with `client.srvRunOks_of_slot4`); the flag `lans` of `NetPayload`/`SrvRaft` says whether a member may answer `/leases/internal`, and the
+  row is `γ.lans = false`. A member that serves a peer handler shows it true (`NewPeerHandler_dist`'s premise, `etcdstart.raftPeerAt`, `clusterFacts`); `examples/etcd/leaseexpiry`'s one member allocates it false.
+- **Evidence for the trusted texts**: `grpcRunCtx`: grpc and net/http derive the run's context with `WithCancel`, `WithTimeout` and `WithValue` only (`TestRunCtxChain`), and `srvRawStreamIs` and `statsCtxOk` already
+  say the chain form. `NewRequest`: `examples/premisefix/httphost` checks the literal at `/leases/internal`, `GET` and `POST`.
+- **Trust base**: `EtcdServer.leaseTimeToLive.implOk` and `.implOk_peerProto` are deleted, with the opaque body and the witness. No axiom is added; `grpcRunCtx` and `NewRequest`'s texts change.
+- **Decision**: the two trusted texts and the `.toml` change (`leaseTimeToLive` from `trusted` to `translate`) wait for approval; the rest is ours. No top-level statement changes.
+
 ### 2026-12-28: the post-lock hook's lent read, with auth on (`zp3-bootdist/2026-12-28`)
 
 - **Specs**: `hookSpec`, `hookAt`, `savedHookQ` (the post-lock hook's contract), `cindex.consistentIndex.UnsafeConsistentIndex.spec`, `srvEnvOk`, `NewServer.specGAtA` and `NewServer.specG_dist`
@@ -68775,6 +68800,7 @@ The two production deployment statements are unchanged.
   excludes. `examples/etcd/restart` waits for the old handlers first (`raftSwap.close`); `restartN` does not.
 - **Decision**: the contract is ours (no axiom, no trusted definition, no top-level statement changes). The snapshot directory's clean is left open.
 ### 2026-12-24, the readable-error specs of the storage schema and the restart, joined with the storage version
+### 2026-12-24, the readable-error specs of the storage schema and the restart, joined with the storage version and the stop
 
 - **Spec and defect.** The `...Err` variants (p2-su-err2) were copied from statements that two other branches strengthened: `newPlan.specErr` and
   `schemaChangesForVersion.specErr` lacked the plan facts (`planAccepts`, `migStepOk`), `bootstrappedCluster.Finalize.specPrErr` the version's tie at the
@@ -68882,3 +68908,10 @@ The two production deployment statements are unchanged.
   size is below `2 ^ 63`, all the way down) and the second to take it, a change to trusted text.
 - **Decision**: `pbTxnRequestT_reg` stays an axiom for now; the replies of the same shape (`TxnResponse`, `WatchResponse`, `RangeStreamResponse`) are to be
   checked for the same.
+### 2026-12-28: `auth.NewTokenProvider` excludes the token type `"jwt"` (`zp3-ax-auth/2026-12-28`, proposed)
+
+- **Spec**: `auth.NewTokenProvider.spec` and `.specAt` (`Spec/`); `SpecPlan/`'s own is unchanged.
+- **Reason**: their JWT branch rested on the axiom `auth.newTokenProviderJWT.implOk` (`crypto/rsa`, `crypto/ecdsa`, `golang-jwt`: not translated), though every linked use is under `cfg.AuthToken = "simple"`.
+- **Change**: a premise, `(strings.split opts ",").head! ≠ "jwt"`. The axiom and its opaque body are deleted. This is a narrower claim, not a proof of the JWT provider: a server configured with JWT tokens is not covered.
+- **What fixes `"simple"`**: the deployment. Its Go code builds every member's configuration with `AuthToken: "simple"` (`examples/lib/etcdstart/common.go`), which `memberCfg` (`examples/etcd/dist/server/MemberDefs.lean`) mirrors as `AuthToken' := "simple"`; it is no premise of a top-level statement. If a deployment ever sets another token type, `NewServer`'s premise `cfg.AuthToken' = "simple"` fails first, and this exclusion must be revisited.
+- **Unchanged**: every top-level statement, and `NewServer`'s premises.

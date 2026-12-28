@@ -48,7 +48,7 @@ start that is not lent (#102 item 6, 2026-12-22: at a lent start the crash side 
 before. (I-L) The caller selects the protocol link at the server's raft and late slot.
 The same link stays in the apply invariant through startup and the run loop. (#99 boot4, 2026-12-19) With
 `pool`, the caller hands the serving stocks in `srvMonitorsRun` and `Start` builds the gRPC run pool from them
-and its read-loop slots (the running hash monitors borrow from it); without, the checks are off and the
+and its read-loop slots (#102 item 6, C0, 2026-12-22: the running hash monitors no longer borrow from it, `srvMonTicket`); without, the checks are off and the
 slots come back raw (`srvStartReaders`). (#102 item 6, 2026-12-22) It returns a receiver's share of
 `s.readych` whose receive gives that the server applied the cluster's bootstrap log (`srvReadyBoot`), what a
 stop request needs. -/
@@ -57,7 +57,7 @@ abbrev EtcdServer.Start.spec (lent : Option (SrvLent GF) := none)
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
     (qo : Option Qp := none) (pool : Bool := false) : Prop :=
-  ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (γa : auth.AuthNames) (E : apply.AEnv GF)
+  ∀ (K nv : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (γa : auth.AuthNames) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -78,11 +78,16 @@ abbrev EtcdServer.Start.spec (lent : Option (SrvLent GF) := none)
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
   {{ RET #(); ∃ γw : GName, isServerReqM γr.kv.au s E { ρ with wait := γw } ∗
       isServerReadM γr.kv.au s E γr ∗ (srvAuthLb s E ∗ srvReadyBoot s ρ) ∗
-      srvGoRes s ∗ srvLgReader s ∗ srvStartReaders s E γr pool ∗
+      srvGoRes s ∗ srvLgReader s ∗ srvStartReaders s E γr pool nv ∗
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (),
         ∃ n : Loc, srvLeaderChangedAddr s ↦□ n ∗ notifyReader n) ∗
-      ∃ dd : GoString, srvStopRightG s E ρ dd (srvStopImgL IL lent ρ γn dd)
-          (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop) }}
+      -- (#102 item 6, 2026-12-27) the caller chooses the kind of member (`nv`): one that never stops (it may then
+      -- serve gRPC) gives up the stop right for its pools; one that may stop has it, and serves its peers and its
+      -- health checks alone. Without the pools, the caller has the requests' tickets as well
+      (if pool && nv then iprop(True) else ∃ (γg : GoNames) (dd : GoString),
+        (if pool then iprop(True) else srvServeKit s E γg) ∗
+        srvStopRightG s γg E ρ dd (srvStopImgL IL lent ρ γn dd)
+          (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop)) }}
 
 end spec
 

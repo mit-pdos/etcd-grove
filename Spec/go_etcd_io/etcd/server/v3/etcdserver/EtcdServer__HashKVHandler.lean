@@ -28,16 +28,16 @@ its KV, an mvcc store of names `γ`), a source of answers of a contract `Hk` at 
 helper "http", 2026-12-19) and a reader slot of the logger's lock (`Logger()`, given back), under the thread bound
 the hash storage's lock needs: a handler `Handle` accepts (`handlerRegOk`, a non-nil pointer) that, on any network
 whose protocol at `a` admits its answers with `Hk`'s content (`hkvProtoOkC`; was `hkvProtoOk`), handles what the
-mux routes to `PeerHashKVPath`, borrowing a level-0 token and a reader token of the store (`mvccReaders γ 1`) per
-request. -/
+mux routes to `PeerHashKVPath`, borrowing a level-0 token and what `hashByRev` attaches with
+(`srvAttachRes`) per request. -/
 abbrev EtcdServer.HashKVHandler.spec : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 30)] (s lg : Loc) (γ : mvcc.api.MvccName) (Hk : HkvAns GF),
+  ∀ [ThreadBoundLe GF (2 ^ 30)] (s lg : Loc) (γ : mvcc.api.MvccName) (γlv : GName) (γg : GoNames) (nv : Bool) (Hk : HkvAns GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗ srvLgReader s ∗ hkvSrvOk s γ ∗ hkvAnsSrc γ Hk }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"HashKVHandler")) (Val #()))
   {{ (h : GoInterface), RET #h; srvLgReader s ∗ ⌜http.handlerRegOk h⌝ ∗
       □ ∀ (H : http.HttpNet GF) (a : GoString) (pats : List GoString), ⌜hkvProtoOkC (H.proto a) Hk⌝ -∗
-        http.handlerFor H a iprop(levelTok 0 ∗ mvcc.api.mvccReaders γ 1) pats hkvPath h }}
+        http.handlerFor H a iprop(▷ (levelTok 0 ∗ srvAttachRes s γg γ γlv nv)) pats hkvPath h }}
 
 end spec
 

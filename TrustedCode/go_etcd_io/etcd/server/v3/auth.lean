@@ -8,7 +8,8 @@ Each is goose `trusted`: an `opaque` body, the same in every semantics instance 
 entry (`FuncUnfold`, `MethodUnfold (ptr authStore)`). **Not models**: nothing here says what a body
 does; the one claim made about each is its trust-boundary axiom `X.implOk`
 (`Proof/go_etcd_io/etcd/server/v3/auth/ImplOk.lean`), whose model is `X.implOk_witness`
-(`ImplOkWitness.lean`, same directory).
+(`ImplOkWitness.lean`, same directory). Until 2026-12-28 `redactToken` (translated with its body
+since) and `newTokenProviderJWT` (outside `NewTokenProvider`'s spec since) were here too.
 -/
 module
 
@@ -25,30 +26,6 @@ namespace go_etcd_io.etcd.server.v3.auth
 noncomputable section
 section code
 variable [GooseExts] [GoGlobalContext]
-
-/-- `store.go:1256` (etcd fork `8b012706e4ed`):
-
-```go
-func redactToken(token string) string {
-	sum := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(sum[:])[:12]
-}
-```
-
-Not translated: `encoding/hex` is not in Perennial (`crypto/sha256.Sum256` is, as a trusted
-primitive). **An `opaque` body, not a model**: the claim made about it is the trust-boundary axiom
-`redactToken.implOk` (it returns some string). -/
-opaque redactToken.impl [GooseExts] [GoGlobalContext] : val
-
-/-- `jwt.go:127-177` (etcd fork `8b012706e4ed`) `func newTokenProviderJWT(lg *zap.Logger, optMap
-map[string]string) (*tokenJWT, error)`: a nil `lg` replaced by `zap.NewNop()`; the options parsed
-(`jwtOptions.ParseWithDefaults`: `strconv`, the signing method's lookup, `os.ReadFile` of the key
-files), an error returned as `ErrInvalidAuthOpts` after logging; the unknown option names warned
-about; the key loaded (`opts.Key()`: golang-jwt's PEM parsers), its error returned; then a fresh
-`*tokenJWT`, `verifyOnly` set when the key is a public key of the signing method's kind. Not
-translated (`crypto`, `golang-jwt`). **An `opaque` body, not a model**: the claim made about it is
-the trust-boundary axiom `newTokenProviderJWT.implOk`. -/
-opaque newTokenProviderJWT.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `store.go:1031-1076` (etcd fork `8b012706e4ed`) `func (as *authStore) AuthInfoFromTLS(ctx
 context.Context) (ai *AuthInfo)`: `peer.FromContext(ctx)`; no peer, or a nil `AuthInfo`, gives `nil`;

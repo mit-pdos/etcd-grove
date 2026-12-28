@@ -138,7 +138,7 @@ private theorem servesMaint [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 
     (hlp : leasePeersOk) (HL : srvLevels (GF := GF)) (Hms : v3rpc.ServerMethodSets)
     (hch : c.γk.ch0 = apply.alarmChain true false false)
     (hdef : ∀ (s : Loc) (E : apply.AEnv GF), isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ D s E ⊢
-        □ v3rpc.defragCallee s (defragCall s E)) :
+        □ v3rpc.defragCallee s iprop(mvcc.api.revRd E.γ true ∗ defragCall s E)) :
     Serve_dist.servesTable.law false wr g c mid γn (some D)
       (etcdSvcMaintW (c.view false) none mid (hashAnswerOk ⟨c.γ, [], W64 0⟩ c.γk) (kvFloorSeen g)) := by
   intro s ρ E cfg γa gs LP cid mid' R hcg hau hM
@@ -174,7 +174,7 @@ theorem Serve_dist.servedAs_maint [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF
     (hlp : leasePeersOk) (HL : srvLevels (GF := GF)) (Hms : v3rpc.ServerMethodSets)
     (hch : c.γk.ch0 = apply.alarmChain true false false)
     (hdef : ∀ (s : Loc) (E : apply.AEnv GF), isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ D s E ⊢
-        □ v3rpc.defragCallee s (defragCall s E)) :
+        □ v3rpc.defragCallee s iprop(mvcc.api.revRd E.γ true ∗ defragCall s E)) :
     Serve_dist.ServedAs false wr g c mid γn (some D)
       (etcdSvcMaintW (c.view false) none mid (hashAnswerOk ⟨c.γ, [], W64 0⟩ c.γk) (kvFloorSeen g)) :=
   ⟨servesMaint wr g c mid γn D hlp HL Hms hch hdef, fun e l => etcdSvcMaintW_lockElection (c.view false) none mid _ _ e l⟩
@@ -189,7 +189,7 @@ theorem Serve_dist.servedAs_snapshot [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe
     (digest : List w8 → List w8) (hashState : GoInterfaceOk → List w8 → IProp GF)
     (hNew : hashFactory hashState digest) (hdigest : ∀ bs, (digest bs).length = 32)
     (hdef : ∀ (s : Loc) (E : apply.AEnv GF), isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ server.srvLiveDf s E ⊢
-        □ v3rpc.defragCallee s (defragCall s E)) :
+        □ v3rpc.defragCallee s iprop(mvcc.api.revRd E.γ true ∗ defragCall s E)) :
     Serve_dist.ServedAs false wr g c mid γn (some (fun s E => iprop(server.srvLiveDf s E ∗ snapshotReady c.γ E)))
       (withSnapshot (etcdSvcMaintW (c.view false) none mid (hashAnswerOk ⟨c.γ, [], W64 0⟩ c.γk) (kvFloorSeen g)) restore.bootImage digest) := by
   refine ⟨?_, fun e l => withSnapshot_lockElection (c.view false) none mid _ _ _ _ e l⟩
@@ -208,11 +208,11 @@ theorem Serve_dist.servedAs_snapshot [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe
     dsimp only
     iframe Hlink Hst Hrr Hpc Hup; iframe #
   simp only [snapshotReady, h, ↓reduceIte]
-  icases Hready with ⟨%d, %N, %γslot, %q, #Hro, #Hobs, #Hslots⟩
+  icases Hready with ⟨%d, %γslot, %q, #Hro, #Hobs, #Hslots⟩
   iunfold server.srvLiveDf at Hlive
   icases Hlive with ⟨-, %γp, #Hwt⟩
   imod snapshot_served_at s E ρ none cs d (.own (epochShare (1 : Qp).half.half.half)) γp (epochShare q) restore.bootImage digest hashState
-      hNew.server hdigest N γslot HT $$ [] with #Hsnapshot
+      hNew.server hdigest γslot HT $$ [] with #Hsnapshot
   · iframe HreqM HrdM Hreg Hro Hwt Hobs Hrev Hv Hslots
     repeat first | isplitr | iPkgInit
   imodintro

@@ -187,7 +187,7 @@ theorem srvAuthLb_rangeCheck (s : Loc) (E : apply.AEnv GF) (ai : GoInterfaceOk) 
       (App (App (App (Val #(methods ai.ty go!"IsRangePermitted" ai.v)) (Val #a)) (Val #key))
         (Val #re))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ E.RD ∗
-        authApplyErrIs err ∗
+        apply.authChkErrIs E.authMode err ∗
         (⌜err = GoInterface.nil⌝ → apply.classResFrom E.authMode n info [(k, e, .read)]) }}) := by
   iintro ⟨#Hf, #HLb, #Hpub, HP3⟩
   cases hM : E.authMode with
@@ -215,9 +215,9 @@ theorem srvAuthLb_rangeCheckR (s : Loc) (E : apply.AEnv GF) (ai : GoInterfaceOk)
       (App (App (App (Val #(methods ai.ty go!"IsRangePermitted" ai.v)) (Val #a)) (Val #key))
         (Val #re))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ E.RD ∗
-        authApplyErrIs err ∗
+        apply.authChkErrIs E.authMode err ∗
         (⌜err = GoInterface.nil⌝ → apply.classResFrom E.authMode n info [(k, e, .read)]) ∗
-        auth.permRefusalM E.authMode n info k e .read err }}) := by
+        (auth.permRefusalM E.authMode n info k e .read err ∨ auth.authStopped E.authMode err) }}) := by
   iintro ⟨#Hf, #HLb, #Hpub, HP3⟩
   cases hM : E.authMode with
   | on γa =>

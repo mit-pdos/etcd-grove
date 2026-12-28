@@ -76,7 +76,7 @@ theorem snapshot_served_at (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
       {{ (h : GoInterfaceOk), RET #(GoInterface.ok h);
           hashState h [] ∗ hashWriteFull h hashState ∗ hashSum h hashState digest }})
     (hdigest : ∀ bs, (digest bs).length = 32)
-    (N : Namespace) (γ : GName) (HT : 6 ≤ threadBound GF) :
+    (γs : EpochNames) (HT : 6 ≤ threadBound GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
@@ -87,7 +87,7 @@ theorem snapshot_served_at (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
         registrationAt maintenanceAt s E ρ wl c ∗
         srvBeRO d ∗ srvWTPool E γp ∗ observedBackend d accept ∗
         srvRevokeBuilt s E ∗ srvVerPool s E ∗
-        threadPool.isThreadPoolL N 3 γ (callResources E d dq qo) ⊢
+        isEpochSlots E.γlv γs (callResources E d dq qo) ⊢
     |==> □ grpcServesEnt c.ics c.sics c.regs c.sregs snapshotPath
       (snapshotEntry accept digest) := by
   iintro ⟨#Hpb, #Hp, #Hbe, #Hsch, #Hio, #Hsrv, #Hreq, #Hread, Hr,
@@ -113,7 +113,7 @@ theorem snapshot_served_at (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
   rw [hics]
   iintro !>
   ihave Hrun := run_etcdServer ms lg s d dq γp C.A cid mid qo accept digest hashState hNew hdigest
-    p aa C.E 0 N γ HT [ims] is c.ics c.regs c.sregs q pw ql pc pa hregs $$ []
+    p aa C.E 0 γs HT [ims] is c.ics c.regs c.sregs q pw ql pc pa hregs $$ []
   · simp only [List.map_cons, List.map_nil, srvStreamInterceptorsOk]
     iframe #
   iExactEq Hrun; rfl

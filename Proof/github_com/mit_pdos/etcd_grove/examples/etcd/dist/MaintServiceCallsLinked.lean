@@ -74,7 +74,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_maintenance_with
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
       etcdstart.memberReadSlots s ρ.rd ∗ etcdstart.srvPeerCtl γn s mid ∗
       srvWatchBuilt s E ∗ srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
-      srvVerPool s E ∗ □ v3rpc.defragCallee s (defragCall s E) ∗ client.rangeFloorOk E fl }}
+      srvVerPool s E ∗ □ v3rpc.defragCallee s iprop(mvcc.api.revRd E.γ true ∗ defragCall s E) ∗ client.rangeFloorOk E fl }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve))
       (Val #s)) (Val #a))
   {{ (err : GoInterface), RET #err; True }} := by
@@ -88,6 +88,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_maintenance_with
   · rw [hau, kvWlIsM_false]; iexact Hpin
   icases Ha with ⟨%σ, #Hga⟩
   ihave ⟨%P, %P', #Hap⟩ := grpcAddrAt_proto a Svc $$ Hga
+  ihave #Hsvs := srvServes_intro s E HL $$ Hv
   iapply (wp_ServeAt_maintenance s a P P' E ρ ρ.rd wl cfg (fun _ _ _ => iprop(True)))
     $$ [Hz Hwb Hlg Hbemu Hgo Hrr Hpc Hext]
   · iframe Hz Hwb Hlg Hbemu Hgo
@@ -149,7 +150,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_maintenance
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
       etcdstart.memberReadSlots s ρ.rd ∗ etcdstart.srvPeerCtl γn s mid ∗
       srvWatchBuilt s E ∗ srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
-      srvVerPool s E ∗ □ v3rpc.defragCallee s (defragCall s E) ∗ client.rangeFloorOk E fl }}
+      srvVerPool s E ∗ □ v3rpc.defragCallee s iprop(mvcc.api.revRd E.γ true ∗ defragCall s E) ∗ client.rangeFloorOk E fl }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve))
       (Val #s)) (Val #a))
   {{ (err : GoInterface), RET #err; True }} := by

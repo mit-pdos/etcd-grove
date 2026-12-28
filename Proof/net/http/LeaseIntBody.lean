@@ -6,11 +6,11 @@ names `leaseTTLReqOk`"). Lean-first.
 `leaseTTLReqOk w`: `w` is protobuf-go's encoding of a `leasepb.LeaseInternalRequest` whose `LeaseTimeToLiveRequest`
 is set, its unknown fields valid at every level (so that `proto.Unmarshal` of `w` gives that message back,
 `UnmarshalPb`'s uniqueness clause). `http.namesOnlyReq` admits a names-only `POST /leases/internal` only with such a
-body: etcd's one sender of that request, `leasehttp.TimeToLiveHTTP` (a follower's `leaseTimeToLive`, still an axiom),
+body: etcd's one sender of that request, `leasehttp.TimeToLiveHTTP` (a follower's `leaseTimeToLive`),
 always sets the field (`server/lease/leasehttp/http.go`), and raft's protocol (`raftProto`) asks it, so that the lease
 handler's `lreq.LeaseTimeToLiveRequest.ID` never dereferences `nil`
-(`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`). Phase B (after the one-triple) can drop it from the
-boundary: once `leaseTimeToLive` is proved over `leasehttp.ClientDo`, it takes the protocol's `req` itself.
+(`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`). (2026-12-28) `leaseTimeToLive` is
+proved; its request is `http.NewRequest`'s, with this body.
 -/
 module
 

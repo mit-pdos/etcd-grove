@@ -135,7 +135,7 @@ theorem leadInv_memberID_of_req {au : Bool} (s : Loc) (E : apply.AEnv GF) (ρ : 
 
 /-- **Member `0`'s request view** (for the puts), from its started resources, the thread token
 given back. -/
-theorem member0_of (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (lg : Loc) (γn : NetNames GF)
+theorem member0_of (lg : Loc) (γn : NetNames GF)
     (z : Loc × Loc) (x : GMember × MemberG GF) :
     memberStarted (GF := GF) lg γn z x -∗ threadTok -∗
       threadTok ∗ ∃ (Ea : apply.AEnv GF) (γw : GName), ⌜x.2.ρ.kv.au = false⌝ ∗
@@ -144,8 +144,8 @@ theorem member0_of (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (lg : Loc) 
   iunfold memberStarted at Hst
   icases Hst with ⟨Hup, -, -⟩
   ihave Hup := Hup $$ Htok
-  icases etcd_restart1.memberUp_splitStop hRS _ _ _ _ _ _ .none $$ Hup with
-    ⟨%Ea, %γw, %dd, %HE, #Hreq, -, #Hrvb, Hgo, -, -⟩
+  icases etcd_restart1.memberUp_splitStop _ _ _ _ _ _ .none $$ Hup with
+    ⟨%Ea, %γw, %γg, %dd, %HE, #Hreq, -, #Hrvb, Hgo, -⟩
   iunfold srvGoRes at Hgo
   icases Hgo with ⟨-, Htok⟩
   iframe Htok
@@ -158,12 +158,12 @@ the stop takes, and what its restart takes (the restart contract, the cluster's 
 names), at its name, addresses and id; its KV names the cluster's. -/
 def stopCand (N : Nat) (m s : Loc) (γn : NetNames GF) (γ : SrvRaft) (γk : KVNames) (ms : List GMember)
     (ids : List w64) (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry) : IProp GF :=
-  iprop(∃ (x : GMember) (id : w64) (reg : GName) (ρ : ReqNames) (E : apply.AEnv GF) (dd : GoString)
+  iprop(∃ (x : GMember) (id : w64) (reg : GName) (ρ : ReqNames) (E : apply.AEnv GF) (γg : GoNames) (dd : GoString)
       (γS : SwNames),
     ⌜go!"http://" ++ x.Peer' ∈ dirN ms ids id ∧ x ∈ ms ∧ ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.au = false⌝ ∗
     memberRec m γS γn x.Name' x.Peer' x.Client' ∗ srvAppliedInvM s E ρ.rd ∗
     srvDataDir s (memberDataDir x.Name') ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ∗
-    srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E ∗
+    srvStopRight s γg E ρ.rd.raft.raft ρ id dd ∗
     netHttpOk γn id ∗
     etcdstart.bootPremiseR N ps (LogEntry.toEntries boot 0) ctxs (dirN ms ids) token x.Name'
       (urlsN ms x) id ∗
@@ -172,7 +172,7 @@ def stopCand (N : Nat) (m s : Loc) (γn : NetNames GF) (γ : SrvRaft) (γk : KVN
 /-- **A candidate's stop bundle** (`stopCand`), from its started resources, its restart facts, its
 network's HTTP side and its restart contract; with its leader and member-id fields (for the `if`), the
 thread token given back. -/
-theorem stopCand_of (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (N : Nat) (lg : Loc)
+theorem stopCand_of (N : Nat) (lg : Loc)
     (γn : NetNames GF) (γ : SrvRaft) (γk : KVNames) (ms : List GMember) (ids : List w64) (ps : List w64)
     (ctxs : List (List w8)) (boot : List LogEntry) (z : Loc × Loc) (x : GMember × MemberG GF)
     (hgok : memberGOk γ γk x.2) (hd : go!"http://" ++ x.1.Peer' ∈ dirN ms ids x.2.id)
@@ -188,8 +188,8 @@ theorem stopCand_of (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (N : Nat) 
   iunfold memberStarted at Hst
   icases Hst with ⟨Hup, ⟨%γS, Hrec⟩, #Hdd, #Hret⟩
   ihave Hup := Hup $$ Htok
-  icases etcd_restart1.memberUp_splitStop hRS _ _ _ _ _ _ .none $$ Hup with
-    ⟨%Ea, %γw, %dd, %HE, #Hreq, #Hrd, -, Hgo, Hsr, Hrds⟩
+  icases etcd_restart1.memberUp_splitStop _ _ _ _ _ _ .none $$ Hup with
+    ⟨%Ea, %γw, %γg, %dd, %HE, #Hreq, #Hrd, -, Hgo, Hsr⟩
   iunfold srvGoRes at Hgo
   icases Hgo with ⟨-, Htok⟩
   ihave ⟨#Hlead, %mid, #Hmid⟩ := leadInv_memberID_of_req z.1 Ea { x.2.ρ with wait := γw } $$ Hreq
@@ -202,8 +202,8 @@ theorem stopCand_of (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (N : Nat) 
   isplitr
   · iexists mid; iexact Hmid
   iunfold stopCand
-  iexists x.1, x.2.id, r, x.2.ρ, Ea, dd, γS
-  iframe Hrec Hsr Hrds
+  iexists x.1, x.2.id, r, x.2.ρ, Ea, γg, dd, γS
+  iframe Hrec Hsr
   iframe #
   ipureintro
   exact ⟨hd, hxm, hst, HE.2⟩
@@ -263,7 +263,7 @@ theorem Run.wp_proof
     (wp_stop : stop.spec (GF := GF) (hG := hG))
     (wp_restartMember : restartMember.spec (GF := GF) (hG := hG))
     (wp_check : check.spec (GF := GF) (hG := hG))
-    (hne : mvcc.api.names_nonempty.law) (hRS : mvcc.api.mvccReaders_split.law (GF := GF))
+    (hne : mvcc.api.names_nonempty.law)
     (hbcfg : ∀ (dir : w64 → List GoString) (ps : List w64), (∀ f, dir f ≠ [] ↔ f ∈ ps) →
       ps.length ≤ 1000 → rafthttp.bootCfg dir ps)
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
@@ -441,7 +441,7 @@ theorem Run.wp_proof
   icases (BigSepL.bigSepL_delete hp1).1 $$ Hrest with ⟨H1, Hrest⟩
   ihave H1 := H1 $$ %(by omega : k - 1 ≠ 0)
   -- member `0`'s request view, and the KV invariant at its names
-  icases member0_of hRS lg γn p0.1 p0.2 $$ H0 Htok with ⟨Htok, %Ea₀, %γw₀, %HEa₀, #Hreq₀, #Hrvb₀⟩
+  icases member0_of lg γn p0.1 p0.2 $$ H0 Htok with ⟨Htok, %Ea₀, %γw₀, %HEa₀, #Hreq₀, #Hrvb₀⟩
   have hgok0 := hgok p0.2.2 (List.of_mem_zip (List.mem_of_getElem? hx0)).2
   ihave #Hinv₀ : r3Inv p0.2.2.ρ.rd.kv γc $$ []
   · rw [r3Inv_st p0.2.2.ρ.rd.kv γk hgok0.2.1 γc]; iexact Hinv
@@ -504,7 +504,7 @@ theorem Run.wp_proof
     hm1 hi1 $$ HbRs
   ihave #Hnet1 : netHttpOk γn p1.2.2.id $$ []
   · iapply Hnet
-  icases stopCand_of hRS N lg γn γ γk (members k) ids ps ctxs boot p1.1 p1.2 hgok1
+  icases stopCand_of N lg γn γ γk (members k) ids ps ctxs boot p1.1 p1.2 hgok1
       (hdx _ (List.mem_of_getElem? hx1)) hxm1 $$ H1 Htok Hrf1 Hnet1 HbR1
     with ⟨Htok, #Hlead1, ⟨%mid1, #Hmid1⟩, Hc1⟩
   (try wp_auto)
@@ -556,7 +556,7 @@ theorem Run.wp_proof
           hm2 hi2 $$ HbRs
         ihave #Hnet2 : netHttpOk γn p2.2.2.id $$ []
         · iapply Hnet
-        icases stopCand_of hRS N lg γn γ γk (members k) ids ps ctxs boot p2.1 p2.2 hgok2
+        icases stopCand_of N lg γn γ γk (members k) ids ps ctxs boot p2.1 p2.2 hgok2
             (hdx _ (List.mem_of_getElem? hx2)) hxm2 $$ H2 Htok Hrf2 Hnet2 HbR2
           with ⟨Htok, -, -, Hc2⟩
         isplitr
@@ -587,7 +587,7 @@ theorem Run.wp_proof
   subst Hv
   (try wp_auto)
   iunfold stopCand at Hc
-  icases Hc with ⟨%x, %id, %reg, %ρ, %E, %dd, %γS, ⟨%hd, %hxm, %hst, %hsc⟩, Hrec, #Hai, #Hdd, #Hret, Hsr, Hrds,
+  icases Hc with ⟨%x, %id, %reg, %ρ, %E, %γg, %dd, %γS, ⟨%hd, %hxm, %hst, %hsc⟩, Hrec, #Hai, #Hdd, #Hret, Hsr,
     #Hnetx, #HbR, #Hrfx⟩
   -- `stop(srvs[j], k)`
   ihave %Hρr : ⌜ρ.rd.raft.raft = { γ with reg := reg }⌝ $$ []
@@ -606,7 +606,7 @@ theorem Run.wp_proof
   wp_apply wp_load_slice_index _ (sint.Z (W64 (jn : Int))) _ _ z.1 Hbj.1 $$ [Hssl] as Hssl
   · iframe Hssl; ipureintro; rw [hjz]; simp [Hjz.2]
   (try wp_auto)
-  wp_apply (wp_stop z.1 E E ρ id dd γn x.Name' (W64 (k : Int)) Hbk hsc) $$ [Hsr Hrds] as Hrr
+  wp_apply (wp_stop z.1 γg E E ρ id dd γn x.Name' (W64 (k : Int)) Hbk hsc) $$ [Hsr] as Hrr
   · iframe; iframe #
   rw [Hρr]
   (try wp_auto)

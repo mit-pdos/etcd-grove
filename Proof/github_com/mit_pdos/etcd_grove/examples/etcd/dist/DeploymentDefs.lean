@@ -226,6 +226,9 @@ instance (ws : List Workload) : Decidable (Compatible ws) := by
 
 end typed
 
+/-- Whether the member's program may stop gracefully (`server.MainLogger`'s `StopAfter` condition; `deployment.Stops`). -/
+def Member.mayStop (m : Member) : Bool := decide (0 < sint.Z m.stopAfter)
+
 /-- The member's health address, if it serves its health endpoints (`Member.health` empty: not served). -/
 def Member.healthAddrs (m : Member) : List GoString :=
   if m.health = [] then [] else [m.health]

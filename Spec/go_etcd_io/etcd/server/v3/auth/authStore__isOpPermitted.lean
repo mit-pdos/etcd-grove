@@ -35,8 +35,8 @@ abbrev auth.authStore.isOpPermitted.spec : Prop :=
       ⌜sint.Z key.len < 2 ^ 63 - 1⌝ }}
     (App (App (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"isOpPermitted")) (Val #info.Username')) (Val #info.Revision')) (Val #key)) (Val #re))
       (Val #pt))
-  {{ (err : GoInterface), RET #err; authRd st R M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authErrIs err ∗
-      permVerdict M info k e (permOp pt) err }}
+  {{ (err : GoInterface), RET #err; authRd st R M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authAnswer M
+      (permVerdict M info k e (permOp pt) err) err }}
 
 end spec
 

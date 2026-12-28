@@ -841,7 +841,7 @@ theorem restart_interval2_uTrue_test [HasExt reflectExt]
               srvRetired ρ -∗ TimerSlot.observing γm bk g_t ={N}=∗
               mvccBackend γm TimerSlot.quarter (etcdStorage bk) Pk) ∗
           backend.plHook bk.γB func.nil ∗
-          mvccReaders γm mvccReaderN ∗ mvccRevLent γm false ∗
+          mvccReaders γm mvccReaderN ∗ mvccRevSlots γm mvccRevN ∗
           (∃ rd : GoFunc, lease.rdOwn γl rd ∗ mvccDeleter rd γm) ∗
           lease.leaseOwn γl Ls ∅ ∗ ⧖ (mvcc.logCh (kvModel γr.kv A0)) }} := by
   iintro %Φ ⟨#Hmvpkg, #Hbpkg, #Hsch, #Hzl, Hfor, Hlrd, #Hle, Hro, Hlown, Hhook, #Hinv, Hst0,

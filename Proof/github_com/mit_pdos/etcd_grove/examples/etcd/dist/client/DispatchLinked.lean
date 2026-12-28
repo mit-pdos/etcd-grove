@@ -95,7 +95,7 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_roo
 theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     Orchestrator.spec (GF := GF) (hG := hG) :=
   Orchestrator.wp_proof
-    (MainDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints Deployment.wp_HealthEndpoints
+    (MainDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints Deployment.wp_HealthEndpoints Deployment.wp_Stops
       (MainReady.wp_proof wp_NodeCount
         (fun {π ρ} => MainReady.wp_proofKv _ wp_NodeCount (wp_RunKVNs (π := π) (ρ := ρ)))
         wp_RunWatch (wp_RunCache EtcdGrove.kvremote.wp_Codec) wp_RunCompact wp_RunMirror wp_RunKube wp_RunQuota wp_RunNaming wp_RunSTM wp_RunPutGet wp_RunDurable

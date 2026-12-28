@@ -287,7 +287,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-! ### O2: monotonicity in the TLS and lease-TTL row facts (2026-11-23)
 
 Each lease table spec is antitone in `T` and monotone in `R`: a registration at the server's
-(`srvTLSId s`, `leaseTTLRow s γl`) serves a caller at the table's (`⌜tls = true⌝`, `⌜row = true⌝`)
+(`srvTLSId s`, `leaseTTLRow γg`) serves a caller at the table's (`⌜tls = true⌝`, `⌜row = true⌝`)
 when `□ (T1 -∗ T2)` and `□ (R2 -∗ R1)`. -/
 
 open Iris.ProofMode in

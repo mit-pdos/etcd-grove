@@ -290,11 +290,11 @@ private theorem alloc3Http (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id�
       -- (lease 7(b) Phase B) every listed peer URL answering the raft protocol
       peerAddrsOk γn ∗
       memberBoot { γ with reg := reg₁ } ctxs ρ₁ E₁ Φs id₁ lm ∗
-      (netHttpOk γn id₁ ∗ (http.httpAddrFree a₁ ∗ http.httpProtoAtG a₁ (raftProto (netRh γn)))) ∗
+      (netHttpOk γn id₁ ∗ (http.httpAddrFree a₁ ∗ raftPeerAt γn a₁)) ∗
       memberBoot { γ with reg := reg₂ } ctxs ρ₂ E₂ Φs id₂ lm ∗
-      (netHttpOk γn id₂ ∗ (http.httpAddrFree a₂ ∗ http.httpProtoAtG a₂ (raftProto (netRh γn)))) ∗
+      (netHttpOk γn id₂ ∗ (http.httpAddrFree a₂ ∗ raftPeerAt γn a₂)) ∗
       memberBoot { γ with reg := reg₃ } ctxs ρ₃ E₃ Φs id₃ lm ∗
-      (netHttpOk γn id₃ ∗ (http.httpAddrFree a₃ ∗ http.httpProtoAtG a₃ (raftProto (netRh γn)))) ∗
+      (netHttpOk γn id₃ ∗ (http.httpAddrFree a₃ ∗ raftPeerAt γn a₃)) ∗
       etcdKV ρ₁.rd.kv (kvModelSt ρ₁.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
   have Hlow : ([id₁, id₂, id₃].map (fun id => uint.Z id % 2 ^ 16)).Nodup :=
     (hperm.map _).nodup_iff.1 Hbc.lowNodup
@@ -350,7 +350,8 @@ private theorem alloc3Http (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id�
   ihave Hsr₁ := spWand_intro id₁ (lm = .revocable) $$ Hsr₁
   ihave Hsr₂ := spWand_intro id₂ (lm = .revocable) $$ Hsr₂
   ihave Hsr₃ := spWand_intro id₃ (lm = .revocable) $$ Hsr₃
-  have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1 h)
+  have hla : γ.lans = true := HnoSnap.2
+  have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1.1 h)
   -- (lease-mono3 step 2) the cluster's names meet the grant prefixes' condition, each member's
   -- prefix one of them
   have hpo : kvPfxOk γk :=
@@ -382,6 +383,10 @@ private theorem alloc3Http (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id�
   have Hd0' : γn.dir 0 = [] := by rw [Hγn.2]; exact Hd0
   imod (netHttp_reserve3P γn a₁ a₂ a₃ Hd0' (fun i h hm => Hhost i h (by rw [← Hγn.2]; exact hm)))
     $$ Hover Hreg Hf₁ Hf₂ Hf₃ with ⟨#Hnet, #Hpao, ⟨Hq₁, Ho₁⟩, ⟨Hq₂, Ho₂⟩, ⟨Hq₃, Ho₃⟩⟩
+  have Hlans : γn.N.lans := by rw [Hγn.1]; exact hla
+  ihave Ho₁ := raftPeerAt_intro γn a₁ Hlans $$ Ho₁
+  ihave Ho₂ := raftPeerAt_intro γn a₂ Hlans $$ Ho₂
+  ihave Ho₃ := raftPeerAt_intro γn a₃ Hlans $$ Ho₃
   ihave #Hs₁ := Hnet $$ %id₁
   ihave #Hs₂ := Hnet $$ %id₂
   ihave #Hs₃ := Hnet $$ %id₃

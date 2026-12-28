@@ -88,17 +88,17 @@ theorem hashHandler_of_registered [ErrorStringLeaf]
     (hp : persistent.law (GF := GF)) (γ : ServerRaftNames) (γk : KVNames)
     (ρ : ReqNames) (hm : v3rpc.memberOf γ γk ρ.rd)
     (hc : apply.chainCompacts ρ.rd.kv.ch0 = true)
-    (s pm : Loc) (C : v3rpc.GrpcCfg GF) (hrev : C.A.revR = mvccReaders C.E.γ 1) :
+    (s pm : Loc) (C : v3rpc.GrpcCfg GF) (hrev : C.A.revR = revRd C.E.γ true) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isServerReqM ρ.kv.au s C.E ρ ∗ isServerReadM ρ.kv.au s C.E ρ.rd ∗
-      maintenanceAt s C pm ⊢ hashHandler γ γk C.A C.E pm := by
+      maintenanceAt s C pm ⊢ hashHandler γ γk s C.A C.E pm := by
   iintro ⟨#Hp, #Hreq, #Hread, #Hm⟩
   ihave #Ha := srvAuthAt_of_viewsM _ s C.E ρ ρ.rd $$ [$Hreq $Hread]
   ihave Hinv := hashStore_of_serverRead _ s C.E ρ.rd hc $$ Hread
   iunfold maintenanceAt at Hm
   icases Hm with ⟨%ms, %aa, %hs, %hn, %cid, %mid, #Hams, %haa, #Hag, #Hhs, #Hstore, #Hhdr, -⟩
   ihave #Hmethod := hashKVMethod_of_store hp γ γk ρ.rd hm C.E.kv C.E.γ C.E.γs hs $$ [$Hinv $Hstore]
-  iapply hashHandler_of_method hin hauth γ γk C.A C.E.γ hrev C.E pm ms aa s hs cid mid
+  iapply hashHandler_of_method hin hauth γ γk C.A C.E hrev pm ms aa s hs cid mid
   iunfold v3rpc.authAdminIs
   iframe #
   ipureintro; exact haa

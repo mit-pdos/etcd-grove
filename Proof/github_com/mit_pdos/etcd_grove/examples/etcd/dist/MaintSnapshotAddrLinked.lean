@@ -121,7 +121,7 @@ theorem snapshot_addrsSet (d : Deployment) (hnd : d.ids.Nodup)
 theorem snapshotClientsAt_member (kf : w64 → Option GName) (digest : List w8 → List w8)
     (c : ClusterNames) (d : Deployment) (i : Nat) (m : Member) (hi : d.members[i]? = some m) :
     ([∗list] n ∈ cmsD d, snapshotAddrAt (G := G) kf c n.client n.id digest) ⊢
-      snapshotAddrAt kf c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client
+      snapshotAddrAt kf c (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client
         (d.ids.getD i (W64 0)) digest := by
   obtain ⟨hid, hcl⟩ := members_getD_ids d i m hi
   rw [hid, hcl, cmsD_eq, BigSepL.bigSepL_map]
