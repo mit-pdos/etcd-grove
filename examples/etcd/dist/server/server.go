@@ -34,10 +34,13 @@ import (
 	"go.uber.org/zap"
 
 	"go.etcd.io/etcd/client/pkg/v3/types"
+	clientv3 "go.etcd.io/etcd/client/v3"
 	"go.etcd.io/etcd/pkg/v3/featuregate"
 	"go.etcd.io/etcd/server/v3/config"
+	"go.etcd.io/etcd/server/v3/embed"
 	"go.etcd.io/etcd/server/v3/etcdserver"
 	"go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp"
+	"go.etcd.io/etcd/server/v3/etcdserver/api/v3discovery"
 	"go.etcd.io/etcd/server/v3/features"
 	"go.etcd.io/etcd/server/v3/storage/wal"
 
@@ -79,6 +82,9 @@ type Config struct {
 	BlockingDefrag bool
 	// Stop a first start gracefully, this many nanoseconds after it is ready (0: never).
 	StopAfter int64
+	// Discovery, if not empty, are the client addresses of the discovery service: this member registers
+	// there, under Token, and learns the other members, instead of being given Cluster.
+	Discovery []string
 }
 
 // holdForever keeps the process alive: a member runs until its machine crashes.
@@ -99,7 +105,23 @@ func ConfigOf(d deployment.Deployment, i int) Config {
 		CompactorMode: d.Cfg.CompactorMode, Retention: d.Cfg.Retention, SnapCount: d.Cfg.SnapCount,
 		CatchUp: d.Cfg.CatchUp, Auth: d.Cfg.Auth, CorruptCheckTime: d.Cfg.CorruptCheckTime,
 		CompactHashCheckTime: d.Cfg.CompactHashCheckTime, InitialCorruptCheck: d.Cfg.InitialCorruptCheck,
-		Quota: d.Cfg.Quota, BlockingDefrag: m.BlockingDefrag, StopAfter: m.StopAfter}
+		Quota: d.Cfg.Quota, BlockingDefrag: m.BlockingDefrag, StopAfter: m.StopAfter,
+		Discovery: d.DiscoveryService().Endpoints()}
+}
+
+// MainDiscovery is member i's machine of d's discovery service, with no logging (MainDiscoveryLogger).
+func MainDiscovery(d deployment.Deployment, i int) {
+	MainDiscoveryLogger(d, i, zap.NewNop())
+}
+
+// MainDiscoveryLogger is member i's machine of d's discovery service: if d is well formed, an ordinary
+// etcd member of that cluster (MainDeploymentLogger of deployment.DiscoveryService). It checks all of d, as
+// every machine does.
+func MainDiscoveryLogger(d deployment.Deployment, i int, lg *zap.Logger) {
+	if deployment.WellFormed(d) != nil {
+		return
+	}
+	MainDeploymentLogger(d.DiscoveryService(), i, lg)
 }
 
 // MainDeployment is member i's machine of the deployment d (Lean: serverProg d i), with no logging
@@ -181,7 +203,10 @@ func bootOnlyClass(d deployment.Deployment) bool {
 func serverConfig(c Config, lg *zap.Logger) config.ServerConfig {
 	cluster := types.URLsMap{}
 	for _, p := range c.Cluster {
-		cluster[p.Name] = types.URLs{{Scheme: "http", Host: p.Addr}}
+		// with a discovery service, the member itself only (as embed's PeerURLsMapAndToken)
+		if len(c.Discovery) == 0 || p.Name == c.Name {
+			cluster[p.Name] = types.URLs{{Scheme: "http", Host: p.Addr}}
+		}
 	}
 	mode := c.CompactorMode
 	if c.Retention == 0 {
@@ -215,6 +240,21 @@ func serverConfig(c Config, lg *zap.Logger) config.ServerConfig {
 		// (examples/premisefix/simpletoken)
 		AuthToken: "simple",
 		TokenTTL:  300,
+	}
+	if len(c.Discovery) > 0 {
+		cfg.DiscoveryCfg = v3discovery.DiscoveryConfig{
+			Token: c.Token,
+			// embed's defaults
+			ConfigSpec: clientv3.ConfigSpec{
+				Endpoints:        c.Discovery,
+				DialTimeout:      embed.DefaultDiscoveryDialTimeout,
+				RequestTimeout:   embed.DefaultDiscoveryRequestTimeOut,
+				KeepAliveTime:    embed.DefaultDiscoveryKeepAliveTime,
+				KeepAliveTimeout: embed.DefaultDiscoveryKeepAliveTimeOut,
+				Secure:           &clientv3.SecureConfig{InsecureTransport: true},
+				Auth:             &clientv3.AuthConfig{},
+			},
+		}
 	}
 	return cfg
 }

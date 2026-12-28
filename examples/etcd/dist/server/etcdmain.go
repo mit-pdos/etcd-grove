@@ -36,8 +36,6 @@ func Args(c Config) []string {
 		"--initial-advertise-peer-urls=http://" + c.Peer,
 		"--listen-client-urls=http://" + c.Client,
 		"--advertise-client-urls=http://" + c.Client,
-		"--initial-cluster=" + cluster,
-		"--initial-cluster-token=" + c.Token,
 		"--initial-cluster-state=new",
 		"--snapshot-count=" + strconv.FormatUint(c.SnapCount, 10),
 		"--snapshot-catchup-entries=" + strconv.FormatUint(c.CatchUp, 10),
@@ -48,6 +46,12 @@ func Args(c Config) []string {
 		"--downgrade-check-time=0s",
 		"--enable-grpc-gateway=false",
 		"--log-level=error",
+	}
+	if len(c.Discovery) > 0 {
+		// etcd takes the cluster's token from the discovery token, and refuses --initial-cluster beside it
+		args = append(args, "--discovery-endpoints="+strings.Join(c.Discovery, ","), "--discovery-token="+c.Token)
+	} else {
+		args = append(args, "--initial-cluster="+cluster, "--initial-cluster-token="+c.Token)
 	}
 	if c.CompactHashCheckTime > 0 {
 		args = append(args, "--compact-hash-check-time="+time.Duration(c.CompactHashCheckTime).String())

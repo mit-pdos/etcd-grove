@@ -27,6 +27,9 @@ const (
 	RoleClient = "client" // a workload's orchestrator: client.MainDeployment
 	RoleNode   = "node"   // a workload's client machine: client.NodeDeployment
 
+	RoleDiscovery     = "discovery"      // a member of the discovery service: server.MainDiscovery
+	RoleDiscoverySize = "discovery-size" // the machine that prepares it: client.MainDiscoverySize (index unused)
+
 	RoleReadProxy = "read-proxy" // readlaunch.Serve
 	RoleReadNode  = "read-node"  // readlaunch.Node
 )
@@ -66,15 +69,22 @@ func RunProcess(args []string) error {
 		return err
 	}
 	switch args[0] {
-	case RoleServer:
+	case RoleServer, RoleDiscovery:
 		lg := zap.NewNop()
 		if os.Getenv("DIST_LOG") != "" {
 			if l, err := zap.NewDevelopment(); err == nil {
 				lg = l
 			}
 		}
+		if args[0] == RoleDiscovery {
+			server.MainDiscoveryLogger(d, i, lg)
+			return fmt.Errorf("server.MainDiscovery returned")
+		}
 		server.MainDeploymentLogger(d, i, lg)
 		return fmt.Errorf("server.MainDeployment returned")
+	case RoleDiscoverySize:
+		client.MainDiscoverySize(d)
+		return nil
 	case RoleClient:
 		ready := func() { os.WriteFile(ReadyFile(args[1], i), nil, 0o644) }
 		r := client.MainDeployment(d, i, ready)
@@ -107,7 +117,7 @@ type Cluster struct {
 	d        Deployment
 	file     string
 	run      *robust.Run
-	members  []*robust.Restartable
+	members  []*robust.Restartable // d's members, then its discovery service's
 	clients  []*robust.Machine
 	nodes    [][]*robust.Machine // nodes[j][c] is at d.Nodes[j][c]
 	machines []*robust.Machine   // every machine of the deployment: the network faults'
@@ -191,7 +201,66 @@ func NodeMachines(n *robust.Network, ws []Workload) ([][]*robust.Machine, [][]st
 	return nms, addrs, nil
 }
 
-// Start starts the deployment d in the run r on the network n, whose first len(d.Members)
+// addMembers adds the members, on the machines ms, to the group g: their directories, linked from the paths
+// the programs use, and their processes' arguments.
+func (c *Cluster) addMembers(g *robust.Group, members []Member, ms []*robust.Machine, role string) error {
+	for i := range members {
+		mb, err := g.Add(members[i].Name, ms[i])
+		if err != nil {
+			return err
+		}
+		c.members = append(c.members, mb)
+		for _, sub := range []string{"data", "wal"} {
+			if err := os.MkdirAll(filepath.Join(mb.Dir, sub), 0o755); err != nil {
+				return err
+			}
+		}
+		name := members[i].Name + ".etcd"
+		if err := robust.Symlink(filepath.Join(mb.Dir, "data"), filepath.Join(etcdstart.DataBase, name)); err != nil {
+			return err
+		}
+		if err := robust.Symlink(filepath.Join(mb.Dir, "wal"), filepath.Join(etcdstart.WALBase, name)); err != nil {
+			return err
+		}
+		if err := robust.SyncFS(mb.Dir); err != nil {
+			return err
+		}
+		mb.Args = []string{role, c.file, strconv.Itoa(i)}
+	}
+	return nil
+}
+
+// prepareDiscovery runs the machine that writes the cluster's size to the discovery service, once its
+// members accept connections, to its end.
+func (c *Cluster) prepareDiscovery(n *robust.Network) error {
+	m, err := n.AddMachine(RoleDiscoverySize)
+	if err != nil {
+		return err
+	}
+	for _, a := range c.d.DiscoveryService().Endpoints() {
+		if err := awaitAddr(m, a); err != nil {
+			return err
+		}
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	failed := make(chan error, 1)
+	p, err := m.Start(exe, []string{RoleDiscoverySize, c.file, "0"}, []string{"DIST_PROC=1"}, os.Stderr, func(err error) { failed <- err })
+	if err != nil {
+		return err
+	}
+	defer p.Kill()
+	select {
+	case err := <-failed:
+		return err
+	case <-time.After(awaitFor):
+		return fmt.Errorf("the discovery service's size was not written within %v", awaitFor)
+	}
+}
+
+// Start starts the deployment d in the run r on the network n, whose first
 // machines ms are the members' and whose machines nodes are d's client machines (nodes[j][c] at
 // d.Nodes[j][c]: NodeMachines): it writes d to the run's work directory (the file every machine's
 // process reads); each member is a restartable of a group of its own (its directory, on a disk of
@@ -199,6 +268,8 @@ func NodeMachines(n *robust.Network, ws []Workload) ([][]*robust.Machine, [][]st
 // (etcdstart.DataBase/<name>.etcd, etcdstart.WALBase/<name>.etcd, the paths server.Main uses), its
 // process started with role RoleServer; then an orchestrator machine per workload. The clients are
 // started by Run. On an error, it removes its links; the caller stops r.
+// The machines of d.Discovery, if any, follow the members' in ms. They are started first and the
+// cluster's size is written there before the members start: a member that finds no size ends.
 func Start(d Deployment, r *robust.Run, n *robust.Network, ms []*robust.Machine, nodes [][]*robust.Machine) (_ *Cluster, err error) {
 	c := &Cluster{d: d, run: r, nodes: nodes, file: filepath.Join(r.Work(), "deployment.json")}
 	defer func() {
@@ -211,28 +282,20 @@ func Start(d Deployment, r *robust.Run, n *robust.Network, ms []*robust.Machine,
 		return nil, err
 	}
 	g := r.NewGroup()
-	for i := range d.Members {
-		mb, err := g.Add(d.Members[i].Name, ms[i])
-		if err != nil {
+	if err := c.addMembers(g, d.Members, ms, RoleServer); err != nil {
+		return nil, err
+	}
+	if len(d.Discovery) > 0 {
+		dg := r.NewGroup()
+		if err := c.addMembers(dg, d.Discovery, ms[len(d.Members):], RoleDiscovery); err != nil {
 			return nil, err
 		}
-		c.members = append(c.members, mb)
-		for _, sub := range []string{"data", "wal"} {
-			if err := os.MkdirAll(filepath.Join(mb.Dir, sub), 0o755); err != nil {
-				return nil, err
-			}
-		}
-		name := d.Members[i].Name + ".etcd"
-		if err := robust.Symlink(filepath.Join(mb.Dir, "data"), filepath.Join(etcdstart.DataBase, name)); err != nil {
+		if err := dg.Start(); err != nil {
 			return nil, err
 		}
-		if err := robust.Symlink(filepath.Join(mb.Dir, "wal"), filepath.Join(etcdstart.WALBase, name)); err != nil {
+		if err := c.prepareDiscovery(n); err != nil {
 			return nil, err
 		}
-		if err := robust.SyncFS(mb.Dir); err != nil {
-			return nil, err
-		}
-		mb.Args = []string{RoleServer, c.file, strconv.Itoa(i)}
 	}
 	if err := g.Start(); err != nil {
 		return nil, err
@@ -351,26 +414,33 @@ func (c *Cluster) await() error {
 			addrs = append(addrs, c.proxyAddr)
 		}
 		for _, a := range addrs {
-			deadline := time.Now().Add(awaitFor)
-			for {
-				conn, err := m.Dial(a, time.Second)
-				if err == nil {
-					conn.Close()
-					break
-				}
-				if time.Now().After(deadline) {
-					return fmt.Errorf("%s did not accept a connection from %s within %v", a, m.Name, awaitFor)
-				}
-				time.Sleep(awaitPause)
+			if err := awaitAddr(m, a); err != nil {
+				return err
 			}
 		}
 	}
 	return nil
 }
 
+// awaitAddr waits until a accepts a connection from the machine m, at most awaitFor.
+func awaitAddr(m *robust.Machine, a string) error {
+	deadline := time.Now().Add(awaitFor)
+	for {
+		conn, err := m.Dial(a, time.Second)
+		if err == nil {
+			conn.Close()
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("%s did not accept a connection from %s within %v", a, m.Name, awaitFor)
+		}
+		time.Sleep(awaitPause)
+	}
+}
+
 // Stop removes the members' links (the run's Stop kills the members and removes their disks).
 func (c *Cluster) Stop() {
-	for _, m := range c.d.Members {
+	for _, m := range slices.Concat(c.d.Members, c.d.Discovery) {
 		name := m.Name + ".etcd"
 		os.Remove(filepath.Join(etcdstart.DataBase, name))
 		os.Remove(filepath.Join(etcdstart.WALBase, name))

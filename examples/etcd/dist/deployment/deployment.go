@@ -155,6 +155,12 @@ type Deployment struct {
 	Cfg       ServerCfg
 	Workloads []Workload
 	Nodes     [][]string
+	// Discovery, if not empty, are the members of a second etcd cluster, on machines of their own, that
+	// serves as etcd's discovery service (--discovery-endpoints): Members are then not given their
+	// cluster (--initial-cluster), each registers itself there and learns the others; Token is their
+	// discovery token, and DiscoveryToken the second cluster's own token.
+	Discovery      []Member
+	DiscoveryToken string
 }
 
 // String describes d for the logs.
@@ -171,8 +177,12 @@ func (d Deployment) String() string {
 	if d.Cfg.Retention != 0 {
 		comp = d.Cfg.CompactorMode + " " + strconv.FormatInt(d.Cfg.Retention, 10)
 	}
-	return fmt.Sprintf("%d members, compactor %s, snapshots %d/%d, auth %v; workloads %s",
-		len(d.Members), comp, d.Cfg.SnapCount, d.Cfg.CatchUp, d.Cfg.Auth, strings.Join(ws, " "))
+	disc := ""
+	if len(d.Discovery) > 0 {
+		disc = fmt.Sprintf(" found by discovery (%d members)", len(d.Discovery))
+	}
+	return fmt.Sprintf("%d members%s, compactor %s, snapshots %d/%d, auth %v; workloads %s",
+		len(d.Members), disc, comp, d.Cfg.SnapCount, d.Cfg.CatchUp, d.Cfg.Auth, strings.Join(ws, " "))
 }
 
 // Endpoints are the members' client addresses, in the members' order (the clients' eps).
@@ -182,6 +192,13 @@ func (d Deployment) Endpoints() []string {
 		eps = append(eps, m.Client)
 	}
 	return eps
+}
+
+// DiscoveryService is the cluster of d's discovery service as a deployment of its own: no workload,
+// auth off, no compactor, etcd's default snapshot settings.
+func (d Deployment) DiscoveryService() Deployment {
+	return Deployment{Members: d.Discovery, Token: d.DiscoveryToken,
+		Cfg: ServerCfg{SnapCount: 10000, CatchUp: 5000}}
 }
 
 // HealthEndpoints are the members' health addresses, in the members' order.
@@ -382,12 +399,54 @@ func IdsOk(d Deployment) bool {
 	return true
 }
 
-// WellFormed is Lean's Deployment.WellFormed (clause by clause, numbered as there), with the
+// WellFormed is Lean's Deployment.WellFormed: d's cluster is (clusterWellFormed), and so is its
+// discovery service (DiscoveryOk).
+func WellFormed(d Deployment) error {
+	if err := clusterWellFormed(d); err != nil {
+		return err
+	}
+	return DiscoveryOk(d)
+}
+
+// DiscoveryOk is WellFormed's condition on the discovery service: there is none (and no token for it),
+// or its cluster is well formed on its own, shares no address with d's machines, and d's token, which
+// is part of the keys the members register under (path.Join), is a plain name.
+func DiscoveryOk(d Deployment) error {
+	if len(d.Discovery) == 0 {
+		if d.DiscoveryToken != "" {
+			return fmt.Errorf("a discovery token without a discovery service")
+		}
+		return nil
+	}
+	if err := clusterWellFormed(d.DiscoveryService()); err != nil {
+		return err
+	}
+	if !nameOk(d.Token) {
+		return fmt.Errorf("discovery token %q", d.Token)
+	}
+	used := map[string]bool{}
+	for _, m := range d.Members {
+		used[m.Peer], used[m.Client], used[m.Health] = true, true, true
+	}
+	for _, ns := range d.Nodes {
+		for _, a := range ns {
+			used[a] = true
+		}
+	}
+	for _, m := range d.Discovery {
+		if used[m.Peer] || used[m.Client] || m.Health != "" && used[m.Health] {
+			return fmt.Errorf("discovery member %q: a repeated address", m.Name)
+		}
+	}
+	return nil
+}
+
+// clusterWellFormed is the condition on one cluster and its workloads (clause by clause, numbered as in Lean), with the
 // bounds of the workloads (Workload.BoundsOk) and of the server configuration (ServerCfg.Supported):
 // nil if d is well formed, otherwise the first clause it fails. (Its messages format a kind as
 // int(w.Kind) under %d: fmt calls no method of a basic-typed argument, which the proof's model of fmt
 // needs.)
-func WellFormed(d Deployment) error {
+func clusterWellFormed(d Deployment) error {
 	// 1. a member, at most MaxMembers; the names valid, distinct, of at most MaxNameLen bytes
 	if len(d.Members) == 0 || len(d.Members) > MaxMembers {
 		return fmt.Errorf("%d members", len(d.Members))
