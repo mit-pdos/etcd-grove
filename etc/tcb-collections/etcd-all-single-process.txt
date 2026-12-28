@@ -77,7 +77,7 @@ axiom http.respWrite_implOk 7494147628095201256
 axiom io.MultiReader.wp_proof 18409472140143122714
 axiom io.Pipe.wp_proof 8625276813662358691
 axiom io.PipeWriter.CloseWithError.wp_proof 2597053053231332084
-axiom membership.RaftCluster.String.implOk 6982479222219875120
+axiom membership.RaftCluster.String.implOk 15834380647081097296
 axiom os.Getpagesize.implOk 5786832145342143509
 axiom probing.NewHandler.implOk 962503667654200790
 axiom prometheus.CounterVec.WithLabelValues.implOk 13869767719801075279
