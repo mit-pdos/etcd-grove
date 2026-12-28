@@ -98,8 +98,10 @@ ALLOW = {
     (SV, EH + "serveVars.impl"): "the trusted body: a function of two arguments that runs `serveVars.body` (pinned)",
     (SVB, EH + "serveVars.impl"): "the trusted body: a function of two arguments that runs `serveVars.body` (pinned)",
     (SV, EH + "Assumptions"): "the table entry of that body",
-    # No result imports `HandleDebug`'s proof yet, so the check does not read it. Once one does (etcd's own `main` in the deployment), three more findings appear, to be
-    # added here: (SV, P + "EtcdGrove.etcdhttp.serveVars_ne_nil"), all that `HandleFunc` needs, and (SV and SVB, EH + "serveVars.impl.eq_1"), the equation Lean makes for it
+    # `HandleDebug`'s proof, read since a result imports it (`crash/m1/etcdmain/Results.lean`, etcd's own `main` at a member, 2026-12-28)
+    (SV, P + "EtcdGrove.etcdhttp.serveVars_ne_nil"): "the handler is not a nil function: all that `HandleFunc` needs, and nothing about what it runs",
+    (SV, EH + "serveVars.impl.eq_1"): "the equation Lean makes for the trusted body (pinned above)",
+    (SVB, EH + "serveVars.impl.eq_1"): "the equation Lean makes for the trusted body (pinned above)",
     (OWN, P + "log.New.spec"): "the memory of the logger that `New` allocates, another one than `log.std` (pinned)",
     (OWN, P + "log.Logger.SetOutput.spec"): SETTER,
     (OWN, P + "log.Logger.SetPrefix.spec"): SETTER,
