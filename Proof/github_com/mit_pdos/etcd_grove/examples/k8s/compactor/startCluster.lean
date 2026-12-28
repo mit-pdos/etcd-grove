@@ -145,7 +145,7 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave Hbps' : [∗list] m; id ∈ members k; ids, etcdstart.bootPremiseF iprop(emp) N ps (LogEntry.toEntries boot 0)
       ctxs (etcd_putgetN.dirN (members k) ids) k8s_compactorN.token m.Name' (urlsN (members k) m) id $$ []
   · rw [hids, hps, hctxs]
-    iapply (etcdstart.bootPremisesF_of_spec hBoot hfips N (members k) token boot γn Hd Hcb.1.boot (by rw [hγn2, hids]))
+    iapply (etcdstart.bootPremisesF_of_spec hBoot hfips N (k8s_compactorN.members k) k8s_compactorN.token boot γn Hd Hcb.1.boot (by rw [hγn2, hids]))
     isplitr
     · iexact Psrv
     · iexact Hnet

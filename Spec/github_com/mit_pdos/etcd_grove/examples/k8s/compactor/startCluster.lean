@@ -45,7 +45,7 @@ abbrev startCluster.spec : Prop :=
     (lg : Loc)
     [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] [ReceiptBoundLe GF (N + 1)],
   1 ≤ k → k ≤ 1000 →
-  etcdstart.ClusterBoot (members k) token boot →
+  etcdstart.ClusterBoot (k8s_compactorN.members k) k8s_compactorN.token boot →
   -- (#34, 2026-12-28) `fips140`'s GODEBUG setting off: `bootstrap`'s SHA-1 member ids
   crypto.fips140.GodebugFips140Off →
   srvLevels (GF := GF) →

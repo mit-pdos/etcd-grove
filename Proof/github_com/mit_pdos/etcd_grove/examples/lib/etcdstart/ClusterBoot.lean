@@ -91,7 +91,10 @@ theorem clusterD_wf (ms : List GMember) (token : GoString) (boot : List LogEntry
     · exact (haok m hm).1
     · exact (haok m hm).2
   refine ⟨t, ⟨rfl, rfl, ?_, List.Forall₂.nil, rfl⟩, ?_⟩
-  · unfold typed.ServerCfg.Encodes clusterD; decide
+  · have h : typed.ServerCfg.Encodes ⟨.off, 1, 1, false⟩
+        ⟨[], W64 0, W64 1, W64 1, false, W64 0, W64 0, false⟩ := by
+      unfold typed.ServerCfg.Encodes; decide
+    exact h
   unfold typed.Deployment.WellFormed typed.maxMembers typed.maxLen typed.maxNameLen
   refine ⟨?_, ?_, ?_, haok', by rw [hadd]; exact hand, rfl, by simp [t], ?_, ?_, ?_, by simp [t], htok.1, ?_, ?_,
     by simp [t], by simp [t], by simp [t], by simp [t], ?_, ?_, ?_, htok.2, by simp [t]⟩
@@ -158,8 +161,9 @@ theorem membersOf_wf (pfx : GoString) (k pb cb : Nat) (token : GoString) (boot :
     exact ⟨memberAt_nameOk pfx hpfx _ _ _, memberAt_name_len pfx hplen _ _ _⟩
   · unfold membersOf
     rw [List.flatMap_map]
-    refine List.nodup_flatMap.2 ⟨fun i hi => ?_, ?_⟩
-    · have hi := List.mem_range.1 hi
+    refine List.pairwise_flatMap.2 ⟨fun i hi => ?_, ?_⟩
+    · show List.Nodup _
+      have hi := List.mem_range.1 hi
       simp only [memberAt, List.nodup_cons, List.mem_singleton, List.not_mem_nil, not_false_eq_true,
         List.nodup_nil, and_true]
       intro h
@@ -170,7 +174,8 @@ theorem membersOf_wf (pfx : GoString) (k pb cb : Nat) (token : GoString) (boot :
       intro i j hi hj hne
       have hi := List.mem_range.1 hi
       have hj := List.mem_range.1 hj
-      intro a ha hb
+      intro a ha b hb hab
+      subst hab
       simp only [memberAt, List.mem_cons, List.not_mem_nil, or_false] at ha hb
       rcases ha with rfl | rfl <;> rcases hb with h | h <;>
         · have := hinj _ _ h
@@ -211,7 +216,9 @@ theorem bootPremisesF_of_spec [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 
     show etcd_putgetN.dirN (gmsD (clusterD ms token)) _ = _
     rw [clusterD_gms]
   iintro ⟨#Hpkg, #Hnet⟩
-  iapply BigSepL2.bigSepL2_intro (by simp [Deployment.ids, clusterD])
+  iapply BigSepL2.bigSepL2_intro
+  isplit
+  · ipureintro; simp [Deployment.ids, clusterD]
   imodintro
   iintro %j %m %id %h1 %h2
   have hmz : (m, id) ∈ (gmsD (clusterD ms token)).zip (clusterD ms token).ids := by
