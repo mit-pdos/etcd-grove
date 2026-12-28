@@ -25,11 +25,10 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
 axiom InternalRaftStringer.String.implOk 10391830893890235323
-axiom auth.authStore.AuthInfoFromTLS.implOk 6306640632702201894
+axiom auth.authStore.AuthInfoFromTLS.implOk 4574649691403363683
 axiom auth.tokenSimple.genTokenPrefix.implOk 6002727340301893212
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
-axiom context.WithValue.wp_core 17828242031325267059
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom http.ClientGet_implOk 13019303581912342704
@@ -80,7 +79,7 @@ axiom semver.NewVersion.implOk 2158197406869011024
 axiom snap.NewMessage.implOk 4706937264945745839
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 4219550994138323129
 axiom snap.Snapshotter.SaveDBFrom.implOk 9202040134695502378
-axiom traceutil.Tracer.Start.implOk 10906019742704280378
+axiom traceutil.Tracer.Start.implOk 11191671843057153175
 axiom transport.NewTimeoutTransport.implOk 15407640525022069911
 axiom transportErrEtcdTree_okP 4127664726076862578
 axiom txnRequestStringer.String.implOk 17183722847840100639
