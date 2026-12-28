@@ -68867,3 +68867,18 @@ The two production deployment statements are unchanged.
 - **Change**: none to `PbMarshalFailOk`. A model of these types takes `CodecOk`'s other form: every message its senders hold marshals (`SendMarshalsW`),
   with `PbExactOk` at `fun _ => True`, which is true of them.
 - **Decision**: recorded as asked by the coordinator (#102, 8147773453).
+
+### 2026-12-28: `PbExactOk`'s cached append is not provable of types nested two messages deep (`TxnRequest`)
+
+- **Spec**: `PbExactOk` (`Proof/google_golang_org/protobuf/proto/PbExactOk.lean`), its second clause: `PbModelAppend(b, true)` on a message held at any
+  content, whatever the size caches hold.
+- **Defect**: true of the generated code, but not provable from the ghost state of the size caches where a sub-message has sub-messages. The append calls
+  `PbModelSize(true)` on a transaction member; on an empty cache that sums its elements' cached sizes and stores the sum. A size of `2 ^ 31` or more is cached
+  as 0 (`cacheStore`), so the cache may be empty and its size recorded, and nothing recorded says that the elements' caches are up to date too: a wrong sum
+  would break the cache's invariant (`pbCacheSt`). In Go `PbModelSize(false)` refreshes the elements first; the contract's first clause does not say so.
+- **Evidence**: `TxnRequest.PbModelSize.spec` and `RequestOp.PbModelSize.spec` ask `cached = true → fr = true` (the witness of the whole subtree). Types
+  whose sub-messages have none (`PutResponse`, `RangeResponse`, `WatchRequest`) are proved: their size specs take a stale cache.
+- **Change**: none to `PbExactOk`. A proof would need the first clause to return a persistent witness (for `TxnRequest`: each level's cache is up to date if its
+  size is below `2 ^ 63`, all the way down) and the second to take it, a change to trusted text.
+- **Decision**: `pbTxnRequestT_reg` stays an axiom for now; the replies of the same shape (`TxnResponse`, `WatchResponse`, `RangeStreamResponse`) are to be
+  checked for the same.
