@@ -7,17 +7,16 @@ Lean-first (no Rocq counterpart).
 Perennial models `reflect` (`goose/model/overlay/reflect`) and translates it with bodies.
 Its `Value` is `{typ_ any; ptr any; flag}`, `typ_` the token of the value's type. The predicates the specs here are stated in:
 
-- `reflElem v T p`, `reflPtr w T p`, `reflType rt T`, `reflNew T p` (abbreviations of Perennial's
+- `reflElem v T p`, `reflPtr w T p`, `reflType rt T` (abbreviations of Perennial's
   `Perennial/Proof/reflect/Values.lean`, over the model's `Value`): `v` is the addressable `reflect.Value` of the `T` at `p`
   (what `Elem()` of a non-nil `*T` gives), `w` the `Value` of the pointer `p : *T`, `rt` the
-  `reflect.Type` of `T`, and `reflNew T p` the zeroed `T` at `p` (`reflNew_pointsto` turns it into
-  `p ↦ zero_val V` for a Lean type `V` that represents `T`);
+  `reflect.Type` of `T`;
 - `reflZero z T`, `reflSliceV w T s` (opaque, for `Zero`, `MakeSlice` and `Append`):
   `z` is the zero `Value` of `T`, `w` the (non-addressable) `Value` of the slice `s : []T`. The
   specs say what they give, nothing else.
 
-The specs of `ValueOf`, `Value.{Kind, IsNil, Type, Interface, Len, Cap, Addr}` and `Type.Elem` are proved over
-Perennial's bodies; those of `New`, `Zero`, `Value.Set`, `MakeSlice`, `Append`, `Copy`,
+The specs of `ValueOf`, `New`, `Value.{Kind, IsNil, Type, Interface, Len, Cap, Addr}` and `Type.Elem` are proved over
+Perennial's bodies; those of `Zero`, `Value.Set`, `MakeSlice`, `Append`, `Copy`,
 `DeepEqual` and `rtype.String` are trust-boundary axioms, about functions Perennial translates, but for
 `DeepEqual`'s and `rtype.String`'s, `opaque` there.
 -/
@@ -93,17 +92,6 @@ opaque reflZero (z : _root_.Perennial.reflect.Value) (T : go.GoType) : Prop
 /-- `w` is the non-addressable `reflect.Value` of the slice `s : []T` (what `reflect.MakeSlice` and
 `reflect.Append` return; stage 7e-2). -/
 opaque reflSliceV (w : _root_.Perennial.reflect.Value) (T : go.GoType) (s : GoSlice) : Prop
-
-/-- The zeroed `T` that `reflect.New` allocated at `p`: Perennial's `reflect.reflNew`, its typed
-points-to at each Lean type `V` that represents `T`. -/
-abbrev reflNew (T : go.GoType) (p : Loc) : IProp GF :=
-  _root_.Perennial.reflect.reflNew (GF := GF) T p
-
-/-- **`reflect.New`'s allocation is a zero value** of any Lean type representing `T`. -/
-theorem reflNew_pointsto (T : go.GoType) (p : Loc) {V : Type} [ZeroVal V]
-    [TypedPointsto (GF := GF) V] [IntoValTyped (GF := GF) V T] :
-    reflNew (GF := GF) T p ⊢ p ↦ (zero_val V) :=
-  _root_.Perennial.reflect.reflNew_pointsto T p
 
 end defs
 

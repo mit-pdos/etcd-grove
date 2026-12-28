@@ -6,7 +6,7 @@ Lean-first (no Rocq counterpart).
 `driverSpec`: the store's `ObjSpec` of the driver: `driverCodec` and the ownership of an object,
 `objAtD x o rv`: the `runtime.Object` `x` is a non-nil `*Obj` holding `o`'s fields (`o.toObj`) and a
 resource version whose string form is `rv` (`rvStr`). `reflect.New(Obj)`'s allocation is the
-empty object (`newObj`, by `reflNew_pointsto` at `Obj`'s Lean type).
+empty object (`newObj`, at `Obj`'s Lean type).
 -/
 module
 
@@ -133,11 +133,9 @@ theorem objTyD_directIface : ∃ n b, _root_.Perennial.reflect.directIfaceN n ob
   · simp [go.kindOf, go.bool]
 
 theorem objAtD_new (p : Loc) :
-    reflectM.reflNew (GF := GF) objTyD p ⊢
+    (p ↦ (zero_val github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj) : IProp GF) ⊢
       |==> objAtD (interface.mkOk (go.GoType.PointerType objTyD) #p) dzero [] := by
   iintro H
-  ihave H := reflectM.reflNew_pointsto (GF := GF) objTyD p
-    (V := github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj) $$ H
   icases (typedPointsto_not_null_dup _ _ _) $$ H with ⟨H, %Hn⟩
   imodintro
   unfold objAtD
@@ -158,7 +156,9 @@ def driverSpec : ObjSpec GF DObj where
   objAt_ptr := objAtD_ptr
   objTy_kind := objTyD_kind
   objTy_notLayoutModelled := objTyD_notLayoutModelled
-  newObj := objAtD_new
+  newObj := ⟨github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj, inferInstance, inferInstance,
+    (inferInstance : IntoValTyped (GF := GF) github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj
+      github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty), objAtD_new⟩
   encErr _ := False
   trErr _ := False
 

@@ -1,9 +1,9 @@
 /-
-`reflect.New(typ)` of the `reflect.Type` of `T`: the `Value` of a pointer to a fresh zeroed `T`
-(`reflNew`).
+`reflect.New(typ)` of the `reflect.Type` of `T`: the `Value` of a pointer to a fresh zeroed `T`, at
+the Lean type `V` that the caller picks to represent `T`.
 
-The trust boundary: an axiom, `Proof/reflect/New.lean` (`reflect` is names-only; the reasoning
-principles of `Proof/reflect/Values.lean`). Lean-first (no Rocq counterpart).
+Proved from Perennial's spec of the translated body (`Proof/reflect/New.lean`; an axiom until
+2026-12-28, over a points-to at every such `V`). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -30,11 +30,12 @@ variable [reflect.Assumptions]
 
 /-- See the file header. -/
 abbrev reflect.New.spec : Prop :=
-  ∀ (rt : _root_.Perennial.reflect.Type') (T : go.GoType),
+  ∀ (V : Type) [ZeroVal V] [TypedPointsto (GF := GF) V] (rt : _root_.Perennial.reflect.Type')
+    (T : go.GoType) [IntoValTyped (GF := GF) V T],
   {{ isPkgInit (PROP := IProp GF) pkg_id.reflect ∗ ⌜reflType rt T⌝ }}
     (App (Val (@! _root_.Perennial.reflect.New)) (Val #rt))
   {{ (w : _root_.Perennial.reflect.Value) (p : Loc), RET #w;
-      ⌜reflPtr w T p ∧ p ≠ null⌝ ∗ reflNew T p }}
+      ⌜reflPtr w T p ∧ p ≠ null⌝ ∗ p ↦ zero_val V }}
 
 end spec
 
