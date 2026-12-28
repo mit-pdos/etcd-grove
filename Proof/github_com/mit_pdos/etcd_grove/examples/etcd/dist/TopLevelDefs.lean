@@ -91,21 +91,30 @@ structure ServerCfg where
 
 /-- Go's `deployment.Workload`: its kind (`deployment.Kind`, an `int`: `KV` 0, `Watch` 1, `Cache` 2,
 `Compact` 3, `PutGet` 4, `Auth` 5, `AuthLease` 6, `LeaseRead` 7, `LeaseCatchup` 8, `LeaseExpiry` 9,
-`Durable` 10) and its two parameters. -/
+`Durable` 10, …, `Membership` 25) and its two parameters. -/
 structure Workload where
   kind : w64
   clients : w64
   ops : w64
 
+/-- The joining member's initial and replacement peer addresses, its client address
+and the parent directory of its fresh data directories. -/
+structure Joining where
+  peer : GoString := []
+  next : GoString := []
+  client : GoString := []
+  dir : GoString := []
+
 /-- Go's `deployment.Deployment`: the members (in the initial cluster's order), the token, the server
-configuration, the workloads (each run by an orchestrator machine) and, per workload, its client
-machines' addresses. -/
+configuration, the workloads, their client machines' addresses, and the joining
+member hosted by the membership orchestrator. -/
 structure Deployment where
   members : List Member
   token : GoString
   cfg : ServerCfg
   workloads : List Workload
   nodes : List (List GoString)
+  joining : Joining := {}
 
 /-- Every client machine of the deployment (Go's `Deployment.Node`): its workload, its index among the
 workload's client machines, its address (in the workloads' order, then the index's). -/
@@ -178,7 +187,7 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist in
 /-- **The deployment as a Go value**: the composite literal
 `deployment.Deployment{Members: []deployment.Member{{Name: …, Peer: …, Client: …, BlockingDefrag: …, Health: …}, …}, Token: …,
 Cfg: deployment.ServerCfg{…}, Workloads: []deployment.Workload{{Kind: …, Clients: …, Ops: …}, …},
-Nodes: [][]string{{…}, …}}`, field for field `d`. -/
+Nodes: [][]string{{…}, …}, Joining: deployment.Joining{…}}`, field for field `d`. -/
 def deploymentLit (d : Deployment) : Expr :=
   let str (s : GoString) := ElementExpression go.string (Val #s)
   let lit (t : go.GoType) (es : List keyed_element) := App (Val (GoInstruction (CompositeLiteral t))) (LiteralValue es)
@@ -207,7 +216,11 @@ def deploymentLit (d : Deployment) : Expr :=
      fld go!"Workloads" (go.GoType.SliceType deployment.Workload.ty)
        (lit (go.GoType.SliceType deployment.Workload.ty) (d.workloads.map workloadE)),
      fld go!"Nodes" (go.GoType.SliceType (go.GoType.SliceType go.string))
-       (lit (go.GoType.SliceType (go.GoType.SliceType go.string)) (d.nodes.map nodesE))]
+       (lit (go.GoType.SliceType (go.GoType.SliceType go.string)) (d.nodes.map nodesE)),
+     fld go!"Joining" deployment.Joining.ty
+       (lit deployment.Joining.ty [fld go!"Peer" go.string (Val #d.joining.peer),
+         fld go!"Next" go.string (Val #d.joining.next), fld go!"Client" go.string (Val #d.joining.client),
+         fld go!"Dir" go.string (Val #d.joining.dir)])]
 
 variable [GoSemanticsFunctions]
 

@@ -138,6 +138,8 @@ inductive Workload where
   (`RunQuota`): while the alarm is on no write succeeds and nothing but the workload's delete changes the store; no
   acknowledged put is lost; no `Get`, `Delete` or `Compact` is refused for lack of space. -/
   | quota
+  /-- Membership operations on the orchestrator's joining member. -/
+  | membership (steps : Nat)
   deriving DecidableEq
 
 /-- The workload's kind (its constructor), for "at most one of each kind". -/
@@ -146,12 +148,13 @@ def Workload.kind : Workload → Nat
   | .authLease => 6 | .leaseRead => 7 | .leaseCatchup => 8 | .leaseExpiry => 9 | .durable _ => 10
   | .maint .. => 11 | .authAdmin => 12 | .locks => 13 | .moveLeader .. => 14 | .naming => 15 | .mirror => 16
   | .health .. => 17 | .recipes => 19 | .stm .. => 20 | .leasing .. => 21 | .kube => 22 | .quota => 23
+  | .membership _ => 25
 
 /-- **A workload that writes keys** (each under its own prefix, `client.go`: no two workloads
 write one key). The lease workloads only grant and revoke leases with no keys attached, which
 leaves the store's revision unchanged. -/
 def Workload.writesKeys : Workload → Bool
-  | .leaseRead | .leaseCatchup | .leaseExpiry | .maint .. | .moveLeader .. | .health .. => false
+  | .leaseRead | .leaseCatchup | .leaseExpiry | .maint .. | .moveLeader .. | .health .. | .membership _ => false
   | _ => true
 
 /-- **A workload whose check reads the store's revisions as its own** (review F1): txnlin's model
@@ -187,6 +190,7 @@ def Workload.BoundsOk : Workload → Prop
   | .watch w o => w < 2 ^ 31 ∧ w * o < 2 ^ 62
   | .cache w o => w < 2 ^ 31 ∧ w * o < 2 ^ 62
   | .durable n => n ≤ 256
+  | .membership steps => 0 < steps
   | .maint c _ => c < 2 ^ 31
   | .moveLeader c _ => c < 2 ^ 31
   | .health c _ => c < 2 ^ 31
@@ -226,6 +230,10 @@ instance (ws : List Workload) : Decidable (Compatible ws) := by
 
 end typed
 
+/-- Both peer endpoints and the client listener must be available for the
+joining process, even though it only uses one peer address at a time. -/
+def Joining.addrs (j : Joining) : List GoString := [j.peer, j.next, j.client]
+
 /-- Whether the member's program may stop gracefully (`server.MainLogger`'s `StopAfter` condition; `deployment.Stops`). -/
 def Member.mayStop (m : Member) : Bool := decide (0 < sint.Z m.stopAfter)
 
@@ -257,13 +265,15 @@ open go_etcd_io.raft.v3
 
 /-- **A deployment**: the cluster (its members, in the initial cluster's order, its token, its
 server configuration), the workloads (each run by an orchestrator machine) and, per workload, its
-client machines' addresses (`nodes`, in the workloads' order; `nodeCount` of them each, D8). -/
+client machines' addresses (`nodes`, in the workloads' order). The membership
+orchestrator also receives the joining member's endpoints and parent directory. -/
 structure Deployment where
   members : List Member
   token : GoString
   cfg : ServerCfg
   workloads : List Workload
   nodes : List (List GoString)
+  joining : Joining := {}
 
 /-- Every client machine of the deployment: its workload, its index among the workload's client
 machines, its address (in the workloads' order, then the index's). -/
@@ -274,8 +284,8 @@ def Deployment.nodeList (d : Deployment) : List (Workload × Nat × GoString) :=
 def Deployment.ids (d : Deployment) : List w64 :=
   d.members.map (fun m => memberId (go!"http://" ++ m.peer) d.token)
 
-/-- The addresses the deployment listens on: every member's (`Member.addrs`), then every
-client machine's (the orchestrators listen nowhere). -/
+/-- Initial members' addresses followed by client machines' addresses.
+`joiningOk` checks the membership orchestrator's extra listeners against these. -/
 def Deployment.addrs (d : Deployment) : List GoString :=
   d.members.flatMap Member.addrs ++ d.nodes.flatten
 
@@ -295,6 +305,18 @@ def nameOk (n : GoString) : Bool :=
   !n.isEmpty && n.all (fun b => decide
     ((48 ≤ b.toNat ∧ b.toNat ≤ 57) ∨ (65 ≤ b.toNat ∧ b.toNat ≤ 90) ∨
     (97 ≤ b.toNat ∧ b.toNat ≤ 122) ∨ b.toNat = 45))
+
+/-- Extra checks made only by a deployment running the membership workload.
+The three additional listeners must also be distinct from one another. -/
+def joiningOk (j : Joining) (members : List Member) (addrs : List GoString) : Prop :=
+  members.length < maxMembers ∧ j.dir = go!"/tmp" ∧
+  (∀ m ∈ members, m.name ≠ go!"joining") ∧
+  (∀ a ∈ j.addrs, Net.addrOk a = true ∧ a.length ≤ maxLen) ∧
+  (addrs ++ j.addrs).Nodup
+
+instance (j : Joining) (members : List Member) (addrs : List GoString) :
+    Decidable (joiningOk j members addrs) := by
+  unfold joiningOk; infer_instance
 
 /-- **The deployment is well formed** (decidable; the theorem's one premise about the deployment):
 
@@ -322,7 +344,8 @@ def nameOk (n : GoString) : Bool :=
    URLs, or of all members', stays in bounds);
 7. (#102 item 9) with the health workload, every member serves its health endpoints;
 8. (#102 item 16) a database quota of its own exactly with the quota workload, which fills it: the others run with
-   etcd's default. -/
+   etcd's default.
+9. the membership workload leaves room for a learner and reserves its name and addresses. -/
 def Deployment.WellFormed (d : Deployment) : Prop :=
   d.members ≠ [] ∧ (d.members.map Member.name).Nodup ∧ (∀ m ∈ d.members, nameOk m.name = true) ∧
   (∀ a ∈ d.addrs, Net.addrOk a = true) ∧ d.addrs.Nodup ∧
@@ -344,7 +367,8 @@ def Deployment.WellFormed (d : Deployment) : Prop :=
   -- 7. the health workload asks every member
   (∀ w ∈ d.workloads, w.needsHealth = true → ∀ m ∈ d.members, m.health ≠ []) ∧
   -- 8. a quota of its own exactly with the quota workload
-  (Workload.quota ∈ d.workloads ↔ d.cfg.quota ≠ 0)
+  (Workload.quota ∈ d.workloads ↔ d.cfg.quota ≠ 0) ∧
+  (∀ w ∈ d.workloads, w.kind = 25 → joiningOk d.joining d.members d.addrs)
 
 set_option synthInstance.maxSize 4096 in
 instance (d : Deployment) : Decidable d.WellFormed := by
@@ -388,15 +412,16 @@ def Workload.Encodes : Workload → etcd_dist.Workload → Prop
   | .mirror, w => w.kind = W64 16
   | .kube, w => w.kind = W64 22
   | .quota, w => w.kind = W64 23
+  | .membership steps, w => w.kind = W64 25 ∧ sint.Z w.ops = steps
   | .health c o, w => w.kind = W64 17 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
   | .stm c o, w => w.kind = W64 20 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
   | .leasing c o, w => w.kind = W64 21 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
 
 /-- **A typed deployment's Go value**: the same members, token and client machines' addresses, the
-server configuration and every workload encoded. -/
+same joining member, server configuration and every workload encoded. -/
 def Deployment.Encodes (t : Deployment) (d : etcd_dist.Deployment) : Prop :=
   t.members = d.members ∧ t.token = d.token ∧ t.cfg.Encodes d.cfg ∧
-  List.Forall₂ Workload.Encodes t.workloads d.workloads ∧ t.nodes = d.nodes
+  List.Forall₂ Workload.Encodes t.workloads d.workloads ∧ t.nodes = d.nodes ∧ t.joining = d.joining
 
 end typed
 
@@ -405,15 +430,47 @@ end typed
 def Deployment.WellFormed (d : Deployment) : Prop :=
   ∃ t : typed.Deployment, t.Encodes d ∧ t.WellFormed
 
-/-- The addresses a deployment listens on: every member's (`Member.addrs`), then every client
-machine's (the orchestrators listen nowhere). -/
+/-- The initial members' and client machines' addresses. A membership run
+also reserves `d.joining.addrs` on the orchestrator. -/
 def Deployment.addrs (d : Deployment) : List GoString :=
   d.members.flatMap Member.addrs ++ d.nodes.flatten
 
 theorem typed.Deployment.addrs_encodes {t : typed.Deployment} {d : etcd_dist.Deployment}
     (h : t.Encodes d) : t.addrs = etcd_dist.Deployment.addrs d := by
-  obtain ⟨hm, -, -, -, hn⟩ := h
+  obtain ⟨hm, -, -, -, hn, -⟩ := h
   simp only [typed.Deployment.addrs, etcd_dist.Deployment.addrs, hm, hn]
+
+/-- A joining member is hosted by the orchestrator at workload kind 25. -/
+def Deployment.hasMembership (d : Deployment) : Prop :=
+  ∃ w ∈ d.workloads, w.kind = W64 25
+
+instance (d : Deployment) : Decidable d.hasMembership := by
+  unfold Deployment.hasMembership
+  infer_instance
+
+private theorem membership_encoded {ts : List typed.Workload} {ws : List Workload}
+    (h : List.Forall₂ typed.Workload.Encodes ts ws)
+    (hw : ∃ w ∈ ws, w.kind = W64 25) : ∃ t ∈ ts, t.kind = 25 := by
+  induction h with
+  | nil => simp at hw
+  | @cons t w ts ws htw _ ih =>
+    obtain ⟨x, hx, hk⟩ := hw
+    rcases List.mem_cons.mp hx with rfl | h
+    · refine ⟨t, List.mem_cons_self, ?_⟩
+      cases t <;> simp [typed.Workload.Encodes, typed.Workload.kind, hk] at htw ⊢
+    · obtain ⟨u, hu, hk⟩ := ih ⟨x, h, hk⟩
+      exact ⟨u, List.mem_cons_of_mem _ hu, hk⟩
+
+/-- When membership runs, the checked deployment reserves room, a name,
+a temporary directory parent, and three distinct addresses for the learner. -/
+theorem Deployment.WellFormed.joining {d : Deployment} (h : d.WellFormed) (hw : d.hasMembership) :
+    typed.joiningOk d.joining d.members d.addrs := by
+  obtain ⟨t, he, ht⟩ := h
+  obtain ⟨w, hw, hk⟩ := membership_encoded he.2.2.2.1 hw
+  have hj : ∀ w ∈ t.workloads, w.kind = 25 → typed.joiningOk t.joining t.members t.addrs := by
+    grind [typed.Deployment.WellFormed]
+  rw [← he.2.2.2.2.2, ← he.1, ← typed.Deployment.addrs_encodes he]
+  exact hj w hw hk
 
 /-- A well-formed deployment's addresses are valid and distinct. -/
 theorem Deployment.WellFormed.addrs {d : Deployment} (h : d.WellFormed) :

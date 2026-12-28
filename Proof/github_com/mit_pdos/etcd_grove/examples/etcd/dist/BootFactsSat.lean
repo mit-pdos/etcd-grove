@@ -48,10 +48,10 @@ theorem satD_ids : satD.ids = [pgId] := by
 
 /-- **The deployment passes Go's check.** -/
 theorem satD_wf : satD.WellFormed := by
-  refine ⟨⟨satD.members, satD.token, ⟨.off, 1, 1, false, 0⟩, [], []⟩, ⟨rfl, rfl, ?_, List.Forall₂.nil, rfl⟩, ?_⟩
+  refine ⟨⟨satD.members, satD.token, ⟨.off, 1, 1, false, 0⟩, [], [], {}⟩, ⟨rfl, rfl, ?_, List.Forall₂.nil, rfl, rfl⟩, ?_⟩
   · unfold typed.ServerCfg.Encodes satD; decide
-  · have e : typed.Deployment.ids ⟨satD.members, satD.token, ⟨.off, 1, 1, false, 0⟩, [], []⟩ = [pgId] := satD_ids
-    have ha : typed.Deployment.addrs ⟨satD.members, satD.token, ⟨.off, 1, 1, false, 0⟩, [], []⟩ =
+  · have e : typed.Deployment.ids ⟨satD.members, satD.token, ⟨.off, 1, 1, false, 0⟩, [], [], {}⟩ = [pgId] := satD_ids
+    have ha : typed.Deployment.addrs ⟨satD.members, satD.token, ⟨.off, 1, 1, false, 0⟩, [], [], {}⟩ =
         [peerA, clientA] := rfl
     unfold typed.Deployment.WellFormed leaseIdsApart typed.maxMembers typed.maxLen typed.maxNameLen
     rw [e, ha]

@@ -49,7 +49,7 @@ variable [GoLocalContext] [GoGlobalContext] [GoSemanticsFunctions]
 def witnessPlan : readlaunch.Plan := ⟨go!"10.78.0.3:2379", 1, witnessClientσ⟩
 
 theorem witnessPlan_enabled : witnessPlan.enabled witnessDeployment := by
-  refine ⟨rfl, ?_, ?_, ?_, ?_, ⟨⟨W64 0, W64 2, W64 20⟩, by simp [witnessDeployment], rfl, ?_⟩⟩ <;>
+  refine ⟨rfl, ?_, ?_, ?_, ?_, ?_, ⟨⟨W64 0, W64 2, W64 20⟩, by simp [witnessDeployment], rfl, ?_⟩⟩ <;>
     simp only [witnessPlan] <;> decide +kernel
 
 theorem witnessPlan_starts : readlaunch.starts (some witnessPlan) := by

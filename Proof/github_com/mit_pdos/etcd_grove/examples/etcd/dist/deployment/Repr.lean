@@ -32,6 +32,9 @@ variable [GooseExts]
 /-- A member's Go value. -/
 def Member.val (m : Member) : deployment.Member := ⟨m.name, m.peer, m.client, m.blockingDefrag, m.health, m.stopAfter⟩
 
+/-- The joining member's Go value. -/
+def Joining.val (j : Joining) : deployment.Joining := ⟨j.peer, j.next, j.client, j.dir⟩
+
 /-- A workload's Go value. -/
 def Workload.val (w : Workload) : deployment.Workload := ⟨w.kind, w.clients, w.ops⟩
 
@@ -50,12 +53,13 @@ variable [sem : go.Semantics]
 variable [package_sem : deployment.Assumptions]
 
 /-- **The Go value `v` holds the deployment `d`** (persistent): its slices point read-only to `d`'s
-members, workloads and client machines' addresses (one inner slice per workload), and its token and
-server configuration are `d`'s. -/
+members, workloads and client machines' addresses (one inner slice per workload), and its token,
+server configuration and joining member are `d`'s. -/
 def deploymentRepr (v : deployment.Deployment) (d : Deployment) : IProp GF :=
   iprop(v.Members' ↦*□ d.members.map Member.val ∗
     ⌜v.Token' = d.token⌝ ∗ ⌜v.Cfg' = d.cfg.val⌝ ∗
     v.Workloads' ↦*□ d.workloads.map Workload.val ∗
+    ⌜v.Joining' = d.joining.val⌝ ∗
     ∃ ss : List GoSlice, v.Nodes' ↦*□ ss ∗ [∗list] s;ns ∈ ss;d.nodes, s ↦*□ ns)
 
 instance deploymentRepr_persistent (v : deployment.Deployment) (d : Deployment) :
@@ -72,6 +76,15 @@ theorem deploymentRepr_workloads (v : deployment.Deployment) (d : Deployment) :
   iexact Hw
 
 open Iris.ProofMode in
+/-- The orchestrator receives exactly the joining settings from the deployment. -/
+theorem deploymentRepr_joining (v : deployment.Deployment) (d : Deployment) :
+    deploymentRepr (GF := GF) v d ⊢ ⌜v.Joining' = d.joining.val⌝ := by
+  iintro #Hd
+  iunfold deploymentRepr at Hd
+  icases Hd with ⟨-, -, -, -, %hj, -⟩
+  ipureintro; exact hj
+
+open Iris.ProofMode in
 /-- **Law**: the client machines' slice points read-only to one inner slice per workload, each
 pointing read-only to that workload's client machines' addresses. -/
 theorem deploymentRepr_nodes (v : deployment.Deployment) (d : Deployment) :
@@ -79,7 +92,7 @@ theorem deploymentRepr_nodes (v : deployment.Deployment) (d : Deployment) :
       iprop(∃ ss : List GoSlice, v.Nodes' ↦*□ ss ∗ [∗list] s;ns ∈ ss;d.nodes, s ↦*□ ns) := by
   iintro #Hd
   iunfold deploymentRepr at Hd
-  icases Hd with ⟨-, -, -, -, %ss, #Hn, #Hns⟩
+  icases Hd with ⟨-, -, -, -, -, %ss, #Hn, #Hns⟩
   iexists ss
   isplit
   · iexact Hn

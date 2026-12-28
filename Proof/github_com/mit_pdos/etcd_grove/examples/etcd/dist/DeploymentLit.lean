@@ -162,6 +162,8 @@ theorem wp_deploymentLit_lc10 {s : Stuckness} {E : CoPset} (d : Deployment) (Φ 
   isplitr
   · ipureintro; rfl
   iframe Hw
+  isplitr
+  · ipureintro; rfl
   iexists ss
   iframe
 

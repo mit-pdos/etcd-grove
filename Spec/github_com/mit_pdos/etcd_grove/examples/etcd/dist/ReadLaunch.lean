@@ -41,8 +41,11 @@ structure Plan [GooseExts] where
   count : Nat
   initial : state
 
+/-- The proxy must also avoid every listener reserved for a joining process
+when the deployment contains a membership workload. -/
 def Plan.enabled [GooseExts] (r : Plan) (d : Deployment) : Prop :=
   d.cfg.auth = false ∧ Net.addrOk r.addr = true ∧ r.addr ∉ d.addrs ∧
+  (d.hasMembership → r.addr ∉ d.joining.addrs) ∧
   r.addr.length ≤ typed.maxLen ∧ 0 < r.count ∧
   ∃ w ∈ d.workloads, w.kind = W64 0 ∧ (r.count : Int) ≤ sint.Z w.clients
 

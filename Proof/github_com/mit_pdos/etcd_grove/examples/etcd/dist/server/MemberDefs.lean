@@ -149,6 +149,7 @@ def memberCfg (c : server.Config) (lg : Loc) (cluster : Loc) (pu cu : GoSlice) (
       ElectionTicks' := W64 10
       SnapshotCount' := c.SnapCount'
       SnapshotCatchUpEntries' := c.CatchUp'
+      MaxLearners' := W64 1
       MaxTxnOps' := W64 128
       MaxRequestBytes' := W64 1572864
       QuotaBackendBytes' := c.Quota'

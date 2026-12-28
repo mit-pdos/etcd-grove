@@ -10,14 +10,14 @@ below). **The covered executions exclude a WAL or bbolt file (or any file) reach
 The crash proof is in `dist/crash/m1/Results.lean` and the no-crash proof in
 `dist/TopLevelRobustness.lean` under `Proof/`.
 
-**For every deployment** of one etcd cluster and its clients -- `k ≥ 1` members, each running
+**For every deployment** of one etcd cluster and its clients -- `k ≥ 1` initial members, each running
 `examples/etcd/dist/server` on a machine of its own **that may crash at any step and restart** (with the
 same program, from the files the Linux file extension's crash relation keeps: a power loss, or a kill
 followed by a sync), and, per workload, an orchestrator machine and its client machines **that never
 crash** (`examples/etcd/dist/client`: KV with porcupine, watch, watch cache, compaction, auth, auth's
 lease rows, lease reads, lease catch-up, lease expiry, durability) against the members' client
 addresses -- **in every execution** of Perennial's distributed semantics (any interleaving, any crash of
-any member, every fault the net extension allows: bytes delayed, a direction cut at any read or write, a
+any initial member, every fault the net extension allows: bytes delayed, a direction cut at any read or write, a
 dial refused; a partition is such an execution) of fewer than `etcdSteps` (`2 ^ 48`) steps along which
 every machine keeps fewer than `etcdThreads` (`2 ^ 28`) live threads, **no thread of any machine is stuck
 or has an unrecovered panic**. Each client panics if its check fails, so no check fails.
@@ -34,6 +34,11 @@ or has an unrecovered panic**. Each client panics if its check fails, so no chec
 - `etcdSteps = 2 ^ 48`, the cap on the proofs' time receipts, the highest the specs allow, for three
   lifetime counters of the Go code: `idutil`'s request ids (a 48-bit suffix: distinct for fewer than
   `2 ^ 48` ids per generator), the mvcc store's changes, and the auth store's admin requests (its fuel).
+
+The membership workload runs on its orchestrator. A joining member shares
+that machine's stable process, so the member crash and restart semantics apply
+only to the initial members. Both peer listeners and the client listener are
+reserved for the joining member, including when the optional read proxy runs.
 
 **The deployment is not an assumption.** Every machine's program receives the whole deployment as a Go value
 and checks it first (Go's `deployment.WellFormed`: names, `addrOk` addresses, all distinct, the members'

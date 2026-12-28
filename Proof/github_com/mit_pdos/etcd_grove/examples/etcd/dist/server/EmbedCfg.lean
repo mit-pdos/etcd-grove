@@ -9,7 +9,7 @@ that `StartEtcd` copies to the server's configuration with the value `serverConf
 **The two configurations differ** in: `PreVote`, `InitialElectionTickAdvance` and `StrictReconfigCheck` (etcd's
 default `true`; `serverConfig` leaves them `false`), `MaxConcurrentStreams`, `BcryptCost`, `CORS`, `HostWhitelist`,
 `DiscoveryCfg` (its timeouts), `BackendFreelistType`, `WarningApplyDuration`, `WarningUnaryRequestDuration`,
-`MaxLearners`, `Metrics` (etcd's defaults; zero there), `AutoCompactionMode` with retention 0 (`periodic`; `""`
+`Metrics` (etcd's default; zero there), `AutoCompactionMode` with retention 0 (`periodic`; `""`
 there), `CompactHashCheckTime` when it is off (a minute; 0 there), `InitialCorruptCheck` (`StartEtcd` leaves the
 field, the feature gate carries it), the logger and the feature gate's own object, and at a restart
 `InitialPeerURLsMap` and `InitialClusterToken` (`StartEtcd` leaves them empty when the member has a WAL).
