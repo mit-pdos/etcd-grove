@@ -79,7 +79,7 @@ axiom transport.NewTimeoutTransport.implOk 15407640525022069911
 axiom transportErrEtcdTree_okP 4127664726076862578
 axiom txnRequestStringer.String.implOk 17183722847840100639
 axiom v3rpc.codec_proto 131079199783827209
-axiom v3rpc.logUnaryRequestStats.implOk 14074860460748113294
+axiom v3rpc.logUnaryRequestStats.implOk 6710773073733453859
 axiom zap.Stack.implOk 2905345365510728914
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
