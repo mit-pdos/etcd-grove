@@ -298,32 +298,11 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **The deposit with auth on** (step 5): `kvDepOwn`'s, a write's update told its grant when it
 fires (`opGrantT`), at a lower bound `L₀` of the requested log the caller holds
-(`srvReqLogLb`). One that ignores the grant is one (`kvDepOwnOn_of_dep`). -/
+(`srvReqLogLb`). -/
 def kvDepOwnOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (tok : Option GoString) : KVDep GF → IProp GF
   | .op1 o Q => kvOpAuOn (srvTLSId s) E ρ tok o Q
   | d => kvDepOwn ρ γr d
-
-/-- A deposit not told its grant is one (at the empty lower bound). -/
-theorem kvDepOwnOn_of_dep (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (tok : Option GoString) (d : KVDep GF) :
-    kvDepOwn (GF := GF) ρ γr d ⊢ |==> kvDepOwnOn s E ρ γr tok d := by
-  cases d with
-  | op1 o Q =>
-    simp only [kvDepOwn, kvDepOwnOn, kvOpAuOn]
-    iintro H
-    imod srvReqLogLb_nil (GF := GF) ρ.raft with #H0
-    imodintro
-    iexists (hdrBoundT (srvTLSId s) E.authMode tok)
-    isplitr
-    · iapply grantConv_refl
-    iexists []
-    iframe H0
-    unfold kvOpAu1
-    iapply kvAu1_G $$ H
-  | none => simp only [kvDepOwn, kvDepOwnOn]; iintro H; imodintro; iexact H
-  | op o Q => simp only [kvDepOwn, kvDepOwnOn]; iintro H; imodintro; iexact H
-  | read Q => simp only [kvDepOwn, kvDepOwnOn]; iintro H; imodintro; iexact H
 
 /-- **The server's parameters of `raftKV` with auth on** (see the file header): `srvKVAns`'s, with
 the caller's lower bound `n` of the published auth index, and a write's deposit told its grant
@@ -365,12 +344,12 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **A write's update in the auth mode `on`** (`kvOpAuOn`'s, the auth component's stage 4): fired at
 most once, at a lower bound `L₀` of the requested log the caller holds, told the write's grant
-(`opGrantT`) when it fires with auth on (`⌜on = true⌝ → …`). -/
+(`opGrantT`) when it fires with auth on, and with auth off `spaceOffAt` (`kvToldM`). -/
 def kvOpAuM (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (op : KVOp) (Q : KVState → IProp GF) : IProp GF :=
   iprop(∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundT T E.authMode tok) G ∗
     ∃ L₀ : List EntryModel, srvReqLogLb ρ.raft L₀ ∗
-    kvAu1G ρ.kv (kvOpStep op) (fun σ => iprop(⌜on = true⌝ → opGrantG ρ.kv G op L₀ σ)) Q)
+    kvAu1G ρ.kv (kvOpStep op) (kvToldM on ρ.kv op (opGrantG ρ.kv G op L₀)) Q)
 
 end defsHF
 
@@ -390,12 +369,14 @@ def kvDepOwnM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
   | .op1 o Q => kvOpAuM on (srvTLSId s) E ρ tok o Q
   | d => kvDepOwn ρ γr d
 
-/-- A deposit not told its grant is one in any mode (at the empty lower bound). -/
+/-- A deposit is one in the mode `on` (at the empty lower bound): any with auth off, and one of no write in either
+mode (with auth on a write's is told its grant instead of `spaceOffAt`). -/
 theorem kvDepOwnM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (tok : Option GoString) (d : KVDep GF) :
+    (tok : Option GoString) (d : KVDep GF) (h : on = false ∨ ∀ o Q, d ≠ .op1 o Q) :
     kvDepOwn (GF := GF) ρ γr d ⊢ |==> kvDepOwnM on s E ρ γr tok d := by
   cases d with
   | op1 o Q =>
+    obtain rfl := h.resolve_right (fun h => h o Q rfl)
     simp only [kvDepOwn, kvDepOwnM, kvOpAuM]
     iintro H
     imod srvReqLogLb_nil (GF := GF) ρ.raft with #H0
@@ -405,13 +386,13 @@ theorem kvDepOwnM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqName
     · iapply grantConv_refl
     iexists []
     iframe H0
-    unfold kvOpAu1
-    iapply kvAu1_G $$ H
+    unfold kvOpAu1S
+    iexact H
   | none => simp only [kvDepOwn, kvDepOwnM]; iintro H; imodintro; iexact H
   | op o Q => simp only [kvDepOwn, kvDepOwnM]; iintro H; imodintro; iexact H
   | read Q => simp only [kvDepOwn, kvDepOwnM]; iintro H; imodintro; iexact H
 
-/-- Off, a deposit is `kvDepOwn`'s (the committer supplies the vacuous gate). -/
+/-- Off, a deposit is `kvDepOwn`'s. -/
 theorem kvDepOwnM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (tok : Option GoString) (d : KVDep GF) :
     kvDepOwnM (GF := GF) false s E ρ γr tok d ⊢ kvDepOwn ρ γr d := by
@@ -419,14 +400,8 @@ theorem kvDepOwnM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
   | op1 o Q =>
     simp only [kvDepOwn, kvDepOwnM, kvOpAuM]
     iintro ⟨%G, -, %L₀, -, Hau⟩
-    have hG : kvAu1G (GF := GF) ρ.kv (kvOpStep o)
-        (fun σ => iprop(⌜false = true⌝ → opGrantG ρ.kv G o L₀ σ)) Q ⊢
-        kvAu1 ρ.kv (kvOpStep o) Q := by
-      unfold kvAu1G kvAu1
-      exact aupd_post_mono (fun _ _ => sep_mono_right (sep_emp.2.trans (sep_mono_right (by
-        iintro - %h; cases h))))
-    unfold kvOpAu1
-    iapply hG $$ Hau
+    unfold kvOpAu1S
+    iexact Hau
   | none => simp only [kvDepOwn, kvDepOwnM]; iintro H; iexact H
   | op o Q => simp only [kvDepOwn, kvDepOwnM]; iintro H; iexact H
   | read Q => simp only [kvDepOwn, kvDepOwnM]; iintro H; iexact H
@@ -444,13 +419,13 @@ theorem kvDepOwnM_true (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Read
       iframe Hc
       iexists L₀
       iframe HL₀
-      iapply (kvAu1G_mono ρ.kv _ _ _ Q (fun σ => by iintro H %_; iexact H)) $$ Hau
+      iexact Hau
     · iintro ⟨%G, #Hc, %L₀, #HL₀, Hau⟩
       iexists G
       iframe Hc
       iexists L₀
       iframe HL₀
-      iapply (kvAu1G_mono ρ.kv _ _ _ Q (fun σ => by iintro H; iapply H; ipureintro; first | rfl | trivial)) $$ Hau
+      iexact Hau
   | none => simp only [kvDepOwnM, kvDepOwnOn]; exact .rfl
   | op o Q => simp only [kvDepOwnM, kvDepOwnOn]; exact .rfl
   | read Q => simp only [kvDepOwnM, kvDepOwnOn]; exact .rfl
@@ -644,7 +619,7 @@ theorem txnPermitM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNam
     · ipureintro; exact ⟨hp, hs⟩
     iexists L₀
     iframe HL₀
-    iapply (kvAu1G_mono ρ.kv _ _ _ Q (fun σ => by iintro - %h; cases h)) $$ Hau
+    iexact Hau
   | true =>
     unfold txnPermitM txnPermitMG
     iexists G
@@ -849,7 +824,7 @@ theorem rangeMsgOk_of_prefix (pre s : GoString)
     (h2 : ¬ pre <+: go_etcd_io.etcd.cache.v3.compactedDesc)
     (h3 : ∀ d ∈ go_etcd_io.etcd.cache.v3.kvRefusalDescs, ¬ pre <+: d)
     (h4 : ¬ pre <+: go_etcd_io.etcd.cache.v3.authNotEnabledDesc)
-    (h5 : ∀ d ∈ authnNeverDescs, ¬ pre <+: d) : rangeMsgOk (pre ++ s) :=
+    (h5 : ∀ d ∈ soloErrDescs, ¬ pre <+: d) : rangeMsgOk (pre ++ s) :=
   ⟨rangeErrMsgOk_of_prefix pre s h1 h2 h3 h4, fun h => h5 _ h ⟨s, rfl⟩⟩
 
 open Iris.ProofMode in
@@ -889,7 +864,7 @@ theorem errMsgP_of_rangeErrOut (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     ihave #Hcell := EtcdGrove.errVarCells_mem hmem $$ HAC
     ihave #Hnv := errorsNewVar_of_errVarCell _ _ $$ Hcell
     have hm1 : rangeMsgOk m := by
-      refine ⟨⟨?_, ?_, ?_, ?_⟩, notNever_of _ ?_ ?_⟩
+      refine ⟨⟨?_, ?_, ?_, ?_⟩, notSolo_of _ ?_ ?_ ?_⟩
       rotate_left 4
       · intro h
         exact go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
@@ -897,6 +872,9 @@ theorem errMsgP_of_rangeErrOut (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
       · intro h
         exact go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
           (by unfold go_etcd_io.etcd.cache.v3.userEmptyDesc; decide) _ hmem h
+      · intro h
+        exact go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
+          (by unfold go_etcd_io.etcd.cache.v3.noSpaceDesc; decide) _ hmem h
       · intro h
         exact go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
           (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide) _ hmem h
@@ -949,7 +927,7 @@ theorem errMsgP_of_rangeErrOut (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
       (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)
       (by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide)
       (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide)
-      (by unfold authnNeverDescs; decide)
+      (by unfold soloErrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc authnNeverDescs; decide)
 
 /-- **A message an `Authenticate` error can go out with** when `togRPCError` does not know it: neither
 `ErrAuthNotEnabled`'s gRPC description nor (error reasons, 2026-12-22) a denial's or an empty user's
@@ -1531,7 +1509,7 @@ theorem raftPropErrCells :
   · iexact ErrPropDroppedCell
 
 /-- A literal message is `kvMsgOk`. -/
-local macro "kvok_tac" : tactic => `(tactic| (unfold kvMsgOk authnNeverDescs go_etcd_io.etcd.cache.v3.permissionDeniedDesc go_etcd_io.etcd.cache.v3.userEmptyDesc go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide))
+local macro "kvok_tac" : tactic => `(tactic| (unfold kvMsgOk soloErrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc authnNeverDescs go_etcd_io.etcd.cache.v3.permissionDeniedDesc go_etcd_io.etcd.cache.v3.userEmptyDesc go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide))
 
 /-- **The messages of `propErrVars`**: each an `etcdserver/errors` message other than the key-not-found
 one, and no KV refusal's, denial's or empty user's description (`kvMsgOk`). -/
@@ -1616,7 +1594,7 @@ theorem errMsgP_of_authErrVarIs (e : GoInterface) (hne : e ≠ GoInterface.nil) 
   ihave #Hcell := EtcdGrove.errVarCells_mem hmem $$ HAC
   ihave #Hnv := errorsNewVar_of_errVarCell _ _ $$ Hcell
   have hm1 : kvMsgOk m := by
-    refine ⟨?_, notNever_of _ ?_ ?_⟩
+    refine ⟨?_, notSolo_of _ ?_ ?_ ?_⟩
     rotate_left
     · intro h
       exact go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
@@ -1624,6 +1602,9 @@ theorem errMsgP_of_authErrVarIs (e : GoInterface) (hne : e ≠ GoInterface.nil) 
     · intro h
       exact go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
         (by unfold go_etcd_io.etcd.cache.v3.userEmptyDesc; decide) _ hmem h
+    · intro h
+      exact go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
+        (by unfold go_etcd_io.etcd.cache.v3.noSpaceDesc; decide) _ hmem h
     intro h
     simp only [go_etcd_io.etcd.cache.v3.kvRefusalDescs, List.mem_cons, List.not_mem_nil,
       or_false] at h
@@ -1667,7 +1648,7 @@ theorem errMsgP_of_propErrIs (e : GoInterface) (hne : e ≠ GoInterface.nil) :
     intro m hm
     rcases hm with rfl | ⟨s, rfl⟩
     · kvok_tac
-    · exact kvMsgOk_of_prefix go!"proto:" s (by unfold authnNeverDescs go_etcd_io.etcd.cache.v3.permissionDeniedDesc go_etcd_io.etcd.cache.v3.userEmptyDesc go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide)
+    · exact kvMsgOk_of_prefix go!"proto:" s (by unfold soloErrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc authnNeverDescs go_etcd_io.etcd.cache.v3.permissionDeniedDesc go_etcd_io.etcd.cache.v3.userEmptyDesc go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide)
   · obtain ⟨m, hm, -, hm2⟩ := propErrVars_msg X HX
     ihave #Hnv := EtcdGrove.errorsNewVars_mem hm $$ Hev
     iapply errMsgP_of_newVar _ _ _ hm2 $$ Hnv HXe
@@ -2421,14 +2402,14 @@ theorem grpcErrMapAuthOk_valAll {M : GMap GoInterface GoInterface} {kf kc ka k v
   unfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapAuthOk
   iintro #H %hk
   ihave ⟨H1, -⟩ := H $$ %k %v %hk
-  icases H1 with ⟨%mv, #D, %a, %b, #c, #d, #e⟩
+  icases H1 with ⟨%mv, #D, %a, %b, #c, #d, #e, #f⟩
   iexists mv
   iframe D c
   isplitl []
   · ipureintro; exact a
   isplitl []
   · ipureintro; exact b
-  iapply permDescOf_of_key k mv hne $$ d e
+  iapply permDescOf_of_key k mv hne $$ d e f
 
 theorem rangeKeys_msgOk (s : GoString) : rangeMsgOk (go!"rangeKeys: " ++ s) :=
   rangeMsgOk_of_prefix _ _
@@ -2436,7 +2417,7 @@ theorem rangeKeys_msgOk (s : GoString) : rangeMsgOk (go!"rangeKeys: " ++ s) :=
     (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)
     (by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide)
     (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide)
-    (by unfold authnNeverDescs; decide)
+    (by unfold soloErrDescs go_etcd_io.etcd.cache.v3.noSpaceDesc authnNeverDescs; decide)
 
 open Iris.ProofMode in
 /-- **S4: what `togRPCError` made of a `Range` error** (k8s etcd3 7c-2 part 2): the gRPC error has
@@ -3978,7 +3959,7 @@ theorem raftKV_srvKVAnsM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γ
     (fun ctx => by
       simp only [srvKVAns, srvKVAnsM]
       iintro ⟨Hc, Hrc, Hdep, #HF, #Hpin⟩
-      imod kvDepOwnM_of_dep _ s E ρ γr none d $$ Hdep with Hdep
+      imod kvDepOwnM_of_dep _ s E ρ γr none d (Or.inl rfl) $$ Hdep with Hdep
       imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
       imodintro
       iunfold kvWlIsM
@@ -4199,7 +4180,7 @@ theorem kvOpAuOn_intro (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok :
 theorem kvOpAuM_intro (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (op : KVOp) (Q : KVState → IProp GF) :
     (∃ L₀ : List EntryModel, srvReqLogLb ρ.raft L₀ ∗
-      kvAu1G ρ.kv (kvOpStep op) (fun σ => iprop(⌜on = true⌝ → opGrantT T E ρ tok op L₀ σ)) Q) ⊢
+      kvAu1G ρ.kv (kvOpStep op) (kvToldM on ρ.kv op (opGrantT T E ρ tok op L₀)) Q) ⊢
       kvOpAuM (GF := GF) on T E ρ tok op Q := by
   unfold kvOpAuM
   iintro H

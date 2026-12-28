@@ -56,7 +56,7 @@ abbrev Run.spec : Prop :=
   plainEndpoint addr ∧ netAddrLit addr = true →
   threadBound GF ≤ 2 ^ 28 →
   srvLevels (GF := GF) → receiptBound GF ≤ 2 ^ 48 →
-  apply.backendUnderQuota → grpcRepliesFit → v3rpc.ServerMethodSets →
+  grpcRepliesFit → v3rpc.ServerMethodSets →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.log0 = [[], []] →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.auth ∗

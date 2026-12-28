@@ -65,7 +65,7 @@ private theorem storage.newBackend.wp_proofAt
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
           zapLoggerOrNil cfg.Logger' ∗
           newFileM cfg.Path' cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗
-          ⌜P.Wf ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
+          ⌜P.WfAt D ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
             sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
           hooksOk P W Pk cfg.Hooks' Pr Hk ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
           (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
@@ -235,7 +235,7 @@ private theorem storage.newBackend.wp_proofGuarded
         {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
             zapLoggerOrNil cfg.Logger' ∗
             newFileM cfg.Path' cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗
-            ⌜P.Wf ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
+            ⌜P.WfAt D ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
               sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
             hooksOkGH G P W Pk Pkh cfg.Hooks' Pr Hk ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
             (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗

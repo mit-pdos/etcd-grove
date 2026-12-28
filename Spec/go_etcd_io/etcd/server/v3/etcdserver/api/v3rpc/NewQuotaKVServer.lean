@@ -30,12 +30,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 /-- **`NewQuotaKVServer(s)`**: a `KVServer` holding a `*quotaKVServer` (`quotaKVServerAt`) over
 `NewKVServer(s)`'s `*kvServer` (`kvServerIs`), with the alarmer `{s, "kv"}` (since the fork's
 8f793b820, D22g (A): each check builds its quota over the current backend; until then a quota from
-`newBackendQuota(s, "kv")` built here, and the member id). The server's logger and quota fields and
-the workload premise `backendUnderQuota` go into `quotaAlarmerAt`, for the checks. -/
+`newBackendQuota(s, "kv")` built here, and the member id). The server's logger and quota fields go into `quotaAlarmerAt`, for the checks. -/
 abbrev v3rpc.NewQuotaKVServer.spec : Prop :=
   ∀ (s : Loc) (A : v3rpc.KVAns GF) (n : w64) (lg : Loc) (qb : w64),
   -- the backend stays under its quota (audit phase B3, D19h)
-  apply.backendUnderQuota →
   -- (2026-10-31) the budget within protobuf's recursion limit (`NewKVServer`'s premise)
   v3rpc.maxTxnOpsOk (sint.Z n) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗

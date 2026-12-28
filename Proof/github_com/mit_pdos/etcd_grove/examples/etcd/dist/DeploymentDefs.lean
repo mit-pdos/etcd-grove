@@ -46,7 +46,7 @@ def Compactor.isPeriodic : Compactor → Bool
 /-- **The server configuration** (one per cluster, the same at every member): what
 `examples/etcd/dist/server`'s `Config` takes beyond the member's own name and addresses. The other
 `ServerConfig` fields are the examples' fixed values (`TickMs` 100, `ElectionTicks` 10, `MaxTxnOps`
-128, `MaxRequestBytes` 1.5 MiB, the default quota, pre-vote off): open question Q9. -/
+128, `MaxRequestBytes` 1.5 MiB, pre-vote off): open question Q9. -/
 structure ServerCfg where
   compactor : Compactor
   /-- a disk snapshot every `snapCount` applied entries (`--snapshot-count`) -/
@@ -55,6 +55,8 @@ structure ServerCfg where
   catchUp : Nat
   /-- the simple token provider (TTL 300 s) installed, or no token provider -/
   auth : Bool
+  /-- (#102 item 16) the bytes a member's database may take (`--quota-backend-bytes`); 0: etcd's default, 2 GiB -/
+  quota : Nat
   deriving DecidableEq
 
 /-- **The supported set**: what `NewServer.spec` covers today (any snapshot settings since
@@ -64,7 +66,8 @@ def ServerCfg.Supported (c : ServerCfg) : Prop :=
     | .off => True
     | .revision r => 1 ≤ r ∧ r < 2 ^ 63
     | .periodic p => 10 ≤ p ∧ p < 2 ^ 63) ∧
-  1 ≤ c.snapCount ∧ c.snapCount < 2 ^ 64 ∧ 1 ≤ c.catchUp ∧ c.catchUp < 2 ^ 64
+  1 ≤ c.snapCount ∧ c.snapCount < 2 ^ 64 ∧ 1 ≤ c.catchUp ∧ c.catchUp < 2 ^ 64 ∧
+  c.quota ≤ 8 * 2 ^ 30
 
 instance (c : ServerCfg) : Decidable c.Supported := by
   unfold ServerCfg.Supported; split <;> infer_instance
@@ -131,6 +134,10 @@ inductive Workload where
   loops, each running this many rounds, every round on a key of its own; a Get answered from the cache while the
   key's lease record is there is what etcd holds. -/
   | leasing (loops rounds : Nat)
+  /-- (#102 item 16) Puts under `qu/` until a NOSPACE alarm is listed, then the keys deleted and the alarm disarmed
+  (`RunQuota`): while the alarm is on no write succeeds and nothing but the workload's delete changes the store; no
+  acknowledged put is lost; no `Get`, `Delete` or `Compact` is refused for lack of space. -/
+  | quota
   deriving DecidableEq
 
 /-- The workload's kind (its constructor), for "at most one of each kind". -/
@@ -138,7 +145,7 @@ def Workload.kind : Workload → Nat
   | .kv .. => 0 | .watch .. => 1 | .cache .. => 2 | .compact => 3 | .putget => 4 | .auth => 5
   | .authLease => 6 | .leaseRead => 7 | .leaseCatchup => 8 | .leaseExpiry => 9 | .durable _ => 10
   | .maint .. => 11 | .authAdmin => 12 | .locks => 13 | .moveLeader .. => 14 | .naming => 15 | .mirror => 16
-  | .health .. => 17 | .recipes => 19 | .stm .. => 20 | .leasing .. => 21 | .kube => 22
+  | .health .. => 17 | .recipes => 19 | .stm .. => 20 | .leasing .. => 21 | .kube => 22 | .quota => 23
 
 /-- **A workload that writes keys** (each under its own prefix, `client.go`: no two workloads
 write one key). The lease workloads only grant and revoke leases with no keys attached, which
@@ -151,7 +158,7 @@ def Workload.writesKeys : Workload → Bool
 starts at revision 1 and checks every reply's revision; the watch checks need gap-free revisions;
 the auth workloads' set-ups and checks likewise. It needs to be the only workload writing keys. -/
 def Workload.needsSoleWriter : Workload → Bool
-  | .kv .. | .watch .. | .cache .. | .auth | .authLease => true
+  | .kv .. | .watch .. | .cache .. | .auth | .authLease | .quota => true
   | _ => false
 
 /-- **A workload that changes what every other client may do** (it enables auth): alone. -/
@@ -310,7 +317,9 @@ def nameOk (n : GoString) : Bool :=
 6. at most `maxMembers` members, every member name of at most `maxNameLen` bytes (its data directory and WAL
    area fit), and every address and the token of at most `maxLen` bytes (so that `strings.Join` of a member's
    URLs, or of all members', stays in bounds);
-7. (#102 item 9) with the health workload, every member serves its health endpoints. -/
+7. (#102 item 9) with the health workload, every member serves its health endpoints;
+8. (#102 item 16) a database quota of its own exactly with the quota workload, which fills it: the others run with
+   etcd's default. -/
 def Deployment.WellFormed (d : Deployment) : Prop :=
   d.members ≠ [] ∧ (d.members.map Member.name).Nodup ∧ (∀ m ∈ d.members, nameOk m.name = true) ∧
   (∀ a ∈ d.addrs, Net.addrOk a = true) ∧ d.addrs.Nodup ∧
@@ -330,7 +339,9 @@ def Deployment.WellFormed (d : Deployment) : Prop :=
   d.members.length ≤ maxMembers ∧ (∀ m ∈ d.members, m.name.length ≤ maxNameLen) ∧
   (∀ a ∈ d.addrs, a.length ≤ maxLen) ∧ d.token.length ≤ maxLen ∧
   -- 7. the health workload asks every member
-  (∀ w ∈ d.workloads, w.needsHealth = true → ∀ m ∈ d.members, m.health ≠ [])
+  (∀ w ∈ d.workloads, w.needsHealth = true → ∀ m ∈ d.members, m.health ≠ []) ∧
+  -- 8. a quota of its own exactly with the quota workload
+  (Workload.quota ∈ d.workloads ↔ d.cfg.quota ≠ 0)
 
 set_option synthInstance.maxSize 4096 in
 instance (d : Deployment) : Decidable d.WellFormed := by
@@ -348,7 +359,8 @@ def ServerCfg.Encodes (t : ServerCfg) (c : etcd_dist.ServerCfg) : Prop :=
   uint.Z c.snapCount = t.snapCount ∧ uint.Z c.catchUp = t.catchUp ∧ c.auth = t.auth ∧
   -- (#99 boot2, 2026-12-19) the corruption checks' periods not negative (Go's `deployment.WellFormed`,
   -- `deployment.go:417`, f8b106da6e0: `time.NewTicker` panics on a negative period)
-  0 ≤ sint.Z c.corruptCheckTime ∧ 0 ≤ sint.Z c.compactHashCheckTime
+  0 ≤ sint.Z c.corruptCheckTime ∧ 0 ≤ sint.Z c.compactHashCheckTime ∧
+  sint.Z c.quota = t.quota
 
 /-- A workload's Go value: its kind's number, and the parameters the kind has (the others any: Go
 ignores them). -/
@@ -372,6 +384,7 @@ def Workload.Encodes : Workload → etcd_dist.Workload → Prop
   | .naming, w => w.kind = W64 15
   | .mirror, w => w.kind = W64 16
   | .kube, w => w.kind = W64 22
+  | .quota, w => w.kind = W64 23
   | .health c o, w => w.kind = W64 17 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
   | .stm c o, w => w.kind = W64 20 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
   | .leasing c o, w => w.kind = W64 21 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
@@ -411,7 +424,14 @@ theorem Deployment.WellFormed.addrs {d : Deployment} (h : d.WellFormed) :
 theorem Deployment.WellFormed.checkPeriods {d : Deployment} (h : d.WellFormed) :
     0 ≤ sint.Z d.cfg.corruptCheckTime ∧ 0 ≤ sint.Z d.cfg.compactHashCheckTime := by
   obtain ⟨t, he, -⟩ := h
-  exact he.2.2.1.2.2.2.2
+  exact ⟨he.2.2.1.2.2.2.2.1, he.2.2.1.2.2.2.2.2.1⟩
+
+/-- **A well-formed deployment's quota is at most 8 GiB** (#102 item 16). -/
+theorem Deployment.WellFormed.quota_le {d : Deployment} (h : d.WellFormed) : sint.Z d.cfg.quota ≤ 8 * 2 ^ 30 := by
+  obtain ⟨t, he, hw⟩ := h
+  have hs : t.cfg.Supported := hw.2.2.2.2.2.2.2.2.2.2.2.2.1
+  rw [he.2.2.1.2.2.2.2.2.2]
+  exact_mod_cast hs.2.2.2.2.2
 
 /-- **A well-formed deployment's members** (N5): at least one and at most `maxMembers`, their names distinct,
 valid (`nameOk`) and of at most `maxNameLen` bytes. -/

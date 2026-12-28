@@ -190,6 +190,14 @@ def etcdLeaseGrantSpecOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γl
     GrpcSpecMd (GF := GF) pbLeaseGrantRequestU pbLeaseGrantResponse :=
   etcdLeaseGrantSpecOnW T E ρ γl
 
+/-- `etcdLeaseGrantSpecOn`'s caller owes the outcome at the no-space description (#89). -/
+theorem etcdLeaseGrantSpecOn_noSpace (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γl : GName) :
+    v3rpc.noSpaceOk (etcdLeaseGrantSpecOn (GF := GF) T E ρ γl) := by
+  intro md m Φ Ψe
+  unfold etcdLeaseGrantSpecOn etcdLeaseGrantSpecOnW
+  iintro ⟨#H, -⟩
+  iapply H
+
 end specsOn
 
 section specsOnHF

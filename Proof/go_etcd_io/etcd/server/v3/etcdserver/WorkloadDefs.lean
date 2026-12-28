@@ -304,7 +304,9 @@ def rqSmall (log : mvcc.Log) (rq : apply.IRRModel) : Prop :=
       ∀ o, rq.put = some o → o.key.length ≤ etcdKeyMax ∧ o.val.length ≤ etcdKeyMax
   | .deleteRange => ∀ o, rq.deleteRange = some o → apply.delOk log o
   | .range => ∀ o, rq.range = some o → log.length + 3 ≤ 2 ^ 63
-  | .txn => ∀ t, rq.txn = some t → txn.txnSmall log t ∧ t.putsLe etcdKeyMax
+  | .txn => (∀ t, rq.txn = some t → txn.txnSmall log t ∧ t.putsLe etcdKeyMax) ∧
+      -- (#89 step 3) the wire transaction's cost fits the quota's `int` (`entryPutsOk`'s)
+      apply.rqTxnFits rq
   -- (the lease-expiry plan's X6, 2026-11-04) a revocation commits its deletions at one revision;
   -- (the `lean` merge, R6, 2026-11-07) and the lessor's sort of the keys it deletes takes the state's
   -- size (`apply.rqOk`'s revocation arm, R2's `revokeSize`)
@@ -316,7 +318,7 @@ per change past its first two (`txn.soleWriter`) and fewer than `2 ^ 48` changes
 receipts' bound, `mvcc.idxCert`, under the store's `receiptBound GF ≤ 2 ^ 48`). -/
 theorem rqSmall_of_small (log : mvcc.Log) (rq : apply.IRRModel)
     (hl : log.length ≤ txn.logChanges log + 2) (hc : txn.logChanges log < 2 ^ 48)
-    (hk : apply.irrPutsLe etcdKeyMax rq) :
+    (hk : apply.irrPutsLe etcdKeyMax rq ∧ apply.rqTxnFits rq) :
     rqSmall log rq := by
   have hls : txn.LogSmall log := by unfold txn.LogSmall; omega
   have h4 : log.length + 4 ≤ 2 ^ 63 := by omega
@@ -324,10 +326,10 @@ theorem rqSmall_of_small (log : mvcc.Log) (rq : apply.IRRModel)
   split
   all_goals first
     | exact trivial
-    | (exact ⟨by unfold apply.putOk; omega, hk.1⟩)
+    | (exact ⟨by unfold apply.putOk; omega, hk.1.1⟩)
     | (intro o _; unfold apply.delOk; omega)
     | (intro o _; omega)
-    | (intro t ht; exact ⟨⟨h4, hls⟩, hk.2 t ht⟩)
+    | (exact ⟨fun t ht => ⟨⟨h4, hls⟩, hk.1.2 t ht⟩, hk.2⟩)
     | (exact ⟨by unfold apply.putOk; omega,
         by have := (txn.stateBound_stateAfter log (by omega) (by omega)).1; omega⟩)
 
@@ -413,8 +415,8 @@ theorem rqShape_of_txn [GooseExts] (rq : apply.IRRModel) (h : plainCover rq)
   rw [hk] at hs ⊢
   have hz : ∀ tw, rq.txnW = some tw → tw.wireOk := by
     unfold plainCover at h; rw [hk] at h; exact h.2.2.2
-  refine ⟨fun t ht' => ?_, hz⟩
-  exact ⟨txn.TxnPre_of log t (ht t ht') (hs t ht').1, (hs t ht').1.1, hn t ht', (hs t ht').2⟩
+  refine ⟨fun t ht' => ?_, fun tw h => ⟨hz tw h, hs.2 tw h⟩⟩
+  exact ⟨txn.TxnPre_of log t (ht t ht') (hs.1 t ht').1, (hs.1 t ht').1.1, hn t ht', (hs.1 t ht').2⟩
 
 /-- A transaction's shape at any lease mode, from its transaction's (`txn.TxnPre_of` needs only
 `txnShape`). -/
@@ -426,8 +428,8 @@ theorem rqShape_txnL [GooseExts] (lm : lease.Mode) (rq : apply.IRRModel) (hk : a
   unfold rqSmall at hs
   unfold apply.rqOk
   rw [hk] at hs ⊢
-  refine ⟨fun t ht' => ?_, hz⟩
-  exact ⟨txn.TxnPre_of log t (ht t ht') (hs t ht').1, (hs t ht').1.1, hn t ht', (hs t ht').2⟩
+  refine ⟨fun t ht' => ?_, fun tw h => ⟨hz tw h, hs.2 tw h⟩⟩
+  exact ⟨txn.TxnPre_of log t (ht t ht') (hs.1 t ht').1, (hs.1 t ht').1.1, hn t ht', (hs.1 t ht').2⟩
 
 end EtcdGrove
 end Perennial

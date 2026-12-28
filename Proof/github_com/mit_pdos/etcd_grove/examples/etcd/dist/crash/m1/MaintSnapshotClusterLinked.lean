@@ -83,10 +83,9 @@ theorem clusterStartDCC_maint_snapshot [GoGlobalContext] [lctx : GoLocalContext]
       intro th rb
       exact Serve_dist.specAtMember_snapshot (hG := ⟨G, atCtx L⟩) kf c lm m.client (memberIdD d i)
         hs.1.2.2.2.2.2.1 (snapshotEligible_of_start d Hd c.γ id hids hid)
-        digest (hashState L) (hNew L) hdigest
-        (fun s E ρ hau _ _ => alarmListGet reqPropOk_alarmGet0 s E ρ hau)) hCL
+        digest (hashState L) (hNew L) hdigest) hCL
   iintro #Hreg Hkvf Hs
-  imod hcs $$ Hreg Hkvf Hs with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
+  imod hcs $$ Hreg Hkvf Hs with ⟨%c, %Hc, #Hcf, Hetcd, -, #Hcs, #Hsl, %Hwp, Hfirst⟩
   imodintro
   iexists c, (fun i => Robust.memberPcViewAt (GF := etcdDistGF)
     (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i)) c d boot i (kf (memberIdD d i))

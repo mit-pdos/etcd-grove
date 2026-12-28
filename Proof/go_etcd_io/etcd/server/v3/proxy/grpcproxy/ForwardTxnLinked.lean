@@ -79,7 +79,7 @@ theorem txnServiceCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt c
     (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True))
     (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True))
     (fun _ => iprop(True)) (fun _ => iprop(True))
-    back (txnForwardAnswer t Φ) (fun _ => iprop(True)) W) $$ [Ht Hatt]
+    back (txnForwardAnswer t Φ) (fun _ => iprop(True)) W (fun _ => iprop(True))) $$ [Ht Hatt]
   · simp only [h4, ↓reduceIte]
     iframe Hclient Ht Hobj Hom Hok Hce Hfull
     isplitr

@@ -545,6 +545,14 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ConnectRetry_unfold : FuncUnfold ConnectRetry [] ConnectRetry.impl
   NodeMain_unfold : FuncUnfold NodeMain [] NodeMain.impl
   reportAll_unfold : FuncUnfold reportAll [] reportAll.impl
+  RunQuota_unfold : FuncUnfold RunQuota [] RunQuota.impl
+  quotaRefused_unfold : FuncUnfold quotaRefused [] quotaRefused.impl
+  quotaPut_unfold : FuncUnfold quotaPut [] quotaPut.impl
+  quotaTxn_unfold : FuncUnfold quotaTxn [] quotaTxn.impl
+  quotaAlarms_unfold : FuncUnfold quotaAlarms [] quotaAlarms.impl
+  quotaRead_unfold : FuncUnfold quotaRead [] quotaRead.impl
+  quotaFree_unfold : FuncUnfold quotaFree [] quotaFree.impl
+  quotaAllowed_unfold : FuncUnfold quotaAllowed [] quotaAllowed.impl
   RunRecipes_unfold : FuncUnfold RunRecipes [] RunRecipes.impl
   RunSTM_unfold : FuncUnfold RunSTM [] RunSTM.impl
   stmKey_unfold : FuncUnfold stmKey [] stmKey.impl
@@ -602,8 +610,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_grpc_resolver_Assumption : _root_.Perennial.google_golang_org.grpc.resolver.Assumptions
   import_enc_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Assumptions
   import_remote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions
-  import_recipecheck_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipecheck.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
+  import_recipecheck_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipecheck.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_cache_Assumption : _root_.Perennial.go_etcd_io.etcd.cache.v3.Assumptions
   import_lintest_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assumptions
@@ -742,6 +750,14 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.ConnectRetry_unfold
   Assumptions.NodeMain_unfold
   Assumptions.reportAll_unfold
+  Assumptions.RunQuota_unfold
+  Assumptions.quotaRefused_unfold
+  Assumptions.quotaPut_unfold
+  Assumptions.quotaTxn_unfold
+  Assumptions.quotaAlarms_unfold
+  Assumptions.quotaRead_unfold
+  Assumptions.quotaFree_unfold
+  Assumptions.quotaAllowed_unfold
   Assumptions.RunRecipes_unfold
   Assumptions.RunSTM_unfold
   Assumptions.stmKey_unfold
@@ -799,8 +815,8 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.import_grpc_resolver_Assumption
   Assumptions.import_enc_Assumption
   Assumptions.import_remote_Assumption
-  Assumptions.import_recipecheck_Assumption
   Assumptions.import_errors_Assumption
+  Assumptions.import_recipecheck_Assumption
   Assumptions.import_fmt_Assumption
   Assumptions.import_cache_Assumption
   Assumptions.import_lintest_Assumption

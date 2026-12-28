@@ -64,7 +64,10 @@ monitor never panics, and says nothing of the server's WAL, but where the storag
 - `wal.MinimalEtcdVersion` still panics on an entry with a `DowngradeVersionTest` whose version does not parse. By reading, no client
   request leads to one: nothing in the server sets that field, only a peer or a test could.
 
-Both are out of reach once the proof shows that the storage version never goes down (#102 item 11, not on `lean` yet).
+Both are out of reach since the proof shows that the storage version never goes down (`EtcdServer.monitorStorageVersion` proved over its
+body, 2026-12-22, #102 item 11 stage 2; the axiom is gone): the cluster version is 3.0 or the server's major.minor (`apply.clusterMMOk`), and
+the stored version has patch 0 (`storageVersionOk`, the backend's invariant). The premise of `schema.UnsafeMigrate.spec` that excludes the
+call to `MinimalEtcdVersion` is where the proof records it. A workload that really downgrades would reach the call.
 
 ## Fix
 

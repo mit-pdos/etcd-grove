@@ -60,8 +60,7 @@ deployments, refuses malformed ones, and the real path runs.
   processes, no listener, no connection) is `Robust`'s own;
 - *bootstrap's log*, `BootFacts d.cluster boot` (pure): the node API's bootstrap log of the peers and
   contexts Go computes from the cluster;
-- *environment and workload*, `EtcdEnv d.cluster`: opaque propositions about the run (`backendUnderQuota`,
-  `grpcRepliesFit`, ...); here their workload is the k8s workloads' writes and replies;
+- *environment and workload*, `EtcdEnv d.cluster`: opaque propositions about the run (`grpcRepliesFit`, ...); here their workload is the k8s workloads' writes and replies;
 - *initial-state assumptions* (plain conditions on each machine's initial state, written in the
   statement): *`ETCD_VERIFY` unset or empty on every member*, `HEnv`, and gRPC's binary logging off on every machine,
   `Hbinlog` (`GRPC_BINARY_LOG_FILTER` empty), each over the machine's environment `(extLocal Fs.fsExt σ.world).env`

@@ -45,6 +45,8 @@ theorem revoke_empty_log (γk : KVNames) (A : List EntryModel) (m : EntryModel)
   rw [kvFold_snoc_mask]
   split
   · rfl
+  rw [capEntry_of_dec _ _ hdec
+    (by simp [apply.cappedRefuses, apply.cappedRejectsRq, apply.cappedRejects, hk.1])]
   unfold kvEntryOn
   simp only [ht, hdec, ↓reduceIte, hk.2.1, Bool.false_eq_true,
     false_and, hk.1, adminDispatchKind, and_false]

@@ -168,7 +168,9 @@ theorem configOf_argsOk {d : Deployment} (Hd : d.WellFormed) {m : Member} (hm : 
       have h1 : sint.Z d.cfg.retention = p := henc.2.1
       have h2 : 10 ≤ p := hcomp.1
       exact ⟨by omega, fun _ => .inr henc.1⟩
-  exact ⟨{ peer := addrOk_ipv4HostPort hp, client := addrOk_ipv4HostPort hc, health := .inl rfl, corrupt := hck.1, mode := hmode.2 }, hmode.1⟩
+  have hq : sint.Z d.cfg.quota = t.cfg.quota := he.2.2.1.2.2.2.2.2.2
+  have hq0 : 0 ≤ sint.Z d.cfg.quota := by omega
+  exact ⟨{ peer := addrOk_ipv4HostPort hp, client := addrOk_ipv4HostPort hc, health := .inl rfl, corrupt := hck.1, quota := hq0, mode := hmode.2 }, hmode.1⟩
 
 /-- What the proof picks for the deployment's command line. -/
 abbrev memberPick (d : Deployment) : StartPick :=

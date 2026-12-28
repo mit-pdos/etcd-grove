@@ -52,6 +52,7 @@ theorem etcdmain.config.parse.wp_proof
     (wp_StringSet : flag.stringValue.Set.spec (GF := GF) (hG := hG))
     (wp_UintSet : flag.uintValue.Set.spec (GF := GF) (hG := hG))
     (wp_Uint64Set : flag.uint64Value.Set.spec (GF := GF) (hG := hG))
+    (wp_Int64Set : flag.int64Value.Set.spec (GF := GF) (hG := hG))
     (wp_DurationSet : flag.durationValue.Set.spec (GF := GF) (hG := hG))
     (wp_URLsSet : flags.UniqueURLs.Set.spec (GF := GF) (hG := hG))
     (wp_SelSet : flags.SelectiveStringValue.Set.spec (GF := GF) (hG := hG))
@@ -88,7 +89,7 @@ theorem etcdmain.config.parse.wp_proof
       iintro !> %i %a %ha
       rw [List.getElem?_map, Option.map_eq_some_iff] at ha
       obtain ⟨b, hb, rfl⟩ := ha
-      ihave ⟨%v, %hv, #Hset⟩ := etcdmain.MainArg_set wp_BoolSet wp_StringSet wp_UintSet wp_Uint64Set wp_DurationSet
+      ihave ⟨%v, %hv, #Hset⟩ := etcdmain.MainArg_set wp_BoolSet wp_StringSet wp_UintSet wp_Uint64Set wp_Int64Set wp_DurationSet
         wp_URLsSet wp_SelSet wp_GateSet p r0 l m (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) (args.take i))
         (etcdmain.gatesKnown_args _ (by intro k h; simp [etcdmain.mainSt0] at h) fun a ha => hargs a (List.mem_of_mem_take ha)) b
         (hargs b (List.mem_of_getElem? hb)) $$ []

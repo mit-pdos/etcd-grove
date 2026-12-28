@@ -15,7 +15,8 @@ and the header (`hdr`). The reads are separate calls, each atomic at most on its
 - `Leader` (`uint64(ms.rg.Leader())`, `maintenance.go:276`): some value `s.Leader()` returned (one atomic
   load of `s.lead`); no claim that it is (still) the leader;
 - `RaftIndex`, `RaftAppliedIndex`, `RaftTerm`, `DbSize`, `DbSizeInUse`, `DbSizeQuota`, `StorageVersion`,
-  `DowngradeInfo`, `Errors`: whatever the calls returned (the spec states nothing of them);
+  `Errors`: whatever the calls returned (the spec states nothing of them);
+- `DowngradeInfo` (`ms.vs.GetDowngradeInfo()`): absent, or not enabled (#102 item 10, 2026-12-22: the callee's fact);
 - `IsLearner` (`ms.cs.IsLearner()`, `maintenance.go:282`): a value of which the callee's fact `L` holds
   (`EtcdServer.IsLearner.spec`: the local member's learner flag in the cluster's membership at the read).
 
@@ -98,7 +99,7 @@ instance v3rpc.alarmStrOk_persistent (p : Loc) : Persistent (v3rpc.alarmStrOk (G
 `P`** (persistent): `CommittedIndex`, `AppliedIndex` (some index), `Backend` (the real backend, whose sizes
 can be read), `IsLearner` (a value satisfying `L`), `Config` (some configuration), the adapter's
 `GetStorageVersion` (nil, or a read-only version) and `GetDowngradeInfo` (nil, or an owned
-`DowngradeInfo`), and `Alarms` (a slice of alarm members whose `String()` returns). -/
+`DowngradeInfo`, not enabled), and `Alarms` (a slice of alarm members whose `String()` returns). -/
 def v3rpc.statusCallee (s va : Loc) (L : Bool → Prop) (P : IProp GF) : IProp GF :=
   iprop({{ P }} (App (Val (srvM s go!"CommittedIndex")) (Val #())) {{ (v : w64), RET #v; P }} ∗
     {{ P }} (App (Val (srvM s go!"AppliedIndex")) (Val #())) {{ (v : w64), RET #v; P }} ∗
@@ -116,7 +117,8 @@ def v3rpc.statusCallee (s va : Loc) (L : Bool → Prop) (P : IProp GF) : IProp G
     {{ P }} (App (Val (va @!! go.GoType.PointerType serverVersionAdapter.ty @!! go!"GetDowngradeInfo"))
         (Val #()))
       {{ (d : Loc), RET #d; P ∗
-          (⌜d = null⌝ ∨ ∃ (tv : GoString) (en : Bool), d ↦ go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo.mk tv en) }} ∗
+          (⌜d = null⌝ ∨ ∃ (tv : GoString) (en : Bool), d ↦ go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo.mk tv en ∗
+            ⌜en = false⌝) }} ∗
     {{ P }} (App (Val (srvM s go!"Alarms")) (Val #()))
       {{ (sl : GoSlice), RET #sl; P ∗ ∃ (ps : List Loc) (dq : DFrac), sl ↦*{dq} ps ∗
           [∗list] p ∈ ps, v3rpc.alarmStrOk p }})
@@ -128,7 +130,7 @@ instance v3rpc.statusCallee_persistent (s va : Loc) (L : Bool → Prop) (P : IPr
 /-- **`ms.Status(ctx, r)`** (`maintenance.go:270-305`), with the receiver's fields (`maintStatusFields`), its
 header `hdr` (`hdrIs`, with its revision resource `A.revR`) and the server's calls as callees under `P`
 (`statusCallee`): `(resp, nil)`, `resp` a frozen `StatusResponse` whose header holds the header's cluster and
-member ids and whose `IsLearner` satisfies `L`. -/
+member ids and whose `IsLearner` satisfies `L`, and whose `DowngradeInfo` is absent or not enabled. -/
 abbrev v3rpc.maintenanceServer.Status.spec : Prop :=
   ∀ (ms s va : Loc) (A : v3rpc.KVAns GF) (cid mid : w64) (L : Bool → Prop) (ctx : GoInterface)
     (r : Loc) (P : IProp GF),
@@ -141,7 +143,8 @@ abbrev v3rpc.maintenanceServer.Status.spec : Prop :=
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         A.revR ∗ P ∗ ⌜err = GoInterface.nil⌝ ∗
         ∃ c : StatusRespC, statusRespRoC resp c ∗
-          ⌜(∃ h, c.header = some h ∧ h.clusterId = cid ∧ h.memberId = mid) ∧ L c.isLearner⌝ }}
+          ⌜(∃ h, c.header = some h ∧ h.clusterId = cid ∧ h.memberId = mid) ∧ L c.isLearner ∧
+            ∀ di, c.downgradeInfo = some di → di.enabled = false⌝ }}
 
 end spec
 end EtcdGrove

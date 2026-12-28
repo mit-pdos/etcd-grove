@@ -388,12 +388,12 @@ local macro "piro_tail" : tactic => `(tactic| (
           · -- (no-mode N3 m5a) at the auth setting `false`: the one result `resultΨOn`, the model's log `kvModel`
             rw [resultΨM_true]
             iunfold resultΨOn at Hres
-            icases Hres with ⟨%ar, %lb, %st, %ltw, %cl, %Hx, HTr, Hri, #HeW⟩
+            icases Hres with ⟨%ar, %lb, %st, %ltw, %alw, %cl, %Hx, HTr, Hri, #HeW⟩
             subst Hx
             wp_auto_lc 3
             iunfold entryWitOn at HeW
             icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA, #HleasePub, #HkvPub⟩
-            obtain ⟨hlk, het, hdecw, hidw, hlbw, hclw⟩ := Hew
+            obtain ⟨hlk, het, hdecw, hidw, hlbw, halw, hclw⟩ := Hew
             have hidd : idw = id := by rw [Hidrq] at hidw; cases hidw; rfl
             subst hidd
             ihave %Hdd := idClaimAny_agree ρ.ids idw ew.data bs γw γf $$ Hclw Hclaim
@@ -441,11 +441,12 @@ local macro "piro_tail" : tactic => `(tactic| (
             iexists y, y', out
             have heqT : (kvLeases ρ.kv (Lw.take mw)).ids = ltw.ids := by
               unfold kvLeases; rw [hlbw]
-            rw [heqT]
+            rw [heqT, halw]
             iframe Hr1 Hr2 Hr3 Hr4 Hr5 Hg Hv
             isplitr
             · ipureintro
-              refine ⟨by rw [hclw]; exact Hst.1, Hst.2.1, Hst.2.2.2.1, st, ltw, ?_, by rw [Hst.2.2.1]; exact Hst.2.2.2.2⟩
+              refine ⟨by rw [hclw]; exact Hst.1, Hst.2.1, Hst.2.2.2.1, st, ltw, ?_, by rw [Hst.2.2.1]; exact Hst.2.2.2.2.1,
+                fun hc => Hst.2.2.2.2.2 (by rw [← halw]; exact hc.1) hc.2⟩
               rw [Hst.2.2.1]; exact hlbw
             isplitr
             · ipureintro; exact Hao
@@ -463,12 +464,12 @@ local macro "piro_tail" : tactic => `(tactic| (
           · -- the mode on: `resultΨOn`, the mode-`on` model and the auth layer's verdict
             rw [resultΨM_true]
             iunfold resultΨOn at Hres
-            icases Hres with ⟨%ar, %lb, %st, %ltw, %cl, %Hx, HTr, Hri, #HeW⟩
+            icases Hres with ⟨%ar, %lb, %st, %ltw, %alw, %cl, %Hx, HTr, Hri, #HeW⟩
             subst Hx
             wp_auto_lc 3
             iunfold entryWitOn at HeW
             icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA, #HleasePub, #HkvPub⟩
-            obtain ⟨hlk, het, hdecw, hidw, hlbw, hclw⟩ := Hew
+            obtain ⟨hlk, het, hdecw, hidw, hlbw, halw, hclw⟩ := Hew
             have hidd : idw = id := by rw [Hidrq] at hidw; cases hidw; rfl
             subst hidd
             ihave %Hdd := idClaimAny_agree ρ.ids idw ew.data bs γw γf $$ Hclw Hclaim
@@ -517,11 +518,12 @@ local macro "piro_tail" : tactic => `(tactic| (
             iexists y, y', out
             have heqT : (kvLeases ρ.kv (Lw.take mw)).ids = ltw.ids := by
               unfold kvLeases; rw [hlbw]
-            rw [heqT]
+            rw [heqT, halw]
             iframe Hr1 Hr2 Hr3 Hr4 Hr5 Hg Hv
             isplitr
             · ipureintro
-              refine ⟨by rw [hclw]; exact Hst.1, Hst.2.1, Hst.2.2.2.1, st, ltw, ?_, by rw [Hst.2.2.1]; exact Hst.2.2.2.2⟩
+              refine ⟨by rw [hclw]; exact Hst.1, Hst.2.1, Hst.2.2.2.1, st, ltw, ?_, by rw [Hst.2.2.1]; exact Hst.2.2.2.2.1,
+                fun hc => Hst.2.2.2.2.2 (by rw [← halw]; exact hc.1) hc.2⟩
               rw [Hst.2.2.1]; exact hlbw
             isplitr
             · ipureintro; exact Hao

@@ -76,7 +76,7 @@ theorem kvInvOn_commit_granted (γk : KVNames) (L : List EntryModel)
     (hg : apply.authKVKind (apply.dispatchKind rq) = true →
       kvGrantedL (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).1
         (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γk L))) rq)
-    (hc0 : rq.leaseRevokeClaim = W64 0) :
+    (hc0 : rq.leaseRevokeClaim = W64 0) (hcap : capEntry γk.c0 (kvAlarms γk.c0 L) e = e) :
     ⊢ ghostVar (GF := GF) γk.st (1 : Qp).half
         (kvStateOf (kvModel γk L) (kvLeases γk L)) -∗ etcdKV γk σ ==∗
       ⌜σ = kvStateOf (kvModel γk L) (kvLeases γk L)⌝ ∗
@@ -89,7 +89,7 @@ theorem kvInvOn_commit_granted (γk : KVNames) (L : List EntryModel)
   have hg' : apply.authKVKind (apply.dispatchKind rq) = true →
       kvGrantedL (kvFold γk L).1 (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γk L))) rq := by
     have hf : (kvFold γk L).1 = (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).1 := by
-      unfold kvFold claimMask; exact kvRaftOfOn_claimMaskFrom_fst _ _ _ _ _ _ rfl
+      unfold kvFold; exact kvRaftOfOn_kvMask_fst _ _ _ _ _ rfl
     rw [hf]; exact hg
   have hst : kvStateOf (kvModel γk (L ++ [e])) (kvLeases γk (L ++ [e])) =
       kvReqStep rq (kvStateOf (kvModel γk L) (kvLeases γk L)) := by
@@ -100,7 +100,7 @@ theorem kvInvOn_commit_granted (γk : KVNames) (L : List EntryModel)
       rw [hdec] at hd'
       cases hd'
       exact hc' hc0
-    exact kvModelOn_snoc_granted γk L e rq hch h0 ht hd hdec hidx hna hg' hs
+    exact kvModelOn_snoc_granted γk L e rq hch h0 ht hd hdec hidx hna hg' hs hcap
   imod ghostVar_update_halves (kvReqStep rq σ) γk.st _ _ $$ Hσ Hc with ⟨Hσ, Hc⟩
   imodintro
   isplitr

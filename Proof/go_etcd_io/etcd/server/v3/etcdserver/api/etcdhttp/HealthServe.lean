@@ -105,7 +105,7 @@ theorem etcdhttp.healthSrv_of_read (hAlarms : EtcdServer.Alarms.spec (GF := GF) 
   iunfold etcdhttp.healthSrv
   iframe Hrd
   isplitr
-  · iapply (etcdhttp.srvAlarmsP_none_of_read hAlarms ρ.kv.au s E γr)
+  · iapply (etcdhttp.srvAlarmsP_clean_of_read hAlarms ρ.kv.au s E γr)
     iframe #
   isplitr
   · ihave #H := (isServerReqM_split ρ.kv.au s E ρ).1 $$ Hq

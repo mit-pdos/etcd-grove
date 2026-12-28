@@ -639,7 +639,7 @@ theorem bootstrapBackend.wp_proofFirstFreshWriterErr (Er : GoInterface → IProp
     iunfold storage.openPreRGH
     iframe Hfg Hvoff Hzlg
     isplitr
-    · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
+    · ipureintro; exact ⟨hdbo, hcfg.1, bootP_WfAt hWf hm0 (bkImage.svKeyOk_of_preImage hpre), rfl, hdd⟩
     isplitr; · iExactEq HhkR; rfl
     iintro %i0 %γ ⟨Hhk, Hhkc, Hbf⟩
     ihave #HmSP := bootstrapBackend.metaSnap.rowsAtG_TM hMS TM γ0 hγrd Lk

@@ -113,6 +113,9 @@ theorem leaseEnts_active_at [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (�
     ihave #Hlms := client.etcd_leaseGrantMethodsOkAt G pl ql s A lcid lmid E ρ γr il im iu
         hA hau hNx rfl $$ []
     · iframe #
+      iapply client.quotaRaiseOk_kvSlot s E ρ γr
+      iframe #
+      iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
     ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
         (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
         (client.etcdLeaseGrantMethodsAt G ql E γr) $$ []
@@ -168,6 +171,9 @@ theorem leaseEnts_active_at [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (�
     ihave #Hlms := client.etcd_leaseGrantLiveMethodsOkAt G pl ql s A lcid lmid E ρ γr il im iu
         hA hau hNx rfl $$ []
     · iframe #
+      iapply client.quotaRaiseOk_kvSlot s E ρ γr
+      iframe #
+      iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
     ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
         (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
         (client.etcdLeaseGrantLiveMethodsAt G ql s E γr) $$ []
@@ -203,6 +209,9 @@ theorem leaseEnts_active_at [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (�
       ihave #Hlms := client.etcd_leaseGrantLiveMethodsOkAt G pl ql s A lcid lmid E ρ γr il im iu
           hA hau hNx rfl $$ []
       · iframe #
+        iapply client.quotaRaiseOk_kvSlot s E ρ γr
+        iframe #
+        iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
       ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
           (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
           (client.etcdLeaseGrantLiveMethodsAt G ql s E γr) $$ []

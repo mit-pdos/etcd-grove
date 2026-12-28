@@ -16,16 +16,17 @@ whose latest state `st'` is a successor of the model's (`adminStateR rq st st'`)
 same value, the KV log and chain kept (`applyStep_admin_keep`).
 
 E3o: any `v3` (a replayed entry, `v3` false, changes nothing: the authority comes back at the same
-history), and with `v3` the result `nil` or its error not `ErrNoSpace`'s
-(`applyResultIs_notNoSpaceAdmin`, read off the admin outcome before it is consumed), for
-`applyEntryNormal`'s NOSPACE branch.
+history).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyNormalOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StoreLatest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyFnAdminL
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NoSpaceDeadAdminOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVModel
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.UberLemmas
+public import Spec.errors.Is
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthDerive
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyRec
 
 @[expose] public section
@@ -72,7 +73,7 @@ abbrev adminEntryOn.spec : Prop :=
         ⌜apply.irrDecodeLe m.data rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
           apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48 ∧
           (apply.needAdminPermission rq = true → AG) ∧ (apply.needAdminPermission rq = true → BLf = apply.noRd)⌝ ∗
-        ⌜x.chain = apply.baseChain E.authOn⌝ ∗
+        ⌜x.chain = apply.baseChain E.authOn ∨ x.chain = .capped (apply.baseChain E.authOn)⌝ ∗
         (auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗ ⌜hs.getLast? = some st⌝) ∗
         auth.authWHeld γa T ∗ auth.tpAdmin stl (.on γa) ∗
         roLendsAuthBe E.RO stl bel ∗ E.RO rs ∗ ⧗ 1 ∗ apply.adminWTs E ∗ (if v3 then apply.adminExtraG E γa rq hs Pre else iprop(True)) }}
@@ -84,10 +85,6 @@ abbrev adminEntryOn.spec : Prop :=
           ⌜apply.applyStep rq v3 x x' out ∧ x'.log = x.log ∧ x'.chain = x.chain⌝ ∗
           apply.applyResultIs rq v3 x.log ar out ∗ (⌜out.waived = false⌝ ∨ G ot id) ∗
           apply.adminRejErr ar out ∗
-          (if v3 then iprop(⌜ar = null⌝ ∨ ∃ err : GoInterface,
-              structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
-              notNoSpaceErr err)
-           else iprop(True)) ∗
           E.RO rs ∗ auth.authWHeld γa T ∗ auth.tpAdmin stl (.on γa) ∗
           ∃ (hs' : List auth.AuthState) (st' : auth.AuthState),
             auth.authOwnFu γa hs' ∗ auth.tieRes stl (.on γa) hs' ∗
@@ -185,10 +182,6 @@ theorem adminEntryOn.finish (ua : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (
           ⌜apply.applyStep rq v3 x x' out ∧ x'.log = x.log ∧ x'.chain = x.chain⌝ ∗
           apply.applyResultIs rq v3 x.log ar out ∗ (⌜out.waived = false⌝ ∨ G ot id) ∗
           apply.adminRejErr ar out ∗
-          (if v3 then iprop(⌜ar = null⌝ ∨ ∃ err : GoInterface,
-              structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
-              notNoSpaceErr err)
-           else iprop(True)) ∗
           E.RO rs ∗ auth.authWHeld γa T ∗ auth.tpAdmin stl (.on γa) ∗
           ∃ (hs' : List auth.AuthState) (st' : auth.AuthState),
             auth.authOwnFu γa hs' ∗ auth.tieRes stl (.on γa) hs' ∗
@@ -255,11 +248,6 @@ theorem adminEntryOn.finish (ua : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (
     · iapply (apply.cPost_mono _ _ _ _ _ (fun _ => rfl)) $$ HPP
     isplitl <;> itrivial
   | true =>
-    -- the result's error is not `ErrNoSpace`'s, read off the outcome before it is consumed
-    ihave ⟨Hres, Hout, #Hnn⟩ := applyResultIs_notNoSpaceAdmin
-      (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h)) γa (.on γa) hs rq
-      x.log ar k out Hadm $$ [] Hres Hout HRE
-    · iframe Pauth Hev
     have hrj := Hlat.1
     have hps := Hlat.2
     rw [hM] at hrj hps
@@ -272,7 +260,7 @@ theorem adminEntryOn.finish (ua : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (
         have h := Hadm; unfold apply.adminKindOk at h; rw [hka] at h; exact h.1
       icases Hown with ⟨Hfu, Htie⟩
       simp only [↓reduceIte] at *
-      iframe HRD Htt Hrt Hok Htr Hkv Hres Hwv HRE HRO HT Htp Hnn
+      iframe HRD Htt Hrt Hok Htr Hkv Hres Hwv HRE HRO HT Htp
       isplitr
       · ipureintro; exact Hid'
       isplitr
@@ -291,7 +279,7 @@ theorem adminEntryOn.finish (ua : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (
       hn Hadm hrj (fun o b h => hps o b h) hout $$ Hout
     icases Hown with ⟨Hfu, Htie⟩
     simp only [↓reduceIte] at *
-    iframe HRD Htt Hrt Hok Htr Hkv Hres Hwv HRE HRO HT Htp Hnn
+    iframe HRD Htt Hrt Hok Htr Hkv Hres Hwv HRE HRO HT Htp
     isplitr
     · ipureintro; exact Hid'
     isplitr

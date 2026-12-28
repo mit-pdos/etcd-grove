@@ -233,12 +233,12 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 namespace MemberDir
 
-/-- **The environment** (§2.9): `Hpkg`, `Hcci`, `Hvoff`, `Hbuq` (`Haufit` gone with `authRecordsFit`, #89), `Hdisk` and the two
+/-- **The environment** (§2.9): `Hpkg`, `Hcci`, `Hvoff`, `Hdisk` and the two
 bound premises. -/
 def envOk : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ context.isClosedchanInit ∗
     ⌜EtcdVerifyOff (GF := GF) ∧ threadBound GF ≤ backend.rdPoolN ∧ receiptBound GF ≤ 2 ^ 48 ∧
-      apply.backendUnderQuota ∧ storage.diskOk⌝)
+      storage.diskOk⌝)
 
 /-- **The configuration's well-formedness** (§3, with `ρ`: M0 decision 5): the configuration's own fields, the
 modes, the deployment's ties but `bootGo`'s (which stay in `bootContract` until M2), the names' ties (§2.2), the write

@@ -31,7 +31,7 @@ theorem apply.uberApplier.restoreAlarms.wp_proof
     (hCap : apply.newApplierV3Capped.spec (GF := GF) (hG := hG))
     (hCor : apply.newApplierV3Corrupt.spec (GF := GF) (hG := hG)) :
     apply.uberApplier.restoreAlarms.spec (GF := GF) (hG := hG) := by
-  intro p ast base a T z
+  intro p ast base a T S
   wp_start as ⟨#Has, #HGet, HT, #Hbs, Ha⟩
   iunfold apply.alarmGetIs at HGet
   wp_auto
@@ -47,24 +47,26 @@ theorem apply.uberApplier.restoreAlarms.wp_proof
   inext
   iintro %s2 ⟨HT, %Hg2⟩
   (try wp_auto)
+  have hns : alarmHas S alarmTyNoSpace = decide (0 < sint.Z s1.len) :=
+    apply.alarmHas_of_get S _ (by decide) s1 Hg1
+  have hcr : alarmHas S alarmTyCorrupt = decide (0 < sint.Z s2.len) :=
+    apply.alarmHas_of_get S _ (by decide) s2 Hg2
+  rw [hns, hcr]
   wp_if_destruct
   · -- a `NOSPACE` alarm: capped
-    have hz : z = false := by
-      cases z
-      · rfl
-      · exfalso; have := Hg1 rfl; rw [this] at Hif; simp at Hif
-    subst hz
+    have e1 : decide (0 < sint.Z s1.len) = true := decide_eq_true (by revert Hif; word)
+    rw [e1]
     wp_apply (hCap base) $$ [] as %a1 ⟨#Hk1, #Ha1⟩
     (try wp_auto)
     wp_if_destruct
-    · wp_apply (hCor a1) $$ [] as %a2 ⟨#Hk2, #Ha2⟩
+    · have e2 : decide (0 < sint.Z s2.len) = true := decide_eq_true (by revert Hif; word)
+      rw [e2]
+      wp_apply (hCor a1) $$ [] as %a2 ⟨#Hk2, #Ha2⟩
       (try wp_auto)
       iapply HΦ
       iframe HT
-      iexists true, true, _
+      iexists _
       iframe
-      isplitr
-      · ipureintro; intro h; cases h
       isplitr
       · iintro !> %E %Ch #Hb
         simp only [apply.alarmChain, ↓reduceIte]
@@ -77,12 +79,12 @@ theorem apply.uberApplier.restoreAlarms.wp_proof
       iexists a2
       iframe Hk2
       ipureintro; rfl
-    · iapply HΦ
+    · have e2 : decide (0 < sint.Z s2.len) = false := decide_eq_false (by revert Hif; word)
+      rw [e2]
+      iapply HΦ
       iframe HT
-      iexists true, false, _
+      iexists _
       iframe
-      isplitr
-      · ipureintro; intro h; cases h
       isplitr
       · iintro !> %E %Ch #Hb
         simp only [apply.alarmChain, ↓reduceIte, Bool.false_eq_true]
@@ -93,21 +95,18 @@ theorem apply.uberApplier.restoreAlarms.wp_proof
       isplitr
       · iexact Hk1
       ipureintro; simp
-  · (try wp_auto)
+  · have e1 : decide (0 < sint.Z s1.len) = false := decide_eq_false (by revert Hif; word)
+    rw [e1]
+    (try wp_auto)
     wp_if_destruct
-    · have hz : z = false := by
-        cases z
-        · rfl
-        · exfalso; have := Hg2 rfl; rw [this] at Hif; simp at Hif
-      subst hz
+    · have e2 : decide (0 < sint.Z s2.len) = true := decide_eq_true (by revert Hif; word)
+      rw [e2]
       wp_apply (hCor base) $$ [] as %a2 ⟨#Hk2, #Ha2⟩
       (try wp_auto)
       iapply HΦ
       iframe HT
-      iexists false, true, _
+      iexists _
       iframe
-      isplitr
-      · ipureintro; intro h; cases h
       isplitr
       · iintro !> %E %Ch #Hb
         simp only [apply.alarmChain, ↓reduceIte, Bool.false_eq_true]
@@ -120,12 +119,12 @@ theorem apply.uberApplier.restoreAlarms.wp_proof
       iexists a2
       iframe Hk2
       ipureintro; rfl
-    · iapply HΦ
+    · have e2 : decide (0 < sint.Z s2.len) = false := decide_eq_false (by revert Hif; word)
+      rw [e2]
+      iapply HΦ
       iframe HT
-      iexists false, false, _
+      iexists _
       iframe
-      isplitr
-      · ipureintro; intro _; exact ⟨rfl, rfl⟩
       isplitr
       · iintro !> %E %Ch #Hb
         simp only [apply.alarmChain, ↓reduceIte, Bool.false_eq_true]

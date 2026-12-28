@@ -34,7 +34,7 @@ theorem kVClient.DeleteRange.wp_proofFor (fwd : Bool)
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
     (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
     kVClient.DeleteRange.specFor (GF := GF) (hG := hG) fwd := by
-  intro kc conn addr Spec Q ctx om cd inp req k e opts vs
+  intro kc conn addr Spec Q ctx om cd inp req k e opts vs Ψe
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hin, #Hk, #He, #Hopts, #Hok, %Hsz⟩
   wp_auto
   wp_apply wp_StaticMethod as %sm ⟨#Hsm, %Hsms⟩
@@ -53,7 +53,7 @@ theorem kVClient.DeleteRange.wp_proofFor (fwd : Bool)
   imod pbDeleteRangeRequestU_send_intro (GF := GF) inp req k e Hsz.1 Hsz.2 $$ [Hin] with Hsend
   · iframe Hin Hk He
   ihave Hblank := pbDeleteRangeResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.KV/DeleteRange" pbDeleteRangeRequestT pbDeleteRangeResponseT pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg Spec (deleteReqOp req k e) Q ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.KV/DeleteRange" pbDeleteRangeRequestT pbDeleteRangeResponseT pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg Spec (deleteReqOp req k e) Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbDeleteRangeRequestT, pbDeleteRangeResponseT] at hI
   rw [show (pbDeleteRangeRequestU (GF := GF)).ty = etcdserverpb.DeleteRangeRequest.ty from rfl,
@@ -65,7 +65,7 @@ theorem kVClient.DeleteRange.wp_proofFor (fwd : Bool)
     ipureintro; exact Hsz.2
   iintro %err ⟨Hlt, Hin', Hres⟩
   ihave Hin' := pbDeleteRangeRequestU_send_own inp _ $$ Hin'
-  icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse⟩)
+  icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse, #Hcl, Heo⟩)
   · subst Herr
     imod pbDeleteRangeResponse_recv_for (GF := GF) fwd «$r0_ptr» m' $$ [Hm Ho] with Hm
     · iframe
@@ -73,12 +73,14 @@ theorem kVClient.DeleteRange.wp_proofFor (fwd : Bool)
     iapply HΦ
     iframe Hlt
     iframe
-    unfold deleteCallOutFor
-    ileft
-    isplitl []
-    · ipureintro; rfl
-    iexists m'
-    iframe
+    isplitl
+    · unfold deleteCallOutFor
+      ileft
+      isplitl []
+      · ipureintro; rfl
+      iexists m'
+      iframe
+    · iintro %h; exact absurd rfl h
   · obtain ⟨Hne, Hce⟩ := Herr
     cases err with
     | nil => exact absurd rfl Hne
@@ -86,12 +88,15 @@ theorem kVClient.DeleteRange.wp_proofFor (fwd : Bool)
       wp_auto
       iapply HΦ
       iframe Hlt
-      iframe
-      unfold deleteCallOutFor
-      iright
-      iframe #
-      ipureintro
-      exact ⟨Hne, Hce, rfl⟩
+      isplitl [Hin']
+      · iframe
+      isplitr [Heo]
+      · unfold deleteCallOutFor
+        iright
+        iframe #
+        ipureintro
+        exact ⟨Hne, Hce, rfl⟩
+      · iintro -; iexact Heo
 
 theorem kVClient.DeleteRange.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))

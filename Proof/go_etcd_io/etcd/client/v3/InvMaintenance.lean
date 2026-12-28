@@ -120,9 +120,23 @@ instance isMaintenanceClient_persistent (cl : Loc) (ep : GoString) :
     Persistent (isMaintenanceClient (GF := GF) cl ep) := by
   unfold isMaintenanceClient maintenanceEndpoint; infer_instance
 
+/-- **A client's `Maintenance`, for the calls on its own connection**, to any of its endpoints (`AlarmList`,
+`AlarmDisarm`, `MoveLeader`; persistent). -/
+def clientRemoteAt (cl : Loc) (eps : List GoString) : IProp GF :=
+  iprop(∃ (mp conn : Loc),
+    clientF cl go!"Maintenance" ↦□
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.maintenance.ty) #mp :
+        GoInterface) ∗
+    maintenanceRemoteAt mp conn ∗ isEtcdConn conn eps)
+
+instance clientRemoteAt_persistent (cl : Loc) (eps : List GoString) :
+    Persistent (clientRemoteAt (GF := GF) cl eps) := by
+  unfold clientRemoteAt; infer_instance
+
+/-- The `Maintenance` a new client gives: on its own connection, and, for a single endpoint and no user, on fresh ones. -/
 def clientMaintenance (cl : Loc) (eps : List GoString)
     (cfg : go_etcd_io.etcd.client.v3.Config) : IProp GF :=
-  iprop(□ ∀ ep : GoString, ⌜eps = [ep] ∧ cfg.Username' = [] ∧ ∀ b ∈ ep, passthroughByteOk b⌝ -∗
+  iprop(clientRemoteAt cl eps ∗ □ ∀ ep : GoString, ⌜eps = [ep] ∧ cfg.Username' = [] ∧ ∀ b ∈ ep, passthroughByteOk b⌝ -∗
     isMaintenanceClient cl ep)
 
 instance clientMaintenance_persistent (cl : Loc) (eps : List GoString)
@@ -136,7 +150,7 @@ theorem clientMaintenance_singleton (cl : Loc) (ep : GoString)
     (hu : cfg.Username' = []) (hp : ∀ b ∈ ep, passthroughByteOk b) :
     clientMaintenance (GF := GF) cl [ep] cfg ⊢ isMaintenanceClient cl ep := by
   unfold clientMaintenance
-  iintro #H
+  iintro ⟨-, #H⟩
   iapply H
   ipureintro; exact ⟨rfl, hu, hp⟩
 

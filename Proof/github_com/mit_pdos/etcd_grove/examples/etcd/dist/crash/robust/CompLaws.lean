@@ -66,7 +66,7 @@ theorem dataImgRec_srvImageM (L : GooseLocalGS GF) (cl : Perennial.EtcdGrove.Rob
   iintro H
   ihave ⟨%hm, -⟩ := srvImageM_meta γ j Dj $$ H
   ipureintro
-  have h1 := hm.1
+  have h1 := hm.1.1
   refine ⟨?_, by rw [hx Dj, bkImage.metaIdxOf_encMeta h1]⟩
   unfold encMeta at h1
   simp only [hj0, ↓reduceIte] at h1

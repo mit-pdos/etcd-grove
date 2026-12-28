@@ -38,6 +38,10 @@ only lacked specs. Proved here: `Proof/fmt/SprintfOne.lean` (`fmt.wp_Sprintf_one
 triple of its one `printArg` call, any argument), `Proof/fmt/PrintStrs.lean`, `Proof/fmt/SprintfStrs.lean`. General fix: a slice
 case in `fmt.isArg` and in Perennial's `printValue` spec, from these proofs.
 
+### A spec of `strings.ContainsRune` (#102 item 11, 2026-12-23)
+
+Perennial translates `strings.ContainsRune` and has no spec of it. semver's `containsOnly` calls it, so
+`Spec/strings/ContainsRune.lean` here has one, proved over `strings.IndexRune`'s. It belongs in Perennial.
 ### `flag`'s and `pkg/v3/flags`' start-up path: `slices.SortFunc`, `ParseUint`/`ParseInt`, `ParseDuration`, `ToUpper`, `ReplaceAll` (2026-12-24, real start-up)
 
 - **`slices.SortFunc` over a comparison right only on the slice's elements.** Perennial's spec asks the comparison to be right on every value

@@ -1,5 +1,6 @@
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterBatchPhysical
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyNormalF
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -12,35 +13,39 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- I-L. The cluster branch never alters a KV or lease record. -/
+/-- I-L. A rest-bucket write (a cluster save, an alarm request) never alters a KV or lease record. -/
 theorem cluster_nonwrite (rq : apply.IRRModel)
-    (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet) :
+    (hk : apply.restWrRq rq) :
     ¬ writeKind (apply.dispatchKind rq) := by
-  rcases hk with h | h <;> simp [writeKind, h]
+  rcases hk with h | h | h <;> simp [writeKind, h]
 
-/-- I-L. A normal cluster save changes only the cluster slice, even when
+/-- I-L. A normal cluster save or alarm request changes only its own buckets, even when
     the batch has already advanced its writer counter for this entry. -/
 theorem restImg_cluster_step (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
     (m : EntryModel) (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq)
-    (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet)
+    (hk : apply.restWrRq rq)
     (v0 v1 : GMap GoString backend.BktData)
-    (h1 : ∀ n, membership.clusterBkts n →
+    (h1 : ∀ n, apply.restWrBkts rq n →
       v1.lookup n = (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).bk.lookup n)
-    (hoff : ∀ n, ¬ membership.clusterBkts n → v1.lookup n = v0.lookup n)
+    (hoff : ∀ n, ¬ apply.restWrBkts rq n → v1.lookup n = v0.lookup n)
     (hne : A ≠ [])
     (hv : restImg γr k0 A v0 ∨ restImg γr k0 (A ++ [m]) v0) :
     restImg γr k0 (A ++ [m]) v1 := by
-  have hlease : ∀ n, membership.clusterBkts n → mvcc.leaseName ≠ n := by
-    rintro n ((rfl | rfl) | rfl) <;> decide
+  have hlease : ∀ n, apply.restWrBkts rq n → mvcc.leaseName ≠ n := fun n h => restWrBkts_ne_lease rq h
+  have hnauth : ∀ n, apply.restWrBkts rq n → ¬ auth.authBkts n := by
+    intro n h
+    unfold apply.restWrBkts at h
+    split at h
+    · subst h; unfold auth.authBkts; decide
+    · rcases h with ((rfl | rfl) | rfl) <;> unfold auth.authBkts <;> decide
   rcases hv with hv | hv
   rotate_left
   · apply restImg_congr _ hv
     intro n hn
-    by_cases hs : membership.clusterBkts n
+    by_cases hs : apply.restWrBkts rq n
     · rcases hv with ⟨⟨f, _, hf⟩, _⟩ | ⟨h, _⟩
-      · have hna : ¬ auth.authBkts n := by
-          rcases hs with ((rfl | rfl) | rfl) <;> unfold auth.authBkts <;> decide
+      · have hna : ¬ auth.authBkts n := hnauth n hs
         rw [hf n hn hna, restLeasesWith_lookup_other _ _ _ _ (hlease n hs), h1 n hs]
       simp at h
     exact hoff n hs
@@ -51,12 +56,12 @@ theorem restImg_cluster_step (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
     have he := Option.some.inj (heq.symm.trans hdec)
     subst q
     exact cluster_nonwrite rq hk
-  have auth (c : w64) (ch : apply.Chain) (s : OnState) : (kvEntryOn c ch s m).1 = s.1 := by
+  have hauth (c : w64) (ch : apply.Chain) (s : OnState) : (kvEntryOn c ch s m).1 = s.1 := by
     apply kvEntryOn_fst_of_not_adm
     rintro ⟨-, -, q, hq, -, h, -⟩
     have eq := Option.some.inj (hq.symm.trans hdec)
     subst q
-    rcases hk with hkind | hkind <;> simp [hkind, adminDispatchKind] at h
+    rcases hk with hkind | hkind | hkind <;> simp [hkind, adminDispatchKind] at h
   obtain ⟨⟨f, hf, hD⟩, ha⟩ := hI
   left
   constructor
@@ -64,25 +69,23 @@ theorem restImg_cluster_step (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
     rw [← List.append_assoc, kvLeases_snoc_nonwrite _ _ m (.inr (.inr hnon))]
     refine ⟨f, hf, ?_⟩
     intro n hn hna
-    by_cases hs : membership.clusterBkts n
+    by_cases hs : apply.restWrBkts rq n
     · rw [restLeasesWith_lookup_other _ _ _ _ (hlease n hs), h1 n hs, ← List.append_assoc]
-    have hkeep := restEntry_keep γr.kv.c0 m
+    have hkeep := restAfter_lookup_off rq (decide (uint.Z γr.kv.c0 < uint.Z m.index))
       (apply.restLeasesWith f (kvLeases γr.kv (γr.raft.pre ++ A)).ids
-        (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))) n
-      (fun h => hs (.inl (.inl h.symm))) (fun h => hs (.inr h.symm)) (fun h => hs (.inl (.inr h.symm)))
-    rw [restEntry_normal _ _ rq _ ht hd hdec,
-      apply.restLeasesWith_comm _ (apply.restAfter_restGrantT rq _)] at hkeep
+        (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))) n hs
+    rw [apply.restLeasesWith_comm _ (apply.restAfter_restGrantT rq _)] at hkeep
     rw [hoff n hs, hD n hn hna, restModelAt_append, restEntry_normal _ _ rq _ ht hd hdec]
     exact hkeep.symm
   · have he : authDataOf v1 = authDataOf v0 := by
       unfold authDataOf
-      rw [hoff go!"auth" (by unfold membership.clusterBkts membership.memberBkts; decide),
-        hoff go!"authUsers" (by unfold membership.clusterBkts membership.memberBkts; decide),
-        hoff go!"authRoles" (by unfold membership.clusterBkts membership.memberBkts; decide)]
+      rw [hoff go!"auth" (fun h => hnauth _ h (by unfold auth.authBkts; decide)),
+        hoff go!"authUsers" (fun h => hnauth _ h (by unfold auth.authBkts; decide)),
+        hoff go!"authRoles" (fun h => hnauth _ h (by unfold auth.authBkts; decide))]
     unfold authBucketsAt at ha ⊢
     rw [he]
     simp only [srvImgModelOn, kvRaftOfOn_snoc] at ha ⊢
-    rw [auth]
+    rw [hauth]
     exact ha
 
 /-- I-L. At the decoded request's model, provide the single close used
@@ -95,7 +98,7 @@ theorem writerCluster_close (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : 
       uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq)
-    (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet)
+    (hk : apply.restWrRq rq)
     (hv : uint.Z γr.kv.c0 < uint.Z m.index) (d : mvcc.KBReal) (f : w64 → w64) (ids : List w64) :
     let rs := apply.restLeasesWith f ids
       (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))
@@ -106,7 +109,7 @@ theorem writerCluster_close (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : 
         ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
       iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
         applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
-      (srvPr γr k0 γ.ph.ls) membership.clusterBkts rs.bk (apply.restAfter rq true rs).bk := by
+      (srvPr γr k0 γ.ph.ls) (apply.restWrBkts rq) rs.bk (apply.restAfter rq true rs).bk := by
   intro rs
   iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
   iunfold backend.rbCloseS
@@ -125,16 +128,16 @@ theorem writerCluster_close (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : 
     rw [ht] at this
     exact absurd this (by decide)
   -- Lease records commute with both saves and lie outside the cluster slice.
-  have hnew : ∀ n, membership.clusterBkts n →
+  have hnew : ∀ n, apply.restWrBkts rq n →
       v1.lookup n = (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).bk.lookup n := by
     intro n h
-    have hne : mvcc.leaseName ≠ n := by rcases h with ((rfl | rfl) | rfl) <;> decide
+    have hne : mvcc.leaseName ≠ n := restWrBkts_ne_lease rq h
     rw [h1 n h, ← List.append_assoc, restModelAt_append, restEntry_normal _ _ rq _ ht hd hdec, decide_eq_true hv]
     unfold rs
     rw [apply.restLeasesWith_comm _ (apply.restAfter_restGrantT rq true),
       restLeasesWith_lookup_other _ _ _ _ hne]
   have hclC : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A :=
-    kvClaim_snoc_nonLP γr.kv A m (fun rq' hd' => by rw [hdec] at hd'; cases hd'; rcases hk with h | h <;> rw [h] <;> decide)
+    kvClaim_snoc_nonLP γr.kv A m (fun rq' hd' => by rw [hdec] at hd'; cases hd'; rcases hk with h | h | h <;> rw [h] <;> decide)
   have hw := restImg_cluster_step γr k0 A m rq ht hd hdec hk v0 v1 hnew hoff hn
   have hi : uint.Z m.index = uint.Z st.p + 1 := by
     have h1 := hpre.2.1; have h2 := hpre.2.2.1; rw [h1] at h2 ⊢; word
@@ -168,7 +171,7 @@ theorem writerCluster_pre (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : Re
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq)
-    (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet)
+    (hk : apply.restWrRq rq)
     (hv : uint.Z γr.kv.c0 < uint.Z m.index) (d : mvcc.KBReal) (f : w64 → w64) (ids : List w64)
     (srv : Loc) (hdB : E.BkTie = srvBkTie d) (hf : E.f ≠ func.nil)
     (hpk : E.Pk d = batchLockInv γ TM) (hb : γ.rd = true → b = srvBeIface d.be) :
@@ -191,7 +194,7 @@ theorem writerCluster_pre (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : Re
       |={⊤}=> srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) ∗ Pre ∗
         (∀ B, E.BkTie B -∗ E.BkTie B ∗ apply.bkWT B ∗ apply.bkRT B ∗
           mvcc.api.hookRun (E.Pk B) E.f Pre Q (apply.bkRd B) ∗
-          backend.rbCloseS B.γB (E.Pk B) Q Post Pr membership.clusterBkts rs.bk (apply.restAfter rq true rs).bk) := by
+          backend.rbCloseS B.γB (E.Pk B) Q Post Pr (apply.restWrBkts rq) rs.bk (apply.restAfter rq true rs).bk) := by
   intro rs Pre Q Post Pr
   let Lk := writerLink (srvLink (GF := GF) γr.raft.raft γw) γr k0 γil
   have hread : ∀ nm : SrvLate, latePub γw nm ∗ lendRead γw false ∗ consLk γ Lk st ⊢

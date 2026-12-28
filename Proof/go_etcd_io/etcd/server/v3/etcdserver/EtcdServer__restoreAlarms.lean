@@ -30,7 +30,7 @@ theorem EtcdServer.restoreAlarms.wp_proof
     (hAB : schema.NewAlarmBackend.spec (GF := GF) (hG := hG))
     (hAS : v3alarm.NewAlarmStore.spec (GF := GF) (hG := hG)) :
     EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG) := by
-  intro s lg d W Pk qo a0 dq S r hS hhas
+  intro s lg d W Pk qo a0 dq S r Sb hS hhas hSb
   wp_start as ⟨#Hlg, #HlgnnZ, Hbe, #Hb, Ho, Hwb, Hwb2, Hpl, Htk, Hrb, Hct, Ha0, %Hal⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ HlgnnZ
   wp_auto
@@ -40,13 +40,10 @@ theorem EtcdServer.restoreAlarms.wp_proof
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm $$ []
   · iPkgInit
   wp_apply hAB lg _ $$ [] as %ab ⟨%abl, %Hab, #Habl, #Habb, %Hablnn⟩
-  wp_apply hAS lg ab abl d W Pk qo S r [] (· = []) hS hhas rfl $$ [Ho Hwb Hwb2 Hpl Htk Hrb Hct]
+  wp_apply hAS lg ab abl d W Pk qo S r Sb CorruptionCheck.noSpaceOnly hS hhas hSb $$ [Ho Hwb Hwb2 Hpl Htk Hrb Hct]
     as %a %err ⟨⟨%Herr, %Hann⟩, Ho, Hpl, Htk, Hrb, Hct, #Has, Hon, #Hap⟩
   · iframe #; iframe Ho Hwb Hwb2 Hpl Htk Hrb Hct
-    ipureintro; exact ⟨Hlgnn, Hab, Hablnn, Hal, List.nodup_nil⟩
-  rw [alarmBk_nil]
-  ihave Hon : alarmEmpty a d.be $$ [Hon]
-  · iunfold alarmEmpty; iexact Hon
+    ipureintro; exact ⟨Hlgnn, Hab, Hablnn, Hal⟩
   subst Herr
   wp_auto
   iapply HΦ
@@ -62,7 +59,7 @@ theorem EtcdServer.restoreAlarms.wp_proofObs
     (hAB : schema.NewAlarmBackend.spec (GF := GF) (hG := hG))
     (hAS : v3alarm.NewAlarmStore.specObs (GF := GF) (hG := hG)) :
     EtcdServer.restoreAlarms.specObs (GF := GF) (hG := hG) := by
-  intro s lg d W Pk qo a0 dq S r Pr Q hS hhas
+  intro s lg d W Pk qo a0 dq S r Pr Q Sb hS hhas hSb
   wp_start as ⟨#Hlg, #HlgnnZ, Hbe, #Hb, Ho, Hwb, Hwb2, Hpl, Htk, Hrb, Hct, Ha0, %Hal, Hupd, Hcb⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ HlgnnZ
   wp_auto
@@ -72,15 +69,10 @@ theorem EtcdServer.restoreAlarms.wp_proofObs
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm $$ []
   · iPkgInit
   wp_apply hAB lg _ $$ [] as %ab ⟨%abl, %Hab, #Habl, #Habb, %Hablnn⟩
-  ihave Hcb : backend.alarmSyncObs d.γB d.P W Pk Pr d.be qo S (r.insert go!"alarm" (alarmBk [])) Q $$ [Hcb]
-  · rw [alarmBk_nil]; iexact Hcb
-  wp_apply hAS lg ab abl d W Pk qo S r [] Pr Q (· = []) hS hhas rfl $$ [Ho Hwb Hwb2 Hpl Htk Hrb Hct Hupd Hcb]
+  wp_apply hAS lg ab abl d W Pk qo S r Sb Pr Q CorruptionCheck.noSpaceOnly hS hhas hSb $$ [Ho Hwb Hwb2 Hpl Htk Hrb Hct Hupd Hcb]
     as %a %err ⟨⟨%Herr, %Hann⟩, Ho, Hpl, Htk, Hrb, HQ, Hct, #Has, Hon, #Hap⟩
   · iframe #; iframe Ho Hwb Hwb2 Hpl Htk Hrb Hct Hupd Hcb
-    ipureintro; exact ⟨Hlgnn, Hab, Hablnn, Hal, List.nodup_nil⟩
-  rw [alarmBk_nil]
-  ihave Hon : alarmEmpty a d.be $$ [Hon]
-  · iunfold alarmEmpty; iexact Hon
+    ipureintro; exact ⟨Hlgnn, Hab, Hablnn, Hal⟩
   subst Herr
   wp_auto
   iapply HΦ

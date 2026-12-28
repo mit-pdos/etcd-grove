@@ -825,7 +825,7 @@ def etcdPutSpecEW (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
   fun _md (o : OpFull) (Φ : PutRespM → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗
       ∃ F : mvcc.Log, srvApi.kvLogLb E.γs F ∗
-      ∃ Q : KVState → IProp GF, ⌜o.leaseID = W64 0⌝ ∗ kvOpAu1 γr.kv (.put o) Q ∗
+      ∃ Q : KVState → IProp GF, ⌜o.leaseID = W64 0⌝ ∗ kvOpAu1S γr.kv (.put o) Q ∗
         ((∀ m : PutRespM, putReplied E γr F o Q cid mid m -∗ kvRevLb γr.kv m.hdr.revision -∗
             Φ m) ∧
          ((∃ σ : KVState, Q σ ∗ ⌜putRefusedAt o σ⌝) -∗
@@ -858,6 +858,7 @@ theorem etcdPutSpec_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
   iexists F
   iframe HF
   iexists Q
+  ihave Hau := (kvOpAu1S_of γr.kv (.put o) Q) $$ Hau
   iframe Hau
   isplitr
   · ipureintro; exact Hl
@@ -893,7 +894,7 @@ def etcdTxnSpecEW (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : w64) :
         (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
             (txn.txnPlainK t ∨ (γw.kv.lm = .revocable ∧ txn.txnLeased t ∧ txn.txnNoKeep t))⌝ ∗
-          kvOpAu1 γw.kv (.txn t) Q)) ∗
+          kvOpAu1S γw.kv (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗
       ((∀ m : TxnRespM, txnReplied E γw γr c F t Q cid mid m -∗ txnRevLb γw.kv t m -∗ Φ m) ∧
@@ -936,7 +937,13 @@ theorem etcdTxnSpec_E (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : w64) 
   · iintro !> %d -; iapply HΨe
   iexists Q
   isplitl [Hd]
-  · iexact Hd
+  · icases Hd with (H | H | ⟨%H, Ha⟩)
+    · ileft; iexact H
+    · iright; ileft; iexact H
+    · iright; iright
+      isplitr
+      · ipureintro; exact H
+      iapply (kvOpAu1S_of γw.kv (.txn t) Q) $$ Ha
   iexists c, F
   iframe Hc HF
   isplit
@@ -2083,8 +2090,9 @@ theorem kvs_chainStep_applied_false : ∀ (c : apply.Chain) {rq : apply.IRRModel
       · exact kvs_chainStep_applied_false c h
     · exact kvs_chainStep_applied_false c h
   | .quota c, _, _, _, h => by
-    simp only [apply.chainStep] at h
-    exact kvs_chainStep_applied_false c h
+    rcases h with h | ⟨-, l', -, h⟩
+    · exact kvs_chainStep_applied_false c h
+    · cases h
 
 /-- **A put's log**: the put's change at the log's next revision. -/
 theorem kvs_put_applied_log (o : OpFull) (hm : apply.HeaderModel) (x x' : apply.ApplyKV)
@@ -2386,13 +2394,6 @@ instance rangeUpdK_persistent (γ : KVNames) (o : OpFull) (Q : KVState → IProp
     Persistent (rangeUpdK γ o Q) := by
   unfold rangeUpdK; infer_instance
 
-/-- **A transaction's update at `γ`**: none (read-only), a read update (read-only, linearizable)
-or a write's update (writing). -/
-def txnUpdK (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
-  iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-    (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γ Q) ∨
-    (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗ kvOpAu1 γ (.txn t) Q))
-
 /-- **What a put's reply says** (`m`): the state `σ` the update fired at (`Q σ`), the reply's
 revision `σ`'s next, its previous key-value the key's record in `σ`'s current store if asked;
 (D48) `σ` and the state after the put well-formed small logs' (`kvLogOk`); (kvscw, #84) the put not
@@ -2495,57 +2496,11 @@ theorem readAu_upd (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) :
     imodintro
     iexact Ha
 
-/-- A transaction's update, as the spec states it, is `txnUpdK`'s. -/
-theorem txnAu_upd (dup : Bool) (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) :
-    iprop(□?dup (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-      (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗
-        □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-          <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
-      (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗
-        AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-          <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>))) ⊢
-      writeUpd (!dup) (txnUpdK γ t Q) :=
-  writeUpd_of_if dup _ _ (by
-    unfold txnUpdK kvReadAu kvAu kvOpAu1 kvAu1
-    iintro (%H | ⟨%H, #Ha⟩ | ⟨%H, Ha⟩)
-    · ileft; ipureintro; exact H
-    · iright; ileft
-      isplitr
-      · ipureintro; exact H
-      iexact Ha
-    · iright; iright
-      isplitr
-      · ipureintro; exact H
-      iexact Ha)
-
-/-- `txn.Commit.spec`'s update (kvscw, #84): none for a transaction the handler's check refuses
-(`txnRefusal`), else `txnAu_upd`'s. -/
-theorem txnAu_updR (dup : Bool) (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) :
-    iprop(⌜txnRefusal t ≠ none⌝ ∨ □?dup (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-      (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗
-        □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-          <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
-      (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗
-        AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-          <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>))) ⊢
-      writeUpd (!dup) (iprop(⌜txnRefusal t ≠ none⌝ ∨ txnUpdK γ t Q)) := by
-  iintro (%Hr | Hu)
-  · iapply writeUpd_box
-    imodintro
-    ileft
-    ipureintro; exact Hr
-  · ihave Hu := txnAu_upd dup γ t Q $$ Hu
-    unfold writeUpd
-    icases Hu with (#Hu | ⟨%Hd, Hu⟩)
-    · ileft
-      imodintro
-      iright
-      iexact Hu
-    · iright
-      isplitr
-      · ipureintro; exact Hd
-      iright
-      iexact Hu
+/-- An update not told `spaceOffAt`, as the specs state it, is one told it (`kvOpAu1S_of`). -/
+theorem writeAu_told (γ : KVNames) (op : KVOp) (Q : KVState → IProp GF) :
+    iprop(AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+        <{ etcdKV γ (kvOpStep op σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>) ⊢ kvOpAu1S γ op Q :=
+  kvOpAu1S_of γ op Q
 
 
 /-- A write's update, by the client's kind, is a `*kv`'s precondition at the endpoints `addrs`. -/
@@ -3039,14 +2994,16 @@ instance rangeUpdKV_persistent (γ : KVNames) (o : OpFull) (Q : KVState → IPro
     Persistent (rangeUpdKV γ o Q) := by
   unfold rangeUpdKV; infer_instance
 
-/-- `txnUpdK` over the global ghost state (`txnUpdK_V`, `txnUpdKV_K`). -/
+/-- **A transaction's update at `γ`**: none (read-only), a read update (read-only, linearizable)
+or a write's update, told `spaceOffAt` when it fires (writing; `kvOpAu1S`, #102 item 16). -/
 def txnUpdKV (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
     (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γ Q) ∨
-    (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗ kvOpAu1 γ (.txn t) Q))
+    (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗ kvOpAu1S γ (.txn t) Q))
 
 /-- **etcd's `Put` at the view** (the KV names `γk`; any metadata): a caller asking a put with no
-lease, with its update at `γk` fired at most once (`kvOpAu1`), gets a reply `m` with `putStOkV`;
+lease, with its update at `γk` fired at most once and then told that no `NOSPACE` alarm was on (`kvOpAu1S`, #102 item 16;
+a plain `kvOpAu1` is one, `kvOpAu1S_of`), gets a reply `m` with `putStOkV`;
 (T2, kvscw #84) the error outcome at every description but the KV refusals' (`kvRefusalDescs`), at
 key-not-found's only with the update fired at a state where the put is refused (`putRefusedAt`), the
 reply and that refusal alternatives (`∧`). -/
@@ -3054,7 +3011,7 @@ def etcdPutSpecV (γk : KVNames) :
     GrpcMd → OpFull → (PutRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _ (o : OpFull) (Φ : PutRespM → IProp GF) (Ψe : GoString → IProp GF) =>
   iprop((□ ∀ d, ⌜d ∉ kvRefusalDescs⌝ → Ψe d) ∗ ∃ Q : KVState → IProp GF, ⌜o.leaseID = W64 0⌝ ∗
-    kvOpAu1 γk (.put o) Q ∗
+    kvOpAu1S γk (.put o) Q ∗
     ((∀ m : PutRespM, putStOkV γk o Q m -∗ Φ m) ∧
      ((∃ σ : KVState, Q σ ∗ ⌜putRefusedAt o σ⌝) -∗ Ψe keyNotFoundDesc)))
 
@@ -3226,9 +3183,6 @@ theorem rangeStOk_V (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) (m : 
 theorem delStOk_V (o : OpFull) (Q : KVState → IProp GF) (m : DelRespM) :
     delStOk o Q m ⊢ delStOkV o Q m := .rfl
 
-theorem txnUpdKV_K (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) :
-    txnUpdKV γ t Q ⊢ txnUpdK γ t Q := .rfl
-
 theorem putStOkV_K (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) (m : PutRespM) :
     putStOkV γ o Q m ⊢ putStOk γ o Q m := by
   unfold putStOkV putStOk
@@ -3376,8 +3330,53 @@ theorem txnAns_stV (hrb : receiptBound GF ≤ 2 ^ 62) (ms : List (SrvAt GF)) (γ
 theorem rangeUpdK_V (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) :
     rangeUpdK γ o Q ⊢ rangeUpdKV γ o Q := .rfl
 
-theorem txnUpdK_V (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) :
-    txnUpdK γ t Q ⊢ txnUpdKV γ t Q := .rfl
+/-- A transaction's update, as the spec states it, is `txnUpdKV`'s. -/
+theorem txnAu_upd (dup : Bool) (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) :
+    iprop(□?dup (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
+      (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗
+        □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
+      (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗ kvOpAu1S γ (.txn t) Q))) ⊢
+      writeUpd (!dup) (txnUpdKV γ t Q) :=
+  writeUpd_of_if dup _ _ (by
+    unfold txnUpdKV kvReadAu kvAu
+    iintro (%H | ⟨%H, #Ha⟩ | ⟨%H, Ha⟩)
+    · ileft; ipureintro; exact H
+    · iright; ileft
+      isplitr
+      · ipureintro; exact H
+      iexact Ha
+    · iright; iright
+      isplitr
+      · ipureintro; exact H
+      iexact Ha)
+
+/-- `txn.Commit.spec`'s update (kvscw, #84): none for a transaction the handler's check refuses
+(`txnRefusal`), else `txnAu_upd`'s. -/
+theorem txnAu_updR (dup : Bool) (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) :
+    iprop(⌜txnRefusal t ≠ none⌝ ∨ □?dup (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
+      (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗
+        □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
+      (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗ kvOpAu1S γ (.txn t) Q))) ⊢
+      writeUpd (!dup) (iprop(⌜txnRefusal t ≠ none⌝ ∨ txnUpdKV γ t Q)) := by
+  iintro (%Hr | Hu)
+  · iapply writeUpd_box
+    imodintro
+    ileft
+    ipureintro; exact Hr
+  · ihave Hu := txnAu_upd dup γ t Q $$ Hu
+    unfold writeUpd
+    icases Hu with (#Hu | ⟨%Hd, Hu⟩)
+    · ileft
+      imodintro
+      iright
+      iexact Hu
+    · iright
+      isplitr
+      · ipureintro; exact Hd
+      iright
+      iexact Hu
 
 end viewEq
 
@@ -3599,7 +3598,7 @@ def txnErrV (t : TxnModel) (Q : KVState → IProp GF) (d : GoString) : IProp GF 
 `putErrV` (kvscw, #84). -/
 theorem putPre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF)
     (hl : o.leaseID = W64 0) :
-    kvOpAu1 γ (.put o) Q ⊢ attemptPre (Req := pbPutRequestU) (Rep := pbPutResponse) conn om
+    kvOpAu1S γ (.put o) Q ⊢ attemptPre (Req := pbPutRequestU) (Rep := pbPutResponse) conn om
       (etcdPutSpecV γ) o (putStOk γ o Q) (putErrV o Q) := by
   iintro Hau
   unfold attemptPre etcdPutSpecV
@@ -3677,7 +3676,7 @@ shape, within protobuf's recursion limit (the view's premise; until
 2026-12-06 plain: `notes/txn-nested.md`, Q2 lifted). -/
 theorem txnPre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF)
     (hok : txnDepthOk t) :
-    iprop(⌜txnRefusal t ≠ none⌝ ∨ txnUpdK γ t Q) ⊢
+    iprop(⌜txnRefusal t ≠ none⌝ ∨ txnUpdKV γ t Q) ⊢
       attemptPre (Req := pbTxnRequestU) (Rep := pbTxnResponse) conn om
         (etcdTxnSpecV γ) t (txnStOk γ t Q) (txnErrV t Q) := by
   iintro Hu
@@ -3715,7 +3714,7 @@ theorem txnPre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (t : TxnModel) (Q : K
   · exact absurd rfl Hn
   iexists Q
   isplitl [Hu]
-  · iapply (txnUpdK_V γ t Q) $$ Hu
+  · iexact Hu
   isplit
   · iintro %m Hm
     iapply (txnStOkV_K γ t Q m hr) $$ Hm
@@ -3764,7 +3763,7 @@ theorem kvRegsVW_rpcTxn (addrs : List GoString) (γ : KVNames) (wl : Option KVWl
 /-- A put's update at `γ`, within `wl`, is the bounded view's `Put` precondition at every attempt. -/
 theorem putPre_VW (conn : Loc) (om : GrpcMd) (γ : KVNames) (wl : Option KVWl) (o : OpFull)
     (Q : KVState → IProp GF) (hl : o.leaseID = W64 0) (hw : KVOp.inWO wl (.put o)) :
-    kvOpAu1 γ (.put o) Q ⊢ attemptPre (Req := pbPutRequestU) (Rep := pbPutResponse) conn om
+    kvOpAu1S γ (.put o) Q ⊢ attemptPre (Req := pbPutRequestU) (Rep := pbPutResponse) conn om
       (etcdPutSpecVW γ wl) o (putStOk γ o Q) (putErrV o Q) := by
   iintro Hau
   ihave H := putPre_V conn om γ o Q hl $$ Hau
@@ -3796,7 +3795,7 @@ theorem txnPre_VW (conn : Loc) (om : GrpcMd) (γ : KVNames) (wl : Option KVWl) (
     (Q : KVState → IProp GF)
     (hok : txnDepthOk t)
     (hw : txn.txnReadonly t = false → KVOp.inWO wl (.txn t)) :
-    iprop(⌜txnRefusal t ≠ none⌝ ∨ txnUpdK γ t Q) ⊢ attemptPre (Req := pbTxnRequestU) (Rep := pbTxnResponse) conn om
+    iprop(⌜txnRefusal t ≠ none⌝ ∨ txnUpdKV γ t Q) ⊢ attemptPre (Req := pbTxnRequestU) (Rep := pbTxnResponse) conn om
       (etcdTxnSpecVW γ wl) t (txnStOk γ t Q) (txnErrV t Q) := by
   iintro Hu
   ihave H := txnPre_V conn om γ t Q hok $$ Hu
@@ -3855,7 +3854,7 @@ theorem etcdPutSpecV_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (γ
   isplitr
   · ipureintro; exact Hl
   isplitl [Hau]
-  · rw [kvOpAu1_names γr.kv γk hk.1]; iexact Hau
+  · rw [kvOpAu1S_same hk]; iexact Hau
   isplit
   · iintro %m Hm Hr
     icases Hk with ⟨Hk, -⟩
@@ -3973,14 +3972,13 @@ theorem etcdTxnSpecV_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (γ
   | none =>
   simp only
   iintro ⟨#HΨe, %Hpl, %Q, Hd, Hk⟩
-  ihave Hd := txnUpdKV_K γk t Q $$ Hd
   imod (srvStart_free (GF := GF) E γr) with ⟨#Hc, #HF⟩
   imodintro
   isplitr
   · iexact HΨe
   iexists Q
   isplitl [Hd]
-  · iunfold txnUpdK at Hd
+  · iunfold txnUpdKV at Hd
     icases Hd with (%H | ⟨%H, #Ha⟩ | ⟨%H, Ha⟩)
     · ileft; ipureintro; exact H
     · iright; ileft
@@ -3990,7 +3988,7 @@ theorem etcdTxnSpecV_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (γ
     · iright; iright
       isplitr
       · ipureintro; exact ⟨H.1, Or.inl H.2⟩
-      rw [kvOpAu1_names γr.kv γk hk.1]; iexact Ha
+      rw [kvOpAu1S_same hk]; iexact Ha
   iexists (W64 0), []
   isplitr
   · iexact Hc
@@ -4026,7 +4024,7 @@ theorem etcdCompactSpecV_plain (E : apply.AEnv GF) (γr : ReadNames) (cid mid : 
   · isplitr
     · ipureintro; exact Ho
     isplitr [Hk]
-    · rw [hk.2.2.2.2.2]
+    · rw [hk.2.2.2.2.2.1]
       iapply (kvRevLbZ_same γk γr.kv (kvSame_symm hk))
       iexact Hr
     iintro %m -

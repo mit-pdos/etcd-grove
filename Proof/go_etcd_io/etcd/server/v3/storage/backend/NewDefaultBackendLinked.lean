@@ -19,7 +19,7 @@ private theorem newBackend_plain (h : backend.newBackend.spec (GF := GF) (hG := 
     (D : Data) (W Pk K : BNames → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       zapLoggerOrNil cfg.Logger' ∗ fileHolds cfg.Path' D ∗
-      ⌜P.Wf ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
+      ⌜P.WfAt D ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
         sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
       hooksOk P W Pk cfg.Hooks' ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ∗ threadTok }}
@@ -65,7 +65,7 @@ theorem backend.NewDefaultBackend.wp_withFile
     (hNB : ∀ (cfg : BackendConfig) (P : BParams) (D : Data) (W Pk K : BNames → IProp GF),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
           zapLoggerOrNil cfg.Logger' ∗ X cfg.Path' D ∗
-          ⌜P.Wf ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
+          ⌜P.WfAt D ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
             sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
           hooksOk P W Pk cfg.Hooks' ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
           (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ∗ threadTok }}
@@ -80,7 +80,7 @@ theorem backend.NewDefaultBackend.wp_withFile
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       opts ↦*{dq} [f] ∗ mmapSizeOption f size ∗ zapLoggerOrNil lg ∗ X path D ∗
-      ⌜P.Wf ∧ P.limit = W64 10000 ∧ sint.Z size ≤ 0xFFFFFFFFFFFF⌝ ∗
+      ⌜P.WfAt D ∧ P.limit = W64 10000 ∧ sint.Z size ≤ 0xFFFFFFFFFFFF⌝ ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ∗ threadTok }}
     (App (App (App (Val (@! NewDefaultBackend)) (Val #lg)) (Val #path)) (Val #opts))
@@ -169,7 +169,7 @@ theorem backend.NewDefaultBackend.wp_proof
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       opts ↦*{dq} [f] ∗ mmapSizeOption f size ∗ zapLoggerOrNil lg ∗ fileHolds path D ∗
-      ⌜P.Wf ∧ P.limit = W64 10000 ∧ sint.Z size ≤ 0xFFFFFFFFFFFF⌝ ∗
+      ⌜P.WfAt D ∧ P.limit = W64 10000 ∧ sint.Z size ≤ 0xFFFFFFFFFFFF⌝ ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ∗ threadTok }}
     (App (App (App (Val (@! NewDefaultBackend)) (Val #lg)) (Val #path)) (Val #opts))

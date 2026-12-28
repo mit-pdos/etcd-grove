@@ -122,7 +122,7 @@ theorem authRaftOk_query (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG
   · subst Herr
     subst Hwire
     iunfold appliedOkM at Hok
-    icases Hok with ⟨%x, %x', %o, %skip, -, -, -, -, -, -, -, -, -, -, -, #Hqa⟩
+    icases Hok with ⟨%x, %x', %o, %skip, -, -, -, -, -, -, -, -, -, -, -, -, #Hqa⟩
     unfold apply.authQueryAnsIs
     rw [authQueryOf_withHeader, hqq]
     icases Hqa with ⟨%l, %a, %h, #Hro⟩

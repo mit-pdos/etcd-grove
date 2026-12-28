@@ -5,6 +5,8 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RevokeCallChainLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RevokeLessorLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyFnKVL
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3Capped__PutCapOut
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3Capped__TxnCapOut
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AppliedOn
 
 @[expose] public section
@@ -32,7 +34,8 @@ theorem apply_apply_revoke_latest :
 
 theorem apply_uber_revoke_latest :
     apply.uberApplier.Apply.kvSpecL (GF := GF) (hG := hG) true :=
-  apply.uberApplier.Apply.wp_proofKvLAt true
+  apply.uberApplier.Apply.wp_proofKvLAt true apply.applierV3Capped.Put.wp_proofCapOut
+    (apply.applierV3Capped.Txn.wp_proofCapOut apply.storage.BackendQuota.wp_Cost)
     (apply.uberApplier.dispatch.wp_proofKvLAt true apply.errors.wp_Is txn.wp_ApplySecObserve
       apply.txn.wp_WarnOfExpensiveRequest apply.txn.wp_WarnOfFailedRequest apply.warnLend_law_holds)
 
@@ -130,7 +133,7 @@ theorem srvUberOn_revoke_win [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (
   icases Hb with ⟨%au, %le, #Hauf, #Hlef, #Hub, -, %stl, %Hau, -, #HL, -⟩
   subst Hau
   iunfold srvLeaseSite at Hsite
-  icases Hsite with ⟨%d, %al, %ast, %lp, %cl, %u, %hsite, #Hl, #Hinv, -, -, #Hreg⟩
+  icases Hsite with ⟨%d, %al, %ast, %lp, %cl, %u, %hsite, -, #Hl, #Hinv, -, -, #Hreg⟩
   obtain ⟨htie, hlp, secured, hro, -⟩ := hsite
   icombine Hlef Hl gives %hle
   subst le

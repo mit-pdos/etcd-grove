@@ -360,13 +360,13 @@ Variables whose initializers run in etcd's `main` and not in the model, and whic
 Two branches of d4's land before this work and touch the start path (#102, comments 8039758331 and 8040956494). The Go text is
 the coordinator's, and is posted for approval again when they are on lean.
 
-- **Quota**: `server.Config` gets a quota (`--quota-backend-bytes`; 0 is etcd's default; at most 8 GiB), so `Args` must pass the flag. In
+- **Quota** (done with the merge of the quota work, `d4-quota-lean/2026-12-27`: `MainArg.quota`, `flag/int64Value__Set.lean`; the Go text of `Args` is still to pass it): `server.Config` gets a quota (`--quota-backend-bytes`; 0 is etcd's default; at most 8 GiB), so `Args` must pass the flag. In
   Lean (branch `p2-su-args/2026-12-24`), one more setting is:
   - `etcdmain/Defs.lean`: a constructor `quota` of `MainArg`, with its name, text and effect, as `catchUp` has; `ArgLaws.lean`: its case.
     The flag is already registered there (`embed/FlagDefs.lean`, an `Int64Var`); see below for its value's `Set`;
   - `dist/server/MainArgs.lean`: an element of `mainArgs`, best in the unconditional first part (passed always, 0 included): a condition in the
     list doubles the cases of `parsedCfg_mainArgs` and `applyArgs_mainArgs`. One more alternative in `mainArgs_ok`;
-  - `embedCfg`: its `QuotaBackendBytes'`.
+  - `embedCfg`: its `QuotaBackendBytes'` (done with the quota's merge: `embedCfg_agrees` failed without it).
   - **To prove**: that `int64Value.Set` reads back `strconv.FormatInt`'s text (today's integer flags of `Args` are `uint64`s and `int`s).
 - **Graceful stop**: `StopAfter`, a field of the deployment. etcd's main stops only on a signal, so on the `EtcdMain` path nothing can honour it without
   the decision on signals (section 3). Two defined choices until then: the path ignores `StopAfter` (the member keeps running, or crashes), or a member with

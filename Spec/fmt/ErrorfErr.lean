@@ -60,6 +60,16 @@ theorem fmt.Errorf.specErr_errNe (h : fmt.Errorf.spec (GF := GF) (hG := hG)) :
   iframe Hsl
   ipureintro; intro h; cases h
 
+/-- At `fmtErrorOk`, from `Errorf`'s spec. -/
+theorem fmt.Errorf.specErr_fmtErrorOk (h : fmt.Errorf.spec (GF := GF) (hG := hG)) :
+    fmt.Errorf.specErr fmtErrorOk (GF := GF) (hG := hG) := by
+  intro format args_sl xs dq _
+  iintro %Φ Hpre HΦ
+  wp_apply (h format args_sl xs dq) $$ Hpre as %err ⟨Hsl, #Hes, %hem, -⟩
+  iapply HΦ
+  iframe Hsl
+  iapply fmtErrorOk_of_errorf _ hem $$ Hes
+
 end spec
 
 /-- A literal format has no `%w`. -/
