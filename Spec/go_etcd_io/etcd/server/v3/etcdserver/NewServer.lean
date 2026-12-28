@@ -522,8 +522,9 @@ boot ones and the readiness cell), first in the precondition, and in the post th
 `NewServer.wp_proofGAt` derives `specGAt` from it (`srvAuthNamesFresh_alloc`). (2026-11-27, restartN's first
 boots) With a frame `R` that `bootstrap`'s contract borrows for the call (`bootstrapContractF R`, in place of
 `bootstrapContract`): the caller gives `R` and gets it back in the post, on every path; `specGAt` is the case
-`R = emp`. -/
-abbrev NewServer.specGAtA : Prop :=
+`R = emp`. (discovery, 2026-12-28) At any start condition `Fr`
+(`BootStart`): `bootCfgFresh`, or `bootCfgNew` when the members come from the discovery service. -/
+abbrev NewServer.specGAtA (Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop := bootCfgFresh) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
@@ -558,7 +559,7 @@ abbrev NewServer.specGAtA : Prop :=
   raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
   cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
   lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
-  bootCfgOk cfg → bootCfgFresh cfg U → N + 7 + bootWB ≤ backend.wbInit →
+  bootCfgOk cfg → Fr cfg U → N + 7 + bootWB ≤ backend.wbInit →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ -- (#50 F7 S2, P-A1; no-mode N3 m5a: every server) `γa`'s fresh authorities (`srvAuthNamesFresh`)
       "Hγa" ∷ srvAuthNamesFresh γa ∗
@@ -569,7 +570,7 @@ abbrev NewServer.specGAtA : Prop :=
       "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
       -- (#34, 2026-12-28) `bootstrap`'s contract at the one read mode the server uses (2026-12-27: with auth on too)
-      "#Hboot" ∷ bootstrapContractFAt true R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗
+      "#Hboot" ∷ bootstrapContractFAt true R cfg U γ id ctxs N dir Fr ∗ "HR" ∷ R ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗

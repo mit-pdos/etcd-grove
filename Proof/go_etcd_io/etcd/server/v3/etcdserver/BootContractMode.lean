@@ -28,13 +28,15 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [MemStorReg GF]
 
-/-- **`bootstrapContractF` at the read mode `rd`** (see the file header). -/
+/-- **`bootstrapContractF` at the read mode `rd`** (see the file header), and at the start condition `Fr`: a caller with a
+discovery service takes `bootCfgNew`, and gives what `bootstrap` needs of the service (`bootSrc`) as the frame `R`. -/
 def bootstrapContractFAt (rd : Bool) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
-    (dir : w64 → List GoString) : IProp GF :=
+    (dir : w64 → List GoString)
+    (Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop := bootCfgFresh) : IProp GF :=
   iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
       ({{ R ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
+        ⌜bootCfgOk cfg ∧ Fr cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
           storage.dbOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
@@ -51,8 +53,9 @@ def bootstrapContractFAt (rd : Bool) (R : IProp GF) (cfg : go_etcd_io.etcd.serve
 instance bootstrapContractFAt_persistent (rd : Bool) (R : IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
-    (dir : w64 → List GoString) :
-    Persistent (bootstrapContractFAt (GF := GF) rd R cfg U γ id ctxs N dir) := by
+    (dir : w64 → List GoString)
+    (Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop) :
+    Persistent (bootstrapContractFAt (GF := GF) rd R cfg U γ id ctxs N dir Fr) := by
   unfold bootstrapContractFAt; infer_instance
 
 /-- The contract at every read mode gives it at each. -/

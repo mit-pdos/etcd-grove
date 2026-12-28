@@ -733,6 +733,24 @@ def bootCfgFresh (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
   cfg.NewCluster' = true ∧ cfg.DiscoveryCfg'.ConfigSpec'.Endpoints'.len = W64 0 ∧
     (∀ k, (U.initMap.lookup k).isSome → utf8Valid k) ∧ Fs.DirFits cfg.DataDir'
 
+/-- **A first start of a new cluster, the members given or discovered**: `bootCfgFresh` without its clause on the
+discovery endpoints. With endpoints, `U` is the configuration's own initial cluster (the member's entry alone), and the
+cluster `bootstrap` makes is another one, the discovery service's (`bootSrc`, `BootSrc.lean`). -/
+def bootCfgNew (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) : Prop :=
+  cfg.NewCluster' = true ∧ (∀ k, (U.initMap.lookup k).isSome → utf8Valid k) ∧ Fs.DirFits cfg.DataDir'
+
+/-- **What the server's construction takes of the start condition `Fr`** its `bootstrap` contract is stated at: the data
+directory fits. `Fr` is `bootCfgFresh` (no discovery) or `bootCfgNew`. -/
+class BootStart (Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop) : Prop where
+  fits : ∀ cfg U, Fr cfg U → Fs.DirFits cfg.DataDir'
+
+instance : BootStart bootCfgFresh := ⟨fun _ _ h => h.2.2.2⟩
+
+instance : BootStart bootCfgNew := ⟨fun _ _ h => h.2.2⟩
+
+theorem bootCfgFresh.new {cfg : go_etcd_io.etcd.server.v3.config.ServerConfig} {U : BootURLs} (h : bootCfgFresh cfg U) : bootCfgNew cfg U :=
+  ⟨h.1, h.2.2.1, h.2.2.2⟩
+
 /-- **The configuration's URLs, read-only** (persistent; D19r (F)): what `bootstrap` reads of the
 configuration beyond its scalar fields (`VerifyBootstrap`, `NewClusterFromURLsMap`, the member's
 id from its peer URLs and the cluster token). (pending-callees, 2026-12-11, ledger "advertiseMatchesCluster: the

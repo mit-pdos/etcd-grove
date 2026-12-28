@@ -104,9 +104,10 @@ At `compK`: `bootFirstS` (its pre's rows that are not here are `Pb`), once it qu
 trivial ones; the lead's to settle). -/
 def bootContractL (K : NSLentKit GF) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
-    (dir : w64 → List GoString) : IProp GF :=
+    (dir : w64 → List GoString)
+    (Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop := bootCfgFresh) : IProp GF :=
   iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
-      ({{ R ∗ K.Pb ∗ threadTok ∗ ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
+      ({{ R ∗ K.Pb ∗ threadTok ∗ ⌜bootCfgOk cfg ∧ Fr cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
           storage.dbOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
@@ -122,8 +123,9 @@ def bootContractL (K : NSLentKit GF) (R : IProp GF) (cfg : go_etcd_io.etcd.serve
 
 instance bootContractL_persistent (K : NSLentKit GF) (R : IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
-    (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) :
-    Persistent (bootContractL (GF := GF) K R cfg U γ id ctxs N dir) := by
+    (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString)
+    (Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop) :
+    Persistent (bootContractL (GF := GF) K R cfg U γ id ctxs N dir Fr) := by
   unfold bootContractL; infer_instance
 
 end defs

@@ -202,6 +202,7 @@ set_option maxRecDepth 100000 in
 set_option pp.maxSteps 200000 in
 set_option maxHeartbeats 0 in
 theorem NewServer.wp_proofLent
+    {Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop} [hFr : BootStart Fr]
     (h0 : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (h1 : zap.Error.spec (GF := GF) (hG := hG))
     (h2 : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -394,7 +395,7 @@ theorem NewServer.wp_proofLent
     raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
     cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
     lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
-    bootCfgOk cfg → bootCfgFresh cfg U → N + 7 + bootWB ≤ backend.wbInit →
+    bootCfgOk cfg → Fr cfg U → N + 7 + bootWB ≤ backend.wbInit →
     letI : MemStorReg GF := ⟨γ.reg⟩
     {{ -- (#50 F7 S2, P-A1; no-mode N3 m5a: every server) `γa`'s fresh authorities (`srvAuthNamesFresh`)
         "Hγa" ∷ srvAuthNamesFresh γa ∗
@@ -404,7 +405,7 @@ theorem NewServer.wp_proofLent
         "Htok" ∷ threadTok ∗
         "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
         "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
-        "#Hboot" ∷ bootContractL K R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗ "HPb" ∷ K.Pb ∗
+        "#Hboot" ∷ bootContractL K R cfg U γ id ctxs N dir Fr ∗ "HR" ∷ R ∗ "HPb" ∷ K.Pb ∗
         "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
         "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
@@ -2295,7 +2296,7 @@ theorem NewServer.wp_proofLent
         refine ⟨trivial, Hdisk.1, Hmmap, ?_, Hdirps.1, Hdisk.2, HbP,
           Hci0, HhP, HPwf, HPlim, HlP, ⟨HalB, HauB, HauUB, HauRB⟩, ⟨HmB, HmrB, HcB⟩,
           by rw [HρRaft]; exact ⟨false, rfl, fun _ => rfl⟩, by omega,
-          by have := Hbcf.2.2.2.1; omega, Hbco.2.2.2.2.2.2.1⟩
+          by have := (hFr.fits _ _ Hbcf).1; omega, Hbco.2.2.2.2.2.2.1⟩
         rw [HρRaft, Hid]; exact Hsloc
       isplitr
       · iExactEq Hsdir
