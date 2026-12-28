@@ -62,7 +62,7 @@ duplicate is not counted).
 | `monitorClusterVersions.implOk`, `monitorStorageVersion.implOk` | 8 | Opaque bodies; see below | read, Go | - |
 | `grpc.ClientConn.Invoke` | 9, as `Serve` | Credentials, custom dialer, stats handler, compressor and service config are excluded by `connDialFactsOk`, `grpcScOk`, `grpcOptOk`. Extensions were not named | read | **done** (`p2-axgrpc/2026-12-23`), F4 |
 | `grpc.ClientConn.NewStream` | 6: `etcd_safe`, `etcd_safe_nocrash`, `k8s_robust`, `k8s_safe_nocrash`, `k8s_robust_single_process`, `grpcdriver_robust` | As `Invoke`, with `streamCallOptsOk` | read | **done** (`p2-axgrpc/2026-12-23`), F4 |
-| `grpc.WithKeepaliveParams` | 7: the 8 less `etcd_restart_robust_single_process` | None found; looks provable | read | prove |
+| `grpc.WithKeepaliveParams` | 7: the 8 less `etcd_restart_robust_single_process` | None found; proved 2026-12-28 over the translated body, spec unchanged (`Proof/google_golang_org/grpc/WithKeepaliveParams.lean`) | Lean | done |
 | `context.WithCancelValCtx.wp_core` | 5: `NewStream`'s less `grpcdriver_robust` | None found; body partly read | read, partial | - |
 | `bootstrap.wp_proof_dist` | 2: `etcd_kv_safe_nocrash`, `k8s_safe_nocrash` | None found at its configuration; see below | read | **done**, B1 |
 | `bootstrap.wp_proofOne` | 2: `etcd_restart_robust_single_process`, `putget_safe` | the same | read | **done**, B1 |
