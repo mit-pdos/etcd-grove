@@ -43,7 +43,7 @@ handler's weak one: it only selects on `ctx.Done()` (fork `673da07c8f` `server/e
 calls `Err()`. (k8s 7f-4, T-f') `ctxDoneErr`'s (before T-j `srvCtxWeak`'s) `Err` clauses take a level token
 (`levelTok v3rpc.ctxErrLvl`), which this call never needs, since it never calls `Err()`. (k8s 7f-4, Addendum T-j) The premise is
 `v3rpc.ctxDoneErr ctx cd` (weaker than `srvCtxWeak`: `v3rpc.ctxDoneErr_of_srvCtxWeak`), which
-`LeaseRenew`'s `context.WithTimeout` child also is (`v3rpc.wp_WithTimeout_weak`,
+`LeaseRenew`'s `context.WithTimeout` child also is (`v3rpc.wp_WithTimeout_srv`,
 `v3rpc.ctxDoneErr_of_child`): the call only selects on `ctx.Done()`. -/
 abbrev EtcdServer.waitLeader.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ctx : GoInterfaceOk)

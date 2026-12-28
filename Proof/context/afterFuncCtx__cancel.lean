@@ -37,9 +37,13 @@ theorem context.afterFuncCtx.cancel.wp_proof
   icases Ha with ⟨#Hc, #Hf, #Hon⟩
   ihave #Hc' := isCancelCtxOfR_A _ _ _ _ $$ Hc
   wp_auto
-  wp_apply wp_cancelCtx_cancel (context.afcC a) γ iprop(True) (fun _ => True) false err cause herr trivial
-    $$ [$Hc' $Hce] as -
+  wp_apply wp_cancelCtx_cancel (context.afcC a) γ iprop(True) (CtxErrs.std (fun _ => True)) false err cause herr
+    $$ [$Hc'] as -
   · isplitl []
+    · rw [CtxErrs.std_err]; iframe Hce
+    isplitl []
+    · rw [CtxErrs.std_cause]; itrivial
+    isplitl []
     · imodintro; itrivial
     · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
   cases rm

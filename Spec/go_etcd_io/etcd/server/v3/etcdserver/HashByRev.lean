@@ -42,7 +42,7 @@ back to `rev` (a lemma of the proof), so the contract is at `rev`.
 **The client and the context.** `cc` is `getPeerHashKVs`'s `&http.Client{Transport: s.peerRt, CheckRedirect:
 … ErrUseLastResponse}` (`clientAt cc rt 0 cr`, `redirLastOk cr`, `transport.peerRtOk rt`); the context is
 `context.WithTimeout(context.Background(), …)`'s, with `leasehttp.ClientDo`'s context facts (`ctxDoneErr`,
-`netCtxOk`, `ctxCauseOk`; not `isContext`, which `v3rpc.wp_WithTimeout_weak`'s child, the one with `ctxCauseOk`,
+`netCtxOk`, `ctxCauseOk`; not `isContext`, which `v3rpc.wp_WithTimeout_srv`'s child, the one with `ctxCauseOk`,
 does not give: ledger, 2026-12-19, "`HashByRev.spec` without `isContext`"). `req.Cancel = ctx.Done()` installs the context's `Done` channel in the
 `WithContext` copy (`http.WithContext_implSpecP`'s `cancelFromDone`).
 

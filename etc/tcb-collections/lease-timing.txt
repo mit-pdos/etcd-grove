@@ -72,5 +72,5 @@ nomention ClockStallStep
 # `leaseAnchor`'s `∃ S, ClockSemOk S` (Perennial's `bootReading`), sound for every `ClockSemOk` semantics.
 # Baseline: written by the first `--check --update` on a built tree (no build on this branch yet).
 axiom http.ReqContext_implOk 10807177815542188916
-axiom leasehttp.ClientDo.implOk 17527108951201017311
-axiom leasehttp.transportErr_notLeaseNotFoundP 8849939304015240732
+axiom leasehttp.ClientDo.implOk 15568872658957092270
+axiom leasehttp.transportErr_notLeaseNotFoundP 11571586966731620609

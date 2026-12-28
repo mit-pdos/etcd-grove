@@ -133,7 +133,7 @@ theorem grpc.clientTransportStream.handleRSTStream.wp_proof
        rw [hci]
        ihave #Hdl := _root_.Perennial.context.deadlineSpec_isContext ci cd $$ Hci
        unfold _root_.Perennial.context.deadlineSpec
-       wp_apply Hdl $$ []
+       wp_apply Hdl $$ [] as %tdl -
        cases hD : cd.Deadline
        all_goals first
          | (guard_hyp hD : cd.Deadline = none

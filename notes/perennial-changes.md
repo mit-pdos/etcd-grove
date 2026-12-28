@@ -1121,10 +1121,10 @@ trusted-model change, for the user). Proposed: `time.Until.spec` beside `Since`'
   - `errors.AsNoMatch`: Perennial's `errors.As.spec` returns some `b` and `v'`, too weak for
     `RET #false; l ↦ v` (needs a no-match triple in Perennial);
   - `context.WithCancelValCtx`: unchanged (`propagateCancel`'s goroutine branch);
-    `context.madeCancelCtx_of_isCancelCtx` is a trusted law of the local opaque `madeCancelCtx`, not a
-    missing Perennial spec: it goes only if Perennial exports a "made by `context`" fact of a `*cancelCtx`;
+    `context.madeCancelCtx_of_isCancelCtx` is a theorem since 2026-12-28 (`madeCancelCtx` defined:
+    Perennial's `isCancelCtxOfX` with the stored errors `X` hidden);
     known limitation (2026-11-26): a `reflect.New` zero `cancelCtx` counts as made by `context`
-    (`reflect.New.spec` with `reflNew_pointsto` gives its points-tos, hence `isCancelCtxOfA`); sound because
+    (`reflect.New.spec` with `reflNew_pointsto` gives its points-tos, hence `isCancelCtxOfX`); sound because
     no consumer reads its `Context` field (`madeCancelCtx`'s docstring lists them;
     `notes/axiom-review/madecancelctx-per-index.md`);
   - `fmt.SprintfSlice`, `fmt.ErrorfSlice` (`[]Decision`, a slice of structs: `printValue`, stuck by
@@ -1980,14 +1980,11 @@ every branch, `default` included); not yet reported upstream.
   `WithTimeout` over a parent at `E` giving a child at `E ∨ isCtxErr`, and a `Value` clause that
   speaks of the found `*cancelCtx` at `E`.
 - **Needed by.** `LeaseRenew`'s `WithTimeout` over the keep-alive stream's context (k8s 7f-4).
-- **Workaround here.** The trust-boundary axiom `v3rpc.wp_WithTimeout_weak` (Addendum T-h of
-  `notes/k8s-7f4-freeze.md`; written in Addendum T-j,
-  `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/WithTimeoutWeak.lean`), to delete when this
-  lands (its uses then follow from the general `WithTimeout` at `E := isCtxErr ∨ noLeaderErr`); with
-  it the opaque `context.madeCancelCtx` and its trusted law `madeCancelCtx_of_isCancelCtx`
-  (`Proof/context/MadeCancelCtx.lean`), which `v3rpc.ctxDoneErr`'s `Value`/parent-cancel clauses then
-  state as the general model's `*cancelCtx` at `E`.
-- **Status.** Proposed (decided by etcd-grove-81, 2026-11-13); not started.
+- **Here.** `v3rpc.wp_WithTimeout_srv` and `v3rpc.wp_WithTimeout_background` (`WithTimeoutWeak.lean`) and
+  `v3rpc.ctxCauseOk_cc` (`CancellableLaws.lean`) are theorems over it; until 2026-12-28 they were the axioms
+  `v3rpc.wp_WithTimeout_weak` and `v3rpc.ctxCauseOk_cancellable`, and `v3rpc.ctxCauseOk` an opaque.
+- **Status.** Written (2026-12-28), not landed: Perennial branch `ctx-errs/2026-12-28` (`4d42e7ae5`), with the
+  errors and the causes a parameter (`CtxErrs`, `isParentX`, `isContextX`).
 
 ### Fatal runtime errors are not in the model: `netpollinit` on file-descriptor exhaustion (2026-11-07, the review of `os-init-lean`)
 
@@ -2074,7 +2071,10 @@ every branch, `default` included); not yet reported upstream.
   `fix-semantics` skill) lands only with the user's sign-off and the trusted-base review. Once it
   lands: bump the pin and drop `PidSetDeleteUnfold`.
 
-### `strings.ToLower` has no spec (2026-11-04, bbolt's `internal/common`)
+### `strings.ToLower` has no spec (2026-11-04, bbolt's `internal/common`) -- DONE (pin `6f0616c0b`, 2026-12-28)
+
+- **Done.** Perennial #790 translates `strings.ToLower` (`strings.mapRunes unicode.toLower s`); the axiom here is a theorem
+  (`Proof/strings/ToLower.lean`, `LowerRunes.lean`).
 
 - **Limitation.** `strings.ToLower` is names-only in Perennial, with no spec.
 - **Needed by.** bbolt's `common.Verify` (`getEnvVerify` is `strings.ToLower(os.Getenv(...))`,
@@ -2087,7 +2087,7 @@ every branch, `default` included); not yet reported upstream.
 - **Proposal.** Perennial provides a translated or specified `strings.ToLower` (pure Go; its ASCII
   fast path and its `strings.Map(unicode.ToLower, s)` path), at least "returns some string"; then
   drop the local axiom.
-- **Status.** Not started in Perennial; local axiom in place.
+- **Status.** Landed, see above.
 
 ### `sort.SliceIsSorted` and `reflect.DeepEqual` have no spec (2026-11-05, bbolt's `internal/freelist`)
 

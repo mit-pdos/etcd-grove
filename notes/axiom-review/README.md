@@ -13,6 +13,7 @@ formula was shown as claimed (`+`) where it is received; `PolReach.lean` and its
 
 | report | axioms | verdict |
 |---|---|---|
+| [madecancelctx-definition](madecancelctx-definition.md) | `context.madeCancelCtx` a definition: `leasehttp.ClientDo.implOk`, `leasehttp.transportErr_notLeaseNotFoundP` (premise), `v3rpc.wp_WithTimeout_weak` (post) | author's review, 2026-12-28: the premises ask what Go needs; the post is proved at the allocation, and over the whole call except for a weak parent (P1) |
 | [drain-rows](drain-rows.md) | the 16 rows the drain moves (#102 item 6, fork `804bb1ccc`): `monitorStorageVersion`, `monitorClusterVersions`, `leaseTimeToLive` twice, `AuthInfoFromTLS` claim more; eleven claim less | **no new way to be false** (2026-12-27, by the author, reading the Go; approved by coordinator-E, #102 8128751534; the fork change, now `3330f4dc6`, by Upamanyu, #102 8141354487) |
 | [alarm-memberid](alarm-memberid.md) | `maintAlarmRecv` gives each listed alarm's `MemberID`: `pbAlarmResponseT_reg` claims more (#102 item 16) | **approved** (coordinator-E, #102 8040986344, given the Go test `examples/axiomcx/alarmmember`: in, passes under `-race`) |
 | [bootstrap-quota](bootstrap-quota.md) | the four bootstrap axioms' premise `bootCfgOk` at a deployment's own quota, up to 8 GiB (#102 item 16): no text changed | author's note, 2026-12-24 |
