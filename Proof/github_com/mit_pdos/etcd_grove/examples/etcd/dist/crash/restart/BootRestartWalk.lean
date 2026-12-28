@@ -897,8 +897,9 @@ structure walkR.callees : Prop where
   hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)
   hBCSSlot : bcsSlotCallees (GF := GF) (hG := hG)
 
-/-- `walkR.callees` with predicates of the errors: `E` of those the walk wraps, `Er` of those it returns (p2-su-err). -/
-structure walkR.calleesErr (E Er : GoInterface → IProp GF) : Prop where
+/-- `walkR.callees` with predicates of the errors: `E` of those the walk wraps, `Er` of those it returns (p2-su-err), and the
+premise `T` of the peer `TLSInfo` of `NewRoundTripper`'s error (p2-mainlibs, 2026-12-28). -/
+structure walkR.calleesErr (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (E Er : GoInterface → IProp GF) : Prop where
   hWith : ∀ cfg (Q : IProp GF), runProbeErr E cfg Q → clusterWithRunErr Er cfg Q
   hClus : ∀ cfg (Q : IProp GF), clusterWithRunErr Er cfg Q → clusterRunErr Er cfg Q
   hStor : walkR.storage (GF := GF) (hG := hG)
@@ -913,7 +914,7 @@ structure walkR.calleesErr (E Er : GoInterface → IProp GF) : Prop where
   hMemberDir : config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG)
   hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG)
   hPDT : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG)
-  hNRT : rafthttp.NewRoundTripper.specErr Er (GF := GF) (hG := hG)
+  hNRT : rafthttp.NewRoundTripper.specErrT T Er (GF := GF) (hG := hG)
   hBytes : go_humanize.Bytes.spec (GF := GF) (hG := hG)
   hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)
   hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG)
@@ -930,7 +931,7 @@ structure walkR.calleesErr (E Er : GoInterface → IProp GF) : Prop where
   hBCSSlot : bcsSlotCallees (GF := GF) (hG := hG)
 
 theorem walkR.callees.toErr (h : walkR.callees (GF := GF) (hG := hG)) :
-    walkR.calleesErr fmtErrorOk errNe (GF := GF) (hG := hG) where
+    walkR.calleesErr (fun _ => True) fmtErrorOk errNe (GF := GF) (hG := hG) where
   hWith := h.hWith
   hClus := h.hClus
   hStor := h.hStor
@@ -945,7 +946,7 @@ theorem walkR.callees.toErr (h : walkR.callees (GF := GF) (hG := hG)) :
   hMemberDir := h.hMemberDir
   hWALDir := h.hWALDir
   hPDT := h.hPDT
-  hNRT := h.hNRT
+  hNRT := fun tls dt htls _ => h.hNRT tls dt htls
   hBytes := h.hBytes
   hWarn := h.hWarn
   hInfo := h.hInfo

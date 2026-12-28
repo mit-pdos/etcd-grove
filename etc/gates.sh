@@ -208,6 +208,9 @@ fi
 # 3e. nothing gives a proof the standard logger's writer or memory (`log.std`, `log.SetOutput`, ...): `ServerServe_implOk` with a nil
 # `ErrorLog` would then be refutable. The mentions in every environment's constants, and pinned texts, with its self-tests (about 20 s)
 "${pcap[@]}" python3 etc/stdlog-check.py || fail=1
+# 3f. no spec or model of an HTTP client that follows redirects without a check of the target (`redirLastOk`): a followed `Location` can name a
+# gRPC address, where `GET /..` makes `grpcCliPI_first` false. Every environment's constants, with its self-tests (about a minute)
+"${pcap[@]}" python3 etc/redirect-check.py || fail=1
 # its selftests, and the real axioms they name (`real-pass`) in the run above
 "${cap[@]}" python3 etc/axiom-tok-check.py --selftest --reuse-raw "$tmp/atok.jsonl" > "$tmp/atoks.log" 2>&1 || { echo "axiom-tok selftest: FAILED"; grep "FAIL\|error" "$tmp/atoks.log" | head -20; fail=1; }
 # the polarity walk of the axiom reviews (etc/polwalk.py): its self-test only (seconds), on toy axioms; the walk itself is run

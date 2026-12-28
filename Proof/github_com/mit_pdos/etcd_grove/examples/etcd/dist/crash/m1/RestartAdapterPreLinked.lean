@@ -25,7 +25,7 @@ variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
 
 /-- `restartWalk_adapterPreH` for any predicate of the error (p2-su-err). -/
-theorem restartWalk_adapterPreHErr (Ew : GoInterface → IProp GF) [hPE : ∀ e, Persistent (Ew e)] (Er : GoInterface → IProp GF) [HasExt reflectExt] [inj : go.BasicIntoValInj]
+theorem restartWalk_adapterPreHErr (Ew : GoInterface → IProp GF) [hPE : ∀ e, Persistent (Ew e)] (Er : GoInterface → IProp GF) (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) [HasExt reflectExt] [inj : go.BasicIntoValInj]
     [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF → RestartDM GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF) (CU : Robust.WalAbs → w64 → Prop)
@@ -36,7 +36,7 @@ theorem restartWalk_adapterPreHErr (Ew : GoInterface → IProp GF) [hPE : ∀ e,
     (Hps0 : W64 0 ∉ ps) (Hidps : id ∈ ps)
     (HidR : id ≠ W64 18446744073709551615 ∧ id ≠ W64 18446744073709551614)
     (Hdir : ∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))
-    (Hcok : bootCfgOk cfg) (Hfnc : cfg.ForceNewCluster' = false) (Hns : cfg.UnsafeNoFsync' = false)
+    (Hcok : bootCfgOk cfg) (HT : T cfg.PeerTLSInfo') (Hfnc : cfg.ForceNewCluster' = false) (Hns : cfg.UnsafeNoFsync' = false)
     (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') (Hlen : cfg.DataDir'.length < 2 ^ 60)
     (HN : N + 7 + bootWB ≤ backend.wbInit)
     (PrR : GooseLocalGS GF → GName → WalH GF → StorContents → RaftState → IProp GF)
@@ -49,7 +49,7 @@ theorem restartWalk_adapterPreHErr (Ew : GoInterface → IProp GF) [hPE : ∀ e,
     letI : GooseLocalGS GF := atCtx L
     letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
     letI : MemStorReg GF := ⟨γ.reg⟩
-    ∀ (Hbnd : threadBound GF ≤ backend.rdPoolN) (hC : walkR.calleesErr Ew Er (GF := GF) (hG := hG))
+    ∀ (Hbnd : threadBound GF ≤ backend.rdPoolN) (hC : walkR.calleesErr T Ew Er (GF := GF) (hG := hG))
       (hFinPr : finalizePreHSpecErr Er (GF := GF) (hG := hG)) (HdbOk : storage.dbOpensOk)
       (QdAt : GName → ApplyNames → GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp GF)
       (H : RestartHypsPreHErr Ew Er R W (DM L) WOc CU cfg γ id QdAt)
@@ -98,9 +98,9 @@ theorem restartWalk_adapterPreHErr (Ew : GoInterface → IProp GF) [hPE : ∀ e,
     obtain ⟨-, h2, h3, h4, -⟩ := HrN.2.1
     exact ⟨h2.symm.trans hPin.1, h3.symm.trans hPin.2.1, h4.symm.trans hPin.2.2.1, hmt⟩
   iapply wp_fupd
-  iapply (bootstrap.wp_proofRestartWalkPreHErr Ew Er R W (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg γ id
+  iapply (bootstrap.wp_proofRestartWalkPreHErr Ew Er T R W (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg γ id
     QdAt hC hFinPr H hCU ρ N dir ps γw γd γf γil γs Ir Hraft hPinNew Hvs Hpss Hpsne Hpsnd Hps0 Hidps Hlog HidR
-    Hdir Hcok Hfnc Hns Hwd Hlen HdbOk Hbnd HN) $$ [Hw Hd Hsd Hm Htok Hlg Hfg Hoff Ha Htp HL Hgate HI]
+    Hdir Hcok HT Hfnc Hns Hwd Hlen HdbOk Hbnd HN) $$ [Hw Hd Hsd Hm Htok Hlg Hfg Hoff Ha Htp HL Hgate HI]
   · iframe Hpkg Hw Hd Hsd Hrcpt Hm Htok Hlg Hfg Hoff Ha Htp HL Hgate HI Hinv HkvNew
   inext
   iintro %b %err ⟨Htok, Hres⟩
@@ -184,8 +184,8 @@ theorem restartWalk_adapterPreH [HasExt reflectExt] [inj : go.BasicIntoValInj]
     rw [Hρ.1] at hv
     ipureintro; rw [← Hvs]; exact hv.2.1
   iapply bootContractRCQPreH_of_err
-  iapply (restartWalk_adapterPreHErr (fmtErrorOk (hG := ⟨G, atCtx L⟩)) errNe R W DM WOc CU CR cfg γ id ρo N dir ps γw γd γf Hvs
-    (by rw [Hvs.symm.trans Hvsb]; exact bootGo.ps_lt U _ (by rw [← Hvs.symm.trans Hvsb]; exact Hnd)) Hps0 Hidps (by rw [Hid]; exact HidOk) Hdir Hcok Hfnc Hns Hwd Hlen HN PrR Qo Qs Sd Hn L hL F au lm
+  iapply (restartWalk_adapterPreHErr (fmtErrorOk (hG := ⟨G, atCtx L⟩)) errNe (fun _ => True) R W DM WOc CU CR cfg γ id ρo N dir ps γw γd γf Hvs
+    (by rw [Hvs.symm.trans Hvsb]; exact bootGo.ps_lt U _ (by rw [← Hvs.symm.trans Hvsb]; exact Hnd)) Hps0 Hidps (by rw [Hid]; exact HidOk) Hdir Hcok trivial Hfnc Hns Hwd Hlen HN PrR Qo Qs Sd Hn L hL F au lm
     Hbnd hC.toErr hFinPr HdbOk QdAt H.toErr hCU)
   iframe Hpkg Hrf Hr
 end etcd_dist.Skel
