@@ -12,6 +12,11 @@ translate = ["!*",
   # (prove-srvloops, 2026-11-21) the leader lookup of the server's `waitLeader`
   # (#102 item 6, 2026-12-22) the voters' ids, which the graceful stop picks a transferee from
   "RaftCluster.VotingMemberIDs",
+  # A peer URL update from a committed ConfChangeUpdateNode.
+  "RaftCluster.UpdateRaftAttributes",
+  # (#102) Snapshot the voters and check the prospective quorum for each configuration change.
+  "Member.IsStarted", "RaftCluster.VotingMembers", "RaftCluster.IsReadyToAddVotingMember",
+  "RaftCluster.IsReadyToRemoveVotingMember", "RaftCluster.IsReadyToPromoteMember",
   "RaftCluster.Member", "MembersByID.Len", "MembersByID.Less", "MembersByID.Swap",
   # the mutex's methods, promoted through the embedded `sync.Mutex` (`MethodUnfold` wrappers)
   "RaftCluster.Lock", "RaftCluster.Unlock",
