@@ -36,48 +36,48 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 body and codex-1's boxed reader of the defragmentation names' crash home at the invariant's marker `γl`, what the crash
 law needs of the open arm (`keepInput_keepR`). -/
 def snapDirKeepR (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) : IProp GF :=
-  iprop(∃ γk γl γh : GName, inv (snapDirNh γh) (snapDirInvK sd γd γk γl γh img Rm) ∗ token γk ∗
+    (Rm : SnapRel GF) : IProp GF :=
+  iprop(∃ γt γk γl γh : GName, inv (snapDirNh γh) (snapDirInvK sd γd γt γk γl γh img Rm) ∗ token γk ∗
     □ (snapDirOpen γl -∗ snapCrash.tmpAccess hG.goose_localGS sd))
 
 /-- The bare handle of a kept invariant (`snapDirKeep_handle`'s). -/
 theorem snapDirKeepR_handle (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) :
+    (Rm : SnapRel GF) :
     snapDirKeepR (GF := GF) sd γd img Rm ⊢ snapDirInvB sd γd img Rm ∗ snapDirKeepR sd γd img Rm := by
   unfold snapDirKeepR snapDirInvB
-  iintro ⟨%γk, %γl, %γh, #Hi, Ht, #Ha⟩
+  iintro ⟨%γt, %γk, %γl, %γh, #Hi, Ht, #Ha⟩
   isplitr
-  · iexists γk, γl, γh; iexact Hi
-  · iexists γk, γl, γh; iframe Hi Ht Ha
+  · iexists γt, γk, γl, γh; iexact Hi
+  · iexists γt, γk, γl, γh; iframe Hi Ht Ha
 
 /-- The keep without its reader. -/
 theorem snapDirKeepR_bare (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) :
+    (Rm : SnapRel GF) :
     snapDirKeepR (GF := GF) sd γd img Rm ⊢ snapDirKeep sd γd img Rm := by
   unfold snapDirKeepR snapDirKeep
-  iintro ⟨%γk, %γl, %γh, #Hi, Ht, -⟩
-  iexists γk, γl, γh; iframe Hi Ht
+  iintro ⟨%γt, %γk, %γl, %γh, #Hi, Ht, -⟩
+  iexists γt, γk, γl, γh; iframe Hi Ht
 
 /-- A keep whose names' crash home is already active (a crash-mode first start: `defragTmpOwn_cell`): the reader needs
 no marker. -/
 theorem snapDirKeepR_of_keep (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) :
+    (Rm : SnapRel GF) :
     snapDirKeep (GF := GF) sd γd img Rm ∗ □ snapCrash.tmpAccess hG.goose_localGS sd ⊢
       snapDirKeepR sd γd img Rm := by
   unfold snapDirKeepR snapDirKeep
-  iintro ⟨⟨%γk, %γl, %γh, #Hi, Ht⟩, #Ha⟩
-  iexists γk, γl, γh; iframe Hi Ht
+  iintro ⟨⟨%γt, %γk, %γl, %γh, #Hi, Ht⟩, #Ha⟩
+  iexists γt, γk, γl, γh; iframe Hi Ht
   iintro !> -
   iexact Ha
 
 /-- (row 6b-2) **The prefix's capability can be dropped**: the publication gives `C`, which is affine. For the crash
 paths that build the defragmentation cell closed. -/
 theorem snapDirPre_emp (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) (C : IProp GF) :
+    (Rm : SnapRel GF) (C : IProp GF) :
     snapDirPre (GF := GF) sd γd img Rm C ⊢ snapDirPre sd γd img Rm iprop(emp) := by
   unfold snapDirPre snapDirPublish
-  iintro ⟨%γk, %γl, %γh, %J, %h, #Hi, Hh, Hl, Ht, Hp⟩
-  iexists γk, γl, γh, J, h
+  iintro ⟨%γt, %γk, %γl, %γh, %J, %h, #Hi, Hh, Hl, Ht, Hp⟩
+  iexists γt, γk, γl, γh, J, h
   iframe Hi Hh Hl Ht
   iintro %E %h' %hT %hS Hl' Hn
   imod Hp $$ %E %h' %hT %hS Hl' Hn with ⟨#Ho, -, Hr⟩
@@ -86,7 +86,7 @@ theorem snapDirPre_emp (sd : GoString) (γd : GName) (img : w64 → backend.Data
 
 /-- (row 6b-2) `snapDirPre_emp` at some capability. -/
 theorem snapDirPre_ex_emp (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) :
+    (Rm : SnapRel GF) :
     (∃ C : IProp GF, snapDirPre (GF := GF) sd γd img Rm C) ⊢ snapDirPre sd γd img Rm iprop(emp) := by
   iintro ⟨%C, H⟩
   iapply snapDirPre_emp sd γd img Rm C $$ H
