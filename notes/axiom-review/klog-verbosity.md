@@ -11,7 +11,8 @@ klog v2.140.0, k8s.io/apiserver from the fork the programs build (`upamanyus/kub
 
 ## The init fact against Go's `init`
 
-`init.1` (426) is a trusted model that does nothing (`TrustedCode/k8s_io/klog/v2.lean`). On what `V`, `Infof` and `InfoS` read of `logging`, it
+goose's `init.0` (`klog.go:426`) is translated, and its spec (`Spec/k8s_io/klog/v2/init__0.lean`) proved, since 2026-12-28; until
+then it was a trusted model that did nothing (called `init.1` here by mistake: that is `klog_file.go:52`, the host's name). On what `V`, `Infof` and `InfoS` read of `logging`, it
 agrees with Go:
 
 | Field | Read at | What Go's `init` does |
@@ -58,7 +59,7 @@ Test files are not part of these programs (`examples/k8s/daemonset/dsmain/dsmain
 
 `klog.Background.spec` (some `Logger`, and nothing about its methods) is proved over the translated body (`contextual.go:177-185`), which reads:
 
-- `logging.loggerOptions.contextualLogger`: `false`, the zero value. `init.1` does not write `loggerOptions`; only `SetLoggerWithOptions`
+- `logging.loggerOptions.contextualLogger`: `false`, the zero value. `init.0` does not write `loggerOptions`; only `SetLoggerWithOptions`
   (`SetLogger` calls it), `ClearLogger` and the restore of a captured state do, and the search above finds no call of them.
 - `klogLogger`: its initializer, `logr.New(&klogger{})`, is translated and runs in klog's (until then a skipped variable).
   `logr.New` (logr v1.4.4, `logr.go:213`) stores the sink and calls its `Init` with `runtimeInfo`, `RuntimeInfo{CallDepth: 1}`

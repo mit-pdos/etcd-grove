@@ -42,6 +42,10 @@ public import Proof.k8s_io.apiserver.pkg.util.feature.Gate
 public import Perennial.Proof.context.Base
 public import Proof.math.rand.Base
 public import Proof.path.PkgInit
+public import Proof.flag.PkgInit
+public import Perennial.Proof.bytes.Base
+public import Perennial.Proof.fmt.Base
+public import Perennial.Proof.strconv.Base
 
 @[expose] public section
 
@@ -220,6 +224,14 @@ instance github_com_go_logr_logr_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.github_com.go_logr.logr :=
   build_get_is_pkg_init_wf
 
+-- (2026-12-28) klog's `internal/clock`: the clock its `init` stores in its flush daemon
+instance k8s_io_klog_v2_internal_clock_is_pkg_init_inst :
+    IsPkgInit (IProp GF) pkg_id.k8s_io.klog.v2.internal.clock :=
+  define_is_pkg_init iprop(True)
+instance k8s_io_klog_v2_internal_clock_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.k8s_io.klog.v2.internal.clock :=
+  build_get_is_pkg_init_wf
+
 -- (klog-leaves, 2026-11-23) klog's `internal/severity`: types and constants only
 instance k8s_io_klog_v2_internal_severity_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.k8s_io.klog.v2.internal.severity :=
@@ -238,8 +250,8 @@ abbrev klogSettingsField (f : GoString) : Loc :=
 (`verbosity`) is 0, the `-vmodule` filter's length (`filterLength`) is 0 and no global
 logger is set (`logger` is `nil`), all three read-only for good. What `V` reads (`klog.go:1405`: the
 level, atomically, then the filter's length, atomically, then, in `newVerbose`, the logger). The
-initializer establishes it: `logging` is allocated zero, and klog's `init` (`klog.go:426`, a trusted
-no-op, `TrustedCode/k8s_io/klog/v2.lean`) writes 0 to both counters (`setVState(0, nil, false)`, `klog.go:434`,
+initializer establishes it: `logging` is allocated zero, and klog's `init` (`klog.go:426`, translated since 2026-12-28:
+`Spec/k8s_io/klog/v2/init__0.lean`) writes 0 to both counters (`setVState(0, nil, false)`, `klog.go:434`,
 587-603) and does not touch the logger, which the zero value already holds. Nothing translated writes them (`-v`, `-vmodule`, `SetLogger`
 are not called by verified code). **This is about the programs verified here,
 not klog in general.** What breaks it, so that nothing proved from it holds of a program that does it:

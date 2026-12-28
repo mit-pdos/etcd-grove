@@ -1,0 +1,7 @@
+# Types and names only (2026-12-28): klog's `newFlushDaemon`, which its `init` runs, stores a `clock.RealClock{}` as a
+# `clock.Clock` (Code/k8s_io/klog/v2.toml).
+translate = ["!*", "RealClock"]
+imports = ["!*", "time"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true

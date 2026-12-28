@@ -6374,12 +6374,16 @@ for good. Its initializer allocates it and runs its translated initializer, a li
 SPECIAL['k8s_io.klog.v2'] = dict(doc='''Its fact (`klogInit`, `storage/etcd3/Base.lean`): of the global `logging`, `verbosity` and
 `filterLength` are 0, `logger` is `nil` and `loggerOptions.contextualLogger` is `false`, read-only for good, and
 `klogLogger` holds a fixed logger. Its initializer
-initializes its imports, allocates `logging` (zero: it has no initializer; the allocation gives its
-fields' points-tos), runs `klogLogger`'s translated initializer, `logr.New(&klogger{})` (2026-12-28), stepping
-into `logr.New`, `Logger.setSink` and `klogger.Init`, and runs its `init` functions (trusted no-ops, `TrustedCode/k8s_io/klog/v2.lean`:
-`init.1` writes 0 to `verbosity` and `filterLength`, as the zero value has them; klog-leaves,
-2026-11-23).''',
-    alloc_types={'logging': 'k8s_io.klog.v2.loggingT', 'klogLogger': 'github_com.go_logr.logr.Logger'},
+initializes its imports, allocates `logging` and `commandLine` (zero: they have no initializer), runs `klogLogger`'s
+translated initializer, `logr.New(&klogger{})` (2026-12-28), stepping into `logr.New`, `Logger.setSink` and
+`klogger.Init`, and runs its `init` functions: the translated `init.0` (`klog.go:426`: the settings and the flags;
+2026-12-28, until then a model that did nothing), by its spec (`Spec/k8s_io/klog/v2/init__0.lean`), and `init.1`
+(`klog_file.go:52`: the host's name), a trusted no-op (`TrustedCode/k8s_io/klog/v2.lean`).''',
+    imports=['Proof.flag.Link', 'Proof.k8s_io.klog.v2.init__0'] +
+            [f'Proof.k8s_io.klog.v2.{f}' for f in ('Level__String', 'severityValue__String', 'moduleSpec__String',
+                                                   'traceLocation__String', 'loggingT__setVState', 'newFlushDaemon')],
+    alloc_types={'logging': 'k8s_io.klog.v2.loggingT', 'commandLine': '_root_.Perennial.flag.FlagSet',
+                 'klogLogger': 'github_com.go_logr.logr.Logger'},
     before={'klogLogger': [
         'try wp_auto',
         'ihave #Hrt : (k8s_io.apiserver.pkg.storage.etcd3.logrInit : IProp GF) $$ []',
@@ -6389,21 +6393,19 @@ into `logr.New`, `Logger.setSink` and `klogger.Init`, and runs its `init` functi
         # `logr.New`: `setSink`, then the sink's `Init`
         'wp_func_call', 'wp_call', 'wp_auto', 'wp_method_call', 'wp_call', 'wp_auto',
         'wp_method_call', 'wp_call', 'wp_auto']},
-    finish=['iStructNamed Hlogging', 'iStructNamed settings', 'iStructNamed loggerOptions',
-            'ipersist verbosity', 'ipersist filterLength', 'ipersist logger', 'ipersist contextualLogger',
+    initfn_apply={'init.«0»': [
+        'wp_apply (EtcdGrove.klog.init_0.wp_proof EtcdGrove.klog.loggingT.setVState.wp_proof',
+        '    EtcdGrove.klog.newFlushDaemon.wp_proof EtcdGrove.klog.Level.String.wp_proof',
+        '    EtcdGrove.klog.severityValue.String.wp_proof EtcdGrove.klog.moduleSpec.String.wp_proof',
+        '    EtcdGrove.klog.traceLocation.String.wp_proof EtcdGrove.flag.FlagSet.wp_StringVar',
+        '    EtcdGrove.flag.FlagSet.wp_Uint64Var EtcdGrove.flag.FlagSet.wp_BoolVar EtcdGrove.flag.FlagSet.wp_VarText)',
+        '  $$ [Hlogging HcommandLine] as ⟨verbosity, filterLength, logger, contextualLogger⟩',
+        '· iframe Hlogging HcommandLine', 'try wp_auto']},
+    finish=['ipersist verbosity', 'ipersist filterLength', 'ipersist logger', 'ipersist contextualLogger',
             'ipersist HklogLogger'] + FIN_PRE[:6] +
            ['imodintro', 'unfold k8s_io.apiserver.pkg.storage.etcd3.klogInit',
-            'isplitl []',
-            # the zero value's fields, by `rfl`
-            "· have hz : (zero_val k8s_io.klog.v2.loggingT).settings'.verbosity' = W32 0 := rfl",
-            '  rw [← hz]', '  iexact verbosity', 'isplitl []',
-            "· have hz : (zero_val k8s_io.klog.v2.loggingT).settings'.filterLength' = W32 0 := rfl",
-            '  rw [← hz]', '  iexact filterLength',
-            'isplitl []',
-            "· have hz : (zero_val k8s_io.klog.v2.loggingT).settings'.logger' = null := rfl",
-            '  rw [← hz]', '  iexact logger', 'isplitl []',
-            "· have hz : (zero_val k8s_io.klog.v2.loggingT).settings'.loggerOptions'.contextualLogger' = false := rfl",
-            '  rw [← hz]', '  iexact contextualLogger',
+            'isplitl []', '· iexact verbosity', 'isplitl []', '· iexact filterLength',
+            'isplitl []', '· iexact logger', 'isplitl []', '· iexact contextualLogger',
             '· iexists _; iexact HklogLogger'],
 )
 # (prove-k8s, 2026-11-20) more k8s lists translated (until then each package's `opaqueInitsOk`); their
