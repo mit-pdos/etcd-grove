@@ -4,8 +4,8 @@ Package initialization of `go_etcd_io.etcd.server.v3.embed`
 `InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact (`embedInit`, `embed/PkgInit.lean`): the compactor modes, the default advertised URLs and the
-machine's default host hold their values for good. Its initializer initializes its imports, runs its variables'
+Its fact (`embedInit` and `getClusterInit`, `embed/PkgInit.lean`): the compactor modes, the default advertised
+URLs, the machine's default host and `getCluster` hold their values for good. Its initializer initializes its imports, runs its variables'
 translated initializers (`config.go`) and its `init()`, `defaultHostname, defaultHostStatus =
 netutil.GetDefaultHost()`, whose spec is a hypothesis nobody has proved (`hhost`,
 `Spec/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`).

@@ -7069,15 +7069,15 @@ _EMB_ERRF = {
 _EMB_VARS = ['CompactorModePeriodic', 'CompactorModeRevision', 'DefaultInitialAdvertisePeerURLs', 'DefaultAdvertiseClientURLs',
              'defaultHostname', 'defaultHostStatus']
 SPECIAL['go_etcd_io.etcd.server.v3.embed'] = newvars_cfg(dict(
-    doc="""Its fact (`embedInit`, `embed/PkgInit.lean`): the compactor modes, the default advertised URLs and the
-machine's default host hold their values for good. Its initializer initializes its imports, runs its variables'
+    doc="""Its fact (`embedInit` and `getClusterInit`, `embed/PkgInit.lean`): the compactor modes, the default advertised
+URLs, the machine's default host and `getCluster` hold their values for good. Its initializer initializes its imports, runs its variables'
 translated initializers (`config.go`) and its `init()`, `defaultHostname, defaultHostStatus =
 netutil.GetDefaultHost()`, whose spec is a hypothesis nobody has proved (`hhost`,
 `Spec/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`).""",
     imports=['Spec.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost'],
     after={'init.«0»': ['wp_apply hhost $$ {Hd:go_etcd_io.etcd.pkg.v3.netutil} as %hHost %eHost -', 'try wp_auto']},
-    finish=[f'ipersist H{x}' for x in _EMB_VARS] + FIN_PRE[:6] + [
-        'imodintro', 'unfold embedInit'] + [f'iframe H{x}' for x in _EMB_VARS[:4]] + [
+    finish=[f'ipersist H{x}' for x in [*_EMB_VARS, 'getCluster']] + FIN_PRE[:6] + [
+        'imodintro', 'isplitl []', '· unfold getClusterInit; iexact HgetCluster', 'unfold embedInit'] + [f'iframe H{x}' for x in _EMB_VARS[:4]] + [
         'isplitl []', '· iexists _; iexact HdefaultHostname', '· iexists _; iexact HdefaultHostStatus']),
     [*_EMB_ERRF, 'ErrMissingClientTLSInfoForMetricsURL'], errorf=_EMB_ERRF)
 SPECIAL['go_etcd_io.etcd.server.v3.embed']['alloc_types'] = _ALLOC_ANY

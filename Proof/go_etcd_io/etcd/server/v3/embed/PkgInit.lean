@@ -98,8 +98,16 @@ def embedInit : IProp GF :=
 instance embedInit_persistent : Persistent (embedInit (GF := GF)) := by
   unfold embedInit; infer_instance
 
+/-- `getCluster` holds `srv.GetCluster` (`config.go:133`: "indirection for testing"; discovery, 2026-12-28). -/
+def getClusterInit : IProp GF :=
+  iprop(globalAddr go_etcd_io.etcd.server.v3.embed.getCluster ↦□
+    (functions go_etcd_io.etcd.client.pkg.v3.srv.GetCluster []))
+
+instance getClusterInit_persistent : Persistent (getClusterInit (GF := GF)) := by
+  unfold getClusterInit; infer_instance
+
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed :=
-  define_is_pkg_init embedInit
+  define_is_pkg_init iprop(getClusterInit ∗ embedInit)
 instance get_isPkgInit_wf_inst [EtcdGrove.prometheus.PromRegGS GF] :
     GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed :=
   build_get_is_pkg_init_wf
@@ -107,7 +115,11 @@ instance get_isPkgInit_wf_inst [EtcdGrove.prometheus.PromRegGS GF] :
 /-- The package's fact. -/
 theorem embedInit_of_isPkgInit :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ⊢ embedInit := by
-  with_unfolding_all exact isPkgInit_access (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed
+  with_unfolding_all exact (isPkgInit_access (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed).trans sep_elim_right
+
+theorem getClusterInit_of_isPkgInit :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ⊢ getClusterInit := by
+  with_unfolding_all exact (isPkgInit_access (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed).trans sep_elim_left
 
 end go_etcd_io.etcd.server.v3.embed
 end Perennial

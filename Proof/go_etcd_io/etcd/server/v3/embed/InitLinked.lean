@@ -374,6 +374,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ipersist HDefaultAdvertiseClientURLs
   ipersist HdefaultHostname
   ipersist HdefaultHostStatus
+  ipersist HgetCluster
   iframe Hown
   imodintro
   isplitr
@@ -381,6 +382,8 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     exact isPanic_intoVal _
   is_pkg_init_finish
   imodintro
+  isplitl []
+  · unfold getClusterInit; iexact HgetCluster
   unfold embedInit
   iframe HCompactorModePeriodic
   iframe HCompactorModeRevision
