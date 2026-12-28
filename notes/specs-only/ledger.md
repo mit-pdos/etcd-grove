@@ -68987,3 +68987,13 @@ The two production deployment statements are unchanged.
   `notes/axiom-review/savedbfrom-relink.md`.
 - **Change**: under design. The directory's invariant keeps a claim for these indices, and the taker's share goes back in the atomic step of the rename.
 - **Decision**: open. coordinator-E finds the direction right (#102 8158725836); the text of the definitions needs a yes.
+
+### 2026-12-28, `snap.Snapshotter.ReleaseSnapDBs`: a release of a taken file
+
+- **Spec**: the axiom `snap.Snapshotter.ReleaseSnapDBs.implOk`, with `snapDir_takeQ` (`Proof/.../rafthttp/Net.lean`).
+- **Defect**: the take makes `□ Rm i` and lets the taker keep it, so the taker can release its own file before renaming it. The claim it
+  holds then says that a removed file is present.
+- **Evidence**: `examples/axiomcx/snaprelheld`: the Go program panics, and `Contradiction.lean` proves from the axiom that the rename succeeds.
+  etcd does not run this order. `notes/axiom-review/releasesnapdbs-held.md`.
+- **Change**: under design, with `SaveDBFrom`'s: the taker gives the directory a resource that contradicts `Rm i` while the file is held.
+- **Decision**: open.
