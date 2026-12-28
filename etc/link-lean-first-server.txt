@@ -1254,7 +1254,8 @@ bootstrappedWAL__MemoryStorage: =srvApi_wp_NewMemoryStorage MemoryStorage__Apply
 # names-only)
 membership_RaftCluster__ID+Frac:
 config_ServerConfig__WALDir:
-wal_Create+Srv: ?
+# (2026-12-28) proved, over layer 1's no-error `Create`
+wal_Create+Srv: =(_root_.Perennial.EtcdGrove.walfs.wal.wp_CreateNE~walSrvP~walSrvMr~walRaftP_nil)
 # (#50 7294142029, 2026-12-01) the WAL metadata codec of `walmetadata.go` (etcd fork `d60ae0595`), which
 # replaced `pbutil.MustMarshalMessage`/`MustUnmarshalMessage` of `etcdserverpb.Metadata` and their two
 # hypothesis specs (`specMeta`)
