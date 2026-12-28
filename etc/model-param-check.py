@@ -4,7 +4,7 @@
 Runs `etc/ModelParamCheck.lean` (see its header for the rules) on the root modules of
 `etc/tcb-report.py` (every `Link`/`MainLinked`/`Results` module, in the groups
 `etc/proof_roots.py` imports together), with the modules declaring a registration added to the
-main group, and its selftests (rule 6's negative tests) on the registration modules alone. Then:
+main group, and its selftests (rule 6's negative tests) on the registration modules and `SELFTEST_MODULES`. Then:
 
 - every `hit` not covered (rule 1), `atom` (rule 2), bad `reg` (rules 3, 4) or bad `sat` (rule 7)
   is a failure, but for the pair entries of `etc/model-param-allow.txt` (`judge_pairs`: a returned
@@ -128,6 +128,12 @@ CACHE_TAG = "model-param"
 from lean_cache import NoCache, KeyContext, cache_get, cache_put  # noqa: E402
 
 
+# The modules of the two models the selftests are written over (etc/ModelParamCheck.lean's `SELFTESTS`): the
+# selftests' run imports them whether or not they still hold a registration.
+SELFTEST_MODULES = ("Proof.go_etcd_io.etcd.client.v3.PerTypeKV",
+                    "Proof.go_etcd_io.etcd.client.v3.PerTypeKVReplies")
+
+
 def run(json_path, cache_dir=None):
     """Run etc/ModelParamCheck.lean on every group (from the cache when `cache_dir` is given);
     returns (runs from the cache, runs)."""
@@ -141,7 +147,7 @@ def run(json_path, cache_dir=None):
         runs.append([])
         main = runs[-1]
     main.extend(m for m in regs if m not in main)
-    jobs = [(mods, False) for mods in runs] + [(regs, True)]
+    jobs = [(mods, False) for mods in runs] + [(sorted({*regs, *SELFTEST_MODULES}), True)]
     ctx = None
     if cache_dir is not None:
         try:
