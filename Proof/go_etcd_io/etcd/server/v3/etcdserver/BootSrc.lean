@@ -6,6 +6,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSrcCongr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.NewDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.Members
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.URLsMap__String
 
 @[expose] public section
@@ -60,6 +61,33 @@ def bootDisc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U0 U : BootU
 discovery endpoints and `U` is `U0`; or the discovery service gives `U` (`bootDisc`). Lent to `bootstrap`. -/
 def bootSrc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U0 U : BootURLs) : IProp GF :=
   iprop(⌜cfg.DiscoveryCfg'.ConfigSpec'.Endpoints'.len = W64 0 ∧ U0 = U⌝ ∨ bootDisc cfg U0 U)
+
+/-- **The members `ds` (`(id, name, url)`) are those of `U`**: distinct names that a cluster text can carry, each at its one plain URL. -/
+structure discClusterIs (U : BootURLs) (ds : List (w64 × GoString × GoString)) : Prop where
+  nodup : (ds.map (·.2.1)).Nodup
+  plain : ∀ d ∈ ds, W8 44 ∉ d.2.1 ∧ W8 61 ∉ d.2.1 ∧ types.plainPeerURL d.2.2
+  dom : ∀ k, (U.initMap.lookup k).isSome ↔ k ∈ ds.map (·.2.1)
+  urls : ∀ d ∈ ds, (U.initURLs d.2.1).map bootGo.urlStr = [d.2.2]
+
+/-- **`bootDisc`'s last part, of the deployment's members**: the registrations are those of `ds` (`discMembers`), and `ds` is `U`. -/
+theorem bootDisc_text (γ : KVNames) (tok : GoString) (size : w64) (key config : GoString) (U : BootURLs)
+    (ds : List (w64 × GoString × GoString)) (hn : sint.nat size = ds.length) (h : discClusterIs U ds) :
+    v3discovery.discMembers (GF := GF) γ tok ds ⊢
+      □ ∀ s : GoString, v3discovery.joined γ tok size key config s ={⊤}=∗ ⌜bootGo.textOf U s⌝ := by
+  iintro #Hm
+  imodintro
+  iintro %s Hj
+  imod v3discovery.joined_members γ tok size key config s ds hn $$ [Hj] with %he
+  · iframe Hj Hm
+  imodintro
+  ipureintro
+  obtain ⟨es, hp, hs, -⟩ := he
+  have hk : (es.map (·.1)).Perm (ds.map (·.2.1)) := by
+    have := hp.map (·.1); rwa [List.map_map] at this
+  have hmem : ∀ e ∈ es, ∃ d ∈ ds, d.2 = e := fun e he => List.mem_map.1 (hp.mem_iff.1 he)
+  refine ⟨es, hs, hk.nodup_iff.2 h.nodup, fun e he => ?_, fun k => (h.dom k).trans hk.mem_iff.symm, fun e he => ?_⟩
+  · obtain ⟨d, hd, rfl⟩ := hmem e he; exact h.plain d hd
+  · obtain ⟨d, hd, rfl⟩ := hmem e he; exact h.urls d hd
 
 /-- Without discovery, nothing is needed. -/
 theorem bootSrc_own (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (h : cfg.DiscoveryCfg'.ConfigSpec'.Endpoints'.len = W64 0) :
