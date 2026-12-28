@@ -476,7 +476,19 @@ Missing from the model or the proof:
   (`Proof/go_etcd_io/etcd/client/pkg/v3/transport/NewTimeoutTransport.lean:44-51`; approved, #102 8088818225, `edddc7df115`).
 - **B12**, `GOMAXPROCS`, `NumCPU`, `FDLimit`. **Settled**: `runtime.GOMAXPROCS.law`/`runtime.NumCPU.law` from Perennial's models (perennial#777, `db38230acba`);
   `runtime.FDLimit.wp_proofBounded` (`Proof/go_etcd_io/etcd/pkg/v3/runtime/FDLimit.lean:29`, a theorem), taken by `configureClientListeners`.
-- **B13**, the temporary omissions of section 12. **Open**: the five `temporary` lines (T1-T4) are still in `etc/omitted-inits.txt`.
+- **B13**, the temporary omissions of section 12. **Settled** (coordinator-E, #91 8153707098): the five `temporary` lines (T1-T4) stay temporary, because none is
+  read on a path that only `main` adds. Each is a goose `[[skip]]`, which no translated code can name (goose refuses the reference), so every reader is
+  untranslated; the Go readers at the module pins of `examples/go.mod`, each names only in the model (no body, and no spec or axiom of its result):
+  - `acceptHeader`, `contentTypeHeader` (T2; grpc-gateway v2.31.0 `runtime/marshaler_registry.go:17-18`): read only by `MarshalerForRequest` (lines 39, 46),
+    names only (`Code/github_com/grpc_ecosystem/grpc_gateway/v2/runtime.lean:523`). In Go it is called only by the gateway's handlers, which `embed` mounts
+    only with the gateway on (`serve.go:153-155`, `registerGateway`); `Args` passes `--enable-grpc-gateway=false`. The earlier start-up did not import the package.
+  - `logDropAttrs` (T1; otel sdk v1.47.0 `trace/span.go:305`): read only by `(*recordingSpan).addDroppedAttr` (line 317), names only (`sdk/trace.toml`
+    translates four variables). In Go it runs only on a recording span, and with no `--enable-distributed-tracing` (B15, condition 9) etcd's main makes none.
+  - `typeFieldDesc` (T3; protobuf v1.36.12 `encoding/protojson/encode.go:179`): read only by `typeURLFieldRanger.Range` (line 196), names only
+    (`protojson.toml` translates two variables). The package is `old`: the same reader as the earlier start-up.
+  - `prefix` (T4; protobuf v1.36.12 `internal/errors/errors.go:26`): read only by `(*prefixError).Error` and `(*wrapError).Error` (lines 37, 59), both names
+    only (`Code/google_golang_org/protobuf/internal/errors.lean:145`); `errors.New`'s spec (`Spec/google_golang_org/protobuf/internal/errors/New.lean`) speaks of
+    the struct, not of `Error`'s text. The package is `old`: the same readers as the earlier start-up.
 - **B14**, quota and `StopAfter`. **Settled**: `Args` passes `--quota-backend-bytes` (`MainArg.quota`, `server.Args.spec` proved); the `EtcdMain` path ignores
   `StopAfter` (section 13's first choice: the member keeps running), and the theorems' proofs cover that path.
 - **B15**, the five packages with very large tables. **Settled for today's `Args`, by reading** (`examples/etcd/dist/server/etcdmain.go`, `Args`): condition 7, no
