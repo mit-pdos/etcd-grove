@@ -800,6 +800,9 @@ PROJECTS = [
         # Lean side"). Their closure adds membershippb's, mvccpb's and anypb's types, and raftpb's
         # `ConfState` (walpb.Snapshot's field: project raft translates raftpb, with the same methods).
         pbmodel_roots=PBMODEL_ROOTS_ETCD,
+        # (2026-12-28) the text of the messages whose generated String() the server calls: v3rpc's `Status`
+        # (each alarm), and the warning of an expensive read-only range
+        pbtext_roots=["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("AlarmMember", "RangeRequest")],
         # (#24 J3, 2026-11-23) membership's records with the encoding/json model's same-package methods
         # (`JSONModel*`, over models.lab/jsoncodec: the part Net/'s translation, `models.lab=Net`):
         # the member records the backend, the v2 store and the conf-change contexts hold

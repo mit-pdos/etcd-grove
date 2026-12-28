@@ -2,7 +2,7 @@
 callee of `v3rpc.statusCallee`, under the per-call loan `defragCall s E` (level 0 and the live backend reader), from
 `isServerReadM` (its `srvStatusRO`: the whole configuration, the alarm store and the cluster; the committed and
 applied indices' invariants; the logger) and the linked specs of the server, the backend, the version adapter and
-the trust boundary `AlarmMember.String.implOk`. -/
+`AlarmMember.String`'s. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusRPC
@@ -31,7 +31,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- A frozen alarm member's `String()` returns (the trust boundary `AlarmMember.String.implOk`). -/
+/-- A frozen alarm member's `String()` returns (`AlarmMember.String.spec`). -/
 theorem alarmStrOk_of_mem [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
     (p : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ⊢

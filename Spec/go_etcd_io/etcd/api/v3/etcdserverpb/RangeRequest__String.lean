@@ -1,13 +1,12 @@
 /-
-`etcdserverpb.RangeRequest.String()`: the trust boundary (`api/etcdserverpb/rpc.pb.go`, names-only:
-`protoimpl.X.MessageStringOf(x)`, protobuf's reflective text format). Lean-first (no Rocq
+`etcdserverpb.RangeRequest.String()` (`api/etcdserverpb/rpc.pb.go`: `protoimpl.X.MessageStringOf(x)`, protobuf's
+text format, over the protobuf model: `models/README.md`, "The text format"). Lean-first (no Rocq
 counterpart); unit P4 (2026-10-14), for the server's `Range` (its request is the
 `fmt.Stringer` `txn.WarnOfExpensiveReadOnlyRangeRequest` logs).
 
 It reads the request's fields (`rangeRequestIs`, read-only) and its unknown fields, which must be well-formed: prototext's
 `marshalUnknown` panics on others (Go tests, `notes/axiom-review/string-unknown-fields.md`; until 2026-12-22 the spec did not
-ask it). The frozen message (`EtcdPb.rangeReqRoC`) says so, and has the internal state, which `ProtoReflect` writes
-atomically. It returns some string.
+ask it). The frozen message (`EtcdPb.rangeReqRoC`) says so. It returns some string.
 -/
 module
 

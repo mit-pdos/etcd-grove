@@ -46411,3 +46411,6 @@ generated `PbModelText` (`models/README.md`, "The text format").
 * **`protoimpl`'s package fact is `X`'s address, not `nil`.** `X` is an empty struct, whose points-to says nothing else.
 * **`Choose` is never translated**: its Go body returns `false`. `etc/pbtext-choose-check.py` (in the gates) refuses any binding but
   `internal.gomodel.Choose.impl`.
+* **A type's own specs and proofs are generated** (`etc/gen-pbtext-proofs.py`, from the translation's field list): `M.textRo l`
+  is every exported field, some value, read-only, and the unknown fields, well-formed (`WFields 10001`); it is persistent, so the methods give
+  nothing back. The `String` specs keep their callers' predicates and derive `textRo` (`RangeRequest.textRo_of_roC`).

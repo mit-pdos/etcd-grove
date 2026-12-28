@@ -101,6 +101,12 @@ if python3 etc/gen-raft-tla.py --check > "$tmp/tla.log" 2>&1; then
 else
   echo "gen-raft-tla: FAILED"; tail -10 "$tmp/tla.log"; fail=1
 fi
+# 2c. The specs and proofs of the generated text methods
+if python3 etc/gen-pbtext-proofs.py --check > "$tmp/pt.log" 2>&1; then
+  echo "$(tail -1 "$tmp/pt.log")"
+else
+  echo "gen-pbtext-proofs: FAILED"; tail -10 "$tmp/pt.log"; fail=1
+fi
 # (the parts RaftNoAx/ and KvRaft/: one summary line each)
 if python3 etc/copy-part.py --check > "$tmp/cp.log" 2>&1; then
   grep '^copy-part: [A-Za-z]*: ' "$tmp/cp.log"

@@ -508,8 +508,9 @@ the rest of the package is not modelled (`internal/pbmodeltest/text_test.go`: th
 
 Proved: `pbtext` (`Net/Proof/models_lab/pbtext/`, its specs only the encoder's ownership, not the text; `WriteUnknown`
 requires well-formed unknown fields, nested at most 10000 deep), `Format`, `MessageStringOf`, and over them
-`raftpb.ConfState.String` (an axiom until then). To come: golang/protobuf's `CompactTextString`, and the other `String`
-axioms (`AlarmMember`, `RangeRequest`, `txnRequestStringer`).
+`raftpb.ConfState.String` and etcdserverpb's `AlarmMember.String` and `RangeRequest.String` (axioms until then). A message
+type's own specs and proofs (of `PbModelText` and `PbModelTextFields`) are generated: `etc/gen-pbtext-proofs.py`, by hand for
+`ConfState` (repeated fields are not generated yet). To come: golang/protobuf's `CompactTextString`, and `txnRequestStringer`'s axiom.
 
 ## The other kinds of trusted model
 

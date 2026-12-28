@@ -407,9 +407,6 @@ traceutil_Trace__SetStartTime:
 traceutil_Trace__InsertStep:
 txn_WarnOfExpensiveReadOnlyRangeRequest: @
 txn_WarnOfExpensiveReadOnlyTxnRequest: @
-etcdserverpb_RangeRequest__String:
-# (d4-status-srv, 2026-12-21) the trust boundary `AlarmMember.String.implOk` (v3rpc's Status formats each alarm)
-etcdserverpb_AlarmMember__String:
 etcdserver_isConnectedSince: =_root_.Perennial.time.Time.wp_IsZero
 etcdserver_isConnectedToQuorumSince: numConnectedSince quorum
 config_ServerConfig__ReqTimeout:
@@ -1489,6 +1486,13 @@ impl_Export__MessageStringOf: prototext_MarshalOptions__Format
 raftpb_ConfState__PbModelTextFields: =_root_.Perennial.models_lab.pbtext.Encoder.WriteName.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteUint.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteBool.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteUnknown.wp
 raftpb_ConfState__PbModelText: =_root_.Perennial.models_lab.pbtext.NewEncoder.wp =_root_.Perennial.models_lab.pbtext.Encoder.String.wp raftpb_ConfState__PbModelTextFields
 ConfState__String: impl_Export__MessageStringOf raftpb_ConfState__PbModelText
+# (2026-12-28) and two etcdserverpb messages' (their text methods' specs and proofs: etc/gen-pbtext-proofs.py)
+etcdserverpb_AlarmMember__PbModelTextFields: =_root_.Perennial.models_lab.pbtext.Encoder.WriteName.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteInt.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteUint.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteLiteral.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteUnknown.wp
+etcdserverpb_AlarmMember__PbModelText: =_root_.Perennial.models_lab.pbtext.NewEncoder.wp =_root_.Perennial.models_lab.pbtext.Encoder.String.wp etcdserverpb_AlarmMember__PbModelTextFields
+etcdserverpb_AlarmMember__String: impl_Export__MessageStringOf etcdserverpb_AlarmMember__PbModelText
+etcdserverpb_RangeRequest__PbModelTextFields: =_root_.Perennial.models_lab.pbtext.Encoder.WriteName.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteInt.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteBool.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteString.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteLiteral.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteUnknown.wp
+etcdserverpb_RangeRequest__PbModelText: =_root_.Perennial.models_lab.pbtext.NewEncoder.wp =_root_.Perennial.models_lab.pbtext.Encoder.String.wp etcdserverpb_RangeRequest__PbModelTextFields
+etcdserverpb_RangeRequest__String: impl_Export__MessageStringOf etcdserverpb_RangeRequest__PbModelText
 SnapshotMetadata__GetTerm+CC:
 etcdserver_bootstrap+RestartBranch: =_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll etcdserver_bootstrapSnapshot =_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist~walCodec~walSrvMr =_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved~walSrvMr~walSrvU~walSrvU_ok~walSrvU_snapCoh~wal_decEnvSupply etcdserver_bootstrapBackend+RestartR etcdserver_bootstrapWalDirWriteable etcdserver_bootstrapWALFromSnapshot etcdserver_bootstrapCluster bootstrapStorage bootstrappedCluster__Finalize buildConfStateFromV3store SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC ConfState__String bootstrapRaft =wal.Reopen.specSrv.law_holds etcdserver_bootClusterRowsR bootstrappedBackend__Close config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_Uint64 zap_String zap_Int zap_Error fmt_ErrorfWrap
 # (bootstrap restart S5, 2026-12-03, the eleventh session) the core's second case (the `.snap.db` recovery,

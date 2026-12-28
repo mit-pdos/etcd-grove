@@ -420,8 +420,12 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.syncBackendDir
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.tickToDur
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember__PbModelText
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember__PbModelTextFields
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember__String
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType__String
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__PbModelText
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__PbModelTextFields
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__String
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdecMember_HashKVRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdecMember_HashKVResponse
@@ -1718,9 +1722,17 @@ theorem RangeRequest.wp_GetKeysOnly :
     RangeRequest.GetKeysOnly.spec (GF := GF) (hG := hG) :=
   RangeRequest.GetKeysOnly.wp_proof
 
+theorem RangeRequest.wp_PbModelTextFields :
+    RangeRequest.PbModelTextFields.spec (GF := GF) (hG := hG) :=
+  RangeRequest.PbModelTextFields.wp_proof _root_.Perennial.models_lab.pbtext.Encoder.WriteName.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteInt.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteBool.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteString.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteLiteral.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteUnknown.wp
+
+theorem RangeRequest.wp_PbModelText :
+    RangeRequest.PbModelText.spec (GF := GF) (hG := hG) :=
+  RangeRequest.PbModelText.wp_proof _root_.Perennial.models_lab.pbtext.NewEncoder.wp _root_.Perennial.models_lab.pbtext.Encoder.String.wp RangeRequest.wp_PbModelTextFields
+
 theorem RangeRequest.wp_String :
     RangeRequest.String.spec (GF := GF) (hG := hG) :=
-  RangeRequest.String.wp_proof
+  RangeRequest.String.wp_proof impl.Export.wp_MessageStringOf RangeRequest.wp_PbModelText
 
 theorem schema.wp_UnsafeReadConsistentIndex :
     schema.UnsafeReadConsistentIndex.spec (GF := GF) (hG := hG) :=
@@ -2606,9 +2618,17 @@ theorem etcdserverpb.AlarmType.wp_String :
     etcdserverpb.AlarmType.String.spec (GF := GF) (hG := hG) :=
   etcdserverpb.AlarmType.String.wp_proof strconv.wp_Itoa
 
+theorem AlarmMember.wp_PbModelTextFields :
+    AlarmMember.PbModelTextFields.spec (GF := GF) (hG := hG) :=
+  AlarmMember.PbModelTextFields.wp_proof _root_.Perennial.models_lab.pbtext.Encoder.WriteName.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteInt.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteUint.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteLiteral.wp _root_.Perennial.models_lab.pbtext.Encoder.WriteUnknown.wp
+
+theorem AlarmMember.wp_PbModelText :
+    AlarmMember.PbModelText.spec (GF := GF) (hG := hG) :=
+  AlarmMember.PbModelText.wp_proof _root_.Perennial.models_lab.pbtext.NewEncoder.wp _root_.Perennial.models_lab.pbtext.Encoder.String.wp AlarmMember.wp_PbModelTextFields
+
 theorem AlarmMember.wp_String :
     AlarmMember.String.spec (GF := GF) (hG := hG) :=
-  AlarmMember.String.wp_proof
+  AlarmMember.String.wp_proof impl.Export.wp_MessageStringOf AlarmMember.wp_PbModelText
 
 theorem snap.wp_New :
     snap.New.spec (GF := GF) (hG := hG) :=
