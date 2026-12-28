@@ -32,7 +32,17 @@ instance reqOpSz_ite_persistent (P Q : IProp GF) [Persistent P] [Persistent Q] (
   cases b <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> infer_instance
 
 /-- **A sub-message's witness after its call**: under the parent's (`fr`), or from its uncached call. -/
-theorem reqOpSz_fresh_of (fr cached : Bool) (hcf : cached = true → fr = true) (P : IProp GF) [Persistent P] :
+theorem reqOpSz_fresh_of (fr cached : Bool) (hcf : cached = true → fr = true) (P : IProp GF) [Persistent P]
+    (S : Nat) (hS : S < 2 ^ 63) :
+    (if fr then P else True) ∗ (⌜cached = false ∧ S < 2 ^ 63⌝ -∗ P) ⊢ P := by
+  cases cached
+  · iintro ⟨-, H⟩; iapply H; ipureintro; exact ⟨rfl, hS⟩
+  · obtain rfl := hcf rfl
+    simp only [↓reduceIte]
+    iintro ⟨#H, -⟩; iexact H
+
+/-- **A sub-message's witness after its call, at every size**: under the parent's (`fr`), or from its uncached call. -/
+theorem witF_of (fr cached : Bool) (hcf : cached = true → fr = true) (P : IProp GF) [Persistent P] :
     (if fr then P else True) ∗ (⌜cached = false⌝ -∗ P) ⊢ P := by
   cases cached
   · iintro ⟨-, H⟩; iapply H; ipureintro; rfl
@@ -138,6 +148,13 @@ theorem txnSz_sum_take_length {α : Type} (f : α → Nat) (xs : List α) :
     ((xs.take xs.length).map f).sum = (xs.map f).sum := by
   rw [List.take_length]
 
+/-- An element's witness after its call, under the size bound. -/
+theorem txnSz_fresh_of (fr cached : Bool) (hcf : cached = true → fr = true) (P : IProp GF) [Persistent P]
+    (S T : Nat) (hST : T < 2 ^ 63 → S < 2 ^ 63) :
+    (if fr then P else True) ∗ (⌜cached = false ∧ S < 2 ^ 63⌝ -∗ P) ⊢ ⌜T < 2 ^ 63⌝ -∗ P := by
+  iintro H %hT
+  iapply (reqOpSz_fresh_of fr cached hcf P S (hST hT)) $$ H
+
 /-- The parent's witness split: its own flag and its elements' witnesses. -/
 theorem txnSz_fresh_split (l : Loc) (t : TxnReqC) (s1 s2 s3 : GoSlice) (ps1 ps2 ps3 : List Loc) (fr : Bool) :
     (l.[etcdserverpb.TxnRequest, go!"Compare"] ↦□ s1 : IProp GF) -∗ s1 ↦*□ ps1 -∗
@@ -188,6 +205,19 @@ theorem txnSz_sub_fail (ps1 ps2 ps3 : List Loc) (t : TxnReqC) (j : Nat) (p : Loc
 
 /-- The collected witnesses, one element more. -/
 theorem txnSz_acc_step {α : Type} (Fr : Loc → α → IProp GF) (ps : List Loc) (xs : List α) (j : Nat) (p : Loc)
+    (x : α) (P : Prop) (hp : ps[j]? = some p) (hx : xs[j]? = some x) :
+    (⌜P⌝ -∗ [∗list] q;e ∈ ps.take j;xs.take j, Fr q e) -∗ (⌜P⌝ -∗ Fr p x) -∗
+      (⌜P⌝ -∗ [∗list] q;e ∈ ps.take (j + 1);xs.take (j + 1), Fr q e) := by
+  iintro Hacc Hel %h
+  ihave A := Hacc $$ %h
+  ihave B := Hel $$ %h
+  rw [List.take_add_one, List.take_add_one, hp, hx]
+  simp only [Option.toList_some]
+  iapply BigSepL2.bigSepL2_snoc.2
+  iframe
+
+/-- The collected witnesses, one element more, at every size. -/
+theorem accF_step {α : Type} (Fr : Loc → α → IProp GF) (ps : List Loc) (xs : List α) (j : Nat) (p : Loc)
     (x : α) (hp : ps[j]? = some p) (hx : xs[j]? = some x) :
     ([∗list] q;e ∈ ps.take j;xs.take j, Fr q e) -∗ Fr p x -∗
       [∗list] q;e ∈ ps.take (j + 1);xs.take (j + 1), Fr q e := by

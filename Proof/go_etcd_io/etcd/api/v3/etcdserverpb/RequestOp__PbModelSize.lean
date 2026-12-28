@@ -199,7 +199,7 @@ theorem reqOpSize_step
         iframe HW
         isplitr
         · ipureintro; rfl
-        iapply (reqOpSz_fresh_of fr _ hcf (guardF (rangeReqSize r) (rangeReqFresh q r)))
+        iapply (witF_of fr _ hcf (guardF (rangeReqSize r) (rangeReqFresh q r)))
         isplitr [Hkf]
         · iexact Hqg
         · iintro %h0
@@ -235,7 +235,7 @@ theorem reqOpSize_step
         iframe HW
         isplitr
         · ipureintro; rfl
-        iapply (reqOpSz_fresh_of fr _ hcf (guardF (putReqSize r) (putReqFresh q r)))
+        iapply (witF_of fr _ hcf (guardF (putReqSize r) (putReqFresh q r)))
         isplitr [Hkf]
         · iexact Hqg
         · iintro %h0
@@ -272,7 +272,7 @@ theorem reqOpSize_step
         iframe HW
         isplitr
         · ipureintro; rfl
-        iapply (reqOpSz_fresh_of fr _ hcf (guardF (delRangeReqSize r) (delRangeReqFresh q r)))
+        iapply (witF_of fr _ hcf (guardF (delRangeReqSize r) (delRangeReqFresh q r)))
         isplitr [Hkf]
         · iexact Hqg
         · iintro %h0
@@ -308,7 +308,7 @@ theorem reqOpSize_step
         iframe HW
         isplitr
         · ipureintro; rfl
-        iapply (reqOpSz_fresh_of fr _ hcf (txnReqFresh q t))
+        iapply (witF_of fr _ hcf (txnReqFresh q t))
         isplitr [Hkf]
         · iexact Hqf
         · iintro %h0
@@ -494,8 +494,8 @@ theorem txnReqSize_step
         rw [txnSz_sum_take_succ _ _ j en hen] at this
         omega
       isplitl [Hacc Hkwf]
-      · iapply (txnSz_acc_step (fun q e => guardF (cmpSize e) (cmpFresh (GF := GF) q e)) ps1 t.compare j p en hp hen) $$ Hacc
-        iapply (reqOpSz_fresh_of fr _ hcf (guardF (cmpSize en) (cmpFresh p en)))
+      · iapply (accF_step (fun q e => guardF (cmpSize e) (cmpFresh (GF := GF) q e)) ps1 t.compare j p en hp hen) $$ Hacc
+        iapply (witF_of fr _ hcf (guardF (cmpSize en) (cmpFresh p en)))
         isplitr [Hkwf]
         · iexact Hxg
         · iintro %h0
@@ -568,8 +568,8 @@ theorem txnReqSize_step
         rw [hS, reqOpsSize_eq, reqOpsSize_eq]
         omega
       isplitl [Hacc2 Hkwf]
-      · iapply (txnSz_acc_step (fun q e => reqOpFresh (GF := GF) q e) ps2 t.success j p en hp hen) $$ Hacc2
-        iapply (reqOpSz_fresh_of fr _ hcf (reqOpFresh p en))
+      · iapply (accF_step (fun q e => reqOpFresh (GF := GF) q e) ps2 t.success j p en hp hen) $$ Hacc2
+        iapply (witF_of fr _ hcf (reqOpFresh p en))
         isplitr [Hkwf]
         · iexact Hxf
         · iintro %h0
@@ -641,8 +641,8 @@ theorem txnReqSize_step
         rw [hS, reqOpsSize_eq, reqOpsSize_eq]
         omega
       isplitl [Hacc3 Hkwf]
-      · iapply (txnSz_acc_step (fun q e => reqOpFresh (GF := GF) q e) ps3 t.failure j p en hp hen) $$ Hacc3
-        iapply (reqOpSz_fresh_of fr _ hcf (reqOpFresh p en))
+      · iapply (accF_step (fun q e => reqOpFresh (GF := GF) q e) ps3 t.failure j p en hp hen) $$ Hacc3
+        iapply (witF_of fr _ hcf (reqOpFresh p en))
         isplitr [Hkwf]
         · iexact Hxf
         · iintro %h0
@@ -901,7 +901,7 @@ theorem RequestOp.PbModelSize.wp_proofOwned
         iframe HW
         isplitr
         · ipureintro; rfl
-        iapply (reqOpSz_fresh_of fr _ hcf (guardF (rangeReqSize r) (rangeReqFresh q r)))
+        iapply (witF_of fr _ hcf (guardF (rangeReqSize r) (rangeReqFresh q r)))
         isplitr [Hkf]
         · iexact Hqg
         · iintro %h0
@@ -937,7 +937,7 @@ theorem RequestOp.PbModelSize.wp_proofOwned
         iframe HW
         isplitr
         · ipureintro; rfl
-        iapply (reqOpSz_fresh_of fr _ hcf (guardF (putReqSize r) (putReqFresh q r)))
+        iapply (witF_of fr _ hcf (guardF (putReqSize r) (putReqFresh q r)))
         isplitr [Hkf]
         · iexact Hqg
         · iintro %h0
@@ -974,7 +974,7 @@ theorem RequestOp.PbModelSize.wp_proofOwned
         iframe HW
         isplitr
         · ipureintro; rfl
-        iapply (reqOpSz_fresh_of fr _ hcf (guardF (delRangeReqSize r) (delRangeReqFresh q r)))
+        iapply (witF_of fr _ hcf (guardF (delRangeReqSize r) (delRangeReqFresh q r)))
         isplitr [Hkf]
         · iexact Hqg
         · iintro %h0
@@ -1008,7 +1008,7 @@ theorem RequestOp.PbModelSize.wp_proofOwned
         iframe HW
         isplitr
         · ipureintro; rfl
-        iapply (reqOpSz_fresh_of fr _ hcf (txnReqFresh q t))
+        iapply (witF_of fr _ hcf (txnReqFresh q t))
         isplitr [Hkf]
         · iexact Hqf
         · iintro %h0
@@ -1205,8 +1205,8 @@ theorem TxnRequest.PbModelSize.wp_proofOwned
         rw [txnSz_sum_take_succ _ _ j en hen] at this
         omega
       isplitl [Hacc Hkwf]
-      · iapply (txnSz_acc_step (fun q e => guardF (cmpSize e) (cmpFresh (GF := GF) q e)) ps1 t.compare j p en hp hen) $$ Hacc
-        iapply (reqOpSz_fresh_of fr _ hcf (guardF (cmpSize en) (cmpFresh p en)))
+      · iapply (accF_step (fun q e => guardF (cmpSize e) (cmpFresh (GF := GF) q e)) ps1 t.compare j p en hp hen) $$ Hacc
+        iapply (witF_of fr _ hcf (guardF (cmpSize en) (cmpFresh p en)))
         isplitr [Hkwf]
         · iexact Hxg
         · iintro %h0
@@ -1276,8 +1276,8 @@ theorem TxnRequest.PbModelSize.wp_proofOwned
         rw [hS, reqOpsSize_eq, reqOpsSize_eq]
         omega
       isplitl [Hacc2 Hkwf]
-      · iapply (txnSz_acc_step (fun q e => reqOpFresh (GF := GF) q e) ps2 t.success j p en hp hen) $$ Hacc2
-        iapply (reqOpSz_fresh_of fr _ hcf (reqOpFresh p en))
+      · iapply (accF_step (fun q e => reqOpFresh (GF := GF) q e) ps2 t.success j p en hp hen) $$ Hacc2
+        iapply (witF_of fr _ hcf (reqOpFresh p en))
         isplitr [Hkwf]
         · iexact Hxf
         · iintro %h0
@@ -1346,8 +1346,8 @@ theorem TxnRequest.PbModelSize.wp_proofOwned
         rw [hS, reqOpsSize_eq, reqOpsSize_eq]
         omega
       isplitl [Hacc3 Hkwf]
-      · iapply (txnSz_acc_step (fun q e => reqOpFresh (GF := GF) q e) ps3 t.failure j p en hp hen) $$ Hacc3
-        iapply (reqOpSz_fresh_of fr _ hcf (reqOpFresh p en))
+      · iapply (accF_step (fun q e => reqOpFresh (GF := GF) q e) ps3 t.failure j p en hp hen) $$ Hacc3
+        iapply (witF_of fr _ hcf (reqOpFresh p en))
         isplitr [Hkwf]
         · iexact Hxf
         · iintro %h0
