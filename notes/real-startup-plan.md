@@ -609,3 +609,29 @@ through the channel of step 4, those of 4a and 4b. Then `Close` is called at mos
 **What could start now, without a decision**: steps 2 and 11 (`StartEtcd`'s post keeps `ownHandlers` and the right to close `stopc`) and the protocol of
 `serversC` over an abstract right to stop. The rest waits, in this order: the `Serve` axioms' form; the metrics and signal decisions; d4's stop of a
 member that served, with the fork fix.
+
+## `serveClients` (2026-12-28, p2-serveclients: a map, no proof started)
+
+`embed.Etcd.serveClients.law` stays a hypothesis of `etcdmain.MainLaws`. What a proof over the real code meets, in Go's order (`server/embed/etcd.go:759`,
+`serve.go:84`), and what stops it:
+
+| Step | Have | Missing |
+|---|---|---|
+| `ClientTLSInfo.Empty()` | `TLSInfo.Empty.spec` | |
+| `http.NewServeMux()` | its axiom (`muxOwn m []`) | |
+| `etcdhttp.HandleDebug`, `HandleVersion`, `HandleMetrics` | `versionHandler`, `serveVersion` have bodies | **the three are names only** (`Code/go_etcd_io/etcd/server/v3/etcdserver/api/etcdhttp.toml`): a configuration change, trusted, to ask for. `HandleDebug` registers `expvar`'s `serveVars` (B2), `HandleMetrics` `promhttp.Handler()` (T7); `HandleVersion` is one `mux.HandleFunc` over translated code |
+| `etcdhttp.HandleHealth(lg, mux, srv)` | its spec | `healthSrv`, `healthFreshAt` of the started server, from `V` |
+| `gopts`: `KeepaliveEnforcementPolicy` (5s), `KeepaliveParams` (2h, 20s), `GRPCAdditionalServerOptions` (nil) | the first's spec (neutral) | a spec of `grpc.KeepaliveParams` (the model has its body): `grpcSrvOpt v .neutral` |
+| the range over `sctxs` (one entry), `startHandler` | `Etcd.startHandler.spec` | `levelTok 1` for it: the law's precondition has none, so `V` must hold it (and give it back for `W`) |
+| `grpcGatewayDial(false)` | translated | its proof: returns nil when the gateway is off (`--enable-grpc-gateway=false`) |
+| `serveCtx.serve`: `ReadyNotify`/`StoppingNotify`, `cmux.New`, `v3client.New`, election and lock servers, `createMux`, `createAccessController` | all proved (P9, P10) | |
+| `&http.Server{...}`, `configureHTTPServer` | `http.Server` translated | their proofs; `httpSrvCfgOk` asks the error log to discard, and Perennial's `log.New.spec` hides `isDiscard` (a Perennial change) |
+| `v3rpc.Server(s, nil, nil, gopts...)`, the two registrations | `v3rpc.Server.specCore`, `grpcServes_lockElection` | its `grpcCfgOk` from the started server, as `etcdstart.Serve` and the deployment's `MainLogger` get it (from `V`) |
+| `srv.Serve(m.Match(cmux.HTTP1()))` | `cmux.HTTP1.spec`, `Match.spec` (proved) | either the handlers of the whole client mux proved for every request a plain HTTP protocol admits (`ServerServe_specOfP` asks `namesOnlyOk`: `GET /debug/vars`, `/metrics`, `/version`, `/health`, ... through `accessController`), or the approved but unused `ServerServe_noConn_implOk` (`Proof/net/http/ServeNoConnProposal.lean`) with `grpcCliPI_first` (so `Match(HTTP1())` delivers nothing): two axioms new to the trust base of the result |
+| `gs.Serve(m.Match(cmux.HTTP2()))` | `grpcServeTokLis` (the contract form), `Match.spec` | the composition: `lisServe` of the matched listener at `la`'s gRPC protocol, and `grpcServeTok` from `V`'s serving slots |
+| `sctx.serversC <- &servers{...}`, `m.Serve()`, `sctx.close()`, `sctx.wg.Wait()` | `cMux.Serve.spec`, `serveCtx.close` | the protocol of `serversC` (section "`Close` on a serving member", step 4) |
+
+**`V`.** `etcdMain_linked` quantifies over it; `servePeers.law` gives it and `serveClients.law` takes it. A proof of `serveClients` should take it through a premise in the
+style of `StartEtcd`'s `hW` (`∀ srv, V srv ⊢ levelTok 1 ∗ Vc srv ∗ (levelTok 1 -∗ ...)`), so that the two proofs agree on `V` only at the linking module.
+The pending draining fix (etcd-grove-d4, #102 8138772424) adds `EtcdServer.StopServing` to `serve`, whose spec needs `srvWgReaderAt s γ ∗ levelTok 5`: `Vc` should carry such
+resources (or the persistent handle they come from).
