@@ -40,13 +40,14 @@ theorem parseArgs_of (wp_parse : etcdmain.config.parse.spec (GF := GF) (hG := hG
     (c : server.Config) (ps : List server.Peer) (hc : cfgArgsOk c)
     (p f : Loc) (l : embed.FlagLocs) (m : etcdmain.MainLocs) (r0 : embed.CfgRefs) (lvl : GoString) (arguments : GoSlice)
     (hver : Fs.fsEnv (L := hG.goose_localGS) go!"ETCD_VERSION" = [])
-    (henv : ∀ n ∈ etcdmain.mainNames, Fs.fsEnv (L := hG.goose_localGS) (flags.envName go!"ETCD" n) = []) :
+    (henv : ∀ n ∈ etcdmain.mainNames, Fs.fsEnv (L := hG.goose_localGS) (flags.envName go!"ETCD" n) = [])
+    (g : GoString → IProp GF) (σ0 : GMap GoString Bool) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.flag ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.flags ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil ∗
         isPkgInit (PROP := IProp GF) pkg_id.internal.testlog ∗
         isPkgInit (PROP := IProp GF) pkg_id.net ∗ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil ∗ embed.varsInit ∗ etcdmain.varsInit ∗ embed.ownRaftTimeouts ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil ∗ embed.varsInit ∗ etcdmain.varsInit ∗ embed.raftTimeouts ∗ ownInitLb g σ0 ∗
         etcdmain.ownCmd p f l m r0 (etcdmain.mainSt0 r0 lvl) [] ∗
         arguments ↦*□ ((mainArgs c ps).map fun a => flag.argText a.name a.text) }}
       (App (Val (p @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config.ty @!! go!"parse")) (Val #arguments))
@@ -56,9 +57,8 @@ theorem parseArgs_of (wp_parse : etcdmain.config.parse.spec (GF := GF) (hG := hG
         etcdmain.ownParsed r (argVals c) ∗
         featuregate.isGate r0.gate serverGateKnown (featuregate.setGates serverGateKnown ∅ (argGates c)) ∗
         (∃ m : GMap GoString Bool, r0.flagsSet ↦$ m ∗
-          ⌜∀ n, m !! n = if n ∈ (mainArgs c ps).map (·.name) then some true else none⌝) ∗
-        embed.ownRaftTimeouts }} := by
-  have h := wp_parse p f l m r0 lvl arguments (mainArgs c ps) (mainArgs_ok ps hc) (mainArgs_stateOk ps hc r0 lvl) hver
+          ⌜∀ n, m !! n = if n ∈ (mainArgs c ps).map (·.name) then some true else none⌝) ∗ ownInitLb g σ0 }} := by
+  have h := wp_parse p f l m r0 lvl arguments (mainArgs c ps) g σ0 (mainArgs_ok ps hc) (mainArgs_stateOk ps hc r0 lvl) hver
     (fun n hn _ => henv n hn) (fun r hk => by rw [parsedCfg_mainArgs c ps r0 lvl r hk]; exact embedCfg_defaultLogging c ps r)
   obtain ⟨hv, -, hg⟩ := applyArgs_mainArgs c ps r0 lvl
   iintro %Φ Hpre HΦ

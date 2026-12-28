@@ -744,7 +744,16 @@ PROJECTS = [
         # Then (2026-12-24, #102 item 2, approved by zeldovich at 8023858674) 4fdcfabf5, branch
         # `codex1-restore-trailer/2026-12-24` (on 3a7049410). In etcdutl's `copyAndVerifyDB`,
         # `io.ReadFull` reads all 32 checksum bytes even when the first file read is short.
-        rev="4fdcfabf5d6ed92cdd49f5a96a8d52cfa1aea588",
+        # Then (2026-12-26, approved by zeldovich) d927d559c, branch
+        # `goose-lean-snaplimit-on-4fdcfabf/2026-12-26` (on 4fdcfabf5): `maintenanceServer.Snapshot` copies at most 64
+        # snapshots at once and refuses further requests with `ErrTooManyRequests`
+        # (issues/etcd-snapshot-rpc-thread-exhaustion.md; tests `TestSnapshotConcurrencyLimit` and
+        # `TestSnapshotManyConcurrentSlowDisk` in the same commit).
+        # Then (2026-12-25, #102, the fix approved by zeldovich at 8068864787; rebased 2026-12-27) 49160b19b, branch
+        # `goose-lean-timeoutconn-on-d927d559/2026-12-27` (one commit on d927d559c, the same patch as the approved
+        # 886590a69 of `goose-lean-timeoutconn/2026-12-25`): `transport.timeoutConn` keeps a read's error
+        # until the read deadline is set again (issues/etcd-peer-read-timeout-truncated-header.md).
+        rev="49160b19be84ffaccfd2ffb51c299a8c6cbc0a35",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
@@ -814,7 +823,7 @@ PROJECTS = [
                     "github.com/prometheus/client_model=",
                     "github.com/jonboulle/clockwork=",
                     "net/http=", "net/url=", "net/textproto=", "net/http/httptrace=", "mime/multipart=", "net=Net", "hash/crc32=", "hash/fnv=", "path=", "internal/nettrace=",
-                    "internal/godebug=", "net/netip=",
+                    "internal/godebug=", "net/netip=", "unique=",
                     "encoding/hex=", "container/heap=", "container/list=",
                     "github.com/Masterminds/semver=", "go.etcd.io/raft/v3=",
                     "golang.org/x/time=", "golang.org/x/crypto=", "github.com/xiang90/probing=",
@@ -1207,6 +1216,8 @@ PROJECTS = [
             # (`Code/net/url.toml`, `Code/internal/godebug.toml`, `Code/net/netip.toml`)
             "internal/godebug",
             "net/netip",
+            # `netip.Addr`'s zone handles, from its model (models/unique), for `netip.ParseAddr`'s body
+            "unique",
             # (real start-up, 2026-12-24) notes/real-startup-plan.md
             "go.etcd.io/etcd/pkg/v3/flags",
             "go.etcd.io/etcd/pkg/v3/osutil",
@@ -1294,7 +1305,7 @@ PROJECTS = [
                os.path.join("net", "http"), os.path.join("net", "textproto"), os.path.join("net", "url"),
                os.path.join("hash", "crc32"), os.path.join("hash", "fnv"), "path",
                os.path.join("internal", "nettrace"), os.path.join("encoding", "hex"),
-               os.path.join("internal", "godebug"), os.path.join("net", "netip"),
+               os.path.join("internal", "godebug"), os.path.join("net", "netip"), "unique",
                os.path.join("crypto", "tls"), os.path.join("mime", "multipart"),
                os.path.join("container", "heap"), os.path.join("container", "list"),
                os.path.join("k8s_io", "utils", "lru"),
@@ -1342,7 +1353,7 @@ PROJECTS = [
         # (jsonlean, 2026-11-23, mit-pdos/etcd-grove#24) encoding/json from its model
         # (models/encoding/json): the names the main tree's `Code/encoding/json.lean` declares
         # (project k8s-apiserver's, names only) are the model's
-        std_models=["encoding/json"],
+        std_models=["encoding/json", "unique"],
     ),
     Project(
         name="kvreconf",
@@ -1535,7 +1546,7 @@ PROJECTS = [
         # (2026-11-24, rpcdriver: net/rpc and net/http are the part's, from their models, as for the
         # dsverify kits; the main tree's names-only `bufio`, `net/url`, `path`, `crypto/tls`)
         lean_roots=["github.com/mit-pdos/etcd-grove=Net", "net=Net", "os=", "syscall=",
-                    "io/fs=", "internal/poll=", "internal/syscall=", "bufio=", "net/url=", "path=",
+                    "net/netip=", "unique=", "io/fs=", "internal/poll=", "internal/syscall=", "bufio=", "net/url=", "path=",
                     "crypto/tls=", "golang.org/x/net/http/httpguts=Net", "vendor=Net",
                     "go/token=Net", "mime/multipart=Net"],
         packages=["net", "./wire", "./echo", "./framed", "./acceptloop", "./duplex", "./halfclose",
@@ -1570,9 +1581,10 @@ PROJECTS = [
         # protocol are over the net extension
         parts=[Part(
             root="KvRaft",
-            lean_roots=["net=KvRaft", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
-            packages=["net"],
-            owned=["net"])],
+            # (`net/netip`, for `net.ParseIP`: copy-part takes every package below `net` to be the part's)
+            lean_roots=["net=KvRaft", "unique=", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
+            packages=["net", "net/netip"],
+            owned=["net", "net/netip"])],
     ),
     Project(
         name="models",

@@ -20,10 +20,6 @@ namespace Perennial
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
-theorem fmt.kindOf_string [GooseExts] [GoGlobalContext] : go.kindOf go.string = some 24 := by
-  simp [go.kindOf, go.bool, go.int, go.int8, go.int16, go.int32, go.int64, go.uint, go.uint8, go.uint16, go.uint32,
-    go.uint64, go.uintptr, go.float32, go.float64, go.complex64, go.complex128, go.string]
-
 section reflect
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -203,7 +199,7 @@ theorem fmt.pp.wp_printValue_strs_q [HasExt reflectExt] (p q : Loc) (dq : DFrac)
     ipureintro
     constructor <;> word
   wp_for HI
-  wp_apply (reflect.Value.wp_Len (S := go.SliceType go.string) (E := go.string) _ q _ sl rfl rfl hk31) $$ [$Hq] as Hq
+  wp_apply (reflect.Value.wp_Len.1 (S := go.SliceType go.string) (E := go.string) _ q _ sl rfl rfl hk31) $$ [$Hq] as Hq
   cleanup_bool_decide
   wp_if_destruct
   · -- one more element
@@ -255,8 +251,8 @@ theorem fmt.pp.printsArg_strs_q [HasExt reflectExt] (dq : DFrac) (sl : GoSlice) 
   simp only [fmt.SwitchType, not_or] at hsw
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19⟩ := hsw
   have wp_hm : fmt.pp.handleMethods.spec (GF := GF) (hG := hG) := fmt.pp.wp_handleMethods
-  have hhm := wp_hm.2 p (interface.mkOk (go.SliceType go.string) #sl)
-    ⟨go.SliceType go.string, #sl⟩ bs noFlags (W64 0) (W64 0) verb_q rfl hnm rfl (by unfold verb_q; decide)
+  have hhm := wp_hm.2.1 p (interface.mkOk (go.SliceType go.string) #sl)
+    ⟨go.SliceType go.string, #sl⟩ bs noFlags (W64 0) (W64 0) verb_q rfl hnm.2.2 rfl (by unfold verb_q; decide)
   rw [show (W32 (uint.nat verb_q : Int) : w32) = W32 113 from rfl] at hhm ⊢
   wp_start as ⟨Hp, Hsl⟩
   iunfold isPrinter at Hp

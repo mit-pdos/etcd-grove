@@ -90,8 +90,8 @@ theorem etcdmain.newConfig.wp_proof
     (wp_IgnBool : flags.IgnoredFlag.IsBoolFlag.spec (GF := GF) (hG := hG))
     (wp_Sprintf : fmt.SprintfStrs.spec (GF := GF) (hG := hG)) :
     etcdmain.newConfig.spec (GF := GF) (hG := hG) := by
-  intro lvl
-  wp_start as ⟨#Hv, #Hmv, #Hlvl, #Hfmt, HRT⟩
+  intro lvl g σ0
+  wp_start as ⟨#Hv, #Hmv, #Hlvl, #Hfmt, #HRT, Hown⟩
   ihave #Hpflag : isPkgInit (PROP := IProp GF) pkg_id.flag $$ []
   · iframe #
   ihave #Hpflags : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.flags $$ []
@@ -129,8 +129,8 @@ theorem etcdmain.newConfig.wp_proof
   icases Hgate with ⟨-, Hgate, #Hgenv, #Hglaw⟩
   ihave Hgate := (featuregate.ownGateAt_false r.gate serverGateKnown ∅).2 $$ Hgate
   rw [hc]
-  wp_apply wp_AddFlags _ fs r lvl $$ [HF ec Hdisc HRT Hgate] as %l ⟨HF, HV, ec, Hdisc, HRT, Hgate⟩
-  · iframe HF ec Hdisc HRT Hgate; iframe #
+  wp_apply wp_AddFlags _ fs r lvl g σ0 $$ [HF ec Hdisc Hown Hgate] as %l ⟨HF, HV, ec, Hdisc, Hown, Hgate⟩
+  · iframe HF ec Hdisc Hown Hgate; iframe #
   obtain ⟨p, hp⟩ : ∃ q, q = «$r0_ptr» := ⟨_, rfl⟩
   rw [← hp]
   let B (ig : List Loc) := etcdmain.mainBindings p r l ⟨cs, fb, ig⟩
@@ -195,7 +195,7 @@ theorem etcdmain.newConfig.wp_proof
   iintro ⟨%ig1, %v, f, fs, %h1, HF⟩ -
   wp_auto
   iapply HΦ $$ %p %fs %l %(⟨cs, fb, ig1⟩ : etcdmain.MainLocs) %r
-  iframe Hdisc HRT Hglaw
+  iframe Hdisc Hown Hglaw
   unfold etcdmain.ownCmd etcdmain.ownMainSt etcdmain.ownMainRest named
   rw [show (B ig1).take (111 + etcdmain.ignoredNames.length) = B ig1 from List.take_of_length_le (by
     have h2 : (B ig1).map Prod.fst = etcdmain.mainNames := by

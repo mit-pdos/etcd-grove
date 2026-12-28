@@ -2,8 +2,8 @@
 `strings.LastIndexByte(s, c)` (`strings/strings.go:268`, go1.27.3): the last index of `c` in `s`, or `-1`
 (Perennial's `internal.bytealg.lastIndexByte`). Lean-first.
 
-**Not proved, and linked nowhere**: Perennial's `Code/strings.toml` does not translate `LastIndexByte`, one call of
-`bytealg.LastIndexByteString`, whose spec Perennial has. The proofs that need it take this spec as a hypothesis.
+Perennial's `strings.LastIndexByte.spec`, proved there (`strings.wp_LastIndexByte`), is the same statement. The proofs that need it take
+this spec as a hypothesis; it is linked nowhere yet.
 -/
 module
 

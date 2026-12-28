@@ -75,7 +75,7 @@ theorem v3client.New.wp_proof
   wp_start as ⟨#Hcfg, #Hpi, %Hd, Hrd⟩
   iunfold v3rpc.grpcCfgOk at Hcfg
   icases Hcfg with ⟨#Hraft, #Hwok, #Hkv, #Hids, #Hlg0, #Hlg0k, #Hlg, #Hlgk, #Hqb, #Hmid, #Hn, %Hmax, -, -, #Hcl, -, -, -,
-    -, -, -, #Hm, -, -, -, -, -, -, -, -, -, #Hmvcc⟩
+    -, -, -, #Hm, -, -, -, -, -, -, -, -, -, #Hmvcc, -⟩
   ihave #Hlg0n : zapLoggerOrNil (GF := GF) C.lg0 $$ []
   · unfold zapLoggerOrNil; iright; iexact Hlg0k
   iapply wp_fupd

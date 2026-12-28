@@ -75,7 +75,7 @@ theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTN
         isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
         isPkgInit pkg_id.io ∗
         isPkgInit pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        ms.[maintenanceServer, go!"lg"] ↦□ lg ∗ zapLoggerOk lg ∗
+        ms.[maintenanceServer, go!"lg"] ↦□ lg ∗ zapLoggerOk lg ∗ v3rpc.snapSlots ms ∗
         v3rpc.hdrIs (structFieldRef maintenanceServer go!"hdr" ms) s A cid mid ∗
         ms.[maintenanceServer, go!"bg"] ↦□
           (GoInterface.ok ⟨go.GoType.PointerType EtcdServer.ty, #s⟩) ∗
@@ -89,7 +89,7 @@ theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTN
     grpcServesEnt uics (ics ++ [icW]) regs sregs snapshotPath (snapshotEntry accept digest) := by
   refine BI.entails_trans ?_ (serves_snapshot uics (ics ++ [icW]) regs sregs accept digest p
     q pw ql pc pa hregs)
-  iintro ⟨#Hpb, #Hpkg, #Hbe, #Hsch, #Hio, #Hsrv, #Hlg, #Hok, #Hh, #Hbg, #Hro, #Hpool,
+  iintro ⟨#Hpb, #Hpkg, #Hbe, #Hsch, #Hio, #Hsrv, #Hlg, #Hok, #Hsem, #Hh, #Hbg, #Hro, #Hpool,
     #Hreg, #Hams, #Haa, #Hlb, #Hics, #HicW, #Hbuilt, #Hvpool, #Hslots⟩
   ihave ⟨%_, %γa, -, #HaPool⟩ := srvRevokeBuilt_runPools s E $$ Hbuilt
   iunfold srvVerPool at Hvpool

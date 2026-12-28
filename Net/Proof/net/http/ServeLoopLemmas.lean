@@ -252,7 +252,7 @@ theorem duration_argOk (d : time.Duration) :
     iapply (time.Duration.wp_String d) $$ []
     · itrivial
     inext
-    iintro %str -
+    iintro -
     iapply HΦ
   · ipureintro
     have h1 := (go.MethodSetIs.method_set_is (t := time.Duration.ty) go!"Format")
