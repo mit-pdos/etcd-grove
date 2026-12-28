@@ -121,11 +121,17 @@ axiom pbLeaseKeepAliveRequestT_reg :
     streamReqModelOf GF etcdserverpb.LeaseKeepAliveRequest.ty =
       some (pbLeaseKeepAliveRequestT (GF := GF))
 
+/-- `pbLeaseKeepAliveRequestT` may be used (registered). -/
+theorem pbLeaseKeepAliveRequestT_ok : streamReqOk (pbLeaseKeepAliveRequestT (GF := GF)) := .of_reg rfl pbLeaseKeepAliveRequestT_reg
+
 /-- **`LeaseKeepAliveResponse`'s registration** (stage A: the one model of the Go type
 `LeaseKeepAliveResponse` as a stream's reply). -/
 axiom pbLeaseKeepAliveResponseT_reg :
     streamRepModelOf GF etcdserverpb.LeaseKeepAliveResponse.ty =
       some (pbLeaseKeepAliveResponseT (GF := GF))
+
+/-- `pbLeaseKeepAliveResponseT` may be used (registered). -/
+theorem pbLeaseKeepAliveResponseT_ok : streamRepOk (pbLeaseKeepAliveResponseT (GF := GF)) := .of_reg rfl pbLeaseKeepAliveResponseT_reg
 
 end defs
 

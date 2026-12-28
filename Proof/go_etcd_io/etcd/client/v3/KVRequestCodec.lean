@@ -204,7 +204,7 @@ theorem putReqRecvU_isU (l : Loc) (o : OpFull) :
 
 /-- **`pbPutRequest` restated over the instance.** -/
 def pbPutRequestU : ProtoMsg GF :=
-  { pbPutRequest with send := putReqSendU, recv := putReqRecvU,
+  { pbPutRequest with enc := some putReqEncU, send := putReqSendU, recv := putReqRecvU,
                       recv_persistent := fun l o => putReqRecvU_persistent l o }
 
 theorem pbPutRequestU_send : (pbPutRequestU (GF := GF)).send = putReqSendU := rfl

@@ -50,7 +50,7 @@ theorem etcdserverpb.authClient.RoleGrantPermission.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hblank := pbAuthRoleGrantPermissionResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/RoleGrantPermission" pbAuthRoleGrantPermissionRequestT pbAuthRoleGrantPermissionResponseT pbAuthRoleGrantPermissionRequestT_reg pbAuthRoleGrantPermissionResponseT_reg Spec m Q ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/RoleGrantPermission" pbAuthRoleGrantPermissionRequestT pbAuthRoleGrantPermissionResponseT pbAuthRoleGrantPermissionRequestT_ok pbAuthRoleGrantPermissionResponseT_ok Spec m Q ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthRoleGrantPermissionRequestT, pbAuthRoleGrantPermissionResponseT] at hI
   rw [show (pbAuthRoleGrantPermissionRequestU (GF := GF)).ty = etcdserverpb.AuthRoleGrantPermissionRequest.ty from rfl,

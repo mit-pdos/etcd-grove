@@ -51,7 +51,7 @@ memory) stay read-only. The request's encoding is below `grpcMsgMax` (`Req.wireL
 `statusErrOk`; now `etcdConn_Invoke`, a theorem.) -/
 abbrev etcdConn.Invoke.spec : Prop :=
   ∀ (conn : Loc) (addr : List GoString) (method : GoString) (Req Rep : ProtoMsgT GF),
-    grpcReqModelOf GF Req.ty = some Req → grpcRepModelOf GF Rep.ty = some Rep →
+    grpcReqOk Req → grpcRepOk Rep →
   ∀ (Spec : GrpcSpec Req.toProtoMsg Rep.toProtoMsg)
     (m : Req.M) (Φ : Rep.M → IProp GF) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (inp out : Loc) (opts : GoSlice) (vs : List GoInterface),
@@ -76,7 +76,7 @@ may deliver (`attemptPre`: the retry interceptor's attempts are on `withVersion(
 spec's is `etcdConn.Invoke.spec` (`etcdConn_Invoke`, at `GrpcSpec.md`). -/
 abbrev etcdConn.InvokeMd.spec : Prop :=
   ∀ (conn : Loc) (addr : List GoString) (method : GoString) (Req Rep : ProtoMsgT GF),
-    grpcReqModelOf GF Req.ty = some Req → grpcRepModelOf GF Rep.ty = some Rep →
+    grpcReqOk Req → grpcRepOk Rep →
   ∀ (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg) (m : Req.M) (Φ : Rep.M → IProp GF) (ctx : GoInterfaceOk)
     (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (inp out : Loc) (opts : GoSlice)
     (vs : List GoInterface),
@@ -100,7 +100,7 @@ the caller's `Ψe` asked of every attempt (`attemptPre`), given at a handler's d
 returned error (`ifcErrOut`). -/
 abbrev etcdConn.InvokeMdE.spec : Prop :=
   ∀ (conn : Loc) (addr : List GoString) (method : GoString) (Req Rep : ProtoMsgT GF),
-    grpcReqModelOf GF Req.ty = some Req → grpcRepModelOf GF Rep.ty = some Rep →
+    grpcReqOk Req → grpcRepOk Rep →
   ∀ (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg) (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ctx : GoInterfaceOk)
     (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (inp out : Loc) (opts : GoSlice)
     (vs : List GoInterface),
@@ -123,7 +123,7 @@ abbrev etcdConn.InvokeMdE.spec : Prop :=
 /-- `etcdConn.InvokeMdE.spec` with the direct outcome too (`ifcErrOutA`, #101 item 6). -/
 abbrev etcdConn.InvokeMdO.spec : Prop :=
   ∀ (conn : Loc) (addr : List GoString) (method : GoString) (Req Rep : ProtoMsgT GF),
-    grpcReqModelOf GF Req.ty = some Req → grpcRepModelOf GF Rep.ty = some Rep →
+    grpcReqOk Req → grpcRepOk Rep →
   ∀ (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg) (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ctx : GoInterfaceOk)
     (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (inp out : Loc) (opts : GoSlice)
     (vs : List GoInterface),
@@ -148,7 +148,7 @@ caller's ordinary `▷ attemptPre`, whatever the method, with scalar call option
 caller's error outcome at a refusal (the interceptor's mode `.refund`, `modePre`). -/
 abbrev etcdConn.InvokeMdR.spec : Prop :=
   ∀ (conn : Loc) (addr : List GoString) (method : GoString) (Req Rep : ProtoMsgT GF),
-    grpcReqModelOf GF Req.ty = some Req → grpcRepModelOf GF Rep.ty = some Rep →
+    grpcReqOk Req → grpcRepOk Rep →
   ∀ (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg) (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ctx : GoInterfaceOk)
     (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (inp out : Loc) (opts : GoSlice)
     (vs : List GoInterface),

@@ -260,7 +260,7 @@ theorem echo_servesEnt (wp_Echo : server.Echo.spec (GF := GF) (hG := hG))
   iexists (pbStringValueT (GF := GF)), (pbStringValueRT (GF := GF)), echoSpec γid, false
   isplitr
   · ipureintro
-    exact ⟨pbStringValueT_reqReg, pbStringValueRT_repReg, rfl⟩
+    exact ⟨pbStringValueT_reqOk, pbStringValueRT_repOk, rfl⟩
   simp only [Bool.false_eq_true, ↓reduceIte]
   iapply echo_runOk wp_Echo wp_H γid s
   iframe #
@@ -288,7 +288,7 @@ theorem fail_servesEnt (wp_Fail : server.Fail.spec (GF := GF) (hG := hG))
   iexists (pbStringValueT (GF := GF)), (pbStringValueRT (GF := GF)), (failSpec (GF := GF)), false
   isplitr
   · ipureintro
-    exact ⟨pbStringValueT_reqReg, pbStringValueRT_repReg, rfl⟩
+    exact ⟨pbStringValueT_reqOk, pbStringValueRT_repOk, rfl⟩
   simp only [Bool.false_eq_true, ↓reduceIte]
   iapply fail_runOk wp_Fail wp_H s
   iframe #
@@ -361,7 +361,7 @@ theorem meta_servesEnt (wp_Meta : server.Meta.spec (GF := GF) (hG := hG))
   iexists (pbStringValueT (GF := GF)), (pbStringValueRT (GF := GF)), (metaSpec (GF := GF)), false
   isplitr
   · ipureintro
-    exact ⟨pbStringValueT_reqReg, pbStringValueRT_repReg, rfl⟩
+    exact ⟨pbStringValueT_reqOk, pbStringValueRT_repOk, rfl⟩
   simp only [Bool.false_eq_true, ↓reduceIte]
   iapply meta_runOk wp_Meta wp_H s
   iframe #

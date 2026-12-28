@@ -3,10 +3,11 @@
 table `etcdTys` the single-process start (`grpc.start'`) sets a served address's service table with
 (`grpcStartSvc ics regs etcdTys sms`, `InvGrpcRun.lean`: phase 7's switch, SW1), by full name.
 
-The table is read off the registries (`etcdTyOf`): `etcdTyNames` names each method's request and reply
+`Put`'s entry is its two models, proved to be protobuf's codec (K-a2, 2026-12-28; `etcdTys_put`,
+`PutCodecLinked.lean`): no registration. The rest of the table is read off the registries (`etcdTyOf`): `etcdTyNames` names each method's request and reply
 Go types, and the entry is the registered models of those types. So `etcdTys_reg` (what `grpc.start'`
 asks of the table) holds by definition and rests on no registration axiom, and each method's entry
-(`etcdTys_put`, ...) rests on its own two registrations only: a program's trust base holds the
+(`etcdTys_range`, ...) rests on its own two registrations only: a program's trust base holds the
 registrations of the methods its proofs serve (`grpc.serve`'s premise `etcdTys m.name = some (m.Req,
 m.Rep)`), which building those methods (`GrpcMethod.reqReg`/`repReg`) already needs, and no other.
 (Until 2026-11-24 the table listed the models themselves and `etcdTys_reg` used all thirty
@@ -38,10 +39,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **etcd's served unary methods, by full name, with their request and reply Go types.** -/
+/-- **etcd's served unary methods but `Put` (`etcdTyCodec`), by full name, with their request and reply Go
+types.** -/
 def etcdTyNames : List (GoString × go.GoType × go.GoType) :=
-  [(go!"/etcdserverpb.KV/Put", etcdserverpb.PutRequest.ty, etcdserverpb.PutResponse.ty),
-   (go!"/etcdserverpb.KV/Range", etcdserverpb.RangeRequest.ty, etcdserverpb.RangeResponse.ty),
+  [(go!"/etcdserverpb.KV/Range", etcdserverpb.RangeRequest.ty, etcdserverpb.RangeResponse.ty),
    (go!"/etcdserverpb.KV/DeleteRange", etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.DeleteRangeResponse.ty),
    (go!"/etcdserverpb.KV/Txn", etcdserverpb.TxnRequest.ty, etcdserverpb.TxnResponse.ty),
    (go!"/etcdserverpb.KV/Compact", etcdserverpb.CompactionRequest.ty, etcdserverpb.CompactionResponse.ty),
@@ -61,16 +62,23 @@ open Classical in
 registered (at models of those types). -/
 def etcdTyOf (tq tp : go.GoType) : Option (ProtoMsgT GF × ProtoMsgT GF) :=
   match grpcReqModelOf GF tq, grpcRepModelOf GF tp with
-  | some Rq, some Rp => if Rq.ty = tq ∧ Rp.ty = tp then some (Rq, Rp) else none
+  | some Rq, some Rp =>
+    if (Rq.ty = tq ∧ Rp.ty = tp) ∧ Rq.enc = none ∧ Rp.enc = none then some (Rq, Rp) else none
   | _, _ => none
 
-/-- **The message models of etcd's unary method `n`**: its types' registered models. -/
+open Classical in
+/-- **An entry at models proved to be protobuf's codec** (K-a2), listed itself: no registry is read. -/
+def etcdTyCodec (Rq Rp : ProtoMsgT GF) : Option (ProtoMsgT GF × ProtoMsgT GF) :=
+  if grpcReqOk Rq ∧ grpcRepOk Rp then some (Rq, Rp) else none
+
+/-- **The message models of etcd's unary method `n`**: `Put`'s, which are protobuf's codec, or its types'
+registered models. -/
 def etcdTys (n : GoString) : Option (ProtoMsgT GF × ProtoMsgT GF) :=
-  (etcdTyNames.find? (fun p => decide (p.1 = n))).bind fun p => etcdTyOf (GF := GF) p.2.1 p.2.2
+  if n = go!"/etcdserverpb.KV/Put" then etcdTyCodec pbPutRequestT pbPutResponseT
+  else (etcdTyNames.find? (fun p => decide (p.1 = n))).bind fun p => etcdTyOf (GF := GF) p.2.1 p.2.2
 
 theorem etcdTyOf_reg {tq tp : go.GoType} {Req Rep : ProtoMsgT GF}
-    (h : etcdTyOf (GF := GF) tq tp = some (Req, Rep)) :
-    grpcReqModelOf GF Req.ty = some Req ∧ grpcRepModelOf GF Rep.ty = some Rep := by
+    (h : etcdTyOf (GF := GF) tq tp = some (Req, Rep)) : grpcReqOk Req ∧ grpcRepOk Rep := by
   unfold etcdTyOf at h
   split at h
   · next Rq Rp hq hp =>
@@ -78,33 +86,38 @@ theorem etcdTyOf_reg {tq tp : go.GoType} {Req Rep : ProtoMsgT GF}
     · next ht =>
       simp only [Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
-      exact ⟨by rw [ht.1]; exact hq, by rw [ht.2]; exact hp⟩
+      exact ⟨.of_reg ht.2.1 (by rw [ht.1.1]; exact hq), .of_reg ht.2.2 (by rw [ht.1.2]; exact hp)⟩
     · cases h
   · cases h
 
 theorem etcdTyOf_eq {tq tp : go.GoType} {Rq Rp : ProtoMsgT GF}
     (hq : grpcReqModelOf GF tq = some Rq) (hp : grpcRepModelOf GF tp = some Rp)
-    (hqt : Rq.ty = tq) (hpt : Rp.ty = tp) : etcdTyOf (GF := GF) tq tp = some (Rq, Rp) := by
+    (hqt : Rq.ty = tq) (hpt : Rp.ty = tp) (hqe : Rq.enc = none := by rfl) (hpe : Rp.enc = none := by rfl) :
+    etcdTyOf (GF := GF) tq tp = some (Rq, Rp) := by
   unfold etcdTyOf
   rw [hq, hp]
-  simp [hqt, hpt]
+  simp [hqt, hpt, hqe, hpe]
 
-/-- **The table's models are registered** (by definition: no registration axiom). -/
+/-- **grpc may use the table's models** (by definition: no registration axiom). -/
 theorem etcdTys_reg : ∀ (n : GoString) (Req Rep : ProtoMsgT GF), etcdTys (GF := GF) n = some (Req, Rep) →
-    grpcReqModelOf GF Req.ty = some Req ∧ grpcRepModelOf GF Rep.ty = some Rep := by
+    grpcReqOk Req ∧ grpcRepOk Rep := by
   intro n Req Rep h
   unfold etcdTys at h
-  obtain ⟨p, -, hp⟩ := Option.bind_eq_some_iff.1 h
-  exact etcdTyOf_reg hp
+  split at h
+  · unfold etcdTyCodec at h
+    split at h
+    · next hok =>
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact hok
+    · cases h
+  · obtain ⟨p, -, hp⟩ := Option.bind_eq_some_iff.1 h
+    exact etcdTyOf_reg hp
 
-/-- `Put`'s entry (from its two registrations only). -/
-@[simp] theorem etcdTys_put :
+/-- `Put`'s entry, its two models being protobuf's codec (`PutCodecLinked.lean`: `etcdTys_put`). -/
+theorem etcdTys_put_of (hq : grpcReqOk (pbPutRequestT (GF := GF))) (hp : grpcRepOk (pbPutResponseT (GF := GF))) :
     etcdTys (GF := GF) go!"/etcdserverpb.KV/Put" = some (pbPutRequestT, pbPutResponseT) := by
-  have h : etcdTys (GF := GF) go!"/etcdserverpb.KV/Put" =
-      etcdTyOf etcdserverpb.PutRequest.ty etcdserverpb.PutResponse.ty := by
-    simp [etcdTys, etcdTyNames]
-  rw [h]
-  exact etcdTyOf_eq pbPutRequestT_reg pbPutResponseT_reg rfl rfl
+  simp [etcdTys, etcdTyCodec, hq, hp]
 
 /-- `Range`'s entry (from its two registrations only). -/
 @[simp] theorem etcdTys_range :

@@ -456,12 +456,14 @@ structure ProtoWire where
   M : Type
   tree : M → VTree
   cnt : Pos.Countable M := by infer_instance
+  /-- The model's encodings, if stated (`ProtoMsg.enc`). -/
+  enc : Option (M → List w8 → Prop) := none
 
 attribute [instance] ProtoWire.cnt
 
-/-- **A message type's wire part** (no heap: its Go type, its model, its stored form). -/
+/-- **A message type's wire part** (no heap: its Go type, its model, its stored form, its encodings). -/
 abbrev ProtoMsg.wire {GF : BundledGFunctors} (T : ProtoMsg GF) : ProtoWire :=
-  ⟨T.ty, T.M, T.tree, T.cnt⟩
+  ⟨T.ty, T.M, T.tree, T.cnt, T.enc⟩
 
 /-- **A unary method of a service**: its messages' wire parts, its spec (no heap), and whether it
 never refuses (`nr`): every run of a flagged entry's handler, through the server's interceptors,

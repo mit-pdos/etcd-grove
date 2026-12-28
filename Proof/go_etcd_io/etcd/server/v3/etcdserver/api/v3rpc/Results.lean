@@ -2363,15 +2363,15 @@ theorem grpcHandlerOwnOkMd_spec_mono {Req Rep : ProtoMsg GF} (h : val) (S : IPro
 /-- **etcd's Auth methods** as registered, with etcd's specs. -/
 def etcdAuthMethods (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : List (GrpcMethod GF) :=
   [⟨go!"/etcdserverpb.Auth/UserAdd", pbAuthUserAddRequestT, pbAuthUserAddResponseT, etcdUserAddSpec (srvTLSId s) E ρ,
-     (functions etcdserverpb._Auth_UserAdd_Handler []), interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #p, pbAuthUserAddRequestT_reg, pbAuthUserAddResponseT_reg⟩,
+     (functions etcdserverpb._Auth_UserAdd_Handler []), interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #p, pbAuthUserAddRequestT_ok, pbAuthUserAddResponseT_ok⟩,
    ⟨go!"/etcdserverpb.Auth/UserGrantRole", pbAuthUserGrantRoleRequestT, pbAuthUserGrantRoleResponseT, etcdUserGrantRoleSpec (srvTLSId s) E ρ,
-     (functions etcdserverpb._Auth_UserGrantRole_Handler []), interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #p, pbAuthUserGrantRoleRequestT_reg, pbAuthUserGrantRoleResponseT_reg⟩,
+     (functions etcdserverpb._Auth_UserGrantRole_Handler []), interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #p, pbAuthUserGrantRoleRequestT_ok, pbAuthUserGrantRoleResponseT_ok⟩,
    ⟨go!"/etcdserverpb.Auth/RoleAdd", pbAuthRoleAddRequestT, pbAuthRoleAddResponseT, etcdRoleAddSpec (srvTLSId s) E ρ,
-     (functions etcdserverpb._Auth_RoleAdd_Handler []), interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #p, pbAuthRoleAddRequestT_reg, pbAuthRoleAddResponseT_reg⟩,
+     (functions etcdserverpb._Auth_RoleAdd_Handler []), interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #p, pbAuthRoleAddRequestT_ok, pbAuthRoleAddResponseT_ok⟩,
    ⟨go!"/etcdserverpb.Auth/RoleGrantPermission", pbAuthRoleGrantPermissionRequestT, pbAuthRoleGrantPermissionResponseT, etcdRoleGrantPermissionSpec (srvTLSId s) E ρ,
-     (functions etcdserverpb._Auth_RoleGrantPermission_Handler []), interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #p, pbAuthRoleGrantPermissionRequestT_reg, pbAuthRoleGrantPermissionResponseT_reg⟩,
+     (functions etcdserverpb._Auth_RoleGrantPermission_Handler []), interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #p, pbAuthRoleGrantPermissionRequestT_ok, pbAuthRoleGrantPermissionResponseT_ok⟩,
    ⟨go!"/etcdserverpb.Auth/AuthEnable", pbAuthEnableRequestT, pbAuthEnableResponseT, etcdAuthEnableSpec (srvTLSId s) E ρ,
-     (functions etcdserverpb._Auth_AuthEnable_Handler []), interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #p, pbAuthEnableRequestT_reg, pbAuthEnableResponseT_reg⟩]
+     (functions etcdserverpb._Auth_AuthEnable_Handler []), interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #p, pbAuthEnableRequestT_ok, pbAuthEnableResponseT_ok⟩]
 
 /-- **etcd's server serves its Auth methods** (the auth plan's E3za; as `etcd_kv_served`;
 per-type stage B3: each run on a fork of grpc's, `grpc.serve`): the gRPC server at `addr` (with the streams `sms`) built
@@ -2820,8 +2820,8 @@ theorem etcd_watchMethodOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     iapply streamSpecOk_watchSpec R W
   iintro !> %γs %Dn %ci %cd %st %info HSpec HS #Hraw HRt HSt HAux #Hinfo
   icases h1 $$ HS with ⟨⟨Hrd, HRs⟩, HF⟩
-  iapply (srvStreamChainWP_of_okW iprop(True) ics Rs icW RW pbWatchRequestT pbWatchResponseT pbWatchRequestT_reg
-    pbWatchResponseT_reg (watchUp R) Dn γs ci cd
+  iapply (srvStreamChainWP_of_okW iprop(True) ics Rs icW RW pbWatchRequestT pbWatchResponseT pbWatchRequestT_ok
+    pbWatchResponseT_ok (watchUp R) Dn γs ci cd
     (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.watchServer.ty) #p) st info
     (@! etcdserverpb._Watch_Watch_Handler)
@@ -2877,7 +2877,7 @@ models, the client's content `watchUp`, the stream specification `watchStreamSpe
 the stream's metadata (`auth.mdTokenOf`), and its content `watchDn` at that token. -/
 def watchMethod (p : Loc) (R : WSrv GF) (W : SrvW GF) : GrpcStreamMethod GF :=
   { name := go!"/etcdserverpb.Watch/Watch", Req := pbWatchRequestT, Rep := pbWatchResponseT,
-    reqReg := pbWatchRequestT_reg, repReg := pbWatchResponseT_reg,
+    reqReg := pbWatchRequestT_ok, repReg := pbWatchResponseT_ok,
     Up := watchUp R, spec := fun md => watchSpec R W (auth.mdTokenOf md),
     dn := fun md γs => watchDn γs R W (auth.mdTokenOf md),
     handler := functions etcdserverpb._Watch_Watch_Handler [],
@@ -3379,7 +3379,7 @@ theorem etcd_kaMethodOk [HasExt reflectExt] (q p s : Loc) (A : KVAns GF) (cid mi
   iintro !> %γs %Dn %ci %cd %st %info HSpec HS #Hraw HRt HSt HAux #Hinfo
   icases h1 $$ HS with ⟨⟨Hl4, HRs⟩, HF⟩
   iapply (srvStreamChainWP_of_okW iprop(True) ics Rs icW RW pbLeaseKeepAliveRequestT
-    pbLeaseKeepAliveResponseT pbLeaseKeepAliveRequestT_reg pbLeaseKeepAliveResponseT_reg (kaUp E γl)
+    pbLeaseKeepAliveResponseT pbLeaseKeepAliveRequestT_ok pbLeaseKeepAliveResponseT_ok (kaUp E γl)
     Dn γs ci cd
     (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q) st info
@@ -3437,7 +3437,7 @@ that token. -/
 def kaMethod (q s : Loc) (E : apply.AEnv GF) (γl : GName) : GrpcStreamMethod GF :=
   { name := go!"/etcdserverpb.Lease/LeaseKeepAlive", Req := pbLeaseKeepAliveRequestT,
     Rep := pbLeaseKeepAliveResponseT,
-    reqReg := pbLeaseKeepAliveRequestT_reg, repReg := pbLeaseKeepAliveResponseT_reg,
+    reqReg := pbLeaseKeepAliveRequestT_ok, repReg := pbLeaseKeepAliveResponseT_ok,
     Up := kaUp E γl, spec := fun md => kaSpec s E γl (auth.mdTokenOf md),
     dn := fun md γs => kaDn s E γl γs (auth.mdTokenOf md),
     handler := functions etcdserverpb._Lease_LeaseKeepAlive_Handler [],
@@ -3659,7 +3659,7 @@ theorem etcd_rsMethodOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
   iintro !> %γs %Dn %ci %cd %st %info HSpec HS #Hraw HRt HSt HAux #Hinfo
   icases h1 $$ HS with ⟨⟨Hsl, HRs⟩, HF⟩
   iapply (srvStreamChainWP_of_okW iprop(True) ics Rs icW RW pbRangeRequestST
-    pbRangeStreamResponseT pbRangeRequestST_reg pbRangeStreamResponseT_reg (fun _ _ => iprop(True))
+    pbRangeStreamResponseT pbRangeRequestST_ok pbRangeStreamResponseT_ok (fun _ _ => iprop(True))
     Dn γs ci cd
     (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) st info
@@ -3718,7 +3718,7 @@ of the stream's metadata (`auth.mdTokenOf`), and its content `rangeDn` at that t
 def rsMethod (q s : Loc) (au : Bool) (E : apply.AEnv GF) : GrpcStreamMethod GF :=
   { name := go!"/etcdserverpb.KV/RangeStream", Req := pbRangeRequestST,
     Rep := pbRangeStreamResponseT,
-    reqReg := pbRangeRequestST_reg, repReg := pbRangeStreamResponseT_reg,
+    reqReg := pbRangeRequestST_ok, repReg := pbRangeStreamResponseT_ok,
     Up := fun _ _ => iprop(True), spec := fun md => rsSpec au s E (auth.mdTokenOf md),
     dn := fun md γs => rangeDn au s E γs (auth.mdTokenOf md),
     handler := functions etcdserverpb._KV_RangeStream_Handler [],

@@ -42,7 +42,7 @@ grpc_ClientConn__Invoke:
 grpc_StaticMethod:
 # The generated KV stub (api/etcdserverpb/rpc_grpc.pb.go).
 NewKVClient:
-kVClient__Put: grpc_StaticMethod grpc_ClientConn__Invoke
+kVClient__Put: grpc_StaticMethod grpc_ClientConn__Invoke =pbPutRequestT_ok =pbPutResponseT_ok
 kVClient__Range: grpc_StaticMethod grpc_ClientConn__Invoke
 # the vertical slice's unit V2: the stub's `DeleteRange` and `Txn`, over the same generic `Invoke`
 kVClient__DeleteRange: grpc_StaticMethod grpc_ClientConn__Invoke

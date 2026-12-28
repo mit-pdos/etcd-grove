@@ -70,7 +70,7 @@ theorem watchClient.Watch.wp_proof
   wp_bind (App (App (App (App (Val _) _) _) _) _)
   ihave #Hok3 := streamCallOptsOk_of ([sm] ++ vs) $$ Hok2
   have hNS := etcdNewStream_of wp_NewStream conn addrs ics go!"/etcdserverpb.Watch/Watch"
-    v3rpc.pbWatchRequestT v3rpc.pbWatchResponseT v3rpc.pbWatchRequestT_reg v3rpc.pbWatchResponseT_reg
+    v3rpc.pbWatchRequestT v3rpc.pbWatchResponseT v3rpc.pbWatchRequestT_ok v3rpc.pbWatchResponseT_ok
     Up Spec ctx cd om
   simp only [v3rpc.pbWatchRequestT, v3rpc.pbWatchResponseT] at hNS
   iapply (hNS _ copts ([sm] ++ vs) (levelTok 0)) $$ [Hlt]

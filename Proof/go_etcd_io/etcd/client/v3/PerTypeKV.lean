@@ -329,12 +329,8 @@ theorem pbRangeResponseLocalT_repSat : (pbRangeResponseLocalT (GF := GF)).RepSat
   iexists sl, ps
   iframe HK Hsl Hkvs
 
-/-- **`PutRequest`'s registration** (the Scope's R, `[v5]`'s split registries: a method's request).
-**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
-every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
-under `2 ^ 33`. -/
-axiom pbPutRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.PutRequest.ty = some (pbPutRequestT (GF := GF))
+/-! `pbPutRequestT` needs no registration (K-a2, 2026-12-28; until then the axiom `pbPutRequestT_reg`): grpc may use it because it
+is proved to be protobuf's codec, `pbPutRequestT_ok` (`PutCodecLinked.lean`). -/
 
 end defs
 

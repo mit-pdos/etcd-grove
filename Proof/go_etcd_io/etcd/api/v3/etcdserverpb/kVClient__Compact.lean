@@ -52,7 +52,7 @@ theorem kVClient.Compact.wp_proofFor (fwd : Bool)
   · iframe #
   imod pbCompactionRequestU_send_intro (GF := GF) inp req Hsz $$ Hin with Hsend
   ihave Hblank := pbCompactionResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.KV/Compact" pbCompactionRequestT pbCompactionResponseT pbCompactionRequestT_reg pbCompactionResponseT_reg Spec ⟨req.Revision', req.Physical'⟩ Q Ψe ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.KV/Compact" pbCompactionRequestT pbCompactionResponseT pbCompactionRequestT_ok pbCompactionResponseT_ok Spec ⟨req.Revision', req.Physical'⟩ Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbCompactionRequestT, pbCompactionResponseT] at hI
   rw [show (pbCompactionRequestU (GF := GF)).ty = etcdserverpb.CompactionRequest.ty from rfl,

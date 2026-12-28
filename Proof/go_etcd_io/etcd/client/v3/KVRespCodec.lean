@@ -40,10 +40,6 @@ open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
 
 /-! ### `PutResponse` (its header and its `PrevKv`) -/
 
-/-- **The encodings of a `*pb.PutResponse` holding `m`** (heap-free). -/
-def putRespRepEnc : PutRespM → List w8 → Prop :=
-  wireEncRel putRespToM (fun c => putRespUfValid c ∧ c.header.isSome = true) putRespEnc
-
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]

@@ -561,10 +561,16 @@ under `2 ^ 33`. -/
 axiom pbLeaseGrantRequestT_reg :
     grpcReqModelOf GF etcdserverpb.LeaseGrantRequest.ty = some (pbLeaseGrantRequestT (GF := GF))
 
+/-- `pbLeaseGrantRequestT` may be used (registered). -/
+theorem pbLeaseGrantRequestT_ok : grpcReqOk (pbLeaseGrantRequestT (GF := GF)) := .of_reg rfl pbLeaseGrantRequestT_reg
+
 /-- **`LeaseGrantResponse`'s registration** (stage A: the one model of the Go type
 `LeaseGrantResponse` as a method's reply). -/
 axiom pbLeaseGrantResponseT_reg :
     grpcRepModelOf GF etcdserverpb.LeaseGrantResponse.ty = some (pbLeaseGrantResponseT (GF := GF))
+
+/-- `pbLeaseGrantResponseT` may be used (registered). -/
+theorem pbLeaseGrantResponseT_ok : grpcRepOk (pbLeaseGrantResponseT (GF := GF)) := .of_reg rfl pbLeaseGrantResponseT_reg
 
 /-- **`LeaseRevokeRequest`'s registration** (stage A: the one model of the Go type
 `LeaseRevokeRequest` as a method's request).
@@ -574,11 +580,17 @@ under `2 ^ 33`. -/
 axiom pbLeaseRevokeRequestT_reg :
     grpcReqModelOf GF etcdserverpb.LeaseRevokeRequest.ty = some (pbLeaseRevokeRequestT (GF := GF))
 
+/-- `pbLeaseRevokeRequestT` may be used (registered). -/
+theorem pbLeaseRevokeRequestT_ok : grpcReqOk (pbLeaseRevokeRequestT (GF := GF)) := .of_reg rfl pbLeaseRevokeRequestT_reg
+
 /-- **`LeaseRevokeResponse`'s registration** (stage A: the one model of the Go type
 `LeaseRevokeResponse` as a method's reply). -/
 axiom pbLeaseRevokeResponseT_reg :
     grpcRepModelOf GF etcdserverpb.LeaseRevokeResponse.ty =
       some (pbLeaseRevokeResponseT (GF := GF))
+
+/-- `pbLeaseRevokeResponseT` may be used (registered). -/
+theorem pbLeaseRevokeResponseT_ok : grpcRepOk (pbLeaseRevokeResponseT (GF := GF)) := .of_reg rfl pbLeaseRevokeResponseT_reg
 
 /-- **`LeaseTimeToLiveRequest`'s registration** (stage A: the one model of the Go type
 `LeaseTimeToLiveRequest` as a method's request). -/
@@ -586,22 +598,34 @@ axiom pbLeaseTimeToLiveRequestT_reg :
     grpcReqModelOf GF etcdserverpb.LeaseTimeToLiveRequest.ty =
       some (pbLeaseTimeToLiveRequestT (GF := GF))
 
+/-- `pbLeaseTimeToLiveRequestT` may be used (registered). -/
+theorem pbLeaseTimeToLiveRequestT_ok : grpcReqOk (pbLeaseTimeToLiveRequestT (GF := GF)) := .of_reg rfl pbLeaseTimeToLiveRequestT_reg
+
 /-- **`LeaseTimeToLiveResponse`'s registration** (stage A: the one model of the Go type
 `LeaseTimeToLiveResponse` as a method's reply). -/
 axiom pbLeaseTimeToLiveResponseT_reg :
     grpcRepModelOf GF etcdserverpb.LeaseTimeToLiveResponse.ty =
       some (pbLeaseTimeToLiveResponseT (GF := GF))
 
+/-- `pbLeaseTimeToLiveResponseT` may be used (registered). -/
+theorem pbLeaseTimeToLiveResponseT_ok : grpcRepOk (pbLeaseTimeToLiveResponseT (GF := GF)) := .of_reg rfl pbLeaseTimeToLiveResponseT_reg
+
 /-- **`LeaseLeasesRequest`'s registration** (stage A: the one model of the Go type
 `LeaseLeasesRequest` as a method's request). -/
 axiom pbLeaseLeasesRequestT_reg :
     grpcReqModelOf GF etcdserverpb.LeaseLeasesRequest.ty = some (pbLeaseLeasesRequestT (GF := GF))
+
+/-- `pbLeaseLeasesRequestT` may be used (registered). -/
+theorem pbLeaseLeasesRequestT_ok : grpcReqOk (pbLeaseLeasesRequestT (GF := GF)) := .of_reg rfl pbLeaseLeasesRequestT_reg
 
 /-- **`LeaseLeasesResponse`'s registration** (stage A: the one model of the Go type
 `LeaseLeasesResponse` as a method's reply). -/
 axiom pbLeaseLeasesResponseT_reg :
     grpcRepModelOf GF etcdserverpb.LeaseLeasesResponse.ty =
       some (pbLeaseLeasesResponseT (GF := GF))
+
+/-- `pbLeaseLeasesResponseT` may be used (registered). -/
+theorem pbLeaseLeasesResponseT_ok : grpcRepOk (pbLeaseLeasesResponseT (GF := GF)) := .of_reg rfl pbLeaseLeasesResponseT_reg
 
 end defs
 

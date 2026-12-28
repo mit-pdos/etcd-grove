@@ -52,7 +52,7 @@ theorem etcdserverpb.authClient.Authenticate.wp_proof
   ihave #HctxO := ctxOk_outgoingC ctx cd $$ Hctx
   iunfold metadata.outgoingCtxOkC at HctxO
   icases HctxO with ⟨%om, #Hom⟩
-  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.Auth/Authenticate" pbAuthenticateRequestT pbAuthenticateResponseT pbAuthenticateRequestT_reg pbAuthenticateResponseT_reg Spec m Q Ψe ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.Auth/Authenticate" pbAuthenticateRequestT pbAuthenticateResponseT pbAuthenticateRequestT_ok pbAuthenticateResponseT_ok Spec m Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthenticateRequestT, pbAuthenticateResponseT] at hI
   rw [show (pbAuthenticateRequest (GF := GF)).ty = etcdserverpb.AuthenticateRequest.ty from rfl,

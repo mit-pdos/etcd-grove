@@ -50,7 +50,7 @@ theorem etcdserverpb.authClient.AuthEnable.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hblank := pbAuthEnableResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/AuthEnable" pbAuthEnableRequestT pbAuthEnableResponseT pbAuthEnableRequestT_reg pbAuthEnableResponseT_reg Spec m Q ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/AuthEnable" pbAuthEnableRequestT pbAuthEnableResponseT pbAuthEnableRequestT_ok pbAuthEnableResponseT_ok Spec m Q ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthEnableRequestT, pbAuthEnableResponseT] at hI
   rw [show (pbAuthEnableRequestU (GF := GF)).ty = etcdserverpb.AuthEnableRequest.ty from rfl,

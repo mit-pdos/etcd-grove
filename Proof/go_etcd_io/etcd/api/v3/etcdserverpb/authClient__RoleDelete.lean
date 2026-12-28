@@ -49,7 +49,7 @@ theorem etcdserverpb.authClient.RoleDelete.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hblank := pbAuthRoleDeleteResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/RoleDelete" pbAuthRoleDeleteRequestT pbAuthRoleDeleteResponseT pbAuthRoleDeleteRequestT_reg pbAuthRoleDeleteResponseT_reg Spec m (fun _ => Q ()) ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/RoleDelete" pbAuthRoleDeleteRequestT pbAuthRoleDeleteResponseT pbAuthRoleDeleteRequestT_ok pbAuthRoleDeleteResponseT_ok Spec m (fun _ => Q ()) ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthRoleDeleteRequestT, pbAuthRoleDeleteResponseT] at hI
   rw [show (pbAuthRoleDeleteRequest (GF := GF)).ty = etcdserverpb.AuthRoleDeleteRequest.ty from rfl,

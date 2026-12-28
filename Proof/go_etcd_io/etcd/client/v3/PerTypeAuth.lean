@@ -684,6 +684,9 @@ under `2 ^ 33`. -/
 axiom pbAuthUserAddRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthUserAddRequest.ty = some (pbAuthUserAddRequestT (GF := GF))
 
+/-- `pbAuthUserAddRequestT` may be used (registered). -/
+theorem pbAuthUserAddRequestT_ok : grpcReqOk (pbAuthUserAddRequestT (GF := GF)) := .of_reg rfl pbAuthUserAddRequestT_reg
+
 /-- **`AuthUserGrantRoleRequest`'s registration** (stage A: the one model of the Go type
 `AuthUserGrantRoleRequest` as a method's request).
 **Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
@@ -693,6 +696,9 @@ axiom pbAuthUserGrantRoleRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthUserGrantRoleRequest.ty =
       some (pbAuthUserGrantRoleRequestT (GF := GF))
 
+/-- `pbAuthUserGrantRoleRequestT` may be used (registered). -/
+theorem pbAuthUserGrantRoleRequestT_ok : grpcReqOk (pbAuthUserGrantRoleRequestT (GF := GF)) := .of_reg rfl pbAuthUserGrantRoleRequestT_reg
+
 /-- **`AuthRoleAddRequest`'s registration** (stage A: the one model of the Go type
 `AuthRoleAddRequest` as a method's request).
 **Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
@@ -700,6 +706,9 @@ every request, so it covers messages sent by verified senders only; another clie
 under `2 ^ 33`. -/
 axiom pbAuthRoleAddRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthRoleAddRequest.ty = some (pbAuthRoleAddRequestT (GF := GF))
+
+/-- `pbAuthRoleAddRequestT` may be used (registered). -/
+theorem pbAuthRoleAddRequestT_ok : grpcReqOk (pbAuthRoleAddRequestT (GF := GF)) := .of_reg rfl pbAuthRoleAddRequestT_reg
 
 /-- **`AuthRoleGrantPermissionRequest`'s registration** (stage A: the one model of the Go type
 `AuthRoleGrantPermissionRequest` as a method's request).
@@ -710,6 +719,9 @@ axiom pbAuthRoleGrantPermissionRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthRoleGrantPermissionRequest.ty =
       some (pbAuthRoleGrantPermissionRequestT (GF := GF))
 
+/-- `pbAuthRoleGrantPermissionRequestT` may be used (registered). -/
+theorem pbAuthRoleGrantPermissionRequestT_ok : grpcReqOk (pbAuthRoleGrantPermissionRequestT (GF := GF)) := .of_reg rfl pbAuthRoleGrantPermissionRequestT_reg
+
 /-- **`AuthEnableRequest`'s registration** (stage A: the one model of the Go type
 `AuthEnableRequest` as a method's request).
 **Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
@@ -717,6 +729,9 @@ every request, so it covers messages sent by verified senders only; another clie
 under `2 ^ 33`. -/
 axiom pbAuthEnableRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthEnableRequest.ty = some (pbAuthEnableRequestT (GF := GF))
+
+/-- `pbAuthEnableRequestT` may be used (registered). -/
+theorem pbAuthEnableRequestT_ok : grpcReqOk (pbAuthEnableRequestT (GF := GF)) := .of_reg rfl pbAuthEnableRequestT_reg
 
 /-- **`AuthenticateRequest`'s registration** (stage A: the one model of the Go type
 `AuthenticateRequest` as a method's request).
@@ -726,10 +741,16 @@ under `2 ^ 33`. -/
 axiom pbAuthenticateRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthenticateRequest.ty = some (pbAuthenticateRequestT (GF := GF))
 
+/-- `pbAuthenticateRequestT` may be used (registered). -/
+theorem pbAuthenticateRequestT_ok : grpcReqOk (pbAuthenticateRequestT (GF := GF)) := .of_reg rfl pbAuthenticateRequestT_reg
+
 /-- **`AuthUserAddResponse`'s registration** (stage A: the one model of the Go type
 `AuthUserAddResponse` as a method's reply). -/
 axiom pbAuthUserAddResponseT_reg :
     grpcRepModelOf GF etcdserverpb.AuthUserAddResponse.ty = some (pbAuthUserAddResponseT (GF := GF))
+
+/-- `pbAuthUserAddResponseT` may be used (registered). -/
+theorem pbAuthUserAddResponseT_ok : grpcRepOk (pbAuthUserAddResponseT (GF := GF)) := .of_reg rfl pbAuthUserAddResponseT_reg
 
 /-- **`AuthUserGrantRoleResponse`'s registration** (stage A: the one model of the Go type
 `AuthUserGrantRoleResponse` as a method's reply). -/
@@ -737,10 +758,16 @@ axiom pbAuthUserGrantRoleResponseT_reg :
     grpcRepModelOf GF etcdserverpb.AuthUserGrantRoleResponse.ty =
       some (pbAuthUserGrantRoleResponseT (GF := GF))
 
+/-- `pbAuthUserGrantRoleResponseT` may be used (registered). -/
+theorem pbAuthUserGrantRoleResponseT_ok : grpcRepOk (pbAuthUserGrantRoleResponseT (GF := GF)) := .of_reg rfl pbAuthUserGrantRoleResponseT_reg
+
 /-- **`AuthRoleAddResponse`'s registration** (stage A: the one model of the Go type
 `AuthRoleAddResponse` as a method's reply). -/
 axiom pbAuthRoleAddResponseT_reg :
     grpcRepModelOf GF etcdserverpb.AuthRoleAddResponse.ty = some (pbAuthRoleAddResponseT (GF := GF))
+
+/-- `pbAuthRoleAddResponseT` may be used (registered). -/
+theorem pbAuthRoleAddResponseT_ok : grpcRepOk (pbAuthRoleAddResponseT (GF := GF)) := .of_reg rfl pbAuthRoleAddResponseT_reg
 
 /-- **`AuthRoleGrantPermissionResponse`'s registration** (stage A: the one model of the Go type
 `AuthRoleGrantPermissionResponse` as a method's reply). -/
@@ -748,16 +775,25 @@ axiom pbAuthRoleGrantPermissionResponseT_reg :
     grpcRepModelOf GF etcdserverpb.AuthRoleGrantPermissionResponse.ty =
       some (pbAuthRoleGrantPermissionResponseT (GF := GF))
 
+/-- `pbAuthRoleGrantPermissionResponseT` may be used (registered). -/
+theorem pbAuthRoleGrantPermissionResponseT_ok : grpcRepOk (pbAuthRoleGrantPermissionResponseT (GF := GF)) := .of_reg rfl pbAuthRoleGrantPermissionResponseT_reg
+
 /-- **`AuthEnableResponse`'s registration** (stage A: the one model of the Go type
 `AuthEnableResponse` as a method's reply). -/
 axiom pbAuthEnableResponseT_reg :
     grpcRepModelOf GF etcdserverpb.AuthEnableResponse.ty = some (pbAuthEnableResponseT (GF := GF))
+
+/-- `pbAuthEnableResponseT` may be used (registered). -/
+theorem pbAuthEnableResponseT_ok : grpcRepOk (pbAuthEnableResponseT (GF := GF)) := .of_reg rfl pbAuthEnableResponseT_reg
 
 /-- **`AuthenticateResponse`'s registration** (stage A: the one model of the Go type
 `AuthenticateResponse` as a method's reply). -/
 axiom pbAuthenticateResponseT_reg :
     grpcRepModelOf GF etcdserverpb.AuthenticateResponse.ty =
       some (pbAuthenticateResponseT (GF := GF))
+
+/-- `pbAuthenticateResponseT` may be used (registered). -/
+theorem pbAuthenticateResponseT_ok : grpcRepOk (pbAuthenticateResponseT (GF := GF)) := .of_reg rfl pbAuthenticateResponseT_reg
 
 end defs
 

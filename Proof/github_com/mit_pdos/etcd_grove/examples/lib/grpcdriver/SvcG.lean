@@ -37,7 +37,7 @@ def idTokG (γid : GName) (id : w64) : IProp GF :=
 /-- A `StringValue`'s wire part (`pbStringValue`'s, `pbStringValueS`'s). -/
 abbrev strWireG : ProtoWire :=
   ⟨google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty, GoString, stringValueTree,
-    inferInstance⟩
+    inferInstance, none⟩
 
 /-- `upAt` at a `StringValue` stream, over the global ghost state. -/
 def upAtG (γ : StreamNames) (i : Nat) (m : GoString) : IProp GF := monoListIdxOwn γ.up i m

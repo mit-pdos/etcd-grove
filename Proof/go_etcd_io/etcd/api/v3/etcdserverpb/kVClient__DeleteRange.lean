@@ -53,7 +53,7 @@ theorem kVClient.DeleteRange.wp_proofFor (fwd : Bool)
   imod pbDeleteRangeRequestU_send_intro (GF := GF) inp req k e Hsz.1 Hsz.2 $$ [Hin] with Hsend
   · iframe Hin Hk He
   ihave Hblank := pbDeleteRangeResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.KV/DeleteRange" pbDeleteRangeRequestT pbDeleteRangeResponseT pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg Spec (deleteReqOp req k e) Q Ψe ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.KV/DeleteRange" pbDeleteRangeRequestT pbDeleteRangeResponseT pbDeleteRangeRequestT_ok pbDeleteRangeResponseT_ok Spec (deleteReqOp req k e) Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbDeleteRangeRequestT, pbDeleteRangeResponseT] at hI
   rw [show (pbDeleteRangeRequestU (GF := GF)).ty = etcdserverpb.DeleteRangeRequest.ty from rfl,

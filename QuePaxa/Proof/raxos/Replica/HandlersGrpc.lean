@@ -173,9 +173,7 @@ theorem consensusSvc_repliesBounded (γ : QNames) (r : Int) :
   · subst h1; rw [consensusSvc_esp] at he; cases he
     iintro %Rep %hRt
     obtain ⟨hR, hty⟩ := hRt
-    rw [hty] at hR
-    obtain rfl : Rep = pbRecorderResponseT (GF := GF) :=
-      (Option.some.inj ((pbRecorderResponseT_repReg (GF := GF)).symm.trans hR)).symm
+    obtain rfl : Rep = pbRecorderResponseT (GF := GF) := hR.eq_reg hty rfl pbRecorderResponseT_repReg
     iintro !> %l %m Hs
     ihave %h := pbRecorderResponseT_send_wire l m $$ Hs
     ipureintro; simpa [pbRecorderResponseT, grpcMsgMax] using h
@@ -183,9 +181,7 @@ theorem consensusSvc_repliesBounded (γ : QNames) (r : Int) :
   · subst h2; rw [consensusSvc_fetch] at he; cases he
     iintro %Rep %hRt
     obtain ⟨hR, hty⟩ := hRt
-    rw [hty] at hR
-    obtain rfl : Rep = pbDecideResponseT (GF := GF) :=
-      (Option.some.inj ((pbDecideResponseT_repReg (GF := GF)).symm.trans hR)).symm
+    obtain rfl : Rep = pbDecideResponseT (GF := GF) := hR.eq_reg hty rfl pbDecideResponseT_repReg
     iintro !> %l %m Hs
     ihave %h := pbDecideResponseT_send_wire l m $$ Hs
     ipureintro; simpa [pbDecideResponseT, grpcMsgMax] using h
@@ -193,9 +189,7 @@ theorem consensusSvc_repliesBounded (γ : QNames) (r : Int) :
   · subst h3; rw [consensusSvc_inform] at he; cases he
     iintro %Rep %hRt
     obtain ⟨hR, hty⟩ := hRt
-    rw [hty] at hR
-    obtain rfl : Rep = pbEmptyT (GF := GF) :=
-      (Option.some.inj ((pbEmptyT_repReg (GF := GF)).symm.trans hR)).symm
+    obtain rfl : Rep = pbEmptyT (GF := GF) := hR.eq_reg hty rfl pbEmptyT_repReg
     iintro !> %l %m -
     ipureintro; simp [pbEmptyT, encEmpty, grpcMsgMax]
   exfalso

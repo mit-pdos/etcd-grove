@@ -713,6 +713,9 @@ under `2 ^ 33`. -/
 axiom pbAuthDisableRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthDisableRequest.ty = some (pbAuthDisableRequestT (GF := GF))
 
+/-- `pbAuthDisableRequestT` may be used (registered). -/
+theorem pbAuthDisableRequestT_ok : grpcReqOk (pbAuthDisableRequestT (GF := GF)) := .of_reg rfl pbAuthDisableRequestT_reg
+
 /-- **`AuthUserDeleteRequest`'s registration** (stage A: the one model of the Go type
 `AuthUserDeleteRequest` as a method's request).
 **Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
@@ -720,6 +723,9 @@ every request, so it covers messages sent by verified senders only; another clie
 under `2 ^ 33`. -/
 axiom pbAuthUserDeleteRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthUserDeleteRequest.ty = some (pbAuthUserDeleteRequestT (GF := GF))
+
+/-- `pbAuthUserDeleteRequestT` may be used (registered). -/
+theorem pbAuthUserDeleteRequestT_ok : grpcReqOk (pbAuthUserDeleteRequestT (GF := GF)) := .of_reg rfl pbAuthUserDeleteRequestT_reg
 
 /-- **`AuthUserChangePasswordRequest`'s registration** (stage A: the one model of the Go type
 `AuthUserChangePasswordRequest` as a method's request).
@@ -729,6 +735,9 @@ under `2 ^ 33`. -/
 axiom pbAuthUserChangePasswordRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthUserChangePasswordRequest.ty = some (pbAuthUserChangePasswordRequestT (GF := GF))
 
+/-- `pbAuthUserChangePasswordRequestT` may be used (registered). -/
+theorem pbAuthUserChangePasswordRequestT_ok : grpcReqOk (pbAuthUserChangePasswordRequestT (GF := GF)) := .of_reg rfl pbAuthUserChangePasswordRequestT_reg
+
 /-- **`AuthUserRevokeRoleRequest`'s registration** (stage A: the one model of the Go type
 `AuthUserRevokeRoleRequest` as a method's request).
 **Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
@@ -736,6 +745,9 @@ every request, so it covers messages sent by verified senders only; another clie
 under `2 ^ 33`. -/
 axiom pbAuthUserRevokeRoleRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthUserRevokeRoleRequest.ty = some (pbAuthUserRevokeRoleRequestT (GF := GF))
+
+/-- `pbAuthUserRevokeRoleRequestT` may be used (registered). -/
+theorem pbAuthUserRevokeRoleRequestT_ok : grpcReqOk (pbAuthUserRevokeRoleRequestT (GF := GF)) := .of_reg rfl pbAuthUserRevokeRoleRequestT_reg
 
 /-- **`AuthRoleRevokePermissionRequest`'s registration** (stage A: the one model of the Go type
 `AuthRoleRevokePermissionRequest` as a method's request).
@@ -745,6 +757,9 @@ under `2 ^ 33`. -/
 axiom pbAuthRoleRevokePermissionRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthRoleRevokePermissionRequest.ty = some (pbAuthRoleRevokePermissionRequestT (GF := GF))
 
+/-- `pbAuthRoleRevokePermissionRequestT` may be used (registered). -/
+theorem pbAuthRoleRevokePermissionRequestT_ok : grpcReqOk (pbAuthRoleRevokePermissionRequestT (GF := GF)) := .of_reg rfl pbAuthRoleRevokePermissionRequestT_reg
+
 /-- **`AuthRoleDeleteRequest`'s registration** (stage A: the one model of the Go type
 `AuthRoleDeleteRequest` as a method's request).
 **Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
@@ -753,35 +768,56 @@ under `2 ^ 33`. -/
 axiom pbAuthRoleDeleteRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthRoleDeleteRequest.ty = some (pbAuthRoleDeleteRequestT (GF := GF))
 
+/-- `pbAuthRoleDeleteRequestT` may be used (registered). -/
+theorem pbAuthRoleDeleteRequestT_ok : grpcReqOk (pbAuthRoleDeleteRequestT (GF := GF)) := .of_reg rfl pbAuthRoleDeleteRequestT_reg
+
 /-- **`AuthDisableResponse`'s registration** (stage A: the one model of the Go type
 `AuthDisableResponse` as a method's reply). -/
 axiom pbAuthDisableResponseT_reg :
     grpcRepModelOf GF etcdserverpb.AuthDisableResponse.ty = some (pbAuthDisableResponseT (GF := GF))
+
+/-- `pbAuthDisableResponseT` may be used (registered). -/
+theorem pbAuthDisableResponseT_ok : grpcRepOk (pbAuthDisableResponseT (GF := GF)) := .of_reg rfl pbAuthDisableResponseT_reg
 
 /-- **`AuthUserDeleteResponse`'s registration** (stage A: the one model of the Go type
 `AuthUserDeleteResponse` as a method's reply). -/
 axiom pbAuthUserDeleteResponseT_reg :
     grpcRepModelOf GF etcdserverpb.AuthUserDeleteResponse.ty = some (pbAuthUserDeleteResponseT (GF := GF))
 
+/-- `pbAuthUserDeleteResponseT` may be used (registered). -/
+theorem pbAuthUserDeleteResponseT_ok : grpcRepOk (pbAuthUserDeleteResponseT (GF := GF)) := .of_reg rfl pbAuthUserDeleteResponseT_reg
+
 /-- **`AuthUserChangePasswordResponse`'s registration** (stage A: the one model of the Go type
 `AuthUserChangePasswordResponse` as a method's reply). -/
 axiom pbAuthUserChangePasswordResponseT_reg :
     grpcRepModelOf GF etcdserverpb.AuthUserChangePasswordResponse.ty = some (pbAuthUserChangePasswordResponseT (GF := GF))
+
+/-- `pbAuthUserChangePasswordResponseT` may be used (registered). -/
+theorem pbAuthUserChangePasswordResponseT_ok : grpcRepOk (pbAuthUserChangePasswordResponseT (GF := GF)) := .of_reg rfl pbAuthUserChangePasswordResponseT_reg
 
 /-- **`AuthUserRevokeRoleResponse`'s registration** (stage A: the one model of the Go type
 `AuthUserRevokeRoleResponse` as a method's reply). -/
 axiom pbAuthUserRevokeRoleResponseT_reg :
     grpcRepModelOf GF etcdserverpb.AuthUserRevokeRoleResponse.ty = some (pbAuthUserRevokeRoleResponseT (GF := GF))
 
+/-- `pbAuthUserRevokeRoleResponseT` may be used (registered). -/
+theorem pbAuthUserRevokeRoleResponseT_ok : grpcRepOk (pbAuthUserRevokeRoleResponseT (GF := GF)) := .of_reg rfl pbAuthUserRevokeRoleResponseT_reg
+
 /-- **`AuthRoleRevokePermissionResponse`'s registration** (stage A: the one model of the Go type
 `AuthRoleRevokePermissionResponse` as a method's reply). -/
 axiom pbAuthRoleRevokePermissionResponseT_reg :
     grpcRepModelOf GF etcdserverpb.AuthRoleRevokePermissionResponse.ty = some (pbAuthRoleRevokePermissionResponseT (GF := GF))
 
+/-- `pbAuthRoleRevokePermissionResponseT` may be used (registered). -/
+theorem pbAuthRoleRevokePermissionResponseT_ok : grpcRepOk (pbAuthRoleRevokePermissionResponseT (GF := GF)) := .of_reg rfl pbAuthRoleRevokePermissionResponseT_reg
+
 /-- **`AuthRoleDeleteResponse`'s registration** (stage A: the one model of the Go type
 `AuthRoleDeleteResponse` as a method's reply). -/
 axiom pbAuthRoleDeleteResponseT_reg :
     grpcRepModelOf GF etcdserverpb.AuthRoleDeleteResponse.ty = some (pbAuthRoleDeleteResponseT (GF := GF))
+
+/-- `pbAuthRoleDeleteResponseT` may be used (registered). -/
+theorem pbAuthRoleDeleteResponseT_ok : grpcRepOk (pbAuthRoleDeleteResponseT (GF := GF)) := .of_reg rfl pbAuthRoleDeleteResponseT_reg
 
 end defs
 

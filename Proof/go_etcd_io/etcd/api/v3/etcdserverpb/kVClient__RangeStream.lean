@@ -74,8 +74,8 @@ theorem kVClient.RangeStream.wp_proof
   wp_bind (App (App (App (App (Val _) _) _) _) _)
   ihave #Hok3 := streamCallOptsOk_of ([sm] ++ vs) $$ Hok2
   have hNS := etcdNewStream_of wp_NewStream conn addrs ics go!"/etcdserverpb.KV/RangeStream"
-    v3rpc.pbRangeRequestST v3rpc.pbRangeStreamResponseT v3rpc.pbRangeRequestST_reg
-    v3rpc.pbRangeStreamResponseT_reg Up Spec ctx cd om
+    v3rpc.pbRangeRequestST v3rpc.pbRangeStreamResponseT v3rpc.pbRangeRequestST_ok
+    v3rpc.pbRangeStreamResponseT_ok Up Spec ctx cd om
   simp only [v3rpc.pbRangeRequestST, v3rpc.pbRangeStreamResponseT] at hNS
   iapply (hNS _ copts ([sm] ++ vs) (levelTok 0)) $$ [Hlt]
   · isplitr

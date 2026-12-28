@@ -72,8 +72,6 @@ a unary method's request (convention G-6; one registration per type, `etc/ModelP
   to `pbAuthEnableRequestT` (`PerTypeAuth.lean`, `pbAuthEnableRequestT_reg`);
 - `etcdserverpb.AuthenticateRequest` (`api/etcdserverpb/rpc.pb.go:4605`)
   to `pbAuthenticateRequestT` (`PerTypeAuth.lean`, `pbAuthenticateRequestT_reg`);
-- `etcdserverpb.PutRequest` (`api/etcdserverpb/rpc.pb.go:766`)
-  to `pbPutRequestT` (`PerTypeKV.lean`, `pbPutRequestT_reg`);
 - `etcdserverpb.RangeRequest` (`api/etcdserverpb/rpc.pb.go:523`)
   to `pbRangeRequestT` (`PerTypeKVRest.lean`, `pbRangeRequestT_reg`);
 - `etcdserverpb.DeleteRangeRequest` (`api/etcdserverpb/rpc.pb.go:913`)
@@ -133,8 +131,6 @@ def grpcReqModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [Goo
       some (pbAuthEnableRequestT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty then
       some (pbAuthenticateRequestT (GF := GF) (hG := h) (sem := s))
-    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty then
-      some (pbPutRequestT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty then
       some (pbRangeRequestT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty then
@@ -208,8 +204,6 @@ a unary method's reply (convention G-6; one registration per type, `etc/ModelPar
   to `pbAuthenticateResponseT` (`PerTypeAuth.lean`, `pbAuthenticateResponseT_reg`);
 - `etcdserverpb.RangeResponse` (`api/etcdserverpb/rpc.pb.go:692`)
   to `pbRangeResponseT` (`PerTypeKV.lean`, `pbRangeResponseT_reg`);
-- `etcdserverpb.PutResponse` (`api/etcdserverpb/rpc.pb.go:860`)
-  to `pbPutResponseT` (`PerTypeKVRest.lean`, `pbPutResponseT_reg`);
 - `etcdserverpb.DeleteRangeResponse` (`api/etcdserverpb/rpc.pb.go:981`)
   to `pbDeleteRangeResponseT` (`PerTypeKVRest.lean`, `pbDeleteRangeResponseT_reg`);
 - `etcdserverpb.TxnResponse` (`api/etcdserverpb/rpc.pb.go:1529`)
@@ -270,8 +264,6 @@ def grpcRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [Goo
       some (pbAuthenticateResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty then
       some (pbRangeResponseT (GF := GF) (hG := h) (sem := s))
-    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty then
-      some (pbPutResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty then
       some (pbDeleteRangeResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty then
@@ -459,20 +451,6 @@ theorem pbAuthenticateRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
-/-- `pbPutRequestT_reg` with the registry read as `grpcReqModelOf.interp`. -/
-theorem pbPutRequestT_reg_witness :
-    grpcReqModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty =
-      some (pbPutRequestT (GF := GF)) := by
-  simp (config := { decide := true }) only [grpcReqModelOf.interp,
-    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
-    go.GoType.Named.injEq, ↓reduceIte]
-
 /-- `pbRangeRequestT_reg` with the registry read as `grpcReqModelOf.interp`. -/
 theorem pbRangeRequestT_reg_witness :
     grpcReqModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty =
@@ -484,7 +462,6 @@ theorem pbRangeRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
@@ -499,7 +476,6 @@ theorem pbDeleteRangeRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
@@ -515,7 +491,6 @@ theorem pbCompactionRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -532,7 +507,6 @@ theorem pbLeaseGrantRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -550,7 +524,6 @@ theorem pbLeaseRevokeRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -569,7 +542,6 @@ theorem pbLeaseTimeToLiveRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -589,7 +561,6 @@ theorem pbLeaseLeasesRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -610,7 +581,6 @@ theorem pbStringValueT_reqReg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -699,21 +669,6 @@ theorem pbRangeResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
-/-- `pbPutResponseT_reg` with the registry read as `grpcRepModelOf.interp`. -/
-theorem pbPutResponseT_reg_witness :
-    grpcRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty =
-      some (pbPutResponseT (GF := GF)) := by
-  simp (config := { decide := true }) only [grpcRepModelOf.interp,
-    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
-    go.GoType.Named.injEq, ↓reduceIte]
-
 /-- `pbDeleteRangeResponseT_reg` with the registry read as `grpcRepModelOf.interp`. -/
 theorem pbDeleteRangeResponseT_reg_witness :
     grpcRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty =
@@ -726,7 +681,6 @@ theorem pbDeleteRangeResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
@@ -742,7 +696,6 @@ theorem pbCompactionResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -760,7 +713,6 @@ theorem pbLeaseGrantResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -779,7 +731,6 @@ theorem pbLeaseRevokeResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -799,7 +750,6 @@ theorem pbLeaseTimeToLiveResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -820,7 +770,6 @@ theorem pbLeaseLeasesResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -842,7 +791,6 @@ theorem pbStringValueRT_repReg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -963,7 +911,6 @@ theorem etcd_dist.pbDefragmentRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -986,7 +933,6 @@ theorem etcd_dist.pbHashKVRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1010,7 +956,6 @@ theorem etcd_dist.pbAlarmRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1036,7 +981,6 @@ theorem etcd_dist.pbDefragmentResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -1059,7 +1003,6 @@ theorem etcd_dist.pbHashKVResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -1083,7 +1026,6 @@ theorem etcd_dist.pbAlarmResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -1107,7 +1049,6 @@ theorem pbAuthDisableRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1133,7 +1074,6 @@ theorem pbAuthUserDeleteRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1160,7 +1100,6 @@ theorem pbAuthUserChangePasswordRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1188,7 +1127,6 @@ theorem pbAuthUserRevokeRoleRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1217,7 +1155,6 @@ theorem pbAuthRoleRevokePermissionRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1247,7 +1184,6 @@ theorem pbAuthRoleDeleteRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1279,7 +1215,6 @@ theorem pbAuthDisableResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -1305,7 +1240,6 @@ theorem pbAuthUserDeleteResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -1332,7 +1266,6 @@ theorem pbAuthUserChangePasswordResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -1360,7 +1293,6 @@ theorem pbAuthUserRevokeRoleResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -1389,7 +1321,6 @@ theorem pbAuthRoleRevokePermissionResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -1419,7 +1350,6 @@ theorem pbAuthRoleDeleteResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -1449,7 +1379,6 @@ theorem etcd_dist.pbMoveLeaderRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1481,7 +1410,6 @@ theorem etcd_dist.pbStatusRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1514,7 +1442,6 @@ theorem etcd_dist.pbDowngradeRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1555,7 +1482,6 @@ theorem etcd_dist.pbMoveLeaderResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -1587,7 +1513,6 @@ theorem etcd_dist.pbStatusResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -1620,7 +1545,6 @@ theorem etcd_dist.pbDowngradeResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -1668,7 +1592,6 @@ theorem pbTxnRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1691,7 +1614,6 @@ theorem pbTxnResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
@@ -1707,7 +1629,6 @@ theorem pbAuthUserGetRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1742,7 +1663,6 @@ theorem pbAuthUserListRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1778,7 +1698,6 @@ theorem pbAuthRoleGetRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1815,7 +1734,6 @@ theorem pbAuthRoleListRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1853,7 +1771,6 @@ theorem pbAuthStatusRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
@@ -1893,7 +1810,6 @@ theorem pbAuthUserGetResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -1928,7 +1844,6 @@ theorem pbAuthUserListResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -1964,7 +1879,6 @@ theorem pbAuthRoleGetResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -2001,7 +1915,6 @@ theorem pbAuthRoleListResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
@@ -2039,7 +1952,6 @@ theorem pbAuthStatusResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
-    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,

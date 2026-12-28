@@ -55,7 +55,7 @@ theorem leaseClient.LeaseGrant.wp_proof
   imod pbLeaseGrantRequestU_send_intro (GF := GF) inp req Hsz $$ Hin with Hsend
   ihave Hblank := pbLeaseGrantResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Lease/LeaseGrant" pbLeaseGrantRequestT
-    pbLeaseGrantResponseT pbLeaseGrantRequestT_reg pbLeaseGrantResponseT_reg Spec (req.TTL', req.ID') Q ctx om cd inp «$r0_ptr» copts ([sm] ++ vs)
+    pbLeaseGrantResponseT pbLeaseGrantRequestT_ok pbLeaseGrantResponseT_ok Spec (req.TTL', req.ID') Q ctx om cd inp «$r0_ptr» copts ([sm] ++ vs)
   simp only [pbLeaseGrantRequestT, pbLeaseGrantResponseT] at hI
   rw [show (pbLeaseGrantRequestU (GF := GF)).ty = etcdserverpb.LeaseGrantRequest.ty from rfl,
     show (pbLeaseGrantResponse (GF := GF)).ty = etcdserverpb.LeaseGrantResponse.ty from rfl] at hI

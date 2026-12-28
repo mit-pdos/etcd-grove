@@ -66,8 +66,8 @@ every dispatch of this name. Status allows refusal. -/
 theorem statusServed_of_run (spec : GrpcSpecMd (pbStatusRequest (GF := GF)) pbStatusResponse)
     (p : Loc) (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (q pw ql pc pa : Loc) (hregs : v3rpc.serverRegsOk q pw ql pc pa p regs sregs)
-    (hReq : grpcReqModelOf GF etcdserverpb.StatusRequest.ty = some pbStatusRequestT)
-    (hRep : grpcRepModelOf GF etcdserverpb.StatusResponse.ty = some pbStatusResponseT) :
+    (hReq : grpcReqOk (pbStatusRequestT (GF := GF)))
+    (hRep : grpcRepOk (pbStatusResponseT (GF := GF))) :
     grpcRunOkMd (@! etcdserverpb._Maintenance_Status_Handler) (hashReceiver p) ics spec ⊢
       grpcServesEnt ics sics regs sregs go!"/etcdserverpb.Maintenance/Status"
         (.unary ⟨statusReqWire, statusRespWire, spec, false⟩) := by
@@ -174,7 +174,7 @@ theorem status_served_at [HasExt reflectExt] [ErrorStringLeaf]
   ispecialize Hil $$ %v3rpc.learnerReqOk
   ispecialize Him $$ %v3rpc.learnerReqOk
   iapply statusServed_of_run statusWireSpec pm _ sics regs sregs q pw ql pc pa hregs
-    pbStatusRequestT_reg pbStatusResponseT_reg
+    pbStatusRequestT_ok pbStatusResponseT_ok
   iapply statusRun_of_handler ρ.rd C.A C.E hrev s pm il im iu HL
   iframe #
 

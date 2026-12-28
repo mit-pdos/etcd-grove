@@ -198,7 +198,7 @@ def grpcServesEnt (ics sics : List GoFunc) (regs sregs : List (GoString × GoFun
   | .unary e => iprop(⌜name ∉ sregs.map Prod.fst⌝ ∗ ∀ (mh : GoFunc) (srv : GoInterface),
       ⌜(name, mh, srv) ∈ regs⌝ -∗
       ∃ (Req Rep : ProtoMsgT GF) (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg) (nr : Bool),
-        ⌜grpcReqModelOf GF Req.ty = some Req ∧ grpcRepModelOf GF Rep.ty = some Rep ∧
+        ⌜grpcReqOk Req ∧ grpcRepOk Rep ∧
           e = ⟨Req.toProtoMsg.wire, Rep.toProtoMsg.wire, Spec, nr⟩⌝ ∗
         if nr then grpcRunNRMd #mh srv ics Spec else grpcRunOkMd #mh srv ics Spec)
   | .stream e => iprop(⌜name ∉ regs.map Prod.fst⌝ ∗ ∀ (mh : GoFunc) (srv : GoInterface),
@@ -208,7 +208,7 @@ def grpcServesEnt (ics sics : List GoFunc) (regs sregs : List (GoString × GoFun
         (spec₀ : GrpcMd → StreamSpec Rep.toStreamMsg) (Up : Nat → Req.M → IProp GF)
         (Spec : GrpcMd → StreamSpec Rep.toStreamMsg)
         (Dns : GrpcMd → StreamNames → Nat → Rep.M → IProp GF),
-        ⌜streamReqModelOf GF Req.ty = some Req ∧ streamRepModelOf GF Rep.ty = some Rep ∧
+        ⌜streamReqOk Req ∧ streamRepOk Rep ∧
           e = ⟨Req.wire, Rep.wire, up₀, dn₀, spec₀⟩⌝ ∗
         (□ ∀ i m, up₀ i m -∗ Up i m) ∗ (□ ∀ md γ, Spec md γ (Dns md γ)) ∗
         (□ ∀ md γ j m, Dns md γ j m -∗ dn₀ md γ j m) ∗
@@ -221,7 +221,7 @@ def grpcServesEnt (ics sics : List GoFunc) (regs sregs : List (GoString × GoFun
         (Spec : GrpcMd → StreamSpec Rep.toStreamMsg)
         (Dns : GrpcMd → StreamNames → Nat → Rep.M → IProp GF)
         (finish₀ : StreamNames → List Rep.M → IProp GF),
-        ⌜streamReqModelOf GF Req.ty = some Req ∧ streamRepModelOf GF Rep.ty = some Rep ∧
+        ⌜streamReqOk Req ∧ streamRepOk Rep ∧
           GrpcSvcEntry.streamEnd e finish =
             .streamEnd ⟨Req.wire, Rep.wire, up₀, dn₀, spec₀⟩ finish₀⌝ ∗
         (□ ∀ i m, up₀ i m -∗ Up i m) ∗ (□ ∀ md γ, Spec md γ (Dns md γ)) ∗
@@ -252,20 +252,37 @@ among them, whose shared `Kvs` encode past `maxAlloc`). A reply model's explicit
 (`ProtoMsg.wireLen`'s doc: part of the instance's wire model) and so reviewed as a size bound when it is
 registered; today only `StringValue`'s (`s.length + 11`) is below `grpcMsgMax`. The other way to the size premise
 of `Serve`'s trusted model than the workload premise `grpcRepliesFit`: a property of the registered
-models, which a program with bounded replies proves (the gRPC driver's `StringValue`). The registry atom
-is keyed on the model's own type (`R Rep.ty = some Rep ∧ Rep.ty = e.Wp.ty`) for the model-param gate
-(2026-11-25): implied by the form keyed on `e.Wp.ty`, and equal to it on every entry with a registered handler
-(`grpcServesEnt`: there `e.Wp = Rep.wire` of a `Rep` with `R Rep.ty = some Rep`, the only model a reply goes
-through); they differ only at names with no handler, which get `Unimplemented` and no reply message. -/
+models, which a program with bounded replies proves (the gRPC driver's `StringValue`). The clause ranges
+over every model grpc may use for the reply (`grpcRepOk`) at the entry's wire part, the handler's own among
+them (`grpcServesEnt`: there `e.Wp = Rep.wire`): at an entry naming no encodings that is the registered model
+alone (`grpcRepOk.eq_reg`). Until 2026-12-28 (K-a2) it was keyed on the registry at the entry's Go type. -/
 def grpcRepliesBounded (Svc : GrpcSvc GF) : IProp GF :=
   iprop(□ ∀ (name : GoString) (ent : GrpcSvcEntry GF), ⌜Svc name = some ent⌝ -∗
     match ent with
-    | .unary e => ∀ Rep : ProtoMsgT GF, ⌜grpcRepModelOf GF Rep.ty = some Rep ∧ Rep.ty = e.Wp.ty⌝ -∗
+    | .unary e => ∀ Rep : ProtoMsgT GF, ⌜grpcRepOk Rep ∧ Rep.toProtoMsg.wire = e.Wp⌝ -∗
         □ ∀ (l : Loc) (m : Rep.M), Rep.send l m -∗ ⌜Rep.wireLen m < grpcMsgMax⌝
-    | .stream e => ∀ Rep : StreamMsgT GF, ⌜streamRepModelOf GF Rep.ty = some Rep ∧ Rep.ty = e.Wp.ty⌝ -∗
+    | .stream e => ∀ Rep : StreamMsgT GF, ⌜streamRepOk Rep ∧ Rep.toStreamMsg.wire = e.Wp⌝ -∗
         □ ∀ (l : Loc) (m : Rep.M), Rep.send l m -∗ ⌜Rep.wireLen m < grpcMsgMax⌝
-    | .streamEnd e _ => ∀ Rep : StreamMsgT GF, ⌜streamRepModelOf GF Rep.ty = some Rep ∧ Rep.ty = e.Wp.ty⌝ -∗
+    | .streamEnd e _ => ∀ Rep : StreamMsgT GF, ⌜streamRepOk Rep ∧ Rep.toStreamMsg.wire = e.Wp⌝ -∗
         □ ∀ (l : Loc) (m : Rep.M), Rep.send l m -∗ ⌜Rep.wireLen m < grpcMsgMax⌝)
+
+/-- At a wire part naming no encodings, the only model grpc may use for a reply is the registered one. -/
+theorem grpcRepOk.eq_reg {T T' : ProtoMsgT GF} {W : ProtoWire} (h : grpcRepOk T) (hw : T.toProtoMsg.wire = W)
+    (he : W.enc = none) (hr : grpcRepModelOf GF W.ty = some T') : T = T' := by
+  subst hw
+  rcases h with ⟨-, h⟩ | ⟨_, _, _, _, _, _, h, -⟩
+  · exact Option.some.inj (h.symm.trans hr)
+  · have he' : T.enc = none := he
+    rw [he'] at h; cases h
+
+/-- `grpcRepOk.eq_reg`, of a stream's reply. -/
+theorem streamRepOk.eq_reg {T T' : StreamMsgT GF} {W : ProtoWire} (h : streamRepOk T)
+    (hw : T.toStreamMsg.wire = W) (he : W.enc = none) (hr : streamRepModelOf GF W.ty = some T') : T = T' := by
+  subst hw
+  rcases h with ⟨-, h⟩ | ⟨_, _, _, _, _, _, h, -⟩
+  · exact Option.some.inj (h.symm.trans hr)
+  · have he' : T.enc = none := he
+    rw [he'] at h; cases h
 
 instance grpcRepliesBounded_persistent (Svc : GrpcSvc GF) :
     Persistent (grpcRepliesBounded Svc) := by
@@ -492,7 +509,7 @@ conversions, met by its handler (the premise). -/
 theorem grpcServes_start (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (tys : GoString → Option (ProtoMsgT GF × ProtoMsgT GF))
     (htys : ∀ n Req Rep, tys n = some (Req, Rep) →
-      grpcReqModelOf GF Req.ty = some Req ∧ grpcRepModelOf GF Rep.ty = some Rep)
+      grpcReqOk Req ∧ grpcRepOk Rep)
     (sms : List (GrpcStreamMethod GF)) (hsms : ∀ m ∈ sms, (m.name, m.handler, m.srv) ∈ sregs)
     (hnd : ((regs ++ sregs).map Prod.fst).Nodup) (nrs : GoString → Bool := fun _ => false) :
     □ ([∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
@@ -697,7 +714,7 @@ theorem grpc.start' (gs : Loc) (lis : GoInterface) (addr : GoString) (ics sics :
     (svcs : List GoString) (regs sregs : List (GoString × GoFunc × GoInterface))
     (tys : GoString → Option (ProtoMsgT GF × ProtoMsgT GF))
     (htys : ∀ n Req Rep, tys n = some (Req, Rep) →
-      grpcReqModelOf GF Req.ty = some Req ∧ grpcRepModelOf GF Rep.ty = some Rep)
+      grpcReqOk Req ∧ grpcRepOk Rep)
     (sms : List (GrpcStreamMethod GF)) (hsms : ∀ m ∈ sms, (m.name, m.handler, m.srv) ∈ sregs)
     (hsnd : (sms.map (·.name)).Nodup)
     (hfit : grpcRepliesFit) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)

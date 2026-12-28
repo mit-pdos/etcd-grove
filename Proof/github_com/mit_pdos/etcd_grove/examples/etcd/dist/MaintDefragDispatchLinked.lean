@@ -92,8 +92,8 @@ every dispatch of this name. Defragment allows refusal. -/
 theorem defragServed_of_run
     (p : Loc) (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (q pw ql pc pa : Loc) (hregs : v3rpc.serverRegsOk q pw ql pc pa p regs sregs)
-    (hReq : grpcReqModelOf GF etcdserverpb.DefragmentRequest.ty = some pbDefragmentRequestT)
-    (hRep : grpcRepModelOf GF etcdserverpb.DefragmentResponse.ty = some pbDefragmentResponseT) :
+    (hReq : grpcReqOk (pbDefragmentRequestT (GF := GF)))
+    (hRep : grpcRepOk (pbDefragmentResponseT (GF := GF))) :
     defragRun (GF := GF) p ics ⊢
       grpcServesEnt ics sics regs sregs go!"/etcdserverpb.Maintenance/Defragment"
         (.unary ⟨defragReqWire, defragRespWire, defragWireSpec, false⟩) := by
@@ -150,7 +150,7 @@ theorem defrag_served_at [HasExt reflectExt] [ErrorStringLeaf]
   ispecialize Hil $$ %v3rpc.learnerReqOk
   ispecialize Him $$ %v3rpc.learnerReqOk
   iapply defragServed_of_run pm _ sics regs sregs q pw ql pc pa hregs
-    pbDefragmentRequestT_reg pbDefragmentResponseT_reg
+    pbDefragmentRequestT_ok pbDefragmentResponseT_ok
   iapply defragRun_of_handler etcdserverpb._Maintenance_Defragment_Handler.wp_proof
     ρ.rd C.A C.E hrev s pm il im iu HL
   iframe #

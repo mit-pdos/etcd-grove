@@ -386,7 +386,7 @@ def etcdAuthnMethod (pa : Loc) (γa : auth.AuthNames) : GrpcMethod GF :=
   ⟨authnMethod, pbAuthenticateRequestT, pbAuthenticateResponseT, (etcdAuthenticateSpecMd γa),
     (functions etcdserverpb._Auth_Authenticate_Handler []),
     interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa,
-    pbAuthenticateRequestT_reg, pbAuthenticateResponseT_reg⟩
+    pbAuthenticateRequestT_ok, pbAuthenticateResponseT_ok⟩
 
 /-- **etcd's server serves its KV methods with auth on, its Auth methods and `Authenticate`** (see
 the file header; one gRPC server, as `grpc.serve` takes every served method at once): the gRPC
@@ -586,12 +586,12 @@ def etcdLeaseMethodsOn (q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : List (G
      etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ),
      (functions etcdserverpb._Lease_LeaseGrant_Handler []),
      interface.mkOk (go.GoType.PointerType
-       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q, pbLeaseGrantRequestT_reg, pbLeaseGrantResponseT_reg⟩,
+       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q, pbLeaseGrantRequestT_ok, pbLeaseGrantResponseT_ok⟩,
    ⟨go!"/etcdserverpb.Lease/LeaseRevoke", pbLeaseRevokeRequestT, pbLeaseRevokeResponseT,
      etcdLeaseRevokeSpecOn (srvTLSId s) E ρ,
      (functions etcdserverpb._Lease_LeaseRevoke_Handler []),
      interface.mkOk (go.GoType.PointerType
-       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q, pbLeaseRevokeRequestT_reg, pbLeaseRevokeResponseT_reg⟩]
+       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q, pbLeaseRevokeRequestT_ok, pbLeaseRevokeResponseT_ok⟩]
 
 /-- **etcd's `LeaseGrant` and `LeaseRevoke` with auth on meet grpc's run contract** (`etcd_lease_auth_served_on`'s
 part before `grpc.serve`, as `etcd_kvRunOksM` is `etcd_kv_servedM_with`'s; #84 part 2 C2, 2026-12-07): in the revocable

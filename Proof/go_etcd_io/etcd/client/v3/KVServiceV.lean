@@ -40,43 +40,43 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 
 /-- A `PutRequest`'s wire part (`pbPutRequestU.wire`). -/
-abbrev putReqWire : ProtoWire := ⟨etcdserverpb.PutRequest.ty, OpFull, putReqTree, inferInstance⟩
+abbrev putReqWire : ProtoWire := ⟨etcdserverpb.PutRequest.ty, OpFull, putReqTree, inferInstance, some putReqEncU⟩
 
 /-- A `PutResponse`'s wire part (`pbPutResponse.wire`). -/
 abbrev putRespWire : ProtoWire :=
-  ⟨etcdserverpb.PutResponse.ty, PutRespM, putRespTree, inferInstance⟩
+  ⟨etcdserverpb.PutResponse.ty, PutRespM, putRespTree, inferInstance, some putRespRepEnc⟩
 
 /-- A `RangeRequest`'s wire part (`pbRangeRequest.wire`). -/
 abbrev rangeReqWire : ProtoWire :=
-  ⟨etcdserverpb.RangeRequest.ty, OpFull, rangeReqTree, inferInstance⟩
+  ⟨etcdserverpb.RangeRequest.ty, OpFull, rangeReqTree, inferInstance, none⟩
 
 /-- A `RangeResponse`'s wire part (`pbRangeResponse.wire`). -/
 abbrev rangeRespWire : ProtoWire :=
-  ⟨etcdserverpb.RangeResponse.ty, RangeRespM, rangeRespTree, inferInstance⟩
+  ⟨etcdserverpb.RangeResponse.ty, RangeRespM, rangeRespTree, inferInstance, none⟩
 
 /-- A `DeleteRangeRequest`'s wire part (`pbDeleteRangeRequestU.wire`). -/
 abbrev delReqWire : ProtoWire :=
-  ⟨etcdserverpb.DeleteRangeRequest.ty, OpFull, delReqTree, inferInstance⟩
+  ⟨etcdserverpb.DeleteRangeRequest.ty, OpFull, delReqTree, inferInstance, none⟩
 
 /-- A `DeleteRangeResponse`'s wire part (`pbDeleteRangeResponse.wire`). -/
 abbrev delRespWire : ProtoWire :=
-  ⟨etcdserverpb.DeleteRangeResponse.ty, DelRespM, delRespTree, inferInstance⟩
+  ⟨etcdserverpb.DeleteRangeResponse.ty, DelRespM, delRespTree, inferInstance, none⟩
 
 /-- A `TxnRequest`'s wire part (`pbTxnRequestU.wire`). -/
 abbrev txnReqWire : ProtoWire :=
-  ⟨etcdserverpb.TxnRequest.ty, TxnModel, txnReqTree, inferInstance⟩
+  ⟨etcdserverpb.TxnRequest.ty, TxnModel, txnReqTree, inferInstance, none⟩
 
 /-- A `TxnResponse`'s wire part (`pbTxnResponse.wire`). -/
 abbrev txnRespWire : ProtoWire :=
-  ⟨etcdserverpb.TxnResponse.ty, TxnRespM, txnRespTree, inferInstance⟩
+  ⟨etcdserverpb.TxnResponse.ty, TxnRespM, txnRespTree, inferInstance, none⟩
 
 /-- A `CompactionRequest`'s wire part (`pbCompactionRequestU.wire`). -/
 abbrev compactReqWire : ProtoWire :=
-  ⟨etcdserverpb.CompactionRequest.ty, CompactReqM, compactReqTree, inferInstance⟩
+  ⟨etcdserverpb.CompactionRequest.ty, CompactReqM, compactReqTree, inferInstance, none⟩
 
 /-- A `CompactionResponse`'s wire part (`pbCompactionResponse.wire`). -/
 abbrev compactRespWire : ProtoWire :=
-  ⟨etcdserverpb.CompactionResponse.ty, CompactRespM, compactRespTree, inferInstance⟩
+  ⟨etcdserverpb.CompactionResponse.ty, CompactRespM, compactRespTree, inferInstance, none⟩
 
 end wire
 

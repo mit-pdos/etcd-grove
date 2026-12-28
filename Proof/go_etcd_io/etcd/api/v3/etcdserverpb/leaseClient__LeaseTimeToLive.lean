@@ -54,7 +54,7 @@ theorem leaseClient.LeaseTimeToLive.wp_proof
   imod pbLeaseTimeToLiveRequest_send_intro (GF := GF) inp req Hsz $$ Hin with Hsend
   ihave Hblank := pbLeaseTimeToLiveResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Lease/LeaseTimeToLive" pbLeaseTimeToLiveRequestT
-    pbLeaseTimeToLiveResponseT pbLeaseTimeToLiveRequestT_reg pbLeaseTimeToLiveResponseT_reg Spec (req.ID', req.Keys') Q ctx om cd inp «$r0_ptr» copts ([sm] ++ vs)
+    pbLeaseTimeToLiveResponseT pbLeaseTimeToLiveRequestT_ok pbLeaseTimeToLiveResponseT_ok Spec (req.ID', req.Keys') Q ctx om cd inp «$r0_ptr» copts ([sm] ++ vs)
   simp only [pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveResponseT] at hI
   rw [show (pbLeaseTimeToLiveRequest (GF := GF)).ty = etcdserverpb.LeaseTimeToLiveRequest.ty from rfl,
     show (pbLeaseTimeToLiveResponse (GF := GF)).ty = etcdserverpb.LeaseTimeToLiveResponse.ty from rfl] at hI

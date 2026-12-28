@@ -1048,6 +1048,8 @@ EXTRA_IMPORTS["--authkv"] += ["Proof.github_com.mit_pdos.etcd_grove.examples.lib
                               # trust-boundary spec, Perennial's `context.WithValue` and `sync/atomic` (`=` callees)
                               "Proof.strings.ToLower", "Perennial.Proof.context.Results",
                               "Perennial.Proof.sync.atomic.Link"]
+# The generated `kVClient.Put` takes that its two message models are protobuf's codec (K-a2)
+EXTRA_IMPORTS.setdefault("--client", []).append("Proof.go_etcd_io.etcd.client.v3.PutCodecLinked")
 # (#81, freeze at birth, 2026-12-05) `cloneCompare`'s proof over `proto.ClonePb` and `Compare`'s proved
 # `PbCodecOk` (`=pbCmpC_codecOk_linked`), in every mode that links it
 for _m in ("--client", "--k8s", "--k8s-etcd3", "--authkv", "--leasing", "--concurrency", "--recipes",

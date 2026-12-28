@@ -94,7 +94,7 @@ theorem proxyReadServes (p api : Loc) (members : List GoString) (γ : KVNames) (
     obtain ⟨rfl, rfl⟩ := hm
     iexists pbRangeRequestT, pbRangeResponseT, proxyReadSpec γ, false
     isplitr
-    · ipureintro; exact ⟨pbRangeRequestT_reg, pbRangeResponseT_reg, rfl⟩
+    · ipureintro; exact ⟨pbRangeRequestT_ok, pbRangeResponseT_ok, rfl⟩
     iExactEq Hrange; rfl
   · contradiction
 

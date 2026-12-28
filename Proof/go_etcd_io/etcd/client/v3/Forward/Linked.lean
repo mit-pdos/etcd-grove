@@ -1,6 +1,7 @@
 /- Preserve sendable replies from the generated stub through client retries. -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.PutCodecLinked
 public import Proof.go_etcd_io.etcd.client.v3.Link
 
 @[expose] public section
@@ -27,7 +28,8 @@ private theorem forwardRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
 private theorem forwardPut [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.retryKVClient.Put.specFor (GF := GF) true :=
   EtcdGrove.retryKVClient.Put.wp_proofFor true
-    (EtcdGrove.kVClient.Put.wp_proofFor true grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke)
+    (EtcdGrove.kVClient.Put.wp_proofFor true grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
+      pbPutRequestT_ok pbPutResponseT_ok)
 
 private theorem forwardDeleteRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.retryKVClient.DeleteRange.specFor (GF := GF) true :=

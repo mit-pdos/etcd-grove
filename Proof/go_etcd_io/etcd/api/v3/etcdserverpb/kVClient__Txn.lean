@@ -55,7 +55,7 @@ theorem kVClient.Txn.wp_proofFor (fwd : Bool)
   ihave Hblank : pbTxnResponse (GF := GF) |>.blank «$r0_ptr» $$ [«$r0»]
   · simp only [pbTxnResponse]
     iexact «$r0»
-  have hI := etcdConn_InvokeMdE wp_Invoke conn addr go!"/etcdserverpb.KV/Txn" pbTxnRequestT pbTxnResponseT pbTxnRequestT_reg pbTxnResponseT_reg Spec t Q Ψe ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdE wp_Invoke conn addr go!"/etcdserverpb.KV/Txn" pbTxnRequestT pbTxnResponseT pbTxnRequestT_ok pbTxnResponseT_ok Spec t Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   rw [show (pbTxnRequestT (GF := GF)).ty = etcdserverpb.TxnRequest.ty from rfl,
     show (pbTxnResponseT (GF := GF)).ty = etcdserverpb.TxnResponse.ty from rfl] at hI

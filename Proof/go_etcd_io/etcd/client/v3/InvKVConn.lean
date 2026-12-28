@@ -2114,6 +2114,11 @@ def delRespSend (l : Loc) (m : DelRespM) : IProp GF :=
 instance delRespSend_persistent (l : Loc) (m : DelRespM) : Persistent (delRespSend (GF := GF) l m) := by
   unfold delRespSend; infer_instance
 
+open EtcdPb in
+/-- **The encodings of a `*pb.PutResponse` holding `m`** (heap-free). -/
+def putRespRepEnc : PutRespM → List w8 → Prop :=
+  wireEncRel putRespToM (fun c => putRespUfValid c ∧ c.header.isSome = true) putRespEnc
+
 /-- **A `*pb.PutResponse`** on the wire (see the file header): the sender's frozen (`putRespSend`), the receiver's
 decoded copy field by field, its previous key-value's `Key` field owned (`recvOwn`, `client.putRespMsgK`; #100,
 2026-12-19: protobuf-go decodes every `KeyValue` and its bytes fresh, `examples/axiomcx/respkvown`; until then the
@@ -2125,6 +2130,7 @@ def pbPutResponse : ProtoMsg GF where
   ty := etcdserverpb.PutResponse.ty
   M := PutRespM
   tree := putRespTree
+  enc := some putRespRepEnc
   send := putRespSend
   recv l _ := iprop(⌜l ≠ null⌝)
   recv_persistent _ _ := inferInstance
@@ -2746,7 +2752,7 @@ The caller lends it a level-0 thread token (`levelTok 0`, given back; prove-ps2-
 def etcdInterceptorOk (ic : GoFunc) : IProp GF :=
   iprop(□ ∀ (conn : Loc) (addr : List GoString) (ics : List GoFunc) (dopts : List GoInterface)
       (inv : GoFunc) (method : GoString) (Req Rep : ProtoMsgT GF)
-      (_ : grpcReqModelOf GF Req.ty = some Req) (_ : grpcRepModelOf GF Rep.ty = some Rep)
+      (_ : grpcReqOk Req) (_ : grpcRepOk Rep)
       (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg)
       (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ctx : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (inp out : Loc) (opts : GoSlice)
@@ -2823,7 +2829,7 @@ def modePre (md : AttemptMode) (method : GoString) (addr : List GoString) (vs : 
 def etcdInterceptorOkM (md : AttemptMode) (ic : GoFunc) : IProp GF :=
   iprop(□ ∀ (conn : Loc) (addr : List GoString) (ics : List GoFunc) (dopts : List GoInterface)
       (inv : GoFunc) (method : GoString) (Req Rep : ProtoMsgT GF)
-      (_ : grpcReqModelOf GF Req.ty = some Req) (_ : grpcRepModelOf GF Rep.ty = some Rep)
+      (_ : grpcReqOk Req) (_ : grpcRepOk Rep)
       (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg)
       (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ctx : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (inp out : Loc) (opts : GoSlice)

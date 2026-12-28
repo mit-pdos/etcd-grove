@@ -108,7 +108,7 @@ theorem consensus_serves (γ : QNames) (k : Nat) (gc re : Loc) :
     · iexists (pbProposerMessageT (GF := GF)), (pbRecorderResponseT (GF := GF)), espSpecH γ k, false
       isplitr
       · ipureintro
-        exact ⟨pbProposerMessageT_reqReg, pbRecorderResponseT_repReg, rfl⟩
+        exact ⟨pbProposerMessageT_reqOk, pbRecorderResponseT_repOk, rfl⟩
       simp only [Bool.false_eq_true, ↓reduceIte]
       iapply esp_runOkG γ k gc re
       iframe #
@@ -126,7 +126,7 @@ theorem consensus_serves (γ : QNames) (k : Nat) (gc re : Loc) :
     · iexists (pbDecideRequestT (GF := GF)), (pbDecideResponseT (GF := GF)), fetchSpecH γ, false
       isplitr
       · ipureintro
-        exact ⟨pbDecideRequestT_reqReg, pbDecideResponseT_repReg, rfl⟩
+        exact ⟨pbDecideRequestT_reqOk, pbDecideResponseT_repOk, rfl⟩
       simp only [Bool.false_eq_true, ↓reduceIte]
       iapply fetch_runOkG γ k gc re
       iframe #
@@ -144,7 +144,7 @@ theorem consensus_serves (γ : QNames) (k : Nat) (gc re : Loc) :
     · iexists (pbDecisionsT (GF := GF)), (pbEmptyT (GF := GF)), informSpecH γ, false
       isplitr
       · ipureintro
-        exact ⟨pbDecisionsT_reqReg, pbEmptyT_repReg, rfl⟩
+        exact ⟨pbDecisionsT_reqOk, pbEmptyT_repOk, rfl⟩
       simp only [Bool.false_eq_true, ↓reduceIte]
       iapply inform_runOkG γ k gc re
       iframe #

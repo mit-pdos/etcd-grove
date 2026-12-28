@@ -3,6 +3,7 @@
    not export a stream specification. -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.PutCodecLinked
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.RegisterLinked
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.WriteDispatchLinked
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.TxnRegisteredLinked
@@ -47,19 +48,19 @@ structure Contracts where
 def kvMethods (p : Loc) (C : Contracts (GF := GF)) : List (GrpcMethod GF) :=
   [⟨go!"/etcdserverpb.KV/Range", pbRangeRequestT, pbRangeResponseT, C.range,
      functions etcdserverpb._KV_Range_Handler [], interface.mkOk (go.GoType.PointerType kvProxy.ty) #p,
-     pbRangeRequestT_reg, pbRangeResponseT_reg⟩,
+     pbRangeRequestT_ok, pbRangeResponseT_ok⟩,
    ⟨go!"/etcdserverpb.KV/Put", pbPutRequestT, pbPutResponseT, C.put,
      functions etcdserverpb._KV_Put_Handler [], interface.mkOk (go.GoType.PointerType kvProxy.ty) #p,
-     pbPutRequestT_reg, pbPutResponseT_reg⟩,
+     pbPutRequestT_ok, pbPutResponseT_ok⟩,
    ⟨go!"/etcdserverpb.KV/DeleteRange", pbDeleteRangeRequestT, pbDeleteRangeResponseT, C.deleteRange,
      functions etcdserverpb._KV_DeleteRange_Handler [], interface.mkOk (go.GoType.PointerType kvProxy.ty) #p,
-     pbDeleteRangeRequestT_reg, pbDeleteRangeResponseT_reg⟩,
+     pbDeleteRangeRequestT_ok, pbDeleteRangeResponseT_ok⟩,
    ⟨go!"/etcdserverpb.KV/Txn", pbTxnRequestT, pbTxnResponseT, C.txn,
      functions etcdserverpb._KV_Txn_Handler [], interface.mkOk (go.GoType.PointerType kvProxy.ty) #p,
-     pbTxnRequestT_reg, pbTxnResponseT_reg⟩,
+     pbTxnRequestT_ok, pbTxnResponseT_ok⟩,
    ⟨go!"/etcdserverpb.KV/Compact", pbCompactionRequestT, pbCompactionResponseT, C.compact,
      functions etcdserverpb._KV_Compact_Handler [], interface.mkOk (go.GoType.PointerType kvProxy.ty) #p,
-     pbCompactionRequestT_reg, pbCompactionResponseT_reg⟩]
+     pbCompactionRequestT_ok, pbCompactionResponseT_ok⟩]
 
 def serviceCalls (p : Loc) (C : Contracts (GF := GF)) : IProp GF :=
   iprop(rangeServiceCalls p threadTokBelowTop C.range ∗

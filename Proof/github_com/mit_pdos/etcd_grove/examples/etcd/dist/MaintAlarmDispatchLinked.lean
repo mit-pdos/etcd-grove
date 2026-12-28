@@ -83,8 +83,8 @@ every dispatch of this name. Alarm allows refusal. -/
 theorem alarmServed_of_run
     (γ : KVNames) (p : Loc) (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (q pw ql pc pa : Loc) (hregs : v3rpc.serverRegsOk q pw ql pc pa p regs sregs)
-    (hReq : grpcReqModelOf GF etcdserverpb.AlarmRequest.ty = some pbAlarmRequestT)
-    (hRep : grpcRepModelOf GF etcdserverpb.AlarmResponse.ty = some pbAlarmResponseT) :
+    (hReq : grpcReqOk (pbAlarmRequestT (GF := GF)))
+    (hRep : grpcRepOk (pbAlarmResponseT (GF := GF))) :
     alarmRun (GF := GF) γ p ics ⊢
       grpcServesEnt ics sics regs sregs go!"/etcdserverpb.Maintenance/Alarm"
         (.unary ⟨alarmReqWire, alarmRespWire, alarmWireSpec γ, false⟩) := by
@@ -140,7 +140,7 @@ theorem alarm_served_at [HasExt reflectExt] [ErrorStringLeaf] [ExtSemantics cloc
   ispecialize Hil $$ %v3rpc.learnerReqOk
   ispecialize Him $$ %v3rpc.learnerReqOk
   iapply alarmServed_of_run ρ.kv pm _ sics regs sregs q pw ql pc pa hregs
-    pbAlarmRequestT_reg pbAlarmResponseT_reg
+    pbAlarmRequestT_ok pbAlarmResponseT_ok
   iapply alarmRun_of_handler etcdserverpb._Maintenance_Alarm_Handler.wp_proof
     ρ.kv ρ.rd C.A C.E hrev s pm il im iu HL
   iframe #

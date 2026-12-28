@@ -49,7 +49,7 @@ theorem etcdserverpb.authClient.UserRevokeRole.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hblank := pbAuthUserRevokeRoleResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/UserRevokeRole" pbAuthUserRevokeRoleRequestT pbAuthUserRevokeRoleResponseT pbAuthUserRevokeRoleRequestT_reg pbAuthUserRevokeRoleResponseT_reg Spec m (fun _ => Q ()) ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/UserRevokeRole" pbAuthUserRevokeRoleRequestT pbAuthUserRevokeRoleResponseT pbAuthUserRevokeRoleRequestT_ok pbAuthUserRevokeRoleResponseT_ok Spec m (fun _ => Q ()) ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthUserRevokeRoleRequestT, pbAuthUserRevokeRoleResponseT] at hI
   rw [show (pbAuthUserRevokeRoleRequest (GF := GF)).ty = etcdserverpb.AuthUserRevokeRoleRequest.ty from rfl,

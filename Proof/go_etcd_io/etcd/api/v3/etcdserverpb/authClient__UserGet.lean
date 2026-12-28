@@ -49,7 +49,7 @@ theorem etcdserverpb.authClient.UserGet.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hblank := pbAuthUserGetResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/UserGet" pbAuthUserGetRequestT pbAuthUserGetResponseT pbAuthUserGetRequestT_reg pbAuthUserGetResponseT_reg Spec m Q ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/UserGet" pbAuthUserGetRequestT pbAuthUserGetResponseT pbAuthUserGetRequestT_ok pbAuthUserGetResponseT_ok Spec m Q ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthUserGetRequestT, pbAuthUserGetResponseT] at hI
   rw [show (pbAuthUserGetRequest (GF := GF)).ty = etcdserverpb.AuthUserGetRequest.ty from rfl,

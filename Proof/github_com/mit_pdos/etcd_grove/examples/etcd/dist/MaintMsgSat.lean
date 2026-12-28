@@ -721,8 +721,14 @@ laws above and the witnesses in RegistryInterp check these choices. -/
 axiom pbDefragmentRequestT_reg :
     grpcReqModelOf GF etcdserverpb.DefragmentRequest.ty = some (pbDefragmentRequestT (GF := GF))
 
+/-- `pbDefragmentRequestT` may be used (registered). -/
+theorem pbDefragmentRequestT_ok : grpcReqOk (pbDefragmentRequestT (GF := GF)) := .of_reg rfl pbDefragmentRequestT_reg
+
 axiom pbHashKVRequestT_reg :
     grpcReqModelOf GF etcdserverpb.HashKVRequest.ty = some (pbHashKVRequestT (GF := GF))
+
+/-- `pbHashKVRequestT` may be used (registered). -/
+theorem pbHashKVRequestT_ok : grpcReqOk (pbHashKVRequestT (GF := GF)) := .of_reg rfl pbHashKVRequestT_reg
 
 /-- **`AlarmRequest`'s registration**.
 **Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
@@ -731,30 +737,54 @@ under `2 ^ 33`. -/
 axiom pbAlarmRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AlarmRequest.ty = some (pbAlarmRequestT (GF := GF))
 
+/-- `pbAlarmRequestT` may be used (registered). -/
+theorem pbAlarmRequestT_ok : grpcReqOk (pbAlarmRequestT (GF := GF)) := .of_reg rfl pbAlarmRequestT_reg
+
 axiom pbDefragmentResponseT_reg :
     grpcRepModelOf GF etcdserverpb.DefragmentResponse.ty = some (pbDefragmentResponseT (GF := GF))
+
+/-- `pbDefragmentResponseT` may be used (registered). -/
+theorem pbDefragmentResponseT_ok : grpcRepOk (pbDefragmentResponseT (GF := GF)) := .of_reg rfl pbDefragmentResponseT_reg
 
 axiom pbHashKVResponseT_reg :
     grpcRepModelOf GF etcdserverpb.HashKVResponse.ty = some (pbHashKVResponseT (GF := GF))
 
+/-- `pbHashKVResponseT` may be used (registered). -/
+theorem pbHashKVResponseT_ok : grpcRepOk (pbHashKVResponseT (GF := GF)) := .of_reg rfl pbHashKVResponseT_reg
+
 axiom pbAlarmResponseT_reg :
     grpcRepModelOf GF etcdserverpb.AlarmResponse.ty = some (pbAlarmResponseT (GF := GF))
+
+/-- `pbAlarmResponseT` may be used (registered). -/
+theorem pbAlarmResponseT_ok : grpcRepOk (pbAlarmResponseT (GF := GF)) := .of_reg rfl pbAlarmResponseT_reg
 
 /-! MoveLeader's registrations (#101 item 10), in the same form. -/
 
 axiom pbMoveLeaderRequestT_reg :
     grpcReqModelOf GF etcdserverpb.MoveLeaderRequest.ty = some (pbMoveLeaderRequestT (GF := GF))
 
+/-- `pbMoveLeaderRequestT` may be used (registered). -/
+theorem pbMoveLeaderRequestT_ok : grpcReqOk (pbMoveLeaderRequestT (GF := GF)) := .of_reg rfl pbMoveLeaderRequestT_reg
+
 axiom pbMoveLeaderResponseT_reg :
     grpcRepModelOf GF etcdserverpb.MoveLeaderResponse.ty = some (pbMoveLeaderResponseT (GF := GF))
+
+/-- `pbMoveLeaderResponseT` may be used (registered). -/
+theorem pbMoveLeaderResponseT_ok : grpcRepOk (pbMoveLeaderResponseT (GF := GF)) := .of_reg rfl pbMoveLeaderResponseT_reg
 
 /-! Status's registrations (#101 items 4/10), in the same form. -/
 
 axiom pbStatusRequestT_reg :
     grpcReqModelOf GF etcdserverpb.StatusRequest.ty = some (pbStatusRequestT (GF := GF))
 
+/-- `pbStatusRequestT` may be used (registered). -/
+theorem pbStatusRequestT_ok : grpcReqOk (pbStatusRequestT (GF := GF)) := .of_reg rfl pbStatusRequestT_reg
+
 axiom pbStatusResponseT_reg :
     grpcRepModelOf GF etcdserverpb.StatusResponse.ty = some (pbStatusResponseT (GF := GF))
+
+/-- `pbStatusResponseT` may be used (registered). -/
+theorem pbStatusResponseT_ok : grpcRepOk (pbStatusResponseT (GF := GF)) := .of_reg rfl pbStatusResponseT_reg
 
 end etcd_dist
 end EtcdGrove

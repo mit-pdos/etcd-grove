@@ -556,10 +556,16 @@ variable [sem : go.Semantics]
 axiom pbRangeRequestST_reg :
     streamReqModelOf GF etcdserverpb.RangeRequest.ty = some (pbRangeRequestST (GF := GF))
 
+/-- `pbRangeRequestST` may be used (registered). -/
+theorem pbRangeRequestST_ok : streamReqOk (pbRangeRequestST (GF := GF)) := .of_reg rfl pbRangeRequestST_reg
+
 /-- **`RangeStreamResponse`'s registration** (#101 item 7: the one model of the Go type
 `RangeStreamResponse` as a stream's reply; I-N). -/
 axiom pbRangeStreamResponseT_reg :
     streamRepModelOf GF etcdserverpb.RangeStreamResponse.ty = some (pbRangeStreamResponseT (GF := GF))
+
+/-- `pbRangeStreamResponseT` may be used (registered). -/
+theorem pbRangeStreamResponseT_ok : streamRepOk (pbRangeStreamResponseT (GF := GF)) := .of_reg rfl pbRangeStreamResponseT_reg
 
 end reg
 

@@ -239,7 +239,7 @@ theorem serverStream_servesEnt (wp_M : server.ServerStream.spec (GF := GF) (hG :
     drvStrmSpec ssDn, ssDn
   isplitr
   · ipureintro
-    exact ⟨pbStringValueST_reqReg, pbStringValueST_repReg, rfl⟩
+    exact ⟨pbStringValueST_reqOk, pbStringValueST_repOk, rfl⟩
   isplitr
   · iintro !> %i %m H
     iexact H
@@ -281,7 +281,7 @@ theorem clientStream_servesEnt (wp_M : server.ClientStream.spec (GF := GF) (hG :
     drvStrmSpec csDn, csDn
   isplitr
   · ipureintro
-    exact ⟨pbStringValueST_reqReg, pbStringValueST_repReg, rfl⟩
+    exact ⟨pbStringValueST_reqOk, pbStringValueST_repOk, rfl⟩
   isplitr
   · iintro !> %i %m H
     iexact H
@@ -323,7 +323,7 @@ theorem bidi_servesEnt (wp_M : server.Bidi.spec (GF := GF) (hG := hG))
     drvStrmSpec biDn, biDn
   isplitr
   · ipureintro
-    exact ⟨pbStringValueST_reqReg, pbStringValueST_repReg, rfl⟩
+    exact ⟨pbStringValueST_reqOk, pbStringValueST_repOk, rfl⟩
   isplitr
   · iintro !> %i %m H
     iexact H
@@ -345,14 +345,12 @@ theorem bidi_servesEnt (wp_M : server.Bidi.spec (GF := GF) (hG := hG))
 theorem drv_unaryBound (Spec : GrpcSpecMd (GF := GF) (pbStringValueT (GF := GF)).toProtoMsg
       (pbStringValueRT (GF := GF)).toProtoMsg) :
     ⊢ ∀ Rep : ProtoMsgT GF,
-      ⌜grpcRepModelOf GF Rep.ty = some Rep ∧
-        Rep.ty = (⟨reqWire (GF := GF), repWire (GF := GF), Spec, false⟩ : GrpcEntry GF).Wp.ty⌝ -∗
+      ⌜grpcRepOk Rep ∧
+        Rep.toProtoMsg.wire = (⟨reqWire (GF := GF), repWire (GF := GF), Spec, false⟩ : GrpcEntry GF).Wp⌝ -∗
       □ ∀ (l : Loc) (m : Rep.M), Rep.send l m -∗ ⌜Rep.wireLen m < grpcMsgMax⌝ := by
   iintro %Rep %hRt
   obtain ⟨hR, hty⟩ := hRt
-  rw [hty] at hR
-  obtain rfl : Rep = pbStringValueRT (GF := GF) :=
-    (Option.some.inj ((pbStringValueRT_repReg (GF := GF)).symm.trans hR)).symm
+  obtain rfl : Rep = pbStringValueRT (GF := GF) := hR.eq_reg hty rfl pbStringValueRT_repReg
   iintro !> %l %m Hs
   icases pbStringValueRT_send_wire l m $$ Hs with ⟨-, %Hw⟩
   ipureintro; exact Hw
@@ -361,14 +359,12 @@ theorem drv_unaryBound (Spec : GrpcSpecMd (GF := GF) (pbStringValueT (GF := GF))
 theorem drv_streamBound (up : Nat → GoString → IProp GF)
     (dn : GrpcMd → StreamNames → Nat → GoString → IProp GF) :
     ⊢ ∀ Rep : StreamMsgT GF,
-      ⌜streamRepModelOf GF Rep.ty = some Rep ∧ Rep.ty = (⟨strmWire (GF := GF), strmWire (GF := GF), up,
-        dn, strmSpec dn⟩ : GrpcStreamEntry GF).Wp.ty⌝ -∗
+      ⌜streamRepOk Rep ∧ Rep.toStreamMsg.wire = (⟨strmWire (GF := GF), strmWire (GF := GF), up,
+        dn, strmSpec dn⟩ : GrpcStreamEntry GF).Wp⌝ -∗
       □ ∀ (l : Loc) (m : Rep.M), Rep.send l m -∗ ⌜Rep.wireLen m < grpcMsgMax⌝ := by
   iintro %Rep %hRt
   obtain ⟨hR, hty⟩ := hRt
-  rw [hty] at hR
-  obtain rfl : Rep = pbStringValueST (GF := GF) :=
-    (Option.some.inj ((pbStringValueST_repReg (GF := GF)).symm.trans hR)).symm
+  obtain rfl : Rep = pbStringValueST (GF := GF) := hR.eq_reg hty rfl pbStringValueST_repReg
   iintro !> %l %m Hs
   icases pbStringValueST_send_wire l m $$ Hs with ⟨-, %Hw⟩
   ipureintro; exact Hw

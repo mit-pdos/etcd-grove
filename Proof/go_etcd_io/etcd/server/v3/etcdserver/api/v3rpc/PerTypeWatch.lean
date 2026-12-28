@@ -442,10 +442,16 @@ theorem pbWatchRequestT_wireLen_ok : ∃ m, (pbWatchRequestT (GF := GF)).wireLen
 axiom pbWatchRequestT_reg :
     streamReqModelOf GF etcdserverpb.WatchRequest.ty = some (pbWatchRequestT (GF := GF))
 
+/-- `pbWatchRequestT` may be used (registered). -/
+theorem pbWatchRequestT_ok : streamReqOk (pbWatchRequestT (GF := GF)) := .of_reg rfl pbWatchRequestT_reg
+
 /-- **`WatchResponse`'s registration** (the stream reply registry; its `Sat` is
 `pbWatchResponseT_repSat`). -/
 axiom pbWatchResponseT_reg :
     streamRepModelOf GF etcdserverpb.WatchResponse.ty = some (pbWatchResponseT (GF := GF))
+
+/-- `pbWatchResponseT` may be used (registered). -/
+theorem pbWatchResponseT_ok : streamRepOk (pbWatchResponseT (GF := GF)) := .of_reg rfl pbWatchResponseT_reg
 
 end defs
 

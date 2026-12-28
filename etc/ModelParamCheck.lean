@@ -90,6 +90,19 @@ def REGISTRIES : List Name :=
    `Perennial.EtcdGrove.grpcRepModelOf, `Perennial.EtcdGrove.streamReqModelOf,
    `Perennial.EtcdGrove.streamRepModelOf]
 
+/-- **The use predicates** (K-a2, 2026-12-28): `grpcReqOk T` says `T` is registered for its Go type (naming no
+encodings) or is proved to be protobuf's codec at its type's generated methods (`ProtoMsg.CodecOk`, from
+`PbCodecOk`). Either ties the model to its Go type, so an application is a tie on `T` as the registry's atom is
+(value and key `T`), never unfolded (its codec disjunct's instance is a proof's witness, not a chosen model). -/
+def USE_PREDS : List (Name × Name) :=
+  [(`Perennial.EtcdGrove.grpcReqOk, `Perennial.EtcdGrove.grpcReqModelOf),
+   (`Perennial.EtcdGrove.grpcRepOk, `Perennial.EtcdGrove.grpcRepModelOf),
+   (`Perennial.EtcdGrove.streamReqOk, `Perennial.EtcdGrove.streamReqModelOf),
+   (`Perennial.EtcdGrove.streamRepOk, `Perennial.EtcdGrove.streamRepModelOf)]
+
+/-- A registry or a use predicate. -/
+def isTie (n : Name) : Bool := REGISTRIES.contains n || (USE_PREDS.lookup n).isSome
+
 def isR0Class (n : Name) : Bool :=
   match n with
   | .str p l =>
@@ -158,7 +171,8 @@ def ctorFields (cv : ConstructorVal) (params : Array Expr) : Array (Name × Expr
     | _ => pure ()
   return out
 
-/-- A registry atom: `@Eq (Option _) (R … k) (Option.some v)` (or with `some` elided). -/
+/-- A registry atom: `@Eq (Option _) (R … k) (Option.some v)` (or with `some` elided), or a use predicate at a
+model (`USE_PREDS`). -/
 def regAtom? (e : Expr) : Option (Name × Expr × Expr) :=
   let e := e.consumeMData
   if e.isAppOfArity ``Eq 3 then
@@ -171,7 +185,12 @@ def regAtom? (e : Expr) : Option (Name × Expr × Expr) :=
         some (r, lhs.appArg!, v)
       else none
     | _ => none
-  else none
+  else match e.getAppFn with
+    | .const p _ =>
+      match USE_PREDS.lookup p with
+      | some r => if e.getAppNumArgs > 0 then some (r, e.appArg!, e.appArg!) else none
+      | none => none
+    | _ => none
 
 /-- The bound variable an expression is a projection chain from (structure projections only). -/
 partial def rootBVar? (e : Expr) : Option Nat :=
@@ -219,7 +238,7 @@ partial def carriesReg (c : Name) : M Bool := do
       let some (.ctorInfo cv) := env.find? k | continue
       for (_, fty) in ctorFields cv #[] do
         if (fty.find? fun x => match x with
-            | .const n _ => REGISTRIES.contains n | _ => false).isSome then b := true
+            | .const n _ => isTie n | _ => false).isSome then b := true
   modify fun s => { s with regCarry := s.regCarry.insert c b }
   return b
 
@@ -406,7 +425,7 @@ partial def walk (e : Expr) (pol : Pol) (pfx : String) (stack : Array Nat) : M U
       return
     -- any other occurrence of a registry constant (`pbModelOf k = pbModelOf k'`, `.isSome`, ...)
     if let .const r _ := e.getAppFn then
-      if REGISTRIES.contains r then noteAtom .both s!"bare registry {r}"
+      if isTie r then noteAtom .both s!"bare registry {r}"
     let f := e.getAppFn
     let args := e.getAppArgs
     match f with
@@ -597,6 +616,7 @@ def gooseModule (parts : List Name) (m : Name) : Bool :=
 def regShape (env : Environment) (t : Expr) : IO (Option String × Option (Name × Name × Name)) := do
   let (bs, body) := stripBinders t
   let some (r, key, v) := regAtom? body | return (some "not a registry atom", none)
+  unless body.consumeMData.isAppOfArity ``Eq 3 do return (some "a use predicate is proved, never asserted", none)
   let lhs := ((body.consumeMData).getArg! 1).consumeMData
   let regArgs := lhs.getAppArgs.pop
   -- the registry's arguments: distinct bound variables
@@ -852,6 +872,12 @@ def SELFTESTS : List (String × String × Bool) := [
    "axiom st_bare : ∀ (T : ProtoMsgT GF) (l : Loc) (m : T.M), T.recv l m ⊢ False", true),
   ("registered model: the same with the registry premise (must pass)",
    "axiom st_ok : ∀ (T : ProtoMsgT GF), grpcRepModelOf GF T.ty = some T → ∀ (l : Loc) (m : T.M), T.send l m ⊢ T.send l m", false),
+  ("a usable model: the same with the use predicate as premise (must pass)",
+   "axiom st_use : ∀ (T : ProtoMsgT GF), grpcRepOk T → ∀ (l : Loc) (m : T.M), T.send l m ⊢ T.send l m", false),
+  ("an axiom asserting the use predicate",
+   "axiom st_assert : grpcReqOk (pbPutRequestT (GF := GF))", true),
+  ("a post yielding the use predicate",
+   "axiom st_usepost : ∀ (T : ProtoMsgT GF) (P : IProp GF), P ⊢ ⌜grpcReqOk T⌝", true),
   ("a stray positive registry atom",
    "axiom st_stray : ∀ (T : ProtoMsgT GF), grpcReqModelOf GF T.ty = some T", true),
   ("a post yielding a registry atom",

@@ -55,7 +55,7 @@ theorem leaseClient.LeaseRevoke.wp_proof
   imod pbLeaseRevokeRequestU_send_intro (GF := GF) inp req Hsz $$ Hin with Hsend
   ihave Hblank := pbLeaseRevokeResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Lease/LeaseRevoke" pbLeaseRevokeRequestT
-    pbLeaseRevokeResponseT pbLeaseRevokeRequestT_reg pbLeaseRevokeResponseT_reg Spec req.ID' Q ctx om cd inp «$r0_ptr» copts ([sm] ++ vs)
+    pbLeaseRevokeResponseT pbLeaseRevokeRequestT_ok pbLeaseRevokeResponseT_ok Spec req.ID' Q ctx om cd inp «$r0_ptr» copts ([sm] ++ vs)
   simp only [pbLeaseRevokeRequestT, pbLeaseRevokeResponseT] at hI
   rw [show (pbLeaseRevokeRequestU (GF := GF)).ty = etcdserverpb.LeaseRevokeRequest.ty from rfl,
     show (pbLeaseRevokeResponse (GF := GF)).ty = etcdserverpb.LeaseRevokeResponse.ty from rfl] at hI

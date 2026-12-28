@@ -82,7 +82,7 @@ theorem watchEnt_of_conv [HasExt reflectExt] (Γ : DistView) (mid : w64) (γa : 
     etcdWatchDnVOn (GF := GF) Γ mid
   isplitr
   · ipureintro
-    exact ⟨v3rpc.pbWatchRequestT_reg, v3rpc.pbWatchResponseT_reg, rfl⟩
+    exact ⟨v3rpc.pbWatchRequestT_ok, v3rpc.pbWatchResponseT_ok, rfl⟩
   isplitr
   · iintro !> %i %m Hu; iexact Hu
   isplitr

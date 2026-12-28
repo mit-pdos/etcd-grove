@@ -113,35 +113,35 @@ section wire
 variable [GooseExts] [GoGlobalContext]
 
 abbrev defragReqWire : ProtoWire :=
-  ⟨etcdserverpb.DefragmentRequest.ty, DefragReqC, defragReqTree, inferInstance⟩
+  ⟨etcdserverpb.DefragmentRequest.ty, DefragReqC, defragReqTree, inferInstance, none⟩
 
 abbrev defragRespWire : ProtoWire :=
-  ⟨etcdserverpb.DefragmentResponse.ty, DefragRespC, defragRespTree, inferInstance⟩
+  ⟨etcdserverpb.DefragmentResponse.ty, DefragRespC, defragRespTree, inferInstance, none⟩
 
 abbrev hashKVReqWire : ProtoWire :=
-  ⟨etcdserverpb.HashKVRequest.ty, HashKVReqC, hashKVReqTree, inferInstance⟩
+  ⟨etcdserverpb.HashKVRequest.ty, HashKVReqC, hashKVReqTree, inferInstance, none⟩
 
 abbrev hashKVRespWire : ProtoWire :=
-  ⟨etcdserverpb.HashKVResponse.ty, HashKVRespC, hashKVRespTree, inferInstance⟩
+  ⟨etcdserverpb.HashKVResponse.ty, HashKVRespC, hashKVRespTree, inferInstance, none⟩
 
 abbrev alarmReqWire : ProtoWire :=
-  ⟨etcdserverpb.AlarmRequest.ty, AlarmReqC, alarmReqTree, inferInstance⟩
+  ⟨etcdserverpb.AlarmRequest.ty, AlarmReqC, alarmReqTree, inferInstance, none⟩
 
 abbrev alarmRespWire : ProtoWire :=
-  ⟨etcdserverpb.AlarmResponse.ty, AlarmRespC, alarmRespTree, inferInstance⟩
+  ⟨etcdserverpb.AlarmResponse.ty, AlarmRespC, alarmRespTree, inferInstance, none⟩
 
 
 abbrev statusReqWire : ProtoWire :=
-  ⟨etcdserverpb.StatusRequest.ty, StatusReqC, statusReqTree, inferInstance⟩
+  ⟨etcdserverpb.StatusRequest.ty, StatusReqC, statusReqTree, inferInstance, none⟩
 
 abbrev statusRespWire : ProtoWire :=
-  ⟨etcdserverpb.StatusResponse.ty, StatusRespC, statusRespTree, inferInstance⟩
+  ⟨etcdserverpb.StatusResponse.ty, StatusRespC, statusRespTree, inferInstance, none⟩
 
 abbrev moveLeaderReqWire : ProtoWire :=
-  ⟨etcdserverpb.MoveLeaderRequest.ty, MoveLeaderReqC, moveLeaderReqTree, inferInstance⟩
+  ⟨etcdserverpb.MoveLeaderRequest.ty, MoveLeaderReqC, moveLeaderReqTree, inferInstance, none⟩
 
 abbrev moveLeaderRespWire : ProtoWire :=
-  ⟨etcdserverpb.MoveLeaderResponse.ty, MoveLeaderRespC, moveLeaderRespTree, inferInstance⟩
+  ⟨etcdserverpb.MoveLeaderResponse.ty, MoveLeaderRespC, moveLeaderRespTree, inferInstance, none⟩
 
 end wire
 

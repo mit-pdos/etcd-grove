@@ -49,7 +49,7 @@ theorem etcdserverpb.authClient.UserList.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hblank := pbAuthUserListResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/UserList" pbAuthUserListRequestT pbAuthUserListResponseT pbAuthUserListRequestT_reg pbAuthUserListResponseT_reg Spec m Q ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/UserList" pbAuthUserListRequestT pbAuthUserListResponseT pbAuthUserListRequestT_ok pbAuthUserListResponseT_ok Spec m Q ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthUserListRequestT, pbAuthUserListResponseT] at hI
   rw [show (pbAuthUserListRequest (GF := GF)).ty = etcdserverpb.AuthUserListRequest.ty from rfl,

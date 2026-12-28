@@ -47,12 +47,11 @@ with nonempty unknown fields, including concurrent sends (#102, 8007819422). -/
 axiom pbRangeResponseT_reg :
     grpcRepModelOf GF etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))
 
-/-- One registration for `PutResponse`. At receipt, choose client ownership or an update to a frozen reply.
-`pbPutResponseT_repSat` establishes the receiver from the decoder store.
-`examples/axiomcx/respkvown.TestProxyForwardsDecodedReply` checks the real codec
-with nonempty unknown fields, including concurrent sends (#102, 8007819422). -/
-axiom pbPutResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.PutResponse.ty = some (pbPutResponseT (GF := GF))
+/-- `pbRangeResponseT` may be used (registered). -/
+theorem pbRangeResponseT_ok : grpcRepOk (pbRangeResponseT (GF := GF)) := .of_reg rfl pbRangeResponseT_reg
+
+/-! `pbPutResponseT` needs no registration (K-a2, 2026-12-28; until then the axiom `pbPutResponseT_reg`): grpc may use it because it
+is proved to be protobuf's codec, `pbPutResponseT_ok` (`PutCodecLinked.lean`). -/
 
 /-- One registration for `DeleteRangeResponse`. At receipt, choose client ownership or an update to a frozen reply.
 `pbDeleteRangeResponseT_repSat` establishes the receiver from the decoder store.
@@ -60,6 +59,9 @@ axiom pbPutResponseT_reg :
 with nonempty unknown fields, including concurrent sends (#102, 8007819422). -/
 axiom pbDeleteRangeResponseT_reg :
     grpcRepModelOf GF etcdserverpb.DeleteRangeResponse.ty = some (pbDeleteRangeResponseT (GF := GF))
+
+/-- `pbDeleteRangeResponseT` may be used (registered). -/
+theorem pbDeleteRangeResponseT_ok : grpcRepOk (pbDeleteRangeResponseT (GF := GF)) := .of_reg rfl pbDeleteRangeResponseT_reg
 
 /-- One registration for `TxnResponse`. At receipt, choose client ownership or an update to a frozen reply.
 `pbTxnResponseT_repSat` establishes the receiver from the decoder store.
@@ -73,11 +75,17 @@ cell, spare capacity included, races with nothing. The argument, with the Go lin
 axiom pbTxnResponseT_reg :
     grpcRepModelOf GF etcdserverpb.TxnResponse.ty = some (pbTxnResponseT (GF := GF))
 
+/-- `pbTxnResponseT` may be used (registered). -/
+theorem pbTxnResponseT_ok : grpcRepOk (pbTxnResponseT (GF := GF)) := .of_reg rfl pbTxnResponseT_reg
+
 /-- One registration for `CompactionResponse`. The frozen view implies the ordinary client view.
 `pbCompactionResponseT_repSat` establishes the receiver from the decoder store.
 `examples/axiomcx/respkvown.TestProxyForwardsDecodedReply` checks the real codec
 with nonempty unknown fields, including concurrent sends (#102, 8007819422). -/
 axiom pbCompactionResponseT_reg :
     grpcRepModelOf GF etcdserverpb.CompactionResponse.ty = some (pbCompactionResponseT (GF := GF))
+
+/-- `pbCompactionResponseT` may be used (registered). -/
+theorem pbCompactionResponseT_ok : grpcRepOk (pbCompactionResponseT (GF := GF)) := .of_reg rfl pbCompactionResponseT_reg
 
 end Perennial.EtcdGrove

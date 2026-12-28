@@ -89,8 +89,8 @@ theorem leaseClient.LeaseKeepAlive.wp_proof
   icases HctxO with ⟨%om, #Hom⟩
   have hNS := etcdNewStream_of wp_NewStream conn addr [ic]
     go!"/etcdserverpb.Lease/LeaseKeepAlive"
-    pbLeaseKeepAliveRequestT pbLeaseKeepAliveResponseT pbLeaseKeepAliveRequestT_reg
-    pbLeaseKeepAliveResponseT_reg Up Spec ctx cd om
+    pbLeaseKeepAliveRequestT pbLeaseKeepAliveResponseT pbLeaseKeepAliveRequestT_ok
+    pbLeaseKeepAliveResponseT_ok Up Spec ctx cd om
   simp only [pbLeaseKeepAliveRequestT, pbLeaseKeepAliveResponseT] at hNS
   iapply (hNS _ copts ([sm] ++ vs) (levelTok 0)) $$ [Hlt]
   · isplitr

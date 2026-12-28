@@ -328,6 +328,7 @@ public import Perennial.Proof.sync.atomic.Link
 public import Proof.google_golang_org.grpc.NewClientLinked
 public import Proof.google_golang_org.grpc.CloseLinked
 public import Proof.context.Link
+public import Proof.go_etcd_io.etcd.client.v3.PutCodecLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompareCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeResponseCodecOkLinked
 
@@ -1201,7 +1202,7 @@ theorem kVClient.wp_DeleteRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
 
 theorem kVClient.wp_Put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.kVClient.Put.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.kVClient.Put.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
+  EtcdGrove.kVClient.Put.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke pbPutRequestT_ok pbPutResponseT_ok
 
 theorem kVClient.wp_Range [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.kVClient.Range.spec (GF := GF) (hG := hG) :=

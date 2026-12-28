@@ -29,8 +29,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem maintenanceClient.HashKV.wp_proof
-    (hreq : grpcReqModelOf GF etcdserverpb.HashKVRequest.ty = some (pbHashKVRequestT (GF := GF)))
-    (hrep : grpcRepModelOf GF etcdserverpb.HashKVResponse.ty = some (pbHashKVResponseT (GF := GF)))
+    (hreq : grpcReqOk (pbHashKVRequestT (GF := GF)))
+    (hrep : grpcRepOk (pbHashKVResponseT (GF := GF)))
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
     (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
     maintenanceClient.HashKV.spec (GF := GF) (hG := hG) := by

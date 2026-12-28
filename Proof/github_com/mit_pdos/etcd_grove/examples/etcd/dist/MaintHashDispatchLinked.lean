@@ -63,7 +63,7 @@ theorem hashKV_served (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames)
   (hashRun_of_handler etcdserverpb._Maintenance_HashKV_Handler.wp_proof
     γ γk γr A E hrev s p il im iu HL).trans
     (hashServed_of_run γ γk p _ sics regs sregs q pw ql pc pa hregs
-      pbHashKVRequestT_reg pbHashKVResponseT_reg)
+      pbHashKVRequestT_ok pbHashKVResponseT_ok)
 
 end Perennial.EtcdGrove.CorruptionCheck
 

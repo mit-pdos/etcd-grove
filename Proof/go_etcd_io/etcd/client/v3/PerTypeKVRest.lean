@@ -1189,6 +1189,9 @@ and skipped as fields, copied into the message's own slice, which nothing writes
 axiom pbRangeRequestT_reg :
     grpcReqModelOf GF etcdserverpb.RangeRequest.ty = some (pbRangeRequestT (GF := GF))
 
+/-- `pbRangeRequestT` may be used (registered). -/
+theorem pbRangeRequestT_ok : grpcReqOk (pbRangeRequestT (GF := GF)) := .of_reg rfl pbRangeRequestT_reg
+
 /-- **`DeleteRangeRequest`'s registration** (stage A: the one model of the Go type
 `DeleteRangeRequest` as a method's request).
 **Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
@@ -1197,6 +1200,9 @@ under `2 ^ 33`. -/
 axiom pbDeleteRangeRequestT_reg :
     grpcReqModelOf GF etcdserverpb.DeleteRangeRequest.ty = some (pbDeleteRangeRequestT (GF := GF))
 
+/-- `pbDeleteRangeRequestT` may be used (registered). -/
+theorem pbDeleteRangeRequestT_ok : grpcReqOk (pbDeleteRangeRequestT (GF := GF)) := .of_reg rfl pbDeleteRangeRequestT_reg
+
 /-- **`CompactionRequest`'s registration** (stage A: the one model of the Go type
 `CompactionRequest` as a method's request).
 **Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
@@ -1204,6 +1210,9 @@ every request, so it covers messages sent by verified senders only; another clie
 under `2 ^ 33`. -/
 axiom pbCompactionRequestT_reg :
     grpcReqModelOf GF etcdserverpb.CompactionRequest.ty = some (pbCompactionRequestT (GF := GF))
+
+/-- `pbCompactionRequestT` may be used (registered). -/
+theorem pbCompactionRequestT_ok : grpcReqOk (pbCompactionRequestT (GF := GF)) := .of_reg rfl pbCompactionRequestT_reg
 
 end defs
 
