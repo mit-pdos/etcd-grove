@@ -81,6 +81,7 @@ axiom io.MultiReader.wp_proof 18409472140143122714
 axiom io.Pipe.wp_proof 8625276813662358691
 axiom io.PipeWriter.CloseWithError.wp_proof 2597053053231332084
 axiom membership.RaftCluster.String.implOk 3573832818108184804
+axiom netutil.normalizeHost.implOk 18082904782890706408
 axiom os.Getpagesize.implOk 5786832145342143509
 axiom probing.NewHandler.implOk 14536241248104075028
 axiom prometheus.CounterVec.WithLabelValues.implOk 13829217054615214557
