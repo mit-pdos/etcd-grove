@@ -1,0 +1,14 @@
+--- a/server/etcdserver/server.go
++++ b/server/etcdserver/server.go
+@@ -2062,6 +2062,11 @@
+ 		s.r.transport.RemovePeer(id)
+ 
+ 	case raftpb.ConfChangeUpdateNode:
++		// Recovery already loaded the peer URLs from the backend. Replaying
++		// an update without validation could install a rejected URL.
++		if !shouldApplyV3 {
++			break
++		}
+ 		m := new(membership.Member)
+ 		if err := json.Unmarshal(cc.Context, m); err != nil {
+ 			lg.Panic("failed to unmarshal member", zap.Error(err))

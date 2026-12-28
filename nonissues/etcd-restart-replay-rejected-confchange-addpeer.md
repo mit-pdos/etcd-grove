@@ -21,8 +21,9 @@ configuration. Neither safety nor client-visible.
 `ValidateConfigurationChange` returns nil for them (`api/membership/cluster.go`, upstream since
 fdedec1ed "Remove v2 store"; the replay's `shouldApplyV3` gate since 25a5bb287). `applyConfChange` then
 skips raft but still runs the transport call: `AddPeer` for an add that is not a promotion.
-`AddMember` itself is a no-op under `ApplyV2storeOnly`. A rejected remove or update reaches only
-`RemovePeer` or `UpdatePeer` of an absent peer, which do nothing.
+`AddMember` itself is a no-op under `ApplyV2storeOnly`. A rejected update can target a present
+member when another member owns the requested URL. That case changes the
+[client-visible peer list](../issues/etcd-rejected-memberupdate-replay.md).
 
 ## Proof
 

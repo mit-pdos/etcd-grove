@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (136)
+## Not reported (137)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -105,6 +105,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [etcdserver: a physical compaction succeeds although a snapshot install interrupted it](etcd-physical-compact-done-after-snapshot-install.md) | no | etcd-io/etcd#11817 pr merged |
 | [rafthttp: closing a snapshot that is still being sent races with the HTTP transport reading it](etcd-rafthttp-snapshot-close-races-body-read.md) | no |  |
 | [etcdserver: a streamed range keeps sending keys after the user's read permission is revoked, then fails](etcd-rangestream-auth-revoked-midstream.md) | no |  |
+| [etcdserver: MemberList reports a rejected peer URL after restart](etcd-rejected-memberupdate-replay.md) | no | etcd-io/etcd#21694 issue closed |
 | [etcdserver: a member removed from the cluster never stops while a client has stalled reading a snapshot from it](etcd-removed-member-stalled-snapshot-no-stop.md) | no | etcd-io/etcd#14338 issue closed; etcd-io/etcd#22189 issue open |
 | [etcdserver: a new single-member cluster that crashes before its first WAL save never becomes ready again](etcd-restart-before-first-save-no-voters.md) | no |  |
 | [mvcc: a physical compaction request hangs if the member installs a snapshot while its compaction waits behind another](etcd-restore-pending-compaction-unclosed.md) | no | etcd-io/etcd#11817 pr merged; etcd-io/etcd#10079 pr closed |
