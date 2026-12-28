@@ -6405,6 +6405,31 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
   (`ownSlice_length_lt_maxAddr_of_cellsF`, same proof), and an instance-level lemma giving such a cell for every
   `TypedPointsto` of a nonzero-size type (a struct's first field, an integer's first byte). General: every
   `SortFunc` of a slice built elsewhere needs it.
+- **Partly done** (perennial#786, in the pin since `e02d097ba`, 2026-12-28): `ownSlice_length_lt_maxAddr_of_fields` bounds a slice of structs
+  through a field that is one heap cell. `KvHashSliceBound.lean` is not ported to it.
+
+## `fmt.Sprintf`'s result is not known to be shorter than the address space (2026-12-28, `RaftCluster.String`)
+
+- **Where.** `membership.RaftCluster.String` (`cluster.go:213`) joins the members' `%+v` texts with `strings.Join`, whose spec needs the total length.
+- **Limitation.** `fmt.Sprintf.spec` says what the text is (`Out`), not how long. The printer's buffer is a `[]byte` it owns, so the text is
+  shorter than `maxAddr`.
+- **Workaround here.** `Proof/fmt/SprintfTreeLen.lean`: `Sprintf`'s proof again, with that bound in the post (`fmt.wp_Sprintf_len`).
+- **Proposed change.** The bound in `fmt.Sprintf.spec`'s own post, and in `Sprint`'s and `Sprintln`'s. Not proposed yet.
+
+## `strings.Join`'s spec stops at `2^61` bytes, not at Go's limit (2026-12-28, `RaftCluster.String`)
+
+- **Where.** `peersMax` (`rafthttp/Net.lean`) is `2 ^ 13` for now, `2 ^ 20` until 2026-12-28: `RaftCluster.String` joins the members' texts, each
+  known only to be shorter than `2 ^ 47` bytes.
+- **Limitation.** Go's `Join` panics when the length overflows an `int`, at `2 ^ 63`. The spec's `2 ^ 61` is `Builder.Grow`'s: it allows for any
+  capacity the builder has, and `grow` doubles it. `Join`'s builder is new and has none.
+- **Proposed change.** `Grow`'s spec at the builder's capacity, and `Join`'s at Go's limit (with the check on `len(sep)`, which is a little stricter).
+  By count, `2 ^ 16 - 1` members then fit. Not started. `2 ^ 20` also needs a bound on the members' names and URLs in the bootstrap contract.
+
+## `fmt.Fprintf` to a `strings.Builder` has no spec (2026-12-28, `RaftCluster.String`, grpc's `Peer.String`)
+
+- **Limitation.** `fmt.Fprintf.spec` takes any writer with a spec of its `Write`; the instance for a `*strings.Builder` is each user's to prove.
+- **Workaround here.** `Proof/fmt/FprintfBuilder.lean` (`fmt.wp_Fprintf_builder`), shared by the two users.
+- **Proposed change.** The lemma in Perennial, beside `strings.Builder`'s specs. Not proposed yet.
 
 ## Goose evaluates a `case` list from right to left (2026-12-24, real start-up, a soundness gap)
 

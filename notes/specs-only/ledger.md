@@ -20,6 +20,32 @@ One entry per defect, newest first, in this format:
 - **Decision.** Approved (#102 8069835182, coordinator-E, 2026-12-25): the axiom claims less.
 
 ## 2026-12-24: a failed `NewServer` gives no server (`p2-su-start/2026-12-24`)
+## 2026-12-28: `RaftCluster.String` is lent the members, and `peersMax` is `2 ^ 13` for now (`zp3-ax-plusv/2026-12-28`)
+
+- **Specs.** `membership.RaftCluster.String.spec`; `peersMax` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Net.lean`), the bound in
+  `NewServer`'s premise `rafthttp.bootCfg`.
+- **Defect.** The spec was the axiom `RaftCluster.String.implOk`: from the cluster's lock alone, some string. It claimed no panic whatever the number
+  of members and the length of their names. The body joins the members' `%+v` texts with `strings.Join`, which panics
+  (`strings: Join output length overflow`) when the result is longer than an `int`. No program here gets there.
+- **Evidence.** `server/etcdserver/api/membership/cluster.go:213`; `strings/strings.go`, `Join`; the proof over the translated body.
+- **Change.** The precondition gains the cluster's id (`clusterCid`) and the caller's half of the members (`clusterMem`, given back), of at most
+  `2 ^ 13` members. Its nine callers (`NewServer`'s proofs) have both from the bootstrap contract. Proved; the axiom and its `opaque` body go.
+- **`peersMax`: interim.** `2 ^ 20` until now. It is not a limit of the code. Perennial's `strings.Join.spec` takes a result shorter than `2 ^ 61`
+  bytes, and a member's text is known only to be shorter than the address space, `2 ^ 47` (`fmt.wp_Sprintf_len`). Way back up: a bound on the boot
+  members' names and client URLs in the bootstrap contract; with texts of at most `2 ^ 40` bytes, `2 ^ 20` members fit.
+  No axiom mentions `peersMax` (`etc/polwalk.py`) and no top-level statement reaches it. `putgetk`'s member proof had used the program's 16-bit id
+  check (at most `2 ^ 16 - 1` members); it now takes the bound of `BootGoK` (`typed.maxMembers`), which its statement has.
+- **Decision.** The translation (`membership.toml`) is approved by coordinator-E (#102, 8147780207), who asks that a bound lowered for a proof be
+  recorded here as interim.
+
+## 2026-12-28: `streamKeyFromCtx` is proved, with its package initialized (`zp3-ax-plusv/2026-12-28`)
+
+- **Spec.** `streamKeyFromCtx.spec` (`Spec/go_etcd_io/etcd/client/v3/streamKeyFromCtx.lean`), until now the axiom `streamKeyFromCtx.implOk`.
+- **Defect.** It lacked `isPkgInit` of `client/v3`. The body calls grpc's `metadata` and `fmt`, whose specs need their packages initialized.
+- **Change.** The precondition gains it; the three callers have it. Proved over the translated body: `streamKeyOf` is the text Perennial's `fmt`
+  prints for the map (`streamKeyOf_text`).
+- **Decision.** The translation (`client/v3.toml`) is approved by coordinator-E (#102, 8147780207).
+
 ## 2026-12-26: `promhttp.Handler()` is an axiom, and `serveVars` a trusted body of which nothing is claimed (`p2-su-bodies-land/2026-12-26`)
 
 - **Specs.** `etcdhttp.HandleVersion.law`, `HandleDebug.law` and `HandleMetrics.law`: until now hypotheses (`embed.ServeClientsLaws`), texts unchanged. Proved.
