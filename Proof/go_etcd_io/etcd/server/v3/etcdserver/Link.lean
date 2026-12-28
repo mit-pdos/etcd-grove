@@ -1105,6 +1105,7 @@ public import Proof.net.http.WithContextCancel
 public import Proof.bytes.BufferLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.QueryEntryLinked
 public import Proof.net.url.Results
+public import Proof.net.http.URLStringPlainLinked
 public import Proof.time.ClockAtomicLinked
 public import Proof.time.AddMonoInterim
 public import Perennial.Proof.math.bits.Link
@@ -3518,7 +3519,7 @@ theorem rafthttp.urlPicker.wp_unreachable :
 
 theorem rafthttp.wp_setPeerURLsHeader :
     rafthttp.setPeerURLsHeader.spec (GF := GF) (hG := hG) :=
-  rafthttp.setPeerURLsHeader.wp_proof http.URLStringAny_ok _root_.Perennial.strings.wp_Join http.Header.Set.wp_proof
+  rafthttp.setPeerURLsHeader.wp_proof http.wp_URLStringPlain _root_.Perennial.strings.wp_Join http.Header.Set.wp_proof
 
 theorem rafthttp.wp_createPostRequest :
     rafthttp.createPostRequest.spec (GF := GF) (hG := hG) :=
@@ -4754,11 +4755,11 @@ theorem clockwork.wp_NewRealClock [ExtSemantics clockExt] [ClockSemOk] [HasExt c
 
 theorem config.wp_CheckDuplicateURL :
     config.CheckDuplicateURL.spec (GF := GF) (hG := hG) :=
-  config.CheckDuplicateURL.wp_proof http.URLStringAny_ok
+  config.CheckDuplicateURL.wp_proof http.wp_URLStringPlain
 
 theorem types.URLs.wp_StringSliceP :
     types.URLs.StringSlice.specP (GF := GF) (hG := hG) :=
-  types.URLs.StringSlice.wp_proofP http.URLStringAny_ok
+  types.URLs.StringSlice.wp_proofP http.wp_URLStringPlain
 
 theorem context.wp_WithTimeoutTodo [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     context.WithTimeoutTodo.spec (GF := GF) (hG := hG) :=
@@ -4770,7 +4771,7 @@ theorem config.ServerConfig.wp_advertiseMatchesCluster [ExtSemantics clockExt] [
 
 theorem types.URLsMap.wp_String [HasExt reflectExt] :
     types.URLsMap.String.spec (GF := GF) (hG := hG) :=
-  types.URLsMap.String.wp_proof http.URLStringAny_ok _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join
+  types.URLsMap.String.wp_proof http.wp_URLStringPlain _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join
 
 theorem config.ServerConfig.wp_VerifyBootstrap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG) :=
@@ -5442,7 +5443,7 @@ theorem storage.wp_RecoverSnapshotBackendPr [ExtSemantics clockExt] [ClockSemOk]
 
 theorem types.URLs.wp_StringSlice :
     types.URLs.StringSlice.spec (GF := GF) (hG := hG) :=
-  types.URLs.StringSlice.wp_proof http.URLStringAny_ok
+  types.URLs.StringSlice.wp_proof http.wp_URLStringPlain
 
 theorem v2stats.wp_NewServerStats [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     v2stats.NewServerStats.spec (GF := GF) (hG := hG) :=

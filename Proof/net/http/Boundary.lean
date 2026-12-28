@@ -2304,6 +2304,16 @@ def URLStringAny_spec : Prop :=
           (Val #()))
       {{ (s : GoString), RET #s; p ↦{dq} u ∗ ⌜urlRootPlain u → s = go!"http://" ++ u.Host'⌝ }}
 
+/-- `u.String()` of a URL of only the scheme `http` and a plain host (`urlRootPlain`): `http://` and the host. It reads the
+URL, and net/url's character table (hence the package's initialization). Proved from the translated body
+(`URLStringPlain.wp_proof`, `Proof/net/http/URLStringPlain.lean`). -/
+def URLStringPlain_spec : Prop :=
+  ∀ (p : Loc) (dq : DFrac) (u : _root_.Perennial.net.url.URL), urlRootPlain u →
+    ⊢ {{ (isPkgInit (PROP := IProp GF) pkg_id.net.url ∗ p ↦{dq} u : IProp GF) }}
+        (App (Val (p @!! go.GoType.PointerType _root_.Perennial.net.url.URL.ty @!! go!"String"))
+          (Val #()))
+      {{ RET #(go!"http://" ++ u.Host'); p ↦{dq} u }}
+
 /-! `encoding/binary`'s `Write` and `Read` of an integer (the codecs' length prefixes) are
 `Spec/encoding/binary/{WriteUint64,WriteUint8,ReadUint64}.lean`. -/
 

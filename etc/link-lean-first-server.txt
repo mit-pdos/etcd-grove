@@ -982,7 +982,7 @@ v2stats_NewLeaderStats: zap_NewNop
 membership_RaftCluster__String: types_ID__String
 membership_RaftCluster__SetVersionChangedNotifier:
 # `URLs.StringSlice` translated and proved (prove-ps2-misc, 2026-11-21), over `url.URL.String`'s spec.
-types_URLs__StringSlice: =http.URLStringAny_ok
+types_URLs__StringSlice: =http.wp_URLStringPlain
 config_ServerConfig__PeerDialTimeout:
 # (featuregate-4, 2026-11-23) `addFeatureGateMetrics` translated and proved, over featuregate's
 # `GetAll`/`Enabled` (through `isFeatureGate`) and `GaugeVec.With`
@@ -1212,9 +1212,9 @@ bootstrappedServer__Close: bootstrappedStorage__Close
 types_IDSlice__Len:
 types_IDSlice__Less:
 types_IDSlice__Swap:
-types_URLs__StringSlice+P: =http.URLStringAny_ok
-types_URLsMap__String: =http.URLStringAny_ok =_root_.Perennial.fmt.wp_Sprintf =_root_.Perennial.sort.wp_Strings =_root_.Perennial.strings.wp_Join
-config_CheckDuplicateURL: =http.URLStringAny_ok
+types_URLs__StringSlice+P: =http.wp_URLStringPlain
+types_URLsMap__String: =http.wp_URLStringPlain =_root_.Perennial.fmt.wp_Sprintf =_root_.Perennial.sort.wp_Strings =_root_.Perennial.strings.wp_Join
+config_CheckDuplicateURL: =http.wp_URLStringPlain
 config_ServerConfig__BootstrapTimeoutEffective:
 config_ServerConfig__ShouldDiscover:
 config_ServerConfig__hasLocalMember: fmt_Errorf
@@ -1681,7 +1681,7 @@ rafthttp_remote__stop: rafthttp_pipeline__stop
 rafthttp_reportCriticalError:
 rafthttp_serverVersion: =http.Header.Get.wp_proof v3_MustParse
 # (`strings.Join`'s proof itself: its linked result in raft's Link takes `[StorageModel GF]`)
-rafthttp_setPeerURLsHeader: =http.URLStringAny_ok =_root_.Perennial.strings.wp_Join =http.Header.Set.wp_proof
+rafthttp_setPeerURLsHeader: =http.wp_URLStringPlain =_root_.Perennial.strings.wp_Join =http.Header.Set.wp_proof
 rafthttp_snapshotSender__stop:
 rafthttp_startPeer: rafthttp_newPeerStatus rafthttp_newURLPicker rafthttp_newSnapshotSender rafthttp_pipeline__start rafthttp_startStreamWriter rafthttp_streamReader__start types_ID__String rate_NewLimiter zap_Logger__Info zap_Logger__Warn zap_String zap_Error context_WithCancelBackground =_root_.Perennial.context.wp_Background
 rafthttp_startRemote: rafthttp_newPeerStatus rafthttp_newURLPicker rafthttp_pipeline__start

@@ -950,7 +950,7 @@ theorem NewServer.wp_proofRCoreGuardedErr (T : go_etcd_io.etcd.client.pkg.v3.tra
   ihave #HcU : cfg.ClientURLs' ↦*□ U.client $$ []
   · icases Hcfgro with ⟨-, #H⟩
     iexact H
-  wp_apply (h13 cfg.ClientURLs' U.client) as %cus ⟨%cuss, Hcus, %Hcuss⟩
+  wp_apply (h13 cfg.ClientURLs' U.client (fun u hu => ((‹etcdURLsFit U.client›).2 u hu).1)) as %cus ⟨%cuss, Hcus, %Hcuss⟩
   · iframe #
   -- (prove-ps2-srvgoroutines, 2026-11-24) the attributes' URLs, read-only for good (`srvAttrsRO`)
   ipersist Hcus

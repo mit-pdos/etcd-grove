@@ -107,8 +107,11 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     ipersist Hsec
     ipersist Hauth
     ihave #Hrefs : embed.isCfgRefs c1 (etcdmain.startURLs s) $$ []
-    · unfold embed.isCfgRefs etcdmain.startURLs
+    · unfold embed.isCfgRefs
       simp only [named]
+      isplitr
+      · ipureintro; exact etcdmain.startURLs_plain hs hso
+      unfold etcdmain.startURLs
       rw [elp, elc, elm, eap, eac, eep, ecr, ehw, esc, eau]
       iframe #
       isplitr

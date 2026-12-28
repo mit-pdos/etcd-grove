@@ -101,7 +101,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.pkg.v3.types.Assumptions]
 
 theorem types.URLsMap.String.wp_proofOne
-    (hURL : http.URLStringAny_spec (GF := GF))
+    (hURL : http.URLStringPlain_spec (GF := GF))
     (hSprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG))
     (hSort : sort.Strings.spec (GF := GF) (hG := hG))
     (hJoin : strings.Join.spec (GF := GF) (hG := hG)) :
@@ -160,10 +160,8 @@ theorem types.URLsMap.String.wp_proofOne
       iintro %j %x %hx ⟨%ps2, %xs2, %Hlb, pairs, Hps, Hcap, name⟩ -
       obtain ⟨Hl2, Hb2⟩ := Hlb
       (try wp_auto)
-      wp_apply (hURL url_ptr (DFrac.own 1) x) $$ [url] as %s ⟨url, %Hs⟩
+      wp_apply (hURL url_ptr (DFrac.own 1) x (hplk x (List.mem_of_getElem? hx))) $$ [url] as url
       · iexact url
-      have hs : s = go!"http://" ++ x.Host' := Hs (hplk x (List.mem_of_getElem? hx))
-      subst hs
       (try wp_auto)
       wp_apply wp_slice_literal (V := GoInterface)
         [interface.mkOk go.string #key, interface.mkOk go.string #(go!"http://" ++ x.Host')]
@@ -257,7 +255,7 @@ theorem types.URLsMap.String.wp_proofOne
   exact List.ne_nil_of_length_pos hb
 
 theorem types.URLsMap.String.wp_proof
-    (hURL : http.URLStringAny_spec (GF := GF))
+    (hURL : http.URLStringPlain_spec (GF := GF))
     (hSprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG))
     (hSort : sort.Strings.spec (GF := GF) (hG := hG))
     (hJoin : strings.Join.spec (GF := GF) (hG := hG)) :

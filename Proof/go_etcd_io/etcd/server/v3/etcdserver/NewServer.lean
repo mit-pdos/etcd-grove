@@ -663,7 +663,7 @@ theorem NewServer.wp_proofGAtA_keeps
     icases Hcfgro with ⟨-, #H, -⟩
     iexact H
   (try wp_auto)
-  wp_apply h13 $$ [] as %cus ⟨%cuss, Hcus, %Hcuss⟩
+  wp_apply (h13 cfg.ClientURLs' U.client (fun u hu => ((‹etcdURLsFit U.client›).2 u hu).1)) $$ [] as %cus ⟨%cuss, Hcus, %Hcuss⟩
   · iframe #
   -- (prove-ps2-srvgoroutines, 2026-11-24) the attributes' URLs, read-only for good (`srvAttrsRO`)
   ipersist Hcus

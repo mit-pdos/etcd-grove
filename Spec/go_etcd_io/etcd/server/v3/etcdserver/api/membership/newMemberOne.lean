@@ -36,6 +36,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assu
 /-- `newMember(name, us, id, l)`, of read-only `URLs`, returns a fresh member (owned) of id `id`. -/
 abbrev membership.newMember.specOne : Prop :=
   ∀ (name : GoString) (sl : GoSlice) (us : List _root_.Perennial.net.url.URL) (id : w64) (l : Bool),
+  (∀ u ∈ us, http.urlRootPlain u) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗ sl ↦*□ us }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.membership.newMember)) (Val #name)) (Val #sl)) (Val #id)) (Val #l))
   {{ (m : Loc) (mv : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member), RET #m; m ↦ mv ∗ ⌜mv.ID' = id⌝ }}

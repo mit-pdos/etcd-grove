@@ -24,12 +24,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 /-- **`cfg.getAdvertiseClientURLs()`**: a new slice of the URLs' strings: `http://host` of a plain one. -/
 abbrev embed.Config.getAdvertiseClientURLs.spec : Prop :=
   ∀ (p : Loc) (dq dqu : DFrac) (c : go_etcd_io.etcd.server.v3.embed.Config) (us : List _root_.Perennial.net.url.URL),
-  {{ (p ↦{dq} c ∗ c.AdvertiseClientUrls' ↦*{dqu} us : IProp GF) }}
+  (∀ u ∈ us, http.urlRootPlain u) →
+  {{ (isPkgInit (PROP := IProp GF) pkg_id.net.url ∗ p ↦{dq} c ∗ c.AdvertiseClientUrls' ↦*{dqu} us : IProp GF) }}
     (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.embed.Config.ty @!! go!"getAdvertiseClientURLs")) (Val #()))
-  {{ (out : GoSlice) (ss : List GoString), RET #out; p ↦{dq} c ∗ c.AdvertiseClientUrls' ↦*{dqu} us ∗ out ↦* ss ∗
-      ⌜ss.length = us.length ∧
-        ∀ (j : Nat) (u : _root_.Perennial.net.url.URL), us[j]? = some u → http.urlRootPlain u →
-          ss[j]? = some (embed.urlStr u)⌝ }}
+  {{ (out : GoSlice), RET #out; p ↦{dq} c ∗ c.AdvertiseClientUrls' ↦*{dqu} us ∗ out ↦* us.map embed.urlStr }}
 
 end spec
 

@@ -87,7 +87,7 @@ theorem membership.computeMemberID.wp_proofOne
   ihave #HbeI := encoding.binary.isInit_access $$ Hbin
   icases HbeI with ⟨-, #Hbeg, -⟩
   wp_auto
-  wp_apply (hSS sl [u]) $$ [] as %out %ss ⟨Hout, %Hss⟩
+  wp_apply (hSS sl [u] (fun v hv => by rw [List.mem_singleton.1 hv]; exact hplain)) $$ [] as %out %ss ⟨Hout, %Hss⟩
   · iframe #
   wp_apply (hSort out ss) $$ [Hout] as %ss' ⟨Hout, %Hperm, %Hsorted⟩
   · iframe; ipureintro; simp [Hss.1]
