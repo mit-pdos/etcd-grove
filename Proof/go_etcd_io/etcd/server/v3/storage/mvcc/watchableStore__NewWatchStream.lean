@@ -42,43 +42,42 @@ theorem mvcc.isWatchable_store
       mvcc.isWatchableStore s st γ ⊢
     mvcc.isWatchable (interface.mkOk (go.GoType.PointerType watchableStore.ty) #s)
       (mvcc.storeWatchParams s st γ) := by
-  have hRev := mvcc.watchableStore.rev.spec_R hRev
   iintro ⟨#Hpkg, #Hws⟩
   iunfold mvcc.isWatchable
   iexists ⟨go.GoType.PointerType watchableStore.ty, #s⟩
   isplitr
   · ipureintro; rfl
   isplitr
-  · iintro !> %key %endk %fcs %k %e %fs %startRev %id %ch %γc %L %Back !> %Φ
+  · iintro !> %rt %key %endk %fcs %k %e %fs %startRev %id %ch %γc %L %Back !> %Φ
       ⟨#Hk, #He, #Hf, #HC, HCR, HR, HT, %Hsr, Hcb⟩ HΦ
-    iapply (hWatch s st γ key endk fcs k e fs startRev id ch γc L Back) $$ [HCR HR HT Hcb] HΦ
+    iapply (hWatch s st γ rt key endk fcs k e fs startRev id ch γc L Back) $$ [HCR HR HT Hcb] HΦ
     iframe Hpkg Hws Hk He Hf HC HCR HR HT Hcb
     ipureintro; exact Hsr
   isplitr
-  · iintro !> %w !> %Φ ⟨#HIW, HR⟩ HΦ
-    have hR : (mvcc.storeWatchParams (GF := GF) s st γ).R = mvcc.watchReader (GF := GF) s st γ := rfl
+  · iintro !> %rt %w !> %Φ ⟨#HIW, HR⟩ HΦ
+    have hR : (mvcc.storeWatchParams (GF := GF) s st γ).R rt = mvcc.watchReaderB (GF := GF) s st γ rt := rfl
     rw [hR]
-    iapply (hProg s st γ w) $$ [HR] [HΦ]
+    iapply (hProg s st γ rt w) $$ [HR] [HΦ]
     · iframe Hpkg Hws HIW HR
     inext; iintro HR; iapply HΦ; iexact HR
   isplitr
-  · iintro !> %m %dq %M %γc %o %ch %L !> %Φ ⟨Hm, #HIW, #Hpf, HPC, HR⟩ HΦ
-    have hR : (mvcc.storeWatchParams (GF := GF) s st γ).R = mvcc.watchReader (GF := GF) s st γ := rfl
+  · iintro !> %rt %m %dq %M %γc %o %ch %L !> %Φ ⟨Hm, #HIW, #Hpf, HPC, HR⟩ HΦ
+    have hR : (mvcc.storeWatchParams (GF := GF) s st γ).R rt = mvcc.watchReaderB (GF := GF) s st γ rt := rfl
     rw [hR]
-    iapply (hProgAll s st γ m dq M γc o ch L) $$ [Hm HPC HR] [HΦ]
+    iapply (hProgAll s st γ rt m dq M γc o ch L) $$ [Hm HPC HR] [HΦ]
     · iframe Hpkg Hws HIW Hpf Hm HPC HR
     inext; iintro %b ⟨Hm, HPC, HR⟩; iapply HΦ; iframe Hm HPC; iexact HR
-  · iintro !> %F !> %Φ ⟨HR, Hcb⟩ HΦ
+  · iintro !> %rt %F !> %Φ ⟨HR, Hcb⟩ HΦ
     simp only [mvcc.storeWatchParams]
-    iunfold mvcc.watchReader at HR
+    iunfold mvcc.watchReaderB at HR
     icases HR with ⟨Hsr, Hmur⟩
-    iapply (hRev s st γ none F) $$ [Hsr Hcb] [Hmur HΦ]
+    iapply (hRev s st γ rt none F) $$ [Hsr Hcb] [Hmur HΦ]
     · iframe Hpkg Hws Hsr Hcb
       unfold mvcc.logLent; itrivial
     inext
     iintro %r ⟨Hsr, -, %L, -, %HL, HF⟩
     iapply HΦ
-    iunfold mvcc.watchReader
+    iunfold mvcc.watchReaderB
     iframe Hsr Hmur
     iexists L
     iframe HF

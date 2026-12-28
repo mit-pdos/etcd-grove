@@ -1,8 +1,8 @@
 # This repository's part of the proofs' trust base (etc/tcb-report.py --check --update).
 axiom AlarmMember.String.implOk 1059166530212586287
 axiom DescribeConfChange.wp_proof 17664480768752828996
-axiom EtcdServer.leaseTimeToLive.implOk 9525998130094706182
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 18377950922065706630
+axiom EtcdServer.leaseTimeToLive.implOk 11292208074407452626
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 14534731937462298114
 axiom Perennial.encoding.gob.Decoder.Decode.implOk 12374564063270203062
 axiom Perennial.encoding.gob.Encoder.EncodeW.implOk 4987504803434092525
 axiom Perennial.encoding.gob.NewDecoder.implOk 14692439066240704339
@@ -80,10 +80,10 @@ axiom appslisters.wp_Errorf_labelArgs 17547201888613142947
 axiom appsv1.DaemonSet.DeepCopyObject.implOk 6961053184838572011
 axiom appsv1.Resource.implOk 4246085115505891328
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
-axiom auth.authStore.AuthInfoFromTLS.implOk 4276049153743541960
-axiom auth.newTokenProviderJWT.implOk 6521586731133165702
-axiom auth.redactToken.implOk 3136389827690514070
-axiom auth.tokenSimple.genTokenPrefix.implOk 15228969671988069921
+axiom auth.authStore.AuthInfoFromTLS.implOk 12650781605213286767
+axiom auth.newTokenProviderJWT.implOk 5552635907630938501
+axiom auth.redactToken.implOk 11167535129991155089
+axiom auth.tokenSimple.genTokenPrefix.implOk 4056305753796482069
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom bcrypt.noCollision_aaPw 2036927048460340664
@@ -293,13 +293,13 @@ axiom tracing.Span.End.implOk 8298176701941336550
 axiom tracing.Start.implOk 793141865428508789
 axiom transport.NewTimeoutTransport.implOk 7509005516226417451
 axiom transportErrEtcdTree_okP 12996622198390268771
-axiom txn.WarnOfExpensiveRequest.implOk 5365738678434796255
-axiom txn.WarnOfFailedRequest.implOk 165385373380757189
+axiom txn.WarnOfExpensiveRequest.implOk 7884894595695493020
+axiom txn.WarnOfFailedRequest.implOk 480839945734320458
 axiom txnRequestStringer.String.implOk 8550023999472725171
 axiom utilruntime.HandleCrashWithLogger.implOk 12288886137990176242
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 4363169862677629437
+axiom v3rpc.logUnaryRequestStats.implOk 17004258117239585448
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844

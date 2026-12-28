@@ -91,7 +91,7 @@ abbrev NewServer.specRAt : Prop :=
   -- (auth-lease S4, 2026-11-16) a cluster outside raft's no-snapshot mode (`RestartNode`'s)
   ¬ clusterNoSnap γ.cl →
   -- (no-mode N3 m5a) every server runs the auth applier (`kvInv`'s chain); the restart in the stop's scope, a
-  -- deployment that never enables auth (`srvStop.scope`)
+  -- deployment that never enables auth
   ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false → ρ.rd.kv.au = false →
   ρ.rd.kv.lm ≠ .revocable →
   ρ.rd.kv.log0 = [[], []] →

@@ -71,15 +71,19 @@ backend's open shares the store holds come back only through `mvccClosed_rest.la
 (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/Api.lean`). `backend.Close` needs the whole open token,
 so a proved client can close the backend only once it holds every token back, that is once no read
 of the store is in flight: exactly what etcd's `Cleanup` does not wait for. A proof of etcd's stop
-path over this API has to add that wait (the gate in the notes below), so the bug cannot survive
+path over this API has to add that wait (the suggested fix below), so the bug cannot survive
 it. Reading during or after mvcc's own `Close` is allowed (it touches no backend), as in etcd.
 
 ## Notes
 
 - What #22189 does not say: the common read path (`Range`, serializable) is reached too, so
-  #22190's fix of `StorageVersion` alone leaves the crash; a comment there with this test, or a fix
-  in front of the store (reads take a gate shared, `Cleanup` exclusively after the server is marked
-  stopped, later reads fail with `ErrStopped`), covers every handler.
+  #22190's fix of `StorageVersion` alone leaves the crash.
+- **Suggested fix** (upamanyus/etcd#1, three commits up to `3330f4dc6`, in the fork verified here since 2026-12-28): the
+  server stops its gRPC servers when it stops, and waits for their handlers before it closes the store and the backend
+  (`EtcdServer.StopServing`). A read from elsewhere (the health checks, a peer's hash or version request) is counted
+  while it runs, and refused with `ErrStopped` once the server is stopping (`EtcdServer.attach`). The auth store refuses
+  permission checks once it is closed, and `Compact` stops waiting for a physical compaction when the server stops.
+  Tests: `tests/integration/v3_stop_test.go` and `tests/integration/embed/embed_test.go` there.
 - `embed.Etcd.Close` stops the gRPC servers before the server, but falls back to `grpc.Server.Stop`
   after a timeout (open watch streams keep `GracefulStop` from finishing) or at once (TLS with HTTP
   on the same port), and grpc-go's `Stop` does not wait for running handlers unless
@@ -97,9 +101,8 @@ it. Reading during or after mvcc's own `Close` is allowed (it touches no backend
   transaction is the closed backend's (`UnsafeGetUser` → `UnsafeRange` on the nil `bolt.Tx`). The same
   root cause, reached on the same path (the removed member's gRPC server still serving), before the
   store's own read. With auth never enabled the three return at the `IsAuthEnabled()` check, so the
-  variant needs auth on. The proof's stop is proved only for a deployment that never enables auth
-  (`srvStop.scope`, `ρ.rd.kv.au = false`; `auth.authRd_abandon_off`): an auth-on stop would need the
-  same gate.
+  variant needs auth on. The suggested fix covers it: the reads are over before the auth store closes, and later
+  permission checks get `ErrStopped`. The proof's stop covers auth on since then (`EtcdServer.Stop.spec`).
 - A physical compaction reaches the crash too (2026-12-22, 3 of 3 runs at upstream `f85a0b355` and at the
   goosed fork's `7231ab3594c`): the stop interrupts the running compaction, which wakes the `Compact`
   handler, whose `ForceCommit` then runs on the closed backend (`UnsafeReadConsistentIndex` in the

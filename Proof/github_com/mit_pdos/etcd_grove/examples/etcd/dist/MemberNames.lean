@@ -49,6 +49,7 @@ def authNamesFreshG (γa : auth.AuthNames) : IProp GF :=
     (∃ γ0 : GName × GName × GName, ghostVar γa.bk 1 γ0) ∗
     token γa.succ ∗
     ownTokAuth γa.rdt 0 ∗
+    dghostVar γa.cl (DFrac.own 1) false ∗
     monoNatAuthOwn γa.rdy 1 0)
 
 /-- **L1: the start allocates a member's auth names** with their fresh authorities. -/
@@ -60,13 +61,13 @@ theorem authNamesFreshG_alloc : ⊢ |==> ∃ γa : auth.AuthNames, authNamesFres
   imod (auth.authHist_alloc (GF := GF) γt γf γy [auth.bootState] auth.bootState
       [auth.bootState, auth.bump auth.bootState]
       (fun st hs => by simp at hs; subst hs; exact auth.bootState_permKeysOk))
-    with ⟨%γa, %Hn, Hh, Hc1, Hc2, Hp, Hfen, Hfca, Hr, Hcap, -, Hbk, Hsucc, Hrdt⟩
+    with ⟨%γa, %Hn, Hh, Hc1, Hc2, Hp, Hfen, Hfca, Hr, Hcap, -, Hbk, Hsucc, Hrdt, Hop⟩
   obtain ⟨ht, hf, hy⟩ := Hn
   imodintro
   iexists γa
   iunfold authNamesFreshG
   rw [ht, hf, hy]
-  iframe Ht Hf Hy Hp Hfen Hfca Hcap Hbk Hsucc Hrdt
+  iframe Ht Hf Hy Hp Hfen Hfca Hcap Hbk Hsucc Hrdt Hop
   isplitl [Hh Hr]
   · iunfold auth.authHist at Hh
     icases Hh with ⟨Hh, -⟩
@@ -96,10 +97,10 @@ theorem authNamesFreshD_iff_srv (γa : auth.AuthNames) :
   refine (authNamesFreshG_iff γa).symm.trans ?_
   unfold authNamesFreshG srvAuthNamesFresh authNamesFreshTP auth.authBootFresh
   constructor
-  · iintro ⟨Hh, Hc, Ht, Hf, Hp, Hfen, Hfca, Hcap, Hbk, Hs, Hr, Hy⟩
-    iframe Hy Ht Hf Hh Hc Hp Hfen Hfca Hcap Hbk Hs Hr
-  · iintro ⟨⟨Ht, Hf, Hh, Hc, Hp, Hfen, Hfca, Hcap, Hbk, Hs, Hr⟩, Hy⟩
-    iframe Hy Ht Hf Hh Hc Hp Hfen Hfca Hcap Hbk Hs Hr
+  · iintro ⟨Hh, Hc, Ht, Hf, Hp, Hfen, Hfca, Hcap, Hbk, Hs, Hr, Ho, Hy⟩
+    iframe Hy Ht Hf Hh Hc Hp Hfen Hfca Hcap Hbk Hs Hr Ho
+  · iintro ⟨⟨Ht, Hf, Hh, Hc, Hp, Hfen, Hfca, Hcap, Hbk, Hs, Hr, Ho⟩, Hy⟩
+    iframe Hy Ht Hf Hh Hc Hp Hfen Hfca Hcap Hbk Hs Hr Ho
 
 end heap
 

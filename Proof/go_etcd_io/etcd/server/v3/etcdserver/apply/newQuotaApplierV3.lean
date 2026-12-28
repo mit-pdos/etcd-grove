@@ -74,17 +74,17 @@ theorem apply.newQuotaApplierV3.wp_proofWithQuota
   isplitr
   · -- Put: the quota applier's
     imodintro
-    iintro %r %rq %o %log %F %Pre %Q %Post %info
+    iintro %r %rq %o %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hPut E Ch c (.ok bi) p r rq o log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hPut E Ch c (.ok bi) p r rq o log F Pre Q Post info γh) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iunfold apply.quotaIs
     iframe #
   isplitr
   · -- DeleteRange: the inner applier's (promoted)
     imodintro
-    iintro %r %rq %o %log %F %Pre %Q %Post %info
+    iintro %r %rq %o %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
     rw [method_unfold (t := go.GoType.PointerType quotaApplierV3.ty) (m := go!"DeleteRange")]
@@ -96,7 +96,7 @@ theorem apply.newQuotaApplierV3.wp_proofWithQuota
     icases apply.mPreK_split_chain _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hkv, Hres⟩
     ihave Hkv := apply.mPreRestK_quota _ _ _ _ _ _ _ _ $$ Hkv
     ihave Hres := apply.chainRes_quota_out c p (.ok bi) info $$ applierV3 Hres
-    iapply HDel $$ %r %rq %o %log %F %Pre %Q %Post %info [Htt Hkv Hres]
+    iapply HDel $$ %r %rq %o %log %F %Pre %Q %Post %info %γh [Htt Hkv Hres]
     · iframe Htt
       iunfold apply.deletePre
       iframe #
@@ -128,7 +128,7 @@ theorem apply.newQuotaApplierV3.wp_proofWithQuota
   isplitr
   · -- Range: the inner applier's (promoted)
     imodintro
-    iintro %r %rq %o %log %info
+    iintro %r %rq %o %log %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
     rw [method_unfold (t := go.GoType.PointerType quotaApplierV3.ty) (m := go!"Range")]
@@ -137,7 +137,7 @@ theorem apply.newQuotaApplierV3.wp_proofWithQuota
     iunfold apply.rangePre at Hpre
     icases Hpre with ⟨%Hk, #Hr, Hkv, Hres⟩
     ihave Hres := apply.chainRes_quota_out c p (.ok bi) info $$ applierV3 Hres
-    iapply HRange $$ %r %rq %o %log %info [Htt Hkv Hres]
+    iapply HRange $$ %r %rq %o %log %info %γh [Htt Hkv Hres]
     · iframe Htt
       iunfold apply.rangePre
       iframe
@@ -164,17 +164,17 @@ theorem apply.newQuotaApplierV3.wp_proofWithQuota
   isplitr
   · -- Txn: the quota applier's
     imodintro
-    iintro %r %skip %rq %t %log %F %Pre %Q %Post %info
+    iintro %r %skip %rq %t %log %F %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre, #HF⟩ HΦ'
-    iapply (hTxn E Ch c (.ok bi) p r skip rq t log F Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hTxn E Ch c (.ok bi) p r skip rq t log F Pre Q Post info γh) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iunfold apply.quotaIs
     iframe #
   isplitr
   · -- LeaseRevoke: the inner applier's (promoted)
     imodintro
-    iintro %r %rq %id %log %T %rs %Pre %Q %Post %info
+    iintro %r %rq %id %log %T %rs %Pre %Q %Post %info %γh
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
     rw [method_unfold (t := go.GoType.PointerType quotaApplierV3.ty) (m := go!"LeaseRevoke")]
@@ -186,7 +186,7 @@ theorem apply.newQuotaApplierV3.wp_proofWithQuota
     icases apply.mPreK_split_chain _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hkv, Hres⟩
     ihave Hkv := apply.mPreRestK_quota _ _ _ _ _ _ _ _ $$ Hkv
     ihave Hres := apply.chainRes_quota_out c p (.ok bi) info $$ applierV3 Hres
-    iapply HRev $$ %r %rq %id %log %T %rs %Pre %Q %Post %info [Htt Hkv Hres Hrr]
+    iapply HRev $$ %r %rq %id %log %T %rs %Pre %Q %Post %info %γh [Htt Hkv Hres Hrr]
     · iframe Htt
       iunfold apply.revokePre
       iframe # Hrr

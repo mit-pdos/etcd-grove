@@ -36,20 +36,20 @@ callback is the store's (`regCb`): run with the channel's invariant open, it app
 registration to the stream's history, with `s.revMu`'s part of the API's view and the lock's
 pending revision (at `none`) in hand, for the caller's `Watch` update. -/
 abbrev mvcc.watchableStore.watch.spec : Prop :=
-  ∀ (s st : Loc) (γ : mvcc.WsNames) (key endk fcs : GoSlice) (k e : List w8) (fs : List (mvcc.EvM → Bool))
+  ∀ (s st : Loc) (γ : mvcc.WsNames) (rt : Bool) (key endk fcs : GoSlice) (k e : List w8) (fs : List (mvcc.EvM → Bool))
     (startRev id : w64) (ch : GoChan) (γc : mvcc.WatchChanNames) (L : List Loc)
     (Back : Loc → IProp GF),
   let P := mvcc.storeWatchParams s st γ
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       mvcc.isWatchableStore s st γ ∗
       key ↦*□ k ∗ endk ↦*□ e ∗ P.FI fcs fs ∗ P.C ch ∗
-      P.CR ch γc L ∗ P.R ∗ P.T ∗ ⌜0 ≤ sint.Z startRev ∧ id ≠ W64 (-1)⌝ ∗
+      P.CR ch γc L ∗ P.R rt ∗ P.T ∗ ⌜0 ≤ sint.Z startRev ∧ id ≠ W64 (-1)⌝ ∗
       P.RegCb ch γc (mvcc.watchRangeOf k e endk startRev id) fs Back }}
     (App (App (App (App (App (App
       (Val (s @!! go.GoType.PointerType watchableStore.ty @!! go!"watch")) (Val #key))
       (Val #endk)) (Val #startRev)) (Val #id)) (Val #ch)) (Val #fcs))
   {{ (w : Loc) (c : GoFunc), RET (PairV #w #c);
-      ⌜w ≠ null⌝ ∗ P.IW w ∗ P.OC w γc ∗ mvcc.cancelSpec P c w ∗ P.CR ch γc (w :: L) ∗ P.R ∗
+      ⌜w ≠ null⌝ ∗ P.IW w ∗ P.OC w γc ∗ mvcc.cancelSpec P c w ∗ P.CR ch γc (w :: L) ∗ P.R rt ∗
       (∃ lo : Nat, P.IWF w (mvcc.watchRangeOf k e endk startRev id) fcs lo) ∗
       ⌜(w :: L).length + 3 ≤ 2 ^ 63⌝ ∗ P.WS w ∗ Back w }}
 

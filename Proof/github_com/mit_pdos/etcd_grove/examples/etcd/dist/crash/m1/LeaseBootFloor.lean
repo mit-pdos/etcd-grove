@@ -491,7 +491,7 @@ theorem memberUpAt_ready [HasExt idIssueExt]
   iunfold startClaimed at Hstart
   icases Hstart with ⟨%A, %L, %B, %hp, Ha, Hl, Hk⟩
   iunfold server.memberUpAt at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
+  icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
     Hright, Hcca⟩
   have hau := HE.2.1
   obtain ⟨γa, hM⟩ := HE.2.2.1
@@ -530,7 +530,7 @@ theorem memberUpAt_ready [HasExt idIssueExt]
   isplitr
   · ipureintro; exact HE
   simp only [Bool.cond_true]
-  iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
+  iframe Hpool Hrs Hcvo Hreq Hrd Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
   iunfold serveLink
   cases au <;> simp only [Bool.cond_true, Bool.cond_false]
   · have hp : server.needPub lm g = true := by

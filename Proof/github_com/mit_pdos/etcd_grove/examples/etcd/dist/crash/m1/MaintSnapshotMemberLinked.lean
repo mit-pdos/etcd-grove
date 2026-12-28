@@ -57,8 +57,10 @@ theorem Serve_dist.specAtMember_snapshot_restart [ExtSemantics netExt] [_root_.P
   have hchain : ρ.rd.kv.ch0 = apply.alarmChain true false false := hk.2.2.1.trans hch
   have hc : apply.chainCompacts ρ.rd.kv.ch0 = true := by rw [hchain]; rfl
   iunfold server.memberUpAt at Hm
-  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hv, #Hrev, -, #HreqM, #HrdM, Hauth, Hgo, Hlg,
+  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpools, #Hrev, -, #HreqM, #HrdM, Hauth, Hgo, Hlg,
     Hrr, Hwb, #Hsf, Hbemu, Hpc, #Hlr, -, ⟨#Hlive, #Hsnap⟩, #Hcca⟩
+  ihave ⟨#Hpool, #Hv⟩ := (srvReqPools_never s E ρ.rd).1 $$ []
+  · iExactEq Hpools; rfl
   obtain ⟨-, Hau, ⟨γa, HEa⟩, Hlg', Htos, Hwpi, -, Hmto⟩ := Hpm
   have Hany : E.authMode ≠ .any := by rw [HEa]; intro h; cases h
   ihave #Hpin : kvWlIs ρ.rd.kv none $$ []

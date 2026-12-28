@@ -2,10 +2,9 @@
 **The server's lease reads meet the handlers' contract** (the lease rows at the gRPC level,
 `notes/lease-grpc-plan.md`): `raftLeaseRead s E γl S R` (`InvLeaseRead.lean`) from the server's
 proved `EtcdServer.LeaseTimeToLive.spec` and `EtcdServer.LeaseLeases.spec`, at the per-call
-resources `S := E.RD ∗ levelTok 0` (the level-0 token the lessor's reader pool `lessorRdPool γl`
-and the leases' pools, leveled pools at level 0, borrow from: a gRPC run has it in its bundle,
-`srvRunBundle`, stage B; the lease-src plan, 2026-11-02) and the revision reader
-`R := mvcc.api.mvccReaders E.γ 1` (`srvKVAns`'s `revR`, so that the handlers' `A.revR` is it;
+resources `S := E.RD` and the revision reader `R := mvcc.api.revRd E.γ true` (#102 item 6, 2026-12-22: a `Rev` slot of
+the store and the level-0 token, which the lessor's reader pool `lessorRdPool γl` and the leases' pools, leveled pools
+at level 0, borrow from in turn: a gRPC run has it in its bundle, `srvRunBundle`, stage B) (`srvKVAns`'s `revR`, so that the handlers' `A.revR` is it;
 `LeaseLeases`' `newHeader()` reads the store's revision with it; `lean`'s store reader). The
 two specs' bounds premises are this theorem's. Lean-first (no Rocq counterpart).
 -/
@@ -41,8 +40,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The server's lease reads, from its linked specs** (narrow R1, 2026-12-21: over `LeaseTimeToLive.specPeer`, without
 `leasePeersOk`; no premise but the server's facts and the
-bounds the two specs take, and the lessor's reader pool): `raftLeaseRead` at `S := E.RD ∗
-levelTok 0` and `R := mvcc.api.mvccReaders E.γ 1`; the server's header ids `cs ms` stay inside
+bounds the two specs take, and the lessor's reader pool): `raftLeaseRead` at `S := E.RD` and
+`R := mvcc.api.revRd E.γ true`; the server's header ids `cs ms` stay inside
 (`leasesAns`). -/
 theorem raftLeaseRead_of_serverP
     (hTTL : EtcdServer.LeaseTimeToLive.specPeer (GF := GF) (hG := hG))
@@ -52,14 +51,14 @@ theorem raftLeaseRead_of_serverP
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ⊢
-      raftLeaseRead ρ.kv.au s E γl iprop(E.RD ∗ levelTok 0)
-        (mvcc.api.mvccReaders E.γ 1) := by
+      raftLeaseRead ρ.kv.au s E γl E.RD (mvcc.api.revRd E.γ true) := by
   iintro ⟨#Hpkg, #Hq, #Hrd, #Hat, #Hal, #Hlr, #Hpool, #Hhf⟩
   ihave %hau := isServerReadM_au ρ.kv.au s E γr $$ Hrd
   iunfold raftLeaseRead
   isplitr
   · iunfold lessorTTLOk
-    iintro %ci %tok %cd %r %dq %v %n %m !> %Φ ⟨⟨HRD, Htok⟩, HR, #Hctx, #Hlib, #HtokC, #Hnet, #Hcause, #Hpub, #Hllb, Hr⟩ HΦ
+    rw [show mvcc.api.revRd (GF := GF) E.γ true = iprop(mvcc.api.mvccRevSlots E.γ 1 ∗ levelTok 0) from rfl]
+    iintro %ci %tok %cd %r %dq %v %n %m !> %Φ ⟨HRD, ⟨HR, Htok⟩, #Hctx, #Hlib, #HtokC, #Hnet, #Hcause, #Hpub, #Hllb, Hr⟩ HΦ
     wp_apply (hTTL s E ρ γr γl ci cd tok r dq v n m) $$ [HRD Htok Hr]
       as %resp %err ⟨HRD, Htok, Hr, Hans⟩
     · iframe; iframe #; ipureintro; exact hT
@@ -79,7 +78,8 @@ theorem raftLeaseRead_of_serverP
       iexists kbs, ks; iframe Hks Hkbs Hkv
     · iright; iexact Herr
   · iunfold lessorLeasesOk
-    iintro %ci %tok %cd %r %n %m !> %Φ ⟨⟨HRD, Htok⟩, HR, #Hctx, #Hlib, #HtokC, #Hpub, #Hllb⟩ HΦ
+    rw [show mvcc.api.revRd (GF := GF) E.γ true = iprop(mvcc.api.mvccRevSlots E.γ 1 ∗ levelTok 0) from rfl]
+    iintro %ci %tok %cd %r %n %m !> %Φ ⟨HRD, ⟨HR, Htok⟩, #Hctx, #Hlib, #HtokC, #Hpub, #Hllb⟩ HΦ
     wp_apply (hLs s E γr γl ci cd tok r ms cs n m) $$ [HRD Htok HR]
       as %resp %err ⟨Htok, HR, HRD, Hans⟩
     · iframe; iframe #; rw [hau]; iframe #; ipureintro; exact ⟨hT, hR⟩
@@ -103,8 +103,7 @@ theorem raftLeaseRead_of_server (hTTL : EtcdServer.LeaseTimeToLive.spec (GF := G
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ⊢
-      raftLeaseRead ρ.kv.au s E γl iprop(E.RD ∗ levelTok 0)
-        (mvcc.api.mvccReaders E.γ 1) :=
+      raftLeaseRead ρ.kv.au s E γl E.RD (mvcc.api.revRd E.γ true) :=
   raftLeaseRead_of_serverP (hTTL hP) hLs s E ρ γr γl cs ms hT hR
 
 /-- **The server's header fields, from its request side** (a law: `raftLeaseRead_of_server`'s
@@ -137,7 +136,8 @@ theorem srvHeaderFacts_of_reqM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : R
   iexact Hlead
 
 /-- **The server's renewals, from its linked spec** (the keep-alive's contract): `raftLeaseRenew` at
-`S' := E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr`, over the server's
+`(E.RD ∗ srvLgReader s ∗ srvReadReader s γr) ∗ revRd E.γ true`, the loop's own readers with the header's revision
+resource (`A.revR`), whose level 0 the renewal uses (#102 item 6, 2026-12-22), over the server's
 facts, its peer round tripper (`srvPeerRt`) and the spec's thread bound. -/
 theorem raftLeaseRenew_of_server (hRn : EtcdServer.LeaseRenew.spec (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
@@ -146,16 +146,21 @@ theorem raftLeaseRenew_of_server (hRn : EtcdServer.LeaseRenew.spec (GF := GF) (h
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvPeerRt s ⊢
       raftLeaseRenew ρ.kv.au s E γl
-        iprop(E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr) := by
+        iprop((E.RD ∗ srvLgReader s ∗ srvReadReader s γr) ∗ mvcc.api.revRd E.γ true) := by
   iintro ⟨#Hpkg, #Hq, #Hrd, #Hat, #Hal, #Hlr, #Hpool, #Hpr⟩
   iunfold raftLeaseRenew
-  iintro %ci %tok %cd %id %n %m !> %Φ ⟨⟨HRD, Htok, Hlg, Hrr⟩, #Hctx, Hetok, #Hlib, #HtokC, #Hnet, #Hcause, #Hpub,
+  iintro %ci %tok %cd %id %n %m !> %Φ ⟨⟨⟨HRD, Hlg, Hrr⟩, Hrev⟩, #Hctx, Hetok, #Hlib, #HtokC, #Hnet, #Hcause, #Hpub,
     #Hllb⟩ HΦ
+  icases (mvcc.api.revRd_true_iff E.γ).1 $$ Hrev with ⟨Hsl, Htok⟩
   wp_apply (hRn s E ρ γr γl ci cd tok id n m) $$ [HRD Htok Hlg Hrr Hetok]
     as %ttl %err ⟨HRD, Htok, Hetok, Hlg, Hrr, Hans⟩
   · iframe; iframe #; ipureintro; exact hT
   iapply HΦ
-  iframe
+  isplitl [HRD Hlg Hrr Hsl Htok]
+  · iframe HRD Hlg Hrr
+    iapply (mvcc.api.revRd_true_iff E.γ).2
+    iframe
+  iframe Hetok
   iunfold renewAns
   icases Hans with (⟨%Hn, Hc⟩ | Herr)
   · ileft

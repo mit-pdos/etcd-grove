@@ -40,8 +40,11 @@ theorem healthRound.wp_proof
     (wp_freshCheck : freshCheck.spec (GF := GF) (hG := hG))
     (wp_localCheck : localCheck.spec (GF := GF) (hG := hG)) :
     healthRound.spec (GF := GF) (hG := hG) := by
-  intro clis heps tr cnt γk
-  wp_start as ⟨Hlt, #Hupd, #Hms, #Htr, #Hcnt⟩
+  intro clis heps stops haddrs sts tr cnt γk
+  wp_start as ⟨Hlt, #Hupd, #Hms, #Hhs', #Hsts, #Hloc, #Htr, #Hcnt⟩
+  ihave %Hhlen' := ownSlice_len _ _ _ $$ Hhs'
+  ihave %Hslen := ownSlice_len _ _ _ $$ Hsts
+  ihave %Hleq := BigSepL2.bigSepL2_length $$ Hloc
   iunfold maintMembers at Hms
   icases Hms with ⟨%cs, %hs, #Hcs, #Hhs, %Hne, #Hmem⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hcs
@@ -97,20 +100,43 @@ theorem healthRound.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   · (try wp_auto)
+    obtain ⟨h', hh'⟩ : ∃ h, haddrs[(sint.Z i).toNat]? = some h :=
+      ⟨_, List.getElem?_eq_getElem (show (sint.Z i).toNat < haddrs.length by word)⟩
+    obtain ⟨st, hst⟩ : ∃ st, sts[(sint.Z i).toNat]? = some st :=
+      ⟨_, List.getElem?_eq_getElem (show (sint.Z i).toNat < sts.length by word)⟩
+    have his : sint.Z i < sint.Z stops.len := by word
+    ihave #Hl := BigSepL2.bigSepL2_lookup hh' hst $$ Hloc
     (try simp only [hi0, hih, _root_.and_self, ↓reduceIte])
     (try wp_auto)
-    wp_apply wp_load_slice_index heps (sint.Z i) hs DFrac.discard h hi0 $$ [] as -
-    · iframe #; ipureintro; exact hh
+    wp_apply wp_load_slice_index heps (sint.Z i) haddrs DFrac.discard h' hi0 $$ [] as -
+    · iframe #; ipureintro; exact hh'
     (try wp_auto)
     wp_apply (wp_healthPath k Hk.1) as %p %Hp
     rw [if_neg (by word)] at Hp
-    iunfold healthMember at Hm
-    icases Hm with ⟨%g, -, #Hh⟩
     (try wp_auto)
-    wp_apply (wp_localCheck h p tr cnt γk g Hp) $$ []
-    · iframe #
+    (try simp only [hi0, his, _root_.and_self, ↓reduceIte])
     (try wp_auto)
-    iapply HΦ; iframe Hlt
+    wp_apply wp_load_slice_index stops (sint.Z i) sts DFrac.discard st hi0 $$ [] as -
+    · iframe #; ipureintro; exact hst
+    (try wp_auto)
+    have hp : p ∈ etcdhttp.healthSerPaths ++ etcdhttp.healthSurePaths := by
+      split at Hp
+      · exact List.mem_append_left _ Hp
+      · exact List.mem_append_right _ Hp
+    cases st
+    · (try simp only [Bool.false_eq_true, ↓reduceIte])
+      (try wp_auto)
+      wp_apply (wp_localCheck h' p false false tr cnt hp (fun _ => Or.inl rfl)) $$ []
+      · iframe #
+      (try wp_auto)
+      iapply HΦ; iframe Hlt
+    · (try simp only [↓reduceIte])
+      (try wp_auto)
+      wp_apply (wp_localCheck h' p _ true tr cnt hp (fun h6 => Or.inr (by
+        rw [if_neg (by simp only [decide_eq_false_iff_not] at h6; word)] at Hp; exact Hp))) $$ []
+      · iframe #
+      (try wp_auto)
+      iapply HΦ; iframe Hlt
 
 end
 

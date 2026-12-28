@@ -28,6 +28,11 @@ proofs of `mergePaths` and of what calls it take its spec on `[]string` (`Spec/s
 `etcdmain.config.parse.wp_linked` keeps. Proposed: translate `Compact`, either by Goose accepting a copy between two elements of slices of
 the same element type (two elements of one array coincide or are disjoint; only `unsafe` makes slices whose elements partially overlap) or by a source overlay that copies through a local
 variable, and prove its spec for any comparable element type.
+### context: `AfterFunc` has no spec (2026-12-27, #102 item 6; proved here, upstreamable)
+
+`context.AfterFunc` and its context's `cancel` are translated, and had no spec. `EtcdServer.Attach` calls it. Proved here over
+Perennial's `cancelCtx`, on no axiom: `Spec/context/{AfterFunc,afterFuncCtx__cancel}.lean`, `Proof/context/`. General fix: move them
+to Perennial's `Proof/context/`.
 
 ### fmt: `%q` of a `[]string` (2026-12-24, real start-up; proved here, upstreamable)
 

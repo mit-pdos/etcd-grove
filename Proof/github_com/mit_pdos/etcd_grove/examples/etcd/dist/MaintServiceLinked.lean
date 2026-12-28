@@ -131,7 +131,7 @@ theorem Serve_dist.servesOff_maintenance [ExtSemantics clockExt] [ClockSemOk] [H
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
       etcdstart.memberReadSlots s ρ.rd ∗ etcdstart.srvPeerCtl γn s mid ∗
       etcdstart.grpcUpMAt ρ.kv.au s E ρ ρ.rd wl gs lis a cid mid' R maintenanceAt ∗
-      srvVerPool s E ∗ □ v3rpc.defragCallee s (defragCall s E) ∗ client.rangeFloorOk E fl ={⊤}=∗
+      srvVerPool s E ∗ □ v3rpc.defragCallee s iprop(mvcc.api.revRd E.γ true ∗ defragCall s E) ∗ client.rangeFloorOk E fl ={⊤}=∗
     ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
       grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
       registrationAt maintenanceAt s E ρ wl c ∗

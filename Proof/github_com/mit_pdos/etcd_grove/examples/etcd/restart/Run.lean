@@ -149,7 +149,7 @@ def stopCand (N : Nat) (m s : Loc) (γn : NetNames GF) (γ : SrvRaft) (ρ₁ : R
     (id₁ id₂ id₃ : w64) (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (M : GMap GoString GoSlice) : IProp GF :=
   iprop(∃ (name peerAddr client : GoString) (id : w64) (reg : GName) (ρ : ReqNames)
-      (E : apply.AEnv GF) (dd : GoString) (γS : SwNames),
+      (E : apply.AEnv GF) (γg : GoNames) (dd : GoString) (γS : SwNames),
     ⌜go!"http://" ++ peerAddr ∈ dir3 id₁ id₂ id₃ id ∧
       urlsOk peerAddr client ⟨[etcdstart.httpURL peerAddr], [etcdstart.httpURL client], M, initURLs3⟩ ∧
       etcdstart.addrFits peerAddr ∧ etcdstart.addrFits client ∧ name.length ≤ 200 ∧
@@ -157,7 +157,7 @@ def stopCand (N : Nat) (m s : Loc) (γn : NetNames GF) (γ : SrvRaft) (ρ₁ : R
       ρ.rd.kv.st = ρ₁.rd.kv.st ∧ ρ.rd.kv.au = false⌝ ∗
     memberRec m γS γn name peerAddr client ∗ srvAppliedInvM s E ρ.rd ∗
     srvDataDir s (memberDataDir name) ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ∗
-    srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E ∗
+    srvStopRight s γg E ρ.rd.raft.raft ρ id dd ∗
     netHttpOk γn id ∗
     etcdstart.bootPremiseR N ps (LogEntry.toEntries boot 0) ctxs (dir3 id₁ id₂ id₃) token name
       (urlsOk peerAddr client) id ∗
@@ -173,7 +173,7 @@ theorem Run.wp_proof
     (wp_stop : stop.spec (GF := GF) (hG := hG))
     (wp_restartMember : restartMember.spec (GF := GF) (hG := hG))
     (wp_check : check.spec (GF := GF) (hG := hG))
-    (hne : mvcc.api.names_nonempty.law) (hRS : mvcc.api.mvccReaders_split.law (GF := GF))
+    (hne : mvcc.api.names_nonempty.law)
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Run.spec (GF := GF) (hG := hG) := by
@@ -364,8 +364,8 @@ theorem Run.wp_proof
     iapply HΦ; itrivial
   subst Herr
   wp_auto
-  icases etcd_restart1.memberUp_splitStop hRS s₁ ρ₁ E₁ lg γn id₁ .none $$ Hup₁ with
-    ⟨%Ea₁, %γw₁, %dd₁, %HE₁, #Hreq₁, #Hrd₁, #Hrvb₁, Hgo₁, Hsr₁, Hrds₁⟩
+  icases etcd_restart1.memberUp_splitStop s₁ ρ₁ E₁ lg γn id₁ .none $$ Hup₁ with
+    ⟨%Ea₁, %γw₁, %γg₁, %dd₁, %HE₁, #Hreq₁, #Hrd₁, #Hrvb₁, Hgo₁, Hsr₁⟩
   ihave #HpinM₁ := kvWlIsM_none ρ₁.kv.au ρ₁.kv $$ Hpin₁
   iunfold srvGoRes at Hgo₁
   icases Hgo₁ with ⟨-, Htok⟩
@@ -380,8 +380,8 @@ theorem Run.wp_proof
     iapply HΦ; itrivial
   subst Herr
   wp_auto
-  icases etcd_restart1.memberUp_splitStop hRS s₂ ρ₂ E₂ lg γn id₂ .none $$ Hup₂ with
-    ⟨%Ea₂, %γw₂, %dd₂, %HE₂, #Hreq₂, #Hrd₂, #Hrvb₂, Hgo₂, Hsr₂, Hrds₂⟩
+  icases etcd_restart1.memberUp_splitStop s₂ ρ₂ E₂ lg γn id₂ .none $$ Hup₂ with
+    ⟨%Ea₂, %γw₂, %γg₂, %dd₂, %HE₂, #Hreq₂, #Hrd₂, #Hrvb₂, Hgo₂, Hsr₂⟩
   iunfold srvGoRes at Hgo₂
   icases Hgo₂ with ⟨-, Htok⟩
   wp_apply (wp_newMember N s₃ name₃ peerAddr₃ clientAddr₃ (slice.mk peer₃ (W64 1) (W64 1)) ρ₃ E₃
@@ -395,8 +395,8 @@ theorem Run.wp_proof
     iapply HΦ; itrivial
   subst Herr
   wp_auto
-  icases etcd_restart1.memberUp_splitStop hRS s₃ ρ₃ E₃ lg γn id₃ .none $$ Hup₃ with
-    ⟨%Ea₃, %γw₃, %dd₃, %HE₃, #Hreq₃, #Hrd₃, #Hrvb₃, Hgo₃, Hsr₃, Hrds₃⟩
+  icases etcd_restart1.memberUp_splitStop s₃ ρ₃ E₃ lg γn id₃ .none $$ Hup₃ with
+    ⟨%Ea₃, %γw₃, %γg₃, %dd₃, %HE₃, #Hreq₃, #Hrd₃, #Hrvb₃, Hgo₃, Hsr₃⟩
   iunfold srvGoRes at Hgo₃
   icases Hgo₃ with ⟨-, Htok⟩
   -- the `N1` puts of `key(i) ↦ value(i)` through member 1, the counter's half passed along
@@ -446,15 +446,15 @@ theorem Run.wp_proof
   ihave #Hai₃ := etcd_restart1.isServerReadM_applied _ s₃ Ea₃ ρ₃.rd $$ Hrd₃
   wp_bind (If _ _ _)
   iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ mm ss : Loc, m_ptr ↦ mm ∗ s_ptr ↦ ss ∗
-      stopCand N mm ss γn γ ρ₁ id₁ id₂ id₃ ps ctxs boot M))) $$ [m s m2 s2 Hrec₂ Hrec₃ Hsr₂ Hsr₃ Hrds₂ Hrds₃]
+      stopCand N mm ss γn γ ρ₁ id₁ id₂ id₃ ps ctxs boot M))) $$ [m s m2 s2 Hrec₂ Hrec₃ Hsr₂ Hsr₃]
   · wp_if_destruct
     · -- member 3 leads: member 2 is stopped
       isplitr; · itrivial
       iexists m₂, s₂
       iframe m s
       iunfold stopCand
-      iexists name₂, peerAddr₂, clientAddr₂, id₂, reg₂, ρ₂, Ea₂, dd₂, γS₂
-      iframe Hrec₂ Hsr₂ Hrds₂
+      iexists name₂, peerAddr₂, clientAddr₂, id₂, reg₂, ρ₂, Ea₂, γg₂, dd₂, γS₂
+      iframe Hrec₂ Hsr₂
       iframe Hnet₂
       iframe #
       ipureintro
@@ -464,8 +464,8 @@ theorem Run.wp_proof
       iexists m₃, s₃
       iframe m s
       iunfold stopCand
-      iexists name₃, peerAddr₃, clientAddr₃, id₃, reg₃, ρ₃, Ea₃, dd₃, γS₃
-      iframe Hrec₃ Hsr₃ Hrds₃
+      iexists name₃, peerAddr₃, clientAddr₃, id₃, reg₃, ρ₃, Ea₃, γg₃, dd₃, γS₃
+      iframe Hrec₃ Hsr₃
       iframe Hnet₃
       iframe #
       ipureintro
@@ -474,8 +474,8 @@ theorem Run.wp_proof
   subst Hv
   wp_auto
   iunfold stopCand at Hc
-  icases Hc with ⟨%name, %peerAddr, %client, %id, %reg, %ρ, %E, %dd, %γS, ⟨%hd, %hU, %hpf, %hcf, %hnL, %hiu, %hst, %hsc⟩,
-    Hrec, #Hai, #Hdd, #Hret, Hsr, Hrds, #Hnet, #HbR, #Hrfs⟩
+  icases Hc with ⟨%name, %peerAddr, %client, %id, %reg, %ρ, %E, %γg, %dd, %γS, ⟨%hd, %hU, %hpf, %hcf, %hnL, %hiu, %hst, %hsc⟩,
+    Hrec, #Hai, #Hdd, #Hret, Hsr, #Hnet, #HbR, #Hrfs⟩
   -- `stop(s)`
   ihave %Hρr : ⌜ρ.rd.raft.raft = { γ with reg := reg }⌝ $$ []
   · ihave #Hf := Hrfs
@@ -484,7 +484,7 @@ theorem Run.wp_proof
     ipureintro; rw [Hρ.1]
   have Hb3 : ρ.rd.raft.raft.boot.length ≤ 3 := by
     rw [Hρr]; show γ.boot.length ≤ 3; rw [hboot]; exact hb3
-  wp_apply (wp_stop ss E E ρ id dd γn name Hb3 hsc) $$ [Hsr Hrds] as Hrr
+  wp_apply (wp_stop ss γg E E ρ id dd γn name Hb3 hsc) $$ [Hsr] as Hrr
   · iframe; iframe #
   rw [Hρr]
   (try wp_auto)

@@ -54,7 +54,7 @@ abbrev EtcdServer.checkLeaseLeases.spec : Prop :=
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"checkLeaseLeases"))
       (Val #(GoInterface.ok ctx))) (Val #sl))
   {{ (err : GoInterface), RET #err; E.RD ∗ levelTok lease.leaseLvl ∗ sl ↦*{dq} ls.map Prod.fst ∗
-      (⌜err ≠ GoInterface.nil⌝ → auth.enabledVerdictFrom E.authMode n true) ∗ authApplyErrIs err ∗
+      (⌜err ≠ GoInterface.nil⌝ → auth.enabledVerdictFrom E.authMode n true) ∗ apply.authChkErrIs E.authMode err ∗
       (∀ _ : err = GoInterface.nil, leaseCheckFrom (srvTLSId s) E tok n
         (fun info => iprop([∗list] x ∈ ls,
           leaseOfKeysVerdictFrom E.authMode n info γl m x.2 x.1 .read))) }}

@@ -620,8 +620,9 @@ theorem apply.uberApplier.dispatch.wp_proof
   · simp only [↓reduceIte]; iexact HSp
   ihave #Hcp := apply.certPreV_true E c rq log $$ Hcp
   -- (R2d'a A3, 2026-11-06, DRAFT) the premises only the `v3` cases read, at `v3 = true`
+  have Hmd := Hok.2.2.2 rfl
   have Hok : apply.rqOk E.lm log rq ∧ apply.dispatchOk E.authOn rq ∧ apply.cmpAdmit log rq :=
-    ⟨Hok.1, Hok.2.1, Hok.2.2 rfl⟩
+    ⟨Hok.1, Hok.2.1, Hok.2.2.1 rfl⟩
   ihave #Hcpr := Hcpr $$ %rfl
   ihave #Hgp := Hgp $$ %rfl
   ihave #HGf := HGf $$ %rfl
@@ -658,13 +659,16 @@ theorem apply.uberApplier.dispatch.wp_proof
     have hok := Hok.1
     simp only [rqOk, hk] at hok
     ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPreO_kvOwn _ true E _ _ _ log _ rs Pre Q Post $$ Hkv
-    wp_apply HRange $$ %lRa %rq %x %log %info [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
+    have Hno := Hmd (apply.not_claimSkips_kind (by rw [hk]; decide)) (Or.inl (by rw [hk]; rfl))
+    ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).2 $$ Htt
+    wp_apply HRange $$ %lRa %rq %x %log %info %(E.γlv, E.γlv, E.γlv) [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
     · iframe Htt
       iunfold apply.rangePre
       isplitr
       · ipureintro; exact ⟨hs, hk, hok x hs⟩
       iframe HR
       iframe
+    ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).1 $$ Htt
     iunfold apply.rangePost at Hpost
     icases Hpost with ⟨%oc, %Hst, Hans, Hkv, Hres, #Hcls⟩
     ihave ⟨Hans, #HeI⟩ := apply.keep_errIs (apply.rangeOutcomeIs_errIs _ _ _ _ _) $$ [$Hev $Hans]
@@ -688,8 +692,11 @@ theorem apply.uberApplier.dispatch.wp_proof
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     ihave ⟨Hmp, HLt⟩ := apply.putPre_of_mPre E _ c _ info lPu rq x log Pre Q Post T Hwin.1 Hwin.2 ⟨hs, hk, hok.1, hok.2 _ hs⟩
       $$ [$HR $Hcp $Hmp $HLt]
-    wp_apply HPut $$ %lPu %rq %x %log %F %Pre %Q %Post %info [Htt Hmp] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
+    have Hno := Hmd (apply.not_claimSkips_kind (by rw [hk]; decide)) (Or.inl (by rw [hk]; rfl))
+    ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).2 $$ Htt
+    wp_apply HPut $$ %lPu %rq %x %log %F %Pre %Q %Post %info %(E.γlv, E.γlv, E.γlv) [Htt Hmp] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
     · iframe Htt HF Hmp
+    ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).1 $$ Htt
     iunfold apply.kvPostF at Hpost
     icases Hpost with ⟨%oc, %Hst, Hans, Hkv, Hres, HPP, #Hcls, -⟩
     ihave Hkv := apply.kvOwn_of_atP E _ _ $$ Hkv
@@ -709,7 +716,9 @@ theorem apply.uberApplier.dispatch.wp_proof
     simp only [rqOk, hk] at hok
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
-    wp_apply HDel $$ %lDe %rq %x %log %F %Pre %Q %Post %info [Htt Hmp] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
+    have Hno := Hmd (apply.not_claimSkips_kind (by rw [hk]; decide)) (Or.inl (by rw [hk]; rfl))
+    ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).2 $$ Htt
+    wp_apply HDel $$ %lDe %rq %x %log %F %Pre %Q %Post %info %(E.γlv, E.γlv, E.γlv) [Htt Hmp] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
     · iframe Htt HF
       iunfold apply.deletePre
       isplitr
@@ -720,6 +729,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       cases hlg : E.lg
       · rw [Hwin.2 hlg]; exact apply.winTgt_none _ _ _
       · exact Hwin.1 hlg
+    ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).1 $$ Htt
     iunfold apply.kvPostF at Hpost
     icases Hpost with ⟨%oc, %Hst, Hans, Hkv, Hres, HPP, #Hcls, -⟩
     ihave Hkv := apply.kvOwn_of_atP E _ _ $$ Hkv
@@ -748,8 +758,11 @@ theorem apply.uberApplier.dispatch.wp_proof
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     ihave ⟨Hmp, HLt⟩ := apply.txnPre_of_mPre E _ c _ info lTx rq x log Pre Q Post T Hwin.1 Hwin.2
       (hok x hs).2.2.1 ⟨hs, hk, (hok x hs).1, (hok x hs).2.1, (hok x hs).2.2.2⟩ tw hsw $$ [$HR $Hcp $HRw $Hmp $HLt]
-    wp_apply HTxn $$ %lTx %skip %rq %x %log %F %Pre %Q %Post %info [Htt Hmp] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
+    have Hno := Hmd (apply.not_claimSkips_kind (by rw [hk]; decide)) (Or.inl (by rw [hk]; rfl))
+    ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).2 $$ Htt
+    wp_apply HTxn $$ %lTx %skip %rq %x %log %F %Pre %Q %Post %info %(E.γlv, E.γlv, E.γlv) [Htt Hmp] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
     · iframe Htt HF Hmp
+    ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).1 $$ Htt
     iunfold apply.kvPostF at Hpost
     icases Hpost with ⟨%oc, %Hst, Hans, Hkv, Hres, HPP, #Hcls, -⟩
     ihave Hkv := apply.kvOwn_of_atP E _ _ $$ Hkv
@@ -1043,9 +1056,11 @@ theorem apply.uberApplier.dispatch.wp_proof
       ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
       ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
       wp_auto
+      have Hno := Hmd hns (Or.inr hk)
+      ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).2 $$ Htt
       ihave HRO : iprop(E.RO (apply.restAfter rq true rs)) $$ [HRO]
       · rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]) (by simp [hk])]; iexact HRO
-      wp_apply HRev $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info
+      wp_apply HRev $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info %(E.γlv, E.γlv, E.γlv)
         [Htt Hmp Hrdat HLt HRO] as %resp %err ⟨Hpost, Htt⟩
       · iframe Htt
         iunfold apply.revokePre
@@ -1061,6 +1076,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         cases hlg : E.lg
         · rw [Hwin.2 hlg]; exact apply.winTgt_none _ _ _
         · exact Hwin.1 hlg
+      ihave Htt := (apply.applyTokC_notOn E (E.γlv, E.γlv, E.γlv) Hno).1 $$ Htt
       iunfold apply.kvPost at Hpost
       icases Hpost with ⟨%oc, %Hst, ⟨Hans, HRa⟩, Hkv, Hres, HPP, #Hcls, -⟩
       iunfold apply.revokeResAfter at HRa

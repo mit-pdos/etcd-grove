@@ -4758,8 +4758,8 @@ def isReqAuthBound (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) : IPro
     □ (∀ (n : Nat) (a : Loc) (oinfo : Option go_etcd_io.etcd.server.v3.auth.AuthInfo) (dq : DFrac),
       {{ auth.authPubLbM M n ∗ auth.authInfoAt a dq oinfo ∗ RD }}
         (App (Val #(methods ai.ty go!"IsAdminPermitted" ai.v)) (Val #a))
-      {{ (err : GoInterface), RET #err; RD ∗ auth.authInfoAt a dq oinfo ∗ authApplyErrIs err ∗
-          auth.adminVerdictFromO M n oinfo err }}))
+      {{ (err : GoInterface), RET #err; RD ∗ auth.authInfoAt a dq oinfo ∗
+          apply.authCheckOut M (auth.adminVerdictFromO M n oinfo err) err }}))
 
 instance isReqAuthBound_persistent (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) :
     Persistent (isReqAuthBound (GF := GF) st RD M) := by

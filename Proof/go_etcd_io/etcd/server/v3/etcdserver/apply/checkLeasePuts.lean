@@ -52,7 +52,7 @@ theorem apply.checkLeasePuts.wp_proof
     isplitl [Hu]
     · iapply lease.lessorUserOpenW_close $$ Hu
     isplitl []
-    · iapply authApplyErrIs_nil
+    · iapply apply.authChkErrIs_nil
     isplitl []
     · ipureintro; intro _; rfl
     iintro %_

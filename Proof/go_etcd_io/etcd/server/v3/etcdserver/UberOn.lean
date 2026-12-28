@@ -74,7 +74,8 @@ theorem srv_uberKVL
     (hPut : apply.authApplierV3.Put.specL (GF := GF) (hG := hG))
     (hTxn : apply.authApplierV3.Txn.specL (GF := GF) (hG := hG))
     (hRev : apply.authApplierV3.LeaseRevoke.specL (GF := GF) (hG := hG))
-    (s : Loc) (ua : GoInterface) (E : apply.AEnv GF) (L : List auth.AuthState → IProp GF) :
+    (s : Loc) (ua : GoInterface) (E : apply.AEnv GF) (L : List auth.AuthState → IProp GF)
+    (hLh : apply.lendsHeld E L) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       srvUberBase s ua E Ch ∗ srvStoreLatest s E L ⊢
       apply.uberKVL ua E Ch (.quota .backend) L := by
@@ -85,7 +86,7 @@ theorem srv_uberKVL
   icases Hst with ⟨%au', #Hauf', #HL⟩
   icombine Hauf Hauf' gives %Ha
   subst Ha
-  iapply apply.uberKVL_of_base hRange hDel hPut hTxn hRev ua E au le L
+  iapply apply.uberKVL_of_base hRange hDel hPut hTxn hRev ua E au le L hLh
   iframe Hpkg Hub HL
 
 /-- **The server's uber-applier's KV triples at the latest state, with auth on** (the auth plan's
@@ -118,6 +119,7 @@ theorem srv_uberKVL_on
   iexists stl
   iframe Hauf
   iapply srv_uberKVL hRange hDel hPut hTxn hRev s ua E (auth.latestResC stl (.on γa) γc)
+    (by rw [← hM]; exact apply.lendsHeld_latestResC E stl γc)
   iframe Hpkg
   isplitr
   · iunfold srvUberBase

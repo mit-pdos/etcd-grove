@@ -4402,10 +4402,13 @@ noncomputable def stopServers.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Pair (Var "ch") (Var "$r0")))))))))
   (If (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef servers.ty go!"secure"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType servers.ty)))) (Var "ss")))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.net.http.Server.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Server.ty)))) (App (Val (GoInstruction (StructFieldRef servers.ty go!"http"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType servers.ty)))) (Var "ss")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.net.http.Server.ty)))) (Val UntypedNil))))) (Val #false))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.Server.ty) go!"Stop"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.Server.ty)))) (App (Val (GoInstruction (StructFieldRef servers.ty go!"grpc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType servers.ty)))) (Var "ss"))))) (Val #()))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.Server.ty) go!"Stop"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.Server.ty)))) (App (Val (GoInstruction (StructFieldRef servers.ty go!"grpc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType servers.ty)))) (Var "ss"))))) (Val #()))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.http.Server.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Server.ty)))) (App (Val (GoInstruction (StructFieldRef servers.ty go!"http"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType servers.ty)))) (Var "ss"))))) (Val #()))))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.Server.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.Server.ty)))) (App (Val (GoInstruction (StructFieldRef servers.ty go!"grpc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType servers.ty)))) (Var "ss")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.Server.ty)))) (Val UntypedNil)))))
@@ -4424,7 +4427,7 @@ noncomputable def stopServers.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Err - return channel used to report errors during etcd run/shutdown.
     Since etcd 3.5 the channel is being closed when the etcd is over.
 
-    go: etcd.go:526:16 -/
+    go: etcd.go:529:16 -/
 noncomputable def Etcd.Err.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam BAnon
@@ -4439,7 +4442,7 @@ noncomputable def Etcd.Err.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.recvonly go.error)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly go.error)))) (Var "$res0"))))))
 
-/-- go: etcd.go:530:6 -/
+/-- go: etcd.go:533:6 -/
 noncomputable def configurePeerListeners.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cfg"
   (Let "peers" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType peerListener.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType peerListener.ty))))) (Val #())))
@@ -4683,7 +4686,7 @@ noncomputable def configurePeerListeners.impl [GooseExts] [GoGlobalContext] : va
 
 /-- configure peer handlers after rafthttp.Transport started
 
-    go: etcd.go:593:16 -/
+    go: etcd.go:596:16 -/
 noncomputable def Etcd.servePeers.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam BAnon

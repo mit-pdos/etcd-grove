@@ -42,7 +42,7 @@ theorem leaseCheckFrom_mono (s : Loc) (E : apply.AEnv GF) (tok : Option GoString
   · iright; iexists info; iframe Hb; iright; iapply (h info); iexact Hk
 
 set_option maxHeartbeats 4000000 in
-theorem EtcdServer.LeaseLeases.wp_proof
+theorem EtcdServer.LeaseLeases.wp_proof [EtcdGrove.ErrorStringLeaf]
     (hLs : lease.lessor.Leases.spec (GF := GF) (hG := hG))
     (hChk : EtcdServer.checkLeaseLeases.spec (GF := GF) (hG := hG))
     (hHdr : EtcdServer.newHeader.spec (GF := GF) (hG := hG)) :
@@ -85,15 +85,14 @@ theorem EtcdServer.LeaseLeases.wp_proof
     iapply HΦ
     iframe HRD Hst Hrk
     iright
-    iunfold authApplyErrIs at Herr
-    icases Herr with ⟨#Herr, #Hev⟩
-    iframe Herr
+    ihave #Herra := apply.authChkErrIs_apply _ _ $$ Herr
+    iframe Herra
     isplitr
     · ipureintro
       exact ⟨rfl, (by intro h; cases h), hau⟩
     ihave #Hap : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
     · iPkgInit
-    iapply authErrVarIs_leaseNotFound_absurd $$ [$Hap $Hlp $Hev]
+    iapply authChkErrIs_leaseNotFound_absurd $$ [$Hap $Hlp $Herr]
   ihave %Hsll := ownSlice_len _ _ _ $$ Hsl
   (try wp_auto)
   wp_apply (wp_slice_make2 (V := Loc) sl.len) as %lsl ⟨Hlsl, -⟩
@@ -161,8 +160,11 @@ theorem EtcdServer.LeaseLeases.wp_proof
   iunfold srvHeaderFacts at Hhf'
   icases Hhf' with ⟨%cl, #Hcl, #Hcid, #Hmid, #Hlead⟩
   (try wp_auto)
-  wp_apply (hHdr γr.kv.au s E γr cl mid cid) $$ [$Hrk] as %h ⟨Hrk, Hh⟩
+  wp_apply (hHdr γr.kv.au s E γr cl mid cid true) $$ [Hrk Hst] as %h ⟨Hrk, Hh⟩
   · iframe #
+    unfold mvcc.api.revRd; simp only [↓reduceIte]; iframe Hrk; iexact Hst
+  ihave ⟨Hrk, Hst⟩ : iprop(mvcc.api.mvccRevSlots E.γ 1 ∗ levelTok lease.lessorLvl) $$ [Hrk]
+  · unfold mvcc.api.revRd; simp only [↓reduceIte]; iexact Hrk
   (try wp_auto)
   ihave #Hc := Hok $$ %rfl
   iapply HΦ

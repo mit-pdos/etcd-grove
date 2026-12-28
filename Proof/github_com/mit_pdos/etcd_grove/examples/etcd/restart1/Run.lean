@@ -61,7 +61,7 @@ theorem Run.wp_proof
     (wp_put : put.spec (GF := GF) (hG := hG))
     (wp_stop : stop.spec (GF := GF) (hG := hG))
     (wp_check : check.spec (GF := GF) (hG := hG))
-    (hne : mvcc.api.names_nonempty.law) (hRS : mvcc.api.mvccReaders_split.law (GF := GF))
+    (hne : mvcc.api.names_nonempty.law)
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Run.spec (GF := GF) (hG := hG) := by
@@ -119,8 +119,8 @@ theorem Run.wp_proof
     iapply HΦ; itrivial
   subst Herr
   wp_auto
-  icases memberUp_splitStop hRS s ρ E₀ lg γn id .none $$ Hup with
-    ⟨%E, %γw, %dd, %HE, #Hreq, #Hrd, #Hrvb, Hgo, Hsr, Hrds⟩
+  icases memberUp_splitStop s ρ E₀ lg γn id .none $$ Hup with
+    ⟨%E, %γw, %γg, %dd, %HE, #Hreq, #Hrd, #Hrvb, Hgo, Hsr⟩
   ihave #HpinM := kvWlIsM_none ρ.kv.au ρ.kv $$ Hpin
   ihave #Hai := etcd_restart1.isServerReadM_applied _ s E ρ.rd $$ Hrd
   iunfold srvGoRes at Hgo
@@ -169,7 +169,7 @@ theorem Run.wp_proof
     ipureintro; rw [Hρ.1]
   have Hb1 : ρ.rd.raft.raft.boot.length ≤ 1 := by rw [Hρr, hboot]; simp [LogEntry.toEntries, hblen0]
   have Hsc : ρ.rd.kv.au = false := HE.2
-  wp_apply (wp_stop s E E ρ id dd γn Hb1 Hsc) $$ [Hsr Hrds] as Hrr
+  wp_apply (wp_stop s γg E E ρ id dd γn Hb1 Hsc) $$ [Hsr] as Hrr
   · iframe; iframe #
   rw [Hρr]
   (try wp_auto)

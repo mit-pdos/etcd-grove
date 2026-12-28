@@ -68189,6 +68189,17 @@ a stable client, explicit SHA-256 bindings and the no-error filesystem
 assumption. The checked histories are those of this downloaded image.
 The two production deployment statements are unchanged.
 
+## 2026-12-24: `HardStop`/`Stop` with auth on (#102 item 6, etcd-grove-d4)
+
+- **Specs.** `Spec/`: `EtcdServer.HardStop.spec`, `EtcdServer.Stop.spec`, `EtcdServer.run.spec` (`srvStopReq`, `srvStopImage`).
+  `SpecPlan/`: `EtcdServer.HardStop.spec`, `EtcdServer.Stop.spec`.
+- **Defect.** `Spec/`: the stop asked for auth off, though Go stops a member with auth on as well. `SpecPlan/`: its stop takes the whole
+  request gate `srvGate s 1`, so no request may be in flight; in the fork a stop waits for the requests in flight (`EtcdServer.attach`).
+- **Evidence.** `examples/etcd/dist/server/server.go`, `MainLogger`'s `StopAfter` branch, run with auth on;
+  `issues/etcd-read-after-backend-close-panic.md` for the requests in flight.
+- **Change.** `Spec/`: no auth premise; the disk image is given at auth off only. A divergence from the plan, whose `memberDisk` is
+  given at any auth setting: `srvDiskImage` describes the auth buckets of a store that never enabled auth.
+- **Decision.** `Spec/`: done. `SpecPlan/`: open (drop `srvGate s 1` once the fork change is approved; image with auth on stays the target).
 ### 2026-12-24, #102 item 14, a transaction reply's fields that leasing writes
 
 - **Spec and evidence.** The receive side of `pbTxnResponseT_reg` (`client.txnRespMsgK`, `client.opRespMsgK`) gave as
@@ -68539,6 +68550,7 @@ The two production deployment statements are unchanged.
   excludes. `examples/etcd/restart` waits for the old handlers first (`raftSwap.close`); `restartN` does not.
 - **Decision**: the contract is ours (no axiom, no trusted definition, no top-level statement changes). The snapshot directory's clean is left open.
 ### 2026-12-24, the readable-error specs of the storage schema and the restart, joined with the storage version
+### 2026-12-24, the readable-error specs of the storage schema and the restart, joined with the storage version and the stop
 
 - **Spec and defect.** The `...Err` variants (p2-su-err2) were copied from statements that two other branches strengthened: `newPlan.specErr` and
   `schemaChangesForVersion.specErr` lacked the plan facts (`planAccepts`, `migStepOk`), `bootstrappedCluster.Finalize.specPrErr` the version's tie at the

@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 theorem mvcc.watchableStore.progressAll.wp_proof
     (hPIS : mvcc.watchableStore.progressIfSync.spec (GF := GF) (hG := hG)) :
     mvcc.watchableStore.progressAll.spec (GF := GF) (hG := hG) := by
-  intro s st γ m dq M γc o ch L
+  intro s st γ rt m dq M γc o ch L
   wp_start as ⟨#Hws, Hm, #HM, #Hpf, HPC, HR⟩
   wp_auto
   -- the stream's registered watchers (K1b): each of the map, or cancelled for its reason
@@ -70,7 +70,7 @@ theorem mvcc.watchableStore.progressAll.wp_proof
       iunfold mvcc.rsnW
       iexists r0, fcs0
       iframe Hf0 Hrs
-  wp_apply (hPIS s st γ m dq M (W64 (-1)) γc (mvcc.progCompl (mvcc.storeWatchParams s st γ) γc M o ch L))
+  wp_apply (hPIS s st γ rt m dq M (W64 (-1)) γc (mvcc.progCompl (mvcc.storeWatchParams s st γ) γc M o ch L))
     $$ [$Hws $Hm $HR $HPC] as %b ⟨Hm, HPC, HR⟩
   · isplitr
     · iintro !> %id %w %hw

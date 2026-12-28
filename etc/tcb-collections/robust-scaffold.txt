@@ -1,5 +1,4 @@
-# The robust scaffold (#92): theorem A over the facade (`etcdBootCOff_R`), its realization through today's
-# slot (`etcdBootCOff_viaSlot`, theorem A word for word), M3's boot-only theorems (`etcdBootOnly_R`,
+# The robust scaffold (#92): theorem A over the facade (`etcdBootCOff_R`), M3's boot-only theorems (`etcdBootOnly_R`,
 # `etcdBootOnly_viaSlot`), `I_slot_laws`, and the component realization's laws `I_comp_laws`, which rest on
 # no named `sorry` (`I_comp_crash` and `compCrash_unbornF` proved 2026-12-10: robust-kbnone, `hKBnone`/`hUnsCarry`)
 # (`I_comp_boot_fresh` proved 2026-12-10, with DataBootF's `dataBootF_snapLeft`: d4-integ); M5 obligations, with
@@ -9,8 +8,8 @@
 # `I_comp_lawsPK`, `I_comp_laws` at `P := compPK` with the RestartGlue glues applied, discharges both
 # (`newServerF_of_specCaseComp`/`newServerR_of_specCaseComp`) from `hSC`/`hSCF`/`hBt`/`hBtF`, which stay its
 # hypotheses; (M5 W1) `I_comp_lawsPK1` (CompPKLinked.lean) fixes the member's WAL area and discharges
-# `compWalA_first.law`, `compWalA_crash.law`, `rnDurK_crash.law` and `compBootMarshal.law`; (M5 W5)
-# `etcdBootCOff_comp` (CompThmALinked.lean): theorem A at `I_compD … (compPK …)` over the remaining laws (`CompPKLaws`).
+# `compWalA_first.law`, `compWalA_crash.law`, `rnDurK_crash.law` and `compBootMarshal.law`.
+# (`etcdBootCOff_viaSlot` and `etcdBootCOff_comp` were deleted on 2026-12-27: coordinator-E, #102 8128618881.)
 # Also (F12 T6, coordinator-E #84 7579284874): `compCrashPreRaft.law` (was `I_comp_crash`'s `hB2`
 # `sorry`: a born member's crash before `newRaftNode`), a hypothesis of `I_comp_laws`, with its (2a) case deferred
 # to M5's comp slot; (S0 R9) `compCrashCreated.law` is proved (`compCrashCreated_holds`). None of them may reach a top-level statement as a premise.
@@ -179,8 +178,8 @@ axiom streamKeyFromCtx.implOk 17253142922800187485
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 7509005516226417451
-axiom txn.WarnOfExpensiveRequest.implOk 5365738678434796255
-axiom txn.WarnOfFailedRequest.implOk 165385373380757189
+axiom txn.WarnOfExpensiveRequest.implOk 7884894595695493020
+axiom txn.WarnOfFailedRequest.implOk 480839945734320458
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844

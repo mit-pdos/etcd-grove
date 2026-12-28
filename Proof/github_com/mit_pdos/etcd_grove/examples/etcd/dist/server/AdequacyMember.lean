@@ -43,6 +43,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOnNCL
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ReadyNotify
 public import Proof.net.ListenProto
+public import Net.Proof.net.Listener__Close
 public import Proof.os.GetenvLinked
 public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.AdequacyMember
@@ -160,6 +161,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           Serve_dist.wp_proof_lit (holdForever.wp_proof time.Sleep.wp_proof)
           _root_.Perennial.EtcdGrove.etcdhttp.wp_HandleHealth EtcdServer.wp_Alarms
+          time.Sleep.wp_proof net.Listener.Close.wp_proof EtcdServer.wp_Stop
           _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
           (fun {_} => _root_.Perennial.EtcdGrove.wp_bootstrap)
           mvcc.api.mvccApi_names_nonempty_law_holds config.ServerConfig.wp_WALDir
