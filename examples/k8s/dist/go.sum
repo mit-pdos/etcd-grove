@@ -174,6 +174,8 @@ github.com/upamanyus/etcd/client/v3 v3.0.0-20261209200923-ffcd2bf6e6f7 h1:s5YN99
 github.com/upamanyus/etcd/client/v3 v3.0.0-20261209200923-ffcd2bf6e6f7/go.mod h1:Fhwh+wwPRABQweP30CDI22vgVBu7cimEy1j7wtlMLxg=
 github.com/upamanyus/etcd/client/v3 v3.0.0-20261228062111-3330f4dc6f8b h1:Pgr0f8hTgV8T4aTkEsvR4/KHwsvffFI7onSMb+IsZxc=
 github.com/upamanyus/etcd/client/v3 v3.0.0-20261228062111-3330f4dc6f8b/go.mod h1:Fhwh+wwPRABQweP30CDI22vgVBu7cimEy1j7wtlMLxg=
+github.com/upamanyus/etcd/etcdutl/v3 v3.0.0-20261228062111-3330f4dc6f8b h1:mlySO4A+jw/u3zmqs6fVGyt3ctFVZO17r+drm0SvGzs=
+github.com/upamanyus/etcd/etcdutl/v3 v3.0.0-20261228062111-3330f4dc6f8b/go.mod h1:7N7AC1DIisqyVymEhlc1FnbPkG1zSnCjOhrx23O/WPY=
 github.com/upamanyus/etcd/pkg/v3 v3.0.0-20261127200926-18ab647b0277 h1:3aRcgZVjIXw6WjkQkeCOkybllV1cO5MEl8iY7OR8Ii0=
 github.com/upamanyus/etcd/pkg/v3 v3.0.0-20261127200926-18ab647b0277/go.mod h1:VVZoKvlAPMLR5RhNcTMHxWAN/0WZAFN4b3aoLaBkg/w=
 github.com/upamanyus/etcd/pkg/v3 v3.0.0-20261128085012-be2e2542fe89 h1:WZ/fdpUp0V1WFOZdLA6+NJvykEwg4+KV877odYXGd0Y=

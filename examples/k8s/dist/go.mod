@@ -13,6 +13,7 @@ replace (
 	go.etcd.io/etcd/cache/v3 => github.com/upamanyus/etcd/cache/v3 v3.0.0-20261228062111-3330f4dc6f8b
 	go.etcd.io/etcd/client/pkg/v3 => github.com/upamanyus/etcd/client/pkg/v3 v3.0.0-20261228062111-3330f4dc6f8b
 	go.etcd.io/etcd/client/v3 => github.com/upamanyus/etcd/client/v3 v3.0.0-20261228062111-3330f4dc6f8b
+	go.etcd.io/etcd/etcdutl/v3 => github.com/upamanyus/etcd/etcdutl/v3 v3.0.0-20261228062111-3330f4dc6f8b
 	go.etcd.io/etcd/pkg/v3 => github.com/upamanyus/etcd/pkg/v3 v3.0.0-20261228062111-3330f4dc6f8b
 	go.etcd.io/etcd/server/v3 => github.com/upamanyus/etcd/server/v3 v3.0.0-20261228062111-3330f4dc6f8b
 	go.etcd.io/etcd/tests/v3 => github.com/upamanyus/etcd/tests/v3 v3.0.0-20261228062111-3330f4dc6f8b
@@ -98,6 +99,7 @@ require (
 	go.etcd.io/etcd/api/v3 v3.8.0-alpha.0 // indirect
 	go.etcd.io/etcd/cache/v3 v3.8.0-alpha.0 // indirect
 	go.etcd.io/etcd/client/pkg/v3 v3.8.0-alpha.0 // indirect
+	go.etcd.io/etcd/etcdutl/v3 v3.8.0-alpha.0 // indirect
 	go.etcd.io/etcd/pkg/v3 v3.8.0-alpha.0 // indirect
 	go.etcd.io/etcd/server/v3 v3.8.0-alpha.0 // indirect
 	go.etcd.io/raft/v3 v3.7.0 // indirect
