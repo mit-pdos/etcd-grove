@@ -39,7 +39,9 @@ theorem bootWithReadProxy [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     (σp : state) (Hbp : (extLocal Fs.fsExt σp.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (σs σc σn : List state)
     (Hp : BootPremises d σs σc σn)
-    (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
+    (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
+    -- (mainarm) `embed`'s initializer, now part of the server's, and every member's second arm
+    (hhost : netutil.GetDefaultHost.law) (hEM : distMainArmMaint.law) :
     letI := etcdNetExtsCrashInterpD4b
     ∀ [GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
       ⊢ ([∗list] a ∈ p :: d.addrs, Net.addrUnset a) ={⊤}=∗
@@ -65,7 +67,7 @@ theorem bootWithReadProxy [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   imod kvFloorsFresh_alloc (GF := etcdDistGF) d.ids Hd.idsNodup.1 with ⟨%kf, %hkf, Hkf⟩
-  imod (clusterStartDCC_maint d d Hd ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb kf (fun L => Skel.distCorruptLinks_law_holds L))
+  imod (clusterStartDCC_maint d d Hd ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb kf (fun L => Skel.distCorruptLinks_law_holds L) hhost hEM)
     $$ Hreg [Hkf] Hm with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, Hdar, #Hcs, #Hsl, %Hwp, Hfirst⟩
   · iapply kvFloorsFresh_idx d.members d.ids (by simp [Deployment.ids]) kf
     iexact Hkf

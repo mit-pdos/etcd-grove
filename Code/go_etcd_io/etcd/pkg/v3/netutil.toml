@@ -16,7 +16,9 @@ imports = ["!*", "context", "fmt", "net", "net/url", "sort", "strings", "go.uber
 # (TrustedCode/go_etcd_io/etcd/pkg/v3/netutil.lean), the same in every semantics instance, to which the
 # `Assumptions` pin the table entry, with no axiom: nothing is claimed about it (no proof passes `urlsEqual`'s unequal-URL branch); its body reads the `[[skip]]`ped
 # `resolveTCPAddr` (a DNS lookup), so it cannot be translated.
-trusted = ["resolveURL"]
+# `GetDefaultHost` (routes_linux.go:38), called once by `embed`'s `init()`: it reads the kernel's routes over a netlink socket, which nothing
+# models. Trusted the same way; the one claim about it is `netutil.GetDefaultHost.implOk`: it returns some string and some error.
+trusted = ["resolveURL", "GetDefaultHost"]
 # translate the definitions of all type declarations goose supports
 translate_types = true
 
@@ -27,5 +29,5 @@ translate_types = true
 names = ["resolveTCPAddr", "errNoDefaultRoute", "errNoDefaultHost", "errNoDefaultInterface"]
 reason = """
 `resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the
-`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names
-only, never called by the translated functions."""
+`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: `GetDefaultHost`
+(trusted) and others that are names only."""

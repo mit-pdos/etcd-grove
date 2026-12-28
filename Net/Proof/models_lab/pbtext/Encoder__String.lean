@@ -28,16 +28,19 @@ set_option goose.wp.extras true
 
 theorem Encoder.String.wp_proof :
     Encoder.String.spec (GF := GF) (hG := hG) := by
-  intro e
+  intro e n
   wp_start as He
-  iunfold ownEncoder at He
-  icases He with ⟨%enc, %bs, He, Hbs, Hcap⟩
+  iunfold ownEncoderN at He
+  icases He with ⟨%enc, %bs, He, Hbs, Hcap, %Hn⟩
   wp_auto
   wp_apply wp_bytes_to_string $$ Hbs as Hbs
   iapply HΦ
-  unfold ownEncoder
+  isplitr
+  · ipureintro; exact Hn
+  unfold ownEncoderN
   iexists _, _
   iframe
+  ipureintro; exact Hn
 
 end proof
 

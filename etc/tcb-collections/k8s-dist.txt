@@ -10,7 +10,6 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/k8s-dist.txt --check    against the lines below
 #   etc/tcb-report.py --collection etc/tcb-collections/k8s-dist.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/TopLevelRobustness\.lean$
-axiom InternalRaftStringer.String.implOk 10391830893890235323
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 9623282351489334023
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -28,6 +27,7 @@ axiom Perennial.k8s_io.apiserver.pkg.storage.feature.DefaultFeatureSupportChecke
 axiom Perennial.k8s_io.apiserver.pkg.util.feature.DefaultMutableFeatureGate_init 1036633488596214801
 axiom Perennial.net.http.init_0_implOk 7895107505231742037
 axiom Perennial.net.http.init_1_implOk 1149701615966632341
+axiom Perennial.os.signal.Notify.implOkQuietSigs 15031936761476073901
 axiom Perennial.runtime.GOARCH_amd64 4174748864417189199
 axiom Perennial.runtime.GOOS_linux 7995385772255439103
 axiom Perennial.runtime.init_0_implOk 3768994200788232767
@@ -41,8 +41,8 @@ axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
 axiom apimeta.GetItemsPtr.implOk 14465568220816127279
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
-axiom auth.authStore.AuthInfoFromTLS.implOk 6306640632702201894
-axiom auth.tokenSimple.genTokenPrefix.implOk 6002727340301893212
+axiom auth.authStore.AuthInfoFromTLS.implOk 880116634452419274
+axiom auth.tokenSimple.genTokenPrefix.implOk 1533824904599278388
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom context.WithValue.wp_core 17828242031325267059
@@ -53,6 +53,7 @@ axiom grpc.ClientConn.Invoke.wp_proof 14175261207736506365
 axiom grpc.ClientConn.NewStream.wp_proof 18273457981949742730
 axiom grpc.Server.Serve.wp_proof 6181912476772491522
 axiom grpc.WithKeepaliveParams.wp_proof 12727590621379062162
+axiom grpcCliPI_first 4148858427936105911
 axiom grpc_prometheus.NewServerMetrics.implOk 17708830328999196720
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 9970999812572954871
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 15862607179133732347
@@ -74,6 +75,7 @@ axiom http.RespCloseAny_implOk 15123584224327367843
 axiom http.RespClose_implOk 17321544381367946223
 axiom http.RespHeader_implOk 15259064517801196605
 axiom http.ServerServe_implOk 7200150545699245266
+axiom http.ServerServe_noConn_implOk 13926655346338314805
 axiom http.URLStringAny_ok 14774301072420310627
 axiom http.URLString_okP 8108545701836682854
 axiom http.WithContext_implOk 14308608645365857222
@@ -102,6 +104,7 @@ axiom metrics.RecordEtcdEvent.implOk 8649382736350594013
 axiom metrics.RecordEtcdRequest.implOk 11749861891346456797
 axiom metrics.RecordListLatency.implOk 8919698494237301275
 axiom metrics.RecordStorageListMetrics.implOk 829147270448694441
+axiom netutil.GetDefaultHost.implOk 17624275456524619544
 axiom os.Getpagesize.implOk 5786832145342143509
 axiom otelgrpc.NewServerHandler.implOk 3313885118336456544
 axiom pbAuthDisableRequestT_reg 11668424442619174046
@@ -156,7 +159,7 @@ axiom pbPutRequestT_reg 3712289332428228597
 axiom pbPutResponseT_reg 5264055414405486900
 axiom pbRangeRequestT_reg 510104307286044570
 axiom pbRangeResponseT_reg 10098669835461710559
-axiom pbTxnRequestT_reg 12275552820714847015
+axiom pbTxnRequestT_reg 7273316875496264430
 axiom pbTxnResponseT_reg 17275162431380741825
 axiom probing.NewHandler.implOk 962503667654200790
 axiom prometheus.CounterVec.With.implOk 11778472831453100167
@@ -172,6 +175,7 @@ axiom prometheus.NewGaugeVec.implOk 2599918004257281519
 axiom prometheus.NewHistogram.implOk 16765167558413535882
 axiom prometheus.NewHistogramVec.implOk 17157466214544234407
 axiom prometheus.histogram.Observe.implOk 8873696383730110657
+axiom promhttp.Handler.implOk 12506639807839077803
 axiom proto.EqualStatus.implOk 10522554373769022884
 axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
@@ -198,9 +202,8 @@ axiom tracing.Span.End.implOk 8298176701941336550
 axiom tracing.Start.implOk 13722942933629704479
 axiom transport.NewTimeoutTransport.implOk 15407640525022069911
 axiom transportErrEtcdTree_okP 4127664726076862578
-axiom txnRequestStringer.String.implOk 17183722847840100639
 axiom v3rpc.codec_proto 131079199783827209
-axiom v3rpc.logUnaryRequestStats.implOk 865551506694543989
+axiom v3rpc.logUnaryRequestStats.implOk 14074860460748113294
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
@@ -231,11 +234,10 @@ opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observ
 opaque Perennial.github_com.prometheus.client_golang.prometheus.promhttp.Handler.impl
 opaque Perennial.github_com.xiang90.probing.NewHandler.impl
 opaque Perennial.github_com.xiang90.probing.httpHealth.ServeHTTP.impl
-opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftStringer.String.impl
-opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
+opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
@@ -345,6 +347,7 @@ opaque Perennial.os.Getpagesize.impl
 opaque Perennial.os.Getwd.impl
 opaque Perennial.os.checkPidfd.impl
 opaque Perennial.os.setStickyBit.impl
+opaque Perennial.os.signal.Notify.impl
 opaque Perennial.syscall.Accept.impl
 opaque Perennial.syscall.Accept4.impl
 opaque Perennial.syscall.Close.impl

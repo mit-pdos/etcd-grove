@@ -26,10 +26,10 @@ variable [package_sem' : models_lab.pbtext.Assumptions]
 
 /-- See the file header. -/
 abbrev Encoder.WriteUnknown.spec : Prop :=
-  ∀ (e : Loc) (b : GoSlice) (dq : DFrac) (bs : List w8), EtcdGrove.WFields 10001 bs →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.models_lab.pbtext ∗ ownEncoder e ∗ b ↦*{dq} bs }}
+  ∀ (e : Loc) (n : Nat) (b : GoSlice) (dq : DFrac) (bs : List w8), EtcdGrove.WFields 10001 bs →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.models_lab.pbtext ∗ ownEncoderN e n ∗ b ↦*{dq} bs }}
     (App (Val (e @!! go.GoType.PointerType models_lab.pbtext.Encoder.ty @!! go!"WriteUnknown")) (Val #b))
-  {{ RET #(); ownEncoder e ∗ b ↦*{dq} bs }}
+  {{ RET #(); ownEncoderN e (n + 64 * bs.length) ∗ b ↦*{dq} bs }}
 
 end spec
 

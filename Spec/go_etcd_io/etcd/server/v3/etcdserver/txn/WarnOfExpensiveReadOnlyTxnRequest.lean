@@ -15,6 +15,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvWarn
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReqSize
 
 @[expose] public section
 
@@ -36,13 +37,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 /-- `WarnOfExpensiveReadOnlyTxnRequest(lg, d, now, r, resp, err)`, with a logger, the request `r`
 (`txnRequestIs`), frozen, its unknown fields well formed at every level (`txnReqRoC`: its `String()` formats
-them; 2026-12-23), and a nil response or one whose responses it can read (`txnRespShow`) and
+them; 2026-12-23) and its encoded size below `reqSizeMax` (`NewLoggableTxnRequest.spec`; 2026-12-28), and a nil
+response or one whose responses it can read (`txnRespShow`) and
 `proto.Size` of which returns lent `P`: it returns, `P` given back. -/
 abbrev txn.WarnOfExpensiveReadOnlyTxnRequest.spec : Prop :=
   ∀ (lg : Loc) (d : time.Duration) (now : time.Time) (r : Loc) (t : TxnModel) (resp : Loc)
     (err : GoInterface) (P : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗ zapLoggerOk lg ∗
-      txn.txnRequestIs r t ∗ (∃ rc : EtcdPb.TxnReqC, EtcdPb.txnReqRoC r rc) ∗ P ∗
+      txn.txnRequestIs r t ∗ (∃ rc : EtcdPb.TxnReqC, EtcdPb.txnReqRoC r rc ∗ ⌜EtcdPb.txnReqSize rc < EtcdPb.reqSizeMax⌝) ∗ P ∗
       (⌜resp = null⌝ ∨ txn.txnRespShow resp ∗
         txn.sizeOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnResponse.ty) #resp) P) }}
     (App (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveReadOnlyTxnRequest)) (Val #lg)) (Val #d))

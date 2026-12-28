@@ -13,8 +13,9 @@ model. One line per item, ` | ` between the columns:
 
 Everything but `class` and `reason`, which are written by hand, is computed and checked:
 
-  kind    `package`     a package of etcdmain's Go import closure (`go list -deps`, etc/goose.py's BUILD_TAGS and Go
-                        toolchain, CGO_ENABLED=0, etcd at the pin) that is not in the import closure of the
+  kind    `package`     a package of the deployed program's Go import closure (examples/etcd/dist/server, which imports
+                        etcdmain; `go list -deps` in examples/, etc/goose.py's BUILD_TAGS and Go toolchain, CGO_ENABLED=0,
+                        examples/go.mod's pins) that is not in the import closure of the
                         translation's `PkgInfo` (`pkgImportedPkgs`): the model runs none of its initializer
           `skip`        a variable with an initializer that is a goose `[[skip]]`
           `trusted`     an `init` function or a variable's initializer replaced by a hand-written model
@@ -22,8 +23,9 @@ Everything but `class` and `reason`, which are written by hand, is computed and 
           `names-only`  a variable or `init` function whose initializer the translation leaves unspecified (an `opaque`)
           `unaccounted` a variable or `init` function found in none of these and not in the translation
           The last four are listed for the packages that the start-up work added: those in the model's closure of
-          etcdmain and not in that of the deployment's earlier main (examples/etcd/dist/server). What the earlier
-          main's packages leave out is recorded in their Code/**/*.toml and in etc/tcb-baseline.txt.
+          etcdmain and not in that of the deployment's earlier main (examples/etcd/dist/server's imports but etcdmain,
+          what it was before it imported etcdmain). What the earlier main's packages leave out is recorded in their
+          Code/**/*.toml and in etc/tcb-baseline.txt.
   source  file:line at the pin; for a package, of the first thing it runs, with their number (`_` not counted)
   since   `new`: the package is not in the Go closure of the earlier main; `old`: it is, and was left out there too
 
@@ -59,29 +61,18 @@ MODELS = {"grpc": "google.golang.org/grpc"}  # a directory of models/ whose name
 CODE = ["Code", ".lake/packages/perennial/Perennial/Code", "Net/Code"]
 
 
-def etcd_source():
-    """etcd at the pin: goose.py's checkout if it is there, else a clone of our own."""
-    proj = next(p for p in goose.PROJECTS if p.name == "etcd") if isinstance(goose.PROJECTS, list) \
-        else goose.PROJECTS["etcd"]
-    for d in (".lake/goose/etcd", ".lake/go-src/etcd"):
-        r = subprocess.run(["git", "-C", d, "rev-parse", "HEAD"], capture_output=True, text=True)
-        top = subprocess.run(["git", "-C", d, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
-        if r.stdout.strip() == proj.rev and os.path.realpath(top.stdout.strip()) == os.path.realpath(d):
-            return d
-    d = ".lake/go-src/etcd"
-    os.makedirs(d, exist_ok=True)
-    for c in (["init", "-q"], ["fetch", "-q", "--depth", "1", proj.repo, proj.rev], ["checkout", "-q", "--detach", proj.rev]):
-        subprocess.run(["git", *c], cwd=d, check=True)
-    return d
-
-
 ENV = dict(os.environ, GOTOOLCHAIN=goose.GO_TOOLCHAIN, CGO_ENABLED="0", GOWORK="off", GOFLAGS="", GOOS="linux", GOARCH="amd64")
 
 
 def go_deps(cwd, pkg):
     """import path -> `go list` entry, for the import closure of `pkg`."""
+    return go_deps_many(cwd, [pkg])
+
+
+def go_deps_many(cwd, pkgs):
+    """import path -> `go list` entry, for the import closure of `pkgs`."""
     r = subprocess.run(["go", "list", "-deps", "-tags", ",".join(goose.BUILD_TAGS),
-                        "-json=ImportPath,Dir,GoFiles,Imports,ImportMap", pkg], cwd=cwd, env=ENV, capture_output=True, text=True)
+                        "-json=ImportPath,Dir,GoFiles,Imports,ImportMap", *pkgs], cwd=cwd, env=ENV, capture_output=True, text=True)
     if r.returncode:
         sys.exit("omitted-inits: go list: " + r.stderr[-1500:])
     dec, s, i, res = json.JSONDecoder(), r.stdout, 0, {}
@@ -135,14 +126,19 @@ def runs(deps):
 
 def compute():
     """(kind, package, item) -> (source, since), and package -> the packages of the closure that import it"""
-    deps = go_deps(os.path.join(etcd_source(), "server"), MAIN)
+    # The deployed program (examples/etcd/dist/server) imports etcdmain since the member's choice between our start and etcd's
+    # `main` (plan piece J, 2026-12-28): its Go closure, at examples/go.mod's pins, is what runs. The earlier main is that program
+    # without etcdmain: its other imports, in Go and in the model.
+    deps = go_deps("examples", OLD_MAIN)
     importers = {}
     for p, x in deps.items():
         for q in x.get("Imports") or []:
             importers.setdefault((x.get("ImportMap") or {}).get(q, q), set()).add(p)
-    old = go_deps("examples", OLD_MAIN)
+    rest = [q for q in deps[OLD_MAIN].get("Imports") or [] if q != MAIN]
+    old = {OLD_MAIN} | set(go_deps_many("examples", rest))
     imp = model_imports()
-    model, old_model = closure(imp, lean_name(MAIN)), closure(imp, lean_name(OLD_MAIN))
+    model = closure(imp, lean_name(OLD_MAIN))
+    old_model = {lean_name(OLD_MAIN)}.union(*(closure(imp, q) for q in imp[lean_name(OLD_MAIN)][1] if q != lean_name(MAIN)))
     items, res = runs(deps), {}
     for p in deps:
         its = [i for i in items[p] if i["name"] != "_"]

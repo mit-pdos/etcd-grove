@@ -17,6 +17,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Pkg
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.InitLinked
 public import Proof.google_golang_org.grpc.TracingOff
 public import Proof.runtime.InitEmpty
+public import Spec.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost
 
 @[expose] public section
 
@@ -48,7 +49,8 @@ theorem server_off (g : GoString → IProp GF) (H : GetIsPkgInitProp serverPkg g
 `tracingOff` holds. -/
 theorem member_store [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
-    (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"") (logger : Bool) :
+    (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (hhost : netutil.GetDefaultHost.spec (GF := GF) (hG := hG)) (logger : Bool) :
     ownGoState (∅ : GMap GoString Bool) ∗ prometheus.regsFree (GF := GF) regQs ⊢
       WP (App (Rec BAnon BAnon (if logger then Val #() else
         App (Val (GoInstruction (GoStore go.bool))) (Val (PairV #(globalAddr _root_.Perennial.google_golang_org.grpc.EnableTracing) #false)))) (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.initialize') (Val #())))
@@ -57,7 +59,7 @@ theorem member_store [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   iintro ⟨Hgs, Hreg⟩
   ihave Hown := ownInitializing_of_empty (pkgInitOff grpcFixers (getIsPkgInit (GF := GF))) $$ Hgs
   wp_bind (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.initialize') _)
-  iapply (_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.wp_initialize' hfips hbinlog _ Hs) $$ [$Hown $Hreg]
+  iapply (_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.wp_initialize' hfips hbinlog hhost _ Hs) $$ [$Hown $Hreg]
   inext
   iintro ⟨Hown, #Hps⟩
   ihave #Hg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []

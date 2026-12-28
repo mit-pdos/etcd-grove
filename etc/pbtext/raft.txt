@@ -1,0 +1,3 @@
+# Written by etc/goose.py from project raft's pbtext lists; do not edit.
+root go.etcd.io/raft/v3/raftpb.ConfState
+message raftpb.ConfState
