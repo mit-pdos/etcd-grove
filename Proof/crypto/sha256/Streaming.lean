@@ -31,7 +31,8 @@ variable [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 
 /-- Trust-boundary assumption for Go 1.27.3 crypto/sha256.New in the
 non-BoringCrypto build. New gives an independent digest. Write appends
-the full argument and preserves the caller's bytes. Sum(nil) returns
+the full argument and preserves the caller's bytes. For fewer than
+2^61 accumulated bytes (a 64-bit bit count), Sum(nil) returns
 an owned slice and leaves the accumulator available for more writes.
 See crypto/sha256/sha256.go and crypto/internal/fips140/sha256/sha256.go
 and the Go tests in examples/axiomcx/sha256stream. Only the existing
@@ -47,7 +48,7 @@ axiom streaming :
            (App (Val (λ: "arg1", writeImpl #p "arg1")) (Val #sl))
          {{ RET (PairV #(W64 chunk.length) #GoInterface.nil);
             sl ↦*{dq} chunk ∗ state ⟨receiver, #p⟩ (ws ++ chunk) }}) ∗
-       (□ ∀ ws : List w8,
+       (□ ∀ (ws : List w8) (_ : ws.length < 2 ^ 61),
          {{ state ⟨receiver, #p⟩ ws }}
            (App (Val (λ: "arg1", sumImpl #p "arg1")) (Val #slice.nil))
          {{ (sl : GoSlice), RET #sl; sl ↦* digest ws ∗ state ⟨receiver, #p⟩ ws }}) }}
