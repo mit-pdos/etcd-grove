@@ -1,5 +1,9 @@
 # `context.madeCancelCtx` as a definition: the three axioms whose meaning moves (2026-12-28)
 
+(Later on 2026-12-28: `v3rpc.wp_WithTimeout_weak` is a theorem, `v3rpc.wp_WithTimeout_srv`, over Perennial's
+`wp_WithTimeoutX`, which closes point 3 below; `madeCancelCtx` is that model's `isCancelCtxOfX` with its errors
+hidden, and `MadeCancelCtxAlloc.lean` is gone: Perennial's `cancelCtx_allocX`.)
+
 `93405ceaec2` replaces the opaque `context.madeCancelCtxRaw` and the axiom
 `context.madeCancelCtx_of_isCancelCtx` by a definition (`Proof/context/MadeCancelCtx.lean`): the lock
 invariant of `c.mu`, the invariant of the cells `done` and `err`, and `isClosedchanInit`, for some errors

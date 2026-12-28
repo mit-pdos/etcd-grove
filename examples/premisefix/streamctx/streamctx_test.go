@@ -32,7 +32,7 @@
 //     cancelled when it is called, Err() is called (on the caller's goroutine) and a *url.Error is
 //     returned.
 //   - T-h/T-j (TestWithTimeoutWeak, TestNoLeaderTyped, TestRenewHTTPWeakChild): context.WithTimeout
-//     over etcd's wrapper (v3rpc.wp_WithTimeout_weak): the child stores ErrGRPCNoLeader when the
+//     over etcd's wrapper (v3rpc.wp_WithTimeout_srv): the child stores ErrGRPCNoLeader when the
 //     wrapper was already cancelled, else registers with the wrapper's embedded *cancelCtx; RenewHTTP
 //     over the child (v3rpc.ctxDoneErr) returns, live and done. What ctxDoneErr must exclude:
 //     TestRenewHTTPValuePanics (T-h0, a Value panic at httptrace's key), TestRenewHTTPNilCancelCtxPanics
@@ -40,9 +40,9 @@
 //     TestRenewHTTPAfterFuncPanics (T-j, no *cancelCtx found and a panicking AfterFunc: hence
 //     ctxDoneErr keeps #HParentCC).
 //   - T-k (TestRunCtxChain, TestRunCtxChainUnary, TestCauseCancellable): context.Cause of grpc's run
-//     context, once the call ends, is a context error (grpcRunCtx's v3rpc.ctxCauseOk); of etcd's
+//     context, once the call ends, is a context error (grpcRunCtx's v3rpc.ctxStdCause); of etcd's
 //     wrapper and of WithTimeout/WithCancelCause/WithValue children of it, nil, a context error or
-//     ErrGRPCNoLeader at every point (v3rpc.ctxCauseOk_cancellable, wp_WithTimeout_weak's post).
+//     ErrGRPCNoLeader at every point (proved: v3rpc.ctxCauseOk_cc, v3rpc.wp_WithTimeout_srv's post).
 //     TestRenewHTTPCausePanics: what ctxCauseOk excludes (a WithDeadlineCause cause).
 package streamctx
 
@@ -939,7 +939,7 @@ func registered(w *cancellableContext) int {
 }
 
 // TestRenewHTTPWeakChild (T-j): RenewHTTP over the child context.WithTimeout makes of etcd's wrapper
-// (directly, and under a WithValue): what v3rpc.wp_WithTimeout_weak gives (ctxChildErr, so ctxDoneErr)
+// (directly, and under a WithValue): what v3rpc.wp_WithTimeout_srv gives (ctxChildErr, so ctxDoneErr)
 // and RenewHTTP.spec takes. Live, it returns the TTL; with the wrapper already cancelled with
 // ErrGRPCNoLeader (the child's *cancelCtx stores ErrGRPCNoLeader, not a context error), and with the
 // wrapper cancelled after the child was made (registered), it returns an error; it never panics.
@@ -1037,7 +1037,7 @@ func TestRenewHTTPCausePanics(t *testing.T) {
 }
 
 // checkCauseAfter: once the call has ended, the handler's context is done and context.Cause of it
-// is a context error (Addendum T-k, grpcRunCtx's v3rpc.ctxCauseOk).
+// is a context error (Addendum T-k, grpcRunCtx's v3rpc.ctxStdCause).
 func checkCauseAfter(t *testing.T, name string, ctx context.Context) {
 	t.Helper()
 	select {

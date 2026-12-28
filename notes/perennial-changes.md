@@ -1116,9 +1116,9 @@ trusted-model change, for the user). Proposed: `time.Until.spec` beside `Since`'
     `RET #false; l ↦ v` (needs a no-match triple in Perennial);
   - `context.WithCancelValCtx`: unchanged (`propagateCancel`'s goroutine branch);
     `context.madeCancelCtx_of_isCancelCtx` is a theorem since 2026-12-28 (`madeCancelCtx` defined:
-    Perennial's `isCancelCtxOfA` with the stored errors a hidden parameter);
+    Perennial's `isCancelCtxOfX` with the stored errors `X` hidden);
     known limitation (2026-11-26): a `reflect.New` zero `cancelCtx` counts as made by `context`
-    (`reflect.New.spec` with `reflNew_pointsto` gives its points-tos, hence `isCancelCtxOfA`); sound because
+    (`reflect.New.spec` with `reflNew_pointsto` gives its points-tos, hence `isCancelCtxOfX`); sound because
     no consumer reads its `Context` field (`madeCancelCtx`'s docstring lists them;
     `notes/axiom-review/madecancelctx-per-index.md`);
   - `fmt.SprintfSlice`, `fmt.ErrorfSlice` (`[]Decision`, a slice of structs: `printValue`, stuck by
@@ -1974,14 +1974,11 @@ every branch, `default` included); not yet reported upstream.
   `WithTimeout` over a parent at `E` giving a child at `E ∨ isCtxErr`, and a `Value` clause that
   speaks of the found `*cancelCtx` at `E`.
 - **Needed by.** `LeaseRenew`'s `WithTimeout` over the keep-alive stream's context (k8s 7f-4).
-- **Workaround here.** The trust-boundary axiom `v3rpc.wp_WithTimeout_weak` (Addendum T-h of
-  `notes/k8s-7f4-freeze.md`; written in Addendum T-j,
-  `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/WithTimeoutWeak.lean`), to delete when this
-  lands (its uses then follow from the general `WithTimeout` at `E := isCtxErr ∨ noLeaderErr`); with
-  it the local definition `context.madeCancelCtx` (`Proof/context/MadeCancelCtx.lean`; an opaque with a
-  trusted law until 2026-12-28), which `v3rpc.ctxDoneErr`'s `Value`/parent-cancel clauses then
-  state as the general model's `*cancelCtx` at `E`.
-- **Status.** Proposed (decided by etcd-grove-81, 2026-11-13); not started.
+- **Here.** `v3rpc.wp_WithTimeout_srv` and `v3rpc.wp_WithTimeout_background` (`WithTimeoutWeak.lean`) and
+  `v3rpc.ctxCauseOk_cc` (`CancellableLaws.lean`) are theorems over it; until 2026-12-28 they were the axioms
+  `v3rpc.wp_WithTimeout_weak` and `v3rpc.ctxCauseOk_cancellable`, and `v3rpc.ctxCauseOk` an opaque.
+- **Status.** Written (2026-12-28), not landed: Perennial branch `ctx-errs/2026-12-28` (`4d42e7ae5`), with the
+  errors and the causes a parameter (`CtxErrs`, `isParentX`, `isContextX`).
 
 ### Fatal runtime errors are not in the model: `netpollinit` on file-descriptor exhaustion (2026-11-07, the review of `os-init-lean`)
 

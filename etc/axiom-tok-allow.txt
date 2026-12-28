@@ -80,7 +80,6 @@ trunc Perennial.EtcdGrove.grpc_prometheus.ServerMetrics.StreamServerInterceptor.
 trunc Perennial.EtcdGrove.snap.NewMessage.implOk
 trunc Perennial.EtcdGrove.traceutil.Tracer.Start.implOk
 trunc Perennial.EtcdGrove.tracing.Start.implOk
-trunc Perennial.EtcdGrove.v3rpc.wp_WithTimeout_weak
 
 # --- k8s 7f-4 Revision 1, T-e' (2026-11-12; for etcd-grove-81's re-review, notes/k8s-7f4-freeze.md, "Revision 1") ---
 # `isReqAuth`'s triples take `auth.ctxDoneAny ctx` (Proof/go_etcd_io/etcd/server/v3/auth/CtxDone.lean), whose `Done()` post is
@@ -90,7 +89,6 @@ entry Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.implOk_peerProto 7:sDoneAny
 
 # --- k8s 7f-4, T-f' (the weak context's `Err` pays a level token; decided by etcd-grove-81, 2026-11-12) ---
 entry Perennial.EtcdGrove.traceutil.Tracer.Start.implOk 2:L:v3rpc.ctxErrLvl:handedtoacallback4/supplieddirectly2  the post's `□ (srvCtxWeak ctx cd -∗ srvCtxWeak ctx' cd)`: `ctx'`'s `Err` methods take the token and hand it to `ctx`'s (`ContextWithSpan` is a `WithValue`, whose `Err` delegates; or `ctx' = ctx`): the two supplied are the new handle's parameters, passed through, none minted; and `Start` never calls `ctx.Err()` (otel's noop and sdk@v1.47.0 tracers: the sdk's `ctx.Err` uses are in the span processors' Shutdown/ForceFlush, on their own contexts), so the premise's handle needs no token
-entry Perennial.EtcdGrove.v3rpc.wp_WithTimeout_weak 2:L:v3rpc.ctxErrLvl:handedtoacallback2/supplieddirectly1  (k8s 7f-4, T-j/T-k) the one supplied is the caller's own `levelTok v3rpc.ctxErrLvl`, taken in the premise and returned in the post (lent for the parent's `Err()` calls in `propagateCancel`/`Cause`, on the caller's goroutine); the two handed to a callback are `srvCtxWeak parent pd`'s `#HErr`/`#HErrDone` parameters (the premise's handle), none minted; the child's `ctxChildErr` `Err` takes no token
 
 # The ratchet's exception (bbolt S1, 2026-11-17; for the coordinator's review): the backend's bbolt
 # predicates (`ownDB`, `txLive`, `isDB`, ... in `InvBbolt.lean`) are no longer opaque axioms but `onFs` of
