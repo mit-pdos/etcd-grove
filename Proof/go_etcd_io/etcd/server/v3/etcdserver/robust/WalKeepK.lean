@@ -69,14 +69,14 @@ theorem readCmt_of_walOk {σ : StorContents} {C : List LogEntry} (h : Skel.Model
   exact this
 
 /-- (C9) The fresh read-back is committed in any log. -/
-theorem readCmt_walFresh (l : List LogEntry) : ReadCmt walFresh l := by
+theorem readCmt_walFresh (l : List LogEntry) : ReadCmt EtcdGrove.walFresh l := by
   refine ⟨Nat.le_refl _, ?_, fun i hi hic => ?_⟩ <;>
-    simp [walFresh, StorContents.b, StorContents.commit] at * <;> omega
+    simp [EtcdGrove.walFresh, StorContents.b, StorContents.commit] at * <;> omega
 
 /-- The fresh read-back is `walOk` at any committed log. -/
-theorem walOk_walFresh (C : List LogEntry) : Skel.Model.walOk skelP C (rsOf walFresh) := by
+theorem walOk_walFresh (C : List LogEntry) : Skel.Model.walOk skelP C (rsOf EtcdGrove.walFresh) := by
   refine ⟨?_, ?_, .inl ?_, fun k hk hkc => ?_⟩ <;>
-    simp_all [rsOf, walFresh, StorContents.b, StorContents.commit]
+    simp_all [rsOf, EtcdGrove.walFresh, StorContents.b, StorContents.commit]
 
 end pure
 

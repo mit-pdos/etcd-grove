@@ -192,7 +192,7 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proofOne
     _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join
     cfg.InitialPeerURLsMap' m urls (by omega) Hplain Hbytes) $$ [] as %s %Hs
   try (· iframe #)
-  rw [show decide (s = ([] : GoString)) = false from decide_eq_false (Hs Hsum Hpos)]
+  rw [show decide (s = ([] : GoString)) = false from decide_eq_false (Hs.1 Hsum Hpos)]
   try wp_auto
   iapply HΦ
   itrivial
