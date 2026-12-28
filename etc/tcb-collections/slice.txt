@@ -24,7 +24,7 @@ axiom pbPutRequestT_reg 3712289332428228597
 axiom pbPutResponseT_reg 5264055414405486900
 axiom pbRangeRequestT_reg 510104307286044570
 axiom pbRangeResponseT_reg 10098669835461710559
-axiom pbTxnRequestT_reg 12275552820714847015
+axiom pbTxnRequestT_reg 13056246258395808419
 axiom pbTxnResponseT_reg 17275162431380741825
 axiom prometheus.HistogramVec.WithLabelValues.implOk 4884540708356933568
 axiom prometheus.histogram.Observe.implOk 8873696383730110657
@@ -33,7 +33,7 @@ axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom traceutil.Tracer.Start.implOk 11191671843057153175
-axiom txnRequestStringer.String.implOk 17183722847840100639
+axiom txnRequestStringer.String.implOk 1764667827240175163
 axiom zap.Stack.implOk 2905345365510728914
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
