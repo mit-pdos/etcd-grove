@@ -431,6 +431,7 @@ done
 # refuses a type that has the prefix), pbgenrand's tests of that refusal and of the methods, embedcheck
 # and the S1 vectors' test (which name it in comments)
 if git grep -n -E '\bPbModel\w*|\bpbmodel(codec|atomic)\b' -- '*.go' ':!*pbmodel_gen.go' ':!*pbmodel_gen_test.go' \
+     ':!models/pbtexttest/pbtexttest.go' ':!models/pbtext/pbtext.go' \
      ':!models/protobuf-go/' ':!models/internal/pbmodeltest/' ':!models/internal/pbgenrand/cache_test.go' \
      ':!models/pbdesc/pbdesc.go' ':!models/internal/pbgenrand/orders_test.go' \
      ':!models/internal/pbgenrand/pbgenrand_test.go' ':!examples/models/pbetcd/embedcheck/main.go' \
@@ -513,6 +514,10 @@ done
 (cd models && export GOTOOLCHAIN=go1.27.3 && GOWORK=off gotest -tags pbmodel ./internal/pbdifftest/... &&
   GOWORK=off gotest -race -tags pbmodel -run 'TestCache|TestPbModelConcurrent' ./internal/pbgenrand/ \
     ./internal/pbdifftest/...) >> "$tmp/nm.log" 2>&1 || nmfail './internal/pbdifftest/...'
+# pbgen's text mode (models/protobuf/pbgen_text.py): its encoder against prototext, and its test library's
+# own tests (its random schemas run in pbgenrand above, etcd's types in pbmodel_forks.py below)
+(cd models && GOTOOLCHAIN=go1.27.3 GOWORK=off gotest -tags pbtextchoose ./pbtext ./pbtexttest) \
+  >> "$tmp/nm.log" 2>&1 || nmfail 'models pbtext, pbtexttest'
 GOTOOLCHAIN=go1.27.3 models/internal/pbmodeltest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'GOTOOLCHAIN=go1.27.3 models/internal/pbmodeltest/run.sh'
 GOTOOLCHAIN=go1.27.3 models/internal/pbv1test/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'GOTOOLCHAIN=go1.27.3 models/internal/pbv1test/run.sh'
 GOTOOLCHAIN=go1.27.3 python3 examples/models/pbetcd/pbmodel_forks.py >> "$tmp/nm.log" 2>&1 || nmfail 'GOTOOLCHAIN=go1.27.3 python3 examples/models/pbetcd/pbmodel_forks.py'

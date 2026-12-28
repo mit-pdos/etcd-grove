@@ -47,7 +47,7 @@ STD_SPLICED = ["go/token", "hash/crc32", "internal/godebug", "net", "os", "sysca
 # The same, of this repository's packages: the model's directory -> the package's.
 OWN_SPLICED = {"github.com/mit-pdos/etcd-grove/examples/lib/durable": "examples/lib/durable"}
 # No model of a real package: our codec helpers, schema dumps, tests and tools.
-NO_MODEL = ["jsoncodec", "jsondesc", "pbcodec", "pbdesc", "rpcdesc", "internal"]
+NO_MODEL = ["jsoncodec", "jsondesc", "pbcodec", "pbdesc", "pbtext", "pbtexttest", "rpcdesc", "internal"]
 
 
 def pairs():
