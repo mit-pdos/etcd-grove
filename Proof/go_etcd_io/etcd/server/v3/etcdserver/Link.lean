@@ -320,6 +320,7 @@ public import Proof.bytes.NewReader
 public import Proof.github_com.jonboulle.clockwork.NewRealClock
 public import Proof.github_com.jonboulle.clockwork.realClock__After
 public import Proof.github_com.jonboulle.clockwork.realClock__Now
+public import Proof.github_com.jonboulle.clockwork.realClock__Sleep
 public import Proof.go_etcd_io.etcd.server.v3.config.CheckDuplicateURL
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__BackendPath
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__BootstrapTimeoutEffective
@@ -4823,9 +4824,13 @@ theorem clockwork.realClock.wp_After [ExtSemantics clockExt] [ClockSemOk] [HasEx
     clockwork.realClock.After.spec (GF := GF) (hG := hG) :=
   clockwork.realClock.After.wp_proof _root_.Perennial.time.wp_After
 
+theorem clockwork.realClock.wp_Sleep :
+    clockwork.realClock.Sleep.spec (GF := GF) (hG := hG) :=
+  clockwork.realClock.Sleep.wp_proof _root_.Perennial.time.wp_Sleep
+
 theorem clockwork.wp_NewRealClock [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     clockwork.NewRealClock.spec (GF := GF) (hG := hG) :=
-  clockwork.NewRealClock.wp_proof clockwork.realClock.wp_Now clockwork.realClock.wp_After
+  clockwork.NewRealClock.wp_proof clockwork.realClock.wp_Now clockwork.realClock.wp_After clockwork.realClock.wp_Sleep
 
 theorem config.wp_CheckDuplicateURL :
     config.CheckDuplicateURL.spec (GF := GF) (hG := hG) :=

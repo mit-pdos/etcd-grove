@@ -135,7 +135,9 @@ theorem chanCtx_watch (wp_Done : wait.channelContext.Done.spec (GF := GF) (hG :=
     · iexact Pw
     inext
     iintro -
-    iapply HΦ $$ HD
+    iapply HΦ
+    unfold context.doneOrNil
+    iright; iexists γs; iexact HD
   isplitr
   · iintro %cl !> %Φ Hcl HΦ
     iapply (wp_Err sc γs γi iprop(True) cl) $$ [Hcl]
