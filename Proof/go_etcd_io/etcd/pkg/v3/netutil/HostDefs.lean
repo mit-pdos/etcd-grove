@@ -1,7 +1,7 @@
 /-
 **A canonical dotted-IPv4 `host:port`** (m1-adv, 2026-12-12; pure, decidable; ledger 2026-12-12 "adv:
 `netutil.normalizeHost`'s axiom narrowed to canonical dotted-IPv4 hosts"): the hosts on which `normalizeHost`'s
-trust-boundary axiom claims `normalizeHost(h) = h` (`netutil.ipv4HostPort`), and that they are hosts of `http.urlHostOk`'s
+spec (an axiom until 2026-12-28) says `normalizeHost(h) = h` (`netutil.ipv4HostPort`), and that they are hosts of `http.urlHostOk`'s
 grammar (`netutil.ipv4HostPort_urlHostOk`). The parse is the net extension's (`Net.splitBy`, `Net.decNat`: the pieces of
 `Net.parseAddr`, D20), without its address ranges. With the facts about `Net.splitBy` and `Net.decNat` it needs (until
 2026-12-12 in `examples/etcd/dist/AddrPlain.lean`, as `etcd_dist.*`). Lean-first.
@@ -182,8 +182,8 @@ instance (host : GoString) : Decidable (ipv4Host host) := by
 /-- **A canonical dotted-IPv4 `host:port`** (I-B: "a member advertises a canonical dotted-IPv4 host:port", what
 `examples/etcd/dist`'s members check with `scw.AddrOk`, `Net.addrOk`; m1-adv, 2026-12-12, coordinator-E #92): exactly
 one `:` (58), before it a canonical dotted IPv4 address (`ipv4Host`: four decimal octets at most `255` without leading
-zeros, joined by `.`), after it a non-empty port of decimal digits. The hosts of `normalizeHost`'s trust-boundary
-axiom (`netutil.normalizeHost.spec`): on them `normalizeHost` takes `net.ParseIP`'s IPv4 branch and `IP.String()`
+zeros, joined by `.`), after it a non-empty port of decimal digits. The hosts of `normalizeHost`'s
+spec (`netutil.normalizeHost.spec`): on them `normalizeHost` takes `net.ParseIP`'s IPv4 branch and `IP.String()`
 prints the host again. A host of `http.urlHostOk`'s grammar (`ipv4HostPort_urlHostOk`); `decide` checks a literal. -/
 def ipv4HostPort (h : GoString) : Prop :=
   match Net.splitBy 58 h [] with

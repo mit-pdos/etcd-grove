@@ -29,14 +29,15 @@ theorem parseIP.wp_proof
   intro s hs
   wp_start as -
   wp_auto
-  wp_apply wp_ParseAddr s hs as %a #Ha
+  wp_apply wp_ParseAddr s hs as %a %b ⟨#Ha, %hb⟩
   try wp_auto
-  wp_apply wp_Zone a $$ [$Ha]
+  ihave #Hv := net.netip.isAddr4_isV4 b a $$ Ha
+  wp_apply wp_Zone a $$ [$Hv]
   try wp_auto
-  wp_apply wp_As16 a as %x -
+  wp_apply wp_As16 b a $$ [$Ha]
   try wp_auto
   iapply HΦ
-  itrivial
+  ipureintro; exact hb
 
 end proof
 

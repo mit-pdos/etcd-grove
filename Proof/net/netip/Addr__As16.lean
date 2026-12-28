@@ -13,8 +13,11 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [sem : go.Se
 variable [package_sem' : net.netip.Assumptions]
 
 theorem Addr.As16.wp_proof : Addr.As16.spec (GF := GF) (hG := hG) := by
-  intro a
-  wp_start as -
+  intro b a
+  wp_start as #Ha
+  unfold isAddr4
+  icases Ha with ⟨%p, -, -, %ha⟩
+  subst ha
   wp_auto
   have hz : _root_.Perennial.zero_val (GoArray w8 16) =
     array.mk 16 (List.replicate 8 (0 : w8) ++ List.replicate 8 (0 : w8)) := rfl
@@ -38,9 +41,10 @@ theorem Addr.As16.wp_proof : Addr.As16.spec (GF := GF) (hG := hG) := by
   ihave H1 := array_of_slice _ _ _ _ (by decide) $$ H1
   ihave H2 := array_of_slice _ _ _ _ (by decide) $$ H2
   rw [h8]
-  ihave a16 := (array16_split a16_ptr (u64Le a.addr'.hi').reverse (u64Le a.addr'.lo').reverse
+  ihave a16 := (array16_split a16_ptr (u64Le (W64 0)).reverse (u64Le b.lo).reverse
       (by rw [List.length_reverse, u64Le_length])).2 $$ [H1 H2]
   · iframe H1 H2
+  rw [V4.in6_u64]
   wp_auto
   iapply HΦ
   itrivial

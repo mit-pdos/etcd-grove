@@ -1,5 +1,5 @@
 /-
-`(Addr).As16()` (`net/netip/netip.go`): some 16 bytes (nothing reads which).
+`(Addr).As16()` (`net/netip/netip.go`): of an IPv4 address, its 16-byte form `::ffff:b` (`V4.in6`).
 (real start-up, 2026-12-24)
 -/
 module
@@ -16,10 +16,10 @@ variable [package_sem' : net.netip.Assumptions]
 
 /-- See the file header. -/
 abbrev Addr.As16.spec : Prop :=
-  ∀ (a : Addr),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.net.netip }}
+  ∀ (b : V4) (a : Addr),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.net.netip ∗ isAddr4 b a }}
     (App (Val (a @!! Addr.ty @!! go!"As16")) (Val #()))
-  {{ (x : GoArray w8 16), RET #x; True }}
+  {{ RET #(array.mk 16 b.in6 : GoArray w8 16); True }}
 
 end net.netip
 end Perennial

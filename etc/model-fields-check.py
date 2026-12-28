@@ -43,7 +43,7 @@ ALLOW = os.path.join(ROOT, "etc", "model-fields-allow.txt")
 KINDS = ("exported", "private", "added")
 
 # Files spliced into a real standard-library package by goose (a Code/<pkg>.toml's [model] table).
-STD_SPLICED = ["go/token", "hash/crc32", "internal/godebug", "net", "os", "syscall"]
+STD_SPLICED = ["go/token", "hash/crc32", "internal/godebug", "net", "net/netip", "os", "syscall"]
 # The same, of this repository's packages: the model's directory -> the package's.
 OWN_SPLICED = {"github.com/mit-pdos/etcd-grove/examples/lib/durable": "examples/lib/durable"}
 # No model of a real package: our codec helpers, schema dumps, tests and tools.
