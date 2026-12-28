@@ -26,17 +26,17 @@ namespace EtcdGrove
 namespace k8s_dist
 
 /-- **`k8s_robust`, over both of a member's arms** (see the file header; mainarm, 2026-12-28, plan piece J): each member runs
-`MainLogger` or etcd's own `main` at random (`server.MainDeploymentLogger`), so the cluster start takes the two open laws
-`etcd_dist.etcd_safe_of_mainLaws` takes for a deployment without Maintenance clients (a k8s cluster has none). `k8s_robust` is
-this theorem once they are proved. -/
-theorem k8s_robust_of_mainLaws (hhost : netutil.GetDefaultHost.law) (hMO : etcd_dist.Skel.Stage1.distMainOpen.law) :
+`MainLogger` or etcd's own `main` at random (`server.MainDeploymentLogger`); etcd's `main` is linked (`etcd_dist.Skel.Stage1.distMainArm_law_holds`,
+a k8s cluster has no Maintenance client), and the one open law is `etcd_dist.etcd_safe_of_hostLaw`'s. `k8s_robust` is this theorem at the
+law's proof. -/
+theorem k8s_robust_of_hostLaw (hhost : netutil.GetDefaultHost.law) :
     k8s_robust.spec :=
   k8s_robust_of_law hhost (fun d Hd boot Hbf Henv Hfips Hmux _ _ Hrb =>
     -- (#99 gate (C)) the #99 premises, proved
     etcd_dist.clusterStartDCC_none d Hd boot Hbf Henv Hfips Hmux Hrb etcd_dist.Skel.corruptLinksAtD hhost
-      (etcd_dist.Skel.Stage1.distMainArm_law_of_open hMO))
+      etcd_dist.Skel.Stage1.distMainArm_law_holds)
 
-#print axioms k8s_robust_of_mainLaws
+#print axioms k8s_robust_of_hostLaw
 
 section nocrash
 open Robustness
@@ -51,13 +51,13 @@ theorem k8s_safe_nocrash_of_crash (h : k8s_robust.spec) : k8s_robust_nocrash.spe
   rw [machines_eq_split]
   exact (h d boot Hbf Henv σs σo σn g Hσs Hσo Hσn HEnv Hbinlog Hfips Hmux).all_stable
 
-/-- **`k8s_safe_nocrash` over both of a member's arms**: from `k8s_robust_of_mainLaws`, with no no-crash proof of etcd's own `main`
-(`etcd_dist.server.distEtcdMainNC.law`). `k8s_safe_nocrash` is this theorem once the laws are proved. -/
-theorem k8s_safe_nocrash_of_mainLaws (hhost : netutil.GetDefaultHost.law) (hMO : etcd_dist.Skel.Stage1.distMainOpen.law) :
+/-- **`k8s_safe_nocrash` over both of a member's arms**: from `k8s_robust_of_hostLaw`, with no no-crash proof of etcd's own `main`
+(`etcd_dist.server.distEtcdMainNC.law`; zeldovich, #102 8144704332). `k8s_safe_nocrash` is this theorem at the law's proof. -/
+theorem k8s_safe_nocrash_of_hostLaw (hhost : netutil.GetDefaultHost.law) :
     k8s_robust_nocrash.spec :=
-  k8s_safe_nocrash_of_crash (k8s_robust_of_mainLaws hhost hMO)
+  k8s_safe_nocrash_of_crash (k8s_robust_of_hostLaw hhost)
 
-#print axioms k8s_safe_nocrash_of_mainLaws
+#print axioms k8s_safe_nocrash_of_hostLaw
 
 end nocrash
 

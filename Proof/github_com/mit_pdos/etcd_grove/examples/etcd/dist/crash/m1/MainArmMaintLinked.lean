@@ -1,8 +1,6 @@
-/- **The second arm at the members of a deployment with Maintenance or snapshot clients** (mainarm, 2026-12-28; plan piece J;
-Lean-first). `distMainArmMaint.law` (`MaintClusterLinked.lean`) and `distMainArmSnap.law` (`MaintSnapshotClusterLinked.lean`) from the open
-inputs of etcd's own `main` at those members' addresses (`distMainOpenMaint.law`, `distMainOpenSnap.law`), by `Skel.Stage1.etcdMainArm_of`
-(`EtcdMainArmLinked.lean`), which holds at any address: `Stage1.EtcdMainOpen` there for a member without a health address (a member with one
-never runs etcd's `main`), as `Skel.Stage1.distMainOpen.law` at the plain address. Linking tier. -/
+/- **The second arm at the members of a deployment with Maintenance clients** (mainarm, 2026-12-28; plan piece J; Lean-first).
+`distMainArmMaint.law` (`MaintClusterLinked.lean`) by `Skel.Stage1.etcdMainArm_of` (`EtcdMainArmLinked.lean`). (The snapshot clients' arm,
+`distMainArmSnap.law`, stays open: `MaintSnapshotClusterLinked.lean`.) Linking tier. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.EtcdMainArmLinked
@@ -25,44 +23,14 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
   etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   etcdFsSemOk GooseGlobalGS.gooseInvGS
 
-/-- **The second arm's open inputs at the members of a deployment with Maintenance clients**: `Skel.Stage1.distMainOpen.law` at the
-address `clusterStartDCC_maint` gives them. -/
-abbrev distMainOpenMaint.law : Prop :=
-  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions],
-      letI := etcdNetExtsCrashInterpD4b
-      ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (input d : Deployment) (bl : List LogEntry) (c : ClusterNames) (i : Nat)
-        (lm : lease.Mode) (kf : w64 → Option GName), d.WellFormed → leaseModeOk d lm → Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm →
-        (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).health = go!"" →
-          ∃ pub, Skel.Stage1.EtcdMainOpen c d bl i
-            (withHealth d kf (maintAddrAt (GF := etcdDistGF) kf) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))) lm pub
-
-theorem distMainArmMaint_law_of_open (hO : distMainOpenMaint.law) : distMainArmMaint.law := by
-  intro _ _ _ _ G π input d bl c i lm kf Hd hcret hb Henv hlx hprefix hs Hfips
-  by_cases hh : (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).health = go!""
-  · obtain ⟨pub, hOp⟩ := hO input d bl c i lm kf Hd hlx hs hh
-    exact ⟨Skel.Stage1.etcdMainArm_of c d bl i (d.withClientPlan input) _ Hd hcret hb Henv hlx hprefix hs Hfips pub (fun _ => hOp)⟩
-  · exact ⟨Skel.Stage1.etcdMainArm_of c d bl i (d.withClientPlan input) _ Hd hcret hb Henv hlx hprefix hs Hfips false (fun h => absurd h hh)⟩
-
-/-- **The second arm's open inputs at the members of a deployment with snapshot clients**: at the address
-`clusterStartDCC_maint_snapshot` gives them. (Its members' snapshot readiness is `X04.backupAt`'s, where `Stage1.etcdMain_linked`'s rows
-have `server.liveDfAt`: the laws must give the snapshot clients' address from these rows.) -/
-abbrev distMainOpenSnap.law : Prop :=
-  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions],
-      letI := etcdNetExtsCrashInterpD4b
-      ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (input d : Deployment) (bl : List LogEntry) (c : ClusterNames) (i : Nat)
-        (lm : lease.Mode) (kf : w64 → Option GName) (digest : List w8 → List w8), d.WellFormed → leaseModeOk d lm → Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm →
-        (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).health = go!"" →
-          ∃ pub, Skel.Stage1.EtcdMainOpen c d bl i
-            (withHealth d kf (fun c a mid => snapshotAddrAt (G := G) kf c a mid digest) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))) lm pub
-
-theorem distMainArmSnap_law_of_open (hO : distMainOpenSnap.law) : distMainArmSnap.law := by
-  intro _ _ _ _ G π input d bl c i lm kf digest Hd hcret hb Henv hlx hprefix hs Hfips
-  by_cases hh : (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).health = go!""
-  · obtain ⟨pub, hOp⟩ := hO input d bl c i lm kf digest Hd hlx hs hh
-    exact ⟨Skel.Stage1.etcdMainArm_of c d bl i (d.withClientPlan input) _ Hd hcret hb Henv hlx hprefix hs Hfips pub (fun _ => hOp)⟩
-  · exact ⟨Skel.Stage1.etcdMainArm_of c d bl i (d.withClientPlan input) _ Hd hcret hb Henv hlx hprefix hs Hfips false (fun h => absurd h hh)⟩
+/-- **`distMainArmMaint.law`**: `Skel.Stage1.etcdMainArm_of` at each member, at its KV floor `kf mid` and the table of `maintAddrAt`
+(`Skel.Stage1.servedAs_maint`, `Skel.Stage1.addr_maint`). -/
+theorem distMainArmMaint_law_holds : distMainArmMaint.law := by
+  intro _ _ _ _ G π input d bl c i lm kf Hd ha hcret hb Henv hlx hprefix hs Hfips Hmux
+  exact ⟨Skel.Stage1.etcdMainArm_of c d bl i (d.withClientPlan input) _ ⟨Hd, hcret, hb, Henv, hlx, hprefix, hs, Hfips, Hmux⟩
+    (kf (memberIdD d i)) false (Skel.Stage1.maintSvc c d i kf)
+    (fun L ht => Skel.Stage1.servedAs_maint c d bl i Henv hs L ht (by unfold etcdSteps at hb; omega) ha kf)
+    (Skel.Stage1.addr_maint c d i kf)⟩
 
 end Perennial.EtcdGrove.etcd_dist
 

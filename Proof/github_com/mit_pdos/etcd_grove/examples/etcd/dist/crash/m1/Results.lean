@@ -71,24 +71,22 @@ private theorem directSafe (hhost : netutil.GetDefaultHost.law) (hEM : Skel.dist
     · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp etcdDistGF)) (fun _ _ _ => BI.true_intro))
       iempintro
 
-/-- **`etcd_robust.direct` over both of a member's arms** (mainarm): `directSafe` from the open laws `etcd_safe_of_mainLaws` takes, for
-the no-crash theorems of a deployment without a read proxy (kvremote's `etcd_kv_safe_nocrash`, through `RobustWithAssumption.all_stable`). -/
-theorem etcd_direct_of_mainLaws (hhost : netutil.GetDefaultHost.law) (hMO : Skel.Stage1.distMainOpen.law)
-    (hMOm : distMainOpenMaint.law) : etcd_robust.direct :=
-  directSafe hhost (Skel.Stage1.distMainArm_law_of_open hMO) (distMainArmMaint_law_of_open hMOm)
+/-- **`etcd_robust.direct` over both of a member's arms** (mainarm): `directSafe` with both arms' laws proved, from the one open law
+`etcd_safe_of_hostLaw` takes, for the no-crash theorems of a deployment without a read proxy (kvremote's `etcd_kv_safe_nocrash`, through
+`RobustWithAssumption.all_stable`). -/
+theorem etcd_direct_of_hostLaw (hhost : netutil.GetDefaultHost.law) : etcd_robust.direct :=
+  directSafe hhost Skel.Stage1.distMainArm_law_holds distMainArmMaint_law_holds
 
 /-- Optional routing only changes the stable machines. Each selected
     client still serves its slot in the same checked KV history.
 
 (mainarm, 2026-12-28; plan piece J) Over both of a member's arms (`server.MainDeploymentLogger`: `MainLogger` or etcd's own
-`main`, at random), from three open laws: `netutil.GetDefaultHost.law` (`embed`'s initializer, now the server's; names-only),
-`Skel.Stage1.distMainOpen.law` (etcd's `main` at the members of a deployment without Maintenance clients: `etcdmain.MainLaws` and
-the rest, `EtcdMainArmLinked.lean`) and `distMainOpenMaint.law` (the same at the members of one with them, `MainArmMaintLinked.lean`).
-`etcd_safe` is this theorem once they are proved (`notes/real-startup-plan.md` section 5, piece J). -/
-theorem etcd_safe_of_mainLaws (hhost : netutil.GetDefaultHost.law) (hMO : Skel.Stage1.distMainOpen.law)
-    (hMOm : distMainOpenMaint.law) : etcd_robust.spec := by
-  have hEM : Skel.distMainArm.law := Skel.Stage1.distMainArm_law_of_open hMO
-  have hEMm : distMainArmMaint.law := distMainArmMaint_law_of_open hMOm
+`main`, at random): etcd's `main` is linked at every member without a health address (`Skel.Stage1.distMainArm_law_holds`,
+`distMainArmMaint_law_holds`), and one law is open, `netutil.GetDefaultHost.law` (`embed`'s initializer, now run by the server's;
+translated names-only). `etcd_safe` is this theorem at that law's proof. -/
+theorem etcd_safe_of_hostLaw (hhost : netutil.GetDefaultHost.law) : etcd_robust.spec := by
+  have hEM : Skel.distMainArm.law := Skel.Stage1.distMainArm_law_holds
+  have hEMm : distMainArmMaint.law := distMainArmMaint_law_holds
   intro _ _ _ _ _ _ d boot Hbf Henv σs σc σn g plan Hplan Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   have hd := directSafe hhost hEM hEMm d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   cases plan with
@@ -149,7 +147,7 @@ theorem etcd_safe_of_mainLaws (hhost : netutil.GetDefaultHost.law) (hMO : Skel.S
     rw [readlaunch.programs, ite_eq_right he]
     exact hd
 
-#print axioms etcd_safe_of_mainLaws
-#print axioms etcd_direct_of_mainLaws
+#print axioms etcd_safe_of_hostLaw
+#print axioms etcd_direct_of_hostLaw
 
 end Perennial.EtcdGrove.etcd_dist

@@ -916,7 +916,7 @@ theorem etcdBootCOff_viaSlot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoc
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) →
     -- (mainarm, 2026-12-28) each member's other arm, etcd's own main, over this realization (`EtcdMainArm.lean`): open
     (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
-      Robust.EtcdMainArm (I_slotD c d boot i (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G))) c d (d.withClientPlan d) boot i (memberAddrD c d i)) →
+      Robust.EtcdMainArm (I_slotD c d boot i (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G))) c d (d.withClientPlan d) boot i none (memberAddrD c d i)) →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →

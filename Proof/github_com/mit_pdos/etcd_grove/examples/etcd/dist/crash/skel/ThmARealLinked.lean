@@ -183,7 +183,7 @@ theorem etcdBootCOff_realOf [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) →
     -- (mainarm, 2026-12-28) each member's other arm, etcd's own main (`EtcdMainArm.lean`): open
     (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
-      Robust.EtcdMainArm (ImgR.IB (Stage1.realR (Stage1.seamsX (G := G)) d π boot c i)) c d (d.withClientPlan d) boot i (memberAddrD c d i)) →
+      Robust.EtcdMainArm (ImgR.IB (Stage1.realR (Stage1.seamsX (G := G)) d π boot c i)) c d (d.withClientPlan d) boot i none (memberAddrD c d i)) →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →

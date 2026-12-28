@@ -80,7 +80,7 @@ theorem clusterStartDCC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go
         (hf := Skel.X04.newServerFresh_law_guarded_lx c d boot i a (fun _ _ _ _ => rfl)
           (fun _ _ _ _ => rfl) Hd hcret Hrb Henv (Or.inl rfl) hprefix hs Hfips hCL))
     hServe hCL hhost
-    (fun c i hcret hprefix hs => Classical.choice (hEM d d boot c i .none Hd hcret Hrb Henv (Or.inl rfl) hprefix hs Hfips))
+    (fun c i hcret hprefix hs => Classical.choice (hEM d d boot c i .none Hd hcret Hrb Henv (Or.inl rfl) hprefix hs Hfips Hmux))
   iintro #Hreg Hs
   imod hcs $$ Hreg Hs with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
   imodintro

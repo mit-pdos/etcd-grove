@@ -26,7 +26,9 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
 open CorruptionCheck go_etcd_io.etcd.server.v3.etcdserver.api
 
 /-- **The second arm of a member of a deployment with snapshot clients** (mainarm, 2026-12-28): `distMainArmMaint.law` at the snapshot
-clients' address (`clusterStartDCC_maint_snapshot`). Open, as it. -/
+clients' address (`clusterStartDCC_maint_snapshot`), at the member's KV floor. Open: `Stage1.etcdMain_snapshot` gives the call, but its
+`ServedAs` needs the cluster's snapshot eligibility and the hash binding, which this law's premises do not have; no top-level theorem takes
+this path. -/
 abbrev distMainArmSnap.law : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions],
@@ -35,7 +37,7 @@ abbrev distMainArmSnap.law : Prop :=
         (lm : lease.Mode) (kf : w64 → Option GName) (digest : List w8 → List w8), d.WellFormed → c.γk.cret = cretOf d → receiptBound etcdDistGF ≤ etcdSteps → EtcdEnv d → leaseModeOk d lm →
         (c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps) →
         Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm → crypto.fips140.GodebugFips140Off →
-        Nonempty (Robust.EtcdMainArm (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π bl c i)) c d (d.withClientPlan input) bl i
+        Nonempty (Robust.EtcdMainArm (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π bl c i)) c d (d.withClientPlan input) bl i (kf (memberIdD d i))
           (withHealth d kf (fun c a mid => snapshotAddrAt (G := G) kf c a mid digest) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))))
 
 /-- In an auth-off deployment with one voter, the election domain returned by

@@ -181,8 +181,8 @@ abbrev distCorruptLinks.law : Prop :=
 
 /-- **The second arm of every dist member** (mainarm, 2026-12-28; plan piece J): `server.MainDeploymentLogger` runs each member either by
 `MainLogger` or by etcd's own `main` (`EtcdMain`), at random; theorem A takes the second arm as `Robust.EtcdMainArm` at the member's
-realization (`Stage1.realRGuarded`), at the laws' premises, for the deployment `d.withClientPlan input` that runs (`Nonempty`: the arm is data). `Stage1.distMainArm_law_of_open` (`EtcdMainArmLinked.lean`) proves it from
-`Stage1.distMainOpen.law` (etcd's `main` laws, the rest of its open inputs). A hypothesis of the crash boot theorems on this branch. -/
+realization (`Stage1.realRGuarded`), at the laws' premises, for the deployment `d.withClientPlan input` that runs (`Nonempty`: the arm is data). Proved: `Stage1.distMainArm_law_holds` (`EtcdMainArmLinked.lean`),
+which the crash boot theorems take as a hypothesis because it is proved above them. -/
 abbrev distMainArm.law : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions],
@@ -190,8 +190,8 @@ abbrev distMainArm.law : Prop :=
       ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (input d : Deployment) (bl : List LogEntry) (c : ClusterNames) (i : Nat)
         (lm : lease.Mode), d.WellFormed → c.γk.cret = cretOf d → receiptBound etcdDistGF ≤ etcdSteps → EtcdEnv d → leaseModeOk d lm →
         (c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps) →
-        Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm → crypto.fips140.GodebugFips140Off →
-        Nonempty (Robust.EtcdMainArm (ImgR.IB (Stage1.realRGuarded (G := G) d π bl c i)) c d (d.withClientPlan input) bl i (memberAddrD c d i))
+        Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm → crypto.fips140.GodebugFips140Off → net.http.godebugHttpmuxgo121 ≠ go!"1" →
+        Nonempty (Robust.EtcdMainArm (ImgR.IB (Stage1.realRGuarded (G := G) d π bl c i)) c d (d.withClientPlan input) bl i none (memberAddrD c d i))
 
 /-- The two boot paths and all client machines, parameterized by the RPC
 server proof for the deployment's auth mode. -/
@@ -217,7 +217,7 @@ theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
   refine etcdBootCMode_R_retention (wt := false) d Hd hlegacy Hcls.2 σs σc σn Hp Hfips Hmux hhost hb
     (fun π boot c i => ImgR.IB (Stage1.realRGuarded (G := G) d π boot c i))
     ?_ ?_ (hCL (G := G))
-    (fun boot c i hcret hprefix hs => Classical.choice (hEM d d boot c i lm Hd hcret hb he (Or.inr Hcls.2) hprefix hs Hfips))
+    (fun boot c i hcret hprefix hs => Classical.choice (hEM d d boot c i lm Hd hcret hb he (Or.inr Hcls.2) hprefix hs Hfips Hmux))
   · intro π bl c i hcret hprefix hs
     let a := Stage1.inputs Stage1.seamsX π bl c d i
     apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i

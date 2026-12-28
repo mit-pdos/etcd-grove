@@ -29,17 +29,17 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
 open CorruptionCheck go_etcd_io.etcd.server.v3.etcdserver.api
 
 /-- **The second arm of a member of a deployment with Maintenance clients** (mainarm, 2026-12-28): `Skel.distMainArm.law` at the address
-`clusterStartDCC_maint` gives its members (the Maintenance floors, the health address). Open: `Stage1.etcdMainArm_of` builds it from
-`Stage1.EtcdMainOpen` at this address for a member without a health address (a member with one never runs etcd's `main`): `MainArmMaintLinked.lean`. -/
+`clusterStartDCC_maint` gives its members (the Maintenance floors, the health address), at the member's KV floor. Proved:
+`distMainArmMaint_law_holds` (`MainArmMaintLinked.lean`, by `Stage1.etcdMainArm_of`). -/
 abbrev distMainArmMaint.law : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions],
       letI := etcdNetExtsCrashInterpD4b
       ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (input d : Deployment) (bl : List LogEntry) (c : ClusterNames) (i : Nat)
-        (lm : lease.Mode) (kf : w64 → Option GName), d.WellFormed → c.γk.cret = cretOf d → receiptBound etcdDistGF ≤ etcdSteps → EtcdEnv d → leaseModeOk d lm →
-        (c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps) →
-        Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm → crypto.fips140.GodebugFips140Off →
-        Nonempty (Robust.EtcdMainArm (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π bl c i)) c d (d.withClientPlan input) bl i
+        (lm : lease.Mode) (kf : w64 → Option GName), d.WellFormed → d.cfg.auth = false → c.γk.cret = cretOf d → receiptBound etcdDistGF ≤ etcdSteps → EtcdEnv d →
+        leaseModeOk d lm → (c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps) →
+        Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm → crypto.fips140.GodebugFips140Off → net.http.godebugHttpmuxgo121 ≠ go!"1" →
+        Nonempty (Robust.EtcdMainArm (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π bl c i)) c d (d.withClientPlan input) bl i (kf (memberIdD d i))
           (withHealth d kf (maintAddrAt (GF := etcdDistGF) kf) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))))
 
 /-- Compose the actual disk laws with the Maintenance registration.
@@ -97,7 +97,7 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
       exact Serve_dist.specAtMember_maint (hG := ⟨G, atCtx L⟩) kf c lm m.client (memberIdD d i)
         hs.1.2.2.2.2.2.1 server.srvLiveDf
         (fun {_ _} s E => maintDefrag_callee EtcdServer.wp_Defragment s E)) hCL hhost
-    (fun c i hcret hprefix hs => Classical.choice (hEM input d boot c i lm kf Hd hcret Hrb Henv hlx hprefix hs Hfips))
+    (fun c i hcret hprefix hs => Classical.choice (hEM input d boot c i lm kf Hd ha hcret Hrb Henv hlx hprefix hs Hfips Hmux))
   iintro #Hreg Hkvf Hs
   imod hcs $$ Hreg Hkvf Hs with ⟨%c, %Hc, #Hcf, Hetcd, Hdar, #Hcs, #Hsl, %Hwp, Hfirst⟩
   imodintro
