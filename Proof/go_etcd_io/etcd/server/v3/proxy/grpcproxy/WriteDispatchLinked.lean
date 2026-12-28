@@ -190,10 +190,10 @@ theorem rangeRecv_agree (q : Loc) (m : OpFull) (c : RangeReqC) :
 The downstream calls restore the service resource and supply a sendable
 response on success or an admissible gRPC error on failure. -/
 def rangeServiceCalls (p : Loc) (S : IProp GF)
-    (Spec : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) : IProp GF :=
+    (Spec : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse) : IProp GF :=
   iprop(□ ∀ (m : OpFull) (Φ : pbRangeResponse.M → IProp GF) (Ψe : GoString → IProp GF)
       (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (q : Loc),
-    S -∗ context.isContext ci cd -∗ grpcRunCtx ci -∗ pbRangeRequest.recv q m -∗
+    S -∗ context.isContext ci cd -∗ grpcRunCtx ci -∗ pbRangeRequestU.recv q m -∗
     grpcSpecAt Spec ci m Φ Ψe -∗
     ⌜m.base.serializable = false⌝ ∗
     ∀ c : RangeReqC, ⌜rangeReqToM c = m⌝ -∗
@@ -203,14 +203,14 @@ def rangeServiceCalls (p : Loc) (S : IProp GF)
           handlerErrOut Ψe err ∗ srvOutOk (pbRangeResponse (GF := GF)).ty resp.get' err)))
 
 theorem rangeHandler (p : Loc) (S : IProp GF)
-    (Spec : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) :
+    (Spec : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse) :
     isPkgInit pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗ rangeServiceCalls p S Spec ⊢
       grpcHandlerOkMd (p @!! go.GoType.PointerType kvProxy.ty @!! go!"Range") S Spec := by
   unfold rangeServiceCalls grpcHandlerOkMd
   iintro ⟨#Hpkg, #Hcalls⟩ %m %Φ %Ψe %ci %cd %q !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   ihave ⟨%hlin, Hdo⟩ := Hcalls $$ %m %Φ %Ψe %ci %cd %q HS Hctx Hrc Hr Hspec
-  iunfold pbRangeRequest at Hr
-  icases Hr with ⟨#His, %c, #Hro⟩
+  rw [show (pbRangeRequestU (GF := GF)).recv q m = rangeReqRecvU q m from rfl]
+  ihave ⟨#His, %c, #Hro⟩ := rangeReqRecvU_is q m $$ Hr
   ihave %hc := rangeRecv_agree q m c $$ [$His $Hro]
   ispecialize Hdo $$ %c %hc
   have hser : c.serializable = false := by rw [← hc] at hlin; exact hlin
@@ -233,12 +233,12 @@ theorem rangeHandler (p : Loc) (S : IProp GF)
     iapply srvOutOk_err $$ Hok
 
 theorem rangeMethod (p : Loc) (S : IProp GF)
-    (Spec : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) :
+    (Spec : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse) :
     isPkgInit pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗
       rangeServiceCalls p S Spec ⊢
       grpcMethodOkMd (@! etcdserverpb._KV_Range_Handler)
         (interface.mkOk (go.GoType.PointerType kvProxy.ty) #p) [] S Spec := by
   dispatchKV rangeHandler etcdserverpb._KV_Range_Handler.wp_proof
-    etcdserverpb.RangeRequest pbRangeRequest pbRangeResponse
+    etcdserverpb.RangeRequest pbRangeRequestU pbRangeResponse
 
 end Perennial.EtcdGrove.grpcproxy

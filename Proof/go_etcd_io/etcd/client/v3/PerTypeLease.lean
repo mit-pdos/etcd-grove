@@ -271,10 +271,13 @@ theorem pbLeaseRevokeResponseT_repSat : (pbLeaseRevokeResponseT (GF := GF)).RepS
 
 /-! ## `LeaseTimeToLive` -/
 
-/-- **`pbLeaseTimeToLiveRequest` with its store.** -/
+/-- **`pbLeaseTimeToLiveRequestU` with its store.** -/
 def pbLeaseTimeToLiveRequestT : ProtoMsgT GF :=
-  { pbLeaseTimeToLiveRequest with }
+  { pbLeaseTimeToLiveRequestU with }
 
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
+open Iris.ProofMode EtcdPb in
 /-- **`pbLeaseTimeToLiveRequestT`'s request model is satisfiable.** -/
 theorem pbLeaseTimeToLiveRequestT_reqSat : (pbLeaseTimeToLiveRequestT (GF := GF)).ReqSat := by
   refine ⟨⟨etcdserverpb.LeaseTimeToLiveRequest, inferInstance, inferInstance,
@@ -285,14 +288,18 @@ theorem pbLeaseTimeToLiveRequestT_reqSat : (pbLeaseTimeToLiveRequestT (GF := GF)
         etcdserverpb.LeaseTimeToLiveRequest.ty), fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    simp only [pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveRequest]
-    iintro ⟨%req, Hp, -⟩
+    show leaseTTLReqSendU (GF := GF) null m ⊢ False
+    unfold leaseTTLReqSendU
+    simp only [pbLeaseTTLReqO_ownC_eq]
+    iintro ⟨%c, Hc, -⟩
+    ihave Ha := leaseTTLReqOwnC_any null c $$ Hc
+    unfold leaseTTLReqAny
+    icases Ha with ⟨%v, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
-  simp only [pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, %Hw, Hl⟩
-  obtain ⟨rfl, Hu⟩ := Hm
+  simp only [pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveRequestU, pbLeaseTimeToLiveRequest]
+  iintro ⟨Hs, %Hw, Hl⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.LeaseTimeToLiveRequest)
     (ty := etcdserverpb.LeaseTimeToLiveRequest.ty) l
@@ -306,21 +313,18 @@ theorem pbLeaseTimeToLiveRequestT_reqSat : (pbLeaseTimeToLiveRequestT (GF := GF)
   · ipureintro; rfl
   iframe Hl
   iintro Hl
-  isplitl [Hp]
-  · iexists req
-    iframe Hp
-    ipureintro; exact ⟨by simp, Hu⟩
   imod (typedPointsto_dfractional (GF := GF) l _).dfractional_persist _ $$ Hl with #Hl
   imodintro
+  iframe Hs
   isplitl
   · iexists _
     iframe Hl
-    ipureintro; exact ⟨rfl, rfl⟩
+    ipureintro; rfl
   · ipureintro; trivial
 
 theorem pbLeaseTimeToLiveRequestT_wireLen_ok :
     ∃ m, (pbLeaseTimeToLiveRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨(0, false), by simp [pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveRequest, wireSlack,
+  ⟨(0, false), by simp [pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveRequestU, pbLeaseTimeToLiveRequest, wireSlack,
     grpcMsgMax]⟩
 
 /-- **A key's store**: a fresh byte slice holding it (`nil` if empty), owned. -/
@@ -398,10 +402,13 @@ theorem pbLeaseTimeToLiveResponseT_repSat : (pbLeaseTimeToLiveResponseT (GF := G
 
 /-! ## `LeaseLeases` -/
 
-/-- **`pbLeaseLeasesRequest` with its store.** -/
+/-- **`pbLeaseLeasesRequestU` with its store.** -/
 def pbLeaseLeasesRequestT : ProtoMsgT GF :=
-  { pbLeaseLeasesRequest with }
+  { pbLeaseLeasesRequestU with }
 
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
+open Iris.ProofMode EtcdPb in
 /-- **`pbLeaseLeasesRequestT`'s request model is satisfiable.** -/
 theorem pbLeaseLeasesRequestT_reqSat : (pbLeaseLeasesRequestT (GF := GF)).ReqSat := by
   refine ⟨⟨etcdserverpb.LeaseLeasesRequest, inferInstance, inferInstance,
@@ -412,12 +419,17 @@ theorem pbLeaseLeasesRequestT_reqSat : (pbLeaseLeasesRequestT (GF := GF)).ReqSat
         etcdserverpb.LeaseLeasesRequest.ty), fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    simp only [pbLeaseLeasesRequestT, pbLeaseLeasesRequest]
-    iintro ⟨%req, Hp, -⟩
+    show leaseLeasesReqSendU (GF := GF) null m ⊢ False
+    unfold leaseLeasesReqSendU
+    simp only [pbLeaseLeasesReqO_ownC_eq]
+    iintro ⟨%c, Hc, -⟩
+    ihave Ha := leaseLeasesReqOwnC_any null c $$ Hc
+    unfold leaseLeasesReqAny
+    icases Ha with ⟨%v, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
-  simp only [pbLeaseLeasesRequestT, pbLeaseLeasesRequest]
+  simp only [pbLeaseLeasesRequestT, pbLeaseLeasesRequestU, pbLeaseLeasesRequest]
   iintro ⟨Hs, %Hw, Hl⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.LeaseLeasesRequest)
@@ -437,7 +449,7 @@ theorem pbLeaseLeasesRequestT_reqSat : (pbLeaseLeasesRequestT (GF := GF)).ReqSat
 
 theorem pbLeaseLeasesRequestT_wireLen_ok :
     ∃ m, (pbLeaseLeasesRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨(), by simp [pbLeaseLeasesRequestT, pbLeaseLeasesRequest, wireSlack, grpcMsgMax]⟩
+  ⟨(), by simp [pbLeaseLeasesRequestT, pbLeaseLeasesRequestU, pbLeaseLeasesRequest, wireSlack, grpcMsgMax]⟩
 
 /-- **`pbLeaseLeasesResponse` with its store.** -/
 def pbLeaseLeasesResponseT : ProtoMsgT GF :=
@@ -553,26 +565,13 @@ theorem pbLeaseLeasesResponseT_repSat : (pbLeaseLeasesResponseT (GF := GF)).RepS
 
 /-! ## Registrations -/
 
-/-- **`LeaseGrantRequest`'s registration** (stage A: the one model of the Go type
-`LeaseGrantRequest` as a method's request).
-**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
-every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
-under `2 ^ 33`. -/
-axiom pbLeaseGrantRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.LeaseGrantRequest.ty = some (pbLeaseGrantRequestT (GF := GF))
-
 /-- **`LeaseGrantResponse`'s registration** (stage A: the one model of the Go type
 `LeaseGrantResponse` as a method's reply). -/
 axiom pbLeaseGrantResponseT_reg :
     grpcRepModelOf GF etcdserverpb.LeaseGrantResponse.ty = some (pbLeaseGrantResponseT (GF := GF))
 
-/-- **`LeaseRevokeRequest`'s registration** (stage A: the one model of the Go type
-`LeaseRevokeRequest` as a method's request).
-**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
-every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
-under `2 ^ 33`. -/
-axiom pbLeaseRevokeRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.LeaseRevokeRequest.ty = some (pbLeaseRevokeRequestT (GF := GF))
+/-- `pbLeaseGrantResponseT` may be used (registered). -/
+theorem pbLeaseGrantResponseT_ok : grpcRepOk (pbLeaseGrantResponseT (GF := GF)) := .of_reg rfl pbLeaseGrantResponseT_reg
 
 /-- **`LeaseRevokeResponse`'s registration** (stage A: the one model of the Go type
 `LeaseRevokeResponse` as a method's reply). -/
@@ -580,11 +579,8 @@ axiom pbLeaseRevokeResponseT_reg :
     grpcRepModelOf GF etcdserverpb.LeaseRevokeResponse.ty =
       some (pbLeaseRevokeResponseT (GF := GF))
 
-/-- **`LeaseTimeToLiveRequest`'s registration** (stage A: the one model of the Go type
-`LeaseTimeToLiveRequest` as a method's request). -/
-axiom pbLeaseTimeToLiveRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.LeaseTimeToLiveRequest.ty =
-      some (pbLeaseTimeToLiveRequestT (GF := GF))
+/-- `pbLeaseRevokeResponseT` may be used (registered). -/
+theorem pbLeaseRevokeResponseT_ok : grpcRepOk (pbLeaseRevokeResponseT (GF := GF)) := .of_reg rfl pbLeaseRevokeResponseT_reg
 
 /-- **`LeaseTimeToLiveResponse`'s registration** (stage A: the one model of the Go type
 `LeaseTimeToLiveResponse` as a method's reply). -/
@@ -592,16 +588,17 @@ axiom pbLeaseTimeToLiveResponseT_reg :
     grpcRepModelOf GF etcdserverpb.LeaseTimeToLiveResponse.ty =
       some (pbLeaseTimeToLiveResponseT (GF := GF))
 
-/-- **`LeaseLeasesRequest`'s registration** (stage A: the one model of the Go type
-`LeaseLeasesRequest` as a method's request). -/
-axiom pbLeaseLeasesRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.LeaseLeasesRequest.ty = some (pbLeaseLeasesRequestT (GF := GF))
+/-- `pbLeaseTimeToLiveResponseT` may be used (registered). -/
+theorem pbLeaseTimeToLiveResponseT_ok : grpcRepOk (pbLeaseTimeToLiveResponseT (GF := GF)) := .of_reg rfl pbLeaseTimeToLiveResponseT_reg
 
 /-- **`LeaseLeasesResponse`'s registration** (stage A: the one model of the Go type
 `LeaseLeasesResponse` as a method's reply). -/
 axiom pbLeaseLeasesResponseT_reg :
     grpcRepModelOf GF etcdserverpb.LeaseLeasesResponse.ty =
       some (pbLeaseLeasesResponseT (GF := GF))
+
+/-- `pbLeaseLeasesResponseT` may be used (registered). -/
+theorem pbLeaseLeasesResponseT_ok : grpcRepOk (pbLeaseLeasesResponseT (GF := GF)) := .of_reg rfl pbLeaseLeasesResponseT_reg
 
 end defs
 

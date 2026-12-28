@@ -5,6 +5,7 @@ generated Lease stub; the closed lease example, `notes/lease-ex-plan.md`). Lean-
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseRead
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 
 @[expose] public section
 
@@ -32,7 +33,7 @@ request has no unknown fields (a struct literal; 2026-10-30, the wire model's bo
 retried. -/
 abbrev leaseClient.LeaseLeases.spec : Prop :=
   ∀ (lc conn : Loc) (addr : List GoString)
-    (Spec : GrpcSpecMd (GF := GF) pbLeaseLeasesRequest pbLeaseLeasesResponse)
+    (Spec : GrpcSpecMd (GF := GF) pbLeaseLeasesRequestU pbLeaseLeasesResponse)
     (Φ : LeaseLeasesRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (inp : Loc) (req : etcdserverpb.LeaseLeasesRequest) (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ levelTok 0 ∗ (leaseStubAt lc conn ∗

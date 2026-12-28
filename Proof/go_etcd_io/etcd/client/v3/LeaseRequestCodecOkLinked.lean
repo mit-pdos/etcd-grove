@@ -52,7 +52,7 @@ theorem pbLeaseTimeToLiveRequestU_codecOkE :
 theorem pbLeaseLeasesRequestU_codecOkE :
     (pbLeaseLeasesRequestU (GF := GF)).CodecOkE leaseLeasesReqEncU :=
   ProtoMsg.codecOkE_of pbLeaseLeasesReqC_codecOk_linked pbLeaseLeasesReqC_ownedOk_linked
-    (pbLeaseLeasesRequestU_codecAt (fun l c => leaseLeasesReqOwnC_freeze l c ⊤))
+    pbLeaseLeasesRequestU_codecAt
 
 end linked
 

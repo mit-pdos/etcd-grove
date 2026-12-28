@@ -60,14 +60,14 @@ theorem KV_GetOn_dist.wp_proof (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) :
     isplitl []
     · ipureintro; exact ⟨Hp.1, Hp.2.1⟩
     isplitl []
-    · iapply (isGrpcRpcsMd_on_any (Req := pbRangeRequest) (Rep := pbRangeResponse) go!"/etcdserverpb.KV/Range" Γ hauth
+    · iapply (isGrpcRpcsMd_on_any (Req := pbRangeRequestU) (Rep := pbRangeResponse) go!"/etcdserverpb.KV/Range" Γ hauth
         (fun mid => etcdRangeSpecVOn (GF := GF) Γ mid) false
         (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl []
     · imodintro
       inext
-      iapply (attemptPre_any (Req := pbRangeRequest) (Rep := pbRangeResponse) Γ conn om ms
+      iapply (attemptPre_any (Req := pbRangeRequestU) (Rep := pbRangeResponse) Γ conn om ms
         (fun mid => etcdRangeSpecVOn (GF := GF) Γ mid)
         (fun mid => etcdRangeSpecVOn_mono Γ mid) (rangeWireOf (opGetModel key gs))
         (fun (r : RangeRespM) => iprop(|={⊤}=> ∃ σ : KVState, □ Q σ ∗

@@ -86,11 +86,18 @@ theorem pbAuthUserListReqC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbAuthUserListReqC_codecOk_linked
     pbAuthUserListReqC_ownedOk_linked (fun _ => trivial)
 
+/-- **`etcdserverpb.AuthUserListRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbAuthUserListReqC_exactOk_linked : PbExactOk (pbAuthUserListReqC (GF := GF)) pbAuthUserListReqO
+    (fun c => (pbAuthUserListReqC (GF := GF)).data.marshals ((pbAuthUserListReqC (GF := GF)).data.modelOf c)) :=
+  pbAuthUserListReqC_exactOk AuthUserListRequest.wp_PbModelSize AuthUserListRequest.wp_PbModelSizeOwned AuthUserListRequest.wp_PbModelAppend
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthUserListReqC_codecOk_linked
 #print axioms pbAuthUserListReqC_ownedOk_linked
+#print axioms pbAuthUserListReqC_exactOk_linked
 #print axioms pbAuthUserListReqC_marshalFailOk_linked
 
 end EtcdGrove

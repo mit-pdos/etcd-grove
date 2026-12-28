@@ -43,7 +43,7 @@ theorem Lease_LeasesOn_dist.wp_proof (wp_Leases : lessor.Leases.spec (GF := GF) 
   iintro %Φ ⟨#Pc, Hlt, Huc, Hom, Hctx, Hce, #Hn⟩ HΦ
   iunfold callerSupplied at Huc
   ihave ⟨%conn, #Hrem, #Hat, #Ha⟩ := leaseUserAt_connR cl lp ep V Γ mid cfg hauth $$ Huc
-  ihave #Hreg := isGrpcRpcMd_on_of_addr (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse) ep
+  ihave #Hreg := isGrpcRpcMd_on_of_addr (Req := pbLeaseLeasesRequestU) (Rep := pbLeaseLeasesResponse) ep
     go!"/etcdserverpb.Lease/LeaseLeases" Γ mid hauth (etcdLeaseLeasesSpecVOn (GF := GF) Γ mid) false
     (etcdSvcOn_leaseLeasesR Γ mid hlm) $$ Ha
   iapply wp_fupd

@@ -7,6 +7,9 @@ public import Spec.go_etcd_io.etcd.client.v3.authClient__Authenticate
 public import Spec.go_etcd_io.etcd.client.v3.retryAuthClient__Authenticate
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
 public import Proof.go_etcd_io.etcd.client.v3.AuthIface
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
+public import Proof.go_etcd_io.etcd.client.v3.AuthIfaceU
+public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 
 @[expose] public section
 
@@ -33,9 +36,9 @@ theorem authClient.Authenticate.wp_proof
   iunfold authObjAt at Hapi
   icases Hapi with ⟨%rac, %conn, %sl, #Hremote, #Hrac, #Hconn, #Hcopts, #Hsl⟩
   wp_auto
-  imod pbAuthenticateRequest_send_intro (GF := GF) «$a1_ptr» _ name pw $$ [«$a1»] with Hsend
+  imod pbAuthenticateRequestU_send_intro (GF := GF) «$a1_ptr» _ name pw $$ [«$a1»] with Hsend
   · iframe «$a1»
-    ipureintro; exact ⟨rfl, rfl, rfl⟩
+    ipureintro; exact ⟨rfl, rfl, rfl, strsSizeOk.lt_2 Hsz⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, -⟩
   wp_apply wp_retry rac conn addr Spec Q Ψe ci cd «$a1_ptr» ⟨name, pw⟩ sl vs $$ [Hlt Hsend]

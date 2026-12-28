@@ -140,6 +140,7 @@ instance authRoleGrantPermissionReqRecvU_persistent (l : Loc) (m : GoString × a
 /-- **`pbAuthRoleGrantPermissionRequest` restated over the instance.** -/
 def pbAuthRoleGrantPermissionRequestU : ProtoMsg GF :=
   { pbAuthRoleGrantPermissionRequest with
+    enc := some authRoleGrantPermissionReqEncU,
     send := authRoleGrantPermissionReqSendU, recv := authRoleGrantPermissionReqRecvU,
     recv_persistent := fun l m => authRoleGrantPermissionReqRecvU_persistent l m }
 

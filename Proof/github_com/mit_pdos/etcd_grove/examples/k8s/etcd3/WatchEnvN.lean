@@ -20,6 +20,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Inv
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.WatchEnv
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.OnceUpTo
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.CompactorDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchReqCodec
 
 @[expose] public section
 
@@ -118,7 +119,7 @@ theorem wmemsOf_getD (svs : List (EtcdGrove.client.SrvAt GF)) (ws : List (Loc ×
 theorem streams_of_regs : ∀ (svs : List (EtcdGrove.client.SrvAt GF)) (ws : List (Loc × v3rpc.WSrv GF)),
     ([∗list] sv; w ∈ svs; ws, etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗
       isServerReadM sv.γr.kv.au w.1 sv.E sv.γr) ⊢
-      [∗list] m ∈ wmemsOf svs ws, isGrpcStreamMd (Req := v3rpc.pbWatchRequest)
+      [∗list] m ∈ wmemsOf svs ws, isGrpcStreamMd (Req := v3rpc.pbWatchRequestU)
         (Rep := v3rpc.pbWatchResponse) m.1 go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp m.2.1)
         (fun md => v3rpc.watchSpec m.2.1 m.2.2 (auth.mdTokenOf md))
   | [], _ => by

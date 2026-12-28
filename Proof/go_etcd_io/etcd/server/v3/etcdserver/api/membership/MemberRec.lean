@@ -5,6 +5,7 @@ URL slices, the model's `json.Marshal` of it, and the way back (`memberAt_rec`).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MemberPeer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.JsonMemberEnc
 
@@ -50,14 +51,14 @@ theorem membership.memberJson_rec (mm : apply.MemberM) (pu cu : GoSlice)
 /-- **A member's record, whole** (msm-noax): `memberAt m 1 mm` is the record's points-to (`typedPointsto_combine`,
 at the member and at its two embedded structs, whose addresses `memberAt` holds non-nil), its URL slices, the
 model's `json.Marshal` of it, and the way back. -/
-theorem membership.memberAt_rec (m : Loc) (mm : apply.MemberM) :
-    membership.memberAt (GF := GF) m 1 mm ⊢ ∃ pu cu : GoSlice,
+theorem membership.memberAtPeer_rec (m : Loc) (mm : apply.MemberM) (pu : GoSlice) :
+    membership.memberAtPeer (GF := GF) m pu 1 mm ⊢ ∃ cu : GoSlice,
       m ↦ membership.memberRec mm pu cu ∗ pu ↦* mm.peerURLs ∗ cu ↦*□ mm.clientURLs ∗
       ⌜membership.memberJson (membership.memberRec mm pu cu) mm.peerURLs mm.clientURLs =
         apply.memberEnc mm⌝ ∗
-      (m ↦ membership.memberRec mm pu cu -∗ pu ↦* mm.peerURLs -∗ membership.memberAt m 1 mm) := by
-  unfold membership.memberAt
-  iintro ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, #Hcus, %Hpn⟩
+      (m ↦ membership.memberRec mm pu cu -∗ pu ↦* mm.peerURLs -∗ membership.memberAtPeer m pu 1 mm) := by
+  unfold membership.memberAtPeer
+  iintro ⟨%Hnn, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, #Hcus, %Hpn⟩
   obtain ⟨hpn, hra, hat⟩ := Hpn
   ihave %Hpul := ownSlice_len _ _ _ $$ Hpus
   ihave %Hcul := ownSlice_len _ _ _ $$ Hcus
@@ -74,7 +75,7 @@ theorem membership.memberAt_rec (m : Loc) (mm : apply.MemberM) :
   · iapply typedPointsto_combine _ _ _ hat
     simp only [TypedPointsto.typedPointstoDef]
     iframe
-  iexists pu, cu
+  iexists cu
   isplitl [Hid Hra Hat]
   · iapply typedPointsto_combine _ _ _ Hnn
     simp only [TypedPointsto.typedPointstoDef]
@@ -87,10 +88,27 @@ theorem membership.memberAt_rec (m : Loc) (mm : apply.MemberM) :
   iStructNamed RaftAttributes
   iStructNamed Attributes
   isplitr; (ipureintro; exact Hnn)
-  iexists pu, cu
+  iexists cu
   iframe
   try iframe Hcus
   try (ipureintro; exact ⟨hpn, hra, hat⟩)
+
+theorem membership.memberAt_rec (m : Loc) (mm : apply.MemberM) :
+    membership.memberAt (GF := GF) m 1 mm ⊢ ∃ pu cu : GoSlice,
+      m ↦ membership.memberRec mm pu cu ∗ pu ↦* mm.peerURLs ∗ cu ↦*□ mm.clientURLs ∗
+      ⌜membership.memberJson (membership.memberRec mm pu cu) mm.peerURLs mm.clientURLs =
+        apply.memberEnc mm⌝ ∗
+      (m ↦ membership.memberRec mm pu cu -∗ pu ↦* mm.peerURLs -∗ membership.memberAt m 1 mm) := by
+  iintro Hm
+  icases (membership.memberAt_peer m 1 mm).1 $$ Hm with ⟨%pu, Hm⟩
+  icases membership.memberAtPeer_rec m mm pu $$ Hm with ⟨%cu, Hm, Hpus, Hcus, %Hjs, Hback⟩
+  iexists pu, cu
+  iframe Hm Hpus Hcus
+  isplitr; (ipureintro; exact Hjs)
+  iintro Hm Hpus
+  iapply (membership.memberAt_peer m 1 mm).2
+  iexists pu
+  iapply Hback $$ Hm Hpus
 
 end member
 

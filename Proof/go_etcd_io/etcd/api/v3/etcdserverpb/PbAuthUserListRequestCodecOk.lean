@@ -10,6 +10,7 @@ no registry since #37 S5), so the type adds no trust.
 -/
 module
 
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListRequest__PbModelSize
@@ -336,6 +337,103 @@ theorem pbAuthUserListReqC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.AuthUserListRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`);
+every content marshals. -/
+theorem pbAuthUserListReqC_exactOk
+    (wp_Size : AuthUserListRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : AuthUserListRequest.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : AuthUserListRequest.PbModelAppend.spec (GF := GF) (hG := hG)) :
+    PbExactOk (pbAuthUserListReqC (GF := GF)) pbAuthUserListReqO
+      (fun c => (pbAuthUserListReqC (GF := GF)).data.marshals ((pbAuthUserListReqC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbAuthUserListReqC_ty, pbAuthUserListReqC_roC, pbAuthUserListReqO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : AuthUserListReqC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : AuthUserListReqC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold authUserListReqOwnC at Hown
+    icases Hown with ⟨%sc, Hown⟩
+    wp_apply (wp_SizeOwned l c sc false (fun h => by cases h)) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    iapply HΦ
+    unfold authUserListReqOwnC
+    iexists sc'
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : AuthUserListReqC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    iunfold authUserListReqRoC at Hro
+    icases Hro with ⟨%Hl, #Hc, #Hpb, -⟩
+    iunfold authUserListReqCells at Hc
+    icases Hc with #Hf
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard us c b bs true Hl)
+      $$ [$Hf $HU $HUs $Hb $Hcap] as %b' ⟨-, -, -, Hb', Hcap', -⟩
+    iapply HΦ
+    iintro -
+    rw [pbEncC_pbAuthUserListReqC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : AuthUserListReqC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    iunfold authUserListReqOwnC at Hown
+    icases Hown with ⟨%sc, Hown⟩
+    iunfold authUserListReqOwnAt at Hown
+    icases Hown with ⟨%sv, Hl, Hv, %Hsc⟩
+    iunfold authUserListReqOwnV at Hv
+    icases Hv with ⟨⟨%du, HUs⟩, %Hvals⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    have Huf := Hvals
+    rcases sv with ⟨st, us, S⟩
+    simp only at Hsc
+    subst Hsc
+    iStructNamed Hl
+    ihave Hf : authUserListReqFields (GF := GF) l (DFrac.own 1) c $$ []
+    · unfold authUserListReqFields; ipureintro; trivial
+    wp_apply (wp_Append l (DFrac.own 1) du us c b bs true Hl0)
+      $$ [$Hf $unknownFields $HUs $Hb $Hcap] as %b' ⟨Hf, HU, HUs, Hb', Hcap', -⟩
+    iapply HΦ
+    isplitr [Hb' Hcap']
+    · iclear Hf
+      unfold authUserListReqOwnC authUserListReqOwnAt authUserListReqOwnV
+      iexists _
+      iexists (etcdserverpb.AuthUserListRequest.mk st us
+        _)
+      isplitl [state HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitl
+      · isplitl [HUs]
+        · iexists du; iexact HUs
+        ipureintro; exact Huf
+      ipureintro; rfl
+    iintro -
+    rw [pbEncC_pbAuthUserListReqC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
 
 end proof
 

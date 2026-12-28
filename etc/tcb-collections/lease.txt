@@ -12,14 +12,11 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots \bclient\.(client_lessor_isEtcdLease|client_new_isEtcdLeaseClient)$
-axiom grpc.ClientConn.Invoke.wp_proof 14175261207736506365
-axiom grpc.ClientConn.NewStream.wp_proof 18273457981949742730
-axiom pbLeaseGrantRequestT_reg 6960945775117798724
-axiom pbLeaseGrantResponseT_reg 4837653371430637960
-axiom pbLeaseKeepAliveRequestT_reg 15409450364083145867
-axiom pbLeaseKeepAliveResponseT_reg 13665506746556823630
-axiom pbLeaseRevokeRequestT_reg 9093822916020464496
-axiom pbLeaseRevokeResponseT_reg 14512106565954194341
+axiom grpc.ClientConn.Invoke.wp_proof 7417477282192275897
+axiom grpc.ClientConn.NewStream.wp_proof 13270442827675098417
+axiom pbLeaseGrantResponseT_reg 3109641223343631433
+axiom pbLeaseKeepAliveResponseT_reg 7725503143911669507
+axiom pbLeaseRevokeResponseT_reg 7535858929026689775
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl

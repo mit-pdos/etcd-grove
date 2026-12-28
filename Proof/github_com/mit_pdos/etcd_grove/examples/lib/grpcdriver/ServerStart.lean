@@ -127,7 +127,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : Assumptions]
 
-/-- **The server's registrations serve the driver's table** (no interceptors). -/
+/-- **The server's registrations serve the driver's table, every reply bounded** (no interceptors). -/
 theorem drv_serves
     (wp_Echo : server.Echo.spec (GF := GF) (hG := hG)) (wp_Fail : server.Fail.spec (GF := GF) (hG := hG))
     (wp_Meta : server.Meta.spec (GF := GF) (hG := hG))
@@ -149,7 +149,7 @@ theorem drv_serves
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
       grpcServes (drvSvc γid) [] []
         (descRegs drvSvcName mds (interface.mkOk (go.GoType.PointerType server.ty) #s))
-        (descSRegs drvSvcName sds (interface.mkOk (go.GoType.PointerType server.ty) #s)) := by
+        (descSRegs drvSvcName sds (interface.mkOk (go.GoType.PointerType server.ty) #s)) true := by
   iintro ⟨#Hs, #Hsvc⟩
   ihave #Hpkg : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver $$ []

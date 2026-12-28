@@ -706,5 +706,18 @@ axiom flag_Error_g6u_cyc2 [GooseSemantics] : ∀ ei : GoInterfaceOk, g6C2 0 → 
 theorem flag_Error_g6u_cyc2_witness : ∀ ei : GoInterfaceOk, g6C2.interp 0 → ((#() : val) = #(methods ei.ty go!"Error" ei.v) ∨ True) :=
   fun _ _ => Or.inr trivial
 
+/-! ### The domain of the logic's `∀` is an assumption (2026-12-28)
+
+`∀ _ : φ, P` in the logic with `φ` a proposition assumes `φ`, as `⌜φ⌝ → P` does; an `∃ _ : φ, P` claims it. -/
+
+axiom clear_fa_dom : ⊢ (iprop(∀ (ei : GoInterfaceOk) (_ : wImpl = #(methods ei.ty go!"Error" ei.v)), True) : IProp GF)
+/-- a claim in the body stays one -/
+axiom flag_Error_fa_body : ⊢ (iprop(∀ (ei : GoInterfaceOk) (_ : ei.ty = ei.ty), errMethod (GF := GF) ei) : IProp GF)
+/-- an assumption of the assumption is a claim (through a flip pair) -/
+axiom flag_Error_fa_pre :
+  ⊢ (iprop(∀ (ei : GoInterfaceOk) (_ : wImpl = #(methods ei.ty go!"Error" ei.v) → False), True) : IProp GF)
+/-- an `∃` claims its domain -/
+axiom flag_Error_fa_ex : ⊢ (iprop(∀ ei : GoInterfaceOk, ∃ _ : wImpl = #(methods ei.ty go!"Error" ei.v), True) : IProp GF)
+
 end PinTest
 end Perennial

@@ -121,6 +121,115 @@ theorem AuthUserChangePasswordRequest.PbModelAppend.wp_proof
       show uint.nat (W64 1) = 1 from rfl, show uint.nat (W64 2) = 2 from rfl]
     iframe
 
+set_option maxHeartbeats 400000000 in
+/-- `specFail`: at any content, `nil` only if the strings are valid UTF-8 (`wp_proof`'s code path, a
+failing check returning at once). -/
+theorem AuthUserChangePasswordRequest.PbModelAppend.wp_proofFail
+    (wp_AppendTag : models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG))
+    (wp_AppendString : models_lab.pbcodec.AppendString.spec (GF := GF) (hG := hG))
+    (wp_ValidString : models_lab.pbcodec.ValidString.spec (GF := GF) (hG := hG)) :
+    AuthUserChangePasswordRequest.PbModelAppend.specFail (GF := GF) (hG := hG) := by
+  intro l dq du us c b bs cached Hl
+  wp_start as ⟨Hf, HU, HUs, Hb, Hcap⟩
+  ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
+  ihave Hkp := sliceKeep_refl (V := w8) b Hwf
+  iunfold authUserChangePasswordReqFields at Hf
+  icases Hf with ⟨HN, HP, HH⟩
+  have hn1 : uint.nat (W64 1) < 2 ^ 61 := by decide
+  have ht2 : uint.nat (W64 2) < 8 := by decide
+  wp_auto
+  simp only [decide_eq_false Hl]
+  wp_auto
+  obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
+  rcases c with ⟨e, w, x, u⟩
+  try simp only
+  -- `Name` (valid UTF-8: the check passes)
+  wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl0
+  wp_if_destruct
+  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                  wp_apply wp_AppendString $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                  wp_apply wp_ValidString
+                  cases hv0 : models_lab.pbcodec.utf8Valid e <;> (try rw [hv0]) <;> try wp_auto))
+  -- a failing check: the error, at once
+  all_goals (first
+    | (wp_alloc pe as Hpe
+       try wp_auto
+       iapply HΦ
+       iunfold authUserChangePasswordReqFields
+       iframe
+       ipureintro
+       intro h
+       simp [interface.mkOk] at h
+       done)
+    | skip)
+  -- `Password` (valid UTF-8: the check passes)
+  all_goals wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl1
+  all_goals wp_if_destruct
+  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                  wp_apply wp_AppendString $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                  wp_apply wp_ValidString
+                  cases hv1 : models_lab.pbcodec.utf8Valid w <;> (try rw [hv1]) <;> try wp_auto))
+  -- a failing check: the error, at once
+  all_goals (first
+    | (wp_alloc pe as Hpe
+       try wp_auto
+       iapply HΦ
+       iunfold authUserChangePasswordReqFields
+       iframe
+       ipureintro
+       intro h
+       simp [interface.mkOk] at h
+       done)
+    | skip)
+  -- `HashedPassword` (valid UTF-8: the check passes)
+  all_goals wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl2
+  all_goals wp_if_destruct
+  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                  wp_apply wp_AppendString $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                  wp_apply wp_ValidString
+                  cases hv2 : models_lab.pbcodec.utf8Valid x <;> (try rw [hv2]) <;> try wp_auto))
+  -- a failing check: the error, at once
+  all_goals (first
+    | (wp_alloc pe as Hpe
+       try wp_auto
+       iapply HΦ
+       iunfold authUserChangePasswordReqFields
+       iframe
+       ipureintro
+       intro h
+       simp [interface.mkOk] at h
+       done)
+    | skip)
+  -- the unknown fields, then the result
+  all_goals
+    wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk1'⟩
+    ihave Hkp := sliceKeep_trans b _ b7 Hwf.1 $$ [$Hkp $Hk1']
+    iapply HΦ
+    iunfold authUserChangePasswordReqFields
+    iframe
+    ipureintro
+    intro _
+    simp only [authUserChangePasswordReqStrOk]
+    refine ⟨?_, ?_, ?_⟩
+    · first
+      | exact hv0
+      | (have he : e = [] := List.eq_nil_of_length_eq_zero (by word)
+         subst he; rfl)
+    · first
+      | exact hv1
+      | (have he : w = [] := List.eq_nil_of_length_eq_zero (by word)
+         subst he; rfl)
+    · first
+      | exact hv2
+      | (have he : x = [] := List.eq_nil_of_length_eq_zero (by word)
+         subst he; rfl)
+
 end proof
 
 end EtcdGrove

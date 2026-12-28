@@ -10,6 +10,7 @@ no registry since #37 S5), so the type adds no trust.
 -/
 module
 
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddRequest__PbModelSize
@@ -340,6 +341,133 @@ theorem pbAuthRoleAddReqC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.AuthRoleAddRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`);
+a nil error only for a content that marshals. -/
+theorem pbAuthRoleAddReqC_exactOk
+    (wp_Size : AuthRoleAddRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : AuthRoleAddRequest.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : AuthRoleAddRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AppendFail : AuthRoleAddRequest.PbModelAppend.specFail (GF := GF) (hG := hG)) :
+    PbExactOk (pbAuthRoleAddReqC (GF := GF)) pbAuthRoleAddReqO
+      (fun c => (pbAuthRoleAddReqC (GF := GF)).data.marshals ((pbAuthRoleAddReqC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbAuthRoleAddReqC_ty, pbAuthRoleAddReqC_roC, pbAuthRoleAddReqO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : AuthRoleAddReqC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : AuthRoleAddReqC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold authRoleAddReqOwnC at Hown
+    icases Hown with ⟨%sc, Hown⟩
+    wp_apply (wp_SizeOwned l c sc false (fun h => by cases h)) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    iapply HΦ
+    unfold authRoleAddReqOwnC
+    iexists sc'
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : AuthRoleAddReqC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    iunfold authRoleAddReqRoC at Hro
+    icases Hro with ⟨%Hl, #Hc, #Hpb, -⟩
+    iunfold authRoleAddReqCells at Hc
+    icases Hc with #Hf
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    by_cases hm : models_lab.pbcodec.utf8Valid c.name = true
+    · wp_apply (wp_Append l DFrac.discard DFrac.discard us c b bs true Hl hm)
+        $$ [$Hf $HU $HUs $Hb $Hcap] as %b' ⟨-, -, -, Hb', Hcap', -⟩
+      iapply HΦ
+      iintro -
+      rw [pbEncC_pbAuthRoleAddReqC]
+      isplitl [Hb']
+      · iexact Hb'
+      isplitl [Hcap']
+      · iexact Hcap'
+      ipureintro; exact (pbAuthRoleAddReqC_marshals c).2 hm
+    · wp_apply (wp_AppendFail l DFrac.discard DFrac.discard us c b bs true Hl)
+        $$ [$Hf $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, -, -, %Herr⟩
+      iapply HΦ
+      iintro %He
+      exact absurd (Herr He) hm
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : AuthRoleAddReqC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    iunfold authRoleAddReqOwnC at Hown
+    icases Hown with ⟨%sc, Hown⟩
+    iunfold authRoleAddReqOwnAt at Hown
+    icases Hown with ⟨%sv, Hl, Hv, %Hsc⟩
+    iunfold authRoleAddReqOwnV at Hv
+    icases Hv with ⟨⟨%du, HUs⟩, %Hvals⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hX1, Huf⟩ := Hvals
+    rcases sv with ⟨st, X1, us, S⟩
+    simp only at hX1 Hsc
+    subst hX1 Hsc
+    iStructNamed Hl
+    ihave Hf : authRoleAddReqFields (GF := GF) l (DFrac.own 1) c $$ [Name]
+    · unfold authRoleAddReqFields; iframe
+    by_cases hm : models_lab.pbcodec.utf8Valid c.name = true
+    · wp_apply (wp_Append l (DFrac.own 1) du us c b bs true Hl0 hm)
+        $$ [$Hf $unknownFields $HUs $Hb $Hcap] as %b' ⟨Hf, HU, HUs, Hb', Hcap', -⟩
+      iapply HΦ
+      isplitr [Hb' Hcap']
+      · iunfold authRoleAddReqFields at Hf
+        icases Hf with Name
+        unfold authRoleAddReqOwnC authRoleAddReqOwnAt authRoleAddReqOwnV
+        iexists _
+        iexists (etcdserverpb.AuthRoleAddRequest.mk st c.name us
+          _)
+        isplitl [state Name HU sizeCache]
+        · iapply typedPointsto_combine _ _ _ Hl0
+          simp only [TypedPointsto.typedPointstoDef]
+          iframe
+        isplitl
+        · isplitl [HUs]
+          · iexists du; iexact HUs
+          ipureintro; exact ⟨rfl, Huf⟩
+        ipureintro; rfl
+      iintro -
+      rw [pbEncC_pbAuthRoleAddReqC]
+      isplitl [Hb']
+      · iexact Hb'
+      isplitl [Hcap']
+      · iexact Hcap'
+      ipureintro; exact (pbAuthRoleAddReqC_marshals c).2 hm
+    · wp_apply (wp_AppendFail l (DFrac.own 1) du us c b bs true Hl0)
+        $$ [$Hf $unknownFields $HUs $Hb $Hcap] as %b' %err ⟨Hf, HU, HUs, -, -, %Herr⟩
+      iapply HΦ
+      isplitl
+      · iunfold authRoleAddReqFields at Hf
+        icases Hf with Name
+        unfold authRoleAddReqOwnC authRoleAddReqOwnAt authRoleAddReqOwnV
+        iexists _
+        iexists (etcdserverpb.AuthRoleAddRequest.mk st c.name us
+          _)
+        isplitl [state Name HU sizeCache]
+        · iapply typedPointsto_combine _ _ _ Hl0
+          simp only [TypedPointsto.typedPointstoDef]
+          iframe
+        isplitl
+        · isplitl [HUs]
+          · iexists du; iexact HUs
+          ipureintro; exact ⟨rfl, Huf⟩
+        ipureintro; rfl
+      iintro %He
+      exact absurd (Herr He) hm
 
 end proof
 

@@ -86,11 +86,18 @@ theorem pbSnapshotReqC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbSnapshotReqC_codecOk_linked
     pbSnapshotReqC_ownedOk_linked (fun _ => trivial)
 
+/-- **`etcdserverpb.SnapshotRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbSnapshotReqC_exactOk_linked : PbExactOk (pbSnapshotReqC (GF := GF)) pbSnapshotReqO
+    (fun c => (pbSnapshotReqC (GF := GF)).data.marshals ((pbSnapshotReqC (GF := GF)).data.modelOf c)) :=
+  pbSnapshotReqC_exactOk SnapshotRequest.wp_PbModelSize SnapshotRequest.wp_PbModelSizeOwned SnapshotRequest.wp_PbModelAppend
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbSnapshotReqC_codecOk_linked
 #print axioms pbSnapshotReqC_ownedOk_linked
+#print axioms pbSnapshotReqC_exactOk_linked
 #print axioms pbSnapshotReqC_marshalFailOk_linked
 
 end EtcdGrove

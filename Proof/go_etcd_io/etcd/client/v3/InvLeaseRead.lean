@@ -304,14 +304,6 @@ def leaseKeysFold (gs : List (Bool → Bool)) (b : Bool) : Bool := gs.foldl (fun
 
 /-! ## etcd's specs of the `Lease` service's reads -/
 
-section specs
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-
-end specs
-
 section specsHF
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -328,22 +320,6 @@ def etcdLeaseTTLSpecW : w64 × Bool → (LeaseTTLRespM → IProp GF) → IProp G
     iprop(∀ m : LeaseTTLRespM, ⌜m.id = req.1⌝ -∗ Φ m)
 
 end specsHF
-
-section specs
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-
-
-/-- **`etcdLeaseTTLSpecW` at the messages' models** (S2, heap-free vocabulary, 2026-11-23: the spec
-is `etcdLeaseTTLSpecW`, over the models alone, what a service table holds; this is its form at the
-message types). -/
-def etcdLeaseTTLSpec :
-    GrpcSpec (GF := GF) pbLeaseTimeToLiveRequest pbLeaseTimeToLiveResponse :=
-  etcdLeaseTTLSpecW
-
-end specs
 
 section specsHF
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -363,36 +339,6 @@ def etcdLeaseLeasesSpecAnyW : Unit → (LeaseLeasesRespM → IProp GF) → IProp
     iprop(∀ m : LeaseLeasesRespM, ⌜m.ids.Nodup⌝ -∗ Φ m)
 
 end specsHF
-
-section specs
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-
-
-/-- **`etcdLeaseLeasesSpecAnyW` at the messages' models** (S2, heap-free vocabulary, 2026-11-23: the
-spec is `etcdLeaseLeasesSpecAnyW`, over the models alone, what a service table holds; this is its
-form at the message types). -/
-def etcdLeaseLeasesSpecAny :
-    GrpcSpec (GF := GF) pbLeaseLeasesRequest pbLeaseLeasesResponse :=
-  etcdLeaseLeasesSpecAnyW
-
-namespace client
-
-/-- **etcd's lease reads registered at `addr`** (persistent): what `examples/etcd/lease`'s client
-calls. -/
-def etcdLeaseReadAt (addr : GoString) : IProp GF :=
-  iprop(isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseTimeToLive" etcdLeaseTTLSpec ∗
-    isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseLeases" etcdLeaseLeasesSpecAny)
-
-instance etcdLeaseReadAt_persistent (addr : GoString) :
-    Persistent (etcdLeaseReadAt (GF := GF) addr) := by
-  unfold etcdLeaseReadAt; infer_instance
-
-end client
-
-end specs
 
 end EtcdGrove
 end Perennial

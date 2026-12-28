@@ -33,7 +33,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- The generated stub at the two Downgrade registrations. -/
 theorem etcdserverpb.maintenanceClient.wp_Downgrade [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     maintenanceClient.Downgrade.spec (GF := GF) (hG := hG) :=
-  maintenanceClient.Downgrade.wp_proof pbDowngradeRequestT_reg pbDowngradeResponseT_reg
+  maintenanceClient.Downgrade.wp_proof pbDowngradeRequestT_ok pbDowngradeResponseT_ok
     client.grpc.wp_StaticMethod client.grpc.ClientConn.wp_Invoke
 
 /-- `maintenance.Downgrade` on the client's own connection. -/

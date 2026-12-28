@@ -215,6 +215,13 @@ theorem bidi_runOk (wp_M : server.Bidi.spec (GF := GF) (hG := hG))
   iframe #
   ipureintro; rfl
 
+/-- The driver's stream message model bounds every reply: a `StringValue`, below `stringValueMax`. -/
+theorem drv_streamBound : (pbStringValueST (GF := GF)).SendBounded := by
+  intro l m
+  iintro Hs
+  icases pbStringValueST_send_wire l m $$ Hs with ⟨-, %Hw⟩
+  ipureintro; exact Hw
+
 /-- **The server's registrations serve the table's `ServerStream` entry** (`grpcServesEnt`): for
 registrations that put under `serverStreamName` the generated handler on `s` and no unary method. -/
 theorem serverStream_servesEnt (wp_M : server.ServerStream.spec (GF := GF) (hG := hG))
@@ -227,7 +234,7 @@ theorem serverStream_servesEnt (wp_M : server.ServerStream.spec (GF := GF) (hG :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
       grpcServesEnt ics [] regs sregs serverStreamName
-        (.stream ⟨strmWire (GF := GF), strmWire (GF := GF), ssUp, ssDn, strmSpec ssDn⟩) := by
+        (.stream ⟨strmWire (GF := GF), strmWire (GF := GF), ssUp, ssDn, strmSpec ssDn⟩) true := by
   iintro ⟨#Hpkg, #Hsvc⟩
   simp only [grpcServesEnt]
   isplitr
@@ -239,7 +246,7 @@ theorem serverStream_servesEnt (wp_M : server.ServerStream.spec (GF := GF) (hG :
     drvStrmSpec ssDn, ssDn
   isplitr
   · ipureintro
-    exact ⟨pbStringValueST_reqReg, pbStringValueST_repReg, rfl⟩
+    exact ⟨pbStringValueST_reqOk, pbStringValueST_repOk, rfl, fun _ => drv_streamBound⟩
   isplitr
   · iintro !> %i %m H
     iexact H
@@ -269,7 +276,7 @@ theorem clientStream_servesEnt (wp_M : server.ClientStream.spec (GF := GF) (hG :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
       grpcServesEnt ics [] regs sregs clientStreamName
-        (.stream ⟨strmWire (GF := GF), strmWire (GF := GF), csUp, csDn, strmSpec csDn⟩) := by
+        (.stream ⟨strmWire (GF := GF), strmWire (GF := GF), csUp, csDn, strmSpec csDn⟩) true := by
   iintro ⟨#Hpkg, #Hsvc⟩
   simp only [grpcServesEnt]
   isplitr
@@ -281,7 +288,7 @@ theorem clientStream_servesEnt (wp_M : server.ClientStream.spec (GF := GF) (hG :
     drvStrmSpec csDn, csDn
   isplitr
   · ipureintro
-    exact ⟨pbStringValueST_reqReg, pbStringValueST_repReg, rfl⟩
+    exact ⟨pbStringValueST_reqOk, pbStringValueST_repOk, rfl, fun _ => drv_streamBound⟩
   isplitr
   · iintro !> %i %m H
     iexact H
@@ -311,7 +318,7 @@ theorem bidi_servesEnt (wp_M : server.Bidi.spec (GF := GF) (hG := hG))
     isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
       grpcServesEnt ics [] regs sregs bidiName
-        (.stream ⟨strmWire (GF := GF), strmWire (GF := GF), biUp, biDn, strmSpec biDn⟩) := by
+        (.stream ⟨strmWire (GF := GF), strmWire (GF := GF), biUp, biDn, strmSpec biDn⟩) true := by
   iintro ⟨#Hpkg, #Hsvc⟩
   simp only [grpcServesEnt]
   isplitr
@@ -323,7 +330,7 @@ theorem bidi_servesEnt (wp_M : server.Bidi.spec (GF := GF) (hG := hG))
     drvStrmSpec biDn, biDn
   isplitr
   · ipureintro
-    exact ⟨pbStringValueST_reqReg, pbStringValueST_repReg, rfl⟩
+    exact ⟨pbStringValueST_reqOk, pbStringValueST_repOk, rfl, fun _ => drv_streamBound⟩
   isplitr
   · iintro !> %i %m H
     iexact H
@@ -340,59 +347,6 @@ theorem bidi_servesEnt (wp_M : server.Bidi.spec (GF := GF) (hG := hG))
         [] biUp (drvStrmSpec biDn) := bidi_runOk wp_M wp_H s
   iapply hr
   iframe #
-
-/-- A unary entry of the table's: its registered reply model bounds every reply. -/
-theorem drv_unaryBound (Spec : GrpcSpecMd (GF := GF) (pbStringValueT (GF := GF)).toProtoMsg
-      (pbStringValueRT (GF := GF)).toProtoMsg) :
-    ⊢ ∀ Rep : ProtoMsgT GF,
-      ⌜grpcRepModelOf GF Rep.ty = some Rep ∧
-        Rep.ty = (⟨reqWire (GF := GF), repWire (GF := GF), Spec, false⟩ : GrpcEntry GF).Wp.ty⌝ -∗
-      □ ∀ (l : Loc) (m : Rep.M), Rep.send l m -∗ ⌜Rep.wireLen m < grpcMsgMax⌝ := by
-  iintro %Rep %hRt
-  obtain ⟨hR, hty⟩ := hRt
-  rw [hty] at hR
-  obtain rfl : Rep = pbStringValueRT (GF := GF) :=
-    (Option.some.inj ((pbStringValueRT_repReg (GF := GF)).symm.trans hR)).symm
-  iintro !> %l %m Hs
-  icases pbStringValueRT_send_wire l m $$ Hs with ⟨-, %Hw⟩
-  ipureintro; exact Hw
-
-/-- A stream entry of the table's: its registered reply model bounds every reply. -/
-theorem drv_streamBound (up : Nat → GoString → IProp GF)
-    (dn : GrpcMd → StreamNames → Nat → GoString → IProp GF) :
-    ⊢ ∀ Rep : StreamMsgT GF,
-      ⌜streamRepModelOf GF Rep.ty = some Rep ∧ Rep.ty = (⟨strmWire (GF := GF), strmWire (GF := GF), up,
-        dn, strmSpec dn⟩ : GrpcStreamEntry GF).Wp.ty⌝ -∗
-      □ ∀ (l : Loc) (m : Rep.M), Rep.send l m -∗ ⌜Rep.wireLen m < grpcMsgMax⌝ := by
-  iintro %Rep %hRt
-  obtain ⟨hR, hty⟩ := hRt
-  rw [hty] at hR
-  obtain rfl : Rep = pbStringValueST (GF := GF) :=
-    (Option.some.inj ((pbStringValueST_repReg (GF := GF)).symm.trans hR)).symm
-  iintro !> %l %m Hs
-  icases pbStringValueST_send_wire l m $$ Hs with ⟨-, %Hw⟩
-  ipureintro; exact Hw
-
-/-- **Every reply the driver's table lets a handler send marshals** (`grpcRepliesBounded`): every
-entry's reply is a `StringValue`, below `stringValueMax`. -/
-theorem drvSvc_repliesBounded (γid : GName) : ⊢ grpcRepliesBounded (drvSvc (GF := GF) γid) := by
-  unfold grpcRepliesBounded
-  iintro !> %name %ent %he
-  by_cases h1 : name = echoName
-  · subst h1; rw [drvSvc_echo] at he; cases he; iapply drv_unaryBound
-  by_cases h2 : name = failName
-  · subst h2; rw [drvSvc_fail] at he; cases he; iapply drv_unaryBound
-  by_cases h3 : name = metaName
-  · subst h3; rw [drvSvc_meta] at he; cases he; iapply drv_unaryBound
-  by_cases h4 : name = serverStreamName
-  · subst h4; rw [drvSvc_serverStream] at he; cases he; iapply drv_streamBound
-  by_cases h5 : name = clientStreamName
-  · subst h5; rw [drvSvc_clientStream] at he; cases he; iapply drv_streamBound
-  by_cases h6 : name = bidiName
-  · subst h6; rw [drvSvc_bidi] at he; cases he; iapply drv_streamBound
-  exfalso
-  unfold drvSvc at he
-  simp [h1, h2, h3, h4, h5, h6] at he
 
 end serves
 

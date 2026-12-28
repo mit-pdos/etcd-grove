@@ -92,7 +92,7 @@ theorem authKVRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     (hW : P ⊢ memberWV (srvTLSId s) (memberView Γ γa) mid')
     (hR : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
       P ∗ grpcRunOkMd mh srv ics (client.etcdRangeSpecOnWhy (srvTLSId s) E ρ.rd cid mid') ⊢
-        grpcRunOkMd (Req := pbRangeRequest) (Rep := pbRangeResponse) mh srv ics (etcdRangeSpecVOn Γ mid))
+        grpcRunOkMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) mh srv ics (etcdRangeSpecVOn Γ mid))
     (hT : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
       P ∗ grpcRunOkMd mh srv ics (client.etcdTxnSpecOn (srvTLSId s) E ρ ρ.rd cid mid') ⊢
         grpcRunOkMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) mh srv ics (etcdTxnSpecVOn Γ mid)) :

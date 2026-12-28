@@ -48,7 +48,7 @@ theorem proxyReadToken (p gs api : Loc) (members : List GoString) (γ : KVNames)
   iapply grpcServeTok_at
   unfold grpcServeTokAt
   iexists ({ ics := [], sics := [], regs := kvRegs p, sregs := [rangeStreamReg p] } : GrpcSrvCfg GF),
-    [go!"etcdserverpb.KV"]
+    [go!"etcdserverpb.KV"], false
   isplitl [Hnew]
   · iexact Hnew
   isplitl [Hl]
@@ -60,7 +60,7 @@ theorem proxyReadToken (p gs api : Loc) (members : List GoString) (γ : KVNames)
       go!"/etcdserverpb.KV/Compact", go!"/etcdserverpb.KV/RangeStream"].Nodup
     decide
   isplitr
-  · ileft; ipureintro; exact hfit
+  · ipureintro; exact Or.inl hfit
   isplitr
   · iexists (inferInstance : HasExt netExt), π, σ
     iexact Ha

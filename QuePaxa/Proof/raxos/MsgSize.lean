@@ -1,7 +1,7 @@
 /-
 **The sizes of QuePaxa's messages** (notes/quepaxa-plain-plan.md §8, "the size argument", F2-F3 and
 the encodings' arithmetic): the main tree's gRPC specs need every request's encoding below
-`grpcMsgMax` (`grpcInvokerOk`) and every reply's (`grpcRepliesBounded`), and the encodings
+`grpcMsgMax` (`grpcInvokerOk`) and every reply's (`SendBounded`), and the encodings
 (`Msg.lean`'s `enc*`) are bounded here from bounds on their parts:
 
 * the encodings' building blocks: a varint of a value below `2^64` is at most 10 bytes, a tag of a

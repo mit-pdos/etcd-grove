@@ -76,7 +76,7 @@ theorem leaseUserAt_connR [π : NetProtoGS] (cl lp : Loc) (ep : GoString) (V : W
 /-- In the revocable mode the auth-on table's `Lease/LeaseLeases` entry is `etcdLeaseLeasesSpecVOn`. -/
 theorem etcdSvcOn_leaseLeasesR (Γ : DistView) (mid : w64) (hlm : Γ.kv.lm = .revocable) :
     etcdSvcOn (GF := GF) Γ mid go!"/etcdserverpb.Lease/LeaseLeases" =
-      some (.unary ⟨(pbLeaseLeasesRequest (GF := GF)).wire, (pbLeaseLeasesResponse (GF := GF)).wire,
+      some (.unary ⟨(pbLeaseLeasesRequestU (GF := GF)).wire, (pbLeaseLeasesResponse (GF := GF)).wire,
         etcdLeaseLeasesSpecVOn (GF := GF) Γ mid, false⟩) := by
   unfold etcdSvcOn
   rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
@@ -86,7 +86,7 @@ theorem etcdSvcOn_leaseLeasesR (Γ : DistView) (mid : w64) (hlm : Γ.kv.lm = .re
 /-- In the revocable mode the auth-on table's `Lease/LeaseTimeToLive` entry is `etcdLeaseTTLSpecVOn`. -/
 theorem etcdSvcOn_leaseTTLR (Γ : DistView) (mid : w64) (hlm : Γ.kv.lm = .revocable) :
     etcdSvcOn (GF := GF) Γ mid go!"/etcdserverpb.Lease/LeaseTimeToLive" =
-      some (.unary ⟨(pbLeaseTimeToLiveRequest (GF := GF)).wire, (pbLeaseTimeToLiveResponse (GF := GF)).wire,
+      some (.unary ⟨(pbLeaseTimeToLiveRequestU (GF := GF)).wire, (pbLeaseTimeToLiveResponse (GF := GF)).wire,
         etcdLeaseTTLSpecVOn (GF := GF) Γ mid, false⟩) := by
   unfold etcdSvcOn
   rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),

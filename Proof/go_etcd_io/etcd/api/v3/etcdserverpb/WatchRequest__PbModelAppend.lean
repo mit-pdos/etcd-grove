@@ -18,6 +18,7 @@ public import Net.Spec.models_lab.pbcodec.AppendTag
 public import Net.Spec.models_lab.pbcodec.AppendVarint
 public import Net.Proof.models_lab.pbcodec.WireDefs
 public import Proof.go_etcd_io.raft.v3.PbEncLoop
+public import Proof.github_com.mit_pdos.etcd_grove.ClearPropsLenient
 
 @[expose] public section
 
@@ -289,6 +290,204 @@ theorem WatchRequest.PbModelAppend.wp_proof
   fun l dq du iv us c b bs cached hl hb =>
     watchReqAppend_one wp_AppendTag wp_AppendVarint wp_CreateSize wp_CancelSize wp_ProgressSize
       wp_CreateAppend wp_CancelAppend wp_ProgressAppend c l dq du iv us b bs cached hl hb
+
+/-! ## At every size (`specExact`): the same path, a member's size known only once compared with what was appended -/
+
+/-- `WatchRequest.PbModelAppend.specExact` at one content. -/
+abbrev watchReqAppendExT (c : WatchReqC) : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (iv : GoInterface) (us : GoSlice) (b : GoSlice) (bs : List w8) (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[etcdserverpb.WatchRequest, go!"RequestUnion"] ↦{dq} iv ∗ watchReqURo iv c.req ∗
+      l.[etcdserverpb.WatchRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.WatchRequest.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[etcdserverpb.WatchRequest, go!"RequestUnion"] ↦{dq} iv ∗
+      l.[etcdserverpb.WatchRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ watchReqEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1)) }}
+
+set_option maxHeartbeats 400000000 in
+theorem watchReqAppendEx_one
+    (wp_AppendTag : models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG))
+    (wp_AppendVarint : models_lab.pbcodec.AppendVarint.spec (GF := GF) (hG := hG))
+    (wp_CreateSize : WatchCreateRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_CancelSize : WatchCancelRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_ProgressSize : WatchProgressRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_CreateAppend : WatchCreateRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_CancelAppend : WatchCancelRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_ProgressAppend : WatchProgressRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+ :
+    ∀ c : WatchReqC, watchReqAppendExT (GF := GF) (hG := hG) c := by
+  intro c l dq du iv us b bs cached Hl
+  rcases c with ⟨o, u⟩
+  wp_start as ⟨HR, #HO, HU, HUs, Hb, Hcap⟩
+  ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
+  ihave Hkp := sliceKeep_refl (V := w8) b Hwf
+  wp_auto
+  simp only [decide_eq_false Hl]
+  wp_auto
+  rcases o with _ | (r | r | r)
+  · simp only [watchReqURo]
+    icases HO with %hiv
+    subst hiv
+    wp_auto
+    try wp_auto
+    wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk1'⟩
+    try wp_auto
+    iapply HΦ
+    iframe HR HU HUs
+    iintro -
+    rw [watchReqEnc_unfold]
+    simp only [watchReqUEnc, msgRec, List.append_assoc, List.nil_append]
+    iframe
+  · simp only [watchReqURo]
+    icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
+    rcases hiv with ⟨hiv, hw⟩
+    subst hiv
+    wp_auto
+    simp only [decide_eq_false hw]
+    wp_auto
+    wp_apply (wp_CreateSize q r cached false) $$ [$Hpkg $HQ] as %k ⟨-, -⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    obtain ⟨kv, hkv⟩ : ∃ x, x = k := ⟨_, rfl⟩
+    try wp_auto
+    wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+    ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1'⟩
+    ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk1']
+    ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+    try wp_auto
+    wp_apply (watchCreateReqAppendRo wp_CreateAppend q r b2 _ cached) $$ [$HQ $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk1'⟩
+    ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk1']
+    ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+    try wp_auto
+    have hlen : (watchCreateReqEnc r).length = watchCreateReqSize r := watchCreateReqEnc_length _
+    simp only [List.length_append, hlen] at Hb2l Hb3l
+    wp_if_destruct
+    rotate_left
+    · wp_alloc pe as Hpe
+      try wp_auto
+      iapply HΦ
+      iframe
+      iintro %He
+      simp [interface.mkOk] at He
+    have hk : sint.Z kv = watchCreateReqSize r := by
+      clear_props_except? [hkv, Hwf, hlen, Hb2l, Hb3l, Hif]; word
+    try wp_auto
+    try wp_auto
+    wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk1'⟩
+    try wp_auto
+    iapply HΦ
+    iframe HR HU HUs
+    iintro -
+    rw [watchReqEnc_unfold]
+    rw [← hkv, watchReqAp_uint_nat_of_sint _ _ hk]
+    simp only [watchReqUEnc, msgRec, List.append_assoc, List.nil_append]
+    iframe
+  · simp only [watchReqURo]
+    icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
+    rcases hiv with ⟨hiv, hw⟩
+    subst hiv
+    wp_auto
+    simp only [decide_eq_false hw]
+    wp_auto
+    wp_apply (wp_CancelSize q r cached false) $$ [$Hpkg $HQ] as %k ⟨-, -⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    obtain ⟨kv, hkv⟩ : ∃ x, x = k := ⟨_, rfl⟩
+    try wp_auto
+    wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+    ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1'⟩
+    ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk1']
+    ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+    try wp_auto
+    wp_apply (watchCancelReqAppendRo wp_CancelAppend q r b2 _ cached) $$ [$HQ $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk1'⟩
+    ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk1']
+    ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+    try wp_auto
+    have hlen : (watchCancelReqEnc r).length = watchCancelReqSize r := watchCancelReqEnc_length _
+    simp only [List.length_append, hlen] at Hb2l Hb3l
+    wp_if_destruct
+    rotate_left
+    · wp_alloc pe as Hpe
+      try wp_auto
+      iapply HΦ
+      iframe
+      iintro %He
+      simp [interface.mkOk] at He
+    have hk : sint.Z kv = watchCancelReqSize r := by
+      clear_props_except? [hkv, Hwf, hlen, Hb2l, Hb3l, Hif]; word
+    try wp_auto
+    try wp_auto
+    wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk1'⟩
+    try wp_auto
+    iapply HΦ
+    iframe HR HU HUs
+    iintro -
+    rw [watchReqEnc_unfold]
+    rw [← hkv, watchReqAp_uint_nat_of_sint _ _ hk]
+    simp only [watchReqUEnc, msgRec, List.append_assoc, List.nil_append]
+    iframe
+  · simp only [watchReqURo]
+    icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
+    rcases hiv with ⟨hiv, hw⟩
+    subst hiv
+    wp_auto
+    simp only [decide_eq_false hw]
+    wp_auto
+    wp_apply (wp_ProgressSize q r cached false) $$ [$Hpkg $HQ] as %k ⟨-, -⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    obtain ⟨kv, hkv⟩ : ∃ x, x = k := ⟨_, rfl⟩
+    try wp_auto
+    wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+    ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1'⟩
+    ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk1']
+    ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+    try wp_auto
+    wp_apply (watchProgressReqAppendRo wp_ProgressAppend q r b2 _ cached) $$ [$HQ $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk1'⟩
+    ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk1']
+    ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+    try wp_auto
+    have hlen : (watchProgressReqEnc r).length = watchProgressReqSize r := watchProgressReqEnc_length _
+    simp only [List.length_append, hlen] at Hb2l Hb3l
+    wp_if_destruct
+    rotate_left
+    · wp_alloc pe as Hpe
+      try wp_auto
+      iapply HΦ
+      iframe
+      iintro %He
+      simp [interface.mkOk] at He
+    have hk : sint.Z kv = watchProgressReqSize r := by
+      clear_props_except? [hkv, Hwf, hlen, Hb2l, Hb3l, Hif]; word
+    try wp_auto
+    try wp_auto
+    wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk1'⟩
+    try wp_auto
+    iapply HΦ
+    iframe HR HU HUs
+    iintro -
+    rw [watchReqEnc_unfold]
+    rw [← hkv, watchReqAp_uint_nat_of_sint _ _ hk]
+    simp only [watchReqUEnc, msgRec, List.append_assoc, List.nil_append]
+    iframe
+
+theorem WatchRequest.PbModelAppend.wp_proofExact
+    (wp_AppendTag : models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG))
+    (wp_AppendVarint : models_lab.pbcodec.AppendVarint.spec (GF := GF) (hG := hG))
+    (wp_CreateSize : WatchCreateRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_CancelSize : WatchCancelRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_ProgressSize : WatchProgressRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_CreateAppend : WatchCreateRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_CancelAppend : WatchCancelRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_ProgressAppend : WatchProgressRequest.PbModelAppend.spec (GF := GF) (hG := hG)) :
+    WatchRequest.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  fun l dq du iv us c b bs cached hl =>
+    watchReqAppendEx_one wp_AppendTag wp_AppendVarint wp_CreateSize wp_CancelSize wp_ProgressSize
+      wp_CreateAppend wp_CancelAppend wp_ProgressAppend c l dq du iv us b bs cached hl
 
 end proof
 

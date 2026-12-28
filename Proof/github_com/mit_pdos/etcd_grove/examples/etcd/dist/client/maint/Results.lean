@@ -87,12 +87,12 @@ Maintenance entries and a shared agreement law. The six premises identify
 the gRPC message models for the opaque registries. -/
 theorem wp_RunMaint_registered [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [HasExt reflectExt] (γ : KVNames) (H : w64 → w64 → w32 → IProp GF)
-    (hDefragmentRequest : grpcReqModelOf GF etcdserverpb.DefragmentRequest.ty = some (pbDefragmentRequestT (GF := GF)))
-    (hDefragmentResponse : grpcRepModelOf GF etcdserverpb.DefragmentResponse.ty = some (pbDefragmentResponseT (GF := GF)))
-    (hHashKVRequest : grpcReqModelOf GF etcdserverpb.HashKVRequest.ty = some (pbHashKVRequestT (GF := GF)))
-    (hHashKVResponse : grpcRepModelOf GF etcdserverpb.HashKVResponse.ty = some (pbHashKVResponseT (GF := GF)))
-    (hAlarmRequest : grpcReqModelOf GF etcdserverpb.AlarmRequest.ty = some (pbAlarmRequestT (GF := GF)))
-    (hAlarmResponse : grpcRepModelOf GF etcdserverpb.AlarmResponse.ty = some (pbAlarmResponseT (GF := GF)))
+    (hDefragmentRequest : grpcReqOk (pbDefragmentRequestT (GF := GF)))
+    (hDefragmentResponse : grpcRepOk (pbDefragmentResponseT (GF := GF)))
+    (hHashKVRequest : grpcReqOk (pbHashKVRequestT (GF := GF)))
+    (hHashKVResponse : grpcRepOk (pbHashKVResponseT (GF := GF)))
+    (hAlarmRequest : grpcReqOk (pbAlarmRequestT (GF := GF)))
+    (hAlarmResponse : grpcRepOk (pbAlarmResponseT (GF := GF)))
     : RunMaint.spec (fun ep => iprop(maintService γ H ep ∗ maintHashAgree H)) := by
   let Member := fun ep => iprop(maintService γ H ep ∗ maintHashAgree H)
   let R := maintenanceReceiver Member
@@ -134,8 +134,8 @@ The service and agreement law are supplied by the deployment at each endpoint. -
 theorem wp_RunMaint [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [HasExt reflectExt] (γ : KVNames) (H : w64 → w64 → w32 → IProp GF) :
     RunMaint.spec (fun ep => iprop(maintService γ H ep ∗ maintHashAgree H)) :=
-  wp_RunMaint_registered γ H pbDefragmentRequestT_reg pbDefragmentResponseT_reg
-    pbHashKVRequestT_reg pbHashKVResponseT_reg pbAlarmRequestT_reg pbAlarmResponseT_reg
+  wp_RunMaint_registered γ H pbDefragmentRequestT_ok pbDefragmentResponseT_ok
+    pbHashKVRequestT_ok pbHashKVResponseT_ok pbAlarmRequestT_ok pbAlarmResponseT_ok
 
 end links
 

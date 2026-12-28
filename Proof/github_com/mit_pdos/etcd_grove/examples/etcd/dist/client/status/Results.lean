@@ -36,7 +36,7 @@ theorem v3.maintenance.wp_Status [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     (svc : ∀ ep, Member ep ⊢ isGrpcRpcsMd (Req := pbStatusRequest) (Rep := pbStatusResponse)
       [ep] go!"/etcdserverpb.Maintenance/Status" (maintSpecMd (etcdStatusSpecV (P ep)))) :
     maintStatusCall (maintenanceReceiver Member) P :=
-  wp_maintenance_Status_registered Member P svc pbStatusRequestT_reg pbStatusResponseT_reg
+  wp_maintenance_Status_registered Member P svc pbStatusRequestT_ok pbStatusResponseT_ok
     grpc.ClientConn.wp_Close
 
 /-- The generated server handler of `Maintenance.Status`. -/

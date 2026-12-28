@@ -340,6 +340,10 @@ if python3 etc/pbtree-check.py --check > "$tmp/pbtree.log" 2>&1; then
 else
   echo "pbtree-check: FAILED"; tail -30 "$tmp/pbtree.log"; fail=1
 fi
+# a message model accepted as protobuf's codec (`CodecOk`) is of a Go type whose methods pbgen generates (goose.py --check
+# above regenerates them): the statement's list of them (`pbgenTys`) is the projects' roots, and no such method is hand-written
+python3 etc/gen-pbgen-tys.py --selftest > "$tmp/pbgentys.log" || { echo "gen-pbgen-tys selftest: FAILED"; fail=1; }
+python3 etc/gen-pbgen-tys.py --check || fail=1
 # every axiom returning holding an RWMutex reader slot charges a token (begin-tok; reads the sources,
 # and the Go sources in .lake/goose that goose.py above clones: so after it, in this section)
 python3 etc/reader-slot-check.py || fail=1
@@ -455,7 +459,7 @@ if git grep -n -E '\bPbModel\w*|\bpbmodel(codec|atomic)\b' -- '*.go' ':!*pbmodel
      ':!models/golang-protobuf/proto/model.go' ':!models/golang-protobuf/proto/text_encode.go' \
      ':!models/pbdesc/pbdesc.go' ':!models/internal/pbgenrand/orders_test.go' \
      ':!models/internal/pbgenrand/pbgenrand_test.go' ':!examples/models/pbetcd/embedcheck/main.go' \
-     ':!examples/pbschema/d1post_test.go' ':!old/' >> "$tmp/nm.log" 2>&1; then
+     ':!examples/pbschema/d1post_test.go' ':!examples/axiomcx/grpccodecok/grpccodecok_test.go' ':!old/' >> "$tmp/nm.log" 2>&1; then
   echo "models: Go code outside the generated files names the PbModel prefix (above)" >> "$tmp/nm.log"; nm=1
 fi
 # not modelled is stuck (models/README.md, "Not modelled: stuck"; #37, the S3 review's item 1, and
