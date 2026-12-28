@@ -11,7 +11,7 @@ package httphost
 // assigns req.URL; the transport calls it only for those schemes, and NewRequest_spec's URLs are http.
 // Excluded: a URL string with no scheme ("/x", "//a:1/x", ""), which NewRequest takes and whose URL has an empty
 // Scheme (TestRelativeURLHasNoScheme). NewRequest_spec's string is urlOf host path, which is
-// "http://" ++ host ++ escaped path (Lean's urlOf.interp_plain), or "http://" ++ host ++ one of two paths.
+// "http://" ++ host ++ escaped path (Lean's urlOf_plain), or "http://" ++ host ++ one of two paths.
 // Evidence: measured (go test, Go 1.27.3 linux/amd64, GOTOOLCHAIN=go1.27.3): the tests below, the race
 // detector's view included with -race. Read (go1.27.3 net/http): the only assignments to a request's URL or
 // its fields are to copies (Request.Clone request.go:398, ServeMux and AllowQuerySemicolons server.go:2416,

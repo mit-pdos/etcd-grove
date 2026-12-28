@@ -25,6 +25,10 @@ theorem wp_URLStringPlain [_root_.Perennial.net.url.Assumptions] [_root_.Perenni
     URLStringPlain_spec (GF := GF) (hG := hG) :=
   URLStringPlain.wp_proof _root_.Perennial.net.url.URL.String.wp
 
+theorem wp_URLString [_root_.Perennial.net.url.Assumptions] [_root_.Perennial.strings.Assumptions] :
+    URLString_spec (GF := GF) (hG := hG) :=
+  URLString.wp_proof _root_.Perennial.net.url.URL.String.wp
+
 end http
 end EtcdGrove
 end Perennial

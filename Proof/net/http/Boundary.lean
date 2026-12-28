@@ -89,6 +89,7 @@ public import Perennial.Proof.io.Reader
 public import Proof.io.DrainReader
 public import GeneratedProof.net.url
 public import Proof.net.url.PkgInit
+public import Proof.net.url.Defs
 public import Perennial.Code.io
 public import Perennial.Code.bytes
 public import Perennial.Proof.bytes.BufferBasics
@@ -408,9 +409,11 @@ def httpListenerServe (l : GoInterface) (a : GoString) (P : Proto GF) : IProp GF
 once. -/
 def httpProcSlots : Nat := 2 ^ 29
 
-/-- **The URL string naming `host` and `path`** (opaque, pure): what
-`url.URL{Scheme: "http", Host: host, Path: path}.String()` returns. -/
-opaque urlOf (host path : GoString) : GoString
+/-- **The URL string naming `host` and `path`**: what `url.URL{Scheme: "http", Host: host, Path: path}.String()` returns
+(`URLString_spec`, a theorem of the translated body). For a host of the grammar `urlHostOk` and a path starting with `/` it is
+`http://`, the host and the escaped path (`urlOf_plain`, `InterpURL.lean`); tests against net/url and etcd's calls:
+`examples/premisefix/httphost`. -/
+def urlOf (host path : GoString) : GoString := _root_.Perennial.net.url.urlStrOf host path
 
 /-- A byte of a host `url.Parse` keeps (`urlHostOk`): a letter, a digit, `.` or `-`. -/
 def urlHostByte (c : w8) : Prop :=

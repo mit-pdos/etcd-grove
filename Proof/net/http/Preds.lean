@@ -52,7 +52,6 @@ structure HttpPreds [GooseExts] (GF : BundledGFunctors) where
   transportErrRaw : GoInterfaceOk → GoInterface → IProp GF
   httpCliP : Proto GF → Net.Proto GF
   httpSrvP : Proto GF → Net.Proto GF
-  urlOf : GoString → GoString → GoString
   transportOkRaw : Loc → IProp GF
 
 /-- **The literal record of the real opaques** (etcd-grove#94 pinH H0): a notation, so that a statement written
@@ -62,7 +61,7 @@ scoped notation "httpPredsLit" => HttpPreds.mk respWriterOpq respHdrsOpq bodyRea
     _root_.Perennial.net.http.body.Read.impl _root_.Perennial.net.http.bodyEOFSignal.Read.impl
     _root_.Perennial.net.http.gzipReader.Read.impl _root_.Perennial.net.http.cancelTimerBody.Read.impl)
   respCloserRaw netErrRaw readErrOfRaw respReadAnyRaw reqRestRaw reqCtxRaw reqStreamRaw srvHandedRaw
-  srvReqCtxRaw muxOwn transportErrRaw httpCliP httpSrvP urlOf transportOkRaw
+  srvReqCtxRaw muxOwn transportErrRaw httpCliP httpSrvP transportOkRaw
 
 section global
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]

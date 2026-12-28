@@ -7,14 +7,14 @@ package httphost
 // with it: leasehttp's RenewHTTP and TimeToLiveHTTP and etcdserver's HashByRev are run themselves, on url +
 // prefix as v3_server.go and corrupt.go pass it, and rafthttp's createPostRequest and dial by their first
 // lines (uu := u; uu.Path = p; uu.String()), which are not exported (TestURLOfEtcdCalls).
-// URLString_okP has it in its post: String's result. Its premises leave Host and Path free, so any bytes are
+// URLString_spec has it in its post: String's result. Its premises leave Host and Path free, so any bytes are
 // tried (urlof_test.go; TestURLOfAllShort: every path of up to two bytes after '/', every host of the grammar
 // with a name of up to two bytes, and every byte in every place of a longer one).
 //
 // Allowed: the request NewRequest makes has the URL whose String is the argument, with an empty RawPath, and a
 // server reads that host and path (TestURLOfWire). A '%' of the path is escaped: path "/a%2Fb" is sent as
 // "/a%252Fb" and read as "/a%2Fb", RawPath empty.
-// Excluded: a URL with RawPath set (URLString_okP's premise; its String is another string: TestRawPathDiffers);
+// Excluded: a URL with RawPath set (URLString_spec's premise; its String is another string: TestRawPathDiffers);
 // an IPv6 host for NewRequest (http.urlHostOk has no brackets; String alone is as urlOf says, and Go accepts
 // it: TestURLOfIPv6); a peer URL with a trailing '/', which types.NewURLs refuses (TestTrailingSlash).
 // Evidence: measured (go test, Go 1.27.3 linux/amd64, GOTOOLCHAIN=go1.27.3).

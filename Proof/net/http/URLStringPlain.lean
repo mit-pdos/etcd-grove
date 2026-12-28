@@ -70,6 +70,22 @@ theorem URLStringPlain.wp_proof [_root_.Perennial.net.url.Assumptions]
 
 end proof
 
+/-- **`url.URL.String`** of a URL of the scheme `http`, a host and a path (`URLString_spec`): `urlOf`, which is what
+`URL.String.spec` says of such a URL (`urlStringF_http`). Until 2026-12-28 an axiom over an opaque `urlOf`. -/
+theorem URLString.wp_proof [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+    {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [_root_.Perennial.net.url.Assumptions]
+    (wp_String : _root_.Perennial.net.url.URL.String.spec (GF := GF) (hG := hG)) :
+    URLString_spec (GF := GF) (hG := hG) := by
+  intro p dq u hs ho hu hf hq hr _ hfq hoh
+  have he : stringToGoString "" = [] := by simp [stringToGoString]
+  rw [he] at ho hf hq hr
+  have hres : urlOf u.Host' u.Path' = _root_.Perennial.net.url.urlStringF u :=
+    (_root_.Perennial.net.url.urlStringF_http u hs hr hq hfq).symm
+  rw [hres]
+  have h := wp_String p dq u (by rw [hs]; decide) ho hu hoh hf
+  iintro !>
+  iapply h
+
 end http
 end EtcdGrove
 end Perennial

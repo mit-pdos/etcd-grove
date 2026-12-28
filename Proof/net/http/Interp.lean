@@ -15,7 +15,7 @@ connection and no dial ever succeeds:
 So no handler ever gets a response writer, a request body or a request the server handed over, and no client ever
 gets a response: those predicates read `False` and their consumers' witnesses hold vacuously. The other predicates
 read what Go gives of a request being built (`NewRequest`, `WithContext`), of a mux and of an error
-(`InterpErr.lean`), and `urlOf` reads as what `url.URL.String` returns (`InterpURL.lean`). `httpCliP` and `httpSrvP`
+(`InterpErr.lean`). `httpCliP` and `httpSrvP`
 are kept (no interpretation): the unit's axioms name them only in premises.
 
 These show that the unit's axioms are jointly satisfiable by a behaviour of Go's net/http, nothing about a request

@@ -288,7 +288,7 @@ def Error_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
 
 def NewRequest_implSpecP (impl : val) (Q : HttpPreds GF) : Prop :=
   ∀ (meth u : GoString) (body : GoInterface) (K : Body) (host path : GoString),
-    (u = Q.urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/members/hashkv"))) →
+    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/members/hashkv"))) →
     urlHostOk host → path.head? = some (W8 47) →
     (meth = go!"POST" ∨ meth = go!"GET") →
     ⊢ {{ bodyHas (GF := GF) body K }}
@@ -516,16 +516,6 @@ def RespCloseAny_implSpecP (nImpl bImpl eImpl gImpl cImpl : val) (Q : HttpPreds 
     RespCloseAny_implSpec1P eImpl (go.GoType.PointerType _root_.Perennial.net.http.bodyEOFSignal.ty) Q ∧
     RespCloseAny_implSpec1P gImpl (go.GoType.PointerType _root_.Perennial.net.http.gzipReader.ty) Q ∧
     RespCloseAny_implSpec1P cImpl (go.GoType.PointerType _root_.Perennial.net.http.cancelTimerBody.ty) Q
-
-def URLString_specP (Q : HttpPreds GF) : Prop :=
-  ∀ (p : Loc) (dq : DFrac) (u : _root_.Perennial.net.url.URL),
-    u.Scheme' = go!"http" → u.Opaque' = "" → u.User' = null → u.Fragment' = "" →
-    u.RawQuery' = "" → u.RawPath' = "" → u.RawFragment' = "" → u.ForceQuery' = false →
-    u.OmitHost' = false →
-    ⊢ {{ (isPkgInit (PROP := IProp GF) pkg_id.net.url ∗ p ↦{dq} u : IProp GF) }}
-        (App (Val (p @!! go.GoType.PointerType _root_.Perennial.net.url.URL.ty @!! go!"String"))
-          (Val #()))
-      {{ RET #(Q.urlOf u.Host' u.Path'); p ↦{dq} u }}
 
 def reqURL_specP (Q : HttpPreds GF) : Prop :=
   ∀ (r : Loc) (R : HReq),
@@ -866,16 +856,6 @@ the opaque bodies, so that the statement names each opaque it speaks of (pin gat
 theorem `ClientGet_implOk_lit`. -/
 axiom ClientGet_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
     ClientGet_implSpecP _root_.Perennial.net.http.Client.Get.impl (httpPredsLit : HttpPreds GF) H
-
-/-- (stage 5e-3) `url.URL.String` of a plain URL (`URLString_spec`).
-(etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
-the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
-theorem `URLString_ok`. -/
-axiom URLString_okP [_root_.Perennial.net.url.Assumptions] : URLString_specP (httpPredsLit : HttpPreds GF)
-
-/-- `URLString_okP` at its old statement, `URLString_spec` (`rfl` of the predicates). -/
-theorem URLString_ok [_root_.Perennial.net.url.Assumptions] : URLString_spec (GF := GF) :=
-  URLString_okP
 
 /-- (rafthttp stage 6e) a request's `URL` field, read-only (`reqURL_spec`).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
