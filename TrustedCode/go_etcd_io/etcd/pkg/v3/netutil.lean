@@ -39,6 +39,14 @@ The translated `resolveTCPAddrs` calls it (etcd-grove#94 pinC boot, 2026-12-16).
 the branch of `urlsEqual` that reaches it (two URL lists that differ). -/
 opaque resolveURL.impl [GooseExts] [GoGlobalContext] : val
 
+/-- `pkg/netutil/routes_linux.go:38` (the fork's pin) `func GetDefaultHost() (string, error)`: the preferred source address of the main table's default
+route, else the first address of its device, IPv4 before IPv6; `""` and an error when there is none. It asks the kernel over a `NETLINK_ROUTE` socket
+(`syscall.NetlinkRIB`) and parses the answer. Not translated: nothing models netlink. `embed`'s `init()` calls it, once.
+
+**An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the trust-boundary axiom `netutil.GetDefaultHost.implOk`,
+which has a model witness `netutil.GetDefaultHost.implOk_witness` (in the axiom's file). -/
+opaque GetDefaultHost.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end
 

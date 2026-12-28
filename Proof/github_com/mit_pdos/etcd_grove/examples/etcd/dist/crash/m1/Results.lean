@@ -1,5 +1,6 @@
 /- Distributed etcd crash safety, including authenticated workloads and revocable leases. -/
 module
+public import Proof.go_etcd_io.etcd.pkg.v3.netutil.HostLawLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.BadLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.BootLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MaintBootLinked
@@ -149,5 +150,10 @@ theorem etcd_safe_of_hostLaw (hhost : netutil.GetDefaultHost.law) : etcd_robust.
 
 #print axioms etcd_safe_of_hostLaw
 #print axioms etcd_direct_of_hostLaw
+
+/-- **`etcd_safe`** (mainarm, 2026-12-28): over both of a member's arms, `etcd_safe_of_hostLaw` at `netutil.GetDefaultHost.law_holds`. -/
+theorem etcd_safe : etcd_robust.spec := etcd_safe_of_hostLaw netutil.GetDefaultHost.law_holds
+
+#print axioms etcd_safe
 
 end Perennial.EtcdGrove.etcd_dist

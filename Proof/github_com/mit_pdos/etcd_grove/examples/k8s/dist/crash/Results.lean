@@ -11,6 +11,7 @@ etcd-dist's crash cluster start at the lease mode `.none` (`CrashBootLinked.lean
 -/
 module
 
+public import Proof.go_etcd_io.etcd.pkg.v3.netutil.HostLawLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.CrashBootLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.ClusterStartNoneLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DistCorruptLinksLinked
@@ -37,6 +38,11 @@ theorem k8s_robust_of_hostLaw (hhost : netutil.GetDefaultHost.law) :
       etcd_dist.Skel.Stage1.distMainArm_law_holds)
 
 #print axioms k8s_robust_of_hostLaw
+
+/-- **`k8s_robust`** (mainarm, 2026-12-28): over both of a member's arms, `k8s_robust_of_hostLaw` at `netutil.GetDefaultHost.law_holds`. -/
+theorem k8s_robust : k8s_robust.spec := k8s_robust_of_hostLaw netutil.GetDefaultHost.law_holds
+
+#print axioms k8s_robust
 
 section nocrash
 open Robustness

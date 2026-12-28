@@ -993,3 +993,9 @@ model brings them to the auth-off text.
 | axiom | verdict | reason |
 |---|---|---|
 | `netutil.normalizeHost.implOk` | **true; kept, a candidate once Perennial models `unique.Make`** | claimed only of canonical dotted-IPv4 `host:port` strings, with a witness, and tested on 5 million of them. Its body's IPv4 path is in goose's fragment, but reads `netip`'s `z4` and `z6noz`, which `unique.Make` initializes and Perennial has no model of `unique`: proving it today would trade one narrow axiom for two trusted initializers and three opaques, and make `net` import `netip` in nearly every kit. Tried configuration, soundness condition and cost in the review note. |
+
+### `netutil.GetDefaultHost.implOk`, a new axiom (2026-12-26, #102; approved by coordinator-E, 8093172683)
+
+| axiom | verdict | reason |
+|---|---|---|
+| `netutil.GetDefaultHost.implOk` | **survives under a stated assumption**, approved | the netlink replies are the kernel's (a closed-world assumption of the deployments): `notes/axiom-review/getdefaulthost/README.md` |

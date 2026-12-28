@@ -11,6 +11,7 @@ by default gave an invariant's body the invariant's own sign.
 
 | report | axioms | verdict |
 |---|---|---|
+| [getdefaulthost](getdefaulthost/README.md) | `netutil.GetDefaultHost.implOk`: it returns some string and some error | **survives under a stated assumption** (2026-12-26, independent review; Go `examples/axiomcx/getdefaulthost`): the netlink replies are the kernel's. A process with `CAP_NET_ADMIN` in the same network namespace can send one that panics the call; **approved** (coordinator-E, #102 8093172683) |
 | [alarm-memberid](alarm-memberid.md) | `maintAlarmRecv` gives each listed alarm's `MemberID`: `pbAlarmResponseT_reg` claims more (#102 item 16) | **approved** (coordinator-E, #102 8040986344, given the Go test `examples/axiomcx/alarmmember`: in, passes under `-race`) |
 | [bootstrap-quota](bootstrap-quota.md) | the four bootstrap axioms' premise `bootCfgOk` at a deployment's own quota, up to 8 GiB (#102 item 16): no text changed | author's note, 2026-12-24 |
 | [nospace-desc](nospace-desc.md) | `handlerDescs` gains `ErrGRPCNoSpace`'s description: `grpc.ClientConn.Invoke.wp_proof`, `grpc.Server.Serve.wp_proof` (#102) | **approved** (independent review: sound; coordinator-E, #102 8038321531; Go: `examples/axiomcx/nospacedesc/`) |

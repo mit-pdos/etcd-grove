@@ -460,8 +460,7 @@ theorem etcdKvBootNC_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : server.
 
 /-- **M1: `etcd_kv_safe_nocrash`** (`notes/etcd-dist-plan.md` §11.3, §21). -/
 theorem etcd_kv_safe_nocrash : etcd_kv_safe_nocrash.spec :=
-  -- mainarm (2026-12-28): waits for `netutil.GetDefaultHost.law_holds`, which does not exist yet (proving-3's proof of `GetDefaultHost`,
-  -- or the approved axiom of `p2-su-gdh/2026-12-26`); checked with it a `sorry` (VM build b21), the only one.
+  -- mainarm (2026-12-28): over both of a member's arms; `netutil.GetDefaultHost.law_holds` from the approved axiom `netutil.GetDefaultHost.implOk`
   etcd_kv_safe_nocrash_of_hostLaw netutil.GetDefaultHost.law_holds
 
 end etcd_dist
