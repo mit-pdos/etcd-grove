@@ -370,6 +370,7 @@ Paxos.Proof.github_com.xiang90.paxos.MsgMethods  # message.number.wp_proof, mess
 Proof.bufio.Base  # bufio.Reader.readErr.wp_proof, bufio.Reader.Buffered.wp_proof, bufio.Reader.reset.wp_proof, ...
 Proof.errors.ErrTree  # fmt.wrapError.Unwrap.wp_proof
 Proof.errors.NewVarCell  # errors.New.wp_proofErrorStringCell
+Proof.fmt.SprintfTreeLen  # fmt.Sprintf.wp_proofLen
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.GrantBarrier  # leaseGrant.wp_proofBarrier
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshRtMeta  # etcdserver.EtcdServer.getTxPostLockInsideApplyHook.wp_proofPostlockSavedQFresh
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepROpenBody  # openWALFromSnapshot.wp_proofStoreR
