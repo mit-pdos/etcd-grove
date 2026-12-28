@@ -44,7 +44,7 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
     (wp_Err : embed.Etcd.Err.spec (GF := GF) (hG := hG)) :
     etcdmain.startEtcd.spec (GF := GF) (hG := hG) Ap Ac Er G W := by
-  intro _ Fm s d ws R qc D hm hmem g σ0 ec r c
+  intro _ Fm s d ws R qc D hverify hm hmem g σ0 ec r c
   obtain ⟨I, hI⟩ : ∃ I : Config → IProp GF, I = fun c => iprop(etcdmain.ownStart s ws R qc D g σ0 ec r c ∗
     Ap (etcdmain.startURLs s).listenPeer ∗ Ac (netutil.peerURLOf s.vals.listenClient) ∗ £ 10 ∗ Fm) := ⟨_, rfl⟩
   -- the second `Validate`
@@ -73,7 +73,7 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     subst hI
     intro c1
     unfold etcdmain.ownStart etcdmain.ownParsed embed.ownDiscovery flags.ownKeys
-    iintro ⟨⟨%Hok, %Hcfg, Hec, #Hlg, Hmu, -, Hrefs, Hdisc, -, Hgate, #HgateLaw, Hraft, Hdir, Hown⟩, Hap, Hac, Hcrd, HFm⟩
+    iintro ⟨⟨%Hok, %Hcfg, Hec, #Hlg, Hmu, -, Hrefs, Hdisc, -, Hgate, #HgateLaw, -, Hdir, Hown⟩, Hap, Hac, Hcrd, HFm⟩
     obtain ⟨hso, r0, hs, hkr⟩ := Hok
     icases Hrefs with ⟨Hlp, Hlc, Hlh, Hlm, Haq, Had, Hep, Hcs, -, -, -, ⟨%M1, Hcors, %hM1⟩, ⟨%M2, Hhosts, %hM2⟩⟩
     have hs1 := keys_one hM1
@@ -119,8 +119,8 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     iunfold etcdmain.gateLaw at HgateLaw1
     icases HgateLaw1 with ⟨-, #HgateLaw1⟩
     icases HgateLaw1 $$ %serverGateKnown %s.gates %(⟨serverFeatures_registered, serverGate_featureLabelsOk⟩) Hgate' with ⟨#Hfg, -⟩
-    imod hmem g σ0 r0 _ r c1 hs hkr Hcfg $$ [Hraft Hdir Hown Hcrd HFm] with Hask
-    · iframe Hraft Hdir Hown Hcrd HFm; iframe #
+    imod hmem g σ0 r0 _ r c1 hs hkr Hcfg $$ [Hdir Hown Hcrd HFm] with Hask
+    · iframe Hdir Hown Hcrd HFm; iframe #
       rw [hok.gate]; iexact Hfg
     imodintro
     iframe Hec
@@ -147,7 +147,7 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     iapply (lc_split (n := 3) (m := 1)).2; iframe Hlc4
     iapply (lc_split (n := 2) (m := 1)).2; iframe Hlc3
     iapply (lc_split (n := 1) (m := 1)).2; iframe
-  wp_apply wp_StartEtcd ec c _ _ _ hvalid hready $$ [Hs Hap Hac Hlc HFm] as %e %err %c' ⟨Hec, ⟨%Hc, #Hrefs, #Hlg⟩, Hres⟩
+  wp_apply wp_StartEtcd ec c _ _ _ hverify hvalid hready $$ [Hs Hap Hac Hlc HFm] as %e %err %c' ⟨Hec, ⟨%Hc, #Hrefs, #Hlg⟩, Hres⟩
   · iframe
   try wp_auto
   icases Hres with (⟨%hn, ⟨%srv, Hst, HW⟩⟩ | ⟨%hn, Her⟩)

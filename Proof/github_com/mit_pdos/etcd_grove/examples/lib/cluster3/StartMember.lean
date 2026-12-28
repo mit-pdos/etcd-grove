@@ -206,7 +206,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     as %gs ⟨%q, %p, %pw, %pa, %ql, %pl, %pc, %pm, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %cid, %mid,
       %lcid, %lmid, %R,
       Hgsn, %Hregs, -, #Hql, #Hlat, #Hq, #Hkvs, #Hws, %HR, #Hil, #Him, #Hiu, #HiuNR, #HilNR, #HimNR, #Hims, #His, Hlg4,
-      Hbemu2, Hgo2, #Hics⟩
+      Hbemu2, Hgo2, #Hics, -⟩
   · iframe; iframe #
     ipureintro; rw [HEw]; simp
   -- the registrations' old form (`serverRegsOk`, exact since auth-mediation M1)

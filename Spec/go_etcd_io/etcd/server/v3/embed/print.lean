@@ -35,11 +35,6 @@ abbrev runtime.NumCPU.law : Prop :=
     (App (Val (@! runtime.NumCPU)) (Val #()))
   {{ (n : w64), RET #n; True }}
 
-/-- **`version.GitSHA`** holds some string for good, once the package is initialized. An open obligation: `api/v3/version/PkgInit.lean` states this of
-`Version` and `APIVersion` and not of `GitSHA`, which its initializer sets too. -/
-abbrev version.GitSHA.law : Prop :=
-  isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version ⊢ ∃ s : GoString, globalAddr go_etcd_io.etcd.api.v3.version.GitSHA ↦□ s
-
 /-- **`print(lg, ec, sc, memberInitialized)`**: it only reads what the two configurations refer to: the lists, the feature gate, and the initial
 cluster, if there is one (`im`). -/
 abbrev embed.print.spec : Prop :=

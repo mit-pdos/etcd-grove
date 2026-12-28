@@ -7,6 +7,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.PkgInit
 public import Proof.net.ListenerFwd
+public import Proof.net.ListenerDeadline
 
 @[expose] public section
 
@@ -32,13 +33,13 @@ abbrev resErr_netErrOrNil.law : Prop :=
 
 variable [π : NetProtoGS]
 
-/-- An open TCP listener, its addresses' protocols set, meets the contract (`netListenerOpenOn_lisServe`,
+/-- An open TCP listener, its addresses' protocols set, meets the contract (`netListenerOpenOn_lisServeFinal`,
 `Proof/net/ListenerTcpLinked.lean`). -/
-abbrev netListenerOpenOn_lisServe.law : Prop :=
+abbrev netListenerOpenOn_lisServeFinal.law : Prop :=
   ∀ (l : GoInterface) (la : GoString) (P Q : GoString → Proto GF),
     netListenerOpenOn (hG := hG) l la ∗
         □ (∀ a, ⌜addrOk a = true ∧ lisAccepts la a⌝ → addrProto (Gg := hG.goose_globalGS) a (P a) (Q a)) ⊢
-      |={⊤}=> lisServe l (tcpAccepted la P Q) ∗ lisClosable l
+      |={⊤}=> lisServe l (tcpAcceptedFinal la P Q) ∗ lisClosable l
 
 end laws
 

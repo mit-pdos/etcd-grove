@@ -3,8 +3,7 @@
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.v3.InvWatcherCore
-public import Perennial.ProgramLogic.Bounds
+public import Proof.go_etcd_io.etcd.client.v3.InvCtxClient
 
 @[expose] public section
 
@@ -27,19 +26,19 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- `NewWatchFromWatchClient(wc, c)` of the stub `wc` (on the connection `V.conn`) and a client `c`
-(its call options, its logger): a watcher (`isClientWatcherCore`, with the client's logger) as a
-`Watcher`. No fact about the server (D19f): construction only allocates; `isClientWatcher_of_core`
-adds them. -/
+/-- `NewWatchFromWatchClient(remote, c)` of any stub `remote` and a client `c` (its call options, its logger): a new
+`*watcher` over `remote` with no stream (`watcherOver`), as a `Watcher`. Nothing is asked of the stub or the server:
+the constructor only allocates. `NewWatcher`'s stub, over the connection, gives `isClientWatcherCore`
+(`isClientWatcherCore_of_over`); `v3client.New`'s is the in-process server's adapter. (Until 2026-12-25 only the
+first, with `watchStubAt` in the premise and `isClientWatcherCore` in the post.) -/
 abbrev NewWatchFromWatchClient.spec : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 31)] (V : WEnv GF) (c : Loc) (callSl : GoSlice) (vs : List GoInterface),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ v3rpc.watchStubAt V.wc V.conn ∗
-      ⌜c ≠ null⌝ ∗ structFieldRef go_etcd_io.etcd.client.v3.Client go!"callOpts" c ↦□ callSl ∗
-      callSl ↦*□ vs ∗ callOptsOk vs ∗ isClientLogger c }}
-    (App (App (Val (@! go_etcd_io.etcd.client.v3.NewWatchFromWatchClient)) (Val #(wcIface V.wc)))
+  ∀ (remote : GoInterface) (c : Loc) (sl : GoSlice),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
+      ⌜c ≠ null⌝ ∗ clientF c go!"callOpts" ↦□ sl ∗ isClientLogger c }}
+    (App (App (Val (@! go_etcd_io.etcd.client.v3.NewWatchFromWatchClient)) (Val #remote))
       (Val #c))
   {{ (wi : GoInterface), RET #wi; ∃ (w lg : Loc),
-      ⌜wi = GoInterface.ok (watcherIfaceOf w)⌝ ∗ isClientWatcherCore { V with lg := lg } w }}
+      ⌜wi = GoInterface.ok (watcherIfaceOf w)⌝ ∗ watcherOver w remote sl lg }}
 
 end spec
 

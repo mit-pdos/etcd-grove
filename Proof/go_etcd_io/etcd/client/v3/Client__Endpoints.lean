@@ -32,7 +32,7 @@ theorem Client.Endpoints.wp_proof : Client.Endpoints.spec (GF := GF) (hG := hG) 
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iunfold retryClientOk at Hc
-  icases Hc with ⟨%Hcn, #Hlg, %tok, %atb, -, -, -, #Hep⟩
+  icases Hc with ⟨%Hcn, #Hlg, %tok, %atb, -, -, -, #Hep, -⟩
   iunfold clientEpPool at Hep
   icases Hep with ⟨%mu, %γe, %esl, %eps, #Hmu, #Hesl, #Heps, #Hg, #Hpool⟩
   wp_auto_lc 1

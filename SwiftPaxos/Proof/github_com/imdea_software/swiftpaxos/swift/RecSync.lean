@@ -98,7 +98,7 @@ instance swift.acksIs_persistent (ms : List GoInterface) (reps : List (Nat × sp
 /-- `slices.SortFunc`'s comparator, needed only on the slice's elements (each satisfying the
 persistent `P`): Perennial's `cmpImplements` asks for every pair of values, which a comparator
 that dereferences its arguments (`recoveredSync`'s, on `*MNewLeaderAckN`) cannot give. -/
-def slices.cmpImplementsOn {E : Type} [ZeroVal E] [TypedPointsto (GF := netDistGF) E] {Et : go.GoType}
+def slices.cmpImplementsP {E : Type} [ZeroVal E] [TypedPointsto (GF := netDistGF) E] {Et : go.GoType}
     [IntoValTyped (GF := netDistGF) E Et] (R : E → E → Prop) (P : E → IProp netDistGF)
     (cmp_code : GoFunc) : IProp netDistGF :=
   iprop(∀ (x y : E),
@@ -123,7 +123,7 @@ abbrev slices.SortFunc.specOn : Prop :=
     (data : GoSlice) (cmp_code : GoFunc) (xs : List E) (SWO : slices.StrictWeakOrder R),
     {{ isPkgInit (PROP := IProp netDistGF) pkg_id.slices ∗
         data ↦* xs ∗ ⌜xs.length ≤ 2 ^ 62⌝ ∗ ([∗list] x ∈ xs, P x) ∗
-        slices.cmpImplementsOn (Et := Et) R P cmp_code }}
+        slices.cmpImplementsP (Et := Et) R P cmp_code }}
       (App (App (Val #(functions slices.SortFunc [S, Et])) (Val #data)) (Val #cmp_code))
     {{ (xs' : List E), RET #();
         data ↦* xs' ∗ ⌜xs ≡ₚ xs'⌝ ∗

@@ -26,8 +26,12 @@ variable [π : NetProtoGS]
 theorem transport.timeoutConn.Write.wp_proof
     (hNow : time.Now.specLoc (GF := GF) (hG := hG)) :
     transport.timeoutConn.Write.spec (GF := GF) (hG := hG) := by
-  intro cii wt rt cn Q W p dq xs
-  wp_start as ⟨#HR, #HD, HS, Hp, #HQ⟩
+  intro γ c cii wt rt cn P Q D S Rd W p dq xs
+  wp_start as ⟨#Hc, HS, Hp, #HQ⟩
+  iunfold transport.isTimeoutConn at Hc
+  icases Hc with ⟨#HConn, #Hwt, -, #Hm, -⟩
+  iunfold connMethodsOk at Hm
+  icases Hm with ⟨-, -, -, #HR, -, -, -, #HD, -⟩
   iunfold connWriteOk at HR
   iunfold deadlineMethodOk at HD
   wp_auto
@@ -38,7 +42,7 @@ theorem transport.timeoutConn.Write.wp_proof
     iapply HD $$ %tm' []
     · itrivial
     iintro !> %e #He
-    iunfold netErrOrNil at He
+    iunfold connErrOrNil at He
     icases He with (%h | #He)
     · subst h
       wp_auto
@@ -48,7 +52,8 @@ theorem transport.timeoutConn.Write.wp_proof
       iintro !> %n %err H
       wp_auto
       iapply HΦ $$ H
-    · ihave %hne := netErrOk_ne_nil _ $$ He
+    · ihave #He' := connErrOk_netErrOk _ $$ He
+      ihave %hne := netErrOk_ne_nil _ $$ He'
       obtain ⟨ei, rfl⟩ : ∃ ei, e = GoInterface.ok ei := by
         cases e with
         | nil => exact absurd rfl hne
@@ -60,7 +65,7 @@ theorem transport.timeoutConn.Write.wp_proof
       iframe HS Hp
       isplit
       · ipureintro; exact ⟨List.nil_prefix, rfl, fun h => absurd h hne⟩
-      unfold netErrOrNil
+      unfold connErrOrNil
       iright; iexact He
   · wp_bind (App (Val #(methods cii.ty go!"Write" cii.v)) (Val #p))
     iapply HR $$ %W %p %dq %xs [HS Hp]

@@ -111,12 +111,19 @@ func FDLimit() (uint64, error) {
 body (`zsyscall_linux_amd64.go`) is one `RawSyscall6(SYS_PRLIMIT64, ...)` and `errnoErr(e1)`: `nil`, or
 `Errno(e1)` as an `error` (from the preallocated `errEAGAIN`, `errEINVAL`, `errENOENT` for those three,
 equal as interface values to the boxed `Errno`). Go's outcomes: `(rlimit.Cur, nil)`, the soft limit
-the kernel wrote, any `uint64` (`RLIM_INFINITY` among them): the model's `(n, nil)` for any `n`; and
+the kernel wrote, below `2 ^ 31`: the model's `(n, nil)`, for any such `n` (an arbitrary number that is
+not one gives the limit `0`, which is one). **The model has no run with a limit of `2 ^ 31` or more**, so a
+theorem about a program that calls `FDLimit` says nothing of such a run. Linux has none (v7.0):
+`do_prlimit` (`kernel/sys.c`) refuses a hard limit above `fs.nr_open` with `EPERM`, whatever the caller's
+privileges, and a soft limit above the hard one; `fs.nr_open` is one number for the whole machine, containers
+included, at most `sysctl_nr_open_max` (`fs/file.c`), `INT_MAX` rounded down to a multiple of 64. And
 `(0, Errno(e))` for the call's nonzero errno: the model's, for any nonzero `e`. -/
 noncomputable def FDLimit.impl : val :=
   λ: <>,
     let: "e" := ArbitraryInt in
-    if: "e" =⟨go.uintptr⟩ #(W64 0) then (ArbitraryInt, #GoInterface.nil)
+    if: "e" =⟨go.uintptr⟩ #(W64 0) then
+      let: "n" := ArbitraryInt in
+      ((if: "n" <⟨go.uint64⟩ #(W64 (2 ^ 31)) then "n" else #(W64 0)), #GoInterface.nil)
     else (#(W64 0), syscall.model.errno "e")
 
 end code

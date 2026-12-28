@@ -1,6 +1,6 @@
 /-
 `pdqsortCmpFunc`'s spec over a comparison function that is right only on the elements that satisfy `P`
-(`Proof/slices/SortOnDefs.lean`): Perennial's `slices.pdqsortCmpFunc.spec` with `cmpImplementsOn` for
+(`Proof/slices/SortOnDefs.lean`): Perennial's `slices.pdqsortCmpFunc.spec` with `cmpImplementsP` for
 `cmpImplements`.
 -/
 module
@@ -37,7 +37,7 @@ abbrev slices.pdqsortCmpFunc.specOn : Prop :=
         "%Hab_bound" ∷ ⌜0 ≤ sint.Z a ∧ sint.Z a ≤ sint.Z b ∧ sint.Z b ≤ xs.length ∧
           xs.length ≤ 2 ^ 62⌝ ∗
         "%Header" ∷ ⌜header R xs (sint.nat a) (sint.nat b)⌝ ∗
-        "#Hcmp" ∷ cmpImplementsOn P R cmp_code }}
+        "#Hcmp" ∷ cmpImplementsP P R cmp_code }}
       (App (App (App (App (App (Val #(functions pdqsortCmpFunc [Et])) (Val #data)) (Val #a))
         (Val #b)) (Val #limit)) (Val #cmp_code))
     {{ (xs' : List E), RET #();
