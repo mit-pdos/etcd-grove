@@ -451,12 +451,24 @@ instance leaseCacheInv_fractional (lc : Loc) (γ : LeaseCacheNames) (pfx : GoStr
 /-! ### The cache's handles -/
 
 /-- The package's closed channel `closedCh` (a new entry's waiter channel) can be received from
-(it is closed; persistent; ghost state, so not in the package's `IsPkgInit`). -/
+(it is closed; persistent). An initialized package gives it (`closedChInit_of_init`). -/
 def closedChInit : IProp GF :=
   iprop(∃ ch : GoChan, globalAddr closedCh ↦□ ch ∗ waitcOk ch)
 
 instance closedChInit_persistent : Persistent (closedChInit (GF := GF)) := by
   unfold closedChInit; infer_instance
+
+/-- The initialized package's `closedCh` is closed. -/
+theorem closedChInit_of_init :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ⊢ closedChInit := by
+  iintro #Hp
+  ihave #Hi := go_etcd_io.etcd.client.v3.leasing.isInit_access $$ Hp
+  icases Hi with ⟨%ch, %γ, #Hc, #Hb⟩
+  unfold closedChInit waitcOk
+  iexists ch
+  iframe Hc
+  iexists γ
+  iexact Hb
 
 /-- **The lease cache** `lc` (persistent): its `RWMutex` with the lock invariant (the writers'
 guard), and the closed channel. -/

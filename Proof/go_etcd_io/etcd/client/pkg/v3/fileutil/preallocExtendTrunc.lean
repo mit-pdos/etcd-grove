@@ -3,6 +3,7 @@ The proof of `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/preallocExtendTrunc.le
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtendTrunc
 public import Proof.os.OffEnd
 public import Spec.os.File__Truncate
@@ -38,14 +39,17 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtendTrunc.wp_proof
   wp_apply os.File.Seek.wp_proofEndOff f fd name dqf o sz dq (DFrac.own 1) d m hfd hmsz hsz0 hsz1
     $$ [Hf Ho Hfd Hm] as %n %err ⟨Hf, Hfd, Hm, Hr⟩
   · iframe; iexact Hinv
-  icases Hr with (⟨%hn, Ho⟩ | ⟨%herr, Ho, -⟩)
+  icases Hr with (⟨%hn, Ho⟩ | ⟨%herr, Ho, #Hk⟩)
   rotate_left
   · cases err with
     | nil => exact absurd rfl herr
     | ok ie =>
     wp_auto
     iapply HΦ
+    icases os.ownFile_errnoOk f fd name _ $$ Hf with ⟨Hf, #Hsys⟩
     iframe Hf Ho Hfd
+    isplitl []
+    · iapply (errReadableOrNil_osErrKnown (GoInterface.ok ie)); iframe Hsys Hk
     iexists m.size
     isplitr
     · ipureintro; exact ⟨Nat.le_refl _, hle, fun h => by cases h⟩
@@ -63,10 +67,10 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtendTrunc.wp_proof
   ihave Hb0 : osBytes (GF := GF) d.ino (min m.size sz.toNat) (DFrac.own 1) [] $$ []
   · unfold osBytes; iapply (bytesG_nil _ _ _ _).2; iempintro
   wp_apply wp_Truncate f fd name dqf sz dq d m [] hfd hwr hsz0 (by simp; omega)
-    $$ [Hf Hfd Hm Hb0] as %err ⟨Hf, Hfd, Hr, -⟩
+    $$ [Hf Hfd Hm Hb0] as %err ⟨Hf, Hfd, Hr, #Hrd⟩
   · iframe; iframe Hinv; iapply mcellsAny_empty (GF := GF) _ hmaps
   iapply HΦ
-  iframe Hf Ho Hfd
+  iframe Hf Ho Hfd Hrd
   icases Hr with (⟨%he, Hd⟩ | ⟨%he, (Hd | Hd)⟩)
   · iexists sz.toNat
     isplitr

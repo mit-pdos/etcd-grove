@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (131)
+## Not reported (135)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -24,6 +24,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [etcdserver: a deposed leader reports a just-granted lease as not found](etcd-lease-timetolive-stale-leader-not-found.md) | yes | etcd-io/etcd#15247 issue closed |
 | [etcdserver: a leader that steps down while saving a Ready can send a follower a snapshot of a term above the follower's term](etcd-merged-snapshot-stale-term.md) | yes | etcd-io/etcd#7470 issue closed; etcd-io/etcd#7513 pr merged; etcd-io/raft#47 pr open; etcd-io/raft#108 issue open |
 | [mvcc: after a compaction at revision 0, HashKV of the latest revision returns the hash of revision 0, and the corruption check raises a false CORRUPT alarm](etcd-mvcc-hashbyrev-zero-stored.md) | yes |  |
+| [peer listener: a request that stalls for 5s inside its header is handled with the rest of the header missing](etcd-peer-read-timeout-truncated-header.md) | yes | etcd-io/etcd@f85a0b355; etcd-io/etcd#22639 pr merged; etcd-io/etcd#22745 issue open; golang/go#56390 issue open; golang/go#53858 issue open; golang/go#83535 pr open |
 | [etcdserver: a member that catches up by a snapshot rejects writes with "database space exceeded" while its db is under its quota](etcd-quota-stale-backend-after-snapshot.md) | yes | etcd-io/etcd#20553 pr merged |
 | [rafthttp: a raft message the member rejects makes the peer handler panic and answer 500 instead of 403](etcd-rafthttp-pipeline-process-error-panic.md) | yes | etcd-io/etcd#10569 issue closed; etcd-io/etcd#17078 pr merged; etcd-io/etcd#3579 pr merged |
 | [mvcc: a member that crashes during a compaction at revision 0 restarts with compact revision -1; its data can then diverge, and the corruption check alarms](etcd-restore-scheduled-compact-zero.md) | yes | etcd-io/etcd#17780 issue closed |
@@ -85,6 +86,8 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [server: the alarms gauge counts an alarm activated twice twice, and stays at 1 after it is disarmed](etcd-apply-alarm-gauge-reactivate.md) | no |  |
 | [clientv3: `Maintenance.Status` panics after `SetEndpoints()` with no endpoint, and races `SetEndpoints`](etcd-client-dial-empty-endpoints.md) | no |  |
 | [clientv3: `SetEndpoints` races the client's first RPC (resolver `Build` vs `SetEndpoints`)](etcd-client-resolver-build-race.md) | no | etcd-io/etcd#22710 issue open; etcd-io/etcd#13201 issue closed |
+| [embed: StartEtcd can crash the process with "send on closed channel" when a metrics URL cannot be listened on](etcd-embed-metrics-listen-send-on-closed.md) | no | etcd-io/etcd#19139 pr merged; etcd-io/etcd#19221 pr merged |
+| [embed: StartEtcd leaves peer listeners open when a later peer URL cannot be listened on](etcd-embed-peer-listener-leak.md) | no | etcd-io/etcd#22389 issue open |
 | [The gRPC proxy can serve a partial transaction as a serializable range](etcd-grpcproxy-txn-intermediate-range.md) | no | etcd-io/etcd#22397 issue open; etcd-io/etcd#21870 pr closed |
 | [lease: a crash can apply half of a lease checkpoint batch, resetting the other leases' remaining TTL after restart](etcd-lease-checkpoint-entry-half-applied.md) | no |  |
 | [etcdserver: Grant without an ID fails with "lease already exists" when two members' IDs agree in their low 15 bits](etcd-lease-id-mask-member-prefix.md) | no | etcd-io/etcd#20729 pr merged |
@@ -105,6 +108,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [etcdserver: a member removed from the cluster never stops while a client has stalled reading a snapshot from it](etcd-removed-member-stalled-snapshot-no-stop.md) | no | etcd-io/etcd#14338 issue closed; etcd-io/etcd#22189 issue open |
 | [etcdserver: a new single-member cluster that crashes before its first WAL save never becomes ready again](etcd-restart-before-first-save-no-voters.md) | no |  |
 | [mvcc: a physical compaction request hangs if the member installs a snapshot while its compaction waits behind another](etcd-restore-pending-compaction-unclosed.md) | no | etcd-io/etcd#11817 pr merged; etcd-io/etcd#10079 pr closed |
+| [etcdserver: many concurrent snapshot requests on a slow disk crash the member with "thread exhaustion"](etcd-snapshot-rpc-thread-exhaustion.md) | no |  |
 | [server: a require-leader stream's context returns a non-nil Err while its Done channel is still open](etcd-stream-interceptor-err-before-done.md) | no | etcd-io/etcd#12196 pr merged; golang/go#75533 issue closed |
 | [client/pkg/transport: ClientConfig with EmptyCN panics if the certificate file is rewritten while it loads](etcd-transport-emptycn-cert-reread-panic.md) | no | etcd-io/etcd#10343 pr merged |
 | [wal: after a failed write, `Sync` returns nil although an earlier `Save` was never written](etcd-wal-flush-error-drops-buffered-state.md) | no | etcd-io/etcd#10219 issue closed |

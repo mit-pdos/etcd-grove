@@ -109,7 +109,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCoreCut
           structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"locks" w ↦ locks ∗
           locks ↦* lfs ∗ WalFs.walOpenWI (W := W) w dir h.inc ∗ WalFs.walSyncedLb dir h.inc h.H.length ∗
           ⌜max h.sz (h.o0 + h.out.length + h.pend.length) ≤ 0xffffffff000⌝) ∨
-        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ WalFs.walOpenWI (W := W) w dir h.inc ∗
+        (⌜err ≠ GoInterface.nil⌝ ∗ errReadable err ∗ WalFs.walOpenWI (W := W) w dir h.inc ∗
           ∃ (rd : Bool) (lo lk : Option Bool), os.ownFile f fd name (DFrac.own 1) ∗
             osFd fd (DFrac.own 1) ⟨h.ino, rd, true, lo, lk⟩ ∗ fdLocks fd ⟨h.ino, rd, true, lo, lk⟩) }} := by
   wp_start as ⟨#Harea, Hlg, #Hzap, Hns, He, Henc, Htw, Hlocks, Hls, #Hltf, #Henv, #Hwpk, Hopen⟩
@@ -202,7 +202,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCoreCut
       isplitr
       · ipureintro; unfold errnoErr; simp; exact H0
       isplitr
-      · iapply (_root_.Perennial.errnoErr_fmtErrorOk en (by intro h; exact H0 h))
+      · iapply (errReadable_errnoErr en (by intro h; exact H0 h))
         iapply syscall.errnoOk_of_isPkgInit; iPkgInit
       unfold walTailW
       icases Htw with ⟨Hf, ⟨%rd, %lo, %lk, Hfd, Hlkt⟩, -⟩
@@ -228,7 +228,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCoreCut
       isplitr
       · ipureintro; unfold errnoErr; simp; exact H0
       isplitr
-      · iapply (_root_.Perennial.errnoErr_fmtErrorOk en (by intro h; exact H0 h))
+      · iapply (errReadable_errnoErr en (by intro h; exact H0 h))
         iapply syscall.errnoOk_of_isPkgInit; iPkgInit
       unfold walTailW
       icases Htw with ⟨Hf, ⟨%rd, %lo, %lk, Hfd, Hlkt⟩, -⟩
@@ -443,7 +443,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCut
     ipureintro
     refine ⟨Hen, Hlt, WalHS.split_flush hsplit, hfd, ?_, hbx, hidx, hidx1⟩
     simp only [List.length_append]; omega
-  · iright; ipureintro; exact ⟨H0, hcov⟩
+  · iright; iframe Hek; ipureintro; exact ⟨H0, hcov⟩
 
 end proof
 

@@ -34,6 +34,25 @@ One entry per defect, newest first, in this format:
   map: `bootstrap.wp_proofFreshWalkNoMapErr`, `VerifyBootstrap.specNoMapErr` and its callers' `NoMapErr` variants), `X04.restart_lawE`. The old laws'
   proofs go through them. `bootContractRCQPreHErr` and `imgRestartPreH.lawErr` no longer have `bootCfgRO` and `restartWalkCfg` (`restartCfgOk` instead).
   The restart law quantifies over the disk image and the configuration separately: nothing on the disk records which start code left it.
+## 2026-12-25: a premise about the environment holds only where the environment is there (`p2-su-envis/2026-12-24`)
+
+- **Definitions.** `http.noProxyEnv` (`Proof/net/http/Boundary.lean`), `etcd_dist.noProxyEnv` (`S5Interim.lean`), `EtcdVerifyOff`
+  (`Proof/go_etcd_io/etcd/client/pkg/v3/verify/Env.lean`).
+- **Defect.** They were `Fs.EnvAll P`: `P` under every registration of the Linux extension at `fs_interp`. A proof chooses the
+  interpretation. With another one, each held of any environment. Eleven axioms take one of them as a premise.
+- **Evidence.** `Proof/net/http/EnvAllFree.lean`: `interp2`, `noProxyEnv_free2`, `wp_getenv2` (standard axioms only). No proof of a whole
+  program was written. Found by the review of `grpcCliPI_first`.
+- **Change.** `Fs.EnvIs P` in place of `Fs.EnvAll P`: the extension is registered at `fs_interp`, and `P`. `envIs_of` in place of
+  `envAll_of` where the fact is made.
+- **Decision.** Approved by coordinator-E (#102, 8068917929): it changes the meaning of the eleven axioms (each claims less).
+
+## 2026-12-24: `embed.NewConfig` gives its discovery fields' ownership (`p2-su-args/2026-12-24`)
+
+- **Spec.** `embed.NewConfig.spec` (`Spec/go_etcd_io/etcd/server/v3/embed/NewConfig.lean`).
+- **Defect.** Its post did not give the two structs of `DiscoveryCfg.ConfigSpec` (`Secure`, `Auth`), into which `AddFlags` binds flags.
+- **Evidence.** `AddFlags` calls `fs.StringVar(&cfg.DiscoveryCfg.Secure.Cert, …)` and the like: `embed.Config.AddFlags.spec`.
+- **Change.** The post gains `embed.ownDiscovery r.secure r.auth` (`Proof/go_etcd_io/etcd/server/v3/embed/Defs.lean`).
+- **Decision.** Ours: a stronger post of a proved spec; no axiom's text changes.
 
 ## 2026-12-24: `flags.verifyEnv` and `flags.SetFlagsFromEnv` read the machine's environment (`p2-su-flagenv/2026-12-24`)
 
@@ -46,6 +65,29 @@ One entry per defect, newest first, in this format:
   is over every registration of the Linux extension, as `SetFlagsFromEnv.spec` was. The premise that the variable of each flag not set
   is empty stays, and the posts are unchanged.
 - **Decision.** Ours: a premise removed from proved specs; no axiom's text changes. `SpecPlan/` has neither function.
+## 2026-12-24: the errors of the WAL and of the snapshot directory can be read (`p2-su-walerr/2026-12-24`)
+
+- **Specs.** The error arms, from the source up. The conjunct added is `errReadable err` (`errReadableOrNil err` where the error may be nil), in
+  place of `errOk`/`fmtErrorOk` where the spec had one:
+  - `os`: `OpenFile.{specCreateS,specCreateSnc,specCreateTruncS,specCreateTruncSnc,specCreateTruncSncN,specCreateTruncSncNW}`, `File.Truncate.spec`.
+  - `io.writerStream` (and its `P`, `PNE` forms): a failed `Write`'s error. `ioutil.PageWriter.{Write,flush,Flush}`.
+  - `fileutil`: `LockFile`/`TryLockFile` (`lockPost`), `Preallocate`, `preallocExtend`, `preallocExtendTrunc`, `preallocFixed`.
+  - `wal`: `Open`, `openAtIndex`, `openWALFiles`, `selectWALFiles` (and `specAbsent`), `ReadAll`, `dropStart`, `snapshotPrefix`, `prefixFileMiss`,
+    `reopenAtRecord`, `RecordSnapshotDrop`, `Save`, `Sync`, `sync` (`spec`, `specIn`, `specC`, `specPreL`, `specCut`), `saveEntry`, `saveState`,
+    `encodeState`, `saveCrc`, `encoder.{encode,flush}`, `write`, `File.Truncate.specWalTail`, `filePipeline.alloc`; of `Save`, the refusal arm.
+  - `storage.{Save,Sync}` (likewise); the server's contract over them, `isWalStorage` and its laws `walSaveRn_spec`, `walSaveH.law`, `walSync_spec`
+    (the last now says `err = nil`, as the contract it is proved from does); the restart walks' lent forms of the WAL's open, read and drop.
+  - `bootstrapSnapDirClean.specAt` (its `TouchDirAll` triple; `bootstrapSnapDirCleanOpen.spec`, a law nothing proves, is stated through it and
+    asks for the error too), and `backend.syncParentDir`.
+- **Defect.** They said `err ≠ nil`, or that `fmt` can format the error. `openWALFromSnapshot`, `raftNode.start` and `bootstrapSnapshot` pass the
+  error to `lg.Fatal(..., zap.Error(err))`; a logger that writes calls `err.Error()` and looks for `Errors()` and `Format`.
+- **Evidence.** Read, and the prototype `p2-su-zapfatal/2026-12-24`: with a `Fatal` that asks for fields it can encode, 42 calls had no such fact.
+- **Change.** As above, in the existing specs. New: `fmt.ErrorfPlainRd.spec` (`Errorf` without `%w` returns an error that can be read).
+- **Not done.** `cut`'s error, `filePipeline.Open`'s, and with them the I/O arm of `Save` and `storage.Save`, still say `err ≠ nil`. The error the
+  file pipeline sends is in `pipeErrP`, which `storage.walOpen` holds and four axioms promise
+  (`bootstrap.{wp_proofOne,wp_proof_dist,wp_proofRestart,wp_proofUnserved}`): `errReadable e` there changes their meaning. A failed rename's
+  `*LinkError` has no translated `Unwrap`, so it could only be shown to print. The server's calls never see that arm (`walCov`).
+- **Decision.** Asked for by the start-up proof's lead. No axiom changes meaning.
 
 ## 2026-12-24: `NewServer`'s error can be read at a restart (`p2-su-err2/2026-12-24`)
 
@@ -89,6 +131,18 @@ One entry per defect, newest first, in this format:
   (`X04.fresh_callWriter`, `NewServer.wp_proofFreshGuarded`), not of `NewServer.specFreshK`, which an older theorem uses. Restart is not done.
 - **Decision.** approved in this form (variants beside the old specs, that row an explicit hypothesis) by the coordinator, as given in the task from the
   start-up proof's lead.
+## 2026-12-24: `flags.verifyEnv` and `flags.SetFlagsFromEnv` read the machine's environment (`p2-su-flagenv/2026-12-24`)
+
+- **Specs.** `flags.verifyEnv.spec`, `flags.SetFlagsFromEnv.spec` (`Spec/go_etcd_io/etcd/pkg/v3/flags/`).
+- **Defect.** Both took a premise `flags.environIs env`: a triple of `os.Environ`, and that its entries are short enough for
+  `strings.SplitN`. It was there because `os.Environ` had no spec, and it tied `env` to nothing `os.Getenv` reads.
+- **Evidence.** `os.Environ.spec` is proved (`Proof/os/EnvironLinked.lean`): it returns `envList` of the machine's environment, each entry
+  no longer than the address space.
+- **Change.** `os.Environ.spec` is a callee of `verifyEnv`'s proof; the premise, `env` and the definition `environIs` go. `verifyEnv.spec`
+  is over every registration of the Linux extension, as `SetFlagsFromEnv.spec` was. The premise that the variable of each flag not set
+  is empty stays, and the posts are unchanged.
+- **Decision.** Ours: a premise removed from proved specs; no axiom's text changes. `SpecPlan/` has neither function.
+
 ## 2026-12-24: what a client gives the STM library (#102 item 13; zeldovich-proving-3, branch `zp3-stmlib/2026-12-24`)
 
 - **Specs.** `isEtcdReadTxnKV` (`readOpOk`, `readRevAt`), `isEtcdTxnKVU`'s `Commit` and `stm.commit.spec` (`EtcdView.lease`), `stmMethods`'
@@ -139,7 +193,7 @@ One entry per defect, newest first, in this format:
 
 - **Specs.** `rafthttp.newStreamRoundTripper.spec`, `rafthttp.startStreamWriter.spec`, `rafthttp.streamWriter.run.spec`; the predicates
   `netHttpOk`, `trFixed`, `rafthttp.isTransporter`, `etcdstart.memberStartRes`, `etcd_dist.noProxyEnv`; the package facts `rafthttpInit`
-  (`ConnReadTimeout`, `ConnWriteTimeout`) and `grpcInit` (`EnableTracing`).
+  (`ConnReadTimeout`, `ConnWriteTimeout`).
 - **Defect.** The package facts say `ConnReadTimeout ↦□ 5s`, `ConnWriteTimeout ↦□ 5s` and `EnableTracing ↦□ false`. etcd's `main` stores in the
   three variables after its imports are initialized and before it starts a goroutine, so with those facts its code has no proof.
 - **Evidence.** Read: `server/etcdmain/etcd.go:44` (`grpc.EnableTracing = false`), `server/embed/config.go:631` (the flag's `DurationVar` stores the default
@@ -150,15 +204,16 @@ One entry per defect, newest first, in this format:
   text. A program has it from `memberStartRes` (one process) or `noProxyEnv` (a member's machine, whose three `Main` specs gain the
   premise; `proxyEnvSet`'s two posts and `bootRTOk` now name net/http's `http.noProxyEnv`, what `noProxyEnv` said before). The adequacy proofs
   supply it where they dropped the package state. No top-level statement changes.
-- **Change, grpc.** Its clause becomes `startFlag (globalAddr EnableTracing) false`: the variable holds `false` at every step, and the holder of the
-  package state may store `false` again (`grpcEnableTracing_store`). `startCell` would not do: it lends the variable whole, so a program could store
-  `true`, never return it, and call `ClientConn.Invoke`, whose axiom is false with tracing on (`InvGrpc.lean`) and takes no `startOver`.
-- **Effect on axioms.** No axiom's text changes. An axiom whose statement holds `isPkgInit` of a package that imports grpc or rafthttp assumes a
-  weaker fact than before, so it claims slightly more. For grpc: the variable always holds `false`, but a store of `false` may be in progress. If
-  another goroutine, started before the start is over, is then inside an axiomatized grpc call that reads the variable, Go has a data race on a
-  write of the same value. Nothing in the predicate rules that out (`isPkgInit` is persistent, so any goroutine may hold it), and the axioms now
-  claim those calls are safe there too. etcd's `main` has no such goroutine.
-- **Decision.** the design, by the start-up proof's lead, 2026-12-24; the changed fact under the axioms and the race above are open, for coordinator-E.
+- **grpc, no change.** `grpcInit` keeps `EnableTracing ↦□ false`. A version that let the holder of the package state store `false` again
+  (`startFlag`, branch `p2-su-own/2026-12-24`) was taken out before review: a goroutine started before `main`'s store could be inside
+  `ClientConn.Invoke`, `ClientConn.NewStream` or `Server.Serve`, whose axioms ask only for `isPkgInit`, while the store runs. Real grpc-go v1.84.0
+  reads the variable there (`stream.go:579`, `server.go:1547`; `NewServer` at `server.go:733`; our Go model leaves the reads out), a data race on a
+  store of the same value. An independent review called those three axioms unjustified under that fact. etcd's `main` cannot be proved until the
+  store has a rule that excludes such a goroutine (a connection and a server's right to serve carrying `startOver`).
+- **Effect on axioms.** No axiom's text changes. An axiom whose statement holds `isPkgInit` of a package that imports rafthttp assumes a weaker fact
+  than before: the two timeouts may still be stored to until the start is over. No axiomatized body reads either (call graph of the Go code and an
+  independent reading, 2026-12-24).
+- **Decision.** the design, by the start-up proof's lead, 2026-12-24; the changed fact under the axioms is open, for coordinator-E.
 
 ## 2026-12-23: `io`'s axioms take its package initialization (`p2-axinst/2026-12-23`)
 
@@ -67781,3 +67836,124 @@ The two production deployment statements are unchanged.
 - **Change**: a get is exact and linearizable (`OpFull.getServed`, a new premise on leasing's gets) and its server answer is
   `kvGetAnswer`; `NewSession` and leasing ask `sessionStartClient` and `sessionRevokeReady`.
 - **Decision**: made; untrusted specs, no axiom changes. `notes/decisions.md`, "Leasing: a deployed client".
+
+### 2026-12-24: the contract of a served connection (`connReadOk`), bytes after a failed `Read`
+
+- **Spec**: `connReadOk`, `connMethodsOk`, `netConnOk` (`Proof/net/ListenerOk.lean`); `timeoutConn.Read.spec`, `rwTimeoutListener.Accept.spec`
+  (`Spec/go_etcd_io/etcd/client/pkg/v3/transport/`).
+- **Defect**: the contract let bytes follow a `Read` that timed out, whoever had set the deadline. net/http's header parser drops a `Read`
+  error (`bufio.(*Reader).ReadLine` returns a partial line with a `nil` error) and reads on, so with such a connection a handler gets a request nobody sent, which
+  `http.ServerServe_implOk` said cannot happen.
+- **Evidence**: `examples/stdlib/servelis/failedread_test.go`; in etcd, `issues/etcd-peer-read-timeout-truncated-header.md`. Found by an independent review.
+- **Change**: the reader's state says that a `Read` failed (`RdSt.failed k`); bytes then need that the read deadline was set since, and only the server
+  holds the right to set it (`rdlLaws`). `timeoutConn.Read.spec` and `rwTimeoutListener.Accept.spec` ask that there be no read timeout.
+- **Decision**: made here for the contract; the axioms that name it and the net extension's D27 wait for approval.
+### 2026-12-24: `zap.Config.Build`, a weak model
+
+- **Spec**: `Config.Build.spec` (`Spec/go_uber_org/zap/Config__Build.lean`), new, proved over the model in `TrustedCode/go_uber_org/zap.lean`.
+- **Why**: etcd's own `main` builds a JSON logger at error level; `zapLoggerOk` describes `NewNop`'s logger only, and a predicate for a real one would reach every logging spec.
+- **Change**: none to existing specs. The model returns `NewNop`'s logger and no error; what it hides: `notes/known-limitations.md`.
+- **Decision**: approved by coordinator-E (#102 8046781140; the 26 rows, 8049346804), by zeldovich's ruling that weak models of printing and logging are tolerated.
+
+### 2026-12-24: the logger's mutex after `parse`
+
+- **Specs**: `embed.Config.setupLogging.spec`, `embed.Config.Validate.spec` (`Spec/go_etcd_io/etcd/server/v3/embed/`),
+  `etcdmain.config.{validate,configFromCmdLine,parse}.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdmain/`), and `parseArgs_of`.
+- **Defect**: each consumed `loggerMu`'s memory (in the client's `P`) and returned only the logger, so no caller could then call
+  `cfg.GetLogger()`, whose spec takes a reader slot of the mutex.
+- **Evidence**: `startEtcdOrProxyV2` (`server/etcdmain/etcd.go:50`) calls `cfg.ec.GetLogger()` right after `parse`, then in
+  `SetupGlobalLoggers`, for `identifyDataDirOrDie` and in the deferred `Sync`; `StartEtcd` copies the configuration, sharing the mutex,
+  and `embed`'s goroutines call `e.GetLogger()`.
+- **Change**: `embed.ownLoggerMu c'.loggerMu'` added to the five posts (`Proof/go_etcd_io/etcd/server/v3/embed/LoggerMu.lean`): a reader
+  slot of a mutex that guards nothing (nothing writes `logger` after `setupLogging`), and the right to make, once, a thread pool of the
+  other slots, whose thread bound only its maker gives. Nothing removed from a post, no premise added. `GetLogger.spec` is unchanged:
+  a slot and a fraction of the configuration is what one call needs, concurrent or not.
+  `Proof/go_etcd_io/etcd/server/v3/etcdmain/ParseGetLoggerLinked.lean` proves `parse` followed by `GetLogger`, and `GetLogger` from the pool.
+- **Decision**: made; untrusted specs, no axiom changes.
+
+### 2026-12-24: reading a directory that another holder also uses, with the error's number
+
+- **Specs**: `fileutil.ReadDir.specErrno` (`Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/ReadDir.lean`), new; `os.OpenFile.wp_proofDirErrS`,
+  `os.Open.wp_proofDirErrS`, `os.File.Readdirnames.wp_proofDirS` (`Proof/os/`), whose error arm now also says `e ≠ ENOENT`.
+- **Defect**: `specRd` says only that the error is not `os.ErrNotExist` under `errors.Is`, and takes one claim on the names. `identifyDataDirOrDie` calls
+  `os.IsNotExist` on it, and at a restart the claim on `member` is the snapshot directory's, apart from the claim on the other names.
+- **Evidence**: `server/etcdmain/etcd.go:194`; the claims of `RestDBw` (`examples/etcd/dist/crash/m1/DataURestW.lean`).
+- **Change**: `specErrno` gives the error as `os.errnoPathErr err e`, over any resource that knows the names (`os.namesKnown`: one claim, or two). `specRd` keeps
+  its statement and is now derived from it.
+- **Decision**: made; untrusted specs, no axiom changes.
+
+### 2026-12-24: `grpclog.NewLoggerV2`'s spec was false of three writers, one a `*multiWriter`
+
+- **Specs**: `grpclog.NewLoggerV2.spec` (`Spec/google_golang_org/grpc/grpclog/NewLoggerV2.lean`), unproved until now; new
+  `grpclog.internal.{NewLoggerV2,combineLoggers}.spec` and `io.MultiWriter.spec` (`Spec/io/MultiWriter.lean`).
+- **Defect**: the spec held for every writer. Two writers that are not `io.Discard` go to `io.MultiWriter`, which reads the list of writers of one that is itself a
+  `*multiWriter`. At such a writer whose memory the caller does not own (or nil), the call is stuck, so the triple was false.
+- **Evidence**: `io/multi.go`'s `MultiWriter` (`mw.writers...`); `grpclog/internal/loggerv2.go`'s `combineLoggers`. Its result can be the next call's argument.
+- **Change**: a persistent premise on each writer, `io.writerArgOk`: its type is not `*multiWriter`, or its list is read-only for good. `MultiWriter`'s result meets it.
+  The one caller, `Config.SetupGlobalLoggers`, passes `io.Discard` and `os.Stderr`, for which it is a fact about types (`io.writerArgOk_of_ty`); its own spec is unchanged.
+  The premise `isPkgInit io` is dropped: `grpclog`'s own gives it.
+- **Not proved**: `io.MultiWriter.spec`, a hypothesis (Perennial translates the name only). It was checked once against goose's translation of the body
+  (`notes/perennial-changes.md`).
+- **Decision**: made; untrusted specs, no axiom changes.
+
+### 2026-12-24: zap's package fact holds its global loggers
+
+- **Spec**: `zap.ReplaceGlobals.spec`, unchanged and now proved; `isPkgInit go_uber_org.zap` (`Proof/go_uber_org/zap/PkgInit.lean`).
+- **Defect**: the package fact said nothing of `_globalL` and `_globalS`, so the spec had no proof.
+- **Change**: the fact gains `zap.globalsInv`: `_globalMu` guards the two variables, a `zapLoggerOk` logger and a `zap.sugarOk` one. It is the mutex's write side, for any
+  number of goroutines. A reader (`zap.L`, `zap.S`, not translated) would also need a pool of reader slots there.
+- **Decision**: made; every fact it had is kept.
+### 2026-12-25: `rafthttp`'s two timeouts are not owned by etcd's main
+
+- **Specs**: `embed.Config.AddFlags.spec`, `etcdmain.newConfig.spec`, `config.configFromCmdLine.spec`, `config.parse.spec`; on the branch of the real `main` also
+  `startEtcdOrProxyV2.spec`, `Main.spec`, `memberStart.law` and what `startEtcd` holds.
+- **Defect**: they took `embed.ownRaftTimeouts`, the full ownership of `rafthttp.ConnReadTimeout` and `ConnWriteTimeout`. `rafthttp`'s package fact has given these
+  variables away since 2026-12-24: each is a `startCell`, which lends the variable to the holder of the package state. So nothing gives the ownership once `rafthttp` is
+  initialized, and the preconditions of `startEtcdOrProxyV2` and `Main`, which also have the package state (`ownInitLb`) and `isPkgInit etcdmain`, were contradictory:
+  a proof of them said nothing.
+- **Evidence**: a Lean proof of `isPkgInit etcdmain ∗ ownInitLb g σ0 ∗ ownRaftTimeouts ⊢ |={⊤}=> False` (found by the work on `servePeers`).
+- **Change**: `embed.raftTimeouts`, the two `startCell`s (persistent, from `rafthttp`'s package fact), and the package state, given back. `AddFlags` stores each
+  default and `configFromCmdLine` reads each variable, one at a time, so one holder is enough. `ownRaftTimeouts` is deleted.
+- **What it does not cover**: a command line that sets `--raft-read-timeout` or `--raft-write-timeout`. `flag`'s set keeps the variables' addresses and says nothing of
+  their ownership, and the settings of `etcdmain.MainArg` have neither flag. A `startCell` has one value for good, so other values need another rule.
+- **Decision**: made; no axiom.
+
+### 2026-12-25: `time.Duration.String` returned some string
+
+- **Spec**: `time.Duration.String.spec`, and Perennial's specs of `Duration.format`, `fmtInt` and `fmtFrac` under it.
+- **Defect**: too weak. They said how many bytes are written, not which. A program that passes a period on a command line (`mainArgs`: `--corrupt-check-time`) needs the text that
+  `time.ParseDuration` reads back.
+- **Change**: `String` returns `time.durationString` of the duration, `time.durationText` when it is not negative; the three others say which bytes. Proved, no axiom. Callers adapted.
+- **Decision**: made. The specs belong in Perennial (`notes/perennial-changes.md`).
+
+### 2026-12-26: grpc's `EnableTracing`, a variable set at the start (approved as part of A1, #102 8088818225; the statements about etcd's `main` come later)
+
+- **Defect.** grpc's package fact said `EnableTracing ↦□ false`, so `main`'s first statement, `grpc.EnableTracing = false`, had no proof, and a law that assumes one is false.
+- **Change.** `fixCell S a v` (`Proof/runtime/FixCell.lean`) is `startCell` with a second way to become read-only: a package of `S` is initialized. `grpcInit` has it for `EnableTracing` at `grpcFixers`: `dist/kvremote`,
+  `dist/putget`, `auth`, `leaseN`, `grpcdriver`, `etcdutl/v3/snapshot` and QuePaxa's `raxos/replica/src`. `tracingOff` is the read-only fact (`Proof/google_golang_org/grpc/TracingOff.lean`). It is a premise of
+  `grpc.{NewClient,Dial,DialContext,NewServer}.spec`, a clause of `grpcConnCore`, `grpcSrvNew`, `clientCfgOk`, `retryClientOk`, `clientCoreAt` and `v3rpc.grpcCfgOk`, and the fact of the seven packages (QuePaxa's beside its own).
+  `etcdstart.NewClient.spec`, `etcdstart.NewClients.{spec,specO,maintSpec}` and `cluster3.NewClient.spec` take it as a premise.
+- **Statements that changed because a callee's or a carrier's did**: `client.grpcCfgOk_of_startedM` and its `.law` (a fancy update in place of a basic one: a started server's rafthttp transport has `startOver`, which gives
+  `tracingOff`); `grpcproxy.wp_NewServer` (`tracingOff`).
+- **Axioms.** No text changes. Four gain `tracingOff` as a premise (`ClientConn.Invoke`, `ClientConn.NewStream`, `Server.Serve`, `ServerMetrics.InitializeMetrics`); 21 have grpc's weaker package fact as a premise; QuePaxa's six
+  message registrations name predicates that say more.
+- **`examples/lib/etcdstart` is not in the list**: the deployed member's package `examples/etcd/dist/server` imports it, and the store would have no proof there.
+- **Checks, used by no proof**: the new form of `InitializeMetrics`' axiom from the old (`.../providers/prometheus/InitializeMetricsTracing.lean`); each of QuePaxa's six message predicates from its new form, and one registry
+  with all six values (`QuePaxa/Proof/raxos/replica/src/TracingOff.lean`); `bootstrap`'s two probes of the WAL from the restart contract's premises (`etcdserver/RestartSavedLinked.lean`); and the store, or no store, at the package
+  state of `dist/server`, up to the end of the start (`examples/etcd/dist/server/MemberStoreLinked.lean`).
+- **Later, with the proof of etcd's start**: the store's law and the specs of `startEtcdOrProxyV2` and `Main` at a table that says that none of `grpcFixers` is initialized, and the same check with `etcdmain`'s initializer.
+- **A top-level theorem's hypothesis (repair; approved by coordinator-E, #102 8093172683; the two `premises` are in the statement of a top-level theorem, so Frans's approval is needed before it lands).** `k8s_robust_single_process` assumes `bootstrap`'s contract at every member (`k8s_etcd3N.premises`, `k8s_compactorN.premises`), whose precondition has the server's
+  `isPkgInit`. With grpc's weaker fact it would assume more than before. The two `premises` are now under `tracingOff`, which `startCluster` has from the start bundles. `examples/k8s/all/PremisesTracing.lean` (a check, used by no proof)
+  proves that they follow from the ones before, with the server's old package fact built from the packages' own facts.
+### 2026-12-26: `Maintenance.Snapshot` copies at most 64 snapshots at once
+
+- **Spec**: `v3rpc.maintFields` (the inner Maintenance receiver, `Spec/.../v3rpc/NewMaintenanceHash.lean`), and the statements of the `Snapshot` handler's linked theorems, which take the
+  receiver's fields one by one.
+- **Defect**: none in the specs; the code changed (issues/etcd-snapshot-rpc-thread-exhaustion.md, the fork's fix `d927d559c`). The handler reads a new field, `snapshots`.
+- **Change**: `v3rpc.snapSlots ms`, persistent, is the last conjunct of `maintFields`: the field holds a channel whose elements carry nothing. The constructor proves it. The handler's
+  postcondition is unchanged: it already allowed an error reply with nothing sent, which is what a refused request gets. The limit itself is not stated: no proof uses it.
+- **Trust base**: one row moves, `v3rpc.logUnaryRequestStats.implOk` 17864356087311125203 -> 11825376173437853566, because the axiom takes the package's `Assumptions`, which cover the changed code;
+  its statement is the same. Approved by coordinator-E for `acbdef08ad8` (#102 8109651220), in the baseline and 8 collections.
+- **Refusals in deployed programs**: none treats one as a panic. No deployed program calls the RPC; the only Go caller, `examples/etcd/dist/backup` (`backup.Run`, through etcdutl's `Save`), returns
+  `false` when `Save` fails, and only its own test imports it.
+- **Decision**: made; no axiom, no premise.

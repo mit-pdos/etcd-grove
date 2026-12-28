@@ -1,6 +1,6 @@
 /-
 `selectWALFiles(lg, d/b, snap)` (wal.go) of a missing WAL directory: `readWALNames` fails
-(`readWALNames.specAbsent`) and the error comes back wrapped (`errOk`). `openAtIndex` of a WAL that does
+(`readWALNames.specAbsent`) and the error comes back wrapped (`errReadable`). `openAtIndex` of a WAL that does
 not exist (W3/W5's gap 2, `notes/wal-fsext-plan.md`). Proved in
 `Proof/go_etcd_io/etcd/server/v3/storage/wal/selectWALFilesAbsent.lean`. Lean-first.
 -/
@@ -38,7 +38,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.specAbsent : Prop :=
       (Val #(child d b))) (Val #sp))
   {{ (r : GoSlice) (k : w64) (err : GoInterface), RET (PairV (PairV #r #k) #err);
       osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j N dqn h ∗
-      ∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ errOk e }}
+      ∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ errOk e ∗ errReadable err }}
 
 end spec
 

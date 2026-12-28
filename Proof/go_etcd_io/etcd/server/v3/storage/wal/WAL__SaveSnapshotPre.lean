@@ -53,6 +53,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPreL
   iintro #Hw
   wp_start as ⟨#Henv, #Hzap, Hpre, He, Hout⟩
   imod machineClockLb_min with #Hmclk
+  ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
+  · iPkgInit
+  ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   iunfold walPreInL at Hpre
   icases Hpre with ⟨%locks, Hlg, #Hlgok, Hdir, Hmd, #Hmds, Hns, #Hmu, Henti, Hsnapi, Hfe, %Hen,
     Hlocks, Hls, Hcap, #Hlt⟩
@@ -64,7 +67,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPreL
     as %err ⟨He, Hres⟩
   · iexact Hw
   · iframe; iframe #
-  icases Hres with (⟨%Herr, Hout⟩ | ⟨%Herr, -, Hbad⟩)
+  icases Hres with (⟨%Herr, Hout⟩ | ⟨%Herr, #Hrd, Hbad⟩)
   rotate_left
   · -- the flush failed
     rcases err with ei | _
@@ -80,6 +83,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPreL
     iright
     isplitr
     · ipureintro; exact Herr
+    isplitr
+    · iexact Hrd
     ileft; iexact Hbad
   subst Herr
   wp_auto
@@ -131,6 +136,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPreL
     · iright
       isplitr
       · ipureintro; unfold errnoErr; simp; exact H0.1
+      isplitr
+      · iapply (errReadable_errnoErr en H0.1); iexact Hsys
       iright; iframe HW; ipureintro; exact H0.2
   · try wp_auto
     wp_apply (wp_Seconds dur) as %fl -
@@ -148,6 +155,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPreL
     · iright
       isplitr
       · ipureintro; unfold errnoErr; simp; exact H0.1
+      isplitr
+      · iapply (errReadable_errnoErr en H0.1); iexact Hsys
       iright; iframe HW; ipureintro; exact H0.2
 
 /-- W4's `sync` before the rename, one lock: the corollary of `wp_proofPreL`. -/

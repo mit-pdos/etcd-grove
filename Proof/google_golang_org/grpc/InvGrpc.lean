@@ -919,8 +919,7 @@ Since k8s 7e-1 (2026-11-10, approved by etcd-grove-81) a success also gives the 
 reply's model says it owns of the decoded reply (`Rep.recvOwn out m'`; `RepSat` proves the store
 gives it; for `RangeResponse` the `Kvs` slice's cells, which Kubernetes' store overwrites). True of
 grpc-go v1.84 with protobuf-go v2 under these bounds only: `EnableTracing` is false (grpc's package
-fact `grpcInit`, which `ClientConn.Invoke`'s `isPkgInit` carries: `startFlag`, the variable always holds `false`, which
-a program's `main` may store again before its start is over; with tracing on, grpc keeps every
+fact `grpcInit`, which `ClientConn.Invoke`'s `isPkgInit` carries; with tracing on, grpc keeps every
 reply, `stream.go` `LazyLog(&payload{msg: m})`, and formats it later on `/debug/requests`: a data
 race with the caller's writes, reproduced by the attack's `TestTracingRace`,
 `notes/k8s-7e-1-handoff.md`); grpc's default proto codec (`proto.Unmarshal` resets the reply and

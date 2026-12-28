@@ -47,6 +47,7 @@ theorem MainReadyAuth.wp_proof
   intro π ρ _ _ _ w eps nodes heps epsL ns hepsL ready
   wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
   obtain ⟨hk, hV, htb, hrb, hAs⟩ := Hp
+  replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
   ihave %Hel := ownSlice_len _ _ _ $$ Heps
   wp_auto
   wp_if_destruct

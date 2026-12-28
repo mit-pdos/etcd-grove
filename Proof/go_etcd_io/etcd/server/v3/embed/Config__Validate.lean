@@ -38,7 +38,7 @@ theorem embed.Config.Validate.wp_proof
   wp_start as ⟨#Hv, #Hg, HP, Hc, Hlp, Hlc, Hlh, Hlm, Hap, Hac⟩
   ihave ⟨#Hmp, #Hmr⟩ := embed.varsInit_modes $$ Hv
   wp_auto
-  wp_apply hLogging $$ [HP Hc] as %c' ⟨%hs, Hc, #Hlg⟩
+  wp_apply hLogging $$ [HP Hc] as %c' ⟨%hs, Hc, #Hlg, Hmu⟩
   · iframe #; iframe
   have hc' := embed.validCfg_same hs hc
   have elp : c'.ListenPeerUrls' = c.ListenPeerUrls' := congrArg (·.ListenPeerUrls') hs

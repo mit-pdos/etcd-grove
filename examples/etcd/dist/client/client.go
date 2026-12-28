@@ -79,6 +79,10 @@ const (
 	putgetPrefix  = "pg/"
 	durablePrefix = "du/"
 	mirrorPrefix  = "mi/"
+	stmPrefix     = "st/"
+	leasedPrefix  = "ld/" // the leasing workload's keys
+	leasePrefix   = "le/" // and the leasing KVs' records of who holds them
+	kubePrefix    = "op/"
 	// naming's keys are under namingTarget + "/", "nm/svc/" (naming.go)
 )
 
@@ -193,6 +197,12 @@ func MainReady(w deployment.Workload, eps []string, nodes []string, heps []strin
 		return RunMirror(eps)
 	case deployment.Health:
 		return RunHealth(eps, heps, w.Clients, w.Ops)
+	case deployment.STM:
+		return RunSTM(eps, w.Clients, w.Ops)
+	case deployment.Leasing:
+		return RunLeasing(eps, w.Clients, w.Ops)
+	case deployment.Kube:
+		return RunKube(eps)
 	}
 	return ended("unknown workload")
 }

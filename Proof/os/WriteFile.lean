@@ -67,7 +67,7 @@ theorem os.WriteFile.wp_proofEmptyS (wp_Open : os.OpenFile.specCreateTruncS (GF 
       wp_auto
       iapply HΦ
       isplitr
-      · iexact Hfe
+      · iapply errReadableOrNil_fmt $$ Hfe
       iframe
       ipureintro; intro hc; cases hc
 

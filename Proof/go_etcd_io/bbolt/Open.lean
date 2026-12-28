@@ -2199,7 +2199,8 @@ private theorem openFileDb_shared
       rw [boltOpenFd] at *
       iexact Hfd
     · iapply fmtErrorOkOrNil_nil
-  · iframe Hp Hperm Ho Hok
+  · ihave #Hok' := errReadableOrNil_fmt _ $$ Hok
+    iframe Hp Hperm Ho Hok'
     iright; ipureintro; exact ⟨herr.1, herr.2.1, fun _ => herr.2.2⟩
 
 /-- (#92 2a-bis) **The caller's own file** as `openFileDb.spec` (the holder `file`): the options' `OpenFile` `f`
@@ -2487,7 +2488,8 @@ private theorem openFileDbC_shared
         rw [he]
       iexact HQ
     · iapply fmtErrorOkOrNil_nil
-  · iframe Hok
+  · ihave #Hok' := errReadableOrNil_fmt _ $$ Hok
+    iframe Hok'
     iright; ipureintro
     exact ⟨herr.1, herr.2.1, herr.2.2.resolve_left (fun h => h hfs)⟩
 
@@ -2575,7 +2577,8 @@ private theorem openFileDbCN_shared
       dsimp only [openCreated]
       iexact HQ
     · iapply fmtErrorOkOrNil_nil
-  · iframe Hok
+  · ihave #Hok' := errReadableOrNil_fmt _ $$ Hok
+    iframe Hok'
     iright; ipureintro
     exact ⟨herr.1, herr.2.1, herr.2.2.resolve_left (fun h => h hfs)⟩
 

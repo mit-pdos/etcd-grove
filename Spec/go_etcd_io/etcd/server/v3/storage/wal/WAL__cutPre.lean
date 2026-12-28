@@ -74,7 +74,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPreL : Prop :=
     {{ (err : GoInterface), RET #err;
         walPreInL w lg dir mds md e ls lt f snapi enti ∗ ownEncoder e (wal.fileWi f) c [] ∗
         ((⌜err = GoInterface.nil⌝ ∗ S (out ++ pend)) ∨
-         (⌜err ≠ GoInterface.nil⌝ ∗ (B out pend ∨ (⌜¬ Fs.FsNoErrIno⌝ ∗ W (out ++ pend))))) }}
+         (⌜err ≠ GoInterface.nil⌝ ∗ errReadable err ∗ (B out pend ∨ (⌜¬ Fs.FsNoErrIno⌝ ∗ W (out ++ pend))))) }}
 
 /-- **`raft.IsEmptyHardState` over the client's hard states**: whether `hp` holds an empty state
 (`hsEmptyP`; a nil `hp` holds the zero state, empty). Raft's initialization gives `emptyState`, which it
@@ -128,7 +128,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.saveState.specPre (P : WalPbIn 
             ((∃ ys : List w8, ⌜err = GoInterface.nil ∧ ys ++ pend' = pend ++ stateFrame Mr c hs⌝ ∗
                 W (out ++ ys)) ∨
              (∃ a b : List w8, ⌜err ≠ GoInterface.nil ∧ pend' = [] ∧
-                a ++ b <+: pend ++ stateFrame Mr c hs⌝ ∗ B (out ++ a) b)))) }}
+                a ++ b <+: pend ++ stateFrame Mr c hs⌝ ∗ errReadable err ∗ B (out ++ a) b)))) }}
 
 end spec
 

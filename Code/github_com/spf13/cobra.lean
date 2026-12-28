@@ -193,11 +193,6 @@ opaque oneRequiredAnnotation [GooseExts] [GoGlobalContext] : val
 
 opaque mutuallyExclusiveAnnotation [GooseExts] [GoGlobalContext] : val
 
-noncomputable def templateFuncs [GooseExts] [GoGlobalContext] : GoString :=
-  go!"github.com/spf13/cobra.templateFuncs"
-
-opaque templateFuncs.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def initializers [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/spf13/cobra.initializers"
 
@@ -230,11 +225,6 @@ noncomputable def flagCompletionFunctions [GooseExts] [GoGlobalContext] : GoStri
 
 noncomputable def flagCompletionMutex [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/spf13/cobra.flagCompletionMutex"
-
-noncomputable def configEnvVarPrefixSubstRegexp [GooseExts] [GoGlobalContext] : GoString :=
-  go!"github.com/spf13/cobra.configEnvVarPrefixSubstRegexp"
-
-opaque configEnvVarPrefixSubstRegexp.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def AppendActiveHelp [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/spf13/cobra.AppendActiveHelp"
@@ -470,6 +460,27 @@ noncomputable def MarkFlagDirname [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def genZshComp [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/spf13/cobra.genZshComp"
 
+/-- The package variables goose does not translate (the `skip` entries of the package's
+goose config): no Lean name, allocation or initialization step, so no translated code names
+them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
+panic, and has no effect beyond the variable), for the reason given.
+
+- `templateFuncs` (`var templateFuncs = template.FuncMap{ "trim": strings.TrimSpace, "trimRightSpace": trimRightSpace, "trimTrailingWhitespa … [sha256:71171e85cc773f92]`): Left out of the model (trusted): a map literal of seven function values, taken and not called (cobra.go:32), so its
+initializer cannot panic and has no effect beyond its variable. Its type is `text/template.FuncMap`, and text/template is not
+translated (2898 lines, and 2569 of `text/template/parse`, which it imports; names only, it would need an axiom over its
+25 variables' initializers, or skips of them). The variable is read only by the function `tmpl` returns (cobra.go:184),
+which only `SetUsageTemplate`, `SetHelpTemplate` and `SetVersionTemplate` make, and written by `AddTemplateFunc(s)`:
+no package in etcd's main calls any of these (`etcdutl`, another program, does), so etcd's main cannot reach a use of
+it.
+- `configEnvVarPrefixSubstRegexp` (`var configEnvVarPrefixSubstRegexp = regexp.MustCompile('[^A-Z0-9_]')`): Left out of the model (trusted): `regexp.MustCompile` of a constant (completions.go:997): regexp's compiler
+(`regexp/syntax`, 2301 lines reached) is not translated. It panics only on a pattern that does not parse, the same at
+every start; no effect beyond its variable. Read only by `configEnvVar`, in cobra's shell completion, which etcd's main
+reaches only through `rootCmd.Execute`, called when the first argument is `gateway` or `grpc-proxy`.
+-/
+noncomputable def skipped' : List go.SkippedVar := [
+  ⟨"github.com/spf13/cobra.templateFuncs", "Left out of the model (trusted): a map literal of seven function values, taken and not called (cobra.go:32), so its\ninitializer cannot panic and has no effect beyond its variable. Its type is `text/template.FuncMap`, and text/template is not\ntranslated (2898 lines, and 2569 of `text/template/parse`, which it imports; names only, it would need an axiom over its\n25 variables' initializers, or skips of them). The variable is read only by the function `tmpl` returns (cobra.go:184),\nwhich only `SetUsageTemplate`, `SetHelpTemplate` and `SetVersionTemplate` make, and written by `AddTemplateFunc(s)`:\nno package in etcd's main calls any of these (`etcdutl`, another program, does), so etcd's main cannot reach a use of\nit.", "var templateFuncs = template.FuncMap{ \"trim\": strings.TrimSpace, \"trimRightSpace\": trimRightSpace, \"trimTrailingWhitespa … [sha256:71171e85cc773f92]"⟩,
+  ⟨"github.com/spf13/cobra.configEnvVarPrefixSubstRegexp", "Left out of the model (trusted): `regexp.MustCompile` of a constant (completions.go:997): regexp's compiler\n(`regexp/syntax`, 2301 lines reached) is not translated. It panics only on a pattern that does not parse, the same at\nevery start; no effect beyond its variable. Read only by `configEnvVar`, in cobra's shell completion, which etcd's main\nreaches only through `rootCmd.Execute`, called when the first argument is `gateway` or `grpc-proxy`.", "var configEnvVarPrefixSubstRegexp = regexp.MustCompile(`[^A-Z0-9_]`)"⟩]
+
 noncomputable instance info' : PkgInfo pkg_id.github_com.spf13.cobra where
   pkgImportedPkgs := [pkg_id.fmt, pkg_id.os, pkg_id.strings, pkg_id.bytes, pkg_id.io, pkg_id.sort, pkg_id.github_com.spf13.pflag, pkg_id.reflect, pkg_id.strconv, pkg_id.time, pkg_id.context, pkg_id.errors, pkg_id.path.filepath, pkg_id.regexp, pkg_id.sync]
 
@@ -477,7 +488,6 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.spf13.cobra)) (Lam BAnon
   (App (Val exceptionDo)
-  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -518,11 +528,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.MapType (go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.Flag.ty) CompletionFunc.ty)))) (LiteralValue []))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.sync.RWMutex.ty))) (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.sync.RWMutex.ty))) (LiteralValue [])))
-  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (Val configEnvVarPrefixSubstRegexp.init) (Val #())))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr flagCompletionMutex))) (Val #())) (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr flagCompletionMutex))) (Val #())) (Var "$r0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.MapType (go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.Flag.ty) CompletionFunc.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr flagCompletionFunctions))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -537,8 +544,6 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (GlobalVarAddr EnableCommandSorting))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (GlobalVarAddr EnablePrefixMatching))) (Val #())) (Var "$r0"))))))))
-  (App (Val doExecute)
-  (App (Val templateFuncs.init) (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
   (App (Val doExecute)

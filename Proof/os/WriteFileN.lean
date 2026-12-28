@@ -70,7 +70,8 @@ theorem os.WriteFile.wp_proofEmptySncNErr (E : GoInterface → IProp GF) [OsErr 
       iframe
       ipureintro; intro hc; cases hc
 
-theorem os.WriteFile.wp_proofEmptySncN (wp_Open : os.OpenFile.specCreateTruncSncN (GF := GF) (hG := hG))
+theorem os.WriteFile.wp_proofEmptySncN
+    (wp_Open : os.OpenFile.specCreateTruncSncNErr (fmtErrorOk (GF := GF) (hG := hG)) (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG)) :
     os.WriteFile.specEmptySncN (GF := GF) (hG := hG) :=
   os.WriteFile.wp_proofEmptySncNErr (fmtErrorOk (GF := GF) (hG := hG)) wp_Open wp_Close

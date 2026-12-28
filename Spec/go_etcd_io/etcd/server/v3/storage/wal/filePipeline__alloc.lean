@@ -44,7 +44,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.filePipeline.alloc.spec : Prop :=
       ((⌜err = interface.nil⌝ ∗
           structFieldRef go_etcd_io.etcd.server.v3.storage.wal.filePipeline go!"count" fp ↦
             W64 (n + 1) ∗ pipeFile j dir n lf) ∨
-       (⌜err ≠ interface.nil ∧ pipeErrW dir⌝ ∗
+       (⌜err ≠ interface.nil ∧ pipeErrW dir⌝ ∗ errReadable err ∗
           structFieldRef go_etcd_io.etcd.server.v3.storage.wal.filePipeline go!"count" fp ↦ W64 n ∗
           tmpClaim j (pipeTmp n))) }}
 

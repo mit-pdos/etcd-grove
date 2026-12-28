@@ -13,8 +13,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots \bclient\.(client_lessor_isEtcdLease|client_new_isEtcdLeaseClient)$
 axiom context.WithValue.wp_core 17828242031325267059
-axiom grpc.ClientConn.Invoke.wp_proof 16891459985194955695
-axiom grpc.ClientConn.NewStream.wp_proof 11781437828320807916
+axiom grpc.ClientConn.Invoke.wp_proof 9912288512164171920
+axiom grpc.ClientConn.NewStream.wp_proof 2023125992043859583
 axiom pbLeaseGrantRequestT_reg 6960945775117798724
 axiom pbLeaseGrantResponseT_reg 4837653371430637960
 axiom pbLeaseKeepAliveRequestT_reg 15409450364083145867
@@ -101,10 +101,10 @@ opaque Perennial.net.http.NewRequest.impl
 opaque Perennial.net.http.NewServeMux.impl
 opaque Perennial.net.http.Request.Context.impl
 opaque Perennial.net.http.Request.WithContext.impl
-opaque Perennial.net.http.Serve.impl
 opaque Perennial.net.http.ServeMux.Handle.impl
 opaque Perennial.net.http.ServeMux.HandleFunc.impl
 opaque Perennial.net.http.ServeMux.ServeHTTP.impl
+opaque Perennial.net.http.Server.Serve.impl
 opaque Perennial.net.http.Transport.CloseIdleConnections.impl
 opaque Perennial.net.http.Transport.RoundTrip.impl
 opaque Perennial.net.http.body.Close.impl
@@ -125,8 +125,6 @@ opaque Perennial.net.http.response.Header.impl
 opaque Perennial.net.http.response.Write.impl
 opaque Perennial.net.http.response.WriteHeader.impl
 opaque Perennial.net.http.response.requestTooLarge.impl
-opaque Perennial.net.netip.Addr.Is4.impl
-opaque Perennial.net.netip.ParseAddr.impl
 opaque Perennial.os.Getpagesize.impl
 opaque Perennial.os.Getwd.impl
 opaque Perennial.os.checkPidfd.impl

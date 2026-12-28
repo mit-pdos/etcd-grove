@@ -446,7 +446,7 @@ theorem wal.Unsaved.wp_proof
       $$ [Hpd Hperm Hj Hws] as %rsl %lsl %clo %err2 ⟨Hpd, Hperm, Hj, Hws, Hopen⟩
     · iframe; iframe #
     icases Hopen with (⟨%frs, %lfs, ⟨%herr2, %hfl, %hll⟩, Hrsl, Hrc, Hlsl, Hlc, Hfiles, Hclz⟩ |
-      ⟨%e, %herr, #He, Hte⟩)
+      ⟨%e, %herr, #He, -, Hte⟩)
     rotate_left
     · -- `openWALFiles` failed: an open of a segment under `dir` (its witness)
       subst herr

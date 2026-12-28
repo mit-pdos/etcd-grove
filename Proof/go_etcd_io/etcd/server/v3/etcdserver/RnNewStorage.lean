@@ -53,7 +53,7 @@ theorem walSync_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (q : Qp) (n
           (letI := h.W; WalFs.walLenLb h.w h.dir h.γ.inc n) }}
         (App (Val #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty) go!"Sync" #p))
           (Val #()))
-      {{ (err : GoInterface), RET #err; storage.walOpen h q ∗
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ storage.walOpen h q ∗
           walStorRd (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty) #p) h ∗
           (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) }} := by
   letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W; letI := h.inj; haveI := h.sat; haveI := h.satL
@@ -71,9 +71,11 @@ theorem walSync_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (q : Qp) (n
   wp_apply (hSync p' ss h.R h.jr h.r h.w h.dir h.γ q n) $$ [Hrd Hws] as %err ⟨Hrd, Hpost⟩
   · iframe Hover Hrd Harea Hws HlenN
     ipureintro; exact Or.inl h.cov
-  icases Hpost with (⟨-, Hws, #Hsyn⟩ | %Hbad)
+  icases Hpost with (⟨%hnil, Hws, #Hsyn⟩ | ⟨%Hbad, -⟩)
   · iapply HΦ
     iframe Hsyn
+    isplitr
+    · ipureintro; exact hnil
     iunfold storage.walOpen
     iframe Hws Harea Hlen
     iunfold walStorRd
@@ -132,7 +134,7 @@ theorem walSave_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (sized : Bo
             ∃ Hs : WalHist, Q Hs ∗ (letI := h.W; WalFs.walLenLb h.w h.dir h.γ.inc (Hs.length + 1)) ∗
               (⌜walMustSync Hs hs (cs.map EntryC.model)⌝ -∗
                 (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (Hs.length + 1)))) ∨
-          (⌜err ≠ GoInterface.nil ∧ maxSaveBatch < (cs.map (fun c => entrySize c + 64)).sum⌝ ∗
+          (⌜err ≠ GoInterface.nil ∧ maxSaveBatch < (cs.map (fun c => entrySize c + 64)).sum⌝ ∗ errReadable err ∗
             storage.walOpen h q ∗
             walStorRd (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty) #p) h ∗
             (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
@@ -231,12 +233,12 @@ theorem walSave_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (sized : Bo
       · ipureintro; exact hsz
       · iintro %hle
         exact absurd hle hfit
-    icases Hpost with (⟨-, -, %d, HF, -, -⟩ | ⟨-, %d, HF⟩ | ⟨%Hbig, Hws⟩)
+    icases Hpost with (⟨-, -, %d, HF, -, -⟩ | ⟨-, %d, HF⟩ | ⟨%Hbig, #Hrde, Hws⟩)
     · icases HF with %hF; exact hF.elim
     · icases HF with %hF; exact hF.elim
     · iapply HΦ
       iright
-      iframe HAU
+      iframe HAU Hrde
       isplitr
       · ipureintro; exact ⟨Hbig.1, by rw [← hbytes]; exact Hbig.2⟩
       isplitl [Hws]

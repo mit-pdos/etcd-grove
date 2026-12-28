@@ -23,6 +23,7 @@ public import Proof.go_uber_org.zap.zapcore.InitLinked
 public import Proof.net.url.Init
 public import Proof.os.Init
 public import Proof.go_uber_org.zap.internal.pool.New
+public import Proof.go_uber_org.zap.Logger__Sugar
 public import Proof.strings.ToLower
 public import Proof.runtime.PkgInitExt
 
@@ -67,6 +68,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_apply wp_GlobalAlloc (V := Loc) _sinkRegistry _ as H_sinkRegistry
   wp_apply wp_GlobalAlloc (V := Loc) _globalS _ as H_globalS
   wp_apply wp_GlobalAlloc (V := Loc) _globalL _ as H_globalL
+  wp_apply wp_GlobalAlloc (V := _root_.Perennial.sync.RWMutex) _globalMu _ as H_globalMu
   wp_apply wp_GlobalAlloc (V := _root_.Perennial.time.Time) _maxTimeInt64 _ as H_maxTimeInt64
   wp_apply wp_GlobalAlloc (V := _root_.Perennial.time.Time) _minTimeInt64 _ as H_minTimeInt64
   wp_apply wp_GlobalAlloc (V := Loc) _errArrayElemPool _ as H_errArrayElemPool
@@ -125,17 +127,25 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   · isplitl []
     · iexact Hd10
     · iexact Hd3
-  wp_apply EtcdGrove.zap_wp_NewNop_init $$ HNN as %lgl ⟨%vgl, Hgl, -⟩
+  wp_apply EtcdGrove.zap_wp_NewNop_init $$ HNN as %lgl ⟨%vgl, Hgl, %Hvgl⟩
+  imod EtcdGrove.zap.nopLoggerVal_ok lgl vgl Hvgl $$ Hgl with ⟨#Hgl, -⟩
   try wp_auto
   -- translated initializer of _globalS))
   try wp_auto
-  wp_apply (EtcdGrove.zap_wp_Sugar_init lgl vgl) $$ Hgl as %sgl Hgl
+  ihave #HglN := EtcdGrove.zapLoggerOk_N lgl $$ Hgl
+  wp_apply (EtcdGrove.zap.Logger.Sugar.wp_proof lgl) $$ HglN as %sgl #Hsgl
   try wp_auto
   -- translated initializer of _sinkRegistry))
   try wp_auto
   wp_apply (EtcdGrove.zap_wp_newSinkRegistry_init EtcdGrove.strings.ToLower.wp_proof) $$ Hd5 as %srl -
   try wp_auto
   -- translated initializer of _globalL))
+  imod EtcdGrove.zap.globalsInv_init $$ [H_globalMu H_globalL H_globalS] with #Hglobals
+  · iframe H_globalMu
+    unfold EtcdGrove.zap.globalLoggers
+    iexists lgl, sgl
+    iframe H_globalL H_globalS
+    iframe #
   ipersist H_minTimeInt64
   ipersist H_maxTimeInt64
   iframe Hown
@@ -144,6 +154,10 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   · ipureintro
     exact isPanic_intoVal _
   is_pkg_init_finish
+  imodintro
+  isplitl []
+  · iexists tmin, tmax; iframe #
+  iexact Hglobals
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

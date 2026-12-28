@@ -39,7 +39,7 @@ abbrev storage.storage.Sync.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
     (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty @!! go!"Sync")) (Val #()))
   {{ (err : GoInterface), RET #err; storageRd p w ∗
       ((⌜err = GoInterface.nil⌝ ∗ walOpenWS Sio P Mr w dir γ q ∗ WalFs.walSyncedLb dir γ.inc n) ∨
-      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝) }}
+      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ errReadable err) }}
 
 end spec
 

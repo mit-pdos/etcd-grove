@@ -15,9 +15,9 @@
 # (Net/Proof/net/http/InitFirst.lean, L2 step 6), the ServeMux's dispatch, http.Serve over a user handler and
 # ReadResponse on a stream of answers (phase 7's S5).
 roots ^Net/Proof/github_com/mit_pdos/etcd_grove/examples/net/httpdriver/TopLevelRobustness\.lean$
-axiom Perennial.net.http.ReadResponse.wp_proof_resp 13726791721372672985
-axiom Perennial.net.http.Serve.wp_proof 7625862917477536912
-axiom Perennial.net.http.ServeMux.ServeHTTP.wp_proof 5867209392402642804
+axiom Perennial.net.http.ReadResponse.wp_proof_resp 15315742769529734087
+axiom Perennial.net.http.Serve.wp_proof 3121869474719826618
+axiom Perennial.net.http.ServeMux.ServeHTTP.wp_proof 5504858328782146550
 axiom Perennial.runtime.init_0_implOk 3768994200788232767
 axiom Perennial.runtime.init_1_implOk 7949368903754388329
 axiom Perennial.runtime.init_2_implOk 136607678837827177
@@ -40,8 +40,6 @@ opaque Perennial.net.http.godebugHttpmuxgo121
 opaque Perennial.net.http.parseContentLength.impl
 opaque Perennial.net.http.response.finishRequest.impl
 opaque Perennial.net.http.stripHostPort.impl
-opaque Perennial.net.netip.Addr.Is4.impl
-opaque Perennial.net.netip.ParseAddr.impl
 opaque Perennial.os.Getpagesize.impl
 opaque Perennial.os.Getwd.impl
 opaque Perennial.os.checkPidfd.impl

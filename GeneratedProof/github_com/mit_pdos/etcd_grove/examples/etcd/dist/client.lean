@@ -3,6 +3,7 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import Perennial.GeneratedProof.context
+public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.anishathalye.porcupine
 public import Perennial.GeneratedProof.github_com.goose_lang.primitive
@@ -24,6 +25,8 @@ public import GeneratedProof.go_etcd_io.etcd.cache.v3
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.transport
 public import GeneratedProof.go_etcd_io.etcd.client.v3
 public import GeneratedProof.go_etcd_io.etcd.client.v3.concurrency
+public import GeneratedProof.go_etcd_io.etcd.client.v3.kubernetes
+public import GeneratedProof.go_etcd_io.etcd.client.v3.leasing
 public import GeneratedProof.go_etcd_io.etcd.client.v3.mirror
 public import GeneratedProof.go_etcd_io.etcd.client.v3.naming.endpoints
 public import GeneratedProof.go_etcd_io.etcd.client.v3.naming.resolver
@@ -308,6 +311,256 @@ noncomputable instance healthCount_access_store_local (l : Loc) (v : github_com.
 
 end def_
 end healthCount
+
+namespace kubeTally
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+
+noncomputable instance kubeTally_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally where
+  typedPointstoDef l v dq := iprop(
+    "mu" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"mu" l) v.mu' dq ∗
+    "up" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"up" l) v.up' dq ∗
+    "maybeUp" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"maybeUp" l) v.maybeUp' dq ∗
+    "down" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"down" l) v.down' dq ∗
+    "maybeDown" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"maybeDown" l) v.maybeDown' dq ∗
+    "refused" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"refused" l) v.refused' dq ∗
+    "lists" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"lists" l) v.lists' dq ∗
+    "pages" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"pages" l) v.pages' dq ∗
+    "counts" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"counts" l) v.counts' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance kubeTally_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance kubeTally_access_load_mu (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_store_mu (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_load_up (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"up" l) v.up' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"up" l) v.up' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_store_up (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (up' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"up" l) v.up' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"up" l) up' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with up' := up' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_load_maybeUp (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"maybeUp" l) v.maybeUp' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"maybeUp" l) v.maybeUp' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_store_maybeUp (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (maybeUp' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"maybeUp" l) v.maybeUp' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"maybeUp" l) maybeUp' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with maybeUp' := maybeUp' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_load_down (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"down" l) v.down' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"down" l) v.down' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_store_down (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (down' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"down" l) v.down' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"down" l) down' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with down' := down' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_load_maybeDown (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"maybeDown" l) v.maybeDown' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"maybeDown" l) v.maybeDown' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_store_maybeDown (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (maybeDown' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"maybeDown" l) v.maybeDown' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"maybeDown" l) maybeDown' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with maybeDown' := maybeDown' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_load_refused (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"refused" l) v.refused' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"refused" l) v.refused' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_store_refused (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (refused' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"refused" l) v.refused' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"refused" l) refused' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with refused' := refused' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_load_lists (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"lists" l) v.lists' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"lists" l) v.lists' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_store_lists (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (lists' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"lists" l) v.lists' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"lists" l) lists' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with lists' := lists' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_load_pages (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"pages" l) v.pages' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"pages" l) v.pages' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_store_pages (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (pages' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"pages" l) v.pages' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"pages" l) pages' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pages' := pages' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_load_counts (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"counts" l) v.counts' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"counts" l) v.counts' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kubeTally_access_store_counts (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (counts' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"counts" l) v.counts' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally go!"counts" l) counts' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with counts' := counts' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.kubeTally) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end kubeTally
+
+namespace leasingCount
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+
+noncomputable instance leasingCount_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount where
+  typedPointstoDef l v dq := iprop(
+    "mu" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount go!"mu" l) v.mu' dq ∗
+    "checked" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount go!"checked" l) v.checked' dq ∗
+    "hits" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount go!"hits" l) v.hits' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance leasingCount_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance leasingCount_access_load_mu (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leasingCount_access_store_mu (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leasingCount_access_load_checked (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount go!"checked" l) v.checked' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount go!"checked" l) v.checked' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leasingCount_access_store_checked (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount) (checked' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount go!"checked" l) v.checked' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount go!"checked" l) checked' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with checked' := checked' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leasingCount_access_load_hits (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount go!"hits" l) v.hits' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount go!"hits" l) v.hits' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leasingCount_access_store_hits (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount) (hits' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount go!"hits" l) v.hits' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount go!"hits" l) hits' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with hits' := hits' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leasingCount) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end leasingCount
 
 namespace fencePair
 section def_
@@ -934,6 +1187,97 @@ noncomputable instance namingConn_access_store_states (l : Loc) (v : github_com.
 
 end def_
 end namingConn
+
+namespace stmCount
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+
+noncomputable instance stmCount_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount where
+  typedPointstoDef l v dq := iprop(
+    "mu" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"mu" l) v.mu' dq ∗
+    "puts" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"puts" l) v.puts' dq ∗
+    "runs" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"runs" l) v.runs' dq ∗
+    "audits" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"audits" l) v.audits' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance stmCount_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance stmCount_access_load_mu (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance stmCount_access_store_mu (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance stmCount_access_load_puts (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"puts" l) v.puts' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"puts" l) v.puts' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance stmCount_access_store_puts (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount) (puts' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"puts" l) v.puts' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"puts" l) puts' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with puts' := puts' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance stmCount_access_load_runs (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"runs" l) v.runs' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"runs" l) v.runs' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance stmCount_access_store_runs (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount) (runs' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"runs" l) v.runs' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"runs" l) runs' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with runs' := runs' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance stmCount_access_load_audits (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"audits" l) v.audits' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"audits" l) v.audits' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance stmCount_access_store_audits (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount) (audits' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"audits" l) v.audits' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount go!"audits" l) audits' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with audits' := audits' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.stmCount) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end stmCount
 
 end github_com.mit_pdos.etcd_grove.examples.etcd.dist.client
 end

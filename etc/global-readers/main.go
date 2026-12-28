@@ -1,0 +1,522 @@
+// global-readers: which Go functions can read given package variables while they run.
+//
+//	global-readers -dir DIR -vars VAR,... -roots FUNC,... -controls FUNC,... PACKAGE...
+//
+// For each root it computes every function that may run because the root runs (forward reachability) and reports
+// those that may load one of the variables, with a call path. It exits 1 if a root reaches a load, or if a
+// control (a function known to read them) does not: a control that is missed means the analysis is broken.
+//
+// The call graph is golang.org/x/tools' VTA (go/callgraph/vta), over the program of the given packages with
+// all their dependencies, standard library included. VTA propagates the types and function values that flow through
+// the program's variables, fields, channels and interfaces, and so resolves interface calls and calls of function
+// values (x/tools has no go/pointer any more). `go` and `defer` statements are calls. Nothing is excluded by name.
+// Two rules on top:
+//   - (more) a function or closure that a reached function mentions as a value counts as called. So a callback handed
+//     to the runtime (time.AfterFunc, finalizers), which has no Go body to follow, is followed.
+//   - (fewer) a call of a function's own func parameter (`func (s) GoAttach(f func()) { go func() { f() }() }`)
+//     goes to what the reached callers pass, and not to what every caller in the program passes. The first rule
+//     already follows a function written in a reached caller. If any reached caller passes something else than a
+//     function, a closure, nil or its own parameter in turn, VTA's edges are used for that call. -plain turns
+//     this rule off.
+//
+// A load is a use of the variable's value, directly or through its address. The address is followed from where it is
+// taken (&V) through conversions, parameters and results. Where it goes anywhere else (into a field, a variable, an
+// interface, a closure, a function without a Go body), it is out of sight: from there on every load through a pointer of
+// its type at that point counts, in every function, unless the pointer is visibly another variable's, field's or
+// element's address. (flag.DurationVar converts it to *flag.durationValue and stores that in an interface: every load
+// through a *flag.durationValue counts, and a conversion of one back is followed in turn.)
+// A load by a function that was given the pointer as a parameter counts for the function the pointer comes from, not for
+// every caller of the first: (*flag.durationValue).String calls time.Duration's String on it. The function it comes from is
+// always reached too, unless the root itself is given the pointer, which counts as a load.
+//
+// Not seen: loads and calls made by reflection, unsafe, assembly or linkname; the reached calls to reflect's Call are
+// printed. Package initializers count only if a root calls them.
+package main
+
+import (
+	"flag"
+	"fmt"
+	"go/token"
+	"os"
+	"slices"
+	"sort"
+	"strings"
+
+	"golang.org/x/tools/go/callgraph"
+	"golang.org/x/tools/go/callgraph/cha"
+	"golang.org/x/tools/go/callgraph/vta"
+	"golang.org/x/tools/go/packages"
+	"golang.org/x/tools/go/ssa"
+	"golang.org/x/tools/go/ssa/ssautil"
+)
+
+type analysis struct {
+	prog  *ssa.Program
+	fns   map[*ssa.Function]bool
+	graph *callgraph.Graph
+	// functions that reach does not enter
+	cut map[*ssa.Function]bool
+	// closure -> where it is made
+	made  map[*ssa.Function][]*ssa.MakeClosure
+	plain bool
+	// functions that are given a variable's address as a parameter
+	given map[*ssa.Function]string
+}
+
+func main() {
+	dir := flag.String("dir", ".", "the Go module to load the packages in")
+	vars := flag.String("vars", "", "comma-separated package variables, pkg/path.Name")
+	roots := flag.String("roots", "", "comma-separated functions, as ssa prints them")
+	controls := flag.String("controls", "", "functions that must be reported")
+	tags := flag.String("tags", "", "build tags")
+	except := flag.String("except", "", "functions whose loads do not count for a root (they are printed)")
+	field := flag.String("field", "", "instead of -vars: an interface-typed field, pkg/path.Struct.Field (field.go)")
+	calls := flag.String("calls", "", "instead of -vars, functions no root may reach (names.go)")
+	stores := flag.String("stores", "", "with -calls: fields no root may write, pkg/path.Struct.Field (names.go)")
+	cut := flag.String("cut", "", "functions a root is not followed into (they are printed): say why in the script that names them")
+	plain := flag.Bool("plain", false, "VTA's edges for calls of func parameters")
+	flag.Parse()
+	cfg := &packages.Config{Mode: packages.LoadAllSyntax, Dir: *dir, BuildFlags: []string{"-tags=" + *tags}}
+	pkgs, err := packages.Load(cfg, flag.Args()...)
+	if err != nil {
+		fmt.Println(err)
+		os.Exit(2)
+	}
+	if n := packages.PrintErrors(pkgs); n > 0 {
+		fmt.Println("package errors:", n)
+		os.Exit(2)
+	}
+	os.Exit(run(pkgs, split(*vars), split(*roots), split(*controls), *plain, *field, split(*except), split(*calls), split(*stores), split(*cut)))
+}
+
+func split(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return strings.Split(s, ",")
+}
+
+func run(pkgs []*packages.Package, vars, roots, controls []string, plain bool, field string, except []string, names ...[]string) int {
+	prog, _ := ssautil.AllPackages(pkgs, ssa.InstantiateGenerics)
+	prog.Build()
+	a := &analysis{prog: prog, fns: ssautil.AllFunctions(prog), made: map[*ssa.Function][]*ssa.MakeClosure{}, plain: plain}
+	a.graph = vta.CallGraph(a.fns, cha.CallGraph(prog))
+	byName := map[string]*ssa.Function{}
+	for f := range a.fns {
+		byName[f.String()] = f
+		for _, b := range f.Blocks {
+			for _, in := range b.Instrs {
+				if m, ok := in.(*ssa.MakeClosure); ok {
+					g := m.Fn.(*ssa.Function)
+					a.made[g] = append(a.made[g], m)
+				}
+			}
+		}
+	}
+	fmt.Printf("program: %d functions; func parameters: %s\n", len(a.fns), map[bool]string{true: "VTA only", false: "by caller"}[plain])
+	if field != "" {
+		return a.runFields(byName, field, roots, controls)
+	}
+	if len(names) > 1 && len(names[0])+len(names[1]) > 0 {
+		var cut []string
+		if len(names) > 2 {
+			cut = names[2]
+		}
+		return a.runNames(byName, names[0], names[1], roots, controls, except, cut)
+	}
+	reads, ok := a.readers(vars)
+	if !ok {
+		return 2
+	}
+	status := 0
+	for i, names := range [][]string{roots, controls} {
+		for _, n := range names {
+			f := byName[n]
+			if f == nil || f.Blocks == nil {
+				fmt.Printf("%s: no such function with a body\n", n)
+				status = 2
+				continue
+			}
+			parent, refl := a.reach(f)
+			if w := a.given[f]; w != "" {
+				reads[f] += w + "; "
+			}
+			var hit []*ssa.Function
+			for g := range parent {
+				if reads[g] != "" && i == 0 && slices.Contains(except, g.String()) {
+					fmt.Printf("%s: excepted: %s %s\n", n, g, reads[g])
+				} else if reads[g] != "" {
+					hit = append(hit, g)
+				}
+			}
+			sort.Slice(hit, func(i, j int) bool { return hit[i].String() < hit[j].String() })
+			fmt.Printf("%s %s: reaches %d functions, %d of them may load a variable\n", []string{"root", "control"}[i], n, len(parent), len(hit))
+			for _, g := range hit {
+				var p []string
+				for h := g; h != nil; h = parent[h] {
+					p = append([]string{h.String()}, p...)
+				}
+				fmt.Printf("    %s\n        %s\n", reads[g], strings.Join(p, "\n        > "))
+			}
+			for _, r := range refl {
+				fmt.Printf("    note: reflect call in %s\n", r)
+			}
+			if i == 0 && len(hit) > 0 || i == 1 && len(hit) == 0 {
+				status = max(status, 1)
+			}
+		}
+	}
+	fmt.Println(map[int]string{0: "OK: no root reaches a load; every control does", 1: "FAILED", 2: "ERROR"}[status])
+	return status
+}
+
+// readers maps each function that may load one of vars to a description of where.
+func (a *analysis) readers(vars []string) (map[*ssa.Function]string, bool) {
+	globals := map[ssa.Value]string{}
+	for _, v := range vars {
+		i := strings.LastIndex(v, ".")
+		p := a.prog.ImportedPackage(v[:i])
+		if p == nil || p.Var(v[i+1:]) == nil {
+			fmt.Println("no such variable:", v)
+			return nil, false
+		}
+		globals[p.Var(v[i+1:])] = v
+	}
+	reads := map[*ssa.Function]string{}
+	note := func(f *ssa.Function, in ssa.Instruction, what string) {
+		reads[f] += fmt.Sprintf("%s at %s; ", what, a.prog.Fset.Position(in.Pos()))
+	}
+	hidden := map[string]string{} // pointer type -> where one goes out of sight
+	type key struct {
+		v      ssa.Value
+		origin *ssa.Function
+	}
+	followed := map[key]bool{}
+	given := map[*ssa.Function]string{}
+	var follow func(origin *ssa.Function, in ssa.Instruction, v ssa.Value, name string)
+	followAll := func(origin *ssa.Function, v ssa.Value, name string) {
+		if followed[key{v, origin}] {
+			return
+		}
+		followed[key{v, origin}] = true
+		for _, in := range *v.Referrers() {
+			follow(origin, in, v, name)
+		}
+	}
+	follow = func(origin *ssa.Function, in ssa.Instruction, v ssa.Value, name string) {
+		f := in.Parent()
+		hide := func() {
+			if t := v.Type().String(); hidden[t] == "" {
+				hidden[t] = fmt.Sprintf("%s at %s", f, a.prog.Fset.Position(in.Pos()))
+			}
+		}
+		switch in := in.(type) {
+		case *ssa.UnOp:
+			if in.Op != token.MUL {
+				hide()
+				return
+			}
+			if f != origin {
+				name += " (in " + f.String() + ")"
+			}
+			note(origin, in, "loads "+name)
+		case *ssa.Store:
+			if in.Val == v {
+				hide()
+			}
+		case *ssa.DebugRef:
+		case *ssa.BinOp: // a comparison of the pointer
+		case *ssa.ChangeType:
+			followAll(origin, in, name)
+		case *ssa.Phi:
+			followAll(origin, in, name)
+		case *ssa.Return:
+			n := a.graph.Nodes[f]
+			if n == nil || len(in.Results) != 1 {
+				hide()
+				return
+			}
+			for _, e := range n.In {
+				if c, ok := e.Site.(*ssa.Call); ok {
+					followAll(c.Parent(), c, name)
+				} else {
+					hide()
+				}
+			}
+		case ssa.CallInstruction:
+			c := in.Common()
+			g := c.StaticCallee()
+			if c.Value == v || g == nil || g.Blocks == nil {
+				hide()
+				return
+			}
+			for i, x := range c.Args {
+				if x == v {
+					given[g] = "is given the address of " + name
+					followAll(origin, g.Params[i], name)
+				}
+			}
+		default:
+			hide()
+		}
+	}
+	for f := range a.fns {
+		for _, b := range f.Blocks {
+			for _, in := range b.Instrs {
+				for _, op := range in.Operands(nil) {
+					if name, ok := globals[*op]; ok {
+						if s, ok := in.(*ssa.Store); !ok || s.Val == *op {
+							if u, ok := in.(*ssa.UnOp); !ok || u.Op != token.MUL {
+								fmt.Printf("the address of %s is taken in %s at %s\n", name, f, a.prog.Fset.Position(in.Pos()))
+							}
+						}
+						follow(f, in, *op, name)
+					}
+				}
+			}
+		}
+	}
+	for n := -1; n != len(hidden); {
+		n = len(hidden)
+		for f := range a.fns {
+			for _, b := range f.Blocks {
+				for _, in := range b.Instrs {
+					if c, ok := in.(*ssa.ChangeType); ok && hidden[c.X.Type().String()] != "" {
+						followAll(f, c, "through a "+c.X.Type().String())
+					}
+				}
+			}
+		}
+	}
+	var ts []string
+	for t, w := range hidden {
+		ts = append(ts, fmt.Sprintf("a %s goes out of sight in %s: every load through one counts", t, w))
+	}
+	sort.Strings(ts)
+	for _, t := range ts {
+		fmt.Println(t)
+	}
+	for f := range a.fns {
+		for _, b := range f.Blocks {
+			for _, in := range b.Instrs {
+				u, ok := in.(*ssa.UnOp)
+				if !ok || u.Op != token.MUL || hidden[u.X.Type().String()] == "" {
+					continue
+				}
+				switch u.X.(type) {
+				case *ssa.Global, *ssa.FieldAddr, *ssa.IndexAddr, *ssa.Alloc:
+					continue
+				case *ssa.FreeVar:
+					if _, isCell := a.cell(u.X); isCell {
+						continue
+					}
+				}
+				note(f, in, "loads through a "+u.X.Type().String())
+			}
+		}
+	}
+	a.given = given
+	return reads, true
+}
+
+// reach is every function that may run because root does, each with the one it was first reached from.
+func (a *analysis) reach(root *ssa.Function) (map[*ssa.Function]*ssa.Function, []string) {
+	parent := map[*ssa.Function]*ssa.Function{root: nil}
+	byValue := map[*ssa.Function]bool{root: true} // may be called from somewhere we do not see
+	refl := map[string]bool{}
+	for changed := true; changed; {
+		changed = false
+		work := make([]*ssa.Function, 0, len(parent))
+		for f := range parent {
+			work = append(work, f)
+		}
+		sort.Slice(work, func(i, j int) bool { return work[i].String() < work[j].String() })
+		for len(work) > 0 {
+			f := work[0]
+			work = work[1:]
+			add := func(g *ssa.Function) {
+				if a.cut[g] {
+					return
+				}
+				if _, ok := parent[g]; !ok {
+					parent[g] = f
+					work = append(work, g)
+					changed = true
+				}
+			}
+			for _, b := range f.Blocks {
+				for _, in := range b.Instrs {
+					site, isCall := in.(ssa.CallInstruction)
+					for _, op := range in.Operands(nil) {
+						if g, ok := (*op).(*ssa.Function); ok {
+							add(g)
+							if !(isCall && op == &site.Common().Value) && !byValue[g] {
+								if _, isMake := in.(*ssa.MakeClosure); !isMake {
+									byValue[g] = true
+									changed = true
+								}
+							}
+						}
+					}
+				}
+			}
+			n := a.graph.Nodes[f]
+			if n == nil {
+				continue
+			}
+			for _, e := range n.Out {
+				if e.Site != nil && !a.plain && !e.Site.Common().IsInvoke() && e.Site.Common().StaticCallee() == nil &&
+					a.passed(e.Site.Common().Value, parent, byValue, map[ssa.Value]bool{}) {
+					continue
+				}
+				if s := e.Callee.Func.String(); s == "(reflect.Value).Call" || s == "(reflect.Value).CallSlice" {
+					refl[f.String()] = true
+				}
+				add(e.Callee.Func)
+			}
+		}
+	}
+	var rs []string
+	for r := range refl {
+		rs = append(rs, r)
+	}
+	sort.Strings(rs)
+	return parent, rs
+}
+
+// passed: every function value v can be is mentioned in a reached function, as far as the reached callers go: v is a
+// function, a closure or nil, or a parameter for which all reached callers pass such a value.
+func (a *analysis) passed(v ssa.Value, parent map[*ssa.Function]*ssa.Function, byValue map[*ssa.Function]bool, seen map[ssa.Value]bool) bool {
+	if seen[v] {
+		return true
+	}
+	seen[v] = true
+	all := func(vs []ssa.Value) bool {
+		for _, w := range vs {
+			if !a.passed(w, parent, byValue, seen) {
+				return false
+			}
+		}
+		return true
+	}
+	switch v := v.(type) {
+	case *ssa.Function, *ssa.MakeClosure, *ssa.Const:
+		return true
+	case *ssa.ChangeType:
+		return a.passed(v.X, parent, byValue, seen)
+	case *ssa.Phi:
+		return all(v.Edges)
+	case *ssa.UnOp:
+		if v.Op != token.MUL {
+			return false
+		}
+		vals, ok := a.cell(v.X)
+		return ok && all(vals)
+	case *ssa.FreeVar:
+		vals, ok := a.bound(v)
+		return ok && all(vals)
+	case *ssa.Parameter:
+		f := v.Parent()
+		n := a.graph.Nodes[f]
+		if byValue[f] || n == nil || len(a.made[f]) > 0 {
+			return false
+		}
+		k := -1
+		for i, p := range f.Params {
+			if p == v {
+				k = i
+			}
+		}
+		callers := 0
+		for _, e := range n.In {
+			if _, ok := parent[e.Caller.Func]; !ok {
+				continue
+			}
+			if e.Site == nil || e.Site.Common().StaticCallee() != f || k >= len(e.Site.Common().Args) {
+				return false
+			}
+			callers++
+			if !a.passed(e.Site.Common().Args[k], parent, byValue, seen) {
+				return false
+			}
+		}
+		return callers > 0
+	}
+	return false
+}
+
+// bound is what a closure's free variable is bound to where the closure is made.
+func (a *analysis) bound(v *ssa.FreeVar) ([]ssa.Value, bool) {
+	f := v.Parent()
+	var out []ssa.Value
+	for i, w := range f.FreeVars {
+		if w == v {
+			for _, m := range a.made[f] {
+				out = append(out, m.Bindings[i])
+			}
+		}
+	}
+	return out, len(out) > 0
+}
+
+// cell: addr is a local variable whose address goes nowhere but to closures; the values stored in it.
+func (a *analysis) cell(addr ssa.Value) ([]ssa.Value, bool) {
+	var allocs []*ssa.Alloc
+	seen := map[ssa.Value]bool{}
+	var up func(v ssa.Value) bool
+	up = func(v ssa.Value) bool {
+		if seen[v] {
+			return true
+		}
+		seen[v] = true
+		switch v := v.(type) {
+		case *ssa.Alloc:
+			allocs = append(allocs, v)
+			return true
+		case *ssa.FreeVar:
+			bs, ok := a.bound(v)
+			for _, b := range bs {
+				ok = ok && up(b)
+			}
+			return ok
+		}
+		return false
+	}
+	if !up(addr) {
+		return nil, false
+	}
+	var vals []ssa.Value
+	down := map[ssa.Value]bool{}
+	var uses func(v ssa.Value) bool
+	uses = func(v ssa.Value) bool {
+		if down[v] {
+			return true
+		}
+		down[v] = true
+		for _, in := range *v.Referrers() {
+			switch in := in.(type) {
+			case *ssa.Store:
+				if in.Val == v {
+					return false
+				}
+				vals = append(vals, in.Val)
+			case *ssa.UnOp, *ssa.DebugRef:
+			case *ssa.MakeClosure:
+				for i, b := range in.Bindings {
+					if b == v && !uses(in.Fn.(*ssa.Function).FreeVars[i]) {
+						return false
+					}
+				}
+			default:
+				return false
+			}
+		}
+		return true
+	}
+	for _, al := range allocs {
+		if !uses(al) {
+			return nil, false
+		}
+	}
+	return vals, true
+}

@@ -42,7 +42,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.Sync.spec (P : WalPbIn GF) (Mr 
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"Sync")) (Val #()))
   {{ (err : GoInterface), RET #err;
       (⌜err = GoInterface.nil⌝ ∗ walOpenWS Sio P Mr w dir γ q ∗ WalFs.walSyncedLb dir γ.inc n) ∨
-      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }}
+      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ errReadable err }}
 
 end spec
 

@@ -23,7 +23,9 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__tail
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.appendEntry
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.dropStart
 public import Spec.fmt.ErrorfErrs
-public import Spec.fmt.ErrorfErrsTerm
+public import Spec.fmt.ErrorfWraps
+public import Spec.fmt.ErrorfPlainRd
+public import Proof.errors.ErrReadable
 public import Proof.errors.ErrTree
 public import Proof.errors.ErrKnown
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecTerm
@@ -421,7 +423,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
     (wp_EntTerm : WalPbIn.GetTermLaw (GF := GF) (hG := hG) P)
     (wp_CloneSt : WalPbIn.CloneStLaw (GF := GF) (hG := hG) P Mr HsO)
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG))
-    (wp_ErrorfT : fmt.ErrorfErrsTerm.spec (GF := GF) (hG := hG))
+    (wp_ErrorfW : fmt.ErrorfWraps.spec (GF := GF) (hG := hG))
+    (wp_ErrorfP : fmt.ErrorfPlainRd.spec (GF := GF) (hG := hG))
     (wp_ZeroToEnd : go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.specWalTail (hG := hG) (W := W) Mr)
     (wp_FdatasyncP : go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.specWalPend (hG := hG) (W := W) Mr)
     (wp_FsyncDir : go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specDirS (GF := GF) (hG := hG))
@@ -440,7 +443,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
   -- F12 (D1): the post with `hard` as a premise of the success arm (refuted under `hard`: `readAll_hard`)
   ihave HΦ : ∀ (mdp : GoSlice) (hp : Loc) (sl : GoSlice) (err : GoInterface),
       (osPathS R rt (DFrac.own qp) jr ∗ osCallPerm (callKey R rt) qc ∗ ∃ d : WalDur, Q d ∗
-        ((⌜err ≠ GoInterface.nil⌝ ∗ walReadFailedF Mr w dir ∗ errIsTerm err) ∨
+        ((⌜err ≠ GoInterface.nil⌝ ∗ walReadFailedF Mr w dir ∗ errIsTerm err ∗ errReadable err) ∨
          (⌜err = GoInterface.nil⌝ ∗ ⌜hard = false⌝ ∗ ⌜Pt⌝ ∗ ∃ (σ : StorContents) (esL : List Loc),
           ⌜walReadAllOk (d.H.map WalOpG.toM) d.cut s σ⌝ ∗ P.hsIn hp σ.hs ∗ sl ↦*□ esL ∗
           walEntsIn P esL σ.ents ∗ mdp ↦*□ d.metadata ∗
@@ -970,7 +973,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
             · iPkgInit
             ihave #Htr := errTreeTerm_osErrKnown _ $$ Hsys Hek
-            iapply errIsTerm_of_tree _ $$ Herrs Htr
+            isplitl
+            · iapply errIsTerm_of_tree _ $$ Herrs Htr
+            · iapply errReadable_osErrKnown (GoInterface.ok ei) nofun
+              iframe Hek
+              iapply syscall.errnoOk_of_isPkgInit; iexact Hsys
           subst hez
           (try wp_auto)
           -- `fileutil.Fdatasync(w.tail().File)`: the zeroing durable, the window closed
@@ -992,6 +999,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             · iPkgInit
             ihave #Htr := errTreeTerm_errno ef hef $$ Hsys
             ihave #Hterm := errIsTerm_of_tree _ $$ Herrs Htr
+            ihave #Hrd := errReadable_errnoErr ef hef $$ []
+            · iapply syscall.errnoOk_of_isPkgInit; iexact Hsys
             generalize errnoErr ef = ez at hez ⊢
             rcases ez with ei | _
             rotate_left
@@ -1039,7 +1048,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             · ipureintro; simp
             isplitl [Hrf]
             · iexact Hrf
-            iexact Hterm
+            iframe Hterm; iexact Hrd
           subst hef
           (try rw [show errnoErr 0 = GoInterface.nil from WalFs.errnoErr_zero])
           (try wp_auto)
@@ -1103,7 +1112,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
             · iPkgInit
             ihave #Htr := errTreeTerm_osErrKnown _ $$ Hsys Hek
-            iapply errIsTerm_of_tree _ $$ Herrs Htr
+            isplitl
+            · iapply errIsTerm_of_tree _ $$ Herrs Htr
+            · iapply errReadable_osErrKnown (GoInterface.ok ei) nofun
+              iframe Hek
+              iapply syscall.errnoOk_of_isPkgInit; iexact Hsys
           subst hed
           (try wp_auto)
           -- `syncDir(filepath.Dir(w.dir))`: the area, committing the WAL's name
@@ -1171,7 +1184,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
             · iPkgInit
             ihave #Htr := errTreeTerm_osErrKnown _ $$ Hsys Hek
-            iapply errIsTerm_of_tree _ $$ Herrs Htr
+            isplitl
+            · iapply errIsTerm_of_tree _ $$ Herrs Htr
+            · iapply errReadable_osErrKnown (GoInterface.ok ei) nofun
+              iframe Hek
+              iapply syscall.errnoOk_of_isPkgInit; iexact Hsys
           subst hes
           (try wp_auto)
           -- the WAL named (`walInv_namedBy`), the synced mark at the commit's state (`walInv_tailH`)
@@ -1196,8 +1213,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             ihave #HeX := wal.walInit_ErrSnapshotNotFound $$ Hwi
             ihave #Herrs_HeX : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
             · iPkgInit
+            ihave #HeXv := HeX
             ihave #HeX_ok := wal.errVar_ok _ $$ Herrs_HeX HeX
             icases HeX_ok with ⟨%eX, #HeX, -, #Hterm, -⟩
+            ihave #Hrd := wal.errVar_readable _ (GoInterface.ok eX) $$ [HeXv HeX]
+            · iframe HeXv HeX
             (try wp_auto)
             -- `w.state = proto.Clone(state)`
             wp_apply wp_CloneSt stp st.hs $$ [Hhs] as %m ⟨%p', %hm', -, Hhs, -⟩
@@ -1284,7 +1304,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             · ipureintro; simp
             isplitl [Hrf]
             · iexact Hrf
-            iexact Hterm
+            iframe Hterm; iexact Hrd
           · -- `match`: the success (phase 4); the fold at the state read at the commit (`d0`, `lay`, `kk`)
             have hR0eq1 : rdRest walCodec (fs.map (·.bs)) 0 0#32 =
                 walDecodeFiles walCodec ((lay.segs.drop kk).map segImg) 0#32 := by
@@ -1669,7 +1689,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
       · ipureintro; simp
       isplitl [Hrf]
       · iexact Hrf
-      iapply errIsTerm_of_decUe _ (by simp) $$ Hue
+      isplitl
+      · iapply errIsTerm_of_decUe _ (by simp) $$ Hue
+      · iunfold decUe at Hue
+        icases Hue with ⟨-, #Hrd⟩
+        iapply errReadableOrNil_ne _ (by simp); iexact Hrd
   · -- the body: `err == nil`
     dsimp only
     (try wp_auto)
@@ -2034,8 +2058,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                   ihave #HeX := wal.walInit_ErrSliceOutOfRange $$ Hwi
                   ihave #Herrs_HeX : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
                   · iPkgInit
+                  ihave #HeXv := HeX
                   ihave #HeX_ok := wal.errVar_ok _ $$ Herrs_HeX HeX
                   icases HeX_ok with ⟨%eX, #HeX, #HeXok, -, #HeXtr⟩
+                  ihave #Hrd := wal.errVar_readable _ (GoInterface.ok eX) $$ [HeXv HeX]
+                  · iframe HeXv HeX
                   (try wp_auto)
                   wp_apply wp_SnapIndex sp s $$ Hsp
                   wp_apply wp_SnapTerm sp s $$ Hsp
@@ -2046,18 +2073,19 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                   isplitr
                   · ipureintro; rfl
                   iintro %asl ⟨Hasl, -⟩
-                  wp_apply wp_ErrorfT _ _ [GoInterface.ok eX, interface.mkOk go.uint64 #s.1,
+                  wp_apply wp_ErrorfW _ _ [GoInterface.ok eX, interface.mkOk go.uint64 #s.1,
                       interface.mkOk go.uint64 #s.2, interface.mkOk go.uint64 #e.Index',
-                      interface.mkOk go.uint64 #e.Term', interface.mkOk go.int #entsv.len] [eX] ?wf ?w1
-                    $$ [Hasl] as %e1 ⟨#He1, #Htr⟩
+                      interface.mkOk go.uint64 #e.Term', interface.mkOk go.int #entsv.len] [eX] eX ?wf ?w1 (by simp)
+                    $$ [Hasl] as %e1 ⟨#He1, #HwE⟩
                   case wf => errargs_wf
-                  case w1 => wraps_le1
+                  case w1 => wraps_err
                   · iframe
-                    iapply (BigSepL.bigSepL_singleton
-                      (Φ := fun _ e => iprop(errOk (GF := GF) e ∗ errTreeTerm (GF := GF) (GoInterface.ok e)))).2
-                    isplitl []
-                    · iexact HeXok
-                    · iexact HeXtr
+                    iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
+                    iexact HeXok
+                  ihave #Htr := errTreeTerm_wrapsTo e1 _ $$ [HwE HeXtr]
+                  · iframe HwE HeXtr
+                  ihave #Hrd1 := errReadable_wrapsTo e1 _ $$ [HwE He1 Hrd]
+                  · iframe HwE He1 Hrd
                   (try wp_auto)
                   wp_for_post
                   wp_for_post
@@ -2091,7 +2119,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                   · iexact Hrf
                   ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
                   · iPkgInit
-                  iapply errIsTerm_of_tree $$ Herrs Htr
+                  isplitl
+                  · iapply errIsTerm_of_tree $$ Herrs Htr
+                  · iexact Hrd1
               · -- `ents = append(ents[:offset], e)`
                 have hoL : uint.nat (e.Index' - s.1 - W64 1) ≤ esL.length := by
                   have h1 : ¬ uint.Z entsv.len < uint.Z (e.Index' - s.1 - W64 1) := Hif
@@ -2655,8 +2685,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               ihave #HeX := wal.walInit_ErrCRCMismatch $$ Hwi
               ihave #Herrs_HeX : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
               · iPkgInit
+              ihave #HeXv := HeX
               ihave #HeX_ok := wal.errVar_ok _ $$ Herrs_HeX HeX
               icases HeX_ok with ⟨%eX, #HeX, -, #Hterm, -⟩
+              ihave #Hrd := wal.errVar_readable _ (GoInterface.ok eX) $$ [HeXv HeX]
+              · iframe HeXv HeX
               wp_auto
               wp_for_post
               ihave Hst := streams_loop fs fsD kD k hkD $$ [Hleft Hdec]
@@ -2688,7 +2721,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               · ipureintro; simp
               isplitl [Hrf]
               · iexact Hrf
-              iexact Hterm
+              iframe Hterm; iexact Hrd
         wp_if_destruct
         · -- SnapshotType
           have hT : r.typ = snapshotType := Hif
@@ -2846,8 +2879,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               ihave #HeX := wal.walInit_ErrSnapshotMismatch $$ Hwi
               ihave #Herrs_HeX : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
               · iPkgInit
+              ihave #HeXv := HeX
               ihave #HeX_ok := wal.errVar_ok _ $$ Herrs_HeX HeX
               icases HeX_ok with ⟨%eX, #HeX, -, #Hterm, -⟩
+              ihave #Hrd := wal.errVar_readable _ (GoInterface.ok eX) $$ [HeXv HeX]
+              · iframe HeXv HeX
               (try wp_auto)
               wp_for_post
               ihave Hst := streams_loop fs fsD kD k hkD $$ [Hleft Hdec]
@@ -2878,7 +2914,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               · ipureintro; simp
               isplitl [Hrf]
               · iexact Hrf
-              iexact Hterm
+              iframe Hterm; iexact Hrd
           · -- another snapshot: nothing but `w.snapi`
             have hps : p.1 ≠ s.1 := Hif
             have hst : raStep U s st1 (r.typ, r.data) =
@@ -2917,9 +2953,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           isplitr
           · ipureintro; rfl
           iintro %asl ⟨Hasl, -⟩
-          wp_apply wp_ErrorfT _ _ [interface.mkOk go.int64 #r.typ] [] ?wf ?w1 $$ [Hasl] as %e1 ⟨#He1, #Htr⟩
+          wp_apply wp_ErrorfP _ _ [interface.mkOk go.int64 #r.typ] [] ?wf (by refine ⟨_, rfl, ?_⟩; decide) $$ [Hasl] as %e1 ⟨#Hrd1, #Htr⟩
           case wf => errargs_wf
-          case w1 => wraps_le1
           · iframe
             try simp only [BigSepL.bigSepL_nil]
             iempintro
@@ -2955,7 +2990,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           · iexact Hrf
           ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
           · iPkgInit
-          iapply errIsTerm_of_tree $$ Herrs Htr
+          isplitl
+          · iapply errIsTerm_of_tree $$ Herrs Htr
+          · iexact Hrd1
       · icases Hm with ⟨%hst, -, -⟩
         exact absurd hst.1 (stopErr_nil hnn.1 hnn.2 sx)
     · exact absurd hio hIoN

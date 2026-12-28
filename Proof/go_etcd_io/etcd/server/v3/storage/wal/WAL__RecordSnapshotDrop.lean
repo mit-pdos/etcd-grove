@@ -222,7 +222,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.wp_proof
         · ipureintro; exact hdn
         · iexact Hdata
       · ipureintro; simp
-    icases Hres with (⟨%out', %sz', ⟨%herr, %heq, %hs1, %hs2⟩, Htw⟩ | %herr)
+    icases Hres with (⟨%out', %sz', ⟨%herr, %heq, %hs1, %hs2⟩, Htw⟩ | ⟨%herr, #Hrd⟩)
     rotate_left
     · -- the encode failed: the handle lost
       rcases err with ei | _
@@ -236,6 +236,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.wp_proof
       iright
       isplitr
       · ipureintro; exact herr
+      iframe Hrd
       icases HQ with ⟨%d0, HQ, -⟩
       iexists d0; iexact HQ
     subst herr
@@ -270,7 +271,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.wp_proof
     have hlenH : h2.H.length = h.H.length + 1 := by rw [eH]; simp
     wp_apply (wp_sync R jr r w dir h2 hrest3) $$ [Hh2] as %err Hres
     · iframe Harea Hh2
-    icases Hres with (⟨%herr, Hh, #Hsyn⟩ | %herr)
+    icases Hres with (⟨%herr, Hh, #Hsyn⟩ | ⟨%herr, #Hrd⟩)
     · -- synced: `w.drop = nil`, the handle back
       subst herr
       try wp_auto
@@ -313,6 +314,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.wp_proof
       iright
       isplitr
       · ipureintro; exact herr
+      iframe Hrd
       icases HQ with ⟨%d0, HQ, -⟩
       iexists d0; iexact HQ
 

@@ -1,0 +1,33 @@
+program: 52880 functions; func parameters: by caller
+roots are not followed into go.etcd.io/etcd/server/v3/embed.newTracingExporter
+go.etcd.io/etcd/server/v3/etcdmain.Main: excepted: (*google.golang.org/grpc/internal/transport.http2Client).operateHeaders writes google.golang.org/grpc/internal/transport.Stream.recvCompress at google.golang.org/grpc@v1.84.0/internal/transport/http2_client.go:1656:6; 
+go.etcd.io/etcd/server/v3/etcdmain.Main: never made: google.golang.org/grpc.RPCCompressor$1, a closure of a function not reached
+go.etcd.io/etcd/server/v3/etcdmain.Main: never made: google.golang.org/grpc.RPCDecompressor$1, a closure of a function not reached
+go.etcd.io/etcd/server/v3/etcdmain.Main: excepted: google.golang.org/grpc.newNonRetryClientStream writes google.golang.org/grpc/internal/transport.CallHdr.SendCompress at google.golang.org/grpc@v1.84.0/stream.go:1431:11; writes google.golang.org/grpc/internal/transport.CallHdr.SendCompress at google.golang.org/grpc@v1.84.0/stream.go:1439:11; 
+go.etcd.io/etcd/server/v3/etcdmain.Main: excepted: (*google.golang.org/grpc/internal/transport.http2Server).operateHeaders writes google.golang.org/grpc/internal/transport.Stream.recvCompress at google.golang.org/grpc@v1.84.0/internal/transport/http2_server.go:448:6; 
+go.etcd.io/etcd/server/v3/etcdmain.Main: never made: google.golang.org/grpc.WithDecompressor$1, a closure of a function not reached
+go.etcd.io/etcd/server/v3/etcdmain.Main: excepted: (*google.golang.org/grpc/internal/transport.ServerStream).SetSendCompress writes google.golang.org/grpc/internal/transport.Stream.sendCompress at google.golang.org/grpc@v1.84.0/internal/transport/server_stream.go:117:4; 
+go.etcd.io/etcd/server/v3/etcdmain.Main: excepted: (google.golang.org/grpc.CompressorCallOption).before writes google.golang.org/grpc.callInfo.compressorName at google.golang.org/grpc@v1.84.0/rpc_util.go:528:4; 
+go.etcd.io/etcd/server/v3/etcdmain.Main: excepted: google.golang.org/grpc.newClientStreamWithParams writes google.golang.org/grpc/internal/transport.CallHdr.SendCompress at google.golang.org/grpc@v1.84.0/stream.go:450:11; writes google.golang.org/grpc/internal/transport.CallHdr.SendCompress at google.golang.org/grpc@v1.84.0/stream.go:458:11; 
+go.etcd.io/etcd/server/v3/etcdmain.Main: excepted: (*google.golang.org/grpc/internal/transport.serverHandlerTransport).HandleStreams writes google.golang.org/grpc/internal/transport.Stream.recvCompress at google.golang.org/grpc@v1.84.0/internal/transport/handler_server.go:420:16; 
+go.etcd.io/etcd/server/v3/etcdmain.Main: never made: google.golang.org/grpc.WithCompressor$1, a closure of a function not reached
+go.etcd.io/etcd/server/v3/etcdmain.Main: excepted: (*google.golang.org/grpc/internal/transport.http2Client).newStream writes google.golang.org/grpc/internal/transport.Stream.sendCompress at google.golang.org/grpc@v1.84.0/internal/transport/http2_client.go:495:16; 
+root go.etcd.io/etcd/server/v3/etcdmain.Main: reaches 24468 functions, 0 of them named or writing a field
+go.etcd.io/etcd/server/v3/etcdmain.init: excepted: (*google.golang.org/grpc/internal/transport.http2Client).operateHeaders writes google.golang.org/grpc/internal/transport.Stream.recvCompress at google.golang.org/grpc@v1.84.0/internal/transport/http2_client.go:1656:6; 
+go.etcd.io/etcd/server/v3/etcdmain.init: excepted: google.golang.org/grpc.newNonRetryClientStream writes google.golang.org/grpc/internal/transport.CallHdr.SendCompress at google.golang.org/grpc@v1.84.0/stream.go:1431:11; writes google.golang.org/grpc/internal/transport.CallHdr.SendCompress at google.golang.org/grpc@v1.84.0/stream.go:1439:11; 
+go.etcd.io/etcd/server/v3/etcdmain.init: excepted: (*google.golang.org/grpc/internal/transport.ServerStream).SetSendCompress writes google.golang.org/grpc/internal/transport.Stream.sendCompress at google.golang.org/grpc@v1.84.0/internal/transport/server_stream.go:117:4; 
+go.etcd.io/etcd/server/v3/etcdmain.init: never made: google.golang.org/grpc.RPCCompressor$1, a closure of a function not reached
+go.etcd.io/etcd/server/v3/etcdmain.init: excepted: google.golang.org/grpc.newClientStreamWithParams writes google.golang.org/grpc/internal/transport.CallHdr.SendCompress at google.golang.org/grpc@v1.84.0/stream.go:450:11; writes google.golang.org/grpc/internal/transport.CallHdr.SendCompress at google.golang.org/grpc@v1.84.0/stream.go:458:11; 
+go.etcd.io/etcd/server/v3/etcdmain.init: never made: google.golang.org/grpc.WithCompressor$1, a closure of a function not reached
+go.etcd.io/etcd/server/v3/etcdmain.init: excepted: (*google.golang.org/grpc/internal/transport.serverHandlerTransport).HandleStreams writes google.golang.org/grpc/internal/transport.Stream.recvCompress at google.golang.org/grpc@v1.84.0/internal/transport/handler_server.go:420:16; 
+go.etcd.io/etcd/server/v3/etcdmain.init: excepted: (*google.golang.org/grpc/internal/transport.http2Server).operateHeaders writes google.golang.org/grpc/internal/transport.Stream.recvCompress at google.golang.org/grpc@v1.84.0/internal/transport/http2_server.go:448:6; 
+go.etcd.io/etcd/server/v3/etcdmain.init: excepted: (google.golang.org/grpc.CompressorCallOption).before writes google.golang.org/grpc.callInfo.compressorName at google.golang.org/grpc@v1.84.0/rpc_util.go:528:4; 
+go.etcd.io/etcd/server/v3/etcdmain.init: excepted: (*google.golang.org/grpc/internal/transport.http2Client).newStream writes google.golang.org/grpc/internal/transport.Stream.sendCompress at google.golang.org/grpc@v1.84.0/internal/transport/http2_client.go:495:16; 
+go.etcd.io/etcd/server/v3/etcdmain.init: never made: google.golang.org/grpc.RPCDecompressor$1, a closure of a function not reached
+go.etcd.io/etcd/server/v3/etcdmain.init: never made: google.golang.org/grpc.WithDecompressor$1, a closure of a function not reached
+root go.etcd.io/etcd/server/v3/etcdmain.init: reaches 23661 functions, 0 of them named or writing a field
+google.golang.org/grpc.SetSendCompressor: never made: google.golang.org/grpc.WithDecompressor$1, a closure of a function not reached
+google.golang.org/grpc.SetSendCompressor: never made: google.golang.org/grpc.WithCompressor$1, a closure of a function not reached
+control google.golang.org/grpc.SetSendCompressor: reaches 17542 functions, 7 of them named or writing a field
+control (google.golang.org/grpc.CompressorCallOption).before: reaches 1 functions, 1 of them named or writing a field
+OK: no root reaches one; every control does

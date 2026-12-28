@@ -22,6 +22,7 @@ public import Perennial.Proof.io.Base
 public import Proof.encoding.json.Base
 public import Perennial.Proof.sort.Base
 public import Proof.google_golang_org.protobuf.PkgInit
+public import Proof.google_golang_org.protobuf.encoding.protojson.Base
 public import Proof.google_golang_org.protobuf.types.known.fieldmaskpb.Base
 public import Proof.google_golang_org.genproto.googleapis.api.httpbody.Base
 public import Perennial.Proof.bytes.Base

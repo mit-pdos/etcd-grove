@@ -9,8 +9,8 @@ the snapshot directory `sd` exists and its invariant has the claim on all of its
 **pinned**: the caller holds the prefix's handle (`snapDirPre`, which a crash image gives: the other half of the pin on
 the claim's history, and the prefix's token, which excludes the open handle `snapDirInvH`, so no snapshot axiom runs
 on the claim meanwhile), and gets it back. Two triples:
-* **`TouchDirAll(lg, sd)`** returns some error (on one, `bootstrapSnapshot` calls `lg.Fatal`), the prefix's handle
-  back, and changes nothing the invariant's holders see;
+* **`TouchDirAll(lg, sd)`** returns nil or an error that can be read (`errReadable`: on one, `bootstrapSnapshot`
+  passes it to `lg.Fatal`), the prefix's handle back, and changes nothing the invariant's holders see;
 * **`RemoveMatchFile(lg, sd, mf)`**, `mf` returning true only on names outside `snap.snapDirNames` and other than
   `.touch` (F1, 2026-12-04: the one name `snap.snapDirOwn`'s no-directory fact leaves out, #50 7402686018), returns
   some error (which `bootstrapSnapshot` only logs), the prefix's handle back, and changes nothing the invariant's
@@ -62,6 +62,7 @@ module
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.fileutil
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
+public import Spec.errors.ErrReadable
 public import Spec.go_uber_org.zap.Defs
 public import Spec.path.filepath.Join
 
@@ -89,7 +90,7 @@ abbrev bootstrapSnapDirClean.specAt
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗
         backend.onFs Fs.osAboveInv ∗ H sd γd img Rm }}
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #lg)) (Val #sd))
-    {{ (err : GoInterface), RET #err; H sd γd img Rm }}) ∧
+    {{ (err : GoInterface), RET #err; errReadableOrNil err ∗ H sd γd img Rm }}) ∧
   (∀ (lg : Loc) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
       (mf : GoFunc),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗

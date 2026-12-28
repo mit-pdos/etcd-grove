@@ -3,6 +3,7 @@ The proof of `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/preallocFixed.lean`.
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.preallocFixed
 public import Spec.os.File__Fd
 public import Proof.syscall.FileOps
@@ -41,6 +42,11 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocFixed.wp_proof
     wp_auto
     iapply HΦ
     iframe
+    iapply errReadableOrNil_nil
+  have hneE : errnoErr e = interface.ok ⟨syscall.Errno.ty, #e⟩ := if_neg he
+  icases os.ownFile_errnoOk f fd name _ $$ Hf with ⟨Hf, #Hsys⟩
+  ihave #Hrd : errReadableOrNil (GF := GF) (interface.ok ⟨syscall.Errno.ty, #e⟩) $$ []
+  · rw [← hneE]; iapply errReadableOrNil_of; iapply (errReadable_errnoErr e he); iexact Hsys
   rw [show errnoErr e = interface.ok ⟨syscall.Errno.ty, #e⟩ from if_neg he]
   wp_auto
   ihave #Htree := errno_errTree (GF := GF) e
@@ -50,17 +56,17 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocFixed.wp_proof
   cases b
   · wp_auto
     iapply HΦ
-    iframe
+    iframe; iexact Hrd
   · wp_auto
     by_cases h95 : v' = W64 95
     · subst h95
       wp_auto
       iapply HΦ
-      iframe
+      iframe; iapply errReadableOrNil_nil
     · try rw [decide_eq_false h95]
       wp_auto
       iapply HΦ
-      iframe
+      iframe; iexact Hrd
 
 end proof
 

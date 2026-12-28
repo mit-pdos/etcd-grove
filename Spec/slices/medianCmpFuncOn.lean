@@ -1,6 +1,6 @@
 /-
 `medianCmpFunc`'s spec over a comparison function that is right only on the elements that satisfy `P`
-(`Proof/slices/SortOnDefs.lean`): Perennial's `slices.medianCmpFunc.spec` with `cmpImplementsOn` for
+(`Proof/slices/SortOnDefs.lean`): Perennial's `slices.medianCmpFunc.spec` with `cmpImplementsP` for
 `cmpImplements`.
 -/
 module
@@ -37,7 +37,7 @@ abbrev slices.medianCmpFunc.specOn : Prop :=
                       (0 ≤ sint.Z b ∧ sint.Z b < (xs.length : Int)) ∧
                       (0 ≤ sint.Z c ∧ sint.Z c < (xs.length : Int))⌝ ∗
         "Hswaps" ∷ swaps_l ↦ swaps ∗
-        "#Hcmp" ∷ cmpImplementsOn P R cmp_code }}
+        "#Hcmp" ∷ cmpImplementsP P R cmp_code }}
       (App (App (App (App (App (App (Val #(functions medianCmpFunc [Et])) (Val #data)) (Val #a))
         (Val #b)) (Val #c)) (Val #swaps_l)) (Val #cmp_code))
     {{ (r : w64) (swaps' : w64), RET #r;

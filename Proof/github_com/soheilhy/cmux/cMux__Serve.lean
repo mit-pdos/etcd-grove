@@ -159,10 +159,10 @@ theorem cmux.cMux.Serve.wp_proof
           iunfold cmux.muxAccepted at HC
           icases HC with ⟨%a, %cn, %R, -, -, HC, -, -⟩
           iunfold netConnOk at HC
-          icases HC with ⟨%iv, %Rd, %hv, #Hok, -, -, -⟩
+          icases HC with ⟨%iv, %D, %S, %Rd, %hv, #Hok, -, -, -, -⟩
           subst hv
-          iunfold connOk at Hok
-          icases Hok with ⟨-, -, -, #HCl, -⟩
+          iunfold connMethodsOk at Hok
+          icases Hok with ⟨-, -, -, -, #HCl, -⟩
           wp_auto
           wp_bind (App (Val #(methods iv.ty go!"Close" iv.v)) (Val #()))
           iunfold errMethodOk at HCl

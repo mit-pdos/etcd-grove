@@ -6,6 +6,7 @@ the proof file `OpenFileTruncS.lean` (import tiers, 2026-11-19: the WAL's `PipeL
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Proof.errors.OsErr
 public import Proof.os.ErrorOk
 public import Proof.syscall.ErrorOk
@@ -234,9 +235,9 @@ theorem os.OpenFile.wp_proofTruncS (d b : GoString) (flag : w64) (perm : w32) (R
         ((∃ fd : w64, ⌜err = interface.nil ∧ 0 ≤ fd.toInt⌝ ∗ os.ownFile f fd (child d b) (DFrac.own 1) ∗
             os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
-         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err ∗
+         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ errReadableOrNil err ∗
            ⌜¬ (FsNoErrOn (· = child d b) ∧ PathFits (child d b))⌝) }} :=
-  os.OpenFile.wp_proofTruncSErr (fmtErrorOk (GF := GF) (hG := hG)) d b flag perm R j i N dq dqn h qc hfl htr hpc hb hN hi
+  os.OpenFile.wp_proofTruncSErr (errReadable (GF := GF) (hG := hG)) d b flag perm R j i N dq dqn h qc hfl htr hpc hb hN hi
 
 end truncS
 

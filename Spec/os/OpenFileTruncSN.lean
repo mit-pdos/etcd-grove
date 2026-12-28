@@ -53,7 +53,7 @@ abbrev os.OpenFile.specCreateTruncSncN : Prop :=
         ((∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
-         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err) }}
+         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ errReadableOrNil err) }}
 
 /-- `specCreateTruncSncN` with any predicate `E` of the error in the place of `fmtErrorOk`: at `fmtErrorOk` it is `specCreateTruncSncN`, at
 `errReadable` its error is one a program can read (`Spec/errors/ErrReadable.lean`; p2-su-err). -/

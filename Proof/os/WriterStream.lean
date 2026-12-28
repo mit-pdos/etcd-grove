@@ -30,6 +30,7 @@ module
 
 public import Proof.os.OffLong
 public import Proof.io.WriterStream
+public import Proof.errors.ErrReadable
 
 @[expose] public section
 
@@ -254,7 +255,7 @@ theorem os.File.writerStream (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (
   have hmm' : m.maps = ∅ := hmm.trans hmaps
   by_cases hx : xs = []
   · subst hx
-    wp_apply os.File.Write.wp_empty f fd name dqf p dqp _ hfd $$ [Hf Ho Hp] as %n %err ⟨%hn, Hf, Ho, Hp, #Hek⟩
+    wp_apply os.File.Write.wp_emptyK f fd name dqf p dqp _ hfd $$ [Hf Ho Hp] as %n %err ⟨%hn, Hf, Ho, Hp, -, #Hek⟩
     · iframe; try iframe #
     iapply HΦ
     iframe Hp
@@ -262,8 +263,9 @@ theorem os.File.writerStream (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (
     · iright
       isplitr
       · ipureintro; intro h; cases h
+      icases os.ownFile_errnoOk f fd name dqf $$ Hf with ⟨Hf, #Hsys⟩
       isplitr
-      · iapply errOkOrNil_of_fmtErrorOkOrNil; iexact Hek
+      · iapply (errReadable_osErrKnown (GoInterface.ok ei) (fun h => nomatch h)); iframe Hsys Hek
       iunfold os.fileB
       iexists _, m, ys
       iframe Hf Hfd Ho
@@ -290,10 +292,10 @@ theorem os.File.writerStream (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (
   have hxw : ((ys.drop out.length).take xs.length).length =
       min (o0 + out.length + xs.length) m.size - (o0 + out.length) := by
     simp only [List.length_take, List.length_drop]; omega
-  wp_apply (os.File.Write.wp_long f fd name dqf p xs dqp (W64 ((o0 + out.length : Nat) : Int))
+  wp_apply (os.File.Write.wp_proofLongK f fd name dqf p xs dqp (W64 ((o0 + out.length : Nat) : Int))
       dq d m ((ys.drop out.length).take xs.length) hfd hwr (by rw [hoI]; omega) (by rw [hoN]; omega)
       hlo hn (by rw [hoN]; exact hxw) (by rw [hoI]; omega))
-    $$ [Hinv Hf Ho Hp Hfd Hm Hb2 Hmc] as %n %err ⟨Hf, Hp, Hfd, -, Hres, #Hek⟩
+    $$ [Hinv Hf Ho Hp Hfd Hm Hb2 Hmc] as %n %err ⟨Hf, Hp, Hfd, -, Hres, -, #Hek⟩
   · rw [hoN]; iframe Hinv Hmc; iframe
   rw [hoN]
   iapply HΦ
@@ -334,8 +336,9 @@ theorem os.File.writerStream (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (
   · iright
     isplitr
     · ipureintro; exact herr
+    icases os.ownFile_errnoOk f fd name dqf $$ Hf with ⟨Hf, #Hsys⟩
     isplitr
-    · iapply errOkOrNil_of_fmtErrorOkOrNil; iexact Hek
+    · iapply (errReadable_osErrKnown _ herr); iframe Hsys Hek
     iunfold os.fileB
     iexists _, m, ys
     iframe Hf Hfd Ho

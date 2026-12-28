@@ -64,7 +64,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.saveState.wp_proof (P : WalPbI
   wp_apply (wp_encodeState R jr r w dir h hp hs hrest hx hidx1) $$ [Hh] as %err Hr
   · iframe Harea Hh HstIn
     ipureintro; exact Hhp
-  icases Hr with (⟨%he, Hr⟩ | %he)
+  icases Hr with (⟨%he, Hr⟩ | ⟨%he, #Hrd⟩)
   · try wp_auto
     iapply HΦ
     iright; ileft
@@ -74,6 +74,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.saveState.wp_proof (P : WalPbI
   · try wp_auto
     iapply HΦ
     iright; iright
+    iframe Hrd
     ipureintro; exact he
 
 end proof

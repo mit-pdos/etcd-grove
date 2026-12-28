@@ -75,9 +75,11 @@ before restarting the program, e.g. systemd's `ExecStartPre=/bin/sync`): with no
 writeback, the disk then holds the page cache and the journal is committed, so a process's
 restart is the machine crash that keeps everything, and the model has machine crashes only. **Every
 start of the program after the first gets the environment of the first** (`envp`, `OsState.environ`;
-#80, 2026-12-04): whatever restarts the program relaunches it with its launch environment, as a
-supervisor with a fixed unit does, and etcd-grove's robustness harness (`examples/lib/robust/run.go`,
-the same `cmd.Env` for every start); `MachineCrash` keeps `environ` (`env_restart_env.go`). The
+#80, 2026-12-04): whatever restarts the program relaunches it with its launch environment, as
+etcd-grove's robustness harness does (`examples/lib/robust/run.go`, the same `cmd.Env` for every
+start); `MachineCrash` keeps `environ` (`env_restart_env.go`). A supervisor that gives each start
+variables of its own (systemd's `INVOCATION_ID`, a new value at every start of a unit) is outside
+this assumption, even with a fixed unit. The
 device honours cache flushes, has no media errors, and never returns garbage: a write it was
 doing when the power went leaves each byte with its old or its new value (SQLite's "linear"
 sector writes, `https://www.sqlite.org/atomiccommit.html`; nothing is assumed about which).
@@ -459,8 +461,9 @@ structure OsState where
   fs : FsState
   proc : ProcState
   /-- **The process environment** (#80, 2026-12-04, as a function; the list since 2026-12-24): the
-  environment the kernel handed the program at launch (`envp`), its entries in order, as Go's
-  `runtime_envs()` returns them: duplicate keys, entries without `=`, entries starting with `=` and
+  environment the program starts with, its entries in order, as Go's `runtime_envs()` returns them (the
+  launch environment `envp`; for a setuid or setgid program the Go runtime first sets `GOTRACEBACK=none`
+  in it, `runtime/security_unix.go`): duplicate keys, entries without `=`, entries starting with `=` and
   empty entries included. `Getenv` reads it through `OsState.env`, `EnvAt` entry by entry. No step
   changes it: Go's setters (`os.Setenv`/`Unsetenv`/`Clearenv`, `syscall`'s) have no translation or
   model, so a program reaching one is stuck; a crash keeps it (`MachineCrash`, the environment's

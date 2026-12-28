@@ -31,6 +31,9 @@ entry Perennial.EtcdGrove.goose_adequacy_start 2:*:produced1/consumed0  the firs
 # `grpcRunOkMd`, a program-picked record), as `acceptRun`'s and `acceptRunConns`' did through the same
 # run contract; their two `trunc` lines retired with them, so the ratchet holds one line where it held two.
 trunc Perennial.EtcdGrove.grpc.Server.Serve.wp_proof
+# (real start-up, T2a, 2026-12-24) its walk reaches the listener contract (`lisServe`), whose addresses and errors lie past depth 14;
+# walked at depths 16, 18 and 20 it truncates nothing and has no finding
+trunc Perennial.EtcdGrove.http.ServerServe_implOk
 # (#81 D2, 2026-12-04) `NewServerHandler`'s post `grpcStatsHandlerOk h`, and `InitializeMetrics`' pre, which
 # reaches it through `srvStatsIs`: the walk stops at a universally quantified, program-picked context
 # description `cd` (`isContextDone`/`cd.PDone` in `grpcStatsHandlerOk`'s four triples), as `Server.Serve`'s;

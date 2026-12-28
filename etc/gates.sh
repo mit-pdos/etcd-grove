@@ -201,8 +201,15 @@ else
 fi
 # its selftests (etc/pin-tests/: the rows G-1/G-2 clear, and the negative cases that stay flagged)
 "${cap[@]}" python3 etc/pin-check.py --selftest > "$tmp/pins.log" 2>&1 && echo "pin selftest: $(tail -1 "$tmp/pins.log" | sed 's/^pin-check: selftest: //')" || { echo "pin selftest: FAILED"; grep "FAIL\|error\|exited" "$tmp/pins.log" | head -20; fail=1; }
+# 3d. nothing says what (*http.response).ReadFrom, EnableFullDuplex and SetReadDeadline do: the listener contract does not
+# cover a handler that reaches them (Proof/net/ListenerOk.lean). A walk over the elaborated entries, axioms and classes of every
+# environment, with its self-tests; reads the .lake/tcb.json above (its axioms must all be walked)
+"${pcap[@]}" python3 etc/response-readfrom-check.py || fail=1
 # its selftests, and the real axioms they name (`real-pass`) in the run above
 "${cap[@]}" python3 etc/axiom-tok-check.py --selftest --reuse-raw "$tmp/atok.jsonl" > "$tmp/atoks.log" 2>&1 || { echo "axiom-tok selftest: FAILED"; grep "FAIL\|error" "$tmp/atoks.log" | head -20; fail=1; }
+# the polarity walk of the axiom reviews (etc/polwalk.py): its self-test only (seconds), on toy axioms; the walk itself is run
+# by hand on a change's definitions
+"${cap[@]}" python3 etc/polwalk.py --selftest > "$tmp/polw.log" 2>&1 && echo "$(tail -1 "$tmp/polw.log")" || { echo "polwalk selftest: FAILED"; grep -v "^  ok" "$tmp/polw.log" | head -10; fail=1; }
 wait "$coll_pid"
 coll_ok=$(grep -c "^tcb: trust base matches" "$tmp/c.log")
 coll_bad=$((ncoll - coll_ok))
@@ -346,6 +353,9 @@ python3 etc/send-check.py || fail=1
 # phase 7 S2 (O2): the specs a service table holds reach no HeapGS (etc/heapfree-check.py)
 python3 etc/heapfree-check.py || fail=1
 python3 etc/pbschema-check.py || fail=1
+# our models of real packages declare their structs as the packages do, or say why not: reflection and `%v`
+# read the model's fields (etc/model-fields-check.py; seconds)
+python3 etc/model-fields-check.py || fail=1
 # raft-entsize: etcd's bootstrapped raft configuration has MaxSizePerMsg = 2^20 (`rnStartCfg`'s
 # `maxMsg`, a field of the bootstrap contract; examples/entsize, about a second)
 if (cd examples && GOWORK=off gotest ./entsize/ > "$tmp/entsize.log" 2>&1); then
@@ -518,6 +528,8 @@ models/internal/tpdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'models/intern
 # the log/slog model (models/log/slog): the same tests against Go's log/slog and the model (an
 # overlay: goroot.py), with equal transcripts
 models/internal/slogdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'models/internal/slogdifftest/run.sh'
+# the unique model (models/unique): the same tests against Go's unique and the model (an overlay)
+models/internal/uniquedifftest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'models/internal/uniquedifftest/run.sh'
 # on a failure, also each failing Go test's own message (the indented lines after `--- FAIL`), which
 # the summary grep drops: the 2026-12-04 `jsongenrand` failures were a Go build-cache file deleted
 # mid-build ("cannot open file …-d"), visible only there (/shared/tmp/zeldovich-coordinator/jgr-flake)
@@ -596,6 +608,19 @@ else
   echo "ufwrite: FAILED"; head -20 "$tmp/ufw.log"; fail=1
 fi
 python3 etc/ufwrite-check.py --selftest > "$tmp/ufws.log" 2>&1 || { echo "ufwrite selftest: FAILED"; grep "FAIL" "$tmp/ufws.log" | head -10; fail=1; }
+return $fail
+}
+sec_grpcdesc() {
+fail=0
+# 7e'. no axiom mentions grpc's `SetTrailer` or a resolver's `ReportError` without stating what it excludes (the
+# `grpc-status-details-bin` trailer, the descriptions in `handlerDescs`; #102 8038321531): the reviewed ones are in
+# etc/grpcdesc-allow.txt (none today); and its selftest (made-up axioms must be refused). Reads the sources only.
+if python3 etc/grpcdesc-check.py --check > "$tmp/gdesc.log" 2>&1; then
+  echo "$(tail -1 "$tmp/gdesc.log")"
+else
+  echo "grpcdesc: FAILED"; head -20 "$tmp/gdesc.log"; fail=1
+fi
+python3 etc/grpcdesc-check.py --selftest > "$tmp/gdescs.log" 2>&1 || { echo "grpcdesc selftest: FAILED"; grep "FAIL" "$tmp/gdescs.log" | head -10; fail=1; }
 return $fail
 }
 
@@ -792,12 +817,12 @@ fi
 return $fail
 }
 
-secs=(links tcb goose models issues bounds mode ufwrite api premisefix k8s7e)
+secs=(links tcb goose models issues bounds mode ufwrite grpcdesc api premisefix k8s7e)
 # sections that read the build: tcb (Lean runs, tcb.json), models (model-param's and pbschema's Lean
 # runs); the others read only the sources and the Go code.
 # With PERENNIAL_CHECKOUT, the translations need .lake/packages/perennial linked, which the build
 # must not see: then every section waits for the build, as before.
-early=(links goose issues bounds mode ufwrite api premisefix k8s7e)
+early=(links goose issues bounds mode ufwrite grpcdesc api premisefix k8s7e)
 [ -n "${PERENNIAL_CHECKOUT:-}" ] && early=()
 declare -A spid
 run_sec() {

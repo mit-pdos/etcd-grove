@@ -4,8 +4,6 @@ The proof of `timeoutConn.Read`.
 module
 
 public import Spec.go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn__Read
-public import Spec.time.NowLoc
-public import Perennial.Proof.time
 
 @[expose] public section
 
@@ -23,53 +21,24 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
 variable [π : NetProtoGS]
 
-theorem transport.timeoutConn.Read.wp_proof
-    (hNow : time.Now.specLoc (GF := GF) (hG := hG)) :
+theorem transport.timeoutConn.Read.wp_proof :
     transport.timeoutConn.Read.spec (GF := GF) (hG := hG) := by
-  intro cii wt rt Rd R p xs
-  wp_start as ⟨#HR, #HD, %hpos, HP, Hp⟩
+  intro cii wt rt S Rd k st R p xs hrt
+  wp_start as ⟨#HR, %hpos, HS, HP, Hp⟩
   iunfold connReadOk at HR
-  iunfold deadlineMethodOk at HD
+  have hn : ¬ sint.Z (W64 0) < sint.Z rt := by
+    have : sint.Z (W64 0) = 0 := rfl
+    omega
   wp_auto
-  wp_if_destruct
-  · wp_apply hNow as %tm -
-    wp_apply _root_.Perennial.time.Time.wp_Add as %tm' -
-    wp_bind (App (Val #(methods cii.ty go!"SetReadDeadline" cii.v)) (Val #tm'))
-    iapply HD $$ %tm' []
-    · itrivial
-    iintro !> %e #He
-    iunfold netErrOrNil at He
-    icases He with (%h | #He)
-    · subst h
-      wp_auto
-      wp_bind (App (Val #(methods cii.ty go!"Read" cii.v)) (Val #p))
-      iapply HR $$ %R %p %xs [HP Hp]
-      · iframe HP Hp
-        ipureintro; exact hpos
-      iintro !> %n %err H
-      wp_auto
-      iapply HΦ $$ H
-    · ihave %hne := netErrOk_ne_nil _ $$ He
-      obtain ⟨ei, rfl⟩ : ∃ ei, e = GoInterface.ok ei := by
-        cases e with
-        | nil => exact absurd rfl hne
-        | ok ei => exact ⟨ei, rfl⟩
-      wp_auto
-      iapply HΦ
-      iexists []
-      simp only [List.append_nil, List.nil_append, List.length_nil, List.drop_zero]
-      iframe HP Hp
-      isplit
-      · ipureintro; exact ⟨rfl, Nat.zero_le _⟩
-      iright
-      iframe He
-  · wp_bind (App (Val #(methods cii.ty go!"Read" cii.v)) (Val #p))
-    iapply HR $$ %R %p %xs [HP Hp]
-    · iframe HP Hp
-      ipureintro; exact hpos
-    iintro !> %n %err H
-    wp_auto
-    iapply HΦ $$ H
+  simp only [hn, _root_.decide_false, Bool.false_eq_true, ↓reduceIte]
+  wp_auto
+  wp_bind (App (Val #(methods cii.ty go!"Read" cii.v)) (Val #p))
+  iapply HR $$ %k %st %R %p %xs [HS HP Hp]
+  · iframe HS HP Hp
+    ipureintro; exact hpos
+  iintro !> %n %err H
+  wp_auto
+  iapply HΦ $$ H
 
 end proof
 

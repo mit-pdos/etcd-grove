@@ -10,9 +10,9 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-dist-lease.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/Results\.lean$
 axiom context.WithValue.wp_core 17828242031325267059
-axiom grpc.ClientConn.Invoke.wp_proof 16891459985194955695
-axiom grpc.ClientConn.NewStream.wp_proof 11781437828320807916
-axiom grpc.WithKeepaliveParams.wp_proof 15286474281451706780
+axiom grpc.ClientConn.Invoke.wp_proof 9912288512164171920
+axiom grpc.ClientConn.NewStream.wp_proof 2023125992043859583
+axiom grpc.WithKeepaliveParams.wp_proof 11963808115707496991
 axiom pbAuthenticateRequestT_reg 3638564177779427954
 axiom pbAuthenticateResponseT_reg 12792040698904748678
 axiom pbLeaseGrantRequestT_reg 6960945775117798724
@@ -105,10 +105,10 @@ opaque Perennial.net.http.NewRequest.impl
 opaque Perennial.net.http.NewServeMux.impl
 opaque Perennial.net.http.Request.Context.impl
 opaque Perennial.net.http.Request.WithContext.impl
-opaque Perennial.net.http.Serve.impl
 opaque Perennial.net.http.ServeMux.Handle.impl
 opaque Perennial.net.http.ServeMux.HandleFunc.impl
 opaque Perennial.net.http.ServeMux.ServeHTTP.impl
+opaque Perennial.net.http.Server.Serve.impl
 opaque Perennial.net.http.Transport.CloseIdleConnections.impl
 opaque Perennial.net.http.Transport.RoundTrip.impl
 opaque Perennial.net.http.body.Close.impl
@@ -129,8 +129,6 @@ opaque Perennial.net.http.response.Header.impl
 opaque Perennial.net.http.response.Write.impl
 opaque Perennial.net.http.response.WriteHeader.impl
 opaque Perennial.net.http.response.requestTooLarge.impl
-opaque Perennial.net.netip.Addr.Is4.impl
-opaque Perennial.net.netip.ParseAddr.impl
 opaque Perennial.os.Getpagesize.impl
 opaque Perennial.os.Getwd.impl
 opaque Perennial.os.checkPidfd.impl

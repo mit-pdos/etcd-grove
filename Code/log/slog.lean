@@ -110,7 +110,7 @@ noncomputable def Attr.String.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: handler.go:53:23 -/
+/-- go: handler.go:55:23 -/
 noncomputable def defaultHandler.Enabled.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Lam BAnon
@@ -126,7 +126,7 @@ noncomputable def defaultHandler.Enabled.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: handler.go:54:23 -/
+/-- go: handler.go:56:23 -/
 noncomputable def defaultHandler.Handle.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Lam BAnon
@@ -141,7 +141,7 @@ noncomputable def defaultHandler.Handle.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: handler.go:55:25 -/
+/-- go: handler.go:57:25 -/
 noncomputable def defaultHandler.WithAttrs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam BAnon
@@ -156,7 +156,7 @@ noncomputable def defaultHandler.WithAttrs.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore Handler.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad Handler.ty))) (Var "$res0"))))))
 
-/-- go: handler.go:56:25 -/
+/-- go: handler.go:58:25 -/
 noncomputable def defaultHandler.WithGroup.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam BAnon
@@ -171,7 +171,7 @@ noncomputable def defaultHandler.WithGroup.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore Handler.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad Handler.ty))) (Var "$res0"))))))
 
-/-- go: handler.go:64:26 -/
+/-- go: handler.go:66:26 -/
 noncomputable def discardHandler.Enabled.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "dh"
   (Lam BAnon
@@ -187,7 +187,7 @@ noncomputable def discardHandler.Enabled.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: handler.go:65:26 -/
+/-- go: handler.go:67:26 -/
 noncomputable def discardHandler.Handle.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "dh"
   (Lam BAnon
@@ -203,7 +203,7 @@ noncomputable def discardHandler.Handle.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: handler.go:66:26 -/
+/-- go: handler.go:68:26 -/
 noncomputable def discardHandler.WithAttrs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "dh"
   (Lam "attrs"
@@ -219,7 +219,7 @@ noncomputable def discardHandler.WithAttrs.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore Handler.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad Handler.ty))) (Var "$res0"))))))
 
-/-- go: handler.go:67:26 -/
+/-- go: handler.go:69:26 -/
 noncomputable def discardHandler.WithGroup.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "dh"
   (Lam "name"
@@ -244,7 +244,7 @@ noncomputable def discardHandler.WithGroup.impl [GooseExts] [GoGlobalContext] : 
     whose WP has the precondition True and so would prove anything after it. Its Go body blocks
     forever, which the tests detect (models/internal/stuck).
 
-    go: handler.go:77:6 -/
+    go: handler.go:79:6 -/
 noncomputable def stuck.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Seq (App (Val exceptionDo)
@@ -910,12 +910,13 @@ attribute [instance] Handler.TypeAssumptions.underlying
 
 structure defaultHandler [GooseExts] where
   mk ::
+  opaque' : Unit
 
 noncomputable instance defaultHandler.zero_val [GooseExts] : ZeroVal defaultHandler :=
-  ⟨defaultHandler.mk⟩
+  ⟨defaultHandler.mk zeroValDef⟩
 
 @[reducible] noncomputable def defaultHandler.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  []
+  [(go.field_decl.FieldDecl go!"opaque" (go.GoType.StructType []))]
 
 @[irreducible] noncomputable def defaultHandler.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   defaultHandler.fieldsUnsealed
@@ -930,6 +931,8 @@ noncomputable instance equals_unfold_defaultHandler [GooseExts] [GoGlobalContext
 class defaultHandler.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying defaultHandler.underlying defaultHandler
   underlying : go.UnderlyingDirectedEq defaultHandler.ty defaultHandler.underlying
+  get_opaque : ∀ (x : defaultHandler), go.IsGoStepPureDetTagged under (StructFieldGet defaultHandler.underlying go!"opaque") #x (Val #(x.opaque'))
+  set_opaque : ∀ (x : defaultHandler) (y : Unit), go.IsGoStepPureDetTagged under (StructFieldSet defaultHandler.underlying go!"opaque") (PairV #x #y) (Val #(({ x with opaque' := y } : defaultHandler)))
   method_set : go.MethodSetIs defaultHandler.ty [(go!"Enabled", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, Level.ty] false [go.bool]))), (go!"Handle", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, Record.ty] false [go.error]))), (go!"WithAttrs", (some (go.signature.Signature [(go.GoType.SliceType Attr.ty)] false [Handler.ty]))), (go!"WithGroup", (some (go.signature.Signature [go.string] false [Handler.ty])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType defaultHandler.ty) [(go!"Enabled", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, Level.ty] false [go.bool]))), (go!"Handle", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, Record.ty] false [go.error]))), (go!"WithAttrs", (some (go.signature.Signature [(go.GoType.SliceType Attr.ty)] false [Handler.ty]))), (go!"WithGroup", (some (go.signature.Signature [go.string] false [Handler.ty])))]
   Enabled_unfold : MethodUnfold defaultHandler.ty go!"Enabled" defaultHandler.Enabled.impl
@@ -947,6 +950,8 @@ class defaultHandler.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalConte
 
 attribute [instance] defaultHandler.TypeAssumptions.type_repr
   defaultHandler.TypeAssumptions.underlying
+  defaultHandler.TypeAssumptions.get_opaque
+  defaultHandler.TypeAssumptions.set_opaque
   defaultHandler.TypeAssumptions.method_set
   defaultHandler.TypeAssumptions.ptr_method_set
   defaultHandler.TypeAssumptions.Enabled_unfold

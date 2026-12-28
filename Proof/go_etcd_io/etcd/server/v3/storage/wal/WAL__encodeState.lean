@@ -81,7 +81,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.encodeState.wp_proof (P : WalP
       · ipureintro; exact Hdn
       · iexact Hd
     · ipureintro; trivial
-  icases Hr with (⟨%out', %sz', %Hok, Htw⟩ | %Herr)
+  icases Hr with (⟨%out', %sz', %Hok, Htw⟩ | ⟨%Herr, #Hrd⟩)
   · obtain ⟨Herr, hsp, hoff', hsz'⟩ := Hok
     subst Herr
     try wp_auto
@@ -107,6 +107,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.encodeState.wp_proof (P : WalP
   · try wp_auto
     iapply HΦ
     iright
+    iframe Hrd
     ipureintro; exact Herr
 
 end proof

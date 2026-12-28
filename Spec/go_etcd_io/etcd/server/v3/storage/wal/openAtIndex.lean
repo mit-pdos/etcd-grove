@@ -56,7 +56,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.spec (Mr : WalMarshal) 
   {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
       osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ ∃ o : Option WalDur, Q o ∗
       ((⌜err ≠ GoInterface.nil⌝ ∗ WalFs.walUnlockedTok ∗ osCallPerm (callKey R r) 1 ∗
-        ∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ errOk e) ∨
+        ∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ errOk e ∗ errReadable err) ∨
        (⌜err = GoInterface.nil⌝ ∗ ⌜o ≠ none⌝ ∗
         structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"dirFile" w ↦ (null : Loc) ∗
         if write then iprop(WalFs.walOpening w dir s ic ∗ walReadH true w dir s ic ∗

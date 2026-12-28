@@ -17,6 +17,7 @@ public import GeneratedProof.google_golang_org.grpc.grpclog
 public import GeneratedProof.google_golang_org.grpc.health.grpc_health_v1
 public import GeneratedProof.google_golang_org.grpc.metadata
 public import GeneratedProof.google_golang_org.grpc.status
+public import GeneratedProof.google_golang_org.protobuf.encoding.protojson
 public import GeneratedProof.google_golang_org.protobuf.proto
 public import GeneratedProof.google_golang_org.protobuf.reflect.protoreflect
 public import GeneratedProof.google_golang_org.protobuf.types.known.emptypb
@@ -475,12 +476,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance JSONPb_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb where
+  typedPointstoDef l v dq := iprop(
+    "MarshalOptions" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb go!"MarshalOptions" l) v.MarshalOptions' dq ∗
+    "UnmarshalOptions" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb go!"UnmarshalOptions" l) v.UnmarshalOptions' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance JSONPb_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance JSONPb_access_load_MarshalOptions (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb go!"MarshalOptions" l) v.MarshalOptions' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb go!"MarshalOptions" l) v.MarshalOptions' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance JSONPb_access_store_MarshalOptions (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb) (MarshalOptions' : _root_.Perennial.google_golang_org.protobuf.encoding.protojson.MarshalOptions) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb go!"MarshalOptions" l) v.MarshalOptions' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb go!"MarshalOptions" l) MarshalOptions' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MarshalOptions' := MarshalOptions' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance JSONPb_access_load_UnmarshalOptions (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb go!"UnmarshalOptions" l) v.UnmarshalOptions' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb go!"UnmarshalOptions" l) v.UnmarshalOptions' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance JSONPb_access_store_UnmarshalOptions (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb) (UnmarshalOptions' : _root_.Perennial.google_golang_org.protobuf.encoding.protojson.UnmarshalOptions) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb go!"UnmarshalOptions" l) v.UnmarshalOptions' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb go!"UnmarshalOptions" l) UnmarshalOptions' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with UnmarshalOptions' := UnmarshalOptions' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONPb) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end JSONPb
@@ -494,12 +533,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance DecoderWrapper_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper where
+  typedPointstoDef l v dq := iprop(
+    "Decoder" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper go!"Decoder" l) v.Decoder' dq ∗
+    "UnmarshalOptions" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper go!"UnmarshalOptions" l) v.UnmarshalOptions' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance DecoderWrapper_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance DecoderWrapper_access_load_Decoder (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper go!"Decoder" l) v.Decoder' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper go!"Decoder" l) v.Decoder' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance DecoderWrapper_access_store_Decoder (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper) (Decoder' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper go!"Decoder" l) v.Decoder' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper go!"Decoder" l) Decoder' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Decoder' := Decoder' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance DecoderWrapper_access_load_UnmarshalOptions (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper go!"UnmarshalOptions" l) v.UnmarshalOptions' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper go!"UnmarshalOptions" l) v.UnmarshalOptions' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance DecoderWrapper_access_store_UnmarshalOptions (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper) (UnmarshalOptions' : _root_.Perennial.google_golang_org.protobuf.encoding.protojson.UnmarshalOptions) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper go!"UnmarshalOptions" l) v.UnmarshalOptions' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper go!"UnmarshalOptions" l) UnmarshalOptions' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with UnmarshalOptions' := UnmarshalOptions' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderWrapper) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end DecoderWrapper

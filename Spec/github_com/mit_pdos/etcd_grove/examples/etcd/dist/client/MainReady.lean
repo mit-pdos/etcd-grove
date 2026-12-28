@@ -65,7 +65,7 @@ variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 environment (the clients' `newClient`), the logic's thread and receipt bounds, and `EtcdError` an `errors.As`
 target. -/
 abbrev orchMachinePure : Prop :=
-  Nonempty (WEnv GF) ∧ threadBound GF ≤ 2 ^ 30 ∧ receiptBound GF ≤ 2 ^ 56 ∧
+  Nonempty (WEnv GF) ∧ threadBound GF ≤ 2 ^ 29 ∧ receiptBound GF ≤ 2 ^ 56 ∧
     errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty
 
 /-- Of any workload, from its orchestrator share, `MainReady` does not panic (see the file header). -/

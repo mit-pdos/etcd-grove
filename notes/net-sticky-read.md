@@ -2,7 +2,8 @@
 
 Status (2026-11-24): **the semantics change and its laws are implemented** (2026-11-23, branch
 `net-sticky-read`, approved by the user on etcd-grove#24, option (A)), and **`rerr` is removed**
-(branch `net-rpc-rerr`, part 2, option (B): "Part 2 implemented", at the end). Below, the plan as it
+(branch `net-rpc-rerr`, part 2, option (B): "Part 2 implemented"). **A `timeout` until the deadline is
+set again (v3.6, D27) is proposed, not approved** (2026-12-24, the last section). Below, the plan as it
 was signed off, then what was implemented and how it differs.
 
 Plan (2026-11-23): The decision (the user's, on etcd-grove#24,
@@ -358,3 +359,57 @@ request's frames by `maxFrameN`. Ledger 2026-11-24.
   `∃ b, rdlTok cn true b ∗ (⌜b = false⌝ ∨ readDead cn true)` and `rpcAccepted` holds `rdlTok cn true false ∨
   readDead cn true`.
 * No top-level statement changed (`TopLevelRobustness`, `TopLevelDefs`, `Net/Statement` untouched).
+
+
+## An expired read deadline (v3.6, D27; 2026-12-24, proposed: a trusted change, not approved)
+
+**The gap.** v3.5 leaves a `timeout` non-sticky: with a read deadline set, a `Read` may time out and the next
+one, with no call between, return bytes, EOF or a `sys` error, as if the deadline had moved back. Go never does this. A caller that
+drops the error of a `Read` and reads on is then given bytes after a hole in the model, and an error again in Go.
+
+**The program that needs it.** `net/http`'s `Server` with `ReadTimeout` on a `*net.TCPListener`. `readRequest` sets the
+read deadline once for the request (`c.rwc.SetReadDeadline`) and `textproto`'s header reader returns a line cut by an
+error without the error and reads on (above, "Today"). In Go the next `Read` times out again, so the request
+fails. In v3.5 the next `Read` may return the rest of the request, so the server may parse a line cut in two as two lines, which no
+real run does. A spec of `Serve` for that server is therefore either false of the model or needs a clause that the
+`*net.TCPConn` of v3.5 does not meet: `connReadOk` (`Proof/net/ListenerOk.lean`), "a `Read` that failed returns no byte
+until the read deadline is set again". etcd's peer port is such a server: `embed/etcd.go`'s `servePeers`,
+`http.Server{ReadTimeout: 5 * time.Minute}`.
+
+*What it does not give.* etcd's peer listener is not the plain one: `embed/etcd.go` makes it with
+`transport.WithTimeout(rafthttp.ConnReadTimeout, ...)` (5 s by default), whose `timeoutConn.Read` sets the read deadline before
+every `Read`. There a `Read` after a timeout may return bytes in Go too, so that connection does not meet the clause, with
+D27 or without (`rwTimeoutListener.Accept`'s proof is for a listener with no read timeout), and the peer server does handle
+a request with its header cut short (`issues/etcd-peer-read-timeout-truncated-header.md`). D27 is about
+the connections whose deadline only the server sets.
+
+**Go** (go1.27.3). `runtime/netpoll.go`: when the deadline passes, `netpolldeadlineimpl` sets `pd.rd = -1`; `netpollcheckerr`
+returns the timeout while `pd.rd < 0` (after the check for closing, before the one for a socket error); only
+`poll_runtime_pollSetDeadline` changes `pd.rd` otherwise, in the modes `'r'` and `'r'+'w'`, so not for `SetWriteDeadline`.
+`internal/poll/fd_unix.go`'s `(*FD).Read` returns `0, nil` for an empty buffer, then calls `prepareRead` (`netpollcheckerr`) before
+`read(2)`. Reads of one fd take turns (`readLock`), so a `Read` that returned bytes checked the deadline after the
+`Read` that timed out before it returned.
+
+**Measured** (`examples/net/semantics/sticky_test.go`, go1.27.3): `TestStickyNotTimeout` (the timeout again with bytes waiting; the
+bytes once the deadline is cleared) and `TestStickyTimeoutFutureDeadline` (new: five timeouts in a row with bytes waiting, across two
+`SetWriteDeadline`s; the bytes once `SetReadDeadline` or `SetDeadline` sets a future time).
+
+**The rule** (`Impl.lean`). `NetConn` gains `dExp`, `aExp` (`exp s`: the read deadline of the end `s` has expired). A `Read` that returns `timeout`
+sets it; a `SetDeadline` of kind 0 or 1 that succeeds clears it; while it is set, a `Read` of `n > 0` bytes at an end that is not
+closed returns only `timeout` (`ExpiredOk`, a conjunct of `ReadStep`). `ReadOutcome` and `ReadAvail` are unchanged. `ExpiredOk` also asks
+`st.rdl`, which holds whenever `exp` does (`Ghost.lean`'s `expCtx`), so that every state has an outcome
+(`isNetStep_total`) without an invariant.
+
+`NetEnd` gains `rseq`, the number of times the read deadline was set or cleared, counted by `DeadlineOutcome`. No step looks at it. It is
+in the end's state, and not beside it, for the proofs: the specs of the operations give and take `netEnd c s st`, and
+with `netEnd` alone a caller may set the deadline. So a count kept elsewhere would have to be given with `netEnd` in every one
+of them. In `st` it is, and their statements are as they were. (Go has such a count too: `pd.rseq`.)
+
+**It only removes behaviours**: `Tests.lean`'s `isNetStep_v35`, every outcome rule of v3.6 is one of v3.5 once the new fields are
+dropped. `isNetStep_total` holds as before.
+
+**The laws.** `netExpired c s k` (persistent, `Ghost.lean`): a `Read` of the end `s` timed out when its read deadline had been set `k` times.
+`wp_net_Read_exp` (`Specs.lean`; `wp_net_Read` follows): given it, a `Read` that returns a byte finds `k < st.rseq`; one that times out
+gives `netExpired c s st.rseq`. `Conn.Read.specLcExp` (`Net/Spec/net/Conn__Read.lean`; `specLc` and `spec` follow) is the same for the Go method. In
+`Proto.lean` the ghost variable behind `rdlTok` holds the count with the flag (`NetEnd.rdlSt`); no statement changes for its
+users. `Proof/net/ListenerTcpLinked.lean` shares it (`rdlShared`) and ties the server's own count of its calls to it.
