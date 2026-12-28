@@ -5,7 +5,7 @@ Lean-first (real start-up, 2026-12-24; no Rocq counterpart).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.embed.LoggerMu
+public import Proof.go_etcd_io.etcd.server.v3.embed.Logging
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.Defs
 public import Spec.go_etcd_io.etcd.server.v3.embed.Config__Validate
 
@@ -45,7 +45,7 @@ abbrev etcdmain.config.validate.spec (P : _root_.Perennial.go_etcd_io.etcd.serve
       c.ListenMetricsUrls' ↦* lm ∗ c.AdvertisePeerUrls' ↦* ap ∗ c.AdvertiseClientUrls' ↦* ac }}
     (App (Val (p @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config.ty @!! go!"validate")) (Val #()))
   {{ (c' : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config), RET #interface.nil;
-      ⌜embed.sameButLogging c c'⌝ ∗ (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c' ∗ zapLoggerOk c'.logger' ∗ embed.ownLoggerMu c'.loggerMu' ∗
+      ⌜embed.sameButLogging c c'⌝ ∗ (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c' ∗ zapLoggerOk c'.logger' ∗ embed.ownLoggerMu c'.loggerMu' ∗ embed.isLogged c' ∗
       c.ListenPeerUrls' ↦* lp ∗ c.ListenClientUrls' ↦* lc ∗ c.ListenClientHttpUrls' ↦* lh ∗
       c.ListenMetricsUrls' ↦* lm ∗ c.AdvertisePeerUrls' ↦* ap ∗ c.AdvertiseClientUrls' ↦* ac }}
 

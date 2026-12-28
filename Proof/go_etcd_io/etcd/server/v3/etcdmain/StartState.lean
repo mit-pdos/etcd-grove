@@ -12,7 +12,7 @@ module
 public import Code.go_etcd_io.etcd.server.v3.etcdmain
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.StateOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.DataDir
-public import Proof.go_etcd_io.etcd.server.v3.embed.LoggerMu
+public import Proof.go_etcd_io.etcd.server.v3.embed.Logging
 public import Proof.go_etcd_io.etcd.server.v3.features.FlagGates
 public import Proof.go_uber_org.zap.PkgInit
 public import Proof.runtime.PkgInit
@@ -52,9 +52,9 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- The feature gate's law, `newConfig`'s: once built, it is a gate the server reads. -/
+/-- The feature gate's law, `newConfig`'s: it is not nil, and once built it is a gate the server reads. -/
 def gateLaw (gate : Loc) : IProp GF :=
-  iprop(□ (∀ (K : GMap GoString _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec) (E : GMap GoString Bool),
+  iprop(⌜gate ≠ null⌝ ∗ □ (∀ (K : GMap GoString _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec) (E : GMap GoString Bool),
     ⌜(∀ f ∈ serverFeatures, (K !! f).isSome) ∧ featureLabelsOk K⌝ -∗ featuregate.isGate gate K E -∗
     isFeatureGate (fgOf gate) ∗ □ ∀ f : GoString, ⌜(K !! f).isSome⌝ -∗
       featureIs (fgOf gate) f (featuregate.gateValue K E f)))
@@ -65,11 +65,12 @@ instance gateLaw_persistent (gate : Loc) : Persistent (gateLaw (GF := GF) (hG :=
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **What `startEtcdOrProxyV2` holds when it calls `startEtcd(ec)`**, for the flags' state `s` with the names `ws` set and a data directory in the
-state `D`: the configuration `c` with everything it refers to, its logger and the logger's mutex, the feature gate, the directory, and the program's
+state `D`: that the state is valid, for `StartEtcd` validates the configuration again (`etcdmain.ownStart_Validate`); the configuration `c` with everything it refers to, its logger, already set up (`embed.isLogged`), and the logger's mutex, the feature gate, the directory, and the program's
 package state. -/
 def ownStart (s : MainSt) (ws : List GoString) (R : Fs.Roots) (qc : Qp) (D : DataDir) (g : GoString → IProp GF) (σ0 : GMap GoString Bool)
     (ec : Loc) (r : embed.ParsedRefs) (c : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config) : IProp GF :=
-  iprop("%Hcfg" ∷ ⌜startCfg s r c⌝ ∗ "Hec" ∷ ec ↦ c ∗ "#Hlg" ∷ zapLoggerOk c.logger' ∗ "Hmu" ∷ embed.ownLoggerMu c.loggerMu' ∗
+  iprop("%Hok" ∷ ⌜startOk s ∧ ∃ r0 : embed.CfgRefs, stateOk r0 s ws ∧ keepsRefs r0 r⌝ ∗ "%Hcfg" ∷ ⌜startCfg s r c⌝ ∗ "Hec" ∷ ec ↦ c ∗ "#Hlg" ∷ zapLoggerOk c.logger' ∗ "Hmu" ∷ embed.ownLoggerMu c.loggerMu' ∗
+    "#Hlgd" ∷ embed.isLogged c ∗
     "Hrefs" ∷ ownParsed r s.vals ∗ "Hdisc" ∷ embed.ownDiscovery r.secure r.auth ∗
     "Hset" ∷ (∃ m : GMap GoString Bool, r.flagsSet ↦$ m ∗ ⌜∀ n, m !! n = if n ∈ ws then some true else none⌝) ∗
     "Hgate" ∷ featuregate.isGate r.gate serverGateKnown s.gates ∗ "#HgateLaw" ∷ gateLaw r.gate ∗

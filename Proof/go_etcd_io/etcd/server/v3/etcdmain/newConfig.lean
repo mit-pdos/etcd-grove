@@ -206,7 +206,7 @@ theorem etcdmain.newConfig.wp_proof
   simp only [etcdmain.mainSt0]
   iframe
   iframe #
-  ipureintro; exact h1
+  ipureintro; first | exact h1 | exact ⟨h1, hgn⟩
 
 end proof
 

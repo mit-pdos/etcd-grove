@@ -16,6 +16,7 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions__app
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.NewKeepAliveListener
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.NewListenerWithOpts
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutListener
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.SocketOpts__Empty
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo__Empty
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.WithSkipTLSInfoCheck
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.WithSocketOpts
@@ -161,6 +162,10 @@ theorem wp_WithTLSInfo :
 theorem wp_NewTimeoutListener [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.transport.NewTimeoutListener.spec (GF := GF) (hG := hG) :=
   EtcdGrove.transport.NewTimeoutListener.wp_proof wp_WithTimeout wp_WithTLSInfo wp_newListener
+
+theorem SocketOpts.wp_Empty :
+    EtcdGrove.transport.SocketOpts.Empty.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.transport.SocketOpts.Empty.wp_proof
 
 theorem wp_WithSkipTLSInfoCheck :
     EtcdGrove.transport.WithSkipTLSInfoCheck.spec (GF := GF) (hG := hG) :=

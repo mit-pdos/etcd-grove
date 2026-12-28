@@ -107,7 +107,7 @@ theorem cmux.cMux.serve.wp_proof
     (hErr : cmux.cMux.handleErr.spec (GF := GF) (hG := hG))
     (hDone : sync.WaitGroup.Done.spec (GF := GF) (hG := hG)) :
     cmux.cMux.serve.spec (GF := GF) (hG := hG) := by
-  intro m l la P Q γs donec es c wg N L
+  intro m l la P Q γs donec es c wg N
   wp_start as ⟨#HM, Hc, Hp, Hdone⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -241,7 +241,7 @@ theorem cmux.cMux.serve.wp_proof
           wp_auto
           wp_for_post
           wp_for_post
-          wp_apply sync.tokJoin.WaitGroup.wp_Done_of hDone N L wg (ownToks γs 1) $$ [$Hsync $Hdone $Hp] as Htok
+          wp_apply sync.tokJoinL.WaitGroup.wp_Done_of hDone N 1 wg (ownToks γs 1) $$ [$Hsync $Hdone $Hp] as Htok
           try wp_auto
           iapply HΦ $$ Htok
         iapply BigAndL.bigAndL_cons.2
@@ -263,7 +263,7 @@ theorem cmux.cMux.serve.wp_proof
           wp_auto
           wp_for_post
           wp_for_post
-          wp_apply sync.tokJoin.WaitGroup.wp_Done_of hDone N L wg (ownToks γs 1) $$ [$Hsync $Hdone $Hp] as Htok
+          wp_apply sync.tokJoinL.WaitGroup.wp_Done_of hDone N 1 wg (ownToks γs 1) $$ [$Hsync $Hdone $Hp] as Htok
           try wp_auto
           iapply HΦ $$ Htok
         iapply BigAndL.bigAndL_nil.2
@@ -304,11 +304,11 @@ theorem cmux.cMux.serve.wp_proof
       · itrivial
       iintro !> %err2 -
       wp_auto
-      wp_apply sync.tokJoin.WaitGroup.wp_Done_of hDone N L wg (ownToks γs 1) $$ [$Hsync $Hdone $Hp] as Htok
+      wp_apply sync.tokJoinL.WaitGroup.wp_Done_of hDone N 1 wg (ownToks γs 1) $$ [$Hsync $Hdone $Hp] as Htok
       try wp_auto
       iapply HΦ $$ Htok
     · wp_auto
-      wp_apply sync.tokJoin.WaitGroup.wp_Done_of hDone N L wg (ownToks γs 1) $$ [$Hsync $Hdone $Hp] as Htok
+      wp_apply sync.tokJoinL.WaitGroup.wp_Done_of hDone N 1 wg (ownToks γs 1) $$ [$Hsync $Hdone $Hp] as Htok
       try wp_auto
       iapply HΦ $$ Htok
 

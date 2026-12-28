@@ -42,8 +42,15 @@ theorem embed.Config.setupLogging.wp_proof (wp_Merge : logutil.MergeOutputPaths.
   ihave #Hlu : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil $$ []
   · iframe #
   iunfold embed.defaultLogging at HP
-  icases HP with ⟨%hc, Hout, Hmu⟩
-  obtain ⟨h1, h2, h3, h4, h5⟩ := hc
+  icases HP with ⟨%hc, ⟨%dqo, Hout⟩, Hmu, Hbld⟩
+  obtain ⟨h1, h2, h3, h4⟩ := hc
+  iapply fupd_wp
+  ihave Hmu : (|={⊤}=> embed.ownLoggerMu c.loggerMu') $$ [Hmu]
+  · icases Hmu with (Hmu | Hmu)
+    · iapply embed.ownLoggerMu_init $$ Hmu
+    · imodintro; iexact Hmu
+  imod Hmu with Hmu
+  imodintro
   ihave #Hv := go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit_of_isPkgInit $$ Hlu
   iunfold go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit at Hv
   icases Hv with ⟨⟨%z0, #Hz0⟩, -⟩
@@ -81,7 +88,7 @@ theorem embed.Config.setupLogging.wp_proof (wp_Merge : logutil.MergeOutputPaths.
       · exact absurd Hif (by decide)
     subst hk0
     simp only [hol, show (0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z (W64 1)) = True from by decide, ↓reduceIte]
-    wp_apply (wp_load_slice_index c.LogOutputs' (sint.Z (W64 0)) [go!"default"] (DFrac.own 1) go!"default" (by decide)) $$ [Hout] as Hout
+    wp_apply (wp_load_slice_index c.LogOutputs' (sint.Z (W64 0)) [go!"default"] dqo go!"default" (by decide)) $$ [Hout] as Hout
     · iframe; ipureintro; rfl
     wp_apply wp_slice_literal
     isplitr
@@ -111,21 +118,38 @@ theorem embed.Config.setupLogging.wp_proof (wp_Merge : logutil.MergeOutputPaths.
     icases Hf with ⟨%henc, %herr⟩
     subst henc herr
     wp_auto
-    rw [h5]
-    simp only [_root_.decide_true]
-    wp_auto
-    wp_apply wp_Build _ slice.nil as %lg #Hlg
-    wp_apply wp_Builder lg as %b #Hb
-    imod embed.ownLoggerMu_init $$ Hmu with Hmu
     icases embed.ownLoggerMu_guard $$ Hmu with ⟨Hmu, #Hg⟩
-    iunfold embed.setsLogger at Hb
-    wp_apply Hb $$ [Hc] as Hc
-    · iframe Hc
-      iexact Hg
-    iapply HΦ
-    iframe Hc Hlg Hmu
-    ipureintro
-    rfl
+    imod ownSlice_persist _ _ _ $$ Hout with #Hout
+    by_cases h5 : c.ZapLoggerBuilder' = func.nil
+    · rw [h5]
+      simp only [_root_.decide_true]
+      wp_auto
+      wp_apply wp_Build _ slice.nil as %lg #Hlg
+      wp_apply wp_Builder lg as %b #Hb
+      ihave #Hb' := Hb
+      iunfold embed.setsLogger at Hb'
+      wp_apply Hb' $$ [Hc] as Hc
+      · iframe Hc
+        iexact Hg
+      iapply HΦ
+      unfold embed.isLogged
+      iframe Hc Hlg Hmu Hb Hout
+      ipureintro
+      exact ⟨rfl, h1, h2, h3, h4⟩
+    · icases Hbld with (%h | ⟨%lg, #Hb, #Hlg⟩)
+      · exact absurd h h5
+      simp only [h5, _root_.decide_false]
+      wp_auto
+      ihave #Hb' := Hb
+      iunfold embed.setsLogger at Hb'
+      wp_apply Hb' $$ [Hc] as Hc
+      · iframe Hc
+        iexact Hg
+      iapply HΦ
+      unfold embed.isLogged
+      iframe Hc Hlg Hmu Hb Hout
+      ipureintro
+      exact ⟨rfl, h1, h2, h3, h4⟩
 
 end proof
 
