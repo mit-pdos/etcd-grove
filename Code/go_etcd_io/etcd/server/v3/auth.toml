@@ -5,8 +5,7 @@
 # `IsAdminPermitted`, and `lockedReadTx`, their read transaction of the current backend
 # under `beMu`; `AuthInfoFromCtx` (with `authInfoFromToken`), and the error variables
 # they return. Names only: `AuthInfoFromTLS` (its peer's `credentials.TLSInfo` and the x509
-# chains are axiomatized types), `redactToken` (`crypto/sha256`) and the rest (the admin requests, the token
-# providers, `NewAuthStore`).
+# chains are axiomatized types) and the rest (the admin requests, the token providers, `NewAuthStore`).
 # AuthStore is an interface (the server's apply package calls its methods, and its value is a
 # field of `ApplierOptions` and of the auth applier), so the packages its methods' signatures
 # name are imported (`Authenticate`'s context and the requests and responses, `Recover`'s
@@ -95,8 +94,10 @@ translate = ["!*",
   # (prove-authcrypto, 2026-11-21) the password's selection with its body: bcrypt's
   # `GenerateFromPassword` (the trust boundary) or base64's `StdEncoding.DecodeString` (proved,
   # `Proof/encoding/base64/`); until then names only
-  "authStore.selectPassword"]
-imports = ["!*", "go.etcd.io/etcd/server/v3/etcdserver/errors", "bytes", "context", "crypto/rand", "math/big", "encoding/base64", "errors", "fmt", "sort", "strconv", "strings", "time", "sync", "sync/atomic",
+  "authStore.selectPassword",
+  # (axioms, 2026-12-28) proved over its body: Perennial's `sha256.Sum256`, hex's `EncodeToString`
+  "redactToken"]
+imports = ["!*", "go.etcd.io/etcd/server/v3/etcdserver/errors", "bytes", "context", "crypto/rand", "crypto/sha256", "encoding/hex", "math/big", "encoding/base64", "errors", "fmt", "sort", "strconv", "strings", "time", "sync", "sync/atomic",
   "go.uber.org/zap", "google.golang.org/grpc/metadata", "golang.org/x/crypto/bcrypt",
   "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/authpb",
   "go.etcd.io/etcd/api/v3/v3rpc/rpctypes", "go.etcd.io/etcd/pkg/v3/adt",
@@ -105,10 +106,9 @@ imports = ["!*", "go.etcd.io/etcd/server/v3/etcdserver/errors", "bytes", "contex
 # translate the definitions of all type declarations goose supports
 translate_types = true
 
-# (etcd-grove#94 N7, 2026-12-15) the names-only functions and methods whose axioms named the table
-# entries (`X.wp_proof`), trusted: each an `opaque X.impl` (TrustedCode/go_etcd_io/etcd/server/v3/auth.lean)
-# to which the `Assumptions` pin the entry, the axioms restated over the bodies (`X.implOk`,
-# Proof/go_etcd_io/etcd/server/v3/auth/ImplOk.lean): `redactToken` (`crypto/sha256`, `encoding/hex`),
-# `newTokenProviderJWT` (`crypto`, `golang-jwt`), `authStore.AuthInfoFromTLS` (`credentials.TLSInfo`, x509)
-# Under #89 tokenSimple.genTokenPrefix uses its own pinned implementation and contract.
-trusted = ["redactToken", "newTokenProviderJWT", "authStore.AuthInfoFromTLS", "tokenSimple.genTokenPrefix"]
+# (#89) `tokenSimple.genTokenPrefix` uses its own pinned implementation and contract
+# (Proof/go_etcd_io/etcd/server/v3/auth/PrefixTrust.lean). `newTokenProviderJWT` (`crypto`, `golang-jwt`) is
+# names only: `NewTokenProvider`'s spec excludes the token type "jwt".
+# `authStore.AuthInfoFromTLS` (etcd-grove#94 N7, 2026-12-15; `credentials.TLSInfo`, x509): an `opaque` body
+# (TrustedCode/go_etcd_io/etcd/server/v3/auth.lean), its axiom over that body (`X.implOk`, `auth/ImplOk.lean`).
+trusted = ["authStore.AuthInfoFromTLS", "tokenSimple.genTokenPrefix"]

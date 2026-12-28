@@ -68879,3 +68879,10 @@ The two production deployment statements are unchanged.
   `os.signal.Notify.implOkQuietSigs`, not applied while the decision is open), `daemon.SdNotify.spec` (its body allocates a `net.UnixAddr`, an axiomatized
   type of the `Net/` part's translation, whose typed points-to is `sorry`), `types.URLs.String.law`; and the premise `etcdmain.notifySocketUnset` (B6).
 - **Decision**: proposed; no axiom.
+### 2026-12-28: `auth.NewTokenProvider` excludes the token type `"jwt"` (`zp3-ax-auth/2026-12-28`, proposed)
+
+- **Spec**: `auth.NewTokenProvider.spec` and `.specAt` (`Spec/`); `SpecPlan/`'s own is unchanged.
+- **Reason**: their JWT branch rested on the axiom `auth.newTokenProviderJWT.implOk` (`crypto/rsa`, `crypto/ecdsa`, `golang-jwt`: not translated), though every linked use is under `cfg.AuthToken = "simple"`.
+- **Change**: a premise, `(strings.split opts ",").head! ≠ "jwt"`. The axiom and its opaque body are deleted. This is a narrower claim, not a proof of the JWT provider: a server configured with JWT tokens is not covered.
+- **What fixes `"simple"`**: the deployment. Its Go code builds every member's configuration with `AuthToken: "simple"` (`examples/lib/etcdstart/common.go`), which `memberCfg` (`examples/etcd/dist/server/MemberDefs.lean`) mirrors as `AuthToken' := "simple"`; it is no premise of a top-level statement. If a deployment ever sets another token type, `NewServer`'s premise `cfg.AuthToken' = "simple"` fails first, and this exclusion must be revisited.
+- **Unchanged**: every top-level statement, and `NewServer`'s premises.

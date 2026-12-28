@@ -49,7 +49,7 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.raft.v3
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasSha256
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk etcdFsNoErr
 
 /-! ## The ghost-state bundle -/

@@ -6,7 +6,9 @@ public import ManualProof.go_etcd_io.etcd.server.v3.auth
 public import Perennial.GeneratedProof.bytes
 public import Perennial.GeneratedProof.context
 public import Perennial.GeneratedProof.crypto.rand
+public import Perennial.GeneratedProof.crypto.sha256
 public import GeneratedProof.encoding.base64
+public import GeneratedProof.encoding.hex
 public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.prometheus.client_golang.prometheus

@@ -874,13 +874,14 @@ traceutil_Trace__LogWithStepThreshold: traceutil_Trace__logInfo zap_Logger__Info
 #
 # Unit P2 (2026-10-14): the auth store's request side (server/v3/auth, proved over `auth.authInv`,
 # InvAuth.lean); adt's bytes-affine intervals are linked in adt's Link.lean (`@`). The trust
-# boundary: metadata.FromIncomingContext, AuthInfoFromTLS, redactToken, zap.ByteString (hasRootRole
+# boundary: metadata.FromIncomingContext, AuthInfoFromTLS, zap.ByteString (`redactToken` proved since
+# 2026-12-28, over hex's `EncodeToString` and Perennial's SHA-256; hasRootRole
 # proved since S4b, 2026-10-24, over Perennial's sort.SearchStrings).
 zap_ByteString:
 zap_Logger__Error: zap_Logger__check zapcore_CheckedEntry__Write
 metadata_FromIncomingContext: strings_ToLower
 auth_hasRootRole:
-auth_redactToken:
+auth_redactToken: =EtcdGrove.hex.wp_EncodeToString
 auth_authStore__AuthInfoFromTLS:
 NewBytesAffinePoint: @
 NewBytesAffineInterval: @
@@ -1045,15 +1046,13 @@ heap_Pop: heap_down
 lease_lessor__checkpointScheduledLeases: lease_lessor__isPrimary lease_lessor__findDueScheduledCheckpoints
 lease_lessor__findDueScheduledCheckpoints:
 # (the auth plan's E2g, 2026-10-25) the token provider's constructor proved: the options'
-# decomposition, the simple and no-op providers' constructors; the JWT provider's an axiom (`crypto`,
-# `golang-jwt`: its spec's docstring)
+# decomposition, the simple and no-op providers' constructors (the JWT provider is excluded by the spec's premise)
 auth_decomposeOpts: zap_Logger__Error zap_String
 auth_newTokenProviderSimple: zap_NewNop
 auth_newTokenProviderSimple+At: zap_NewNop
-auth_newTokenProviderJWT:
 auth_newTokenProviderNop:
-auth_NewTokenProvider: auth_decomposeOpts auth_newTokenProviderSimple auth_newTokenProviderJWT auth_newTokenProviderNop zap_Logger__Warn zap_String zap_Error
-auth_NewTokenProvider+At: auth_decomposeOpts auth_newTokenProviderSimple+At auth_newTokenProviderJWT auth_newTokenProviderNop zap_Logger__Warn zap_String zap_Error
+auth_NewTokenProvider: auth_decomposeOpts auth_newTokenProviderSimple auth_newTokenProviderNop zap_Logger__Warn zap_String zap_Error
+auth_NewTokenProvider+At: auth_decomposeOpts auth_newTokenProviderSimple+At auth_newTokenProviderNop zap_Logger__Warn zap_String zap_Error
 # (the spec-first pilot, phase 1, 2026-10-27: notes/compactor-pilot-plan.md) the auto-compactor with
 # its bodies, specified; `New`, `newPeriodic`, `newRevision` and the getters are phase 1's glue
 # (`sorry` until written), `Run` phase 3's and the rest phase 4's. The clock: clockwork's real clock over

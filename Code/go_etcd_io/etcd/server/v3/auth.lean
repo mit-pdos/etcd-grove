@@ -15,7 +15,9 @@ public import Perennial.Code.math.big
 public import Perennial.Code.strconv
 public import Perennial.Code.strings
 public import Perennial.Code.bytes
+public import Perennial.Code.crypto.sha256
 public import Code.encoding.base64
+public import Code.encoding.hex
 public import Perennial.Code.sort
 public import Perennial.Code.sync.atomic
 public import Code.golang_org.x.crypto.bcrypt
@@ -4961,13 +4963,38 @@ noncomputable def authStore.setupMetricsReporter.impl [GooseExts] [GoGlobalConte
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (GlobalVarAddr reportCurrentAuthRevMu))) (Val #()))) (Val #()))))))
   (Val #()))))
 
+/-- go: store.go:1276:6 -/
+noncomputable def redactToken.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "token"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "token" (App (Val (GoInstruction (GoAlloc go.string))) (Var "token"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoLoad go.string))) (Var "token")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.crypto.sha256.Sum256 []))) (Val #())) (Var "$a0")))
+  (Let "sum" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 32 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 32 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$s" (Let "$a0" (Let "$s" (Var "sum")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 32 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 32)))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.encoding.hex.EncodeToString []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 12)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 32 go.byte)))) (Pair (Var "sum") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
+
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.server.v3.auth where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.errors, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.sync, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.fmt, pkg_id.go_etcd_io.etcd.api.v3.authpb, pkg_id.go_etcd_io.etcd.pkg.v3.adt, pkg_id.crypto.rand, pkg_id.math.big, pkg_id.strconv, pkg_id.strings, pkg_id.bytes, pkg_id.encoding.base64, pkg_id.sort, pkg_id.sync.atomic, pkg_id.golang_org.x.crypto.bcrypt, pkg_id.google_golang_org.grpc.metadata, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.errors, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.sync, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.fmt, pkg_id.go_etcd_io.etcd.api.v3.authpb, pkg_id.go_etcd_io.etcd.pkg.v3.adt, pkg_id.crypto.rand, pkg_id.math.big, pkg_id.strconv, pkg_id.strings, pkg_id.bytes, pkg_id.crypto.sha256, pkg_id.encoding.base64, pkg_id.encoding.hex, pkg_id.sort, pkg_id.sync.atomic, pkg_id.golang_org.x.crypto.bcrypt, pkg_id.google_golang_org.grpc.metadata, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.server.v3.auth)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5243,7 +5270,11 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.bytes.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.crypto.sha256.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.encoding.base64.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.encoding.hex.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.sort.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -6035,7 +6066,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   UnsafeAuthWriter_instance : UnsafeAuthWriter.TypeAssumptions
   authStore_instance : authStore.TypeAssumptions
   permSlice_instance : permSlice.TypeAssumptions
-  newTokenProviderJWT_unfold : FuncUnfold newTokenProviderJWT [] newTokenProviderJWT.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   newTokenProviderNop_unfold : FuncUnfold newTokenProviderNop [] newTokenProviderNop.impl
   getMergedPerms_unfold : FuncUnfold getMergedPerms [] getMergedPerms.impl
@@ -6063,7 +6093,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_bytes_Assumption : _root_.Perennial.bytes.Assumptions
+  import_sha256_Assumption : _root_.Perennial.crypto.sha256.Assumptions
   import_base64_Assumption : _root_.Perennial.encoding.base64.Assumptions
+  import_hex_Assumption : _root_.Perennial.encoding.hex.Assumptions
   import_sort_Assumption : _root_.Perennial.sort.Assumptions
   import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
   import_bcrypt_Assumption : _root_.Perennial.golang_org.x.crypto.bcrypt.Assumptions
@@ -6091,7 +6123,6 @@ attribute [instance] Assumptions.tokenJWT_instance
   Assumptions.UnsafeAuthWriter_instance
   Assumptions.authStore_instance
   Assumptions.permSlice_instance
-  Assumptions.newTokenProviderJWT_unfold
   Assumptions.«init.0_unfold»
   Assumptions.newTokenProviderNop_unfold
   Assumptions.getMergedPerms_unfold
@@ -6119,7 +6150,9 @@ attribute [instance] Assumptions.tokenJWT_instance
   Assumptions.import_strconv_Assumption
   Assumptions.import_strings_Assumption
   Assumptions.import_bytes_Assumption
+  Assumptions.import_sha256_Assumption
   Assumptions.import_base64_Assumption
+  Assumptions.import_hex_Assumption
   Assumptions.import_sort_Assumption
   Assumptions.import_atomic_Assumption
   Assumptions.import_bcrypt_Assumption

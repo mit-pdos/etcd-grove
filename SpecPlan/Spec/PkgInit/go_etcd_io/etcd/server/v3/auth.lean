@@ -17,7 +17,9 @@ public import Perennial.Proof.math.big.Base
 public import Perennial.Proof.strconv.Base
 public import Perennial.Proof.strings.Base
 public import Perennial.Proof.bytes.Base
+public import Perennial.Proof.crypto.sha256.Base
 public import SpecPlan.Spec.PkgInit.encoding.base64
+public import SpecPlan.Spec.PkgInit.encoding.hex
 public import Perennial.Proof.sort.Base
 public import Perennial.Proof.sync.atomic.Base
 public import SpecPlan.Spec.PkgInit.golang_org.x.crypto.bcrypt
