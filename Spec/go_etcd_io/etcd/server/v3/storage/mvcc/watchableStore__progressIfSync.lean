@@ -30,7 +30,7 @@ are on one channel (`γc`), and the response covers every one of them (`respCov`
 invariant); a response of id `-1` is also complete (`respCompl`), from the caller's `CS` (lent)
 and `complWS`. -/
 abbrev mvcc.watchableStore.progressIfSync.spec : Prop :=
-  ∀ (s st : Loc) (γ : mvcc.WsNames) (m : Loc) (dq : DFrac) (M : GMap w64 Loc) (rid : w64)
+  ∀ (s st : Loc) (γ : mvcc.WsNames) (rt : Bool) (m : Loc) (dq : DFrac) (M : GMap w64 Loc) (rid : w64)
     (γc : mvcc.WatchChanNames) (CS : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       mvcc.isWatchableStore s st γ ∗ m ↦${dq} M ∗
@@ -39,10 +39,10 @@ abbrev mvcc.watchableStore.progressIfSync.spec : Prop :=
           ⌜γw.wc = γc⌝ ∗ mvcc.watcherFixed w r fcs ∗
           (⌜rid = r.id⌝ ∨ ⌜rid = W64 (-1)⌝ ∗ mvcc.progFact γw.wc.prog)) ∗
       CS ∗ (⌜rid ≠ W64 (-1)⌝ ∨ mvcc.complWS γ γc M CS) ∗
-      mvcc.watchReader s st γ }}
+      mvcc.watchReaderB s st γ rt }}
     (App (App (Val (s @!! go.GoType.PointerType watchableStore.ty @!! go!"progressIfSync"))
       (Val #m)) (Val #rid))
-  {{ (b : Bool), RET #b; m ↦${dq} M ∗ CS ∗ mvcc.watchReader s st γ }}
+  {{ (b : Bool), RET #b; m ↦${dq} M ∗ CS ∗ mvcc.watchReaderB s st γ rt }}
 
 end spec
 

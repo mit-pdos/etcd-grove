@@ -769,7 +769,13 @@ PROJECTS = [
         # `goose-lean-snapshot-receive-stop/2026-12-28` (on 49160b19b): `rafthttp.Transport.Stop` ends the running
         # snapshot receives and waits for them, and `transport.newListener` applies `WithTimeout` to unix sockets
         # (nonissues/etcd-snapdb-tmp-name-reuse-after-restart.md).
-        rev="3794a1f1f2c6949dcd5af34fbeb3a4a67bc99107",
+        # Then (2026-12-28, #102 item 6, https://github.com/upamanyus/etcd/pull/1, approved by Upamanyu, #102 8141354487)
+        # 3330f4dc6, branch `goose-lean-drain-on-snapstop/2026-12-28`, three commits on 3794a1f1f. 4c08a95ee and
+        # df997fdea: stopping the server waits for the requests that read the store or the backend before it closes
+        # them (`EtcdServer.attach`, `Attach`, `StopServing`; issues/etcd-read-after-backend-close-panic.md); the
+        # auth store refuses permission checks once it is closed. 3330f4dc6: `hashKVHandler.ServeHTTP` answers
+        # `ErrStopped` with 503 (embed closes its TLS connections when the server stops).
+        rev="3330f4dc6f8b119d2fbd317f770c5aee6227a51b",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

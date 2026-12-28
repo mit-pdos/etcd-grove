@@ -42,7 +42,7 @@ theorem apply_uber_revoke_latest [HasExt reflectExt] :
 /-- Use the same checks as the ordinary auth applier. Only its delegated
 revocation needs a callback that can update the tracked lease bucket. -/
 theorem apply.applierKVL_revoke (E : apply.AEnv GF) (ci : apply.Chain) (inner : GoInterface)
-    (p : Loc) (L : List auth.AuthState → IProp GF) :
+    (p : Loc) (L : List auth.AuthState → IProp GF) (hLh : apply.lendsHeld E L) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.authIs E p inner ∗ apply.authIsL E p L ∗ apply.applierSpec E Ch ci inner ∗
       apply.revokeCall E Ch ci inner ⊢
@@ -55,7 +55,7 @@ theorem apply.applierKVL_revoke (E : apply.AEnv GF) (ci : apply.Chain) (inner : 
   ihave #Hkv := apply.applierKVL_auth apply.authApplierV3.Range.wp_proofLatest
     apply.authApplierV3.DeleteRange.wp_proofLatest (apply.authApplierV3.Put.wp_proofLatest hPut)
     (apply.authApplierV3.Txn.wp_proofLatest (apply.CheckTxnAuth.wp_proofLatest (apply.checkTxnPermission.wp_proofLatest hPut)))
-    (apply.authApplierV3.LeaseRevoke.wp_latest hLP) E ci inner p L $$ [$Hpkg $Ha $HaL $Hin]
+    (apply.authApplierV3.LeaseRevoke.wp_latest hLP) E ci inner p L hLh $$ [$Hpkg $Ha $HaL $Hin]
   iunfold apply.applierKVL at Hkv
   icases Hkv with ⟨%ai, %hai, #HP, #HD, #HR, #HT, -⟩
   have hai' := GoInterface.ok.inj hai
@@ -67,14 +67,14 @@ theorem apply.applierKVL_revoke (E : apply.AEnv GF) (ci : apply.Chain) (inner : 
   iframe HP HD HR HT
   iintro !> %r %rq %id %log %T %rs %Pre %Q %Post %info %hs !> %Φ ⟨Hpre, HL, Htt⟩ HΦ
   iapply (apply.authApplierV3.LeaseRevoke.wp_proofLatestAt true hLP
-    E Ch ci inner p r rq id log T rs Pre Q Post info L hs) $$ [Hpre HL Htt] HΦ
+    E Ch ci inner p r rq id log T rs Pre Q Post info L hs hLh) $$ [Hpre HL Htt] HΦ
   simp only [↓reduceIte]
   iframe Hpkg Ha HaL Hclose Htt Hpre HL
 
 /-- The read-only applier fields identify the exact quota and backend
 objects under the auth store. The lessor in the options is the server's. -/
 theorem apply.uberKVL_revoke [HasExt reflectExt] (E : apply.AEnv GF) (ua au : GoInterface) (li : GoInterfaceOk)
-    (L : List auth.AuthState → IProp GF) :
+    (L : List auth.AuthState → IProp GF) (hLh : apply.lendsHeld E L) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.uberBaseAuth ua E Ch au (.ok li) ∗ apply.isAuthStoreL au E.RD E.authMode L ∗
       (⌜E.PrB = fun _ _ => iprop(True)⌝ ∨
@@ -117,7 +117,7 @@ theorem apply.uberKVL_revoke [HasExt reflectExt] (E : apply.AEnv GF) (ua au : Go
   iexists _
   iframe Hfb
   unfold apply.baseChain
-  iapply apply.applierKVL_revoke E (.quota .backend) _ pa L $$ [$Hpkg $Hai $HaL $Hin $Hqc]
+  iapply apply.applierKVL_revoke E (.quota .backend) _ pa L hLh $$ [$Hpkg $Hai $HaL $Hin $Hqc]
 
 theorem srvUberOn_revoke_win [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (wn : Option lease.LWin)
     (γa : auth.AuthNames) (ua : GoInterface) (hM : E.authMode = .on γa)
@@ -156,6 +156,7 @@ theorem srvUberOn_revoke_win [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (
   · iPkgInit
   iapply apply.uberKVL_revoke { E with win := wn } ua (auth.authIface stl)
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty, #lp⟩ _
+    (by rw [← hM]; exact apply.lendsHeld_latestResC { E with win := wn } stl γc)
   isplitr
   · iPkgInit
   iframe Hub HLc Hclose

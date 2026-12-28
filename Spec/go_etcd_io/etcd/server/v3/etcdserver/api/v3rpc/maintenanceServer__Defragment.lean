@@ -28,7 +28,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- The callee retains the reader resources and justifies error conversion. -/
+/-- The callee retains the reader resources and justifies error conversion. (`Defragment.spec` takes it at the header's
+revision resource and the caller's `P`: the former holds the thread's level 0, which the server's `Defragment` needs.) -/
 def v3rpc.defragCallee (s : Loc) (P : IProp GF) : IProp GF :=
   iprop({{ P }}
           (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Defragment")) (Val #()))
@@ -40,7 +41,7 @@ abbrev v3rpc.maintenanceServer.Defragment.spec : Prop :=
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.maintFields ms s hn ∗ v3rpc.healthNotifierIs hn ∗
         v3rpc.hdrIs (structFieldRef v3rpc.maintenanceServer go!"hdr" ms) s A cid mid ∗
-        A.revR ∗ P ∗ v3rpc.defragCallee s P }}
+        A.revR ∗ P ∗ v3rpc.defragCallee s iprop(A.revR ∗ P) }}
       (App (App (Val (ms @!! go.GoType.PointerType v3rpc.maintenanceServer.ty @!! go!"Defragment"))
         (Val #ctx)) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);

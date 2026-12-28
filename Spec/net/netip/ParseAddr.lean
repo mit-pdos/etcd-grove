@@ -1,5 +1,6 @@
 /-
-`ParseAddr(s)` (`net/netip/netip.go:114`, go1.27.3) of a canonical dotted IPv4 address: an IPv4 address, no error.
+`ParseAddr(s)` (`net/netip/netip.go:114`, go1.27.3) of a canonical dotted IPv4 address: the address of the four bytes `b` it is
+the text of, no error.
 (real start-up, 2026-12-24)
 -/
 module
@@ -21,7 +22,7 @@ abbrev ParseAddr.spec : Prop :=
   EtcdGrove.netutil.ipv4Host s →
   {{ isPkgInit (PROP := IProp GF) pkg_id.net.netip }}
     (App (Val (@! net.netip.ParseAddr)) (Val #s))
-  {{ (a : Addr), RET (PairV #a #(interface.nil : GoInterface)); isV4 a }}
+  {{ (a : Addr) (b : V4), RET (PairV #a #(interface.nil : GoInterface)); isAddr4 b a ∗ ⌜b.text = s⌝ }}
 
 end net.netip
 end Perennial

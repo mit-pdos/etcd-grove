@@ -136,7 +136,9 @@ def memberRec (m : Loc) (γS : SwNames) (γn : NetNames GF) (name peerAddr clien
     IProp GF :=
   iprop(∃ (sw : Loc) (peer : GoSlice),
     m ↦ (github_com.mit_pdos.etcd_grove.examples.etcd.restartN.member.mk sw name peer client) ∗
-    peer ↦*□ [etcdstart.httpURL peerAddr] ∗ swapOk sw γS γn peerAddr)
+    peer ↦*□ [etcdstart.httpURL peerAddr] ∗ swapOk sw γS γn peerAddr ∗
+    -- (2026-12-28) the member serves etcd's peer handler, so the network's claims allow its lease answers
+    ⌜γn.N.lans⌝)
 
 end defs
 

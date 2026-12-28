@@ -1,8 +1,10 @@
 /-
-What the specs of `net/netip` on an IPv4 address say (`isV4`), and an array as the slice of it (real start-up, 2026-12-24).
+What the specs of `net/netip` on an IPv4 address say (`isAddr4 b a`: `a` is the address of the four bytes `b`; `isV4`: its
+detail only), and an array as the slice of it (real start-up, 2026-12-24).
 -/
 module
 public import Proof.net.netip.PkgInit
+public import Proof.net.netip.V4Text
 
 @[expose] public section
 noncomputable section
@@ -18,6 +20,26 @@ def isV4 (a : Addr) : IProp GF :=
   unique.handleOf a.z'.value' (zero_val addrDetail)
 
 instance isV4_persistent (a : Addr) : Persistent (isV4 (GF := GF) a) := by unfold isV4; infer_instance
+
+/-- `a` is the IPv4 address of the four bytes `b`: `netip`'s 128 bits of `::ffff:b`, and the handle in the package variable
+`z4` (`Addr.AppendTo` compares with it). -/
+def isAddr4 (b : V4) (a : Addr) : IProp GF :=
+  iprop(∃ p : Loc, typedPointsto (globalAddr z4) (⟨p⟩ : unique.Handle addrDetail) DFrac.discard ∗
+    unique.handleOf p (zero_val addrDetail) ∗ ⌜a = Addr.mk (uint128.mk (W64 0) b.lo) ⟨p⟩⌝)
+
+instance isAddr4_persistent (b : V4) (a : Addr) : Persistent (isAddr4 (GF := GF) b a) := by unfold isAddr4; infer_instance
+
+theorem isAddr4_isV4 (b : V4) (a : Addr) : isAddr4 (GF := GF) b a ⊢ isV4 a := by
+  unfold isAddr4 isV4
+  iintro ⟨%p, -, #Hp, %h⟩
+  subst h
+  iexact Hp
+
+theorem isAddr4_lo (b : V4) (a : Addr) : isAddr4 (GF := GF) b a ⊢ ⌜a.addr'.lo' = b.lo⌝ := by
+  unfold isAddr4
+  iintro ⟨%p, -, -, %h⟩
+  subst h
+  ipureintro; rfl
 
 /-! ## An array and the slices of it -/
 

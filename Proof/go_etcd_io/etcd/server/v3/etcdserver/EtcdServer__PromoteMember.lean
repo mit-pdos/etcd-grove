@@ -65,6 +65,36 @@ private theorem wp_Is_any (hIs : errors.Is.spec (GF := GF) (hG := hG)) (err targ
   · iframe #; ipureintro; exact HS.1
   iapply HΦ; itrivial
 
+/-- `ErrStopped`'s message is valid UTF-8 (#102 item 6: a closed auth store's answer). -/
+private theorem promote_errMsg_stopped (M : auth.AuthMode) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢ auth.authStopped M err -∗
+      v3rpc.errMsgP err utf8Valid := by
+  iintro #Hpa #Hs
+  ihave #Hp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
+  ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hp
+  icases Hei with ⟨-, #HNV, -⟩
+  ihave #HvS := errorsNewVars_mem (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped)
+    (m := go!"etcdserver: server stopped")
+    (by simp [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs]) $$ HNV
+  iunfold EtcdGrove.errorsNewVar at HvS
+  icases HvS with ⟨%x, #Hx, #HE⟩
+  iunfold auth.authStopped at Hs
+  icases Hs with ⟨⟨%e, #Hg, %he⟩, -⟩
+  icombine Hx Hg gives %h
+  subst he
+  cases h
+  iunfold v3rpc.errMsgP
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %Φ !> - HΦ
+  iapply HE
+  inext
+  iapply HΦ
+  ipureintro; decide
+
 /-- `promoteMember`'s outcome at a non-`nil` error, with what `PromoteMember` needs of the error
 (`errors.Is` and `Error()` take it, its message valid UTF-8), kept. -/
 private theorem promote_errFacts [_root_.Perennial.errors.Assumptions] (s : Loc) (E : apply.AEnv GF)
@@ -73,11 +103,11 @@ private theorem promote_errFacts [_root_.Perennial.errors.Assumptions] (s : Loc)
     (hne : err ≠ GoInterface.nil) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
       (memCfgAns Qin sl err ∨ (⌜err ≠ GoInterface.nil⌝ ∗ Pin ∗
-        ((applyErrIs err ∗ authErrVarIs err ∗ adminWhy s E.authMode n tok err ∗ Pm) ∨
+        ((applyErrIs err ∗ (authErrVarIs err ∨ auth.authStopped E.authMode err) ∗ adminWhy s E.authMode n tok err ∗ Pm) ∨
          ((∃ ai : Option go_etcd_io.etcd.server.v3.auth.AuthInfo, adminRes E.authMode ai) ∗
           memChkAns Qm err)))) -∗
       (memCfgAns Qin sl err ∨ (⌜err ≠ GoInterface.nil⌝ ∗ Pin ∗
-        ((applyErrIs err ∗ authErrVarIs err ∗ adminWhy s E.authMode n tok err ∗ Pm) ∨
+        ((applyErrIs err ∗ (authErrVarIs err ∨ auth.authStopped E.authMode err) ∗ adminWhy s E.authMode n tok err ∗ Pm) ∨
          ((∃ ai : Option go_etcd_io.etcd.server.v3.auth.AuthInfo, adminRes E.authMode ai) ∗
           memChkAns Qm err)))) ∗
       (applyErrIs err ∗ v3rpc.errMsgP err utf8Valid) := by
@@ -89,7 +119,11 @@ private theorem promote_errFacts [_root_.Perennial.errors.Assumptions] (s : Loc)
     isplitl [HQ]
     · ileft; iunfold memCfgAns; iframe HQ; iright; iframe Hae Hm; ipureintro; exact Hn2
     iframe Hae Hm
-  · ihave #Hm := errMsgP_of_authErrVarIs err hne $$ Hpa Hv
+  · ihave #Hm : v3rpc.errMsgP err utf8Valid $$ []
+    · icases Hv with (#Hv | #Hs)
+      · iapply errMsgP_of_authErrVarIs err hne $$ Hpa Hv
+      · -- the auth store closed (the server has stopped): `ErrStopped`
+        iapply promote_errMsg_stopped E.authMode err $$ Hpa Hs
     isplitl [HPin Hw HPm]
     · iright; iframe HPin; isplitl []
       · ipureintro; exact Hne
@@ -295,7 +329,7 @@ theorem EtcdServer.PromoteMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
     wp_apply (hWl s E ρ γr cctx _) $$ [] as %ldr %lerr Hl
     · iframe #; iapply v3rpc.ctxDoneErr_of_isContext; iexact Hcctx
     (try wp_auto)
-    icases Hl with (⟨%Hln, %mv, %urls, #Hm, #Hurls, %Hplain, #Hlurls⟩ | ⟨%Hln, #Hle⟩)
+    icases Hl with (⟨%Hln, %mv, %urls, #Hm, #Hurls, %Hplain, #Hlurls⟩ | ⟨%Hln, #Hle, -⟩)
     rotate_left
     · obtain ⟨rfl, Hne⟩ := Hln
       rcases lerr with lei | _

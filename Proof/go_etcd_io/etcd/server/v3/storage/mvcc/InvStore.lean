@@ -6077,6 +6077,22 @@ the packages above mvcc used the store's specs through frozen corollaries (`Froz
 removed); now they use the general specs, whose transactions observe the compaction revision. -/
 def storeReader (s : Loc) (γ : StoreNames) : IProp GF := storeReaderC s γ
 
+/-- What a caller of the store's own calls holds beside its locks' slots (#102 item 6, 2026-12-22): a ticket
+of the readers' pool (`false`: the storage may be read), or its thread's level-`0` token (`true`: a `Rev`
+slot's holder, whose calls only lock and unlock the backend's read transaction). -/
+def readerTicket (γ : StoreNames) : Bool → IProp GF
+  | false => ownToks γ.tk 1
+  | true => levelTok 0
+
+/-- **A caller of the store of either kind**: a reader (`false`: `storeReaderC`), or a `Rev` slot's holder. -/
+def storeReaderB (s : Loc) (γ : StoreNames) (rt : Bool) : IProp GF :=
+  iprop("Hmu" ∷ sync.ownRWMutex (muAddr s) (muInv s γ) ∗
+    "HrevMu" ∷ sync.ownRWMutex (revMuAddr s) (revMuInv s γ) ∗
+    "Htk" ∷ readerTicket γ rt)
+
+theorem storeReaderB_false (s : Loc) (γ : StoreNames) :
+    storeReaderB (GF := GF) s γ false = storeReaderC s γ := rfl
+
 theorem storeReaderC_withPhys (s : Loc) (γ : StoreNames) (p : PhysNames) :
     storeReaderC (GF := GF) s (γ.withPhys p) = storeReaderC s γ := rfl
 

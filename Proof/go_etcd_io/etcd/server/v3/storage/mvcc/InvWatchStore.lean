@@ -1980,6 +1980,13 @@ one of `s.mu`'s. -/
 def watchReader (s st : Loc) (γ : WsNames) : IProp GF :=
   iprop(storeReader st γ.st ∗ sync.ownRWMutex (wsMuAddr s) (watchStoreInv s γ))
 
+/-- `watchReader` of either kind (`storeReaderB`): the watchable contract's `R`. -/
+def watchReaderB (s st : Loc) (γ : WsNames) (rt : Bool) : IProp GF :=
+  iprop(storeReaderB st γ.st rt ∗ sync.ownRWMutex (wsMuAddr s) (watchStoreInv s γ))
+
+theorem watchReaderB_false (s st : Loc) (γ : WsNames) :
+    watchReaderB (GF := GF) s st γ false = watchReader s st γ := rfl
+
 -- `isStopChan`: `InvStore.lean` (2026-10-13: the store's stop channel uses it too).
 
 /-- **The watchable store** `s` over the store `st` (persistent): the inner store and its read
@@ -2175,7 +2182,7 @@ def storeWatchParams (s st : Loc) (γ : WsNames) : WatchParams GF where
   RevCb := readCb γ.st
   CR ch γc L := iprop(isChan ch γc.ch WatchResponse ∗
     inv watchN (watchChanInv γ ch γc) ∗ ghostVar γc.regl (1 : Qp).half L)
-  R := watchReader s st γ
+  R := watchReaderB s st γ
   T := watchTok γ
   IWF := watcherIs γ
   OC w γc := iprop(∃ γw : WatcherNames, watcherMeta γ w γw ∗ ⌜γw.wc = γc⌝)

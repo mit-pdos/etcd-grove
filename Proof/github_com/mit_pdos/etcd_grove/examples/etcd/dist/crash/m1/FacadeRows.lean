@@ -342,7 +342,7 @@ private theorem facade_clusterFacts [π : NetProtoGS] (on : Bool) (hau : c.γk.a
     iintro #Hcf
     iunfold clusterFactsOf at Hcf
     iunfold etcdstart.clusterFacts at Hcf
-    icases Hcf with ⟨#Hsrl, #Hid, #H0, #Hpm, #Hrc, #Hkv, -⟩
+    icases Hcf with ⟨#Hsrl, #Hid, #H0, #Hpm, #Hrc, #Hkv, -, %Hla⟩
     ihave #Hi := Hkv
     iunfold kvInv at Hi
     icases Hi with ⟨#Hi, -⟩
@@ -358,6 +358,7 @@ private theorem facade_clusterFacts [π : NetProtoGS] (on : Bool) (hau : c.γk.a
     iunfold etcdstart.clusterFacts
     rw [kvWlIsM_false]
     iframe Hsrl Hid H0 Hpm Hrc Hkv Hpin
+    ipureintro; exact Hla
 
 /-- `FreshSpecs.first` (F3; I-R, I-W, I-B; `memberFirst_of_share_law_holds`'s shape, crash/MemberFirstShare.lean):
 member `i`'s share of the start gives:

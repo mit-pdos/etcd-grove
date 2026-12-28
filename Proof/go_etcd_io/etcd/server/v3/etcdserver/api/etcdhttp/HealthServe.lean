@@ -2,13 +2,13 @@
 **`HandleHealth`'s mux, served** (#102 item 9, 2026-12-22): from the registrations `HandleHealth` leaves on a mux of its
 own (`healthRegsOk`), a handler of every request to the health address, at `http.Serve`'s shape (each request lent the
 thread token of its goroutine). No trusted text: definitions and proved lemmas. Lean-first.
-* `srvRdCall_healthLends`: a started server's pools lend a health check's read its resources (`srvRdCall`) for the
-  goroutine's thread token: levels 1, 2 and 3, as `srvKaLoan` lends them to a keep-alive loop.
+* `healthCall_lends`: a started server's pools lend a health check's read its resources (`healthCall`) for the
+  goroutine's thread token: levels 1 to 4, and level 5, which it attaches with.
 * `healthMuxAnsOk P`: the protocol `P` admits the mux's own `404` and `307`.
 * `healthMux_handlerOk`: the mux is a handler of the address.
 * `healthServeAt s a`: what a member that serves its health endpoints at `a` has, from its start; `wp_HandleHealth_at`
-  and `wp_ServeHealth_at`: the two calls that serve them, `etcdhttp.HandleHealth(lg, mux, s)` on a new mux and
-  `http.Serve(l, mux)`.
+  and `wp_ServeHealth_shared`: the two calls that serve them, `etcdhttp.HandleHealth(lg, mux, s)` on a new mux and
+  `http.Serve(l, mux)`, of a listener the member may close.
 -/
 module
 
@@ -19,6 +19,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleHealth
 public import Proof.net.http.Axioms
 public import Perennial.Proof.ThreadPool
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.PeerLend
 
 @[expose] public section
 
@@ -40,67 +41,55 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 
-theorem etcdhttp.srvRdCall_healthLends (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (Rs : IProp GF)
-    (HL : srvLevels (GF := GF)) :
-    srvRevokeBuilt s E ∗ srvRunPool s E γr ∗ committedAtLeast γr c ⊢
-      etcdhttp.healthLends iprop(Rs ∗ threadTok) (srvRdCall s E γr c) := by
-  have HT : 4 ≤ threadBound GF := by
+theorem etcdhttp.healthCall_lends (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (fl nv : Bool) (Rs : IProp GF)
+    (hnv : fl = false → nv = true) (HL : srvLevels (GF := GF)) :
+    srvRevokeBuilt s E ∗ srvReqPools s E γr nv ∗ committedAtLeast γr c ⊢
+      ∃ γg : GoNames, etcdhttp.healthLends iprop(Rs ∗ threadTok) (etcdhttp.healthCall s E γr c fl γg nv) := by
+  have HT : 6 ≤ threadBound GF := by
     have := HL; unfold srvLevels srvLevelK srvRevokeK at this; omega
   iintro ⟨#Hb, #Hrp, #Hc⟩
   ihave ⟨%γ₁, %γ₂, #Hp1, #Hp2⟩ := srvRevokeBuilt_runPools s E $$ Hb
-  iunfold srvRunPool at Hrp
-  icases Hrp with ⟨%γ₃, #Hp3⟩
+  ihave ⟨%γg, #HB⟩ := srvReqPools_borrow s E γr nv $$ Hrp
+  iexists γg
   unfold etcdhttp.healthLends
   iintro !> ⟨HRs, Htt⟩ Hlc
-  icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨Ht0, Htt⟩
-  icases (threadTokFrom_succ (GF := GF) 1 (by omega)).1 $$ Htt with ⟨Ht1, Htt⟩
-  icases (threadTokFrom_succ (GF := GF) 2 (by omega)).1 $$ Htt with ⟨Ht2, Htt⟩
-  icases (threadTokFrom_succ (GF := GF) 3 (by omega)).1 $$ Htt with ⟨Ht3, Htt⟩
+  icases (etcdhttp.threadTok_levels05 (GF := GF) HT).1 $$ Htt with ⟨Ht0, Ht1, Ht2, Ht34, Ht5, Ht6⟩
   imod threadPool.borrowL raftPoolN 1 γ₁ (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full)
-    $$ [Hp1 Ht1] with ⟨HB1, Hl1⟩
-  · iframe; iframe #
+    $$ [$Hp1 $Ht1] with ⟨HB1, Hl1⟩
   imod threadPool.borrowL srvRevokeInnerN 2 γ₂ iprop(srvLeadTimeReader s ∗ E.RD) ⊤
-    (fun _ _ => CoPset.mem_full) $$ [Hp2 Ht2] with ⟨HB2, Hl2⟩
-  · iframe; iframe #
-  imod threadPool.borrowL srvRunN 3 γ₃
-    iprop(mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s) ⊤
-    (fun _ _ => CoPset.mem_full) $$ [Hp3 Ht3] with ⟨HB3, Hl3⟩
-  · iframe; iframe #
-  ihave HB : iprop(▷ (srvLgReader s ∗ (srvLeadTimeReader s ∗ E.RD) ∗
-      (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s))) $$ [HB1 HB2 HB3]
-  · inext; iframe
-  imod lc_fupd_elim_later (E := ⊤) $$ Hlc HB with ⟨Hlg, ⟨Hlt, HRD⟩, ⟨Hmv, Hrr, Hbe⟩⟩
+    (fun _ _ => CoPset.mem_full) $$ [$Hp2 $Ht2] with ⟨HB2, Hl2⟩
+  imod HB $$ Ht34 with ⟨HL, Hback⟩
+  ihave HA : iprop(▷ (srvLgReader s ∗ (srvLeadTimeReader s ∗ E.RD) ∗ srvReqLoan s E γr γg nv)) $$ [HB1 HB2 HL]
+  · inext; iframe HB1 HB2 HL
+  imod lc_fupd_elim_later (E := ⊤) $$ Hlc HA with ⟨Hlg, ⟨Hlt, HRD⟩, HL⟩
+  iunfold srvReqLoan at HL
+  icases HL with ⟨⟨Hwg, Hsr⟩, Hbe, Hrr⟩
   imodintro
-  iunfold srvRdCall
-  isplitl [HRD Hlg Hrr Hmv]
-  · iframe; iframe #
-  iintro ⟨Hmv, Hlg, -, Hrr, HRD⟩
+  iunfold etcdhttp.healthCall
+  isplitl [HRD Hlg Hrr Hwg Hsr Ht5]
+  · iframe HRD Hlg Hrr Hc
+    isplitr
+    · ipureintro; exact hnv
+    iunfold srvAttachRes; iframe Hwg Hsr Ht5
+  iintro ⟨⟨-, HA⟩, Hlg, -, Hrr, HRD⟩
+  iunfold srvAttachRes at HA
+  icases HA with ⟨Hwg, Hsr, Ht5⟩
   imod threadPool.giveBackL raftPoolN 1 γ₁ (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full)
-    $$ [Hp1 Hl1 Hlg] with Ht1
-  · iframe; iframe #
+    $$ [$Hp1 $Hl1 $Hlg] with Ht1
   imod threadPool.giveBackL srvRevokeInnerN 2 γ₂ iprop(srvLeadTimeReader s ∗ E.RD) ⊤
-    (fun _ _ => CoPset.mem_full) $$ [Hp2 Hl2 Hlt HRD] with Ht2
-  · iframe; iframe #
-  imod threadPool.giveBackL srvRunN 3 γ₃
-    iprop(mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s) ⊤
-    (fun _ _ => CoPset.mem_full) $$ [Hp3 Hl3 Hmv Hrr Hbe] with Ht3
-  · iframe; iframe #
+    (fun _ _ => CoPset.mem_full) $$ [$Hp2 $Hl2 $Hlt $HRD] with Ht2
+  imod Hback $$ [Hwg Hsr Hbe Hrr] with Ht34
+  · inext; iunfold srvReqLoan; iframe Hwg Hsr Hbe Hrr
   imodintro
   iframe HRs
-  iapply (threadTok_level0 (GF := GF)).2
-  iframe Ht0
-  iapply (threadTokFrom_succ (GF := GF) 1 (by omega)).2
-  iframe Ht1
-  iapply (threadTokFrom_succ (GF := GF) 2 (by omega)).2
-  iframe Ht2
-  iapply (threadTokFrom_succ (GF := GF) 3 (by omega)).2
-  iframe
+  iapply (etcdhttp.threadTok_levels05 (GF := GF) HT).2
+  iframe Ht0 Ht1 Ht2 Ht34 Ht5 Ht6
 
 /-- **The server the health endpoints check, from a started server's views.** -/
 theorem etcdhttp.healthSrv_of_read (hAlarms : EtcdServer.Alarms.spec (GF := GF) (hG := hG))
-    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (fl : Bool) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReqM ρ.kv.au s E ρ ∗
-      isServerReadM ρ.kv.au s E γr ∗ etcdhttp.healthReadSrv s E ρ γr ⊢ etcdhttp.healthSrv s E ρ γr := by
+      isServerReadM ρ.kv.au s E γr ∗ etcdhttp.healthReadSrv s E ρ γr fl ⊢ etcdhttp.healthSrv s E ρ γr fl := by
   iintro ⟨#Hpkg, #Hq, #Hr, #Hrd⟩
   iunfold etcdhttp.healthSrv
   iframe Hrd
@@ -182,13 +171,15 @@ theorem etcdhttp.healthMux_handlerOk (H : http.HttpNet GF) (hMux : http.mux_hand
 
 /-- **A member that serves the health endpoints of its server `s` at the address `a`** (persistent): the address's
 protocol `P`, which admits every answer they give and the mux's own; the server they check; what a completed
-linearizable read lets the member say of a request (`healthFreshAt`); and the pools its requests borrow from. -/
+linearizable read lets the member say of a request (`healthFreshAt`); and the pools its requests borrow from, of a member that never stops at
+`fl = false`. -/
 def etcdhttp.healthServeAt (s : Loc) (a : GoString) : IProp GF :=
-  iprop(∃ (P : http.Proto GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64) (Fr : GName → IProp GF),
-    ⌜etcdhttp.healthAddrOk P ρ.kv.au Fr ∧ etcdhttp.healthMuxAnsOk P⌝ ∗
+  iprop(∃ (P : http.Proto GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (fl nv : Bool) (c : w64)
+      (Fr : GName → IProp GF),
+    ⌜(etcdhttp.healthAddrOk P fl Fr ∧ etcdhttp.healthMuxAnsOk P) ∧ (fl = false → nv = true)⌝ ∗
     http.httpProtoAtG (Gg := hG.goose_globalGS) a P ∗
-    etcdhttp.healthSrv s E ρ γr ∗ etcdhttp.healthFreshAt E γr c Fr ∗
-    srvRevokeBuilt s E ∗ srvRunPool s E γr ∗ committedAtLeast γr c)
+    etcdhttp.healthSrv s E ρ γr fl ∗ etcdhttp.healthFreshAt E γr c Fr ∗
+    srvRevokeBuilt s E ∗ srvReqPools s E γr nv ∗ committedAtLeast γr c)
 
 instance etcdhttp.healthServeAt_persistent (s : Loc) (a : GoString) :
     Persistent (etcdhttp.healthServeAt (GF := GF) s a) := by
@@ -210,8 +201,11 @@ theorem etcdhttp.wp_HandleHealth_at [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt
     {{ RET #(); etcdhttp.healthMuxAt mux a }} := by
   wp_start_folded as ⟨#Hlg, #Hs, Hmux⟩
   iunfold etcdhttp.healthServeAt at Hs
-  icases Hs with ⟨%P, %E, %ρ, %γr, %c, %Fr, %hP, #Ha, #Hsrv, #Hfr, #Hrv, #Hrp, #Hc⟩
-  wp_apply (wp_HandleHealth ⟨fun _ => P⟩ a lg mux s E ρ γr c Fr [] (fun p _ h => by simp at h) hP.1) $$ [Hmux]
+  icases Hs with ⟨%P, %E, %ρ, %γr, %fl, %nv, %c, %Fr, %hP0, #Ha, #Hsrv, #Hfr, #Hrv, #Hrp, #Hc⟩
+  obtain ⟨hP, hnv⟩ := hP0
+  ihave ⟨%γg, #HL⟩ := etcdhttp.healthCall_lends s E γr c fl nv iprop(True) hnv HLv $$ []
+  · iframe #
+  wp_apply (wp_HandleHealth ⟨fun _ => P⟩ a lg mux s E ρ γr fl c γg nv Fr [] (fun p _ h => by simp at h) hP.1) $$ [Hmux]
     as ⟨%hs, Hmux, -, #Hregs⟩
   · iframe Hmux; iframe #
   iapply HΦ
@@ -219,25 +213,29 @@ theorem etcdhttp.wp_HandleHealth_at [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt
   iexists P
   iframe Ha
   iapply (etcdhttp.healthMux_handlerOk ⟨fun _ => P⟩ (http.mux_handlerOk_ok _) hgo a iprop(True ∗ threadTok)
-    (srvRdCall s E γr c) hP.2 mux hs)
+    (etcdhttp.healthCall s E γr c fl γg nv) hP.2 mux hs)
   rw [List.nil_append]
   iframe Hmux Hregs
-  iapply (etcdhttp.srvRdCall_healthLends s E γr c iprop(True) HLv)
-  iframe #
+  iexact HL
 
-/-- `http.Serve(l, mux)`, on the goroutine a member serves its health endpoints from. -/
-theorem etcdhttp.wp_ServeHealth_at (l : GoInterface) (mux : Loc) (a : GoString) :
-    {{ netListenerOpen (hG := hG) l a ∗ etcdhttp.healthMuxAt (GF := GF) mux a }}
+/-- `http.Serve` of a listener that another thread may close, at its table entry (`http.Serve_sharedOk`). -/
+theorem etcdhttp.http_Serve_shared (H : http.HttpNet GF) :
+    http.Serve_sharedSpecOf (@! _root_.Perennial.net.http.Serve) H := http.Serve_sharedOk H
+
+/-- `http.Serve(l, mux)`, on the goroutine a member serves its health endpoints from, of a listener that the member may
+close (#102 item 6, 2026-12-24). -/
+theorem etcdhttp.wp_ServeHealth_shared (l : GoInterface) (mux : Loc) (a : GoString) :
+    {{ netListenerServe (hG := hG) l a ∗ etcdhttp.healthMuxAt (GF := GF) mux a }}
       (App (App (Val (@! _root_.Perennial.net.http.Serve)) (Val #l)) (Val #(interface.mkOk (go.GoType.PointerType
         _root_.Perennial.net.http.ServeMux.ty) #mux)))
     {{ (err : GoInterface), RET #err; True }} := by
   wp_start_folded as ⟨Hl, Hm⟩
   iunfold etcdhttp.healthMuxAt at Hm
   icases Hm with ⟨%P, #Ha, Hh⟩
-  wp_apply (http.Serve_ok ⟨fun _ => P⟩ l _ a iprop(True)) $$ [Hl Hh] as %err -
+  wp_apply (etcdhttp.http_Serve_shared ⟨fun _ => P⟩ l _ a iprop(True)) $$ [Hl Hh] as %err -
   · iframe Hh
     isplitl [Hl]
-    · iunfold http.httpListenerAt
+    · iunfold http.httpListenerServe
       iframe Hl Ha
     iapply (BigSepL.bigSepL_forall_elim (PROP := IProp GF) (Φ := fun _ (_ : Unit) => iprop(True)))
     iintro %i %x -; itrivial

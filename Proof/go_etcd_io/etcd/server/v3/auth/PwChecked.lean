@@ -97,6 +97,19 @@ theorem loginOkIf_of_authErr (M : AuthMode) (i : Nat) (u pw : GoString) (e : Aut
   iapply (authErrOf_apart e .authNotEnabled m go!"auth: authentication is not enabled" he
     (by simp [AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs]) hm (GoInterface.ok ei)) $$ Hpkg He Hne
 
+/-- `loginOkIf` of the closed store's `ErrStopped`: neither no error nor `ErrAuthNotEnabled`. -/
+theorem loginOkIf_of_stopped (M : AuthMode) (i : Nat) (u pw : GoString) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      authStopped M err -∗ loginOkIf M i u pw err := by
+  iintro #Hpkg #Hs
+  unfold loginOkIf
+  iintro !> (%Hn | #Hne)
+  · iunfold authStopped at Hs
+    icases Hs with ⟨⟨%e, -, %he⟩, -⟩
+    rw [Hn] at he; cases he
+  iexfalso
+  iapply (authStopped_notEnabled M err) $$ Hpkg Hs Hne
+
 end defs
 
 end auth

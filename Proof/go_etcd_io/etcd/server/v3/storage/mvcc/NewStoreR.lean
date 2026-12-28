@@ -1151,11 +1151,10 @@ theorem mvcc.NewStore.wp_proofR
   isplitr [HmusR HrevsR HCrevl]
   rotate_left
   · -- (M6b-1) the `Rev` pool unlent: its slots, at the store's location
-    iunfold mvcc.revLentI
+    iunfold mvcc.revStockI
     iexists «$r0_ptr»
     rw [hγapi]
     iframe HCl0 HCrevl
-    simp only [Bool.false_eq_true, ↓reduceIte]
     iunfold mvcc.revSlotsAll
     iapply mvcc.rep_revSlot
     iframe HmusR HrevsR

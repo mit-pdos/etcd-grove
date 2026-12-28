@@ -20,7 +20,9 @@ Only the extensions whose semantics and ghost state are global instances are car
 import os
 import re
 
-PROPAGATED = ("reflectExt", "clockExt")
+# (axioms, 2026-12-28) `sha256Ext sha256NoFilter`: Perennial's SHA-256 with every hash step allowed, which
+# `auth.redactToken.wp_proof` takes (the etcd deployments' bundle, `etcdNetExts`, has it).
+PROPAGATED = ("reflectExt", "clockExt", "(sha256Ext sha256NoFilter)")
 
 # The binders a result needing an extension takes, where more than its `[HasExt X]`: the clock's
 # proofs are generic in its semantics (`etc/clock-generic-sweep.py`, #90), as the file extension's

@@ -53,12 +53,12 @@ theorem namesFresh_alloc : ⊢ |==> ∃ γa : AuthNames, namesFresh (GF := GF) �
   imod (authHist_alloc (GF := GF) γt γf γy [bootState] bootState
       [bootState, bump bootState]
       (fun st hs => by simp at hs; subst hs; exact bootState_permKeysOk))
-    with ⟨%γa, %Hn, Hh, Hc1, Hc2, Hp, Hfen, Hfca, Hr, Hcap, -, Hbk, Hsucc, Hrdt⟩
+    with ⟨%γa, %Hn, Hh, Hc1, Hc2, Hp, Hfen, Hfca, Hr, Hcap, -, Hbk, Hsucc, Hrdt, Hop⟩
   obtain ⟨ht, hf, hy⟩ := Hn
   imodintro
   iexists γa
   rw [ht, hf, hy]
-  iframe Ht Hf Hy Hp Hfen Hfca Hcap Hbk Hsucc Hrdt
+  iframe Ht Hf Hy Hp Hfen Hfca Hcap Hbk Hsucc Hrdt Hop
   isplitl [Hh Hr]
   · iunfold authHist at Hh
     icases Hh with ⟨Hh, -⟩

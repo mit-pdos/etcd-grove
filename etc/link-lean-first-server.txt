@@ -325,7 +325,12 @@ EtcdServer__applyEntries: Entry__GetIndex EtcdServer__apply
 # GoAttach (server.go; the request path's unit 4c: with its body, over Perennial's WaitGroup and
 # RWMutex, InvGoAttach.lean; the apply thread's alarm goroutine: InvAlarmRaise.lean,
 # NoSpaceRaise.lean)
-EtcdServer__GoAttach: EtcdServer__Logger zap_Logger__Warn
+# (#102 item 6) `attach` (the select and the `Add` under `wgMu`, `GoAttach`'s too), `Attach` (an attached
+# request, its context canceled at the stop) and `StopServing` (drain.go).
+EtcdServer__attach:
+EtcdServer__Attach: EtcdServer__attach =context.wp_AfterFunc
+EtcdServer__StopServing: EtcdServer__attach
+EtcdServer__GoAttach: EtcdServer__attach EtcdServer__Logger zap_Logger__Warn
 EtcdServer__applyEntryNormal: Entry__GetIndex Entry__GetTerm consistentIndex__ConsistentIndex consistentIndex__SetConsistentIndex Notifier__Notify EtcdServer__isLeader ServerConfig__ElectionTimeout apply_Apply apply_uberApplier__Apply errors_Is AlarmStore__Get EtcdServer__Logger zap_String zap_Int64 zap_Error go_humanize_Bytes zap_Logger__Warn EtcdServer__GoAttach EtcdServer__MemberID =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds =server_query_entry_on
 EtcdServer__apply: zap_Logger__Debug zap_Int zap_Uint64 zap_Stringer consistentIndex__ConsistentIndex consistentIndex__SetConsistentApplyingIndex consistentIndex__SetConsistentIndex Entry__GetIndex Entry__GetTerm Entry__GetType EtcdServer__applyEntryNormal EtcdServer__setAppliedIndex EtcdServer__setTerm pbutil_MustUnmarshalMessage EtcdServer__applyConfChange ConfChange__GetId RaftCluster__Members =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds
 # The raft wrapper (server/etcdserver/raft.go), see InvRaftNode.lean: raft v3.7's helpers and
@@ -512,11 +517,11 @@ EtcdServer__promoteMember: EtcdServer__checkMembershipOperationPermission raftpb
 # call them stay names-only
 EtcdServer__checkLeaseRenew: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore lease_lessor__Lookup lease_Lease__Keys
 EtcdServer__checkLeaseTimeToLive: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore lease_lessor__Lookup lease_Lease__Keys
-# The lease read entry points (the lease-read plan, 2026-10-31). The trust boundary:
-# `leaseTimeToLive` (names-only, a contract: the leader's re-lookup and the follower's forwarding).
-EtcdServer__leaseTimeToLive:
-# Its contract without `leasePeersOk` (narrow R1, 2026-12-21: `implOk_peerProto`), for `Serve_dist.wp_proof`.
-EtcdServer__leaseTimeToLive+Peer:
+# The lease read entry points (the lease-read plan, 2026-10-31). `leaseTimeToLive` (the leader's
+# re-lookup and the follower's forwarding) proved over its body since 2026-12-28.
+EtcdServer__leaseTimeToLive: EtcdServer__isLeader EtcdServer__leaseTimeToLiveAsPrimary EtcdServer__waitLeader leasehttp_TimeToLiveHTTP config_ServerConfig__ReqTimeout errors_Is errors_IsCtxErr errors_IsStatusErr
+# Its contract without `leasePeersOk` (narrow R1, 2026-12-21), for `Serve_dist.wp_proof`.
+EtcdServer__leaseTimeToLive+Peer: EtcdServer__isLeader EtcdServer__leaseTimeToLiveAsPrimary EtcdServer__waitLeader leasehttp_TimeToLiveHTTP config_ServerConfig__ReqTimeout errors_Is errors_IsCtxErr errors_IsStatusErr
 EtcdServer__checkLeaseTimeToLiveKeys: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore
 EtcdServer__LeaseTimeToLive: EtcdServer__requireAuthInfo+C EtcdServer__checkLeaseTimeToLive EtcdServer__leaseTimeToLive EtcdServer__checkLeaseTimeToLiveKeys EtcdServer__AuthStore
 # The lease keep-alive entry point (the lease-renew plan, 2026-11-01; its contracts approved by
@@ -758,14 +763,15 @@ EtcdServer__DowngradeInfo: membership_RaftCluster__DowngradeInfo
 downgradeEnabledHandler__ServeHTTP: =http.RespHeader_ok =http.Header.Set.wp_proof =http.Error_ok =http.respWrite_ok membership_RaftCluster__ID types_ID__String config_ServerConfig__ReqTimeout EtcdServer__DowngradeInfo strconv_FormatBool fmt_SprintfArgs
 EtcdServer__DowngradeEnabledHandler: EtcdServer__Logger downgradeEnabledHandler__ServeHTTP
 # (d4-status-srv, 2026-12-21) the maintenance server's Status's delegates: s.Config(), s.Alarms() (the alarm
-# store's Get at AlarmType_NONE), the version adapter's GetStorageVersion (the embedded server's StorageVersion,
+# store's Get at AlarmType_NONE), the version adapter's GetStorageVersion (the embedded server's storageVersion,
 # linked here; until then only inside the dist's NewPeerHandlerDistLinked) and GetDowngradeInfo (the cluster's).
 EtcdServer__Config:
 EtcdServer__Alarms: AlarmStore__Get
-EtcdServer__StorageVersion: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket schema_DetectSchemaVersion zap_Error zap_Logger__Warn
-EtcdServer__StorageVersion+Lend: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket schema_DetectSchemaVersion zap_Error zap_Logger__Warn
-serverVersionAdapter__GetStorageVersion: EtcdServer__StorageVersion
-serverVersionAdapter__GetStorageVersion+Lend: EtcdServer__StorageVersion+Lend
+EtcdServer__storageVersion: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket schema_DetectSchemaVersion zap_Error zap_Logger__Warn
+EtcdServer__storageVersion+Lend: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket schema_DetectSchemaVersion zap_Error zap_Logger__Warn
+EtcdServer__StorageVersion: EtcdServer__attach EtcdServer__storageVersion
+serverVersionAdapter__GetStorageVersion: EtcdServer__storageVersion
+serverVersionAdapter__GetStorageVersion+Lend: EtcdServer__storageVersion+Lend
 serverVersionAdapter__GetDowngradeInfo: membership_RaftCluster__DowngradeInfo
 # (#85, 2026-12-04) the /version handler's pieces: version.Versions' jsongen codec (jenc_Versions,
 # JSONModelMarshalPtr), json.Marshal(&Versions), allowMethod, serveVersion. Not linked: versionHandler
@@ -835,10 +841,10 @@ serverVersionAdapter__GetMembersVersions: getMembersVersions EtcdServer__MemberI
 serverVersionAdapter__UpdateClusterVersion: EtcdServer__GoAttach EtcdServer__updateClusterVersionV3
 EtcdServer__monitorClusterVersions: EtcdServer__Logger EtcdServer__MemberID EtcdServer__Leader version_NewMonitor version_Monitor__UpdateClusterVersionIfNeeded serverVersionAdapter__GetClusterVersion serverVersionAdapter__GetDowngradeInfo serverVersionAdapter__GetMembersVersions serverVersionAdapter__UpdateClusterVersion Notifier__Receive =_root_.Perennial.time.wp_After zap_Error zap_Logger__Info zap_Logger__Error
 EtcdServer__monitorStorageVersion: EtcdServer__Logger version_NewMonitor version_Monitor__UpdateStorageVersionIfNeeded serverVersionAdapter__GetClusterVersion serverVersionAdapter__GetDowngradeInfo serverVersionAdapter__GetStorageVersion+Lend serverVersionAdapter__UpdateStorageVersion Notifier__Receive =_root_.Perennial.time.wp_After zap_Logger__Info
-EtcdServer__start: EtcdServer__Logger zap_Logger__Info zap_String zap_Uint64 wait_New wait_NewTimeList wait_timeList__Wait wait_timeList__Trigger read_NewRead NewNotifier EtcdServer__MemberID EtcdServer__Cluster membership_RaftCluster__ID types_ID__String Version__String version_Cluster prometheus_GaugeVec__With EtcdServer__run EtcdServer__ApplyWait EtcdServer__Done EtcdServer__Stopping EtcdServer__LeaderChanged EtcdServer__FirstCommitInTermNotify EtcdServer__NextRequestID EtcdServer__RequestTimeout EtcdServer__AppliedIndex raftNode__ReadState raftNode__ReadIndex EtcdServer__raftRequest =srvApi_wp_Status
+EtcdServer__start: EtcdServer__Logger zap_Logger__Info zap_String zap_Uint64 wait_New wait_NewTimeList wait_timeList__Wait wait_timeList__Trigger read_NewRead NewNotifier EtcdServer__MemberID EtcdServer__Cluster membership_RaftCluster__ID types_ID__String Version__String version_Cluster prometheus_GaugeVec__With EtcdServer__run EtcdServer__ApplyWait EtcdServer__Done EtcdServer__Stopping EtcdServer__LeaderChanged EtcdServer__FirstCommitInTermNotify EtcdServer__NextRequestID EtcdServer__RequestTimeout EtcdServer__AppliedIndex raftNode__ReadState raftNode__ReadIndex EtcdServer__raftRequest =srvApi_wp_Status =mvcc.api.mvccApi_mvccReaders_split_law_holds
 # (#99 boot6, 2026-12-19, lead-approved) `Start` over the running checks' specs: `PeriodicCheck`'s linked,
 # `CompactHashCheck`'s needed only with the pool (`pool = true →`), discharged at `pool = false` (`nofun`)
-EtcdServer__Start: EtcdServer__start EtcdServer__GoAttach EtcdServer__Logger EtcdServer__adjustTicks EtcdServer__publishV3 config_ServerConfig__ReqTimeout EtcdServer__purgeFile monitorFileDescriptor EtcdServer__monitorClusterVersions EtcdServer__monitorStorageVersion read_Read__LinearizableReadLoop EtcdServer__monitorKVHash EtcdServer__monitorCompactHash EtcdServer__monitorDowngrade EtcdServer__leasePrimaryLoop corruptionChecker__PeriodicCheck =nofun
+EtcdServer__Start: EtcdServer__start EtcdServer__GoAttach EtcdServer__Logger EtcdServer__adjustTicks EtcdServer__publishV3 config_ServerConfig__ReqTimeout EtcdServer__purgeFile monitorFileDescriptor EtcdServer__monitorClusterVersions EtcdServer__monitorStorageVersion read_Read__LinearizableReadLoop EtcdServer__monitorKVHash EtcdServer__monitorCompactHash EtcdServer__monitorDowngrade EtcdServer__leasePrimaryLoop corruptionChecker__PeriodicCheck =nofun =mvcc.api.mvccApi_persistent_law_holds
 #
 # Unit P1b (2026-10-14): the request path's leaf functions proved (traceutil, the cluster's
 # members, the transport queries; `time.Time.IsZero` is an axiom; `LogWithStepThreshold` was one until
@@ -865,13 +871,14 @@ traceutil_Trace__LogWithStepThreshold: traceutil_Trace__logInfo zap_Logger__Info
 #
 # Unit P2 (2026-10-14): the auth store's request side (server/v3/auth, proved over `auth.authInv`,
 # InvAuth.lean); adt's bytes-affine intervals are linked in adt's Link.lean (`@`). The trust
-# boundary: metadata.FromIncomingContext, AuthInfoFromTLS, redactToken, zap.ByteString (hasRootRole
+# boundary: metadata.FromIncomingContext, AuthInfoFromTLS, zap.ByteString (`redactToken` proved since
+# 2026-12-28, over hex's `EncodeToString` and Perennial's SHA-256; hasRootRole
 # proved since S4b, 2026-10-24, over Perennial's sort.SearchStrings).
 zap_ByteString:
 zap_Logger__Error: zap_Logger__check zapcore_CheckedEntry__Write
 metadata_FromIncomingContext: strings_ToLower
 auth_hasRootRole:
-auth_redactToken:
+auth_redactToken: =EtcdGrove.hex.wp_EncodeToString
 auth_authStore__AuthInfoFromTLS:
 NewBytesAffinePoint: @
 NewBytesAffineInterval: @
@@ -1036,15 +1043,13 @@ heap_Pop: heap_down
 lease_lessor__checkpointScheduledLeases: lease_lessor__isPrimary lease_lessor__findDueScheduledCheckpoints
 lease_lessor__findDueScheduledCheckpoints:
 # (the auth plan's E2g, 2026-10-25) the token provider's constructor proved: the options'
-# decomposition, the simple and no-op providers' constructors; the JWT provider's an axiom (`crypto`,
-# `golang-jwt`: its spec's docstring)
+# decomposition, the simple and no-op providers' constructors (the JWT provider is excluded by the spec's premise)
 auth_decomposeOpts: zap_Logger__Error zap_String
 auth_newTokenProviderSimple: zap_NewNop
 auth_newTokenProviderSimple+At: zap_NewNop
-auth_newTokenProviderJWT:
 auth_newTokenProviderNop:
-auth_NewTokenProvider: auth_decomposeOpts auth_newTokenProviderSimple auth_newTokenProviderJWT auth_newTokenProviderNop zap_Logger__Warn zap_String zap_Error
-auth_NewTokenProvider+At: auth_decomposeOpts auth_newTokenProviderSimple+At auth_newTokenProviderJWT auth_newTokenProviderNop zap_Logger__Warn zap_String zap_Error
+auth_NewTokenProvider: auth_decomposeOpts auth_newTokenProviderSimple auth_newTokenProviderNop zap_Logger__Warn zap_String zap_Error
+auth_NewTokenProvider+At: auth_decomposeOpts auth_newTokenProviderSimple+At auth_newTokenProviderNop zap_Logger__Warn zap_String zap_Error
 # (the spec-first pilot, phase 1, 2026-10-27: notes/compactor-pilot-plan.md) the auto-compactor with
 # its bodies, specified; `New`, `newPeriodic`, `newRevision` and the getters are phase 1's glue
 # (`sorry` until written), `Run` phase 3's and the rest phase 4's. The clock: clockwork's real clock over
@@ -1217,13 +1222,14 @@ config_ServerConfig__ShouldDiscover:
 config_ServerConfig__hasLocalMember: fmt_Errorf
 # (m1-adv, 2026-12-11) `advertiseMatchesCluster` translated with its body and proved over `netutil.URLStringsEqual`'s
 # equal-lists path (pkg/netutil translated: `URLStringsEqual`, `stringsToURLs`, `urlsEqual`,
-# `urlsHostNormalizedEqual`); the trust boundary: `netutil.normalizeHost` on a host of `http.urlHostOk`'s grammar
-# (it calls `net.SplitHostPort`, `net.ParseIP` and `IP.String`, untranslated). `sort.Sort` of a list of at most one
+# `urlsHostNormalizedEqual`); `netutil.normalizeHost` on a canonical dotted-IPv4 `host:port` (over
+# `net.SplitHostPort`, `net.ParseIP` and `IP.String`, 2026-12-28; until then a trust-boundary axiom). `sort.Sort` of a list of at most one
 # element (`specShort`: `Len` only), `context.WithTimeout(context.TODO())` (`Proof/context/WithTimeoutTodo.lean`).
 sort_Sort+Short:
 types_URLs__Len:
 types_URLs__Sort: sort_Sort+Short types_URLs__Len
-netutil_normalizeHost:
+netutil_normalizePort:
+netutil_normalizeHost: =_root_.Perennial.net.SplitHostPort.wp_linked =_root_.Perennial.strings.wp_Trim =_root_.Perennial.net.ParseIP.wp_linked =_root_.Perennial.net.IP.To4.wp_linked =_root_.Perennial.net.IP.String.wp_linked netutil_normalizePort
 netutil_urlsHostNormalizedEqual: netutil_normalizeHost
 netutil_urlsEqual: sort_Sort+Short types_URLs__Len netutil_urlsHostNormalizedEqual
 netutil_stringsToURLs: =_root_.Perennial.net.url.Parse.wp
@@ -1818,8 +1824,10 @@ syscall_Exit:
 metadata_New: strings_ToLower
 metadata_NewIncomingContext: =_root_.Perennial.context.wp_WithValue
 auth_authStore__WithRoot+On: auth_authStore__Revision zap_Error zap_Logger__Error metadata_New metadata_NewIncomingContext =_root_.Perennial.context.wp_WithValue
-etcdhttp_readCheck: EtcdServer__Range EtcdServer__AuthStore auth_authStore__WithRoot auth_authStore__WithRoot+On
-etcdhttp_checkAPI: EtcdServer__Range EtcdServer__AuthStore auth_authStore__WithRoot auth_authStore__WithRoot+On EtcdServer__Config config_ServerConfig__ReqTimeout =_root_.Perennial.context.wp_WithTimeout =_root_.Perennial.fmt.wp_Sprintf zap_Error zap_Logger__Warn zap_Logger__Debug
+# (#102 item 6) the health routes' range, attached (`checkRange`)
+etcdhttp_checkRange: EtcdServer__Attach EtcdServer__Range
+etcdhttp_readCheck: etcdhttp_checkRange EtcdServer__AuthStore auth_authStore__WithRoot auth_authStore__WithRoot+On
+etcdhttp_checkAPI: etcdhttp_checkRange EtcdServer__AuthStore auth_authStore__WithRoot auth_authStore__WithRoot+On EtcdServer__Config config_ServerConfig__ReqTimeout =_root_.Perennial.context.wp_WithTimeout =_root_.Perennial.fmt.wp_Sprintf zap_Error zap_Logger__Warn zap_Logger__Debug
 # (#102 item 9, 2026-12-22) internal/godebug's settings, from the Go model, and net/url's query parsing over them
 godebug_modelSetting: =_root_.Perennial.internal.gomodel.wp_Choose
 godebug_Setting__Value: syscall_Getenv godebug_modelSetting

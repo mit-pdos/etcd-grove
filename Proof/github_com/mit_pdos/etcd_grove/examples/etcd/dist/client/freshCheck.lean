@@ -52,7 +52,7 @@ theorem freshCheck.wp_proof
   iunfold healthMember at Hm
   icases Hm with ⟨%g, #Hmc, #Hh⟩
   iunfold healthHttpAt at Hh
-  icases Hh with ⟨%hhost, %γt, #Htab, #Hproto⟩
+  icases Hh with ⟨%hhost, %pfl, %γt, #Htab, #Hproto⟩
   have hhd : path.head? = some (W8 47) := by
     simp only [etcdhttp.healthLinPaths, List.mem_cons, List.not_mem_nil, _root_.or_false] at hp
     rcases hp with rfl | rfl | rfl <;> rfl
@@ -81,7 +81,7 @@ theorem freshCheck.wp_proof
     healthTab_ask (Gg := hG.goose_globalGS) γt γk σ.rev ⊤ CoPset.subseteq_top
   imod hask $$ [$Htab $Hent]
     with ⟨%t, Ht, #Hel⟩
-  wp_apply (wp_healthGet tr hep path (healthProto false γt g) t hhost hhd (fun h => h)) $$ [Ht]
+  wp_apply (wp_healthGet tr hep path (healthProto pfl γt g) t hhost hhd (fun h => h)) $$ [Ht]
     as %st %ok2 #Hres
   · iframe #
     isplitl [Ht]

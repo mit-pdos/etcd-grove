@@ -40,11 +40,13 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **Why a read answered from the index failed** (persistent): if `rangeFromIndex o`, the error of the
 range read `o` is an auth refusal with its reason (`rangeWhy`) or, only if `o` is linearizable, the read
-index's (`readErrIs`: the context's own error, `ErrStopped`, `ErrLeaderChanged` or `ErrTimeout`). -/
+index's (`readErrIs`: the context's own error, `ErrStopped`, `ErrLeaderChanged` or `ErrTimeout`). (#102 item 6,
+2026-12-23) Or the auth store is closed (`auth.authStopped`), on a server that has stopped; not with auth off
+(`v3rpc.readOff_authStopped`). -/
 def rangeIndexWhy (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (o : OpFull)
     (err : GoInterface) : IProp GF :=
   iprop(□ (⌜rangeFromIndex o⌝ → rangeWhy s M n tok o err ∨
-    (⌜o.base.serializable = false⌝ ∗ readErrIs err)))
+    (⌜o.base.serializable = false⌝ ∗ readErrIs err) ∨ auth.authStopped M err))
 
 instance rangeIndexWhy_persistent (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString)
     (o : OpFull) (err : GoInterface) : Persistent (rangeIndexWhy (GF := GF) s M n tok o err) := by
@@ -60,7 +62,12 @@ theorem rangeIndexWhy_of_read (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Opt
     readErrIs (GF := GF) err ⊢ rangeIndexWhy s M n tok o err := by
   unfold rangeIndexWhy
   iintro #H !> -
-  iright; iframe H; ipureintro; exact h
+  iright; ileft; iframe H; ipureintro; exact h
+
+/-- A read refused by a closed auth store. -/
+theorem rangeIndexWhy_of_authStopped (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (o : OpFull)
+    (err : GoInterface) : auth.authStopped (GF := GF) M err ⊢ rangeIndexWhy s M n tok o err := by
+  unfold rangeIndexWhy; iintro #H !> -; iright; iright; iexact H
 
 /-- **The txn package never fails a read answered from the index** at the log's last revision, with a
 compaction revision no later than it. -/

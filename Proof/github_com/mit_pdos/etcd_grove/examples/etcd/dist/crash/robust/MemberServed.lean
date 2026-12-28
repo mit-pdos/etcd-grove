@@ -62,7 +62,7 @@ theorem memberUpAt_thread (au K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro H
   iunfold server.memberUpAt at H
-  icases H with ⟨%E, %cfg, %γw, %HE, H1, H2, H3, H4, H5, H6, H7, Hgo, Hrest⟩
+  icases H with ⟨%E, %cfg, %γw, %HE, H1, H2, H3, H4, H5, H6, Hgo, Hrest⟩
   iunfold srvGoRes at Hgo
   icases Hgo with ⟨Hgo, Htok⟩
   iframe Htok
@@ -72,7 +72,7 @@ theorem memberUpAt_thread (au K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.
   isplitr
   · ipureintro; exact HE
   iunfold srvGoRes
-  iframe H1 H2 H3 H4 H5 H6 H7 Hgo Htok Hrest
+  iframe H1 H2 H3 H4 H5 H6 Hgo Htok Hrest
 
 /-- **A thread token lends its level `1`.** -/
 theorem threadTok_level1 (L : GooseLocalGS etcdDistGF) :

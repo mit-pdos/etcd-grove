@@ -59,13 +59,6 @@ theorem tokenProviderOff_nop (p : Loc) :
   iexists p
   ileft; ipureintro; left; rfl
 
-/-- The JWT provider (any pointer: its `invalidateUser` does not dereference it). -/
-theorem tokenProviderOff_jwt (p : Loc) :
-    ⊢ tokenProviderOff (GF := GF) (interface.mkOk (go.GoType.PointerType tokenJWT.ty) #p) := by
-  iunfold tokenProviderOff
-  iexists p
-  ileft; ipureintro; right; rfl
-
 /-- The simple provider with its mutex and the admin side's share (`NewTokenProvider`'s, TTL
 positive). -/
 theorem tokenProviderOff_simple (p : Loc) (γt γf : GName) :

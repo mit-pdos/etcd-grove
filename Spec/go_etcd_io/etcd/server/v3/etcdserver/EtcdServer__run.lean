@@ -37,13 +37,12 @@ schedules its `applyAll` on a FIFO scheduler, the apply thread's resources flowi
 The write budget is the receipt-backed `srvWTPool E` (D19b), from which `apply` takes one token per
 entry. Its exit `errorc` is never taken in the runs covered (D19m: nothing is sent on it,
 `srvRunFieldsAt`'s bag with predicate `False`). On `stop` it receives stop requests (`srvStopReq`,
-what `HardStop` sends: the evidence that the bootstrap log was applied, `srvBootApplied`; the stop's
-scope, `srvStop.scope`, auth off at any compaction retention since M6b-1; the data directory `dd`, `srvDataDir`; the store's readers of the serving
-stocks); on one it returns and its deferred shutdown runs: `close(stopping)`, `cancel()`,
+what `HardStop` sends: the evidence that the bootstrap log was applied, `srvBootApplied`; the data directory `dd`, `srvDataDir`; #102 item 6,
+2026-12-27: until then also the store's readers of the serving stocks, which its shutdown now collects from the attached requests, `start`'s loans); on one it returns and its deferred shutdown runs: `close(stopping)`, `cancel()`,
 `sched.Stop()` (the pending `applyAll` jobs run, the last one's post `applyRes` at the log handed to
 the apply thread), `s.wg.Wait()`, `s.r.stop()` (`raftNode.stop.spec`, with the stop's slot that
 `isServerRunC` carries, `srvStop.slot`), `Cleanup()` (the backend closed), and `close(done)`, which
-announces the image of member `γn.id`'s data directory `dd` at the request names `ρ`, escrowed for
+announces, at auth off (`srvStopImage`), the image of member `γn.id`'s data directory `dd` at the request names `ρ`, escrowed for
 the stop right's claim `c` (`srvDoneInv`).
 
 One spec (R2c-4, the R2b-2 review's F4; until then `spec`, whose callers never stopped the server,
@@ -132,7 +131,7 @@ abbrev EtcdServer.run.spec (lent : Option (SrvLent GF) := none)
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ⌜E.authMode = C.mode ∧ receiptBound GF ≤ 2 ^ 48⌝ ∗
       srvExpiryReady s E ρ ∗
-      isServerRunCL lent C s γ ci TM E ρ γr k0 Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop)
+      isServerRunCL lent C s γ ci TM E ρ γr k0 Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ iprop(goHold γg ∗ srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop)
         (srvDoneInvG (srvStopImgL IL lent ρ γn dd) c) (rnWalTokLM K γn (srvRAddr s))
         (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) qo CIPc HkSp TMt tag0 MirS Chan be TMht ∗ threadTok }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"run")) (Val #()))

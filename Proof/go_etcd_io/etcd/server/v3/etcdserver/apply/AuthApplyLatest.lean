@@ -192,6 +192,18 @@ instance authIsL_persistent (E : AEnv GF) (p : Loc) (L : List auth.AuthState →
     Persistent (authIsL E p L) := by
   unfold authIsL; infer_instance
 
+/-- **The apply thread's latest-state resource lends the hold on the auth store**, in every mode: the hold is part of
+it. -/
+theorem lendsHeld_latestResC (E : AEnv GF) (st : Loc) (γc : auth.AuthBkNames) :
+    lendsHeld E (auth.latestResC st E.authMode γc) := by
+  intro hs
+  unfold auth.latestResC
+  iintro ⟨HL, Hw⟩
+  iexists γc
+  iframe Hw
+  iintro Hw
+  iframe
+
 /-- `kvPostF` (with its `N`) with the outcome's property `X` (`authOutL` for the auth applier's methods); (auth-lease
 S2, Q5) with `kvPostF`'s lease class at the owner's item map of the state before the request; (S3a,
 Draft rev 5 §3a) with `kvPostF`'s lease exactness at the live set of `kvOwnAt`. -/
@@ -523,7 +535,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 abbrev apply.authApplierV3.Range.specL : Prop :=
   ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain) (inner : GoInterface) (p r : Loc) (rq : IRRModel)
     (o : OpFull) (log : mvcc.Log) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
-    (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState),
+    (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (_ : apply.lendsHeld E L),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.authIs E p inner ∗ apply.authIsL E p L ∗ apply.applierSpec E Ch c inner ∗
       apply.rangePre E (.auth E.authOn c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) info r rq o log ∗
@@ -542,7 +554,7 @@ abbrev apply.authApplierV3.DeleteRange.specL : Prop :=
   ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain) (inner : GoInterface) (p r : Loc) (rq : IRRModel)
     (o : OpFull) (log F : mvcc.Log) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
-    (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState),
+    (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (_ : apply.lendsHeld E L),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.authIs E p inner ∗ apply.authIsL E p L ∗ apply.applierSpec E Ch c inner ∗
       apply.deletePreW E Ch (.auth E.authOn c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) info r rq o log Pre Q Post
@@ -570,7 +582,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.authApplierV3.Range.wp_proofLatest :
     apply.authApplierV3.Range.specL (GF := GF) (hG := hG) := by
-  intro E Ch c inner p r rq o log info L hs
+  intro E Ch c inner p r rq o log info L hs hLh
   wp_start as ⟨#Hauth, #HauthL, #Hinner, Hpre, HL, Htt⟩
   iunfold apply.authIs at Hauth
   icases Hauth with ⟨#Happ, -, -, -⟩
@@ -640,12 +652,18 @@ theorem apply.authApplierV3.Range.wp_proofLatest :
   ihave #Hrc := apply.reqClass_range E.authMode info rq o Hk.1 Hk.2.1 $$ Hrc'
   iunfold apply.chainResAny at Hres
   icases Hres with ⟨%info', Hres⟩
-  wp_apply HRangeI $$ %r %rq %o %log %info' [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
+  icases hLh hs $$ HL with ⟨%γh, Hh, HLb⟩
+  ihave Htt : apply.applyTokC E γh $$ [Htt Hh]
+  · iunfold apply.applyTokC; iframe
+  wp_apply HRangeI $$ %r %rq %o %log %info' %γh [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
   · iframe Htt
     iunfold apply.rangePre
     iframe
     iframe #
     ipureintro; exact Hk
+  iunfold apply.applyTokC at Htt
+  icases Htt with ⟨Htt, Hh⟩
+  ihave HL := HLb $$ Hh
   iapply HΦ
   iframe HL Htt
   isplitr [Htrc]
@@ -670,7 +688,7 @@ theorem apply.authApplierV3.Range.wp_proofLatest :
 
 theorem apply.authApplierV3.DeleteRange.wp_proofLatest :
     apply.authApplierV3.DeleteRange.specL (GF := GF) (hG := hG) := by
-  intro E Ch c inner p r rq o log F Pre Q Post info L hs
+  intro E Ch c inner p r rq o log F Pre Q Post info L hs hLh
   wp_start as ⟨#Hauth, #HauthL, #Hinner, Hpre, #HF, HL, Htt⟩
   iunfold apply.authIs at Hauth
   icases Hauth with ⟨#Happ, -, -, -⟩
@@ -759,7 +777,10 @@ theorem apply.authApplierV3.DeleteRange.wp_proofLatest :
     iunfold apply.chainResAny at Hres
     icases Hres with ⟨%info', Hres⟩
     ihave Hkv := apply.mPreRestK_authP _ _ _ _ _ _ _ _ _ hXp $$ Hkv
-    wp_apply HDelI $$ %r %rq %o %log %F %Pre %Q %Post %info' [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
+    icases hLh hs $$ HL with ⟨%γh, Hh, HLb⟩
+    ihave Htt : apply.applyTokC E γh $$ [Htt Hh]
+    · iunfold apply.applyTokC; iframe
+    wp_apply HDelI $$ %r %rq %o %log %F %Pre %Q %Post %info' %γh [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
     · iframe Htt
       iunfold apply.deletePre
       iframe #
@@ -770,6 +791,9 @@ theorem apply.authApplierV3.DeleteRange.wp_proofLatest :
         iframe
       iexists Tw; ipureintro
       exact Hwt (apply.pass_exists c rq log _ (apply.backendStep_exists_delete rq log o Hk.1 Hk.2.1) hXp)
+    iunfold apply.applyTokC at Htt
+    icases Htt with ⟨Htt, Hh⟩
+    ihave HL := HLb $$ Hh
     iapply HΦ
     iframe HL Htt
     isplitr [Htrc]
@@ -839,7 +863,10 @@ theorem apply.authApplierV3.DeleteRange.wp_proofLatest :
   iunfold apply.chainResAny at Hres
   icases Hres with ⟨%info', Hres⟩
   ihave Hkv := apply.mPreRestK_authP _ _ _ _ _ _ _ _ _ hXp $$ Hkv
-  wp_apply HDelI $$ %r %rq %o %log %F %Pre %Q %Post %info' [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
+  icases hLh hs $$ HL with ⟨%γh, Hh, HLb⟩
+  ihave Htt : apply.applyTokC E γh $$ [Htt Hh]
+  · iunfold apply.applyTokC; iframe
+  wp_apply HDelI $$ %r %rq %o %log %F %Pre %Q %Post %info' %γh [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
   · iframe Htt
     iunfold apply.deletePre
     iframe #
@@ -850,6 +877,9 @@ theorem apply.authApplierV3.DeleteRange.wp_proofLatest :
       iframe
     iexists Tw; ipureintro
     exact Hwt (apply.pass_exists c rq log _ (apply.backendStep_exists_delete rq log o Hk.1 Hk.2.1) hXp)
+  iunfold apply.applyTokC at Htt
+  icases Htt with ⟨Htt, Hh⟩
+  ihave HL := HLb $$ Hh
   iapply HΦ
   iframe HL Htt
   isplitr [Htrc]

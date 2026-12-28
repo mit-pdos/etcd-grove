@@ -279,14 +279,8 @@ theorem mvccApi_excl_law_holds : excl.law (GF := GF) :=
 theorem mvccApi_mvccReaders_split_law_holds : mvccReaders_split.law (GF := GF) :=
   mvccReaders_split.law_holds
 
-theorem mvccApi_mvccRevTok_persistent_law_holds : mvccRevTok_persistent.law (GF := GF) :=
-  mvccRevTok_persistent.law_holds
-
-theorem mvccApi_mvccRevLent_excl_law_holds : mvccRevLent_excl.law (GF := GF) :=
-  mvccRevLent_excl.law_holds
-
-theorem mvccApi_mvccRevTok_of_law_holds : mvccRevTok_of.law (GF := GF) :=
-  mvccRevTok_of.law_holds
+theorem mvccApi_mvccRevSlots_split_law_holds : mvccRevSlots_split.law (GF := GF) :=
+  mvccRevSlots_split.law_holds
 
 theorem mvccApi_mvccClosed_rest_law_holds : mvccClosed_rest.law (GF := GF) :=
   mvccClosed_rest.law_holds
@@ -461,9 +455,7 @@ set_option pp.fullNames true
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_wsChan_recv_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_excl_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccReaders_split_law_holds
-#print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccRevTok_persistent_law_holds
-#print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccRevLent_excl_law_holds
-#print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccRevTok_of_law_holds
+#print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccRevSlots_split_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccClosed_rest_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccStorageFor_rest_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_watchableStore_Read_wp_api

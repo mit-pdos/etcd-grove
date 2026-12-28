@@ -780,7 +780,9 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                                  "Proof.fmt.ErrorfStrs", "Proof.io.fs.FileMode__String"],
                  "--embed": ["Proof.net.http.Axioms", "Proof.net.url.Results", "Net.Proof.net.SplitHostPortLinked",
                              "Perennial.Proof.fmt.Link", "Perennial.Proof.sort.Link", "Perennial.Proof.strings.Link",
-                             "Perennial.Proof.sync.Link", "Proof.go_etcd_io.etcd.pkg.v3.flags.Link"],
+                             "Perennial.Proof.sync.Link", "Proof.go_etcd_io.etcd.pkg.v3.flags.Link",
+                             # (#102 item 6) the server's `StoppingNotify` (`errHandler`, an `=` callee)
+                             "Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__StoppingNotify"],
                  "--deployment": ["Perennial.Proof.strings.Link", "Perennial.Proof.sort.Link",
                                   "Perennial.Proof.crypto.sha1.Link", "Proof.net.http.Axioms",
                                   "Proof.fmt.ErrorfStrs", "Proof.io.fs.FileMode__String"],
@@ -946,6 +948,10 @@ EXTRA_IMPORTS["--server"] += ["Net.Proof.models_lab.pbtext.Linked"]
 # and the text methods of etcd's messages, linked (the stringers the expensive-request warnings log through)
 for _m in ["--txn", "--apply"]:
     EXTRA_IMPORTS[_m] += ["Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbText.Linked"]
+# (axioms, 2026-12-28) `redactToken`'s `=` callee
+EXTRA_IMPORTS["--server"] += ["Proof.encoding.hex.Link"]
+# (2026-12-28) `netutil.normalizeHost`'s `strings.Trim`, `net.ParseIP`, `IP.To4` and `IP.String`
+EXTRA_IMPORTS["--server"] += ["Perennial.Proof.strings.Link", "Net.Proof.net.ParseIPLinked", "Net.Proof.net.IPStringLinked"]
 # The lessor reads time through the linked clock primitives.
 EXTRA_IMPORTS["--server"] += ["Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim"]
 # (S5 stage B, 2026-12-06) `math/bits.Mul64` (Perennial's, an `=` callee) and `Div64` (proved here, 2026-12-07:

@@ -124,7 +124,7 @@ func AwaitCluster(eps []string) bool {
 
 // Main runs w with no observer of its set-up (MainReady).
 func Main(w deployment.Workload, eps []string, nodes []string) Result {
-	return MainReady(w, eps, nodes, nil, func() {})
+	return MainReady(w, eps, nodes, nil, nil, func() {})
 }
 
 // hasSetUp says whether a workload of kind k has a set-up: steps before its checks whose unknown
@@ -138,8 +138,8 @@ func hasSetUp(k deployment.Kind) bool {
 
 // MainReady runs w against the members' client endpoints eps (in the members' order: the workloads
 // that pick a member use eps[i mod len(eps)]), with its client machines nodes (deployment.NodeCount(w) of
-// them: nodes.go) and the members' health addresses heps (in the members' order; read by the health
-// workload only). A failed check is a panic inside the workload.
+// them: nodes.go) and the members' health addresses heps and whether
+// each may stop gracefully, stops (in the members' order; read by the health workload only). A failed check is a panic inside the workload.
 //
 // ready is called once the workload's set-up is done (at once for a workload with none), or not at
 // all if the workload ends before: the test may hold its faults until then (examples/etcd/dist (its
@@ -149,7 +149,7 @@ func hasSetUp(k deployment.Kind) bool {
 // Result that is not Checked). Waiting until the members serve clients and the client machines
 // listen is the harness's (examples/etcd/dist's Cluster.Run, before it starts the orchestrators),
 // not the program's.
-func MainReady(w deployment.Workload, eps []string, nodes []string, heps []string, ready func()) Result {
+func MainReady(w deployment.Workload, eps []string, nodes []string, heps []string, stops []bool, ready func()) Result {
 	if len(eps) == 0 {
 		return ended("no endpoint")
 	}
@@ -197,7 +197,7 @@ func MainReady(w deployment.Workload, eps []string, nodes []string, heps []strin
 	case deployment.Mirror:
 		return RunMirror(eps)
 	case deployment.Health:
-		return RunHealth(eps, heps, w.Clients, w.Ops)
+		return RunHealth(eps, heps, stops, w.Clients, w.Ops)
 	case deployment.STM:
 		return RunSTM(eps, w.Clients, w.Ops)
 	case deployment.Leasing:
@@ -220,7 +220,7 @@ func MainDeployment(d deployment.Deployment, j int, ready func()) Result {
 	if j < 0 || j >= len(d.Workloads) {
 		return ended("no such workload")
 	}
-	return MainReady(d.Workloads[j], d.Endpoints(), d.Nodes[j], d.HealthEndpoints(), ready)
+	return MainReady(d.Workloads[j], d.Endpoints(), d.Nodes[j], d.HealthEndpoints(), d.Stops(), ready)
 }
 
 // Orchestrator is workload j's orchestrator machine of the deployment d, as etcd_safe states it (Lean:

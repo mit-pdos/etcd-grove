@@ -53,7 +53,7 @@ theorem embed.checkBindURLs.wp_proof
     wp_apply hSplit h pt hfree
     rw [decide_eq_false (embed.ipv4Host_ne_localhost hne)]
     wp_auto
-    wp_apply hParseIP h hne $$ [$Hpkg] as %ip %hip
+    wp_apply hParseIP h hne $$ [$Hpkg] as %ip %b ⟨-, %hip, -⟩
     rw [decide_eq_false hip]
     wp_auto
     wp_for_post

@@ -78,7 +78,9 @@ def passwordChecked (M : AuthMode) (username : GoString) (rev : w64) (err : GoIn
   iprop((⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ authErrOf e err) ∨
     (⌜err = GoInterface.nil⌝ ∗ enabledVerdict M true ∗
     ∃ v : BkView, authViewSnap M v ∗
-      ⌜uint.nat rev = v.atAuth.revision ∧ (v.atUsers.users.lookup username).isSome⌝))
+      ⌜uint.nat rev = v.atAuth.revision ∧ (v.atUsers.users.lookup username).isSome⌝) ∨
+    -- (#102 item 6, 2026-12-22) or the store is closed (the server has stopped): no user read
+    authStopped M err)
 
 /-- A user message's `Name` (read-only) holds `n`: what `UserList` reads of `GetAllUsers`'s
 messages. -/
@@ -141,6 +143,52 @@ theorem authErrOf_apart (e e' : auth.AuthErr) (m m' : GoString)
   injection Heq2 with Heq2
   ipureintro
   exact Hne (by rw [Heq1, Heq2, Hij])
+
+/-- **The closed store's `ErrStopped` is not `ErrAuthNotEnabled`**: the two variables hold errors of
+different messages. -/
+theorem auth.authStopped_notEnabled (M : auth.AuthMode) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      auth.authStopped M err -∗ auth.authErrOf .authNotEnabled err -∗ False := by
+  iintro #Hpkg #H1 #H2
+  ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HVC, -⟩
+  ihave #Hc1 := EtcdGrove.errVarCells_mem (X := auth.AuthErr.var .authNotEnabled)
+    (m := go!"auth: authentication is not enabled")
+    (by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs]) $$ HVC
+  ihave #Perr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
+  ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Perr
+  icases Hei with ⟨-, -, #HEC⟩
+  ihave #Hc2 := EtcdGrove.errVarCells_mem (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped)
+    (m := go!"etcdserver: server stopped")
+    (by simp [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs]) $$ HEC
+  ihave #Hap := EtcdGrove.errVarApart_of _ _ _ _ (by decide) $$ Hc1 Hc2
+  iunfold EtcdGrove.errVarApart at Hap
+  icases Hap with ⟨%e1, %e2, #Hg1, #Hg2, %Hne⟩
+  iunfold auth.authErrOf at H2
+  icases H2 with ⟨%ei, #Hei, %Hei'⟩
+  iunfold auth.authStopped at H1
+  icases H1 with ⟨⟨%ej, #Hej, %Hej'⟩, -⟩
+  icombine Hg1 Hei gives %Heq1
+  icombine Hg2 Hej gives %Heq2
+  subst Hei'
+  injection Hej' with Hij
+  injection Heq1 with Heq1
+  injection Heq2 with Heq2
+  ipureintro
+  exact Hne (by rw [Heq1, Heq2, Hij])
+
+/-- `ErrStopped` says nothing about auth being off. -/
+theorem auth.notEnabled_of_stopped (M : auth.AuthMode) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      auth.authStopped M err -∗ auth.notEnabled M err := by
+  iintro #Hpkg #Hs
+  unfold auth.notEnabled
+  iintro !> #Hne
+  iexfalso
+  iapply (auth.authStopped_notEnabled M err) $$ Hpkg Hs Hne
 
 /-- **An auth error of another message says nothing about auth being off**: it is not
 `ErrAuthNotEnabled` (`authErrOf_apart`), so `notEnabled` holds of it in every mode. -/
