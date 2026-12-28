@@ -89,11 +89,23 @@ theorem pbMoveLeaderRespC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbMoveLeaderRespC_codecOk_linked
     pbMoveLeaderRespC_ownedOk_linked (fun _ => trivial)
 
+open models_lab.pbcodec in
+theorem MoveLeaderResponse.wp_PbModelAppendExact : MoveLeaderResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  MoveLeaderResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp ResponseHeader.wp_PbModelSize
+    ResponseHeader.wp_PbModelAppend
+
+/-- **`etcdserverpb.MoveLeaderResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbMoveLeaderRespC_exactOk_linked : PbExactOk (pbMoveLeaderRespC (GF := GF)) pbMoveLeaderRespO
+    (fun c => (pbMoveLeaderRespC (GF := GF)).data.marshals ((pbMoveLeaderRespC (GF := GF)).data.modelOf c)) :=
+  pbMoveLeaderRespC_exactOk MoveLeaderResponse.wp_PbModelSize MoveLeaderResponse.wp_PbModelSizeOwned MoveLeaderResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbMoveLeaderRespC_codecOk_linked
 #print axioms pbMoveLeaderRespC_ownedOk_linked
+#print axioms pbMoveLeaderRespC_exactOk_linked
 #print axioms pbMoveLeaderRespC_marshalFailOk_linked
 
 end EtcdGrove

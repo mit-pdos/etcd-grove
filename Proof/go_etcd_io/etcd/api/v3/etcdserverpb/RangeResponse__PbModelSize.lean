@@ -266,7 +266,7 @@ theorem RangeResponse.PbModelSize.wp_proof
     isplitr
     · ipureintro
       intro hsz
-      obtain ⟨hsc, -⟩ := Hfsc (hcf rfl)
+      obtain ⟨hsc, -⟩ := Hfsc (hcf rfl hsz)
       subst hsc
       unfold cacheStore at Hif ⊢
       split
@@ -314,9 +314,10 @@ theorem RangeResponse.PbModelSize.wp_proof
       refine ⟨by omega, ?_⟩
       intro hb
       subst hrc
+      try have hfr' := hcf rfl hb
       first
         | exact rangeResp_pre0 u ks mo x
-        | exact rangeResp_preH _ u ks mo x k1 (Hk1 (by first | exact Or.inl rfl | exact Or.inr (hcf rfl))
+        | exact rangeResp_preH _ u ks mo x k1 (Hk1 (by first | exact Or.inl rfl | exact Or.inr hfr')
             (by rw [rangeRespSize_eq] at hb; simp [rangeRespPre, EtcdPb.optLenSize] at hb; omega)) hb
     wp_for HI
     by_cases hj : j < ks.length
@@ -354,11 +355,13 @@ theorem RangeResponse.PbModelSize.wp_proof
         iintro %h
         first
           | (iapply Hkwf; ipureintro; first | exact ⟨rfl, hkb h.2⟩ | exact ⟨trivial, hkb h.2⟩ | exact hkb h.2)
-          | (have hfr := hcf rfl; subst hfr; simp only [↓reduceIte]; iexact Hxf)
+          | (have hfr := hcf rfl (by rw [← hrc]; exact h.2); subst hfr; simp only [↓reduceIte]; iexact Hxf)
       ipureintro
       refine ⟨hj, ?_⟩
+      intro hT
+      try have hfr' := hcf rfl (by rw [← hrc]; exact hT)
       exact rangeResp_loopStep rc j en hen' nv kw Hn
-        (fun hb => by first | exact Hkw (Or.inl rfl) hb | exact Hkw (Or.inr (hcf rfl)) hb | exact Hkw trivial hb | exact Hkw hb)
+        (fun hb => by first | exact Hkw (Or.inl rfl) hb | exact Hkw (Or.inr hfr') hb | exact Hkw trivial hb | exact Hkw hb) hT
     · have hc := rangeIdx_end j ss.len Hsl.2 (by omega) (by omega)
       simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
       have hft : (#false : val) ≠ #true := fun h => absurd (GoGlobalContext.intoVal_inj_bool h) (by decide)

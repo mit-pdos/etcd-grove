@@ -40,6 +40,24 @@ abbrev RequestOp.PbModelAppend.spec : Prop :=
       l.[etcdserverpb.RequestOp, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ reqOpEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
 
+/-- **At every size, on size caches just written** (`reqOpUFresh`, `true` only under it; the freshness form of `PbExactOk`): if
+`nil` comes back, the encoding was appended. A sub-message's length prefix is compared with what follows it, so a wrapped
+size is an error. -/
+abbrev RequestOp.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (iv : GoInterface) (us : GoSlice) (c : ReqOpC) (b : GoSlice) (bs : List w8) (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[etcdserverpb.RequestOp, go!"Request"] ↦{dq} iv ∗ reqOpURo iv c.req ∗
+      (if cached then reqOpUFresh iv c.req else True) ∗
+      l.[etcdserverpb.RequestOp, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.RequestOp.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[etcdserverpb.RequestOp, go!"Request"] ↦{dq} iv ∗
+      l.[etcdserverpb.RequestOp, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ reqOpEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1)) }}
+
 end spec
 
 end EtcdGrove

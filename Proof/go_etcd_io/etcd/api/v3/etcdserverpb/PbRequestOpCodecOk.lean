@@ -96,7 +96,7 @@ theorem pbReqOpC_codecOk
     · ipureintro; exact Hn
     · iintro %h
       iapply Hfr
-      ipureintro; first | exact ⟨rfl, h⟩ | exact h
+      ipureintro; first | rfl | trivial
   -- PbModelIsInit()
   · intro l (c : ReqOpC)
     wp_start_folded as #Hro
@@ -234,7 +234,7 @@ theorem pbReqOpC_ownedOk
     unfold reqOpOwnFresh
     iexists iv
     iframe Hown
-    iapply Hsf; ipureintro; exact hsz
+    iexact Hsf
   -- PbModelSize(true) on a fresh owned message
   · intro l (c : ReqOpC) hsz
     wp_start_folded as Hown
@@ -243,7 +243,7 @@ theorem pbReqOpC_ownedOk
     iunfold reqOpOwnFresh at Hown
     icases Hown with ⟨%iv, Hown, #Hsf⟩
     wp_apply (wp_SizeOwned l c _ iv true) $$ [$Hat $Hown] as %n ⟨%sc', Hown, %Hn, -⟩
-    · simp only [↓reduceIte]; iframe Hsf; try (ipureintro; rfl)
+    · simp only [↓reduceIte]; iframe Hsf; try (ipureintro; intro _; first | rfl | trivial)
     obtain ⟨Hn', Hsc⟩ := Hn hsz
     subst Hsc
     iapply HΦ

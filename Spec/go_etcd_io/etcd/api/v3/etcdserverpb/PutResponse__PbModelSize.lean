@@ -33,7 +33,7 @@ variable [sem : go.Semantics]
 
 /-- See the file header. -/
 abbrev PutResponse.PbModelSize.spec : Prop :=
-  ∀ (l : Loc) (c : PutRespC) (cached fr : Bool), (cached = true → fr = true) →
+  ∀ (l : Loc) (c : PutRespC) (cached fr : Bool), (cached = true → putRespSize c < 2 ^ 63 → fr = true) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ putRespRoC (GF := GF) l c ∗
       (if fr then putRespFresh l c else True) }}
     (App (Val (l @!! go.GoType.PointerType etcdserverpb.PutResponse.ty @!! go!"PbModelSize"))

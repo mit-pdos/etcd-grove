@@ -16,11 +16,11 @@ axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.Server.Serve.wp_proof 9482986432620887659
+axiom grpc.Server.Serve.wp_proof 8219181705180776360
 axiom grpcCliPI_first 11620080029518815930
 axiom grpc_prometheus.NewServerMetrics.implOk 17708830328999196720
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 13818630062009121032
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 10715318335345546564
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 2063599359992739359
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 13504044768088871097
 axiom http.ClientGet_implOk 18444156862348193596
 axiom http.CloseIdleConnections_implOk 2015631135285141055

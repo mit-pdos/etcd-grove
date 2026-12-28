@@ -248,10 +248,6 @@ end defs
 
 /-! ### `DeleteRangeResponse` (its header, `Deleted` and `PrevKvs`) -/
 
-/-- **The encodings of a `*pb.DeleteRangeResponse` holding `m`** (heap-free). -/
-def delRespRepEnc : DelRespM → List w8 → Prop :=
-  wireEncRel delRespToM (fun c => delRangeRespUfValid c ∧ c.header.isSome = true) delRangeRespEnc
-
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -373,8 +369,9 @@ theorem pbDeleteRangeResponseU_codecAt (hfz : delRangeRespFreezeLaw (GF := GF)) 
     have hcc : c' = c := huniq c' trivial ((pbDelRangeRespC_ufValid c').2 hu') heq.symm
     have hs : c.header.isSome = true := by rw [← hcc]; exact hs'
     have hfz' : delRangeRespOwnC l c ⊢ |={⊤}=> delRangeRespRoC (GF := GF) l c := hfz l c
-    change delRangeRespOwnC l c ⊢ |={⊤}=> iprop(delRespMsgU l (delRespToM c) ∗ True)
+    change delRangeRespDecC l c ⊢ |={⊤}=> iprop(delRespMsgU l (delRespToM c) ∗ True)
     iintro H
+    imod (delRangeRespDecC_own l c ⊤) $$ H with H
     ihave Hr := hfz' $$ H
     imod Hr with Hr
     imodintro
@@ -389,11 +386,6 @@ theorem pbDeleteRangeResponseU_codecAt (hfz : delRangeRespFreezeLaw (GF := GF)) 
 end defs
 
 /-! ### `CompactionResponse` (its header only) -/
-
-/-- **The encodings of a `*pb.CompactionResponse` holding `m`** (heap-free): `compactRespEnc` of a content whose model is
-`m`, with valid unknown fields and a header. -/
-def compactRespRepEnc : CompactRespM → List w8 → Prop :=
-  wireEncRel compactRespToM (fun c => compactRespUfValid c ∧ c.header.isSome = true) compactRespEnc
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]

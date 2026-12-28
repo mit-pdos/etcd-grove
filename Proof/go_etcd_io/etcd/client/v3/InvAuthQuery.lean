@@ -16,6 +16,7 @@ frozen view are the descriptor-backed protobuf instances' (`etcdserverpb/PbAuth*
 -/
 module
 
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RepEncM
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthAdmin
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserGetRequest
@@ -249,6 +250,7 @@ def pbAuthUserGetResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthUserGetResponse.ty
   M := AuthUserGetRespC
   tree := authUserGetRespTree
+  enc := some authUserGetRepEncM
   send := authUserGetRespRoC
   recv := authUserGetRespRd
   recv_persistent _ _ := inferInstance
@@ -261,6 +263,7 @@ def pbAuthUserListResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthUserListResponse.ty
   M := AuthUserListRespC
   tree := authUserListRespTree
+  enc := some authUserListRepEncM
   send := authUserListRespRoC
   recv := authUserListRespRd
   recv_persistent _ _ := inferInstance
@@ -273,6 +276,7 @@ def pbAuthRoleGetResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthRoleGetResponse.ty
   M := AuthRoleGetRespC
   tree := authRoleGetRespTree
+  enc := some authRoleGetRepEncM
   send := authRoleGetRespRoC
   recv := authRoleGetRespRd
   recv_persistent _ _ := inferInstance
@@ -285,6 +289,7 @@ def pbAuthRoleListResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthRoleListResponse.ty
   M := AuthRoleListRespC
   tree := authRoleListRespTree
+  enc := some authRoleListRepEncM
   send := authRoleListRespRoC
   recv := authRoleListRespRd
   recv_persistent _ _ := inferInstance
@@ -297,6 +302,7 @@ def pbAuthStatusResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthStatusResponse.ty
   M := AuthStatusRespC
   tree := authStatusRespTree
+  enc := some authStatusRepEncM
   send := authStatusRespRoC
   recv := authStatusRespRd
   recv_persistent _ _ := inferInstance
