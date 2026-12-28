@@ -46,9 +46,17 @@ def urlShown (u : _root_.Perennial.net.url.URL) : Prop :=
 
 /-- The URL `GetClient` makes of the record `r`: `scheme://target:port`. -/
 def clientURL (scheme : GoString) (r : _root_.Perennial.net.SRV) : _root_.Perennial.net.url.URL :=
-  { (zero_val _root_.Perennial.net.url.URL) with
-    Scheme' := scheme
-    Host' := _root_.Perennial.net.joinHostPortF r.Target' (_root_.Perennial.fmt.decimal (uint.Z r.Port')) }
+  { Scheme' := scheme
+    Opaque' := []
+    User' := null
+    Host' := _root_.Perennial.net.joinHostPortF r.Target' (_root_.Perennial.fmt.decimal (uint.Z r.Port'))
+    Path' := []
+    Fragment' := []
+    RawQuery' := []
+    RawPath' := []
+    RawFragment' := []
+    ForceQuery' := false
+    OmitHost' := false }
 
 end defs
 end srv
