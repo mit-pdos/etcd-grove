@@ -138,20 +138,18 @@ Perennial translates `strings.ContainsRune` and has no spec of it. semver's `con
   `internal/sync`/`sync` Base; make `iFrame` see through `named` for existentials (a `Frame` instance for
   `named s (∃ x, Φ x)`). Status: not proposed yet.
 
-### `net` and `net/netip` with their bodies: retires `netutil.normalizeHost.wp_proof` (2026-12-12, m1-adv, coordinator-E #92)
+### `strings.Trim` is names only; a slice-to-array conversion has no rule (2026-12-28, `netutil.normalizeHost`)
 
-- **Gap.** Perennial translates neither `net` (`SplitHostPort`, `ParseIP`, `IP.To4`, `IP.String`) nor `net/netip`
-  (`ParseAddr`'s IPv4 path, `Addr.String`) with bodies, so etcd's `netutil.normalizeHost`
-  (`pkg/netutil/host_normalize.go:31-50`; no DNS) cannot be proved over the real code.
-- **Needed by.** `advertiseMatchesCluster` (`config.advOk`, I-B) through `URLStringsEqual`, `urlsEqual`,
-  `urlsHostNormalizedEqual`.
-- **Workaround here.** The trust-boundary axiom `netutil.normalizeHost.wp_proof`
-  (`Proof/go_etcd_io/etcd/pkg/v3/netutil/normalizeHost.lean`), narrowed to canonical dotted-IPv4 `host:port`
-  (`netutil.ipv4HostPort`, `HostDefs.lean`; ledger 2026-12-12 "adv: `netutil.normalizeHost`'s axiom narrowed");
-  evidence: go1.27.3, 3,000,023 hosts, no counterexample.
-- **Proposed change.** Translate those functions of `net` and `netip` with their bodies in Perennial (with their
-  helpers: `netip.parseIPv4Fields`, `IP.String`'s dotted-decimal path), give them specs on the IPv4 path, and prove
-  `normalizeHost` here over them; the axiom then goes. Status: not proposed yet.
+(Replaces the entry "`net` and `net/netip` with their bodies" of 2026-12-12: both are translated here since, and `netutil.normalizeHost` is proved over them.)
+
+- **`strings.Trim`.** `normalizeHost` calls `strings.Trim(host, "[]")`; `Perennial/Code/strings.toml` did not list `Trim`.
+  **Landed** (2026-12-28, perennial#782, Perennial `0ebe4e17c`; this repository's pin): `Trim`, `TrimRight`, `trimRightByte`, `trimRightASCII`,
+  `trimRightUnicode` with their bodies, and `strings.Trim.spec` (`Trim s cutset` is `strings.trim s cutset` for an ASCII
+  `cutset`; the same for `TrimRight`). Nothing trusted. `netutil.normalizeHost`'s proof takes the spec.
+- **`[N]T(s)`.** Perennial's semantics has no rule for the conversion of a slice to an array (Go 1.20), so `netip.AddrFromSlice`
+  (`net.IP.String`) is stuck. **Workaround here.** A Go model of `AddrFromSlice`, `models/net/netip/model.go`: the same code with the array
+  written as a literal of the slice's elements. **Proposed change.** A rule: panic if `len(s) < N`, else load the first `N` elements into an
+  array value; the model then goes. Not started.
 
 ### A sum over a duplicate-free sublist (2026-12-09, #90 C′ step 2)
 
