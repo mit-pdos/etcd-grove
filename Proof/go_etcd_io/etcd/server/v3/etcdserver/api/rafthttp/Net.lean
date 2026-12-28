@@ -40,6 +40,7 @@ public import Perennial.Ghost.GhostVar
 public import Perennial.Ghost.DGhostVar
 public import Perennial.GooseLang.NotCrashed
 public import Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.SnapSlot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Defs
 public import Spec.os.OpenFileTruncS
 public import Proof.net.http.Boundary
@@ -261,15 +262,22 @@ index not in `M` has the receiver's removal fact `Rm i` (`ReleaseSnapDBs` removi
 `Rm i` and, the file pending, adds its index to `E`: a removal is not durable before a sync of the
 directory, so a crash may bring the file back, which `Rm i` then covers; `nonissues/
 etcd-snapdb-removed-before-dirsync.md`); the names of the indices in neither, free in every crash
-(`backend.fileFreeDur`), one claim each (`F`, exactly those indices). -/
-@[no_expose] def snapDirBody (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) : IProp GF :=
-  iprop(∃ (M : GMap w64 backend.Data) (E F : GMap w64 Unit),
-    ghostMapAuth γd 1 E ∗ ⌜∀ i, F.lookup i ≠ none ↔ (E.lookup i = none ∧ M.lookup i = none)⌝ ∗
+(`backend.fileFreeDur`), one claim each (`F`, exactly those indices). (2026-12-28) A saved index not in `M` is taken
+(`T`, the ghost map `γt`: its slot held or moved, `takenSlot`) or gone (`G`, `takenGone`, with the removal fact), not
+both; either way the directory keeps a claim on the name (`SnapSlot.lean`). Until then it kept only `Rm i`, which a
+taker had to make at the take, before Go's directory stopped listing the file. -/
+@[no_expose] def snapDirBody (sd : GoString) (γd γt : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : SnapRel GF) : IProp GF :=
+  iprop(∃ (M : GMap w64 backend.Data) (E F G : GMap w64 Unit) (T : GMap w64 TakeSt),
+    ghostMapAuth γd 1 E ∗ ghostMapAuth γt 1 T ∗
+    ⌜∀ i, F.lookup i ≠ none ↔ (E.lookup i = none ∧ M.lookup i = none)⌝ ∗
+    ⌜∀ i, (T.lookup i ≠ none ∨ G.lookup i ≠ none) ↔ (E.lookup i ≠ none ∧ M.lookup i = none)⌝ ∗
+    ⌜∀ i, T.lookup i ≠ none → G.lookup i = none⌝ ∗
     ([∗map] i ↦ D ∈ M, snapFileAt sd E i D ∗ □ img i D) ∗
     ([∗map] i ↦ _x ∈ F, backend.fileFreeDur (snap.snapDBPath sd i)) ∗
-    □ (∀ i, ⌜E.lookup i ≠ none⌝ → snapSaved γd i) ∗
-    □ (∀ i, ⌜E.lookup i ≠ none ∧ M.lookup i = none⌝ → Rm i))
+    ([∗map] i ↦ st ∈ T, takenSlot sd img Rm i st) ∗
+    ([∗map] i ↦ _x ∈ G, takenGone sd Rm i) ∗
+    □ (∀ i, ⌜E.lookup i ≠ none⌝ → snapSaved γd i))
 
 /-- **A restart's prefix is done** (persistent; F1 option 2, 2026-12-04, #50 7422122844, approved by
 coordinator-E 7420468359 and etcd-grove-03 7422252074): the ghost name `γl`'s token discarded. While a restart's
@@ -412,13 +420,13 @@ during the prefix is a crash (`snapDir_crash.law` ignores the arm and allocates 
 (`snapDirShare`), and at `some (J, h)` in the pinned one. A graceful restart's prefix, having collected every share,
 pins the directory again (`snapDirG_pin`, `SnapDirRepin.lean`), putting the defragmentation's names back into the claim.
 The open arm keeps the leftover probe file (`snapTouchOwn`), which the prefix's `TouchDirAll` needs. -/
-@[no_expose] def snapDirInvK (sd : GoString) (γd γk γl γh : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) : IProp GF :=
+@[no_expose] def snapDirInvK (sd : GoString) (γd γt γk γl γh : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : SnapRel GF) : IProp GF :=
   iprop((∃ (J : Fs.Ino) (h : Fs.NamesH),
       (snap.snapDirOwnAt (snap.snapDBPath sd) J h ∗ ghostVar γh (1 : Qp).half (some (J, h) : SnapPinSt)) ∨
       (snap.snapDirOwnAtC (snap.snapDBPath sd) J h ∗ snapDirOpen γl ∗
         ghostVar γh (1 : Qp).half (none : SnapPinSt) ∗ snapTouchOwn h)) ∗
-    (snapDirBody sd γd img Rm ∨ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token γk))
+    (snapDirBody sd γd γt img Rm ∨ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token γk))
 
 omit sem in
 /-- Opening the snapshot directory's invariant with all of `snapDirN` (its namespace is `snapDirNh γh`). -/
@@ -445,20 +453,20 @@ apply thread's). (F1 option 2, 2026-12-04, #50 7422122844) With the prefix's end
 (2026-12-28) At the pin's ghost name `γh`, which a writer's share is at (`snapDirShare γh q`); the handle alone does not
 exclude a graceful restart's prefix, a share does. -/
 def snapDirInvG (sd : GoString) (γd γh : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) : IProp GF :=
-  iprop(∃ γk γl : GName, inv (snapDirNh γh) (snapDirInvK sd γd γk γl γh img Rm) ∗ snapDirOpen γl)
+    (Rm : SnapRel GF) : IProp GF :=
+  iprop(∃ γt γk γl : GName, inv (snapDirNh γh) (snapDirInvK sd γd γt γk γl γh img Rm) ∗ snapDirOpen γl)
 
 instance snapDirInvG_persistent (sd : GoString) (γd γh : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) : Persistent (snapDirInvG (GF := GF) sd γd γh img Rm) := by
+    (Rm : SnapRel GF) : Persistent (snapDirInvG (GF := GF) sd γd γh img Rm) := by
   unfold snapDirInvG; infer_instance
 
 /-- `snapDirInvG` at some pin name: what a holder that writes nothing in the directory needs. -/
 def snapDirInvH (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) : IProp GF :=
+    (Rm : SnapRel GF) : IProp GF :=
   iprop(∃ γh : GName, snapDirInvG sd γd γh img Rm)
 
 instance snapDirInvH_persistent (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) : Persistent (snapDirInvH (GF := GF) sd γd img Rm) := by
+    (Rm : SnapRel GF) : Persistent (snapDirInvH (GF := GF) sd γd img Rm) := by
   unfold snapDirInvH; infer_instance
 
 /-- **The snapshot directory's invariant, bare** (persistent; F1 option 2, 2026-12-04, #50 7422122844): the handle
@@ -466,11 +474,11 @@ without the prefix's end, what the restart chain has before its prefix has clean
 law's input, `recoverSnapshot`'s, the restart backend's): it lets its holder take a file (`snapDir_take`), not step
 the claim. -/
 def snapDirInvB (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) : IProp GF :=
-  iprop(∃ γk γl γh : GName, inv (snapDirNh γh) (snapDirInvK sd γd γk γl γh img Rm))
+    (Rm : SnapRel GF) : IProp GF :=
+  iprop(∃ γt γk γl γh : GName, inv (snapDirNh γh) (snapDirInvK sd γd γt γk γl γh img Rm))
 
 instance snapDirInvB_persistent (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) : Persistent (snapDirInvB (GF := GF) sd γd img Rm) := by
+    (Rm : SnapRel GF) : Persistent (snapDirInvB (GF := GF) sd γd img Rm) := by
   unfold snapDirInvB; infer_instance
 
 /-- (row 6b-2) The namespace of the defragmentation names' crash home (codex-1's `tmpGate`/`tmpRow` invariant;
@@ -534,52 +542,52 @@ The capability `C` is thus built only from the caller's own resources: a quarter
 share, the gate invariant (activated into `inv snapTmpN (tmpRow L J γ)`), and the idle half-ticket the publication's
 `tmpGate_open` leaves. Nothing about the names is minted. -/
 def snapDirPre (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) (C : IProp GF) : IProp GF :=
-  iprop(∃ (γk γl γh : GName) (J : Fs.Ino) (h : Fs.NamesH), inv (snapDirNh γh) (snapDirInvK sd γd γk γl γh img Rm) ∗
+    (Rm : SnapRel GF) (C : IProp GF) : IProp GF :=
+  iprop(∃ (γt γk γl γh : GName) (J : Fs.Ino) (h : Fs.NamesH), inv (snapDirNh γh) (snapDirInvK sd γd γt γk γl γh img Rm) ∗
     ghostVar γh (1 : Qp).half (some (J, h) : SnapPinSt) ∗ dghostVar γl (DFrac.own (1 : Qp).half) false ∗ snapTouchOwn h ∗
     snapDirPublish sd J γl C)
 
 /-- **The snapshot directory's invariant with its crash token** (exclusive; D6-T6): what the crash frame
 keeps (`snapDir_init` gives it; the crash law takes it at the old generation and gives it at the new). -/
 def snapDirKeep (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) : IProp GF :=
-  iprop(∃ γk γl γh : GName, inv (snapDirNh γh) (snapDirInvK sd γd γk γl γh img Rm) ∗ token γk)
+    (Rm : SnapRel GF) : IProp GF :=
+  iprop(∃ γt γk γl γh : GName, inv (snapDirNh γh) (snapDirInvK sd γd γt γk γl γh img Rm) ∗ token γk)
 
 /-- The bare handle of a kept invariant. (F1 option 2, 2026-12-04) The bare one (`snapDirInvB`): the keep has no
 prefix's end. -/
 theorem snapDirKeep_handle (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) :
+    (Rm : SnapRel GF) :
     snapDirKeep (GF := GF) sd γd img Rm ⊢ snapDirInvB sd γd img Rm ∗ snapDirKeep sd γd img Rm := by
   unfold snapDirKeep snapDirInvB
-  iintro ⟨%γk, %γl, %γh, #Hi, Ht⟩
+  iintro ⟨%γt, %γk, %γl, %γh, #Hi, Ht⟩
   isplitr
-  · iexists γk, γl, γh; iexact Hi
-  · iexists γk, γl, γh; iframe Hi Ht
+  · iexists γt, γk, γl, γh; iexact Hi
+  · iexists γt, γk, γl, γh; iframe Hi Ht
 
 /-- The open handle's bare one (F1 option 2). -/
 theorem snapDirInvH_bare (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) :
+    (Rm : SnapRel GF) :
     snapDirInvH (GF := GF) sd γd img Rm ⊢ snapDirInvB sd γd img Rm := by
   unfold snapDirInvH snapDirInvB
   iintro ⟨%γh, H⟩
   iunfold snapDirInvG at H
-  icases H with ⟨%γk, %γl, #Hi, -⟩
-  iexists γk, γl, γh; iexact Hi
+  icases H with ⟨%γt, %γk, %γl, #Hi, -⟩
+  iexists γt, γk, γl, γh; iexact Hi
 
 /-- The prefix's handle's bare one (F1 option 2), keeping the prefix's. -/
 theorem snapDirPre_bare (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) (C : IProp GF) :
+    (Rm : SnapRel GF) (C : IProp GF) :
     snapDirPre (GF := GF) sd γd img Rm C ⊢ snapDirInvB sd γd img Rm ∗ snapDirPre sd γd img Rm C := by
   unfold snapDirPre snapDirInvB
-  iintro ⟨%γk, %γl, %γh, %J, %h, #Hi, Hh, Hl, Ht, Hp⟩
+  iintro ⟨%γt, %γk, %γl, %γh, %J, %h, #Hi, Hh, Hl, Ht, Hp⟩
   isplitr
-  · iexists γk, γl, γh; iexact Hi
-  · iexists γk, γl, γh, J, h; iframe Hi Hh Hl Ht Hp
+  · iexists γt, γk, γl, γh; iexact Hi
+  · iexists γt, γk, γl, γh, J, h; iframe Hi Hh Hl Ht Hp
 
 /-- (F1 option 2, 2026-12-04) **The bare handle from either handle** (the prefix's or the open one), which is kept: what
 a restart's image and `bootstrap`'s restart contracts hold. -/
 theorem snapDirPreOr_bare (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) (C : IProp GF) :
+    (Rm : SnapRel GF) (C : IProp GF) :
     snapDirPre (GF := GF) sd γd img Rm C ∨ snapDirInvH sd γd img Rm ⊢
       snapDirInvB sd γd img Rm ∗ (snapDirPre sd γd img Rm C ∨ snapDirInvH sd γd img Rm) := by
   iintro (H | #H)
@@ -657,20 +665,20 @@ open: the open arm is refuted (`snapDirOpen_excl`'s disagreement), the pin agree
 (timeless) taken across the later, the caller's publication fired at `E \ snapDirN` (it gives `snapDirOpen γl`, `C`
 and the names without `backend.defragTmpList`), and the invariant closed in its open arm over the rest of the claim.
 No later credit. -/
-theorem snapDirPre_openG (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+theorem snapDirPre_openG (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF)
     (C : IProp GF) (E : CoPset) (hE : ↑snapDirN ⊆ E) (hT : ↑snapTmpN ⊆ E \ ↑snapDirN)
     (hS : ↑Fs.osShN ⊆ E \ ↑snapDirN) :
     snapDirPre (GF := GF) sd γd img Rm C ⊢ |={E}=>
       (∃ γh : GName, snapDirInvG sd γd γh img Rm ∗ snapDirTrk γh (1 : Qp).half) ∗ C := by
   unfold snapDirPre
-  iintro ⟨%γk, %γl, %γh, %J, %h, #Hinv, Hpin, Hl, Hto, Hpub⟩
+  iintro ⟨%γt, %γk, %γl, %γh, %J, %h, #Hinv, Hpin, Hl, Hto, Hpub⟩
   imod snapDirInv_acc γh hE $$ Hinv with ⟨Hi, Hclose⟩
   ihave Hcut : ▷ (snapDirOpen γl ∨ (snap.snapDirNamesX snap.snapDirNames J h ∗
       (ghostVar γh (1 : Qp).half (some (J, h) : SnapPinSt) ∗
         ghostVar γh (1 : Qp).half (some (J, h) : SnapPinSt)) ∗
       (∀ h' : Fs.NamesH, snap.snapDirNamesX (snap.snapDirNames ++ backend.defragTmpList) J h' -∗
         ghostVar γh (1 : Qp).half (none : SnapPinSt) -∗ snapTouchOwn h' -∗
-        snapDirOpen γl -∗ snapDirInvK sd γd γk γl γh img Rm))) $$ [Hi Hpin]
+        snapDirOpen γl -∗ snapDirInvK sd γd γt γk γl γh img Rm))) $$ [Hi Hpin]
   · inext
     iunfold snapDirInvK at Hi
     icases Hi with ⟨⟨%J', %h', Harm⟩, Hb⟩
@@ -714,13 +722,13 @@ theorem snapDirPre_openG (sd : GoString) (γd : GName) (img : w64 → backend.Da
   iunfold snapDirTrk
   iframe Hpin
   iunfold snapDirInvG
-  iexists γk, γl
+  iexists γt, γk, γl
   iframe Hinv Ho
 
 /-- Two of the directory's invariants of one generation exclude each other: each holds the saved indices' authority. -/
-theorem snapDirInvK_excl (sd sd' : GoString) (γd γk γl γh γk' γl' γh' : GName)
-    (img img' : w64 → backend.Data → IProp GF) (Rm Rm' : w64 → IProp GF) :
-    snapDirInvK (GF := GF) sd γd γk γl γh img Rm ∗ snapDirInvK sd' γd γk' γl' γh' img' Rm' ∗
+theorem snapDirInvK_excl (sd sd' : GoString) (γd γt γk γl γh γt' γk' γl' γh' : GName)
+    (img img' : w64 → backend.Data → IProp GF) (Rm Rm' : SnapRel GF) :
+    snapDirInvK (GF := GF) sd γd γt γk γl γh img Rm ∗ snapDirInvK sd' γd γt' γk' γl' γh' img' Rm' ∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢ False := by
   unfold snapDirInvK
   iintro ⟨⟨-, H1⟩, ⟨-, H2⟩, Hnc⟩
@@ -731,8 +739,8 @@ theorem snapDirInvK_excl (sd sd' : GoString) (γd γk γl γh γk' γl' γh' : G
   rotate_left
   · iapply notCrashed_crashed $$ Hnc Hc
   iunfold snapDirBody at H1 H2
-  icases H1 with ⟨%M1, %E1, %F1, Ha1, -⟩
-  icases H2 with ⟨%M2, %E2, %F2, Ha2, -⟩
+  icases H1 with ⟨%M1, %E1, %F1, %G1, %T1, Ha1, -⟩
+  icases H2 with ⟨%M2, %E2, %F2, %G2, %T2, Ha2, -⟩
   ihave %hv := ghostMapAuth_valid_2 _ _ _ _ _ $$ Ha1 Ha2
   exfalso
   have h1 : ((1 : Qp) + 1).val ≤ 1 := hv.1
@@ -742,14 +750,14 @@ theorem snapDirInvK_excl (sd sd' : GoString) (γd γk γl γh γk' γl' γh' : G
 /-- **The pin's name is the directory's** (2026-12-28): two handles of one directory (its ghost map `γd`), in one
 generation, are at one pin name, whatever else they say. -/
 theorem snapDirInvG_agree (sd sd' : GoString) (γd γh γh' : GName) (img img' : w64 → backend.Data → IProp GF)
-    (Rm Rm' : w64 → IProp GF) (E : CoPset) (hE : (↑snapDirN : CoPset) ⊆ E) :
+    (Rm Rm' : SnapRel GF) (E : CoPset) (hE : (↑snapDirN : CoPset) ⊆ E) :
     ⊢ snapDirInvG (GF := GF) sd γd γh img Rm -∗ snapDirInvG sd' γd γh' img' Rm' -∗ |NC={E}=> ⌜γh = γh'⌝ := by
   iintro #H1 #H2 Hnc
   by_cases h : γh = γh'
   · imodintro; iframe Hnc; ipureintro; exact h
   iunfold snapDirInvG at H1 H2
-  icases H1 with ⟨%γk, %γl, #Hi1, -⟩
-  icases H2 with ⟨%γk', %γl', #Hi2, -⟩
+  icases H1 with ⟨%γt, %γk, %γl, #Hi1, -⟩
+  icases H2 with ⟨%γt', %γk', %γl', #Hi2, -⟩
   have h1 : (↑(snapDirNh γh) : CoPset) ⊆ E := CoPset.subseteq_trans (nclose_subseteq _ _) hE
   have h2 : (↑(snapDirNh γh') : CoPset) ⊆ E \ ↑(snapDirNh γh) := by
     intro p hp
@@ -759,7 +767,7 @@ theorem snapDirInvG_agree (sd sd' : GoString) (γd γh γh' : GName) (img img' :
   imod inv_acc h2 $$ Hi2 with ⟨H2, -⟩
   ihave Hf : ▷ (False : IProp GF) $$ [H1 H2 Hnc]
   · inext
-    iapply snapDirInvK_excl sd sd' γd γk γl γh γk' γl' γh' img img' Rm Rm'
+    iapply snapDirInvK_excl sd sd' γd γt γk γl γh γt' γk' γl' γh' img img' Rm Rm'
     iframe H1 H2 Hnc
   imod Hf with Hf
   iexfalso; iexact Hf
@@ -769,11 +777,11 @@ at the directory's pin, whichever handle it came with. What a holder keeps apart
 `snapDirInvH`; the shares outside the invariant add up to `1/2`. A call that writes the directory takes one, with the
 handle, at the pin (`snapDirShr_open`), and gives it back. -/
 def snapDirShr (γd : GName) (q : Qp) : IProp GF :=
-  iprop(∃ (γh : GName) (sd : GoString) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+  iprop(∃ (γh : GName) (sd : GoString) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF),
     snapDirInvG sd γd γh img Rm ∗ snapDirShare γh q)
 
 theorem snapDirShr_intro (sd : GoString) (γd γh : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) (q : Qp) :
+    (Rm : SnapRel GF) (q : Qp) :
     snapDirInvG sd γd γh img Rm ∗ snapDirShare γh q ⊢ snapDirShr (GF := GF) γd q := by
   unfold snapDirShr
   iintro H; iexists γh, sd, img, Rm; iexact H
@@ -789,7 +797,7 @@ theorem snapDirShr_half (γd : GName) (q : Qp) :
   · iexists γh, sd, img, Rm; iframe Hi H2
 
 /-- **A share at a handle of the directory**: both at one pin name, what `SaveDBFrom` and `ReleaseSnapDBs` take. -/
-theorem snapDirShr_open (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+theorem snapDirShr_open (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF)
     (q : Qp) (E : CoPset) (hE : (↑snapDirN : CoPset) ⊆ E) :
     ⊢ snapDirInvH (GF := GF) sd γd img Rm -∗ snapDirShr γd q -∗
       |NC={E}=> ∃ γh : GName, snapDirInvG sd γd γh img Rm ∗ snapDirShare γh q := by
@@ -825,7 +833,7 @@ theorem snapDirShr_halves (γd : GName) (q : Qp) (E : CoPset) (hE : (↑snapDirN
 /-- **A tracked share of the directory `γd`'s open snapshot directory** (`snapDirTrk`; exclusive): what a server that may
 be restarted in its process keeps for its stop. -/
 def snapDirTrkD (γd : GName) (q : Qp) : IProp GF :=
-  iprop(∃ (γh : GName) (sd : GoString) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+  iprop(∃ (γh : GName) (sd : GoString) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF),
     snapDirInvG sd γd γh img Rm ∗ snapDirTrk γh q)
 
 /-- **Every share of the directory `γd`'s open snapshot directory** (exclusive; 2026-12-28), half of them tracked
@@ -833,12 +841,12 @@ def snapDirTrkD (γd : GName) (q : Qp) : IProp GF :=
 start's directory and a restart prefix's end come with, and what a graceful stop leaves for the next start in the
 process. -/
 def snapDirAll (γd : GName) : IProp GF :=
-  iprop(∃ (γh : GName) (sd : GoString) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+  iprop(∃ (γh : GName) (sd : GoString) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF),
     snapDirInvG sd γd γh img Rm ∗ snapDirTrk γh (1 : Qp).half.half ∗ snapDirShare γh (1 : Qp).half.half)
 
 /-- The pin's whole outside half is every share. -/
 theorem snapDirAll_intro (sd : GoString) (γd γh : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) :
+    (Rm : SnapRel GF) :
     snapDirInvG sd γd γh img Rm ∗ snapDirTrk γh (1 : Qp).half ⊢ snapDirAll (GF := GF) γd := by
   unfold snapDirAll
   iintro ⟨#Hi, H⟩
@@ -885,7 +893,7 @@ theorem snapDirAll_join (γd : GName) (E : CoPset) (hE : (↑snapDirN : CoPset) 
 
 /-- **The directory `γd` stays open for this process's life** (`snapDirKept`; persistent). -/
 def snapDirKeptD (γd : GName) : IProp GF :=
-  iprop(∃ (γh : GName) (sd : GoString) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+  iprop(∃ (γh : GName) (sd : GoString) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF),
     snapDirInvG sd γd γh img Rm ∗ snapDirKept γh)
 
 instance snapDirKeptD_persistent (γd : GName) : Persistent (snapDirKeptD (GF := GF) γd) := by
@@ -923,31 +931,31 @@ theorem snapDirAll_kept (γd : GName) (E : CoPset) : snapDirAll (GF := GF) γd �
   iexact Hk
 
 /-- **The open handle of a server started after a crash** (persistent): the handle, and a share for whoever writes. -/
-def snapDirInvL (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) : IProp GF :=
+def snapDirInvL (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF) : IProp GF :=
   iprop(snapDirInvH sd γd img Rm ∗ snapDirKeptD γd)
 
 instance snapDirInvL_persistent (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) : Persistent (snapDirInvL (GF := GF) sd γd img Rm) := by
+    (Rm : SnapRel GF) : Persistent (snapDirInvL (GF := GF) sd γd img Rm) := by
   unfold snapDirInvL; infer_instance
 
-theorem snapDirInvL_H (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+theorem snapDirInvL_H (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF) :
     snapDirInvL (GF := GF) sd γd img Rm ⊢ snapDirInvH sd γd img Rm := by
   unfold snapDirInvL; iintro ⟨H, -⟩; iexact H
 
-theorem snapDirInvL_kept (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+theorem snapDirInvL_kept (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF) :
     snapDirInvL (GF := GF) sd γd img Rm ⊢ snapDirKeptD γd := by
   unfold snapDirInvL; iintro ⟨-, H⟩; iexact H
 
-theorem snapDirInvL_bare (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+theorem snapDirInvL_bare (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF) :
     snapDirInvL (GF := GF) sd γd img Rm ⊢ snapDirInvB sd γd img Rm := by
   iintro H; iapply snapDirInvH_bare; iapply snapDirInvL_H $$ H
 
-theorem snapDirInvL_shr (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+theorem snapDirInvL_shr (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF)
     (q : Qp) : snapDirInvL (GF := GF) sd γd img Rm ⊢ snapDirShr γd q := by
   unfold snapDirInvL; iintro ⟨-, H⟩; iapply snapDirKeptD_shr $$ H
 
 /-- `snapDirPre_openG` with every share: the prefix's end. -/
-theorem snapDirPre_openA (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+theorem snapDirPre_openA (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF)
     (C : IProp GF) (E : CoPset) (hE : ↑snapDirN ⊆ E) (hT : ↑snapTmpN ⊆ E \ ↑snapDirN)
     (hS : ↑Fs.osShN ⊆ E \ ↑snapDirN) :
     snapDirPre (GF := GF) sd γd img Rm C ⊢ |={E}=> snapDirInvH sd γd img Rm ∗ snapDirAll γd ∗ C := by
@@ -962,7 +970,7 @@ theorem snapDirPre_openA (sd : GoString) (γd : GName) (img : w64 → backend.Da
   iframe Hi Hs
 
 /-- The prefix's end for a server started after a crash (`snapDirInvL`). -/
-theorem snapDirPre_open (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+theorem snapDirPre_open (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF)
     (C : IProp GF) (E : CoPset) (hE : ↑snapDirN ⊆ E) (hT : ↑snapTmpN ⊆ E \ ↑snapDirN)
     (hS : ↑Fs.osShN ⊆ E \ ↑snapDirN) :
     snapDirPre (GF := GF) sd γd img Rm C ⊢ |={E}=> snapDirInvL sd γd img Rm ∗ C := by
@@ -976,7 +984,7 @@ theorem snapDirPre_open (sd : GoString) (γd : GName) (img : w64 → backend.Dat
 
 /-- **The open directory lent to a graceful restart's prefix** (exclusive; 2026-12-28): the handle, every share, and the
 defragmentation's temporary names (`snap.defragTmpOwn`), which the prefix may remove; with the names back, `C`. -/
-def snapDirReopen (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+def snapDirReopen (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF)
     (C : IProp GF) : IProp GF :=
   iprop(snapDirInvH sd γd img Rm ∗ snapDirAll γd ∗ snap.defragTmpOwn sd ∗ (snap.defragTmpOwn sd -∗ C))
 
@@ -1324,7 +1332,7 @@ invariant, so a first start has no prefix to pin): the keep and the open handle.
 without the defragmentation's temporary names (`snap.snapDirOwnAtC`, the open arm's), which the caller carved
 (`snapCrash.snapDirOwnAt_carve`), keeping `snap.defragTmpOwn` for its defragmentation cell. -/
 theorem snapDir_initG (sd : GoString)
-    (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (E : CoPset) :
+    (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF) (E : CoPset) :
     ⊢ (∃ (J : Fs.Ino) (h : Fs.NamesH), snap.snapDirOwnAtC (snap.snapDBPath sd) J h ∗ snapTouchOwn h) -∗
       snapFreeAll (snap.snapDBPath sd) -∗
       ghostMapAuth γd 1 (∅ : GMap w64 Unit) ={E}=∗
@@ -1332,11 +1340,12 @@ theorem snapDir_initG (sd : GoString)
   iintro Ho Hfree Ha
   icases Ho with ⟨%J, %h, Ho, Hto⟩
   imod token_alloc (GF := GF) with ⟨%γk, Ht⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := TakeSt) with ⟨%γt, HT⟩
   imod dghostVar_alloc (GF := GF) true with ⟨%γl, Hl⟩
   imod dghostVar_persist γl 1 true $$ Hl with #Hop
   imod ghostVar_alloc (GF := GF) (none : SnapPinSt) with ⟨%γh, Hp⟩
   icases (ghostVar_split_half γh 1 _).1 $$ Hp with ⟨Hp, Hs⟩
-  imod (inv_alloc (snapDirNh γh) E (snapDirInvK sd γd γk γl γh img Rm)) $$ [Ho Hto Hp Ha Hfree] with #Hi
+  imod (inv_alloc (snapDirNh γh) E (snapDirInvK sd γd γt γk γl γh img Rm)) $$ [Ho Hto Hp Ha HT Hfree] with #Hi
   · iunfold snapDirInvK
     isplitl [Ho Hto Hp]
     · iexists J, h
@@ -1350,24 +1359,30 @@ theorem snapDir_initG (sd : GoString)
     iunfold snapDirBody
     iunfold snapFreeAll at Hfree
     icases Hfree with ⟨%F, %hF, HF⟩
-    iexists (∅ : GMap w64 backend.Data), (∅ : GMap w64 Unit), F
-    iframe Ha HF
+    iexists (∅ : GMap w64 backend.Data), (∅ : GMap w64 Unit), F, (∅ : GMap w64 Unit), (∅ : GMap w64 TakeSt)
+    iframe Ha HT HF
     isplitr
     · ipureintro; intro i; simp only [GMap.lookup_empty]; exact ⟨fun _ => by simp, fun _ => hF i⟩
     isplitr
+    · ipureintro; intro i; simp only [GMap.lookup_empty]; simp
+    isplitr
+    · ipureintro; intro i h; exact absurd (GMap.lookup_empty i) h
+    isplitr
     · iapply BigSepM.bigSepM_empty.2; itrivial
     isplitr
+    · iapply BigSepM.bigSepM_empty.2; itrivial
+    isplitr
+    · iapply BigSepM.bigSepM_empty.2; itrivial
     · imodintro; iintro %i %h; exact absurd (GMap.lookup_empty i) h
-    · imodintro; iintro %i %h; exact absurd (GMap.lookup_empty i) h.1
   imodintro
   iunfold snapDirKeep
   isplitl [Ht]
-  · iexists γk, γl, γh
+  · iexists γt, γk, γl, γh
     iframe Hi Ht
   iexists γh
   isplitr
   · iunfold snapDirInvG
-    iexists γk, γl
+    iexists γt, γk, γl
     iframe Hi
     iunfold snapDirOpen
     iexact Hop
@@ -1376,7 +1391,7 @@ theorem snapDir_initG (sd : GoString)
 
 /-- `snapDir_initG` with every share (`snapDirAll`). -/
 theorem snapDir_init (sd : GoString)
-    (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (E : CoPset) :
+    (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF) (E : CoPset) :
     ⊢ (∃ (J : Fs.Ino) (h : Fs.NamesH), snap.snapDirOwnAtC (snap.snapDBPath sd) J h ∗ snapTouchOwn h) -∗
       snapFreeAll (snap.snapDBPath sd) -∗
       ghostMapAuth γd 1 (∅ : GMap w64 Unit) ={E}=∗
@@ -1391,143 +1406,96 @@ theorem snapDir_init (sd : GoString)
   iapply snapDirAll_intro sd γd γh img Rm
   iframe Hi Hs
 
-/-- **The snapshot's file taken from the directory, sealed** (wal-link L2, T1, decided by
-etcd-grove-03, 2026-11-17; until then `SnapRO.snapDir_take`, which handed out `fileHolds` and the
-raised counter: `notes/axiom-review/releasesnapdbs.md`; since the merge of lean's S5, 2026-11-19, the
-file is the directory's `fileAt`, the claim on its name with the file; D6-T6 round 3, 2026-11-24: a
-crash-token update `|NC={⊤}=>`, the invariant having a crash side, which the running generation's
-`notCrashed` rules out). A saved index `i` whose removal fact the
-taker's `R` refutes is present in the directory; the taker's basic update makes `□ Rm i` (stored in
-the invariant, which lets the file leave `M`) and `R'`; the file and `R'` are sealed together
-(`storage.snapHeld`), which only `OpenSnapshotBackend` opens, at its rename; the image's certificate
-is the taker's. The data `D` is fixed here. Why it is safe for `ReleaseSnapDBs`, which removes by
-listing the directory: before the update no one holds `Rm i` (it contradicts `R`); the update is a
-basic update (no invariant opened), so no other thread's resources change; `R'`, the only thing the
-taker could make `Rm i` from, is sealed in the token (the seal gated by `etc/import-all.txt`). The
-argument is for a removal fact that only ghost updates make (as the server's `snapRmM`, a counter's
-lower bound): a `Rm` that a physical step or a pure fact could make true would escape "no other
-thread's resources change". The refutation `R -∗ Rm i -∗ False` is a plain wand: it is used only where
-the file is absent (it consumes `R` against the invariant's `Rm i`), and the other branch drops it and
-spends `R` on the update. A later credit strips the invariant's later (`fileAt` is not
-timeless).
+/-- **What the taker of the file `i` lends its rename**: at the file's inode, the ticket of the slot, held, with the
+invariant the slot is in. -/
+def takeLend (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF) (i : w64)
+    (D : backend.Data) (J : Fs.Ino) (is : Fs.Ino) : IProp GF :=
+  iprop(∃ (γt γk γl γh : GName) (h : Fs.NamesH), inv (snapDirNh γh) (snapDirInvK sd γd γt γk γl γh img Rm) ∗
+    snapTicket γt i ((J, h, is, D), none))
 
-(AR-10 graceful, 2026-12-04) `snapDir_takeQ` is the take whose update also makes a `Q` the taker keeps,
-outside the seal (a restart's take of the snapshot's file that keeps the raised removal counter for a later
-take); `snapDir_take` is it at `Q := True`. (F1 option 2, 2026-12-04) Over the bare handle (`snapDirInvB`): the take
-steps no claim, so it holds before a restart's prefix has ended too. -/
-theorem snapDir_takeQ (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) (i : w64) (R R' Q : IProp GF) :
+/-- **A file taken from the snapshot directory** (exclusive): half of its name's claim, in the directory `J`, and the
+ticket (`takeLend`), sealed as `OpenSnapshotBackend` takes it. The other half and the file stay in the directory's slot. -/
+def snapTaken (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF) (i : w64)
+    (D : backend.Data) (J : Fs.Ino) : IProp GF :=
+  storage.snapHeldQ (snap.snapDBPath sd i) (1 : Qp).half J (takeLend sd γd img Rm i D J) iprop(True)
+
+/-- **The take** (2026-12-28; until then it handed out the whole claim with the file and made `□ Rm i` at once, before
+Go's directory stopped listing the file: `notes/axiom-review/releasesnapdbs-held.md`). A saved index `i` whose removal
+fact the taker's `R` refutes is in the directory or already taken; the taker's update turns `R` into the hold `Rm.hold i`
+(and a `Q` it keeps), given the image's certificate at the data `D` it finds. The hold goes into the slot; it rules out a
+second take, whose slot has one too (`SnapRel.hold_excl`). The taker gets the ticket and half of the name's claim
+(`snapTaken`), and the certificate.
+
+Any mask holding the directory's namespace (the robust store takes inside its own invariant); a crash-token update, the
+invariant having a crashed side; a later credit strips the invariant's later. Over the bare handle: the take steps no
+claim, so it holds before a restart's prefix has ended too. -/
+theorem snapDir_takeQ_mask (E : CoPset) (hE : (↑snapDirN : CoPset) ⊆ E) (sd : GoString) (γd : GName)
+    (img : w64 → backend.Data → IProp GF) (Rm : SnapRel GF) (i : w64) (R : IProp GF) (Q : backend.Data → IProp GF) :
     ⊢ £ 1 -∗ snapDirInvB sd γd img Rm -∗ snapSaved γd i -∗ R -∗
-      (R -∗ Rm i -∗ False) -∗ (R ==∗ R' ∗ Q ∗ □ Rm i) -∗
-      |NC={⊤}=> Q ∗ ∃ D : backend.Data, storage.snapHeld (snap.snapDBPath sd i) D R' ∗ □ img i D := by
+      (R -∗ Rm i -∗ False) -∗ (∀ D : backend.Data, R -∗ □ img i D ==∗ Rm.hold i ∗ Q D) -∗
+      |NC={E}=> ∃ (D : backend.Data) (J : Fs.Ino), Q D ∗ snapTaken sd γd img Rm i D J ∗ □ img i D := by
   iintro Hlc #Hh #Hsv HR Hno Hup Hnc
   iunfold snapDirInvB at Hh
-  icases Hh with ⟨%γk, %γl, %γh, #Hinv⟩
-  iinv Hinv with Hi Hclose
-  imod (lc_fupd_elim_later (P := snapDirInvK sd γd γk γl γh img Rm)) $$ Hlc Hi with Hi
-  iunfold snapDirInvK at Hi
-  icases Hi with ⟨Hdi, Hb⟩
-  icases Hb with (Hb | ⟨Hc, -⟩)
-  rotate_left
-  · iexfalso; iapply notCrashed_crashed $$ Hnc Hc
-  iunfold snapDirBody at Hb
-  icases Hb with ⟨%M, %Es, %F, Ha, %HF, HM, HFr, #HEs, #HRm⟩
-  iunfold snapSaved at Hsv
-  ihave %HEi := ghost_map_lookup $$ Ha Hsv
-  have hEi : Es.lookup i ≠ none := by simp [HEi]
-  cases hMi : M.lookup i with
-  | none =>
-    have hp : Es.lookup i ≠ none ∧ M.lookup i = none := ⟨hEi, hMi⟩
-    ihave #Hr := HRm $$ %i %hp
-    iexfalso
-    iapply Hno $$ HR Hr
-  | some D =>
-    imod Hup $$ HR with ⟨HR', HQ, #Hrm⟩
-    icases (BigSepM.bigSepM_delete (Φ := fun (j : w64) (D : backend.Data) => iprop(snapFileAt sd Es j D ∗
-      □ img j D)) hMi).1 $$ HM with ⟨⟨Hf, #Himg⟩, HM⟩
-    iunfold snapFileAt at Hf
-    icases Hf with (⟨-, Hf⟩ | ⟨%hn, -⟩)
-    rotate_left
-    · exact absurd hn hEi
-    imod Hclose $$ [Hdi Ha HM HFr] with -
-    · inext
-      iunfold snapDirInvK
-      iframe Hdi
-      ileft
-      iunfold snapDirBody
-      iexists GMap.delete i M, Es, F
-      iframe Ha HM HFr HEs
-      isplitr
-      · ipureintro
-        intro j
-        by_cases hji : i = j
-        · subst hji
-          rw [GMap.lookup_delete M i]
-          constructor
-          · intro h; exact absurd ((HF i).1 h).1 hEi
-          · intro h; exact absurd h.1 hEi
-        · rw [GMap.lookup_delete_ne M hji]; exact HF j
-      iintro !> %j %hj
-      by_cases hji : i = j
-      · subst hji
-        iexact Hrm
-      · rw [GMap.lookup_delete_ne M hji] at hj
-        iapply HRm $$ %j %hj
-    imodintro
-    iframe Hnc HQ
-    iexists D
-    iframe Himg
-    iapply storage.snapHeld_intro
-    iframe HR' Hf
-
-/-- **`snapDir_takeQ` at any mask holding the directory's namespace** (#92 H7-restcrash, 2026-12-09, ruled by the
-coordinator, option (b): a new lemma beside `snapDir_takeQ`, which is unchanged): the robust data store's take runs
-inside its own opened invariant, at a mask without `dataN` (disjoint from `snapDirN`). The proof is `snapDir_takeQ`'s,
-the invariant opened at `E`. (D26 (b) D2, #92 7609291060, 2026-12-11) The update is given the image's certificate
-at the data `D` the take reads (`□ img i D`), and `Q` is indexed by it: the robust data store mints its take mark at
-the image's data. -/
-theorem snapDir_takeQ_mask (E : CoPset) (hE : (↑snapDirN : CoPset) ⊆ E) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) (i : w64) (R R' : IProp GF) (Q : backend.Data → IProp GF) :
-    ⊢ £ 1 -∗ snapDirInvB sd γd img Rm -∗ snapSaved γd i -∗ R -∗
-      (R -∗ Rm i -∗ False) -∗ (∀ D : backend.Data, R -∗ □ img i D ==∗ R' ∗ Q D ∗ □ Rm i) -∗
-      |NC={E}=> ∃ D : backend.Data, Q D ∗ storage.snapHeld (snap.snapDBPath sd i) D R' ∗ □ img i D := by
-  iintro Hlc #Hh #Hsv HR Hno Hup Hnc
-  iunfold snapDirInvB at Hh
-  icases Hh with ⟨%γk, %γl, %γh, #Hinv⟩
+  icases Hh with ⟨%γt, %γk, %γl, %γh, #Hinv⟩
   imod snapDirInv_acc γh hE $$ Hinv with ⟨Hi, Hclose⟩
-  imod (lc_fupd_elim_later (P := snapDirInvK sd γd γk γl γh img Rm)) $$ Hlc Hi with Hi
+  imod (lc_fupd_elim_later (P := snapDirInvK sd γd γt γk γl γh img Rm)) $$ Hlc Hi with Hi
   iunfold snapDirInvK at Hi
   icases Hi with ⟨Hdi, Hb⟩
   icases Hb with (Hb | ⟨Hc, -⟩)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hc
   iunfold snapDirBody at Hb
-  icases Hb with ⟨%M, %Es, %F, Ha, %HF, HM, HFr, #HEs, #HRm⟩
+  icases Hb with ⟨%M, %Es, %F, %Gn, %T, Ha, HT, %HF, %HTG, %HTn, HM, HFr, HTs, HGs, #HEs⟩
   iunfold snapSaved at Hsv
   ihave %HEi := ghost_map_lookup $$ Ha Hsv
   have hEi : Es.lookup i ≠ none := by simp [HEi]
   cases hMi : M.lookup i with
   | none =>
-    have hp : Es.lookup i ≠ none ∧ M.lookup i = none := ⟨hEi, hMi⟩
-    ihave #Hr := HRm $$ %i %hp
     iexfalso
-    iapply Hno $$ HR Hr
+    rcases (HTG i).2 ⟨hEi, hMi⟩ with ht | hg
+    · -- already taken: two holds
+      obtain ⟨st, hst⟩ := Option.ne_none_iff_exists'.1 ht
+      icases (BigSepM.bigSepM_delete (Φ := fun (j : w64) (st : TakeSt) => takenSlot sd img Rm j st) hst).1 $$ HTs
+        with ⟨Hs, -⟩
+      ihave #Himg := takenSlot_img sd img Rm i st $$ Hs
+      imod Hup $$ %_ HR Himg with ⟨Hhold, -⟩
+      iapply takenSlot_excl sd img Rm i st i
+      iframe Hs Hhold
+    · -- gone: the removal fact
+      obtain ⟨u, hu⟩ := Option.ne_none_iff_exists'.1 hg
+      icases (BigSepM.bigSepM_delete (Φ := fun (j : w64) (_u : Unit) => takenGone sd Rm j) hu).1 $$ HGs with ⟨Hg, -⟩
+      iunfold takenGone at Hg
+      icases Hg with ⟨-, #Hr⟩
+      iapply Hno $$ HR Hr
   | some D =>
     icases (BigSepM.bigSepM_delete (Φ := fun (j : w64) (D : backend.Data) => iprop(snapFileAt sd Es j D ∗
       □ img j D)) hMi).1 $$ HM with ⟨⟨Hf, #Himg⟩, HM⟩
-    imod Hup $$ %D HR Himg with ⟨HR', HQ, #Hrm⟩
+    imod Hup $$ %D HR Himg with ⟨Hhold, HQ⟩
     iunfold snapFileAt at Hf
     icases Hf with (⟨-, Hf⟩ | ⟨%hn, -⟩)
     rotate_left
     · exact absurd hn hEi
-    imod Hclose $$ [Hdi Ha HM HFr] with -
+    imod fileAtDurS_halves sd i D $$ Hf with ⟨%J, %h, %is, Hd, Hq⟩
+    -- neither taken nor gone before
+    have hTi : T.lookup i = none := Classical.byContradiction fun hc => by
+      have := ((HTG i).1 (.inl hc)).2; rw [hMi] at this; cases this
+    have hGi : Gn.lookup i = none := Classical.byContradiction fun hc => by
+      have := ((HTG i).1 (.inr hc)).2; rw [hMi] at this; cases this
+    imod ghost_map_insert i (((J, h, is, D), none) : TakeSt) hTi $$ HT with ⟨HT, Hti⟩
+    ihave HTs := (BigSepM.bigSepM_insert (Φ := fun (j : w64) (st : TakeSt) => takenSlot sd img Rm j st)
+      (m := T) (i := i) (x := (((J, h, is, D), none) : TakeSt)) hTi).2 $$ [HTs Hd Hhold]
+    · iframe HTs
+      iapply (show takenHeld sd img Rm i J h is D ⊢ takenSlot sd img Rm i ((J, h, is, D), none) from .rfl)
+      iunfold takenHeld
+      iframe Hd Himg Hhold
+    imod Hclose $$ [Hdi Ha HT HM HFr HTs HGs] with -
     · inext
       iunfold snapDirInvK
       iframe Hdi
       ileft
       iunfold snapDirBody
-      iexists GMap.delete i M, Es, F
-      iframe Ha HM HFr HEs
+      iexists GMap.delete i M, Es, F, Gn, T.insert i ((J, h, is, D), none)
+      iframe Ha HT HM HFr HTs HGs HEs
       isplitr
       · ipureintro
         intro j
@@ -1538,33 +1506,64 @@ theorem snapDir_takeQ_mask (E : CoPset) (hE : (↑snapDirN : CoPset) ⊆ E) (sd 
           · intro h; exact absurd ((HF i).1 h).1 hEi
           · intro h; exact absurd h.1 hEi
         · rw [GMap.lookup_delete_ne M hji]; exact HF j
-      iintro !> %j %hj
-      by_cases hji : i = j
-      · subst hji
-        iexact Hrm
-      · rw [GMap.lookup_delete_ne M hji] at hj
-        iapply HRm $$ %j %hj
+      isplitr
+      · ipureintro
+        intro j
+        by_cases hji : i = j
+        · subst hji
+          have e1 : (T.insert i (((J, h, is, D), none) : TakeSt)).lookup i = some ((J, h, is, D), none) :=
+            GMap.lookup_insert _ _ _
+          rw [GMap.lookup_delete M i, e1]
+          exact ⟨fun _ => ⟨hEi, rfl⟩, fun _ => .inl (by simp)⟩
+        · have e1 : (T.insert i (((J, h, is, D), none) : TakeSt)).lookup j = T.lookup j :=
+            GMap.lookup_insert_ne _ _ hji
+          rw [GMap.lookup_delete_ne M hji, e1]; exact HTG j
+      · ipureintro
+        intro j hj
+        by_cases hji : i = j
+        · subst hji; exact hGi
+        · have e1 : (T.insert i (((J, h, is, D), none) : TakeSt)).lookup j = T.lookup j :=
+            GMap.lookup_insert_ne _ _ hji
+          rw [e1] at hj; exact HTn j hj
     imodintro
     iframe Hnc
-    iexists D
+    iexists D, J
     iframe HQ Himg
-    iapply storage.snapHeld_intro
-    iframe HR' Hf
+    iunfold snapTaken
+    iapply storage.snapHeldQ_intro
+    isplitl
+    · rcases hfs : backend.theFs GF with _ | ⟨S, ok, has, ne⟩
+      · simp only [backend.onFs_none hfs]
+        iexact Hq
+      · letI := S; letI := ok; letI := has
+        simp only [backend.onFs_some hfs]
+        icases Hq with ⟨Hq, Hnd⟩
+        iexists snap.snapDBName i, h, is
+        iframe Hq Hnd
+        iunfold takeLend
+        iexists γt, γk, γl, γh, h
+        iframe Hinv
+        iunfold snapTicket
+        iexact Hti
+    · itrivial
 
-/-- **The snapshot's file taken from the directory, sealed**: `snapDir_takeQ` at `Q := True` (its docstring). -/
+/-- `snapDir_takeQ_mask` at the whole mask, keeping nothing. -/
 theorem snapDir_take (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) (i : w64) (R R' : IProp GF) :
+    (Rm : SnapRel GF) (i : w64) (R : IProp GF) :
     ⊢ £ 1 -∗ snapDirInvB sd γd img Rm -∗ snapSaved γd i -∗ R -∗
-      (R -∗ Rm i -∗ False) -∗ (R ==∗ R' ∗ □ Rm i) -∗
-      |NC={⊤}=> ∃ D : backend.Data, storage.snapHeld (snap.snapDBPath sd i) D R' ∗ □ img i D := by
+      (R -∗ Rm i -∗ False) -∗ (R ==∗ Rm.hold i) -∗
+      |NC={⊤}=> ∃ (D : backend.Data) (J : Fs.Ino), snapTaken sd γd img Rm i D J ∗ □ img i D := by
   iintro Hlc #Hh #Hsv HR Hno Hup Hnc
-  imod (snapDir_takeQ sd γd img Rm i R R' iprop(True)) $$ Hlc Hh Hsv HR Hno [Hup] Hnc with ⟨Hnc, -, Ht⟩
-  · iintro HR
-    imod Hup $$ HR with ⟨HR', #Hrm⟩
+  imod (snapDir_takeQ_mask ⊤ CoPset.subseteq_top sd γd img Rm i R (fun _ => iprop(True)))
+    $$ Hlc Hh Hsv HR Hno [Hup] Hnc with ⟨Hnc, %D, %J, -, Ht⟩
+  · iintro %D HR -
+    imod Hup $$ HR with Hh
     imodintro
-    iframe HR' Hrm
+    iframe Hh
   imodintro
-  iframe Hnc Ht
+  iframe Hnc
+  iexists D, J
+  iexact Ht
 
 -- (2026-10-27) `snapLocal_of_saved` (`snapSaved` as raft's `snapLocal`, by `RaftNames.reSnapLoc`)
 -- deleted with the server's port onto raft's node API: the server's clusters send no snapshot.
