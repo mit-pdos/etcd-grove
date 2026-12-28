@@ -467,22 +467,28 @@ theorem membersDirOk_ccRest (v3 : Bool) (cm : ConfChangeM) (r : apply.RestM) (ht
     membersDirOk (ccRest v3 cm r).mem ps dir := by
   unfold ccRest
   by_cases hc : v3 = true ∧ membership.ccValidOn r.bk cm = true
-  · rw [if_pos hc, if_pos (Or.inl ht), apply.RestM.putIn_mem]
-    simp only
-    have e := hpu hc.1 hc.2
+  · have e := hpu hc.1 hc.2
     obtain ⟨mm0, hm0⟩ : ∃ mm0, r.mem !! cm.nodeId = some mm0 := by
       cases h0 : r.mem !! cm.nodeId with
       | none => rw [h0] at e; cases e
       | some mm0 => exact ⟨mm0, rfl⟩
     rw [hm0] at e
     simp only [Option.map_some, Option.some.injEq] at e
+    have hex : (r.mem !! cm.nodeId).isSome = true := by rw [hm0]; rfl
+    rw [ite_eq_left hc, ite_eq_left ⟨Or.inl ht, Or.inr hex⟩, apply.RestM.putIn_mem]
+    simp only
     refine membersDirOk_congr r.mem _ ps dir h (fun k => ?_) (fun k mm' hk => ?_)
     · by_cases hkk : cm.nodeId = k
       · subst hkk; rw [GMap.lookup_insert, hm0]; rfl
       · rw [GMap.lookup_insert_ne _ _ hkk]
     · by_cases hkk : cm.nodeId = k
       · subst hkk; rw [GMap.lookup_insert] at hk; cases hk
-        exact ⟨mm0, hm0, (h.2.2 _ mm0 hm0).1.symm, e.symm⟩
+        refine ⟨mm0, hm0, (h.2.2 _ mm0 hm0).1.symm, ?_⟩
+        unfold membership.ccSaved
+        rw [hm0]
+        cases membership.ccIsPromote cm.context
+        · exact e.symm
+        · rfl
       · rw [GMap.lookup_insert_ne _ _ hkk] at hk; exact ⟨mm', hk, rfl, rfl⟩
   · rw [if_neg hc]; exact h
 
@@ -949,11 +955,15 @@ theorem ccRest_memKeys_mono (v3 : Bool) (cm : ConfChangeM) (r : apply.RestM) (ht
     (k : w64) (h : (r.mem !! k).isSome = true) : ((ccRest v3 cm r).mem !! k).isSome = true := by
   unfold ccRest
   by_cases hc : v3 = true ∧ membership.ccValidOn r.bk cm = true
-  · rw [if_pos hc, if_pos (Or.inl ht), apply.RestM.putIn_mem]
-    simp only
-    by_cases hkk : cm.nodeId = k
-    · subst hkk; rw [GMap.lookup_insert]; rfl
-    · rw [GMap.lookup_insert_ne _ _ hkk]; exact h
+  · rw [ite_eq_left hc]
+    split
+    · rw [apply.RestM.putIn_mem]
+      simp only
+      by_cases hkk : cm.nodeId = k
+      · subst hkk; rw [GMap.lookup_insert]; rfl
+      · rw [GMap.lookup_insert_ne _ _ hkk]; exact h
+    · rw [ite_eq_right (show cm.type ≠ W32 1 by rw [ht]; intro h1; cases h1)]
+      exact h
   · rw [if_neg hc]; exact h
 
 /-- (2026-12-12, member-start lead 10) **A member after a conf change was one before, or is the node of a validated
@@ -969,7 +979,7 @@ theorem ccRest_memKeys_new (v3 : Bool) (cm : ConfChangeM) (r : apply.RestM) (k :
       rw [apply.RestM.putIn_mem] at hk
       simp only at hk
       by_cases hkk : cm.nodeId = k
-      · exact Or.inr ⟨hkk.symm, hc.2, ht⟩
+      · exact Or.inr ⟨hkk.symm, hc.2, ht.1⟩
       · rw [GMap.lookup_insert_ne _ _ hkk] at hk; exact Or.inl hk
     · split at hk
       · rw [apply.RestM.putIn_mem, apply.RestM.delIn_mem] at hk

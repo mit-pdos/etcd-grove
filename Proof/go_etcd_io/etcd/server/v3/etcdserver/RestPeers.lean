@@ -84,7 +84,7 @@ theorem memBoot_lookup (boot : List EntryM) (hnd : ((bootSaved boot).map (·.id)
 members already hold at its node. -/
 theorem bootFold_mem (boot : List EntryM) (hnd : ((bootSaved boot).map (·.id)).Nodup)
     (Q : List EntryM)
-    (hQ : ∀ e ∈ Q, e ∈ boot ∧ e.Type' = W32 1 ∧ ∀ cc, ccDecodeV1 e.Data' = some cc → cc.type = W32 0)
+    (hQ : ∀ e ∈ Q, e ∈ boot ∧ e.Type' = W32 1 ∧ ∀ cc, ccDecodeV1 e.Data' = some cc → cc.type = W32 0 ∧ membership.ccIsPromote cc.context = false)
     (r : apply.RestM) (h : ∀ f, r.mem.lookup f = (memBoot boot).lookup f) :
     ∀ f, (Q.foldl (fun r e => restEntry (W64 0) (EntryModel.ofM e) r) r).mem.lookup f =
       (memBoot boot).lookup f := by
@@ -103,16 +103,15 @@ theorem bootFold_mem (boot : List EntryM) (hnd : ((bootSaved boot).map (·.id)).
     | none => exact h
     | some cc =>
       simp only
+      obtain ⟨hc, hp⟩ := hcc cc hd
       unfold ccRest
       split
-      · split
-        · rw [apply.RestM.putIn_mem]
-          intro f
-          simp only [GMap.lookup_insert_eq_iff]
-          split
-          · next he => rw [← he, memBoot_lookup boot hnd e heb cc hd]
-          · exact h f
-        · next hne => exact False.elim (hne (Or.inl (hcc cc hd)))
+      · rw [ite_eq_left ⟨Or.inl hc, Or.inl hp⟩, membership.ccSaved_add cc _ hp, apply.RestM.putIn_mem]
+        intro f
+        simp only [GMap.lookup_insert_eq_iff]
+        split
+        · next he => rw [← he, memBoot_lookup boot hnd e heb cc hd]
+        · exact h f
       · exact h
 
 /-- Attribute writes keep every member's peer URLs. -/
@@ -171,12 +170,13 @@ theorem committed_peerURLs (γ : ServerRaftNames) (A : List EntryModel)
   have hnd : ((bootSaved γ.raft.boot).map (·.id)).Nodup := by
     rw [bootSaved_ids _ _ hps]; exact hvs.1
   have hbt : ∀ e ∈ γ.raft.boot, e ∈ γ.raft.boot ∧ e.Type' = W32 1 ∧
-      ∀ cc, ccDecodeV1 e.Data' = some cc → cc.type = W32 0 := by
+      ∀ cc, ccDecodeV1 e.Data' = some cc → cc.type = W32 0 ∧ membership.ccIsPromote cc.context = false := by
     intro e he
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem he
     obtain ⟨-, -, hkk⟩ := hps
     obtain ⟨-, -, hty, m, hd, hmt, -⟩ := hkk k _ (List.getElem?_eq_getElem hk)
-    exact ⟨he, hty, fun cc hd' => by rw [hd] at hd'; cases hd'; exact hmt⟩
+    exact ⟨he, hty, fun cc hd' => ⟨(Hbcc0 _ he cc hd').1,
+      membership.ccIsPromote_of _ _ _ (Hbcc0 _ he cc hd').2.2.1⟩⟩
   rcases Hpfx with hR | hR
   · -- past the bootstrap log: the boot members, overwritten by attribute writes
     obtain ⟨R, hR⟩ := hR

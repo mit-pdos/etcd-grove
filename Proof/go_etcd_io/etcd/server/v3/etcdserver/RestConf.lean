@@ -263,8 +263,9 @@ theorem ccRest_memVoters (ps : List w64) {cov : List w64} (v3 : Bool) (cc : Conf
   unfold ccRest
   split
   · next hv =>
-    rcases hctx with ⟨-, hl⟩ | hpr
-    · try rw [if_pos (Or.inl hty)]
+    rcases hctx with ⟨hctx, hl⟩ | hpr
+    · have hp := membership.ccIsPromote_of _ _ _ hctx
+      rw [ite_eq_left ⟨Or.inl hty, Or.inl hp⟩, membership.ccSaved_add cc _ hp]
       have h1 : memVoters ps cov { r with mem := r.mem.insert cc.nodeId (membership.ccMemberAt cc) } :=
         ⟨memOk_insert ps r.mem _ _ h.1 rfl hin' hl, h.2⟩
       exact memVoters_putMember ps _ (membership.ccMemberAt cc) h1 hin' hl
@@ -367,7 +368,7 @@ theorem boot_step (ps : List w64) (P : List EntryM) (e : EntryM) (r : apply.Rest
     bootInv ps (P ++ [e]) (restEntry (W64 0) (EntryModel.ofM e) r) := by
   have hvalid := boot_valid ps P r h cc hok hnew hndP hu hdisj
   obtain ⟨hm, hb, hrm⟩ := h
-  obtain ⟨hty0, hin, -, hl⟩ := hok
+  obtain ⟨hty0, hin, hctx, hl⟩ := hok
   have hin' : cc.nodeId ∈ ps := (GMap.elem_of_list_to_set _ _).1 hin
   have htyne : (EntryModel.ofM e).typ ≠ W32 0 := by
     simp only [EntryModel.ofM, hty]; decide
@@ -376,8 +377,8 @@ theorem boot_step (ps : List w64) (P : List EntryM) (e : EntryM) (r : apply.Rest
   unfold restEntry
   rw [if_neg htyne]
   simp only [EntryModel.ofM, hd]
-  unfold ccRest
-  rw [if_pos ⟨hv3, hvalid⟩, if_pos (Or.inl hty0)]
+  erw [hv3]
+  rw [ccRest_add cc r (Or.inl hty0) (membership.ccIsPromote_of _ _ _ hctx) hvalid]
   refine ⟨memOk_insert ps r.mem _ _ hm rfl hin' hl, fun k v => ?_, ?_⟩
   · rw [memBktOf_putIn_members, GMap.lookup_insert_eq_iff, bootSaved_append,
       bootSaved_single e cc hd]

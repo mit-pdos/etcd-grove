@@ -286,7 +286,7 @@ theorem memberBuckets_after (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
     (f : w64 → w64) (ids : List w64) (r : apply.RestM)
     (hr : r = apply.restLeasesWith f ids
       (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)))
-    (hvalid : membership.ccValidOn r.bk cm = true) :
+    (hvalid : membership.ccValidOn r.bk cm = true) (hnp : membership.ccIsPromote cm.context = false) :
     ∀ n, membership.clusterBkts n →
       (apply.bkPut r.bk go!"members" (apply.memberKey (membership.ccMemberAt cm).id)
         (apply.memberEnc (membership.ccMemberAt cm))).lookup n =
@@ -294,8 +294,8 @@ theorem memberBuckets_after (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
   intro n hn
   have hlease : mvcc.leaseName ≠ n := by rcases hn with ((rfl | rfl) | rfl) <;> decide
   rw [← List.append_assoc, restModelAt_append, restEntry_cc _ _ cm _ ht hd, decide_eq_true hpos,
-    ← restLeasesWith_lookup_other f ids _ _ hlease, ← ccRest_restLeasesWith, ← hr, ccRest,
-    ite_eq_left ⟨rfl, hvalid⟩, ite_eq_left (Or.inl hty)]
+    ← restLeasesWith_lookup_other f ids _ _ hlease, ← ccRest_restLeasesWith, ← hr,
+    ccRest_add cm r (Or.inl hty) hnp hvalid]
   rfl
 
 set_option maxHeartbeats 2600000 in
@@ -1047,8 +1047,11 @@ theorem EtcdServer.apply.wp_proofOnAtTicket (tk : Option (ApplyLeaseTicket GF))
               have hpos : decide (uint.Z γr.kv.c0 < uint.Z m.index) = true := by
                 rw [hkc]; simp only [decide_eq_true_eq]; rw [hidxA]; word
               rw [hpos]
-              unfold ccRest
-              rw [if_pos ⟨rfl, hval⟩, if_pos (Or.inl hty), apply.RestM.putIn_mem]
+              have hnp : membership.ccIsPromote cm.context = false := by
+                cases hp : membership.ccIsPromote cm.context
+                · rfl
+                · rw [Hnpv cm hty hp] at hval; cases hval
+              rw [ccRest_add cm _ (Or.inl hty) hnp hval, apply.RestM.putIn_mem]
               simp
             rw [Hpb ⟨γn, hγ⟩ cm.nodeId] at hR
             -- (2026-12-12, ledger 4d3ef33b1ec) the boot member's URLs, which the lock's URL map gives it
@@ -1097,8 +1100,14 @@ theorem EtcdServer.apply.wp_proofOnAtTicket (tk : Option (ApplyLeaseTicket GF))
             iapply (hCIK.1 _ _ _ _ _ _); rw [← HEf]; iexact Hhook
           isplitr
           · iintro %hv
+            have hnp : membership.ccIsPromote cm.context = false := by
+              cases hp : membership.ccIsPromote cm.context
+              · rfl
+              · have hv' := hv
+                rw [ccValidOn_restLeasesWith, hbkJ, Hnpv cm (Hcb cm Hdec).1 hp] at hv'
+                cases hv'
             have hnext := memberBuckets_after γr k0 (A ++ ms.take (sint.nat j)) m cm (by rw [h1]; decide) Hdec
-              (hkbm.1 (by omega)) (Hcb cm Hdec).1 f (srvIds E (appliedTableM γr (A ++ ms.take (sint.nat j))).ids) _ rfl hv
+              (hkbm.1 (by omega)) (Hcb cm Hdec).1 f (srvIds E (appliedTableM γr (A ++ ms.take (sint.nat j))).ids) _ rfl hv hnp
             ihave %hTM := haccess γ ci γr.raft.raft.cl TM ρ.lw _ $$ Hhook
             ihave Hclose := ops.close γ TM γr ρ.lw E k0 secured (A ++ ms.take (sint.nat j)) m
               (stLoaded γ st') ci b rt hiA hpre hidC cm (by rw [h1]; decide) Hdec s γa hM dB hkbB f _ _ rfl hnext
@@ -1176,7 +1185,7 @@ theorem EtcdServer.apply.wp_proofOnAtTicket (tk : Option (ApplyLeaseTicket GF))
             have hids : srvMemIds (W64 0) ρ.raft.raft.boot kv (ρ.raft.pre ++ (A ++ ms.take (sint.nat j) ++ [m])) =
                 srvMemIds (W64 0) ρ.raft.raft.boot kv (ρ.raft.pre ++ (A ++ ms.take (sint.nat j))) := by
               rw [hρr, ← List.append_assoc, srvMemIds_snoc_cc _ _ _ _ m cm (by rw [h1]; decide) Hdec hv3
-                (Hcb cm Hdec : ccApplyOk _ cm).1, hfv]
+                (Hcb cm Hdec : ccApplyOk _ cm).1 (fun h => by rw [hfv] at h; cases h), hfv]
               simp
             iapply epCsAt_snoc_same ρ.raft kv _ m _ hA hids $$ Hcv
         ihave Hgr : srvGoResLp s ρ.kv E $$ [HgrW HthT HgrR HgrC]

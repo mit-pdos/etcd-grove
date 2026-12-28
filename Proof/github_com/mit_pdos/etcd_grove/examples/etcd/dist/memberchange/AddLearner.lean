@@ -74,8 +74,8 @@ theorem MemberImage.add_learner_step {d : Deployment} (hd : d.WellFormed) (hw : 
       (membership.ccMemberOf cc.context).isLearner) = _
     rw [hu, hl]
   rw [hview] at hs'
-  unfold ccRest
-  rw [ite_eq_left ⟨rfl, hok⟩, ite_eq_left (Or.inr ht), membership.ccRaftEff, ite_eq_left hok]
+  rw [ccRest_add cc r (Or.inr ht) (membership.ccIsPromote_of _ _ _ hc) hok,
+    membership.ccRaftEff, ite_eq_left hok]
   refine ⟨hi.save (membership.ccMemberAt cc) (ccMemberAt_utf8Ok cc hc)
     (membership.ccMemberAt_peerCanon cc) hnr, hs', hr', ?_⟩
   refine Membership.applyChange_addLearner cc ht hn ?_ hv ?_

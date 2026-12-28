@@ -182,6 +182,7 @@ theorem srvRule_boot_next (ps : List w64) (b : List EntryM) (k : Nat) (e : Entry
     exact srvBootLog_restAdd hps hbcc _ (List.mem_map.mpr ⟨x, List.mem_of_mem_take hx, rfl⟩)
   have hs := srvMemIds_snoc_cc (W64 0) b 0 ((b.take k).map EntryModel.ofM) (EntryModel.ofM e)
     cm (by simp [EntryModel.ofM,ht]) hd (by simp [EntryModel.ofM,hidx]; word) hct
+    (fun _ => membership.ccIsPromote_of _ _ _ (hbcc e (List.mem_of_getElem? he) cm hd).2.2.1)
   rw [hb] at hs
   by_cases hv : membership.ccValidOn (restModel (W64 0) b ((b.take k).map EntryModel.ofM)).bk cm = true
   · exact hv

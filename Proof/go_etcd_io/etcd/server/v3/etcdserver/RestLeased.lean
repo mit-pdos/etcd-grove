@@ -62,7 +62,7 @@ theorem ccRest_restGrantT [GooseExts] (v3 : Bool) (cc : ConfChangeM) (id t : w64
   have hm : go!"members" ≠ mvcc.leaseName := by decide
   have hr : go!"members_removed" ≠ mvcc.leaseName := by decide
   unfold ccRest
-  rw [ccValidOn_restGrantT]
+  rw [ccValidOn_restGrantT, show (apply.restGrantT id t r).mem = r.mem from rfl]
   split
   · split
     · rw [apply.restGrantT_putIn _ _ _ _ _ _ hm]; rfl
@@ -115,7 +115,7 @@ theorem ccRest_restLeasesWith_mem [GooseExts] (f : w64 → w64) (ids : List w64)
     (v3 : Bool) (cc : ConfChangeM) :
     (ccRest v3 cc (apply.restLeasesWith f ids r)).mem = (ccRest v3 cc r).mem := by
   unfold ccRest
-  rw [ccValidOn_restLeasesWith]
+  rw [ccValidOn_restLeasesWith, apply.restLeasesWith_mem]
   split
   · split
     · simp only [apply.RestM.putIn_mem, apply.restLeasesWith_mem]

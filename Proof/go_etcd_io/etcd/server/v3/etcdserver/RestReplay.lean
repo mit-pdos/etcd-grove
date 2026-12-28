@@ -511,7 +511,9 @@ theorem memValid_memBoot (boot : List EntryM) (hurl : bootURLsOk boot) :
     · exact h
 
 /-- The boot entries keep the members valid. -/
-theorem memValid_boot_fold (boot : List EntryM) (hurl : bootURLsOk boot) (Q : List EntryM)
+theorem memValid_boot_fold (boot : List EntryM) (hurl : bootURLsOk boot)
+    (hnp : ∀ e ∈ boot, ∀ cc, ccDecodeV1 e.Data' = some cc → membership.ccIsPromote cc.context = false)
+    (Q : List EntryM)
     (hQ : ∀ e ∈ Q, e ∈ boot) (r : apply.RestM) (h : memValid r.mem)
     (hty : ∀ e ∈ Q, e.Type' = W32 1) :
     memValid (Q.foldl (fun r e => restEntry (W64 0) (EntryModel.ofM e) r) r).mem := by
@@ -533,7 +535,7 @@ theorem memValid_boot_fold (boot : List EntryM) (hurl : bootURLsOk boot) (Q : Li
       unfold ccRest
       split
       · split
-        · rw [apply.RestM.putIn_mem]
+        · rw [membership.ccSaved_add cc _ (hnp e (hQ e List.mem_cons_self) cc hd), apply.RestM.putIn_mem]
           intro id mm hm
           simp only [GMap.lookup_insert_eq_iff] at hm
           split at hm
@@ -571,7 +573,8 @@ theorem memSync_boot (ps : List w64) (boot : List EntryM)
   have h1 := boot_fold ps [] boot _ h0 hall (by simpa [hids] using hnd) (by simpa using hurl)
   simp only [List.nil_append] at h1
   obtain ⟨-, hb, hrm⟩ := h1
-  have hval := memValid_boot_fold boot hurl boot (fun _ h => h) (restBoot boot)
+  have hval := memValid_boot_fold boot hurl
+    (fun e he cc hd => membership.ccIsPromote_of _ _ _ (hbcc e he cc hd).2.2.1) boot (fun _ h => h) (restBoot boot)
     (memValid_memBoot boot hurl) (fun e he => (hall e he).1)
   refine ⟨⟨bootSaved boot, hb, by rw [hids]; exact hnd, ?_, fun id hid => by rw [hids]; exact hid⟩,
     hrm, hval⟩

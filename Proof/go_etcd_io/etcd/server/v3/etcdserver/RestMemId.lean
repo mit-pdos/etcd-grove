@@ -166,7 +166,7 @@ theorem ccRest_membersDecode [GooseExts] (v3 : Bool) (m : ConfChangeM) (r : appl
   unfold ccRest
   split
   · split
-    · exact membership.membersDecode_putMember _ (membership.ccMemberAt m) h
+    · exact membership.membersDecode_putMember _ (membership.ccSaved m r.mem) h
     · split
       · exact membership.membersDecode_putRemoved _ _ _
           (membership.membersDecode_delMember _ _ h)

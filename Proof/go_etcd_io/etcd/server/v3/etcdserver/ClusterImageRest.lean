@@ -351,12 +351,13 @@ theorem imgInv_boot (ps : List w64) (boot : List EntryM)
   simp only [List.nil_append] at h1
   obtain ⟨-, hb, -⟩ := h1
   have hbt : ∀ e ∈ boot, e ∈ boot ∧ e.Type' = W32 1 ∧
-      ∀ cc, ccDecodeV1 e.Data' = some cc → cc.type = W32 0 := by
+      ∀ cc, ccDecodeV1 e.Data' = some cc → cc.type = W32 0 ∧ membership.ccIsPromote cc.context = false := by
     intro e he
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem he
     obtain ⟨-, -, hkk⟩ := hps
     obtain ⟨-, -, hty, m, hd, hmt, -⟩ := hkk k _ (List.getElem?_eq_getElem hk)
-    exact ⟨he, hty, fun cc hd' => by rw [hd] at hd'; cases hd'; exact hmt⟩
+    exact ⟨he, hty, fun cc hd' => ⟨(hbcc _ he cc hd').1,
+      membership.ccIsPromote_of _ _ _ (hbcc _ he cc hd').2.2.1⟩⟩
   have hmem := bootFold_mem boot hndS boot hbt (restBoot boot) (fun _ => rfl)
   have hval := memValid_memBoot boot hurl
   have hcl : ∀ (Q : List EntryM), (∀ e ∈ Q, e.Type' = W32 1) → ∀ r : apply.RestM,
@@ -555,8 +556,8 @@ theorem bootFold_at (ps : List w64) (T : List EntryM) (hndT : ((bootSaved T).map
       unfold restEntry
       rw [if_neg htyne]
       simp only [EntryModel.ofM, hd]
-      unfold ccRest
-      rw [if_pos ⟨hv3, hvr⟩, if_pos (Or.inl hok.1)]
+      erw [hv3]
+      rw [ccRest_add cc r (Or.inl hok.1) (membership.ccIsPromote_of _ _ _ hok.2.2.1) hvr]
     refine ih (P ++ [e]) (fun e' he' => hQT e' (List.mem_cons_of_mem _ he'))
       (fun e' he' => hall e' (List.mem_cons_of_mem _ he')) (hPe ▸ hnd0) (hPe ▸ hurl0) _ _
       (boot_step ps P e r1 h1 hty hidx cc hd hok hnew hndP hu0 hdisj) ?_ ?_

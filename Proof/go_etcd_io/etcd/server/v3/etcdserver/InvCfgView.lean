@@ -257,7 +257,9 @@ theorem srvMemIds_snoc_normal (c0 : w64) (boot : List EntryM) (k0 : Nat) (D : Li
 node to the applied members' ids, an invalid one keeps them. -/
 theorem srvMemIds_snoc_cc (c0 : w64) (boot : List EntryM) (k0 : Nat) (D : List EntryModel)
     (m : EntryModel) (cm : ConfChangeM) (ht : m.typ ≠ W32 0) (hdec : ccDecodeV1 m.data = some cm)
-    (hv3 : uint.Z c0 < uint.Z m.index) (hct : cm.type = W32 0) :
+    (hv3 : uint.Z c0 < uint.Z m.index) (hct : cm.type = W32 0)
+    (hadd : membership.ccValidOn (restModelAt c0 boot k0 D).bk cm = true →
+      membership.ccIsPromote cm.context = false) :
     srvMemIds c0 boot k0 (D ++ [m]) =
       if membership.ccValidOn (restModelAt c0 boot k0 D).bk cm = true then
         (<[cm.nodeId := ()]> (srvMemIds c0 boot k0 D) : GSet w64)
@@ -272,7 +274,7 @@ theorem srvMemIds_snoc_cc (c0 : w64) (boot : List EntryM) (k0 : Nat) (D : List E
   rw [srvMemIds_elem, hr]
   unfold ccRest
   by_cases hv : membership.ccValidOn (restModelAt c0 boot k0 D).bk cm = true
-  · rw [if_pos ⟨rfl, hv⟩, if_pos (Or.inl hct), if_pos hv, apply.RestM.putIn_mem]
+  · rw [if_pos ⟨rfl, hv⟩, if_pos ⟨Or.inl hct, Or.inl (hadd hv)⟩, if_pos hv, apply.RestM.putIn_mem]
     simp only
     show _ ↔ ((<[cm.nodeId := ()]> (srvMemIds c0 boot k0 D) : GSet w64) !! x).isSome = true
     by_cases hkk : cm.nodeId = x
@@ -300,7 +302,7 @@ theorem srvMemIds_snoc_ccIn (c0 : w64) (boot : List EntryM) (k0 : Nat) (D : List
   unfold ccRest
   by_cases hv : (decide (uint.Z c0 < uint.Z m.index) = true ∧
       membership.ccValidOn (restModelAt c0 boot k0 D).bk cm = true)
-  · rw [if_pos hv, if_pos (Or.inl hct), apply.RestM.putIn_mem]
+  · rw [if_pos hv, if_pos ⟨Or.inl hct, Or.inr hin'⟩, apply.RestM.putIn_mem]
     simp only
     by_cases hkk : cm.nodeId = x
     · subst hkk
@@ -337,7 +339,9 @@ member (a restart at the backend index `0`: no member before the first boot entr
 theorem srvCfgOkN_ccS {c0 : w64} {boot : List EntryM} {k0 : Nat} {D : List EntryModel} {v : ConfigView}
     (h : srvCfgOkN c0 boot k0 D v) (m : EntryModel) (rest : List EntryModel) (cm : ConfChangeM)
     (Hty : m.typ = W32 1) (Hdec : ccDecodeV1 m.data = some cm) (Hv3 : uint.Z c0 < uint.Z m.index)
-    (Hct : cm.type = W32 0) (Hx0 : cm.nodeId ≠ W64 0)
+    (Hct : cm.type = W32 0)
+    (Hadd : membership.ccValidOn (restModelAt c0 boot k0 D).bk cm = true →
+      membership.ccIsPromote cm.context = false) (Hx0 : cm.nodeId ≠ W64 0)
     (Hsz : GMap.size (<[cm.nodeId := ()]> (srvMemIds c0 boot k0 D) : GSet w64) < 2 ^ 62)
     (Hbk : (restModelAt c0 boot k0 D).bk = (restModel c0 boot D).bk)
     (Hval : (membership.ccValidOn (restModel c0 boot D).bk cm = true ∧ cm.nodeId ∉ srvMemIds c0 boot k0 D) ∨
@@ -350,7 +354,7 @@ theorem srvCfgOkN_ccS {c0 : w64} {boot : List EntryM} {k0 : Nat} {D : List Entry
   obtain ⟨h1, hrow⟩ := h
   generalize hW : srvMemIds c0 boot k0 D = W at Hsz Hval hrow
   have ht0 : m.typ ≠ W32 0 := by rw [Hty]; decide
-  have hids := srvMemIds_snoc_cc c0 boot k0 D m cm ht0 Hdec Hv3 Hct
+  have hids := srvMemIds_snoc_cc c0 boot k0 D m cm ht0 Hdec Hv3 Hct Hadd
   rw [hW, Hbk] at hids
   generalize heff : membership.ccRaftEff (restModel c0 boot D).bk cm = eff
   have hs : Membership.applyChange (.v1 eff) (Membership.simple W) =

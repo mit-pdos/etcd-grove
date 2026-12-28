@@ -148,7 +148,13 @@ theorem ccRest_peerCanon [GooseExts] (v3 : Bool) (m : ConfChangeM) (r : apply.Re
   split
   · split
     · rw [apply.RestM.putIn_mem]
-      exact memPeerCanon_insert _ _ _ h (membership.ccMemberAt_peerCanon m)
+      apply memPeerCanon_insert _ _ _ h
+      unfold membership.ccSaved
+      cases hp : membership.ccIsPromote m.context
+      · exact membership.ccMemberAt_peerCanon m
+      · cases hm : r.mem !! m.nodeId with
+        | none => exact membership.ccMemberAt_peerCanon m
+        | some x => exact h m.nodeId x hm
     · split
       · rw [apply.RestM.putIn_mem, apply.RestM.delIn_mem]
         exact memPeerCanon_delete _ _ h

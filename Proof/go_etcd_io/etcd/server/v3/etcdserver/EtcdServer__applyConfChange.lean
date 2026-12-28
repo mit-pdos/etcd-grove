@@ -429,7 +429,8 @@ local macro "succ_tail" : tactic => `(tactic| (
     try rw [hidm] at *
     have hcr : ccRest true m rs = ⟨apply.bkPut rs.bk go!"members" (apply.memberKey m.nodeId)
         (apply.memberEnc (membership.ccMemberAt m)), rs.mem.insert m.nodeId (membership.ccMemberAt m)⟩ := by
-      unfold ccRest; rw [ite_eq_left ⟨rfl, hv⟩, ite_eq_left (Or.inl hty0)]; rfl
+      rw [ccRest_add m rs (Or.inl hty0) (membership.ccIsPromote_of _ _ _ hctx) hv]
+      rfl
     have hpa : ccPeersAfter true lid m rs.bk prs = prs := by
       unfold ccPeersAfter
       rw [if_neg (fun h => by rw [hty0] at h; exact absurd h.1 (by simp)),
@@ -521,7 +522,8 @@ local macro "succ_tail" : tactic => `(tactic| (
     try rw [hidm] at *
     have hcr : ccRest true m rs = ⟨apply.bkPut rs.bk go!"members" (apply.memberKey m.nodeId)
         (apply.memberEnc (membership.ccMemberAt m)), rs.mem.insert m.nodeId (membership.ccMemberAt m)⟩ := by
-      unfold ccRest; rw [ite_eq_left ⟨rfl, hv⟩, ite_eq_left (Or.inl hty0)]; rfl
+      rw [ccRest_add m rs (Or.inl hty0) (membership.ccIsPromote_of _ _ _ hctx) hv]
+      rfl
     rw [hcr]
     iapply HΦ
     isplitr
