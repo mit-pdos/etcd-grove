@@ -175,6 +175,7 @@ theorem etcdhttp.healthCtx_root (parent child : GoInterfaceOk) (cd : context.Con
   iunfold etcdhttp.healthCtx at Hp
   icases Hp with ⟨-, #Hl, #Ht⟩
   iunfold context.libCtxOk at Hl
+  iunfold peer.peerCtxOk at Hl
   icases Hl with ⟨-, #Ho, ⟨%vp, #Hpe, #Hph⟩, #Hsp⟩
   iunfold auth.rootChild at Hr
   icases Hr with ⟨#Hin, #Hoth⟩
@@ -263,7 +264,8 @@ theorem etcdhttp.healthCtx_of_srvReq (ctx : GoInterfaceOk) :
       unfold google_golang_org.grpc.metadata.mdOutgoingKey.ty; simp⟩
       iapply metadata.outgoingHeld_nil
     isplitl []
-    · iexists GoInterface.nil
+    · unfold peer.peerCtxOk
+      iexists GoInterface.nil
       isplitl []
       · iapply Hv; ipureintro
         refine ⟨context.libKeys_notIntPtr _ (by simp), by
@@ -272,7 +274,8 @@ theorem etcdhttp.healthCtx_of_srvReq (ctx : GoInterfaceOk) :
       subst h
       unfold google_golang_org.grpc.peer.peerKey.ty; simp⟩
       iapply peer.peerHeld_nil
-    · iapply _root_.Perennial.context.ctxValue_mono _ _ (· = GoInterface.nil) trace.spanRes (fun v h => Or.inl h)
+    · unfold trace.spanValOk
+      iapply _root_.Perennial.context.ctxValue_mono _ _ (· = GoInterface.nil) trace.spanRes (fun v h => Or.inl h)
       iapply Hv; ipureintro
       refine ⟨context.libKeys_notIntPtr _ (by simp), by
       intro ki h
