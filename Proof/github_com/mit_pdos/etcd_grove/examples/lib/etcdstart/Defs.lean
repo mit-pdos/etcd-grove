@@ -668,7 +668,7 @@ interceptors' `srvInterceptorNR`, which `v3rpc.Server.spec`'s post gives (the (i
 (`client.etcd_kv_startedNR`). -/
 def srvUnaryNR (s : Loc) (il im iu : GoFunc) : IProp GF :=
   iprop(srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR il (srvLgReader s) Q) ∗
+    srvInterceptorNR il (srvLgReader s) v3rpc.learnerReqOk ∗
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR im iprop(True) Q))
 
 instance srvUnaryNR_persistent (s : Loc) (il im iu : GoFunc) :
@@ -697,7 +697,7 @@ def grpcUp (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl :
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
     v3rpc.kvServerIs p s C.A cid mid C.n ∗
     v3rpc.isWatchServer pw R ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+    srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
@@ -851,7 +851,7 @@ def grpcUpOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (gs
     v3rpc.kvServerIs p s C.A cid mid C.n ∗
     v3rpc.authServerIs pa s ∗
     v3rpc.isWatchServer pw R ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+    srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
@@ -879,7 +879,7 @@ def grpcUpM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
     v3rpc.kvServerIs p s C.A cid mid C.n ∗
     v3rpc.authServerIs pa s ∗
     v3rpc.isWatchServer pw R ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+    srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
@@ -909,11 +909,11 @@ def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
     v3rpc.kvServerIs p s C.A cid mid C.n ∗
     v3rpc.authServerIs pa s ∗
     v3rpc.isWatchServer pw R ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+    srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
     srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR il (srvLgReader s) Q) ∗
+    srvInterceptorNR il (srvLgReader s) v3rpc.learnerReqOk ∗
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR im iprop(True) Q) ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗

@@ -158,9 +158,11 @@ theorem alarmHandler_of_registered [ErrorStringLeaf]
       imodintro
       ihave #Hsafe := go_etcd_io.etcd.cache.v3.srvErrOk_nil (GF := GF)
       ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
+      ihave #HSo := srvOutOk_other (pbAlarmResponse (GF := GF)).ty
+        (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty) resp _ $$ Hsafe
       iapply HR
       unfold alarmSlot
-      iframe Hpin HD Herr Hsafe
+      iframe Hpin HD Herr HSo
       iintro -; simp only [pbAlarmResponse]
       iexists c
       iframe Hc
@@ -168,15 +170,19 @@ theorem alarmHandler_of_registered [ErrorStringLeaf]
       ipureintro; exact hc
     · ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
       imodintro
+      ihave #HSo := srvOutOk_other (pbAlarmResponse (GF := GF)).ty
+        (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty) resp _ $$ Hsafe
       iapply HR
       unfold alarmSlot
-      iframe Hpin HD Herr Hsafe
+      iframe Hpin HD Herr HSo
       iintro %h; exact (he.2 h).elim
   · ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
     imodintro
+    ihave #HSo := srvOutOk_other (pbAlarmResponse (GF := GF)).ty
+      (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty) resp _ $$ Hsafe
     iapply HR
     unfold alarmSlot
-    iframe Hpin HD Herr Hsafe
+    iframe Hpin HD Herr HSo
     iintro %h; exact (he.2 h).elim
 
 end Perennial.EtcdGrove.CorruptionCheck

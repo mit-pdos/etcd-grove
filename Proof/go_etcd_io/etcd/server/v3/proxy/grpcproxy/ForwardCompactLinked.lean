@@ -28,7 +28,7 @@ def compactCacheCalls (c : GoInterfaceOk) (rev : w64) : IProp GF :=
 def compactForwardPost (S : IProp GF) (Φ : CompactRespM → IProp GF) (Ψe : GoString → IProp GF)
     (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop(S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m, pbCompactionResponse.send resp m ∗ Φ m) ∗
-    handlerErrOut Ψe err ∗ srvErrOk err)
+    handlerErrOut Ψe err ∗ srvOutOk (pbCompactionResponse (GF := GF)).ty resp err)
 
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
 
@@ -94,6 +94,8 @@ theorem compactCalls_of_client (p api conn : Loc) (addr : List GoString)
         iExactEq Hsend; rfl
       isplitr
       · iapply handlerErrOut_nil
+      iapply srvOutOk_other (pbCompactionResponse (GF := GF)).ty
+        (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty)
       iapply srvErrOk_nil
     · iright
       isplitr
@@ -106,6 +108,8 @@ theorem compactCalls_of_client (p api conn : Loc) (addr : List GoString)
       · iintro %hn; exact absurd hn he.1
       isplitr
       · iapply handlerErrOut_allS $$ He Hse
+      iapply srvOutOk_other (pbCompactionResponse (GF := GF)).ty
+        (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty)
       iapply srvErrOk_of_statusErrOk $$ Hse
   isplitr
   · iintro %resp !> %Ψ ⟨HP, HQ⟩ HΨ

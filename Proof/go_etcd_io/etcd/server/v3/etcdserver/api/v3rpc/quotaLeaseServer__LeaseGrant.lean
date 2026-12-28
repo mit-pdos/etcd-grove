@@ -57,7 +57,7 @@ theorem v3rpc.quotaLeaseServer.LeaseGrant.wp_proof
     · iintro %h; cases h
     isplitl [HSpec]
     · iapply v3rpc.quotaErr_out Spec hNS ei md m Φ' Ψe $$ Hnh HSpec
-    iexact Hse
+    iapply srvOutOk_null $$ Hse
   | nil =>
     ihave HSpec : grpcSpecAt Spec ci m Φ' Ψe $$ [HSpec]
     · iunfold grpcSpecAt; iexists md; iframe Hmd HSpec

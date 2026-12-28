@@ -245,7 +245,7 @@ theorem Serve_dist.servesOnNC [HasExt reflectExt]
   · rw [hau]; iunfold kvWlIsM; ipureintro; rfl
   ihave #HNR : iprop(□ (|==> idCred ρ.ids 1)) $$ []
   · iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb48
-  ihave #Hleft := Hil $$ %v3rpc.learnerReqOk
+  ihave #Hleft := Hil
   ihave #Hmiddle := Him $$ %v3rpc.learnerReqOk
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid' C.n $$ Hkvs
   -- KV

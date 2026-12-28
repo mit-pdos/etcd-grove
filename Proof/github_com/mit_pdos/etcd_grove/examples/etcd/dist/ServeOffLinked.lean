@@ -871,7 +871,7 @@ theorem leaseEnts_servedP [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemO
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ etcdstart.srvLeaseRdN s E lm ∗
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗ etcdstart.grpcLeaseUp s A regs ∗
-        (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+        srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ⊢
       |={⊤}=> □ ∀ (name : GoString) (ent : GrpcSvcEntry GF),
@@ -923,7 +923,7 @@ theorem leaseEnts_servedP [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemO
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hpub
   iunfold etcdstart.grpcLeaseUp at Hlu
   icases Hlu with ⟨%ql, %pl, %lcid, %lmid, %HLr, #Hql, #Hlat⟩
-  ihave #Hil' := Hil $$ %v3rpc.learnerReqOk
+  ihave #Hil' := Hil
   ihave #Him' := Him $$ %v3rpc.learnerReqOk
   cases lm with
   | none =>
@@ -1096,7 +1096,7 @@ theorem leaseEnts_served [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ etcdstart.srvLeaseRdN s E lm ∗
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗ etcdstart.grpcLeaseUp s A regs ∗
-        (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+        srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ⊢
       |={⊤}=> □ ∀ (name : GoString) (ent : GrpcSvcEntry GF),
@@ -1127,7 +1127,7 @@ abbrev ServesLeaseEntries (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (L : IPr
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗ L ∗
         srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ∗ etcdstart.grpcLeaseUp s A regs ∗
-        (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+        srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ⊢
       |={⊤}=> □ ∀ (name : GoString) (ent : GrpcSvcEntry GF),
@@ -1163,7 +1163,7 @@ def registrationAt (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
   iprop(∃ (C : v3rpc.GrpcCfg GF) (q pw ql pc pa pm : Loc) (il im iu : GoFunc),
     ⌜C.A = v3rpc.srvKVAnsM ρ.kv.au s E ρ ρ.rd wl (W64 0) [] .none 0 none ∧ C.E = E ∧
       v3rpc.serverRegsOk q pw ql pc pa pm c.regs c.sregs ∧ c.ics = [il, im, iu]⌝ ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+    srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
     (∃ ims is : GoFunc, ⌜c.sics = [ims, is]⌝ ∗ srvStreamInterceptorOk ims iprop(True) ∗
@@ -1239,11 +1239,7 @@ theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [Ha
       iunfold idCred
       ipureintro; exact Hrb48
     isplitr
-    · iexact Hil
-    isplitr
     · iexact Him
-    isplitr
-    · iexact HilNR
     iexact HimNR
   -- the Lease entries
   imod leaseEntries C.A [ims, is] regs sregs il im iu (by rw [hA]; rfl) Hrb48 HT hnd $$ [] with #Hlse

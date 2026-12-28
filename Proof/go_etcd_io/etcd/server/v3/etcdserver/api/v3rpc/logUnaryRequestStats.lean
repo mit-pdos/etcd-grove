@@ -32,7 +32,8 @@ abbrev v3rpc.logUnaryRequestStats.implSpec (impl : val) : Prop :=
   ∀ (ctx : GoInterfaceOk) (lg : Loc) (warn : w64) (info : Loc) (start : time.Time)
     (req resp : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      zapLoggerOk lg ∗ srvInfoIs info ∗ peer.peerCtxOk ctx }}
+      zapLoggerOk lg ∗ srvInfoIs info ∗ peer.peerCtxOk ctx ∗
+      EtcdPb.reqLogOk req ∗ EtcdPb.respLogOk resp }}
     (App (App (App (App (App (App (App (Val impl)
       (Val #(GoInterface.ok ctx)))
       (Val #lg)) (Val #warn)) (Val #info)) (Val #start)) (Val #req)) (Val #resp))
@@ -41,7 +42,9 @@ abbrev v3rpc.logUnaryRequestStats.implSpec (impl : val) : Prop :=
 include sem in
 /-- **Trust boundary**: `v3rpc.logUnaryRequestStats.spec` of the `opaque` body `go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl` (`TrustedCode/`, goose
 `trusted`; etcd-grove#94 N8, 2026-12-15), to which the package's `Assumptions` pin the table entry. Until
-then the axiom `v3rpc.logUnaryRequestStats.wp_proof` over the entry itself, which an instance could bind to another body. -/
+then the axiom `v3rpc.logUnaryRequestStats.wp_proof` over the entry itself, which an instance could bind to another body. (2026-12-28) Its KV messages are
+frozen and well formed (`EtcdPb.reqLogOk`, `respLogOk`); until then it claimed the triple of any `req` and
+`resp`, which was false of Go (`nonissues/etcd-log-unary-stats-malformed-message.md`). -/
 axiom v3rpc.logUnaryRequestStats.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] : v3rpc.logUnaryRequestStats.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl
 
 /-- **A model of `go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl`**: the body that returns has `v3rpc.logUnaryRequestStats.implSpec`, in every
