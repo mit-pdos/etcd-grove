@@ -29,10 +29,11 @@ def membership.readyToRemoveVotingMember (mem : GMap w64 apply.MemberM) (id : w6
   vs.length / 2 + 1 ≤ (vs.filter membership.memberStarted).length
 
 /-- The decision refers to the map observed by `Q` under the cluster mutex. -/
-abbrev membership.RaftCluster.IsReadyToRemoveVotingMember.specAt : Prop :=
+abbrev membership.RaftCluster.IsReadyToRemoveVotingMember.specAt
+    (lock : membership.VoterLock GF := membership.isRaftClusterG) : Prop :=
   ∀ (c : Loc) (RM : membership.RcSide GF) (Q : GMap w64 apply.MemberM → IProp GF) (lg : Loc) (cid id : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
-      membership.isRaftClusterG c RM ∗ membership.observeMembers c RM Q ∗
+      lock c RM ∗ membership.observeMembers c RM Q ∗
       membership.rcLgAddr c ↦□ lg ∗ zapLoggerOk lg ∗
       membership.rcCidAddr c ↦□ cid }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"IsReadyToRemoveVotingMember")) (Val #id))
@@ -40,10 +41,11 @@ abbrev membership.RaftCluster.IsReadyToRemoveVotingMember.specAt : Prop :=
       ⌜b = true ↔ membership.readyToRemoveVotingMember mem id⌝ }}
 
 /- The apply thread can identify the snapshot with its own member map. -/
-abbrev membership.RaftCluster.IsReadyToRemoveVotingMember.spec : Prop :=
+abbrev membership.RaftCluster.IsReadyToRemoveVotingMember.spec
+    (lock : membership.VoterLock GF := membership.isRaftClusterG) : Prop :=
   ∀ (c : Loc) (RM : membership.RcSide GF) (mem : GMap w64 apply.MemberM) (lg : Loc) (cid id : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
-      membership.isRaftClusterG c RM ∗ membership.clusterMem c mem ∗
+      lock c RM ∗ membership.clusterMem c mem ∗
       membership.rcLgAddr c ↦□ lg ∗ zapLoggerOk lg ∗
       membership.rcCidAddr c ↦□ cid }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"IsReadyToRemoveVotingMember")) (Val #id))
@@ -51,18 +53,19 @@ abbrev membership.RaftCluster.IsReadyToRemoveVotingMember.spec : Prop :=
       ⌜b = true ↔ membership.readyToRemoveVotingMember mem id⌝ }}
 
 /- A concurrent RPC needs only the persistent cluster and logging facts. -/
-abbrev membership.RaftCluster.IsReadyToRemoveVotingMember.specRead : Prop :=
+abbrev membership.RaftCluster.IsReadyToRemoveVotingMember.specRead
+    (lock : membership.VoterLock GF := membership.isRaftClusterG) : Prop :=
   ∀ (c : Loc) (RM : membership.RcSide GF) (lg : Loc) (cid id : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
-      membership.isRaftClusterG c RM ∗
+      lock c RM ∗
       membership.rcLgAddr c ↦□ lg ∗ zapLoggerOk lg ∗
       membership.rcCidAddr c ↦□ cid }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"IsReadyToRemoveVotingMember")) (Val #id))
   {{ (b : Bool), RET #b; ∃ mem, ⌜b = true ↔ membership.readyToRemoveVotingMember mem id⌝ }}
 
-theorem membership.RaftCluster.IsReadyToRemoveVotingMember.specAt.toOwned
-    (h : membership.RaftCluster.IsReadyToRemoveVotingMember.specAt (GF := GF) (hG := hG)) :
-    membership.RaftCluster.IsReadyToRemoveVotingMember.spec (GF := GF) (hG := hG) := by
+theorem membership.RaftCluster.IsReadyToRemoveVotingMember.specAt.toOwned {lock : membership.VoterLock GF}
+    (h : membership.RaftCluster.IsReadyToRemoveVotingMember.specAt (GF := GF) (hG := hG) lock) :
+    membership.RaftCluster.IsReadyToRemoveVotingMember.spec (GF := GF) (hG := hG) lock := by
   intro c RM mem lg cid id
   iintro %Φ ⟨Hp, Hrc, Hcm, Hlg, Hlog, Hcid⟩ HΦ
   iapply (h c RM (fun m => iprop(⌜m = mem⌝ ∗ membership.clusterMem c mem)) lg cid id) $$ [Hp Hrc Hcm Hlg Hlog Hcid]
@@ -75,9 +78,9 @@ theorem membership.RaftCluster.IsReadyToRemoveVotingMember.specAt.toOwned
   iframe Hcm
   iexact Hres
 
-theorem membership.RaftCluster.IsReadyToRemoveVotingMember.specAt.toRead
-    (h : membership.RaftCluster.IsReadyToRemoveVotingMember.specAt (GF := GF) (hG := hG)) :
-    membership.RaftCluster.IsReadyToRemoveVotingMember.specRead (GF := GF) (hG := hG) := by
+theorem membership.RaftCluster.IsReadyToRemoveVotingMember.specAt.toRead {lock : membership.VoterLock GF}
+    (h : membership.RaftCluster.IsReadyToRemoveVotingMember.specAt (GF := GF) (hG := hG) lock) :
+    membership.RaftCluster.IsReadyToRemoveVotingMember.specRead (GF := GF) (hG := hG) lock := by
   intro c RM lg cid id
   iintro %Φ ⟨Hp, Hrc, Hlg, Hlog, Hcid⟩ HΦ
   iapply (h c RM (fun _ => iprop(True)) lg cid id) $$ [Hp Hrc Hlg Hlog Hcid]

@@ -1,7 +1,9 @@
 /- Updating a member's peer URLs, including the replay and missing-member paths
 of cluster.go:535–578. The caller can still read the incoming slice for UpdatePeer. -/
 module
+
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MemberPeer
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ClusterUrls
 
 @[expose] public section
 
@@ -19,30 +21,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
-
-/-- The URL policy can allow multiple endpoints per member. At equality with the
-boot directory this is definitionally the original cluster lock. -/
-def membership.rcLockInvAllowed (c : Loc) (RM : membership.RcSide GF) (γcv : GName)
-    (allow : w64 → List GoString → Prop) : IProp GF :=
-  iprop(∃ (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM),
-    membership.memAt c (1 : Qp).half ms mem ∗ ⌜GMap.size ms ≤ 2 ^ 62 ∧ ∀ k mm, mem !! k = some mm → allow k mm.peerURLs⌝ ∗
-    ∃ (lid : w64) (rp : Loc) (rm : GMap w64 Bool), membership.rcLocalIDAddr c ↦□ lid ∗
-      membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ rm ∗ RM lid ms mem rm ∗ membership.rcVerSlot c γcv ∗
-      membership.rcDgSlot c)
-
-def membership.isRaftClusterAllowed (c : Loc) (RM : membership.RcSide GF) (allow : w64 → List GoString → Prop) :
-    IProp GF :=
-  iprop(∃ γcv : GName, (∃ γm, sync.isMutex γm (membership.rcMutexAddr c) (membership.rcLockInvAllowed c RM γcv allow)))
-
-instance membership.isRaftClusterAllowed_persistent (c : Loc) (RM : membership.RcSide GF)
-    (allow : w64 → List GoString → Prop) :
-    Persistent (membership.isRaftClusterAllowed (GF := GF) c RM allow) := by
-  unfold membership.isRaftClusterAllowed; infer_instance
-
-theorem membership.isRaftClusterAllowed_fixed (c : Loc) (RM : membership.RcSide GF)
-    (U : w64 → Option (List GoString)) :
-    membership.isRaftClusterAllowed c RM (fun k urls => U k = some urls) =
-      membership.isRaftClusterGU c RM U := rfl
 
 /-- Backend save preserves the alias between the member and the update request. -/
 def membership.beSavePeerOk (bi : GoInterfaceOk) (m : Loc) (pu : GoSlice) (mm : apply.MemberM) (Ps Qs : IProp GF) :

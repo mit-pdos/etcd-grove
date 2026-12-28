@@ -28,7 +28,7 @@ public import Proof.strconv.FormatUint
 
 namespace Perennial.EtcdGrove.membership
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode
 
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -100,6 +100,70 @@ theorem RaftCluster.wp_IsReadyToPromoteMember :
 theorem RaftCluster.wp_IsReadyToPromoteMemberRead :
     RaftCluster.IsReadyToPromoteMember.specRead (GF := GF) (hG := hG) :=
   RaftCluster.IsReadyToPromoteMember.specAt.toRead RaftCluster.wp_IsReadyToPromoteMemberAt
+
+/- The same snapshot and quorum proofs at a per-member URL policy, including
+one that permits a member to change endpoints. -/
+section allowed
+variable (allow : w64 → List GoString → Prop)
+
+theorem RaftCluster.wp_VotingMembersAtAllowed :
+    RaftCluster.VotingMembers.specAt (GF := GF) (hG := hG) (allowedLock allow) :=
+  RaftCluster.VotingMembers.wp_proofAtFor (allowedLock allow)
+    (fun _ _ => by iintro H; iexists allow; iexact H)
+    Member.Clone.wp_proofVals sort.«Sort».wp_proof MembersByID.Len.wp_proof
+    MembersByID.Less.wp_proofVals MembersByID.Swap.wp_proof
+
+theorem RaftCluster.wp_IsReadyToAddVotingMemberAtAllowed :
+    RaftCluster.IsReadyToAddVotingMember.specAt (GF := GF) (hG := hG) (allowedLock allow) :=
+  RaftCluster.IsReadyToAddVotingMember.wp_proofAt (RaftCluster.wp_VotingMembersAtAllowed allow) Member.wp_IsStarted
+    zap.Int'.wp_proof (types.ID.String.wp_proof strconv.FormatUint.wp_proof)
+    zap.String.wp_proof wp_debug wp_warn
+
+theorem RaftCluster.wp_IsReadyToPromoteMemberAtAllowed :
+    RaftCluster.IsReadyToPromoteMember.specAt (GF := GF) (hG := hG) (allowedLock allow) :=
+  RaftCluster.IsReadyToPromoteMember.wp_proofAt (RaftCluster.wp_VotingMembersAtAllowed allow) Member.wp_IsStarted
+    zap.Int'.wp_proof (types.ID.String.wp_proof strconv.FormatUint.wp_proof)
+    zap.String.wp_proof wp_warn
+
+theorem RaftCluster.wp_IsReadyToRemoveVotingMemberAtAllowed :
+    RaftCluster.IsReadyToRemoveVotingMember.specAt (GF := GF) (hG := hG) (allowedLock allow) :=
+  RaftCluster.IsReadyToRemoveVotingMember.wp_proofAt (RaftCluster.wp_VotingMembersAtAllowed allow) Member.wp_IsStarted
+    zap.Int'.wp_proof (types.ID.String.wp_proof strconv.FormatUint.wp_proof)
+    zap.String.wp_proof wp_warn
+
+theorem RaftCluster.wp_VotingMembersAllowed :
+    RaftCluster.VotingMembers.spec (GF := GF) (hG := hG) (allowedLock allow) :=
+  RaftCluster.VotingMembers.specAt.toOwned (RaftCluster.wp_VotingMembersAtAllowed allow)
+
+theorem RaftCluster.wp_VotingMembersReadAllowed :
+    RaftCluster.VotingMembers.specRead (GF := GF) (hG := hG) (allowedLock allow) :=
+  RaftCluster.VotingMembers.specAt.toRead (RaftCluster.wp_VotingMembersAtAllowed allow)
+
+theorem RaftCluster.wp_IsReadyToAddVotingMemberAllowed :
+    RaftCluster.IsReadyToAddVotingMember.spec (GF := GF) (hG := hG) (allowedLock allow) :=
+  RaftCluster.IsReadyToAddVotingMember.specAt.toOwned (RaftCluster.wp_IsReadyToAddVotingMemberAtAllowed allow)
+
+theorem RaftCluster.wp_IsReadyToAddVotingMemberReadAllowed :
+    RaftCluster.IsReadyToAddVotingMember.specRead (GF := GF) (hG := hG) (allowedLock allow) :=
+  RaftCluster.IsReadyToAddVotingMember.specAt.toRead (RaftCluster.wp_IsReadyToAddVotingMemberAtAllowed allow)
+
+theorem RaftCluster.wp_IsReadyToRemoveVotingMemberAllowed :
+    RaftCluster.IsReadyToRemoveVotingMember.spec (GF := GF) (hG := hG) (allowedLock allow) :=
+  RaftCluster.IsReadyToRemoveVotingMember.specAt.toOwned (RaftCluster.wp_IsReadyToRemoveVotingMemberAtAllowed allow)
+
+theorem RaftCluster.wp_IsReadyToRemoveVotingMemberReadAllowed :
+    RaftCluster.IsReadyToRemoveVotingMember.specRead (GF := GF) (hG := hG) (allowedLock allow) :=
+  RaftCluster.IsReadyToRemoveVotingMember.specAt.toRead (RaftCluster.wp_IsReadyToRemoveVotingMemberAtAllowed allow)
+
+theorem RaftCluster.wp_IsReadyToPromoteMemberAllowed :
+    RaftCluster.IsReadyToPromoteMember.spec (GF := GF) (hG := hG) (allowedLock allow) :=
+  RaftCluster.IsReadyToPromoteMember.specAt.toOwned (RaftCluster.wp_IsReadyToPromoteMemberAtAllowed allow)
+
+theorem RaftCluster.wp_IsReadyToPromoteMemberReadAllowed :
+    RaftCluster.IsReadyToPromoteMember.specRead (GF := GF) (hG := hG) (allowedLock allow) :=
+  RaftCluster.IsReadyToPromoteMember.specAt.toRead (RaftCluster.wp_IsReadyToPromoteMemberAtAllowed allow)
+
+end allowed
 
 #print axioms Member.wp_IsStarted
 #print axioms RaftCluster.wp_VotingMembers

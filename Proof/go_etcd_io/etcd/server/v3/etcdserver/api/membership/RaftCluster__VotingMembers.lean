@@ -24,25 +24,27 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem membership.RaftCluster.VotingMembers.wp_proofAt
+theorem membership.RaftCluster.VotingMembers.wp_proofAtFor
+    (lock : membership.VoterLock GF)
+    (hlock : ∀ c RM, lock c RM ⊢ ∃ allow, membership.isRaftClusterAllowed c RM allow)
     (hClone : membership.Member.Clone.specVals (GF := GF) (hG := hG))
     (hSort : sort.«Sort».spec (GF := GF) (hG := hG))
     (hLen : membership.MembersByID.Len.spec (GF := GF) (hG := hG))
     (hLess : membership.MembersByID.Less.specVals (GF := GF) (hG := hG))
     (hSwap : membership.MembersByID.Swap.spec (GF := GF) (hG := hG)) :
-    membership.RaftCluster.VotingMembers.specAt (GF := GF) (hG := hG) := by
+    membership.RaftCluster.VotingMembers.specAt (GF := GF) (hG := hG) lock := by
   intro c RM Q
-  wp_start as ⟨#Hrc, Hcm⟩
-  iunfold membership.isRaftClusterG at Hrc
-  iunfold membership.isRaftClusterGU at Hrc
-  icases Hrc with ⟨%U, %γcv, #Hrc⟩
+  wp_start as ⟨Hrc, Hcm⟩
+  icases hlock c RM $$ Hrc with ⟨%allow, #Hrc⟩
+  iunfold membership.isRaftClusterAllowed at Hrc
+  icases Hrc with ⟨%γcv, #Hrc⟩
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   icases Hrc with ⟨%γHrc, #Hrc⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
-  iunfold membership.rcLockInvG at Hinv
+  iunfold membership.rcLockInvAllowed at Hinv
   icases Hinv with ⟨%ms, %mem, Hmem, %Hsz, %lid, %rp, %rm, #Hlid, Hrp, Hrm, HRM, Hrest⟩
   iunfold membership.observeMembers at Hcm
   imod Hcm $$ %lid %ms %mem %rm Hmem HRM with ⟨Hmem, HRM, HQ⟩
@@ -169,7 +171,7 @@ theorem membership.RaftCluster.VotingMembers.wp_proofAt
     ipureintro; exact Hdom
   wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrp Hrm HRM Hrest]
   · inext
-    iunfold membership.rcLockInvG
+    iunfold membership.rcLockInvAllowed
     iexists ms, mem
     iframe Hmem
     isplitr
@@ -206,6 +208,16 @@ theorem membership.RaftCluster.VotingMembers.wp_proofAt
   iframe HQ
   iexists lid
   iexact Hlid
+
+theorem membership.RaftCluster.VotingMembers.wp_proofAt
+    (hClone : membership.Member.Clone.specVals (GF := GF) (hG := hG))
+    (hSort : sort.«Sort».spec (GF := GF) (hG := hG))
+    (hLen : membership.MembersByID.Len.spec (GF := GF) (hG := hG))
+    (hLess : membership.MembersByID.Less.specVals (GF := GF) (hG := hG))
+    (hSwap : membership.MembersByID.Swap.spec (GF := GF) (hG := hG)) :
+    membership.RaftCluster.VotingMembers.specAt (GF := GF) (hG := hG) :=
+  membership.RaftCluster.VotingMembers.wp_proofAtFor membership.isRaftClusterG
+    membership.isRaftClusterG_allowed hClone hSort hLen hLess hSwap
 
 end proof
 

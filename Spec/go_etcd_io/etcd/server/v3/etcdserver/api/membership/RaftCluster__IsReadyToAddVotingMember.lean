@@ -30,10 +30,11 @@ def membership.readyToAddVotingMember (mem : GMap w64 apply.MemberM) : Prop :=
   (vs.length + 1) / 2 + 1 ≤ (vs.filter membership.memberStarted).length
 
 /-- The decision refers to the map observed by `Q` under the cluster mutex. -/
-abbrev membership.RaftCluster.IsReadyToAddVotingMember.specAt : Prop :=
+abbrev membership.RaftCluster.IsReadyToAddVotingMember.specAt
+    (lock : membership.VoterLock GF := membership.isRaftClusterG) : Prop :=
   ∀ (c : Loc) (RM : membership.RcSide GF) (Q : GMap w64 apply.MemberM → IProp GF) (lg : Loc) (cid : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
-      membership.isRaftClusterG c RM ∗ membership.observeMembers c RM Q ∗
+      lock c RM ∗ membership.observeMembers c RM Q ∗
       membership.rcLgAddr c ↦□ lg ∗ zapLoggerOk lg ∗
       membership.rcCidAddr c ↦□ cid }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"IsReadyToAddVotingMember")) (Val #()))
@@ -41,10 +42,11 @@ abbrev membership.RaftCluster.IsReadyToAddVotingMember.specAt : Prop :=
       ⌜b = true ↔ membership.readyToAddVotingMember mem⌝ }}
 
 /- The apply thread can identify the snapshot with its own member map. -/
-abbrev membership.RaftCluster.IsReadyToAddVotingMember.spec : Prop :=
+abbrev membership.RaftCluster.IsReadyToAddVotingMember.spec
+    (lock : membership.VoterLock GF := membership.isRaftClusterG) : Prop :=
   ∀ (c : Loc) (RM : membership.RcSide GF) (mem : GMap w64 apply.MemberM) (lg : Loc) (cid : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
-      membership.isRaftClusterG c RM ∗ membership.clusterMem c mem ∗
+      lock c RM ∗ membership.clusterMem c mem ∗
       membership.rcLgAddr c ↦□ lg ∗ zapLoggerOk lg ∗
       membership.rcCidAddr c ↦□ cid }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"IsReadyToAddVotingMember")) (Val #()))
@@ -52,18 +54,19 @@ abbrev membership.RaftCluster.IsReadyToAddVotingMember.spec : Prop :=
       ⌜b = true ↔ membership.readyToAddVotingMember mem⌝ }}
 
 /- A concurrent RPC needs only the persistent cluster and logging facts. -/
-abbrev membership.RaftCluster.IsReadyToAddVotingMember.specRead : Prop :=
+abbrev membership.RaftCluster.IsReadyToAddVotingMember.specRead
+    (lock : membership.VoterLock GF := membership.isRaftClusterG) : Prop :=
   ∀ (c : Loc) (RM : membership.RcSide GF) (lg : Loc) (cid : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
-      membership.isRaftClusterG c RM ∗
+      lock c RM ∗
       membership.rcLgAddr c ↦□ lg ∗ zapLoggerOk lg ∗
       membership.rcCidAddr c ↦□ cid }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"IsReadyToAddVotingMember")) (Val #()))
   {{ (b : Bool), RET #b; ∃ mem, ⌜b = true ↔ membership.readyToAddVotingMember mem⌝ }}
 
-theorem membership.RaftCluster.IsReadyToAddVotingMember.specAt.toOwned
-    (h : membership.RaftCluster.IsReadyToAddVotingMember.specAt (GF := GF) (hG := hG)) :
-    membership.RaftCluster.IsReadyToAddVotingMember.spec (GF := GF) (hG := hG) := by
+theorem membership.RaftCluster.IsReadyToAddVotingMember.specAt.toOwned {lock : membership.VoterLock GF}
+    (h : membership.RaftCluster.IsReadyToAddVotingMember.specAt (GF := GF) (hG := hG) lock) :
+    membership.RaftCluster.IsReadyToAddVotingMember.spec (GF := GF) (hG := hG) lock := by
   intro c RM mem lg cid
   iintro %Φ ⟨Hp, Hrc, Hcm, Hlg, Hlog, Hcid⟩ HΦ
   iapply (h c RM (fun m => iprop(⌜m = mem⌝ ∗ membership.clusterMem c mem)) lg cid) $$ [Hp Hrc Hcm Hlg Hlog Hcid]
@@ -76,9 +79,9 @@ theorem membership.RaftCluster.IsReadyToAddVotingMember.specAt.toOwned
   iframe Hcm
   iexact Hres
 
-theorem membership.RaftCluster.IsReadyToAddVotingMember.specAt.toRead
-    (h : membership.RaftCluster.IsReadyToAddVotingMember.specAt (GF := GF) (hG := hG)) :
-    membership.RaftCluster.IsReadyToAddVotingMember.specRead (GF := GF) (hG := hG) := by
+theorem membership.RaftCluster.IsReadyToAddVotingMember.specAt.toRead {lock : membership.VoterLock GF}
+    (h : membership.RaftCluster.IsReadyToAddVotingMember.specAt (GF := GF) (hG := hG) lock) :
+    membership.RaftCluster.IsReadyToAddVotingMember.specRead (GF := GF) (hG := hG) lock := by
   intro c RM lg cid
   iintro %Φ ⟨Hp, Hrc, Hlg, Hlog, Hcid⟩ HΦ
   iapply (h c RM (fun _ => iprop(True)) lg cid) $$ [Hp Hrc Hlg Hlog Hcid]
