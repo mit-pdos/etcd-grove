@@ -18,8 +18,8 @@ is unchanged, and no behavioral axiom is added to Perennial.
 The deployment requires only the backup and internal digest packages
 when backup is enabled. The backup package imports public `crypto/sha256`.
 `Sha256Stream.streaming` uses aliases for the same three bodies. It
-remains a behavioral assumption about them. The separate change limiting
-the total input length to fewer than 2^61 bytes is still needed. Review the
+remains a behavioral assumption about them. Both `Sum(nil)` callers use the
+bbolt map limit to show that the input has fewer than 2^61 bytes. Review the
 changed closure of all users of public `crypto.sha256.Assumptions` after
 updating the pin.
 

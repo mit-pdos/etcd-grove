@@ -25,8 +25,8 @@ three missing table entries for the non-BoringCrypto stream. It pins
 `*crypto/internal/fips140/sha256.Digest` in its owning package. The generated
 method set also proves the two missing fast-path interfaces are absent.
 The candidate uses these generated facts. Its behavioral assumption
-`Proof/crypto/sha256/Streaming.lean` still needs the independent length
-bound. Neither the patch nor a pin update has landed.
+`Proof/crypto/sha256/Streaming.lean` now includes a 2^61 byte limit. Both
+callers establish it from bbolt’s map limit. Neither the patch nor a pin update has landed.
 
 ### `slices.Compact` is not translated (2026-12-24, real start-up)
 
