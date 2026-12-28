@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.authApplierV3.DeleteRange.wp_proof :
     apply.authApplierV3.DeleteRange.spec (GF := GF) (hG := hG) := by
-  intro E Ch c inner p r rq o log F Pre Q Post info
+  intro E Ch c inner p r rq o log F Pre Q Post info γh
   wp_start as ⟨#Hauth, #Hinner, Hpre, #HF, Htt⟩
   iunfold apply.authIs at Hauth
   icases Hauth with ⟨#Happ, ⟨%st, #Hasf, #Hst⟩, -, -⟩
@@ -60,8 +60,9 @@ theorem apply.authApplierV3.DeleteRange.wp_proof :
   have hk : apply.authChecks (dispatchKind rq) = true := by rw [Hk.2.1]; rfl
   wp_auto
   wp_apply HDel $$ %_ %info %(DFrac.own 1) %ksl %esl %k %e %DFrac.discard %DFrac.discard [Hinfo Hard]
-    as %err ⟨Hinfo, -, -, Hard, #HeI, %Hoff, #Hpw⟩
+    as %err ⟨Hinfo, -, -, Hard, %Hoff, #Hpw⟩
   · iframe; iframe #; try (ipureintro; exact Hkb)
+  imod apply.authCheckOut_held E γh _ _ $$ [$Htt $Hpw] with ⟨Htt, #HeI, #Hpw⟩
   ihave Hkv := Hkv $$ Hard
   cases err with
   | ok e' =>
@@ -93,7 +94,7 @@ theorem apply.authApplierV3.DeleteRange.wp_proof :
     iunfold apply.chainResAny at Hres
     icases Hres with ⟨%info', Hres⟩
     ihave Hkv := apply.mPreRestK_auth _ _ _ _ _ _ _ _ _ $$ Hkv
-    wp_apply HDelI $$ %r %rq %o %log %F %Pre %Q %Post %info' [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
+    wp_apply HDelI $$ %r %rq %o %log %F %Pre %Q %Post %info' %γh [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
     · iframe Htt
       iunfold apply.deletePre
       iframe #
@@ -114,8 +115,9 @@ theorem apply.authApplierV3.DeleteRange.wp_proof :
   wp_auto
   ihave ⟨Hard, Hkv⟩ := apply.mPreRestK_rd E Ch _ _ log Pre Q Post $$ Hkv
   wp_apply HRange $$ %_ %info %(DFrac.own 1) %ksl %esl %k %e %DFrac.discard %DFrac.discard [Hinfo Hard]
-    as %err ⟨Hinfo, -, -, Hard, #HeI, %Hoff, #Hpr⟩
+    as %err ⟨Hinfo, -, -, Hard, %Hoff, #Hpr⟩
   · iframe; iframe #; try (ipureintro; exact Hkb)
+  imod apply.authCheckOut_held E γh _ _ $$ [$Htt $Hpr] with ⟨Htt, #HeI, #Hpr⟩
   ihave Hkv := Hkv $$ Hard
   cases err with
   | ok e' =>
@@ -145,7 +147,7 @@ theorem apply.authApplierV3.DeleteRange.wp_proof :
   iunfold apply.chainResAny at Hres
   icases Hres with ⟨%info', Hres⟩
   ihave Hkv := apply.mPreRestK_auth _ _ _ _ _ _ _ _ _ $$ Hkv
-  wp_apply HDelI $$ %r %rq %o %log %F %Pre %Q %Post %info' [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
+  wp_apply HDelI $$ %r %rq %o %log %F %Pre %Q %Post %info' %γh [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
   · iframe Htt
     iunfold apply.deletePre
     iframe #

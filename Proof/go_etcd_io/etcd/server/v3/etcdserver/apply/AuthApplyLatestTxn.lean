@@ -347,7 +347,7 @@ abbrev apply.authApplierV3.Txn.specL : Prop :=
   ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain) (inner : GoInterface) (p r : Loc) (skip : Bool)
     (rq : IRRModel) (t : TxnModel) (tw : txn.TxnModelW) (log F : mvcc.Log) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
-    (Lr : List auth.AuthState → IProp GF) (hs : List auth.AuthState),
+    (Lr : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (_ : apply.lendsHeld E Lr),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.authIs E p inner ∗ apply.authIsL E p Lr ∗ apply.applierSpec E Ch c inner ∗
       apply.txnPreW E Ch (.auth E.authOn c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) info r rq t log Pre Q Post
@@ -1003,7 +1003,7 @@ theorem apply.CheckTxnAuth.wp_proofLatest
 theorem apply.authApplierV3.Txn.wp_proofLatest
     (hTxn : apply.CheckTxnAuth.specL (GF := GF) (hG := hG)) :
     apply.authApplierV3.Txn.specL (GF := GF) (hG := hG) := by
-  intro E Ch c inner p r skip rq t tw log F Pre Q Post info Lr hs
+  intro E Ch c inner p r skip rq t tw log F Pre Q Post info Lr hs hLh
   wp_start as ⟨#Hauth, #HauthL, #Hinner, Hpre, #Hrw, %Htw, #HF, HL, Htt⟩
   iunfold apply.authIs at Hauth
   icases Hauth with ⟨#Happ, -, ⟨%le, #Hlef, #Hle⟩, -⟩
@@ -1070,7 +1070,10 @@ theorem apply.authApplierV3.Txn.wp_proofLatest
   ihave Hkv := apply.mPreRestAt_authP _ _ _ _ _ _ _ _ _ _
     (X := apply.txnOutLL E.authMode hs (auth.authInfoM info) c rq log tw (mvcc.leaseItemsOf (mvcc.stateAfter log)))
     (fun oc hoc => Or.inr ⟨hoc, Hvd.1 rfl⟩) $$ Hkv
-  wp_apply HI $$ %r %skip %rq %t %log %F %Pre %Q %Post %info' [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
+  icases hLh hs $$ HL with ⟨%γh, Hh, HLb⟩
+  ihave Htt : apply.applyTokC E γh $$ [Htt Hh]
+  · iunfold apply.applyTokC; iframe
+  wp_apply HI $$ %r %skip %rq %t %log %F %Pre %Q %Post %info' %γh [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
   · iframe Htt
     iunfold apply.txnPre
     iframe #
@@ -1082,6 +1085,9 @@ theorem apply.authApplierV3.Txn.wp_proofLatest
     · ipureintro; exact Hwn'
     iapply apply.mPreAt_of_rest
     iframe
+  iunfold apply.applyTokC at Htt
+  icases Htt with ⟨Htt, Hh⟩
+  ihave HL := HLb $$ Hh
   iapply HΦ
   iframe HL Htt
   isplitr [Htrc]

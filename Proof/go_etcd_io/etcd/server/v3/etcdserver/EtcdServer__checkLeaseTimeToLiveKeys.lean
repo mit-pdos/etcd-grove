@@ -76,7 +76,7 @@ theorem EtcdServer.checkLeaseTimeToLiveKeys.wp_proof
     isplitl [HL' Hback]
     · iapply Hback $$ HL'
     isplitl []
-    · iapply authApplyErrIs_nil
+    · iapply apply.authChkErrIs_nil
     iintro %_
     iunfold leaseCheckFrom
     ileft; iexact Hen
@@ -97,7 +97,7 @@ theorem EtcdServer.checkLeaseTimeToLiveKeys.wp_proof
     isplitl [HL' Hback]
     · iapply Hback $$ HL'
     isplitr
-    · iunfold authApplyErrIs; iframe Herr; iapply Hae; ipureintro; exact Hon
+    · iapply apply.authChkErrIs_of; iunfold authApplyErrIs; iframe Herr; iapply Hae; ipureintro; exact Hon
     iintro %h; cases h
   (try wp_auto)
   iunfold authInfoOpt at Ha
@@ -114,6 +114,7 @@ theorem EtcdServer.checkLeaseTimeToLiveKeys.wp_proof
     · ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
       · iapply isPkgInit_access $$ Hap
       icases Hai with ⟨#HUEv, -⟩
+      iapply apply.authChkErrIs_of
       iapply apply.authErrVar_authApplyErrIs go_etcd_io.etcd.server.v3.auth.ErrUserEmpty
         (by simp [go_etcd_io.etcd.server.v3.auth.authErrMsgs]) _ $$ HUEv
       iexists eUE; iframe HUE; ipureintro; rfl
@@ -129,7 +130,8 @@ theorem EtcdServer.checkLeaseTimeToLiveKeys.wp_proof
   wp_apply (hAS s _) as -
   · iframe #
   (try wp_auto)
-  wp_apply HAdm $$ [$Hp $HRD] as %err2 ⟨-, HRD, #Herr2, #Hv⟩
+  wp_apply HAdm $$ [$Hp $HRD] as %err2 ⟨-, HRD, #HC2⟩
+  ihave ⟨#Herr2, #Hv, -⟩ := apply.authCheckOut_split _ _ _ $$ HC2
   (try wp_auto)
   rcases err2 with e2 | _
   rotate_left
@@ -140,13 +142,13 @@ theorem EtcdServer.checkLeaseTimeToLiveKeys.wp_proof
     isplitl [HL' Hback]
     · iapply Hback $$ HL'
     isplitl []
-    · iapply authApplyErrIs_nil
+    · iapply apply.authChkErrIs_nil
     iintro %_
     iunfold leaseCheckFrom
     iright
     iexists _
     iframe Hib
-    ileft; iexact Hv
+    ileft; iapply Hv $$ %rfl
   -- `for _, key := range keys { if err := s.AuthStore().IsRangePermitted(authInfo, key, []byte{}); ... }`
   (try wp_auto)
   ihave %Hsll := ownSlice_len _ _ _ $$ Hks
@@ -190,8 +192,9 @@ theorem EtcdServer.checkLeaseTimeToLiveKeys.wp_proof
     wp_apply (hAS s _) as -
     · iframe #
     (try wp_auto)
-    wp_apply HRng $$ [$Hp $Hkb $Hre $HRD] as %err3 ⟨-, Hkb, -, HRD, #Herr3, #Hv3⟩
+    wp_apply HRng $$ [$Hp $Hkb $Hre $HRD] as %err3 ⟨-, Hkb, -, HRD, #HC3⟩
     · ipureintro; exact Hkbl
+    ihave ⟨#Herr3, #Hv3, -⟩ := apply.authCheckOut_split _ _ _ $$ HC3
     ihave HL' := Hclose $$ [Hkb]
     · iframe Hkb; ipureintro; exact Hkbl
     cases err3 with
@@ -207,7 +210,7 @@ theorem EtcdServer.checkLeaseTimeToLiveKeys.wp_proof
         rw [hsn, List.take_add_one, show ks[sint.nat j]? = some kx from Hkx, Option.toList_some]
         iapply BigSepL.bigSepL_snoc.2
         iframe Hcls
-        iexact Hv3
+        iapply Hv3 $$ %rfl
     | ok e3 =>
       (try wp_auto)
       wp_for_post
@@ -229,7 +232,7 @@ theorem EtcdServer.checkLeaseTimeToLiveKeys.wp_proof
   isplitl [HL' Hback]
   · iapply Hback $$ HL'
   isplitl []
-  · iapply authApplyErrIs_nil
+  · iapply apply.authChkErrIs_nil
   iintro %_
   iunfold leaseCheckFrom
   iright

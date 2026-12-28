@@ -128,8 +128,9 @@ instance v3rpc.statusCallee_persistent (s va : Loc) (L : Bool → Prop) (P : IPr
   unfold v3rpc.statusCallee; infer_instance
 
 /-- **`ms.Status(ctx, r)`** (`maintenance.go:270-305`), with the receiver's fields (`maintStatusFields`), its
-header `hdr` (`hdrIs`, with its revision resource `A.revR`) and the server's calls as callees under `P`
-(`statusCallee`): `(resp, nil)`, `resp` a frozen `StatusResponse` whose header holds the header's cluster and
+header `hdr` (`hdrIs`, with its revision resource `A.revR`) and the server's calls as callees under
+`A.revR` and the caller's `P` together (`statusCallee`; `A.revR` holds the thread's level 0, which `GetStorageVersion`
+needs, so `P` cannot: #102 item 6, 2026-12-22): `(resp, nil)`, `resp` a frozen `StatusResponse` whose header holds the header's cluster and
 member ids and whose `IsLearner` satisfies `L`, and whose `DowngradeInfo` is absent or not enabled. -/
 abbrev v3rpc.maintenanceServer.Status.spec : Prop :=
   ∀ (ms s va : Loc) (A : v3rpc.KVAns GF) (cid mid : w64) (L : Bool → Prop) (ctx : GoInterface)
@@ -137,7 +138,7 @@ abbrev v3rpc.maintenanceServer.Status.spec : Prop :=
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.maintStatusFields ms s va ∗
         v3rpc.hdrIs (structFieldRef v3rpc.maintenanceServer go!"hdr" ms) s A cid mid ∗
-        A.revR ∗ P ∗ v3rpc.statusCallee s va L P }}
+        A.revR ∗ P ∗ v3rpc.statusCallee s va L iprop(A.revR ∗ P) }}
       (App (App (Val (ms @!! go.GoType.PointerType v3rpc.maintenanceServer.ty @!! go!"Status"))
         (Val #ctx)) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);

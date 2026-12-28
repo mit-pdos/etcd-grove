@@ -9,7 +9,7 @@ The hypotheses left:
   below `2 ^ 31` (`runtime.FDLimit.lawBound`) is proved from the trusted model of `FDLimit`, which has no run with a larger one: these theorems say
   nothing of such a run, and Linux has none (`TrustedCode/go_etcd_io/etcd/pkg/v3/runtime.lean`);
 * `print` is proved (P2) over `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` (translated by name only);
-* the member: `memberStart.law` (its storage), `hStart` (`EtcdServer.Start`), `hEr` and `hW` (what `Er` and `W` say). For a member of the
+* the member: `memberStart.law` (its storage), `hStart` (`EtcdServer.Start`), `hEr`, `hW` and `hU` (what `Er`, `W` and `U` say). For a member of the
   deployment these are proved: `Stage1.memberStart_linked`, `Stage1.serverStart_linked` (`examples/etcd/dist/crash/m1/MemberStartLinked.lean`),
   `embed.errReadable_ne_nil` and `etcdmain.serving_memberID`/`serving_runs` (`crash/robust/MemberStart.lean`), over one Go law,
   `transport.NewTimeoutTransport.specReadable`, and the facts of `Robust.memberFm`;
@@ -141,6 +141,8 @@ theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etc
     (Lp : GoInterface → IProp GF) (Er : GoInterface → IProp GF) (G U V W : Loc → IProp GF)
     (hEr : ∀ err, Er err ⊢ ⌜err ≠ GoInterface.nil⌝)
     (hW : ∀ srv, W srv ⊢ W srv ∗ ∃ id : w64, srvMemberIDAddr srv ↦□ id)
+    -- what the started server shows to `errHandler`: its `stopping` channel (#102 item 6)
+    (hU : ∀ srv, U srv ⊢ U srv ∗ embed.serverStopping srv)
     (hStart : ∀ srv : Loc,
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ G srv ∗ threadTok }}
         (App (Val (srv @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty @!! go!"Start")) (Val #()))
@@ -151,7 +153,7 @@ theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etc
     (wp_GOMAXPROCS : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)) (wp_NumCPU : runtime.NumCPU.law (GF := GF) (hG := hG))
     (wp_ParseDuration : time.ParseDuration.specText (GF := GF) (hG := hG)) :
     embed.StartEtcd.spec (GF := GF) (hG := hG) Ap (fun u => iprop(⌜u.Host' = la⌝ ∗ lisAddrProto la P Q)) Er G W :=
-  embed.StartEtcd.wp_proof Ap _ Lp (fun l => lisServe l (netAccepted la P Q)) Er G U V W hEr hW hStart wp_peerListeners
+  embed.StartEtcd.wp_proof Ap _ Lp (fun l => lisServe l (netAccepted la P Q)) Er G U V W hEr hW hU hStart wp_peerListeners
     (embed.configureClientListeners.wp_linked la P Q)
     (embed.startDefer.lawFail_holds Lp _ (embed.serveCtx.close.wp_proof _root_.Perennial.sync.Once.wp_Do) (embed.Etcd.Close.wp_linkedEarly Lp))
     wp_servePeers wp_serveClients (embed.print.wp_linked wp_GOMAXPROCS wp_NumCPU) embed.startServer.law_linked embed.startDefer.lawOk_holds embed.Etcd.serveMetrics.wp_proof

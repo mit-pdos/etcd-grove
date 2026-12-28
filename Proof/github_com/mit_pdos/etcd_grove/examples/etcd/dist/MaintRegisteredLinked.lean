@@ -65,7 +65,7 @@ theorem hashKV_served_at [HasExt reflectExt] [ErrorStringLeaf]
     grpcServesEnt [il, im, iu] sics regs sregs go!"/etcdserverpb.Maintenance/HashKV"
       (.unary ⟨hashKVReqWire, hashKVRespWire, hashWireSpec γ γk, false⟩) := by
   subst E
-  have hrev : C.A.revR = mvccReaders C.E.γ 1 := by rw [hA]; rfl
+  have hrev : C.A.revR = revRd C.E.γ true := by rw [hA]; exact v3rpc.srvKVAnsM_revR ..
   iintro ⟨#Hp, #Hreq, #Hread, #Hm, #Hil, #Him, #Hiu, #Hb, #Hr⟩
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit

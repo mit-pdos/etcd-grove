@@ -18,7 +18,7 @@ translate = ["!*", "healthSuccess", "healthFailed", "healthCheckGauge", "healthC
   "allowMethod", "versionHandler", "serveVersion",
   "checkAlarms", "checkLeader", "checkAPI", "CheckRegistry.Register", "CheckRegistry.RootPath",
   "CheckRegistry.runHealthChecks", "filterCheckList", "formatQuoted", "StringSet.List", "listToStringSet",
-  "recordMetrics", "activeAlarmCheck", "readCheck", "learnerCheck",
+  "recordMetrics", "activeAlarmCheck", "readCheck", "checkRange", "learnerCheck",
   "PathHealth", "HealthStatusSuccess", "HealthStatusError", "checkTypeLivez", "checkTypeReadyz",
   "getQuerySet", "getSerializableFlag", "newHealthHandler", "NewHealthHandler",
   "CheckRegistry.InstallHTTPEndpoints", "CheckRegistry.installRootHTTPEndpoint",

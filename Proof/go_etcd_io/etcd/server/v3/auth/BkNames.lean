@@ -129,7 +129,7 @@ definition was in `Model.lean`), and (R-D2, 2026-11-04) the readers' tickets' au
 from which the store's construction mints its readers' tickets (`beRd`, `authRdTotal`). -/
 def authStoreInit (γa : AuthNames) (hs : List AuthState) (st : AuthState) : IProp GF :=
   iprop(authCurHalf γa st ∗ authHistRev γa hs ∗ capLb γa hs ∗ authPubQ γa (1 : Qp).half 0 ∗
-    ownTokAuth γa.rdt 0 ∗ (∃ b : Bool, ghostVar γa.fen 1 b) ∗ ∃ v : Loc × Nat, ghostVar γa.fca 1 v)
+    ownTokAuth γa.rdt 0 ∗ dghostVar γa.cl (DFrac.own 1) false ∗ (∃ b : Bool, ghostVar γa.fen 1 b) ∗ ∃ v : Loc × Nat, ghostVar γa.fca 1 v)
 
 theorem authPubAuth_halves (γa : AuthNames) (p : Nat) :
     authPubAuth (GF := GF) γa p ⊢ authPubQ γa (1 : Qp).half p ∗ authPubQ γa (1 : Qp).half p := by

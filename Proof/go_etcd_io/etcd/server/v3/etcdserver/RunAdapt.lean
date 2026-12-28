@@ -3,7 +3,7 @@
 
 Scope r5 §3.3-§3.4: a run of one of etcd's KV, lease or auth handlers, or of the watch loops, holds
 one loan per level of its thread token: `raftPool`'s `lgMu` reader at level 1, the inner pool `I`
-(`leadTimeMu` ∗ `E.RD`) at level 2, the run pool (a store reader token, a reader slot of the read
+(`leadTimeMu` ∗ `E.RD`) at level 2, the run pool (a request's reader, a reader slot of the read
 loop's lock and one of `bemu`) at level 3.
 
 * `srvRunBundle s E γr`: the run's level 0 (which the lease handlers' level-0 pools take) and the
@@ -42,13 +42,13 @@ variable [sem : go.Semantics]
 lease pools) and the loans of its levels 1, 2 and 3. -/
 def srvRunBundle (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(levelTok 0 ∗ srvLgReader s ∗ (srvLeadTimeReader s ∗ E.RD) ∗
-    (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s))
+    (srvReqReader s E ∗ srvReadReader s γr ∗ srvBemuReader s))
 
 /-- **A gRPC stream run's bundle** (see the file header): `srvRunBundle`'s parts and the run's
 level 4 (`v3rpc.ctxErrLvl`). -/
 def srvStreamBundle (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(levelTok 0 ∗ levelTok 4 ∗ srvLgReader s ∗ (srvLeadTimeReader s ∗ E.RD) ∗
-    (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s))
+    (srvReqReader s E ∗ srvReadReader s γr ∗ srvBemuReader s))
 
 end defs
 

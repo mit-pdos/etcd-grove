@@ -15,8 +15,8 @@ revoke's meet theirs (`Results.lean`, `etcd_leaseGrantHandlerOk`):
 * `etcd_leaseTTLMethodOk`, `etcd_leaseLeasesMethodOk`: as grpc runs them (the generated handlers,
   under the interceptors); `etcdLeaseReadMethods`/`etcdLeaseReadRegs`: the two methods, registered.
 
-Both handlers run at the slot `S ∗ A.revR` of the contract (`raftLeaseRead_server`'s `S := E.RD ∗
-levelTok 0`, `A.revR` the store's reader), with the lower bounds `0` of the auth store and the
+Both handlers run at the slot `S ∗ A.revR` of the contract (`raftLeaseRead_server`'s `S := E.RD`,
+`A.revR` the store's `Rev` right, which holds the level-0 token), with the lower bounds `0` of the auth store and the
 lessor's history (`grpcHandlerOk_slot` rearranges a run's slot into it).
 -/
 module
@@ -407,17 +407,18 @@ def etcdLeaseReadMethods (q : Loc) : List (GrpcMethod GF) :=
 
 /-- **The slot of the lease reads' handlers** (2026-12-28): the KV slot, the quota check's `bemu` reader, the run's
 level-4 token and the interceptors' lent resources hold what a lease read borrows (`v3rpc.leaseRdSlot`) and the
-revision reader. -/
+`Rev` right (`revRd E.γ true`: a `Rev` slot and the level-0 token). -/
 theorem leaseRead_slot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (R : IProp GF)
-    (hR : R = mvcc.api.mvccReaders E.γ 1) :
+    (hR : R = mvcc.api.revRd E.γ true) :
     iprop(((etcdKVSlot s E γr ∗ srvBemuReader s) ∗ levelTok v3rpc.ctxErrLvl) ∗ [∗list] R ∈ etcdIcRs s, R) ⊣⊢
-      iprop((v3rpc.leaseRdSlot s E γr ∗ R) ∗ (srvLeadTimeReader s ∗ srvBemuReader s ∗ srvLgReader s)) := by
-  rw [hR]; unfold etcdKVSlot v3rpc.leaseRdSlot
+      iprop((v3rpc.leaseRdSlot s E γr ∗ R) ∗
+        (mvcc.api.mvccReaders E.γ 1 ∗ srvLeadTimeReader s ∗ srvBemuReader s ∗ srvLgReader s)) := by
+  rw [hR]; unfold etcdKVSlot srvReqReader mvcc.api.revRd v3rpc.leaseRdSlot; simp only [↓reduceIte]
   constructor
-  · iintro ⟨⟨⟨⟨Hlt, Hst, Hrr, Hrd⟩, Hbe⟩, H4⟩, HRs⟩
+  · iintro ⟨⟨⟨⟨Hlt, ⟨Hgs, Hst⟩, Hrr, Hrd⟩, Hbe⟩, H4⟩, HRs⟩
     icases (etcdIcRs_eq s).1 $$ HRs with ⟨Hlg, Ht⟩
     iframe
-  · iintro ⟨⟨⟨Hrd, Ht, H4, Hrr⟩, Hst⟩, Hlt, Hbe, Hlg⟩
+  · iintro ⟨⟨⟨Hrd, H4, Hrr⟩, ⟨Hst, Ht⟩⟩, Hgs, Hlt, Hbe, Hlg⟩
     iframe
     iapply (etcdIcRs_eq s).2
     iframe
@@ -448,10 +449,10 @@ rearranged (`grpcHandlerOk_slot`), promoted through the `*quotaLeaseServer` `q`,
 interceptors. -/
 theorem etcd_leaseReadMethodsOk [HasExt reflectExt] (lp q s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
     (E : apply.AEnv GF) (au : Bool) (γr : ReadNames) (γl : GName) (γg : SrvRaft) (il im iu : GoFunc)
-    (hA : A.revR = mvcc.api.mvccReaders E.γ 1) :
+    (hA : A.revR = mvcc.api.revRd E.γ true) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.leaseServerAt lp s A cid mid ∗
-        v3rpc.raftLeaseRead au s E γl γg (v3rpc.leaseRdSlot s E γr) (mvcc.api.mvccReaders E.γ 1) ∗
+        v3rpc.raftLeaseRead au s E γl γg (v3rpc.leaseRdSlot s E γr) (mvcc.api.revRd E.γ true) ∗
         auth.authPubLbM E.authMode 0 ∗ lease.lessorLb γl 0 ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
@@ -664,10 +665,10 @@ level-0 token** (auth-lease S4; as `etcd_leaseReadMethodsOk`, without the lower 
 specs' callers supply). -/
 theorem etcd_leaseReadMethodsOkMd [HasExt reflectExt] (lp q s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
     (E : apply.AEnv GF) (au : Bool) (γr : ReadNames) (γl : GName) (γg : SrvRaft) (il im iu : GoFunc)
-    (hA : A.revR = mvcc.api.mvccReaders E.γ 1) :
+    (hA : A.revR = mvcc.api.revRd E.γ true) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.leaseServerAt lp s A cid mid ∗
-        v3rpc.raftLeaseRead au s E γl γg (v3rpc.leaseRdSlot s E γr) (mvcc.api.mvccReaders E.γ 1) ∗
+        v3rpc.raftLeaseRead au s E γl γg (v3rpc.leaseRdSlot s E γr) (mvcc.api.revRd E.γ true) ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -739,14 +740,14 @@ proved on their own. -/
 theorem etcd_lease_read_served [HasExt reflectExt] (addr : GoString) (ql pl s : Loc) (A : v3rpc.KVAns GF)
     (lcid lmid : w64) (E : apply.AEnv GF) (au : Bool) (γr : ReadNames) (γl : GName) (γg : SrvRaft) (il im iu : GoFunc)
     (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF))
-    (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
+    (hA : A.revR = mvcc.api.revRd E.γ true)
     (hregs : ∀ x ∈ v3rpc.leaseRegs ql, x ∈ regs) (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       v3rpc.quotaLeaseServerAt ql
         ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #pl⟩ s ∗
       v3rpc.leaseServerAt pl s A lcid lmid ∗
-      v3rpc.raftLeaseRead au s E γl γg (v3rpc.leaseRdSlot s E γr) (mvcc.api.mvccReaders E.γ 1) ∗
+      v3rpc.raftLeaseRead au s E γl γg (v3rpc.leaseRdSlot s E γr) (mvcc.api.revRd E.γ true) ∗
       srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗ srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       grpcServerAt addr [il, im, iu] regs etcdTys sms ∗ srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢

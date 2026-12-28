@@ -43,7 +43,7 @@ theorem EtcdServer.Stop.wp_proof
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hHS : EtcdServer.HardStop.specG (GF := GF) (hG := hG)) :
     EtcdServer.Stop.spec (GF := GF) (hG := hG) := by
-  intro s E ρ ρq γr dd Img SR
+  intro s γg E ρ ρq γr dd Img SR
   wp_start as ⟨#Hreq, #Hrd, Hlr, Htrr, Hright, Hsr⟩
   ihave ⟨⟨%rv, #Hrf⟩, -⟩ := (isServerReqM_split _ _ _ _).1 $$ Hreq
   iunfold srvReqFieldsAtM at Hrf
@@ -67,7 +67,7 @@ theorem EtcdServer.Stop.wp_proof
   rotate_left
   · -- no error
     (try wp_auto)
-    wp_apply hHS s E ρ dd Img SR $$ [Hright Hsr] as Himg
+    wp_apply hHS s γg E ρ dd Img SR $$ [Hright Hsr] as Himg
     · iframe Hright Hsr
     (try wp_auto)
     iapply HΦ
@@ -88,7 +88,7 @@ theorem EtcdServer.Stop.wp_proof
     wp_apply hWarn _ _ _ $$ []
     · iframe #
     (try wp_auto)
-    wp_apply hHS s E ρ dd Img SR $$ [Hright Hsr] as Himg
+    wp_apply hHS s γg E ρ dd Img SR $$ [Hright Hsr] as Himg
     · iframe Hright Hsr
     (try wp_auto)
     iapply HΦ

@@ -55,6 +55,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.TxnRange
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.TimeList
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopChan
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeadCheck
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvReqRd
 
 @[expose] public section
 

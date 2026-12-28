@@ -112,12 +112,11 @@ theorem EtcdServer.LeaseTimeToLive.wp_proofPeer
       iapply HΦ
       iframe HRD Htok Hetok Hrrd Hreq
       iright
-      iunfold authApplyErrIs at He1
-      icases He1 with ⟨#He1, #He1v⟩
-      iframe He1
+      ihave #He1a := apply.authChkErrIs_apply _ _ $$ He1
+      iframe He1a
       isplitr
       · ipureintro; exact ⟨rfl, by intro h; cases h⟩
-      iapply authErrVarIs_leaseNotFound_absurd $$ [$Hap $Hlp $He1v]
+      iapply authChkErrIs_leaseNotFound_absurd $$ [$Hap $Hlp $He1]
     icases Hok $$ %rfl with ⟨#Hrv, #Hchk⟩
     (try wp_auto)
     ihave Hreq : r ↦{dq} v $$ [state ID Keys unknownFields sizeCache]
@@ -157,12 +156,11 @@ theorem EtcdServer.LeaseTimeToLive.wp_proofPeer
         iapply HΦ
         iframe HRD Htok Hetok Hrrd Hreq
         iright
-        iunfold authApplyErrIs at He4
-        icases He4 with ⟨#He4, #He4v⟩
-        iframe He4
+        ihave #He4a := apply.authChkErrIs_apply _ _ $$ He4
+        iframe He4a
         isplitr
         · ipureintro; exact ⟨rfl, by intro h; cases h⟩
-        iapply authErrVarIs_leaseNotFound_absurd $$ [$Hap $Hlp $He4v]
+        iapply authChkErrIs_leaseNotFound_absurd $$ [$Hap $Hlp $He4]
       icases Hok4 $$ %rfl with #Hck
       (try wp_auto)
       -- `if s.AuthStore().IsAuthEnabled() && rev != s.AuthStore().Revision()`

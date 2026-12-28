@@ -77,7 +77,7 @@ abbrev EtcdServer.doSerialize.spec : Prop :=
       traceutil.ctxTraceIs ctx (some t) ∗
       (∀ (a : Loc) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (dq : DFrac),
         {{ a ↦{dq} info ∗ E.RD ∗ G }} (App (Val #chk) (Val #a))
-        {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ E.RD ∗ G ∗ authApplyErrIs err ∗
+        {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ E.RD ∗ G ∗ apply.authChkErrIs E.authMode err ∗
             (∀ _ : err = GoInterface.nil, C info) ∗ (∀ _ : err ≠ GoInterface.nil, R info err) }}) ∗
       {{ G ∗ traceutil.ownTrace t e ∗ (∃ info, C info ∗ infoBoundM ρ.kv.au s E tok info) }}
         (App (Val #get) (Val #())) {{ RET #(); Q }} ∗ G ∗
@@ -85,7 +85,7 @@ abbrev EtcdServer.doSerialize.spec : Prop :=
     (App (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"doSerialize"))
       (Val #(GoInterface.ok ctx))) (Val #chk)) (Val #get))
   {{ (err : GoInterface), RET #err; E.RD ∗
-      ((⌜err = GoInterface.nil⌝ ∗ (∃ info, C info ∗ infoBoundM ρ.kv.au s E tok info) ∗ Q) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ authApplyErrIs err ∗
+      ((⌜err = GoInterface.nil⌝ ∗ (∃ info, C info ∗ infoBoundM ρ.kv.au s E tok info) ∗ Q) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ apply.authChkErrIs E.authMode err ∗
         serialWhy s E.authMode n tok err R ∗ ((G ∗ traceutil.ownTrace t e) ∨ Q))) }}
 
 end spec

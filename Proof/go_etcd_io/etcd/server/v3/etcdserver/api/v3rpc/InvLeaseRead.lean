@@ -14,8 +14,8 @@ per-call resources `S` and the KV's revision reader `R` (which `LeaseLeases`' `n
 and the handler's `fill` after it), both given back, at any context and lower bounds `n` (the auth
 store's published index) and `m` (the lessor's history `γl`); their answers are the server's
 (`ttlAns`, `leasesAns`): on success the response with the key check's verdict, on an error an
-`applyErrIs` error. The server meets it with `S := E.RD ∗ levelTok 0` and
-`R := mvcc.api.mvccReaders E.γ 1`.
+`applyErrIs` error. The server meets it with `S := E.RD` and
+`R := mvcc.api.revRd E.γ true`.
 
 **The handlers' answers** (`leaseTTLOut`, `leaseLeasesOut`): the server's response with its header
 filled (`leaseHdrDone`, `leasesHdrDone`) and the server's verdicts carried through; on the
@@ -113,12 +113,12 @@ def leasesAns (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Opt
 /-! ## The contract -/
 
 /-- **What a server's lease read borrows for the call** (`raftLeaseRead`'s `S` at a server, its two methods'): the
-auth store's reader resource, the level-0 token (the lessor's and its leases' reader pools), and, for a
-`LeaseTimeToLive` the server forwards to its leader, the token its `context.WithTimeout`'s child takes
-(`ctxErrLvl`) and the server's reader of its reader-side state (`waitAppliedIndex`). (2026-12-28; until then `E.RD ∗
-levelTok 0`, with `leaseTimeToLive` a contract.) -/
+auth store's reader resource, and, for a `LeaseTimeToLive` the server forwards to its leader, the token its `context.WithTimeout`'s child takes
+(`ctxErrLvl`) and the server's reader of its reader-side state (`waitAppliedIndex`). The level-0 token (the
+lessor's and its leases' reader pools) comes with the `Rev` right `R`. (2026-12-28; until then `E.RD`, with
+`leaseTimeToLive` a contract.) -/
 def leaseRdSlot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
-  iprop(E.RD ∗ levelTok 0 ∗ levelTok v3rpc.ctxErrLvl ∗ srvReadReader s γr)
+  iprop(E.RD ∗ levelTok v3rpc.ctxErrLvl ∗ srvReadReader s γr)
 
 /-- **The server's `LeaseTimeToLive`** (one conjunct of `raftLeaseRead`). -/
 def lessorTTLOk (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (γg : SrvRaft) (S R : IProp GF) : IProp GF :=

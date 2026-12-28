@@ -333,7 +333,7 @@ theorem Serve_dist.specOnNP_holds [HasExt reflectExt] [_root_.Perennial.net.Assu
   · rw [← hwlE]; iexact HpinΓ
   subst hwl
   iunfold etcdstart.memberUpOnL at Hm
-  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, -, #Hrev, -, #HreqM, #HrdM, #Hlb, Hgo, Hlg, -, Hwb, #Hsf, Hbemu,
+  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hvp, #Hrev, -, #HreqM, #HrdM, #Hlb, Hgo, Hlg, -, Hwb, #Hsf, Hbemu,
     Hpc, #Htls, #Hstore, #Hreg, #Hlr⟩
   obtain ⟨-, HEa, Hlg', Htos, Hwpi, -, Hmto⟩ := Hpm
   have hon : (AuthC.on (Γ.au mid)).isOn = true := rfl
@@ -366,6 +366,7 @@ theorem Serve_dist.specOnNP_holds [HasExt reflectExt] [_root_.Perennial.net.Assu
   icases Ha with ⟨%σ, #Hga⟩
   ihave ⟨%P, %P', #Hap⟩ := grpcAddrAt_proto a (etcdSvcW (GF := GF) Γ none mid) $$ Hga
   subst Hlg'
+  ihave #Hsvs := srvServes_intro s E HL $$ Hvp
   wp_apply (wp_ServeAt s a P P' E ({ ρ with wait := γw } : ReqNames) ρ.rd none cfg (fun _ _ _ => iprop(True)))
     $$ [Hz Hwb Hlg Hbemu Hgo Hpc] as %err -
   · iframe Hz Hwb Hlg Hbemu Hgo

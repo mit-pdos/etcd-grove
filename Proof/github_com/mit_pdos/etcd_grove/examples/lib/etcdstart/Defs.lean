@@ -43,7 +43,6 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvAuthServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheck
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Base
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopReaders
 
 @[expose] public section
 
@@ -576,23 +575,23 @@ theorem srvStartReaders_split (s : Loc) (γr : ReadNames) :
 open Iris.ProofMode in
 /-- **`Start`'s slots without the pool** (#99 boot4, 2026-12-19): the members' read-loop slots, the gRPC run pool's
 raw share (`srvRunReadStock`) and the wait group's slots. -/
-theorem srvStartReaders_offM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvStartReaders (GF := GF) s E γr false ⊢
+theorem srvStartReaders_offM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) {nv : Bool} :
+    srvStartReaders (GF := GF) s E γr false nv ⊢
       srvReadSlots s γr memberReadN ∗ srvRunReadStock s γr ∗
-      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 3 - srvRevokePoolN) := by
+      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 3 - 2 * srvRevokePoolN) := by
   unfold srvStartReaders memberReadN
   simp only [Bool.false_eq_true, ↓reduceIte]
   iintro H
   iexact H
 
 open Iris.ProofMode in
-/-- **`Start`'s slots with the pool** (#99 boot4, 2026-12-19): the members' read-loop slots, the gRPC run pool built
-at `Start` (with the `/version` pool and the revocation's built part) and the wait group's slots. -/
-theorem srvStartReaders_onM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvStartReaders (GF := GF) s E γr true ⊢
+/-- **`Start`'s slots with the pool** (#99 boot4, 2026-12-19): the members' read-loop slots, the request pools built
+at `Start` (of the member's kind `nv`, with the revocation's built part) and the wait group's slots. -/
+theorem srvStartReaders_onM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) {nv : Bool} :
+    srvStartReaders (GF := GF) s E γr true nv ⊢
       srvReadSlots s γr memberReadN ∗
-      (srvRunPool s E γr ∗ srvVerPool s E ∗ srvRevokeBuilt s E) ∗
-      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 3 - srvRevokePoolN) := by
+      (srvReqPools s E γr nv ∗ srvRevokeBuilt s E) ∗
+      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 3 - 2 * srvRevokePoolN) := by
   unfold srvStartReaders memberReadN
   simp only [↓reduceIte]
   iintro H
@@ -612,10 +611,9 @@ serving stocks a stop request hands back. (Per-type stage B2, 2026-11-11, r5 §3
 run pool's raw stocks: `NewServer`'s (`srvServeStock`, with the revocation's built part, from which a
 run borrows the inner pool `I` at level 2, `srvRevokeBuilt_innerBorrow`, and `raftPool` at level 1)
 and the read loop's share (`srvRunReadStock`), from which the serve step builds the run pool at
-level 3 (`srvRunPool_init`; raw here, r5's D6, so that a member that never serves returns the store's
-tokens to its stop, `memberUp_stop`). The dist line's `memberUpL`/`memberUpLK`/`memberUpOnL`
+level 3 (`srvRunPool_init`; raw here, r5's D6, as a member that never serves builds none). The dist line's `memberUpL`/`memberUpAt`/`memberUpOnL`
 (`dist/MemberLessor.lean`) hold the pool instead, built at `Start` (#85 S3, 2026-12-05): their peer routes borrow
-from it, and they have no stop that gathers the store's tokens. (Until stage B3 also `srvServeBuilt`'s 64-stocks and the
+from it (#102 item 6, 2026-12-27: a member that may stop lends them by `attach`, `srvReqPools`). (Until stage B3 also `srvServeBuilt`'s 64-stocks and the
 watch service's 64 reader tokens: the gRPC runs borrow the run pools.) -/
 def memberUp (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (m : lease.Mode := .none) : IProp GF :=
@@ -630,31 +628,30 @@ def memberUp (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : 
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
     srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
-    (∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ id dd) ∗
+    -- (#102 item 6, 2026-12-27) with the requests' tickets, which the serve step makes the request pools from, the
+    -- right given up (`memberUp_served`)
+    (∃ (γg : GoNames) (dd : GoString), srvServeKit s E γg ∗ srvStopRight s γg E ρ.rd.raft.raft ρ id dd) ∗
     -- (#92, 2026-12-17) the TLS fallback off (`memberBuilt`'s; `memberUp_cca`)
     srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 /-- **A started member that will not serve, split for its stop** (R2c review F4, 2026-11-06): the
 request view and the `GoAttach` resources (what `AppliedIndex()` and the goroutines need), and what a
 stop request takes of it: the right to stop it (`srvStopRight`) at its apply environment `E`, which
-has auth off, with its unused serving stocks (`srvStopReaders`; per-type
-stage B2, with the gRPC run pool's raw store tokens, `srvServeStock`'s). The rest of `memberUp` (its
-serving stocks' other parts) is dropped. -/
-theorem memberUp_stop (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (s : Loc) (ρ : ReqNames)
+has auth off. The rest of `memberUp` (its
+serving stocks among it) is dropped. -/
+theorem memberUp_stop (s : Loc) (ρ : ReqNames)
     (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (id : w64) (m : lease.Mode) :
     memberUp (GF := GF) s ρ E₀ lg γn id m ⊢
       (∃ (E : apply.AEnv GF) (γw : GName), isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ srvGoRes s) ∗
-      ∃ (E : apply.AEnv GF) (dd : GoString), srvStopRight s E ρ.rd.raft.raft ρ id dd ∗
-        srvStopReaders E := by
+      ∃ (E : apply.AEnv GF) (γg : GoNames) (dd : GoString), srvStopRight s γg E ρ.rd.raft.raft ρ id dd := by
   iintro Hup
   iunfold memberUp at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, -, -, Hgo, -, -, -, -, -, -, -, ⟨%dd, Hr⟩, -⟩
+  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, -, -, Hgo, -, -, -, -, -, -, -, ⟨%γg, %dd, -, Hr⟩, -⟩
   isplitl [Hgo]
   · iexists E, γw
     iframe Hreq Hgo
-  iexists E, dd
+  iexists E, γg, dd
   iframe Hr
-  iapply srvStopReaders_intro hRS s E $$ Hstk
 
 /-- **The Lease service `v3rpc.Server` registered** (persistent; the closed lease example,
 2026-11-02): its unary methods among the registrations `regs` (`leaseRegs`), on the
@@ -838,7 +835,9 @@ def memberUpOn (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn 
     -- and (C1's A4, 2026-10-31) its `Authenticate` side (`srvAuthStoreOn`)
     □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗
     -- (auth-lease S4, 2026-11-16) the lessor's reader side at the lease mode (`memberUp`'s)
-    srvLeaseRd s E m)
+    srvLeaseRd s E m ∗
+    -- (#102 item 6, 2026-12-27) the requests' tickets, the stop right given up (no example stops such a member)
+    srvServeOpen s E)
 
 /-- **What `v3rpc.Server` and `Listen` return, with auth on** (the auth plan's E3zb; `grpcUp`'s): at
 the KV answers with auth on (`srvKVAnsOn … 0 none`), and with the Auth service's registrations on

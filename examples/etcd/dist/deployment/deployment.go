@@ -113,12 +113,16 @@ const (
 // feature gate off at this member (false, etcd's default: on), so that a cluster may mix the two
 // defragmentation paths. Health is the address of the member's health endpoints (/health, /livez, /readyz),
 // served as etcd serves them at --listen-metrics-urls; empty (etcd's default): not served.
+// StopAfter, if positive, stops the member gracefully
+// (EtcdServer.Stop) that many nanoseconds after its first start is ready, before it serves clients;
+// the machine's next crash restarts it from its files, and a restart never stops.
 type Member struct {
 	Name           string
 	Peer           string
 	Client         string
 	BlockingDefrag bool
 	Health         string
+	StopAfter      int64
 }
 
 // ServerCfg is the server configuration, the same at every member (Lean: ServerCfg; its compactor
@@ -187,6 +191,16 @@ func (d Deployment) HealthEndpoints() []string {
 		eps = append(eps, m.Health)
 	}
 	return eps
+}
+
+// Stops says of each member, in the members' order, whether its program may stop gracefully
+// (server.MainLogger's condition).
+func (d Deployment) Stops() []bool {
+	var stops []bool
+	for _, m := range d.Members {
+		stops = append(stops, m.StopAfter > 0)
+	}
+	return stops
 }
 
 // Node is the n-th client machine of d (Lean: Deployment.nodeList's n-th entry: in the workloads'

@@ -56,6 +56,7 @@ readiness cell `γy` by `srvTpInv_alloc` (`InvStart.lean`). With P-A1 the start 
 * `bk`: the current backend's ghost variable, unset (any value), whole;
 * `succ`: the succession token;
 * `rdt`: the readers' tickets' authority, none out (`ownTokAuth γa.rdt 0`);
+* `cl`: the store open (#102 item 6);
 * `rdy`: the readiness cell's mono-nat authority at `0`, whole (`srvTpInv_alloc`'s; `NewServer` keeps a
   half and puts the other in the readiness invariant, which names the server's location).
 Not here: the simple provider's token keeper map (`γk`, a ghost map of `Loc`s, not an `AuthNames`
@@ -73,6 +74,7 @@ def authNamesFreshD (γa : auth.AuthNames) : IProp GF :=
     (∃ γ0 : GName × GName × GName, ghostVar γa.bk 1 γ0) ∗
     token γa.succ ∗
     ownTokAuth γa.rdt 0 ∗
+    dghostVar γa.cl (DFrac.own 1) false ∗
     monoNatAuthOwn γa.rdy 1 0)
 
 end defs
@@ -98,7 +100,9 @@ srvRevokeBuilt s E`, both persistent: `srvRunPool_init`, in the `Start` wrappers
 coordinator-E 7429684748, 2026-12-05). The dist line's peer routes, which Go starts after `s.Start()` beside the client
 server, borrow from that same pool, so it exists once the member is up, not only inside `Serve_dist`. (#85 h36,
 2026-12-05) And the server's `clusterVersionOk s` (with its cluster's `Version()` contract), kept from the built server
-(`isServerBuiltC_cv`) for the peer `/version` route (`srvPeerServeOk`'s `etcdhttp.verSrvOk`). -/
+(`isServerBuiltC_cv`) for the peer `/version` route (`srvPeerServeOk`'s `etcdhttp.verSrvOk`). (#102 item 6, 2026-12-27)
+A member that serves gRPC never stops: its start gave up its stop right for the two pools, whose readers a stop would
+wait for. (Until then its keep mode, `memberUpLK K`, showed in that right alone.) -/
 def memberUpL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (m : lease.Mode) (γl : GName)
     -- (etcd-grove#94 pinH interp-reach, 2026-12-16) the member's place in the network, `srvPeerCtl` by default; `Serve_dist`
@@ -120,147 +124,30 @@ def memberUpL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn :
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
     PC ∗ LR s E m ∗
-    (∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ id dd) ∗
     -- (#84 part 2, B, 2026-12-05) the TLS fallback off: the configuration's `ClientCertAuthEnabled` false
     srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
-/-- **`memberUpL` at a run's keep mode `K`** (P4-8; moved here P4-9, `Serve_dist.specCanon`'s auth-off row): the stop
-right at `Start`'s request `srvStopReqK (wt && K) … w` (some `w`). At `K = false` it is `memberUpL` (`memberUpLK_false`); at
-`K = true` it is not (the stop right's channel carries `srvStopReq ∗ token w`). (#102 item 6, 2026-12-22) `wt` is
-`lent.isNone` of the member's start, with no default, so that every user says which start it has: `true` at a start that
-is not lent, whose request at `K = true` carries the WAL's stop claim (there the claim is in the crash custody, so nobody
-can send the request and the right is unusable); `false` at a lent start, whose crash side keeps raft's records
-(`RNEnv.keep`) and whose request is exactly `srvStopReq s E ρ dd`. At `K = false` it has no effect. -/
-def memberUpLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (m : lease.Mode) (γl : GName) (wt : Bool) : IProp GF :=
-  iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
-    ⌜envAgree E E₀ ∧ ρ.kv.au = false ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
-      (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
-      cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
-    srvRunPool s E ρ.rd ∗ srvVerPool s E ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
-    isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
-    srvGoRes s ∗ srvLgReader s ∗
-    memberReadSlots s ρ.rd ∗
-    srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
-    srvBemuReader s ∗
-    srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
-    -- (restart walk G5, ledger 2026-12-11) at `K = true` the stop right at some escrow `Img`: a crash-mode `Start`
-    -- escrows the stop's leftovers (`stopCleanupImage.specCrash`), not the stopped member's image
-    (∃ (dd : GoString) (w : GName),
-      bif K then iprop(∃ Img : IProp GF, srvStopRightG s E ρ dd Img (srvStopReqK (wt && K) s E ρ dd w))
-      else srvStopRight s E ρ.rd.raft.raft ρ id dd (srvStopReqK (wt && K) s E ρ dd w)) ∗
-    srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
-
-/-- At `K = false`, `memberUpLK` is `memberUpL`. -/
-theorem memberUpLK_false (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (m : lease.Mode) (γl : GName) :
-    memberUpLK (GF := GF) false s ρ E₀ lg γn id m γl true ⊢ memberUpL s ρ E₀ lg γn id m γl := by
-  iintro H
-  iunfold memberUpLK at H
-  iunfold memberUpL
-  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hvp, Hrs, Hcvo, Hreq, Hrd, Hlb, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
-    ⟨%dd, %w, Hright⟩, #Hcca⟩
-  iexists E, cfg, γw
-  isplitr
-  · ipureintro; exact HE
-  isplitl [Hstk]
-  · iexact Hstk
-  isplitl [Hvp]
-  · iexact Hvp
-  isplitl [Hrs]
-  · iexact Hrs
-  isplitl [Hcvo]
-  · iexact Hcvo
-  iframe Hreq Hrd Hlb Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd Hcca
-  iexists dd
-  simp only [srvStopReqK, Bool.and_false, Bool.cond_false]
-  iexact Hright
-
-/-- `memberUpL` is `memberUpLK false` (the converse of `memberUpLK_false`; any `w`: the request at `false` names
-none). -/
-theorem memberUpL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (m : lease.Mode) (γl : GName) :
-    memberUpL (GF := GF) s ρ E₀ lg γn id m γl ⊢ memberUpLK false s ρ E₀ lg γn id m γl true := by
-  iintro H
-  iunfold memberUpL at H
-  iunfold memberUpLK
-  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hvp, Hrs, Hcvo, Hreq, Hrd, Hlb, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
-    ⟨%dd, Hright⟩, #Hcca⟩
-  iexists E, cfg, γw
-  isplitr
-  · ipureintro; exact HE
-  isplitl [Hstk]
-  · iexact Hstk
-  isplitl [Hvp]
-  · iexact Hvp
-  isplitl [Hrs]
-  · iexact Hrs
-  isplitl [Hcvo]
-  · iexact Hcvo
-  iframe Hreq Hrd Hlb Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd Hcca
-  iexists dd, 0
-  simp only [srvStopReqK, Bool.and_false, Bool.cond_false]
-  iexact Hright
-
-/-- **`memberUpL_req` at `K`**: the request view split off `memberUpLK`, with (#85 S2) the peer routes' footprint
-`srvPeerServeOk` at the same names, and the reader slot of `s.lgMu` lent (`NewPeerHandler_dist`'s, given back). -/
-theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (lm : lease.Mode) (γl : GName) {wt : Bool} :
-    memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl wt ⊢
-      (srvLgReader s -∗ memberUpLK K s ρ E₀ lg γn id lm γl wt) ∗ srvLgReader s ∗
-      ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
-  iintro H
-  iunfold memberUpLK at H
-  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, #Hlb, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
-    Hright, #Hcca⟩
-  ihave #Hl := srvLeaseRd_lessorRd s E lm $$ Hlrd
-  icases Hl with ⟨#Hl1, #Hl2⟩
-  isplitl [Hgo Hrr Hwb Hsf Hbemu Hpc Hright]
-  · iintro Hlg
-    iunfold memberUpLK
-    iexists E, cfg, γw
-    isplitr
-    · ipureintro; exact HE
-    iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hlb Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
-  isplitl [Hlg]
-  · iexact Hlg
-  iexists ρ.kv.au, E, { ρ with wait := γw }
-  isplitr
-  · iexact Hreq
-  iapply srvPeerServeOk_intro ρ.kv.au s E { ρ with wait := γw }
-  isplitr
-  · iexact Hreq
-  isplitr
-  · iexact Hrd
-  isplitr
-  · iexact Hl1
-  isplitr
-  · iexact Hl2
-  isplitr
-  · iexact Hpool
-  isplitr
-  · iexact Hvp
-  iexact Hcvo
-
-/-- `memberUpLK_req` with the request names' read names those of the row (`ρ'` is `ρ` up to its wait registry; #99 boot8). -/
-theorem memberUpLK_reqRd (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (lm : lease.Mode) (γl : GName) {wt : Bool} :
-    memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl wt ⊢
-      (srvLgReader s -∗ memberUpLK K s ρ E₀ lg γn id lm γl wt) ∗ srvLgReader s ∗
+/-- **The request view split off `memberUpL`** (`NewPeerHandler_dist`'s), with (#85 S2) the peer routes' footprint
+`srvPeerServeOk` at the same names, whose read names are the row's (`ρ'` is `ρ` up to its wait registry; #99 boot8), and
+the reader slot of `s.lgMu` lent (given back). -/
+theorem memberUpL_reqRd (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (lm : lease.Mode) (γl : GName) :
+    memberUpL (GF := GF) s ρ E₀ lg γn id lm γl ⊢
+      (srvLgReader s -∗ memberUpL s ρ E₀ lg γn id lm γl) ∗ srvLgReader s ∗
       ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), ⌜ρ'.rd = ρ.rd⌝ ∗ isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
   iintro H
-  iunfold memberUpLK at H
+  iunfold memberUpL at H
   icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, #Hlb, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
-    Hright, #Hcca⟩
+    #Hcca⟩
   ihave #Hl := srvLeaseRd_lessorRd s E lm $$ Hlrd
   icases Hl with ⟨#Hl1, #Hl2⟩
-  isplitl [Hgo Hrr Hwb Hsf Hbemu Hpc Hright]
+  isplitl [Hgo Hrr Hwb Hsf Hbemu Hpc]
   · iintro Hlg
-    iunfold memberUpLK
+    iunfold memberUpL
     iexists E, cfg, γw
     isplitr
     · ipureintro; exact HE
-    iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hlb Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
+    iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hlb Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hcca
   isplitl [Hlg]
   · iexact Hlg
   iexists ρ.kv.au, E, { ρ with wait := γw }
@@ -278,9 +165,7 @@ theorem memberUpLK_reqRd (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv
   isplitr
   · iexact Hl2
   isplitr
-  · iexact Hpool
-  isplitr
-  · iexact Hvp
+  · iapply (srvReqPools_never s E ρ.rd).2; iframe Hpool Hvp
   iexact Hcvo
 
 /-- **`memberBuilt` with the lessor at `γl`** (F7 step 2): `etcdstart.memberBuilt`'s body verbatim, and

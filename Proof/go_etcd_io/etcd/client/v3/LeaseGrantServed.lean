@@ -463,12 +463,12 @@ quota check's `bemu` reader added by the `*quotaLeaseServer`), each rearranged i
 theorem etcd_leaseGrantMethodsOkAt [HasExt reflectExt] (G : w64 × w64 → w64 → IProp GF)
     [∀ m id, Persistent (G m id)] (lp q s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (il im iu : GoFunc)
-    (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (hau : ρ.kv.au = false)
+    (hA : A.revR = mvcc.api.revRd E.γ true) (hau : ρ.kv.au = false)
     (hNx : E.Nx = srvApi.kvNx γr) (hk : ρ.kv = γr.kv) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.leaseServerAt lp s A cid mid ∗
-        v3rpc.raftLeaseRead ρ.kv.au s E (mvcc.api.mvccLeases E.γ) ρ.raft.raft (v3rpc.leaseRdSlot s E γr) (mvcc.api.mvccReaders E.γ 1) ∗
+        v3rpc.raftLeaseRead ρ.kv.au s E (mvcc.api.mvccLeases E.γ) ρ.raft.raft (v3rpc.leaseRdSlot s E γr) (mvcc.api.revRd E.γ true) ∗
         v3rpc.lessorGrantOkGM ρ.kv.au s E ρ iprop(etcdRunSlot s E γr ∗ levelTok 0) G (fun _ => True) ∗
         auth.authPubLbM E.authMode 0 ∗ lease.lessorLb (mvcc.api.mvccLeases E.γ) 0 ∗
         lease.lessorRdInv (mvcc.api.mvccLeases E.γ) ∗
@@ -610,12 +610,12 @@ def etcdLeaseGrantMethods (q : Loc) (E : apply.AEnv GF) (γr : ReadNames) : List
 
 theorem etcd_leaseGrantMethodsOk [HasExt reflectExt] (lp q s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (il im iu : GoFunc)
-    (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (hau : ρ.kv.au = false)
+    (hA : A.revR = mvcc.api.revRd E.γ true) (hau : ρ.kv.au = false)
     (hNx : E.Nx = srvApi.kvNx γr) (hk : ρ.kv = γr.kv) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.leaseServerAt lp s A cid mid ∗
-        v3rpc.raftLeaseRead ρ.kv.au s E (mvcc.api.mvccLeases E.γ) ρ.raft.raft (v3rpc.leaseRdSlot s E γr) (mvcc.api.mvccReaders E.γ 1) ∗
+        v3rpc.raftLeaseRead ρ.kv.au s E (mvcc.api.mvccLeases E.γ) ρ.raft.raft (v3rpc.leaseRdSlot s E γr) (mvcc.api.revRd E.γ true) ∗
         v3rpc.lessorGrantOkLM ρ.kv.au s E ρ iprop(etcdRunSlot s E γr ∗ levelTok 0) ∗
         auth.authPubLbM E.authMode 0 ∗ lease.lessorLb (mvcc.api.mvccLeases E.γ) 0 ∗
         lease.lessorRdInv (mvcc.api.mvccLeases E.γ) ∗
@@ -779,12 +779,12 @@ success fact `G`. -/
 theorem etcd_leaseGrantLiveMethodsOkAt [HasExt reflectExt] (G : w64 × w64 → w64 → IProp GF)
     [∀ m id, Persistent (G m id)] (lp q s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (il im iu : GoFunc)
-    (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (hau : ρ.kv.au = false)
+    (hA : A.revR = mvcc.api.revRd E.γ true) (hau : ρ.kv.au = false)
     (hNx : E.Nx = srvApi.kvNx γr) (hk : ρ.kv = γr.kv) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.leaseServerAt lp s A cid mid ∗
-        v3rpc.raftLeaseRead ρ.kv.au s E (mvcc.api.mvccLeases E.γ) ρ.raft.raft (v3rpc.leaseRdSlot s E γr) (mvcc.api.mvccReaders E.γ 1) ∗
+        v3rpc.raftLeaseRead ρ.kv.au s E (mvcc.api.mvccLeases E.γ) ρ.raft.raft (v3rpc.leaseRdSlot s E γr) (mvcc.api.revRd E.γ true) ∗
         v3rpc.lessorGrantOkGM ρ.kv.au s E ρ iprop(etcdRunSlot s E γr ∗ levelTok 0) G
           (fun m => m.2 = W64 0) ∗
         auth.authPubLbM E.authMode 0 ∗ lease.lessorLb (mvcc.api.mvccLeases E.γ) 0 ∗
@@ -932,12 +932,12 @@ def etcdLeaseGrantLiveMethods (q : Loc) (γg : SrvRaft) (E : apply.AEnv GF) (γr
 
 theorem etcd_leaseGrantLiveMethodsOk [HasExt reflectExt] (lp q s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (il im iu : GoFunc)
-    (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (hau : ρ.kv.au = false)
+    (hA : A.revR = mvcc.api.revRd E.γ true) (hau : ρ.kv.au = false)
     (hNx : E.Nx = srvApi.kvNx γr) (hk : ρ.kv = γr.kv) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.leaseServerAt lp s A cid mid ∗
-        v3rpc.raftLeaseRead ρ.kv.au s E (mvcc.api.mvccLeases E.γ) ρ.raft.raft (v3rpc.leaseRdSlot s E γr) (mvcc.api.mvccReaders E.γ 1) ∗
+        v3rpc.raftLeaseRead ρ.kv.au s E (mvcc.api.mvccLeases E.γ) ρ.raft.raft (v3rpc.leaseRdSlot s E γr) (mvcc.api.revRd E.γ true) ∗
         v3rpc.lessorGrantOkGM ρ.kv.au s E ρ iprop(etcdRunSlot s E γr ∗ levelTok 0) (v3rpc.grantLiveG E)
           (fun m => m.2 = W64 0) ∗
         auth.authPubLbM E.authMode 0 ∗ lease.lessorLb (mvcc.api.mvccLeases E.γ) 0 ∗

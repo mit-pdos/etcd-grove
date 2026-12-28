@@ -65,7 +65,7 @@ theorem cmsD_ids (d : Deployment) : (cmsD d).map (·.id) = d.ids := by
 /-- Member `k`'s id and client address, as `memberShareD` reads them. -/
 theorem members_getD_ids (d : Deployment) (k : Nat) (m : Member) (hk : d.members[k]? = some m) :
     d.ids.getD k (W64 0) = memberId (go!"http://" ++ m.peer) d.token ∧
-      (d.members.getD k ⟨go!"", go!"", go!"", false, go!""⟩).client = m.client := by
+      (d.members.getD k ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client = m.client := by
   constructor
   · simp [Deployment.ids, List.getD_eq_getElem?_getD, hk]
   · simp [List.getD_eq_getElem?_getD, hk]
@@ -90,7 +90,7 @@ fields are all one name above every member's history name. -/
 def auPad (ids : List w64) (g : w64 → EtcdGrove.auth.AuthNames) : w64 → EtcdGrove.auth.AuthNames :=
   fun x => if x ∈ ids then g x else
     let n := (ids.map (fun y => (g y).hist)).sum + 1 + uint.nat x
-    ⟨n, n, n, n, n, n, n, n, n, n, n, n⟩
+    ⟨n, n, n, n, n, n, n, n, n, n, n, n, n⟩
 
 theorem lt_add_one_add (s n : Nat) : ¬ s + 1 + n ≤ s :=
   Nat.not_le.2 (Nat.lt_of_lt_of_le (Nat.lt_succ_self s) (Nat.le_add_right _ _))
@@ -285,9 +285,9 @@ abbrev addrsSet.law (d : Deployment) (Addr : ClusterNames → GoString → w64 �
     ([∗list] m ∈ d.members, addrUnset (Gg := G) m.client ∗ [∗list] a ∈ m.healthAddrs, addrUnset (Gg := G) a) ={⊤}=∗
       [∗list] n ∈ cmsD d, Addr c n.client n.id
 
-theorem healths_set (au : Bool) (kf : Member → Option GName) (γk : KVNames) (ms : List Member) :
+theorem healths_set (fl : Member → Bool) (kf : Member → Option GName) (γk : KVNames) (ms : List Member) :
     ⊢ regCtx (Gg := G) -∗ ([∗list] m ∈ ms, [∗list] a ∈ m.healthAddrs, addrUnset (Gg := G) a) ={⊤}=∗
-      [∗list] m ∈ ms, healthAddrAt (GF := GF) au m.health (kf m) γk := by
+      [∗list] m ∈ ms, healthAddrAt (GF := GF) (fl m) m.health (kf m) γk := by
   induction ms with
   | nil =>
     iintro #_ _
@@ -296,7 +296,7 @@ theorem healths_set (au : Bool) (kf : Member → Option GName) (γk : KVNames) (
   | cons m ms ih =>
     iintro #Hreg Hs
     icases BigSepL.bigSepL_cons.1 $$ Hs with ⟨Ha, Hs⟩
-    imod (healthAddrAt_set au m (kf m) γk) $$ Hreg Ha with #Hh
+    imod (healthAddrAt_set (fl m) m (kf m) γk) $$ Hreg Ha with #Hh
     imod ih $$ Hreg Hs with #Hhs
     imodintro
     iapply BigSepL.bigSepL_cons.2
@@ -314,7 +314,7 @@ theorem addrsSet_withHealth (d : Deployment) (hnd : d.ids.Nodup) (kf : w64 → O
   icases BigSepL.bigSepL_sep_eqv.1 $$ Hs with ⟨Hc, Hh⟩
   ihave Hc := clients_cms d $$ Hc
   imod (hset c (cmsD d)) $$ Hreg Hc with Hc
-  imod (healths_set d.cfg.auth (fun m => kf (memberId (go!"http://" ++ m.peer) d.token)) c.γk d.members) $$ Hreg Hh
+  imod (healths_set (fun m => d.cfg.auth || m.mayStop) (fun m => kf (memberId (go!"http://" ++ m.peer) d.token)) c.γk d.members) $$ Hreg Hh
     with Hh
   imodintro
   unfold withHealth
@@ -323,7 +323,7 @@ theorem addrsSet_withHealth (d : Deployment) (hnd : d.ids.Nodup) (kf : w64 → O
   · iexact Hc
   rw [cmsD_eq, BigSepL.bigSepL_map]
   iapply (BigSepL.bigSepL_mono (fun {_ m} hm => ?_)) $$ Hh
-  rw [healthOf_member d hnd m (List.mem_of_getElem? hm)]
+  rw [healthOf_member d hnd m (List.mem_of_getElem? hm), healthFl_member d hnd m (List.mem_of_getElem? hm)]
 
 theorem slices_members (c : ClusterNames) (d : Deployment) (ps : List w64) (ctxs : List (List w8))
     (bl : List EntryM) :
@@ -546,7 +546,7 @@ theorem memberShares_of_at (Addr : ClusterNames → GoString → w64 → IProp G
       ([∗list] id ∈ d.ids, ghostMapAuth (GF := GF) (c.fr id) 1 (∅ : GMap GName Unit)) -∗
       ([∗list] id ∈ d.ids, monoNatAuthOwn (GF := GF) (c.tornF id) 1 0) -∗
       [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i
-        (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))) := by
+        (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (d.ids.getD i (W64 0))) := by
   iintro #Hcf #Hpf Hsl #Hcs Hnm Hfr Htf
   ihave Hsl := slices_members c d (distPs d) (distCtxs d) (LogEntry.toEntries boot 0) $$ Hsl
   ihave Hnm := names_members c d $$ Hnm
@@ -576,7 +576,7 @@ theorem memberShares_of_at (Addr : ClusterNames → GoString → w64 → IProp G
     · iexact Hb
     · iexact Htf
   iapply (BigSepL.bigSepL_impl (Ψ := fun k _ => memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot k
-    (Addr c (d.members.getD k ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD k (W64 0))))) $$ Hb
+    (Addr c (d.members.getD k ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (d.ids.getD k (W64 0))))) $$ Hb
   imodintro
   iintro %k %m %hk Hx
   icases Hx with ⟨⟨⟨⟨Hs, #Ha⟩, Hn⟩, Hfr⟩, Htf⟩
@@ -646,7 +646,7 @@ theorem clusterStartDCK_at (d : Deployment) (Addr : ClusterNames → GoString �
         ([∗list] n ∈ cmsD d, Addr c n.client n.id) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i
-          (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))) := by
+          (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (d.ids.getD i (W64 0))) := by
   have Hbc : BootCore (distPs d) (distCtxs d) boot := Hbf
   obtain ⟨hne, -, -, hlen, -⟩ := Hd.members
   have hperm : (distPs d).Perm d.ids := (BootGoD.of_wf Hd).perm

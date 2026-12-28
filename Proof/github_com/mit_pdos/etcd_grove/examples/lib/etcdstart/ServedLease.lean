@@ -10,8 +10,8 @@ Lease service (`grpcLeaseUp`) and the member's lessor reader side (`memberUp`'s 
 2026-11-23; a run's bundle `srvRunBundle` by `client.etcdGrpcSlot_bundle`),
 which each run borrows from the server's run pools, built here from `memberUp`'s stocks
 (`kvServeStocks_pools`; per-type stage B3: until then a thread token the caller gave). The lease
-reads take the token with `E.RD` and the store's reader (`raftLeaseRead_server`'s
-`E.RD ∗ levelTok 0`); the KV's runs frame it through.
+reads take the token with `E.RD` and the store's `Rev` slot (`raftLeaseRead_server`'s
+`E.RD` and `revRd E.γ true`); the KV's runs frame it through.
 
 In a cluster that grants leases (the KV names' `lg`; the lease-grant plan's 2.2, 2026-11-03: one lemma
 taking `lg`, which replaced the draft `kv_lease_grant_served`), `LeaseGrant` and `LeaseLeases` are

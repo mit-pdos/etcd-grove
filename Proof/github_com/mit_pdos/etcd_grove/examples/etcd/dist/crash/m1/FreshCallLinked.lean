@@ -441,9 +441,9 @@ theorem fresh_callE [π : NetProtoGS] (a : Inputs) (Er : GoInterface → IProp e
     ileft
     iframe He Htok
     ipureintro; exact Hn
-  -- (#99 boot6) the corruption checks' resources, from the post's raw materials and serving stock
+  -- (#99 boot6) the corruption checks' resources, from the post's raw materials and the stop's keep
   -- (`srvCorruptRes_initCheck`, as the restart arm): the running monitors' for the row, and the initial check, which
-  -- borrows a store token from the stock and gives it back before the row is built (valid at either `Exist` answer)
+  -- borrows a store token from the keep and gives it back before the row is built (valid at either `Exist` answer)
   have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
     ⟨by rw [hraft], by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog]⟩
   icases (BI.persistent_entails_left (lease.srvInv_peerRt srv E _)) $$ Hli with ⟨Hli, #Hprt⟩
@@ -461,8 +461,10 @@ theorem fresh_callE [π : NetProtoGS] (a : Inputs) (Er : GoInterface → IProp e
     iapply (CorruptionCheck.peerDirOk_of_addrs _ (dirD d) rfl Hdok)
     iexact Hpao
   icases CorruptionCheck.srvCorruptRes_initCheck (hCL ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
-      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf (1 : Qp).half.half $$ [Hraw Hstk] with ⟨Hcres, Hic⟩
-  · iframe Hcf Hraw Hstk
+      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf
+      (srvStop.keepL_borrow (hCL ⟨fl, lctx, nh, gs, th, cr⟩).1.2.2.2.2.2.2 _ _ _ _ _ _)
+      $$ [Hraw] Hkeep with ⟨Hcres, Hic⟩
+  · iframe Hcf Hraw
   have hLv : srvLevels (GF := etcdDistGF) := by
     unfold srvLevels; rw [h3]; unfold srvLevelK srvRevokeK etcdThreads; omega
   iapply HΦ'
@@ -479,13 +481,13 @@ theorem fresh_callE [π : NetProtoGS] (a : Inputs) (Er : GoInterface → IProp e
       (by rw [hraft]; rfl)
   iright
   iapply Hic
-  iintro Hstk
+  iintro Hkeep
   iunfold builtPinned
   ileft
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
   ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hcres Hstk]
-  · iapply (CorruptionCheck.srvMonitorsRun_of_res_pooled srv E ρ.rd
+  · iapply (CorruptionCheck.srvMonitorsRun_of_res srv E ρ.rd
       (memberCfgAt (configOf d m cl) lg o cluster (configOf d m cl).Token' pu cu (server.gateI fgp))
       (server.gateI fgp) bch
       rfl rfl (by exact Hct) rfl hLv)
@@ -504,7 +506,7 @@ theorem fresh_callE [π : NetProtoGS] (a : Inputs) (Er : GoInterface → IProp e
     γa, gBoot, γA, ci, TM, E, γrn, b, γk, τ, i0, h, γil, p, key
   isplitr
   · ipureintro
-    refine ⟨⟨⟨rfl, rfl⟩, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau'.trans hcau⟩⟩
+    refine ⟨⟨⟨rfl, rfl⟩, rfl, rfl, rfl, srvWalDirOf_lit _⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau'.trans hcau, srvWalDirOf_lit _⟩⟩
     rw [HE.2.2.2.2]
     exact ⟨⟨γr, hγ⟩, hRows'⟩
   iframe Hil Hauth HtokReg Hroot HmonR

@@ -179,20 +179,22 @@ private def isMvccPlain (kv : GoInterface) (γ : MvccName) : IProp GF :=
       s.[store, go!"ReadView"] ↦□ (interface.mkOk (go.GoType.PointerType readView.ty) #rv : GoInterface) ∗
       isReadView rv s (γ : StoreNames) ∗
       s.[store, go!"WriteView"] ↦□ (interface.mkOk (go.GoType.PointerType writeView.ty) #wv : GoInterface) ∗
-      isWriteView wv s (γ : StoreNames)))
+      isWriteView wv s (γ : StoreNames) ∗
+      -- the `Rev` slots' pool (#102 item 6, 2026-12-22)
+      revkPool (γ : StoreNames) (storeSlots s (γ : StoreNames))))
 
 /-- A watchable store's handle (stage 2, 2026-11-05: what `NewWatchStream` needs, §2): the
 watchable store `s` over its inner store `st`, at names `γw` whose store is `γ`, the watch tokens'
 pool (a registration's cost) and the pool of the client's reader tokens (`rdkPool`, of
 `watchSlots`: a `watchReader` but its ticket; 2026-11-06; 2026-11-07, keyed by the reader tokens,
-`mvccReaders`, in place of thread tokens), which every stream of it draws on. Still to add (§2): the write-back supply, the store's own goroutines'
+`mvccReaders`, in place of thread tokens), which every stream of it draws on, and that of the `Rev` slots (`revkPool`; #102 item 6, 2026-12-22). Still to add (§2): the write-back supply, the store's own goroutines'
 readers from the same pool. (`KV.Compact.contract`, 2026-11-06) The inner store's location and its
 compaction permit `True`, as a plain store's. (Track A, request 3, 2026-11-06) The certificate
 map's free entry (`certFree`). -/
 private def isMvccWatchable (kv : GoInterface) (γ : MvccName) : IProp GF :=
   iprop(∃ (s st : Loc) (γw : WsNames),
     ⌜kv = interface.mkOk (go.GoType.PointerType watchableStore.ty) #s ∧ γw.st = (γ : StoreNames)⌝ ∗
-    isWatchableStore s st γw ∗ watchTokPool γw ∗
+    isWatchableStore s st γw ∗ (watchTokPool γw ∗ revkPool γw.st (watchSlots s st γw)) ∗
     rdkPool γw.st (watchSlots s st γw) ∗
     api.locIs (γ : StoreNames).api st ∗ crevPermIs (γ : StoreNames) (fun _ => iprop(True)) ∗
     certFree (γ : StoreNames))
@@ -277,7 +279,7 @@ private def isMvccWatchStreamRest (ws : GoInterface) (γ : MvccName) (ι : WsNam
     inv watchN (watchChanInv γw (ι : api.WsAbs).ch γc) ∗
     isWatchStreamAt w (interface.mkOk (go.GoType.PointerType watchableStore.ty) #s)
       (storeWatchParams s st γw) γo (ι : api.WsAbs).ch γc ∗
-    watchTokPool γw ∗ rdkPool γw.st (watchSlots s st γw) ∗
+    (watchTokPool γw ∗ revkPool γw.st (watchSlots s st γw)) ∗ rdkPool γw.st (watchSlots s st γw) ∗
     progFact γc.prog)
 
 /-- **`ws` (the `WatchStream` `NewWatchStream` returned) is a stream of `γ`, named `ι`**
@@ -391,26 +393,35 @@ reader's lock slots and ticket of the store's readers' pool for each). -/
 @[no_expose] def mvccReaders (γ : MvccName) (n : Nat) : IProp GF :=
   ownToks (γ : StoreNames).api.rdk n
 
-/-- **The `Rev` pool's size** (named; SpecPlan's `mvccRevN`): lock-only slots for `Rev()`/`FirstRev()` by a
-`Rev` right's holders, one per thread at most (`mvccRevTok_of` takes the thread bound at most it). -/
+/-- **The number of the store's `Rev` slots** (named; SpecPlan's `mvccRevN`): what `New`/`NewStore` give
+(etcd's server: one for each run of its request pool, and the compactor's). -/
 def mvccRevN : Nat := 2 ^ 28
 
-/-- **The right to call `Rev()` and `FirstRev()` with a thread token, for good** (persistent; sealed): they read no
-storage (`s.mu`, `s.revMu` and the shared read transaction's lock alone), so it serves after `Close` and after the
-storage's close (the compactor's loop outlives the store: `server.go:949-969`,
-`nonissues/etcd-compactor-stopped-after-backend-close.md`). Each call takes the caller's `threadTok`, given back. -/
-@[no_expose] def mvccRevTok (γ : MvccName) : IProp GF := mvcc.revTokI (γ : StoreNames)
+/-- **`n` of the store's `Rev` slots** (exclusive, counted, timeless; sealed; #102 item 6, 2026-12-22): each is the
+right to one call that reads the store's in-memory state and no storage: `Rev()`, `FirstRev()`, a stream's `Watch`,
+`Rev`, `RequestProgress`, `RequestProgressAll` (a reader slot of each of the store's locks). It is not a reader of the
+storage: `mvccClosed_rest.law` does not ask for it, so its holder may go on calling after `Close` and after the
+storage's close, as etcd's compactor (`server.go:949-969`, `nonissues/etcd-compactor-stopped-after-backend-close.md`)
+and its request handlers do (a reply header's revision). Defined: the tokens of the handle's `revkPool`. (Until then
+a persistent right with a thread pool of its own, `mvccRevTok`: `RevPool.lean`'s header.) -/
+@[no_expose] def mvccRevSlots (γ : MvccName) (n : Nat) : IProp GF :=
+  ownToks (γ : StoreNames).api.revl n
 
-/-- **Whether the `Rev` pool was lent** (exclusive; sealed; `New`/`NewStore` give `false`, `mvccRevTok_of` makes it
-`true`). -/
-@[no_expose] def mvccRevLent (γ : MvccName) (l : Bool) : IProp GF := mvcc.revLentI (γ : StoreNames) l
-
-/-- The resource a `Rev()`/`FirstRev()` takes and gives back: a reader token, or the `Rev` right with the caller's
-thread token. -/
+/-- The resource a call that reads no storage takes and gives back: a reader token, or a `Rev` slot with the
+caller's level `0`. -/
 def revRd (γ : MvccName) (rt : Bool) : IProp GF :=
-  if rt then iprop(mvccRevTok γ ∗ threadTok) else mvccReaders γ 1
+  if rt then iprop(mvccRevSlots γ 1 ∗ levelTok 0) else mvccReaders γ 1
 
 theorem revRd_false (γ : MvccName) : revRd (GF := GF) γ false = mvccReaders γ 1 := rfl
+
+/-- `revRd` at `true`: a `Rev` slot with the thread's level `0`. -/
+theorem revRd_true_eq (γ : MvccName) : revRd (GF := GF) γ true = iprop(mvccRevSlots γ 1 ∗ levelTok 0) := rfl
+
+theorem revRd_true_iff (γ : MvccName) : revRd (GF := GF) γ true ⊣⊢ mvccRevSlots γ 1 ∗ levelTok 0 := by
+  rw [revRd_true_eq]; exact .rfl
+
+theorem revRd_false_iff (γ : MvccName) : revRd (GF := GF) γ false ⊣⊢ mvccReaders γ 1 := by
+  rw [revRd_false]; exact .rfl
 
 /-- **The store is closed** (exclusive; sealed; `Close`'s post, the reader tokens, 2026-11-06): what
 `Close` regains, which with every reader token and a share of the store's backend gives the
@@ -999,7 +1010,7 @@ one whose span is a span (`trace.spanCtxOk`; `Watch` reads only `trace.SpanFromC
 7f-4, Addendum T-g: no `isContext`, the binder `cd` kept, so that etcd's stream handlers may pass a
 weak context). -/
 abbrev WatchStream.Watch.contract (ty : go.GoType) (v : val) : Prop :=
-  ∀ (γ : MvccName) (ι : WsName) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+  ∀ (γ : MvccName) (ι : WsName) (rt : Bool) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (key endk fcs : GoSlice) (kk e : List w8) (fs : List (EvM → Bool)) (startRev : w64)
     (Q : MvccState → StreamState → w64 → IProp GF),
   let au := iprop(AU <{ ∃∃ (σ : MvccState) (S : StreamState), mvccState γ σ ∗ wsState ι S }>
@@ -1010,14 +1021,14 @@ abbrev WatchStream.Watch.contract (ty : go.GoType) (v : val) : Prop :=
            wsState ι (S.register id
              ⟨watchRangeOf kk e endk startRev id, fs, watchLo σ startRev, k, true⟩)),
       COMM Q σ S id }>)
-  {{ pkgInit ∗ isMvccWatchStream (interface.mkOk ty v) γ ι ∗ mvccReaders γ 1 ∗
+  {{ pkgInit ∗ isMvccWatchStream (interface.mkOk ty v) γ ι ∗ revRd γ rt ∗
       (⌜ctx = interface.mk context.todoCtx.ty #(zero_val context.todoCtx)⌝ ∨
         trace.spanCtxOk ctx) ∗
       key ↦*□ kk ∗ endk ↦*□ e ∗ filtersImpl fcs fs ∗ ⌜0 ≤ sint.Z startRev⌝ ∗
       (⌜e ≠ [] ∧ ¬ go.GoStringLt kk e⌝ ∨ au) }}
     (App (App (App (App (App (App (Val #(methods ty go!"Watch" v)) (Val #(GoInterface.ok ctx)))
       (Val #(W64 0))) (Val #key)) (Val #endk)) (Val #startRev)) (Val #fcs))
-  {{ (id : w64) (err : GoInterface), RET (PairV #id #err); mvccReaders γ 1 ∗
+  {{ (id : w64) (err : GoInterface), RET (PairV #id #err); revRd γ rt ∗
       ((⌜e ≠ [] ∧ ¬ go.GoStringLt kk e ∧ id = W64 (-1)⌝ ∗ globalAddr ErrEmptyWatcherRange ↦□ err) ∨
        (⌜e = [] ∨ go.GoStringLt kk e⌝ ∗ ∃ (σ : MvccState) (S : StreamState), Q σ S id ∗
           (if S.closed then globalAddr ErrEmptyWatcherRange ↦□ err
@@ -1030,16 +1041,16 @@ abbrev WatchStream.Chan.contract (ty : go.GoType) (v : val) : Prop :=
   {{ (ch : GoChan), RET #ch; ⌜ch = wsChanOf ι⌝ }}
 
 abbrev WatchStream.RequestProgress.contract (ty : go.GoType) (v : val) : Prop :=
-  ∀ (γ : MvccName) (ι : WsName) (id : w64),
-  {{ pkgInit ∗ isMvccWatchStream (interface.mkOk ty v) γ ι ∗ mvccReaders γ 1 }}
+  ∀ (γ : MvccName) (ι : WsName) (rt : Bool) (id : w64),
+  {{ pkgInit ∗ isMvccWatchStream (interface.mkOk ty v) γ ι ∗ revRd γ rt }}
     (App (Val #(methods ty go!"RequestProgress" v)) (Val #id))
-  {{ RET #(); mvccReaders γ 1 }}
+  {{ RET #(); revRd γ rt }}
 
 abbrev WatchStream.RequestProgressAll.contract (ty : go.GoType) (v : val) : Prop :=
-  ∀ (γ : MvccName) (ι : WsName),
-  {{ pkgInit ∗ isMvccWatchStream (interface.mkOk ty v) γ ι ∗ mvccReaders γ 1 }}
+  ∀ (γ : MvccName) (ι : WsName) (rt : Bool),
+  {{ pkgInit ∗ isMvccWatchStream (interface.mkOk ty v) γ ι ∗ revRd γ rt }}
     (App (Val #(methods ty go!"RequestProgressAll" v)) (Val #()))
-  {{ (b : Bool), RET #b; mvccReaders γ 1 }}
+  {{ (b : Bool), RET #b; revRd γ rt }}
 
 /-- By the caller's update (at its first check), the watcher `id`, if any, not live; `nil` only for
 a watcher of an open stream; `ErrWatcherNotExist` never for a live watcher of an open stream. -/
@@ -1064,11 +1075,11 @@ abbrev WatchStream.Close.contract (ty : go.GoType) (v : val) : Prop :=
   {{ RET #(); ∃ S : StreamState, Q S }}
 
 abbrev WatchStream.Rev.contract (ty : go.GoType) (v : val) : Prop :=
-  ∀ (γ : MvccName) (ι : WsName) (Q : MvccState → IProp GF),
-  {{ pkgInit ∗ isMvccWatchStream (interface.mkOk ty v) γ ι ∗ mvccReaders γ 1 ∗
+  ∀ (γ : MvccName) (ι : WsName) (rt : Bool) (Q : MvccState → IProp GF),
+  {{ pkgInit ∗ isMvccWatchStream (interface.mkOk ty v) γ ι ∗ revRd γ rt ∗
       AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅ <{ mvccState γ σ, COMM Q σ }> }}
     (App (Val #(methods ty go!"Rev" v)) (Val #()))
-  {{ (r : w64), RET #r; mvccReaders γ 1 ∗ ∃ σ : MvccState, Q σ ∗
+  {{ (r : w64), RET #r; revRd γ rt ∗ ∃ σ : MvccState, Q σ ∗
       ⌜r = W64 (σ.rev : Int)⌝ }}
 
 /-! ### The bundles (an interface value's methods meet the contracts; cf. `sync.isLocker`) -/
@@ -1216,7 +1227,7 @@ abbrev New.spec : Prop :=
   {{ (ws : Loc), RET #(interface.mkOk PW #ws);
       ∃ γ : MvccName, ⌜mvccLeases γ = γl⌝ ∗
         isMvcc (interface.mkOk PW #ws) γ ∗ mvccState γ σ ∗ mvccOpen γ ∗
-        mvccBackend γ 1 B Pk ∗ mvccReaders γ mvccReaderN ∗ mvccRevLent γ false ∗
+        mvccBackend γ 1 B Pk ∗ mvccReaders γ mvccReaderN ∗ mvccRevSlots γ mvccRevN ∗
         (∃ rd : GoFunc, lease.rdOwn γl rd ∗ mvccDeleter rd γ) ∗
         lease.leaseOwn γl Ls (pendItems σ.log []) ∗ ⧖ (logCh σ.log) ∗
         (if u then iprop(storageHook B dq f ∗ Post ∗ Y) else iprop(True)) }}
@@ -1246,7 +1257,7 @@ abbrev NewStore.spec : Prop :=
   {{ (s : Loc), RET #s;
       ∃ γ : MvccName, ⌜mvccLeases γ = γl⌝ ∗
         isMvcc (interface.mkOk PS #s) γ ∗ mvccState γ σ ∗ mvccOpen γ ∗
-        mvccBackend γ 1 B Pk ∗ mvccReaders γ mvccReaderN ∗ mvccRevLent γ false ∗
+        mvccBackend γ 1 B Pk ∗ mvccReaders γ mvccReaderN ∗ mvccRevSlots γ mvccRevN ∗
         (∃ rd : GoFunc, lease.rdOwn γl rd ∗ mvccDeleter rd γ) ∗
         lease.leaseOwn γl Ls (pendItems σ.log []) ∗ ⧖ (logCh σ.log) ∗
         (if u then iprop(storageHook B dq f ∗ Post ∗ Y) else iprop(True)) }}
@@ -1318,16 +1329,9 @@ abbrev errVars.law : Prop :=
 abbrev mvccReaders_split.law : Prop :=
   ∀ γ n m, mvccReaders (GF := GF) γ (n + m) ⊣⊢ mvccReaders γ n ∗ mvccReaders γ m
 
-/-- The `Rev` right is persistent (M6b-1). -/
-abbrev mvccRevTok_persistent.law : Prop := ∀ γ, Persistent (mvccRevTok (GF := GF) γ)
-
-/-- Whether the `Rev` pool was lent is exclusive (M6b-1). -/
-abbrev mvccRevLent_excl.law : Prop := ∀ γ m m', mvccRevLent (GF := GF) γ m ∗ mvccRevLent γ m' ⊢ False
-
-/-- **The `Rev` pool lent, for good** (the server's compactor's `RevGetter`): with the thread bound at most the
-pool's size (the adequacy theorem's choice), the persistent `Rev` right. -/
-abbrev mvccRevTok_of.law : Prop :=
-  ∀ [ThreadBoundLe GF mvccRevN] γ, mvccRevLent (GF := GF) γ false ={⊤}=∗ mvccRevTok γ ∗ mvccRevLent γ true
+/-- **The `Rev` slots split and join** (#102 item 6, 2026-12-22). -/
+abbrev mvccRevSlots_split.law : Prop :=
+  ∀ γ n m, mvccRevSlots (GF := GF) γ (n + m) ⊣⊢ mvccRevSlots γ n ∗ mvccRevSlots γ m
 
 /-- **Shutdown: the storage's rest back** (the reader tokens, 2026-11-06; the user's decision,
 `notes/decisions.md`, "mvcc's API: the store's readers as client-held tokens"): the closed store

@@ -6,9 +6,9 @@ to the view's `Γ.ls mid` only where an axiom can read it, `Γ.auth = true ∨ �
 the spec's docstring with its dependencies, AR-6's S1), and the k8s line's guard `Γ.auth = true → grpcRepliesFit`
 (KC-9, `k8s-crash-scope/2026-12-01`'s `ServeDist.lean`; AR-5's caveat, extended by AR-6's S2). **Condition C** (in
 the docstring too) stays. **A definition only: no axiom asserts it; `Serve_dist.wp_proof` (a theorem since 2026-12-19) is not stated over it.** Today's
-`Serve_dist.spec` is the instance `γl := Γ.ls mid`, `K := false` under `leasePeersOk` (`Serve_dist.specCanon_inst`, proved below;
+`Serve_dist.spec` is the instance `γl := Γ.ls mid` under `leasePeersOk` (`Serve_dist.specCanon_inst`, proved below;
 `specCanon` premises `leasePeersOk` since 2026-12-10, coordinator-E #92 7587499593: false of Go without it); the auth-off row
-takes the member at a keep mode `K` (`etcdstart.memberUpLK K`, P4-9: a crash boot's `Start` runs at `K = true`); `Serve_distR.spec` is
+takes the member as `etcdstart.memberUpL`, which does not read the start's keep mode (#102 item 6, 2026-12-27: a served member gave up its stop right); `Serve_distR.spec` is
 the instance at auth off and `.none` (not restated here).
 -/
 module
@@ -60,12 +60,7 @@ abbrev Serve_dist.specCanon : Prop :=
     [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (mid : w64) (Γ : DistView) (wl : Option KVWl)
     -- (option (3), AR-2) the member's lessor name, free; tied to the view's where an axiom reads it (Condition L)
-    (γl : GName)
-    -- (P4-9, decided by etcd-grove-03 2026-12-02) the run's keep mode: the auth-off member's stop right is at
-    -- `Start`'s request `srvStopReqK K` (`etcdstart.memberUpLK`); a crash boot starts at `K = true`
-    -- (#102 item 6, 2026-12-22) and whether the stop right's request carries the WAL's stop claim (`false` at a crash boot
-    -- whose `NewServer` is lent)
-    (K wt : Bool),
+    (γl : GName),
   (Γ.auth = true ∨ Γ.kv.lm ≠ .none → γl = Γ.ls mid) →
   -- with auth on, distinct auth names per member (the lease review's form; redundant given the tie below;
   -- guarded, re-review C's N2)
@@ -103,7 +98,7 @@ abbrev Serve_dist.specCanon : Prop :=
           (Γ.auth = false ∨ (ρ.rd.kv.hist = Γ.kv.hist ∧ Γ.cl = some ρ.rd.raft.raft.cl))⌝ ∗
       -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`
       (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm γl
-        else etcdstart.memberUpLK K s ρ E₀ lg γn mid Γ.kv.lm γl wt) ∗
+        else etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm γl) ∗
       -- (FIT (A) step 2, #81) the cluster's KV workload: auth off, its pin; on, none
       kvWlIsM Γ.auth Γ.kv wl ∗
       etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid }}
@@ -114,7 +109,7 @@ abbrev Serve_dist.specCanon : Prop :=
 /-- **`Serve(s, a)` on an auth-off member in lease mode `.none` with no workload: theorem A's instance of
 `Serve_dist.specCanon`** (hServe, coordinator-E #92 7587361108; ledger 2026-12-10). Theorem A (`member_crash_boot_R`,
 `member_crash_boot`) serves only there: the cluster view `c.view false` (auth off), its lease mode `.none`
-(`memberClOk`), workload `none`, keep mode `K = true` at a crash boot, and the lessor name its `NewServer` step chose.
+(`memberClOk`), workload `none`, and the lessor name its `NewServer` step chose.
 `specCanon` stays the one canonical spec: this is its instance (`Serve_dist.specCanon_instOffNone`), with the auth
 setting, the lease mode and the workload premises in place of substitutions, so the text is `specCanon`'s, and with two
 deployment premises from the top level's `EtcdEnv` (`repliesFit`, `leasePeers`):
@@ -130,13 +125,13 @@ lease entries name no lessor (`etcdLeaseSvc_none_indep`). -/
 abbrev Serve_dist.specCanonOffNone : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (mid : w64) (Γ : DistView) (γl : GName) (K wt : Bool),
+    (mid : w64) (Γ : DistView) (γl : GName),
   Γ.auth = false → Γ.kv.lm = .none → leasePeersOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
       ⌜v3rpc.ServerMethodSets ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv⌝ ∗
-      etcdstart.memberUpLK K s ρ E₀ lg γn mid Γ.kv.lm γl wt ∗
+      etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm γl ∗
       kvWlIsM Γ.auth Γ.kv none ∗
       etcdAddrAtW (Gg := hG.goose_globalGS) a Γ none mid }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
@@ -153,16 +148,16 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **Today's `Serve_dist.spec` is the canonical one at `γl := Γ.ls mid` and `K := false`, under `leasePeersOk`**, which the
+/-- **Today's `Serve_dist.spec` is the canonical one at `γl := Γ.ls mid`, under `leasePeersOk`**, which the
 axiom's text lacks and `specCanon` premises (coordinator-E #92 7587499593; `spec_of_split` takes it too) (the gate holds by `rfl`;
-the unconditional `grpcRepliesFit` gives the guarded one; `memberUpL` is `memberUpLK false`, `etcdstart.memberUpL_K`). -/
+the unconditional `grpcRepliesFit` gives the guarded one). -/
 theorem Serve_dist.specCanon_inst (hlp : leasePeersOk) (h : Serve_dist.specCanon (GF := GF) (hG := hG)) :
     Serve_dist.spec (GF := GF) (hG := hG) := by
   intro _ _ π s a ρ E₀ lg γn mid Γ wl Hau
   wp_start_folded as Hpre
   icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
   unfold callerSupplied
-  iapply (h s a ρ E₀ lg γn mid Γ wl (Γ.ls mid) false true (fun _ => rfl) Hau hlp) $$ [Hz Hm Ha]
+  iapply (h s a ρ E₀ lg γn mid Γ wl (Γ.ls mid) (fun _ => rfl) Hau hlp) $$ [Hz Hm Ha]
   · isplitr; · iassumption
     iframe Hz Ha Hpin
     isplitr
@@ -171,7 +166,7 @@ theorem Serve_dist.specCanon_inst (hlp : leasePeersOk) (h : Serve_dist.specCanon
       exact ⟨h1, fun _ => h3, h4, h5, h6⟩
     cases Γ.auth
     · simp only [Bool.false_eq_true, ↓reduceIte]
-      iapply etcdstart.memberUpL_K $$ Hm
+      iexact Hm
     · simp only [↓reduceIte]
       iexact Hm
   iintro !> %err -
@@ -182,10 +177,10 @@ theorem Serve_dist.specCanon_inst (hlp : leasePeersOk) (h : Serve_dist.specCanon
 auth-on names' premise are vacuous; the guarded `grpcRepliesFit` is given). -/
 theorem Serve_dist.specCanon_instOffNone (h : Serve_dist.specCanon (GF := GF) (hG := hG)) :
     Serve_dist.specCanonOffNone (GF := GF) (hG := hG) := by
-  intro _ _ π s a ρ E₀ lg γn mid Γ γl K wt hA hlm hlp
+  intro _ _ π s a ρ E₀ lg γn mid Γ γl hA hlm hlp
   wp_start_folded as Hpre
   icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
-  iapply (h s a ρ E₀ lg γn mid Γ none γl K wt
+  iapply (h s a ρ E₀ lg γn mid Γ none γl
     (fun h' => False.elim (h'.elim (fun h'' => by rw [hA] at h''; cases h'') (fun h'' => h'' hlm)))
     (fun h' => by rw [hA] at h'; cases h') hlp) $$ [Hz Hm Ha]
   · isplitr; · iassumption

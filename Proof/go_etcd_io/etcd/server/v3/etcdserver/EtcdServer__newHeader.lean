@@ -43,7 +43,7 @@ theorem EtcdServer.newHeader.wp_proof
     (hTerm : EtcdServer.Term.spec (GF := GF) (hG := hG))
     (hLead : EtcdServer.Leader.spec (GF := GF) (hG := hG)) :
     EtcdServer.newHeader.spec (GF := GF) (hG := hG) := by
-  intro on s E γr cl mid cid
+  intro on s E γr cl mid cid rt
   haveI := Hp.1
   wp_start as ⟨#Hrd, #Hcl, #Hcid, #Hmid, #Hlead, Hmr⟩
   iunfold isServerReadM at Hrd
@@ -53,9 +53,6 @@ theorem EtcdServer.newHeader.wp_proof
   ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv s E γr $$ Hinvs
   ihave %Hsh := hsh.1 v.kv E.γ $$ Hkv
   obtain ⟨kty, kvv, Hkveq, -, -, hRevC, -⟩ := Hsh
-  -- (M6b-1) `KV.Rev`/`FirstRev` at a reader token (`revRd_false`)
-  replace hRevC := fun γ' Q => hRevC γ' false Q
-  simp only [mvcc.api.revRd_false] at hRevC
   ihave #Hmem : isPkgInit (PROP := IProp GF)
     pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
@@ -82,7 +79,7 @@ theorem EtcdServer.newHeader.wp_proof
   ihave HAU := srvApi.au_read (Nx := E.Nx) (Cp := E.Cp) Hp Hr E.kv E.γ E.γs [] $$ HkS Hc0'
   ihave #Hkv' : mvcc.api.isMvcc (interface.mkOk kty kvv) E.γ $$ []
   · rw [← Hkveq, Hkveq0]; iexact Hkv
-  wp_apply (hRevC E.γ (srvApi.kvReadAtG E.Nx E.Cp E.γs [])) $$ [Hmr HAU]
+  wp_apply (hRevC E.γ rt (srvApi.kvReadAtG E.Nx E.Cp E.γs [])) $$ [Hmr HAU]
     as %rev ⟨Hmr, %σ, Hrd, %Hrev⟩
   · iframe #; iframe Hmr
     iunfold srvApi.auRead at HAU

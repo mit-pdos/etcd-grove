@@ -167,7 +167,7 @@ theorem memberUpAt_tok (au K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEn
       threadTok ∗ (threadTok -∗ memberUpAt au K s ρ E₀ lg γn idm lm γl ready high (df := df) (pub := pub) (wt := wt)) := by
   iintro Hup
   iunfold memberUpAt at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hrest⟩
+  icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hrest⟩
   iunfold srvGoRes at Hgo
   icases Hgo with ⟨Hwg, Htok⟩
   iframe Htok
@@ -176,7 +176,7 @@ theorem memberUpAt_tok (au K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEn
   iexists E, cfg, γw
   isplitr
   · ipureintro; exact HE
-  iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hauth Hrest
+  iframe Hpool Hrs Hcvo Hreq Hrd Hauth Hrest
   iunfold srvGoRes
   iframe Hwg Htok
 

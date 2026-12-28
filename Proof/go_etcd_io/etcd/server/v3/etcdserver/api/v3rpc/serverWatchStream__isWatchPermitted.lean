@@ -6,6 +6,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.serverWatchStream__isWatchPermitted
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthInfoFromCtx
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthStore
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthDerive
 
 @[expose] public section
 
@@ -83,6 +84,7 @@ theorem v3rpc.serverWatchStream.isWatchPermitted.wp_proof
     isplitl
     · iintro %h; cases h
     · iintro %hne
+      ileft
       iexists ({ Username' := [], Revision' := W64 0 } : go_etcd_io.etcd.server.v3.auth.AuthInfo)
       rcases (Bool.eq_false_or_eq_true r.srv.E.authMode.isOn).symm with hon | hon
       · iapply (permWhy_off _ _ _ _ _ _ _ _ _ hon)
@@ -105,7 +107,7 @@ theorem v3rpc.serverWatchStream.isWatchPermitted.wp_proof
     wp_apply HRC $$ [$«$r0» $HRD] as %err2 ⟨-, -, -, HRD, #Herr2a, #Hv, #Hr⟩
     · iframe #
       ipureintro; word
-    ihave #Herr2 := authApplyErrIs_apply err2 $$ Herr2a
+    ihave #Herr2 := apply.authChkErrIs_apply _ err2 $$ Herr2a
     (try wp_auto)
     iapply HΦ
     iframe
@@ -121,9 +123,13 @@ theorem v3rpc.serverWatchStream.isWatchPermitted.wp_proof
         ileft; ipureintro; rfl
     · iintro %hne
       rcases (Bool.eq_false_or_eq_true r.srv.E.authMode.isOn).symm with hon | hon
-      · iexists ({ Username' := [], Revision' := W64 0 } : go_etcd_io.etcd.server.v3.auth.AuthInfo)
+      · ileft; iexists ({ Username' := [], Revision' := W64 0 } : go_etcd_io.etcd.server.v3.auth.AuthInfo)
         iapply (permWhy_off _ _ _ _ _ _ _ _ _ hon)
-      · iexists (zero_val go_etcd_io.etcd.server.v3.auth.AuthInfo)
+      · icases Hr with (#Hr | #Hr)
+        rotate_left
+        · iright; iexact Hr
+        ileft
+        iexists (zero_val go_etcd_io.etcd.server.v3.auth.AuthInfo)
         iapply (permWhy_anon _ _ _ _ _ (zero_val go_etcd_io.etcd.server.v3.auth.AuthInfo) _ _ _ hne
           ⟨rfl, rfl⟩)
         · iapply Hz $$ %hon; exact ⟨rfl, rfl⟩
@@ -142,7 +148,7 @@ theorem v3rpc.serverWatchStream.isWatchPermitted.wp_proof
     wp_apply HRC $$ [$Hap $HRD] as %err2 ⟨-, -, -, HRD, #Herr2a, #Hv, #Hr⟩
     · iframe #
       ipureintro; word
-    ihave #Herr2 := authApplyErrIs_apply err2 $$ Herr2a
+    ihave #Herr2 := apply.authChkErrIs_apply _ err2 $$ Herr2a
     (try wp_auto)
     iapply HΦ
     iframe
@@ -160,9 +166,13 @@ theorem v3rpc.serverWatchStream.isWatchPermitted.wp_proof
         iright; iexact Hpb'
     · iintro %hne
       rcases (Bool.eq_false_or_eq_true r.srv.E.authMode.isOn).symm with hon | hon
-      · iexists ({ Username' := [], Revision' := W64 0 } : go_etcd_io.etcd.server.v3.auth.AuthInfo)
+      · ileft; iexists ({ Username' := [], Revision' := W64 0 } : go_etcd_io.etcd.server.v3.auth.AuthInfo)
         iapply (permWhy_off _ _ _ _ _ _ _ _ _ hon)
-      · iexists _
+      · icases Hr with (#Hr | #Hr)
+        rotate_left
+        · iright; iexact Hr
+        ileft
+        iexists ({ Username' := user, Revision' := rev } : go_etcd_io.etcd.server.v3.auth.AuthInfo)
         iapply (permWhy_bound _ _ _ _ _ _ _ _ _ hne)
         · iapply Hpb; ipureintro; exact hon
         · iexact Hr

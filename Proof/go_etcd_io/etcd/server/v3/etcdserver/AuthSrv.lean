@@ -546,13 +546,14 @@ variable [auth_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 of `authStore.Close`'s proof under the store's invariant: what `Cleanup` would take with auth on
 (the admin share the apply thread's, `authApplyRes`). -/
 theorem authCloser_of_inv (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)) (stl : Loc)
-    (R : IProp GF) (M : auth.AuthMode) :
-    auth.authInv stl R M ⊢ authCloser stl (auth.tpAdmin stl M) := by
+    (R : IProp GF) (M : auth.AuthMode) (γc : auth.AuthBkNames) :
+    auth.authInv stl R M ⊢ authCloser stl iprop(auth.tpAdmin stl M ∗ auth.closeIn M γc)
+      iprop(auth.tpAdmin stl M ∗ auth.authShutM M ∗ auth.closeOut M γc) := by
   iintro #Hinv
   iunfold authCloser
-  iintro !> %Φ !> ⟨#Hpkg, Ht⟩ HΦ
-  iapply (hAC stl R M) $$ [Ht]
-  · iframe Hpkg Hinv Ht
+  iintro !> %Φ !> ⟨#Hpkg, Ht, Hci⟩ HΦ
+  iapply (hAC stl R M γc) $$ [Ht Hci]
+  · iframe Hpkg Hinv Ht Hci
   iexact HΦ
 
 /-- **`authSrvTPAt` at auth off, of `authSrvTP`** (#50 F7 S2, P-A1; until the F9 AuthC-slot refactor,

@@ -19,7 +19,7 @@ vocabulary (`memberVocab γ γk γr`) and
 
 `srvCorruptRes_of_raw` gives `srvCorruptRes s E γr` (what `Start` takes in `srvMonitorsRun`'s running case), the fifth
 `lgMu` slot, and the initial check's form: for any `Q`, from that slot and one store token (`InitialCheck`'s `V.Tok`,
-borrowed by the caller from its serving stock, `R -∗ Q` its give-back), `srvInitCheckOk s Q`.
+borrowed by the caller from the stop's keep, `R -∗ Q` its give-back), `srvInitCheckOk s Q`.
 -/
 module
 
@@ -161,22 +161,6 @@ theorem srvCorruptRes_of_raw
   iframe Hl Hm
 
 
-/-- **One store token out of the serving stock, and the stock back from it** (`srvServeStock`'s `srvRevokePoolN`
-entries, at least one): the initial check's borrow; `R -∗ Q` returns it before anything else reads the stock. -/
-theorem srvServeStock_borrow (s : Loc) (E : apply.AEnv GF) (q : Qp := (1 : Qp).half) :
-    srvServeStock s E q ⊢ mvcc.api.mvccReaders E.γ 1 ∗ (mvcc.api.mvccReaders E.γ 1 -∗ srvServeStock s E q) := by
-  have hpos : 1 ≤ srvRevokePoolN := by unfold srvRevokePoolN backend.rdPoolN; omega
-  iintro H
-  iunfold srvServeStock at H
-  icases H with ⟨Hrb, Hl, Hd⟩
-  icases (backend.bigSepL_replicate_pred _ srvRevokePoolN hpos).1 $$ Hl with ⟨Hl, ⟨⟨Hm, Hb⟩, Hba⟩⟩
-  iframe Hm
-  iintro Hm
-  iunfold srvServeStock
-  iframe Hrb Hd
-  iapply (backend.bigSepL_replicate_pred _ srvRevokePoolN hpos).2
-  iframe Hl Hm Hb Hba
-
 /-- **The corruption checks' laws** (the adapter laws and `InitialCheck.spec`): what a producer of the dist member's
 check resources takes, passed by its linking module. -/
 abbrev corruptChecks.law : Prop :=
@@ -184,22 +168,26 @@ abbrev corruptChecks.law : Prop :=
     corruptionChecker.InitialCheck.spec (GF := GF) (hG := hG) ∧
     -- (#99 boot7, 2026-12-20) mvcc's two laws `storageHashOk_of_store` takes (proved: the server Link's
     -- `mvcc.api.mvccApi_persistent_law_holds`, `mvcc.api.mvccApi_mvccState_reachable_law_holds`)
-    mvcc.api.persistent.law (GF := GF) ∧ mvcc.api.mvccState_reachable.law (GF := GF)
+    mvcc.api.persistent.law (GF := GF) ∧ mvcc.api.mvccState_reachable.law (GF := GF) ∧
+    -- (#102 item 6, C0, 2026-12-22) the reader tokens' split, for the initial check's (`srvStop.keep_borrow`)
+    mvcc.api.mvccReaders_split.law (GF := GF)
 
-/-- **A producer's form** (#99 walx, 2026-12-19): from `NewServer`'s post (`srvCorruptRaw`) and serving stock, with
-`srvCheckFacts`, the running monitors' `srvCorruptRes` and, for any `Q` that the whole stock gives, the initial check
-`srvInitCheckOk s Q`: its `R` is the fifth `lgMu` slot and a store token borrowed from the stock
-(`srvServeStock_borrow`), and `R -∗ Q` puts the token back first, so `Q` sees the stock whole. -/
+/-- **A producer's form** (#99 walx, 2026-12-19): from `NewServer`'s post (`srvCorruptRaw`) and a resource `St` that lends
+one store reader token, with `srvCheckFacts`, the running monitors' `srvCorruptRes` and, for any `Q` that the whole `St`
+gives, the initial check `srvInitCheckOk s Q`: its `R` is the fifth `lgMu` slot and that token, and `R -∗ Q` puts the token
+back first, so `Q` sees `St` whole. (#102 item 6, C0, 2026-12-22) `St` is the stop's keep (`hSt` is `srvStop.keep_borrow`, `srvStop.keepL_borrow`);
+until then the serving stock, which holds no reader token since the server lends it. -/
 theorem srvCorruptRes_initCheck (hL : corruptChecks.law (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames)
-    (γr : ReadNames) (hmem : v3rpc.memberOf γ γk γr) (q : Qp := (1 : Qp).half) :
-    srvCheckFacts s E dir γ γk γr ∗ srvCorruptRaw s E dir ∗ srvServeStock s E q ⊢
-      srvCorruptRes s E γr ∗ ∀ Q : IProp GF, (srvServeStock s E q -∗ Q) -∗ srvInitCheckOk s Q := by
-  obtain ⟨hH, hP, hR, hI, hp, hr⟩ := hL
-  iintro ⟨#Hf, Hraw, Hstk⟩
+    (γr : ReadNames) (hmem : v3rpc.memberOf γ γk γr) {St : IProp GF}
+    (hSt : St ⊢ mvcc.api.mvccReaders E.γ 1 ∗ (mvcc.api.mvccReaders E.γ 1 -∗ St)) :
+    srvCheckFacts s E dir γ γk γr ∗ srvCorruptRaw s E dir ⊢ St -∗
+      srvCorruptRes s E γr ∗ ∀ Q : IProp GF, (St -∗ Q) -∗ srvInitCheckOk s Q := by
+  obtain ⟨hH, hP, hR, hI, hp, hr, -⟩ := hL
+  iintro ⟨#Hf, Hraw⟩ Hst
   icases srvCorruptRes_of_raw hH hP hR hI hp hr s E dir γ γk γr hmem $$ [Hraw] with ⟨Hres, Hlg, #Hic⟩
   · iframe Hraw; iexact Hf
-  icases srvServeStock_borrow s E q $$ Hstk with ⟨Htok, Hback⟩
+  icases hSt $$ Hst with ⟨Htok, Hback⟩
   iframe Hres
   iintro %Q HQ
   iapply Hic $$ [Hlg Htok] [HQ Hback]
@@ -213,7 +201,7 @@ theorem srvCorruptRes_initCheck (hL : corruptChecks.law (GF := GF) (hG := hG))
 monitor configuration rows (`srvMonitorCfg`'s fields at `cfg`, the downgrade check and the WAL purge off, the
 corruption check's period not negative), the feature gate's `CompactHashCheck` answer, the serving level bound, the
 running monitors' resources and the serving stock: `srvMonitorsRun s E γr true`'s running case. -/
-theorem srvMonitorsRun_of_res_pooled (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+theorem srvMonitorsRun_of_res (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fg : GoInterface) (b : Bool)
     (hd : cfg.DowngradeCheckTime' = W64 0) (hw : cfg.MaxWALFiles' = W64 0)
     (ht : 0 ≤ sint.Z cfg.CorruptCheckTime') (hfg : cfg.ServerFeatureGate' = fg) (hL : srvLevels (GF := GF)) :
@@ -222,7 +210,7 @@ theorem srvMonitorsRun_of_res_pooled (s : Loc) (E : apply.AEnv GF) (γr : ReadNa
       srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ cfg.ServerFeatureGate' ∗
       featureIs fg go!"CompactHashCheck" b ∗
       srvCfgFieldAddr s go!"MaxWALFiles" ↦□ cfg.MaxWALFiles' ∗
-      srvCorruptRes s E γr ∗ srvServePooled s E ⊢
+      srvCorruptRes s E γr ∗ srvServeStock s E ⊢
     srvMonitorsRun s E γr true := by
   iintro ⟨#Hc, #Hd, #Hf, #Hfo, #Hm, Hres, Hstk⟩
   iunfold srvMonitorsRun
@@ -246,58 +234,42 @@ theorem srvMonitorsRun_of_res_pooled (s : Loc) (E : apply.AEnv GF) (γr : ReadNa
   ipureintro; exact hL
 
 
-/-- A full serving stock also suffices once we commit to running with the pool. -/
-theorem srvMonitorsRun_of_res (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fg : GoInterface) (b : Bool)
-    (hd : cfg.DowngradeCheckTime' = W64 0) (hw : cfg.MaxWALFiles' = W64 0)
-    (ht : 0 ≤ sint.Z cfg.CorruptCheckTime') (hfg : cfg.ServerFeatureGate' = fg) (hL : srvLevels (GF := GF)) :
-    srvCfgFieldAddr s go!"CorruptCheckTime" ↦□ cfg.CorruptCheckTime' ∗
-      srvCfgFieldAddr s go!"DowngradeCheckTime" ↦□ cfg.DowngradeCheckTime' ∗
-      srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ cfg.ServerFeatureGate' ∗
-      featureIs fg go!"CompactHashCheck" b ∗
-      srvCfgFieldAddr s go!"MaxWALFiles" ↦□ cfg.MaxWALFiles' ∗
-      srvCorruptRes s E γr ∗ srvServeStock s E ⊢
-    srvMonitorsRun s E γr true := by
-  iintro ⟨#Hc, #Hd, #Hf, #Hfo, #Hm, Hres, Hstk⟩
-  ihave Hstk := srvServeStock_weaken s E $$ Hstk
-  iapply (srvMonitorsRun_of_res_pooled s E γr cfg fg b hd hw ht hfg hL)
-  iframe Hc Hd Hf Hfo Hm Hres Hstk
-
 /-- **A producer's form with the initial check optional** (#99 walx, 2026-12-19; for a start whose `Exist` answer `rb`
-is not known): `srvCorruptRes`, the serving stock back, and the initial check as a wand over the stock, used only on a
-restart (`initCheck_post`). -/
+is not known): `srvCorruptRes`, the lender `St` back (`srvCorruptRes_initCheck`'s: the stop's keep), and the initial check
+as a wand over it, used only on a restart (`initCheck_post`). -/
 theorem srvCorruptRes_initCheckOpt (hL : corruptChecks.law (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames)
-    (γr : ReadNames) (hmem : v3rpc.memberOf γ γk γr) :
-    srvCheckFacts s E dir γ γk γr ∗ srvCorruptRaw s E dir ∗ srvServeStock s E ⊢
-      srvCorruptRes s E γr ∗ srvServeStock s E ∗
-      ∀ Q : IProp GF, srvServeStock s E -∗ (srvServeStock s E -∗ Q) -∗ srvInitCheckOk s Q := by
-  obtain ⟨hH, hP, hR, hI, hp, hr⟩ := hL
-  iintro ⟨#Hf, Hraw, Hstk⟩
+    (γr : ReadNames) (hmem : v3rpc.memberOf γ γk γr) {St : IProp GF}
+    (hSt : St ⊢ mvcc.api.mvccReaders E.γ 1 ∗ (mvcc.api.mvccReaders E.γ 1 -∗ St)) :
+    srvCheckFacts s E dir γ γk γr ∗ srvCorruptRaw s E dir ⊢ St -∗
+      srvCorruptRes s E γr ∗ St ∗
+      ∀ Q : IProp GF, St -∗ (St -∗ Q) -∗ srvInitCheckOk s Q := by
+  obtain ⟨hH, hP, hR, hI, hp, hr, -⟩ := hL
+  iintro ⟨#Hf, Hraw⟩ Hst
   icases srvCorruptRes_of_raw hH hP hR hI hp hr s E dir γ γk γr hmem $$ [Hraw] with ⟨Hres, Hlg, #Hic⟩
   · iframe Hraw; iexact Hf
-  iframe Hres Hstk
-  iintro %Q Hstk HQ
-  icases srvServeStock_borrow s E $$ Hstk with ⟨Htok, Hback⟩
+  iframe Hres Hst
+  iintro %Q Hst HQ
+  icases hSt $$ Hst with ⟨Htok, Hback⟩
   iapply Hic $$ [Hlg Htok] [HQ Hback]
   · iframe Hlg Htok
   iintro ⟨-, Htok⟩
   iapply HQ
   iapply Hback $$ Htok
 
-/-- **The start's post at an `Exist` answer `rb`** (#99): `false`, the row `Q` from the stock; `true`, the initial check
+/-- **The start's post at an `Exist` answer `rb`** (#99): `false`, the row `Q` from `St`; `true`, the initial check
 with `Q` given back (`srvCorruptRes_initCheckOpt`'s wand). -/
-theorem initCheck_post (rb : Bool) (s : Loc) (E : apply.AEnv GF) (Q : IProp GF) :
-    srvServeStock s E ∗ (∀ Q : IProp GF, srvServeStock s E -∗ (srvServeStock s E -∗ Q) -∗ srvInitCheckOk s Q) ∗
-      (srvServeStock s E -∗ Q) ⊢ (⌜rb = false⌝ ∗ Q) ∨ srvInitCheckOk s Q := by
-  iintro ⟨Hstk, Hic, HQ⟩
+theorem initCheck_post (rb : Bool) (s : Loc) (St Q : IProp GF) :
+    St ∗ (∀ Q : IProp GF, St -∗ (St -∗ Q) -∗ srvInitCheckOk s Q) ∗
+      (St -∗ Q) ⊢ (⌜rb = false⌝ ∗ Q) ∨ srvInitCheckOk s Q := by
+  iintro ⟨Hst, Hic, HQ⟩
   cases rb
   · ileft
     isplitr
     · ipureintro; rfl
-    iapply HQ $$ Hstk
+    iapply HQ $$ Hst
   · iright
-    iapply Hic $$ Hstk HQ
+    iapply Hic $$ Hst HQ
 
 end Perennial.EtcdGrove.CorruptionCheck
 

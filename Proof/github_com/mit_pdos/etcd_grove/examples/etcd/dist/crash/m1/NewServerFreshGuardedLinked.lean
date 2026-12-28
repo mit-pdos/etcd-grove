@@ -356,7 +356,7 @@ abbrev NewServer.specFreshGuardedErr (Er : GoInterface → IProp etcdDistGF)
               γrn.wal.h = h ∧ γrn.id = id⌝ ∗
             dghostVar γil DFrac.discard true ∗
             (KPin γA p).Qo γrn ∗ (KPin γA p).Qs i0 h ∗
-            srvServePooled srv E ∗ srvWatchBuilt srv E ∗ etcd_dist.server.srvLiveDf srv E ∗
+            srvServeStock srv E ∗ srvWatchBuilt srv E ∗ etcd_dist.server.srvLiveDf srv E ∗
             backend.SnapshotPipe.snapshotReady γ E ∗
             srvBuiltRCL (some (X04.memberPinModeFor cn dep bl i π a L γw γds γf none γA p srv γrn.commit0 key
               (X04.pinSlot L cn dep bl i γds γf key))) (.on γa) srv γA ci TM E ρ ρ.rd ρ.rd.raft.raft.boot.length
@@ -442,8 +442,7 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
     (Hp : mvcc.api.persistent.law (GF := etcdDistGF)) (Hr : mvcc.api.mvccState_reachable.law (GF := etcdDistGF))
     (hsh : mvcc.api.shapes.law (GF := etcdDistGF) (hG := hG))
     (hRS : mvcc.api.mvccReaders_split.law (GF := etcdDistGF))
-    (hRevOf : mvcc.api.mvccRevTok_of.law (GF := etcdDistGF))
-    (hRevP : mvcc.api.mvccRevTok_persistent.law (GF := etcdDistGF))
+    (hRvS : mvcc.api.mvccRevSlots_split.law (GF := etcdDistGF))
     (hCR : mvcc.api.mvccClosed_rest.law (GF := etcdDistGF))
     (h27 : newCorruptionChecker.spec (GF := etcdDistGF) (hG := hG))
     -- (#99 walx, 2026-12-19) `HashStorage()`'s two contracts (the bridge's `answerH`), at the thread bound the
@@ -660,7 +659,7 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
               γrn.wal.h = h ∧ γrn.id = id⌝ ∗
             dghostVar γil DFrac.discard true ∗
             (KPin γA p).Qo γrn ∗ (KPin γA p).Qs i0 h ∗
-            srvServePooled srv E ∗ srvWatchBuilt srv E ∗ etcd_dist.server.srvLiveDf srv E ∗
+            srvServeStock srv E ∗ srvWatchBuilt srv E ∗ etcd_dist.server.srvLiveDf srv E ∗
             backend.SnapshotPipe.snapshotReady γ E ∗
             srvBuiltRCL (some (X04.memberPinModeFor cn dep bl i π a L γw γds γf none γA p srv γrn.commit0 key
               (X04.pinSlot L cn dep bl i γds γf key))) (.on γa) srv γA ci TM E ρ ρ.rd ρ.rd.raft.raft.boot.length
@@ -693,7 +692,7 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
   letI : GooseLocalGS etcdDistGF := L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
   intro h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit Hp
-    Hr hsh hRS hRevOf hRevP hCR h27 h28 h29 h31 h32 h33 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop
+    Hr hsh hRS hRvS hCR h27 h28 h29 h31 h32 h33 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop
     h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71
     h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92
     h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR hMem hBSCM hLend
@@ -953,6 +952,12 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
   -- the server's literal: `readych`, `lgMu`, `errorc`, the raft wrapper
   wp_apply chan.wp_make1 (V := Unit) as %rdc %γrdc ⟨#Hrdc, %Hrdcap, Hrdo⟩
   (try wp_auto)
+  -- `stopping` (#102 item 6, 2026-12-27: made here, no longer by `start`)
+  wp_apply chan.wp_make2 (V := Unit) (W64 1) as %sgc %γsg ⟨#Hsgc, %Hsgcap, Hsgo⟩
+  · ipureintro; word
+  ihave %Hsgn := isChan_not_null $$ Hsgc
+  imod alloc_stop_chan (E := ⊤) iprop(True) γsg sgc $$ Hsgc Hsgo with Hsg
+  (try wp_auto)
   wp_apply chan.wp_make2 (V := GoInterface) (W64 1) as %errc %γec ⟨#Herrc, %Herrcap, Herro⟩
   · ipureintro; word
   -- `errorc`: nothing is sent on it in the runs covered (D19m)
@@ -1139,9 +1144,9 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
   -- `lgMu`'s readers (`Logger()`)
   ipersist lg
   ipersist lgMu
-  imod sync.init_RWMutex (fun _ => iprop(True)) (E := ⊤) «$v2_ptr» $$ [] «$v2» with Hlgrs
+  imod sync.init_RWMutex (fun _ => iprop(True)) (E := ⊤) «$v3_ptr» $$ [] «$v3» with Hlgrs
   · inext; itrivial
-  ihave Hlgrs := replicate_map _ (srvLgReader s) (srvLgMuAddr s ↦□ «$v2_ptr») _
+  ihave Hlgrs := replicate_map _ (srvLgReader s) (srvLgMuAddr s ↦□ «$v3_ptr») _
     (by iintro ⟨#H, Hm⟩; iunfold srvLgReader; iexists _; iframe Hm; iexact H) $$ [$lgMu $Hlgrs]
   -- `srv.Cfg`, field by field
   ihave ⟨Cfg, %HCfgnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Cfg
@@ -1565,9 +1570,6 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
     simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
   first | rw [mvcc.api.pendItems_mvccStart] | rw [show mvcc.pendItems [[], []] [] = ∅ from mvcc.api.pendItems_mvccStart]
   clear hNew hsv
-  haveI : ThreadBoundLe etcdDistGF mvcc.api.mvccRevN := ⟨Hbnd⟩
-  haveI := hRevP γm
-  imod (hRevOf γm) $$ HrevL with ⟨#HrevT, -⟩
   imod (token_alloc (GF := etcdDistGF)) with ⟨%γlk, Hlk⟩
   ihave #Hrlb0 : srvRLogLb ρ.rd.raft [] $$ []
   · ihave #Hsrl' := Hsrl
@@ -2572,6 +2574,11 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
   have hPv : srvRevokePoolN = 268435455 := by unfold srvRevokePoolN backend.rdPoolN; omega
   icases replicate_takeN _ srvRevokePoolN _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmP, Hbmslots⟩
   icases replicate_takeN _ srvRevokePoolN _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmV, Hbmslots⟩
+  -- (#102 item 6, 2026-12-27) the requests' readers, which `start` lends (the request goroutines' store readers, the one
+  -- that was the compactor's, the live flag's serving half); the serving stock's `Rev` and `bemu` slots, and the
+  -- compactor's `Rev` slot
+  ihave HrqS := srvReqRdStock_new hRS γm γlv $$ HrdP HrdC HlvS
+  icases srvServeStocks_new hRvS s γm γbe γlv $$ HrevL HbmP HbmV with ⟨HrevC, HstkV⟩
   -- (D19i part 2) the storage version monitor's
   icases replicate_take1 _ _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmSV, Hbmslots⟩
   -- (#99 boot5) `monitorKVHash`'s (`srvCorruptRaw`)
@@ -2868,24 +2875,6 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
       · iframe MaxConcurrentStreamsS TracerOptionsS EnableDistributedTracingS MetricsS WarningUnaryRequestDurationS MaxTxnOpsS LoggerS QuotaBackendBytesS WatchProgressNotifyIntervalS
         try (ipureintro; exact Hmto)
     iframe Hbmr2 HlgS1 HlgS2
-  -- (per-type stage B2, r5 §3.2) the gRPC run pool's raw stock: `srvRevokePoolN` store tokens, each
-  -- with a `bemu` slot (at `srvBemuReader` first, then paired at those forms: no bare `iframe` over
-  -- these lists)
-  ihave HbmP := replicate_mono _ (srvBemuReader (GF := etcdDistGF) s) srvRevokePoolN
-    (by iintro H; iunfold srvBemuReader; iexists γbe, γlv; iunfold srvBemuReaderAt; iexact H) $$ HbmP
-  ihave HrdP := mvccReaders_rep hRS γm srvRevokePoolN $$ HrdP
-  ihave HstkP := replicate_pair (mvcc.api.mvccReaders γm 1) (srvBemuReader (GF := etcdDistGF) s)
-    srvRevokePoolN $$ [HrdP HbmP]
-  · isplitl [HrdP]
-    · iexact HrdP
-    · iexact HbmP
-  ihave HbmV := replicate_mono _ (srvBemuReaderAt (GF := etcdDistGF) s γbe γlv) srvRevokePoolN
-    (by iintro H; iunfold srvBemuReaderAt; iexact H) $$ HbmV
-  ihave HstkV := replicate_pair iprop(mvcc.api.mvccReaders γm 1 ∗ srvBemuReader (GF := etcdDistGF) s)
-    (srvBemuReaderAt s γbe γlv) srvRevokePoolN $$ [HstkP HbmV]
-  · isplitl [HstkP]
-    · iexact HstkP
-    · iexact HbmV
   -- (D19i part 2) the storage version monitor's read token, with an open share
   -- (D19i part 2) the storage version monitor's backend access
   -- (#99 boot5) what the corruption checks take: the checker, its hasher's storage, five `lgMu` slots,
@@ -3042,16 +3031,17 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
   -- (2026-11-05, R2b-3d gap 4) the apply thread's reader of the store (`apply.kvOwn`'s, below), and
   -- the rest of the store's readers kept for the stop (until then dropped)
   -- the compactor's reader token, kept for the stop at any retention (M6b-1, 2026-12-10: a compactor
-  -- holds the store's `Rev` right instead, `mvccRevTok`; until then kept only when there was no compactor)
-  ihave HrdKeep : mvcc.api.mvccReaders γm (srvKeepRdN + 1) $$ [HrdKeep HrdC]
-  · iapply (hRS γm _ _).2; iframe HrdKeep HrdC
+  -- holds the store's `Rev` right instead, `mvccRevSlots`; until then kept only when there was no compactor)
+  -- (#102 item 6, 2026-12-27) that token is one of the requests' readers now (`srvReqRdStock_new`)
   ihave HStopK : srvStop.keepL (GF := etcdDistGF) s cfg
       (Eguard : apply.AEnv etcdDistGF)
-      γrn γk (Perennial.EtcdGrove.etcd_dist.Skel.dataHalfKA cfg.DataDir') $$ [Hrsc Hrauth Hmsmeta Hlstop HrdKeep Hwarea HrDirs]
+      γrn γk (Perennial.EtcdGrove.etcd_dist.Skel.dataHalfKA cfg.DataDir') $$ [Hrsc Hrauth Hmsmeta Hlstop HrdKeep HrqS Hwarea HrDirs]
   · iunfold srvStop.keepL
     iframe Hrsc
     isplitr
     · iunfold srvTrKeyOf; iexists _; iframe Hkx; ipureintro; exact ⟨rfl, by simp only [Hcd]; exact HslN⟩
+    isplitl [HrqS]
+    · iexact HrqS
     isplitl [Hlstop]
     · iexists lp
       iframe lessor Hlstop
@@ -3162,20 +3152,13 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
     ipureintro; unfold backend.rdPoolN; omega
   -- (per-type stage B2, r5 §4.2) the raw serving stocks (`srvServeStock`): the revocation's built
   -- part, the run pool's store tokens with `bemu` slots (`HstkP`)
-  icases (dghostVar_fractional (GF := etcdDistGF) γlv false).fractional
-      (1 : Qp).half.half (1 : Qp).half.half |>.1 $$ [HlvS] with ⟨HlvS, HlvSnap⟩
-  · rw [Qp.half_add_half]; iexact HlvS
-  imod dghostVar_persist γlv (1 : Qp).half.half false $$ HlvSnap with #HliveSnap
-  imod backend.SnapshotPipe.reserve γ Eguard dkF (srvOpenQ M) Hbnd
-    $$ [$HγbD $Hopen $HliveSnap $HroR $HobsSnap] with ⟨%qd, %hqd, HγbD, Hopen, #HreadySnap⟩
-  ihave HsvStk : srvServePooled s (Eguard : apply.AEnv etcdDistGF) $$ [HstkV HlvS]
-  · iunfold srvServePooled
-    iunfold srvServeStock
+  imod backend.SnapshotPipe.reserve γ Eguard dkF (srvOpenQ M)
+    $$ [$HγbD $Hopen $HroR $HobsSnap] with ⟨%qd, %hqd, HγbD, Hopen, #HreadySnap⟩
+  ihave HsvStk : srvServeStock s (Eguard : apply.AEnv etcdDistGF) $$ [HstkV]
+  · iunfold srvServeStock
     isplitr
     · iexact Hrvkb
-    isplitl [HstkV]
-    · iexact HstkV
-    iexact HlvS
+    iExactEq HstkV; rfl
   -- (auth-schema-fix S1 option A) `srv` read-only from here on (it holds `s`): the readiness's
   ipersist srv
   imodintro
@@ -3247,9 +3230,9 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
     rw [← hSdK]; iexact Hown
   ihave HStopK : srvStop.keepL s cfg Eguard γrn γk K.RD $$ [HStopK HRDk]
   · iunfold srvStop.keepL at HStopK
-    icases HStopK with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, -⟩
+    icases HStopK with ⟨H1, H2, Hgt, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, -⟩
     iunfold srvStop.keepL
-    iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 HRDk
+    iframe H1 H2 Hgt H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 HRDk
   let PkR := fun γB : backend.BNames =>
     batchLockInv γA (TMr γA.ph γB d.P iprop(True) (fun _ => iprop(True)))
   let PkhR := fun γB : backend.BNames =>
@@ -3360,7 +3343,7 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
   isplitr
   ·
     iexists ⟨cfg.Logger', GoInterface.nil, lease.lessorIface lp, #hook, fcn, alst, bc.cl',
-      cfg.QuotaBackendBytes', «$v2_ptr», bc.nodeID', cfg.ElectionTicks', cfg.TickMs'⟩
+      cfg.QuotaBackendBytes', «$v3_ptr», bc.nodeID', cfg.ElectionTicks', cfg.TickMs'⟩
     unfold srvFieldsBuilt
     try simp only [SrvLent.tmhOpt]
     rw [show ρ.rd.raft.raft.cl = γ.cl by rw [HρRaft]]
@@ -3419,7 +3402,7 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
     iexists ⟨errc, null, null, func.nil, cpv, sstats, null⟩
     unfold srvRunBuilt
     iframe compactor errorc Hltg stats HssI Herrb Hcpok
-  isplitl [Hcpt HltC HtokC HlgC HRDC]
+  isplitl [Hcpt HltC HtokC HlgC HRDC HrevC]
   ·
     iexists cpv
     iframe compactor
@@ -3441,9 +3424,9 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
           (sint.Z cfg.AutoCompactionRetention') γf Hcrm
         $$ [$Hpk' $Hreq' $Hrd' $Hcred']
       iExactEq Hcb; rfl
-    isplitl [HltC HtokC HlgC HRDC]
+    isplitl [HltC HtokC HlgC HRDC HrevC]
     · unfold srvCompactR srvLeadTimeReader
-      iframe HltC HlgC HRDC HrevT
+      iframe HltC HlgC HRDC HrevC
       iapply srvTrReader_of s (interface.mkOk (go.GoType.PointerType api.rafthttp.Transport.ty) #t)
         (transportTok γn t c) $$ [HtokC]
       isplitr; · iExactEq Htrf; rfl
@@ -3539,7 +3522,7 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
     isplitr; · ipureintro; simp [Hrna0]
     iunfold latePublished
     iexists nmP; iexact HpubP
-  isplitr [Hsend w applyWait done stop stopping ctx cancel read leaderChanged leasePrimaryKickC leaseConf SnapshotCountS SnapshotCatchUpEntriesS wg wgMu Hcmown Hnot Hlr3 Hlr4 Hfcr HWreg Hwtok]
+  isplitr [Hsend w applyWait done stop stopping Hsg ctx cancel read leaderChanged leasePrimaryKickC leaseConf SnapshotCountS SnapshotCatchUpEntriesS wg wgMu Hcmown Hnot Hlr3 Hlr4 Hfcr HWreg Hwtok]
   · iunfold srvBuildGap at Hgap
     icases Hgap with ⟨%ms, #Hms, Hsnap⟩
     iunfold srvBuiltRestartRL
@@ -3969,8 +3952,13 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
   · iexists _; iexact done
   isplitl [stop]
   · iexists _; iexact stop
-  isplitl [stopping]
-  · iexists _; iexact stopping
+  isplitl [stopping Hsg]
+  · iunfold srvStoppingBuilt
+    iexists sgc, γsg
+    iframe Hsg
+    isplitr
+    · ipureintro; exact Hsgn
+    iexact stopping
   isplitl [ctx]
   · iexists _; iexact ctx
   isplitl [cancel]
@@ -4064,8 +4052,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     (Hp : mvcc.api.persistent.law (GF := etcdDistGF)) (Hr : mvcc.api.mvccState_reachable.law (GF := etcdDistGF))
     (hsh : mvcc.api.shapes.law (GF := etcdDistGF) (hG := hG))
     (hRS : mvcc.api.mvccReaders_split.law (GF := etcdDistGF))
-    (hRevOf : mvcc.api.mvccRevTok_of.law (GF := etcdDistGF))
-    (hRevP : mvcc.api.mvccRevTok_persistent.law (GF := etcdDistGF))
+    (hRvS : mvcc.api.mvccRevSlots_split.law (GF := etcdDistGF))
     (hCR : mvcc.api.mvccClosed_rest.law (GF := etcdDistGF))
     (h27 : newCorruptionChecker.spec (GF := etcdDistGF) (hG := hG))
     -- (#99 walx, 2026-12-19) `HashStorage()`'s two contracts (the bridge's `answerH`), at the thread bound the
@@ -4282,7 +4269,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
               γrn.wal.h = h ∧ γrn.id = id⌝ ∗
             dghostVar γil DFrac.discard true ∗
             (KPin γA p).Qo γrn ∗ (KPin γA p).Qs i0 h ∗
-            srvServePooled srv E ∗ srvWatchBuilt srv E ∗ etcd_dist.server.srvLiveDf srv E ∗
+            srvServeStock srv E ∗ srvWatchBuilt srv E ∗ etcd_dist.server.srvLiveDf srv E ∗
             backend.SnapshotPipe.snapshotReady γ E ∗
             srvBuiltRCL (some (X04.memberPinModeFor cn dep bl i π a L γw γds γf none γA p srv γrn.commit0 key
               (X04.pinSlot L cn dep bl i γds γf key))) (.on γa) srv γA ci TM E ρ ρ.rd ρ.rd.raft.raft.boot.length
@@ -4314,7 +4301,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   letI : GooseLocalGS etcdDistGF := L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
   intro h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit
-    Hp Hr hsh hRS hRevOf hRevP hCR h27 h28 h29 h31 h32 h33 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop
+    Hp Hr hsh hRS hRvS hCR h27 h28 h29 h31 h32 h33 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop
     hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67
     h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87
     h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR hMem hBSCM hLend
@@ -4326,7 +4313,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   have h := NewServer.wp_proofFreshGuardedErr (G := G) (π := π) errNe cn dep bl i a hcw L₀ ht hb errAny_errNe
     (fun lw γil γkv => X04.fresh_callWriter cn dep bl i (X04.pinInputs a) lw γil γkv (atCtx L₀) rfl ht hb)
     h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24
-    (authSrvTPAtHErr_errNe true hTP) hKit Hp Hr hsh hRS hRevOf hRevP hCR h27 h28 h29 h31 h32 h33 hLLC h35
+    (authSrvTPAtHErr_errNe true hTP) hKit Hp Hr hsh hRS hRvS hCR h27 h28 h29 h31 h32 h33 hLLC h35
     h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58
     h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84
     h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS
