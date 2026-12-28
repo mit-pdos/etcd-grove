@@ -238,8 +238,12 @@ imports = ["!*", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/member
 # `Assumptions` pin the table entry; the one claim made about it is its trust-boundary axiom
 # `txnRequestStringer.String.implOk`, with a model witness (notes/axiom-review/pinN8-small.md;
 # Proof/go_etcd_io/etcd/api/v3/etcdserverpb/NewLoggableTxnRequest.lean)
+# (2026-12-28) `InternalRaftStringer.String` trusted the same way (an `opaque` body, the claim
+# `InternalRaftStringer.String.implOk` with a model witness,
+# Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftStringer__String.lean): the server's warnings
+# `txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest`, translated, format the request with it. Until then names-only.
 trusted = ["init.0", "init.1", "init.2", "AlarmType.String",
-  "txnRequestStringer.String"]
+  "txnRequestStringer.String", "InternalRaftStringer.String"]
 translate_types = true
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---

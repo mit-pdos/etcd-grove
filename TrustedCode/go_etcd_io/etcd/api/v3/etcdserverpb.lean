@@ -180,6 +180,15 @@ trust-boundary axiom `txnRequestStringer.String.implOk`, which has a model witne
 `Proof/go_etcd_io/etcd/api/v3/etcdserverpb/NewLoggableTxnRequest.lean`). -/
 opaque txnRequestStringer.String.impl [GooseExts] [GoGlobalContext] : val
 
+/-- `raft_internal_stringer.go:30-77` `func (as *InternalRaftStringer) String() string`: formats the request `as.Request`
+as one line: for a lease grant or revoke, an authentication, a user's addition or password change, a put or a
+transaction, the header by protobuf's `String()` and the request with its passwords left out and its values
+redacted to their sizes (`NewLoggablePutRequest`, `NewLoggableTxnRequest`); any other by protobuf's `String()`.
+**Not a model**: an `opaque` body (2026-12-28); the claim made about it is its trust-boundary axiom
+`InternalRaftStringer.String.implOk`, which has a model witness `InternalRaftStringer.String.implOk_witness`
+(in the axiom's file, `Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftStringer__String.lean`). -/
+opaque InternalRaftStringer.String.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end
 
