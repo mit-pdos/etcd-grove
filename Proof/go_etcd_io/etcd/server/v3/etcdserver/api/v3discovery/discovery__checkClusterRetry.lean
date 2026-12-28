@@ -33,6 +33,7 @@ theorem discovery.checkClusterRetry.wp_proof
     (wp_backoff : discovery.logAndBackoffForRetry.spec (GF := GF) (hG := hG)) :
     discovery.checkClusterRetry.spec (GF := GF) (hG := hG) := by
   intro d dc dq t tok id γ dup size σ₀ htok
+  unfold discTextOk at htok
   wp_start as ⟨Hlt, Hd, #Hlaw, #Hreads, #Hp0⟩
   ihave #Hinit := discInit_of_isPkgInit $$ Hpkg
   ihave #Hnr : globalAddr nRetries ↦□ W64 4294967295 $$ []

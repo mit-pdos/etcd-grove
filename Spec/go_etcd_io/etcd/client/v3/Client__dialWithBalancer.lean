@@ -29,7 +29,7 @@ its tokens `""` or meeting `P` (`tokenBundleInv`); its credentials, read-only, n
 its endpoints `eps`, read-only, plain, at least one (D27); its resolver, not dialed, with them):
 an etcd connection to the servers at `eps` (`isEtcdConnG`: its interceptor's contract once the client
 is ready), whose attempts carry no credentials' token or one meeting `P` (`connTokOk`), or an
-error. -/
+error, `dial`'s: not without a token bundle at endpoints that `url.Parse` takes. -/
 abbrev Client.dialWithBalancer.spec : Prop :=
   ∀ (c : Loc) (cfg : go_etcd_io.etcd.client.v3.Config) (cr : GoInterface) (r : Loc)
     (esl : GoSlice) (eps : List GoString) (atb : GoInterface)
@@ -42,7 +42,8 @@ abbrev Client.dialWithBalancer.spec : Prop :=
       ⌜cr = GoInterface.nil ∨ insecureCredsIs cr⌝) }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!! go!"dialWithBalancer")) (Val #slice.nil))
   {{ (conn : Loc) (err : GoInterface), RET (PairV #conn #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ isEtcdConnG c conn eps ∗ connTokOk conn P) ∨
-        ⌜err ≠ GoInterface.nil⌝) }}
+        ⌜err ≠ GoInterface.nil ∧
+          ¬ (atb = GoInterface.nil ∧ ∀ e ∈ eps, ∀ b ∈ e, passthroughByteOk b)⌝) }}
 
 end spec
 

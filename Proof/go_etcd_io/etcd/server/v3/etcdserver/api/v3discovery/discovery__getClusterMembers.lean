@@ -54,6 +54,7 @@ theorem discovery.getClusterMembers.wp_proof
     (wp_String : EtcdGrove.zap.String.spec (GF := GF) (hG := hG)) :
     discovery.getClusterMembers.spec (GF := GF) (hG := hG) := by
   intro d dc dq t tok id γ dup size σ₀ htok
+  unfold discTextOk at htok
   wp_start as ⟨Hlt, Hd, #Hlaw, #Hreads, #Hp0⟩
   iunfold ownDisc at Hd
   icases Hd with ⟨%lg, %cl, %clk, %n0, Hd⟩

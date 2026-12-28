@@ -31,7 +31,7 @@ nothing here says that it finds the peers. -/
 abbrev discovery.waitPeers.spec : Prop :=
   ∀ (d dc : Loc) (dq : DFrac) (t : w64) (tok : GoString) (id : w64) (γ : KVNames) (dup : Bool) (size : w64) (cls : Loc) (n rev : w64) (c : Nat)
     (ms : List memberInfo),
-  tok.length ≤ 2 ^ 27 → 0 ≤ sint.Z rev → sint.Z rev ≤ c →
+  discTextOk tok → 0 ≤ sint.Z rev → sint.Z rev ≤ c →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery ∗ ownDisc d dc dq t tok id γ dup ∗ discLaw γ tok size ∗ discReads γ ∗
       ownCls cls tok ms ∗ regsAt γ tok size c ms }}
     (App (App (App (Val (d @!! go.GoType.PointerType discovery.ty @!! go!"waitPeers")) (Val #cls)) (Val #n)) (Val #rev))

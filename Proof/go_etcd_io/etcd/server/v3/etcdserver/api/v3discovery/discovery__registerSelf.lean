@@ -52,6 +52,7 @@ theorem discovery.registerSelf.wp_proof
     (wp_idString : EtcdGrove.types.ID.String.spec (GF := GF) (hG := hG)) :
     discovery.registerSelf.spec (GF := GF) (hG := hG) := by
   intro d dc dq t tok id γ dup contents htok hcon
+  unfold discTextOk at htok hcon
   iloeb as IH
   wp_start as ⟨Hlt, Hd, #Hputs⟩
   ihave #Hinit := discInit_of_isPkgInit $$ Hpkg
@@ -188,7 +189,7 @@ theorem discovery.registerSelf.wp_proof
         iframe
         iframe #
       iright
-      ipureintro; simp
+      iapply discErr_readable (X := ErrTooManyRetries) (m := go!"discovery: too many retries") (by simp [discErrMsgs]) _ $$ Hinit Hxtm
 
 end proof
 

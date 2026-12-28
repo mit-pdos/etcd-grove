@@ -27,12 +27,12 @@ variable [sem : go.Semantics]
 first `size` registrations (`clusterGot`); or an error. It registers nothing. -/
 abbrev discovery.getCluster.spec : Prop :=
   ∀ (d dc : Loc) (dq : DFrac) (t : w64) (tok : GoString) (id : w64) (γ : KVNames) (dup : Bool) (size : w64),
-  tok.length ≤ 2 ^ 27 →
+  discTextOk tok →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery ∗ levelTok 0 ∗ ownDisc d dc dq t tok id γ dup ∗ discLaw γ tok size ∗
       discReads γ }}
     (App (Val (d @!! go.GoType.PointerType discovery.ty @!! go!"getCluster")) (Val #()))
   {{ (s : GoString) (err : GoInterface), RET (PairV #s #err); levelTok 0 ∗ ownDisc d dc dq t tok id γ dup ∗
-      ((⌜err = GoInterface.nil⌝ ∗ clusterGot γ tok size s) ∨ ⌜err ≠ GoInterface.nil⌝) }}
+      ((⌜err = GoInterface.nil⌝ ∗ clusterGot γ tok size s) ∨ errReadable err) }}
 end spec
 
 end v3discovery

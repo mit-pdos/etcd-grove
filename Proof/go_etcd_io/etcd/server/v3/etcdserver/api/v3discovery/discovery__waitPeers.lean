@@ -51,6 +51,7 @@ theorem discovery.waitPeers.wp_proof
     (wp_String : EtcdGrove.zap.String.spec (GF := GF) (hG := hG)) :
     discovery.waitPeers.spec (GF := GF) (hG := hG) := by
   intro d dc dq t tok id γ dup size cls n rev c ms₀ htok hrev0 hrevc
+  unfold discTextOk at htok
   wp_start as ⟨Hd, #Hlaw, #Hreads, Hcls, #Hregs⟩
   iunfold ownDisc at Hd
   icases Hd with ⟨%lg, %cl, %clk, %n0, Hd⟩

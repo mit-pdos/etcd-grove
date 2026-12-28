@@ -4,6 +4,7 @@ counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.NewTotal
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNewResult
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 public import Perennial.ProgramLogic.Bounds
@@ -80,7 +81,7 @@ abbrev newClient.specN : Prop :=
   {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗
         kvFieldO cl eps iprop(isNewClient cl eps V ∗ clientTokAt cl eps P ∗ clientMaintenance cl eps cfg) ∗
         clientF cl go!"cfg" ↦□ cfg) ∨
-      ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }}
+      ⌜err ≠ GoInterface.nil ∧ cl = null ∧ ¬ clientNewTotal cfg eps⌝) }}
 
 end spec
 

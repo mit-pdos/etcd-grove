@@ -27,14 +27,14 @@ variable [sem : go.Semantics]
 retries. -/
 abbrev discovery.registerSelfRetry.spec : Prop :=
   ∀ (d dc : Loc) (dq : DFrac) (t : w64) (tok : GoString) (id : w64) (γ : KVNames) (dup : Bool) (contents : GoString),
-  tok.length ≤ 2 ^ 27 → contents.length ≤ 2 ^ 27 →
+  discTextOk tok → discTextOk contents →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery ∗ levelTok 0 ∗ ownDisc d dc dq t tok id γ dup ∗
       discPuts γ (memberKey tok (types.idStr id)) contents }}
     (App (Val (d @!! go.GoType.PointerType discovery.ty @!! go!"registerSelfRetry")) (Val #contents))
   {{ (err : GoInterface), RET #err; levelTok 0 ∗ ownDisc d dc dq t tok id γ dup ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ σ : KVState, kvPast γ σ ∗ ⌜∃ m, Reg tok σ σ.rev m ∧
           m.peerRegKey' = memberKey tok (types.idStr id) ∧ m.peerURLsMap' = contents⌝) ∨
-        ⌜err ≠ GoInterface.nil⌝) }}
+        errReadable err) }}
 end spec
 
 end v3discovery

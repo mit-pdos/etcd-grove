@@ -43,6 +43,7 @@ theorem GetCluster.wp_proof (wp_newD : newDiscovery.spec (GF := GF) (hG := hG))
     (wp_LError : EtcdGrove.zap.Logger.Error.spec (GF := GF) (hG := hG)) :
     GetCluster.spec (GF := GF) (hG := hG) := by
   intro _S _ok _hX _ lg dc dq dqs dqa C au eps V P γ dup size Hoff htok
+  unfold discTextOk at htok
   wp_start as ⟨Hlt, #Hlg0, Hdc, Hcok, #Hserv, #Hlaw, #Hreads⟩
   try wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -53,12 +54,15 @@ theorem GetCluster.wp_proof (wp_newD : newDiscovery.spec (GF := GF) (hG := hG))
   icases Hd with (⟨%He, Hd, Hback⟩ | ⟨%Hne, Hdc⟩)
   rotate_left
   · cases err with
-    | nil => exact absurd rfl Hne
+    | nil => exact absurd rfl Hne.1
     | ok ei =>
     try wp_auto
     iapply HΦ
     iframe Hlt Hdc Hcok
-    iright; ipureintro; exact Hne
+    iright
+    isplitr
+    · ipureintro; exact Hne.1
+    · iintro %h; exact absurd h Hne.2
   subst He
   try wp_auto
   wp_apply wp_get d dc dq _ _ (W64 0) γ dup size htok $$ [Hlt Hd] as %s %err ⟨Hlt, Hd, Hres⟩
@@ -92,7 +96,10 @@ theorem GetCluster.wp_proof (wp_newD : newDiscovery.spec (GF := GF) (hG := hG))
     ihave Hdc := Hback $$ Htmo
     iapply HΦ
     iframe Hlt Hdc Hcok
-    iexact Hres
+    icases Hres with (H | #H)
+    · ileft; iexact H
+    · ihave %h := errReadable_ne _ $$ H
+      exact absurd rfl h
   | ok ei =>
     try wp_auto
     wp_apply wp_String as %f1 -
@@ -118,7 +125,12 @@ theorem GetCluster.wp_proof (wp_newD : newDiscovery.spec (GF := GF) (hG := hG))
     ihave Hdc := Hback $$ Htmo
     iapply HΦ
     iframe Hlt Hdc Hcok
-    iexact Hres
+    icases Hres with (H | #H)
+    · ileft; iexact H
+    · iright
+      isplitr
+      · iapply errReadable_ne; iexact H
+      · iintro -; iexact H
 
 end proof
 

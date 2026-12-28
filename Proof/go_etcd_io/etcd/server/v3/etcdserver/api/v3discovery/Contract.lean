@@ -6,6 +6,7 @@ which the caller can read (`discReads`) and register in (`discPuts`). Nothing he
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.ClientErrReadable
 public import Proof.context.WatchCtxBackground
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.Reg
 public import Proof.go_etcd_io.etcd.client.v3.KVWatcher
@@ -308,6 +309,15 @@ theorem discErr_val [_root_.Perennial.errors.Assumptions] {X m : GoString} (h : 
     unfold go_etcd_io.etcd.cache.v3.errorMsgIs
     iexact He
 
+/-- One of the package's errors can be read. -/
+theorem discErr_readable [_root_.Perennial.errors.Assumptions] {X m : GoString} (h : (X, m) ∈ discErrMsgs) (v : GoInterface) :
+    discInit (GF := GF) ⊢ globalAddr X ↦□ v -∗ errReadable v := by
+  unfold discInit
+  iintro ⟨#H, -⟩ #Hv
+  iapply errReadable_newVar X m v
+  iframe Hv
+  iapply newVars_mem h $$ H
+
 theorem discErr_ok [_root_.Perennial.errors.Assumptions] {X m : GoString} (h : (X, m) ∈ discErrMsgs) :
     discInit (GF := GF) ⊢ ∃ x : Loc,
       globalAddr X ↦□ interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x ∗
@@ -323,9 +333,9 @@ def fullMsg : GoString := go!"discovery: cluster is full"
 theorem fullMsg_mem : ((ErrFullCluster, fullMsg) : GoString × GoString) ∈ discErrMsgs := by
   simp [discErrMsgs, fullMsg]
 
-/-- **An error `errors.Is` tells from `ErrFullCluster`** (persistent): not that error, nor one with its description. -/
+/-- **An error `errors.Is` tells from `ErrFullCluster`** (persistent): one a program can read, not that error, nor one with its description. -/
 def notFull (err : GoInterface) : IProp GF :=
-  iprop(⌜err ≠ GoInterface.nil⌝ ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
+  iprop(errReadable err ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
     (∃ v : GoInterface, globalAddr ErrFullCluster ↦□ v ∗ ⌜err ≠ v⌝) ∗
     ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗ ⌜m ≠ fullMsg⌝)
 
@@ -347,7 +357,8 @@ theorem discErr_notFull [_root_.Perennial.errors.Assumptions] {X m : GoString} (
   subst he
   iunfold notFull
   isplitl []
-  · ipureintro; simp [interface.mkOk]
+  · iapply errReadable_newVar X m _
+    iframe H1 Hv
   iframe Hs
   isplitl []
   · iexists _
@@ -375,19 +386,17 @@ theorem err_desc [_root_.Perennial.errors.Assumptions] (err : GoInterface) :
 
 /-- An error `errors.Is` takes for another of the package's errors. -/
 theorem is_notFull [_root_.Perennial.errors.Assumptions] {X msg : GoString} (h : (X, msg) ∈ discErrMsgs)
-    (hm : msg ≠ fullMsg) (err v vf : GoInterface) (m : GoString) (h0 : err ≠ GoInterface.nil)
+    (hm : msg ≠ fullMsg) (err v vf : GoInterface) (m : GoString)
     (hor : err = v ∨ m = msg) (hf : err = vf → m = fullMsg) :
-    discInit (GF := GF) ⊢ go_etcd_io.etcd.cache.v3.statusErrOk err -∗ go_etcd_io.etcd.cache.v3.descIs err m -∗
+    discInit (GF := GF) ⊢ errReadable err -∗ go_etcd_io.etcd.cache.v3.statusErrOk err -∗ go_etcd_io.etcd.cache.v3.descIs err m -∗
       globalAddr ErrFullCluster ↦□ vf -∗ globalAddr X ↦□ v -∗ notFull err := by
-  iintro #H #Hs #Hd #Hf #Hv
+  iintro #H #Hr #Hs #Hd #Hf #Hv
   by_cases he : err = v
   · subst he
     iapply discErr_notFull h hm $$ H Hv
   · obtain rfl : m = msg := hor.resolve_left he
     iunfold notFull
-    iframe Hs
-    isplitl []
-    · ipureintro; exact h0
+    iframe Hr Hs
     isplitl []
     · iexists vf
       iframe Hf
@@ -405,9 +414,21 @@ def checkErr (γ : KVNames) (tok : GoString) (size : w64) (r₀ : Nat) (cls : Lo
 theorem checkErr_ne (γ : KVNames) (tok : GoString) (size : w64) (r₀ : Nat) (cls : Loc) (n : w64) (err : GoInterface) :
     checkErr (GF := GF) γ tok size r₀ cls n err ⊢ ⌜err ≠ GoInterface.nil⌝ := by
   unfold checkErr notFull
-  iintro (⟨-, %h, -⟩ | ⟨%h, -⟩)
+  iintro (⟨-, %h, -⟩ | ⟨#h, -⟩)
   · ipureintro; exact h.1
-  · ipureintro; exact h
+  · iapply errReadable_ne; iexact h
+
+/-- `checkCluster`'s errors can be read. -/
+theorem checkErr_readable [_root_.Perennial.errors.Assumptions] (γ : KVNames) (tok : GoString) (size : w64) (r₀ : Nat) (cls : Loc)
+    (n : w64) (err : GoInterface) : discInit (GF := GF) ⊢ checkErr γ tok size r₀ cls n err -∗ errReadable err := by
+  unfold checkErr notFull
+  iintro #H (⟨#Hv, -⟩ | ⟨#h, -⟩)
+  · iunfold discInit at H
+    icases H with ⟨#Hl, -⟩
+    iapply errReadable_newVar ErrFullCluster fullMsg err
+    iframe Hv
+    iapply newVars_mem fullMsg_mem $$ Hl
+  · iexact h
 
 end defs
 
