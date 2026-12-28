@@ -42,10 +42,10 @@ definitional equality, including the response queue and completion. -/
 abbrev requestWire : ProtoWire :=
   ⟨etcdserverpb.SnapshotRequest.ty, SnapshotReqC, snapshotReqTree,
     .ofInjective (fun c => Pos.Countable.encode c.uf)
-      (fun a b h => by have := Pos.encode_inj h; cases a; cases b; simp_all), none⟩
+      (fun a b h => by have := Pos.encode_inj h; cases a; cases b; simp_all), some snapshotRequestEnc⟩
 
 abbrev responseWire : ProtoWire :=
-  ⟨etcdserverpb.SnapshotResponse.ty, SnapshotRespC, snapshotRespTree, snapshotResponseCountable, none⟩
+  ⟨etcdserverpb.SnapshotResponse.ty, SnapshotRespC, snapshotRespTree, snapshotResponseCountable, some snapshotRepEnc⟩
 
 def deliveryAt (digest : List w8 → List w8) (γ : StreamNames) (i : Nat)
     (c : SnapshotRespC) : IProp GF :=
