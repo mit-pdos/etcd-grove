@@ -109,8 +109,8 @@ the comparator's spec on two elements of the input from the persistent `P` of ea
 theorem slices.SortFunc.wp_proofOn (wp_phi : slices.SortFunc.specPhi (GF := netDistGF) (hG := hG)) :
     slices.SortFunc.specOn (hG := hG) := by
   intro E _ _ Et _ R P _ S _ data cmp_code xs SWO
-  haveI : Persistent (slices.cmpImplementsOn (Et := Et) R P cmp_code) := by
-    unfold slices.cmpImplementsOn; infer_instance
+  haveI : Persistent (slices.cmpImplementsP (Et := Et) R P cmp_code) := by
+    unfold slices.cmpImplementsP; infer_instance
   iintro %Φ ⟨#Hpkg, Hxs, %Hlen, #HP, #Hcmp⟩ HΦ
   ihave #Hon : slices.cmpOn (GF := netDistGF) R (fun x => x ∈ xs) cmp_code $$ []
   · unfold slices.cmpOn
@@ -118,7 +118,7 @@ theorem slices.SortFunc.wp_proofOn (wp_phi : slices.SortFunc.specPhi (GF := netD
     obtain ⟨hx, hy⟩ := Hxy
     ihave #Px := (BigSepL.bigSepL_mem (Φ := fun x => P x) hx) $$ HP
     ihave #Py := (BigSepL.bigSepL_mem (Φ := fun x => P x) hy) $$ HP
-    unfold slices.cmpImplementsOn
+    unfold slices.cmpImplementsP
     iapply Hcmp $$ [] HΨ
     isplitl [] <;> iassumption
   iapply (wp_phi (E := E) (Et := Et) R (fun x => x ∈ xs) (S := S) data cmp_code xs

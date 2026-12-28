@@ -72,6 +72,7 @@ variable [package_sem' : log.slog.Assumptions]
 noncomputable instance defaultHandler_typed_pointsto :
     TypedPointsto (GF := GF) log.slog.defaultHandler where
   typedPointstoDef l v dq := iprop(
+    "opaque'" ∷ typedPointsto (structFieldRef log.slog.defaultHandler go!"opaque" l) v.opaque' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -80,6 +81,22 @@ noncomputable instance defaultHandler_typed_pointsto :
 noncomputable instance defaultHandler_into_val_typed :
     IntoValTypedUnderlying (GF := GF) log.slog.defaultHandler log.slog.defaultHandler.underlying := by
   solve_into_val_typed_struct
+
+noncomputable instance defaultHandler_access_load_opaque (l : Loc) (v : log.slog.defaultHandler) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef log.slog.defaultHandler go!"opaque" l) v.opaque' dq)
+      (typedPointsto (structFieldRef log.slog.defaultHandler go!"opaque" l) v.opaque' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance defaultHandler_access_store_opaque (l : Loc) (v : log.slog.defaultHandler) (opaque' : Unit) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef log.slog.defaultHandler go!"opaque" l) v.opaque' (DFrac.own 1))
+      (typedPointsto (structFieldRef log.slog.defaultHandler go!"opaque" l) opaque' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with opaque' := opaque' } : log.slog.defaultHandler) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end defaultHandler

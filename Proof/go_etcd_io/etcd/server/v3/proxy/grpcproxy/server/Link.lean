@@ -22,18 +22,18 @@ variable [google_golang_org.grpc.Assumptions]
 
 /-- With no options both interceptor chains and the registration table start empty. -/
 theorem wp_NewServer :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ tracingOff }}
       (App (Val (@! google_golang_org.grpc.NewServer)) (Val #slice.nil))
     {{ (gs : Loc), RET #gs; grpcSrvNew gs [] [] [] [] [] }} := by
   have hnew := grpc.NewServer.wp_proof (GF := GF)
     istats.NewCombinedHandler.wp_proof grpcsync.NewEvent.wp_proof
     (grpc.chainUnaryServerInterceptors.wp_proof grpc.chainUnaryInterceptors.wp_proof)
     (grpc.chainStreamServerInterceptors.wp_proof grpc.chainStreamInterceptors.wp_proof)
-  iintro %Φ #Hpkg HΦ
+  iintro %Φ ⟨#Hpkg, #Htracing⟩ HΦ
   have h := hnew slice.nil [] []
   simp only [srvOptsUnary, srvOptsStream, List.flatMap_nil] at h
   iapply h $$ [] HΦ
-  iframe Hpkg
+  iframe Hpkg Htracing
   isplitr
   · iapply (ownSlice_nil (V := GoInterface) DFrac.discard)
   · iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).mpr

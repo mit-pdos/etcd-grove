@@ -142,6 +142,30 @@ def acceptsSnapshot (γ : BNames) (P : BParams) (W Pk R : IProp GF)
   iprop(obsWand γ P W Pk R Q ∗
     □ readObservation γ P W Pk Q (fun D => iprop(⌜obsAt P Q D → ∀ T, accept D T⌝)))
 
+/-- `errors.ErrTooManyRequests` is an error `togRPCError` takes: the refusal of a request that finds every
+slot taken. -/
+theorem v3rpc.tooManyRequests_srvErrIs :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ⊢
+      ∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests ↦□
+        GoInterface.ok e ∗ v3rpc.srvErrIs (GoInterface.ok e) := by
+  iintro #Hp
+  ihave #He : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
+  ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ He
+  icases Hei with ⟨-, #Hev, -⟩
+  ihave #Hn := EtcdGrove.errorsNewVars_mem
+    (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests)
+    (m := go!"etcdserver: too many requests")
+    (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) $$ Hev
+  ihave #Hl := EtcdGrove.errVarLeaf_of_newVar _ _ $$ Hn
+  iunfold EtcdGrove.errVarLeaf at Hl
+  icases Hl with ⟨%e, #Hg, %hleaf, #Hm⟩
+  iexists e
+  iframe Hg
+  iapply v3rpc.srvErrIs_of_applyErrIs _ (by exact nofun)
+  iapply EtcdGrove.applyErrIs_leaf e hleaf $$ Hm
+
 theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg si ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (sg : StreamNames)
     (A : v3rpc.KVAns GF) (cid mid : w64)
@@ -160,7 +184,7 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
         isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
         isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
         isPkgInit pkg_id.io ∗
-        ms.[maintenanceServer, go!"lg"] ↦□ lg ∗ zapLoggerOk lg ∗
+        ms.[maintenanceServer, go!"lg"] ↦□ lg ∗ zapLoggerOk lg ∗ v3rpc.snapSlots ms ∗
         v3rpc.hdrIs (structFieldRef maintenanceServer go!"hdr" ms) s A cid mid ∗
         ms.[maintenanceServer, go!"bg"] ↦□ (GoInterface.ok bg) ∗
         □ getBackend bg b R ∗
@@ -175,10 +199,54 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
         (Val #r)) (Val #(GoInterface.ok si)))
     {{ (err : GoInterface), RET #err; srvErrOk err ∗ (levelTok 0 ∗ levelTok 1) ∗ bOpen γ qo ∗ R ∗
         transferEnd sg cid mid accept digest err }} := by
-  wp_start as ⟨#Hlg, #Hok, #Hh, #Hbg, #Hget, #Hcost,
+  wp_start as ⟨#Hlg, #Hok, #Hsem, #Hh, #Hbg, #Hget, #Hcost,
     #HB, #Hrdp, ⟨Hth, Hl1⟩, Ho, HR, #Hmeta, #Hobs, #Hstream, Htok⟩
   try wp_auto
   wp_apply wp_with_defer as %defer defer
+  try wp_auto
+  iunfold v3rpc.snapSlots at Hsem
+  icases Hsem with ⟨%ch, %γch, #Hsemf, #Hbag⟩
+  try wp_auto
+  ihave #Hisch := is_bag_is_chan γch ch _ $$ Hbag
+  wp_apply_core chan.wp_select_nonblocking
+  isplit
+  rotate_left
+  · -- every slot is taken: the request is refused, with nothing sent
+    try wp_auto
+    ihave ⟨%tm, #Htm, #Htmerr⟩ := v3rpc.tooManyRequests_srvErrIs $$ Hpkg
+    try wp_auto
+    wp_apply v3rpc.togRPCError_plainCode v3rpc.errors.wp_Is v3rpc.errors.wp_IsDeadlineExceeded v3rpc.status.wp_Error _
+      $$ [$Hpkg $Htmerr] as %e ⟨%hne, #He, #Hcode⟩
+    try wp_auto
+    iapply HΦ
+    iframe He Hth Hl1 Ho HR
+    iunfold transferEnd
+    iexists []
+    iframe Htok
+    ileft
+    isplitr
+    · ipureintro; exact hne
+    unfold failed
+    iright
+    iexists _
+    iexact Hcode
+  iapply BigAndL.bigAndL_cons.2
+  isplit
+  rotate_left
+  · iapply BigAndL.bigAndL_nil.2
+    itrivial
+  simp only [chan.nonblockingClausePre]
+  iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, ch, γch, ()
+  isplit
+  · ipureintro; exact ⟨rfl, rfl⟩
+  isplit
+  · iexact Hisch
+  unfold nonblockingSendAu
+  isplit
+  rotate_left
+  · itrivial
+  iapply bag_nb_send_au_now γch ch _ () _ $$ Hbag []
+  · itrivial
   try wp_auto
   iunfold getBackend at Hget
   wp_apply +noauto Hget $$ [$HR] as HR
@@ -261,6 +329,7 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
     iunfold io.rcCloseOk at Hc
     icases Hc with ⟨%ri, %hri, #Hclose⟩
     cases hri
+    wp_apply wp_bag_receive γch ch _ $$ [$Hbag] as %_ -
     wp_apply Hclose as %err' %he
     ihave Hfull := threadTok_level0.2 $$ [$Htok $Hrest]
     iframe Hfull
@@ -491,7 +560,7 @@ theorem maintenanceServer_snapshot_service (ms lg s b : Loc) (bg : GoInterfaceOk
         isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
         isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
         isPkgInit pkg_id.io ∗
-        ms.[maintenanceServer, go!"lg"] ↦□ lg ∗ zapLoggerOk lg ∗
+        ms.[maintenanceServer, go!"lg"] ↦□ lg ∗ zapLoggerOk lg ∗ v3rpc.snapSlots ms ∗
         v3rpc.hdrIs (structFieldRef maintenanceServer go!"hdr" ms) s A cid mid ∗
         ms.[maintenanceServer, go!"bg"] ↦□ (GoInterface.ok bg) ∗
         □ getBackend bg b R ∗
@@ -503,7 +572,7 @@ theorem maintenanceServer_snapshot_service (ms lg s b : Loc) (bg : GoInterfaceOk
       service ⟨go.GoType.PointerType maintenanceServer.ty, #ms⟩
         (iprop((levelTok 0 ∗ levelTok 1) ∗ bOpen γ qo ∗ R)) iprop(True) accept digest
         (fun sg => transferEnd sg cid mid accept digest GoInterface.nil) := by
-  iintro ⟨#Hpkg, #Hbe, #Hsch, #Hio, #Hlg, #Hok, #Hh, #Hbg, #Hget, #Hcost, #HB, #Hrdp, #Hmeta, #Hobs⟩
+  iintro ⟨#Hpkg, #Hbe, #Hsch, #Hio, #Hlg, #Hok, #Hsem, #Hh, #Hbg, #Hget, #Hcost, #HB, #Hrdp, #Hmeta, #Hobs⟩
   iunfold service
   iintro !> %sg %ci %cd %st %r %md !> %Φ ⟨⟨Hth, Hrt, HR⟩, -, -, #Hstream, Htok⟩ HΦ
   ihave #Hstream' := Hstream
@@ -514,7 +583,7 @@ theorem maintenanceServer_snapshot_service (ms lg s b : Loc) (bg : GoInterfaceOk
     γ P W Pk Pr qo R Q accept digest hashState hNew hdigest
     (Req := pbSnapshotRequestT.toStreamMsg) (fun _ _ => iprop(True)))
     $$ [Hth Hrt HR Htok]
-  · iframe Hpkg Hbe Hsch Hio Hlg Hok Hh Hbg Hget Hcost HB Hrdp Hth Hrt HR Hmeta Hobs Hstream
+  · iframe Hpkg Hbe Hsch Hio Hlg Hok Hsem Hh Hbg Hget Hcost HB Hrdp Hth Hrt HR Hmeta Hobs Hstream
     isimp only [srvSendTok] at Htok
     isimp only [srvSendTok]
     iexact Htok
@@ -564,7 +633,7 @@ theorem wp_authenticated_snapshot (ms lg s b : Loc) (bg : GoInterfaceOk)
         isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
         isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
         isPkgInit pkg_id.io ∗
-        ms.[maintenanceServer, go!"lg"] ↦□ lg ∗ zapLoggerOk lg ∗
+        ms.[maintenanceServer, go!"lg"] ↦□ lg ∗ zapLoggerOk lg ∗ v3rpc.snapSlots ms ∗
         v3rpc.hdrIs (structFieldRef maintenanceServer go!"hdr" ms) s A cid mid ∗
         ms.[maintenanceServer, go!"bg"] ↦□ (GoInterface.ok bg) ∗
         □ getBackend bg b R ∗
@@ -585,11 +654,11 @@ theorem wp_authenticated_snapshot (ms lg s b : Loc) (bg : GoInterfaceOk)
     {{ (err : GoInterface), RET #err; srvErrOk err ∗ ((levelTok 0 ∗ levelTok 1) ∗ bOpen γ qo ∗ R) ∗
         ((⌜err ≠ GoInterface.nil⌝ ∗ failed sg err) ∨
           (⌜err = GoInterface.nil⌝ ∗ transferEnd sg cid mid accept digest GoInterface.nil)) }} := by
-  iintro %Φ ⟨#Hpb, #Hpkg, #Hbe, #Hsch, #Hio, #Hlg, #Hok, #Hh, #Hbg, #Hget, #Hcost, #HB, #Hrdp,
+  iintro %Φ ⟨#Hpb, #Hpkg, #Hbe, #Hsch, #Hio, #Hlg, #Hok, #Hsem, #Hh, #Hbg, #Hget, #Hcost, #HB, #Hrdp,
     #Hmeta, #Hobs, #Hams, #Haa, #Hlb, #Hborrow, Hth, Hrt, HR, Hmd, #Hraw, Hr, Hs, Ha⟩ HΦ
   ihave Hinner := maintenanceServer_snapshot_service ms lg s b bg A cid mid γ P W Pk Pr qo R Q
     accept digest hashState hNew hdigest $$ []
-  · iframe Hpkg Hbe Hsch Hio Hlg Hok Hh Hbg Hget Hcost HB Hrdp Hmeta Hobs
+  · iframe Hpkg Hbe Hsch Hio Hlg Hok Hsem Hh Hbg Hget Hcost HB Hrdp Hmeta Hobs
   ihave Houter := auth_snapshot_service p ms aa s E n
     (iprop((levelTok 0 ∗ levelTok 1) ∗ bOpen γ qo ∗ R)) iprop(True) accept digest
         (fun sg => transferEnd sg cid mid accept digest GoInterface.nil) $$ [Hinner]
@@ -746,7 +815,7 @@ theorem wp_snapshot_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (�
         isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
         isPkgInit pkg_id.io ∗
         isPkgInit pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        ms.[maintenanceServer, go!"lg"] ↦□ lg ∗ zapLoggerOk lg ∗
+        ms.[maintenanceServer, go!"lg"] ↦□ lg ∗ zapLoggerOk lg ∗ v3rpc.snapSlots ms ∗
         v3rpc.hdrIs (structFieldRef maintenanceServer go!"hdr" ms) s A cid mid ∗
         ms.[maintenanceServer, go!"bg"] ↦□
           (GoInterface.ok ⟨go.GoType.PointerType EtcdServer.ty, #s⟩) ∗
@@ -765,7 +834,7 @@ theorem wp_snapshot_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (�
         access s E d dq E.RD) ∗
         ((⌜err ≠ GoInterface.nil⌝ ∗ failed sg err) ∨
           (⌜err = GoInterface.nil⌝ ∗ transferEnd sg cid mid accept digest GoInterface.nil)) }} := by
-  iintro %Φ ⟨#Hpb, #Hpkg, #Hbe, #Hsch, #Hio, #Hsrv, #Hlg, #Hok, #Hh, #Hbg, #Hro, #Hpool,
+  iintro %Φ ⟨#Hpb, #Hpkg, #Hbe, #Hsch, #Hio, #Hsrv, #Hlg, #Hok, #Hsem, #Hh, #Hbg, #Hro, #Hpool,
     #Hreg, #Hams, #Haa, #Hlb, Hth, Hrt, HR, Hmd, #Hraw, Hr, Hs, Ha⟩ HΦ
   ihave #Hcost : (□ (⧗ 1 -∗ £ 1 -∗ access s E d dq E.RD ={⊤}=∗
       wbTok d.γB ∗ access s E d dq E.RD) : IProp GF) $$ []
@@ -782,7 +851,7 @@ theorem wp_snapshot_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (�
     A cid mid d.γB d.P (mvcc.api.mvccW d.gx) Pk Pr qo (access s E d dq E.RD)
     Q accept digest hashState hNew hdigest p aa E n sg ci cd st md)
     $$ [Hth Hrt HR Hmd Hr Hs Ha] HΦ
-  iframe Hpb Hpkg Hbe Hsch Hio Hlg Hok Hh Hbg Hget Hcost HB Hrdp Haccept Hmeta Hams Haa Hlb Hth Hrt HR Hmd Hraw Hr Hs Ha
+  iframe Hpb Hpkg Hbe Hsch Hio Hlg Hok Hsem Hh Hbg Hget Hcost HB Hrdp Haccept Hmeta Hams Haa Hlb Hth Hrt HR Hmd Hraw Hr Hs Ha
   iintro !> Hres
   iunfold access at Hres
   icases Hres with ⟨Hbr, Hkey, Hrd⟩

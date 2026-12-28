@@ -51,14 +51,14 @@ theorem bootContractRCQPreH_map {K K' : RestartSeam GF} {R : IProp GF}
 
 /-- `bootContractRCQPreH_map` for any predicate of the error (p2-su-err). -/
 theorem bootContractRCQPreHErr_map (Er : GoInterface → IProp GF) {K K' : RestartSeam GF} {R : IProp GF}
-    {cfg : go_etcd_io.etcd.server.v3.config.ServerConfig} {U : BootURLs} {γ : SrvRaft} {id : w64} {N : Nat}
+    {cfg : go_etcd_io.etcd.server.v3.config.ServerConfig} {γ : SrvRaft} {id : w64} {N : Nat}
     {dir : w64 → List GoString} {ρo : ReqNames} {k0 : Nat}
     {T T' : ApplyNames → GName → RestartSeam GF}
     (hPb : K.Pb = K'.Pb) (hEb : K.Eb = K'.Eb)
     (hQb : ∀ γA ρw B I h σ Hs idx A D,
       (T γA ρw).Qb B I h σ Hs idx A D ⊢ (T' γA ρw).Qb B I h σ Hs idx A D) :
-    bootContractRCQPreHErr Er K R cfg U γ id N dir ρo k0 T ⊢
-      bootContractRCQPreHErr Er K' R cfg U γ id N dir ρo k0 T' := by
+    bootContractRCQPreHErr Er K R cfg γ id N dir ρo k0 T ⊢
+      bootContractRCQPreHErr Er K' R cfg γ id N dir ρo k0 T' := by
   unfold bootContractRCQPreHErr
   rw [hPb, hEb]
   iintro #H !> %ρ %γil %γs %Ir %hN %Φ !> Hpre HΦ
@@ -105,6 +105,15 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
 
+/-- **What a restart's `bootstrap` needs of the configuration**: `restartWalkCfg` without the initial cluster, its token and the
+URLs, which it does not read (p2-su-mlaw). -/
+def restartCfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.UnsafeNoFsync' = false ∧
+    cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧ cfg.DataDir'.length < 2 ^ 60
+
+theorem restartWalkCfg.ok {γ : SrvRaft} {id : w64} {cfg : go_etcd_io.etcd.server.v3.config.ServerConfig} {U : BootURLs}
+    (h : restartWalkCfg γ id cfg U) : restartCfgOk cfg := h.2.2.2
+
 /-- `restartWalk_deploymentPreH` for any predicate of the error (p2-su-err). -/
 theorem restartWalk_deploymentPreHErr (Ew : GoInterface → IProp etcdDistGF) [hPE : ∀ e, Persistent (Ew e)] (Er : GoInterface → IProp etcdDistGF) [HasExt reflectExt]
     [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
@@ -114,9 +123,9 @@ theorem restartWalk_deploymentPreHErr (Ew : GoInterface → IProp etcdDistGF) [h
     (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop)
     (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     {lm : lease.Mode} (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (r : GName) (ρo : ReqNames) (γw γd γf : GName)
-    (hcfg : restartWalkCfg c.γ (memberIdD d i) cfg U)
+    (hcfg : restartCfgOk cfg)
     (hpok : idPfxOk (idPfxOf (W16 (uint.Z (memberIdD d i)))))
     (PrR : GooseLocalGS etcdDistGF → GName → WalH etcdDistGF → StorContents → RaftState → IProp etcdDistGF)
     (Qo : GooseLocalGS etcdDistGF → GName → RNNames etcdDistGF → IProp etcdDistGF)
@@ -140,7 +149,7 @@ theorem restartWalk_deploymentPreHErr (Ew : GoInterface → IProp etcdDistGF) [h
     let K := KSwalk R W DM PrR Qo Qs Sd Hn cfg γ (memberIdD d i) L γw γd γf
     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       etcdstart.memberRestartFacts γ ρo (memberIdD d i) (au := d.cfg.auth) (lm := lm) ∗ memberReceipt R (atCtx L) γw γd ⊢
-      bootContractRCQPreHErr Er K F cfg U γ (memberIdD d i) (2 ^ 48 - 1) (dirD d) ρo c.γ.boot.length
+      bootContractRCQPreHErr Er K F cfg γ (memberIdD d i) (2 ^ 48 - 1) (dirD d) ρo c.γ.boot.length
         (fun γA ρw => KSwalk R W (fun L => { (DM L) with Qd := QdAt ρw γA }) PrR Qo Qs Sd Hn
           cfg γ (memberIdD d i) L γw γd γf) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
@@ -181,7 +190,23 @@ theorem restartWalk_deploymentPreHErr (Ew : GoInterface → IProp etcdDistGF) [h
     change ∀ f ∈ distPs d, ((memBoot c.γ.boot).lookup f).map apply.MemberM.peerURLs = some (dirD d f)
     rw [hs.2.1.1]
     exact Hpdir
-  obtain ⟨Hvsb, Hid, HidOk, Hcok, Hfnc, Hns, Hwd, Hlen⟩ := hcfg
+  obtain ⟨Hcok, Hfnc, Hns, Hwd, Hlen⟩ := hcfg
+  have Hpss : (distPs d).Pairwise (fun a b => uint.Z a < uint.Z b) := by
+    rw [← BootGoD.ps_eq Hd hU]
+    exact bootGo.ps_lt _ _ (BootGoD.members_ids_nodup Hd hU)
+  have HidR : memberIdD d i ≠ W64 18446744073709551615 ∧ memberIdD d i ≠ W64 18446744073709551614 := by
+    cases hm : d.members[i]? with
+    | none =>
+      have hn : memberIdD d i = W64 0 := by
+        have hl : d.ids[i]? = none := by
+          rw [List.getElem?_eq_none_iff] at hm ⊢; rw [ids_length]; exact hm
+        simp [memberIdD, List.getD, hl]
+      rw [hn] at hpok
+      exact False.elim (hpok.1 rfl)
+    | some m =>
+      have h := ((BootGoD.of_wf Hd).go (gmOf m) _ (gms_zip_mem d i m hm)).1
+      rw [← ids_getD d i m hm] at h
+      exact h
   have Hbnd : threadBound etcdDistGF ≤ backend.rdPoolN := by
     change @ThreadGS.threadBound etcdDistGF (atCtx L).goose_threadGS ≤ 2 ^ 28
     have : (atCtx L).goose_threadGS = L.goose_threadGS := rfl
@@ -189,8 +214,8 @@ theorem restartWalk_deploymentPreHErr (Ew : GoInterface → IProp etcdDistGF) [h
     exact Nat.le_refl _
   have HN : 2 ^ 48 - 1 + 7 + bootWB ≤ backend.wbInit := by
     change 2 ^ 48 - 1 + 7 + bootWB ≤ backend.wbInit; decide
-  exact restartWalk_adapterPreHErr Ew Er R W DM WOc CU CR cfg U γ (memberIdD d i) ρo (2 ^ 48 - 1) (dirD d) (distPs d)
-    γw γd γf Hvs Hvsb Hp0 Hpid Hid HidOk Hdir Hcok Hfnc Hns Hwd Hlen HN
+  exact restartWalk_adapterPreHErr Ew Er R W DM WOc CU CR cfg γ (memberIdD d i) ρo (2 ^ 48 - 1) (dirD d) (distPs d)
+    γw γd γf Hvs Hpss Hp0 Hpid HidR Hdir Hcok Hfnc Hns Hwd Hlen HN
     PrR Qo Qs Sd Hn L hL F d.cfg.auth lm Hbnd hC hFinPr (by exact True.intro) QdAt H hCU
 
 theorem restartWalk_deploymentPreH [HasExt reflectExt]
@@ -233,8 +258,9 @@ theorem restartWalk_deploymentPreH [HasExt reflectExt]
   letI hG : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
   letI : MemStorReg etcdDistGF := ⟨r⟩
   intro γ hC hFinPr QdAt H hCU
-  exact restartWalk_deploymentPreHErr (fmtErrorOk (hG := ⟨G, atCtx L⟩)) errNe R W DM WOc CU CR c d bl i Hd hs cfg U r ρo γw γd γf hcfg hpok PrR Qo Qs Sd Hn L hL ht F
-    hC.toErr hFinPr QdAt H.toErr hCU
+  intro K
+  exact (restartWalk_deploymentPreHErr (fmtErrorOk (hG := ⟨G, atCtx L⟩)) errNe R W DM WOc CU CR c d bl i Hd hs cfg r ρo γw γd γf hcfg.ok hpok PrR Qo Qs Sd Hn L hL ht F
+    hC.toErr hFinPr QdAt H.toErr hCU).trans (bootContractRCQPreH_of_err _ _ _ _ _ _ _ _ _ _ _)
 
 end law4SelRt
 end Perennial.EtcdGrove.etcd_dist.Skel

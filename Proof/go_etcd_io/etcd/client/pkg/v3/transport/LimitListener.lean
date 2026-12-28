@@ -54,6 +54,7 @@ theorem transport.LimitListener.wp_proof
   isplit
   · iapply lisSharedOk_fwd _ ii
     · method_set (go.GoType.PointerType transport.limitListener.ty) go!"ServeConnFunc"
+    · method_set (go.GoType.PointerType transport.limitListener.ty) go!"SyscallConn"
     iframe Hsh
     isplit
     · method_fwd (go.GoType.PointerType transport.limitListener.ty)

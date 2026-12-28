@@ -26,7 +26,7 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.flag.Assumptions]
 
 theorem flag.durationValue.Set.wp_proof
-    (wp_ParseDuration : time.ParseDuration.spec (GF := GF) (hG := hG)) :
+    (wp_ParseDuration : time.ParseDuration.specText (GF := GF) (hG := hG)) :
     flag.durationValue.Set.spec (GF := GF) (hG := hG) := by
   intro p v d hd
   wp_start as Hp

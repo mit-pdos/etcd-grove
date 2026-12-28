@@ -26,6 +26,7 @@ open (`dataU.bootstrapBackend.spec` takes it, d4-skel `0161d45ffb`).
 Defs tier: lemmas over the callees' specs, taken as hypotheses. -/
 module
 
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapClusterNoMap
 public import Proof.errors.OsErr
 public import Spec.fmt.ErrorfErr
 public import Spec.errors.ErrOf
@@ -116,9 +117,10 @@ theorem walkF.callees.toErr (h : walkF.callees (GF := GF) (hG := hG)) :
   hID := h.hID
 
 
-/-- `bootstrap.wp_proofFreshWalk` for any predicates of the errors: `E` of those it wraps, `Er` of those it returns
-(p2-su-err). -/
-theorem bootstrap.wp_proofFreshWalkErr (E Er : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] [hA : ErrAny Er] [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+/-- **The first start's walk, over what `bootstrapCluster(cfg, nil, prt)` does** (`hClusM`): `Pm` is what its success says of
+the initial cluster, `Rc` what it takes. With the initial cluster in the configuration `Pm` is `True`
+(`wp_proofFreshWalkErr`); without it (a nil map) `bootstrapCluster` only fails and `Pm` is `False` (`wp_proofFreshWalkNoMapErr`). -/
+theorem bootstrap.wp_proofFreshWalkGen (E Er : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] [hA : ErrAny Er] [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (hC : walkF.calleesErr E Er (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF)
@@ -137,24 +139,34 @@ theorem bootstrap.wp_proofFreshWalkErr (E Er : GoInterface → IProp GF) [hPE : 
     (hem : IF_removed.law K) (hdi : IF_discard.law K) (hop : IF_open.law K) (hpi : IF_preImage.law K)
     (hwn : walU.isNone.law W (D.M \ ↑memberUN)) (hcert : bootCert.law D)
     (hmk : IF_createMOk.law K) (hMW : (↑memberUN : CoPset) ⊆ W.M) (hMD : (↑memberUN : CoPset) ⊆ D.M) (hDcl : D.cl = γ.cl)
-    -- `bootstrap.spec`'s premises
-    (Hidr : bootGo.idRaftOk cfg U) (Hune : bootGo.urlsNe U)
-    (HU : bootGo.bootURLsPlain U) (Hfips : crypto.fips140.GodebugFips140Off)
-    (HiOk : bootGo.initMapOk U cfg.InitialClusterToken') (Hvs : γ.vs = bootGo.ps U cfg.InitialClusterToken')
-    (Hlog : ∃ bl : List LogEntry, BootLog (bootGo.ps U cfg.InitialClusterToken')
-      (bootGo.ctxs U cfg.InitialClusterToken') bl ∧ γ.boot = LogEntry.toEntries bl 0)
+    -- `bootstrapCluster` with no WAL, and what its success says
+    (Pm : Prop) (Rc : IProp GF) [Persistent Rc]
+    (hPm : Pm → bootCfgFresh cfg U ∧ bootGo.idRaftOk cfg U ∧ bootGo.urlsNe U ∧
+      bootGo.initMapOk U cfg.InitialClusterToken' ∧ γ.vs = bootGo.ps U cfg.InitialClusterToken' ∧
+      ∃ bl : List LogEntry, BootLog (bootGo.ps U cfg.InitialClusterToken')
+        (bootGo.ctxs U cfg.InitialClusterToken') bl ∧ γ.boot = LogEntry.toEntries bl 0)
+    (hClusM : ∀ prt : GoInterface,
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗ Rc ∗
+        transport.peerRtOk prt }}
+      (App (App (App (Val (@! bootstrapCluster)) (Val #cfg)) (Val #(null : Loc))) (Val #prt))
+    {{ (c : Loc) (err : GoInterface), RET (PairV #c #err);
+        Er err ∨ ⌜err = GoInterface.nil⌝ ∗ ⌜Pm⌝ ∗ bootCfgRO cfg U ∗
+        ∃ bc : bootstrappedCluster, c ↦ bc ∗
+          ⌜bc.nodeID' = bootGo.id cfg U ∧ bc.remotes' = slice.nil ∧ bootGo.membersOk cfg U⌝ ∗
+          clusterBuilt bc.cl' U cfg }})
+    (Hfits0 : Fs.DirFits cfg.DataDir')
     (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
-        ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
+        ⌜bootCfgOk cfg ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
-        srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ D.openLinkU Lk γr k0 ∗ Lk.B ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ Rc ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
+        srvTermPos γ.cl ∗ D.openLinkU Lk γr k0 ∗ Lk.B ∗
         (∀ γB : backend.BNames, Ir γB) ∗ W.walProbeU γw ∗ D.isDataStoreU γd ∗ memberInvU K RH (W.walHandedU γw) RU (D.preFinU γd) cl id γw γd γc γt γa ∗
         bootPreU γd γc d0 }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
-        (Er err ∨ ⌜err = GoInterface.nil⌝ ∗
+        (Er err ∨ ⌜err = GoInterface.nil ∧ Pm⌝ ∗
           ∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bw : bootstrappedWAL) (bc : bootstrappedCluster)
             (bv : bootstrappedRaft) (bkl h ss be : Loc),
           b ↦ bs ∗ bs.storage' ↦ sto ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗ bs.raft' ↦ bv ∗
@@ -166,12 +178,10 @@ theorem bootstrap.wp_proofFreshWalkErr (E Er : GoInterface → IProp GF) [hPE : 
           walAbsU γw (1 : Qp).half
             (.made (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken')) [] 0) ∗
           snapAvailR γa 0) }} := by
-  have hClus := hC.hClus
   have hRaft := bootstrapRaft.spec_fresh hC.hRaft
   haveI := D.preFinU_timeless γd
-  wp_start as ⟨Htt, %Hpure, #Hzlg, #Hfg, %Hev, #Hro, Hrauth, #Htp, #Hnet, #Hol, HLB, HIr, Hws, Hds, #Hmi, Hb⟩
-  icases Hnet with ⟨%Hn, #Hnet⟩
-  obtain ⟨Hcok, Hfresh, Hwb, Hdb, HsnOk⟩ := Hpure
+  wp_start as ⟨Htt, %Hpure, #Hzlg, #Hfg, %Hev, #HRc, Hrauth, #Htp, #Hol, HLB, HIr, Hws, Hds, #Hmi, Hb⟩
+  obtain ⟨Hcok, Hwb, Hdb, HsnOk⟩ := Hpure
   have Hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2.1
   wp_auto
   ipersist cfg
@@ -232,8 +242,7 @@ theorem bootstrap.wp_proofFreshWalkErr (E Er : GoInterface → IProp GF) [hPE : 
     iapply HΦ; iframe Htt
     ileft; iexact He0
   subst Heq
-  have Hfits : Fs.DirFits cfg.DataDir' := Hfresh.2.2.2
-  have Hlen : cfg.DataDir'.length < 2 ^ 60 := by have := Hfits.1; omega
+  have Hlen : cfg.DataDir'.length < 2 ^ 60 := by have := Hfits0.1; omega
   wp_auto
   -- `TouchDirAll(cfg.MemberDir())`
   wp_apply (hC.hMemberDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
@@ -499,9 +508,9 @@ theorem bootstrap.wp_proofFreshWalkErr (E Er : GoInterface → IProp GF) [hPE : 
   -- `bootstrapCluster(cfg, nil, prt)`
   wp_apply hC.hInfo
   · iexact Hzlg
-  wp_apply (hClus cfg U Hn prt Hfresh HU Hfips HiOk) as %c %cerr Hc
+  wp_apply (hClusM prt) as %c %cerr Hc
   · iframe #
-  icases Hc with (He0 | ⟨%Heq, %bc, Hc, %Hbc, Hcb⟩)
+  icases Hc with (He0 | ⟨%Heq, %HPm, #Hro, %bc, Hc, %Hbc, Hcb⟩)
   · ihave %Hne := hA.ne _ $$ He0
     obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by
       cases cerr with
@@ -512,6 +521,7 @@ theorem bootstrap.wp_proofFreshWalkErr (E Er : GoInterface → IProp GF) [hPE : 
     · iframe Hds Hbk; try iframe #
     iapply HΦ; iframe Htt; ileft; iexact He0
   subst Heq
+  obtain ⟨Hfresh, Hidr, Hune, HiOk, Hvs, Hlog⟩ := hPm HPm
   wp_auto
   -- `bootstrapStorage(cfg, backend, nil, cluster)`: `wal.Create` at the member (arm `R`)
   wp_apply hC.hInfo
@@ -562,7 +572,7 @@ theorem bootstrap.wp_proofFreshWalkErr (E Er : GoInterface → IProp GF) [hPE : 
   iframe Htt
   iright
   isplitr
-  · ipureintro; rfl
+  · ipureintro; exact ⟨rfl, HPm⟩
   obtain ⟨bl, hB, hboot⟩ := Hlog
   have hlog : srvBootLogOk (bootGo.ps U cfg.InitialClusterToken') γ.boot := by
     rw [hboot]; exact srvBootLogOk_of_BootLog _ _ _ hB
@@ -581,6 +591,137 @@ theorem bootstrap.wp_proofFreshWalkErr (E Er : GoInterface → IProp GF) [hPE : 
   · iframe Hcl Hrc Hrcd Hcid Hclg Hmembers
     ipureintro; exact ⟨Hclnn, Hbc.1, Hbc.2.1⟩
   iexact Hss
+
+/-- `bootstrap.wp_proofFreshWalk` for any predicates of the errors: `E` of those it wraps, `Er` of those it returns
+(p2-su-err). -/
+theorem bootstrap.wp_proofFreshWalkErr (E Er : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] [hA : ErrAny Er] [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (hC : walkF.calleesErr E Er (GF := GF) (hG := hG))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
+    (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF)
+    -- the member: K1's view, raft's mark, the names
+    (K : SkelK GF) (RH RU : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) (d0 : DA)
+    -- the unborn stores (rows C1-C5, D1-D4) and their laws through the member invariant (rows A4-A7, D5)
+    (W : WalUI GF) (D : DataUI GF)
+    (hEx : walU.Exist.spec W cfg) (hUn : walU.Unsaved.spec W cfg) (hDis : walU.Discard.specErr E W cfg)
+    (hCr : walU.Create.spec W cfg)
+    (hBH : walU.backendHard.specErr Er W D cfg) (hDWH : walU.dirWHard.specErr E W cfg) (hOH : walU.openHard.spec W cfg)
+    (hRm : dataU.removeBackendDurably.spec D cfg) (hBB : dataU.bootstrapBackend.specErr Er D cfg)
+    (hSn : dataU.bootstrapSnapshot.spec D cfg)
+    (hTD : dataU.touchData.specErr E D cfg) (hTM : dataU.touchMember.specErr E D cfg)
+    (hFin : dataU.Finalize.specErr Er D cfg)
+    (hClose : dataU.backendClose.spec D) (hSnL : dataU.snapIs.law D cfg)
+    (hem : IF_removed.law K) (hdi : IF_discard.law K) (hop : IF_open.law K) (hpi : IF_preImage.law K)
+    (hwn : walU.isNone.law W (D.M \ ↑memberUN)) (hcert : bootCert.law D)
+    (hmk : IF_createMOk.law K) (hMW : (↑memberUN : CoPset) ⊆ W.M) (hMD : (↑memberUN : CoPset) ⊆ D.M) (hDcl : D.cl = γ.cl)
+    -- `bootstrap.spec`'s premises
+    (Hidr : bootGo.idRaftOk cfg U) (Hune : bootGo.urlsNe U)
+    (HU : bootGo.bootURLsPlain U) (Hfips : crypto.fips140.GodebugFips140Off)
+    (HiOk : bootGo.initMapOk U cfg.InitialClusterToken') (Hvs : γ.vs = bootGo.ps U cfg.InitialClusterToken')
+    (Hlog : ∃ bl : List LogEntry, BootLog (bootGo.ps U cfg.InitialClusterToken')
+      (bootGo.ctxs U cfg.InitialClusterToken') bl ∧ γ.boot = LogEntry.toEntries bl 0)
+    (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
+        ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
+        zapLoggerOk cfg.Logger' ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
+        srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ D.openLinkU Lk γr k0 ∗ Lk.B ∗
+        (∀ γB : backend.BNames, Ir γB) ∗ W.walProbeU γw ∗ D.isDataStoreU γd ∗ memberInvU K RH (W.walHandedU γw) RU (D.preFinU γd) cl id γw γd γc γt γa ∗
+        bootPreU γd γc d0 }}
+      (App (Val (@! bootstrap)) (Val #cfg))
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
+        (Er err ∨ ⌜err = GoInterface.nil⌝ ∗
+          ∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bw : bootstrappedWAL) (bc : bootstrappedCluster)
+            (bv : bootstrappedRaft) (bkl h ss be : Loc),
+          b ↦ bs ∗ bs.storage' ↦ sto ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗ bs.raft' ↦ bv ∗
+          ⌜sto.backend' = bkl ∧ bootWalRecF cfg bw h ∧ bs.ss' = ss ∧ bootGo.membersOk cfg U⌝ ∗ transport.peerRtOk bs.prt' ∗
+          bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOnU bc.cl' be (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken')) ∗ D.finU γd bkl be Lk Ir cfg ∗
+          D.isDataStoreO γd ∗ D.backendU γd bkl Lk γr k0 Ir cfg true ∗ D.snapU γd ss ∗
+          snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
+          W.walHandleU γw h ∗
+          walAbsU γw (1 : Qp).half
+            (.made (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken')) [] 0) ∗
+          snapAvailR γa 0) }} := by
+  iintro %Φ ⟨#Hpkg, Htt, %Hp, #Hzlg, Hfg, Hev, #Hro, Hrauth, Htp, #Hnet, H⟩ HΦ
+  obtain ⟨Hcok, Hfresh, HpR⟩ := Hp
+  iapply (bootstrap.wp_proofFreshWalkGen E Er hC cfg U γ N Lk γr k0 Ir K RH RU cl id γw γd γc γt γa d0 W D hEx hUn hDis hCr hBH hDWH hOH hRm hBB hSn hTD
+    hTM hFin hClose hSnL hem hdi hop hpi hwn hcert hmk hMW hMD hDcl
+    True iprop(bootCfgRO cfg U ∗ ∃ H : http.HttpNet GF, bootNetOk H cfg U)
+    (fun _ => ⟨Hfresh, Hidr, Hune, HiOk, Hvs, Hlog⟩) ?_ Hfresh.2.2.2 Hwd) $$ [Htt Hfg Hev Hrauth Htp H]
+  · intro prt
+    iintro %Φ' ⟨#Hp, #Hz, ⟨#Hr, ⟨%Hn, #Hn⟩⟩, #Ht⟩ HΦ'
+    iapply (hC.hClus cfg U Hn prt Hfresh HU Hfips HiOk) $$ []
+    · iframe #
+    iintro !> %c %err Hres
+    iapply HΦ'
+    icases Hres with (He | ⟨%h, Hres⟩)
+    · ileft; iexact He
+    iright
+    iframe Hr Hres
+    ipureintro; exact h
+  · iframe Hpkg Htt Hzlg Hfg Hev Hrauth Htp Hro Hnet H
+    ipureintro; exact ⟨Hcok, HpR⟩
+  iintro !> %b %err ⟨Htt, Hres⟩
+  iapply HΦ
+  iframe Htt
+  icases Hres with (He | ⟨%h, Hres⟩)
+  · ileft; iexact He
+  iright
+  iframe Hres
+  ipureintro; exact h.1
+
+/-- **The walk with no initial cluster** (a nil map, `embed.StartEtcd`'s for an initialized member): `bootstrap` fails, with an
+error `Er` holds of (or ends the process at a torn WAL). -/
+theorem bootstrap.wp_proofFreshWalkNoMapErr (E Er : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] [hA : ErrAny Er] [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (hC : walkF.calleesErr E Er (GF := GF) (hG := hG))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (N : Nat)
+    (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF)
+    -- the member: K1's view, raft's mark, the names
+    (K : SkelK GF) (RH RU : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) (d0 : DA)
+    -- the unborn stores (rows C1-C5, D1-D4) and their laws through the member invariant (rows A4-A7, D5)
+    (W : WalUI GF) (D : DataUI GF)
+    (hEx : walU.Exist.spec W cfg) (hUn : walU.Unsaved.spec W cfg) (hDis : walU.Discard.specErr E W cfg)
+    (hCr : walU.Create.spec W cfg)
+    (hBH : walU.backendHard.specErr Er W D cfg) (hDWH : walU.dirWHard.specErr E W cfg) (hOH : walU.openHard.spec W cfg)
+    (hRm : dataU.removeBackendDurably.spec D cfg) (hBB : dataU.bootstrapBackend.specErr Er D cfg)
+    (hSn : dataU.bootstrapSnapshot.spec D cfg)
+    (hTD : dataU.touchData.specErr E D cfg) (hTM : dataU.touchMember.specErr E D cfg)
+    (hFin : dataU.Finalize.specErr Er D cfg)
+    (hClose : dataU.backendClose.spec D) (hSnL : dataU.snapIs.law D cfg)
+    (hem : IF_removed.law K) (hdi : IF_discard.law K) (hop : IF_open.law K) (hpi : IF_preImage.law K)
+    (hwn : walU.isNone.law W (D.M \ ↑memberUN)) (hcert : bootCert.law D)
+    (hmk : IF_createMOk.law K) (hMW : (↑memberUN : CoPset) ⊆ W.M) (hMD : (↑memberUN : CoPset) ⊆ D.M) (hDcl : D.cl = γ.cl)
+    (hClusN : bootstrapCluster.specNoMapErr Er (GF := GF) (hG := hG))
+    (Hnew : cfg.NewCluster' = true) (Hmap : cfg.InitialPeerURLsMap' = null) (Hfits0 : Fs.DirFits cfg.DataDir')
+    (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
+        ⌜bootCfgOk cfg ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
+        zapLoggerOk cfg.Logger' ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
+        srvTermPos γ.cl ∗ D.openLinkU Lk γr k0 ∗ Lk.B ∗
+        (∀ γB : backend.BNames, Ir γB) ∗ W.walProbeU γw ∗ D.isDataStoreU γd ∗ memberInvU K RH (W.walHandedU γw) RU (D.preFinU γd) cl id γw γd γc γt γa ∗
+        bootPreU γd γc d0 }}
+      (App (Val (@! bootstrap)) (Val #cfg))
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗ Er err }} := by
+  iintro %Φ ⟨#Hpkg, Htt, %Hp, #Hzlg, Hfg, Hev, Hrauth, Htp, H⟩ HΦ
+  iapply (bootstrap.wp_proofFreshWalkGen E Er hC cfg ⟨[], [], ∅, fun _ => []⟩ γ N Lk γr k0 Ir K RH RU cl id γw γd γc γt γa d0 W D hEx hUn hDis hCr hBH hDWH hOH hRm hBB hSn hTD
+    hTM hFin hClose hSnL hem hdi hop hpi hwn hcert hmk hMW hMD hDcl
+    False iprop(True) (fun h => h.elim) ?_ Hfits0 Hwd) $$ [Htt Hfg Hev Hrauth Htp H]
+  · intro prt
+    iintro %Φ' ⟨#Hp, -, -, -⟩ HΦ'
+    iapply (hClusN cfg prt Hnew Hmap) $$ Hp
+    iintro !> %c %err He
+    iapply HΦ'
+    ileft; iexact He
+  · iframe Hpkg Htt Hzlg Hfg Hev Hrauth Htp H
+    ipureintro; exact Hp
+  iintro !> %b %err ⟨Htt, Hres⟩
+  iapply HΦ
+  iframe Htt
+  icases Hres with (He | ⟨%h, -⟩)
+  · iexact He
+  exact h.2.elim
 
 /-- **`bootstrap`'s first start over the unborn stores** (row G1; see the file header). -/
 theorem bootstrap.wp_proofFreshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]

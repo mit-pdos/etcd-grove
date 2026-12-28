@@ -8,6 +8,44 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-24: the member-level laws of `NewServer` cover etcd's own `StartEtcd` (`p2-su-mlaw/2026-12-24`)
+
+- **Specs.** `newServerFresh.law` (`D/restart/NewServerImageLaw4.lean`), `MemberDiskI.newServer.law` (`D/robust/NewServerFacade.lean`) and the step they
+  give, `MainLogger.nsStepB` (`D` is `Proof/.../etcd/dist/crash`); the restart chain's variants of the entry of `p2-su-err2` below.
+- **Defect.** The laws are of one configuration, `memberCfg` (`serverConfig`'s of our start code), and of one start code, `wal.Exist` then `NewServer`.
+  `StartEtcd` (`server/embed/etcd.go`) gives `NewServer` another: `PreVote`, `InitialElectionTickAdvance`, `StrictReconfigCheck`, `MaxLearners`,
+  `BcryptCost`, `MaxConcurrentStreams`, `CORS`, `HostWhitelist`, `DiscoveryCfg`, `BackendFreelistType`, the two warning durations, `Metrics`,
+  `PeerTLSInfo`'s name lists, the compactor's mode at retention 0 and `CompactHashCheckTime` differ; and it asks `isMemberInitialized` (`wal.Exist`, then
+  `wal.Unsaved`) first, and gives a nil `InitialPeerURLsMap` and an empty `InitialClusterToken` to a member that is initialized. On failure the laws
+  say `err ≠ nil` only.
+- **Evidence.** Read, at the pinned fork. (1) The restart specs take the member's id and the raft members as `bootGo` functions of the map and the
+  token (`restartWalkCfg`, `bootCfgRO`), though `bootstrap` reads neither when it keeps a WAL. (2) On a disk not yet born, `isMemberInitialized` may answer `true`:
+  a WAL whose first `Save` a crash tore, on which `Unsaved` answers other than `(true, nil)`. `StartEtcd` then has no map. `NewServer` keeps that WAL
+  and fails; if its own `Unsaved` answered `(true, nil)` it would discard the WAL and `VerifyBootstrap` would fail ("couldn't find local name"). Either
+  way an error is returned or the process ends, and nothing is served.
+- **Change.** `memberCfgAt c lg o cluster token pu cu fg`: `memberCfg` with the fields above free (`SrvCfgOpts`, what is asked of them `SrvCfgOpts.Ok`) and the map and
+  the token parameters; `memberCfg` is an instance (`memberCfg_at`) and so is `StartEtcd`'s conversion of `embedCfg` (`embedSrvCfg_at`). The step `nsStepE`: after `Exist`,
+  `NewServer` may be called with the map, or `Unsaved` first, and then without the map when the member is initialized; on failure `Er err`. New law
+  `newServer.lawE`, at one state of the member's disk (`.fresh`: a first start). The two old laws and `nsStepB` keep their text and are derived. The restart variants (`…Err`) take the bounds they
+  use of the id and the member's URLs, and nothing of the map and the token; the statements before them keep their text.
+- **Decision.** The start-up proof's lead asks for it (statements beside the old ones). No axiom's text changes.
+- **Done.** `X04.newServer_lawE_readable` (`m1/NewServerLawReadableLinked.lean`): `newServer.lawE` at `errReadable`, at a first start and on any
+  disk image, from `transport.NewTimeoutTransport.specReadable`. Its parts: `X04.fresh_callE`, `X04.fresh_callNoMapE` (the first start with no
+  map: `bootstrap.wp_proofFreshWalkNoMapErr`, `VerifyBootstrap.specNoMapErr` and its callers' `NoMapErr` variants), `X04.restart_lawE`. The old laws'
+  proofs go through them. `bootContractRCQPreHErr` and `imgRestartPreH.lawErr` no longer have `bootCfgRO` and `restartWalkCfg` (`restartCfgOk` instead).
+  The restart law quantifies over the disk image and the configuration separately: nothing on the disk records which start code left it.
+## 2026-12-25: a premise about the environment holds only where the environment is there (`p2-su-envis/2026-12-24`)
+
+- **Definitions.** `http.noProxyEnv` (`Proof/net/http/Boundary.lean`), `etcd_dist.noProxyEnv` (`S5Interim.lean`), `EtcdVerifyOff`
+  (`Proof/go_etcd_io/etcd/client/pkg/v3/verify/Env.lean`).
+- **Defect.** They were `Fs.EnvAll P`: `P` under every registration of the Linux extension at `fs_interp`. A proof chooses the
+  interpretation. With another one, each held of any environment. Eleven axioms take one of them as a premise.
+- **Evidence.** `Proof/net/http/EnvAllFree.lean`: `interp2`, `noProxyEnv_free2`, `wp_getenv2` (standard axioms only). No proof of a whole
+  program was written. Found by the review of `grpcCliPI_first`.
+- **Change.** `Fs.EnvIs P` in place of `Fs.EnvAll P`: the extension is registered at `fs_interp`, and `P`. `envIs_of` in place of
+  `envAll_of` where the fact is made.
+- **Decision.** Approved by coordinator-E (#102, 8068917929): it changes the meaning of the eleven axioms (each claims less).
+
 ## 2026-12-24: `embed.NewConfig` gives its discovery fields' ownership (`p2-su-args/2026-12-24`)
 
 - **Spec.** `embed.NewConfig.spec` (`Spec/go_etcd_io/etcd/server/v3/embed/NewConfig.lean`).
@@ -67799,6 +67837,17 @@ The two production deployment statements are unchanged.
   `kvGetAnswer`; `NewSession` and leasing ask `sessionStartClient` and `sessionRevokeReady`.
 - **Decision**: made; untrusted specs, no axiom changes. `notes/decisions.md`, "Leasing: a deployed client".
 
+### 2026-12-24: the contract of a served connection (`connReadOk`), bytes after a failed `Read`
+
+- **Spec**: `connReadOk`, `connMethodsOk`, `netConnOk` (`Proof/net/ListenerOk.lean`); `timeoutConn.Read.spec`, `rwTimeoutListener.Accept.spec`
+  (`Spec/go_etcd_io/etcd/client/pkg/v3/transport/`).
+- **Defect**: the contract let bytes follow a `Read` that timed out, whoever had set the deadline. net/http's header parser drops a `Read`
+  error (`bufio.(*Reader).ReadLine` returns a partial line with a `nil` error) and reads on, so with such a connection a handler gets a request nobody sent, which
+  `http.ServerServe_implOk` said cannot happen.
+- **Evidence**: `examples/stdlib/servelis/failedread_test.go`; in etcd, `issues/etcd-peer-read-timeout-truncated-header.md`. Found by an independent review.
+- **Change**: the reader's state says that a `Read` failed (`RdSt.failed k`); bytes then need that the read deadline was set since, and only the server
+  holds the right to set it (`rdlLaws`). `timeoutConn.Read.spec` and `rwTimeoutListener.Accept.spec` ask that there be no read timeout.
+- **Decision**: made here for the contract; the axioms that name it and the net extension's D27 wait for approval.
 ### 2026-12-24: `zap.Config.Build`, a weak model
 
 - **Spec**: `Config.Build.spec` (`Spec/go_uber_org/zap/Config__Build.lean`), new, proved over the model in `TrustedCode/go_uber_org/zap.lean`.
@@ -67864,3 +67913,57 @@ The two production deployment statements are unchanged.
   `isPkgInit logutil` mean (its initializer does prove it, with `lvl` = `info`).
 - **Not proved**: that `etcdmain`'s initializer gives this fact (`notes/real-startup-plan.md`, "`etcdmain`'s initializer").
 - **Decision**: made; untrusted specs, no axiom changes.
+### 2026-12-25: `rafthttp`'s two timeouts are not owned by etcd's main
+
+- **Specs**: `embed.Config.AddFlags.spec`, `etcdmain.newConfig.spec`, `config.configFromCmdLine.spec`, `config.parse.spec`; on the branch of the real `main` also
+  `startEtcdOrProxyV2.spec`, `Main.spec`, `memberStart.law` and what `startEtcd` holds.
+- **Defect**: they took `embed.ownRaftTimeouts`, the full ownership of `rafthttp.ConnReadTimeout` and `ConnWriteTimeout`. `rafthttp`'s package fact has given these
+  variables away since 2026-12-24: each is a `startCell`, which lends the variable to the holder of the package state. So nothing gives the ownership once `rafthttp` is
+  initialized, and the preconditions of `startEtcdOrProxyV2` and `Main`, which also have the package state (`ownInitLb`) and `isPkgInit etcdmain`, were contradictory:
+  a proof of them said nothing.
+- **Evidence**: a Lean proof of `isPkgInit etcdmain ∗ ownInitLb g σ0 ∗ ownRaftTimeouts ⊢ |={⊤}=> False` (found by the work on `servePeers`).
+- **Change**: `embed.raftTimeouts`, the two `startCell`s (persistent, from `rafthttp`'s package fact), and the package state, given back. `AddFlags` stores each
+  default and `configFromCmdLine` reads each variable, one at a time, so one holder is enough. `ownRaftTimeouts` is deleted.
+- **What it does not cover**: a command line that sets `--raft-read-timeout` or `--raft-write-timeout`. `flag`'s set keeps the variables' addresses and says nothing of
+  their ownership, and the settings of `etcdmain.MainArg` have neither flag. A `startCell` has one value for good, so other values need another rule.
+- **Decision**: made; no axiom.
+
+### 2026-12-25: `time.Duration.String` returned some string
+
+- **Spec**: `time.Duration.String.spec`, and Perennial's specs of `Duration.format`, `fmtInt` and `fmtFrac` under it.
+- **Defect**: too weak. They said how many bytes are written, not which. A program that passes a period on a command line (`mainArgs`: `--corrupt-check-time`) needs the text that
+  `time.ParseDuration` reads back.
+- **Change**: `String` returns `time.durationString` of the duration, `time.durationText` when it is not negative; the three others say which bytes. Proved, no axiom. Callers adapted.
+- **Decision**: made. The specs belong in Perennial (`notes/perennial-changes.md`).
+
+### 2026-12-26: grpc's `EnableTracing`, a variable set at the start (approved as part of A1, #102 8088818225; the statements about etcd's `main` come later)
+
+- **Defect.** grpc's package fact said `EnableTracing ↦□ false`, so `main`'s first statement, `grpc.EnableTracing = false`, had no proof, and a law that assumes one is false.
+- **Change.** `fixCell S a v` (`Proof/runtime/FixCell.lean`) is `startCell` with a second way to become read-only: a package of `S` is initialized. `grpcInit` has it for `EnableTracing` at `grpcFixers`: `dist/kvremote`,
+  `dist/putget`, `auth`, `leaseN`, `grpcdriver`, `etcdutl/v3/snapshot` and QuePaxa's `raxos/replica/src`. `tracingOff` is the read-only fact (`Proof/google_golang_org/grpc/TracingOff.lean`). It is a premise of
+  `grpc.{NewClient,Dial,DialContext,NewServer}.spec`, a clause of `grpcConnCore`, `grpcSrvNew`, `clientCfgOk`, `retryClientOk`, `clientCoreAt` and `v3rpc.grpcCfgOk`, and the fact of the seven packages (QuePaxa's beside its own).
+  `etcdstart.NewClient.spec`, `etcdstart.NewClients.{spec,specO,maintSpec}` and `cluster3.NewClient.spec` take it as a premise.
+- **Statements that changed because a callee's or a carrier's did**: `client.grpcCfgOk_of_startedM` and its `.law` (a fancy update in place of a basic one: a started server's rafthttp transport has `startOver`, which gives
+  `tracingOff`); `grpcproxy.wp_NewServer` (`tracingOff`).
+- **Axioms.** No text changes. Four gain `tracingOff` as a premise (`ClientConn.Invoke`, `ClientConn.NewStream`, `Server.Serve`, `ServerMetrics.InitializeMetrics`); 21 have grpc's weaker package fact as a premise; QuePaxa's six
+  message registrations name predicates that say more.
+- **`examples/lib/etcdstart` is not in the list**: the deployed member's package `examples/etcd/dist/server` imports it, and the store would have no proof there.
+- **Checks, used by no proof**: the new form of `InitializeMetrics`' axiom from the old (`.../providers/prometheus/InitializeMetricsTracing.lean`); each of QuePaxa's six message predicates from its new form, and one registry
+  with all six values (`QuePaxa/Proof/raxos/replica/src/TracingOff.lean`); `bootstrap`'s two probes of the WAL from the restart contract's premises (`etcdserver/RestartSavedLinked.lean`); and the store, or no store, at the package
+  state of `dist/server`, up to the end of the start (`examples/etcd/dist/server/MemberStoreLinked.lean`).
+- **Later, with the proof of etcd's start**: the store's law and the specs of `startEtcdOrProxyV2` and `Main` at a table that says that none of `grpcFixers` is initialized, and the same check with `etcdmain`'s initializer.
+- **A top-level theorem's hypothesis (repair; approved by coordinator-E, #102 8093172683; the two `premises` are in the statement of a top-level theorem, so Frans's approval is needed before it lands).** `k8s_robust_single_process` assumes `bootstrap`'s contract at every member (`k8s_etcd3N.premises`, `k8s_compactorN.premises`), whose precondition has the server's
+  `isPkgInit`. With grpc's weaker fact it would assume more than before. The two `premises` are now under `tracingOff`, which `startCluster` has from the start bundles. `examples/k8s/all/PremisesTracing.lean` (a check, used by no proof)
+  proves that they follow from the ones before, with the server's old package fact built from the packages' own facts.
+### 2026-12-26: `Maintenance.Snapshot` copies at most 64 snapshots at once
+
+- **Spec**: `v3rpc.maintFields` (the inner Maintenance receiver, `Spec/.../v3rpc/NewMaintenanceHash.lean`), and the statements of the `Snapshot` handler's linked theorems, which take the
+  receiver's fields one by one.
+- **Defect**: none in the specs; the code changed (issues/etcd-snapshot-rpc-thread-exhaustion.md, the fork's fix `d927d559c`). The handler reads a new field, `snapshots`.
+- **Change**: `v3rpc.snapSlots ms`, persistent, is the last conjunct of `maintFields`: the field holds a channel whose elements carry nothing. The constructor proves it. The handler's
+  postcondition is unchanged: it already allowed an error reply with nothing sent, which is what a refused request gets. The limit itself is not stated: no proof uses it.
+- **Trust base**: one row moves, `v3rpc.logUnaryRequestStats.implOk` 17864356087311125203 -> 11825376173437853566, because the axiom takes the package's `Assumptions`, which cover the changed code;
+  its statement is the same. Approved by coordinator-E for `acbdef08ad8` (#102 8109651220), in the baseline and 8 collections.
+- **Refusals in deployed programs**: none treats one as a panic. No deployed program calls the RPC; the only Go caller, `examples/etcd/dist/backup` (`backup.Run`, through etcdutl's `Save`), returns
+  `false` when `Save` fails, and only its own test imports it.
+- **Decision**: made; no axiom, no premise.
