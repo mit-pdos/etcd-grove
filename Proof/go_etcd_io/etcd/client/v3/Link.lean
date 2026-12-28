@@ -329,6 +329,7 @@ public import Proof.go_uber_org.zap.String
 public import Proof.go_uber_org.zap.Uint
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Perennial.Proof.math.Link
+public import Proof.os.GetenvLinked
 public import Perennial.Proof.context.Link
 public import Perennial.Proof.sync.atomic.Link
 public import Proof.google_golang_org.grpc.NewClientLinked
