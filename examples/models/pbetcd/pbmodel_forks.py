@@ -26,6 +26,12 @@ the examples' relative replaces made absolute), and there:
      protobuf-go v1.36.12: Marshal, Unmarshal with mutations and unknown fields, Size, Clone, the
      size cache's interleavings), and their concurrent test again under -race.
 
+  4. runs pbgen --pbtext on pbtext.toml (the messages whose String() the server formats, and the two
+     legacy types of raft_internal_stringer.go), which writes pbtext_gen.go and pbtext_gen_test.go into
+     their packages, and runs those tests (tags pbmodel, pbtextchoose) against the real String(), and
+     etcd's stringers over the methods against the same over the real ones (stringers_test.go.txt).
+     `--record` writes their corpora (models/pbtexttest/corpus) afresh; `--text-only` runs only this.
+
 Prints the per-package counts; exits 1 on any failure. `--keep` leaves the scratch directory.
 """
 import argparse
@@ -89,11 +95,101 @@ def go(args, cwd, env, check=True):
     return r
 
 
+def written(out, name, mods):
+    """The import paths of the packages pbgen wrote a file `name` into."""
+    pkgs = []
+    for line in out.splitlines():
+        if line.startswith("wrote ") and line.endswith("/" + name):
+            d = os.path.dirname(line[len("wrote "):])
+            for m, md in mods.items():
+                if d.startswith(md + os.sep) or d == md:
+                    pkgs.append(m + d[len(md):].replace(os.sep, "/"))
+    return pkgs
+
+
+def pbmodel_step(a, mod, mods, env):
+    # 2. the methods and their tests, written into the copies
+    toml = os.path.join(HERE, "protobuf.toml")
+    r = subprocess.run([sys.executable, PBGEN, toml, mod, "--pbmodel"], cwd=mod, env=env,
+                       capture_output=True, text=True)
+    print(r.stdout, end="")
+    if r.returncode != 0:
+        sys.exit(f"pbgen --pbmodel failed (exit {r.returncode}):\n{r.stderr}")
+    pkgs = written(r.stdout, "pbmodel_gen.go", mods)
+    # 3. the generated tests, and the concurrent one under -race
+    tenv = dict(env, PBGEN_TEST_SCALE=a.scale)
+    r = go(["test", "-count=1", "-v", "-tags", "pbmodel", "-timeout", "60m"] + pkgs, mod, tenv, check=False)
+    for line in r.stdout.splitlines():
+        if re.search(r"^(ok|FAIL|---)|encodings,|decoded,|comparisons|operations compared", line):
+            print(line)
+    if r.returncode != 0:
+        print(r.stdout[-6000:] + r.stderr[-3000:])
+        sys.exit("pbmodel_forks: the generated methods differ from protobuf-go")
+    if not a.no_race:
+        r = go(["test", "-count=1", "-race", "-tags", "pbmodel", "-run", "TestPbModelConcurrent|TestPbModelCache",
+                "-timeout", "60m"] + pkgs, mod, tenv, check=False)
+        print(r.stdout, end="")
+        if r.returncode != 0:
+            print(r.stderr[-3000:])
+            sys.exit("pbmodel_forks: the -race run failed")
+    return pkgs
+
+
+def pbtext_step(a, mod, mods, env):
+    # 4. the text methods and their tests
+    toml = os.path.join(HERE, "pbtext.toml")
+    r = subprocess.run([sys.executable, PBGEN, toml, mod, "--pbtext"], cwd=mod, env=env, capture_output=True,
+                       text=True)
+    print(r.stdout, end="")
+    if r.returncode != 0:
+        sys.exit(f"pbgen --pbtext failed (exit {r.returncode}):\n{r.stderr}")
+    pkgs = written(r.stdout, "pbtext_gen.go", mods)
+    # etcd's own stringers over the methods (stringers_test.go.txt): in the scratch copy, String and
+    # CompactTextString of a message dispatch on a variable
+    d = os.path.join(mods["go.etcd.io/etcd/api/v3"], "etcdserverpb")
+    gen = open(os.path.join(d, "pbtext_gen.go")).read()
+    n = 0
+    for f, old, new in (("rpc.pb.go", "protoimpl.X.MessageStringOf(x)", "x.PbModelText()"),
+                        ("raft_internal.pb.go", "protoimpl.X.MessageStringOf(x)", "x.PbModelText()"),
+                        ("raft_internal_stringer.go", "proto.CompactTextString(m)", "m.PbModelCompactText()")):
+        lines = open(os.path.join(d, f)).read().split("\n")
+        for i, l in enumerate(lines):
+            if old not in l:
+                continue
+            decl = l if l.startswith("func") else lines[i - 1]
+            t = re.match(r"func \(\w+ \*(\w+)\) String\(\) string \{", decl)
+            if not t:
+                sys.exit(f"pbmodel_forks: {f}:{i + 1}: not a String method")
+            if re.search(rf"func \(m \*{t[1]}\) {new[2:-2]}\(", gen):
+                lines[i] = l.replace("return " + old, f"if pbtextUseModel {{ return {new} }}; return {old}")
+                n += 1
+        with open(os.path.join(d, f), "w") as fh:
+            fh.write("\n".join(lines))
+    with open(os.path.join(d, "pbtext_use.go"), "w") as fh:
+        fh.write("//go:build pbmodel\n\npackage etcdserverpb\n\nvar pbtextUseModel bool\n")
+    shutil.copy(os.path.join(HERE, "stringers_test.go.txt"), os.path.join(d, "stringers_test.go"))
+    print(f"etcd's stringers: {n} String methods dispatch on the test's variable")
+    tenv = dict(env)
+    if a.record:
+        tenv["PBTEXT_RECORD"] = os.path.join(ROOT, "models", "pbtexttest", "corpus")
+    r = go(["test", "-count=1", "-v", "-tags", "pbmodel pbtextchoose", "-run", "TestPbModelText|TestPbModelCompactText|TestStringer",
+            "-timeout", "60m"] + pkgs, mod, tenv, check=False)
+    for line in r.stdout.splitlines():
+        if re.search(r"^(ok|FAIL|---)|pbtexttest:", line):
+            print(line)
+    if r.returncode != 0 or "--- PASS: TestStringerPanics" not in r.stdout:
+        print(r.stdout[-6000:] + r.stderr[-3000:])
+        sys.exit("pbmodel_forks: the text methods differ from the real String()")
+    return pkgs
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--keep", action="store_true", help="keep the scratch directory")
     ap.add_argument("--scale", default="0.3", help="PBGEN_TEST_SCALE for the generated tests")
     ap.add_argument("--no-race", action="store_true", help="skip the -race run")
+    ap.add_argument("--text-only", action="store_true", help="only step 4, the text mode")
+    ap.add_argument("--record", action="store_true", help="step 4 writes models/pbtexttest/corpus")
     a = ap.parse_args()
     env = dict(os.environ, GOWORK="off", GOFLAGS="-mod=mod")
     env.setdefault("GOPROXY", "off")
@@ -117,7 +213,7 @@ def main():
         pins = [p for m, d in mods.items() for p in packages(m, d)]
         # (each also in the goose build, whose files goose translates: a `//go:build goose` file
         # with such a type would otherwise go unseen)
-        for tags in (None, "goose"):
+        for tags in () if a.text_only else (None, "goose"):
             embedcheck(["go"], EXAMPLES, env, pins + ["./..."], "the forks and the examples", tags)
             embedcheck([sys.executable, os.path.join(GRPC_MODEL, "gomodel.py"), EXAMPLES], EXAMPLES, env,
                        packages("google.golang.org/grpc", GRPC_MODEL), "the grpc model", tags)
@@ -149,37 +245,9 @@ def main():
                 edits.append(f"-replace={old}={os.path.normpath(os.path.join(EXAMPLES, new['Path']))}")
         edits += [f"-replace={m}={d}" for m, d in mods.items()]
         go(["mod", "edit"] + edits, mod, env)
-        # 2. the methods and their tests, written into the copies
-        toml = os.path.join(HERE, "protobuf.toml")
-        r = subprocess.run([sys.executable, PBGEN, toml, mod, "--pbmodel"], cwd=mod, env=env,
-                           capture_output=True, text=True)
-        print(r.stdout, end="")
-        if r.returncode != 0:
-            sys.exit(f"pbgen --pbmodel failed (exit {r.returncode}):\n{r.stderr}")
-        pkgs = []
-        for line in r.stdout.splitlines():
-            if line.startswith("wrote ") and line.endswith("pbmodel_gen.go"):
-                d = os.path.dirname(line[len("wrote "):])
-                for m, md in mods.items():
-                    if d.startswith(md + os.sep) or d == md:
-                        pkgs.append(m + d[len(md):].replace(os.sep, "/"))
-        # 3. the generated tests, and the concurrent one under -race
-        tenv = dict(env, PBGEN_TEST_SCALE=a.scale)
-        r = go(["test", "-count=1", "-v", "-tags", "pbmodel", "-timeout", "60m"] + pkgs, mod, tenv, check=False)
-        for line in r.stdout.splitlines():
-            if re.search(r"^(ok|FAIL|---)|encodings,|decoded,|comparisons|operations compared", line):
-                print(line)
-        if r.returncode != 0:
-            print(r.stdout[-6000:] + r.stderr[-3000:])
-            sys.exit("pbmodel_forks: the generated methods differ from protobuf-go")
-        if not a.no_race:
-            r = go(["test", "-count=1", "-race", "-tags", "pbmodel", "-run", "TestPbModelConcurrent|TestPbModelCache",
-                    "-timeout", "60m"] + pkgs, mod, tenv, check=False)
-            print(r.stdout, end="")
-            if r.returncode != 0:
-                print(r.stderr[-3000:])
-                sys.exit("pbmodel_forks: the -race run failed")
-        print(f"pbmodel_forks: ok ({len(pkgs)} packages: {', '.join(pkgs)})")
+        pkgs = [] if a.text_only else pbmodel_step(a, mod, mods, env)
+        text = pbtext_step(a, mod, mods, env)
+        print(f"pbmodel_forks: ok ({len(pkgs)} packages: {', '.join(pkgs)}; text: {', '.join(text)})")
         ok = True
     finally:
         if a.keep:
