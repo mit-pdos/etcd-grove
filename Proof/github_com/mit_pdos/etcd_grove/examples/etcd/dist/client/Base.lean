@@ -6,6 +6,7 @@ package fact is `True`; its initializer initializes its imports (`Init.lean`, ge
 module
 
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Base

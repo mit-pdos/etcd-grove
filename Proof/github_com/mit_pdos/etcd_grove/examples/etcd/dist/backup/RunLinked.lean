@@ -1,12 +1,13 @@
 /- The translated Go workload runs Save and Restore on a single source.
 It compares the ordered database records of the two files. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Defs
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup.copyImageLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup.historyOpenLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup.FilesLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup.checkHistory
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintSnapshotRestoreLinked
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintClientBootLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.NewV3
 public import Proof.go_uber_org.zap.NewNop
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Env

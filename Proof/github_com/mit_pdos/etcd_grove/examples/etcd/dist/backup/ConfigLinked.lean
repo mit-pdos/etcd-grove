@@ -46,21 +46,29 @@ theorem backupConfig [GooseExts] [GoGlobalContext] :
 private theorem backupPathFits {p : GoString} (h : p.length < 256) : PathFits p :=
   ⟨by omega, winOk_short h⟩
 
-local notation "work" => go!"/work"
+section paths
+variable (root : GoString)
+local notation "work" => root
 local notation "memberDir" => child (child work go!"out") go!"member"
 local notation "snapDir" => child memberDir go!"snap"
 local notation "walDir" => child memberDir go!"wal"
 local notation "tmpDir" => child memberDir (tmpName go!"wal")
 
-/-- Save's two paths and all the paths created by Restore fit under /work. -/
-theorem backupPaths :
+/-- All paths created by Save and Restore fit under any short work directory. -/
+theorem backupPathsAt (hroot : root.length ≤ 64) :
     PathFits (child work go!"db") ∧ PathFits (child work (go!"db" ++ go!".part")) ∧
     (snapDir).length < 2 ^ 60 ∧ PathFits memberDir ∧ PathFits (child snapDir go!".touch") ∧
     PathFits walDir ∧ PathFits (child walDir go!".touch") ∧ (walDir).length < 2 ^ 59 ∧
     PathFits tmpDir ∧ PathFits (child tmpDir go!".touch") ∧
     PathFits (child tmpDir (walFileName 0 0)) ∧ PathFits (child walDir (pipeTmp 0)) := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  all_goals first | exact backupPathFits (by decide) | decide
+  all_goals try apply backupPathFits
+  all_goals
+    simp only [child, List.length_append, Nat.add_assoc]
+    exact Nat.lt_of_le_of_lt (Nat.add_le_add_right hroot _) (by decide)
+
+end paths
+
 
 end Perennial.EtcdGrove.restore
 end

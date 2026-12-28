@@ -48,7 +48,7 @@ theorem wp_backupClient [GoGlobalContext] [GoLocalContext] [go.Semantics]
   obtain ⟨hi, hv, -, hdir, hout, hem, hb, hp, habs⟩ := snapshotClientState_start
   obtain ⟨hbef, -⟩ := snapshotClientState_before
   obtain ⟨ha, he, hu, hip, hlen, hnz, hctx⟩ := backupConfig
-  obtain ⟨hpath, hfits, hsnap, hparent, htouch, hwd, hwt, hshort, htmp, htt, hts, hpf⟩ := backupPaths
+  obtain ⟨hpath, hfits, hsnap, hparent, htouch, hwd, hwt, hshort, htmp, htt, hts, hpf⟩ := backupPathsAt go!"/work" (by decide)
   have hclean : FsNoErr := by
     obtain ⟨S, hi, hp, hn, hm⟩ := etcdFsNoErr.ok
     exact ⟨S, hi, hn, hm, hp⟩
