@@ -817,10 +817,10 @@ noncomputable def newListener.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "opts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType ListenerOption.ty)))) (Var "opts"))
   (Let "scheme" (App (Val (GoInstruction (GoAlloc go.string))) (Var "scheme"))
   (Let "addr" (App (Val (GoInstruction (GoAlloc go.string))) (Var "addr"))
-  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ListenerOption.ty)))) (Var "opts"))
   (App (App (Val (GoInstruction (FuncResolve newListenOpts []))) (Val #())) (Var "$a0")))
   (Let "lnOpts" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ListenerOptions.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType ListenerOptions.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -999,8 +999,6 @@ noncomputable def newListener.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "ln") (Var "$r0")))))))))))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType ListenerOptions.ty)))) (Pair (Var "lnOpts") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme")) (Val #(go!"unix")))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme")) (Val #(go!"unixs"))))))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
   (App (App (Val (GoInstruction (FuncResolve NewUnixListener []))) (Val #())) (Var "$a0")))
@@ -1008,6 +1006,16 @@ noncomputable def newListener.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
   (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "ln" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType rwTimeoutListener.ty) _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoAlloc rwTimeoutListener.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "ln"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"readTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"writeTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))))
+  (App (Val (GoInstruction (CompositeLiteral rwTimeoutListener.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Listener")) (ElementExpression _root_.Perennial.net.Listener.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"readTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"writeTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v2")))])))))))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -1015,12 +1023,31 @@ noncomputable def newListener.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ListenerOptions.ty) go!"IsTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))) (Val #()))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "ln"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (Val #()))))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "ln") (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType ListenerOptions.ty)))) (Pair (Var "lnOpts") (Var "$r0")))))))))))
   (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: listener.go:102:6 -/
+/-- go: listener.go:110:6 -/
 noncomputable def newKeepAliveListener.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cfg"
   (Lam "addr"
@@ -1090,7 +1117,7 @@ noncomputable def newKeepAliveListener.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "ln") (Var "$r0")))))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: listener.go:118:6 -/
+/-- go: listener.go:126:6 -/
 noncomputable def wrapTLS.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "scheme"
   (Lam "tlsinfo"
@@ -1152,7 +1179,7 @@ noncomputable def wrapTLS.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: listener.go:128:6 -/
+/-- go: listener.go:136:6 -/
 noncomputable def newListenConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "sopts"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.ListenConfig.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.ListenConfig.ty))) (Val #())))
@@ -1188,7 +1215,7 @@ noncomputable def newListenConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.ListenConfig.ty))) (Pair (Var "lc") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.net.ListenConfig.ty))) (Var "$res0")))))
 
-/-- go: listener.go:216:21 -/
+/-- go: listener.go:224:21 -/
 noncomputable def TLSInfo.Empty.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "info"
   (Lam BAnon
@@ -1206,7 +1233,7 @@ noncomputable def TLSInfo.Empty.impl [GooseExts] [GoGlobalContext] : val :=
 /-- IsClosedConnError returns true if the error is from closing listener, cmux.
     copied from golang.org/x/net/http2/http2.go
 
-    go: listener.go:617:6 -/
+    go: listener.go:625:6 -/
 noncomputable def IsClosedConnError.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
