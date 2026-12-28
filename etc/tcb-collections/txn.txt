@@ -12,7 +12,6 @@ axiom prometheus.histogram.Observe.implOk 8873696383730110657
 axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom txnRequestStringer.String.implOk 1764667827240175163
 axiom zap.Stack.implOk 2905345365510728914
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
@@ -31,13 +30,9 @@ opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogram.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogramVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observe.impl
-opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftStringer.String.impl
-opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
-opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.String.impl
 opaque Perennial.go_opentelemetry_io.otel.trace.noop.Tracer.Start.impl
 opaque Perennial.go_uber_org.zap.Stack.impl

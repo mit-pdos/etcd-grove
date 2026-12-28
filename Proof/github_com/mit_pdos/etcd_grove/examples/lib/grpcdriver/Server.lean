@@ -6,7 +6,7 @@
 empty map and no ids: `isDrvServer`) is registered with `Driver_ServiceDesc` (`svc.drvDescs`);
 `net.Listen` at `drvAddr` gives an open listener (`drv_listen`); `Serve` takes the right to serve the
 table (`grpcServeTok`'s first form): the registrations serve it (`drv_serves`), their names are
-distinct (`drv_nodup`), and every reply is bounded (`drvSvc_repliesBounded`).
+distinct (`drv_nodup`), and every reply is bounded (`drv_unaryBound`, `drv_streamBound`).
 -/
 module
 
@@ -132,7 +132,7 @@ theorem Server.wp_proof
     · iapply grpcServeTok_at
       unfold grpcServeTokAt
       iexists ⟨[], [], [] ++ descRegs drvSvcName mds (interface.mkOk (go.GoType.PointerType server.ty) #sptr),
-        [] ++ descSRegs drvSvcName sds (interface.mkOk (go.GoType.PointerType server.ty) #sptr)⟩, [] ++ [drvSvcName]
+        [] ++ descSRegs drvSvcName sds (interface.mkOk (go.GoType.PointerType server.ty) #sptr)⟩, [] ++ [drvSvcName], true
       isplitl [Hgs]
       · iexact Hgs
       isplitl [Hlo]
@@ -142,8 +142,7 @@ theorem Server.wp_proof
         simp only [grpcSrvNodup, List.nil_append]
         exact drv_nodup _ hm hs
       isplitr
-      · iright
-        iapply drvSvc_repliesBounded
+      · ipureintro; exact Or.inr rfl
       isplitr
       · iexists hX, π, σ
         iexact Haddr

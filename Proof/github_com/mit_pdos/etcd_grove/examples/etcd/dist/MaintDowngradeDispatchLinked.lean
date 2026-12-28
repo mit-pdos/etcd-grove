@@ -99,8 +99,8 @@ every dispatch of this name. Downgrade allows refusal. -/
 theorem downgradeServed_of_run
     (p : Loc) (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (q pw ql pc pa : Loc) (hregs : v3rpc.serverRegsOk q pw ql pc pa p regs sregs)
-    (hReq : grpcReqModelOf GF etcdserverpb.DowngradeRequest.ty = some pbDowngradeRequestT)
-    (hRep : grpcRepModelOf GF etcdserverpb.DowngradeResponse.ty = some pbDowngradeResponseT) :
+    (hReq : grpcReqOk (pbDowngradeRequestT (GF := GF)))
+    (hRep : grpcRepOk (pbDowngradeResponseT (GF := GF))) :
     downgradeRun (GF := GF) p ics ⊢
       grpcServesEnt ics sics regs sregs go!"/etcdserverpb.Maintenance/Downgrade"
         (.unary ⟨downgradeReqWire, downgradeRespWire, downgradeWireSpec, false⟩) := by
@@ -124,7 +124,7 @@ theorem downgradeServed_of_run
   obtain ⟨rfl, rfl⟩ := grpc_regs_unique regs sregs _ _ mh _ srv hnd hmem hin
   iexists pbDowngradeRequestT, pbDowngradeResponseT, downgradeWireSpec, false
   isplitr
-  · ipureintro; exact ⟨hReq, hRep, rfl⟩
+  · ipureintro; exact ⟨hReq, hRep, rfl, nofun⟩
   rw [ite_eq_right (by decide : ¬ false = true)]
   simp only [pbDowngradeRequestT, pbDowngradeResponseT]
   iunfold downgradeRun at Hrun
@@ -160,7 +160,7 @@ theorem downgrade_served_at [HasExt reflectExt] [ErrorStringLeaf] [ExtSemantics 
     [$Hp $Hreq $Hread $Hm $Hver]
   ispecialize Him $$ %v3rpc.learnerReqOk
   iapply downgradeServed_of_run pm _ sics regs sregs q pw ql pc pa hregs
-    pbDowngradeRequestT_reg pbDowngradeResponseT_reg
+    pbDowngradeRequestT_ok pbDowngradeResponseT_ok
   iapply downgradeRun_of_handler etcdserverpb._Maintenance_Downgrade_Handler.wp_proof
     ρ.rd C.A C.E hrev s pm il im iu HL
   iframe #

@@ -4,6 +4,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvWatch
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchStreamU
 
 @[expose] public section
 
@@ -48,7 +49,7 @@ abbrev watchGRPCStream.openWatchClient.spec : Prop :=
           (cd' : context.ContextDesc (IProp GF)),
         -- (SW1, R2) at the member and the metadata each response tells
         v3rpc.cliWatchStreamIs ws γs (watchUpW V) (watchMdW V om) Dn cd' ∗
-        cliSendTok (Req := v3rpc.pbWatchRequest) γs [] ∗
+        cliSendTok (Req := v3rpc.pbWatchRequestU) γs [] ∗
         cliRecvTok (Rep := v3rpc.pbWatchResponse) γs [] ∗
         □ (∀ a md, watchMdW V om a md -∗
           watchSpecW V a md γs (Dn a md))) ∨

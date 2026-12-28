@@ -217,7 +217,13 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   "NewLoggableTxnRequest",
   # (2026-12-28) the generated String()s, `protoimpl.X.MessageStringOf(x)`, whose model calls the message's
   # text method (`PbModelText`, pbtext_gen.go: etc/goose.py's pbtext_roots)
-  "RangeRequest.String", "AlarmMember.String"]
+  "RangeRequest.String", "AlarmMember.String", "RequestHeader.String", "InternalRaftRequest.String",
+  "RequestOp.String", "Compare.String",
+  # and raft_internal_stringer.go, which redacts values in what the server logs of a request: the two
+  # redacted messages' String() is golang/protobuf's `CompactTextString`, whose model calls `PbModelCompactText`
+  "InternalRaftStringer.String", "txnRequestStringer.String", "requestOpStringer", "requestOpStringer.String",
+  "newLoggableRequestOp", "loggableValueCompare", "loggableValueCompare.String", "newLoggableValueCompare",
+  "loggablePutRequest", "loggablePutRequest.String", "NewLoggablePutRequest"]
 imports = ["!*", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/membershippb",
   "go.etcd.io/etcd/api/v3/authpb",
   "google.golang.org/protobuf/runtime/protoimpl", "google.golang.org/grpc", "context",
@@ -225,6 +231,8 @@ imports = ["!*", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/member
   "models.lab/pbcodec", "sync/atomic",
   # (2026-12-28) what the text methods call
   "models.lab/pbtext",
+  # and raft_internal_stringer.go
+  "fmt", "strings", "github.com/golang/protobuf/proto",
   # (#85) what the JSONModel* methods call
   "models.lab/jsoncodec"]
 
@@ -235,17 +243,7 @@ imports = ["!*", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/member
 # `AlarmType_name` (translated), else `strconv.Itoa`, as protobuf-go's `EnumStringOf` (the model's
 # docstring says why that is Go's); until then names-only, the trust-boundary axiom
 # `etcdserverpb.AlarmType.String.wp_proof`
-# (#94 batch S, helper ctx, 2026-12-16) `txnRequestStringer.String` trusted: an `opaque` body
-# (TrustedCode/go_etcd_io/etcd/api/v3/etcdserverpb.lean), the same in every semantics instance, to which the
-# `Assumptions` pin the table entry; the one claim made about it is its trust-boundary axiom
-# `txnRequestStringer.String.implOk`, with a model witness (notes/axiom-review/pinN8-small.md;
-# Proof/go_etcd_io/etcd/api/v3/etcdserverpb/NewLoggableTxnRequest.lean)
-# (2026-12-28) `InternalRaftStringer.String` trusted the same way (an `opaque` body, the claim
-# `InternalRaftStringer.String.implOk` with a model witness,
-# Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftStringer__String.lean): the server's warnings
-# `txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest`, translated, format the request with it. Until then names-only.
-trusted = ["init.0", "init.1", "init.2", "AlarmType.String",
-  "txnRequestStringer.String", "InternalRaftStringer.String"]
+trusted = ["init.0", "init.1", "init.2", "AlarmType.String"]
 translate_types = true
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---

@@ -85,7 +85,7 @@ theorem wp_newClientQ : newClient.remoteSpec (GF := GF) (hG := hG) :=
 
 theorem wp_retryAlarmQ : retryMaintenanceClient.Alarm.spec (GF := GF) (hG := hG) :=
   retryMaintenanceClient.Alarm.wp_proof client.v3.wp_withRepeatablePolicy
-    (maintenanceClient.Alarm.wp_proof pbAlarmRequestT_reg pbAlarmResponseT_reg
+    (maintenanceClient.Alarm.wp_proof pbAlarmRequestT_ok pbAlarmResponseT_ok
       client.grpc.wp_StaticMethod client.grpc.ClientConn.wp_Invoke)
 
 open Iris.ProofMode in
@@ -100,7 +100,7 @@ theorem wp_DefragmentQ (γ : KVNames) :
   icases Hmem with ⟨%H, #Hsvc⟩
   iapply (maintenance.Defragment.wp_proof (fun ep => maintService γ H ep) H γ (fun _ => .rfl)
     (retryMaintenanceClient.Defragment.wp_proof
-      (maintenanceClient.Defragment.wp_proof pbDefragmentRequestT_reg pbDefragmentResponseT_reg
+      (maintenanceClient.Defragment.wp_proof pbDefragmentRequestT_ok pbDefragmentResponseT_ok
         client.grpc.wp_StaticMethod client.grpc.ClientConn.wp_Invoke))
     client.v3.wp_ContextError grpc.ClientConn.wp_Close mp ep ctx cd) $$ [Hlt] HΦ
   iunfold maintenanceReceiver

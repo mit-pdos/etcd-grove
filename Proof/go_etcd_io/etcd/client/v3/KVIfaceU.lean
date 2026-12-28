@@ -1,7 +1,7 @@
 /-
 **`KVIface.lean`'s laws, proved for the KV models restated over protobuf's instances** (#81 step S-B, helper
 s8k, 2026-12-05): the same statements over `pbPutRequestU`, `pbRangeRequestU`, `pbDeleteRangeRequestU`,
-`pbCompactionRequestU` (`KVRequestCodec.lean`), `pbPutResponseU`, `pbDeleteRangeResponseU`,
+`pbCompactionRequestU` (`KVRequestCodec.lean`), `pbDeleteRangeResponseU`,
 `pbCompactionResponseU` (`KVRespCodec.lean`) and `pbRangeResponseU` (`RangeRespCodec.lean`). At the switch
 these proofs replace `KVIface.lean`'s (the `U` suffixes dropped). No proof here unfolds an old model's text:
 
@@ -71,18 +71,6 @@ theorem pbPutRequestU_send_own (inp : Loc) (o : OpFull) :
   iintro ⟨%c, Hc, -⟩
   ihave H := putReqOwnC_any inp c $$ Hc
   iunfold putReqAny at H
-  iexact H
-
-theorem pbPutResponseU_blank_intro (l : Loc) :
-    l ↦ (zero_val etcdserverpb.PutResponse) ⊢ (pbPutResponseU (GF := GF)).blank l := .rfl
-
-theorem pbPutResponseU_recv_view (l : Loc) (m : PutRespM) :
-    (pbPutResponseU (GF := GF)).recv l m ∗ (pbPutResponseU (GF := GF)).recvOwn l m ⊢
-      |={⊤}=> putRespMsg l m := by
-  simp only [pbPutResponseU]
-  iintro ⟨H, -⟩
-  imodintro
-  iapply (putRespMsgU_msg l m)
   iexact H
 
 /-! ## `Range` -/

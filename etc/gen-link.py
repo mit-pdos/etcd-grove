@@ -943,8 +943,13 @@ EXTRA_IMPORTS["--k8s-etcd3"] = EXTRA_IMPORTS.get("--k8s-etcd3", []) + [
     "Proof.encoding.json.Results", "Net.Proof.models_lab.jsoncodec.Linked"]
 # (m1-adv, 2026-12-11) `netutil.stringsToURLs`' `url.Parse` (`=_root_.Perennial.net.url.Parse.wp`)
 EXTRA_IMPORTS["--server"] += ["Proof.net.url.Results"]
+for _k in ["--server", "--embed", "--deployment"]:
+    EXTRA_IMPORTS[_k] += ["Proof.net.http.URLStringPlainLinked"]
 # (2026-12-28) the protobuf model's text encoder, which the generated `PbModelText` methods call (`=` callees)
 EXTRA_IMPORTS["--server"] += ["Net.Proof.models_lab.pbtext.Linked"]
+# and the text methods of etcd's messages, linked (the stringers the expensive-request warnings log through)
+for _m in ["--txn", "--apply"]:
+    EXTRA_IMPORTS[_m] += ["Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbText.Linked"]
 # (axioms, 2026-12-28) `redactToken`'s `=` callee
 EXTRA_IMPORTS["--server"] += ["Proof.encoding.hex.Link"]
 # (2026-12-28) `netutil.normalizeHost`'s `strings.Trim`, `net.ParseIP`, `IP.To4` and `IP.String`
@@ -1056,6 +1061,8 @@ EXTRA_IMPORTS["--authkv"] += ["Proof.github_com.mit_pdos.etcd_grove.examples.lib
                               # trust-boundary spec, Perennial's `context.WithValue` and `sync/atomic` (`=` callees)
                               "Proof.strings.ToLower", "Perennial.Proof.context.Results",
                               "Perennial.Proof.sync.atomic.Link"]
+# The generated `kVClient.Put` takes that its two message models are protobuf's codec (K-a2)
+EXTRA_IMPORTS.setdefault("--client", []).append("Proof.go_etcd_io.etcd.client.v3.MsgCodecLinked")
 # (#81, freeze at birth, 2026-12-05) `cloneCompare`'s proof over `proto.ClonePb` and `Compare`'s proved
 # `PbCodecOk` (`=pbCmpC_codecOk_linked`), in every mode that links it
 for _m in ("--client", "--k8s", "--k8s-etcd3", "--authkv", "--leasing", "--concurrency", "--recipes",

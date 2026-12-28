@@ -168,6 +168,37 @@ theorem iuOf_at (peers clients : List GoString)
     (List.mem_of_getElem? (show (membersOf peers clients)[j]? =
       some (⟨nameOf j, p, clients.getD j go!""⟩ : GMember) by simp [mOf_getElem?, h]))
 
+/-- Some map has exactly the keys `l`. -/
+private theorem exists_map_keys (l : List GoString) :
+    ∃ M : GMap GoString GoSlice, ∀ n, (M.lookup n).isSome ↔ n ∈ l := by
+  induction l with
+  | nil => exact ⟨∅, fun n => by simp⟩
+  | cons a l ih =>
+    obtain ⟨M, h⟩ := ih
+    refine ⟨<[a := slice.nil]> M, fun n => ?_⟩
+    have e := GMap.lookup_insert_is_Some M a n slice.nil
+    rw [e, List.mem_cons]
+    have hn := h n
+    by_cases han : a = n
+    · exact ⟨fun _ => Or.inl han.symm, fun _ => Or.inl han⟩
+    · constructor
+      · rintro (h1 | ⟨-, h1⟩)
+        · exact absurd h1 han
+        · exact Or.inr (hn.1 h1)
+      · rintro (h1 | h1)
+        · exact absurd h1.symm han
+        · exact Or.inr ⟨han, hn.2 h1⟩
+
+/-- `BootGoK`, which the statement assumes, bounds the members: at most `typed.maxMembers` peers. -/
+theorem peers_le_maxMembers (peers clients : List GoString) (ps : List w64) (ctxs : List (List w8))
+    (Hbgo : BootGoK peers clients ps ctxs) (m : GMember) (id : w64)
+    (h : (m, id) ∈ (membersOf peers clients).zip (idsOf peers)) : ps.length ≤ etcd_dist.typed.maxMembers := by
+  obtain ⟨M, hM⟩ := exists_map_keys ((membersOf peers clients).map (·.Name'))
+  obtain ⟨-, hps, -, -, -, -, -, -, -, hsz, -⟩ :=
+    (Hbgo m id h).2 ⟨[httpURL m.Peer'], [httpURL m.Client'], M, iuOf (membersOf peers clients)⟩ ⟨rfl, rfl, hM, rfl⟩
+  rw [← hps, bootGo.ps, bootGo.members, List.length_map, List.length_mergeSort, List.length_map]
+  rwa [GMap.size_eq_dom_list_length] at hsz
+
 end pure
 
 /-! ## Every peer's address fact, from the start's share -/
@@ -306,7 +337,8 @@ theorem Member.wp_proof
   have Hbc : rafthttp.bootCfg (etcd_putgetN.dirN (membersOf peers clients) (idsOf peers)) ps :=
     rafthttp.bootCfg_of_le _ ps
       (fun f => by rw [etcd_putgetN.dirN_ne_nil _ _ Hmlen Hidnd, Hblf.perm.mem_iff])
-      (by rw [Hblf.perm.length_eq]; unfold peersMax; omega)
+      (Nat.le_trans (peers_le_maxMembers peers clients ps ctxs Hbgo _ _ (zip_mem_of hmi hidi))
+        (by unfold peersMax etcd_dist.typed.maxMembers; decide))
   have hblen : boot.length = (idsOf peers).length := by rw [Hblf.boot.1, Hblf.perm.length_eq]
   have Hbl : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen]; omega

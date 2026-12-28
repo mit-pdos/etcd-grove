@@ -30,9 +30,9 @@ abbrev lessor.sendKeepAliveLoop.spec : Prop :=
     (Up : Nat → KaReqM → IProp GF) (Md : GoString → GrpcMd → IProp GF)
     (Dn : GoString → GrpcMd → Nat → (w64 × w64) → IProp GF) (cd : context.ContextDesc (IProp GF)) (L : List KaReqM),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (lessorAt l addr ∗
-      cliBidiStreamIs st γ pbLeaseKeepAliveRequest pbLeaseKeepAliveResponse
+      cliBidiStreamIs st γ pbLeaseKeepAliveRequestU pbLeaseKeepAliveResponse
         Up Md Dn cd clientRes ∗ kaUpZero Up ∗
-      cliSendTok (Req := pbLeaseKeepAliveRequest) γ L) }}
+      cliSendTok (Req := pbLeaseKeepAliveRequestU) γ L) }}
     (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"sendKeepAliveLoop")) (Val #st))
   {{ RET #(); levelTok 0 ∗ (True) }}
 

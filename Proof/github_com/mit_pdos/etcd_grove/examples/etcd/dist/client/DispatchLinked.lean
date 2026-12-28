@@ -118,7 +118,7 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         (by
           intro π Γ H ha eps addrs loops rounds hV htb hne hok
           iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ
-          iapply (wp_RunMoveLeader (fun _ a => iprop(⌜statusNoDowngrade a⌝)) pbStatusRequestT_reg pbStatusResponseT_reg eps addrs loops rounds hV htb hne hok)
+          iapply (wp_RunMoveLeader (fun _ a => iprop(⌜statusNoDowngrade a⌝)) pbStatusRequestT_ok pbStatusResponseT_ok eps addrs loops rounds hV htb hne hok)
             $$ [$Hpkg $Hlt $Heps] HΦ
           iapply (BigSepL.bigSepL_mono (fun {_ ep} _ => ?_)) $$ Hmembers
           iintro ⟨-, %mid, %fl, #Ha⟩
@@ -132,7 +132,7 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         (by
           intro π Γ H ha eps addrs rounds hV htb hne hok
           iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ
-          iapply (wp_RunDowngrade pbStatusRequestT_reg pbStatusResponseT_reg eps addrs rounds hV htb hne hok)
+          iapply (wp_RunDowngrade pbStatusRequestT_ok pbStatusResponseT_ok eps addrs rounds hV htb hne hok)
             $$ [$Hpkg $Hlt $Heps] HΦ
           iapply (BigSepL.bigSepL_mono (fun {_ ep} _ => ?_)) $$ Hmembers
           iintro ⟨-, %mid, %fl, #Ha⟩

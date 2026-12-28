@@ -5,12 +5,7 @@ The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmMember__PbModelTextF
 module
 
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember__PbModelTextFields
-public import Net.Proof.models_lab.pbtext.WireLemmas
-public import Net.Spec.models_lab.pbtext.Encoder__WriteName
-public import Net.Spec.models_lab.pbtext.Encoder__WriteInt
-public import Net.Spec.models_lab.pbtext.Encoder__WriteUint
-public import Net.Spec.models_lab.pbtext.Encoder__WriteLiteral
-public import Net.Spec.models_lab.pbtext.Encoder__WriteUnknown
+public import Net.Proof.models_lab.pbtext.AnySpecs
 
 @[expose] public section
 
@@ -39,6 +34,11 @@ theorem AlarmMember.PbModelTextFields.wp_proof
     (wp_WriteLiteral : models_lab.pbtext.Encoder.WriteLiteral.spec (GF := GF) (hG := hG))
     (wp_WriteUnknown : models_lab.pbtext.Encoder.WriteUnknown.spec (GF := GF) (hG := hG)) :
     AlarmMember.PbModelTextFields.spec (GF := GF) (hG := hG) := by
+  have wp_WriteName := models_lab.pbtext.Encoder.WriteName.any wp_WriteName
+  have wp_WriteInt := models_lab.pbtext.Encoder.WriteInt.any wp_WriteInt
+  have wp_WriteUint := models_lab.pbtext.Encoder.WriteUint.any wp_WriteUint
+  have wp_WriteLiteral := models_lab.pbtext.Encoder.WriteLiteral.any wp_WriteLiteral
+  have wp_WriteUnknown := models_lab.pbtext.Encoder.WriteUnknown.any wp_WriteUnknown
   intro l e
   wp_start as ⟨#Hro, He⟩
   iunfold AlarmMember.textRo at Hro

@@ -114,7 +114,14 @@ theorem kv.GetStream.wp_proof
       isplitr
       · ipureintro; exact Hsc
       isplitl [Hr]
-      · simp only [v3rpc.pbRangeRequestS, pbRangeRequest]
+      · simp only [v3rpc.pbRangeRequestS, pbRangeRequestU]
+        iapply (rangeReq_send_sendU r (rangeWireOf (opGetModel key opts)))
+        isplitl [Hr]
+        rotate_left
+        · ipureintro
+          show opWireLen _ < grpcMsgMax
+          rw [← Hreq]; exact Hsz.range_lt req
+        simp only [pbRangeRequest]
         iexists req, (opGetModel key opts).key, (opGetModel key opts).base.rangeEnd
         iframe Hr Hk He
         ipureintro; exact ⟨Hreq.symm, Hunk⟩

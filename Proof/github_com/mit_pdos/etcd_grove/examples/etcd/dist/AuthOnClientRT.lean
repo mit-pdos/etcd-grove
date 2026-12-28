@@ -39,7 +39,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `Range`'s entry is monotone in its reply. -/
 theorem etcdRangeSpecVOn_mono (Γ : DistView) (mid : w64) :
-    postMonoMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (etcdRangeSpecVOn (GF := GF) Γ mid) := by
+    postMonoMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) (etcdRangeSpecVOn (GF := GF) Γ mid) := by
   intro md o Φ Φ' Ψe
   unfold etcdRangeSpecVOn
   iintro ⟨⟨%Q, %L₀, HL, #HΨ, Hu, Hk⟩, #Hw⟩

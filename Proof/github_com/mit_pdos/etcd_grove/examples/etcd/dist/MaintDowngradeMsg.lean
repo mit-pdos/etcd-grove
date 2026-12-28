@@ -16,6 +16,8 @@ namespace etcd_dist
 
 open Iris Iris.BI Iris.ProofMode Net EtcdPb go_etcd_io.etcd.api.v3
 
+-- (the messages' countability and wire models are in `MaintWire`, whose Maintenance table serves Downgrade)
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
@@ -185,8 +187,14 @@ theorem pbDowngradeResponseT_repSat : (pbDowngradeResponseT (GF := GF)).RepSat :
 axiom pbDowngradeRequestT_reg :
     grpcReqModelOf GF etcdserverpb.DowngradeRequest.ty = some (pbDowngradeRequestT (GF := GF))
 
+/-- `pbDowngradeRequestT` may be used (registered). -/
+theorem pbDowngradeRequestT_ok : grpcReqOk (pbDowngradeRequestT (GF := GF)) := .of_reg rfl pbDowngradeRequestT_reg
+
 axiom pbDowngradeResponseT_reg :
     grpcRepModelOf GF etcdserverpb.DowngradeResponse.ty = some (pbDowngradeResponseT (GF := GF))
+
+/-- `pbDowngradeResponseT` may be used (registered). -/
+theorem pbDowngradeResponseT_ok : grpcRepOk (pbDowngradeResponseT (GF := GF)) := .of_reg rfl pbDowngradeResponseT_reg
 
 end sat
 

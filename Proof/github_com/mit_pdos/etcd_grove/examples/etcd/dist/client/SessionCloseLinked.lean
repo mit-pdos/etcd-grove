@@ -35,7 +35,7 @@ theorem revokeTable_of_revocable (Γ : DistView) (ha : Γ.auth = false) (hl : Γ
   intro mid
   unfold etcdSvc etcdKvSvc etcdKvSvcW etcdLeaseSvc
   simp (config := { decide := true }) [ha, hl]
-  exact ⟨⟨rfl, rfl, HEq.rfl, HEq.rfl⟩, ⟨rfl, rfl, HEq.rfl, HEq.rfl⟩, HEq.rfl⟩
+  exact ⟨⟨rfl, rfl, HEq.rfl, HEq.rfl, HEq.rfl⟩, ⟨rfl, rfl, HEq.rfl, HEq.rfl, HEq.rfl⟩, HEq.rfl⟩
 
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 

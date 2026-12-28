@@ -39,9 +39,9 @@ zap_Logger__Info: zap_Logger__check zapcore_CheckedEntry__Write
 zap_Logger__Panic: pool_Pool__Get
 zap_String:
 zap_Stringer:
-# (2026-12-28) proved over the stringer's `String` (the trust boundary); `isNil`,
+# (2026-12-28) proved over the stringer's `String`, proved too; `isNil`,
 # `warnOfExpensiveGenericRequest`, `Duration` linked in txn's Link
-etcdserverpb_InternalRaftStringer__String:
+etcdserverpb_InternalRaftStringer__String: =EtcdGrove.RequestHeader.String.wp =EtcdGrove.InternalRaftRequest.String.wp =EtcdGrove.NewLoggablePutRequest.wp =EtcdGrove.loggablePutRequest.String.wp =EtcdGrove.txnRequestStringer.String.wp =_root_.Perennial.fmt.wp_Sprintf
 zap_Error: @
 zap_Duration: @
 txn_isNil: @

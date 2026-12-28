@@ -25,10 +25,10 @@ variable [package_sem' : models_lab.pbtext.Assumptions]
 
 /-- See the file header. -/
 abbrev Encoder.WriteUint.spec : Prop :=
-  ∀ (e : Loc) (n : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.models_lab.pbtext ∗ ownEncoder e }}
-    (App (Val (e @!! go.GoType.PointerType models_lab.pbtext.Encoder.ty @!! go!"WriteUint")) (Val #n))
-  {{ RET #(); ownEncoder e }}
+  ∀ (e : Loc) (n : Nat) (v : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.models_lab.pbtext ∗ ownEncoderN e n }}
+    (App (Val (e @!! go.GoType.PointerType models_lab.pbtext.Encoder.ty @!! go!"WriteUint")) (Val #v))
+  {{ RET #(); ownEncoderN e (n + 22) }}
 
 end spec
 

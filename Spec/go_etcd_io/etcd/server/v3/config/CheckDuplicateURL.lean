@@ -29,6 +29,7 @@ variable [sem : go.Semantics]
 /-- **`CheckDuplicateURL(m)`** of a URLs map (read-only, with its URL slices): some boolean. -/
 abbrev config.CheckDuplicateURL.spec : Prop :=
   ∀ (mp : Loc) (m : GMap GoString GoSlice) (urls : GoString → List _root_.Perennial.net.url.URL),
+  (∀ k, (m.lookup k).isSome → ∀ u ∈ urls k, http.urlRootPlain u) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config ∗ mp ↦$□ m ∗ [∗map] k ↦ sl ∈ m, sl ↦*□ urls k }}
     (App (Val (@! go_etcd_io.etcd.server.v3.config.CheckDuplicateURL)) (Val #mp))
   {{ (b : Bool), RET #b; True }}

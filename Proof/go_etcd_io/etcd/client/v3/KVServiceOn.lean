@@ -221,12 +221,12 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 is `etcdRangeSpecOnW`, over the models alone, what a service table holds; this is its form at the
 message types). -/
 def etcdRangeSpecOn (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse :=
+    GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse :=
   etcdRangeSpecOnW T E γr cid mid
 
 /-- `etcdRangeSpecOnWhyW` at the messages' models. -/
 def etcdRangeSpecOnWhy (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse :=
+    GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse :=
   etcdRangeSpecOnWhyW T E γr cid mid
 
 -- (kvscw P4, #84) The nested transactions' puts (`opPutKeys`, `opsPutKeys`) moved to
@@ -554,7 +554,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 `etcdRangeSpecMW`, over the models alone, what a service table holds; this is its form at the
 message types). -/
 def etcdRangeSpecM (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse :=
+    GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse :=
   etcdRangeSpecMW on T E γr cid mid
 
 end defs

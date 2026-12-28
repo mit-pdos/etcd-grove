@@ -23,6 +23,7 @@ The hypotheses left:
 -/
 module
 
+public import Proof.net.http.URLStringPlainLinked
 public import Proof.go_etcd_io.etcd.pkg.v3.osutil.RegisterInterruptHandler
 public import Proof.go_etcd_io.etcd.pkg.v3.osutil.Exit
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.AfterStart
@@ -128,7 +129,7 @@ theorem embed.configureClientListeners.wp_linked [package_sem : _root_.Perennial
   embed.configureClientListeners.wp_proof embed.Config.ClientSelfCert.wp_proof runtime.FDLimit.lawBound_holds embed_config.embed.wp_updateCipherSuites embed_config.embed.wp_updateMinMaxVersions
     embed_config.embed.wp_resolveURL (embed.newServeCtx.wp_proof context.WithCancelBackground.wp_proof) transport.TLSInfo.wp_Empty
     transport.wp_NewListenerWithOpts transport.wp_WithSocketOpts transport.wp_WithSkipTLSInfoCheck transport.wp_LimitListener
-    flags.zap.Logger.wp_Warn flags.zap.Logger.wp_Fatal http.URLStringAny_ok flags.zap.wp_String zap.Uint64.wp_proof zap.Int'.wp_proof
+    flags.zap.Logger.wp_Warn flags.zap.Logger.wp_Fatal http.wp_URLStringPlain flags.zap.wp_String zap.Uint64.wp_proof zap.Int'.wp_proof
 
 /-- **`configureClientListeners` keeps what comes with its URL**: `X` goes to the listener, or nowhere if there is none. -/
 theorem embed.configureClientListeners.law_frame [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Assumptions]
@@ -166,7 +167,7 @@ theorem embed.configurePeerListeners.wp_linked [package_sem : _root_.Perennial.g
     embed.configurePeerListeners.spec (GF := GF) (hG := hG) :=
   embed.configurePeerListeners.wp_proof embed.Config.PeerSelfCert.wp_proof embed_config.embed.wp_updateCipherSuites embed_config.embed.wp_updateMinMaxVersions
     transport.TLSInfo.wp_Empty (fun π => transport.wp_NewListenerWithOpts (π := π)) transport.wp_WithTLSInfo transport.wp_WithSocketOpts
-    transport.wp_WithTimeout flags.zap.Logger.wp_Warn embed_config.zap.Logger.wp_Error http.URLStringAny_ok embed_config.zap.wp_Error flags.zap.wp_String
+    transport.wp_WithTimeout flags.zap.Logger.wp_Warn embed_config.zap.Logger.wp_Error http.wp_URLStringPlain embed_config.zap.wp_Error flags.zap.wp_String
 
 /-- **`(e *Etcd).servePeers()`**, over the member's peer handler. -/
 theorem embed.Etcd.servePeers.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Assumptions]
@@ -186,7 +187,7 @@ theorem embed.print.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etcd.se
     _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join _root_.Perennial.fmt.wp_Sprintf
     embed_config.embed.Config.wp_getAdvertisePeerURLs embed_config.embed.Config.wp_getListenPeerURLs
     embed_config.embed.Config.wp_getAdvertiseClientURLs embed_config.embed.Config.wp_getListenClientURLs embed_config.embed.Config.wp_getMetricsURLs
-    (types.URLsMap.String.wp_proof http.URLStringAny_ok _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings
+    (types.URLsMap.String.wp_proof http.wp_URLStringPlain _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings
       _root_.Perennial.strings.wp_Join)
     (types.URLsMap.String.wp_proofNil _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join)
     embed_config.featuregate.featureGate.wp_String (config.ServerConfig.MemberDir.wp_proof (datadir.ToMemberDir.wp_proof (filepath.Join.wp_proof
@@ -294,7 +295,7 @@ theorem etcdmain.afterStart.wp_linked [ExtSemantics clockExt] [ClockSemOk] [HasE
     etcdmain.afterStart.law (GF := GF) (hG := hG) (fun ec stopped errc err => iprop(∃ r0 : embed.CfgRefs,
       etcdmain.startRet (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) d (errReadable (hG := hG)) W ec stopped errc err)) :=
   etcdmain.afterStart.law_holds (fun r0 => etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) d W hstart wp_HandleInterrupts wp_notifySystemd
-    (types.URLs.String.wp_proof (types.URLs.StringSlice.wp_proofP http.URLStringAny_ok))
+    (types.URLs.String.wp_proof (types.URLs.StringSlice.wp_proofP http.wp_URLStringPlain))
     (osutil.Exit.wp_proof _root_.Perennial.sync.Mutex.wp_Lock flags.os.wp_Exit) flags.os.wp_Exit strings.Contains.wp_proof
     embed_config.embed.Config.wp_InitialClusterFromName flags.zap.Logger.wp_Warn flags.zap.Logger.wp_Fatal flags.zap.wp_String zap.Strings.wp_proof
     zap.Error.wp_proof

@@ -58,7 +58,7 @@ private theorem invalidateWrite (c : GoInterfaceOk) (o : OpFull) :
 /-- The member is a regular KV service. Restrictions on the proxy's
 incoming requests do not restrict the member's other clients. -/
 structure MemberSpecs where
-  range : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse
+  range : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse
   put : GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse
   deleteRange : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse
   txn : GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse

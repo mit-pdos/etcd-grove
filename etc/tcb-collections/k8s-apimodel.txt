@@ -7,9 +7,9 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/daemonset/apimodel/Link\.lean$
-axiom appsv1.DaemonSet.DeepCopyObject.implOk 6961053184838572011
-axiom corev1.Node.DeepCopyObject.implOk 4257561288572082481
-axiom corev1.Pod.DeepCopyObject.implOk 10110486049106340034
+axiom appsv1.DaemonSet.DeepCopyObject.implOk 10580707941633029317
+axiom corev1.Node.DeepCopyObject.implOk 1648275620114920615
+axiom corev1.Pod.DeepCopyObject.implOk 18089361566401360724
 opaque Perennial.internal.poll.CopyFileRange.impl
 opaque Perennial.internal.poll.FD.SetBlocking.impl
 opaque Perennial.internal.poll.Splice.impl
@@ -22,7 +22,6 @@ opaque Perennial.k8s_io.api.core.v1.Pod.DeepCopyObject.impl
 opaque Perennial.k8s_io.api.core.v1.Resource.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.LabelSelectorAsSelector.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
-opaque Perennial.k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl

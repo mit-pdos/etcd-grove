@@ -134,6 +134,7 @@ public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChanResults
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WarnLendLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbText.Linked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Link
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Link
@@ -311,9 +312,9 @@ theorem errors.wp_Is :
     EtcdGrove.errors.Is.spec (GF := GF) (hG := hG) :=
   EtcdGrove.errors.Is.wp_proof
 
-theorem InternalRaftStringer.wp_String :
+theorem InternalRaftStringer.wp_String [HasExt reflectExt] :
     EtcdGrove.InternalRaftStringer.String.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.InternalRaftStringer.String.wp_proof
+  EtcdGrove.InternalRaftStringer.String.wp_proof EtcdGrove.RequestHeader.String.wp EtcdGrove.InternalRaftRequest.String.wp EtcdGrove.NewLoggablePutRequest.wp EtcdGrove.loggablePutRequest.String.wp EtcdGrove.txnRequestStringer.String.wp _root_.Perennial.fmt.wp_Sprintf
 
 theorem zap.internal.pool.Pool.wp_Get :
     EtcdGrove.zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG) :=

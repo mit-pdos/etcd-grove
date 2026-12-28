@@ -3,6 +3,7 @@ The proof of `Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelText.lean`: a fre
 -/
 module
 
+public import Net.Proof.models_lab.pbtext.AnySpecs
 public import Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelText
 public import Net.Spec.models_lab.pbtext.NewEncoder
 public import Net.Spec.models_lab.pbtext.Encoder__String
@@ -51,10 +52,11 @@ theorem raftpb.ConfState.PbModelText.wp_proof
       simp only [decide_eq_false Hp]
       wp_auto
       wp_apply wp_NewEncoder as %e He
+      ihave He := models_lab.pbtext.ownEncoder_intro e 0 $$ He
       try wp_auto
       wp_apply wp_PbModelTextFields $$ [$Hcs $He] as ⟨Hcs, He⟩
       try wp_auto
-      wp_apply wp_String $$ [$He] as %s -
+      wp_apply (models_lab.pbtext.Encoder.String.any wp_String) $$ [$He] as %s -
       try wp_auto
       iapply HΦ
       first

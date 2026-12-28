@@ -245,6 +245,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   jdecMember_HashKVResponse_unfold : FuncUnfold jdecMember_HashKVResponse [] jdecMember_HashKVResponse.impl
   «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
   NewLoggableTxnRequest_unfold : FuncUnfold NewLoggableTxnRequest [] NewLoggableTxnRequest.impl
+  newLoggableRequestOp_unfold : FuncUnfold newLoggableRequestOp [] newLoggableRequestOp.impl
+  newLoggableValueCompare_unfold : FuncUnfold newLoggableValueCompare [] newLoggableValueCompare.impl
+  NewLoggablePutRequest_unfold : FuncUnfold NewLoggablePutRequest [] NewLoggablePutRequest.impl
   «init.2_unfold» : FuncUnfold init.«2» [] init.«2».impl
   NewKVClient_unfold : FuncUnfold NewKVClient [] NewKVClient.impl
   RegisterKVServer_unfold : FuncUnfold RegisterKVServer [] RegisterKVServer.impl
@@ -302,6 +305,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_pbcodec_Assumption : _root_.Perennial.models_lab.pbcodec.Assumptions
   import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
   import_pbtext_Assumption : _root_.Perennial.models_lab.pbtext.Assumptions
+  import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
+  import_strings_Assumption : _root_.Perennial.strings.Assumptions
+  import_proto_Assumption : _root_.Perennial.github_com.golang.protobuf.proto.Assumptions
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_grpc_Assumption : _root_.Perennial.google_golang_org.grpc.Assumptions
 
@@ -510,6 +516,9 @@ attribute [instance] Assumptions.Metadata_instance
   Assumptions.jdecMember_HashKVResponse_unfold
   Assumptions.«init.1_unfold»
   Assumptions.NewLoggableTxnRequest_unfold
+  Assumptions.newLoggableRequestOp_unfold
+  Assumptions.newLoggableValueCompare_unfold
+  Assumptions.NewLoggablePutRequest_unfold
   Assumptions.«init.2_unfold»
   Assumptions.NewKVClient_unfold
   Assumptions.RegisterKVServer_unfold
@@ -567,6 +576,9 @@ attribute [instance] Assumptions.Metadata_instance
   Assumptions.import_pbcodec_Assumption
   Assumptions.import_atomic_Assumption
   Assumptions.import_pbtext_Assumption
+  Assumptions.import_fmt_Assumption
+  Assumptions.import_strings_Assumption
+  Assumptions.import_proto_Assumption
   Assumptions.import_context_Assumption
   Assumptions.import_grpc_Assumption
 

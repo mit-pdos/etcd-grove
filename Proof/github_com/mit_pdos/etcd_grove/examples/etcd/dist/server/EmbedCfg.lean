@@ -186,7 +186,7 @@ theorem peerURLOf_http (a : GoString) : netutil.peerURLOf (go!"http://" ++ a) = 
 
 /-- A deployment's address (`netutil.ipv4HostPort`) can be listened on (`checkBindURLs`). -/
 theorem bindURLOk_httpURL {a : GoString} (h : netutil.ipv4HostPort a) : embed.bindURLOk (httpURL a) := by
-  refine ⟨rfl, ?_⟩
+  refine ⟨urlRootPlain_httpURL_of_hostOk _ (netutil.ipv4HostPort_urlHostOk h), ?_⟩
   change ∃ h p : GoString, a = h ++ W8 58 :: p ∧ _
   unfold netutil.ipv4HostPort at h
   split at h
@@ -208,7 +208,7 @@ theorem bindURLOk_httpURL {a : GoString} (h : netutil.ipv4HostPort a) : embed.bi
 /-- ... and advertised (`checkHostURLs`). -/
 theorem hostURLOk_httpURL {a : GoString} (h : netutil.ipv4HostPort a) : embed.hostURLOk (httpURL a) := by
   obtain ⟨h0, x, p, h1, h2, h3⟩ := bindURLOk_httpURL h
-  exact ⟨h0, x, p, h1, netutil.ipv4Host_ne_nil h2, h3⟩
+  exact ⟨h0.1, x, p, h1, netutil.ipv4Host_ne_nil h2, h3⟩
 
 end pure
 

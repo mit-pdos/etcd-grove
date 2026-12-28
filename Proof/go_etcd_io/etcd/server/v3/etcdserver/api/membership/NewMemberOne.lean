@@ -37,7 +37,8 @@ theorem membership.NewMember.wp_proofOne
   wp_auto
   wp_apply (hCompute sl (membership.urlHttp p) token hfips hplain hlen) $$ [] as %id %hid
   · iframe #
-  wp_apply (hNew name sl [membership.urlHttp p] id false) $$ [] as %m %mv ⟨Hm, %hmv⟩
+  wp_apply (hNew name sl [membership.urlHttp p] id false
+    (fun u hu => by rw [List.mem_singleton.1 hu]; exact hplain)) $$ [] as %m %mv ⟨Hm, %hmv⟩
   · iframe #
   iapply HΦ
   iframe

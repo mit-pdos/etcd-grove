@@ -10,6 +10,7 @@ no registry since #37 S5), so the type adds no trust.
 -/
 module
 
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest__PbModelSize
@@ -343,6 +344,107 @@ theorem pbPutReqC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.PutRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`);
+every content marshals. -/
+theorem pbPutReqC_exactOk
+    (wp_Size : PutRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : PutRequest.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : PutRequest.PbModelAppend.spec (GF := GF) (hG := hG)) :
+    PbExactOk (pbPutReqC (GF := GF)) pbPutReqO
+      (fun c => (pbPutReqC (GF := GF)).data.marshals ((pbPutReqC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbPutReqC_ty, pbPutReqC_roC, pbPutReqO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : PutReqC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : PutReqC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold putReqOwnC at Hown
+    icases Hown with ⟨%sc, Hown⟩
+    wp_apply (wp_SizeOwned l c sc false (fun h => by cases h)) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    iapply HΦ
+    unfold putReqOwnC
+    iexists sc'
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : PutReqC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    iunfold putReqRoC at Hro
+    icases Hro with ⟨%Hl, #Hc, #Hpb, -⟩
+    iunfold putReqCells at Hc
+    icases Hc with ⟨%ks, %vs, #Hf, #Hks, #Hvs⟩
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard DFrac.discard DFrac.discard ks vs us c b bs true Hl)
+      $$ [$Hf $Hks $Hvs $HU $HUs $Hb $Hcap] as %b' ⟨-, -, -, -, -, Hb', Hcap', -⟩
+    iapply HΦ
+    iintro -
+    rw [pbEncC_pbPutReqC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : PutReqC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    iunfold putReqOwnC at Hown
+    icases Hown with ⟨%sc, Hown⟩
+    iunfold putReqOwnAt at Hown
+    icases Hown with ⟨%sv, Hl, Hv, %Hsc⟩
+    iunfold putReqOwnV at Hv
+    icases Hv with ⟨⟨%dk, Hk⟩, ⟨%dv, Hvv⟩, ⟨%du, HUs⟩, %Hvals⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hL, hP, hI, hJ, Huf⟩ := Hvals
+    rcases sv with ⟨st, ks, vs, L, P, I, J, us, S⟩
+    simp only at hL hP hI hJ Hsc
+    subst hL hP hI hJ Hsc
+    iStructNamed Hl
+    ihave Hf : putReqFields (GF := GF) l (DFrac.own 1) ks vs c $$ [Key Value Lease PrevKv IgnoreValue IgnoreLease]
+    · unfold putReqFields; iframe
+    wp_apply (wp_Append l (DFrac.own 1) dk dv du ks vs us c b bs true Hl0)
+      $$ [$Hf $Hk $Hvv $unknownFields $HUs $Hb $Hcap] as %b' ⟨Hf, Hk, Hvv, HU, HUs, Hb', Hcap', -⟩
+    iapply HΦ
+    isplitr [Hb' Hcap']
+    · iunfold putReqFields at Hf
+      icases Hf with ⟨Key, Value, Lease, PrevKv, IgnoreValue, IgnoreLease⟩
+      unfold putReqOwnC putReqOwnAt putReqOwnV
+      iexists _
+      iexists (etcdserverpb.PutRequest.mk st ks vs c.lease c.prevKv c.ignoreValue c.ignoreLease us _)
+      isplitl [state Key Value Lease PrevKv IgnoreValue IgnoreLease HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitl
+      · isplitl [Hk]
+        · iexists dk; iexact Hk
+        isplitl [Hvv]
+        · iexists dv; iexact Hvv
+        isplitl [HUs]
+        · iexists du; iexact HUs
+        ipureintro; exact ⟨rfl, rfl, rfl, rfl, Huf⟩
+      ipureintro; rfl
+    iintro -
+    rw [pbEncC_pbPutReqC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
 
 end proof
 

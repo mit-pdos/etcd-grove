@@ -108,6 +108,14 @@ def flowcontrol.initSignalRes (v : GoInterface) : Prop :=
   v = GoInterface.nil ∨ ∀ vi : GoInterfaceOk, v = GoInterface.ok vi →
     go.typeSetContains vi.ty k8s_io.apiserver.pkg.util.flowcontrol.InitializationSignal.ty = false
 
+/-- **No audit context is attached to `ctx`** (persistent): its value at the audit package's key is nil, as when auditing
+is off (only `audit.WithAuditContext` stores one, and the key's type is unexported). -/
+def audit.auditOff (ctx : GoInterfaceOk) : IProp GF :=
+  context.valueAt ctx audit.auditKeyAny (· = GoInterface.nil)
+
+instance audit.auditOff_persistent (ctx : GoInterfaceOk) : Persistent (audit.auditOff (GF := GF) ctx) := by
+  unfold audit.auditOff; infer_instance
+
 /-- **A context's Kubernetes values are well formed** (persistent): its audit key answers, its
 `utiltrace` trace is one `utiltrace` made, its `runtime/trace` task is not a nil `*Task`, its APF
 initialization signal is nil or not a signal (k8s 7f-5, T5-b), and its libraries' values are
@@ -226,6 +234,15 @@ theorem k8sctx.k8sCtxOk_of_ctxValueNil (ctx : GoInterfaceOk) :
   iframe #
   iapply H
   ipureintro; exact k8sctx.k8sKeys_notIntPtr k hk
+
+theorem audit.auditOff_background :
+    isPkgInit (PROP := IProp GF) pkg_id.context ⊢
+      audit.auditOff _root_.Perennial.context.backgroundCtxVal := by
+  iintro #Hpkg
+  unfold audit.auditOff
+  iapply context.valueAt_of_ctxValue
+  iframe #
+  iapply _root_.Perennial.context.ctxValue_background
 
 theorem k8sctx.k8sCtxOk_background :
     isPkgInit (PROP := IProp GF) pkg_id.context ⊢

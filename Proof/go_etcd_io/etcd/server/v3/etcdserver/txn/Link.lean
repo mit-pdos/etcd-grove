@@ -91,6 +91,7 @@ public import Proof.go_uber_org.zap.String
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReplyLentLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbText.Linked
 
 @[expose] public section
 
@@ -285,9 +286,9 @@ theorem wp_WarnOfExpensiveReadOnlyRangeRequest [ExtSemantics clockExt] [ClockSem
     EtcdGrove.txn.WarnOfExpensiveReadOnlyRangeRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.WarnOfExpensiveReadOnlyRangeRequest.wp_proof wp_isNil wp_warnOfExpensiveGenericRequest
 
-theorem wp_NewLoggableTxnRequest :
+theorem wp_NewLoggableTxnRequest [HasExt reflectExt] :
     EtcdGrove.NewLoggableTxnRequest.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.NewLoggableTxnRequest.wp_proof
+  EtcdGrove.NewLoggableTxnRequest.wp_proof EtcdGrove.txnRequestStringer.String.wp
 
 theorem ResponseOp.wp_GetResponseRange :
     EtcdGrove.ResponseOp.GetResponseRange.spec (GF := GF) (hG := hG) :=

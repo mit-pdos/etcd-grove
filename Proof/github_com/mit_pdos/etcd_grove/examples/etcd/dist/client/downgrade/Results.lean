@@ -44,7 +44,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- The generated stub at the two Downgrade registrations. -/
 theorem etcdserverpb.maintenanceClient.wp_Downgrade [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     maintenanceClient.Downgrade.spec (GF := GF) (hG := hG) :=
-  maintenanceClient.Downgrade.wp_proof pbDowngradeRequestT_reg pbDowngradeResponseT_reg
+  maintenanceClient.Downgrade.wp_proof pbDowngradeRequestT_ok pbDowngradeResponseT_ok
     client.grpc.wp_StaticMethod client.grpc.ClientConn.wp_Invoke
 
 /-- `maintenance.Downgrade` on the client's own connection. -/
@@ -78,8 +78,8 @@ open go_etcd_io.etcd.api.v3 EtcdPb in
 /-- **The downgrade workload** against members with the two entries it calls (`downgradeMember`); the two
 premises identify Status's gRPC message models (Downgrade's registrations are linked). -/
 theorem wp_RunDowngrade [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (hStatusRequest : grpcReqModelOf GF etcdserverpb.StatusRequest.ty = some (pbStatusRequestT (GF := GF)))
-    (hStatusResponse : grpcRepModelOf GF etcdserverpb.StatusResponse.ty = some (pbStatusResponseT (GF := GF))) :
+    (hStatusRequest : grpcReqOk (pbStatusRequestT (GF := GF)))
+    (hStatusResponse : grpcRepOk (pbStatusResponseT (GF := GF))) :
     RunDowngrade.spec (GF := GF) (hG := hG) downgradeMember := by
   let R := maintenanceReceiver (GF := GF) downgradeMember
   have hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty :=

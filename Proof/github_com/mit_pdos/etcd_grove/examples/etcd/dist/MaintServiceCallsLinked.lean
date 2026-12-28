@@ -107,11 +107,11 @@ theorem etcd_dist.Serve_dist.wp_Serve_maintenance_with
     · iexists Svc
       iapply grpcServeTok_at
       iunfold grpcServeTokAt
-      iexists c, svcs
+      iexists c, svcs, false
       isplitl [Hnew]; · iexact Hnew
       isplitl [Hlis]; · iexact Hlis
       isplitr; · ipureintro; exact Hnd
-      isplitr; · ileft; ipureintro; exact Hfit
+      isplitr; · ipureintro; exact Or.inl Hfit
       isplitr
       · iexists inferInstance, π, σ
         iexact Hga

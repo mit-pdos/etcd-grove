@@ -39,14 +39,14 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- **`Authenticate` at the view's log binding**: a reply's token is bound by the requested log to the
 request's user; no error is a denial or an empty user (`authnNeverDescs`). The caller holds a lower bound of the
 requested log. -/
-def authnLogSpec (Γ : DistView) : GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
+def authnLogSpec (Γ : DistView) : GrpcSpecMd (GF := GF) pbAuthenticateRequestU pbAuthenticateResponse :=
   fun _ m Φ Ψe => iprop(∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗ (∀ t, tokCmtV Γ.cl t m.1 -∗ Φ t) ∗
     □ ∀ d, ⌜d ∉ authnNeverDescs⌝ -∗ Ψe d)
 
 /-- `etcdSvcOn`'s `Authenticate` entry. -/
 theorem etcdSvcOn_authn (Γ : DistView) (mid : w64) :
     etcdSvcOn (GF := GF) Γ mid EtcdGrove.authnMethod =
-      some (.unary ⟨(pbAuthenticateRequest (GF := GF)).wire, (pbAuthenticateResponse (GF := GF)).wire, etcdAuthenticateSpecV (GF := GF) Γ mid, false⟩) := by
+      some (.unary ⟨(pbAuthenticateRequestU (GF := GF)).wire, (pbAuthenticateResponse (GF := GF)).wire, etcdAuthenticateSpecV (GF := GF) Γ mid, false⟩) := by
   unfold etcdSvcOn EtcdGrove.authnMethod
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide),
     if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
@@ -68,7 +68,7 @@ theorem isGrpcRpcMd_authn_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistVie
         iapply HΨ $$ %d %hn
       · iintro %t Ht - -
         iapply H $$ Ht))
-  iapply (isGrpcRpcMd_on_of_addr (Req := pbAuthenticateRequest) (Rep := pbAuthenticateResponse) a EtcdGrove.authnMethod
+  iapply (isGrpcRpcMd_on_of_addr (Req := pbAuthenticateRequestU) (Rep := pbAuthenticateResponse) a EtcdGrove.authnMethod
     Γ mid hauth _ false (etcdSvcOn_authn Γ mid)) $$ Ha
 
 /-- **`Authenticate` gives `u`'s tokens meeting `Q`** at the endpoints of an auth-on view (`EtcdGrove.authTokReg`,

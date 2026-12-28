@@ -93,11 +93,24 @@ theorem pbAuthRoleGrantPermissionReqC_marshalFailOk_linked : PbMarshalFailOk (pb
   pbAuthRoleGrantPermissionReqC_marshalFailOk AuthRoleGrantPermissionRequest.wp_PbModelSize AuthRoleGrantPermissionRequest.wp_PbModelAppendFail
     AuthRoleGrantPermissionRequest.PbModelIsInit.wp_proof
 
+open models_lab.pbcodec in
+theorem AuthRoleGrantPermissionRequest.wp_PbModelAppendExact : AuthRoleGrantPermissionRequest.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  AuthRoleGrantPermissionRequest.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp AppendString.wp ValidString.wp
+    Permission.wp_PbModelSize
+    Permission.wp_PbModelAppend
+
+/-- **`etcdserverpb.AuthRoleGrantPermissionRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbAuthRoleGrantPermissionReqC_exactOk_linked : PbExactOk (pbAuthRoleGrantPermissionReqC (GF := GF)) pbAuthRoleGrantPermissionReqO
+    (fun c => (pbAuthRoleGrantPermissionReqC (GF := GF)).data.marshals ((pbAuthRoleGrantPermissionReqC (GF := GF)).data.modelOf c)) :=
+  pbAuthRoleGrantPermissionReqC_exactOk AuthRoleGrantPermissionRequest.wp_PbModelSize AuthRoleGrantPermissionRequest.wp_PbModelSizeOwned AuthRoleGrantPermissionRequest.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthRoleGrantPermissionReqC_codecOk_linked
 #print axioms pbAuthRoleGrantPermissionReqC_ownedOk_linked
+#print axioms pbAuthRoleGrantPermissionReqC_exactOk_linked
 #print axioms pbAuthRoleGrantPermissionReqC_marshalFailOk_linked
 
 end EtcdGrove
