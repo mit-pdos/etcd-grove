@@ -20,7 +20,7 @@ open Iris Iris.BI Iris.ProofMode _root_.Perennial.go_etcd_io.etcd.pkg.v3
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.pkg.v3.traceutil.Assumptions]
 
@@ -30,11 +30,11 @@ theorem traceutil.Get.wp_proof
   intro ctx o
   wp_start as #Hctx
   wp_auto
-  wp_bind (App (Val #(methods ctx.ty go!"Value" ctx.v)) _)
+  ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+  · iPkgInit
   iunfold traceutil.ctxTraceIs at Hctx
-  iapply Hctx
-  inext
-  iintro %v %Hv
+  wp_apply _root_.Perennial.context.ctxValue_Value ctx traceutil.traceKeyVal (traceutil.traceValIs · o) $$ [] as %v %Hv
+  · iframe #
   cases o with
   | some t =>
     obtain ⟨Htn, rfl⟩ := Hv

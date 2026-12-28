@@ -107,27 +107,20 @@ theorem lessor.KeepAlive.wp_proof_many
     wp_apply (wp_WithValue ctx ⟨go_etcd_io.etcd.client.v3.keepAliveCtxKey.ty,
         #(zero_val go_etcd_io.etcd.client.v3.keepAliveCtxKey)⟩ _) $$ []
       as %c ⟨%Hcnn, -, -, %c', %vs, %Hc, -, -, -, #Hic, -, -, #HVk, -⟩
-    · iframe #; ipureintro; right; right; right; right; rfl
+    · iframe #; iapply context.valueKeyOk_keepAlive
     subst Hc
     ihave #Hctx' := Hic $$ %cd Hctx
     -- (sweep repairs 1, B2b) the stored context's keep-alive key answers `&ctx`, a `*context.Context`
     ihave #Hka' : context.keepAliveOk c' $$ []
     · iunfold context.keepAliveOk
-      imodintro
-      iintro %Φ' HΦ'
-      iapply HVk $$ %keepAliveKeyAny %keepAliveRes
-      · ipureintro; left; rfl
-      · ipureintro; intro _; right; exact ⟨_, rfl⟩
-      · iintro %hne; exact absurd rfl hne
-      · itrivial
-      · iexact HΦ'
+      iapply context.valueFromParent_key ctx c' _ _ keepAliveRes (Or.inr ⟨_, rfl⟩) $$ HVk
     -- (premise fixes 8) the stored context's outgoing metadata is `ctx`'s (another key)
-    ihave #HoK' : metadata.outgoingCtxOk c' $$ []
-    · ihave #Ho := metadata.outgoingCtxOk_of_C ctx $$ [Hctxp HctxO]
-      · iframe Hctxp HctxO
-      iapply metadata.outgoingCtxOk_of_valueWand ctx c' _ _
+    ihave #HoK' : metadata.outgoingCtxOkC c' $$ []
+    · iapply metadata.outgoingCtxOkC_of_valueFromParent ctx c' ⟨go_etcd_io.etcd.client.v3.keepAliveCtxKey.ty,
+          #(zero_val go_etcd_io.etcd.client.v3.keepAliveCtxKey)⟩ _
         (by simp [google_golang_org.grpc.metadata.mdOutgoingKey.ty,
-          go_etcd_io.etcd.client.v3.keepAliveCtxKey.ty]) $$ HVk Ho
+          go_etcd_io.etcd.client.v3.keepAliveCtxKey.ty])
+      iframe HVk HctxO
     (try wp_auto)
     -- register the pair `(ch, c')` at `&ctx` (the variable is not written again)
     imod lessorReg_register ⊤ γr ctx_ptr ch (GoInterface.ok c') $$ [$Hreg $ctx] with ⟨Hreg, #Hkr, #ctx⟩

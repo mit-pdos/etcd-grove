@@ -475,7 +475,7 @@ theorem v3rpc.rs_ssMethodOk (hRS : v3rpc.kvServer.RangeStream.spec (GF := GF) (h
   imod Hga with ⟨%g, Hg⟩
   ihave #Hst' := Hst
   iunfold srvStreamIs at Hst'
-  icases Hst' with ⟨%si, %Hsi, -, -, -, #Hweak, #Hlib, -, -, -, #Htr⟩
+  icases Hst' with ⟨%si, %Hsi, -, -, -, #Hweak, #Hlib, #Hspc, -, -, #Htr⟩
   ihave #HrsC := rangeStreamCtx_of_srvStreamIs st γs (fun _ _ => iprop(True)) Dn ci cd $$ Hst
   ihave #HsendP := rs_send ρ.kv.au s E γs (auth.mdTokenOf md) v g cid mid Dn $$ [Hup0 HSpec]
   · iframe #
