@@ -24,6 +24,7 @@ public import Proof.strings.StdLinked
 public import Proof.io.MultiWriterLinked
 public import Proof.time.ParseDurationTextLinked
 public import Proof.slices.CompactLinked
+public import Proof.runtime.ProcsLinked
 
 @[expose] public section
 
@@ -58,9 +59,7 @@ structure etcdmain.MainLaws (Ap : List _root_.Perennial.net.url.URL → IProp GF
   servePeers : embed.Etcd.servePeers.law (GF := GF) (hG := hG) Lp U V
   serveClients : embed.Etcd.serveClients.law (GF := GF) (hG := hG) (fun l => lisServe l (netAccepted la P Q)) V W
   afterStart : etcdmain.afterStart.law (GF := GF) (hG := hG) Ret
-  /- functions translated by name only, or facts that a package's initialization does not give -/
-  gomaxprocs : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)
-  numCPU : runtime.NumCPU.law (GF := GF) (hG := hG)
+  /- a trust-boundary spec that is not proved -/
   /-- A readable error: the axiom `transport.NewTimeoutTransport.implOk` says only that it is not `nil`. -/
   timeoutTransport : transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG)
 
@@ -195,7 +194,7 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
       (Robust.memberBuiltRow (Stage1.memberI c d bl i) c d i lm d.cfg.auth true L γm ds high)
       (Robust.memberStartedRow c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high) V (etcdmain.serving W0)
       errReadable_ne_nil (etcdmain.serving_memberID W0) (hStart γm ds) hlaws.peerListeners
-      hlaws.servePeers hlaws.serveClients hlaws.gomaxprocs hlaws.numCPU time.ParseDuration.specText_holds
+      hlaws.servePeers hlaws.serveClients runtime.GOMAXPROCS.law_holds runtime.NumCPU.law_holds time.ParseDuration.specText_holds
     have hstart := etcdmain.startEtcd.wp_atArgs (GF := etcdDistGF) (hG := hG) Ap _ _ _ _
       (etcdmain.startEtcd.wp_linked Ap _ _ _ _ (etcdmain.serving_runs W0) hStartEtcd slices.Compact.spec_holds)
       _ lvl (Stage1.memberFlags d cv) (memberPick d) R qc D [httpURL cv.Peer'] (httpURL cv.Client') hmore

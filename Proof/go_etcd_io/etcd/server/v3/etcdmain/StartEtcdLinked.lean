@@ -8,7 +8,7 @@ The hypotheses left:
 * `configureClientListeners` is proved (P4), with no hypothesis left. That a limit on file descriptors is
   below `2 ^ 31` (`runtime.FDLimit.lawBound`) is proved from the trusted model of `FDLimit`, which has no run with a larger one: these theorems say
   nothing of such a run, and Linux has none (`TrustedCode/go_etcd_io/etcd/pkg/v3/runtime.lean`);
-* `print` is proved (P2) over `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` (translated by name only);
+* `print` is proved (P2) over `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` (proved in `Proof/runtime/ProcsLinked.lean`, passed by `EtcdMainLinked.lean`);
 * the member: `memberStart.law` (its storage), `hStart` (`EtcdServer.Start`), `hEr` and `hW` (what `Er` and `W` say). For a member of the
   deployment these are proved: `Stage1.memberStart_linked`, `Stage1.serverStart_linked` (`examples/etcd/dist/crash/m1/MemberStartLinked.lean`),
   `embed.errReadable_ne_nil` and `etcdmain.serving_memberID`/`serving_runs` (`crash/robust/MemberStart.lean`), over one Go law,

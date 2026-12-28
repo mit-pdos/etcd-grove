@@ -474,7 +474,7 @@ Missing from the model or the proof:
 | `configurePeerListeners.law` | P3: a model of `ListenConfig.Listen` (`PeerSelfCert`'s body is translated) |
 | `Etcd.servePeers.law` | P8 |
 | `Etcd.serveClients.law` | P9 to P11 |
-| `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` | a trusted statement or a Go model in Perennial: some integer comes back |
+| `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` | proved (2026-12-28, p2-mainlibs): `Proof/runtime/ProcsLinked.lean`, over Perennial's Go models (#777) |
 | `time.ParseDuration.spec` | proved (2026-12-28, p2-mainlibs): `time.ParseDuration.specText_holds`, over Perennial's proof (#772, #778 in the pin) |
 | `transport.NewTimeoutTransport.specReadable` (from the member's `NewServer`) | its body translated, or a sharper form of its axiom |
 
