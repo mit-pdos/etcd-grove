@@ -41,7 +41,7 @@ axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
 axiom apimeta.GetItemsPtr.implOk 14465568220816127279
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
-axiom auth.authStore.AuthInfoFromTLS.implOk 4574649691403363683
+axiom auth.authStore.AuthInfoFromTLS.implOk 16311230145502584043
 axiom auth.tokenSimple.genTokenPrefix.implOk 1533824904599278388
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
@@ -201,7 +201,7 @@ axiom tracing.Start.implOk 9900207354932716895
 axiom transport.NewTimeoutTransport.implOk 15407640525022069911
 axiom transportErrEtcdTree_okP 4127664726076862578
 axiom v3rpc.codec_proto 131079199783827209
-axiom v3rpc.logUnaryRequestStats.implOk 6710773073733453859
+axiom v3rpc.logUnaryRequestStats.implOk 15520464069719148
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
