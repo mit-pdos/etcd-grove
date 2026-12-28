@@ -8,6 +8,7 @@ translation.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.embed.StartParts
+public import Proof.go_etcd_io.etcd.server.v3.verify.Env
 
 @[expose] public section
 
@@ -65,10 +66,10 @@ variable [sem : go.Semantics]
 variable [π : NetProtoGS]
 variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 
-/-- At an error, before the server runs. -/
+/-- At an error, before the server runs; with `ETCD_VERIFY` unset, for `Close` (`embed.Etcd.Close.specEarly`). -/
 abbrev embed.startDefer.lawFail (Lp Lc : GoInterface → IProp GF) : Prop :=
   ∀ (eP errP servingP e : Loc) (err : GoInterface) (c : go_etcd_io.etcd.server.v3.embed.Config) (us : embed.CfgURLs) (u : _root_.Perennial.net.url.URL),
-  e ≠ null → err ≠ GoInterface.nil →
+  etcdVerifyUnset (hG := hG) → e ≠ null → err ≠ GoInterface.nil →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗ eP ↦ e ∗ errP ↦ err ∗ servingP ↦ false ∗
       embed.ownEtcdEarly Lp (embed.ownServeCtx Lc c.logger' u) e c us u }}
     (embed.startDefer e eP errP servingP)

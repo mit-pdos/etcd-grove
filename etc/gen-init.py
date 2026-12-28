@@ -2013,7 +2013,9 @@ versions (`V3_0 = *semver.New(3, 0, 0, "", "")`, ...: `semver.New`'s spec, prove
             # (b1-schema, 2026-12-04) `V3_5`, which `schema.UnsafeDetectSchemaVersion` returns
             'ipersist HV3_5',
             # (pinEr, 2026-12-16) `APIVersion`, which `client/v3`'s `withVersion` sends
-            'ipersist HAPIVersion'] + FIN_PRE[:6],
+            'ipersist HAPIVersion',
+            # (p2-su-start, 2026-12-25) `GitSHA`, which `embed`'s `print` logs
+            'ipersist HGitSHA'] + FIN_PRE[:6],
 )
 
 # (the lease-renew plan, 2026-11-01) names only: `LeaseRenew` reads `LeasePrefix`
@@ -2908,15 +2910,20 @@ trusted model does nothing (`TrustedCode/google_golang_org/grpc/health/grpc_heal
             # the slice literal's second element, at index `sint.nat 1`
             'all_goals (simp [sint.nat, BitVec.toInt])'])
 
-# grpcproxy initializes the lock and election service descriptors. Both packages have
-# trivial facts. Step the two slice literals just as in grpc_health_v1 before init.0.
+# (real start-up P10, 2026-12-25) their facts `lockDescs`, `electionDescs` (`v3lock/Base.lean`, `v3election/Base.lean`):
+# the descriptor's fields, its methods and streams exactly, as `grpc_health_v1`'s; `True` until then
 for _service in ('Lock', 'Election'):
     _api = 'v3' + _service.lower()
+    _h = SPECIAL['google_golang_org.grpc.health.grpc_health_v1']
+    _fact = f'go_etcd_io.etcd.server.v3.etcdserver.api.{_api}.{_api}pb.{_service.lower()}Descs'
     SPECIAL[f'go_etcd_io.etcd.server.v3.etcdserver.api.{_api}.{_api}pb'] = dict(
-        doc=f'''Its fact is `True`. Its initializer allocates and sets `{_service}_ServiceDesc` (a
-translated `grpc.ServiceDesc` literal) and runs its existing file descriptor registration model.''',
+        doc=f'''Its fact (`{_service.lower()}Descs`, `{_api}/Base.lean`): its service descriptor `{_service}_ServiceDesc`,
+read-only, with its methods and streams exactly. Its initializer allocates and sets the descriptor (a translated
+`grpc.ServiceDesc` literal) and runs its existing file descriptor registration model.''',
         alloc_types={_service + '_ServiceDesc': 'google_golang_org.grpc.ServiceDesc'},
-        before=SPECIAL['google_golang_org.grpc.health.grpc_health_v1']['before'])
+        before=_h['before'],
+        finish=[t.replace('Health_ServiceDesc', _service + '_ServiceDesc')
+                 .replace('google_golang_org.grpc.health.grpc_health_v1.healthDescs', _fact) for t in _h['finish']])
 
 SPECIAL['go_etcd_io.etcd.api.v3.etcdserverpb'] = dict(
     doc='''Its fact is `True`. Its initializer allocates and sets the translated gRPC service
@@ -3024,7 +3031,8 @@ etcd-grove#32; until then the trust-boundary axiom `initFuncsOk` said it returns
             '    (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,',
             '      globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗',
             '    (∃ v5 : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5) ∗',
-            '    (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av)) $$ []',
+            '    (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av) ∗',
+            '    (∃ gs : GoString, globalAddr go_etcd_io.etcd.api.v3.version.GitSHA ↦□ gs)) $$ []',
             '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.api.v3.version}',
             'icases Hvv with ⟨-, ⟨%v36, #Hv36⟩, -, ⟨%v37, %v38, #Hv37, #Hv38⟩, -⟩',
             'try wp_auto',

@@ -478,7 +478,7 @@ theorem v3rpc.Server.wp_proof
   iframe
   iframe #
   ipureintro
-  exact ⟨rfl, rfl, rfl, rfl, Hmeq⟩
+  exact ⟨⟨rfl, rfl, rfl, rfl, Hmeq⟩, rfl⟩
 
 /-- Specialize to the original constructor, with no retained evidence. -/
 theorem v3rpc.Server.plain
