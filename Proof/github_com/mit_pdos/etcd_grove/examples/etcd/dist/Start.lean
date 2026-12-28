@@ -1292,9 +1292,13 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
 /-- The original service table suffices when no orchestrator invokes Maintenance (nor moves the leader: #101
 item 10's `moveLeader` calls the Maintenance table's `Status` and `MoveLeader`), nor asks the members' health endpoints
 (#102 item 9: kind 17 needs every member's `Range` at its floor, the Maintenance start's), nor lists the alarms
-(#102 item 16: kind 23). -/
+(#102 item 16: kind 23), nor requests a Snapshot for backup (kind 24). -/
 def Deployment.NoMaint (d : Deployment) : Prop :=
-  ¬ ∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 23
+  ¬ ∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 23 ∨ w.kind = W64 24
+
+theorem Deployment.NoMaint.noBackup {d : Deployment} (h : d.NoMaint) :
+    ∀ w ∈ d.workloads, w.kind ≠ W64 24 :=
+  fun w hw hk => h ⟨w, hw, .inr (.inr (.inr (.inr hk)))⟩
 
 theorem etcd_start_stable_legacy (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
@@ -1332,7 +1336,7 @@ theorem etcd_start_stable_legacy (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.
   · iunfold quotaCalls
     iintro %hw
     obtain ⟨w, hm, hk⟩ := hw
-    exact absurd ⟨w, hm, Or.inr (Or.inr (Or.inr hk))⟩ hlegacy
+    exact absurd ⟨w, hm, Or.inr (Or.inr (Or.inr (Or.inl hk)))⟩ hlegacy
   iapply (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hmem Hlm Hm0 Hh0 Hq0 Hn
 
 -- (#90 pg26, S7a) the start allocates the clock tie's mirror (`clusterStartDC_tie`: the lease mode is revocable)

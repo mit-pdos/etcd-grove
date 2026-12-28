@@ -27,7 +27,7 @@ variable [go.BasicIntoValInj] [ExtSemantics Fs.fsExt] [FsSemOk] [HasExt Fs.fsExt
 open EtcdPb Net etcd_dist client
 variable [go_etcd_io.etcd.etcdutl.v3.snapshot.Assumptions]
 
-variable [HasExt clockExt] [HasExt reflectExt]
+variable [HasExt reflectExt]
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
@@ -149,15 +149,6 @@ theorem backupAt_of_endpoint
     hconn hread hfips) $$ [$Hpkg $Htok $Hfs $Haddr] HΦ
 
 end worker
-open etcd_dist
-
-/-- Workloads other than backup do not require a filesystem or an address. -/
-theorem backupAt_other (dep : Deployment) (idx : w64)
-    (hn : ∀ w, 0 ≤ sint.Z idx → dep.workloads[sint.nat idx]? = some w → w.kind ≠ W64 24) :
-    ⊢ backupAt (hG := hG) dep idx := by
-  unfold backupAt backupCall
-  iintro %w %hw %hk
-  exact absurd hk (hn w hw.1 hw.2)
 
 end Perennial.EtcdGrove.restore
 end

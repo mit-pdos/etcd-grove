@@ -1208,6 +1208,22 @@ theorem clusterStartDCC_R [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
           ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Robust.memberPcView (GF := etcdDistGF) (I c i) c d boot i L)) :=
   clusterStartDCC_R_lx d Hd (Or.inr hlm) boot Hbf Henv Hfips Hmux Hrb I hLaws hw hServe hCL hhost hEM
 
+theorem orchBootWithoutBackup [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+    [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
+    (d : Deployment) (hn : ∀ w ∈ d.workloads, w.kind ≠ W64 24)
+    (hfips : crypto.fips140.GodebugFips140Off)
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    [ρ : github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS] (boot : List LogEntry)
+    (j : Nat) (hj : j < d.workloads.length) (hi : j < 2 ^ 63) (σ : state)
+    (hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") :
+    Net.DistBootWpSLT etcdThreads 0 etcdSteps (clientProg d j) σ
+      (startShares (GF := etcdDistGF) (ρ := ρ) d boot (d.members.length + j)) := by
+  rw [startShares_orch hj, ← orchShareF_at d j hi]
+  exact orchBootOther d hfips j σ hbl ρ (fun _ w _ hw => hn w (List.mem_of_getElem? hw))
+
 set_option maxHeartbeats 1600000 in
 /-- Reindex the same initial shares for the actual machines, independently
 of which service table each member publishes. -/
@@ -1227,13 +1243,17 @@ theorem etcdBootC_of_shares [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoca
       env go!"ETCD_VERIFY" = go!"" → env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
       Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
         (serverProg d i) env (Pc i)) →
+    ∀ Q : Nat → IProp etcdDistGF,
+    (∀ j, j < d.workloads.length → j < 2 ^ 63 → ∀ σ, σc[j]? = some σ →
+      (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
+      Net.DistBootWpSLT etcdThreads 0 etcdSteps (clientProg d j) σ (Q j)) →
     ⊢ ([∗list] i ↦ m ∈ d.members, ∀ (L : GooseLocalGS etcdDistGF) (σ : state),
           ⌜L.goose_go_local_context = lctx⌝ -∗
           ⌜@ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads⌝ -∗
           ⌜ServerStart m σ⌝ -∗
           Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
           ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) -∗
-      ([∗list] j ↦ _w ∈ d.workloads, startShares (Gg := G) (ρ := ρ) d boot (d.members.length + j)) -∗
+      ([∗list] j ↦ _w ∈ d.workloads, Q j) -∗
       ([∗list] n ↦ _x ∈ d.nodeList,
         startShares (Gg := G) (ρ := ρ) d boot (d.members.length + d.workloads.length + n)) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
@@ -1248,7 +1268,7 @@ theorem etcdBootC_of_shares [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoca
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  intro G π ρ boot Pc Hwp
+  intro G π ρ boot Pc Hwp Q hQ
   obtain ⟨_, _, _, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   iintro Hfirst HO HN
   have hsl : (servers d σs).length = d.members.length := by simp [servers, Hσs.1]
@@ -1268,8 +1288,9 @@ theorem etcdBootC_of_shares [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoca
     exact ⟨hi, rfl, Hσs.2 (d.members[i], σs[i]) (List.mem_iff_getElem.mpr
       ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)⟩
   imodintro
-  iexists Pc,
-    (fun j => startShares (GF := etcdDistGF) (ρ := ρ) d boot (d.members.length + j))
+  let Ps := fun j => if j < d.workloads.length then Q j else
+    startShares (GF := etcdDistGF) (ρ := ρ) d boot (d.members.length + j)
+  iexists Pc, Ps
   isplitr
   · ipureintro
     intro i m hm
@@ -1284,11 +1305,9 @@ theorem etcdBootC_of_shares [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoca
       unfold clients at hm
       rw [List.getElem?_mapIdx] at hm
       obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.1 hm
-      show Net.DistBootWpSLT etcdThreads 0 etcdSteps (clientProg d j) σ
-        (startShares (GF := etcdDistGF) (ρ := ρ) d boot (d.members.length + j))
-      rw [startShares_orch (by omega), ← orchShareF_at d j (by omega)]
-      exact orchBoot d Hfips j σ
-        (Hbinlog _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_of_getElem? hσ)))) ρ
+      simp only [Ps, if_pos hj]
+      exact hQ j hj (by omega) σ hσ
+        (Hbinlog _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_of_getElem? hσ))))
     · obtain ⟨n, rfl⟩ : ∃ n, j = d.workloads.length + n := ⟨j - d.workloads.length, by omega⟩
       rw [List.getElem?_append_right (by omega), hcl, Nat.add_sub_cancel_left] at hm
       unfold nodeMachines at hm
@@ -1298,6 +1317,7 @@ theorem etcdBootC_of_shares [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoca
         have := (List.getElem?_eq_some_iff.1 hσ).1
         simp [Hσn.1] at this
         omega
+      simp only [Ps, if_neg (Nat.not_lt_of_ge (Nat.le_add_right _ _))]
       show Net.DistBootWpSLT etcdThreads 0 etcdSteps (nodeProg d n) σ
         (startShares (GF := etcdDistGF) (ρ := ρ) d boot (d.members.length + (d.workloads.length + n)))
       rw [← Nat.add_assoc, startShares_node, ← nodeShareF_at d n (by omega)]
@@ -1324,15 +1344,19 @@ theorem etcdBootC_of_shares [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoca
     iapply H $$ %L %_ %hL %hth %(⟨hi, hS⟩ : ∃ (hi : i < d.members.length), ServerStart d.members[i] _) Hfs Hgs
   · iapply BigSepL.bigSepL_append.2
     isplitl [HO]
-    · iapply (cls_bigSepL_idx (fun j => startShares (GF := etcdDistGF) (ρ := ρ) d boot (d.members.length + j))
-        d.workloads (clients d σc) hcl.symm) $$ HO
+    · iapply (cls_bigSepL_idx Ps d.workloads (clients d σc) hcl.symm)
+      iapply (BigSepL.bigSepL_mono (fun {j w} hw => ?_)) $$ HO
+      simp only [Ps, if_pos (List.getElem?_eq_some_iff.1 hw).1]
+      iintro H; iexact H
     · rw [hcl]
       iapply (cls_bigSepL_idx
-        (fun n => startShares (GF := etcdDistGF) (ρ := ρ) d boot (d.members.length + (n + d.workloads.length)))
+        (fun n => Ps (n + d.workloads.length))
         d.nodeList (nodeMachines d σn) (by simp [nodeMachines, Hσn.1]))
       iapply (BigSepL.bigSepL_mono
         (Φ := fun n _ => startShares (GF := etcdDistGF) (ρ := ρ) d boot (d.members.length + d.workloads.length + n))
-        (fun {n x} _ => by rw [Nat.add_assoc, Nat.add_comm d.workloads.length n])) $$ HN
+        (fun {n x} _ => by
+          simp only [Ps, if_neg (Nat.not_lt_of_ge (Nat.le_add_left _ _))]
+          rw [Nat.add_assoc, Nat.add_comm d.workloads.length n])) $$ HN
 
 set_option maxHeartbeats 1600000 in
 /-- The cluster allocates the retention used by the deployment. Both the initial
@@ -1397,7 +1421,9 @@ theorem etcdBootCMode_R_retention [HasExt reflectExt] [GoGlobalContext] [lctx : 
   · iexact Hsl
   ihave Hfirst := Hfirst $$ Hcap
   iapply (etcdBootC_of_shares d Hd σs σc σn Hp Hfips Hmux boot
-    (fun i => Robust.memberPcView (GF := etcdDistGF) (I π boot c i) c d boot i) Hwp) $$ Hfirst HO HN
+    (fun i => Robust.memberPcView (GF := etcdDistGF) (I π boot c i) c d boot i) Hwp
+    (fun j => startShares (Gg := G) (ρ := ρ) d boot (d.members.length + j))
+    (fun j hj hi σ _ => orchBootWithoutBackup (ρ := ρ) d hlegacy.noBackup Hfips boot j hj hi σ)) $$ Hfirst HO HN
 
 /-- The auth-off specialization uses the original canonical server proof. -/
 theorem etcdBootCOff_R_retention [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]

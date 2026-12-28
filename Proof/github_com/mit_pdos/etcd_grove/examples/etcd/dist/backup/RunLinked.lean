@@ -31,7 +31,7 @@ variable [go.BasicIntoValInj] [ExtSemantics Fs.fsExt] [FsSemOk] [HasExt Fs.fsExt
 open EtcdPb Net etcd_dist client
 variable [go_etcd_io.etcd.etcdutl.v3.snapshot.Assumptions]
 
-variable [HasExt clockExt] [HasExt reflectExt]
+variable [HasExt reflectExt]
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]

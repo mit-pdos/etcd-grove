@@ -34,7 +34,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 variable [go_etcd_io.etcd.etcdutl.v3.snapshot.Assumptions]
 variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-variable [HasExt reflectExt] [HasExt clockExt] [go.BasicIntoValInj]
+variable [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [go.BasicIntoValInj]
 variable [ExtSemantics Fs.fsExt] [FsSemOk] [HasExt Fs.fsExt] [ThreadBoundLe GF (2 ^ 30)]
 
 open CorruptionCheck

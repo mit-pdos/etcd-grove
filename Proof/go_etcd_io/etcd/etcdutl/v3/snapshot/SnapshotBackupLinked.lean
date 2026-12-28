@@ -55,7 +55,7 @@ theorem savedAt.weaken (b : GoString) (j : Ino) {accept accept' : Data â†’ Nat â
 
 variable [go_etcd_io.etcd.client.v3.snapshot.Assumptions]
 variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-variable [HasExt reflectExt] [HasExt clockExt]
+variable [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go.BasicIntoValInj]
 variable [ThreadBoundLe GF (2 ^ 30)]
 

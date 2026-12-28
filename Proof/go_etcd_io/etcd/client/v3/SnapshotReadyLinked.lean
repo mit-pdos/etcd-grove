@@ -19,7 +19,7 @@ set_option maxRecDepth 16384
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
-variable [go_etcd_io.etcd.client.v3.Assumptions] [HasExt reflectExt] [HasExt clockExt]
+variable [go_etcd_io.etcd.client.v3.Assumptions] [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
 theorem versioned_of_client (cl : Loc) (ep : GoString) (nr : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (om : GrpcMd)

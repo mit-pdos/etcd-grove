@@ -5,7 +5,7 @@
 The full start (`dist/Start.lean`) allocates a deployment's cluster and its workloads' shares by the deployment's
 **class** (§27.1, decision D1): with auth off, a well-formed deployment's workloads are
 - E: none;
-- Ls: one or more of `leaseRead` 7, `leaseCatchup` 8, `leaseExpiry` 9, `maint` 11, `moveLeader` 14, `health` 17 and `backup` 25.
+- Ls: one or more of `leaseRead` 7, `leaseCatchup` 8, `leaseExpiry` 9, `maint` 11, `moveLeader` 14, `health` 17 and `backup` 24.
 - S: one sole writer `s` (`kv` 0, `watch` 1, `cache` 2) optionally joined by `leaseRead`, `maint`, `moveLeader`, `health` and `backup`.
 - P: `compact` 3, `putget` 4, `durable` 10, `mirror` 16, `naming` 15, `stm` 20, `kube` 22 (at least one) optionally joined by `leaseRead`, `maint`, `moveLeader`, `health` and `backup`.
 - Locks: one of `locks` 13, `recipes` 19 and `leasing` 21, optionally joined by `leaseRead`, `maint`, `moveLeader`, `health` and `backup`.

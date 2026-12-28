@@ -118,12 +118,13 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
   etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   etcdFsSemOk GooseGlobalGS.gooseInvGS
 
-/-- The two shares above boot the actual Go dispatcher at their deployment indices. -/
+/-- The two shares above boot the Go dispatcher at any non-backup index, even if another index runs backup. -/
 theorem maintKVBoot [GoGlobalContext] [GoLocalContext] [go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     [client.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (i : Nat) (hi : i < 2 ^ 63)
+    (hn : ∀ w, d.workloads[i]? = some w → w.kind ≠ W64 24)
     (σ : state) (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (ρ : RemoteGS) :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (clientProg d i) σ
@@ -131,7 +132,10 @@ theorem maintKVBoot [GoGlobalContext] [GoLocalContext] [go.Semantics]
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (nodeProg d i) σ
       (nodeAt (GF := etcdDistGF) (ρ := ρ) d i) := by
   rw [← orchShareF_at d i hi, ← nodeShareF_at d i hi]
-  exact ⟨orchBoot d Hfips i σ Hbl ρ, nodeBoot d Hfips i σ Hbl ρ⟩
+  refine ⟨orchBootOther d Hfips i σ Hbl ρ ?_, nodeBoot d Hfips i σ Hbl ρ⟩
+  intro _ x _ hx
+  rw [(W64_nat_bounds i hi).2] at hx
+  exact hn x hx
 
 end Perennial.EtcdGrove.etcd_dist
 end

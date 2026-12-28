@@ -15,42 +15,10 @@ set_option synthInstance.maxSize 4096
 set_option synthInstance.maxHeartbeats 400000
 set_option maxHeartbeats 3200000
 
-section other
 variable [ExtSemantics clockExt] [ClockSemOk]
 attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
   etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet
   etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS
-
-variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-variable [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
-variable [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
-variable [cl_sem : client.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
-
-/-- For a non-backup index the ordinary workload share suffices. -/
-theorem orchBootOther (d : Deployment) (hfips : crypto.fips140.GodebugFips140Off)
-    (idx : Nat) (σ : state) (hbl : (extLocal fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (ρ : RemoteGS)
-    (hn : d.WellFormed → ∀ w, 0 ≤ sint.Z (W64 idx) →
-      d.workloads[sint.nat (W64 idx)]? = some w → w.kind ≠ W64 24) :
-    Net.DistBootWpSLT etcdThreads 0 etcdSteps (clientProg d idx) σ
-      (orchShareF (GF := etcdDistGF) (ρ := ρ) d (W64 idx)) := by
-  have hb := orchBootWith d hfips idx σ hbl ρ iprop(emp) (by
-    intro L th rb
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, { L with goose_go_local_context := lctx }⟩
-    iintro -
-    imodintro
-    iintro %hd
-    iapply backupAt_other d _ (hn hd))
-  intro hG hGG hL hlo hrb hT
-  iintro H
-  iapply (hb hG hGG hL hlo hrb hT) $$ [H]
-  iframe
-
-end other
-
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
-  etcdFsSemOk GooseGlobalGS.gooseInvGS
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 variable [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
