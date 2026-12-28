@@ -9,7 +9,7 @@ transport").
 **What differs from `NewServer.specGAtA`** (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean`; the order of
 the binders `γa γl` and of the precondition's conjuncts aside):
 * the binder `[π : Net.NetProtoGS]` (the net extension's protocol ghost state; unused since #84 S4);
-* no frame `R` (`specGAtA` at `R = emp`), and `bootstrapContract` in place of `bootstrapContractF emp`;
+* no frame `R` (`specGAtA` at `R = emp`);
 * `authNamesFreshD γa` in place of `srvAuthNamesFresh γa` (`etcd_dist.authNamesFreshD_iff_srv`).
 (#84 S4, 2026-12-04) The network is the in-process spec's: the network's names `γn` a binder, its HTTP side
 `netHttpOk γn id` with `γn.N = srvNet γ` and `γn.dir = dir`, which a member builds from the start's peer address facts
@@ -179,7 +179,7 @@ abbrev NewServer.specG_dist [π : Net.NetProtoGS] (on : Bool) : Prop :=
       -- `bootstrap`'s contract (D13b)
       -- (M2's item 15, stage B3) at `N` write tokens in both modes (until then `N + N` in
       -- compaction mode, `N` more for the compaction's own stock, `srvCmpStock`)
-      "#Hboot" ∷ bootstrapContract cfg U γ id ctxs N dir ∗
+      "#Hboot" ∷ bootstrapContractFAt true iprop(emp) cfg U γ id ctxs N dir ∗
       -- (sweep repairs 1, R1-2, L4) the configured logger a zap logger (what `bootstrap`'s contract
       -- takes; until then `cfg.Logger' ≠ null`, which a zero `&zap.Logger{}` meets)
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗

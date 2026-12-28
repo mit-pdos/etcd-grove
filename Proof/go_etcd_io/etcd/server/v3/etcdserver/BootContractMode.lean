@@ -2,8 +2,10 @@
 **`bootstrap`'s first-start contract at one read mode** (#34, 2026-12-28). `bootstrapContractF` (`InvBoot.lean`) asks
 for `bootOk` at every read mode `rd` of the store's metadata (`ApplyNames.rd`: whether the holder of the batch lock is
 lent the backend's read transaction). `bootstrap` is proved at `rd = true` only (`bootstrapBackend.metaSnap_rdTrue`),
-and `NewServer` uses the contract at one mode, `!ρ.rd.kv.au`: `true` for a server with auth off. So `NewServer.specGAtA`
-takes the contract at that mode; the contract at every mode gives it (`bootstrapContractFAt_of`).
+and `NewServer` uses the contract at that one mode. So `NewServer.specGAtA` takes the contract at `true`; the contract
+at every mode gives it (`bootstrapContractFAt_of`). (2026-12-27) Until then at `!ρ.rd.kv.au`, `false` with auth on: the
+auth store's writes lend the post-lock hook no read. They need none: the hook reads the backend only at a 0 consistent
+index, and an auth entry is applied after the bootstrap entries (`hookRdOk`, `hookAt_runNZ`).
 -/
 module
 
@@ -65,6 +67,36 @@ theorem bootstrapContractFAt_of (rd : Bool) (R : IProp GF) (cfg : go_etcd_io.etc
   imodintro
   iintro %Lk %Ir
   iapply H $$ %Lk %Ir %rd
+
+/-- `bootstrapContract` (every mode, no frame) gives it at each mode and any frame. -/
+theorem bootstrapContractFAt_ofC (rd : Bool) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
+    (dir : w64 → List GoString) :
+    bootstrapContract (GF := GF) cfg U γ id ctxs N dir ⊢
+      bootstrapContractFAt (GF := GF) rd R cfg U γ id ctxs N dir :=
+  (bootstrapContractF_of R cfg U γ id ctxs N dir).trans (bootstrapContractFAt_of rd R cfg U γ id ctxs N dir)
+
+/-- **The contract with no frame is the contract at any frame `R`**, framed around the call. -/
+theorem bootstrapContractFAt_frame (rd : Bool) (R : IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
+    (dir : w64 → List GoString) :
+    bootstrapContractFAt (GF := GF) rd iprop(emp) cfg U γ id ctxs N dir ⊢
+      bootstrapContractFAt (GF := GF) rd R cfg U γ id ctxs N dir := by
+  iintro #H
+  iunfold bootstrapContractFAt at H
+  iunfold bootstrapContractFAt
+  imodintro
+  iintro %Lk %Ir %Φ !> ⟨HR, Hpre⟩ HΦ
+  iapply H $$ %Lk %Ir [Hpre] [HR HΦ]
+  · isplitr
+    · iempintro
+    iexact Hpre
+  iintro !> %b %err ⟨-, Hpost⟩
+  iapply HΦ
+  isplitl [HR]
+  · iexact HR
+  iexact Hpost
 
 end defs
 

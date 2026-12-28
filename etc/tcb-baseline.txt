@@ -87,10 +87,7 @@ axiom auth.tokenSimple.genTokenPrefix.implOk 7753975802624874533
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom bcrypt.noCollision_aaPw 2036927048460340664
-axiom bootstrap.wp_proofOne 1976690353980132039
 axiom bootstrap.wp_proofRestart 7740734391255418395
-axiom bootstrap.wp_proofUnserved 3495399078821359826
-axiom bootstrap.wp_proof_dist 7477899107951362569
 axiom bridge.New.wp_proof 11087446599022171321
 axiom bridge.bridge.Blackhole.wp_proof 8200666926217917854
 axiom bridge.bridge.DropConnections.wp_proof 2537720330811057756

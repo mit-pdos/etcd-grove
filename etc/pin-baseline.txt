@@ -3,14 +3,6 @@
 # or `trunc|closure-trunc AXIOM -`;
 # `interp-reach AXIOM OPAQUE`: an axiom reaching an interpreted opaque only through definitions, without a witness (G-6).
 # It only shrinks: `etc/pin-check.py --check --update` removes the lines whose finding is gone.
-dyn bootstrap.wp_proofOne .?
-cs bootstrap.wp_proofOne .Error via bbolt.logArgOk
-cs bootstrap.wp_proofOne .Error via bootOkK
-cs bootstrap.wp_proofOne .Is via bootOkK
-cs bootstrap.wp_proofOne .String via bbolt.logArgOk
-cs bootstrap.wp_proofOne .Unwrap via bootOkK
-closure bootstrap.wp_proofOne *go.uber.org/zap.SugaredLogger.sweetenFields
-closure bootstrap.wp_proofOne go.uber.org/zap.getMessage
 dyn bootstrap.wp_proofRestart .?
 cs bootstrap.wp_proofRestart .Error via bbolt.logArgOk
 cs bootstrap.wp_proofRestart .Error via bootOkRK
@@ -19,28 +11,6 @@ cs bootstrap.wp_proofRestart .String via bbolt.logArgOk
 cs bootstrap.wp_proofRestart .Unwrap via bootOkRK
 closure bootstrap.wp_proofRestart *go.uber.org/zap.SugaredLogger.sweetenFields
 closure bootstrap.wp_proofRestart go.uber.org/zap.getMessage
-dyn bootstrap.wp_proofUnserved .?
-cs bootstrap.wp_proofUnserved .Error via bbolt.logArgOk
-cs bootstrap.wp_proofUnserved .Error via bootOkK
-cs bootstrap.wp_proofUnserved .Error via bootstrap.clientGetQ
-cs bootstrap.wp_proofUnserved .Is via bootOkK
-cs bootstrap.wp_proofUnserved .Is via bootstrap.clientGetQ
-cs bootstrap.wp_proofUnserved .String via bbolt.logArgOk
-cs bootstrap.wp_proofUnserved .Unwrap via bootOkK
-cs bootstrap.wp_proofUnserved .Unwrap via bootstrap.clientGetQ
-closure bootstrap.wp_proofUnserved *go.uber.org/zap.SugaredLogger.sweetenFields
-closure bootstrap.wp_proofUnserved go.uber.org/zap.getMessage
-dyn bootstrap.wp_proof_dist .?
-cs bootstrap.wp_proof_dist .Error via bbolt.logArgOk
-cs bootstrap.wp_proof_dist .Error via bootOkK
-cs bootstrap.wp_proof_dist .Error via bootstrap.clientGetQ
-cs bootstrap.wp_proof_dist .Is via bootOkK
-cs bootstrap.wp_proof_dist .Is via bootstrap.clientGetQ
-cs bootstrap.wp_proof_dist .String via bbolt.logArgOk
-cs bootstrap.wp_proof_dist .Unwrap via bootOkK
-cs bootstrap.wp_proof_dist .Unwrap via bootstrap.clientGetQ
-closure bootstrap.wp_proof_dist *go.uber.org/zap.SugaredLogger.sweetenFields
-closure bootstrap.wp_proof_dist go.uber.org/zap.getMessage
 cs context.WithCancelValCtx.wp_core .Value via context.foreignCtxValue
 cs context.WithValue.wp_core .Value via context.foreignCtxValue
 interp-reach grpc.ClientConn.Invoke.wp_proof grpcRepModelOf

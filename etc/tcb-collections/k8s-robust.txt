@@ -4,7 +4,7 @@
 # Proof/.../k8s/dist/crash/Results.lean from `k8s_robust_of_law` (k8s/dist/CrashBootLinked.lean) and
 # `etcd_dist.clusterStartDCC_none` (etcd/dist/crash/m1/ClusterStartNoneLinked.lean: the crash member path at
 # lease mode .none), with no hypothesis. A separate Results.lean, so k8s-dist's closure is unchanged.
-# Expected set: k8s-dist's minus `Serve_dist.wp_proof`/`bootstrap.wp_proof_dist` (the nocrash member path),
+# Expected set: k8s-dist's minus `Serve_dist.wp_proof` (the nocrash member path; until 2026-12-28 also `bootstrap.wp_proof_dist`),
 # plus the crash member path's (etcd-robust-stage1's gRPC/prometheus/registration/v3rpc axioms) and
 # `pbLeaseRevoke{Request,Response}T_reg` (auth-on serve at .none); all within k8s-dist ∪ etcd-robust.
 #

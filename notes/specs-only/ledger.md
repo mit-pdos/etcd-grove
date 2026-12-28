@@ -68467,6 +68467,17 @@ The two production deployment statements are unchanged.
   that the store's checked pin (`walFreshPin`) says `ic.1 ≠ 0 ↔ o ≠ none`, where it had only the forward direction.
 - **Decision**: ours. No axiom, no trusted definition and no top-level statement changes.
 
+### 2026-12-28: the post-lock hook's lent read, with auth on (`zp3-bootdist/2026-12-28`)
+
+- **Specs**: `hookSpec`, `hookAt`, `savedHookQ` (the post-lock hook's contract), `cindex.consistentIndex.UnsafeConsistentIndex.spec`, `srvEnvOk`, `NewServer.specGAtA` and `NewServer.specG_dist`
+  (their premise on `bootstrap`).
+- **Defect**: with auth on, `srvEnvOk` required the read mode `false`, so `NewServer` took `bootstrap`'s contract at a mode in which it is not proved (`bootstrap.specRd false`). The deployments with other
+  members took it from the axiom `bootstrap.wp_proof_dist`. The reason was that an auth or admin entry's transaction lends the hook no backend read.
+- **Evidence**: none is needed. `UnsafeConsistentIndex` reads the backend only when the in-memory index is 0 (`cindex.go`), and an entry of either kind is applied at a non-zero index (`applyEntryNormal`'s precondition).
+- **Change**: `UnsafeConsistentIndex.spec` takes the lent read only in its zero case. The hook's contract has a case `nz`, at a non-zero index, that takes no read (`hookRdOk`, `hookRd`). `srvEnvOk` drops its read-mode clause,
+  and `specGAtA`/`specG_dist` take the contract at `true`.
+- **Trust base**: `bootstrap.wp_proof_dist` is deleted; `bootPremiseDist` follows from `bootstrap.spec` (`bootPremiseDist_of_spec`).
+- **Decision**: ours. No axiom is added and no top-level statement changes.
 ### 2026-12-28: `bootstrap`'s graceful restart contract, and the snapshot directory's clean (`zp3-bootrestart/2026-12-28`)
 
 - **Spec**: `NewServer.specR` took `bootstrapRestartContract` (the statement of the axiom `bootstrap.wp_proofRestart`).

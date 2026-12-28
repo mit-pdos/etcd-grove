@@ -24,7 +24,7 @@ is vacuous. No axiom, no premise.
 * `noProxyEnv`: the member's process is past its start (`startOver`, 2026-12-24) and has no HTTP proxy variable set
   (net/http's `http.noProxyEnv`, four `Fs.fsEnv k = ""`, which the program checks first: `examples/etcd/dist/server`'s
   `proxyEnvSet`); `noProxyEnv_intro`, and its two halves `noProxyEnv_http` and `noProxyEnv_over`;
-* `bootRTOk`: the round-tripper contract of the interim `bootstrap.wp_proof_dist`.
+* `bootRTOk`: the round-tripper contract of `bootPremiseDist` (`BootDist.lean`).
 Defined here: no axiom, no opaque (the peer handler's `peerHandlerRaw`/`peerHandlerOf` deleted by #84 S4 track B).
 -/
 module
@@ -220,7 +220,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
 
 /-- **What `bootstrap`'s round tripper needs of the other members' peer URLs** (persistent; the round-tripper
-contract of the interim `bootstrap.wp_proof_dist`): for one network names `γn` of the cluster (the deployment's
+contract of `bootPremiseDist` (`BootDist.lean`)): for one network names `γn` of the cluster (the deployment's
 `memberNet gr dir γ`), every other peer `pid` of the cluster `γ` (not `id`) whose directory entry is `http://a` has its
 address `a` set to the raft protocol of that network (`httpProtoAtG a (raftProto (netRh γn))`, the start's
 `peerAddrG`), and this process uses no HTTP proxy

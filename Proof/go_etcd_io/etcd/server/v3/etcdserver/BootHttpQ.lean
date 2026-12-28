@@ -1,7 +1,7 @@
 /-
 **What the interim bootstrap axioms assume of the HTTP boundary, over a reading `Q`** (etcd-grove#94 pinH,
 interp-reach, 2026-12-16; ledger of that date, "bootstrap axioms over `Q`"). The interim bootstrap axioms
-(`bootstrap.wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist`) are stated for every reading
+(`bootstrap.wp_proofRestart`; until 2026-12-28 also `wp_proofOne`, `wp_proofUnserved`, `wp_proof_dist`) are stated for every reading
 `Q : http.HttpPreds GF` of the boundary's sealed predicates at which the net/http axioms `bootstrap` reaches hold,
 stated at `Q` exactly as net/http states them at `httpPredsLit` (`Proof/net/http/AxiomsCore.lean`,
 `Proof/go_etcd_io/etcd/client/pkg/v3/transport/DefsP.lean`). Such a statement names no sealed opaque and reaches none
@@ -14,7 +14,7 @@ through its definitions (pin gate G-6, `interp-reach`); at `Q := httpPredsLit` t
   `GET <peer>/members` of `isMemberBootstrapped` with other members; `etc/link-lean-first-server.txt`'s
   `getClusterFromRemotePeers` line: `Client.Get`, `io.ReadAll` of the body, its `Close`; `Header.Get` is proved over
   net/textproto and needs no premise), at every network: `http.ClientGet_implOk`'s (at an `*http.Transport`, `bootstrap.clientGetQ`), `http.ReadAll_resp_okP`'s and
-  `http.RespClose_implOk`'s statements at `Q`. The axioms at clusters with other members take it
+  `http.RespClose_implOk`'s statements at `Q`. The retired axioms at clusters with other members took it
   (`wp_proofUnserved`, `wp_proof_dist`).
 -/
 module

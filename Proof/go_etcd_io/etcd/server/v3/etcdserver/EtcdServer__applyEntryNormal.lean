@@ -478,8 +478,8 @@ local macro "hook_pre" X:term:max hid:term:max bl:term:max hbl:term:max hnl:term
       have hBh : Bh = dB := (srvBkTie_inj dB Bh (Hd.symm.trans HtieB)).symm
       subst Bh
       rw [HEP]
-      iapply (hookAt_runOpt (Tripc γr.raft.raft.cl) _ qo rfl γ ci γr.raft.raft.cl TM ρ.lw E.f dB st m.index m.term rt b (unbumpWit ρ.lw) ($bl dB) HEnn
-        (fun hr => ⟨hbn, hbP, hbt dB Hd, $hbl hr⟩))
+      iapply (hookAt_runOptNZ (Tripc γr.raft.raft.cl) _ qo rfl γ ci γr.raft.raft.cl TM ρ.lw E.f dB st m.index m.term rt b (unbumpWit ρ.lw) ($bl dB) HEnn
+        (fun _ => ⟨hbn, hbP, hbt dB Hd⟩) $hbl)
       iapply (hCIK.1 _ _ _ _ _ _); rw [← HEf]; iexact Hhook
     · rw [HEP]
       iapply (hookClose_srvOpt qo γ TM γr ρ.lw E A m st ci b rt hiA hpre $hid hclE) $$ Hinv Hlp HAm
@@ -3128,11 +3128,11 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
     ihave %hplain : ⌜E.PrB = (fun _ _ => iprop(True))⌝ $$ []
     · icases Halm with ⟨-, #Hbh, -⟩
       iapply srvBeHooked_prB $$ Hbh
-    have hlegacy : γr.kv.au = true → γ.rd = false ∧ E.adminGate := by
+    have hlegacy : γr.kv.au = true → E.adminGate := by
       have h := srvEnvOk_legacy HEo hplain
       simp only [ReqNames.kv, Hrd] at h
       exact h
-    have Hgate : E.adminGate = (γr.kv.au = true) := propext ⟨Hgate, fun ha => (hlegacy ha).2⟩
+    have Hgate : E.adminGate = (γr.kv.au = true) := propext ⟨Hgate, fun ha => hlegacy ha⟩
     ihave ⟨%Hnn, %d, #Hfd, #Hds⟩ := entryAt_fields _ _ $$ He
     ihave %Hdlen := ownSlice_len _ _ _ $$ Hds
     ihave #Papp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply $$ []
@@ -3427,11 +3427,11 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
   ihave %hplain : ⌜E.PrB = (fun _ _ => iprop(True))⌝ $$ []
   · icases Halm with ⟨-, #Hbh, -⟩
     iapply srvBeHooked_prB $$ Hbh
-  have hlegacy : γr.kv.au = true → γ.rd = false ∧ E.adminGate := by
+  have hlegacy : γr.kv.au = true → E.adminGate := by
     have h := srvEnvOk_legacy HEo hplain
     simp only [ReqNames.kv, Hrd] at h
     exact h
-  have Hgate : E.adminGate = (γr.kv.au = true) := propext ⟨Hgate, fun ha => (hlegacy ha).2⟩
+  have Hgate : E.adminGate = (γr.kv.au = true) := propext ⟨Hgate, fun ha => hlegacy ha⟩
   ihave ⟨%Hnn, %d, #Hfd, #Hds⟩ := entryAt_fields _ _ $$ He
   ihave %Hdlen := ownSlice_len _ _ _ $$ Hds
   ihave #Pnot : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.notify $$ []
@@ -3624,7 +3624,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         have hkeepM : kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m =
             (sa, x.log, kvTable γr.kv.c0 x.chain (kvLeases γr.kv A) m) :=
           kvEntryOn_grant _ _ _ m rq hdec hg
-        hook_pre (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (fun _ => rfl) (by rw [hg.1]; decide)
+        hook_pre (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (.inl rfl) (by rw [hg.1]; decide)
         ihave #Hcp : apply.certPreV true E x.chain rq x.log $$ []
         · simp only [apply.certPreV, ↓reduceIte]
           iapply kv_certPre_grantOn E γr.raft γr.kv HNx x.chain rq x.log hg.1
@@ -3869,7 +3869,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             kvModel γr.kv (A ++ [m]) = kvModel γr.kv A := by
           rintro ⟨oc, -, hX, -, hl⟩
           exact hidE ((hXl oc hX).symm.trans hl)
-        hook_pre (apply.capOut (nsAt γr.kv A) rq (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids))) hidX apply.bkRd (fun _ => rfl) (by rw [hk]; decide)
+        hook_pre (apply.capOut (nsAt γr.kv A) rq (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids))) hidX apply.bkRd (.inl rfl) (by rw [hk]; decide)
         ihave #HcpW : apply.certPreVW true E x.chain rq x.log
             (apply.capOut (nsAt γr.kv A) rq (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids))) $$ []
         · iapply certPreVW_of_log E γr.raft γr.kv HNx x.chain rq x.log _ _ hXl
@@ -4189,7 +4189,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         tail_on sa (kvTable γr.kv.c0 x.chain (kvLeases γr.kv A) m) (hidE (by rw [hkeepM]))
       · apply_alarm (Apply_specRec_win (Ch := srvApi.srvChan γ ρ.lw) hA)
           (⟨fun h => absurd h (by decide), fun _ _ _ => ⟨hplain, fun hn => absurd hn (by rw [hl.1]; decide)⟩⟩)
-          (hook_pre (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (fun _ => rfl) (by rw [hl.1]; decide))
+          (hook_pre (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (.inl rfl) (by rw [hl.1]; decide))
           (tail_on sa (kvTable γr.kv.c0 x.chain (kvLeases γr.kv A) m) (hidE (by rw [hkeepM])))
       rotate_left
       · -- (N3 3a-ii) a compaction in the cluster's compaction mode (`plainEntryOn`'s last disjunct):
@@ -4236,7 +4236,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         · simp only [↓reduceIte]; iexact HSp
         have hkeepM : kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m = (sa, x.log, kvLeases γr.kv A) :=
           kvEntryOn_cmp _ _ _ m rq hdec hcp
-        hook_pre (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (fun _ => rfl) (by rw [hk]; decide)
+        hook_pre (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (.inl rfl) (by rw [hk]; decide)
         ihave #Hcp : apply.certPreV true E x.chain rq x.log $$ []
         · simp only [apply.certPreV, ↓reduceIte]
           iapply kv_certPre_cmpOn E γr.raft γr.kv HNx x.chain rq x.log hcp
@@ -4326,13 +4326,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           cases hau : γr.kv.au
           · have h := Hoff0 hau m (List.mem_append_right A (List.mem_singleton_self m)) Htyp hdata rq hdec
             rw [(authQueryOk_kinds rq hqr).2.2.2.2.1] at h; cases h
-          · exact (hlegacy hau).2
+          · exact hlegacy hau
         query_arm (srvApi.srvChan γ ρ.lw) (fun _ => E.adminGate) apply.noRd bel (fun _ _ _ _ => pure_intro hgate)
-          (hook_pre (fun _ : apply.Outcome => True) (fun _ => hidA) apply.noRd (fun hr => by
-            have hau := (authQueryOk_kinds rq hqr).2.2.2.2.1
-            cases hk : γr.kv.au
-            · rw [Hoff0 hk m (List.mem_append_right A (List.mem_singleton_self m)) Htyp hdata rq hdec] at hau; cases hau
-            · exact absurd ((hlegacy hk).1.symm.trans hr) (by decide)) hoth.2.2.2.2.1);
+          (hook_pre (fun _ : apply.Outcome => True) (fun _ => hidA) apply.noRd (.inr Hcep.2) hoth.2.2.2.2.1);
           (query_open (srvApi.srvChan γ ρ.lw)) =>
           (tail_on sa (kvLeases γr.kv A) hidA)
       · -- (auth-lease S3a2 §4) a request of the auth-on log at the lease mode: plain, or a leased put or
@@ -4401,7 +4397,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             rintro ⟨oc, -, hX, -, hl⟩
             exact hidE ((kv_log_capLT γr.kv A x.chain γr.kv.lm (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hv hna hkv hpK E.authMode γa hM
                 E.lg _ hlmK hTids hs Hhl Hdet HxchC oc hX).symm.trans hl)
-          hook_pre (apply.capOut (nsAt γr.kv A) rq (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids))) hidX apply.bkRd (fun _ => rfl) (fun h => by rw [h] at hkv; simp [apply.isKVKind] at hkv)
+          hook_pre (apply.capOut (nsAt γr.kv A) rq (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids))) hidX apply.bkRd (.inl rfl) (fun h => by rw [h] at hkv; simp [apply.isKVKind] at hkv)
           ihave #HcpW : apply.certPreVW true E x.chain rq x.log
               (apply.capOut (nsAt γr.kv A) rq (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids))) $$ []
           · iapply certPreVW_of_log E γr.raft γr.kv HNx x.chain rq x.log _ _ (fun oc hX => kv_log_capLT γr.kv A x.chain γr.kv.lm (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hv hna hkv hpK E.authMode γa hM
@@ -4522,7 +4518,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             · exfalso; rcases h with h | h <;> rw [h] at hkv' <;> simp [apply.isKVKind] at hkv'
           obtain ⟨hw, hfl⟩ := putget_nonKV _ hpk hkv'
           have hkeepM := kvEntryOn_keep γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hna hw
-          hook_pre (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (fun _ => rfl) (kvCover_nonLP rq hcv)
+          hook_pre (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (.inl rfl) (kvCover_nonLP rq hcv)
           ihave #Hcp : apply.certPreV true E x.chain rq x.log $$ []
           · simp only [apply.certPreV, ↓reduceIte]
             iapply kv_certPre_keep E γr.raft γr.kv HNx x.chain rq x.log hp hw
@@ -4650,7 +4646,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             rw [kvEntryOn_keep γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hna
               (by rw [hka]; simp [writeKind])] <;> rfl)
           -- (D67 lead 5) `Authenticate`'s chain takes any lent read
-          hook_pre (fun _ : apply.Outcome => True) (fun _ => hidA) apply.bkRd (fun _ => rfl) (adminKindOk_nonLP rq hadm)
+          hook_pre (fun _ : apply.Outcome => True) (fun _ => hidA) apply.bkRd (.inl rfl) (adminKindOk_nonLP rq hadm)
           icases srvAuthApplyResB_open s E γa sa hM $$ HAR with ⟨%stl, %bel, %T, %Pk, %Wb, %hs, %HPk, #Hwbc, #Hasf, #Hlend,
             #Hwba, #Hsteps, Hfu, Htie, %Hhl, HT, Htp, Hcl⟩
           ihave Hx := apply.adminExtra_authenticate E γa rq hs _ am (ciEff γ st.k) hka ham Hcep.2 $$ [HSpA Hfr]
@@ -4728,16 +4724,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         have hidA : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A := hidE (by
           rw [kvEntryOn_admin γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hv
             (adminDispatchKind_of_adminKindOk rq hadm hna)] <;> rfl)
-        -- (I-R; D67 lead 9; the scratch's `admin_arm_excluded`) at the lent-read mode no admin request is applied
-        -- (`srvEnvOk_au`, `Hna0`), so the arm keeps today's `noRd`
-        hook_pre (fun _ : apply.Outcome => True) (fun _ => hidA) apply.noRd (fun hr => by
-          have hau : γr.kv.au = false := by
-            cases he : γr.kv.au with
-            | false => rfl
-            | true => exact absurd ((hlegacy he).1.symm.trans hr) Bool.false_ne_true
-          have h1 := Hna0 hau m (List.mem_append_right A (List.mem_singleton_self m)) Htyp hdata rq hdec
-          rw [adminDispatchKind_of_adminKindOk rq hadm hna] at h1
-          exact Bool.noConfusion h1) (adminKindOk_nonLP rq hadm)
+        -- the auth store's write chain lends the hook no read (`noRd`): the consistent index is not 0 here (the bootstrap
+        -- entries are applied), so the hook reads no backend
+        hook_pre (fun _ : apply.Outcome => True) (fun _ => hidA) apply.noRd (.inr Hcep.2) (adminKindOk_nonLP rq hadm)
         icases srvAuthApplyResB_open s E γa sa hM $$ HAR with ⟨%stl, %bel, %T, %Pk, %Wb, %hs, %HPk, #Hwbc, #Hasf, #Hlend,
           #Hwba, #Hsteps, Hfu, Htie, %Hhl, HT, Htp, Hcl⟩
         ihave #HUA := srvUberOn_adm_win s E wn γa ua stl bel T Pk Wb hM HPk (G := E.adminGate) $$ []
