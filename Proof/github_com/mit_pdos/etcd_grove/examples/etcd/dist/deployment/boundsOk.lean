@@ -181,11 +181,31 @@ theorem boundsOk.wp_proof :
             · exact h
           · intro h; exact ⟨by word, by word, by word, Or.inr h⟩
          wp_end)
+  by_cases h25 : kd = W64 25
+  · subst h25
+    have hiff : Workload.goBoundsOk ⟨W64 25, cl, op⟩ ↔ (0 < sint.Z op) := by
+      unfold Workload.goBoundsOk; dsimp only
+      rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
+    rw [show decide (Workload.goBoundsOk ⟨W64 25, cl, op⟩) = decide (0 < sint.Z op) from
+        decide_eq_decide.2 hiff]
+    generalize hd : decide (0 < sint.Z op) = d
+    clear hiff
+    wp_start
+    wp_auto
+    repeat (simp only [decide_false, Bool.not_false, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
+    repeat' wp_if_destruct
+    all_goals first
+      | (obtain rfl : d = true := by
+          rw [← hd]; simp only [decide_eq_true_eq]; word
+         wp_end)
+      | (obtain rfl : d = false := by
+          rw [← hd]; simp only [decide_eq_false_iff_not]; word
+         wp_end)
   by_cases h10 : kd = W64 10
   · subst h10
     have hiff : Workload.goBoundsOk ⟨W64 10, cl, op⟩ ↔ (0 ≤ sint.Z cl ∧ sint.Z cl ≤ 256) := by
       unfold Workload.goBoundsOk; dsimp only
-      rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
+      rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
     rw [show decide (Workload.goBoundsOk ⟨W64 10, cl, op⟩) = decide (0 ≤ sint.Z cl ∧ sint.Z cl ≤ 256) from
         decide_eq_decide.2 hiff]
     generalize hd : decide (0 ≤ sint.Z cl ∧ sint.Z cl ≤ 256) = d
@@ -204,7 +224,7 @@ theorem boundsOk.wp_proof :
   by_cases h11 : kd = W64 11 ∨ kd = W64 14 ∨ kd = W64 17 ∨ kd = W64 20 ∨ kd = W64 21
   · have hiff : Workload.goBoundsOk ⟨kd, cl, op⟩ ↔ (0 ≤ sint.Z cl ∧ sint.Z cl < 2 ^ 31 ∧ 0 ≤ sint.Z op) := by
       unfold Workload.goBoundsOk; dsimp only
-      rw [if_neg h0, if_neg (by rintro (h | h) <;> contradiction), if_neg h10, if_pos h11]
+      rw [if_neg h0, if_neg (by rintro (h | h) <;> contradiction), if_neg h25, if_neg h10, if_pos h11]
     rw [show decide (Workload.goBoundsOk ⟨kd, cl, op⟩) = decide (0 ≤ sint.Z cl ∧ sint.Z cl < 2 ^ 31 ∧ 0 ≤ sint.Z op) from
         decide_eq_decide.2 hiff]
     generalize hd : decide (0 ≤ sint.Z cl ∧ sint.Z cl < 2 ^ 31 ∧ 0 ≤ sint.Z op) = d
@@ -223,14 +243,14 @@ theorem boundsOk.wp_proof :
            wp_end)
   rw [show decide (Workload.goBoundsOk ⟨kd, cl, op⟩) = true from decide_eq_true (by
     unfold Workload.goBoundsOk; dsimp only
-    rw [if_neg h0, if_neg (by rintro (h | h) <;> contradiction), if_neg h10, if_neg h11]; trivial)]
+    rw [if_neg h0, if_neg (by rintro (h | h) <;> contradiction), if_neg h25, if_neg h10, if_neg h11]; trivial)]
   obtain ⟨h11, h12⟩ := not_or.1 h11
   obtain ⟨h12, h13⟩ := not_or.1 h12
   obtain ⟨h13, h14⟩ := not_or.1 h13
   obtain ⟨h14, h15⟩ := not_or.1 h14
   wp_start
   wp_auto
-  repeat (simp only [h0, h1, h2, h10, h11, h12, h13, h14, h15, decide_false, Bool.not_false, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
+  repeat (simp only [h0, h1, h2, h25, h10, h11, h12, h13, h14, h15, decide_false, Bool.not_false, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
   wp_end
 end proof
 

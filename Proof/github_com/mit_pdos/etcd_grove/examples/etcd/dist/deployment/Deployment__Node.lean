@@ -58,7 +58,7 @@ theorem Deployment.Node.wp_proof :
   wp_start as #Hd
   wp_auto
   iunfold deploymentRepr at Hd
-  icases Hd with ⟨#Hm, %htok, %hcfg, #Hw, %ss, #Hn, #Hns⟩
+  icases Hd with ⟨#Hm, %htok, %hcfg, #Hw, %hjoining, %ss, #Hn, #Hns⟩
   ihave %Hwl := ownSlice_len _ _ _ $$ Hw
   ihave %Hnl := ownSlice_len _ _ _ $$ Hn
   ihave %Hssl := BigSepL2.bigSepL2_length $$ Hns
