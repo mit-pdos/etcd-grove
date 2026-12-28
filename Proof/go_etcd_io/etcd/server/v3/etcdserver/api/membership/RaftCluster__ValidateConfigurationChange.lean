@@ -498,7 +498,7 @@ theorem membership.RaftCluster.ValidateConfigurationChange.wp_proof
       ipureintro
       have hmems : (mems !! m.nodeId).isSome = true := by rw [← Hdom, hmn]; rfl
       refine ⟨fun _ => ⟨hr, ?_⟩, fun _ => rfl⟩
-      rw [h1, ite_eq_right (by intro h; cases h)]
+      rw [h1, ite_eq_right (by intro h; cases h), ite_eq_left rfl]
       exact hmems
     | none =>
       simp only [Option.getD_none, show (zero_val Loc) = null from rfl, _root_.decide_true]
@@ -514,7 +514,7 @@ theorem membership.RaftCluster.ValidateConfigurationChange.wp_proof
       · intro h; cases h
       · intro h
         have h2 := h.2
-        rw [h1, ite_eq_right (by intro h; cases h)] at h2
+        rw [h1, ite_eq_right (by intro h; cases h), ite_eq_left rfl] at h2
         have := Hdom m.nodeId
         rw [hmn, h2] at this
         cases this

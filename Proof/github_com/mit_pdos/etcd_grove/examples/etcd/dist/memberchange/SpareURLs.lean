@@ -66,4 +66,97 @@ theorem MemberImage.update_url_free (hi : MemberImage r removed)
   obtain ⟨m, hm, rfl⟩ := hi.other_members ht hk he
   exact spare_not_founder hd hw ha hm (List.mem_singleton.mp hu)
 
+private theorem MemberImage.live_record (hi : MemberImage r removed)
+    {k : w64} {m : apply.MemberM} (hm : r.mem !! k = some m) :
+    ((membership.membersOfBk r.bk).2 !! k).getD false = false ∧
+    (membership.membersOfBk r.bk).1 !! k = some (m.peerURLs, m.isLearner) := by
+  have hn : k ∉ removed := by
+    intro hr
+    rw [hi.disjoint _ hr] at hm
+    cases hm
+  exact ⟨by rw [hi.read_removed, ite_eq_right hn]; rfl, by rw [hi.read, hm]; rfl⟩
+
+/-- Promotion validates against the current flag. A duplicate promotion of
+    a voter therefore fails even though its context still decodes. -/
+theorem MemberImage.promotion_valid_iff (hi : MemberImage r removed)
+    (cc : ConfChangeM) (hty : cc.type = W32 0)
+    (hp : membership.ccIsPromote cc.context = true)
+    {m : apply.MemberM} (hm : r.mem !! cc.nodeId = some m) :
+    membership.ccValidOn r.bk cc = true ↔ m.isLearner = true := by
+  classical
+  obtain ⟨hr, hv⟩ := hi.live_record hm
+  simp [membership.ccValidOn, membership.ccValidM, hr, hty, hp, hv]
+
+/-- Removal accepts a live learner or voter. Proving a voter remains in
+    the configuration is a separate obligation of the proposer. -/
+theorem MemberImage.remove_valid (hi : MemberImage r removed)
+    (cc : ConfChangeM) (hty : cc.type = W32 1)
+    {m : apply.MemberM} (hm : r.mem !! cc.nodeId = some m) :
+    membership.ccValidOn r.bk cc = true := by
+  classical
+  obtain ⟨hr, hv⟩ := hi.live_record hm
+  simp [membership.ccValidOn, membership.ccValidM, hr, hty, hv]
+
+/-- At the prefix with the spare present, the proposed URL update validates.
+    This premise on the prefix is essential when reasoning about WAL replay. -/
+theorem MemberImage.update_valid (hi : MemberImage r removed)
+    (hd : d.WellFormed) (hw : d.hasMembership) (ha : a = d.joining.peer ∨ a = d.joining.next)
+    (cc : ConfChangeM) (hty : cc.type = W32 2)
+    (hu : (membership.ccMemberOf cc.context).peerURLs = [go!"http://" ++ a])
+    {urls : List GoString} {learner : Bool}
+    (ht : Tracks r.mem ((cc.nodeId, urls, learner) :: d.members.map (initialMemberView d))) :
+    membership.ccValidOn r.bk cc = true := by
+  classical
+  obtain ⟨m, hm, _⟩ := ht.extra
+  change r.mem !! cc.nodeId = some m at hm
+  obtain ⟨hr, hv⟩ := hi.live_record hm
+  unfold membership.ccValidOn
+  apply decide_eq_true
+  unfold membership.ccValidM
+  refine ⟨hr, ?_⟩
+  rw [hty, ite_eq_right (by intro h; cases h),
+    ite_eq_right (by intro h; cases h), ite_eq_left rfl]
+  refine ⟨by rw [hv]; rfl, ?_⟩
+  intro u h
+  rw [hu, List.mem_singleton] at h
+  subst u
+  exact hi.update_url_free hd hw ha ht
+
+/-- Before adding the spare, there is no live learner. With a fresh ID
+    neither URL conflicts and the one-learner limit admits the request. -/
+theorem MemberImage.add_learner_valid (hi : MemberImage r removed)
+    (hd : d.WellFormed) (hw : d.hasMembership) (ha : a = d.joining.peer ∨ a = d.joining.next)
+    (cc : ConfChangeM) (hty : cc.type = W32 3)
+    (hp : membership.ccIsPromote cc.context = false)
+    (hu : (membership.ccMemberOf cc.context).peerURLs = [go!"http://" ++ a])
+    (ht : Tracks r.mem (d.members.map (initialMemberView d)))
+    (hf : r.mem !! cc.nodeId = none) (hn : cc.nodeId ∉ removed) :
+    membership.ccValidOn r.bk cc = true := by
+  classical
+  unfold membership.ccValidOn
+  apply decide_eq_true
+  unfold membership.ccValidM
+  refine ⟨by rw [hi.read_removed, ite_eq_right hn]; rfl, ?_⟩
+  rw [hty, ite_eq_right (by intro h; cases h),
+    ite_eq_right (by intro h; cases h), ite_eq_right (by intro h; cases h)]
+  refine ⟨rfl, ?_⟩
+  rw [ite_eq_right (by simp [hp])]
+  refine ⟨by rw [hi.read, hf]; rfl, ?_, ?_⟩
+  · rintro u h ⟨k, v, hk, hmem⟩
+    rw [hu, List.mem_singleton] at h
+    subst u
+    rw [hi.read] at hk
+    obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.mp hk
+    obtain ⟨m, hm, he, _⟩ := ht.founder_urls hx
+    change go!"http://" ++ a ∈ x.peerURLs at hmem
+    rw [he] at hmem
+    exact spare_not_founder hd hw ha hm (List.mem_singleton.mp hmem)
+  · intro _ k pus hk
+    rw [hi.read] at hk
+    obtain ⟨x, hx, he⟩ := Option.map_eq_some_iff.mp hk
+    obtain ⟨_, _, _, hl⟩ := ht.founder_urls hx
+    have h : x.isLearner = true := congrArg Prod.snd he
+    rw [hl] at h
+    cases h
+
 end Perennial.EtcdGrove.etcd_dist.MembershipWriter

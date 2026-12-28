@@ -71,19 +71,27 @@ theorem membership.ccIsPromote_of (ctx : List w8) (i : w64) (b : Bool)
     (h : membership.ccContextOf ctx = some (i, b)) : membership.ccIsPromote ctx = b := by
   unfold membership.ccIsPromote; rw [h]
 
-/-- **The verdict of `ValidateConfigurationChange` with `shouldApplyV3`**, on the members' peer URLs
-and learner flags `mems` and the removed members `rmv` the backend holds (`api/membership/cluster.go:
-306-389` at the etcd pin `6b942d23f`): not a removed id; an `AddNode` that is a promotion
-(`ccIsPromote`; route B, 2026-11-25; `:324-330`) of a member that is a learner (else
-`ErrIDNotFound`, `ErrMemberNotLearner`); an `AddNode` that is not, of an id not a member, whose
-peer URLs (the context's member's) no member has; a `RemoveNode` of a member. -/
+/-- Validation against the live and removed member buckets before the entry.
+    The deployment sets MaxLearners to one in both serverConfig and Join.
+    The log policy separately checks the wire type, ID and role. On update
+    the member may keep its own URLs but cannot take another member's. -/
 def membership.ccValidM [GooseExts] (mems : GMap w64 (List GoString × Bool)) (rmv : GMap w64 Bool) (m : ConfChangeM) : Prop :=
   (rmv !! m.nodeId).getD false = false ∧
   (if m.type = W32 0 then
       (if membership.ccIsPromote m.context then ∃ pus, mems !! m.nodeId = some (pus, true)
       else mems !! m.nodeId = none ∧
         ∀ u, u ∈ (membership.ccMemberOf m.context).peerURLs → ¬ membership.urlTaken mems u)
-    else (mems !! m.nodeId).isSome = true)
+    else if m.type = W32 1 then (mems !! m.nodeId).isSome = true
+    else if m.type = W32 2 then
+      (mems !! m.nodeId).isSome = true ∧
+        ∀ u, u ∈ (membership.ccMemberOf m.context).peerURLs →
+          ¬ membership.urlTaken (mems.delete m.nodeId) u
+    else m.type = W32 3 ∧
+      (if membership.ccIsPromote m.context then ∃ pus, mems !! m.nodeId = some (pus, true)
+       else mems !! m.nodeId = none ∧
+         (∀ u, u ∈ (membership.ccMemberOf m.context).peerURLs → ¬ membership.urlTaken mems u) ∧
+         ((membership.ccMemberOf m.context).isLearner = true →
+           ∀ k pus, mems !! k ≠ some (pus, true))))
 
 /-- The ids whose keys (`memberKey`) are among `ks` (each key a member's key at most once:
 `memberKey_inj`). -/
