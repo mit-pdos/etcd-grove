@@ -239,6 +239,24 @@ theorem srvFilesRTA_snapPos (dd : GoString) (id : w64) (σ : StorContents) (Hs :
     ipureintro; exact hf.1.2.2.2.2.2.2.2.2
   exact persistent_entails_left h1
 
+/-- (2026-12-28) **A pure fact of `srvFilesRTA`, of `srvFilesRA`** (kept): the not-torn files are an instance. -/
+theorem srvFilesRA_pureRTA {φ : Prop} (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist)
+    (D : backend.Data) (a : WalA GF)
+    (h : srvFilesRTA (GF := GF) dd id σ Hs D a ⊢ srvFilesRTA dd id σ Hs D a ∗ ⌜φ⌝) :
+    srvFilesRA (GF := GF) dd id σ Hs D a ⊢ srvFilesRA dd id σ Hs D a ∗ ⌜φ⌝ :=
+  persistent_entails_left ((srvFilesRA_RTA dd id σ Hs D a).trans (h.trans sep_elim_right))
+
+/-- (2026-12-28) `srvFilesRTA_pure` at the not-torn files. -/
+theorem srvFilesRA_pure {φ : Prop} (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist)
+    (D : backend.Data) (a : WalA GF) (h : srvFilesCH (GF := GF) dd id σ Hs D ⊢ ⌜φ⌝) :
+    srvFilesRA (GF := GF) dd id σ Hs D a ⊢ srvFilesRA dd id σ Hs D a ∗ ⌜φ⌝ :=
+  srvFilesRA_pureRTA dd id σ Hs D a (srvFilesRTA_pure dd id σ Hs D a h)
+
+/-- (2026-12-28) `srvFilesRTA_snapPos` at the not-torn files. -/
+theorem srvFilesRA_snapPos (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : srvFilesRA (GF := GF) dd id σ Hs D a ⊢ srvFilesRA dd id σ Hs D a ∗ ⌜SnapPos Hs⌝ :=
+  srvFilesRA_pureRTA dd id σ Hs D a (srvFilesRTA_snapPos dd id σ Hs D a)
+
 /-- **The files of a member's data directory hold `σ` and `D`, as a crash or a stop leaves them**
 (`srvFiles` with the WAL's files `walFilesC`: without the WAL's synced mark at its whole history,
 which a crash keeps at the old mark (`walCrash`'s `m`); nothing on the restart path reads the mark).
@@ -429,9 +447,10 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
     -- and its dangling snapshot records valid snapshots of the cluster (`walDanglingValid`)
     -- (AR-10 graceful rows, 2026-12-03; etcd-grove-03's form, coordinator-E #50 7392699907) at a named WAL
     -- area `a`, with the area's share (the stopped WAL's, `srvStop.imagePart`'s), which the restart lends `bootstrap`
-    -- (AR-10 graceful rows, step 4, 2026-12-03) nothing purged, maybe torn (`srvFilesRTA`: `d.cut = 0`, what the
-    -- restart contract's post claims of the reopened WAL; a stop's files, `walFilesAt_walFilesRT`)
-    (∃ (Hs : WalHist) (a : WalA GF), srvFilesRTA dd id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
+    -- (AR-10 graceful rows, step 4, 2026-12-03) nothing purged (`d.cut = 0`, what the restart contract's post claims
+    -- of the reopened WAL) and (2026-12-28) not torn (`srvFilesRA`: a stop's `Close` recorded the incarnation clean,
+    -- `walFilesAt_walFilesR`)
+    (∃ (Hs : WalHist) (a : WalA GF), srvFilesRA dd id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
       walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
     -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) the data and member directories as a restart's
     -- `TouchDirAll`s take them (the stop's slot's, `srvStop.imagePart`), which the restart hands `bootstrap`

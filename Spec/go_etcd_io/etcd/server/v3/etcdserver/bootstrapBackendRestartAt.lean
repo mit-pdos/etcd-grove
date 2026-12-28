@@ -135,6 +135,12 @@ theorem bootstrapBackend.specRestartAt_R (h : bootstrapBackend.spec (GF := GF) (
   · ileft; iexact Hr
   · iright; ileft; iframe Harea Hfiles HRk Hr; ipureintro; exact Herr
 
+/-- (2026-12-28) **`bootstrapBackend`'s restart arm at the files not torn and the read mode `true`**: a graceful
+restart's. Proved over `metaSnap_rdTrue`'s law alone (`bootstrapBackend.wp_proofRestartR`), where `bootstrapBackend.spec`
+needs the law at every mode (`bootstrapBackendMetaSnap.spec`, unproved). -/
+abbrev bootstrapBackend.specRestartR : Prop :=
+  bootstrapBackend.specRestartAt (GF := GF) (hG := hG) true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False)) true
+
 /-- (bootstrap restart S6, 2026-12-03, P1: `notes/bootstrap-restart-s6.md`) **`bootstrapBackend`'s restart arm on the
 crash contract's files, maybe torn** (`walFilesRT`), for the member's snapshot directory of names `γd`: the torn input
 the directory's handle (at the data directory), the revival's token `snapSaved γd` (`specRestartAt`'s instance, as

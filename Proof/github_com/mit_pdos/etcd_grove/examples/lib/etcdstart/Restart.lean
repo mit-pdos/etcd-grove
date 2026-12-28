@@ -3,7 +3,7 @@
 2026-11-02, `notes/restart-plan.md`; DRAFT). Lean-first (no Rocq counterpart).
 
 * `bootPremiseR`: `bootPremise`'s restart case, `bootstrap`'s contract on the stopped member's data
-  directory (`bootstrapRestartContract`, R2c), at the same cluster.
+  directory (`bootstrapGracefulContract`, R2c), at the same cluster.
 * `memberBuiltR`: a restarted member built (restart S7.2', 2026-11-14, `notes/restart-s7-probe.md`, P3):
   `memberBuilt`'s rows at `NewServer.specR`'s post: the restart's built part `srvBuiltR` at
   `ai₀ = c₀ = 0` and the apply state `restartKV` of the image's applied log (the restart point is the
@@ -15,6 +15,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestartGraceful
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuiltRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerAlloc
 
@@ -43,7 +44,7 @@ def bootPremiseR (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs : List 
     IProp GF :=
   iprop(□ ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft),
       ⌜cfgOk token name cfg ∧ Uok U ∧ γ.vs = ps ∧ γ.rule = srvRule (W64 0) bootLog ∧ γ.boot = bootLog⌝ -∗
-      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapRestartContract cfg U γ id N dir)
+      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapGracefulContract cfg U γ id N dir)
 
 instance bootPremiseR_persistent (N : Nat) (ps : List w64) (bootLog : List EntryM)
     (ctxs : List (List w8)) (dir : w64 → List GoString) (token name : GoString)

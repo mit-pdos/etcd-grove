@@ -3,7 +3,7 @@
 # `bootPremiseR` from `bootstrap.specRestart` (premises to axioms, 2026-11-27)
 
 The restart examples took `bootstrap`'s restart contract as an Iris premise (`bootPremiseR`, every stopped
-member's `bootstrapRestartContract`); the interim axiom `bootstrap.wp_proofRestart` (`bootstrap.specRestart`)
+member's `bootstrapGracefulContract`); the interim axiom `bootstrap.wp_proofRestart` (`bootstrap.specRestart`)
 gives it at Go's values, as `BootBridge.lean`'s `bootPremise_of_spec` does for a first start:
 * `bootPremiseR_of_specRestart`: given, for every URLs the caller admits, that the peers, contexts, directory
   and id it names are Go's (`bootGo.*` at the token and the member's name), the boot log the node API's log of
@@ -67,6 +67,7 @@ theorem bootPremiseR_of_specRestart [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe 
   have hid' : bootGo.id cfg U = id := by unfold bootGo.id; rw [htok, hname]; exact hidU
   subst hps hctxs hdir hid' hboot htok
   letI : MemStorReg GF := ⟨γ.reg⟩
+  iapply bootstrapGracefulContract_of_restart
   iapply (hb cfg U γ N hnf (by unfold bootGo.idRaftOk; exact hidr) hune hplain hfips hiok hvs
     ⟨bl, hbl, hbl0⟩ hmem hid)
   iexact Hpkg
