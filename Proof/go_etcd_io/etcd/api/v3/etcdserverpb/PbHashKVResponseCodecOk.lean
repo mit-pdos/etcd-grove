@@ -6,6 +6,7 @@ the decoded size bound `hashKVRespDecodeC_size` (`PbHashKVResponseWire.lean`). C
 -/
 module
 
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse__PbModelSize
@@ -379,6 +380,104 @@ theorem pbHashKVRespC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.HashKVResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`); every content marshals. -/
+theorem pbHashKVRespC_exactOk
+    (wp_Size : HashKVResponse.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : HashKVResponse.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : HashKVResponse.PbModelAppend.specExact (GF := GF) (hG := hG)) :
+    PbExactOk (pbHashKVRespC (GF := GF)) pbHashKVRespO
+      (fun c => (pbHashKVRespC (GF := GF)).data.marshals ((pbHashKVRespC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbHashKVRespC_ty, pbHashKVRespC_roC, pbHashKVRespO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : HashKVRespC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false (fun h => by cases h)) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : HashKVRespC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold hashKVRespOwnC at Hown
+    icases Hown with ⟨%sc, %ph, Hown⟩
+    wp_apply (wp_SizeOwned l c sc ph false) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    iapply HΦ
+    unfold hashKVRespOwnC
+    iexists sc', ph
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : HashKVRespC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold hashKVRespRoC at Hro
+    icases Hro with ⟨%Hl, #Hsubs, #Hpb, -⟩
+    iunfold hashKVRespSubs at Hsubs
+    icases Hsubs with ⟨%ph, #HH, #HZ, #HI, #HT, #Hh⟩
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard ph us c b bs true Hl)
+      $$ [$Hat $HH $HZ $HI $HT $Hh $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, -, -, -, Hr⟩
+    iapply HΦ
+    iintro %He
+    ihave ⟨Hb', Hcap'⟩ := Hr $$ %He
+    rw [pbEncC_pbHashKVRespC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : HashKVRespC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold hashKVRespOwnC at Hown
+    icases Hown with ⟨%sc, %ph, Hown⟩
+    iunfold hashKVRespOwnP at Hown
+    icases Hown with ⟨%sv, Hl, %Hv, #Hh, ⟨%du, HUs⟩⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hph, hz, hcr, hhr, hsc, Huf⟩ := Hv
+    rcases sv with ⟨st, PH, Zv, CRv, HRv, us, S⟩
+    simp only at hph hz hcr hhr hsc
+    subst PH Zv CRv HRv S
+    iStructNamed Hl
+    wp_apply (wp_Append l (DFrac.own 1) du ph us c b bs true Hl0)
+      $$ [$Hat $Header $Hash $CompactRevision $HashRevision $Hh $unknownFields $HUs $Hb $Hcap]
+      as %b' %err ⟨Header, Hash, CompactRevision, HashRevision, HU, HUs, Hr⟩
+    iapply HΦ
+    isplitr [Hr]
+    · unfold hashKVRespOwnC hashKVRespOwnP
+      iexists _, ph
+      iexists (etcdserverpb.HashKVResponse.mk st ph c.hash c.compactRevision c.hashRevision us
+        _)
+      isplitl [state Header Hash CompactRevision HashRevision HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitr
+      · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, Huf⟩
+      iframe Hh
+      iexists du; iexact HUs
+    iintro %He
+    ihave ⟨Hb', Hcap'⟩ := Hr $$ %He
+    rw [pbEncC_pbHashKVRespC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
 
 end proof
 

@@ -81,11 +81,24 @@ theorem pbAuthUserGetRespC_ownedOk_linked : PbOwnedOk (pbAuthUserGetRespC (GF :=
     AuthUserGetResponse.PbModelIsInit.wp_proof AuthUserGetResponse.PbModelIsNil.wp_proof AuthUserGetResponse.wp_PbModelUnmarshal
     AuthUserGetResponse.PbModelReset.wp_proof
 
+open models_lab.pbcodec in
+theorem AuthUserGetResponse.wp_PbModelAppendExact : AuthUserGetResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  AuthUserGetResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp AppendString.wp ValidString.wp
+    ResponseHeader.wp_PbModelSize
+    ResponseHeader.wp_PbModelAppend
+
+/-- **`etcdserverpb.AuthUserGetResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbAuthUserGetRespC_exactOk_linked : PbExactOk (pbAuthUserGetRespC (GF := GF)) pbAuthUserGetRespO
+    (fun c => (pbAuthUserGetRespC (GF := GF)).data.marshals ((pbAuthUserGetRespC (GF := GF)).data.modelOf c)) :=
+  pbAuthUserGetRespC_exactOk AuthUserGetResponse.wp_PbModelSize AuthUserGetResponse.wp_PbModelSizeOwned AuthUserGetResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthUserGetRespC_codecOk_linked
 #print axioms pbAuthUserGetRespC_ownedOk_linked
+#print axioms pbAuthUserGetRespC_exactOk_linked
 
 end EtcdGrove
 end Perennial

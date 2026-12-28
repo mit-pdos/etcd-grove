@@ -201,6 +201,11 @@ instance leaseTTLRespSend_persistent (l : Loc) (m : LeaseTTLRespM) :
     Persistent (leaseTTLRespSend (GF := GF) l m) := by
   unfold leaseTTLRespSend; infer_instance
 
+open EtcdPb in
+/-- **The encodings of a `*pb.LeaseTimeToLiveResponse` holding `m`** (heap-free). -/
+def leaseTTLRespRepEnc : LeaseTTLRespM → List w8 → Prop :=
+  wireEncRel leaseTTLRespToM (fun c => leaseTTLRespUfValid c ∧ c.header.isSome = true) leaseTTLRespEnc
+
 /-- **A `*pb.LeaseTimeToLiveResponse`** on the wire: the sender's frozen (`leaseTTLRespSend`), the receiver's
 decoded copy field by field (`leaseTTLRespMsg`). Until 2026-12-05 both were `leaseTTLRespMsg`, which pinned no
 level's unknown fields (F10, `notes/axiom-review/lease-reply-models.md`; #81 (b), ledger 2026-12-05). -/
@@ -208,6 +213,7 @@ def pbLeaseTimeToLiveResponse : ProtoMsg GF where
   ty := etcdserverpb.LeaseTimeToLiveResponse.ty
   M := LeaseTTLRespM
   tree := leaseTTLRespTree
+  enc := some leaseTTLRespRepEnc
   send := leaseTTLRespSend
   recv := leaseTTLRespMsg
   recv_persistent _ _ := inferInstance
@@ -247,6 +253,13 @@ instance leaseLeasesRespSend_persistent (l : Loc) (m : LeaseLeasesRespM) :
     Persistent (leaseLeasesRespSend (GF := GF) l m) := by
   unfold leaseLeasesRespSend; infer_instance
 
+open EtcdPb in
+/-- **The encodings of a `*pb.LeaseLeasesResponse` holding `m`** (heap-free): `leaseLeasesRespEnc` of a
+content whose model is `m`, with valid unknown fields at every level and a header. -/
+def leaseLeasesRespRepEnc : LeaseLeasesRespM → List w8 → Prop :=
+  wireEncRel leaseLeasesRespToM (fun c => leaseLeasesRespUfValid c ∧ c.header.isSome = true)
+    leaseLeasesRespEnc
+
 /-- **A `*pb.LeaseLeasesResponse`** on the wire: the sender's frozen (`leaseLeasesRespSend`), the receiver's
 decoded copy field by field (`leaseLeasesRespMsg`). Until 2026-12-05 both were `leaseLeasesRespMsg`, which pinned
 no level's unknown fields (F10, `notes/axiom-review/lease-reply-models.md`; #81 (b), ledger 2026-12-05). -/
@@ -254,6 +267,7 @@ def pbLeaseLeasesResponse : ProtoMsg GF where
   ty := etcdserverpb.LeaseLeasesResponse.ty
   M := LeaseLeasesRespM
   tree := leaseLeasesRespTree
+  enc := some leaseLeasesRespRepEnc
   send := leaseLeasesRespSend
   recv := leaseLeasesRespMsg
   recv_persistent _ _ := inferInstance

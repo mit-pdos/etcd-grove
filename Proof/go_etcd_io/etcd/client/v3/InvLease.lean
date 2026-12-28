@@ -167,6 +167,15 @@ instance leaseGrantRespSend_persistent (l : Loc) (m : LeaseGrantRespM) :
     Persistent (leaseGrantRespSend (GF := GF) l m) := by
   unfold leaseGrantRespSend; infer_instance
 
+open EtcdPb in
+/-- **The encodings of a `*pb.LeaseGrantResponse` holding `m`** (heap-free): its `Error` valid UTF-8 (the
+content marshals), its unknown fields valid, a header. -/
+def leaseGrantRespRepEnc : LeaseGrantRespM → List w8 → Prop :=
+  wireEncRel leaseGrantRespToM
+    (fun c => models_lab.pbcodec.utf8Valid c.error = true ∧ leaseGrantRespUfValid c ∧
+      c.header.isSome = true)
+    leaseGrantRespEnc
+
 /-- **A `*pb.LeaseGrantResponse`** on the wire: the sender's frozen (`leaseGrantRespSend`), the receiver's decoded
 copy field by field (`leaseGrantRespMsg`). Until 2026-12-05 the sender's was `leaseGrantRespMsg` too, which pinned
 no level's unknown fields, so a reply could carry a record of a declared field that the client's decoder applies
@@ -175,6 +184,7 @@ def pbLeaseGrantResponse : ProtoMsg GF where
   ty := etcdserverpb.LeaseGrantResponse.ty
   M := LeaseGrantRespM
   tree := leaseGrantRespTree
+  enc := some leaseGrantRespRepEnc
   send := leaseGrantRespSend
   recv := leaseGrantRespMsg
   recv_persistent _ _ := inferInstance
@@ -215,6 +225,12 @@ instance leaseRevokeRespSend_persistent (l : Loc) (m : LeaseRevokeRespM) :
     Persistent (leaseRevokeRespSend (GF := GF) l m) := by
   unfold leaseRevokeRespSend; infer_instance
 
+open EtcdPb in
+/-- **The encodings of a `*pb.LeaseRevokeResponse` holding `m`** (heap-free): `leaseRevokeRespEnc` of a content whose model is
+`m`, with valid unknown fields and a header. -/
+def leaseRevokeRespRepEnc : LeaseRevokeRespM → List w8 → Prop :=
+  wireEncRel leaseRevokeRespToM (fun c => leaseRevokeRespUfValid c ∧ c.header.isSome = true) leaseRevokeRespEnc
+
 /-- **A `*pb.LeaseRevokeResponse`** on the wire: the sender's frozen (`leaseRevokeRespSend`), the receiver's decoded
 copy field by field (`leaseRevokeRespMsg`). Until 2026-12-05 the sender's was `leaseRevokeRespMsg` too, which pinned
 no level's unknown fields, so a reply could carry a record of a declared field that the client's decoder applies
@@ -223,6 +239,7 @@ def pbLeaseRevokeResponse : ProtoMsg GF where
   ty := etcdserverpb.LeaseRevokeResponse.ty
   M := LeaseRevokeRespM
   tree := leaseRevokeRespTree
+  enc := some leaseRevokeRespRepEnc
   send := leaseRevokeRespSend
   recv := leaseRevokeRespMsg
   recv_persistent _ _ := inferInstance

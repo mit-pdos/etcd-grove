@@ -1,7 +1,7 @@
 /-
 `(*etcdserverpb.DeleteRangeResponse).PbModelUnmarshal(b)` (#37 S4.3, by the S4.1 recipe; `proto.Unmarshal`): on an owned message in any
 state, the reset and the decode at depth 10000; the decoded content (`delRangeRespDecodeC`), owned with its
-sub-messages frozen (`delRangeRespOwnC`), or a parse error, the message owned in some state. Lean-first.
+sub-messages owned too (`delRangeRespDecC`), or a parse error, the message owned in some state. Lean-first.
 -/
 module
 
@@ -34,7 +34,7 @@ abbrev DeleteRangeResponse.PbModelUnmarshal.spec : Prop :=
           ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e⌝ ∗
           e ↦ ({ Msg' := go!"cannot parse invalid wire-format data" } : models_lab.pbcodec.Error)) ∗
           delRangeRespAny l
-      | some c => ⌜err = GoInterface.nil⌝ ∗ delRangeRespOwnC l c }}
+      | some c => ⌜err = GoInterface.nil⌝ ∗ delRangeRespDecC l c }}
 
 end spec
 

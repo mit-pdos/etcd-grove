@@ -119,7 +119,7 @@ theorem RangeStreamResponse.PbModelAppend.wp_proof
        try wp_auto
        try simp only [decide_eq_false Hphn, Bool.not_false]
        try wp_auto
-       wp_apply (wp_RRSize ph h cached cached (fun h => h)) $$ [$Hpkg $Hh $Hhf] as %k1 ⟨%Hk1, -⟩
+       wp_apply (wp_RRSize ph h cached cached (fun h _ => h)) $$ [$Hpkg $Hh $Hhf] as %k1 ⟨%Hk1, -⟩
        have hk1 : sint.Z k1 = rangeRespSize h := Hk1 (by omega)
        try wp_auto
        wp_apply (wp_AppendTag _ _ _ _ (by assumption) (by assumption)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩

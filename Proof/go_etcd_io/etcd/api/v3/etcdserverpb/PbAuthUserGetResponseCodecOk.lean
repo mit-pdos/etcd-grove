@@ -10,6 +10,7 @@
 -/
 module
 
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse__PbModelSize
@@ -384,6 +385,106 @@ theorem pbAuthUserGetRespC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.AuthUserGetResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`); a nil error only for a
+content that marshals. -/
+theorem pbAuthUserGetRespC_exactOk
+    (wp_Size : AuthUserGetResponse.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : AuthUserGetResponse.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : AuthUserGetResponse.PbModelAppend.specExact (GF := GF) (hG := hG)) :
+    PbExactOk (pbAuthUserGetRespC (GF := GF)) pbAuthUserGetRespO
+      (fun c => (pbAuthUserGetRespC (GF := GF)).data.marshals ((pbAuthUserGetRespC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbAuthUserGetRespC_ty, pbAuthUserGetRespC_roC, pbAuthUserGetRespO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : AuthUserGetRespC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false (fun h => by cases h)) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : AuthUserGetRespC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold authUserGetRespOwnC at Hown
+    icases Hown with ⟨%sc, %ph, %ks, Hown⟩
+    wp_apply (wp_SizeOwned l c sc ph ks false) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    iapply HΦ
+    unfold authUserGetRespOwnC
+    iexists sc', ph, ks
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : AuthUserGetRespC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold authUserGetRespRoC at Hro
+    icases Hro with ⟨%Hl, #Hsubs, #Hpb, -⟩
+    iunfold authUserGetRespSubs at Hsubs
+    icases Hsubs with ⟨%ph, %ks, #HH, #HK, #HS, #Hh⟩
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard DFrac.discard ph ks us c b bs true Hl)
+      $$ [$Hat $HH $HK $HS $Hh $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, -, -, Hr⟩
+    iapply HΦ
+    iintro %He
+    ihave ⟨Hb', Hcap', %hq⟩ := Hr $$ %He
+    rw [pbEncC_pbAuthUserGetRespC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact (pbAuthUserGetRespC_marshals c).2 hq
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : AuthUserGetRespC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold authUserGetRespOwnC at Hown
+    icases Hown with ⟨%sc, %ph, %ks, Hown⟩
+    iunfold authUserGetRespOwnP at Hown
+    icases Hown with ⟨%sv, Hl, %Hv, #Hh, ⟨%ds, HS⟩, ⟨%du, HUs⟩⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hph, hks, hsc, Huf⟩ := Hv
+    rcases sv with ⟨st, PH, KS, us, S⟩
+    simp only at hph hks hsc
+    subst PH KS S
+    iStructNamed Hl
+    wp_apply (wp_Append l (DFrac.own 1) ds du ph ks us c b bs true Hl0)
+      $$ [$Hat $Header $Roles $HS $Hh $unknownFields $HUs $Hb $Hcap]
+      as %b' %err ⟨Header, Roles, HS, HU, HUs, Hr⟩
+    iapply HΦ
+    isplitr [Hr]
+    · unfold authUserGetRespOwnC authUserGetRespOwnP
+      iexists _, ph, ks
+      iexists (etcdserverpb.AuthUserGetResponse.mk st ph ks us _)
+      isplitl [state Header Roles HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitr
+      · ipureintro; exact ⟨rfl, rfl, rfl, Huf⟩
+      iframe Hh
+      isplitl [HS]
+      · iexists ds; iexact HS
+      iexists du; iexact HUs
+    iintro %He
+    ihave ⟨Hb', Hcap', %hq⟩ := Hr $$ %He
+    rw [pbEncC_pbAuthUserGetRespC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact (pbAuthUserGetRespC_marshals c).2 hq
 
 end proof
 

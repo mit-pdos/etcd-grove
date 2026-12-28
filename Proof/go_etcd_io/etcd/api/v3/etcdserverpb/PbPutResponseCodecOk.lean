@@ -94,7 +94,7 @@ theorem pbPutRespC_codecOk
     · iPkgInit
     ihave Hfr' : (if true = true then putRespFresh (GF := GF) l c else True) $$ []
     · simp only [↓reduceIte]; iexact Hfr
-    wp_apply (wp_Size l c true true (fun _ => rfl)) $$ [$Hat $Hro $Hfr'] as %n ⟨%Hn, -⟩
+    wp_apply (wp_Size l c true true (fun _ _ => rfl)) $$ [$Hat $Hro $Hfr'] as %n ⟨%Hn, -⟩
     iapply HΦ
     ipureintro; exact Hn hsz
   -- PbModelAppend(b, true): the frozen message's fields at `□`, its sub-messages' witnesses

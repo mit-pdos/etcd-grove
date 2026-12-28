@@ -40,11 +40,6 @@ namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
 
-/-- **The encodings of a `*pb.RangeResponse` holding `m`** (heap-free): `rangeRespEnc` of a content whose model
-is `m`, with valid unknown fields at every level and a header. -/
-def rangeRespRepEnc : RangeRespM → List w8 → Prop :=
-  wireEncRel rangeRespToM (fun c => rangeRespUfValid c ∧ c.header.isSome = true) rangeRespEnc
-
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -206,6 +201,8 @@ theorem pbRangeResponseU_codecAt :
     have hnn : EtcdPb.rangeRespRest (GF := GF) l c' ⊢ ⌜l ≠ null⌝ := by
       unfold EtcdPb.rangeRespRest; iintro ⟨%H, -⟩; ipureintro; exact H
     iintro H
+    rw [pbRangeRespC_decC]
+    imod EtcdPb.rangeRespDecW_dec l c' ⊤ $$ H with H
     imod EtcdPb.rangeRespDecC_split l c' ⊤ $$ H with ⟨#Hr, Hk⟩
     ihave %Hnn := hnn $$ Hr
     imodintro
