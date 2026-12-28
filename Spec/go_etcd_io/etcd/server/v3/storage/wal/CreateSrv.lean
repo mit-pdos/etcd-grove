@@ -54,12 +54,20 @@ area without its disk fragment and crash token (`walAreaFreshAK`, `walAreaFreshA
 client owning the directory (`bootstrapNewWAL`) takes `Q1 i := walDiskAtI ∗ walCleanI` and `Q2 h := walHistH h []
 true ∗ walCrashTok`. Still an open hypothesis of the server's `Link` (`h_wal_Create_Srv`), the lift of layer 1 (L5,
 #15). The corollary `wal.Create.specSrv_exists` (no user) is gone.
+(zp3-walcreate, 2026-12-28; ledger "`wal.Create.specSrv` was not provable") **Proved**
+(`Proof/go_etcd_io/etcd/server/v3/storage/wal/CreateSrv.lean`, over layer 1's `wal.Create.specNE`), with two changes to
+the pre, the updates and the post as they were: the premise `Fs.FsNoErr` (gaps 1 and 3 above: the area excludes I/O
+errors on `dir` and below it, not on `dir.tmp` or the area's root, and an error there is an error of `Create`), and the
+area with its WAL name free (`walAreaFreshFree`, `storage/WalAreaFree.lean`, where it was `walAreaFreshAK`): `Exist`'s
+`false` view may be an unnamed WAL, so the update does not say that `dir` is absent, and `Create` fails when its own
+`Exist(dir)` answers `true`. The end update commits at `Create`'s return, where the handle `h` is known.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateU
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalAreaFree
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
 public import Spec.go_uber_org.zap.Defs
 
@@ -83,10 +91,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 abbrev wal.Create.specSrv : Prop :=
   ∀ (lg : Loc) (dir : GoString) (mp : GoSlice) (id cid : w64) (a : WalA GF)
     (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF),
+  -- the file system does not fail (the area excludes errors only on `dir` and below it)
+  @Fs.FsNoErr a.ext →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
       mp ↦*□ walMetaEnc id cid ∗
-      -- (hNS H7, N6) the area without its disk fragment and crash token (`walAreaFreshA`'s other rows)
-      walAreaFreshAK a dir ∗
+      -- (hNS H7, N6) the area without its disk fragment and crash token (`walAreaFreshA`'s other rows), its WAL
+      -- name free
+      walAreaFreshFree a dir ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(
         -- the rename (`wal.go:227`; layer 1's `walCreateX`, (#92 R1 correction, prototype) in `osAUncX`'s shape,

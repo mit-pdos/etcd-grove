@@ -74,8 +74,10 @@ abbrev bootstrapStorage.spec : Prop :=
       else s ↦ bootstrappedStorage.mk bkl wl }}
 
 /-- **The first start's case of `bootstrapStorage.spec`** (`wl = nil`), as `bootstrap`'s first start
-uses it. -/
-theorem bootstrapStorage.spec_fresh (h : bootstrapStorage.spec (GF := GF) (hG := hG)) :
+uses it. (zp3-walcreate, 2026-12-28) Where the program's file system does not fail (`FsNoErrAll`), as
+`bootstrapNewWAL.spec_plain`. -/
+theorem bootstrapStorage.spec_fresh (h : bootstrapStorage.spec (GF := GF) (hG := hG))
+    [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [backend.FsNoErrAll] :
     ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bkl c : Loc) (bc : bootstrappedCluster)
       (dq dqc : DFrac) (cid : w64),
     cfg.UnsafeNoFsync' = false →
@@ -92,7 +94,11 @@ theorem bootstrapStorage.spec_fresh (h : bootstrapStorage.spec (GF := GF) (hG :=
           c ↦{dq} bc ∗ membership.rcCidAddr bc.cl' ↦{dqc} cid }} := by
   intro cfg bkl c bc dq dqc cid Hnf
   iintro %Φ ⟨#Hpkg, #Hzlg, Hwp, Hc, Hcid⟩ HΦ
-  icases bootFs.walPart_split cfg bc.nodeID' cid $$ Hwp with ⟨%a, Hk, Hus⟩
+  iapply (wp_notCrashed_acc _ _ rfl)
+  iintro Hnc
+  imod bootFs.walPart_split cfg bc.nodeID' cid $$ Hwp Hnc with ⟨Hnc, %a, Hk, Hus⟩
+  imodintro
+  iframe Hnc
   have h' := h cfg bkl null c bc dq dqc cid (fun _ => Hnf) a (wal.plainQ1 a (walMetaEnc bc.nodeID' cid))
     (wal.plainQ2 a)
   simp only [↓reduceIte] at h'

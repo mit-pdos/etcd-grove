@@ -284,10 +284,16 @@ SEM_PREMISES = [
     # mode's `etcdserver.Assumptions` does not include them): the peer handlers' proofs
     # (`allowMethod`, `serveVersion`) take them as an instance binder, and so do their results
     "go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions",
+    # (#34, 2026-12-28) file-system semantics where no call fails with an I/O error (`InvBbolt.lean`):
+    # `bootstrap`'s first start, whose `TouchDirAll` must leave the directory as it found it
+    "backend.FsNoErrAll",
 ]
 # The semantic premises a proof takes only as a section variable: `os`'s field assumptions also occur
 # inside the binders of a hypothesis (backend's `∀ [os.file.FieldAssumptions] ..., bbolt.Tx.Commit.spec`).
 SEM_VARIABLE_ONLY = {"os.file.FieldAssumptions", "os.fileStat.FieldAssumptions"}
+# The semantic premises a proof takes only as an instance binder of its own `wp_proof` (before its
+# hypotheses): `FsNoErrAll` also occurs inside the binders of other proofs' hypotheses.
+SEM_THEOREM_ONLY = {"backend.FsNoErrAll"}
 
 # The Lean-first links: (callee list, what the links open, the package assumptions they
 # are stated under, a description for the header, the module roots holding their specs).
@@ -972,6 +978,8 @@ EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWa
 EXTRA_IMPORTS["--server"] += ["Proof.os.RemoveAbsentS", "Proof.os.RemoveN", "Proof.errors.IsPathErrnoNotExist"]
 # (wal-hdl-room step 4, 2026-12-06) the reopened WAL's slot, proved (`=wal.Reopen.specSrv.law_holds`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.etcdserver.WalReopenLawHolds"]
+# (#34, 2026-12-28) `wal.Create.specSrv`, over layer 1's no-error `Create` at the server's codec (`walRaftP_nil`)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsHs"]
 # (B1, 2026-12-04) `recoverSnapshot`'s protobuf callees, proved by pb37 (`=proto.*.wp_proof_linked`)
 EXTRA_IMPORTS["--server"] += ["Proof.google_golang_org.protobuf.proto.ProtoWalSnapLinked"]
 # (pin e94f33b50, 2026-11-25) `storage.syncDir`'s callees, proofs passed as terms (`=`)
@@ -1206,7 +1214,9 @@ LOCAL_INSTANCES = {}
 # The modes whose blocked results take only the pending hypotheses they reach (k8s 7e-2,
 # 2026-11-10: the etcd3 store's list path pends specs the compactor, linked into a closed
 # result, does not reach); the others take every pending hypothesis
-PER_FN_PENDING = {"--k8s-etcd3", "--antithesis"}
+# (#34, 2026-12-28) the server's: `bootstrap`'s first start reaches neither the restart path's
+# pending specs nor its torn-tail law
+PER_FN_PENDING = {"--k8s-etcd3", "--antithesis", "--server"}
 # (2026-11-26, the Antithesis harness, parity B1) the specs over the harness's storage registry
 # (`[AntStor GF]`, `AntStorage.lean`) take it as a binder, beside the storage model; a result whose
 # proof holds only at the registry's model (`attribute [local instance] antStorageModelNC`:
@@ -1730,7 +1740,7 @@ variable [sem : go.Semantics]
             # a result of `links_pending`: applied to the pending hypotheses (section variables
             # are not applied automatically)
             return "(" + result(c) + " " + " ".join(
-                [hyp(p) for p in sorted(reach[c])] + sorted(pending_laws)) + ")"
+                [hyp(p) for p in sorted(reach[c])] + sorted(law_reach[c])) + ")"
         # a callee's result named like the theorem's last component (`leaseCache.wp_evalCmp`
         # calling `wp_evalCmp`; `bootstrappedRaft.wp_newRaftNode` calling `wp_newRaftNode`,
         # 2026-10-16) would resolve to the theorem itself: qualify it
@@ -1947,6 +1957,8 @@ variable [sem : go.Semantics]
                 vs = "\n".join(l for l in src.splitlines() if l.startswith("variable "))
                 ps |= {p for p in SEM_PREMISES
                        if (premise_binder(p) in vs if p in SEM_VARIABLE_ONLY else
+                           re.search(r"^theorem \S+\.wp_proof" + re.escape(sfx(fn)) + r"\s+(?:\[[^\]]*\]\s*)*"
+                                     + re.escape(premise_binder(p)), src, re.M) if p in SEM_THEOREM_ONLY else
                            premise_binder(p.split(".")[-1]) in src or premise_binder(p) in src)}
             for c in callees[fn]:
                 ps |= premises.get(c, set())
@@ -1983,8 +1995,18 @@ variable [sem : go.Semantics]
                                     # (parity B1) and those of the results an `=` term names
                                     *(reach.get(f, set()) for c in callees[fn]
                                       if c.startswith("=") for f in eq_refs(c)))
+    # and the pending laws (`?(h_law : …)`) it reaches
+    law_reach = {fn: set() for fn in pending}
+    for fn in order:
+        if fn in blocked and fn not in pending:
+            law_reach[fn] = set().union(*(law_reach.get(c, set()) for c in callees[fn]),
+                                        *((term_names(c) & set(pending_laws)) for c in callees[fn]
+                                          if c.startswith("=")),
+                                        *(law_reach.get(f, set()) for c in callees[fn]
+                                          if c.startswith("=") for f in eq_refs(c)))
     if sys.argv[1] not in PER_FN_PENDING:
         reach = {fn: set(pending) for fn in reach}
+        law_reach = {fn: set(pending_laws) for fn in law_reach}
     # the results stated at the harness registry's storage model (`ANT_NC`): a proof stated only
     # there, and every result linking one
     ant_nc = set()
@@ -2036,7 +2058,8 @@ variable [sem : go.Semantics]
         # one `include` of every pending hypothesis for the section; in a `PER_FN_PENDING` mode,
         # each result includes the hypotheses it reaches
         per_fn = (sys.argv[1] in PER_FN_PENDING
-                  and any(reach[fn] != set(pending) for fn in later))
+                  and any(reach[fn] != set(pending) or law_reach[fn] != set(pending_laws)
+                          for fn in later))
         include_line = "" if per_fn else f"include {names}"
         out.append(f"""/-! The results that reach a function specified but not proved yet (a later unit's):
 its spec is a hypothesis (`h_<fn>`) of each of them. -/
@@ -2049,7 +2072,8 @@ variable [sem : go.Semantics]
 {("variable " + PKG_ASMS[sys.argv[1]] + chr(10)) if sys.argv[1] in PKG_ASMS else ""}{em}{LC_EXTRA_VARS.get(sys.argv[1], "")}{hyps}
 {include_line}
 """)
-        out.extend((("include " + " ".join(hyp(p) for p in sorted(reach[fn])) + " in\n")
+        out.extend((("include " + " ".join([hyp(p) for p in sorted(reach[fn])]
+                                           + sorted(law_reach[fn])) + " in\n")
                     if per_fn else "") + emit_cache(fn) for fn in later)
         out.append("end links_pending\n")
     out.append((f"end {nsd}\n" if nsd else "") + "end EtcdGrove\nend Perennial")

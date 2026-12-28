@@ -26,8 +26,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [MemStorReg GF]
 
-/-- **`bootstrap.spec` gives `bootstrap.specOne`**: the latter is the former under two more premises. -/
-theorem bootstrap.specOne_of_spec (h : bootstrap.spec (GF := GF) (hG := hG)) :
+/-- **`bootstrap.specRd` at every read mode gives `bootstrap.specOne`** (which quantifies over the mode): the latter is
+the former under two more premises. (#34, 2026-12-28) `bootstrap.spec` is proved at `true` only. -/
+theorem bootstrap.specOne_of_spec (h : ∀ rd, bootstrap.specRd (GF := GF) (hG := hG) rd) :
     bootstrap.specOne (GF := GF) (hG := hG) := by
   intro _ i1 i2 cfg U γ N Lk Ir rd hone _ hnf hidr hune hU hfips hiok hvs hbl hmem
   -- (hNS H7, N5, 2026-12-08) `bootstrap.spec`'s `bootNetOk`: no other member
@@ -40,7 +41,7 @@ theorem bootstrap.specOne_of_spec (h : bootstrap.spec (GF := GF) (hG := hG)) :
     · simp at h2
   iintro %Φ Hpre HΦ
   ihave #Hnet := bootNetOk_lone' (GF := GF) cfg U hlone
-  iapply (@h i1 i2 cfg U γ N Lk Ir rd hnf hidr hune hU hfips hiok hvs hbl hmem) $$ [Hpre] HΦ
+  iapply (@h rd i1 i2 cfg U γ N Lk Ir hnf hidr hune hU hfips hiok hvs hbl hmem) $$ [Hpre] HΦ
   icases Hpre with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11⟩
   iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11
   iexact Hnet

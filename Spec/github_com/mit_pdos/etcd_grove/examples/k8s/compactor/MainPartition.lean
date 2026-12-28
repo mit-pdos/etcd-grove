@@ -13,11 +13,11 @@ Lean-first.
 **The triple:** from the package's `isPkgInit`, the members' start bundles (each its WAL directory
 fresh, its peer and client addresses free, the peer's HTTP protocol unregistered), the bridges'
 addresses free, the schedule read-only (`sched ↦*□ steps`, for *every* list of steps), the main
-thread's token, the cluster's premises (`k8s_compactorN.premises`, as the etcd3 driver's) and the
+thread's token and the
 compactor registry's claims' authority with no endpoint claimed (`regAuth ∅`), `MainPartition`
 returns: no check of an API server panics and no compactor round panics. The pure premises are the
-etcd3 driver's `MainPartition.spec`'s on its cluster (the member count `1 ≤ k ≤ 1000`, the member ids
-and bootstrap log, `BootFacts`, the thread and receipt bounds, the server's workload and effect
+etcd3 driver's `MainPartition.spec`'s on its cluster (the member count `1 ≤ k ≤ 1000`, the cluster's
+boot facts, `etcdstart.ClusterBoot`, the thread and receipt bounds, the server's workload and effect
 premises, gRPC's method sets, `errors.As`'s target).
 -/
 module
@@ -48,10 +48,12 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 
 /-- See the file header. -/
 abbrev MainPartition.spec : Prop :=
-  ∀ (k N : Nat) (ids : List w64) (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
+  ∀ (k N : Nat) (boot : List LogEntry)
     (sched : GoSlice) (steps : List github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Step),
-  1 ≤ k → k ≤ 1000 → ids.length = k →
-  k8s_compactorN.BootFacts ids ps ctxs boot →
+  1 ≤ k → k ≤ 1000 →
+  etcdstart.ClusterBoot (k8s_compactorN.members k) k8s_compactorN.token boot →
+  -- (#34, 2026-12-28) `fips140`'s GODEBUG setting off: `bootstrap`'s SHA-1 member ids
+  crypto.fips140.GodebugFips140Off →
   threadBound GF ≤ 2 ^ 28 →
   -- (per-type stage B3) the levels of a thread token the members' gRPC runs use
   srvLevels (GF := GF) → receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
@@ -68,7 +70,6 @@ abbrev MainPartition.spec : Prop :=
         etcdstart.memberStartRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩) ∗
       ([∗list] b ∈ k8s_compactorN.bridges k, netAddrFree (GF := GF) b) ∗
       sched ↦*□ steps ∗ threadTok ∗
-      k8s_compactorN.premises k N ids ps ctxs boot ∗
       k8s.regAuth (∅ : GMap GoString GName) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.compactor.MainPartition))
       (Val #(W64 k))) (Val #sched))
