@@ -743,11 +743,14 @@ structure v3rpc.GrpcCfg (GF : BundledGFunctors) [GooseExts] where
 /-- **The server's fields and contracts `v3rpc.Server` reads** (persistent; see the file header):
 read-only, as `NewServer` left them; (2026-10-31) the transaction budget within protobuf's
 recursion limit (`v3rpc.maxTxnOpsOk`, `NewServer`'s configuration premise); (2026-11-21) the
-watchable store's `isMvcc` (`NewMaintenanceServer`'s `HashStorage()`; `srvWatchBuilt`'s); (2026-12-04, #81
-grpc-otelopt, ledger) each tracing option `otelSrvOptOk`, what `otelgrpc.NewServerHandler` takes; (#94 pin32
-G2, 2026-12-17, ledger) with tracing on, one option setting the tracer provider (`otelSrvProvOpt`, which
-`NewServerHandler` also takes: etcd's `embed` sets `TracerOptions`, `WithTracerProvider` among them, exactly when
-tracing is on, etcd d3feef9bc `server/embed/etcd.go:242-251`, `server/embed/config_tracing.go:98-107`); (#102, 2026-12-25) and grpc's `EnableTracing` is `false` for good (`tracingOff`), what `grpc.NewServer` takes. -/
+watchable store's `isMvcc` (`NewMaintenanceServer`'s `HashStorage()`; `srvWatchBuilt`'s); (2026-12-28) distributed
+tracing is off (`C.tr = false`), so that `v3rpc.Server` installs no stats handler and no request's context
+holds a span of an SDK tracer (`trace.isSpan`). It is off in every program verified here: the programs of
+`examples/lib/etcdstart` leave `EnableDistributedTracing` at its zero value in their `config.ServerConfig`
+literals (`common.go:88`, `auth.go:24`), and for etcd's `main` it is a theorem from `Deployment.WellFormed`,
+whose `ServerCfg` has no tracing setting (`memberArgs_startMore`'s `noTracing`: no
+`--enable-distributed-tracing` among `mainArgs`; `notes/real-startup-plan.md`, section 17). The server with
+tracing on is not covered; (#102, 2026-12-25) and grpc's `EnableTracing` is `false` for good (`tracingOff`), what `grpc.NewServer` takes. -/
 def v3rpc.grpcCfgOk (s : Loc) (C : v3rpc.GrpcCfg GF) : IProp GF :=
   iprop(v3rpc.raftKV s C.A ∗ v3rpc.watchSrvOk s C.E C.tag ∗
     srvKVAddr s ↦□ v3rpc.wsIface C.wsl ∗ v3rpc.srvIdsOk s ∗
@@ -763,7 +766,7 @@ def v3rpc.grpcCfgOk (s : Loc) (C : v3rpc.GrpcCfg GF) : IProp GF :=
     srvCfgFieldAddr s go!"Metrics" ↦□ C.mt ∗
     srvCfgFieldAddr s go!"EnableDistributedTracing" ↦□ C.tr ∗
     srvCfgFieldAddr s go!"TracerOptions" ↦□ C.tsl ∗ C.tsl ↦*□ C.tos ∗
-    ([∗list] o ∈ C.tos, otelSrvOptOk o) ∗ (⌜C.tr = false⌝ ∨ ∃ o, ⌜o ∈ C.tos⌝ ∗ otelSrvProvOpt o) ∗
+    ⌜C.tr = false⌝ ∗
     srvCfgFieldAddr s go!"MaxConcurrentStreams" ↦□ C.mcs ∗
     □ mvcc.api.isMvcc (v3rpc.wsIface C.wsl) C.E.γ ∗ tracingOff)
 

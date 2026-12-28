@@ -32,7 +32,7 @@ variable [package_sem : context.Assumptions]
 abbrev traceutil.Tracer.Start.implSpec (impl : val) : Prop :=
   ∀ (t : go_opentelemetry_io.otel.trace.noop.Tracer) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (name : GoString)
     (opts : GoSlice),
-  {{ (mvcc.txnCtx ctx cd ∨ srvCtxWeak ctx cd) ∗ trace.spanValOk ctx }}
+  {{ (mvcc.txnCtx ctx cd ∨ srvCtxWeak ctx cd) ∗ trace.spanValOk ctx ∗ trace.spanCtxOk ctx }}
     (App (App (App (App (Val impl) (Val #t)) (Val #(GoInterface.ok ctx))) (Val #name)) (Val #opts))
   {{ (ctx' : GoInterfaceOk) (sp : GoInterface), RET (PairV #(GoInterface.ok ctx') #sp);
       (∃ vs : GMap GoInterface GoInterface,
@@ -41,7 +41,7 @@ abbrev traceutil.Tracer.Start.implSpec (impl : val) : Prop :=
       □ (srvCtxWeak ctx cd -∗ srvCtxWeak ctx' cd) ∗
       □ (∀ o : Option Loc, traceutil.ctxTraceIs ctx o -∗ traceutil.ctxTraceIs ctx' o) ∗
       □ (∀ md, metadata.ctxInMD ctx md -∗ metadata.ctxInMD ctx' md) ∗
-      trace.isSpan sp ∗ □ (trace.spanCtxOk ctx -∗ trace.spanCtxOk ctx') ∗
+      ⌜trace.isSpan sp⌝ ∗ □ (trace.spanCtxOk ctx -∗ trace.spanCtxOk ctx') ∗
       □ (context.startTimeOk ctx -∗ context.startTimeOk ctx') ∗
       □ (context.libCtxOk ctx -∗ context.libCtxOk ctx') ∗
       □ (http.netCtxOkC ctx -∗ http.netCtxOkC ctx') ∗
@@ -111,46 +111,7 @@ theorem traceutil.Tracer.Start.implOk_witness [_root_.Perennial.context.Assumpti
   isplitl []
   · imodintro; iintro %md H; iexact H
   isplitl []
-  · iapply trace.isSpan_of_raw
-    unfold trace.isSpanRaw
-    iexists _
-    isplitl []
-    · ipureintro; rfl
-    isplitl []
-    · imodintro; iintro %o !> %Φ' - HΦ'
-      dsimp only
-      rw [method_unfold (t := go_opentelemetry_io.otel.trace.noop.Span.ty) (m := go!"End")]
-      wp_auto
-      iapply HΦ'; itrivial
-    isplitl []
-    · imodintro; iintro %n %o !> %Φ' - HΦ'
-      dsimp only
-      rw [method_unfold (t := go_opentelemetry_io.otel.trace.noop.Span.ty) (m := go!"AddEvent")]
-      wp_auto
-      iapply HΦ'; itrivial
-    isplitl []
-    · imodintro; iintro %e %o !> %Φ' - HΦ'
-      dsimp only
-      rw [method_unfold (t := go_opentelemetry_io.otel.trace.noop.Span.ty) (m := go!"RecordError")]
-      wp_auto
-      iapply HΦ'; itrivial
-    isplitl []
-    · imodintro; iintro !> %Φ' - HΦ'
-      dsimp only
-      rw [method_unfold (t := go_opentelemetry_io.otel.trace.noop.Span.ty) (m := go!"IsRecording")]
-      wp_auto
-      iapply HΦ'; itrivial
-    isplitl []
-    · imodintro; iintro %kv !> %Φ' - HΦ'
-      dsimp only
-      rw [method_unfold (t := go_opentelemetry_io.otel.trace.noop.Span.ty) (m := go!"SetAttributes")]
-      wp_auto
-      iapply HΦ'; itrivial
-    · imodintro; iintro %c %d !> %Φ' - HΦ'
-      dsimp only
-      rw [method_unfold (t := go_opentelemetry_io.otel.trace.noop.Span.ty) (m := go!"SetStatus")]
-      wp_auto
-      iapply HΦ'; itrivial
+  · ipureintro; exact trace.isSpan_noopTracerSpan
   isplitl []
   · imodintro; iintro H; iexact H
   isplitl []

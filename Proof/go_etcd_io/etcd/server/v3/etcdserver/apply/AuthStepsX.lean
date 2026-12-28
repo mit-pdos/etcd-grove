@@ -2256,18 +2256,20 @@ theorem applierV3backend.Authenticate.wp_proofSpecX
   wp_apply (hWV context.backgroundCtxVal
       ⟨go_etcd_io.etcd.server.v3.auth.AuthenticateParamIndex.ty, _⟩ _)
     as %c1 ⟨%Hc1, -, -, %c1', %vs1, %Hc1e, -, -, -, -, -, -, #HV1, -⟩
-  · ipureintro; exact Or.inl rfl
+  · iframe #; iapply context.valueKeyOk_authParamIndex
   subst Hc1e
   wp_apply (hWV c1'
       ⟨go_etcd_io.etcd.server.v3.auth.AuthenticateParamSimpleTokenPrefix.ty, _⟩ _)
     as %c2 ⟨%Hc2, -, -, %c2', %vs2, %Hc2e, -, -, -, -, -, -, #HV2, -⟩
-  · ipureintro; exact Or.inr (Or.inl rfl)
+  · iframe #; iapply context.valueKeyOk_authParamPrefix
   subst Hc2e
   -- the context the store's `assign` reads: the index at the inner key, the prefix at the outer
   have hty : go_etcd_io.etcd.server.v3.auth.AuthenticateParamIndex.ty ≠
       go_etcd_io.etcd.server.v3.auth.AuthenticateParamSimpleTokenPrefix.ty := by
     simp [go_etcd_io.etcd.server.v3.auth.AuthenticateParamIndex.ty,
       go_etcd_io.etcd.server.v3.auth.AuthenticateParamSimpleTokenPrefix.ty]
+  ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+  · iPkgInit
   ihave Hctx : auth.authnCtx E.authMode (GoInterface.ok c2') am.name $$ [Hfr]
   · rw [hM]
     iunfold auth.authnCtx
@@ -2275,24 +2277,28 @@ theorem applierV3backend.Authenticate.wp_proofSpecX
     isplitr
     · ipureintro; rfl
     isplitr
-    · iintro !> %xk
-      iapply HV2 $$ %(interface.mkOk go_etcd_io.etcd.server.v3.auth.AuthenticateParamIndex.ty #xk)
-        %(fun w => w = interface.mkOk go.uint64 #x) [] [] []
-      · ipureintro; right; intro k' hk'; have h := GoInterface.ok.inj hk'; subst h; exact hty
-      · ipureintro; intro h; exact absurd (congrArg GoInterfaceOk.ty (GoInterface.ok.inj h)) hty
-      · iintro %hne
-        iapply HV1 $$ %(interface.mkOk go_etcd_io.etcd.server.v3.auth.AuthenticateParamIndex.ty #xk)
-          %(fun w => w = interface.mkOk go.uint64 #x) [] [] []
-        · ipureintro; left; cases xk; rfl
-        · ipureintro; intro _; rfl
-        · iintro %hne'; exfalso; cases xk; exact hne' rfl
+    · iintro !> %xk %Φ' !> - HΦ'
+      iapply _root_.Perennial.context.ctxValue_Value c2'
+        (interface.mkOk go_etcd_io.etcd.server.v3.auth.AuthenticateParamIndex.ty #xk)
+        (fun w => w = interface.mkOk go.uint64 #x) $$ [] HΦ'
+      iframe Pctx
+      iapply context.valueFromParent_ne c1' c2'
+        ⟨go_etcd_io.etcd.server.v3.auth.AuthenticateParamSimpleTokenPrefix.ty,
+          #(zero_val go_etcd_io.etcd.server.v3.auth.AuthenticateParamSimpleTokenPrefix)⟩
+        (interface.mkOk go.string #am.simpleToken) _ _
+        (by intro k' hk'; have h := GoInterface.ok.inj hk'; subst h; exact hty)
+      iframe HV2
+      cases xk
+      iapply context.valueFromParent_key _ c1' _ _ (fun w => w = interface.mkOk go.uint64 #x) rfl $$ HV1
     isplitr
-    · iintro !> %xk
-      iapply HV2 $$ %(interface.mkOk go_etcd_io.etcd.server.v3.auth.AuthenticateParamSimpleTokenPrefix.ty #xk)
-        %(fun w => w = interface.mkOk go.string #am.simpleToken) [] [] []
-      · ipureintro; left; cases xk; rfl
-      · ipureintro; intro _; rfl
-      · iintro %hne; exfalso; cases xk; exact hne rfl
+    · iintro !> %xk %Φ' !> - HΦ'
+      iapply _root_.Perennial.context.ctxValue_Value c2'
+        (interface.mkOk go_etcd_io.etcd.server.v3.auth.AuthenticateParamSimpleTokenPrefix.ty #xk)
+        (fun w => w = interface.mkOk go.string #am.simpleToken) $$ [] HΦ'
+      iframe Pctx
+      cases xk
+      iapply context.valueFromParent_key c1' c2' _ _
+        (fun w => w = interface.mkOk go.string #am.simpleToken) rfl $$ HV2
     iunfold auth.freshOk; iframe Hfr; ipureintro; exact ⟨hpre, hx1⟩
   rw [Hai]
   wp_apply HA $$ %hs %Pre %(GoInterface.ok c2') %am.name %am.password

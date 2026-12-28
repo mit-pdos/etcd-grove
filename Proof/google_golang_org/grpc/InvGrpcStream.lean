@@ -685,7 +685,7 @@ key (etcd's `monitorLeader` keys a map by it): grpc passes a `*serverStream` (`s
 `processStreamingRPC`, but is stuck in the model, and its peer is not `peer.peerHeld`'s) and with otelgrpc's stats handler, which does not wrap the stream; grpc's only
 wrapper hook is the xDS-internal stream wrapper (`xdsFilterWrapperOption`, grpc v1.84.0 `server.go:666-672,
 1433-1436`), which only the xDS server sets, never etcd. (k8s 7f-4, T-a) `ci`'s library values and its
-span also in the chain form (`context.libCtxOkC`, `trace.spanCtxOkC`), which `WithCancel` carries to a
+span also in the chain form (`context.libCtxOk`, `trace.spanCtxOk`), which `WithCancel` carries to a
 child (`ctxValueFrom`): grpc's run context is a chain of `*valueCtx` links (`NewIncomingContext`,
 `peer.NewContext`, grpc's internal keys, otelgrpc's `ContextWithSpan`) over the transport's
 `WithCancel`/`WithTimeout` of `Background()`, which `context.value()` walks. (Revision 1, m1) Of
@@ -752,7 +752,7 @@ def srvRawStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF
             ∃ L' : List Rep.M, ⌜L' = L ∨ L' = L ++ [m]⌝ ∗ srvSendTok (Rep := Rep) γ L')) }}) ∗
     □ ({{ True }} (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
       {{ RET #(GoInterface.ok ci); True }}) ∗
-    context.isContext ci cd ∗ grpcRunCtx ci ∗ context.libCtxOkC ci ∗ trace.spanCtxOkC ci ∗
+    context.isContext ci cd ∗ grpcRunCtx ci ∗ context.libCtxOk ci ∗ trace.spanCtxOk ci ∗
     http.netCtxOkC ci ∗ _root_.Perennial.context.ctxValue ci traceutil.traceKeyVal (· = GoInterface.nil))
 
 instance srvRawStreamIs_persistent (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
@@ -787,7 +787,7 @@ theorem srvRawStreamIs_old (st : GoInterface) (γ : StreamNames) (Req Rep : Stre
             ∃ L' : List Rep.M, ⌜L' = L ∨ L' = L ++ [m]⌝ ∗ srvSendTok (Rep := Rep) γ L')) }}) ∗
     □ ({{ True }} (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
       {{ RET #(GoInterface.ok ci); True }}) ∗
-    context.isContext ci cd ∗ grpcRunCtx ci ∗ context.libCtxOkC ci ∗ trace.spanCtxOkC ci ∗
+    context.isContext ci cd ∗ grpcRunCtx ci ∗ context.libCtxOk ci ∗ trace.spanCtxOk ci ∗
     http.netCtxOkC ci) := by
   iintro #H
   iunfold srvRawStreamIs at H
@@ -839,16 +839,11 @@ theorem ctxTraceIs_none_of_runCtx (ci : GoInterfaceOk) :
   iintro #H
   iunfold grpcRunCtx at H
   icases H with ⟨#H, -⟩
-  unfold traceutil.ctxTraceIs
-  iintro !> %Φ HΦ
+  iapply traceutil.ctxTraceIs_nil
   simp only [traceutil.traceKeyVal, go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty]
   iapply H
-  · ipureintro
-    exact ⟨go!"pkg/v3/traceutil.TraceKey", rfl⟩
-  inext
-  iapply HΦ
   ipureintro
-  left; rfl
+  exact ⟨go!"pkg/v3/traceutil.TraceKey", rfl⟩
 
 /-- **The server end of a stream, raw, with a weak context** (persistent; k8s 7f-4, item 7; not
 trusted: a definition, with the law `srvRawStreamIsW_of_raw` from grpc's raw end): `srvRawStreamIs`'s

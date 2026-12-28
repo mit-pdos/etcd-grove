@@ -6,8 +6,6 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Server
 public import Spec.google_golang_org.grpc.CustomCodec
-public import Spec.google_golang_org.grpc.StatsHandler
-public import Spec.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.NewServerHandler
 public import Spec.google_golang_org.grpc.ChainUnaryInterceptor
 public import Spec.google_golang_org.grpc.ChainStreamInterceptor
 public import Spec.google_golang_org.grpc.MaxRecvMsgSize
@@ -151,8 +149,6 @@ theorem v3rpc.Server.wp_proof (optOk : GoInterface → IProp GF)
     (P : Loc → v3rpc.GrpcCfg GF → IProp GF)
     (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
     (hCodec : grpc.CustomCodec.spec (GF := GF) (hG := hG))
-    (hStats : grpc.StatsHandler.spec (GF := GF) (hG := hG))
-    (hOtel : otelgrpc.NewServerHandler.spec (GF := GF) (hG := hG))
     (hChainU : grpc.ChainUnaryInterceptor.spec (GF := GF) (hG := hG))
     (hChainS : grpc.ChainStreamInterceptor.spec (GF := GF) (hG := hG))
     (hRecv : grpc.MaxRecvMsgSize.spec (GF := GF) (hG := hG))
@@ -193,7 +189,7 @@ theorem v3rpc.Server.wp_proof (optOk : GoInterface → IProp GF)
   iunfold v3rpc.grpcCfgOk at Hc
   icases Hc with ⟨#HKV, #Hws, #Hkv, #Hids, #Hlg0, #Hlg0n, #Hlg, #Hlgn, #Hqb, #Hmid, #Hn, %Hmx, #Hwd,
     #Hlead, #Hcl, #Hrc, #Hlk, #Hch, #Hstop, #Htm, #Het, #Hm, #Hfg, #Hgate, #Hmt, #Htr, #Htsl,
-    #Htos, #Hoo, #Hprov, #Hmcs, #Hmvcc, #Htracing⟩
+    #Htos, %Hoff, #Hmcs, #Hmvcc, #Htracing⟩
   ihave #Hlg0o := zapLoggerOk_orNil _ $$ Hlg0n
   -- the six `ServiceDesc`s: `v3rpc`'s package fact (item 8)
   ihave #Hdescs : (v3rpc.svcDescsOk : IProp GF) $$ []
@@ -258,7 +254,7 @@ theorem v3rpc.Server.wp_proof (optOk : GoInterface → IProp GF)
   iintro %ls ⟨Hls, -⟩
   ipersist Hls
   (try wp_auto)
-  generalize C.tr = tr
+  generalize C.tr = tr at Hoff ⊢
   wp_join iprop(s_ptr ↦ s ∗ ∃ (o2 : GoSlice) (vs2 : List GoInterface) (ks2 : List SrvOptKind),
       opts_ptr ↦ o2 ∗ o2 ↦*□ vs2 ∗ ownSliceCap GoInterface o2 (DFrac.own 1) ∗
       ([∗list] v;k ∈ vs2;ks2, grpcSrvOpt v k) ∗ ⌜srvOptsUnary ks2 = [] ∧ srvOptsStream ks2 = []⌝)
@@ -271,38 +267,8 @@ theorem v3rpc.Server.wp_proof (optOk : GoInterface → IProp GF)
     · simp only [List.nil_append]
       iapply BigSepL2.bigSepL2_singleton.2; iexact Ho1
     · ipureintro; exact ⟨rfl, rfl⟩
-  · (try wp_auto)
-    -- (#94 pin32 G2) tracing on: one option sets the provider
-    icases Hprov with (%Hoff | #Hprov)
-    · exfalso; simp_all
-    wp_apply (hOtel C.tsl C.tos) as %h ⟨%hl, %Hhl, #Hh⟩
-    · iframe #
-    subst Hhl
-    (try wp_auto)
-    wp_apply (hStats _) as %o3 #Ho3
-    · iexact Hh
-    (try wp_auto)
-    wp_apply wp_slice_literal (V := GoInterface) (l := [o3])
-    isplitr
-    · ipureintro; rfl
-    iintro %l3 ⟨Hl3, -⟩
-    (try wp_auto)
-    wp_apply (wp_slice_append_persistent (V := GoInterface) _ _ _ [o3] (DFrac.own 1))
-      $$ [Hcap1 Hl3] as %o_3 ⟨#Ho_3, Hcap3, -⟩
-    · iframe; iframe #
-    (try wp_auto)
-    isplitl []
-    · ipureintro; rfl
-    iframe s
-    iexists o_3, (([] ++ [o1]) ++ [o3]), [SrvOptKind.neutral, SrvOptKind.stats (interface.mkOk (go.GoType.PointerType go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.ty) #hl)]
-    iframe; iframe #
-    isplitl []
-    · simp only [List.nil_append, List.singleton_append]
-      iapply BigSepL2.bigSepL2_cons.2
-      isplitl []
-      · iexact Ho1
-      · iapply BigSepL2.bigSepL2_singleton.2; iexact Ho3
-    · ipureintro; exact ⟨rfl, rfl⟩
+  · -- tracing is off (`grpcCfgOk`)
+    exfalso; simp_all
   (try wp_auto)
   wp_apply (hChainU _ [il, im, iu]) as %o4 #Ho4
   · iframe #

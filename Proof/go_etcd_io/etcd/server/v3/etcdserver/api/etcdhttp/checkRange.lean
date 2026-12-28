@@ -97,7 +97,7 @@ theorem etcdhttp.checkRange.wp_proof
   icases HR with ⟨Hrds, Hlv⟩
   imod etcdhttp.healthReqIs_alloc «$a1_ptr» _ serializable rfl $$ [$«$a1»] with ⟨#Hreqis, #HreqC⟩
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hpub0
-  ihave ⟨⟨%cd1, #Hisc⟩, #Hlib, #Htr⟩ := etcdhttp.healthCtx_range cc $$ []
+  ihave ⟨⟨%cd1, #Hisc⟩, #Hlib, #Hspc, #Htr⟩ := etcdhttp.healthCtx_range cc $$ []
   · iframe #
   ihave ⟨%tok, #Htok'⟩ := auth.ctxToken_of_libCtxOk cc $$ Hlib
   ihave #HtokN : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok cc) tok) $$ []
@@ -107,7 +107,7 @@ theorem etcdhttp.checkRange.wp_proof
   wp_apply +noauto (hRange s E ρ γr c cc cd1 tok «$a1_ptr» (etcdhttp.healthOp serializable) none false Q F 0 hany)
       $$ [Hcall] as %resp %err ⟨Hcall, Hout⟩
   · iframe Hcall
-    iframe Hreq Hrd Halb Hpub0 Hisc Hlib HtokN Htr Hreqis HreqC HF
+    iframe Hreq Hrd Halb Hpub0 Hisc Hlib Hspc HtokN Htr Hreqis HreqC HF
     isplitl []; · iunfold traceutil.ownTraceOpt; itrivial
     isplitl []; · ipureintro; exact etcdhttp.healthOp_sortTarget serializable
     iExactEq Hdep; rfl
