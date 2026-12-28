@@ -337,10 +337,10 @@ such a key. What the server's handlers rely on: a request's context carries no t
 `trace.SpanFromContext`'s axiom, `notes/axiom-review/otel-spanfromcontext-todo.md`) its span is a
 span (`trace.spanCtxOk`): grpc's own contexts store none under otel's `currentSpanKey` (an
 unexported key of otel's `trace` package, set only by `trace.ContextWithSpan`), nor do etcd's
-interceptors; otelgrpc's stats handler (`otelgrpc.NewServerHandler`, `TagRPC`) stores the span
-its tracer's `Start` returns (an SDK span, or the no-op tracer's `Span`, over the remote parent
-`ContextWithRemoteSpanContext` stores, a `nonRecordingSpan`), each a span whose `End`,
-`AddEvent`, `RecordError`, `IsRecording`, `SetAttributes` and `SetStatus` return (`trace.isSpan`). And (premise-fixes-7, 2026-11-11) its library values are
+interceptors; otelgrpc's stats handler would store its tracer's span there, but etcd installs it only
+with distributed tracing on, which `v3rpc.grpcCfgOk` excludes (`C.tr = false`, 2026-12-28), and it is the
+only stats handler etcd installs (`v3rpc/grpc.go:68`; `TestRunCtxNoSpan`, `examples/premisefix/streamctx`:
+the run's context holds no span, in eight server configurations). And (premise-fixes-7, 2026-11-11) its library values are
 well formed (`context.libCtxOk`, `Proof/context/LibKeys.lean`): grpc's server stores under
 `mdIncomingKey{}` the `MD` its transport read from the stream's headers (`metadata.transportMDRaw`, through
 `metadata.ctxInMD`; perheap step 0), under
@@ -370,6 +370,11 @@ etcd's unary interceptors add `WithValue` links only. Each such context's `cause
 one of them (`TestRunCtxChain`, `TestRunCtxChainUnary`: `context.Cause` of the handler's context once
 the call ends is `context.Canceled`). And (#94 batch S, 2026-12-16, ledger) it is a `*valueCtx`,
 `*cancelCtx` or `*timerCtx` (`grpcSrvCtxTy`, whose docstring has the evidence).
+(2026-12-28) What it answers at etcd's own keys, at otel's and at grpc's is said along the whole parent
+chain (`context.ctxValue`), so that a `WithValue`, `WithCancel` or deadline child of it answers as it does;
+until then as triples of `ci.Value`, which say nothing of a child: Go's `value` (`context.go:776-800`) walks
+the fields of `context`'s own types and calls no `Value` method of theirs. The evidence above is of that chain
+(`TestRunCtxChain`).
 For forwarding (#102), `metadata.outgoingCtxOkC` records the outgoing-key lookup along
 the whole parent chain. The transports install incoming metadata at a distinct key.
 The pinned server layers do not install outgoing metadata. This holds for the context
@@ -378,10 +383,9 @@ are governed by that interceptor’s contract. See `TestRunCtxChainUnary`
 in `examples/premisefix/streamctx` and `notes/axiom-review/pinS-srvctx.md` for both
 transports, the supported context constructors, and the scope of the check. -/
 def grpcRunCtx (ci : GoInterfaceOk) : IProp GF :=
-  iprop((□ ∀ (n : GoString) (x : val) (Φ : val → IProp GF), ⌜etcdPkgPrefix <+: n⌝ →
-    ▷ Φ #GoInterface.nil -∗
-    WP (App (Val #(methods ci.ty go!"Value" ci.v))
-      (Val #(interface.mkOk (go.GoType.Named n []) x : GoInterface))) {{ Φ }}) ∗
+  iprop((□ ∀ (n : GoString) (x : val), ⌜etcdPkgPrefix <+: n⌝ →
+    _root_.Perennial.context.ctxValue ci (interface.mkOk (go.GoType.Named n []) x)
+      (· = GoInterface.nil)) ∗
     trace.spanCtxOk ci ∗ context.libCtxOk ci ∗ http.netCtxOkC ci ∗ v3rpc.ctxStdCause ci ∗
     metadata.outgoingCtxOkC ci ∗ ⌜grpcSrvCtxTy ci⌝)
 

@@ -29,6 +29,12 @@ spelling of a name does not matter. It has three parts.
 **If it fails**, the fix is a premise, not an entry in `ALLOW`: `ServerServe_implOk` must then ask that a nil `ErrorLog` comes with a
 standard logger whose writer does not panic, and whoever hands out the logger's memory must be able to supply it.
 
+**Tracing is off** (2026-12-28). The same check holds the names that put a span of a real tracer in a context (the end of `routes.txt`, and
+the methods `TagRPC` and `HandleRPC` of otelgrpc's server handler). The proofs are of a server with distributed tracing off: `v3rpc.grpcCfgOk` says
+so, and `trace.isSpan`, which the axioms on grpc's `Serve` and `traceutil.Tracer.Start` use, covers otel's no-op spans only. A claim about one of
+these names (such as the axiom `otelgrpc.NewServerHandler.implOk`, removed that day, which `trace.isSpan` makes false) is a finding: tracing comes
+back only with a review of `trace.isSpan` and of the axioms that use it.
+
 **Not covered:**
 
 * a module no root module imports (nothing rests on it), and Lean's, Batteries' and Iris's own modules;
@@ -69,6 +75,13 @@ CRAQ = P + "github_com.despreston.go_craq."
 FIX = ("the fix is a premise, not an entry of ALLOW: ServerServe_implOk (Proof/net/http/AxiomsCore.lean) must ask that a nil ErrorLog comes with "
        "a standard logger whose writer does not panic")
 
+FIXSPAN = ("a claim about a source of real spans: the proofs are of a server with distributed tracing off (v3rpc.grpcCfgOk), and trace.isSpan covers otel's "
+           "no-op spans only; review trace.isSpan and the axioms that use it (grpc.Server.Serve, traceutil.Tracer.Start) before an entry of ALLOW")
+OTELGRPC = P + "go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc."
+NSH, TAGRPC, HANDLERPC = "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewServerHandler", "otelgrpc's serverHandler.TagRPC", "otelgrpc's serverHandler.HandleRPC"
+SPANS = {NSH, TAGRPC, HANDLERPC, "go.opentelemetry.io/otel/sdk/trace.NewTracerProvider", "go.etcd.io/etcd/pkg/v3/traceutil.Init",
+         "go.opentelemetry.io/otel/trace.ContextWithRemoteSpanContext", "go.opentelemetry.io/otel/trace.ContextWithSpanContext"}
+
 EH = P + "go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp."
 SV, SVB = "go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp.serveVars", "etcdhttp.serveVars's body"
 OWN, CELL, SETOUT = "ownLogger", "a log.Logger or a field of one", "(*log.Logger).SetOutput"
@@ -102,6 +115,10 @@ ALLOW = {
     (SV, P + "EtcdGrove.etcdhttp.serveVars_ne_nil"): "the handler is not a nil function: all that `HandleFunc` needs, and nothing about what it runs",
     (SV, EH + "serveVars.impl.eq_1"): "the equation Lean makes for the trusted body (pinned above)",
     (SVB, EH + "serveVars.impl.eq_1"): "the equation Lean makes for the trusted body (pinned above)",
+    (NSH, OTELGRPC + "NewServerHandler.impl"): "an `opaque` body: no axiom says anything of it",
+    (NSH, OTELGRPC + "Assumptions"): "the table entry of that body",
+    (TAGRPC, OTELGRPC + "serverHandler.TypeAssumptions"): "the table entry of an `opaque` body: no axiom says anything of it",
+    (HANDLERPC, OTELGRPC + "serverHandler.TypeAssumptions"): "the table entry of an `opaque` body: no axiom says anything of it",
     (OWN, P + "log.New.spec"): "the memory of the logger that `New` allocates, another one than `log.std` (pinned)",
     (OWN, P + "log.Logger.SetOutput.spec"): SETTER,
     (OWN, P + "log.Logger.SetPrefix.spec"): SETTER,
@@ -161,7 +178,7 @@ CAUGHT = {
     "caught_std_pointsto": "log.std", "caught_std_literal": "log.std", "caught_std_fact": "log.std", "caught_std_alias": "log.std",
     "caught_std_theorem": "log.std", "caught_ownLogger": OWN, "caught_ownLoggerDiscard": OWN, "caught_logger_cell": CELL, "caught_out": OUT, "caught_outMu": OUTMU,
     "caught_SetOutput_spec": SETOUT, "caught_SetOutput_body": SETOUT, "caught_Default_opaque": "log.Default",
-    "caught_stderr_file": "os.Stderr", "caught_serveVars_body": SVB, "caught_StdLogger": STD, "caught_flag": CELL,
+    "caught_stderr_file": "os.Stderr", "caught_serveVars_body": SVB, "caught_StdLogger": STD, "caught_TagRPC": TAGRPC, "caught_HandleRPC": HANDLERPC, "caught_flag": CELL,
 }
 LIMITS = {
     "limit_every_variable": "a claim about every variable",
@@ -397,7 +414,7 @@ def main() -> int:
     else:
         errs, stats = ([], "self-tests only") if a.selftest else check_tree(a)
         if errs:
-            errs.append(FIX)
+            errs.append(FIXSPAN if all(any(k in e for k in SPANS) for e in errs) else FIX)
         e, ntests = selftest()
         errs += e
         stats += f"; {ntests} self-tests, {len(LIMITS)} of them stated limits"

@@ -54,7 +54,7 @@ abbrev trace.SpanFromContext.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.trace ∗
       (⌜ctx = trace.todoCtx⌝ ∨ trace.spanCtxOk ctx) }}
     (App (Val (@! trace.SpanFromContext)) (Val #(GoInterface.ok ctx)))
-  {{ (sp : GoInterface), RET #sp; trace.isSpan sp }}
+  {{ (sp : GoInterface), RET #sp; ⌜trace.isSpan sp⌝ }}
 
 end spec
 

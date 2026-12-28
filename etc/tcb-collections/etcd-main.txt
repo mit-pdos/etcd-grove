@@ -10,19 +10,18 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/etcdmain/Results\.lean$
-axiom auth.authStore.AuthInfoFromTLS.implOk 880116634452419274
+axiom auth.authStore.AuthInfoFromTLS.implOk 4574649691403363683
 axiom auth.tokenSimple.genTokenPrefix.implOk 1533824904599278388
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
-axiom context.WithValue.wp_core 17828242031325267059
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.Server.Serve.wp_proof 6181912476772491522
+axiom grpc.Server.Serve.wp_proof 12270952221173633115
 axiom grpcCliPI_first 4148858427936105911
 axiom grpc_prometheus.NewServerMetrics.implOk 17708830328999196720
-axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 9970999812572954871
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 15862607179133732347
-axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 9751482744129608752
+axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 13818630062009121032
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 13796981184387234953
+axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 13504044768088871097
 axiom http.ClientGet_implOk 13019303581912342704
 axiom http.CloseIdleConnections_implOk 17453861143787901199
 axiom http.Error_implOk 17296855488192981878
@@ -57,7 +56,6 @@ axiom io.Pipe.wp_proof 8625276813662358691
 axiom io.PipeWriter.CloseWithError.wp_proof 2597053053231332084
 axiom leasehttp.ClientDo.implOk 15568872658957092270
 axiom membership.RaftCluster.String.implOk 6982479222219875120
-axiom otelgrpc.NewServerHandler.implOk 3313885118336456544
 axiom probing.NewHandler.implOk 962503667654200790
 axiom prometheus.CounterVec.With.implOk 11778472831453100167
 axiom prometheus.CounterVec.WithLabelValues.implOk 13869767719801075279
@@ -75,11 +73,11 @@ axiom semver.NewVersion.implOk 2158197406869011024
 axiom snap.NewMessage.implOk 4706937264945745839
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 4219550994138323129
 axiom snap.Snapshotter.SaveDBFrom.implOk 9202040134695502378
-axiom traceutil.Tracer.Start.implOk 10906019742704280378
+axiom traceutil.Tracer.Start.implOk 11191671843057153175
 axiom transport.NewTimeoutTransport.implOk 15407640525022069911
 axiom transportErrEtcdTree_okP 4127664726076862578
 axiom v3rpc.codec_proto 131079199783827209
-axiom v3rpc.logUnaryRequestStats.implOk 6395242262849731961
+axiom v3rpc.logUnaryRequestStats.implOk 6710773073733453859
 axiom zap.Stack.implOk 2905345365510728914
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl

@@ -1323,10 +1323,6 @@ theorem «attribute».wp_Int64 :
     «attribute».Int64.spec (GF := GF) (hG := hG) :=
   «attribute».Int64.wp_proof
 
-theorem traceutil.wp_Get :
-    traceutil.Get.spec (GF := GF) (hG := hG) :=
-  traceutil.Get.wp_proof traceutil.wp_TODO
-
 theorem traceutil.Trace.wp_IsEmpty :
     traceutil.Trace.IsEmpty.spec (GF := GF) (hG := hG) :=
   traceutil.Trace.IsEmpty.wp_proof
@@ -3042,6 +3038,10 @@ theorem traceutil.Tracer.wp_Start :
 theorem EtcdServer.wp_Logger :
     EtcdServer.Logger.spec (GF := GF) (hG := hG) :=
   EtcdServer.Logger.wp_proof
+
+theorem traceutil.wp_Get :
+    traceutil.Get.spec (GF := GF) (hG := hG) :=
+  traceutil.Get.wp_proof traceutil.wp_TODO
 
 theorem context.wp_WithValue [HasExt reflectExt] :
     context.WithValue.spec (GF := GF) (hG := hG) :=

@@ -74,7 +74,7 @@ span with a panicking `SpanContext` refuted the triple (the former **Open** note
 `examples/premisefix/tracerspan`). Revision 1's `trace.spanCtxOk` did not exclude it (`isSpan` covers
 only `End`, `AddEvent`, `RecordError`; since 2026-12-04 also `IsRecording`, `SetAttributes`, `SetStatus`, still
 not `SpanContext`). Callers have it inside `context.libCtxOk`, from grpc's run
-context on the request path and from its chain form (`context.libCtxOkC`) on the stream path.
+context.
 (k8s 7f-4, T-f, 2026-11-12) The context may also be a stream handler's weak one (`srvCtxWeak`:
 etcd's `cancellableContext`, whose `Err()` may return `ErrGRPCNoLeader`), and then so is the context
 returned: `ContextWithSpan(ctx, s)` is a `valueCtx`, whose `Deadline`/`Done`/`Err` are `ctx`'s and
@@ -103,12 +103,16 @@ variable holding it as a `trace.Tracer`): `traceutil.Tracer`'s initializer store
 `Tracer{}`), the package fact `traceutilInit` says so, and the variable's points-to is read-only for good
 (`traceutil.Init`, `trace.go:34-36`, which would store another tracer, has no spec: the SDK tracer is
 outside the claim). So the `Start` called is `noop.Tracer.Start`, to which `noop.Assumptions` pins the
-entry (goose `trusted`, an `opaque` body); the claim is the axiom `traceutil.Tracer.Start.implOk` over it. -/
+entry (goose `trusted`, an `opaque` body); the claim is the axiom `traceutil.Tracer.Start.implOk` over it.
+(2026-12-28) The premise also has `trace.spanCtxOk ctx`: `ctx`'s span, if it has one, is one otel makes with
+tracing off (`trace.isSpan`, narrowed that day to otel's two no-op spans). The no-op tracer can return `ctx`'s
+span itself, so the post's `trace.isSpan sp` is false of a context that carries an SDK span. The contexts of a
+server with `EnableDistributedTracing` off meet it (`v3rpc.grpcCfgOk`). -/
 abbrev traceutil.Tracer.Start.spec : Prop :=
   ∀ (t : go_opentelemetry_io.otel.trace.noop.Tracer) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (name : GoString)
     (opts : GoSlice),
   {{ globalAddr go_etcd_io.etcd.pkg.v3.traceutil.Tracer ↦□ GoInterface.ok (interface.mk go_opentelemetry_io.otel.trace.noop.Tracer.ty #t) ∗
-      (mvcc.txnCtx ctx cd ∨ srvCtxWeak ctx cd) ∗ trace.spanValOk ctx }}
+      (mvcc.txnCtx ctx cd ∨ srvCtxWeak ctx cd) ∗ trace.spanValOk ctx ∗ trace.spanCtxOk ctx }}
     (App (App (App (Val #(methods go_opentelemetry_io.otel.trace.noop.Tracer.ty go!"Start" #t)) (Val #(GoInterface.ok ctx))) (Val #name))
       (Val #opts))
   {{ (ctx' : GoInterfaceOk) (sp : GoInterface), RET (PairV #(GoInterface.ok ctx') #sp);
@@ -118,7 +122,7 @@ abbrev traceutil.Tracer.Start.spec : Prop :=
       □ (srvCtxWeak ctx cd -∗ srvCtxWeak ctx' cd) ∗
       □ (∀ o : Option Loc, traceutil.ctxTraceIs ctx o -∗ traceutil.ctxTraceIs ctx' o) ∗
       □ (∀ md, metadata.ctxInMD ctx md -∗ metadata.ctxInMD ctx' md) ∗
-      trace.isSpan sp ∗ □ (trace.spanCtxOk ctx -∗ trace.spanCtxOk ctx') ∗
+      ⌜trace.isSpan sp⌝ ∗ □ (trace.spanCtxOk ctx -∗ trace.spanCtxOk ctx') ∗
       □ (context.startTimeOk ctx -∗ context.startTimeOk ctx') ∗
       □ (context.libCtxOk ctx -∗ context.libCtxOk ctx') ∗
       □ (http.netCtxOkC ctx -∗ http.netCtxOkC ctx') ∗

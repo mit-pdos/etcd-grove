@@ -190,9 +190,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     rw [HEtr.1]
     isplitr
     · iapply ownSlice_nil
-    isplitr
-    · iapply BigSepL.bigSepL_nil.2; itrivial
-    · ileft; ipureintro; exact HEtr.2
+    · ipureintro; exact HEtr.2
   -- (2026-10-21, D28) the server option: the keepalive policy, neutral
   (try wp_auto)
   wp_apply wp_KEP as %kv #Hkv
