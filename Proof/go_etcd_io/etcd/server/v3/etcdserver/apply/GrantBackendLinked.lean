@@ -157,6 +157,9 @@ theorem apply.applierV3backend.LeaseGrant.wp_proofClose
   iunfold apply.grantClauseClose at HGrant
   isimp only [grantGoes] at Hcs
   iunfold apply.grantClV at Hcs
+  have hgoe : (true = true ∧ grantIdsOk L g.id g.ttl) = grantIdsOk L g.id g.ttl :=
+    propext ⟨fun h => h.2, fun h => ⟨rfl, h⟩⟩
+  rw [hgoe]
   isimp only [apply.cPreC, ↓reduceIte] at Hcs
   icases Hcs with ⟨Hpr, Hrun, Hplan⟩
   iunfold apply.domainPlan at Hplan
@@ -180,7 +183,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proofClose
       □ (⌜grantIdsOk L g.id g.ttl⌝ -∗
         lease.ttlRec (mvcc.api.mvccLeases E.γ) g.id (sint.Z (lease.grantTTL E.mt g.ttl)))) $$ [Hwg Hgev]
   · by_cases hok : grantIdsOk L g.id g.ttl
-    · ihave ⟨Hge, Hgt⟩ := Hgev $$ %hok
+    · ihave ⟨Hge, Hgt⟩ := Hgev $$ %(⟨rfl, hok⟩)
       ihave #Hrec := Hlttl $$ %g.id %g.ttl Hgt
       icases Hwg with (#Hee | #Hwg)
       · imodintro
@@ -266,16 +269,16 @@ theorem apply.applierV3backend.LeaseGrant.wp_proofClose
         iframe
       iframe HeI
       isplitr
-      · iintro %_; iexact HlE
+      · iapply apply.grantSide_rejected; iintro %_; iexact HlE
       isplitr
       · ipureintro
         refine ⟨?_, ?_, ?_⟩
         · simp [apply.chainStep, apply.backendStep, Hk]
         · constructor
-          · rintro ⟨_, _, h⟩; cases h
+          · rintro ⟨_, h⟩; cases h
           · intro h; cases h
         · constructor
-          · intro h; cases h
+          · rintro ⟨_, _, h⟩; cases h
           · rintro ⟨-, h⟩; exact absurd h Hne.2
       rw [apply.grantIds_rejected, apply.grantIds_rejected]
       iframe HltT HU HLE
@@ -357,13 +360,13 @@ theorem apply.applierV3backend.LeaseGrant.wp_proofClose
     isplitr
     · iapply applyErrIs_nil
     isplitr
-    · iintro %h; cases h
+    · iapply apply.grantSide_applied _ rq g _ _ _ Hg; iexact Hreq
     isplitr
     · ipureintro
       refine ⟨?_, ?_, ?_⟩
       · simp [apply.chainStep, apply.backendStep, Hk]
-      · exact ⟨fun _ => rfl, fun _ => ⟨log, false, rfl⟩⟩
-      · exact ⟨fun _ => ⟨rfl, Hgi⟩, fun _ => rfl⟩
+      · exact ⟨fun _ => rfl, fun _ => ⟨log, rfl⟩⟩
+      · exact ⟨fun _ => ⟨rfl, Hgi⟩, fun _ => ⟨log, false, rfl⟩⟩
     rw [apply.grantIds_applied rq g log false L Hk Hg, apply.grantIds_applied rq g log false U Hk Hg]
     iframe HltT HU HLE
     isplitl [HRO]

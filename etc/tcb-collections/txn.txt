@@ -45,6 +45,7 @@ opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveRequest.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfFailedRequest.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.String.impl
 opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
 opaque Perennial.go_opentelemetry_io.otel.trace.noop.Tracer.Start.impl
 opaque Perennial.go_uber_org.zap.Stack.impl

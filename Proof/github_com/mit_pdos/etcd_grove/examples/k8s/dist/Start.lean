@@ -356,7 +356,7 @@ theorem k8s_startG [G : GooseGlobalGS HasLC.hasLC GF] (L₀ : GooseLocalGS GF)
   -- steps 0-3: the cluster (as `etcd_start`)
   imod (clusterStartDC (G := hG.goose_globalGS) d.cluster Hd.1 boot Hbf (by omega) .none (nomatch ·) 0
       (v3compactor.bootCfg_off _ _ _ hret) (fun h => by simp [hauth] at h)) $$ Hreg Hm
-    with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, -, Hms⟩
+    with ⟨%c, %Hc, #Hcf, Hetcd, -, #Hcs, -, Hms⟩
   obtain ⟨hlog, -, hcret, -⟩ := Hc
   simp only [hauth]
   try isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd

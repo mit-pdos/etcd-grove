@@ -34,7 +34,7 @@ P12's lemmas, for every deployment or the run's environment (#50):
   `witnessDeployment_boot`) and `pwDeployment` (`dist_test.go`'s shape, three members; its names valid).
 
 Not here, because no Lean proof can establish them: `EtcdEnv`'s fields
-(`apply.backendUnderQuota`, `grpcRepliesFit`, `storage.diskOk`, `leasePeersOk`), `EtcdVerifyOff` and
+(`grpcRepliesFit`, `storage.diskOk`, `leasePeersOk`), `EtcdVerifyOff` and
 `GodebugFips140Off`, all stated over opaque values. A witness leaves them out (class `opaque` of
 `etc/premise-witness-baseline.txt`).
 -/
@@ -332,17 +332,17 @@ theorem robustStart_crash [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctio
 
 /-- The peer request condition holds for every deployment. -/
 theorem etcdEnv_iff (d : Deployment) :
-    EtcdEnv d ↔ (apply.backendUnderQuota ∧ grpcRepliesFit ∧ storage.diskOk ∧
+    EtcdEnv d ↔ (grpcRepliesFit ∧ storage.diskOk ∧
       leasePeersOk) := by
   constructor
-  · intro he; exact ⟨he.underQuota, he.repliesFit, he.disk, he.leasePeers⟩
-  · rintro ⟨h2, h3, h4, h5⟩
-    exact ⟨h2, h3, h4, h5, trivial⟩
+  · intro he; exact ⟨he.repliesFit, he.disk, he.leasePeers⟩
+  · rintro ⟨h3, h4, h5⟩
+    exact ⟨h3, h4, h5, trivial⟩
 
 theorem etcdEnv_of (d : Deployment)
-    (h2 : apply.backendUnderQuota) (h3 : grpcRepliesFit) (h4 : storage.diskOk)
+    (h3 : grpcRepliesFit) (h4 : storage.diskOk)
     (h5 : leasePeersOk) : EtcdEnv d :=
-  (etcdEnv_iff d).2 ⟨h2, h3, h4, h5⟩
+  (etcdEnv_iff d).2 ⟨h3, h4, h5⟩
 
 /-! ## The run's environment variables -/
 
@@ -372,7 +372,7 @@ def pwDeployment : Deployment where
     ⟨go!"wf-1", go!"10.77.2.1:2380", go!"10.77.2.1:2379", false, go!""⟩,
     ⟨go!"wf-2", go!"10.77.3.1:2380", go!"10.77.3.1:2379", false, go!""⟩]
   token := go!"wf-0"
-  cfg := ⟨go!"periodic", W64 0, W64 10000, W64 5000, false, W64 0, W64 0, false⟩
+  cfg := ⟨go!"periodic", W64 0, W64 10000, W64 5000, false, W64 0, W64 0, false, W64 0⟩
   workloads := [⟨W64 0, W64 2, W64 20⟩]
   nodes := [[go!"10.78.0.1:2379", go!"10.78.0.2:2379"]]
 
@@ -390,7 +390,7 @@ machines at `10.78.0.{1,2}`. -/
 def witnessDeployment : Deployment where
   members := [witnessMember]
   token := witnessToken
-  cfg := ⟨go!"periodic", W64 0, W64 10000, W64 5000, false, W64 0, W64 0, false⟩
+  cfg := ⟨go!"periodic", W64 0, W64 10000, W64 5000, false, W64 0, W64 0, false, W64 0⟩
   workloads := [⟨W64 0, W64 2, W64 20⟩]
   nodes := [[go!"10.78.0.1:2379", go!"10.78.0.2:2379"]]
 

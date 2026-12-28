@@ -131,7 +131,21 @@ theorem errPermissionDenied_of_init :
   iintro #Hp
   ihave Hi : (rpctypesInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hp
-  icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%x, #Hx, %Hd⟩⟩
+  icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%x, #Hx, %Hd⟩, -⟩
+  iexists x
+  iframe Hx
+  ipureintro; exact Hd
+
+/-- **`rpctypes.ErrNoSpace` is an `EtcdError` of its description**, from the package's fact. -/
+theorem errNoSpace_of_init :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ⊢
+      ∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+        globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrNoSpace ↦□
+          interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗ ⌜x.desc' = noSpaceDesc⌝ := by
+  iintro #Hp
+  ihave Hi : (rpctypesInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hp
+  icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%x, #Hx, %Hd⟩⟩
   iexists x
   iframe Hx
   ipureintro; exact Hd

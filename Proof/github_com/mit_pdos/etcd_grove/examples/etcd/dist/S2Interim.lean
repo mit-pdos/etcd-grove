@@ -21,6 +21,7 @@ public import Proof.google_golang_org.grpc.InvGrpcWire
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseReqOn
 public import Proof.go_etcd_io.etcd.client.v3.KVServiceV
+public import Proof.go_etcd_io.etcd.client.v3.NoSpaceSpec
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseGrant
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveMsg
@@ -578,18 +579,19 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF]
 `Compact` at their messages' wire parts and the view specs `client.etcdPutSpecV γk`, ... (the specs
 naming no member, which the client's `isKv` registers; `Txn`'s the wider `client.etcdTxnSpecVLW`, which also
 admits a leased transaction at the revocable lease mode, #90 step 2 (c), 2026-12-08), each flagged as never
-refusing (`nr`); and (#101 item 7, 2026-12-22) the `RangeStream` stream (`etcdRangeStreamSpecV γk`); no other method. -/
+refusing (`nr`), `Range`, `DeleteRange` and `Compact` also as never answered with the no-space text
+(`client.neverNoSpace`, #89, 2026-12-24); and (#101 item 7, 2026-12-22) the `RangeStream` stream (`etcdRangeStreamSpecV γk`); no other method. -/
 def etcdKvSvcW (γk : KVNames) (wl : Option KVWl) : GrpcSvc GF := fun name =>
   if name = go!"/etcdserverpb.KV/Put" then
     some (.unary ⟨client.putReqWire, client.putRespWire, client.etcdPutSpecVW γk wl, true⟩)
   else if name = go!"/etcdserverpb.KV/Range" then
-    some (.unary ⟨client.rangeReqWire, client.rangeRespWire, client.etcdRangeSpecV γk, true⟩)
+    some (.unary ⟨client.rangeReqWire, client.rangeRespWire, client.neverNoSpace (client.etcdRangeSpecV γk), true⟩)
   else if name = go!"/etcdserverpb.KV/DeleteRange" then
-    some (.unary ⟨client.delReqWire, client.delRespWire, client.etcdDeleteSpecVW γk wl, true⟩)
+    some (.unary ⟨client.delReqWire, client.delRespWire, client.neverNoSpace (client.etcdDeleteSpecVW γk wl), true⟩)
   else if name = go!"/etcdserverpb.KV/Txn" then
     some (.unary ⟨client.txnReqWire, client.txnRespWire, client.etcdTxnSpecVLW γk wl, true⟩)
   else if name = go!"/etcdserverpb.KV/Compact" then
-    some (.unary ⟨client.compactReqWire, client.compactRespWire, client.etcdCompactSpecV γk, true⟩)
+    some (.unary ⟨client.compactReqWire, client.compactRespWire, client.neverNoSpace (client.etcdCompactSpecV γk), true⟩)
   else if name = go!"/etcdserverpb.KV/RangeStream" then
     some (.stream ⟨client.rangeReqWire, rangeStreamRespWire, fun _ _ => iprop(True),
       fun _ => etcdRangeStreamDnUV γk, fun _ => etcdRangeStreamSpecV γk⟩)
@@ -762,13 +764,13 @@ theorem etcdKvSvc_put (γk : KVNames) :
 
 theorem etcdKvSvc_range (γk : KVNames) :
     etcdKvSvc (GF := GF) γk go!"/etcdserverpb.KV/Range" =
-      some (.unary ⟨client.rangeReqWire, client.rangeRespWire, client.etcdRangeSpecV γk, true⟩) := by
+      some (.unary ⟨client.rangeReqWire, client.rangeRespWire, client.neverNoSpace (client.etcdRangeSpecV γk), true⟩) := by
   unfold etcdKvSvc etcdKvSvcW
   rw [if_neg (by decide), if_pos rfl]
 
 theorem etcdKvSvc_delete (γk : KVNames) :
     etcdKvSvc (GF := GF) γk go!"/etcdserverpb.KV/DeleteRange" =
-      some (.unary ⟨client.delReqWire, client.delRespWire, client.etcdDeleteSpecVW γk none, true⟩) := by
+      some (.unary ⟨client.delReqWire, client.delRespWire, client.neverNoSpace (client.etcdDeleteSpecVW γk none), true⟩) := by
   unfold etcdKvSvc etcdKvSvcW
   rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
 
@@ -780,7 +782,7 @@ theorem etcdKvSvc_txn (γk : KVNames) :
 
 theorem etcdKvSvc_compact (γk : KVNames) :
     etcdKvSvc (GF := GF) γk go!"/etcdserverpb.KV/Compact" =
-      some (.unary ⟨client.compactReqWire, client.compactRespWire, client.etcdCompactSpecV γk,
+      some (.unary ⟨client.compactReqWire, client.compactRespWire, client.neverNoSpace (client.etcdCompactSpecV γk),
         true⟩) := by
   unfold etcdKvSvc etcdKvSvcW
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
@@ -821,7 +823,7 @@ theorem etcdAddrAt_eq_W (a : GoString) (Γ : DistView) (mid : w64) :
 /-- **etcd's `Range` entry of a member with the floor `fl`** (#102 item 9, 2026-12-22): `etcdKvSvcW`'s, at
 `client.etcdRangeSpecVF`, which a caller may use as `etcdRangeSpecV` (`client.etcdRangeSpecV_VF`). -/
 def rangeEntF (γk : KVNames) (fl : Nat → IProp GF) : GrpcSvcEntry GF :=
-  .unary ⟨client.rangeReqWire, client.rangeRespWire, client.etcdRangeSpecVF γk fl, true⟩
+  .unary ⟨client.rangeReqWire, client.rangeRespWire, client.neverNoSpace (client.etcdRangeSpecVF γk fl), true⟩
 
 /-- **The table `Svc` serves the methods of the member `mid` of `Γ`**: each entry of `etcdSvc Γ mid` with its
 specification and refusal flag, but `Range`'s possibly at a floor of the member's (`rangeEntF`). -/

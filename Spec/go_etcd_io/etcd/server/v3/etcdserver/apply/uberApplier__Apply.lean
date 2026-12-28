@@ -36,7 +36,7 @@ its facts (`cmpAdmit`), the apply thread's compaction resources at `x.crev` befo
 after (`applyStep`'s clause; M2's apply side, 2026-10-31: items 4, 11). The rest state's premise
 `restReqOk`, `dispatch`'s (the cluster-rows stage, 2026-11-02). A grant (the lease-grant stage,
 2026-11-03) as `dispatch`'s: admitted at `rqOk E.lg`, with its permits, the half of the live set
-`T` and the rest buckets after it (`grantIdsA`, `grantRestA`), its answer (`grantResA`; a revocation's, `revokeAnsRA`, the lease-expiry plan's X6), its
+`T` and the rest buckets after it (`grantIdsA`, `grantRestA`), its answer (`grantResA`; a revocation's, `opAnsRA`, the lease-expiry plan's X6), its
 outcome the lessor's verdict at `T` (`grantOutOkA`; amendment (C), 2026-11-03), the ids the lessor
 ever had `U` with an applied grant's id added (`everOwn`, `grantFresh`: the lease-expiry plan's E3
 (c), 2026-11-05). (The lease-expiry plan's S2–S4, Q-S6 (A-ii), 2026-11-05) The
@@ -61,8 +61,8 @@ abbrev apply.uberApplier.Apply.spec : Prop :=
       apply.ltHalf E T ∗ apply.everOwn E U ∗ □ (⌜v3 = true⌝ → apply.grantFresh E rq U) ∗
       apply.revokeOwn E rq ∗
       ⌜skip = true → rq.txn.isSome = true⌝ ∗ srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
-      E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ ⌜apply.restReqOk rq rs⌝ ∗ ⌜apply.ccOk cc v3 E rq⌝ ∗ E.RO rs ∗
-      apply.cmpOwn E x.crev Ch.loan ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 Post ∗ apply.grantEv E rq cl T v3 }}
+      E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ ⌜apply.restReqOk v3 rq rs ∧ apply.restAlarmOk rq v3 rs⌝ ∗ ⌜apply.ccOk cc v3 E rq⌝ ∗ E.RO rs ∗
+      apply.cmpOwn E x.crev Ch.loan ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 Post ∗ apply.grantEv E x.chain rq cl T v3 }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
       apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗
@@ -74,8 +74,9 @@ abbrev apply.uberApplier.Apply.spec : Prop :=
         (apply.grantRestA t rq v3 out (apply.restOut rq v3 out rs)))) ∗
       ⌜apply.grantOutOkA x.chain rq v3 T out⌝ ∗ apply.cmpOwn E x'.crev Ch.loan ∗
       ⌜apply.applyStepCl cl rq v3 x x' out ∧ (out = .rejected ∨ ∃ o, out = .dispatched o skip) ∧
+        (∀ o sk, out = .dispatched o sk → apply.chainAfterAt rq v3 rs x.chain x'.chain) ∧
         apply.applyFloorOk rq v3 F x.log out⌝ ∗
-      apply.resTrace ar ∗ apply.grantResA E rq out ar ∗ apply.revokeAnsRA E rq T out ar ∗
+      apply.resTrace ar ∗ apply.grantResA E rq out ar ∗ apply.opAnsRA E rq T rs out ar ∗
       apply.applyResultIs rq v3 x.log ar out ∗
       apply.applyAuthRes E.authMode x.chain rq v3 out }}
 

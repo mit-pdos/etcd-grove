@@ -170,7 +170,7 @@ theorem restEntry_present (c0 : w64) (m : EntryModel) (r : apply.RestM) (n : GoS
             · split
               · exact putIn_present _ _ _ _ _ h
               · exact h
-          · exact h
+          · exact apply.restAlarmOf_isSome _ _ _ _ h
       · exact h
   · split
     · unfold ccRest
@@ -454,7 +454,7 @@ theorem membersDirOk_restEntry_normal (c0 : w64) (m : EntryModel) (r : apply.Res
             split at hk
             · exact hins _ rfl hk
             · exact hins _ rfl hk
-        · exact ⟨mm', hk, rfl, rfl⟩
+        · exact ⟨mm', by rw [apply.restAlarmOf_mem] at hk; exact hk, rfl, rfl⟩
     · exact ⟨mm', hk, rfl, rfl⟩
 
 /-- (2026-12-11) **A conf change `applyConfChange` takes keeps `membersDirOk`**: an `AddNode` (`ccApplyOk`) that

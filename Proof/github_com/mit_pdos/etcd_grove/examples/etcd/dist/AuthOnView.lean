@@ -55,7 +55,7 @@ variable [GooseExts]
 /-- The KV fold as `adminDoneM`/`adminPropRes` spell it (lease timing S5 stage B: over the claim-masked
 log, `kvFold`'s definition). -/
 theorem kvRaftOfOn_kvFold (γk : KVNames) (L : List EntryModel) :
-    kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L) = kvFold γk L := rfl
+    kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (kvMask γk.c0 L) = kvFold γk L := rfl
 
 /-- **An admin request's success at two logs with the same fold** (the member's committed log and the view's
 requested one; congruent names). -/

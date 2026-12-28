@@ -126,10 +126,11 @@ theorem chainStep_alarm_put (on ns cr : Bool) (rq : IRRModel) (op : OpFull) (log
   have hbase : chainStep backendStep (baseChain on) rq log o →
       o = .rejected .auth ∨ ∃ o', putModel op log o' ∧ quotaAfter o' o := by
     intro h
-    simp only [baseChain, chainStep, authChecks, quotaChecks, hk, _root_.true_or, ↓reduceIte] at h
-    rcases h with ⟨-, h⟩ | h'
+    simp only [baseChain, chainStep, authChecks, hk, _root_.true_or, ↓reduceIte] at h
+    rcases h with ⟨-, h⟩ | h' | ⟨-, l, h', h⟩
     · exact Or.inl h
     · exact Or.inr ⟨o, hb o h', Or.inl rfl⟩
+    · exact Or.inr ⟨_, hb _ h', Or.inr ⟨l, rfl, h⟩⟩
   unfold alarmPut
   cases cr <;> cases ns <;>
     simp only [alarmChain, chainStep, corruptRejects, cappedRejects, hk, Bool.false_eq_true,
@@ -148,7 +149,7 @@ theorem chainStep_alarm_delete (on ns cr : Bool) (rq : IRRModel) (op : OpFull) (
   have hbase : chainStep backendStep (baseChain on) rq log o →
       o = .rejected .auth ∨ deleteModel op log o := by
     intro h
-    simp only [baseChain, chainStep, authChecks, quotaChecks, hk, _root_.true_or, ↓reduceIte,
+    simp only [baseChain, chainStep, authChecks, quotaMay, quotaChecks, Bool.false_and, _root_.false_and, _root_.or_false, hk, _root_.true_or, ↓reduceIte,
       Bool.false_eq_true] at h
     rcases h with ⟨-, h⟩ | h
     · exact Or.inl h
@@ -164,7 +165,7 @@ theorem chainStep_alarm_range (on ns cr : Bool) (rq : IRRModel) (log : mvcc.Log)
   have hbase : chainStep backendStep (baseChain on) rq log o →
       o = .rejected .auth ∨ o = .applied log false := by
     intro h
-    simp only [baseChain, chainStep, authChecks, quotaChecks, hk, _root_.true_or, ↓reduceIte,
+    simp only [baseChain, chainStep, authChecks, quotaMay, quotaChecks, Bool.false_and, _root_.false_and, _root_.or_false, hk, _root_.true_or, ↓reduceIte,
       Bool.false_eq_true, backendStep] at h
     rcases h with ⟨-, h⟩ | h
     · exact Or.inl h
@@ -189,10 +190,11 @@ theorem chainStep_alarm_txn (on ns cr : Bool) (rq : IRRModel) (t : TxnModel) (lo
   have hbase : chainStep backendStep (baseChain on) rq log o →
       o = .rejected .auth ∨ ∃ o', txnModel t log o' ∧ quotaAfter o' o := by
     intro h
-    simp only [baseChain, chainStep, authChecks, quotaChecks, hk, _root_.true_or, ↓reduceIte] at h
-    rcases h with ⟨-, h⟩ | h'
+    simp only [baseChain, chainStep, authChecks, hk, _root_.true_or, ↓reduceIte] at h
+    rcases h with ⟨-, h⟩ | h' | ⟨-, l, h', h⟩
     · exact Or.inl h
     · exact Or.inr ⟨o, hb o h', Or.inl rfl⟩
+    · exact Or.inr ⟨_, hb _ h', Or.inr ⟨l, rfl, h⟩⟩
   unfold alarmTxn
   cases cr <;> cases ns <;>
     simp only [alarmChain, chainStep, corruptRejects, cappedRejects, hk, Bool.false_eq_true,
@@ -531,8 +533,9 @@ theorem chainStep_log_same (B : IRRModel → mvcc.Log → Outcome → Prop) (rq 
     · exact ih o h
   | quota c ih =>
     intro o h
-    simp only [chainStep] at h
-    exact ih o h
+    rcases h with h | ⟨-, l, h, rfl⟩
+    · exact ih o h
+    · exact ih (.applied l false) h
   | capped c ih =>
     intro o h
     simp only [chainStep] at h
@@ -689,8 +692,10 @@ theorem kv_rejected_why_quota [GooseExts] (M : auth.AuthMode) (hs : List auth.Au
     (h : authOutL M hs ai (.quota .backend) rq log perms (.rejected .auth)) : refusedL M hs ai perms := by
   refine kv_rejected_why M hs ai _ rq log perms ?_ h
   intro hs'
-  simp only [chainStep, backendStep] at hs'
-  split at hs' <;> simp_all
+  rcases hs' with hs' | ⟨-, l, -, hs'⟩
+  · simp only [chainStep, backendStep] at hs'
+    split at hs' <;> simp_all
+  · cases hs'
 
 #print axioms Perennial.EtcdGrove.apply.admin_rejected_why
 #print axioms Perennial.EtcdGrove.apply.kv_rejected_why

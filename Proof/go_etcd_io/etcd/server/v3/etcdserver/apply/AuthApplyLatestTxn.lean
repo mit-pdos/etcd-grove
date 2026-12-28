@@ -1077,6 +1077,8 @@ theorem apply.authApplierV3.Txn.wp_proofLatest
     isplitr
     · ipureintro; exact Hk
     isplitr
+    · first | (ipureintro; exact Htw) | (iexists tw; iframe Hrw; ipureintro; exact Htw)
+    isplitr
     · ipureintro; exact Hwn'
     iapply apply.mPreAt_of_rest
     iframe

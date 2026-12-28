@@ -53,7 +53,7 @@ abbrev startCluster.spec : Prop :=
   crypto.fips140.GodebugFips140Off →
   srvLevels (GF := GF) →
   N + 7 + bootWB ≤ backend.wbInit →
-  apply.backendUnderQuota → grpcRepliesFit → storage.diskOk →
+  grpcRepliesFit → storage.diskOk →
   -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
   v3rpc.ServerMethodSets →

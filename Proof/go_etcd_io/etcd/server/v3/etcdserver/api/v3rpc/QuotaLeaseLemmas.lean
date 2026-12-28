@@ -36,18 +36,18 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 (`quotaRd`, from its spec); the inner `LeaseGrant` is handed the check's `lgMu` reader with `S`. -/
 theorem v3rpc.quotaLease_grantHandlerOkMd_of
     (wp_Grant : v3rpc.quotaLeaseServer.LeaseGrant.spec (GF := GF) (hG := hG))
-    {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (q s : Loc) (ls : GoInterfaceOk)
+    {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (hNS : v3rpc.noSpaceOk Spec) (q s : Loc) (ls : GoInterfaceOk)
     (S : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.quotaLeaseServerAt q ls s ∗
+        v3rpc.quotaLeaseServerAt q ls s ∗ v3rpc.quotaRaiseOk s S ∗
         grpcHandlerOwnOkMd #(methods ls.ty go!"LeaseGrant" ls.v) iprop(S ∗ srvLgReader s) Spec ⊢
       grpcHandlerOwnOkMd (q @!! go.GoType.PointerType v3rpc.quotaLeaseServer.ty @!! go!"LeaseGrant")
         iprop(S ∗ v3rpc.quotaRd s) Spec := by
-  iintro ⟨#Hp1, #Hp2, #Hq, #Hh⟩
+  iintro ⟨#Hp1, #Hp2, #Hq, #Hraise, #Hh⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨⟨HS, Hqr⟩, #Hctx, #Hrc, #Hr, Hown, HSpec⟩ HΨ
-  iapply (wp_Grant Req Rep Spec q s ls S m Φ Ψe ci cd r) $$ [HS Hqr Hown HSpec]
+  iapply (wp_Grant Req Rep Spec hNS q s ls S m Φ Ψe ci cd r) $$ [HS Hqr Hown HSpec]
   · iframe; iframe #
     unfold grpcHandlerOwnOkMd
     iexact Hh
@@ -65,13 +65,13 @@ theorem v3rpc.quotaLease_grantHandlerOk_of
     (S : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.quotaLeaseServerAt q ls s ∗
+        v3rpc.quotaLeaseServerAt q ls s ∗ v3rpc.quotaRaiseOk s S ∗
         grpcHandlerOwnOk #(methods ls.ty go!"LeaseGrant" ls.v) iprop(S ∗ srvLgReader s) Spec ⊢
       grpcHandlerOwnOk (q @!! go.GoType.PointerType v3rpc.quotaLeaseServer.ty @!! go!"LeaseGrant")
         iprop(S ∗ v3rpc.quotaRd s) Spec := by
-  iintro ⟨#Hp1, #Hp2, #Hq, #Hh⟩
+  iintro ⟨#Hp1, #Hp2, #Hq, #Hraise, #Hh⟩
   iapply (grpcHandlerOwnOk_md _ _ Spec).2
-  iapply (v3rpc.quotaLease_grantHandlerOkMd_of wp_Grant (GrpcSpec.md Spec) q s ls S)
+  iapply (v3rpc.quotaLease_grantHandlerOkMd_of wp_Grant (GrpcSpec.md Spec) (v3rpc.noSpaceOk_md Spec) q s ls S)
   iframe #
   iapply (grpcHandlerOwnOk_md _ _ Spec).1
   iexact Hh

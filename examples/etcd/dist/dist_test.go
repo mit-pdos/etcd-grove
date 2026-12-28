@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 22 {
-		t.Errorf("random deployments covered %d kinds of workload, expected 22", len(kinds))
+	if len(kinds) != 23 {
+		t.Errorf("random deployments covered %d kinds of workload, expected 23", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -551,6 +551,7 @@ func TestWellFormedKube(t *testing.T) {
 		{Workload{Kind: deployment.LeaseRead}, true}, {Workload{Kind: deployment.Maint, Clients: 1, Ops: 3}, true},
 		{Workload{Kind: deployment.MoveLeader, Clients: 1, Ops: 3}, true}, {Workload{Kind: deployment.Health, Clients: 1, Ops: 3}, true},
 		// they need the only writer
+		{Workload{Kind: deployment.Quota}, false},
 		{Workload{Kind: deployment.KV, Clients: 2, Ops: 3}, false}, {Workload{Kind: deployment.Watch, Clients: 1, Ops: 3}, false},
 		{Workload{Kind: deployment.Cache, Clients: 1, Ops: 3}, false},
 		// they grant leases
@@ -570,7 +571,7 @@ func TestWellFormedKube(t *testing.T) {
 		}
 	}
 	named := 0
-	for k := deployment.Kind(0); k <= deployment.Kube; k++ {
+	for k := deployment.Kind(0); k <= deployment.Quota; k++ {
 		if k.String() != "unknown" {
 			named++
 		}
@@ -578,12 +579,56 @@ func TestWellFormedKube(t *testing.T) {
 	if n != named {
 		t.Errorf("%d kinds tried beside kube, %d exist", n, named)
 	}
-	ws := []Workload{{Kind: deployment.Kube + 1}}
+	ws := []Workload{{Kind: deployment.Quota + 1}}
 	if _, err := RandomDeployment("wfk", 3, addr, ws, testNodes(ws)); err == nil {
-		t.Error("the kind after kube's passed")
+		t.Error("the kind after quota's passed")
 	}
-	if deployment.Kube.String() != "kube" || (deployment.Kube+1).String() != "unknown" {
+	if deployment.Kube.String() != "kube" || (deployment.Quota+1).String() != "unknown" {
 		t.Error("kube's name")
+	}
+}
+
+// TestWellFormedQuota: the quota workload runs beside no workload that writes keys or grants leases, and
+// exactly the deployments with it have a quota of their own.
+func TestWellFormedQuota(t *testing.T) {
+	addr := func(i int) (string, string) {
+		return fmt.Sprintf("127.0.0.1:%d", 20000+2*i), fmt.Sprintf("127.0.0.1:%d", 20001+2*i)
+	}
+	q := Workload{Kind: deployment.Quota}
+	for _, c := range []struct {
+		w  Workload
+		ok bool
+	}{
+		{Workload{Kind: deployment.LeaseRead}, true}, {Workload{Kind: deployment.Maint, Clients: 1, Ops: 1}, true},
+		{Workload{Kind: deployment.MoveLeader, Clients: 1, Ops: 1}, true}, {Workload{Kind: deployment.Health, Clients: 1, Ops: 1}, true},
+		{Workload{Kind: deployment.PutGet}, false}, {Workload{Kind: deployment.Kube}, false},
+		{Workload{Kind: deployment.STM, Clients: 1, Ops: 3}, false}, {Workload{Kind: deployment.KV, Clients: 2, Ops: 3}, false},
+		{Workload{Kind: deployment.Locks}, false}, {Workload{Kind: deployment.Recipes}, false},
+		{Workload{Kind: deployment.Leasing, Clients: 1, Ops: 3}, false}, {Workload{Kind: deployment.LeaseCatchup}, false},
+		{Workload{Kind: deployment.LeaseExpiry}, false}, {Workload{Kind: deployment.Auth}, false}, {q, false},
+	} {
+		ws := []Workload{c.w, q}
+		if _, err := RandomDeployment("wfq", 3, addr, ws, testNodes(ws)); (err == nil) != c.ok {
+			t.Errorf("quota beside %v: %v", c.w.Kind, err)
+		}
+	}
+	d, err := RandomDeployment("wfq", 3, addr, []Workload{q}, [][]string{{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		ws    []Workload
+		quota int64
+		ok    bool
+	}{
+		{[]Workload{q}, 1 << 20, true}, {[]Workload{q}, deployment.MaxQuota, true}, {[]Workload{q}, 0, false},
+		{[]Workload{q}, -1, false}, {[]Workload{q}, deployment.MaxQuota + 1, false},
+		{[]Workload{{Kind: deployment.PutGet}}, 1 << 20, false}, {[]Workload{{Kind: deployment.PutGet}}, 0, true},
+	} {
+		d.Workloads, d.Cfg.Quota = c.ws, c.quota
+		if err := WellFormed(d); (err == nil) != c.ok {
+			t.Errorf("quota %d, workloads %v: %v", c.quota, c.ws, err)
+		}
 	}
 }
 

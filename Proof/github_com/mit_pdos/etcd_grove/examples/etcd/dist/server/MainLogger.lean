@@ -112,7 +112,7 @@ theorem MainLogger.wp_proof
     -- (`hkvAnsSrc_trivial`)
     (hMvccP : mvcc.api.persistent.law (GF := GF) := by exact mvcc.api.mvccApi_persistent_law_holds) :
     MainLogger.spec (GF := GF) (hG := hG) := by
-  intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
+  intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hfips Hmux Hbf Hbgo Hrun HLv Hrf Hdbo Hms
   have Htb : threadBound GF ≤ 2 ^ 28 := TB.threadBound_le
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := RB.receiptBound_le
   have HrbN : receiptBound GF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
@@ -242,7 +242,7 @@ theorem MainLogger.wp_proof
       · unfold callerSupplied; isplitr
         · iexact Hz
         isplitr
-        · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg', Or.inl rfl⟩
+        · ipureintro; exact ⟨Hms, Hrf, HLv, Hcg', Or.inl rfl⟩
         isplitl [Hup]
         · -- the auth-off branch, at the view's lessor `c.ls idm` and mode `c.γk.lm = lm` (`ClusterOk`'s)
           simp only [ClusterNames.view, Bool.false_eq_true, ↓reduceIte, hklg]
@@ -356,7 +356,7 @@ theorem MainLogger.wp_proof
       letI : MemStorReg GF := ⟨c.reg idm⟩
       have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) false := wp_NewServer_dist false
       (try wp_auto)
-      wp_apply (wpNS (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Health' := m.health, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag } : server.Config)
+      wp_apply (wpNS (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Health' := m.health, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag, Quota' := d.cfg.quota } : server.Config)
             lg cluster pu cu
             (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)) ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
           { c.γ with reg := c.reg idm } idm ctxs ρ
@@ -372,7 +372,7 @@ theorem MainLogger.wp_proof
           (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) Hbc'
           (memberCfg_tokenOk _ _ _ _ _ _)
           (lease.bootCfg_of_run hslg)
-          (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
+          (bootCfgOk_ofQ _ Hwf.quota_le rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
           ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩ HwbN)
         $$ [Htok Hnboot Hids Hwtok Hsp Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hwa Hls Hγa] as %srv %err Hres
       · iunfold bootPremiseDist at Hbp
@@ -412,11 +412,9 @@ theorem MainLogger.wp_proof
         isplitr
         · ipureintro; exact Hsloc
         isplitr
-        · ipureintro; exact Hbuq
-        isplitr
         · ipureintro; exact Hdbo
         -- (`Hγa`, the member's fresh auth names, framed above)
-        ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
+        ipureintro; exact (bootCfgOk_ofQ _ Hwf.quota_le rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl).1
       icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, -,
         Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, HCR, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca0, -, -, Hkeep⟩)
       · -- `NewServer` failed
@@ -445,7 +443,7 @@ theorem MainLogger.wp_proof
         ⟨by rw [hraft]; try rfl, hc0'.trans hc0.symm, hch'.trans hch.symm, hlog'.trans hlog.symm⟩
       ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCL.1 γn (CorruptionCheck.hkvProtoLen_net γn) srv E (dirD d)
           ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem (by rw [hγn]; exact etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk)
-          (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Health' := m.health, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag } : server.Config) lg cluster pu cu
+          (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Health' := m.health, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag, Quota' := d.cfg.quota } : server.Config) lg cluster pu cu
             (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) bch rfl rfl (by simpa [memberCfg, configOf] using Hwf.checkPeriods.1) rfl HLv $$ [HCR Hstk]
       · iframe HCR Hstk
@@ -643,7 +641,7 @@ theorem MainLogger.wp_proof
     have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) true := wp_NewServer_dist true
     simp only [NewServer.specG_dist, ↓reduceIte] at wpNS
     (try wp_auto)
-    wp_apply (wpNS (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Health' := m.health, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := true, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag } : server.Config)
+    wp_apply (wpNS (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Health' := m.health, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := true, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag, Quota' := d.cfg.quota } : server.Config)
           lg cluster pu cu
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
         ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
@@ -660,7 +658,7 @@ theorem MainLogger.wp_proof
         (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) Hbc'
         (memberCfg_tokenOk _ _ _ _ _ _)
         (lease.bootCfg_of_run hslg)
-        (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
+        (bootCfgOk_ofQ _ Hwf.quota_le rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
         ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩ HwbN)
       $$ [Htok Hnboot Hids Hwtok Hsp Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hwa Hls Hγa] as %srv %err Hres
     · iunfold bootPremiseDist at Hbp
@@ -700,11 +698,9 @@ theorem MainLogger.wp_proof
       isplitr
       · ipureintro; exact Hsloc
       isplitr
-      · ipureintro; exact Hbuq
-      isplitr
       · ipureintro; exact Hdbo
       -- (`Hγa`, the member's fresh auth names, framed above)
-      ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
+      ipureintro; exact (bootCfgOk_ofQ _ Hwf.quota_le rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl).1
     icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, #Hreg,
       Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, HCR, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, #HBF, #Hroot,
       Hkeep⟩)
@@ -732,7 +728,7 @@ theorem MainLogger.wp_proof
       ⟨by rw [hraft]; try rfl, hc0'.trans hc0.symm, hch'.trans hch.symm, hlog'.trans hlog.symm⟩
     ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCL.1 γn (CorruptionCheck.hkvProtoLen_net γn) srv E (dirD d)
           ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem (by rw [hγn]; exact etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk)
-        (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Health' := m.health, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := true, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag } : server.Config) lg cluster pu cu
+        (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Health' := m.health, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := true, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag, Quota' := d.cfg.quota } : server.Config) lg cluster pu cu
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) _ rfl rfl (by simpa [memberCfg, configOf] using Hwf.checkPeriods.1) rfl HLv $$ [HCR Hstk]
     · iframe HCR Hstk
@@ -931,7 +927,7 @@ theorem MainLogger.wp_proof
     · unfold callerSupplied; isplitr
       · iexact Hzlg
       isplitr
-      · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inr ⟨Hhist, by rw [hraft]; rfl⟩⟩
+      · ipureintro; exact ⟨Hms, Hrf, HLv, Hcg, Or.inr ⟨Hhist, by rw [hraft]; rfl⟩⟩
       isplitl [Hup]
       · -- the auth-on branch, at the view's auth names `c.au idm`, lessor `c.ls idm` and mode `c.γk.lm = lm`
         simp only [ClusterNames.view, ↓reduceIte, hklg]

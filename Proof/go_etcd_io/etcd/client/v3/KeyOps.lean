@@ -187,8 +187,9 @@ theorem chainStep_put_applied (op : OpFull) (rq : apply.IRRModel)
       · exact chainStep_put_applied op rq hk hop log l c h
     · exact chainStep_put_applied op rq hk hop log l c h
   | .quota c, h => by
-    unfold apply.chainStep at h
-    exact chainStep_put_applied op rq hk hop log l c h
+    rcases h with h | ⟨-, l', -, h⟩
+    · exact chainStep_put_applied op rq hk hop log l c h
+    · cases h
 
 /-- **What a successful put applied** (pure; chain-agnostic, unlike `v3rpc.put_end_to_end_model`):
 the log after is the log the entry met with the client's put change. -/

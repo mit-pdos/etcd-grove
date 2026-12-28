@@ -28,12 +28,18 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [clientSem : go_etcd_io.etcd.client.v3.Assumptions]
 
+omit [GooseSemantics] [GooseInterp] [HasExt netExt] go_gctx hG sem clientSem in
+/-- A member's KV names, congruent to the cluster's, are the same cluster's to a client. -/
+theorem kvSame_of_kvCongr {a b : KVNames} (h : kvCongr a b) : kvSame a b := by
+  obtain ⟨h1, h2, h3, h4, -, -, h7, h8, -, -, -, -, -, -, -, -, -, h18⟩ := h
+  exact ⟨h1, h2, h3, h4, h7, h8, h18⟩
+
 /-- The decoded endpoint at the combined protocol satisfies the exact
 client predicate required by RunMaint. No second socket is assumed. -/
 theorem maintService_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView)
     (wl : Option KVWl) (mid : w64) (H : w64 → w64 → w32 → IProp GF) (fl : Nat → IProp GF) (ha : Γ.auth = false) :
     etcdAddrAtMaintW (π := π) (Gg := hG.goose_globalGS) a Γ wl mid H fl ⊢
-      etcd_dist_client.maintService H a := by
+      etcd_dist_client.maintService Γ.kv H a := by
   iintro #Haddr
   iunfold etcdAddrAtMaintW at Haddr
   icases Haddr with ⟨%σ, #Ha⟩
@@ -48,7 +54,7 @@ theorem maintService_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView)
       a _ (etcdSvcMaintW Γ wl mid H fl) (maintSpecMd (etcdHashKVSpecV H)) false
       (etcdSvcMaintW_entry Γ wl mid H fl ha go!"/etcdserverpb.Maintenance/HashKV" _ rfl)) $$ Ha
   iapply (isGrpcRpcMd_of_addr (Req := pbAlarmRequest) (Rep := pbAlarmResponse)
-    a _ (etcdSvcMaintW Γ wl mid H fl) (maintSpecMd etcdAlarmSpecV) false
+    a _ (etcdSvcMaintW Γ wl mid H fl) (maintSpecMd (etcdAlarmSpecT Γ.kv)) false
     (etcdSvcMaintW_entry Γ wl mid H fl ha go!"/etcdserverpb.Maintenance/Alarm" _ rfl)) $$ Ha
 
 /-- The same address protocol gives the client MoveLeader's RPC (#101 item 10), a predicate of its
@@ -70,7 +76,7 @@ theorem serves_maint_of_both (Γ : DistView) (wl : Option KVWl) (mid : w64)
     (H : w64 → w64 → w32 → IProp GF) (fl : Nat → IProp GF) (ha : Γ.auth = false) (c : GrpcSrvCfg GF) :
     grpcServes (etcdSvcW Γ wl mid) c.ics c.sics c.regs c.sregs ∗
       □ grpcServesEnt c.ics c.sics c.regs c.sregs go!"/etcdserverpb.KV/Range" (rangeEntF Γ.kv fl) ∗
-      grpcServes (etcdMaintSvc H) c.ics c.sics c.regs c.sregs ⊢
+      grpcServes (etcdMaintSvc Γ.kv H) c.ics c.sics c.regs c.sregs ⊢
       grpcServes (etcdSvcMaintW Γ wl mid H fl) c.ics c.sics c.regs c.sregs := by
   unfold grpcServes
   iintro ⟨#Hold, #Hrange, #Hnew⟩ !> %name %ent %he
@@ -117,7 +123,7 @@ theorem Serve_dist.servesOff_maintenance [ExtSemantics clockExt] [ClockSemOk] [H
     (kaReady : KaReadyAt s E Γ L)
     (γ : ServerRaftNames) (hm : v3rpc.memberOf γ Γ.kv ρ.rd)
     (hc : apply.chainCompacts ρ.rd.kv.ch0 = true)
-    (hprop : alarmListProposable s E ρ) (happly : alarmListApplied E ρ) (fl : Nat → IProp GF) :
+    (fl : Nat → IProp GF) :
   (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ kvWlIs ρ.kv wl ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
@@ -153,7 +159,7 @@ theorem Serve_dist.servesOff_maintenance [ExtSemantics clockExt] [ClockSemOk] [H
   · iunfold registrationAt; iexact Hall
   iapply serves_maint_of_both Γ wl mid (hashAnswerOk γ Γ.kv) fl hauth c $$ [$Hold $Hrange]
   rw [hics]
-  iapply maintenance_served_at γ Γ.kv ρ hm hc s pm C E wl hprop happly hA hE il im iu
+  iapply maintenance_served_at γ Γ.kv ρ hm (kvSame_of_kvCongr hk) hc s pm C E wl hA hE il im iu
     c.sics c.regs c.sregs q pw ql pc pa hregs HL
   iframe #
   iapply idCred_supply ρ.ids (ReceiptBoundLe.le (GF := GF) (2 ^ 48))

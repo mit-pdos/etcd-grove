@@ -22,7 +22,7 @@ I-L, I-B, I-F. **Saved runtime laws for D1b (`applySnapshot_walk`, `applySnapsho
     `openSeed_hooksWriter_rtI` and the hooks conjunct of `openCertBRRt_bootOpenLawRPTM`).
   - `openSeed_freezeCert_rtI`: companion `srvFreezeCert` for `srvHookLock_cert`.
   - `srvPrI_of_snapRecv`, `srvPr_of_snapRecv`: seeds `srvPrI`/`srvPr` directly on the actual received prefix
-    `A'` from `specSnapM`'s unpacked image facts + `alarm`/`lease` bucket presence (`.isSome`) + `γr.raft.ai0 = 0`.
+    `A'` from `specSnapM`'s unpacked image facts + `lease` bucket presence (`.isSome`) + `γr.raft.ai0 = 0`.
 * **Saved freeze/stop instances (`commitReq_freeze`, `commitReq_freezeAt`, `commitReqD_freezeAt`)**:
   - `ci_hook_freeze_run_rt`, `ci_saveFreeze_rt`, `ci_saveFreezeReq_rt`, `commitReq_freeze_rt`,
     `commitReq_freezeAt_rt`, `commitReqD_freezeAt_rt` (for `rtMeta cl r` + any `CIP` with `hCP`).
@@ -708,7 +708,7 @@ theorem openSeed_freezeCert_rtI (γr : ReadNames) (k0 : Nat) (L0 : TLink GF) (γ
     rw [hv, hi]; iexact Hk
 
 /-- I-L. Seed `srvPrI` directly on the actual received prefix `A'` from `specSnapM`'s unpacked image facts
-(`snapRestImgM`, `hcatch`, `imageLeasesAtM`, `halarm`, `authBucketsAt`) plus `alarm`/`lease` bucket presence
+(`snapRestImgM`, `hcatch`, `imageLeasesAtM`, `authBucketsAt`) plus `lease` bucket presence
 (`.isSome`, from `bkRestAtL` at `SnapRecvFacts`) and `γr.raft.ai0 = 0` (`specSnapU`). -/
 theorem srvPrI_of_snapRecv (γr : ReadNames) (k0 : Nat) (P : BParams) (D : Data) (j : w64) (γls : GName)
     (A' : List EntryModel)
@@ -718,8 +718,6 @@ theorem srvPrI_of_snapRecv (γr : ReadNames) (k0 : Nat) (P : BParams) (D : Data)
     (hcatch : restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A') =
       restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))
     (hlease : imageLeasesAtM γr P D A')
-    (halarm : ((rbData P D).lookup go!"alarm").getD ∅ = ∅)
-    (halarmSome : ((rbData P D).lookup go!"alarm").isSome)
     (hleaseSome : ((rbData P D).lookup go!"lease").isSome)
     (hauth : authBucketsAt (kvAuth γr.kv A') (rbData P D)) :
     srvRLogLb (GF := GF) γr.raft A' ∗ monoNatAuthOwn γls (1 : Qp).half (uint.nat j) ⊢
@@ -762,20 +760,11 @@ theorem srvPrI_of_snapRecv (γr : ReadNames) (k0 : Nat) (P : BParams) (D : Data)
           exact congrArg some hle'
     · rw [restLeasesWith_lookup_other _ _ _ n (fun e => hnl (e.symm.trans rfl))]
       have h0 := hrest n hna
-      by_cases hna' : n = go!"alarm"
-      · subst hna'
-        rw [GMap.lookup_insert] at h0
-        cases h1 : (rbData P D).lookup go!"alarm" with
-        | none => rw [h1] at halarmSome; cases halarmSome
-        | some v1 =>
-          rw [h1] at halarm
-          simp only [Option.getD_some] at halarm
-          rw [halarm, h0]
-      · rw [GMap.lookup_insert_ne _ _ (Ne.symm hna'), GMap.lookup_insert_ne _ _ (Ne.symm hnl)] at h0
-        exact h0.symm
+      rw [GMap.lookup_insert_ne _ _ (Ne.symm hnl)] at h0
+      exact h0.symm
   · have hae : kvAuth γr.kv A' = (srvImgModelOn γr A').2.2.2.2 := by
-      unfold kvAuth kvFold claimMask
-      exact kvRaftOfOn_claimMaskFrom_fst _ _ _ _ _ _ rfl
+      unfold kvAuth kvFold
+      exact kvRaftOfOn_kvMask_fst _ _ _ _ _ rfl
     rw [← hae]
     exact hauth
 
@@ -788,15 +777,13 @@ theorem srvPr_of_snapRecv (γr : ReadNames) (k0 : Nat) (P : BParams) (D : Data) 
     (hcatch : restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A') =
       restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))
     (hlease : imageLeasesAtM γr P D A')
-    (halarm : ((rbData P D).lookup go!"alarm").getD ∅ = ∅)
-    (halarmSome : ((rbData P D).lookup go!"alarm").isSome)
     (hleaseSome : ((rbData P D).lookup go!"lease").isSome)
     (hauth : authBucketsAt (kvAuth γr.kv A') (rbData P D)) :
     srvRLogLb (GF := GF) γr.raft A' ∗ monoNatAuthOwn γls (1 : Qp).half (uint.nat j) ⊢
       srvPr γr k0 γls (rbData P D) := by
   iintro H
   iapply srvPrI_to_srvPr
-  iapply srvPrI_of_snapRecv γr k0 P D j γls A' hstart hiA hrest hcatch hlease halarm halarmSome hleaseSome hauth
+  iapply srvPrI_of_snapRecv γr k0 P D j γls A' hstart hiA hrest hcatch hlease hleaseSome hauth
   iexact H
 
 end runtime_hooks

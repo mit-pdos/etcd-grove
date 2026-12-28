@@ -5,7 +5,7 @@ protocol, and the server's fields it reads. No trusted text: definitions and pro
 * `verPath`: `versionPath`'s value, `"/version"`; `verPath_of_muxRoute`: a request the mux routes to
   it is to it (an exact pattern).
 * `verProtoOk P`: `P` admits, at `/version`, `405` (`allowMethod`, `Allow`) and `200` (the versions'
-  JSON, `Content-Type`), with any body.
+  JSON, `Content-Type`), with a `version.versionsBodyOk` body (#102 item 11, 2026-12-22; was: any).
 * `verSrvOk sp`: the server `sp`'s cluster field and its `Version()` (what `ClusterVersion()` reads).
 -/
 module
@@ -36,13 +36,23 @@ variable [sem : go.Semantics]
 def etcdhttp.verPath : GoString := go!"/version"
 
 /-- **What the `/version` handler writes** at its path: `405` with `Allow` (not a `GET`), `200` (the
-versions' JSON, `Content-Type`). -/
+versions' JSON, `Content-Type`), each at a `version.versionsBodyOk` body (#102 item 11, 2026-12-22; was: at any body,
+which raft's `/version` clause refutes): the `405`'s text starts with `M`, the `200`'s is `serveVersion`'s JSON
+(`etcdhttp.versionsBodyOk_versionsOf`). -/
 def etcdhttp.verProtoOk (P : http.Proto GF) : Prop :=
-  protoAdmitsAt P etcdhttp.verPath [W64 405, W64 200] [go!"Allow", go!"Content-Type"]
+  (∀ (R : http.HReq) (γk : GName) (st : w64) (w : List w8), R.path = etcdhttp.verPath →
+    st ∈ [W64 405, W64 200] → version.versionsBodyOk w → ⊢ P.resp R γk st w) ∧
+  ∀ (R : http.HReq) (hs : List (GoString × GoString)), R.path = etcdhttp.verPath →
+    (∀ kv ∈ hs, kv.1 ∈ [go!"Allow", go!"Content-Type"].map http.canonKey) → P.rhdr R hs
 
 /-- The versions `serveVersion` writes: this build's `version.Version` and the two arguments. -/
 def etcdhttp.versionsOf (cv sv : GoString) : go_etcd_io.etcd.api.v3.version.Versions :=
   ⟨go!"3.8.0-alpha.0", cv, sv⟩
+
+/-- What `serveVersion` writes is what a member may answer at `/version`. -/
+theorem etcdhttp.versionsBodyOk_versionsOf (cv sv : GoString) :
+    version.versionsBodyOk (version.versionsJson (etcdhttp.versionsOf cv sv)) :=
+  Or.inr ⟨etcdhttp.versionsOf cv sv, rfl, List.prefix_refl _⟩
 
 /-- **The server `sp`'s fields the `/version` handler reads** (persistent): its cluster `cl`, whose
 `Version()` is `ClusterVersion()`'s (`clusterVersionMono`). -/

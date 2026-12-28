@@ -37,10 +37,10 @@ theorem apply.newQuotaApplierV3.wp_proofWithQuota
     (hTxn : apply.quotaApplierV3.Txn.spec (GF := GF) (hG := hG))
     (hLG : apply.quotaApplierV3.LeaseGrant.spec (GF := GF) (hG := hG)) :
     apply.newQuotaApplierV3.specWithQuota (GF := GF) (hG := hG) := by
-  intro lg cfg be base Hbuq
+  intro lg cfg be base
   wp_start as ⟨#Hlg, #HB⟩
   wp_auto
-  wp_apply hNBQ _ _ _ _ Hbuq $$ [$Hlg $HB] as %q #Hq0
+  wp_apply hNBQ _ _ _ _ $$ [$Hlg $HB] as %q #Hq0
   ihave #Hq : apply.isQuota q $$ []
   · icases Hq0 with ⟨%l, (⟨%Hql, #H⟩ | ⟨%Hql, #H⟩)⟩ <;> (subst Hql; iexact H)
   iclear Hq0
@@ -65,7 +65,7 @@ theorem apply.newQuotaApplierV3.wp_proofWithQuota
   subst Hbi
   iunfold apply.applierTriples at Ht
   icases Ht with ⟨#HPut, #HDel, #HRange, #HTxn, #HRev, #HGrant, #HResp, #HResp0, #HStatus, #HCluster,
-    #HApply, #HCmp, #HAlarmG⟩
+    #HApply, #HCmp, #HAl⟩
   iunfold apply.applierSpec
   iexists ⟨go.GoType.PointerType quotaApplierV3.ty, #p⟩
   isplitr
@@ -122,7 +122,7 @@ theorem apply.newQuotaApplierV3.wp_proofWithQuota
     iframe HR Hkv HPP Hcls Hlc
     isplitr
     · ipureintro
-      simp only [apply.chainStep, apply.quotaChecks, Hk.2.1]
+      simp only [apply.chainStep, apply.quotaMay, apply.quotaChecks, Bool.false_and, Hk.2.1]
       simpa using Hst
     iapply apply.chainRes_quota_in c p (.ok bi) info $$ applierV3 Hres
   isplitr
@@ -158,7 +158,7 @@ theorem apply.newQuotaApplierV3.wp_proofWithQuota
     iframe HR Hkv Hcls
     isplitr
     · ipureintro
-      simp only [apply.chainStep, apply.quotaChecks, Hk.2.1]
+      simp only [apply.chainStep, apply.quotaMay, apply.quotaChecks, Bool.false_and, Hk.2.1]
       simpa using Hst
     iapply apply.chainRes_quota_in c p (.ok bi) info $$ applierV3 Hres
   isplitr
@@ -209,7 +209,7 @@ theorem apply.newQuotaApplierV3.wp_proofWithQuota
     iframe HR Hkv HPP Hcls Hlc
     isplitr
     · ipureintro
-      simp only [apply.chainStep, apply.quotaChecks, Hk.2.1]
+      simp only [apply.chainStep, apply.quotaMay, apply.quotaChecks, Bool.false_and, Hk.2.1]
       simpa using Hst
     iapply apply.chainRes_quota_in c p (.ok bi) info $$ applierV3 Hres
   isplitr
@@ -230,7 +230,7 @@ theorem apply.newQuotaApplierV3.wp_proofWithQuota
     iintro %Φ' Hpre HΦ'
     simp only [apply.respMethods, List.mem_cons, List.not_mem_nil, _root_.or_false] at hm
     rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl
+      rfl | rfl
     -- (D67 step (B)) the method's lent read (`respBL m`) at the method
     all_goals try simp (config := {decide := true}) only [apply.respBL, ↓reduceIte]
     all_goals
@@ -399,22 +399,37 @@ theorem apply.newQuotaApplierV3.wp_proofWithQuota
       · iexact Hc
       · iexact Hans
     iapply apply.chainRes_quota_in c p (.ok bi) info $$ applierV3 Hres
-  · -- (#98 Alarm GET) `Alarm` on a `GET`: the inner applier's (promoted)
-    iunfold apply.alarmGetTriple
+  · -- `Alarm`: the inner applier's (promoted; #89 step 3 P2)
+    iunfold apply.alarmTriple
+    iunfold apply.alarmTriple at HAl
     imodintro
-    iintro %r %am %rs %Hget
+    iintro %r %am %rs %S %log %Pre %Q %Post %info
     imodintro
     iintro %Φ' Hpre HΦ'
     rw [method_unfold (t := go.GoType.PointerType quotaApplierV3.ty) (m := go!"Alarm")]
     wp_call
     wp_auto
-    iunfold apply.alarmGetTriple at HAlarmG
-    iapply HAlarmG $$ %r %am %rs %Hget [Hpre]
-    · iexact Hpre
+    icases Hpre with ⟨Htt, Hr, HRO, %Hbk, Hm, #Hsp⟩
+    icases apply.mPreV_split_chain _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hkv, Hres⟩
+    ihave Hres := apply.chainRes_quota_out c p (.ok bi) info $$ applierV3 Hres
+    iapply HAl $$ %r %am %rs %S %log %Pre %Q %Post %info [Htt Hr HRO Hkv Hres]
+    · iframe Htt Hr HRO
+      iframe #
+      isplitr
+      · ipureintro; exact Hbk
+      iapply apply.mPreV_of_rest
+      iframe
     inext
-    iintro %resp %err Hpost
+    iintro %resp %err ⟨Htt, Hpost, Hrt, %HeI, Hrsp, HRO⟩
     iapply HΦ'
-    iexact Hpost
+    iframe Htt HRO Hrt Hrsp
+    isplitl; rotate_left
+    · ipureintro; exact HeI
+    iunfold apply.mPostF at Hpost
+    iunfold apply.mPostF
+    icases Hpost with ⟨Hkv, Hres, HPP⟩
+    iframe Hkv HPP
+    iapply apply.chainResAny_quota_in c p (.ok bi) $$ applierV3 Hres
 
 theorem apply.newQuotaApplierV3.wp_proof
     (hNBQ : storage.NewBackendQuota.spec (GF := GF) (hG := hG))
@@ -422,9 +437,9 @@ theorem apply.newQuotaApplierV3.wp_proof
     (hTxn : apply.quotaApplierV3.Txn.spec (GF := GF) (hG := hG))
     (hLG : apply.quotaApplierV3.LeaseGrant.spec (GF := GF) (hG := hG)) :
     apply.newQuotaApplierV3.spec (GF := GF) (hG := hG) := by
-  intro lg cfg be base Hbuq
+  intro lg cfg be base
   iintro %Φ ⟨#Hpkg, #Hlg, #HB⟩ HΦ
-  wp_apply (apply.newQuotaApplierV3.wp_proofWithQuota hNBQ hPut hTxn hLG lg cfg be base Hbuq)
+  wp_apply (apply.newQuotaApplierV3.wp_proofWithQuota hNBQ hPut hTxn hLG lg cfg be base)
     $$ [$Hlg $HB] as %a ⟨⟨%p, %Hp, #Hq⟩, #Hspec⟩
   iapply HΦ
   iframe Hspec

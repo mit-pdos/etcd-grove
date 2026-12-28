@@ -86,7 +86,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Main.spec (GF := GF) (hG := hG) := by
-  intro ES FS RS k N ids ps ctxs boot hk1 hk Hlen Hbf Hap Htb HLv Hrb48 HrbN HwbN Hbuq
+  intro ES FS RS k N ids ps ctxs boot hk1 hk Hlen Hbf Hap Htb HLv Hrb48 HrbN HwbN
     Hrf Hdbo Hmux Hlp Hms hAs
   wp_start as ⟨Hss, Htok, #Hprem⟩
   iunfold premises at Hprem
@@ -240,7 +240,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       (LogEntry.toEntries boot 0) ctxs
       (etcd_putgetN.dirN (members k) ids) Φs γn .revocable Htb Hrb48 HrbN HwbN
       (by simp [LogEntry.toEntries, hblen]; omega)
-      hγn2 Hdok Hbc hnd hutf hnlen haf hxok Hbuq Hdbo Hmux
+      hγn2 Hdok Hbc hnd hutf hnlen haf hxok Hdbo Hmux
       (fun _ _ _ => Hcu48)) $$ [Htok Hpres] as %ssl %serr Hsr
   · rw [hxs1]
     iframe; iframe #
@@ -255,7 +255,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   -- `run(srvs, ms, lg)`
   ihave #Hmsl : msl ↦*□ ((members k).zip gs).map (·.1) $$ []
   · rw [hxs1]; iexact Hmsl'
-  wp_apply (wp_run ssl msl lg ss ((members k).zip gs) x0 γn _ hx0 hzl hpe Htb HLv Hrb48 Hbuq Hrf Hms hAs
+  wp_apply (wp_run ssl msl lg ss ((members k).zip gs) x0 γn _ hx0 hzl hpe Htb HLv Hrb48 Hrf Hms hAs
       hc0₀ hlog₀ hlm Hlp hns₀ hsc
       (etcd_auth.changesOnce_boot γk ps _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) hlog)) $$ [Hss Htok Hcfree Hups Hview Hinit] as %r %Hr
   · iframe; iframe #

@@ -42,7 +42,7 @@ theorem schema.alarmBackend.MustPutAlarm.wp_proof
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     schema.alarmBackend.MustPutAlarm.spec (GF := GF) (hG := hG) := by
   intro abl d P f Pre Q Post bk W m c Pr hbk hhas hal huf
-  wp_start as ⟨#Hbe, #Hhk, %Hf, Hcs, Hwt, Hrt, #HB, Hrb, #Hro, HU⟩
+  wp_start as ⟨#Hbe, #Hhk, %Hf, Hpre, Hrun, Hwt, Hrt, #HB, Hrb, #Hro, HU⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
@@ -68,8 +68,6 @@ theorem schema.alarmBackend.MustPutAlarm.wp_proof
   wp_apply (hBT d.γB d.P W P Pr d.be) $$ [$Hbpkg $HB] as %t #Ht
   (try wp_auto)
   -- `LockInsideApply()`: the hook's triple from the caller's contract
-  iunfold srvApi.csContractA at Hcs
-  icases Hcs with ⟨Hpre, Hrun, Hcl⟩
   ihave Hrun := mvcc.api.hookRun_lent (GF := GF) P f Pre Q _ Hf $$ Hrun
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
@@ -79,8 +77,6 @@ theorem schema.alarmBackend.MustPutAlarm.wp_proof
     isplitr
     · ipureintro; exact Hf
     iexact Hrun
-  ihave HPP := Hcl $$ HQ
-  imod HPP with ⟨HP, HPost⟩
   (try wp_auto)
   have hlim := HPw.2.2.1
   have hp0 := Hfree.2.1
@@ -152,9 +148,11 @@ theorem schema.alarmBackend.MustPutAlarm.wp_proof
   -- the caller's update of `Pr`, from the session's start to its end (D11 (b) slice 4)
   have hmod := backend.rbAgree_modify (P := d.P) (S := (· = go!"alarm")) (D := st.S) (bk := bk)
     (n := mvcc.alarmBI.name) (fun b => b.insert (EtcdPb.alarmMemEnc c) ([] : GoString)) Hag hRB rfl
-  imod (backend.rbUpdS_spend (P := d.P) (S := (· = go!"alarm")) (D0 := st.S) (D1 := st1.S)
-    (bk' := (apply.bkPut bk go!"alarm" (EtcdPb.alarmMemEnc c) [])) Hag hmod.1 hmod.2)
-    $$ [$HU $HPr] with HPr
+  icases backend.batchLocked_rb_split d.γB d.P d.be st1 $$ Hl with ⟨Hrb1, Hback1⟩
+  iunfold backend.rbCloseS at HU
+  imod HU $$ %(backend.rbData d.P st.S) %(backend.rbData d.P st1.S) %Hag %hmod.1 %hmod.2 HQ HPr Hrb1
+    with ⟨HP, HPost, HPr, Hrb1⟩
+  ihave Hl := Hback1 $$ Hrb1
   iunfold apply.bkWT at Hwt
   wp_apply (backend.batchTxBuffered.Unlock.spec_freeR hUL d.γB d.P W P Pr d.be t st1 Post (· = mvcc.alarmBI.name) _
       Hfree.2.2.2.2.1 hroom) $$ [$Hbpkg $HB $Ht $Hl $Hwt $Hrb HW HP HPost HPr] as ⟨HPost, Hrb⟩

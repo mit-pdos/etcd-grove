@@ -168,7 +168,7 @@ theorem memberBoot_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (r
   ihave Hsp : ⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id $$ [Hsp]
   · iintro %h
     have hsp : spRight (GF := GF) ρ.rd.kv id = spRight γk id := by
-      obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hlt'⟩ := hcg
+      obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hlt', -⟩ := hcg
       unfold spRight; rw [hlt']
     rw [hsp]
     iapply Hsp
@@ -176,7 +176,7 @@ theorem memberBoot_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (r
   imodintro
   iexists ρ
   isplitr
-  · ipureintro; exact ⟨hst, hc0', hch', hlog', ⟨hst, hc0', hch', hlog', hrl', hcr'⟩, hcg, hgen'⟩
+  · ipureintro; exact ⟨hst, hc0', hch', hlog', ⟨hst, hc0', hch', hlog', hrl', hcr', hcg.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩, hcg, hgen'⟩
   iunfold memberBoot
   simp only [env₀]
   rw [hiss', hcnt, hraft, Hiss]
@@ -407,7 +407,7 @@ private theorem alloc3Http (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id�
       by funext B; unfold kvModel kvFold; rw [hc0₃, hch₃, hlog₃, hc0₁, hch₁, hlog₁],
       by rw [hlog₂, hlog], by rw [hlog₃, hlog],
       kvSame_trans hs₂ (kvSame_symm hs₁), kvSame_trans hs₃ (kvSame_symm hs₁),
-      by rw [hs₁.2.2.2.2.2, hkr]⟩
+      by rw [hs₁.2.2.2.2.2.1, hkr]⟩
   rw [← hboot]
   rw [etcdKV_congr ρ₁.rd.kv γk hst₁,
     show kvModelSt ρ₁.rd.kv (bootEntries γ.boot) = kvModelSt γk (bootEntries γ.boot) by

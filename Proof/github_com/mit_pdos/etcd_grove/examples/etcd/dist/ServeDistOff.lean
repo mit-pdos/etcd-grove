@@ -48,7 +48,7 @@ theorem Serve_dist.wp_proofOffNP
     Serve_dist.specOffNP (GF := GF) (hG := hG) := by
   intro hTB hRB π s a ρ E₀ lg γn mid Γ wl hA
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
-  obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
+  obtain ⟨Hms, Hfit, HL, Hcg⟩ := Hp
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   iunfold etcdstart.memberUpL at Hm
   icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, -, #Hrev, -, #HreqM, #HrdM, #Hlb, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
@@ -73,7 +73,7 @@ theorem Serve_dist.wp_proofOffNP
   · iframe Hz Hwb Hlg Hbemu Hgo
     iframe #
     isplitr
-    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
+    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
     imod (h_servesOff h_kvNR Hms s a { ρ with wait := γw } E cfg mid Γ wl γn gs lis cid mid' R hA Hau
         (fun _ => Hls) Hcg HL Hfit) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
@@ -131,7 +131,7 @@ theorem Serve_dist.wp_proofOffNone
     Serve_dist.specCanonOffNone (GF := GF) (hG := hG) := by
   intro hTB hRB π s a ρ E₀ lg γn mid Γ γl K wt hA hlmN hlp
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
-  obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
+  obtain ⟨Hms, Hfit, HL, Hcg⟩ := Hp
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   iunfold etcdstart.memberUpLK at Hm
   icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, -, #Hrev, -, #HreqM, #HrdM, #Hlb, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
@@ -159,7 +159,7 @@ theorem Serve_dist.wp_proofOffNone
   · iframe Hz Hwb Hlg Hbemu Hgo
     iframe #
     isplitr
-    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
+    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
     imod (h_servesOff h_kvNR Hms s a { ρ with wait := γw } E cfg mid Γ none γn gs lis cid mid' R hA hlp Hau
         (fun h => absurd hlmN h) Hcg HL Hfit) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩

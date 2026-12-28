@@ -49,7 +49,7 @@ theorem kbStageB.start_image (c : DataNU) (γc γb : GName) (r : Option Nat)
     · iright; ipureintro; exact hw.2
   icases Hi with (Hi | %hw)
   · imodintro; iframe HK Hi
-  obtain ⟨hz, hc, hs, hf, _, hk⟩ := hw
+  obtain ⟨hz, hc, hs, hf, _, hk, -, hsv⟩ := hw
   have hk' : ∀ k, backend.dget D mvcc.keyName k = none := by
     intro k
     rcases hk with h | h <;> simp [backend.dget, h]
@@ -77,7 +77,7 @@ theorem kbStageB.start_image (c : DataNU) (γc γb : GName) (r : Option Nat)
       intro n hn hna
       rw [show (kvLeases γk []).ids = [] from rfl, apply.restLeasesWith_nil, restModel_nil]
       exact hrest n hn hna
-    · rw [hc]; rfl
+    · exact ⟨by rw [hc]; rfl, hsv⟩
   · ileft; ipureintro; exact hz
 /-- I-B. The auth constructor's actual pre-hook result lends its current
 buckets to the lock and gets its writer and history back unchanged. -/

@@ -165,7 +165,7 @@ theorem EtcdServer.Put.wp_proof
     have hRR := hRR s E ρ
     rw [hon] at hRR
     wp_apply hRR ctx2 _ tok «$a1_ptr» (irrPut op)
-        (fun _ L => kvRes γc Q (kvModelSt ρ.kv L)) iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl)
+        (fun _ L => iprop(⌜cappedAt ρ.kv (irrPut op) L⌝ ∨ kvRes γc Q (kvModelSt ρ.kv L))) iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hrd Hard Hcred Hirr Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hirr]
@@ -208,6 +208,12 @@ theorem EtcdServer.Put.wp_proof
       icases Hpo with ⟨Hpo, Hhdr, #Hrt⟩
       wp_auto_lc 1
       -- the put's result, with its token
+      -- (#89 step 3 P3, b1/b4) an applied write was not capped (`modelOutM`'s capped conjunct)
+      icases HQq with (%Hcap | #HQq)
+      · exfalso
+        obtain ⟨-, -, -, -, hcap⟩ := HLmo
+        have := hcap (by first | exact Hcap | (subst Hwire; exact Hcap) | (rw [Hwire]; exact Hcap)) _ _ rfl
+        cases this
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
       -- (#90) the result's table is empty at the lease mode `none`
       imod isServerReqM_leases_none _ s E ρ Lq $$ Hsrv HLq with %Hlt
@@ -244,7 +250,13 @@ theorem EtcdServer.Put.wp_proof
           imod appliedErrM_kvApplyErrAt _ s E ρ (irrPut op) hm F _ _ (Or.inl ⟨op, rfl⟩)
               (fun h => by cases h) $$ Hsrv Herr with ⟨Herr, #HkA⟩
           imod putRefusedRes_intro false E ρ op hm F _ _ γc Q
-              (fun L lb skip hmo => ⟨kvLeases ρ.kv L, by rw [← modelOutM_kvModel false _ _ _ _ _ hmo]; exact .rfl⟩)
+              (fun L lb skip hmo => ⟨kvLeases ρ.kv L, by
+                rw [← modelOutM_kvModel false _ _ _ _ _ hmo]
+                obtain ⟨-, -, -, -, hcap⟩ := hmo
+                try simp only [kvModelSt]
+                iintro (%Hc | H)
+                · cases hcap Hc _ _ rfl
+                · iexact H⟩)
               $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
           wp_apply HEnd
           (try wp_auto)
@@ -365,7 +377,7 @@ theorem EtcdServer.Put.wp_proof
           · iframe PkgAuth PkgErrors PkgLease Hhb Herr
           icases Hp with ⟨⟨-, -, -, -, Herr⟩, #HpW⟩
           imod putRefusedRes_intro true E ρ op hm F _ _ γc Q
-              (fun L lb skip hmo => ⟨_, putQhOn_disp ρ.raft.raft.log ρ.kv op γc Q L₀ hm L lb (.rejected .backend) skip (fun h => by cases h) hmo⟩)
+              (fun L lb skip hmo => ⟨_, putQhOn_disp ρ.raft.raft.log ρ.kv op γc Q L₀ hm L lb (.rejected .backend) skip (fun h => by cases h) (fun h => by cases h) hmo⟩)
               $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
           wp_apply HEnd
           (try wp_auto)

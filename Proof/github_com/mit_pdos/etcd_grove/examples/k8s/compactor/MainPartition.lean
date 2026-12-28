@@ -68,7 +68,7 @@ theorem MainPartition.wp_proof
     (wp_writer : writer.spec (GF := GF) (hG := hG))
     (wp_apiserver : apiserver.spec (GF := GF) (hG := hG)) :
     MainPartition.spec (GF := GF) (hG := hG) := by
-  intro k N boot sched steps hk1 hk Hcb hfips Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux Hms hAs
+  intro k N boot sched steps hk1 hk Hcb hfips Htb HLv Hrb48 HrbN HwbN Hrf Hdbo Hmux Hms hAs
   haveI : ThreadBoundLe GF (2 ^ 28) := ⟨Htb⟩
   haveI : ReceiptBoundLe GF (2 ^ 48) := ⟨Hrb48⟩
   haveI : ReceiptBoundLe GF (N + 1) := ⟨HrbN⟩
@@ -112,7 +112,7 @@ theorem MainPartition.wp_proof
   wp_apply wp_NewNop as %lg #Hlgz
   (try wp_auto)
   -- `startCluster(k, lg)`, in compaction mode
-  wp_apply (wp_startCluster k N boot lg hk1 hk Hcb hfips HLv HwbN Hbuq Hrf Hdbo Hmux Hms)
+  wp_apply (wp_startCluster k N boot lg hk1 hk Hcb hfips HLv HwbN Hrf Hdbo Hmux Hms)
     $$ [Hstart Hbrs Htok] as %srvs %brs %baddrs %ok Hup
   · iframe; iframe #
   icases Hup with (%Hok | ⟨%Hok, Htok, Hup⟩)
@@ -152,7 +152,7 @@ theorem MainPartition.wp_proof
   have hs0 : kvSame sv0.γr.kv γk := Hsv sv0 hsv0m
   have hsame : ∀ x ∈ ms, kvSame x.γr.kv sv0.γr.kv :=
     fun x hx => kvSame_trans (Hsv x hx) (kvSame_symm hs0)
-  have hkr : sv0.γr.kv.cret = 0 := by rw [hs0.2.2.2.2.2]; exact hkr₀
+  have hkr : sv0.γr.kv.cret = 0 := by rw [hs0.2.2.2.2.2.1]; exact hkr₀
   have hrb : receiptBound GF ≤ 2 ^ 62 := by omega
   have htb : threadBound GF ≤ 2 ^ 30 := by omega
   ihave ⟨-, #Hrd0⟩ := k8s_etcd3N.regs_lookup ms ws 0 sv0 w0 hsv0 hw0 $$ Hwregs

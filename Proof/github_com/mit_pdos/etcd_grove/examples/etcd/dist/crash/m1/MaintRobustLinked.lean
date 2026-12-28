@@ -68,7 +68,7 @@ theorem etcd_robust_clientList [GoGlobalContext] [lctx : GoLocalContext] [sem : 
   rw [Deployment.directPlan_input] at hcs
   simp only [show d.directPlan.members = d.members from rfl, show cmsD d.directPlan = cmsD d from rfl,
     show d.directPlan.cfg.auth = false from rfl, Bool.false_eq_true, ↓reduceIte] at hcs
-  imod hcs $$ Hreg [] Hm with ⟨%c, %Pc, %Hc, -, Hetcd, #Hcs, -, %Hwp, Hfirst⟩
+  imod hcs $$ Hreg [] Hm with ⟨%c, %Pc, %Hc, -, Hetcd, -, #Hcs, -, %Hwp, Hfirst⟩
   · iapply kvFloorsFresh_none d.members (memberIdD d.directPlan)
   ihave #Hcs := withHealth_addrs d.directPlan noFloor (maintAddrAt (GF := etcdDistGF) noFloor) c (cmsD d) $$ Hcs
   ihave Hcap : authExpiryCap false c.γk $$ []

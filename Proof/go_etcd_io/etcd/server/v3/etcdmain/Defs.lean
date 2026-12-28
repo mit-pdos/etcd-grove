@@ -41,6 +41,7 @@ inductive MainArg where
   | compactionRetention (s : GoString)
   | snapshotCount (n : w64)
   | catchUp (n : w64)
+  | quota (n : w64)
   | maxWals (n : w64)
   | corruptCheck (d : w64)
   | downgradeCheck (d : w64)
@@ -66,6 +67,7 @@ def MainArg.name : MainArg → GoString
   | .compactionRetention _ => go!"auto-compaction-retention"
   | .snapshotCount _ => go!"snapshot-count"
   | .catchUp _ => go!"snapshot-catchup-entries"
+  | .quota _ => go!"quota-backend-bytes"
   | .maxWals _ => go!"max-wals"
   | .corruptCheck _ => go!"corrupt-check-time"
   | .downgradeCheck _ => go!"downgrade-check-time"
@@ -91,6 +93,7 @@ def MainArg.text : MainArg → GoString
   | .compactionRetention s => s
   | .snapshotCount n => internal.strconv.fmtUint n (W64 10)
   | .catchUp n => internal.strconv.fmtUint n (W64 10)
+  | .quota n => internal.strconv.fmtInt n (W64 10)
   | .maxWals n => internal.strconv.fmtUint n (W64 10)
   | .corruptCheck d => time.durationText (sint.nat d)
   | .downgradeCheck d => time.durationText (sint.nat d)
@@ -107,10 +110,10 @@ def MainArg.text : MainArg → GoString
 /-- The setting as `Parse` takes it: `--name=value`. -/
 def MainArg.pair (a : MainArg) : GoString × GoString := (a.name, a.text)
 
-/-- **The flag accepts the value**: one plain URL; a duration that is not negative; a cluster state etcd knows;
+/-- **The flag accepts the value**: one plain URL; a duration or a quota that is not negative; a cluster state etcd knows;
 features the server has, given values it can set, neither `AllAlpha` nor `AllBeta`. -/
 def MainArg.ok [GooseExts] : MainArg → Prop
-  | .corruptCheck d | .downgradeCheck d | .compactHashCheck d => 0 ≤ sint.Z d
+  | .corruptCheck d | .downgradeCheck d | .compactHashCheck d | .quota d => 0 ≤ sint.Z d
   | .listenPeer s | .advertisePeer s | .listenClient s | .advertiseClient s | .listenMetrics s => types.plainPeerURL s
   | .clusterState s => s = go!"new" ∨ s = go!"existing"
   | .featureGates s M => s.length < 2 ^ 63 - 1 ∧ featuregate.parseGates s = some M ∧
@@ -136,6 +139,7 @@ def MainArg.apply [GooseExts] (s : MainSt) : MainArg → MainSt
   | .compactionRetention x => { s with cfg := { s.cfg with AutoCompactionRetention' := x } }
   | .snapshotCount x => { s with cfg := { s.cfg with SnapshotCount' := x } }
   | .catchUp x => { s with cfg := { s.cfg with SnapshotCatchUpEntries' := x } }
+  | .quota x => { s with cfg := { s.cfg with QuotaBackendBytes' := x } }
   | .maxWals x => { s with cfg := { s.cfg with MaxWalFiles' := x } }
   | .corruptCheck x => { s with cfg := { s.cfg with CorruptCheckTime' := x } }
   | .downgradeCheck x => { s with cfg := { s.cfg with DowngradeCheckTime' := x } }

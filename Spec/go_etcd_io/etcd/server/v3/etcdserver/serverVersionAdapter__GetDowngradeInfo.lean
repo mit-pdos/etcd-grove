@@ -24,7 +24,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`va.GetDowngradeInfo()`** on a `*serverVersionAdapter` `va` whose embedded server is `s` (read-only),
 its `cluster` field `cl` (read-only) a cluster (`isRaftCluster`): a fresh `*DowngradeInfo`, owned, of some
-target version and some `Enabled` (`EtcdServer.DowngradeInfo`'s contract). -/
+target version, not enabled (`EtcdServer.DowngradeInfo`'s contract, `version.dgRecOk`; #102 item 10, 2026-12-22). -/
 abbrev serverVersionAdapter.GetDowngradeInfo.spec : Prop :=
   ∀ (va s cl : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -32,7 +32,7 @@ abbrev serverVersionAdapter.GetDowngradeInfo.spec : Prop :=
       srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl }}
     (App (Val (va @!! go.GoType.PointerType serverVersionAdapter.ty @!! go!"GetDowngradeInfo")) (Val #()))
   {{ (d : Loc), RET #d; ∃ (tv : GoString) (en : Bool),
-      d ↦ go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo.mk tv en }}
+      d ↦ go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo.mk tv en ∗ ⌜version.dgRecOk en tv⌝ }}
 
 end spec
 

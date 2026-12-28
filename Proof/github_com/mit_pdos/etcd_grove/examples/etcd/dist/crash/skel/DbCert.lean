@@ -93,7 +93,9 @@ def bootWin (D : backend.Data) : Prop :=
   backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName mvcc.finKeyBytes = none ∧
   (∀ n ∈ mvcc.restBuckets, bootBkOk n (D.lookup n)) ∧
   (D.lookup mvcc.keyName = none ∨ D.lookup mvcc.keyName = some ∅) ∧
-  metaIs D (W64 0, W64 0)
+  metaIs D (W64 0, W64 0) ∧
+  -- (#102 item 11 stage 2, 2026-12-22) the stored storage version's bound (`dbImage`'s row)
+  mvcc.svKeyOk D
 
 /-- (ledger 2026-12-12, "At rest, the data directory is indexed by the WAL", a2f99606a30) **No `Save` of the WAL `w`
 wrote a record** (I-F; K1's class of `w`: absent or blank, `Unsaved`'s answer, `unsaved.go:36-94`): recovery from `w`
@@ -195,8 +197,8 @@ theorem srvImageOn_at (γ : SrvRaft) (γk' : KVNames) (hp : kvPin γ γk') (i : 
       ∃ (A : List EntryModel) (u : Bool), srvRLogLb ⟨γ, [], W64 0⟩ A ∗
         ⌜uint.Z i = A.length ∧ imageRestAtOn γk' γ.boot i A A D ∧
           imageStOk (kvModel γk' A) (crevOf γk' A) ∧
-          claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-            go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γk' A⌝ ∗
+          (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+            go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γk' A ∧ mvcc.svKeyOk D)⌝ ∗
         mvcc.api.mvccImage D (kvModel γk' A) (crevOf γk' A) u ∗
         (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) := by
   unfold srvImageOn dbImageOn

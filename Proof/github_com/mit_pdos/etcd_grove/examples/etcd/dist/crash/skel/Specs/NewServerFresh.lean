@@ -206,7 +206,6 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
           (R.FD L).isDataStoreO γds ∗
           □ (∀ j : w64, □ (∀ γd' : GName, ⌜γ.snapLoc id = some γd'⌝ -∗ snapSaved γd' j) -∗
             £ 1 -∗ |NC={⊤}=> □ Sd j)) ∗
-        "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
         "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
         "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
         "#Hcci" ∷ context.isClosedchanInit }}

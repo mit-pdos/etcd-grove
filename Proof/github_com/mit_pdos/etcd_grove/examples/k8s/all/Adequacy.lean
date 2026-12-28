@@ -128,7 +128,7 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     -- the compactor's cluster: `k₂` members
     (k₂ : w64) (boot' : List LogEntry)
     (Hbf' : etcdstart.ClusterBoot (k8s_compactorN.members (uint.nat k₂)) k8s_compactorN.token boot')
-    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
+    (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     -- the store's workload and the two schedules' lengths (any values: `MainChecked` checks them)
     (clients ops watchers wops n₁ n₂ : w64)
@@ -203,7 +203,7 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     haveI : ReceiptBoundLe k8sGF (2 ^ 48) := ⟨by rw [HN]; omega⟩
     haveI : ReceiptBoundLe k8sGF (n + 1) := ⟨by rw [HN]; omega⟩
     have hM := k8s_all.wp_MainChecked (GF := k8sGF) k₁ n boot k₂ boot' clients ops watchers wops n₁ n₂ (srvLevels_of_max HT) Hbf Hbf' hfips
-      (by unfold bootWB backend.wbInit; omega) Hbuq Hrf Hdbo hmux inferInstance
+      (by unfold bootWB backend.wbInit; omega) Hrf Hdbo hmux inferInstance
       EtcdGrove.rpctypesEtcdError_asTarget k8s_etcd3.storageErrTyOk_holds k8s_etcd3.objTyOk_holds
     wp_apply hM $$ [Hms1 Hbs1 Hms2 Hbs2 Htok Hreg]
     · iframe; (try iframe #)
@@ -243,7 +243,7 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     haveI : ReceiptBoundLe k8sGF (2 ^ 48) := ⟨by rw [HN]; omega⟩
     haveI : ReceiptBoundLe k8sGF (n + 1) := ⟨by rw [HN]; omega⟩
     have hM := k8s_all.wp_MainChecked (GF := k8sGF) k₁ n boot k₂ boot' clients ops watchers wops n₁ n₂ (srvLevels_of_max HT) Hbf Hbf' hfips
-      (by unfold bootWB backend.wbInit; omega) Hbuq Hrf Hdbo hmux inferInstance
+      (by unfold bootWB backend.wbInit; omega) Hrf Hdbo hmux inferInstance
       EtcdGrove.rpctypesEtcdError_asTarget k8s_etcd3.storageErrTyOk_holds k8s_etcd3.objTyOk_holds
     wp_apply hM $$ [Htok Hreg]
     · iframe; (try iframe #)
@@ -267,7 +267,7 @@ theorem k8s_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     -- the compactor's cluster: `k₂` members
     (k₂ : w64) (boot' : List LogEntry)
     (Hbf' : etcdstart.ClusterBoot (k8s_compactorN.members (uint.nat k₂)) k8s_compactorN.token boot')
-    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
+    (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     -- the store's workload and the two schedules' lengths (any values: `MainChecked` checks them)
     (clients ops watchers wops n₁ n₂ : w64)
@@ -292,7 +292,7 @@ theorem k8s_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
   k8s_adequate_below k₁ boot Hbf k₂ boot' Hbf'
-    Hbuq Hrf Hdbo clients ops watchers wops n₁ n₂ HAs HDs hfips hmux n σ g Hg Hfs HEnv Hbinlog HWal
+    Hrf Hdbo clients ops watchers wops n₁ n₂ HAs HDs hfips hmux n σ g Hg Hfs HEnv Hbinlog HWal
     Hlctx Hinit Hthreads κs t2 σ2 ((RealNstepsBelow.of_one Hsteps' Hthreads).mono (by omega)) (by omega)
 
 end adequacy

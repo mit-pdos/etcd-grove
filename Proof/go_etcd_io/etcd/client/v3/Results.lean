@@ -907,6 +907,21 @@ theorem etcdRunSlot_split (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
   · iintro ⟨H1, H2, H3, H4, H5⟩; iframe
   · iintro ⟨⟨H1, H2, H4, H5⟩, H3⟩; iframe
 
+/-- **The quota check's alarm at a run's KV slot** (#89 piece G, 2026-12-24): the raise takes the slot's `leadTimeMu` and
+auth-store readers. -/
+theorem quotaRaiseOk_kvSlot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] {au : Bool}
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      isServerReqM au s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢ v3rpc.quotaRaiseOk s (etcdKVSlot s E γr) := by
+  iintro ⟨#Hp, #Hsrv, #Hid⟩
+  ihave %hau := isServerReqM_au au s E ρ $$ Hsrv
+  subst hau
+  ihave #H := v3rpc.quotaRaiseOk_of_req EtcdServer.wp_raftRequest s E ρ $$ []
+  · iframe #
+  iapply v3rpc.quotaRaiseOk_frame s iprop(srvLeadTimeReader s ∗ E.RD) (etcdKVSlot s E γr)
+    iprop(mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr)
+    (by unfold etcdKVSlot; iintro ⟨H1, H2, H4, H5⟩; iframe) (by unfold etcdKVSlot; iintro ⟨⟨H1, H5⟩, H2, H4⟩; iframe) $$ H
+
 /-- A run's resource `K` with the level-0 token and the quota check's readers is `K` with the `bemu`
 reader and the interceptors' lent resources (`etcdIcRs`, whose `lgMu` reader is the check's, and
 the level-0 token). -/
@@ -1221,7 +1236,8 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
   ihave Hu := HNR
   imod Hu with Hid
-  imod (v3rpc.kvDepOwnM_of_dep ρ.kv.au s E ρ γr (auth.mdTokenOf md) d) $$ Hdep with Hdep
+  imod (v3rpc.kvDepOwnM_of_dep ρ.kv.au s E ρ γr (auth.mdTokenOf md) d
+    (Or.inr (fun o' Q' h => by rcases Hdd with ⟨h', -⟩ | h' <;> rw [h'] at h <;> cases h))) $$ Hdep with Hdep
   iapply wp_fupd
   iapply (v3rpc.range_end_to_endM p s E ρ γr wl c cid mid n (GoInterface.ok ci) (auth.mdTokenOf md) r o F d na) $$
     [Hlt Hsr Hlg Hrd Hard Hid Hdep]
@@ -1339,8 +1355,10 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
         iframe Hmd'
         iintro %Hm
         -- (#101 item 6) the denial's or a refusal's description, with what it says (`v3rpc.rangeRefusedD`)
-        by_cases hnew : md' ∈ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs
-        · have hall : ∀ x ∈ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs,
+        by_cases hnew : md' ∈ go_etcd_io.etcd.cache.v3.noSpaceDesc :: go_etcd_io.etcd.cache.v3.permissionDeniedDesc ::
+            go_etcd_io.etcd.cache.v3.refusalDescs
+        · have hall : ∀ x ∈ go_etcd_io.etcd.cache.v3.noSpaceDesc :: go_etcd_io.etcd.cache.v3.permissionDeniedDesc ::
+            go_etcd_io.etcd.cache.v3.refusalDescs,
               x ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ x ≠ go_etcd_io.etcd.cache.v3.compactedDesc ∧
                 x ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs := by decide
           iapply HΨo $$ %md' %(hall md' hnew).1 %(hall md' hnew).2.1 %(hall md' hnew).2.2
@@ -2566,7 +2584,8 @@ theorem etcd_kvRunOksM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
         iapply (etcdRunSlot_split s E γr).2; iframe)
     (by unfold v3rpc.quotaRd; iintro ⟨H, Hb⟩
         ihave ⟨HK, Hl⟩ := (etcdRunSlot_split s E γr).1 $$ H; iframe) $$ Hd
-  ihave #Hqt := v3rpc.quotaKV_txnHandlerOkMd_of v3rpc.quotaKVServer.wp_Txn (etcdTxnSpecMWl ρ.kv.au (srvTLSId s) E ρ γr wl cid mid) q s
+  ihave #Hqt := v3rpc.quotaKV_txnHandlerOkMd_of v3rpc.quotaKVServer.wp_Txn (etcdTxnSpecMWl ρ.kv.au (srvTLSId s) E ρ γr wl cid mid)
+    (etcdTxnSpecMWl_noSpace _ _ _ _ _ _ _ _) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
         change txnReqRecvU (GF := GF) r m ⊢ _
@@ -2580,7 +2599,10 @@ theorem etcd_kvRunOksM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
         icases Hr with ⟨Hb, -⟩
         iexists m; iexact Hb) $$ []
   · iframe #
-  ihave #Hqp := v3rpc.quotaKV_putHandlerOkMd_of v3rpc.quotaKVServer.wp_Put (etcdPutSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid) q s
+    iapply quotaRaiseOk_kvSlot s E ρ γr
+    iframe #
+  ihave #Hqp := v3rpc.quotaKV_putHandlerOkMd_of v3rpc.quotaKVServer.wp_Put (etcdPutSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid)
+    (etcdPutSpecMWl_noSpace _ _ _ _ _ _ _) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
         change putReqRecvU (GF := GF) r m ⊢ _
@@ -2593,6 +2615,8 @@ theorem etcd_kvRunOksM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
         · ipureintro; rfl
         iexists m; iexact Hr) $$ []
   · iframe #
+    iapply quotaRaiseOk_kvSlot s E ρ γr
+    iframe #
   ihave #Hqr := v3rpc.quotaKV_promotedHandlerOkMd (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s) go!"Range" inferInstance $$ [Hq Hr1]
   · iframe #
@@ -4462,6 +4486,7 @@ theorem etcd_leaseMethodsOk [HasExt reflectExt] (lp q s : Loc) (A : v3rpc.KVAns 
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
         v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ∗ kvLeaseRight ρ.kv ∗
+        v3rpc.quotaRaiseOk s S ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -4469,7 +4494,7 @@ theorem etcd_leaseMethodsOk [HasExt reflectExt] (lp q s : Loc) (A : v3rpc.KVAns 
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ⊢
       [∗list] m ∈ etcdLeaseMethods q E γr,
         grpcMethodOkMd #m.handler m.srv [il, im, iu] (etcdLeaseSlot s S) m.spec := by
-  iintro ⟨#Pv, #Ps, #Hsrv, #HNR, #Hat, #HL, #HKR, #Hq, #Hil, #Him, #Hiu⟩
+  iintro ⟨#Pv, #Ps, #Hsrv, #HNR, #Hat, #HL, #HKR, #Hraise, #Hq, #Hil, #Him, #Hiu⟩
   ihave #Hg := etcd_leaseGrantHandlerOk lp s A cid mid E ρ γr false hNx hau S $$ []
   · iframe #
   ihave #Hr := etcd_leaseRevokeHandlerOk lp s A cid mid E ρ γr false hρ hNx hau S $$ []
@@ -4628,6 +4653,7 @@ theorem etcd_lease_served [HasExt reflectExt] (addr : GoString) (lp q s : Loc)
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
         v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ∗ kvLeaseRight ρ.kv ∗
+        v3rpc.quotaRaiseOk s S ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -4638,7 +4664,7 @@ theorem etcd_lease_served [HasExt reflectExt] (addr : GoString) (lp q s : Loc)
           (etcdLeaseGrantSpecAny (EM := v3rpc.etcdModelOfServer E γr false)) ∗
         isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseRevoke"
           (etcdLeaseRevokeSpec (EM := v3rpc.etcdModelOfServer E γr false)) := by
-  iintro ⟨#Pv, #Ps, #Hsrv, #HNR, #Hat, #HL, #HKR, #Hq, #Hil, #Him, #Hiu, #Hl, #Hb, #Hrp⟩
+  iintro ⟨#Pv, #Ps, #Hsrv, #HNR, #Hat, #HL, #HKR, #Hraise, #Hq, #Hil, #Him, #Hiu, #Hl, #Hb, #Hrp⟩
   ihave #Hms := etcd_leaseMethodsOk lp q s A E ρ cid mid S il im iu γr hρ hNx hau $$ []
   · iframe #
   ihave #Hks := srvRunOks_of_slot s E γr [il, im, iu] (etcdLeaseSlot s S) F h1 h2 HLv
@@ -4703,6 +4729,8 @@ theorem etcd_kv_lease_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     #Hl, #Hb, #Hrp, #Hpin⟩
   ihave #Hms := etcd_leaseMethodsOk lp ql s _ E ρ lcid lmid (etcdKVSlot s E γr) il im iu γr hρ hNx hau $$ []
   · iframe #
+    iapply quotaRaiseOk_kvSlot s E ρ γr
+    iframe #
   ihave #Hks := etcd_runOks_of_slot [il, im, iu] s E γr HLv (etcdLeaseMethods ql E γr) $$ [Hms]
   · iframe #
     rw [etcdGrpcSlot_eq]
@@ -4746,6 +4774,7 @@ theorem client_lessor_isEtcdLease_served [ExtSemantics clockExt] [ClockSemOk] [H
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
         v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ∗ kvLeaseRight ρ.kv ∗
+        v3rpc.quotaRaiseOk s S ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -4778,6 +4807,7 @@ theorem client_new_isEtcdLeaseClient_served [ExtSemantics clockExt] [ClockSemOk]
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
         v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ∗ kvLeaseRight ρ.kv ∗
+        v3rpc.quotaRaiseOk s S ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗

@@ -31,6 +31,7 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | 16 `mirror` | `mirrorShare eps` (`client/MirrorWorkDefs.lean`; #102 item 8) |
   | 20 `stm` | `stmShare eps` (`client/StmWorkDefs.lean`; #102 item 13) |
   | 22 `kube` | `kubeShare eps` (`client/KubeAu.lean`; #102 item 15) |
+  | 23 `quota` | `quotaShare eps` (`client/QuotaDefs.lean`; #102 item 16) |
   | other | `True` |
 
 - `wlNodeShare w c addr eps`: client machine `c` of workload `w`, at `addr`, `eps` the members' client addresses
@@ -60,6 +61,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Cac
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CompactWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MirrorWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KubeAu
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.QuotaDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.StmWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.NamingRunDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KVWorkDefs
@@ -290,6 +292,7 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   else if w.kind = W64 15 then namingShare (Gg := Gg) eps
   else if w.kind = W64 20 then stmShare (Gg := Gg) eps
   else if w.kind = W64 22 then kubeShare (Gg := Gg) eps
+  else if w.kind = W64 23 then quotaShare (Gg := Gg) eps
   else iprop(True)
 
 /-- **Workload `w`'s orchestrator share at the members' health addresses `heps`** too (in the members' order; #102
@@ -392,6 +395,9 @@ theorem wlShare_stm (h : w.kind = W64 20) : wlShare (Gg := Gg) w eps ns = stmSha
   simp [wlShare, h]
 
 theorem wlShare_kube (h : w.kind = W64 22) : wlShare (Gg := Gg) w eps ns = kubeShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
+theorem wlShare_quota (h : w.kind = W64 23) : wlShare (Gg := Gg) w eps ns = quotaShare (Gg := Gg) eps := by
   simp [wlShare, h]
 
 theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = iprop(True) := by

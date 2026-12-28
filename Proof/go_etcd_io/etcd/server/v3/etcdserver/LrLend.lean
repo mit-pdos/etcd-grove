@@ -41,7 +41,7 @@ theorem srvLrOwn_lend_core (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (l : 
         dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d)) := by
   iintro ⟨#Hcl, #Hlp, #Hlok, #Hmid, #Hlead⟩ Hg Hq
   iunfold srvGoResLp at Hg
-  icases Hg with ⟨Hgo, Hbm, #Hcf⟩
+  icases Hg with ⟨Hgo, Hbm, #Hcf, #Hra⟩
   iunfold srvGoRes at Hgo
   icases Hgo with ⟨Hwg, Htt⟩
   iunfold apply.lrOwn
@@ -65,7 +65,7 @@ theorem srvLrOwn_lend_core (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (l : 
     iframe Hq
     iunfold srvGoResLp
     iunfold srvGoRes
-    iframe Hwg Htt Hbm Hcf
+    iframe Hwg Htt Hbm Hcf Hra
 
 /-- `srvLrOwn_lend_core` from `isServerM`, at any link `Lk` and batch-lock view resource `PrW` (I-L; the installed
 writer's `writerLink`/`srvPr` too: only the fields are read). -/

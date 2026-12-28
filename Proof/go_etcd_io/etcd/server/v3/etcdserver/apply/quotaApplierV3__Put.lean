@@ -53,12 +53,11 @@ theorem apply.quotaApplierV3.Put.wp_proof :
   icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
   ihave Hm := apply.mPreRestAt_quota _ _ _ _ _ _ _ _ _ $$ Hm
   wp_auto
-  wp_apply HAvail $$ %_ %r [] as %ok %Hok
-  · iunfold apply.quotaReqOk
-    ileft
+  wp_apply HAvail $$ %_ %r %(.put o) [] as %ok %_
+  · iunfold storage.quotaReqOkM
     isplitr
     · ipureintro; rfl
-    iexists o; iexact Hr
+    iexact Hr
   ihave Hres := apply.chainRes_quota_out c p (.ok bi) info $$ Hf Hres
   wp_apply HPut $$ %r %rq %o %log %F %Pre %Q %Post [Htt Hm Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
   · iframe Htt
@@ -76,7 +75,7 @@ theorem apply.quotaApplierV3.Put.wp_proof :
   ihave Hres := apply.chainRes_quota_in c p (.ok bi) info $$ Hf Hres
   ihave #Hcls := apply.chainClass_quota E.authMode info c rq oc $$ Hcls
   ihave #Hlc := apply.chainLeaseClass_quota E.authMode info _ c rq oc $$ Hlc
-  have hq : apply.quotaChecks (dispatchKind rq) = true := by rw [Hk.2.1]; rfl
+  have hq : apply.quotaMay rq = true := apply.quotaMay_of_kind (by rw [Hk.2.1]; rfl)
   rcases err with e | _
   · -- an error: passed on
     wp_auto
@@ -89,15 +88,36 @@ theorem apply.quotaApplierV3.Put.wp_proof :
     iexists oc
     iframe HR Hkv HPP Hres Hcls Hlc
     ipureintro
-    simp only [apply.chainStep]
-    exact ⟨Hst, Hfl⟩
+    exact ⟨Or.inl Hst, Hfl⟩
 
   · -- `err == nil`: the inner applied the put
     ihave %Hap := apply.putAnswerIs_nil log o resp oc $$ HR
     obtain ⟨log', rfl⟩ := Hap
     wp_auto
     cases ok
-    · cases Hok
+    · -- the write is applied, and the quota's verdict before it was no: `ErrNoSpace` (`chainStep`'s quota arm)
+      wp_auto
+      iapply HΦ
+      iframe Htt
+      isplitr [Htrc]
+      rotate_left
+      · iexact Htrc
+      iunfold apply.kvPostF
+      iexists (.applied log' true)
+      ihave HR := apply.putAnswerIs_noSpace log o resp _ eN log' $$ HeN HR
+      ihave #Hcls := apply.chainClass_applied E.authMode info (.quota c) rq log' false true $$ Hcls
+      ihave #Hlc := apply.chainLeaseClass_applied E.authMode info _ (.quota c) rq log' false true $$ Hlc
+      icases Hkv with ⟨%L, %HL, Hkv⟩
+      iframe HR Hres Hcls Hlc
+      isplitr
+      · ipureintro
+        exact ⟨Or.inr ⟨hq, log', Hst, rfl⟩, fun l b h => Hfl log' false rfl⟩
+      isplitl [Hkv]
+      · iexists L
+        isplitr
+        · ipureintro; exact apply.leaseExactL_applied L rq log log' false true HL
+        iExactEq Hkv; rfl
+      iExactEq HPP; rfl
     · wp_auto
       iapply HΦ
       iframe Htt
@@ -108,8 +128,7 @@ theorem apply.quotaApplierV3.Put.wp_proof :
       iexists (.applied log' false)
       iframe HR Hkv HPP Hres Hcls Hlc
       ipureintro
-      simp only [apply.chainStep]
-      exact ⟨Hst, Hfl⟩
+      exact ⟨Or.inl Hst, Hfl⟩
 
 end proof
 

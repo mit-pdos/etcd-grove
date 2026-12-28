@@ -150,7 +150,7 @@ theorem EtcdServer.NewUberApplier.wp_proof
       EtcdServer.ApplyLeasePrimary.specAt (GF := GF) (hG := hG) recorded row)
     (hLCC : EtcdServer.LeaseClaimCurrent.spec (GF := GF) (hG := hG)) :
     EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG) := by
-  intro s lg a cl kv au le ci be fg quota wad dq T z Hbuq
+  intro s lg a cl kv au le ci be fg quota wad dq T S
   wp_start as ⟨#Hlg, #Hlgz, #Hkv, #Ha, #Hau, #Hle, #Hcl, #Hci, Hbe, #HB, #Hfg, #Hgate, #Hquota, #Hwad,
     #Hal, #HGet, HT⟩
   ihave #Hgate' := Hgate
@@ -169,7 +169,7 @@ theorem EtcdServer.NewUberApplier.wp_proof
   ihave #Hvpkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm $$ []
   · iPkgInit
-  wp_apply hNU _ T z Hbuq $$ [HT] as %ua ⟨HT, %p, %Hua, Hown⟩
+  wp_apply hNU _ T S $$ [HT] as %ua ⟨HT, %p, %Hua, Hown⟩
   · iframe HT
     iframe #
   iapply HΦ

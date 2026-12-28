@@ -86,6 +86,8 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.LatestTie
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthApplyLatestTxn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthCheckTxnLb
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyFnKVL
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3Capped__PutCapOut
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3Capped__TxnCapOut
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVOutcomeOn
 public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__UserAdd_tieSure
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSrvLinked
@@ -95,8 +97,10 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyTieOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyFnAdminL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyEntryOn
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NoSpaceDeadOn
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NoSpaceDeadAdminOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVModel
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.UberLemmas
+public import Spec.errors.Is
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthDerive
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AppliedOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.UberOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AdminEntryOn
@@ -1571,13 +1575,15 @@ theorem apply_dispatch_kv_latest [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     Perennial.EtcdGrove.apply.txn.wp_WarnOfFailedRequest
     EtcdGrove.apply.warnLend_law_holds
 
-/-- **The uber-applier's `Apply` on a KV request with no alarm set, the verdict at the latest state
+/-- **The uber-applier's `Apply` on a KV request with no alarm set or a `NOSPACE` one, the verdict at the latest state
 for the request's principal** (the auth plan's E2y, `apply/ApplyKVL.lean`). -/
 theorem apply_uber_apply_kv_latest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.uberApplier.Apply.kvSpecL (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.uberApplier.Apply.wp_kvL apply_dispatch_kv_latest
+  EtcdGrove.apply.uberApplier.Apply.wp_kvL EtcdGrove.apply.applierV3Capped.Put.wp_proofCapOut
+    (EtcdGrove.apply.applierV3Capped.Txn.wp_proofCapOut Perennial.EtcdGrove.apply.storage.BackendQuota.wp_Cost)
+    apply_dispatch_kv_latest
 
-/-- **`apply.Apply` on a KV entry with no alarm set, the verdict at the latest state for the
+/-- **`apply.Apply` on a KV entry with no alarm set or a `NOSPACE` one, the verdict at the latest state for the
 request's principal** (the auth plan's E2y, `apply/ApplyFnKVL.lean`): the hypothesis of
 `kv_applied_out_on` through `outcomeOn_of_kvOutL`. -/
 theorem apply_apply_kv_latest :
@@ -2474,7 +2480,7 @@ theorem apply_kv_entry_pre_on (E : EtcdGrove.apply.AEnv GF) (γr : ReadNames)
     ⊢ srvKVInvs (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st (kvLeases γr.kv A) -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
       ⌜plainReqL γr.kv.lm rq ∧ EtcdGrove.apply.needAdminPermission rq = false ∧
-        entryDetOn γr.kv.c0 (st, x.log, kvLeases γr.kv A) m ∧ x.chain = EtcdGrove.apply.alarmChain true false false⌝ ∗
+        entryDetOn γr.kv.c0 (st, x.log, kvLeases γr.kv A) m ∧ x.chain = kvChainAt γr.kv A⌝ ∗
       EtcdGrove.apply.certPreVW true E x.chain rq x.log
         (EtcdGrove.apply.kvOutLT (.on γa) E.lg hs (auth.authInfoM (EtcdGrove.apply.principalOf rq))
           (.quota .backend) rq x.log (kvLeases γr.kv A).ids) ∗
@@ -2528,41 +2534,6 @@ theorem server_applied_predeposit_on (s : Loc) (E : EtcdGrove.apply.AEnv GF)
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 variable [errors_sem : _root_.Perennial.errors.Assumptions]
 
-/-- **`apply.Apply`'s result with auth on is not `ErrNoSpace`'s** (the auth plan's E3i,
-`NoSpaceDeadOn.lean`): `applyEntryNormal`'s NOSPACE branch is dead for a covered entry at the
-start's chain with auth on, the auth layer's refusal included; (auth-lease S3a2) a leased put or transaction
-of the auth-on log too (`plainReqL .revocable`, the widest mode). -/
-theorem server_apply_not_nospace_on (rq : EtcdGrove.apply.IRRModel) (x x' : EtcdGrove.apply.ApplyKV)
-    (ar : Loc) (out : EtcdGrove.apply.ApplyOut) (hp : plainReqL .revocable rq)
-    (hch : x.chain = EtcdGrove.apply.alarmChain true false false)
-    (hs : EtcdGrove.apply.applyStep rq true x x' out) :
-    go_etcd_io.etcd.server.v3.etcdserver.apply.applyErrVars (GF := GF) ⊢
-      EtcdGrove.apply.applyResultIs rq true x.log ar out -∗
-      EtcdGrove.apply.applyResultIs rq true x.log ar out ∗
-      (⌜ar = null⌝ ∨ ∃ err : GoInterface,
-        structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
-        notNoSpaceErr err) :=
-  applyResultIs_notNoSpaceOn rq x x' ar out (kvCover_of_plainReqL _ rq hp) hch hs
-
-/-- **`apply.Apply`'s result on an admitted admin entry with auth on is not `ErrNoSpace`'s** (the
-auth plan's E3j, `NoSpaceDeadAdminOn.lean`): with `apply.Apply.adminSpecL`'s postcondition (the
-admin outcome and the rejection's error), the result is `nil` or its error one of the auth
-package's, so `applyEntryNormal`'s NOSPACE branch is dead for admin entries too. -/
-theorem server_apply_admin_not_nospace_on
-    (Own : auth.AuthNames → List auth.AuthState → IProp GF) (γa : auth.AuthNames)
-    (M : auth.AuthMode) (hs : List auth.AuthState) (rq : EtcdGrove.apply.IRRModel)
-    (log : mvcc.Log) (ar : Loc) (k : Prop) (out : EtcdGrove.apply.ApplyOut) (hka : EtcdGrove.apply.adminKindOk rq) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
-      go_etcd_io.etcd.server.v3.etcdserver.apply.applyErrVars ⊢
-      EtcdGrove.apply.applyResultIs rq true log ar out -∗
-      EtcdGrove.apply.adminOut Own γa M hs rq true ar k out -∗ EtcdGrove.apply.adminRejErr ar out -∗
-      EtcdGrove.apply.applyResultIs rq true log ar out ∗
-      EtcdGrove.apply.adminOut Own γa M hs rq true ar k out ∗
-      (⌜ar = null⌝ ∨ ∃ err : GoInterface,
-        structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
-        notNoSpaceErr err) :=
-  applyResultIs_notNoSpaceAdmin Own γa M hs rq log ar k out hka
-
 end applyStateOn
 
 section readTxnLb
@@ -2611,7 +2582,6 @@ end Perennial
 #print axioms Perennial.EtcdGrove.apply_kv_after_on
 
 #print axioms Perennial.EtcdGrove.server_applied_predeposit_on
-#print axioms Perennial.EtcdGrove.server_apply_not_nospace_on
 #print axioms Perennial.EtcdGrove.server_uber_kvl
 #print axioms Perennial.EtcdGrove.server_uber_kvl_on
 #print axioms Perennial.EtcdGrove.server_uber_auth_steps_on

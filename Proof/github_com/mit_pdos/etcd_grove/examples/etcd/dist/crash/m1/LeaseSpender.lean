@@ -16,7 +16,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 theorem spSaved_congr (γ : ServerRaftNames) {k k' : KVNames} (id : w64) (a reg : GName) (f : Nat)
     (h : kvCongr k k') :
     spSaved (GF := GF) γ k id a reg f = spSaved γ k' id a reg f := by
-  obtain ⟨-, hc, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ht⟩ := h
+  obtain ⟨-, hc, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ht, -⟩ := h
   unfold spSaved spRow kvClaim; rw [hc, ht]
 
 /-- The part of the retired state needed when the constructor learns its applied log. -/

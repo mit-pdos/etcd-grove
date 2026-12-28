@@ -43,7 +43,8 @@ theorem ilModel_admin (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (m : En
   obtain ⟨hn, hm⟩ := adminKindOk_noCluster rq hk
   simp only [ilModel, srvImgModelOn, ← List.append_assoc,
     kvLeasesOn_snoc_admin _ _ m rq ht hd hdec hv ha, restModelAt_append,
-    restEntry_normal _ m rq _ ht hd hdec, apply.restAfter_other rq _ _ hn hm,
+    restEntry_normal _ m rq _ ht hd hdec, apply.restAfter_other rq _ _ hn hm
+      (fun h => by unfold apply.adminKindOk at hk; rw [h] at hk; exact hk),
     kvRaftOfOn_snoc, kvEntryOn_admin _ _ _ m rq ht hd hdec hv ha]
 
 /-- The successful branch at UnsafeSaveAuthEnabled. The root check fixes the
@@ -183,8 +184,8 @@ theorem writerAdminCr_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI �
     · simp at he
   have hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A := by
     unfold kvModel
-    rw [kvFold_snoc _ _ _ (not_revokeSkipped_of_dec hdec (adminKindOk_nonRevoke rq hk)),
-      kvEntryOn_admin _ _ _ m rq ht hd hdec hv ha]
+    rw [kvFold_snoc _ _ _ (not_revokeSkipped_of_dec hdec (adminKindOk_nonRevoke rq hk))
+      (capEntry_of_nonwrite _ _ hdec (not_writeKind_of_admin ha)), kvEntryOn_admin _ _ _ m rq ht hd hdec hv ha]
   have hrev : crevOf γr.kv (A ++ [m]) = crevOf γr.kv A := by
     rw [crevOf_snoc]; unfold kvCrevEntry
     rw [ite_eq_left ht, ite_eq_right hd, hdec]

@@ -78,7 +78,7 @@ theorem kvPrefix.Put.wp_proof
       iright; ileft
       isplitr
       · ipureintro; exact ⟨Ht, Hl0, Hwo⟩
-      iexact HAU
+      iapply (intuitionisticallyIf_mono (writeAu_told γ _ Q)) $$ HAU
     ipureintro
     refine ⟨?_, Hsz⟩
     simp [OpFull.pfx, Hq0]

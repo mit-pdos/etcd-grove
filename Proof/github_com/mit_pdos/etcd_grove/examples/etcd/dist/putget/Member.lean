@@ -56,7 +56,7 @@ theorem Member.wp_proof
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Member.spec (GF := GF) (hG := hG) := by
-  intro π TB RB peer client id ctxs boot c Hbf hlp hlc HLv Hbuq Hrf Hdbo Hms
+  intro π TB RB peer client id ctxs boot c Hbf hlp hlc HLv Hrf Hdbo Hms
   have Htb : threadBound GF ≤ 2 ^ 28 := TB.threadBound_le
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := RB.receiptBound_le
   have HrbN : receiptBound GF ≤ 2 ^ 48 - 1 + 1 := Nat.le_trans RB.receiptBound_le (by decide)
@@ -116,7 +116,7 @@ theorem Member.wp_proof
   ihave Hstart := etcdstart.memberStartRes_one (GF := GF) name $$ [Hwa]
   · iframe; iframe #
   wp_apply (etcd_dist.wp_StartServer1_slice wp_StartServer wp_MarshalBoot hne (2 ^ 48 - 1) name peer client lg id
-      ctxs boot Hbf hpl (by decide) (by decide) Hpf Hcf Htb Hrb48 HrbN HwbN Hbuq Hdbo c Hcok (c.ls id) gr)
+      ctxs boot Hbf hpl (by decide) (by decide) Hpf Hcf Htb Hrb48 HrbN HwbN Hdbo c Hcok (c.ls id) gr)
     $$ [Hlh Hlslot Htok Hstart Hsl] as %srv %err Hr
   · isplitl [Hlh Hlslot]
     · isplitl [Hlh]
@@ -144,7 +144,7 @@ theorem Member.wp_proof
   wp_apply (wp_Serve_dist srv client ρ E₀ lg γn id c.view none (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
   · unfold callerSupplied; iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inl rfl⟩
+    · ipureintro; exact ⟨Hms, Hrf, HLv, Hcg, Or.inl rfl⟩
     -- the auth-off branch, at the view's lessor `c.ls id` and mode (`Hlm`)
     rw [Hlm]
     simp only [etcd_dist.ClusterNames.view, Bool.false_eq_true, ↓reduceIte]

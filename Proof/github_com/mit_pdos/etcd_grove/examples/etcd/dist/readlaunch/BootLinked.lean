@@ -66,7 +66,7 @@ theorem bootWithReadProxy [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   imod kvFloorsFresh_alloc (GF := etcdDistGF) d.ids Hd.idsNodup.1 with ⟨%kf, %hkf, Hkf⟩
   imod (clusterStartDCC_maint d d Hd ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb kf (fun L => Skel.distCorruptLinks_law_holds L))
-    $$ Hreg [Hkf] Hm with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
+    $$ Hreg [Hkf] Hm with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, Hdar, #Hcs, #Hsl, %Hwp, Hfirst⟩
   · iapply kvFloorsFresh_idx d.members d.ids (by simp [Deployment.ids]) kf
     iexact Hkf
   ihave #Hhc := healthCalls_of_start d Hd ha kf hkf c $$ Hcs
@@ -78,8 +78,9 @@ theorem bootWithReadProxy [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   · iExactEq Hmem; rfl
   ihave #Hlm := maintClientsAt_lease kf c d Hd $$ [$Hcs $Hsl]
   ihave #Hma := maintClientsAt_calls kf c d Hd $$ Hcs
+  ihave Hqc := quotaCalls_of_start kf c d Hd $$ [$Hcs $Hdar]
   imod (etcd_start_stable_regs (GF := etcdDistGF) d Hd ha boot Hbf hrb hV EtcdGrove.rpctypesEtcdError_asTarget c Hc)
-    $$ Hreg Hcf Hetcd Hmem Hlm Hma Hhc Hn with ⟨%ρ, Hregs, HO, HN⟩
+    $$ Hreg Hcf Hetcd Hmem Hlm Hma Hhc Hqc Hn with ⟨%ρ, Hregs, HO, HN⟩
   ihave #Hcap : authExpiryCap d.cfg.auth c.γk $$ []
   · iunfold authExpiryCap
     iintro !> %hf

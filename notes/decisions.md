@@ -46379,3 +46379,19 @@ variable `envs`, whose model (`runtime_envs`) is an arbitrary list: a program th
   a premise on the whole list.
 - **Rejected:** a second, unrelated list for `Environ` with a law tying it to `env` (two states for one fact); `Environ` as one
   operation returning the list (it would put Go's `copyenv` in the trusted step, and allocate).
+
+## The quota workload: the right to disarm is one ghost token of the cluster (2026-12-24 · #102 item 16, branch `d4-quota-client/2026-12-24`)
+
+`RunQuota` (`examples/etcd/dist/client/quota.go`, kind 23) panics if a write succeeds, or the store changes, between an `AlarmList` that
+shows `NOSPACE` and its own first disarm; if an acknowledged put is lost; or if a `Get`, `Delete` or `Compact` is refused for lack of space.
+
+* **The tie to the log.** `KVNames.dar` names a one-shot fact: `disarmPend` (not spent, owned by the workload) or `disarmSent` (persistent).
+  The KV invariant keeps `disarmLogOk`: a log with a disarm entry has `disarmSent`. So while the workload holds `disarmPend`, an alarm listed at some
+  log is on at every later one, and no write that costs space fires (`DisarmRight.lean`, `alarmListed_noWrite`). A request to disarm needs
+  `disarmSent`; the start hands `disarmPend` to the quota workload only, and no other workload disarms.
+* **Three phases** (`QuotaWorkDefs.lean`, `quInv`): filling, frozen (the state at the listing, with half of its variable), recovering. A put's receipt
+  carries the phase it began in: one begun while frozen cannot have succeeded.
+* **A deployment has a quota of its own exactly with this workload** (`WellFormed` rule 8), since every other workload's writes must not be
+  refused. A plan with its workloads dropped (`Deployment.directPlan`, the direct Maintenance runs) therefore keeps the quota workload when the
+  deployment has a quota; nothing runs it.
+* **The store is compacted at the current revision**, so the start gives `cret = 0` to a quota deployment.

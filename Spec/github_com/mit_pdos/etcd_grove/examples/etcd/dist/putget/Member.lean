@@ -62,7 +62,7 @@ abbrev Member.spec : Prop :=
   -- the addresses as Go strings (`AddrOk`'s loop runs to `len(a)`)
   peer.length + 1 < 2 ^ 63 → client.length + 1 < 2 ^ 63 →
   srvLevels (GF := GF) →
-  apply.backendUnderQuota → grpcRepliesFit → storage.diskOk →
+  grpcRepliesFit → storage.diskOk →
   v3rpc.ServerMethodSets →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget ∗
       threadTok ∗

@@ -38,7 +38,7 @@ abbrev apply.uberApplier.Apply.callSpecL : Prop :=
         apply.applierAdmL E (apply.baseChain E.authOn) base L) ∗
       ⌜E.authMode = .on γa ∧ (apply.adminKindOk rq ∨ apply.authQueryOk rq) ∧ apply.dispatchOk E.authOn rq ∧
         receiptBound GF ≤ 2 ^ 48 ∧ (apply.needAdminPermission rq = true → AG)⌝ ∗ ⌜skip = true → rq.txn.isSome = true⌝ ∗
-      ⌜x.chain = apply.baseChain E.authOn⌝ ∗
+      ⌜x.chain = apply.baseChain E.authOn ∨ x.chain = .capped (apply.baseChain E.authOn)⌝ ∗
       Own γa hs ∗ ⧗ 1 ∗ apply.adminWTs E ∗ W ∗ (if v3 then apply.adminExtraG E γa rq hs Pre else iprop(True)) }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.applyTok E ∗ apply.bkRTOf E ∗
@@ -63,12 +63,9 @@ theorem apply.uberApplier.Apply.wp_proofCallL
   iunfold apply.uberOwn at Hown
   icases Hown with ⟨%a, Ha, #HsW, %HcE, #Hsh⟩
   ihave #Hs := apply.applierSpecW_at _ _ _ $$ HsW
-  ihave #Hsh' : apply.uberShape E p (apply.baseChain E.authOn) a $$ []
-  · rw [← Hch]; iexact Hsh
   ihave #HAL : apply.applierAdmL E x.chain a L $$ []
-  · rw [Hch]
-    iapply apply.applierAdmL_cur
-    iframe Hsh'
+  · iapply apply.applierAdmL_curAt E p x.chain a Hch L
+    iframe Hsh
     try (iexists base; iframe #)
   ihave #Hs' := Hs
   iunfold apply.applierSpec at Hs'
