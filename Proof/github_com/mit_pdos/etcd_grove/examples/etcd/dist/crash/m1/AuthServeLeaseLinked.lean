@@ -49,7 +49,7 @@ abbrev localLeaseRuns (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ql : Loc) (
     grpcRunOkMd (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse)
       (@! etcdserverpb._Lease_LeaseTimeToLive_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
-      ics (client.etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) E (mvcc.api.mvccLeases E.γ)))
+      ics (client.etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow ρ.raft.raft) E (mvcc.api.mvccLeases E.γ)))
 
 /-- **`localLeaseRuns_of_server` from the lessor's reader side** (#98 srvd-on2, 2026-12-19): all it reads of the
 member's lease readiness (`srvLessorRd`, `lessorRdPool`), which the no-crash member's `srvLeaseRdN` holds. Over a TTL
@@ -61,7 +61,7 @@ theorem localLeaseRuns_of_rdP [HasExt reflectExt]
     (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable) (HL : srvLevels (GF := GF))
     (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
     (HT : threadBound GF ≤ 2 ^ 30 - 1) (Hrb : receiptBound GF ≤ 2 ^ 62) :
-    srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗ srvAuthLb s E ∗
+    srvPeerRt s ∗ srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗ srvAuthLb s E ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ □ (|==> idCred ρ.ids 1) ∗
@@ -72,7 +72,7 @@ theorem localLeaseRuns_of_rdP [HasExt reflectExt]
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ⊢
     □ localLeaseRuns s E ρ ql [il, im, iu] := by
-  iintro ⟨#Hlrd, #Hpool, #Hlb, #Pv, #Ps, #HreqM, #HrdM, #HNR, #Hq, #Hat, #Hil, #Him, #Hiu, #Hb, #Hrpl⟩
+  iintro ⟨#Hprt, #Hlrd, #Hpool, #Hlb, #Pv, #Ps, #HreqM, #HrdM, #HNR, #Hq, #Hat, #Hil, #Him, #Hiu, #Hb, #Hrpl⟩
   ihave #Hauth := srvAuthAt_of_viewsM ρ.kv.au s E ρ ρ.rd $$ []
   · iframe #
   ihave #Hwr := client.etcd_leaseRunOks_on ql pl s A lcid lmid E ρ ρ.rd il im iu γa hγa hlm rfl HL $$ []
@@ -82,16 +82,6 @@ theorem localLeaseRuns_of_rdP [HasExt reflectExt]
   ihave ⟨#HG, #Hwr⟩ := BigSepL.bigSepL_cons.1 $$ Hwr
   ihave ⟨#HR, -⟩ := BigSepL.bigSepL_cons.1 $$ Hwr
   let γr := ρ.rd
-  have h1 : srvRunBundle s E γr ⊢
-      (client.etcdGrpcSlot s E γr) ∗ iprop(True) := by
-    iintro H
-    ihave H := (client.etcdGrpcSlot_bundle s E γr).1 $$ H
-    iframe
-  have h2 : (client.etcdGrpcSlot s E γr) ∗ iprop(True) ⊢
-      srvRunBundle s E γr := by
-    iintro ⟨H, -⟩
-    iapply (client.etcdGrpcSlot_bundle s E γr).2
-    iexact H
   ihave #HaLL := srvAuthLeaseLb_of_server ρ.kv.au s E γr (Or.inr ⟨γa, hγa⟩) $$ []
   · iframe #
   icases v3rpc.srvHeaderFacts_server ρ.kv.au s E ρ $$ HreqM with ⟨%cs, %ms, #Hhf⟩
@@ -99,10 +89,9 @@ theorem localLeaseRuns_of_rdP [HasExt reflectExt]
       Hrb $$ []
   · iframe #
   ihave #Hms := client.etcd_leaseReadMethodsOkMd pl ql s A lcid lmid E ρ.kv.au γr
-    (mvcc.api.mvccLeases E.γ) il im iu hA $$ []
+    (mvcc.api.mvccLeases E.γ) ρ.raft.raft il im iu hA $$ []
   · iframe #
-  ihave #Hreads := client.srvRunOks_of_slot s E γr [il, im, iu] (client.etcdGrpcSlot s E γr)
-    iprop(True) h1 h2 HL (client.etcdLeaseReadMethodsMd ql s E (mvcc.api.mvccLeases E.γ)) $$ []
+  ihave #Hreads := client.srvRunOks_of_slot4 s E γr [il, im, iu] HL (client.etcdLeaseReadMethodsMd ql s E (mvcc.api.mvccLeases E.γ) ρ.raft.raft) $$ []
   · iframe #
   imodintro
   simp only [client.etcdLeaseReadMethodsMd, pbLeaseLeasesRequestT, pbLeaseLeasesResponseT,
@@ -118,7 +107,7 @@ theorem localLeaseRuns_of_rd [HasExt reflectExt] (ql pl s : Loc) (A : v3rpc.KVAn
     (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable) (HL : srvLevels (GF := GF))
     (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
     (HT : threadBound GF ≤ 2 ^ 30 - 1) (Hrb : receiptBound GF ≤ 2 ^ 62) (hP : leasePeersOk) :
-    srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗ srvAuthLb s E ∗
+    srvPeerRt s ∗ srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗ srvAuthLb s E ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ □ (|==> idCred ρ.ids 1) ∗
@@ -151,7 +140,10 @@ theorem localLeaseRuns_of_server [HasExt reflectExt] (ql pl s : Loc) (A : v3rpc.
   iintro ⟨#Hready, #Hrest⟩
   ihave #Hlr := server.memberLeaseReady_reader s E ρ.rd .revocable $$ Hready
   ihave ⟨#Hlrd, #Hpool⟩ := server.memberLeaseAt_lessorRd s E .revocable $$ Hlr
+  ihave #Hprt := server.memberLeaseAt_peerRt s E .revocable $$ Hlr
   iapply (localLeaseRuns_of_rd ql pl s A lcid lmid E ρ il im iu γa hγa hlm HL hau hA HT Hrb hP)
+  isplitr
+  · iexact Hprt
   isplitr
   · iexact Hlrd
   isplitr
@@ -407,10 +399,10 @@ theorem authLeaseRuns_of_convP [HasExt reflectExt]
           (etcdLeaseLeasesSpecVOn Γ mid))
     (hTl : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
       P ∗ grpcRunOkMd mh srv ics (client.etcdLeaseTTLSpecMd (srvTLSId s)
-          (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) E (mvcc.api.mvccLeases E.γ)) ⊢
+          (leaseTTLRow ρ.raft.raft) E (mvcc.api.mvccLeases E.γ)) ⊢
         grpcRunOkMd (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse) mh srv ics
           (etcdLeaseTTLSpecVOn Γ mid)) :
-    P ∗ srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗ srvAuthLb s E ∗
+    P ∗ srvPeerRt s ∗ srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗ srvAuthLb s E ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ □ (|==> idCred ρ.ids 1) ∗
@@ -421,7 +413,7 @@ theorem authLeaseRuns_of_convP [HasExt reflectExt]
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ⊢
     □ (⌜Γ.kv.lm = .revocable⌝ -∗ authLeaseRuns Γ mid ql [il, im, iu]) := by
-  iintro ⟨#HP, #Hlrd, #Hpool, #Hlb, #Pv, #Ps, #HreqM, #HrdM, #HNR, #Hq, #Hat, #Hil, #Him, #Hiu, #Hb, #Hrpl⟩ !> %hm
+  iintro ⟨#HP, #Hprt, #Hlrd, #Hpool, #Hlb, #Pv, #Ps, #HreqM, #HrdM, #HNR, #Hq, #Hat, #Hil, #Him, #Hiu, #Hb, #Hrpl⟩ !> %hm
   have hlm : ρ.rd.kv.lm = .revocable := hk.2.2.2.2.2.2.2.2.1.trans hm
   ihave #Hruns := localLeaseRuns_of_rdP wp_ttl ql pl s A lcid lmid E ρ il im iu γa hM hlm HL
     hau hA HT Hrb $$ []
@@ -462,10 +454,10 @@ theorem authLeaseRuns_of_conv [HasExt reflectExt] (ql pl s : Loc) (A : v3rpc.KVA
           (etcdLeaseLeasesSpecVOn Γ mid))
     (hTl : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
       P ∗ grpcRunOkMd mh srv ics (client.etcdLeaseTTLSpecMd (srvTLSId s)
-          (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) E (mvcc.api.mvccLeases E.γ)) ⊢
+          (leaseTTLRow ρ.raft.raft) E (mvcc.api.mvccLeases E.γ)) ⊢
         grpcRunOkMd (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse) mh srv ics
           (etcdLeaseTTLSpecVOn Γ mid)) :
-    P ∗ srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗ srvAuthLb s E ∗
+    P ∗ srvPeerRt s ∗ srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗ srvAuthLb s E ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ □ (|==> idCred ρ.ids 1) ∗
@@ -511,6 +503,7 @@ theorem authLeaseRuns_of_server [HasExt reflectExt] (ql pl s : Loc) (A : v3rpc.K
   iintro ⟨#Hmem, #Hready, #Hrest⟩
   ihave #Hlr := server.memberLeaseReady_reader s E ρ.rd Γ.kv.lm $$ Hready
   ihave ⟨#Hlrd, #Hpool⟩ := server.memberLeaseAt_lessorRd s E Γ.kv.lm $$ Hlr
+  ihave #Hprt := server.memberLeaseAt_peerRt s E Γ.kv.lm $$ Hlr
   ihave #Hread : leaseReadMember T s E ρ.rd Γ mid γa $$ []
   · iunfold leaseReadMember
     ihave #Hlrd' := Hlrd
@@ -530,9 +523,11 @@ theorem authLeaseRuns_of_server [HasExt reflectExt] (ql pl s : Loc) (A : v3rpc.K
     (fun _ _ _ => grpcRunOkMd_lease (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse) _ _ _ _ _ _
       (etcdLeaseLeasesSpecVOn_live T s E ρ Γ mid γa hM hau hk hr))
     (fun _ _ _ => grpcRunOkMd_lease (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse) _ _ _ _ _ _
-      (etcdLeaseTTLSpecVOn_live T (leaseTTLRow s γl) s E ρ Γ mid γa hM hau hk hr)))
+      (etcdLeaseTTLSpecVOn_live T (leaseTTLRow ρ.raft.raft) s E ρ Γ mid γa hM hau hk hr)))
   isplitr
   · iexact Hread
+  isplitr
+  · iexact Hprt
   isplitr
   · iexact Hlrd
   isplitr

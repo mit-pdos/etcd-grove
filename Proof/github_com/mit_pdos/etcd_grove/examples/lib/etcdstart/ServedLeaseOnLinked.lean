@@ -72,11 +72,12 @@ theorem lease_served_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk]
   · iframe #
   icases v3rpc.srvHeaderFacts_server ρ.kv.au s E ρ $$ HreqM with ⟨%cs, %ms, #Hhf⟩
   ihave ⟨#Hlrd, #Hpool⟩ := srvLeaseRd_lessorRd s E .revocable $$ Hlr
+  ihave #Hprt := srvLeaseRd_peerRt s E .revocable $$ Hlr
   ihave #HLR := v3rpc.raftLeaseRead_server s E ρ ρ.rd (mvcc.api.mvccLeases E.γ) cs ms HT Hrb hP
     $$ []
   · iframe #
   imod (client.etcd_lease_read_served addr ql pl s A lcid lmid E ρ.kv.au ρ.rd (mvcc.api.mvccLeases E.γ)
-      il im iu regs sms hA HLr HL) $$ [] with ⟨#HT', #HL'⟩
+      ρ.raft.raft il im iu regs sms hA HLr HL) $$ [] with ⟨#HT', #HL'⟩
   · iframe #
   imodintro
   iunfold etcdLeaseServedOn

@@ -195,6 +195,17 @@ instance memberLeaseAt_persistent (s : Loc) (E : apply.AEnv GF) (m : lease.Mode)
   split <;> infer_instance
 
 omit package_sem in
+/-- The peers' round tripper of the member's lease part (2026-12-28): what a follower's `leaseTimeToLive` forwards
+through. -/
+theorem memberLeaseAt_peerRt (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
+    memberLeaseAt s E m ⊢ srvPeerRt s := by
+  unfold memberLeaseAt
+  split
+  · exact srvLeaseRd_peerRt s E m
+  · iintro ⟨%σ₀, #H⟩
+    iapply lease.srvInvAt_peerRt s E m σ₀ $$ H
+
+omit package_sem in
 theorem memberLeaseAt_lessorRd (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
     memberLeaseAt s E m ⊢
       srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) := by

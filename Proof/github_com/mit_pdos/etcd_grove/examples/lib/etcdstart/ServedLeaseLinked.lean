@@ -47,10 +47,10 @@ private abbrev grantRun (ql : Loc) (ics : List GoFunc)
     (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql) ics S
 
-private def grantMethods (q s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+private def grantMethods (q : Loc) (γg : SrvRaft) (E : apply.AEnv GF) (γr : ReadNames) :
     List (GrpcMethod GF) :=
   [⟨go!"/etcdserverpb.Lease/LeaseTimeToLive", pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveResponseT,
-     GrpcSpec.md (etcdLeaseTTLSpecLive (mvcc.api.mvccLeases E.γ) (leaseTTLRow s (mvcc.api.mvccLeases E.γ))),
+     GrpcSpec.md (etcdLeaseTTLSpecLive (mvcc.api.mvccLeases E.γ) (leaseTTLRow γg)),
      (functions etcdserverpb._Lease_LeaseTimeToLive_Handler []),
      interface.mkOk (go.GoType.PointerType
        go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q, pbLeaseTimeToLiveRequestT_reg, pbLeaseTimeToLiveResponseT_reg⟩,
@@ -248,16 +248,6 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
       rw [hRs, hRE]
       iframe; iframe #
   -- the one gRPC slot, a run's bundle with its level-0 token
-  have h1 : srvRunBundle s E γr ⊢
-      (client.etcdGrpcSlot s E γr) ∗ iprop(True) := by
-    iintro H
-    ihave H := (client.etcdGrpcSlot_bundle s E γr).1 $$ H
-    iframe
-  have h2 : (client.etcdGrpcSlot s E γr) ∗ iprop(True) ⊢
-      srvRunBundle s E γr := by
-    iintro ⟨H, -⟩
-    iapply (client.etcdGrpcSlot_bundle s E γr).2
-    iexact H
   -- the lease reads' contract (`raftLeaseRead_server`), at the views keyed on the deployment's auth
   -- setting (no-mode N3 m5a: the store runs, `.on γa`, kept disabled by `kvInv` at `au = false`)
   ihave %hM := isServerReadM_authOn ρ.kv.au s E γr $$ Hrd
@@ -284,6 +274,7 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
   · iframe #
   icases v3rpc.srvHeaderFacts_server ρ.kv.au s E ρ $$ HreqM with ⟨%cs, %ms, #Hhf⟩
   ihave ⟨#Hlrd, #Hpool⟩ := srvLeaseRd_lessorRd s E m $$ Hlr
+  ihave #Hprt := srvLeaseRd_peerRt s E m $$ Hlr
   ihave #HLR := v3rpc.raftLeaseRead_server s E ρ γr (mvcc.api.mvccLeases E.γ) cs ms HT
       (Nat.le_trans Hrb (Nat.pow_le_pow_right (by decide) (by decide))) hP $$ []
   · iframe #
@@ -306,11 +297,10 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
   cases m with
   | none =>
     -- the KV calls and the lease reads
-    ihave #Hlms := client.etcd_leaseReadMethodsOk pl ql s C.A lcid lmid E ρ.kv.au γr (mvcc.api.mvccLeases E.γ) il im iu
+    ihave #Hlms := client.etcd_leaseReadMethodsOk pl ql s C.A lcid lmid E ρ.kv.au γr (mvcc.api.mvccLeases E.γ) ρ.raft.raft il im iu
         (by rw [HCA]; rfl) $$ []
     · iframe #
-    ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
-        (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
+    ihave #Hks := client.srvRunOks_of_slot4 s E γr [il, im, iu] HL
         (client.etcdLeaseReadMethods ql) $$ []
     · iframe #
     rw [HCA]
@@ -397,8 +387,7 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
       iapply client.quotaRaiseOk_kvSlot s E ρ γr
       iframe #
       iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
-    ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
-        (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
+    ihave #Hks := client.srvRunOks_of_slot4 s E γr [il, im, iu] HL
         (client.etcdLeaseGrantMethods ql E γr) $$ []
     · iframe #
     rw [HCA]
@@ -488,9 +477,8 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
       iapply client.quotaRaiseOk_kvSlot s E ρ γr
       iframe #
       iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
-    ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
-        (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
-        (client.etcdLeaseGrantLiveMethods ql s E γr) $$ []
+    ihave #Hks := client.srvRunOks_of_slot4 s E γr [il, im, iu] HL
+        (client.etcdLeaseGrantLiveMethods ql ρ.raft.raft E γr) $$ []
     · iframe #
     -- Each grant caller can supply its own log bound. All resources shared
     -- across invocations are persistent, including the bound itself.
@@ -525,9 +513,8 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
         iapply client.quotaRaiseOk_kvSlot s E ρ γr
         iframe #
         iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
-      ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
-          (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
-          (client.etcdLeaseGrantLiveMethodsAt G ql s E γr) $$ []
+      ihave #Hks := client.srvRunOks_of_slot4 s E γr [il, im, iu] HL
+          (client.etcdLeaseGrantLiveMethodsAt G ql ρ.raft.raft E γr) $$ []
       · iframe #
       simp only [client.etcdLeaseGrantLiveMethodsAt, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
         pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT,
@@ -536,7 +523,7 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
       ihave ⟨-, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
       ihave ⟨#HG1, -⟩ := BigSepL.bigSepL_cons.1 $$ Hks
       iExactEq HG1; rfl
-    ihave #Hboth : iprop(□ [∗list] m ∈ grantMethods ql s E γr,
+    ihave #Hboth : iprop(□ [∗list] m ∈ grantMethods ql ρ.raft.raft E γr,
         grpcRunOkMd #m.handler m.srv [il, im, iu] m.spec) $$ []
     · iintro !>
       simp only [grantMethods, client.etcdLeaseGrantLiveMethods, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
@@ -557,7 +544,7 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
       iexact Hnil
     rw [HCA]
     imod (kv_started_nrIf nr addr gs q p s lis E ρ γr wl cid mid C.n il im iu ims is svcs regs
-        sregs (grantMethods ql s E γr) (Wo.toList.map (fun W => v3rpc.watchMethod pw R W))
+        sregs (grantMethods ql ρ.raft.raft E γr) (Wo.toList.map (fun W => v3rpc.watchMethod pw R W))
         Hregs
         (by
           intro m hm
@@ -598,7 +585,7 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
       ihave #H2' := (isGrpcRpc_md _ _ _).2 $$ H2
       ihave #H3' := (isGrpcRpc_md _ _ _).2 $$ H3
       -- the lease reads at the old specs, from the revocable mode's, at the lower bound `0`
-      ihave #H1a := isGrpcRpc_leaseTTL_live_any a (mvcc.api.mvccLeases E.γ) s 0 $$ [$Hlb0 $H1']
+      ihave #H1a := isGrpcRpc_leaseTTL_live_any a (mvcc.api.mvccLeases E.γ) ρ.raft.raft 0 $$ [$Hlb0 $H1']
       ihave #H2a := isGrpcRpc_leaseLeases_live_any a (mvcc.api.mvccLeases E.γ) 0 $$ [$Hlb0 $H2']
       imodintro
       iframe Hss HNa

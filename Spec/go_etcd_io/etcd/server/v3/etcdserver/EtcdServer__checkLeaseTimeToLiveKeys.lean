@@ -44,11 +44,11 @@ abbrev EtcdServer.checkLeaseTimeToLiveKeys.spec : Prop :=
       mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       □ (⌜au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) ∗ E.RD ∗
-      keys ↦* kbs ∗ [∗list] kb ∈ kbs, ∃ k : List w8, kb ↦* k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝ }}
+      keys ↦* kbs ∗ [∗list] kb ∈ kbs, ∃ k : List w8, kb ↦*□ k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝ }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"checkLeaseTimeToLiveKeys"))
       (Val #(GoInterface.ok ctx))) (Val #keys))
   {{ (err : GoInterface), RET #err; E.RD ∗ keys ↦* kbs ∗
-      ∃ ks : List (List w8), ([∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗ authApplyErrIs err ∗
+      ∃ ks : List (List w8), ([∗list] kb;k ∈ kbs;ks, kb ↦*□ k) ∗ authApplyErrIs err ∗
         (∀ _ : err = GoInterface.nil, leaseCheckFrom (srvTLSId s) E tok n
           (fun info => [∗list] k ∈ ks, auth.permVerdictFrom E.authMode n info k [] .read GoInterface.nil)) }}
 

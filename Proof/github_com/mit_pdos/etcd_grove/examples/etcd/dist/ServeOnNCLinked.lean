@@ -263,7 +263,7 @@ theorem Serve_dist.servesOnNC [HasExt reflectExt]
     iexact Hkva
   -- Lease
   iunfold etcdstart.srvLeaseRdN at Hlr
-  icases Hlr with ⟨-, #Hlrd, #Hpool, -, -⟩
+  icases Hlr with ⟨#Hprt, #Hlrd, #Hpool, -, -⟩
   ihave #Hri : lease.lessorRdInv γl $$ []
   · ihave #Hlrd' := Hlrd
     iunfold srvLessorRd at Hlrd'
@@ -279,7 +279,7 @@ theorem Serve_dist.servesOnNC [HasExt reflectExt]
       (fun mh srv ics => (Iris.BI.sep_mono_left (by iintro ⟨#H, -⟩; iexact H)).trans
         (leaseRevokeRun_NC T E ρ Γ mid hM hk hh hr mh srv ics))
       (fun mh srv ics => leaseLeasesRun_NC T E γl Γ mid hM mh srv ics)
-      (fun mh srv ics => leaseTTLRun_NC T (leaseTTLRow s γl) E γl Γ mid hM mh srv ics) $$ []
+      (fun mh srv ics => leaseTTLRun_NC T (leaseTTLRow ρ.raft.raft) E γl Γ mid hM mh srv ics) $$ []
   · isplitr
     · iframe Hmw Hri
     iframe #

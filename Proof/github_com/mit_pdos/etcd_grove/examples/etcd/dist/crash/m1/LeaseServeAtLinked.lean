@@ -43,17 +43,6 @@ theorem leaseEnts_active_at [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (�
   intro A sics regs sregs il im iu hA Hrb HT hnd
   iintro ⟨#Pv3, #Psrv, #HreqM, #HrdM, #HaLb, ⟨#Hready, #Hlink⟩, #Hb, #Hrp, #Hlu, #Hil, #Him, #Hiu⟩
   let γr := ρ.rd
-  -- the one gRPC slot, a run's bundle with its level-0 token (as `kv_lease_served_core`)
-  have h1 : srvRunBundle s E γr ⊢
-      (client.etcdGrpcSlot s E γr) ∗ iprop(True) := by
-    iintro H
-    ihave H := (client.etcdGrpcSlot_bundle s E γr).1 $$ H
-    iframe
-  have h2 : (client.etcdGrpcSlot s E γr) ∗ iprop(True) ⊢
-      srvRunBundle s E γr := by
-    iintro ⟨H, -⟩
-    iapply (client.etcdGrpcSlot_bundle s E γr).2
-    iexact H
   -- (no-mode N3 m5a) the store runs, `.on γa`, kept disabled by `kvInv` at `au = false`
   ihave %hM := isServerReadM_authOn ρ.kv.au s E γr $$ HrdM
   ihave #Hauth := srvAuthAt_of_viewsM ρ.kv.au s E ρ γr $$ []
@@ -73,6 +62,7 @@ theorem leaseEnts_active_at [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (�
   icases v3rpc.srvHeaderFacts_server ρ.kv.au s E ρ $$ HreqM with ⟨%cs, %ms, #Hhf⟩
   ihave #Hlr := server.memberLeaseReady_reader s E ρ.rd Γ.kv.lm $$ Hready
   ihave ⟨#Hlrd, #Hpool⟩ := server.memberLeaseAt_lessorRd s E Γ.kv.lm $$ Hlr
+  ihave #Hprt := server.memberLeaseAt_peerRt s E Γ.kv.lm $$ Hlr
   ihave #HLR := v3rpc.raftLeaseRead_server s E ρ γr (mvcc.api.mvccLeases E.γ) cs ms HT
       (Nat.le_trans Hrb (Nat.pow_le_pow_right (by decide) (by decide))) hP $$ []
   · iframe #
@@ -116,8 +106,7 @@ theorem leaseEnts_active_at [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (�
       iapply client.quotaRaiseOk_kvSlot s E ρ γr
       iframe #
       iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
-    ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
-        (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
+    ihave #Hks := client.srvRunOks_of_slot4 s E γr [il, im, iu] HL
         (client.etcdLeaseGrantMethodsAt G ql E γr) $$ []
     · iframe #
     simp only [client.etcdLeaseGrantMethodsAt, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
@@ -174,9 +163,8 @@ theorem leaseEnts_active_at [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (�
       iapply client.quotaRaiseOk_kvSlot s E ρ γr
       iframe #
       iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
-    ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
-        (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
-        (client.etcdLeaseGrantLiveMethodsAt G ql s E γr) $$ []
+    ihave #Hks := client.srvRunOks_of_slot4 s E γr [il, im, iu] HL
+        (client.etcdLeaseGrantLiveMethodsAt G ql ρ.raft.raft E γr) $$ []
     · iframe #
     simp only [client.etcdLeaseGrantLiveMethodsAt, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
       pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT,
@@ -212,9 +200,8 @@ theorem leaseEnts_active_at [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (�
         iapply client.quotaRaiseOk_kvSlot s E ρ γr
         iframe #
         iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
-      ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
-          (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
-          (client.etcdLeaseGrantLiveMethodsAt G ql s E γr) $$ []
+      ihave #Hks := client.srvRunOks_of_slot4 s E γr [il, im, iu] HL
+          (client.etcdLeaseGrantLiveMethodsAt G ql ρ.raft.raft E γr) $$ []
       · iframe #
       simp only [client.etcdLeaseGrantLiveMethodsAt, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
         pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT,
@@ -235,7 +222,7 @@ theorem leaseEnts_active_at [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (�
     iintro !> %name %ent %he
     obtain ⟨he, hka⟩ := he
     iapply (leaseEnts_rev_at (EM := v3rpc.etcdModelOfServer E γr false) (Γ.ls mid) (mvcc.api.mvccLeases E.γ)
-      (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) ql [il, im, iu] sics regs sregs HLr hnd name ent Γ.kv γr.kv hk he hka)
+      (leaseTTLRow ρ.raft.raft) ql [il, im, iu] sics regs sregs HLr hnd name ent Γ.kv γr.kv hk he hka)
     imodintro
     iframe HlbS Hlb0 HL2 HR
     isplitr
