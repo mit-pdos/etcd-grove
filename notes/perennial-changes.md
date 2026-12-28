@@ -24,8 +24,9 @@ The responder uses `Time.MarshalJSON` and the worker's proposed codec uses
 bodies unbound. In a private checkout, adding both to `translate` in
 `Perennial/Code/time.toml` sufficed for the generated pins and for proofs of
 both wrappers given contracts of `appendStrictRFC3339` and `parseStrictRFC3339`.
-Adding `parseStrictRFC3339` and `RFC3339` also checks the dispatch between
-`parseRFC3339` and `Parse` under their contracts.
+Adding `Time.appendStrictRFC3339`, `parseStrictRFC3339` and `RFC3339`
+also checks the year and zone tests and the dispatch between parsers,
+given contracts for `Time.appendFormatRFC3339`, `parseRFC3339` and `Parse`.
 The proof of local-zone lookup will need to cover time's package initialization
 and zoneinfo file reads. The methods and their generic specs belong in
 Perennial (#102 comment 8158854666). The [scratch check](axiom-review/probe-response/README.md)

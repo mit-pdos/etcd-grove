@@ -100,8 +100,9 @@ The minimal change for the two method table entries is to add
 1.26.11. The generated `Time.TypeAssumptions` then pins the methods by
 `MarshalJSON_unfold` and `ptr_UnmarshalText_unfold`. No change to
 `TrustedCode` or to the package imports is needed for this step.
-The check also translates `parseStrictRFC3339` and the `RFC3339` layout.
-`Perennial.Proof.time` and `Perennial.Proof.errors.Link` build. All three
+The check also translates `Time.appendStrictRFC3339`, `parseStrictRFC3339`
+and the `RFC3339` layout. `Perennial.Proof.time` and
+`Perennial.Proof.errors.Link` build. All four
 proofs in `TimeMethods.lean` print only the three standard Lean axioms.
 
 * `parseStrictRFC3339.of_parsers` proves the switch between the fast
@@ -115,6 +116,12 @@ proofs in `TimeMethods.lean` print only the three standard Lean axioms.
   returned by `parseStrictRFC3339` even on failure. The parser premise
   takes a predicate on the returned error. For the worker it would be
   `http.errStrOk`.
+* `Time.appendStrictRFC3339.of_format` checks the year separator, the
+  last byte and the numeric zone in Go's strict formatter. Its premise
+  on `appendFormatRFC3339` preserves the opening quote and supplies at
+  least 20 plain bytes after it. The proof splits and rejoins the last
+  five bytes for the two-digit hour check. Both explicit errors use
+  `errors.New` and support the `Error` call in `MarshalJSON`.
 * `Time.MarshalJSON.of_append` proves allocation of the buffer, both
   quote writes and wrapping of the helper's error by `errors.New`.
   Its premise on `appendStrictRFC3339` returns the buffer and capacity on
@@ -122,10 +129,10 @@ proofs in `TimeMethods.lean` print only the three standard Lean axioms.
   returns on failure. The caller chooses the byte predicate. For the probe
   encoder it would be `JsonScan.plainEnc`.
 
-**What remains.** The formatter `appendStrictRFC3339` and the parsers
+**What remains.** The formatter `appendFormatRFC3339` and the parsers
 `parseRFC3339` and `Parse` still need their own pins and proofs.
-An exploratory translation also selected `Time.appendStrictRFC3339`,
-`Time.appendFormatRFC3339`, `parseRFC3339`,
+An exploratory translation also selected `Time.appendFormatRFC3339`,
+`parseRFC3339`,
 `Time.locabs`, `Location.get`, `Location.lookup`, `Parse`, `parse`,
 `initLocal`, `loadLocation`, `loadTzinfo`, `readFile`, `open`, `read`
 and `closefd`. To elaborate the generated code it needed imports of

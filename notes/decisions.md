@@ -46421,7 +46421,10 @@ Choosing the concrete Go bodies for both methods keeps the JSON quoting,
 error wrapping and assignment in the proof. The two methods only need two
 new entries in Perennial's time translation. Adding `parseStrictRFC3339` and `RFC3339`
 lets us verify the dispatch to the fast parser and the fallback. The fast
-parser must preserve the input because Go uses it again on failure. The [private translation check](axiom-review/probe-response/README.md)
+parser must preserve the input because Go uses it again on failure.
+Translating `Time.appendStrictRFC3339` lets us prove the bounds of its
+byte reads using the minimum length of a formatted RFC 3339 timestamp
+and handle both Go errors without any validity requirement on the zone. The [private translation check](axiom-review/probe-response/README.md)
 parameterizes the helper specifications by the predicates the caller needs on
 bytes and errors so Perennial need not import the JSON scanner or the HTTP
 library. The separate consistency witnesses implement no part of the program.

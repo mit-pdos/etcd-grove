@@ -1,6 +1,6 @@
 /-
 Check inside a private Perennial checkout with the two time methods
-and the strict parser translated. Their helper contracts are hypotheses.
+and both strict RFC 3339 helpers translated. Their helper contracts are hypotheses.
 -/
 module
 
@@ -68,6 +68,132 @@ theorem time.Time.UnmarshalText.of_parse (E : GoInterface → IProp GF)
   wp_apply (hParse s bs) $$ [$Hs] as %t %e He
   iapply HΦ
   iframe Hp He
+
+/-- The opening quote is already in the buffer. The shortest RFC 3339
+timestamp has twenty bytes, including its zone. That suffices for the
+year separator, the last byte and the numeric zone checks. -/
+theorem time.Time.appendStrictRFC3339.of_format (plain : w8 → Prop)
+    (hFormat : ∀ (t : time.Time) (l : Loc) (b : GoSlice), t.loc' = l →
+      {{ (globalAddr time.Local ↦□ l ∗ b ↦* [W8 34] ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
+        (App (App (Val (t @!! time.Time.ty @!! go!"appendFormatRFC3339")) (Val #b)) (Val #true))
+      {{ (x : GoSlice), RET #x;
+          ∃ s : List w8, x ↦* (W8 34 :: s) ∗ ownSliceCap w8 x (DFrac.own 1) ∗
+            ⌜20 ≤ s.length ∧ ∀ c ∈ s, plain c⌝ }}) :
+    ∀ (t : time.Time) (l : Loc) (b : GoSlice), t.loc' = l →
+      {{ (globalAddr time.Local ↦□ l ∗ b ↦* [W8 34] ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
+        (App (Val (t @!! time.Time.ty @!! go!"appendStrictRFC3339")) (Val #b))
+      {{ (x : GoSlice) (e : GoInterface), RET (PairV #x #e);
+          ∃ s : List w8, x ↦* (W8 34 :: s) ∗ ownSliceCap w8 x (DFrac.own 1) ∗
+            (⌜e = GoInterface.nil ∧ ∀ c ∈ s, plain c⌝ ∨
+              ∃ ei : GoInterfaceOk, ⌜e = GoInterface.ok ei⌝ ∗
+                {{ (True : IProp GF) }}
+                  (App (Val #(methods ei.ty go!"Error" ei.v)) (Val #()))
+                {{ (msg : GoString), RET #msg; True }}) }} := by
+  intro t l b ht
+  wp_start as ⟨#Hl, Hb, Hc⟩
+  ihave %hb := ownSlice_len $$ Hb
+  have hn : b.len = W64 1 := by simp at hb; word
+  wp_auto
+  wp_apply (hFormat t l b ht) $$ [$Hl $Hb $Hc] as %x ⟨%s, Hx, Hcap, %hs⟩
+  ihave %hx := ownSlice_len $$ Hx
+  obtain ⟨hlen, hp⟩ := hs
+  simp only [List.length_cons] at hx
+  let bs : List w8 := W8 34 :: s
+  have lt : 5 < bs.length := by simp [bs]; omega
+  rw [ite_eq_left (by word)]
+  wp_apply wp_load_slice_index _ _ _ _ bs[5] (by word) $$ [Hx] as Hx
+  · iframe; ipureintro; rw [hn]; exact List.getElem?_eq_getElem lt
+  wp_if_destruct
+
+  · wp_apply errors.wp_New as %err ⟨-, #HE⟩
+    iapply HΦ
+    iexists s
+    iframe Hx Hcap
+    iright
+    iexists err
+    isplitr
+    · ipureintro; rfl
+    iintro !> %Ψ - HΨ
+    iapply HE
+    inext
+    iapply HΨ
+    itrivial
+  have last : (sint.Z (x.len - W64 1)).toNat < bs.length := by
+    simp only [bs, List.length_cons]; word
+  rw [ite_eq_left (by word)]
+  obtain ⟨z, hz⟩ : ∃ z, bs[(sint.Z (x.len - W64 1)).toNat]? = some z := ⟨_, List.getElem?_eq_getElem last⟩
+  wp_apply wp_load_slice_index _ _ _ _ z (by word) $$ [Hx] as Hx
+  · iframe; ipureintro; exact hz
+  wp_if_destruct
+  rotate_left
+  · iapply HΦ
+    iexists s
+    iframe Hx Hcap
+    ileft
+    ipureintro; exact ⟨rfl, hp⟩
+  have prev : (sint.Z (x.len - W64 6)).toNat < bs.length := by
+    simp only [bs, List.length_cons]; word
+  rw [ite_eq_left (by word)]
+  obtain ⟨d, hd⟩ : ∃ d, bs[(sint.Z (x.len - W64 6)).toNat]? = some d := ⟨_, List.getElem?_eq_getElem prev⟩
+  wp_apply wp_load_slice_index _ _ _ _ d (by word) $$ [Hx] as Hx
+  · iframe; ipureintro; exact hd
+  wp_if_destruct
+  wp_if_destruct
+  · wp_apply errors.wp_New as %err ⟨-, #HE⟩
+    iapply HΦ
+    iexists s
+    iframe Hx Hcap
+    iright
+    iexists err
+    isplitr
+    · ipureintro; rfl
+    iintro !> %Ψ - HΨ
+    iapply HE
+    inext
+    iapply HΨ
+    itrivial
+  all_goals
+    ihave %hc := ownSliceCap_wf $$ Hcap
+    have hk : 0 ≤ sint.Z (x.len - W64 5) ∧ sint.Z (x.len - W64 5) ≤ sint.Z x.len := by word
+    rw [ite_eq_left (by word)]
+    ihave ⟨Hpre, Hsuf⟩ := (ownSlice_split_all (V := w8) (x.len - W64 5) x _ bs hk).1 $$ Hx
+    wp_auto
+    let suf := bs.drop (sint.nat (x.len - W64 5))
+    have hlen' : suf.length = 5 := by
+      simp only [suf, List.length_drop, bs, List.length_cons]
+      word
+    have ht0 : 0 < suf.length := by omega
+    have ht1 : 1 < suf.length := by omega
+    rw [ite_eq_left (by word)]
+    wp_apply wp_load_slice_index _ _ _ _ suf[0] (by decide) $$ [Hsuf] as Hsuf
+    · iframe; ipureintro; exact List.getElem?_eq_getElem ht0
+    wp_auto
+    rw [ite_eq_left (by word)]
+    wp_apply wp_load_slice_index _ _ _ _ suf[1] (by decide) $$ [Hsuf] as Hsuf
+    · iframe; ipureintro; exact List.getElem?_eq_getElem ht1
+    ihave Hx := (ownSlice_split_all (V := w8) (x.len - W64 5) x _ bs hk).2 $$ [$Hpre $Hsuf]
+    wp_if_destruct
+    · wp_apply errors.wp_New as %err ⟨-, #HE⟩
+      iapply HΦ
+      iexists s
+      iframe Hx Hcap
+      iright
+      iexists err
+      isplitr
+      · ipureintro; rfl
+      iintro !> %Ψ - HΨ
+      iapply HE
+      inext
+      iapply HΨ
+      itrivial
+    · iapply HΦ
+      iexists s
+      iframe Hx Hcap
+      ileft
+      ipureintro; exact ⟨rfl, hp⟩
+
+
+#print axioms time.Time.appendStrictRFC3339.of_format
 
 /-- The helper appends into a buffer already holding the opening quote.
 Go appends the closing quote on both paths, then discards the slice on
