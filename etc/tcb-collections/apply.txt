@@ -15,7 +15,7 @@ axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 5951234340534187904
-axiom storage.NewBackendQuota.wp_proof 12976091448980661419
+axiom storage.NewBackendQuota.wp_proof 6757669277286629667
 axiom strings.ToLower.implOk 14179716517871294689
 axiom txn.WarnOfExpensiveRequest.implOk 17364384228672313258
 axiom txn.WarnOfFailedRequest.implOk 8946138406841706704
