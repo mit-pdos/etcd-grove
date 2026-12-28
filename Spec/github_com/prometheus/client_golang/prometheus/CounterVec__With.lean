@@ -29,7 +29,7 @@ the map is read at any fraction and kept. -/
 abbrev prometheus.CounterVec.With.spec : Prop :=
   ∀ (cv : Loc) (labels : Loc) (ls : List GoString) (M : GMap GoString GoString) (dq : DFrac),
   {{ isPkgInitSome (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus ∗
-      ⌜prometheus.vecLabels cv ls ∧ prometheus.labelMapOk ls M⌝ ∗ labels ↦${dq} M }}
+      ⌜prometheus.vecLabels .counter cv ls ∧ prometheus.labelMapOk ls M⌝ ∗ labels ↦${dq} M }}
     (App (Val (cv @!! go.GoType.PointerType github_com.prometheus.client_golang.prometheus.CounterVec.ty @!! go!"With"))
       (Val #labels))
   {{ (c : GoInterface), RET #c; ∃ ci : GoInterfaceOk, ⌜c = GoInterface.ok ci⌝ ∗

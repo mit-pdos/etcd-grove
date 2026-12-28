@@ -236,8 +236,8 @@ axiom init_0_implOk [promreg_gs : EtcdGrove.prometheus.PromRegGS GF] [_root_.Per
         EtcdGrove.prometheus.collectorName cfdUsed (EtcdGrove.prometheus.fqName go!"os" go!"fd" go!"used") ∗
         globalAddr fdLimit ↦□ GoInterface.ok cfdLimit ∗
         EtcdGrove.prometheus.collectorName cfdLimit (EtcdGrove.prometheus.fqName go!"os" go!"fd" go!"limit") ∗
-        ⌜EtcdGrove.prometheus.vecLabels vcurrentVersion [go!"server_version"]⌝ ∗
-        ⌜EtcdGrove.prometheus.vecLabels vcurrentGoVersion [go!"server_go_version"]⌝ ∗
+        ⌜EtcdGrove.prometheus.vecLabels .gauge vcurrentVersion [go!"server_version"]⌝ ∗
+        ⌜EtcdGrove.prometheus.vecLabels .gauge vcurrentGoVersion [go!"server_go_version"]⌝ ∗
         EtcdGrove.prometheus.idToks (EtcdGrove.prometheus.PromRegGS.γ (GF := GF)) (regNames.map EtcdGrove.prometheus.descId ++ regKeys) }}
       (App (Val init.«0».impl) (Val #()))
     {{ RET #(); True }}
@@ -391,8 +391,8 @@ theorem init_0_implOk_witness [promreg_gs : EtcdGrove.prometheus.PromRegGS GF] [
         EtcdGrove.prometheus.collectorName cfdUsed (EtcdGrove.prometheus.fqName go!"os" go!"fd" go!"used") ∗
         globalAddr fdLimit ↦□ GoInterface.ok cfdLimit ∗
         EtcdGrove.prometheus.collectorName cfdLimit (EtcdGrove.prometheus.fqName go!"os" go!"fd" go!"limit") ∗
-        ⌜EtcdGrove.prometheus.vecLabels vcurrentVersion [go!"server_version"]⌝ ∗
-        ⌜EtcdGrove.prometheus.vecLabels vcurrentGoVersion [go!"server_go_version"]⌝ ∗
+        ⌜EtcdGrove.prometheus.vecLabels .gauge vcurrentVersion [go!"server_version"]⌝ ∗
+        ⌜EtcdGrove.prometheus.vecLabels .gauge vcurrentGoVersion [go!"server_go_version"]⌝ ∗
         EtcdGrove.prometheus.idToks (EtcdGrove.prometheus.PromRegGS.γ (GF := GF)) (regNames.map EtcdGrove.prometheus.descId ++ regKeys) }}
       (App (Val init_0_implOk_model) (Val #()))
     {{ RET #(); True }} := by

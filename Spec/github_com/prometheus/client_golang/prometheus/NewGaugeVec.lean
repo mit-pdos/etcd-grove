@@ -41,7 +41,7 @@ abbrev prometheus.NewGaugeVec.spec : Prop :=
   prometheus.labelNamesOk ls →
   {{ (s ↦*{dq} ls : IProp GF) }}
     (App (App (Val (@! github_com.prometheus.client_golang.prometheus.NewGaugeVec)) (Val #o)) (Val #s))
-  {{ (v : Loc), RET #v; ⌜prometheus.vecLabels v ls⌝ ∗
+  {{ (v : Loc), RET #v; ⌜prometheus.vecLabels .gauge v ls⌝ ∗
       prometheus.collectorName
         (interface.mk (go.GoType.PointerType github_com.prometheus.client_golang.prometheus.GaugeVec.ty) #v)
         (prometheus.fqName ns sub name) }}
