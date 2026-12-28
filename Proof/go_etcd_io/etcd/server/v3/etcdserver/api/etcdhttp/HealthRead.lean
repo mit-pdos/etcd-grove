@@ -224,9 +224,7 @@ theorem etcdhttp.healthCtx_root (parent child : GoInterfaceOk) (cd : context.Con
       simp only [GoInterface.ok.injEq] at h
       subst h
       simp [go_opentelemetry_io.otel.trace.traceContextKeyType.ty, google_golang_org.grpc.metadata.mdIncomingKey.ty]
-  · iunfold traceutil.ctxTraceIs at Ht
-    iunfold traceutil.ctxTraceIs
-    iapply Hoth $$ %_ %_ [] Ht
+  · iapply Hoth $$ %_ %_ [] Ht
     ipureintro
     refine ⟨etcdhttp.traceKeyVal_notIntPtr, ?_⟩
     intro ki h
