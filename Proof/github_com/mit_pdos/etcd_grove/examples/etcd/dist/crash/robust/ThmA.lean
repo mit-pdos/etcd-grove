@@ -891,7 +891,7 @@ theorem clusterStartDCC_R_lx_at_input [HasExt reflectExt] [GoGlobalContext] [lct
     (hEM : ∀ (c : ClusterNames) (i : Nat), c.γk.cret = cretOf d →
       (c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps) →
       Robust.MemberDiskI.StartOk c d boot d.cfg.auth lm →
-      Robust.EtcdMainArm (I c i) c d (d.withClientPlan input) boot i (kf (memberIdD d i)) (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0)))) :
+      Robust.EtcdMainArm (I c i) c d (d.withClientPlan input) boot i (kf (memberIdD d i)) (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (d.ids.getD i (W64 0)))) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] i ↦ _m ∈ d.members, kvFloorFresh (GF := etcdDistGF) (kf (memberIdD d i))) -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := etcdDistGF) c d.cfg.auth ∗
@@ -1057,7 +1057,7 @@ theorem clusterStartDCC_R_lx_at [HasExt reflectExt] [GoGlobalContext] [lctx : Go
     (hEM : ∀ (c : ClusterNames) (i : Nat), c.γk.cret = cretOf d →
       (c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps) →
       Robust.MemberDiskI.StartOk c d boot d.cfg.auth lm →
-      Robust.EtcdMainArm (I c i) c d (d.withClientPlan d) boot i (kf (memberIdD d i)) (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0)))) :
+      Robust.EtcdMainArm (I c i) c d (d.withClientPlan d) boot i (kf (memberIdD d i)) (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (d.ids.getD i (W64 0)))) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] i ↦ _m ∈ d.members, kvFloorFresh (GF := etcdDistGF) (kf (memberIdD d i))) -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := etcdDistGF) c d.cfg.auth ∗

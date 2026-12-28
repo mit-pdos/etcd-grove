@@ -127,7 +127,7 @@ noncomputable def Stage1.etcdMainArm_of (actual : Deployment) (Addr : IProp etcd
     {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (g : Option GName) (backup : Bool) (Svc : GrpcSvc etcdDistGF)
     (hS : ∀ L : GooseLocalGS etcdDistGF, @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads → Stage1.ServedAs c d i g backup Svc L)
-    (hAddr : Addr ⊢ ∃ σ : NetSlotGS, grpcAddrAt (Gg := G) (π := π) (σ := σ) (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client Svc) :
+    (hAddr : Addr ⊢ ∃ σ : NetSlotGS, grpcAddrAt (Gg := G) (π := π) (σ := σ) (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client Svc) :
     Robust.EtcdMainArm (Stage1.memberI c d bl i) c d actual bl i g Addr := by
   have hcrash := (Stage1.liveLaws c d bl i iprop(True) hp.wf hp.cret hp.steps hp.env hp.mode hp.leasePrefix hp.start hp.fips
     (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨G, atCtx L⟩)) (server.needPub lm none) false).crash
@@ -182,7 +182,7 @@ noncomputable def Stage1.etcdMainArm_of (actual : Deployment) (Addr : IProp etcd
       intro _
       have := (configOf_argsOk Hd hmem cv.Cluster').2
       rw [show cv.Retention' = core.Retention' from rfl, hcv]; exact this
-    have hcl : core.Client' = (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client := by
+    have hcl : core.Client' = (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client := by
       rw [List.getD_eq_getElem?_getD, hm, hcv]; rfl
     ihave #Hmain : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain $$ []
     · iPkgInit
