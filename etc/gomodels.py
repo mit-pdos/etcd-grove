@@ -108,6 +108,8 @@ TESTS = [
      "adversarial review's differential with Choose forced true (2026-11-24: all crc32 tests pass)"),
     ("token", os.path.join("Net", "Code"), "models", ["go/token"], ["go/token"],
      "none left out (go/token's own tests do not call IsExported)"),
+    ("netip", "Code", "models", ["net/netip"], ["net/netip"],
+     "none left out (AddrFromSlice's model: TestAddrFromSlice)"),
     # (without the tag goose: rpcdifftest's codec files of that tag need the net/rpc model)
     ("token-diff", os.path.join("Net", "Code"), "models", ["go/token"],
      ["-tags", "netgo,osusergo", "-run", "^TestIsExportedASCII$", "./internal/rpcdifftest"],

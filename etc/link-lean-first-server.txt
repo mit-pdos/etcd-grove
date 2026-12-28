@@ -1222,13 +1222,14 @@ config_ServerConfig__ShouldDiscover:
 config_ServerConfig__hasLocalMember: fmt_Errorf
 # (m1-adv, 2026-12-11) `advertiseMatchesCluster` translated with its body and proved over `netutil.URLStringsEqual`'s
 # equal-lists path (pkg/netutil translated: `URLStringsEqual`, `stringsToURLs`, `urlsEqual`,
-# `urlsHostNormalizedEqual`); the trust boundary: `netutil.normalizeHost` on a host of `http.urlHostOk`'s grammar
-# (it calls `net.SplitHostPort`, `net.ParseIP` and `IP.String`, untranslated). `sort.Sort` of a list of at most one
+# `urlsHostNormalizedEqual`); `netutil.normalizeHost` on a canonical dotted-IPv4 `host:port` (over
+# `net.SplitHostPort`, `net.ParseIP` and `IP.String`, 2026-12-28; until then a trust-boundary axiom). `sort.Sort` of a list of at most one
 # element (`specShort`: `Len` only), `context.WithTimeout(context.TODO())` (`Proof/context/WithTimeoutTodo.lean`).
 sort_Sort+Short:
 types_URLs__Len:
 types_URLs__Sort: sort_Sort+Short types_URLs__Len
-netutil_normalizeHost:
+netutil_normalizePort:
+netutil_normalizeHost: =_root_.Perennial.net.SplitHostPort.wp_linked =_root_.Perennial.strings.wp_Trim =_root_.Perennial.net.ParseIP.wp_linked =_root_.Perennial.net.IP.To4.wp_linked =_root_.Perennial.net.IP.String.wp_linked netutil_normalizePort
 netutil_urlsHostNormalizedEqual: netutil_normalizeHost
 netutil_urlsEqual: sort_Sort+Short types_URLs__Len netutil_urlsHostNormalizedEqual
 netutil_stringsToURLs: =_root_.Perennial.net.url.Parse.wp

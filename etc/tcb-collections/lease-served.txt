@@ -12,11 +12,11 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots \bclient\.(etcd_lease_served|etcd_kv_lease_served|client_lessor_isEtcdLease_served|client_new_isEtcdLeaseClient_served)$
-axiom RangeRequest.String.implOk 14733031928833858140
+axiom RangeRequest.String.implOk 18310834448227895186
 axiom context.WithValue.wp_core 17828242031325267059
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 18102300231351928517
-axiom grpc.ClientConn.NewStream.wp_proof 15306760010704067158
+axiom grpc.ClientConn.Invoke.wp_proof 16758680472882285415
+axiom grpc.ClientConn.NewStream.wp_proof 17002853916687712380
 axiom pbCompactionRequestT_reg 17645828155526647308
 axiom pbCompactionResponseT_reg 10539889424649278677
 axiom pbDeleteRangeRequestT_reg 3385837090526552138
@@ -31,7 +31,7 @@ axiom pbPutRequestT_reg 3712289332428228597
 axiom pbPutResponseT_reg 5264055414405486900
 axiom pbRangeRequestT_reg 510104307286044570
 axiom pbRangeResponseT_reg 10098669835461710559
-axiom pbTxnRequestT_reg 3304918770192533642
+axiom pbTxnRequestT_reg 4017304349802274808
 axiom pbTxnResponseT_reg 17275162431380741825
 axiom prometheus.HistogramVec.WithLabelValues.implOk 3837808699195105966
 axiom prometheus.histogram.Observe.implOk 11053790657033001837
@@ -41,8 +41,8 @@ axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
-axiom txnRequestStringer.String.implOk 11223914696934720921
-axiom zap.Stack.implOk 4568676441950676905
+axiom txnRequestStringer.String.implOk 3262855309402590283
+axiom zap.Stack.implOk 2905345365510728914
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
@@ -73,7 +73,6 @@ opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.i
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
-opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.normalizeHost.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl

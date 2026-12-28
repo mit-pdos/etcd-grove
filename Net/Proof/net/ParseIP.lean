@@ -3,6 +3,7 @@ module
 
 public import Spec.net.ParseIP
 public import Net.Spec.net.parseIP
+public import Proof.net.netip.V4Defs
 
 @[expose] public section
 
@@ -24,12 +25,16 @@ theorem ParseIP.wp_proof (wp_parseIP : parseIP.spec (GF := GF) (hG := hG)) : Par
   intro s hs
   wp_start as -
   wp_auto
-  wp_apply wp_parseIP s hs as %x -
+  wp_apply wp_parseIP s hs as %b %hb
   try wp_auto
+  rw [show W64 16 - W64 0 = W64 16 by decide, show sint.Z (W64 0) = 0 by decide, go.arrayIndexRef_0]
+  ihave Hs := net.netip.slice_of_array addr_ptr (W64 16) (W64 16) b.in6 (by decide) $$ [addr]
+  · iexact addr
   iapply HΦ
+  iframe Hs
   ipureintro
-  intro h
-  have h2 : W64 16 - W64 0 = (0 : w64) := ((slice_mk_eq_nil _ _ _).1 h).2.1
+  refine ⟨fun h => ?_, hb⟩
+  have h2 : W64 16 = (0 : w64) := ((slice_mk_eq_nil _ _ _).1 h).2.1
   exact absurd h2 (by decide)
 
 end proof
