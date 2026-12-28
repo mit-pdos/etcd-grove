@@ -233,7 +233,9 @@ level, atomically, then the filter's length, atomically, then, in `newVerbose`, 
 initializer establishes it: `logging` is allocated zero, and klog's `init` (`klog.go:426`, a trusted
 no-op, `TrustedCode/k8s_io/klog/v2.lean`) writes 0 to both counters (`setVState(0, nil, false)`, `klog.go:434`,
 587-603) and does not touch the logger, which the zero value already holds. Nothing translated writes them (`-v`, `-vmodule`, `SetLogger`
-are not called by verified code). -/
+are not called by verified code). **This is about the programs verified here,
+not klog in general**: a program that calls `klog.InitFlags` and is run with `-v` (or `-vmodule`), or sets the
+verbosity in any other way, breaks this fact, and nothing proved from it holds of that program. -/
 def klogInit : IProp GF :=
   iprop(klogSettingsField (GF := GF) go!"verbosity" ↦□ (W32 0) ∗
     klogSettingsField (GF := GF) go!"filterLength" ↦□ (W32 0) ∗
