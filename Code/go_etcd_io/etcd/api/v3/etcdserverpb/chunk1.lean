@@ -480,6 +480,7 @@ class InternalRaftStringer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
   set_Request : ∀ (x : InternalRaftStringer) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet InternalRaftStringer.underlying go!"Request") (PairV #x #y) (Val #(({ x with Request' := y } : InternalRaftStringer)))
   method_set : go.MethodSetIs InternalRaftStringer.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType InternalRaftStringer.ty) [(go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType InternalRaftStringer.ty) go!"String" InternalRaftStringer.String.impl
 
 attribute [instance] InternalRaftStringer.TypeAssumptions.type_repr
   InternalRaftStringer.TypeAssumptions.underlying
@@ -487,6 +488,7 @@ attribute [instance] InternalRaftStringer.TypeAssumptions.type_repr
   InternalRaftStringer.TypeAssumptions.set_Request
   InternalRaftStringer.TypeAssumptions.method_set
   InternalRaftStringer.TypeAssumptions.ptr_method_set
+  InternalRaftStringer.TypeAssumptions.ptr_String_unfold
 
 class txnRequestStringer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying txnRequestStringer.underlying txnRequestStringer
