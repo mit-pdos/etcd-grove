@@ -20,6 +20,14 @@ One entry per defect, newest first, in this format:
 - **Decision.** Approved (#102 8069835182, coordinator-E, 2026-12-25): the axiom claims less.
 
 ## 2026-12-24: a failed `NewServer` gives no server (`p2-su-start/2026-12-24`)
+## 2026-12-28: a context with no deadline returns the zero time (`zp3-ax-ctx-dl/2026-12-28`)
+
+- **Spec.** Perennial's `context.isContext` (and `isContextX`, `isParentX`), here `srvCtxWeak`, `v3rpc.ctxDoneErr`, `v3rpc.ctxChildErr` (`SrvCtxWeak.lean`).
+- **Defect.** With no deadline, `Deadline()` was said to return exactly `(time.Time{}, false)`. Go promises only `false`.
+- **Evidence.** etcd's `valCtx` returns `time.Unix(0, 0)`, so the axiom `context.WithCancelValCtx.wp_core` was false (`examples/axiomcx/valctxdeadline`; `notes/axiom-review/valctx-deadline.md`).
+- **Change.** The time is unspecified when `ok` is false (`context.deadlineTime`).
+- **Decision.** Option (a), coordinator-E, #102 8149446815, 2026-12-28, with a review of every axiom that takes one of these in a premise.
+
 ## 2026-12-26: `promhttp.Handler()` is an axiom, and `serveVars` a trusted body of which nothing is claimed (`p2-su-bodies-land/2026-12-26`)
 
 - **Specs.** `etcdhttp.HandleVersion.law`, `HandleDebug.law` and `HandleMetrics.law`: until now hypotheses (`embed.ServeClientsLaws`), texts unchanged. Proved.

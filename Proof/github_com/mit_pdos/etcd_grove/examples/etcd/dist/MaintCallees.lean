@@ -61,7 +61,7 @@ theorem defragCallee_of_spec [ThreadBoundLe GF (2 ^ 30 - 1)] [ReceiptBoundLe GF 
   iapply (mvcc.api.revRd_true_iff E.γ).2
   iframe
 
-/-- A frozen alarm member's `String()` returns (the trust boundary `AlarmMember.String.implOk`). -/
+/-- A frozen alarm member's `String()` returns (`AlarmMember.String.spec`). -/
 theorem alarmStrOk_of_mem (hStr : AlarmMember.String.spec (GF := GF) (hG := hG)) (p : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ⊢
       (∃ (j : w64) (k : w32), alarmMemAt p j k) -∗ v3rpc.alarmStrOk p := by

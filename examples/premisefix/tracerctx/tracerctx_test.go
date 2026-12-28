@@ -9,6 +9,7 @@ package tracerctx
 
 import (
 	"context"
+	"errors"
 	"net"
 	"reflect"
 	"strconv"
@@ -140,4 +141,82 @@ func TestStartKeepsLibCtx(t *testing.T) {
 		}
 	}
 	t.Logf("%d Start calls over %d tracers: grpc's keys passed through, the span key the argument's or otel's span", runs, len(tracers()))
+}
+
+// TestNoopStartLink (2026-12-28; v3rpc.ctxCauseOk's clause of traceutil.Tracer.Start.implOk): the
+// context the no-op tracer's Start returns is its argument itself, or one *context.valueCtx over it
+// whose key is otel's currentSpanKey. In the source (otel/trace v1.47.0): noop/noop.go:60 (`return
+// ctx, span`) and noop/noop.go:70 (`return trace.ContextWithSpan(ctx, span), span`), with
+// trace/context.go:14 (`return context.WithValue(parent, currentSpanKey, span)`); the only other
+// use of ctx is trace/context.go:43 (`ctx.Value(currentSpanKey)`, in SpanFromContext, noop.go:55). So
+// its Deadline, Done and Err are the argument's, and Cause of it is the argument's, before and after
+// the argument is cancelled, also when it is etcd's kind of wrapper, whose Err() returns an error of
+// its own.
+func TestNoopStartLink(t *testing.T) {
+	spanKey := captureKey(t, func(c context.Context) { trace.SpanFromContext(c) })
+	traceutil.Init(noop.NewTracerProvider())
+	sc := trace.NewSpanContext(trace.SpanContextConfig{TraceID: trace.TraceID{1}, SpanID: trace.SpanID{1}})
+	sdkCtx, sdkSpan := tracesdk.NewTracerProvider().Tracer("t").Start(context.Background(), "sdk")
+	defer sdkSpan.End()
+	own := errors.New("the wrapper's own error")
+	parents := map[string]struct {
+		ctx  context.Context
+		same bool // Start returns ctx itself
+	}{
+		"no span":                         {context.Background(), false},
+		"span context, not recording":     {trace.ContextWithRemoteSpanContext(context.Background(), sc), true},
+		"span context, recording":         {sdkCtx, false},
+		"no-op span without span context": {trace.ContextWithSpan(context.Background(), noop.Span{}), false},
+	}
+	for name, p := range parents {
+		for _, wrapped := range []bool{false, true} {
+			inner, cancel := context.WithCancel(p.ctx)
+			ctx, wantErr := inner, context.Canceled
+			if wrapped {
+				ctx, wantErr = &ownErr{inner, own}, own
+			}
+			got, _ := traceutil.Tracer.Start(ctx, "op")
+			if p.same {
+				if got != ctx {
+					t.Errorf("%s: Start returned %T, not its argument", name, got)
+				}
+			} else {
+				v := reflect.ValueOf(got)
+				if ty := v.Type().String(); ty != "*context.valueCtx" {
+					t.Fatalf("%s: Start returned a %s", name, ty)
+				}
+				if parent := unexported(v.Elem().FieldByName("Context")); parent != any(ctx) {
+					t.Errorf("%s: the link's parent is %T, not Start's argument", name, parent)
+				}
+				if key := unexported(v.Elem().FieldByName("key")); key != spanKey {
+					t.Errorf("%s: the link's key is %T, not otel's", name, key)
+				}
+			}
+			if context.Cause(got) != nil || got.Err() != nil || got.Done() != ctx.Done() {
+				t.Errorf("%s: Cause %v, Err %v before the cancel", name, context.Cause(got), got.Err())
+			}
+			cancel()
+			if got.Err() != wantErr || context.Cause(got) != context.Canceled || context.Cause(ctx) != context.Canceled {
+				t.Errorf("%s, wrapped=%v: Err %v, Cause %v after the cancel", name, wrapped, got.Err(), context.Cause(got))
+			}
+		}
+	}
+}
+
+// ownErr is a context whose Err(), once it is done, is its own error (as etcd's cancellableContext).
+type ownErr struct {
+	context.Context
+	err error
+}
+
+func (c *ownErr) Err() error {
+	if c.Context.Err() == nil {
+		return nil
+	}
+	return c.err
+}
+
+// unexported reads a field, exported or not, of an addressable struct value.
+func unexported(f reflect.Value) any {
+	return reflect.NewAt(f.Type(), f.Addr().UnsafePointer()).Elem().Interface()
 }

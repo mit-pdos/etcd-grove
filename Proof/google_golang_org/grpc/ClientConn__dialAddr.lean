@@ -188,7 +188,7 @@ theorem grpc.ClientConn.dialAddr.wp_proof
       iunfold context.isContext at Hcctx
       iunfold context.isContextDef at Hcctx
       icases Hcctx with ⟨#HDeadline, -⟩
-      wp_apply HDeadline
+      wp_apply HDeadline as %tdl -
       (try wp_auto)
       wp_apply wp_SetReadDeadline tc cn false addr.Addr' la ra _
           (fun _ => iprop(∃ b, rdlTok (Gg := hG.goose_globalGS) cn false b)) $$ [Hrdl]

@@ -112,6 +112,25 @@ theorem v3rpc.statusErrOk_of_noLeaderErr :
   rw [← h]
   iexact Se
 
+/-- **etcd's no-leader error implements `error`** (`isTypedErr`, what `*cancelCtx`'s `Err()` asserts of
+the error it stored). -/
+theorem v3rpc.isTypedErr_of_noLeaderErr (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      noLeaderErr err ⊢ ⌜_root_.Perennial.context.isTypedErr err⌝ := by
+  iintro ⟨#Hpv, #Hn⟩
+  ihave #Hs := v3rpc.statusErrOk_of_noLeaderErr $$ Hpv
+  ihave #Hst := Hs $$ %err Hn
+  iunfold noLeaderErr at Hn
+  icases Hn with ⟨%e, -, %Heq⟩
+  subst Heq
+  iunfold go_etcd_io.etcd.cache.v3.statusErrOk at Hst
+  ihave #He := Hst $$ %e %rfl
+  icases He with ⟨-, -, -, ⟨-, %hE⟩, -⟩
+  ipureintro
+  simp only [_root_.Perennial.context.isTypedErr, go.typeSetContains_underlying,
+    go.typeSetElemsContains_cons, go.typeSetElemsContains_nil, go.typeSetElemContains, hE]
+  simp [EtcdGrove.noArgStringSig, _root_.Perennial.fmt.noArgStringSig]
+
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **The wrapper's promoted `Value` is its embedded context's**: `(*cancellableContext).Value(k)`

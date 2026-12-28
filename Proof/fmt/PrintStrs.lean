@@ -141,9 +141,9 @@ theorem fmt.pp.wp_printValue_str_q [HasExt reflectExt] (p q : Loc) (dq : DFrac) 
   wp_apply reflect.Value.wp_Kind
   haveI : go.NotLayoutModelled go.string := ⟨rfl⟩
   wp_apply (reflect.Value.wp_String.1 (T := go.string) _ q dq s ⟨rfl, hk31⟩) $$ [$Hq] as Hq
-  have hfs := fmt.pp.wp_fmtString (GF := GF) p interface.nil bs wid prec s verb_q (by simp)
+  have hfs := fmt.pp.wp_fmtString (GF := GF) p interface.nil bs false wid prec s verb_q (by simp)
     (fun h => absurd h (show verb_q ≠ verb_x by unfold verb_q verb_x; decide))
-  rw [show (W32 (uint.nat verb_q : Int) : w32) = W32 113 from rfl] at hfs
+  rw [show (W32 (uint.nat verb_q : Int) : w32) = W32 113 from rfl, show vFlags false = noFlags from rfl] at hfs
   wp_apply hfs $$
     [Hbuf Hfmt Hib Harg Hval Hreo Hgood Hpan Herr Hwrap Hwe] as ⟨%o, -, Hp⟩
   · unfold isPrinterA; iframe

@@ -71,23 +71,31 @@ instance protobuf_pragma_is_pkg_init_inst :
 instance protobuf_pragma_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.internal.pragma :=
   build_get_is_pkg_init_wf
+instance protoreflect_is_pkg_init_inst :
+    IsPkgInit (IProp GF) pkg_id.google_golang_org.protobuf.reflect.protoreflect :=
+  define_is_pkg_init iprop(True)
+instance protoreflect_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.reflect.protoreflect :=
+  build_get_is_pkg_init_wf
+-- (2026-12-28) `encoding/prototext`, `impl`'s import (the generated `String()`s)
+instance prototext_is_pkg_init_inst :
+    IsPkgInit (IProp GF) pkg_id.google_golang_org.protobuf.encoding.prototext :=
+  define_is_pkg_init iprop(True)
+instance prototext_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.encoding.prototext :=
+  build_get_is_pkg_init_wf
 instance protobuf_impl_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.google_golang_org.protobuf.internal.impl :=
   define_is_pkg_init iprop(True)
 instance protobuf_impl_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.internal.impl :=
   build_get_is_pkg_init_wf
+-- (2026-12-28) the main tree's fact (`Proof/google_golang_org/protobuf/PkgInit.lean`)
 instance protoimpl_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.google_golang_org.protobuf.runtime.protoimpl :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init iprop(⌜globalAddr google_golang_org.protobuf.runtime.protoimpl.X ≠ null⌝)
 instance protoimpl_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.runtime.protoimpl :=
-  build_get_is_pkg_init_wf
-instance protoreflect_is_pkg_init_inst :
-    IsPkgInit (IProp GF) pkg_id.google_golang_org.protobuf.reflect.protoreflect :=
-  define_is_pkg_init iprop(True)
-instance protoreflect_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.reflect.protoreflect :=
   build_get_is_pkg_init_wf
 -- (#37 stage S3b) `encoding/protowire`, `proto`'s import since it is the model's
 instance protowire_is_pkg_init_inst :
