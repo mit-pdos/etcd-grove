@@ -12,9 +12,18 @@ untranslated, `opaqueInitsOk`).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
+public import Perennial.Proof.context.Link
 public import Perennial.Proof.errors.Link
 public import Perennial.Proof.math.Link
+public import Perennial.Proof.sort.Link
+public import Perennial.Proof.strconv.Link
+public import Perennial.Proof.strings.Link
+public import Perennial.Proof.time.Link
+public import Proof.github_com.jonboulle.clockwork.Init
+public import Proof.go_etcd_io.etcd.client.pkg.v3.types.Init
 public import Proof.go_etcd_io.etcd.client.v3.Init
+public import Proof.go_uber_org.zap.Init
+public import Proof.path.Init
 public import Perennial.Proof.errors.NewVar
 
 @[expose] public section

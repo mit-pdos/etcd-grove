@@ -29,6 +29,7 @@ mvcc's.
 module
 
 -- (claim #34 stage 2) `config` imports `fmt` (`VerifyBootstrap`)
+public import Proof.github_com.jonboulle.clockwork.Base
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.PkgInit
 public import Proof.github_com.prometheus.client_golang.prometheus.VecOk
 public import Perennial.Proof.fmt.Base

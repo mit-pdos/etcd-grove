@@ -2,10 +2,18 @@
 module
 
 public import Perennial.Proof.ProofPrelude
-public import ManualProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery
+public import Perennial.GeneratedProof.context
 public import Perennial.GeneratedProof.errors
+public import GeneratedProof.github_com.jonboulle.clockwork
+public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.types
 public import GeneratedProof.go_etcd_io.etcd.client.v3
+public import GeneratedProof.go_uber_org.zap
 public import Perennial.GeneratedProof.math
+public import GeneratedProof.path
+public import Perennial.GeneratedProof.sort
+public import Perennial.GeneratedProof.strconv
+public import Perennial.GeneratedProof.strings
+public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery
 
@@ -217,12 +225,135 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.Assumptions]
 
 noncomputable instance discovery_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery where
+  typedPointstoDef l v dq := iprop(
+    "lg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"lg" l) v.lg' dq ∗
+    "clusterToken" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"clusterToken" l) v.clusterToken' dq ∗
+    "memberID" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"memberID" l) v.memberID' dq ∗
+    "c" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"c" l) v.c' dq ∗
+    "retries" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"retries" l) v.retries' dq ∗
+    "cfg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"cfg" l) v.cfg' dq ∗
+    "clock" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"clock" l) v.clock' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance discovery_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance discovery_access_load_lg (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"lg" l) v.lg' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"lg" l) v.lg' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance discovery_access_store_lg (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (lg' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"lg" l) v.lg' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"lg" l) lg' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with lg' := lg' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance discovery_access_load_clusterToken (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"clusterToken" l) v.clusterToken' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"clusterToken" l) v.clusterToken' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance discovery_access_store_clusterToken (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (clusterToken' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"clusterToken" l) v.clusterToken' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"clusterToken" l) clusterToken' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with clusterToken' := clusterToken' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance discovery_access_load_memberID (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"memberID" l) v.memberID' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"memberID" l) v.memberID' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance discovery_access_store_memberID (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (memberID' : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"memberID" l) v.memberID' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"memberID" l) memberID' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with memberID' := memberID' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance discovery_access_load_c (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"c" l) v.c' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"c" l) v.c' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance discovery_access_store_c (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (c' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"c" l) v.c' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"c" l) c' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with c' := c' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance discovery_access_load_retries (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"retries" l) v.retries' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"retries" l) v.retries' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance discovery_access_store_retries (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (retries' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"retries" l) v.retries' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"retries" l) retries' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with retries' := retries' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance discovery_access_load_cfg (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"cfg" l) v.cfg' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"cfg" l) v.cfg' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance discovery_access_store_cfg (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (cfg' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"cfg" l) v.cfg' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"cfg" l) cfg' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cfg' := cfg' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance discovery_access_load_clock (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"clock" l) v.clock' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"clock" l) v.clock' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance discovery_access_store_clock (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (clock' : _root_.Perennial.github_com.jonboulle.clockwork.Clock) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"clock" l) v.clock' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery go!"clock" l) clock' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with clock' := clock' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end discovery
