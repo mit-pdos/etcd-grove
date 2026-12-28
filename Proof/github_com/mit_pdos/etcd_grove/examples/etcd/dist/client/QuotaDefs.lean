@@ -11,7 +11,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DisarmRight
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVHalf
 public import Proof.go_etcd_io.etcd.client.v3.EtcdModelKV
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintService
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintCallerAddr
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVPfxTxn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KvDefs
 
@@ -38,7 +38,7 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS
 def quotaRegs (Γ : DistView) (eps : List GoString) : IProp GF :=
   iprop(⌜eps ≠ [] ∧ ∀ ep ∈ eps, addrOk ep = true⌝ ∗
     [∗list] ep ∈ eps, ∃ (mid : w64) (H : w64 → w64 → w32 → IProp GF) (fl : Nat → IProp GF),
-      etcdAddrAtMaintW (Gg := Gg) ep Γ none mid H fl)
+      maintCallerAt (Gg := Gg) ep Γ none mid H fl)
 
 instance quotaRegs_persistent (Γ : DistView) (eps : List GoString) : Persistent (quotaRegs (Gg := Gg) Γ eps) := by
   unfold quotaRegs; infer_instance

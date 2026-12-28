@@ -51,7 +51,7 @@ deployment-level ones from `d.WellFormed` (`wellFormed_wlPure`: the workload's b
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintService
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintCallerAddr
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KvDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RotateLemmas
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WriterWire
@@ -256,7 +256,7 @@ each endpoint. Each concurrent loop can borrow the same registrations. -/
 def maintShare (eps : List GoString) : IProp GF :=
   iprop(∃ (Γ : DistView) (H : w64 → w64 → w32 → IProp GF),
     ⌜Γ.auth = false ∧ eps ≠ [] ∧ ∀ ep ∈ eps, addrOk ep = true⌝ ∗
-    (∀ _ : GooseLocalGS GF, maintHashAgree H) ∗ [∗list] ep ∈ eps, ∃ (mid : w64) (fl : Nat → IProp GF), etcdAddrAtMaintW ep Γ none mid H fl)
+    (∀ _ : GooseLocalGS GF, maintHashAgree H) ∗ [∗list] ep ∈ eps, ∃ (mid : w64) (fl : Nat → IProp GF), maintCallerAt ep Γ none mid H fl)
 
 /-- Health can observe revisions through the shared half. Locks alone
 receives the right to update that half for both sessions. -/

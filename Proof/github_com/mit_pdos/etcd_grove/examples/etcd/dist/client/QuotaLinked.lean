@@ -73,7 +73,7 @@ theorem quotaReg_law_holds : quotaReg.law (GF := GF) (hG := hG) := by
   intro π Γ ep ha
   unfold quMember
   exact exists_elim fun mid => exists_elim fun H => exists_elim fun fl =>
-    (maintService_of_addr ep Γ none mid H fl ha).trans (exists_intro (Ψ := fun H => maintService Γ.kv H ep) H)
+    (maintService_of_caller ep Γ none mid H fl ha).trans (exists_intro (Ψ := fun H => maintService Γ.kv H ep) H)
 
 section calls
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]

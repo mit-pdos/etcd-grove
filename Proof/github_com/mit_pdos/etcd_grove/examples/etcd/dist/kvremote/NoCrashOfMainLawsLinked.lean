@@ -16,8 +16,13 @@ attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNet
   etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExtsReal_hasClock
 
 theorem etcd_kv_safe_nocrash_of_hostLaw (hhost : netutil.GetDefaultHost.law) : etcd_kv_safe_nocrash.spec := by
-  intro _ _ _ _ _ d _ boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
-  have h := (etcd_direct_of_hostLaw hhost d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux).all_stable
+  intro _ _ _ _ _ d hscope boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  have hn : d.NoMaint := by
+    rintro ⟨w, hw, hk⟩
+    rw [hscope.1 w hw] at hk
+    exact absurd hk (by decide)
+  have h := (etcd_direct_of_hostLaw hhost d boot Hbf Henv σs σc σn g Hσs Hσc
+    (fun h => (h hn).elim) Hσn HEnv Hbinlog Hfips Hmux).all_stable
   simpa [machines, List.append_assoc] using h
 
 #print axioms etcd_kv_safe_nocrash_of_hostLaw

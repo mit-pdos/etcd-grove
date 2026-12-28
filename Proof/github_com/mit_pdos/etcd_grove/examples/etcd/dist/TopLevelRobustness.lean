@@ -86,7 +86,7 @@ theorem etcdBootNC_of_split (Hoff : EtcdBootNCAt (fun d => d.cfg.auth = false))
 then the full start (`etcd_start_legacy` with auth off, `etcd_startAuth` for `[auth]`, F7 S14, `etcd_startAuthLease` for
 `[authLease]`, F7 fork, `etcd_startAuthAdmin` for `[authAdmin]`, #101 item 6: the remote names `ρ` and every machine's share `startShares`), then each machine's boot WP
 from its share: a member's by `server.member_boot_dist` at the lease mode `lmOf d` (using `lmOf_ne_mono` and
-the shared expiry updates), an orchestrator's by `orchBoot` and a client machine's by
+the shared expiry updates), an orchestrator's by `orchBootOther` and a client machine's by
 `nodeBoot` (the dispatch's shares at the Go index, `orchShareF_at`/`nodeShareF_at`; the indices below `2 ^ 63` by
 `workloads_length_le`/`nodeList_length_lt`). No hypothesis. -/
 theorem etcdBootNCOffAuth_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : server.distEtcdMainNC.law) :
@@ -139,7 +139,13 @@ theorem etcdBootNCOffAuth_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : se
         rw [List.getElem?_mapIdx] at hm
         obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.1 hm
         rw [startShares_orch (by omega), ← orchShareF_at d j (by omega)]
-        exact orchBoot d Hfips j σ hbl ρ
+        apply orchBootOther d Hfips j σ hbl ρ
+        intro _ w _ hw hk
+        have hw' := List.mem_of_getElem? hw
+        have h24 : W64 24 ∈ d.workloads.map (·.kind) := List.mem_map.mpr ⟨w, hw', hk⟩
+        rcases HP with h | h | h | h
+        · exact h.2.noBackup w hw' hk
+        all_goals rw [h] at h24; exact absurd h24 (by decide)
       · obtain ⟨n, rfl⟩ : ∃ n, i = d.members.length + d.workloads.length + n :=
           ⟨i - (d.members.length + d.workloads.length), by omega⟩
         rw [List.getElem?_append_right (by simp [List.length_append]; omega), List.length_append, hsl, hcl,
