@@ -32,7 +32,7 @@ theorem raftNode.stop.wp_proof : raftNode.stop.spec (GF := GF) (hG := hG) := by
   iunfold isRaftNode at Hr
   iNamed Hr
   iunfold rnWalTokA at Hwt
-  icases Hwt with ⟨%st', #Hst', Hwo, Hwap, -⟩
+  icases Hwt with ⟨%st', #Hst', Hwo, Hwap, -, ⟨-, Hshr⟩, -⟩
   icombine Hst Hst' gives %Hsteq
   have Hsteq' : st' = st := by first | exact Hsteq.symm | exact Hsteq.2.symm
   subst Hsteq'
@@ -60,10 +60,10 @@ theorem raftNode.stop.wp_proof : raftNode.stop.spec (GF := GF) (hG := hG) := by
     iapply broadcast_chan_receive dnc γ.done _ _ .Unknown $$ Hdnci
     iintro ⟨#Hesc, _⟩
     imod rn_esc_take E γ apc A $$ Hapci Hesc Hsc Happ Hlc5 Hlc6
-      with ⟨Hvac, Himg⟩
+      with ⟨HSB, Hvac, Himg⟩
     wp_auto
     iapply HΦ
-    iframe Hvac
+    iframe HSB Hshr Hvac
     cases hkp : E.keep with
     | true => simp only [cond_true]; iempintro
     | false => ?_
@@ -87,10 +87,10 @@ theorem raftNode.stop.wp_proof : raftNode.stop.spec (GF := GF) (hG := hG) := by
     iapply broadcast_chan_receive dnc γ.done _ _ .Unknown $$ Hdnci
     iintro ⟨#Hesc, _⟩
     imod rn_esc_take E γ apc A $$ Hapci Hesc Hsc Happ Hlc3 Hlc4
-      with ⟨Hvac, Himg⟩
+      with ⟨HSB, Hvac, Himg⟩
     wp_auto
     iapply HΦ
-    iframe Hvac
+    iframe HSB Hshr Hvac
     cases hkp : E.keep with
     | true => simp only [cond_true]; iempintro
     | false => ?_

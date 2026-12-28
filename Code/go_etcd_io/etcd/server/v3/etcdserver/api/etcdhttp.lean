@@ -16,12 +16,14 @@ public import Code.go_etcd_io.etcd.server.v3.auth
 public import Code.go_etcd_io.etcd.server.v3.config
 public import Code.go_etcd_io.raft.v3
 public import Net.Code.models_lab.jsoncodec
+public import Code.github_com.prometheus.client_golang.prometheus.promhttp
 public import Code.go_etcd_io.etcd.server.v3.etcdserver
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.api
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp
 public import Code.go_etcd_io.etcd.server.v3.lease.leasehttp
 public import Code.go_etcd_io.etcd.api.v3.version
 public import Perennial.Golang.Defn
+public import TrustedCode.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp
 
 @[expose] public section
 
@@ -80,7 +82,8 @@ noncomputable def peerMemberPromoteHandler.ty [GooseExts] [GoGlobalContext] : go
 
 attribute [irreducible] peerMemberPromoteHandler.ty
 
-opaque varsPath [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def varsPath [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/debug/vars")
 
 @[reducible] noncomputable def PathHealth [GooseExts] [GoGlobalContext] : val :=
   #(go!"/health")
@@ -104,7 +107,8 @@ opaque checkTypeHealth [GooseExts] [GoGlobalContext] : val
 @[reducible] noncomputable def jsonCycleDepth [GooseExts] [GoGlobalContext] : val :=
   #(W64 1000)
 
-opaque PathMetrics [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def PathMetrics [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/metrics")
 
 opaque PathProxyMetrics [GooseExts] [GoGlobalContext] : val
 
@@ -278,6 +282,17 @@ noncomputable def versionHandler [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def serveVersion [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp.serveVersion"
+
+/-- go: debug.go:27:6 -/
+noncomputable def HandleDebug.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "mux"
+  (Seq (App (Val exceptionDo)
+  (Let "mux" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty)))) (Var "mux"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val varsPath))
+  (Let "$a1" (App (Val (GoInstruction (FuncResolve serveVars []))) (Val #()))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty) go!"HandleFunc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty)))) (Var "mux"))) (Var "$a0")) (Var "$a1")))))))
+  (Val #())))
 
 /-- HandleHealth registers metrics and health handlers. it checks health by using v3 range request
     and its corresponding timeout.
@@ -3414,6 +3429,19 @@ noncomputable def jdecMember_Health.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))))
   (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")))))))))
 
+/-- HandleMetrics registers prometheus handler on '/metrics'.
+
+    go: metrics.go:29:6 -/
+noncomputable def HandleMetrics.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "mux"
+  (Seq (App (Val exceptionDo)
+  (Let "mux" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty)))) (Var "mux"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val PathMetrics))
+  (Let "$a1" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.promhttp.Handler []))) (Val #())) (Val #()))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty) go!"Handle"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty)))) (Var "mux"))) (Var "$a0")) (Var "$a1")))))))
+  (Val #())))
+
 /-- NewPeerHandler generates an http.Handler to handle etcd peer requests.
 
     go: peer.go:44:6 -/
@@ -3688,6 +3716,21 @@ noncomputable def allowMethod.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
+/-- go: version.go:30:6 -/
+noncomputable def HandleVersion.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "mux"
+  (Lam "server"
+  (Seq (App (Val exceptionDo)
+  (Let "server" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Server.ty))) (Var "server"))
+  (Let "mux" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty)))) (Var "mux"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val versionPath))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Server.ty))) (Var "server"))
+  (Let "$a1" (App (Val (GoInstruction (FuncResolve serveVersion []))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve versionHandler []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty) go!"HandleFunc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty)))) (Var "mux"))) (Var "$a0")) (Var "$a1"))))))))
+  (Val #()))))
+
 /-- go: version.go:34:6 -/
 noncomputable def versionHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "server"
@@ -3812,7 +3855,7 @@ noncomputable def serveVersion.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp where
-  pkgImportedPkgs := [pkg_id.fmt, pkg_id.net.http, pkg_id.bytes, pkg_id.context, pkg_id.encoding.json, pkg_id.path, pkg_id.strings, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.client.pkg.v3.types, pkg_id.go_etcd_io.etcd.server.v3.auth, pkg_id.go_etcd_io.etcd.server.v3.config, pkg_id.go_etcd_io.raft.v3, pkg_id.models_lab.jsoncodec, pkg_id.go_etcd_io.etcd.server.v3.etcdserver, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp, pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp, pkg_id.go_etcd_io.etcd.api.v3.version]
+  pkgImportedPkgs := [pkg_id.fmt, pkg_id.net.http, pkg_id.bytes, pkg_id.context, pkg_id.encoding.json, pkg_id.path, pkg_id.strings, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.client.pkg.v3.types, pkg_id.go_etcd_io.etcd.server.v3.auth, pkg_id.go_etcd_io.etcd.server.v3.config, pkg_id.go_etcd_io.raft.v3, pkg_id.models_lab.jsoncodec, pkg_id.github_com.prometheus.client_golang.prometheus.promhttp, pkg_id.go_etcd_io.etcd.server.v3.etcdserver, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp, pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp, pkg_id.go_etcd_io.etcd.api.v3.version]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -3820,6 +3863,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -3919,6 +3963,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.go_etcd_io.raft.v3.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.models_lab.jsoncodec.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.github_com.prometheus.client_golang.prometheus.promhttp.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -4226,6 +4272,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   StringSet_instance : StringSet.TypeAssumptions
   peerMembersHandler_instance : peerMembersHandler.TypeAssumptions
   peerMemberPromoteHandler_instance : peerMemberPromoteHandler.TypeAssumptions
+  HandleDebug_unfold : FuncUnfold HandleDebug [] HandleDebug.impl
+  serveVars_unfold : FuncUnfold serveVars [] serveVars.impl
   HandleHealth_unfold : FuncUnfold HandleHealth [] HandleHealth.impl
   NewHealthHandler_unfold : FuncUnfold NewHealthHandler [] NewHealthHandler.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
@@ -4264,11 +4312,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   jenc_Health_unfold : FuncUnfold jenc_Health [] jenc_Health.impl
   jdec_Health_unfold : FuncUnfold jdec_Health [] jdec_Health.impl
   jdecMember_Health_unfold : FuncUnfold jdecMember_Health [] jdecMember_Health.impl
+  HandleMetrics_unfold : FuncUnfold HandleMetrics [] HandleMetrics.impl
   NewPeerHandler_unfold : FuncUnfold NewPeerHandler [] NewPeerHandler.impl
   newPeerHandler_unfold : FuncUnfold newPeerHandler [] newPeerHandler.impl
   newPeerMembersHandler_unfold : FuncUnfold newPeerMembersHandler [] newPeerMembersHandler.impl
   newPeerMemberPromoteHandler_unfold : FuncUnfold newPeerMemberPromoteHandler [] newPeerMemberPromoteHandler.impl
   allowMethod_unfold : FuncUnfold allowMethod [] allowMethod.impl
+  HandleVersion_unfold : FuncUnfold HandleVersion [] HandleVersion.impl
   versionHandler_unfold : FuncUnfold versionHandler [] versionHandler.impl
   serveVersion_unfold : FuncUnfold serveVersion [] serveVersion.impl
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
@@ -4286,6 +4336,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_config_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.config.Assumptions
   import_raft_Assumption : _root_.Perennial.go_etcd_io.raft.v3.Assumptions
   import_jsoncodec_Assumption : _root_.Perennial.models_lab.jsoncodec.Assumptions
+  import_promhttp_Assumption : _root_.Perennial.github_com.prometheus.client_golang.prometheus.promhttp.Assumptions
   import_etcdserver_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions
   import_api_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.Assumptions
   import_rafthttp_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assumptions
@@ -4300,6 +4351,8 @@ attribute [instance] Assumptions.ServerHealth_instance
   Assumptions.StringSet_instance
   Assumptions.peerMembersHandler_instance
   Assumptions.peerMemberPromoteHandler_instance
+  Assumptions.HandleDebug_unfold
+  Assumptions.serveVars_unfold
   Assumptions.HandleHealth_unfold
   Assumptions.NewHealthHandler_unfold
   Assumptions.«init.0_unfold»
@@ -4338,11 +4391,13 @@ attribute [instance] Assumptions.ServerHealth_instance
   Assumptions.jenc_Health_unfold
   Assumptions.jdec_Health_unfold
   Assumptions.jdecMember_Health_unfold
+  Assumptions.HandleMetrics_unfold
   Assumptions.NewPeerHandler_unfold
   Assumptions.newPeerHandler_unfold
   Assumptions.newPeerMembersHandler_unfold
   Assumptions.newPeerMemberPromoteHandler_unfold
   Assumptions.allowMethod_unfold
+  Assumptions.HandleVersion_unfold
   Assumptions.versionHandler_unfold
   Assumptions.serveVersion_unfold
   Assumptions.import_fmt_Assumption
@@ -4360,6 +4415,7 @@ attribute [instance] Assumptions.ServerHealth_instance
   Assumptions.import_config_Assumption
   Assumptions.import_raft_Assumption
   Assumptions.import_jsoncodec_Assumption
+  Assumptions.import_promhttp_Assumption
   Assumptions.import_etcdserver_Assumption
   Assumptions.import_api_Assumption
   Assumptions.import_rafthttp_Assumption

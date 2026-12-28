@@ -64,7 +64,7 @@ theorem raftNode.onStop.wp_proof :
     -- (#102 item 6, 2026-12-22) the crash side keeps the records
     wp_apply HStop $$ [$Hrun] as ⟨-, Hvac⟩
     wp_apply HtkStop
-    wp_apply HTrStop $$ [$HST]
+    wp_apply HTrStop $$ [$HST] as HSB
     -- the WAL closed in place: the identity update over the history from the durability invariant, with the apply
     -- thread's token (`rnDurK_read_au`)
     ihave #HClose := walCloseK_spec stm γ.wal.h γ.ss si Hsieq iprop(token γ.wal.app) $$ Hsti
@@ -73,14 +73,15 @@ theorem raftNode.onStop.wp_proof :
     wp_apply HClose $$ [$Hwo $Hpurge $Hau] as %cerr ⟨%hcerr, -⟩
     subst hcerr
     (try wp_auto)
-    imod inv_alloc rnStopN ⊤ iprop(rnStopImage true γ ∨ token γ.sc) $$ [Hvac] with #Hesc
+    imod inv_alloc rnStopN ⊤ iprop(rnStopImage true γ ∗ E.SB ∨ token γ.sc) $$ [Hvac HSB] with #Hesc
     · inext
       ileft
+      iframe HSB
       iunfold rnStopImage
       iframe Hvac
       simp only [cond_true]
       iempintro
-    wp_apply wp_broadcast_chan_close dnc γ.done (rnDoneEsc true γ) $$ [$Hbc]
+    wp_apply wp_broadcast_chan_close dnc γ.done (rnDoneEsc true E.SB γ) $$ [$Hbc]
     · imodintro; iunfold rnDoneEsc; iexact Hesc
     iintro -
     wp_auto
@@ -111,7 +112,7 @@ theorem raftNode.onStop.wp_proof :
     iframe Hnc
     wp_apply HStop $$ [$Hrun] as ⟨-, Hvac⟩
     wp_apply HtkStop
-    wp_apply HTrStop $$ [$HST]
+    wp_apply HTrStop $$ [$HST] as HSB
     ihave #HClose := walClose_spec stm γ.wal.h γ.ss si Hsieq σ γ.id cid Hs true $$ Hsti
     subst Hsieq
     wp_apply HClose $$ [$Hwo $Hrecs $Hmeta $Hpurge] as %cerr ⟨%hcerr, Hfiles⟩
@@ -119,10 +120,11 @@ theorem raftNode.onStop.wp_proof :
     subst hcerr
     (try wp_auto)
     -- (R2b-3b) the stop's escrow, with the image: the id vacant, the durable state, the files
-    imod inv_alloc rnStopN ⊤ iprop(rnStopImage false γ ∨ token γ.sc)
-      $$ [Hvac HrS Hfiles Hprod] with #Hesc
+    imod inv_alloc rnStopN ⊤ iprop(rnStopImage false γ ∗ E.SB ∨ token γ.sc)
+      $$ [Hvac HrS Hfiles Hprod HSB] with #Hesc
     · inext
       ileft
+      iframe HSB
       iunfold rnStopImage
       iframe Hvac
       simp only [cond_false]
@@ -145,7 +147,7 @@ theorem raftNode.onStop.wp_proof :
       iexists l'
       iframe Hl'
       ipureintro; exact Hl'
-    wp_apply wp_broadcast_chan_close dnc γ.done (rnDoneEsc false γ)
+    wp_apply wp_broadcast_chan_close dnc γ.done (rnDoneEsc false E.SB γ)
       $$ [$Hbc]
     · imodintro; iunfold rnDoneEsc; iexact Hesc
     iintro -

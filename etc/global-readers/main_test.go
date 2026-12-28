@@ -214,6 +214,43 @@ func TestLeft(t *testing.T) {
 	}
 }
 
+// -values: Read functions may load V, Clean ones do not; without -values the CleanNew ones are reported.
+func TestValues(t *testing.T) {
+	toy := td + "toyvalues"
+	defer func() { byValues = false }()
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax}, toy)
+	if err != nil || packages.PrintErrors(pkgs) > 0 {
+		t.Fatal(err)
+	}
+	n, more := 0, 0
+	for _, f := range pkgs[0].Types.Scope().Names() {
+		read := strings.HasPrefix(f, "Read")
+		if !read && !strings.HasPrefix(f, "CleanNew") {
+			continue
+		}
+		n++
+		byValues = true
+		if got := run(pkgs, []string{toy + ".V"}, []string{toy + "." + f}, nil, false, "", nil); (got == 1) != read || got > 1 {
+			t.Error(f, got)
+		}
+		byValues = false
+		if got := run(pkgs, []string{toy + ".V"}, []string{toy + "." + f}, nil, false, "", nil); got == 1 && !read {
+			more++
+		}
+	}
+	if n != 37 || more == 0 {
+		t.Error("functions", n, "more precise for", more)
+	}
+}
+
+// -values keeps what the other rules find: the toys of the other tests.
+func TestValuesOnOthers(t *testing.T) {
+	byValues = true
+	defer func() { byValues = false }()
+	TestToy(t)
+	TestToy2(t)
+}
+
 // -bodies: whether a function with a translated body reads; -options, -callers: whether each made value has the option.
 func TestBodies(t *testing.T) {
 	toy := td + "toybodies"
@@ -258,5 +295,46 @@ func badAndOK(t *testing.T, toy string, want int, of, calls []string) {
 	options, callers = nil, nil
 	if n != want {
 		t.Error("functions", n)
+	}
+}
+
+// -carriers (carriers.go): a Read function holds the flag set that keeps V's address, or a value of it, or stores V (-var-stores); a Clean one does none of these.
+func TestCarriers(t *testing.T) {
+	carrierNames, typeOnlyNames = []string{"*flag.durationValue", "flag.Value", "flag.boolFlag"}, []string{"reflect.TypeOf"}
+	varStores = true
+	defer func() { carrierNames, typeOnlyNames, varStores = nil, nil, false }()
+	check(t, td+"toycarriers", 8, 4)
+}
+
+// Step 1: a leak in what the entries reach fails every root; OKEntry has none; LeakCut's leak is in a cut edge.
+func TestCarrierLeaks(t *testing.T) {
+	toy := td + "toycarriersleak"
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax}, toy)
+	if err != nil || packages.PrintErrors(pkgs) > 0 {
+		t.Fatal(err)
+	}
+	carrierNames, typeOnlyNames = []string{"*flag.durationValue", "flag.Value", "flag.boolFlag"}, []string{"reflect.TypeOf"}
+	defer func() { carrierNames, typeOnlyNames, entryNames, entryCuts = nil, nil, nil, nil }()
+	try := func(entry string, cuts []string) int {
+		entryNames, entryCuts = []string{toy + "." + entry}, cuts
+		return run(pkgs, []string{toy + ".V"}, []string{toy + ".CleanFormat"}, nil, false, "", nil)
+	}
+	n := 0
+	for _, f := range pkgs[0].Types.Scope().Names() {
+		if strings.HasPrefix(f, "Leak") {
+			n++
+			if got := try(f, nil); got != 1 {
+				t.Error("missed", f, got)
+			}
+		}
+	}
+	if n != 7 {
+		t.Error("functions", n)
+	}
+	if got := try("OKEntry", nil); got != 0 {
+		t.Error("OKEntry", got)
+	}
+	if got := try("LeakCut", []string{toy + ".LeakCut>" + toy + ".LeakAny"}); got != 0 {
+		t.Error("LeakCut, cut", got)
 	}
 }

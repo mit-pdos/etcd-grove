@@ -47,7 +47,7 @@ structure RestartHypsPreH
   dSnapDir : ∀ (ρw : GName) (γA : ApplyNames) (γd γf : GName) (γB : backend.BNames) (i : Fs.Ino) (D : backend.Data),
     QdAt ρw γA γd γf γB i D ⊢ QdAt ρw γA γd γf γB i D ∗
       ∃ γs : GName, ⌜γ.snapLoc id = some γs⌝ ∗
-        snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
+        snapDirInvL (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
 
 /-- `RestartHypsPreH` with predicates of the errors: `E` of those the walk wraps, `Er` of those it returns (p2-su-err). -/
 structure RestartHypsPreHErr (E Er : GoInterface → IProp GF)
@@ -68,7 +68,7 @@ structure RestartHypsPreHErr (E Er : GoInterface → IProp GF)
   dSnapDir : ∀ (ρw : GName) (γA : ApplyNames) (γd γf : GName) (γB : backend.BNames) (i : Fs.Ino) (D : backend.Data),
     QdAt ρw γA γd γf γB i D ⊢ QdAt ρw γA γd γf γB i D ∗
       ∃ γs : GName, ⌜γ.snapLoc id = some γs⌝ ∗
-        snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
+        snapDirInvL (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
 
 theorem RestartHypsPreH.toErr {R : ImgR GF} {W : RestartWI GF} {DM : RestartDM GF}
     {WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF} {CU : Robust.WalAbs → w64 → Prop}
@@ -88,13 +88,13 @@ theorem RestartHypsPreH.toErr {R : ImgR GF} {W : RestartWI GF} {DM : RestartDM G
 set_option maxHeartbeats 6000000 in
 /-- `bootstrap.wp_proofRestartWalkPreH` for any predicate of the error (p2-su-err), and any URLs, initial cluster and token in the
 configuration (p2-su-mlaw): the member id and the voters are the caller's. -/
-theorem bootstrap.wp_proofRestartWalkPreHErr (E : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] (Er : GoInterface → IProp GF) [hA : ErrAny Er] [HasExt reflectExt]
+theorem bootstrap.wp_proofRestartWalkPreHErr (E : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] (Er : GoInterface → IProp GF) [hA : ErrAny Er] (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) [HasExt reflectExt]
     (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF) (CU : Robust.WalAbs → w64 → Prop)
     (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (QdAt : GName → ApplyNames → GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp GF)
-    (hC : letI : MemStorReg GF := ⟨γ.reg⟩; walkR.calleesErr E Er (GF := GF) (hG := hG))
+    (hC : letI : MemStorReg GF := ⟨γ.reg⟩; walkR.calleesErr T E Er (GF := GF) (hG := hG))
     (hFinPr : finalizePreHSpecErr Er (GF := GF) (hG := hG))
     (H : RestartHypsPreHErr E Er R W DM WOc CU cfg γ id QdAt)
     (hCU : ∀ (BR MR : GName → GoInterface → backend.Data → IProp GF),
@@ -106,7 +106,7 @@ theorem bootstrap.wp_proofRestartWalkPreHErr (E : GoInterface → IProp GF) [hPE
     (Hpsne : ps ≠ []) (Hpsnd : ps.Nodup) (Hps0 : W64 0 ∉ ps) (Hidps : id ∈ ps) (Hlog : srvBootLogOk ps γ.boot)
     (HidR : id ≠ W64 18446744073709551615 ∧ id ≠ W64 18446744073709551614)
     (Hdir : ∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))
-    (Hcok : bootCfgOk cfg) (Hfnc : cfg.ForceNewCluster' = false) (Hns : cfg.UnsafeNoFsync' = false)
+    (Hcok : bootCfgOk cfg) (HT : T cfg.PeerTLSInfo') (Hfnc : cfg.ForceNewCluster' = false) (Hns : cfg.UnsafeNoFsync' = false)
     (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') (Hlen : cfg.DataDir'.length < 2 ^ 60)
     (HdbOk : storage.dbOpensOk)
     (Hbnd : threadBound GF ≤ backend.rdPoolN)
@@ -260,7 +260,7 @@ theorem bootstrap.wp_proofRestartWalkPreHErr (E : GoInterface → IProp GF) [hPE
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hC.hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
   · iframe #
-  wp_apply (hC.hNRT _ _ Hcok.2.2.2.2.2.1) as %prt %perr Hprt
+  wp_apply (hC.hNRT _ _ Hcok.2.2.2.2.2.1 HT) as %prt %perr Hprt
   icases Hprt with (He | ⟨%Heq, #HprtOk⟩)
   · ihave %Hne := hA.ne _ $$ He
     obtain ⟨pi, rfl⟩ : ∃ pi, perr = GoInterface.ok pi := by
@@ -726,9 +726,9 @@ theorem bootstrap.wp_proofRestartWalkPreH [HasExt reflectExt]
   intro Lk q
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro %Φ ⟨Hpkg, H1, H2, H3, H4, H5, H6, H7, H8, -, H⟩ HΦ
-  iapply (bootstrap.wp_proofRestartWalkPreHErr fmtErrorOk errNe R W DM WOc CU CR cfg γ id QdAt (letI : MemStorReg GF := ⟨γ.reg⟩; walkR.callees.toErr hC) hFinPr H.toErr hCU ρ N dir ps γw γd γf γil γsNew Ir hρRaft hPin Hvs
+  iapply (bootstrap.wp_proofRestartWalkPreHErr fmtErrorOk errNe (fun _ => True) R W DM WOc CU CR cfg γ id QdAt (letI : MemStorReg GF := ⟨γ.reg⟩; walkR.callees.toErr hC) hFinPr H.toErr hCU ρ N dir ps γw γd γf γil γsNew Ir hρRaft hPin Hvs
     (by rw [Hvs.symm.trans Hvsb]; exact bootGo.ps_lt U _ (by rw [← Hvs.symm.trans Hvsb]; exact Hpsnd)) Hpsne Hpsnd Hps0 Hidps Hlog
-    (by rw [Hid]; exact HidOk) Hdir Hcok Hfnc Hns Hwd Hlen HdbOk Hbnd HN) $$ [Hpkg H1 H2 H3 H4 H5 H6 H7 H8 H] HΦ
+    (by rw [Hid]; exact HidOk) Hdir Hcok trivial Hfnc Hns Hwd Hlen HdbOk Hbnd HN) $$ [Hpkg H1 H2 H3 H4 H5 H6 H7 H8 H] HΦ
   iframe Hpkg H1 H2 H3 H4 H5 H6 H7 H8 H
 end walkPreH
 end Perennial.EtcdGrove.etcd_dist.Skel

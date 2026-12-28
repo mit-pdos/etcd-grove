@@ -314,7 +314,7 @@ theorem NewServer.wp_proofRG
     Hfiles, HrDirs0, Hsdimg⟩
   -- (R3-34, 2026-11-29) the image's snapshot row (`snapRowB2`): the WAL's snapshot at or below the backend's
   -- index (`Hsb`), or above it with its `.snap.db` saved (the `.snap.db` recovery)
-  icases Hsdimg with ⟨%γd, %γt, %ct₀, %Hsloc, Hrow, #Hsd0, Hdf0, Hγt⟩
+  icases Hsdimg with ⟨%γd, %γt, %ct₀, %Hsloc, Hrow, #Hsd0, Hdf0, Hall0, Hγt⟩
   -- (F1 option 2, 2026-12-04) the handle, the prefix's (a crash image's) or the open one (a graceful stop's), lent to
   -- `bootstrap`, which gives the open one back; its bare one for the `.snap.db` recovery's take
   -- (row 6b-2, 2026-12-19) a graceful image's: the open handle and the defragmentation names, lent to `bootstrap`
@@ -326,20 +326,20 @@ theorem NewServer.wp_proofRG
   -- dangling snapshot records valid (`walDanglingValid`), for the restart's invariant
   -- (AR-10 graceful rows, 2026-12-03) at a named WAL area `aw`, with the area's share (lent to `bootstrap`)
   icases Hfiles with ⟨%Hs, %aw, Hfiles, Hiarea, #Hdang⟩
-  icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_dataDir_len _ _ _ _ _).trans sep_elim_left) $$ Hfiles with
+  icases srvFilesRA_pure _ _ _ _ _ aw ((srvFilesCH_dataDir_len _ _ _ _ _).trans sep_elim_left) $$ Hfiles with
     ⟨Hfiles, %Hddl⟩
   -- (item 2, 2026-11-28) its indices within raft's room, for the restart's handover
-  icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_idxLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
+  icases srvFilesRA_pure _ _ _ _ _ aw ((srvFilesCH_idxLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
     ⟨Hfiles, %Hidx⟩
   -- (row 3, 2026-11-29) its read's commit within its last index, for the restart's handover
-  icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_commitLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
+  icases srvFilesRA_pure _ _ _ _ _ aw ((srvFilesCH_commitLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
     ⟨Hfiles, %Hcle⟩
   -- (R3-38, review F1) its saved commits monotone, for the restart's handover
-  icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_commitMono _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
+  icases srvFilesRA_pure _ _ _ _ _ aw ((srvFilesCH_commitMono _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
     ⟨Hfiles, %Hcmono⟩
   -- (2026-12-12, ledger "SnapPos carried at rest by `walFilesFactsC`") every snapshot record above index 0, for the
   -- restart's handover
-  icases srvFilesRTA_snapPos _ _ _ _ _ aw $$ Hfiles with ⟨Hfiles, %Hsp⟩
+  icases srvFilesRA_snapPos _ _ _ _ _ aw $$ Hfiles with ⟨Hfiles, %Hsp⟩
   rw [Hρo] at Himp
   ihave #HA0 : srvRLogLb ⟨γ, [], W64 0⟩ A₀ $$ []
   · rw [← Hρo]; iexact HA
@@ -416,9 +416,10 @@ theorem NewServer.wp_proofRG
           confAt γ.cl (uint.nat i') mb' ∗
           monoNatAuthOwn γt 1 ct' ∗ memStorCells M ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-            (fun j => monoNatLbOwn γt (uint.nat j + 1)) ∗ snap.defragTmpOwn (config.snapDirOf cfg.DataDir') ∗
+            (fun j => monoNatLbOwn γt (uint.nat j + 1)) ∗ snapDirAll γd ∗
+          snap.defragTmpOwn (config.snapDirOf cfg.DataDir') ∗
           bootOkR cfg γ id N dir σ Hs i' A' D' M b (Lk := srvLink γ ρ.lw) (rd := !ρ.rd.kv.au)) -∗ Φ (PairV #b #err)) -∗
-      WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth HMc Hfiles Hiarea HrDirs0 Hγt Hlc1 Hdf0]
+      WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth HMc Hfiles Hiarea HrDirs0 Hγt Hlc1 Hdf0 Hall0]
   · iintro %Φ ⟨Hz, Hf, Hv, Hcr, Htk, HlwB⟩ HΦ
     icases Hrow with (%Hrow | Hrow)
     · -- the first case: the WAL's snapshot at or below the backend's index; the image restarts as it is
@@ -443,34 +444,35 @@ theorem NewServer.wp_proofRG
       have HbA0 : γ.boot.length ≤ A₀.length := by rw [← HiA, ← HbLen']; exact Hbl
       simp only at Hcio
       rw [Nat.min_eq_right HbA0, restModelAt_full _ _ _ _ (Nat.le_refl _)] at Hcio
-      ihave Hc1 := Hboot1 $$ %Hs %aw %γd %γt %ct₀ %(srvLink γ ρ.lw) %(fun _ => iprop(True)) %(!ρ.rd.kv.au) %true %(iprop(emp) : IProp GF) [] [] []
+      ihave Hc1 := Hboot1 $$ %Hs %aw %γd %γt %ct₀ %(srvLink γ ρ.lw) %(fun _ => iprop(True)) %(!ρ.rd.kv.au) %true %(iprop(emp) : IProp GF) [] [] [] []
       · ipureintro
         exact ⟨Hsb, Hsw.2, Hwrf, Nat.le_trans Hbl Hsw.2, HB4, Hbl, Hbp', HbLen', Hbco, Hfnc, Hdwd, Hdisk.1, Hdisk.2,
           Hbwb, Hpurl, Hvot, ⟨Hcvl, Hcio⟩, Hterm i₀ Hsw.2, Hbnd⟩
+      · ipureintro; rw [Hau]; rfl
       · iexists ρo.rd.kv, A₀, u₀
         iframe Hmvi
         ipureintro; exact ⟨Himr.2, Himg, Hist, Hclm.2⟩
       · iexact Hpair
-      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth HMc Hfiles Hiarea HrDirs0 Hγt Htk Hdf0 HlwB]
+      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth HMc Hfiles Hiarea HrDirs0 Hγt Htk Hdf0 Hall0 HlwB]
       · rw [srvLink_B]
         -- (row 6b-2) the graceful arm (`g = true`): the open handle and the names
         ihave Harm := snapDirArm_grace (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
           (fun j => monoNatLbOwn γt (uint.nat j + 1)) (iprop(emp) : IProp GF)
-          (snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) $$ [Hdf0]
-        · iframe Hdf0; iExactEq Hsd0; rfl
+          (snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) $$ [Hdf0 Hall0]
+        · iframe Hdf0 Hall0; iExactEq Hsd0; rfl
         iframe
         isplitr
         · iexact HtpC
         isplitr
         · ipureintro; first | exact ⟨Hsloc, Hct⟩ | exact Hsloc
         try (ipureintro; exact Hct)
-        try (iapply snapDirArm_grace; iframe Hdf0; iExactEq Hsd0; rfl)
+        try (iapply snapDirArm_grace; iframe Hdf0 Hall0; iExactEq Hsd0; rfl)
         try (iintro %_; itrivial)
       inext
       iintro %b %err ⟨Htk, Hb⟩
       iapply HΦ
       iframe Htk
-      icases Hb with (%Herr | ⟨%Herr, Hb, HMc, Hγt, #Hsdo, Harm⟩)
+      icases Hb with (%Herr | ⟨%Herr, Hb, HMc, Hγt, #Hsdo, Hall, Harm⟩)
       · ileft; ipureintro; exact Herr
       icases Harm with (⟨%hg, -⟩ | ⟨-, Hdf⟩)
       · cases hg
@@ -478,7 +480,7 @@ theorem NewServer.wp_proofRG
       isplitr
       · ipureintro; exact Herr
       iexists i₀, A₀, D₀, mb₀, ct₀, u₀
-      iframe HA0 Hmvi Hpair Hconf Hγt HMc Hb Hsdo Hdf
+      iframe HA0 Hmvi Hpair Hconf Hγt HMc Hb Hsdo Hall Hdf
       ipureintro
       -- (claim tie A3 G2(a)) the stopped image's claim, `srvDiskImageAt`'s
       exact ⟨Hsb, Hsw.2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Or.inl rfl, Hclm⟩
@@ -593,35 +595,36 @@ theorem NewServer.wp_proofRG
       rw [Nat.min_eq_right Hboot0, restModelAt_full _ _ _ _ (Nat.le_refl _)] at HcioJ
       have Hjc : uint.nat j ≤ σ.commit := by rw [Hj.1]; exact Hwrf.2.2.1
       ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(iprop(True) : IProp GF) %aw %γd %γt %(uint.nat j + 1) %(srvLink γ ρ.lw)
-        %(fun _ => iprop(True)) %(!ρ.rd.kv.au) %true %(iprop(emp) : IProp GF) [] [] [] []
+        %(fun _ => iprop(True)) %(!ρ.rd.kv.au) %true %(iprop(emp) : IProp GF) [] [] [] [] []
       · ipureintro
         exact ⟨Hj.2, Hj.1, ⟨imageRestAt_metaIs Himg, Hclm.2⟩, Hwrf, by omega, HbLen', by have := Hj.2; omega, HB4, Hbco, Hfnc,
           Hdwd, Hdisk.1, Hdisk.2, Hbwb, HpurlJ, HvotJ, ⟨HcvlJ, HcioJ⟩, Hterm j Hjc, imageRestAt_ne_empty Himg, Hbnd⟩
+      · ipureintro; rw [Hau]; rfl
       · iexact Hpair
       · iexists ρo.rd.kv, A', u'
         iframe HmviS
         ipureintro; exact ⟨Himr.2, HimgJ, HstJ, HclJ.2⟩
       · iexact HpairS
-      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth HMc Hfiles Hiarea HrDirs0 Hfa Hγt Htk Hdf0 HlwB]
+      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth HMc Hfiles Hiarea HrDirs0 Hfa Hγt Htk Hdf0 Hall0 HlwB]
       · rw [srvLink_B]
         -- (row 6b-2) the graceful arm (`g = true`): the open handle and the names
         ihave Harm := snapDirArm_grace (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
           (fun j => monoNatLbOwn γt (uint.nat j + 1)) (iprop(emp) : IProp GF)
-          (snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) $$ [Hdf0]
-        · iframe Hdf0; iExactEq Hsd0; rfl
+          (snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) $$ [Hdf0 Hall0]
+        · iframe Hdf0 Hall0; iExactEq Hsd0; rfl
         iframe
         isplitr
         · iexact HtpC
         isplitr
         · ipureintro; first | exact ⟨Hsloc, by have := Hj.1; omega⟩ | exact Hsloc
         try (ipureintro; have := Hj.1; omega)
-        try (iapply snapDirArm_grace; iframe Hdf0; iExactEq Hsd0; rfl)
+        try (iapply snapDirArm_grace; iframe Hdf0 Hall0; iExactEq Hsd0; rfl)
         try (iintro %_; itrivial)
       inext
       iintro %b %err ⟨Htk, Hb⟩
       iapply HΦ
       iframe Htk
-      icases Hb with (%Herr | ⟨%Herr, Hb, -, HMc, Hγt, #Hsdo, Harm⟩)
+      icases Hb with (%Herr | ⟨%Herr, Hb, -, HMc, Hγt, #Hsdo, Hall, Harm⟩)
       · ileft; ipureintro; exact Herr
       icases Harm with (⟨%hg, -⟩ | ⟨-, Hdf⟩)
       · cases hg
@@ -629,7 +632,7 @@ theorem NewServer.wp_proofRG
       isplitr
       · ipureintro; exact Herr
       iexists j, A', Ds, Membership.simple γ.cfg, uint.nat j + 1, u'
-      iframe HA' HmviS HpairS HconfJ Hγt HMc Hb Hsdo Hdf
+      iframe HA' HmviS HpairS HconfJ Hγt HMc Hb Hsdo Hall Hdf
       ipureintro
       exact ⟨by omega, Hjc, by omega, HjA', HimgJ, HstJ, HcsJ, Nat.le_refl _, HpurlJ, Or.inr HAA, HclJ⟩
   have HbLenA : γ.cl.bootLen = γ.boot.length := HbLen'
@@ -658,7 +661,7 @@ theorem NewServer.wp_proofRG
     ipureintro; exact ⟨rfl, Herr⟩
   subst Herr
   iclear HA HA0 Hmvi Hpair Hconf
-  icases Hb with ⟨%i, %A, %D, %mb, %ct, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, Hγt, HMc, #Hsdir, HdfT, Hb⟩
+  icases Hb with ⟨%i, %A, %D, %mb, %ct, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, Hγt, HMc, #Hsdir, Hall, HdfT, Hb⟩
   obtain ⟨Hsb, Hsw2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Hrel, HclD⟩ := Hpk
   -- (claim tie step 4, A3) the claim of the image's log, the apply thread's (no raft prefix)
   have HclD' : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
@@ -1706,26 +1709,6 @@ theorem NewServer.wp_proofRG
   -- (I-W; WAL lead 80) the floor raise's witness from a non-empty handed log: trivial here
   ihave #Hhnw : □ (∀ l : List LogEntry, walCommitLb γrn.wal l -∗ ⌜l ≠ []⌝ -∗ (True : IProp GF)) $$ []
   · iintro !> %l - -; itrivial
-  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half $$ [Hwth Hwapp Hrd2]
-  · iunfold rnWalTok at Hwth
-    icases Hwth with ⟨%st0, #Hst0, Hwo⟩
-    iunfold rnWalTokA
-    iexists st0
-    iframe Hst0 Hwo
-    iunfold rnFixed at Hfix
-    iNamed Hfix
-    icombine storageC Hst0 gives %Hsteq
-    have Hsteq' : st0 = rvr.raftNodeConfig'.storage' := by
-      first | exact Hsteq.symm | exact Hsteq.2.symm
-    rw [Hsteq']
-    iframe Hrd2 Hsws
-    iframe Hwapp Hdur Hbcw Hhnw
-    -- (d6 (3b) step 2) the own snapshot's hook, at the trivial evidence and hook
-    isplitr
-    · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
-    isplitr; · ipureintro; exact Hrnsdo
-    iintro !> %j -
-    itrivial
   ihave Hwtl : rnWalTokL γrn (srvRAddr s) $$ [Hwtl Hwstop Hwmeta Hwpurge Hrd1]
   · iunfold rnWalTokL
     iframe Hwtl Hbcw
@@ -1749,6 +1732,35 @@ theorem NewServer.wp_proofRG
   -- most one past the image's index (in place of `snapDir_init` and a fresh counter at `0`)
   ihave #Hsdir : snapDirInvH (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt) $$ []
   · rw [Hγn.1]; iExactEq Hsdir; rfl
+  -- (2026-12-28) the member's snapshot directory, by raft's names for the wrapper
+  have HslN : γrn.node.snapLoc γrn.id = some γd := by
+    have h : γrn.id = id := by first | rw [Hrn5, Hrid] | rw [Hrn5, Hrid, Hid]
+    rw [h, Hrn1]; first | exact Hsloc | (rw [Hid]; exact Hsloc) | (rw [← Hid]; exact Hsloc)
+  -- the open directory's shares: the stop slot's (with the defragmentation names), the apply thread's (`Release`'s),
+  -- the transport's (its snapshot receives'), all back at a stop (`srvSnapSlot_join`)
+  icases (srvSnapSlot_split γrn.node γrn.id (config.snapDirOf cfg.DataDir') γd HslN) $$ [HdfT Hall]
+    with ⟨HdfT, HshA, HshT⟩
+  · iframe HdfT Hall
+  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half $$ [Hwth Hwapp Hrd2 HshA]
+  · iunfold rnWalTok at Hwth
+    icases Hwth with ⟨%st0, #Hst0, Hwo⟩
+    iunfold rnWalTokA
+    iexists st0
+    iframe Hst0 Hwo
+    iunfold rnFixed at Hfix
+    iNamed Hfix
+    icombine storageC Hst0 gives %Hsteq
+    have Hsteq' : st0 = rvr.raftNodeConfig'.storage' := by
+      first | exact Hsteq.symm | exact Hsteq.2.symm
+    rw [Hsteq']
+    iframe Hrd2 HshA Hsws
+    iframe Hwapp Hdur Hbcw Hhnw
+    -- (d6 (3b) step 2) the own snapshot's hook, at the trivial evidence and hook
+    isplitr
+    · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
+    isplitr; · ipureintro; exact Hrnsdo
+    iintro !> %j -
+    itrivial
   ihave #Hprocok : srvProcOk γn s id γd $$ []
   · iunfold srvProcOk
     iexists cfg.Logger', bc.cl', sstats, γrn
@@ -1774,13 +1786,14 @@ theorem NewServer.wp_proofRG
     intro f; simp [List.mem_filter]
   have Hturls : trURLsOk (netRh γn) id U.peer :=
     trURLsOk_of_dir γn dir Hγn.2 Hdirok ps Hdirps.1 id (Hrid ▸ Hrmem) U.peer HpU HfU
-  wp_apply (h38 γn t _ (srvLgReader s) γd (snapRmM γt) (config.snapDirOf cfg.DataDir') U.peer (ps.filter (· ≠ id)))
-    $$ [«$r0» Hlsf] as %terr Htres
+  wp_apply (h38 γn t _ (srvLgReader s) γd (snapRmM γt) (config.snapDirOf cfg.DataDir') U.peer (ps.filter (· ≠ id))
+      (1 : Qp).half.half.half)
+    $$ [«$r0» Hlsf HshT] as %terr Htres
   · iframe «$r0»
     simp only
     rw [Hid]
-    iframe Hnro Hss Hsdir HpU Hnet Hlsi Hlsf HrPool Hzlg HssI
-    ipureintro; refine ⟨Hssnn, Hlsnn, ?_, Hdid, HLnd, Hturls, Hbco.2.2.2.2.2.1⟩ <;> first | rfl | trivial
+    iframe Hnro Hss Hsdir HpU Hnet Hlsi Hlsf HrPool Hzlg HssI HshT
+    ipureintro; refine ⟨Hssnn, Hlsnn, ?_, ?_, Hdid, HLnd, Hturls, Hbco.2.2.2.2.2.1⟩ <;> first | rfl | trivial
   icases Htres with (%Hterr | ⟨%Hterr, %c, %Hc, Htlive, Htoks, #HtrNet, #Htrr, -⟩)
   · -- the transport could not start: the error returned, the store and `b` closed
     cases terr with
@@ -1897,7 +1910,7 @@ theorem NewServer.wp_proofRG
     have h := congrArg List.length Hmps
     simp only [List.length_map] at h
     omega
-  obtain ⟨Hcl, Hcd, HcR, HcL⟩ := Hc
+  obtain ⟨Hcl, Hcd, HcR, HcL, Hcq⟩ := Hc
   simp only at Hcl
   rw [Hid] at Hcl
   -- (rafthttp stage 6d) the loop's invariant: the ids `AddPeer` was called for (`L`, with the
@@ -2279,16 +2292,24 @@ theorem NewServer.wp_proofRG
   · -- (D21 M2) the raft wrapper's messages carry their bundle into the network
     ihave #Htrall' : netTransport γn id (transportIface t)
         (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk)).S
-        (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk)).ST $$ []
+        (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk)).ST
+        (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk)).SB $$ []
     · rw [show (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk)).S = srvTrKey γn γk
         from rfl,
         show (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk)).ST = srvTrStopK γk
         from rfl]
       -- (R2b-3d stage 5c) its `Stop` at the server's stop right (`srvTrStop`), the apply thread's
       -- live transport (until then `False`, `Htrall`'s)
-      iapply (netTransport_srvTrStop hPeerStop hRemoteStop γn id γk (s, t, c.lid, c.γd, c.γs, c.γr) s t
+      iapply (netTransport_srvTrStop hPeerStop hRemoteStop γn id γk (s, t, c.lid, c.γd, c.γs, c.γr, c.γv) s t
         rfl rfl)
       iframe Hrhpkg Hkx Htrf Htrall
+      -- (2026-12-28) giving back the directory's share
+      iintro !> Hsh
+      simp only [srvErM]
+      iunfold rnSnapShrOf
+      iexists c.γd
+      iframe Hsh
+      ipureintro; simp only [ReqNames.raft, HρRaft]; rw [Hcd]; first | exact Hsloc | (rw [Hid]; exact Hsloc) | (rw [← Hid]; exact Hsloc)
     iapply isRNTransport_of_net γn id $$ [] Htrall'
     iintro !> %m HM
     simp only [srvErM]
@@ -2557,7 +2578,7 @@ theorem NewServer.wp_proofRG
       · iexists ws
         iframe kv HisKV
         ipureintro; rfl
-      · iframe MaxConcurrentStreamsS TracerOptionsS EnableDistributedTracingS MetricsS WarningUnaryRequestDurationS MaxTxnOpsS LoggerS QuotaBackendBytesS WatchProgressNotifyIntervalS
+      · iframe MaxConcurrentStreamsS TracerOptionsS EnableDistributedTracingS MetricsS WarningUnaryRequestDurationS MaxTxnOpsS LoggerS QuotaBackendBytesS WatchProgressNotifyIntervalS EnableGRPCGatewayS
         try (ipureintro; exact Hmto)
     iframe Hbmr2 HlgS1 HlgS2
   -- (per-type stage B2, r5 §3.2) the gRPC run pool's raw stock: `srvRevokePoolN` store tokens, each
@@ -2724,7 +2745,7 @@ theorem NewServer.wp_proofRG
   · iapply srvStop.keep_intro
     iframe Hrsc
     isplitr
-    · iunfold srvTrKeyOf; iexists _; iframe Hkx; ipureintro; rfl
+    · iunfold srvTrKeyOf; iexists _; iframe Hkx; ipureintro; exact ⟨rfl, by simp only [Hcd]; exact HslN⟩
     isplitl [Hlstop]
     · iexists lp
       iframe lessor Hlstop
@@ -2921,7 +2942,7 @@ theorem NewServer.wp_proofRG
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
     ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl,
-      ⟨⟨fun _ => ⟨rfl, fun ha => ⟨by simpa [ha] using HγB.2.2.2.2, ha⟩⟩, fun _ => rfl⟩, fun _ => rfl⟩⟩, d.γB, _, ⟨false, rfl, fun _ => rfl⟩, rfl,
+      ⟨⟨fun _ => ⟨rfl, fun ha => ha⟩, fun _ => rfl⟩, fun _ => rfl⟩⟩, d.γB, _, ⟨false, rfl, fun _ => rfl⟩, rfl,
       ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
   isplitr
   · -- `#Hreqb`
@@ -3501,9 +3522,11 @@ theorem NewServer.wp_proofRG
       isplitl [Htlive]
       · iexists γn, c, ps
         rw [Hγn.2]
+        ihave Htlive : iprop(trLive γn t c L ∗ srvTrBack c) $$ [Htlive]
+        · iframe Htlive; iunfold srvTrBack; ipureintro; exact Hcq
         iframe Htlive
         isplitr
-        · ipureintro; rw [Hcl, Hid]
+        · ipureintro; refine ⟨by rw [Hcl, Hid], ?_⟩; rw [Hcd]; first | exact Hsloc | (rw [Hid]; exact Hsloc) | (rw [HρRaft]; exact Hsloc) | (rw [HρRaft, Hid]; exact Hsloc)
         isplitr
         · -- (2026-12-11) the apply thread's members at the start: the recovered ones
           ipureintro

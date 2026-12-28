@@ -960,7 +960,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
         srvRestartDirs cfg.DataDir' ∗
         -- (row 6b-2, 2026-12-19) with a capability `C`, as `bootstrapSnapshot`'s restart mode's
         (snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm C ∨
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ C) ∗
+          snapDirReopen (config.snapDirOf cfg.DataDir') γd img Rm C) ∗
         -- the torn law's input and the revival's take, returning the revival's bundle (`specRestartAtM`'s)
         (∃ x : X, □ Ph x cfg.DataDir' ∗
           (∀ j : w64, ⌜uint.Z i < uint.Z j ∧ uint.Z σ.base.index' < uint.Z j⌝ -∗ Tk x j -∗ Rk -∗ £ 1 -∗
@@ -976,7 +976,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
           (∃ h : WalH GF, bootOkRK cfg γ id N dir σ Hs i L D M b (some i0) (Lk := Lk) (Ir := Ir)
               (hw := some h) ∗ ⌜h.toWalA = a⌝ ∗ PostH h) ∗
-          Kp ∗ Qk ∗ memStorCells M ∗ Rk ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ C) }} := by
+          Kp ∗ Qk ∗ memStorCells M ∗ Rk ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ snapDirAll γd ∗ C) }} := by
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩ := Hpure
   obtain ⟨KB0, IC0, Out0, gic0, gout0, γt0, gq0, hlc0, hKB0, rfl⟩ : ∃ KB IC Out gic gout γt gq h hK,
       md0 = BModeF.crash KB IC Out gic gout γt gq h hK := by
@@ -1608,7 +1608,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
         srvRestartDirs cfg.DataDir' ∗
         -- (row 6b-2, 2026-12-19) with a capability `C`, as `bootstrapSnapshot`'s restart mode's
         (snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm C ∨
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ C) ∗
+          snapDirReopen (config.snapDirOf cfg.DataDir') γd img Rm C) ∗
         (∃ x : X, □ Ph x cfg.DataDir' ∗
           (∀ j' : w64, ⌜uint.Z i < uint.Z j' ∧ uint.Z σ.base.index' < uint.Z j'⌝ -∗ Tk x j' -∗ Rk -∗ £ 1 -∗
             |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF) (c1R : Qp) (s1R : Option Qp) (js : Fs.Ino) (FR : Fs.Ino → IProp GF),
@@ -1623,7 +1623,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
           (∃ (is i1 : Fs.Ino) (h : WalH GF), bootOkRK cfg γ id N dir σ Hs j Ls Ds M b (some i1)
               (Lk := Lk) (Ir := Ir) (hw := some h) ∗ ⌜h.toWalA = a⌝ ∗ PostH h) ∗
-          R' ∗ Qk ∗ memStorCells M ∗ Rk ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ C) }} := by
+          R' ∗ Qk ∗ memStorCells M ∗ Rk ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ snapDirAll γd ∗ C) }} := by
   obtain ⟨Hij, Hjb, Hrf, Hbc, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HDne, Hbnd, Hadir⟩ :=
     Hpure
   have Hjbase : j = σ.base.index' := by

@@ -2,7 +2,7 @@
 # only compute; all Lean-first), read by `etc/gen-link.py --embed`: `<fn>: <callees in the order of <fn>.wp_proof's
 # hypotheses>`. The results are in the namespace `embed_config`.
 #
-# Proved but not linked: `checkBindURLs` (`net.ParseIP`, names only), `Config.Validate`
+# Proved, linked elsewhere (`etcdmain`'s `ParseLinked`, `StartLinked`, `StartEtcdLinked`): `checkBindURLs` (`net.ParseIP`, names only), `Config.Validate`
 # (`checkBindURLs`, `Config.setupLogging`), `parseCompactionRetention` (`time.ParseDuration.specText`),
 # `Config.UpdateDefaultClusterFromName` (`URL.Hostname` and `URL.Port`, over `strings.LastIndexByte`).
 #
@@ -59,3 +59,10 @@ embed_isMemberInitialized: embed_Config__GetLogger
 # (real start-up P11, 2026-12-25) the constructors of the client port's HTTP server
 embed_serveCtx__createMux: =http.NewServeMux_ok =http.Handle_ok
 embed_createAccessController: zap_NewNop
+# (real start-up P11, 2026-12-25) what `serveClients` calls before it serves
+embed_configureHTTPServer:
+embed_Etcd__grpcGatewayDial:
+grpc_KeepaliveParams:
+grpc_KeepaliveEnforcementPolicy:
+# an axiom; `ServeLinked.lean` takes its form with `Stop` (`grpc.Server.Serve.wp_proof`) through this Link
+grpc_Server__Serve:

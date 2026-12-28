@@ -5,6 +5,7 @@ What the initializer of `etcdmain`'s `flagsline` (the help text, `help.go`) need
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.features.PkgInit
+public import Proof.go_etcd_io.etcd.server.v3.etcdmain.GateNames
 public import Spec.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__KnownFeatures
 
 @[expose] public section
@@ -65,41 +66,10 @@ theorem knownLines_mem [GooseExts] (x : GoString) (h : x ∈ featuregate.knownLi
 theorem knownLines_le [GooseExts] {l : List GoString} (h : featuregate.sortedOf (featuregate.knownLines serverGateKnown) l) :
     ∀ x ∈ l, x.length ≤ 200 := fun x hx => knownLines_mem x (h.1.mem_iff.2 hx)
 
-/-- The names of `m` are in `l`. -/
-def keysIn [GooseExts] (l : List GoString) (m : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec) : Prop := ∀ k, (m !! k).isSome → k ∈ l
-
-theorem keysIn_insert [GooseExts] {l : List GoString} {m : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec} (k : GoString)
-    (s : go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec) (hk : k ∈ l) (h : keysIn l m) : keysIn l (<[k := s]> m) := by
-  intro k' h'
-  by_cases e : k = k'
-  · exact e ▸ hk
-  · rw [GMap.lookup_insert_ne _ _ e] at h'
-    exact h _ h'
-
 /-- A map has no more entries than a list that holds its names. -/
 theorem size_le [GooseExts] {l : List GoString} {m : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec} (h : keysIn l m) : GMap.size m ≤ l.length := by
   rw [GMap.size_eq_dom_list_length]
   exact (List.subperm_of_subset (GMap.nodup_dom_list m) fun k hk => h k ((GMap.mem_dom_list m k).1 hk)).length_le
-
-/-- The names of the server's features and of the gate's two own. -/
-abbrev gateNames : List GoString :=
-  [go!"NonBlockingDefrag", go!"PriorityRequest", go!"FastLeaseKeepAlive", go!"SetMemberLocalAddr", go!"LeaseCheckpointPersist", go!"LeaseCheckpoint",
-    go!"TxnModeWriteWithSharedBuffer", go!"CompactHashCheck", go!"InitialCorruptCheck", go!"StopGRPCServiceOnDefrag", go!"AllBeta", go!"AllAlpha"]
-
-theorem gateKnown_keys [GooseExts] : keysIn gateNames serverGateKnown := by
-  intro k h
-  cases e : serverGateKnown !! k with
-  | none => rw [e] at h; cases h
-  | some s =>
-    rcases (GMap.lookup_union_Some_raw _ _ _ _).1 e with e | ⟨-, e⟩
-    · refine (?_ : keysIn gateNames serverFeatureSpecs) k (by rw [e]; rfl)
-      unfold serverFeatureSpecs
-      repeat (refine keysIn_insert _ _ ?_ ?_; (· decide))
-      intro k h; simp at h
-    · refine (?_ : keysIn gateNames featuregate.defaultKnown) k (by rw [e]; rfl)
-      unfold featuregate.defaultKnown
-      repeat (refine keysIn_insert _ _ ?_ ?_; (· decide))
-      intro k h; simp at h
 
 /-- The lines are few. -/
 theorem knownLines_len [GooseExts] : (featuregate.knownLines serverGateKnown).length ≤ 2 ^ 62 := by

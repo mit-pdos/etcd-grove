@@ -1228,7 +1228,7 @@ theorem wp_ci_unsafeGetQ {Rw : TRow GF} [go_etcd_io.etcd.server.v3.storage.backe
     go.intoVal_inj ((interface_mkOk_inj _ _ _ _).1 ((hb hr).symm.trans Hb)).2
   rw [rdHeld_congr γ γ.ph.bn γ.ph.bP blr bl rtx nm rv hbl] at *
   ihave #HmbR := Hmb $$ %rtx %nm %rv
-  iapply (hU ci γ.ci P b rt (⊤ \ ↑applyN) (bootView γ) (metaSlot γ.ph.bn γ.ph.bP bl)
+  iapply (ci_unsafe_held hU ci γ.ci P b rt (⊤ \ ↑applyN) (bootView γ) (metaSlot γ.ph.bn γ.ph.bP bl)
       (metaBL γ γ.ph.bn γ.ph.bP bl rtx nm rv)) $$ [Hown Hrt Htok Hslot Hrd] [HΦ Hst]
   · iframe Hpkg Hci Hown HmbR Hrt
     iunfold metaBL
@@ -1252,6 +1252,42 @@ theorem wp_ci_unsafeGetQ {Rw : TRow GF} [go_etcd_io.etcd.server.v3.storage.backe
   isplitr
   · ipureintro; exact Hb
   iframe Hslot Hmb
+
+/-- `wp_ci_unsafeGetQ` with what the post-lock hook is lent (`hookRd`): the lent read, or nothing at a non-zero index
+(the call then reads no backend). -/
+theorem wp_ci_unsafeGetHook {Rw : TRow GF} [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions] (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := GF) (hG := hG))
+    (P : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (rt : w64)
+    (st : ApplyState) (hp : st.pending = false)
+    (blr rtx : Loc) (nm : backend.DBNames) (rv : backend.RView) (nz : Bool) (hb : hookRdOk γ st b blr nz)
+    (Lk : TLink GF := TLink.triv)
+    (hM : lkMoveK γ Lk iprop(True) := by exact lkMoveK_triv _) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThreadQ γ q st ∗ applyBackend γ ci b ∗
+      ciRaftTerm γ.ci rt ∗ (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt) ∗
+      token γ.pend ∗ hookRd γ nz blr rtx nm rv) -∗
+      (applyThreadQ γ q (stLoaded γ st) ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ token γ.pend ∗
+        hookRd γ nz blr rtx nm rv -∗ Φ #(ciEff γ st.k)) -∗
+      WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeConsistentIndex"))
+        (Val #())) {{ Φ }} := by
+  cases nz
+  · rw [hookRd_false]
+    exact wp_ci_unsafeGetQ hU P q γ ci b rt st hp blr rtx nm rv (hb.2 rfl) Lk hM
+  rw [hookRd_true]
+  have hk : st.k ≠ W64 0 := hb.1 rfl
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hbe, Hrt, -, Htok, -⟩ HΦ
+  iunfold applyBackend at Hbe
+  icases Hbe with ⟨Hown, Hmb⟩
+  iapply (hU ci γ.ci P b rt (⊤ \ ↑applyN) (bootView γ) iprop(True) iprop(True)) $$ [Hown Hrt] [HΦ Hst Htok Hmb]
+  · iframe Hpkg Hci Hown Hrt
+  iapply ci_read_auQ (Lk := Lk) γ q st _ $$ Hinv Hst
+  iintro Hst
+  simp only [stLoaded, ciEff, hk, ↓reduceIte]
+  iintro Hown Hrt
+  iapply HΦ
+  iframe Hst Hrt Htok
+  iunfold applyBackend
+  iframe Hown Hmb
 
 /-- `wp_ci_unsafeGet` at `applyThreadOpt γ qo` (`wp_ci_unsafeGetQ` at `qo.getD (1/2)`). -/
 theorem wp_ci_unsafeGetOpt {Rw : TRow GF} [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions] (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := GF) (hG := hG))

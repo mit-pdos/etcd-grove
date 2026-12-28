@@ -57,7 +57,7 @@ def selectedRestartQd (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     ⌜γA.rd = rd⌝ ∗ floorNz γf ∗
     (∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb) ∗
     monoNatLbOwn γf (uint.nat (metaIdx Dn)) ∗
-    snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)))
+    snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)))
 
 def selectedRestartQdDf (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)

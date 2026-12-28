@@ -91,7 +91,7 @@ theorem restart_snapDir (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (r : GN
     ∀ (γd γf : GName) (γB : backend.BNames) (j : Fs.Ino) (D : backend.Data),
       DM.Qd γd γf γB j D ⊢ DM.Qd γd γf γB j D ∗
         ∃ γs : GName, ⌜c.γ.snapLoc (memberIdD d i) = some γs⌝ ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM { c.γ with reg := r }) (DM.Rm γd γf) :=
+          snapDirInvL (config.snapDirOf cfg.DataDir') γs (srvImageM { c.γ with reg := r }) (DM.Rm γd γf) :=
   restartDMB_snapDir (memberDataNU c d bl i) (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L
     (config.snapDirOf cfg.DataDir') (image c d bl L) (fun γs => c.γ.snapLoc (memberIdD d i) = some γs)
     (congrArg config.snapDirOf hc.1.symm) rfl hloc

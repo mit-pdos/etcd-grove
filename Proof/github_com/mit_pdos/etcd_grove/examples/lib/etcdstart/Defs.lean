@@ -273,14 +273,15 @@ the storage registry they name), for its configuration and URLs meeting `Uok`, a
 contexts `ctxs`, the bound `N` and the directory `dir` (see the file header). (2026-11-03, the
 whole-`bootOk` review, C: the initial cluster's member names valid UTF-8, a conjunct here since
 2026-11-02, Q8, moved into the contract's precondition, `bootCfgFresh`, with the other
-configuration conditions `bootstrap` needs.) -/
+configuration conditions `bootstrap` needs.) (2026-12-28) At the read mode `true`, the one a member with auth off uses
+(`memberBoot`'s `au = false`), where `bootstrap` is proved (`wp_bootstrap`); until then at every mode. -/
 def bootPremise (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs : List (List w8))
     (dir : w64 → List GoString) (token name : GoString) (Uok : BootURLs → Prop) (id : w64) :
     IProp GF :=
   iprop(□ ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft),
       ⌜cfgOk token name cfg ∧ Uok U ∧
         γ.vs = ps ∧ γ.rule = srvRule (W64 0) bootLog ∧ γ.boot = bootLog⌝ -∗
-      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContract cfg U γ id ctxs N dir)
+      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractFAt true iprop(emp) cfg U γ id ctxs N dir)
 
 instance bootPremise_persistent (N : Nat) (ps : List w64) (bootLog : List EntryM)
     (ctxs : List (List w8)) (dir : w64 → List GoString) (token name : GoString)
@@ -306,7 +307,14 @@ instance bootPremiseF_persistent (R : IProp GF) (N : Nat) (ps : List w64) (bootL
     Persistent (bootPremiseF (GF := GF) R N ps bootLog ctxs dir token name Uok id) := by
   unfold bootPremiseF; infer_instance
 
-/-- `bootPremise` at any frame (`bootstrapContractF_of`). -/
+/-- `bootPremise` is `bootPremiseF` at no frame. -/
+theorem bootPremise_eq (N : Nat) (ps : List w64) (bootLog : List EntryM)
+    (ctxs : List (List w8)) (dir : w64 → List GoString) (token name : GoString)
+    (Uok : BootURLs → Prop) (id : w64) :
+    bootPremise (GF := GF) N ps bootLog ctxs dir token name Uok id =
+      bootPremiseF (GF := GF) iprop(emp) N ps bootLog ctxs dir token name Uok id := rfl
+
+/-- `bootPremise` at any frame (`bootstrapContractFAt_frame`). -/
 theorem bootPremiseF_of (R : IProp GF) (N : Nat) (ps : List w64) (bootLog : List EntryM)
     (ctxs : List (List w8)) (dir : w64 → List GoString) (token name : GoString)
     (Uok : BootURLs → Prop) (id : w64) :
@@ -318,8 +326,7 @@ theorem bootPremiseF_of (R : IProp GF) (N : Nat) (ps : List w64) (bootLog : List
   imodintro
   iintro %cfg %U %γ %Hp
   letI : MemStorReg GF := ⟨γ.reg⟩
-  iapply (bootstrapContractFAt_of (GF := GF) true R cfg U γ id ctxs N dir)
-  iapply (bootstrapContractF_of (GF := GF) R cfg U γ id ctxs N dir)
+  iapply (bootstrapContractFAt_frame (GF := GF) true R cfg U γ id ctxs N dir)
   iapply H
   ipureintro; exact Hp
 
@@ -332,7 +339,7 @@ theorem bootPremise_of (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs :
     (Hc : ∀ cfg, cfgOk token name cfg → cfgOk' cfg) (Hu : ∀ U, Uok U → Uok' U) :
     (□ ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft),
       ⌜cfgOk' cfg ∧ Uok' U ∧ γ.vs = ps ∧ γ.rule = srvRule (W64 0) bootLog ∧ γ.boot = bootLog⌝ -∗
-      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContract cfg U γ id ctxs N dir) ⊢
+      letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractFAt true iprop(emp) cfg U γ id ctxs N dir) ⊢
       bootPremise (GF := GF) N ps bootLog ctxs dir token name Uok id := by
   iintro #H
   iunfold bootPremise
@@ -880,14 +887,13 @@ def grpcUpM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
     netListenerAt lis addr ∗ netAddrLeft addr ∗ grpcLeaseUp s C.A regs ∗
     v3rpc.etcdUnaryIcs s [il, im, iu] ∗ srvUnaryNR s il im iu)
 
-/-- **What `v3rpc.Server` and `Listen` return at an address whose protocols are set** (#84 part 2,
-step C, 2026-12-05; `Serve.specAt`'s ghost step input): `grpcUpM`'s, with the listener open at `addr`
-(`netListenerOpen`, what `net.Listen.specProto` gives) in place of `netListenerAt lis addr ∗ netAddrLeft
-addr` (an unreserved address's claim and leftover, which a set address does not have); and etcd's own unary
-interceptor refusing nothing on its own (`srvInterceptorNR`, `v3rpc.Server.spec`'s post: the (ii) lead's S9),
-which `Serve_dist.servesOff.law` uses for the KV entries (#84 part 2, B follow-up, 2026-12-06). -/
-def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
-    (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
+/-- **What `v3rpc.Server` returns, with what the caller has of the listener it will be served on** (`LP`: any resource, of the names of the
+services registered; real start-up P11,
+2026-12-25): `grpcUpM`'s, and etcd's own unary interceptor refusing nothing on its own (`srvInterceptorNR`, `v3rpc.Server.spec`'s post: the (ii)
+lead's S9), which `Serve_dist.servesOff.law` uses for the KV entries (#84 part 2, B follow-up, 2026-12-06). Nothing here depends on the listener.
+`embed`'s `serve` serves it on a listener of cmux's, `etcdstart.Serve` on its own (`grpcUpMAt`). -/
+abbrev grpcUpMOn (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
+    (LP : List GoString → IProp GF) (cid mid : w64) (R : v3rpc.WSrv GF)
     (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF := fun _ _ _ => iprop(True)) : IProp GF :=
   iprop(∃ (C : v3rpc.GrpcCfg GF) (q p pw pa : Loc) (il im iu ims is : GoFunc)
       (svcs : List GoString) (regs sregs : List (GoString × GoFunc × GoInterface)),
@@ -910,11 +916,20 @@ def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR im iprop(True) Q) ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
-    netListenerOpen lis addr ∗ grpcLeaseUp s C.A regs ∗
+    LP svcs ∗ grpcLeaseUp s C.A regs ∗
     v3rpc.etcdUnaryIcs s [il, im, iu] ∗
     -- Keep the actual registered Maintenance receiver with any evidence
     -- the constructor retained. The other service witnesses are shared.
     ∃ (ql pc pm : Loc), ⌜v3rpc.serverRegsOk q pw ql pc pa pm regs sregs⌝ ∗ extra s C pm)
+
+/-- **What `v3rpc.Server` and `Listen` return at an address whose protocols are set** (#84 part 2,
+step C, 2026-12-05; `Serve.specAt`'s ghost step input): `grpcUpMOn` with the listener open at `addr`
+(`netListenerOpen`, what `net.Listen.specProto` gives), in place of `grpcUpM`'s `netListenerAt lis addr ∗ netAddrLeft
+addr` (an unreserved address's claim and leftover, which a set address does not have). -/
+def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
+    (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
+    (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF := fun _ _ _ => iprop(True)) : IProp GF :=
+  grpcUpMOn on s E ρ γr wl gs (fun _ => netListenerOpen lis addr) cid mid R extra
 
 open Iris.ProofMode in
 /-- **`grpcUpM` at the deployment's auth setting is `grpcUp`** (a bridge; no-mode N3 m5a: both at

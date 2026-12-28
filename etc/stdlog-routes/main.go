@@ -1,7 +1,7 @@
 // Command stdlog-routes lists the functions through which Go code reaches the memory of the standard logger, package log's `std`,
 // or its writer. `etc/stdlog-check.py --routes` runs it and compares the list with the check's.
 //
-//	stdlog-routes [-v] DIR...    (each DIR in a Go module: every package of ./... and its dependencies)
+//	stdlog-routes [-v] [-redirect] DIR...    (each DIR in a Go module: every package of ./... and its dependencies)
 //
 // It reads types, not text. Three steps:
 //
@@ -9,6 +9,10 @@
 //     `std.SetFlags`, `std.Flags`, `std.SetPrefix`, `std.Prefix`, which leave the writer alone and give nothing of it;
 //  2. the functions that use a seed, or a function found so far, by name (a call or a value), in any package;
 //  3. every use of `os.Stderr` that assigns through it (`*os.Stderr = ...`): `std` writes to that file.
+//
+// With -redirect it lists something else, for `etc/redirect-check.py --routes`: the functions that make or use an HTTP client that follows
+// redirects. Seeds: a use of `http.DefaultClient`; a zero `http.Client` (`new`, `var`); a literal of one whose `CheckRedirect` is not a
+// function literal that only returns `http.ErrUseLastResponse`. Steps 2 and 3 as above, through package variables too.
 //
 // It does not see: a call through an interface, a function value or reflection; assembly; `go:linkname` (listed if the name is log's);
 // files that the build tags of this platform leave out; test files.
@@ -42,6 +46,8 @@ type pkg struct {
 
 // harmless are the uses `std.M` that neither change nor give the writer.
 var harmless = map[string]bool{"output": true, "SetFlags": true, "Flags": true, "SetPrefix": true, "Prefix": true}
+
+var redirect = flag.Bool("redirect", false, "list what uses an HTTP client that follows redirects")
 
 func main() {
 	log.SetFlags(0)
@@ -127,7 +133,7 @@ func scan(p *pkg, pkgs map[string]*pkg, uses map[string]map[string]bool, why map
 		}
 		for _, cg := range a.Comments {
 			for _, c := range cg.List {
-				if s := strings.Fields(c.Text); len(s) == 3 && s[0] == "//go:linkname" && (strings.HasPrefix(s[2], "log.") || strings.HasPrefix(s[2], "log/")) {
+				if s := strings.Fields(c.Text); !*redirect && len(s) == 3 && s[0] == "//go:linkname" && (strings.HasPrefix(s[2], "log.") || strings.HasPrefix(s[2], "log/")) {
 					why[p.ImportPath+"."+s[1]] = "linkname " + s[2]
 				}
 			}
@@ -152,7 +158,7 @@ func scan(p *pkg, pkgs map[string]*pkg, uses map[string]map[string]bool, why map
 		return os.Open(got.Export)
 	}
 	conf := types.Config{Importer: importer.ForCompiler(fset, "gc", lookup), FakeImportC: true, Error: func(error) { ok = false }}
-	info := &types.Info{Uses: map[*ast.Ident]types.Object{}}
+	info := &types.Info{Uses: map[*ast.Ident]types.Object{}, Types: map[ast.Expr]types.TypeAndValue{}}
 	conf.Check(p.ImportPath, fset, files, info)
 	note := func(name string, n ast.Node) {
 		m := uses[name]
@@ -162,6 +168,22 @@ func scan(p *pkg, pkgs map[string]*pkg, uses map[string]map[string]bool, why map
 		}
 		skip := map[*ast.Ident]bool{}
 		ast.Inspect(n, func(n ast.Node) bool {
+			if *redirect {
+				if w := follows(n, info); w != "" {
+					why[name] = w
+				}
+				if id, isID := n.(*ast.Ident); isID {
+					switch o := info.Uses[id].(type) {
+					case *types.Func:
+						m[o.Origin().FullName()] = true
+					case *types.Var:
+						if v := full(o); v != "" {
+							m[o.Pkg().Path()+".var "+o.Name()] = true
+						}
+					}
+				}
+				return true
+			}
 			switch n := n.(type) {
 			case *ast.SelectorExpr:
 				if x, isID := n.X.(*ast.Ident); isID && p.ImportPath == "log" && harmless[n.Sel.Name] {
@@ -195,14 +217,68 @@ func scan(p *pkg, pkgs map[string]*pkg, uses map[string]map[string]bool, why map
 				note(declName(p.ImportPath, d), d)
 			case *ast.GenDecl:
 				for _, s := range d.Specs {
-					if v, isVal := s.(*ast.ValueSpec); isVal && len(v.Values) > 0 {
-						note(p.ImportPath+".var "+v.Names[0].Name, v)
+					if v, isVal := s.(*ast.ValueSpec); isVal && (len(v.Values) > 0 || *redirect) {
+						for i, x := range v.Names {
+							if i == 0 || *redirect {
+								note(p.ImportPath+".var "+x.Name, v)
+							}
+						}
 					}
 				}
 			}
 		}
 	}
 	return ok
+}
+
+func isClient(e ast.Expr, info *types.Info) bool {
+	t := info.Types[e].Type
+	return t != nil && types.TypeString(t, nil) == "net/http.Client"
+}
+
+// follows says how n makes or names a client that follows redirects, if it does.
+func follows(n ast.Node, info *types.Info) string {
+	switch n := n.(type) {
+	case *ast.Ident:
+		if full(info.Uses[n]) == "net/http.DefaultClient" {
+			return "uses net/http.DefaultClient"
+		}
+	case *ast.CallExpr:
+		if f, isID := n.Fun.(*ast.Ident); isID && f.Name == "new" && len(n.Args) == 1 && isClient(n.Args[0], info) {
+			return "a zero http.Client"
+		}
+	case *ast.ValueSpec:
+		if n.Type != nil && len(n.Values) == 0 && isClient(n.Type, info) {
+			return "a zero http.Client"
+		}
+	case *ast.CompositeLit:
+		if !isClient(n, info) {
+			return ""
+		}
+		for _, e := range n.Elts {
+			if kv, isKV := e.(*ast.KeyValueExpr); isKV {
+				if k, isID := kv.Key.(*ast.Ident); isID && k.Name == "CheckRedirect" && lastResponse(kv.Value, info) {
+					return ""
+				}
+			}
+		}
+		return "an http.Client that may follow redirects"
+	}
+	return ""
+}
+
+// lastResponse: e is `func(...) error { return http.ErrUseLastResponse }`.
+func lastResponse(e ast.Expr, info *types.Info) bool {
+	f, isFunc := e.(*ast.FuncLit)
+	if !isFunc || len(f.Body.List) != 1 {
+		return false
+	}
+	r, isRet := f.Body.List[0].(*ast.ReturnStmt)
+	if !isRet || len(r.Results) != 1 {
+		return false
+	}
+	s, isSel := r.Results[0].(*ast.SelectorExpr)
+	return isSel && full(info.Uses[s.Sel]) == "net/http.ErrUseLastResponse"
 }
 
 func full(o types.Object) string {

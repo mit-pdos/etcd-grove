@@ -51,7 +51,7 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
     (wp_String : zap.String.spec (GF := GF) (hG := hG))
     (wp_Error : zap.Error.spec (GF := GF) (hG := hG)) :
     etcdmain.startEtcdOrProxyV2.spec (GF := GF) (hG := hG) P F lvl sets R qc D := by
-  intro argsSl prog dir g σ0 hargs hst hver henv hP hproxy
+  intro argsSl prog dir g0 σ0 hargs hst hver henv hP hproxy
   wp_start as ⟨#Hlvl, #Hos, #HR, HD, Hown, HF, #Hargs⟩
   -- the package variables, from the packages' facts
   ihave #Hmi := _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.etcdmainInit_of_isPkgInit $$ Hpkg
@@ -101,13 +101,13 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
     iexact He
   ihave #Hli := _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit_of_isPkgInit $$ Hlu
   iunfold _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit at Hli
-  icases Hli with ⟨-, #Hfmt⟩
+  icases Hli with ⟨-, #Hfmt, -⟩
   ihave #Hraft : embed.raftTimeouts $$ []
   · ihave #Hrp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp $$ []
     · iPkgInit
     ihave Hri : (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hrp
-    icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HC1, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HC2⟩
+    icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HC1, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HC2, -⟩
     unfold embed.raftTimeouts
     iframe HC1 HC2
   unfold etcdmain.dirTypesInit
@@ -115,8 +115,9 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
   try wp_auto
   wp_apply wp_with_defer as %defer defer
   try wp_auto
-  wp_apply wp_storeTracing g σ0 $$ [Hown] as Hown
+  wp_apply wp_storeTracing g0 σ0 $$ [Hown] as Hown
   · iframe Hown
+  generalize pkgInitOff grpcFixers g0 = g
   try wp_auto
   wp_apply wp_newConfig _ g σ0 $$ [Hown] as %p %f %l %m %r0 ⟨Hcmd, Hdisc, Hown, #Hlaw⟩
   · iframe #; iframe Hown

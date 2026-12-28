@@ -130,13 +130,13 @@ snapshotter to the storage, `isWalStorage_ss_agree`, as `rnStorageOf` did until 
         (App (Val #(methods si.ty go!"Sync" si.v)) (Val #()))
       {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ storage.walOpen h q ∗ walStorRd st h ∗
           (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) }}) ∗
-    □ (∀ (q : Qp) (sn mp : Loc) (dq dq' : DFrac) (md : SnapshotMetadataM) (sd : GoString) (γd : GName)
+    □ (∀ (q : Qp) (sn mp : Loc) (dq dq' : DFrac) (md : SnapshotMetadataM) (sd : GoString) (γd γh : GName) (qh : Qp)
         (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (i : Nat) (m : SnapshotMetadataM)
         (Q : IProp GF),
       ⌜m.Index' = md.Index'⌝ -∗
       {{ storage.walOpen h q ∗ walStorRd st h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗
-          snap.isSnapshotter ss sd ∗ snapDirInvH sd γd img Rm ∗
+          snap.isSnapshotter ss sd ∗ snapDirInvG sd γd γh img Rm ∗ snapDirShare γh qh ∗
           □ (∀ j : w64, ⌜uint.Z j < uint.Z md.Index'⌝ -∗ Rm j) ∗
           walSnapRec h i m ∗
           (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
@@ -145,7 +145,7 @@ snapshotter to the storage, `isWalStorage_ss_agree`, as `rnStorageOf` did until 
         (App (Val #(methods si.ty go!"Release" si.v)) (Val #sn))
       {{ (err : GoInterface), RET #err; storage.walOpen h q ∗ walStorRd st h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗ Q ∗
-          ⌜err = GoInterface.nil ∨ ¬ snap.dirReadOk ss⌝ }}) ∗
+          snapDirShare γh qh ∗ ⌜err = GoInterface.nil ∨ ¬ snap.dirReadOk ss⌝ }}) ∗
     □ (∀ (sized : Bool) (σ : StorContents) (id cid : w64) (Hs : WalHist),
       {{ storage.walOpen h 1 ∗ walHistH h Hs sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
           ⌜walFoldChkFrom walFresh (walLive Hs) = some σ ∧ walCommitLeFrom walFresh (walLive Hs) ∧ σ.b ≤ σ.commit⌝ }}
@@ -210,13 +210,13 @@ theorem isWalStorage_intro (R : IProp GF) [Persistent R] (st : GoInterface) (h :
         (App (Val #(methods si.ty go!"Sync" si.v)) (Val #()))
       {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ storage.walOpen h q ∗ walStorRd st h ∗
           (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) }})
-    (hRel : ∀ (q : Qp) (sn mp : Loc) (dq dq' : DFrac) (md : SnapshotMetadataM) (sd : GoString) (γd : GName)
+    (hRel : ∀ (q : Qp) (sn mp : Loc) (dq dq' : DFrac) (md : SnapshotMetadataM) (sd : GoString) (γd γh : GName) (qh : Qp)
         (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (i : Nat) (m : SnapshotMetadataM)
         (Q : IProp GF), R ⊢
       ⌜m.Index' = md.Index'⌝ -∗
       {{ storage.walOpen h q ∗ walStorRd st h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗
-          snap.isSnapshotter ss sd ∗ snapDirInvH sd γd img Rm ∗
+          snap.isSnapshotter ss sd ∗ snapDirInvG sd γd γh img Rm ∗ snapDirShare γh qh ∗
           □ (∀ j : w64, ⌜uint.Z j < uint.Z md.Index'⌝ -∗ Rm j) ∗
           walSnapRec h i m ∗
           (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
@@ -225,7 +225,7 @@ theorem isWalStorage_intro (R : IProp GF) [Persistent R] (st : GoInterface) (h :
         (App (Val #(methods si.ty go!"Release" si.v)) (Val #sn))
       {{ (err : GoInterface), RET #err; storage.walOpen h q ∗ walStorRd st h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗ Q ∗
-          ⌜err = GoInterface.nil ∨ ¬ snap.dirReadOk ss⌝ }})
+          snapDirShare γh qh ∗ ⌜err = GoInterface.nil ∨ ¬ snap.dirReadOk ss⌝ }})
     (hClose : ∀ (sized : Bool) (σ : StorContents) (id cid : w64) (Hs : WalHist), R ⊢
       {{ storage.walOpen h 1 ∗ walHistH h Hs sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
           ⌜walFoldChkFrom walFresh (walLive Hs) = some σ ∧ walCommitLeFrom walFresh (walLive Hs) ∧ σ.b ≤ σ.commit⌝ }}
@@ -266,8 +266,8 @@ theorem isWalStorage_intro (R : IProp GF) [Persistent R] (st : GoInterface) (h :
     iexact HR
   isplitr
   · iintro !>
-    iintro %q %sn %mp %dq %dq' %md %sd %γd %img %Rm %i %m %Q
-    iapply (hRel q sn mp dq dq' md sd γd img Rm i m Q)
+    iintro %q %sn %mp %dq %dq' %md %sd %γd %γh %qh %img %Rm %i %m %Q
+    iapply (hRel q sn mp dq dq' md sd γd γh qh img Rm i m Q)
     iexact HR
   isplitr
   · iintro !>
@@ -577,12 +577,12 @@ them) and the snapshotter's older `.snap.db` files removed; `nil`, or the snapsh
 failed. -/
 theorem walRelease_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInterfaceOk)
     (hst : st = GoInterface.ok si) (q : Qp) (sn mp : Loc) (dq dq' : DFrac) (md : SnapshotMetadataM)
-    (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (i : Nat)
+    (sd : GoString) (γd γh : GName) (qh : Qp) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (i : Nat)
     (m : SnapshotMetadataM) (Q : IProp GF) (hm : m.Index' = md.Index') :
     isWalStorage st h ss ⊢
       {{ storage.walOpen h q ∗ walStorRd st h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗
-          snap.isSnapshotter ss sd ∗ snapDirInvH sd γd img Rm ∗
+          snap.isSnapshotter ss sd ∗ snapDirInvG sd γd γh img Rm ∗ snapDirShare γh qh ∗
           □ (∀ j : w64, ⌜uint.Z j < uint.Z md.Index'⌝ -∗ Rm j) ∗
           walSnapRec h i m ∗
           (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
@@ -591,11 +591,11 @@ theorem walRelease_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInte
         (App (Val #(methods si.ty go!"Release" si.v)) (Val #sn))
       {{ (err : GoInterface), RET #err; storage.walOpen h q ∗ walStorRd st h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗ Q ∗
-          ⌜err = GoInterface.nil ∨ ¬ snap.dirReadOk ss⌝ }} := by
+          snapDirShare γh qh ∗ ⌜err = GoInterface.nil ∨ ¬ snap.dirReadOk ss⌝ }} := by
   unfold isWalStorage
   iintro ⟨-, %si', %Heq, -, -, -, #HR, -⟩
   rw [hst] at Heq; cases Heq
-  ispecialize HR $$ %q %sn %mp %dq %dq' %md %sd %γd %img %Rm %i %m %Q
+  ispecialize HR $$ %q %sn %mp %dq %dq' %md %sd %γd %γh %qh %img %Rm %i %m %Q
   iapply HR
   ipureintro; exact hm
 
@@ -961,7 +961,7 @@ theorem wal.restartOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
 /-- (B4-R R4 point 1, 2026-12-05; #50 7430584424 §2) **What a crash restart's `bootstrap` gives the WAL, its rows lent**:
 `wal.restartOk` at the open WAL `h` (a parameter) without the history handle and the area's share, which stay with the
 keep slot's rows (`srvRowsT`'s `.handle` phase) and the code-held share; sealed as `wal.restartOk`. The graceful slot
-`wal.restartOk` (reached by `axiom bootstrap.wp_proofRestart`) is unchanged: it is these three bundled
+`wal.restartOk` is these three bundled
 (`wal.restartOkL_bundle`). -/
 @[no_expose] def wal.restartOkL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
     (w : Loc) (h : WalH GF) (σ : StorContents) (Hs : WalHist) : IProp GF :=

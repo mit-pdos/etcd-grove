@@ -387,7 +387,7 @@ theorem NewServer.wp_proofGAtA_keeps
         "Htok" ∷ threadTok ∗
         "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
         "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
-        "#Hboot" ∷ bootstrapContractFAt (!ρ.rd.kv.au) R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗
+        "#Hboot" ∷ bootstrapContractFAt true R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗
         "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
         "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
@@ -1464,26 +1464,6 @@ theorem NewServer.wp_proofGAtA_keeps
   -- (I-W; WAL lead 80) the floor raise's witness from a non-empty handed log: trivial here
   ihave #Hhnw : □ (∀ l : List LogEntry, walCommitLb γrn.wal l -∗ ⌜l ≠ []⌝ -∗ (True : IProp GF)) $$ []
   · iintro !> %l - -; itrivial
-  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half $$ [Hwth Hwapp Hrd2]
-  · iunfold rnWalTok at Hwth
-    icases Hwth with ⟨%st0, #Hst0, Hwo⟩
-    iunfold rnWalTokA
-    iexists st0
-    iframe Hst0 Hwo
-    iunfold rnFixed at Hfix
-    iNamed Hfix
-    icombine storageC Hst0 gives %Hsteq
-    have Hsteq' : st0 = rvr.raftNodeConfig'.storage' := by
-      first | exact Hsteq.symm | exact Hsteq.2.symm
-    rw [Hsteq']
-    iframe Hrd2 Hsws
-    iframe Hwapp Hdur Hbcw Hhnw
-    -- (d6 (3b) step 2) the own snapshot's hook, at the trivial evidence and hook
-    isplitr
-    · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
-    isplitr; · ipureintro; exact Hrnsdo
-    iintro !> %j -
-    itrivial
   -- (CS-6) the loop's share without the stop's token (`rnWalTokLK`): the token goes to the keep row
   ihave Hwtl : rnWalTokLK γrn (srvRAddr s) $$ [Hwtl Hwpurge Hrd1]
   · iunfold rnWalTokLK
@@ -1522,7 +1502,36 @@ theorem NewServer.wp_proofGAtA_keeps
   imod (snap.snapDirOwn_carve (config.snapDirOf cfg.DataDir') ⊤ (fun _ _ => CoPset.mem_full)) $$ Hsdo
     with ⟨Hsdo, HdfT⟩
   imod (snapDir_init (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt) ⊤) $$ Hsdo Hsfree Hsdir
-    with ⟨Hsdk, #Hsdir⟩
+    with ⟨Hsdk, #Hsdir, Hall⟩
+  -- (2026-12-28) the member's snapshot directory, by raft's names for the wrapper
+  have HslN : γrn.node.snapLoc γrn.id = some γd := by
+    have h : γrn.id = id := by first | rw [Hrn5, Hrid] | rw [Hrn5, Hrid, Hid]
+    rw [h, Hrn1]; first | exact Hsloc | (rw [Hid]; exact Hsloc) | (rw [← Hid]; exact Hsloc)
+  -- the open directory's shares: the stop slot's (with the defragmentation names), the apply thread's (`Release`'s),
+  -- the transport's (its snapshot receives'), all back at a stop (`srvSnapSlot_join`)
+  icases (srvSnapSlot_split γrn.node γrn.id (config.snapDirOf cfg.DataDir') γd HslN) $$ [HdfT Hall]
+    with ⟨HdfT, HshA, HshT⟩
+  · iframe HdfT Hall
+  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half $$ [Hwth Hwapp Hrd2 HshA]
+  · iunfold rnWalTok at Hwth
+    icases Hwth with ⟨%st0, #Hst0, Hwo⟩
+    iunfold rnWalTokA
+    iexists st0
+    iframe Hst0 Hwo
+    iunfold rnFixed at Hfix
+    iNamed Hfix
+    icombine storageC Hst0 gives %Hsteq
+    have Hsteq' : st0 = rvr.raftNodeConfig'.storage' := by
+      first | exact Hsteq.symm | exact Hsteq.2.symm
+    rw [Hsteq']
+    iframe Hrd2 HshA Hsws
+    iframe Hwapp Hdur Hbcw Hhnw
+    -- (d6 (3b) step 2) the own snapshot's hook, at the trivial evidence and hook
+    isplitr
+    · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
+    isplitr; · ipureintro; exact Hrnsdo
+    iintro !> %j -
+    itrivial
   -- (CS-6, 2026-12-02) the partial keep row (`srvKeepRowP`): the snapshot directory's crash token, raft's
   -- durability with its crash tokens and the stop's, the WAL area's
   have hidK : γrn.id = id := by first | rw [Hrn5, Hrid] | rw [Hrn5, Hrid, Hid]
@@ -1559,13 +1568,14 @@ theorem NewServer.wp_proofGAtA_keeps
     intro f; simp [List.mem_filter]
   have Hturls : trURLsOk (netRh γn) id U.peer :=
     trURLsOk_of_dir γn dir Hγn.2 Hdirok ps Hdirps.1 id (Hrid ▸ Hrmem) U.peer HpU HfU
-  wp_apply (h38 γn t _ (srvLgReader s) γd (snapRmM γt) (config.snapDirOf cfg.DataDir') U.peer (ps.filter (· ≠ id)))
-    $$ [«$r0» Hlsf] as %terr Htres
+  wp_apply (h38 γn t _ (srvLgReader s) γd (snapRmM γt) (config.snapDirOf cfg.DataDir') U.peer (ps.filter (· ≠ id))
+      (1 : Qp).half.half.half)
+    $$ [«$r0» Hlsf HshT] as %terr Htres
   · iframe «$r0»
     simp only
     rw [Hid]
-    iframe Hnro Hss Hsdir HpU Hnet Hlsi Hlsf HrPool Hzlg HssI
-    ipureintro; refine ⟨Hssnn, Hlsnn, ?_, Hdid, HLnd, Hturls, Hbco.2.2.2.2.2.1⟩ <;> first | rfl | trivial
+    iframe Hnro Hss Hsdir HpU Hnet Hlsi Hlsf HrPool Hzlg HssI HshT
+    ipureintro; refine ⟨Hssnn, Hlsnn, ?_, ?_, Hdid, HLnd, Hturls, Hbco.2.2.2.2.2.1⟩ <;> first | rfl | trivial
   icases Htres with (%Hterr | ⟨%Hterr, %c, %Hc, Htlive, Htoks, #HtrNet, #Htrr, -⟩)
   · -- the transport could not start: the error returned, the store and `b` closed
     cases terr with
@@ -1681,7 +1691,7 @@ theorem NewServer.wp_proofGAtA_keeps
     have h := congrArg List.length Hmps
     simp only [List.length_map] at h
     omega
-  obtain ⟨Hcl, Hcd, HcR, HcL⟩ := Hc
+  obtain ⟨Hcl, Hcd, HcR, HcL, Hcq⟩ := Hc
   simp only at Hcl
   rw [Hid] at Hcl
   -- (rafthttp stage 6d) the loop's invariant: the ids `AddPeer` was called for (`L`, with the
@@ -2041,16 +2051,24 @@ theorem NewServer.wp_proofGAtA_keeps
   · -- (D21 M2) the raft wrapper's messages carry their bundle into the network
     ihave #Htrall' : netTransport γn id (transportIface t)
         (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)).S
-        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)).ST $$ []
+        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)).ST
+        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)).SB $$ []
     · rw [show (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)).S = srvTrKey γn γk
         from rfl,
         show (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)).ST = srvTrStopK γk
         from rfl]
       -- (R2b-3d stage 5c) its `Stop` at the server's stop right (`srvTrStop`), the apply thread's
       -- live transport (until then `False`, `Htrall`'s)
-      iapply (netTransport_srvTrStop hPeerStop hRemoteStop γn id γk (s, t, c.lid, c.γd, c.γs, c.γr) s t
+      iapply (netTransport_srvTrStop hPeerStop hRemoteStop γn id γk (s, t, c.lid, c.γd, c.γs, c.γr, c.γv) s t
         rfl rfl)
       iframe Hrhpkg Hkx Htrf Htrall
+      -- (2026-12-28) giving back the directory's share
+      iintro !> Hsh
+      simp only [srvErM]
+      iunfold rnSnapShrOf
+      iexists c.γd
+      iframe Hsh
+      ipureintro; simp only [ReqNames.raft, HρRaft]; rw [Hcd]; first | exact Hsloc | (rw [Hid]; exact Hsloc) | (rw [← Hid]; exact Hsloc)
     iapply isRNTransport_of_net γn id $$ [] Htrall'
     iintro !> %m HM
     simp only [srvErM]
@@ -2307,7 +2325,7 @@ theorem NewServer.wp_proofGAtA_keeps
       · iexists ws
         iframe kv HisKV
         ipureintro; rfl
-      · iframe MaxConcurrentStreamsS TracerOptionsS EnableDistributedTracingS MetricsS WarningUnaryRequestDurationS MaxTxnOpsS LoggerS QuotaBackendBytesS WatchProgressNotifyIntervalS
+      · iframe MaxConcurrentStreamsS TracerOptionsS EnableDistributedTracingS MetricsS WarningUnaryRequestDurationS MaxTxnOpsS LoggerS QuotaBackendBytesS WatchProgressNotifyIntervalS EnableGRPCGatewayS
         try (ipureintro; exact Hmto)
     iframe Hbmr2 HlgS1 HlgS2
   -- (per-type stage B2, r5 §3.2) the gRPC run pool's raw stock: `srvRevokePoolN` store tokens, each
@@ -2494,7 +2512,7 @@ theorem NewServer.wp_proofGAtA_keeps
   · iapply srvStop.keep_intro
     iframe Hrsc
     isplitr
-    · iunfold srvTrKeyOf; iexists _; iframe Hkx; ipureintro; rfl
+    · iunfold srvTrKeyOf; iexists _; iframe Hkx; ipureintro; exact ⟨rfl, by simp only [Hcd]; exact HslN⟩
     isplitl [Hlstop]
     · iexists lp
       iframe lessor Hlstop
@@ -2681,7 +2699,7 @@ theorem NewServer.wp_proofGAtA_keeps
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
     ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl,
-      ⟨⟨fun _ => ⟨rfl, fun ha => ⟨by simpa [ha] using HγB.2.2.2.2, ha⟩⟩, fun _ => rfl⟩, fun _ => rfl⟩⟩, d.γB, _, ⟨false, rfl, fun _ => rfl⟩, rfl,
+      ⟨⟨fun _ => ⟨rfl, fun ha => ha⟩, fun _ => rfl⟩, fun _ => rfl⟩⟩, d.γB, _, ⟨false, rfl, fun _ => rfl⟩, rfl,
       ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
   isplitr
   · -- `#Hreqb`
@@ -3078,9 +3096,11 @@ theorem NewServer.wp_proofGAtA_keeps
       isplitl [Htlive]
       · iexists γn, c, ps
         rw [Hγn.2]
+        ihave Htlive : iprop(trLive γn t c L ∗ srvTrBack c) $$ [Htlive]
+        · iframe Htlive; iunfold srvTrBack; ipureintro; exact Hcq
         iframe Htlive
         isplitr
-        · ipureintro; rw [Hcl, Hid]
+        · ipureintro; refine ⟨by rw [Hcl, Hid], ?_⟩; rw [Hcd]; first | exact Hsloc | (rw [Hid]; exact Hsloc) | (rw [HρRaft]; exact Hsloc) | (rw [HρRaft, Hid]; exact Hsloc)
         isplitr
         · -- (2026-12-11) the apply thread's members at the start: the boot members
           ipureintro
@@ -3707,7 +3727,7 @@ theorem NewServer.wp_proofGAt
       cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa iprop(emp) HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb) $$ [Ha Hpre]
   · isplitl [Ha]
     · iexact Ha
-    -- (2026-11-27) `bootstrap`'s contract at the empty frame (`bootstrapContractF_of`)
+    -- (2026-11-27) `bootstrap`'s contract at the empty frame
     icases Hpre with ⟨Hlslot', #Hpkg', Htok', #Hfg', #Hlcp', #Hboot', Htail⟩
     isplitl [Hlslot']; · iexact Hlslot'
     isplitr; · iexact Hpkg'
@@ -3715,9 +3735,7 @@ theorem NewServer.wp_proofGAt
     isplitr; · iexact Hfg'
     isplitr; · iexact Hlcp'
     isplitr
-    · iapply (bootstrapContractFAt_of (GF := GF) (!ρ.rd.kv.au) iprop(emp) cfg U γ id ctxs N dir)
-      iapply (bootstrapContractF_of (GF := GF) iprop(emp) cfg U γ id ctxs N dir)
-      iexact Hboot'
+    · iexact Hboot'
     isplitr; · iempintro
     iexact Htail
   iintro !> %srv %err ⟨-, Hpost⟩

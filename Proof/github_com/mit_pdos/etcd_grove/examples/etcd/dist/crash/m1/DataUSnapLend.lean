@@ -878,7 +878,7 @@ theorem dataReturnSU_ticket [FsNoErrAll] (c : DataNU) (img : w64 → backend.Dat
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ dataView g.toG (DataPh.first, Jv, iv) ∗
       osNames jm (.only [go!"snap"]) (DFrac.own q) hm' ∗
       ∃ γk : GName, dataPin g.γps γk ∗ snapHandleU c img g γk ∗
-        snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗
+        snapDirInvL (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗
         ghostVar g.γdr (1 : Qp).half ((jd, cd, (some (jm, DirCl.split go!"snap" hm' h2,
           some (js, hs.restrict js (.only [go!"db"]))) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data) ∗
         osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) (hs.restrict js (.only [go!"db"])) := by
@@ -924,7 +924,11 @@ theorem dataReturnSU_ticket [FsNoErrAll] (c : DataNU) (img : w64 → backend.Dat
   imod (defragTmpOwn_cell (G := hG.goose_globalGS) hG.goose_localGS
     (config.snapDirOf c.dd) inferInstance ((⊤ : CoPset) \ ↑dataN)) $$ HdfT with ⟨#Hacc, Htmp⟩
   imod snapDir_init (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ((⊤ : CoPset) \ ↑dataN)
-    $$ Hown Hfree Hauth with ⟨Hkeep, #HinvH⟩
+    $$ Hown Hfree Hauth with ⟨Hkeep, #HinvH, Hall⟩
+  -- a crash-mode member's directory is kept open for good (`snapDirInvL`)
+  imod snapDirAll_kept c.γsd ((⊤ : CoPset) \ ↑dataN) $$ Hall with #Hkpt
+  ihave #HinvH : snapDirInvL (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) $$ []
+  · iunfold snapDirInvL; iframe HinvH Hkpt
   iunfold snapDirKeep at Hkeep
   icases Hkeep with ⟨%γk, %γl, %γh, #Hi, Htok⟩
   ihave Hsnaps := dataSnapsWU_trueE (c.toN g.R) g.toG _ $$ Hsnaps
@@ -991,7 +995,7 @@ theorem dataReturnSU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → I
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ dataView g.toG (DataPh.first, Jv, iv) ∗
       osNames jm (.only [go!"snap"]) (DFrac.own q) hm' ∗
       ∃ γk : GName, dataPin g.γps γk ∗ snapHandleU c img g γk ∗
-        snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗
+        snapDirInvL (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗
         ghostVar g.γdr (1 : Qp).half ((jd, cd, (some (jm, DirCl.split go!"snap" hm' h2,
           some (js, hs.restrict js (.only [go!"db"]))) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data) ∗
         osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) (hs.restrict js (.only [go!"db"])) := by

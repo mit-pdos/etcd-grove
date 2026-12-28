@@ -354,16 +354,22 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- (restart S6a, 2026-11-13) **The disk snapshot's directory, from the snapshot path's bundle**: the
 bundle's storage over its snapshotter, the member's directory invariant at the removal counter
 `γm` (`snapRmM`). -/
-theorem srvSnapDir_of_RO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) :
-    srvSnapRO (GF := GF) s ci E γr γm ⊢ srvSnapDir s γm := by
-  iintro #Hro
+theorem srvSnapDir_of_RO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) (id : w64) :
+    srvMemberIDAddr s ↦□ id ∗ srvSnapRO (GF := GF) s ci E γr γm ⊢ srvSnapDir γr.raft.raft id s γm := by
+  iintro ⟨#Hmid, #Hro⟩
   iunfold srvSnapRO at Hro
   icases Hro with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d, %Hp,
     #HL, #Hzl, #HD, #HF, #HFg, #Hvo, #HQ, #HW, #HSs, #HSi, #HH, #HHi, #HSt, #HM, #Hinv,
     -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hsws⟩
+  icombine Hmid HM gives %hidm
+  subst hidm
+  obtain ⟨-, -, -, hsl, -⟩ := Hp
   iunfold srvSnapDir
   iexists stp, ss, config.snapDirOf cfg.DataDir', γd, srvImageM γr.raft.raft, snapRmM γm
+  iunfold rnSnapInv
   iframe HSt HSi Hinv Hsws
+  isplitr
+  · ipureintro; exact hsl
   iintro !> %j #Hj
   iunfold snapRmM
   iexact Hj

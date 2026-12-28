@@ -1,6 +1,6 @@
 /-
 **A restart keeps its WAL**: `bootstrap`'s two probes (`wal.Exist`, `wal.Unsaved`; the fork's `bootstrap.go:77-100`) from exactly what `bootstrapRestartContract` gives (`InvRestart.lean`), in
-both of its cases (#102, "A1", 2026-12-25; Lean-first, no Rocq counterpart). A check for the reviewers of the axiom `bootstrap.wp_proofRestart`, used by no proof.
+both of its cases (#102, "A1", 2026-12-25; Lean-first, no Rocq counterpart). Written as a check for the reviewers of the axiom `bootstrap.wp_proofRestart` (retired 2026-12-28); used by no proof.
 
 Why it matters: `bootstrap` can reach `v3discovery.JoinCluster`, which calls grpc, only without a WAL (`haveWAL` false), for a new cluster with discovery endpoints, and the axiom does not
 exclude such endpoints. The fork sets `haveWAL` to false for a WAL that exists too, if `Unsaved` says that nothing was saved in it. These theorems exclude it: `Exist` answers `true`, and

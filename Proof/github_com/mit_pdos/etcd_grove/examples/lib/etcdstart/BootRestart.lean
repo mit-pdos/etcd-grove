@@ -1,17 +1,17 @@
 /- Lean-first (no Rocq counterpart).
 
-# `bootPremiseR` from `bootstrap.specRestart` (premises to axioms, 2026-11-27)
+# `bootPremiseR` from `bootstrap.specRestartGraceful` (premises to axioms, 2026-11-27)
 
 The restart examples took `bootstrap`'s restart contract as an Iris premise (`bootPremiseR`, every stopped
-member's `bootstrapRestartContract`); the interim axiom `bootstrap.wp_proofRestart` (`bootstrap.specRestart`)
-gives it at Go's values, as `BootBridge.lean`'s `bootPremise_of_spec` does for a first start:
+member's `bootstrapGracefulContract`); `bootstrap.specRestartGraceful` (proved: `wp_bootstrapRestartGraceful`; until 2026-12-28 the interim axiom
+`bootstrap.wp_proofRestart`) gives it at Go's values, as `BootBridge.lean`'s `bootPremise_of_spec` does for a first start:
 * `bootPremiseR_of_specRestart`: given, for every URLs the caller admits, that the peers, contexts, directory
   and id it names are Go's (`bootGo.*` at the token and the member's name), the boot log the node API's log of
   them and its members the cluster's, and the member one of the peers;
 * `bootPremiseR_one`: at a one-member cluster (`urls1`), from `BootGo1` (the one-member examples' pure facts).
 
-A defs module: it takes the axiom's statement as a hypothesis (the linking module passes
-`bootstrap.wp_proofRestart`) and imports no proof.
+A defs module: it takes the spec as a hypothesis (the linking module passes
+`wp_bootstrapRestartGraceful`) and imports no proof.
 -/
 module
 
@@ -39,12 +39,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **`bootPremiseR` from `bootstrap.specRestart`**: for member `name` (id `id`, one of the peers `ps`) of the
+/-- **`bootPremiseR` from `bootstrap.specRestartGraceful`**: for member `name` (id `id`, one of the peers `ps`) of the
 cluster with token `token`, when, for every URLs `U` the caller admits (`Uok`), the peers, contexts, directory
 and id are Go's, the boot log `bootLog` is the node API's log of `ps` and `ctxs` and its members are the
 cluster's; the id not one of raft's local targets, and the `fips140` GODEBUG setting off. -/
 theorem bootPremiseR_of_specRestart [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specRestart (GF := GF) (hG := hG))
+    (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specRestartGraceful (GF := GF) (hG := hG))
     (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs : List (List w8))
     (dir : w64 → List GoString) (token name : GoString) (Uok : BootURLs → Prop) (id : w64)
     (hfips : crypto.fips140.GodebugFips140Off)
@@ -74,7 +74,7 @@ theorem bootPremiseR_of_specRestart [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe 
 /-- **`bootPremiseR` at a one-member cluster** (`urls1`: the member `name`, its token its name, at `peer`
 and `client`), from the one-member examples' pure facts `BootGo1` and the member's name plain. -/
 theorem bootPremiseR_one [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specRestart (GF := GF) (hG := hG))
+    (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specRestartGraceful (GF := GF) (hG := hG))
     (name peer client : GoString) (N : Nat) (id : w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (hnp : ∀ c ∈ name, JsonScan.plainEnc c)
     (hfips : crypto.fips140.GodebugFips140Off) (hf : BootGo1 name peer client id ctxs boot) :

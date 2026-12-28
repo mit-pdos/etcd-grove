@@ -245,7 +245,7 @@ shutdown), until then `False`. -/
 def srvEr (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV)
     (id : w64) (S ST : IProp GF) : RNEnv GF :=
   ⟨srvC ρ E ai₀ c₀ x₀, fun m => iprop(srvMsgNet ρ.raft.raft id m ∗ srvMsgNoSnap m),
-    iprop(True), ρ.rd, srvRQ ρ.rd.raft, S, ST, false⟩
+    iprop(True), ρ.rd, srvRQ ρ.rd.raft, S, ST, false, rnSnapShrOf ρ.raft.raft id⟩
 
 /- (2026-10-30, the repair: snapshots allowed) `rnSnapMsg_false` is gone: `msgSnapC` delivers raft's
 `MsgSnap`s (`rnSnapMsg`). -/

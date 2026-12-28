@@ -137,7 +137,7 @@ theorem restartPreH_snapDir (a : Inputs) (L : GooseLocalGS etcdDistGF)
       memberSelectedRestartQdDf c d bl i a L ρ γA γd γf γB j D ⊢
         memberSelectedRestartQdDf c d bl i a L ρ γA γd γf γB j D ∗
         ∃ γs : GName, ⌜c.γ.snapLoc (memberIdD d i) = some γs⌝ ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM { c.γ with reg := r }) (DM.Rm γd γf) := by
+          snapDirInvL (config.snapDirOf cfg.DataDir') γs (srvImageM { c.γ with reg := r }) (DM.Rm γd γf) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro DM ρ γA γd γf γB j D

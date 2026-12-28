@@ -104,7 +104,7 @@ theorem dataCallCU_madeI (g : DataGU) (c : DataNU) (ms : DataSub) (h : DataSub.s
 
 theorem dataSnapInvCU_madeI (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (ms : DataSub)
     (h : DataSub.snapMade ms = true) (γk : GName) :
-    snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗ dataPin g.γps γk ∗ snapHandleU c img g γk ⊢
+    snapDirInvL (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗ dataPin g.γps γk ∗ snapHandleU c img g γk ⊢
       dataSnapInvCU (GF := GF) c img g ms := by
   unfold dataSnapInvCU; rw [h]; simp only [↓reduceIte]
   iintro ⟨H1, H2, H3⟩; iframe H1; iexists γk; iframe H2 H3
@@ -112,7 +112,7 @@ theorem dataSnapInvCU_madeI (c : DataNU) (img : w64 → backend.Data → IProp G
 theorem dataSnapInvCU_madeE (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (ms : DataSub)
     (h : DataSub.snapMade ms = true) :
     dataSnapInvCU (GF := GF) c img g ms ⊢
-      snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗
         ∃ γk : GName, dataPin g.γps γk ∗ snapHandleU c img g γk := by
   unfold dataSnapInvCU; rw [h]; simp only [↓reduceIte]; exact .rfl
 
@@ -120,7 +120,7 @@ theorem dataSnapInvCU_madeE (c : DataNU) (img : w64 → backend.Data → IProp G
 theorem dataCodeFxU_snapE (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU)
     (x : Ino × DirCl × DataSub × backend.Data) (h : DataSub.snapMade x.2.2.1 = true) :
     dataCodeFxU (GF := GF) c img g x ⊢ dataCodeFxU c img g x ∗
-      snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗
+      snapDirInvL (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗
         ∃ γk : GName, dataPin g.γps γk ∗ snapHandleU c img g γk := by
   iintro Hc
   iunfold dataCodeFxU at Hc
@@ -430,8 +430,16 @@ theorem dataU.bootstrapSnapshot_holdsPre [go.BasicIntoValInj] (c : DataNU) (imgF
     iunfold dataFSTouchUM at HT
     icases HT with ⟨Hsd, %ht⟩
     icases Hph with ⟨%γk, #Hpin, #Hh⟩
-    wp_apply hS1 $$ [Hsd] as %ss ⟨#Hss, #HinvH, -⟩
+    iapply (wp_ncfupd_post (G := G) (L := Robust.atCtxD L) _ _ rfl)
+    wp_apply hS1 $$ [Hsd] as %ss ⟨#Hss, #HinvH, Hall, -⟩
     · iframe Hz Hab Hsd
+    iintro Hnc
+    -- a crash-mode member's directory is kept open for good (`snapDirInvL`)
+    imod snapDirAll_kept c.γsd ⊤ $$ Hall with #Hkpt
+    ihave #HinvH : snapDirInvL (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) $$ []
+    · iunfold snapDirInvL; iframe HinvH Hkpt
+    imodintro
+    iframe Hnc
     iapply HΦ
     isplitl [Hv Hp Hsp1 HsM Hed Hem Hdb Hdr Hnc0 Hcp Hk Hfin Hct Hcq Hrm]
     · iunfold isDataStoreUS

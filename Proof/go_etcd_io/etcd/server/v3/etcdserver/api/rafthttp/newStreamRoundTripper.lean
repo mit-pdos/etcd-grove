@@ -23,21 +23,23 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assumptions]
 
-/-- `rafthttp.newStreamRoundTripper.wp_proof` for any predicate of the error (p2-su-err). -/
-theorem rafthttp.newStreamRoundTripper.wp_proofErr (Er : GoInterface → IProp GF)
-    (hNTT : transport.NewTimeoutTransport.specErr Er (GF := GF) (hG := hG)) :
-    rafthttp.newStreamRoundTripper.specErr Er (GF := GF) (hG := hG) := by
-  intro tls dt Htls
+/-- `rafthttp.newStreamRoundTripper.wp_proof` for any predicate of the error (p2-su-err) and any premise `T` of the `TLSInfo`
+(p2-mainlibs, 2026-12-28). -/
+theorem rafthttp.newStreamRoundTripper.wp_proofErrT (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop)
+    (Er : GoInterface → IProp GF)
+    (hNTT : transport.NewTimeoutTransport.specErrT T Er (GF := GF) (hG := hG)) :
+    rafthttp.newStreamRoundTripper.specErrT T Er (GF := GF) (hG := hG) := by
+  intro tls dt Htls HT
   wp_start as #Hover
   ihave #Htp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport $$ []
   · iPkgInit
   ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCRT, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCWT⟩
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCRT, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCWT, -⟩
   imod (startCell_over ⊤ CoPset.subseteq_top _ _) $$ Hover HCRT with #HCRTr
   imod (startCell_over ⊤ CoPset.subseteq_top _ _) $$ Hover HCWT with #HCWTr
   wp_auto
-  wp_apply hNTT tls dt (W64 5000000000) (W64 5000000000) Htls as %tr %err Hres
+  wp_apply hNTT tls dt (W64 5000000000) (W64 5000000000) Htls HT as %tr %err Hres
   iapply HΦ
   icases Hres with (Hne | ⟨%He, #Hrt⟩)
   · ileft; iexact Hne
@@ -46,6 +48,13 @@ theorem rafthttp.newStreamRoundTripper.wp_proofErr (Er : GoInterface → IProp G
     · iunfold transport.peerRtOk; iexists tr; isplitr
       · ipureintro; rfl
       · iexact Hrt
+
+/-- `rafthttp.newStreamRoundTripper.wp_proof` for any predicate of the error (p2-su-err). -/
+theorem rafthttp.newStreamRoundTripper.wp_proofErr (Er : GoInterface → IProp GF)
+    (hNTT : transport.NewTimeoutTransport.specErr Er (GF := GF) (hG := hG)) :
+    rafthttp.newStreamRoundTripper.specErr Er (GF := GF) (hG := hG) :=
+  fun tls dt Htls => rafthttp.newStreamRoundTripper.wp_proofErrT (fun _ => True) Er
+    (fun info dt rd wr h _ => hNTT info dt rd wr h) tls dt Htls trivial
 
 theorem rafthttp.newStreamRoundTripper.wp_proof
     (hNTT : transport.NewTimeoutTransport.spec (GF := GF) (hG := hG)) :

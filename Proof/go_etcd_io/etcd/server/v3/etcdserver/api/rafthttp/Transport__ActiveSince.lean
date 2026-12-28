@@ -36,6 +36,7 @@ theorem rafthttp.Transport.ActiveSince.wp_proof
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   iunfold transportTok at Htok
+  icases Htok with ⟨Htok, Htick⟩
   iunfold trReadTok at Htok
   wp_apply sync.RWMutex.wp_RLock $$ [$Htok] as ⟨Hrl, HP⟩
   iunfold trLockP at HP
@@ -66,7 +67,7 @@ theorem rafthttp.Transport.ActiveSince.wp_proof
     iapply HΦ
     iunfold transportTok
     iunfold trReadTok
-    iexact Htok
+    iframe
   | none =>
     simp only [Option.getD_none, Option.isSome_none, Bool.false_eq_true, _root_.decide_false]
     (try wp_auto)
@@ -78,7 +79,7 @@ theorem rafthttp.Transport.ActiveSince.wp_proof
     iapply HΦ
     iunfold transportTok
     iunfold trReadTok
-    iexact Htok
+    iframe
 
 end proof
 

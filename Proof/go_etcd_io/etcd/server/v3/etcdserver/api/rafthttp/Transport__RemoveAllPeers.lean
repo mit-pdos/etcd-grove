@@ -36,7 +36,7 @@ theorem rafthttp.Transport.RemoveAllPeers.wp_proof
   intro γn t c rs
   wp_start_folded as Hl
   iunfold trLive at Hl
-  icases Hl with ⟨#Hst, Hg⟩
+  icases Hl with ⟨#Hst, Hg, Hrs⟩
   ihave #Hst' := Hst
   iunfold trState at Hst'
   icases Hst' with ⟨#Hfix, #Hprb, #Hstp, #Hgd, -⟩
@@ -46,7 +46,7 @@ theorem rafthttp.Transport.RemoveAllPeers.wp_proof
   iapply HΦ
   iunfold trLive
   iframe #
-  iexact Hg
+  iframe
 
 end proof
 

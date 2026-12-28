@@ -1425,7 +1425,7 @@ def srvEnvOk (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (E : apply.A
     (E.win = none ∧ E.stq = (1 : Qp).half.half.half ∧ E.NxT = srvNxT γr γw ∧
       -- The per-write contract is only used without an installed writer.
       -- With a crash writer, the session lends its read to the hook.
-      (((E.PrB = (fun _ _ => iprop(True)) → E.lpRow = none ∧ (γk.au = true → γ.rd = false ∧ E.adminGate)) ∧
+      (((E.PrB = (fun _ _ => iprop(True)) → E.lpRow = none ∧ (γk.au = true → E.adminGate)) ∧
         (γk.lm ≠ .revocable → E.lpRow = none)) ∧
         (E.adminGate → E.PrB = (fun _ _ => iprop(True))))) ∧
     ∃ (γB : backend.BNames) (H : apply.RestM → IProp GF), srvRestShape E γB cl H ∧ E.RW = iprop(False) ∧
@@ -1436,10 +1436,10 @@ def srvEnvOk (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (E : apply.A
 theorem srvEnvOk_nxT {s : Loc} {γk : KVNames} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft}
     {γw : GName} (h : srvEnvOk s γk γ ci E cl γr γw) : E.NxT = srvNxT γr γw := h.2.2.1.2.2.1
 
-/-- The ordinary per-write handler needs no lent backend read. -/
+/-- The ordinary per-write handler, with auth on, admits the admin requests. -/
 theorem srvEnvOk_legacy {s : Loc} {γk : KVNames} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft}
     {γw : GName} (h : srvEnvOk s γk γ ci E cl γr γw) (hp : E.PrB = (fun _ _ => iprop(True)))
-    (ha : γk.au = true) : γ.rd = false ∧ E.adminGate :=
+    (ha : γk.au = true) : E.adminGate :=
   (h.2.2.1.2.2.2.1.1 hp).2 ha
 
 /-- (#90 pg77 (c)) The server's environment is at its KV names' minimum TTL (`srvLpFix`). -/
@@ -2932,8 +2932,8 @@ theorem hookSpec_runOpt (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI
     iapply mvcc.api.hookRun_lend
     iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ hf)
     iunfold hookSpec at Hhook
-    ihave #Hh := Hhook $$ %(qo.getD (1 : Qp).half) %st %i %t %rt %b %Loc.null %Loc.null %(default : backend.DBNames) %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))
-    rw [rdHeld_false γ γ.ph.bn γ.ph.bP Loc.null Loc.null _ _ hr]
+    ihave #Hh := Hhook $$ %(qo.getD (1 : Qp).half) %st %i %t %rt %b %Loc.null %Loc.null %(default : backend.DBNames) %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) %false
+    rw [hookRd_false, rdHeld_false γ γ.ph.bn γ.ph.bP Loc.null Loc.null _ _ hr]
     imodintro
     iintro %Φ !> ⟨HP, Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩ HΦ
     iapply Hh $$ [HP Hst Happ Hrtm Hbe Hl] [Hu HΦ]
@@ -2941,7 +2941,7 @@ theorem hookSpec_runOpt (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI
       isplitr
       · ipureintro; exact Hf
       isplitr
-      · ipureintro; intro h; exact absurd (hr ▸ h) (by decide)
+      · ipureintro; exact ⟨fun h => Bool.noConfusion h, fun _ h => absurd (hr ▸ h) (by decide)⟩
       iempintro
     inext
     iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl, -⟩
@@ -2956,11 +2956,11 @@ theorem hookSpec_runOpt (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI
     iunfold apply.bkRd at Hbl
     iunfold backend.rtHeldBL at Hbl
     icases Hbl with ⟨%nm, Hbl⟩
-    ihave #Hh := Hhook $$ %(qo.getD (1 : Qp).half) %st %i %t %rt %b %d.be %rtx %nm %rv
-    rw [rdHeld_true γ γ.ph.bn γ.ph.bP d.be rtx nm rv hr, hn, hp]
+    ihave #Hh := Hhook $$ %(qo.getD (1 : Qp).half) %st %i %t %rt %b %d.be %rtx %nm %rv %false
+    rw [hookRd_false, rdHeld_true γ γ.ph.bn γ.ph.bP d.be rtx nm rv hr, hn, hp]
     iapply Hh $$ [HP Hst Happ Hrtm Hbe Hl Hbl] [Hu HΦ]
     · iframe HP Hst Happ Hrtm Hbe Hl Hct Hbl
-      ipureintro; exact ⟨Hf, fun _ => hb⟩
+      ipureintro; exact ⟨Hf, fun h => Bool.noConfusion h, fun _ _ => hb⟩
     inext
     iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl, Hbl⟩
     ihave Hbl := backend.rtHeldBL_intro d.γB d.P d.be rtx rv $$ Hbl

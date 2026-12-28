@@ -425,7 +425,7 @@ theorem slotNS_fresh0
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk)), at₀,
     (W64 0), bootKVOn, γa, k0
   isplitr
-  · ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl⟩, rfl, HEl, rfl⟩
+  · ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl, rfl⟩, rfl, HEl, rfl⟩
   isplitr
   · iexact Hwb
   isplitl [Hsb]
@@ -650,7 +650,7 @@ theorem slotNS_crashed0
           (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
   -- (M-1, S5) `bootstrap`'s crash contract from `bootstrap.specCrashContract` at the member's configuration and
   -- URLs, with `bootContract`'s ties: the deployment's facts as for the first start
-  -- (`bootPremiseDist_of_specDist`: `BootGoD.go`) and the compactor off (retention 0)
+  -- (`bootPremiseDist_of_spec`: `BootGoD.go`) and the compactor off (retention 0)
   have hCCi : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
       MemberDir.bootContract (GF := etcdDistGF)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ ⟨fl, lctx, nh, gs, th, cr⟩ γph γt kr
@@ -863,7 +863,7 @@ theorem slotNS_crashed0
     (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i) (srvTrKey γn γk)
       (srvTrStopK γk)), at₀, (W64 0), MemberDir.startKV ρ.rd.kv A', γa, k0
   isplitr
-  · ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl⟩, rfl, HEl, rfl⟩
+  · ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl, rfl⟩, rfl, HEl, rfl⟩
   isplitr
   · iexact Hwb
   isplitl [Hsb]

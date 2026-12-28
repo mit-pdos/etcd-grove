@@ -47,7 +47,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-- The raft side of the stop (sealed): the raft loop's stop claim, and the server the transport's
 key names. -/
 @[no_expose] def srvStop.raftPart (s : Loc) (γrn : RNNames GF) (γk : GName) : IProp GF :=
-  iprop(rnStopClaim γrn ∗ srvTrKeyOf s γk)
+  iprop(rnStopClaim γrn ∗ srvTrKeyOf γrn.node γrn.id s γk)
 
 /-- `Cleanup`'s part of the stop (sealed): the lessor's stop right, and the auth store's invariant at
 the server's field (`srvCleanupOn`, for its `Close`; no-mode N3 m5a, 2026-12-06: until then, with auth
@@ -91,7 +91,8 @@ directories, read-only, and the raft wrapper's storage, its WAL (`γrn.wal.h`, w
     srvRestartDirs cfg.DataDir' ∗
     -- (row 6b-2, 2026-12-19) the snapshot directory's defragmentation names, which a graceful restart lends `bootstrap`
     -- (`bootstrapRestartContract`'s `g = true` arm) and gets back
-    snap.defragTmpOwn (config.snapDirOf cfg.DataDir'))
+    -- (2026-12-28) and the tracked share of its open directory
+    srvSnapSlot γrn.node γrn.id (config.snapDirOf cfg.DataDir'))
 
 /-- **What `NewServer` keeps for the server's stop** (sealed; see the file header). -/
 @[no_expose] def srvStop.keep (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
@@ -102,7 +103,7 @@ directories, read-only, and the raft wrapper's storage, its WAL (`γrn.wal.h`, w
 /-- **The slot, from what `NewServer` holds at its return.** -/
 theorem srvStop.keep_intro (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) :
-    rnStopClaim γrn ∗ srvTrKeyOf s γk ∗
+    rnStopClaim γrn ∗ srvTrKeyOf γrn.node γrn.id s γk ∗
       (∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp) ∗
       srvCleanupOn s E ∗
       mvcc.api.mvccReaders E.γ (srvKeepRdN + 1) ∗
@@ -115,7 +116,7 @@ theorem srvStop.keep_intro (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       (∃ st : GoInterface, rnStorageAddr (srvRAddr s) ↦□ st ∗
         ⌜γrn.wal.h.dir = cfg.DedicatedWALDir'⌝) ∗
       (∃ qp, walAreaHeld γrn.wal.h.toWalA qp) ∗
-      srvRestartDirs cfg.DataDir' ∗ snap.defragTmpOwn (config.snapDirOf cfg.DataDir') ⊢
+      srvRestartDirs cfg.DataDir' ∗ srvSnapSlot γrn.node γrn.id (config.snapDirOf cfg.DataDir') ⊢
     srvStop.keep (GF := GF) s cfg E γrn γk := by
   iintro ⟨Hc, Hk, Hl, Ha, Hr, Hret, Hcp, Hreg, Hdd, Hwd, Hst, Hwa, Hrd, Hdf⟩
   unfold srvStop.keep srvStop.raftPart srvStop.cleanupPart srvStop.censusPart srvStop.imagePart
@@ -161,12 +162,12 @@ theorem srvStop.retention (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.Serv
 the raft loop's stop claim and the transport's stop right at the key (`srvTrStopK γk`, the server's
 raft environment's `ST`). -/
 theorem srvStop.raft_stop (s : Loc) (γrn : RNNames GF) (γk : GName) :
-    srvStop.raftPart (GF := GF) s γrn γk ∗ srvTrStop s ⊢ rnStopClaim γrn ∗ srvTrStopK γk := by
+    srvStop.raftPart (GF := GF) s γrn γk ∗ srvMemberIDAddr s ↦□ γrn.id ∗ srvTrStop γrn.node s ⊢ rnStopClaim γrn ∗ srvTrStopK γk := by
   unfold srvStop.raftPart
-  iintro ⟨⟨Hc, #Hk⟩, Ht⟩
+  iintro ⟨⟨Hc, #Hk⟩, #Hm, Ht⟩
   iframe Hc
-  iapply srvTrStopK_of s γk
-  iframe Hk Ht
+  iapply srvTrStopK_of γrn.node γrn.id s γk
+  iframe Hk Hm Ht
 
 /-- **`Cleanup`'s pieces** (besides the apply thread's): the lessor's stop right, and the auth
 store's invariant at the server's field (no-mode N3 m5a: until then, with auth off, its closer at no
@@ -206,7 +207,7 @@ theorem srvStop.image_inputs (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.S
       -- (AR-10 graceful rows, 2026-12-03) the data and member directories, at `dd`
       srvRestartDirs dd ∗
       -- (row 6b-2) the defragmentation names
-      snap.defragTmpOwn (config.snapDirOf dd) := by
+      srvSnapSlot γrn.node γrn.id (config.snapDirOf dd) := by
   unfold srvStop.imagePart
   iintro ⟨⟨Hreg, #Hdd, #Hwd, ⟨%st, #Hst, %Hw⟩, Hwa, Hrd, Hdf⟩, #Hdir⟩
   iunfold srvDataDir at Hdir
@@ -217,7 +218,7 @@ theorem srvStop.image_inputs (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.S
   · first
       | (rw [← Heq1]; iexact Hrd)
       | (rw [Heq1]; iexact Hrd)
-  ihave Hdf : snap.defragTmpOwn (GF := GF) (config.snapDirOf dd) $$ [Hdf]
+  ihave Hdf : srvSnapSlot (GF := GF) γrn.node γrn.id (config.snapDirOf dd) $$ [Hdf]
   · first
       | (rw [← Heq1]; iexact Hdf)
       | (rw [Heq1]; iexact Hdf)

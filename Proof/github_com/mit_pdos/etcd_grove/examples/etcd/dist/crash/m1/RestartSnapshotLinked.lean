@@ -51,8 +51,9 @@ theorem restart_held_snapshot :
   wp_apply (bootstrapSnapshot.wp_proofHeldArm config.ServerConfig.wp_SnapDir snap.wp_New zap.Logger.wp_Fatal
     zap.Logger.wp_Error zap.Logger.wp_Info zap.wp_String zap.wp_Error strings.wp_ToLower
     _root_.Perennial.strings.wp_HasPrefix _root_.Perennial.strings.wp_HasSuffix cfg H hc γs img rm hlen)
-    $$ [Hsd Hab] as %ss ⟨#Hss, Hsd⟩
-  · iframe Hsd Hab; iframe #
+    $$ [Hsd Hab] as %ss ⟨#Hss, -, Hsd⟩
+  · iframe Hab; iframe #
+    iintro - Hnc; imodintro; iframe Hnc Hsd
   iapply HΦ
   iframe Hss Hsd
 

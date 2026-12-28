@@ -60,10 +60,8 @@ checked at the bound by `examples/etcd/all`'s `TestMemberIDs`. The proof does no
 condition under which that trusted model is faithful (each cluster's own `BootFacts` states it for that
 cluster, `BootCore.lowNodup`).
 **`bootstrap`'s contracts** (assumptions to axioms, 2026-11-27; until then the Iris assumptions `Hprem₅` and
-`HpremR`, each cluster's named assumptions): every first start and restart is `bootstrap`'s interim axioms'
-(`bootstrap.wp_proofOne` for restart1's first start, `bootstrap.wp_proofUnserved` for restartN's, whose
-`startMembers` builds every member before it serves any, so that no first boot's `GET /members` finds a
-listener; `bootstrap.wp_proofRestart` for both clusters' restarts; at Go's values), so the statement takes the
+`HpremR`, each cluster's named assumptions): every first start is the proved `bootstrap`'s (`wp_bootstrap`, since
+2026-12-28) and every restart the proved `wp_bootstrapRestartGraceful`'s (since 2026-12-28), at Go's values, so the statement takes the
 pure facts that the ids, peers, contexts and directories it names are what `bootstrap` computes (`Hbg₅`,
 `HbgR`: putget's `BootGo1` per member) and `GODEBUG` `fips140` off (`Hfips`, `crypto/sha1`'s setting, as the
 distributed statements). No Iris assumption is left.

@@ -1022,7 +1022,8 @@ theorem stop_split (links : ReadNames → Nat → GName → TLink GF)
     (TMht : Cluster → Option Nat → ApplyNames → TMFam GF := fun cl tag _ => TMt cl tag) :
     applyResRL (links := links) (prs := prs) (qo := qo) (CIPc := CIPc) (HkS := HkS) (MirK := MirK) (TMt := TMt)
         (Chan := Chan) (be := be) (TMht := TMht) lent K C k0 rp A ⊢
-      rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗ srvTrStop C.s ∗
+      rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗
+        srvTrStop C.γr.raft.raft C.s ∗
         applyResStopRL (links := links) (prs := prs) (qo := qo) (CIPc := CIPc) (HkS := HkS) (TMt := TMt) (Chan := Chan)
           (be := be) (TMht := TMht) lent K C k0 rp A := by
   unfold applyResRL applyResStopRL
@@ -1400,6 +1401,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
   · iunfold srvAttachedMem at Hmsinv0
     icases Hmsinv0 with ⟨%pin, #Hlocpin, #Htag, -⟩
     iunfold srvMergeAttachment
+    iframe HmidN0
     iexists msc, pin; iframe Hmsc Hmsci Hlocpin Htag
   -- (G2 route (b), 2026-12-02) the loop gets its WAL share without the stop's claim, which `run` keeps for
   -- its deferred `r.stop()` (`raftNode.stop` sends it on `stopped`); in keep mode the stop request brings it
@@ -1938,24 +1940,34 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     -- (ledger "Amendment D1 stop path") the stop at the server's families
     icases stop_split links prs qo C _ ⟨P.length, A₀⟩ A CIPc HkSp MirK TMt Chan be TMht $$ Hres with ⟨Hwta, Htrs, Hres⟩
     icases (srvStop.keepML_split lent s cfg E γn γk _) $$ Hkeep with ⟨Hrp, Hrest⟩
-    icases Hrp $$ Htrs with ⟨Hsc, HST⟩
+    ihave #Hrne := Hrn
+    iunfold isRaftNode at Hrne
+    iNamedSuffix Hrne "e"
+    icases rnEnvOk_logInv Er γn $$ Henve with ⟨%hErn, -⟩
+    ihave %hSBe := rnEnvOk_SB Er γn $$ Henve
+    ihave Htrs : srvTrStop γn.node s $$ [Htrs]
+    · rw [show γn.node = γr.raft.raft by rw [← hErn, HEγr]]; iexact Htrs
+    ihave #HmidS := HmidN0
+    icases Hrp $$ HmidS Htrs with ⟨Hsc, HST⟩
     rw [← hST]
     (try wp_auto)
     wp_apply hRStop Er γn (srvRAddr s) A (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) $$ [$Hpkg $Hrn $HST $Hrunh $Hwta $Hsc $Happly $Hwstop]
-      as ⟨Hvac, Hrimg⟩
+      as ⟨HSB, Hsh, Hvac, Hrimg⟩
     -- the records' commit at least the ghost log: `|A₀|` and `|A|` from `raftNode.stop` (S1: until
     -- then `|A₀|` from the restart data's false row 3, `rnRestartOk_commit`)
-    ihave Hrst : iprop(bif lent.isSome then emp else iprop(∃ (S : RaftState) (σ : StorContents), raftState γn.node.cl γn.id S ∗
+    ihave Hrst : iprop(bif lent.isSome then emp else iprop((rnSnapShrOf γn.node γn.id ∗ rnSnapShrOf γn.node γn.id) ∗ ∃ (S : RaftState) (σ : StorContents), raftState γn.node.cl γn.id S ∗
         rnWalClosed γn (srvRAddr s) σ ∗
         ⌜StorageHoldsHF S σ ∧ (γn.pre ++ ghostOf ⟨P.length, A₀⟩ A).length ≤ σ.commit⌝ ∗
         walBaseIn (γn.node.snapLoc γn.id) σ (γn.pre ++ A).length ∗
         walSnapCert γn.node.cl σ ∗
-        (∃ l', isCommittedLogLb γn.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝))) $$ [Hrimg]
+        (∃ l', isCommittedLogLb γn.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝))) $$ [Hrimg HSB Hsh]
     · rw [hkeep]
       cases lent.isSome with
       | true => simp only [cond_true]; iempintro
       | false => ?_
       simp only [cond_false]
+      rw [hSBe]
+      iframe HSB Hsh
       icases Hrimg with ⟨%S, %σ, HrS, Hwc, %Hsh, #Hbi, #Hwcert, #Hdag⟩
       iexists S, σ
       iframe HrS Hwc Hbi Hwcert Hdag

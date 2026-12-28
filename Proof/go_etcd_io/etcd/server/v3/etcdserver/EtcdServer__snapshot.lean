@@ -466,7 +466,7 @@ theorem EtcdServer.snapshot.wp_proofLink
       -- (2026-10-31) the WAL contract's `SaveSnap`, at the apply thread's share of the WAL (wal-link L3: the
       -- contract and the reader token in the share)
       iunfold rnWalTokA at Hwt
-      icases Hwt with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1, #Hcb, #Hbc, -⟩
+      icases Hwt with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, ⟨Hrdw, HsdA⟩, #Hsave, #Hsdo, %Hsdo1, #Hcb, #Hbc, -⟩
       icombine Hstf Hst0 gives %Hsteq
       have Hsteq' : st0 = interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.server.v3.storage.storage.ty) #stp := by
@@ -576,9 +576,12 @@ theorem EtcdServer.snapshot.wp_proofLink
       (try wp_auto)
       -- (wal-link L3) `Release`, the WAL contract's law: the records read (`rnDur_read_au`)
       ihave HRAU := rnDurK_read_au γn.node γn.id γn.walK γn.wal.h $$ Hdur Hwap
-      ihave #HRel := walRelease_spec _ γn.wal.h γn.ss _ Hsieq0 q snap' pm DFrac.discard DFrac.discard
-          (memSnapMade ai at' c []).Metadata' sd γd img Rm Hsw.length (memSnapMade ai at' c []).Metadata'
+      ihave #HRel := rnRelease_spec _ γn.wal.h γn.ss _ Hsieq0 q snap' pm DFrac.discard DFrac.discard
+          (memSnapMade ai at' c []).Metadata' γn.node γn.id sd γd img Rm Hsw.length (memSnapMade ai at' c []).Metadata'
           (token γn.wal.app) rfl $$ Hsave
+      ihave Hrdw : iprop(walStorRd (interface.mkOk (go.GoType.PointerType
+          go_etcd_io.etcd.server.v3.storage.storage.ty) #stp) γn.wal.h ∗ rnSnapShrOf γn.node γn.id) $$ [Hrdw HsdA]
+      · iframe Hrdw HsdA
       wp_apply HRel $$ [Hwo Hrdw HRAU] as %rerr ⟨Hwo, Hrdw, -, -, Hwap, %Hrerr⟩
       · iframe Hwo Hrdw HRAU Hm' Hssd Hdinv Hwrec; iframe #
         iintro !> %j %hj
