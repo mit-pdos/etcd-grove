@@ -119,7 +119,10 @@ func MainDeploymentLogger(d deployment.Deployment, i int, lg *zap.Logger) {
 	// because MainLogger checks one thing etcd's main does not: it panics if the initial corruption
 	// check fails, so the theorem rules that failure out. etcd's main logs the error and exits, which
 	// the theorem allows, so running it alone would lose the check.
-	if primitive.RandomUint64()%2 == 0 {
+	// A member with a health address always runs MainLogger: etcd's main would serve /health only together
+	// with /metrics (--listen-metrics-urls), whose promhttp handler is not specified. Revisit once it is
+	// translated and proved.
+	if c.Health != "" || primitive.RandomUint64()%2 == 0 {
 		MainLogger(c, lg)
 		return
 	}

@@ -7,7 +7,8 @@ generation's resources, the call by `MainLogger.wp_proofRunB`. A defs module (no
 defs-tier crash boot can use them.
 
 **The random choice** (proposal, `p2-realmain`): the member's program draws a number at every boot and runs `MainLogger` or etcd's own main (`EtcdMain`).
-The proof is a case split on the number drawn; `R` goes whole to the branch that runs. The package state is kept until the choice (`ownInitLb g σ0`, any
+A member with a health address always runs `MainLogger` (zeldovich, 2026-12-28: etcd's `main` would serve `/health` only beside `/metrics`, whose
+handler is not specified), so `EtcdMain` is called only at a configuration with no health address. The proof is a case split on the number drawn; `R` goes whole to the branch that runs. The package state is kept until the choice (`ownInitLb g σ0`, any
 table `g`), because etcd's main still writes package variables; the `MainLogger` branch ends the start itself.
 -/
 module
@@ -61,7 +62,7 @@ theorem MainDeploymentLogger.wp_proofRunR
         (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
           (Val #lg))
       {{ RET #(); True }})
-    (hEM : ∀ cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config, d.WellFormed →
+    (hEM : ∀ cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config, d.WellFormed → cv.Health' = go!"" →
       {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
           threadTok ∗ configRepr cv d i ∗ ownInitLb g σ0 ∗ R }}
         (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.EtcdMain)) (Val #cv))
@@ -114,18 +115,30 @@ theorem MainDeploymentLogger.wp_proofRunR
     iexact Hns
   (try wp_auto)
   ihave HR' := HR $$ %Hd
-  -- the draw
-  wp_apply github_com.goose_lang.primitive.wp_RandomUint64 as %x _
+  -- a health address: `MainLogger`; otherwise the draw
   (try wp_auto)
-  wp_if_destruct
-  · -- `MainLogger(c, lg)`: the start is over
+  by_cases hH : cv.Health' = go!""
+  · simp only [hH, decide_true, Bool.not_true]
+    (try wp_auto)
+    wp_apply github_com.goose_lang.primitive.wp_RandomUint64 as %x _
+    (try wp_auto)
+    wp_if_destruct
+    · -- `MainLogger(c, lg)`: the start is over
+      imod (startOver_intro ⊤ g σ0) $$ Hown with #Hover
+      wp_apply (hML cv Hd) $$ [Htok HR']
+      · iframe; iframe #
+      (try wp_auto)
+      iapply HΦ; itrivial
+    · -- `EtcdMain(c)`, at a configuration with no health address
+      wp_apply (hEM cv Hd hH) $$ [Htok HR' Hown]
+      · iframe; iframe #
+      (try wp_auto)
+      iapply HΦ; itrivial
+  · simp only [hH, decide_false, Bool.not_false]
+    (try wp_auto)
+    -- `MainLogger(c, lg)`: the start is over
     imod (startOver_intro ⊤ g σ0) $$ Hown with #Hover
     wp_apply (hML cv Hd) $$ [Htok HR']
-    · iframe; iframe #
-    (try wp_auto)
-    iapply HΦ; itrivial
-  · -- `EtcdMain(c)`
-    wp_apply (hEM cv Hd) $$ [Htok HR' Hown]
     · iframe; iframe #
     (try wp_auto)
     iapply HΦ; itrivial

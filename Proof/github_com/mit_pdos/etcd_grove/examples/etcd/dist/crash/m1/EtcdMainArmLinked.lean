@@ -19,8 +19,9 @@ What it takes, besides the premises `Stage1.etcdMain_linked` has (`Stage1.EtcdMa
 
 `server.Args.spec` is proved (`Args.wp_linked`, with the quota since 2026-12-28).
 
-and the member has no health address (`hnh`: `etcdMain_linked` runs `main` without `--listen-metrics-urls`, which `Args` passes otherwise). A member with
-one is not covered: its arm stays a hypothesis whole (`Robust.EtcdMainArm`), in `etcd_safe_of_mainLaws`.
+`EtcdMainOpen` is needed only of a member with no health address: `MainDeploymentLogger` runs `MainLogger` at a member with one (zeldovich, 2026-12-28:
+etcd's `main` would serve `/health` only beside `/metrics`, whose handler is not specified), so the arm's call is at a configuration with none
+(`EtcdMainArm.call.law`), and `etcdMain_linked` runs `main` without `--listen-metrics-urls`.
 
 Linking tier.
 -/
@@ -272,8 +273,7 @@ noncomputable def Stage1.etcdMainArm_of (actual : Deployment) (Addr : IProp etcd
     {lm : lease.Mode} (hlx : leaseModeOk d lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off) (pub : Bool)
-    (hO : Stage1.EtcdMainOpen c d bl i Addr lm pub)
-    (hnh : (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).health = go!"") :
+    (hO : (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).health = go!"" → Stage1.EtcdMainOpen c d bl i Addr lm pub) :
     Robust.EtcdMainArm (Stage1.memberI c d bl i) c d actual bl i Addr := by
   have hcrash := (Stage1.liveLaws c d bl i Addr Hd hcret hb Henv hlx hprefix hs Hfips
     (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨G, atCtx L⟩)) pub).crash
@@ -306,7 +306,7 @@ noncomputable def Stage1.etcdMainArm_of (actual : Deployment) (Addr : IProp etcd
     icases Hk with ⟨#Hcf, #Hslot, Htkh⟩
     iapply (Robust.memberGenL_crash (Stage1.dirLend c d bl i hS Hd) hcrash L L' V' hL hL' w.1 w.2.1 w.2.2.1 w.2.2.2.2 w.2.2.2.1) $$
       Hcf Hslot Htkh Hlc Hcr Hrest Hic Hosi
-  · intro L w cv high tbl σ0 Hwf hL ht
+  · intro L w cv high tbl σ0 Hwf hHealth hL ht
     obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
     simp only at hL
     subst lc
@@ -319,11 +319,11 @@ noncomputable def Stage1.etcdMainArm_of (actual : Deployment) (Addr : IProp etcd
       ipureintro; exact ⟨m, h⟩
     obtain ⟨m, hm, hcv⟩ := hcv
     have hmem : m ∈ d.members := List.mem_of_getElem? hm
-    have hHealth : cv.Health' = go!"" := by
+    have hnh : (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).health = go!"" := by
       have h1 : core.Health' = m.health := by rw [hcv]; rfl
-      have h2 := hnh
-      rw [List.getD_eq_getElem?_getD, hm] at h2
-      exact h1.trans h2
+      rw [List.getD_eq_getElem?_getD, hm]
+      exact h1.symm.trans hHealth
+    have hO := hO hnh
     have hok := (configOf_argsOk Hd hmem cv.Cluster').1
     have hcorr : 0 ≤ sint.Z cv.CorruptCheckTime' := by
       have := hok.corrupt; rw [show cv.CorruptCheckTime' = core.CorruptCheckTime' from rfl, hcv]; exact this
@@ -410,28 +410,26 @@ end member
 
 
 /-- **The second arm's open inputs, at every member** (mainarm, 2026-12-28; see the file header): a member with no health address
-gets `Stage1.EtcdMainOpen` (etcd's `main` laws at its rows, the log level's points-to) at some `pub`; a member with one,
-which `Stage1.etcdMain_linked` does not cover, its arm whole. The hypothesis `etcd_safe_of_mainLaws` takes for the members of a
-deployment without Maintenance clients. -/
+gets `Stage1.EtcdMainOpen` (etcd's `main` laws at its rows, the log level's points-to) at some `pub`; a member with one never runs etcd's
+`main`. The hypothesis `etcd_safe_of_mainLaws` takes for the members of a deployment without Maintenance clients. -/
 abbrev Stage1.distMainOpen.law : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions],
       letI := etcdNetExtsCrashInterpD4b
       ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (input d : Deployment) (bl : List LogEntry) (c : ClusterNames) (i : Nat)
         (lm : lease.Mode), d.WellFormed → leaseModeOk d lm → Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm →
-        ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).health = go!"" →
-          ∃ pub, Stage1.EtcdMainOpen c d bl i (memberAddrD c d i) lm pub) ∧
-        ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).health ≠ go!"" →
-          Nonempty (Robust.EtcdMainArm (Stage1.memberI c d bl i) c d (d.withClientPlan input) bl i (memberAddrD c d i)))
+        (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).health = go!"" →
+          ∃ pub, Stage1.EtcdMainOpen c d bl i (memberAddrD c d i) lm pub
 
-/-- **`distMainArm.law` from the open inputs**: `Stage1.etcdMainArm_of` at each member without a health address. -/
+/-- **`distMainArm.law` from the open inputs**: `Stage1.etcdMainArm_of` at each member (with a health address, at no open input: its arm's call
+never happens). -/
 theorem Stage1.distMainArm_law_of_open (hO : Stage1.distMainOpen.law) : distMainArm.law := by
   intro _ _ _ _ G π input d bl c i lm Hd hcret hb Henv hlx hprefix hs Hfips
-  obtain ⟨hno, hyes⟩ := hO input d bl c i lm Hd hlx hs
   by_cases hh : (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).health = go!""
-  · obtain ⟨pub, hOp⟩ := hno hh
-    exact ⟨Stage1.etcdMainArm_of c d bl i (d.withClientPlan input) (memberAddrD c d i) Hd hcret hb Henv hlx hprefix hs Hfips pub hOp hh⟩
-  · exact hyes hh
+  · obtain ⟨pub, hOp⟩ := hO input d bl c i lm Hd hlx hs hh
+    exact ⟨Stage1.etcdMainArm_of c d bl i (d.withClientPlan input) (memberAddrD c d i) Hd hcret hb Henv hlx hprefix hs Hfips pub (fun _ => hOp)⟩
+  · exact ⟨Stage1.etcdMainArm_of c d bl i (d.withClientPlan input) (memberAddrD c d i) Hd hcret hb Henv hlx hprefix hs Hfips false
+      (fun h => absurd h hh)⟩
 
 end etcd_dist.Skel
 end Perennial.EtcdGrove

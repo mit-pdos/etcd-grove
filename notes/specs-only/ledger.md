@@ -68525,5 +68525,6 @@ The two production deployment statements are unchanged.
   2. For `Args`, none in the specs. The proposed Go fix needs zeldovich: in `Args`, after the `--snapshot-catchup-entries` line, add `"--quota-backend-bytes=" + strconv.FormatInt(c.Quota, 10),`.
 - **Decision**: (1) made. (2) made (zeldovich, 2026-12-28): the quota line is in `Args`; `server.Args.spec` is proved (`Proof/.../server/Args.lean`, linked as
   `server.Args.wp_linked`) and is no longer a field of `Stage1.EtcdMainOpen`. With the same decision `Args.spec` lost its premise `c.Health' = ""`: a member with a
-  health address passes `--listen-metrics-urls=http://<Health>`, which `mainArgs` lists, and etcd's `serveMetrics` serves its health endpoints there
-  (`embed.Etcd.serveMetrics.law`, being proved on `p2-servemetrics/2026-12-28`, `Proof/go_etcd_io/etcd/server/v3/embed/ServeMetricsDefs.lean`).
+  health address passes `--listen-metrics-urls=http://<Health>`, which `mainArgs` lists. That branch is unreachable from the deployments: a member with a
+  health address always runs `MainLogger` (zeldovich, 2026-12-28, `MainDeploymentLogger`: etcd's `serveMetrics` would serve `/metrics` beside the health
+  endpoints, whose promhttp handler is not specified), and the arm's call (`Robust.EtcdMainArm.call.law`) takes `cv.Health' = ""`.

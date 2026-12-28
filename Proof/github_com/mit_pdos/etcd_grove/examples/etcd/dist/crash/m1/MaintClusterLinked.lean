@@ -30,7 +30,7 @@ open CorruptionCheck go_etcd_io.etcd.server.v3.etcdserver.api
 
 /-- **The second arm of a member of a deployment with Maintenance clients** (mainarm, 2026-12-28): `Skel.distMainArm.law` at the address
 `clusterStartDCC_maint` gives its members (the Maintenance floors, the health address). Open: `Stage1.etcdMainArm_of` builds it from
-`Stage1.EtcdMainOpen` at this address for a member without a health address; nothing yet for one with. -/
+`Stage1.EtcdMainOpen` at this address for a member without a health address (a member with one never runs etcd's `main`): `MainArmMaintLinked.lean`. -/
 abbrev distMainArmMaint.law : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions],

@@ -54,13 +54,13 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 `MainDeploymentLogger.wp_proofRunR`'s second call, its `Rg` without the slot): the package's initialization, the thread, the
 member's configuration (at the deployment that runs, `actual`, and at `d` with `d`'s auth mode, as theorem A's first arm has it), the
 package state, the member's place in the deployment, the floors' lower bound `high` at the generation, the expiry cap and the
-lease spender's run. (Theorem A's `startBoth`, the floors' start rows, is left out: etcd's main does not take it.) -/
+lease spender's run; `cv` has no health address (`MainDeploymentLogger` runs `MainLogger` at a member with one). (Theorem A's `startBoth`, the floors' start rows, is left out: etcd's main does not take it.) -/
 abbrev EtcdMainArm.call.law [π : NetProtoGS] (c : ClusterNames) (d actual : Deployment) (boot : List LogEntry) (i : Nat)
     (Addr : IProp etcdDistGF) (L : GooseLocalGS etcdDistGF) (R : IProp etcdDistGF) : Prop :=
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   ∀ (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (high : List EntryModel)
     (tbl : GoString → IProp etcdDistGF) (σ0 : GMap GoString Bool),
-  actual.WellFormed →
+  actual.WellFormed → cv.Health' = go!"" →
   L.goose_go_local_context = lctx → @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
   {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗ threadTok ∗
       configRepr cv actual i ∗ configRepr { cv with Auth' := d.cfg.auth } d i ∗ ownInitLb tbl σ0 ∗

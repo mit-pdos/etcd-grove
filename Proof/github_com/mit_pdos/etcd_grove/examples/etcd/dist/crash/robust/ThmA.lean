@@ -508,12 +508,12 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
       iexact HΦ
     -- (mainarm) the other arm, etcd's own main: the slot opened at the call, `hEM.start` inside it, the slot closed at its fourth
     -- arm with the arm's keep, then the arm's call
-    have hEMc : ∀ (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config), actual.WellFormed →
+    have hEMc : ∀ (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config), actual.WellFormed → cv.Health' = go!"" →
         {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
             threadTok ∗ configRepr cv actual i ∗ ownInitLb server.getIsPkgInit ∅ ∗ Rg }}
           (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.EtcdMain)) (Val #cv))
         {{ RET #(); True }} := by
-      intro cv Hwf
+      intro cv Hwf hH
       wp_start_folded as ⟨Htok, #Hcfg, Hown, HRg⟩
       ihave #Hpk : isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server $$ []
       · iPkgInit
@@ -549,7 +549,7 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
           iexact Hk
         imodintro
         iframe Hnc
-        wp_apply (hEM.call ⟨fl, lctx, nh, gs, th, cr⟩ w cv high server.getIsPkgInit ∅ Hwf rfl h3) $$
+        wp_apply (hEM.call ⟨fl, lctx, nh, gs, th, cr⟩ w cv high server.getIsPkgInit ∅ Hwf hH rfl h3) $$
           [Htok Hown HrunS Hr]
         · iframe; iframe #
         iapply HΦ

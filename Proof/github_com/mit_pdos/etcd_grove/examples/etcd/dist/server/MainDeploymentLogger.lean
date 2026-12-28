@@ -58,7 +58,7 @@ theorem MainDeploymentLogger.wp_proof
         iintro %Φ ⟨Hpk, Hz, Ht, Hc, Ho, Hv, H⟩ HΦ
         iapply (wp_MainLogger cv lg d i m ps ctxs boot lm Hd Hm Hfips Hmux Hbf Hbgo Hrun HLv Hrf Hdbo Hms) $$ [Hpk Hz Ht Hc Ho Hv H] HΦ
         iframe)
-      (fun cv Hd => wp_EtcdMain cv d i m ps ctxs boot lm g σ0 Hd Hm Hfips Hmux Hbf Hbgo Hrun HLv Hrf
+      (fun cv Hd _ => wp_EtcdMain cv d i m ps ctxs boot lm g σ0 Hd Hm Hfips Hmux Hbf Hbgo Hrun HLv Hrf
         Hdbo Hms)) $$ [Htok Hown Hwa Hshare]
   · iframe; iframe #
     iintro %Hd
