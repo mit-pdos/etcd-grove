@@ -11,6 +11,7 @@ by default gave an invariant's body the invariant's own sign.
 
 | report | axioms | verdict |
 |---|---|---|
+| [grpc-codecok-switch](grpc-codecok-switch.md) | `grpc.ClientConn.Invoke.wp_proof`, `.NewStream.wp_proof`, `grpc.Server.Serve.wp_proof`, `grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk` over any model proved `CodecOk` (K-a2, `zp3-ax-reg/2026-12-28`, not landed) | **UNSOUND for replies** (2026-12-28, independent review): an instance may declare a false size, so a `CodecOk` reply model proves `Invoke` never returns `nil`; sound for requests. Lean and Go `axiomcx/grpccodecok` |
 | [alarm-memberid](alarm-memberid.md) | `maintAlarmRecv` gives each listed alarm's `MemberID`: `pbAlarmResponseT_reg` claims more (#102 item 16) | **approved** (coordinator-E, #102 8040986344, given the Go test `examples/axiomcx/alarmmember`: in, passes under `-race`) |
 | [bootstrap-quota](bootstrap-quota.md) | the four bootstrap axioms' premise `bootCfgOk` at a deployment's own quota, up to 8 GiB (#102 item 16): no text changed | author's note, 2026-12-24 |
 | [nospace-desc](nospace-desc.md) | `handlerDescs` gains `ErrGRPCNoSpace`'s description: `grpc.ClientConn.Invoke.wp_proof`, `grpc.Server.Serve.wp_proof` (#102) | **approved** (independent review: sound; coordinator-E, #102 8038321531; Go: `examples/axiomcx/nospacedesc/`) |

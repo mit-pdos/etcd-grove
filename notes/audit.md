@@ -993,3 +993,10 @@ model brings them to the auth-off text.
 | axiom | verdict | reason |
 |---|---|---|
 | `netutil.normalizeHost.implOk` | **true; kept, a candidate once Perennial models `unique.Make`** | claimed only of canonical dotted-IPv4 `host:port` strings, with a witness, and tested on 5 million of them. Its body's IPv4 path is in goose's fragment, but reads `netip`'s `z4` and `z6noz`, which `unique.Make` initializes and Perennial has no model of `unique`: proving it today would trade one narrow axiom for two trusted initializers and three opaques, and make `net` import `netip` in nearly every kit. Tried configuration, soundness condition and cost in the review note. |
+
+### grpc's four axioms over `CodecOk` models (2026-12-28; `notes/axiom-review/grpc-codecok-switch.md`; not landed)
+
+| axiom | verdict | reason |
+|---|---|---|
+| `grpc.ClientConn.Invoke.wp_proof`, `grpc.ClientConn.NewStream.wp_proof`, `grpc.Server.Serve.wp_proof` as `zp3-ax-reg/2026-12-28` @ `d8b79778c95` states them | **false for replies** | a reply model proved `CodecOk` may declare a size of `2^63`, where no clause ties it to Go: `axiomcx/grpccodecok` proves that a `Put` never returns `nil` |
+| `grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk` at the same commit | **no new claim of its own** | parametric in the models; it takes the same repaired definition |

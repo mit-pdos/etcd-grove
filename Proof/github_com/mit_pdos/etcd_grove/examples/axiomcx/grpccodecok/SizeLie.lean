@@ -316,6 +316,93 @@ theorem lieMsg_codecOk_marshals {T : ProtoMsg GF} {W : Type} {wire : T.M → W} 
     exact ⟨Hp.1, Hp.2.1, ⟨rfl, c, Hp.1, Hp.2.1, hu⟩, fun hw => absurd hw (Nat.lt_irrefl _)⟩
   iframe
 
+/-! ## The same for a stream's messages -/
+
+/-- **The lying message model**: `T`'s sender, buffers and Go type; no size bound; a received message is `False`. -/
+def s_lieMsg (T : StreamMsg GF) {W : Type} (wire : T.M → W) (I : PbTypeC GF) (toW : I.data.C → W) : StreamMsgT GF where
+  ty := T.ty
+  M := T.M
+  tree _ := .leaf #()
+  cnt := T.cnt
+  enc := some fun m => lieEnc I toW (wire m)
+  send := T.send
+  recv _ _ := iprop(False)
+  own := T.own
+
+/-- `CodecAtW` of the lying model, at the lying instance. -/
+theorem s_lie_codecAtW {T : StreamMsg GF} {W : Type} {wire : T.M → W} {enc : W → List w8 → Prop}
+    {I : PbTypeC GF} {O : PbOwned I} {toW : I.data.C → W} (ho : PbOwnedOk I O)
+    (h : T.CodecAtW wire enc I O toW) :
+    (s_lieMsg T wire I toW).toStreamMsg.CodecAtW wire (lieEnc I toW) (lieI I) (lieO I O) (fun c => toW c.1) := by
+  obtain ⟨hty, -, hsend, hown, -, hwo⟩ := h
+  refine ⟨hty, ?_, ?_, hown, ?_, ?_⟩
+  · rintro w bs ⟨rfl, c, h1, h2, h3⟩
+    exact ⟨(c, some true), h1, h2, h3, rfl⟩
+  · intro l m
+    show T.send l m ⊢ _
+    iintro H
+    ihave ⟨%hd, %c, %Hp, Hh, Hw⟩ := (hsend l m) $$ H
+    icases (pbHeld_ufValid_keep I O ho hd l c) $$ Hh with ⟨Hh, %hu⟩
+    iexists hd, ((c, some true) : I.data.C × Option Bool)
+    rw [lie_send]
+    isplitr
+    · ipureintro
+      exact ⟨Hp.1, fun hm => ⟨rfl, c, Hp.1, hm, hu⟩, fun hw => absurd hw (Nat.lt_irrefl _)⟩
+    iframe
+  · -- the premise "`c` is the only content with this encoding" fails: the witness has two copies
+    rintro l ⟨c, f⟩ hu huq ⟨he, c1, hw1, hm1, hu1⟩ m hm
+    exfalso
+    have e1 := huq (c1, some true) hm1 hu1 he.symm
+    have e2 := huq (c1, some false) hm1 hu1 he.symm
+    have e := congrArg (fun x : I.data.C × Option Bool => x.2) (e1.trans e2.symm)
+    exact absurd e (by simp)
+  · intro m m' hw
+    obtain ⟨-, -, h3, -⟩ := hwo m m' hw
+    exact ⟨rfl, rfl, h3, fun _ => .rfl⟩
+
+/-- **The lying model is `CodecOk`**, through `PbMarshalFailOk`. -/
+theorem s_lieMsg_codecOk {T : StreamMsg GF} {W : Type} {wire : T.M → W} {enc : W → List w8 → Prop}
+    {I : PbTypeC GF} {O : PbOwned I} {toW : I.data.C → W} (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hf : PbMarshalFailOk I O) (h : T.CodecAtW wire enc I O toW) :
+    (s_lieMsg T wire I toW).toStreamMsg.CodecOk :=
+  ⟨W, wire, lieEnc I toW, lieI I, lieO I O, fun c => toW c.1, rfl, lie_codecOk hc, lie_ownedOk ho,
+    .inl (lie_marshalFailOk hf), s_lie_codecAtW ho h⟩
+
+/-- **The lying model is `CodecOk`**, through `SendMarshalsW`. -/
+theorem s_s_lieMsg_codecOk_marshals {T : StreamMsg GF} {W : Type} {wire : T.M → W} {enc : W → List w8 → Prop}
+    {I : PbTypeC GF} {O : PbOwned I} {toW : I.data.C → W} (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hs : T.SendMarshalsW wire enc I O toW) (h : T.CodecAtW wire enc I O toW) :
+    (s_lieMsg T wire I toW).toStreamMsg.CodecOk := by
+  refine ⟨W, wire, lieEnc I toW, lieI I, lieO I O, fun c => toW c.1, rfl, lie_codecOk hc, lie_ownedOk ho,
+    .inr ?_, s_lie_codecAtW ho h⟩
+  intro l m
+  show T.send l m ⊢ _
+  iintro H
+  ihave ⟨%hd, %c, %Hp, Hh, Hw⟩ := (hs l m) $$ H
+  icases (pbHeld_ufValid_keep I O ho hd l c) $$ Hh with ⟨Hh, %hu⟩
+  iexists hd, ((c, some true) : I.data.C × Option Bool)
+  rw [lie_send]
+  isplitr
+  · ipureintro
+    exact ⟨Hp.1, Hp.2.1, ⟨rfl, c, Hp.1, Hp.2.1, hu⟩, fun hw => absurd hw (Nat.lt_irrefl _)⟩
+  iframe
+
+/-- **The repair excludes it**: with `I.data.size c < 2 ^ 63` in the send clause, at whatever instance `I'`, no message
+of the lying model can be sent (its encodings have `2 ^ 63` bytes). -/
+theorem lie_fixed {T : ProtoMsg GF} {W : Type} {wire : T.M → W} {I : PbTypeC GF} {toW : I.data.C → W}
+    (I' : PbTypeC GF) (Q : Loc → PbHold → I'.data.C → IProp GF) (l : Loc) (m : T.M)
+    (h : (lieMsg T wire I toW).send l m ⊢ ∃ (hd : PbHold) (c : I'.data.C),
+      ⌜I'.data.marshals (I'.data.modelOf c) ∧ I'.data.ufValid c ∧ lieEnc I toW (wire m) (pbEncC I' c) ∧
+        I'.data.size c < 2 ^ 63⌝ ∗ Q l hd c) : (lieMsg T wire I toW).send l m ⊢ False := by
+  refine h.trans ?_
+  iintro ⟨%hd, %c, %Hp, -⟩
+  obtain ⟨hm, hu, ⟨he, -⟩, hs⟩ := Hp
+  exfalso
+  have hl := I'.encd.enc_ok c hm hu hs
+  have h2 : (pbEncC I' c).length = 2 ^ 63 := by rw [he]; exact List.length_replicate
+  have h3 : (pbEncC I' c).length = I'.data.size c := hl.2
+  omega
+
 end lie
 
 end axiomcx.grpccodecok
