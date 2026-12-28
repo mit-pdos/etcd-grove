@@ -196,36 +196,47 @@ theorem v3rpc.quotaKV_promotedHandlerOkMd {Req Rep : ProtoMsg GF} (Spec : GrpcSp
   inext
   iexact HΨ
 
-/-- The learner check reads nothing of a non-range request held at a pointer. -/
-theorem v3rpc.learnerReqOk_ptr (T : go.GoType) (l : Loc)
-    (hT : T ≠ etcdserverpb.RangeRequest.ty) :
+/-- The interceptors read nothing of a request that is none of the four KV requests, held at a pointer. -/
+theorem v3rpc.learnerReqOk_ptr (T : go.GoType) (l : Loc) (hT : ¬ EtcdPb.loggedReq T) :
     ⊢ v3rpc.learnerReqOk (GF := GF) (interface.mkOk (go.GoType.PointerType T) #l) := by
   unfold v3rpc.learnerReqOk
   isplitr
   · ipureintro; right; exact ⟨_, l, rfl⟩
-  iintro %r %Hr
-  exfalso
-  simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq,
-    go.GoType.PointerType.injEq] at Hr
-  exact hT Hr.1
+  isplitr
+  · iintro %r %Hr
+    exact absurd (Or.inr (Or.inl (EtcdPb.mkOk_ptr_inj (sem := sem) Hr).1)) hT
+  · iapply (EtcdPb.reqLogOk_other T l hT)
 
-/-- What the learner check reads of a decoded range request: its `Serializable`. -/
-theorem v3rpc.learnerReqOk_range (l : Loc) (o : OpFull) :
-    txn.rangeRequestIs (GF := GF) l o ⊢
-      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l) := by
-  iintro #Hr
+/-- The learner check reads nothing of a non-range request; the log interceptor reads what `reqLogOk` says. -/
+theorem v3rpc.learnerReqOk_log (T : go.GoType) (l : Loc) (hT : T ≠ etcdserverpb.RangeRequest.ty) :
+    EtcdPb.reqLogOk (GF := GF) (interface.mkOk (go.GoType.PointerType T) #l) ⊢
+      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType T) #l) := by
+  iintro #H
   unfold v3rpc.learnerReqOk
   isplitr
   · ipureintro; right; exact ⟨_, l, rfl⟩
-  iintro %r %Heq
-  simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq, true_and] at Heq
-  have hl : l = r := Perennial.go.IntoValInj.intoVal_inj Heq
-  subst hl
-  iunfold txn.rangeRequestIs at Hr
-  icases Hr with ⟨-, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co, %minM,
-    %maxM, %minC, %maxC, -, -, -, -, -, -, -, -, #Hser, -⟩
-  iexists ser
-  iexact Hser
+  isplitr
+  · iintro %r %Hr
+    exact absurd (EtcdPb.mkOk_ptr_inj (sem := sem) Hr).1 hT
+  · iexact H
+
+/-- What the interceptors read of a decoded range request: its `Serializable`, and the frozen message. -/
+theorem v3rpc.learnerReqOk_range (l : Loc) (o : OpFull) :
+    txn.rangeRequestIs (GF := GF) l o ∗ (∃ c : EtcdPb.RangeReqC, EtcdPb.rangeReqRoC l c) ⊢
+      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l) := by
+  iintro ⟨#Hr, %c, #Hc⟩
+  unfold v3rpc.learnerReqOk
+  isplitr
+  · ipureintro; right; exact ⟨_, l, rfl⟩
+  isplitr
+  · iintro %r %Heq
+    obtain rfl := (EtcdPb.mkOk_ptr_inj (sem := sem) Heq).2
+    iunfold txn.rangeRequestIs at Hr
+    icases Hr with ⟨-, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co, %minM,
+      %maxM, %minC, %maxC, -, -, -, -, -, -, -, -, #Hser, -⟩
+    iexists ser
+    iexact Hser
+  · iapply EtcdPb.reqLogOk_range l c $$ Hc
 
 end lemmas
 

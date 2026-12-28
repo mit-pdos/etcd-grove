@@ -220,8 +220,9 @@ theorem etcd_authenticateHandlerOkMdP [HasExt reflectExt] [ExtSemantics clockExt
     · iapply handlerErrOut_nil
     ihave #HSe : go_etcd_io.etcd.cache.v3.srvErrOk GoInterface.nil $$ []
     · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+    ihave #HSo := srvOutOk_other (pbAuthenticateResponse (GF := GF)).ty (by not_logged etcdserverpb.AuthenticateResponse.ty) resp _ $$ HSe
     iapply HΨ
-    iframe Hed HSe
+    iframe Hed HSo
     iunfold authnAns at Ha
     icases Ha with ⟨Hs, -, Hok, #HlF, -⟩
     iframe Hs
@@ -266,8 +267,9 @@ theorem etcd_authenticateHandlerOkMdP [HasExt reflectExt] [ExtSemantics clockExt
       iapply HΨe $$ %md %hnv
       iintro %hd
       iapply Hw $$ %hd
+    ihave #HSo := srvOutOk_other (pbAuthenticateResponse (GF := GF)).ty (by not_logged etcdserverpb.AuthenticateResponse.ty) resp _ $$ HSe
     iapply HΨ
-    iframe Hed HSe Hs
+    iframe Hed HSo Hs
     iintro %He
     exact absurd He Hre.2
 
@@ -310,7 +312,8 @@ theorem etcd_authenticateMethodOk (p : Loc)
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthenticateRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthenticateRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthenticateRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthenticateRequest.ty, EtcdPb.loggedReq, etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty, etcdserverpb.DeleteRangeRequest.ty,
+      etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_Authenticate_Handler pbAuthenticateRequest pbAuthenticateResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.authServer_isAuthServer)

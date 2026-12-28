@@ -1,0 +1,70 @@
+program: 134042 functions; func parameters: by caller
+3 functions of the program may load a variable:
+    (*google.golang.org/grpc.Server).handleStream: loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/server.go:1547:5; 
+    (*google.golang.org/grpc.clientStream).newAttemptLocked: loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/stream.go:579:5; 
+    google.golang.org/grpc.NewServer: loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/server.go:733:5; 
+roots are not followed from go.etcd.io/etcd/server/v3/etcdserver.bootstrapNewClusterNoWAL into go.etcd.io/etcd/server/v3/etcdserver/api/v3discovery.JoinCluster
+root context.WithCancel: reaches 26406 functions, 0 of them may load a variable
+root (*go.etcd.io/etcd/api/v3/etcdserverpb.txnRequestStringer).String: reaches 26412 functions, 0 of them may load a variable
+root (*go.etcd.io/etcd/api/v3/etcdserverpb.AlarmMember).String: reaches 26406 functions, 0 of them may load a variable
+root (*go.etcd.io/etcd/api/v3/etcdserverpb.RangeRequest).String: reaches 26406 functions, 0 of them may load a variable
+root go.etcd.io/etcd/server/v3/etcdserver.bootstrap: reaches 29980 functions, 0 of them may load a variable
+root go.etcd.io/etcd/server/v3/storage.NewBackendQuota: reaches 26426 functions, 0 of them may load a variable
+root go.etcd.io/etcd/server/v3/etcdserver/txn.WarnOfExpensiveRequest: reaches 26418 functions, 0 of them may load a variable
+root go.etcd.io/etcd/server/v3/etcdserver/txn.WarnOfFailedRequest: reaches 26416 functions, 0 of them may load a variable
+root (*go.etcd.io/etcd/server/v3/auth.authStore).AuthInfoFromTLS: reaches 26411 functions, 0 of them may load a variable
+root go.etcd.io/etcd/server/v3/auth.redactToken: reaches 25 functions, 0 of them may load a variable
+root (*go.etcd.io/etcd/server/v3/auth.tokenSimple).genTokenPrefix: reaches 26408 functions, 0 of them may load a variable
+root go.etcd.io/etcd/server/v3/auth.newTokenProviderJWT: reaches 26440 functions, 0 of them may load a variable
+root go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.logUnaryRequestStats: reaches 26422 functions, 0 of them may load a variable
+root google.golang.org/grpc.WithKeepaliveParams: reaches 26418 functions, 0 of them may load a variable
+root (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).monitorClusterVersions: reaches 28923 functions, 0 of them may load a variable
+root (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).monitorStorageVersion: reaches 27278 functions, 0 of them may load a variable
+root (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).leaseTimeToLive: reaches 28715 functions, 0 of them may load a variable
+control google.golang.org/grpc.NewServer: reaches 31409 functions, 1 of them may load a variable
+    loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/server.go:733:5; 
+        google.golang.org/grpc.NewServer
+control (*google.golang.org/grpc.Server).Serve: reaches 31905 functions, 1 of them may load a variable
+    loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/server.go:1547:5; 
+        (*google.golang.org/grpc.Server).Serve
+        > (*google.golang.org/grpc.Server).Serve$3
+        > (*google.golang.org/grpc.Server).handleRawConn
+        > (*google.golang.org/grpc.Server).handleRawConn$1
+        > (*google.golang.org/grpc.Server).serveStreams
+        > (*google.golang.org/grpc.Server).serveStreams$2
+        > (*google.golang.org/grpc.Server).serveStreams$2$1
+        > (*google.golang.org/grpc.Server).handleStream
+control (*google.golang.org/grpc.ClientConn).Invoke: reaches 28925 functions, 1 of them may load a variable
+    loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/stream.go:579:5; 
+        (*google.golang.org/grpc.ClientConn).Invoke
+        > google.golang.org/grpc.invoke
+        > (*google.golang.org/grpc.clientStream).SendMsg
+        > (*google.golang.org/grpc.clientStream).withRetry
+        > (*google.golang.org/grpc.clientStream).newAttemptLocked
+control (*google.golang.org/grpc.ClientConn).NewStream: reaches 28926 functions, 1 of them may load a variable
+    loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/stream.go:579:5; 
+        (*google.golang.org/grpc.ClientConn).NewStream
+        > google.golang.org/grpc.newClientStream
+        > google.golang.org/grpc.newClientStream$3
+        > google.golang.org/grpc.newClientStreamWithParams
+        > (*google.golang.org/grpc.clientStream).withRetry
+        > (*google.golang.org/grpc.clientStream).newAttemptLocked
+control (*go.etcd.io/etcd/api/v3/etcdserverpb.kVClient).Range: reaches 28926 functions, 1 of them may load a variable
+    loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/stream.go:579:5; 
+        (*go.etcd.io/etcd/api/v3/etcdserverpb.kVClient).Range
+        > (*google.golang.org/grpc.ClientConn).Invoke
+        > google.golang.org/grpc.invoke
+        > (*google.golang.org/grpc.clientStream).SendMsg
+        > (*google.golang.org/grpc.clientStream).withRetry
+        > (*google.golang.org/grpc.clientStream).newAttemptLocked
+control (*go.etcd.io/etcd/client/v3.watcher).Watch: reaches 28993 functions, 1 of them may load a variable
+    loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/stream.go:579:5; 
+        (*go.etcd.io/etcd/client/v3.watcher).Watch
+        > (*go.etcd.io/etcd/client/v3.watcher).newWatcherGRPCStream
+        > (*go.etcd.io/etcd/client/v3.watchGRPCStream).run
+        > (*google.golang.org/grpc.GenericClientStream[go.etcd.io/etcd/api/v3/etcdserverpb.WatchRequest, go.etcd.io/etcd/api/v3/etcdserverpb.WatchResponse]).Send
+        > (*google.golang.org/grpc.clientStream).SendMsg
+        > (*google.golang.org/grpc.clientStream).withRetry
+        > (*google.golang.org/grpc.clientStream).newAttemptLocked
+OK: no root reaches a load; every control does
+exit 0

@@ -1054,7 +1054,7 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     unfold v3rpc.srvCall
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
-    icases Hco with ⟨-, #Hev⟩
+    icases Hco with ⟨%Hre, #Hev⟩
     -- (kvscw P4, #84) a put's check error has no KV refusal's description
     ihave #Prt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
     · iPkgInit
@@ -1071,8 +1071,10 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       iintro %ha
       iapply v3rpc.putRefusedD_other (GF := GF) (srvTLSId s) E.authMode ρ (auth.mdTokenOf md) o L₁ _
         (v3rpc.checkErr_descNever e)
+    ihave #HSo : srvOutOk (pbPutResponse (GF := GF)).ty resp err $$ []
+    · rw [Hre]; iapply srvOutOk_null $$ HSe
     iapply HΨ
-    iframe Hed HSe
+    iframe Hed HSo
     isplitl [Hlt Hc0]
     · iapply etcdRunSlot_back s E γr (W64 0)
       iframe
@@ -1126,8 +1128,11 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       imod Hrv with #Hrv
       imodintro
       ihave Hed := handlerErrOut_nil (GF := GF) Ψe
+      ihave #Hsend := putRespSend_of_server resp h _ _ cid mid t ld $$ Hpr0 Hrt Hh Hcid Hmid Ht Hl
+      ihave #Hlg := putRespSend_log resp _ $$ Hsend
+      ihave #HSo := srvOutOk_intro (pbPutResponse (GF := GF)).ty resp _ $$ HSe Hlg
       iapply HΨ
-      iframe Hed HSe
+      iframe Hed HSo
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
         iframe
@@ -1136,7 +1141,6 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         (if o.base.prevKV then mvcc.findKey o.key (mvcc.stateAfter x.log) else none))
       isplitl []
       · simp only [pbPutResponse]
-        ihave #Hsend := putRespSend_of_server resp h _ _ cid mid t ld $$ Hpr0 Hrt Hh Hcid Hmid Ht Hl
         iexact Hsend
       · icases Hk with ⟨Hk, -⟩
         iapply Hk $$ %(PutRespM.mk (HdrM.mk cid mid (W64 (x.log.length : Int)) t ld)
@@ -1171,8 +1175,10 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
             icases Hk with ⟨-, Hk⟩
             rw [Hm]
             iapply Hk $$ Hr
+      ihave #HSo : srvOutOk (pbPutResponse (GF := GF)).ty resp err $$ []
+      · rw [Herr.1]; iapply srvOutOk_null $$ HSe
       iapply HΨ
-      iframe Hed HSe
+      iframe Hed HSo
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
         iframe
@@ -1262,7 +1268,7 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     unfold v3rpc.srvCall
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
-    icases Hco with ⟨-, #Hev⟩
+    icases Hco with ⟨%Hre, #Hev⟩
     ihave #Hev0 := Hev
     iunfold txn.errVarIs at Hev
     icases Hev with ⟨%e', -, %He'⟩
@@ -1277,8 +1283,10 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       iframe Hdesc
       iintro -
       iapply HΨa $$ %_ %(v3rpc.checkErr_descNever e)
+    ihave #HSo : srvOutOk (pbRangeResponse (GF := GF)).ty resp err $$ []
+    · rw [Hre]; iapply srvOutOk_null $$ HSe
     iapply HΨ
-    iframe Hed HSe
+    iframe Hed HSo
     isplitl [Hlt Hcr]
     · iapply etcdRunSlot_back s E γr c
       iframe
@@ -1315,8 +1323,11 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       ipersist Hl
       imodintro
       ihave Hed := handlerErrOut_nil (GF := GF) Ψe
+      ihave #Hsend := rangeRespSend_of_server resp h _ _ _ _ cid mid t ld $$ Hrr0 Hrt Hh Hcid Hmid Ht Hl
+      ihave #Hlg := rangeRespSend_log resp _ $$ Hsend
+      ihave #HSo := srvOutOk_intro (pbRangeResponse (GF := GF)).ty resp _ $$ HSe Hlg
       iapply HΨ
-      iframe Hed HSe
+      iframe Hed HSo
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr c
         iframe
@@ -1326,7 +1337,6 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
           o.base.rev))) true))
       isplitl []
       · simp only [pbRangeResponse]
-        ihave #Hsend := rangeRespSend_of_server resp h _ _ _ _ cid mid t ld $$ Hrr0 Hrt Hh Hcid Hmid Ht Hl
         iexact Hsend
       · iapply Hk $$ [] Hau
         unfold rangeReplyOk
@@ -1385,8 +1395,10 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
           rw [hm]
           iapply HΨp
           iexact Hcp
+      ihave #HSo : srvOutOk (pbRangeResponse (GF := GF)).ty resp err $$ []
+      · rw [Herr.1]; iapply srvOutOk_null $$ HSe
       iapply HΨ
-      iframe Hed HSe
+      iframe Hed HSo
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr c
         iframe
@@ -1469,13 +1481,15 @@ theorem etcd_deleteHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     unfold v3rpc.srvCall
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
-    icases Hco with ⟨-, #Hev⟩
+    icases Hco with ⟨%Hre, #Hev⟩
     iunfold txn.errVarIs at Hev
     icases Hev with ⟨%e', -, %He'⟩
     imodintro
     ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+    ihave #HSo : srvOutOk (pbDeleteRangeResponse (GF := GF)).ty resp err $$ []
+    · rw [Hre]; iapply srvOutOk_null $$ HSe
     iapply HΨ
-    iframe Hed HSe
+    iframe Hed HSo
     isplitl [Hlt Hc0]
     · iapply etcdRunSlot_back s E γr (W64 0)
       iframe
@@ -1508,8 +1522,11 @@ theorem etcd_deleteHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       ipersist Hl
       imodintro
       ihave Hed := handlerErrOut_nil (GF := GF) Ψe
+      ihave #Hsend := delRespSend_of_server resp h _ _ _ cid mid t ld $$ Hdr0 Hrt Hh Hcid Hmid Ht Hl
+      ihave #Hlg := deleteRespSend_log resp _ $$ Hsend
+      ihave #HSo := srvOutOk_intro (pbDeleteRangeResponse (GF := GF)).ty resp _ $$ HSe Hlg
       iapply HΨ
-      iframe Hed HSe
+      iframe Hed HSo
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
         iframe
@@ -1521,7 +1538,6 @@ theorem etcd_deleteHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         (if op'.base.prevKV then rangeIn (mvcc.stateAfter x.log) op' else []))
       isplitl []
       · simp only [pbDeleteRangeResponse]
-        ihave #Hsend := delRespSend_of_server resp h _ _ _ cid mid t ld $$ Hdr0 Hrt Hh Hcid Hmid Ht Hl
         iexact Hsend
       · iapply Hk $$ [Htok HQv] Hg
         unfold deleteReplied
@@ -1537,8 +1553,10 @@ theorem etcd_deleteHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       icases Hep with ⟨Hlt, -⟩
       imodintro
       ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+      ihave #HSo : srvOutOk (pbDeleteRangeResponse (GF := GF)).ty resp err $$ []
+      · rw [Herr.1]; iapply srvOutOk_null $$ HSe
       iapply HΨ
-      iframe Hed HSe
+      iframe Hed HSo
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
         iframe
@@ -1707,6 +1725,7 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     iframe
   inext
   iintro %resp %err ⟨Hrd, Hout, #HSe⟩
+  ihave #HSo := srvOutOk_other (pbCompactionResponse (GF := GF)).ty (by not_logged etcdserverpb.CompactionResponse.ty) resp err $$ HSe
   ihave Hout := v3rpc.compactOut_of_C _ _ _ _ _ _ _ _ _ $$ Hout
   iunfold v3rpc.compactOut at Hout
   icases Hout with (⟨%Herr, %h, %rv, %rv', #Hh, Hf, Hro, Hlt, Hlg, Hsr, Hpbs⟩ |
@@ -1731,7 +1750,7 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     imod Hrevm with #Hrev
     imodintro
     iapply HΨ
-    iframe HSe
+    iframe HSo
     isplitl [Hlt Hlg Hsr Hrd Hrr]
     · unfold etcdRunSlot; iframe
     iintro -
@@ -1746,7 +1765,7 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   all_goals
     imodintro
     iapply HΨ
-    iframe HSe
+    iframe HSo
     isplitl [Hlt Hlg Hsr Hrd Hrr]
     · unfold etcdRunSlot; iframe
     iintro %Hnil
@@ -1842,7 +1861,7 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       unfold v3rpc.srvCall
       icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, Hlt⟩
       iunfold v3rpc.checkOut at Hco
-      icases Hco with ⟨-, #Hev⟩
+      icases Hco with ⟨%Hre, #Hev⟩
       ihave #Prt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
       · iPkgInit
       ihave #Hdesc := v3rpc.checkErr_descIs e err $$ Prt Hev
@@ -1858,8 +1877,10 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         rcases checkRel_desc Hrel with h | h
         · simp only [Option.some.injEq] at h; subst h; iexact HΨ0
         · iapply HΨe; ipureintro; exact Or.inr h
+      ihave #HSo : srvOutOk (pbTxnResponse (GF := GF)).ty resp err $$ []
+      · rw [Hre]; iapply srvOutOk_null $$ HSe
       iapply HΨ
-      iframe Hed HSe
+      iframe Hed HSo
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr (W64 0)
         iframe
@@ -1943,7 +1964,7 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     unfold v3rpc.srvCall
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
-    icases Hco with ⟨-, #Hev⟩
+    icases Hco with ⟨%Hre, #Hev⟩
     -- (kvscw P4, #84) a check error of a transaction the model does not refuse: a put's value or
     -- lease error, no KV refusal's description
     ihave #Prt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
@@ -1966,8 +1987,10 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         rcases checkRel_desc Hrel with h | h
         · cases h
         · iapply HΨe; ipureintro; exact Or.inr h
+    ihave #HSo : srvOutOk (pbTxnResponse (GF := GF)).ty resp err $$ []
+    · rw [Hre]; iapply srvOutOk_null $$ HSe
     iapply HΨ
-    iframe Hed HSe
+    iframe Hed HSo
     isplitl [Hlt Hcr]
     · iapply etcdRunSlot_back s E γr c
       iframe
@@ -2011,8 +2034,10 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
           with ⟨%m, #Hm, %Hmm⟩
         imodintro
         ihave Hed := handlerErrOut_nil (GF := GF) Ψe
+        ihave #Hlg := txnRespSend_log resp m $$ Hm
+        ihave #HSo := srvOutOk_intro (pbTxnResponse (GF := GF)).ty resp _ $$ HSe Hlg
         iapply HΨ
-        iframe Hed HSe
+        iframe Hed HSo
         isplitl [Hlt Hcr]
         · iapply etcdRunSlot_back s E γr c
           iframe
@@ -2113,8 +2138,10 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
           with ⟨%m, #Hm, %Hmm⟩
         imodintro
         ihave Hed := handlerErrOut_nil (GF := GF) Ψe
+        ihave #Hlg := txnRespSend_log resp m $$ Hm
+        ihave #HSo := srvOutOk_intro (pbTxnResponse (GF := GF)).ty resp _ $$ HSe Hlg
         iapply HΨ
-        iframe Hed HSe
+        iframe Hed HSo
         isplitl [Hlt Hcr]
         · iapply etcdRunSlot_back s E γr c
           iframe
@@ -2143,7 +2170,7 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         refine ⟨⟨s0, s1, s2, s3, s4, ?_, h2, h3, s6, s7, s8, h4, ?_, s9⟩, Hkeys⟩
         · rw [h1]
         · rw [h4]; exact h5
-    · obtain ⟨-, Hne⟩ := Herr
+    · obtain ⟨Hre, Hne⟩ := Herr
       rw [Hmod] at Ht'
       cases Ht'
       -- (kvscw P4, #84) key-not-found only for a refused transaction (`txnErrDesc`)
@@ -2187,8 +2214,10 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
               rw [Hm]
               iapply Hspec $$ Hr
       imodintro
+      ihave #HSo : srvOutOk (pbTxnResponse (GF := GF)).ty resp err $$ []
+      · rw [Hre]; iapply srvOutOk_null $$ HSe
       iapply HΨ
-      iframe Hed HSe
+      iframe Hed HSo
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr c
         iframe
@@ -2197,18 +2226,26 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
 
 
 
-/-- A put or delete request at a pointer: the learner check reads nothing of it. -/
-theorem putReq_learnerOk (l : Loc) :
-    ⊢ v3rpc.learnerReqOk (GF := GF)
-      (interface.mkOk (go.GoType.PointerType etcdserverpb.PutRequest.ty) #l) :=
-  v3rpc.learnerReqOk_ptr _ l (by
-    simp [etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty])
+/-- A decoded put, delete or transaction request is what the interceptors read of it: the frozen message. -/
+theorem putReq_learnerOk (l : Loc) (m : OpFull) :
+    (pbPutRequestU (GF := GF)).recv l m ⊢ v3rpc.learnerReqOk
+      (interface.mkOk (go.GoType.PointerType etcdserverpb.PutRequest.ty) #l) := by
+  simp only [pbPutRequestU]
+  unfold putReqRecvU
+  simp only [EtcdPb.pbPutReqC_roC]
+  iintro ⟨%c, #H, -⟩
+  iapply (v3rpc.learnerReqOk_log _ l (by simp [etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty]))
+  iapply EtcdPb.reqLogOk_put l c $$ H
 
-theorem deleteReq_learnerOk (l : Loc) :
-    ⊢ v3rpc.learnerReqOk (GF := GF)
-      (interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeRequest.ty) #l) :=
-  v3rpc.learnerReqOk_ptr _ l (by
-    simp [etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.RangeRequest.ty])
+theorem deleteReq_learnerOk (l : Loc) (m : OpFull) :
+    (pbDeleteRangeRequestU (GF := GF)).recv l m ⊢ v3rpc.learnerReqOk
+      (interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeRequest.ty) #l) := by
+  simp only [pbDeleteRangeRequestU]
+  unfold delRangeReqRecvU
+  simp only [EtcdPb.pbDelRangeReqC_roC]
+  iintro ⟨%c, #H, -⟩
+  iapply (v3rpc.learnerReqOk_log _ l (by simp [etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.RangeRequest.ty]))
+  iapply EtcdPb.reqLogOk_delete l c $$ H
 
 /-- **etcd's `Compact`, as grpc runs it** (as `etcd_rangeMethodMd`, the handler owning its request;
 the client's `kv.Compact`, 2026-11-01). -/
@@ -2229,7 +2266,8 @@ theorem etcd_compactMethodOk (q : Loc) (E : apply.AEnv GF)
   ihave #HQr : iprop(□ ∀ l : Loc, (pbCompactionRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.CompactionRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.CompactionRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.CompactionRequest.ty, EtcdPb.loggedReq, etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty, etcdserverpb.DeleteRangeRequest.ty,
+      etcdserverpb.TxnRequest.ty]))
   ihave #Hh' := (grpcHandlerOwnOk_md _ _ _).1 $$ Hh
   iapply (v3rpc.etcdserverpb.wp__KV_Compact_Handler pbCompactionRequestU pbCompactionResponse
     (GrpcSpec.md (etcdCompactSpec E γr cid mid))
@@ -2246,11 +2284,15 @@ theorem etcd_compactMethodOk (q : Loc) (E : apply.AEnv GF)
   iapply HΨ
   iframe; iframe HSe
 
-theorem txnReq_learnerOk (l : Loc) :
-    ⊢ v3rpc.learnerReqOk (GF := GF)
-      (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l) :=
-  v3rpc.learnerReqOk_ptr _ l (by
-    simp [etcdserverpb.TxnRequest.ty, etcdserverpb.RangeRequest.ty])
+theorem txnReq_learnerOk (l : Loc) (m : TxnModel) :
+    (pbTxnRequestU (GF := GF)).recv l m ⊢ v3rpc.learnerReqOk
+      (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l) := by
+  simp only [pbTxnRequestU]
+  unfold txnReqRecvU
+  simp only [EtcdPb.pbTxnReqC_roC]
+  iintro ⟨%c, #H, -⟩
+  iapply (v3rpc.learnerReqOk_log _ l (by simp [etcdserverpb.TxnRequest.ty, etcdserverpb.RangeRequest.ty]))
+  iapply EtcdPb.reqLogOk_txn l c $$ H
 
 /-- **A `*quotaKVServer`'s `Put`, as grpc runs it, at a metadata-indexed spec** (`etcd_putMethodMd`'s). -/
 theorem etcd_putMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF))
@@ -2269,8 +2311,9 @@ theorem etcd_putMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List
   · iintro !> %l Hl; simp only [pbPutRequestU, pbPutRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbPutRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.PutRequest.ty) #l)) $$ []
-  · iintro !> %l -
-    iapply putReq_learnerOk
+  · iintro !> %l #Hr
+    iapply (putReq_learnerOk l m)
+    iexact Hr
   iapply (v3rpc.etcdserverpb.wp__KV_Put_Handler pbPutRequestU pbPutResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
@@ -2300,7 +2343,6 @@ theorem etcd_rangeMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : Li
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l)) $$ []
   · iintro !> %l #Hr
     simp only [pbRangeRequest]
-    icases Hr with ⟨#Hr, -⟩
     iapply (v3rpc.learnerReqOk_range l m)
     iexact Hr
   iapply (v3rpc.etcdserverpb.wp__KV_Range_Handler pbRangeRequest pbRangeResponse Spec
@@ -2330,8 +2372,9 @@ theorem etcd_deleteMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : L
   · iintro !> %l Hl; simp only [pbDeleteRangeRequestU, pbDeleteRangeRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbDeleteRangeRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeRequest.ty) #l)) $$ []
-  · iintro !> %l -
-    iapply deleteReq_learnerOk
+  · iintro !> %l #Hr
+    iapply (deleteReq_learnerOk l m)
+    iexact Hr
   iapply (v3rpc.etcdserverpb.wp__KV_DeleteRange_Handler pbDeleteRangeRequestU pbDeleteRangeResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
@@ -2359,8 +2402,9 @@ theorem etcd_txnMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List
   · iintro !> %l Hl; simp only [pbTxnRequestU, pbTxnRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbTxnRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l)) $$ []
-  · iintro !> %l -
-    iapply txnReq_learnerOk
+  · iintro !> %l #Hr
+    iapply (txnReq_learnerOk l m)
+    iexact Hr
   iapply (v3rpc.etcdserverpb.wp__KV_Txn_Handler pbTxnRequestU pbTxnResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
@@ -3949,7 +3993,7 @@ theorem etcd_kv_started_with [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
         □ (|==> idCred ρ.ids 1) ∗
         v3rpc.quotaKVServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
-        (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+        srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
         (grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∗ netAddrLeft addr ∗
@@ -3982,7 +4026,7 @@ theorem etcd_kv_started_with [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     hsms hsnd Hrf hnd) $$ [Hgs Hgl Hleft]
     with ⟨#Hat', -, Htok⟩
   · iframe Hgs Hgl Hleft Hsms
-  ihave #Hil' := Hil $$ %v3rpc.learnerReqOk
+  ihave #Hil' := Hil
   ihave #Him' := Him $$ %v3rpc.learnerReqOk
   -- (phase 7's switch, SW1) the registrations at every address serving the start's table term (a
   -- bridge's), then at `addr`
@@ -4035,7 +4079,7 @@ theorem etcd_kv_started [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
         □ (|==> idCred ρ.ids 1) ∗
         v3rpc.quotaKVServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
-        (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+        srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
         (grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∗ netAddrLeft addr ∗
@@ -4181,6 +4225,7 @@ theorem etcd_leaseGrantHandlerOk [HasExt reflectExt] (lp s : Loc) (A : v3rpc.KVA
     iexact HKR
   inext
   iintro %resp %err ⟨HS, Hout, -, #HSe⟩
+  ihave #HSo := srvOutOk_other (pbLeaseGrantResponse (GF := GF)).ty (by not_logged etcdserverpb.LeaseGrantResponse.ty) resp err $$ HSe
   iunfold v3rpc.leaseGrantOut at Hout
   icases Hout with (⟨%Hok, Hh, #Hf, #Hrpb⟩ | %Herr)
   · iunfold v3rpc.leaseHdrOut at Hh
@@ -4195,7 +4240,7 @@ theorem etcd_leaseGrantHandlerOk [HasExt reflectExt] (lp s : Loc) (A : v3rpc.KVA
     icases Hf with ⟨%id, %ttl, %e, #Hid, %Hid0, #Httl, #He⟩
     imodintro
     iapply HΨ
-    iframe HS HSe
+    iframe HS HSo
     iintro -
     iexists (LeaseGrantRespM.mk (HdrM.mk cid mid rv t ld) id ttl e)
     isplitl []
@@ -4213,7 +4258,7 @@ theorem etcd_leaseGrantHandlerOk [HasExt reflectExt] (lp s : Loc) (A : v3rpc.KVA
       · iapply v3rpc.etcdReached_of_srvRevLb E γr on rv hNx $$ Hreach
   · imodintro
     iapply HΨ
-    iframe HS HSe
+    iframe HS HSo
     iintro %Hnil
     exact absurd Hnil Herr.2
 
@@ -4252,6 +4297,7 @@ theorem etcd_leaseRevokeHandlerOk_of_revoke [HasExt reflectExt] (lp s : Loc) (A 
     iexact HQ
   inext
   iintro %resp %err ⟨HS, Hout, -, #HSe⟩
+  ihave #HSo := srvOutOk_other (pbLeaseRevokeResponse (GF := GF)).ty (by not_logged etcdserverpb.LeaseRevokeResponse.ty) resp err $$ HSe
   iunfold v3rpc.leaseRevokeOut at Hout
   icases Hout with (⟨%Hok, Hh, #Hrpb⟩ | %Herr)
   · iunfold v3rpc.leaseHdrOut at Hh
@@ -4264,7 +4310,7 @@ theorem etcd_leaseRevokeHandlerOk_of_revoke [HasExt reflectExt] (lp s : Loc) (A 
     ipersist Hl
     imodintro
     iapply HΨ
-    iframe HS HSe
+    iframe HS HSo
     iintro -
     iexists (LeaseRevokeRespM.mk (HdrM.mk cid mid rv t ld))
     isplitl []
@@ -4280,7 +4326,7 @@ theorem etcd_leaseRevokeHandlerOk_of_revoke [HasExt reflectExt] (lp s : Loc) (A 
       iapply v3rpc.etcdReached_of_srvRevLb E ρ.rd on rv hNx $$ Hreach
   · imodintro
     iapply HΨ
-    iframe HS HSe
+    iframe HS HSo
     iintro %Hnil
     exact absurd Hnil Herr.2
 
@@ -4302,13 +4348,15 @@ theorem leaseGrantReq_learnerOk (l : Loc) :
     ⊢ v3rpc.learnerReqOk (GF := GF)
       (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseGrantRequest.ty) #l) :=
   v3rpc.learnerReqOk_ptr _ l (by
-    simp [etcdserverpb.LeaseGrantRequest.ty, etcdserverpb.RangeRequest.ty])
+    simp [etcdserverpb.LeaseGrantRequest.ty, EtcdPb.loggedReq, etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty, etcdserverpb.DeleteRangeRequest.ty,
+      etcdserverpb.TxnRequest.ty])
 
 theorem leaseRevokeReq_learnerOk (l : Loc) :
     ⊢ v3rpc.learnerReqOk (GF := GF)
       (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseRevokeRequest.ty) #l) :=
   v3rpc.learnerReqOk_ptr _ l (by
-    simp [etcdserverpb.LeaseRevokeRequest.ty, etcdserverpb.RangeRequest.ty])
+    simp [etcdserverpb.LeaseRevokeRequest.ty, EtcdPb.loggedReq, etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty, etcdserverpb.DeleteRangeRequest.ty,
+      etcdserverpb.TxnRequest.ty])
 
 /-- **etcd's `LeaseGrant`, as grpc runs it** (`grpcMethodOk`; as `etcd_putMethodMd`): the
 generated `_Lease_LeaseGrant_Handler` on the `*quotaLeaseServer` `q` whose `LeaseGrant` meets

@@ -34,7 +34,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`bootstrap(cfg)` at a first start with no initial cluster** (a nil map, `embed.StartEtcd`'s for a member it found
 initialized): `bootstrap.specFreshErr` without the rows of the initial cluster; it only fails, with an error `Er` holds of. -/
-abbrev bootstrap.specFreshNoMapErr (Er : GoInterface → IProp GF) (R : ImgR GF) (L : GooseLocalGS GF) : Prop :=
+abbrev bootstrap.specFreshNoMapErr (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (Er : GoInterface → IProp GF) (R : ImgR GF) (L : GooseLocalGS GF) : Prop :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   -- the generation's local state for the triple is `atCtx L` (`L` itself is a local instance: shadowed here)
   letI : GooseLocalGS GF := atCtx L
@@ -42,7 +42,7 @@ abbrev bootstrap.specFreshNoMapErr (Er : GoInterface → IProp GF) (R : ImgR GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF) (γw γd γc γt γa γp γs : GName) (d0 : DA),
   R.cfgOk cfg → (R.FD L).cl = γ.cl → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' → cfg.NewCluster' = true →
-  cfg.InitialPeerURLsMap' = null → Fs.DirFits cfg.DataDir' →
+  cfg.InitialPeerURLsMap' = null → Fs.DirFits cfg.DataDir' → T cfg.PeerTLSInfo' →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
       ⌜bootCfgOk cfg ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
@@ -56,19 +56,19 @@ abbrev bootstrap.specFreshNoMapErr (Er : GoInterface → IProp GF) (R : ImgR GF)
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗ Er err }}
 
 /-- **From the walk**, at the realization (`bootstrap.specFreshErr_holds`'s). -/
-theorem bootstrap.specFreshNoMapErr_holds (R : ImgR GF) (L : GooseLocalGS GF)
+theorem bootstrap.specFreshNoMapErr_holds (R : ImgR GF) (L : GooseLocalGS GF) (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop)
     (E Er : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] (hA : ErrAny (hG := ⟨G, atCtx L⟩) Er)
     (hClusN : bootstrapCluster.specNoMapErr (hG := ⟨G, atCtx L⟩) Er)
-    (h : walkF.hypsErr E Er R L) : bootstrap.specFreshNoMapErr Er R L := by
-  intro _ _ cfg γ N Lk γr k0 Ir γw γd γc γt γa γp γs d0 hcfg hcl Hwd Hnew Hmap Hfits
+    (h : walkF.hypsErr T E Er R L) : bootstrap.specFreshNoMapErr T Er R L := by
+  intro _ _ cfg γ N Lk γr k0 Ir γw γd γc γt γa γp γs d0 hcfg hcl Hwd Hnew Hmap Hfits HT
   have hw := h.wh γw
   rw [← hw]
   letI : MemStorReg GF := ⟨γ.reg⟩
-  exact bootstrap.wp_proofFreshWalkNoMapErr (hG := ⟨G, atCtx L⟩) E Er (hA := hA) (h.callees γ.reg) cfg γ N Lk γr k0 Ir R.K (RHf R L γw γp γs) (R.U L γw) R.cl R.id
+  exact bootstrap.wp_proofFreshWalkNoMapErr (hG := ⟨G, atCtx L⟩) T E Er (hA := hA) (h.callees γ.reg) cfg γ N Lk γr k0 Ir R.K (RHf R L γw γp γs) (R.U L γw) R.cl R.id
     γw γd γc γt γa d0 (R.FW L) (R.FD L) (h.ex cfg hcfg) (h.un cfg hcfg) (h.dis cfg hcfg) (h.cr cfg hcfg)
     (h.bh cfg hcfg) (h.dwh cfg hcfg) (h.oh cfg hcfg) (h.rm cfg hcfg)
     (h.bb cfg hcfg) (h.sn cfg hcfg) (h.td cfg hcfg) (h.tm cfg hcfg) (h.fin cfg hcfg) h.close (h.snapIs cfg hcfg) h.em h.di h.op h.pi h.wn h.cert h.cmk h.mW h.mD hcl
-    hClusN Hnew Hmap Hfits Hwd
+    hClusN Hnew Hmap Hfits Hwd HT
 
 end real
 
@@ -87,7 +87,7 @@ open _root_.Perennial.go_etcd_io.etcd.server.v3 _root_.Perennial.go_etcd_io.etcd
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (a : Inputs)
 
 /-- `fresh_callWriter.specErr` with no initial cluster: `bootstrap` only fails. -/
-abbrev fresh_callWriter.specNoMapErr [π : NetProtoGS] (Er : GoInterface → IProp etcdDistGF) (lw γl : GName)
+abbrev fresh_callWriter.specNoMapErr [π : NetProtoGS] (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (Er : GoInterface → IProp etcdDistGF) (lw γl : GName)
     (γkv : srvApi.KVSNames) (L : GooseLocalGS etcdDistGF) : Prop :=
   let R := member c d bl i a
   letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -97,7 +97,7 @@ abbrev fresh_callWriter.specNoMapErr [π : NetProtoGS] (Er : GoInterface → IPr
     (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp etcdDistGF) (γw γd γc γt γa γp γs : GName) (d0 : DA),
   γr.raft = ⟨{ (memberDataNU c d bl i).γ with reg := γr.raft.raft.reg }, [], W64 0⟩ → kvPin (memberDataNU c d bl i).γ γr.kv →
   R.cfgOk cfg → (R.FD L).cl = γ.cl → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' → cfg.NewCluster' = true →
-  cfg.InitialPeerURLsMap' = null → Fs.DirFits cfg.DataDir' →
+  cfg.InitialPeerURLsMap' = null → Fs.DirFits cfg.DataDir' → T cfg.PeerTLSInfo' →
   letI : MemStorReg etcdDistGF := ⟨γ.reg⟩
   {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
       ⌜bootCfgOk cfg ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
@@ -112,18 +112,18 @@ abbrev fresh_callWriter.specNoMapErr [π : NetProtoGS] (Er : GoInterface → IPr
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗ Er err }}
 
 /-- It from the walk. -/
-theorem fresh_callWriter_noMap_ofWalk [π : NetProtoGS] (Er : GoInterface → IProp etcdDistGF) (lw γl : GName)
+theorem fresh_callWriter_noMap_ofWalk [π : NetProtoGS] (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (Er : GoInterface → IProp etcdDistGF) (lw γl : GName)
     (γkv : srvApi.KVSNames) (L : GooseLocalGS etcdDistGF)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
-    (hWalk : ∀ gr : GName, bootstrap.specFreshNoMapErr Er (memberFreshWriter c d bl i a lw γl gr γkv) L) :
-    fresh_callWriter.specNoMapErr c d bl i a Er lw γl γkv L := by
+    (hWalk : ∀ gr : GName, bootstrap.specFreshNoMapErr T Er (memberFreshWriter c d bl i a lw γl gr γkv) L) :
+    fresh_callWriter.specNoMapErr c d bl i a T Er lw γl γkv L := by
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   letI : GooseLocalGS etcdDistGF := atCtx L
   haveI hT : ThreadBoundLe etcdDistGF (2 ^ 29) := ⟨by rw [ht]; unfold etcdThreads; omega⟩
   haveI hR : ReceiptBoundLe etcdDistGF (2 ^ 60) := ⟨by unfold etcdSteps at hb; omega⟩
   delta fresh_callWriter.specNoMapErr
-  intro R cfg γ N γr k0 Ir γw γd γc γt γa γp γs d0 hra hkv hcfg hcl Hwd Hnew Hmap Hfits
+  intro R cfg γ N γr k0 Ir γw γd γc γt γa γp γs d0 hra hkv hcfg hcl Hwd Hnew Hmap Hfits HT
   letI : MemStorReg etcdDistGF := ⟨γ.reg⟩
   have hFD : R.FD L = FDB (memberDataNU c d bl i) (image c d bl) sameImage
       ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ L (seamLbStar c d i L) := rfl
@@ -141,7 +141,7 @@ theorem fresh_callWriter_noMap_ofWalk [π : NetProtoGS] (Er : GoInterface → IP
   icases hsp $$ Hlw with ⟨Hlw, HlwPub⟩
   imod (freshRestCold_alloc (GF := etcdDistGF)) with ⟨%gr, Hcold, HcoldPub⟩
   have hW := hWalk gr
-    cfg γ N (freshWalkLink L lw γl gr γr k0) γr k0 Ir γw γd γc γt γa γp γs d0 hcfg hcl Hwd Hnew Hmap Hfits
+    cfg γ N (freshWalkLink L lw γl gr γr k0) γr k0 Ir γw γd γc γt γa γp γs d0 hcfg hcl Hwd Hnew Hmap Hfits HT
   simp only [memberFreshWriter, freshWalkData, freshWalkLink, FDB, RHf] at hW
   iapply hW $$ [Htok Hpure Hfg Hev Hrauth HLB Hcold Hlw HIr Hws Hds Hbp]
   · iframe Hpkg Htok Hpure Hzlg Hfg Hev Hrauth Htp Hlog Hlb HLB Hcold Hlw HIr Hws Hds Hmi Hbp
@@ -158,10 +158,10 @@ theorem fresh_callWriterNoMapRd [π : NetProtoGS] (lw γl : GName) (γkv : srvAp
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hNTT : transport.NewTimeoutTransport.specReadable (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
-    fresh_callWriter.specNoMapErr c d bl i a (errReadable (hG := ⟨G, atCtx L⟩)) lw γl γkv L := by
+    fresh_callWriter.specNoMapErr c d bl i a transport.tlsNone (errReadable (hG := ⟨G, atCtx L⟩)) lw γl γkv L := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  exact fresh_callWriter_noMap_ofWalk c d bl i a _ lw γl γkv L ht hb
-    (fun gr => bootstrap.specFreshNoMapErr_holds _ L errReadable errReadable errAny_errReadable
+  exact fresh_callWriter_noMap_ofWalk c d bl i a transport.tlsNone _ lw γl γkv L ht hb
+    (fun gr => bootstrap.specFreshNoMapErr_holds _ L transport.tlsNone errReadable errReadable errAny_errReadable
       (bootstrapCluster.wp_proofNoMapErr (hG := ⟨G, atCtx L⟩) errReadable
         (bootstrapNewClusterNoWAL.wp_proofNoMapErr errReadable
           (config.ServerConfig.VerifyBootstrap.wp_proofNoMapErr errReadable

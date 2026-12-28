@@ -23,13 +23,13 @@ variable [sem : go.Semantics]
 variable [π : NetProtoGS]
 variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 
-/-- **`runtime.GOMAXPROCS(0)`** returns some integer. An open obligation: Perennial translates the function by name only. -/
+/-- **`runtime.GOMAXPROCS(0)`** returns some integer. Proved: `runtime.GOMAXPROCS.law_holds` (`Proof/runtime/ProcsLinked.lean`, from Perennial's model, #777). -/
 abbrev runtime.GOMAXPROCS.law : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.runtime }}
     (App (Val (@! runtime.GOMAXPROCS)) (Val #(W64 0)))
   {{ (n : w64), RET #n; True }}
 
-/-- **`runtime.NumCPU()`** returns some integer. An open obligation: Perennial translates the function by name only. -/
+/-- **`runtime.NumCPU()`** returns some integer. Proved: `runtime.NumCPU.law_holds` (`Proof/runtime/ProcsLinked.lean`, from Perennial's model, #777). -/
 abbrev runtime.NumCPU.law : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.runtime }}
     (App (Val (@! runtime.NumCPU)) (Val #()))

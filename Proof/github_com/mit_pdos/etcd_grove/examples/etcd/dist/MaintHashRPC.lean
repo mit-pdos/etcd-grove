@@ -137,19 +137,25 @@ theorem hashHandler_of_method [ErrorStringLeaf]
     · subst err
       ihave #Hsafe := go_etcd_io.etcd.cache.v3.srvErrOk_nil (GF := GF)
       ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
+      ihave #HSo := srvOutOk_other (pbHashKVResponse (GF := GF)).ty
+        (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty) resp _ $$ Hsafe
       iapply HR
       unfold hashSlot
-      iframe Ht Hr HD Herr Hsafe
+      iframe Ht Hr HD Herr HSo
       iintro -; simp only [pbHashKVResponse]; iexact Hout
     · ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
+      ihave #HSo := srvOutOk_other (pbHashKVResponse (GF := GF)).ty
+        (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty) resp _ $$ Hsafe
       iapply HR
       unfold hashSlot
-      iframe Ht Hr HD Herr Hsafe
+      iframe Ht Hr HD Herr HSo
       iintro %h; exact (he.2.1 h).elim
   · ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
+    ihave #HSo := srvOutOk_other (pbHashKVResponse (GF := GF)).ty
+      (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty) resp _ $$ Hsafe
     iapply HR
     unfold hashSlot
-    iframe Ht Hr HD Herr Hsafe
+    iframe Ht Hr HD Herr HSo
     iintro %h; exact (he.2 h).elim
 
 

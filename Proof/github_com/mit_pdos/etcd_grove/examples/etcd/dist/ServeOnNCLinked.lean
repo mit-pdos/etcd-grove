@@ -245,7 +245,7 @@ theorem Serve_dist.servesOnNC [HasExt reflectExt]
   · rw [hau]; iunfold kvWlIsM; ipureintro; rfl
   ihave #HNR : iprop(□ (|==> idCred ρ.ids 1)) $$ []
   · iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb48
-  ihave #Hleft := Hil $$ %v3rpc.learnerReqOk
+  ihave #Hleft := Hil
   ihave #Hmiddle := Him $$ %v3rpc.learnerReqOk
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid' C.n $$ Hkvs
   -- KV
@@ -371,7 +371,7 @@ theorem Serve_dist.specOnNP_holds [HasExt reflectExt] [_root_.Perennial.net.Assu
   · iframe Hz Hwb Hlg Hbemu Hgo
     iframe #
     isplitr
-    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hany, Htb, Hmto⟩
+    · ipureintro; exact ⟨⟨Htos.1, Htos.2.1⟩, Hwpi, Hms, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
     imod Serve_dist.servesOnNC s a ({ ρ with wait := γw } : ReqNames) E cfg mid Γ γn gs lis cid mid' R hau HEa hk hh hr hc
         HL Hms wp_ttl $$ [Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩

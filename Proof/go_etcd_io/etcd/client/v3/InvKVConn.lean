@@ -56,6 +56,7 @@ the wire carries, its contents: the server reads an empty one as `nil`, as the a
 -/
 module
 
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LogResp
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxnOwn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
 public import Proof.go_etcd_io.etcd.client.v3.TxnReqModelBase
@@ -2252,6 +2253,45 @@ def pbTxnResponse : ProtoMsg GF where
   blank l := iprop(l ↦ (zero_val etcdserverpb.TxnResponse))
   own l := iprop(∃ v : etcdserverpb.TxnResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
+
+/-! What the server's log interceptor reads of a KV reply the handler returned (`EtcdPb.respLogOk`, 2026-12-28):
+the frozen message. -/
+
+open Iris.ProofMode in
+theorem putRespSend_log (l : Loc) (m : PutRespM) :
+    putRespSend (GF := GF) l m ⊢ EtcdPb.respLogOk
+      (interface.mkOk (go.GoType.PointerType (pbPutResponse (GF := GF)).ty) #l) := by
+  simp only [pbPutResponse]
+  unfold putRespSend
+  iintro ⟨%c, #H, -⟩
+  iapply EtcdPb.respLogOk_put l c $$ H
+
+open Iris.ProofMode in
+theorem rangeRespSend_log (l : Loc) (m : RangeRespM) :
+    rangeRespSend (GF := GF) l m ⊢ EtcdPb.respLogOk
+      (interface.mkOk (go.GoType.PointerType (pbRangeResponse (GF := GF)).ty) #l) := by
+  simp only [pbRangeResponse]
+  unfold rangeRespSend
+  iintro ⟨%c, #H, -⟩
+  iapply EtcdPb.respLogOk_range l c $$ H
+
+open Iris.ProofMode in
+theorem deleteRespSend_log (l : Loc) (m : DelRespM) :
+    delRespSend (GF := GF) l m ⊢ EtcdPb.respLogOk
+      (interface.mkOk (go.GoType.PointerType (pbDeleteRangeResponse (GF := GF)).ty) #l) := by
+  simp only [pbDeleteRangeResponse]
+  unfold delRespSend
+  iintro ⟨%c, #H, -⟩
+  iapply EtcdPb.respLogOk_delete l c $$ H
+
+open Iris.ProofMode in
+theorem txnRespSend_log (l : Loc) (m : TxnRespM) :
+    txnRespSend (GF := GF) l m ⊢ EtcdPb.respLogOk
+      (interface.mkOk (go.GoType.PointerType (pbTxnResponse (GF := GF)).ty) #l) := by
+  simp only [pbTxnResponse]
+  unfold txnRespSend
+  iintro ⟨%c, #H, -⟩
+  iapply EtcdPb.respLogOk_txn l c $$ H
 
 /-! ## The KV service's `Compact` (the client's `kv.Compact`, 2026-11-01) -/
 

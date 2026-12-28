@@ -95,7 +95,8 @@ theorem echo_handlerOk (wp_Echo : server.Echo.spec (GF := GF) (hG := hG)) (γid 
     · iexact HΦ
   isplitr
   · iapply handlerErrOut_nil
-  · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+  · iapply (srvOutOk_other (pbStringValueRT (GF := GF)).ty (by not_logged google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty) _ _)
+    iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
 
 /-- **`Fail` meets `failSpec`** as a service method (at any resource `S`, which it does not touch). -/
 theorem fail_handlerOk (wp_Fail : server.Fail.spec (GF := GF) (hG := hG)) (s : Loc) (S : IProp GF) :
@@ -112,9 +113,10 @@ theorem fail_handlerOk (wp_Fail : server.Fail.spec (GF := GF) (hG := hG)) (s : L
   · iframe; iframe #
   inext
   iintro %resp %err ⟨%Hne, Hout, #Hse⟩
+  ihave #HSo := srvOutOk_other (pbStringValueRT (GF := GF)).ty (by not_logged google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty) resp err $$ Hse
   iapply HΨ
   iframe
-  iframe Hse
+  iframe HSo
   iintro %Hnil
   exact absurd Hnil Hne
 
@@ -145,7 +147,8 @@ theorem meta_handlerOk (wp_Meta : server.Meta.spec (GF := GF) (hG := hG)) (s : L
     · iexact HΦ
   isplitr
   · iapply handlerErrOut_nil
-  · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+  · iapply (srvOutOk_other (pbStringValueRT (GF := GF)).ty (by not_logged google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty) _ _)
+    iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
 
 /-- **The generated `Echo` handler on the server `s` meets `echoSpec` as a run** (no interceptors). -/
 theorem echo_runOk (wp_Echo : server.Echo.spec (GF := GF) (hG := hG))

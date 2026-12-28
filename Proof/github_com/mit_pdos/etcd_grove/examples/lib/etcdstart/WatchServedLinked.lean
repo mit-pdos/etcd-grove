@@ -216,7 +216,7 @@ theorem kvWatch_served_tblNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   obtain ⟨HCA, -, Hregs, Hsreg, hRs, hRE, hRw, -, Hnd, HCn⟩ := HC
   iunfold srvUnaryNR at Hunr
   icases Hunr with ⟨#Hiu', #Hil', #Him'⟩
-  ihave #Hil'' := Hil' $$ %v3rpc.learnerReqOk
+  ihave #Hil'' := Hil'
   ihave #Him'' := Him' $$ %v3rpc.learnerReqOk
   imod (kvServeStocks_pools s E γr ⊤) $$ Hstk with ⟨#Hrp, #Hb⟩
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid C.n $$ Hkvs

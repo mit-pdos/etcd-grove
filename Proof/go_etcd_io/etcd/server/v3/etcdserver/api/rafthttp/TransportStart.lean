@@ -79,15 +79,17 @@ theorem rafthttp.proberOk_of_newProberOk (p rt : GoInterface) :
   · iexact Hret
   · iexact Hrt
 
-/-- `rafthttp.Transport.Start_core` for any predicate of the error (p2-su-err). -/
+/-- `rafthttp.Transport.Start_core` for any predicate of the error (p2-su-err) and any premise `T` of the `TLSInfo`
+(p2-mainlibs, 2026-12-28). -/
 theorem rafthttp.Transport.Start_coreErr (Er : GoInterface → IProp GF) [hA : ErrAny Er]
-    (hNSRT : rafthttp.newStreamRoundTripper.specErr Er (GF := GF) (hG := hG))
-    (hNRT : rafthttp.NewRoundTripper.specErr Er (GF := GF) (hG := hG))
+    (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop)
+    (hNSRT : rafthttp.newStreamRoundTripper.specErrT T Er (GF := GF) (hG := hG))
+    (hNRT : rafthttp.NewRoundTripper.specErrT T Er (GF := GF) (hG := hG))
     (hNewProber : probing.NewProber.spec (GF := GF) (hG := hG))
     (hEvery : rate.Every.spec (GF := GF) (hG := hG))
     (H : http.HttpNet GF) (t : Loc) (tls : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo)
     (dt : w64) (dq1 dq2 : DFrac) (srt0 prt0 pp0 sp0 : GoInterface) (pm0 rm0 : Loc) (drf0 : w64)
-    (Htls : transport.tlsEmpty tls) :
+    (Htls : transport.tlsEmpty tls) (HT : T tls) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗ startOver ∗
         t.[rafthttp.Transport, go!"TLSInfo"] ↦{dq1} tls ∗
         t.[rafthttp.Transport, go!"DialTimeout"] ↦{dq2} dt ∗
@@ -121,7 +123,7 @@ theorem rafthttp.Transport.Start_coreErr (Er : GoInterface → IProp GF) [hA : E
   wp_start as ⟨#Hover, Htls, Hdt, Hsrt, Hprt, Hpm, Hrm, Hpp, Hsp, Hdrf⟩
   wp_alloc_auto
   wp_auto
-  wp_apply hNSRT tls dt Htls $$ [$Hover] as %srt %err1 Hsrtok
+  wp_apply hNSRT tls dt Htls HT $$ [$Hover] as %srt %err1 Hsrtok
   (try wp_auto)
   icases Hsrtok with (He1 | ⟨%Heq1, #Hsrtok⟩)
   · ihave %Hne1 := hA.ne _ $$ He1
@@ -141,7 +143,7 @@ theorem rafthttp.Transport.Start_coreErr (Er : GoInterface → IProp GF) [hA : E
     iexact Hall
   ihave #Hsrtp := rafthttp.rtProbeOk_of_peerRtOk H srt $$ Hsrtok
   wp_auto
-  wp_apply hNRT tls dt Htls as %prt %err2 Hprtok
+  wp_apply hNRT tls dt Htls HT as %prt %err2 Hprtok
   (try wp_auto)
   icases Hprtok with (He2 | ⟨%Heq2, #Hprtok⟩)
   · ihave %Hne2 := hA.ne _ $$ He2
@@ -239,7 +241,8 @@ theorem rafthttp.Transport.Start_core
           t.[rafthttp.Transport, go!"pipelineProber"] ↦ pp ∗ probing.proberOk pp ∗
           t.[rafthttp.Transport, go!"streamProber"] ↦ sp ∗ probing.proberOk sp ∗
           t.[rafthttp.Transport, go!"DialRetryFrequency"] ↦ drf) }} :=
-  rafthttp.Transport.Start_coreErr errNe hNSRT hNRT hNewProber hEvery H t tls dt dq1 dq2 srt0 prt0 pp0 sp0 pm0 rm0 drf0 Htls
+  rafthttp.Transport.Start_coreErr errNe (fun _ => True) (fun tls dt h _ => hNSRT tls dt h)
+    (fun tls dt h _ => hNRT tls dt h) hNewProber hEvery H t tls dt dq1 dq2 srt0 prt0 pp0 sp0 pm0 rm0 drf0 Htls trivial
 
 end proof
 

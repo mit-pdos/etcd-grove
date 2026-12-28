@@ -5,7 +5,7 @@ Package initialization of `go_etcd_io.etcd.client.pkg.v3.logutil`
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
 Its fact (`logutilInit`, `logutil/PkgInit.lean`; real start-up, 2026-12-24, `True` until then):
-`DefaultZapLoggerConfig` holds some configuration and `DefaultLogFormat` holds `"json"`, for good. Its initializer
+`DefaultZapLoggerConfig` holds some configuration, `DefaultLogFormat` holds `"json"` and `DefaultLogLevel` `"info"`, for good. Its initializer
 initializes its imports (zap, zapcore, time, fmt, slices), allocates its variables and runs their translated initializers (prove-logutil, 2026-11-28; until then `DefaultZapLoggerConfig`'s
 was the trust-boundary axiom `opaqueInitsOk`, and `DefaultLogFormat`/`DefaultLogLevel` were not translated):
 `DefaultLogFormat = "json"`, `DefaultLogLevel = "info"` and `DefaultZapLoggerConfig`, a `zap.Config` literal

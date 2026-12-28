@@ -30,7 +30,7 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 /-- The packages whose initializer makes grpc's `EnableTracing` read-only for good. No program that runs etcd's
-`main` may import any of them (`memberStore.server_off`, for the deployed member's package). -/
+`main` may import any of them (`memberStore.server_off`, for the deployed member's package; `Stage1.server_pkgInit_off`, `etcdmain.pkgInit_off`). -/
 def grpcFixers : List GoString :=
   [go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/kvremote", go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/putget",
    go!"github.com/mit-pdos/etcd-grove/examples/etcd/auth", go!"github.com/mit-pdos/etcd-grove/examples/etcd/leaseN",

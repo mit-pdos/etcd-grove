@@ -47,8 +47,8 @@ delivered in order, intact, once; a server `SendMsg` after the status may return
 clauses (C3 and its mirror). One run per deposit or stream: one stream per connection, dispatched
 once; transparent retry only of a refused, undispatched first attempt; no retry policy
 (`grpcResolverAt`). A head naming no entry is written only by `Invoke`/`NewStream`, which take an
-entry. Both protocols are opaque: no program but grpc's transport reads or writes a connection to `a`
-meaningfully, which is the model's claim "both ends run the model" (`models/README.md`). Under
+entry. Both protocols are opaque: no program but grpc's transport writes more on a connection to `a` than a prefix
+of the client preface, or learns more of what it reads than `grpcCliPI_first` says, which is the model's claim "both ends run the model" (`models/README.md`). Under
 `grpcRepliesFit`, or (grpc-trusted-T, T9, 2026-11-24; retired by decision B's W3) with every reply a
 handler of `Svc` can send bounded by its registered model (`grpcRepliesBounded Svc`: a reply a handler
 sends is one its reply model's `send` holds of, `grpcServes`, `grpcRunOkMd`, the stream run's `SendMsg`;
@@ -68,9 +68,29 @@ day. (Real start-up, T2b, 2026-12-24, the contract form `grpcServeTokLis`: `lis`
 `lisServe`. grpc uses it only as `Proof/net/ListenerOk.lean`'s header lists. An `Accept` error that is temporary is retried,
 another returned; a close by another thread makes `Accept` fail, and `Serve` return. Case by case:
 `notes/axiom-review/serve-any-listener.md`. **Not covered: a client address that also serves HTTP/1 clients** (etcd's client port
-behind cmux, `embed/serve.go:207,213`): an address has one protocol, so the claim is of an address whose clients are all gRPC's.) -/
+behind cmux, `embed/serve.go:207,213`): an address has one protocol, so the claim is of an address whose clients are all gRPC's.)
+(2026-12-26, approved, #102 8088818225) Stated over `grpc.Server.Serve.specStop`: once `Serve` has returned, `gs.Stop()` may be called once. The
+statement until then, `grpc.Server.Serve.spec`, is the theorem `grpc.Server.Serve.wp_proofSpec`.
+**Not covered: `Stop` or `GracefulStop` while `Serve` still runs**, which is how a server is usually stopped.
+`Stop` runs the connections' `Close` on its caller's goroutine, holding the server's lock. The listener contract allows it (`connMethodsOk`: any
+thread, any number of times). Handlers and stats handlers may still run after `Stop` returns; they see what a lost connection gives.
+Partial correctness: `Stop` waits for every connection's goroutine, and does not return if one never ends (a handler that calls `Stop` under
+`WaitForHandlers`; a call that arrives through `ServeHTTP` meanwhile). -/
 axiom grpc.Server.Serve.wp_proof [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
-    [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.Server.Serve.spec (GF := GF) (hG := hG)
+    [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.Server.Serve.specStop (GF := GF) (hG := hG)
+
+open Iris.ProofMode in
+/-- `grpc.Server.Serve.spec` from the axiom: the call of `Stop` is dropped. -/
+theorem grpc.Server.Serve.wp_proofSpec [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] :
+    grpc.Server.Serve.spec (GF := GF) (hG := hG) := by
+  intro _ gs lis a Svc
+  iintro %Φ Hp HΦ
+  iapply grpc.Server.Serve.wp_proof gs lis a Svc $$ Hp
+  inext
+  iintro %err -
+  iapply HΦ
+  itrivial
 
 end proof
 

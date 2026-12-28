@@ -48,12 +48,15 @@ structure SrvCfgOpts where
   metrics : GoString
   peerTLS : transport.TLSInfo
 
-/-- **What the start laws ask of the free fields**: no discovery, no peer certificate or key, and the compactor's mode the
-member's when the compactor is on. -/
+/-- **What the start laws ask of the free fields**: no discovery, no peer certificate or key (nor CA file, local address
+or `EmptyCN`), and the compactor's mode the member's when the compactor is on. -/
 structure SrvCfgOpts.Ok (c : server.Config) (o : SrvCfgOpts) : Prop where
   noDiscovery : o.discovery.ConfigSpec'.Endpoints'.len = W64 0
   noTLS : EtcdGrove.transport.tlsEmpty o.peerTLS
   mode : c.Retention' ≠ W64 0 → o.compactorMode = c.CompactorMode'
+  /-- (p2-mainlibs, 2026-12-28) no CA file, no local address, `EmptyCN` false either: `NewTimeoutTransport` returns no
+  error at it (`transport.tlsNone`). -/
+  noTLSN : EtcdGrove.transport.tlsNone o.peerTLS
 
 /-- **A server configuration of the member `c`**: `memberCfg`'s, but for the free fields `o`, the initial cluster's map
 `cluster` and the token `token`. -/
@@ -98,6 +101,7 @@ theorem SrvCfgOpts.ofMember_ok (c : server.Config) : (SrvCfgOpts.ofMember c).Ok 
   noDiscovery := discoveryZero_len
   noTLS := ⟨rfl, rfl⟩
   mode := fun h => ite_eq_right h
+  noTLSN := ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 end pure
 

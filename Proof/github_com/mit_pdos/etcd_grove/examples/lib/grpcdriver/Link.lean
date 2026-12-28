@@ -232,7 +232,7 @@ theorem wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt
       (grpc.Server.RegisterService.wp_proof
         (grpc.Server.register.wp_proof grpc.Server.printf.wp_proof
           grpc.Server.wrapUnaryHandler.wp_proof)))
-    _root_.Perennial.net.Listen.wp_proof grpc.Server.Serve.wp_proof
+    _root_.Perennial.net.Listen.wp_proof grpc.Server.Serve.wp_proofSpec
     wp_sEcho wp_sFail wp_sMeta wp_sServerStream wp_sClientStream wp_sBidi
     svc._Driver_Echo_Handler.wp_proof svc._Driver_Fail_Handler.wp_proof
     svc._Driver_Meta_Handler.wp_proof

@@ -195,6 +195,7 @@ theorem etcd_compactHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     iframe
   inext
   iintro %resp %err ⟨Hrd, Hout, #HSe⟩
+  ihave #HSo := srvOutOk_other (pbCompactionResponse (GF := GF)).ty (by not_logged etcdserverpb.CompactionResponse.ty) resp err $$ HSe
   -- (G4′) the outcome with its reasons: the server's error no refusal, the guard's impossible
   ihave #HsrvF : isServerReqM false s E ρ $$ []
   · rw [← hau]; iexact Hsrv
@@ -224,7 +225,7 @@ theorem etcd_compactHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     imodintro
     ihave Hed := handlerErrOut_nil (GF := GF) Ψe
     iapply HΨ
-    iframe HSe Hed
+    iframe HSo Hed
     isplitl [Hlt Hlg Hsr Hrd Hrr]
     · unfold etcdRunSlot; iframe
     isplitl
@@ -261,7 +262,7 @@ theorem etcd_compactHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     imodintro
     ihave Hed := handlerErrOut_butNoSpace (GF := GF) Ψe err $$ HΨe Hns
     iapply HΨ
-    iframe HSe Hed
+    iframe HSo Hed
     isplitl [Hlt Hlg Hsr Hrd Hrr]
     · unfold etcdRunSlot; iframe
     isplitl []
@@ -313,7 +314,8 @@ theorem etcd_compactMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs 
   ihave #HQr : iprop(□ ∀ l : Loc, (pbCompactionRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.CompactionRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.CompactionRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.CompactionRequest.ty, EtcdPb.loggedReq, etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty, etcdserverpb.DeleteRangeRequest.ty,
+      etcdserverpb.TxnRequest.ty]))
   iapply (wp_unaryHandlerOwnNRMd (V := etcdserverpb.CompactionRequest)
     (pkg := pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb) etcdserverpb._KV_Compact_Handler
     etcdserverpb.KVServer.ty etcdserverpb.CompactionRequest.ty etcdserverpb.CompactionResponse.ty

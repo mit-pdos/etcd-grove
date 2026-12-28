@@ -187,13 +187,14 @@ theorem etcd_leaseTTLHandlerOk [HasExt reflectExt] (lp s : Loc) (A : v3rpc.KVAns
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, Hrev, -, Hout, #HSe⟩
+  ihave #HSo := srvOutOk_other (pbLeaseTimeToLiveResponse (GF := GF)).ty (by not_logged etcdserverpb.LeaseTimeToLiveResponse.ty) resp err $$ HSe
   iunfold v3rpc.leaseTTLOut at Hout
   icases Hout with (⟨%Hok, %w, Hw, %Hid, Hh, Hu, ⟨%kbs, %kss, Hkbs, Hkss, -⟩, -⟩ | %Herr)
   · icombine Hw Hh Hu Hkbs Hkss as Hpre
     imod (leaseTTLOut_send resp w cid mid kbs kss) $$ Hpre with ⟨%rv, %t, %ld, #Hs⟩
     imodintro
     iapply HΨ
-    iframe HS Hrev HSe
+    iframe HS Hrev HSo
     iintro -
     iexists (LeaseTTLRespM.mk (HdrM.mk cid mid rv t ld) w.ID' w.TTL' w.GrantedTTL' kss)
     isplitl []
@@ -206,7 +207,7 @@ theorem etcd_leaseTTLHandlerOk [HasExt reflectExt] (lp s : Loc) (A : v3rpc.KVAns
       rw [Hid, ← Hvm]
   · imodintro
     iapply HΨ
-    iframe HS Hrev HSe
+    iframe HS Hrev HSo
     iintro %Hnil
     exact absurd Hnil Herr.2
 
@@ -250,6 +251,7 @@ theorem etcd_leaseLeasesHandlerOk [HasExt reflectExt] (lp s : Loc) (A : v3rpc.KV
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, Hrev, Hout, #HSe⟩
+  ihave #HSo := srvOutOk_other (pbLeaseLeasesResponse (GF := GF)).ty (by not_logged etcdserverpb.LeaseLeasesResponse.ty) resp err $$ HSe
   iunfold v3rpc.leaseLeasesOut at Hout
   icases Hout with (⟨%Hok, %w, Hw, Hres⟩ | %Herr)
   · ihave %Hnn := typedPointsto_not_null $$ Hw
@@ -259,7 +261,7 @@ theorem etcd_leaseLeasesHandlerOk [HasExt reflectExt] (lp s : Loc) (A : v3rpc.KV
     imod (leaseLeasesOut_send resp w _ cid mid ids Huf) $$ Hpre with ⟨%rv, %t, %ld, #Hs⟩
     imodintro
     iapply HΨ
-    iframe HS Hrev HSe
+    iframe HS Hrev HSo
     iintro -
     iexists (LeaseLeasesRespM.mk (HdrM.mk cid mid rv t ld) ids)
     isplitl []
@@ -270,7 +272,7 @@ theorem etcd_leaseLeasesHandlerOk [HasExt reflectExt] (lp s : Loc) (A : v3rpc.KV
       ipureintro; exact Hnd
   · imodintro
     iapply HΨ
-    iframe HS Hrev HSe
+    iframe HS Hrev HSo
     iintro %Hnil
     exact absurd Hnil Herr.2.1
 
@@ -279,13 +281,15 @@ theorem leaseTTLReq_learnerOk (l : Loc) :
     ⊢ v3rpc.learnerReqOk (GF := GF)
       (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseTimeToLiveRequest.ty) #l) :=
   v3rpc.learnerReqOk_ptr _ l (by
-    simp [etcdserverpb.LeaseTimeToLiveRequest.ty, etcdserverpb.RangeRequest.ty])
+    simp [etcdserverpb.LeaseTimeToLiveRequest.ty, EtcdPb.loggedReq, etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty, etcdserverpb.DeleteRangeRequest.ty,
+      etcdserverpb.TxnRequest.ty])
 
 theorem leaseLeasesReq_learnerOk (l : Loc) :
     ⊢ v3rpc.learnerReqOk (GF := GF)
       (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseLeasesRequest.ty) #l) :=
   v3rpc.learnerReqOk_ptr _ l (by
-    simp [etcdserverpb.LeaseLeasesRequest.ty, etcdserverpb.RangeRequest.ty])
+    simp [etcdserverpb.LeaseLeasesRequest.ty, EtcdPb.loggedReq, etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty, etcdserverpb.DeleteRangeRequest.ty,
+      etcdserverpb.TxnRequest.ty])
 
 /-- **etcd's `LeaseTimeToLive`, as grpc runs it, at a metadata-indexed spec** (auth-lease S4; as
 `etcd_leaseRevokeMethodOkMd`). -/
@@ -545,6 +549,7 @@ theorem etcdLeaseTTLHandlerOkMd [HasExt reflectExt] (lp s : Loc) (A : v3rpc.KVAn
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, Hrev, -, Hout, #HSe⟩
+  ihave #HSo := srvOutOk_other (pbLeaseTimeToLiveResponse (GF := GF)).ty (by not_logged etcdserverpb.LeaseTimeToLiveResponse.ty) resp err $$ HSe
   iunfold v3rpc.leaseTTLOut at Hout
   icases Hout with (⟨%Hok, %w, Hw, %Hid, Hh, Hu, ⟨%kbs, %kss, Hkbs, Hkss, Hkv⟩, #Hauth, #Hchk, Harm⟩ | %Herr)
   · ihave #Hf : □ (leaseTTLRow s γl -∗
@@ -559,7 +564,7 @@ theorem etcdLeaseTTLHandlerOkMd [HasExt reflectExt] (lp s : Loc) (A : v3rpc.KVAn
     imod (leaseTTLOut_send resp w cid mid kbs kss) $$ Hpre with ⟨%rv, %t, %ld, #Hs⟩
     imodintro
     iapply HΨ
-    iframe HS Hrev HSe
+    iframe HS Hrev HSo
     isplitl
     · iintro -
       iexists (LeaseTTLRespM.mk (HdrM.mk cid mid rv t ld) w.ID' w.TTL' w.GrantedTTL' kss)
@@ -579,7 +584,7 @@ theorem etcdLeaseTTLHandlerOkMd [HasExt reflectExt] (lp s : Loc) (A : v3rpc.KVAn
     · iapply (handlerErrOut_allSrv _ err) $$ HΨe HSe
   · imodintro
     iapply HΨ
-    iframe HS Hrev HSe
+    iframe HS Hrev HSo
     isplitl
     · iintro %Hnil
       exact absurd Hnil Herr.2
@@ -608,6 +613,7 @@ theorem etcdLeaseLeasesHandlerOkMd [HasExt reflectExt] (lp s : Loc) (A : v3rpc.K
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, Hrev, Hout, #HSe⟩
+  ihave #HSo := srvOutOk_other (pbLeaseLeasesResponse (GF := GF)).ty (by not_logged etcdserverpb.LeaseLeasesResponse.ty) resp err $$ HSe
   iunfold v3rpc.leaseLeasesOut at Hout
   icases Hout with (⟨%Hok, %w, Hw, %i, %ids, %Hmi, #Hids, Hh, Hl, #Hchk, %Huf⟩ | %Herr)
   · ihave %Hnn := typedPointsto_not_null $$ Hw
@@ -616,7 +622,7 @@ theorem etcdLeaseLeasesHandlerOkMd [HasExt reflectExt] (lp s : Loc) (A : v3rpc.K
     imod (leaseLeasesOut_send resp w _ cid mid ids Huf) $$ Hpre with ⟨%rv, %t, %ld, #Hs⟩
     imodintro
     iapply HΨ
-    iframe HS Hrev HSe
+    iframe HS Hrev HSo
     isplitl
     · iintro -
       iexists (LeaseLeasesRespM.mk (HdrM.mk cid mid rv t ld) ids)
@@ -632,7 +638,7 @@ theorem etcdLeaseLeasesHandlerOkMd [HasExt reflectExt] (lp s : Loc) (A : v3rpc.K
     · iapply (handlerErrOut_allSrv _ err) $$ HΨe HSe
   · imodintro
     iapply HΨ
-    iframe HS Hrev HSe
+    iframe HS Hrev HSo
     isplitl
     · iintro %Hnil
       exact absurd Hnil Herr.2.1

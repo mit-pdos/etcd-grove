@@ -88,7 +88,8 @@ theorem esp_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
     iexact Hcase
   isplitr
   · iapply handlerErrOut_nil
-  · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+  · iapply (srvOutOk_other (pbRecorderResponseT (GF := GF)).toProtoMsg.ty (by not_logged raxos.replica.src.RecorderResponse.ty) _ _)
+    iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
 
 /-- **`GRPCConnection.FetchBatches` meets `/Consensus/FetchBatches`' spec** (any resource `S`). -/
 theorem fetch_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
@@ -126,7 +127,8 @@ theorem fetch_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
     ipureintro; exact Hfit
   isplitr
   · iapply handlerErrOut_nil
-  · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+  · iapply (srvOutOk_other (pbDecideResponseT (GF := GF)).toProtoMsg.ty (by not_logged raxos.replica.src.DecideResponse.ty) _ _)
+    iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
 
 /-- **`GRPCConnection.InformDecision` meets `/Consensus/InformDecision`'s spec** (any resource
 `S`). -/
@@ -160,7 +162,8 @@ theorem inform_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
     iexact HΦ
   isplitr
   · iapply handlerErrOut_nil
-  · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+  · iapply (srvOutOk_other (pbEmptyT (GF := GF)).toProtoMsg.ty (by not_logged raxos.replica.src.Empty.ty) _ _)
+    iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
 
 /-- **Every reply `Consensus`' table lets a handler send fits** (`grpcRepliesBounded`, what `Serve`'s
 token asks: plan §8 F8): the registered reply models' `send` carry the size (the interface laws

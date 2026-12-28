@@ -73,7 +73,7 @@ abbrev imgRestartPreH.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
 
 /-- `imgRestartPreH.law` at one machine `L`, with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`;
 p2-su-err), for any URLs, initial cluster and token in the configuration (`restartCfgOk`, p2-su-mlaw). -/
-abbrev imgRestartPreH.lawErr (Er : GoInterface → IProp etcdDistGF) (L : GooseLocalGS etcdDistGF) (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
+abbrev imgRestartPreH.lawErr (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (Er : GoInterface → IProp etcdDistGF) (L : GooseLocalGS etcdDistGF) (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (c : ClusterNames) (d : Deployment) (i : Nat)
     (tickets : ApplyNames → GName → RestartSeams etcdDistGF)
     (Inst : ApplyNames → GName → SelInstG (GF := etcdDistGF)) (lm : lease.Mode) : Prop :=
@@ -86,7 +86,7 @@ abbrev imgRestartPreH.lawErr (Er : GoInterface → IProp etcdDistGF) (L : GooseL
     (↑walStoreRN : CoPset) ⊆ E → (↑idClusterN : CoPset) ⊆ E →
     idPfxOk (idPfxOf (W16 (uint.Z (memberIdD d i)))) →
     R.cfgOk cfg →
-    restartCfgOk cfg →
+    restartCfgOk cfg → T cfg.PeerTLSInfo' →
     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       etcdstart.clusterFacts c.γ c.γk c.issued c.cnt c.wn c.fs c.gen ∗ codeImg R L (.image x) ⊢
     |={E}=> ∃ (γw γd γf : GName) (r : GName) (ρo : ReqNames) (Rf : IProp etcdDistGF),
@@ -115,12 +115,12 @@ variable [π : NetProtoGS]
 
 set_option maxHeartbeats 3200000 in
 /-- `restart_linkedPreH_lx` for any predicate of the error (p2-su-err). -/
-theorem restart_linkedPreH_lxErr (Ew : GoInterface → IProp etcdDistGF) [hPE : ∀ e, Persistent (Ew e)] (Er : GoInterface → IProp etcdDistGF) (L : GooseLocalGS etcdDistGF)
+theorem restart_linkedPreH_lxErr (Ew : GoInterface → IProp etcdDistGF) [hPE : ∀ e, Persistent (Ew e)] (Er : GoInterface → IProp etcdDistGF) (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (L : GooseLocalGS etcdDistGF)
     [hA : ErrAny (hG := ⟨G, atCtx L⟩) Er] (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
     (hlx : leaseModeOk d lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (hso : storage.snapOpensOk)
-    (hC : ∀ r : GName, letI : MemStorReg etcdDistGF := ⟨r⟩; walkR.calleesErr Ew Er (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hC : ∀ r : GName, letI : MemStorReg etcdDistGF := ⟨r⟩; walkR.calleesErr T Ew Er (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hFin : finalizePreHSpecErr Er (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hT : fileutil.TouchDirAll.specErr Ew (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hWrite : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
@@ -128,12 +128,12 @@ theorem restart_linkedPreH_lxErr (Ew : GoInterface → IProp etcdDistGF) [hPE : 
     (hVSE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS etcdDistGF] [go.BasicIntoValInj],
       wal.ValidSnapshotEntries.specErr Er (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) walSrvMr)
     (hVal : schema.Validate.specErr Er (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
-    imgRestartPreH.lawErr Er L (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i
+    imgRestartPreH.lawErr T Er L (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i
       (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw) (memberRestartInst c d bl i) lm := by
   intro x cfg E hL ht
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro hW hI hpok hc hcfg
+  intro hW hI hpok hc hcfg HT
   haveI : ∀ γw γd, Persistent (memberReceipt (member c d bl i (pinInputs a)) L γw γd) := fun _ _ => by
     unfold memberReceipt memberInvU snapAvailR; infer_instance
   have hLat : atCtx L = L := by
@@ -194,7 +194,7 @@ theorem restart_linkedPreH_lxErr (Ew : GoInterface → IProp etcdDistGF) [hPE : 
     simp only [KSwalk, DMs, seamDM, restartDMB, restartDMBSel, hLb]
     rfl
   have hCU := walCatchUpCUG_linked R W Cw WOc cfg γ (restart_catch_laws c d bl i L cfg (pinInputs a))
-  ihave Hboot := restartWalk_deploymentPreHErr Ew Er R W DMs WOc CU catchUpRelR c d bl i Hd hs cfg r ρ γw γd γf hcfg hpok
+  ihave Hboot := restartWalk_deploymentPreHErr Ew Er T R W DMs WOc CU catchUpRelR c d bl i Hd hs cfg r ρ γw γd γf hcfg HT hpok
     PrR QoR (seamQs d i) SdR HnR L hL ht (iprop(True))
     (hC r) hFin (memberSelectedRestartQdDf c d bl i a L) hH hCU
     $$ [$Hpkg $Hrf]
@@ -249,7 +249,7 @@ theorem restart_linkedPreH_lx (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed)
     imgRestartPreH.law (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i
       (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw) (memberRestartInst c d bl i) lm := by
   intro L x cfg U E hL ht hW hI hpok hc hcfg
-  have h := restart_linkedPreH_lxErr c d bl i (fmtErrorOk (hG := ⟨G, atCtx L⟩)) errNe L a Hd hs hlx hprefix hb hso
+  have h := restart_linkedPreH_lxErr c d bl i (fmtErrorOk (hG := ⟨G, atCtx L⟩)) errNe (fun _ => True) L a Hd hs hlx hprefix hb hso
     (fun r => by
       letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       letI : MemStorReg etcdDistGF := ⟨r⟩
@@ -259,7 +259,7 @@ theorem restart_linkedPreH_lx (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed)
     (by intros; exact walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable (hG := ⟨G, atCtx L⟩))
     (by intros; exact wal.ValidSnapshotEntries.specErr_errNe (hG := ⟨G, atCtx L⟩) (srvWalVSE_linked (hG := ⟨G, atCtx L⟩)))
     (schema.Validate.specErr_errNe (hG := ⟨G, atCtx L⟩) (schema.wp_Validate (hG := ⟨G, atCtx L⟩)))
-    x cfg E hL ht hW hI hpok hc hcfg.ok
+    x cfg E hL ht hW hI hpok hc hcfg.ok trivial
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   refine h.trans (BIFUpdate.mono ?_)

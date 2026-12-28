@@ -171,23 +171,29 @@ theorem moveLeaderHandler_of_registered [ErrorStringLeaf]
     · subst err
       ihave #Hsafe := go_etcd_io.etcd.cache.v3.srvErrOk_nil (GF := GF)
       ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
+      ihave #HSo := srvOutOk_other (pbMoveLeaderResponse (GF := GF)).ty
+        (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty) resp _ $$ Hsafe
       iapply HR
       unfold mlSlot mlPin
-      iframe HRd Hl HD Herr Hsafe
+      iframe HRd Hl HD Herr HSo
       iintro -; simp only [pbMoveLeaderResponse]
       iexists c
       iframe Hc
       have hel : (∀ a : MoveLeaderRespC, Φ a) ⊢ Φ c := forall_elim c
       iapply hel $$ Hpost
     · ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
+      ihave #HSo := srvOutOk_other (pbMoveLeaderResponse (GF := GF)).ty
+        (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty) resp _ $$ Hsafe
       iapply HR
       unfold mlSlot mlPin
-      iframe HRd Hl HD Herr Hsafe
+      iframe HRd Hl HD Herr HSo
       iintro %h; exact (he.2 h).elim
   · ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
+    ihave #HSo := srvOutOk_other (pbMoveLeaderResponse (GF := GF)).ty
+      (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty) resp _ $$ Hsafe
     iapply HR
     unfold mlSlot
-    iframe Hpin HD Herr Hsafe
+    iframe Hpin HD Herr HSo
     iintro %h; exact (he.2 h).elim
 
 end Perennial.EtcdGrove.CorruptionCheck
