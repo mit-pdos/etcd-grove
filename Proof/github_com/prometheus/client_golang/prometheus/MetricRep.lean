@@ -56,6 +56,14 @@ abbrev selfRef (S : Type) (l : Loc) : Loc :=
 /-- `&m.desc` of a metric of struct type `S` at `l` -/
 abbrev descRef (S : Type) (l : Loc) : Loc := structFieldRef S go!"desc" l
 
+/-- `&h.f` of a `*histogram` -/
+abbrev histRef (f : GoString) (l : Loc) : Loc :=
+  structFieldRef github_com.prometheus.client_golang.prometheus.histogram f l
+
+/-- `&hc.f` of a `*histogramCounts` -/
+abbrev histCountsRef (f : GoString) (c : Loc) : Loc :=
+  structFieldRef github_com.prometheus.client_golang.prometheus.histogramCounts f c
+
 end fields
 
 section preds
@@ -123,24 +131,45 @@ def isGaugeNamed (g : GoInterfaceOk) (n : GoString) : IProp GF :=
     selfRep github_com.prometheus.client_golang.prometheus.gauge
       github_com.prometheus.client_golang.prometheus.gauge.ty l n)
 
-/-- **A histogram the package built** (sealed, pure): what `histogram.Observe` needs of its receiver,
-which the constructors (`NewHistogram`, `HistogramVec.WithLabelValues`) give and its trust-boundary
-axiom takes (`ImplOk.lean`). Its witnesses read it as its shared interpretation `histogramOk.interp` (`ImplOkWitness.lean`, #94 G-6). Go: a `*histogram` from `newHistogram`,
-whose `upperBounds` are sorted and `counts` have `len(upperBounds)+1` buckets (#94 N1, 2026-12-15,
-coordinator-E 7742767198). -/
-opaque histogramOk (l : Loc) : Prop
+/-- **One of a histogram's two sets of counts** (persistent; `histogram.go`'s `histogramCounts`): the
+header of its `buckets` slice is read-only, and each bucket, `sumBits` and `count` is a cell in an
+invariant, holding any value: every access to them is atomic (`histogramCounts.observe`, and `Write`'s
+`addAndResetCounts`, which adds the cold counts to the hot ones and resets them). -/
+def histCountsOk (c : Loc) : IProp GF :=
+  iprop(∃ b : GoSlice, histCountsRef go!"buckets" c ↦□ b ∗
+    □ (∀ i : Int, ⌜0 ≤ i ∧ i < sint.Z b.len⌝ → inv metricN (∃ n : w64, sliceIndexRef w64 i b ↦ n)) ∗
+    inv metricN (∃ n : w64, histCountsRef go!"sumBits" c ↦ n) ∗
+    inv metricN (∃ n : w64, histCountsRef go!"count" c ↦ n))
+
+/-- **A histogram the package built** (persistent; #102, 2026-12-28: until then an opaque `Prop`), what
+`Observe` reads and writes of its receiver (client_golang v1.24.1, `histogram.go`, `newHistogram`), for
+one without native buckets (`HistogramOpts.NativeHistogramBucketFactor` zero, `histOpts`): the upper
+bounds `bs`, read-only, fewer than 35 (from 35 on `findBucket` calls `sort.SearchFloat64s`, which
+Perennial does not translate); `nativeHistogramSchema` is `math.MinInt32` ("no sparse buckets"),
+read-only; the counter of observations `countAndHotIdx`, whose top bit selects the hot counts, in an
+invariant (`Observe` adds 1, `Write` adds `1 << 63` to swap the two, both atomically), and both counts,
+their pointers read-only (`histCountsOk`). It does not say how many buckets the counts have (`Observe`
+checks the index), nor anything of the exemplars (which a nil exemplar does not touch) or of the fields
+only `Write` uses. -/
+def histogramOk (l : Loc) : IProp GF :=
+  iprop(∃ (sl : GoSlice) (bs : List w64),
+    histRef go!"upperBounds" l ↦□ sl ∗ sl ↦*□ bs ∗ ⌜bs.length < 35⌝ ∗
+    histRef go!"nativeHistogramSchema" l ↦□ W32 (-2147483648) ∗
+    inv metricN (∃ n : w64, histRef go!"countAndHotIdx" l ↦ n) ∗
+    □ (∀ i : Int, ⌜0 ≤ i ∧ i < 2⌝ → ∃ c : Loc,
+      arrayIndexRef Loc i (histRef go!"counts" l) ↦□ c ∗ histCountsOk c))
 
 /-- **A histogram the package built** (`HistogramVec.WithLabelValues`'s result, an `Observer`). -/
 def isVecHist (h : GoInterfaceOk) : IProp GF :=
   iprop(∃ l : Loc, ⌜h =
-      ⟨go.GoType.PointerType github_com.prometheus.client_golang.prometheus.histogram.ty, #l⟩ ∧
-    histogramOk l⌝)
+      ⟨go.GoType.PointerType github_com.prometheus.client_golang.prometheus.histogram.ty, #l⟩⌝ ∗
+    histogramOk l)
 
 /-- **A histogram named `n`** (`NewHistogram`'s result). -/
 def isHist (h : GoInterfaceOk) (n : GoString) : IProp GF :=
   iprop(∃ l : Loc, ⌜h =
-      ⟨go.GoType.PointerType github_com.prometheus.client_golang.prometheus.histogram.ty, #l⟩ ∧
-    histogramOk l⌝ ∗
+      ⟨go.GoType.PointerType github_com.prometheus.client_golang.prometheus.histogram.ty, #l⟩⌝ ∗
+    histogramOk l ∗
     selfRep github_com.prometheus.client_golang.prometheus.histogram
       github_com.prometheus.client_golang.prometheus.histogram.ty l n)
 
@@ -186,6 +215,10 @@ instance isVecCounter_persistent (c : GoInterfaceOk) : Persistent (isVecCounter 
 instance isGaugeNamed_persistent (g : GoInterfaceOk) (n : GoString) :
     Persistent (isGaugeNamed (GF := GF) g n) := by
   unfold isGaugeNamed; infer_instance
+instance histCountsOk_persistent (c : Loc) : Persistent (histCountsOk (GF := GF) c) := by
+  unfold histCountsOk; infer_instance
+instance histogramOk_persistent (l : Loc) : Persistent (histogramOk (GF := GF) l) := by
+  unfold histogramOk; infer_instance
 instance isVecHist_persistent (h : GoInterfaceOk) : Persistent (isVecHist (GF := GF) h) := by
   unfold isVecHist; infer_instance
 instance isHist_persistent (h : GoInterfaceOk) (n : GoString) :

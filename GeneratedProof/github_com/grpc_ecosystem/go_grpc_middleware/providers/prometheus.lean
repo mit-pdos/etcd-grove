@@ -3,9 +3,13 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus
+public import Perennial.GeneratedProof.context
+public import GeneratedProof.github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors
 public import GeneratedProof.github_com.prometheus.client_golang.prometheus
 public import GeneratedProof.google_golang_org.grpc
 public import GeneratedProof.google_golang_org.grpc.reflection
+public import GeneratedProof.google_golang_org.grpc.status
+public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus
 
@@ -253,44 +257,6 @@ noncomputable instance clientMetricsConfig_access_store_clientStreamSendHistogra
 end def_
 end clientMetricsConfig
 
-namespace exemplarFromCtxFn
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.Assumptions]
-
-noncomputable instance exemplarFromCtxFn_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.exemplarFromCtxFn :=
-  sorry -- axiomatized type
-
-noncomputable instance exemplarFromCtxFn_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.exemplarFromCtxFn github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.exemplarFromCtxFn.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end exemplarFromCtxFn
-
-namespace labelsFromCtxFn
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.Assumptions]
-
-noncomputable instance labelsFromCtxFn_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.labelsFromCtxFn :=
-  sorry -- axiomatized type
-
-noncomputable instance labelsFromCtxFn_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.labelsFromCtxFn github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.labelsFromCtxFn.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end labelsFromCtxFn
-
 namespace config
 section def_
 
@@ -357,12 +323,152 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.Assumptions]
 
 noncomputable instance reporter_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter where
+  typedPointstoDef l v dq := iprop(
+    "clientMetrics" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"clientMetrics" l) v.clientMetrics' dq ∗
+    "serverMetrics" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"serverMetrics" l) v.serverMetrics' dq ∗
+    "typ" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"typ" l) v.typ' dq ∗
+    "service" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"service" l) v.service' dq ∗
+    "method" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"method" l) v.method' dq ∗
+    "kind" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"kind" l) v.kind' dq ∗
+    "exemplar" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"exemplar" l) v.exemplar' dq ∗
+    "contextLabels" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"contextLabels" l) v.contextLabels' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance reporter_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance reporter_access_load_clientMetrics (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"clientMetrics" l) v.clientMetrics' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"clientMetrics" l) v.clientMetrics' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance reporter_access_store_clientMetrics (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (clientMetrics' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"clientMetrics" l) v.clientMetrics' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"clientMetrics" l) clientMetrics' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with clientMetrics' := clientMetrics' } : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance reporter_access_load_serverMetrics (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"serverMetrics" l) v.serverMetrics' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"serverMetrics" l) v.serverMetrics' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance reporter_access_store_serverMetrics (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (serverMetrics' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"serverMetrics" l) v.serverMetrics' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"serverMetrics" l) serverMetrics' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with serverMetrics' := serverMetrics' } : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance reporter_access_load_typ (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"typ" l) v.typ' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"typ" l) v.typ' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance reporter_access_store_typ (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (typ' : _root_.Perennial.github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.GRPCType) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"typ" l) v.typ' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"typ" l) typ' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with typ' := typ' } : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance reporter_access_load_service (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"service" l) v.service' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"service" l) v.service' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance reporter_access_store_service (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (service' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"service" l) v.service' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"service" l) service' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with service' := service' } : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance reporter_access_load_method (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"method" l) v.method' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"method" l) v.method' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance reporter_access_store_method (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (method' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"method" l) v.method' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"method" l) method' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with method' := method' } : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance reporter_access_load_kind (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"kind" l) v.kind' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"kind" l) v.kind' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance reporter_access_store_kind (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (kind' : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.Kind) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"kind" l) v.kind' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"kind" l) kind' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with kind' := kind' } : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance reporter_access_load_exemplar (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"exemplar" l) v.exemplar' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"exemplar" l) v.exemplar' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance reporter_access_store_exemplar (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (exemplar' : _root_.Perennial.github_com.prometheus.client_golang.prometheus.Labels) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"exemplar" l) v.exemplar' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"exemplar" l) exemplar' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with exemplar' := exemplar' } : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance reporter_access_load_contextLabels (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"contextLabels" l) v.contextLabels' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"contextLabels" l) v.contextLabels' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance reporter_access_store_contextLabels (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (contextLabels' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"contextLabels" l) v.contextLabels' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter go!"contextLabels" l) contextLabels' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with contextLabels' := contextLabels' } : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.reporter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end reporter

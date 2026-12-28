@@ -201,9 +201,6 @@ opaque GaugeVec.With.impl [GooseExts] [GoGlobalContext] : val
 /-- client_golang v1.24.1 `histogram.go:1263` `(*HistogramVec).WithLabelValues(lvs...)`: the vector's `*histogram` for the values, as an `Observer`. Not translated: see the file header of `ImplOk.lean`. -/
 opaque HistogramVec.WithLabelValues.impl [GooseExts] [GoGlobalContext] : val
 
-/-- client_golang v1.24.1 `histogram.go:770` `(*histogram).Observe(v)`: `h.observe(v, h.findBucket(v))`. Not translated: see the file header of `ImplOk.lean`. -/
-opaque histogram.Observe.impl [GooseExts] [GoGlobalContext] : val
-
 end
 
 end github_com.prometheus.client_golang.prometheus

@@ -1469,9 +1469,15 @@ PROM_CTORS = [f'Proof.github_com.prometheus.client_golang.prometheus.{f}'
               for f in ['NewCounter', 'NewGauge', 'NewHistogram', 'ExponentialBuckets',
                         # (prove-ps2-metrics, 2026-11-22) `NewGauge` returns `isGauge`; the methods'
                         # triples come from their proofs, through these laws
-                        'MetricLaws', 'gauge__Set', 'gauge__Add', 'gauge__Inc', 'gauge__Dec']]
+                        'MetricLaws', 'gauge__Set', 'gauge__Add', 'gauge__Inc', 'gauge__Dec',
+                        'histogram__Observe', 'histogram__findBucket', 'histogram__observe',
+                        'histogramCounts__observe', 'atomicAddFloat']]
 
 _PM = 'EtcdGrove.prometheus'
+# (#102, 2026-12-28) `histogram.Observe` over its real body, linked: what `NewHistogram`'s and
+# `HistogramVec.WithLabelValues`' proofs take
+HIST_OBSERVE = (f'({_PM}.histogram.Observe.wp_proof {_PM}.histogram.findBucket.wp_proof '
+                f'({_PM}.histogram.observe.wp_proof ({_PM}.histogramCounts.observe.wp_proof {_PM}.atomicAddFloat.wp_proof)))')
 def gauge_rep(c, h):
     """After `NewGauge` (`#R<h> : isGauge <c>`): `#C<h> : metric.gaugeSpec <c>` and
     `#D<h> : metric.gaugeSetSpec <c>`, from the methods' proofs (prove-ps2-metrics, 2026-11-22)."""
@@ -1497,8 +1503,8 @@ def metric_steps(x, kind, keep_ty=False):
     assert kind == 'hist'
     return [f'wp_apply {P}.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %b{x} B{x}',
             'try wp_auto',
-            f'wp_apply {P}.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) ({P}.expBuckets_ok (by decide))'
-            f' (by decide) $$ B{x} as %c{x} ⟨#C{x}, -, {f"%T{x}" if keep_ty else "-"}⟩',
+            f'wp_apply {P}.NewHistogram.wp_proof {HIST_OBSERVE} _ _ _ _ _ _ _ _ (by rfl) ({P}.expBuckets_ok (by decide))'
+            f' (by decide) $$ [$B{x}] as %c{x} ⟨#C{x}, -, {f"%T{x}" if keep_ty else "-"}⟩',
             'try wp_auto']
 
 # (prove-initmisc, 2026-11-20) the `NewGaugeFunc` gauges (mvcc's, auth's)
@@ -2748,12 +2754,15 @@ over Perennial's translation since 2026-11-20).''',
 PROM_VEC_CTORS = [f'Proof.github_com.prometheus.client_golang.prometheus.{f}'
                   for f in ['NewCounterVec', 'NewGaugeVec', 'NewHistogramVec', 'ExponentialBuckets',
                             'VecOk', 'CounterVec__WithLabelValues', 'GaugeVec__WithLabelValues',
-                            'GaugeVec__With', 'HistogramVec__WithLabelValues']]
+                            'GaugeVec__With', 'HistogramVec__WithLabelValues', 'counter__Inc', 'counter__Add',
+                            'histogram__Observe', 'histogram__findBucket', 'histogram__observe',
+                            'histogramCounts__observe', 'atomicAddFloat']]
 # (#94 interp9) per kind: the vector's fact (`VecOk.lean`) and the methods' proved specs its law takes
-VEC_OK = {'Counter': ('counterVecOk', 'EtcdGrove.prometheus.CounterVec.WithLabelValues.wp_proof'),
+VEC_OK = {'Counter': ('counterVecOk', '(EtcdGrove.prometheus.CounterVec.WithLabelValues.wp_proof '
+                                      'EtcdGrove.prometheus.counter.Inc.wp_proof EtcdGrove.prometheus.counter.Add.wp_proof)'),
           'Gauge': ('gaugeVecOk', 'EtcdGrove.prometheus.GaugeVec.WithLabelValues.wp_proof '
                                   'EtcdGrove.prometheus.GaugeVec.With.wp_proof'),
-          'Histogram': ('histVecOk', 'EtcdGrove.prometheus.HistogramVec.WithLabelValues.wp_proof')}
+          'Histogram': ('histVecOk', f'(EtcdGrove.prometheus.HistogramVec.WithLabelValues.wp_proof {HIST_OBSERVE})')}
 
 def vec_steps(x, kind, labels):
     P = 'EtcdGrove.prometheus'
@@ -7375,8 +7384,16 @@ among `opaqueInitsOk`, and `init.«0»` was the trust-boundary axiom `initFuncsO
     imports=['Proof.github_com.prometheus.client_golang.prometheus.Seed'],
     vars=[PROMREG_VAR],
     table_vars=[PROMREG_VAR],
-    alloc_types={'defaultRegistry': 'Loc', 'DefaultRegisterer': 'GoInterface', 'DefaultGatherer': 'GoInterface'},
-    before={'defaultRegistry': [
+    alloc_types={'defaultRegistry': 'Loc', 'DefaultRegisterer': 'GoInterface', 'DefaultGatherer': 'GoInterface',
+                 'DefBuckets': 'GoSlice', 'nativeHistogramBounds': 'GoSlice'},
+    before={'nativeHistogramBounds': [
+        'try wp_auto',
+        'repeat (wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %_ ⟨-, -⟩; try wp_auto)'],
+        'DefBuckets': [
+        'try wp_auto',
+        'wp_apply (wp_slice_literal (l := github_com.prometheus.client_golang.prometheus.defBuckets)); isplitr; (· ipureintro; rfl); iintro %sDefBuckets ⟨SDefBuckets, -⟩',
+        'try wp_auto'],
+        'defaultRegistry': [
         'try wp_auto',
         'wp_func_call', 'wp_call', 'try wp_auto',
         'wp_apply (wp_map_make1 (K := w64) (V := GoInterface) go.uint64 github_com.prometheus.client_golang.prometheus.Collector.ty) as %mC HmC',
@@ -7410,6 +7427,11 @@ among `opaqueInitsOk`, and `init.«0»` was the trust-boundary axiom `initFuncsO
             ' (EtcdGrove.prometheus.PromRegGS.γ (GF := GF)) : IProp GF) $$ []',
             '· iunfold github_com.prometheus.client_golang.prometheus.promInit',
             '  iexists _',
+            '  iframe #',
+            'ipersist HDefBuckets', 'ipersist SDefBuckets',
+            'ihave #Hbuckets : (github_com.prometheus.client_golang.prometheus.defBucketsOk : IProp GF) $$ []',
+            '· iunfold github_com.prometheus.client_golang.prometheus.defBucketsOk',
+            '  iexists sDefBuckets',
             '  iframe #',
             'iframe Hown', 'imodintro', 'isplitr', '· ipureintro', '  exact isPanic_intoVal _',
             'is_pkg_init_finish'],

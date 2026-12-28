@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Code.fmt
+public import Perennial.Code.strings
 public import Code.google_golang_org.grpc
 public import Perennial.Code.context
 public import Perennial.Code.time
@@ -75,13 +76,17 @@ noncomputable def monitoredServerStream.ty [GooseExts] [GoGlobalContext] : go.Go
 
 attribute [irreducible] monitoredServerStream.ty
 
-opaque Unary [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Unary [GooseExts] [GoGlobalContext] : val :=
+  #(go!"unary")
 
-opaque ClientStream [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def ClientStream [GooseExts] [GoGlobalContext] : val :=
+  #(go!"client_stream")
 
-opaque ServerStream [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def ServerStream [GooseExts] [GoGlobalContext] : val :=
+  #(go!"server_stream")
 
-opaque BidiStream [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def BidiStream [GooseExts] [GoGlobalContext] : val :=
+  #(go!"bidi_stream")
 
 noncomputable def AllCodes [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors.AllCodes"
@@ -116,13 +121,413 @@ noncomputable def UnaryServerInterceptor [GooseExts] [GoGlobalContext] : GoStrin
 noncomputable def StreamServerInterceptor [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors.StreamServerInterceptor"
 
+/-- go: callmeta.go:13:6 -/
+noncomputable def splitFullMethodName.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "fullMethod"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "fullMethod" (App (Val (GoInstruction (GoAlloc go.string))) (Var "fullMethod"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "fullMethod"))
+  (Let "$a1" (Val #(go!"/"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.TrimPrefix []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(go!"unknown"))
+  (Let "$r1" (Val #(go!"unknown"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "fullMethod"))
+  (Let "$a1" (Val #(go!"/"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.Index' []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 0)))))
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "fullMethod"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
+  (Let "$r1" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "fullMethod"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1))))) (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$s")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "fullMethod") (Var "$r0"))))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.string))) (Var "$res1")))))))
+
+/-- go: callmeta.go:38:6 -/
+noncomputable def NewServerCallMeta.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "fullMethod"
+  (Lam "streamInfo"
+  (Lam "reqOrNil"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc CallMeta.ty))) (App (Val (GoInstruction (GoZeroVal CallMeta.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "reqOrNil" (App (Val (GoInstruction (GoAlloc go.any))) (Var "reqOrNil"))
+  (Let "streamInfo" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty)))) (Var "streamInfo"))
+  (Let "fullMethod" (App (Val (GoInstruction (GoAlloc go.string))) (Var "fullMethod"))
+  (Let "$r0" (Let "$v0" (Val #false)
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.any))) (Var "reqOrNil"))
+  (Let "$v2" (Val Unary)
+  (App (Val (GoInstruction (CompositeLiteral CallMeta.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"IsClient")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"ReqOrNil")) (ElementExpression go.any (Var "$v1"))), (KeyedElement (some (KeyField go!"Typ")) (ElementExpression GRPCType.ty (Var "$v2")))])))))
+  (Let "c" (App (Val (GoInstruction (GoAlloc CallMeta.ty))) (App (Val (GoInstruction (GoZeroVal CallMeta.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef CallMeta.ty go!"Service"))) (Var "c"))
+  (Let "$l1" (App (Val (GoInstruction (StructFieldRef CallMeta.ty go!"Method"))) (Var "c"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "fullMethod"))
+  (App (App (Val (GoInstruction (FuncResolve splitFullMethodName []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad CallMeta.ty))) (Var "c"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore CallMeta.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$l1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$l0") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty)))) (Var "streamInfo")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty)))) (Var "streamInfo"))
+  (App (App (Val (GoInstruction (FuncResolve serverStreamType []))) (Val #())) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore GRPCType.ty))) (Pair (App (Val (GoInstruction (StructFieldRef CallMeta.ty go!"Typ"))) (Var "c")) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore CallMeta.ty))) (Pair (Var "c") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad CallMeta.ty))) (Var "$res0")))))))
+
+/-- go: callmeta.go:60:6 -/
+noncomputable def serverStreamType.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "info"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc GRPCType.ty))) (App (Val (GoInstruction (GoZeroVal GRPCType.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "info" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty)))) (Var "info"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val BidiStream)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore GRPCType.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty go!"IsClientStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty)))) (Var "info")))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty go!"IsServerStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty)))) (Var "info"))))) (Val #false))
+  (Let "$r0" (Val ClientStream)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore GRPCType.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty go!"IsClientStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty)))) (Var "info"))))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty go!"IsServerStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty)))) (Var "info")))) (Val #false))
+  (Let "$r0" (Val ServerStream)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore GRPCType.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad GRPCType.ty))) (Var "$res0")))))
+
+/-- go: reporter.go:67:6 -/
+noncomputable def newReport.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "callMeta"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc report.ty))) (App (Val (GoInstruction (GoZeroVal report.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "callMeta" (App (Val (GoInstruction (GoAlloc CallMeta.ty))) (Var "callMeta"))
+  (Let "$r0" (Let "$v0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad CallMeta.ty))) (Var "callMeta"))
+  (App (Val (GoInstruction (CompositeLiteral report.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"startTime")) (ElementExpression _root_.Perennial.time.Time.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"callMeta")) (ElementExpression CallMeta.ty (Var "$v1")))]))))
+  (Let "r" (App (Val (GoInstruction (GoAlloc report.ty))) (App (Val (GoInstruction (GoZeroVal report.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad report.ty))) (Var "r"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore report.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore report.ty))) (Pair (Var "r") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad report.ty))) (Var "$res0")))))
+
+/-- UnaryServerInterceptor is a gRPC server-side interceptor that provides reporting for Unary RPCs.
+
+    go: server.go:16:6 -/
+noncomputable def UnaryServerInterceptor.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "reportable"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "reportable" (App (Val (GoInstruction (GoAlloc ServerReportable.ty))) (Var "reportable"))
+  (Let "$r0" (Lam "ctx"
+  (Lam "req"
+  (Lam "info"
+  (Lam "handler"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "handler" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.UnaryHandler.ty))) (Var "handler"))
+  (Let "info" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.UnaryServerInfo.ty)))) (Var "info"))
+  (Let "req" (App (Val (GoInstruction (GoAlloc go.any))) (Var "req"))
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.google_golang_org.grpc.UnaryServerInfo.ty go!"FullMethod"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.UnaryServerInfo.ty)))) (Var "info"))))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty)))) (Val UntypedNil))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.any))) (Var "req"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve NewServerCallMeta []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (Val (GoInstruction (FuncResolve newReport []))) (Val #())) (Var "$a0")))
+  (Let "r" (App (Val (GoInstruction (GoAlloc report.ty))) (App (Val (GoInstruction (GoZeroVal report.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad CallMeta.ty))) (App (Val (GoInstruction (StructFieldRef report.ty go!"callMeta"))) (Var "r")))
+  (App (App (App (Val (GoInstruction (MethodResolve ServerReportable.ty go!"ServerReporter"))) (App (Val (GoInstruction (GoLoad ServerReportable.ty))) (Var "reportable"))) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "newCtx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.Context.ty))) (Val #())))
+  (Let "reporter" (App (Val (GoInstruction (GoAlloc Reporter.ty))) (App (Val (GoInstruction (GoZeroVal Reporter.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "newCtx"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.any))) (Var "req"))
+  (App (App (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.UnaryHandler.ty))) (Var "handler")) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "resp" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.any))) (Var "resp"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef report.ty go!"startTime"))) (Var "r")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Since []))) (Val #())) (Var "$a0")))
+  (App (App (App (Val (GoInstruction (MethodResolve Reporter.ty go!"PostCall"))) (App (Val (GoInstruction (GoLoad Reporter.ty))) (Var "reporter"))) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.any))) (Var "resp"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (Let "$a2" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef report.ty go!"startTime"))) (Var "r")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Since []))) (Val #())) (Var "$a0")))
+  (App (App (App (App (Val (GoInstruction (MethodResolve Reporter.ty go!"PostMsgSend"))) (App (Val (GoInstruction (GoLoad Reporter.ty))) (Var "reporter"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "resp") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.any))) (Var "req"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (Let "$a2" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef report.ty go!"startTime"))) (Var "r")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Since []))) (Val #())) (Var "$a0")))
+  (App (App (App (App (Val (GoInstruction (MethodResolve Reporter.ty go!"PostMsgReceive"))) (App (Val (GoInstruction (GoLoad Reporter.ty))) (Var "reporter"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "newCtx") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Reporter.ty))) (Pair (Var "reporter") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore report.ty))) (Pair (Var "r") (Var "$r0"))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (Var "$res0")))))
+
+/-- StreamServerInterceptor is a gRPC server-side interceptor that provides reporting for Streaming RPCs.
+
+    go: server.go:31:6 -/
+noncomputable def StreamServerInterceptor.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "reportable"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.StreamServerInterceptor.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.StreamServerInterceptor.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "reportable" (App (Val (GoInstruction (GoAlloc ServerReportable.ty))) (Var "reportable"))
+  (Let "$r0" (Lam "srv"
+  (Lam "ss"
+  (Lam "info"
+  (Lam "handler"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "handler" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.StreamHandler.ty))) (Var "handler"))
+  (Let "info" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty)))) (Var "info"))
+  (Let "ss" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.ServerStream.ty))) (Var "ss"))
+  (Let "srv" (App (Val (GoInstruction (GoAlloc go.any))) (Var "srv"))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty go!"FullMethod"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty)))) (Var "info"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty)))) (Var "info"))
+  (Let "$a2" (App (Val (GoInstruction (Convert go.untypedNil go.any))) (Val UntypedNil))
+  (App (App (App (App (Val (GoInstruction (FuncResolve NewServerCallMeta []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (Val (GoInstruction (FuncResolve newReport []))) (Val #())) (Var "$a0")))
+  (Let "r" (App (Val (GoInstruction (GoAlloc report.ty))) (App (Val (GoInstruction (GoZeroVal report.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.ServerStream.ty go!"Context"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.ServerStream.ty))) (Var "ss"))) (Val #()))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad CallMeta.ty))) (App (Val (GoInstruction (StructFieldRef report.ty go!"callMeta"))) (Var "r")))
+  (App (App (App (Val (GoInstruction (MethodResolve ServerReportable.ty go!"ServerReporter"))) (App (Val (GoInstruction (GoLoad ServerReportable.ty))) (Var "reportable"))) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "newCtx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.Context.ty))) (Val #())))
+  (Let "reporter" (App (Val (GoInstruction (GoAlloc Reporter.ty))) (App (Val (GoInstruction (GoZeroVal Reporter.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.any))) (Var "srv"))
+  (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.PointerType monitoredServerStream.ty) _root_.Perennial.google_golang_org.grpc.ServerStream.ty))) (App (Val (GoInstruction (GoAlloc monitoredServerStream.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.ServerStream.ty))) (Var "ss"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "newCtx"))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad Reporter.ty))) (Var "reporter"))
+  (App (Val (GoInstruction (CompositeLiteral monitoredServerStream.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"ServerStream")) (ElementExpression _root_.Perennial.google_golang_org.grpc.ServerStream.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"newCtx")) (ElementExpression _root_.Perennial.context.Context.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"reporter")) (ElementExpression Reporter.ty (Var "$v2")))])))))))
+  (App (App (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.StreamHandler.ty))) (Var "handler")) (Var "$a0")) (Var "$a1"))))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef report.ty go!"startTime"))) (Var "r")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Since []))) (Val #())) (Var "$a0")))
+  (App (App (App (Val (GoInstruction (MethodResolve Reporter.ty go!"PostCall"))) (App (Val (GoInstruction (GoLoad Reporter.ty))) (Var "reporter"))) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "newCtx") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Reporter.ty))) (Pair (Var "reporter") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore report.ty))) (Pair (Var "r") (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.StreamServerInterceptor.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.StreamServerInterceptor.ty))) (Var "$res0")))))
+
+/-- go: server.go:49:33 -/
+noncomputable def monitoredServerStream.Context.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.Context.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType monitoredServerStream.ty)))) (Var "s"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (StructFieldRef monitoredServerStream.ty go!"newCtx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType monitoredServerStream.ty)))) (Var "s"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "$res0"))))))
+
+/-- go: server.go:53:33 -/
+noncomputable def monitoredServerStream.SendMsg.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType monitoredServerStream.ty)))) (Var "s"))
+  (Let "m" (App (Val (GoInstruction (GoAlloc go.any))) (Var "m"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))
+  (Let "start" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Time.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.any))) (Var "m"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.ServerStream.ty go!"SendMsg"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.ServerStream.ty))) (App (Val (GoInstruction (StructFieldRef monitoredServerStream.ty go!"ServerStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType monitoredServerStream.ty)))) (Var "s"))))) (Var "$a0")))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.any))) (Var "m"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (Let "$a2" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "start"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Since []))) (Val #())) (Var "$a0")))
+  (App (App (App (App (Val (GoInstruction (MethodResolve Reporter.ty go!"PostMsgSend"))) (App (Val (GoInstruction (GoLoad Reporter.ty))) (App (Val (GoInstruction (StructFieldRef monitoredServerStream.ty go!"reporter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType monitoredServerStream.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "start") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- go: server.go:60:33 -/
+noncomputable def monitoredServerStream.RecvMsg.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType monitoredServerStream.ty)))) (Var "s"))
+  (Let "m" (App (Val (GoInstruction (GoAlloc go.any))) (Var "m"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))
+  (Let "start" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Time.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.any))) (Var "m"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.ServerStream.ty go!"RecvMsg"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.ServerStream.ty))) (App (Val (GoInstruction (StructFieldRef monitoredServerStream.ty go!"ServerStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType monitoredServerStream.ty)))) (Var "s"))))) (Var "$a0")))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.any))) (Var "m"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (Let "$a2" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "start"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Since []))) (Val #())) (Var "$a0")))
+  (App (App (App (App (Val (GoInstruction (MethodResolve Reporter.ty go!"PostMsgReceive"))) (App (Val (GoInstruction (GoLoad Reporter.ty))) (App (Val (GoInstruction (StructFieldRef monitoredServerStream.ty go!"reporter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType monitoredServerStream.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "start") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
 noncomputable instance info' : PkgInfo pkg_id.github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors where
-  pkgImportedPkgs := [pkg_id.fmt, pkg_id.google_golang_org.grpc, pkg_id.context, pkg_id.time, pkg_id.google_golang_org.grpc.codes]
+  pkgImportedPkgs := [pkg_id.fmt, pkg_id.strings, pkg_id.google_golang_org.grpc, pkg_id.context, pkg_id.time, pkg_id.google_golang_org.grpc.codes]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -155,6 +560,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.codes.Code.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr AllCodes))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -454,6 +861,9 @@ class monitoredServerStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoc
   set_reporter : ∀ (x : monitoredServerStream) (y : Reporter), go.IsGoStepPureDetTagged under (StructFieldSet monitoredServerStream.underlying go!"reporter") (PairV #x #y) (Val #(({ x with reporter' := y } : monitoredServerStream)))
   method_set : go.MethodSetIs monitoredServerStream.ty [(go!"SendHeader", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/grpc/metadata.MD" [])] false [go.error]))), (go!"SetHeader", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/grpc/metadata.MD" [])] false [go.error]))), (go!"SetTrailer", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/grpc/metadata.MD" [])] false [])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType monitoredServerStream.ty) [(go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SendHeader", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/grpc/metadata.MD" [])] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SetHeader", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/grpc/metadata.MD" [])] false [go.error]))), (go!"SetTrailer", (some (go.signature.Signature [(go.GoType.Named go!"google.golang.org/grpc/metadata.MD" [])] false [])))]
+  ptr_Context_unfold : MethodUnfold (go.GoType.PointerType monitoredServerStream.ty) go!"Context" monitoredServerStream.Context.impl
+  ptr_RecvMsg_unfold : MethodUnfold (go.GoType.PointerType monitoredServerStream.ty) go!"RecvMsg" monitoredServerStream.RecvMsg.impl
+  ptr_SendMsg_unfold : MethodUnfold (go.GoType.PointerType monitoredServerStream.ty) go!"SendMsg" monitoredServerStream.SendMsg.impl
 
 attribute [instance] monitoredServerStream.TypeAssumptions.type_repr
   monitoredServerStream.TypeAssumptions.underlying
@@ -465,6 +875,9 @@ attribute [instance] monitoredServerStream.TypeAssumptions.type_repr
   monitoredServerStream.TypeAssumptions.set_reporter
   monitoredServerStream.TypeAssumptions.method_set
   monitoredServerStream.TypeAssumptions.ptr_method_set
+  monitoredServerStream.TypeAssumptions.ptr_Context_unfold
+  monitoredServerStream.TypeAssumptions.ptr_RecvMsg_unfold
+  monitoredServerStream.TypeAssumptions.ptr_SendMsg_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   CallMeta_instance : CallMeta.TypeAssumptions
@@ -477,7 +890,14 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NoopReporter_instance : NoopReporter.TypeAssumptions
   report_instance : report.TypeAssumptions
   monitoredServerStream_instance : monitoredServerStream.TypeAssumptions
+  splitFullMethodName_unfold : FuncUnfold splitFullMethodName [] splitFullMethodName.impl
+  NewServerCallMeta_unfold : FuncUnfold NewServerCallMeta [] NewServerCallMeta.impl
+  serverStreamType_unfold : FuncUnfold serverStreamType [] serverStreamType.impl
+  newReport_unfold : FuncUnfold newReport [] newReport.impl
+  UnaryServerInterceptor_unfold : FuncUnfold UnaryServerInterceptor [] UnaryServerInterceptor.impl
+  StreamServerInterceptor_unfold : FuncUnfold StreamServerInterceptor [] StreamServerInterceptor.impl
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
+  import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_grpc_Assumption : _root_.Perennial.google_golang_org.grpc.Assumptions
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
@@ -493,7 +913,14 @@ attribute [instance] Assumptions.CallMeta_instance
   Assumptions.NoopReporter_instance
   Assumptions.report_instance
   Assumptions.monitoredServerStream_instance
+  Assumptions.splitFullMethodName_unfold
+  Assumptions.NewServerCallMeta_unfold
+  Assumptions.serverStreamType_unfold
+  Assumptions.newReport_unfold
+  Assumptions.UnaryServerInterceptor_unfold
+  Assumptions.StreamServerInterceptor_unfold
   Assumptions.import_fmt_Assumption
+  Assumptions.import_strings_Assumption
   Assumptions.import_grpc_Assumption
   Assumptions.import_context_Assumption
   Assumptions.import_time_Assumption

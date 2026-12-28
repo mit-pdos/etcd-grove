@@ -152,16 +152,17 @@ abbrev prometheus.NewGaugeFunc.implSpec (impl : val) : Prop :=
 
 /-- What `NewHistogram`'s body does (`histogram.go:526-532`, `newHistogram`, `histogram.go:534-660`):
 the buckets (increasing, finite: no panic) copied with `+Inf` appended, the descriptor of the name, and
-a `*histogram` the package built (`ok`: `histogramOk`), whose `Describe` sends the descriptor. -/
-abbrev prometheus.NewHistogram.implSpec (impl : val) (ok : Loc → Prop) : Prop :=
+a `*histogram` the package built (`isHist`, whose heap facts `histogramOk` are what `Observe` reads), whose
+`Describe` sends the descriptor. -/
+abbrev prometheus.NewHistogram.implSpec (impl : val) : Prop :=
   ∀ (o : HistogramOpts) (ns sub name help : GoString) (s : GoSlice) (bs : List w64) (dq : DFrac),
   prometheus.histOpts o ns sub name help s →
   prometheus.bucketsOk bs →
   prometheus.nameOk (prometheus.fqName ns sub name) →
-  {{ (s ↦*{dq} bs : IProp GF) }}
+  {{ isPkgInitSome (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus ∗ s ↦*{dq} bs }}
     (App (Val impl) (Val #o))
   {{ (h : GoInterfaceOk), RET #(GoInterface.ok h); ∃ l : Loc,
-      ⌜h = ⟨go.GoType.PointerType histogram.ty, #l⟩ ∧ ok l⌝ ∗
+      ⌜h = ⟨go.GoType.PointerType histogram.ty, #l⟩⌝ ∗ prometheus.metric.histogramOk l ∗
       prometheus.collectorName h (prometheus.fqName ns sub name) }}
 
 /-- What `NewHistogramVec`'s body does (`histogram.go:1183-1214`): as `NewCounterVec`'s (the label
@@ -191,7 +192,10 @@ variable [package_sem : github_com.prometheus.client_golang.prometheus.Assumptio
 
 /-- What `CounterVec.WithLabelValues`'s body does (`counter.go:283-289`): `GetMetricWithLabelValues`
 finds or makes (`newMetric`: a `*counter` like `NewCounter`'s) the counter of the values (as many as
-the labels, valid UTF-8: no error, so no panic) and returns it, a `*counter`. `vl`: `vecLabels`. -/
+the labels, valid UTF-8: no error, so no panic) and returns it, a `*counter` (`isVecCounter`: its value
+cells, which every access reaches atomically; its `Inc`, `Add` and `AddWithExemplar` are translated and
+proved over them). Every metric of a `CounterVec` is a `*counter`, curried and constrained vectors
+included: `NewCounterVec`'s `newMetric` makes nothing else. `vl`: `vecLabels`. -/
 abbrev prometheus.CounterVec.WithLabelValues.implSpec (impl : val) (vl : Loc → List GoString → Prop) :
     Prop :=
   ∀ (cv : Loc) (lvs : GoSlice) (ls vs : List GoString) (dq : DFrac),
@@ -199,8 +203,7 @@ abbrev prometheus.CounterVec.WithLabelValues.implSpec (impl : val) (vl : Loc →
       ⌜vl cv ls ∧ prometheus.labelValuesOk ls vs⌝ ∗ lvs ↦*{dq} vs }}
     (App (App (Val impl) (Val #cv)) (Val #lvs))
   {{ (c : GoInterface), RET #c; ∃ ci : GoInterfaceOk,
-      ⌜c = GoInterface.ok ci ∧ ci.ty = go.GoType.PointerType counter.ty⌝ ∗
-      prometheus.counterSpec ci ∗ lvs ↦*{dq} vs }}
+      ⌜c = GoInterface.ok ci⌝ ∗ prometheus.metric.isVecCounter ci ∗ lvs ↦*{dq} vs }}
 
 /-- What `GaugeVec.WithLabelValues`'s body does (`gauge.go:237-243`): as `CounterVec`'s, the vector's
 `*gauge` (`isGauge`) of the values, whose `Inc`, `Dec` and `Add` (translated) return. -/
@@ -214,25 +217,16 @@ abbrev prometheus.GaugeVec.WithLabelValues.implSpec (impl : val) (vl : Loc → L
       prometheus.metric.gaugeSpec gi ∗ prometheus.metric.isGauge gi ∗ lvs ↦*{dq} vs }}
 
 /-- What `HistogramVec.WithLabelValues`'s body does (`histogram.go:1263-1269`): as `CounterVec`'s, the
-vector's `*histogram` of the values, one the package built (`ok`). -/
+vector's `*histogram` of the values, one the package built (`histogramOk`). -/
 abbrev prometheus.HistogramVec.WithLabelValues.implSpec (impl : val)
-    (vl : Loc → List GoString → Prop) (ok : Loc → Prop) : Prop :=
+    (vl : Loc → List GoString → Prop) : Prop :=
   ∀ (hv : Loc) (lvs : GoSlice) (ls vs : List GoString) (dq : DFrac),
   {{ isPkgInitSome (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus ∗
       ⌜vl hv ls ∧ prometheus.labelValuesOk ls vs⌝ ∗ lvs ↦*{dq} vs }}
     (App (App (Val impl) (Val #hv)) (Val #lvs))
   {{ (o : GoInterface), RET #o; ∃ l : Loc,
-      ⌜o = GoInterface.ok ⟨go.GoType.PointerType histogram.ty, #l⟩ ∧ ok l⌝ ∗ lvs ↦*{dq} vs }}
-
-/-- What `histogram.Observe`'s body does (`histogram.go:770-916`) on a histogram the package built
-(`ok l`): it finds the bucket of `v` (a search of the sorted `upperBounds`, an index below
-`len(counts)`), and updates the counts, sum and native-histogram state with atomic operations and a
-compare-and-swap loop that terminates; it returns. -/
-abbrev prometheus.histogram.Observe.implSpec (impl : val) (ok : Loc → Prop) : Prop :=
-  ∀ (l : Loc) (x : w64), ok l →
-  {{ (True : IProp GF) }}
-    (App (App (Val impl) (Val #l)) (Val #x))
-  {{ RET #(); True }}
+      ⌜o = GoInterface.ok ⟨go.GoType.PointerType histogram.ty, #l⟩⌝ ∗
+      prometheus.metric.histogramOk l ∗ lvs ↦*{dq} vs }}
 
 end stmtsG
 
@@ -268,7 +262,7 @@ axiom prometheus.NewGaugeFunc.implOk [_root_.Perennial.github_com.prometheus.cli
   prometheus.NewGaugeFunc.implSpec (GF := GF) (hG := hG) NewGaugeFunc.impl
 /-- **Trust boundary: `NewHistogram`** (witness `prometheus.NewHistogram.implOk_witness`). -/
 axiom prometheus.NewHistogram.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
-  prometheus.NewHistogram.implSpec (GF := GF) (hG := hG) NewHistogram.impl prometheus.metric.histogramOk
+  prometheus.NewHistogram.implSpec (GF := GF) (hG := hG) NewHistogram.impl
 /-- **Trust boundary: `NewHistogramVec`** (witness `prometheus.NewHistogramVec.implOk_witness`). -/
 axiom prometheus.NewHistogramVec.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.NewHistogramVec.implSpec (GF := GF) (hG := hG) NewHistogramVec.impl prometheus.vecLabels
@@ -295,19 +289,7 @@ axiom prometheus.GaugeVec.WithLabelValues.implOk [_root_.Perennial.github_com.pr
 `prometheus.HistogramVec.WithLabelValues.implOk_witness`). -/
 axiom prometheus.HistogramVec.WithLabelValues.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.HistogramVec.WithLabelValues.implSpec (GF := GF) (hG := hG)
-    HistogramVec.WithLabelValues.impl prometheus.vecLabels prometheus.metric.histogramOk
-/-- **Trust boundary: `histogram.Observe`** (`histogram.go:770-916`; witness
-`prometheus.histogram.Observe.implOk_witness`): untranslated (native histograms, exemplars, a
-`sync.Mutex` and atomics over a hot/cold counts pair), its premise `histogramOk l` the receiver's
-invariants (sorted bounds, one more count than bounds), which only the package's constructors
-establish (coordinator-E 7742767198). It takes `go.Semantics` and the package's `Assumptions`, as its
-witness does (Lean drops an axiom's unused section instances, and `include` adds no binder to an
-`axiom`: both are explicit binders; #94, coordinator-E 7752184518). -/
-axiom prometheus.histogram.Observe.implOk [sem : go.Semantics]
-    [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
-  prometheus.histogram.Observe.implSpec (GF := GF) (hG := hG) histogram.Observe.impl
-    prometheus.metric.histogramOk
-
+    HistogramVec.WithLabelValues.impl prometheus.vecLabels
 end axiomsG
 
 end EtcdGrove

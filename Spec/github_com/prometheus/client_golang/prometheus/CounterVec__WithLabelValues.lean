@@ -5,6 +5,7 @@ Rocq counterpart).
 -/
 module
 
+public import Proof.github_com.prometheus.client_golang.prometheus.MetricRep
 public import Proof.github_com.prometheus.client_golang.prometheus.PkgInit
 public import Proof.github_com.prometheus.client_golang.prometheus.Labels
 
@@ -36,6 +37,18 @@ def prometheus.counterSpec (c : GoInterfaceOk) : IProp GF :=
 instance prometheus.counterSpec_persistent (c : GoInterfaceOk) :
     Persistent (prometheus.counterSpec (GF := GF) c) := by
   unfold prometheus.counterSpec; infer_instance
+
+/-- `cv.WithLabelValues(lvs...)`, saying which counter: the vector's `*counter`, its value cells reached only
+atomically (`metric.isVecCounter`), so that a caller can use its concrete methods (grpc-prometheus's reporter
+asserts it to an `ExemplarAdder`). `spec` below is what a caller that only counts needs. -/
+abbrev prometheus.CounterVec.WithLabelValues.specCounter : Prop :=
+  ∀ (cv : Loc) (lvs : GoSlice) (ls vs : List GoString) (dq : DFrac),
+  {{ isPkgInitSome (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus ∗
+      ⌜prometheus.vecLabels cv ls ∧ prometheus.labelValuesOk ls vs⌝ ∗ lvs ↦*{dq} vs }}
+    (App (Val (cv @!! go.GoType.PointerType github_com.prometheus.client_golang.prometheus.CounterVec.ty @!! go!"WithLabelValues"))
+      (Val #lvs))
+  {{ (c : GoInterface), RET #c; ∃ ci : GoInterfaceOk, ⌜c = GoInterface.ok ci⌝ ∗
+      prometheus.metric.isVecCounter ci ∗ lvs ↦*{dq} vs }}
 
 /-- `cv.WithLabelValues(lvs...)` returns the vector's counter for the labels (the interceptor's
 `clientRequests` has two and is passed two), whose `Inc` returns (`counterSpec`).

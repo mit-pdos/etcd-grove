@@ -95,9 +95,11 @@ def expBuckets (start : w64) (n : Nat) : List w64 :=
 /-- Bucket upper bounds `NewHistogram` accepts (`histogram.go`, `newHistogram`: "histogram
 buckets must be in increasing order"), stated for finite non-negative float64s (bits below
 `+Inf`'s `0x7FF0000000000000`, sign bit clear), whose float order is their bits' order: strictly
-increasing. -/
+increasing. Fewer than 35 (#102, 2026-12-28), which is not `NewHistogram`'s condition but `Observe`'s model's:
+from 35 on it searches with `sort.SearchFloat64s`, which Perennial does not translate (`metric.histogramOk`). -/
 def bucketsOk (bs : List w64) : Prop :=
-  (∀ b ∈ bs, uint.nat b < 0x7FF0000000000000) ∧ bs.Pairwise (fun a b => uint.nat a < uint.nat b)
+  bs.length < 35 ∧
+    (∀ b ∈ bs, uint.nat b < 0x7FF0000000000000) ∧ bs.Pairwise (fun a b => uint.nat a < uint.nat b)
 
 instance (bs : List w64) : Decidable (bucketsOk bs) := by unfold bucketsOk; infer_instance
 
@@ -109,11 +111,12 @@ theorem expBuckets_nat {start : w64} {n i : Nat} (hi : i < n)
   word
 
 /-- `ExponentialBuckets(start, 2, n)`'s buckets under `expBucketsArgsOk` (stated of `n`, the
-count as a `Nat`) are ones `NewHistogram` accepts. -/
+count as a `Nat`, below 35) are ones `NewHistogram` accepts. -/
 theorem expBuckets_ok {start : w64} {n : Nat}
-    (hb : uint.nat start + n.pred * 2 ^ 52 < 0x7FF0000000000000) :
+    (hb : uint.nat start + n.pred * 2 ^ 52 < 0x7FF0000000000000) (hn : n < 35 := by decide) :
     bucketsOk (expBuckets start n) := by
   unfold bucketsOk expBuckets
+  refine ⟨by simpa using hn, ?_⟩
   constructor
   · intro b hb'
     simp only [List.mem_map, List.mem_range] at hb'

@@ -7,8 +7,8 @@ refusing interceptor meets `srvInterceptorOk`). Lean-first (no Rocq counterpart)
 `newLogUnaryInterceptor(s)` and `newUnaryInterceptor(s)` copy `s` into a fresh variable `l` and return
 the closure `func(ctx, req, info, handler) {...}` over it: the value is the closure of their code with
 `s` bound to `l` (`v3rpc.icClosureOf`, read off the translated code, `Code/.../v3rpc.lean`), and `l`
-holds `s` for good (`l ↦□ s`); their proofs return both. grpc-prometheus's interceptor is named by its
-trusted spec (`promUnaryIc`).
+holds `s` for good (`l ↦□ s`); their proofs return both. grpc-prometheus's interceptor is named in the
+same way (`promUnaryIc`: the middleware's closure over the reporter of its metrics).
 -/
 module
 
@@ -58,7 +58,7 @@ def v3rpc.isUnaryIc (ic : GoFunc) (s : Loc) : IProp GF :=
 /-- **`ics` is etcd's unary chain over `s`** (persistent): `v3rpc.Server(s, nil, nil, ...)`'s, the log
 interceptor, grpc-prometheus's and etcd's own, in that order and nothing else. -/
 def v3rpc.etcdUnaryIcs (s : Loc) (ics : List GoFunc) : IProp GF :=
-  iprop(∃ il im iu : GoFunc, ⌜ics = [il, im, iu] ∧ promUnaryIc im⌝ ∗
+  iprop(∃ il im iu : GoFunc, ⌜ics = [il, im, iu]⌝ ∗ promUnaryIc im ∗
     v3rpc.isLogUnaryIc il s ∗ v3rpc.isUnaryIc iu s)
 
 instance v3rpc.isLogUnaryIc_persistent (ic : GoFunc) (s : Loc) :
@@ -74,13 +74,13 @@ instance v3rpc.etcdUnaryIcs_persistent (s : Loc) (ics : List GoFunc) :
   unfold v3rpc.etcdUnaryIcs; infer_instance
 
 /-- `etcdUnaryIcs` from its three pieces. -/
-theorem v3rpc.etcdUnaryIcs_intro (s : Loc) (il im iu : GoFunc) (him : promUnaryIc im) :
-    v3rpc.isLogUnaryIc (GF := GF) il s ∗ v3rpc.isUnaryIc iu s ⊢ v3rpc.etcdUnaryIcs s [il, im, iu] := by
-  iintro ⟨#Hl, #Hu⟩
+theorem v3rpc.etcdUnaryIcs_intro (s : Loc) (il im iu : GoFunc) :
+    promUnaryIc (GF := GF) im ∗ v3rpc.isLogUnaryIc il s ∗ v3rpc.isUnaryIc iu s ⊢ v3rpc.etcdUnaryIcs s [il, im, iu] := by
+  iintro ⟨#Hm, #Hl, #Hu⟩
   unfold v3rpc.etcdUnaryIcs
   iexists il, im, iu
   iframe #
-  ipureintro; exact ⟨rfl, him⟩
+  ipureintro; rfl
 
 end defs
 

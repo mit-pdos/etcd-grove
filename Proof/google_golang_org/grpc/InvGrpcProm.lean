@@ -1,12 +1,15 @@
 /-
 **grpc-prometheus's server metrics** (split out of `InvGrpcServer.lean`, 2026-11-25,
-`notes/phase7-endstate.md` §4): `promSrvMetrics m`, persistent, opaque (`□` of the opaque `promSrvMetricsRaw`): a `*ServerMetrics` `m`
-made by `NewServerMetrics` (its counters and histograms, safe from any goroutine), whose
-interceptors are transparent. (Its options, `promSrvMetricsOpt`, are defined in
+`notes/phase7-endstate.md` §4): `promSrvMetrics m`, persistent: a `*ServerMetrics` `m`
+as `NewServerMetrics` makes it, its fields read-only (its counters and histograms, safe from any goroutine);
+defined since #102, 2026-12-28 (until then opaque). (Its options, `promSrvMetricsOpt`, are defined in
 `Proof/github_com/grpc_ecosystem/go_grpc_middleware/providers/prometheus/Defs.lean`.)
 -/
 module
 
+public import GeneratedProof.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus
+public import Proof.github_com.prometheus.client_golang.prometheus.Labels
+public import Proof.github_com.prometheus.client_golang.prometheus.PkgInit
 public import Perennial.Proof.ProofPrelude
 public import Perennial.GooseLang.Lang
 public import Proof.google_golang_org.grpc.InvGrpcBase
@@ -22,18 +25,46 @@ namespace EtcdGrove
 
 open Iris Iris.BI
 
-/-- `promSrvMetrics`' fact, raw (opaque; until etcd-grove#94 pinS mw, 2026-12-16, `promSrvMetrics` itself was an
-`axiom` predicate, with its persistence a second axiom: an `opaque` is no claim, and the persistence is now the
-definition's). -/
-opaque promSrvMetricsRaw {GF : BundledGFunctors} [GooseExts] (m : Loc) : IProp GF
+/-- The labels of grpc-prometheus's server metrics (providers/prometheus v1.1.0, `server_metrics.go:36`);
+the handled counter has `grpc_code` besides. -/
+def promSrvLabels : List GoString := [go!"grpc_type", go!"grpc_service", go!"grpc_method"]
 
-/-- **grpc-prometheus's server metrics `m`** (persistent; see the file header): made only by
-`NewServerMetrics`' trust-boundary axiom (`grpc_prometheus.NewServerMetrics.implOk`). -/
-def promSrvMetrics {GF : BundledGFunctors} [GooseExts] (m : Loc) : IProp GF := iprop(□ promSrvMetricsRaw m)
+section fields
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
 
-instance promSrvMetrics_persistent {GF : BundledGFunctors} [GooseExts] (m : Loc) :
-    Persistent (promSrvMetrics (GF := GF) m) := by
+/-- `&m.f` of a `*ServerMetrics` -/
+abbrev promSrvRef (f : GoString) (m : Loc) : Loc :=
+  structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics f m
+
+end fields
+
+section metrics
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **grpc-prometheus's server metrics `m`** (persistent; until #102, 2026-12-28, an opaque predicate): a
+`*ServerMetrics` as `NewServerMetrics` makes it without context labels (`server_metrics.go:30-81`), its
+fields read-only: the four counter vectors, of the labels `promSrvLabels` (the handled counter's with
+`grpc_code`), the histogram vector, nil unless an option enabled it, and no context label names. With the
+prometheus package's initialization, which the vectors' `WithLabelValues` take. The null `*ServerMetrics`
+is not one (its fields are at no address). -/
+def promSrvMetrics (m : Loc) : IProp GF :=
+  iprop(∃ started handled received sent hist : Loc,
+    isPkgInitSome (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus ∗
+    promSrvRef go!"serverStartedCounter" m ↦□ started ∗ promSrvRef go!"serverHandledCounter" m ↦□ handled ∗
+    promSrvRef go!"serverStreamMsgReceived" m ↦□ received ∗ promSrvRef go!"serverStreamMsgSent" m ↦□ sent ∗
+    promSrvRef go!"serverHandledHistogram" m ↦□ hist ∗ promSrvRef go!"contextLabelNames" m ↦□ slice.nil ∗
+    ⌜prometheus.vecLabels started promSrvLabels ∧
+      prometheus.vecLabels handled (promSrvLabels ++ [go!"grpc_code"]) ∧
+      prometheus.vecLabels received promSrvLabels ∧ prometheus.vecLabels sent promSrvLabels ∧
+      (hist = null ∨ prometheus.vecLabels hist promSrvLabels)⌝)
+
+instance promSrvMetrics_persistent (m : Loc) : Persistent (promSrvMetrics (GF := GF) m) := by
   unfold promSrvMetrics; infer_instance
+
+end metrics
 
 section pass
 variable [GooseExts] [GooseSemantics] [GooseInterp]

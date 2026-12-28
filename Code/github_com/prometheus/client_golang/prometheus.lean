@@ -8,6 +8,7 @@ public import Perennial.Code.time
 public import Code.github_com.prometheus.client_model.go
 public import Code.google_golang_org.protobuf.types.known.timestamppb
 public import Perennial.Code.fmt
+public import Perennial.Code.sort
 public import Perennial.Code.sync
 public import Perennial.Golang.Defn
 public import TrustedCode.github_com.prometheus.client_golang.prometheus
@@ -557,6 +558,12 @@ opaque UntypedValue [GooseExts] [GoGlobalContext] : val
 
 opaque ExemplarMaxRunes [GooseExts] [GoGlobalContext] : val
 
+noncomputable def nativeHistogramBounds [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/prometheus/client_golang/prometheus.nativeHistogramBounds"
+
+noncomputable def DefBuckets [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/prometheus/client_golang/prometheus.DefBuckets"
+
 noncomputable def defaultRegistry [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/prometheus/client_golang/prometheus.defaultRegistry"
 
@@ -999,6 +1006,25 @@ noncomputable def counter.Add.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Val #()))))
 
+/-- go: counter.go:147:19 -/
+noncomputable def counter.AddWithExemplar.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "v"
+  (Lam "e"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType counter.ty)))) (Var "c"))
+  (Let "e" (App (Val (GoInstruction (GoAlloc Labels.ty))) (Var "e"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.float64))) (Var "v"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad Labels.ty))) (Var "e"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType counter.ty) go!"updateExemplar"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counter.ty)))) (Var "c"))) (Var "$a0")) (Var "$a1")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType counter.ty) go!"Add"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counter.ty)))) (Var "c"))) (Var "$a0")))))))))
+  (Val #())))))
+
 /-- go: counter.go:152:19 -/
 noncomputable def counter.Inc.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
@@ -1010,6 +1036,49 @@ noncomputable def counter.Inc.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (Val #(W64 1))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.AddUint64 []))) (Val #())) (Var "$a0")) (Var "$a1")))))))
   (Val #()))))
+
+/-- go: counter.go:173:19 -/
+noncomputable def counter.updateExemplar.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "v"
+  (Lam "l"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType counter.ty)))) (Var "c"))
+  (Let "l" (App (Val (GoInstruction (GoAlloc Labels.ty))) (Var "l"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.float64))) (Var "v"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (Let "$a1" (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false [_root_.Perennial.time.Time.ty]))))) (App (Val (GoInstruction (StructFieldRef counter.ty go!"now"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counter.ty)))) (Var "c")))) (Val #()))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad Labels.ty))) (Var "l"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve newExemplar []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Exemplar.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Exemplar.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Exemplar.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Exemplar.ty)))) (Var "e")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Value.ty) go!"Store"))) (App (Val (GoInstruction (StructFieldRef counter.ty go!"exemplar"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counter.ty)))) (Var "c")))) (Var "$a0"))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.error (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Exemplar.ty)))) (Pair (Var "e") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals Labels.ty))) (Pair (App (Val (GoInstruction (GoLoad Labels.ty))) (Var "l")) (App (Val (GoInstruction (Convert go.untypedNil Labels.ty))) (Val UntypedNil)))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (Val #())))))
 
 /-- NewInvalidDesc returns an invalid descriptor, i.e. a descriptor with the
     provided error set. If a collector returning such a descriptor is registered,
@@ -1217,6 +1286,160 @@ noncomputable def ExponentialBuckets.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.float64)))) (Var "$res0")))))))
 
+/-- observe manages the parts of observe that only affects
+    histogramCounts. doSparse is true if sparse buckets should be done,
+    too.
+
+    go: histogram.go:659:28 -/
+noncomputable def histogramCounts.observe.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "hc"
+  (Lam "v"
+  (Lam "bucket"
+  (Lam "doSparse"
+  (Seq (App (Val exceptionDo)
+  (Let "hc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType histogramCounts.ty)))) (Var "hc"))
+  (Let "doSparse" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "doSparse"))
+  (Let "bucket" (App (Val (GoInstruction (GoAlloc go.int))) (Var "bucket"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.float64))) (Var "v"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (StructFieldRef histogramCounts.ty go!"count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogramCounts.ty)))) (Var "hc")))
+  (Let "$a1" (Val #(W64 1))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.AddUint64 []))) (Val #())) (Var "$a0")) (Var "$a1")))))))
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "doSparse")) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.IsNaN []))) (Val #())) (Var "$a0")))) (Val #false))
+  (Let "isInf" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "bucketCreated" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (StructFieldRef histogramCounts.ty go!"nativeHistogramZeroThresholdBits"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogramCounts.ty)))) (Var "hc")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.LoadUint64 []))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.Float64frombits []))) (Val #())) (Var "$a0")))
+  (Let "zeroThreshold" (App (Val (GoInstruction (GoAlloc go.float64))) (App (Val (GoInstruction (GoZeroVal go.float64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (StructFieldRef histogramCounts.ty go!"nativeHistogramSchema"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogramCounts.ty)))) (Var "hc")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.LoadInt32 []))) (Val #())) (Var "$a0")))
+  (Let "schema" (App (Val (GoInstruction (GoAlloc go.int32))) (App (Val (GoInstruction (GoZeroVal go.int32))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "key" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.Abs []))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.Frexp []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "exp" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "frac" (App (Val (GoInstruction (GoAlloc go.float64))) (App (Val (GoInstruction (GoZeroVal go.float64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "bucketCreated"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (StructFieldRef histogramCounts.ty go!"nativeHistogramBucketsNumber"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogramCounts.ty)))) (Var "hc")))
+  (Let "$a1" (Val #(W32 1))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.AddUint32 []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (Let "$sw" (Val #true)
+  (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoOp GoGt go.float64))) (Pair (App (Val (GoInstruction (GoLoad go.float64))) (Var "v")) (App (Val (GoInstruction (GoLoad go.float64))) (Var "zeroThreshold"))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (StructFieldRef histogramCounts.ty go!"nativeHistogramBucketsPositive"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogramCounts.ty)))) (Var "hc")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "key"))
+  (Let "$a2" (Val #(W64 1))
+  (App (App (App (App (Val (GoInstruction (FuncResolve addToBucket []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "bucketCreated") (Var "$r0")))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoOp GoLt go.float64))) (Pair (App (Val (GoInstruction (GoLoad go.float64))) (Var "v")) (App (Val (GoInstruction (GoUnOp GoNeg go.float64))) (App (Val (GoInstruction (GoLoad go.float64))) (Var "zeroThreshold")))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (StructFieldRef histogramCounts.ty go!"nativeHistogramBucketsNegative"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogramCounts.ty)))) (Var "hc")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "key"))
+  (Let "$a2" (Val #(W64 1))
+  (App (App (App (App (Val (GoInstruction (FuncResolve addToBucket []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "bucketCreated") (Var "$r0")))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (StructFieldRef histogramCounts.ty go!"nativeHistogramZeroBucket"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogramCounts.ty)))) (Var "hc")))
+  (Let "$a1" (Val #(W64 1))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.AddUint64 []))) (Val #())) (Var "$a0")) (Var "$a1")))))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "isInf"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "key") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "key")) (Val #(W64 1)))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "schema")) (Val #(W32 0)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.float64)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.SliceType go.float64))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.float64))))) (App (Val (GoInstruction (GlobalVarAddr nativeHistogramBounds))) (Val #()))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "schema"))))))
+  (Let "bounds" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.float64)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.float64)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.float64)))) (Var "bounds"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.float64))) (Var "frac"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sort.SearchFloat64s []))) (Val #())) (Var "$a0")) (Var "$a1")))) (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "exp")) (Val #(W64 1)))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.float64)))) (Var "bounds"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.float64)]))) (Val #())) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "key") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.float64)))) (Pair (Var "bounds") (Var "$r0")))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "exp"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoOp GoShiftl go.int))) (Pair (Val #(W64 1)) (App (Val (go.shiftCount go.int32)) (App (Val (GoInstruction (GoUnOp GoNeg go.int32))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "schema")))))) (Val #(W64 1))))
+  (Let "offset" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoShiftr go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "key")) (App (Val (GoInstruction (GoLoad go.int))) (Var "offset")))) (App (Val (go.shiftCount go.int32)) (App (Val (GoInstruction (GoUnOp GoNeg go.int32))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "schema"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "key") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "offset") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.float64))) (Pair (App (Val (GoInstruction (GoLoad go.float64))) (Var "frac")) (Val #(W64 4602678819172646912)))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "key") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "key")) (Val #(W64 1)))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "key") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "exp") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "frac") (Var "$r0"))))))))))))))
+  (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (Let "$a1" (Val #(W64 0))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.IsInf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "isInf") (Var "$r0")))))))
+  (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (App (Val (GoInstruction (GoUnOp GoPos go.untypedInt))) (Val #(1 : Int))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.IsInf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$r0" (Val #(W64 9218868437227405311))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "v") (Var "$r0")))))
+  (Let "$r0" (Val #(W64 18442240474082181119))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "v") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "schema") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "zeroThreshold") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (StructFieldRef histogramCounts.ty go!"sumBits"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogramCounts.ty)))) (Var "hc")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (App (App (App (Val (GoInstruction (FuncResolve atomicAddFloat []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "bucket")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.uint64)))) (App (Val (GoInstruction (StructFieldRef histogramCounts.ty go!"buckets"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogramCounts.ty)))) (Var "hc"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.uint64)]))) (Val #())) (Var "$a0"))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.uint64)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.uint64)))) (App (Val (GoInstruction (StructFieldRef histogramCounts.ty go!"buckets"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogramCounts.ty)))) (Var "hc")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "bucket"))))
+  (Let "$a1" (Val #(W64 1))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.AddUint64 []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #())))))))))
+  (Val #()))))))
+
 /-- go: histogram.go:766:21 -/
 noncomputable def histogram.Desc.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
@@ -1231,6 +1454,284 @@ noncomputable def histogram.Desc.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Desc.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Desc.ty)))) (Var "$res0"))))))
+
+/-- go: histogram.go:770:21 -/
+noncomputable def histogram.Observe.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "h"
+  (Lam "v"
+  (Seq (App (Val exceptionDo)
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType histogram.ty)))) (Var "h"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.float64))) (Var "v"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType histogram.ty) go!"findBucket"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h"))) (Var "$a0")))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType histogram.ty) go!"observe"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h"))) (Var "$a0")) (Var "$a1"))))))))
+  (Val #()))))
+
+/-- ObserveWithExemplar should not be called in a high-frequency setting
+    for a native histogram with configured exemplars. For this case,
+    the implementation isn't lock-free and might suffer from lock contention.
+
+    go: histogram.go:777:21 -/
+noncomputable def histogram.ObserveWithExemplar.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "h"
+  (Lam "v"
+  (Lam "e"
+  (Seq (App (Val exceptionDo)
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType histogram.ty)))) (Var "h"))
+  (Let "e" (App (Val (GoInstruction (GoAlloc Labels.ty))) (Var "e"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.float64))) (Var "v"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType histogram.ty) go!"findBucket"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h"))) (Var "$a0")))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad Labels.ty))) (Var "e"))
+  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType histogram.ty) go!"updateExemplar"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h"))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType histogram.ty) go!"observe"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h"))) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0")))))))))))
+  (Val #())))))
+
+/-- findBucket returns the index of the bucket for the provided value, or
+    len(h.upperBounds) for the +Inf bucket.
+
+    go: histogram.go:870:21 -/
+noncomputable def histogram.findBucket.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "h"
+  (Lam "v"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType histogram.ty)))) (Var "h"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.float64))) (Var "v"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.float64)))) (App (Val (GoInstruction (StructFieldRef histogram.ty go!"upperBounds"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.float64)]))) (Val #())) (Var "$a0")))
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.float64)))) (App (Val (GoInstruction (StructFieldRef histogram.ty go!"upperBounds"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sort.SearchFloat64s []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 35)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.float64)))) (App (Val (GoInstruction (StructFieldRef histogram.ty go!"upperBounds"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h"))))
+  (Let "bound" (App (Val (GoInstruction (GoAlloc go.float64))) (App (Val (GoInstruction (GoZeroVal go.float64))) (Val #())))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val (slice.forRange go.float64)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe go.float64))) (Pair (App (Val (GoInstruction (GoLoad go.float64))) (Var "v")) (App (Val (GoInstruction (GoLoad go.float64))) (Var "bound")))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "bound") (Var "$value"))))))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.float64))) (Pair (App (Val (GoInstruction (GoLoad go.float64))) (Var "v")) (App (Val (GoInstruction (GoLoad go.float64))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.float64)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.float64)))) (App (Val (GoInstruction (StructFieldRef histogram.ty go!"upperBounds"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h")))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 1))))))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe go.float64))) (Pair (App (Val (GoInstruction (GoLoad go.float64))) (Var "v")) (App (Val (GoInstruction (GoLoad go.float64))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.float64)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.float64)))) (App (Val (GoInstruction (StructFieldRef histogram.ty go!"upperBounds"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h")))) (Val #(W64 0))))))))
+  (Let "$r0" (Val #(W64 0))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 0)))))
+  (Let "$r0" (Val #(W64 0))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
+
+/-- observe is the implementation for Observe without the findBucket part.
+
+    go: histogram.go:904:21 -/
+noncomputable def histogram.observe.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "h"
+  (Lam "v"
+  (Lam "bucket"
+  (Seq (App (Val exceptionDo)
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType histogram.ty)))) (Var "h"))
+  (Let "bucket" (App (Val (GoInstruction (GoAlloc go.int))) (Var "bucket"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.float64))) (Var "v"))
+  (Let "$r0" (If (App (Val (GoInstruction (GoOp GoGt go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef histogram.ty go!"nativeHistogramSchema"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h")))) (Val #(W32 (-2147483648))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.IsNaN []))) (Val #())) (Var "$a0")))) (Val #false))
+  (Let "doSparse" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (StructFieldRef histogram.ty go!"countAndHotIdx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h")))
+  (Let "$a1" (Val #(W64 1))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.AddUint64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogramCounts.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 2 (go.GoType.PointerType histogramCounts.ty))))) (Pair (App (Val (GoInstruction (StructFieldRef histogram.ty go!"counts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h"))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoShiftr go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val #(63 : Int)))))))))
+  (Let "hotCounts" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType histogramCounts.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType histogramCounts.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "doSparse"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogramCounts.ty)))) (Var "hotCounts"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int))) (Var "bucket"))
+  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType histogram.ty) go!"limitBuckets"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h"))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "bucket"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.bool))) (Var "doSparse"))
+  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType histogramCounts.ty) go!"observe"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogramCounts.ty)))) (Var "hotCounts"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType histogramCounts.ty)))) (Pair (Var "hotCounts") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "n") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "doSparse") (Var "$r0")))))))))))
+  (Val #())))))
+
+/-- updateExemplar replaces the exemplar for the provided classic bucket.
+    With empty labels, it's a no-op. It panics if any of the labels is invalid.
+    If histogram is native, the exemplar will be cached into nativeExemplars,
+    which has a limit, and will remove one exemplar when limit is reached.
+
+    go: histogram.go:1157:21 -/
+noncomputable def histogram.updateExemplar.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "h"
+  (Lam "v"
+  (Lam "bucket"
+  (Lam "l"
+  (Seq (App (Val exceptionDo)
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType histogram.ty)))) (Var "h"))
+  (Let "l" (App (Val (GoInstruction (GoAlloc Labels.ty))) (Var "l"))
+  (Let "bucket" (App (Val (GoInstruction (GoAlloc go.int))) (Var "bucket"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.float64))) (Var "v"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (Let "$a1" (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false [_root_.Perennial.time.Time.ty]))))) (App (Val (GoInstruction (StructFieldRef histogram.ty go!"now"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h")))) (Val #()))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad Labels.ty))) (Var "l"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve newExemplar []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Exemplar.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Exemplar.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (If (App (Val (GoInstruction (GoOp GoGt go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef histogram.ty go!"nativeHistogramSchema"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h")))) (Val #(W32 (-2147483648))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.IsNaN []))) (Val #())) (Var "$a0")))) (Val #false))
+  (Let "doSparse" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "doSparse"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Exemplar.ty)))) (Var "e"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType nativeExemplars.ty) go!"addExemplar"))) (App (Val (GoInstruction (StructFieldRef histogram.ty go!"nativeExemplars"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h")))) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "doSparse") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Exemplar.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Exemplar.ty)))) (Var "e")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Value.ty) go!"Store"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.sync.atomic.Value.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.sync.atomic.Value.ty)))) (App (Val (GoInstruction (StructFieldRef histogram.ty go!"exemplars"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "bucket"))))) (Var "$a0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.error (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Exemplar.ty)))) (Pair (Var "e") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals Labels.ty))) (Pair (App (Val (GoInstruction (GoLoad Labels.ty))) (Var "l")) (App (Val (GoInstruction (Convert go.untypedNil Labels.ty))) (Val UntypedNil)))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #())))))))))
+  (Val #()))))))
+
+/-- atomicAddFloat adds the provided float atomically to another float
+    represented by the bit pattern the bits pointer is pointing to.
+
+    go: histogram.go:1654:6 -/
+noncomputable def atomicAddFloat.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "bits"
+  (Lam "v"
+  (Seq (App (Val exceptionDo)
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.float64))) (Var "v"))
+  (Let "bits" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType go.uint64)))) (Var "bits"))
+  (App (App (App (Val doFor) (Lam BAnon
+  (Val #true))) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType go.uint64)))) (Var "bits"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.LoadUint64 []))) (Val #())) (Var "$a0")))
+  (Let "loadedBits" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus go.float64))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "loadedBits"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.Float64frombits []))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.Float64bits []))) (Val #())) (Var "$a0")))
+  (Let "newBits" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType go.uint64)))) (Var "bits"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "loadedBits"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "newBits"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.CompareAndSwapUint64 []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (Val doBreak) (Val #()))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "newBits") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "loadedBits") (Var "$r0")))))))))
+  (Lam BAnon
+  (Val #()))))))
+  (Val #()))))
 
 /-- NewRegistry creates a new vanilla Registry without any Collectors
     pre-registered.
@@ -1691,14 +2192,6 @@ panic, and has no effect beyond the variable), for the reason given.
 function values (built, not called) and other package variables' values or addresses, with no call.
 Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
 has no effect beyond its variable.
-- `nativeHistogramBounds` (`var nativeHistogramBounds = [][]float64{ {0.5}, {0.5, 0.7071067811865475}, {0.5, 0.5946035575013605, 0.7071067811865475, … [sha256:7e5c5c7a1549983f]`): Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
-function values (built, not called) and other package variables' values or addresses, with no call.
-Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
-has no effect beyond its variable.
-- `DefBuckets` (`var DefBuckets = []float64{.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10}`): Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
-function values (built, not called) and other package variables' values or addresses, with no call.
-Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
-has no effect beyond its variable.
 - `errBucketLabelNotAllowed` (`var errBucketLabelNotAllowed = fmt.Errorf( "%q is not allowed as label name in histograms", bucketLabel, )`): Their initializers call, besides literals of constants and other variables' values: `fmt.Errorf` of
 a constant format and constant arguments allocates the formatted error (fmt recovers a panic of a
 formatting method; the arguments have none). So each terminates, cannot panic and has no effect
@@ -1733,8 +2226,6 @@ has no effect beyond its variable.
 -/
 noncomputable def skipped' : List go.SkippedVar := [
   ⟨"github.com/prometheus/client_golang/prometheus.rmNamesForMemStatsMetrics", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var rmNamesForMemStatsMetrics = []string{ goGCHeapTinyAllocsObjects, goGCHeapAllocsObjects, goGCHeapFreesObjects, goGCHe … [sha256:2b5c34f52124cd70]"⟩,
-  ⟨"github.com/prometheus/client_golang/prometheus.nativeHistogramBounds", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var nativeHistogramBounds = [][]float64{ {0.5}, {0.5, 0.7071067811865475}, {0.5, 0.5946035575013605, 0.7071067811865475, … [sha256:7e5c5c7a1549983f]"⟩,
-  ⟨"github.com/prometheus/client_golang/prometheus.DefBuckets", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var DefBuckets = []float64{.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10}"⟩,
   ⟨"github.com/prometheus/client_golang/prometheus.errBucketLabelNotAllowed", "Their initializers call, besides literals of constants and other variables' values: `fmt.Errorf` of\na constant format and constant arguments allocates the formatted error (fmt recovers a panic of a\nformatting method; the arguments have none). So each terminates, cannot panic and has no effect\nbeyond its variable.", "var errBucketLabelNotAllowed = fmt.Errorf( \"%q is not allowed as label name in histograms\", bucketLabel, )"⟩,
   ⟨"github.com/prometheus/client_golang/prometheus.errInconsistentCardinality", "Its initializer calls, besides literals of constants and other variables' values: `errors.New` of a\nconstant allocates an `*errorString`. So it terminates, cannot panic and has no effect beyond its\nvariable.", "var errInconsistentCardinality = errors.New(\"inconsistent label cardinality\")"⟩,
   ⟨"github.com/prometheus/client_golang/prometheus.separatorByteSlice", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var separatorByteSlice = []byte{model.SeparatorByte} // For convenient use with xxhash."⟩,
@@ -1747,7 +2238,7 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"github.com/prometheus/client_golang/prometheus.V2", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var V2 = v2{}"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.prometheus.client_golang.prometheus where
-  pkgImportedPkgs := [pkg_id.errors, pkg_id.math, pkg_id.sync.atomic, pkg_id.time, pkg_id.github_com.prometheus.client_model.go, pkg_id.google_golang_org.protobuf.types.known.timestamppb, pkg_id.fmt, pkg_id.sync]
+  pkgImportedPkgs := [pkg_id.errors, pkg_id.math, pkg_id.sync.atomic, pkg_id.time, pkg_id.github_com.prometheus.client_model.go, pkg_id.google_golang_org.protobuf.types.known.timestamppb, pkg_id.fmt, pkg_id.sort, pkg_id.sync]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
@@ -1764,6 +2255,535 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$v0" (Val #(W64 4602678819172646912))
+  (Let "$v1" (Val #(W64 4602678819172646912))
+  (Let "$v2" (Val #(W64 4604544271217802188))
+  (Let "$v3" (Val #(W64 4602678819172646912))
+  (Let "$v4" (Val #(W64 4603530932265269013))
+  (Let "$v5" (Val #(W64 4604544271217802188))
+  (Let "$v6" (Val #(W64 4605749341110064044))
+  (Let "$v7" (Val #(W64 4602678819172646912))
+  (Let "$v8" (Val #(W64 4603086429763752315))
+  (Let "$v9" (Val #(W64 4603530932265269013))
+  (Let "$v10" (Val #(W64 4604015665680362023))
+  (Let "$v11" (Val #(W64 4604544271217802188))
+  (Let "$v12" (Val #(W64 4605120719643910363))
+  (Let "$v13" (Val #(W64 4605749341110064044))
+  (Let "$v14" (Val #(W64 4606434857679824006))
+  (Let "$v15" (Val #(W64 4602678819172646912))
+  (Let "$v16" (Val #(W64 4602878210562689295))
+  (Let "$v17" (Val #(W64 4603086429763752315))
+  (Let "$v18" (Val #(W64 4603303867616420408))
+  (Let "$v19" (Val #(W64 4603530932265269013))
+  (Let "$v20" (Val #(W64 4603768049924977698))
+  (Let "$v21" (Val #(W64 4604015665680362023))
+  (Let "$v22" (Val #(W64 4604274244321825833))
+  (Let "$v23" (Val #(W64 4604544271217802188))
+  (Let "$v24" (Val #(W64 4604826253225820550))
+  (Let "$v25" (Val #(W64 4605120719643910363))
+  (Let "$v26" (Val #(W64 4605428223204126863))
+  (Let "$v27" (Val #(W64 4605749341110064044))
+  (Let "$v28" (Val #(W64 4606084676120302234))
+  (Let "$v29" (Val #(W64 4606434857679824006))
+  (Let "$v30" (Val #(W64 4606800543101522136))
+  (Let "$v31" (Val #(W64 4602678819172646912))
+  (Let "$v32" (Val #(W64 4602777435163166068))
+  (Let "$v33" (Val #(W64 4602878210562689295))
+  (Let "$v34" (Val #(W64 4602981192656116560))
+  (Let "$v35" (Val #(W64 4603086429763752315))
+  (Let "$v36" (Val #(W64 4603193971263977898))
+  (Let "$v37" (Val #(W64 4603303867616420408))
+  (Let "$v38" (Val #(W64 4603416170385628897))
+  (Let "$v39" (Val #(W64 4603530932265269013))
+  (Let "$v40" (Val #(W64 4603648207102847434))
+  (Let "$v41" (Val #(W64 4603768049924977698))
+  (Let "$v42" (Val #(W64 4603890516963199277))
+  (Let "$v43" (Val #(W64 4604015665680362023))
+  (Let "$v44" (Val #(W64 4604143554797588353))
+  (Let "$v45" (Val #(W64 4604274244321825833))
+  (Let "$v46" (Val #(W64 4604407795574003076))
+  (Let "$v47" (Val #(W64 4604544271217802188))
+  (Let "$v48" (Val #(W64 4604683735289061235))
+  (Let "$v49" (Val #(W64 4604826253225820550))
+  (Let "$v50" (Val #(W64 4604971891899026961))
+  (Let "$v51" (Val #(W64 4605120719643910363))
+  (Let "$v52" (Val #(W64 4605272806292047332))
+  (Let "$v53" (Val #(W64 4605428223204126863))
+  (Let "$v54" (Val #(W64 4605587043303433563))
+  (Let "$v55" (Val #(W64 4605749341110064044))
+  (Let "$v56" (Val #(W64 4605915192775892549))
+  (Let "$v57" (Val #(W64 4606084676120302234))
+  (Let "$v58" (Val #(W64 4606257870666698854))
+  (Let "$v59" (Val #(W64 4606434857679824006))
+  (Let "$v60" (Val #(W64 4606615720203885405))
+  (Let "$v61" (Val #(W64 4606800543101522136))
+  (Let "$v62" (Val #(W64 4606989413093623102))
+  (Let "$v63" (Val #(W64 4602678819172646912))
+  (Let "$v64" (Val #(W64 4602727860157251681))
+  (Let "$v65" (Val #(W64 4602777435163166068))
+  (Let "$v66" (Val #(W64 4602827550005500872))
+  (Let "$v67" (Val #(W64 4602878210562689295))
+  (Let "$v68" (Val #(W64 4602929422777176482))
+  (Let "$v69" (Val #(W64 4602981192656116560))
+  (Let "$v70" (Val #(W64 4603033526272077279))
+  (Let "$v71" (Val #(W64 4603086429763752315))
+  (Let "$v72" (Val #(W64 4603139909336681333))
+  (Let "$v73" (Val #(W64 4603193971263977898))
+  (Let "$v74" (Val #(W64 4603248621887065302))
+  (Let "$v75" (Val #(W64 4603303867616420408))
+  (Let "$v76" (Val #(W64 4603359714932325597))
+  (Let "$v77" (Val #(W64 4603416170385628897))
+  (Let "$v78" (Val #(W64 4603473240598512395))
+  (Let "$v79" (Val #(W64 4603530932265269013))
+  (Let "$v80" (Val #(W64 4603589252153087743))
+  (Let "$v81" (Val #(W64 4603648207102847434))
+  (Let "$v82" (Val #(W64 4603707804029919222))
+  (Let "$v83" (Val #(W64 4603768049924977698))
+  (Let "$v84" (Val #(W64 4603828951854820906))
+  (Let "$v85" (Val #(W64 4603890516963199277))
+  (Let "$v86" (Val #(W64 4603952752471653584))
+  (Let "$v87" (Val #(W64 4604015665680362023))
+  (Let "$v88" (Val #(W64 4604079263968996519))
+  (Let "$v89" (Val #(W64 4604143554797588353))
+  (Let "$v90" (Val #(W64 4604208545707403226))
+  (Let "$v91" (Val #(W64 4604274244321825833))
+  (Let "$v92" (Val #(W64 4604340658347254088))
+  (Let "$v93" (Val #(W64 4604407795574003076))
+  (Let "$v94" (Val #(W64 4604475663877218852))
+  (Let "$v95" (Val #(W64 4604544271217802188))
+  (Let "$v96" (Val #(W64 4604613625643342382))
+  (Let "$v97" (Val #(W64 4604683735289061235))
+  (Let "$v98" (Val #(W64 4604754608378767304))
+  (Let "$v99" (Val #(W64 4604826253225820550))
+  (Let "$v100" (Val #(W64 4604898678234107489))
+  (Let "$v101" (Val #(W64 4604971891899026961))
+  (Let "$v102" (Val #(W64 4605045902808486635))
+  (Let "$v103" (Val #(W64 4605120719643910363))
+  (Let "$v104" (Val #(W64 4605196351181256502))
+  (Let "$v105" (Val #(W64 4605272806292047332))
+  (Let "$v106" (Val #(W64 4605350093944409679))
+  (Let "$v107" (Val #(W64 4605428223204126863))
+  (Let "$v108" (Val #(W64 4605507203235702116))
+  (Let "$v109" (Val #(W64 4605587043303433563))
+  (Let "$v110" (Val #(W64 4605667752772500926))
+  (Let "$v111" (Val #(W64 4605749341110064044))
+  (Let "$v112" (Val #(W64 4605831817886373370))
+  (Let "$v113" (Val #(W64 4605915192775892549))
+  (Let "$v114" (Val #(W64 4605999475558433232))
+  (Let "$v115" (Val #(W64 4606084676120302234))
+  (Let "$v116" (Val #(W64 4606170804455461193))
+  (Let "$v117" (Val #(W64 4606257870666698854))
+  (Let "$v118" (Val #(W64 4606345884966816121))
+  (Let "$v119" (Val #(W64 4606434857679824006))
+  (Let "$v120" (Val #(W64 4606524799242154628))
+  (Let "$v121" (Val #(W64 4606615720203885405))
+  (Let "$v122" (Val #(W64 4606707631229976565))
+  (Let "$v123" (Val #(W64 4606800543101522136))
+  (Let "$v124" (Val #(W64 4606894466717014566))
+  (Let "$v125" (Val #(W64 4606989413093623102))
+  (Let "$v126" (Val #(W64 4607085393368486102))
+  (Let "$v127" (Val #(W64 4602678819172646912))
+  (Let "$v128" (Val #(W64 4602703273273275189))
+  (Let "$v129" (Val #(W64 4602727860157251681))
+  (Let "$v130" (Val #(W64 4602752580545576836))
+  (Let "$v131" (Val #(W64 4602777435163166068))
+  (Let "$v132" (Val #(W64 4602802424738871005))
+  (Let "$v133" (Val #(W64 4602827550005500872))
+  (Let "$v134" (Val #(W64 4602852811699843971))
+  (Let "$v135" (Val #(W64 4602878210562689295))
+  (Let "$v136" (Val #(W64 4602903747338848246))
+  (Let "$v137" (Val #(W64 4602929422777176482))
+  (Let "$v138" (Val #(W64 4602955237630595866))
+  (Let "$v139" (Val #(W64 4602981192656116560))
+  (Let "$v140" (Val #(W64 4603007288614859211))
+  (Let "$v141" (Val #(W64 4603033526272077279))
+  (Let "$v142" (Val #(W64 4603059906397179472))
+  (Let "$v143" (Val #(W64 4603086429763752315))
+  (Let "$v144" (Val #(W64 4603113097149582825))
+  (Let "$v145" (Val #(W64 4603139909336681333))
+  (Let "$v146" (Val #(W64 4603166867111304403))
+  (Let "$v147" (Val #(W64 4603193971263977898))
+  (Let "$v148" (Val #(W64 4603221222589520156))
+  (Let "$v149" (Val #(W64 4603248621887065302))
+  (Let "$v150" (Val #(W64 4603276169960086677))
+  (Let "$v151" (Val #(W64 4603303867616420408))
+  (Let "$v152" (Val #(W64 4603331715668289086))
+  (Let "$v153" (Val #(W64 4603359714932325597))
+  (Let "$v154" (Val #(W64 4603387866229597056))
+  (Let "$v155" (Val #(W64 4603416170385628897))
+  (Let "$v156" (Val #(W64 4603444628230429071))
+  (Let "$v157" (Val #(W64 4603473240598512395))
+  (Let "$v158" (Val #(W64 4603502008328925013))
+  (Let "$v159" (Val #(W64 4603530932265269013))
+  (Let "$v160" (Val #(W64 4603560013255727153))
+  (Let "$v161" (Val #(W64 4603589252153087743))
+  (Let "$v162" (Val #(W64 4603618649814769648))
+  (Let "$v163" (Val #(W64 4603648207102847434))
+  (Let "$v164" (Val #(W64 4603677924884076644))
+  (Let "$v165" (Val #(W64 4603707804029919222))
+  (Let "$v166" (Val #(W64 4603737845416569059))
+  (Let "$v167" (Val #(W64 4603768049924977698))
+  (Let "$v168" (Val #(W64 4603798418440880155))
+  (Let "$v169" (Val #(W64 4603828951854820906))
+  (Let "$v170" (Val #(W64 4603859651062179990))
+  (Let "$v171" (Val #(W64 4603890516963199277))
+  (Let "$v172" (Val #(W64 4603921550463008855))
+  (Let "$v173" (Val #(W64 4603952752471653584))
+  (Let "$v174" (Val #(W64 4603984123904119774))
+  (Let "$v175" (Val #(W64 4604015665680362023))
+  (Let "$v176" (Val #(W64 4604047378725330189))
+  (Let "$v177" (Val #(W64 4604079263968996519))
+  (Let "$v178" (Val #(W64 4604111322346382914))
+  (Let "$v179" (Val #(W64 4604143554797588353))
+  (Let "$v180" (Val #(W64 4604175962267816461))
+  (Let "$v181" (Val #(W64 4604208545707403226))
+  (Let "$v182" (Val #(W64 4604241306071844860))
+  (Let "$v183" (Val #(W64 4604274244321825833))
+  (Let "$v184" (Val #(W64 4604307361423247030))
+  (Let "$v185" (Val #(W64 4604340658347254088))
+  (Let "$v186" (Val #(W64 4604374136070265864))
+  (Let "$v187" (Val #(W64 4604407795574003076))
+  (Let "$v188" (Val #(W64 4604441637845517086))
+  (Let "$v189" (Val #(W64 4604475663877218852))
+  (Let "$v190" (Val #(W64 4604509874666908018))
+  (Let "$v191" (Val #(W64 4604544271217802188))
+  (Let "$v192" (Val #(W64 4604578854538566334))
+  (Let "$v193" (Val #(W64 4604613625643342382))
+  (Let "$v194" (Val #(W64 4604648585551778946))
+  (Let "$v195" (Val #(W64 4604683735289061235))
+  (Let "$v196" (Val #(W64 4604719075885941106))
+  (Let "$v197" (Val #(W64 4604754608378767304))
+  (Let "$v198" (Val #(W64 4604790333809515838))
+  (Let "$v199" (Val #(W64 4604826253225820550))
+  (Let "$v200" (Val #(W64 4604862367681003825))
+  (Let "$v201" (Val #(W64 4604898678234107489))
+  (Let "$v202" (Val #(W64 4604935185949923856))
+  (Let "$v203" (Val #(W64 4604971891899026961))
+  (Let "$v204" (Val #(W64 4605008797157803947))
+  (Let "$v205" (Val #(W64 4605045902808486635))
+  (Let "$v206" (Val #(W64 4605083209939183255))
+  (Let "$v207" (Val #(W64 4605120719643910363))
+  (Let "$v208" (Val #(W64 4605158433022624907))
+  (Let "$v209" (Val #(W64 4605196351181256502))
+  (Let "$v210" (Val #(W64 4605234475231739845))
+  (Let "$v211" (Val #(W64 4605272806292047332))
+  (Let "$v212" (Val #(W64 4605311345486221837))
+  (Let "$v213" (Val #(W64 4605350093944409679))
+  (Let "$v214" (Val #(W64 4605389052802893752))
+  (Let "$v215" (Val #(W64 4605428223204126863))
+  (Let "$v216" (Val #(W64 4605467606296765217))
+  (Let "$v217" (Val #(W64 4605507203235702116))
+  (Let "$v218" (Val #(W64 4605547015182101810))
+  (Let "$v219" (Val #(W64 4605587043303433563))
+  (Let "$v220" (Val #(W64 4605627288773505878))
+  (Let "$v221" (Val #(W64 4605667752772500926))
+  (Let "$v222" (Val #(W64 4605708436487009144))
+  (Let "$v223" (Val #(W64 4605749341110064044))
+  (Let "$v224" (Val #(W64 4605790467841177187))
+  (Let "$v225" (Val #(W64 4605831817886373370))
+  (Let "$v226" (Val #(W64 4605873392458225976))
+  (Let "$v227" (Val #(W64 4605915192775892549))
+  (Let "$v228" (Val #(W64 4605957220065150535))
+  (Let "$v229" (Val #(W64 4605999475558433232))
+  (Let "$v230" (Val #(W64 4606041960494865926))
+  (Let "$v231" (Val #(W64 4606084676120302234))
+  (Let "$v232" (Val #(W64 4606127623687360632))
+  (Let "$v233" (Val #(W64 4606170804455461193))
+  (Let "$v234" (Val #(W64 4606214219690862514))
+  (Let "$v235" (Val #(W64 4606257870666698854))
+  (Let "$v236" (Val #(W64 4606301758663017462))
+  (Let "$v237" (Val #(W64 4606345884966816121))
+  (Let "$v238" (Val #(W64 4606390250872080878))
+  (Let "$v239" (Val #(W64 4606434857679824006))
+  (Let "$v240" (Val #(W64 4606479706698122134))
+  (Let "$v241" (Val #(W64 4606524799242154628))
+  (Let "$v242" (Val #(W64 4606570136634242142))
+  (Let "$v243" (Val #(W64 4606615720203885405))
+  (Let "$v244" (Val #(W64 4606661551287804198))
+  (Let "$v245" (Val #(W64 4606707631229976565))
+  (Let "$v246" (Val #(W64 4606753961381678209))
+  (Let "$v247" (Val #(W64 4606800543101522136))
+  (Let "$v248" (Val #(W64 4606847377755498478))
+  (Let "$v249" (Val #(W64 4606894466717014566))
+  (Let "$v250" (Val #(W64 4606941811366935189))
+  (Let "$v251" (Val #(W64 4606989413093623102))
+  (Let "$v252" (Val #(W64 4607037273292979728))
+  (Let "$v253" (Val #(W64 4607085393368486102))
+  (Let "$v254" (Val #(W64 4607133774731244014))
+  (Let "$v255" (Val #(W64 4602678819172646912))
+  (Let "$v256" (Val #(W64 4602691029669952703))
+  (Let "$v257" (Val #(W64 4602703273273275189))
+  (Let "$v258" (Val #(W64 4602715550072373889))
+  (Let "$v259" (Val #(W64 4602727860157251681))
+  (Let "$v260" (Val #(W64 4602740203618155468))
+  (Let "$v261" (Val #(W64 4602752580545576836))
+  (Let "$v262" (Val #(W64 4602764991030252721))
+  (Let "$v263" (Val #(W64 4602777435163166068))
+  (Let "$v264" (Val #(W64 4602789913035546505))
+  (Let "$v265" (Val #(W64 4602802424738871005))
+  (Let "$v266" (Val #(W64 4602814970364864566))
+  (Let "$v267" (Val #(W64 4602827550005500872))
+  (Let "$v268" (Val #(W64 4602840163753002976))
+  (Let "$v269" (Val #(W64 4602852811699843971))
+  (Let "$v270" (Val #(W64 4602865493938747673))
+  (Let "$v271" (Val #(W64 4602878210562689295))
+  (Let "$v272" (Val #(W64 4602890961664896133))
+  (Let "$v273" (Val #(W64 4602903747338848246))
+  (Let "$v274" (Val #(W64 4602916567678279146))
+  (Let "$v275" (Val #(W64 4602929422777176482))
+  (Let "$v276" (Val #(W64 4602942312729782725))
+  (Let "$v277" (Val #(W64 4602955237630595866))
+  (Let "$v278" (Val #(W64 4602968197574370109))
+  (Let "$v279" (Val #(W64 4602981192656116560))
+  (Let "$v280" (Val #(W64 4602994222971103925))
+  (Let "$v281" (Val #(W64 4603007288614859211))
+  (Let "$v282" (Val #(W64 4603020389683168426))
+  (Let "$v283" (Val #(W64 4603033526272077279))
+  (Let "$v284" (Val #(W64 4603046698477891885))
+  (Let "$v285" (Val #(W64 4603059906397179472))
+  (Let "$v286" (Val #(W64 4603073150126769089))
+  (Let "$v287" (Val #(W64 4603086429763752315))
+  (Let "$v288" (Val #(W64 4603099745405483968))
+  (Let "$v289" (Val #(W64 4603113097149582825))
+  (Let "$v290" (Val #(W64 4603126485093932335))
+  (Let "$v291" (Val #(W64 4603139909336681333))
+  (Let "$v292" (Val #(W64 4603153369976244764))
+  (Let "$v293" (Val #(W64 4603166867111304403))
+  (Let "$v294" (Val #(W64 4603180400840809579))
+  (Let "$v295" (Val #(W64 4603193971263977898))
+  (Let "$v296" (Val #(W64 4603207578480295974))
+  (Let "$v297" (Val #(W64 4603221222589520156))
+  (Let "$v298" (Val #(W64 4603234903691677260))
+  (Let "$v299" (Val #(W64 4603248621887065302))
+  (Let "$v300" (Val #(W64 4603262377276254233))
+  (Let "$v301" (Val #(W64 4603276169960086677))
+  (Let "$v302" (Val #(W64 4603290000039678672))
+  (Let "$v303" (Val #(W64 4603303867616420408))
+  (Let "$v304" (Val #(W64 4603317772791976970))
+  (Let "$v305" (Val #(W64 4603331715668289086))
+  (Let "$v306" (Val #(W64 4603345696347573876))
+  (Let "$v307" (Val #(W64 4603359714932325597))
+  (Let "$v308" (Val #(W64 4603373771525316394))
+  (Let "$v309" (Val #(W64 4603387866229597056))
+  (Let "$v310" (Val #(W64 4603401999148497775))
+  (Let "$v311" (Val #(W64 4603416170385628897))
+  (Let "$v312" (Val #(W64 4603430380044881683))
+  (Let "$v313" (Val #(W64 4603444628230429071))
+  (Let "$v314" (Val #(W64 4603458915046726446))
+  (Let "$v315" (Val #(W64 4603473240598512395))
+  (Let "$v316" (Val #(W64 4603487604990809481))
+  (Let "$v317" (Val #(W64 4603502008328925013))
+  (Let "$v318" (Val #(W64 4603516450718451818))
+  (Let "$v319" (Val #(W64 4603530932265269013))
+  (Let "$v320" (Val #(W64 4603545453075542781))
+  (Let "$v321" (Val #(W64 4603560013255727153))
+  (Let "$v322" (Val #(W64 4603574612912564786))
+  (Let "$v323" (Val #(W64 4603589252153087743))
+  (Let "$v324" (Val #(W64 4603603931084618285))
+  (Let "$v325" (Val #(W64 4603618649814769648))
+  (Let "$v326" (Val #(W64 4603633408451446842))
+  (Let "$v327" (Val #(W64 4603648207102847434))
+  (Let "$v328" (Val #(W64 4603663045877462345))
+  (Let "$v329" (Val #(W64 4603677924884076644))
+  (Let "$v330" (Val #(W64 4603692844231770349))
+  (Let "$v331" (Val #(W64 4603707804029919222))
+  (Let "$v332" (Val #(W64 4603722804388195572))
+  (Let "$v333" (Val #(W64 4603737845416569059))
+  (Let "$v334" (Val #(W64 4603752927225307506))
+  (Let "$v335" (Val #(W64 4603768049924977698))
+  (Let "$v336" (Val #(W64 4603783213626446197))
+  (Let "$v337" (Val #(W64 4603798418440880155))
+  (Let "$v338" (Val #(W64 4603813664479748132))
+  (Let "$v339" (Val #(W64 4603828951854820906))
+  (Let "$v340" (Val #(W64 4603844280678172298))
+  (Let "$v341" (Val #(W64 4603859651062179990))
+  (Let "$v342" (Val #(W64 4603875063119526356))
+  (Let "$v343" (Val #(W64 4603890516963199277))
+  (Let "$v344" (Val #(W64 4603906012706492978))
+  (Let "$v345" (Val #(W64 4603921550463008855))
+  (Let "$v346" (Val #(W64 4603937130346656310))
+  (Let "$v347" (Val #(W64 4603952752471653584))
+  (Let "$v348" (Val #(W64 4603968416952528594))
+  (Let "$v349" (Val #(W64 4603984123904119774))
+  (Let "$v350" (Val #(W64 4603999873441576919))
+  (Let "$v351" (Val #(W64 4604015665680362023))
+  (Let "$v352" (Val #(W64 4604031500736250132))
+  (Let "$v353" (Val #(W64 4604047378725330189))
+  (Let "$v354" (Val #(W64 4604063299764005886))
+  (Let "$v355" (Val #(W64 4604079263968996519))
+  (Let "$v356" (Val #(W64 4604095271457337839))
+  (Let "$v357" (Val #(W64 4604111322346382914))
+  (Let "$v358" (Val #(W64 4604127416753802991))
+  (Let "$v359" (Val #(W64 4604143554797588353))
+  (Let "$v360" (Val #(W64 4604159736596049191))
+  (Let "$v361" (Val #(W64 4604175962267816461))
+  (Let "$v362" (Val #(W64 4604192231931842768))
+  (Let "$v363" (Val #(W64 4604208545707403226))
+  (Let "$v364" (Val #(W64 4604224903714096335))
+  (Let "$v365" (Val #(W64 4604241306071844860))
+  (Let "$v366" (Val #(W64 4604257752900896715))
+  (Let "$v367" (Val #(W64 4604274244321825833))
+  (Let "$v368" (Val #(W64 4604290780455533058))
+  (Let "$v369" (Val #(W64 4604307361423247030))
+  (Let "$v370" (Val #(W64 4604323987346525074))
+  (Let "$v371" (Val #(W64 4604340658347254088))
+  (Let "$v372" (Val #(W64 4604357374547651441))
+  (Let "$v373" (Val #(W64 4604374136070265864))
+  (Let "$v374" (Val #(W64 4604390943037978356))
+  (Let "$v375" (Val #(W64 4604407795574003076))
+  (Let "$v376" (Val #(W64 4604424693801888253))
+  (Let "$v377" (Val #(W64 4604441637845517086))
+  (Let "$v378" (Val #(W64 4604458627829108661))
+  (Let "$v379" (Val #(W64 4604475663877218852))
+  (Let "$v380" (Val #(W64 4604492746114741237))
+  (Let "$v381" (Val #(W64 4604509874666908018))
+  (Let "$v382" (Val #(W64 4604527049659290935))
+  (Let "$v383" (Val #(W64 4604544271217802188))
+  (Let "$v384" (Val #(W64 4604561539468695358))
+  (Let "$v385" (Val #(W64 4604578854538566334))
+  (Let "$v386" (Val #(W64 4604596216554354245))
+  (Let "$v387" (Val #(W64 4604613625643342382))
+  (Let "$v388" (Val #(W64 4604631081933159140))
+  (Let "$v389" (Val #(W64 4604648585551778946))
+  (Let "$v390" (Val #(W64 4604666136627523205))
+  (Let "$v391" (Val #(W64 4604683735289061235))
+  (Let "$v392" (Val #(W64 4604701381665411209))
+  (Let "$v393" (Val #(W64 4604719075885941106))
+  (Let "$v394" (Val #(W64 4604736818080369660))
+  (Let "$v395" (Val #(W64 4604754608378767304))
+  (Let "$v396" (Val #(W64 4604772446911557129))
+  (Let "$v397" (Val #(W64 4604790333809515838))
+  (Let "$v398" (Val #(W64 4604808269203774709))
+  (Let "$v399" (Val #(W64 4604826253225820550))
+  (Let "$v400" (Val #(W64 4604844286007496666))
+  (Let "$v401" (Val #(W64 4604862367681003825))
+  (Let "$v402" (Val #(W64 4604880498378901231))
+  (Let "$v403" (Val #(W64 4604898678234107489))
+  (Let "$v404" (Val #(W64 4604916907379901584))
+  (Let "$v405" (Val #(W64 4604935185949923856))
+  (Let "$v406" (Val #(W64 4604953514078176984))
+  (Let "$v407" (Val #(W64 4604971891899026961))
+  (Let "$v408" (Val #(W64 4604990319547204086))
+  (Let "$v409" (Val #(W64 4605008797157803947))
+  (Let "$v410" (Val #(W64 4605027324866288415))
+  (Let "$v411" (Val #(W64 4605045902808486635))
+  (Let "$v412" (Val #(W64 4605064531120596021))
+  (Let "$v413" (Val #(W64 4605083209939183255))
+  (Let "$v414" (Val #(W64 4605101939401185293))
+  (Let "$v415" (Val #(W64 4605120719643910363))
+  (Let "$v416" (Val #(W64 4605139550805038968))
+  (Let "$v417" (Val #(W64 4605158433022624907))
+  (Let "$v418" (Val #(W64 4605177366435096280))
+  (Let "$v419" (Val #(W64 4605196351181256502))
+  (Let "$v420" (Val #(W64 4605215387400285322))
+  (Let "$v421" (Val #(W64 4605234475231739845))
+  (Let "$v422" (Val #(W64 4605253614815555554))
+  (Let "$v423" (Val #(W64 4605272806292047332))
+  (Let "$v424" (Val #(W64 4605292049801910500))
+  (Let "$v425" (Val #(W64 4605311345486221837))
+  (Let "$v426" (Val #(W64 4605330693486440625))
+  (Let "$v427" (Val #(W64 4605350093944409679))
+  (Let "$v428" (Val #(W64 4605369547002356386))
+  (Let "$v429" (Val #(W64 4605389052802893752))
+  (Let "$v430" (Val #(W64 4605408611489021451))
+  (Let "$v431" (Val #(W64 4605428223204126863))
+  (Let "$v432" (Val #(W64 4605447888091986132))
+  (Let "$v433" (Val #(W64 4605467606296765217))
+  (Let "$v434" (Val #(W64 4605487377963020956))
+  (Let "$v435" (Val #(W64 4605507203235702116))
+  (Let "$v436" (Val #(W64 4605527082260150459))
+  (Let "$v437" (Val #(W64 4605547015182101810))
+  (Let "$v438" (Val #(W64 4605567002147687127))
+  (Let "$v439" (Val #(W64 4605587043303433563))
+  (Let "$v440" (Val #(W64 4605607138796265553))
+  (Let "$v441" (Val #(W64 4605627288773505878))
+  (Let "$v442" (Val #(W64 4605647493382876759))
+  (Let "$v443" (Val #(W64 4605667752772500926))
+  (Let "$v444" (Val #(W64 4605688067090902713))
+  (Let "$v445" (Val #(W64 4605708436487009144))
+  (Let "$v446" (Val #(W64 4605728861110151027))
+  (Let "$v447" (Val #(W64 4605749341110064044))
+  (Let "$v448" (Val #(W64 4605769876636889854))
+  (Let "$v449" (Val #(W64 4605790467841177187))
+  (Let "$v450" (Val #(W64 4605811114873882960))
+  (Let "$v451" (Val #(W64 4605831817886373370))
+  (Let "$v452" (Val #(W64 4605852577030425008))
+  (Let "$v453" (Val #(W64 4605873392458225976))
+  (Let "$v454" (Val #(W64 4605894264322377001))
+  (Let "$v455" (Val #(W64 4605915192775892549))
+  (Let "$v456" (Val #(W64 4605936177972201954))
+  (Let "$v457" (Val #(W64 4605957220065150535))
+  (Let "$v458" (Val #(W64 4605978319209000733))
+  (Let "$v459" (Val #(W64 4605999475558433232))
+  (Let "$v460" (Val #(W64 4606020689268548101))
+  (Let "$v461" (Val #(W64 4606041960494865926))
+  (Let "$v462" (Val #(W64 4606063289393328955))
+  (Let "$v463" (Val #(W64 4606084676120302234))
+  (Let "$v464" (Val #(W64 4606106120832574762))
+  (Let "$v465" (Val #(W64 4606127623687360632))
+  (Let "$v466" (Val #(W64 4606149184842300192))
+  (Let "$v467" (Val #(W64 4606170804455461193))
+  (Let "$v468" (Val #(W64 4606192482685339953))
+  (Let "$v469" (Val #(W64 4606214219690862514))
+  (Let "$v470" (Val #(W64 4606236015631385816))
+  (Let "$v471" (Val #(W64 4606257870666698854))
+  (Let "$v472" (Val #(W64 4606279784957023858))
+  (Let "$v473" (Val #(W64 4606301758663017462))
+  (Let "$v474" (Val #(W64 4606323791945771888))
+  (Let "$v475" (Val #(W64 4606345884966816121))
+  (Let "$v476" (Val #(W64 4606368037888117094))
+  (Let "$v477" (Val #(W64 4606390250872080878))
+  (Let "$v478" (Val #(W64 4606412524081553875))
+  (Let "$v479" (Val #(W64 4606434857679824006))
+  (Let "$v480" (Val #(W64 4606457251830621906))
+  (Let "$v481" (Val #(W64 4606479706698122134))
+  (Let "$v482" (Val #(W64 4606502222446944372))
+  (Let "$v483" (Val #(W64 4606524799242154628))
+  (Let "$v484" (Val #(W64 4606547437249266451))
+  (Let "$v485" (Val #(W64 4606570136634242142))
+  (Let "$v486" (Val #(W64 4606592897563493974))
+  (Let "$v487" (Val #(W64 4606615720203885405))
+  (Let "$v488" (Val #(W64 4606638604722732310))
+  (Let "$v489" (Val #(W64 4606661551287804198))
+  (Let "$v490" (Val #(W64 4606684560067325455))
+  (Let "$v491" (Val #(W64 4606707631229976565))
+  (Let "$v492" (Val #(W64 4606730764944895349))
+  (Let "$v493" (Val #(W64 4606753961381678209))
+  (Let "$v494" (Val #(W64 4606777220710381374))
+  (Let "$v495" (Val #(W64 4606800543101522136))
+  (Let "$v496" (Val #(W64 4606823928726080109))
+  (Let "$v497" (Val #(W64 4606847377755498478))
+  (Let "$v498" (Val #(W64 4606870890361685262))
+  (Let "$v499" (Val #(W64 4606894466717014566))
+  (Let "$v500" (Val #(W64 4606918106994327849))
+  (Let "$v501" (Val #(W64 4606941811366935189))
+  (Let "$v502" (Val #(W64 4606965580008616562))
+  (Let "$v503" (Val #(W64 4606989413093623102))
+  (Let "$v504" (Val #(W64 4607013310796678390))
+  (Let "$v505" (Val #(W64 4607037273292979728))
+  (Let "$v506" (Val #(W64 4607061300758199430))
+  (Let "$v507" (Val #(W64 4607085393368486102))
+  (Let "$v508" (Val #(W64 4607109551300465938))
+  (Let "$v509" (Val #(W64 4607133774731244014))
+  (Let "$v510" (Val #(W64 4607158063838405590))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.SliceType go.float64))))) (LiteralValue [(KeyedElement none (ElementLiteralValue [(KeyedElement none (ElementExpression go.float64 (Var "$v0")))])), (KeyedElement none (ElementLiteralValue [(KeyedElement none (ElementExpression go.float64 (Var "$v1"))), (KeyedElement none (ElementExpression go.float64 (Var "$v2")))])), (KeyedElement none (ElementLiteralValue [(KeyedElement none (ElementExpression go.float64 (Var "$v3"))), (KeyedElement none (ElementExpression go.float64 (Var "$v4"))), (KeyedElement none (ElementExpression go.float64 (Var "$v5"))), (KeyedElement none (ElementExpression go.float64 (Var "$v6")))])), (KeyedElement none (ElementLiteralValue [(KeyedElement none (ElementExpression go.float64 (Var "$v7"))), (KeyedElement none (ElementExpression go.float64 (Var "$v8"))), (KeyedElement none (ElementExpression go.float64 (Var "$v9"))), (KeyedElement none (ElementExpression go.float64 (Var "$v10"))), (KeyedElement none (ElementExpression go.float64 (Var "$v11"))), (KeyedElement none (ElementExpression go.float64 (Var "$v12"))), (KeyedElement none (ElementExpression go.float64 (Var "$v13"))), (KeyedElement none (ElementExpression go.float64 (Var "$v14")))])), (KeyedElement none (ElementLiteralValue [(KeyedElement none (ElementExpression go.float64 (Var "$v15"))), (KeyedElement none (ElementExpression go.float64 (Var "$v16"))), (KeyedElement none (ElementExpression go.float64 (Var "$v17"))), (KeyedElement none (ElementExpression go.float64 (Var "$v18"))), (KeyedElement none (ElementExpression go.float64 (Var "$v19"))), (KeyedElement none (ElementExpression go.float64 (Var "$v20"))), (KeyedElement none (ElementExpression go.float64 (Var "$v21"))), (KeyedElement none (ElementExpression go.float64 (Var "$v22"))), (KeyedElement none (ElementExpression go.float64 (Var "$v23"))), (KeyedElement none (ElementExpression go.float64 (Var "$v24"))), (KeyedElement none (ElementExpression go.float64 (Var "$v25"))), (KeyedElement none (ElementExpression go.float64 (Var "$v26"))), (KeyedElement none (ElementExpression go.float64 (Var "$v27"))), (KeyedElement none (ElementExpression go.float64 (Var "$v28"))), (KeyedElement none (ElementExpression go.float64 (Var "$v29"))), (KeyedElement none (ElementExpression go.float64 (Var "$v30")))])), (KeyedElement none (ElementLiteralValue [(KeyedElement none (ElementExpression go.float64 (Var "$v31"))), (KeyedElement none (ElementExpression go.float64 (Var "$v32"))), (KeyedElement none (ElementExpression go.float64 (Var "$v33"))), (KeyedElement none (ElementExpression go.float64 (Var "$v34"))), (KeyedElement none (ElementExpression go.float64 (Var "$v35"))), (KeyedElement none (ElementExpression go.float64 (Var "$v36"))), (KeyedElement none (ElementExpression go.float64 (Var "$v37"))), (KeyedElement none (ElementExpression go.float64 (Var "$v38"))), (KeyedElement none (ElementExpression go.float64 (Var "$v39"))), (KeyedElement none (ElementExpression go.float64 (Var "$v40"))), (KeyedElement none (ElementExpression go.float64 (Var "$v41"))), (KeyedElement none (ElementExpression go.float64 (Var "$v42"))), (KeyedElement none (ElementExpression go.float64 (Var "$v43"))), (KeyedElement none (ElementExpression go.float64 (Var "$v44"))), (KeyedElement none (ElementExpression go.float64 (Var "$v45"))), (KeyedElement none (ElementExpression go.float64 (Var "$v46"))), (KeyedElement none (ElementExpression go.float64 (Var "$v47"))), (KeyedElement none (ElementExpression go.float64 (Var "$v48"))), (KeyedElement none (ElementExpression go.float64 (Var "$v49"))), (KeyedElement none (ElementExpression go.float64 (Var "$v50"))), (KeyedElement none (ElementExpression go.float64 (Var "$v51"))), (KeyedElement none (ElementExpression go.float64 (Var "$v52"))), (KeyedElement none (ElementExpression go.float64 (Var "$v53"))), (KeyedElement none (ElementExpression go.float64 (Var "$v54"))), (KeyedElement none (ElementExpression go.float64 (Var "$v55"))), (KeyedElement none (ElementExpression go.float64 (Var "$v56"))), (KeyedElement none (ElementExpression go.float64 (Var "$v57"))), (KeyedElement none (ElementExpression go.float64 (Var "$v58"))), (KeyedElement none (ElementExpression go.float64 (Var "$v59"))), (KeyedElement none (ElementExpression go.float64 (Var "$v60"))), (KeyedElement none (ElementExpression go.float64 (Var "$v61"))), (KeyedElement none (ElementExpression go.float64 (Var "$v62")))])), (KeyedElement none (ElementLiteralValue [(KeyedElement none (ElementExpression go.float64 (Var "$v63"))), (KeyedElement none (ElementExpression go.float64 (Var "$v64"))), (KeyedElement none (ElementExpression go.float64 (Var "$v65"))), (KeyedElement none (ElementExpression go.float64 (Var "$v66"))), (KeyedElement none (ElementExpression go.float64 (Var "$v67"))), (KeyedElement none (ElementExpression go.float64 (Var "$v68"))), (KeyedElement none (ElementExpression go.float64 (Var "$v69"))), (KeyedElement none (ElementExpression go.float64 (Var "$v70"))), (KeyedElement none (ElementExpression go.float64 (Var "$v71"))), (KeyedElement none (ElementExpression go.float64 (Var "$v72"))), (KeyedElement none (ElementExpression go.float64 (Var "$v73"))), (KeyedElement none (ElementExpression go.float64 (Var "$v74"))), (KeyedElement none (ElementExpression go.float64 (Var "$v75"))), (KeyedElement none (ElementExpression go.float64 (Var "$v76"))), (KeyedElement none (ElementExpression go.float64 (Var "$v77"))), (KeyedElement none (ElementExpression go.float64 (Var "$v78"))), (KeyedElement none (ElementExpression go.float64 (Var "$v79"))), (KeyedElement none (ElementExpression go.float64 (Var "$v80"))), (KeyedElement none (ElementExpression go.float64 (Var "$v81"))), (KeyedElement none (ElementExpression go.float64 (Var "$v82"))), (KeyedElement none (ElementExpression go.float64 (Var "$v83"))), (KeyedElement none (ElementExpression go.float64 (Var "$v84"))), (KeyedElement none (ElementExpression go.float64 (Var "$v85"))), (KeyedElement none (ElementExpression go.float64 (Var "$v86"))), (KeyedElement none (ElementExpression go.float64 (Var "$v87"))), (KeyedElement none (ElementExpression go.float64 (Var "$v88"))), (KeyedElement none (ElementExpression go.float64 (Var "$v89"))), (KeyedElement none (ElementExpression go.float64 (Var "$v90"))), (KeyedElement none (ElementExpression go.float64 (Var "$v91"))), (KeyedElement none (ElementExpression go.float64 (Var "$v92"))), (KeyedElement none (ElementExpression go.float64 (Var "$v93"))), (KeyedElement none (ElementExpression go.float64 (Var "$v94"))), (KeyedElement none (ElementExpression go.float64 (Var "$v95"))), (KeyedElement none (ElementExpression go.float64 (Var "$v96"))), (KeyedElement none (ElementExpression go.float64 (Var "$v97"))), (KeyedElement none (ElementExpression go.float64 (Var "$v98"))), (KeyedElement none (ElementExpression go.float64 (Var "$v99"))), (KeyedElement none (ElementExpression go.float64 (Var "$v100"))), (KeyedElement none (ElementExpression go.float64 (Var "$v101"))), (KeyedElement none (ElementExpression go.float64 (Var "$v102"))), (KeyedElement none (ElementExpression go.float64 (Var "$v103"))), (KeyedElement none (ElementExpression go.float64 (Var "$v104"))), (KeyedElement none (ElementExpression go.float64 (Var "$v105"))), (KeyedElement none (ElementExpression go.float64 (Var "$v106"))), (KeyedElement none (ElementExpression go.float64 (Var "$v107"))), (KeyedElement none (ElementExpression go.float64 (Var "$v108"))), (KeyedElement none (ElementExpression go.float64 (Var "$v109"))), (KeyedElement none (ElementExpression go.float64 (Var "$v110"))), (KeyedElement none (ElementExpression go.float64 (Var "$v111"))), (KeyedElement none (ElementExpression go.float64 (Var "$v112"))), (KeyedElement none (ElementExpression go.float64 (Var "$v113"))), (KeyedElement none (ElementExpression go.float64 (Var "$v114"))), (KeyedElement none (ElementExpression go.float64 (Var "$v115"))), (KeyedElement none (ElementExpression go.float64 (Var "$v116"))), (KeyedElement none (ElementExpression go.float64 (Var "$v117"))), (KeyedElement none (ElementExpression go.float64 (Var "$v118"))), (KeyedElement none (ElementExpression go.float64 (Var "$v119"))), (KeyedElement none (ElementExpression go.float64 (Var "$v120"))), (KeyedElement none (ElementExpression go.float64 (Var "$v121"))), (KeyedElement none (ElementExpression go.float64 (Var "$v122"))), (KeyedElement none (ElementExpression go.float64 (Var "$v123"))), (KeyedElement none (ElementExpression go.float64 (Var "$v124"))), (KeyedElement none (ElementExpression go.float64 (Var "$v125"))), (KeyedElement none (ElementExpression go.float64 (Var "$v126")))])), (KeyedElement none (ElementLiteralValue [(KeyedElement none (ElementExpression go.float64 (Var "$v127"))), (KeyedElement none (ElementExpression go.float64 (Var "$v128"))), (KeyedElement none (ElementExpression go.float64 (Var "$v129"))), (KeyedElement none (ElementExpression go.float64 (Var "$v130"))), (KeyedElement none (ElementExpression go.float64 (Var "$v131"))), (KeyedElement none (ElementExpression go.float64 (Var "$v132"))), (KeyedElement none (ElementExpression go.float64 (Var "$v133"))), (KeyedElement none (ElementExpression go.float64 (Var "$v134"))), (KeyedElement none (ElementExpression go.float64 (Var "$v135"))), (KeyedElement none (ElementExpression go.float64 (Var "$v136"))), (KeyedElement none (ElementExpression go.float64 (Var "$v137"))), (KeyedElement none (ElementExpression go.float64 (Var "$v138"))), (KeyedElement none (ElementExpression go.float64 (Var "$v139"))), (KeyedElement none (ElementExpression go.float64 (Var "$v140"))), (KeyedElement none (ElementExpression go.float64 (Var "$v141"))), (KeyedElement none (ElementExpression go.float64 (Var "$v142"))), (KeyedElement none (ElementExpression go.float64 (Var "$v143"))), (KeyedElement none (ElementExpression go.float64 (Var "$v144"))), (KeyedElement none (ElementExpression go.float64 (Var "$v145"))), (KeyedElement none (ElementExpression go.float64 (Var "$v146"))), (KeyedElement none (ElementExpression go.float64 (Var "$v147"))), (KeyedElement none (ElementExpression go.float64 (Var "$v148"))), (KeyedElement none (ElementExpression go.float64 (Var "$v149"))), (KeyedElement none (ElementExpression go.float64 (Var "$v150"))), (KeyedElement none (ElementExpression go.float64 (Var "$v151"))), (KeyedElement none (ElementExpression go.float64 (Var "$v152"))), (KeyedElement none (ElementExpression go.float64 (Var "$v153"))), (KeyedElement none (ElementExpression go.float64 (Var "$v154"))), (KeyedElement none (ElementExpression go.float64 (Var "$v155"))), (KeyedElement none (ElementExpression go.float64 (Var "$v156"))), (KeyedElement none (ElementExpression go.float64 (Var "$v157"))), (KeyedElement none (ElementExpression go.float64 (Var "$v158"))), (KeyedElement none (ElementExpression go.float64 (Var "$v159"))), (KeyedElement none (ElementExpression go.float64 (Var "$v160"))), (KeyedElement none (ElementExpression go.float64 (Var "$v161"))), (KeyedElement none (ElementExpression go.float64 (Var "$v162"))), (KeyedElement none (ElementExpression go.float64 (Var "$v163"))), (KeyedElement none (ElementExpression go.float64 (Var "$v164"))), (KeyedElement none (ElementExpression go.float64 (Var "$v165"))), (KeyedElement none (ElementExpression go.float64 (Var "$v166"))), (KeyedElement none (ElementExpression go.float64 (Var "$v167"))), (KeyedElement none (ElementExpression go.float64 (Var "$v168"))), (KeyedElement none (ElementExpression go.float64 (Var "$v169"))), (KeyedElement none (ElementExpression go.float64 (Var "$v170"))), (KeyedElement none (ElementExpression go.float64 (Var "$v171"))), (KeyedElement none (ElementExpression go.float64 (Var "$v172"))), (KeyedElement none (ElementExpression go.float64 (Var "$v173"))), (KeyedElement none (ElementExpression go.float64 (Var "$v174"))), (KeyedElement none (ElementExpression go.float64 (Var "$v175"))), (KeyedElement none (ElementExpression go.float64 (Var "$v176"))), (KeyedElement none (ElementExpression go.float64 (Var "$v177"))), (KeyedElement none (ElementExpression go.float64 (Var "$v178"))), (KeyedElement none (ElementExpression go.float64 (Var "$v179"))), (KeyedElement none (ElementExpression go.float64 (Var "$v180"))), (KeyedElement none (ElementExpression go.float64 (Var "$v181"))), (KeyedElement none (ElementExpression go.float64 (Var "$v182"))), (KeyedElement none (ElementExpression go.float64 (Var "$v183"))), (KeyedElement none (ElementExpression go.float64 (Var "$v184"))), (KeyedElement none (ElementExpression go.float64 (Var "$v185"))), (KeyedElement none (ElementExpression go.float64 (Var "$v186"))), (KeyedElement none (ElementExpression go.float64 (Var "$v187"))), (KeyedElement none (ElementExpression go.float64 (Var "$v188"))), (KeyedElement none (ElementExpression go.float64 (Var "$v189"))), (KeyedElement none (ElementExpression go.float64 (Var "$v190"))), (KeyedElement none (ElementExpression go.float64 (Var "$v191"))), (KeyedElement none (ElementExpression go.float64 (Var "$v192"))), (KeyedElement none (ElementExpression go.float64 (Var "$v193"))), (KeyedElement none (ElementExpression go.float64 (Var "$v194"))), (KeyedElement none (ElementExpression go.float64 (Var "$v195"))), (KeyedElement none (ElementExpression go.float64 (Var "$v196"))), (KeyedElement none (ElementExpression go.float64 (Var "$v197"))), (KeyedElement none (ElementExpression go.float64 (Var "$v198"))), (KeyedElement none (ElementExpression go.float64 (Var "$v199"))), (KeyedElement none (ElementExpression go.float64 (Var "$v200"))), (KeyedElement none (ElementExpression go.float64 (Var "$v201"))), (KeyedElement none (ElementExpression go.float64 (Var "$v202"))), (KeyedElement none (ElementExpression go.float64 (Var "$v203"))), (KeyedElement none (ElementExpression go.float64 (Var "$v204"))), (KeyedElement none (ElementExpression go.float64 (Var "$v205"))), (KeyedElement none (ElementExpression go.float64 (Var "$v206"))), (KeyedElement none (ElementExpression go.float64 (Var "$v207"))), (KeyedElement none (ElementExpression go.float64 (Var "$v208"))), (KeyedElement none (ElementExpression go.float64 (Var "$v209"))), (KeyedElement none (ElementExpression go.float64 (Var "$v210"))), (KeyedElement none (ElementExpression go.float64 (Var "$v211"))), (KeyedElement none (ElementExpression go.float64 (Var "$v212"))), (KeyedElement none (ElementExpression go.float64 (Var "$v213"))), (KeyedElement none (ElementExpression go.float64 (Var "$v214"))), (KeyedElement none (ElementExpression go.float64 (Var "$v215"))), (KeyedElement none (ElementExpression go.float64 (Var "$v216"))), (KeyedElement none (ElementExpression go.float64 (Var "$v217"))), (KeyedElement none (ElementExpression go.float64 (Var "$v218"))), (KeyedElement none (ElementExpression go.float64 (Var "$v219"))), (KeyedElement none (ElementExpression go.float64 (Var "$v220"))), (KeyedElement none (ElementExpression go.float64 (Var "$v221"))), (KeyedElement none (ElementExpression go.float64 (Var "$v222"))), (KeyedElement none (ElementExpression go.float64 (Var "$v223"))), (KeyedElement none (ElementExpression go.float64 (Var "$v224"))), (KeyedElement none (ElementExpression go.float64 (Var "$v225"))), (KeyedElement none (ElementExpression go.float64 (Var "$v226"))), (KeyedElement none (ElementExpression go.float64 (Var "$v227"))), (KeyedElement none (ElementExpression go.float64 (Var "$v228"))), (KeyedElement none (ElementExpression go.float64 (Var "$v229"))), (KeyedElement none (ElementExpression go.float64 (Var "$v230"))), (KeyedElement none (ElementExpression go.float64 (Var "$v231"))), (KeyedElement none (ElementExpression go.float64 (Var "$v232"))), (KeyedElement none (ElementExpression go.float64 (Var "$v233"))), (KeyedElement none (ElementExpression go.float64 (Var "$v234"))), (KeyedElement none (ElementExpression go.float64 (Var "$v235"))), (KeyedElement none (ElementExpression go.float64 (Var "$v236"))), (KeyedElement none (ElementExpression go.float64 (Var "$v237"))), (KeyedElement none (ElementExpression go.float64 (Var "$v238"))), (KeyedElement none (ElementExpression go.float64 (Var "$v239"))), (KeyedElement none (ElementExpression go.float64 (Var "$v240"))), (KeyedElement none (ElementExpression go.float64 (Var "$v241"))), (KeyedElement none (ElementExpression go.float64 (Var "$v242"))), (KeyedElement none (ElementExpression go.float64 (Var "$v243"))), (KeyedElement none (ElementExpression go.float64 (Var "$v244"))), (KeyedElement none (ElementExpression go.float64 (Var "$v245"))), (KeyedElement none (ElementExpression go.float64 (Var "$v246"))), (KeyedElement none (ElementExpression go.float64 (Var "$v247"))), (KeyedElement none (ElementExpression go.float64 (Var "$v248"))), (KeyedElement none (ElementExpression go.float64 (Var "$v249"))), (KeyedElement none (ElementExpression go.float64 (Var "$v250"))), (KeyedElement none (ElementExpression go.float64 (Var "$v251"))), (KeyedElement none (ElementExpression go.float64 (Var "$v252"))), (KeyedElement none (ElementExpression go.float64 (Var "$v253"))), (KeyedElement none (ElementExpression go.float64 (Var "$v254")))])), (KeyedElement none (ElementLiteralValue [(KeyedElement none (ElementExpression go.float64 (Var "$v255"))), (KeyedElement none (ElementExpression go.float64 (Var "$v256"))), (KeyedElement none (ElementExpression go.float64 (Var "$v257"))), (KeyedElement none (ElementExpression go.float64 (Var "$v258"))), (KeyedElement none (ElementExpression go.float64 (Var "$v259"))), (KeyedElement none (ElementExpression go.float64 (Var "$v260"))), (KeyedElement none (ElementExpression go.float64 (Var "$v261"))), (KeyedElement none (ElementExpression go.float64 (Var "$v262"))), (KeyedElement none (ElementExpression go.float64 (Var "$v263"))), (KeyedElement none (ElementExpression go.float64 (Var "$v264"))), (KeyedElement none (ElementExpression go.float64 (Var "$v265"))), (KeyedElement none (ElementExpression go.float64 (Var "$v266"))), (KeyedElement none (ElementExpression go.float64 (Var "$v267"))), (KeyedElement none (ElementExpression go.float64 (Var "$v268"))), (KeyedElement none (ElementExpression go.float64 (Var "$v269"))), (KeyedElement none (ElementExpression go.float64 (Var "$v270"))), (KeyedElement none (ElementExpression go.float64 (Var "$v271"))), (KeyedElement none (ElementExpression go.float64 (Var "$v272"))), (KeyedElement none (ElementExpression go.float64 (Var "$v273"))), (KeyedElement none (ElementExpression go.float64 (Var "$v274"))), (KeyedElement none (ElementExpression go.float64 (Var "$v275"))), (KeyedElement none (ElementExpression go.float64 (Var "$v276"))), (KeyedElement none (ElementExpression go.float64 (Var "$v277"))), (KeyedElement none (ElementExpression go.float64 (Var "$v278"))), (KeyedElement none (ElementExpression go.float64 (Var "$v279"))), (KeyedElement none (ElementExpression go.float64 (Var "$v280"))), (KeyedElement none (ElementExpression go.float64 (Var "$v281"))), (KeyedElement none (ElementExpression go.float64 (Var "$v282"))), (KeyedElement none (ElementExpression go.float64 (Var "$v283"))), (KeyedElement none (ElementExpression go.float64 (Var "$v284"))), (KeyedElement none (ElementExpression go.float64 (Var "$v285"))), (KeyedElement none (ElementExpression go.float64 (Var "$v286"))), (KeyedElement none (ElementExpression go.float64 (Var "$v287"))), (KeyedElement none (ElementExpression go.float64 (Var "$v288"))), (KeyedElement none (ElementExpression go.float64 (Var "$v289"))), (KeyedElement none (ElementExpression go.float64 (Var "$v290"))), (KeyedElement none (ElementExpression go.float64 (Var "$v291"))), (KeyedElement none (ElementExpression go.float64 (Var "$v292"))), (KeyedElement none (ElementExpression go.float64 (Var "$v293"))), (KeyedElement none (ElementExpression go.float64 (Var "$v294"))), (KeyedElement none (ElementExpression go.float64 (Var "$v295"))), (KeyedElement none (ElementExpression go.float64 (Var "$v296"))), (KeyedElement none (ElementExpression go.float64 (Var "$v297"))), (KeyedElement none (ElementExpression go.float64 (Var "$v298"))), (KeyedElement none (ElementExpression go.float64 (Var "$v299"))), (KeyedElement none (ElementExpression go.float64 (Var "$v300"))), (KeyedElement none (ElementExpression go.float64 (Var "$v301"))), (KeyedElement none (ElementExpression go.float64 (Var "$v302"))), (KeyedElement none (ElementExpression go.float64 (Var "$v303"))), (KeyedElement none (ElementExpression go.float64 (Var "$v304"))), (KeyedElement none (ElementExpression go.float64 (Var "$v305"))), (KeyedElement none (ElementExpression go.float64 (Var "$v306"))), (KeyedElement none (ElementExpression go.float64 (Var "$v307"))), (KeyedElement none (ElementExpression go.float64 (Var "$v308"))), (KeyedElement none (ElementExpression go.float64 (Var "$v309"))), (KeyedElement none (ElementExpression go.float64 (Var "$v310"))), (KeyedElement none (ElementExpression go.float64 (Var "$v311"))), (KeyedElement none (ElementExpression go.float64 (Var "$v312"))), (KeyedElement none (ElementExpression go.float64 (Var "$v313"))), (KeyedElement none (ElementExpression go.float64 (Var "$v314"))), (KeyedElement none (ElementExpression go.float64 (Var "$v315"))), (KeyedElement none (ElementExpression go.float64 (Var "$v316"))), (KeyedElement none (ElementExpression go.float64 (Var "$v317"))), (KeyedElement none (ElementExpression go.float64 (Var "$v318"))), (KeyedElement none (ElementExpression go.float64 (Var "$v319"))), (KeyedElement none (ElementExpression go.float64 (Var "$v320"))), (KeyedElement none (ElementExpression go.float64 (Var "$v321"))), (KeyedElement none (ElementExpression go.float64 (Var "$v322"))), (KeyedElement none (ElementExpression go.float64 (Var "$v323"))), (KeyedElement none (ElementExpression go.float64 (Var "$v324"))), (KeyedElement none (ElementExpression go.float64 (Var "$v325"))), (KeyedElement none (ElementExpression go.float64 (Var "$v326"))), (KeyedElement none (ElementExpression go.float64 (Var "$v327"))), (KeyedElement none (ElementExpression go.float64 (Var "$v328"))), (KeyedElement none (ElementExpression go.float64 (Var "$v329"))), (KeyedElement none (ElementExpression go.float64 (Var "$v330"))), (KeyedElement none (ElementExpression go.float64 (Var "$v331"))), (KeyedElement none (ElementExpression go.float64 (Var "$v332"))), (KeyedElement none (ElementExpression go.float64 (Var "$v333"))), (KeyedElement none (ElementExpression go.float64 (Var "$v334"))), (KeyedElement none (ElementExpression go.float64 (Var "$v335"))), (KeyedElement none (ElementExpression go.float64 (Var "$v336"))), (KeyedElement none (ElementExpression go.float64 (Var "$v337"))), (KeyedElement none (ElementExpression go.float64 (Var "$v338"))), (KeyedElement none (ElementExpression go.float64 (Var "$v339"))), (KeyedElement none (ElementExpression go.float64 (Var "$v340"))), (KeyedElement none (ElementExpression go.float64 (Var "$v341"))), (KeyedElement none (ElementExpression go.float64 (Var "$v342"))), (KeyedElement none (ElementExpression go.float64 (Var "$v343"))), (KeyedElement none (ElementExpression go.float64 (Var "$v344"))), (KeyedElement none (ElementExpression go.float64 (Var "$v345"))), (KeyedElement none (ElementExpression go.float64 (Var "$v346"))), (KeyedElement none (ElementExpression go.float64 (Var "$v347"))), (KeyedElement none (ElementExpression go.float64 (Var "$v348"))), (KeyedElement none (ElementExpression go.float64 (Var "$v349"))), (KeyedElement none (ElementExpression go.float64 (Var "$v350"))), (KeyedElement none (ElementExpression go.float64 (Var "$v351"))), (KeyedElement none (ElementExpression go.float64 (Var "$v352"))), (KeyedElement none (ElementExpression go.float64 (Var "$v353"))), (KeyedElement none (ElementExpression go.float64 (Var "$v354"))), (KeyedElement none (ElementExpression go.float64 (Var "$v355"))), (KeyedElement none (ElementExpression go.float64 (Var "$v356"))), (KeyedElement none (ElementExpression go.float64 (Var "$v357"))), (KeyedElement none (ElementExpression go.float64 (Var "$v358"))), (KeyedElement none (ElementExpression go.float64 (Var "$v359"))), (KeyedElement none (ElementExpression go.float64 (Var "$v360"))), (KeyedElement none (ElementExpression go.float64 (Var "$v361"))), (KeyedElement none (ElementExpression go.float64 (Var "$v362"))), (KeyedElement none (ElementExpression go.float64 (Var "$v363"))), (KeyedElement none (ElementExpression go.float64 (Var "$v364"))), (KeyedElement none (ElementExpression go.float64 (Var "$v365"))), (KeyedElement none (ElementExpression go.float64 (Var "$v366"))), (KeyedElement none (ElementExpression go.float64 (Var "$v367"))), (KeyedElement none (ElementExpression go.float64 (Var "$v368"))), (KeyedElement none (ElementExpression go.float64 (Var "$v369"))), (KeyedElement none (ElementExpression go.float64 (Var "$v370"))), (KeyedElement none (ElementExpression go.float64 (Var "$v371"))), (KeyedElement none (ElementExpression go.float64 (Var "$v372"))), (KeyedElement none (ElementExpression go.float64 (Var "$v373"))), (KeyedElement none (ElementExpression go.float64 (Var "$v374"))), (KeyedElement none (ElementExpression go.float64 (Var "$v375"))), (KeyedElement none (ElementExpression go.float64 (Var "$v376"))), (KeyedElement none (ElementExpression go.float64 (Var "$v377"))), (KeyedElement none (ElementExpression go.float64 (Var "$v378"))), (KeyedElement none (ElementExpression go.float64 (Var "$v379"))), (KeyedElement none (ElementExpression go.float64 (Var "$v380"))), (KeyedElement none (ElementExpression go.float64 (Var "$v381"))), (KeyedElement none (ElementExpression go.float64 (Var "$v382"))), (KeyedElement none (ElementExpression go.float64 (Var "$v383"))), (KeyedElement none (ElementExpression go.float64 (Var "$v384"))), (KeyedElement none (ElementExpression go.float64 (Var "$v385"))), (KeyedElement none (ElementExpression go.float64 (Var "$v386"))), (KeyedElement none (ElementExpression go.float64 (Var "$v387"))), (KeyedElement none (ElementExpression go.float64 (Var "$v388"))), (KeyedElement none (ElementExpression go.float64 (Var "$v389"))), (KeyedElement none (ElementExpression go.float64 (Var "$v390"))), (KeyedElement none (ElementExpression go.float64 (Var "$v391"))), (KeyedElement none (ElementExpression go.float64 (Var "$v392"))), (KeyedElement none (ElementExpression go.float64 (Var "$v393"))), (KeyedElement none (ElementExpression go.float64 (Var "$v394"))), (KeyedElement none (ElementExpression go.float64 (Var "$v395"))), (KeyedElement none (ElementExpression go.float64 (Var "$v396"))), (KeyedElement none (ElementExpression go.float64 (Var "$v397"))), (KeyedElement none (ElementExpression go.float64 (Var "$v398"))), (KeyedElement none (ElementExpression go.float64 (Var "$v399"))), (KeyedElement none (ElementExpression go.float64 (Var "$v400"))), (KeyedElement none (ElementExpression go.float64 (Var "$v401"))), (KeyedElement none (ElementExpression go.float64 (Var "$v402"))), (KeyedElement none (ElementExpression go.float64 (Var "$v403"))), (KeyedElement none (ElementExpression go.float64 (Var "$v404"))), (KeyedElement none (ElementExpression go.float64 (Var "$v405"))), (KeyedElement none (ElementExpression go.float64 (Var "$v406"))), (KeyedElement none (ElementExpression go.float64 (Var "$v407"))), (KeyedElement none (ElementExpression go.float64 (Var "$v408"))), (KeyedElement none (ElementExpression go.float64 (Var "$v409"))), (KeyedElement none (ElementExpression go.float64 (Var "$v410"))), (KeyedElement none (ElementExpression go.float64 (Var "$v411"))), (KeyedElement none (ElementExpression go.float64 (Var "$v412"))), (KeyedElement none (ElementExpression go.float64 (Var "$v413"))), (KeyedElement none (ElementExpression go.float64 (Var "$v414"))), (KeyedElement none (ElementExpression go.float64 (Var "$v415"))), (KeyedElement none (ElementExpression go.float64 (Var "$v416"))), (KeyedElement none (ElementExpression go.float64 (Var "$v417"))), (KeyedElement none (ElementExpression go.float64 (Var "$v418"))), (KeyedElement none (ElementExpression go.float64 (Var "$v419"))), (KeyedElement none (ElementExpression go.float64 (Var "$v420"))), (KeyedElement none (ElementExpression go.float64 (Var "$v421"))), (KeyedElement none (ElementExpression go.float64 (Var "$v422"))), (KeyedElement none (ElementExpression go.float64 (Var "$v423"))), (KeyedElement none (ElementExpression go.float64 (Var "$v424"))), (KeyedElement none (ElementExpression go.float64 (Var "$v425"))), (KeyedElement none (ElementExpression go.float64 (Var "$v426"))), (KeyedElement none (ElementExpression go.float64 (Var "$v427"))), (KeyedElement none (ElementExpression go.float64 (Var "$v428"))), (KeyedElement none (ElementExpression go.float64 (Var "$v429"))), (KeyedElement none (ElementExpression go.float64 (Var "$v430"))), (KeyedElement none (ElementExpression go.float64 (Var "$v431"))), (KeyedElement none (ElementExpression go.float64 (Var "$v432"))), (KeyedElement none (ElementExpression go.float64 (Var "$v433"))), (KeyedElement none (ElementExpression go.float64 (Var "$v434"))), (KeyedElement none (ElementExpression go.float64 (Var "$v435"))), (KeyedElement none (ElementExpression go.float64 (Var "$v436"))), (KeyedElement none (ElementExpression go.float64 (Var "$v437"))), (KeyedElement none (ElementExpression go.float64 (Var "$v438"))), (KeyedElement none (ElementExpression go.float64 (Var "$v439"))), (KeyedElement none (ElementExpression go.float64 (Var "$v440"))), (KeyedElement none (ElementExpression go.float64 (Var "$v441"))), (KeyedElement none (ElementExpression go.float64 (Var "$v442"))), (KeyedElement none (ElementExpression go.float64 (Var "$v443"))), (KeyedElement none (ElementExpression go.float64 (Var "$v444"))), (KeyedElement none (ElementExpression go.float64 (Var "$v445"))), (KeyedElement none (ElementExpression go.float64 (Var "$v446"))), (KeyedElement none (ElementExpression go.float64 (Var "$v447"))), (KeyedElement none (ElementExpression go.float64 (Var "$v448"))), (KeyedElement none (ElementExpression go.float64 (Var "$v449"))), (KeyedElement none (ElementExpression go.float64 (Var "$v450"))), (KeyedElement none (ElementExpression go.float64 (Var "$v451"))), (KeyedElement none (ElementExpression go.float64 (Var "$v452"))), (KeyedElement none (ElementExpression go.float64 (Var "$v453"))), (KeyedElement none (ElementExpression go.float64 (Var "$v454"))), (KeyedElement none (ElementExpression go.float64 (Var "$v455"))), (KeyedElement none (ElementExpression go.float64 (Var "$v456"))), (KeyedElement none (ElementExpression go.float64 (Var "$v457"))), (KeyedElement none (ElementExpression go.float64 (Var "$v458"))), (KeyedElement none (ElementExpression go.float64 (Var "$v459"))), (KeyedElement none (ElementExpression go.float64 (Var "$v460"))), (KeyedElement none (ElementExpression go.float64 (Var "$v461"))), (KeyedElement none (ElementExpression go.float64 (Var "$v462"))), (KeyedElement none (ElementExpression go.float64 (Var "$v463"))), (KeyedElement none (ElementExpression go.float64 (Var "$v464"))), (KeyedElement none (ElementExpression go.float64 (Var "$v465"))), (KeyedElement none (ElementExpression go.float64 (Var "$v466"))), (KeyedElement none (ElementExpression go.float64 (Var "$v467"))), (KeyedElement none (ElementExpression go.float64 (Var "$v468"))), (KeyedElement none (ElementExpression go.float64 (Var "$v469"))), (KeyedElement none (ElementExpression go.float64 (Var "$v470"))), (KeyedElement none (ElementExpression go.float64 (Var "$v471"))), (KeyedElement none (ElementExpression go.float64 (Var "$v472"))), (KeyedElement none (ElementExpression go.float64 (Var "$v473"))), (KeyedElement none (ElementExpression go.float64 (Var "$v474"))), (KeyedElement none (ElementExpression go.float64 (Var "$v475"))), (KeyedElement none (ElementExpression go.float64 (Var "$v476"))), (KeyedElement none (ElementExpression go.float64 (Var "$v477"))), (KeyedElement none (ElementExpression go.float64 (Var "$v478"))), (KeyedElement none (ElementExpression go.float64 (Var "$v479"))), (KeyedElement none (ElementExpression go.float64 (Var "$v480"))), (KeyedElement none (ElementExpression go.float64 (Var "$v481"))), (KeyedElement none (ElementExpression go.float64 (Var "$v482"))), (KeyedElement none (ElementExpression go.float64 (Var "$v483"))), (KeyedElement none (ElementExpression go.float64 (Var "$v484"))), (KeyedElement none (ElementExpression go.float64 (Var "$v485"))), (KeyedElement none (ElementExpression go.float64 (Var "$v486"))), (KeyedElement none (ElementExpression go.float64 (Var "$v487"))), (KeyedElement none (ElementExpression go.float64 (Var "$v488"))), (KeyedElement none (ElementExpression go.float64 (Var "$v489"))), (KeyedElement none (ElementExpression go.float64 (Var "$v490"))), (KeyedElement none (ElementExpression go.float64 (Var "$v491"))), (KeyedElement none (ElementExpression go.float64 (Var "$v492"))), (KeyedElement none (ElementExpression go.float64 (Var "$v493"))), (KeyedElement none (ElementExpression go.float64 (Var "$v494"))), (KeyedElement none (ElementExpression go.float64 (Var "$v495"))), (KeyedElement none (ElementExpression go.float64 (Var "$v496"))), (KeyedElement none (ElementExpression go.float64 (Var "$v497"))), (KeyedElement none (ElementExpression go.float64 (Var "$v498"))), (KeyedElement none (ElementExpression go.float64 (Var "$v499"))), (KeyedElement none (ElementExpression go.float64 (Var "$v500"))), (KeyedElement none (ElementExpression go.float64 (Var "$v501"))), (KeyedElement none (ElementExpression go.float64 (Var "$v502"))), (KeyedElement none (ElementExpression go.float64 (Var "$v503"))), (KeyedElement none (ElementExpression go.float64 (Var "$v504"))), (KeyedElement none (ElementExpression go.float64 (Var "$v505"))), (KeyedElement none (ElementExpression go.float64 (Var "$v506"))), (KeyedElement none (ElementExpression go.float64 (Var "$v507"))), (KeyedElement none (ElementExpression go.float64 (Var "$v508"))), (KeyedElement none (ElementExpression go.float64 (Var "$v509"))), (KeyedElement none (ElementExpression go.float64 (Var "$v510")))]))])))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$v0" (Val #(W64 4572414629676717179))
+  (Let "$v1" (Val #(W64 4576918229304087675))
+  (Let "$v2" (Val #(W64 4582862980812216730))
+  (Let "$v3" (Val #(W64 4587366580439587226))
+  (Let "$v4" (Val #(W64 4591870180066957722))
+  (Let "$v5" (Val #(W64 4598175219545276416))
+  (Let "$v6" (Val #(W64 4602678819172646912))
+  (Let "$v7" (Val #(W64 4607182418800017408))
+  (Let "$v8" (Val #(W64 4612811918334230528))
+  (Let "$v9" (Val #(W64 4617315517961601024))
+  (Let "$v10" (Val #(W64 4621819117588971520))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.float64)))) (LiteralValue [(KeyedElement none (ElementExpression go.float64 (Var "$v0"))), (KeyedElement none (ElementExpression go.float64 (Var "$v1"))), (KeyedElement none (ElementExpression go.float64 (Var "$v2"))), (KeyedElement none (ElementExpression go.float64 (Var "$v3"))), (KeyedElement none (ElementExpression go.float64 (Var "$v4"))), (KeyedElement none (ElementExpression go.float64 (Var "$v5"))), (KeyedElement none (ElementExpression go.float64 (Var "$v6"))), (KeyedElement none (ElementExpression go.float64 (Var "$v7"))), (KeyedElement none (ElementExpression go.float64 (Var "$v8"))), (KeyedElement none (ElementExpression go.float64 (Var "$v9"))), (KeyedElement none (ElementExpression go.float64 (Var "$v10")))])))))))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve NewRegistry []))) (Val #())) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType Registry.ty) Registerer.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Registry.ty)))) (App (Val (GoInstruction (GlobalVarAddr defaultRegistry))) (Val #()))))
@@ -1779,6 +2799,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Registry.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr defaultRegistry))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.float64)))) (Pair (App (Val (GoInstruction (GlobalVarAddr DefBuckets))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType go.float64))))) (Pair (App (Val (GoInstruction (GlobalVarAddr nativeHistogramBounds))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.errors.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.math.initialize') (Val #()))))))
@@ -1793,7 +2817,13 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.sort.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.sync.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc nativeHistogramBounds (go.GoType.SliceType (go.GoType.SliceType go.float64)))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc DefBuckets (go.GoType.SliceType go.float64))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc defaultRegistry (go.GoType.PointerType Registry.ty))) (Val #()))))))
   (App (Val doExecute)
@@ -2132,10 +3162,12 @@ class counter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   method_set : go.MethodSetIs counter.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType counter.ty) [(go!"Add", (some (go.signature.Signature [go.float64] false []))), (go!"AddWithExemplar", (some (go.signature.Signature [go.float64, Labels.ty] false []))), (go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"Desc", (some (go.signature.Signature [] false [(go.GoType.PointerType Desc.ty)]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"Inc", (some (go.signature.Signature [] false []))), (go!"Write", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Metric.ty)] false [go.error]))), (go!"github.com/prometheus/client_golang/prometheus.get", (some (go.signature.Signature [] false [go.float64]))), (go!"github.com/prometheus/client_golang/prometheus.init", (some (go.signature.Signature [Metric.ty] false []))), (go!"github.com/prometheus/client_golang/prometheus.updateExemplar", (some (go.signature.Signature [go.float64, Labels.ty] false [])))]
   ptr_Add_unfold : MethodUnfold (go.GoType.PointerType counter.ty) go!"Add" counter.Add.impl
+  ptr_AddWithExemplar_unfold : MethodUnfold (go.GoType.PointerType counter.ty) go!"AddWithExemplar" counter.AddWithExemplar.impl
   ptr_Desc_unfold : MethodUnfold (go.GoType.PointerType counter.ty) go!"Desc" counter.Desc.impl
   ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType counter.ty) go!"Describe" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType selfCollector.ty) go!"Describe"))) (App (Val (GoInstruction (StructFieldRef counter.ty go!"selfCollector"))) (Var "$r"))))
   ptr_Inc_unfold : MethodUnfold (go.GoType.PointerType counter.ty) go!"Inc" counter.Inc.impl
+  ptr_updateExemplar_unfold : MethodUnfold (go.GoType.PointerType counter.ty) go!"updateExemplar" counter.updateExemplar.impl
 
 attribute [instance] counter.TypeAssumptions.type_repr
   counter.TypeAssumptions.underlying
@@ -2158,9 +3190,11 @@ attribute [instance] counter.TypeAssumptions.type_repr
   counter.TypeAssumptions.method_set
   counter.TypeAssumptions.ptr_method_set
   counter.TypeAssumptions.ptr_Add_unfold
+  counter.TypeAssumptions.ptr_AddWithExemplar_unfold
   counter.TypeAssumptions.ptr_Desc_unfold
   counter.TypeAssumptions.ptr_Describe_unfold
   counter.TypeAssumptions.ptr_Inc_unfold
+  counter.TypeAssumptions.ptr_updateExemplar_unfold
 
 structure CounterVec [GooseExts] where
   mk ::
@@ -2974,6 +4008,7 @@ class histogramCounts.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
   set_nativeHistogramBucketsNegative : ∀ (x : histogramCounts) (y : _root_.Perennial.sync.Map), go.IsGoStepPureDetTagged under (StructFieldSet histogramCounts.underlying go!"nativeHistogramBucketsNegative") (PairV #x #y) (Val #(({ x with nativeHistogramBucketsNegative' := y } : histogramCounts)))
   method_set : go.MethodSetIs histogramCounts.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType histogramCounts.ty) [(go!"github.com/prometheus/client_golang/prometheus.observe", (some (go.signature.Signature [go.float64, go.int, go.bool] false [])))]
+  ptr_observe_unfold : MethodUnfold (go.GoType.PointerType histogramCounts.ty) go!"observe" histogramCounts.observe.impl
 
 attribute [instance] histogramCounts.TypeAssumptions.type_repr
   histogramCounts.TypeAssumptions.underlying
@@ -2997,6 +4032,7 @@ attribute [instance] histogramCounts.TypeAssumptions.type_repr
   histogramCounts.TypeAssumptions.set_nativeHistogramBucketsNegative
   histogramCounts.TypeAssumptions.method_set
   histogramCounts.TypeAssumptions.ptr_method_set
+  histogramCounts.TypeAssumptions.ptr_observe_unfold
 
 structure nativeExemplars [GooseExts] where
   mk ::
@@ -3144,6 +4180,10 @@ class histogram.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType histogram.ty) go!"Describe" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType selfCollector.ty) go!"Describe"))) (App (Val (GoInstruction (StructFieldRef histogram.ty go!"selfCollector"))) (Var "$r"))))
   ptr_Observe_unfold : MethodUnfold (go.GoType.PointerType histogram.ty) go!"Observe" histogram.Observe.impl
+  ptr_ObserveWithExemplar_unfold : MethodUnfold (go.GoType.PointerType histogram.ty) go!"ObserveWithExemplar" histogram.ObserveWithExemplar.impl
+  ptr_findBucket_unfold : MethodUnfold (go.GoType.PointerType histogram.ty) go!"findBucket" histogram.findBucket.impl
+  ptr_observe_unfold : MethodUnfold (go.GoType.PointerType histogram.ty) go!"observe" histogram.observe.impl
+  ptr_updateExemplar_unfold : MethodUnfold (go.GoType.PointerType histogram.ty) go!"updateExemplar" histogram.updateExemplar.impl
 
 attribute [instance] histogram.TypeAssumptions.type_repr
   histogram.TypeAssumptions.underlying
@@ -3188,6 +4228,10 @@ attribute [instance] histogram.TypeAssumptions.type_repr
   histogram.TypeAssumptions.ptr_Desc_unfold
   histogram.TypeAssumptions.ptr_Describe_unfold
   histogram.TypeAssumptions.ptr_Observe_unfold
+  histogram.TypeAssumptions.ptr_ObserveWithExemplar_unfold
+  histogram.TypeAssumptions.ptr_findBucket_unfold
+  histogram.TypeAssumptions.ptr_observe_unfold
+  histogram.TypeAssumptions.ptr_updateExemplar_unfold
 
 structure HistogramVec [GooseExts] where
   mk ::
@@ -5228,6 +6272,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ExponentialBuckets_unfold : FuncUnfold ExponentialBuckets [] ExponentialBuckets.impl
   NewHistogram_unfold : FuncUnfold NewHistogram [] NewHistogram.impl
   NewHistogramVec_unfold : FuncUnfold NewHistogramVec [] NewHistogramVec.impl
+  atomicAddFloat_unfold : FuncUnfold atomicAddFloat [] atomicAddFloat.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   NewRegistry_unfold : FuncUnfold NewRegistry [] NewRegistry.impl
   Register_unfold : FuncUnfold Register [] Register.impl
@@ -5239,6 +6284,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_io_prometheus_client_Assumption : _root_.Perennial.github_com.prometheus.client_model.go.Assumptions
   import_timestamppb_Assumption : _root_.Perennial.google_golang_org.protobuf.types.known.timestamppb.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
+  import_sort_Assumption : _root_.Perennial.sort.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
 
 attribute [instance] Assumptions.Collector_instance
@@ -5338,6 +6384,7 @@ attribute [instance] Assumptions.Collector_instance
   Assumptions.ExponentialBuckets_unfold
   Assumptions.NewHistogram_unfold
   Assumptions.NewHistogramVec_unfold
+  Assumptions.atomicAddFloat_unfold
   Assumptions.«init.0_unfold»
   Assumptions.NewRegistry_unfold
   Assumptions.Register_unfold
@@ -5349,6 +6396,7 @@ attribute [instance] Assumptions.Collector_instance
   Assumptions.import_io_prometheus_client_Assumption
   Assumptions.import_timestamppb_Assumption
   Assumptions.import_fmt_Assumption
+  Assumptions.import_sort_Assumption
   Assumptions.import_sync_Assumption
 
 end github_com.prometheus.client_golang.prometheus

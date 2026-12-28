@@ -6,6 +6,7 @@ trust-boundary axiom `prometheus.NewHistogram.implOk` (`ImplOk.lean`; its witnes
 -/
 module
 
+public import Spec.github_com.prometheus.client_golang.prometheus.histogram__Observe
 public import Spec.github_com.prometheus.client_golang.prometheus.NewHistogram
 public import Proof.github_com.prometheus.client_golang.prometheus.ImplOkWitness
 
@@ -27,11 +28,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.prometheus.client_golang.prometheus.Assumptions]
 
-theorem prometheus.NewHistogram.wp_proof : prometheus.NewHistogram.spec (GF := GF) (hG := hG) := by
+theorem prometheus.NewHistogram.wp_proof
+    (wp_Observe : prometheus.histogram.Observe.spec (GF := GF) (hG := hG)) :
+    prometheus.NewHistogram.spec (GF := GF) (hG := hG) := by
   intro o ns sub name help s bs dq ho hb hn
   wp_start as Hs
-  wp_apply (prometheus.NewHistogram.implOk o ns sub name help s bs dq ho hb hn) $$ [$Hs]
-  iintro %h ⟨%l, ⟨%Hh, %Hok⟩, #HN⟩
+  wp_apply (prometheus.NewHistogram.implOk o ns sub name help s bs dq ho hb hn) $$ [$Hpkg $Hs]
+  iintro %h ⟨%l, %Hh, #Hok, #HN⟩
   subst Hh
   iapply HΦ
   isplitr
@@ -45,9 +48,7 @@ theorem prometheus.NewHistogram.wp_proof : prometheus.NewHistogram.spec (GF := G
   imodintro
   iintro _ HΨ
   dsimp only
-  rw [method_unfold]
-  wp_pures
-  wp_apply (prometheus.histogram.Observe.implOk l x Hok)
+  wp_apply (wp_Observe l x) $$ [$Hpkg $Hok]
   iapply HΨ
   itrivial
 

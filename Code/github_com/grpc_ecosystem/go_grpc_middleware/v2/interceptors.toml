@@ -1,5 +1,9 @@
 # (real start-up, 2026-12-24) names only but for its variables, whose initializers etcdmain's import closure runs
 # (notes/real-startup-plan.md)
-translate = ["!*", "_", "AllCodes"]
-imports = ["!*", "context", "fmt", "time", "google.golang.org/grpc", "google.golang.org/grpc/codes"]
+# (#102, 2026-12-28) and the two server interceptors with what they call, for grpc-prometheus's
+translate = ["!*", "_", "AllCodes", "UnaryServerInterceptor", "StreamServerInterceptor", "newReport",
+  "NewServerCallMeta", "splitFullMethodName", "serverStreamType", "monitoredServerStream.Context",
+  "monitoredServerStream.SendMsg", "monitoredServerStream.RecvMsg", "Unary", "ClientStream",
+  "ServerStream", "BidiStream"]
+imports = ["!*", "context", "fmt", "strings", "time", "google.golang.org/grpc", "google.golang.org/grpc/codes"]
 translate_types = true

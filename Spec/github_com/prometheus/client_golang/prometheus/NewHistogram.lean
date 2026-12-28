@@ -7,6 +7,7 @@ module
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry
 public import Proof.github_com.prometheus.client_golang.prometheus.RegInv
 public import Proof.github_com.prometheus.client_golang.prometheus.Metric
+public import Proof.github_com.prometheus.client_golang.prometheus.PkgInit
 
 @[expose] public section
 
@@ -28,7 +29,8 @@ variable [sem : go.Semantics]
 /-- `prometheus.NewHistogram(opts)` of label-free options whose `Buckets` slice `s` holds strictly
 increasing finite non-negative bounds (`bucketsOk`), with a valid name, returns a histogram
 (`metric.histSpec`: `Observe` of any value returns) that describes one descriptor, of `opts`'
-fully-qualified name. The histogram keeps `s` as its upper bounds (`upperBounds: opts.Buckets`,
+fully-qualified name. The package's initializer has run (its `DefBuckets` replace empty
+buckets, and `Observe` reads other packages' variables). The histogram keeps `s` as its upper bounds (`upperBounds: opts.Buckets`,
 read by every `Observe`): the slice's points-to is consumed. The result is a `*histogram`
 (2026-12-16, #94 pin428 G3, coordinator-E 7790513163: exposed so that a package fact can pin its metric's type;
 client_golang v1.24.1 `histogram.go:526-527`: `NewHistogram` returns `newHistogram(...)`, whose only return is
@@ -40,7 +42,7 @@ abbrev prometheus.NewHistogram.spec : Prop :=
   prometheus.histOpts o ns sub name help s →
   prometheus.bucketsOk bs →
   prometheus.nameOk (prometheus.fqName ns sub name) →
-  {{ (s ↦*{dq} bs : IProp GF) }}
+  {{ isPkgInitSome (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus ∗ s ↦*{dq} bs }}
     (App (Val (@! github_com.prometheus.client_golang.prometheus.NewHistogram)) (Val #o))
   {{ (h : GoInterfaceOk), RET #(GoInterface.ok h);
       prometheus.metric.histSpec h ∗

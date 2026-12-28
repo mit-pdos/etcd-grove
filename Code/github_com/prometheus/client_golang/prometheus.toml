@@ -21,30 +21,39 @@
 # `MetricVec.Describe`/`metricMap.Describe` (what the registry calls on a constructor's result) and
 # `counter`'s `Inc`/`Add`/`Desc`: `counter`'s struct translates since `timestamppb` is translated types
 # only (its `createdTs` field).
+# (#102, 2026-12-28) `histogram.Observe` with its body (until then trusted), and what grpc-prometheus's
+# interceptors call: `counter.AddWithExemplar`, `histogram.ObserveWithExemplar`. Their branches that a
+# verified run does not take call names only: `newExemplar`, `nativeExemplars.addExemplar` (a non-nil
+# exemplar), `limitBuckets`, `addToBucket` (a native histogram). `DefBuckets` (a literal), the buckets of
+# grpc-prometheus's histogram, and `nativeHistogramBounds` (a literal table), which the native-histogram
+# branch reads. `sort` for `findBucket`'s `SearchFloat64s`.
 translate = ["!*", "capMetricChan", "capDescChan", "defaultRegistry", "DefaultRegisterer",
   "DefaultGatherer", "NewRegistry", "Register", "MustRegister", "Registry.Register",
   "Registry.MustRegister", "AlreadyRegisteredError.Error", "NewInvalidDesc", "Desc.Err",
   "gauge.Set", "gauge.Add", "gauge.Sub", "gauge.Inc", "gauge.Dec", "ExponentialBuckets",
   "gauge.Desc", "histogram.Desc", "valueFunc.Desc", "selfCollector.Describe", "MetricVec.Describe",
-  "metricMap.Describe", "counter.Desc", "counter.Inc", "counter.Add"]
+  "metricMap.Describe", "counter.Desc", "counter.Inc", "counter.Add", "counter.AddWithExemplar",
+  "counter.updateExemplar", "histogram.Observe", "histogram.ObserveWithExemplar",
+  "histogram.updateExemplar", "histogram.findBucket", "histogram.observe", "histogramCounts.observe",
+  "atomicAddFloat", "DefBuckets", "nativeHistogramBounds"]
 # `time` for `Opts`'s field `now func() time.Time`, so that `Opts` (`CounterOpts`) translates (a
 # composite literal of it can be stepped: etcd-refimpl's reference implementation); `sync` for
 # `Registry`'s `mtx sync.RWMutex`; `fmt` for `Register`'s `fmt.Errorf`; client_model's `dto` (names
 # only) for `Desc`'s field `constLabelPairs []*dto.LabelPair` and the metrics' `labelPairs`; `math`,
 # `sync/atomic`, `errors` for `gauge`'s methods and `ExponentialBuckets`.
-imports = ["!*", "time", "sync", "fmt", "math", "sync/atomic", "errors", "github.com/prometheus/client_model/go",
+imports = ["!*", "time", "sync", "fmt", "math", "sync/atomic", "errors", "sort", "github.com/prometheus/client_model/go",
   "google.golang.org/protobuf/types/known/timestamppb"]
 
 # The package's `init()` (`init.0`: registry.go's, which registers the process and Go collectors):
 # TrustedCode/github_com/prometheus/client_golang/prometheus.lean replaces it by the state those
 # registrations leave in the default registry (constants measured against v1.24.1 on the pinned
 # toolchain, re-checked by examples/lib/prombuiltins's test).
-# (etcd-grove#94 N1, 2026-12-15) the constructors the proofs call and `histogram.Observe`: each body an
+# (etcd-grove#94 N1, 2026-12-15) the constructors the proofs call: each body an
 # `opaque X.impl` in TrustedCode, to which the `Assumptions` pin the table entry; their trust-boundary
 # axioms `prometheus.X.implOk` and witnesses: Proof/github_com/prometheus/client_golang/prometheus/ImplOk.lean.
 trusted = ["init.0", "NewCounter", "NewCounterVec", "NewGauge", "NewGaugeVec", "NewGaugeFunc",
   "NewHistogram", "NewHistogramVec", "CounterVec.WithLabelValues", "CounterVec.With", "GaugeVec.WithLabelValues",
-  "GaugeVec.With", "HistogramVec.WithLabelValues", "histogram.Observe"]
+  "GaugeVec.With", "HistogramVec.WithLabelValues"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
@@ -55,7 +64,7 @@ translate_types = true
 # translated code, so no verified code reads them; each reason says why not running the
 # initializer is unobservable.
 [[skip]]
-names = ["rmNamesForMemStatsMetrics", "nativeHistogramBounds", "DefBuckets", "separatorByteSlice",
+names = ["rmNamesForMemStatsMetrics", "separatorByteSlice",
   "labelsPool", "V2"]
 reason = """
 Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,

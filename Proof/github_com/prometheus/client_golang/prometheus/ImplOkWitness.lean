@@ -111,8 +111,45 @@ def newGaugeImpl : val := LamV "o" (newMetricE Opts.underlying gauge.ty)
 /-- `NewGaugeFunc`'s model (the function unused). -/
 def newGaugeFuncImpl : val := LamV "o" (Lam "f" (newMetricE Opts.underlying valueFunc.ty))
 
-/-- `NewHistogram`'s model (the buckets unused). -/
-def newHistogramImpl : val := LamV "o" (newMetricE HistogramOpts.underlying histogram.ty)
+/-- What the histograms' models do to a fresh zero `histogram` `m`: `nativeHistogramSchema` set to
+`math.MinInt32` and two fresh zero `histogramCounts` in `counts`, as `newHistogram`; no upper bounds. -/
+def histFillImpl : val :=
+  LamV "m"
+    (Seq (App (Val (GoInstruction (GoStore go.int32)))
+      (Pair (App (Val (GoInstruction (StructFieldRef histogram.ty go!"nativeHistogramSchema"))) (Var "m"))
+        (Val #(W32 (-2147483648)))))
+    (Let "c0" (App (Val (GoInstruction (GoAlloc histogramCounts.ty)))
+        (App (Val (GoInstruction (GoZeroVal histogramCounts.ty))) (Val #())))
+    (Seq (App (Val (GoInstruction (GoStore (go.GoType.PointerType histogramCounts.ty))))
+      (Pair (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 2 (go.GoType.PointerType histogramCounts.ty)))))
+          (Pair (App (Val (GoInstruction (StructFieldRef histogram.ty go!"counts"))) (Var "m")) (Val #(W64 0))))
+        (Var "c0")))
+    (Let "c1" (App (Val (GoInstruction (GoAlloc histogramCounts.ty)))
+        (App (Val (GoInstruction (GoZeroVal histogramCounts.ty))) (Val #())))
+    (App (Val (GoInstruction (GoStore (go.GoType.PointerType histogramCounts.ty))))
+      (Pair (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 2 (go.GoType.PointerType histogramCounts.ty)))))
+          (Pair (App (Val (GoInstruction (StructFieldRef histogram.ty go!"counts"))) (Var "m")) (Val #(W64 1))))
+        (Var "c1")))))))
+
+/-- `NewHistogram`'s model (the buckets unused): `newMetricE`'s, its histogram filled in (`histFillImpl`). -/
+def newHistogramImpl : val := LamV "o"
+  (Let "n" (App (App (App (Val fqNameImpl)
+      (App (Val (GoInstruction (StructFieldGet HistogramOpts.underlying go!"Namespace"))) (Var "o")))
+      (App (Val (GoInstruction (StructFieldGet HistogramOpts.underlying go!"Subsystem"))) (Var "o")))
+      (App (Val (GoInstruction (StructFieldGet HistogramOpts.underlying go!"Name"))) (Var "o")))
+  (Let "d" (App (Val descNewImpl) (Var "n"))
+  (Let "m" (App (Val (GoInstruction (GoAlloc histogram.ty)))
+      (App (Val (GoInstruction (GoZeroVal histogram.ty))) (Val #())))
+  (Seq (App (Val histFillImpl) (Var "m"))
+  (Seq (App (Val (GoInstruction (GoStore (go.GoType.PointerType Desc.ty))))
+      (Pair (App (Val (GoInstruction (StructFieldRef histogram.ty go!"desc"))) (Var "m")) (Var "d")))
+  (Seq (App (Val (GoInstruction (GoStore selfCollector.ty)))
+      (Pair (App (Val (GoInstruction (StructFieldRef histogram.ty go!"selfCollector"))) (Var "m"))
+        (App (Val (GoInstruction (CompositeLiteral selfCollector.ty)))
+          (LiteralValue [(KeyedElement (some (KeyField go!"self"))
+            (ElementExpression Metric.ty
+              (App (Val (GoInstruction (Convert (go.GoType.PointerType histogram.ty) Metric.ty))) (Var "m"))))]))))
+  (App (Val (GoInstruction (Convert (go.GoType.PointerType histogram.ty) go.any))) (Var "m"))))))))
 
 /-- The model of a metric vector constructor's body, the options `o` (of underlying struct type
 `ot`) in scope: the descriptor of the name (as `newMetricE`'s), a fresh zero `metricMap` holding it,
@@ -173,16 +210,6 @@ claiming it would make `NewCounterVec`'s post unprovable). -/
 def prometheus.vecLabels.interp (v : Loc) (ls : List GoString) : Prop :=
   v ≠ null ∧ prometheus.labelNamesOk ls
 
-/-- **The shared interpretation of `prometheus.metric.histogramOk l`**: `l` is not nil. Go
-(client_golang v1.24.1): every histogram the package builds is `newHistogram`'s `h := &histogram{`
-(`histogram.go:562`, returned at `histogram.go:614`), the address of a fresh composite literal, both
-for `NewHistogram` (`histogram.go:526-532`) and for a vector's lazily built metrics
-(`histogram.go:1199-1203`, `newHistogram(desc, opts.HistogramOpts, lvs...)`). The rest of what
-`Observe` relies on (sorted `upperBounds`, `len(counts) = len(upperBounds)+1`, `histogram.go:562-614`)
-is about the heap, which a pure fact about `l` cannot state. -/
-def prometheus.metric.histogramOk.interp (l : Loc) : Prop :=
-  l ≠ null
-
 section modelWps
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -218,6 +245,75 @@ theorem wp_descNewImpl (n : GoString) :
   ipureintro
   exact ⟨rfl, rfl, rfl⟩
 
+/-- A fresh zero `histogramCounts` satisfies `histCountsOk`. -/
+theorem prometheus.metric.histCountsOk_zero (c : Loc) :
+    c ↦ (zeroValDef : histogramCounts) ⊢ (|={⊤}=> prometheus.metric.histCountsOk c : IProp GF) := by
+  iintro H
+  iStructNamed H
+  ipersist buckets
+  imod inv_alloc prometheus.metric.metricN ⊤ (∃ b : w64, prometheus.metric.histCountsRef go!"sumBits" c ↦ b)
+    $$ [sumBits] with #Hs
+  · inext; iexists _; iexact sumBits
+  imod inv_alloc prometheus.metric.metricN ⊤ (∃ b : w64, prometheus.metric.histCountsRef go!"count" c ↦ b)
+    $$ [count] with #Hc
+  · inext; iexists _; iexact count
+  imodintro
+  iunfold prometheus.metric.histCountsOk
+  iexists _
+  iframe #
+  imodintro
+  iintro %i %Hi
+  exfalso
+  have h0 : sint.Z (zeroValDef : histogramCounts).buckets'.len = 0 := rfl
+  rw [h0] at Hi
+  omega
+
+/-- `histFillImpl` on a fresh zero histogram's fields. -/
+theorem wp_histFillImpl (m : Loc) :
+    {{ prometheus.metric.histRef go!"nativeHistogramSchema" m ↦ (zeroValDef : w32) ∗
+        prometheus.metric.histRef go!"counts" m ↦ (zeroValDef : GoArray Loc 2) ∗
+        prometheus.metric.histRef go!"upperBounds" m ↦ (zeroValDef : GoSlice) ∗
+        (prometheus.metric.histRef go!"countAndHotIdx" m ↦ (zeroValDef : w64) : IProp GF) }}
+      (App (Val histFillImpl) (Val #m))
+    {{ RET #(); prometheus.metric.histogramOk m }} := by
+  wp_start as ⟨Hsch, Hcs, Hub, Hidx⟩
+  iapply wp_fupd
+  icases array_acc _ (sint.Z (W64 0)) _ _ _ (null : Loc) (by decide) rfl $$ Hcs with ⟨He, Hback⟩
+  wp_auto
+  ihave Hcs := Hback $$ He
+  icases array_acc _ (sint.Z (W64 1)) _ _ _ (null : Loc) (by decide) rfl $$ Hcs with ⟨He, Hback⟩
+  wp_auto
+  ihave Hcs := Hback $$ He
+  imod prometheus.metric.histCountsOk_zero c0_ptr $$ c0 with #Hk0
+  imod prometheus.metric.histCountsOk_zero c1_ptr $$ c1 with #Hk1
+  imod inv_alloc prometheus.metric.metricN ⊤ (∃ b : w64, prometheus.metric.histRef go!"countAndHotIdx" m ↦ b)
+    $$ [Hidx] with #Hi
+  · inext; iexists _; iexact Hidx
+  ipersist Hsch
+  ipersist Hub
+  ipersist Hcs
+  imodintro
+  iapply HΦ
+  iunfold prometheus.metric.histogramOk
+  iexists slice.nil, []
+  iframe Hub Hsch Hi
+  isplitr
+  · iapply ownSlice_nil
+  isplitr
+  · ipureintro; decide
+  imodintro
+  iintro %i %Hir
+  have h01 : i = 0 ∨ i = 1 := by omega
+  rcases h01 with rfl | rfl
+  · iexists c0_ptr
+    iframe Hk0
+    icases array_acc _ 0 _ _ _ c0_ptr (by decide) rfl $$ Hcs with ⟨He, -⟩
+    iexact He
+  · iexists c1_ptr
+    iframe Hk1
+    icases array_acc _ 1 _ _ _ c1_ptr (by decide) rfl $$ Hcs with ⟨He, -⟩
+    iexact He
+
 end modelWps
 
 section witnessesG
@@ -227,37 +323,29 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.prometheus.client_golang.prometheus.Assumptions]
 
-/-- `histogram.Observe`'s model: it returns. -/
-theorem prometheus.histogram.Observe.implOk_witness :
-    prometheus.histogram.Observe.implSpec (GF := GF) (hG := hG)
-      (λ: "h", λ: "x", #() : val) prometheus.metric.histogramOk.interp := by
-  intro l x _
-  wp_start
-  iapply HΦ
-  itrivial
-
-/-- `HistogramVec.WithLabelValues`'s model: a fresh zero `histogram`, as a `*histogram`. -/
+/-- `HistogramVec.WithLabelValues`'s model: a fresh `histogram` (`histFillImpl`), as a `*histogram`. -/
 theorem prometheus.HistogramVec.WithLabelValues.implOk_witness :
     prometheus.HistogramVec.WithLabelValues.implSpec (GF := GF) (hG := hG)
       (λ: "hv", λ: "lvs",
         let: "h" := (GoAlloc histogram.ty) (GoZeroVal histogram.ty #()) in
+        histFillImpl "h" ;;
         (Convert (go.GoType.PointerType histogram.ty) go.any) "h" : val)
-      prometheus.vecLabels.interp prometheus.metric.histogramOk.interp := by
+      prometheus.vecLabels.interp := by
   intro hv lvs ls vs dq
   wp_start as ⟨_, Hs⟩
   wp_auto
-  icases typedPointsto_not_null_dup _ _ _ $$ h with ⟨h, %Hnn⟩
+  iStructNamed h
+  wp_apply (wp_histFillImpl h_ptr) $$ [$nativeHistogramSchema $counts $upperBounds $countAndHotIdx] as #Hok
+  try wp_auto
   iapply HΦ
   iexists h_ptr
-  iframe Hs
+  iframe Hs Hok
   ipureintro
-  exact ⟨rfl, Hnn⟩
+  rfl
 
 /-- `CounterVec.WithLabelValues`'s model: a fresh zero `counter`, as a `*counter`; its value cells
-go into invariants (`counterCells`), and `Inc`/`Add` (translated) return on them. -/
-theorem prometheus.CounterVec.WithLabelValues.implOk_witness
-    (wp_Inc : prometheus.counter.Inc.spec (GF := GF) (hG := hG))
-    (wp_Add : prometheus.counter.Add.spec (GF := GF) (hG := hG)) :
+go into invariants (`counterCells`). -/
+theorem prometheus.CounterVec.WithLabelValues.implOk_witness :
     prometheus.CounterVec.WithLabelValues.implSpec (GF := GF) (hG := hG)
       (λ: "cv", λ: "lvs",
         let: "c" := (GoAlloc counter.ty) (GoZeroVal counter.ty #()) in
@@ -274,32 +362,17 @@ theorem prometheus.CounterVec.WithLabelValues.implOk_witness
   imod inv_alloc prometheus.metric.metricN ⊤ (∃ i : w64, prometheus.metric.counterInt c_ptr ↦ i)
     $$ [valInt] with #Hi
   · inext; iexists _; iexact valInt
-  ihave #Hcells : prometheus.metric.counterCells c_ptr $$ []
-  · iunfold prometheus.metric.counterCells; isplitl; iexact Hb; iexact Hi
   imodintro
   iapply HΦ
   iexists ⟨go.GoType.PointerType counter.ty, #c_ptr⟩
-  isplitr
-  · ipureintro; exact ⟨rfl, rfl⟩
   iframe Hs
-  iunfold prometheus.counterSpec
   isplitr
-  · imodintro
-    iintro %Φ'
-    imodintro
-    iintro _ HΦ'
-    dsimp only
-    wp_apply wp_Inc $$ [$Hcells]
-    iapply HΦ'
-    try itrivial
-  · imodintro
-    iintro %n %Hn %Φ'
-    imodintro
-    iintro _ HΦ'
-    dsimp only
-    wp_apply (wp_Add c_ptr _ (int64ToFloat64_sign_clear n Hn)) $$ [$Hcells]
-    iapply HΦ'
-    try itrivial
+  · ipureintro; rfl
+  iunfold prometheus.metric.isVecCounter
+  iexists c_ptr
+  isplitr
+  · ipureintro; rfl
+  iunfold prometheus.metric.counterCells; isplitl; iexact Hb; iexact Hi
 
 /-- `GaugeVec.WithLabelValues`'s model: a fresh zero `gauge`, as a `*gauge`; its value cell goes
 into an invariant (`isGauge`), and `Inc`/`Dec`/`Add` (translated) return on it. -/
@@ -803,15 +876,15 @@ theorem prometheus.NewGaugeFunc.implOk_witness
 theorem prometheus.NewHistogram.implOk_witness
     (wp_Desc : prometheus.histogram.Desc.spec (GF := GF) (hG := hG))
     (wp_Describe : prometheus.selfCollector.Describe.spec (GF := GF) (hG := hG)) :
-    prometheus.NewHistogram.implSpec (GF := GF) (hG := hG) newHistogramImpl prometheus.metric.histogramOk.interp := by
+    prometheus.NewHistogram.implSpec (GF := GF) (hG := hG) newHistogramImpl := by
   intro o ns sub name help s bs dq Ho _ _
   subst Ho
   wp_start as _
   iapply wp_fupd
   wp_apply wp_fqNameImpl
   wp_apply wp_descNewImpl as %p #Hp
-  icases typedPointsto_not_null_dup _ _ _ $$ m with ⟨m, %Hnn⟩
   iStructNamed m
+  wp_apply (wp_histFillImpl m_ptr) $$ [$nativeHistogramSchema $counts $upperBounds $countAndHotIdx] as #Hok
   iStructNamed selfCollector
   ipersist self
   ipersist desc
@@ -827,8 +900,9 @@ theorem prometheus.NewHistogram.implOk_witness
   imodintro
   iapply HΦ
   iexists m_ptr
+  iframe Hok
   isplitr
-  · ipureintro; exact ⟨rfl, Hnn⟩
+  · ipureintro; rfl
   iapply prometheus.histogram.collectorName_of_selfRep wp_Desc wp_Describe $$ [Hrep]
   iexact Hrep
 

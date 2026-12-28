@@ -16,6 +16,7 @@ module
 public import GeneratedProof.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus
 public import Perennial.Proof.ProofPrelude
 public import Proof.github_com.prometheus.client_golang.prometheus.RegInv
+public import Proof.google_golang_org.grpc.InvGrpcProm
 
 @[expose] public section
 
@@ -51,20 +52,48 @@ instance promSrvMetricsOpt_persistent (o : GoFunc) :
 
 end defs
 
-/-- **`ic` is an interceptor grpc-prometheus's `(*ServerMetrics).UnaryServerInterceptor` returned**
-(opaque; 2026-11-24, `notes/axiom-review/norefusal-link.md`): made only by that method's trusted spec
-(`grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec`), so that a statement can name the
-interceptor of etcd's unary chain that is grpc-prometheus's, not just one with its contract. Go: the
-closure `interceptors.UnaryServerInterceptor(reporter)` builds (go-grpc-middleware v2.3.4
-`interceptors/server.go`), which records the call and calls `handler(ctx, req)` once, returning its
-result unchanged. -/
-opaque promUnaryIc [GooseExts] (ic : GoFunc) : Prop
+/-- The closure over `reportable`'s variable `r` that go-grpc-middleware's
+`func XServerInterceptor(reportable ServerReportable) grpc.XServerInterceptor { return func(ctx, ...) {...} }`
+(v2.3.4 `interceptors/server.go`) returns, read off the translated body `impl` (as `v3rpc.icClosureOf`); the
+nil function for a body of another shape. -/
+def grpc_prometheus.icClosureOf [GooseExts] [GoGlobalContext] (impl : val) (r : Loc) : GoFunc :=
+  match impl with
+  | .RecV _ _ (.App (.Rec _ _ (.App (.Rec _ _ _)
+      (.App _ (.App (.Rec _ _ (.App (.Rec _ _ _) (.Rec f x body))) _)))) _) =>
+      func.mk f x (subst "reportable" #r body)
+  | _ => func.nil
 
 section defs2
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+
+/-- **The variable `r` holds the reporter of the server metrics `m`** (persistent): a `*reportable`
+(providers/prometheus v1.1.0, `reporter.go:81-86`) over `m`, without options or client metrics, what
+`m.UnaryServerInterceptor()` and `m.StreamServerInterceptor()` build (`server_metrics.go:150-163`). -/
+def grpc_prometheus.reportableAt (r m : Loc) : IProp GF :=
+  iprop(∃ rp : Loc, r ↦□ (interface.mkOk (go.GoType.PointerType reportable.ty) #rp : GoInterface) ∗
+    structFieldRef reportable go!"serverMetrics" rp ↦□ m ∗
+    structFieldRef reportable go!"clientMetrics" rp ↦□ null ∗
+    structFieldRef reportable go!"opts" rp ↦□ slice.nil ∗ promSrvMetrics m)
+
+/-- **`ic` is an interceptor grpc-prometheus's `(*ServerMetrics).UnaryServerInterceptor` returned**
+(persistent; until #102, 2026-12-28, an opaque `Prop`): the closure `interceptors.UnaryServerInterceptor`
+builds, its code over a variable that holds the reporter of server metrics for good. So that a statement can
+name the interceptor of etcd's unary chain that is grpc-prometheus's, not just one with its contract
+(2026-11-24, `notes/axiom-review/norefusal-link.md`). -/
+def promUnaryIc (ic : GoFunc) : IProp GF :=
+  iprop(∃ r m : Loc, ⌜ic = grpc_prometheus.icClosureOf
+      github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.UnaryServerInterceptor.impl r⌝ ∗
+    grpc_prometheus.reportableAt r m)
+
+instance grpc_prometheus.reportableAt_persistent (r m : Loc) :
+    Persistent (grpc_prometheus.reportableAt (GF := GF) r m) := by
+  unfold grpc_prometheus.reportableAt; infer_instance
+
+instance promUnaryIc_persistent (ic : GoFunc) : Persistent (promUnaryIc (GF := GF) ic) := by
+  unfold promUnaryIc; infer_instance
 
 end defs2
 

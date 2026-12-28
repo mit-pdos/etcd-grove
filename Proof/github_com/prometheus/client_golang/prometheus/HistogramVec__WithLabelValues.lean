@@ -6,6 +6,7 @@ trust-boundary axiom `prometheus.HistogramVec.WithLabelValues.implOk` (`ImplOk.l
 -/
 module
 
+public import Spec.github_com.prometheus.client_golang.prometheus.histogram__Observe
 public import Spec.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
 public import Proof.github_com.prometheus.client_golang.prometheus.ImplOkWitness
 
@@ -27,15 +28,17 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.prometheus.client_golang.prometheus.Assumptions]
 
-theorem prometheus.HistogramVec.WithLabelValues.wp_proof : prometheus.HistogramVec.WithLabelValues.spec (GF := GF) (hG := hG) := by
+theorem prometheus.HistogramVec.WithLabelValues.wp_proof
+    (wp_Observe : prometheus.histogram.Observe.spec (GF := GF) (hG := hG)) :
+    prometheus.HistogramVec.WithLabelValues.spec (GF := GF) (hG := hG) := by
   intro hv lvs ls vs dq
   wp_start as ⟨%Hl, Hs⟩
   wp_apply (prometheus.HistogramVec.WithLabelValues.implOk hv lvs ls vs dq) $$ [$Hpkg $Hs]
   · ipureintro; exact Hl
-  iintro %o ⟨%l, ⟨%Ho, %Hok⟩, Hs⟩
+  iintro %o ⟨%l, %Ho, #Hok, Hs⟩
   iapply HΦ
   iexists ⟨go.GoType.PointerType github_com.prometheus.client_golang.prometheus.histogram.ty, #l⟩
-  iframe
+  iframe Hs
   isplitr
   · ipureintro; exact Ho
   iunfold prometheus.observerSpec
@@ -44,9 +47,7 @@ theorem prometheus.HistogramVec.WithLabelValues.wp_proof : prometheus.HistogramV
   imodintro
   iintro _ HΨ
   dsimp only
-  rw [method_unfold]
-  wp_pures
-  wp_apply (prometheus.histogram.Observe.implOk l x Hok)
+  wp_apply (wp_Observe l x) $$ [$Hpkg $Hok]
   iapply HΨ
   itrivial
 

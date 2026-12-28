@@ -10,8 +10,16 @@
 # (etcd-grove#94 pinS mw, 2026-12-16) `ServerMetrics.Describe` (server_metrics.go:84-92) with its body:
 # `NewServerMetrics`' post claims `prometheus.describes` of the `*ServerMetrics` it returns, so that the
 # claim is about the real method (it calls the vectors' own `Describe`).
-translate = ["!*", "WithServerHandlingTimeHistogram", "ServerMetrics.Describe"]
-imports = ["!*", "google.golang.org/grpc", "google.golang.org/grpc/reflection",
+# (#102, 2026-12-28) `NewServerMetrics`, the two server interceptors and all they call, with their bodies
+# (until then trusted). Their client branches (`KindClient`) are translated and not run.
+translate = ["!*", "WithServerHandlingTimeHistogram", "ServerMetrics.Describe", "NewServerMetrics",
+  "serverMetricsConfig.apply", "counterOptions.apply", "histogramOptions.apply", "config.apply",
+  "ServerMetrics.UnaryServerInterceptor", "ServerMetrics.StreamServerInterceptor",
+  "reportable.ServerReporter", "reportable.reporter", "reporter.PostCall", "reporter.PostMsgSend",
+  "reporter.PostMsgReceive", "reporter.incrementWithExemplar", "reporter.observeWithExemplar",
+  "FromError", "KindClient", "KindServer"]
+imports = ["!*", "context", "time", "google.golang.org/grpc", "google.golang.org/grpc/reflection",
+  "google.golang.org/grpc/status", "github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors",
   "github.com/prometheus/client_golang/prometheus"]
 
 # translate the definitions of all type declarations goose supports
@@ -21,5 +29,4 @@ translate_types = true
 # (TrustedCode/github_com/grpc_ecosystem/go_grpc_middleware/providers/prometheus.lean) to which the
 # `Assumptions` pin the entry, the axioms restated over the bodies (`X.implOk`,
 # Proof/github_com/grpc_ecosystem/go_grpc_middleware/providers/prometheus/ImplOk.lean)
-trusted = ["NewServerMetrics", "ServerMetrics.InitializeMetrics", "ServerMetrics.UnaryServerInterceptor",
-  "ServerMetrics.StreamServerInterceptor"]
+trusted = ["ServerMetrics.InitializeMetrics"]
