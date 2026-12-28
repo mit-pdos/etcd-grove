@@ -2,7 +2,7 @@
 **The Auth service's request models and `Authenticate`'s reply model as protobuf's codec** (#81 K-a2, step S6,
 2026-12-04; the template `wrapperspb/StringValueCodec.lean`): `pbAuthEnableRequest`,
 `pbAuthUserGrantRoleRequest`, `pbAuthRoleAddRequest` (`InvAuthConn.lean`), `pbAuthenticateRequest` and
-`pbAuthenticateResponse` (`InvClientAuth.lean`), restated over their protobuf instances
+`pbAuthenticateResponse` (`AuthenticateMsg.lean`), restated over their protobuf instances
 (`etcdserverpb/PbAuth*Request.lean`, `PbAuthenticate*.lean`), with the bridge `CodecAtE` of each.
 
 - `send` (every one): an owned message, the instance's `ownC`, at a content `toM` reads as the model, with no
@@ -27,7 +27,7 @@ the nested-message laws (the survey's H), as `AuthRoleGrantPermissionRequest`'s.
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcCodec
-public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
+public import Proof.go_etcd_io.etcd.client.v3.AuthenticateMsg
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthEnableRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserGrantRoleRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleAddRequest
@@ -161,7 +161,7 @@ instance authEnableReqRecvU_persistent (l : Loc) (m : Unit) :
 
 /-- **`pbAuthEnableRequest` restated over the instance.** -/
 def pbAuthEnableRequestU : ProtoMsg GF :=
-  { pbAuthEnableRequest with send := authEnableReqSendU, recv := authEnableReqRecvU,
+  { pbAuthEnableRequest with enc := some authEnableReqEncU, send := authEnableReqSendU, recv := authEnableReqRecvU,
                              recv_persistent := fun l m => authEnableReqRecvU_persistent l m }
 
 theorem pbAuthEnableRequestU_send : (pbAuthEnableRequestU (GF := GF)).send = authEnableReqSendU := rfl
@@ -269,7 +269,7 @@ instance authUserGrantRoleReqRecvU_persistent (l : Loc) (m : GoString × GoStrin
 
 /-- **`pbAuthUserGrantRoleRequest` restated over the instance.** -/
 def pbAuthUserGrantRoleRequestU : ProtoMsg GF :=
-  { pbAuthUserGrantRoleRequest with send := authUserGrantRoleReqSendU, recv := authUserGrantRoleReqRecvU,
+  { pbAuthUserGrantRoleRequest with enc := some authUserGrantRoleReqEncU, send := authUserGrantRoleReqSendU, recv := authUserGrantRoleReqRecvU,
                                     recv_persistent := fun l m => authUserGrantRoleReqRecvU_persistent l m }
 
 theorem pbAuthUserGrantRoleRequestU_send :
@@ -393,7 +393,7 @@ instance authRoleAddReqRecvU_persistent (l : Loc) (m : GoString) :
 
 /-- **`pbAuthRoleAddRequest` restated over the instance.** -/
 def pbAuthRoleAddRequestU : ProtoMsg GF :=
-  { pbAuthRoleAddRequest with send := authRoleAddReqSendU, recv := authRoleAddReqRecvU,
+  { pbAuthRoleAddRequest with enc := some authRoleAddReqEncU, send := authRoleAddReqSendU, recv := authRoleAddReqRecvU,
                               recv_persistent := fun l m => authRoleAddReqRecvU_persistent l m }
 
 theorem pbAuthRoleAddRequestU_send : (pbAuthRoleAddRequestU (GF := GF)).send = authRoleAddReqSendU := rfl
@@ -524,11 +524,9 @@ def authenticateReqRecvOwnU (l : Loc) (m : GoString × GoString) : IProp GF :=
   iprop(∃ c : AuthenticateReqC, (pbAuthenticateReqO (GF := GF)).ownC l c ∗
     ⌜authenticateReqToM c = m ∧ c.uf = [] ∧ authenticateReqSize c < grpcMsgMax⌝)
 
-/-- **`pbAuthenticateRequest` restated over the instance.** -/
+/-- **`pbAuthenticateRequest`, its sender's message held through the instance**: a proved codec (2026-12-28). -/
 def pbAuthenticateRequestU : ProtoMsg GF :=
-  { pbAuthenticateRequest with send := authenticateReqSendU, recv := authenticateReqRecvU,
-                               recv_persistent := fun _ _ => by unfold authenticateReqRecvU; infer_instance,
-                               recvOwn := authenticateReqRecvOwnU }
+  { pbAuthenticateRequest with enc := some authenticateReqEncU, send := authenticateReqSendU }
 
 theorem pbAuthenticateRequestU_send :
     (pbAuthenticateRequestU (GF := GF)).send = authenticateReqSendU := rfl
@@ -622,10 +620,11 @@ theorem pbAuthenticateRequestU_codecAt :
     obtain rfl : c' = c := huniq c' hok' ((pbAuthenticateReqC_ufValid c').2 hu') heq.symm
     have hsz : authenticateReqSize c' < grpcMsgMax := Nat.lt_of_le_of_lt (authenticateReqSize_le c' huf hb) hb
     change authenticateReqOwnC l c' ⊢
-      |={⊤}=> authenticateReqRecvU l (authenticateReqToM c') ∗ authenticateReqRecvOwnU l (authenticateReqToM c')
+      |={⊤}=> (pbAuthenticateRequest (GF := GF)).recv l (authenticateReqToM c') ∗
+        (pbAuthenticateRequest (GF := GF)).recvOwn l (authenticateReqToM c')
     iintro H
     icases authenticateReqOwnC_nn l c' $$ H with ⟨H, %Hnn⟩
-    imodintro
+    iapply (authenticateReq_recvU_recv l (authenticateReqToM c'))
     unfold authenticateReqRecvU authenticateReqRecvOwnU
     simp only [pbAuthenticateReqO_ownC_eq]
     isplitr

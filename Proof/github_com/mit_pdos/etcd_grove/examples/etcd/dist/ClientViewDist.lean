@@ -115,8 +115,8 @@ theorem etcdSvc_leaseGrant_live (Γ : DistView) (mid : w64) (hauth : Γ.auth = f
 theorem etcdSvc_leaseLeases_mono (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
     (hlm : Γ.kv.lm = .mono) :
     etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseLeases" =
-      some (.unary ⟨(pbLeaseLeasesRequest (GF := GF)).wire, (pbLeaseLeasesResponse (GF := GF)).wire,
-        GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
+      some (.unary ⟨(pbLeaseLeasesRequestU (GF := GF)).wire, (pbLeaseLeasesResponse (GF := GF)).wire,
+        GrpcSpec.md (Req := pbLeaseLeasesRequestU) (Rep := pbLeaseLeasesResponse)
           (etcdLeaseLeasesSpecW (Γ.ls mid)), false⟩) := by
   apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inr (Or.inl rfl)))
   unfold etcdLeaseSvc
@@ -127,8 +127,8 @@ theorem etcdSvc_leaseLeases_mono (Γ : DistView) (mid : w64) (hauth : Γ.auth = 
 theorem etcdSvc_leaseLeases_none (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
     (hlm : Γ.kv.lm = .none) :
     etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseLeases" =
-      some (.unary ⟨(pbLeaseLeasesRequest (GF := GF)).wire, (pbLeaseLeasesResponse (GF := GF)).wire,
-        GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
+      some (.unary ⟨(pbLeaseLeasesRequestU (GF := GF)).wire, (pbLeaseLeasesResponse (GF := GF)).wire,
+        GrpcSpec.md (Req := pbLeaseLeasesRequestU) (Rep := pbLeaseLeasesResponse)
           (etcdLeaseLeasesSpecAnyW (GF := GF)), false⟩) := by
   apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inr (Or.inl rfl)))
   unfold etcdLeaseSvc
@@ -138,8 +138,8 @@ theorem etcdSvc_leaseLeases_none (Γ : DistView) (mid : w64) (hauth : Γ.auth = 
 theorem etcdSvc_leaseLeases_live (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
     (hlm : Γ.kv.lm = .revocable) :
     etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseLeases" =
-      some (.unary ⟨(pbLeaseLeasesRequest (GF := GF)).wire, (pbLeaseLeasesResponse (GF := GF)).wire,
-        GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
+      some (.unary ⟨(pbLeaseLeasesRequestU (GF := GF)).wire, (pbLeaseLeasesResponse (GF := GF)).wire,
+        GrpcSpec.md (Req := pbLeaseLeasesRequestU) (Rep := pbLeaseLeasesResponse)
           (etcdLeaseLeasesSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid)), false⟩) := by
   apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inr (Or.inl rfl)))
   unfold etcdLeaseSvc
@@ -148,9 +148,9 @@ theorem etcdSvc_leaseLeases_live (Γ : DistView) (mid : w64) (hauth : Γ.auth = 
 
 theorem etcdSvc_leaseTTL (Γ : DistView) (mid : w64) (hauth : Γ.auth = false) :
     etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseTimeToLive" =
-      some (.unary ⟨(pbLeaseTimeToLiveRequest (GF := GF)).wire,
+      some (.unary ⟨(pbLeaseTimeToLiveRequestU (GF := GF)).wire,
         (pbLeaseTimeToLiveResponse (GF := GF)).wire,
-        GrpcSpec.md (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse)
+        GrpcSpec.md (Req := pbLeaseTimeToLiveRequestU) (Rep := pbLeaseTimeToLiveResponse)
           (etcdLeaseTTLSpecV (GF := GF)), false⟩) := by
   apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inr (Or.inr rfl)))
   unfold etcdLeaseSvc

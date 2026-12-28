@@ -269,7 +269,7 @@ given the table client's facts (`tblWLaws`). -/
 theorem tbl_watch_stream [π : NetProtoGS] (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (hk : V.kv = Γ.kv)
     (a : GoString) :
     (∃ mid : w64, callerAddrAt (Gg := hG.goose_globalGS) a Γ mid ∗ tblWLawsAt V Γ a mid) ⊢
-      isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a
+      isGrpcStreamMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) a
         go!"/etcdserverpb.Watch/Watch" (watchUpW V) (watchSpecW V a) := by
   iintro ⟨%mid, #Ha, #HT⟩
   iunfold tblWLawsAt at HT
@@ -280,12 +280,12 @@ theorem tbl_watch_stream [π : NetProtoGS] (V : WEnv GF) (htbl : V.tbl = true) (
   · irevert Hsv Hup Hbn
     simp only [hauth, Bool.false_eq_true, ↓reduceIte]
     iintro #Hsv #Hup #Hbn
-    ihave #Hs := isGrpcStreamMd_of_addr (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) (σ := σ)
+    ihave #Hs := isGrpcStreamMd_of_addr (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) (σ := σ)
       a go!"/etcdserverpb.Watch/Watch" Svc watchUpV (etcdWatchDnV Γ.kv mid) (etcdWatchSpecV Γ.kv mid)
       (hentry.ne (etcdSvc_watch_off Γ mid hauth) (by decide)) $$ [Ha]
     · iframe Ha
       iapply etcdWatchSpecV_own
-    iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a _
+    iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) a _
       watchUpV (watchUpW V) (etcdWatchSpecV Γ.kv mid) (watchSpecW V a))
     isplitr
     · iapply watchUpW_V V htbl $$ Hup
@@ -296,12 +296,12 @@ theorem tbl_watch_stream [π : NetProtoGS] (V : WEnv GF) (htbl : V.tbl = true) (
   · irevert Hsv Hup Hbn
     simp only [hauth, ↓reduceIte]
     iintro #Hsv #Hup #Hbn
-    ihave #Hs := isGrpcStreamMd_of_addr (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) (σ := σ)
+    ihave #Hs := isGrpcStreamMd_of_addr (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) (σ := σ)
       a go!"/etcdserverpb.Watch/Watch" Svc (authon.watchUpVOn Γ mid) (authon.etcdWatchDnVOn Γ mid)
       (authon.etcdWatchSpecVOn Γ mid) (hentry.ne (etcdSvc_watch_on Γ mid hauth) (by decide)) $$ [Ha]
     · iframe Ha
       iapply authon.etcdWatchSpecVOn_own
-    iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a _
+    iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) a _
       (authon.watchUpVOn Γ mid) (watchUpW V) (authon.etcdWatchSpecVOn Γ mid) (watchSpecW V a))
     isplitr
     · iapply watchUpW_VOn V htbl Γ mid $$ Hup
@@ -313,7 +313,7 @@ theorem tbl_watch_stream [π : NetProtoGS] (V : WEnv GF) (htbl : V.tbl = true) (
 /-- **Every endpoint registers the `Watch` stream the client reads.** -/
 theorem tbl_watch_streams [π : NetProtoGS] (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (hk : V.kv = Γ.kv) :
     ∀ eps : List GoString, tblMembers V Γ eps ⊢
-      isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) eps
+      isGrpcStreamsMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponse) eps
         go!"/etcdserverpb.Watch/Watch" (fun _ => watchUpW V) (fun a md => watchSpecW V a md)
   | [] => by
     iintro -

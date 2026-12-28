@@ -24,8 +24,8 @@ variable [go_etcd_io.etcd.client.v3.Assumptions] [HasExt reflectExt] [HasExt clo
 theorem versioned_of_client (cl : Loc) (ep : GoString) (nr : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (om : GrpcMd)
     (accept : Data → Nat → Prop) (digest : List w8 → List w8)
-    (hreq : streamReqModelOf GF etcdserverpb.SnapshotRequest.ty = some pbSnapshotRequestT)
-    (hrep : streamRepModelOf GF etcdserverpb.SnapshotResponse.ty = some pbSnapshotResponseT)
+    (hreq : streamReqOk (pbSnapshotRequestT (GF := GF)))
+    (hrep : streamRepOk (pbSnapshotResponseT (GF := GF)))
     (finish : Completion GF := none) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       globalAddr go_etcd_io.etcd.client.v3.defaultStreamMaxRetries ↦□ nr ∗
@@ -72,8 +72,8 @@ owns the retry bound. The caller supplies neither a stream nor a reader. -/
 theorem Client.SnapshotWithVersion.wp_proof (cl mp : Loc) (ep : GoString) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
     (accept : Data → Nat → Prop) (digest : List w8 → List w8)
-    (hreq : streamReqModelOf GF etcdserverpb.SnapshotRequest.ty = some pbSnapshotRequestT)
-    (hrep : streamRepModelOf GF etcdserverpb.SnapshotResponse.ty = some pbSnapshotResponseT)
+    (hreq : streamReqOk (pbSnapshotRequestT (GF := GF)))
+    (hrep : streamRepOk (pbSnapshotResponseT (GF := GF)))
     (finish : Completion GF := none) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       clientF cl go!"Maintenance" ↦□

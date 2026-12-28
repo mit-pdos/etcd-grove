@@ -116,6 +116,11 @@ counter and thread tokens").
      within an execution" does not save it: the Lean statement is not per execution. The fix states
      the fact per execution (inside the post of the spec that makes the value, or behind a ghost
      name), or as a pure fact of a location-free value (an empty struct's).
+   - *A premise the prover chooses* (2026-12-28, `ProtoMsg.CodecOk`): an axiom that takes a proposition over functions
+     no class of it pins is safe only if no wrong claim about them can be proved. For each such function name the conjunct
+     that fixes what it does, and the premises of that conjunct; a premise on a value the prover picks (an instance's
+     declared `size`, a ghost flag of its contents) fixes nothing where the prover makes it false. "Harmless because
+     unprovable" without that list is not an argument.
    If no gap is found, try the claims one by one anyway: the axiom survives only the attacks tried.
    *A trusted semantics of an OS interface* (a GooseLang extension's `Impl`, such as the Linux file
    extension): every claim about the kernel is about the extension's one target configuration

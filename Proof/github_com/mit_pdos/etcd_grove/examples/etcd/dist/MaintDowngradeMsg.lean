@@ -32,10 +32,10 @@ section wire
 variable [GooseExts] [GoGlobalContext]
 
 abbrev downgradeReqWire : ProtoWire :=
-  ⟨etcdserverpb.DowngradeRequest.ty, DowngradeReqC, downgradeReqTree, inferInstance⟩
+  ⟨etcdserverpb.DowngradeRequest.ty, DowngradeReqC, downgradeReqTree, inferInstance, none⟩
 
 abbrev downgradeRespWire : ProtoWire :=
-  ⟨etcdserverpb.DowngradeResponse.ty, DowngradeRespC, downgradeRespTree, inferInstance⟩
+  ⟨etcdserverpb.DowngradeResponse.ty, DowngradeRespC, downgradeRespTree, inferInstance, none⟩
 
 end wire
 
@@ -208,8 +208,14 @@ theorem pbDowngradeResponseT_repSat : (pbDowngradeResponseT (GF := GF)).RepSat :
 axiom pbDowngradeRequestT_reg :
     grpcReqModelOf GF etcdserverpb.DowngradeRequest.ty = some (pbDowngradeRequestT (GF := GF))
 
+/-- `pbDowngradeRequestT` may be used (registered). -/
+theorem pbDowngradeRequestT_ok : grpcReqOk (pbDowngradeRequestT (GF := GF)) := .of_reg rfl pbDowngradeRequestT_reg
+
 axiom pbDowngradeResponseT_reg :
     grpcRepModelOf GF etcdserverpb.DowngradeResponse.ty = some (pbDowngradeResponseT (GF := GF))
+
+/-- `pbDowngradeResponseT` may be used (registered). -/
+theorem pbDowngradeResponseT_ok : grpcRepOk (pbDowngradeResponseT (GF := GF)) := .of_reg rfl pbDowngradeResponseT_reg
 
 end sat
 

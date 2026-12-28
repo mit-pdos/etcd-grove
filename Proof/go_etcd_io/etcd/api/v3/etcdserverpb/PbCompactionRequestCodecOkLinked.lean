@@ -86,11 +86,18 @@ theorem pbCompactReqC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbCompactReqC_codecOk_linked
     pbCompactReqC_ownedOk_linked (fun _ => trivial)
 
+/-- **`etcdserverpb.CompactionRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbCompactReqC_exactOk_linked : PbExactOk (pbCompactReqC (GF := GF)) pbCompactReqO
+    (fun c => (pbCompactReqC (GF := GF)).data.marshals ((pbCompactReqC (GF := GF)).data.modelOf c)) :=
+  pbCompactReqC_exactOk CompactionRequest.wp_PbModelSize CompactionRequest.wp_PbModelSizeOwned CompactionRequest.wp_PbModelAppend
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbCompactReqC_codecOk_linked
 #print axioms pbCompactReqC_ownedOk_linked
+#print axioms pbCompactReqC_exactOk_linked
 #print axioms pbCompactReqC_marshalFailOk_linked
 
 end EtcdGrove

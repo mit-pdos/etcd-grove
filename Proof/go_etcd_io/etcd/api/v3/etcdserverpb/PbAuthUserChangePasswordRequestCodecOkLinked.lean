@@ -53,6 +53,10 @@ theorem AuthUserChangePasswordRequest.wp_PbModelAppend : AuthUserChangePasswordR
   AuthUserChangePasswordRequest.PbModelAppend.wp_proof models_lab.pbcodec.AppendTag.wp models_lab.pbcodec.AppendString.wp
     models_lab.pbcodec.ValidString.wp
 
+theorem AuthUserChangePasswordRequest.wp_PbModelAppendFail : AuthUserChangePasswordRequest.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  AuthUserChangePasswordRequest.PbModelAppend.wp_proofFail models_lab.pbcodec.AppendTag.wp models_lab.pbcodec.AppendString.wp
+    models_lab.pbcodec.ValidString.wp
+
 theorem AuthUserChangePasswordRequest.wp_PbModelDecodeField : AuthUserChangePasswordRequest.PbModelDecodeField.spec (GF := GF) (hG := hG) :=
   AuthUserChangePasswordRequest.PbModelDecodeField.wp_proof models_lab.pbcodec.ConsumeBytes.wp
     models_lab.pbcodec.SkipField.wp models_lab.pbcodec.AppendTag.wp models_lab.pbcodec.ValidUTF8.wp
@@ -78,11 +82,18 @@ theorem pbAuthUserChangePasswordReqC_ownedOk_linked : PbOwnedOk (pbAuthUserChang
     AuthUserChangePasswordRequest.PbModelIsInit.wp_proof AuthUserChangePasswordRequest.PbModelIsNil.wp_proof AuthUserChangePasswordRequest.wp_PbModelUnmarshal
     AuthUserChangePasswordRequest.PbModelReset.wp_proof
 
+/-- **`etcdserverpb.AuthUserChangePasswordRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbAuthUserChangePasswordReqC_exactOk_linked : PbExactOk (pbAuthUserChangePasswordReqC (GF := GF)) pbAuthUserChangePasswordReqO
+    (fun c => (pbAuthUserChangePasswordReqC (GF := GF)).data.marshals ((pbAuthUserChangePasswordReqC (GF := GF)).data.modelOf c)) :=
+  pbAuthUserChangePasswordReqC_exactOk AuthUserChangePasswordRequest.wp_PbModelSize AuthUserChangePasswordRequest.wp_PbModelSizeOwned AuthUserChangePasswordRequest.wp_PbModelAppend AuthUserChangePasswordRequest.wp_PbModelAppendFail
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthUserChangePasswordReqC_codecOk_linked
 #print axioms pbAuthUserChangePasswordReqC_ownedOk_linked
+#print axioms pbAuthUserChangePasswordReqC_exactOk_linked
 
 end EtcdGrove
 end Perennial

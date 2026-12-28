@@ -86,11 +86,18 @@ theorem pbHashKVReqC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbHashKVReqC_codecOk_linked
     pbHashKVReqC_ownedOk_linked (fun _ => trivial)
 
+/-- **`etcdserverpb.HashKVRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbHashKVReqC_exactOk_linked : PbExactOk (pbHashKVReqC (GF := GF)) pbHashKVReqO
+    (fun c => (pbHashKVReqC (GF := GF)).data.marshals ((pbHashKVReqC (GF := GF)).data.modelOf c)) :=
+  pbHashKVReqC_exactOk HashKVRequest.wp_PbModelSize HashKVRequest.wp_PbModelSizeOwned HashKVRequest.wp_PbModelAppend
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbHashKVReqC_codecOk_linked
 #print axioms pbHashKVReqC_ownedOk_linked
+#print axioms pbHashKVReqC_exactOk_linked
 #print axioms pbHashKVReqC_marshalFailOk_linked
 
 end EtcdGrove

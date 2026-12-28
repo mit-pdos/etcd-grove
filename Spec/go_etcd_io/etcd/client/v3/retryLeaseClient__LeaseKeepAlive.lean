@@ -32,7 +32,7 @@ abbrev retryLeaseClient.LeaseKeepAlive.spec : Prop :=
     (Spec : GoString → GrpcMd → StreamSpec (GF := GF) pbLeaseKeepAliveResponse) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (retryLeaseAt rlc conn ∗
-      isEtcdConn conn addr ∗ isGrpcStreamsMd (Req := pbLeaseKeepAliveRequest) (Rep := pbLeaseKeepAliveResponse) addr
+      isEtcdConn conn addr ∗ isGrpcStreamsMd (Req := pbLeaseKeepAliveRequestU) (Rep := pbLeaseKeepAliveResponse) addr
         go!"/etcdserverpb.Lease/LeaseKeepAlive" (fun _ => Up) Spec ∗ ctxOk ctx cd ∗
       opts ↦*□ vs ∗ ownSliceCap GoInterface opts (DFrac.own 1) ∗ streamCallOptsOk vs) }}
     (App (App (Val (rlc @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryLeaseClient.ty @!!
@@ -40,8 +40,8 @@ abbrev retryLeaseClient.LeaseKeepAlive.spec : Prop :=
   {{ (st err : GoInterface), RET (PairV #st #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : StreamNames)
           (Md : GoString → GrpcMd → IProp GF) (Dn : GoString → GrpcMd → Nat → (w64 × w64) → IProp GF)
           (cd' : context.ContextDesc (IProp GF)),
-        cliBidiStreamIs st γ pbLeaseKeepAliveRequest pbLeaseKeepAliveResponse Up Md Dn cd' clientRes ∗
-        cliSendTok (Req := pbLeaseKeepAliveRequest) γ [] ∗
+        cliBidiStreamIs st γ pbLeaseKeepAliveRequestU pbLeaseKeepAliveResponse Up Md Dn cd' clientRes ∗
+        cliSendTok (Req := pbLeaseKeepAliveRequestU) γ [] ∗
         cliRecvTok (Rep := pbLeaseKeepAliveResponse) γ [] ∗
         -- (#90 (b)) the responses' content is the registration's (`watchClient.Watch.spec`'s tie)
         □ (∀ a md, Md a md -∗ Spec a md γ (Dn a md))) ∨

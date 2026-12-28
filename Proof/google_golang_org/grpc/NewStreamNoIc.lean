@@ -34,7 +34,7 @@ specification at the attempts' metadata (the text of `NewStream`'s axiom until 2
 abbrev grpc.ClientConn.NewStreamNoIc.spec : Prop :=
   ∀ (conn : Loc) (addrs : List GoString) (ics : List GoFunc) (Ok : IProp GF → Prop)
     (d : GrpcConnOpts) (method : GoString) (Req Rep : StreamMsgT GF),
-    streamReqModelOf GF Req.ty = some Req → streamRepModelOf GF Rep.ty = some Rep →
+    streamReqOk Req → streamRepOk Rep →
   ∀ (Up : Nat → Req.M → IProp GF)
     (Spec : GoString → GrpcMd → StreamSpec Rep.toStreamMsg) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (desc : Loc) (opts : GoSlice)

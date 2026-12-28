@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.etcd.client.v3.lessor__sendKeepAliveLoop
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Proof.go_etcd_io.etcd.client.v3.LeaseIface
+public import Proof.go_etcd_io.etcd.client.v3.LeaseIfaceU
 
 @[expose] public section
 
@@ -49,7 +50,7 @@ theorem lessor.sendKeepAliveLoop.wp_proof
   wp_auto
   ipersist l
   ipersist stream
-  ihave IH : iprop(∃ L' : List KaReqM, "Htok" ∷ cliSendTok (Req := pbLeaseKeepAliveRequest) γ L') $$ [Htok]
+  ihave IH : iprop(∃ L' : List KaReqM, "Htok" ∷ cliSendTok (Req := pbLeaseKeepAliveRequestU) γ L') $$ [Htok]
   · iexists L; iframe
   wp_for IH
   (try wp_auto)
@@ -132,7 +133,7 @@ theorem lessor.sendKeepAliveLoop.wp_proof
   ihave %Hsll := ownSlice_len $$ Htsl
   ihave IH2 : iprop(∃ (n i0 : w64) (L2 : List KaReqM),
       "i" ∷ i_ptr ↦ n ∗ "id" ∷ id_ptr ↦ i0 ∗ "Htsl" ∷ tsl ↦* ids ∗
-      "Htok" ∷ cliSendTok (Req := pbLeaseKeepAliveRequest) γ L2 ∗
+      "Htok" ∷ cliSendTok (Req := pbLeaseKeepAliveRequestU) γ L2 ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.nat n ≤ ids.length⌝) $$ [i id Htsl Htok]
   · iexists W64 0, _, _
     simp only [named]
@@ -149,7 +150,7 @@ theorem lessor.sendKeepAliveLoop.wp_proof
     · iframe; ipureintro; exact Hc
     (try wp_auto)
     ihave #HS := HSend $$ %L2 %«$r0_ptr» %(⟨ids[sint.nat n]'Hlt, 0, 0⟩ : KaReqM) %(levelTok 0)
-    imod pbLeaseKeepAliveRequest_send_intro (GF := GF) «$r0_ptr»
+    imod pbLeaseKeepAliveRequestU_send_intro (GF := GF) «$r0_ptr»
       { state' := zeroValDef, ID' := ids[sint.nat n], unknownFields' := slice.nil, sizeCache' := 0 }
       (⟨ids[sint.nat n]'Hlt, 0, 0⟩ : KaReqM) rfl rfl $$ «$r0» with Hsend
     wp_apply HS $$ [Hl0 Htok Hsend] as %err ⟨Hl0, -, Hres⟩

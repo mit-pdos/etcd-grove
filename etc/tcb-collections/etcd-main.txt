@@ -20,7 +20,7 @@ axiom grpc.Server.Serve.wp_proof 6421147290249092156
 axiom grpcCliPI_first 4148858427936105911
 axiom grpc_prometheus.NewServerMetrics.implOk 17708830328999196720
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 13818630062009121032
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 13796981184387234953
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 10715318335345546564
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 13504044768088871097
 axiom http.ClientGet_implOk 18444156862348193596
 axiom http.CloseIdleConnections_implOk 2015631135285141055

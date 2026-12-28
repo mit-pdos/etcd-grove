@@ -12,6 +12,7 @@ public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
 public import Proof.go_etcd_io.etcd.client.v3.KVIface
+public import Proof.go_etcd_io.etcd.client.v3.KVIfaceU
 
 @[expose] public section
 
@@ -31,7 +32,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem kVClient.Range.wp_proofFor (fwd : Bool)
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hReq : grpcReqOk (pbRangeRequestT (GF := GF))) (hRep : grpcRepOk (pbRangeResponseT (GF := GF))) :
     kVClient.Range.specFor (GF := GF) (hG := hG) fwd := by
   intro kc conn addr Spec Q ctx om cd inp req k e opts vs Ψe
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, #Hpre, #Hctx, Hin, #Hk, #He, #Hopts, #Hok, %Hsz⟩
@@ -49,13 +51,13 @@ theorem kVClient.Range.wp_proofFor (fwd : Bool)
   ihave #Hs1 := callOptsOk_singleton sm $$ Hsm
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
-  imod pbRangeRequest_send_intro (GF := GF) inp req k e Hsz.1 Hsz.2 $$ [Hin] with Hsend
+  imod pbRangeRequestU_send_intro (GF := GF) inp req k e Hsz.1 Hsz.2 $$ [Hin] with Hsend
   · iframe Hin Hk He
   ihave Hblank := pbRangeResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.KV/Range" pbRangeRequestT pbRangeResponseT pbRangeRequestT_reg pbRangeResponseT_reg Spec (rangeReqOp req k e) Q Ψe ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.KV/Range" pbRangeRequestT pbRangeResponseT hReq hRep Spec (rangeReqOp req k e) Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbRangeRequestT, pbRangeResponseT] at hI
-  rw [show (pbRangeRequest (GF := GF)).ty = etcdserverpb.RangeRequest.ty from rfl,
+  rw [show (pbRangeRequestU (GF := GF)).ty = etcdserverpb.RangeRequest.ty from rfl,
     show (pbRangeResponse (GF := GF)).ty = etcdserverpb.RangeResponse.ty from rfl] at hI
   ihave Hpre' := reqPre_box conn _ addr ([sm] ++ vs) _ $$ Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
@@ -63,7 +65,7 @@ theorem kVClient.Range.wp_proofFor (fwd : Bool)
     iframe
     ipureintro; exact Hsz.2
   iintro %err ⟨Hlt, Hin', Hres⟩
-  ihave Hin' := pbRangeRequest_send_own inp _ $$ Hin'
+  ihave Hin' := pbRangeRequestU_send_own inp _ $$ Hin'
   icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse, #Hcl, Heo⟩)
   · subst Herr
     imod pbRangeResponse_recv_for (GF := GF) fwd «$r0_ptr» m' $$ [Hm Ho] with Hm
@@ -99,9 +101,10 @@ theorem kVClient.Range.wp_proofFor (fwd : Bool)
 
 theorem kVClient.Range.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hReq : grpcReqOk (pbRangeRequestT (GF := GF))) (hRep : grpcRepOk (pbRangeResponseT (GF := GF))) :
     kVClient.Range.spec (GF := GF) (hG := hG) :=
-  kVClient.Range.wp_proofFor false wp_StaticMethod wp_Invoke
+  kVClient.Range.wp_proofFor false wp_StaticMethod wp_Invoke hReq hRep
 
 end proof
 

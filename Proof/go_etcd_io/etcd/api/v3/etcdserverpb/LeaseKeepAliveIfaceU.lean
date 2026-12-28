@@ -4,7 +4,7 @@
 `grpc/s9w/WATCH-SB.md` §2.4): the same statements over `pbLeaseKeepAliveRequestU`
 (`LeaseKeepAliveReqCodec.lean`) and `pbLeaseKeepAliveResponseU` (`LeaseKeepAliveRespCodec.lean`). At the
 switch these proofs replace `LeaseKeepAliveIface.lean`'s (the `U` suffixes dropped). No proof here unfolds a
-model's text: the reader applies the codec file's compatible direction (`kaReqRecvU_recv`), the producer the
+model's text: the reader's message is the model's `recv` itself, the producer applies the
 instance's intro and freeze laws (`kaRespSendU_of_lit`).
 -/
 module
@@ -35,11 +35,7 @@ variable [sem : go.Semantics]
 theorem pbLeaseKeepAliveRequestU_recv_view (l : Loc) (q : KaReqM) :
     (pbLeaseKeepAliveRequestU (GF := GF)).recv l q ⊢
       |={⊤}=> ∃ v : etcdserverpb.LeaseKeepAliveRequest, l ↦ v ∗ ⌜q.id = v.ID'⌝ := by
-  show kaReqRecvU l q ⊢ _
-  iintro H
-  ihave H := kaReqRecvU_recv l q $$ H
-  imodintro
-  iexact H
+  iintro H; imodintro; iexact H
 
 /-- **(K2) Producer** (restated model): the handler's reply literal, owned, its header frozen, its unknown
 fields nil, is the model's message holding its `(ID, TTL)` (the literal consumed: owned, then frozen). -/

@@ -3,6 +3,7 @@ handler contract is independent of which facts the caller asks the
 server to establish about the response. -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.MsgCodecLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintHashDispatch
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.InvStatusMsg
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Maintenance_Status_Handler
@@ -67,8 +68,8 @@ every dispatch of this name. Status allows refusal. -/
 theorem statusServed_of_run (spec : GrpcSpecMd (pbStatusRequest (GF := GF)) pbStatusResponse)
     (p : Loc) (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (q pw ql pc pa : Loc) (hregs : v3rpc.serverRegsOk q pw ql pc pa p regs sregs)
-    (hReq : grpcReqModelOf GF etcdserverpb.StatusRequest.ty = some pbStatusRequestT)
-    (hRep : grpcRepModelOf GF etcdserverpb.StatusResponse.ty = some pbStatusResponseT) :
+    (hReq : grpcReqOk (pbStatusRequestT (GF := GF)))
+    (hRep : grpcRepOk (pbStatusResponseT (GF := GF))) :
     grpcRunOkMd (@! etcdserverpb._Maintenance_Status_Handler) (hashReceiver p) ics spec ⊢
       grpcServesEnt ics sics regs sregs go!"/etcdserverpb.Maintenance/Status"
         (.unary ⟨statusReqWire, statusRespWire, spec, false⟩) := by
@@ -90,7 +91,7 @@ theorem statusServed_of_run (spec : GrpcSpecMd (pbStatusRequest (GF := GF)) pbSt
   obtain ⟨rfl, rfl⟩ := grpc_regs_unique regs sregs _ _ mh _ srv hnd hmem hin
   iexists pbStatusRequestT, pbStatusResponseT, spec, false
   isplitr
-  · ipureintro; exact ⟨hReq, hRep, rfl⟩
+  · ipureintro; exact ⟨hReq, hRep, rfl, nofun⟩
   rw [ite_eq_right (by decide : ¬ false = true)]
   simp only [pbStatusRequestT, pbStatusResponseT]
   iexact Hrun
@@ -173,7 +174,7 @@ theorem status_served_at [HasExt reflectExt] [ErrorStringLeaf]
     v3rpc.authMaintenanceServer.wp_Status s pm C ρ L hrev $$ [$Hp $Hreq $Hread $Hcall $Hm]
   ispecialize Him $$ %v3rpc.learnerReqOk
   iapply statusServed_of_run statusWireSpec pm _ sics regs sregs q pw ql pc pa hregs
-    pbStatusRequestT_reg pbStatusResponseT_reg
+    pbStatusRequestT_ok pbStatusResponseT_ok
   iapply statusRun_of_handler ρ.rd C.A C.E hrev s pm il im iu HL
   iframe #
 
