@@ -36,6 +36,16 @@ abbrev embed.Config.PeerURLsMapAndToken.spec : Prop :=
         ⌜us.length = (types.urlsAt es n).length ∧ ∀ u ∈ us, ∃ s ∈ types.urlsAt es n, types.parsedPeerURL s u⌝) ∗
       ⌜∀ n, (M.lookup n).isSome ↔ n ∈ es.map (·.1)⌝ }}
 
+/-- **`cfg.PeerURLsMapAndToken(which)`** with discovery endpoints: the member's own entry, at the URLs it advertises, the
+discovery token, and no error. -/
+abbrev embed.Config.PeerURLsMapAndToken.specDisc : Prop :=
+  ∀ (p : Loc) (dq : DFrac) (c : go_etcd_io.etcd.server.v3.embed.Config) (which : GoString),
+  0 < sint.Z c.DiscoveryCfg'.ConfigSpec'.Endpoints'.len →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types ∗ p ↦{dq} c }}
+    (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.embed.Config.ty @!! go!"PeerURLsMapAndToken")) (Val #which))
+  {{ (mp : Loc), RET (PairV (PairV #mp #c.DiscoveryCfg'.Token') #GoInterface.nil);
+      p ↦{dq} c ∗ mp ↦$ (<[c.Name' := c.AdvertisePeerUrls']> (∅ : GMap GoString GoSlice)) }}
+
 end spec
 
 end EtcdGrove

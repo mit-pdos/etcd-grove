@@ -80,6 +80,7 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
     (wp_freelist : embed.parseBackendFreelistType.spec (GF := GF) (hG := hG))
     (wp_retention : embed.parseCompactionRetention.spec (GF := GF) (hG := hG))
     (wp_mapAndToken : embed.Config.PeerURLsMapAndToken.spec (GF := GF) (hG := hG))
+    (wp_mapAndTokenDisc : embed.Config.PeerURLsMapAndToken.specDisc (GF := GF) (hG := hG))
     (wp_InferLocalAddr : embed.Config.InferLocalAddr.spec (GF := GF) (hG := hG))
     (wp_IsNewCluster : embed.Config.IsNewCluster.spec (GF := GF) (hG := hG))
     (wp_ElectionTicks : embed.Config.ElectionTicks.spec (GF := GF) (hG := hG))
@@ -271,34 +272,61 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
     iintro ⟨Hsm, e, ⟨%clients, Clients, Hcls⟩⟩
     ihave %hclen := ownSlice_len _ _ _ $$ Hcls
     try wp_auto
-    wp_apply wp_isMemberInitialized _ (DFrac.own 1) (embed.startedCfg d c1) (fun rb => embed.serverOk d c1 Er G rb true) (embed.serverOk d c1 Er G true false)
+    wp_apply wp_isMemberInitialized _ (DFrac.own 1) (embed.startedCfg d c1) (fun rb => embed.serverOkSrc d c1 Er G rb true) (embed.serverOkSrc d c1 Er G true false)
       Hok.walDir $$ [cfg Hmu Hask] as %mi ⟨cfg, Hmu, Hask⟩
     · iframe cfg
-      unfold embed.serverAsk
+      unfold embed.serverAskSrc
       simp only [embed.startedCfg, embed.clientVersions, embed.peerVersions]
       iframe Hmu Hask
     try wp_auto
     wp_join iprop(∃ (cluster : Loc) (rb : Bool), ⌜mi = true → rb = true⌝ ∗ memberInitialized_ptr ↦ mi ∗ urlsmap_ptr ↦ cluster ∗
-        token_ptr ↦ (if !mi then c1.InitialClusterToken' else go!"") ∗ err_ptr ↦ GoInterface.nil ∗ e_ptr ↦ e ∗
+        token_ptr ↦ (if !mi then embed.srcToken d c1 else go!"") ∗ err_ptr ↦ GoInterface.nil ∗ e_ptr ↦ e ∗
         cfg_ptr ↦ (structFieldRef Etcd go!"cfg" e) ∗ (structFieldRef Etcd go!"cfg" e) ↦ embed.startedCfg d c1 ∗
-        embed.isInitialCluster (!mi) d.es cluster ∗ embed.serverOk d c1 Er G rb (!mi)) at next with [memberInitialized urlsmap token err e cfgp cfg Hask]
+        embed.isInitialCluster (!mi) d.es cluster ∗ embed.serverOkSrc d c1 Er G rb (!mi)) at next with [memberInitialized urlsmap token err e cfgp cfg Hask]
     · cases mi
       · simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte]
         icases Hask with ⟨%rb, Hask⟩
         iapply wp_fupd
         wp_auto
-        wp_apply wp_mapAndToken _ (DFrac.own 1) (embed.startedCfg d c1) _ d.es Hok.noDiscovery.1 Hok.noDiscovery.2 Hok.cluster Hok.entries Hok.clusterLen
-          $$ [cfg] as %mp %M ⟨cfg, Hmp⟩
-        · iframe cfg
-          try iPkgInit
-        try wp_auto
-        imod embed.isInitialCluster_intro d.es mp M $$ Hmp with #Hic
-        imodintro
-        wp_join_done
-        iexists mp, rb
-        iframe Hic Hask
-        iframe
-        ipureintro; intro h; cases h
+        have hsrc := Hok.source
+        unfold embed.clusterSrc at hsrc
+        unfold embed.srcToken
+        cases heq : d.us.endpoints with
+        | nil =>
+          rw [heq] at hsrc
+          obtain ⟨h1, h2, h3, h4⟩ := hsrc
+          wp_apply wp_mapAndToken _ (DFrac.own 1) (embed.startedCfg d c1) _ d.es h1 Hok.noDNS h2 h3 h4
+            $$ [cfg] as %mp %M ⟨cfg, Hmp⟩
+          · iframe cfg
+            try iPkgInit
+          try wp_auto
+          imod embed.isInitialCluster_intro d.es mp M $$ Hmp with #Hic
+          imodintro
+          wp_join_done
+          iexists mp, rb
+          iframe Hic Hask
+          iframe
+          ipureintro; intro h; cases h
+        | cons ep0 eps' =>
+          rw [heq] at hsrc
+          obtain ⟨h1, h2, h3, h4⟩ := hsrc
+          wp_apply wp_mapAndTokenDisc _ (DFrac.own 1) (embed.startedCfg d c1) _ h1 $$ [cfg] as %mp ⟨cfg, Hmp⟩
+          · iframe cfg
+            try iPkgInit
+          try wp_auto
+          ihave Hic := embed.isInitialCluster_own c1.Name' d.us.advertisePeer h3 h4 c1.AdvertisePeerUrls' mp $$ [Hmp]
+          · iframe Hmp
+            iunfold embed.isCfgRefs at Hrefs
+            icases Hrefs with ⟨-, -, -, #Hapu, -⟩
+            iexact Hapu
+          imod Hic with #Hic
+          rw [← h2]
+          imodintro
+          wp_join_done
+          iexists mp, rb
+          iframe Hic Hask
+          iframe
+          ipureintro; intro h; cases h
       · simp only [Bool.not_true, ↓reduceIte]
         wp_auto
         wp_join_done
@@ -344,11 +372,11 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
     try wp_auto
     simp only [Hok.noTracing]
     try wp_auto
-    have hsv : ({ embed.serverCfg d c1 (!mi) cluster with EnableDistributedTracing' := false } : go_etcd_io.etcd.server.v3.config.ServerConfig) =
-        embed.serverCfg d c1 (!mi) cluster := by
+    have hsv : ({ embed.serverCfgSrc d c1 (!mi) cluster with EnableDistributedTracing' := false } : go_etcd_io.etcd.server.v3.config.ServerConfig) =
+        embed.serverCfgSrc d c1 (!mi) cluster := by
       rw [← Hok.noTracing]; rfl
     wp_bind (App (App (App (App _ (Val #c1.logger')) _) _) _)
-    iapply wp_print c1.logger' _ _ mi (!mi) d.us d.es d.g d.K d.E ?_ ?_ ?_ Hok.gateLen Hok.clusterFits $$ []
+    iapply wp_print c1.logger' _ _ mi (!mi) d.us d.es d.g d.K d.E ?_ ?_ ?_ Hok.gateLen Hok.clusterFits Hok.endpointsLen $$ []
     · rfl
     · exact Hok.dirLen
     · exact Hok.gate
@@ -356,12 +384,12 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
       iframe Hpkg Hlg Hrefs Hgate Hic
     inext
     iintro -
-    ihave srvcfg : srvcfg_ptr ↦ embed.serverCfg d c1 (!mi) cluster $$ [srvcfg]
+    ihave srvcfg : srvcfg_ptr ↦ embed.serverCfgSrc d c1 (!mi) cluster $$ [srvcfg]
     · iapply ptsto_of_eq _ _ _ ?_ $$ srvcfg
       rw [← hsv]
       with_unfolding_all rfl
     -- the server
-    iunfold embed.serverOk at Hask
+    iunfold embed.serverOkSrc at Hask
     ihave Hns := Hask $$ Hic
     ihave %hpl : ⌜sint.Z peers.len = d.us.listenPeer.length ∧ d.us.listenPeer.length < 2 ^ 30⌝ $$ [Hpl]
     · iunfold embed.ownPeerListeners at Hpl
@@ -382,7 +410,7 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
       rw [hsz]
       have h1 := hpl.1; have h2 := hpl.2
       word
-    have hsrv := fun rest Φ hrest => wp_startServer Er G U rb mi (embed.serverCfg d c1 (!mi) cluster) e_ptr err_ptr memberInitialized_ptr srvcfg_ptr e rest
+    have hsrv := fun rest Φ hrest => wp_startServer Er G U rb mi (embed.serverCfgSrc d c1 (!mi) cluster) e_ptr err_ptr memberInitialized_ptr srvcfg_ptr e rest
       peers clients sm {[d.u.Host' := sc]} γl Φ hrb hEr (by rw [hcap]; have h2 := hpl.2; omega) hrest hStart
     unfold embed.startServer at hsrv
     wp_pure
@@ -396,7 +424,7 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
       isplitr
       · iPkgInit
       isplitr
-      · simp only [embed.serverCfg, embed.srvCfgOf, embed.startedCfg, embed.clientVersions, embed.peerVersions]
+      · simp only [embed.serverCfgSrc, embed.serverCfg, embed.srvCfgOf, embed.startedCfg, embed.clientVersions, embed.peerVersions]
         iexact Hfg
       isplitl [err]
       · iexists _; iexact err

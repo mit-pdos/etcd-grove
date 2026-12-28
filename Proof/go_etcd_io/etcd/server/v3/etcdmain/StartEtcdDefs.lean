@@ -105,8 +105,9 @@ theorem startMore.cfgOk [GooseExts] [GoGlobalContext] {s : MainSt} {ws : List Go
   refine
     { noMetrics := ?_, oneClient := hlc, bindClient := ?_, bindPeers := ?_, fewPeers := ?_, minVersion := ?_, maxVersion := ?_,
       client := { noCiphers := ?_, noAutoTLS := ?_, noSocketOpts := ?_, noHttpOnly := ?_, noHandlers := ?_, noDebug := ?_ }, clients := ?_,
-      noAutoTLS := ?_, noPeerTLS := ?_, metrics := ?_, noTracing := ?_, walDir := ?_, noDiscovery := ?_, cluster := hcl.trans h.cluster, entries := h.entries
-      clusterLen := h.clusterLen, clusterFits := h.clusterFits, hasRetention := ?_, retention := ?_, tick := ?_, dirLen := ?_, gate := ?_
+      noAutoTLS := ?_, noPeerTLS := ?_, metrics := ?_, noTracing := ?_, walDir := ?_, noDNS := ?_
+      source := embed.clusterSrc_static rfl (by rw [h0]; exact hep) (hcl.trans h.cluster) h.entries h.clusterLen
+      endpointsLen := show (go!",".intercalate ([] : List GoString)).length < 2 ^ 61 by decide, clusterFits := h.clusterFits, hasRetention := ?_, retention := ?_, tick := ?_, dirLen := ?_, gate := ?_
       gateLen := h.gateLen, noLocalAddr := ⟨serverGate_localAddr, h.noLocalAddr⟩ }
   · rw [h0]; exact hm
   · exact hall _ (by simp only [List.mem_append]; exact .inl (.inl (.inr (by rw [hlc]; exact List.mem_singleton.2 rfl))))
@@ -127,7 +128,7 @@ theorem startMore.cfgOk [GooseExts] [GoGlobalContext] {s : MainSt} {ws : List Go
   · rw [h0]; exact h.basicMetrics
   · rw [h0]; exact h.noTracing
   · rw [h0]; exact h.walDir
-  · rw [h0]; exact ⟨hep, hs.noDNS.1⟩
+  · rw [h0]; exact hs.noDNS.1
   · rw [h0]; exact h.hasRetention
   · rw [h0]; exact h.retention
   · rw [h0]; exact h.tick

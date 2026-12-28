@@ -197,6 +197,10 @@ theorem embed.Config.wp_PeerURLsMapAndToken :
     EtcdGrove.embed.Config.PeerURLsMapAndToken.spec (GF := GF) (hG := hG) :=
   EtcdGrove.embed.Config.PeerURLsMapAndToken.wp_proof clientpkg.types.wp_NewURLsMap
 
+theorem embed.Config.wp_PeerURLsMapAndTokenDisc :
+    EtcdGrove.embed.Config.PeerURLsMapAndToken.specDisc (GF := GF) (hG := hG) :=
+  EtcdGrove.embed.Config.PeerURLsMapAndToken.wp_proofDisc
+
 theorem embed.Config.wp_defaultClientHost :
     EtcdGrove.embed.Config.defaultClientHost.spec (GF := GF) (hG := hG) :=
   EtcdGrove.embed.Config.defaultClientHost.wp_proof http.URLStringAny_ok

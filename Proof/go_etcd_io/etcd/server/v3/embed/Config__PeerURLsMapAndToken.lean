@@ -18,6 +18,9 @@ open Iris Iris.BI Iris.ProofMode
 attribute [-instance] go_etcd_io.etcd.server.v3.embed.Config.Config_access_store_InitialClusterToken
   go_etcd_io.etcd.server.v3.embed.Config.Config_access_store_DiscoveryCfg
   go_etcd_io.etcd.server.v3.embed.Config.Config_access_store_DNSCluster
+  go_etcd_io.etcd.server.v3.embed.Config.Config_access_store_AdvertisePeerUrls
+  go_etcd_io.etcd.server.v3.embed.Config.Config_access_store_Name
+  go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.DiscoveryConfig.DiscoveryConfig_access_store_Token
   go_etcd_io.etcd.server.v3.embed.Config.Config_access_store_InitialCluster
   go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.DiscoveryConfig.DiscoveryConfig_access_store_ConfigSpec
   go_etcd_io.etcd.client.v3.ConfigSpec.ConfigSpec_access_store_Endpoints
@@ -45,6 +48,18 @@ theorem embed.Config.PeerURLsMapAndToken.wp_proof
   iframe
   ipureintro
   exact Hdom
+
+theorem embed.Config.PeerURLsMapAndToken.wp_proofDisc :
+    embed.Config.PeerURLsMapAndToken.specDisc (GF := GF) (hG := hG) := by
+  intro p dq c which h1
+  wp_start as Hc
+  wp_auto
+  rw [decide_eq_true (show sint.Z (W64 0) < sint.Z c.DiscoveryCfg'.ConfigSpec'.Endpoints'.len from h1)]
+  wp_auto
+  wp_apply wp_map_make1 (K := GoString) (V := GoSlice) as %mp Hmp
+  wp_apply wp_mapInsert $$ Hmp as Hmp
+  iapply HΦ
+  iframe
 
 end proof
 

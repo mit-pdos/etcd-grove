@@ -118,7 +118,7 @@ theorem embed.print.wp_proof
     (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     embed.print.spec (GF := GF) (hG := hG) := by
-  intro lg c sc mi im us es g K E hdisc hdir hgate hgl hfits
+  intro lg c sc mi im us es g K E hdisc hdir hgate hgl hfits heps
   wp_start as ⟨#Hlg, #Hrefs, #Hgate, #Hic⟩
   iunfold embed.isCfgRefs at Hrefs
   rw [← hdisc]
@@ -393,9 +393,9 @@ theorem embed.print.wp_proof
   try wp_auto
   wp_apply wp_String as %f42 -
   try wp_auto
-  wp_apply wp_Join _ [] DFrac.discard go!"," $$ [] as -
+  wp_apply wp_Join _ us.endpoints DFrac.discard go!"," $$ [] as -
   · iframe Hep
-    ipureintro; decide
+    ipureintro; exact heps
   try wp_auto
   wp_apply wp_String as %f43 -
   try wp_auto

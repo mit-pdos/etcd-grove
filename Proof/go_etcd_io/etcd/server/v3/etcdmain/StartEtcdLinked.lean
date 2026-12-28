@@ -231,7 +231,7 @@ theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etc
     (embed.Etcd.servePeers.wp_linked H pa U V hU hV wp_NewPeerHandler) wp_serveClients (embed.print.wp_linked wp_GOMAXPROCS wp_NumCPU) embed.startServer.law_linked embed.startDefer.lawOk_holds embed.Etcd.serveMetrics.wp_proof
     embed_config.embed.wp_isMemberInitialized embed_config.embed.wp_parseBackendFreelistType
     (embed.parseCompactionRetention.wp_proof _root_.Perennial.strconv.wp_Atoi (time.ParseDuration.wp_proofText _root_.Perennial.time.wp_ParseDuration))
-    embed_config.embed.Config.wp_PeerURLsMapAndToken embed_config.embed.Config.wp_InferLocalAddr embed_config.embed.Config.wp_IsNewCluster
+    embed_config.embed.Config.wp_PeerURLsMapAndToken embed_config.embed.Config.wp_PeerURLsMapAndTokenDisc embed_config.embed.Config.wp_InferLocalAddr embed_config.embed.Config.wp_IsNewCluster
     embed_config.embed.Config.wp_ElectionTicks embed_config.embed.Config.wp_getListenPeerURLs embed_config.embed.Config.wp_getListenClientURLs
     embed_config.embed.Config.wp_getAdvertisePeerURLs embed_config.embed.Config.wp_getAdvertiseClientURLs embed_config.embed.Config.wp_getMetricsURLs
     EtcdServer.MemberID.wp_proof (types.ID.String.wp_proof strconv.FormatUint.wp_proof) transport.SocketOpts.Empty.wp_proof

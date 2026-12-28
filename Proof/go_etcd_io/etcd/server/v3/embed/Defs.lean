@@ -9,6 +9,7 @@ the part of its package fact these methods need, taken by their specs; the packa
 -/
 module
 
+public import Perennial.Spec.strings.TrimSpace
 public import GeneratedProof.go_etcd_io.etcd.server.v3.embed
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.ClusterStr
 public import Proof.go_etcd_io.etcd.pkg.v3.netutil.HostDefs
@@ -67,6 +68,21 @@ structure embed.validCfg [GooseExts] (c : go_etcd_io.etcd.server.v3.embed.Config
   tlsVersions : ∃ v w, tlsutil.versionOf c.TlsMinVersion' = some v ∧ tlsutil.versionOf c.TlsMaxVersion' = some w ∧
     (w = W16 0 ∨ uint.Z v ≤ uint.Z w)
   noCiphers : c.CipherSuites'.len = W64 0
+
+/-- `c` with no discovery endpoints and no discovery token. -/
+def embed.withoutDiscovery [GooseExts] (c : go_etcd_io.etcd.server.v3.embed.Config) : go_etcd_io.etcd.server.v3.embed.Config :=
+  { c with DiscoveryCfg' := { c.DiscoveryCfg' with
+      Token' := go!"", ConfigSpec' := { c.DiscoveryCfg'.ConfigSpec' with Endpoints' := slice.nil } } }
+
+/-- **What `Validate` tests of the discovery settings**, at the endpoints `eps`: neither endpoints nor a token; or both, no
+blank endpoint, and no initial cluster given. -/
+def embed.discoverySet [GooseExts] (c : go_etcd_io.etcd.server.v3.embed.Config) (eps : List GoString) : Prop :=
+  (eps = [] ∧ c.DiscoveryCfg'.Token' = go!"") ∨
+    (eps ≠ [] ∧ c.DiscoveryCfg'.Token' ≠ go!"" ∧ c.InitialCluster' = go!"" ∧ ∀ e ∈ eps, _root_.Perennial.strings.trimSpace e ≠ go!"")
+
+theorem embed.validCfg.without [GooseExts] {c : go_etcd_io.etcd.server.v3.embed.Config} (h : embed.validCfg c) :
+    embed.validCfg (embed.withoutDiscovery c) :=
+  { h with noEndpoints := rfl, noDiscoveryToken := rfl }
 
 theorem embed.validCfg_same [GooseExts] {c c' : go_etcd_io.etcd.server.v3.embed.Config}
     (h : embed.sameButLogging c c') (hc : embed.validCfg c) : embed.validCfg c' := by

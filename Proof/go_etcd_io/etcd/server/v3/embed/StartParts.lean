@@ -2,7 +2,7 @@
 **The parts of an `embed.Etcd` that `StartEtcd` joins** (`server/embed/etcd.go`, `serve.go`; p2-su-start, 2026-12-25; Lean-first, no Rocq counterpart):
 what the listeners, the serving contexts and the new `Etcd` are between the pieces of `StartEtcd`, and the rules of three of the pieces (proved: `servePeers.wp_linked`, `serveClients.wp_linked`).
 
-* `isCfgRefs c us` (persistent): what the configuration `c` refers to, once nothing writes it any more: the URL lists `us`, the maps, the records.
+* `isCfgRefs c us eps` (persistent; `eps` the discovery service's endpoints, none by default): what the configuration `c` refers to, once nothing writes it any more: the URL lists `us`, the maps, the records.
 * `ownPeerListener`, `ownPeerListeners`: a `peerListener`, not served yet (`configurePeerListeners`'s, for `servePeers`).
 * `ownServeCtx`: a serving context, not served yet (`configureClientListeners`'s, for `serveClients`); `isClosedCtx`: one that is never to be served,
   after `sctx.close()`.
@@ -34,13 +34,14 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open go_etcd_io.etcd.server.v3.embed (Config Etcd peerListener serveCtx)
 
-/-- The URL lists of a configuration. -/
+/-- The URL lists of a configuration, and the discovery service's endpoints (none without discovery). -/
 structure embed.CfgURLs [GooseExts] where
   listenPeer : List _root_.Perennial.net.url.URL
   listenClient : List _root_.Perennial.net.url.URL
   listenMetrics : List _root_.Perennial.net.url.URL
   advertisePeer : List _root_.Perennial.net.url.URL
   advertiseClient : List _root_.Perennial.net.url.URL
+  endpoints : List GoString := []
 
 /-- The configuration after `updateMinMaxVersions` on the peers' TLS record, and on the clients'. -/
 def embed.peerVersions [GooseExts] (c : Config) (vn vx : w16) : Config :=
@@ -76,25 +77,25 @@ variable [π : NetProtoGS]
 variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 
 /-- See the file header. -/
-def embed.isCfgRefs (c : Config) (us : embed.CfgURLs) : IProp GF :=
+def embed.isCfgRefs (c : Config) (us : embed.CfgURLs) (eps : List GoString := []) : IProp GF :=
   iprop("#RlistenPeer" ∷ c.ListenPeerUrls' ↦*□ us.listenPeer ∗ "#RlistenClient" ∷ c.ListenClientUrls' ↦*□ us.listenClient ∗
     "#RlistenMetrics" ∷ c.ListenMetricsUrls' ↦*□ us.listenMetrics ∗ "#RadvertisePeer" ∷ c.AdvertisePeerUrls' ↦*□ us.advertisePeer ∗
     "#RadvertiseClient" ∷ c.AdvertiseClientUrls' ↦*□ us.advertiseClient ∗
-    "#Rendpoints" ∷ c.DiscoveryCfg'.ConfigSpec'.Endpoints' ↦*□ ([] : List GoString) ∗
+    "#Rendpoints" ∷ c.DiscoveryCfg'.ConfigSpec'.Endpoints' ↦*□ eps ∗
     "#Rcors" ∷ (∃ M : GMap GoString Unit, c.CORS' ↦$□ M ∗ ⌜GMap.size M ≤ 2 ^ 62⌝) ∗
     "#Rhosts" ∷ (∃ M : GMap GoString Unit, c.HostWhitelist' ↦$□ M ∗ ⌜GMap.size M ≤ 2 ^ 62⌝) ∗
     "#Rsecure" ∷ (∃ s : go_etcd_io.etcd.client.v3.SecureConfig, c.DiscoveryCfg'.ConfigSpec'.Secure' ↦□ s) ∗
     "#Rauth" ∷ ∃ a : go_etcd_io.etcd.client.v3.AuthConfig, c.DiscoveryCfg'.ConfigSpec'.Auth' ↦□ a)
 
-instance embed.isCfgRefs_persistent (c : Config) (us : embed.CfgURLs) : Persistent (embed.isCfgRefs (GF := GF) (hG := hG) c us) := by
+instance embed.isCfgRefs_persistent (c : Config) (us : embed.CfgURLs) (eps : List GoString) : Persistent (embed.isCfgRefs (GF := GF) (hG := hG) c us eps) := by
   unfold embed.isCfgRefs; infer_instance
 
 /-- The TLS records' versions are not among them. -/
-theorem embed.isCfgRefs_versions (c : Config) (us : embed.CfgURLs) (a b x y : w16) :
-    embed.isCfgRefs (GF := GF) (hG := hG) (embed.clientVersions (embed.peerVersions c a b) x y) us = embed.isCfgRefs c us := rfl
+theorem embed.isCfgRefs_versions (c : Config) (us : embed.CfgURLs) (eps : List GoString) (a b x y : w16) :
+    embed.isCfgRefs (GF := GF) (hG := hG) (embed.clientVersions (embed.peerVersions c a b) x y) us eps = embed.isCfgRefs c us eps := rfl
 
-theorem embed.isCfgRefs_peerVersions (c : Config) (us : embed.CfgURLs) (a b : w16) :
-    embed.isCfgRefs (GF := GF) (hG := hG) (embed.peerVersions c a b) us = embed.isCfgRefs c us := rfl
+theorem embed.isCfgRefs_peerVersions (c : Config) (us : embed.CfgURLs) (eps : List GoString) (a b : w16) :
+    embed.isCfgRefs (GF := GF) (hG := hG) (embed.peerVersions c a b) us eps = embed.isCfgRefs c us eps := rfl
 
 /-! ### The peer listeners -/
 
@@ -198,7 +199,7 @@ def embed.ownSctxs (A : Loc → IProp GF) (u : _root_.Perennial.net.url.URL) (sc
 /-- **The new `Etcd` at `e` when `StartEtcd` fails before its server runs**: no server and no error channel, the listeners that opened, and the
 serving context, with `A` (not served, and once closed). -/
 def embed.ownEtcdEarly (Lp : GoInterface → IProp GF) (A : Loc → IProp GF) (e : Loc) (c : Config) (us : embed.CfgURLs) (u : _root_.Perennial.net.url.URL) : IProp GF :=
-  iprop("Ecfg" ∷ (structFieldRef Etcd go!"cfg" e) ↦ c ∗ "#Erefs" ∷ embed.isCfgRefs c us ∗ "#Elg" ∷ zapLoggerOk c.logger' ∗
+  iprop("Ecfg" ∷ (structFieldRef Etcd go!"cfg" e) ↦ c ∗ "#Erefs" ∷ embed.isCfgRefs c us us.endpoints ∗ "#Elg" ∷ zapLoggerOk c.logger' ∗
     "Emu" ∷ embed.loggerSlot c.loggerMu' ∗
     "Eonce" ∷ (structFieldRef Etcd go!"closeOnce" e) ↦ (zeroValDef : _root_.Perennial.sync.Once) ∗
     "Estop" ∷ (∃ (stopc : Loc) (γ : ChanNames), (structFieldRef Etcd go!"stopc" e) ↦ stopc ∗ ownBroadcastChan stopc γ iprop(True) .Pending) ∗
@@ -239,7 +240,7 @@ abbrev embed.configureClientListeners.law (Ac : _root_.Perennial.net.url.URL →
 
 /-- **What `servePeers` and `serveClients` read of the running `Etcd` at `e`** (persistent): `etcdShared`, its configuration's lists and its server. -/
 def embed.etcdRunning (e : Loc) (c : Config) (us : embed.CfgURLs) (γ : embed.EtcdNames) (srv : Loc) : IProp GF :=
-  iprop("#Hshared" ∷ embed.etcdShared e c γ ∗ "#Hrefs" ∷ embed.isCfgRefs c us ∗ "#Hsrv" ∷ (structFieldRef Etcd go!"Server" e) ↦□ srv)
+  iprop("#Hshared" ∷ embed.etcdShared e c γ ∗ "#Hrefs" ∷ embed.isCfgRefs c us us.endpoints ∗ "#Hsrv" ∷ (structFieldRef Etcd go!"Server" e) ↦□ srv)
 
 instance embed.etcdRunning_persistent (e : Loc) (c : Config) (us : embed.CfgURLs) (γ : embed.EtcdNames) (srv : Loc) :
     Persistent (embed.etcdRunning (GF := GF) (hG := hG) e c us γ srv) := by

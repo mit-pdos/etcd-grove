@@ -43,7 +43,8 @@ abbrev embed.print.spec : Prop :=
     (K : GMap GoString _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec) (E : GMap GoString Bool),
   sc.DiscoveryCfg' = c.DiscoveryCfg' → sc.DataDir'.length < 2 ^ 60 → sc.ServerFeatureGate' = fgOf g →
   (go!",".intercalate (featuregate.gateLines E)).length < 2 ^ 61 → embed.clusterFits es →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗ zapLoggerOk lg ∗ embed.isCfgRefs c us ∗ featuregate.isGate g K E ∗
+  (go!",".intercalate us.endpoints).length < 2 ^ 61 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗ zapLoggerOk lg ∗ embed.isCfgRefs c us us.endpoints ∗ featuregate.isGate g K E ∗
       embed.isInitialCluster im es sc.InitialPeerURLsMap' }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.embed.print)) (Val #lg)) (Val #c)) (Val #sc)) (Val #mi))
   {{ RET #(); True }}

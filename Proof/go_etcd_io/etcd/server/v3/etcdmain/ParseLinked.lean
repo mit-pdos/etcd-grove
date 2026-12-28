@@ -93,7 +93,7 @@ theorem embed.Config.setupLogging.wp_linked (wp_Compact : slices.Compact.spec (G
 theorem embed.Config.Validate.wp_linked
     (wp_Compact : slices.Compact.spec (GF := GF) (hG := hG)) :
     embed.Config.Validate.spec (GF := GF) (hG := hG) embed.defaultLogging :=
-  embed.Config.Validate.wp_proof embed.defaultLogging (embed.Config.setupLogging.wp_linked wp_Compact)
+  embed.Config.Validate.wp_proof _root_.Perennial.strings.wp_TrimSpace embed.defaultLogging (embed.Config.setupLogging.wp_linked wp_Compact)
     (embed.checkBindURLs.wp_proof _root_.Perennial.net.SplitHostPort.wp_linked _root_.Perennial.net.ParseIP.wp_linked) embed_config.embed.wp_checkHostURLs
     embed_config.featuregate.featureGate.wp_Enabled clientpkg.tlsutil.wp_GetTLSVersion flags.zap.Logger.wp_Warn flags.zap.wp_String
 

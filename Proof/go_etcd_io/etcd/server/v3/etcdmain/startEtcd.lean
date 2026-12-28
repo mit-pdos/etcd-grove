@@ -127,9 +127,14 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     isplitl [Hmu Hap Hac Hask]
     · unfold embed.startReady
       simp only [named]
+      rw [embed.serverAskSrc_static rfl]
       iframe Hmu Hap Hac Hask; iframe #
       isplitr
       · ipureintro; exact hok
+      isplitr
+      · have hr : embed.isCfgRefs (GF := GF) (hG := hG) c1 (etcdmain.startURLs s) (etcdmain.startURLs s).endpoints =
+            embed.isCfgRefs c1 (etcdmain.startURLs s) := rfl
+        rw [hr]; iexact Hrefs
       rw [hok.gate]; iexact Hfg
     iframe #
     ipureintro; exact Hcfg
