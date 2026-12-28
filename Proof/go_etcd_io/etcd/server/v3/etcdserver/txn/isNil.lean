@@ -28,14 +28,19 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 theorem txn.isNil.wp_proof [HasExt reflectExt] :
     txn.isNil.spec (GF := GF) (hG := hG) := by
-  intro T p
-  wp_start
-  wp_auto
-  wp_apply (_root_.Perennial.reflect.wp_ValueOf_reflPtr T p) as %w %Hw
-  subst Hw
-  wp_apply (_root_.Perennial.reflect.Value.wp_IsNil.1 _ (t := go.PointerType T) (e := T) p (by simp only; rfl) (by simp only; rfl) rfl)
-  iapply HΦ
-  itrivial
+  refine ⟨?_, ?_⟩
+  · intro T p
+    wp_start
+    wp_auto
+    wp_apply (_root_.Perennial.reflect.wp_ValueOf_reflPtr T p) as %w %Hw
+    subst Hw
+    wp_apply (_root_.Perennial.reflect.Value.wp_IsNil.1 _ (t := go.PointerType T) (e := T) p (by simp only; rfl) (by simp only; rfl) rfl)
+    iapply HΦ
+    itrivial
+  · wp_start
+    wp_auto
+    iapply HΦ
+    itrivial
 
 end proof
 

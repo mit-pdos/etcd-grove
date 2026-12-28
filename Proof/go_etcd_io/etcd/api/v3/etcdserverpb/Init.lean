@@ -18,7 +18,10 @@ module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Perennial.Proof.context.Link
+public import Perennial.Proof.fmt.Link
+public import Perennial.Proof.strings.Link
 public import Perennial.Proof.sync.atomic.Link
+public import Proof.github_com.golang.protobuf.proto.Init
 public import Proof.go_etcd_io.etcd.api.v3.authpb.Init
 public import Proof.go_etcd_io.etcd.api.v3.membershippb.Init
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Init

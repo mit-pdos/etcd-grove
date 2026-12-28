@@ -8,7 +8,9 @@ translate = ["!*", "ClusterVersionSetRequest", "ClusterMemberAttrSetRequest",
   "*.PbModel*"]
 imports = ["!*", "google.golang.org/protobuf/runtime/protoimpl",
   # (#37 stage S3b) what the PbModel* methods call
-  "models.lab/pbcodec", "sync/atomic"]
+  "models.lab/pbcodec", "sync/atomic",
+  # (2026-12-28) what the text methods call (`PbModelText*`, pbtext_gen.go: etc/goose.py's pbtext_roots)
+  "models.lab/pbtext"]
 
 # translate the definitions of all type declarations goose supports
 # (etcd-grove#32, 2026-11-22) the `init` function (the file descriptor's registration) trusted:

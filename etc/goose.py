@@ -188,6 +188,9 @@ class Project:
     # sees, as pbmodel_roots' methods: with every type their fields reach. Their packages must be the
     # project's own source.
     pbtext_roots: list = None
+    # the text mode's legacy types (pbgen_text.py, THE LEGACY TYPES), and functions that keep them in the dump's program
+    pbtext_legacy: tuple = ()
+    pbtext_keep: tuple = ()
     # (#37 stage S3b) where pbmodel_roots' descriptors come from when the project translates another
     # revision of a module than examples/'s (module path -> the directory of a go.mod whose `replace`
     # of it, with its go.sum, gives the project's revision): the descriptors are then dumped in a
@@ -802,7 +805,10 @@ PROJECTS = [
         pbmodel_roots=PBMODEL_ROOTS_ETCD,
         # (2026-12-28) the text of the messages whose generated String() the server calls: v3rpc's `Status`
         # (each alarm), and the warning of an expensive read-only range
-        pbtext_roots=["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("AlarmMember", "RangeRequest")],
+        pbtext_roots=["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("AlarmMember", "RangeRequest", "InternalRaftRequest")],
+        # raft_internal_stringer.go's two redacted messages (golang/protobuf's CompactTextString)
+        pbtext_legacy=["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("loggablePutRequest", "loggableValueCompare")],
+        pbtext_keep=["go.etcd.io/etcd/api/v3/etcdserverpb.NewLoggableTxnRequest"],
         # (#24 J3, 2026-11-23) membership's records with the encoding/json model's same-package methods
         # (`JSONModel*`, over models.lab/jsoncodec: the part Net/'s translation, `models.lab=Net`):
         # the member records the backend, the v2 store and the conf-change contexts hold
@@ -3998,7 +4004,7 @@ def pbtext_entries(proj, src, env, tmp):
     import pbgen_text
     aliases, roots = pb_aliases(proj.pbtext_roots)
     try:
-        dump = pbgen.derive(aliases, roots, pbmodel_derive_module(proj, tmp))
+        dump = pbgen.derive(aliases, roots, pbmodel_derive_module(proj, tmp), proj.pbtext_legacy, proj.pbtext_keep)
         T = pbgen_text.TextSchema(pbgen_core.Schema(dump, aliases, pbmodel=True), dump)
     except (pbgen.InputError, pbgen_core.PbRefused) as e:
         sys.exit(f"goose.py: {proj.name}: pbgen --pbtext failed: {getattr(e, 'reasons', e)}")

@@ -32,19 +32,22 @@ theorem Encoder.WriteString.wp_proof
     (wp_prepareNext : Encoder.prepareNext.spec (GF := GF) (hG := hG))
     (wp_appendString : appendString.spec (GF := GF) (hG := hG)) :
     Encoder.WriteString.spec (GF := GF) (hG := hG) := by
-  intro e s
+  intro e n s
   wp_start as He
   wp_auto
   wp_apply wp_prepareNext $$ [$He] as He
-  iunfold ownEncoder at He
-  icases He with ⟨%enc, %bs, He, Hbs, Hcap⟩
+  iunfold ownEncoderN at He
+  icases He with ⟨%enc, %bs, He, Hbs, Hcap, %Hn⟩
   wp_auto
-  wp_apply wp_appendString $$ [$Hbs $Hcap] as %o1 %bs1 ⟨Hbs, Hcap⟩
+  wp_apply wp_appendString $$ [$Hbs $Hcap] as %o1 %bs1 ⟨Hbs, Hcap, %Hl⟩
   try wp_auto
   iapply HΦ
-  unfold ownEncoder
+  unfold ownEncoderN
   iexists _, _
   iframe
+  ipureintro
+  try simp only [List.length_append, List.length_cons, List.length_nil]
+  omega
 
 end proof
 

@@ -27,7 +27,7 @@ variable [package_sem' : models_lab.pbtext.Assumptions]
 abbrev NewEncoder.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.models_lab.pbtext }}
     (App (Val (@! models_lab.pbtext.NewEncoder)) (Val #()))
-  {{ (e : Loc), RET #e; ownEncoder e }}
+  {{ (e : Loc), RET #e; ownEncoderN e 0 }}
 
 end spec
 
