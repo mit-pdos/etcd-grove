@@ -86,7 +86,7 @@ theorem fresh_callNoMapE (a : Inputs) (Er : GoInterface → IProp etcdDistGF) (l
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
     (hA : ErrAny (hG := ⟨G, atCtx L⟩) Er)
     (hWalkE : ∀ (lw γil : GName) (γkv : srvApi.KVSNames),
-      fresh_callWriter.specNoMapErr c d bl i (pinInputs a) Er lw γil γkv L) :
+      fresh_callWriter.specNoMapErr c d bl i (pinInputs a) transport.tlsNone Er lw γil γkv L) :
     freshCall.law c d bl i a Er lm Addr withRaft L false rb := by
   let R := member c d bl i (pinInputs a)
   have hCfg : cfgOk.law R d i := facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0)
@@ -137,6 +137,7 @@ theorem fresh_callNoMapE (a : Inputs) (Er : GoInterface → IProp etcdDistGF) (l
   have hmap : cfg.InitialPeerURLsMap' = null := by subst hcfg; rfl
   have hbco : bootCfgOk cfg := by subst hcfg; exact bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl HoOk.noTLS rfl rfl rfl
   have hlg : cfg.Logger' = lg := by subst hcfg; rfl
+  have htn : transport.tlsNone cfg.PeerTLSInfo' := by subst hcfg; exact HoOk.noTLSN
   have hfge : cfg.ServerFeatureGate' = server.gateI fgp := by subst hcfg; rfl
   clear hcfg
   have HwbN : (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit := by unfold bootWB backend.wbInit; omega
@@ -153,7 +154,7 @@ theorem fresh_callNoMapE (a : Inputs) (Er : GoInterface → IProp etcdDistGF) (l
   let rd : ReadNames := ⟨0, 0, 0, 0, 0, 0, ⟨{ c.γ with reg := γr }, [], W64 0⟩, c.γk⟩
   letI : MemStorReg etcdDistGF := ⟨γr⟩
   have hW := hWalkE lw γil ⟨0, 0, 0, 0⟩ cfg { c.γ with reg := γr } (2 ^ 48 - 1) rd 0
-    (fun _ => iprop(True)) γw γds γc γmt γma γp γst dd0 rfl ⟨hc0, hch, hlog, hmt⟩ hCfgOk rfl hwd hnew hmap hfits
+    (fun _ => iprop(True)) γw γds γc γmt γma γp γst dd0 rfl ⟨hc0, hch, hlog, hmt⟩ hCfgOk rfl hwd hnew hmap hfits htn
   ihave HLB : (crLink (GF := etcdDistGF) rd lw 0 γil).B $$ [HlwB HilB]
   · simp only [crLink, writerLink, writeLink, revisionLink, srvLink_B, ilTLink]
     iframe HlwB HilB

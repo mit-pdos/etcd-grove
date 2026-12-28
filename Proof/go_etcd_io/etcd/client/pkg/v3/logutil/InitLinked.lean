@@ -85,6 +85,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   -- translated initializer of DefaultLogLevel))
   ipersist HDefaultZapLoggerConfig
   ipersist HDefaultLogFormat
+  ipersist HDefaultLogLevel
   iframe Hown
   imodintro
   isplitr
@@ -93,7 +94,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   is_pkg_init_finish
   imodintro
   unfold logutilInit
-  iframe HDefaultLogFormat
+  iframe HDefaultLogFormat HDefaultLogLevel
   iexists _
   iexact HDefaultZapLoggerConfig
 

@@ -51,6 +51,24 @@ theorem rafthttp.Transport.Start.wp_proof
     rafthttp.Transport.Start.spec (GF := GF) (hG := hG) :=
   rafthttp.Transport.Start_ok hNSRT hNRT hNewProber hEvery hRecvStop hSend hPeerStop hRemoteStop hSS hAS hAP
 
+/-- `wp_proof` for any predicate of the error (p2-su-err) and any premise `T` of the `TLSInfo` (p2-mainlibs,
+2026-12-28). -/
+theorem rafthttp.Transport.Start.wp_proofErrT (Er : GoInterface → IProp GF) [hA : ErrAny Er]
+    (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop)
+    (hNSRT : rafthttp.newStreamRoundTripper.specErrT T Er (GF := GF) (hG := hG))
+    (hNRT : rafthttp.NewRoundTripper.specErrT T Er (GF := GF) (hG := hG))
+    (hNewProber : probing.NewProber.spec (GF := GF) (hG := hG))
+    (hEvery : rate.Every.spec (GF := GF) (hG := hG))
+    (hRecvStop : rafthttp.snapshotReceives.stop.spec (GF := GF) (hG := hG))
+    (hSend : rafthttp.Transport.Send.spec (GF := GF) (hG := hG))
+    (hPeerStop : rafthttp.peer.stop.spec (GF := GF) (hG := hG))
+    (hRemoteStop : rafthttp.remote.stop.spec (GF := GF) (hG := hG))
+    (hSS : rafthttp.Transport.SendSnapshot.spec (GF := GF) (hG := hG))
+    (hAS : rafthttp.Transport.ActiveSince.spec (GF := GF) (hG := hG))
+    (hAP : rafthttp.Transport.ActivePeers.spec (GF := GF) (hG := hG)) :
+    rafthttp.Transport.Start.specErrT T Er (GF := GF) (hG := hG) :=
+  rafthttp.Transport.Start_okErr Er T hNSRT hNRT hNewProber hEvery hRecvStop hSend hPeerStop hRemoteStop hSS hAS hAP
+
 /-- `wp_proof` for any predicate of the error (p2-su-err). -/
 theorem rafthttp.Transport.Start.wp_proofErr (Er : GoInterface → IProp GF) [hA : ErrAny Er]
     (hNSRT : rafthttp.newStreamRoundTripper.specErr Er (GF := GF) (hG := hG))
@@ -65,7 +83,9 @@ theorem rafthttp.Transport.Start.wp_proofErr (Er : GoInterface → IProp GF) [hA
     (hAS : rafthttp.Transport.ActiveSince.spec (GF := GF) (hG := hG))
     (hAP : rafthttp.Transport.ActivePeers.spec (GF := GF) (hG := hG)) :
     rafthttp.Transport.Start.specErr Er (GF := GF) (hG := hG) :=
-  rafthttp.Transport.Start_okErr Er hNSRT hNRT hNewProber hEvery hRecvStop hSend hPeerStop hRemoteStop hSS hAS hAP
+  rafthttp.Transport.Start.specErr_of_specErrT Er (rafthttp.Transport.Start_okErr Er (fun _ => True)
+    (fun tls dt h _ => hNSRT tls dt h) (fun tls dt h _ => hNRT tls dt h) hNewProber hEvery hRecvStop hSend hPeerStop
+    hRemoteStop hSS hAS hAP)
 
 end proof
 

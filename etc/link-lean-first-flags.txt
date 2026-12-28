@@ -2,9 +2,9 @@
 # --flags`: `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`. The results are in the namespace `flags`.
 # (real start-up, 2026-12-24)
 #
-# Not linked: `FlagToEnv`, `setFlagFromEnv` and `SetFlagsFromEnv`: they rest on `strings.ToUpper` and
+# Not linked here: `FlagToEnv`, `setFlagFromEnv` and `SetFlagsFromEnv`: they rest on `strings.ToUpper` and
 # `strings.ReplaceAll` (`Spec/strings/{ToUpper,ReplaceAll}.lean`, cases of Perennial's specs):
-# not linked yet.
+# composed with Perennial's proofs in `Proof/go_etcd_io/etcd/server/v3/etcdmain/ParseLinked.lean`.
 #
 IgnoredFlag__IsBoolFlag:
 IgnoredFlag__String:

@@ -30,7 +30,8 @@ Pins: grpc v1.84.0, protobuf-go v1.36.12, the model `models/grpc` (`model_transp
 - **`ClientConn.Invoke.wp_proof` (new meaning): survives** with the opaque protocols. Conditions: no retry
   policy (`grpcResolverAt`), no foreign process on a grpc address (`addrsUnclaimed`, or the deployment's
   world), the registered message models. With the defined protocols **false** against real grpc-go (C2').
-- **`grpcCliPI`, `grpcSrvPI`, `protoEncodes`**: trusted text with no law; nothing can produce or eliminate an
+- **`grpcCliPI`, `grpcSrvPI`, `protoEncodes`**: trusted text with no law (2026-12-25: `grpcCliPI` has two since,
+  `grpcCliPI_preface` and `grpcCliPI_first`, `grpc-clipi-preface.md`); nothing can produce or eliminate an
   opaque protocol's assertion, so they add no claim of their own beyond what the two axioms say through them.
 
 C1, C2, C2' and C3 are refutations of the variants the design rejected, sketched below as programs and

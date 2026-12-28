@@ -1,0 +1,54 @@
+program: 33789 functions; func parameters: by caller
+3 functions of the program may load a variable:
+    (*google.golang.org/grpc.Server).handleStream: loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/server.go:1547:5; 
+    (*google.golang.org/grpc.clientStream).newAttemptLocked: loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/stream.go:579:5; 
+    google.golang.org/grpc.NewServer: loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/server.go:733:5; 
+root encoding/gob.init: reaches 9693 functions, 0 of them may load a variable
+root github.com/go-redis/redis/v8.init: reaches 9742 functions, 0 of them may load a variable
+root google.golang.org/grpc/grpclog.init: reaches 9518 functions, 0 of them may load a variable
+root google.golang.org/grpc/internal/binarylog.init: reaches 9976 functions, 0 of them may load a variable
+root gopkg.in/yaml.v2.init: reaches 9640 functions, 0 of them may load a variable
+root math/rand.Seed: reaches 1698 functions, 0 of them may load a variable
+root fmt.Println: reaches 9226 functions, 0 of them may load a variable
+root strings.ToLower: reaches 22 functions, 0 of them may load a variable
+root google.golang.org/protobuf/proto.Equal: reaches 9224 functions, 0 of them may load a variable
+root (*google.golang.org/grpc/encoding/proto.codecV2).Marshal: reaches 9232 functions, 0 of them may load a variable
+root (*google.golang.org/grpc/encoding/proto.codecV2).Unmarshal: reaches 9236 functions, 0 of them may load a variable
+control google.golang.org/grpc.NewServer: reaches 9299 functions, 1 of them may load a variable
+    loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/server.go:733:5; 
+        google.golang.org/grpc.NewServer
+control (*google.golang.org/grpc.Server).Serve: reaches 10208 functions, 1 of them may load a variable
+    loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/server.go:1547:5; 
+        (*google.golang.org/grpc.Server).Serve
+        > (*google.golang.org/grpc.Server).Serve$3
+        > (*google.golang.org/grpc.Server).handleRawConn
+        > (*google.golang.org/grpc.Server).handleRawConn$1
+        > (*google.golang.org/grpc.Server).serveStreams
+        > (*google.golang.org/grpc.Server).serveStreams$2
+        > (*google.golang.org/grpc.Server).serveStreams$2$1
+        > (*google.golang.org/grpc.Server).handleStream
+control (*google.golang.org/grpc.ClientConn).Invoke: reaches 11161 functions, 1 of them may load a variable
+    loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/stream.go:579:5; 
+        (*google.golang.org/grpc.ClientConn).Invoke
+        > google.golang.org/grpc.invoke
+        > (*google.golang.org/grpc.clientStream).SendMsg
+        > (*google.golang.org/grpc.clientStream).withRetry
+        > (*google.golang.org/grpc.clientStream).newAttemptLocked
+control (*google.golang.org/grpc.ClientConn).NewStream: reaches 11069 functions, 1 of them may load a variable
+    loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/stream.go:579:5; 
+        (*google.golang.org/grpc.ClientConn).NewStream
+        > google.golang.org/grpc.newClientStream
+        > google.golang.org/grpc.newClientStream$3
+        > google.golang.org/grpc.newClientStreamWithParams
+        > (*google.golang.org/grpc.clientStream).withRetry
+        > (*google.golang.org/grpc.clientStream).newAttemptLocked
+control (*raxos/replica/src.consensusClient).ESP: reaches 11162 functions, 1 of them may load a variable
+    loads google.golang.org/grpc.EnableTracing at google.golang.org/grpc@v1.84.0/stream.go:579:5; 
+        (*raxos/replica/src.consensusClient).ESP
+        > (*google.golang.org/grpc.ClientConn).Invoke
+        > google.golang.org/grpc.invoke
+        > (*google.golang.org/grpc.clientStream).SendMsg
+        > (*google.golang.org/grpc.clientStream).withRetry
+        > (*google.golang.org/grpc.clientStream).newAttemptLocked
+OK: no root reaches a load; every control does
+exit 0

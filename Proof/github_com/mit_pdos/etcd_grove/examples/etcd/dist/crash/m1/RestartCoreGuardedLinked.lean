@@ -40,9 +40,9 @@ attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable
 /-- `coreGuarded` with the error predicate `errNe`, for any initial cluster and token (`specRCoreGuardedErr`). -/
 theorem coreGuardedNe (L : GooseLocalGS etcdDistGF) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    NewServer.specRCoreGuardedErr errNe (GF := etcdDistGF) := by
+    NewServer.specRCoreGuardedErr (fun _ => True) errNe (GF := etcdDistGF) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  exact NewServer.wp_proofRCoreGuardedErr errNe zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
+  exact NewServer.wp_proofRCoreGuardedErr (fun _ => True) errNe zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
     v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String
     srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice
     idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With
@@ -60,7 +60,7 @@ theorem coreGuardedNe (L : GooseLocalGS etcdDistGF) :
       consistentIndex.wp_ConsistentApplyingIndex consistentIndex.wp_UnsafeConsistentIndex
       consistentIndex.wp_SetConsistentIndex)
     EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout
-    membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start
+    membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version (rafthttp.Transport.Start.specErrT_of_specErr errNe _ rafthttp.Transport.wp_Start)
     rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop
     mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name
     schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach

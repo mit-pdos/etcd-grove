@@ -58,6 +58,7 @@ private theorem ptsto_of_eq (l : Loc) (a b : go_etcd_io.etcd.server.v3.config.Se
 
 theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IProp GF) (Ac : _root_.Perennial.net.url.URL → IProp GF)
     (Lp Lc : GoInterface → IProp GF) (Er : GoInterface → IProp GF) (G U V W : Loc → IProp GF)
+    (hAp : ∀ lus, Ap lus ⊢ ⌜lus.length = 1⌝)
     (hEr : ∀ err, Er err ⊢ ⌜err ≠ GoInterface.nil⌝)
     (hW : ∀ srv, W srv ⊢ W srv ∗ ∃ id : w64, srvMemberIDAddr srv ↦□ id)
     (hStart : ∀ srv : Loc,
@@ -147,14 +148,15 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
   wp_apply wp_Info c1.logger' _ _ $$ []
   · iframe #
   try wp_auto
-  wp_apply wp_peerListeners _ c1 d.vn d.vx _ Hok.minVersion Hok.maxVersion Hok.client.noCiphers Hok.noAutoTLS Hok.client.noSocketOpts Hok.bindPeers
-    $$ [cfg Hap] as %peers %perr ⟨cfg, Hpl⟩
+  ihave %hone := hAp _ $$ Hap
+  wp_apply wp_peerListeners _ c1 d.vn d.vx _ Hok.minVersion Hok.maxVersion Hok.client.noCiphers Hok.noAutoTLS Hok.noPeerTLS
+    Hok.client.noSocketOpts Hok.bindPeers $$ [cfg Hap] as %peers %perr ⟨cfg, Hpl⟩
   · iframe cfg Hap; iframe #
   try wp_auto
   icases Hpl with (⟨%hn, Hpl⟩ | ⟨%hn, #Hpe⟩)
   rotate_left
   · subst hn
-    ihave %hpn := netErrOk_ne_nil _ $$ Hpe
+    ihave %hpn := errReadable_ne _ $$ Hpe
     cases perr with
     | nil => exact absurd rfl hpn
     | ok ei => ?_
@@ -217,7 +219,7 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
   icases Hcl with (⟨%hn, Hcl⟩ | ⟨%hn, #Hce⟩)
   rotate_left
   · subst hn
-    ihave %hcn := netErrOk_ne_nil _ $$ Hce
+    ihave %hcn := errReadable_ne _ $$ Hce
     cases cerr with
     | nil => exact absurd rfl hcn
     | ok ei => ?_
@@ -460,10 +462,11 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
       rw [embed.isCfgRefs_started]
       iframe #
     wp_auto
-    wp_apply wp_servePeers e (embed.startedCfg d c1) d.us γ srv _ peers $$ [Hh Hpl HU] as ⟨Hh, HV⟩
+    rw [hone]
+    wp_apply wp_servePeers e (embed.startedCfg d c1) d.us γ srv peers $$ [Hh Hpl HU] as ⟨Hh, HV⟩
     · iframe Hh Hpl HU; iframe #
     try wp_auto
-    wp_apply wp_serveClients e (embed.startedCfg d c1) d.us γ srv sm sc d.u $$ [Hh Hsc HV] as ⟨Hh, HW⟩
+    wp_apply wp_serveClients e (embed.startedCfg d c1) d.us γ srv sm sc d.u ⟨Hok.clients.1, Hok.clients.2, Hok.clients.3, Hok.clients.4⟩ $$ [Hh Hsc HV] as ⟨Hh, HW⟩
     · iframe Hh HV
       simp only [embed.startedCfg, embed.clientVersions, embed.peerVersions]
       iframe Hsc; iframe #

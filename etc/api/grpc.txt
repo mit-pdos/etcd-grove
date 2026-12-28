@@ -40,6 +40,8 @@ importable Proof.google_golang_org.grpc.ParseTargetEtcd
 # what the model's eager dials need (#81's F1, 2026-12-04): `ccDialOk` (an address admits the client preface),
 # `ccrDialOk`; the premises of `ccResolverWrapper.update`/`UpdateState` and `ClientConn.exitIdleMode`
 importable Proof.google_golang_org.grpc.InvGrpcDialOk
+# (2026-12-25, approved, #102 8088818225) the right to listen at an address that serves gRPC, its protocols named
+importable Proof.google_golang_org.grpc.InvGrpcListenOk
 # the client transport's vocabulary (#81 group C, grpc-c1, 2026-12-02): the wire readers' accessor, read
 # errors and header-block parse (`InvGrpcRead`), the receive queue (`InvGrpcRecvQueue`); the specs of
 # `readFull`, `readFrameKind`, `readPreface`, `cutString`, `readHeaderBlock`, `readData`, `newRecvQueue`, `recvQueue.put`/`take` are written in them
@@ -52,6 +54,8 @@ importable Proof.google_golang_org.grpc.NewStreamNoIc
 # the streams, and the stream registration (sealed `isGrpcStreamMd`) and its laws
 importable Proof.google_golang_org.grpc.InvGrpcStream
 importable Proof.google_golang_org.grpc.InvGrpcServer
+# (real start-up P11, 2026-12-25) the option `grpc.KeepaliveParams` returns (its spec's vocabulary)
+importable Proof.google_golang_org.grpc.KeepaliveDefs
 # (#102, 2026-12-25) grpc's `EnableTracing` is `false` for good (`tracingOff`: a premise of `NewClient`/`Dial`/`DialContext`/`NewServer`),
 # and the packages whose initializer makes it so (`grpcFixers`), with the two initializer rules for them
 importable Proof.google_golang_org.grpc.TracingOff
