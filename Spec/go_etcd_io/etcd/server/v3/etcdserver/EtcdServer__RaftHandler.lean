@@ -37,7 +37,7 @@ it serves borrowing `srvServeRes γn τ`, and one `Handle` accepts (`http.handle
 abbrev EtcdServer.RaftHandler.spec : Prop :=
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
   ∀ (s : Loc) (γn : NetNames GF) (id : w64) (τ : SrvTr GF) (a : GoString),
-  (netRh γn).owner a = id →
+  γn.N.lans → (netRh γn).owner a = id →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvNetMember γn s id τ }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RaftHandler")) (Val #()))

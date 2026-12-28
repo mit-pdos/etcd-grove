@@ -337,7 +337,9 @@ theorem stream.watch.wp_proof
   have hkne : kk ≠ [] := Hkne kk Hkk
   rw [hwsv]
   (try wp_auto)
-  wp_apply (hWatch T.ep.ι.kv T.σs.ws todoCtxVal
+  have hWatchR := fun γ ι => hWatch γ ι false
+  simp only [mvcc.api.revRd_false] at hWatchR
+  wp_apply (hWatchR T.ep.ι.kv T.σs.ws todoCtxVal
       { Values := GMap.empty, Deadline := none, Done_gn := ⟨0, 0⟩, PDone := iprop(True) }
       ksl endk fcsl kk e (filterFs flt) st (regQ' T q W wpl kk e endk st flt nn))
     $$ [Hrdr Hret Hcl Hreg] as %id %err ⟨Hrdr, Hres⟩

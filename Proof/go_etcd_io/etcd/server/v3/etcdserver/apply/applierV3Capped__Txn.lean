@@ -32,7 +32,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem apply.applierV3Capped.Txn.wp_proof
     (hCost : storage.BackendQuota.Cost.spec (GF := GF) (hG := hG)) :
     apply.applierV3Capped.Txn.spec (GF := GF) (hG := hG) := by
-  intro E Ch c inner p r skip rq t log F Pre Q Post info
+  intro E Ch c inner p r skip rq t log F Pre Q Post info γh
   wp_start as ⟨Hc, #Hin, Hpre, #HF, Htt⟩
   iunfold apply.cappedIs at Hc
   ipersist Hc
@@ -107,7 +107,7 @@ theorem apply.applierV3Capped.Txn.wp_proof
     ihave #Hcp := apply.certPreT_capped E c rq log T (by rw [Hk.2.1]; rfl) hq $$ Hcp
     ihave Hres := apply.chainRes_capped_out c p (.ok bi) info $$ Hc Hres
     ihave Hm := apply.mPreRestAt_capped _ _ _ _ _ _ _ _ _ (by rw [Hk.2.1]; rfl) hq $$ Hm
-    wp_apply HTxn $$ %r %skip %rq %t %log %F %Pre %Q %Post [Htt Hm Hres]
+    wp_apply HTxn $$ %r %skip %rq %t %log %F %Pre %Q %Post %info %γh [Htt Hm Hres]
       as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
     · iframe Htt
       iunfold apply.txnPre

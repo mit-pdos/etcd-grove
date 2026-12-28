@@ -10,45 +10,63 @@ blocks-proof: no
 
 # etcdserver: a Maintenance `Snapshot` request racing a snapshot install can stop the member
 
-A client's `Maintenance/Snapshot` stream can reach the backend that a concurrent install of a leader's
-snapshot is replacing. If the install swaps the backend and its goroutine closes the old one before the
-handler uses it, the handler commits and begins a transaction on a closed bbolt database. The member then
-exits through `lg.Fatal` or panics on a nil read transaction.
+In a cluster of two or more members, a client's `Maintenance/Snapshot` stream can reach the backend that a
+concurrent install of a leader's snapshot is replacing. If the install swaps the backend and closes the old one
+before the handler uses it, the handler panics on a nil transaction and the member exits.
 
-**Why not an issue:** found by code reading, no test. The window is the time between the handler's
-`ms.bg.Backend()` and its use, overlapping an install and the old backend's `Close`.
+**Why not an issue:** reproduced only with an added sleep in the handler. No failpoint etcd has stands in for it.
 
-**How** (upamanyus/etcd `94728676f`):
-- The handler fetches the backend twice without holding `bemu` across the use
+**How** (etcd-io/etcd `4fdcfabf5d6`):
+- The handler fetches the backend twice and uses it without holding `bemu`
   (`server/etcdserver/api/v3rpc/maintenance.go:141`: `ReadStorageVersion(ms.bg.Backend().ReadTx())`;
   `:146`: `ms.bg.Backend().Snapshot()`). `EtcdServer.Backend` takes `bemu.RLock` only to read the pointer
-  (`server/etcdserver/server.go:2429-2433`).
-- `applySnapshot` swaps `s.be` under `bemu` (`server.go:1114-1116`) and then closes the old backend in a
-  goroutine nobody waits for (`server.go:1151-1159`). `backend.Close` stops the batch loop with
-  `CommitAndStop` and closes the bbolt database (`server/storage/backend/backend.go:484-489`).
-- On the closed backend:
-  - `backend.Snapshot` calls `batchTx.Commit` (`backend.go:385`). That runs the pre-commit hooks on the
-    committed transaction (`server/storage/backend/batch_tx.go:381-384`) and begins a new read transaction
-    on the closed database.
-  - It then calls `b.db.Begin(false)`, whose error is fatal (`backend.go:389-392`).
-  - `ReadStorageVersion` at `:141` reads through a read transaction the stop has reset.
-- `Defragment` holds `bemu` for the whole call since the fork (`server.go:970-982`); `Snapshot`,
-  `Status`'s size reads (`maintenance.go:280-281`) and `Hash` do not.
+  (`server/etcdserver/server.go:2455`).
+- `applySnapshot` swaps `s.be` under `bemu` (`server.go:1141-1142`) and then closes the old backend in a
+  goroutine that waits for no user of it (`server.go:1183`). `backend.Close` stops the batch loop, which leaves the
+  transactions nil, and closes the bbolt database (`server/storage/backend/backend.go:484`).
+- On the closed backend both uses dereference a nil transaction: the version read at
+  `server/storage/backend/read_tx.go:103`, and `Snapshot`'s commit (`backend.go:385`), through the pre-commit hook, at
+  `server/storage/backend/batch_tx.go:195`.
+- `Defragment`, `StorageVersion` and `Compact` hold `bemu` while they use the backend; a snapshot sent to a peer is
+  made by the apply loop, which also runs the install. `Status` reads only counters. A snapshot that is already open
+  is safe: bbolt's `Close` waits for its read transaction.
+
+**Reproduction:** `TestV3MaintenanceSnapshotDuringInstall` in
+[`v3_snapshot_install_test.go`](etcd-maintenance-snapshot-closed-backend/v3_snapshot_install_test.go), copied into
+`tests/integration` at etcd-io/etcd@4fdcfabf5d6, go1.27.3, with
+[`sleep-version.patch`](etcd-maintenance-snapshot-closed-backend/sleep-version.patch) or
+[`sleep-snapshot.patch`](etcd-maintenance-snapshot-closed-backend/sleep-snapshot.patch), which sleep 200 ms between
+`Backend()` and its first or second use. A follower installs the leader's snapshot while eight clients stream
+`Snapshot` from it:
+
+```
+$ go test ./integration -run TestV3MaintenanceSnapshotDuringInstall -count=5
+panic: runtime error: invalid memory address or nil pointer dereference
+[signal SIGSEGV: segmentation violation ...]
+```
+
+Without the sleep, 60 runs passed (on an earlier version of the fork, with the same path). The closest failpoint,
+`beforeCommit`, sleeps while it holds the batch lock, which `Close` waits for: 8 runs at 20 ms passed, and at 100 ms
+the runs timed out before the race.
 
 ## Proof
 
-no: the inner `maintenanceServer.Snapshot` is translated names-only and its contract is the premise
-`guardedSnapOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvAuthAdmin.lean:96`), which no
-linked result discharges; the dist example's clients send no `Snapshot` request.
+no: the online Snapshot is proved (`maintenanceServer.Snapshot`,
+`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/SnapshotServiceLinked.lean`) for a cluster of one voter, where no
+snapshot is installed (`eligible`, `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/SnapshotPoolLinked.lean`).
+For more voters no result covers it, and the dist example's other clients send no `Snapshot` request. Removing the
+one-voter limit needs the fix.
+
+## Fix
+
+No branch. The handler should hold `bemu` as a reader from choosing the backend until the snapshot is open, as
+`StorageVersion` and `Compact` do. Tried on 2026-12-24 on top of an earlier version of the fork: 5 runs pass with 200 ms
+sleeps at both uses under the lock, and 5 without, with `-race`. An install then waits at most for one version read, one
+commit and the start of a read transaction.
 
 ## Notes
 
-Found while sketching the data component's live-install phase (#92, H7). A test would run an integration
-cluster that installs a snapshot on a follower while a client streams `Snapshot` from it, with a failpoint
-before `oldbe.Close()`'s goroutine runs and one in the handler between `Backend()` and `Snapshot()`.
-
-An attempt without failpoints (2026-12-22, at the goosed fork's `7231ab3594c`: 16 clients
-streaming `Snapshot` from a follower while it installs a snapshot, 3 runs, one install in each) did not hit
-the window. The read gate proposed for `etcd-read-after-backend-close-panic` does not close it: the gate is
-open during an install. The `Hash` RPC had the same fault (`store.hash` read `s.b` with no lock); upstream
-fixed it in #22609.
+Found while sketching the data component's live-install phase (#92, H7). The fix for
+`etcd-read-after-backend-close-panic` does not close this window: it makes a stop wait for the requests, not an install. The `Hash` RPC
+has the same fault at this commit (`store.hash` reads `s.b` with no lock, `server/storage/mvcc/kvstore.go:156`);
+upstream fixed it in #22609, and the fix above does not cover it.

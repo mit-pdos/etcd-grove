@@ -118,6 +118,7 @@ noncomputable instance Config_typed_pointsto :
     "InitialCorruptCheck" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"InitialCorruptCheck" l) v.InitialCorruptCheck' dq ∗
     "Quota" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"Quota" l) v.Quota' dq ∗
     "BlockingDefrag" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"BlockingDefrag" l) v.BlockingDefrag' dq ∗
+    "StopAfter" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"StopAfter" l) v.StopAfter' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -380,6 +381,22 @@ noncomputable instance Config_access_store_BlockingDefrag (l : Loc) (v : github_
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"BlockingDefrag" l) v.BlockingDefrag' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"BlockingDefrag" l) BlockingDefrag' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with BlockingDefrag' := BlockingDefrag' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_load_StopAfter (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"StopAfter" l) v.StopAfter' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"StopAfter" l) v.StopAfter' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_store_StopAfter (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (StopAfter' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"StopAfter" l) v.StopAfter' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"StopAfter" l) StopAfter' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with StopAfter' := StopAfter' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

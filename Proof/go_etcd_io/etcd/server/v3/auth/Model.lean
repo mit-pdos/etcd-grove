@@ -44,6 +44,7 @@ public import Code.go_etcd_io.etcd.server.v3.auth
 public import Perennial.Ghost.MonoList
 public import Perennial.Ghost.MonoNat
 public import Perennial.Ghost.GhostVar
+public import Perennial.Ghost.DGhostVar
 public import Perennial.Ghost.Token
 public import Perennial.Proof.TokSet
 public import Perennial.Golang.Theory.String
@@ -516,6 +517,9 @@ structure AuthNames where
   `start` sets) may be called; the server allocates it before the provider and fires it in
   `start` -/
   rdy : GName
+  /-- **whether the store is closed** (#102 item 6, 2026-12-22): a ghost variable, `false` until
+  `authStore.Close`, then `true` for good (`authShut`, `InvAuth.lean`) -/
+  cl : GName
 
 /-- **The ghost names of an off-mode store** (#89 1d.2, B1 option (a), 2026-12-05): the revision's
 tie while auth is off. `rev`: a ghost variable at the revision, half in the store's revision
@@ -783,7 +787,9 @@ theorem authHist_alloc (γt γf γy : GName) (hs : List AuthState) (cur : AuthSt
       -- succession right
       (∃ γ0 : GName × GName × GName, ghostVar γa.bk 1 γ0) ∗ token γa.succ ∗
       -- (R-D2, 2026-11-04) the readers' tickets' authority, none out
-      ownTokAuth γa.rdt 0 := by
+      ownTokAuth γa.rdt 0 ∗
+      -- (#102 item 6, 2026-12-22) the store open
+      dghostVar γa.cl (DFrac.own 1) false := by
   unfold authCurHalf authPubAuth
   iintro
   imod (mono_list_own_alloc (GF := GF) hs) with ⟨%γ, H, -⟩
@@ -791,17 +797,18 @@ theorem authHist_alloc (γt γf γy : GName) (hs : List AuthState) (cur : AuthSt
   imod (ghostVar_alloc (GF := GF) ((γ, γ, γ) : GName × GName × GName)) with ⟨%γb, Hb⟩
   imod (token_alloc (GF := GF)) with ⟨%γs, Hs⟩
   imod (ownTokAuth_alloc (GF := GF)) with ⟨%γr, Hrt⟩
-  icases (authHist_full ⟨γ, γ, γ, γ, γ, γ, γ, γ, γ, γ, γ, γ⟩ hs).1 $$ H with ⟨H, Hr⟩
+  icases (authHist_full ⟨γ, γ, γ, γ, γ, γ, γ, γ, γ, γ, γ, γ, γ⟩ hs).1 $$ H with ⟨H, Hr⟩
   imod (ghostVar_alloc (GF := GF) cur) with ⟨%γc, Hc⟩
   imod (mono_nat_own_alloc (GF := GF) 0) with ⟨%γp, Hp, -⟩
   imod (ghostVar_alloc (GF := GF) false) with ⟨%γe, He⟩
+  imod (dghostVar_alloc (GF := GF) false) with ⟨%γo, Ho⟩
   imod (ghostVar_alloc (GF := GF) ((null : Loc), 0)) with ⟨%γk, Hk⟩
   ihave Hb' : iprop(∃ γ0 : GName × GName × GName, ghostVar (GF := GF) γb 1 γ0) $$ [Hb]
   · iexists _; iexact Hb
   imodintro
-  iexists ⟨γ, γc, γt, γf, γp, γe, γk, γcap, γb, γs, γr, γy⟩
+  iexists ⟨γ, γc, γt, γf, γp, γe, γk, γcap, γb, γs, γr, γy, γo⟩
   unfold authHist authHistRev capAuth capLb
-  iframe H Hp He Hk Hr Hcap Hcl Hs Hb' Hrt
+  iframe H Hp He Hk Hr Hcap Hcl Hs Hb' Hrt Ho
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl⟩
   isplitr

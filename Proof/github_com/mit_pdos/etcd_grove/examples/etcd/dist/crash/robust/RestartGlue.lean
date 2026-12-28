@@ -215,7 +215,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
           Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
           CatchUp' := (configOf d m cl).CatchUp', CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
           CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
-          InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', BlockingDefrag' := (configOf d m cl).BlockingDefrag', Quota' := (configOf d m cl).Quota', Auth' := false } lg cluster pu cu
+          InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', BlockingDefrag' := (configOf d m cl).BlockingDefrag', Quota' := (configOf d m cl).Quota', StopAfter' := (configOf d m cl).StopAfter', Auth' := false } lg cluster pu cu
         (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
       ρ.rd.raft.raft (memberIdD d i) ρ E₀ (2 ^ 48 - 1)
@@ -227,7 +227,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
             Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
             CatchUp' := (configOf d m cl).CatchUp', CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
             CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
-            InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', BlockingDefrag' := (configOf d m cl).BlockingDefrag', Quota' := (configOf d m cl).Quota', Auth' := false } lg cluster pu cu
+            InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', BlockingDefrag' := (configOf d m cl).BlockingDefrag', Quota' := (configOf d m cl).Quota', StopAfter' := (configOf d m cl).StopAfter', Auth' := false } lg cluster pu cu
           (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
   iapply (wpNS2 Φe) $$ [Htok Hdr Hids Hkv Hlh Hls Hγa]
   · subst hcfgv
@@ -341,18 +341,9 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
   iunfold MemberDir.srvBuiltS at Hbuilt
   icases CorruptionCheck.srvBuiltRC_storage (by rw [hkvp.2.1]; rfl) $$ Hbuilt with ⟨Hbuilt, #Hai, #Hsi⟩
-  ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
-      (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
-        (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) γk') (srvTrStopK γk'))
-      γrn b (W64 0) at₀ (W64 0) (MemberDir.startKV ρ.rd.kv A') (2 ^ 48 - 1)
-      (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
-  · iunfold isServerBuiltC
-    isplitl [Hbuilt]
-    · iExactEq Hbuilt; rfl
-    iapply (srvStop.slot_intro srv _ E γrn γk' _ rfl) $$ Hkeep
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
-  -- (#99 walx, 2026-12-19) the corruption checks' resources, from the post's raw materials and serving stock
+  -- (#99 walx, 2026-12-19) the corruption checks' resources, from the post's raw materials and the stop's keep
   -- (`srvCorruptRes_initCheckOpt`): the running monitors' for the row, and the initial check at a restart
   have hmemOf : v3rpc.memberOf ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv ρ.rd := by
     refine ⟨?_, hnm.1.2.1, hnm.1.2.2.1, hnm.1.2.2.2.1⟩
@@ -374,8 +365,10 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     · iexact Hpaf
     iexact Hnp
   icases CorruptionCheck.srvCorruptRes_initCheckOpt (hCK ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
-      ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv ρ.rd hmemOf $$ [HCR Hstk] with ⟨Hcres, Hstk, Hinit⟩
-  · iframe Hcf HCR Hstk
+      ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv ρ.rd hmemOf
+      (srvStop.keep_borrow (hCK ⟨fl, lctx, nh, gs, th, cr⟩).1.2.2.2.2.2.2 _ _ _ _ _)
+      $$ [HCR] Hkeep with ⟨Hcres, Hkeep, Hinit⟩
+  · iframe Hcf HCR
   have hLv : srvLevels (GF := etcdDistGF) := by
     unfold srvLevels; rw [h3]; unfold srvLevelK srvRevokeK etcdThreads; omega
   iapply HΦ'
@@ -388,12 +381,21 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   isplitr
   · ipureintro; exact ⟨⟨hnm.1, hmemOf⟩, trivial⟩
   -- (#99 walx) `Exist`'s answer: `false`, the row as is; `true`, the initial check, the row given back
-  iapply (CorruptionCheck.initCheck_post rb srv E _)
-  isplitl [Hstk]
-  · iexact Hstk
+  iapply (CorruptionCheck.initCheck_post rb srv _ _)
+  isplitl [Hkeep]
+  · iexact Hkeep
   isplitl [Hinit]
   · iexact Hinit
-  iintro Hstk
+  iintro Hkeep
+  ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
+      (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
+        (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) γk') (srvTrStopK γk'))
+      γrn b (W64 0) at₀ (W64 0) (MemberDir.startKV ρ.rd.kv A') (2 ^ 48 - 1)
+      (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
+  · iunfold isServerBuiltC
+    isplitl [Hbuilt]
+    · iExactEq Hbuilt; rfl
+    iapply (srvStop.slot_intro srv _ E γrn γk' _ rfl) $$ Hkeep
   ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hcres Hstk]
   · iapply (CorruptionCheck.srvMonitorsRun_of_res srv E ρ.rd
       (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
@@ -590,7 +592,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
           Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
           CatchUp' := (configOf d m cl).CatchUp', CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
           CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
-          InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', BlockingDefrag' := (configOf d m cl).BlockingDefrag', Quota' := (configOf d m cl).Quota', Auth' := false } lg cluster pu cu
+          InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', BlockingDefrag' := (configOf d m cl).BlockingDefrag', Quota' := (configOf d m cl).Quota', StopAfter' := (configOf d m cl).StopAfter', Auth' := false } lg cluster pu cu
         (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
       ρ.rd.raft.raft (memberIdD d i) ρ E₀ (2 ^ 48 - 1)
@@ -602,7 +604,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
             Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
             CatchUp' := (configOf d m cl).CatchUp', CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
             CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
-            InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', BlockingDefrag' := (configOf d m cl).BlockingDefrag', Quota' := (configOf d m cl).Quota', Auth' := false } lg cluster pu cu
+            InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', BlockingDefrag' := (configOf d m cl).BlockingDefrag', Quota' := (configOf d m cl).Quota', StopAfter' := (configOf d m cl).StopAfter', Auth' := false } lg cluster pu cu
           (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
   iapply (wpNS2 Φe) $$ [Htok Hdir Hids Hkv Hlh Hls Hγa]
   · subst hcfgv
@@ -713,18 +715,9 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
   iunfold MemberDir.srvBuiltS at Hbuilt
   icases CorruptionCheck.srvBuiltRC_storage (by rw [hkvp.2.1]; rfl) $$ Hbuilt with ⟨Hbuilt, #Hai, #Hsi⟩
-  ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
-      (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
-        (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) γk') (srvTrStopK γk'))
-      γrn b (W64 0) at₀ (W64 0) (MemberDir.startKV ρ.rd.kv A') (2 ^ 48 - 1)
-      (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
-  · iunfold isServerBuiltC
-    isplitl [Hbuilt]
-    · iExactEq Hbuilt; rfl
-    iapply (srvStop.slot_intro srv _ E γrn γk' _ rfl) $$ Hkeep
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
-  -- (#99 walx, 2026-12-19) the corruption checks' resources, from the post's raw materials and serving stock
+  -- (#99 walx, 2026-12-19) the corruption checks' resources, from the post's raw materials and the stop's keep
   -- (`srvCorruptRes_initCheckOpt`): the running monitors' for the row, and the initial check at a restart
   have hmemOf : v3rpc.memberOf ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv ρ.rd := by
     refine ⟨?_, hnm.1.2.1, hnm.1.2.2.1, hnm.1.2.2.2.1⟩
@@ -746,8 +739,10 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
     · iexact Hpaf
     iexact Hnp
   icases CorruptionCheck.srvCorruptRes_initCheckOpt (hCK ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
-      ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv ρ.rd hmemOf $$ [HCR Hstk] with ⟨Hcres, Hstk, Hinit⟩
-  · iframe Hcf HCR Hstk
+      ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv ρ.rd hmemOf
+      (srvStop.keep_borrow (hCK ⟨fl, lctx, nh, gs, th, cr⟩).1.2.2.2.2.2.2 _ _ _ _ _)
+      $$ [HCR] Hkeep with ⟨Hcres, Hkeep, Hinit⟩
+  · iframe Hcf HCR
   have hLv : srvLevels (GF := etcdDistGF) := by
     unfold srvLevels; rw [h3]; unfold srvLevelK srvRevokeK etcdThreads; omega
   iapply HΦ'
@@ -760,12 +755,21 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   isplitr
   · ipureintro; exact ⟨⟨hnm.1, hmemOf⟩, trivial⟩
   -- (#99 walx) `Exist`'s answer: `false`, the row as is; `true`, the initial check, the row given back
-  iapply (CorruptionCheck.initCheck_post rb srv E _)
-  isplitl [Hstk]
-  · iexact Hstk
+  iapply (CorruptionCheck.initCheck_post rb srv _ _)
+  isplitl [Hkeep]
+  · iexact Hkeep
   isplitl [Hinit]
   · iexact Hinit
-  iintro Hstk
+  iintro Hkeep
+  ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
+      (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
+        (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) γk') (srvTrStopK γk'))
+      γrn b (W64 0) at₀ (W64 0) (MemberDir.startKV ρ.rd.kv A') (2 ^ 48 - 1)
+      (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
+  · iunfold isServerBuiltC
+    isplitl [Hbuilt]
+    · iExactEq Hbuilt; rfl
+    iapply (srvStop.slot_intro srv _ E γrn γk' _ rfl) $$ Hkeep
   ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hcres Hstk]
   · iapply (CorruptionCheck.srvMonitorsRun_of_res srv E ρ.rd
       (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu

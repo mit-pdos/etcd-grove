@@ -102,29 +102,46 @@ instance enabledP_fractional (st : Loc) (M : AuthMode) :
 /-- `beMu`'s invariant is fractional. -/
 instance beP_fractional (st : Loc) (R : IProp GF) (M : AuthMode) :
     Fractional (beP (GF := GF) st R M) := by
+  refine ⟨fun q1 q2 => ?_⟩
   unfold beP
-  exact fractional_exists_agree
-    (fun (be : AuthBackend) q => iprop(∃ γc : AuthBkNames,
-      aF go!"be" st ↦{DFrac.own q.half} be ∗ beOkM be R M γc ∗ beCurM M q γc))
-    (fun b => ⟨fun q1 q2 => by
-      rw [Qp.half_add]
-      constructor
-      · iintro ⟨%γc, H, #Hv, Hc⟩
-        icases (typedPointsto_frac_add _ _ q1.half q2.half).1 $$ H with ⟨H1, H2⟩
-        icases (beCurM_split M q1 q2 γc).1 $$ Hc with ⟨Hc1, Hc2⟩
-        isplitl [H1 Hc1]
-        · iexists γc; iframe H1 Hv Hc1
-        · iexists γc; iframe H2 Hv Hc2
-      · iintro ⟨⟨%γ1, H1, #Hv, Hc1⟩, ⟨%γ2, H2, -, Hc2⟩⟩
-        iexists γ1
-        iframe Hv
-        isplitl [H1 H2]
-        · iapply (typedPointsto_frac_add _ _ q1.half q2.half).2 $$ [$H1 $H2]
-        · iapply beCurM_merge M q1 q2 γ1 γ2 $$ [$Hc1 $Hc2]⟩)
-    (fun x y q1 q2 => by
-      iintro ⟨⟨%γ1, H1, -⟩, ⟨%γ2, H2, -⟩⟩
-      icombine H1 H2 gives %Heq
-      ipureintro; exact Heq)
+  constructor
+  · iintro ⟨%be, %c, H, Hcl, Hv⟩
+    rw [Qp.half_add]
+    icases (typedPointsto_frac_add _ _ q1.half q2.half).1 $$ H with ⟨H1, H2⟩
+    icases (typedPointsto_frac_add _ _ q1 q2).1 $$ Hcl with ⟨Hc1, Hc2⟩
+    cases c with
+    | true =>
+      simp only [↓reduceIte]
+      icases Hv with #Hv
+      isplitl [H1 Hc1]
+      · iexists be, true; simp only [↓reduceIte]; iframe H1 Hc1 Hv
+      · iexists be, true; simp only [↓reduceIte]; iframe H2 Hc2 Hv
+    | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      icases Hv with ⟨%γc, #Hv, Hc⟩
+      icases (beCurM_split M q1 q2 γc).1 $$ Hc with ⟨Hb1, Hb2⟩
+      isplitl [H1 Hc1 Hb1]
+      · iexists be, false; simp only [Bool.false_eq_true, ↓reduceIte]; iframe H1 Hc1; iexists γc; iframe Hv Hb1
+      · iexists be, false; simp only [Bool.false_eq_true, ↓reduceIte]; iframe H2 Hc2; iexists γc; iframe Hv Hb2
+  · iintro ⟨⟨%be, %c, H1, Hc1, Hv1⟩, ⟨%be', %c', H2, Hc2, Hv2⟩⟩
+    icombine H1 H2 gives %Heq
+    obtain ⟨-, rfl⟩ := Heq
+    icombine Hc1 Hc2 gives %Heq
+    obtain ⟨-, rfl⟩ := Heq
+    ihave H := (typedPointsto_frac_add _ _ q1.half q2.half).2 $$ [$H1 $H2]
+    ihave Hcl := (typedPointsto_frac_add _ _ q1 q2).2 $$ [$Hc1 $Hc2]
+    rw [Qp.half_add]
+    iexists be, c
+    iframe H Hcl
+    cases c with
+    | true => simp only [↓reduceIte]; iexact Hv1
+    | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      icases Hv1 with ⟨%γ1, #Hv, Hb1⟩
+      icases Hv2 with ⟨%γ2, -, Hb2⟩
+      iexists γ1
+      iframe Hv
+      iapply beCurM_merge M q1 q2 γ1 γ2 $$ [$Hb1 $Hb2]
 
 /-- `rangePermCacheMu`'s invariant is fractional. -/
 instance cacheP_fractional (st : Loc) (M : AuthMode) :
@@ -317,7 +334,7 @@ theorem NewAuthStore.wp_proofOnT
         storeReadSlots N stp R γa }} := by
   wp_start as ⟨#Hlgz, %Hab, #Hrdok, Hbk, Hcu, #HwokR, #HRb0, #HCreate, HT, Hw1, Hw2, Hw3, Hw4, Hcs, #HtpA, HA, Hown, Hcur, #Hcn⟩
   iunfold authStoreInit at Hcur
-  icases Hcur with ⟨Hcur, Hrq, #Hcl, Hpub, Hrdt, ⟨%b0, Hfe⟩, %v0, Hfc⟩
+  icases Hcur with ⟨Hcur, Hrq, #Hcl, Hpub, Hrdt, Hopen, ⟨%b0, Hfe⟩, %v0, Hfc⟩
   ihave #Hwok := authWBackendOk_of_R _ (.on γa) P f T Wb (RbA := RbA) (BL := BL) $$ HwokR
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hlgz
   subst Hab
@@ -443,7 +460,11 @@ theorem NewAuthStore.wp_proofOnT
     $$ Hrdt with #Hrdt
   imod (ownToks_0 γa.rdt) with Htk0
   icases (authBkCur_split_half γa (1 : Qp).half γc).1 $$ Hbk with ⟨Hbk, HbkI⟩
-  imod inv_alloc curN ⊤ (curInv (GF := GF) γa) $$ [Htk0 HbkI Hcu] with #Hci
+  -- (#102 item 6) the store open: half in the currency's invariant, half in `beMu`'s guard
+  ihave Hopen : authOpenAt (GF := GF) γa ((1 : Qp).half + (1 : Qp).half) $$ [Hopen]
+  · rw [Qp.half_add_half]; unfold authOpenAt; iexact Hopen
+  icases (authOpenAt_split γa _ _).1 $$ Hopen with ⟨HopI, HopG⟩
+  imod inv_alloc curN ⊤ (curInv (GF := GF) γa) $$ [Htk0 HbkI Hcu HopI] with #Hci
   · inext
     iunfold curInv
     iexists (2 * N), 0, γc
@@ -452,13 +473,14 @@ theorem NewAuthStore.wp_proofOnT
     · rw [List.replicate_zero]; iapply BigSepL.bigSepL_nil.2; itrivial
     isplitr
     · ileft; ipureintro; rfl
-    ileft; rw [curFrac_0]; iexact Hcu
+    ileft; rw [curFrac_0]; iframe Hcu HopI
   ihave #Hci' : authCurInv (GF := GF) γa $$ []
   · iunfold authCurInv; iexact Hci
   imod (sync.init_RWMutex (beP «$r0_ptr» R (.on γa)) (aF go!"beMu" «$r0_ptr») (E := ⊤))
-    $$ [Hbe1 Hbk] beMu with HbeS
+    $$ [Hbe1 Hbk closed HopG] beMu with HbeS
   · ihave #Hrdok' := beOkM_of_ok _ _ _ _ $$ Hrdok
-    inext; iunfold beP; iexists _, γc; iframe Hbe1 Hrdok'; simp only [beCurM]; iframe Hbk Hci'
+    inext; iunfold beP; iexists _, false; iframe Hbe1 closed; simp only [Bool.false_eq_true, ↓reduceIte]
+    iexists γc; iframe Hrdok'; simp only [beCurM]; iframe Hbk HopG Hci'
   -- (E3h) the field's ghost variable at the flag read: half the guard's, a quarter the admin
   -- side's, a quarter the store's freshness
   imod (ghostVar_update b γa.fen b0) $$ Hfe with Hfe

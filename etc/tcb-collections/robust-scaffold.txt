@@ -1,5 +1,4 @@
-# The robust scaffold (#92): theorem A over the facade (`etcdBootCOff_R`), its realization through today's
-# slot (`etcdBootCOff_viaSlot`, theorem A word for word), M3's boot-only theorems (`etcdBootOnly_R`,
+# The robust scaffold (#92): theorem A over the facade (`etcdBootCOff_R`), M3's boot-only theorems (`etcdBootOnly_R`,
 # `etcdBootOnly_viaSlot`), `I_slot_laws`, and the component realization's laws `I_comp_laws`, which rest on
 # no named `sorry` (`I_comp_crash` and `compCrash_unbornF` proved 2026-12-10: robust-kbnone, `hKBnone`/`hUnsCarry`)
 # (`I_comp_boot_fresh` proved 2026-12-10, with DataBootF's `dataBootF_snapLeft`: d4-integ); M5 obligations, with
@@ -9,8 +8,8 @@
 # `I_comp_lawsPK`, `I_comp_laws` at `P := compPK` with the RestartGlue glues applied, discharges both
 # (`newServerF_of_specCaseComp`/`newServerR_of_specCaseComp`) from `hSC`/`hSCF`/`hBt`/`hBtF`, which stay its
 # hypotheses; (M5 W1) `I_comp_lawsPK1` (CompPKLinked.lean) fixes the member's WAL area and discharges
-# `compWalA_first.law`, `compWalA_crash.law`, `rnDurK_crash.law` and `compBootMarshal.law`; (M5 W5)
-# `etcdBootCOff_comp` (CompThmALinked.lean): theorem A at `I_compD … (compPK …)` over the remaining laws (`CompPKLaws`).
+# `compWalA_first.law`, `compWalA_crash.law`, `rnDurK_crash.law` and `compBootMarshal.law`.
+# (`etcdBootCOff_viaSlot` and `etcdBootCOff_comp` were deleted on 2026-12-27: coordinator-E, #102 8128618881.)
 # Also (F12 T6, coordinator-E #84 7579284874): `compCrashPreRaft.law` (was `I_comp_crash`'s `hB2`
 # `sorry`: a born member's crash before `newRaftNode`), a hypothesis of `I_comp_laws`, with its (2a) case deferred
 # to M5's comp slot; (S0 R9) `compCrashCreated.law` is proved (`compCrashCreated_holds`). None of them may reach a top-level statement as a premise.
@@ -74,7 +73,7 @@ axiom http.Error_implOk 6607680216729667160
 axiom http.Flush_implOk 13989322589123530410
 axiom http.HandleFunc_implOk 5021614881953242516
 axiom http.Handle_implOk 3689897062463831970
-axiom http.NewRequest_implOk 722286770264246288
+axiom http.NewRequest_implOk 3524581067648341745
 axiom http.NewServeMux_implOk 15642602274641025771
 axiom http.ReadAll_ok 9171777479919262253
 axiom http.ReadAll_resp_okP 8748709107946758293
@@ -179,8 +178,8 @@ axiom streamKeyFromCtx.implOk 15922196704783938300
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 7291882762335091289
-axiom txn.WarnOfExpensiveRequest.implOk 6441309660797015918
-axiom txn.WarnOfFailedRequest.implOk 1470701759870004196
+axiom txn.WarnOfExpensiveRequest.implOk 7102490745625202937
+axiom txn.WarnOfFailedRequest.implOk 4015547823118467051
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
@@ -219,10 +218,7 @@ opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.normalizeHost.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.auth.newTokenProviderJWT.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.auth.redactToken.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.leaseTimeToLive.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVars.body
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl

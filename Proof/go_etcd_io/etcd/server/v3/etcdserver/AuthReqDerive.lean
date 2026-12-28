@@ -219,11 +219,10 @@ theorem isReqAuthBound_of_authInv
   · iintro !> %n %a %oinfo %dq %Φ !> ⟨#Hlb, Ha, Hrd⟩ HΦ
     iapply (hAdminLbO st R M n a oinfo dq) $$ [Ha Hrd]
     · iframe; iframe #
-    iintro !> %err ⟨Hrd, Ha, #Herr, #Hv⟩
+    iintro !> %err ⟨Hrd, Ha, Hans⟩
     iapply HΦ
-    iframe Hrd Ha Hv
-    iapply EtcdGrove.apply.authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
-
+    iframe Hrd Ha
+    iapply EtcdGrove.apply.authAnswer_checkOut M _ err $$ Hpkg Hans
 
 /-! ### The bound request side's rows at a lower bound (auth-guard-completeness G2) -/
 
@@ -268,8 +267,8 @@ theorem isReqAuthBound_adminLb (st : GoInterface) (RD : IProp GF) (M : auth.Auth
       □ (∀ (n : Nat) (a : Loc) (oinfo : Option go_etcd_io.etcd.server.v3.auth.AuthInfo) (dq : DFrac),
         {{ auth.authPubLbM M n ∗ auth.authInfoAt a dq oinfo ∗ RD }}
           (App (Val #(methods ai.ty go!"IsAdminPermitted" ai.v)) (Val #a))
-        {{ (err : GoInterface), RET #err; RD ∗ auth.authInfoAt a dq oinfo ∗ authApplyErrIs err ∗
-            auth.adminVerdictFromO M n oinfo err }}) := by
+        {{ (err : GoInterface), RET #err; RD ∗ auth.authInfoAt a dq oinfo ∗
+            apply.authCheckOut M (auth.adminVerdictFromO M n oinfo err) err }}) := by
   iunfold isReqAuthBound
   iintro ⟨%ai1, %Hai1, -, -, #H⟩
   have h1 : ai1 = ai := GoInterface.ok.inj (Hai1.symm.trans hai)
@@ -402,7 +401,7 @@ theorem authnStoreOk_of_authInv
     · iunfold auth.authRd; iframe
     iframe HnE HlE
     iunfold auth.passwordChecked at Hck
-    icases Hck with (⟨%Hne, %e, %Hx, #He⟩ | ⟨%He, Hrest⟩)
+    icases Hck with (⟨%Hne, %e, %Hx, #He⟩ | (⟨%He, Hrest⟩ | #Hs))
     · isplitl []
       · iapply EtcdGrove.apply.authErrOf_applyErrIs e err $$ [$Hpkg $He]
       · iunfold auth.passwordChecked
@@ -414,10 +413,19 @@ theorem authnStoreOk_of_authInv
       isplitl []
       · iapply applyErrIs_nil
       · iunfold auth.passwordChecked
-        iright
+        iright; ileft
         isplitr
         · ipureintro; rfl
         · iexact Hrest
+    · isplitl []
+      · ihave #Perr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+        · iPkgInit
+        ihave #Hs' := Hs
+        iunfold auth.authStopped at Hs'
+        icases Hs' with ⟨#He, -⟩
+        iapply EtcdGrove.apply.applyErrIs_of_errStopped err $$ Perr He
+      · iunfold auth.passwordChecked
+        iright; iright; iexact Hs
   isplitr
   · iintro !> %Φ !> - HΦ
     iapply (hGT st R M) $$ []

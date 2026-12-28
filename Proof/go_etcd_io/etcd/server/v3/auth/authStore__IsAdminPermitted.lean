@@ -61,6 +61,8 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
     iapply HΦ
     iunfold authRd
     iframe
+    iunfold authAnswer
+    ileft
     isplitl []
     · iunfold authErrIs; ileft; ipureintro; rfl
     · iapply adminVerdict_of_disabled M ai $$ Hev
@@ -76,6 +78,8 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
     iframe
     isplitl []
     · iunfold authInfoAt; ipureintro; rfl
+    iunfold authAnswer
+    ileft
     isplitl []
     · iunfold authErrIs
       iright
@@ -101,6 +105,8 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
       iframe
       isplitl [Ha]
       · iunfold authInfoAt; iexact Ha
+      iunfold authAnswer
+      ileft
       isplitl []
       · iunfold authErrIs
         iright
@@ -110,7 +116,27 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
       · iapply (adminVerdict_noPrincipal M (some info) (GoInterface.ok eUE) (fun h => by cases h)
           (fun i h => by cases h; exact Hif)) $$ Hev
     have hname : info.Username' ≠ [] := Hif
-    wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR $Hev] as %tx ⟨Hbr, Htx⟩
+    wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR $Hev] as %tx %etx ⟨Hbr, Htx⟩
+    icases Htx with (⟨%Herr0, Htx⟩ | ⟨-, #Hstop, HR⟩)
+    rotate_left
+    · -- (#102 item 6) the store is closed: `ErrStopped`
+      ihave Ha : a ↦{dq} info $$ [Username Revision]
+      · iapply typedPointsto_combine a info dq Hann
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      ihave #Hstop' := Hstop
+      iunfold auth.authStopped at Hstop'
+      icases Hstop' with ⟨⟨%eS, -, %HeS⟩, -⟩
+      subst HeS
+      (try wp_auto)
+      iapply HΦ
+      iunfold authRd
+      iframe
+      isplitl [Ha]
+      · iunfold authInfoAt; iexact Ha
+      iunfold authAnswer
+      iright; iexact Hstop
+    subst Herr0
     iunfold authReadTxLocked at Htx
     icases Htx with ⟨%ti, %Hti, Htx⟩
     subst Hti
@@ -143,6 +169,8 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
       iframe
       isplitl [Ha]
       · iunfold authInfoAt; iexact Ha
+      iunfold authAnswer
+      ileft
       isplitl []
       · iunfold authErrIs
         iright
@@ -168,6 +196,8 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
       iframe
       isplitl [Ha]
       · iunfold authInfoAt; iexact Ha
+      iunfold authAnswer
+      ileft
       isplitl []
       · iunfold authErrIs
         iright
@@ -188,6 +218,8 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
       iframe
       isplitl [Ha]
       · iunfold authInfoAt; iexact Ha
+      iunfold authAnswer
+      ileft
       isplitl []
       · iunfold authErrIs; ileft; ipureintro; rfl
       · iapply (adminVerdict_root M info v.atUsers roles hname Hur.1 hroot) $$ Hsnap

@@ -48,7 +48,7 @@ structure ImgR.Hyps [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
     (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (au : Bool := false) (lm : lease.Mode := .none)
     (Addr : IProp etcdDistGF := memberAddrD c d i)
     (df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF) := none)
-    (pub : Bool := decide (lm ≠ .none)) : Prop where
+    (pub : Bool := decide (lm ≠ .none)) (stop : Bool := false) : Prop where
   specs : R.Specs
   cmp : Clb_cmp.law R.K.P R.K.Clb
   rel : ∀ x m, R.RecRel (.image x) m → ∃ σ D, m = .image σ D
@@ -59,7 +59,20 @@ structure ImgR.Hyps [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   from `builtI`'s row, one row at every disk state (a first start's fresh keep's handover, `fresh_handover`, runs at
   the end of `NewServer`, before the raft loop's first `Ready`); `start_of_E` gives it from the crash-mode `Start`. -/
   -- (#102 item 6, 2026-12-22) at `wt = false`: the image realization's start is lent, its stop request `srvStopReq`
-  start : Robust.MemberDiskI.start.law (ImgR.IB R) c d bl i au lm df pub (wt := false)
+  start : Robust.MemberDiskI.start.law (ImgR.IB R) c d bl i au lm df pub (wt := false) (stop := stop)
+
+/-- The hypotheses at another member's stop setting: only (6) `start` reads it (#102 item 6, 2026-12-24). -/
+theorem ImgR.Hyps.withStop [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    {R : ImgR etcdDistGF} {c : ClusterNames} {d : Deployment} {bl : List LogEntry} {i : Nat}
+    (h : ImgR.Hyps R c d bl i) {stop : Bool}
+    (hst : Robust.MemberDiskI.start.law (ImgR.IB R) c d bl i (wt := false) (stop := stop)) :
+    ImgR.Hyps R c d bl i (stop := stop) :=
+  { specs := h.specs, cmp := h.cmp, rel := h.rel, fr := h.fr, newServer := h.newServer, start := hst }
 
 /-- **The interface's laws for the realization** (`MemberDiskI.Laws`): (2) `imgR_boot`, (3) `imgR_crash`, (5)
 `imgR_restCrash` at the deployment's crash premise `etcdCQ`; (1) and (4) from the hypotheses. -/
@@ -71,9 +84,9 @@ theorem laws_imgR [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     {au : Bool} {lm : lease.Mode} {Addr : IProp etcdDistGF}
-    {df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF)} {pub : Bool}
-    (h : ImgR.Hyps R c d bl i au lm Addr df pub) :
-    Robust.MemberDiskI.Laws (ImgR.IB R) c d bl i au lm Addr df pub (wt := false) := by
+    {df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF)} {pub stop : Bool}
+    (h : ImgR.Hyps R c d bl i au lm Addr df pub stop) :
+    Robust.MemberDiskI.Laws (ImgR.IB R) c d bl i au lm Addr df pub (wt := false) (stop := stop) := by
   exact {
     first := imgR_first R c d bl i h.fr Addr
     firstNames := fun _ => imgR_first_names R c d bl i h.fr Addr
@@ -98,7 +111,7 @@ theorem etcdBootCOff_img [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
     ∀ (Rf : NetProtoGS → List LogEntry → ClusterNames → Nat → ImgR etcdDistGF),
     (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
-      ImgR.Hyps (Rf π boot c i) c d boot i) →
+      ImgR.Hyps (Rf π boot c i) c d boot i (stop := d.mayStopAt i)) →
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
       Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
     -- (#99 boot9) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds` (the landing gate)
@@ -122,7 +135,7 @@ theorem etcdBootCOff_img [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
   intro G hb Rf hH hServe hCL hEM
   exact etcdBootCOff_R d Hd hlegacy Hcls σs σc σn Hp Hfips Hmux hhost hb (fun π boot c i => ImgR.IB (Rf π boot c i))
-    (fun boot c i hok => laws_imgR (Rf _ boot c i) c d boot i (hH boot c i hok)) hServe hCL hEM
+    (fun boot c i hok => laws_imgR (Rf _ boot c i) c d boot i (hH boot c i hok)) (fun _ _ => rfl) hServe hCL hEM
 
 end thm
 

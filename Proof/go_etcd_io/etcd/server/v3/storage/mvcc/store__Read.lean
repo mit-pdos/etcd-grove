@@ -213,8 +213,8 @@ slot (the writer's deposit ghost's part stays whole with the transaction) and wi
 lock-only read (`bareRdC`) in place of its snapshot. -/
 theorem mvcc.store.Read.wp_proofBare (hNew : mvcc.newMetricsTxnRead.spec (GF := GF) (hG := hG)) :
     mvcc.store.Read.specBare (GF := GF) (hG := hG) := by
-  intro s γ mode trace F
-  wp_start as ⟨#Hs, Hsl, Hl0, %Hmode, %Htrnn, Hcb⟩
+  intro s γ mode trace oa F
+  wp_start as ⟨#Hs, Hsl, Hl0, %Hmode, %Htrnn, HoA, Hcb⟩
   ihave #Hs0 : mvcc.isStore s γ $$ []
   · iexact Hs
   iunfold mvcc.isStore at Hs
@@ -253,6 +253,12 @@ theorem mvcc.store.Read.wp_proofBare (hNew : mvcc.newMetricsTxnRead.spec (GF := 
   -- the caller's read callback, with `s.revMu`'s slot at the log read
   iunfold mvcc.readCbC at Hcb
   imod Hcb $$ %_ %log %c HX with ⟨HX, HF⟩
+  icases mvcc.logLent_agree γ.idx _ log oa $$ [$Hlog $HoA] with ⟨Hlog, HoA, %HoaL⟩
+  ihave #Hc00 := Hc0
+  iunfold mvcc.idxCert at Hc00
+  icases Hc00 with ⟨-, -, #Hlb0, -⟩
+  ihave %Hpre := mono_list_auth_lb_valid γ.idx.log _ _ _ $$ Hlog Hlb0
+  have Hlen : 2 ≤ log.length ∧ log.length < 2 ^ 63 := ⟨Hpre.2.length_le, by omega⟩
   ihave %Hcc := mvcc.crevUB_agree γ.idx _ _ cm c HcM Hc.1 $$ HcrevM Hcrev
   subst Hcc
   ihave #Hbk0 := Hbk
@@ -327,7 +333,10 @@ theorem mvcc.store.Read.wp_proofBare (hNew : mvcc.newMetricsTxnRead.spec (GF := 
   iStructNamedPrefix Htrw "W"
   iapply HΦ
   iexists log, (W64 ((log.length : Int) - 1)), cm
-  iframe HF
+  iframe HF HoA
+  isplitl
+  rotate_left
+  · ipureintro; exact ⟨Hlen, HoaL⟩
   iunfold mvcc.isTxnBare
   iexists p, trw, tr, o.ti, rt, (W64 0), H
   simp only [named]

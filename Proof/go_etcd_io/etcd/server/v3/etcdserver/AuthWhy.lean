@@ -102,13 +102,16 @@ instance authedWhy_persistent (M : auth.AuthMode) (n : Nat) (tok : Option GoStri
 
 /-- **Why the admin check refused** on the server `s` (persistent): with auth on, the request side's
 reasons, or a principal bound to the request (`principalBound`) that `IsAdminPermitted` refused at
-states no older than `n` (`auth.adminRefusalFrom`); `True` in the modes `off` (see the file header)
+states no older than `n` (`auth.adminRefusalFrom`), or the auth store was closed because the server
+has stopped (`auth.authStopped`), and then the error is `ErrStopped`; `True` in the modes `off` (see the file header)
 and `any`. -/
 def adminWhy (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (err : GoInterface) : IProp GF :=
   match M with
   | .on γa => iprop(reqSideWhy M n tok err ∨
-      ∃ info : go_etcd_io.etcd.server.v3.auth.AuthInfo, principalBound (srvTLSId s) M tok (some info) ∗
-        auth.adminRefusalFrom γa n (some info) err)
+      (∃ info : go_etcd_io.etcd.server.v3.auth.AuthInfo, principalBound (srvTLSId s) M tok (some info) ∗
+        auth.adminRefusalFrom γa n (some info) err) ∨
+      -- (#102 item 6, 2026-12-22) or the store is closed (the server has stopped): `ErrStopped`
+      auth.authStopped M err)
   | _ => iprop(True)
 
 instance adminWhy_persistent (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (err : GoInterface) :
@@ -217,6 +220,13 @@ theorem adminWhy_off (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoStr
   | any => cases h
   | on γa => cases h
 
+/-- A closed store refused the admin check (the server has stopped; #102 item 6). -/
+theorem adminWhy_of_authStopped (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (err : GoInterface) :
+    auth.authStopped (GF := GF) M err ⊢ adminWhy s M n tok err := by
+  cases M with
+  | on γa => unfold adminWhy; iintro #H; iright; iright; iexact H
+  | _ => unfold adminWhy; iintro -; itrivial
+
 /-- `IsAdminPermitted(nil)` refused a request the request side gave no principal: the request
 side's `ErrUserEmpty` (the check's only error for `nil`), the check's own read of the flag `true`
 kept. -/
@@ -249,7 +259,7 @@ theorem adminWhy_some (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoSt
     unfold auth.adminVerdictFromO adminWhy
     iintro #Hpb ⟨-, #Hr⟩
     ihave #Hr' := Hr $$ %herr
-    iright; iexists info; iframe Hpb Hr'
+    iright; ileft; iexists info; iframe Hpb Hr'
 
 /-- A pass of `IsAdminPermitted` read with a lower bound is the admin token. -/
 theorem adminRes_of_verdictFromO (M : auth.AuthMode) (n : Nat)
@@ -286,7 +296,8 @@ theorem authed_served_of_frozen (γa : auth.AuthNames) (hs : List auth.AuthState
 
 /-- With the authority's history frozen at `st` from `n` on, auth enabled there, a token in the
 context, and every principal bound to the request a named user with the root role at `st`, the admin
-check's only reason left is `ErrInvalidAuthToken`. Under client-certificate TLS
+check's only reason left is `ErrInvalidAuthToken`, or the store is closed (the server has stopped: `auth.authStopped`;
+#102 item 6, 2026-12-22). Under client-certificate TLS
 (`ClientCertAuthEnabled`) the premise on bound principals is vacuous-making: `principalBound` then
 holds of any auth info (`srvTLSId`; D4), so the premise says every user is root. -/
 theorem admin_served_of_frozen (s : Loc) (γa : auth.AuthNames) (hs : List auth.AuthState) (n : Nat)
@@ -295,12 +306,13 @@ theorem admin_served_of_frozen (s : Loc) (γa : auth.AuthNames) (hs : List auth.
     (□ ∀ info : go_etcd_io.etcd.server.v3.auth.AuthInfo, principalBound (GF := GF) (srvTLSId s) (.on γa) tok (some info) -∗
         ⌜info.Username' ≠ [] ∧ ∃ u, st.users !! info.Username' = some u ∧ auth.isRoot u⌝) ∗
       auth.authOwn (.on γa) hs ∗ adminWhy s (.on γa) n tok err ⊢
-      auth.authOwn (.on γa) hs ∗ auth.authErrOf .invalidAuthToken err := by
+      auth.authOwn (.on γa) hs ∗ (auth.authErrOf .invalidAuthToken err ∨ auth.authStopped (.on γa) err) := by
   iintro ⟨#Hroot, Ho, #H⟩
   unfold adminWhy
-  icases H with (#Hr | ⟨%info, #Hpb, #Href⟩)
-  · iapply (authed_served_of_frozen γa hs n st tok err t hf hen htok)
-    iframe Ho; unfold authedWhy; iexact Hr
+  icases H with (#Hr | ⟨%info, #Hpb, #Href⟩ | #Hstop)
+  · ihave ⟨Ho, #Hi⟩ := authed_served_of_frozen γa hs n st tok err t hf hen htok $$ [$Ho]
+    · unfold authedWhy; iexact Hr
+    iframe Ho; ileft; iexact Hi
   · ihave %Hrt := Hroot $$ %info Hpb
     obtain ⟨hname, u0, hu0, hroot0⟩ := Hrt
     unfold auth.adminRefusalFrom
@@ -319,6 +331,7 @@ theorem admin_served_of_frozen (s : Loc) (γa : auth.AuthNames) (hs : List auth.
       obtain ⟨-, hu, hnr⟩ := Hj
       cases hu
       exact absurd hroot0 hnr
+  · iframe Ho; iright; iexact Hstop
 
 /-! ### What `isWatchPermitted`'s proof uses -/
 
@@ -508,6 +521,14 @@ theorem permWhy_of_infoWhy (s : Loc) (γa : auth.AuthNames) (n n' : Nat) (h : n 
   isplitr
   · iexact Hi
   · iapply (auth.permRefusalFrom_mono γa n n' h) $$ Hr'
+
+/-- A closed auth store's error is one the read path returns. -/
+theorem readErrIs_of_authStopped (M : auth.AuthMode) (err : GoInterface) :
+    auth.authStopped (GF := GF) M err ⊢ readErrIs err := by
+  unfold auth.authStopped readErrIs
+  iintro ⟨⟨%e, #He, %h⟩, -⟩
+  subst h
+  iright; iright; ileft; iexact He
 
 end defs
 
@@ -740,6 +761,23 @@ theorem permErrIs_any (err : GoInterface) :
   iintro #Pa (#H | #H)
   · iapply (key .userEmpty (Or.inl rfl)) $$ Pa H
   · iapply (key .permissionDenied (Or.inr rfl)) $$ Pa H
+
+/-- **The closed store's `ErrStopped` is no permission error** (#102 item 6, 2026-12-22): it is neither `ErrUserEmpty`'s
+nor `ErrPermissionDenied`'s value (the variables' messages differ). So `rangeRefuseWhy`, which speaks of permission
+errors only, has no case for a stopped server. -/
+theorem authStopped_not_permErr (M : auth.AuthMode) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
+      auth.authStopped M err -∗ permErrIs err -∗ False := by
+  iintro ⟨#Pa, #Pe⟩ #Hs #Hp
+  ihave #Ha := permErrIs_any err $$ Pa Hp
+  iunfold auth.authStopped at Hs
+  icases Hs with ⟨#Hv, -⟩
+  iapply errorsVar_authErrVarAnyIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped
+    go!"etcdserver: server stopped"
+    (by simp [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs]) (by decide) err $$ Pa Pe [] Ha
+  iunfold txn.errVarIs
+  iexact Hv
 
 /-- A permission error is not `ErrInvalidAuthToken` (the request side's, before the proposal). -/
 theorem permErrIs_not_invalidToken (err : GoInterface) :

@@ -90,7 +90,8 @@ theorem clusterStartDCC_maint_snapshot [GoGlobalContext] [lctx : GoLocalContext]
     (snapshot_addrsSet d Hd.idsNodup.1 kf digest)
     (withHealth_member d Hd.idsNodup.1 kf _) (fun c => some (Skel.X04.backupAt c))
     (fun c i hcret hprefix hs => Skel.Stage1.liveLaws c d boot i _ Hd hcret Hrb Henv hlx hprefix hs Hfips hCL
-      (server.needPub lm (kf (memberIdD d i))) true)
+      (server.needPub lm (kf (memberIdD d i))) true (d.mayStopAt i))
+    (fun _ _ => rfl)
     (fun c i m hm hs hids L => by
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       rw [ha]
@@ -108,7 +109,7 @@ theorem clusterStartDCC_maint_snapshot [GoGlobalContext] [lctx : GoLocalContext]
   iexists c, (fun i => Robust.memberPcViewAt (GF := etcdDistGF)
     (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i)) c d boot i (kf (memberIdD d i))
     (withHealth d kf (fun c a mid => snapshotAddrAt (G := G) kf c a mid digest) c
-      (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))))
+      (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (d.ids.getD i (W64 0))))
   isplitr
   · ipureintro; exact Hc
   iframe Hcf Hetcd Hcs Hsl

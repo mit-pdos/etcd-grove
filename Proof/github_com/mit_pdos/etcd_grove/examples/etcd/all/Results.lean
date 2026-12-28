@@ -46,20 +46,20 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.all.Assumpt
 variable [NaInvG GF]
 
 /-- **`Main` does not panic** (`MainLinked.lean`'s `etcd_all.wp_Main`). -/
-theorem etcd_all_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem etcd_all_Main [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_all.Main.spec (GF := GF) (hG := hG) :=
   etcd_all.wp_Main
 
 /-- **`MainChecked`, the program's entry point, does not panic** (`MainLinked.lean`'s
 `etcd_all.wp_MainChecked`). -/
-theorem etcd_all_MainChecked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem etcd_all_MainChecked [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_all.MainChecked.spec (GF := GF) (hG := hG) :=
   etcd_all.wp_MainChecked
 
 end results
 
 section adequacy
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasSha256
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk
 variable [go_gctx : GoGlobalContext]
 

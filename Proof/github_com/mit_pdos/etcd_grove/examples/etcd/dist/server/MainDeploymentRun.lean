@@ -2,8 +2,8 @@
 `MainDeploymentLogger`'s and `MainDeployment`'s runs, generic in what member `i`'s `MainLogger` call is given (P4-12):
 the start's resources an abstract `R`, available once the deployment is well formed, and the `MainLogger` call a
 hypothesis at every configuration `cv`. `MainDeploymentLogger.wp_proof` and `MainDeployment.wp_proof` are their
-instances at the start's share; the member's crash boot (P4, `crash/robust/ThmA.lean`) their instances at a
-generation's resources, the call by `MainLogger.wp_proofRunB`. A defs module (no `wp_proof`), so that the
+instances at the start's share; the member's crash boot (P4, `crash/MemberCrashBoot.lean`) their instances at a
+generation's resources, the call by `MainLogger.wp_proofRunB` at `K = true`. A defs module (no `wp_proof`), so that the
 defs-tier crash boot can use them.
 
 **The random choice** (proposal, `p2-realmain`): the member's program draws a number at every boot and runs `MainLogger` or etcd's own main (`EtcdMain`).

@@ -42,14 +42,16 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 with its reader handle (`lessorRdPoolB`: the pool and its bound) and level token, the caller's context, a reader slot of the read loop's lock and the
 request `r` (read): the resources given back, and either no error and a response it built (owned, as
 `leaseTimeToLive.spec`'s leader arm: its header, its `ID` the request's, no unknown fields, its keys'
-slices, their bytes within `ttlKeysSmall`; the TTL facts are the next slice's), or a non-nil error the gRPC
-layer can take. -/
+slices, their bytes within `ttlKeysSmall`), or a non-nil error the gRPC layer can take. At the caller's lower bound `m`
+of the lessor's history, the response's `GrantedTTL` is the lease's TTL at an index `≥ m` (`Lookup` runs after the call
+begins, and a lease's `ttl` is written only before it enters the map), and `ErrLeaseNotFound` means that the lease is
+absent from `m` on (`Lookup` returned `nil`). -/
 abbrev EtcdServer.leaseTimeToLiveAsPrimary.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName) (et tm : w64)
     (w : Bool) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (dq : DFrac)
-    (v : etcdserverpb.LeaseTimeToLiveRequest),
+    (v : etcdserverpb.LeaseTimeToLiveRequest) (m : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvLessorRd s γl ∗ lease.lessorRdPoolB γl ∗ levelTok lease.lessorLvl ∗
-      leaseCtx w ctx cd ∗
+      leaseCtx w ctx cd ∗ lease.lessorLb γl m ∗
       srvReadReader s γr ∗ r ↦{dq} v }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseTimeToLiveAsPrimary")) (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); leaseCtx w ctx cd ∗ srvReadReader s γr ∗
@@ -59,8 +61,12 @@ abbrev EtcdServer.leaseTimeToLiveAsPrimary.spec : Prop :=
           (∃ hv : etcdserverpb.ResponseHeader, x.Header' ↦ hv ∗ hv.unknownFields' ↦* ([] : List w8)) ∗
           x.unknownFields' ↦* ([] : List w8) ∗
           (∃ (kbs : List GoSlice) (kss : List (List w8)), x.Keys' ↦* kbs ∗
-            ([∗list] kb;k ∈ kbs;kss, kb ↦* k) ∗ ⌜ttlKeysSmall kss⌝)) ∨
-       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err)) }}
+            ([∗list] kb;k ∈ kbs;kss, kb ↦* k) ∗ ⌜ttlKeysSmall kss⌝) ∗
+          ∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseTTLAt γl i v.ID' x.GrantedTTL') ∨
+       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
+          □ (∀ e : GoInterfaceOk,
+              globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□ GoInterface.ok e -∗
+              errIsTrue err (GoInterface.ok e) -∗ lease.leaseAbsentFrom γl m v.ID'))) }}
 
 end spec
 

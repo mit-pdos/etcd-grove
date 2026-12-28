@@ -34,9 +34,19 @@ theorem etcdhttp.peerMembersProtoOk_raft (Rh : RaftHttp GF) :
     etcdhttp.peerMembersProtoOk (raftProto Rh) := by
   refine ⟨fun R γk w hm hl => ?_, fun R γk w hp hl hv => ?_, fun R hs hk => ?_,
     fun R γk w hm hp hb he => ?_⟩
-  · iapply raftProto_resp_of' <;> first | decide | exact fun h => absurd h.1 hm | exact fun _ => hl |
-      exact fun h => absurd h.1 hm
-  · iapply raftProto_resp_of' <;> first | decide | exact fun h => absurd h.2 hp | exact fun _ => hl | exact fun _ => hv
+  · iapply raftProto_resp_of' <;>
+      first
+      | decide
+      | exact fun h => absurd h.1 hm
+      | exact fun _ => hl
+      | exact raftLeaseAns_of_ne _ _ _ (by decide) (by decide)
+  · iapply raftProto_resp_of' <;>
+      first
+      | decide
+      | exact fun h => absurd h.2 hp
+      | exact fun _ => hl
+      | exact fun _ => hv
+      | exact raftLeaseAns_of_ne _ _ _ (by decide) (by decide)
   · show verHdrOk hs
     left
     apply hdrGet_absent
@@ -45,6 +55,7 @@ theorem etcdhttp.peerMembersProtoOk_raft (Rh : RaftHttp GF) :
     rw [heq] at h1
     revert h1; decide
   · refine raftProto_resp_intro' Rh R γk (W64 200) w ?_
+      (fun h => absurd (hp.symm.trans h.2) (by unfold leaseInternalPath membersPath; decide))
       (fun h => absurd (hp.symm.trans h) (by unfold raftHkvPath membersPath; decide)) ?_
     · skip
       refine ⟨fun _ => by decide, by decide, fun _ => ⟨hb, he⟩, fun h => ?_,

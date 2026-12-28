@@ -107,7 +107,7 @@ abbrev mvcc.New.spec : Prop :=
         mvcc.writerReg st γ.st ∗
         mvcc.api.newClient γ.st.api ([[], []] ++ R) r.crev (1 : Qp).half st ∗
         lease.leaseOwn γl Ls (mvcc.pendItems ([[], []] ++ R) []) ∗
-        mvcc.resumeBackM d r hk dq Post Y ∗ £ 1 ∗ mvcc.revLentI γ.st false }}
+        mvcc.resumeBackM d r hk dq Post Y ∗ £ 1 ∗ mvcc.revStockW s st γ }}
 
 end spec
 

@@ -24,12 +24,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 /-- `s.progress(w)`: the `watchable` contract's `progress` (`progressIfSync` of `w` alone, with
 its id). -/
 abbrev mvcc.watchableStore.progress.spec : Prop :=
-  ∀ (s st : Loc) (γ : mvcc.WsNames) (w : Loc),
+  ∀ (s st : Loc) (γ : mvcc.WsNames) (rt : Bool) (w : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       mvcc.isWatchableStore s st γ ∗ (mvcc.storeWatchParams s st γ).IW w ∗
-      mvcc.watchReader s st γ }}
+      mvcc.watchReaderB s st γ rt }}
     (App (Val (s @!! go.GoType.PointerType watchableStore.ty @!! go!"progress")) (Val #w))
-  {{ RET #(); mvcc.watchReader s st γ }}
+  {{ RET #(); mvcc.watchReaderB s st γ rt }}
 
 end spec
 

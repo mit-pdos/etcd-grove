@@ -145,7 +145,7 @@ theorem srvMonitorsRun_fresh (hL : corruptChecks.law (GF := GF) (hG := hG))
       srvCfgFieldAddr s go!"MaxWALFiles" ↦□ cfg.MaxWALFiles' ∗
       srvServeStock s E ⊢
     srvMonitorsRun s E γr true := by
-  obtain ⟨hH, hP, hR, hI, hp, hr⟩ := hL
+  obtain ⟨hH, hP, hR, hI, hp, hr, -⟩ := hL
   iintro ⟨#Hpkg, #Hcci, #Hprt, #Hai, #Hsi, #Hdir, Hraw, #Hc, #Hd, #Hf, #Hfo, #Hm, Hstk⟩
   ihave #Hf0 := srvCheckFacts_of_dir γn hlen s E dir γ γk γr htie $$ [$Hpkg $Hcci $Hprt $Hai $Hsi $Hdir]
   icases srvCorruptRes_of_raw hH hP hR hI hp hr s E dir γ γk γr hmem $$ [Hraw] with ⟨Hres, -, -⟩

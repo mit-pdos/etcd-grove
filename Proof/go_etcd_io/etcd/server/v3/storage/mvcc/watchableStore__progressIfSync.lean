@@ -277,10 +277,9 @@ theorem mvcc.watchableStore.progressIfSync.wp_proof
     (hrev : mvcc.watchableStore.rev.spec (GF := GF) (hG := hG))
     (hsend : mvcc.watcher.send.spec (GF := GF) (hG := hG)) :
     mvcc.watchableStore.progressIfSync.spec (GF := GF) (hG := hG) := by
-  have hrev := mvcc.watchableStore.rev.spec_R hrev
-  intro s st γ m dq M rid γc CS
+  intro s st γ rt m dq M rid γc CS
   wp_start as ⟨#Hws, Hm, #HM, HCS, #Hcw, HR⟩
-  iunfold mvcc.watchReader at HR
+  iunfold mvcc.watchReaderB at HR
   icases HR with ⟨Hrd, Hslot⟩
   ihave #Hws0 := Hws
   iunfold mvcc.isWatchableStore at Hws0
@@ -302,7 +301,7 @@ theorem mvcc.watchableStore.progressIfSync.wp_proof
   iunfold mvcc.wlogQ at Hwlog
   icases Hwlog with ⟨Hwl, Hla⟩
   ihave Hcb := mvcc.readCb_true (GF := GF) γ.st
-  wp_apply (hrev s st γ (some (sync.rfrac.half.half, σ.Lmu)) _) $$ [$Hws $Hrd Hla $Hcb]
+  wp_apply (hrev s st γ rt (some (sync.rfrac.half.half, σ.Lmu)) _) $$ [$Hws $Hrd Hla $Hcb]
     as %r ⟨Hrd, Hla, %Clog, #HcertR, %HCr, -⟩
   · unfold mvcc.logLent; iexact Hla
   have hClm : Clog = σ.Lmu := HCr.2.2.2.2 _ _ rfl
@@ -327,8 +326,8 @@ theorem mvcc.watchableStore.progressIfSync.wp_proof
       "HP" ∷ mvcc.watchStoreBody s γ sync.rfrac σ ∗
       "Hrel" ∷ mvcc.relAuth γ sync.rfrac σ.Lmu ∗
       "Hwsf" ∷ mvcc.wsFields s γ sync.rfrac ∗
-      "Hrd" ∷ mvcc.storeReader st γ.st ∗ "rev" ∷ rev_ptr ↦ r ∗ "Hret" ∷ «$res0_ptr» ↦ false ∗
-      "HΦ" ∷ (∀ b : Bool, m ↦${dq} M ∗ CS ∗ mvcc.watchReader s st γ -∗ Φ #b) ∗ "HCS" ∷ CS ∗
+      "Hrd" ∷ mvcc.storeReaderB st γ.st rt ∗ "rev" ∷ rev_ptr ↦ r ∗ "Hret" ∷ «$res0_ptr» ↦ false ∗
+      "HΦ" ∷ (∀ b : Bool, m ↦${dq} M ∗ CS ∗ mvcc.watchReaderB s st γ rt -∗ Φ #b) ∗ "HCS" ∷ CS ∗
       "%Hi" ∷ ⌜0 ≤ i ∧ ∀ (j : Nat) (id : w64) (w : Loc), j < i.toNat → keys[j]? = some id →
         M !! id = some w → (σ.Ws !! w).isSome ∧
           ∀ γw, σ.M !! w = some γw → γw.now = true ∨ (γw.lo : Int) ≤ sint.Z r⌝)) $$ Hm
@@ -379,7 +378,7 @@ theorem mvcc.watchableStore.progressIfSync.wp_proof
       wp_auto
       iapply HΦ
       iframe Hm HCS
-      iunfold mvcc.watchReader
+      iunfold mvcc.watchReaderB
       iframe
     · simp only [Option.isSome_map, hsy]
       ihave #Hiw := HM $$ %key %u %Hu
@@ -411,7 +410,7 @@ theorem mvcc.watchableStore.progressIfSync.wp_proof
         wp_auto
         iapply HΦ
         iframe Hm HCS
-        iunfold mvcc.watchReader
+        iunfold mvcc.watchReaderB
         iframe
       · (try wp_auto)
         unfold forMapPostcondition
@@ -505,8 +504,8 @@ theorem mvcc.watchableStore.progressIfSync.wp_proof
       "HP" ∷ mvcc.watchStoreBody s γ sync.rfrac σ ∗
       "Hrel" ∷ mvcc.relAuth γ sync.rfrac σ.Lmu ∗
       "Hwsf" ∷ mvcc.wsFields s γ sync.rfrac ∗
-      "Hrd" ∷ mvcc.storeReader st γ.st ∗ "rev" ∷ rev_ptr ↦ r ∗ "Hret" ∷ «$res0_ptr» ↦ false ∗
-      "HΦ" ∷ (∀ b : Bool, m ↦${dq} M ∗ CS ∗ mvcc.watchReader s st γ -∗ Φ #b) ∗ "HCS" ∷ CS)) $$ Hm
+      "Hrd" ∷ mvcc.storeReaderB st γ.st rt ∗ "rev" ∷ rev_ptr ↦ r ∗ "Hret" ∷ «$res0_ptr» ↦ false ∗
+      "HΦ" ∷ (∀ b : Bool, m ↦${dq} M ∗ CS ∗ mvcc.watchReaderB s st γ rt -∗ Φ #b) ∗ "HCS" ∷ CS)) $$ Hm
   iintro %keys2 -
   isplitl [w responseWatchID Hrl Hdx HP Hrel Hwsf Hrd rev Hret HΦ HCS]
   · iexists _
@@ -651,7 +650,7 @@ theorem mvcc.watchableStore.progressIfSync.wp_proof
     wp_auto
     iapply HΦ
     iframe Hm HCS
-    iunfold mvcc.watchReader
+    iunfold mvcc.watchReaderB
     iframe
   iintro HP' Hm
   iNamed HP'
@@ -661,7 +660,7 @@ theorem mvcc.watchableStore.progressIfSync.wp_proof
   wp_auto
   iapply HΦ
   iframe Hm HCS
-  iunfold mvcc.watchReader
+  iunfold mvcc.watchReaderB
   iframe
 
 end proof

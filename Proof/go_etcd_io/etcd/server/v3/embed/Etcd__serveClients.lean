@@ -205,6 +205,8 @@ theorem embed.Etcd.serveClients.wp_proof [ThreadBoundLe GF (2 ^ 30)] (la : GoStr
           icases (threadTokFrom_succ (GF := GF) 1 hlt).1 $$ Htk with ⟨Ht, Htk⟩
           iapply wp_errHandler e c γ q.half err $$ [Hq Ht]
           · iframe Hq Ht; iframe #
+            isplitr
+            · iPkgInit
             isplitr <;> iPkgInit
           inext
           iintro ⟨Hq, Ht⟩

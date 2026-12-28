@@ -26,6 +26,14 @@ Perennial's `slices` configuration does not list. Goose refuses it as it stands 
 overlap (docs/design/unsafe-memory.md, R4)` at `slices.go:380`. That is the only refusal: the rest of the body is `==`/`!=` on elements, reslicing
 and the builtin `clear` on a slice, which Goose translates (`clear_slice`, `Perennial/Golang/Defn/Slice.lean`). Workaround: none; the
 proofs of `mergePaths` and of what calls it take its spec on `[]string` (`Spec/slices/Compact.lean`) as a hypothesis, which
+`etcdmain.config.parse.wp_linked` keeps. Proposed: translate `Compact`, either by Goose accepting a copy between two elements of slices of
+the same element type (two elements of one array coincide or are disjoint; only `unsafe` makes slices whose elements partially overlap) or by a source overlay that copies through a local
+variable, and prove its spec for any comparable element type.
+### context: `AfterFunc` has no spec (2026-12-27, #102 item 6; proved here, upstreamable)
+
+`context.AfterFunc` and its context's `cancel` are translated, and had no spec. `EtcdServer.Attach` calls it. Proved here over
+Perennial's `cancelCtx`, on no axiom: `Spec/context/{AfterFunc,afterFuncCtx__cancel}.lean`, `Proof/context/`. General fix: move them
+to Perennial's `Proof/context/`.
 `etcdmain.config.parse.wp_linked` keeps. Proposed (2026-12-25), the smallest general fix, in goose's guard
 only (`goose/modelcheck`, `sameBase`; no change to the semantics): two element places have the same base also when one's slice is a local variable
 defined once as a reslice of the other's (`s2 := s[k:]`), neither being assigned again nor having its address taken in the function. Then both places are elements of one array at
