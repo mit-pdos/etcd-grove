@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (135)
+## Not reported (136)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -86,6 +86,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [server: the alarms gauge counts an alarm activated twice twice, and stays at 1 after it is disarmed](etcd-apply-alarm-gauge-reactivate.md) | no |  |
 | [clientv3: `Maintenance.Status` panics after `SetEndpoints()` with no endpoint, and races `SetEndpoints`](etcd-client-dial-empty-endpoints.md) | no |  |
 | [clientv3: `SetEndpoints` races the client's first RPC (resolver `Build` vs `SetEndpoints`)](etcd-client-resolver-build-race.md) | no | etcd-io/etcd#22710 issue open; etcd-io/etcd#13201 issue closed |
+| [v3discovery: a member waiting for its peers never starts if the discovery etcd compacts its history](etcd-discovery-wait-stuck-after-compaction.md) | no |  |
 | [embed: StartEtcd can crash the process with "send on closed channel" when a metrics URL cannot be listened on](etcd-embed-metrics-listen-send-on-closed.md) | no | etcd-io/etcd#19139 pr merged; etcd-io/etcd#19221 pr merged |
 | [embed: StartEtcd leaves peer listeners open when a later peer URL cannot be listened on](etcd-embed-peer-listener-leak.md) | no | etcd-io/etcd#22389 issue open |
 | [The gRPC proxy can serve a partial transaction as a serializable range](etcd-grpcproxy-txn-intermediate-range.md) | no | etcd-io/etcd#22397 issue open; etcd-io/etcd#21870 pr closed |
