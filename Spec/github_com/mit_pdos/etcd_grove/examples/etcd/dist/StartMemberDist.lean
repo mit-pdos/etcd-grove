@@ -21,7 +21,7 @@ internal lemmas takes it, and no top-level statement does (the project lead, 202
   `memberAreasFresh`): the listen right is in `httpAddrAt`.
 * `bootPremise` (`bootstrap`'s contract, an Iris premise) is replaced by `bootPremiseDist` (`dist/BootDist.lean`):
   the contract given the round tripper's (`etcd_dist.bootRTOk`, the other peers' addresses), which the member boot
-  derives from the interim axiom `bootstrap.wp_proof_dist` (2026-11-25).
+  derives from `bootstrap.spec`.
 * (F7 step 3, 2026-11-26, the lead's option (a)) the post is `memberUpL … lm γl` (`memberUp` with the member's
   lessor at `γl`, the new binder), what `Serve_dist` takes at a view `Γ` with `Γ.ls mid = γl` and `Γ.kv.lm = lm`.
   S5's proof of it needs the lessor slot of `γl` (as `StartServer.specAt`'s `Hlslot`), which the start then
@@ -81,8 +81,7 @@ abbrev StartMember_dist.spec [π : Net.NetProtoGS] (S5 : S5Draft (G := hG.goose_
       zapLoggerOk lg ∗
       threadTok ∗
       peer ↦*□ [httpURL peerAddr] ∗ cluster ↦$□ M ∗ ([∗map] k ↦ sl ∈ M, sl ↦*□ iu k) ∗
-      -- `bootstrap`'s contract, given the round tripper's (`bootPremiseDist`; 2026-11-25, from the interim
-      -- axiom `bootstrap.wp_proof_dist`: until then the premise `bootPremise`)
+      -- `bootstrap`'s contract, given the round tripper's (`bootPremiseDist`; from `bootstrap.spec`)
       bootPremiseDist N ps bootLog ctxs dir token name Uok id ∗
       context.isClosedchanInit ∗
       memberBoot γ ctxs ρ E₀ Φs id (m := lm) ∗

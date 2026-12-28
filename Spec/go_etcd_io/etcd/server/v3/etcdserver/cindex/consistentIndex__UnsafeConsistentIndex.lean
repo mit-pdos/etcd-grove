@@ -30,19 +30,19 @@ term `rt` of the caller's mirror `ciRaftTerm`, given back).
 Unlike `ConsistentIndex`, the load reads `be` without `mutex` (hence the owner's half) and
 uses `schema.UnsafeReadConsistentIndex`, without `RLock`: its reads hold the backend's `BL` (the
 batch lock holder's resource, given back with `ciOwner`; 2026-11-29, the meta-read fix: until then
-none). -/
+none). (2026-12-27) The backend's read contract and `BL` are asked only where the index read is 0: a caller that
+knows it is not needs neither. -/
 abbrev consistentIndex.UnsafeConsistentIndex.spec : Prop :=
   ∀ (ci : Loc) (γ : CINames) (P : w64 → w64 → w64 → IProp GF) (b : GoInterface) (rt : w64) (E : CoPset) (View : MetaCI → IProp GF)
     (RT BL : IProp GF),
   ⊢ ∀ Φ : val → IProp GF,
-    (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗ isCI ci γ P ∗ ciOwner ci b ∗ ciRaftTerm γ rt ∗
-      isMetaBackend b E View RT BL ∗ BL) -∗
+    (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗ isCI ci γ P ∗ ciOwner ci b ∗ ciRaftTerm γ rt) -∗
     (|={⊤ \ ↑ciN, ∅}=> ∃ k : w64, ciIdx γ k ∗ (ciIdx γ k ={∅, ⊤ \ ↑ciN}=∗
       if k = W64 0 then
-        readCIAU E View (fun m => iprop((⌜m.1 = W64 0⌝ ∨ □ P m.1 m.2 rt) ∗
+        isMetaBackend b E View RT BL ∗ BL ∗ readCIAU E View (fun m => iprop((⌜m.1 = W64 0⌝ ∨ □ P m.1 m.2 rt) ∗
           |={⊤ \ ↑ciN, ∅}=> ∃ k' : w64, ciIdx γ k' ∗
           (ciIdx γ m.1 ={∅, ⊤ \ ↑ciN}=∗ (ciOwner ci b -∗ ciRaftTerm γ rt -∗ BL -∗ Φ #m.1))))
-      else (ciOwner ci b -∗ ciRaftTerm γ rt -∗ BL -∗ Φ #k))) -∗
+      else (ciOwner ci b -∗ ciRaftTerm γ rt -∗ Φ #k))) -∗
     WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeConsistentIndex")) (Val #())) {{ Φ }}
 
 end spec

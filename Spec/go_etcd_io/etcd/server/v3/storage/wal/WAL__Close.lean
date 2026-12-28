@@ -104,6 +104,24 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec (P : WalPbIn GF) (Mr
             ∃ (fd : w64) (nmf : GoString) (d : OsFd),
               os.ownFile tf fd nmf (DFrac.own 1) ∗ osFd fd (DFrac.own 1) d ∗ fdLocks fd d)) }}
 
+/-- (2026-12-28) **`w.Close()` of the whole share, its incarnation recorded clean**: `WAL.Close.spec`'s `shared` state,
+whose success also gives `walCleanI dir γ.inc` (persistent): the tail closed is zeros past its frames, so the files a
+graceful stop leaves are never read as torn (`walCleanI_not_torn`; the restart's `walFilesR`). `WAL.Close.spec`'s
+`shared` state is this one with that fact dropped. -/
+abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.specClean (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
+  ∀ (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (γ : WalShN) (Q : WalDur → IProp GF),
+  {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walOpenWS Sio P Mr w dir γ 1 ∗ WalFs.walPurgeW w dir ∗
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d }> @ walAuMask, ∅
+          <{ WalFs.walDiskAtI dir γ.inc d, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) }}
+    (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"Close"))
+      (Val #()))
+  {{ (err : GoInterface), RET #err;
+      (⌜walCov Sio → err = GoInterface.nil⌝ ∗ ∃ d : WalDur, Q d ∗
+          WalFs.walSyncedLb dir γ.inc d.H.length ∗ WalFs.walUnlockedTok ∗ osCallPerm (callKey R dir) (1 : Qp).half ∗
+          WalFs.walCleanI dir γ.inc) ∨
+        ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }}
+
 open Iris.ProofMode in
 /-- **A plain update is `WAL.Close.spec`'s crash-aware one** (`.shared` arm; `au_frameComm` at `R := notCrashed`,
 as `wal.Exist.au_nc`): what a plain client passes (2026-12-12, `notes/specs-only/ledger.md`). -/

@@ -824,7 +824,7 @@ instance bootstrapContract_persistent (cfg : go_etcd_io.etcd.server.v3.config.Se
 
 /-- **`bootstrapContract` with a frame `R`** (2026-11-27, restartN's first boots): the caller lends `R` to
 `bootstrap` for the call and gets it back, on an error too. `bootstrapContract` is the case `R = emp`
-(`bootstrapContractF_of`). For a contract whose precondition holds a resource (`bootstrap.specUnserved`: the
+(`bootstrapContractF_of`). For a caller that keeps a resource across the call (restartN's first boots: the
 other members' peer addresses, not yet served). -/
 def bootstrapContractF (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)

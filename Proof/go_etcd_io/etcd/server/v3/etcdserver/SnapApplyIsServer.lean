@@ -100,7 +100,7 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
   have hfix : srvLpFix s ρ.kv E := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv; exact h
   have hgate : ((fun _ : mvcc.KBReal => PrNew) = (fun _ _ => iprop(True)) →
-      E.lpRow = none ∧ (ρ.kv.au = true → γ.rd = false ∧ E.adminGate)) ∧
+      E.lpRow = none ∧ (ρ.kv.au = true → E.adminGate)) ∧
       (E.adminGate → (fun _ : mvcc.KBReal => PrNew) = (fun _ _ => iprop(True))) := by
     obtain ⟨⟨hopen, -⟩, hwrite⟩ := Henv.2.2.1.2.2.2
     constructor

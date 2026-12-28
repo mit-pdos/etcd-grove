@@ -68503,6 +68503,29 @@ The two production deployment statements are unchanged.
 - **The crash-mode first start**: `walExistF_holds` takes `wal.Exist.specFree` (linked as `wal.wp_ExistFree`) in place of `wal.Exist.spec`; `walDiscardF_holds` frees the name after `Discard` (`walStoreF_free`). For
   that the store's checked pin (`walFreshPin`) says `ic.1 ≠ 0 ↔ o ≠ none`, where it had only the forward direction.
 - **Decision**: ours. No axiom, no trusted definition and no top-level statement changes.
+
+### 2026-12-28: the post-lock hook's lent read, with auth on (`zp3-bootdist/2026-12-28`)
+
+- **Specs**: `hookSpec`, `hookAt`, `savedHookQ` (the post-lock hook's contract), `cindex.consistentIndex.UnsafeConsistentIndex.spec`, `srvEnvOk`, `NewServer.specGAtA` and `NewServer.specG_dist`
+  (their premise on `bootstrap`).
+- **Defect**: with auth on, `srvEnvOk` required the read mode `false`, so `NewServer` took `bootstrap`'s contract at a mode in which it is not proved (`bootstrap.specRd false`). The deployments with other
+  members took it from the axiom `bootstrap.wp_proof_dist`. The reason was that an auth or admin entry's transaction lends the hook no backend read.
+- **Evidence**: none is needed. `UnsafeConsistentIndex` reads the backend only when the in-memory index is 0 (`cindex.go`), and an entry of either kind is applied at a non-zero index (`applyEntryNormal`'s precondition).
+- **Change**: `UnsafeConsistentIndex.spec` takes the lent read only in its zero case. The hook's contract has a case `nz`, at a non-zero index, that takes no read (`hookRdOk`, `hookRd`). `srvEnvOk` drops its read-mode clause,
+  and `specGAtA`/`specG_dist` take the contract at `true`.
+- **Trust base**: `bootstrap.wp_proof_dist` is deleted; `bootPremiseDist` follows from `bootstrap.spec` (`bootPremiseDist_of_spec`).
+- **Decision**: ours. No axiom is added and no top-level statement changes.
+### 2026-12-28: `bootstrap`'s graceful restart contract, and the snapshot directory's clean (`zp3-bootrestart/2026-12-28`)
+
+- **Spec**: `NewServer.specR` took `bootstrapRestartContract` (the statement of the axiom `bootstrap.wp_proofRestart`).
+- **Defect**: it asks more than a graceful restart needs: WAL files maybe torn (`srvFilesRTA`), and any meta-read mode. Each excess rests on an unproved law (`wal.ValidSnapshotEntries.tornLaw`,
+  `bootstrapBackendMetaSnap.spec`).
+- **Change**: `bootstrapGracefulContract` (`InvRestartGraceful.lean`), at files not torn (`srvFilesRA`) and the read mode `true`. `WAL.Close.specClean` gives the clean incarnation (`walCleanI`), carried by
+  `walFilesAt` and `srvDiskImageAt`. Proved: `wp_bootstrapRestartGraceful`, from `bootstrapSnapDirCleanOpen.spec` alone.
+- **Open, a defect found by reading (no test)**: `bootstrapSnapDirCleanOpen.spec` lets the clean run while a stopped server's handler is in `SaveDBFrom`. The clean may remove that handler's finished `tmpX`; a new
+  handler's `os.CreateTemp` may pick `tmpX` again (random 32-bit names); the old handler then links the new, partly written file as `<id>.snap.db` and returns success, which `snap.Snapshotter.SaveDBFrom.implOk`
+  excludes. `examples/etcd/restart` waits for the old handlers first (`raftSwap.close`); `restartN` does not.
+- **Decision**: the contract is ours (no axiom, no trusted definition, no top-level statement changes). The snapshot directory's clean is left open.
 ### 2026-12-24, the readable-error specs of the storage schema and the restart, joined with the storage version
 
 - **Spec and defect.** The `...Err` variants (p2-su-err2) were copied from statements that two other branches strengthened: `newPlan.specErr` and

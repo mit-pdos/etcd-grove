@@ -5,7 +5,7 @@ Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/MainLogg
 `MainLogger(c, lg)` on member `i`'s machine: `proxyEnvSet()` (its `false` gives `noProxyEnv`) and `inCluster(c)`
 return at once otherwise. Member `i`'s share of the start (`memberShareD`) unpacked as putgetK's member does
 (`putgetk/Member.lean`): its `memberBoot` from its slice (`etcdstart.memberBoot_of_slice`, at the member's record
-`{ c.γ with reg := c.reg id }`), `bootstrap`'s contract from the interim axiom (`bootPremiseDist_of_specDist`, what
+`{ c.γ with reg := c.reg id }`), `bootstrap`'s contract (`bootPremiseDist_of_spec`, what
 Go computes at its URLs `BootGoD`), the request names' KV names `kvCongr` to the cluster's view's (O1 option B,
 `notes/etcd-dist-plan.md` §18.3, no publication). `serverConfig(c, lg)`'s
 configuration (`memberCfg`, auth off) to `NewServer` on a member machine (`NewServer.specG_dist` at the deployment's
@@ -96,10 +96,7 @@ theorem MainLogger.wp_proof
     (wp_HandleHealth : etcdhttp.HandleHealth.spec (GF := GF) (hG := hG))
     (wp_Alarms : EtcdServer.Alarms.spec (GF := GF) (hG := hG))
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG))
-    (wp_bootstrap_dist : ∀ [π : NetProtoGS] [MemStorReg GF],
-      _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG))
-    -- (#85 fsCtx, 2026-12-10) the program's file-extension instances with `FsNoErrAll` (`bootstrap.specDist`'s premise)
-    (hFsCtx : bootFs.fsCtx.law (GF := GF))
+    (wp_bootstrap : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.spec (GF := GF) (hG := hG))
     (hne : mvcc.api.names_nonempty.law)
     -- (#99 boot6, 2026-12-19) `restart := wal.Exist(cfg.WALDir())` before `NewServer` (f8b106da6e0): `WALDir()`, the
     -- checker's accessor, `Exist` on the fresh areas; the running hash monitors' resources from `NewServer`'s raw
@@ -180,13 +177,13 @@ theorem MainLogger.wp_proof
   ihave #Hpp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
   · iPkgInit
   ihave #Hmarsh := bootMarshal_of_spec wp_MarshalBoot _ _ _ Hbf.wire $$ Hpp
-  -- the member's bootstrap contract, given the round tripper's, from the interim axiom
+  -- the member's bootstrap contract, given the round tripper's
   ihave #Pesrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨Nat.le_trans TB.threadBound_le (by decide)⟩
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Nat.le_trans RB.receiptBound_le (by decide)⟩
   obtain ⟨Hidr, HU⟩ := Hbgo.go (gmOf m) idm (by rw [hidm']; exact gms_zip_mem d i m Hm)
-  ihave #Hbp := bootPremiseDist_of_specDist wp_bootstrap_dist hFsCtx (2 ^ 48 - 1) ps
+  ihave #Hbp := bootPremiseDist_of_spec wp_bootstrap (2 ^ 48 - 1) ps
       (LogEntry.toEntries boot 0) ctxs (dirD d) d.token (gmOf m).Name' (urlsN (gmsD d) (gmOf m)) idm Hfips
       Hidr HU ⟨boot, Hbf.boot, rfl⟩ $$ Pesrv
   -- (#84 S4) the member's network names: the cluster's stream registry `c.net`, the directory and its raft names

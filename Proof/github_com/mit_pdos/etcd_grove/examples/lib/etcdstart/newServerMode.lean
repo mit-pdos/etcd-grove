@@ -408,8 +408,7 @@ theorem newServerMode.wp_proofF
     iframe
     iframe #
     isplitr
-    · rw [hau, Bool.not_false]
-      iapply Hboot
+    · iapply Hboot
       ipureintro
       refine ⟨?_, HU, hvs, hrule, hboot⟩
       unfold cfgOk; simp [memberDataDir]
