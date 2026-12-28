@@ -204,10 +204,11 @@ theorem EtcdServer.leaseTimeToLive.wp_proofPeer [ExtSemantics clockExt] [ClockSe
   · iframe #
   (try wp_auto)
   ihave #Hctxw := srvCtxWeak_of_isContext ctx cd $$ Hctx
-  wp_apply v3rpc.wp_WithTimeout_parent ctx cd tmo $$ [Hetok]
-    as %cctx %γc %cancel %dl ⟨-, Hetok, #Hcancel, #Hcctx, #Hcfld, #Hccause⟩
+  wp_apply v3rpc.wp_WithTimeout_srv ctx tmo $$ [Hetok]
+    as %cctx %γc %cancel %dl ⟨Hetok, #Hchild⟩
   · iframe #; iframe Hetok; try iPkgInit
-  ihave #Hcvf := v3rpc.withTimeoutWeak_valueFrom ctx cctx $$ Hcfld
+  iunfold v3rpc.timeoutChild at Hchild
+  icases Hchild with ⟨#Hcancel, #Hcctx, #Hcvf, #Hccause⟩
   (try wp_auto)
   ihave #Hnetw' : http.netCtxOk cctx $$ []
   · iapply http.netCtxOk_of_netCtxOkC
