@@ -85,7 +85,7 @@ models satisfiable, from the fresh message's cells. The interval ends with `p2-m
 
 Found and signed by a polarity walk of every axiom, and every theorem of a `Results`, `TopLevelRobustness`, `TopLevelDefs` or
 `Adequacy*` module, that imports the predicate: `putrequest-cacheinv/{polrun.py,PolReach.lean}`, run at `00afbb0ac60` with every
-library built. Nine axioms reach it; the first row's was the tenth, until this branch. The last column is by reading.
+library built (deleted 2026-12-28: `etc/polwalk.py` replaced it). Nine axioms reach it; the first row's was the tenth, until this branch. The last column is by reading.
 
 | axiom | where it is | the interval | after | still true of Go |
 |---|---|---|---|---|

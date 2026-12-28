@@ -7,7 +7,9 @@ axioms) or every attack tried. The verdicts are also in `notes/audit.md`'s table
 To find the axioms a changed definition reaches, and whether each claims or receives it: `etc/polwalk.py DEFINITION...`. It
 lists apart the axioms that reach it inside an invariant or a lock (`±inv`): such an axiom may open the invariant and must
 restore it, so ask that question of it. Signs in reviews before 2026-12-24 come from walks (`PolReach.lean`, `PolVar`) that
-by default gave an invariant's body the invariant's own sign.
+by default gave an invariant's body the invariant's own sign. Every walk before 2026-12-28, `etc/polwalk.py` included, also
+gave the type of a separation-logic quantifier's variable the sign of the place, so a hypothesis `∀ (_ : H), P` of a claimed
+formula was shown as claimed (`+`) where it is received; `PolReach.lean` and its two scripts are deleted.
 
 | report | axioms | verdict |
 |---|---|---|
