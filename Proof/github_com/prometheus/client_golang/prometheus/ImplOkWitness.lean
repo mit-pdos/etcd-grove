@@ -197,18 +197,17 @@ under any reading. The axioms naming `vecLabels`: `NewCounterVec`, `NewGaugeVec`
 `etcdserver`'s `init_0_implOk` (premise; its witness keeps `vecLabels` itself). Naming `histogramOk`:
 `NewHistogram`, `HistogramVec.WithLabelValues` (post), `histogram.Observe` (premise). -/
 
-/-- **The shared interpretation of `prometheus.vecLabels v ls`**: `v` is not nil and the label
-names `ls` are valid and pairwise distinct (`labelNamesOk`). Go (client_golang v1.24.1): the vector
+/-- **The shared interpretation of `prometheus.vecLabels k v ls`**: `v` is not nil, the label
+names `ls` are valid and pairwise distinct (`labelNamesOk`), and a histogram vector has no label `le`
+(`histogram.go:545`, `NewHistogramVec`'s premise). Go (client_golang v1.24.1): the vector
 constructors return the address of a fresh composite literal, never nil (`counter.go:214`
 `return &CounterVec{`, `gauge.go:169`, `histogram.go:1199`), and a vector's label names are the ones
 its `V2.NewDesc` accepted without recording an error (`desc.go:104-160`: `checkLabelName`,
 `labels.go:186-187`, and "duplicate label names", `desc.go:156`), which is the constructors'
 premise `labelNamesOk`. What it leaves out of the opaque's documented meaning (`Labels.lean`) is not
-pure (that `v`'s `metricMap` holds a descriptor of those labels, uncurried) or not shared by the three
-kinds of vector (no label `le`, `histogram.go:545`: only `NewHistogramVec` takes it, so a reading
-claiming it would make `NewCounterVec`'s post unprovable). -/
-def prometheus.vecLabels.interp (v : Loc) (ls : List GoString) : Prop :=
-  v ≠ null ∧ prometheus.labelNamesOk ls
+pure (that `v`'s `metricMap` holds a descriptor of those labels, uncurried, and makes metrics of kind `k`). -/
+def prometheus.vecLabels.interp (k : prometheus.VecKind) (v : Loc) (ls : List GoString) : Prop :=
+  v ≠ null ∧ prometheus.labelNamesOk ls ∧ (k = .histogram → go!"le" ∉ ls)
 
 section modelWps
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -930,7 +929,7 @@ theorem prometheus.NewCounterVec.implOk_witness
   imodintro
   iapply HΦ
   isplitr
-  · ipureintro; exact ⟨Hnn, Hls⟩
+  · ipureintro; exact ⟨Hnn, Hls, nofun⟩
   iapply prometheus.CounterVec.collectorName_of_vecRep wp_Describe $$ [Hrep]
   iexact Hrep
 
@@ -958,7 +957,7 @@ theorem prometheus.NewGaugeVec.implOk_witness
   imodintro
   iapply HΦ
   isplitr
-  · ipureintro; exact ⟨Hnn, Hls⟩
+  · ipureintro; exact ⟨Hnn, Hls, nofun⟩
   iapply prometheus.GaugeVec.collectorName_of_vecRep wp_Describe $$ [Hrep]
   iexact Hrep
 
@@ -966,7 +965,7 @@ theorem prometheus.NewGaugeVec.implOk_witness
 theorem prometheus.NewHistogramVec.implOk_witness
     (wp_Describe : prometheus.MetricVec.Describe.spec (GF := GF) (hG := hG)) :
     prometheus.NewHistogramVec.implSpec (GF := GF) (hG := hG) newHistogramVecImpl prometheus.vecLabels.interp := by
-  intro o ns sub name help bk bs ls s dq dq' Ho _ Hls _ _
+  intro o ns sub name help bk bs ls s dq dq' Ho _ Hls _ Hle
   subst Ho
   wp_start as _
   iapply wp_fupd
@@ -986,7 +985,7 @@ theorem prometheus.NewHistogramVec.implOk_witness
   imodintro
   iapply HΦ
   isplitr
-  · ipureintro; exact ⟨Hnn, Hls⟩
+  · ipureintro; exact ⟨Hnn, Hls, fun _ => Hle⟩
   iapply prometheus.HistogramVec.collectorName_of_vecRep wp_Describe $$ [Hrep]
   iexact Hrep
 

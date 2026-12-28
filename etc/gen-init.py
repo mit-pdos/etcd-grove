@@ -4406,8 +4406,8 @@ def _srv_pre():
         coll, _ = _srv_coll(k, c)
         L += [f'globalAddr {x} ↦□ {c}' if k.endswith('Vec') else f'globalAddr {x} ↦□ GoInterface.ok {c}',
               f'{_SRVEP}.collectorName {coll} {_srv_fq(*fq)}']
-    L += [f'⌜{_SRVEP}.vecLabels vcurrentVersion [go!"server_version"]⌝',
-          f'⌜{_SRVEP}.vecLabels vcurrentGoVersion [go!"server_go_version"]⌝',
+    L += [f'⌜{_SRVEP}.vecLabels .gauge vcurrentVersion [go!"server_version"]⌝',
+          f'⌜{_SRVEP}.vecLabels .gauge vcurrentGoVersion [go!"server_go_version"]⌝',
           f'{_SRVEP}.idToks ({_SRVEP}.PromRegGS.γ (GF := GF)) (regNames.map {_SRVEP}.descId ++ regKeys)']
     return ' ∗\n        '.join(L)
 

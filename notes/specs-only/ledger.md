@@ -69028,3 +69028,15 @@ The two production deployment statements are unchanged.
 - **Spec and question.** `reflect.Append.spec` (an axiom until today) has no premise on the slice's length, and Go's `Append` panics when `len + 1` overflows an `int`.
 - **Evidence.** The spec owns a `[]Obj` in full, which has fewer than `2^47` elements (`objSlice_length_lt`), so the panic is out of reach; Go reaches it only with elements of size zero (`examples/axiomcx/reflectappend`). The old axiom was true. `notes/axiom-review/reflect-append.md`.
 - **Decision.** Proved with the old precondition. The premise `os.length + 1 < 2 ^ 63`, added earlier the same day with bounds in `listContractOk'`, `store.processListItem.spec` and `store.appendChunk.spec`, is removed. A spec over any element type would need it.
+
+### 2026-12-28: `prometheus.vecLabels` has the vector's kind (`zp3-vecfix/2026-12-28`, proposed)
+
+- **Specs**: `prometheus.New{Counter,Gauge,Histogram}Vec`, `prometheus.{CounterVec,GaugeVec,HistogramVec}.WithLabelValues`,
+  `prometheus.{CounterVec,GaugeVec}.With`, and their axioms; `etcdserver`'s `init_0_implOk` (two gauge vectors) and `etcdhttp`'s package fact
+  (one counter vector) state it too.
+- **Defect**: `vecLabels v ls` did not say which constructor built `v`. Go converts between the vectors' pointer types, and a converted vector
+  panics in `WithLabelValues` and `With` (or, a gauge vector as a counter vector, returns a `*gauge`). So the five methods' axioms were false of Go.
+- **Evidence**: `examples/axiomcx/promveckind` (the Go test, and a Lean proof from the old axioms that a panicking program returns);
+  `notes/axiom-review/prom-vec-kind.md`.
+- **Change**: `vecLabels k v ls`, with `k` a `VecKind`. Constructors give their own kind, methods ask for theirs. No axiom added or removed.
+- **Unchanged**: every top-level statement (none reaches `vecLabels`). No verified program converts a vector.

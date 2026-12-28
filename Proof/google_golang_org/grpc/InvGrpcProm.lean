@@ -56,10 +56,10 @@ def promSrvMetrics (m : Loc) : IProp GF :=
     promSrvRef go!"serverStartedCounter" m ↦□ started ∗ promSrvRef go!"serverHandledCounter" m ↦□ handled ∗
     promSrvRef go!"serverStreamMsgReceived" m ↦□ received ∗ promSrvRef go!"serverStreamMsgSent" m ↦□ sent ∗
     promSrvRef go!"serverHandledHistogram" m ↦□ hist ∗ promSrvRef go!"contextLabelNames" m ↦□ slice.nil ∗
-    ⌜prometheus.vecLabels started promSrvLabels ∧
-      prometheus.vecLabels handled (promSrvLabels ++ [go!"grpc_code"]) ∧
-      prometheus.vecLabels received promSrvLabels ∧ prometheus.vecLabels sent promSrvLabels ∧
-      (hist = null ∨ prometheus.vecLabels hist promSrvLabels)⌝)
+    ⌜prometheus.vecLabels .counter started promSrvLabels ∧
+      prometheus.vecLabels .counter handled (promSrvLabels ++ [go!"grpc_code"]) ∧
+      prometheus.vecLabels .counter received promSrvLabels ∧ prometheus.vecLabels .counter sent promSrvLabels ∧
+      (hist = null ∨ prometheus.vecLabels .histogram hist promSrvLabels)⌝)
 
 instance promSrvMetrics_persistent (m : Loc) : Persistent (promSrvMetrics (GF := GF) m) := by
   unfold promSrvMetrics; infer_instance
