@@ -7,8 +7,10 @@ methods write what protobuf-go v1.36.12 writes, for every schema accepted. The r
 THE CLAIM. A generated message's String() is protoimpl.X.MessageStringOf (internal/impl/
 api_export.go:175), prototext.MarshalOptions{Multiline: false}.Format. For a message type T of the
 schema, `(*T).PbModelText()` is Format(m) (encoding/prototext/encode.go:92-101), reading what it reads
-and writing nothing, and panicking where it does (only on unknown fields the decoder does not
-leave: pbtext's WriteUnknown). internal/detrand's extra space is a choice at each place it may be
+and writing nothing the program sees, and panicking where it does (only on unknown fields the decoder does
+not leave: pbtext's WriteUnknown). (Format does one write the method does not: ProtoReflect()
+atomically stores the message's `state`, its type's MessageInfo, always the same value, which only protobuf-go
+reads. The binary methods leave out the same store.) internal/detrand's extra space is a choice at each place it may be
 (pbtext.Choose). T's fields are the descriptor's, in declaration order (order.IndexNameFieldOrder,
 internal/order/order.go:51-62), not in number order as the binary codec's:
 
@@ -27,6 +29,11 @@ internal/order/order.go:51-62), not in number order as the binary codec's:
 
 Refused, besides what Schema refuses (float and double, maps, groups, extensions, editions, ...):
 google.protobuf.Any, which prototext expands through the registry (encode.go:173-179).
+
+LIMITATION: recursion depth. Format and the methods recurse once per nested message, and Go's runtime ends the
+program ("stack overflow", not a panic) on a cyclic or very deeply nested one; Goose's semantics has no
+stack limit, so nothing proved of the methods excludes that. The decoder refuses messages nested more than
+10000 deep, so etcd's messages are unaffected.
 
 THE LEGACY TYPES (`legacy` in the toml): structs with `protobuf:"..."` tags that no protoc-gen-go
 generated (etcd's loggablePutRequest and loggableValueCompare), whose String() is github.com/golang/
@@ -50,7 +57,8 @@ UINTS = {k for k, v in SCALARS.items() if v[0] in ("uint32", "uint64")}
 
 def go_str(s):
     """A Go literal of a protobuf identifier."""
-    assert s.replace("_", "a").isalnum() and s.isascii(), s
+    if not (s.replace("_", "a").isalnum() and s.isascii()):
+        raise PbRefused([f"name {s!r}: not a protobuf identifier"])
     return f'"{s}"'
 
 

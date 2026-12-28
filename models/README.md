@@ -493,9 +493,14 @@ claim, by field kind), the encoder `pbtext/` it writes calls to, and `pbdesc`. W
   messages: their `String()` is golang/protobuf v1.5.4's `CompactTextString`, another writer (a space after every field,
   octal escapes). The mode writes `PbModelCompactText()` for them, from the descriptor protobuf-go derives from their tags.
 - **Refused:** what pbgen refuses (maps, floats, groups, extensions, editions), and `google.protobuf.Any`.
+- **Limitation: recursion depth.** Go ends the program ("stack overflow") on a cyclic or very deeply nested message;
+  neither the method nor Goose's semantics has that limit. The decoder refuses nesting beyond 10000, so etcd is unaffected.
+- **One store left out:** `ProtoReflect()` atomically stores the message's `state` (always the type's own `MessageInfo`,
+  read only by protobuf-go). The binary methods leave it out too.
 
 Evidence, always at both spacings and with panics compared: `pbtext`'s own tests (every rune, every unknown field of up
-to 2 bytes), random schemas (`internal/pbgenrand`), etcd's types with a kept corpus (`pbtexttest/corpus`), and etcd's
+to 2 bytes), structured unknown fields whose parts may be wrong (`pbtexttest`: field numbers to 2^40, overlong,
+overflowing and truncated varints, lengths past the end, bad group ends, reserved wire types), random schemas (`internal/pbgenrand`), etcd's types with a kept corpus (`pbtexttest/corpus`), and etcd's
 stringers over the methods (`../examples/models/pbetcd/pbmodel_forks.py --text-only`). To come: `prototext`'s `Format` and
 golang/protobuf's `CompactTextString` in these models calling the methods, stuck on a type without them; and the proofs, which
 retire the `String` axioms (`raftpb.ConfState`, `AlarmMember`, `RangeRequest`, `txnRequestStringer`).
