@@ -4,6 +4,7 @@ module
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.google_golang_org.grpc.grpclog
 public import GeneratedProof.google_golang_org.grpc.grpclog.internal
+public import Perennial.GeneratedProof.io
 public import Perennial.Golang.Theory
 public import Code.google_golang_org.grpc.grpclog
 

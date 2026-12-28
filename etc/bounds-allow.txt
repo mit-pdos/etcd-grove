@@ -384,9 +384,10 @@ spec-receipt ^Spec/go_etcd_io/etcd/server/v3/lease/lessor__Attach\.lean$
 # owner: the store's `ReceiptBoundLe` ((C′))
 spec-receipt ^Spec/go_etcd_io/etcd/server/v3/storage/mvcc/store__restore\.lean$
 
-# (#94 pinH H0, 2026-12-16) `Serve_sharedSpecOfP`, the copy over the `HttpPreds` record of `Serve_sharedSpecOf` (Boundary.lean, the stock's one owner, counted in the baseline): the same triple, restated so that `Serve_implOk` names its sealed predicates; `Serve_sharedSpecOfP_lit` proves it equal by `rfl`.
+# (real start-up, T2a, 2026-12-24) `ServerServe_specOfP`, over the `HttpPreds` record: the same stock as `Serve_sharedSpecOf`'s (Boundary.lean, the stock's one owner, counted in the baseline), which `Serve_sharedOk` passes on. Until then `Serve_sharedSpecOfP`.
 stock ^Proof/net/http/Boundary\.lean$ decl=^Serve_sharedSpecOf$  # (#102 item 6, 2026-12-24) `Serve_specOf`'s triple for a listener another thread may close: the same stock, `Serve_specOf`'s proof (`Serve_specOf_of_shared`) passes it on
-stock ^Proof/net/http/Preds\.lean$ decl=^Serve_sharedSpecOfP$
+stock ^Proof/net/http/Preds\.lean$ decl=^ServerServe_specOfP$
+stock ^Proof/net/http/AxiomsCore\.lean$ decl=^ServerServe_ok$  # the same triple of the method's table entry, proved from the axiom
 
 # The two Snapshot pool constructors allocate a level-1 reader pool for
 # a fixed backend. Each slot consumes one rdTok and one bOpen. Both

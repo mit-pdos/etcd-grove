@@ -101,7 +101,7 @@ theorem marshalElems.wp_proof [HasExt reflectExt]
     wp_apply wp_string_to_bytes as %b0 ⟨Hb0, Hb0c⟩
     try wp_auto
     try wp_auto
-    wp_apply reflect.Value.wp_Len (S := go.SliceType (go.PointerType T)) (E := go.PointerType T)
+    wp_apply reflect.Value.wp_Len.1 (S := go.SliceType (go.PointerType T)) (E := go.PointerType T)
       _ q (DFrac.own 1) s rfl rfl
       (by show (W64 ((23 : Nat) : Int) ||| W64 128) &&& W64 31 = W64 23; decide) $$ [$Hq] as Hq
     try wp_auto
@@ -188,7 +188,7 @@ theorem marshalElems.wp_proof [HasExt reflectExt]
       ihave ⟨He, Hsclose⟩ := ownSlice_elem_acc (sint.Z (W64 (k : Int))) e.1 s dq _
         (by rw [hkZ]; omega) hef $$ Hs
       try wp_auto
-      wp_apply reflect.Value.wp_IsNil.2.2.2 _ (t := go.PointerType T) (e := T) _ dq e.1
+      wp_apply reflect.Value.wp_IsNil.2.2.2.1 _ (t := go.PointerType T) (e := T) _ dq e.1
         (by show (W64 ((22 : Nat) : Int) ||| W64 128 ||| W64 256) &&& W64 31 = W64 22; decide)
         (by show (W64 ((22 : Nat) : Int) ||| W64 128 ||| W64 256) &&& W64 512 = W64 0; decide)
         (by show (W64 ((22 : Nat) : Int) ||| W64 128 ||| W64 256) &&& W64 128 ≠ W64 0; decide)
@@ -229,7 +229,7 @@ theorem marshalElems.wp_proof [HasExt reflectExt]
       rw [decide_eq_false hn]
       try wp_auto
       try wp_auto
-      wp_apply reflect.Value.wp_Interface.2 _ (P := go.PointerType T) (E := T) _ dq e.1 rfl rfl
+      wp_apply reflect.Value.wp_Interface.2.1 _ (P := go.PointerType T) (E := T) _ dq e.1 rfl rfl
         (by show (W64 ((22 : Nat) : Int) ||| W64 128 ||| W64 256) &&& W64 31 = W64 22; decide)
         (by show (W64 ((22 : Nat) : Int) ||| W64 128 ||| W64 256) &&& W64 608 = W64 0; decide)
         (by show (W64 ((22 : Nat) : Int) ||| W64 128 ||| W64 256) &&& W64 128 ≠ W64 0; decide)

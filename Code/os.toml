@@ -89,7 +89,7 @@ translate = ["!*", "O_RDONLY", "O_WRONLY", "O_RDWR", "O_APPEND", "O_CREATE", "O_
   # are Perennial's (internal/strconv, internal/bytealg); `IsExist` (error.go) and its helpers read
   # the error `OpenFile` returns. `TempDir` and `MkdirTemp` stay names-only.
   "CreateTemp", "prefixAndSuffix", "nextRandom", "joinPath",
-  "IsExist", "underlyingErrorIs", "underlyingError"]
+  "IsExist", "IsNotExist", "underlyingErrorIs", "underlyingError"]
 # what the models use: errors.New, io.EOF, fs.PathError and FileInfo, syscall.Errno
 imports = ["!*", "errors", "io", "io/fs", "syscall", "sync", "internal/poll", "sync/atomic", "time",
   "internal/filepathlite", "internal/gomodel",

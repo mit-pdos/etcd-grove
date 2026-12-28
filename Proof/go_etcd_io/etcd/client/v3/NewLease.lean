@@ -35,7 +35,7 @@ theorem NewLease.wp_proof
   intro c conn
   wp_start as ⟨#Hcore, #Hkv⟩
   iunfold clientCoreAt at Hcore
-  icases Hcore with ⟨%Hcnn, #Hlg, -, -, %cfg, #Hcfg⟩
+  icases Hcore with ⟨%Hcnn, #Hlg, -, -, ⟨%cfg, #Hcfg⟩, -⟩
   iunfold clientKVAtS at Hkv
   icases Hkv with ⟨-, %sl, #Hconn, #Hco, #Hcopts⟩
   wp_auto
@@ -45,11 +45,16 @@ theorem NewLease.wp_proof
   ihave #Hcfg2 := Hcfg
   iStructNamed Hcfg2
   (try wp_auto)
-  wp_apply wp_NewLeaseFromLeaseClient rlc conn c _ $$ [] as %vl Hres
+  wp_apply wp_NewLeaseFromLeaseClient _ c sl _ $$ [] as %vl ⟨%l, %Hvl, #Hl, #Hcl⟩
   · iframe #
     ipureintro; exact Hcnn
   iapply HΦ
-  iexact Hres
+  iexists l
+  iframe Hcl
+  isplitr
+  · ipureintro; exact Hvl
+  iapply lessorAtS_of_over l rlc conn sl
+  iframe #
 
 end proof
 

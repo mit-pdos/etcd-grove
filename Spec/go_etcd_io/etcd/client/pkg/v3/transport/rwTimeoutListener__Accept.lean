@@ -1,6 +1,7 @@
 /-
-`(*rwTimeoutListener).Accept` (`timeout_listener.go`): a connection of the wrapped listener, with the same contract (a
-`timeoutConn`, whose `Read` and `Write` set a deadline first), or an error.
+`(*rwTimeoutListener).Accept` (`timeout_listener.go`): a connection of the wrapped listener, wrapped in a `*timeoutConn`, with the
+contract of a connection; or an error. The wrapped listener's connections must be ones whose read deadline fails only for good
+(`netAcceptedFinal`), as those of a `*net.TCPListener` and of etcd's `keepaliveListener` are: `timeoutConn` relies on it.
 -/
 module
 
@@ -27,7 +28,7 @@ abbrev transport.rwTimeoutListener.Accept.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ 
       ln.[transport.rwTimeoutListener, go!"Listener"] ↦□ GoInterface.ok ii ∗
       ln.[transport.rwTimeoutListener, go!"writeTimeout"] ↦□ wt ∗ ln.[transport.rwTimeoutListener, go!"readTimeout"] ↦□ rt ∗
-      lisAcceptOk ii A (netAccepted la P Q) ∗ A }}
+      lisAcceptOk ii A (netAcceptedFinal la P Q) ∗ A }}
     (App (Val (ln @!! go.GoType.PointerType transport.rwTimeoutListener.ty @!! go!"Accept")) (Val #()))
   {{ (c : GoInterface) (err : GoInterface), RET (PairV #c #err);
       A ∗ ((⌜err = interface.nil⌝ ∗ netAccepted la P Q c) ∨ netErrOk err) }}

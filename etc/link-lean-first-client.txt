@@ -415,3 +415,11 @@ client_v3_New+F: newClient+F
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
 pool_Pool__Put:
+# (real start-up P9, 2026-12-25) the in-process client's constructors (`v3client.New`)
+zap_NewNop:
+NewKVFromKVClient:
+NewClusterFromClusterClient:
+NewAuthFromAuthClient:
+NewMaintenanceFromMaintenanceClient: Client__GetLogger
+WithZapLogger:
+NewCtxClient: zap_NewNop
