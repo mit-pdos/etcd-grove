@@ -86,18 +86,17 @@ def atRead (reads : Bodies) (rd : GoInterface) (dead : Bool) : IProp GF :=
 
 abbrev fresh (reads : Bodies) (rd : GoInterface) : IProp GF := atRead reads rd false
 
-/-- Close is a single-use triple. In particular no read or reusable
-close permission is requested for an upgraded connection. -/
-def rights (Q : http.HttpPreds GF) (reads closes : Bodies) (upgrade : val)
+/-- The registered address rules out a protocol upgrade, as for
+http.cliBodyTyOk. RoundTrip is called directly, so no Client timeout
+wrapper is introduced. Only the 200 case needs a fresh reader. -/
+def rights (Q : http.HttpPreds GF) (reads closes : Bodies)
     (st : w64) (rd : GoInterfaceOk) : IProp GF :=
   if st = W64 200 then iprop(http.respCloserP Q (.ok rd) ∗ fresh reads (.ok rd))
-  else iprop(∃ (close : val) (P : IProp GF), ⌜closes.forType rd.ty close ∨
-      (st = W64 101 ∧ rd.ty = go.GoType.PointerType net.http.readWriteCloserBody.ty ∧
-        close = upgrade)⌝ ∗
+  else iprop(∃ (close : val) (P : IProp GF), ⌜closes.forType rd.ty close⌝ ∗
     P ∗ {{ P }} (App (App (Val close) (Val rd.v)) (Val #()))
     {{ (e : GoInterface), RET #e; True }})
 
-def tripImpl (trip : val) (Q : http.HttpPreds GF) (reads closes : Bodies) (upgrade : val) : Prop :=
+def tripImpl (trip : val) (Q : http.HttpPreds GF) (reads closes : Bodies) : Prop :=
   ∀ (tr r : Loc) (host : GoString) (P : http.Proto GF), http.urlHostOk host →
     http.namesOnlyReq (http.getReq host go!"/raft/probing") →
     ⊢ {{ http.httpProtoAtP Q host P ∗ http.transportOkP Q tr ∗ http.reqOwnP Q r (http.getReq host go!"/raft/probing") ∗
@@ -107,7 +106,7 @@ def tripImpl (trip : val) (Q : http.HttpPreds GF) (reads closes : Bodies) (upgra
        (⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err) ∨
        ⌜err = GoInterface.nil⌝ ∗ ∃ (st : w64) (msg : GoString) (rd : GoInterfaceOk),
          http.respF go!"StatusCode" resp ↦□ st ∗ http.respF go!"Status" resp ↦□ msg ∗
-         http.respF go!"Body" resp ↦□ GoInterface.ok rd ∗ rights Q reads closes upgrade st rd }}
+         http.respF go!"Body" resp ↦□ GoInterface.ok rd ∗ rights Q reads closes st rd }}
 
 def readBodies : Bodies :=
   ⟨net.http.noBody.Read.impl, net.http.body.Read.impl,
@@ -125,17 +124,16 @@ theorem getOfImpl (h : literalImpl net.http.NewRequest.impl (httpPredsLit : http
   simp only [func_unfold]
   exact h
 
-theorem closeOfImpl (up : val)
-    [MethodUnfold (go.GoType.PointerType net.http.readWriteCloserBody.ty) go!"Close" up]
+theorem closeOfImpl
     (st : w64) (rd : GoInterfaceOk) :
-    rights (httpPredsLit : http.HttpPreds GF) readBodies closeBodies up st rd ⊢
+    rights (httpPredsLit : http.HttpPreds GF) readBodies closeBodies st rd ⊢
       probeBody (fresh readBodies) st rd := by
   unfold rights probeBody
   split
   · exact .rfl
   iintro ⟨%f, %P, %hf, HP, #Hclose⟩
   have hm : MethodUnfold rd.ty go!"Close" f := by
-    rcases hf with (⟨ht, rfl⟩ | ⟨ht, rfl⟩ | ⟨ht, rfl⟩ | ⟨ht, rfl⟩) | ⟨_, ht, rfl⟩ <;>
+    rcases hf with ⟨ht, rfl⟩ | ⟨ht, rfl⟩ | ⟨ht, rfl⟩ | ⟨ht, rfl⟩ <;>
       rw [ht] <;> (try simp only [closeBodies]) <;> infer_instance
   iexists P
   iframe HP
@@ -144,10 +142,9 @@ theorem closeOfImpl (up : val)
   wp_apply Hclose $$ [$HP] as %e Hpost
   iapply HΦ; iexact Hpost
 
-theorem tripOfImpl (up : val)
-    [MethodUnfold (go.GoType.PointerType net.http.readWriteCloserBody.ty) go!"Close" up]
+theorem tripOfImpl
     (h : tripImpl net.http.Transport.RoundTrip.impl (httpPredsLit : http.HttpPreds GF)
-      readBodies closeBodies up) :
+      readBodies closeBodies) :
     namesGET (GF := GF) (fresh readBodies) := by
   intro t r host P hh hn
   have ht := h t r host P hh hn
@@ -162,7 +159,7 @@ theorem tripOfImpl (up : val)
   · ipureintro; exact he
   iexists code, msg, rd
   iframe Hcode Hmsg Hrd
-  iapply closeOfImpl up $$ Hr
+  iapply closeOfImpl $$ Hr
 
 /-- The decoder gets the actual Read method, and a new state for each
 successive fetch. Even at a registered HTTP address the decoder does
@@ -209,19 +206,6 @@ theorem readOfImpl (rd : GoInterfaceOk) (dead : Bool) (p : GoSlice)
 #print axioms readOfImpl
 end Perennial.EtcdGrove.probing
 
-namespace Perennial
-open _root_.Perennial.go
-
-/-- The pointer receiver loads the embedded interface before dispatch.
-The generated ptr_Close_unfold checks this exact term. -/
-def EtcdGrove.probing.upgradeClose [GooseExts] [GoGlobalContext] : val :=
-  LamV "$r" (App (Val (GoInstruction (MethodResolve io.ReadWriteCloser.ty go!"Close")))
-    (App (Val (GoInstruction (GoLoad io.ReadWriteCloser.ty)))
-      (App (Val (GoInstruction (StructFieldRef net.http.readWriteCloserBody.ty go!"ReadWriteCloser")))
-        (Var "$r"))))
-
-end Perennial
-
 namespace Perennial.EtcdGrove
 open Iris Iris.BI
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -263,14 +247,12 @@ sealed HTTP predicates. Decoding the payload is still a separate proof. -/
 theorem rafthttp.addPeerToProber.ofHTTP
     (hMake : probing.literalImpl net.http.NewRequest.impl (httpPredsLit : http.HttpPreds GF))
     (hTrip : probing.tripImpl net.http.Transport.RoundTrip.impl (httpPredsLit : http.HttpPreds GF)
-      probing.readBodies probing.closeBodies probing.upgradeClose)
+      probing.readBodies probing.closeBodies)
     (hDecode : probing.decodeProbe.spec (hG := hG)
       (probing.probeDecoder (probing.fresh probing.readBodies))) :
     rafthttp.addPeerToProber.directSpec (GF := GF) (hG := hG) := by
-  letI : MethodUnfold (go.GoType.PointerType net.http.readWriteCloserBody.ty) go!"Close"
-      probing.upgradeClose := net.http.readWriteCloserBody.TypeAssumptions.ptr_Close_unfold
   exact rafthttp.addPeerToProber.conditional _ (probing.getOfImpl hMake)
-    (probing.tripOfImpl probing.upgradeClose hTrip) hDecode
+    (probing.tripOfImpl hTrip) hDecode
 
 #print axioms rafthttp.addPeerToProber.ofHTTP
 end Perennial.EtcdGrove
@@ -410,7 +392,7 @@ two HTTP contracts and the time parser are the remaining external calls. -/
 theorem rafthttp.addPeerToProber.direct
     (hMake : probing.literalImpl net.http.NewRequest.impl (httpPredsLit : http.HttpPreds GF))
     (hTrip : probing.tripImpl net.http.Transport.RoundTrip.impl (httpPredsLit : http.HttpPreds GF)
-      probing.readBodies probing.closeBodies probing.upgradeClose)
+      probing.readBodies probing.closeBodies)
     (htime : probing.timeSpec (hG := hG)) :
     rafthttp.addPeerToProber.directSpec (GF := GF) (hG := hG) :=
   rafthttp.addPeerToProber.ofHTTP hMake hTrip (probing.decodeProbe.direct htime)
@@ -423,7 +405,7 @@ theorem rafthttp.Transport.AddPeer.direct
     (hStartPeer : rafthttp.startPeer.spec (GF := GF) (hG := hG))
     (hMake : probing.literalImpl net.http.NewRequest.impl (httpPredsLit : http.HttpPreds GF))
     (hTrip : probing.tripImpl net.http.Transport.RoundTrip.impl (httpPredsLit : http.HttpPreds GF)
-      probing.readBodies probing.closeBodies probing.upgradeClose)
+      probing.readBodies probing.closeBodies)
     (htime : probing.timeSpec (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
     (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))

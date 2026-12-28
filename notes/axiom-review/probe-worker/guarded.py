@@ -56,7 +56,7 @@ theorem guardTransport [GoGlobalContext] [lctx : GoLocalContext] [go.Semantics]
       letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       probing.literalImpl net.http.NewRequest.impl (httpPredsLit : http.HttpPreds etcdDistGF) ∧
       probing.tripImpl net.http.Transport.RoundTrip.impl (httpPredsLit : http.HttpPreds etcdDistGF)
-        probing.readBodies probing.closeBodies probing.upgradeClose ∧
+        probing.readBodies probing.closeBodies ∧
       probing.timeSpec (hG := hG)) :
     """ + contracts.split("hTransport : ", 1)[1].removesuffix(")\n") + """ := by
   intro L

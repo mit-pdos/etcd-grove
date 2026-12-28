@@ -40,10 +40,10 @@ theorem literalImpl_witness [net.http.Assumptions] :
   imodintro
   itrivial
 
-/-- The shared transport witness always fails the dial. Neither the
-successful reader nor an upgraded connection is observed in this model. -/
-theorem tripImpl_witness [context.Assumptions] (reads closes : Bodies) (upgrade : val) :
-    tripImpl http.rtModel (httpPredsInterp : http.HttpPreds GF) reads closes upgrade := by
+/-- The shared transport witness always fails the dial. No successful
+response is observed in this model. -/
+theorem tripImpl_witness [context.Assumptions] (reads closes : Bodies) :
+    tripImpl http.rtModel (httpPredsInterp : http.HttpPreds GF) reads closes := by
   intro tr r host P _ _
   iintro %Φ !> - HΦ
   unfold http.rtModel http.failedRespV

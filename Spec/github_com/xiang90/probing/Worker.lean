@@ -30,9 +30,8 @@ abbrev probing.getProbe.spec : Prop :=
         http.reqOwn r (http.getReq (s.drop 7) go!"/raft/probing") ∗ http.reqStream r (.fixed []) ∗
         http.reqCtx r _root_.Perennial.context.backgroundCtxVal }}
 
-/-- A 101 response can carry a readWriteCloserBody, outside the registered
-protocol’s regular HTTP reader types. Only a 200 needs a fresh reader.
-The non-200 arm gives a Close triple together with one copy of its precondition. -/
+/-- The worker closes the body once. Only a 200 needs a fresh reader.
+For any other status the worker can spend a single Close permission. -/
 def probing.probeBody (fresh : GoInterface → IProp GF) (code : w64) (rd : GoInterfaceOk) : IProp GF :=
   if code = W64 200 then iprop(http.respCloser (.ok rd) ∗ fresh (.ok rd))
   else iprop(∃ P : IProp GF, P ∗ {{ P }} (App (Val #(methods rd.ty go!"Close" rd.v)) (Val #()))

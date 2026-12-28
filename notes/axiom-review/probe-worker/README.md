@@ -61,6 +61,13 @@ method pin. These checks only use Lean's three standard axioms. No
 witness is installed as a method. The three method contracts remain
 premises of the registration and distributed proofs.
 
+Since the selected address is registered and dialed directly, the
+transport contract can use the ordinary HTTP response body types.
+This revision restores `Code/net/http`, `GeneratedProof/net/http`,
+`Code/net/http.toml` and `TrustedCode/net/http.lean` to `244a2f5791a`.
+The trust comparison at the end describes the older review at
+`3c72df12348`. Its counts need to be recomputed for production.
+
 ## Checking the server links
 
 `server_link.py` prints a scratch Lean module using the generated server
@@ -102,12 +109,14 @@ registered-address contract is unchanged. The theorem
 
 The response exposes only StatusCode, Status and Body. A non-200 response
 provides one copy of an existential precondition and a Close triple that
-consumes it. The [101 test](upgrade.md) checks this case. Goose translates
-the wrapper and both promoted Close methods. The only hand-written change
-in TrustedCode is a type import for the pointer to bufio.Reader. This avoids
-adding bufio to the modeled initialization sequence. The generated pointer
-method loads the embedded interface and dispatches Close. The proposed
-RoundTrip premise pays for that call on the returned connection.
+consumes it. The [101 test](upgrade.md) shows why a plain URL would
+have been insufficient. The current precondition supplies
+`httpProtoAtP`. The same argument as `http.cliBodyTyOk` applies
+(`Proof/net/http/Boundary.lean`). The registered server cannot return
+an Upgrade response. The worker calls RoundTrip directly, so the
+`Client` timeout wrapper is also absent. The proposed contract limits the
+body types to `noBody`, `*body`, `*bodyEOFSignal` and `*gzipReader`.
+No new Go type, method or import is needed in net/http.
 
 For 200 the transport supplies a closer and a fresh reader whose state is
 private to the decoder. Each read can use all of the destination as scratch
@@ -423,7 +432,7 @@ the literal GET, RoundTrip and time parsing contracts for each process.
 premises are outside the printed axiom lists. The responder still uses
 `probing.NewHandler.implOk`.
 
-### Trust comparison
+### Trust comparison on the previous review at `3c72df12348`
 
 To compare the proof dependencies, supply the printed directory and a
 built checkout of `244a2f5791a` with the two baseline modules from the
