@@ -14,14 +14,11 @@ open Iris Iris.BI go_etcd_io.raft.v3
 
 variable [GooseExts]
 
-/-- The non-joint configuration with voters V and learners L. -/
-def Membership.withLearners (V L : GSet w64) : Membership := ⟨V, ∅, L, ∅, false⟩
-
 private theorem apply_single {V L V' L' : GSet w64} (m : ConfChangeM)
     (hs : simpleM [⟨m.type, m.nodeId⟩] (cfgState V L) = some (cfgState V' L'))
     (hb : GMap.size (V' ∪ L' : GSet w64) < 2 ^ 62) :
-    Membership.applyChange (.v1 m) (.withLearners V L) = some (.withLearners V' L') := by
-  have hst : ApiImpl.stOf (.withLearners V L) = cfgState V L := cfgStateC_simple V L
+    Membership.applyChange (.v1 m) ⟨V, ∅, L, ∅, false⟩ = some ⟨V', ∅, L', ∅, false⟩ := by
+  have hst : ApiImpl.stOf ⟨V, ∅, L, ∅, false⟩ = cfgState V L := cfgStateC_simple V L
   have hi : (cfgState V' L').cfg.ids = V' ∪ L' := by
     change (CfgM.simple V' L').voters ∪ L' = _
     rw [CfgM.voters_simple]
@@ -73,10 +70,10 @@ variable {V L : GSet w64}
 
 /-- Facts supplied by the current configuration, including Raft's bound on all
 tracked progress records, not just the voters. -/
-theorem Membership.withLearners_facts (hv : (Membership.withLearners V L).Valid) :
+theorem Membership.withLearners_facts (hv : Membership.Valid ⟨V, ∅, L, ∅, false⟩) :
     V ≠ ∅ ∧ (∀ k, k ∈ L → k ∉ V) ∧ GMap.size (V ∪ L : GSet w64) < 2 ^ 62 := by
   unfold Membership.Valid ApiImpl.memValid at hv
-  have hst : ApiImpl.stOf (.withLearners V L) = cfgState V L := cfgStateC_simple V L
+  have hst : ApiImpl.stOf ⟨V, ∅, L, ∅, false⟩ = cfgState V L := cfgStateC_simple V L
   rw [hst] at hv
   refine ⟨hv.1.2.1, fun k hk => (hv.2.2.2.1 k hk).1, ?_⟩
   have hb := hv.1.2.2
@@ -94,9 +91,9 @@ private theorem mem_of_delete {id k : w64} {W : GSet w64}
 /-- Promotion reuses a tracked ID, so it needs no fresh size bound. -/
 theorem Membership.applyChange_promote (m : ConfChangeM)
     (ht : m.type = W32 0) (hn : m.nodeId ≠ W64 0) (hl : m.nodeId ∈ L)
-    (hv : (Membership.withLearners V L).Valid) :
-    Membership.applyChange (.v1 m) (.withLearners V L) =
-      some (.withLearners (<[m.nodeId := ()]> V) (GMap.delete m.nodeId L)) := by
+    (hv : Membership.Valid ⟨V, ∅, L, ∅, false⟩) :
+    Membership.applyChange (.v1 m) ⟨V, ∅, L, ∅, false⟩ =
+      some ⟨<[m.nodeId := ()]> V, ∅, GMap.delete m.nodeId L, ∅, false⟩ := by
   obtain ⟨_, hd, hb⟩ := Membership.withLearners_facts hv
   apply apply_single
   · rw [ht]; exact simpleM_promote V L m.nodeId hn hl hd
@@ -113,10 +110,10 @@ theorem Membership.applyChange_promote (m : ConfChangeM)
 /-- Adding a learner keeps the voter quorum unchanged. -/
 theorem Membership.applyChange_addLearner (m : ConfChangeM)
     (ht : m.type = W32 3) (hn : m.nodeId ≠ W64 0) (hV : m.nodeId ∉ V)
-    (hv : (Membership.withLearners V L).Valid)
+    (hv : Membership.Valid ⟨V, ∅, L, ∅, false⟩)
     (hb : GMap.size (V ∪ (<[m.nodeId := ()]> L) : GSet w64) < 2 ^ 62) :
-    Membership.applyChange (.v1 m) (.withLearners V L) =
-      some (.withLearners V (<[m.nodeId := ()]> L)) := by
+    Membership.applyChange (.v1 m) ⟨V, ∅, L, ∅, false⟩ =
+      some ⟨V, ∅, <[m.nodeId := ()]> L, ∅, false⟩ := by
   obtain ⟨hne, hd, _⟩ := Membership.withLearners_facts hv
   refine apply_single m ?_ hb
   rw [ht]
@@ -126,9 +123,9 @@ theorem Membership.applyChange_addLearner (m : ConfChangeM)
 theorem Membership.applyChange_removeMember (m : ConfChangeM)
     (ht : m.type = W32 1) (hn : m.nodeId ≠ W64 0)
     (hremain : (GMap.delete m.nodeId V : GSet w64) ≠ ∅)
-    (hv : (Membership.withLearners V L).Valid) :
-    Membership.applyChange (.v1 m) (.withLearners V L) =
-      some (.withLearners (GMap.delete m.nodeId V) (GMap.delete m.nodeId L)) := by
+    (hv : Membership.Valid ⟨V, ∅, L, ∅, false⟩) :
+    Membership.applyChange (.v1 m) ⟨V, ∅, L, ∅, false⟩ =
+      some ⟨GMap.delete m.nodeId V, ∅, GMap.delete m.nodeId L, ∅, false⟩ := by
   obtain ⟨hne, hd, hb⟩ := Membership.withLearners_facts hv
   apply apply_single
   · by_cases hV : m.nodeId ∈ V
@@ -147,8 +144,8 @@ theorem Membership.applyChange_removeMember (m : ConfChangeM)
 including any learners. -/
 theorem Membership.applyChange_keepRoles (m : ConfChangeM)
     (h : m.nodeId = W64 0 ∨ m.type = W32 2)
-    (hv : (Membership.withLearners V L).Valid) :
-    Membership.applyChange (.v1 m) (.withLearners V L) = some (.withLearners V L) := by
+    (hv : Membership.Valid ⟨V, ∅, L, ∅, false⟩) :
+    Membership.applyChange (.v1 m) ⟨V, ∅, L, ∅, false⟩ = some ⟨V, ∅, L, ∅, false⟩ := by
   obtain ⟨hne, hd, hb⟩ := Membership.withLearners_facts hv
   refine apply_single m ?_ hb
   let c : ConfChangeSingleM := ⟨m.type, m.nodeId⟩
