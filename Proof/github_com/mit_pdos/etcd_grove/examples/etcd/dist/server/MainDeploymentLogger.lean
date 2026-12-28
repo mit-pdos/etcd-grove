@@ -47,13 +47,13 @@ theorem MainDeploymentLogger.wp_proof
     (wp_MainLogger : MainLogger.spec (GF := GF) (hG := hG))
     (wp_EtcdMain : EtcdMain.atShare.law (GF := GF) (hG := hG)) :
     MainDeploymentLogger.spec (GF := GF) (hG := hG) := by
-  intro CS π TB RB v d i m lg ps ctxs boot lm g σ0 Hm Hfips Hmux Hbf Hbgo Hrun HLv Hrf Hdbo Hms
+  intro CS π TB RB v d i m lg ps ctxs boot lm g σ0 Hm Hdisc Hfips Hmux Hbf Hbgo Hrun HLv Hrf Hdbo Hms
   wp_start_folded as ⟨#Hzlg, Htok, #Hrepr, #Hvoff, Hown, Hwa, Hshare⟩
   -- `MainDeploymentLogger.wp_proofRunR` at the start's share
   wp_apply (MainDeploymentLogger.wp_proofRunR wp_WellFormed wp_ConfigOf
       iprop(⌜EtcdVerifyOff⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
         ∃ c : ClusterNames, authExpiryCap d.cfg.auth c.γk ∗ memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i)
-      g σ0 v d i m lg Hm Hfips
+      g σ0 v d i m lg Hm Hdisc Hfips
       (fun cv Hd => by
         iintro %Φ ⟨Hpk, Hz, Ht, Hc, Ho, Hv, H⟩ HΦ
         iapply (wp_MainLogger cv lg d i m ps ctxs boot lm Hd Hm Hfips Hmux Hbf Hbgo Hrun HLv Hrf Hdbo Hms) $$ [Hpk Hz Ht Hc Ho Hv H] HΦ

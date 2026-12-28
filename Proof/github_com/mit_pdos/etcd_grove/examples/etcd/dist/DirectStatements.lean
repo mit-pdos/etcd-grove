@@ -1,4 +1,5 @@
-/- Ordinary machines used by the existing boot lemmas, specialized to the direct launch. -/
+/- Ordinary machines used by the existing boot lemmas, specialized to the direct launch of a
+deployment without a discovery service. -/
 module
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelRobustness
 
@@ -16,7 +17,7 @@ attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNet
 def etcd_robust.direct : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    (d : Deployment)
+    (d : Deployment) (Hdisc : d.discovery = [])
     (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Henv : EtcdEnv d)
     (σs σc σn : List state) (g : GlobalState)
@@ -33,7 +34,7 @@ def etcd_robust.direct : Prop :=
 def etcd_robust_nocrash.direct : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    (d : Deployment)
+    (d : Deployment) (Hdisc : d.discovery = [])
     (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Henv : EtcdEnv d)
     (σs σc σn : List state) (g : GlobalState)

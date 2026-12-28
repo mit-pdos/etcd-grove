@@ -3,7 +3,8 @@
 # `etcd/dist/kvremote`: M1, `etcd_kv_safe_nocrash` (`notes/etcd-dist-plan.md` §11.3 step 6, §21)
 
 - `etcd_kv_safe_nocrash_of_full`: the full statement `etcd_robust_nocrash.direct` implies M1's
-  `etcd_kv_safe_nocrash.spec`. This checks that M1 is the full statement with one premise added.
+  `etcd_kv_safe_nocrash.spec`, both at the deployments without a discovery service (the other case is open:
+  `kvremote/DiscoveryCase.lean`). This checks that M1 is the full statement with one premise added.
 - `EtcdKvBootNC`: `EtcdBootNC` (`dist/TopLevelRobustness.lean`) at the deployments of M1's scope.
 - `etcd_kv_safe_nocrash_of_boot`: M1 from `EtcdKvBootNC`, by the same all-stable bridge as
   `etcd_safe_nocrash_of_boot` (`Net.robust_of_distBootILT`). A malformed deployment is handled by
@@ -53,9 +54,9 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 /-- **M1 is the full statement with one more premise**: `etcd_safe_nocrash` implies
 `etcd_kv_safe_nocrash`. The proof applies the full statement to M1's arguments and drops the scope, so it
 fails to compile if the two statements differ in anything but `Hscope`. -/
-theorem etcd_kv_safe_nocrash_of_full (H : etcd_robust_nocrash.direct) : etcd_kv_safe_nocrash.spec := by
-  intro _ _ _ _ _ d _Hscope boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
-  exact H d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+theorem etcd_kv_safe_nocrash_of_full (H : etcd_robust_nocrash.direct) : etcd_kv_safe_nocrash.specWhere (fun d => d.discovery = []) := by
+  intro _ _ _ _ _ d _Hscope Hdisc boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  exact H d Hdisc boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
 
 /-- **The machines' boot WPs, for a well-formed deployment of M1's scope**: `EtcdBootNC` with the scope
 `KvOnly d ∧ d.cfg.auth = false` as one more hypothesis. -/
@@ -75,8 +76,9 @@ def EtcdKvBootNC : Prop :=
 /-- **`etcd_kv_safe_nocrash` from the boot WPs of M1's well-formed deployments** (see the file header):
 `etcd_safe_nocrash_of_boot`'s bridge, with the scope passed to `EtcdKvBootNC` and the malformed case from
 `etcdBootNCBad_holds`. -/
-theorem etcd_kv_safe_nocrash_of_boot (HS : EtcdKvBootNC) (hhost : netutil.GetDefaultHost.law) : etcd_kv_safe_nocrash.spec := by
-  intro _ _ _ _ _ d Hscope boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+theorem etcd_kv_safe_nocrash_of_boot (HS : EtcdKvBootNC) (hhost : netutil.GetDefaultHost.law) :
+    etcd_kv_safe_nocrash.specWhere (fun d => d.discovery = []) := by
+  intro _ _ _ _ _ d Hscope Hdisc boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   refine etcdNetExts_robust_stall ?_
   have HI := etcdNetExts_initP g (machines d σs σc σn)
     (fun m hm => machines_fsInit Hσs.2 Hσc.2 Hσn.2 Hσs.1 hm)
@@ -87,7 +89,7 @@ theorem etcd_kv_safe_nocrash_of_boot (HS : EtcdKvBootNC) (hhost : netutil.GetDef
   by_cases Hd : d.WellFormed
   · exact Net.robust_of_distBootILT (GF := etcdDistGF) d.addrs (machines d σs σc σn) g
       etcdThreads etcdSteps 0 (Nat.zero_le _) HI
-      (fun _ hb => HS d Hd Hscope σs σc σn ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux hb)
+      (fun _ hb => HS d Hd Hscope σs σc σn ⟨boot, Hdisc, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux hb)
       ⟨Hd.addrs.1, Hd.addrs.2, Hnet.1, Hnet.2⟩ hfresh hg hl
   · refine Net.robust_of_distBootILT (GF := etcdDistGF) [] (machines d σs σc σn) g
       etcdThreads etcdSteps 0 (Nat.zero_le _) HI
@@ -107,7 +109,7 @@ from its share `∃ c, memberShareD c .none d (distPs d) (distCtxs d) boot i`, i
 theorem kvMemberBoot (hhost : netutil.GetDefaultHost.law) (hEMnc : server.distEtcdMainNC.law) [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (_Hscope : KvOnly d ∧ d.cfg.auth = false)
+    (d : Deployment) (Hd : d.WellFormed) (Hdisc : d.discovery = []) (_Hscope : KvOnly d ∧ d.cfg.auth = false)
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") (σs : List state)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
@@ -120,7 +122,7 @@ theorem kvMemberBoot (hhost : netutil.GetDefaultHost.law) (hEMnc : server.distEt
   have hl : i < d.members.length := Hσs.1 ▸ hiσ
   have Hst := Hσs.2 (d.members[i], σs[i]) (List.mem_iff_getElem.mpr
     ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
-  exact server.member_boot_none d Hd boot Hbf Henv Hfips Hmux i d.members[i]
+  exact server.member_boot_none d Hd Hdisc boot Hbf Henv Hfips Hmux i d.members[i]
     (List.getElem?_eq_getElem hl) σs[i] Hst (HEnv σs[i] (List.getElem_mem hiσ)) Hbl
     (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, atCtx L⟩)) hhost (fun L => hEMnc L)
 
@@ -145,7 +147,7 @@ theorem kvOnly_shape {d : Deployment} (Hd : d.WellFormed) (hkv : KvOnly d) :
     ∃ (w : Workload) (ns : List GoString), d.workloads = [w] ∧ d.nodes = [ns] ∧ ns.length < 2 ^ 31 ∧
       0 ≤ sint.Z w.ops ∧ (ns.length : Int) * sint.Z w.ops < 2 ^ 60 := by
   have hnl := wellFormed_nodes_length Hd
-  obtain ⟨t, ⟨-, -, -, hws, hnn⟩, hwf⟩ := Hd
+  obtain ⟨⟨t, ⟨-, -, -, hws, hnn⟩, hwf⟩, -⟩ := Hd
   -- `WellFormed`'s conjuncts by their statements, not their positions
   have hcnt : ∀ p ∈ t.workloads.zip t.nodes, p.2.length = p.1.nodeCount := by
     grind [typed.Deployment.WellFormed]
@@ -319,7 +321,7 @@ end shares
   `kvNodePreNs` (`kvNodeBoot`), the store at the namespaced `kvSysNs` (etcd-grove#100; its revision counter allocated after the boot, #101 item 8), built from the members' address facts and its address's `remoteAddr`. -/
 theorem etcdKvBootNC_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : server.distEtcdMainNC.law) : EtcdKvBootNC := by
   intro gctx lctx sem srvA clA d Hd Hscope σs σc σn Hp Hfips Hmux G hb
-  obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
+  obtain ⟨boot, Hdisc, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
   have hsl : (servers d σs).length = d.members.length := by simp [servers, Hσs.1]
   iintro Hs
@@ -347,7 +349,7 @@ theorem etcdKvBootNC_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : server.
       simp only [machines, clients, nodeMachines, List.mapIdx_nil, List.append_nil, servers,
         List.getElem?_mapIdx] at hm
       obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.1 hm
-      exact kvMemberBoot hhost hEMnc d Hd Hscope boot Hbf Henv Hfips Hmux σs Hσs HEnv i σ hσ hbl
+      exact kvMemberBoot hhost hEMnc d Hd Hdisc Hscope boot Hbf Henv Hfips Hmux σs Hσs HEnv i σ hσ hbl
     · simp only [machines, clients, nodeMachines, List.mapIdx_nil, List.append_nil]
       iapply (bigSepL_idx' (fun i => iprop(∃ c : ClusterNames,
         memberShareD (GF := etcdDistGF) c .none d (distPs d) (distCtxs d) boot i)) d.members (servers d σs) hsl.symm)
@@ -411,7 +413,7 @@ theorem etcdKvBootNC_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : server.
         rw [List.getElem?_mapIdx] at hm
         obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.1 hm
         rw [kvShares_member hi]
-        exact kvMemberBoot hhost hEMnc d Hd Hscope boot Hbf Henv Hfips Hmux σs Hσs HEnv i σ hσ hbl
+        exact kvMemberBoot hhost hEMnc d Hd Hdisc Hscope boot Hbf Henv Hfips Hmux σs Hσs HEnv i σ hσ hbl
       · subst hi
         rw [List.getElem?_append_left (by omega), List.getElem?_append_right (by omega),
           hsl, Nat.sub_self] at hm
@@ -458,10 +460,11 @@ theorem etcdKvBootNC_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : server.
         · imodintro
           iexact Ha
 
-/-- **M1: `etcd_kv_safe_nocrash`** (`notes/etcd-dist-plan.md` §11.3, §21). -/
-theorem etcd_kv_safe_nocrash : etcd_kv_safe_nocrash.spec :=
+/-- **M1: `etcd_kv_safe_nocrash`** (`notes/etcd-dist-plan.md` §11.3, §21), from its open case `hdisc`: the deployments with a discovery
+service (`kvremote/DiscoveryCase.lean`). -/
+theorem etcd_kv_safe_nocrash (hdisc : etcd_kv_safe_nocrash.discoveryCase) : etcd_kv_safe_nocrash.spec :=
   -- mainarm (2026-12-28): over both of a member's arms; `netutil.GetDefaultHost.law_holds` from the approved axiom `netutil.GetDefaultHost.implOk`
-  etcd_kv_safe_nocrash_of_hostLaw netutil.GetDefaultHost.law_holds
+  etcd_kv_safe_nocrash_of_hostLaw netutil.GetDefaultHost.law_holds hdisc
 
 end etcd_dist
 end EtcdGrove

@@ -90,7 +90,7 @@ theorem NodeDeployment.wp_proofKv (NP : w64 → GoString → List GoString → I
       simp only [hc0, hcl, and_self, ↓reduceIte]
       wp_apply (wp_load_slice_index s (sint.Z c) ns DFrac.discard a hc0) $$ [] as -
       · iframe #; ipureintro; exact ha
-      wp_apply (hEp v d) as %eps Heps
+      wp_apply (hEp v d) as %eps ⟨Heps, -⟩
       · iframe #
       imod ownSlice_persist _ _ _ $$ Heps with #Heps
       have hk : w.kind = W64 0 := hkv w (List.mem_of_getElem? hw)
@@ -179,7 +179,7 @@ theorem NodeDeployment.wp_proof
       simp only [hc0, hcl, and_self, ↓reduceIte]
       wp_apply (wp_load_slice_index s (sint.Z c) ns DFrac.discard a hc0) $$ [] as -
       · iframe #; ipureintro; exact ha
-      wp_apply (hEp v d) as %eps Heps
+      wp_apply (hEp v d) as %eps ⟨Heps, -⟩
       · iframe #
       imod ownSlice_persist _ _ _ $$ Heps with #Heps
       have hcc : W64 ((sint.nat c : Nat) : Int) = c := by word

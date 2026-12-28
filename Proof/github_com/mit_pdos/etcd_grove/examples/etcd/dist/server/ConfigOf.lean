@@ -8,6 +8,8 @@ fields are `configOf`'s (`Token` and `Cfg` from `deploymentRepr`); `cl` persiste
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.ConfigOf
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment__DiscoveryService
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment__Endpoints
 
 @[expose] public section
 
@@ -34,10 +36,17 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
 
-theorem ConfigOf.wp_proof : ConfigOf.spec (GF := GF) (hG := hG) := by
+theorem ConfigOf.wp_proof
+    (wp_DS : Deployment.DiscoveryService.spec (GF := GF) (hG := hG))
+    (wp_Ep : Deployment.Endpoints.spec (GF := GF) (hG := hG)) :
+    ConfigOf.spec (GF := GF) (hG := hG) := by
   intro v d i m hm hlen64
   unfold typed.maxMembers at hlen64
-  wp_start as Hrepr
+  wp_start as #Hrepr
+  ihave #Pdep : isPkgInit (PROP := IProp GF)
+      pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment $$ []
+  · iPkgInit
+  ihave #Hrepr' := Hrepr
   iunfold deploymentRepr at Hrepr
   icases Hrepr with ⟨#Hmem, %Htok, %Hcfg, -⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hmem
@@ -64,7 +73,7 @@ theorem ConfigOf.wp_proof : ConfigOf.spec (GF := GF) (hG := hG) := by
   wp_for HI
   by_cases hj : j < d.members.length
   · have hc : sint.Z (W64 (j : Int)) < sint.Z v.Members'.len := by word
-    simp only [decide_eq_true hc, eq_self_iff_true, decide_true, ↓reduceIte]
+    simp only [decide_eq_true hc, eq_self_iff_true, _root_.decide_true, ↓reduceIte]
     (try wp_auto)
     have h0 : 0 ≤ sint.Z (W64 (j : Int)) := by word
     simp only [h0, hc, _root_.and_self, ↓reduceIte]
@@ -95,7 +104,7 @@ theorem ConfigOf.wp_proof : ConfigOf.spec (GF := GF) (hG := hG) := by
       simp [peerOf, Member.val]
     ipureintro; omega
   · have hc : ¬ sint.Z (W64 (j : Int)) < sint.Z v.Members'.len := by word
-    simp only [decide_eq_false hc, false_neq_true, decide_false, decide_true, Bool.false_eq_true,
+    simp only [decide_eq_false hc, false_neq_true, decide_false, _root_.decide_true, Bool.false_eq_true,
       ↓reduceIte]
     have hjl : j = d.members.length := by omega
     subst hjl
@@ -111,14 +120,25 @@ theorem ConfigOf.wp_proof : ConfigOf.spec (GF := GF) (hG := hG) := by
       (Member.val m) hi0) $$ [] as -
     · iframe #; ipureintro; rw [hsi]; exact hx
     (try wp_auto)
+    -- the discovery service's client addresses
+    wp_apply (wp_DS v d) $$ [] as %v' #Hv'
+    · iframe #
+    (try wp_auto)
+    iapply wp_fupd
+    wp_apply (wp_Ep v' d.discoveryService) $$ [] as %deps ⟨Hdeps, %Hdnil⟩
+    · iframe #
+    imod ownSlice_persist _ _ _ $$ Hdeps with #Hdeps
+    imodintro
     iapply HΦ
-    iunfold configRepr
+    iunfold configReprAt
     iexists m
     isplitr
     · ipureintro
-      refine ⟨hm, ?_⟩
+      refine ⟨hm, ?_, Hdnil⟩
       simp [configOf, Member.val, ServerCfg.val, Htok, Hcfg]
-    iexact Hcls
+    isplitr
+    · iexact Hcls
+    iexact Hdeps
 
 end proof
 

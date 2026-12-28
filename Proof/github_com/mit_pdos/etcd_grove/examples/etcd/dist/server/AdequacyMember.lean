@@ -90,7 +90,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed)
+    (d : Deployment) (Hd : d.WellFormed) (Hdisc : d.discovery = [])
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (lm : lease.Mode) (Hlm : lm ≠ .mono)
@@ -162,7 +162,8 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   iintro %v #Hrepr
   -- `MainDeployment(d, i)`, every callee plugged in
   wp_apply (MainDeployment.wp_proof zap.NewNop.wp_proof
-      (MainDeploymentLogger.wp_proof wp_WellFormed ConfigOf.wp_proof
+      (MainDeploymentLogger.wp_proof wp_WellFormed
+        (ConfigOf.wp_proof Deployment.DiscoveryService.wp_proof Deployment.Endpoints.wp_proof)
         (MainLogger.wp_proof srvWithRoot_linked (proxyEnvSet.wp_proof os.Getenv.wp_linked) inCluster.wp_proof
           (serverConfig.wp_proof (server.featureGate.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate featuregate.featureGate.OverrideDefault.wp_proof))
           (fun on => NewServer_dist.wp_proof wp_NewServerGAtA on) (EtcdServer.wp_StartPool (hCL hG.goose_localGS).2)
@@ -176,7 +177,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           mvcc.api.mvccApi_names_nonempty_law_holds config.ServerConfig.wp_WALDir
           EtcdServer.CorruptionChecker.wp_proof existBefore.fresh_law_holds (hCL hG.goose_localGS))
         (wp_EtcdMain ⟨fl, lc, nh, gs, th, cr⟩))
-      v d i m (distPs d) (distCtxs d) boot lm server.getIsPkgInit ∅ hm Hfips Hmux Hbf (BootGoD.of_wf Hd) Hrun HLv
+      v d i m (distPs d) (distCtxs d) boot lm server.getIsPkgInit ∅ hm Hdisc Hfips Hmux Hbf (BootGoD.of_wf Hd) Hrun HLv
       Henv.repliesFit Henv.disk inferInstance)
     $$ [Htok Hwa Hshare Hown]
   · iframe; iframe #
@@ -190,7 +191,7 @@ theorem member_boot_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed)
+    (d : Deployment) (Hd : d.WellFormed) (Hdisc : d.discovery = [])
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (i : Nat) (m : Member) (hm : d.members[i]? = some m) (σ : state) (Hσ : ServerStart m σ)
@@ -204,7 +205,7 @@ theorem member_boot_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d i) σ
       (iprop(∃ c : ClusterNames, memberShareD (GF := etcdDistGF) c .none d (distPs d) (distCtxs d) boot i)) := by
   intro hG hGG hL hlo hrb hT
-  refine .trans ?_ (member_boot_dist d Hd boot Hbf Henv Hfips Hmux .none (by decide)
+  refine .trans ?_ (member_boot_dist d Hd Hdisc boot Hbf Henv Hfips Hmux .none (by decide)
     i m hm σ Hσ HEnv Hbl hCL hhost wp_EtcdMain hG hGG hL hlo hrb hT)
   iintro ⟨%c, Hshare⟩
   iunfold memberShareD at Hshare

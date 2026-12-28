@@ -93,7 +93,7 @@ theorem etcdBootNCOffAuth_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : se
     EtcdBootNCAt (fun d => (d.cfg.auth = false ∧ d.NoMaint) ∨ d.workloads.map (·.kind) = [W64 5] ∨
       d.workloads.map (·.kind) = [W64 6] ∨ d.workloads.map (·.kind) = [W64 12]) := by
   intro gctx lctx sem srvA clA d Hd HP σs σc σn Hp Hfips Hmux G hb
-  obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
+  obtain ⟨boot, Hdisc, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
   have hsl : (servers d σs).length = d.members.length := by simp [servers, Hσs.1]
   have hcl : (clients d σc).length = d.workloads.length := by simp [clients, Hσc.1]
@@ -126,7 +126,7 @@ theorem etcdBootNCOffAuth_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : se
       obtain ⟨hiσ, rfl⟩ := List.getElem?_eq_some_iff.1 hσ
       have Hst := Hσs.2 (d.members[i], σs[i]) (List.mem_iff_getElem.mpr
         ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
-      exact server.member_boot_dist d Hd boot Hbf Henv Hfips Hmux (lmOf d) (lmOf_ne_mono d)
+      exact server.member_boot_dist d Hd Hdisc boot Hbf Henv Hfips Hmux (lmOf d) (lmOf_ne_mono d)
         i d.members[i] (List.getElem?_eq_getElem hi) σs[i] Hst
         (HEnv σs[i] (List.getElem_mem hiσ)) hbl
         -- (#99 gate (C)) the #99 premises, proved
@@ -207,7 +207,7 @@ WP by `server.member_boot_dist` at `.none`, whose lease premises are vacuous the
 theorem etcdMembersBootNC_none (hhost : netutil.GetDefaultHost.law) (hEMnc : server.distEtcdMainNC.law) [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
+    (d : Deployment) (Hd : d.WellFormed) (Hdisc : d.discovery = []) (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (σs : List state) (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (Hbinlog : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
@@ -240,7 +240,7 @@ theorem etcdMembersBootNC_none (hhost : netutil.GetDefaultHost.law) (hEMnc : ser
     have hi : i < d.members.length := Hσs.1 ▸ hiσ
     have Hst := Hσs.2 (d.members[i], σs[i]) (List.mem_iff_getElem.mpr
       ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
-    exact server.member_boot_none d Hd boot Hbf Henv Hfips Hmux
+    exact server.member_boot_none d Hd Hdisc boot Hbf Henv Hfips Hmux
       i d.members[i] (List.getElem?_eq_getElem hi) σs[i] Hst (HEnv σs[i] (List.getElem_mem hiσ))
       (Hbinlog σs[i] (List.getElem_mem hiσ)) (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, atCtx L⟩)) hhost (fun L => hEMnc L)
   · iapply (cls_bigSepL_idx (fun i => iprop(∃ c : ClusterNames,

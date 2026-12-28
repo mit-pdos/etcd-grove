@@ -49,6 +49,8 @@ abbrev MainDeploymentLogger.spec : Prop :=
     (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry) (lm : lease.Mode)
     (g : GoString → IProp GF) (σ0 : GMap GoString Bool),
   d.members[i]? = some m →
+  -- the members are given their cluster (`--initial-cluster`), not a discovery service; the other case is not specified yet
+  d.discovery = [] →
   crypto.fips140.GodebugFips140Off →
   -- the launch's `httpmuxgo121` GODEBUG setting not `1` (#85 S4, 7436961410; `NewPeerHandler_dist`'s mux)
   net.http.godebugHttpmuxgo121 ≠ go!"1" →

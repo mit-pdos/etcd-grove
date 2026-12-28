@@ -40,7 +40,7 @@ theorem EtcdMain.wp_proof (Q : IProp GF) (c : server.Config) (ps : List server.P
     (wp_Args : Args.spec (GF := GF) (hG := hG))
     (hMain : mainRuns (hG := hG) Q c ps) :
     EtcdMain.spec (GF := GF) (hG := hG) Q c ps := by
-  intro _ _ _ hcorrupt hret
+  intro _ _ _ hcorrupt hret hdisc
   have hP := @wp_proxyEnvSet ‹_› ‹_› ‹_›
   have hE := @wp_etcdEnvSet ‹_› ‹_› ‹_›
   have hN := @wp_notifySocketSet ‹_› ‹_› ‹_›
@@ -68,8 +68,11 @@ theorem EtcdMain.wp_proof (Q : IProp GF) (c : server.Config) (ps : List server.P
   | false => wp_auto; iapply HΦ; itrivial
   | true =>
   wp_auto
-  wp_apply wp_Args c ps hcorrupt hret $$ [] as %sl Hsl
+  wp_apply wp_Args c ps [] hcorrupt hret (by decide) $$ [] as %sl Hsl
   · iframe #
+    rw [hdisc]
+    iapply ownSlice_nil
+  rw [argTextsD_none]
   imod ownSlice_persist $$ Hsl with #Hsl
   simp only [Bool.false_eq_true, ↓reduceIte]
   wp_apply hMain sl $$ [Hproxy Henv Hns HQ] as %v Hf

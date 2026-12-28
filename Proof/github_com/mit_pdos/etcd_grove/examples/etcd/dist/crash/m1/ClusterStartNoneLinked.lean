@@ -34,7 +34,7 @@ which its first start establishes. Over the server's assumptions only (no client
 on the machines of a deployment that uses it): the off-mode `Serve` is `Stage1.hServe`'s proof, which needs no more. -/
 theorem clusterStartDCC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
+    (d : Deployment) (Hd : d.WellFormed) (Hdisc : d.discovery = []) (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
     -- (#99 boot9) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds` (the landing gate)
@@ -71,7 +71,7 @@ theorem clusterStartDCC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go
       (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
       (Serve_dist.kvNRim_law_of (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)))
     · exact Serve_dist.specAtOn_live (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) .none
-  have hcs := clusterStartDCC_R_lx (wt := false) (lm := .none) d Hd (Or.inl rfl) boot Hbf Henv Hfips Hmux Hrb
+  have hcs := clusterStartDCC_R_lx (wt := false) (lm := .none) d Hd Hdisc (Or.inl rfl) boot Hbf Henv Hfips Hmux Hrb
     (fun c i => Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i))
     (fun c i hcret hprefix hs => by
       let a := Skel.Stage1.inputs Skel.Stage1.seamsX π boot c d i

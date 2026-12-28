@@ -62,12 +62,12 @@ list's orchestrators and client machines), or, past the members, an orchestrator
 theorem machines_split [GoGlobalContext] [GoSemanticsFunctions] {d : Deployment}
     {σs σo σn σc σn' : List state} {i : Nat} {m : Expr × state}
     (h : (machines d σs σo σn)[i]? = some m) :
-    (i < σs.length ∧ (etcd_dist.machines d.cluster σs σc σn')[i]? = some m) ∨
+    (i < σs.length ∧ (etcd_dist.machines d.cluster.withoutDiscovery σs σc σn')[i]? = some m) ∨
       (¬ i < σs.length ∧ ((∃ j σ, m = (orchProg d j, σ)) ∨ (∃ n σ, m = (nodeProg d n, σ)))) := by
   by_cases hi : i < σs.length
   · left
     refine ⟨hi, ?_⟩
-    have hl : i < (σs.mapIdx fun i σ => (etcd_dist.serverProg d.cluster i, σ)).length := by simpa using hi
+    have hl : i < (σs.mapIdx fun i σ => (etcd_dist.serverProg d.cluster.withoutDiscovery i, σ)).length := by simpa using hi
     simp only [machines, etcd_dist.machines, etcd_dist.servers, serverProg, List.append_assoc] at h ⊢
     rw [List.getElem?_append_left hl] at h
     rw [List.getElem?_append_left hl]
@@ -251,12 +251,13 @@ theorem k8sBootNCBad_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : etcd_di
     rintro m hbl (⟨j, σ, rfl⟩ | ⟨n, σ, rfl⟩)
     · exact orchBootBad d Hd Hfips j σ hbl
     · exact nodeBootBad d Hd Hfips n σ hbl
-  by_cases Hc : d.cluster.WellFormed
-  · have hba : badAddrs d = d.cluster.addrs := by simp [badAddrs, Hc]
+  by_cases Hc : d.cluster.withoutDiscovery.WellFormed
+  · have hba : badAddrs d = d.cluster.withoutDiscovery.addrs := by simp only [badAddrs, Hc, ite_true]; rfl
     rw [hba]
-    have HE := etcd_dist.etcdMembersBootNC_none_of hhost hEMnc d.cluster Hc boot Hbf Henv σs Hσs HEnv
+    have HE := etcd_dist.etcdMembersBootNC_none_of hhost hEMnc d.cluster.withoutDiscovery Hc rfl boot Hbf
+      Henv.withoutDiscovery σs Hσs HEnv
       (fun σ hσ => Hbinlog σ (List.mem_append_left _ (List.mem_append_left _ hσ))) Hfips Hmux hb
-    have e2 : machines d σs σo σn = etcd_dist.servers d.cluster σs ++
+    have e2 : machines d σs σo σn = etcd_dist.servers d.cluster.withoutDiscovery σs ++
         (σo.mapIdx (fun j σ => (orchProg d j, σ)) ++ σn.mapIdx (fun n σ => (nodeProg d n, σ))) := by
       simp only [machines, etcd_dist.servers, serverProg, List.append_assoc]
     have Hsh := shares_prefix (PROP := IProp etcd_dist.etcdDistGF) (A := Expr × state)
@@ -270,7 +271,7 @@ theorem k8sBootNCBad_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : etcd_di
       have hbl := Hbinlog m.2 (machines_env (List.mem_of_getElem? hm))
       rcases machines_split (σc := []) (σn' := []) hm with ⟨hi, hm'⟩ | ⟨hi, hk⟩
       · simp only [hi, ite_true]
-        have hl : i < (etcd_dist.servers d.cluster σs).length := by simpa [etcd_dist.servers] using hi
+        have hl : i < (etcd_dist.servers d.cluster.withoutDiscovery σs).length := by simpa [etcd_dist.servers] using hi
         simp only [etcd_dist.machines, List.append_assoc] at hm'
         rw [List.getElem?_append_left hl] at hm'
         exact HPs i m hm'
@@ -290,7 +291,7 @@ theorem k8sBootNCBad_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : etcd_di
       intro i m hm
       have hbl := Hbinlog m.2 (machines_env (List.mem_of_getElem? hm))
       rcases machines_split (σc := []) (σn' := []) hm with ⟨_, hm'⟩ | ⟨_, hk⟩
-      · exact etcd_dist.etcdBootNCBad_holds hhost d.cluster Hc σs [] [] Hfips
+      · exact etcd_dist.etcdBootNCBad_holds hhost d.cluster.withoutDiscovery Hc σs [] [] Hfips
           (fun σ hσ => Hbinlog σ (List.mem_append_left _ (List.mem_append_left _ (by simpa using hσ)))) hb i m hm'
       · exact Hk m hbl hk
     · iapply bigSepL_true

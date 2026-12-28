@@ -246,8 +246,8 @@ theorem forall₂_map_self {α β : Type} (l : List α) (f : α → β) (R : β 
   | cons a l ih =>
     exact .cons (h a (by simp)) (ih fun x hx => h x (by simp [hx]))
 
-/-- **Soundness of Go's check**: a deployment that passes it is well formed. -/
-theorem goWellFormed_sound (d : Deployment) (h : goWellFormed d) : d.WellFormed := by
+/-- **Soundness of Go's check of one cluster** (`clusterWellFormed`): a deployment that passes it is well formed. -/
+theorem goWellFormed_sound (d : Deployment) (h : goWellFormed d) : d.ClusterWellFormed := by
   obtain ⟨hmem, hnames, hnameOk, hkinds, hnl, haddrOk, haddrNd, hnodes, hids, htok, hsc, hcu, hret, hcp,
     hcq, hcompat, hauth, hcompact, hneed, hsz⟩ := h
   obtain ⟨hcE, hcS⟩ := typedCfg_encodes d.cfg hsc hcu hret hcp hcq

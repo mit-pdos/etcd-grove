@@ -147,7 +147,7 @@ theorem configOf_argsOk {d : Deployment} (Hd : d.WellFormed) {m : Member} (hm : 
     cfgArgsOk (memberArgCfg (configOf d m cl)) ∧ 0 ≤ sint.Z d.cfg.retention := by
   obtain ⟨hp, hc⟩ := Hd.peerAddrs.2 m hm
   have hck := Hd.checkPeriods
-  obtain ⟨t, he, hw⟩ := Hd
+  obtain ⟨⟨t, he, hw⟩, -⟩ := Hd
   have henc := he.2.2.1.1
   have hsup : t.cfg.Supported := hw.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hcomp := hsup.1
@@ -195,7 +195,7 @@ theorem memberArgs_startMore [GoGlobalContext] {d : Deployment} (Hd : d.WellForm
     obtain ⟨m', hm', rfl⟩ := List.mem_map.1 hp
     obtain ⟨h1, h2⟩ := nameOk_plain (hnames m' hm')
     refine ⟨h1, h2, addrOk_plainPeerURL (hpa m' hm').1, hnl m' hm', ?_⟩
-    obtain ⟨t, het, hw⟩ := Hd
+    obtain ⟨⟨t, het, hw⟩, -⟩ := Hd
     have e := typed.Deployment.addrs_encodes het
     have hlen : ∀ a ∈ t.addrs, a.length ≤ typed.maxLen := hw.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
     have h3 := hlen m'.peer (by rw [e]; exact List.mem_append_left _ (List.mem_flatMap.2 ⟨m', hm', by simp⟩))

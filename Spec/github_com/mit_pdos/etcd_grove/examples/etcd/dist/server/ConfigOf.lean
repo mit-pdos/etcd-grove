@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
 `server.ConfigOf(d, i)` (`examples/etcd/dist/server`): member `i`'s configuration of the deployment held by the
-Go value `v` (`deploymentRepr`): `configRepr` (`MemberDefs.lean`), its initial cluster a fresh slice of every
+Go value `v` (`deploymentRepr`): `configReprAt` (`MemberDefs.lean`), its initial cluster a fresh slice of every
 member's entry, read-only. At most `typed.maxMembers` members (`WellFormed`'s bound; `append` needs fewer than `2 ^ 63`).
 -/
 module
@@ -31,11 +31,12 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server
 abbrev ConfigOf.spec : Prop :=
   ∀ (v : deployment.Deployment) (d : Deployment) (i : Nat) (m : Member),
   d.members[i]? = some m → d.members.length ≤ typed.maxMembers →
-  {{ deploymentRepr (GF := GF) v d }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
+      deploymentRepr (GF := GF) v d }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.ConfigOf)) (Val #v))
       (Val #(W64 i)))
   {{ (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config), RET #cv;
-      configRepr (GF := GF) cv d i }}
+      configReprAt (GF := GF) cv d i }}
 
 end spec
 

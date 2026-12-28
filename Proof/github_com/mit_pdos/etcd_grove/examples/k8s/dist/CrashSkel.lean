@@ -53,7 +53,7 @@ generation's `Pc i L` from the file start resources and the empty package state.
 def ClusterStartNoneLaw : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
-    (d : etcd_dist.Deployment) (_Hd : d.WellFormed) (boot : List LogEntry) (_Hbf : etcd_dist.BootFacts d boot)
+    (d : etcd_dist.Deployment) (_Hd : d.WellFormed) (_Hdisc : d.discovery = []) (boot : List LogEntry) (_Hbf : etcd_dist.BootFacts d boot)
     (_Henv : etcd_dist.EtcdEnv d)
     (_Hfips : crypto.fips140.GodebugFips140Off) (_Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] [π : NetProtoGS]

@@ -33,7 +33,7 @@ so they do not enable authentication. -/
 theorem etcd_robust_clientList [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed)
+    (d : Deployment) (Hd : d.WellFormed) (Hdisc : d.discovery = [])
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (xs : List (MixedClient × state)) (hu : (mixedPrefixes xs).Nodup)
     (hn : ∀ n σ, (MixedClient.durable n, σ) ∈ xs → 0 ≤ sint.Z n)
@@ -66,7 +66,7 @@ theorem etcd_robust_clientList [GoGlobalContext] [lctx : GoLocalContext] [sem : 
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, -⟩
   have hcs := clusterStartDCC_maint (lm := .none) d d.directPlan
-    (Deployment.directPlan_wf Hd) rfl (Or.inl rfl) boot Hbf Henv.directPlan Hfips Hmux hb noFloor (fun L => Skel.distCorruptLinks_law_holds L) hhost hEM
+    (Deployment.directPlan_wf Hd) Hdisc rfl (Or.inl rfl) boot Hbf Henv.directPlan Hfips Hmux hb noFloor (fun L => Skel.distCorruptLinks_law_holds L) hhost hEM
   rw [Deployment.directPlan_input] at hcs
   simp only [show d.directPlan.members = d.members from rfl, show cmsD d.directPlan = cmsD d from rfl,
     show d.directPlan.cfg.auth = false from rfl, Bool.false_eq_true, ↓reduceIte] at hcs
@@ -127,7 +127,7 @@ theorem etcd_robust_clientList [GoGlobalContext] [lctx : GoLocalContext] [sem : 
 theorem etcd_robust_mixed [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed)
+    (d : Deployment) (Hd : d.WellFormed) (Hdisc : d.discovery = [])
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (loops rounds n : w64) (hn : 0 ≤ sint.Z n)
     (σs : List state) (σm σp σd : state) (g : GlobalState)
@@ -142,7 +142,7 @@ theorem etcd_robust_mixed [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     @RobustWithAssumption _ etcdNetExtsReal _ lctx (@etcdEnvAssumption _ etcdNetExtsReal _ _)
       (servers d σs) (mixedClients d loops rounds n σm σp σd) g
       etcdThreads etcdSteps := by
-  refine etcd_robust_clientList d Hd boot Hbf Henv
+  refine etcd_robust_clientList d Hd Hdisc boot Hbf Henv
     [(.maint loops rounds, σm), (.putget, σp), (.durable n, σd)] ?_ ?_ σs g Hσs Hσc HEnv Hbinlog Hfips Hmux hhost hEM
   · change [etcd_dist_client.putgetPfx, etcd_dist_client.durablePfx].Nodup; decide
   intro n' σ h

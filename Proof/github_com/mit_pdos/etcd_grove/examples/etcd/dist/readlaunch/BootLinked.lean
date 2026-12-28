@@ -33,7 +33,7 @@ theorem bootWithReadProxy [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false)
+    (d : Deployment) (Hd : d.WellFormed) (Hdisc : d.discovery = []) (ha : d.cfg.auth = false)
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
     (p : GoString) (count : Nat) (hplain : plainEndpoint p)
     (σp : state) (Hbp : (extLocal Fs.fsExt σp.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
@@ -58,7 +58,7 @@ theorem bootWithReadProxy [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ readlaunch.stable d p count σc σn σp, Ps j := by
   intro G hb
-  obtain ⟨boot, Hbf, Henv, _, _, _, _, Hbl⟩ := id Hp
+  obtain ⟨boot, Hdisc, Hbf, Henv, _, _, _, _, Hbl⟩ := id Hp
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
   have hV := etcd_putget_dist.wenv_nonempty (GF := etcdDistGF) mvcc.api.mvccApi_names_nonempty_law_holds
   iintro Hall
@@ -67,7 +67,7 @@ theorem bootWithReadProxy [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   imod kvFloorsFresh_alloc (GF := etcdDistGF) d.ids Hd.idsNodup.1 with ⟨%kf, %hkf, Hkf⟩
-  imod (clusterStartDCC_maint d d Hd ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb kf (fun L => Skel.distCorruptLinks_law_holds L) hhost hEM)
+  imod (clusterStartDCC_maint d d Hd Hdisc ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb kf (fun L => Skel.distCorruptLinks_law_holds L) hhost hEM)
     $$ Hreg [Hkf] Hm with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, Hdar, #Hcs, #Hsl, %Hwp, Hfirst⟩
   · iapply kvFloorsFresh_idx d.members d.ids (by simp [Deployment.ids]) kf
     iexact Hkf

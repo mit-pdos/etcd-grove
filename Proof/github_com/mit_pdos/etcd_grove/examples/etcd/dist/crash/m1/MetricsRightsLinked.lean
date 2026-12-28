@@ -91,7 +91,7 @@ theorem Stage1.wrapperInit_metricsRights (L : GooseLocalGS etcdDistGF)
   imodintro
   ihave HL := (regsFree_regResL (GF := etcdDistGF) _) $$ Hregs
   ihave Hown := (ownInitResL_of_empty (pkgInitOff [pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server,
-    pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc] (tbl γreg)) _) $$ [$Hgs $HL]
+    pkg_id.go_etcd_io.etcd.server.v3.embed, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc] (tbl γreg)) _) $$ [$Hgs $HL]
   wp_apply (initResL_sub_off _ (tbl γreg) (regResL (GF := etcdDistGF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs) (regResL (GF := etcdDistGF) server.regQs)
     (List.Sublist.map _ Stage1.serverRegQs_sub) _ _
     (server.wp_initialize'_first hfips hbinlog hhost (tbl γreg) (hsrv γreg))) $$ Hown as ⟨Hown, #Hsrv, #Hp⟩

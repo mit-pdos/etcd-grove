@@ -63,7 +63,7 @@ theorem MainDeployment.wp_proof (cO : List GoString → IProp GF)
     · irevert Hsh
       simp only [orchShareK, ↓reduceIte]
       iintro Hsh
-      wp_apply (hEp v.Cluster' d.cluster) as %eps Heps
+      wp_apply (hEp v.Cluster' d.cluster) as %eps ⟨Heps, -⟩
       · iframe #
       imod ownSlice_persist _ _ _ $$ Heps with #Heps
       rw [Hsw]
@@ -77,7 +77,7 @@ theorem MainDeployment.wp_proof (cO : List GoString → IProp GF)
     · irevert Hsh
       simp only [orchShareK, w1_ne_w0, ↓reduceIte]
       iintro Hsh
-      wp_apply (hEp v.Cluster' d.cluster) as %eps Heps
+      wp_apply (hEp v.Cluster' d.cluster) as %eps ⟨Heps, -⟩
       · iframe #
       imod ownSlice_persist _ _ _ $$ Heps with #Heps
       rw [Hcw]

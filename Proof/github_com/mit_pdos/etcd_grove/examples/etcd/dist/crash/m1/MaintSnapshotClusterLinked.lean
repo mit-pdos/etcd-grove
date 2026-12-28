@@ -47,7 +47,7 @@ registers the service for the proof of Save, with no freshness
 guarantee relative to the last write. -/
 theorem clusterStartDCC_maint_snapshot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
-    (input d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false)
+    (input d : Deployment) (Hd : d.WellFormed) (Hdisc : d.discovery = []) (ha : d.cfg.auth = false)
     (id : w64) (hid : d.ids = [id])
     {lm : lease.Mode} (hlx : leaseModeOk d lm) (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
@@ -84,7 +84,7 @@ theorem clusterStartDCC_maint_snapshot [GoGlobalContext] [lctx : GoLocalContext]
           ⌜ServerStart m σ⌝ -∗
           Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
           ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L)) := by
-  have hcs := clusterStartDCC_R_lx_at_input (wt := false) input d Hd hlx boot Hbf Henv Hfips Hmux Hrb
+  have hcs := clusterStartDCC_R_lx_at_input (wt := false) input d Hd Hdisc hlx boot Hbf Henv Hfips Hmux Hrb
     (fun c i => Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i))
     kf (withHealth d kf (fun c a mid => snapshotAddrAt (G := G) kf c a mid digest))
     (snapshot_addrsSet d Hd.idsNodup.1 kf digest)

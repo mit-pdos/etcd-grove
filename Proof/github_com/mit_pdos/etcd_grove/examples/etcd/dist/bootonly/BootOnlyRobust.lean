@@ -33,11 +33,13 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.fea
 public import Proof.go_etcd_io.etcd.pkg.v3.netutil.HostLaw
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__OverrideDefault
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.TopLevelRobustness
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.DiscoveryCase
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.bootOnlyClass
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotRealize
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NetExtsCrash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.EnvTransfer
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.ServerConfigPlain
 
 @[expose] public section
 
@@ -69,7 +71,7 @@ theorem MainBootOnly.wp_proofR [GoGlobalContext] [lctx : GoLocalContext] [sem : 
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [etcdstart_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (d : Deployment) (Hd : d.WellFormed) (Hdisc : d.discovery = []) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (env : GoString → GoString)
     (HEnv : env go!"ETCD_VERIFY" = go!"") (Hbl : env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfips : crypto.fips140.GodebugFips140Off)
@@ -177,7 +179,7 @@ theorem MainBootOnly.wp_proofR [GoGlobalContext] [lctx : GoLocalContext] [sem : 
       ihave #Hrepr' : deploymentRepr (GF := etcdDistGF) v d $$ []
       · iexact Hrepr
       iunfold deploymentRepr at Hrepr
-      icases Hrepr with ⟨#Hmem, %Htok', %Hcfg0, #Hwl, %ss, #Hnd, #Hns⟩
+      icases Hrepr with ⟨#Hmem, %Htok', %Hcfg0, #Hwl, %ss, #Hnd, #Hns, -⟩
       ihave %Hsl := ownSlice_len $$ Hmem
       have hsl := Hsl.1
       rw [List.length_map] at hsl
@@ -199,8 +201,9 @@ theorem MainBootOnly.wp_proofR [GoGlobalContext] [lctx : GoLocalContext] [sem : 
       · exfalso; word
       · exfalso; word
       -- `c := ConfigOf(d, i)`
-      wp_apply (etcd_dist.server.ConfigOf.wp_proof v d i m hm hlen64) $$ [] as %cv #Hcfg
+      wp_apply (etcd_dist.server.ConfigOf.wp_proof Deployment.DiscoveryService.wp_proof Deployment.Endpoints.wp_proof v d i m hm hlen64) $$ [] as %cv #Hcfg0
       · iexact Hrepr'
+      ihave #Hcfg := configReprAt_none (GF := etcdDistGF) Hdisc $$ Hcfg0
       (try wp_auto)
       ihave #Hcfg' : configRepr (GF := etcdDistGF) cv d i $$ []
       · iexact Hcfg
@@ -228,8 +231,8 @@ theorem MainBootOnly.wp_proofR [GoGlobalContext] [lctx : GoLocalContext] [sem : 
       -- `serverConfig(c, zap.NewNop())`
       wp_apply zap.NewNop.wp_proof as %lg #Hzlg
       (try wp_auto)
-      wp_apply (server.serverConfig.wp_proof (server.featureGate.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate featuregate.featureGate.OverrideDefault.wp_proof) cv
-          (d.members.map peerOf) lg (by rw [peerOf_names]; exact Hnnd)) $$ []
+      wp_apply (server.serverConfig.plain (server.serverConfig.wp_proof (server.featureGate.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate featuregate.featureGate.OverrideDefault.wp_proof)) cv
+          (d.members.map peerOf) lg (by rw [peerOf_names]; exact Hnnd) (by rw [Hm''.2]; rfl)) $$ []
         as %cfg ⟨%cluster, %M, %pu, %cu, %fgp, %Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfic, #Hfgc, #Hflc, -⟩
       · iframe #
       ihave #Hcfe : etcdstart.clusterFacts (GF := etcdDistGF) (memberClD c d boot).γ (memberClD c d boot).γk
@@ -258,6 +261,7 @@ theorem MainBootOnly.wp_proofR [GoGlobalContext] [lctx : GoLocalContext] [sem : 
         iintro Hnc
         iunfold Robust.memberGenSlotR at Hslot'
         iinv Hslot' with Hs Hclose
+        all_goals try exact (show (↑Robust.memberRobustN : CoPset) ⊆ ⊤ from fun _ _ => CoPset.mem_full)
         icases Hs with (Hg | ⟨-, Htkb2, -⟩ | ⟨Hcr, -⟩)
         · icases (lc_split (n := 9) (m := 1)).1 $$ Hlc4 with ⟨Hlc5, Hl1⟩
           imod lc_fupd_elim_later (E := ⊤ \ ↑Robust.memberRobustN) $$ Hl1 Hg with Hg
@@ -432,7 +436,7 @@ theorem clusterStartBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : 
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [etcdstart_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (d : Deployment) (Hd : d.WellFormed) (Hdisc : d.discovery = []) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (Hfips : crypto.fips140.GodebugFips140Off)
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
@@ -493,7 +497,7 @@ theorem clusterStartBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : 
   isplitr
   · ipureintro
     intro i m env hm hE hB
-    exact MainBootOnly.wp_proofR d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv env hE hB Hfips c i m hm Hcok (I c i)
+    exact MainBootOnly.wp_proofR d Hd Hdisc ⟨ha, hlm, hcmp⟩ boot Hbf Henv env hE hB Hfips c i m hm Hcok (I c i)
       (hLaws c i ⟨Hcok, Hγb, Hbf⟩) hhost
   iapply (BigSepL.bigSepL_mono (fun {i m} hm => ?_)) $$ Hms
   iintro Hsh %L %σ %hL %hth %hS Hfs Hgs
@@ -510,7 +514,7 @@ theorem etcdBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Seman
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (d : Deployment) (Hd : d.WellFormed) (Hdisc : d.discovery = []) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (σs : List state)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
@@ -540,7 +544,7 @@ theorem etcdBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Seman
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, -⟩
-  have hcs := clusterStartBootOnly_R d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv Hfips hb (I π)
+  have hcs := clusterStartBootOnly_R d Hd Hdisc ⟨ha, hlm, hcmp⟩ boot Hbf Henv Hfips hb (I π)
     (fun c i => hLaws c i) hhost
   imod hcs $$ Hreg Hm with ⟨%c, %Hc, -, -, -, -, %Hwp, Hfirst⟩
   have hsl : (bootServers d σs).length = d.members.length := by simp [bootServers, Hσs.1]
@@ -722,7 +726,7 @@ theorem etcdBootOnly_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     (hL : BootOnlyOpenLaws)
-    (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (d : Deployment) (Hd : d.WellFormed) (Hdisc : d.discovery = []) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (σs : List state)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
@@ -762,7 +766,7 @@ theorem etcdBootOnly_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go
           bkImage.memberBackendF_law_KeepB)) (hR boot c i)
     memberCrash.memberGenS_crash_law_holds _ _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) hS.1 hS.2
       (bkImage.memberBackend_law_KeepB _ _) (bkImage.memberBackend_law_KeepBc _ _)
-  exact etcdBootOnly_R d Hd Hcls boot Hbf Henv σs Hσs HEnv Hbinlog Hfips hhost hb
+  exact etcdBootOnly_R d Hd Hdisc Hcls boot Hbf Henv σs Hσs HEnv Hbinlog Hfips hhost hb
     (fun _ c i => I_slotD c d boot i (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
     (fun c i hok => I_slot_lawsB0 c d boot i _ _ hok Hd Hcls Henv Hfips hb
       (memberFirst_of_share_law_holds Hd Hcls.1 hb c boot i) (hcrash boot c i)
@@ -792,9 +796,12 @@ every receipt bound up to `etcdSteps`, no stable machine), then `etcdNetExts_rob
   `crashBootBad_of_wp`).
 Renamed to `TopLevelRobustness.lean` (`theorem etcd_bootonly_robust`) once its hypothesis is discharged
 (`SCAFFOLD.md`). -/
-theorem etcd_bootonly_robust_of_laws (hL : Robust.BootOnlyOpenLaws) (hhost : netutil.GetDefaultHost.law) :
+theorem etcd_bootonly_robust_of_laws (hL : Robust.BootOnlyOpenLaws) (hhost : netutil.GetDefaultHost.law)
+    -- open (2026-12-28): the deployments with a discovery service, whose members boot with no such service running
+    (hdisc : etcd_bootonly_robust.specWhere (fun d => d.discovery ≠ [])) :
     etcd_bootonly_robust.spec := by
-  intro _ _ _ _ _ d boot Hbf Henv σs g Hσs HEnv Hbinlog Hfips
+  refine etcd_bootonly_robust_of_cases ?_ hdisc
+  intro _ _ _ _ _ d Hdisc boot Hbf Henv σs g Hσs HEnv Hbinlog Hfips
   refine etcdNetExts_robust_stall ?_
   have Hfs : ∀ m, m ∈ bootServers d σs ++ ([] : List (Expr × state)) →
       Fs.FsInit (extLocal Fs.fsExt m.2.world) := by
@@ -807,7 +814,7 @@ theorem etcd_bootonly_robust_of_laws (hL : Robust.BootOnlyOpenLaws) (hhost : net
   by_cases Hgood : d.WellFormed ∧ (d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
   · exact robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) d.addrs
       (bootServers d σs) [] g etcdThreads etcdSteps 0 (Nat.zero_le _) Hgood.1.addrs.1 Hgood.1.addrs.2 Hfs
-      (fun _ hb => Robust.etcdBootOnly_viaSlot hL d Hgood.1 Hgood.2 boot Hbf Henv σs Hσs HEnv Hbinlog Hfips hhost hb)
+      (fun _ hb => Robust.etcdBootOnly_viaSlot hL d Hgood.1 Hdisc Hgood.2 boot Hbf Henv σs Hσs HEnv Hbinlog Hfips hhost hb)
   · refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) []
       (bootServers d σs) [] g etcdThreads etcdSteps 0 (Nat.zero_le _) List.nodup_nil (by simp) Hfs
       (fun _ hb => ?_)

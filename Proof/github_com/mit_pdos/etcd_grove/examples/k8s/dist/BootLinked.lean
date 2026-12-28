@@ -222,7 +222,7 @@ theorem k8sBootNC_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : etcd_dist.
         ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
       show Net.DistBootWpSLT _ _ _ _ _ (if i < m then MS i else _)
       rw [ite_eq_left hi]
-      exact etcd_dist.server.member_boot_none d.cluster Hd.1 boot Hbf Henv Hfips Hmux i d.cluster.members[i] (List.getElem?_eq_getElem hi') σs[i] Hst
+      exact etcd_dist.server.member_boot_none d.cluster.withoutDiscovery Hd.1.withoutDiscovery rfl boot Hbf Henv.withoutDiscovery Hfips Hmux i d.cluster.members[i] (List.getElem?_eq_getElem hi') σs[i] Hst
         (HEnv σs[i] (List.getElem_mem hiσ)) hbl
         -- (#99 gate (C)) the #99 premises, proved
         (fun L => EtcdGrove.CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, etcd_dist.atCtx L⟩))

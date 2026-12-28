@@ -58,7 +58,7 @@ theorem forall₂_mem_right {α β : Type} {R : α → β → Prop} :
 client count below `2 ^ 31` (its `BoundsOk`): what `NodeMain`'s `Rotate` needs. -/
 theorem kvOnly_bounds {d : Deployment} (hw : d.WellFormed) (hkv : KvOnly d) :
     d.members.length ≤ typed.maxMembers ∧ ∀ w ∈ d.workloads, 0 ≤ sint.Z w.clients ∧ sint.Z w.clients < 2 ^ 31 := by
-  obtain ⟨t, he, hwf⟩ := hw
+  obtain ⟨⟨t, he, hwf⟩, -⟩ := hw
   obtain ⟨hm, -, -, hws, -⟩ := he
   -- `WellFormed`'s conjuncts by their statements, not their positions (a new conjunct must not shift them)
   have hb : ∀ tw ∈ t.workloads, tw.BoundsOk := by grind [typed.Deployment.WellFormed]
@@ -79,7 +79,7 @@ theorem kvOnly_bounds {d : Deployment} (hw : d.WellFormed) (hkv : KvOnly d) :
 /-- A well-formed deployment has one list of client machines per workload. -/
 theorem wellFormed_nodes_length {d : Deployment} (hw : d.WellFormed) :
     d.nodes.length = d.workloads.length := by
-  obtain ⟨t, he, hwf⟩ := hw
+  obtain ⟨⟨t, he, hwf⟩, -⟩ := hw
   obtain ⟨-, -, -, hws, hn⟩ := he
   obtain ⟨-, -, -, -, -, hl, -⟩ := hwf
   rw [← hn, hl]

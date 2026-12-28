@@ -55,7 +55,7 @@ theorem MainDeploymentLogger.wp_proofRunR
     (wp_ConfigOf : ConfigOf.spec (GF := GF) (hG := hG))
     (R : IProp GF) (g : GoString → IProp GF) (σ0 : GMap GoString Bool)
     (v : deployment.Deployment) (d : Deployment) (i : Nat) (m : Member) (lg : Loc)
-    (Hm : d.members[i]? = some m) (Hfips : crypto.fips140.GodebugFips140Off)
+    (Hm : d.members[i]? = some m) (Hdisc : d.discovery = []) (Hfips : crypto.fips140.GodebugFips140Off)
     (hML : ∀ cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config, d.WellFormed →
       {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
           zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗ startOver ∗ R }}
@@ -93,7 +93,7 @@ theorem MainDeploymentLogger.wp_proofRunR
   have hlen64 : d.members.length ≤ typed.maxMembers := hlen
   have hlen1000 : d.members.length ≤ 1000 := by unfold typed.maxMembers at hlen; exact hlen
   iunfold deploymentRepr at Hrepr
-  icases Hrepr with ⟨#Hmem, %Htok', %Hcfg, #Hwl, %ss, #Hnd, #Hns⟩
+  icases Hrepr with ⟨#Hmem, %Htok', %Hcfg, #Hwl, %ss, #Hnd, #Hns, #Hds, %Hdt⟩
   ihave %Hsl := ownSlice_len $$ Hmem
   have hsl := Hsl.1
   rw [List.length_map] at hsl
@@ -104,7 +104,7 @@ theorem MainDeploymentLogger.wp_proofRunR
   · exfalso; word
   · exfalso; word
   -- `c := ConfigOf(d, i)`
-  wp_apply (wp_ConfigOf v d i m Hm hlen64) $$ [] as %cv #Hcv
+  wp_apply (wp_ConfigOf v d i m Hm hlen64) $$ [] as %cv #Hcv0
   · iunfold deploymentRepr
     isplitr; · iexact Hmem
     isplitr; · ipureintro; exact Htok'
@@ -112,13 +112,16 @@ theorem MainDeploymentLogger.wp_proofRunR
     isplitr; · iexact Hwl
     iexists ss
     isplitr; · iexact Hnd
-    iexact Hns
+    isplitr; · iexact Hns
+    isplitr; · iexact Hds
+    ipureintro; exact Hdt
+  ihave #Hcv := configReprAt_none (GF := GF) Hdisc $$ Hcv0
   (try wp_auto)
   ihave HR' := HR $$ %Hd
   -- a health address: `MainLogger`; otherwise the draw
   (try wp_auto)
   by_cases hH : cv.Health' = go!""
-  · simp only [hH, decide_true, Bool.not_true]
+  · simp only [hH, _root_.decide_true, Bool.not_true]
     (try wp_auto)
     wp_apply github_com.goose_lang.primitive.wp_RandomUint64 as %x _
     (try wp_auto)
@@ -134,7 +137,7 @@ theorem MainDeploymentLogger.wp_proofRunR
       · iframe; iframe #
       (try wp_auto)
       iapply HΦ; itrivial
-  · simp only [hH, decide_false, Bool.not_false]
+  · simp only [hH, _root_.decide_false, Bool.not_false]
     (try wp_auto)
     -- `MainLogger(c, lg)`: the start is over
     imod (startOver_intro ⊤ g σ0) $$ Hown with #Hover

@@ -32,14 +32,14 @@ theorem Deployment.Endpoints.wp_proof :
   wp_start as #Hd
   wp_auto
   iunfold deploymentRepr at Hd
-  icases Hd with ⟨#Hm, %htok, %hcfg, #Hw, %ss, #Hn, #Hns⟩
+  icases Hd with ⟨#Hm, %htok, %hcfg, #Hw, %ss, #Hn, #Hns, -⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hm
   rw [List.length_map] at Hlen
   ihave HI : (∃ (k : Nat) (mv : deployment.Member) (esl : GoSlice),
       "i" ∷ i_ptr ↦ W64 k ∗ "m" ∷ m_ptr ↦ mv ∗ "eps" ∷ eps_ptr ↦ esl ∗
       "Heps" ∷ esl ↦* (d.members.take k).map Member.client ∗
       "Hcap" ∷ ownSliceCap GoString esl (DFrac.own 1) ∗
-      "%Hk" ∷ ⌜k ≤ d.members.length⌝ : IProp GF)
+      "%Hk" ∷ ⌜k ≤ d.members.length ∧ (k = 0 → esl = slice.nil)⌝ : IProp GF)
     $$ [i m eps]
   · iexists 0, _, slice.nil
     iframe
@@ -49,8 +49,9 @@ theorem Deployment.Endpoints.wp_proof :
     isplitl []
     · iapply ownSliceCap_nil
     ipureintro
-    omega
+    exact ⟨by omega, fun _ => rfl⟩
   wp_for HI
+  obtain ⟨Hk, Hnil⟩ := Hk
   wp_if_destruct
   · have hk : k < d.members.length := by word
     have hc : sint.Z (W64 (k : Int)) < sint.Z v.Members'.len := by word
@@ -74,12 +75,14 @@ theorem Deployment.Endpoints.wp_proof :
     rw [hwk, List.take_add_one, hmm, Option.toList_some, List.map_append]
     iframe
     ipureintro
-    exact hk
+    exact ⟨hk, fun h => absurd h (by omega)⟩
   · have hkl : k = d.members.length := by word
     subst hkl
     rw [List.take_length]
     iapply HΦ
     iframe
+    ipureintro
+    intro h; exact Hnil (by rw [h]; rfl)
 end proof
 
 end etcd_dist

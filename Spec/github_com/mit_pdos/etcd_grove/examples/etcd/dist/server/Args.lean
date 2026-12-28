@@ -31,14 +31,17 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
 
-/-- **`Args(c)`**: a fresh slice of `argTexts c ps`. The corruption check's period, and the retention when it is a period,
+/-- **`Args(c)`**: a fresh slice of `argTextsD c ps disc`, `disc` the discovery service's addresses (none: `argTexts c ps`,
+`argTextsD_none`); the bound on their length is `strings.Join.spec`'s. The corruption check's period, and the retention when it is a period,
 are not negative: `mainArgs` has the text of such a duration only. (The third period is passed only when it is positive.) -/
 abbrev Args.spec : Prop :=
-  ∀ (c : server.Config) (ps : List server.Peer),
+  ∀ (c : server.Config) (ps : List server.Peer) (disc : List GoString),
   0 ≤ sint.Z c.CorruptCheckTime' → (c.CompactorMode' = go!"periodic" → 0 ≤ sint.Z c.Retention') →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗ c.Cluster' ↦*□ ps }}
+  ((go!",").intercalate disc).length < 2 ^ 61 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗ c.Cluster' ↦*□ ps ∗
+      c.Discovery' ↦*□ disc }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Args)) (Val #c))
-  {{ (sl : GoSlice), RET #sl; sl ↦* argTexts c ps }}
+  {{ (sl : GoSlice), RET #sl; sl ↦* argTextsD c ps disc }}
 
 end spec
 

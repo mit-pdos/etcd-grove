@@ -50,13 +50,14 @@ variable [sem : go.Semantics]
 variable [package_sem : deployment.Assumptions]
 
 /-- **The Go value `v` holds the deployment `d`** (persistent): its slices point read-only to `d`'s
-members, workloads and client machines' addresses (one inner slice per workload), and its token and
-server configuration are `d`'s. -/
+members, workloads, client machines' addresses (one inner slice per workload) and discovery service's
+members, and its tokens and server configuration are `d`'s. -/
 def deploymentRepr (v : deployment.Deployment) (d : Deployment) : IProp GF :=
   iprop(v.Members' ↦*□ d.members.map Member.val ∗
     ⌜v.Token' = d.token⌝ ∗ ⌜v.Cfg' = d.cfg.val⌝ ∗
     v.Workloads' ↦*□ d.workloads.map Workload.val ∗
-    ∃ ss : List GoSlice, v.Nodes' ↦*□ ss ∗ [∗list] s;ns ∈ ss;d.nodes, s ↦*□ ns)
+    ∃ ss : List GoSlice, v.Nodes' ↦*□ ss ∗ ([∗list] s;ns ∈ ss;d.nodes, s ↦*□ ns) ∗
+      v.Discovery' ↦*□ d.discovery.map Member.val ∗ ⌜v.DiscoveryToken' = d.discoveryToken⌝)
 
 instance deploymentRepr_persistent (v : deployment.Deployment) (d : Deployment) :
     Persistent (deploymentRepr (GF := GF) v d) := by
@@ -79,11 +80,23 @@ theorem deploymentRepr_nodes (v : deployment.Deployment) (d : Deployment) :
       iprop(∃ ss : List GoSlice, v.Nodes' ↦*□ ss ∗ [∗list] s;ns ∈ ss;d.nodes, s ↦*□ ns) := by
   iintro #Hd
   iunfold deploymentRepr at Hd
-  icases Hd with ⟨-, -, -, -, %ss, #Hn, #Hns⟩
+  icases Hd with ⟨-, -, -, -, %ss, #Hn, #Hns, -⟩
   iexists ss
   isplit
   · iexact Hn
   · iexact Hns
+
+open Iris.ProofMode in
+/-- **Law**: the discovery service's members' slice points read-only to `d`'s, its token is `d`'s. -/
+theorem deploymentRepr_discovery (v : deployment.Deployment) (d : Deployment) :
+    deploymentRepr (GF := GF) v d ⊢
+      iprop(v.Discovery' ↦*□ d.discovery.map Member.val ∗ ⌜v.DiscoveryToken' = d.discoveryToken⌝) := by
+  iintro #Hd
+  iunfold deploymentRepr at Hd
+  icases Hd with ⟨-, -, -, -, %ss, -, -, #Hds, %Hdt⟩
+  isplit
+  · iexact Hds
+  · ipureintro; exact Hdt
 
 end defs
 

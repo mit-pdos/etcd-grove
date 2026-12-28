@@ -39,20 +39,55 @@ variable [GooseExts]
 def argGates (c : server.Config) : GMap GoString Bool :=
   corruptionGates c.InitialCorruptCheck' (decide (0 < sint.Z c.CompactHashCheckTime')) (!c.BlockingDefrag')
 
-/-- **The settings of `Args(c)`**, in its order. -/
+/-- **The settings of `Args(c)`** without a discovery service, in its order. -/
 def mainArgs (c : server.Config) (ps : List server.Peer) : List MainArg :=
   [.memberName c.Name', .dataDir (go!"/tmp/etcd-grove-data/" ++ c.Name' ++ go!".etcd"),
     .walDir (go!"/tmp/etcd-grove-wal/" ++ c.Name' ++ go!".etcd/wal"),
     .listenPeer (go!"http://" ++ c.Peer'), .advertisePeer (go!"http://" ++ c.Peer'),
     .listenClient (go!"http://" ++ c.Client'), .advertiseClient (go!"http://" ++ c.Client'),
-    .initialCluster (clusterText ps), .token c.Token', .clusterState go!"new", .snapshotCount c.SnapCount',
+    .clusterState go!"new", .snapshotCount c.SnapCount',
     .catchUp c.CatchUp', .quota c.Quota', .corruptCheck c.CorruptCheckTime',
     .featureGates (corruptionGatesFlag c.InitialCorruptCheck' (decide (0 < sint.Z c.CompactHashCheckTime'))
       (!c.BlockingDefrag')) (argGates c),
-    .maxWals (W64 0), .downgradeCheck (W64 0), .gateway false, .logLevel go!"error"] ++
+    .maxWals (W64 0), .downgradeCheck (W64 0), .gateway false, .logLevel go!"error",
+    .initialCluster (clusterText ps), .token c.Token'] ++
   ((if 0 < sint.Z c.CompactHashCheckTime' then [.compactHashCheck c.CompactHashCheckTime'] else []) ++
    ((if c.Retention' = W64 0 then [] else [.compactionMode c.CompactorMode', .compactionRetention (retentionText c)]) ++
     (if c.Health' = go!"" then [] else [.listenMetrics (go!"http://" ++ c.Health')])))
+
+/-- The settings of `Args(c)` that always come first. -/
+def mainArgsFixed (c : server.Config) : List MainArg :=
+  [.memberName c.Name', .dataDir (go!"/tmp/etcd-grove-data/" ++ c.Name' ++ go!".etcd"),
+    .walDir (go!"/tmp/etcd-grove-wal/" ++ c.Name' ++ go!".etcd/wal"),
+    .listenPeer (go!"http://" ++ c.Peer'), .advertisePeer (go!"http://" ++ c.Peer'),
+    .listenClient (go!"http://" ++ c.Client'), .advertiseClient (go!"http://" ++ c.Client'),
+    .clusterState go!"new", .snapshotCount c.SnapCount',
+    .catchUp c.CatchUp', .quota c.Quota', .corruptCheck c.CorruptCheckTime',
+    .featureGates (corruptionGatesFlag c.InitialCorruptCheck' (decide (0 < sint.Z c.CompactHashCheckTime'))
+      (!c.BlockingDefrag')) (argGates c),
+    .maxWals (W64 0), .downgradeCheck (W64 0), .gateway false, .logLevel go!"error"]
+
+/-- The settings of `Args(c)` after the cluster's. -/
+def mainArgsRest (c : server.Config) : List MainArg :=
+  (if 0 < sint.Z c.CompactHashCheckTime' then [.compactHashCheck c.CompactHashCheckTime'] else []) ++
+   ((if c.Retention' = W64 0 then [] else [.compactionMode c.CompactorMode', .compactionRetention (retentionText c)]) ++
+    (if c.Health' = go!"" then [] else [.listenMetrics (go!"http://" ++ c.Health')]))
+
+theorem mainArgs_eq (c : server.Config) (ps : List server.Peer) :
+    mainArgs c ps = mainArgsFixed c ++ ([.initialCluster (clusterText ps), .token c.Token'] ++ mainArgsRest c) := rfl
+
+/-- The texts of settings, each `--name=value`. -/
+def settingTexts (l : List MainArg) : List GoString := l.map fun a => flag.argText a.name a.text
+
+/-- **How the member finds its cluster** in `Args(c)`: the initial cluster and its token; with a discovery service, its
+addresses `disc` and the token. -/
+def clusterTexts (c : server.Config) (ps : List server.Peer) (disc : List GoString) : List GoString :=
+  if disc = [] then settingTexts [.initialCluster (clusterText ps), .token c.Token']
+  else [go!"--discovery-endpoints=" ++ (go!",").intercalate disc, go!"--discovery-token=" ++ c.Token']
+
+/-- **The command line `Args(c)`**, with the discovery service's addresses `disc` (empty: none). -/
+def argTextsD (c : server.Config) (ps : List server.Peer) (disc : List GoString) : List GoString :=
+  go!"etcd" :: settingTexts (mainArgsFixed c) ++ clusterTexts c ps disc ++ settingTexts (mainArgsRest c)
 
 /-- The URL texts `Args(c)` leaves. -/
 def argVals (c : server.Config) : embed.FlagVals where

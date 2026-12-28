@@ -73,6 +73,7 @@ theorem etcdEnvSet.wp_linked : etcdEnvSet.spec (GF := GF) (hG := hG) :=
 
 theorem Args.wp_linked : Args.spec (GF := GF) (hG := hG) :=
   Args.wp_proof strconv.FormatBool.wp_proof strconv.FormatInt.wp_proof strconv.FormatUint.wp_proof _root_.Perennial.time.Duration.wp_String
+    _root_.Perennial.strings.wp_Join
 
 /-- `EtcdMain(c)`, linked but for etcd's `main` (`hMain`). -/
 theorem EtcdMain.wp_linked (Q : IProp GF) (c : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (ps : List github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Peer)
@@ -259,7 +260,7 @@ noncomputable def Stage1.etcdMainArm_of (actual : Deployment) (Addr : IProp etcd
       iexfalso
       iexact Hf
     have hEM := server.EtcdMain.wp_linked (hG := hG) Qd cv (d.members.map peerOf) hMR
-    iapply (hEM hcorr hretn) $$ [Hb Hown Htok Hsp Hstart Hmet] HΦ
+    iapply (hEM hcorr hretn (by rw [show cv.Discovery' = core.Discovery' from rfl, hcv]; rfl)) $$ [Hb Hown Htok Hsp Hstart Hmet] HΦ
     iframe Hpk Hcl
     rw [hQd]
     iframe Hb Hown Htok Hstart Hmet Haddr Hmain Hcfg Hdf Hhigh Hcap Hpk

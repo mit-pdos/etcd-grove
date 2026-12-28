@@ -66,6 +66,22 @@ theorem name_fresh : ∀ (pl : List server.Peer) (j : Nat) (x : server.Peer),
     simp only [List.take_succ_cons, List.map_cons, List.mem_cons, not_or]
     exact ⟨Ne.symm hne, ih⟩
 
+/-- The kept entries, with one more. -/
+theorem clusterKept_snoc (cv : server.Config) (disc : List GoString) (l : List server.Peer) (x : server.Peer) :
+    clusterKept cv disc (l ++ [x]) =
+      clusterKept cv disc l ++ (if disc = [] ∨ x.Name' = cv.Name' then [x] else []) := by
+  unfold clusterKept
+  by_cases h : disc = []
+  · simp [h]
+  · by_cases hx : x.Name' = cv.Name' <;> simp [h, hx]
+
+theorem clusterKept_mem {cv : server.Config} {disc : List GoString} {l : List server.Peer} {x : server.Peer}
+    (h : x ∈ clusterKept cv disc l) : x ∈ l := by
+  unfold clusterKept at h
+  split at h
+  · exact h
+  · exact (List.mem_filter.1 h).1
+
 end pure
 
 section proof
@@ -78,8 +94,9 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server
 theorem serverConfig.wp_proof
     (wp_fG : featureGate.spec (GF := GF) (hG := hG)) :
     serverConfig.spec (GF := GF) (hG := hG) := by
-  intro cv pl lg Hnd
-  wp_start as ⟨#Hcl, #Hzl⟩
+  intro cv pl lg disc Hnd
+  wp_start as ⟨#Hcl, #Hdisc, #Hzl⟩
+  ihave %Hdlen := ownSlice_len _ _ _ $$ Hdisc
   ihave %Hlen := ownSlice_len _ _ _ $$ Hcl
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
   · iPkgInit
@@ -90,7 +107,7 @@ theorem serverConfig.wp_proof
   ihave HI : (∃ (j : Nat) (pv : server.Peer) (M : GMap GoString GoSlice),
       "i" ∷ i_ptr ↦ W64 j ∗ "p" ∷ p_ptr ↦ pv ∗ "Hpm" ∷ pm ↦$ M ∗
       "#Hsls" ∷ □ ([∗map] n ↦ sl ∈ M, sl ↦*□ iuP pl n) ∗
-      "%Hk" ∷ ⌜j ≤ pl.length ∧ ∀ n, (M.lookup n).isSome ↔ n ∈ (pl.take j).map (·.Name')⌝ : IProp GF)
+      "%Hk" ∷ ⌜j ≤ pl.length ∧ ∀ n, (M.lookup n).isSome ↔ n ∈ (clusterKept cv disc (pl.take j)).map (·.Name')⌝ : IProp GF)
       $$ [i p Hpm]
   · iexists 0, _, ∅
     iframe
@@ -99,7 +116,7 @@ theorem serverConfig.wp_proof
       iapply BigSepM.bigSepM_empty.2; itrivial
     ipureintro
     refine ⟨by omega, fun n => ?_⟩
-    simp
+    simp [clusterKept]
   wp_for HI
   by_cases hj : j < pl.length
   · have hc : sint.Z (W64 (j : Int)) < sint.Z cv.Cluster'.len := by word
@@ -112,53 +129,87 @@ theorem serverConfig.wp_proof
     wp_apply (wp_load_slice_index cv.Cluster' (sint.Z (W64 (j : Int))) pl DFrac.discard x h0) $$ [] as -
     · iframe #; ipureintro; rw [hsj]; exact hx
     (try wp_auto)
-    wp_apply wp_slice_literal
-    try (isplitr; (ipureintro; rfl))
-    iintro %usl ⟨Husl, -⟩
-    simp only [go.arrayLiteralSize, List.foldl]
-    imod ownSlice_persist _ _ _ $$ Husl with #Husl
-    (try wp_auto)
-    wp_apply wp_mapInsert $$ Hpm as Hpm
-    (try wp_auto)
-    wp_for_post
-    iframe
-    iexists (j + 1), x, _
-    have hw : W64 (j : Int) + W64 1 = W64 ((j + 1 : Nat) : Int) := by word
-    rw [hw]
-    iframe
-    have hnew : (M.lookup x.Name').isSome = false := by
-      rw [Bool.eq_false_iff]; intro h
-      exact name_fresh pl j x Hnd hx ((Hk.2 _).1 h)
-    isplitl
-    · iintro !>
-      iapply (BigSepM.bigSepM_insert (by
-        rw [gmap_get?_eq]; cases hl : M.lookup x.Name' <;> simp_all)).2
-      isplitr
-      · iExactEq Husl
-        rw [iuP_at pl j x Hnd hx]
-        rfl
-      iexact Hsls
-    ipureintro
-    refine ⟨by omega, fun n => ?_⟩
-    rw [List.take_add_one, hx, GMap.lookup_insert_is_Some]
-    simp only [Option.toList_some, List.map_append, List.map_cons, List.map_nil, List.mem_append,
-      List.mem_singleton]
-    rw [← Hk.2 n]
-    constructor
-    · rintro (rfl | ⟨-, h⟩)
-      · exact Or.inr rfl
-      · exact Or.inl h
-    · rintro (h | rfl)
-      · by_cases he : x.Name' = n
-        · exact Or.inl he
-        · exact Or.inr ⟨he, h⟩
-      · exact Or.inl rfl
+    -- the entry is kept: no discovery service, or it is the member's own
+    by_cases hkeep : disc = [] ∨ x.Name' = cv.Name'
+    rotate_left
+    · have hd0 : ¬ cv.Discovery'.len = W64 0 := fun h => hkeep (.inl (List.eq_nil_of_length_eq_zero (by rw [Hdlen.1, h]; rfl)))
+      have hn0 : ¬ x.Name' = cv.Name' := fun h => hkeep (.inr h)
+      simp only [decide_eq_false hd0, decide_eq_false hn0, Bool.false_eq_true, ↓reduceIte]
+      (try wp_auto)
+      simp only [decide_eq_false hd0, decide_eq_false hn0, Bool.false_eq_true, ↓reduceIte]
+      (try wp_auto)
+      wp_for_post
+      iframe
+      iexists (j + 1), x, M
+      have hw : W64 (j : Int) + W64 1 = W64 ((j + 1 : Nat) : Int) := by word
+      rw [hw]
+      iframe
+      iframe #
+      ipureintro
+      refine ⟨by omega, fun n => ?_⟩
+      rw [List.take_add_one, hx, Option.toList_some, clusterKept_snoc, ite_eq_right hkeep, List.append_nil]
+      exact Hk.2 n
+    have hsplit : cv.Discovery'.len = W64 0 ∨ (¬ cv.Discovery'.len = W64 0 ∧ x.Name' = cv.Name') := by
+      by_cases h0 : cv.Discovery'.len = W64 0
+      · exact .inl h0
+      refine .inr ⟨h0, hkeep.resolve_left (fun h => h0 ?_)⟩
+      have := Hdlen.1; rw [h] at this; simp only [List.length_nil] at this; word
+    rcases hsplit with hd0 | ⟨hd0, hn0⟩
+    all_goals first
+      | (simp only [decide_eq_false hd0, Bool.false_eq_true, ↓reduceIte]
+         wp_auto
+         simp only [decide_eq_true hn0])
+      | simp only [decide_eq_true hd0, ↓reduceIte]
+    all_goals (
+      (try wp_auto)
+      wp_apply wp_slice_literal
+      try (isplitr; (ipureintro; rfl))
+      iintro %usl ⟨Husl, -⟩
+      simp only [go.arrayLiteralSize, List.foldl]
+      imod ownSlice_persist _ _ _ $$ Husl with #Husl
+      (try wp_auto)
+      wp_apply wp_mapInsert $$ Hpm as Hpm
+      (try wp_auto)
+      wp_for_post
+      iframe
+      iexists (j + 1), x, _
+      have hw : W64 (j : Int) + W64 1 = W64 ((j + 1 : Nat) : Int) := by word
+      rw [hw]
+      iframe
+      have hnew : (M.lookup x.Name').isSome = false := by
+        rw [Bool.eq_false_iff]; intro h
+        obtain ⟨y, hy, hye⟩ := List.mem_map.1 ((Hk.2 _).1 h)
+        exact name_fresh pl j x Hnd hx (List.mem_map.2 ⟨y, clusterKept_mem hy, hye⟩)
+      isplitl
+      · iintro !>
+        iapply (BigSepM.bigSepM_insert (by
+          rw [gmap_get?_eq]; cases hl : M.lookup x.Name' <;> simp_all)).2
+        isplitr
+        · iExactEq Husl
+          rw [iuP_at pl j x Hnd hx]
+          rfl
+        iexact Hsls
+      ipureintro
+      refine ⟨by omega, fun n => ?_⟩
+      rw [List.take_add_one, hx, GMap.lookup_insert_is_Some, Option.toList_some, clusterKept_snoc, ite_eq_left hkeep]
+      simp only [List.map_append, List.map_cons, List.map_nil, List.mem_append,
+        List.mem_singleton]
+      rw [← Hk.2 n]
+      constructor
+      · rintro (rfl | ⟨-, h⟩)
+        · exact Or.inr rfl
+        · exact Or.inl h
+      · rintro (h | rfl)
+        · by_cases he : x.Name' = n
+          · exact Or.inl he
+          · exact Or.inr ⟨he, h⟩
+        · exact Or.inl rfl)
   -- the map built: every entry's name, its one peer URL
   have hc : ¬ sint.Z (W64 (j : Int)) < sint.Z cv.Cluster'.len := by word
   simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
   have hjl : j = pl.length := by omega
   subst hjl
-  have Hdom : ∀ n, (M.lookup n).isSome ↔ n ∈ pl.map (·.Name') := by
+  have Hdom : ∀ n, (M.lookup n).isSome ↔ n ∈ (clusterKept cv disc pl).map (·.Name') := by
     intro n; rw [Hk.2 n, List.take_of_length_le (Nat.le_refl _)]
   imod ownMap_persist _ _ _ $$ Hpm with #Hpm
   (try wp_auto)
@@ -184,19 +235,49 @@ theorem serverConfig.wp_proof
     wp_apply (wp_fG cv lg) $$ [] as %fgp ⟨%Hfgp, #Hfg, #Hfgi, #Hfgc, #Hflc, #Hnb⟩
     · iframe #
     (try wp_auto)
-    -- the literal
+    -- the discovery service's configuration
     (try wp_auto)
+    by_cases hdisc : disc = []
+    · have hd0 : ¬ sint.Z (W64 0) < sint.Z cv.Discovery'.len := by
+        have := Hdlen.1; rw [hdisc] at this; simp only [List.length_nil] at this; word
+      simp only [decide_eq_false hd0, Bool.false_eq_true, ↓reduceIte]
+      (try wp_auto)
+      iapply HΦ
+      iexists pm, M, _, _, fgp, null, null
+      isplitr
+      · ipureintro
+        refine ⟨?_, Hfgp, Hdom⟩
+        simp only [memberCfg, discoveryCfgOf, hdisc, hr, ↓reduceIte]
+        rfl
+      iframe Hpm Hsls
+      isplitr; · iExactEq Hpu; rfl
+      isplitr; · iExactEq Hcu; rfl
+      iframe Hfg Hfgi Hfgc Hflc Hnb
+      ileft; ipureintro; exact hdisc
+    have hd0 : sint.Z (W64 0) < sint.Z cv.Discovery'.len := by
+      have h1 := List.length_pos_iff.2 hdisc
+      have := Hdlen.1; word
+    simp only [decide_eq_true hd0, ↓reduceIte]
+    iapply wp_fupd
+    wp_auto
+    ipersist «$v5»
+    ipersist «$v6»
+    imodintro
     iapply HΦ
-    iexists pm, M, _, _, fgp
+    iexists pm, M, _, _, fgp, «$v5_ptr», «$v6_ptr»
     isplitr
     · ipureintro
       refine ⟨?_, Hfgp, Hdom⟩
-      simp only [memberCfg, hr, ↓reduceIte]
+      simp only [memberCfg, discoveryCfgOf, hdisc, hr, ↓reduceIte]
       rfl
     iframe Hpm Hsls
     isplitr; · iExactEq Hpu; rfl
     isplitr; · iExactEq Hcu; rfl
-    iframe Hfg Hfgi Hfgc Hflc Hnb)
+    iframe Hfg Hfgi Hfgc Hflc Hnb
+    iright
+    isplitr
+    · iExactEq «$v5»; rfl
+    iExactEq «$v6»; rfl)
 
 end proof
 

@@ -213,7 +213,7 @@ theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
   intro _ _ _ _ _ _ _ _ _ d Hd Hcls σs σc σn Hp Hfips Hmux G hb
   obtain ⟨hlegacy, Hcls⟩ := Hcls
   have he : EtcdEnv d := by
-    obtain ⟨_, _, h, _⟩ := Hp
+    obtain ⟨_, _, _, h, _⟩ := Hp
     exact h
   refine etcdBootCMode_R_retention (wt := false) d Hd hlegacy Hcls.2 σs σc σn Hp Hfips Hmux hhost hb
     (fun π boot c i => ImgR.IB (Stage1.realRGuarded (G := G) d π boot c i))

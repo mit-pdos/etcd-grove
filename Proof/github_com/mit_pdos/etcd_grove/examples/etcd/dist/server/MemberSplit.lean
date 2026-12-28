@@ -137,7 +137,7 @@ theorem peers_sublist (ms : List Member) :
 /-- **A well-formed deployment's members' ids have distinct, nonzero 16 low bits.** -/
 theorem Deployment.WellFormed.idsLow {d : Deployment} (h : d.WellFormed) :
     (d.ids.map (fun id => uint.Z id % 2 ^ 16)).Nodup ∧ ∀ id ∈ d.ids, uint.Z id % 2 ^ 16 ≠ 0 := by
-  obtain ⟨t, he, hw⟩ := h
+  obtain ⟨⟨t, he, hw⟩, -⟩ := h
   have e : t.ids = d.ids := by
     simp only [typed.Deployment.ids, Deployment.ids, he.1, he.2.1]
   rw [← e]

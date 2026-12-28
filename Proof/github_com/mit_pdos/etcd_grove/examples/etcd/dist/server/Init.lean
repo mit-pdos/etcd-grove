@@ -17,11 +17,14 @@ public import Perennial.Proof.time.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Init
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.Init
+public import Proof.go_etcd_io.etcd.client.v3.Init
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.Init
 public import Proof.go_etcd_io.etcd.server.v3.config.Init
+public import Proof.go_etcd_io.etcd.server.v3.embed.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Init
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.Init
 public import Proof.go_etcd_io.etcd.server.v3.features.Init
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Init
 public import Proof.go_uber_org.zap.Init

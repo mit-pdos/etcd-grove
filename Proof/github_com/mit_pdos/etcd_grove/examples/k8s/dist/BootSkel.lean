@@ -90,11 +90,22 @@ def K8sBootNC : Prop :=
             Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps m.1 m.2 (Ps i)⌝ ∗
           [∗list] i ↦ _m ∈ machines d σs σo σn, Ps i
 
+/-- The members run the cluster without its discovery service (`serverProg`), well formed when the cluster is. -/
+theorem _root_.Perennial.EtcdGrove.etcd_dist.Deployment.WellFormed.withoutDiscovery {d : etcd_dist.Deployment} (h : d.WellFormed) :
+    d.withoutDiscovery.WellFormed := by
+  obtain ⟨⟨t, he, hw⟩, -⟩ := h
+  exact ⟨⟨t, he, hw⟩, fun hd => absurd rfl hd⟩
+
+/-- The members' environment does not depend on the deployment. -/
+theorem _root_.Perennial.EtcdGrove.etcd_dist.EtcdEnv.withoutDiscovery [ExtSemantics clockExt] {d : etcd_dist.Deployment}
+    (h : etcd_dist.EtcdEnv d) : etcd_dist.EtcdEnv d.withoutDiscovery :=
+  ⟨h.repliesFit, h.disk, h.leasePeers, trivial⟩
+
 open Classical in
-/-- The addresses a malformed deployment's start unsets: the cluster's when it is well-formed (its members
-boot as in etcd-dist), none otherwise. -/
+/-- The addresses a malformed deployment's start unsets: the cluster's when it is well-formed without its discovery
+service, which its members do not use (they boot as in etcd-dist), none otherwise. -/
 def badAddrs (d : Deployment) : List GoString :=
-  if d.cluster.WellFormed then d.cluster.addrs else []
+  if d.cluster.withoutDiscovery.WellFormed then d.cluster.addrs else []
 
 theorem badAddrs_ok (d : Deployment) :
     (badAddrs d).Nodup ∧ ∀ a ∈ badAddrs d, Net.addrOk a = true := by

@@ -49,7 +49,7 @@ variable [GoLocalContext] [GoGlobalContext] [GoSemanticsFunctions]
 def witnessPlan : readlaunch.Plan := ⟨go!"10.78.0.3:2379", 1, witnessClientσ⟩
 
 theorem witnessPlan_enabled : witnessPlan.enabled witnessDeployment := by
-  refine ⟨rfl, ?_, ?_, ?_, ?_, ⟨⟨W64 0, W64 2, W64 20⟩, by simp [witnessDeployment], rfl, ?_⟩⟩ <;>
+  refine ⟨rfl, ?_, ?_, ?_, ?_, ?_, ⟨⟨W64 0, W64 2, W64 20⟩, by simp [witnessDeployment], rfl, ?_⟩⟩ <;>
     simp only [witnessPlan] <;> decide +kernel
 
 theorem witnessPlan_starts : readlaunch.starts (some witnessPlan) := by
@@ -81,27 +81,57 @@ theorem witnessPlan_robustStart :
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with rfl | rfl | rfl | rfl <;> exact (start_state (Or.inr rfl)).2
 
+/-- The witness has no discovery service: no machine is added. -/
+theorem witness_discoverySize : discoverySize witnessDeployment witnessClientσ = [] := by
+  unfold discoverySize; rw [ite_eq_left (show witnessDeployment.discovery = [] from rfl)]
+
+theorem witnessPlan_robustStart_disc :
+    RobustStart (servers witnessDeployment (serverStates witnessDeployment) ++ discoveryServers witnessDeployment [])
+      (readlaunch.programs witnessDeployment (clientStates 1) (clientStates 2) (some witnessPlan) ++
+        discoverySize witnessDeployment witnessClientσ) initGlobal := by
+  rw [witness_discoverySize, show discoveryServers witnessDeployment [] = [] from rfl, List.append_nil, List.append_nil]
+  exact witnessPlan_robustStart
+
+theorem witnessPlan_robustStart_nocrash :
+    RobustStart [] (servers witnessDeployment (serverStates witnessDeployment) ++ discoveryServers witnessDeployment [] ++
+      readlaunch.programs witnessDeployment (clientStates 1) (clientStates 2) (some witnessPlan) ++
+        discoverySize witnessDeployment witnessClientσ) initGlobal := by
+  have h := witnessPlan_robustStart_disc
+  rw [List.append_assoc]
+  exact ⟨fun m hm => h.1 m (by simpa using hm), h.2.1, fun m hm => h.2.2 m (by simpa using hm)⟩
+
+theorem witnessStates_env_disc (d : Deployment) (n₁ n₂ : Nat) (k : GoString) :
+    ∀ σ ∈ serverStates d ++ clientStates n₁ ++ clientStates n₂ ++ [] ++ [witnessClientσ],
+      (extLocal Fs.fsExt σ.world).env k = go!"" := by
+  intro σ hσ
+  rw [List.append_nil] at hσ
+  rcases List.mem_append.mp hσ with h | h
+  · exact witnessStates_env d n₁ n₂ k σ h
+  · exact clientStates_env 1 k σ (by rw [List.mem_singleton.mp h]; simp [clientStates])
+
 end
 
 theorem etcd_robust_nocrash.premisesSat :
     assumption_sat% etcd_robust_nocrash.spec without [Henv, Hfips, Hmux] := by
   intros
-  exact ⟨witnessDeployment, _, witnessDeployment_boot, serverStates witnessDeployment,
+  exact ⟨witnessDeployment, _, witnessDeployment_boot, [], fun h => absurd rfl h, serverStates witnessDeployment,
     clientStates witnessDeployment.workloads.length, clientStates witnessDeployment.nodeList.length,
-    initGlobal, some witnessPlan, witnessPlan_starts, serverStates_start _ witnessDeployment_names,
+    initGlobal, [], witnessClientσ, ⟨rfl, fun p h => absurd h (by simp)⟩, clientStart_witness,
+    some witnessPlan, witnessPlan_starts, serverStates_start _ witnessDeployment_names,
     clientStates_start _, clientStates_start _,
-    serverStates_env _ _, witnessStates_env _ _ _ _,
-    witnessPlan_robustStart⟩
+    fun σ h => serverStates_env witnessDeployment _ σ (by simpa using h), witnessStates_env_disc _ _ _ _,
+    witnessPlan_robustStart_nocrash⟩
 
 theorem etcd_robust.premisesSat :
     assumption_sat% etcd_robust.spec without [Henv, Hfips, Hmux] := by
   intros
-  exact ⟨witnessDeployment, _, witnessDeployment_boot, serverStates witnessDeployment,
+  exact ⟨witnessDeployment, _, witnessDeployment_boot, [], fun h => absurd rfl h, serverStates witnessDeployment,
     clientStates witnessDeployment.workloads.length, clientStates witnessDeployment.nodeList.length,
-    initGlobal, some witnessPlan, witnessPlan_starts, serverStates_start _ witnessDeployment_names,
+    initGlobal, [], witnessClientσ, ⟨rfl, fun p h => absurd h (by simp)⟩, clientStart_witness,
+    some witnessPlan, witnessPlan_starts, serverStates_start _ witnessDeployment_names,
     clientStates_start _, clientStates_start _,
-    serverStates_env _ _, witnessStates_env _ _ _ _,
-    witnessPlan_robustStart⟩
+    fun σ h => serverStates_env witnessDeployment _ σ (by simpa using h), witnessStates_env_disc _ _ _ _,
+    witnessPlan_robustStart_disc⟩
 
 end etcd_dist
 end EtcdGrove

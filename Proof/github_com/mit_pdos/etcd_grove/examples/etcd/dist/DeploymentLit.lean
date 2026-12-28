@@ -144,6 +144,16 @@ theorem wp_deploymentLit_lc10 {s : Stuckness} {E : CoPset} (d : Deployment) (Φ 
   wp_pure_lc Hl2
   wp_pure_lc Hl3
   wp_pures
+  -- `Discovery`
+  wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType deployment.Member.ty))))
+    (Val (LiteralValueV _)))
+  iapply (wp_sliceLit_exprs (V := deployment.Member) (t := deployment.Member.ty) memberLitE
+    (fun m v => iprop(⌜v = m.val⌝)) (fun m Ψ => wp_memberLitE m Ψ) d.discovery)
+  iintro %dsl %dvs Hd Hdvs
+  ihave %Hdvs := bigSepL2_eq_map Member.val d.discovery dvs $$ Hdvs
+  subst Hdvs
+  imod (ownSlice_persist _ _ _) $$ Hd with Hd
+  wp_pures
   ihave Hlc : £ 10 $$ [Hl1 Hl2 Hl3 Hl4 Hl5 Hl6 Hl7 Hl8 Hl9 Hl10]
   · iapply (lc_split (n := 9) (m := 1)).2; iframe Hl10
     iapply (lc_split (n := 8) (m := 1)).2; iframe Hl9
@@ -154,7 +164,7 @@ theorem wp_deploymentLit_lc10 {s : Stuckness} {E : CoPset} (d : Deployment) (Φ 
     iapply (lc_split (n := 3) (m := 1)).2; iframe Hl4
     iapply (lc_split (n := 2) (m := 1)).2; iframe Hl3
     iapply (lc_split (n := 1) (m := 1)).2; iframe
-  iapply HΦ $$ [Hm Hw Hn Hss] Hlc
+  iapply HΦ $$ [Hm Hw Hn Hss Hd] Hlc
   iunfold deploymentRepr
   iframe Hm
   isplitr
@@ -163,7 +173,8 @@ theorem wp_deploymentLit_lc10 {s : Stuckness} {E : CoPset} (d : Deployment) (Φ 
   · ipureintro; rfl
   iframe Hw
   iexists ss
-  iframe
+  iframe Hn Hss Hd
+  ipureintro; rfl
 
 /-- **The deployment's literal evaluates, with six later credits** (P4-21, B4R-10; `wp_deploymentLit_lc10` with four
 dropped): `deploymentLit d` evaluates, without panicking, to a Go value holding `d` (`deploymentRepr`, persistent), and

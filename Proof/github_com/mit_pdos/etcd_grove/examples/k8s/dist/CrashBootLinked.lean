@@ -63,7 +63,7 @@ theorem idxL {PROP : Type _} [BI PROP] {A B : Type _} :
 /-- A member machine's index and start state. -/
 theorem memberMachines_get [GoGlobalContext] [GoSemanticsFunctions] {d : Deployment} {σs : List state} {i : Nat}
     {m : Expr × state} (hm : (memberMachines d σs)[i]? = some m) :
-    ∃ (hi : i < σs.length), m = (etcd_dist.serverProg d.cluster i, σs[i]) := by
+    ∃ (hi : i < σs.length), m = (etcd_dist.serverProg d.cluster.withoutDiscovery i, σs[i]) := by
   unfold memberMachines at hm
   rw [List.getElem?_mapIdx] at hm
   obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.1 hm
@@ -79,7 +79,7 @@ theorem members_of_law [GoGlobalContext] [lctx : GoLocalContext] [GoSemanticsFun
     {Q : Nat → Expr → (GoString → GoString) → Prop}
     (Hwp : ∀ (i : Nat) (m : etcd_dist.Member) (env : GoString → GoString), d.cluster.members[i]? = some m →
       env go!"ETCD_VERIFY" = go!"" → env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
-      Q i (etcd_dist.serverProg d.cluster i) env) :
+      Q i (etcd_dist.serverProg d.cluster.withoutDiscovery i) env) :
     ∀ (i : Nat) (m : Expr × state), (memberMachines d σs)[i]? = some m →
       Q i m.1 (extLocal Fs.fsExt m.2.world).env := by
   intro i m hm
@@ -139,11 +139,16 @@ theorem k8sBootC_holds (hCS : ClusterStartNoneLaw) : K8sBootC := by
   unfold Deployment.memberAddrs
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hs, Hca⟩
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hsa⟩
-  imod (hCS d.cluster Hd.1 boot Hbf Henv Hfips Hmux hb) $$ Hreg Hm
+  ihave Hm : iprop([∗list] a ∈ d.cluster.withoutDiscovery.members.flatMap etcd_dist.Member.addrs, addrUnset a) $$ [Hm]
+  · iExactEq Hm; rfl
+  imod (hCS d.cluster.withoutDiscovery Hd.1.withoutDiscovery rfl boot Hbf Henv.withoutDiscovery Hfips Hmux hb) $$ Hreg Hm
     with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, #Hcs, -, %Hwp, Hfirst⟩
   obtain ⟨hlog, -, hcret, -⟩ := Hc
-  simp only [hauth]
+  have hauth' : d.cluster.withoutDiscovery.cfg.auth = false := hauth
+  simp only [hauth']
   try isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
+  ihave #Hcs' : etcd_dist.clientSvcFacts (etcd_dist.cmsD d.cluster) c.view $$ []
+  · iExactEq Hcs; rfl
   ihave Hsc : iprop([∗list] a ∈ d.storeAddrs ++ d.compAddrs, addrUnset a) $$ [Hsa Hca]
   · iapply BigSepL.bigSepL_append.2
     iframe Hsa Hca
@@ -160,7 +165,7 @@ theorem k8sBootC_holds (hCS : ClusterStartNoneLaw) : K8sBootC := by
         intro _ _ upd
         exact wp_StoreCodec (GF := etcd_dist.etcdDistGF) (reg := reg) upd)
       d Hd boot Hbf hrb hV c hlog (hcret.trans (cretOf_wf Hd))) $$ Hreg [Hetcd] Hsc with ⟨HO, HN⟩
-  · iframe Hcf Hetcd Hcs
+  · iframe Hcf Hetcd Hcs'
   let OS : Nat → IProp etcd_dist.etcdDistGF := fun j => iprop(∀ L : GooseLocalGS etcd_dist.etcdDistGF,
     ⌜@ThreadGS.threadBound etcd_dist.etcdDistGF L.goose_threadGS ≤ 2 ^ 30 - 1⌝ →
     ∀ reg : EtcdGrove.k8s.CompactorRegistry,
@@ -206,7 +211,8 @@ theorem k8sBootC_holds (hCS : ClusterStartNoneLaw) : K8sBootC := by
       rw [ite_eq_right (by omega), Nat.add_sub_cancel_left]
       exact nodeBootK d Hfips n σ hbl
   isplitl [Hfirst]
-  · iapply (members_first_of_law Hσs Pc) $$ Hfirst
+  · iapply (members_first_of_law Hσs Pc) $$ [Hfirst]
+    iExactEq Hfirst; rfl
   · iapply BigSepL.bigSepL_append.2
     isplitl [HO]
     · iapply (range_bigSepL_idx Ps orchCount _ hB)
@@ -241,14 +247,16 @@ theorem k8sBootCBad_holds (hhost : netutil.GetDefaultHost.law) (hCS : ClusterSta
     · exact nodeBootBad d Hd Hfips n _ hbl
   have HT : ⊢ ([∗list] j ↦ _m ∈ orchMachines d σo ++ clientMachines d σn, (iprop(True) : IProp etcd_dist.etcdDistGF)) :=
     BigSepL.bigSepL_intro (P := (emp : IProp etcd_dist.etcdDistGF)) fun _ _ _ => true_intro
-  by_cases Hc : d.cluster.WellFormed
+  by_cases Hc : d.cluster.withoutDiscovery.WellFormed
   · have hba : badAddrs d = d.cluster.addrs := by simp [badAddrs, Hc]
     rw [hba]
     iintro Hs
     simp only [etcd_dist.Deployment.addrs]
     icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, -⟩
     imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
-    imod (hCS d.cluster Hc boot Hbf Henv Hfips Hmux hb) $$ Hreg Hm
+    ihave Hm : iprop([∗list] a ∈ d.cluster.withoutDiscovery.members.flatMap etcd_dist.Member.addrs, addrUnset a) $$ [Hm]
+    · iExactEq Hm; rfl
+    imod (hCS d.cluster.withoutDiscovery Hc rfl boot Hbf Henv.withoutDiscovery Hfips Hmux hb) $$ Hreg Hm
       with ⟨%c, %Pc, -, -, -, -, -, %Hwp, Hfirst⟩
     imodintro
     iexists Pc, (fun _ => (iprop(True) : IProp etcd_dist.etcdDistGF))
@@ -261,7 +269,8 @@ theorem k8sBootCBad_holds (hhost : netutil.GetDefaultHost.law) (hCS : ClusterSta
     · ipureintro
       exact Hk
     isplitl [Hfirst]
-    · iapply (members_first_of_law Hσs Pc) $$ Hfirst
+    · iapply (members_first_of_law Hσs Pc) $$ [Hfirst]
+      iExactEq Hfirst; rfl
     · iapply HT
   · have hba : badAddrs d = [] := by simp [badAddrs, Hc]
     rw [hba]
@@ -275,7 +284,7 @@ theorem k8sBootCBad_holds (hhost : netutil.GetDefaultHost.law) (hCS : ClusterSta
       obtain ⟨hi, rfl⟩ := memberMachines_get hm
       have hbl := Hbinlog σs[i] (List.mem_append_left _ (List.mem_append_left _ (List.getElem_mem _)))
       exact etcd_dist.crashBootBad_of_wp _ _
-        (fun L hL hE => etcd_dist.serverBadWp d.cluster Hc Hfips i L hL ((congrFun hE _).trans hbl) hhost)
+        (fun L hL hE => etcd_dist.serverBadWp d.cluster.withoutDiscovery Hc Hfips i L hL ((congrFun hE _).trans hbl) hhost)
     isplitr
     · ipureintro
       exact Hk

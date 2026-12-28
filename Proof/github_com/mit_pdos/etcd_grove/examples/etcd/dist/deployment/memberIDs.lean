@@ -41,7 +41,7 @@ theorem memberIDs.wp_proof [go_etcd_io.etcd.server.v3.etcdserver.api.membership.
   wp_start as #Hd
   wp_auto
   iunfold deploymentRepr at Hd
-  icases Hd with ⟨#Hm, %htok, %hcfg, #Hw, %ss, #Hn, #Hns⟩
+  icases Hd with ⟨#Hm, %htok, %hcfg, #Hw, %ss, #Hn, #Hns, -⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hm
   rw [List.length_map] at Hlen
   ihave HI : (∃ (k : Nat) (mv : deployment.Member) (isl : GoSlice) (xs : List w64),

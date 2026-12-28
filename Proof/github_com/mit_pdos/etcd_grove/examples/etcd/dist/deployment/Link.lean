@@ -10,10 +10,12 @@ module
 
 public import Proof.encoding.binary.bigEndian__Uint64
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.AddrOk
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment__DiscoveryService
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment__Endpoints
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment__HealthEndpoints
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment__Node
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment__Stops
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.DiscoveryOk
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.IdsOk
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Kind__String
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.NeedsAuth
@@ -22,6 +24,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.WellFormed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.alone
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.boundsOk
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.clusterWellFormed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.compatible
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.decimal
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.grantsLeases
@@ -64,6 +67,22 @@ theorem binary.bigEndian.wp_Uint64 :
     EtcdGrove.binary.bigEndian.Uint64.spec (GF := GF) (hG := hG) :=
   EtcdGrove.binary.bigEndian.Uint64.wp_proof
 
+theorem wp_nameOk :
+    EtcdGrove.etcd_dist.nameOk.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_dist.nameOk.wp_proof
+
+theorem wp_kindNames :
+    EtcdGrove.etcd_dist.kindNames.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_dist.kindNames.wp_proof
+
+theorem wp_boundsOk :
+    EtcdGrove.etcd_dist.boundsOk.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_dist.boundsOk.wp_proof
+
+theorem wp_NodeCount :
+    EtcdGrove.etcd_dist.NodeCount.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_dist.NodeCount.wp_proof
+
 theorem wp_grantsLeases :
     EtcdGrove.etcd_dist.grantsLeases.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_dist.grantsLeases.wp_proof
@@ -72,33 +91,9 @@ theorem wp_RaftIdOk :
     EtcdGrove.etcd_dist.RaftIdOk.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_dist.RaftIdOk.wp_proof
 
-theorem wp_kindNames :
-    EtcdGrove.etcd_dist.kindNames.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_dist.kindNames.wp_proof
-
-theorem Kind.wp_String :
-    EtcdGrove.etcd_dist.Kind.String.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_dist.Kind.String.wp_proof wp_kindNames
-
 theorem wp_alone :
     EtcdGrove.etcd_dist.alone.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_dist.alone.wp_proof
-
-theorem wp_NeedsAuth :
-    EtcdGrove.etcd_dist.NeedsAuth.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_dist.NeedsAuth.wp_proof wp_alone
-
-theorem wp_NodeCount :
-    EtcdGrove.etcd_dist.NodeCount.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_dist.NodeCount.wp_proof
-
-theorem wp_nameOk :
-    EtcdGrove.etcd_dist.nameOk.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_dist.nameOk.wp_proof
-
-theorem wp_boundsOk :
-    EtcdGrove.etcd_dist.boundsOk.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_dist.boundsOk.wp_proof
 
 theorem wp_needsSoleWriter :
     EtcdGrove.etcd_dist.needsSoleWriter.spec (GF := GF) (hG := hG) :=
@@ -111,6 +106,14 @@ theorem wp_writesKeys :
 theorem wp_compatible :
     EtcdGrove.etcd_dist.compatible.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_dist.compatible.wp_proof wp_alone wp_needsSoleWriter wp_writesKeys wp_grantsLeases
+
+theorem wp_NeedsAuth :
+    EtcdGrove.etcd_dist.NeedsAuth.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_dist.NeedsAuth.wp_proof wp_alone
+
+theorem Kind.wp_String :
+    EtcdGrove.etcd_dist.Kind.String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_dist.Kind.String.wp_proof wp_kindNames
 
 end links
 
@@ -131,6 +134,10 @@ theorem wp_decimal :
 theorem wp_AddrOk :
     EtcdGrove.etcd_dist.AddrOk.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_dist.AddrOk.wp_proof wp_decimal
+
+theorem Deployment.wp_DiscoveryService :
+    EtcdGrove.etcd_dist.Deployment.DiscoveryService.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_dist.Deployment.DiscoveryService.wp_proof
 
 theorem Deployment.wp_Endpoints :
     EtcdGrove.etcd_dist.Deployment.Endpoints.spec (GF := GF) (hG := hG) :=
@@ -176,9 +183,17 @@ theorem wp_IdsOk :
     EtcdGrove.etcd_dist.IdsOk.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_dist.IdsOk.wp_proof wp_memberIDs wp_grantsLeases wp_RaftIdOk
 
+theorem wp_clusterWellFormed :
+    EtcdGrove.etcd_dist.clusterWellFormed.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_dist.clusterWellFormed.wp_proof wp_nameOk wp_kindNames wp_boundsOk wp_AddrOk wp_NodeCount wp_IdsOk wp_compatible wp_NeedsAuth (_root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof _root_.Perennial.EtcdGrove.fs.FileMode.String.wp_proof)
+
+theorem wp_DiscoveryOk :
+    EtcdGrove.etcd_dist.DiscoveryOk.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_dist.DiscoveryOk.wp_proof wp_clusterWellFormed Deployment.wp_DiscoveryService wp_nameOk (_root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof _root_.Perennial.EtcdGrove.fs.FileMode.String.wp_proof)
+
 theorem wp_WellFormed :
     EtcdGrove.etcd_dist.WellFormed.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_dist.WellFormed.wp_proof wp_nameOk wp_kindNames wp_boundsOk wp_AddrOk wp_NodeCount wp_IdsOk wp_compatible wp_NeedsAuth (_root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof _root_.Perennial.EtcdGrove.fs.FileMode.String.wp_proof)
+  EtcdGrove.etcd_dist.WellFormed.wp_proof wp_clusterWellFormed wp_DiscoveryOk
 
 end links_hasLC
 

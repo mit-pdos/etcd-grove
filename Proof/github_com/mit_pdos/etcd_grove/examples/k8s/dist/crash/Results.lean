@@ -32,9 +32,9 @@ a k8s cluster has no Maintenance client), and the one open law is `etcd_dist.etc
 law's proof. -/
 theorem k8s_robust_of_hostLaw (hhost : netutil.GetDefaultHost.law) :
     k8s_robust.spec :=
-  k8s_robust_of_law hhost (fun d Hd boot Hbf Henv Hfips Hmux _ _ Hrb =>
+  k8s_robust_of_law hhost (fun d Hd Hdisc boot Hbf Henv Hfips Hmux _ _ Hrb =>
     -- (#99 gate (C)) the #99 premises, proved
-    etcd_dist.clusterStartDCC_none d Hd boot Hbf Henv Hfips Hmux Hrb etcd_dist.Skel.corruptLinksAtD hhost
+    etcd_dist.clusterStartDCC_none d Hd Hdisc boot Hbf Henv Hfips Hmux Hrb etcd_dist.Skel.corruptLinksAtD hhost
       etcd_dist.Skel.Stage1.distMainArm_law_holds)
 
 #print axioms k8s_robust_of_hostLaw

@@ -24,6 +24,12 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 def argTexts [GooseExts] (c : server.Config) (ps : List server.Peer) : List GoString :=
   go!"etcd" :: (mainArgs c ps).map fun a => flag.argText a.name a.text
 
+/-- Without a discovery service, the command line is `argTexts`. -/
+theorem argTextsD_none [GooseExts] (c : server.Config) (ps : List server.Peer) : argTextsD c ps [] = argTexts c ps := by
+  unfold argTextsD argTexts clusterTexts
+  rw [ite_eq_left rfl, mainArgs_eq]
+  simp [settingTexts]
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]

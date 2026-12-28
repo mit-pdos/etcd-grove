@@ -76,7 +76,7 @@ theorem NodeDeployment.wp_proof (sN : Workload → w64 → List GoString → Lis
       simp only [↓reduceIte]
       iintro Hsh
       wp_if_destruct
-      · wp_apply (hEp v.Cluster' d.cluster) as %eps Heps
+      · wp_apply (hEp v.Cluster' d.cluster) as %eps ⟨Heps, -⟩
         · iframe #
         imod ownSlice_persist _ _ _ $$ Heps with #Heps
         rw [Hsw]
@@ -92,7 +92,7 @@ theorem NodeDeployment.wp_proof (sN : Workload → w64 → List GoString → Lis
       iintro Hsh
       wp_if_destruct
       · exact Hif.elim
-      · wp_apply (hEp v.Cluster' d.cluster) as %eps Heps
+      · wp_apply (hEp v.Cluster' d.cluster) as %eps ⟨Heps, -⟩
         · iframe #
         imod ownSlice_persist _ _ _ $$ Heps with #Heps
         rw [Hcw]

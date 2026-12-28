@@ -13,6 +13,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberStop
 public import Proof.net.ListenerServeClose
 public import Perennial.Spec.time.Sleep
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.ServerConfigPlain
 
 @[expose] public section
 
@@ -153,7 +154,7 @@ theorem MainLogger.wp_proofRunU
   simp only [Bool.not_true]
   (try wp_auto)
   -- `serverConfig(c, lg)`
-  wp_apply (wp_serverConfig _ (d.members.map peerOf) lg (by rw [peerOf_names]; exact Hnnd)) $$ []
+  wp_apply (serverConfig.plain wp_serverConfig _ (d.members.map peerOf) lg (by rw [peerOf_names]; exact Hnnd) rfl) $$ []
     as %cfg ⟨%cluster, %M, %pu, %cu, %fgp, %Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfic, #Hfgc, #Hflc, -⟩
   · isplitr
     · iExactEq Hcl; rfl

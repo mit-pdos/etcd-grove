@@ -36,7 +36,7 @@ theorem etcdMembersBootNC_none_of (hhost : netutil.GetDefaultHost.law) (hEMnc : 
     [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
+    (d : Deployment) (Hd : d.WellFormed) (Hdisc : d.discovery = []) (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (σs : List state) (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (Hbinlog : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
@@ -69,7 +69,7 @@ theorem etcdMembersBootNC_none_of (hhost : netutil.GetDefaultHost.law) (hEMnc : 
     have hi : i < d.members.length := Hσs.1 ▸ hiσ
     have Hst := Hσs.2 (d.members[i], σs[i]) (List.mem_iff_getElem.mpr
       ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
-    exact server.member_boot_none d Hd boot Hbf Henv Hfips Hmux
+    exact server.member_boot_none d Hd Hdisc boot Hbf Henv Hfips Hmux
       i d.members[i] (List.getElem?_eq_getElem hi) σs[i] Hst (HEnv σs[i] (List.getElem_mem hiσ))
       (Hbinlog σs[i] (List.getElem_mem hiσ)) (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, atCtx L⟩))
       hhost (fun L => hEMnc L)

@@ -27,13 +27,14 @@ variable [sem : go.Semantics]
 variable [package_sem : deployment.Assumptions]
 
 /-- Of a Go value `v` holding `d`, `v.Endpoints()` returns a new slice of `d`'s members' client
-addresses. -/
+addresses (the nil slice if it has none). -/
 abbrev Deployment.Endpoints.spec : Prop :=
   ∀ (v : deployment.Deployment) (d : Deployment),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment ∗
       deploymentRepr v d }}
     (App (Val #(methods deployment.Deployment.ty go!"Endpoints" #v)) (Val #()))
-  {{ (sl : GoSlice), RET #sl; sl ↦* d.members.map Member.client }}
+  {{ (sl : GoSlice), RET #sl; sl ↦* d.members.map Member.client ∗
+      ⌜d.members = [] → sl = slice.nil⌝ }}
 
 end spec
 

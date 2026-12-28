@@ -40,7 +40,7 @@ theorem IdsOk.wp_proof
   wp_apply (hIDs v d hfips hpeers) $$ [] as %isl %ids ⟨Hids, %Hids⟩
   · iframe #
   iunfold deploymentRepr at Hd
-  icases Hd with ⟨#Hm, %htok, %hcfg, #Hw, %ss, #Hn, #Hns⟩
+  icases Hd with ⟨#Hm, %htok, %hcfg, #Hw, %ss, #Hn, #Hns, -⟩
   ihave %Hlw := ownSlice_len _ _ _ $$ Hw
   rw [List.length_map] at Hlw
   ihave HI : (∃ (j : Nat) (wv : deployment.Workload) (g : Bool),

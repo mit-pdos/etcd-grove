@@ -138,7 +138,7 @@ some compaction mode and cluster retention meet `v3compactor.bootCfg` (off: no c
 periodic: retention `0`). -/
 theorem compactorCfg_of_wf {d : Deployment} (Hd : d.WellFormed) :
     ∃ cret : Nat, v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret := by
-  obtain ⟨t, ⟨-, -, ⟨hc, -⟩, -, -⟩, hw⟩ := Hd
+  obtain ⟨⟨t, ⟨-, -, ⟨hc, -⟩, -, -⟩, hw⟩, -⟩ := Hd
   -- `WellFormed`'s conjuncts by their statements, not their positions
   have hs' : t.cfg.Supported := by grind [typed.Deployment.WellFormed]
   obtain ⟨hs, -⟩ := hs'

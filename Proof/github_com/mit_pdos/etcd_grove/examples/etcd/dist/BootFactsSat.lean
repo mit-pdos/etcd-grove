@@ -48,6 +48,7 @@ theorem satD_ids : satD.ids = [pgId] := by
 
 /-- **The deployment passes Go's check.** -/
 theorem satD_wf : satD.WellFormed := by
+  refine ⟨?_, fun h => absurd rfl h⟩
   refine ⟨⟨satD.members, satD.token, ⟨.off, 1, 1, false, 0⟩, [], []⟩, ⟨rfl, rfl, ?_, List.Forall₂.nil, rfl⟩, ?_⟩
   · unfold typed.ServerCfg.Encodes satD; decide
   · have e : typed.Deployment.ids ⟨satD.members, satD.token, ⟨.off, 1, 1, false, 0⟩, [], []⟩ = [pgId] := satD_ids

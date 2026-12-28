@@ -98,7 +98,7 @@ theorem Node.wp_proof (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.dep
       simp only [hc0, hcl, and_self, ↓reduceIte]
       wp_apply (wp_load_slice_index s (sint.Z c) ns DFrac.discard a hc0) $$ [] as -
       · iframe #; ipureintro; exact ha
-      wp_apply (Deployment.wp_Endpoints v d) as %eps Heps
+      wp_apply (Deployment.wp_Endpoints v d) as %eps ⟨Heps, -⟩
       · iframe #
       imod ownSlice_persist _ _ _ $$ Heps with #Heps
       have hcount := nodeList_length_lt hwf

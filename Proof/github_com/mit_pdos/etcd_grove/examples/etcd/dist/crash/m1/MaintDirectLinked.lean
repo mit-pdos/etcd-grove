@@ -24,12 +24,15 @@ theorem Deployment.directPlan_input (d : Deployment) :
 
 theorem Deployment.directPlan_wf {d : Deployment} (h : d.WellFormed) :
     d.directPlan.WellFormed := by
-  obtain ⟨t, ⟨hm, ht, hcfg, _, _⟩, hw⟩ := h
+  obtain ⟨⟨t, ⟨hm, ht, hcfg, _, _⟩, hw⟩, hdisc⟩ := h
   have hq : d.cfg.quota = W64 0 ↔ t.cfg.quota = 0 := by
     have he := hcfg.2.2.2.2.2.2
     constructor
     · intro h; rw [h] at he; simpa using he.symm
     · intro h; rw [h] at he; word
+  refine ⟨?_, fun hne => ⟨(hdisc hne).1, (hdisc hne).2.1, fun a ha hm => (hdisc hne).2.2 a ha
+    ((List.mem_append.1 hm).elim (List.mem_append_left _) (fun h => absurd h (by
+      simp only [Deployment.directPlan]; split <;> simp)))⟩⟩
   refine ⟨{t with
     cfg := {t.cfg with auth := false}
     workloads := if t.cfg.quota = 0 then [] else [.quota]

@@ -315,7 +315,7 @@ number of goroutines, and the number of rounds is nonnegative. -/
 theorem maint_bounds {d : Deployment} (Hd : d.WellFormed) {w : Workload}
     (hw : w ∈ d.workloads) (hk : w.kind = W64 11) :
     0 ≤ sint.Z w.clients ∧ sint.Z w.clients < 2 ^ 31 ∧ 0 ≤ sint.Z w.ops := by
-  obtain ⟨t, he, ht⟩ := Hd
+  obtain ⟨⟨t, he, ht⟩, -⟩ := Hd
   obtain ⟨tw, htw, hen⟩ := wf_mem he hw
   have hb : ∀ v ∈ t.workloads, v.BoundsOk := by grind [typed.Deployment.WellFormed]
   have bound := hb tw htw
@@ -330,7 +330,7 @@ theorem maint_bounds {d : Deployment} (Hd : d.WellFormed) {w : Workload}
 theorem health_bounds {d : Deployment} (Hd : d.WellFormed) {w : Workload}
     (hw : w ∈ d.workloads) (hk : w.kind = W64 17) :
     0 ≤ sint.Z w.clients ∧ sint.Z w.clients < 2 ^ 31 ∧ 0 ≤ sint.Z w.ops := by
-  obtain ⟨t, he, ht⟩ := Hd
+  obtain ⟨⟨t, he, ht⟩, -⟩ := Hd
   obtain ⟨tw, htw, hen⟩ := wf_mem he hw
   have hb : ∀ v ∈ t.workloads, v.BoundsOk := by grind [typed.Deployment.WellFormed]
   have bound := hb tw htw
@@ -344,7 +344,7 @@ theorem health_bounds {d : Deployment} (Hd : d.WellFormed) {w : Workload}
 /-- **With the health workload (kind 17), every member serves its health endpoints.** -/
 theorem health_served {d : Deployment} (Hd : d.WellFormed) {w : Workload}
     (hw : w ∈ d.workloads) (hk : w.kind = W64 17) : ∀ m ∈ d.members, m.health ≠ [] := by
-  obtain ⟨t, he, ht⟩ := Hd
+  obtain ⟨⟨t, he, ht⟩, -⟩ := Hd
   obtain ⟨tw, htw, hen⟩ := wf_mem he hw
   have hh : ∀ v ∈ t.workloads, v.needsHealth = true → ∀ m ∈ t.members, m.health ≠ [] := by
     grind [typed.Deployment.WellFormed]
@@ -362,7 +362,7 @@ theorem health_addrOk {d : Deployment} (Hd : d.WellFormed) {m : Member} (hm : m 
 
 /-- **The workloads' kinds are distinct.** -/
 theorem kinds_nodup {d : Deployment} (Hd : d.WellFormed) : (d.workloads.map (·.kind)).Nodup := by
-  obtain ⟨t, he, hw⟩ := Hd
+  obtain ⟨⟨t, he, hw⟩, -⟩ := Hd
   have hcomp : typed.Compatible t.workloads := by grind [typed.Deployment.WellFormed]
   rw [cls_forall₂_map typed.Workload.kindW (·.kind) (fun _ _ h => h.kind) he.2.2.2.1]
   have hk : (t.workloads.map typed.Workload.kind).Nodup := hcomp.1
@@ -377,7 +377,7 @@ workload that needs it; such a workload runs alone). -/
 theorem auth_class {d : Deployment} (Hd : d.WellFormed) (h : d.cfg.auth = true) :
     d.workloads.map (·.kind) = [W64 5] ∨ d.workloads.map (·.kind) = [W64 6] ∨
       d.workloads.map (·.kind) = [W64 12] := by
-  obtain ⟨t, he, hw⟩ := Hd
+  obtain ⟨⟨t, he, hw⟩, -⟩ := Hd
   have ha : t.cfg.auth = true := by rw [← he.2.2.1.2.2.2.1]; exact h
   have hq1 : t.cfg.auth = true → ∃ w ∈ t.workloads, w.needsAuth = true := by
     grind [typed.Deployment.WellFormed]
@@ -403,7 +403,7 @@ theorem class_auth {d : Deployment} (Hd : d.WellFormed) (h5 : d.workloads.map (�
     obtain ⟨w, hw⟩ := List.length_eq_one_iff.1 hl
     exact ⟨w, hw⟩
   have hk : w.kind = W64 5 := by rw [hw] at h5; simpa using h5
-  obtain ⟨t, he, htw⟩ := Hd
+  obtain ⟨⟨t, he, htw⟩, -⟩ := Hd
   have hws := he.2.2.2.1
   have hnn : t.nodes = d.nodes := he.2.2.2.2
   obtain ⟨tw, htwm, hen⟩ := wf_mem he (show w ∈ d.workloads by rw [hw]; exact List.mem_singleton_self w)
@@ -439,7 +439,7 @@ theorem class_authLease {d : Deployment} (Hd : d.WellFormed) (h6 : d.workloads.m
     obtain ⟨w, hw⟩ := List.length_eq_one_iff.1 hl
     exact ⟨w, hw⟩
   have hk : w.kind = W64 6 := by rw [hw] at h6; simpa using h6
-  obtain ⟨t, he, htw⟩ := Hd
+  obtain ⟨⟨t, he, htw⟩, -⟩ := Hd
   have hws := he.2.2.2.1
   have hnn : t.nodes = d.nodes := he.2.2.2.2
   obtain ⟨tw, htwm, hen⟩ := wf_mem he (show w ∈ d.workloads by rw [hw]; exact List.mem_singleton_self w)
@@ -475,7 +475,7 @@ theorem class_authAdmin {d : Deployment} (Hd : d.WellFormed) (h12 : d.workloads.
     obtain ⟨w, hw⟩ := List.length_eq_one_iff.1 hl
     exact ⟨w, hw⟩
   have hk : w.kind = W64 12 := by rw [hw] at h12; simpa using h12
-  obtain ⟨t, he, htw⟩ := Hd
+  obtain ⟨⟨t, he, htw⟩, -⟩ := Hd
   have hws := he.2.2.2.1
   have hnn : t.nodes = d.nodes := he.2.2.2.2
   obtain ⟨tw, htwm, hen⟩ := wf_mem he (show w ∈ d.workloads by rw [hw]; exact List.mem_singleton_self w)
@@ -506,7 +506,7 @@ theorem kinds_of_authLease {d : Deployment} (Hd : d.WellFormed) (h : ∃ w ∈ d
     d.workloads.map (·.kind) = [W64 6] := by
   obtain ⟨w, hwm, hk⟩ := h
   have ha : d.cfg.auth = true := by
-    obtain ⟨t, he, htw⟩ := Hd
+    obtain ⟨⟨t, he, htw⟩, -⟩ := Hd
     obtain ⟨tw, htwm, hen⟩ := wf_mem he hwm
     have htk : tw = .authLease := by
       have e := hen.kind
@@ -534,7 +534,7 @@ the members' ids are apart in 15 bits (`WellFormed`'s `grantsLeases` clause). -/
 theorem lmOf_revocable_apart {d : Deployment} (Hd : d.WellFormed) :
     lmOf d = .revocable → leaseIdsApart d.ids := by
   intro hlm
-  obtain ⟨t, he, hw⟩ := Hd
+  obtain ⟨⟨t, he, hw⟩, -⟩ := Hd
   have hap : (∃ w ∈ t.workloads, w.grantsLeases = true) → leaseIdsApart t.ids := by
     grind [typed.Deployment.WellFormed]
   have e : t.ids = d.ids := by simp only [typed.Deployment.ids, Deployment.ids, he.1, he.2.1]
@@ -649,7 +649,7 @@ revision mode at a retention `r ≥ 1` (`Supported`) with `1 ≤ r` or `r` itsel
 `compact`, review F5). -/
 theorem cretOf_bootCfg {d : Deployment} (Hd : d.WellFormed) :
     v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention (cretOf d) := by
-  obtain ⟨t, he, hw⟩ := Hd
+  obtain ⟨⟨t, he, hw⟩, -⟩ := Hd
   have hc := he.2.2.1.1
   have hs' : t.cfg.Supported := by grind [typed.Deployment.WellFormed]
   have hF5 : typed.Workload.compact ∈ t.workloads → t.cfg.compactor.isPeriodic = false := by
@@ -756,7 +756,7 @@ theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = fa
       (∀ w ∈ d.workloads, w.kind = W64 23 ∨ w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17) ∧
       (∀ ns ∈ d.nodes, ns = []) ∧ lmOf d = .none) := by
   have Hd' := Hd
-  obtain ⟨t, he, hw⟩ := Hd'
+  obtain ⟨⟨t, he, hw⟩, -⟩ := Hd'
   have ha' : t.cfg.auth = false := by rw [← he.2.2.1.2.2.2.1]; exact ha
   have hws := he.2.2.2.1
   have hnn : t.nodes = d.nodes := he.2.2.2.2
@@ -944,7 +944,7 @@ theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = fa
 /-- All three auth workloads run alone. Any list with more than one workload
 has at most eighteen kinds because `locks`, `recipes` and `leasing` also exclude one another. -/
 theorem workloads_length_le {d : Deployment} (Hd : d.WellFormed) : d.workloads.length ≤ 18 := by
-  obtain ⟨t, he, hw⟩ := Hd
+  obtain ⟨⟨t, he, hw⟩, -⟩ := Hd
   have hcomp : typed.Compatible t.workloads := by grind [typed.Deployment.WellFormed]
   rw [← he.2.2.2.1.length_eq]
   by_cases ha : typed.Workload.auth ∈ t.workloads
@@ -976,7 +976,7 @@ theorem workloads_length_le {d : Deployment} (Hd : d.WellFormed) : d.workloads.l
 /-- The client machines are the node lists' addresses, in order. -/
 theorem nodeList_length_eq {d : Deployment} (Hd : d.WellFormed) : d.nodeList.length = d.nodes.flatten.length := by
   have hl : d.nodes.length = d.workloads.length := by
-    obtain ⟨t, he, hw⟩ := Hd
+    obtain ⟨⟨t, he, hw⟩, -⟩ := Hd
     have hl : t.nodes.length = t.workloads.length := by grind [typed.Deployment.WellFormed]
     rw [← he.2.2.2.2, hl, he.2.2.2.1.length_eq]
   unfold Deployment.nodeList
@@ -995,7 +995,7 @@ theorem nodeList_length_lt {d : Deployment} (Hd : d.WellFormed) : d.nodeList.len
     · rw [List.flatten_eq_nil_iff.2 hn0]; decide
     · rw [List.flatten_eq_nil_iff.2 hn0]; decide
     · rw [List.flatten_eq_nil_iff.2 hn0]; decide
-  · obtain ⟨t, he, hw⟩ := Hd
+  · obtain ⟨⟨t, he, hw⟩, -⟩ := Hd
     have ha' : t.cfg.auth = true := by rw [← he.2.2.1.2.2.2.1]; exact ha
     have hq1 : t.cfg.auth = true → ∃ w ∈ t.workloads, w.needsAuth = true := by
       grind [typed.Deployment.WellFormed]

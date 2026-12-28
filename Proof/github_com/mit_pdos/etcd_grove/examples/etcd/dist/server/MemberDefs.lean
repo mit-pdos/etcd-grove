@@ -77,7 +77,7 @@ structure BootGoD (d : Deployment) (ps : List w64) (ctxs : List (List w8)) : Pro
 def peerOf (m : Member) : server.Peer := { Name' := m.name, Addr' := m.peer }
 
 /-- **Member `m`'s configuration in the deployment `d`** (`server.ConfigOf(d, i)`'s value, its initial cluster
-the slice `cl`). -/
+the slice `cl`), when it has no discovery service (`configReprAt` is the general form). -/
 def configOf (d : Deployment) (m : Member) (cl : GoSlice) : server.Config :=
   { Name' := m.name, Peer' := m.peer, Client' := m.client, Health' := m.health, Cluster' := cl, Token' := d.token,
     CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount,
@@ -85,7 +85,7 @@ def configOf (d : Deployment) (m : Member) (cl : GoSlice) : server.Config :=
     -- (#99 boot, 2026-12-19) the corruption checks (f8b106da6e0)
     CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime,
     InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag,
-    Quota' := d.cfg.quota, StopAfter' := m.stopAfter }
+    Quota' := d.cfg.quota, StopAfter' := m.stopAfter, Discovery' := slice.nil }
 
 /-- **The initial cluster's URLs by name, as `serverConfig` builds them** (from `server.Peer`s): a name to the
 one peer URL `http://Addr` of its first entry, any other name to none. -/
@@ -122,6 +122,33 @@ variable [sem : go.Semantics]
 def configRepr (cv : server.Config) (d : Deployment) (i : Nat) : IProp GF :=
   iprop(∃ m : Member, ⌜d.members[i]? = some m ∧ cv = configOf d m cv.Cluster'⌝ ∗
     cv.Cluster' ↦*□ d.members.map peerOf)
+
+/-- **`cv` is member `i`'s configuration of the deployment `d`, with or without a discovery service** (persistent;
+`ConfigOf`'s post): as `configRepr`, and `Discovery` a slice of the discovery service's client addresses, nil if it has
+none. -/
+def configReprAt (cv : server.Config) (d : Deployment) (i : Nat) : IProp GF :=
+  iprop(∃ m : Member, ⌜d.members[i]? = some m ∧ cv = { configOf d m cv.Cluster' with Discovery' := cv.Discovery' } ∧
+      (d.discovery = [] → cv.Discovery' = slice.nil)⌝ ∗
+    cv.Cluster' ↦*□ d.members.map peerOf ∗ cv.Discovery' ↦*□ d.discovery.map Member.client)
+
+instance configReprAt_persistent (cv : server.Config) (d : Deployment) (i : Nat) :
+    Persistent (configReprAt (GF := GF) cv d i) := by
+  unfold configReprAt; infer_instance
+
+open Iris.ProofMode in
+/-- Without a discovery service, `configReprAt` is `configRepr`. -/
+theorem configReprAt_none {cv : server.Config} {d : Deployment} {i : Nat} (h : d.discovery = []) :
+    configReprAt (GF := GF) cv d i ⊢ configRepr cv d i := by
+  iintro H
+  iunfold configReprAt at H
+  icases H with ⟨%m, %Hm, Hcl, -⟩
+  iunfold configRepr
+  iexists m
+  iframe Hcl
+  ipureintro
+  obtain ⟨h1, h2, h3⟩ := Hm
+  refine ⟨h1, h2.trans ?_⟩
+  rw [h3 h]; rfl
 
 instance configRepr_persistent (cv : server.Config) (d : Deployment) (i : Nat) :
     Persistent (configRepr (GF := GF) cv d i) := by
@@ -162,6 +189,26 @@ def memberCfg (c : server.Config) (lg : Loc) (cluster : Loc) (pu cu : GoSlice) (
       CompactHashCheckTime' := c.CompactHashCheckTime'
       AuthToken' := go!"simple"
       TokenTTL' := W64 300 }
+
+/-- **The `DiscoveryCfg` `serverConfig(c, lg)` sets**: none (zero) if `c` has no discovery service; else its addresses,
+the token, `embed`'s default times, and the security and auth settings at `sec` and `au`. -/
+def discoveryCfgOf (c : server.Config) (disc : List GoString) (sec au : Loc) :
+    go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.DiscoveryConfig :=
+  if disc = [] then zeroValDef else
+  { Token' := c.Token'
+    ConfigSpec' := { (zeroValDef : go_etcd_io.etcd.client.v3.ConfigSpec) with
+      Endpoints' := c.Discovery'
+      DialTimeout' := W64 2000000000
+      RequestTimeout' := W64 5000000000
+      KeepAliveTime' := W64 2000000000
+      KeepAliveTimeout' := W64 6000000000
+      Secure' := sec
+      Auth' := au } }
+
+/-- **The entries of the initial cluster `serverConfig` keeps**: all of them; with a discovery service, the member's
+own. -/
+def clusterKept (c : server.Config) (disc : List GoString) (pl : List server.Peer) : List server.Peer :=
+  if disc = [] then pl else pl.filter (fun p => decide (p.Name' = c.Name'))
 
 end values
 

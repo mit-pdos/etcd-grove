@@ -41,7 +41,7 @@ theorem MainDeployment.wp_proof
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_MainDeploymentLogger : MainDeploymentLogger.spec (GF := GF) (hG := hG)) :
     MainDeployment.spec (GF := GF) (hG := hG) := by
-  intro CS π TB RB v d i m ps ctxs boot lm g σ0 Hm Hfips Hmux Hbf Hbgo Hrun HLv Hrf Hdbo Hms
+  intro CS π TB RB v d i m ps ctxs boot lm g σ0 Hm Hdisc Hfips Hmux Hbf Hbgo Hrun HLv Hrf Hdbo Hms
   -- `MainDeployment.wp_proofRunR` at the start's resources
   have h := MainDeployment.wp_proofRunR (GF := GF) (hG := hG) wp_NewNop
       iprop(⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
@@ -49,7 +49,7 @@ theorem MainDeployment.wp_proof
       g σ0 v d i
       (fun lg => by
         iintro %Φ ⟨Hpk, Hz, Ht, Hd, Ho, Hv, H⟩ HΦ
-        iapply (wp_MainDeploymentLogger v d i m lg ps ctxs boot lm g σ0 Hm Hfips Hmux Hbf Hbgo Hrun HLv Hrf Hdbo Hms) $$ [Hpk Hz Ht Hd Ho Hv H] HΦ
+        iapply (wp_MainDeploymentLogger v d i m lg ps ctxs boot lm g σ0 Hm Hdisc Hfips Hmux Hbf Hbgo Hrun HLv Hrf Hdbo Hms) $$ [Hpk Hz Ht Hd Ho Hv H] HΦ
         iframe)
   wp_start_folded as ⟨Htok, #Hrepr, #Hvoff, Hown, Hwa, Hshare⟩
   wp_apply h $$ [Htok Hown Hwa Hshare]

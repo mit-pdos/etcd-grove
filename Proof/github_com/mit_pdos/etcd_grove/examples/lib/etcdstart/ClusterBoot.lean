@@ -90,7 +90,7 @@ theorem clusterD_wf (ms : List GMember) (token : GoString) (boot : List LogEntry
     rcases ha with rfl | rfl
     · exact (haok m hm).1
     · exact (haok m hm).2
-  refine ⟨t, ⟨rfl, rfl, ?_, List.Forall₂.nil, rfl⟩, ?_⟩
+  refine ⟨⟨t, ⟨rfl, rfl, ?_, List.Forall₂.nil, rfl⟩, ?_⟩, fun h => absurd rfl h⟩
   · have h : typed.ServerCfg.Encodes ⟨.off, 1, 1, false, 0⟩
         ⟨[], W64 0, W64 1, W64 1, false, W64 0, W64 0, false, W64 0⟩ := by
       unfold typed.ServerCfg.Encodes; decide

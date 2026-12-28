@@ -51,7 +51,7 @@ theorem Serve.wp_proof (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.de
     iapply HΦ; itrivial
   | nil =>
     wp_auto
-    wp_apply (Deployment.wp_Endpoints v d) as %eps Heps
+    wp_apply (Deployment.wp_Endpoints v d) as %eps ⟨Heps, -⟩
     · iframe #
     iapply fupd_wp
     imod ownSlice_persist _ _ _ $$ Heps with #Heps

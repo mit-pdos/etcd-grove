@@ -199,7 +199,7 @@ theorem etcdBootCOff_realOf [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
   intro G hb hCL hEM
   have he : EtcdEnv d := by
-    obtain ⟨_, _, h, _⟩ := Hp
+    obtain ⟨_, _, _, h, _⟩ := Hp
     exact h
   exact etcdBootCOff_img d Hd hlegacy Hcls σs σc σn Hp Hfips Hmux hhost hb (Stage1.realR (Stage1.seamsX (G := G)) d)
     (fun boot c i hs => (Stage1.realR_hyps (H (G := G)) d Hd Hcls hb he Hfips boot c i hs).withStop

@@ -108,7 +108,7 @@ private theorem wellFormed_wlPure_counts {d : Deployment} (hw : d.WellFormed) {w
     0 ≤ sint.Z w.goNodeCount ∧ sint.Z w.goNodeCount < 2 ^ 31 ∧
       ((w.kind = W64 1 ∨ w.kind = W64 2) → 0 ≤ sint.Z w.ops ∧ sint.Z w.clients * sint.Z w.ops < 2 ^ 62) ∧
       (w.kind = W64 10 → 0 ≤ sint.Z w.clients) := by
-  obtain ⟨t, he, hwf⟩ := hw
+  obtain ⟨⟨t, he, hwf⟩, -⟩ := hw
   obtain ⟨-, -, -, hws, -⟩ := he
   have hb : ∀ tw ∈ t.workloads, tw.BoundsOk := by grind [typed.Deployment.WellFormed]
   obtain ⟨tw, htw, henc⟩ := forall₂_mem_right hws w hm
@@ -189,7 +189,7 @@ theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (h
     wlPure w := by
   obtain ⟨h1, h2, h3, h4⟩ := wellFormed_wlPure_counts hw hm
   refine ⟨h1, h2, h3, h4, fun h => ?_⟩
-  obtain ⟨t, he, hwf⟩ := hw
+  obtain ⟨⟨t, he, hwf⟩, -⟩ := hw
   obtain ⟨-, -, -, hws, -⟩ := he
   have hb : ∀ tw ∈ t.workloads, tw.BoundsOk := by grind [typed.Deployment.WellFormed]
   obtain ⟨tw, htw, henc⟩ := forall₂_mem_right hws w hm
