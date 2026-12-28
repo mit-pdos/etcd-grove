@@ -40,9 +40,7 @@ axiom prometheus.histogram.Observe.implOk 8873696383730110657
 axiom proto.CloneConfState.wp_proof 5079230418568117489
 axiom proto.CloneEntry.wp_proof 3230757213854152364
 axiom proto.CloneSnapshot.wp_proof 14614305231050326704
-axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.SizeEntry.wp_proof 16310687437093627249
-axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom proto.UnmarshalConfChange.wp_proof 3301102742048221485
 axiom proto.UnmarshalConfChangeV2.wp_proof 943411155310911767
 axiom rafthttp.addPeerToProber.implOk 3922449010506142484
@@ -170,7 +168,6 @@ opaque http.srvReqCtxRaw
 opaque http.transportErrRaw
 opaque http.transportOkRaw
 opaque io.pipeW
-opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque pbUnmarshalLeft
 opaque prometheus.metric.histogramOk

@@ -118,8 +118,6 @@ axiom prometheus.NewHistogram.implOk 16765167558413535882
 axiom prometheus.NewHistogramVec.implOk 17157466214544234407
 axiom prometheus.histogram.Observe.implOk 8873696383730110657
 axiom proto.EqualStatus.implOk 10522554373769022884
-axiom proto.Marshal.wp_proof 5008557925929144314
-axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom rafthttp.addPeerToProber.implOk 3922449010506142484
 axiom rafthttp.netErrNotRemoved_okP 16373787686205579233
 axiom rand.Float64.implOk 7655886293047999035
@@ -144,7 +142,6 @@ axiom tracing.Start.implOk 9384687473910671770
 axiom transport.NewTimeoutTransport.implOk 775561331814095715
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.logUnaryRequestStats.implOk 3382374833411576507
-axiom v3rpc.pbWatchResponseT_reg 6826522337021041429
 axiom zap.Stack.implOk 2905345365510728914
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
@@ -317,7 +314,6 @@ opaque io.pipeW
 opaque k8sfeature.featureOffRaw
 opaque k8sfeature.featureOnRaw
 opaque metrics.latencyTrackerOk
-opaque mvcc.kvEncode
 opaque promSrvMetricsRaw
 opaque promUnaryIc
 opaque prometheus.metric.histogramOk

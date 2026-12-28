@@ -54,9 +54,6 @@ axiom bridge.bridge.Blackhole.wp_proof 6421658735652536524
 axiom bridge.bridge.DropConnections.wp_proof 10915893808079580794
 axiom bridge.bridge.Unblackhole.wp_proof 18000971511987714908
 axiom bridge.bridgeAt 15049005131196096463
-axiom etcd_dist.pbDowngradeRequestT_reg 6247262477239433710
-axiom etcd_dist.pbDowngradeResponseT_reg 9097489953422261632
-axiom etcd_dist.pbStatusResponseT_reg 16964380434352622062
 axiom grpc.ClientConn.Invoke.wp_proof 3586142193776389282
 axiom grpc.ClientConn.NewStream.wp_proof 10915279243873787178
 axiom grpc.Server.Serve.wp_proof 8219181705180776360
@@ -95,8 +92,6 @@ axiom http.respWriteHeader_implOk 16632949322563662974
 axiom http.respWrite_implOk 15148722001228037999
 axiom probing.NewHandler.implOk 11296721131882998370
 axiom v3rpc.codec_proto 131079199783827209
-axiom v3rpc.pbRangeStreamResponseT_reg 4689401160442370467
-axiom v3rpc.pbWatchResponseT_reg 6826522337021041429
 opaque Perennial.net.http.godebugHttpmuxgo121
 opaque grpcCliPI
 opaque grpcProtoCodec
