@@ -78,8 +78,8 @@ abbrev transport.NewTimeoutTransport.specErr (Er : GoInterface → IProp GF) : P
           http.roundTripperOk H (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #tr) }}
 
 /-- `specErr` with a premise `T` of the `TLSInfo` besides `transport.tlsEmpty` (p2-mainlibs, 2026-12-28): at
-`fun _ => True` it is `specErr`. The callers that give `NewTimeoutTransport` the member's peer `TLSInfo` take it at
-`transport.tlsNone`, where the call returns no error (`specReadable`). -/
+`fun _ => True` it is `specErr`, and `specErr` gives it at any `T`. rafthttp's error-path specs (`NewRoundTripper.specErrT`, ...) take it,
+at `transport.tlsNone` (the member's peer `TLSInfo`) on the path from `NewServer`, from `specReadable`. -/
 abbrev transport.NewTimeoutTransport.specErrT (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop)
     (Er : GoInterface → IProp GF) : Prop :=
   ∀ (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt rd wr : w64),
@@ -92,15 +92,12 @@ abbrev transport.NewTimeoutTransport.specErrT (T : go_etcd_io.etcd.client.pkg.v3
         □ ∀ H : http.HttpNet GF,
           http.roundTripperOk H (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #tr) }}
 
-/-- **`NewTimeoutTransport`'s error can be read** at a `TLSInfo` with no certificate, key or CA file, no local address and
-`EmptyCN` false (`transport.tlsNone`), the member's peer `TLSInfo`: there it returns no error (the axiom
-`transport.NewTimeoutTransport.implOk`'s first conjunct, p2-mainlibs, 2026-12-28, coordinator-E #102 8139051641), so any
-predicate of the error holds of it. Proved: `transport.NewTimeoutTransport.wp_proofReadable`. (p2-su-err, 2026-12-24, until
-then: `specErr errReadable` at every `transport.tlsEmpty` `TLSInfo`, a hypothesis of the specs that say `NewServer`'s
-error can be read, since the axiom said only that the error is not `nil`; `notes/specs-only/ledger.md`, 2026-12-24,
-"NewServer's error can be read", and 2026-12-28.) -/
+/-- **The error can be read** (p2-su-err; `notes/specs-only/ledger.md`, 2026-12-24, "NewServer's error can be read"):
+`NewTimeoutTransport`'s error can be read (`errReadable`). It is a theorem, `transport.NewTimeoutTransport.wp_proofReadable`, from the axiom
+`transport.NewTimeoutTransport.implOk` in its new form (2026-12-26, approved, #102 8088818225). The specs that say `NewServer`'s error can be read take it as a hypothesis, under this name and no
+other. Go's errors here are `info.ClientConfig()`'s: at `transport.tlsEmpty` it reads no certificate file. -/
 abbrev transport.NewTimeoutTransport.specReadable : Prop :=
-  transport.NewTimeoutTransport.specErrT transport.tlsNone errReadable (GF := GF) (hG := hG)
+  transport.NewTimeoutTransport.specErr errReadable (GF := GF) (hG := hG)
 
 end spec
 

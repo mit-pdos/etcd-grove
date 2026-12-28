@@ -72,31 +72,39 @@ abbrev transport.NewTimeoutTransport.implSpecP (impl rtImpl : val) (Q : http.Htt
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         (□ ∀ H : http.HttpNet GF, http.transportRtOkP Q H rtImpl tr) ∗ http.transportOkP Q tr }}
 
-/-- `transport.NewTimeoutTransport.implSpecP` with (p2-mainlibs, 2026-12-28, coordinator-E #102 8139051641) a first
-conjunct: at a `TLSInfo` with no certificate, key or CA file, no local address and `EmptyCN` false (`transport.tlsNone`)
-the error is `nil`. The statement of the axiom `transport.NewTimeoutTransport.implOk` (its docstring: why it is true of Go);
-`implSpecP` is a consequence (`transport.NewTimeoutTransport.implSpecP_of_PN`). -/
-abbrev transport.NewTimeoutTransport.implSpecPN (impl rtImpl : val) (Q : http.HttpPreds GF) : Prop :=
+/-- **`transport.NewTimeoutTransport.implSpecP` whose error can be read** (2026-12-26, approved, #102 8088818225): `errReadable err` in place of
+`err ≠ nil`; the premise and the success are the same. etcd's main searches the error for a `*DiscoveryError` and logs it with `zap.Error`.
+
+True of Go: with no certificate and no key, `NewTransport` (`transport/transport.go:27`) fails with an error of `os.ReadFile` (`*fs.PathError`), of
+`x509.ParseCertificate` (`*errors.errorString`), or of `net.ResolveTCPAddr` (`*net.AddrError`, `*net.DNSError`, whose chain can hold a context's error).
+This assumes that the program leaves `net.DefaultResolver` alone (the axiom's docstring). None has `Format` or
+`Errors`, each unwraps to at most one error, and `Error()` returns. -/
+abbrev transport.NewTimeoutTransport.implSpecRd (impl rtImpl : val) (Q : http.HttpPreds GF) : Prop :=
   ∀ (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt rd wr : w64),
   transport.tlsEmpty info →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport }}
     (App (App (App (App (Val impl) (Val #info)) (Val #dt)) (Val #rd)) (Val #wr))
   {{ (tr : Loc) (err : GoInterface), RET (PairV #tr #err);
-      ⌜transport.tlsNone info → err = GoInterface.nil⌝ ∗
-      (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
-        (□ ∀ H : http.HttpNet GF, http.transportRtOkP Q H rtImpl tr) ∗ http.transportOkP Q tr) }}
+      errReadable err ∨ ⌜err = GoInterface.nil⌝ ∗
+        (□ ∀ H : http.HttpNet GF, http.transportRtOkP Q H rtImpl tr) ∗ http.transportOkP Q tr }}
 
 open Iris.ProofMode in
-/-- `implSpecPN` without its first conjunct. -/
-theorem transport.NewTimeoutTransport.implSpecP_of_PN {impl rtImpl : val} {Q : http.HttpPreds GF}
-    (h : transport.NewTimeoutTransport.implSpecPN (GF := GF) (hG := hG) impl rtImpl Q) :
-    transport.NewTimeoutTransport.implSpecP (GF := GF) (hG := hG) impl rtImpl Q := by
+/-- `implSpecP` from `implSpecRd`: an error that can be read is not `nil`. -/
+theorem transport.NewTimeoutTransport.implSpecP_of_rd (impl rtImpl : val) (Q : http.HttpPreds GF)
+    (h : transport.NewTimeoutTransport.implSpecRd (hG := hG) impl rtImpl Q) :
+    transport.NewTimeoutTransport.implSpecP (hG := hG) impl rtImpl Q := by
   intro info dt rd wr hinfo
-  iintro %Φ #Hpre HΦ
-  iapply (h info dt rd wr hinfo) $$ Hpre
-  iintro !> %tr %err ⟨-, Hpost⟩
+  iintro %Φ Hp HΦ
+  iapply h info dt rd wr hinfo $$ Hp
+  inext
+  iintro %tr %err Hpost
   iapply HΦ
-  iexact Hpost
+  icases Hpost with (Hr | H)
+  · ileft
+    cases err with
+    | nil => iunfold errReadable at Hr; iexfalso; iexact Hr
+    | ok ii => ipureintro; intro hc; cases hc
+  · iright; iexact H
 
 end peerRtP
 

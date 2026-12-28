@@ -30,9 +30,8 @@ would have to state what each of these needs. -/
 def transport.tlsEmpty (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) : Prop :=
   info.CertFile' = (zeroValDef : GoString) ∧ info.KeyFile' = (zeroValDef : GoString)
 
-/-- **No certificate, key or CA file, no local address, and `EmptyCN` false** (p2-mainlibs, 2026-12-28, coordinator-E
-#102 8139051641): a `TLSInfo` at which `NewTimeoutTransport` returns no error (`transport.NewTimeoutTransport.implOk`'s
-first conjunct; Go's three error sites, `client/pkg/transport/listener.go:576-581` (the CA pool of `TrustedCAFile`),
+/-- **No certificate, key or CA file, no local address, and `EmptyCN` false** (p2-mainlibs, 2026-12-28): a `TLSInfo` at
+which `NewTimeoutTransport` returns no error (Go's three error sites, `client/pkg/transport/listener.go:576-581` (the CA pool of `TrustedCAFile`),
 `listener.go:588-610` (`EmptyCN`) and `transport.go:34-38` (resolving `LocalAddr`), are each guarded by one of these
 fields). The member's peer `TLSInfo` is one (`etcd_dist.SrvCfgOpts.Ok.noTLSN`). -/
 def transport.tlsNone (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) : Prop :=

@@ -41,34 +41,24 @@ the returned `*Transport`'s `RoundTrip` to `Transport.RoundTrip.impl`. Until the
 true of the Go code: the spec's docstring.
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`http.httpPredsLit` and the body `Transport.RoundTrip.impl`), so that
 the statement names each opaque it speaks of (pin gate G-6); the old statement is the theorem `transport.NewTimeoutTransport.implOk_lit`.
-
-(p2-mainlibs, 2026-12-28, coordinator-E #102 8139051641: `implSpecPN`, until then `implSpecP`, which is
-`transport.NewTimeoutTransport.implOk_P`) The first conjunct: at a `TLSInfo` with no certificate, key or CA file, no local
-address and `EmptyCN` false (`transport.tlsNone`) the error is `nil`.
-Go example (`examples/premisefix/transportnoerr`, `TestNoErrorAtTlsNone` and `TestErrorsOutsideTlsNone`; measured:
-passes at the etcd pin with go1.27.3): `NewTimeoutTransport` (`client/pkg/transport/timeout_transport.go:27`) returns an
-error only when `NewTransport` does (`transport.go:27-31`), and `NewTransport` at three sites only, none reached under the
-premise: `ClientConfig`'s CA pool (`listener.go:576-581`, `tlsutil.NewCertPool(info.cafiles())`, run only when `cafiles()`
-is non-empty, i.e. `TrustedCAFile` is set, `listener.go:520-526`), `ClientConfig`'s `EmptyCN` check (`listener.go:588-610`,
-run only when `EmptyCN` is set; `baseConfig`, `listener.go:566-570`, runs only when a certificate or key file is set), and
-`net.ResolveTCPAddr` of the local address (`transport.go:34-38`, run only when `LocalAddr` is set). The rest of
-`NewTransport` and `NewTimeoutTransport` builds the transports and returns `nil`. Outcome excluded: an error at the zero
-`TLSInfo` or at the member's peer `TLSInfo` (zero but `AllowedCNs`, `AllowedHostnames`, `MinVersion`, `MaxVersion`); the
-test's second function shows each of the three sites does fail once its field is set. -/
+(2026-12-26, approved, #102 8088818225) Stated over `implSpecRd`: its error can be read. The statement until then, `implSpecP`, is the
+theorem `transport.NewTimeoutTransport.implOkP`.
+Assumes that the program does not change `net.DefaultResolver`. With a `Dial` of its own, the program's error can be in the chain
+(`net.newDNSError` keeps an error that is a context error), or panic inside the call. No translated program can name the variable (skipped in
+`Net/Code/net.toml` and `KvRaft/Code/net.toml`, absent from the main tree). A translation of it must restate this axiom. -/
 axiom transport.NewTimeoutTransport.implOk [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
     [_root_.Perennial.net.http.Assumptions] :
-    transport.NewTimeoutTransport.implSpecPN (GF := GF) (hG := hG)
+    transport.NewTimeoutTransport.implSpecRd (GF := GF) (hG := hG)
       _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
       _root_.Perennial.net.http.Transport.RoundTrip.impl (httpPredsLit : http.HttpPreds GF)
 
-include sem in
-/-- `transport.NewTimeoutTransport.implOk` without its first conjunct: its statement until 2026-12-28. -/
-theorem transport.NewTimeoutTransport.implOk_P [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
+/-- `implSpecP` from the axiom: its statement until 2026-12-26. -/
+theorem transport.NewTimeoutTransport.implOkP [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
     [_root_.Perennial.net.http.Assumptions] :
     transport.NewTimeoutTransport.implSpecP (GF := GF) (hG := hG)
       _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
       _root_.Perennial.net.http.Transport.RoundTrip.impl (httpPredsLit : http.HttpPreds GF) :=
-  transport.NewTimeoutTransport.implSpecP_of_PN transport.NewTimeoutTransport.implOk
+  transport.NewTimeoutTransport.implSpecP_of_rd _ _ _ transport.NewTimeoutTransport.implOk
 
 end proof
 
@@ -88,7 +78,7 @@ theorem transport.NewTimeoutTransport.implOk_lit :
       _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl := by
   intro info dt rd wr hinfo
   wp_start
-  wp_apply (transport.NewTimeoutTransport.implOk_P info dt rd wr hinfo) as %tr %err Hpost
+  wp_apply (transport.NewTimeoutTransport.implOkP info dt rd wr hinfo) as %tr %err Hpost
   iapply HΦ
   icases Hpost with (%h | ⟨%h, #Ht, #Htok⟩)
   · ileft; ipureintro; exact h
@@ -111,18 +101,18 @@ theorem transport.NewTimeoutTransport.wp_proof :
   exact transport.NewTimeoutTransport.implOk_lit
 
 open Iris.ProofMode in
-/-- **`transport.NewTimeoutTransport.specReadable`**: at `transport.tlsNone` the call returns no error (the axiom's first
-conjunct), and the round tripper as in `implOk_lit`. -/
+/-- `transport.NewTimeoutTransport.specReadable`, from the axiom. `Stage1.etcdMain_run` (`crash/m1/EtcdMainLinked.lean`)
+passes it to the member's `NewServer`. -/
 theorem transport.NewTimeoutTransport.wp_proofReadable :
     transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG) := by
-  unfold transport.NewTimeoutTransport.specReadable transport.NewTimeoutTransport.specErrT
+  unfold transport.NewTimeoutTransport.specReadable transport.NewTimeoutTransport.specErr
   simp only [func_unfold]
-  intro info dt rd wr hinfo hnone
+  intro info dt rd wr hinfo
   wp_start
-  wp_apply (transport.NewTimeoutTransport.implOk info dt rd wr hinfo) as %tr %err ⟨%hnil, Hpost⟩
+  wp_apply (transport.NewTimeoutTransport.implOk info dt rd wr hinfo) as %tr %err Hpost
   iapply HΦ
-  icases Hpost with (%h | ⟨%h, #Ht, #Htok⟩)
-  · exact absurd (hnil hnone) h
+  icases Hpost with (H | ⟨%h, #Ht, #Htok⟩)
+  · ileft; iexact H
   · iright
     isplitr
     · ipureintro; exact h

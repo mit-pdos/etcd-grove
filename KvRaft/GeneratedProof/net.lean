@@ -2237,12 +2237,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : net.Assumptions]
 
 noncomputable instance UnixAddr_typed_pointsto :
-    TypedPointsto (GF := GF) net.UnixAddr :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) net.UnixAddr where
+  typedPointstoDef l v dq := iprop(
+    "Name" ∷ typedPointsto (structFieldRef net.UnixAddr go!"Name" l) v.Name' dq ∗
+    "Net" ∷ typedPointsto (structFieldRef net.UnixAddr go!"Net" l) v.Net' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance UnixAddr_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.UnixAddr net.UnixAddr.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) net.UnixAddr net.UnixAddr.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance UnixAddr_access_load_Name (l : Loc) (v : net.UnixAddr) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.UnixAddr go!"Name" l) v.Name' dq)
+      (typedPointsto (structFieldRef net.UnixAddr go!"Name" l) v.Name' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnixAddr_access_store_Name (l : Loc) (v : net.UnixAddr) (Name' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.UnixAddr go!"Name" l) v.Name' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.UnixAddr go!"Name" l) Name' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Name' := Name' } : net.UnixAddr) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnixAddr_access_load_Net (l : Loc) (v : net.UnixAddr) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.UnixAddr go!"Net" l) v.Net' dq)
+      (typedPointsto (structFieldRef net.UnixAddr go!"Net" l) v.Net' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnixAddr_access_store_Net (l : Loc) (v : net.UnixAddr) (Net' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.UnixAddr go!"Net" l) v.Net' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.UnixAddr go!"Net" l) Net' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Net' := Net' } : net.UnixAddr) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end UnixAddr

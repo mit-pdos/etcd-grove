@@ -26,9 +26,13 @@ Perennial's `slices` configuration does not list. Goose refuses it as it stands 
 overlap (docs/design/unsafe-memory.md, R4)` at `slices.go:380`. That is the only refusal: the rest of the body is `==`/`!=` on elements, reslicing
 and the builtin `clear` on a slice, which Goose translates (`clear_slice`, `Perennial/Golang/Defn/Slice.lean`). Workaround: none; the
 proofs of `mergePaths` and of what calls it take its spec on `[]string` (`Spec/slices/Compact.lean`) as a hypothesis, which
-`etcdmain.config.parse.wp_linked` keeps. Proposed: translate `Compact`, either by Goose accepting a copy between two elements of slices of
-the same element type (two elements of one array coincide or are disjoint; only `unsafe` makes slices whose elements partially overlap) or by a source overlay that copies through a local
-variable, and prove its spec for any comparable element type.
+`etcdmain.config.parse.wp_linked` keeps. Proposed (2026-12-25), the smallest general fix, in goose's guard
+only (`goose/modelcheck`, `sameBase`; no change to the semantics): two element places have the same base also when one's slice is a local variable
+defined once as a reslice of the other's (`s2 := s[k:]`), neither being assigned again nor having its address taken in the function. Then both places are elements of one array at
+whole multiples of the element's size, so they coincide or are disjoint, and gc's `Move` is right. It must come with a rejected test for `s2` reassigned. `Compact` and
+`CompactFunc` (the same statement) then translate as they are; their specs are to be proved for any comparable element type. The guard is trusted, so this needs review. Not enough:
+"both sides are elements of slices of the same type" (proposed here on 2026-12-24) is unsound, because two `unsafe.Slice`s of a pointer-free struct can partially overlap.
+The other way, a source overlay that copies through a local variable, needs no change to goose but keeps an edited copy of the function.
 
 ### fmt: `%q` of a `[]string` (2026-12-24, real start-up; proved here, upstreamable)
 
@@ -54,6 +58,7 @@ Perennial translates `strings.ContainsRune` and has no spec of it. semver's `con
   `ParseInt` in base 0 is missing the same way (`flag.intValue.Set`, `int64Value.Set`: not proved).
 - **Done (pin `9d4e66fab`, 2026-12-25; perennial#772).** Perennial translates and proves the three; `specText`, `specAscii` and `specByte` are cases of its specs
   (`Proof/time/ParseDuration.lean` for the first), linked 2026-12-28 (p2-mainlibs: `Proof/{strings/Std,time/ParseDurationText}Linked.lean`). Was: **`time.ParseDuration`, `strings.ToUpper`, `strings.ReplaceAll` are not translated.** `flag.durationValue.Set` and `flags.FlagToEnv` (so
+  (`Proof/time/ParseDuration.lean`, `Proof/strings/{ToUpper,ReplaceAll}.lean`), linked in `etcdmain`'s `ParseLinked.lean`. Was: **`time.ParseDuration`, `strings.ToUpper`, `strings.ReplaceAll` are not translated.** `flag.durationValue.Set` and `flags.FlagToEnv` (so
   `setFlagFromEnv`, `SetFlagsFromEnv`) are proved from specs of them taken as hypotheses (`Spec/time/ParseDuration.lean`,
   `Spec/strings/{ToUpper,ReplaceAll}.lean`) and are not linked. General fix: translate and prove the three. `ToUpper`'s path for strings
   that are not ASCII calls `Map`, whose `Grow(len(s)+utf8.UTFMax)` can overflow (as `ToLower`'s).
@@ -6424,10 +6429,18 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
 
 - **Where.** grpc's `grpclog.NewLoggerV2(io.Discard, os.Stderr, os.Stderr)`, which etcd's `Config.SetupGlobalLoggers` calls: `combineLoggers` hands two writers
   that are not `io.Discard` to `io.MultiWriter`. `Perennial/Code/io.toml` translates its type `multiWriter` and not the function, so the call is stuck.
-- **Workaround here.** The spec `Spec/io/MultiWriter.lean` is a hypothesis of `embed.Config.SetupGlobalLoggers.wp_linked` and `etcdmain.startEtcdOrProxyV2.wp_linked`.
+- **Done (pin `9d4e66fab`, 2026-12-25; perennial#772).** Perennial translates and proves it; `Spec/io/MultiWriter.lean` is proved from its spec
+  (`Proof/io/MultiWriter.lean`), and `strings.LastIndexByte` likewise. What follows was before that.
+- **Workaround here.** The spec `Spec/io/MultiWriter.lean` was a hypothesis of `embed.Config.SetupGlobalLoggers.wp_linked` and `etcdmain.startEtcdOrProxyV2.wp_linked`.
 - **Proposed change.** Add `"MultiWriter"` to that list, with the spec; nothing trusted. Tried on a copy of the pinned Perennial: goose translates the body, and the spec
   was proved over it with no axiom of either repository.
 
+## `log.New(io.Discard, ...)` is not known to discard (2026-12-25, real start-up)
+
+- **Where.** etcd's `embed.serveCtx.serve` gives its HTTP server `log.New(io.Discard, "etcdhttp", 0)` as `ErrorLog`. `httpSrvCfgOk` (branch `p2-su-serve-fix`), what the
+  axiom of `(*http.Server).Serve` asks of the configuration, wants that logger's `isDiscard` to be true. `log.ownLogger`, the post of `log.New.spec`, only says that
+  `isDiscard` holds some boolean.
+- **Proposed change.** `ownLogger` takes the boolean, and `Logger.SetOutput` and `New` give `out = io.Discard` for it. Nothing trusted: both bodies are translated.
 ## `bytes.IndexByte` is not translated (2026-12-25, real start-up, cmux)
 
 - **Where.** `bufio.(*Reader).ReadSlice`, so `ReadLine`, with which cmux's matcher `HTTP1` reads a connection's first line. `Perennial/Code/bytes.toml` lists
@@ -6436,12 +6449,7 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
 - **Workaround here.** The spec `Spec/bytes/IndexByte.lean` (the first index of `c`, or `-1`; the slice only read) is a hypothesis of `bufio.Reader.wp_ReadLine`
   (`Proof/bufio/ReadLineLinked.lean`) and `cmux.wp_HTTP1` (`Proof/github_com/soheilhy/cmux/HTTP1Linked.lean`).
 - **Proposed change.** Add `"IndexByte"` and the import `internal/bytealg` to `bytes.toml`, with this spec and `internal/bytealg.IndexByte`'s; nothing trusted. Not tried.
-## `log.New(io.Discard, ...)` is not known to discard (2026-12-25, real start-up)
 
-- **Where.** etcd's `embed.serveCtx.serve` gives its HTTP server `log.New(io.Discard, "etcdhttp", 0)` as `ErrorLog`. `httpSrvCfgOk` (branch `p2-su-serve-fix`), what the
-  axiom of `(*http.Server).Serve` asks of the configuration, wants that logger's `isDiscard` to be true. `log.ownLogger`, the post of `log.New.spec`, only says that
-  `isDiscard` holds some boolean.
-- **Proposed change.** `ownLogger` takes the boolean, and `Logger.SetOutput` and `New` give `out = io.Discard` for it. Nothing trusted: both bodies are translated.
 ## `time.Duration.String` is only known to return some string (2026-12-25, real start-up)
 
 - **Where.** `mainArgs` (`examples/etcd/dist/server/MainArgs.lean`), the command line for a member run by etcd's own `main`, has the text of a period (`--corrupt-check-time`), which etcd

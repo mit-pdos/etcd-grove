@@ -101,7 +101,7 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
     iexact He
   ihave #Hli := _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit_of_isPkgInit $$ Hlu
   iunfold _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit at Hli
-  icases Hli with ⟨-, #Hfmt⟩
+  icases Hli with ⟨-, #Hfmt, -⟩
   ihave #Hraft : embed.raftTimeouts $$ []
   · ihave #Hrp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp $$ []
     · iPkgInit

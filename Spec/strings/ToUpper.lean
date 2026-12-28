@@ -1,7 +1,7 @@
 /-
 `strings.ToUpper(s)` of an ASCII string: each lower-case letter becomes its upper case. (The Unicode path is not covered;
 the bound is `strings.Builder.Grow`'s in Perennial.) A case of Perennial's `strings.ToUpper.spec`,
-proved there (`strings.wp_ToUpper`); a proof that needs it takes this spec as a hypothesis; linked as `strings.ToUpper.specAscii_holds` (`Proof/strings/StdLinked.lean`).
+proved there (`Proof/strings/ToUpper.lean`).
 Lean-first (real start-up, 2026-12-24; no Rocq counterpart).
 -/
 module

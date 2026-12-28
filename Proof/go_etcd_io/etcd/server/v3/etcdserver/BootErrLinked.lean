@@ -70,14 +70,14 @@ theorem wp_bootstrapClusterFreshRd : bootstrapCluster.specFreshErr errReadable (
 theorem rafthttp.wp_NewRoundTripperRd
     (hNTT : transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG)) :
     rafthttp.NewRoundTripper.specErrT transport.tlsNone errReadable (GF := GF) (hG := hG) :=
-  rafthttp.NewRoundTripper.wp_proofErrT transport.tlsNone errReadable hNTT
+  rafthttp.NewRoundTripper.wp_proofErrT transport.tlsNone errReadable (fun info dt rd wr h _ => hNTT info dt rd wr h)
 
 /-- `rafthttp.Transport.Start`'s error can be read, at the member's peer `TLSInfo` (`transport.tlsNone`). -/
 theorem rafthttp.Transport.wp_StartRd
     (hNTT : transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG)) :
     rafthttp.Transport.Start.specErrT transport.tlsNone errReadable (GF := GF) (hG := hG) :=
   rafthttp.Transport.Start.wp_proofErrT errReadable transport.tlsNone
-    (rafthttp.newStreamRoundTripper.wp_proofErrT transport.tlsNone errReadable hNTT)
+    (rafthttp.newStreamRoundTripper.wp_proofErrT transport.tlsNone errReadable (fun info dt rd wr h _ => hNTT info dt rd wr h))
     (rafthttp.wp_NewRoundTripperRd hNTT) probing.wp_NewProber rate.wp_Every rafthttp.snapshotReceives.wp_stop rafthttp.Transport.wp_Send
     rafthttp.peer.wp_stop rafthttp.remote.wp_stop rafthttp.Transport.wp_SendSnapshot rafthttp.Transport.wp_ActiveSince
     rafthttp.Transport.wp_ActivePeers
