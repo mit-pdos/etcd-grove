@@ -28,7 +28,7 @@ variable [sem : go.Semantics]
 some string. The caller has the cluster's id (`clusterCid`) and its half of the members map (`clusterMem`), which it
 gets back, of at most `2^13` members: `strings.Join` of the members' texts panics on a result longer than an `int`,
 Perennial's `strings.Join.spec` takes one shorter than `2^61` bytes, and each text is known only to be shorter than the
-address space (`2^47`: `fmt.wp_Sprintf_len`), as nothing bounds a member's name and URLs. -/
+address space (`2^47`: `fmt.SprintfLen.spec`), as nothing bounds a member's name and URLs. -/
 abbrev membership.RaftCluster.String.spec : Prop :=
   ∀ (c : Loc) (cid : w64) (mem : GMap w64 apply.MemberM),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗

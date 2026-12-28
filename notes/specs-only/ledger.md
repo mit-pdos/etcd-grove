@@ -31,7 +31,7 @@ One entry per defect, newest first, in this format:
 - **Change.** The precondition gains the cluster's id (`clusterCid`) and the caller's half of the members (`clusterMem`, given back), of at most
   `2 ^ 13` members. Its nine callers (`NewServer`'s proofs) have both from the bootstrap contract. Proved; the axiom and its `opaque` body go.
 - **`peersMax`: interim.** `2 ^ 20` until now. It is not a limit of the code. Perennial's `strings.Join.spec` takes a result shorter than `2 ^ 61`
-  bytes, and a member's text is known only to be shorter than the address space, `2 ^ 47` (`fmt.wp_Sprintf_len`). Way back up: a bound on the boot
+  bytes, and a member's text is known only to be shorter than the address space, `2 ^ 47` (`fmt.Sprintf.wp_proofLen`). Way back up: a bound on the boot
   members' names and client URLs in the bootstrap contract; with texts of at most `2 ^ 40` bytes, `2 ^ 20` members fit.
   No axiom mentions `peersMax` (`etc/polwalk.py`) and no top-level statement reaches it. `putgetk`'s member proof had used the program's 16-bit id
   check (at most `2 ^ 16 - 1` members); it now takes the bound of `BootGoK` (`typed.maxMembers`), which its statement has.
