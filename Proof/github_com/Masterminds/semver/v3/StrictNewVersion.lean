@@ -96,7 +96,7 @@ theorem semver.StrictNewVersion.wp_proof
     iapply HΦ
     iright; ipureintro; exact ⟨semver.parseStrict_long (by revert Hif; word), rfl, by simp⟩
   have hlen : s.length ≤ 256 := by revert Hif; word
-  wp_apply (wp_SplitN s go!"." (W64 3) (fun _ _ => by omega)) as %sl ⟨Hsl, -, -⟩
+  wp_apply (wp_SplitN s go!"." (W64 3)) as %sl ⟨Hsl, -, -⟩
   rw [show sint.Z (W64 3) = 3 from rfl]
   ihave %Hln := ownSlice_len $$ Hsl
   rcases semver.splitN_three (W8 46) s with ⟨A, B, C, hA, hB, hs, hsp⟩ | ⟨hlt, hno⟩
@@ -145,7 +145,7 @@ theorem semver.StrictNewVersion.wp_proof
       try rw [ite_eq_left h2]
       wp_apply (wp_load_slice_index sl (sint.Z (W64 2)) [A, B, C] (DFrac.own 1) (C) h2.1) $$ [Hsl] as Hsl
       · iframe; ipureintro; rfl
-      wp_apply (wp_SplitN (C) go!"+" (W64 2) (fun _ _ => by omega)) as %sx ⟨Hsx, -, -⟩
+      wp_apply (wp_SplitN (C) go!"+" (W64 2)) as %sx ⟨Hsx, -, -⟩
       rw [show sint.Z (W64 2) = 2 from rfl, show strings.splitN (C) go!"+" 2 = _ from semver.splitN_two hp]
       ihave %Hxn := ownSlice_len $$ Hsx
       simp only [List.length_cons, List.length_nil] at Hxn
@@ -217,7 +217,7 @@ theorem semver.StrictNewVersion.wp_proof
       try rw [ite_eq_left h2]
       wp_apply (wp_load_slice_index sl (sint.Z (W64 2)) [A, B, semver.upTo (W8 43) C] (DFrac.own 1) (semver.upTo (W8 43) C) h2.1) $$ [Hsl] as Hsl
       · iframe; ipureintro; rfl
-      wp_apply (wp_SplitN (semver.upTo (W8 43) C) go!"-" (W64 2) (fun _ _ => by omega)) as %sx ⟨Hsx, -, -⟩
+      wp_apply (wp_SplitN (semver.upTo (W8 43) C) go!"-" (W64 2)) as %sx ⟨Hsx, -, -⟩
       rw [show sint.Z (W64 2) = 2 from rfl, show strings.splitN (semver.upTo (W8 43) C) go!"-" 2 = _ from semver.splitN_two hp]
       ihave %Hxn := ownSlice_len $$ Hsx
       simp only [List.length_cons, List.length_nil] at Hxn

@@ -230,8 +230,8 @@ Client__unaryClientInterceptor: reuseOrNewWithCallOptions withVersion filterCall
 # The watch slice's unit W-C: the client's watch (client/v3/watch.go, block_logger.go, client.go's
 # isHaltErr/isUnavailableErr) over the generated Watch stub; trust boundary: grpc's status
 # (`status_FromError`, `status_Error`), zap's field constructors and `Logger.Info`, `time`'s
-# `Time.IsZero`, `context.WithCancel` over etcd's `valCtx` (`context_WithCancelValCtx`, Perennial's
-# WithCancel takes a cancelCtx-chain parent only).
+# `Time.IsZero`, `context.WithCancel` over etcd's `valCtx` (`context_WithCancelValCtx`, since
+# 2026-12-28 proved from Perennial's foreign-parent spec).
 OpWatch: Op__applyOpts
 # (prove-statuserror, 2026-11-26) `status.Error` over grpc's bodies: `fmt.Sprintf`, `codes.Code.String`
 # (over `strconv.FormatInt`) and the trust boundary `proto.Equal` of two `*spb.Status`
@@ -288,7 +288,7 @@ watcher__Close: watchGRPCStream__close errors_IsStatusErr
 # `KeepAlive` and its goroutines, `NewLeaseFromLeaseClient`, `NewLease`), the retry lease client,
 # the generated Lease stub. Trust boundary: `WithRequireLeader` (names only: grpc's `metadata`),
 # grpc's `metadata.FromOutgoingContext` (which `closeRequireLeader` calls; proved over its body since
-# 2026-12-02, over `strings.ToLower`'s trust-boundary spec), a context's `Value` at
+# 2026-12-02, over `strings.ToLower`'s spec), a context's `Value` at
 # `keepAliveCtxKey`, `context.WithValue`.
 NewLeaseClient:
 LeaseGrantResponse__GetHeader:
