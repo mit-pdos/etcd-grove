@@ -78,7 +78,7 @@ Partial correctness: `Stop` waits for every connection's goroutine, and does not
 `WaitForHandlers`; a call that arrives through `ServeHTTP` meanwhile).
 (2026-12-28, K-a2) Its message premises let a model's bytes be tied to one marshal's calls in their order, not to each call alone
 (`ProtoMsg.CodecOk`, `StreamMsg.CodecOk`, its third alternative). So this axiom also assumes that grpc marshals a reply and each message a handler sends by
-`PbModelSize(false)`, `PbModelSize(true)`, `PbModelAppend(b, true)`, on a message nobody changes in between: `codecV2.Marshal`
+`PbModelSize(false)`, `PbModelSize(true)`, `PbModelAppend(b, true)`, on one goroutine, on a message nobody changes in between: `codecV2.Marshal`
 (grpc v1.84.0 `encoding/proto/proto.go:43-83`) over `modelMarshal` (`models/protobuf-go/proto/model.go:106-124`), and binary
 logging's own `proto.Marshal` (`internal/binarylog/method_logger.go:243,283`), which starts with its own size pass. -/
 axiom grpc.Server.Serve.wp_proof [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]

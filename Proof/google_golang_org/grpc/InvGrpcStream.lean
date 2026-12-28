@@ -240,7 +240,7 @@ encoding. It means that the content marshals too, or no sender holds one that do
 
 For a type whose sub-messages have sub-messages (`TxnRequest`, `TxnResponse`), `PbExactOk`'s append, which holds whatever the caches
 hold, is not provable. The third alternative ties the bytes to the calls of one marshal instead, in their order
-(`PbExactSeqOk`): `PbModelSize(false)`, `PbModelSize(true)`, `PbModelAppend(b, true)`, on one message nobody changes in
+(`PbExactSeqOk`): `PbModelSize(false)`, `PbModelSize(true)`, `PbModelAppend(b, true)`, on one goroutine, on one message nobody changes in
 between. **That grpc calls them so is an assumption of its axioms, not proved.** The code: grpc v1.84.0's `codecV2.Marshal`
 (`encoding/proto/proto.go:43-83`) calls `proto.Size(vv)`, then `Marshal(vv)` or `MarshalAppend(_, vv)` with `UseCachedSize`
 (its comment: "We just computed the size", "We assume the message is not being mutated concurrently"); these are the three
