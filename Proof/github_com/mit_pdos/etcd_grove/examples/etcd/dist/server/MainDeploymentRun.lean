@@ -49,22 +49,23 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **`MainDeploymentLogger(d, i, lg)`, generic in the two calls it chooses from** (P4-12; the choice, see the file header): the start's resources `R` (given
-once `d` is well formed) are handed to the call that runs, `hML` with the start over or `hEM` with the package state. -/
-theorem MainDeploymentLogger.wp_proofRunR
+once `d` is well formed) are handed to the call that runs, `hML` with the start over or `hEM` with the package state, at the member's configuration
+with or without a discovery service (`configReprAt`). -/
+theorem MainDeploymentLogger.wp_proofRunAt
     (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     (wp_ConfigOf : ConfigOf.spec (GF := GF) (hG := hG))
     (R : IProp GF) (g : GoString → IProp GF) (σ0 : GMap GoString Bool)
     (v : deployment.Deployment) (d : Deployment) (i : Nat) (m : Member) (lg : Loc)
-    (Hm : d.members[i]? = some m) (Hdisc : d.discovery = []) (Hfips : crypto.fips140.GodebugFips140Off)
+    (Hm : d.members[i]? = some m) (Hfips : crypto.fips140.GodebugFips140Off)
     (hML : ∀ cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config, d.WellFormed →
       {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
-          zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗ startOver ∗ R }}
+          zapLoggerOk lg ∗ threadTok ∗ configReprAt cv d i ∗ startOver ∗ R }}
         (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
           (Val #lg))
       {{ RET #(); True }})
     (hEM : ∀ cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config, d.WellFormed → cv.Health' = go!"" →
       {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
-          threadTok ∗ configRepr cv d i ∗ ownInitLb g σ0 ∗ R }}
+          threadTok ∗ configReprAt cv d i ∗ ownInitLb g σ0 ∗ R }}
         (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.EtcdMain)) (Val #cv))
       {{ RET #(); True }}) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
@@ -104,7 +105,7 @@ theorem MainDeploymentLogger.wp_proofRunR
   · exfalso; word
   · exfalso; word
   -- `c := ConfigOf(d, i)`
-  wp_apply (wp_ConfigOf v d i m Hm hlen64) $$ [] as %cv #Hcv0
+  wp_apply (wp_ConfigOf v d i m Hm hlen64) $$ [] as %cv #Hcv
   · iunfold deploymentRepr
     isplitr; · iexact Hmem
     isplitr; · ipureintro; exact Htok'
@@ -115,7 +116,6 @@ theorem MainDeploymentLogger.wp_proofRunR
     isplitr; · iexact Hns
     isplitr; · iexact Hds
     ipureintro; exact Hdt
-  ihave #Hcv := configReprAt_none (GF := GF) Hdisc $$ Hcv0
   (try wp_auto)
   ihave HR' := HR $$ %Hd
   -- a health address: `MainLogger`; otherwise the draw
@@ -144,6 +144,42 @@ theorem MainDeploymentLogger.wp_proofRunR
     wp_apply (hML cv Hd) $$ [Htok HR']
     · iframe; iframe #
     (try wp_auto)
+    iapply HΦ; itrivial
+
+/-- `wp_proofRunAt` at a deployment without a discovery service. **`MainDeploymentLogger(d, i, lg)`, generic in the two calls it chooses from** (P4-12; the choice, see the file header): the start's resources `R` (given
+once `d` is well formed) are handed to the call that runs, `hML` with the start over or `hEM` with the package state. -/
+theorem MainDeploymentLogger.wp_proofRunR
+    (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
+    (wp_ConfigOf : ConfigOf.spec (GF := GF) (hG := hG))
+    (R : IProp GF) (g : GoString → IProp GF) (σ0 : GMap GoString Bool)
+    (v : deployment.Deployment) (d : Deployment) (i : Nat) (m : Member) (lg : Loc)
+    (Hm : d.members[i]? = some m) (Hdisc : d.discovery = []) (Hfips : crypto.fips140.GodebugFips140Off)
+    (hML : ∀ cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config, d.WellFormed →
+      {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
+          zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗ startOver ∗ R }}
+        (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
+          (Val #lg))
+      {{ RET #(); True }})
+    (hEM : ∀ cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config, d.WellFormed → cv.Health' = go!"" →
+      {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
+          threadTok ∗ configRepr cv d i ∗ ownInitLb g σ0 ∗ R }}
+        (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.EtcdMain)) (Val #cv))
+      {{ RET #(); True }}) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
+        zapLoggerOk lg ∗ threadTok ∗ deploymentRepr (GF := GF) v d ∗ ownInitLb g σ0 ∗ (⌜d.WellFormed⌝ -∗ R) }}
+      (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentLogger))
+        (Val #v)) (Val #(W64 i))) (Val #lg))
+    {{ RET #(); True }} := by
+  refine MainDeploymentLogger.wp_proofRunAt wp_WellFormed wp_ConfigOf R g σ0 v d i m lg Hm Hfips (fun cv hwf => ?_) (fun cv hwf hH => ?_)
+  · wp_start_folded as ⟨#Hz, Htok, #Hcv0, #Hov, HR⟩
+    ihave #Hcv := configReprAt_none (GF := GF) Hdisc $$ Hcv0
+    wp_apply (hML cv hwf) $$ [Htok HR]
+    · iframe; iframe #
+    iapply HΦ; itrivial
+  · wp_start_folded as ⟨Htok, #Hcv0, Hown, HR⟩
+    ihave #Hcv := configReprAt_none (GF := GF) Hdisc $$ Hcv0
+    wp_apply (hEM cv hwf hH) $$ [Htok Hown HR]
+    · iframe; iframe #
     iapply HΦ; itrivial
 
 /-- **`MainDeployment(d, i)`, generic in the `MainDeploymentLogger` call** (P4-12): as `MainDeployment.wp_proof`,

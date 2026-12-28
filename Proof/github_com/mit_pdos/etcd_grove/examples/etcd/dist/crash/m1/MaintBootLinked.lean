@@ -41,20 +41,19 @@ theorem Deployment.authOff_of_maint {d : Deployment} (Hd : d.WellFormed)
     · rw [h6] at h; rcases he with he | he | he | he <;> (rw [he] at h; exact absurd h (by decide))
     · rw [h12] at h; rcases he with he | he | he | he <;> (rw [he] at h; exact absurd h (by decide))
 
-theorem etcdBootC_maint (hhost : netutil.GetDefaultHost.law) (hEM : distMainArmMaint.law) :
-    EtcdBootCAt (fun d => ¬ d.NoMaint) := by
-  intro _ _ _ _ _ _ _ _ _ d Hd hm σs σc σn Hp Hfips Hmux G hb
+theorem etcdBootC_maint (hhost : netutil.GetDefaultHost.law) :
+    EtcdBootCAt (fun d => ¬ d.NoMaint ∧ distMemberArmsMaint.law d) := by
+  intro _ _ _ _ _ _ _ _ _ d Hd ⟨hm, hEM⟩ σs σc σn Hp Hfips Hmux G π hb
   have ha := Deployment.authOff_of_maint Hd hm
-  obtain ⟨boot, Hdisc, Hbf, Henv, -⟩ := id Hp
+  obtain ⟨boot, Hbf, Henv, -⟩ := id Hp
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
   have hV := etcd_putget_dist.wenv_nonempty (GF := etcdDistGF) mvcc.api.mvccApi_names_nonempty_law_holds
-  iintro Hs
-  imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
+  iintro #Hreg #Hdsc Hs
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   imod kvFloorsFresh_alloc (GF := etcdDistGF) d.ids Hd.idsNodup.1 with ⟨%kf, %hkf, Hkf⟩
-  imod (clusterStartDCC_maint d d Hd Hdisc ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb kf (fun L => Skel.distCorruptLinks_law_holds L) hhost hEM)
-    $$ Hreg [Hkf] Hm with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, Hdar, #Hcs, #Hsl, %Hwp, Hfirst⟩
+  imod (clusterStartDCC_maint d d Hd ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb kf (fun L => Skel.distCorruptLinks_law_holds L) hhost hEM)
+    $$ Hdsc Hreg [Hkf] Hm with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, Hdar, #Hcs, #Hsl, %Hwp, Hfirst⟩
   · iapply kvFloorsFresh_idx d.members d.ids (by simp [Deployment.ids]) kf
     iexact Hkf
   ihave #Hhc := healthCalls_of_start d Hd ha kf hkf c $$ Hcs

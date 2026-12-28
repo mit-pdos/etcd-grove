@@ -11,6 +11,10 @@ hold together with `Robust`'s antecedents, at the deployment `witnessDeployment`
 (`serverStates_start`, `clientStates_start`), every machine a fresh process in its extensions' initial
 state (`witnessPlan_robustStart`, using `robustStart_crash`).
 
+`etcd_robust.premisesSat_discovery`: the same premises at a deployment with a discovery service, `witnessDiscDeployment`
+(`DiscoveryWitness.lean`; it passes the deployment's check, `witnessDiscDeployment_wf`): the service's member and the machine that writes the
+cluster's size are among the machines.
+
 **Left out** (`etc/premise-witness-baseline.txt`, class `opaque`):
 - `Henv` (`EtcdEnv`): at `witnessDeployment` it is exactly the opaque environment propositions
   (`etcdEnv_iff`), which no Lean proof can establish.
@@ -25,6 +29,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.PremiseWitness
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DiscoveryWitness
 
 @[expose] public section
 
@@ -109,6 +114,56 @@ theorem witnessStates_env_disc (d : Deployment) (n₁ n₂ : Nat) (k : GoString)
   · exact witnessStates_env d n₁ n₂ k σ h
   · exact clientStates_env 1 k σ (by rw [List.mem_singleton.mp h]; simp [clientStates])
 
+/-! ### With a discovery service -/
+
+open discWitness in
+theorem witnessDisc_names : ∀ m ∈ witnessDiscDeployment.members ++ witnessDiscDeployment.discovery, typed.nameOk m.name = true := by
+  intro m hm
+  rcases List.mem_append.mp hm with h | h
+  · exact witnessDeployment_names m h
+  · obtain rfl := List.mem_singleton.mp h; decide
+
+open discWitness in
+/-- The service's member's machine, and the machine that writes the size, are among the crashing and the stable ones. -/
+theorem witnessDisc_machines :
+    discoveryServers witnessDiscDeployment (serverStates witnessDiscDeployment.discoveryService) =
+        [(discoveryProg witnessDiscDeployment 0, memberState discWitness.name)] ∧
+      discoverySize witnessDiscDeployment witnessClientσ = [(discoverySizeProg witnessDiscDeployment, witnessClientσ)] :=
+  ⟨rfl, by unfold discoverySize; rw [ite_eq_right (show witnessDiscDeployment.discovery ≠ [] from List.cons_ne_nil _ _)]⟩
+
+open discWitness in
+theorem witnessDisc_robustStart :
+    RobustStart (servers witnessDiscDeployment (serverStates witnessDiscDeployment) ++
+        discoveryServers witnessDiscDeployment (serverStates witnessDiscDeployment.discoveryService))
+      (readlaunch.programs witnessDiscDeployment (clientStates 1) (clientStates 2) none ++
+        discoverySize witnessDiscDeployment witnessClientσ) initGlobal := by
+  rw [witnessDisc_machines.1, witnessDisc_machines.2]
+  have hs := robustStart_crash witnessDiscDeployment (fun m h => witnessDisc_names m (List.mem_append_left _ h))
+  have hd := start_state (σ := memberState discWitness.name) (Or.inl ⟨discWitness.name, by decide, rfl⟩)
+  have hz := start_state (σ := witnessClientσ) (Or.inr rfl)
+  refine ⟨fun m hm => ?_, hs.2.1, fun m hm => ?_⟩
+  · rcases List.mem_append.mp hm with h | h <;> rcases List.mem_append.mp h with h | h
+    · exact hs.1 _ (List.mem_append_left _ h)
+    · rw [List.mem_singleton.mp h]; exact hd.1
+    · exact hs.1 _ (List.mem_append_right _ h)
+    · rw [List.mem_singleton.mp h]; exact hz.1
+  · rcases List.mem_append.mp hm with h | h <;> rcases List.mem_append.mp h with h | h
+    · exact hs.2.2 _ (List.mem_append_left _ h)
+    · rw [List.mem_singleton.mp h]; exact hd.2
+    · exact hs.2.2 _ (List.mem_append_right _ h)
+    · rw [List.mem_singleton.mp h]; exact hz.2
+
+open discWitness in
+theorem witnessDisc_env (k : GoString) :
+    ∀ σ ∈ serverStates witnessDiscDeployment ++ clientStates 1 ++ clientStates 2 ++ serverStates witnessDiscDeployment.discoveryService ++
+      [witnessClientσ], (extLocal Fs.fsExt σ.world).env k = go!"" := by
+  intro σ hσ
+  rcases List.mem_append.mp hσ with h | h
+  · rcases List.mem_append.mp h with h | h
+    · exact witnessStates_env _ _ _ k σ h
+    · exact serverStates_env _ k σ h
+  · exact clientStates_env 1 k σ (by rw [List.mem_singleton.mp h]; simp [clientStates])
+
 end
 
 theorem etcd_robust_nocrash.premisesSat :
@@ -132,6 +187,23 @@ theorem etcd_robust.premisesSat :
     clientStates_start _, clientStates_start _,
     fun σ h => serverStates_env witnessDeployment _ σ (by simpa using h), witnessStates_env_disc _ _ _ _,
     witnessPlan_robustStart_disc⟩
+
+open discWitness in
+/-- **The premises hold together at a deployment with a discovery service** (`witnessDiscDeployment`), too. -/
+theorem etcd_robust.premisesSat_discovery :
+    assumption_sat% etcd_robust.spec without [Henv, Hfips, Hmux] := by
+  intros
+  exact ⟨witnessDiscDeployment, _, bootFacts_witness witnessDiscDeployment rfl rfl, discBoot, fun _ => discBootFacts,
+    serverStates witnessDiscDeployment, clientStates 1, clientStates 2, initGlobal,
+    serverStates witnessDiscDeployment.discoveryService, witnessClientσ,
+    serverStates_start witnessDiscDeployment.discoveryService (fun m h => witnessDisc_names m (List.mem_append_right _ h)),
+    clientStart_witness, none, fun r hr => absurd hr (by simp),
+    serverStates_start _ (fun m h => witnessDisc_names m (List.mem_append_left _ h)), clientStates_start _, clientStates_start _,
+    fun σ h => by
+      rcases List.mem_append.mp h with h | h
+      · exact serverStates_env _ _ σ h
+      · exact serverStates_env _ _ σ h,
+    witnessDisc_env _, witnessDisc_robustStart⟩
 
 end etcd_dist
 end EtcdGrove

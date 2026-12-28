@@ -2,8 +2,8 @@
 **A deployment with a discovery service: the two clusters started in one adequacy call** (discovery, 2026-12-28). The discovery service's
 cluster is an ordinary one (`clusterStartDCC_none_prog` at `d.discoveryService`, its members running `discoveryProg`), its KV's invariant
 says that only the deployment's table is written there (`discTable_start`), and the machine that writes the cluster's size boots from
-it (`discoverySizeBoot`). What is left is a named hypothesis, `discMembersBoot.law`: the deployment's own members, which join through the
-service, and their clients boot from the service's start (`discStart`). Lean-first (no Rocq counterpart).
+it (`discoverySizeBoot`). What is left is a named hypothesis, `discMemberArms.law`: a member's
+`MainLogger` and `EtcdMain` at the configuration that names the service (`Robust.DiscoveryCalls`). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -11,6 +11,10 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.Disc
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.ClusterStartNoneLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DistCorruptLinksLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.EtcdMainArmLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.AuthServerLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseBootMonoLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MaintBootLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.BootLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDiscoveryRun
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ReadLaunch
 
@@ -60,15 +64,21 @@ theorem planAddrs_nodup (d : Deployment) (plan : Option readlaunch.Plan) : (plan
   | none => simp
   | some r => simp only; split <;> simp
 
-/-- **OPEN: the members of a deployment with a discovery service, and their clients, boot from the service's start.** The crash boot
-update of `d`'s own machines (`EtcdBootCAt`'s, with the read proxy's machine) at `d.discovery ≠ []`, given the network's registry and
-`discStart d`, in place of the premise `d.discovery = []` of `BootPremises`. -/
-def discMembersBoot.law : Prop :=
+/-- **OPEN: a member of a deployment with a discovery service.** Both arms of its program (`Robust.MemberArms`), at each class of deployment:
+without Maintenance clients (`Skel.distMemberArms.law`) and with them (`distMemberArmsMaint.law`). etcd's own main's arm is proved at every
+deployment (`Skel.distMainArm.law`, `distMainArmMaint.law`), so what is open is `Robust.DiscoveryCalls`: `MainLogger` and `EtcdMain` at the
+configuration that names the service, from what the member's run holds anyway and `discStart d`. -/
+def discMemberArms.law : Prop :=
+  ∀ d : Deployment, d.discovery ≠ [] → Skel.distMemberArms.law d ∧ (d.cfg.auth = false → distMemberArmsMaint.law d)
+
+/-- **The members of a deployment, and their clients, boot from the service's start**: the crash boot update of `d`'s own machines, with the
+read proxy's machine, given the network's registry and `discAt d`. Proved from both arms of `d`'s members (`bootMembers_of`). -/
+def bootMembers.law : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [launch_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    (d : Deployment) (_Hd : d.WellFormed) (_Hdisc : d.discovery ≠ [])
+    (d : Deployment) (_Hd : d.WellFormed) (_hEM : Skel.distMemberArms.law d) (_hEMm : d.cfg.auth = false → distMemberArmsMaint.law d)
     (boot : List LogEntry) (_Hbf : BootFacts d boot) (_Henv : EtcdEnv d)
     (σs σc σn : List state) (plan : Option readlaunch.Plan) (_Hplan : readlaunch.starts plan)
     (_Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
@@ -79,7 +89,7 @@ def discMembersBoot.law : Prop :=
     (_Hfips : crypto.fips140.GodebugFips140Off) (_Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
     letI := etcdNetExtsCrashInterpD4b
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS], receiptBound etcdDistGF ≤ etcdSteps →
-      ⊢ regCtx -∗ discStart d -∗ ([∗list] a ∈ planAddrs d plan ++ d.addrs, Net.addrUnset a) ={⊤}=∗
+      ⊢ regCtx -∗ discAt d -∗ ([∗list] a ∈ planAddrs d plan ++ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
             Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
@@ -92,6 +102,43 @@ def discMembersBoot.law : Prop :=
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ readlaunch.programs d σc σn plan, Ps j
+
+theorem bootMembers_of (hhost : netutil.GetDefaultHost.law) : bootMembers.law := by
+  intro _ _ _ _ _ _ d Hd hEM hEMm boot Hbf Henv σs σc σn plan Hplan Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux G π hb
+  have hp : BootPremisesAt d σs σc σn := ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩
+  have direct : ⊢ regCtx -∗ discAt d -∗ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
+        ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
+          ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
+            Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
+              m.1 (extLocal Fs.fsExt m.2.world).env (Pc i)⌝ ∗
+          ⌜∀ (j : Nat) (m : Expr × state), (clients d σc ++ nodeMachines d σn)[j]? = some m →
+            Net.DistBootWpSLT etcdThreads 0 etcdSteps m.1 m.2 (Ps j)⌝ ∗
+          ([∗list] i ↦ m ∈ servers d σs, ∀ L : GooseLocalGS etcdDistGF,
+            ⌜L.goose_go_local_context = lctx⌝ -∗
+            ⌜@ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads⌝ -∗
+            Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
+            ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
+          [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
+    by_cases hm : d.NoMaint
+    · cases ha : d.cfg.auth
+      · cases hl : lmOf d with
+        | none => exact Skel.etcdBootCOff_retention Skel.distCorruptLinks_law_holds hhost d Hd ⟨hm, ha, hl, hEM⟩ σs σc σn hp Hfips Hmux hb
+        | mono => exact Skel.etcdBootCOff_mono Skel.distCorruptLinks_law_holds hhost d Hd ⟨hm, ha, hl, hEM⟩ σs σc σn hp Hfips Hmux hb
+        | revocable => exact Skel.etcdBootCOff_revocable Skel.distCorruptLinks_law_holds hhost d Hd ⟨hm, ha, hl, hEM⟩ σs σc σn hp Hfips Hmux hb
+      · refine Skel.etcdBootCMode_of_serve true (lmOf d) Skel.distCorruptLinks_law_holds hhost ?_ d Hd ⟨hm, ha, rfl, hEM⟩ σs σc σn hp Hfips Hmux hb
+        intro _ _ _ _ _ _ _ _ _ G π L
+        exact Serve_dist.specAtOn_live (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (lmOf d)
+    · exact etcdBootC_maint hhost d Hd ⟨hm, hEMm (Deployment.authOff_of_maint Hd hm)⟩ σs σc σn hp Hfips Hmux hb
+  cases plan with
+  | none => exact direct
+  | some r =>
+    by_cases he : r.enabled d
+    · simp only [readlaunch.programs, planAddrs, ite_eq_left he, List.singleton_append]
+      obtain ⟨ha, hok, hfresh, -, -⟩ := he
+      obtain ⟨hstart, hbp⟩ := Hplan r rfl
+      exact bootWithReadProxy d Hd ha r.addr r.count (addrOk_plainEndpoint hok) r.initial hbp σs σc σn hp Hfips Hmux hhost (hEMm ha) hb
+    · simp only [readlaunch.programs, planAddrs, ite_eq_right he, List.nil_append]
+      exact direct
 
 /-- **`etcd_robust.spec`'s case of a well-formed deployment with a discovery service.** Two clusters, the discovery service's
 (`discoveryServers`, an ordinary cluster of `d.discoveryService`) and the members', which learn their configuration from it
@@ -290,8 +337,8 @@ open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic Robustness Net go_etcd_io.raf
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
 set_option maxHeartbeats 1600000 in
-/-- **The two clusters in one adequacy call**: `etcd_robust`'s discovery case from the members' boot. -/
-theorem etcd_robust.discoveryCase_of (hhost : netutil.GetDefaultHost.law) (hM : discMembersBoot.law) : etcd_robust.discoveryCase := by
+/-- **The two clusters in one adequacy call**: `etcd_robust`'s discovery case from both arms of the members' programs. -/
+theorem etcd_robust.discoveryCase_of (hhost : netutil.GetDefaultHost.law) (hM : discMemberArms.law) : etcd_robust.discoveryCase := by
   intro _ _ _ _ _ _ d Hd Hdisc boot Hbf dboot Hdbf Henv σs σc σn g σd σz Hσd Hσz plan Hplan Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   refine etcdNetExts_robust_stall ?_
   have hA := twoCluster_addrs Hd Hdisc plan
@@ -307,9 +354,11 @@ theorem etcd_robust.discoveryCase_of (hhost : netutil.GetDefaultHost.law) (hM : 
   imod (discClusterStart hhost d Hd Hdisc dboot Hdbf Henv σd Hσd (fun σ h => HEnv σ (List.mem_append_right _ h))
     (fun σ h => Hbinlog σ (List.mem_append_left _ (List.mem_append_right _ h))) Hfips Hmux hb) $$ Hreg Hds
     with ⟨%Pd, #Hstart, %Hwd, Hfd⟩
-  imod (hM d Hd Hdisc boot Hbf Henv σs σc σn plan Hplan Hσs Hσc Hσn (fun σ h => HEnv σ (List.mem_append_left _ h))
-    (fun σ h => Hbinlog σ (List.mem_append_left _ (List.mem_append_left _ h))) Hfips Hmux hb) $$ Hreg Hstart Hs
+  obtain ⟨hEM, hEMm⟩ := hM d Hdisc
+  imod (bootMembers_of hhost d Hd hEM hEMm boot Hbf Henv σs σc σn plan Hplan Hσs Hσc Hσn (fun σ h => HEnv σ (List.mem_append_left _ h))
+    (fun σ h => Hbinlog σ (List.mem_append_left _ (List.mem_append_left _ h))) Hfips Hmux hb) $$ Hreg [] Hs
     with ⟨%Pm, %Ps, %Hwm, %Hws, Hfm, Hst⟩
+  · iapply discAt_start; iexact Hstart
   imodintro
   iexists (fun i L => if i < (servers d σs).length then Pm i L else Pd (i - (servers d σs).length) L),
     (fun j => if j < (readlaunch.programs d σc σn plan).length then Ps j else discSizeStart d)

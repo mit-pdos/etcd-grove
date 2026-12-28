@@ -22,6 +22,7 @@ for the reading order.)
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.DiscoveryStart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.featureGate
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__OverrideDefault
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberBoot
@@ -139,18 +140,18 @@ abbrev memberFirst_of_share.law [GoGlobalContext] [lctx : GoLocalContext] [sem :
       memberPcD c d boot i L
 
 /-- **`EtcdBootC` at the well-formed deployments of a class `P`** (as `EtcdBootNCAt`, `TopLevelRobustness.lean`):
-`EtcdBootC`'s body with `P d` one more hypothesis. -/
+`EtcdBootC`'s body with `P d` one more hypothesis, at a deployment with or without a discovery service (`discAt`). -/
 def EtcdBootCAt (P : Deployment → Prop) : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (_Hd : d.WellFormed) (_HP : P d) (σs σc σn : List state)
-    (_Hp : BootPremises d σs σc σn)
+    (_Hp : BootPremisesAt d σs σc σn)
     (_Hfips : crypto.fips140.GodebugFips140Off) (_Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
     letI := etcdNetExtsCrashInterpD4b
-    ∀ [GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
-      ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
+    ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS], receiptBound etcdDistGF ≤ etcdSteps →
+      ⊢ regCtx -∗ discAt d -∗ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
             Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps

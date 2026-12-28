@@ -117,7 +117,7 @@ theorem Stage1.mainRows_of_boot (Addr : IProp etcdDistGF) [Persistent Addr] {lm 
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro ⟨HP, Htok⟩
   iunfold Robust.memberPcViewAt at HP
-  icases HP with ⟨#Hcap, HP, Hauth, Hlease, Hkvf, Hsp⟩
+  icases HP with ⟨#Hcap, -, HP, Hauth, Hlease, Hkvf, Hsp⟩
   imod memberBoth_alloc d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) $$ [$Hauth $Hlease $Hkvf] with ⟨%high, #Hhigh, Hstart, -⟩
   iunfold Robust.memberPcRD at HP
   icases HP with ⟨Hpc, #Hdf⟩

@@ -72,7 +72,7 @@ theorem clusterStartDCC_none_prog [GoGlobalContext] [lctx : GoLocalContext] [sem
       (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
       (Serve_dist.kvNRim_law_of (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)))
     · exact Serve_dist.specAtOn_live (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) .none
-  have hcs := clusterStartDCC_R_lx_prog (wt := false) (lm := .none) d Hd Hdisc (Or.inl rfl) boot Hbf Henv Hfips Hmux Hrb
+  have hcs := clusterStartDCC_R_lx_prog (wt := false) (lm := .none) d Hd (Or.inl rfl) boot Hbf Henv Hfips Hmux Hrb
     (fun c i => Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i))
     (fun c i hcret hprefix hs => by
       let a := Skel.Stage1.inputs Skel.Stage1.seamsX π boot c d i
@@ -81,9 +81,10 @@ theorem clusterStartDCC_none_prog [GoGlobalContext] [lctx : GoLocalContext] [sem
         (hf := Skel.X04.newServerFresh_law_guarded_lx c d boot i a (fun _ _ _ _ => rfl)
           (fun _ _ _ _ => rfl) Hd hcret Hrb Henv (Or.inl rfl) hprefix hs Hfips hCL))
     (fun _ _ => rfl) hServe hCL hhost
-    (fun c i hcret hprefix hs => Classical.choice (hEM d d boot c i .none Hd hcret Hrb Henv (Or.inl rfl) hprefix hs Hfips Hmux)) prog hprog
+    (fun c i hcret hprefix hs => Robust.MemberArms.ofDirect Hdisc (Classical.choice (hEM d d boot c i .none Hd hcret Hrb Henv (Or.inl rfl) hprefix hs Hfips Hmux))) prog hprog
   iintro #Hreg Hs
-  imod hcs $$ Hreg Hs with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
+  imod hcs $$ [] Hreg Hs with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
+  · iapply discAt_none Hdisc
   imodintro
   iexists c, (fun i => Robust.memberPcView (GF := etcdDistGF)
     (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i)) c d boot i)

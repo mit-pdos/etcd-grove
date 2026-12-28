@@ -6,7 +6,7 @@ counterpart).
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DiscoveryKV
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.DiscoveryStart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.Start
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.DiscoverySizeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintClientBootLinked
@@ -60,15 +60,6 @@ theorem discSizeShare_of (d : Deployment) (Hd : d.WellFormed) (hdisc : d.discove
     iExactEq Hm; rfl
   rw [← disc.sizeKey_eq (disc.nameOk_plain (Hd.2 hdisc).2.1)]
   iapply (disc.kvTable_sizeAU Γ.kv (disc.table d) _ _ (disc.size_mem d)) $$ Ht
-
-/-- **What the discovery service's start gives the machines that use it** (persistent): its members' addresses serve etcd at a view `Γ`
-with no auth, whose KV is written only from what the deployment writes there (`disc.table`). -/
-def discStart [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (d : Deployment) : IProp etcdDistGF :=
-  iprop(∃ Γ : DistView, ⌜Γ.auth = false⌝ ∗ membersAt (Gg := G) (d.discovery.map Member.client) Γ ∗
-    disc.kvTable (GF := etcdDistGF) Γ.kv (disc.table d))
-
-instance discStart_persistent [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (d : Deployment) :
-    Persistent (discStart d) := by unfold discStart; infer_instance
 
 /-- The size machine's share of the start. -/
 def discSizeStart [G : GooseGlobalGS .hasLC etcdDistGF] (d : Deployment) : IProp etcdDistGF :=

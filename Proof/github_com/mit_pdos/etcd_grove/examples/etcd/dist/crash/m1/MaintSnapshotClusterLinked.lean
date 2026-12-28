@@ -84,7 +84,7 @@ theorem clusterStartDCC_maint_snapshot [GoGlobalContext] [lctx : GoLocalContext]
           ⌜ServerStart m σ⌝ -∗
           Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
           ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L)) := by
-  have hcs := clusterStartDCC_R_lx_at_input (wt := false) input d Hd Hdisc hlx boot Hbf Henv Hfips Hmux Hrb
+  have hcs := clusterStartDCC_R_lx_at_input (wt := false) input d Hd hlx boot Hbf Henv Hfips Hmux Hrb
     (fun c i => Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i))
     kf (withHealth d kf (fun c a mid => snapshotAddrAt (G := G) kf c a mid digest))
     (snapshot_addrsSet d Hd.idsNodup.1 kf digest)
@@ -102,9 +102,10 @@ theorem clusterStartDCC_maint_snapshot [GoGlobalContext] [lctx : GoLocalContext]
       exact Serve_dist.specAtMember_snapshot (hG := ⟨G, atCtx L⟩) kf c lm m.client (memberIdD d i)
         hs.1.2.2.2.2.2.1 (snapshotEligible_of_start d Hd c.γ id hids hid)
         digest (hashState L) (hNew L) hdigest) hCL hhost
-    (fun c i hcret hprefix hs => Classical.choice (hEM input d boot c i lm kf digest Hd hcret Hrb Henv hlx hprefix hs Hfips))
+    (fun c i hcret hprefix hs => Robust.MemberArms.ofDirect Hdisc (Classical.choice (hEM input d boot c i lm kf digest Hd hcret Hrb Henv hlx hprefix hs Hfips)))
   iintro #Hreg Hkvf Hs
-  imod hcs $$ Hreg Hkvf Hs with ⟨%c, %Hc, #Hcf, Hetcd, -, #Hcs, #Hsl, %Hwp, Hfirst⟩
+  imod hcs $$ [] Hreg Hkvf Hs with ⟨%c, %Hc, #Hcf, Hetcd, -, #Hcs, #Hsl, %Hwp, Hfirst⟩
+  · iapply discAt_none Hdisc
   imodintro
   iexists c, (fun i => Robust.memberPcViewAt (GF := etcdDistGF)
     (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i)) c d boot i (kf (memberIdD d i))

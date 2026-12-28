@@ -72,6 +72,21 @@ abbrev BootPremises [GoGlobalContext] [GoSemanticsFunctions] [lctx : GoLocalCont
     (∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"") ∧
     (∀ σ ∈ σs ++ σc ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
 
+/-- The statement's premises except the deployment's well-formedness, as one hypothesis's binders, with or
+without a discovery service. -/
+abbrev BootPremisesAt [GoGlobalContext] [GoSemanticsFunctions] [lctx : GoLocalContext] (d : Deployment) (σs σc σn : List state) :
+    Prop :=
+  ∃ boot : List LogEntry, BootFacts d boot ∧ EtcdEnv d ∧
+    (σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2) ∧
+    (σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ) ∧
+    (σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ) ∧
+    (∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"") ∧
+    (∀ σ ∈ σs ++ σc ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+
+theorem BootPremises.at [GoGlobalContext] [GoSemanticsFunctions] [lctx : GoLocalContext] {d : Deployment} {σs σc σn : List state}
+    (h : BootPremises d σs σc σn) : BootPremisesAt d σs σc σn :=
+  let ⟨boot, _, h⟩ := h; ⟨boot, h⟩
+
 /-- **The machines' boot WPs, for a well-formed deployment** (see the file header): at
 `etcd_robust_nocrash.direct`'s premises, the start update from the deployment's addresses unset to a share
 per machine from which its boot program is safe. -/

@@ -9,6 +9,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.L
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DistCorruptLinksLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.DiscoveryBadLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.TwoClusterLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberCrashBoot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.EtcdMainArmLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MainArmMaintLinked
@@ -32,24 +33,16 @@ private theorem directSafe (hhost : netutil.GetDefaultHost.law) (hEM : Skel.dist
       Fs.FsInit (extLocal Fs.fsExt m.2.world) := fun m hm =>
     machines_fsInit Hσs.2 Hσc.2 Hσn.2 Hσs.1 (by simpa [machines, List.append_assoc] using hm)
   by_cases Hd : d.WellFormed
-  · have hBoot : EtcdBootCAt (fun d' => d'.NoMaint ∧ d'.cfg.auth = d.cfg.auth ∧ lmOf d' = lmOf d) := by
-      cases ha : d.cfg.auth
-      · cases hm : lmOf d with
-        | none => exact Skel.etcdBootCOff_retention Skel.distCorruptLinks_law_holds hhost hEM
-        | mono => exact Skel.etcdBootCOff_mono Skel.distCorruptLinks_law_holds hhost hEM
-        | revocable => exact Skel.etcdBootCOff_revocable Skel.distCorruptLinks_law_holds hhost hEM
-      · apply Skel.etcdBootCMode_of_serve true (lmOf d) Skel.distCorruptLinks_law_holds hhost hEM
-        intro _ _ _ _ _ _ _ _ _ G π L
-        exact Serve_dist.specAtOn_live (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (lmOf d)
-    refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) d.addrs
+  · refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) d.addrs
       (servers d σs) (clients d σc ++ nodeMachines d σn) g etcdThreads etcdSteps 0 (Nat.zero_le _)
       Hd.addrs.1 Hd.addrs.2 Hfs
       (fun _ hb => ?_)
-    have hp : BootPremises d σs σc σn :=
-      ⟨boot, Hdisc, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩
-    by_cases hm : d.NoMaint
-    · exact hBoot d Hd ⟨hm, rfl, rfl⟩ σs σc σn hp Hfips Hmux hb
-    · exact etcdBootC_maint hhost hEMm d Hd hm σs σc σn hp Hfips Hmux hb
+    have h := bootMembers_of hhost d Hd (Skel.distMemberArms.ofDirect Hdisc hEM) (fun _ => distMemberArmsMaint.ofDirect Hdisc hEMm)
+      boot Hbf Henv σs σc σn none (by intro r h; cases h) Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux hb
+    iintro Hs
+    imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
+    iapply h $$ Hreg [] Hs
+    iapply discAt_none Hdisc
   · refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) []
       (servers d σs) (clients d σc ++ nodeMachines d σn) g etcdThreads etcdSteps 0 (Nat.zero_le _)
       List.nodup_nil (by simp) Hfs (fun _ hb => ?_)
@@ -133,8 +126,11 @@ theorem etcd_safe_noDiscovery_of_hostLaw (hhost : netutil.GetDefaultHost.law)
           rcases List.mem_cons.mp ha' with rfl | h
           · exact hok
           · exact Hd.addrs.2 _ h
-        exact bootWithReadProxy d Hd Hdisc ha r.addr r.count (addrOk_plainEndpoint hok)
-          r.initial hbp σs σc σn ⟨boot, Hdisc, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux hhost hEMm hb
+        iintro Hs
+        imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
+        iapply (bootWithReadProxy d Hd ha r.addr r.count (addrOk_plainEndpoint hok) r.initial hbp σs σc σn
+          ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux hhost (distMemberArmsMaint.ofDirect Hdisc hEMm) hb) $$ Hreg [] Hs
+        iapply discAt_none Hdisc
       refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF)
         [] (servers d σs) (readlaunch.stable d r.addr r.count σc σn r.initial)
         g etcdThreads etcdSteps 0 (Nat.zero_le _) List.nodup_nil (by simp) hfs (fun _ hb => ?_)
@@ -278,32 +274,10 @@ theorem etcd_safe_malformed (hhost : netutil.GetDefaultHost.law)
   · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp etcdDistGF)) (fun _ _ _ => BI.true_intro))
     iempintro
 
-/-- **OPEN, not proved: a well-formed deployment with a discovery service.** `etcd_robust.spec` at `d.discovery ≠ []`: two clusters,
-the discovery service's (`discoveryServers`, an ordinary cluster of `d.discoveryService`) and the members', which learn their configuration
-from it (`v3discovery.JoinCluster`), and the machine that writes the cluster's size. What it needs, lemma by lemma: the branch's handoff. -/
-def etcd_robust.discoveryCase : Prop :=
-  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-    [launch_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
-    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
-    [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    (d : Deployment) (_Hd : d.WellFormed) (_Hdisc : d.discovery ≠ [])
-    (boot : List LogEntry) (_Hbf : BootFacts d boot)
-    (dboot : List LogEntry) (_Hdbf : BootFacts d.discoveryService dboot) (_Henv : EtcdEnv d)
-    (σs σc σn : List state) (g : GlobalState) (σd : List state) (σz : state)
-    (_Hσd : σd.length = d.discovery.length ∧ ∀ p ∈ d.discovery.zip σd, ServerStart p.1 p.2) (_Hσz : ClientStart σz)
-    (plan : Option readlaunch.Plan) (_Hplan : readlaunch.starts plan)
-    (_Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
-    (_Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
-    (_Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
-    (_HEnv : ∀ σ ∈ σs ++ σd, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
-    (_Hbinlog : ∀ σ ∈ σs ++ σc ++ σn ++ σd ++ [σz], (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    (_Hfips : crypto.fips140.GodebugFips140Off) (_Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
-    @RobustWithAssumption _ etcdNetExtsReal _ lctx (@etcdEnvAssumption _ etcdNetExtsReal _ _)
-      (servers d σs ++ discoveryServers d σd) (readlaunch.programs d σc σn plan ++ discoverySize d σz) g etcdThreads etcdSteps
-
-/-- **The one `sorry` of the discovery work** (2026-12-28, branch `d4-disc-adapt/2026-12-28`, not landed): the two-cluster proof. While it
-is here, `etcd_safe` and `etcd_safe_nocrash` are NOT proved. -/
-theorem etcd_robust.discoveryCase_holds : etcd_robust.discoveryCase := by
+/-- **The one `sorry` of the discovery work** (2026-12-28, branch `d4-disc-adapt/2026-12-28`, not landed): a member of a deployment with a
+discovery service, `MainLogger` and `EtcdMain` at the configuration that names it (`discMemberArms.law`). The rest of the two clusters' proof
+is done over it (`etcd_robust.discoveryCase_of`). While it is here, `etcd_safe` and `etcd_safe_nocrash` are NOT proved. -/
+theorem discMemberArms_law_holds : discMemberArms.law := by
   sorry
 
 /-- **`etcd_robust.spec` from its cases**: no discovery service (the machine lists are the direct launch's), a malformed deployment (every
@@ -322,7 +296,7 @@ theorem etcd_safe_of_hostLaw (hhost : netutil.GetDefaultHost.law) : etcd_robust.
     rw [h1, h2, List.append_nil, List.append_nil]
     exact h
   by_cases Hd : d.WellFormed
-  · exact etcd_robust.discoveryCase_holds d Hd Hdisc boot Hbf dboot (Hdbf Hdisc) Henv σs σc σn g σd σz Hσd Hσz plan Hplan
+  · exact etcd_robust.discoveryCase_of hhost discMemberArms_law_holds d Hd Hdisc boot Hbf dboot (Hdbf Hdisc) Henv σs σc σn g σd σz Hσd Hσz plan Hplan
       Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   · exact etcd_safe_malformed hhost d Hd σs σc σn g σd σz Hσd Hσz plan Hplan Hσs Hσc Hσn Hbinlog Hfips
 
@@ -330,7 +304,7 @@ theorem etcd_safe_of_hostLaw (hhost : netutil.GetDefaultHost.law) : etcd_robust.
 #print axioms etcd_safe_of_hostLaw
 #print axioms etcd_direct_of_hostLaw
 
-/-- **`etcd_safe`, NOT proved while `etcd_robust.discoveryCase_holds` is a `sorry`** (mainarm, 2026-12-28): over both of a member's arms, `etcd_safe_of_hostLaw` at `netutil.GetDefaultHost.law_holds`. -/
+/-- **`etcd_safe`, NOT proved while `discMemberArms_law_holds` is a `sorry`** (mainarm, 2026-12-28): over both of a member's arms, `etcd_safe_of_hostLaw` at `netutil.GetDefaultHost.law_holds`. -/
 theorem etcd_safe : etcd_robust.spec := etcd_safe_of_hostLaw netutil.GetDefaultHost.law_holds
 
 #print axioms etcd_safe

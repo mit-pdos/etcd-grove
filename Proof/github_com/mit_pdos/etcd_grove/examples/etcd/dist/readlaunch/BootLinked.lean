@@ -33,18 +33,18 @@ theorem bootWithReadProxy [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (Hdisc : d.discovery = []) (ha : d.cfg.auth = false)
+    (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false)
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
     (p : GoString) (count : Nat) (hplain : plainEndpoint p)
     (σp : state) (Hbp : (extLocal Fs.fsExt σp.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (σs σc σn : List state)
-    (Hp : BootPremises d σs σc σn)
+    (Hp : BootPremisesAt d σs σc σn)
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     -- (mainarm) `embed`'s initializer, now part of the server's, and every member's second arm
-    (hhost : netutil.GetDefaultHost.law) (hEM : distMainArmMaint.law) :
+    (hhost : netutil.GetDefaultHost.law) (hEM : distMemberArmsMaint.law d) :
     letI := etcdNetExtsCrashInterpD4b
-    ∀ [GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
-      ⊢ ([∗list] a ∈ p :: d.addrs, Net.addrUnset a) ={⊤}=∗
+    ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS], receiptBound etcdDistGF ≤ etcdSteps →
+      ⊢ regCtx -∗ discAt d -∗ ([∗list] a ∈ p :: d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
             Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
@@ -57,18 +57,17 @@ theorem bootWithReadProxy [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ readlaunch.stable d p count σc σn σp, Ps j := by
-  intro G hb
-  obtain ⟨boot, Hdisc, Hbf, Henv, _, _, _, _, Hbl⟩ := id Hp
+  intro G π hb
+  obtain ⟨boot, Hbf, Henv, _, _, _, _, Hbl⟩ := id Hp
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
   have hV := etcd_putget_dist.wenv_nonempty (GF := etcdDistGF) mvcc.api.mvccApi_names_nonempty_law_holds
-  iintro Hall
+  iintro #Hreg #Hdsc Hall
   icases BigSepL.bigSepL_cons.1 $$ Hall with ⟨Hpaddr, Hs⟩
-  imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   imod kvFloorsFresh_alloc (GF := etcdDistGF) d.ids Hd.idsNodup.1 with ⟨%kf, %hkf, Hkf⟩
-  imod (clusterStartDCC_maint d d Hd Hdisc ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb kf (fun L => Skel.distCorruptLinks_law_holds L) hhost hEM)
-    $$ Hreg [Hkf] Hm with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, Hdar, #Hcs, #Hsl, %Hwp, Hfirst⟩
+  imod (clusterStartDCC_maint d d Hd ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb kf (fun L => Skel.distCorruptLinks_law_holds L) hhost hEM)
+    $$ Hdsc Hreg [Hkf] Hm with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, Hdar, #Hcs, #Hsl, %Hwp, Hfirst⟩
   · iapply kvFloorsFresh_idx d.members d.ids (by simp [Deployment.ids]) kf
     iexact Hkf
   ihave #Hhc := healthCalls_of_start d Hd ha kf hkf c $$ Hcs

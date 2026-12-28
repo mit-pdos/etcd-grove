@@ -42,12 +42,29 @@ abbrev distMainArmMaint.law : Prop :=
         Nonempty (Robust.EtcdMainArm (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π bl c i)) c d (d.withClientPlan input) bl i (kf (memberIdD d i))
           (withHealth d kf (maintAddrAt (GF := etcdDistGF) kf) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (d.ids.getD i (W64 0))))
 
+/-- **Both arms of every member of a deployment `d` with Maintenance clients** (`Robust.MemberArms`): `distMainArmMaint.law` and, if `d` has a
+discovery service, the two calls at the configuration that names it. -/
+abbrev distMemberArmsMaint.law (d : Deployment) : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions],
+      letI := etcdNetExtsCrashInterpD4b
+      ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (input : Deployment) (bl : List LogEntry) (c : ClusterNames) (i : Nat)
+        (lm : lease.Mode) (kf : w64 → Option GName), d.WellFormed → d.cfg.auth = false → c.γk.cret = cretOf d → receiptBound etcdDistGF ≤ etcdSteps → EtcdEnv d →
+        leaseModeOk d lm → (c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps) →
+        Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm → crypto.fips140.GodebugFips140Off → net.http.godebugHttpmuxgo121 ≠ go!"1" →
+        Nonempty (Robust.MemberArms (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π bl c i)) c d (d.withClientPlan input) bl i (kf (memberIdD d i))
+          (withHealth d kf (maintAddrAt (GF := etcdDistGF) kf) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (d.ids.getD i (W64 0))))
+
+theorem distMemberArmsMaint.ofDirect {d : Deployment} (h : d.discovery = []) (hEM : distMainArmMaint.law) : distMemberArmsMaint.law d := by
+  intro _ _ _ _ G π input bl c i lm kf Hd ha hcret hb Henv hlx hprefix hs Hfips Hmux
+  exact (hEM input d bl c i lm kf Hd ha hcret hb Henv hlx hprefix hs Hfips Hmux).map (Robust.MemberArms.ofDirect h)
+
 /-- Compose the actual disk laws with the Maintenance registration.
 The running server supplies the defrag call. The GET proposal and
 application result ensure the alarm list is empty. -/
 theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
-    (input d : Deployment) (Hd : d.WellFormed) (Hdisc : d.discovery = []) (ha : d.cfg.auth = false)
+    (input d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false)
     {lm : lease.Mode} (hlx : leaseModeOk d lm) (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
@@ -57,8 +74,8 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     -- (mainarm) `embed`'s initializer, now part of the server's, and every member's second arm
-    (hhost : netutil.GetDefaultHost.law) (hEM : distMainArmMaint.law) :
-    letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] i ↦ _m ∈ d.members, kvFloorFresh (GF := etcdDistGF) (kf (memberIdD d i))) -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
+    (hhost : netutil.GetDefaultHost.law) (hEM : distMemberArmsMaint.law d) :
+    letI := etcdNetExtsCrashInterpD4b; (⊢ discAt d -∗ regCtx -∗ ([∗list] i ↦ _m ∈ d.members, kvFloorFresh (GF := etcdDistGF) (kf (memberIdD d i))) -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ (c : ClusterNames) (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF),
         ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := etcdDistGF) c d.cfg.auth ∗
@@ -80,7 +97,7 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
           ⌜ServerStart m σ⌝ -∗
           Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
           ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L)) := by
-  have hcs := clusterStartDCC_R_lx_at_input (wt := false) input d Hd Hdisc hlx boot Hbf Henv Hfips Hmux Hrb
+  have hcs := clusterStartDCC_R_lx_at_input (wt := false) input d Hd hlx boot Hbf Henv Hfips Hmux Hrb
     (fun c i => Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i))
     kf (withHealth d kf (maintAddrAt (GF := etcdDistGF) kf))
     (addrsSet_withHealth d Hd.idsNodup.1 kf _ (maintClientsAt_start kf)) (withHealth_member d Hd.idsNodup.1 kf _)
@@ -98,9 +115,9 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
       exact Serve_dist.specAtMember_maint (hG := ⟨G, atCtx L⟩) kf c lm m.client (memberIdD d i)
         hs.1.2.2.2.2.2.1 server.srvLiveDf
         (fun {_ _} s E => maintDefrag_callee EtcdServer.wp_Defragment s E)) hCL hhost
-    (fun c i hcret hprefix hs => Classical.choice (hEM input d boot c i lm kf Hd ha hcret Hrb Henv hlx hprefix hs Hfips Hmux))
-  iintro #Hreg Hkvf Hs
-  imod hcs $$ Hreg Hkvf Hs with ⟨%c, %Hc, #Hcf, Hetcd, Hdar, #Hcs, #Hsl, %Hwp, Hfirst⟩
+    (fun c i hcret hprefix hs => Classical.choice (hEM input boot c i lm kf Hd ha hcret Hrb Henv hlx hprefix hs Hfips Hmux))
+  iintro #Hdsc #Hreg Hkvf Hs
+  imod hcs $$ Hdsc Hreg Hkvf Hs with ⟨%c, %Hc, #Hcf, Hetcd, Hdar, #Hcs, #Hsl, %Hwp, Hfirst⟩
   imodintro
   iexists c, (fun i => Robust.memberPcViewAt (GF := etcdDistGF)
     (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i)) c d boot i (kf (memberIdD d i))

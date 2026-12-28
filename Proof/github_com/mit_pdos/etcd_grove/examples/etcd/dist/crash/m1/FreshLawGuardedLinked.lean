@@ -194,13 +194,29 @@ abbrev distMainArm.law : Prop :=
         Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm → crypto.fips140.GodebugFips140Off → net.http.godebugHttpmuxgo121 ≠ go!"1" →
         Nonempty (Robust.EtcdMainArm (ImgR.IB (Stage1.realRGuarded (G := G) d π bl c i)) c d (d.withClientPlan input) bl i none (memberAddrD c d i))
 
+/-- **Both arms of every member of a deployment `d` without Maintenance clients** (`Robust.MemberArms`): `distMainArm.law` and, if `d` has a
+discovery service, the two calls at the configuration that names it. -/
+abbrev distMemberArms.law (d : Deployment) : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions],
+      letI := etcdNetExtsCrashInterpD4b
+      ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (input : Deployment) (bl : List LogEntry) (c : ClusterNames) (i : Nat)
+        (lm : lease.Mode), d.WellFormed → c.γk.cret = cretOf d → receiptBound etcdDistGF ≤ etcdSteps → EtcdEnv d → leaseModeOk d lm →
+        (c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps) →
+        Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm → crypto.fips140.GodebugFips140Off → net.http.godebugHttpmuxgo121 ≠ go!"1" →
+        Nonempty (Robust.MemberArms (ImgR.IB (Stage1.realRGuarded (G := G) d π bl c i)) c d (d.withClientPlan input) bl i none (memberAddrD c d i))
+
+theorem distMemberArms.ofDirect {d : Deployment} (h : d.discovery = []) (hEM : distMainArm.law) : distMemberArms.law d := by
+  intro _ _ _ _ G π input bl c i lm Hd hcret hb Henv hlx hprefix hs Hfips Hmux
+  exact (hEM input d bl c i lm Hd hcret hb Henv hlx hprefix hs Hfips Hmux).map (Robust.MemberArms.ofDirect h)
+
 /-- The two boot paths and all client machines, parameterized by the RPC
 server proof for the deployment's auth mode. -/
 theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
     -- (#99 boot6) the #99 premises, bundled (`CorruptLaws.lean`; the landing gate)
     (hCL : distCorruptLinks.law)
     -- (mainarm) `embed`'s initializer, now part of the server's, and every member's second arm
-    (hhost : netutil.GetDefaultHost.law) (hEM : distMainArm.law)
+    (hhost : netutil.GetDefaultHost.law)
     (hServe : ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -209,16 +225,17 @@ theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
       letI := etcdNetExtsCrashInterpD4b
       ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
         Serve_dist.specAtMode (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) au lm) :
-    EtcdBootCAt (fun d => d.NoMaint ∧ d.cfg.auth = au ∧ lmOf d = lm) := by
-  intro _ _ _ _ _ _ _ _ _ d Hd Hcls σs σc σn Hp Hfips Hmux G hb
-  obtain ⟨hlegacy, Hcls⟩ := Hcls
+    EtcdBootCAt (fun d => d.NoMaint ∧ d.cfg.auth = au ∧ lmOf d = lm ∧ distMemberArms.law d) := by
+  intro _ _ _ _ _ _ _ _ _ d Hd Hcls σs σc σn Hp Hfips Hmux G π hb
+  obtain ⟨hlegacy, ha, hlm, hEM⟩ := Hcls
+  have Hcls := And.intro ha hlm
   have he : EtcdEnv d := by
-    obtain ⟨_, _, _, h, _⟩ := Hp
+    obtain ⟨_, _, h, _⟩ := Hp
     exact h
   refine etcdBootCMode_R_retention (wt := false) d Hd hlegacy Hcls.2 σs σc σn Hp Hfips Hmux hhost hb
     (fun π boot c i => ImgR.IB (Stage1.realRGuarded (G := G) d π boot c i))
     ?_ (fun _ _ => rfl) ?_ (hCL (G := G))
-    (fun boot c i hcret hprefix hs => Classical.choice (hEM d d boot c i lm Hd hcret hb he (Or.inr Hcls.2) hprefix hs Hfips Hmux))
+    (fun boot c i hcret hprefix hs => Classical.choice (hEM d boot c i lm Hd hcret hb he (Or.inr Hcls.2) hprefix hs Hfips Hmux))
   · intro π bl c i hcret hprefix hs
     let a := Stage1.inputs Stage1.seamsX π bl c d i
     apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
@@ -231,7 +248,7 @@ theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
     exact hServe L
 
 theorem etcdBootCNone_of_serve (au : Bool)
-    (hCL : distCorruptLinks.law) (hhost : netutil.GetDefaultHost.law) (hEM : distMainArm.law)
+    (hCL : distCorruptLinks.law) (hhost : netutil.GetDefaultHost.law)
     (hServe : ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -240,16 +257,16 @@ theorem etcdBootCNone_of_serve (au : Bool)
       letI := etcdNetExtsCrashInterpD4b
       ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
         Serve_dist.specAtNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) au) :
-    EtcdBootCAt (fun d => d.NoMaint ∧ d.cfg.auth = au ∧ lmOf d = .none) := by
-  exact etcdBootCMode_of_serve au .none hCL hhost hEM hServe
+    EtcdBootCAt (fun d => d.NoMaint ∧ d.cfg.auth = au ∧ lmOf d = .none ∧ distMemberArms.law d) := by
+  exact etcdBootCMode_of_serve au .none hCL hhost hServe
 
 /-- Both startup paths accept the deployment's configured compactor. -/
 theorem etcdBootCOff_retention
     -- (#99 boot6, 2026-12-19; the lead's ruling) the #99 premises, bundled (`CorruptLaws.lean`): a hypothesis on the
     -- #99 branches only, until `corruptLinks_law_holds` discharges it (THE LANDING GATE)
-    (hCL : distCorruptLinks.law) (hhost : netutil.GetDefaultHost.law) (hEM : distMainArm.law) :
-    EtcdBootCAt (fun d => d.NoMaint ∧ d.cfg.auth = false ∧ lmOf d = .none) := by
-  apply etcdBootCNone_of_serve false hCL hhost hEM
+    (hCL : distCorruptLinks.law) (hhost : netutil.GetDefaultHost.law) :
+    EtcdBootCAt (fun d => d.NoMaint ∧ d.cfg.auth = false ∧ lmOf d = .none ∧ distMemberArms.law d) := by
+  apply etcdBootCNone_of_serve false hCL hhost
   intro _ _ _ _ _ _ _ _ _ G π L
   exact Serve_dist.offNone_of_canon (hG := ⟨G, atCtx L⟩) (Stage1.hServe L)
 
@@ -279,7 +296,12 @@ theorem etcdBootCOff_real [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  exact etcdBootCOff_retention hCL hhost hEM d Hd ⟨hlegacy, Hcls.1, Hcls.2.1⟩ σs σc σn Hp Hfips Hmux
+  intro G hb
+  have Hdisc : d.discovery = [] := by obtain ⟨_, h, _⟩ := Hp; exact h
+  iintro Hs
+  imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
+  iapply (etcdBootCOff_retention hCL hhost d Hd ⟨hlegacy, Hcls.1, Hcls.2.1, distMemberArms.ofDirect Hdisc hEM⟩ σs σc σn Hp.at Hfips Hmux hb) $$ Hreg [] Hs
+  iapply discAt_none Hdisc
 
 end Perennial.EtcdGrove.etcd_dist.Skel
 end
