@@ -5,6 +5,7 @@ failure. The worker stops its ticker once it observes cancellation.
 module
 
 public import Spec.github_com.xiang90.probing.Worker
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.ProbeAddr
 public import Spec.github_com.xiang90.probing.Record
 public import Perennial.Spec.time.Ticker__Stop
 public import Perennial.Spec.time.Now
@@ -69,7 +70,7 @@ theorem probing.prober.worker.wp_proof
     (hFailure : probing.status.recordFailure.spec (GF := GF) (hG := hG)) :
     probing.prober.workerSpec (GF := GF) (hG := hG) := by
   intro pp ep sp tp p s t tch γt endpoints ss rt hne hplain
-  iintro ⟨#Hpkg, #Hdirect, Hp, Hep, Hs, Ht, #Htr, #Hrt, #Hobs, #Htick, Heps⟩
+  iintro ⟨#Hpkg, #Hdirect, #Haddrs, Hp, Hep, Hs, Ht, #Htr, #Hrt, #Hobs, #Htick, Heps⟩
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
@@ -132,7 +133,8 @@ theorem probing.prober.worker.wp_proof
       change (ss.map _)[sint.nat i]? = _
       rw [List.getElem?_map, Hu_lookup]; rfl
     wp_apply (hGet u hu) as %r ⟨Hr, Hstream, #Hctx⟩
-    wp_apply (hTrip u tr r hu) $$ [$Hrt $Hr $Hstream $Hctx] as %resp %err Hresp
+    ihave ⟨%P, #Haddr, -, -⟩ := probing.probeAddr ss (sint.nat i) u hplain Hu_lookup $$ Haddrs
+    wp_apply (hTrip u tr r P hu) $$ [$Hrt $Haddr $Hr $Hstream $Hctx] as %resp %err Hresp
     icases Hresp with (⟨%herr, #He⟩ | ⟨%herr, %code, %msg, %rd, #Hcode, #Hmsg, #Hbody, Hrights⟩)
     · rcases err with e | _
       · wp_auto

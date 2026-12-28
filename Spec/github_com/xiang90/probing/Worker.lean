@@ -39,8 +39,9 @@ def probing.probeBody (fresh : GoInterface → IProp GF) (code : w64) (rd : GoIn
     {{ (e : GoInterface), RET #e; True }})
 
 abbrev probing.tripProbe.spec (fresh : GoInterface → IProp GF) : Prop :=
-  ∀ (s : GoString) (tr : GoInterfaceOk) (r : Loc), types.plainPeerURL s →
+  ∀ (s : GoString) (tr : GoInterfaceOk) (r : Loc) (P : http.Proto GF), types.plainPeerURL s →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing ∗ probing.rtProbeOk (.ok tr) ∗
+       http.httpProtoAt (s.drop 7) P ∗
        http.reqOwn r (http.getReq (s.drop 7) go!"/raft/probing") ∗ http.reqStream r (.fixed []) ∗
         http.reqCtx r _root_.Perennial.context.backgroundCtxVal }}
       (App (Val #(methods tr.ty go!"RoundTrip" tr.v)) (Val #r))

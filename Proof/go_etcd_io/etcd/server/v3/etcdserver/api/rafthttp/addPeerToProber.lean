@@ -34,7 +34,7 @@ theorem rafthttp.addPeerToProber.wp_proof
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     rafthttp.addPeerToProber.directSpec (GF := GF) (hG := hG) := by
   intro lg p id us dq ss name h Hne Hpl Hid Hh
-  wp_start as ⟨#Hdirect, #Hlg, #Hp, Hus⟩
+  wp_start as ⟨#Hdirect, #Hlg, #Hp, Hus, #Haddrs⟩
   ihave Hri : (rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hri with ⟨-, -, -, #Hprefix, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,

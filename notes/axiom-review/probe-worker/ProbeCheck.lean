@@ -98,9 +98,9 @@ def rights (Q : http.HttpPreds GF) (reads closes : Bodies) (upgrade : val)
     {{ (e : GoInterface), RET #e; True }})
 
 def tripImpl (trip : val) (Q : http.HttpPreds GF) (reads closes : Bodies) (upgrade : val) : Prop :=
-  ∀ (tr r : Loc) (host : GoString), http.urlHostOk host →
+  ∀ (tr r : Loc) (host : GoString) (P : http.Proto GF), http.urlHostOk host →
     http.namesOnlyReq (http.getReq host go!"/raft/probing") →
-    ⊢ {{ http.transportOkP Q tr ∗ http.reqOwnP Q r (http.getReq host go!"/raft/probing") ∗
+    ⊢ {{ http.httpProtoAtP Q host P ∗ http.transportOkP Q tr ∗ http.reqOwnP Q r (http.getReq host go!"/raft/probing") ∗
         http.reqStreamP Q r (.fixed []) ∗ http.reqCtxP Q r _root_.Perennial.context.backgroundCtxVal }}
       (App (App (Val trip) (Val #tr)) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
@@ -149,9 +149,9 @@ theorem tripOfImpl (up : val)
     (h : tripImpl net.http.Transport.RoundTrip.impl (httpPredsLit : http.HttpPreds GF)
       readBodies closeBodies up) :
     namesGET (GF := GF) (fresh readBodies) := by
-  intro t r host hh hn
-  have ht := h t r host hh hn
-  simp only [http.transportOkP_lit, http.reqOwnP_lit, http.reqStreamP_lit, http.reqCtxP_lit] at ht
+  intro t r host P hh hn
+  have ht := h t r host P hh hn
+  simp only [http.httpProtoAtP_lit, http.transportOkP_lit, http.reqOwnP_lit, http.reqStreamP_lit, http.reqCtxP_lit] at ht
   wp_start as H
   wp_apply ht $$ [$H] as %resp %err Hres
   iapply HΦ
@@ -165,8 +165,8 @@ theorem tripOfImpl (up : val)
   iapply closeOfImpl up $$ Hr
 
 /-- The decoder gets the actual Read method, and a new state for each
-successive fetch. A response from an arbitrary host has no HttpNet
-protocol or authenticated prefix. -/
+successive fetch. Even at a registered HTTP address the decoder does
+not rely on an authenticated response prefix. -/
 theorem readOfImpl (rd : GoInterfaceOk) (dead : Bool) (p : GoSlice)
     (xs : List w8) (eof ue : GoInterface) :
     ⊢ {{ atRead (GF := GF) readBodies (.ok rd) dead ∗ p ↦* xs ∗

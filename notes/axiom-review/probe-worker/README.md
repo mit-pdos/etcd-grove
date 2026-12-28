@@ -32,11 +32,34 @@ contracts. Its printed axiom set matches that of the registration proof.
   paths, and a request produced by WithContext also satisfies reqOwn.
 * `tripImpl` needs a response or a transport error from the peer's concrete
   transport. The URL proof supplies a plain host, a fixed path, no headers,
-  an empty body and the names-only request predicate. It supplies no
-  registration evidence for the host. The worker uses the status text
+  an empty body and the names-only request predicate. It also supplies
+  the protocol and proxy facts for the actual host. The worker uses the status text
   for diagnostics. Only a 200 reply needs fresh reader permission.
 * `timeSpec` covers UnmarshalText on a temporary zero time with a fresh
   byte copy. The generated decoder installs it only on success.
+
+## Address registration and method witnesses (2026-12-28)
+
+This review continues from `3c72df12348`. It takes the address premise of
+`addPeerToProber` on `31416eb0e7b` (#102 comment 8068917929).
+`Transport.AddPeer_core` recovers `httpProtoAt` from the peer registry
+for both probers. The registration code gives the persistent premise to
+AddHTTP and hence to the worker. At each tick `probing.probeAddr` picks
+the host using the same list index as the worker's slice read. This also
+covers the first tick after a failed probe changes the pinned index.
+`tripImpl` now requires the registered protocol and the process's
+permission to dial directly at precisely that host.
+
+Run `bash notes/axiom-review/probe-worker/check_witness.sh` for
+`ProbeCheck.lean`, both timestamp witnesses and `ProbeWitness.lean`.
+The existing net/http consistency models suffice for both HTTP methods.
+In this interpretation the probe URL needs no escaping and the model's
+request context predicate holds trivially. Its transport always fails the
+dial, so it never constructs a successful response. The timestamp method
+lemma gives exactly the worker's `timeSpec` under the stated body and
+method pin. These checks only use Lean's three standard axioms. No
+witness is installed as a method. The three method contracts remain
+premises of the registration and distributed proofs.
 
 ## Checking the server links
 

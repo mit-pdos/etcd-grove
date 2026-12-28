@@ -31,6 +31,8 @@ abbrev probing.prober.AddHTTP.spec : Prop :=
   ∀ (p : Loc) (id : GoString) (endpoints : GoSlice) (ss : List GoString) (rt : GoInterface),
   ss ≠ [] → (∀ s ∈ ss, types.plainPeerURL s) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing ∗ encoding.json.codecDirect ∗
+    (□ ∀ u, ⌜u ∈ ss⌝ -∗ ∃ (a : GoString) (P : http.Proto GF),
+      ⌜u = go!"http://" ++ a⌝ ∗ http.httpProtoAt a P) ∗
      structFieldRef pr go!"tr" p ↦□ rt ∗ probing.rtProbeOk rt ∗
      (∃ γ, sync.isMutex γ (structFieldRef pr go!"mu" p) (probing.targets p)) ∗
      endpoints ↦* (ss.map fun x => x ++ go!"/raft/probing") }}
@@ -64,6 +66,8 @@ abbrev probing.prober.workerSpec : Prop :=
     (endpoints : GoSlice) (ss : List GoString) (rt : GoInterface),
   ss ≠ [] → (∀ u ∈ ss, types.plainPeerURL u) →
   isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing ∗ encoding.json.codecDirect ∗
+    (□ ∀ u, ⌜u ∈ ss⌝ -∗ ∃ (a : GoString) (P : http.Proto GF),
+      ⌜u = go!"http://" ++ a⌝ ∗ http.httpProtoAt a P) ∗
     pp ↦ p ∗ ep ↦ endpoints ∗ sp ↦ s ∗ tp ↦ t ∗
     structFieldRef github_com.xiang90.probing.prober go!"tr" p ↦□ rt ∗ probing.rtProbeOk rt ∗
     probing.observed s ∗ time.isTicker t tch γt ∗
