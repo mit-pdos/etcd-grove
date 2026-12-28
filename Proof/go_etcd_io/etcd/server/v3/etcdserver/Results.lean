@@ -2148,11 +2148,12 @@ theorem wp_NewServerGAt [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockE
     lease.lessor.wp_RevokeDomain v3alarm.AlarmStore.wp_Get
     bootstrappedServer.wp_Close backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds wp_clusterRestLaw membership.RaftCluster.wp_MembersMem
 
-/-- **`NewServer` at the caller's names** (#84, the dist proof's linked result; no-mode N3 m5a: every server at auth
+/-- At any start condition `Fr`.  **`NewServer` at the caller's names** (#84, the dist proof's linked result; no-mode N3 m5a: every server at auth
 on): `NewServer.specGAtA`, with the lessor's and the auth store's names at the caller's (`specGAtA`'s `γl`, `γa`).
 The argument list is `server_new_auth_on`'s, through `NewServer.wp_proofGAtA`. -/
-theorem wp_NewServerGAtA [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
-    NewServer.specGAtA (GF := GF) (hG := hG) :=
+theorem wp_NewServerGAtAFr {Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → Prop} [BootStart Fr]
+    [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    NewServer.specGAtA (GF := GF) (hG := hG) Fr :=
   NewServer.wp_proofGAtA zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
     v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats
     types.ID.wp_String bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance
@@ -2205,6 +2206,11 @@ theorem wp_NewServerGAtA [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clock
     backend.backend.wp_UnlockForSafeRangeDelete
     backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact
     raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds wp_clusterRestLaw membership.RaftCluster.wp_MembersMem
+
+/-- `wp_NewServerGAtAFr` with no discovery. -/
+theorem wp_NewServerGAtA [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    NewServer.specGAtA (GF := GF) (hG := hG) :=
+  wp_NewServerGAtAFr
 
 /-- (m5a) **The restart at auth on** (`NewServer.wp_proofR`, `wp_proofRAt`: the server built at `.on γa`, the
 deployment's `au = false`): linked here, not in `Link`, for the token provider and auth store with auth
