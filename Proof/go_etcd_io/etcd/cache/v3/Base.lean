@@ -2110,8 +2110,9 @@ abbrev clientv3Init : IProp GF :=
     (∃ d : time.Duration, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffWaitBetween ↦□ d) ∗
     (∃ f : w64, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffJitterFraction ↦□ f) ∗
     -- (2026-10-18: `client/v3`'s `clientWatchVars`, which the watcher took as a premise)
-    -- `watch.go`'s `valCtxCh`, `zeroTime`, `maxBackoff`
+    -- `watch.go`'s `valCtxCh` (which nobody closes: `isNeverDoneCh`, 2026-12-28), `zeroTime`, `maxBackoff`
     (∃ (ch : GoChan) (t : time.Time) (d : time.Duration),
+      _root_.Perennial.context.isNeverDoneCh ch ∗
       globalAddr go_etcd_io.etcd.client.v3.valCtxCh ↦□ ch ∗
       globalAddr go_etcd_io.etcd.client.v3.zeroTime ↦□ t ∗
       globalAddr go_etcd_io.etcd.client.v3.maxBackoff ↦□ d) ∗
